@@ -23,6 +23,8 @@ var flat: FlatHands
 var view: PixelView
 var _send := 0.0
 var _claimed := {}
+var _rubs := {}                                      # where everybody's ladle was a frame ago
+var _rub_t := 0.0
 var _spoon := Vector3.INF                            # where the ladle was a moment ago
 var _swirl := 0.0
 var _still := {}                                     # things whose resting place has been told to everyone
@@ -229,6 +231,7 @@ func _process(dt: float) -> void:
 			it.follow(dt)
 	for c in cooks.values():
 		c.after(dt)
+		_hear_ladle(c, dt)
 
 
 func _physics_process(dt: float) -> void:
@@ -247,6 +250,24 @@ func _physics_process(dt: float) -> void:
 		if linked() and multiplayer.get_peers():
 			_tell_hands()
 			_tell_items()
+
+
+## metal on metal: a ladle going round in a dry pot, your own or a friend's
+func _hear_ladle(c: Cook, dt: float) -> void:
+	for h in c.hands:
+		if h.held == null or h.held.kind != "ladle":
+			continue
+		var p := h.held.global_position
+		var was: Vector3 = _rubs.get(c.peer, p)
+		_rubs[c.peer] = p
+		_rub_t = maxf(0.0, _rub_t - dt)
+		var speed := (p - was).length() / maxf(dt, 0.001)
+		if speed < 0.10 or speed > 3.0 or _rub_t > 0.0:
+			continue
+		var v := vessel_at(p, h.held)
+		if v and p.y < rim_of(v) - 0.02 and not ask("wet", v):
+			_rub_t = 0.34
+			Sfx.play("stir", p, clampf(speed * 0.45, 0.08, 0.35))
 
 
 ## a ladle going round takes everything in the pot along with it

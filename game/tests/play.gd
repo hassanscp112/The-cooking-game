@@ -173,6 +173,8 @@ func _do(c: String) -> void:
 			main.kitchen.my_cook().yaw = float(w[1])
 		"pitch":
 			main.kitchen.my_cook().pitch = float(w[1])
+		"turn":                                             # turn RADIANS: the head, a little
+			main.kitchen.my_cook().yaw += float(w[1])
 		"walk":
 			f.walk = Vector2(float(w[1]), float(w[2]))
 			await get_tree().create_timer(float(w[3])).timeout

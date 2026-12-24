@@ -14,6 +14,7 @@ var cooking := false
 var _t := 0.0
 var _keep := []                 # where you stood, for coming back after a cut
 var _check: SpeedCheck
+var pace := Pace.new()
 
 
 func _ready() -> void:
@@ -54,6 +55,9 @@ func _ready() -> void:
 	hud.mode_text("Drawing: %s" % _mode_name())
 	hud.picture_text(view.title())
 	to_front()
+	pace.kitchen = kitchen
+	add_child(pace)
+	_warm_up()
 	var words := OS.get_cmdline_user_args()
 	if words.size() == 2 and words[0] == "practice":
 		practising = true
@@ -62,6 +66,38 @@ func _ready() -> void:
 		p.kitchen = kitchen
 		p.left = float(words[1])
 		add_child(p)
+
+
+## draws everything once that is otherwise drawn for the first time in the middle of cooking, behind a dark cover
+func _warm_up() -> void:
+	var cover := ColorRect.new()
+	cover.color = ProjectSettings.get_setting("application/boot_splash/bg_color")
+	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var top := CanvasLayer.new()
+	top.layer = 100
+	top.add_child(cover)
+	add_child(top)
+	var glow: Material = preload("res://look/aimed.tres")
+	for it in kitchen.items:
+		it.skin.material_overlay = glow
+	var hands: Array[Node3D] = []
+	for s: String in ["right", "left"]:
+		var h: Node3D = load("res://assets/hands/hand_%s.glb" % s).instantiate()
+		Paint.dress(h, Paint.mat("res://assets/hands/hand.png"))
+		h.position = Vector3(0, 1.2, 0)
+		world.add_child(h)
+		hands.append(h)
+	for i in 5:
+		await get_tree().process_frame
+	for h in hands:
+		h.queue_free()
+	for it in kitchen.items:
+		if it.skin.material_overlay == glow:
+			it.skin.material_overlay = null
+	var t := create_tween()
+	t.tween_property(cover, "color:a", 0.0, 0.5)
+	t.tween_callback(top.queue_free)
 
 
 func _exit_tree() -> void:
@@ -109,6 +145,7 @@ func _joined(whole: Dictionary) -> void:
 
 
 func _sit_down() -> void:
+	pace.fresh()
 	cooking = true
 	mouse.flat = kitchen.flat
 	touch.flat = kitchen.flat
@@ -193,6 +230,10 @@ func _process(dt: float) -> void:
 	if hud.pause.visible != (Input.mouse_mode == Input.MOUSE_MODE_VISIBLE) and not hud.touch:
 		_capture()
 	_hints()
+	Sfx.hold("fire", "fire", Clearing.FIRE + Vector3(0, 0.3, 0), 1.0, 2.6)
+	var ears := get_viewport().get_camera_3d() if view.view.get_camera_3d() == null else view.view.get_camera_3d()
+	if ears:                                                  # the wind is all around
+		Sfx.hold("wind", "wind", ears.global_position + Vector3(0, 1.5, 0), 0.8)
 	if _show_speed and _check == null:
 		hud.speed("%d fps" % Engine.get_frames_per_second())
 
@@ -205,7 +246,7 @@ func _hints() -> void:
 		return
 	var what := ""
 	if f.working():
-		what = {FlatHands.POUR: "pour", FlatHands.STIR: "stir", FlatHands.KNEAD: "knead"}.get(f.state, f.job)
+		what = {FlatHands.POUR: "pour", FlatHands.STIR: "stir", FlatHands.KNEAD: "knead"}.get(f.state, f._job.title() if f._job else "")
 	elif f.state == FlatHands.FREE or f.state == FlatHands.CARRY:
 		what = f.job
 	hud.aim(what, not f.done.has(what), f.working())

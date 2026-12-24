@@ -2,12 +2,9 @@ class_name Clearing
 extends Node3D
 ## The place: a cart stopped for the night between giant trunks, its lanterns, a camp fire, and the solid parts you can put things on.
 
-const NIGHT := Color("211e19")
 const LANTERNS := [Vector3(-0.78, 2.16, 0.63), Vector3(0.78, 2.16, -0.63)]
 const FIRE := Vector3(2.35, 0.0, 2.75)                       # the same place as in tools/art/place.py
-var key := SpotLight3D.new()
-var fire := OmniLight3D.new()
-var _lit: Array[ShaderMaterial] = []
+var night := Night.new()                                     # all light, see look/night.gd
 
 
 func _ready() -> void:
@@ -18,50 +15,9 @@ func _ready() -> void:
 
 
 func _light() -> void:
-	var we := WorldEnvironment.new()
-	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = NIGHT
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("5f7690")
-	e.ambient_light_energy = 0.2
-	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	e.fog_enabled = true                                     # a wall one looks into, in the colour of the night
-	e.fog_mode = Environment.FOG_MODE_DEPTH
-	e.fog_light_color = NIGHT
-	e.fog_depth_begin = 3.0
-	e.fog_depth_end = 17.0
-	e.fog_depth_curve = 0.75
-	e.fog_density = 1.0
-	e.fog_sky_affect = 0.0
-	we.environment = e
-	add_child(we)
-	# the lantern at the front left is the key: the shadow under a hand tells you how high it is
-	key.light_color = Color("ffc697")
-	key.light_energy = 1.25
-	key.spot_range = 5.2
-	key.spot_angle = 68.0
-	key.spot_angle_attenuation = 0.8
-	key.spot_attenuation = 0.75
-	key.shadow_enabled = true
-	key.shadow_bias = 0.03
-	key.shadow_normal_bias = 0.7
-	key.shadow_opacity = 0.9
-	add_child(key)
-	key.look_at_from_position(LANTERNS[0] + Vector3(0.03, -0.02, -0.03), Vector3(-0.05, 0.9, 0.02), Vector3.RIGHT)
-	for i in LANTERNS.size():
-		var l := OmniLight3D.new()
-		l.light_color = Color("ffa85c")
-		l.light_energy = 0.5 if i else 0.28
-		l.omni_range = 3.0
-		l.omni_attenuation = 1.5
-		l.position = LANTERNS[i]
-		add_child(l)
-	var moon := DirectionalLight3D.new()                     # hardly there: it only parts the shapes from the night
-	moon.light_color = Color("7f9cc4")
-	moon.light_energy = 0.05
-	add_child(moon)
-	moon.look_at_from_position(Vector3(3.0, 4.0, -2.6), Vector3.ZERO)
+	night.lanterns = LANTERNS
+	night.fire_at = FIRE
+	add_child(night)
 
 
 func _cart() -> void:
@@ -132,7 +88,7 @@ func _forest() -> void:
 			one.material_override = m
 			one.name = kind
 			_still(one)
-		_lit.append(m)
+		night.lit(m)
 	place.free()
 
 
@@ -197,21 +153,4 @@ func _fire() -> void:
 		g.scale = Vector3.ONE * l[1]
 		g.position = l[0]
 		_still(g)
-	fire.light_color = Color("ff8a3c")
-	fire.omni_range = 7.0
-	fire.omni_attenuation = 1.3
-	fire.light_cull_mask = 1
-	fire.position = FIRE + Vector3(0, 0.6, 0)
-	add_child(fire)
-	for m in _lit:
-		m.set_shader_parameter("fire_at", fire.position)
-	_lit.append(em)
-
-
-## the fire is never still: two slow swings and a nervous one
-func _process(_dt: float) -> void:
-	var t := Time.get_ticks_msec() * 0.001
-	var f := 0.90 + 0.06 * sin(t * 2.1) + 0.04 * sin(t * 5.3 + 1.0) + 0.05 * sin(t * 11.0 + 3.0 * sin(t * 1.7))
-	fire.light_energy = 1.5 * f
-	for m in _lit:
-		m.set_shader_parameter("fire_light", Vector3(1.0, 0.46, 0.15) * 4.2 * f)
+	night.lit(em)

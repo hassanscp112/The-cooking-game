@@ -20,6 +20,8 @@ var lean_near := 0.5             # and how near to it your head goes
 var head := Vector3.ZERO
 var _bend := Vector3.ZERO
 var _bend_v := Vector3.ZERO
+var _walked := 0.0
+var _was_at := Vector2.ZERO
 var camera: Camera3D
 var body: Node3D
 var kitchen: Kitchen
@@ -147,6 +149,11 @@ func frame(dt: float) -> void:
 func after(dt: float) -> void:
 	for h in hands:
 		h.show_frame(dt, local)
+	_walked += place.distance_to(_was_at)
+	_was_at = place
+	if _walked > 0.62:                                        # you hear your own steps, and your friends'
+		_walked = 0.0
+		Sfx.play("step", Vector3(place.x, 0.05, place.y), 0.8 if local else 1.0)
 
 
 func _follow_news(dt: float) -> void:
