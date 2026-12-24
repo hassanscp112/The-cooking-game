@@ -1,0 +1,219 @@
+extends HandJob
+## What you gathered goes where you point, all of it with one press. It slides off the knife over its edge, a hand turns over,
+## and a whole cutting board leans until everything on it has slid into the pot. On the table the pile is laid down.
+## A short press does all of it; if you keep pressing and let go, the rest stays.
+
+const RIM := 0.10                # this high over the rim: the fall is worth seeing
+
+var _v: Item                     # the pot, or null: the table
+var _spot := Vector3.ZERO
+var _aim := Vector3.ZERO
+var _t := 0.0
+var _done := true
+var _lean := 0.0
+var _slid := 0.0
+var _rest := 0.0
+var _from := {}                  # number of a piece -> [where it sat, how long it still sticks]
+var _order: Array[Item] = []     # a hand: who falls first
+var _all := 1.0
+var _blade := Vector3.FORWARD
+var _rng := RandomNumberGenerator.new()
+
+
+func _heap() -> Heap:
+	return f.cook.kitchen.get_node("Cuts").heap
+
+
+func title() -> String:
+	return "tip" if _v else "lay"
+
+
+func _board(it: Item) -> bool:
+	return it.card.has("tray") and not it.cargo.is_empty()
+
+
+func fits(held: Item, hit: Dictionary) -> Item:
+	if held == null or not f.cook.kitchen.has_node("Cuts"):
+		return null
+	var full := _heap().loaded(held)
+	if not full and not _board(held) or hit.is_empty():
+		return null
+	var it := hit.collider as Item
+	var v: Item = it if it and it.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
+	if v and v != held and v.round_part() > 0.05:
+		_v = v
+		return v
+	if not full or (hit.normal as Vector3).y < 0.5 and it == null or f.cook.kitchen.table_gap(Vector2(hit.position.x, hit.position.z)) > 0.0:
+		return null
+	_v = null
+	_aim = hit.position
+	return held
+
+
+# ---------------------------------------------------------------- over the pot
+
+func _middle() -> Vector3:
+	return Vector3(_v.global_position.x, f.cook.kitchen.rim_of(_v), _v.global_position.z) if _v else _spot
+
+
+func _pose() -> Transform3D:
+	var it := f.hand().held
+	var c := _middle()
+	if it.kind == "knife":                                    # across the pot from your side, and it rolls over its edge towards you
+		var nose := 0.10 + 0.12 * minf(1.0, _lean)
+		var z := -(_blade * cos(nose) + Vector3.DOWN * sin(nose))
+		var up := (Vector3.UP - z * z.y).normalized().rotated(-z, _lean)
+		var b := Basis(up, z.cross(up), z)
+		var right := _blade.cross(Vector3.UP)
+		return Transform3D(b, c + Vector3.UP * ((RIM if _v else 0.05) + 0.05 * minf(1.0, _lean)) - right * 0.035 * minf(1.0, _lean) - b * (it.card.solid[0].box as Vector3))
+	if it.card.has("two"):
+		return _over_near_edge(it)
+	var p := c + Vector3.UP * (RIM + 0.03 if _v else 0.085)
+	p += f.cook.facing().x * 0.04
+	var level := f._turned(p, false)
+	var axis := (level * f.hand().use.basis.z)
+	axis = Vector3(axis.x, 0, axis.z).normalized()
+	return Transform3D(Basis(axis, _lean) * level, p)
+
+
+## The board is held over the far side of the pot and leans towards you, so you see everything slide down and fall in.
+## Leaning away from you, its back would hide all of it
+func _over_near_edge(it: Item) -> Transform3D:
+	var to := f.cook.facing().z
+	var level := f._turned(_middle(), true)
+	var edge := level.x if level.x.dot(to) > 0.0 else -level.x
+	level = Basis(Vector3.UP, edge.signed_angle_to(to, Vector3.UP) * 0.7) * level      # its long edge almost straight in front of you
+	var lean := 0.25 + _lean
+	var b := Basis(Vector3.UP.cross(to).normalized(), lean) * level
+	var half: Vector3 = it.card.tray
+	var lip := absf(to.dot(level.x)) * half.x + absf(to.dot(level.z)) * half.z
+	return Transform3D(b, _middle() + Vector3.UP * 0.05 - to * _v.round_part() * 0.25 - b * (level.inverse() * to * lip + Vector3.UP * half.y))
+
+
+func _set_out() -> void:
+	_blade = (f.cook.facing() * Vector3(-0.90, 0, -0.45)).normalized()
+
+
+func hover(_dt: float) -> Variant:
+	if _v == null:
+		return null
+	_lean = 0.0
+	_set_out()
+	return _pose()
+
+
+# ---------------------------------------------------------------- tipping
+
+func begin(on: Item, at: Vector3) -> void:
+	_v = on if on != f.hand().held else null
+	_spot = _aim if _v == null else at
+	_t = 0.0
+	_done = false
+	_lean = 0.0
+	_slid = 0.0
+	_rest = 0.0
+	_from.clear()
+	_order.clear()
+	_set_out()
+	var it := f.hand().held
+	_all = maxf(1.0, it.cargo.size())
+	if _heap().loaded(it):
+		_order.assign(it.cargo)
+		var side := it.global_basis.inverse() * f.cook.facing().x
+		_order.sort_custom(func(a: Item, b: Item) -> bool: return a.seat.origin.y - a.seat.origin.dot(side) > b.seat.origin.y - b.seat.origin.dot(side))
+		if it.kind == "knife":                                 # the edge is the low side, and what lies on top goes first
+			_order.sort_custom(func(a: Item, b: Item) -> bool: return a.seat.origin.x - a.seat.origin.y > b.seat.origin.x - b.seat.origin.y)
+		var last := 0.20 + 0.40 * _all / Heap.MOST
+		for i in _order.size():
+			_from[_order[i].id] = [_order[i].seat, last * i / _all + _rng.randf() * 0.05]
+
+
+func work_at() -> Vector3:
+	return _middle() + Vector3.UP * (0.02 if _v else 0.0)
+
+
+func frame(dt: float, drag: Vector2) -> Transform3D:
+	var it := f.hand().held
+	if it == null:
+		_done = true
+		return f.hand().aim
+	_t += dt
+	var there := it.global_position.distance_to(_pose().origin) < 0.07 or _t > 0.45
+	if _done:
+		_lean = move_toward(_lean, 0.0, dt * 5.0)
+	elif it.card.has("two"):
+		if there or _lean > 0.0:
+			_lean = minf(1.12, _lean + dt * (1.5 + maxf(0.0, drag.y) * 10.0))
+		if it.cargo.is_empty():
+			_rest += dt                                        # it stays up there until you have seen them fall in
+		if _rest > 0.55 or _t > 3.0:
+			_done = true
+	elif there or _lean > 0.0:
+		if it.kind == "knife":
+			_off_the_blade(it, dt)
+		else:
+			_out_of_the_hand(it, dt)
+			if f.hand().held == null:
+				return f.hand().aim
+	return _pose()
+
+
+## it leans, and they slide down over its edge: the ones on top first, the whole length of the blade
+func _off_the_blade(it: Item, dt: float) -> void:
+	if _lean == 0.0:
+		Sfx.play("scrape", it.global_position, 0.35, 1.2)
+	_lean = minf(1.35, _lean + dt * 5.5)
+	if _lean > 0.45:
+		_slid += dt
+	var edge: float = (it.card.solid[0].box as Vector3).y - (it.card.solid[0].half as Vector3).y
+	for o: Item in it.cargo.duplicate():
+		if not _from.has(o.id):
+			_from[o.id] = [o.seat, 0.0]
+		var from: Array = _from[o.id]
+		var t := maxf(0.0, _slid - float(from[1]))
+		o.seat = from[0]
+		o.seat.origin.y -= 2.6 * t * t + 0.12 * t
+		if t > 0.0 and o.seat.origin.y < edge + 0.006:
+			o.global_transform = (it.global_transform * o.seat).orthonormalized()
+			_heap().drop(o, _fall(o, Vector3.DOWN * 0.3), _v)
+	if it.cargo.is_empty():
+		_done = true
+
+
+## it turns over
+func _out_of_the_hand(it: Item, dt: float) -> void:
+	_lean = minf(2.3, _lean + dt * (6.5 if _lean < 0.6 else lerpf(6.5, 3.4, _all / Heap.MOST)))
+	var due := clampf((_lean - 0.65) / 1.35, 0.0, 1.0) * (_all + 1.0)
+	while _order and _all - _order.size() < due - 0.5:
+		var o: Item = _order.pop_front()
+		if is_instance_valid(o) and o.inside == it:
+			_heap().drop(o, _fall(o, Vector3.DOWN * 0.2), _v)
+	if _lean >= 2.0 and _order.is_empty():
+		var h := f.hand()
+		var v := _fall(it, Vector3.DOWN * 0.2)
+		f.cook.kitchen.release(h)
+		it.fly(v, Vector3(_rng.randfn(), 0, _rng.randfn()) * 3.0)
+		h.squeeze = 0.0
+		_done = true
+
+
+## A cook's aim: what is tipped over a pot lands in the pot, spread over it. On the table it stays together
+func _fall(o: Item, v: Vector3) -> Vector3:
+	var c := _middle()
+	var high := maxf(0.03, o.global_position.y - c.y + (0.06 if _v else 0.0))
+	var t := sqrt(2.0 * high / 9.8)
+	var room := maxf(0.0, _v.round_part() - minf(o.wide(), 0.05) - 0.03) * 0.75 if _v else 0.035 + 0.0008 * _all
+	var a := _rng.randf() * TAU
+	var to := c + Vector3(cos(a), 0, sin(a)) * room * sqrt(_rng.randf()) - o.global_position
+	var out := Vector3(to.x, 0, to.z) / t
+	return out.limit_length(1.3 if _v else 0.8) + Vector3(0, minf(0.0, v.y) * 0.5, 0)
+
+
+func busy() -> bool:
+	return not _done and f.hand().held != null
+
+
+## a long press stops where you let go
+func end(_moved: float, seconds: float) -> void:
+	if seconds > 0.45:
+		_done = true
