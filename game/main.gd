@@ -41,7 +41,6 @@ func _ready() -> void:
 	hud.go.connect(go)
 	hud.leave.connect(leave)
 	hud.check.connect(speed_check)
-	hud.redraw_mode.connect(_other_mode)
 	hud.other_picture.connect(func() -> void:
 		view.choose((view.look + 1) % PixelView.LOOKS.size())
 		hud.picture_text(view.title()))
@@ -52,7 +51,6 @@ func _ready() -> void:
 	Net.lost.connect(_lost)
 	Net.found_changed.connect(func() -> void: hud.kitchens(Net.found))
 	kitchen.cooks_changed.connect(_company)
-	hud.mode_text("Drawing: %s" % _mode_name())
 	hud.picture_text(view.title())
 	to_front()
 	pace.kitchen = kitchen
@@ -78,9 +76,8 @@ func _warm_up() -> void:
 	top.layer = 100
 	top.add_child(cover)
 	add_child(top)
-	var glow: Material = preload("res://look/aimed.tres")
 	for it in kitchen.items:
-		it.skin.material_overlay = glow
+		it.skin.material_overlay = Paint.aimed(it.skin)
 	var hands: Array[Node3D] = []
 	for s: String in ["right", "left"]:
 		var h: Node3D = load("res://assets/hands/hand_%s.glb" % s).instantiate()
@@ -93,8 +90,7 @@ func _warm_up() -> void:
 	for h in hands:
 		h.queue_free()
 	for it in kitchen.items:
-		if it.skin.material_overlay == glow:
-			it.skin.material_overlay = null
+		it.skin.material_overlay = null
 	var t := create_tween()
 	t.tween_property(cover, "color:a", 0.0, 0.5)
 	t.tween_callback(top.queue_free)
@@ -248,25 +244,11 @@ func _hints() -> void:
 	if f.working():
 		what = {FlatHands.POUR: "pour", FlatHands.STIR: "stir", FlatHands.KNEAD: "knead"}.get(f.state, f._job.title() if f._job else "")
 	elif f.state == FlatHands.FREE or f.state == FlatHands.CARRY:
-		what = f.job
+		what = "sure" if f.job == "throw" and f.sure else f.job
 	hud.aim(what, not f.done.has(what), f.working())
 
 
 # ------------------------------------------------------------ measuring
-
-func _mode_name() -> String:
-	return "simple" if RenderingServer.get_current_rendering_method() == "gl_compatibility" else "new"
-
-
-## the other way of drawing starts with the next launch
-func _other_mode() -> void:
-	var now := RenderingServer.get_current_rendering_method()
-	var next := "mobile" if now == "gl_compatibility" else "gl_compatibility"
-	var f := FileAccess.open("user://drawing.cfg", FileAccess.WRITE)
-	f.store_string("config_version=5\n\n[rendering]\n\nrenderer/rendering_method=\"%s\"\nrenderer/rendering_method.mobile=\"%s\"\n" % [next, next])
-	f.close()
-	hud.mode_text("Close the game and open it again")
-
 
 func speed_check() -> void:
 	if _check:

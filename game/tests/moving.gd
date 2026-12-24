@@ -1,0 +1,340 @@
+extends Node
+## How a cook gets around, throws, catches and shoves:   godot --headless --fixed-fps 60 res://tests/moving.tscn
+
+var main := Main.new()
+var k: Kitchen
+var f: FlatHands
+var c: Cook
+var bad := 0
+var good := 0
+var _gap := 0.0                  # the most a hand was ever away from what it holds, as drawn
+
+
+## last of all in a frame, when everything stands where it will be drawn
+func _process(_dt: float) -> void:
+	if c and f.hand().held:
+		_gap = maxf(_gap, f.hand().shown.origin.distance_to(f.hand().held.global_transform * f.hand().grip.origin))
+
+
+func _ready() -> void:
+	process_priority = 1000
+	get_tree().root.add_child.call_deferred(main)
+	await wait(0.2)
+	k = main.kitchen
+	main.start()
+	f = k.flat
+	c = k.my_cook()
+	await wait(0.5)
+	var only := OS.get_cmdline_user_args()
+	for t: Callable in [_running, _jumping, _on_a_log, _walking_off, _with_a_bowl, _throwing, _catching, _shoving, _by_finger]:
+		if only and String(t.get_method()) not in only:
+			continue
+		await t.call()
+		f.walk = Vector2.ZERO
+		f.sprint = false
+		f.grip = false
+		await wait(0.4)
+		if f.hand().held:
+			k.release(f.other()) if f.other().held else null
+			k.release(f.hand())
+		k.tidy()
+		await wait(0.6)
+	print("%d checks fine, %d wrong" % [good, bad])
+	get_tree().quit(1 if bad else 0)
+
+
+func wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+
+func check(what: String, ok: bool, more: Variant = "") -> void:
+	good += int(ok)
+	bad += int(not ok)
+	print("%s %s  %s" % ["fine  " if ok else "WRONG ", what, more])
+
+
+func thing(kind: String, nth := 0) -> Item:
+	for it in k.items:
+		if it.kind == kind:
+			if nth == 0:
+				return it
+			nth -= 1
+	return null
+
+
+## stands somewhere, still, looking at a point
+func stand(x: float, z: float, at: Vector3) -> void:
+	c.stride = Stride.new()
+	c.place = Vector2(x, z)
+	c.stride.feet = Clearing.high(c.place)
+	c._bend = Vector3.ZERO
+	await wait(0.05)
+	f.look_to(at)
+	await wait(0.1)
+
+
+func click() -> void:
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	await wait(0.02)
+
+
+func take(it: Item) -> void:
+	await stand(it.global_position.x, -1.10, it.global_position)
+	f.look_to(it.global_position)
+	await wait(0.1)
+	await click()
+	await wait(0.6)
+
+
+func _running() -> void:
+	await stand(-4.0, 1.9, Vector3(4.0, 1.6, 1.9))
+	f.walk = Vector2(0, -1)
+	var t := 0.0
+	while c.stride.v.length() < Stride.RUN * 0.9 and t < 1.0:
+		await get_tree().process_frame
+		t += 1.0 / 60
+	check("up to speed at once", t < 0.14, t)
+	await wait(0.5)
+	check("runs", absf(c.stride.v.length() - Stride.RUN) < 0.1, c.stride.v.length())
+	var at := c.place
+	f.walk = Vector2.ZERO
+	await wait(0.5)
+	check("and stops where you mean to", c.place.distance_to(at) < 0.32 and c.stride.v == Vector2.ZERO, c.place.distance_to(at))
+	await stand(-5.0, 1.9, Vector3(4.0, 1.6, 1.9))
+	f.walk = Vector2(0, -1)
+	f.sprint = true
+	await wait(0.8)
+	check("sprints", c.stride.v.length() > Stride.SPRINT - 0.2, c.stride.v.length())
+	at = c.place
+	f.walk = Vector2.ZERO
+	await wait(0.8)
+	var slid := c.place.distance_to(at)
+	check("and slides on a bit", slid > 0.6 and slid < 1.6, slid)
+
+
+func _jumping() -> void:
+	await stand(-3.5, 1.9, Vector3(4.0, 1.6, 1.9))
+	f.hop = true
+	var top := 0.0
+	var t := 0.0
+	for i in 60:
+		await get_tree().process_frame
+		top = maxf(top, c.air)
+		t += 1.0 / 60 if c.air > 0.01 else 0.0
+	check("jumps", absf(top - Stride.JUMP) < 0.06, "%.2f m, %.2f s" % [top, t])
+	check("and lands", c.stride.standing and c.air == 0.0)
+
+
+func _on_a_log() -> void:
+	var b: Dictionary = Clearing.camp().bars[0]
+	var mid := Vector3((b.a[0] + b.b[0]) / 2, 1.2, (b.a[2] + b.b[2]) / 2)
+	await stand(mid.x - 1.35, mid.z - 0.9, mid)
+	f.walk = Vector2(0, -1)
+	await wait(0.6)
+	var before := Vector2(mid.x, mid.z).distance_to(c.place)
+	check("a log stops feet", before > 0.4, before)
+	f.hop = true
+	await wait(0.13)
+	f.hop = false
+	var up := false
+	for i in 40:
+		await get_tree().process_frame
+		if Vector2(mid.x, mid.z).distance_to(c.place) < 0.28:
+			f.walk = Vector2.ZERO
+			up = true
+	await wait(0.5)
+	check("you can jump on it", up and c.stride.standing and c.stride.feet > 0.35, [up, c.stride.feet, c.place, mid])
+	f.walk = Vector2(0, -1)
+	await wait(0.8)
+	check("and off again", c.stride.feet < 0.2 and c.stride.standing, c.stride.feet)
+
+
+func _walking_off() -> void:
+	var d := thing("dough")
+	await stand(d.global_position.x, -1.10, d.global_position)
+	f.grip = true
+	await wait(0.5)
+	check("kneads", f.state == FlatHands.KNEAD, f.state)
+	var at := c.place
+	f.walk = Vector2(1, 0)
+	await wait(0.4)
+	check("walking away ends it", f.state == FlatHands.FREE and c.place.distance_to(at) > 0.4, [f.state, c.place.distance_to(at)])
+	f.walk = Vector2.ZERO
+	f.grip = false
+
+
+func _with_a_bowl() -> void:
+	var b := thing("bowl")
+	await take(b)
+	check("has the bowl", f.hand().held == b)
+	var full := b.cargo.size()
+	c.yaw = PI / 2
+	c.pitch = -0.4
+	f.walk = Vector2(0, -1)
+	await wait(0.5)
+	f.walk = Vector2.ZERO
+	await wait(0.6)
+	check("a run keeps the nuts in the bowl", b.cargo.size() == full, "%d of %d" % [b.cargo.size(), full])
+	var most := 0.0
+	_gap = 0.0
+	await stand(-1.0, 1.9, Vector3(4.0, 1.4, 1.9))
+	f.walk = Vector2(0, -1)
+	f.sprint = true
+	for i in 90:
+		await get_tree().process_frame
+		if i == 45:
+			f.walk = Vector2.ZERO
+		most = maxf(most, b.global_basis.y.angle_to(Vector3.UP))
+	check("the hand stays on it at full speed", _gap < 0.002, _gap)
+	check("a sprint makes it lean", most > 0.12 and most < 0.5, most)
+	f.look_to(Vector3(12, 3, 1.9))
+	await wait(0.1)
+	check("a full bowl is not thrown", f.job == "offer", f.job)
+
+
+func _throwing() -> void:
+	var pot := thing("cauldron")
+	for n in 3:
+		var it := thing(["carrot", "onion", "mushroom"][n], 1)
+		await take(it)
+		if f.hand().held != it:
+			check("takes the " + it.kind, false, f.hand().held)
+			continue
+		await stand([0.0, 2.4, -2.2][n], [-1.10, 1.7, 2.2][n], pot.global_position + Vector3.UP * 0.2)
+		check("aims at the pot", f.job == "throw" and f.sure, [f.job, f.sure])
+		await click()
+		check("lets it fly", f.hand().held == null and it.pace().length() > 3.0, it.pace())
+		await wait(1.6)
+		var by := Vector2(it.global_position.x - pot.global_position.x, it.global_position.z - pot.global_position.z).length() if is_instance_valid(it) else 0.0
+		check("the %s lands in the pot" % it.kind, by < pot.round_part(), [by, it.global_position, pot.global_position])
+	var o := thing("carrot", 2)
+	await take(o)
+	await stand(0, 1.6, Vector3(-3.0, 0.0, 3.0))
+	await click()
+	await wait(1.0)
+	check("on the ground where you aimed", Vector2(o.global_position.x + 3.0, o.global_position.z - 3.0).length() < 2.2 and o.global_position.y < 0.3, o.global_position)
+	await wait(3.5)
+	check("and it comes home", o.global_position.y > 0.9, o.global_position)
+
+
+func _catching() -> void:
+	var o := thing("onion", 0)
+	await stand(-3.0, 1.9, Vector3(0, 1.4, 1.9))
+	o.global_position = Vector3(0.5, 1.2, 1.9)
+	o.fly(Vector3(-6.0, 2.6, 0.0), Vector3(0, 0, 5))
+	await wait(1.0)
+	check("an empty hand catches it", f.hand().held == o, [f.hand().held, o.global_position])
+	var n := thing("onion", 1)
+	await stand(-3.0, 1.9, Vector3(0, 1.4, 1.9))
+	n.global_position = Vector3(0.5, 1.3, 1.9)
+	n.fly(Vector3(-6.0, 2.6, 0.0), Vector3(0, 0, 5))
+	for i in 42:
+		await get_tree().process_frame
+	check("a full one lets it bounce off", f.hand().held == o and n.global_position.x > -3.2, n.global_position)
+
+
+func _shoving() -> void:
+	var o := k.add_cook(77, 1, "Friend")
+	o.place = Vector2(-1.0, 1.9)
+	o.head = Vector3(-1.0, 1.64, 1.9)
+	await stand(-2.2, 1.9, Vector3(-1.0, 1.4, 1.9))
+	check("a friend in reach can be shoved", f.job == "shove", f.job)
+	await click()
+	check("and it counts once", f._again > 0.2, f._again)
+	f.walk = Vector2(0, -1)
+	await wait(0.8)
+	check("you don't walk through each other", c.place.x < -1.0 - Stride.WIDE, c.place)
+	f.walk = Vector2.ZERO
+	await wait(0.2)
+	var at := c.place
+	k._feel_shove(1, Vector2(-Stride.SHOVE, 0))
+	var top := 0.0
+	for i in 40:
+		await get_tree().process_frame
+		top = maxf(top, c.air)
+	check("a shove sends you off", c.place.distance_to(at) > 0.5 and top > 0.05, [c.place.distance_to(at), top])
+	k.drop_cook(77)
+
+
+func _finger(i: int, p: Vector2, down: int) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = p
+	e.pressed = down > 0
+	main.touch._unhandled_input(e)
+
+
+func _drag(i: int, from: Vector2, to: Vector2, s: float) -> void:
+	var n := int(s * 60)
+	for j in n:
+		var e := InputEventScreenDrag.new()
+		e.index = i
+		e.position = from.lerp(to, (j + 1.0) / n)
+		e.relative = (to - from) / n
+		main.touch._unhandled_input(e)
+		await get_tree().process_frame
+
+
+func _on_glass(p: Vector3) -> Vector2:
+	return c.camera.unproject_position(p) / Vector2(main.view.view.size) * main.view.size
+
+
+func _by_finger() -> void:
+	main.hud.touch = true
+	main.hud.cooking(true)
+	var s := main.hud.stick_at()
+	await stand(-5.0, 1.9, Vector3(4.0, 1.6, 1.9))
+	_finger(0, s, 1)
+	await _drag(0, s, s + Vector2(0, -main.hud.STICK), 0.1)
+	await wait(0.4)
+	check("the stick runs", absf(c.stride.v.length() - Stride.RUN) < 0.2, c.stride.v.length())
+	await _drag(0, s + Vector2(0, -main.hud.STICK), s + Vector2(0, -main.hud.STICK * 1.5), 0.1)
+	await wait(0.4)
+	check("out over the ring it sprints", c.stride.v.length() > Stride.SPRINT - 0.3, c.stride.v.length())
+	_finger(1, main.hud.jump_at(), 1)
+	await wait(0.15)
+	check("the arrow jumps, while the other thumb runs", c.air > 0.3 and c.stride.v.length() > 4.0, [c.air, c.stride.v.length()])
+	_finger(1, main.hud.jump_at(), -1)
+	_finger(0, s, -1)
+	await wait(1.0)
+	check("letting go stops you", c.stride.v == Vector2.ZERO, c.stride.v)
+	var o := thing("carrot", 1)
+	await stand(o.global_position.x, -1.10, o.global_position)
+	var p := _on_glass(o.global_position)
+	_finger(0, p, 1)
+	await wait(0.08)
+	_finger(0, p, -1)
+	await wait(0.6)
+	check("a tap takes a carrot", f.hand().held == o, f.hand().held)
+	var pot := thing("cauldron")
+	await stand(0.0, -1.10, pot.global_position + Vector3.UP * 0.2)
+	p = _on_glass(pot.global_position + Vector3.UP * 0.25)
+	_finger(0, p, 1)
+	await wait(0.08)
+	_finger(0, p, -1)
+	await wait(1.6)
+	var by := Vector2(o.global_position.x - pot.global_position.x, o.global_position.z - pot.global_position.z).length()
+	check("a tap on the far pot throws it in", f.hand().held == null and by < pot.round_part(), [f.hand().held, by])
+	var mate := k.add_cook(77, 1, "Friend")
+	mate.place = Vector2(-1.0, 1.9)
+	mate.head = Vector3(-1.0, 1.64, 1.9)
+	await stand(-2.2, 1.9, Vector3(-1.0, 1.4, 1.9))
+	var mid := main.view.size * 0.5
+	_finger(0, mid, 1)
+	await _drag(0, mid, mid + Vector2(200, 0), 0.3)
+	_finger(0, mid + Vector2(200, 0), -1)
+	await wait(0.1)
+	check("looking around over a friend does not shove", f._again <= 0.0, f._again)
+	await stand(-2.2, 1.9, Vector3(-1.0, 1.4, 1.9))
+	_finger(0, mid, 1)
+	await wait(0.08)
+	_finger(0, mid, -1)
+	await wait(0.1)
+	check("a tap on a friend shoves", f._again > 0.2, f._again)
+	k.drop_cook(77)
+	main.touch.forget()
+	main.touch.used = false
+	main.hud.touch = false
+	main.hud.cooking(true)
