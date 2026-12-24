@@ -1,12 +1,25 @@
 """Draws the faces in the hood, cell by cell, from the little pictures below: simple lines, only white (Hassan, 2026-12-24).
     python3 tools/travelers/faces.py game/assets/travelers/faces.png [PREVIEW.png]
 Every face is a row, its moments stand side by side. # is light, everything else is the dark of the hood.
-No eye and no mouth may look like a cross or a plus sign, not even in dots (Hassan, 2026-12-24).
+No eye and no mouth may look like a cross, a plus sign or a T, not even in dots (Hassan, 2026-12-24).
 Order and names must match FACES in game/travelers/face.gd."""
 import sys
 from PIL import Image
 
 N, MOMENTS = 20, 2
+
+
+def put(*pieces):
+    """a face out of small pictures: (from the left, from the top, picture)"""
+    rows = [['.'] * N for _ in range(N)]
+    for x, y, art in pieces:
+        for j, r in enumerate(art.split()):
+            for i, c in enumerate(r):
+                if c == '#':
+                    rows[y + j][x + i] = c
+    return '\n'.join(''.join(r) for r in rows)
+
+
 LAUGHING = """
 ....##........##....
 ...####......####...
@@ -22,6 +35,108 @@ SQUEEZED = """
 ....####....####....
 ..####........####..
 ..##............##.."""
+SMILING = """
+..####..
+.######.
+###..###
+##....##"""
+SMILE = """
+##........##
+###......###
+.###....###.
+..########..
+....####...."""
+WIDE = """
+#####
+#####
+#####
+#####
+#####"""
+SHUT_L = """
+##....
+####..
+..####
+....##
+..####
+####..
+##...."""
+SHUT_R = """
+....##
+..####
+####..
+##....
+####..
+..####
+....##"""
+TEETH = """
+##...##...##.
+###.####.####
+.####.####.##
+..##...##...."""
+SAD_L = """
+.....###
+...#####
+.#####..
+###....."""
+SAD_R = """
+###.....
+#####...
+..#####.
+.....###"""
+COUGH = """
+..####..
+.##..##.
+.##..##.
+..####.."""
+CLOSED = """
+##....##
+###..###
+.######.
+..####.."""
+PURSED = """
+.####.
+##..##
+....##
+..###.
+....##
+##..##
+.####."""
+RING = """
+..####..
+.######.
+##....##
+##....##
+##....##
+.######.
+..####.."""
+TONGUE = """
+##############
+##############
+.......##..##.
+.......##..##.
+.......##..##.
+........####.."""
+TONGUE_OUT = """
+##############
+##############
+.......##..##.
+.......##..##.
+.......##..##.
+.......##..##.
+.......##..##.
+........####.."""
+FROWN = """
+....#####....
+..#########..
+.###.....###.
+##.........##"""
+WOBBLE = """
+..##......##....
+.####....####..#
+##..##..##..####
+#....####....##.
+......##........"""
+WOBBLE_BACK = '\n'.join(r[::-1] for r in WOBBLE.split())
 FACES = [
     ('waiting', ["""
 ....................
@@ -215,7 +330,26 @@ FACES = [
 ....................
 ....................
 ...................."""]),
+    ('pleased', [put((2, 5, SMILING), (12, 5, SMILING), (4, 12, SMILE)),
+                 put((2, 4, SMILING), (12, 4, SMILING), (4, 12, SMILE))]),
+    ('hard', [put((2, 3, WIDE), (12, 4, SHUT_R), (3, 13, TEETH)),
+              put((2, 3, WIDE), (12, 4, SHUT_R), (4, 13, TEETH))]),
+    ('burnt', [put((2, 4, SAD_L), (12, 4, SAD_R), (6, 12, COUGH)),
+               put((2, 5, SAD_L), (12, 5, SAD_R), (6, 12, COUGH), (14, 13, '## ##'), (17, 10, '## ##'))]),
+    ('asleep', [put((2, 7, CLOSED), (12, 7, CLOSED), (9, 14, '### ###'), (15, 2, '#### ..#. .#.. ####')),
+                put((2, 7, CLOSED), (12, 7, CLOSED), (8, 13, '.###. #...# #...# .###.'), (13, 0, '###### ....#. ...#.. ..#... .#.... ######'))]),
+    ('sour', [put((2, 3, SHUT_L), (12, 3, WIDE), (6, 12, PURSED)),
+              put((2, 3, SHUT_L), (12, 4, '..... ##### ##### #####'), (7, 12, PURSED))]),
+    ('spicy', [put((1, 2, RING), (11, 2, RING), (3, 11, TONGUE)),
+               put((1, 2, RING), (11, 2, RING), (3, 11, TONGUE_OUT))]),
+    ('bitter', [put((2, 5, SAD_L), (12, 5, SAD_R), (3, 12, FROWN)),
+                put((2, 5, SAD_L), (12, 5, SAD_R), (4, 12, FROWN))]),
+    ('bland', [put((2, 7, '###### ######'), (12, 7, '###### ######'), (5, 14, '########## ##########')),
+               put((2, 7, '###### ...###'), (12, 7, '###### ...###'), (5, 14, '########## ##########'))]),
+    ('muddled', [put((1, 2, RING), (13, 5, '### ### ###'), (2, 12, WOBBLE)),
+                 put((3, 5, '### ### ###'), (11, 2, RING), (2, 12, WOBBLE_BACK))]),
 ]
+
 
 if __name__ == '__main__':
     C = N + 2
