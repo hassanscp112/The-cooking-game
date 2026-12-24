@@ -1,5 +1,5 @@
 """The one with the door: left home long ago and took the front door along, so home is wherever it is put up. Small, in a coat cut for
-somebody else, the key round its neck."""
+somebody else. The key is still in the lock."""
 from common import *
 
 SUEDE, FLEECE, HOSE, BOOT, GLOVE, PAINT = hexc('#84603e'), hexc('#a8987a'), hexc('#4d4a42'), hexc('#4d3527'), hexc('#5d4a35'), hexc('#52706b')
@@ -65,29 +65,27 @@ P, Q = around([[Y(140), 9.5, 9.5, 8.5], [Y(135), 13, 11.5, 11], [Y(128), 17.5, 1
 P = f.fall('collar', P, True, long=1.15, bend=.004, gap=1.4, own=1.8, frames=160)
 f.wear(P, True, 16, 6, lambda a: pick(a['t'] > 23, suede(a) * .8, fleece(a)), lambda X: f.w_cape(X, .3), hem='bottom', tight=.3)
 
-# the door: four planks with a round top, two iron bands, a ring to knock with, a keyhole
+# the door: three planks, a bit crooked at the top, two short iron hinges, a ring to knock with, a lock. No round top (it framed the head like
+# a saint's picture), no joint in the middle and no bands right across: together they made a cross
 wide, y0, y1, thick = 26., 50., 171., 2.3
 zd = girth(net, Y(108))[2] + 9.
 lean = .05
 Rd = np.stack([V3(1, 0, 0), unit(V3(0, 1, lean)), unit(V3(0, -lean, 1))], 1)
 o0 = V3(0, y0, zd)
-top = lambda x: (y1 - y0) - wide * .62 * (1 - np.sqrt(np.maximum(1 - (x / (wide * 1.02)) ** 2, 0)))
+top = lambda x: (y1 - y0) - 5 - .07 * x
 bits = []
-xs = np.array([-1, -.52, .02, .5, 1]) * wide
-for i in range(4):
+xs = np.array([-1, -.36, .34, 1]) * wide
+for i in range(3):
     a, b = xs[i] + .28, xs[i + 1] - .28
-    c = [(x, top(x)) for x in np.linspace(a, b, 4)]
-    lo = (.8, 0, .4, 1.4)[i]
+    c = [(x, top(x)) for x in np.linspace(a, b, 2)]
+    lo = (.8, 0, 1.4)[i]
     pts = [(x, y, z * thick) for x, y in [(a, lo), (b, lo)] + c for z in (-1, 1)]
     v = np.array(pts)
     v, t_, own_ = lump(v, Rd, o0)
     bits.append((v, t_, i, own_))
-for y in (20, 88):                                                       # bands on the outside, battens on the inside
-    pts = [(x, y + s * h, thick + z) for x, h in ((-wide - .4, 2.3), (wide * .55, 1.9), (wide * .72, 3.2), (wide * .92, .3)) for s in (-1, 1) for z in (-.5, .8)]
+for y in (20, 88):                                                       # hinges on the outside; nothing across the planks on the inside
+    pts = [(x, y + s * h, thick + z) for x, h in ((-wide - .4, 2.3), (-wide * .72, 2.0), (-wide * .56, 3.4), (-wide * .40, .3)) for s in (-1, 1) for z in (-.5, .8)]
     bits.append((*lump(pts, Rd, o0)[:2], 10, lump(pts, Rd, o0)[2]))
-    v, t_, own_ = board((0, 0, 0), (wide * .9, 3., 1.5), .4)
-    v = v + (0, y, -thick - 1.4)
-    bits.append((v @ Rd.T + o0, t_, 11, v))
 kx, ky = wide * .62, 56.
 v, t_, own_ = board((0, 0, 0), (2.8, 4.6, .7), .5)
 v = v + (kx, ky - 11, thick + .5)
@@ -115,7 +113,6 @@ def door(a):
     nail = ((q[:, 0] + 100) % 9.5 < 1.7) & (np.abs((v % 68) - 20) < .9) & (i == 10)
     im = pick(nail, im * 1.55, im)
     c = pick(i >= 10, im, c)
-    c = pick(np.abs(i - 11) < .3, hexc('#5e4630') * photo('planks', v, q[:, 0], 50), c)
     hole = (np.abs(i - 12) < .3) & ((((q[:, 0] - kx) ** 2 + (v - ky + 9.8) ** 2) < 1.3) | ((np.abs(q[:, 0] - kx) < .62) & (v < ky - 9.8) & (v > ky - 13.6))) & (n[:, 2] > .5)
     c = pick(hole, hexc('#120d0a') * np.ones_like(c), c)
     c = pick(np.abs(i - 13) < .3, iron(a['p'], a['n'], BRASS * .95), c)
@@ -133,24 +130,10 @@ for s in (-1, 1):
     v, t_, o = rope(path, 1.25, 5)
     f.put(made([(v, t_, 0, o)], 46, lambda X: f.weights(len(X), chest=.8, **{'collar_' + ('R' if s > 0 else 'L'): .2}), lambda a: twisted(a['q'], ROPE), crease=60))
 
-# the key, as long as a hand
-g = np.linspace(0, 2 * np.pi, 17)
-yk = Y(107)
-loop = np.stack([np.sin(g) * 11.5, Y(120) + 5.5 * np.cos(g), 0 * g], 1)
-cord = f.on(np.array([[-12.5, Y(127), -3], [-9, Y(120), -13], [-3.5, Y(112), -16], [0, yk + 1.5, -16], [3.5, Y(112), -16], [9, Y(120), -13], [12.5, Y(127), -3]], float), 1.1)
-k_ = np.linspace(0, 6, 15)
-cord = curve(np.arange(7), cord, k_)
-v, t_, o = rope(cord, .62, 4)
-bits = [(v, t_, 0, o)]
-zk = cord[7][2] - 1.1
-at_ = V3(0, yk, zk)
-v, t_ = tube([at_ + (2.6 * np.sin(x), -1.6 + 2.6 * np.cos(x), 0) for x in np.linspace(0, 2 * np.pi, 9)], .85, 5, (0, 0, 1))
-bits.append((v, t_, 1))
-v, t_ = tube([at_ + (0, -4, 0), at_ + (0, -9, -.3), at_ + (0, -15.5, -.4)], [.95, .85, .9], 6, (0, 0, 1))
-bits.append((v, t_, 1))
-for dy, L in ((-14.6, 3.4), (-12.4, 2.6)):
-    bits.append((*board(at_ + (L * .5 + .4, dy, -.4), (L * .5, .75, .6), .1)[:2], 1))
-f.put(made(bits, 60, lambda X: f.weights(len(X), chest=1.), lambda a: pick(a['id'] < .5, a['p'] * 0 + hexc('#4a3524'), iron(a['p'], a['n'], BRASS * .9)), crease=45))
+# the key, forgotten in the lock
+c0 = V3(kx, ky - 10, thick + 1.)
+bits = [tube([c0, c0 + (0, 0, 4.5)], [.9, .8], 6)[:2] + (0,), tube([c0 + (2.6 * np.sin(x), -1.2 - 2.6 * np.cos(x) * 1.1, 6.6 - .12 * np.cos(x)) for x in np.linspace(0, 2 * np.pi, 9)], .85, 5, (0, 0, 1))[:2] + (0,)]
+f.put(made([(v @ Rd.T + o0, t_, i) for v, t_, i in bits], 36, lambda X: f.weights(len(X), chest=1.), lambda a: iron(a['p'], a['n'], BRASS * .9), crease=45))
 
 boot(f, BOOT, high=23, top=.95)
 mitten(f, GLOVE, 'wool', size=.92)
