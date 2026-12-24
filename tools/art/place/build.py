@@ -11,19 +11,23 @@ import numpy as np
 import camp
 import ground
 import layout as at
+import leaves
 import trees
 from kit import Glb, Shape, curve, mat4
 
-SCANS, OUT = sys.argv[1:3]
+SCANS, OUT = sys.argv[1:3]                                    # and --leaves: cut the leaves out of the scans again
 os.makedirs(OUT, exist_ok=True)
 t0 = time.time()
 g = Glb()
 mat = {n: g.material(n) for n in ('Ground', 'Bark', 'Leaves', 'Stone', 'Ends')}
+if not os.path.exists(os.path.join(OUT, 'leaves.png')) or '--leaves' in sys.argv:
+    leaves.sheet(SCANS, os.path.join(OUT, 'leaves.png'))
 
 # ------------------------------------------------------------ ground and its height map
 skin, high = ground.ground()
 skin.put(g, 'Ground', mat['Ground'])
 ground.ground_map(high).save(os.path.join(OUT, 'map.png'), optimize=True)
+ground.wet_map().save(os.path.join(OUT, 'wet.png'), optimize=True)
 CELL, LO, SIZE = .25, np.array([-20., -14.]), (161, 177)
 gx, gz = np.meshgrid(LO[0] + CELL * np.arange(SIZE[0]), LO[1] + CELL * np.arange(SIZE[1]))
 hm = high(np.stack([gx.ravel(), gz.ravel()], 1))
@@ -42,13 +46,15 @@ for k in used:
         s, tw, cr = trees.tree(seed, fine)
     twigs[k], creep[k], wide[k] = tw, cr, .98 if k == 'Oak' else .52
     s.put(g, 'Tree_' + k, mat['Bark'])
+    leaves.boughs(tw, 50 + len(twigs), 2 if k == 'Oak' else trees.KINDS[k][1]).put(g, 'Leaves_' + k, mat['Leaves'])
 for i, t in enumerate(at.TREES):
     x, z = t['at']
     ring = np.array([[np.cos(a), np.sin(a)] for a in np.arange(12) * .5236]) * (1.45 if t['kind'] == 'Oak' else .85 * t['size'])
     y = float(at.height(ring + [x, z]).min()) + .06
     t['y'] = y
     turn = 0. if t['kind'] == 'Oak' else t['turn']
-    g.again('Tree_%s_AT_%d' % (t['kind'], i), 'Tree_' + t['kind'], mat4(x, y, z, turn, t['size']))
+    for part in ('Tree_', 'Leaves_'):
+        g.again('%s%s_AT_%d' % (part, t['kind'], i), part + t['kind'], mat4(x, y, z, turn, t['size']))
 
 under = Shape()
 for i, t in enumerate(at.TREES):
@@ -56,6 +62,16 @@ for i, t in enumerate(at.TREES):
         k = t['kind']
         trees.roots(under, t['at'], 0. if k == 'Oak' else t['turn'], t['size'], wide[k], creep[k], lambda q: high(q), 900 + i, at.seen)
 under.put(g, 'Roots', mat['Bark'])
+
+# ------------------------------------------------------------ what grows low and what has fallen
+grown = leaves.green_places()
+for what in ('Fern', 'Bush'):
+    for k in range(3):
+        getattr(leaves, what.lower())(80 + k).put(g, '%s_%d' % (what, k), mat['Leaves'])
+for i, (what, x, z, size, turn) in enumerate(grown):
+    kind = '%s_%d' % (what, i % 3)
+    g.again('%s_AT_%d' % (kind, i), kind, mat4(x, float(high([[x, z]])[0]) - .02, z, turn, size))
+leaves.litter(high).put(g, 'Litter', mat['Leaves'])
 
 # ------------------------------------------------------------ camp
 bark, ends, sat = Shape(), Shape(), Shape()
@@ -98,4 +114,5 @@ info = dict(
     map=list(ground.MAP), clearing=[r3(p) for p in at.CLEARING[::2]], circles=circles, bars=bars, road_stone=[*at.L['road_stone'][:2], at.L['road_stone'][2]],
     ground=dict(cell=CELL, x=float(LO[0]), z=float(LO[1]), wide=SIZE[0], long=SIZE[1], mm=base64.b64encode((np.clip(hm, -30, 30) * 1000).round().astype('<i2').tobytes()).decode()))
 json.dump(info, open(os.path.join(OUT, 'camp.json'), 'w'), separators=(',', ':'))
+print('%d ferns and bushes' % len(grown))
 print('%d trees, %d solid rounds, %d seats, %.1f s' % (len(at.TREES), len(circles), len(seats), time.time() - t0))

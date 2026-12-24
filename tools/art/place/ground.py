@@ -102,6 +102,31 @@ def ground_map(high):
     return Image.fromarray((np.clip(c, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA')
 
 
+def wet(p):
+    """0 dry to 1 under water: the ruts of the road and of the cart, a few low spots where people walk"""
+    s, d = at.road.at(p)
+    ts, td = at.track.at(p)
+    q = at.lift(p, 7.)
+    big, small = at.N1.fbm(q, .45, 2), at.N2.fbm(q, 1.6, 2)
+    rut = np.clip(-at.ruts(s, d, at.HALF, 1., 1.) * 1.05, 0, 1) * (1 - step(at.HALF - .1, at.HALF + .3, np.abs(d)))
+    out = rut * step(.30, .56, big + .35 * (small - .5)) + .75 * step(.60, .70, small + .4 * (big - .5)) * (1 - step(at.HALF - .5, at.HALF, np.abs(d)))
+    cart = np.clip(-at.ruts(ts, td, at.TRACK_HALF, 1., 9.), 0, 1) * (1 - step(at.TRACK_HALF, at.TRACK_HALF + .3, np.abs(td))) * step(2.6, 3.6, np.hypot(p[:, 0], p[:, 1]))
+    out = np.maximum(out, cart * step(.44, .62, small) * .9)
+    fire = np.hypot(p[:, 0] - at.FIRE[0], p[:, 1] - at.FIRE[2])
+    trod = kinds(p)[:, 1] < .5
+    logs = np.min([np.abs(np.hypot(*(p - (at.log_ends(i)[0] + at.log_ends(i)[1])[[0, 2]] / 2).T)) for i in range(2)], 0)
+    out = np.maximum(out, .85 * step(.63, .73, at.N3.fbm(q, 1.2, 2)) * trod * step(1.25, 1.9, fire) * step(.5, .9, logs) * step(.7, 1.3, np.hypot(np.maximum(np.abs(p[:, 0]) - 1.72, 0), np.maximum(np.abs(p[:, 1]) - .74, 0))))
+    return np.clip(out, 0, 1)
+
+
+def wet_map():
+    n = 1024
+    u = (np.arange(n) + .5) / n * MAP[2]
+    x, z = np.meshgrid(MAP[0] + u, MAP[1] + u)
+    w = gaussian_filter(wet(np.stack([x.ravel(), z.ravel()], 1)).reshape(n, n), .8)
+    return Image.fromarray((w * 255 + .5).astype(np.uint8), 'L')
+
+
 def shades(p):
     """darker under the cart, beside the logs, between the roots and deep in the forest"""
     foot = .35 + .65 * step(.7, 2.1, at.near_trunk(p))

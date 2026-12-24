@@ -52,7 +52,9 @@ Where the fire, the logs, the road and the trees stand is written in `tools/art/
 
     cd tools/art/place && python3 build.py /mnt/project-files/cc0/scans ../../../game/assets/place
 
-It writes the shapes (`place.glb`), a map of the ground (`map.png`: mud, leaves, moss, and what the fire sees) and the numbers the game needs (`camp.json`). `world/clearing.gd` puts it together. Others ask it: `Clearing.camp().seats`, `.path_in`, `.road`, `Clearing.high(xz)`, `Clearing.room_for(xz)`, `Clearing.FIRE`, `Clearing.fire_power()`.
+It writes the shapes (`place.glb`), a map of the ground (`map.png`: mud, leaves, moss, and what the fire sees), where water stands (`wet.png`), the sheet of leaves (`leaves.png`, only with `--leaves`) and the numbers the game needs (`camp.json`). `world/clearing.gd` puts it together. Others ask it: `Clearing.camp().seats`, `.path_in`, `.road`, `Clearing.high(xz)`, `Clearing.room_for(xz)`, `Clearing.FIRE`, `Clearing.fire_power()`.
+
+The light follows `Night.EVENING` (0 is Hassan's first picture, 1 the second). What stands still gets the sky and the fire from `look/evening.gdshaderinc`, not from lamps; `EVENING_LIGHT` in `clearing.gd` says how light the forest is. The trees are cut into seven slices, so only those in view are drawn.
 
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a" plain     # the grey version, with grey figures for size
     godot res://tests/plan.tscn -- OUT.png 18.2 3.2 plain                    # seen from above

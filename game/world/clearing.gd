@@ -131,6 +131,7 @@ func _cart() -> void:
 
 
 ## what each shape wears: three photo tiles, see look/scan.gdshader
+const EVENING_LIGHT := [2.2, 4.8]                            # what the sky gives the forest at Night's 0 and at its 1
 const WEARS := {"Ground": ["earth", "leaves", "moss", "mud"], "Roots": ["bark", "moss", "moss"], "Tree": ["bark", "moss", "moss"], "Rocks": ["stone", "moss", "moss"],
 	"Fire_Stones": ["stone", "burned", "moss"], "Road_Stone": ["stone", "burned", "moss"], "Logs": ["bark", "burned", "moss"], "Seats": ["bark", "wood", "moss"], "Log_Ends": ["log_end", "burned", "moss"]}
 const GREYS := {"earth": 0.24, "leaves": 0.21, "moss": 0.21, "mud": 0.40, "bark": 0.30, "stone": 0.36, "burned": 0.10, "log_end": 0.46, "wood": 0.38}
@@ -153,8 +154,23 @@ func _wear(kind: String) -> ShaderMaterial:
 	if kind == "Ground":
 		var at: Array = camp().map
 		m.set_shader_parameter("map", load("res://assets/place/map.png"))
+		if not plain:
+			m.set_shader_parameter("wet", load("res://assets/place/wet.png"))
+			m.set_shader_parameter("mist", Night.dial(Night.AIR))
 		m.set_shader_parameter("map_at", Vector4(at[0], at[1], at[2], at[2]))
 	night.lit(m)
+	m.set_shader_parameter("evening", Night.dial(EVENING_LIGHT))
+	return m
+
+
+
+func _leafy(kind: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://look/leaf.gdshader")
+	m.set_shader_parameter("tile_a", load("res://assets/place/leaves.png"))
+	m.set_shader_parameter("sway", {"Leaves": 0.045, "Fern": 0.02, "Bush": 0.02, "Litter": 0.0}[kind])
+	night.lit(m)
+	m.set_shader_parameter("evening", Night.dial(EVENING_LIGHT))
 	return m
 
 
@@ -168,17 +184,23 @@ func _forest() -> void:
 				many[kind] = []
 			many[kind].append(n.transform)
 	var bark := _wear("Tree")
+	var green := {}
+	for kind: String in ["Leaves", "Fern", "Bush", "Litter"]:
+		green[kind] = _leafy(kind)
 	for n: Node3D in place.get_children():
 		var kind := String(n.name)
 		if "_AT_" in kind:
 			continue
 		var mesh: Mesh = (n as MeshInstance3D).mesh
+		var leafy: Material = green.get(kind.get_slice("_", 0))
+		if plain and leafy:
+			continue
 		if many.has(kind):
-			_many(mesh, bark, many[kind])
+			_many(mesh, leafy if leafy else bark, many[kind])
 			continue
 		var one := MeshInstance3D.new()
 		one.mesh = mesh
-		one.material_override = _wear(kind)
+		one.material_override = leafy if leafy else _wear(kind)
 		one.name = kind
 		if kind == "Road_Stone":
 			var at: Array = camp().road_stone
@@ -186,6 +208,9 @@ func _forest() -> void:
 			one.rotation.y = at[2]
 		_still(one)
 	place.free()
+
+
+const SLICES := 7
 
 
 ## things that never move: the fire lights them in their own shader, its lamp is only for hands, food and guests
@@ -196,16 +221,23 @@ func _still(n: GeometryInstance3D) -> void:
 
 
 func _many(mesh: Mesh, m: Material, at: Array) -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = at.size()
-	for i in at.size():
-		mm.set_instance_transform(i, at[i])
-	var n := MultiMeshInstance3D.new()
-	n.multimesh = mm
-	n.material_override = m
-	_still(n)
+	var parts := {}                                          # cut like a cake round the camp, so what is behind one's back is not drawn
+	for t: Transform3D in at:
+		var slice := int((atan2(t.origin.x, t.origin.z - 4.0) + PI) / TAU * SLICES) % SLICES
+		if not parts.has(slice):
+			parts[slice] = []
+		parts[slice].append(t)
+	for slice: int in parts:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = parts[slice].size()
+		for i in mm.instance_count:
+			mm.set_instance_transform(i, parts[slice][i])
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		n.material_override = m
+		_still(n)
 
 
 func _fire() -> void:
@@ -224,9 +256,9 @@ func _fire() -> void:
 	var fm := ShaderMaterial.new()
 	fm.shader = preload("res://look/flame.gdshader")
 	fm.set_shader_parameter("grit", load("res://assets/scans/stone.png"))
-	# tongues: place, width, height. A pot hangs 0.56 m up, so they part under its middle and lick up its sides
+	# cards: place, width, height. A pot hangs 0.56 m up: the middle stays low, the ones round it lick up its sides
 	var tongues := []
-	for t in [[0.02, 0.02, 0.74, 0.50], [0.19, 0.07, 0.62, 0.64], [-0.18, 0.09, 0.60, 0.58], [0.08, -0.18, 0.62, 0.60], [-0.13, -0.14, 0.56, 0.50], [0.02, 0.20, 0.54, 0.46]]:
+	for t in [[0.0, 0.0, 0.84, 0.52], [0.20, 0.13, 0.62, 0.66], [-0.21, 0.10, 0.60, 0.60], [0.04, -0.23, 0.64, 0.62]]:
 		tongues.append(Transform3D(Basis.from_scale(Vector3(t[2], t[3], t[2])), FIRE + Vector3(t[0], 0.05, t[1])))
 	_many(q, fm, tongues)
 	var sq := QuadMesh.new()
@@ -239,12 +271,15 @@ func _fire() -> void:
 		sparks.append(Transform3D(Basis(), FIRE + Vector3(0, 0.45, 0)))
 	_many(sq, sm, sparks)
 	(get_child(-1) as GeometryInstance3D).custom_aabb = AABB(FIRE - Vector3(1.5, 0, 1.5), Vector3(3, 4, 3))
-	for l in [[FIRE + Vector3(0, 0.55, 0), 4.6, 0.16]] + LANTERNS.map(func(x: Vector3) -> Array: return [x, 1.3, 0.22]):
+	# the second one is the mist round the whole camp: from the road it is a warm spot in a blue wood, but it never lies like a veil over the cooking
+	for l in [[FIRE + Vector3(0, 0.55, 0), 4.6, 0.16], [FIRE + Vector3(0, 1.3, 0), 15.0, 0.30, Vector2(6, 14)]] + LANTERNS.map(func(x: Vector3) -> Array: return [x, 1.3, 0.22]):
 		var g := MeshInstance3D.new()
 		g.mesh = q
 		var gm := ShaderMaterial.new()
 		gm.shader = preload("res://look/glow.gdshader")
 		gm.set_shader_parameter("power", l[2])
+		if l.size() > 3:
+			gm.set_shader_parameter("far", l[3])
 		gm.render_priority = 122
 		g.material_override = gm
 		g.scale = Vector3.ONE * l[1]
@@ -256,29 +291,32 @@ func _fire() -> void:
 # ------------------------------------------------------------ solid things: what is put down or dropped stays on them
 
 func _solid() -> void:
-	var b := StaticBody3D.new()
-	b.name = "Solid"
-	b.collision_layer = 1
-	b.collision_mask = 0
 	var pm := PhysicsMaterial.new()
 	pm.friction = 0.8
-	b.physics_material_override = pm
-	var put := func(s: Shape3D, at: Transform3D) -> void:
+	var bodies: Array[StaticBody3D] = []
+	for n: String in ["Solid_Cart", "Solid"]:                      # the counter on its own: food lying on it only has a few boxes to do with
+		var b := StaticBody3D.new()
+		b.name = n
+		b.collision_layer = 1
+		b.collision_mask = 0
+		b.physics_material_override = pm
+		bodies.append(b)
+	var put := func(s: Shape3D, at: Transform3D, to: StaticBody3D = bodies[1]) -> void:
 		var c := CollisionShape3D.new()
 		c.shape = s
 		c.transform = at
-		b.add_child(c)
-	var box := func(at: Vector3, size: Vector3) -> void:
+		to.add_child(c)
+	var box := func(at: Vector3, size: Vector3, to: StaticBody3D = bodies[0]) -> void:
 		var s := BoxShape3D.new()
 		s.size = size
 		s.margin = 0.004
-		put.call(s, Transform3D(Basis(), at))
+		put.call(s, Transform3D(Basis(), at), to)
 	box.call(Vector3(0, 0.94, 0), Vector3(3.44, 0.12, 1.476))
 	box.call(Vector3(0, 0.6, 0), Vector3(3.0, 0.56, 1.0))
 	for x in [-1.52, 1.52]:
 		for z in [-0.63, 0.63]:
 			box.call(Vector3(x, 1.7, z), Vector3(0.118, 1.4, 0.118))
-	box.call(Vector3(0, -1.5, 6), Vector3(60, 1.0, 60))           # nothing falls out of the world
+	box.call(Vector3(0, -1.5, 6), Vector3(60, 1.0, 60), bodies[1])           # nothing falls out of the world
 	# the ground itself, as far as anything can be thrown
 	var skin := PackedVector3Array()
 	var a := (get_node("Ground") as MeshInstance3D).mesh.surface_get_arrays(0)
@@ -307,5 +345,6 @@ func _solid() -> void:
 	var ring := CylinderShape3D.new()
 	ring.radius = float(camp().ring) - 0.05
 	ring.height = 0.34
-	put.call(ring, Transform3D(Basis(), FIRE + Vector3(0, 0.0, 0)))
-	add_child(b)
+	put.call(ring, Transform3D(Basis(), FIRE))
+	for b in bodies:
+		add_child(b)

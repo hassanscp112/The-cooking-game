@@ -4,14 +4,13 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_back;
 
+#include "evening.gdshaderinc"
 uniform sampler2D tile_a : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tile_b : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tile_c : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform vec3 repeats = vec3(1.0);
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float ragged = 1.6;              // how far the dots of a tile bite into its neighbour
-uniform vec3 fire_at = vec3(0.0, 0.5, 0.0);
-uniform vec3 fire_light = vec3(0.0);
 varying vec3 at;
 
 void vertex() {
@@ -29,10 +28,6 @@ void fragment() {
 	float bite = sqrt(dot(a, GREY)) - 0.38;
 	vec3 col = mix(a, b, step(0.5, COLOR.g - bite * ragged * step(0.01, COLOR.g)));
 	col = mix(col, c, step(0.5, COLOR.b - bite * ragged * step(0.01, COLOR.b))) * tint;
-	vec3 to = fire_at - at;
-	float d2 = dot(to, to);
-	float nl = clamp(dot(face, to) / sqrt(d2 + 0.01) * 0.72 + 0.28, 0.0, 1.0);         // a fire is a big soft light, not a point
-	float reach = clamp(1.0 - d2 / 260.0, 0.0, 1.0);
 	ALBEDO = col * COLOR.r;
-	EMISSION = col * mix(0.45, 1.0, COLOR.r) * fire_light * (nl * COLOR.a * reach * reach / (1.1 + d2 * 0.10));
+	EMISSION = col * (COLOR.r * from_sky(face) + mix(0.45, 1.0, COLOR.r) * (1.0 - 0.35 * COLOR.b) * from_fire(at, face, COLOR.a, 0.0));     // moss drinks the red
 }

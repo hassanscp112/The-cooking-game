@@ -232,9 +232,11 @@ func _turn(dt: float) -> void:
 		_pitch_v = p.y
 		_moved += drag.length()
 		_after = goal
+		_bend_was = c._bend
 	else:
 		_yaw_v = 0.0
 		_pitch_v = 0.0
+		_keep_looking()
 		c.yaw -= look.x
 		c.pitch = clampf(c.pitch - look.y, -1.35, 1.2)
 		var far := state in [TAKING, OUT, PUTTING] and not by_finger      # under a finger the picture must not slide away
@@ -250,6 +252,25 @@ func _turn(dt: float) -> void:
 	if _go_v.length() > 0.01:
 		var go := c.facing() * Vector3(_go_v.x, 0, _go_v.y) * dt
 		c.place = c.kitchen.room_for(c.place, c.place + Vector2(go.x, go.z))
+
+
+## The head is still bending down or straightening up while you only aim: what you look at stays in the middle.
+## Without this the point runs away over the table after every short click, and the next click hits something else
+func _keep_looking() -> void:
+	var c := cook
+	var by: Vector3 = c._bend - _bend_was
+	_bend_was = c._bend
+	var g := -c.gaze().z
+	if by.length() < 0.00001 or g.y > -0.15:
+		return
+	var far := (Kitchen.TOP - (c.head.y - by.y)) / g.y
+	if far > 0.0 and far < 2.5:
+		var d := g * far - by
+		c.yaw = atan2(-d.x, -d.z)
+		c.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+
+
+var _bend_was := Vector3.ZERO
 
 
 ## turns the head to a point, for tests and the speed check
