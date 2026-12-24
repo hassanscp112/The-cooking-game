@@ -1,0 +1,981 @@
+class_name Mash
+extends MeshInstance3D
+## What lies crushed, pounded or spread out in one vessel. Two things at once:
+## - single pieces (Crumbs.Grain) that roll about, crack and get smaller,
+## - and a soft mass of everything finer: a net of little columns over the vessel's floor. What is pressed away here has to go there,
+##   so nothing ever gets lost. Dry it slides like sand, moist it keeps every mark, wet it runs level again.
+## The colour lies in a small picture on top of it that is smeared along with every movement.
+## Everything here is in the vessel's own space, metres. Amounts are grams, water and oil millilitres.
+
+const N := 27                                                # columns across
+const DOTS := 48                                             # dots of the colour picture across
+const CALM := 10                                             # so many frames without moving, and a piece sleeps
+const MOST := 130                                            # single pieces in one vessel
+const FOOT := 0.0305                                         # the pestle's foot, half as wide
+
+var vessel: Item
+var crumbs: Crumbs
+var grains: Array[Crumbs.Grain] = []
+var fine := {}                                               # kind -> grams in the soft mass
+var raw := {}                                                # kind -> grams that lie whole in it: more than one can show piece by piece
+var water := 0.0                                             # poured in, on top of what the food brings along
+var oil := 0.0
+var mill := 0.0                                              # how fine the soft mass is, 0 coarse .. 1 powder or cream
+var worked := 0.0                                            # how long it has been worked, for herbs that turn bitter
+var changes := 0
+var tilt := 0.0
+
+var reach := 0.1
+var cell := 0.008
+var h := PackedFloat32Array()                                # how high the soft mass stands over the floor
+var ground := PackedFloat32Array()
+var _in := PackedByteArray()
+var _spots := PackedInt32Array()                             # columns inside the wall
+var _beside := PackedInt32Array()                            # outside, inside, outside, inside ...
+var _floor := PackedFloat32Array()                           # by distance from the middle
+var _rise := PackedFloat32Array()
+var _brim := 0.1
+var _dye := PackedFloat32Array()
+var _has_dye := false
+var _dirty := true
+var _dyed := true
+var _run := 0                                                # columns still to be looked after
+var _next := 0
+var _tall: ImageTexture
+var _tint: ImageTexture
+var _tall_img: Image
+var _mat: ShaderMaterial
+var _rng := RandomNumberGenerator.new()
+var _down := Vector3.DOWN
+var _beat := 0
+
+static var _net: ArrayMesh
+
+
+func _init(v: Item, c: Crumbs) -> void:
+	vessel = v
+	crumbs = c
+	name = "Mash"
+	var w := Hollow.of(v)
+	reach = w.brim.x
+	_brim = w.brim.y
+	cell = 2.0 * reach / (N - 1)
+	for i in 34:
+		_floor.append(w.floor_at(reach * minf(i, 32) / 32.0))
+	for i in 34:
+		_rise.append((_floor[mini(i + 1, 33)] - _floor[maxi(i - 1, 0)]) / (reach / 32.0 * (2.0 if i > 0 and i < 32 else 1.0)))
+	h.resize(N * N)
+	ground.resize(N * N)
+	_in.resize(N * N)
+	for i in N * N:
+		var p := _at(i)
+		_in[i] = 1 if p.length() <= reach * 1.001 else 0
+		ground[i] = w.floor_at(minf(p.length(), reach))
+		if _in[i]:
+			_spots.append(i)
+	for i in N * N:
+		if _in[i] == 0 and _at(i).length() < reach + cell * 1.6:
+			var best := -1
+			var near := 9.0
+			for y in range(-1, 2):
+				for x in range(-1, 2):
+					var j := i + x + y * N
+					if absi(i % N + x - N / 2) <= N / 2 and j >= 0 and j < N * N and _in[j] and _at(j).distance_to(_at(i)) < near:
+						near = _at(j).distance_to(_at(i))
+						best = j
+			if best >= 0:
+				_beside.append_array([i, best])
+	_dye.resize(DOTS * DOTS * 3)
+	_dye.fill(0.7)
+	_dress(w)
+
+
+func _at(i: int) -> Vector2:
+	return Vector2(i % N, i / N) * cell - Vector2(reach, reach)
+
+
+# ---------------------------------------------------------------- what is in here
+
+func empty() -> bool:
+	return grains.is_empty() and fine.is_empty() and raw.is_empty() and water + oil < 0.5
+
+
+func soft() -> float:
+	return _sum(fine) + _sum(raw)
+
+
+static func _sum(d: Dictionary) -> float:
+	var s := 0.0
+	for k: String in d:
+		s += float(d[k])
+	return s
+
+
+## everything in here, kind -> grams, whether whole or crushed
+func parts() -> Dictionary:
+	var out := fine.duplicate()
+	_more(out, raw)
+	for g in grains:
+		_more(out, g.mix if g.mix else {g.kind: g.grams})
+	return out
+
+
+static func _more(d: Dictionary, what: Dictionary, times := 1.0) -> void:
+	for k: String in what:
+		d[k] = float(d.get(k, 0.0)) + float(what[k]) * times
+		if d[k] < 0.0005:
+			d.erase(k)
+
+
+## 0 everything is whole .. 1 powder or cream
+func fineness() -> float:
+	var all := _sum(fine)
+	var s := all * lerpf(0.6, 1.0, mill)
+	for k: String in raw:
+		all += raw[k]
+	for g in grains:
+		all += g.grams
+		s += g.grams * minf(0.45, 0.2 * g.step)
+	return s / all if all > 0.0 else 0.0
+
+
+## liquid in a gram of the soft mass: 0.1 is dust, 0.4 a stiff paste, 0.8 runs
+func wetness() -> float:
+	var all := _sum(fine)
+	if all <= 0.0:
+		return 1.0 if water + oil > 0.0 else 0.0
+	var s := water + oil
+	for k: String in fine:
+		s += float(fine[k]) * (float(Crush.KINDS[k].water) + float(Crush.KINDS[k].oil))
+	return s / (all + water + oil)
+
+
+## millilitres of the soft mass
+func volume() -> float:
+	var s := 0.0
+	for i in _spots:
+		s += h[i]
+	return s * cell * cell * 1e6
+
+
+func colour() -> Color:
+	var c := Vector3.ZERO
+	var w := 0.0
+	for i in _spots:
+		if h[i] > 0.0002:
+			var p := _at(i)
+			c += _dye_at(p.x, p.y) * h[i]
+			w += h[i]
+	c /= maxf(w, 1e-9)
+	return Color(c.x, c.y, c.z) if w > 0.0 else Color.WHITE
+
+
+# ---------------------------------------------------------------- the soft mass
+
+func floor_at(x: float, z: float) -> float:
+	var t := minf(sqrt(x * x + z * z) / reach, 1.0) * 32.0
+	var i := int(t)
+	return lerpf(_floor[i], _floor[i + 1], t - i)
+
+
+## how high it stands here, floor and all
+func top_at(x: float, z: float) -> float:
+	var u := clampf((x + reach) / cell, 0.0, N - 1.001)
+	var w := clampf((z + reach) / cell, 0.0, N - 1.001)
+	var i := int(u) + int(w) * N
+	u -= int(u)
+	w -= int(w)
+	return floor_at(x, z) + lerpf(lerpf(h[i], h[i + 1], u), lerpf(h[i + N], h[i + N + 1], u), w)
+
+
+## something soft falls in here: millilitres, and its colour
+func lay(x: float, z: float, ml: float, c: Color, wide := 0.0) -> void:
+	if ml <= 0.0:
+		return
+	if not _has_dye:                                         # nothing here yet: one colour everywhere, so that no other can seep in
+		_has_dye = true
+		for i in range(0, _dye.size(), 3):
+			_dye[i] = c.r
+			_dye[i + 1] = c.g
+			_dye[i + 2] = c.b
+	var r := maxf(maxf(cell * 1.45, wide), pow(ml * 1e-6, 1.0 / 3.0) * 0.95)
+	var far := Vector2(x, z).length()
+	if far > reach - r * 0.6 and far > 0.0:                  # not into the wall
+		var k := maxf(0.0, reach - r * 0.6) / far
+		x *= k
+		z *= k
+	var spots := _round(x, z, r)
+	var sum := 0.0
+	var was := 0.0
+	for q in range(0, spots.size(), 2):
+		sum += spots[q + 1]
+		was += h[int(spots[q])] * spots[q + 1]
+	if sum <= 0.0:
+		return
+	var more := ml * 1e-6 / (sum * cell * cell)
+	for q in range(0, spots.size(), 2):
+		h[int(spots[q])] += more * spots[q + 1]
+	_paint(x, z, r * 1.15, c, clampf(more * 1.2 / (more * 1.2 + was / sum + 1e-7), 0.02, 1.0))
+	_dirty = true
+	_run = maxi(_run, _spots.size() * 3)
+
+
+## columns inside this circle: index, weight, index, weight ...
+func _round(x: float, z: float, r: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var a := maxi(0, int((x - r + reach) / cell))
+	var b := mini(N - 1, int((x + r + reach) / cell) + 1)
+	for zz in range(maxi(0, int((z - r + reach) / cell)), mini(N - 1, int((z + r + reach) / cell) + 1) + 1):
+		for xx in range(a, b + 1):
+			var i := xx + zz * N
+			if _in[i]:
+				var dx := xx * cell - reach - x
+				var dz := zz * cell - reach - z
+				var d := (dx * dx + dz * dz) / (r * r)
+				if d < 1.0:
+					out.append(i)
+					out.append((1.0 - d) * (1.0 - d))
+	return out
+
+
+## Something round is pressed in, its lowest point at this height: what was there goes up around it, more of it ahead
+func press(x: float, z: float, low: float, r: float, ahead := Vector2.ZERO) -> float:
+	var gone := 0.0
+	var ring := PackedFloat32Array()
+	var sum := 0.0
+	var far := r * 1.9
+	var a := maxi(0, int((x - far + reach) / cell))
+	var b := mini(N - 1, int((x + far + reach) / cell) + 1)
+	for zz in range(maxi(0, int((z - far + reach) / cell)), mini(N - 1, int((z + far + reach) / cell) + 1) + 1):
+		for xx in range(a, b + 1):
+			var i := xx + zz * N
+			if not _in[i]:
+				continue
+			var dx := xx * cell - reach - x
+			var dz := zz * cell - reach - z
+			var d := sqrt(dx * dx + dz * dz)
+			if d < r:
+				var over := ground[i] + h[i] - (low + r - sqrt(r * r - d * d))
+				if over > 0.0:
+					over = minf(over, maxf(0.0, h[i] - 0.0003))
+					h[i] -= over
+					gone += over
+			elif d < far:
+				var w := 1.0 - (d - r) / (far - r)
+				if ahead != Vector2.ZERO:
+					w *= maxf(0.08, 1.0 + 1.5 * (dx * ahead.x + dz * ahead.y) / d)
+				w /= 1.0 + maxf(0.0, ground[i] + h[i] - low) * 40.0          # rather to the side than up the wall
+				ring.append(i)
+				ring.append(w)
+				sum += w
+	if gone > 0.0 and sum > 0.0:
+		for q in range(0, ring.size(), 2):
+			h[int(ring[q])] += gone * ring[q + 1] / sum
+	_dirty = _dirty or gone > 0.0
+	_run = maxi(_run, _spots.size() * 2)
+	return gone * cell * cell * 1e6
+
+
+## how steep it can stand, and how fast it gives way
+func _slope() -> Vector2:
+	var w := wetness()
+	if w < 0.24:
+		return Vector2(lerpf(0.62, 1.5, smoothstep(0.12, 0.24, w)), 0.20)
+	return Vector2(lerpf(1.5, 0.03, smoothstep(0.34, 0.86, w)), lerpf(0.05, 0.22, smoothstep(0.5, 0.9, w)))
+
+
+## a few columns in every frame, so that it never costs much
+func _settle() -> void:
+	if _run <= 0:
+		return
+	var s := _slope()
+	var limit := s.x * cell
+	var k := s.y
+	var lean := Vector2(_down.x, _down.z) / maxf(0.25, -_down.y) * cell
+	var many := mini(170, _run)
+	_run -= many
+	var moved := 0.0
+	var last := _spots.size()
+	for q in many:
+		var i := _spots[_next]
+		_next += 1
+		if _next >= last:
+			_next = 0
+		var hi := h[i]
+		var si := ground[i] + hi
+		var j := i + 1
+		if j < N * N and _in[j]:
+			var d := si - ground[j] - h[j] + lean.x
+			if d > limit:
+				d = minf((d - limit) * k, hi * 0.5)
+				h[i] = hi - d
+				h[j] += d
+				hi -= d
+				si -= d
+				moved += d
+			elif d < -limit:
+				d = minf((-d - limit) * k, h[j] * 0.5)
+				h[j] -= d
+				hi += d
+				h[i] = hi
+				si += d
+				moved += d
+		j = i + N
+		if j < N * N and _in[j]:
+			var d := si - ground[j] - h[j] + lean.y
+			if d > limit:
+				d = minf((d - limit) * k, hi * 0.5)
+				h[i] = hi - d
+				h[j] += d
+				moved += d
+			elif d < -limit:
+				d = minf((-d - limit) * k, h[j] * 0.5)
+				h[j] -= d
+				h[i] = hi + d
+				moved += d
+	if moved > 0.0:
+		_dirty = true
+	if moved > 0.00004:
+		_run = maxi(_run, last)
+
+
+# ---------------------------------------------------------------- its colour
+
+func _dye_at(x: float, z: float) -> Vector3:
+	var u := clampi(int((x / reach * 0.5 + 0.5) * DOTS), 0, DOTS - 1)
+	var w := clampi(int((z / reach * 0.5 + 0.5) * DOTS), 0, DOTS - 1)
+	var i := (u + w * DOTS) * 3
+	return Vector3(_dye[i], _dye[i + 1], _dye[i + 2])
+
+
+func _paint(x: float, z: float, r: float, c: Color, much: float) -> void:
+	var k := DOTS / (2.0 * reach)
+	var cx := (x + reach) * k
+	var cz := (z + reach) * k
+	var rr := maxf(r * k, 1.2)
+	for zz in range(maxi(0, int(cz - rr)), mini(DOTS, int(cz + rr) + 1)):
+		for xx in range(maxi(0, int(cx - rr)), mini(DOTS, int(cx + rr) + 1)):
+			var d := ((xx + 0.5 - cx) * (xx + 0.5 - cx) + (zz + 0.5 - cz) * (zz + 0.5 - cz)) / (rr * rr)
+			if d < 1.0:
+				var t := much * (1.0 - d * d)
+				var i := (xx + zz * DOTS) * 3
+				_dye[i] += (c.r - _dye[i]) * t
+				_dye[i + 1] += (c.g - _dye[i + 1]) * t
+				_dye[i + 2] += (c.b - _dye[i + 2]) * t
+	_dyed = true
+
+
+## the colour goes along with what moves over it, and slowly becomes one
+func smear(from: Vector2, to: Vector2, r: float, much := 0.55, blend := 0.05) -> void:
+	var k := DOTS / (2.0 * reach)
+	var cx := (to.x + reach) * k
+	var cz := (to.y + reach) * k
+	var by := ((to - from) * k).limit_length(r * k * 0.8)
+	var rr := r * k
+	var mean := Vector3.ZERO
+	var n := 0
+	var list := PackedInt32Array()
+	for zz in range(maxi(0, int(cz - rr)), mini(DOTS, int(cz + rr) + 1)):
+		for xx in range(maxi(0, int(cx - rr)), mini(DOTS, int(cx + rr) + 1)):
+			if (xx + 0.5 - cx) * (xx + 0.5 - cx) + (zz + 0.5 - cz) * (zz + 0.5 - cz) < rr * rr:
+				var i := (xx + zz * DOTS) * 3
+				list.append(i)
+				var j := (clampi(roundi(xx - by.x), 0, DOTS - 1) + clampi(roundi(zz - by.y), 0, DOTS - 1) * DOTS) * 3
+				_dye[i] += (_dye[j] - _dye[i]) * much
+				_dye[i + 1] += (_dye[j + 1] - _dye[i + 1]) * much
+				_dye[i + 2] += (_dye[j + 2] - _dye[i + 2]) * much
+				mean += Vector3(_dye[i], _dye[i + 1], _dye[i + 2])
+				n += 1
+	if n == 0:
+		return
+	mean /= n
+	for i in list:
+		_dye[i] += (mean.x - _dye[i]) * blend
+		_dye[i + 1] += (mean.y - _dye[i + 1]) * blend
+		_dye[i + 2] += (mean.z - _dye[i + 2]) * blend
+	_dyed = true
+
+
+# ---------------------------------------------------------------- single pieces
+
+## a piece comes in, at this place
+func take_in(g: Crumbs.Grain, p: Vector3, v: Vector3) -> void:
+	changes += 1
+	if g.mix:                                                # soft already: it becomes part of the mass
+		_more(fine, g.mix)
+		water += g.wets.x
+		oil += g.wets.y
+		var ml := g.wets.x + g.wets.y
+		for k: String in g.mix:
+			ml += float(g.mix[k]) * Crush.room(k)
+		var was := _sum(fine)
+		mill = lerpf(mill, 1.0 - 0.4 * g.hurt, clampf(g.grams / maxf(was, 0.01), 0.0, 1.0))
+		lay(p.x, p.z, ml, g.colour, g.r() * 1.2)
+		crumbs.drop(g)
+		return
+	if grains.size() >= MOST:
+		_more(raw, {g.kind: g.grams})
+		lay(p.x, p.z, g.grams * Crush.room(g.kind), g.colour)
+		crumbs.drop(g)
+		return
+	g.home = self
+	g.p = p
+	g.v = v
+	g.still = 0
+	g.looked = 0
+	grains.append(g)
+
+
+func wake(x: float, z: float, r: float) -> void:
+	for g in grains:
+		if (g.p.x - x) * (g.p.x - x) + (g.p.z - z) * (g.p.z - z) < r * r:
+			g.still = 0
+
+
+func _roll(dt: float) -> void:
+	_beat += 1
+	var leaning := _down.y > -0.97
+	var at := vessel.drawn()
+	var gone: Array[Crumbs.Grain] = []
+	for n in grains.size():
+		var g := grains[n]
+		if g.still >= CALM:
+			continue
+		var r := g.r()
+		g.v += _down * 9.8 * dt
+		g.v *= 1.0 - minf(1.0, 1.6 * dt)
+		var p := g.p + g.v * dt
+		var d := sqrt(p.x * p.x + p.z * p.z)
+		var touch := false
+		var up := Vector3.UP
+		if d > reach * 0.985 and p.y > _brim - r:
+			if leaning and Vector2(p.x, p.z).dot(Vector2(_down.x, _down.z)) > 0.0:
+				if d > reach + 0.004:
+					g.p = p
+					gone.append(g)
+					continue
+			else:                                            # it stays in
+				p.x *= reach * 0.97 / d
+				p.z *= reach * 0.97 / d
+				g.v.x *= -0.35
+				g.v.z *= -0.35
+		var t := minf(d / reach, 1.0) * 32.0
+		var i := int(t)
+		var m := _rise[i]
+		var ny := 1.0 / sqrt(1.0 + m * m)
+		var c := clampi(roundi((p.x + reach) / cell), 0, N - 1) + clampi(roundi((p.z + reach) / cell), 0, N - 1) * N
+		var bed := h[c]
+		var in_ := (lerpf(_floor[i], _floor[i + 1], t - i) + bed - minf(bed, r * 0.35) - p.y) * ny + r * 0.86
+		if in_ > 0.0:
+			touch = true
+			up = Vector3(-p.x / maxf(d, 0.0001) * m, 1.0, -p.z / maxf(d, 0.0001) * m) * ny
+			p += up * minf(in_, 0.008)
+			var into := g.v.dot(up)
+			if into < 0.0:
+				g.v -= up * into * (1.12 if into < -0.25 else 1.0)
+			g.v *= 1.0 - minf(1.0, (4.0 if leaning else 9.0) * dt)
+		if g.looked <= 0:
+			g.looked = 5 + n % 3
+			g.close.clear()
+			for o in grains:
+				if o != g and absf(o.p.x - p.x) < 0.03 and o.p.distance_squared_to(p) < (r + o.r() + 0.005) * (r + o.r() + 0.005):
+					g.close.append(o)
+		g.looked -= 1
+		for o in g.close:
+			if o.home != self:
+				continue
+			var apart := p - o.p
+			var room := (r + o.r()) * 0.88
+			var l := apart.length_squared()
+			if l < room * room and l > 1e-12:
+				l = sqrt(l)
+				var push := apart / l * (room - l)
+				p += push * 0.5
+				g.v += push * 9.0
+				if apart.y > absf(apart.x) + absf(apart.z):
+					touch = true
+				if room - l > room * 0.12:
+					o.p -= push * 0.4
+					if o.still >= CALM:
+						o.still = CALM - 4
+		var pace := (p - g.p).length() / maxf(dt, 0.001)
+		if touch:
+			var flat_ := (g.b.z - up * g.b.z.dot(up))
+			if flat_.length_squared() > 0.01 and absf(g.size.x - g.size.y) > g.size.y * 0.3:       # long ones lie down
+				var z := g.b.z.lerp(flat_.normalized(), minf(1.0, 14.0 * dt)).normalized()
+				var x := g.b.y.cross(z).normalized()
+				g.b = Basis(x, z.cross(x), z)
+			var axis := up.cross(g.v)
+			if axis.length_squared() > 0.0004:
+				g.b = (Basis(axis.normalized(), minf(g.v.length() * dt / r, 0.6)) * g.b).orthonormalized()
+		elif g.spin != Vector3.ZERO:
+			g.b = (Basis.from_euler(g.spin * dt) * g.b).orthonormalized()
+		g.p = p
+		g.still = g.still + 1 if touch and pace < 0.035 and not leaning else 0
+		if g.still >= CALM:
+			g.v = Vector3.ZERO
+			g.spin = Vector3.ZERO
+		crumbs.place(g, at)
+	for g in gone:
+		spill.call(self, g)
+
+
+## (mash, grain): one rolls over the lip, see mortars.gd
+var spill: Callable
+
+
+# ---------------------------------------------------------------- the pestle
+
+## how low the foot gets here before it stands on something
+func foot_at(x: float, z: float, give := 0.0) -> float:
+	var y := -1.0
+	for k in 9:
+		var a := TAU * k / 8.0
+		var r := FOOT * 0.62 if k < 8 else 0.0
+		var px := x + cos(a) * r
+		var pz := z + sin(a) * r
+		if px * px + pz * pz > reach * reach:
+			px *= 0.95
+			pz *= 0.95
+		var f := floor_at(px, pz)
+		y = maxf(y, f + (top_at(px, pz) - f) * (1.0 - give) - (FOOT - sqrt(FOOT * FOOT - r * r)))
+	return y + 0.0006
+
+
+## Where the next hit does the most good: a piece that is still big and not far away. Nothing left: once around over the soft mass
+func whole_one(from: Vector2) -> Vector2:
+	var best := Vector2.INF
+	var most := 0.0
+	for g in grains:
+		var q := Vector2(g.p.x, g.p.z)
+		var good := g.r() / (0.035 + q.distance_to(from))
+		if good > most:
+			most = good
+			best = q
+	if best != Vector2.INF:
+		return from.move_toward(best, 0.045)
+	return Vector2.from_angle(from.angle() + 0.9) * clampf(from.length() + 0.004, 0.012, reach * 0.42)
+
+
+## One hit. Gives back what one hears: how much cracked, how much was soft, and whether it was only stone
+func strike(x: float, z: float, force: float, seed_: int) -> Dictionary:
+	changes += 1
+	_rng.seed = seed_
+	var heard := {crack = 0.0, soft = 0.0, dust = 0.0, stone = 1.0}
+	var w := wetness()
+	var had := soft()
+	if had > 0.0:
+		var pushed := press(x, z, foot_at(x, z, 0.75 * force), FOOT)
+		if w > 0.24:
+			heard.soft += clampf(pushed * 0.25, 0.0, 1.0)
+		else:
+			heard.dust += clampf(pushed * 0.3, 0.0, 1.0)
+		smear(Vector2(x, z), Vector2(x, z), FOOT * 1.3, 0.0, 0.10)
+		_finer(force * 0.9)
+		heard.crack += _crush_raw(x, z, force)
+	for g: Crumbs.Grain in grains.duplicate():
+		var dx := g.p.x - x
+		var dz := g.p.z - z
+		var d := sqrt(dx * dx + dz * dz)
+		var room := FOOT * 0.92 + g.r() * 0.6
+		if d > room * 1.7:
+			continue
+		g.still = 0
+		g.looked = 0
+		var c: Dictionary = Crush.KINDS[g.kind]
+		var near := 1.0 - d / (room * 1.7)
+		var out := Vector3(dx, 0, dz) / maxf(d, 0.001)
+		g.v += (out * _rng.randf_range(0.10, 0.34) + Vector3.UP * _rng.randf_range(0.25, 0.75) * float(c.hop)) * force * (0.35 + near)
+		g.spin = Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * 9.0 * float(c.hop)
+		if d < room:
+			heard.stone = 0.35
+			_hurt(g, force * (1.25 - 0.75 * d / room), heard)
+	return heard
+
+
+func _hurt(g: Crumbs.Grain, much: float, heard: Dictionary) -> void:
+	var c: Dictionary = Crush.KINDS[g.kind]
+	g.hurt += much / float(c.hard) * (0.62 if g.step else 0.85)
+	if c.has("flat"):
+		g.flat = lerpf(g.flat, c.flat, clampf(much * 0.55, 0.0, 1.0))
+	if float(c.water) > 0.4:
+		g.wet = maxf(g.wet, minf(0.9, g.hurt))
+		crumbs.paint(g)
+	if g.hurt >= 1.0:
+		if float(c.water) > 0.4:
+			heard.soft += 0.4
+		else:
+			heard.crack += clampf(g.r() * 90.0, 0.15, 1.0) * float(c.hard)
+		_break(g)
+
+
+func _break(g: Crumbs.Grain) -> void:
+	var c: Dictionary = Crush.KINDS[g.kind]
+	var into: Array = c.into
+	if g.step >= into.size() or crumbs.full(into[g.step][0]) or grains.size() > MOST - 4:
+		_to_fine(g)
+		return
+	var way: Array = into[g.step]
+	if g.step == 0 and c.has("spills"):
+		for k in int(c.spills[1]):
+			var s: Dictionary = Crush.KINDS[c.spills[0]]
+			var o := crumbs.make(c.spills[0], s.shape, s.size, s.one)
+			_beside_it(o, g)
+	var n: int = way[1]
+	for k in n:
+		var o := crumbs.make(g.kind, way[0], g.size * float(way[2]) * _rng.randf_range(0.86, 1.14), g.grams / n)
+		if way[0] in ["shard", "lump", "half"]:              # not a splinter of its length
+			o.size = Vector2(minf(o.size.x, o.size.y * 1.25), o.size.y)
+		o.step = g.step + 1
+		o.wet = g.wet
+		o.flat = lerpf(1.0, g.flat, 0.5)
+		if o.step >= into.size():                            # little of its skin is left
+			o.colour = g.colour.lerp(g.inside, 0.35)
+		crumbs.paint(o)
+		_beside_it(o, g)
+	_gone(g)
+
+
+func _beside_it(o: Crumbs.Grain, g: Crumbs.Grain) -> void:
+	var a := _rng.randf() * TAU
+	var c: Dictionary = Crush.KINDS[o.kind]
+	o.b = Basis.from_euler(Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU) if o.shape != 5 else Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, _rng.randf_range(-0.7, 0.7))
+	o.home = self
+	o.p = g.p + Vector3(cos(a), 0.4, sin(a)) * g.r() * 0.6
+	o.v = g.v * 0.4 + Vector3(cos(a) * 0.22, _rng.randf_range(0.2, 0.6) * float(c.hop), sin(a) * 0.22)
+	o.spin = Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * 10.0
+	grains.append(o)
+
+
+func _gone(g: Crumbs.Grain) -> void:
+	grains.erase(g)
+	for o in g.close:
+		o.close.erase(g)
+	crumbs.drop(g)
+
+
+func _to_fine(g: Crumbs.Grain) -> void:
+	var was := _sum(fine)
+	_more(fine, {g.kind: g.grams})
+	mill = lerpf(mill, 0.12, clampf(g.grams / maxf(was + g.grams, 0.001), 0.0, 1.0))
+	var c := g.colour.lerp(g.inside, 0.5)
+	var ml := g.grams * Crush.room(g.kind)
+	lay(g.p.x, g.p.z, ml * 0.5, c)
+	for k in 2:                                              # it sprays apart, it doesn't lie there as a dot
+		var a := _rng.randf() * TAU
+		lay(g.p.x + cos(a) * 0.011, g.p.z + sin(a) * 0.011, ml * 0.25, c.lerp(g.inside if k else g.colour, 0.6))
+	_gone(g)
+
+
+## little of it and it gets fine soon, a lot takes its time
+func _finer(work: float) -> void:
+	var all := _sum(fine)
+	if all > 0.0:
+		mill = minf(1.0, mill + work * 0.030 / (0.5 + all / 60.0) * (1.15 - mill))
+		worked += work / (1.0 + all / 40.0)
+
+
+## what lies whole in the mass cracks as well
+func _crush_raw(_x: float, _z: float, force: float) -> float:
+	var all := _sum(raw)
+	if all <= 0.0:
+		return 0.0
+	var did := minf(all, 1.2 * force + all * 0.05)
+	for k: String in raw.keys():
+		var g := float(raw[k]) * did / all
+		_more(raw, {k: -g})
+		_more(fine, {k: g})
+	return clampf(did * 0.4, 0.1, 1.0)
+
+
+## the foot goes from here to there without being lifted
+func rub(from: Vector2, to: Vector2, force: float, seed_: int) -> Dictionary:
+	changes += 1
+	_rng.seed = seed_
+	var heard := {crack = 0.0, soft = 0.0, dust = 0.0, stone = 0.5}
+	var way := to - from
+	var far := way.length()
+	if far < 0.0005:
+		return heard
+	var w := wetness()
+	if soft() > 0.0:
+		var pushed := press(to.x, to.y, foot_at(to.x, to.y, 0.72), FOOT * 0.94, way / far)
+		smear(from, to, FOOT * 1.25, 0.6, 0.035 + minf(far, 0.03))
+		_finer(far * 14.0 * force)
+		heard["soft" if w > 0.24 else "dust"] += clampf(pushed * 0.5 + 0.1, 0.0, 1.0)
+		heard.crack += _crush_raw(to.x, to.y, far * 10.0 * force) * 0.5
+		heard.stone = 0.15 if w > 0.24 else 0.3
+	for g: Crumbs.Grain in grains.duplicate():
+		var q := Vector2(g.p.x, g.p.z)
+		var on := Geometry2D.get_closest_point_to_segment(q, from, to)
+		var d := q.distance_to(on)
+		var room := FOOT * 0.85 + g.r() * 0.6
+		if d > room:
+			continue
+		g.still = 0
+		g.looked = 0
+		var side := (q - on) / maxf(d, 0.001)
+		g.v += Vector3(side.x * 0.10 + way.x / far * 0.16, 0.05, side.y * 0.10 + way.y / far * 0.16) * minf(1.0, far * 60.0)
+		if d < room * 0.8:
+			_hurt(g, far * 22.0 * force * float(Crush.KINDS[g.kind].get("grind", 1.0)), heard)
+	return heard
+
+
+# ---------------------------------------------------------------- something poured in
+
+## water, lemon, oil ...: it soaks in where it falls
+func soak(x: float, z: float, water_ml: float, oil_ml: float, c: Color, tint: float) -> void:
+	changes += 1
+	water += water_ml
+	oil += oil_ml
+	lay(x, z, (water_ml + oil_ml) * 0.7, c.lerp(Color(_dye_at(x, z).x, _dye_at(x, z).y, _dye_at(x, z).z), 1.0 - tint), 0.016)
+
+
+## takes so many grams of the soft mass out and gives back what was in them, as one lump
+func scoop(grams: float) -> Dictionary:
+	var all := soft() + water + oil
+	if all <= 0.0 or grams <= 0.0:
+		return {}
+	var part := minf(1.0, grams / all)
+	var out := {mix = {}, raw = {}, water = water * part, oil = oil * part, colour = colour(), mill = mill, grams = 0.0}
+	for k: String in fine.keys():
+		out.mix[k] = float(fine[k]) * part
+	for k: String in raw.keys():
+		out.raw[k] = float(raw[k]) * part
+	_more(fine, out.mix, -1.0)
+	_more(raw, out.raw, -1.0)
+	out.grams = _sum(out.mix) + _sum(out.raw)
+	water *= 1.0 - part
+	oil *= 1.0 - part
+	if part > 0.985:
+		_has_dye = false
+		fine.clear()
+		raw.clear()
+		water = 0.0
+		oil = 0.0
+	for i in _spots:
+		h[i] *= 1.0 - part if part <= 0.985 else 0.0
+	changes += 1
+	_dirty = true
+	return out
+
+
+func wipe() -> void:
+	for g: Crumbs.Grain in grains.duplicate():
+		_gone(g)
+	fine.clear()
+	raw.clear()
+	water = 0.0
+	oil = 0.0
+	mill = 0.0
+	worked = 0.0
+	h.fill(0.0)
+	_has_dye = false
+	_dirty = true
+	changes += 1
+
+
+# ---------------------------------------------------------------- every frame
+
+func _process(dt: float) -> void:
+	dt = minf(dt, 0.034)
+	var b := vessel.drawn().basis
+	var down := b.inverse() * Vector3.DOWN
+	if down.distance_squared_to(_down) > 0.0009:
+		_down = down
+		if down.y > -0.97:
+			for g in grains:
+				g.still = 0
+			_run = maxi(_run, _spots.size())
+	var held := not vessel.holders.is_empty() or vessel.carrier != null or vessel.inside != null
+	if held or _was_held:                                    # everything in it goes along
+		var at := vessel.drawn()
+		for g in grains:
+			if g.still >= CALM:
+				crumbs.place(g, at)
+	_was_held = held or not vessel.quiet > 0.2
+	_roll(dt)
+	_settle()
+	_show()
+
+
+var _was_held := false
+
+
+func _exit_tree() -> void:
+	for g in grains:
+		g.close.clear()
+		crumbs.drop(g)
+	grains.clear()
+
+
+# ---------------------------------------------------------------- how it looks
+
+func _dress(w: Hollow) -> void:
+	if _net == null:
+		var p := PackedVector3Array()
+		var uv := PackedVector2Array()
+		var ix := PackedInt32Array()
+		for i in N * N:
+			p.append(Vector3(i % N, 0, i / N) * 2.0 / (N - 1) - Vector3(1, 0, 1))
+			uv.append(Vector2(i % N, i / N))
+		for z in N - 1:
+			for x in N - 1:
+				var m := Vector2(x + 0.5 - (N - 1) * 0.5, z + 0.5 - (N - 1) * 0.5).length() / ((N - 1) * 0.5)
+				if m < 1.10:
+					var i := x + z * N
+					ix.append_array([i, i + 1, i + N + 1, i, i + N + 1, i + N] if (x + z) % 2 == 0 else [i, i + 1, i + N, i + 1, i + N + 1, i + N])
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		a[Mesh.ARRAY_VERTEX] = p
+		a[Mesh.ARRAY_TEX_UV] = uv
+		a[Mesh.ARRAY_INDEX] = ix
+		_net = ArrayMesh.new()
+		_net.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	mesh = _net
+	custom_aabb = AABB(Vector3(-reach, 0, -reach), Vector3(reach * 2, _brim + 0.05, reach * 2))
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_tall_img = Image.create(N, N, false, Image.FORMAT_RGF)
+	_tall = ImageTexture.create_from_image(_tall_img)
+	_tint = ImageTexture.create_from_image(Image.create(DOTS, DOTS, false, Image.FORMAT_RGB8))
+	_mat = ShaderMaterial.new()
+	_mat.shader = preload("res://mortar/mash.gdshader")
+	_mat.set_shader_parameter("tall", _tall)
+	_mat.set_shader_parameter("tint", _tint)
+	_mat.set_shader_parameter("skins", preload("res://mortar/art/skins.png"))
+	_mat.set_shader_parameter("reach", reach)
+	var wall := PackedFloat32Array()                         # how wide the vessel is at sixteen heights
+	for k in 16:
+		wall.append(w.at(lerpf(w.bottom, _brim, k / 15.0)))
+	_mat.set_shader_parameter("wall", wall)
+	_mat.set_shader_parameter("heights", Vector2(w.bottom, _brim))
+	material_override = _mat
+	visible = false
+
+
+func _show() -> void:
+	if _dirty:
+		_dirty = false
+		var any := false
+		var s := PackedFloat32Array()                        # how high, how thick
+		s.resize(N * N * 2)
+		s.fill(-1.0)
+		for i in _spots:
+			var t := h[i]
+			any = any or t > 0.0002
+			s[i * 2] = ground[i] + t - 0.0006 + minf(t, 0.0012) * 0.5
+			s[i * 2 + 1] = t
+		for q in range(0, _beside.size(), 2):
+			s[_beside[q] * 2] = s[_beside[q + 1] * 2]
+			s[_beside[q] * 2 + 1] = s[_beside[q + 1] * 2 + 1]
+		visible = any
+		if any:
+			_tall_img.set_data(N, N, false, Image.FORMAT_RGF, s.to_byte_array())
+			_tall.update(_tall_img)
+			var w := wetness()
+			_mat.set_shader_parameter("wet", smoothstep(0.16, 0.42, w))
+			_mat.set_shader_parameter("runny", smoothstep(0.5, 0.85, w))
+			_mat.set_shader_parameter("speck", _speck())
+			_mat.set_shader_parameter("coarse", clampf(1.0 - mill + (0.5 if raw else 0.0), 0.0, 1.0))
+			_mat.set_shader_parameter("greasy", clampf((oil + _oil_of()) / maxf(_sum(fine), 1.0) * 2.0, 0.0, 1.0))
+	if _dyed and visible:
+		_dyed = false
+		var img := Image.create_from_data(DOTS, DOTS, false, Image.FORMAT_RGBF, _dye.to_byte_array())
+		img.convert(Image.FORMAT_RGB8)
+		_tint.update(img)
+
+
+## bits of dark skin in it, however fine it is: pepper, sumac
+func _speck() -> float:
+	var s := 0.0
+	for k: String in fine:
+		s += float(fine[k]) * float(Crush.KINDS[k].get("speck", 0.0))
+	return s / maxf(_sum(fine), 0.001)
+
+
+func _oil_of() -> float:
+	var s := 0.0
+	for k: String in fine:
+		s += float(fine[k]) * float(Crush.KINDS[k].oil)
+	return s
+
+
+# ---------------------------------------------------------------- for friends: all of it, as small as it gets
+
+func pack() -> Dictionary:
+	var b := PackedByteArray()
+	b.resize(_spots.size() * 2)
+	for q in _spots.size():
+		b.encode_u16(q * 2, clampi(int(h[_spots[q]] * 400000.0), 0, 65535))
+	var img := Image.create_from_data(DOTS, DOTS, false, Image.FORMAT_RGBF, _dye.to_byte_array())
+	img.convert(Image.FORMAT_RGB8)
+	var g := StreamPeerBuffer.new()
+	var kinds := []
+	for o in grains:
+		if not o.kind in kinds:
+			kinds.append(o.kind)
+		g.put_u8(kinds.find(o.kind))
+		g.put_u8(o.shape)
+		g.put_u8(o.step)
+		g.put_u8(int(clampf(o.flat, 0, 1) * 255))
+		g.put_u8(int(clampf(o.wet, 0, 1) * 255))
+		for f in [o.p.x, o.p.y, o.p.z, o.size.x * 10.0, o.size.y * 10.0, o.grams, o.hurt]:
+			g.put_half(f)
+		var q := o.b.get_rotation_quaternion()
+		for f in [q.x, q.y, q.z, q.w]:
+			g.put_half(f)
+	return {fine = fine.duplicate(), raw = raw.duplicate(), water = water, oil = oil, mill = mill, worked = worked, h = b.compress(FileAccess.COMPRESSION_ZSTD),
+		dye = img.get_data().compress(FileAccess.COMPRESSION_ZSTD), kinds = kinds, grains = g.data_array}
+
+
+func unpack(w: Dictionary) -> void:
+	for k in ["fine", "raw"]:
+		for n in w[k]:
+			if not Crush.has(n):
+				return
+	fine = w.fine
+	raw = w.raw
+	water = w.water
+	oil = w.oil
+	mill = w.mill
+	worked = w.worked
+	var b := (w.h as PackedByteArray).decompress(_spots.size() * 2, FileAccess.COMPRESSION_ZSTD)
+	if b.size() == _spots.size() * 2:
+		for q in _spots.size():
+			h[_spots[q]] = b.decode_u16(q * 2) / 400000.0
+	var d := (w.dye as PackedByteArray).decompress(DOTS * DOTS * 3, FileAccess.COMPRESSION_ZSTD)
+	if d.size() == DOTS * DOTS * 3:
+		var img := Image.create_from_data(DOTS, DOTS, false, Image.FORMAT_RGB8, d)
+		img.convert(Image.FORMAT_RGBF)
+		_dye = img.get_data().to_float32_array()
+		_has_dye = true
+	for g: Crumbs.Grain in grains.duplicate():
+		_gone(g)
+	var g := StreamPeerBuffer.new()
+	g.data_array = w.grains
+	var at := vessel.drawn()
+	while g.get_position() + 27 <= g.get_size():
+		var kind: String = w.kinds[g.get_u8()]
+		var shape := g.get_u8()
+		if not Crush.has(kind) or shape >= Crumbs.SHAPES.size():
+			return
+		var o := crumbs.make(kind, Crumbs.SHAPES[shape], Vector2.ONE, 0.0)
+		o.step = g.get_u8()
+		o.flat = g.get_u8() / 255.0
+		o.wet = g.get_u8() / 255.0
+		o.p = Vector3(g.get_half(), g.get_half(), g.get_half())
+		o.size = Vector2(g.get_half(), g.get_half()) * 0.1
+		o.grams = g.get_half()
+		o.hurt = g.get_half()
+		o.b = Basis(Quaternion(g.get_half(), g.get_half(), g.get_half(), g.get_half()).normalized())
+		if o.step > 0 and o.step >= (Crush.KINDS[kind].into as Array).size():
+			o.colour = o.colour.lerp(o.inside, 0.35)
+		o.home = self
+		o.still = CALM - 2
+		grains.append(o)
+		crumbs.paint(o)
+		crumbs.place(o, at)
+	_dirty = true
+	_dyed = true
+	_run = _spots.size()
+	changes += 1

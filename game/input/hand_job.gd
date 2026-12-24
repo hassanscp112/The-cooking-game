@@ -49,6 +49,11 @@ func near() -> float:
 	return 0.5
 
 
+## and how much lower it goes than you stand, metres: more for small things one has to look into
+func low() -> float:
+	return 0.0
+
+
 ## let go. `moved`: how far the player moved in all; a short press without movement is a click
 func end(_moved: float, _seconds: float) -> void:
 	pass

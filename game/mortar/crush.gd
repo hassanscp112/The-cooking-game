@@ -1,0 +1,49 @@
+class_name Crush
+## How everything behaves under the pestle. A new thing to crush is one more line here.
+##
+## shape   its body, see Crumbs.SHAPES
+## size    half its length, half its thickness, metres
+## skin    which tile of art/skins.png
+## colour  outside, inside    what it looks like whole and broken
+## hard    how many good hits it takes until it breaks
+## into    what it breaks into, one entry for each step: [shape, how many, how big against its parent]. After the last one it is powder or paste
+## hop     how far it jumps when it is hit
+## flat    it is squashed first, down to this part of its height
+## water, oil    millilitres of it in a gram
+## dense   grams in a millilitre once it is crushed
+## one     grams that one of them stands for: small seeds are shown a little too big and too few
+## grind   how well it gives in to rubbing instead of pounding (1 as well as the others)
+## speck   dark bits of its skin stay in the powder, 0..1
+## spills  another kind that falls out of it when it opens: [kind, how many]
+
+static var KINDS := {
+	pepper = {shape = "ball", size = Vector2(0.0031, 0.0029), skin = 1, colour = Color("5d4839"), inside = Color("cdbb97"), hard = 1.1, into = [["shard", 3, 0.66], ["shard", 2, 0.66]], hop = 1.0, water = 0.05, oil = 0.03, dense = 0.40, one = 0.14, speck = 0.55},
+	cumin = {shape = "seed", size = Vector2(0.0046, 0.0015), skin = 2, colour = Color("8c6b3d"), inside = Color("a68650"), hard = 0.6, into = [["shard", 2, 0.42]], hop = 0.6, water = 0.05, oil = 0.05, dense = 0.38, one = 0.12, speck = 0.25},
+	coriander = {shape = "ball", size = Vector2(0.0031, 0.0030), skin = 2, colour = Color("b08d57"), inside = Color("d2b884"), hard = 0.5, into = [["shard", 3, 0.66]], hop = 0.8, water = 0.05, oil = 0.02, dense = 0.34, one = 0.12, speck = 0.20},
+	sesame = {shape = "seed", size = Vector2(0.0024, 0.0012), skin = 0, colour = Color("dcc48d"), inside = Color("c9a878"), hard = 0.5, into = [], hop = 0.3, water = 0.03, oil = 0.50, dense = 0.80, one = 0.16},
+	sumac = {shape = "ball", size = Vector2(0.0028, 0.0025), skin = 1, colour = Color("84262a"), inside = Color("8f2a28"), hard = 0.5, into = [["shard", 2, 0.66]], hop = 0.5, water = 0.10, oil = 0.02, dense = 0.40, one = 0.12, speck = 0.35},
+	salt = {shape = "shard", size = Vector2(0.0026, 0.0024), skin = 0, colour = Color("e4e0d6"), inside = Color("eeebe4"), hard = 0.5, into = [], hop = 0.5, water = 0.0, oil = 0.0, dense = 1.10, one = 0.20},
+	saffron = {shape = "seed", size = Vector2(0.0085, 0.0005), skin = 2, colour = Color("a3230f"), inside = Color("d4641c"), hard = 0.4, into = [], hop = 0.0, water = 0.08, oil = 0.0, dense = 0.30, one = 0.02},
+	cardamom = {shape = "seed", size = Vector2(0.0092, 0.0042), skin = 2, colour = Color("8a9659"), inside = Color("b9b483"), hard = 1.0, into = [["flake", 2, 0.75], ["flake", 2, 0.5]], hop = 0.6, water = 0.08, oil = 0.05, dense = 0.40, one = 0.22, spills = ["cardamom_seed", 5]},
+	cardamom_seed = {shape = "shard", size = Vector2(0.0019, 0.0017), skin = 1, colour = Color("33241a"), inside = Color("6d5a45"), hard = 0.5, into = [], hop = 0.8, water = 0.08, oil = 0.05, dense = 0.50, one = 0.05},
+	chili = {shape = "pod", size = Vector2(0.0200, 0.0052), skin = 1, colour = Color("8a1c10"), inside = Color("b8431c"), hard = 0.7, into = [["flake", 4, 0.34], ["flake", 2, 0.62]], hop = 0.3, water = 0.08, oil = 0.05, dense = 0.38, one = 0.55},
+	lime = {shape = "ball", size = Vector2(0.0135, 0.0128), skin = 1, colour = Color("94703f"), inside = Color("241912"), hard = 2.2, into = [["shell", 5, 0.72], ["shard", 2, 0.48], ["shard", 2, 0.6]], hop = 0.8, water = 0.08, oil = 0.0, dense = 0.42, one = 2.6},
+	chickpea = {shape = "pea", size = Vector2(0.0076, 0.0070), skin = 0, colour = Color("e2c587"), inside = Color("efdcaf"), hard = 0.7, into = [["half", 2, 0.95], ["lump", 2, 0.62]], hop = 0.25, flat = 0.6, water = 0.46, oil = 0.02, dense = 1.05, one = 1.7},
+	chickpea_raw = {shape = "pea", size = Vector2(0.0073, 0.0068), skin = 0, colour = Color("d2b06a"), inside = Color("e2ca8c"), hard = 1.2, into = [["half", 2, 0.95], ["shard", 3, 0.62], ["shard", 2, 0.6]], hop = 0.7, water = 0.22, oil = 0.05, dense = 0.90, one = 1.5},
+	garlic = {shape = "clove", size = Vector2(0.0125, 0.0066), skin = 0, colour = Color("e6dcc0"), inside = Color("eee8d2"), hard = 0.8, into = [["lump", 3, 0.66], ["lump", 2, 0.62]], hop = 0.0, flat = 0.38, water = 0.58, oil = 0.0, dense = 1.0, one = 3.0},
+	walnut = {shape = "nut", size = Vector2(0.0120, 0.0075), skin = 1, colour = Color("a87a43"), inside = Color("dcc391"), hard = 0.8, into = [["shard", 3, 0.62], ["shard", 3, 0.6]], hop = 0.4, water = 0.04, oil = 0.42, dense = 0.75, one = 2.0},
+	leaf = {shape = "leaf", size = Vector2(0.0125, 0.0080), skin = 4, colour = Color("6f9e40"), inside = Color("4c7a2a"), hard = 1.0, into = [["leaf", 2, 0.66], ["leaf", 2, 0.6]], hop = 0.0, water = 0.72, oil = 0.0, dense = 0.90, one = 0.35, grind = 1.8},
+	onion = {shape = "lump", size = Vector2(0.0085, 0.0062), skin = 0, colour = Color("e3d3b6"), inside = Color("e6dcc6"), hard = 0.9, into = [["lump", 2, 0.66], ["lump", 2, 0.6]], hop = 0.1, flat = 0.6, water = 0.85, oil = 0.0, dense = 1.0, one = 1.2},
+	carrot = {shape = "lump", size = Vector2(0.0085, 0.0065), skin = 3, colour = Color("d2691e"), inside = Color("df8232"), hard = 1.6, into = [["shard", 3, 0.62], ["shard", 2, 0.6]], hop = 0.5, water = 0.80, oil = 0.0, dense = 1.0, one = 1.2},
+	mushroom = {shape = "lump", size = Vector2(0.0090, 0.0065), skin = 0, colour = Color("9a7448"), inside = Color("c7ad84"), hard = 0.6, into = [["lump", 2, 0.66], ["lump", 2, 0.6]], hop = 0.0, flat = 0.5, water = 0.88, oil = 0.0, dense = 0.9, one = 1.0},
+	meat = {shape = "lump", size = Vector2(0.0095, 0.0070), skin = 3, colour = Color("6e1d16"), inside = Color("84291e"), hard = 1.8, into = [["lump", 2, 0.72], ["lump", 2, 0.66]], hop = 0.0, flat = 0.5, water = 0.62, oil = 0.08, dense = 1.0, one = 1.5},
+}
+
+
+static func has(kind: String) -> bool:
+	return KINDS.has(kind)
+
+
+## millilitres that a gram of it takes up once it is crushed
+static func room(kind: String) -> float:
+	return 1.0 / float(KINDS[kind].dense)
