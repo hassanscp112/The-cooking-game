@@ -64,6 +64,7 @@ var _long := 0.3                 # seconds this reach or this putting down takes
 var _arch := 0.0                 # and how high it goes over things
 var _yaw_v := 0.0
 var _pitch_v := 0.0
+var _ending := false             # let go, but the job still finishes something by itself
 var _off := false                # you walked away from a job: it ends as if you had let go
 var _felt := 0.0                 # 0..1 how much the hands swing along with your steps: not while they work
 var _mate: Cook                  # the friend you look at
@@ -123,6 +124,7 @@ func _go(to: int) -> void:
 	var on := _posing and state in [CARRY, WORK] and to in [CARRY, WORK]
 	state = to
 	_t = 0.0
+	_ending = false
 	if not on:                                              # a job that already holds the thing ready goes straight on: no new way there
 		_r.turn_to()
 
@@ -137,6 +139,7 @@ func frame(dt: float) -> void:
 	_struck = false
 	var down := now and not _was
 	var up := _was and not now or _off
+	var walked := _off
 	_off = false
 	_was = now
 	_again = maxf(0.0, _again - dt)
@@ -211,10 +214,14 @@ func frame(dt: float) -> void:
 			else:                                            # an empty hand goes there itself
 				_r.follow(cook.global_frame().affine_inverse() * goal, 0.28, dt)
 				h.aim = cook.global_frame() * _r.x
-			if up:
+			if up and not _ending:
+				_ending = true
+				var name := _job.title()
 				_job.end(_moved, _t)
 				if _moved > 0.1:
-					done[_job.title()] = true
+					done[name] = true
+			if _ending and (walked or not _job.busy()):
+				_was = false                                     # pressed again in the meantime: that counts now
 				_go(CARRY if h.held else FREE)
 	_match_grip()
 	_left_hand(dt)
@@ -229,6 +236,8 @@ var _lit: Item
 
 ## what you aim at catches a little light
 func _light(it: Item) -> void:
+	if it and it == hand().held:
+		it = null
 	if it == _lit:
 		return
 	if is_instance_valid(_lit):
@@ -434,6 +443,9 @@ func _see_far(held: Item) -> void:
 	var n := cook.camera.project_ray_normal(at)
 	var hit := _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, a + n * TOSS, SEE, _own()))
 	_to = hit.position if hit else a + n * TOSS * 0.7
+	if held.is_vessel() and Clearing.water_at(Vector2(_to.x, _to.z)) > _to.y - 0.05:      # you want water in it, not it in the water: go closer
+		job = "offer"
+		return
 	var far := a.distance_to(_to)
 	var near := 0.30
 	for v in cook.kitchen.items:                              # a cook's aim: near enough at a pot is into the pot

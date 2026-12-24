@@ -142,7 +142,7 @@ class Light(Part):
             Part.prism(self, P, depth, at, ex, ey, mat, 0, seed, tone, smooth, back)
         self._run('prism', (poly, depth, at, ex, ey, mat, bev, seed, tone, smooth, back), {}, low)
 
-    def cloth(self, fn, nu, nv, thick=.008, mat='cloth', uv=None, smooth=True, seed=None, tone=.5, wrap=False):
+    def cloth(self, fn, nu, nv, thick=.008, mat='cloth', uv=None, smooth=True, seed=None, tone=.5, wrap=False, holes=()):
         def low():
             if self.name == 'Canopy_Top':
                 a, b = nu // 3, 4
@@ -154,8 +154,11 @@ class Light(Part):
                 a, b = max(2, nu // 2), 1
             G = np.array([[fn(i / a, j / b) for i in range(a + 1)] for j in range(b + 1)], float)
             w, V, F = a + 1, G.reshape(-1, 3), []
+            gone, tris = self.pierce(a, b, holes) if holes else ((), ())
             for j in range(b):
                 for i in range(a):
+                    if (i, j) in gone:
+                        continue
                     q = [j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i]
                     q = [k for x, k in enumerate(q) if np.linalg.norm(V[k] - V[q[(x + 1) % 4]]) > 1e-6]
                     if len(q) > 2:                         # same cut on both sides, or they poke through each other
@@ -163,10 +166,22 @@ class Light(Part):
             one = mat in ('salt', 'pepper', 'saffron', 'herb_dry')
             N = np.cross(np.gradient(G, axis=1), np.gradient(G, axis=0))
             N = (N / np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-9)).reshape(-1, 3) * .0006
+            if tris:
+                near = {(round(i / a, 5), round(j / b, 5)): j * w + i for j in range(b + 1) for i in range(a + 1)}
+                V, N = list(V), list(N)
+                for q in tris:
+                    for p in q:
+                        k = (round(p[0], 5), round(p[1], 5))
+                        if k not in near:
+                            near[k] = len(V)
+                            V.append(np.array(fn(*p), float))
+                            N.append(unit(np.cross(np.array(fn(p[0] + 1e-3, p[1])) - fn(p[0] - 1e-3, p[1]), np.array(fn(p[0], p[1] + 1e-3)) - fn(p[0], p[1] - 1e-3))) * .0006)
+                    F.append([near[(round(p[0], 5), round(p[1], 5))] for p in q])
+                V, N = np.array(V), np.array(N)
             Part.add(self, V + N, F, [[(0, 0)] * len(f) for f in F], mat, None, smooth, .5)
             if not one:
                 Part.add(self, V - N, [f[::-1] for f in F], [[(0, 0)] * len(f) for f in F], mat, None, smooth, .5)
-        self._run('cloth', (fn, nu, nv, thick, mat, uv, smooth, seed, tone, wrap), {}, low)
+        self._run('cloth', (fn, nu, nv, thick, mat, uv, smooth, seed, tone, wrap, holes), {}, low)
 
     # ironwork that lies flat is painted on
     def nail(self, *a, **k):

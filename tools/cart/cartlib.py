@@ -257,8 +257,43 @@ class Part:
         self.add(V, F, UV, mat, E, smooth, seed, tone)
 
     # -- cloth ---------------------------------------------------------
-    def cloth(self, fn, nu, nv, thick=0.008, mat='cloth', uv=None, smooth=True, seed=None, tone=0.5, wrap=False):
+    @staticmethod
+    def pierce(nu, nv, holes):
+        """Cells of an nu x nv sheet that a hole touches are cut anew round its outline. Returns the cells to leave out,
+        and for the new triangles their corners as (i/nu, j/nv)."""
+        from mathutils.geometry import delaunay_2d_cdt
+        from mathutils import Vector
+        gone, tris = set(), []
+        inside = lambda p, H: sum((a[1] > p[1]) != (b[1] > p[1]) and p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0] for a, b in zip(H, H[1:] + H[:1])) % 2 == 1
+        for H in holes:
+            H = [tuple(map(float, h)) for h in H]
+            i0, i1 = int(min(h[0] for h in H) * nu), int(max(h[0] for h in H) * nu)
+            j0, j1 = int(min(h[1] for h in H) * nv), int(max(h[1] for h in H) * nv)
+            cells = {(i, j) for i in range(i0, i1 + 1) for j in range(j0, j1 + 1)}
+            if cells & gone:
+                raise ValueError('two tears share a cell of the cloth: move one')
+            gone |= cells
+            G = [(i / nu, j / nv) for j in range(j0, j1 + 2) for i in range(i0, i1 + 2)]
+            w = i1 - i0 + 2
+            rim = [k for k in range(w)] + [w * r + w - 1 for r in range(1, j1 - j0 + 2)] + [w * (j1 - j0 + 1) + k for k in range(w - 2, -1, -1)] + [w * r for r in range(j1 - j0, 0, -1)]
+            edge = [(a, b) for a, b in zip(rim, rim[1:] + rim[:1])]
+            sc = nv / nu                                   # cells count as square, so the new triangles come out even
+            pts = [G[k] for k in range(len(G)) if k in rim or not inside(G[k], H)]
+            idx = {p: k for k, p in enumerate(pts)}
+            edge = [(idx[G[a]], idx[G[b]]) for a, b in edge]
+            o = len(pts)
+            pts += H
+            edge += [(o + k, o + (k + 1) % len(H)) for k in range(len(H))]
+            vs, _, fs, *_ = delaunay_2d_cdt([Vector((p[0], p[1] * sc)) for p in pts], edge, [], 0, 1e-7)
+            for f in fs:
+                q = [(vs[k][0], vs[k][1] / sc) for k in f]
+                if not inside((sum(p[0] for p in q) / 3, sum(p[1] for p in q) / 3), H):
+                    tris.append(q)
+        return gone, tris
+
+    def cloth(self, fn, nu, nv, thick=0.008, mat='cloth', uv=None, smooth=True, seed=None, tone=0.5, wrap=False, holes=()):
         """Sheet fn(i/nu, j/nv)->xyz with real thickness, so both sides show."""
+        gone, tris = self.pierce(nu, nv, holes) if holes else ((), ())
         G = np.array([[fn(i / nu, j / nv) for i in range(nu + 1)] for j in range(nv + 1)], float)
         du = np.gradient(G, axis=1)
         dv = np.gradient(G, axis=0)
@@ -274,6 +309,8 @@ class Part:
         F, UV = [], []
         for j in range(nv):
             for i in range(nu):
+                if (i, j) in gone:
+                    continue
                 a, b, c, d = j * w + i, j * w + i + 1, (j + 1) * w + i + 1, (j + 1) * w + i
                 t = [uvf(i / nu, j / nv), uvf((i + 1) / nu, j / nv), uvf((i + 1) / nu, (j + 1) / nv), uvf(i / nu, (j + 1) / nv)]
                 q = [a, b, c, d]
@@ -296,6 +333,30 @@ class Part:
             r = range(nv + 1)
             rim([j * w for j in r][::-1], [uvf(0, j / nv) for j in r][::-1])
             rim([j * w + nu for j in r], [uvf(1, j / nv) for j in r])
+        if tris:                                           # the cloth round the tears, and its torn edge
+            V, near, ed = [tuple(v) for v in V], {}, {}
+            for i, j in gone:
+                for a in (i, i + 1):
+                    for b in (j, j + 1):
+                        near[(round(a / nu, 5), round(b / nv, 5))] = (b * w + a, o + b * w + a)
+            def at(p):
+                k = (round(p[0], 5), round(p[1], 5))
+                if k not in near:
+                    g, e = np.array(fn(*p), float), 1e-3
+                    n = unit(np.cross(np.array(fn(p[0] + e, p[1])) - fn(p[0] - e, p[1]), np.array(fn(p[0], p[1] + e)) - fn(p[0], p[1] - e)))
+                    V.extend([tuple(g + n * thick / 2), tuple(g - n * thick / 2)])
+                    near[k] = (len(V) - 2, len(V) - 1)
+                return near[k]
+            for q in tris:
+                k, t = [at(p) for p in q], [uvf(*p) for p in q]
+                F.append([x[0] for x in k]); UV.append(t)
+                F.append([x[1] for x in k][::-1]); UV.append(t[::-1])
+                for x in range(3):
+                    ed[(k[x], k[(x + 1) % 3])] = (t[x], t[(x + 1) % 3])
+            grid = {tuple(sorted(((b * w + a, o + b * w + a), (b2 * w + a2, o + b2 * w + a2)))) for i, j in gone for a, b, a2, b2 in ((i, j, i + 1, j), (i, j + 1, i + 1, j + 1), (i, j, i, j + 1), (i + 1, j, i + 1, j + 1))}
+            for (a, b), t in ed.items():
+                if (b, a) not in ed and tuple(sorted((a, b))) not in grid:
+                    F.append([b[0], a[0], a[1], b[1]]); UV.append([t[1], t[0], t[0], t[1]])
         self.add(V, F, UV, mat, None, smooth, seed, tone)
 
     # -- ironwork ------------------------------------------------------

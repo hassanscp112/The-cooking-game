@@ -80,6 +80,12 @@ print('rusted share %.2f' % rust.mean())
 save('cloth', even(relief('cloth_canopy-coarse')[0]) ** 1.6)
 save('cloth2', even(relief('cloth_canopy-heavy')[0]) ** 1.2)
 save('leather', even(relief('leather_worn-dark')[0]) ** 1.5)
+hint = lambda x, k: x.mean(2, keepdims=True) + k * (x - x.mean(2, keepdims=True))          # the photo's own colours only as a hint
+save('moss', hint(even(relief('moss_ground')[0], 120) ** 1.2, .3))
+r = relief('copper_pot-stained')[0][690:930, 90:330]                  # a clean piece of the pot's wall, mirrored so that it repeats
+r = np.asarray(Image.fromarray((r * 255).astype('uint8')).resize((SIZE // 2, SIZE // 2), Image.LANCZOS), float) / 255
+r = np.concatenate([r, r[:, ::-1]], 1)
+save('copper', hint(even(np.concatenate([r, r[::-1]], 0), 120) ** 2.2, .35))
 d = even(relief('ground_mud-dark')[0]).mean(2, keepdims=True)
 save('dirt', np.repeat(d, 3, 2))
 w = gaussian_filter(even(relief('ground_mud-trodden')[0]).mean(2), 9, mode='wrap')

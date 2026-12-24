@@ -1,5 +1,6 @@
 """Every size of the cart in one place, in metres. Change a number, run
 build_cart.py again, and the whole cart follows."""
+import math
 C = dict(
     # counter: real working height, so it is right for a standing cook and in VR
     counter_h=1.00, counter_th=0.07, counter_x=1.72, counter_y=0.74,   # x, y are half sizes
@@ -19,3 +20,19 @@ C = dict(
     valance=0.25, scallop=0.30,
     seed=7,
 )
+
+# how light the wood, cloth, paint and metal of the photo-painted cart are: 1 = as painted, .8 darker, 1.2 lighter. Food and flames do not follow.
+LIGHT = 1.0
+
+# tears in the canopy cloth: side (0 front, 1 right, 2 back, 3 left), metres along the eave (x or y of the cart),
+# metres down the slope from the ridge, half width, half height, shape number
+HOLES = [
+    (0, -1.00, .42, .150, .085, 4.4), (0, .28, .36, .120, .070, 3.2), (0, 1.36, .84, .175, .105, 4.6),
+    (3, -.20, .62, .085, .150, .2), (2, .88, .66, .160, .095, 2.6), (2, -.70, .34, .095, .060, 4.2), (1, .22, .74, .110, .090, 3.0),
+]
+SLOPE = 1.36           # length of the slope from ridge to eave as the paint measures it
+
+
+def tear(th, p):
+    """Outline of a tear: distance from its middle, 1 on average. paint.osl has the same line."""
+    return 1 + .20 * math.sin(3 * th + p) + .15 * math.sin(5 * th + 1.7 * p) + .13 * math.sin(9 * th + 2.3 * p)

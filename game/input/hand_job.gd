@@ -47,3 +47,8 @@ func work_at() -> Vector3:
 ## let go. `moved`: how far the player moved in all; a short press without movement is a click
 func end(_moved: float, _seconds: float) -> void:
 	pass
+
+
+## Asked after end(): true while it still finishes something by itself, for a second at most. Until then the hand stays at it
+func busy() -> bool:
+	return false

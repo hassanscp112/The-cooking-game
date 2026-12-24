@@ -51,9 +51,9 @@ func _report() -> void:
 		var f := main.kitchen.flat
 		var j: HandJob = f._job
 		var cuts := main.kitchen.get_node("Cuts")
-		if j and f.hand().held:
+		if j and f.hand().held and "_state" in j:
 			var e: Array = cuts.edge_of(f.hand().held)
-			print("%s st %d along %.4f high %.4f want %.4f top %.4f sure %s lift %s edge %.4f slit %s n %d" % [Engine.get_process_frames(), j._state, j._at.x, j._high - 1, j._want - 1, j._top - 1, j._sure, j._lift, (f.hand().held.global_transform * (e[0] as Vector3).lerp(e[1], 0.62)).y - 1, cuts.slits.values().map(func(x: Object) -> float: return snappedf(x.deep, .01)), main.kitchen.items.size()])
+			print("%s st %d high %.4f v %.2f top %.4f stroke %.3f edge %.4f off %.4f slit %s n %d" % [Engine.get_process_frames(), j._state, j._high - 1, j._v, j._top - 1, j._stroke, (f.hand().held.global_transform * (e[0] as Vector3).lerp(e[1], 0.62)).y - 1, j._flat(j._edge() - j._at - j._blade * j._stroke).length(), cuts.slits.values().map(func(x: Object) -> float: return snappedf(x.deep, .01)), main.kitchen.items.size()])
 
 
 func thing(n: String) -> Item:
@@ -253,15 +253,22 @@ func _do(c: String) -> void:
 		"foods":                                            # one line per piece of food, to compare tables
 			for it in main.kitchen.items:
 				if it is Food:
-					print("FOOD %d %s cuts %d corners %d mm3 %d at %.3f %.3f %.3f" % [it.id, it.kind, it.cuts, it.lump.p.size(), roundi(it.volume() * 1e9), it.global_position.x, it.global_position.y, it.global_position.z])
+					var on: Item = it.inside if it.inside else it.carrier
+					var pot := main.kitchen.vessel_at(it.global_position, it) if on == null else null
+					print("FOOD %d %s cuts %d corners %d mm3 %d at %.3f %.3f %.3f on %d in %d" % [it.id, it.kind, it.cuts, it.lump.p.size(), roundi(it.volume() * 1e9), it.global_position.x, it.global_position.y, it.global_position.z, on.id if on else -1, pot.id if pot else -1])
 		"film":                                             # from here on every frame is drawn: for --write-movie
 			RenderingServer.render_loop_enabled = true
 		"cutting":                                          # where the knife is in its work
 			var j: HandJob = f._job
 			var cuts := main.kitchen.get_node("Cuts")
 			var e: Array = cuts.edge_of(f.hand().held) if f.hand().held else [Vector3.ZERO]
-			print("CUT state ", j._state if j else -1, " auto ", j._auto if j else 0, " high ", snappedf(j._high, .0001) if j else 0, " want ", snappedf(j._want, .0001) if j else 0, " top ", snappedf(j._top, .0001) if j else 0, " floor ", snappedf(j._floor, .0001) if j else 0,
+			print("CUT state ", j._state if j else -1, " high ", snappedf(j._high, .0001) if j else 0, " top ", snappedf(j._top, .0001) if j else 0, " floor ", snappedf(j._floor, .0001) if j else 0,
 				" edge ", (f.hand().held.global_transform * e[0]).snappedf(.0001) if f.hand().held else 0, " slits ", cuts.slits.values().map(func(x: Object) -> float: return snappedf(x.deep, .01)), " skid ", cuts._skid.keys(), " things ", main.kitchen.items.size())
+		"cuts":                                             # from here on: one line for every cut
+			main.kitchen.get_node("Cuts").through.connect(func(a: Food, b: Food) -> void:
+				var j: HandJob = f._job
+				var n: Vector3 = j._blade.cross(Vector3.UP) if j and "_blade" in j else Vector3.LEFT
+				print("CUTS frame %d %s %d: %.0f mm, new %d: %.0f mm at %.3f %.3f" % [Engine.get_process_frames(), a.kind, a.id, (a.span(n).y - a.span(n).x) * 1000, b.id, (b.span(n).y - b.span(n).x) * 1000, b.global_position.x, b.global_position.z]))
 		"say":
 			for it in main.kitchen.items:
 				print(it.id, " ", it.kind, " ", it.global_position.snappedf(0.001), " up ", snappedf(it.global_basis.y.y, 0.01), " v ", snappedf(it.linear_velocity.length(), 0.01), " held ", it.holders.size(), " boss ", it.boss)
