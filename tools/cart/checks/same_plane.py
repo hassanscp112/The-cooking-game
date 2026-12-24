@@ -5,6 +5,8 @@ sys.path.insert(0, __import__('os').path.join(__import__('os').path.dirname(__im
 import scene as S, base, kit
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector
+for r in ('straw','wood','cloth'):
+    if r in sys.argv: base.C['roof']=r
 S.reset()
 if 'light' in sys.argv:
     import phone_mesh; parts,wheels,kp,slots=phone_mesh.build()
