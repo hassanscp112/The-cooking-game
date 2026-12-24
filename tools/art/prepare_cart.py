@@ -116,7 +116,7 @@ for n in ('Soup_Bowl_1', 'Copper_Pot', 'Copper_Pot_Lid', 'Clay_Jug', 'Mortar', '
 p = kit.part('Cutting_Board')[0]                                      # handle towards the cook
 keep('Cutting_Board', move(p, turn('y', 90)))
 p = kit.part('Skillet')[0]                                            # hangs by its handle; lay it down, open side up
-p = move(p, t=(0.006, .447, 0))
+p = move(p, t=(0.006, .517, 0))
 opening = 1 if p[0][np.abs(p[0][:, 1]) < .13][:, 0].max() > .03 else -1
 p = move(p, basis_to((0, 1, 0), (opening, 0, 0)))
 keep('Skillet', move(p, t=(0, -p[0][:, 1].min(), 0)))

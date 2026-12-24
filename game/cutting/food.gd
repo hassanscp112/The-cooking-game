@@ -98,7 +98,7 @@ func _measure(pts: PackedVector3Array) -> void:
 func _piece_card() -> Dictionary:
 	var c: Dictionary = Cards.all[kind]
 	var at := lump.middle - mid
-	return {model = c.model, mass = mass, sound = c.sound, food = true, goes_in = true, palm = 100.0,
+	return {model = c.model, mass = mass, sound = c.sound, food = true, goes_in = true, palm = 14.0,
 		solid = [{box = at, half = _half * 0.94, turn = _turn}], grips = [{ball = at, r = clampf(minf(_wide * 0.8, _half.length() * 0.62), 0.006, 0.045)}]}
 
 

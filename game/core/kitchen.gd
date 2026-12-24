@@ -78,10 +78,10 @@ func _lay_table() -> void:
 	var plan := [
 		["board", t.call(-0.10, -0.47, 90)], ["dough", t.call(-0.66, -0.36)],
 		["pot", t.call(0.28, -0.12, 0)], ["lid", t.call(-0.18, 0.10)],
-		["ladle", Transform3D(Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.62, TOP + 0.028, -0.06))],
+		["ladle", Transform3D(Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.62, TOP + 0.054, -0.06))],
 		["bowl", t.call(0.56, -0.40)], ["bowl", t.call(0.78, -0.26)],
 		["basket", t.call(-0.62, 0.16)], ["loaf_1", t.call(-0.70, 0.14, 20, 0.02)], ["loaf_2", t.call(-0.52, 0.18, 80, 0.02)],
-		["knife", Transform3D(Basis(Vector3.UP, 0.35) * Basis(Vector3.BACK, PI / 2), Vector3(0.235, TOP + 0.014, -0.50))],
+		["knife", Transform3D(Basis(Vector3.UP, PI + 0.16) * Basis(Vector3.BACK, PI / 2), Vector3(-0.42, TOP + 0.016, -0.52))],
 		["carrot", t.call(-0.12, -0.46, 82, 0.034)], ["carrot", t.call(0.02, 0.06, -62)], ["carrot", t.call(0.05, 0.13, -80)],
 		["onion", t.call(-0.33, -0.18, 40)], ["onion", t.call(-0.25, -0.12, 160)],
 		["mushroom", t.call(-0.10, -0.17, 0)], ["mushroom", t.call(-0.02, -0.12, 130)], ["mushroom", t.call(-0.14, -0.08, 230)],
@@ -217,6 +217,8 @@ func rim_of(o: Item) -> float:
 # ---------------------------------------------------------------- every frame
 
 func _process(dt: float) -> void:
+	if flat and my_cook():
+		flat.look_round(dt)
 	for c in cooks.values():
 		c.frame(dt)
 	if flat and my_cook():
@@ -295,6 +297,31 @@ func grab(h: Hand, it: Item, g: Transform3D) -> void:
 		_say_hold.rpc(me(), h.number, it.id, g, it.boss)
 	elif linked():
 		_ask_hold.rpc_id(1, h.number, it.id, g)
+
+
+## the hand takes another grip on what it already holds
+func shift(h: Hand, g: Transform3D, secs: float) -> void:
+	if h.held == null or g.is_equal_approx(h.use):
+		return
+	h.shift(g, secs)
+	if host():
+		_say_shift.rpc(me(), h.number, g, secs)
+	elif linked():
+		_ask_shift.rpc_id(1, h.number, g, secs)
+
+
+@rpc("any_peer", "reliable")
+func _ask_shift(n: int, g: Transform3D, secs: float) -> void:
+	var who := multiplayer.get_remote_sender_id()
+	if host() and cooks.has(who) and n >= 0 and n <= 1:
+		cooks[who].hands[n].shift(g, secs)
+		_say_shift.rpc(who, n, g, secs)
+
+
+@rpc("authority", "reliable")
+func _say_shift(who: int, n: int, g: Transform3D, secs: float) -> void:
+	if who != me() and cooks.has(who):
+		cooks[who].hands[n].shift(g, secs)
 
 
 func release(h: Hand) -> void:
@@ -628,7 +655,7 @@ func whole() -> Dictionary:
 		out.cooks.append([c.peer, c.seat, c.title])
 		for h in c.hands:
 			if h.held:
-				out.holds.append([c.peer, h.number, h.held.id, h.grip])
+				out.holds.append([c.peer, h.number, h.held.id, h.use])
 	for it in items:
 		out.items.append([it.id, it.global_transform, it.boss, it.pack()])
 	return out

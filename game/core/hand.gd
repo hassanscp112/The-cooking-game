@@ -5,6 +5,7 @@ extends Node3D
 
 const MOODS := ["rest", "press", "reach", "fist", "steady"]
 const CATCH := 0.10              # seconds a hand takes to settle on what it grabs
+const PALM := Vector3(0, -0.045, -0.030)      # about where the middle of a held thing is, seen from the hand
 const FORE := 0.276              # wrist to elbow, metres
 const UPPER := 0.31
 
@@ -15,9 +16,11 @@ var aim := Transform3D()
 var squeeze := 0.0
 var held: Item
 var grip := Transform3D()        # this hand's place in the held thing's space
+var use := Transform3D()         # the grip it is shifting to, or has
 var mood := "rest"               # what empty fingers do, one of MOODS
 var push := 0.0                  # 0..1 how firmly it leans on something
 var reach_to: Item               # the thing it is about to take, so the fingers open to fit
+var near := 0.0                  # 0..1 how nearly it is there: the fingers close with it
 var fingers: Fingers
 var shown := Transform3D()
 
@@ -28,6 +31,9 @@ var _palm := 1
 var _elbow := 2
 var _from := Transform3D()
 var _t := 1.0
+var _grip_from := Transform3D()
+var _shift := 1.0
+var _shift_long := 0.3
 var _fit := PackedFloat32Array()
 var _fit_key := ""
 
@@ -55,18 +61,42 @@ func setup(c: Cook, n: int) -> void:
 func hold(it: Item, g: Transform3D) -> void:
 	held = it
 	grip = g
+	use = g
+	_shift = 1.0
 	_from = shown
 	_t = 0.0
 	reach_to = null
-	fingers.speed = 26.0
+	fingers.speed = 20.0
 	fingers.wrap(it.shapes(), g)
+
+
+## takes hold of the same thing in another way, without letting go of it
+func shift(to: Transform3D, secs: float) -> void:
+	if held == null or to.is_equal_approx(use):
+		return
+	use = to
+	_grip_from = grip
+	_shift = 0.0
+	_shift_long = maxf(secs, 0.05)
+	fingers.speed = 12.0
+	fingers.wrap(held.shapes(), to)
+
+
+func shifting(dt: float) -> void:
+	if held and _shift < 1.0:
+		_shift = minf(1.0, _shift + dt / _shift_long)
+		grip = use
+		if _shift < 1.0:                                       # round the thing, not through it
+			var e := smoothstep(0.0, 1.0, _shift)
+			var b := Basis(_grip_from.basis.get_rotation_quaternion().slerp(use.basis.get_rotation_quaternion(), e))
+			grip = Transform3D(b, (_grip_from * PALM).lerp(use * PALM, e) - b * PALM)
 
 
 func let_go() -> void:
 	held = null
 	_from = shown
 	_t = 0.0
-	fingers.speed = 16.0
+	fingers.speed = 11.0
 	_fit_key = ""
 
 
@@ -81,8 +111,10 @@ func show_frame(dt: float, local: bool) -> void:
 		shown = _from.interpolate_with(goal, e)
 	elif held:
 		shown = goal
+	elif local:
+		shown = goal
 	else:
-		shown = shown.interpolate_with(goal, 1.0 - exp(-(38.0 if local else 16.0) * dt))
+		shown = shown.interpolate_with(goal, 1.0 - exp(-16.0 * dt))
 	global_transform = shown
 	if held == null:
 		_empty_fingers()
@@ -98,7 +130,7 @@ func _empty_fingers() -> void:
 		"fist":
 			fingers.pose(0.55, 0.8, 0.85, 0.85, 0.9)
 		"reach":
-			fingers.speed = 16.0
+			fingers.speed = 13.0
 			if reach_to:
 				# close to the thing already, but not touching yet
 				var key := "%d|%.2v" % [reach_to.id, grip.origin * 3.0]
@@ -107,7 +139,7 @@ func _empty_fingers() -> void:
 					fingers.wrap(reach_to.shapes(), grip)
 					_fit = fingers.want.duplicate()
 				for i in 15:
-					fingers.want[i] = lerpf(0.02, _fit[i], 0.42)
+					fingers.want[i] = lerpf(0.02, _fit[i], lerpf(0.42, 0.92, near))
 				fingers.want_spread = 0.09
 		"steady":                                             # holds something still without taking it
 			fingers.speed = 16.0
