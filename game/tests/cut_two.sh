@@ -1,0 +1,43 @@
+#!/bin/bash
+# Two players on this machine cut at the same time. One sweeps the slices up and tips them into the pot, the other gathers a
+# handful and stands there with it when a third player comes. Then the three tables have to hold the same pieces in the same places.
+#   tests/cut_two.sh            (needs `godot` on the path; about 30 seconds)
+cd "$(dirname "$0")/.."
+T=$(mktemp -d)
+play() { timeout 60 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
+play "start; until 2; wait .5; on knife#0 .3; click; wait .8; on carrot#0 .3 0 .02 -.09; wait .4; down; wait .3; drag -.3 0 1.8; up; wait .8; to -.60 1.034 -.56 .3; wait .5; click; wait 1.6; on pot .4; wait .4; click; wait 1; on onion#1 .3 0 .03 0; wait .3; down; wait .3; drag -.12 0 1.2; up; wait .4; to .1 1 -.6 .4; until 3; wait 5; foods; wait 4" a &
+sleep 0.5
+play "wait 1; join 127.0.0.1; until 2; wait .5; go -.6 1.05; wait 13; on onion#4 .3; wait .3; see; click; wait 1.2; see; until 3; wait 5; foods; wait 3" b &
+sleep 0.5
+play "wait 16; join 127.0.0.1; until 3; wait 1; on mushroom#0 .3 0 .05 0; click; wait .8; to .1 1 .3 .4; click; wait 2.4; foods; wait 1" c &
+wait
+grep -h SEE "$T"/b
+grep -hE "SCRIPT ERROR|rpc" "$T"/?
+python3 - "$T/a" "$T/b" "$T/c" <<'P'
+import sys
+def table(f):
+    out = {}
+    for l in open(f):
+        if l.startswith("FOOD"):
+            w = l.split()
+            out[int(w[1])] = (w[2], int(w[4]), int(w[6]), int(w[8]), int(w[14]), int(w[16]), [float(x) for x in w[10:13]])
+    if not out: sys.exit("no table from " + f + "\n" + open(f).read()[-1500:])
+    return out
+t = [table(f) for f in sys.argv[1:]]
+bad = 0
+far = 0.0
+for n, o in zip("bc", t[1:]):
+    if set(o) != set(t[0]):
+        bad += 1; print("other pieces at", n, sorted(set(o) ^ set(t[0])))
+    for i in set(o) & set(t[0]):
+        if o[i][:6] != t[0][i][:6]:
+            bad += 1; print("different at", n, i, t[0][i], o[i])
+        if o[i][5] < 0:                                   # where it swims in a pot is not told, only that it does
+            far = max(far, max(abs(p - q) for p, q in zip(o[i][6], t[0][i][6])))
+cut = sum(1 for i in t[0] if 7000 <= i < 40000)
+pot = sum(1 for v in t[0].values() if v[5] >= 0)
+held = sum(1 for v in t[0].values() if v[4] >= 0)
+print("%d foods, %d of them cut pieces, %d in the pot, %d in a hand's pile, %d differences, at most %.3f m apart" % (len(t[0]), cut, pot, held, bad, far))
+sys.exit(0 if bad == 0 and cut >= 4 and pot >= 3 and held >= 2 and far < 0.03 else "The tables are different.")
+P
+r=$?; [ $r -ne 0 ] && tail -n 5 "$T"/?; rm -r "$T"; exit $r

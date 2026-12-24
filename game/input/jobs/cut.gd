@@ -1,0 +1,448 @@
+extends HandJob
+## Cutting with the knife on a flat screen. Aim at a food: the knife waits over that place, square across it, and a fine line
+## on the food shows where it will go through.
+## Press, and it chops there. Keep pressing, and it goes on chopping in a steady beat while your movement slides it along:
+## slowly for thin slices, fast for thick ones. Where nothing is left to cut it just waits. The wheel or a second finger turns it.
+##
+## This only says where the knife is. That something falls apart is the business of Cuts, which watches the edge.
+
+enum { OVER, FALL, LIFT }
+
+const MOUSE := 0.36              # metres of knife for a movement as high as the picture
+const FINGER := 0.60             # under a finger it keeps up with the finger
+const BEAT := 0.20               # seconds from chop to chop, at the quickest
+const HOP := 0.013               # how high it goes over the food between two chops
+const WAIT := 0.028              # and while it waits
+const DROP := 1.30               # metres a second, down through the air
+const PUSH := 0.85               # at most this fast through food
+const RISE := 1.05
+const PULL := 0.024              # a hand can't change its speed faster than this: metres a frame, so that the arm keeps up at any frame rate
+const SLICE := 0.003             # the thinnest slice it makes
+const SMALL := 30.0e-6           # cubic metres: loose bits of other food up to this size are chopped along with it
+const NEAR := 0.05               # this close beside a food the knife still means the food
+const TURN := 2.0                # the wheel's steps are small; four of them are a right angle
+
+var _food: Food                  # what I cut
+var _root := -1
+var _aim := Vector3.ZERO         # where the player points
+var _blade := Vector3.FORWARD    # flat, from the heel to the tip
+var _to_turn := 0.0              # what is left of a turn
+var _at := Vector3.ZERO          # the place of the cut: under this point of the edge
+var _want := Vector3.ZERO        # where the player wants it
+var _state := OVER
+var _high := 1.1                 # height of the edge
+var _v := 0.0                    # how fast it goes up
+var _top := 1.0                  # of the food under the edge
+var _floor := 1.0                # what it lies on
+var _bite_top := 1.0
+var _stroke := 0.0               # sawing: how far the knife is pushed forward
+var _saw := 0.0
+var _beat := 9.0                 # seconds since the last chop began
+var _owes := false               # pressed, and the chop for it hasn't come yet
+var _late := 0.0
+var _wait := 0.0
+var _made := 0                   # how many cuts there were when this chop began
+var _dull := Vector3.INF         # a chop here cut nothing: no use trying again on the spot
+var _last := 0.0
+var _dice := false               # it began on a slice: then slices are what is cut
+var _way := 0.0                  # which way the player goes along the food: 1 or -1, 0 before the first movement
+var _under: Array[Food] = []     # what this chop goes through
+var _aside: Array[Food] = []     # what only lies in the way of the blade
+var _pressed := false
+
+
+func title() -> String:
+	return "cut"
+
+
+func _cuts() -> Node:
+	return f.cook.kitchen.get_node_or_null("Cuts")
+
+
+func _busy() -> bool:
+	return _owes or _state != OVER
+
+
+func fits(held: Item, hit: Dictionary) -> Item:
+	if held == null or held.kind != "knife" or _cuts() == null or held.cargo:
+		return null
+	if _busy() and is_instance_valid(_food) and _food.holders.is_empty():
+		return _food
+	if hit.is_empty():
+		return null
+	var food := hit.collider as Food
+	if food == null:                                        # just beside it counts too: nobody loses the knife over a near miss
+		food = beside(hit.position, NEAR)
+		if food and _cuts().heap.bit(food):                  # but beside loose pieces the knife sweeps them up
+			return null
+	if food and _cuts().heap.slice(food):                    # sweep.gd decides about these: a swipe or a chop
+		return null
+	if food == null or food.holders or food.inside or f.cook.kitchen.vessel_at(food.global_position, food):
+		return null
+	_aim = hit.position
+	return food
+
+
+## the nearest loose food around a place, or null
+func beside(p: Vector3, near: float) -> Food:
+	var best: Food = null
+	for it in f.cook.kitchen.items:
+		if it is Food and it.holders.is_empty() and it.inside == null and it.global_position.distance_to(p) - it.reach() < near:
+			var g: float = it.beside(p)
+			if g < near:
+				near = g
+				best = it
+	return best
+
+
+# ---------------------------------------------------------------- where and which way
+
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+## Square across what is long, otherwise the way your arm points. Once you have started, the next cuts stay in line.
+## A wrist turns further inwards than outwards
+func _choose(food: Food) -> void:
+	if food == _food:
+		return
+	var same := food.root == _root and _now() - _last < 25.0
+	_food = food
+	if same:
+		return
+	_root = food.root
+	_to_turn = 0.0
+	var ahead := (f.cook.facing() * Vector3(-0.30, 0, -1.0)).normalized()
+	_blade = ahead
+	var long := food.long_way()
+	if long.length() > 1.3:
+		var b := long.normalized().cross(Vector3.UP)
+		var off := ahead.signed_angle_to(b, Vector3.UP)
+		off = wrapf(off, -0.9, PI - 0.9)                       # a blade cuts the same both ways round
+		_blade = ahead.rotated(Vector3.UP, minf(off, 1.45))
+
+
+## the place under the pointer, but always somewhere in the food where a slice comes off
+func _place(food: Food, p: Vector3) -> void:
+	var n := _blade.cross(Vector3.UP)
+	var span := food.span(n)
+	var least := 0.0025 if food.beside(p) < 0.004 else minf(0.008, (span.y - span.x) * 0.3)      # missed the end: a slice you can see, not a shaving
+	var c := food.global_transform * (food.lump.middle - food.mid)
+	_at = n * clampf(p.dot(n), span.x + least, span.y - least) + _blade * c.dot(_blade)
+
+
+## places the cut and feels for the food there. Beside its thin end there is nothing to feel: then a little further in
+func _find_place(food: Food) -> void:
+	_place(food, _aim)
+	_feel(food)
+	var c := food.global_transform * (food.lump.middle - food.mid)
+	var n := _blade.cross(Vector3.UP)
+	for k in 6:
+		if _top > _floor + 0.003:
+			break
+		_at += n * signf((c - _at).dot(n)) * 0.005
+		_feel(food)
+	_want = _at
+
+
+## the board under it, and how high the food stands under the edge
+func _feel(food: Food) -> void:
+	var space := f.cook.get_world_3d().direct_space_state
+	var but: Array[RID] = []
+	for it in f.cook.kitchen.items:
+		if it is Food:
+			but.append(it.get_rid())
+	if f.hand().held:
+		but.append(f.hand().held.get_rid())
+	var y := food.global_position.y
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(_at.x, y + 0.02, _at.z), Vector3(_at.x, y - 0.2, _at.z), 1 | Item.LAYER, but))
+	_floor = hit.position.y if hit else Kitchen.TOP
+	_top = _floor
+	var own: Array[RID] = []
+	if f.hand().held:
+		own.append(f.hand().held.get_rid())
+	for k in 6:
+		var p := _at + _blade * (k - 3) * 0.018
+		var up := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, _floor + 0.16, p.z), Vector3(p.x, _floor + 0.001, p.z), Item.LAYER, own))
+		if up and up.collider is Food:
+			_top = maxf(_top, up.position.y)
+
+
+## what a chop would go through here, leaving a slice worth having on both sides: first of all what I am cutting, then the
+## biggest. Something else that only lies in line with the blade is not meant; it is remembered in _aside
+func _prey() -> Array[Food]:
+	var out: Array[Food] = []
+	_aside.clear()
+	var e: Array = _cuts().edge_of(f.hand().held)
+	var long := (e[1] as Vector3).distance_to(e[0])
+	var n := _blade.cross(Vector3.UP)
+	var s := _at.dot(n)
+	for y: float in [0.002, 0.012, 0.030]:
+		if _floor + y > _top + 0.001 and y > 0.002:
+			break
+		var a := Vector3(_at.x, _floor + y, _at.z)
+		for food: Food in _cuts()._under(a - _blade * long * 0.62, a + _blade * long * 0.38):
+			if food in out or food in _aside or food.holders or food.inside or food.volume() < Food.LEAST:
+				continue
+			if not _dice and food != _food and _cuts().heap.slice(food):      # going back a little must not make crumbs of the slices
+				continue
+			if food.root != _root and food.volume() > SMALL and food.beside(_at) > 0.004:
+				_aside.append(food)
+				continue
+			var span := food.span(n)
+			if s - span.x >= SLICE and span.y - s >= SLICE:
+				out.append(food)
+	out.sort_custom(func(a: Food, b: Food) -> bool: return a.volume() > b.volume() if (a.root == _root) == (b.root == _root) else a.root == _root)
+	return out
+
+
+## the knife with its edge this high over the place of the cut. The higher, the more the tip hangs
+func _pose() -> Transform3D:
+	var knife := f.hand().held
+	var e: Array = _cuts().edge_of(knife)
+	var nod := clampf((_high - _floor) / 0.06, 0.0, 1.4) * 0.15
+	var z := -(_blade * cos(nod) + Vector3.DOWN * sin(nod))
+	var x := Vector3.UP.cross(z).normalized()
+	var own := Basis(Quaternion(((e[1] as Vector3) - (e[0] as Vector3)).normalized(), Vector3.FORWARD))
+	var b := Basis(x, z.cross(x), z) * own
+	var c := (e[0] as Vector3).lerp(e[1], 0.62)                 # towards the tip, so the hand does not cover the food
+	return Transform3D(b, Vector3(_at.x, _high, _at.z) + _blade * _stroke - b * c)
+
+
+func _flat(v: Vector3) -> Vector3:
+	return Vector3(v.x, 0, v.z)
+
+
+func _turn(by: float, dt: float) -> void:
+	_to_turn += by * TURN
+	if absf(_to_turn) < 0.0005 or _state == FALL:
+		return
+	var now := _to_turn * (1.0 - exp(-16.0 * dt))
+	_to_turn -= now
+	_blade = _blade.rotated(Vector3.UP, now)
+
+
+# ---------------------------------------------------------------- waiting over the food
+
+func hover(dt: float) -> Variant:
+	var food := f.over as Food
+	if food == null or _cuts() == null or f.hand().held == null:
+		return null
+	_pressed = false
+	if _busy():                                                  # the chop of a short press runs to its end by itself
+		_run(dt)
+		return _pose()
+	_choose(food)
+	_turn(f.turn, dt)
+	_find_place(food)
+	_v = 0.0
+	_stroke = 0.0
+	_high = _top + WAIT
+	_show_line(_prey())
+	return _pose()
+
+
+func _show_line(prey: Array[Food]) -> void:
+	for food in prey:
+		_cuts().mark(food, _blade.cross(Vector3.UP), _at)
+
+
+# ---------------------------------------------------------------- cutting
+
+func begin(on: Item, at: Vector3) -> void:
+	_aim = at
+	_pressed = true
+	_way = 0.0
+	_dice = _cuts().heap.slice(on as Food)
+	if _state == OVER:
+		_choose(on as Food)
+		if not _owes:
+			_find_place(on as Food)
+			_high = maxf(_high if f.hand().held and _here() else 0.0, _top + HOP)
+		_beat = maxf(_beat, BEAT)
+	f.cook.kitchen.claim(_food)
+	_owes = true
+	_late = 0.0
+	_dull = Vector3.INF
+
+
+func help() -> Item:
+	if not is_instance_valid(_food) or _food.holders or _food.wide() < 0.024:
+		return null
+	var n := _blade.cross(Vector3.UP)
+	if _at.dot(n) - _food.span(n).x < 0.045:                  # no room for fingers beside the blade
+		_food.steady = Vector3.INF
+		return null
+	_food.steady = Vector3(_at.x, _food.global_position.y, _at.z)
+	_food.steady_way = -n
+	return _food
+
+
+func work_at() -> Vector3:
+	return Vector3(_at.x, _floor + 0.02, _at.z)
+
+
+func frame(dt: float, drag: Vector2) -> Transform3D:
+	_turn(f.turn, dt)
+	_want += f.cook.facing() * Vector3(drag.x, 0, drag.y) * (FINGER if f.by_finger else MOUSE)
+	_want = _at + _flat(_want - _at).limit_length(0.07)          # it never runs far behind
+	_want.x = clampf(_want.x, -Kitchen.TABLE.x, Kitchen.TABLE.x)
+	_want.z = clampf(_want.z, -Kitchen.TABLE.y, Kitchen.TABLE.y)
+	_run(dt)
+	return _pose()
+
+
+## one frame of the beat: over the food, down through it, up again
+func _run(dt: float) -> void:
+	_last = _now()
+	_beat += dt
+	if not is_instance_valid(_food):
+		_owes = false
+		_state = OVER
+		return
+	_food.keep_still()
+	match _state:
+		OVER:
+			_glide(dt, 1.0)
+			_feel(_food)
+			var prey := _prey()
+			if prey and prey[0] != _food:
+				_food.steady = Vector3.INF
+				_food = prey[0]
+				_root = _food.root
+				_food.keep_still()
+			_show_line(prey)
+			_stroke *= exp(-10.0 * dt)
+			_reach(_top + (HOP if _pressed else WAIT), dt)
+			if _dull != Vector3.INF and _flat(_at - _dull).length() > 0.002:
+				_dull = Vector3.INF
+			if _owes and not _here() and _late < 0.35:              # pressed while the knife was still on its way
+				_late += dt
+				return
+			if (_pressed and prey and _dull == Vector3.INF or _owes) and _beat >= BEAT and _high > _top - 0.001 and _high < _top + 0.05:
+				_start(prey)
+		FALL:
+			_cuts().mean_it(_under, _blade.cross(Vector3.UP) * _way)
+			if _high > _top:
+				_v = maxf(_v - PULL / maxf(dt, 0.002), -DROP)
+				_high = maxf(_top - 0.0005, _high + _v * minf(dt, 0.034))
+			else:
+				_sink(dt)
+			if _high <= _floor + 0.0005:
+				_high = _floor + 0.0004
+				_wait += dt
+				if not _still_falling():
+					_knock()
+					if _cuts().made == _made:
+						_dull = _at
+					_state = LIFT
+					_v = 0.0
+		LIFT:
+			_v = minf(_v + PULL / maxf(dt, 0.002) * 0.6, RISE)
+			var up := smoothstep(0.35, 0.9, (_high - _floor) / maxf(0.01, _bite_top - _floor))
+			_glide(dt, up)
+			_stroke *= exp(-14.0 * dt)
+			_feel(_food)
+			_high += _v * minf(dt, 0.034)
+			if _high > maxf(_top, _bite_top) + 0.004:            # clear of it on both sides of the cut
+				_state = OVER
+
+
+func _start(prey: Array[Food]) -> void:
+	var ahead := (_want - _at).dot(_blade.cross(Vector3.UP))
+	if absf(ahead) > 0.0008:
+		_way = signf(ahead)
+	_state = FALL
+	_owes = false
+	_beat = 0.0
+	_wait = 0.0
+	_saw = 0.0
+	_v = 0.0
+	_bite_top = _top
+	_made = _cuts().made
+	_cuts().new_stroke()
+	_under = prey
+	for food in prey:
+		_cuts().prepare(food, _blade.cross(Vector3.UP), _at)
+	for food in _aside:                                          # the hand shoves it out of the way
+		f.cook.kitchen.claim(food)
+		if food.mine():
+			var off := _flat(food.global_position - _at)
+			food.sleeping = false
+			food.linear_velocity += _blade * signf(off.dot(_blade)) * 0.45
+
+
+## sideways after the player. Along the blade it stays over the middle of the food, so nobody has to aim that way
+func _glide(dt: float, much: float) -> void:
+	var to := _want
+	var c := _food.global_transform * (_food.lump.middle - _food.mid)
+	var off := (to - c).dot(_blade)
+	if absf(off) < 0.09:
+		to += _blade * (clampf(off, -0.025, 0.025) - off)
+	var by := _flat(to - _at) * (1.0 - exp(-24.0 * dt)) * much
+	_at += by.limit_length(0.9 * dt)
+
+
+## up or down to the height it waits at, softly
+func _reach(to: float, dt: float) -> void:
+	var by := (to - _high) * (1.0 - exp(-18.0 * dt))
+	_high += clampf(by, -0.9 * dt, 0.9 * dt)
+	_v = 0.0
+
+
+## The blade in the food. Each food gives way in its own manner, but none of them ever holds it
+func _sink(dt: float) -> void:
+	var food: Food = _food
+	var bite: Object = _cuts().bite()
+	if bite:
+		food = bite.food
+	var t: Dictionary = food.traits
+	var deep := clampf((_bite_top - _high) / maxf(0.004, _bite_top - _floor), 0.0, 1.0)
+	var tall := smoothstep(0.004, 0.03, _bite_top - _floor)     # thin things give way at once
+	var speed := PUSH
+	if t.saw:                                                   # the knife is drawn through, to and fro
+		var hurry := 1.0 + 0.5 * tall
+		_saw += dt
+		var was := _stroke
+		_stroke = 0.040 * tall * sin(_saw * TAU / 0.34)
+		speed = 0.10 + (1.0 - tall) * 0.5 + absf(_stroke - was) / maxf(dt, 0.001) * 0.30 * hurry
+	elif deep >= float(t.snap):                                 # it cracks
+		speed = PUSH
+	else:
+		speed = PUSH * float(t.glide)
+		if t.skins > 0:                                         # through one coat after the other
+			speed *= 1.0 - 0.55 * tall * (1.0 - smoothstep(0.0, 0.5, fposmod(deep * float(t.skins) * 0.5, 1.0)))
+		if float(t.hard) > 0.0 and deep < 0.12:
+			speed *= lerpf(1.0, 0.6, tall)
+	speed = minf(speed, PUSH)
+	_v = maxf(-speed, _v - PULL / maxf(dt, 0.002)) if -_v < speed else minf(-speed, _v + PULL / maxf(dt, 0.002))
+	_high = maxf(_floor, _high + _v * minf(dt, 0.034))
+
+
+## is the knife over the place of the cut?
+func _here() -> bool:
+	return _flat(_edge() - _at - _blade * _stroke).length() < 0.008
+
+
+## the middle of the real edge
+func _edge() -> Vector3:
+	var e: Array = _cuts().edge_of(f.hand().held)
+	return f.hand().held.global_transform * (e[0] as Vector3).lerp(e[1], 0.62)
+
+
+## the hand may be a little behind where it should be: the blade has to be down on the board before it comes up
+func _still_falling() -> bool:
+	return _wait < 0.15 and (_cuts().bite() != null or _cuts().made == _made and _edge().y > _floor + 0.004)
+
+
+func _knock() -> void:
+	if Time.get_ticks_msec() - int(_cuts().last) > 200:          # the blade meets the bare board: a cut makes its own sound
+		Sfx.play("chop", Vector3(_at.x, _floor, _at.z), 0.35)
+	Sfx.buzz(14)
+
+
+## let go: a chop that has begun, or one that is still owed, comes to its end by itself, see hover()
+func end(_moved: float, _seconds: float) -> void:
+	_pressed = false
+	if is_instance_valid(_food):
+		_food.steady = Vector3.INF

@@ -1,0 +1,117 @@
+class_name Tripod
+extends Node3D
+## The soup station: three poles lashed together over the camp fire, a chain, the big pot and its ladle.
+## The place owns the fire (world/clearing.gd), the liquids fill the pot (liquid/liquids.gd); this is what stands and hangs there.
+
+const MODEL := "res://tripod/tripod.glb"
+const PIVOT := 1.93              # the same numbers as in tools/art/tripod.py
+const CROSS := 2.0
+const FOOT := 1.05
+const TURN := [50.0, 148.0, 270.0]
+const PASS := 0.060
+
+var kitchen: Kitchen
+var pot := Hung.new()
+var _shine := OmniLight3D.new()
+var _fire: OmniLight3D
+
+
+static func iron(third := "") -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://tripod/iron.gdshader")
+	m.set_shader_parameter("tile_a", preload("res://tripod/iron.png"))
+	m.set_shader_parameter("tile_b", preload("res://tripod/rust.png"))
+	m.set_shader_parameter("tile_c", load(third if third else "res://assets/scans/ash.png"))
+	m.set_shader_parameter("soot", third == "")
+	return m
+
+
+func _ready() -> void:
+	position = Clearing.FIRE
+	var night: Night = null
+	for n in kitchen.get_parent().get_children():
+		if n is Clearing:
+			night = n.night
+	for part in [["Poles", ["wood", "burned", "bark"], Color(1.0, 0.73, 0.52)], ["Pole_Ends", ["log_end", "burned", "moss"], Color.WHITE], ["Heaps", ["earth", "leaves", "moss"], Color.WHITE]]:
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://look/scan.gdshader")
+		for i in 3:
+			m.set_shader_parameter("tile_" + "abc"[i], load("res://assets/scans/%s.png" % part[1][i]))
+		m.set_shader_parameter("tint", part[2])
+		_still(part[0], m, night)
+	var rope := ShaderMaterial.new()
+	rope.shader = preload("res://look/scan.gdshader")
+	for t in ["tile_a", "tile_b", "tile_c"]:
+		rope.set_shader_parameter(t, preload("res://tripod/rope.png"))
+	_still("Lashing", rope, night)
+	_shine.light_color = Color("ffa050")                      # what the flames round the belly throw into the soup, on the ladle and the hands
+	_shine.omni_range = 1.1
+	_shine.omni_attenuation = 0.8
+	_shine.light_cull_mask = 1 | 4
+	_shine.position = Vector3(0.0, 1.35, 0.0)
+	add_child(_shine)
+	_fire = night.fire if night else null
+	_solid()
+	pot.top = position + Vector3(0, PIVOT, 0)
+	pot.setup("cauldron", kitchen.new_id() if kitchen.by_id.has(kitchen.items.size()) else kitchen.items.size(), pot.hanging(Vector2.ZERO), kitchen)
+	kitchen.add_item(pot)
+	var metal := iron()
+	pot.skin.material_override = metal
+	pot.chain = _still("Chain", metal, null)
+	pot.chain.position = Vector3(0, PIVOT, 0)
+	pot.chain.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var spoon := iron("res://assets/scans/wood.png")
+	for m: ShaderMaterial in [metal, spoon]:
+		if night:
+			night.lit(m)
+		m.set_shader_parameter("fire_at", position + Vector3(0, 0.30, 0))
+	for it in kitchen.items:
+		if it.kind == "ladle":
+			it.skin.material_override = spoon
+			it.skin.layers = 2
+			it.set_meta("on_table", it.home)                 # its place on the cart, for the tests
+			it.home = pot.global_transform * pot.leaning(it, Vector3(-1, 0, -0.8).normalized())
+			it.global_transform = it.home
+
+
+func _still(part: String, m: ShaderMaterial, night: Night) -> MeshInstance3D:
+	var n := Paint.part(MODEL, part)
+	n.material_override = m
+	n.layers = 2
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+	if night:
+		night.lit(m)
+	return n
+
+
+## the poles stop hands and falling things
+func _solid() -> void:
+	var b := StaticBody3D.new()
+	b.collision_layer = 1
+	b.collision_mask = 0
+	for i in 3:
+		var a := deg_to_rad(TURN[i])
+		var foot := Vector3(sin(a), 0, -cos(a)) * FOOT
+		var up := (Vector3(0, CROSS, 0) + Vector3(cos(a), 0, sin(a)) * PASS - foot).normalized()
+		ShapeMath.add_bodies([{bar = foot, to = foot + up * 2.4, r = 0.050}], b)
+	add_child(b)
+	for i in 3:                                              # the place keeps people out of the fire, this only off the feet
+		var a := deg_to_rad(TURN[i])
+		kitchen.blocks.append(Vector3(position.x + sin(a) * FOOT, position.z - cos(a) * FOOT, 0.27))
+
+
+func _process(_dt: float) -> void:
+	_shine.light_energy = (_fire.light_energy if _fire else 2.0) * 0.8
+
+
+## how hot it is under a vessel, 0 to 1
+func heat_under(v: Item) -> float:
+	var p := v.global_position - position
+	if v == pot:
+		return Clearing.fire_power()
+	return Clearing.fire_power() * smoothstep(1.3, 0.7, p.y) if Vector2(p.x, p.z).length() < 0.45 else 0.0
+
+
+func tidy() -> void:
+	pot.calm()

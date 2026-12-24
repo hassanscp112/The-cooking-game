@@ -1,0 +1,97 @@
+class_name Figure
+## The travelers' bodies, ready for Traveler.dress(). One line in KINDS for each; the files are assets/travelers/FILE.glb and FILE.png.
+## Any skeleton with the bones Puppet knows walks, sits, eats and reacts, whatever its measures. Cloth that hangs: see clothes.gd.
+
+const KINDS := {
+	"wanderer": {file = "wanderer", face = SLIM, face_wide = 0.168, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
+	"lantern": {file = "lantern", face = SLIM, face_wide = 0.16, arms = 0.11, back = 0.15, skirt = 0.17, thigh = 0.1, lap = 0.105, bottom = 0.095, pace = 0.8, stoop = 0.14},
+	"sleeper": {file = "sleeper", face = SLIM, face_wide = 0.176, arms = 0.12, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1, pace = 0.74, tired = 1.5},
+	"door": {file = "door", face = SLIM, face_wide = 0.176, arms = 0.13, back = 0.165, skirt = 0.19, thigh = 0.12, lap = 0.17, bottom = 0.1},
+	"nest": {file = "nest", face = SLIM, face_wide = 0.178, arms = 0.13, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1, pace = 0.72, tired = 0.4},
+	# the players themselves, seats 0 to 3, without arms (tools/travelers/hooded/cooks.py). They never come as guests: see travelers()
+	"cook_0": {file = "cook_0", cook = true, face = SLIM, face_wide = 0.172, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
+	"cook_1": {file = "cook_1", cook = true, face = SLIM, face_wide = 0.172, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
+	"cook_2": {file = "cook_2", cook = true, face = SLIM, face_wide = 0.172, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
+	"cook_3": {file = "cook_3", cook = true, face = SLIM, face_wide = 0.172, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
+	# no hood, they bring their own place for the face: tools/travelers/faceless/
+	"knight": {file = "knight", faces = "faces_knight", pace = 0.62, tired = 0.6, belly = 0.03, arms = 0.16, back = 0.18, skirt = 0.20, thigh = 0.125, lap = 0.125, bottom = 0.105},
+	"squire": {file = "squire", pace = 1.0, belly = 0.05, arms = 0.17, back = 0.18, skirt = 0.20, thigh = 0.11, lap = 0.11, bottom = 0.10, visor = 0.0, visor_falls = -1.3},
+	"soldier": {file = "soldier", tired = 0.9, arms = 0.13, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.10},
+	"beekeeper": {file = "beekeeper", arms = 0.16, back = 0.18, skirt = 0.21, thigh = 0.125, lap = 0.125, bottom = 0.105},
+	"hatter": {file = "hatter", tired = 0.5, belly = 0.05, arms = 0.17, back = 0.19, skirt = 0.23, thigh = 0.13, lap = 0.13, bottom = 0.105},
+}
+const SLIM := Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.110, -0.112))      # the face in a hood of the usual size (tailor.py)
+## what a kind may say about itself, and what counts when it says nothing (metres)
+const USUAL := {
+	face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.140, -0.135)),     # where the face floats, from the head's joint: just behind the rim of the hood
+	faces = "faces",               # the sheet its faces are on, assets/travelers/....png
+	face_wide = 0.215,             # the whole picture of the face; its lines take up four fifths of that
+	pace = 0.92,                   # walks so fast, metres a second; with longer legs it gets faster by itself
+	tired = 1.0,                   # how bent it goes: 0 upright, 2 very bent
+	bottom = 0.115,                # hips' joint above what it sits on
+	belly = 0.0,                   # holds a bowl so much further away from its chest
+	arms = 0.20,                   # hanging arms: how far they stand off, so that they don't go through a cape
+	stoop = 0.0,                   # too tall for the cart's roof: bends its knees so much under it
+	lap = 0.140,                   # wrists above the knee joints when its hands rest there
+	back = 0.185,                  # how far the cloak stays off the middle of the body,
+	skirt = 0.205,                 # of the skirt when it stands,
+	thigh = 0.150,                 # and of the thighs
+	helm = 0.10,                   # a helmet is lifted so high for drinking, a hand's width,
+	visor = 0.9,                   # and a visor opened so far, radians
+	visor_falls = 0.0,             # a loose visor is always open, but now and then it falls shut: to here
+}
+
+static var _mats := {}
+static var _scenes := {}         # kept, so that nobody's arrival makes the game stop for a moment
+
+
+static func of(kind: String, what: String) -> Variant:
+	return (KINDS.get(kind, {}) as Dictionary).get(what, USUAL.get(what))
+
+
+## everyone who can come along the road
+static func travelers() -> Array:
+	return KINDS.keys().filter(func(k: String) -> bool: return not KINDS[k].get("cook", false))
+
+
+## when the game closes
+static func forget() -> void:
+	_mats.clear()
+	_scenes.clear()
+
+
+static func build(kind: String) -> Skeleton3D:
+	if not _scenes.has(kind):
+		_scenes[kind] = load("res://assets/travelers/%s.glb" % KINDS[kind].file)
+	var whole: Node = (_scenes[kind] as PackedScene).instantiate()
+	var sk: Skeleton3D = whole if whole is Skeleton3D else whole.find_children("*", "Skeleton3D", true, false)[0]
+	var own := whole.find_child("Face", true, false) as MeshInstance3D      # its own place for the face, points given from the head's joint
+	if own:
+		sk.set_meta("face", own.mesh)
+		own.get_parent().remove_child(own)
+		own.free()
+	if sk.get_parent():
+		sk.get_parent().remove_child(sk)
+		whole.free()
+	sk.owner = null
+	for n: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
+		n.owner = null
+		n.material_override = _material(kind)
+		n.extra_cull_margin = 0.6
+	return sk
+
+
+static func _material(kind: String) -> ShaderMaterial:
+	if not _mats.has(kind):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://travelers/traveler.gdshader")
+		m.set_shader_parameter("paint", load("res://assets/travelers/%s.png" % KINDS[kind].file))
+		_mats[kind] = m
+	return _mats[kind]
+
+
+## the glow of the face on the hood around it
+static func shine(sk: Skeleton3D, colour: Color, strength: float) -> void:
+	for n in sk.get_children():
+		if n is MeshInstance3D:
+			n.set_instance_shader_parameter("face_light", Vector3(colour.r, colour.g, colour.b) * strength)

@@ -1,0 +1,234 @@
+class_name Surface
+extends MeshInstance3D
+## The top of the liquid in one vessel: puts the round net where the liquid stands, and tells the shader what goes on in it.
+
+const RINGS := 6
+const EYES := 16
+static var _net: ArrayMesh
+static var _small_net: ArrayMesh
+static var _blank: ImageTexture
+
+var flow: Flow                   # null: too small or too rarely seen to have its own moving colours
+var mat := ShaderMaterial.new()
+var wide := 0.1                  # metres to the wall, where the top is now
+var high := 0.0                  # height of the top, world
+var rings: Array[Vector4] = []
+var slosh := Vector2.ZERO        # how much it leans, metres per metre
+var alive := 0.0
+var boil := 0.0
+var _swing := Vector2.ZERO
+var _last := Vector3.INF
+var _was_at := Transform3D()
+var _was_ml := -1.0
+var _last_v := Vector3.ZERO
+var _next := 0
+var _eyes: Array[Vector4] = []
+var _drift := PackedVector2Array()      # how the eyes drift, worked out anew for every third of them
+var _beat := 0
+var _rng := RandomNumberGenerator.new()
+
+
+func _init(big := true) -> void:
+	if _net == null:
+		_net = _disc(14, 48)
+		_small_net = _disc(4, 16)
+		var i := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+		i.fill(Color(0.5, 0.5, 0.5, 0.5))
+		_blank = ImageTexture.create_from_image(i)
+	mesh = _net if big else _small_net
+	mat.shader = preload("res://liquid/soup.gdshader")
+	mat.set_shader_parameter("dye", _blank)
+	material_override = mat
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	top_level = true
+	visible = false
+	for i in RINGS:
+		rings.append(Vector4(0, 0, 9, 0))
+
+
+static func _disc(rounds: int, spokes: int) -> ArrayMesh:
+	var v := PackedVector3Array([Vector3.ZERO])
+	var n := PackedVector3Array([Vector3.UP])
+	var t := PackedInt32Array()
+	for r in rounds:
+		var d := (r + 1.0) / rounds
+		if r == rounds - 1:
+			d = 1.0
+		elif r == rounds - 2:
+			d = 0.93
+		for s in spokes:
+			var a := TAU * (s + 0.5 * (r % 2)) / spokes
+			v.append(Vector3(cos(a) * d, 0, sin(a) * d))
+			n.append(Vector3.UP)
+	for s in spokes:
+		t.append_array([0, 1 + s, 1 + (s + 1) % spokes])
+	for r in rounds - 1:
+		for s in spokes:
+			var a := 1 + r * spokes + s
+			var b := 1 + r * spokes + (s + 1) % spokes
+			var c := a + spokes
+			var d := b + spokes
+			if r % 2 == 0:
+				t.append_array([a, c, b, b, c, d])
+			else:
+				t.append_array([a, c, d, a, d, b])
+	var m := []
+	m.resize(Mesh.ARRAY_MAX)
+	m[Mesh.ARRAY_VERTEX] = v
+	m[Mesh.ARRAY_NORMAL] = n
+	m[Mesh.ARRAY_INDEX] = t
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m)
+	out.custom_aabb = AABB(Vector3(-1.1, -0.1, -1.1), Vector3(2.2, 0.2, 2.2))
+	return out
+
+
+func ring(p: Vector2, strength: float) -> void:
+	rings[_next] = Vector4(p.x, p.y, 0.0, strength)
+	_next = (_next + 1) % RINGS
+
+
+## where a world place lies on this top, 1 is the wall
+func spot(p: Vector3) -> Vector2:
+	var q := (p - global_position) / maxf(wide, 0.01)
+	return Vector2(q.x, q.z)
+
+
+## nothing moved since the last time: it stands where it stood
+func rests(it: Item, ml: float) -> bool:
+	return absf(ml - _was_ml) < 0.5 and _swing.length_squared() < 1e-6 and slosh.length_squared() < 1e-7 and it.global_transform == _was_at
+
+
+func place(it: Item, hollow: Hollow, ml: float, dt: float) -> void:
+	_was_at = it.global_transform
+	_was_ml = ml
+	var up := it.global_basis.y.normalized()
+	var tip := up.angle_to(Vector3.UP)
+	var level := hollow.level(ml, tip)
+	var t := hollow.top(minf(level, hollow.lip(tip) + 0.004), tip)
+	var low := it.global_basis.inverse() * Vector3.DOWN
+	low.y = 0.0
+	low = low.normalized() if low.length() > 0.02 else Vector3.RIGHT
+	var middle := it.global_transform * (low * t.x + Vector3.UP * t.y)
+	# it lags behind the vessel and swings back
+	if _last == Vector3.INF or dt <= 0.0 or middle.distance_to(_last) > 0.3:
+		_last = middle
+		_last_v = Vector3.ZERO
+	var v := (middle - _last) / maxf(dt, 0.001)
+	var push := ((v - _last_v) / maxf(dt, 0.001)).limit_length(14.0)
+	_last = middle
+	_last_v = _last_v.lerp(v, 0.5)
+	wide = maxf(maxf(t.z, t.w), 0.002)
+	visible = t.z > 0.002                                    # out of sight in a jug's belly
+	var stiff := 9.8 / maxf(wide, 0.03) * 1.6
+	_swing += (Vector2(-push.x, -push.z) * 0.9 - slosh * stiff - _swing * 3.2) * minf(dt, 0.033)
+	slosh = (slosh + _swing * minf(dt, 0.033)).limit_length(0.32)
+	var along := it.global_basis * low
+	along.y = 0.0
+	along = along.normalized() if along.length() > 0.01 else Vector3.RIGHT
+	var across := Vector3(-along.z, 0, along.x)
+	# stretched towards the low side, but never turned: the colours stay where they are
+	var into := 1.02
+	var b := Basis()
+	for i in 3:
+		if i != 1:
+			var e := Vector3.RIGHT if i == 0 else Vector3.BACK
+			b[i] = (along * along.dot(e) * t.z + across * across.dot(e) * t.w) * into
+			b[i].y = b[i].x * slosh.x + b[i].z * slosh.y
+	b.y = Vector3.UP * wide
+	high = middle.y
+	global_transform = Transform3D(b, middle)
+	mat.set_shader_parameter("depth", maxf(t.y - hollow.bottom, 0.002))
+	mat.set_shader_parameter("wide", wide)
+	if it is Bucket:
+		var x := it.global_basis.x
+		mat.set_shader_parameter("staves", 14.0)
+		mat.set_shader_parameter("boards", Vector2(x.x, x.z).normalized())
+	mat.set_shader_parameter("deep", smoothstep(0.0, 0.35, (t.y - hollow.bottom) / maxf(hollow.brim.y - hollow.bottom, 0.001)))
+
+
+func show_brew(b: Brew, dt: float) -> void:
+	var c := b.colour()
+	mat.set_shader_parameter("plain", Vector3(c.r, c.g, c.b))
+	mat.set_shader_parameter("cloud", b.cloud())
+	mat.set_shader_parameter("thick", clampf(b.thick(), 0.0, 1.0))
+	mat.set_shader_parameter("alive", alive)
+	var any := false
+	for i in RINGS:
+		if rings[i].w > 0.0:
+			rings[i].z += dt
+			if rings[i].z > 1.6:
+				rings[i].w = 0.0
+			any = true
+	mat.set_shader_parameter("rings", rings)
+	if flow == null:
+		return
+	mat.set_shader_parameter("moving_colour", 1.0 if flow.fine else 0.0)
+	if flow.fine:
+		mat.set_shader_parameter("dye", flow.picture())
+		mat.set_shader_parameter("dot_size", 1.0 / flow.dots)
+	mat.set_shader_parameter("turn", flow.turn)
+	mat.set_shader_parameter("spoon", flow.spoon)
+	mat.set_shader_parameter("eddies", flow.eddies)
+	mat.set_shader_parameter("wells", flow.wells)
+	_float_eyes(b.fat(), dt)
+
+
+## golden eyes of fat: they drift with the soup, run together, and a hard stir breaks them up again
+func _float_eyes(fat: float, dt: float) -> void:
+	var want := int(clampf(fat, 0.0, 1.0) * EYES)
+	while _eyes.size() < want:
+		var a := _rng.randf() * TAU
+		var r := sqrt(_rng.randf()) * 0.9
+		_eyes.append(Vector4(cos(a) * r, sin(a) * r, 0.005, _rng.randf_range(0.025, 0.07)))
+	if _eyes.size() > want:
+		_eyes.resize(want)
+	_drift.resize(EYES)
+	_beat += 1
+	var grow := 1.0 - exp(-dt * 1.8)
+	for i in _eyes.size():
+		var e := _eyes[i]
+		var p := Vector2(e.x, e.y)
+		var turn_ := (i + _beat) % 3 == 0
+		if turn_:
+			_drift[i] = flow.at(p)
+		var was := p.length()
+		p += _drift[i] * dt
+		p = p.limit_length(was + dt * 0.12)                  # they go round, and only slowly outwards
+		for j in (i if turn_ else 0):                       # they keep a little apart, or become one
+			var o := _eyes[j]
+			var d := p - Vector2(o.x, o.y)
+			var l := d.length()
+			if l < (e.z + o.z) * 0.92 and l > 0.001:
+				if flow.busy < 0.15 and o.z < 0.12 and e.z < 0.05:
+					_eyes[j].w = minf(sqrt(o.w * o.w + e.w * e.w), 0.10)
+					var a := _rng.randf() * TAU
+					p = Vector2(cos(a), sin(a)) * _rng.randf_range(0.2, 0.9)
+					e.z = 0.004
+					e.w = _rng.randf_range(0.03, 0.07)
+				else:
+					p += d / l * dt * 0.75
+		if flow.busy > 0.5 and e.w > 0.05:
+			e.w = move_toward(e.w, 0.032, dt * 0.05)
+		if p.length() > 0.93:
+			p = p.normalized() * 0.93
+		e.z = lerpf(e.z, e.w, grow)
+		_eyes[i] = Vector4(p.x, p.y, e.z, e.w)
+	var list := _eyes.duplicate()
+	list.resize(EYES)
+	mat.set_shader_parameter("eyes", list)
+	mat.set_shader_parameter("eye_count", _eyes.size())
+
+
+## how high the top stands at this place, in radii: the big shapes of soup.gdshader, for what floats on it
+func high_at(q: Vector2, f: Flow) -> float:
+	if f == null:
+		return 0.0
+	var h := clampf(f.turn * f.turn * 0.0085, 0.0, 0.32) * (q.length_squared() - 0.45)
+	for i in Flow.WELLS - 1:
+		var w := f.wells[i]
+		if w.z > 0.02:
+			var d := Vector2(q.x - w.x, q.y - w.y).length_squared()
+			h += w.z * 0.045 * exp(-d / (w.w * w.w + 0.001))
+	return h
