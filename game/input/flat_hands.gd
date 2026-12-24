@@ -15,6 +15,7 @@ var lift := 0.0                  # metres pulled towards the eye
 var walk := Vector2.ZERO
 var look := Vector2.ZERO         # radians this frame, only while standing
 var edge_turn := true
+var fat := 0.026                 # how far around the point it looks for something to take: more for a finger
 
 var cook: Cook
 var active := 0                  # which hand the pointer moves
@@ -180,14 +181,16 @@ func _find() -> Dictionary:
 	var r := _ray()
 	var q := PhysicsRayQueryParameters3D.create(r[0], r[0] + r[1] * 3.2, 1 | Item.LAYER)
 	var hit := _space().intersect_ray(q)
-	if hit and hit.collider is Item:
+	if hit and hit.collider is Item and not hit.collider.card.has("tray"):
 		return hit
 	# a fingertip is wider than a point: look a little around it
 	var s := PhysicsShapeQueryParameters3D.new()
 	var ball := SphereShape3D.new()
-	ball.radius = 0.026
+	ball.radius = fat
 	s.shape = ball
 	s.collision_mask = Item.LAYER
+	if hit and hit.collider is Item:                       # on a board: first whatever lies on it
+		s.exclude = [hit.collider.get_rid()]
 	s.transform = Transform3D(Basis(), r[0] + r[1] * 0.2)
 	s.motion = r[1] * (2.6 if hit.is_empty() else (hit.position as Vector3).distance_to(r[0]) - 0.2)
 	var f := _space().cast_motion(s)
@@ -316,7 +319,7 @@ func _press(dt: float) -> void:
 	p.y = y
 	var goal := _flat_hand(p, lerpf(HOVER * 0.7, 0.0165, minf(1.0, _since / 0.10)))
 	if soft:
-		goal.origin.y -= 0.030 * h.push                 # weight goes into the food; how far it gives is the food's business
+		goal.origin.y -= 0.006 + 0.014 * h.push                 # weight goes into the food; how far it gives is the food's business
 		goal.origin.y = maxf(goal.origin.y, soft.floor_y() + 0.0185)
 	h.aim = h.aim.interpolate_with(goal, 1.0 - exp(-26.0 * dt))
 
@@ -337,8 +340,13 @@ func _carry_basis(h: Hand, p: Vector3, dt: float) -> Basis:
 	var arm := _arm_from(p)
 	var close := 1.0 - smoothstep(0.25, 0.62, Vector2(cook.head.x - p.x, cook.head.z - p.z).length())
 	arm += cook.facing().x * h.side * close * 5.0 * (h.grip.origin - it.tip()).length()     # long tools lie sideways when they are near you
-	if Vector2(wrist.x, wrist.z).length() > 0.25:
+	var both := other().held == it
+	if both or Vector2(wrist.x, wrist.z).length() > 0.25:
 		var want := atan2(arm.x, arm.z) - atan2(wrist.x, wrist.z)
+		if both:                                             # held with both hands it stays square to you
+			var line := own * (cook.hands[0].grip.origin - cook.hands[1].grip.origin)
+			var across := cook.facing().x
+			want = atan2(across.x, across.z) - atan2(line.x, line.z)
 		var off := angle_difference(_yaw_of, want)
 		var slack: float = it.card.get("slack", 0.15)                # a wrist can bend a little, so not everything turns with you
 		off = signf(off) * maxf(0.0, absf(off) - slack)
@@ -361,7 +369,7 @@ func _carry(dt: float) -> void:
 	s.shape = ball
 	s.collision_mask = 1 | Item.LAYER
 	s.exclude = _not_mine(it)
-	s.transform = Transform3D(Basis(), r[0] + r[1] * 0.22)
+	s.transform = Transform3D(Basis(), r[0] + r[1] * (0.34 + ball.radius))
 	s.motion = r[1] * 3.0
 	var f := _space().cast_motion(s)
 	var p: Vector3 = s.transform.origin + s.motion * f[0]
@@ -416,6 +424,9 @@ func _out_of(it: Item, goal: Transform3D) -> Vector3:
 
 func _not_mine(it: Item) -> Array[RID]:
 	var out: Array[RID] = [it.get_rid()]
-	for i in cook.kitchen.riders(it):                    # and whatever lies inside it
+	for i in cook.kitchen.items:                         # nor what it carries along or pushes around
+		if i != it and not i.resting():
+			out.append(i.get_rid())
+	for i in cook.kitchen.riders(it):
 		out.append(i.get_rid())
 	return out

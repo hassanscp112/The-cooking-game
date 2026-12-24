@@ -174,6 +174,13 @@ func _physics_process(dt: float) -> void:
 		_lost = 0.0
 
 
+## lies still, so it counts as something to put things on
+func resting() -> bool:
+	if holders:
+		return false
+	return quiet > 0.12 if mine() else _goal_v.length_squared() < 0.001
+
+
 ## where the hands want it to be
 func wanted() -> Transform3D:
 	var h := holders[0]
@@ -198,7 +205,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 		var w0 := st.angular_velocity
 		var w := wanted()
 		var dv := (w.origin - st.transform.origin) * 21.0
-		dv = dv.limit_length(5.0) - st.linear_velocity
+		dv = dv.limit_length(5.0 / (1.0 + mass * 0.6)) - st.linear_velocity      # a full pot can't be whipped around
 		var pull := (STRENGTH * holders.size() / mass + 18.0) * st.step
 		st.linear_velocity += dv.limit_length(pull)
 		var q := (w.basis.get_rotation_quaternion() * st.transform.basis.get_rotation_quaternion().inverse()).normalized()

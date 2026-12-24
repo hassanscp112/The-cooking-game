@@ -24,12 +24,20 @@ var _claimed := {}
 var _still := {}                                     # things whose resting place has been told to everyone
 
 
+var my_id := 1
+
+
 func me() -> int:
-	return multiplayer.get_unique_id() if multiplayer.has_multiplayer_peer() else 1
+	return my_id
 
 
 func host() -> bool:
-	return me() == 1
+	return my_id == 1
+
+
+## false while the connection is cut: you can go on cooking, and get the host's table back afterwards
+func linked() -> bool:
+	return Net.hosting if host() else Net.online
 
 
 func _ready() -> void:
@@ -130,18 +138,24 @@ func room_for(_from: Vector2, to: Vector2) -> Vector2:
 	return q.limit_length(6.0)
 
 
-## what lies inside a carried vessel
+## what lies in a carried vessel, or on a carried board
 func riders(it: Item) -> Array[Item]:
 	var out: Array[Item] = []
-	if not it.card.solid[0].has("wall"):
+	var first: Dictionary = it.card.solid[0]
+	if not first.has("wall") and not it.card.has("tray"):
 		return out
 	var inv := it.global_transform.affine_inverse()
-	var w: Array = it.card.solid[0].wall
-	var r: float = w[-1][0]
 	for o in items:
-		if o != it and o.holders.is_empty():
-			var p := inv * (o.global_position + Vector3.UP * 0.01)
-			if Vector2(p.x, p.z).length() < r and p.y > -0.01 and p.y < float(w[-1][1]) + 0.05:
+		if o == it or o.holders:
+			continue
+		var p := inv * (o.global_position + Vector3.UP * 0.01)
+		if first.has("wall"):
+			var w: Array = first.wall[-1]
+			if Vector2(p.x, p.z).length() < float(w[0]) and p.y > -0.01 and p.y < float(w[1]) + 0.05:
+				out.append(o)
+		else:
+			var t: Vector3 = it.card.tray
+			if absf(p.x) < t.x and absf(p.z) < t.z and p.y > t.y - 0.01 and p.y < t.y + 0.06:
 				out.append(o)
 	return out
 
@@ -188,7 +202,7 @@ func _physics_process(dt: float) -> void:
 	_send += dt
 	if _send >= SEND:
 		_send = 0.0
-		if multiplayer.has_multiplayer_peer() and multiplayer.get_peers():
+		if linked() and multiplayer.get_peers():
 			_tell_hands()
 			_tell_items()
 
@@ -218,7 +232,7 @@ func grab(h: Hand, it: Item, g: Transform3D) -> void:
 	Sfx.buzz(18)
 	if host():
 		_say_hold.rpc(me(), h.number, it.id, g, it.boss)
-	else:
+	elif linked():
 		_ask_hold.rpc_id(1, h.number, it.id, g)
 
 
@@ -231,7 +245,7 @@ func release(h: Hand) -> void:
 	Sfx.buzz(8)
 	if host():
 		_say_unhold.rpc(me(), h.number, it.boss)
-	else:
+	elif linked():
 		_ask_unhold.rpc_id(1, h.number)
 	it.linear_velocity = vel.limit_length(4.5) if it.mine() else it.linear_velocity
 
@@ -314,7 +328,7 @@ func claim(it: Item) -> void:
 	it.set_boss(me())
 	if host():
 		_say_boss.rpc(it.id, me())
-	else:
+	elif linked():
 		_ask_boss.rpc_id(1, it.id)
 
 
@@ -448,7 +462,7 @@ func knock(it: Item, other: String, loud: float) -> void:
 	Sfx.hit(it.card.sound, other, it.global_position, loud, it.mass)
 	if it.holders and it.holders[0].cook == my_cook() and loud > 0.2:
 		Sfx.buzz(int(6 + loud * 16))
-	if multiplayer.has_multiplayer_peer() and multiplayer.get_peers():
+	if linked() and multiplayer.get_peers():
 		_hear_knock.rpc(it.id, other, loud)
 
 
@@ -464,7 +478,7 @@ func press(d: Dough, points: Array) -> void:
 	d.press(points)
 	if d.presses % 5 == 1:
 		Sfx.play("squish", d.global_position, 0.35)
-	if multiplayer.has_multiplayer_peer() and multiplayer.get_peers():
+	if linked() and multiplayer.get_peers():
 		_hear_press.rpc(d.id, points)
 
 
@@ -472,7 +486,7 @@ func press_end(food: Item) -> void:
 	if food is Dough:
 		if host():
 			_say_dough.rpc(food.id, food.pack())
-		else:
+		elif linked():
 			_ask_dough.rpc_id(1, food.id)
 
 
@@ -514,6 +528,7 @@ func whole() -> Dictionary:
 
 
 func become(w: Dictionary) -> void:
+	my_id = multiplayer.get_unique_id()
 	for i in items.size():
 		var it := items[i]
 		for h in it.holders.duplicate():
@@ -542,6 +557,9 @@ func clear_cooks() -> void:
 		c.queue_free()
 	cooks.clear()
 	flat = null
+	my_id = 1
+	for it in items:
+		it.set_boss(1)
 
 
 func _gone(who: int) -> void:

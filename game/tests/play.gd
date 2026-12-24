@@ -1,6 +1,7 @@
 extends Node
 ## Plays by itself from a small script and takes pictures, so every change can be looked at.
 ##   godot res://tests/play.tscn -- OUT_DIR "start; look 0.5 0.6; wait 0.5; shot a"
+## Fingers: phone (show the buttons), touch K X Y, slide K X Y S, lift_finger K
 ## Commands: start, title, wait S, at X Y [S] (move the pointer there, 0..1), on NAME [S] (point at a thing), down, up,
 ##           tilt X Y S, untilt, swap, lift M, lean, yaw A, pitch A, walk X Y S, go X Z (stand there), shot NAME, cam X Y Z TX TY TZ FOV, mycam, say
 
@@ -40,6 +41,32 @@ func _do(c: String) -> void:
 	match w[0]:
 		"start":
 			main.start()
+		"sum":                                              # one line per device, to compare tables
+			var t := ""
+			for it in main.kitchen.items:
+				t += "%s " % it.global_position.snappedf(0.01)
+			var d: Dough = main.kitchen.items[1]
+			var hs := 0.0
+			for k in Dough.N:
+				hs += d.h[k] * (k % 17)
+			print("SUM dough %.4f amount %.7f presses %d r %.4f | %s" % [hs, d.amount(), d.presses, d.radius, t])
+		"print":
+			print("T%.1f " % (Time.get_ticks_msec() / 1000.0), w[1], " cooks ", main.kitchen.cooks.keys(), " me ", main.kitchen.me(), " online ", Net.online, " cooking ", main.cooking, " note ", main.hud._note.text, " toast ", main.hud._toast.text)
+		"leave":
+			main.leave()
+		"join":
+			main.go(w[1])
+		"found":
+			print("found ", Net.found, " own ", Net._own())
+		"joinfound":
+			while Net.found.is_empty():
+				await get_tree().process_frame
+			main.go(Net.found.keys()[0])
+		"until":                                            # until COOKS: wait for that many cooks
+			while main.kitchen.cooks.size() != int(w[1]):
+				await get_tree().process_frame
+		"cut":                                              # the network goes away, as when a phone sleeps
+			OS.delay_msec(int(float(w[1]) * 1000.0))
 		"wait":
 			await get_tree().create_timer(float(w[1])).timeout
 		"at":
@@ -75,6 +102,27 @@ func _do(c: String) -> void:
 			f.lift = float(w[1])
 		"lean":
 			main.kitchen.toggle_lean(main.kitchen.my_cook())
+		"phone":
+			main.hud.touch = true
+			main.hud.cooking(main.cooking)
+		"touch":                                            # touch FINGER X Y
+			_finger(int(w[1]), Vector2(float(w[2]), float(w[3])), 1)
+		"touch_on":                                         # touch_on FINGER NAME x y z
+			var on: Vector2 = main.kitchen.my_cook().camera.unproject_position(thing(w[2]).global_transform * Vector3(float(w[3]), float(w[4]), float(w[5])))
+			_finger(int(w[1]), on / s, 1)
+		"slide":                                            # slide FINGER X Y S
+			var k := int(w[1])
+			var from: Vector2 = _fingers[k]
+			var to := Vector2(float(w[2]), float(w[3]))
+			var t := 0.0
+			while t < float(w[4]):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+				_finger(k, from.lerp(to, minf(1.0, t / float(w[4]))), 0)
+		"lift_finger":
+			_finger(int(w[1]), _fingers[int(w[1])], -1)
+		"fov":
+			main.kitchen.my_cook().camera.fov = float(w[1])
 		"go":
 			var me := main.kitchen.my_cook()
 			me.place = Vector2(float(w[1]), float(w[2]))
@@ -110,6 +158,27 @@ func _do(c: String) -> void:
 			for it in main.kitchen.items:
 				print(it.id, " ", it.kind, " ", it.global_position.snappedf(0.001), " up ", snappedf(it.global_basis.y.y, 0.01), " v ", snappedf(it.linear_velocity.length(), 0.01), " held ", it.holders.size(), " boss ", it.boss)
 			print("cook ", main.kitchen.cooks.keys(), " state ", f.state if f else -1, " fps ", Engine.get_frames_per_second())
+
+
+var _fingers := {}
+
+
+func _finger(k: int, p: Vector2, what: int) -> void:
+	var size := Vector2(get_window().size)
+	var was: Vector2 = _fingers.get(k, p)
+	_fingers[k] = p
+	if what == 0:
+		var d := InputEventScreenDrag.new()
+		d.index = k
+		d.position = p * size
+		d.relative = (p - was) * size
+		Input.parse_input_event(d)
+	else:
+		var t := InputEventScreenTouch.new()
+		t.index = k
+		t.position = p * size
+		t.pressed = what > 0
+		Input.parse_input_event(t)
 
 
 func _move(to: Vector2, secs: float) -> void:

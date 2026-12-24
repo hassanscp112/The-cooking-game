@@ -95,6 +95,7 @@ func _process(dt: float) -> void:
 	if flat == null or not used:
 		return
 	flat.edge_turn = _hand_finger >= 0
+	flat.fat = 0.042
 	if _hand_finger >= 0:
 		_rise = move_toward(_rise, 1.0 if flat.hand().held else 0.55, dt * 4.0)
 		flat.at = view.to_view(_at - Vector2(0, above() * _rise)).clamp(Vector2.ONE, Vector2(view.view.size) - Vector2.ONE)

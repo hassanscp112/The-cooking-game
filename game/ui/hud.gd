@@ -252,7 +252,9 @@ func cooking(on: bool) -> void:
 func show_pause(on: bool) -> void:
 	pause.visible = on
 	if Net.hosting:
-		_number.text = "Friends on this Wi-Fi can join you.\nThis kitchen's number is %s." % Net.number()
+		_number.text = "Friends on this Wi-Fi can join you."
+		if Net.number() != "":
+			_number.text += "\nThis kitchen's number is %s." % Net.number()
 	else:
 		_number.text = "You are cooking in a friend's kitchen."
 

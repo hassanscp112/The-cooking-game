@@ -9,6 +9,7 @@ const SPOKES := 30
 const N := 1 + RINGS * SPOKES
 const MARKS := 72                # size of the picture that remembers finger marks
 const THIN := 0.006
+const HANG := 1.3
 
 var x := PackedFloat32Array()
 var z := PackedFloat32Array()
@@ -61,6 +62,7 @@ func _dress() -> void:
 	_mat.shader = preload("res://look/dough.gdshader")
 	_mat.set_shader_parameter("paint", load("res://assets/food/dough.png"))
 	_mat.set_shader_parameter("marks", _marks_tex)
+	_mat.set_shader_parameter("hang", HANG)
 	skin.material_override = _mat
 	add_child(skin)
 	_body = CylinderShape3D.new()
@@ -119,7 +121,8 @@ func press(points: Array) -> void:
 		var over := here - low
 		if over <= 0.0004:
 			continue
-		var give := minf(over / here, 0.16) * 0.55         # how much this bit widens now
+		# how much this bit widens now. Thin dough gives less and less
+		var give := minf(over / here, 0.12) * 0.42 * smoothstep(THIN, 0.030, here)
 		for i in N:
 			var dx := x[i] - px
 			var dz := z[i] - pz
@@ -130,7 +133,7 @@ func press(points: Array) -> void:
 			x[i] += dx * f
 			z[i] += dz * f
 		_mark(px, pz, r, clampf(over * 60.0, 0.2, 1.0))
-	_level(0.10)
+	_level(0.05)
 	_dirty = true
 	_calm = 40
 
@@ -150,7 +153,13 @@ func _level(flow: float) -> void:
 
 
 func _trade(i: int, j: int, a: PackedFloat32Array, flow: float) -> void:
-	var move := (h[i] - h[j]) * flow * minf(a[i], a[j])
+	var dh := h[i] - h[j]
+	var dx := x[i] - x[j]
+	var dz := z[i] - z[j]
+	var steep := absf(dh) - 0.75 * sqrt(dx * dx + dz * dz)      # soft food can't stand up like a wall
+	var move := dh * flow * minf(a[i], a[j])
+	if steep > 0.0:
+		move += signf(dh) * steep * 0.24 * minf(a[i], a[j])
 	v[i] -= move
 	v[j] += move
 	h[i] = v[i] / a[i]
@@ -183,7 +192,7 @@ func amount() -> float:
 
 func press_here(p: Vector3) -> bool:
 	var q := global_transform.affine_inverse() * p
-	return Vector2(q.x, q.z).length() < radius * 0.86 and holders.is_empty() and global_basis.y.y > 0.8
+	return Vector2(q.x, q.z).length() < radius * 0.74 and holders.is_empty() and global_basis.y.y > 0.8
 
 
 func top_at(p: Vector3) -> float:
@@ -207,6 +216,11 @@ func feel(points: Array) -> void:
 			out.append([snappedf(q.x, 0.0005), snappedf(q.z, 0.0005), snappedf(low, 0.0005), p[1]])
 	if out:
 		kitchen.press(self, out)
+
+
+## held by its edge it hangs down, so its lowest point is lower than it lies
+func tip() -> Vector3:
+	return Vector3(0, -HANG * pow(1.85 * radius, 2.0) * _sag, 0) if holders else Vector3.ZERO
 
 
 func wide() -> float:
@@ -316,8 +330,8 @@ func _mark(px: float, pz: float, r: float, deep: float) -> void:
 			best = d
 			at = i
 	var c := _uv[at] * MARKS
-	var size := r / maxf(radius, 0.03) * 0.5 * MARKS * (0.85 if r < 0.02 else 0.6)
-	var amount_ := 210.0 * deep * (1.0 if r < 0.02 else 0.22)
+	var size := r / maxf(radius, 0.03) * 0.5 * MARKS * (1.0 if r < 0.02 else 0.6)
+	var amount_ := 250.0 * deep * (1.0 if r < 0.02 else 0.12)
 	var k := int(ceil(size)) + 1
 	for yy in range(maxi(0, int(c.y) - k), mini(MARKS, int(c.y) + k + 1)):
 		for xx in range(maxi(0, int(c.x) - k), mini(MARKS, int(c.x) + k + 1)):
@@ -336,7 +350,7 @@ func _fade_marks() -> void:
 	if _calm > 0 or _marks_new:
 		var row := _fade * MARKS
 		for j in range(row, row + MARKS * 2):
-			if _marks[j] > 70:                               # shallow marks stay
+			if _marks[j] > 120:                               # shallow marks stay
 				_marks[j] -= 2
 		_fade = (_fade + 2) % MARKS
 		_marks_img.set_data(MARKS, MARKS, false, Image.FORMAT_L8, _marks)
@@ -349,6 +363,7 @@ func _fade_marks() -> void:
 func pack() -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	b.put_32(presses)
+	b.put_u8(_calm)
 	for i in N:
 		b.put_half(x[i])
 		b.put_half(z[i])
@@ -361,6 +376,7 @@ func unpack(data: PackedByteArray) -> void:
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
 	presses = b.get_32()
+	var calm := b.get_u8()
 	for i in N:
 		x[i] = b.get_half()
 		z[i] = b.get_half()
@@ -374,4 +390,4 @@ func unpack(data: PackedByteArray) -> void:
 		h[i] = v[i] / a[i]
 	_new_body()
 	_dirty = true
-	_calm = 2
+	_calm = maxi(calm, 2)

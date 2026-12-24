@@ -35,9 +35,12 @@ static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Tran
 		var c := Geometry3D.get_closest_point_to_segment(near, a, b)
 		var u := (b - a).normalized()
 		var back: Vector3 = g.get("back", Vector3.RIGHT)
-		if g.has("loop"):                                          # a pot handle: from below on the near side, over the top on the far side
+		if g.has("loop"):                                          # a pot handle: from below on this arm's side, over the top on the other side
 			var here := signf(a.x)
-			back = Vector3(here * 0.75, -0.5, 0) if here == s else Vector3(-here * 0.97, -0.2, 0)
+			var mine := here * flat.cross(Vector3.UP * -s).x > -0.3
+			back = Vector3(here * 0.75, -0.5, 0) if mine else Vector3(-here * 0.97, -0.2, 0)
+			if u.dot(flat) > 0.0:                                  # the thumb points away from you
+				u = -u
 		elif s < 0 and not g.has("mug"):
 			back.x = -back.x
 		var y := (back - u * back.dot(u)).normalized()
@@ -64,13 +67,17 @@ static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Tran
 	# an edge: fingers on top, thumb underneath
 	var h: Vector2 = g.edge
 	var p := Vector3(clampf(near.x, -h.x, h.x), g.y, clampf(near.z, -h.y, h.y))
-	var n: Vector3
-	if h.x - absf(p.x) < h.y - absf(p.z):
-		n = Vector3(signf(p.x), 0, 0)
+	var n := Vector3.ZERO
+	var least := INF
+	for m: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:      # the nearest edge, better one on your side
+		var d := absf(m.x) * h.x + absf(m.z) * h.y - m.dot(p) - 0.12 * m.dot(flat)
+		if d < least:
+			least = d
+			n = m
+	if n.x != 0.0:
 		p.x = h.x * n.x
 		p.z = clampf(p.z, -h.y + 0.04, h.y - 0.04)
 	else:
-		n = Vector3(0, 0, signf(p.z))
 		p.z = h.y * n.z
 		p.x = clampf(p.x, -h.x + 0.04, h.x - 0.04)
 	var z := (n + flat * 0.5).normalized()

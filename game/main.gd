@@ -85,6 +85,7 @@ func go(where: String) -> void:
 func _joined(whole: Dictionary) -> void:
 	Net.search(false)
 	hud.note("")
+	hud.toast("", 0.0)
 	if cooking:                                               # back after a cut
 		kitchen.clear_cooks()
 	kitchen.become(whole)
@@ -112,7 +113,7 @@ func _capture() -> void:
 
 
 func leave() -> void:
-	Net.give_up()
+	await Net.give_up()
 	to_front()
 
 

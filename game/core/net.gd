@@ -27,12 +27,16 @@ var _tick := 0.0
 var _sweep := 0
 var _again := 0                  # attempts to come back after a cut
 var _wait := 0.0
+var _awake := 0
 
 
 func _ready() -> void:
 	multiplayer.connected_to_server.connect(_on_door)
 	multiplayer.connection_failed.connect(_on_failed)
 	multiplayer.server_disconnected.connect(_on_cut)
+	multiplayer.peer_connected.connect(func(who: int) -> void:
+		if hosting:                                          # notice within seconds when a friend's phone sleeps
+			(multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(who).set_timeout(0, 2500, 6000))
 
 
 func my_name() -> String:
@@ -45,7 +49,7 @@ func my_name() -> String:
 ## the part of the address friends type by hand if the list stays empty
 func number() -> String:
 	var a := _own()
-	return a[0].get_slice(".", 3) if a else "?"
+	return a[0].get_slice(".", 3) if a else ""
 
 
 func _own() -> Array[String]:
@@ -106,6 +110,10 @@ func search(on: bool) -> void:
 
 
 func _process(dt: float) -> void:
+	var now := Time.get_ticks_msec()
+	if online and _awake > 0 and now - _awake > 4000:         # the phone slept: don't wait to find out, go back in
+		_on_cut()
+	_awake = now
 	_answer()
 	_look(dt)
 	if _wait > 0.0:
@@ -224,11 +232,11 @@ func _one_more(who: int, seat: int, title: String) -> void:
 
 
 func _on_failed() -> void:
-	if _again > 0 and _again < 20:
+	if _again > 0 and _again < 8:
 		_wait = 1.5
 	else:
 		shut()
-		failed.emit("Nobody answered. Are both on the same Wi-Fi?")
+		failed.emit("The kitchen is gone." if _again > 0 else "Nobody answered. Are both on the same Wi-Fi?")
 
 
 ## a call, a locked screen, a weak signal: keep trying to come back for a while
@@ -247,4 +255,12 @@ func _knock_again() -> void:
 func give_up() -> void:
 	_again = 99
 	_wait = 0.0
+	if hosting and multiplayer.get_peers():
+		_bye.rpc()
+		await get_tree().create_timer(0.2).timeout            # let it leave the house
 	shut()
+
+
+@rpc("authority", "reliable")
+func _bye() -> void:
+	_no("Your friend closed the kitchen.")

@@ -10,6 +10,8 @@ class_name Cards
 ##             {edge = half size, y}  a flat thing, held by its nearest edge
 ## carry     how it is turned while you carry it (yaw follows your arm)
 ## tip       the point that goes where you point
+## slack     how far (radians) a wrist may stay turned before the thing turns with your arm
+## tray      half size and height of a flat top that other things ride on
 ## room      how much space it keeps to other things while carried
 
 const KIT := "res://assets/cart/kit.glb"
@@ -23,7 +25,7 @@ static var all := {
 	pot = {model = "Copper_Pot", mass = 2.4, sound = "copper", solid = [{wall = [[0.118, 0.008], [0.143, 0.035], [0.152, 0.160]], thick = 0.012, floor = 0.010},
 			{bar = Vector3(0.198, 0.130, -0.03), to = Vector3(0.198, 0.130, 0.03), r = 0.010}, {bar = Vector3(-0.198, 0.130, -0.03), to = Vector3(-0.198, 0.130, 0.03), r = 0.010}],
 		grips = [{bar = Vector3(0.198, 0.130, 0.02), to = Vector3(0.198, 0.130, -0.02), r = 0.010, loop = true, diag = 34.0},
-			{bar = Vector3(-0.198, 0.130, 0.02), to = Vector3(-0.198, 0.130, -0.02), r = 0.010, loop = true, diag = 34.0}], room = 0.06},
+			{bar = Vector3(-0.198, 0.130, 0.02), to = Vector3(-0.198, 0.130, -0.02), r = 0.010, loop = true, diag = 34.0}], room = 0.06, slack = 0.45},
 	lid = {model = "Copper_Pot_Lid", mass = 0.8, sound = "copper", solid = [{can = 0.0, to_y = 0.018, r = 0.172}, {can = 0.018, to_y = 0.045, r = 0.10}, {ball = Vector3(0, 0.084, 0), r = 0.021}, {can = 0.045, to_y = 0.075, r = 0.010}],
 		grips = [{ball = Vector3(0, 0.084, 0), r = 0.021}], room = 0.03},
 	jug = {model = "Clay_Jug", mass = 1.2, sound = "clay", solid = [{can = 0.0, to_y = 0.03, r = 0.066}, {can = 0.03, to_y = 0.16, r = 0.088}, {can = 0.16, to_y = 0.20, r = 0.064}, {can = 0.20, to_y = 0.268, r = 0.052},
@@ -37,7 +39,7 @@ static var all := {
 	knife = {model = "Kitchen_Knife", mass = 0.3, sound = "iron", solid = [{box = Vector3(0, -0.002, -0.135), half = Vector3(0.004, 0.021, 0.098)}, {bar = Vector3(0, 0, -0.022), to = Vector3(0, 0, 0.064), r = 0.012}],
 		grips = [{bar = Vector3(0, 0, 0.055), to = Vector3(0, 0, -0.012), r = 0.012, back = Vector3(1, 0.05, 0), diag = 48.0}], carry = Vector3(-9, 0, 0), tip = Vector3(0, -0.02, -0.13), room = 0.02},
 	board = {model = "Cutting_Board", mass = 1.4, sound = "wood", solid = [{box = Vector3(0, 0.0175, 0), half = Vector3(0.155, 0.017, 0.230)}, {box = Vector3(0, 0.0175, 0.282), half = Vector3(0.034, 0.017, 0.054)}],
-		grips = [{bar = Vector3(0, 0.0175, 0.310), to = Vector3(0, 0.0175, 0.275), r = 0.026, back = Vector3(0, 1, 0), diag = 80.0}, {edge = Vector2(0.155, 0.230), y = 0.034}], room = 0.03, slack = 0.8},
+		grips = [{bar = Vector3(0, 0.0175, 0.310), to = Vector3(0, 0.0175, 0.275), r = 0.026, back = Vector3(0, 1, 0), diag = 80.0}, {edge = Vector2(0.155, 0.230), y = 0.034}], room = 0.03, slack = 0.8, tray = Vector3(0.155, 0.034, 0.230)},
 	pan = {model = "Skillet", mass = 1.5, sound = "iron", solid = [{wall = [[0.092, 0.014], [0.112, 0.055]], thick = 0.010, floor = 0.016}, {bar = Vector3(0, 0.020, 0.13), to = Vector3(0, 0.022, 0.440), r = 0.010}],
 		grips = [{bar = Vector3(0, 0.022, 0.400), to = Vector3(0, 0.021, 0.22), r = 0.011, back = Vector3(1, -0.2, 0), diag = 52.0}], room = 0.05},
 	basket = {model = "Bread_Basket", mass = 0.6, sound = "wood", solid = [{wall = [[0.150, 0.012], [0.190, 0.055], [0.232, 0.106]], thick = 0.016, floor = 0.014, squash = 0.82}], grips = [{rim = 0.243, y = 0.080}], room = 0.05},
