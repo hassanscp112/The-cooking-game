@@ -10,7 +10,10 @@ const DOTS := Vector2i(76, 92)
 const LINES := 7                             # so many fit; then the oldest ones make room
 const CHALK := Color(0.86, 0.84, 0.76)
 
-## seven dots high, drawn by hand. Nothing here may look like a cross
+## Seven dots high, drawn by hand. Nothing here may look like a cross.
+## More of them come out of the part.gd of any other folder, see plugs.gd:
+##   var chalk := {potato = {picture = [".......", ...], colour = Color(...), order = 2.5}}
+## `order`: where it stands in a line, 0 meat ... 8 water, see ORDER
 const PICTURES := {
 	water = ["...#...", "..#.#..", "..#.#..", ".#...#.", ".#...#.", ".#...#.", "..###.."],
 	carrot = [".#.#.#.", "..###..", ".#####.", ".#####.", "..###..", "..###..", "...#..."],
@@ -31,13 +34,27 @@ const DIGITS := ["###,#.#,#.#,#.#,###", ".#.,##.,.#.,.#.,###", "##.,..#,.#.,#..,
 const ORDER := ["meat", "carrot", "onion", "mushroom", "walnut", "bread", "beet", "cream", "water"]
 const SAME := {loaf_1 = "bread", loaf_2 = "bread"}
 
+static var _more := {}
+static var _order := []
+
 var kitchen: Kitchen
 var meals := []                              # [what is in it, bowls served], the oldest first
 var _img := Image.create(DOTS.x, DOTS.y, false, Image.FORMAT_RGB8)
 var _tex: ImageTexture
 
 
+## everything it can draw, in the order in which it stands in a line
+static func order() -> Array:
+	if _order.is_empty():
+		_more = Plugs.lines("chalk")
+		_order = ORDER + _more.keys()
+		var place := func(k: String) -> float: return float(ORDER.find(k)) if k in ORDER else float(_more[k].get("order", 3.5))
+		_order.sort_custom(func(a: String, b: String) -> bool: return place.call(a) < place.call(b) if place.call(a) != place.call(b) else a < b)
+	return _order
+
+
 func _ready() -> void:
+	order()
 	transform = Transform3D(Basis(Vector3.UP, FACES) * Basis(Vector3.RIGHT, 0.16), AT)
 	_draw()
 	_tex = ImageTexture.create_from_image(_img)
@@ -108,7 +125,7 @@ static func _what(dish: Dictionary) -> PackedStringArray:
 		if float(dish.parts[k]) > (0.02 if name_ in ["cream", "beet"] else 0.002) and name_ != "water":      # food gives off only a few drops
 			kinds[name_] = true
 	var out := PackedStringArray()
-	for k: String in ORDER:
+	for k: String in order():
 		if kinds.has(k):
 			out.append(k)
 	return out if out else PackedStringArray(["water"])
@@ -167,7 +184,7 @@ func _draw() -> void:
 		var what: PackedStringArray = meals[i][0]
 		var step := 8 if what.size() < 6 else 6
 		for j in what.size():
-			_put(what[j], 4 + j * step, y, COLORS.get(what[j], CHALK))
+			_put(what[j], 4 + j * step, y, COLORS.get(what[j], _more[what[j]].colour if _more.has(what[j]) else CHALK))
 		var x := 4 + what.size() * step + 4
 		for j in mini(int(meals[i][1]), 30):                 # five strokes, a gap, five strokes
 			var at := x + j * 2 + (j / 5) * 2
@@ -177,7 +194,7 @@ func _draw() -> void:
 
 
 func _put(kind: String, x: int, y: int, c: Color) -> void:
-	_rows(PackedStringArray(PICTURES.get(kind, PICTURES.bowl)), x, y, c, 1)
+	_rows(PackedStringArray(PICTURES[kind] if PICTURES.has(kind) else _more[kind].picture if _more.has(kind) else PICTURES.bowl), x, y, c, 1)
 
 
 func _rows(rows: PackedStringArray, x: int, y: int, c: Color, big: int) -> void:
