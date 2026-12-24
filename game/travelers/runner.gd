@@ -228,7 +228,7 @@ func _carry_over() -> float:
 
 ## quick little steps: how far it gets with a right and a left one
 func _stride() -> float:
-	return (0.62 + 0.27 * speed) * legs
+	return (0.55 + 0.21 * speed) * legs
 
 
 func _run_feet(dt: float) -> void:
@@ -258,7 +258,7 @@ func _run_feet(dt: float) -> void:
 			var t := (q - down) / (1.0 - down)
 			_step[s] = t
 			var to := home + going * cycle * ((1.0 - q) + down * 0.5)
-			to = home + (to - home).limit_length(0.95 * legs)
+			to = home + (to - home).limit_length(0.72 * legs)
 			_sole[s] = _from[s].lerp(to, t * t * (3.0 - 2.0 * t))
 			_sole[s].y = 0.0
 			_sole_yaw[s] = lerp_angle(_from_yaw[s], yaw + Puppet.SIGN[s] * 0.10 * kick, t)
