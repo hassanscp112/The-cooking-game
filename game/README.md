@@ -65,5 +65,12 @@ The light follows `Night.EVENING` (0 is Hassan's first picture, 1 the second). W
     godot res://tests/plan.tscn -- OUT.png 18.2 3.2 plain                    # seen from above
     godot res://tests/walk.tscn                                              # reach, gaps, solid things, triangles
 
+### The soup tripod
+
+- `tripod/tripod.gd` puts three poles, rope, chain and the big pot over the camp's fire; `tripod/hung.gd` makes the pot hang, swing and sound. The ladle belongs to the pot and rests in it.
+- Shapes and pictures: `python3 tools/art/tripod.py SCANS game/tripod` from the repo root. It prints how far from the middle the poles pass; that number must be `PASS` in `tripod.gd`, and its pole angles `TURN` must be the same in both files.
+- Sounds: `python3 tools/sound/tripod.py RECORDINGS`, sources in `tripod/sound/SOURCES.md`.
+- `tests/pot_two.sh`: two players see the same swing (run it alone). In tests, `OnTable.ladle(kitchen)` lays the ladle on the table first.
+
 ## Sounds
 None yet. Only cuts of real CC0 recordings may go in, each with its recording, author, link and licence in a list. Nothing made by code or by AI. The first sounds were made by code and are out; their script is in `../archive/sounds-made-by-code/`.

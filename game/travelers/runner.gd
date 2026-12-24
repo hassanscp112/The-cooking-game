@@ -13,6 +13,7 @@ const BENDS := 0.36                        # how far a cook bends over the table
 var cook: Cook
 var feet := Vector3.ZERO                   # between its feet, on the ground
 var air := 0.0                             # how high above it
+var _soles := 0.0                          # how high its feet are, so that a log under them counts as ground
 var going := Vector3.ZERO                  # metres a second, along the ground
 var _gaze := Vector2.ZERO                  # yaw and pitch of the eyes
 var _over := 0.0                           # metres it bends forward
@@ -38,7 +39,7 @@ static func wear(who: Cook, seat: int) -> Runner:
 	who.add_child(r)
 	var kind := "cook_%d" % (seat % 4)
 	r.setup(Figure.build(kind))
-	r.ground = func(p: Vector3) -> float: return Clearing.high(Vector2(p.x, p.z))
+	r.ground = func(p: Vector3) -> float: return who.kitchen.floor_at(Vector2(p.x, p.z), r._soles)
 	r.puppet.clothes.fit(Figure.of(kind, "back"), Figure.of(kind, "skirt"), Figure.of(kind, "thigh"))
 	r._step_time = 0.17
 	r.tired = 0.0
@@ -49,12 +50,14 @@ static func wear(who: Cook, seat: int) -> Runner:
 func follow(dt: float) -> void:
 	if dt <= 0.0:
 		return
-	var up: Variant = cook.get("air")
+	_soles = cook.head.y - EYES + 0.05
 	var high := _ground(Vector3(cook.head.x, 0, cook.head.z))
 	var was_air := air
-	air = maxf(0.0, float(up)) if up != null else 0.0
+	# read off its head, which never jumps from one height to another; what it tells about being in the air only settles small doubts
+	var over_it := cook.head.y - EYES - high
+	air = maxf(0.0, over_it) if cook.air > 0.02 or over_it > 0.12 else 0.0
 	# bending over the table takes the head forward and a little down: the feet stay where they are
-	_over = lerpf(_over, clampf((EYES + high + air - cook.head.y) / 0.12, 0.0, BENDS), 1.0 - exp(-12.0 * dt))
+	_over = lerpf(_over, clampf(-over_it / 0.12, 0.0, BENDS), 1.0 - exp(-12.0 * dt))
 	var at := Vector3(cook.head.x, 0, cook.head.z) - dir(cook.yaw) * _over
 	if _new or at.distance_to(feet) > 1.6:
 		_new = false
@@ -132,8 +135,9 @@ func frame(dt: float) -> void:
 		side -= PI * signf(side)
 	want_yaw = _gaze.x + clampf(side, -1.0, 1.0) * run
 	yaw = lerp_angle(yaw, want_yaw, 1.0 - exp(-(11.0 if run > 0.1 else 8.0) * dt)) if dt > 0.0 else want_yaw
-	_high = lerpf(_high, _ground(spot), 1.0 - exp(-14.0 * dt)) if dt > 0.0 else _ground(spot)
-	position = Vector3(spot.x, _high + air, spot.z)
+	var on := _ground(spot) + air
+	_high = lerpf(_high, on, 1.0 - exp(-14.0 * dt)) if dt > 0.0 and air == 0.0 else on
+	position = Vector3(spot.x, _high, spot.z)
 	rotation = Vector3(0, yaw, 0)
 	var own := basis.inverse()
 	var pull := own * _pull

@@ -245,15 +245,12 @@ func _running_friends() -> void:
 	f.place = f.p
 	f.yaw = f.y
 	f.head = Vector3(-3, Cook.TALL + Clearing.high(f.p), 2.3)
-	f.runner = Runner.wear(f, 1)
-	var r := f.runner
+	var r: Runner = f.runner
 	var it := bowl()
 	k._hold(101, 0, it.id, Transform3D())
 	await wait(0.5)
 	var low := 9.0
 	var arm := 0.0
-	var moved := 0.0
-	var apart := 0.0
 	var hips := 9.0
 	var broken := 0
 	var fly := 0.0
@@ -265,8 +262,7 @@ func _running_friends() -> void:
 			await get_tree().process_frame
 			n += 1
 			if n == 40:
-				f.up = 4.0
-				f.h = 0.001
+				f.up = sqrt(2.0 * Stride.FALL * Stride.JUMP)
 			if n == 100:
 				r.shoved(Vector3(3, 0, 4))
 			var p := r.puppet
@@ -277,11 +273,6 @@ func _running_friends() -> void:
 				arm = maxf(arm, (f.hands[s] as Hand).aim.origin.distance_to(f.shoulder(Puppet.SIGN[s])) if s == 1 else 0.0)
 			hips = minf(hips, p.joint("hips").y / p.rest[p.at.hips].y)
 			fly = maxf(fly, f.air)
-			moved = maxf(moved, f.hands[0].shown.origin.distance_to(f.shoulder(1.0)))
-			var gap: float = f.hands[0].shown.origin.distance_to((it.get_global_transform_interpolated() * f.hands[0].grip).origin)
-			if gap > 0.1 or f.hands[0].shown.origin.distance_to(f.shoulder(1.0)) > 0.8:
-				print("FAR ", speed, " n ", n, " gap ", gap, " arm ", f.hands[0].shown.origin.distance_to(f.shoulder(1.0)), " v ", f.v.length(), " item ", it.global_position, " goal ", it._goal.origin, " head ", f.head)
-			apart = maxf(apart, gap)
 			if not r.transform.is_finite() or not p.bones.get_bone_global_pose(p.at.head).is_finite():
 				broken += 1
 	check("nothing breaks", broken == 0, broken)
@@ -289,8 +280,8 @@ func _running_friends() -> void:
 	check("its hips stay up", hips > 0.55, hips)
 	check("it jumped", fly > 0.3, fly)
 	check("the loose arm is no longer than an arm", arm < 0.80, arm)
-	check("the arm with the bowl reaches it", moved < 0.95, moved)
-	check("the hand stays on the bowl", apart < 0.12, apart)
+	check("the arm with the bowl reaches it", f.arm < 0.95, f.arm)
+	check("the hand stays on the bowl", f.apart < 0.03, f.apart)
 	await wait(1.6)
 	var still := r.puppet.joint("head")
 	await wait(0.4)

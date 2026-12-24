@@ -9,8 +9,6 @@ extends "res://travelers/tests/film.gd"
 ##   gap                                     waits until nobody has anywhere to go
 
 class Friend extends Cook:
-	var air := 0.0
-	var runner: Runner
 	var way: Array[Vector2] = []
 	var top := 4.2
 	var v := Vector2.ZERO
@@ -20,8 +18,16 @@ class Friend extends Cook:
 	var up := 0.0
 	var aside := Vector2.ZERO
 	var bow := 0.0
+	var apart := 0.0               # the farthest a hand was from what it holds,
+	var arm := 0.0                 # and the longest such an arm had to be
 	var _told := 0.0
-	var _air_told := 0.0
+
+	func after(dt: float) -> void:
+		super(dt)
+		for n in 2:
+			if hands[n].held and hands[n]._t >= 1.0:
+				apart = maxf(apart, hands[n].shown.origin.distance_to((hands[n].held.get_global_transform_interpolated() * hands[n].grip).origin))
+				arm = maxf(arm, hands[n].shown.origin.distance_to(shoulder(Puppet.SIGN[n])))
 
 	func _physics_process(dt: float) -> void:
 		var want := Vector2.ZERO
@@ -37,16 +43,19 @@ class Friend extends Cook:
 		p += v * dt
 		if v.length() > 0.5 and way:
 			y = rotate_toward(y, atan2(-want.x, -want.y), 9.0 * dt)
-		if h > 0.0 or up > 0.0:
-			up -= 14.5 * dt
-			h = maxf(0.0, h + up * dt)
-			if h == 0.0:
+		var under := kitchen.floor_at(p, h)
+		if h > under + 0.02 or up > 0.0:
+			up -= Stride.FALL * dt
+			h = maxf(under, h + up * dt)
+			if h == under:
 				up = 0.0
+		else:
+			h = under
 		_told += dt
 		if _told >= 0.04:
 			_told = 0.0
 			var f := Basis(Vector3.UP, y + aside.x)
-			var n := {head = Vector3(p.x, TALL + Clearing.high(p) + h - bow * 0.12, p.y) + f * Vector3(0, 0, -bow), yaw = y + aside.x, pitch = aside.y - 0.1, aim = [], squeeze = [0.0, 0.0], push = [0.0, 0.0], mood = [0, 0]}
+			var n := {head = Vector3(p.x, TALL + h - bow * 0.12, p.y) + f * Vector3(0, 0, -bow), yaw = y + aside.x, pitch = aside.y - 0.1, air = h - under, aim = [], squeeze = [0.0, 0.0], push = [0.0, 0.0], mood = [0, 0]}
 			for i in 2:
 				var s := 1.0 if i == 0 else -1.0
 				n.aim.append(Transform3D(f * Basis(Vector3.RIGHT, -0.9) * Basis(Vector3.BACK, -s * 1.2), n.head + f * Vector3(s * 0.27, -0.72, -0.06)))
@@ -55,16 +64,6 @@ class Friend extends Cook:
 					hands[i].held.hear(n.aim[i] * hands[i].grip.affine_inverse(), Vector3(v.x, up, v.y))
 			news = n
 			news_age = 0.0
-			_air_told = h
-
-	func frame(dt: float) -> void:
-		air = lerpf(air, _air_told, 1.0 - exp(-24.0 * dt)) if _air_told > 0.0 or air > 0.02 else 0.0
-		super(dt)
-		if runner:
-			runner.follow(dt)
-
-	func shoulder(side: float) -> Vector3:
-		return runner.shoulder(side) if runner else super(side)
 
 
 var friends := {}
@@ -96,10 +95,6 @@ func _do(c: String) -> void:
 			f.place = f.p
 			f.yaw = f.y
 			f.head = Vector3(f.p.x, Cook.TALL + Clearing.high(f.p), f.p.y)
-			f.body.visible = false
-			if f.coat:
-				f.coat.visible = false
-			f.runner = Runner.wear(f, seat)
 			friends[seat] = f
 			for i in 10:
 				await get_tree().process_frame
@@ -109,8 +104,7 @@ func _do(c: String) -> void:
 		"fast":
 			friends[int(w[1])].top = float(w[2])
 		"hop":
-			friends[int(w[1])].up = 4.0
-			friends[int(w[1])].h = 0.001
+			friends[int(w[1])].up = sqrt(2.0 * Stride.FALL * Stride.JUMP)
 		"shove":
 			var push := Vector3(float(w[2]), 0, float(w[3]))
 			friends[int(w[1])].v += Vector2(push.x, push.z) * 0.6
@@ -130,7 +124,7 @@ func _do(c: String) -> void:
 			await super("cam 0 0 0 0 0 1 " + w[6])
 			_cam = [int(w[1]), Vector3(float(w[2]), float(w[3]), float(w[4])), float(w[5])]
 		"gap":
-			while friends.values().any(func(f: Friend) -> bool: return not f.way.is_empty() or f.h > 0.0):
+			while friends.values().any(func(f: Friend) -> bool: return not f.way.is_empty() or f.up > 0.0):
 				await get_tree().process_frame
 		_:
 			if w[0] in ["cam", "mycam", "self", "follow"]:

@@ -105,7 +105,7 @@ func show_frame(dt: float, local: bool) -> void:
 	_t = minf(1.0, _t + dt / CATCH)
 	var goal := aim
 	if held:
-		goal = held.get_global_transform_interpolated() * grip
+		goal = held.drawn() * grip
 	if _t < 1.0:
 		var e := _t * _t * (3.0 - 2.0 * _t)
 		shown = _from.interpolate_with(goal, e)
@@ -114,7 +114,7 @@ func show_frame(dt: float, local: bool) -> void:
 	elif local:
 		shown = goal
 	else:
-		shown = shown.interpolate_with(goal, 1.0 - exp(-16.0 * dt))
+		shown = shown.interpolate_with(goal, 1.0 - exp(-40.0 * dt))
 	global_transform = shown
 	if held == null:
 		_empty_fingers()

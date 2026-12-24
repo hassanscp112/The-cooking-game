@@ -1,0 +1,72 @@
+extends HandJob
+## Pouring something liquid, out of a ladle, a jug, a bowl or a whole pot. Pull down and it tips, push up and it comes back.
+## It is held to the right of what you fill, so that nothing hides the stream, and it rises while it runs: the longer the fall, the better.
+
+var _on: Item
+var _tip := 0.0
+var _shown := Vector2.ZERO        # the tip as you see it, and how fast it changes
+var _t := 0.0
+
+
+func title() -> String:
+	return "pour"
+
+
+func fits(held: Item, hit: Dictionary) -> Item:
+	if held == null or hit.is_empty() or not f.cook.kitchen.ask("pours", held):
+		return null
+	var it: Item = hit.collider if hit.collider is Item else null
+	var v: Item = null
+	if it:
+		v = it if it.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
+	if v == null or v == held or Hollow.of(v) == null or held.kind == "ladle" and v.round_part() > 0.1:      # there it stirs
+		return null
+	return v
+
+
+func help() -> Item:
+	return _on
+
+
+func begin(on: Item, _at: Vector3) -> void:
+	_on = on
+	_tip = 0.0
+	_shown = Vector2.ZERO
+	_t = 0.0
+
+
+func frame(dt: float, drag: Vector2) -> Transform3D:
+	_t += dt
+	_tip = clampf(_tip + drag.y * (4.4 if f.hand().held.kind == "jug" else 2.9), 0.0, 1.5 if f.hand().held.kind == "ladle" else 1.95)
+	_shown = Glide.ease_to(_shown.x, _shown.y, maxf(_tip, 0.14 * smoothstep(0.1, 0.4, _t)), 0.16, dt)
+	return _over(_shown.x)
+
+
+func work_at() -> Vector3:
+	return _on.global_position + Vector3.UP * 0.13
+
+
+func _over(tip: float) -> Transform3D:
+	var it := f.hand().held
+	var see := f.cook.facing()
+	var h := Hollow.of(it)
+	var level: Basis
+	var to: Vector3                                          # which way it runs out
+	if it.kind == "ladle":                                   # rolled over its side, towards you: the stream falls in front of it
+		level = Basis(Vector3.UP, f.cook.yaw + 1.25)
+		to = level * Vector3.LEFT
+	elif it.card.has("two"):
+		level = Basis(Vector3.UP, 0.85) * f._turned(_on.global_position, true)
+		to = see * Vector3(-0.75, 0, -0.66)
+	else:
+		level = f._turned(_on.global_position, true)
+		to = see * Vector3(-0.92, 0, -0.39)
+		if it.kind == "jug":                                 # its handle stays behind
+			level = Basis(Vector3.UP, f.cook.yaw - 0.40)
+			to = level * Vector3.LEFT
+	to = to.normalized()
+	var b := Basis(Vector3.UP.cross(to).normalized(), tip) * level
+	var lip := b * (level.inverse() * to * h.brim.x + Vector3.UP * h.brim.y)
+	var there := _on.global_position - to * minf(0.045, _on.round_part() * 0.5)
+	there.y = f.cook.kitchen.rim_of(_on) + 0.055 + 0.11 * smoothstep(0.3, 1.2, tip)
+	return Transform3D(b, there - lip)

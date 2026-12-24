@@ -1,0 +1,153 @@
+class_name Stride
+extends RefCounted
+## How a cook gets around: fast, never tired, a little slippery when sprinting. The view itself stays steady; what is funny happens to bodies.
+## Everything that can be tuned stands here at the top.
+
+const RUN := 4.2                 # metres a second
+const SPRINT := 6.6
+const AT_WORK := 3.3             # along the table and around the pots, so you stop where you mean to
+const GRIP := 42.0               # how hard feet push off and brake, metres a second, every second
+const SLIPPERY := 15.0           # the same at full sprint: you slide on when you brake or turn sharply
+const IN_AIR := 14.0             # and what you can still change in the air
+const JUMP := 0.65               # metres: high enough for a log
+const FALL := 15.0               # how fast you come down again. The world's own 9.8 feels like floating
+const WIDE := 0.27               # half a cook: two of them don't fit into one place
+const BUMP := 2.4                # from this speed on, running into a friend sends them off
+const SHOVE := 5.0               # how fast they go when you shove them on purpose
+const HOP := 1.7                 # and how fast up
+
+# how much the hands feel of it: they lag behind when you start, and swing on when you stop
+const SWAY := 0.24
+const SPRING := 13.0
+const LEAN := 3.4                # radians for a metre of sway: a full bowl slops
+const BOB := 0.011               # metres, up and down with the steps
+
+var v := Vector2.ZERO            # over the ground, metres a second, x and z
+var up := 0.0                    # and upwards
+var feet := 0.0                  # how high the feet are
+var standing := true
+var slip := 0.0                  # 0..1 how much you slide right now
+var sway := Vector3.ZERO         # how far the hands are off, seen from the body
+var _sway_v := Vector3.ZERO
+var _steps := 0.0
+var _jump := 0.0                 # pressed a moment ago, seconds left
+var _ledge := 0.0                # stood on something a moment ago, the same
+var _hit := {}                   # friends just bumped into: seconds until it counts again
+
+
+func jump() -> void:
+	_jump = 0.12
+
+
+## a friend's push, metres a second
+func shoved(push: Vector2) -> void:
+	v += push
+	if standing:
+		up = maxf(up, HOP)
+		standing = false
+
+
+## one drawn frame. `way`: where you want to go, seen from your body, length 0..1
+func frame(c: Cook, way: Vector2, sprint: bool, dt: float) -> void:
+	if dt <= 0.0:
+		return
+	var k := c.kitchen
+	var speed := SPRINT if sprint and way.y < 0.3 else AT_WORK if k.by_work(c.place, 0.45) else RUN
+	var f := c.facing() * Vector3(way.x, 0, way.y)
+	var want := Vector2(f.x, f.z).limit_length(1.0) * speed
+	var was := Vector3(v.x, up, v.y)
+	var fast := smoothstep(RUN + 0.2, SPRINT, v.length())
+	var ahead := v.normalized().dot(want.normalized()) if want != Vector2.ZERO else 0.0
+	var hold := lerpf(GRIP, SLIPPERY, fast * (1.0 - clampf(ahead, 0.0, 1.0) * 0.5)) if standing else IN_AIR
+	v += (want - v).limit_length(hold * dt)
+	slip = clampf((want - v).length() / 4.0, 0.0, 1.0) * fast if standing else 0.0
+	_go(c, dt)
+	_rise(c, dt)
+	_feel(c, Vector3(v.x, up, v.y) - was, dt)
+
+
+func _go(c: Cook, dt: float) -> void:
+	if v.length() < 0.01:
+		v = Vector2.ZERO
+	var on := c.place + v * dt
+	var to := _friends(c, c.kitchen.room_for(c.place, on, feet), dt)
+	to = on + (to - on).limit_length(9.0 * dt)                # off a log you slip, you don't jump
+	var real := (to - c.place) / dt
+	c.place = to
+	if real.length() < v.length():                            # along the wall, not into it
+		v = v.lerp(real, 1.0 - exp(-30.0 * dt))
+
+
+## friends are not air: you push each other aside, and at speed one of you flies
+func _friends(c: Cook, to: Vector2, dt: float) -> Vector2:
+	for who: int in _hit.keys():
+		_hit[who] -= dt
+		if _hit[who] <= 0.0:
+			_hit.erase(who)
+	for o: Cook in c.kitchen.cooks.values():
+		if o == c or absf(o.head.y - c.head.y) > 1.2:
+			continue
+		var d := to - o.place
+		var far := d.length()
+		if far >= WIDE * 2.0:
+			continue
+		var away := d / far if far > 0.01 else Vector2.from_angle(float(c.seat) * 2.0)
+		var closing := -v.dot(away)
+		to = to.lerp(o.place + away * WIDE * 2.0, 1.0 - exp(-18.0 * dt))
+		if closing > BUMP and not _hit.has(o.peer):
+			_hit[o.peer] = 0.5
+			c.kitchen.shove(o, -away * closing * 0.75)
+			v += away * closing * 1.25
+		elif closing > 0.0:
+			v += away * closing * minf(1.0, dt * 12.0)
+	return c.kitchen.room_for(c.place, to, feet)
+
+
+func _rise(c: Cook, dt: float) -> void:
+	var floor_y := c.kitchen.floor_at(c.place, feet)
+	_jump = maxf(0.0, _jump - dt)
+	_ledge = 0.1 if standing else maxf(0.0, _ledge - dt)
+	if _jump > 0.0 and _ledge > 0.0:
+		_jump = 0.0
+		_ledge = 0.0
+		up = sqrt(2.0 * FALL * JUMP)
+		standing = false
+		Sfx.play("step", Vector3(c.place.x, feet, c.place.y), 1.0, 1.15)
+	if standing:
+		if floor_y < feet - 0.14:                              # stepped off a log
+			standing = false
+			up = 0.0
+		else:
+			feet = lerpf(feet, floor_y, 1.0 - exp(-22.0 * dt))
+	if not standing:
+		up -= FALL * dt
+		feet += up * dt
+		if feet <= floor_y and up <= 0.0:
+			Sfx.play("step", Vector3(c.place.x, feet, c.place.y), clampf(-up * 0.35, 0.5, 1.6), 0.85)
+			feet = floor_y
+			up = 0.0
+			standing = true
+
+
+## the hands are heavy: they come along a moment later
+func _feel(c: Cook, push: Vector3, dt: float) -> void:
+	var h := minf(dt, 0.033)
+	_sway_v -= c.facing().inverse() * push.limit_length(6.0) * SWAY
+	_sway_v += (-sway * SPRING * SPRING - _sway_v * SPRING * 0.95) * h
+	sway = (sway + _sway_v * h).limit_length(0.11)
+	if standing:
+		_steps = fposmod(_steps + v.length() * h / 1.5, 1.0)
+
+
+## how far off a hand is: x and z against the push, y with the steps
+func off(side: float) -> Vector3:
+	var much := clampf(v.length() / RUN, 0.0, 1.5) * float(standing)
+	var s := _steps * TAU
+	return sway + Vector3(sin(s) * 0.7, absf(cos(s + side)) - 0.6, 0.0) * BOB * much
+
+
+## and how it leans
+func tilt() -> Basis:
+	var level := Vector3(sway.x, 0, sway.z)
+	var l := level.length()
+	return Basis(Vector3.UP.cross(level / l), minf(l * LEAN, 0.42)) if l > 0.001 else Basis()

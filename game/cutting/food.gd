@@ -1,0 +1,257 @@
+class_name Food
+extends Item
+## A vegetable, or any piece of one. Its shape is a Lump, so it can be cut in two wherever the blade goes,
+## and each half is a thing like any other: it falls, rolls, can be taken, cut again and thrown in the pot.
+
+const LEAST := 0.35e-6           # cubic metres: smaller than this is not cut any more
+
+var lump: Lump
+var mid := Vector3.ZERO          # my zero point, seen in the whole vegetable
+var cuts := 0                    # how often I was cut: friends compare this
+var root := -1                   # the number of the vegetable I came from
+var density := 1000.0
+var colour_out := Color.WHITE
+var traits := {}
+var steady := Vector3.INF        # while it is cut: where the blade is. The left hand keeps to the other side
+var steady_way := Vector3.LEFT   # which way is away from the blade, in the world
+var _paint: ShaderMaterial
+var _smooth: Array[CollisionShape3D] = []
+var _hull: CollisionShape3D       # a piece has edges: flat faces to lie on
+var _pts := PackedVector3Array()  # its outermost points
+var _half := Vector3.ONE * 0.02  # half size of the box around it
+var _turn := Basis()             # how that box lies in it
+var _thin := 0.02
+
+
+func _exit_tree() -> void:
+	if is_queued_for_deletion():
+		for c: Node in _smooth + [_hull]:
+			if c and c.get_parent() == null:
+				c.queue_free()
+
+
+func _dress() -> void:
+	traits = Foods.ALL[kind]
+	density = traits.density
+	colour_out = traits.out
+	card = Cards.all[kind]
+	skin = MeshInstance3D.new()
+	add_child(skin)
+	ShapeMath.add_bodies(card.solid, self)                  # a whole one rolls on a smooth simple shape
+	for c in get_children():
+		if c is CollisionShape3D:
+			_smooth.append(c)
+	_hull = CollisionShape3D.new()
+	if lump == null:
+		whole()
+	else:
+		reshape(lump, lump.middle)
+
+
+func _ready() -> void:
+	angular_damp = _calm()
+
+
+## a long thing or a piece rolls a little and then lies still
+func _calm() -> float:
+	return 2.0 if lump != Foods.whole(kind) else 3.5 if traits.axis == 2 else 0.9
+
+
+## as it grew
+func whole() -> void:
+	cuts = 0
+	root = id
+	reshape(Foods.whole(kind), Vector3.ZERO)
+
+
+## take on a new shape. `at`: which place of the whole vegetable is my zero point now
+func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
+	lump = l
+	mid = at
+	skin.mesh = mesh if mesh else l.to_mesh(at)
+	if _paint == null:
+		_paint = Foods.look(kind)
+	_paint.set_shader_parameter("middle", at)
+	skin.material_override = _paint
+	var is_whole := l == Foods.whole(kind)
+	_pts = l.hull(at)
+	if is_whole:
+		if _hull.get_parent():
+			remove_child(_hull)
+	else:
+		var h := ConvexPolygonShape3D.new()
+		h.points = _pts
+		h.margin = 0.0008
+		_hull.shape = h
+		if _hull.get_parent() == null:
+			add_child(_hull)
+	for c in _smooth:                                        # only shapes that count are children: the hands look at all of them
+		if is_whole and c.get_parent() == null:
+			add_child(c)
+		elif not is_whole and c.get_parent():
+			remove_child(c)
+	mass = maxf(0.002, l.volume * density)
+	_measure(_pts)
+	card = Cards.all[kind] if is_whole else _piece_card()
+	if is_whole:                                             # it stays where it lies instead of rolling to its heavy side
+		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_AUTO
+	else:
+		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+		center_of_mass = l.middle - at
+	angular_damp = _calm()
+	quiet = 0.0
+
+
+## the box around it that fits best among a few that are square to a cut face or to the vegetable
+func _measure(pts: PackedVector3Array) -> void:
+	var tries: Array[Basis] = [Basis()]
+	var seen: Array[Vector3] = []
+	for i in lump.uv.size():
+		if lump.uv[i].x < -0.5 and not seen.any(func(s: Vector3) -> bool: return absf(s.dot(lump.n[i])) > 0.99):
+			seen.append(lump.n[i])
+			if seen.size() > 3:
+				break
+	for y in seen:
+		var x := y.cross(Vector3.UP if absf(y.y) < 0.8 else Vector3.RIGHT).normalized()
+		tries.append(Basis(x, y, x.cross(y)))
+	var least := INF
+	for b in tries:
+		var lo := Vector3.INF
+		var hi := -Vector3.INF
+		for q in pts:
+			var r := q * b                                  # the same as b's inverse times q
+			lo = lo.min(r)
+			hi = hi.max(r)
+		var s := (hi - lo) * 0.5
+		var vol := s.x * s.y * s.z
+		if vol < least * 0.98:
+			least = vol
+			_half = s
+			_turn = b
+	_wide = maxf(_half.x, maxf(_half.y, _half.z))
+	_thin = minf(_half.x, minf(_half.y, _half.z)) * 2.0
+
+
+## fingers and the pointer need only a simple picture of a piece
+func _piece_card() -> Dictionary:
+	var c: Dictionary = Cards.all[kind]
+	var at := lump.middle - mid
+	return {model = c.model, mass = mass, sound = c.sound, food = true, goes_in = true, palm = 14.0,
+		solid = [{box = at, half = _half * 0.94, turn = _turn}], grips = [{ball = at, r = clampf(minf(_wide * 0.8, _half.length() * 0.62), 0.006, 0.045)}]}
+
+
+## a hand that holds it still for the knife: from above, fingertips on the food, well away from the blade
+func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform) -> Transform3D:
+	if steady == Vector3.INF or side > 0.0:
+		return super.easy_grip(side, near, arm, at)
+	var away := Vector3(steady_way.x, 0, steady_way.z).normalized()
+	var pts := _pts
+	var far := 0.0
+	var c := global_transform * (lump.middle - mid)
+	for q in pts:
+		far = maxf(far, (global_transform * q - steady).dot(away))
+	var gap := clampf(far * 0.55, 0.045, 0.085)                 # from the blade to the fingertips
+	var back := (away + Vector3(0, 0.0, 0)).normalized()        # the wrist is on the far side of the food
+	var across := back.cross(Vector3.UP)
+	var home_way := (global_basis * arm)
+	home_way.y = 0.0
+	back = (back + home_way.normalized() * 1.1).normalized()     # and towards the cook
+	across = Vector3.UP.cross(back)
+	var high := -INF
+	for q in pts:
+		var w := global_transform * q
+		if absf((w - steady).dot(away) - gap) < 0.03:
+			high = maxf(high, w.y)
+	if high == -INF:
+		high = c.y
+	var tips := steady + away * gap + (c - steady).slide(away) * Vector3(1, 0, 1)
+	tips.y = high
+	var up := (Vector3.UP + back * -0.35).normalized()           # the palm slopes down to the fingertips
+	var z := (back - up * back.dot(up)).normalized()
+	var b := Basis(up.cross(z), up, z)
+	return global_transform.affine_inverse() * Transform3D(b, tips + z * 0.098 + up * 0.030)
+
+
+# ------------------------------------------------------------ what the soup wants to know
+
+func volume() -> float:
+	return lump.volume
+
+
+## its thinnest side, metres
+func thin() -> float:
+	return _thin
+
+
+func set_wet(yes: bool) -> void:
+	_paint.set_shader_parameter("wet", 1.0 if yes else 0.0)
+
+
+func set_cooked(much: float) -> void:
+	_paint.set_shader_parameter("cooked", clampf(much, 0.0, 1.0))
+
+
+func round_part() -> float:
+	return minf(_half.length() * 0.7, _wide)
+
+
+# ------------------------------------------------------------ places
+
+## from the world into the whole vegetable
+func into_whole(w: Vector3) -> Vector3:
+	return global_transform.affine_inverse() * w + mid
+
+
+## no point of it is further from its middle
+func reach() -> float:
+	return _half.length()
+
+
+## how far a place is from its outline, seen from above. 0: over it
+func beside(w: Vector3) -> float:
+	var flat := PackedVector2Array()
+	for q in _pts:
+		var v := global_transform * q
+		flat.append(Vector2(v.x, v.z))
+	var rim := Geometry2D.convex_hull(flat)
+	var at := Vector2(w.x, w.z)
+	if Geometry2D.is_point_in_polygon(at, rim):
+		return 0.0
+	var best := INF
+	for i in rim.size() - 1:
+		best = minf(best, at.distance_to(Geometry2D.get_closest_point_to_segment(at, rim[i], rim[i + 1])))
+	return best
+
+
+## which way it is long, lying as it lies: a flat direction and how much longer that is than wide
+func long_way() -> Vector3:
+	var pts := _pts
+	var best := Vector3.ZERO
+	var most := 0.0
+	var least := INF
+	for k in 12:
+		var a := PI * k / 12.0
+		var dir := Vector3(cos(a), 0, sin(a))
+		var lo := INF
+		var hi := -INF
+		var local := dir * global_basis                     # into my own space
+		for q in pts:
+			var s := q.dot(local)
+			lo = minf(lo, s)
+			hi = maxf(hi, s)
+		if hi - lo > most:
+			most = hi - lo
+			best = dir
+		least = minf(least, hi - lo)
+	return best * (most / maxf(least, 0.001))
+
+
+func top() -> float:
+	var y := -INF
+	for q in _pts:
+		y = maxf(y, (global_transform * q).y)
+	return y
+
+
+func pack() -> PackedByteArray:
+	return PackedByteArray()
