@@ -352,7 +352,7 @@ def serving(cx, h):
         l = new(f'Bread_Loaf_{i + 1}', (bx + dx, by + dy, h + dz - .035))
         l.lathe([(0, -.034), (.060, -.034), (.082, -.026), (.092, -.006), (.090, .012), (.076, .032), (.052, .044), (.025, .050), (0, .051)], 24,
                 (bx + dx, by + dy, h + dz), (.06 * math.sin(i * 2), .06 * math.cos(i * 3), 1), 'bread', True, seed=i * .23 + .1, wob=.035, grain='planar', ref=(math.cos(rz), math.sin(rz), 0), squash=(sc * 1.05, sc * .96))
-    # planar map on loaves, so the baker's cross sits on top
+    # planar map on loaves, so the baker's cuts sit on top (side by side, never a cross)
     # stack of turned bowls
     x, y = cx + .26, .24
     prof = [(0, 0), (.036, 0), (.038, .008), (.034, .012), (.058, .024), (.078, .046), (.086, .068), (.085, .073), (.080, .072), (.071, .050), (.050, .029), (.022, .020), (0, .019)]
@@ -365,6 +365,9 @@ def serving(cx, h):
     x, y = cx - .24, .24
     j = new('Clay_Jug', (x, y, h))
     j.lathe([(0, 0), (.060, 0), (.064, .010), (.062, .018), (.084, .060), (.093, .105), (.086, .150), (.062, .190), (.047, .215), (.047, .245), (.056, .262), (.055, .268), (.048, .266), (.040, .245), (.040, .215), (.054, .185), (.05, .18), (0, .17)], 30, (x, y, h + .0005), Z, 'jug', True, seed=.33, grain='round')
+    was = RNG.getstate()                                    # so that the rest of the gear stays exactly as it was
+    j.lathe([(.0425, .2515), (.0415, .251), (0, .251)], 30, (x, y, h + .0005), Z, 'water', True, seed=.4, tone=.5)      # it holds water, and shows it
+    RNG.setstate(was)
     loop = [(.042, .240), (.066, .257), (.094, .262), (.122, .254), (.143, .234), (.154, .206), (.153, .176), (.141, .147), (.121, .122), (.098, .106), (.080, .100)]
     j.sweep([v3(x + a, y, h + b) for a, b in loop], ngon(.0122, 8), Y, 'jug', smooth=True, cap=.002, seed=.33, tone=.05)
 
@@ -384,8 +387,9 @@ def lantern(name, at):
         a = math.pi / 6 + i * math.pi / 3
         d = v3(math.cos(a), math.sin(a), 0)
         p.board(v3(*c) + d * .060 + Z * .024, v3(*c) + d * .060 + Z * .160, .011, .006, d, 'iron', .0015)
-    for zz in (.092,):
-        p.lathe([(.0585, zz - .004), (.063, zz - .004), (.063, zz + .004), (.0585, zz + .004)], 12, c, Z, 'iron', False)
+    # upright bars only: a hoop across them would draw crosses on the panes
+    for _ in range(13):                                     # the hoop that was here drew 13 numbers: the rest of the gear stays as it was
+        RNG.random()
 
 
 def hanging():
@@ -461,14 +465,15 @@ def sign():
     p.sweep([v3(a + .004 + .24 * (1 - math.cos(t)), y0, z - .135 + .128 * math.sin(t)) for t in np.linspace(0, math.pi / 2, 9)], rect(.010, .012, .002), Y, 'iron', cap=.002, ups=[v3(-math.cos(t), 0, math.sin(t)) for t in np.linspace(0, math.pi / 2, 9)])
     p.sweep([v3(a + .52 + .026 * math.sin(t) * (1 - t / 9), y0, z + .026 - .026 * math.cos(t) * (1 - t / 9)) for t in np.linspace(0, 5.2, 14)], rect(.010, .008, .002), Y, 'iron', cap=.001,
             ups=[v3(math.sin(t), 0, -math.cos(t)) for t in np.linspace(0, 5.2, 14)])
-    # board shaped like a shield top, painted, with a raised pot
+    # plain board with round lower corners, not a shield, with a raised pot
     cx = a + .30
     for dx in (-.11, .11):
         p.ring((cx + dx, y0, z - .020), Y, .015, .0032, 10, 5)
         p.ring((cx + dx, y0, z - .044), X, .015, .0032, 10, 5)
     b = z - .056
-    w, hh = .175, .27
-    out = [(-w, 0), (-w, -hh * .55)] + [(-w * math.cos(t), -hh * .55 - hh * .45 * math.sin(t)) for t in np.linspace(.25, math.pi - .25, 9)] + [(w, -hh * .55), (w, 0)] + \
+    w, hh, rr = .175, .245, .070
+    q = [(rr * math.sin(t), rr * (1 - math.cos(t))) for t in np.linspace(0, math.pi / 2, 5)]      # one corner, from the bottom edge up
+    out = [(-w, 0)] + [(-w + rr - a_, -hh + b_) for a_, b_ in q[::-1]] + [(w - rr + a_, -hh + b_) for a_, b_ in q] + [(w, 0)] + \
           [(w * .62, .0), (w * .5, .022), (0, .034), (-w * .5, .022), (-w * .62, .0)]
     p.prism(out[::-1], .026, (cx, y0, b - .012), X, Z, 'sign', .005, seed=.5)
     ins = [(q[0] * .86, (q[1] + .115) * .84 - .115) for q in out]
@@ -509,7 +514,7 @@ def storage(z):
     d = v3(math.cos(a), math.sin(a), 0)
     path = [v3(x, y, z + .248) + d * (.134 * math.cos(t)) + v3(-d[1], d[0], 0) * (.105 * math.sin(t)) * .75 + Z * (.075 * math.sin(t)) for t in np.linspace(-.15, math.pi + .15, 13)]
     b.sweep(path, ngon(.0075, 6), Z, 'rope', smooth=True, cap=.002)
-    b.lathe([(0, .185), (.112, .185), (.117, .186)], n * 2, (x, y, z), Z, 'water', True)
+    b.lathe([(.117, .186), (.112, .185), (0, .185)], n * 2, (x, y, z), Z, 'water', True)
 
 
 LONGER = .070                                              # the pan's handle, against its first length
