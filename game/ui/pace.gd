@@ -1,9 +1,10 @@
 class_name Pace
 extends Node
-## Writes into the game's log how evenly the pictures come, once a minute and at the end, and what was going on in the longest ones.
-## Only numbers, only on this device.
+## Writes how evenly the pictures come, once a minute and at the end, and what was going on in the longest ones: into the game's log,
+## and on a PC also into pace.txt next to the game. Only numbers, only on this device.
 
 const EVERY := 60.0
+const FULL := 200000             # bytes; then the file starts anew
 var kitchen: Kitchen
 var _early := Early.new()
 var _gaps := PackedFloat32Array()
@@ -12,6 +13,7 @@ var _worst := []                 # [ms, script ms, what]
 var _last := 0
 var _before := 0.0               # what the scripts of the last frame took: a long frame shows up one later
 var _t := 0.0
+var _named := false
 var _skip := 30                  # starting and changing scenes doesn't count
 
 
@@ -64,13 +66,34 @@ func say() -> void:
 	for g in _gaps:
 		if g > usual * 1.6 + 1.0:
 			late += 1
-	print("pace: %d pictures, usual %.1f ms, 99 %% under %.1f, longest %.1f, late %d. Scripts: usual %.2f, 99 %% under %.2f. Screen %d Hz" % [n, usual, _gaps[int(n * 0.99)], _gaps[-1], late, _work[n / 2], _work[int(n * 0.99)], roundi(DisplayServer.screen_get_refresh_rate())])
+	var lines := PackedStringArray()
+	lines.append("pace: %d pictures, usual %.1f ms, 99 %% under %.1f, longest %.1f, late %d. Scripts: usual %.2f, 99 %% under %.2f. Screen %d Hz" % [n, usual, _gaps[int(n * 0.99)], _gaps[-1], late, _work[n / 2], _work[int(n * 0.99)], roundi(DisplayServer.screen_get_refresh_rate())])
 	for w: Array in _worst:
-		print("  %.1f ms (scripts %.1f) while %s" % w)
+		lines.append("  %.1f ms (scripts %.1f) while %s" % w)
+	print("\n".join(lines))
+	_write(lines)
 	_gaps.clear()
 	_work.clear()
 	_worst.clear()
 	_t = 0.0
+
+
+func _write(lines: PackedStringArray) -> void:
+	if not OS.has_feature("template") or OS.has_feature("mobile"):
+		return
+	var path := OS.get_executable_path().get_base_dir().path_join("pace.txt")
+	var f := FileAccess.open(path, FileAccess.READ_WRITE) if FileAccess.file_exists(path) else null
+	if f and f.get_length() < FULL:
+		f.seek_end()
+	else:
+		f = FileAccess.open(path, FileAccess.WRITE)
+	if f == null:                    # a folder that can't be written to: the log has it anyway
+		return
+	if not _named:
+		_named = true
+		var size := DisplayServer.window_get_size()
+		f.store_line("\n== version %s, %s, %s, window %d x %d" % [ProjectSettings.get_setting("application/config/version"), Time.get_datetime_string_from_system(false, true), RenderingServer.get_video_adapter_name(), size.x, size.y])
+	f.store_line("\n".join(lines))
 
 
 func _exit_tree() -> void:
