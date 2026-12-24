@@ -7,7 +7,7 @@ extends Node3D
 ## The host decides when a new one comes up and tells everybody its number. A piece of the kitchen like the soup, see PARTS in core/kitchen.gd.
 
 const FIRST := 40000                         # numbers nobody else gives away, see Kitchen.new_id()
-const HALF := Vector3(0.165, 0.055, 0.122)   # half the outside of a crate
+const HALF := Vector3(0.165, 0.055, 0.137)   # half the outside of a crate
 const RISES := 0.45                          # seconds until the next one lies on top
 const SOON := 0.35                           # and so long after the last one was taken it sets off
 
@@ -15,8 +15,8 @@ const SOON := 0.35                           # and so long after the last one wa
 const CRATES := [
 	["carrot", Vector3(1.02, -0.46, 4), [[-0.035, 0.108, -0.010, 0, 14, 0], [0.050, 0.110, 0.006, 0, 172, 0]]],
 	["onion", Vector3(1.385, -0.44, -5), [[-0.046, 0.098, -0.012, 14, 30, 8], [0.058, 0.100, 0.016, -10, 160, -12]]],
-	["mushroom", Vector3(1.00, -0.16, -3), [[-0.056, 0.082, -0.020, 24, 20, 10], [0.030, 0.086, 0.030, -18, 150, 14]]],
-	["meat", Vector3(1.375, -0.14, 6), [[0.004, 0.106, 0.004, 0, 74, 0]]],
+	["mushroom", Vector3(1.00, -0.145, -3), [[-0.056, 0.082, -0.020, 24, 20, 10], [0.030, 0.086, 0.030, -18, 150, 14]]],
+	["meat", Vector3(1.375, -0.125, 6), [[0.004, 0.106, 0.004, 0, 74, 0]]],
 ]
 ## the heap under them: rows in x, rows in z, first height, how far they are apart, how much each is turned about at random
 const HEAPS := {
@@ -175,22 +175,25 @@ func _heap(kind: String) -> Node3D:
 	r.seed = hash(kind)
 	var h: Dictionary = HEAPS[kind]
 	var all: Array[Transform3D] = []
+	var skin := Foods.whole(kind).to_mesh(Vector3.ZERO)
+	var mid := skin.get_aabb().get_center() * Vector3(1, 0, 1)                  # a carrot's zero is not its middle
 	for row: Array in h.many:
 		for x: int in row[0]:
 			for z: int in row[1]:
 				var turn := deg_to_rad(r.randf_range(-h.turn, h.turn)) + (PI if h.has("flip") and r.randf() < 0.5 else 0.0)
 				var tip := deg_to_rad(r.randf_range(-h.tip, h.tip))
-				all.append(Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, tip) * Basis(Vector3.BACK, deg_to_rad(r.randf_range(-h.tip, h.tip))),
+				all.append(Transform3D(Basis(), Basis(Vector3.UP, turn) * -mid) * Transform3D(Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, tip) * Basis(Vector3.BACK, deg_to_rad(r.randf_range(-h.tip, h.tip))),
 						Vector3((x - (row[0] - 1) * 0.5) * row[3], row[2] + r.randf_range(-0.003, 0.003), (z - (row[1] - 1) * 0.5) * row[4])))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = Foods.whole(kind).to_mesh(Vector3.ZERO)
+	mm.mesh = skin
 	mm.instance_count = all.size()
 	for i in all.size():
 		mm.set_instance_transform(i, all[i])
 	var out := MultiMeshInstance3D.new()
 	out.multimesh = mm
 	out.material_override = Foods.look(kind)
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return out
 
 
