@@ -4,6 +4,12 @@ class_name Figure
 
 const KINDS := {
 	"wool": {file = "traveler"},
+	# no hood: tools/travelers/faceless/
+	"knight": {file = "knight", faces = "faces_knight", pace = 0.62, tired = 0.6, belly = 0.02},
+	"beekeeper": {file = "beekeeper"},
+	"soldier": {file = "soldier", tired = 1.5},
+	"squire": {file = "squire", pace = 1.0},
+	"hatter": {file = "hatter", tired = 0.7, belly = 0.04},
 }
 ## what a kind may say about itself, and what counts when it says nothing (metres)
 const USUAL := {
