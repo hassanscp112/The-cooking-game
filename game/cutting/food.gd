@@ -48,6 +48,15 @@ func _dress() -> void:
 		reshape(lump, lump.middle)
 
 
+func _ready() -> void:
+	angular_damp = _calm()
+
+
+## a long thing or a piece rolls a little and then lies still
+func _calm() -> float:
+	return 2.0 if lump != Foods.whole(kind) else 3.5 if traits.axis == 2 else 0.9
+
+
 ## as it grew
 func whole() -> void:
 	cuts = 0
@@ -84,9 +93,12 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	mass = maxf(0.002, l.volume * density)
 	_measure(_pts)
 	card = Cards.all[kind] if is_whole else _piece_card()
-	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = l.middle - at
-	angular_damp = 0.9 if is_whole else 2.0
+	if is_whole:                                             # it stays where it lies instead of rolling to its heavy side
+		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_AUTO
+	else:
+		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+		center_of_mass = l.middle - at
+	angular_damp = _calm()
 	quiet = 0.0
 
 
@@ -135,7 +147,7 @@ func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform)
 	var away := Vector3(steady_way.x, 0, steady_way.z).normalized()
 	var pts := _pts
 	var far := 0.0
-	var c := global_transform * center_of_mass
+	var c := global_transform * (lump.middle - mid)
 	for q in pts:
 		far = maxf(far, (global_transform * q - steady).dot(away))
 	var gap := clampf(far * 0.55, 0.045, 0.085)                 # from the blade to the fingertips

@@ -241,7 +241,7 @@ func _fall(food: Food, piece: Food, dir: Vector3) -> void:
 	var span := piece.lump.along(dir)
 	var thick := span.y - span.x
 	var tall := 0.0
-	var c := piece.global_transform * piece.center_of_mass
+	var c := piece.global_transform * (piece.lump.middle - piece.mid)
 	tall = (piece.top() - c.y) * 2.0
 	for o in kitchen.items:
 		if o is Food and o != food and o != piece and o.holders.is_empty() and o.inside == null and o.mine():
