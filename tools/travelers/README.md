@@ -13,17 +13,21 @@ How the figures look: "Design several hooded figures" and "Design knights and ot
 - `face.gd`, `face.gdshader` the face in the hood: thin white pixel lines, as in Hassan's first concept picture but "only white". The coloured round ones are in `archive/`. `taste.gd` is the only place that turns food into a face; its limits are a first guess.
 - `figure.gd`, `traveler.gdshader` the figures, one line each in `Figure.KINDS`: see "A new figure". `clothes.gd` moves what hangs: cloak, skirt, hood tip, bag.
 - Sounds: in `traveler.gd` under "what one hears of it". Cloth sounds by itself, as loud as it moves; the cuts (`boot rustle leather gulp slurp ember`) come from `tools/sound/cut.py`. Picked by picture and measured against fire and wind, **nobody has listened to them yet**.
+- `runner.gd` how friends see a cook: it reads the friend's head, view and hands and works out the rest (running, sprinting with the arms up, sliding, jumping, tumbling when shoved). `core/cook.gd` calls `wear`, `follow`, `shoulder`, `shoved`; `threw(hand)` and `caught(hand)` are there too, nobody calls them yet. A hand that holds or does something is never touched. It has no speeds of its own, so `core/stride.gd` can be tuned freely.
+- Fast and funny is Hassan's wish (2026-12-24: "i want it fast and funky like funny friend games"). How lively travelers are: `LIVELY` (pace) and `TEMPO` (pauses) at the top of `traveler.gd`. A visit takes about 58 seconds.
 - `stand_in.gd` a plain grey figure to try movement on, in any size (`Guests.figure = StandIn.build.bind(high, broad)`).
 - `paths.gd` seats, the road in and out, and ways round the fire and the logs, all read from `Clearing.camp()`: nothing to change here when a log moves. `soft.gd`, `way.gd` following and moving in curves.
 
 The faces are drawn cell by cell in `tools/travelers/faces.py`.
 
 ## Try it
-    godot --headless --fixed-fps 60 --path game res://travelers/tests/run.tscn          # the rules
+    godot --headless --fixed-fps 60 --path game res://travelers/tests/run.tscn          # the rules, 10 minutes; `-- _legs _faces` only these, several at once are quicker
+    godot --headless --fixed-fps 60 --path game res://travelers/tests/run.tscn -- _real_soup       # with the real soup, always alone
     game/travelers/tests/two.sh                                                         # four players see the same, two of them come late
     godot --fixed-fps 30 --path game res://travelers/tests/film.tscn -- OUT_DIR 15 "come; until waiting; soup 0.5; empty"
+    godot --fixed-fps 30 --path game res://travelers/tests/friends.tscn -- OUT_DIR 3 "friend 1 -3 2 0; beside 1 2 1.2 2.4 0.95 42; fast 1 6.6; off 1 3 2; hop 1; gap"
 
-`film.gd` lists all its commands at the top.
+`film.gd` and `friends.gd` list all their commands at the top.
 
 ## For the model
 - `../../archive/travelers-first-figure/`: the first hooded traveler ("wool"), replaced by the slimmer ones. `game/travelers/tests/turn.tscn` shows a figure alone from all sides.
@@ -48,7 +52,7 @@ Five that stay (Hassan's "yes", 2026-12-24): `wanderer.py` (giant spoon on the b
 4. **Bones that hang, all optional:** `cloak_0_0` to `cloak_2_2` (column, row; row 0 on the chest), `hem_R/_L`, `tail`, `tip` (of the hood), `bag`. A bone `lantern`, or any that begins with `hang_`, falls straight down from its parent and swings. A bone with any other name (a pack, a spoon) rides along with its parent.
 5. **Armour:** a bone `helm` (on `head`) is lifted a little for drinking, a bone `visor` opens. A helmet with a visor: hang `visor` on `helm`, else it stays behind when the helmet goes up. How far: `helm` (metres) and `visor` (radians, up is positive) in the figure's line. A mesh `Face` goes up with the helmet. A loose visor that is drawn open says `visor_falls = -1.3` (radians to shut): it falls when its wearer sits down or nods off, and a hand pushes it up again.
 6. **Its own place for the face:** a mesh called `Face` in the glb is used instead of the flat square. Its points are given from the head's joint, its picture coordinates 0 to 1 cover one face. `faces = "NAME"` in the line takes `assets/travelers/NAME.png`: two moments side by side, six faces below each other in the order of `Face.FACES`; the cells may be any size.
-7. Its measures come from its bones: legs, arms, height and width may differ. What bones can't tell goes into the same line, see `USUAL` in `figure.gd`: where the face floats and how big, pace, how bent, how thick its bottom, belly, back, skirt and thighs are.
+7. Its measures come from its bones: legs, arms, height and width may differ. What bones can't tell goes into the same line, see `USUAL` in `figure.gd`: where the face floats and how big, pace, how bent, how thick its bottom, belly, back, skirt and thighs are. `stoop`: so far (metres) it bends its knees under the cart's roof; `_under_the_roof` in the checks tells whether it must.
 8. Limits the movement was tried with (plain figures, `_sizes`, `_legs`): legs from 0.65 to 0.93 m, shoulders from 0.15 to 0.28 m off the middle, a slim one with long legs among them. Stride, pace, the distance of the feet and how far it sits behind them come from the bones. A slim figure should also say `arms` (how far hanging arms stand off), `back`, `skirt`, `thigh` and `lap` in its line, since the usual values are for thick cloth. The table is 1.0 m high, seats about 0.45 m.
 9. Look at it: `film.tscn` with `who NAME; seat; ...`, and alone from four sides with `turn.tscn -- OUT.png 3.4 0.9 0.35 NAME`. Check: hood over the face when it drinks, cloak on the log, sleeves with raised arms, skirt when it sits.
 

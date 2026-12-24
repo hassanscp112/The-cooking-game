@@ -39,7 +39,9 @@ static func wear(who: Cook, seat: int) -> Runner:
 	who.add_child(r)
 	var kind := "cook_%d" % (seat % 4)
 	r.setup(Figure.build(kind))
-	r.ground = func(p: Vector3) -> float: return who.kitchen.floor_at(Vector2(p.x, p.z), r._soles)
+	r.ground = func(p: Vector3) -> float:
+		var h := Clearing.high(Vector2(p.x, p.z))
+		return h if r._soles < h + 0.2 else who.kitchen.floor_at(Vector2(p.x, p.z), r._soles)      # looking for logs takes time: only when it is up there
 	r.puppet.clothes.fit(Figure.of(kind, "back"), Figure.of(kind, "skirt"), Figure.of(kind, "thigh"))
 	r._step_time = 0.17
 	r.tired = 0.0
@@ -284,21 +286,21 @@ func _feet_in_air(much: float, along: Vector3) -> void:
 
 # ------------------------------------------------------------ arms
 
-## an empty arm nobody needs does what it likes: swings when it walks, flaps when it runs flat out, flies up in a jump, goes round when it is shoved
+## an empty arm nobody needs does what it likes: hangs down, swings when it walks, flaps when it runs flat out, flies up in a jump, goes round when it is shoved
 func _arm(n: int, dt: float) -> void:
 	var h: Hand = cook.hands[n]
 	var free := h.held == null and h.mood == "rest"
 	var knock := (_knocked.now as Vector2).length()
-	var want := maxf(maxf(smoothstep(0.35, 1.4, speed), smoothstep(0.03, 0.15, air)), maxf(_skid, smoothstep(0.06, 0.20, knock))) if free else 0.0
-	_wild[n] = move_toward(_wild[n], want, dt * 6.0) if free else 0.0
+	_wild[n] = move_toward(_wild[n], 1.0, dt * 5.0) if free else 0.0
 	if _wild[n] <= 0.001:
 		return
 	var k: float = Puppet.SIGN[n]
 	var ph := TAU * (_phase + 0.5 * n)
 	var fast := smoothstep(RUNS * 1.4, FLIES, speed)
 	# where the arm points, seen from the chest: out, up, back
-	var swing := -cos(ph) * lerpf(0.55, 1.15, smoothstep(0.5, RUNS, speed))
-	var d := Vector3(k * 0.42, -0.90, -swing - 0.12)
+	var goes := smoothstep(0.15, 1.2, speed)
+	var swing := -cos(ph) * lerpf(0.55, 1.15, smoothstep(0.5, RUNS, speed)) * goes + 0.03 * sin(_t * 1.3 + n * 1.7) * (1.0 - goes)
+	var d := Vector3(k * lerpf(0.24, 0.42, goes), -0.90, -swing - 0.10)
 	d = d.lerp(Vector3(k * (0.60 + 0.30 * sin(ph * 2.0 + n)), 0.80 + 0.22 * sin(ph * 2.0 + 1.3 * n), 0.28 + 0.42 * cos(ph * 2.0 + 0.8 * n)), fast)
 	d = d.lerp(Vector3(k * 0.95, 0.55 + 0.35 * sin(_t * 21.0 + n * 2.0), 0.10), smoothstep(0.04, 0.22, air) * (1.0 - 0.4 * fast))
 	var round_and_round := maxf(_skid, smoothstep(0.06, 0.22, knock))

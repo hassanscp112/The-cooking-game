@@ -6,6 +6,7 @@ extends "res://travelers/tests/film.gd"
 ##   hold SEAT KIND                          has this in its right hand
 ##   beside SEAT DX DY DZ HIGH FOV           a camera that goes along with it but does not turn with it
 ##   bow SEAT METRES                         bends over the table, up to 0.36
+##   spent                                   what each friend's body costs
 ##   gap                                     waits until nobody has anywhere to go
 
 class Friend extends Cook:
@@ -20,7 +21,15 @@ class Friend extends Cook:
 	var bow := 0.0
 	var apart := 0.0               # the farthest a hand was from what it holds,
 	var arm := 0.0                 # and the longest such an arm had to be
+	var spent := 0                 # what the body cost, in all
+	var frames := 0
 	var _told := 0.0
+
+	func frame(dt: float) -> void:
+		var from := Time.get_ticks_usec()
+		super(dt)
+		spent += Time.get_ticks_usec() - from
+		frames += 1
 
 	func after(dt: float) -> void:
 		super(dt)
@@ -120,6 +129,11 @@ func _do(c: String) -> void:
 					var from := it.global_transform.affine_inverse()
 					k._hold(f.peer, 0, it.id, Grips.best(it.card, 1.0, from * f.hands[0].aim.origin, from * f.shoulder(1.0)))
 					break
+		"spent":
+			for f: Friend in friends.values():
+				print("COST friend ", f.seat, ": ", snappedf(f.spent / 1000.0 / maxi(f.frames, 1), 0.001), " ms a frame, ", f.frames, " frames")
+				f.spent = 0
+				f.frames = 0
 		"beside":
 			await super("cam 0 0 0 0 0 1 " + w[6])
 			_cam = [int(w[1]), Vector3(float(w[2]), float(w[3]), float(w[4])), float(w[5])]

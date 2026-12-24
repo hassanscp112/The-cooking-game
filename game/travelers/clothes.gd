@@ -11,6 +11,7 @@ const DRAG := 2.6                      # how much the air holds the cloth back
 var body: Body
 var p: Puppet
 var _cloak := false
+var _short := false                       # ends above the hips: legs, log and ground are none of its business
 var _now := PackedVector3Array()       # in the world, column by column, three points below each fixed one
 var _old := PackedVector3Array()
 var _long: Array[float] = [0.0, 0.0, 0.0]
@@ -39,6 +40,7 @@ func _init(who: Body) -> void:
 			var b: Vector3 = p.rest[p.at["cloak_1_%d" % (r + 1)]] if r < ROWS - 1 else a + Vector3(0, -0.33, 0.03)
 			_long[r] = a.distance_to(b)
 			_apart[r] = absf(p.rest[p.at["cloak_0_0"]].x) * (1.0 + 0.10 * r)
+		_short = p.rest[p.at["cloak_1_%d" % (ROWS - 1)]].y - _long[ROWS - 1] > p.rest[p.at.hips].y - 0.10
 		_now.resize(COLUMNS * ROWS)
 		_old.resize(COLUMNS * ROWS)
 
@@ -204,6 +206,9 @@ func _fall(dt: float, g: Transform3D, inv: Transform3D) -> void:
 		for i in _now.size():
 			var q := inv * _now[i]
 			q = _out_of(q, hips + Vector3(0, -0.02, 0.0), chest, _back)
+			if _short:
+				_now[i] = g * q
+				continue
 			if sit < 0.4:
 				q = _out_of(q, hips, skirt, _wide)
 			for s in 2:

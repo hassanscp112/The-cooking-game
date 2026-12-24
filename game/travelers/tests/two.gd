@@ -2,12 +2,11 @@ extends Node
 ## One of the players in the check two.sh: OUT_FILE host | friend SECONDS_LATER
 ## Everyone writes down where the travelers are, what they do and which face they show, four times a second.
 
-const Soup := preload("res://travelers/tests/film.gd").StandInSoup
 const QUICK := 3.0
 
 var main := Main.new()
 var g: Guests
-var soup := Soup.new()
+var served: Array[int] = []
 var book: FileAccess
 var next := 0
 
@@ -27,9 +26,6 @@ func _ready() -> void:
 		main.kitchen.add_child(g)
 		main.kitchen.parts.append(g)
 	if a[1] == "host":
-		if main.kitchen.get_node_or_null("Liquids") == null:
-			soup.name = "Liquids"
-			main.kitchen.add_child(soup)
 		main.start()
 		while main.kitchen.cooks.size() < 2:
 			await get_tree().process_frame
@@ -57,12 +53,16 @@ func _serve(i: int, heat: float) -> void:
 		await get_tree().process_frame
 	var b: Item
 	for it in main.kitchen.items:
-		if it.kind == "bowl" and not soup.dish.has(it.id):
+		if it.kind == "bowl" and not it.id in served:
 			b = it
+			served.append(it.id)
 			break
 	b.global_transform = Transform3D(Basis(), Vector3(0.30 - 0.5 * i, 1.003, 0.47))
 	b.reset_physics_interpolation()
-	soup.dish[b.id] = {amount = 0.8, heat = heat, salt = 0.0, burnt = 0.0, parts = {broth = 0.7, onion = 0.2}}
+	var soup: Node = main.kitchen.get_node("Liquids")
+	var room := Hollow.of(b).room
+	soup.brews[b.id] = Brew.new({"broth": room * 0.6, "onion": room * 0.15}, 20.0 + 80.0 * heat)
+	soup._changed = true                                     # so the friends hear of it
 
 
 func _process(_dt: float) -> void:
@@ -76,4 +76,5 @@ func _process(_dt: float) -> void:
 		book.store_line("%d %d %s %.3f %.3f %.3f %.3f %.3f %s" % [now, n, t.state, t.spot.x, t.spot.z, b.x, b.y, b.z, t.face.shown if t.face.shown else "-"])
 	for it in main.kitchen.items:
 		if it.kind == "bowl":
-			book.store_line("%d bowl%d - %.3f %.3f %.3f 0 0 -" % [now, it.id, it.global_position.x, it.global_position.y, it.global_position.z])
+			var full: float = main.kitchen.get_node("Liquids").taste(it).get("amount", 0.0)
+			book.store_line("%d bowl%d - %.3f %.3f %.3f %.3f 0 -" % [now, it.id, it.global_position.x, it.global_position.y, it.global_position.z, full])
