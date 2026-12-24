@@ -258,6 +258,7 @@ func _turn(dt: float) -> void:
 		c.lean_to = goal
 		_after_near = _job.near() if state == WORK else 0.5
 		c.lean_near = _after_near
+		c.lean_low = _job.low() if state == WORK else 0.0
 		var d := goal - c.head
 		var to_yaw := c.yaw + wrapf(atan2(-d.x, -d.z) - c.yaw, -PI, PI)
 		var y := Glide.ease_to(c.yaw, _yaw_v, to_yaw, 0.65, dt)
