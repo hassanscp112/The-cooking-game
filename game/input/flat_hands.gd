@@ -379,6 +379,7 @@ func _carry(dt: float) -> void:
 		var b := oc.dot(r[1])
 		var disc := b * b - oc.length_squared() + REACH * REACH
 		p = r[0] + r[1] * (-b + sqrt(disc)) if disc > 0.0 else _reachable(p)
+	p = _on_top(it, p, r)
 	p -= r[1] * lift
 	_speed = lerpf(_speed, p.distance_to(_last_point) / maxf(dt, 0.001), 1.0 - exp(-10.0 * dt))
 	_last_point = p
@@ -396,7 +397,7 @@ func _carry(dt: float) -> void:
 		var into := cook.kitchen.vessel_at(goal.origin, it, 0.05)
 		if into:
 			goal.origin.y += maxf(0.0, cook.kitchen.rim_of(into) + 0.035 - goal.origin.y) * smoothstep(0.15, 0.7, _tilt.length())
-	goal.origin = _out_of(it, goal)
+	goal.origin = _over_rims(it, _out_of(it, goal))
 	var under := p.y + 0.030 - (goal * h.grip).origin.y       # a turned wrist needs room above the table
 	goal.origin.y += clampf(under, 0.0, 0.30) * smoothstep(0.1, 0.5, _tilt.length())
 	h.aim = goal * h.grip
@@ -422,10 +423,75 @@ func _out_of(it: Item, goal: Transform3D) -> Vector3:
 	return goal.origin + Vector3(mid.x + out.x, rim + 0.03, mid.z + out.y) - want
 
 
+## what is too big to go in lies down on the rim, and near the middle it finds the middle: a lid
+func _on_top(it: Item, p: Vector3, r: Array) -> Vector3:
+	var mine := _round(it)
+	for o in cook.kitchen.items:
+		if o == it or o.holders or not o.is_vessel():
+			continue
+		var wide: float = o.card.solid[0].wall[-1][0]
+		var rim := cook.kitchen.rim_of(o)
+		if mine < wide or r[1].y > -0.05 or r[0].y < rim + 0.05:
+			continue
+		var q: Vector3 = r[0] + r[1] * ((rim - r[0].y) / r[1].y)
+		var mid := Vector3(o.global_position.x, rim, o.global_position.z)
+		var off := q - mid
+		if off.length() < wide:
+			return mid + off * smoothstep(0.04, 0.12, off.length()) + Vector3.UP * it.room()
+	return p
+
+
+func _with_handles(o: Item, wide: float) -> float:
+	var out := wide
+	for s: Dictionary in o.card.solid:
+		if s.has("bar"):
+			for p: Vector3 in [s.bar, s.to]:
+				out = maxf(out, Vector2(p.x, p.z).length() + float(s.r))
+	return minf(out, wide + 0.07)                          # a pan's long handle is no reason to stay away
+
+
+## how wide its round part is
+func _round(it: Item) -> float:
+	var first: Dictionary = it.card.solid[0]
+	return first.wall[-1][0] if first.has("wall") else first.get("r", it.room())
+
+
+## and it goes into one, or past one, over the rim too, so a full bowl never shoves the pot away
+func _over_rims(it: Item, to: Vector3) -> Vector3:
+	var low := it.global_transform * it.tip()              # its lowest point
+	var want := to + low - it.global_position
+	var mine := _round(it)
+	var riding := cook.kitchen.riders(it)
+	for o in cook.kitchen.items:
+		if o == it or o.holders or not o.is_vessel() or o in riding:
+			continue
+		var wide: float = o.card.solid[0].wall[-1][0]
+		var rim := cook.kitchen.rim_of(o)
+		var mid := Vector2(o.global_position.x, o.global_position.z)
+		var a := Vector2(low.x, low.z)
+		var b := Vector2(want.x, want.z)
+		var far := a.distance_to(mid)
+		var clear := _with_handles(o, wide) + mine + 0.015
+		if Geometry2D.get_closest_point_to_segment(mid, a, b).distance_to(mid) > clear:
+			continue
+		if far < wide and low.y < rim - 0.004:                # already in there
+			continue
+		if far < maxf(0.02, wide - mine) and b.distance_to(mid) < wide:   # above the opening, on its way in
+			continue
+		# it starts to rise a little before it gets there
+		to.y += maxf(0.0, rim + (0.022 if mine < wide or far > 0.03 else 0.003) - want.y) * (1.0 - smoothstep(clear + 0.02, clear + 0.16, far))
+		if low.y < rim and far > wide:                       # first up, then across
+			var stop := mid + (a - mid).normalized() * maxf(clear, minf(far, b.distance_to(mid)))
+			to.x += stop.x - want.x
+			to.z += stop.y - want.z
+		want = to + low - it.global_position
+	return to
+
+
 func _not_mine(it: Item) -> Array[RID]:
 	var out: Array[RID] = [it.get_rid()]
-	for i in cook.kitchen.items:                         # nor what it carries along or pushes around
-		if i != it and not i.resting():
+	for i in cook.kitchen.items:                         # nor what it carries along, or what flies about
+		if i != it and not i.resting() and (i.mass < 0.6 or i.holders or i.linear_velocity.length() > 0.6):
 			out.append(i.get_rid())
 	for i in cook.kitchen.riders(it):
 		out.append(i.get_rid())

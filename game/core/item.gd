@@ -181,6 +181,16 @@ func resting() -> bool:
 	return quiet > 0.12 if mine() else _goal_v.length_squared() < 0.001
 
 
+## stands there open, so that something can go in
+func is_vessel() -> bool:
+	return card.solid[0].has("wall") and global_basis.y.y > 0.8 and kind != "ladle"
+
+
+## where the physics has it at this very moment
+func exact() -> Transform3D:
+	return PhysicsServer3D.body_get_direct_state(get_rid()).transform
+
+
 ## where the hands want it to be
 func wanted() -> Transform3D:
 	var h := holders[0]

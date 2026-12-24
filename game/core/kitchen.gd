@@ -139,16 +139,17 @@ func room_for(_from: Vector2, to: Vector2) -> Vector2:
 
 
 ## what lies in a carried vessel, or on a carried board
-func riders(it: Item) -> Array[Item]:
+## now: ask the physics itself. In the middle of a step some things have moved on and others have not yet
+func riders(it: Item, now := false) -> Array[Item]:
 	var out: Array[Item] = []
 	var first: Dictionary = it.card.solid[0]
 	if not first.has("wall") and not it.card.has("tray"):
 		return out
-	var inv := it.global_transform.affine_inverse()
+	var inv := (it.exact() if now else it.global_transform).affine_inverse()
 	for o in items:
 		if o == it or o.holders:
 			continue
-		var p := inv * (o.global_position + Vector3.UP * 0.01)
+		var p := inv * ((o.exact().origin if now else o.global_position) + Vector3.UP * 0.01)
 		if first.has("wall"):
 			var w: Array = first.wall[-1]
 			if Vector2(p.x, p.z).length() < float(w[0]) and p.y > -0.01 and p.y < float(w[1]) + 0.05:
@@ -163,7 +164,7 @@ func riders(it: Item) -> Array[Item]:
 ## the vessel whose opening this point is over (or in), if any
 func vessel_at(p: Vector3, but: Item, more := 0.0) -> Item:
 	for o in items:
-		if o != but and o.card.solid[0].has("wall") and o.global_basis.y.y > 0.8 and o.kind != "ladle":
+		if o != but and o.is_vessel():
 			var r: float = o.card.solid[0].wall[-1][0]
 			if Vector2(p.x - o.global_position.x, p.z - o.global_position.z).length() < r + more and p.y > o.global_position.y - 0.02:
 				return o
@@ -211,9 +212,9 @@ func _physics_process(dt: float) -> void:
 func carry_along(it: Item, st: PhysicsDirectBodyState3D, dv: Vector3, dw: Vector3) -> void:
 	var level := smoothstep(0.80, 0.95, st.transform.basis.y.y)
 	if level > 0.0:
-		for o in riders(it):
+		for o in riders(it, true):
 			if o.mine():
-				var arm := o.global_position - st.transform.origin
+				var arm := o.exact().origin - st.transform.origin
 				var own := o.linear_velocity - (st.linear_velocity - dv) - (st.angular_velocity - dw).cross(arm)   # how it moves inside
 				own = own * 0.90
 				own.y = minf(own.y, 0.15)

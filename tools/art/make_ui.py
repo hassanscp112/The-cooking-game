@@ -51,7 +51,7 @@ def sign(name, draw):
     picture(os.path.join(OUT, name + '.png'), img)
 
 
-def hand(d, x, y, s, flip):
+def hand(d, x, y, s, flip, finger=11.5):
     X = lambda v: x + (v if flip else -v) * s
     def cap(a, b, w):
         d.line([X(a[0]), y + a[1] * s, X(b[0]), y + b[1] * s], fill=255, width=int(w * s))
@@ -60,15 +60,14 @@ def hand(d, x, y, s, flip):
             d.ellipse([X(q[0]) - r, y + q[1] * s - r, X(q[0]) + r, y + q[1] * s + r], fill=255)
     cap((0, 22), (0, 40), 52)
     for i, (px, ln) in enumerate(((-21, 34), (-7, 44), (7, 42), (21, 30))):
-        cap((px, 10), (px * 1.12, 10 - ln), 11.5)
+        cap((px, 10), (px * 1.12, 10 - ln), finger)
     cap((-24, 40), (-44, 14), 14)
 
 
-def swap(d):
-    hand(d, 98, 170, 1.55, False)
-    hand(d, 222, 170, 1.55, True)
-    d.polygon([(130, 40), (190, 40), (190, 20), (225, 52), (190, 84), (190, 64), (130, 64)], fill=255)
-    d.polygon([(190, 290), (130, 290), (130, 310), (95, 278), (130, 246), (130, 266), (190, 266)], fill=255)
+def swap(d):                                               # two hands well apart, or together they look like a face
+    hand(d, 76, 200, 1.3, False, 8.2)
+    hand(d, 244, 200, 1.3, True, 8.2)
+    d.polygon([(70, 62), (112, 26), (112, 50), (208, 50), (208, 26), (250, 62), (208, 98), (208, 74), (112, 74), (112, 98)], fill=255)
 
 
 def stand(d):

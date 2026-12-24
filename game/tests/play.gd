@@ -162,6 +162,8 @@ func _do(c: String) -> void:
 		"hold":
 			var h := f.hand()
 			print("held up ", snappedf(h.held.global_basis.y.y, 0.01) if h.held else 9.0, " tilt ", f._tilt, f.tilt, " aim ", h.aim.origin.snappedf(0.001), " at ", h.held.global_position.snappedf(0.001) if h.held else "", " wanted up ", snappedf(h.held.wanted().basis.y.y, 0.01) if h.held else 0.0)
+		"see":                                              # what the pointer finds
+			print("SEE ", f.at, " finds ", f._find().get("collider"), " over ", f.over, " state ", f.state, " leaning ", main.kitchen.my_cook().lean, " held ", f.hand().held)
 		"say":
 			for it in main.kitchen.items:
 				print(it.id, " ", it.kind, " ", it.global_position.snappedf(0.001), " up ", snappedf(it.global_basis.y.y, 0.01), " v ", snappedf(it.linear_velocity.length(), 0.01), " held ", it.holders.size(), " boss ", it.boss)

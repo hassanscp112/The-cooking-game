@@ -15,7 +15,7 @@ func _ready() -> void:
 	k = main.kitchen
 	main.start()
 	k.flat.at = Vector2(320, 5)
-	for t in [_grips, _two_free_hands, _full_bowl, _heavy, _dough_amount, _dough_travels, _falls_off, _hand_over, _tidy]:
+	for t in [_grips, _two_free_hands, _full_bowl, _heavy, _dough_amount, _dough_travels, _falls_off, _hand_over, _tidy, _over_the_rim, _things_in_the_pot]:
 		await t.call()
 		k.tidy()
 		await wait(0.6)
@@ -123,7 +123,8 @@ func _full_bowl() -> void:
 	await glide(h[0], start.translated(Vector3(-0.35, 0.22, 0.1)), 0.45)
 	await glide(h[0], start.translated(Vector3(0.1, 0.10, 0.0)), 0.45)
 	await wait(0.2)
-	check("a quick walk with a level bowl spills nothing", k.riders(bowl).size() == 8, k.riders(bowl).size())
+	var lost := k.items.filter(func(i: Item) -> bool: return i.kind == "walnut" and i not in k.riders(bowl)).map(func(i: Item) -> Vector3: return i.global_position - bowl.global_position)
+	check("a quick walk with a level bowl spills nothing", lost.is_empty(), lost)
 	var over := bowl.global_transform
 	over.origin += Vector3(0, 0.15, 0)
 	over.basis = Basis(Vector3.BACK, 2.2) * over.basis
@@ -219,3 +220,106 @@ func _tidy() -> void:
 		check("%s stands in its place" % it.kind, it.global_position.distance_to(it.home.origin) < 0.10, it.global_position - it.home.origin)
 	var all := k.whole()
 	check("the whole table fits in one message", var_to_bytes(all).size() < 16000, var_to_bytes(all).size())
+
+
+# ------------------------------------------------------------ these two go through the pointer, like a mouse or a finger
+
+## moves the pointer to a spot on a thing, following it if it moves
+func point(it: Item, spot: Vector3, secs: float) -> void:
+	var f := k.flat
+	var from := f.at
+	var t := 0.0
+	while t < secs:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		f.at = from.lerp(k.my_cook().camera.unproject_position(it.global_transform * spot), smoothstep(0, 1, minf(1.0, t / secs)))
+
+
+func stand(x: float) -> void:
+	give_back()
+	var c := k.my_cook()
+	c.place = Vector2(x, -1.14)
+	c.yaw = c.table_yaw()
+	c.pitch = -0.75
+	k.flat.at = Vector2(320, 200)
+	await wait(0.2)
+
+
+func pick(it: Item, spot: Vector3) -> void:
+	k.flat.grip = false
+	await point(it, spot, 0.3)
+	await wait(0.2)
+	k.flat.grip = true
+	await wait(0.4)
+	check("the pointer takes the " + it.kind, k.flat.hand().held == it, "took " + (k.flat.hand().held.kind if k.flat.hand().held else "nothing"))
+
+
+func let_go() -> void:
+	k.flat.grip = false
+	await wait(0.8)
+
+
+func inside(it: Item, pot: Item) -> bool:
+	var d := it.global_position - pot.global_position
+	return Vector2(d.x, d.z).length() < 0.15 and d.y < 0.16 and d.y > -0.01
+
+
+## a full bowl goes to the pot at three speeds: nothing spills, the pot stays, and tipping it fills the pot
+func _over_the_rim() -> void:
+	for secs: float in [0.2, 0.5, 1.2]:
+		await stand(0.42)
+		var pot := thing("pot")
+		var was := pot.global_position
+		await pick(thing("bowl", 1), Vector3(0.08, 0.07, 0))
+		await point(pot, Vector3(0, 0.1, 0), secs)
+		await wait(0.4)
+		k.flat.tilting = true
+		for i in 48:
+			await get_tree().process_frame
+			k.flat.tilt = Vector2(0, 1.9 * i / 47.0)
+		await wait(0.7)
+		var n := 0
+		for it in k.items:
+			n += 1 if it.kind == "walnut" and inside(it, pot) else 0
+		check("tipping the bowl fills the pot (%.1f s)" % secs, n >= 7, n)
+		check("the pot stays where it is (%.1f s)" % secs, pot.global_position.distance_to(was) < 0.02, pot.global_position - was)
+		k.flat.tilting = false
+		await let_go()
+		k.tidy()
+		await wait(0.6)
+
+
+func _things_in_the_pot() -> void:
+	await stand(0.42)
+	var pot := thing("pot")
+	var was := pot.global_position
+	var out := func(what: String) -> void:
+		check(what + " leaves the pot in its place", pot.global_position.distance_to(was) < 0.03, pot.global_position - was)
+	await pick(thing("onion"), Vector3(0, 0.04, 0))
+	await point(pot, Vector3(0, 0.16, 0), 0.4)
+	await wait(0.4)
+	await let_go()
+	check("an onion goes into the pot", inside(thing("onion"), pot), thing("onion").global_position - pot.global_position)
+	out.call("an onion")
+	var ladle := thing("ladle")
+	await pick(ladle, Vector3(0, 0.29, 0.26))
+	k.flat.at = Vector2(330, 250)
+	await wait(0.6)
+	check("the ladle comes out of the pot", not inside(ladle, pot), ladle.global_position - pot.global_position)
+	out.call("the ladle coming out")
+	await point(pot, Vector3(0, 0.16, 0), 0.4)
+	await wait(0.6)
+	check("the ladle goes back in", inside(ladle, pot), ladle.global_position - pot.global_position)
+	out.call("the ladle going in")
+	k.flat.at = Vector2(330, 250)
+	await wait(0.6)
+	await let_go()
+	var lid := thing("lid")
+	await stand(0.62)
+	await pick(lid, Vector3(0, 0.085, 0))
+	await point(pot, Vector3(0, 0.16, 0), 0.5)
+	await wait(0.6)
+	out.call("the lid")
+	await let_go()
+	var d := lid.global_position - pot.global_position
+	check("the lid lies on the pot", d.y > 0.14 and d.y < 0.19 and lid.global_basis.y.y > 0.97, "%s up %.2f" % [d, lid.global_basis.y.y])
