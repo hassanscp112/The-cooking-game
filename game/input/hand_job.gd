@@ -44,6 +44,11 @@ func work_at() -> Vector3:
 	return Vector3.ZERO
 
 
+## how near your head comes to it, metres. More, and you see all of a long pour
+func near() -> float:
+	return 0.5
+
+
 ## let go. `moved`: how far the player moved in all; a short press without movement is a click
 func end(_moved: float, _seconds: float) -> void:
 	pass
