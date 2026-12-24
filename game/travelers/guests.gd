@@ -27,7 +27,7 @@ const FIRE := Vector3(2.35, 0.35, 2.75)
 var kitchen: Kitchen
 var who := {}                                            # number -> Traveler
 var ground: GroundMap
-var figure := Callable(StandIn, "build")                 # what they look like; the real figure goes here
+var figure := Callable(Figure, "build")                  # what they look like (StandIn.build: a plain grey one)
 var coming := false                                      # travelers come by themselves
 var _next := 1
 var _wait := 1.0

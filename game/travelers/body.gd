@@ -70,6 +70,7 @@ func setup(skeleton: Skeleton3D) -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(skeleton)
 	puppet = Puppet.new(skeleton)
+	puppet.clothes = Clothes.new(self)
 	for s in 2:
 		hands[s].jump(hang.bind(s))
 
@@ -390,7 +391,7 @@ func frame(dt: float) -> void:
 		before_hands.call(dt)
 	for s in 2:
 		puppet.hand[s] = hands[s].frame(dt)
-	puppet.limbs()
+	puppet.limbs(dt)
 
 
 ## the hips can't be higher than the legs are long
@@ -431,4 +432,4 @@ func hang(s: int) -> Transform3D:
 func on_knee(s: int) -> Transform3D:
 	var k: float = Puppet.SIGN[s]
 	var p := puppet.joint("knee_" + Puppet.SIDES[s])
-	return grip(s, p + Vector3(k * 0.02, 0.105, 0.105), Vector3(-k * 0.22, -0.32, -1), Vector3(-k * 0.15, -1, 0.2))
+	return grip(s, p + Vector3(k * 0.02, 0.140, 0.095), Vector3(-k * 0.22, -0.32, -1), Vector3(-k * 0.15, -1, 0.2))

@@ -3,7 +3,7 @@ shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled, fog_disabled;
 
 uniform sampler2D faces : source_color, filter_nearest, repeat_disable;
-uniform vec2 cells = vec2(18.0);       // one picture with its dark rim
+uniform vec2 cells = vec2(22.0);       // one picture with its dark rim
 uniform vec2 sheet = vec2(2.0, 6.0);         // moments side by side, faces below each other
 uniform vec2 which = vec2(0.0);
 uniform float lit : hint_range(0.0, 1.0) = 0.0;   // how many of the dots are there

@@ -32,7 +32,7 @@ var _side: Array[Dictionary] = []                  # numbers and measures of the
 var _fist: Array[float] = [-1.0, -1.0]             # how the fingers were last set
 var _body: Array[int] = []                         # bones that are set every frame: all but the fingers
 var ankle := 0.0
-
+var clothes: Clothes                               # whatever hangs on it, if it wears any
 
 func _init(skeleton: Skeleton3D) -> void:
 	bones = skeleton
@@ -154,7 +154,7 @@ func trunk() -> void:
 
 
 ## then arms and legs, and all of it onto the skeleton
-func limbs() -> void:
+func limbs(dt := 0.0) -> void:
 	var c: int = at.chest
 	for s in 2:
 		var d := _side[s]
@@ -169,6 +169,8 @@ func limbs() -> void:
 			for f: int in fingers[s]:
 				var much: float = close[s] * (0.75 if bones.get_bone_name(f).begins_with("thumb_") else 1.35)
 				bones.set_bone_pose_rotation(f, Quaternion(d.curl, much))
+	if clothes:
+		clothes.follow(dt)
 	for i in _body:
 		var p := up[i]
 		if p < 0:

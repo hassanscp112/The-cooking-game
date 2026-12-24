@@ -34,13 +34,14 @@ func _init(number := 1) -> void:
 
 
 ## `figure` has the bones Puppet knows; `face_at` is where the face floats, seen from the head's joint
-func dress(figure: Skeleton3D, face_at := Transform3D(Basis(), Vector3(0, 0.10, -0.19))) -> void:
+func dress(figure: Skeleton3D, face_at := Figure.FACE_AT) -> void:
 	setup(figure)
 	var h := BoneAttachment3D.new()
 	figure.add_child(h)
 	h.bone_name = "head"
 	h.add_child(face)
 	face.transform = face_at * Transform3D(Basis(Vector3.UP, PI))      # a flat picture looks to +Z, a traveler to -Z
+	face.lights.connect(func(c: Color, much: float) -> void: Figure.shine(figure, c, much))
 	before_hands = _move_bowl
 	state = "here"
 
@@ -550,6 +551,7 @@ func skip_to(where: Vector3, facing: float, sits: bool, face_: String, has: Item
 		stand_at(seat_spot.at, seat_spot.face)
 		seat = seat_spot.high
 		sitting = 1.0
+		puppet.clothes.fresh = true
 		for s in 2:
 			hands[s].jump(on_knee.bind(s))
 	else:

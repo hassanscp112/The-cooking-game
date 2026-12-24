@@ -1,9 +1,9 @@
 class_name Face
 extends MeshInstance3D
-## What a traveler thinks, as an emoji in its normal colours that floats in the dark of the hood. Dark when there is nothing to say.
+## What a traveler thinks: thin white lines of light in the dark of the hood. Dark when there is nothing to say.
 
 const FACES := ["waiting", "delighted", "unsure", "disgusted", "hot", "salty"]
-const GLOW := {waiting = Color("d9a63c"), delighted = Color("e8b23c"), unsure = Color("d9a63c"), disgusted = Color("83a838"), hot = Color("e8602c"), salty = Color("d9a63c")}
+const GLOW := Color(0.95, 0.93, 0.88)
 const BEAT := {waiting = 0.7, delighted = 0.24, unsure = 0.8, disgusted = 0.32, hot = 0.16, salty = 0.45}
 
 signal lights(colour: Color, strength: float)        # for the rim of the hood and whatever else it shines on
@@ -48,6 +48,6 @@ func _process(dt: float) -> void:
 		_m.set_shader_parameter("which", Vector2(int(_t / BEAT[shown]) % 2, FACES.find(shown)))
 	_m.set_shader_parameter("lit", _lit)
 	if shown:
-		lights.emit(GLOW[shown], _lit * (0.9 + 0.1 * sin(_t * 9.0)))
+		lights.emit(GLOW, _lit * (0.9 + 0.1 * sin(_t * 9.0)))
 	else:
 		lights.emit(Color.BLACK, 0.0)
