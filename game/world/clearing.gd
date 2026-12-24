@@ -256,29 +256,32 @@ func _fire() -> void:
 # ------------------------------------------------------------ solid things: what is put down or dropped stays on them
 
 func _solid() -> void:
-	var b := StaticBody3D.new()
-	b.name = "Solid"
-	b.collision_layer = 1
-	b.collision_mask = 0
 	var pm := PhysicsMaterial.new()
 	pm.friction = 0.8
-	b.physics_material_override = pm
-	var put := func(s: Shape3D, at: Transform3D) -> void:
+	var bodies: Array[StaticBody3D] = []
+	for n: String in ["Solid_Cart", "Solid"]:                      # the counter on its own: food lying on it only has a few boxes to do with
+		var b := StaticBody3D.new()
+		b.name = n
+		b.collision_layer = 1
+		b.collision_mask = 0
+		b.physics_material_override = pm
+		bodies.append(b)
+	var put := func(s: Shape3D, at: Transform3D, to: StaticBody3D = bodies[1]) -> void:
 		var c := CollisionShape3D.new()
 		c.shape = s
 		c.transform = at
-		b.add_child(c)
-	var box := func(at: Vector3, size: Vector3) -> void:
+		to.add_child(c)
+	var box := func(at: Vector3, size: Vector3, to: StaticBody3D = bodies[0]) -> void:
 		var s := BoxShape3D.new()
 		s.size = size
 		s.margin = 0.004
-		put.call(s, Transform3D(Basis(), at))
+		put.call(s, Transform3D(Basis(), at), to)
 	box.call(Vector3(0, 0.94, 0), Vector3(3.44, 0.12, 1.476))
 	box.call(Vector3(0, 0.6, 0), Vector3(3.0, 0.56, 1.0))
 	for x in [-1.52, 1.52]:
 		for z in [-0.63, 0.63]:
 			box.call(Vector3(x, 1.7, z), Vector3(0.118, 1.4, 0.118))
-	box.call(Vector3(0, -1.5, 6), Vector3(60, 1.0, 60))           # nothing falls out of the world
+	box.call(Vector3(0, -1.5, 6), Vector3(60, 1.0, 60), bodies[1])           # nothing falls out of the world
 	# the ground itself, as far as anything can be thrown
 	var skin := PackedVector3Array()
 	var a := (get_node("Ground") as MeshInstance3D).mesh.surface_get_arrays(0)
@@ -307,5 +310,6 @@ func _solid() -> void:
 	var ring := CylinderShape3D.new()
 	ring.radius = float(camp().ring) - 0.05
 	ring.height = 0.34
-	put.call(ring, Transform3D(Basis(), FIRE + Vector3(0, 0.0, 0)))
-	add_child(b)
+	put.call(ring, Transform3D(Basis(), FIRE))
+	for b in bodies:
+		add_child(b)
