@@ -24,7 +24,7 @@ void fragment() {
 	// it glows deep down between the lumps first, and on top only when it is really hot
 	float hot = clamp(h * 1.75 - high * 0.62 + dark * 0.34 - 0.30, 0.0, 1.0) * smoothstep(0.02, 0.30, now.r);
 	float grey = clamp(now.g * 1.35 * smoothstep(0.15, 0.75, high + (0.5 - dark) * 0.5) - 0.15 + 0.2 * who * now.g, 0.0, 1.0);
-	vec3 coal = c * vec3(0.17, 0.165, 0.17) + 0.006;
+	vec3 coal = c * vec3(0.30, 0.285, 0.29) * (0.6 + 0.8 * who) + 0.007;
 	vec3 body = mix(coal, vec3(0.27, 0.255, 0.24) * (0.55 + light * 1.6), grey * 0.85);
 	hot *= 1.0 - 0.72 * grey;
 	vec3 fire = vec3(0.30, 0.018, 0.004) * smoothstep(0.08, 0.30, hot);

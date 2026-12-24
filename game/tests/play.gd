@@ -11,11 +11,16 @@ var out := ""
 
 
 var _trace: FileAccess
+var _film := false
+var _frames := 0
 var _mark := "-"
 
 
 func _process(dt: float) -> void:
 	_report()
+	if _film:
+		get_viewport().get_texture().get_image().save_jpg(out.path_join("f%05d.jpg" % _frames), 0.92)
+		_frames += 1
 	if _trace == null or main.kitchen.my_cook() == null:
 		return
 	var c := main.kitchen.my_cook()
@@ -224,6 +229,18 @@ func _do(c: String) -> void:
 				await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(out.path_join(w[1] + ".png"))
 			RenderingServer.render_loop_enabled = false
+		"coals":                                            # coals settled|full|empty: the manqal as after ten minutes, or filled but cold
+			var co: Coals = main.kitchen.get_node("Manqal").coals
+			if w[1] == "empty":
+				co.empty()
+			else:
+				co.settled()
+			if w[1] == "full":
+				for x in [co.hot, co.ash, co.wild]:
+					x.fill(0.0)
+		"film":                                             # film 1, film 0: every frame from here to there as jpg (run with --fixed-fps 24)
+			_film = w[1] == "1"
+			RenderingServer.render_loop_enabled = _film
 		"trace":                                            # trace FILE: writes down every frame from here on (hand, left hand, view), for tests/smooth.py
 			_trace = FileAccess.open(out.path_join(w[1]), FileAccess.WRITE)
 		"mark":

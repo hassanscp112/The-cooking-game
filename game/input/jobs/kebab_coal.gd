@@ -36,15 +36,17 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	if _tip > 0.75:
 		_owed += dt
 		if _owed > 0.10:
-			var kg := _owed * 0.85
+			var kg := _owed * 1.7
 			_owed = 0.0
 			var z := randf_range(-0.13, 0.13)
 			_m.tip(_x, z * 0.5, kg)
 			for i in 3:
 				_m.coals.speck(2, Vector3(_x + randf_range(-0.05, 0.05), 0.28, z * 0.4 - 0.02), Vector3(randf_range(-0.2, 0.2), -0.4, randf_range(-0.1, 0.7)), 1.0, randf_range(0.030, 0.044))
 			Sfx.play("coal", _m.to_global(Vector3(_x, 0.1, 0)), randf_range(0.25, 0.45), randf_range(0.9, 1.15))
-	var b := f.cook.facing() * Basis(Vector3.RIGHT, -1.95 * smoothstep(0.0, 1.0, _tip) + 0.05 * sin(_t * 23.0) * _tip)
-	return Transform3D(b, _m.to_global(Vector3(_x, 0.36 + 0.03 * _tip, -0.13)) - b * Vector3(0, 0.06, 0))
+	# it stands on your right and tips over to the left, so you see the lumps roll out
+	var side := f.cook.facing().x
+	var b := Basis(f.cook.facing().z, 1.75 * smoothstep(0.0, 1.0, _tip) + 0.05 * sin(_t * 23.0) * _tip) * f.cook.facing()
+	return Transform3D(b, _m.to_global(Vector3(_x, 0.33 + 0.04 * _tip, -0.06)) + side * lerpf(0.05, 0.13, _tip) - b * Vector3(0, 0.06, 0))
 
 
 func work_at() -> Vector3:
