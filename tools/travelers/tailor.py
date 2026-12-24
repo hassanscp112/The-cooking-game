@@ -137,6 +137,7 @@ class Folk:
         x, y, z = np.abs(P[:, 0]) / self.broad, P[:, 1] - A[1], P[:, 2]
         arm = step(9, 25, x) * reach * step(8, -6, y)
         arm = arm * (1 - .55 * step(-9, -17, z) * step(27, 17, x))
+        arm = arm * (1 - .85 * step(3, 12, z) * step(31, 17, x))          # the back stays down when the arms go forward
         right = P[:, 0] > 0
         neck = step(5, 11, y) * .5
         up = step(5, 13, x)
