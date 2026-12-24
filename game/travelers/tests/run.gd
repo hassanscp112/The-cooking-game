@@ -3,6 +3,7 @@ extends Node
 ##   godot --headless --fixed-fps 60 --path game res://travelers/tests/run.tscn -- [_a_whole_visit _too_hot ...]
 
 const Soup := preload("res://travelers/tests/film.gd").StandInSoup
+const Friends := preload("res://travelers/tests/friends.gd")
 
 var main := Main.new()
 var k: Kitchen
@@ -24,7 +25,7 @@ func _ready() -> void:
 	k.parts.append(g)
 	soup.name = "Liquids"
 	k.add_child(soup)
-	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof]
+	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -231,6 +232,73 @@ func _under_the_roof() -> void:
 			await wait(0.2)
 		print("   %-10s %.0f cm %s the fringe (%s)" % [kind, absf(worst) * 100.0, "into" if worst > 0.0 else "below", when])
 		check("%s stays below the fringe" % kind, worst < 0.0, worst)
+
+
+## friends who run, jump, slide and get shoved: the figure keeps together, stays above the ground, comes to rest, and leaves busy hands alone
+func _running_friends() -> void:
+	var f := Friends.Friend.new()
+	k.add_child(f)
+	k.cooks[101] = f
+	f.setup(k, 101, 1, false)
+	f.p = Vector2(-3, 2.3)
+	f.y = -PI / 2
+	f.place = f.p
+	f.yaw = f.y
+	f.head = Vector3(-3, Cook.TALL + Clearing.high(f.p), 2.3)
+	f.runner = Runner.wear(f, 1)
+	var r := f.runner
+	var it := bowl()
+	k._hold(101, 0, it.id, Transform3D())
+	await wait(0.5)
+	var low := 9.0
+	var arm := 0.0
+	var moved := 0.0
+	var apart := 0.0
+	var hips := 9.0
+	var broken := 0
+	var fly := 0.0
+	for speed: float in [1.2, 4.2, 6.6, 9.0]:
+		f.top = speed
+		f.way.append_array([Vector2(1.5, 2.2), Vector2(1.7, 2.9), Vector2(-2.6, 2.4)])
+		var n := 0
+		while f.way and n < 900:
+			await get_tree().process_frame
+			n += 1
+			if n == 40:
+				f.up = 4.0
+				f.h = 0.001
+			if n == 100:
+				r.shoved(Vector3(3, 0, 4))
+			var p := r.puppet
+			for s in 2:
+				var side: String = Puppet.SIDES[s]
+				var sole := r.transform * p.bones.transform * p.joint("foot_" + side)
+				low = minf(low, sole.y - p.ankle * 0.6 - Clearing.high(Vector2(sole.x, sole.z)))
+				arm = maxf(arm, (f.hands[s] as Hand).aim.origin.distance_to(f.shoulder(Puppet.SIGN[s])) if s == 1 else 0.0)
+			hips = minf(hips, p.joint("hips").y / p.rest[p.at.hips].y)
+			fly = maxf(fly, f.air)
+			moved = maxf(moved, f.hands[0].shown.origin.distance_to(f.shoulder(1.0)))
+			var gap: float = f.hands[0].shown.origin.distance_to((it.get_global_transform_interpolated() * f.hands[0].grip).origin)
+			if gap > 0.1 or f.hands[0].shown.origin.distance_to(f.shoulder(1.0)) > 0.8:
+				print("FAR ", speed, " n ", n, " gap ", gap, " arm ", f.hands[0].shown.origin.distance_to(f.shoulder(1.0)), " v ", f.v.length(), " item ", it.global_position, " goal ", it._goal.origin, " head ", f.head)
+			apart = maxf(apart, gap)
+			if not r.transform.is_finite() or not p.bones.get_bone_global_pose(p.at.head).is_finite():
+				broken += 1
+	check("nothing breaks", broken == 0, broken)
+	check("feet stay above the ground", low > -0.06, low)
+	check("its hips stay up", hips > 0.55, hips)
+	check("it jumped", fly > 0.3, fly)
+	check("the loose arm is no longer than an arm", arm < 0.80, arm)
+	check("the arm with the bowl reaches it", moved < 0.95, moved)
+	check("the hand stays on the bowl", apart < 0.12, apart)
+	await wait(1.6)
+	var still := r.puppet.joint("head")
+	await wait(0.4)
+	check("then it stands still", r.speed < 0.05 and still.distance_to(r.puppet.joint("head")) < 0.02 and r._step[0] < 0.0 and r._step[1] < 0.0, [r.speed, still.distance_to(r.puppet.joint("head"))])
+	check("on both feet, under itself", r._sole[0].distance_to(r._home(0, r.yaw)) < 0.08 and r._sole[1].distance_to(r._home(1, r.yaw)) < 0.08, [r._sole, r.spot])
+	k._unhold(101, 0)
+	k.cooks.erase(101)
+	f.queue_free()
 
 
 ## how low the straw in front hangs, every 5 cm along the counter

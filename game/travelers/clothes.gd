@@ -162,6 +162,11 @@ func _fall(dt: float, g: Transform3D, inv: Transform3D) -> void:
 		var v := (_now[i] - _old[i]) * keep
 		_old[i] = _now[i]
 		_now[i] += v.limit_length(0.12) + fall
+	var wind := clampf(_ran.length() / 6.0 - 0.25, 0.0, 1.0)              # fast enough, and it flaps
+	if wind > 0.0:
+		for i in _now.size():
+			var r := i % ROWS
+			_now[i].y += sin(body._t * 24.0 - r * 1.3 + (i / ROWS) * 0.9) * (0.5 + r) * 0.35 * dt * wind
 	# what it can't go through, in the traveler's own space: the back, the bottom, the thighs, the log
 	var hips := p.place[p.at.hips]
 	var chest := p.place[p.at.chest]
