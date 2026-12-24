@@ -27,6 +27,5 @@ First version, still waiting for Hassan's word on the look.
 - Bones: `helm` on the knight goes up for drinking, the dark under it stays. `visor` on the squire is drawn open; 0 is open, about -1.3 is shut. `tip` carries the upper four hats and the squire's feather.
 
 ## Open
-- When the helm is up, the face stays on the head: it should ride on `helm`, or be off while drinking.
-- Ideas, not built: steam from the breathing holes when the soup is too hot, the snail draws in its horns at bad food, the squire's visor falls shut by itself, the pile of hats sways, bees that fly.
+- Ideas, not built: steam from the breathing holes when the soup is too hot, the snail draws in its horns at bad food, the pile of hats sways, bees that fly.
 - Never seen on a phone. 4,400 to 5,200 triangles each.

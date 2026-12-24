@@ -6,6 +6,7 @@ extends Node
 ## soup HEAT [..]  a bowl on the counter: heat, salt, burnt          food        a bowl with an onion and a walnut
 ## bring           the cook carries the bowl over                   say FACE    only the face
 ## who NAME        the next ones look like this        seat / counter   one more, already on its seat, or two steps from the counter
+## visor           the first one's loose visor falls shut
 ## quiet           no fire, no wind: for listening to the rest (record with --write-movie OUT.avi)
 ## grey HIGH BROAD  the next ones are plain figures of this size, 1 1 is the first traveler's
 ## self / follow DX DY DZ HIGH FOV   a camera at the first traveler, turned with it, or going along
@@ -88,6 +89,8 @@ func _do(c: String) -> void:
 				await get_tree().create_timer(1.7).timeout
 		"who":                                          # who NAME: the next ones are of this kind (see figure.gd); alone: whoever
 			g.next_kind = w[1] if w.size() > 1 else ""
+		"visor":                                        # the first one's loose visor falls
+			first()._visor_falls(first().new_run())
 		"quiet":                                        # without fire and wind, to hear the rest
 			for key: String in ["fire", "wind"]:
 				Sfx._kept.erase(key)
