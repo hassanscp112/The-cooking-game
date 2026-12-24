@@ -84,6 +84,7 @@ func _process(dt: float) -> void:
 
 ## what a traveler has in its hands belongs to nobody at the table
 func _keep_bowls() -> void:
+	var soup := kitchen.get_node_or_null("Liquids")
 	for n: int in who:
 		var t: Traveler = who[n]
 		var b := t.bowl
@@ -97,8 +98,11 @@ func _keep_bowls() -> void:
 			else:
 				t.robbed()
 				_meals.erase(n)
-		elif b.boss != NOBODY:
+			continue
+		if b.boss != NOBODY:
 			b.set_boss(NOBODY)
+		if soup and "_calm" in soup:                         # what it tips goes into the hood, not over its chest
+			soup._calm[b.id] = 0.2
 
 
 func food_in(b: Item) -> Dictionary:

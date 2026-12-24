@@ -23,15 +23,18 @@ func _ready() -> void:
 	g.kitchen = k
 	k.add_child(g)
 	k.parts.append(g)
-	var real := k.get_node_or_null("Liquids")
-	if real:
-		k.parts.erase(real)
-		real.name = "Real"
-		real.free()
-	soup.name = "Liquids"
-	k.add_child(soup)
-	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
 	var only := OS.get_cmdline_user_args()
+	if only != PackedStringArray(["_real_soup"]):             # that one needs the real thing, all others a dish they can make up
+		var real := k.get_node_or_null("Liquids")
+		if real:
+			k.parts.erase(real)
+			real.name = "Real"
+			real.free()
+		soup.name = "Liquids"
+		k.add_child(soup)
+	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
+	if only == PackedStringArray(["_real_soup"]):
+		all = [_real_soup]
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
 			continue
@@ -133,6 +136,24 @@ func _a_whole_visit() -> void:
 	print("   ", took[0])
 
 
+## the same with the real soup: `-- _real_soup`, alone
+func _real_soup() -> void:
+	var real: Node = k.get_node("Liquids")
+	var b := bowl()
+	for degrees: float in [60.0, 97.0]:
+		real.brews[b.id] = Brew.new({"broth": Hollow.of(b).room * 0.6, "onion": Hollow.of(b).room * 0.1}, degrees)
+		put(b, Vector3(0.3, 1.003, 0.47))
+		var t := guest()
+		check("comes for the real soup", await until(func() -> bool: return t._holding, 20.0), t.state)
+		check("tastes it", await until(func() -> bool: return t.face.shown != "", 10.0), real.taste(b))
+		print("   ", degrees, " degrees: ", t.face.shown, "  ", real.taste(b))
+		var full: float = real.taste(b).get("amount", 0.0)
+		check("eats up", await until(func() -> bool: return t.state == "returning", 40.0), t.state)
+		check("the real bowl is empty", full > 0.3 and real.taste(b).get("amount", 0.0) < 0.05, [full, real.taste(b)])
+		check("brings it back", await until(func() -> bool: return not t._holding, 25.0), t.state)
+		await until(func() -> bool: return g.who.is_empty(), 40.0)
+
+
 ## a pack goes along with the back, a helmet is lifted for drinking and comes down again, a face of its own is used
 func _extras() -> void:
 	g.figure = func(_kind: String) -> Skeleton3D:
@@ -213,11 +234,11 @@ func _under_the_roof() -> void:
 			t.stand_at(Vector3(0.6, 0, 1.75), 0.0)
 			var points := _skin(t.puppet.bones)
 			var time := 0.0
-			while t.state not in ["settling", "eating", "returning"] and time < 25.0:
+			while is_instance_valid(t) and t.state not in ["settling", "eating", "returning"] and time < 25.0:
 				for i in 4:
 					await get_tree().process_frame
 				time += 4.0 / 60.0
-				if t.state not in ["at_counter", "tasting", "tasted", "giving"]:
+				if not is_instance_valid(t) or t.state not in ["at_counter", "tasting", "tasted", "giving"]:
 					continue
 				for bone: int in points:
 					var m := t.global_transform * t.puppet.bones.get_bone_global_pose(bone)
@@ -227,9 +248,10 @@ func _under_the_roof() -> void:
 						if absf(at.z - 1.22) < 0.11 and fringe.has(i) and at.y - fringe[i] > worst:
 							worst = at.y - fringe[i]
 							when = "%s, %s, %s" % [t.state, t.face.shown, t.puppet.bones.get_bone_name(bone)]
-			if t._holding:
-				t.robbed()
-			t.queue_free()
+			if is_instance_valid(t):
+				if t._holding:
+					t.robbed()
+				t.queue_free()
 			g.who.clear()
 			g._asked.clear()
 			k.tidy()
