@@ -84,6 +84,7 @@ func _do(c: String) -> void:
 			for k in Dough.N:
 				hs += d.h[k] * (k % 17)
 			print("SUM dough %.4f amount %.7f presses %d r %.4f | %s" % [hs, d.amount(), d.presses, d.radius, t])
+			print("WHO ", " ".join(main.kitchen.items.map(func(i: Item) -> String: return "%s:%d:%.1f" % [i.kind, i.boss % 1000, minf(i.quiet, 9.9)])))
 		"bench":
 			await _bench()
 		"look":                                             # look 1: the other picture
