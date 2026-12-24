@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
+self.createImageBitmap = undefined;               // pictures then load as plain images, which every host allows
 const $ = i => document.getElementById(i);
 const canvas = $('c');
 const q = new URLSearchParams(location.search);
