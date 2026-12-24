@@ -31,3 +31,11 @@ static func part(model: String, part_name: String) -> MeshInstance3D:
 	c.name = part_name
 	c.mesh = n.mesh
 	return c
+
+
+## the game closes: nothing may be left over for the engine to trip on
+static func forget() -> void:
+	for k in _kept:
+		if _kept[k] is Node:
+			_kept[k].free()
+	_kept.clear()

@@ -1,5 +1,6 @@
 extends Node
-## Little sounds, made by tools/art/make_sounds.py. Things sound like what they are made of.
+## Little sounds: things sound like what they are made of. Only cuts of real CC0 recordings may go into assets/sound.
+## There are none yet, so the game is silent; a missing file is simply not played.
 
 const STUFF := ["wood", "clay", "copper", "iron", "stone", "soft", "nut"]
 var on := true

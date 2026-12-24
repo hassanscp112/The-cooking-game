@@ -37,7 +37,7 @@ var _index := PackedInt32Array()
 
 
 func _dress() -> void:
-	card = {model = "", mass = 0.8, sound = "soft", solid = [{can = 0.0, to_y = 0.045, r = 0.09}], grips = [{rim = 0.09, y = 0.030}], room = 0.03}
+	card = {model = "", mass = 0.8, sound = "soft", solid = [{can = 0.0, to_y = 0.045, r = 0.09}], grips = [{rim = 0.09, y = 0.030}], goes_in = true}
 	for a in [x, z, h, v]:
 		a.resize(N)
 	_shape()
@@ -216,7 +216,7 @@ func amount() -> float:
 
 func press_here(p: Vector3) -> bool:
 	var q := global_transform.affine_inverse() * p
-	return Vector2(q.x, q.z).length() < radius * 0.74 and holders.is_empty() and global_basis.y.y > 0.8
+	return Vector2(q.x, q.z).length() < radius * 0.74 and holders.is_empty() and inside == null and global_basis.y.y > 0.8
 
 
 func top_at(p: Vector3) -> float:
@@ -242,9 +242,9 @@ func feel(points: Array) -> void:
 		kitchen.press(self, out)
 
 
-## held by its edge it hangs down, so its lowest point is lower than it lies
-func tip() -> Vector3:
-	return Vector3(0, -HANG * pow(1.85 * radius, 2.0) * _sag, 0) if holders else Vector3.ZERO
+## held by its edge it hangs down: this is how far below the hand its lowest point is
+func hangs() -> float:
+	return HANG * pow(1.85 * radius, 2.0) * _sag
 
 
 func wide() -> float:
@@ -293,7 +293,6 @@ func _new_body() -> void:
 	_body.height = maxf(tall, 0.008)
 	_body_at.position.y = _body.height * 0.5
 	card.solid = [{can = 0.0, to_y = tall, r = radius}]
-	card.room = maxf(0.02, tall * 0.5)
 
 
 # ------------------------------------------------------------ drawing

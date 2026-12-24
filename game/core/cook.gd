@@ -4,8 +4,7 @@ extends Node3D
 
 const TALL := 1.64
 const COLORS := [Color("d09a2c"), Color("a8321f"), Color("2f748c"), Color("5f7d34")]
-const LEAN_IN := 0.30            # how far the head comes over the table
-const LEAN_DOWN := 0.10
+const LEAN := 0.36               # how far the head can come over the table
 
 var peer := 1
 var seat := 0
@@ -15,10 +14,11 @@ var hands: Array[Hand] = []
 var sleeve: ShaderMaterial
 var place := Vector2(0, -1.25)   # feet, x and z
 var yaw := PI                    # 0 looks to -Z
-var pitch := -0.75
-var lean := 1.0
-var leaning := true
+var pitch := -0.62
+var lean_to := Vector3.INF       # what you bend over, if anything
+var lean_near := 0.5             # and how near to it your head goes
 var head := Vector3.ZERO
+var _bend := Vector3.ZERO
 var camera: Camera3D
 var body: Node3D
 var kitchen: Kitchen
@@ -36,7 +36,7 @@ func setup(k: Kitchen, who: int, at_seat: int, is_local: bool) -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	sleeve = Paint.mat("res://assets/hands/hand.png").duplicate()
 	sleeve.set_shader_parameter("band", COLORS[seat % 4])
-	var s: Array = [[Vector2(0.0, -1.14), PI], [Vector2(0.0, 1.14), 0.0], [Vector2(0.95, -1.14), PI], [Vector2(-0.95, 1.14), 0.0]][seat % 4]
+	var s: Array = [[Vector2(0.0, -1.10), PI], [Vector2(0.0, 1.10), 0.0], [Vector2(0.95, -1.10), PI], [Vector2(-0.95, 1.10), 0.0]][seat % 4]
 	place = s[0]
 	yaw = s[1]
 	_settle(0.0)
@@ -49,7 +49,7 @@ func setup(k: Kitchen, who: int, at_seat: int, is_local: bool) -> void:
 		hands.append(h)
 	if local:
 		camera = Camera3D.new()
-		camera.fov = 52
+		camera.fov = 60
 		camera.near = 0.06
 		camera.far = 70
 		camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -88,7 +88,7 @@ func gaze() -> Basis:
 
 
 func shoulder(side: float) -> Vector3:
-	return head + facing() * Vector3(side * 0.19, -0.27, 0.03)
+	return head + facing() * Vector3(side * 0.24, -0.33, 0.05)
 
 
 ## the direction that faces the table from here
@@ -99,22 +99,27 @@ func table_yaw() -> float:
 	return PI / 2 if place.x > 0.0 else -PI / 2
 
 
-## where an idle hand waits: resting on the edge of the table, or hanging
-func rest_place(n: int) -> Transform3D:
+## where an idle hand waits: ready in front of you, or hanging down
+func rest_place(n: int, ready := 0.0) -> Transform3D:
 	var side := 1.0 if n == 0 else -1.0
 	var f := facing()
-	var low := head + f * Vector3(side * 0.30, -0.66, -0.12)
-	var on := head + f * Vector3(side * 0.30, 0, -0.30)
-	on.y = 1.026
-	var b := f * Basis(Vector3.UP, side * 0.30) * Basis(Vector3.RIGHT, -0.05)
-	var hang := f * Basis(Vector3.RIGHT, -0.7) * Basis(Vector3.BACK, -side * 1.2)
-	return Transform3D(hang.slerp(b, lean), low.lerp(on, lean))
+	var hang := Transform3D(f * Basis(Vector3.RIGHT, -0.9) * Basis(Vector3.BACK, -side * 1.2), head + f * Vector3(side * 0.27, -0.72, -0.06))
+	if ready <= 0.0:
+		return hang
+	var v := f * Basis(Vector3.RIGHT, pitch * 0.75)
+	var up := Transform3D(v * Basis(Vector3.UP, side * 0.35) * Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.BACK, -side * 0.35), head + v * Vector3(side * 0.23, -0.27, -0.43))
+	return hang.interpolate_with(up, ready)
 
 
 func _settle(dt: float) -> void:
-	lean = move_toward(lean, 1.0 if leaning else 0.0, dt * 3.6)
-	var e := lean * lean * (3.0 - 2.0 * lean)
-	head = Vector3(place.x, TALL - LEAN_DOWN * e, place.y) + facing() * Vector3(0, 0, -LEAN_IN * e)
+	var stand := Vector3(place.x, TALL, place.y)
+	var want := Vector3.ZERO
+	if lean_to != Vector3.INF:
+		var d := Vector3(lean_to.x - stand.x, 0, lean_to.z - stand.z)
+		var far := clampf(d.length() - lean_near, 0.0, LEAN)
+		want = d.normalized() * far + Vector3.DOWN * far * 0.12
+	_bend = _bend.lerp(want, 1.0 - exp(-9.0 * dt))
+	head = stand + _bend
 
 
 func _place_view() -> void:
@@ -126,10 +131,11 @@ func _place_view() -> void:
 
 ## called once a frame by the kitchen, in the right order: body, view, hands
 func frame(dt: float) -> void:
-	_settle(dt)
-	_place_view()
-	if not local:
+	if local:
+		_settle(dt)
+	else:
 		_follow_news(dt)
+	_place_view()
 
 
 func after(dt: float) -> void:
@@ -142,10 +148,10 @@ func _follow_news(dt: float) -> void:
 		return
 	news_age += dt
 	var t := 1.0 - exp(-14.0 * dt)
-	place = place.lerp(news.place, t)
+	head = head.lerp(news.head, t)
+	place = Vector2(head.x, head.z)
 	yaw = lerp_angle(yaw, news.yaw, t)
 	pitch = lerpf(pitch, news.pitch, t)
-	leaning = news.leaning
 	for n in 2:
 		var h := hands[n]
 		var a: Transform3D = news.aim[n]
@@ -153,7 +159,7 @@ func _follow_news(dt: float) -> void:
 		h.squeeze = news.squeeze[n]
 		h.push = news.push[n]
 		if h.held == null:
-			h.mood = ["rest", "press", "reach", "fist"][news.mood[n]]
+			h.mood = Hand.MOODS[news.mood[n]]
 			h.reach_to = null
 			if h.mood == "reach":
 				h.fingers.pose(0.15, 0.12, 0.14, 0.16, 0.2, 0.1)

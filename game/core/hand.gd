@@ -3,6 +3,7 @@ extends Node3D
 ## One hand. The whole game only knows this: where a hand is (`aim`), and how hard it closes (`squeeze`).
 ## A mouse, a finger, a VR controller, a test or a friend on the network all just set those two.
 
+const MOODS := ["rest", "press", "reach", "fist", "steady"]
 const CATCH := 0.10              # seconds a hand takes to settle on what it grabs
 const FORE := 0.276              # wrist to elbow, metres
 const UPPER := 0.31
@@ -14,7 +15,7 @@ var aim := Transform3D()
 var squeeze := 0.0
 var held: Item
 var grip := Transform3D()        # this hand's place in the held thing's space
-var mood := "rest"               # what empty fingers do: rest, reach, press, fist
+var mood := "rest"               # what empty fingers do, one of MOODS
 var push := 0.0                  # 0..1 how firmly it leans on something
 var reach_to: Item               # the thing it is about to take, so the fingers open to fit
 var fingers: Fingers
@@ -108,6 +109,18 @@ func _empty_fingers() -> void:
 				for i in 15:
 					fingers.want[i] = lerpf(0.02, _fit[i], 0.42)
 				fingers.want_spread = 0.09
+		"steady":                                             # holds something still without taking it
+			fingers.speed = 16.0
+			if reach_to:
+				var key := "s%d|%.2v" % [reach_to.id, grip.origin * 3.0]
+				if key != _fit_key:
+					_fit_key = key
+					fingers.wrap(reach_to.shapes(), grip)
+					_fit = fingers.want.duplicate()
+				for i in 15:
+					fingers.want[i] = _fit[i]
+			else:
+				fingers.pose(0.35, 0.4, 0.42, 0.45, 0.5, 0.04)
 		_:
 			fingers.speed = 9.0
 			var b := sin(Time.get_ticks_msec() * 0.0011 + number * 2.0) * 0.015      # never quite still

@@ -3,7 +3,7 @@ shader_type canvas_item;
 
 uniform vec2 small_size = vec2(640.0, 360.0);
 uniform float exposure = 1.0;
-uniform float saturation = 1.04;
+uniform float saturation = 0.78;
 uniform float steps = 34.0;
 
 float b2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }

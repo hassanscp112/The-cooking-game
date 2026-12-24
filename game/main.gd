@@ -9,7 +9,6 @@ var mouse := MouseInput.new()
 var touch := TouchInput.new()
 var hud := Hud.new()
 var title_cam := Camera3D.new()
-var forest := AudioStreamPlayer.new()
 var cooking := false
 var _t := 0.0
 var _keep := []                 # where you stood, for coming back after a cut
@@ -48,14 +47,19 @@ func _ready() -> void:
 	Net.lost.connect(_lost)
 	Net.found_changed.connect(func() -> void: hud.kitchens(Net.found))
 	kitchen.cooks_changed.connect(_company)
-	if ResourceLoader.exists("res://assets/sound/forest.wav"):
-		forest.stream = load("res://assets/sound/forest.wav")
-		forest.volume_db = -13
-		forest.finished.connect(forest.play)
-		add_child(forest)
-		forest.play()
 	hud.mode_text("Drawing: %s" % _mode_name())
 	to_front()
+	var words := OS.get_cmdline_user_args()
+	if words.size() == 2 and words[0] == "practice":
+		start()
+		var p := Practice.new()
+		p.kitchen = kitchen
+		p.left = float(words[1])
+		add_child(p)
+
+
+func _exit_tree() -> void:
+	Paint.forget()
 
 
 func to_front() -> void:
@@ -95,7 +99,6 @@ func _joined(whole: Dictionary) -> void:
 		var c := kitchen.my_cook()
 		c.place = _keep[0]
 		c.yaw = _keep[1]
-		c.leaning = _keep[2]
 		_keep = []
 
 
@@ -103,13 +106,14 @@ func _sit_down() -> void:
 	cooking = true
 	mouse.flat = kitchen.flat
 	touch.flat = kitchen.flat
-	mouse.point = view.size * Vector2(0.52, 0.62)
 	hud.cooking(true)
 	_company()
 	_capture()
 
 
 func _capture() -> void:
+	if hud.pause.visible:
+		mouse.forget()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if cooking and not hud.pause.visible and not hud.touch else Input.MOUSE_MODE_VISIBLE
 
 
@@ -128,7 +132,7 @@ func _failed(why: String) -> void:
 func _lost() -> void:
 	var c := kitchen.my_cook()
 	if c:
-		_keep = [c.place, c.yaw, c.leaning]
+		_keep = [c.place, c.yaw]
 	hud.toast("Connection lost. Coming back ...", 30.0)
 
 
@@ -142,11 +146,6 @@ func _company() -> void:
 
 func _button(b: String) -> void:
 	match b:
-		"swap":
-			kitchen.flat.swap()
-			hud.did("swap")
-		"stand":
-			kitchen.toggle_lean(kitchen.my_cook())
 		"menu":
 			hud.show_pause(not hud.pause.visible)
 
@@ -176,6 +175,7 @@ func _notification(what: int) -> void:
 				get_tree().quit()
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
 			touch.forget()
+			mouse.forget()
 
 
 func _process(dt: float) -> void:
@@ -191,30 +191,18 @@ func _process(dt: float) -> void:
 		hud.speed("%d fps" % Engine.get_frames_per_second())
 
 
+## no words: a small picture of the movement, until you have done it once
 func _hints() -> void:
 	var f := kitchen.flat
 	if f == null or hud.pause.visible or _check:
-		hud.hint("", "", "")
+		hud.aim("", false)
 		return
-	var c := kitchen.my_cook()
-	if f.state == FlatHands.HOLDING:
-		hud.did("take")
-		if f.tilting and f.tilt.length() > 0.6:
-			hud.did("tilt")
-	if f.state == FlatHands.PRESSING and f._press_food is Dough:
-		hud.did("press")
-	if not c.leaning:
-		hud.hint("lean", "Walk with WASD. Space to lean in.", "Left thumb walks. Tap to lean in.")
-	elif not hud._done.has("take"):
-		hud.hint("take", "Hold the left button to take something.", "Touch something and keep your finger down.")
-	elif f.state == FlatHands.HOLDING and not hud._done.has("tilt"):
-		hud.hint("tilt", "Hold the right button and move to tilt.", "Slide a second finger to tilt.")
-	elif f.state == FlatHands.HOLDING and not hud._done.has("swap") and hud._done.has("tilt"):
-		hud.hint("swap", "Q uses your other hand. This one keeps its hold.", "The hands button uses your other hand.")
-	elif f.state == FlatHands.FREE and not hud._done.has("press") and hud._done.has("tilt"):
-		hud.hint("press", "Lean on the dough.", "Lean on the dough.")
-	else:
-		hud.hint("", "", "")
+	var what := ""
+	if f.working():
+		what = {FlatHands.POUR: "pour", FlatHands.STIR: "stir", FlatHands.KNEAD: "knead"}[f.state]
+	elif f.state == FlatHands.FREE or f.state == FlatHands.CARRY:
+		what = f.job
+	hud.aim(what, not f.done.has(what), f.working())
 
 
 # ------------------------------------------------------------ measuring

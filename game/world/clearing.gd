@@ -1,8 +1,8 @@
 class_name Clearing
 extends Node3D
-## The place: the cart in a forest clearing at dusk, its lanterns, and the solid parts you can put things on.
+## The place: the cart in a forest clearing at night, its lanterns, and the solid parts you can put things on.
 
-const DUSK := Color("d8b083")
+const DUSK := Color("0b0e12")
 var key := DirectionalLight3D.new()
 
 
@@ -16,20 +16,20 @@ func _light() -> void:
 	var we := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("33505f")
+	e.background_color = Color("05070a")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("8d9cc4")
-	e.ambient_light_energy = 0.55
+	e.ambient_light_color = Color("6d7fa8")
+	e.ambient_light_energy = 0.16
 	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	e.fog_enabled = true
 	e.fog_light_color = DUSK
-	e.fog_density = 0.012
+	e.fog_density = 0.075
 	e.fog_sky_affect = 0.0
 	we.environment = e
 	add_child(we)
 	# lantern light from above and a little to one side: the shadow under a hand tells you how high it is
-	key.light_color = Color("ffdcae")
-	key.light_energy = 0.72
+	key.light_color = Color("ffc48c")
+	key.light_energy = 0.27
 	key.shadow_enabled = true
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	key.directional_shadow_max_distance = 5.0
@@ -41,13 +41,13 @@ func _light() -> void:
 	key.look_at_from_position(Vector3(-0.42, 1.5, 0.30), Vector3.ZERO)
 	var back := DirectionalLight3D.new()                     # the last of the sun, low between the trees
 	back.light_color = Color("ff9a5c")
-	back.light_energy = 0.22
+	back.light_energy = 0.03
 	add_child(back)
 	back.look_at_from_position(Vector3(3.0, 1.0, 1.6), Vector3.ZERO)
 	for p in [Vector3(-0.78, 2.16, 0.63), Vector3(0.78, 2.16, -0.63)]:
 		var l := OmniLight3D.new()
 		l.light_color = Color("ffb566")
-		l.light_energy = 0.30
+		l.light_energy = 0.55
 		l.omni_range = 2.6
 		l.omni_attenuation = 1.3
 		l.position = p
@@ -113,7 +113,7 @@ func _forest() -> void:
 	skirt.position.y = -0.03
 	var gm := StandardMaterial3D.new()
 	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	gm.albedo_color = Color("66683f")
+	gm.albedo_color = Color("07090a")
 	skirt.material_override = gm
 	skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(skirt)
@@ -128,7 +128,9 @@ func _forest() -> void:
 		if absf(p.z + 3.4) < 1.0 and absf(p.x) > 4.0:       # leave the road open
 			p.z += 2.4
 		firs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.85, 1.35)), p))
-	_many(Paint.part("res://assets/forest/forest.glb", "Fir").mesh, Paint.mat("res://assets/forest/fir.png"), firs)
+	var fir := Paint.part("res://assets/forest/forest.glb", "Fir")
+	_many(fir.mesh, Paint.mat("res://assets/forest/fir.png"), firs)
+	fir.free()
 	var q := QuadMesh.new()
 	q.size = Vector2(0.55, 0.55)
 	q.center_offset = Vector3(0, 0.25, 0)

@@ -1,6 +1,6 @@
 class_name Hud
 extends Control
-## Everything on the glass: the start sign, short hints that leave once you have done the thing,
+## Everything on the glass: the start sign, the point you aim with,
 ## and the few buttons a phone needs. All words are drawn at full size.
 
 signal start
@@ -21,16 +21,17 @@ var _list: VBoxContainer
 var _note: Label
 var _number: Label
 var _type: LineEdit
-var _hint: Label
 var _toast: Label
 var _speed: Label
 var _buttons := {}
+const STICK := 74.0
 var _stick := Control.new()
-var _stick_from := Vector2.ZERO
 var _stick_to := Vector2.ZERO
+var _aim := Control.new()
+var _aim_what := ""
+var _aim_new := false
+var _aim_busy := false
 var _toast_t := 0.0
-var _done := {}
-var _hint_key := ""
 var _online: Label
 
 
@@ -46,12 +47,17 @@ func _ready() -> void:
 	_stick.mouse_filter = MOUSE_FILTER_IGNORE
 	_stick.visible = false
 	_stick.draw.connect(func() -> void:
-		_stick.draw_arc(_stick_from, 62, 0, TAU, 28, Color(INK, 0.75), 9.0)
-		_stick.draw_arc(_stick_from, 62, 0, TAU, 28, Color(CREAM, 0.8), 4.0)
-		_stick.draw_circle(_stick_from + _stick_to * 52.0, 25, INK)
-		_stick.draw_circle(_stick_from + _stick_to * 52.0, 21, CREAM))
+		var c := stick_at()
+		_stick.draw_arc(c, STICK, 0, TAU, 32, Color(INK, 0.55), 8.0)
+		_stick.draw_arc(c, STICK, 0, TAU, 32, Color(CREAM, 0.45), 3.0)
+		_stick.draw_circle(c + _stick_to * STICK * 0.8, 28, Color(INK, 0.8))
+		_stick.draw_circle(c + _stick_to * STICK * 0.8, 24, Color(CREAM, 0.75)))
+	_aim.set_anchors_preset(PRESET_FULL_RECT)
+	_aim.mouse_filter = MOUSE_FILTER_IGNORE
+	_aim.draw.connect(_draw_aim)
+	add_child(_aim)
 	add_child(_stick)
-	for b in [["swap", Vector2(1, 1), Vector2(-120, -120)], ["stand", Vector2(0, 1), Vector2(24, -120)], ["menu", Vector2(1, 0), Vector2(-100, 20)]]:
+	for b in [["menu", Vector2(1, 0), Vector2(-100, 20)]]:
 		var t := TextureRect.new()
 		t.texture = load("res://assets/ui/%s.png" % b[0])
 		t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -71,10 +77,6 @@ func _ready() -> void:
 		t.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(t)
 		_buttons[b[0]] = t
-	_hint = _label(30)
-	_hint.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM, PRESET_MODE_MINSIZE, 26)
-	_hint.grow_horizontal = GROW_DIRECTION_BOTH
-	add_child(_hint)
 	_toast = _label(30)
 	_toast.set_anchors_and_offsets_preset(PRESET_CENTER_TOP, PRESET_MODE_MINSIZE, 26)
 	_toast.grow_horizontal = GROW_DIRECTION_BOTH
@@ -200,6 +202,8 @@ func _make_front() -> void:
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.visible = false
 	v.add_child(_note)
+	if not OS.has_feature("mobile"):
+		v.add_child(_button("Quit", func() -> void: get_tree().quit()))
 	kitchens({})
 
 
@@ -247,7 +251,8 @@ func cooking(on: bool) -> void:
 	front.visible = not on
 	for b in _buttons:
 		_buttons[b].visible = on and touch
-	_hint.visible = on
+	_stick.visible = on and touch
+	_aim.visible = on
 	_online.visible = on
 	if not on:
 		pause.visible = false
@@ -287,27 +292,72 @@ func press(b: String) -> void:
 signal pressed_button(b: String)
 
 
-func stick(from: Vector2, to: Vector2, on := true) -> void:
-	_stick_from = from
+func stick_at() -> Vector2:
+	return Vector2(STICK + 52.0, size.y - STICK - 44.0)
+
+
+func stick(to: Vector2) -> void:
 	_stick_to = to
-	_stick.visible = on
 	_stick.queue_redraw()
 
 
-# ------------------------------------------------------------ hints and messages
+# ------------------------------------------------------------ the point you aim with, and the movement a job wants
 
-func hint(key: String, mouse_text: String, touch_text: String) -> void:
-	if _done.has(key):
-		key = ""
-	if key == _hint_key:
+func aim(what: String, fresh: bool, busy := false) -> void:
+	if what != _aim_what or fresh != _aim_new or busy != _aim_busy or (fresh and what in ["pour", "stir", "knead"]):
+		_aim_what = what
+		_aim_new = fresh
+		_aim_busy = busy
+		_aim.queue_redraw()
+
+
+func _draw_aim() -> void:
+	var c := size * 0.5
+	var dot := func(p: Vector2, r: float) -> void:
+		_aim.draw_rect(Rect2(p - Vector2(r + 2, r + 2), Vector2(r + 2, r + 2) * 2.0), Color(INK, 0.85))
+		_aim.draw_rect(Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), CREAM)
+	if not touch and not _aim_busy:
+		dot.call(c, 4.0 if _aim_what in ["", "offer", "put"] else 6.0)
+	if not (_aim_new and _aim_what in ["pour", "stir", "knead"]):
 		return
-	_hint_key = key
-	_hint.text = (touch_text if touch else mouse_text) if key != "" else ""
+	# a mouse with its left button down, or a fingertip, that moves the way you should
+	var t := fmod(Time.get_ticks_msec() / 1000.0, 1.6) / 1.6
+	var way := Vector2.ZERO
+	var at := Vector2(size.x * 0.5, size.y - 110.0)
+	match _aim_what:
+		"pour":
+			way = Vector2(0, lerpf(-44, 40, smoothstep(0.1, 0.8, t)))
+			_arrow(at + Vector2(62, -50), at + Vector2(62, 62))
+		"stir":
+			way = Vector2.from_angle(t * TAU) * 40.0
+			_aim.draw_arc(at, 40, 0, TAU, 40, Color(INK, 0.8), 12.0)
+			_aim.draw_arc(at, 40, 0, TAU, 40, Color(CREAM, 0.8), 5.0)
+		"knead":
+			way = Vector2(sin(t * TAU) * 46.0, 0)
+			_arrow(at + Vector2(80, 0), at + Vector2(130, 0))
+			_arrow(at + Vector2(-80, 0), at + Vector2(-130, 0))
+	var p := at + way
+	if touch:
+		_aim.draw_circle(p, 30, INK)
+		_aim.draw_circle(p, 25, CREAM)
+		return
+	var body := Rect2(p - Vector2(25, 35), Vector2(50, 70))
+	_aim.draw_rect(body.grow(5), INK)
+	_aim.draw_rect(body, CREAM)
+	_aim.draw_rect(Rect2(body.position, Vector2(23, 28)), Color("c4642d"))
+	_aim.draw_rect(Rect2(p + Vector2(-2, -35), Vector2(4, 28)), INK)
+	_aim.draw_rect(Rect2(p + Vector2(-25, -7), Vector2(50, 4)), INK)
 
 
-func did(key: String) -> void:
-	_done[key] = true
+func _arrow(a: Vector2, b: Vector2) -> void:
+	var d := (b - a).normalized()
+	var s := Vector2(-d.y, d.x)
+	for w in [[INK, 9.0, 4.0], [CREAM, 4.0, 0.0]]:
+		_aim.draw_line(a, b - d * 8.0, Color(w[0], 0.8), w[1])
+		_aim.draw_colored_polygon(PackedVector2Array([b + d * w[2] * 1.4, b - d * (14.0 + w[2]) + s * (9.0 + w[2]), b - d * (14.0 + w[2]) - s * (9.0 + w[2])]), Color(w[0], 0.8))
 
+
+# ------------------------------------------------------------ messages
 
 func toast(t: String, seconds := 3.5) -> void:
 	_toast.text = t

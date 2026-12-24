@@ -18,9 +18,10 @@ var items: Array[Item] = []
 var cooks := {}
 var flat: FlatHands
 var view: PixelView
-var pusher: AnimatableBody3D
 var _send := 0.0
 var _claimed := {}
+var _spoon := Vector3.INF                            # where the ladle was a moment ago
+var _swirl := 0.0
 var _still := {}                                     # things whose resting place has been told to everyone
 
 
@@ -42,40 +43,26 @@ func linked() -> bool:
 
 func _ready() -> void:
 	_lay_table()
-	pusher = AnimatableBody3D.new()
-	pusher.sync_to_physics = false
-	pusher.collision_layer = 0
-	pusher.collision_mask = 0
-	var b := BoxShape3D.new()
-	b.size = Vector3(0.088, 0.034, 0.13)
-	var c := CollisionShape3D.new()
-	c.shape = b
-	c.position = Vector3(0, 0, -0.03)
-	pusher.add_child(c)
-	add_child(pusher)
 	multiplayer.peer_disconnected.connect(_gone)
 
 
 func _lay_table() -> void:
 	var t := func(px: float, pz: float, turn := 0.0, py := 0.0) -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
-	var side := Basis(Vector3.UP, 2.1) * Basis(Vector3.BACK, PI / 2)
+	# only things you can already do something with: the rest of the kitchen comes with its own step
 	var plan := [
-		["board", t.call(-0.42, -0.36, 90)], ["dough", t.call(-0.38, -0.36, 0, 0.034)],
-		["knife", Transform3D(side, Vector3(-0.80, TOP + 0.014, -0.30))],
-		["bowl", t.call(-0.02, -0.02)], ["bowl", t.call(0.34, -0.42)],
-		["pot", t.call(0.44, 0.00, 0)], ["lid", t.call(0.86, -0.22)],
-		["ladle", Transform3D(Basis(Vector3.UP, PI * 0.86) * Basis(Vector3.RIGHT, 0.10), Vector3(0.40, TOP + 0.040, 0.05))],
-		["jug", t.call(-0.98, 0.02, 200)], ["mortar", t.call(-0.68, 0.10)],
-		["pestle", Transform3D(Basis(Vector3.UP, 0.5), Vector3(-0.60, TOP + 0.022, 0.26))],
-		["pan", t.call(0.42, 0.45, 60)], ["basket", t.call(-0.34, 0.42)], ["loaf_1", t.call(-0.42, 0.40, 20, 0.02)], ["loaf_2", t.call(-0.23, 0.44, 80, 0.02)],
-		["onion", t.call(0.02, -0.40, 40)], ["onion", t.call(0.10, -0.33, 160)], ["onion", t.call(0.02, 0.36, 90)],
-		["carrot", t.call(-0.06, -0.24, 70)], ["carrot", t.call(0.12, 0.46, -50)],
+		["board", t.call(-0.48, -0.40, 90)], ["dough", t.call(-0.46, -0.40, 0, 0.034)],
+		["pot", t.call(0.0, -0.22, 0)], ["lid", t.call(-0.30, 0.04)],
+		["ladle", Transform3D(Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.02, TOP + 0.028, -0.62))],
+		["bowl", t.call(0.33, -0.44)], ["bowl", t.call(0.56, -0.30)],
+		["basket", t.call(0.46, 0.12)], ["loaf_1", t.call(0.38, 0.10, 20, 0.02)], ["loaf_2", t.call(0.56, 0.14, 80, 0.02)],
+		["onion", t.call(0.17, -0.55, 40)], ["onion", t.call(0.24, -0.62, 160)], ["onion", t.call(0.02, 0.36, 90)],
+		["carrot", t.call(0.46, -0.58, 70)], ["carrot", t.call(0.12, 0.46, -50)],
 	]
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
-		plan.append(["walnut", t.call(0.34 + cos(a) * r, -0.42 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
+		plan.append(["walnut", t.call(0.33 + cos(a) * r, -0.44 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
 	for p in plan:
 		var it: Item = Dough.new() if p[0] == "dough" else Item.new()
 		it.setup(p[0], items.size(), p[1], self)
@@ -94,7 +81,6 @@ func add_cook(who: int, seat: int, title: String) -> Cook:
 		view.use_camera(c.camera)
 		flat = FlatHands.new()
 		flat.cook = c
-		flat.at = Vector2(view.view.size) * Vector2(0.52, 0.62)
 	cooks_changed.emit()
 	return c
 
@@ -114,21 +100,13 @@ func free_seat() -> int:
 	return -1
 
 
-func toggle_lean(c: Cook) -> void:
-	if c.leaning:
-		c.leaning = false
-	elif table_gap(c.place) < 0.75:
-		c.leaning = true
-		c.pitch = clampf(c.pitch, -0.95, -0.6)
-
-
 ## how far a pair of feet is from the table's edge
 func table_gap(p: Vector2) -> float:
 	return (p.abs() - TABLE).max(Vector2.ZERO).length()
 
 
 func room_for(_from: Vector2, to: Vector2) -> Vector2:
-	var half := TABLE + Vector2(0.38, 0.38)
+	var half := TABLE + Vector2(0.30, 0.30)
 	var q := to
 	if absf(q.x) < half.x and absf(q.y) < half.y:      # keep out of the cart, slide along it
 		if half.x - absf(q.x) < half.y - absf(q.y):
@@ -138,18 +116,17 @@ func room_for(_from: Vector2, to: Vector2) -> Vector2:
 	return q.limit_length(6.0)
 
 
-## what lies in a carried vessel, or on a carried board
-## now: ask the physics itself. In the middle of a step some things have moved on and others have not yet
-func riders(it: Item, now := false) -> Array[Item]:
+## what lies in a vessel, or on a board
+func riders(it: Item) -> Array[Item]:
 	var out: Array[Item] = []
 	var first: Dictionary = it.card.solid[0]
 	if not first.has("wall") and not it.card.has("tray"):
 		return out
-	var inv := (it.exact() if now else it.global_transform).affine_inverse()
+	var inv := it.global_transform.affine_inverse()
 	for o in items:
-		if o == it or o.holders:
+		if o == it or o.holders or (o.inside and o.inside != it):
 			continue
-		var p := inv * ((o.exact().origin if now else o.global_position) + Vector3.UP * 0.01)
+		var p := inv * (o.global_position + o.global_basis.y * 0.01)
 		if first.has("wall"):
 			var w: Array = first.wall[-1]
 			if Vector2(p.x, p.z).length() < float(w[0]) and p.y > -0.01 and p.y < float(w[1]) + 0.05:
@@ -183,23 +160,23 @@ func _process(dt: float) -> void:
 	if flat and my_cook():
 		flat.view_size = view.view.size
 		flat.frame(dt)
+	for it in items:
+		if it.holders and it.mine():
+			it.follow(dt)
 	for c in cooks.values():
 		c.after(dt)
 
 
 func _physics_process(dt: float) -> void:
 	var c := my_cook()
-	if c and flat:
-		var h := flat.hand()
-		var pressing := flat.state == FlatHands.PRESSING
-		pusher.collision_layer = 4 if pressing and not (flat._press_food is Dough) else 0
-		pusher.global_transform = Transform3D(h.aim.basis.orthonormalized(), h.aim.origin)
-		if pusher.collision_layer:
-			_claim_near(h.aim.origin)
-		for it in items:
-			if it is Dough and pressing and it.holders.is_empty() and it.global_position.distance_to(h.aim.origin) < 0.30:
-				if Engine.get_physics_frames() % 2 == 0:
-					it.feel(h.press_points())
+	if c:
+		for h in c.hands:
+			if h.held and h.held.kind == "ladle":
+				_stir(h.held, dt)
+			elif h.held == null and h.mood == "press" and h.push > 0.05 and Engine.get_physics_frames() % 2 == 0:
+				for it in items:
+					if it is Dough and it.holders.is_empty() and it.inside == null and it.global_position.distance_to(h.aim.origin) < 0.30:
+						it.feel(h.press_points())
 	_send += dt
 	if _send >= SEND:
 		_send = 0.0
@@ -208,25 +185,39 @@ func _physics_process(dt: float) -> void:
 			_tell_items()
 
 
-## what lies in a bowl goes along with it, as long as the bowl is held level
-func carry_along(it: Item, st: PhysicsDirectBodyState3D, dv: Vector3, dw: Vector3) -> void:
-	var level := smoothstep(0.80, 0.95, st.transform.basis.y.y)
-	if level > 0.0:
-		for o in riders(it, true):
-			if o.mine():
-				var arm := o.exact().origin - st.transform.origin
-				var own := o.linear_velocity - (st.linear_velocity - dv) - (st.angular_velocity - dw).cross(arm)   # how it moves inside
-				own = own * 0.90
-				own.y = minf(own.y, 0.15)
-				o.linear_velocity = o.linear_velocity.lerp(st.linear_velocity + st.angular_velocity.cross(arm) + own, level)
-				o.angular_velocity *= 0.9
-				o.ride()
+## a ladle going round takes everything in the pot along with it
+func _stir(ladle: Item, dt: float) -> void:
+	var p := ladle.global_position
+	var v := vessel_at(p, ladle)
+	if v == null or p.y > rim_of(v):
+		_spoon = Vector3.INF
+		_swirl = 0.0
+		return
+	var vel := (p - _spoon) / dt if _spoon != Vector3.INF else Vector3.ZERO
+	_spoon = p
+	var r := p - v.global_position
+	var spin := (vel.x * r.z - vel.z * r.x) / maxf(r.x * r.x + r.z * r.z, 0.0025)
+	_swirl = lerpf(_swirl, clampf(spin, -10.0, 10.0), 0.16)
+	for o in riders(v):
+		if o.kind == "lid":
+			continue
+		if not o.mine():
+			claim(o)
+			continue
+		if absf(_swirl) < 0.4 and vel.length() < 0.05:
+			continue
+		var q := o.global_position - v.global_position
+		var want := Vector3(q.z, 0, -q.x) * _swirl * 0.9
+		var near := 1.0 - smoothstep(0.03, 0.07, Vector2(o.global_position.x - p.x, o.global_position.z - p.z).length())
+		want = want.lerp(vel * 0.9, near * 0.6)
+		o.sleeping = false
+		o.linear_velocity = Vector3(lerpf(o.linear_velocity.x, want.x, 0.35), o.linear_velocity.y, lerpf(o.linear_velocity.z, want.z, 0.35))
 
 
-func _claim_near(p: Vector3) -> void:
-	for it in items:
-		if not it.mine() and it.holders.is_empty() and it.global_position.distance_to(p) < 0.24:
-			claim(it)
+func fell_out(it: Item) -> void:
+	Sfx.buzz(10)
+	it.quiet = 0.0
+	_still[it.id] = false
 
 
 # ---------------------------------------------------------------- holding
@@ -245,14 +236,12 @@ func release(h: Hand) -> void:
 	var it := h.held
 	if it == null:
 		return
-	var vel := it.linear_velocity
 	_unhold(me(), h.number)
 	Sfx.buzz(8)
 	if host():
 		_say_unhold.rpc(me(), h.number, it.boss)
 	elif linked():
 		_ask_unhold.rpc_id(1, h.number)
-	it.linear_velocity = vel.limit_length(4.5) if it.mine() else it.linear_velocity
 
 
 func _hold(who: int, n: int, id: int, g: Transform3D) -> void:
@@ -263,11 +252,19 @@ func _hold(who: int, n: int, id: int, g: Transform3D) -> void:
 	if h.held:
 		_unhold(who, n)
 	var it := items[id]
+	for o in it.holders.duplicate():                         # taken out of a friend's hand: that is how things are passed on
+		if o.cook != c:
+			_unhold(o.cook.peer, o.number)
+	if it.inside:                                            # taken out of what a friend is carrying
+		it.inside.cargo.erase(it)
+		it.inside = null
 	if it.holders.is_empty():
+		var full := riders(it)
 		it.set_boss(who)
 		if who == me():
-			for o in riders(it):
+			for o in full:
 				claim(o)
+			it.fill(full)
 	it.holders.append(h)
 	it.hold_changed()
 	h.hold(it, g)
@@ -327,7 +324,7 @@ func _say_unhold(who: int, n: int, boss: int) -> void:
 # ---------------------------------------------------------------- pushing
 
 func claim(it: Item) -> void:
-	if it.mine() or it.holders or Time.get_ticks_msec() - int(_claimed.get(it.id, -999)) < 250:
+	if it.mine() or it.holders or it.inside or Time.get_ticks_msec() - int(_claimed.get(it.id, -999)) < 250:
 		return
 	_claimed[it.id] = Time.get_ticks_msec()
 	it.set_boss(me())
@@ -360,30 +357,29 @@ func _tell_hands() -> void:
 	if c == null:
 		return
 	var b := StreamPeerBuffer.new()
-	for f in [c.place.x, c.place.y, c.yaw, c.pitch]:
+	for f in [c.head.x, c.head.y, c.head.z, c.yaw, c.pitch]:
 		b.put_half(f)
-	b.put_u8(1 if c.leaning else 0)
 	for h in c.hands:
 		_put_place(b, h.aim)
 		b.put_u8(int(clampf(h.squeeze, 0, 1) * 15) | int(clampf(h.push, 0, 1) * 15) << 4)
-		b.put_u8(["rest", "press", "reach", "fist"].find(h.mood))
+		b.put_u8(Hand.MOODS.find(h.mood))
 	_hear_hands.rpc(b.data_array)
 
 
 @rpc("any_peer", "unreliable_ordered", "call_remote", 1)
 func _hear_hands(data: PackedByteArray) -> void:
 	var c: Cook = cooks.get(multiplayer.get_remote_sender_id())
-	if c == null or data.size() != 9 + 2 * 22:
+	if c == null or data.size() != 10 + 2 * 22:
 		return
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
-	var n := {place = Vector2(b.get_half(), b.get_half()), yaw = b.get_half(), pitch = b.get_half(), leaning = b.get_u8() == 1, aim = [], squeeze = [], push = [], mood = []}
+	var n := {head = Vector3(b.get_half(), b.get_half(), b.get_half()), yaw = b.get_half(), pitch = b.get_half(), aim = [], squeeze = [], push = [], mood = []}
 	for k in 2:
 		n.aim.append(_get_place(b))
 		var s := b.get_u8()
 		n.squeeze.append((s & 15) / 15.0)
 		n.push.append((s >> 4) / 15.0)
-		n.mood.append(clampi(b.get_u8(), 0, 3))
+		n.mood.append(clampi(b.get_u8(), 0, Hand.MOODS.size() - 1))
 	c.news = n
 	c.news_age = 0.0
 
@@ -409,7 +405,7 @@ func _tell_items() -> void:
 	for it in items:
 		if not it.mine():
 			continue
-		if it.quiet > 0.4 and it.holders.is_empty():
+		if it.quiet > 0.4:
 			if not _still[it.id]:                          # say once, for sure, where it came to rest
 				_still[it.id] = true
 				_put_item(rest, it)
@@ -460,7 +456,7 @@ func tidy() -> void:
 			_ask_tidy.rpc_id(1)
 		return
 	for it in items:
-		if it.holders.is_empty():
+		if it.holders.is_empty() and it.inside == null:
 			it.set_boss(1)
 			_say_boss.rpc(it.id, 1)
 			if it is Dough:
@@ -567,6 +563,7 @@ func become(w: Dictionary) -> void:
 		for h in it.holders.duplicate():
 			h.let_go()
 		it.holders.clear()
+		it.empty_out()
 		it.hold_changed()
 		it.set_boss(w.items[i][1])
 		it.global_transform = w.items[i][0]

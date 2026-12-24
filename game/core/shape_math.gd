@@ -127,3 +127,21 @@ static func _put(body: CollisionObject3D, shape: Shape3D, at: Transform3D) -> vo
 	c.shape = shape
 	c.transform = at
 	body.add_child(c)
+
+
+## how far a body reaches in one direction when it is turned and placed like this
+static func reach(shape: Shape3D, t: Transform3D, dir: Vector3) -> float:
+	var at := t.origin.dot(dir)
+	var y := absf(t.basis.y.dot(dir))
+	if shape is SphereShape3D:
+		return at + shape.radius
+	if shape is CapsuleShape3D:
+		return at + y * (shape.height * 0.5 - shape.radius) + shape.radius
+	if shape is CylinderShape3D:
+		return at + y * shape.height * 0.5 + sqrt(maxf(0.0, 1.0 - y * y)) * shape.radius
+	if shape is BoxShape3D:
+		return at + (absf(t.basis.x.dot(dir)) * shape.size.x + y * shape.size.y + absf(t.basis.z.dot(dir)) * shape.size.z) * 0.5
+	var far := -INF
+	for p: Vector3 in (shape as ConvexPolygonShape3D).points:
+		far = maxf(far, (t * p).dot(dir))
+	return far
