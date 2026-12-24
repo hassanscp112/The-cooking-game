@@ -11,7 +11,6 @@ extends RefCounted
 
 const REACH := 1.62              # metres from your eyes: across the cart to where the travelers take their bowls
 const SEE := 0b1011              # table, loose things, things in hands
-const TABLE_Y := Kitchen.TOP
 const TOSS := 14.0               # so far you can aim a throw
 const ARM := 1.75                # so near a friend can be shoved, or handed something
 const CATCH := 0.62              # so near a thing has to fly past an empty hand
@@ -77,6 +76,7 @@ var _threw: Item                 # and what you threw last
 var _threw_t := 0.0
 var _lift := Vector2.ZERO        # how high it is held over what stands below, and how fast that changes
 var _over_table := Vector2.ZERO  # 1 above the table, 0 beside it, the same way
+var _top := Vector2(Kitchen.TOP, 0.0)       # how high that table is
 var _vessel: Item                # what you pour into or stir in
 var _tip := 0.0                  # radians
 var _shown_tip := 0.0
@@ -308,7 +308,7 @@ func _keep_looking() -> void:
 	if by.length() < 0.00001 or g.y > -0.15:
 		return
 	var low: bool = not _hit.is_empty() and _hit.position.y < 0.5         # on your way down to the ground
-	var far: float = ((_hit.position.y if low else Kitchen.TOP) - (c.head.y - by.y)) / g.y
+	var far: float = ((_hit.position.y if low else c.kitchen.top_at(c.place)) - (c.head.y - by.y)) / g.y
 	if far > 0.0 and far < 2.5:
 		var d := g * far - by
 		c.yaw = atan2(-d.x, -d.z)
@@ -433,14 +433,14 @@ func _see() -> void:
 			_spot = v.global_position
 			return
 	job = "put"
-	if it == null and p.y < TABLE_Y - 0.1:                   # the side of the cart or the ground: the nearest edge of the table
-		var t := Kitchen.TABLE
-		var q := Vector2(clampf(p.x, -t.x, t.x), clampf(p.z, -t.y, t.y))
+	var t := cook.kitchen.table_at(Vector2(p.x, p.z))
+	if it == null and p.y < t.top - 0.1:                     # the side of the cart or the ground: the nearest edge of the table
+		var q := t.nearest(Vector2(p.x, p.z))
 		if q.distance_to(Vector2(p.x, p.z)) > 0.35:
 			_spot = Vector3.INF
 			_see_far(held)
 			return
-		_spot = Vector3(q.x, TABLE_Y, q.y)
+		_spot = Vector3(q.x, t.top, q.y)
 
 
 ## out of reach: it flies there, if it is something one throws. What is full or runs out stays in the hand
@@ -743,10 +743,13 @@ func _in_hand(dt: float) -> Transform3D:
 	var p := cook.head + v * spot
 	var b := _turned(p, false)
 	var above := 1.0 - smoothstep(it.wide(), it.wide() + 0.22 + cook.stride.v.length() * 0.12, cook.kitchen.table_gap(Vector2(p.x, p.z)))
-	var under := _under(p, it)
-	if _t <= dt:                                             # just taken: no waiting for these two
+	var top := cook.kitchen.top_at(Vector2(p.x, p.z))
+	var under := _under(p, it, top)
+	if _t <= dt:                                             # just taken: no waiting for these
 		_over_table = Vector2(above, 0.0)
 		_lift = Vector2(under, 0.0)
+		_top = Vector2(top, 0.0)
+	_top = Glide.ease_to(_top.x, _top.y, top, 0.25, dt)
 	_over_table = Glide.ease_to(_over_table.x, _over_table.y, above, 0.25, dt)
 	_lift = Glide.ease_to(_lift.x, _lift.y, under, 0.30, dt)
 	for o in cook.kitchen.items:                              # nor in the side of the big pot
@@ -755,11 +758,11 @@ func _in_hand(dt: float) -> Transform3D:
 			var by := 1.0 - smoothstep(0.02, 0.24, Vector2(q.x, q.z).length() - o.round_part() - it.round_part())
 			p.y = lerpf(p.y, maxf(p.y, cook.kitchen.rim_of(o) + 0.065 + (b * _middle(it)).y), by)
 	# above the table, not in it
-	p.y = lerpf(p.y, maxf(p.y, TABLE_Y + 0.03 + _lift.x + (_middle(it).y if it.card.has("two") else 0.06)), clampf(_over_table.x, 0.0, 1.0))
+	p.y = lerpf(p.y, maxf(p.y, _top.x + 0.03 + _lift.x + (_middle(it).y if it.card.has("two") else 0.06)), clampf(_over_table.x, 0.0, 1.0))
 	if it.kind == "ladle":                                    # its bowl is a long way from the hand, and lower
 		var bowl := p - b * _middle(it)
 		var over_it := 1.0 - smoothstep(0.06, 0.26, cook.kitchen.table_gap(Vector2(bowl.x, bowl.z)))
-		p.y += maxf(0.0, TABLE_Y + 0.03 + it.deep() + _under(bowl, it) - bowl.y) * over_it
+		p.y += maxf(0.0, _top.x + 0.03 + it.deep() + _under(bowl, it, top) - bowl.y) * over_it
 	if it.kind == "knife":                                    # nor its point in the rim of a pot, or the hand in its handle
 		var ends := it.skin.mesh.get_aabb()
 		var tip := p + b * (Vector3(0, ends.position.y, ends.position.z) - _middle(it))
@@ -775,14 +778,14 @@ func _in_hand(dt: float) -> Transform3D:
 
 
 ## how high the things stand that it is held over
-func _under(p: Vector3, it: Item) -> float:
+func _under(p: Vector3, it: Item, top: float) -> float:
 	var high := 0.0
 	for o in cook.kitchen.items:
 		if o != it and o.holders.is_empty() and o.inside == null and o.skin.mesh:
 			var d := Vector2(o.global_position.x - p.x, o.global_position.z - p.z).length()
 			var r := minf(it.wide(), 0.2) + minf(o.wide(), 0.2)
 			if d < r + 0.12:
-				high = maxf(high, (o.global_position.y - TABLE_Y + minf(0.12, o.skin.mesh.get_aabb().end.y)) * (1.0 - smoothstep(r, r + 0.12, d)))
+				high = maxf(high, (o.global_position.y - top + minf(0.12, o.skin.mesh.get_aabb().end.y)) * (1.0 - smoothstep(r, r + 0.12, d)))
 	return clampf(high, 0.0, 0.17)
 
 
@@ -997,7 +1000,9 @@ func _find_place() -> void:
 		_foot = {of = it, shapes = _outline(it)}
 	var own := _own()
 	var want := cook.kitchen.seat_for(it, _spot)
-	var t := Kitchen.TABLE - Vector2(0.01, 0.01)
+	var on := cook.kitchen.table_at(Vector2(want.x, want.z))
+	var t := on.half - Vector2(0.01, 0.01)
+	var way := Basis(Vector3.UP, on.turn)                     # its sides
 	var space := _space()
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.collision_mask = 1 | Item.LAYER
@@ -1007,8 +1012,8 @@ func _find_place() -> void:
 	var ways := []                                            # how it may lie: a long ladle finds room sooner if it may turn
 	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" else [0.0]):
 		var b := Basis(Vector3.UP, turn) * _turned(_spot, true)
-		ways.append([b, -_reaches(b, Vector3.DOWN), Vector2(-t.x + _reaches(b, Vector3.LEFT), -t.y + _reaches(b, Vector3.FORWARD)),      # all of it on the table
-			Vector2(t.x - _reaches(b, Vector3.RIGHT), t.y - _reaches(b, Vector3.BACK))])
+		ways.append([b, -_reaches(b, Vector3.DOWN), Vector2(-t.x + _reaches(b, -way.x), -t.y + _reaches(b, -way.z)),      # all of it on the table
+			Vector2(t.x - _reaches(b, way.x), t.y - _reaches(b, way.z))])
 	for k in 150:
 		var a := k * 2.39996
 		var r := 0.042 * sqrt(k)
@@ -1016,20 +1021,23 @@ func _find_place() -> void:
 			var b: Basis = w[0]
 			var from: Vector2 = w[2]
 			var to: Vector2 = w[3]
-			var aim := Vector2(want.x, want.z).clamp(from, to)
-			var p := Vector3(aim.x + cos(a) * r, 0, aim.y + sin(a) * r)
-			if p.x < from.x or p.x > to.x or p.z < from.y or p.z > to.y or not _near(p):
+			var s := on.mine(Vector2(want.x, want.z)).clamp(from, to) + Vector2(cos(a), sin(a)) * r
+			if s.x < from.x or s.x > to.x or s.y < from.y or s.y > to.y:
 				continue
-			var ray := PhysicsRayQueryParameters3D.create(Vector3(p.x, TABLE_Y + 0.32, p.z), Vector3(p.x, TABLE_Y - 0.05, p.z), 1 | Item.LAYER, own)
-			var on := space.intersect_ray(ray)
-			if on.is_empty() or (on.collider is Item and not on.collider.card.has("tray")):
+			var place := on.out(s)
+			var p := Vector3(place.x, 0, place.y)
+			if not _near(p):
 				continue
-			var y: float = on.position.y
+			var ray := PhysicsRayQueryParameters3D.create(Vector3(p.x, on.top + 0.32, p.z), Vector3(p.x, on.top - 0.05, p.z), 1 | Item.LAYER, own)
+			var there := space.intersect_ray(ray)
+			if there.is_empty() or (there.collider is Item and not there.collider.card.has("tray")):
+				continue
+			var y: float = there.position.y
 			p.y = y + 0.33
 			var low := 1.0
-			for s: Array in _foot.shapes:
-				q.shape = s[0]
-				q.transform = Transform3D(b, p) * (s[1] as Transform3D)
+			for f: Array in _foot.shapes:
+				q.shape = f[0]
+				q.transform = Transform3D(b, p) * (f[1] as Transform3D)
 				low = minf(low, space.cast_motion(q)[0])
 			var rest := p.y - 0.40 * low
 			if low < 1.0 and rest + float(w[1]) < y + 0.012:
