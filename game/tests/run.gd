@@ -424,6 +424,7 @@ func _kneading() -> void:
 	check("the dough stays on its board", d.global_position.distance_to(d.home.origin) < 0.02)
 	await pick(d, Vector3(0, 0.02, 0))
 	await put(0.1, -0.6)
+	await wait(0.4)                                         # the ladle lies there in these checks, so the dough goes further, beside it
 	check("a click picks the dough up and puts it down", held() == null and d.global_position.y < 1.05 and d.global_position.distance_to(d.home.origin) > 0.2, [d.global_position, k.flat.job, k.flat.state, k.flat._place_ok, d.radius, k.flat._spot])
 
 

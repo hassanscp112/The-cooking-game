@@ -788,7 +788,6 @@ func _find_place() -> void:
 		return
 	_place_for = _spot
 	var it := hand().held
-	var b := _turned(_spot, true)
 	if _foot.get("of") != it:
 		_foot = {of = it, shapes = _outline(it)}
 	var own := _own()
@@ -799,32 +798,38 @@ func _find_place() -> void:
 	q.exclude = own
 	q.motion = Vector3.DOWN * 0.40
 	_place_ok = false
-	var under := -_reaches(b, Vector3.DOWN)
-	var from := Vector2(-t.x + _reaches(b, Vector3.LEFT), -t.y + _reaches(b, Vector3.FORWARD))      # all of it on the table
-	var to := Vector2(t.x - _reaches(b, Vector3.RIGHT), t.y - _reaches(b, Vector3.BACK))
-	var aim := Vector2(_spot.x, _spot.z).clamp(from, to)
+	var ways := []                                            # how it may lie: a long ladle finds room sooner if it may turn
+	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" else [0.0]):
+		var b := Basis(Vector3.UP, turn) * _turned(_spot, true)
+		ways.append([b, -_reaches(b, Vector3.DOWN), Vector2(-t.x + _reaches(b, Vector3.LEFT), -t.y + _reaches(b, Vector3.FORWARD)),      # all of it on the table
+			Vector2(t.x - _reaches(b, Vector3.RIGHT), t.y - _reaches(b, Vector3.BACK))])
 	for k in 150:
 		var a := k * 2.39996
 		var r := 0.042 * sqrt(k)
-		var p := Vector3(aim.x + cos(a) * r, 0, aim.y + sin(a) * r)
-		if p.x < from.x or p.x > to.x or p.z < from.y or p.z > to.y or not _near(p):
-			continue
-		var ray := PhysicsRayQueryParameters3D.create(Vector3(p.x, TABLE_Y + 0.32, p.z), Vector3(p.x, TABLE_Y - 0.05, p.z), 1 | Item.LAYER, own)
-		var on := space.intersect_ray(ray)
-		if on.is_empty() or (on.collider is Item and not on.collider.card.has("tray")):
-			continue
-		var y: float = on.position.y
-		p.y = y + 0.33
-		var low := 1.0
-		for s: Array in _foot.shapes:
-			q.shape = s[0]
-			q.transform = Transform3D(b, p) * (s[1] as Transform3D)
-			low = minf(low, space.cast_motion(q)[0])
-		var rest := p.y - 0.40 * low
-		if low < 1.0 and rest + under < y + 0.012:
-			_place = Transform3D(b, Vector3(p.x, rest + 0.002, p.z))
-			_place_ok = true
-			return
+		for w: Array in ways:
+			var b: Basis = w[0]
+			var from: Vector2 = w[2]
+			var to: Vector2 = w[3]
+			var aim := Vector2(_spot.x, _spot.z).clamp(from, to)
+			var p := Vector3(aim.x + cos(a) * r, 0, aim.y + sin(a) * r)
+			if p.x < from.x or p.x > to.x or p.z < from.y or p.z > to.y or not _near(p):
+				continue
+			var ray := PhysicsRayQueryParameters3D.create(Vector3(p.x, TABLE_Y + 0.32, p.z), Vector3(p.x, TABLE_Y - 0.05, p.z), 1 | Item.LAYER, own)
+			var on := space.intersect_ray(ray)
+			if on.is_empty() or (on.collider is Item and not on.collider.card.has("tray")):
+				continue
+			var y: float = on.position.y
+			p.y = y + 0.33
+			var low := 1.0
+			for s: Array in _foot.shapes:
+				q.shape = s[0]
+				q.transform = Transform3D(b, p) * (s[1] as Transform3D)
+				low = minf(low, space.cast_motion(q)[0])
+			var rest := p.y - 0.40 * low
+			if low < 1.0 and rest + float(w[1]) < y + 0.012:
+				_place = Transform3D(b, Vector3(p.x, rest + 0.002, p.z))
+				_place_ok = true
+				return
 
 
 ## how far it reaches from its zero point when turned like this

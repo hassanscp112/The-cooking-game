@@ -69,6 +69,7 @@ func _ready() -> void:
 		if it.kind == "ladle":
 			it.skin.material_override = spoon
 			it.skin.layers = 2
+			it.set_meta("on_table", it.home)                 # its place on the cart, for the tests
 			it.home = pot.global_transform * pot.leaning(it, Vector3(-1, 0, -0.8).normalized())
 			it.global_transform = it.home
 
@@ -101,7 +102,7 @@ func _solid() -> void:
 
 
 func _process(_dt: float) -> void:
-	_shine.light_energy = (_fire.light_energy if _fire else 2.0) * 0.55
+	_shine.light_energy = (_fire.light_energy if _fire else 2.0) * 0.8
 
 
 ## how hot it is under a vessel, 0 to 1

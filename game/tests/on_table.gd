@@ -8,6 +8,6 @@ static func ladle(k: Kitchen) -> void:
 			if it.inside:
 				it.inside.cargo.erase(it)
 				it.inside = null
-			it.home = Transform3D(Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(it.card.lay * PI / 180.0), Vector3(0.02, Kitchen.TOP + 0.054, -0.62))
+			it.home = it.get_meta("on_table", it.home)
 			it.settle()
 			k.go_home(it)
