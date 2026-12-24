@@ -8,6 +8,8 @@ from mathutils import Vector
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 light='light' in sys.argv
+for r in ('straw','wood','cloth'):
+    if r in sys.argv: base.C['roof']=r
 S.reset()
 if light:
     import phone_mesh; parts,wheels,kp,slots=phone_mesh.build()

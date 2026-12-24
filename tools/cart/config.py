@@ -17,6 +17,7 @@ C = dict(
     post_x=1.52, post_y=0.63, post_w=0.118, post_top=2.40,
     roof_x=2.15, roof_y=1.18, eave_z=2.31, ridge_x=0.95, ridge_z=3.02,
     roof_dip=0.055, roof_sag=0.026,
+    roof='straw',                       # what lies on the roof frame: 'straw', 'wood' or 'cloth' (roofs.py; the cloth is in base.py)
     valance=0.25, scallop=0.30,
     seed=7,
 )
