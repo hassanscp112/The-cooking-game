@@ -29,6 +29,13 @@ func _ready() -> void:
 	mat.metallic_specular = 0.1
 	_dress(m, mat)
 	var views := a.slice(3)
+	if views[0].begins_with("apart"):                                  # apart 0.6: all parts in a row
+		var gap := float(views[0].split(" ")[1])
+		views = views.slice(1)
+		var i := 0
+		for c in m.get_children():
+			c.position.x += gap * i
+			i += 1
 	var tile := Vector2i(900, 700)
 	var cols := mini(views.size(), 2)
 	var sheet := Image.create(tile.x * cols, tile.y * ceili(views.size() / float(cols)), false, Image.FORMAT_RGB8)

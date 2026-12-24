@@ -112,9 +112,12 @@ class Figure(Glb):
 
 def four(w):
     """the four strongest bones for every point, from a full table"""
+    if w.shape[1] < 4:
+        w = np.pad(w, ((0, 0), (0, 4 - w.shape[1])))
     k = np.argsort(-w, 1)[:, :4]
     ww = np.take_along_axis(w, k, 1)
     ww[ww < .03] = 0
+    k = np.where(ww > 0, k, 0)
     return k, ww / np.maximum(ww.sum(1, keepdims=True), 1e-9)
 
 
