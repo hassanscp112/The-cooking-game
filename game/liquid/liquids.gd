@@ -79,7 +79,7 @@ func _ready() -> void:
 
 ## it waits beside the place where you dip it
 func _bucket_place() -> Transform3D:
-	var p := Vector2(1.45, -2.75)
+	var p := Vector2(1.45, -2.85)
 	return Transform3D(Basis(Vector3.UP, 0.5), Vector3(p.x, Clearing.high(p) + 0.004, p.y))
 
 
@@ -584,8 +584,10 @@ func under(p: Vector3, but: Item) -> Dictionary:
 
 func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 	var u := under(at, from)
-	var c: Color = brews[from.id].colour() if brews[from.id].amount() > 0.1 else _last_colour.get(from.id, Color.BLACK)
-	_last_colour[from.id] = c
+	if brews[from.id].amount() > 0.1:
+		_last_colour[from.id] = brews[from.id].colour()
+		_last_tint[from.id] = brews[from.id].tint()
+	var c: Color = _last_colour.get(from.id, WATER)
 	var strong := clampf(ml / Stream.BEAT / 200.0, 0.1, 1.6)
 	if u.has("pool"):
 		if _ringed > 0.10:
@@ -618,13 +620,19 @@ func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 	if f:
 		var side := Vector2(speed.x, speed.z) / top.wide
 		var q := p + Vector2(_rng.randfn(0, 1), _rng.randfn(0, 1)) * size * 0.8
-		f.drop(q, size * _rng.randf_range(1.2, 2.4) * (0.7 + 0.5 * strong), c, 0.85)
+		var dye := c
+		var b: Brew = brews[u.item.id]
+		var weak := clampf(1.0 - float(_last_tint.get(from.id, 1.0)) / maxf(b.tint(), 0.1), 0.0, 1.0)
+		if weak > 0.0:                                       # water in soup: only a paler, clearer patch
+			dye = c.lerp(b.colour().lightened(0.16), weak)
+		f.drop(q, size * _rng.randf_range(1.2, 2.4) * (0.7 + 0.5 * strong), dye, 0.85)
 		f.wells[Flow.WELLS - 1] = Vector4(p.x + side.x * 0.02, p.y + side.y * 0.02, 3.0 * strong, 0.14 + size)
 		if _rng.randf() < 0.25:
 			_bubbles_of(u.item).froth(p, 1, 0.10)
 
 
 var _last_colour := {}
+var _last_tint := {}
 
 
 func _drop_in(p: Vector3, u: Dictionary) -> void:
