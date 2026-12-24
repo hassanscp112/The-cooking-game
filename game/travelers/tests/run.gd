@@ -399,6 +399,18 @@ func _sizes() -> void:
 
 
 func _faces() -> void:
+	for what: String in Face.FACES:
+		var lit := 0
+		for moment in 2:
+			var im := Face.picture(what, moment).get_image()
+			for y in Face.CELLS:
+				for x in Face.CELLS:
+					lit += int(im.get_pixel(x, y).a > 0.5)
+		check("%s is drawn and has its beat" % what, lit > 30 and Face.BEAT.has(what), lit)
+	var knight := Face.new()
+	knight.draw("faces_knight")
+	check("a sheet with six faces shows the nearest one", knight._row("sour") == Face.FACES.find("salty") and knight._row("hot") == 4, knight._row("sour"))
+	knight.free()
 	for c in [["delighted", 0.5, 0.0, 0.0], ["hot", 0.95, 0.0, 0.0], ["salty", 0.5, 0.9, 0.0], ["disgusted", 0.5, 0.0, 0.8], ["unsure", 0.1, 0.0, 0.0]]:
 		var t := guest()
 		var b := bowl()
