@@ -1,26 +1,29 @@
 class_name Stride
 extends RefCounted
-## How a cook gets around: fast, never tired, a little slippery when sprinting. The view itself stays steady; what is funny happens to bodies.
+## How a cook gets around: fast, never tired, and it stops where you mean to. The view itself stays steady; what is funny happens to bodies.
+## Hassan about the first numbers: "a bit too much funky". Since then it hardly slides, and the hands sway a third as much.
 ## Everything that can be tuned stands here at the top.
 
-const RUN := 4.2                 # metres a second
-const SPRINT := 6.6
-const AT_WORK := 3.3             # along the table and around the pots, so you stop where you mean to
+const RUN := 3.9                 # metres a second
+const SPRINT := 5.6
+const AT_WORK := 2.7             # along the table and around the pots, so you stop where you mean to
 const GRIP := 42.0               # how hard feet push off and brake, metres a second, every second
-const SLIPPERY := 15.0           # the same at full sprint: you slide on when you brake or turn sharply
-const IN_AIR := 14.0             # and what you can still change in the air
-const JUMP := 0.65               # metres: high enough for a log
+const SLIPPERY := 34.0           # the same at full sprint: about half a metre until you stand
+const IN_AIR := 18.0             # and what you can still change in the air
+const JUMP := 0.58               # metres: high enough for a log
 const FALL := 15.0               # how fast you come down again. The world's own 9.8 feels like floating
 const WIDE := 0.27               # half a cook: two of them don't fit into one place
 const BUMP := 2.4                # from this speed on, running into a friend sends them off
-const SHOVE := 5.0               # how fast they go when you shove them on purpose
-const HOP := 1.7                 # and how fast up
+const SHOVE := 4.6               # how fast they go when you shove them on purpose
+const HOP := 1.5                 # and how fast up
 
 # how much the hands feel of it: they lag behind when you start, and swing on when you stop
-const SWAY := 0.24
-const SPRING := 13.0
-const LEAN := 3.4                # radians for a metre of sway: a full bowl slops
-const BOB := 0.011               # metres, up and down with the steps
+const SWAY := 0.17
+const SPRING := 16.0
+const SETTLE := 1.35             # how soon the swinging dies out: 2 is no swinging at all, 1 goes on for a while
+const MOST := 0.045              # metres, never further
+const LEAN := 3.4                # radians for a metre of sway: a brimful bowl slops a little
+const BOB := 0.005               # metres, up and down with the steps
 
 var v := Vector2.ZERO            # over the ground, metres a second, x and z
 var up := 0.0                    # and upwards
@@ -96,8 +99,8 @@ func _friends(c: Cook, to: Vector2, dt: float) -> Vector2:
 		to = to.lerp(o.place + away * WIDE * 2.0, 1.0 - exp(-18.0 * dt))
 		if closing > BUMP and not _hit.has(o.peer):
 			_hit[o.peer] = 0.5
-			c.kitchen.shove(o, -away * closing * 0.75)
-			v += away * closing * 1.25
+			c.kitchen.shove(o, -away * closing * 0.6)
+			v += away * closing * 1.1
 		elif closing > 0.0:
 			v += away * closing * minf(1.0, dt * 12.0)
 	return c.kitchen.room_for(c.place, to, feet)
@@ -133,8 +136,8 @@ func _rise(c: Cook, dt: float) -> void:
 func _feel(c: Cook, push: Vector3, dt: float) -> void:
 	var h := minf(dt, 0.033)
 	_sway_v -= c.facing().inverse() * push.limit_length(6.0) * SWAY
-	_sway_v += (-sway * SPRING * SPRING - _sway_v * SPRING * 0.95) * h
-	sway = (sway + _sway_v * h).limit_length(0.11)
+	_sway_v += (-sway * SPRING * SPRING - _sway_v * SPRING * SETTLE) * h
+	sway = (sway + _sway_v * h).limit_length(MOST)
 	if standing:
 		_steps = fposmod(_steps + v.length() * h / 1.5, 1.0)
 
