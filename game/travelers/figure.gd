@@ -10,15 +10,19 @@ const SLIM := Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.110, -0.11
 ## what a kind may say about itself, and what counts when it says nothing (metres)
 const USUAL := {
 	face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.140, -0.135)),     # where the face floats, from the head's joint: just behind the rim of the hood
+	faces = "faces",               # the sheet its faces are on, assets/travelers/....png
 	face_wide = 0.215,             # the whole picture of the face; its lines take up four fifths of that
-	pace = 0.92,                   # walks so fast, metres a second
+	pace = 0.92,                   # walks so fast, metres a second; with longer legs it gets faster by itself
 	tired = 1.0,                   # how bent it goes: 0 upright, 2 very bent
 	bottom = 0.115,                # hips' joint above what it sits on
 	belly = 0.0,                   # holds a bowl so much further away from its chest
+	arms = 0.20,                   # hanging arms: how far they stand off, so that they don't go through a cape
 	lap = 0.140,                   # wrists above the knee joints when its hands rest there
 	back = 0.185,                  # how far the cloak stays off the middle of the body,
 	skirt = 0.205,                 # of the skirt when it stands,
 	thigh = 0.150,                 # and of the thighs
+	helm = 0.10,                   # a helmet is lifted so high for drinking, a hand's width,
+	visor = 0.9,                   # and a visor opened so far, radians
 }
 
 static var _mats := {}
@@ -31,6 +35,11 @@ static func of(kind: String, what: String) -> Variant:
 static func build(kind := "wool") -> Skeleton3D:
 	var whole: Node = (load("res://assets/travelers/%s.glb" % KINDS[kind].file) as PackedScene).instantiate()
 	var sk: Skeleton3D = whole if whole is Skeleton3D else whole.find_children("*", "Skeleton3D", true, false)[0]
+	var own := whole.find_child("Face", true, false) as MeshInstance3D      # its own place for the face, points given from the head's joint
+	if own:
+		sk.set_meta("face", own.mesh)
+		own.get_parent().remove_child(own)
+		own.free()
 	if sk.get_parent():
 		sk.get_parent().remove_child(sk)
 		whole.free()

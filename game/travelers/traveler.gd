@@ -21,7 +21,8 @@ var face := Face.new()
 var fire := Vector3.INF                    # what it warms its hands at
 var cook := Callable()                     # gives the place of a cook's eyes, or null
 var bowl: Item                             # what it holds
-var seat_spot := {}                        # see Paths.seats()
+var seat_spot := {}                        # see Paths.seats(), `at` fits its own legs
+var seat_no := -1
 var state := "away"
 var _bowl_way := Way.new()
 var _holding := false
@@ -30,6 +31,11 @@ var _tip_to := 0.0
 var _steady := Soft.new(Vector3.ZERO, 2.4, 0.9)
 var _run := 0
 var _luck := RandomNumberGenerator.new()
+var _pitch_of_it := 1.0                    # small ones sound lighter
+var _hush := 0.0
+var _bare := false                         # helmet and visor out of the way
+var _off := 0.0
+var _moved: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 
 
 func _init(number := 1) -> void:
@@ -39,34 +45,95 @@ func _init(number := 1) -> void:
 ## `figure` has the bones Puppet knows; the rest it says about itself is in Figure.KINDS
 func dress(figure: Skeleton3D, kind_: String) -> void:
 	kind = kind_
-	pace = Figure.of(kind, "pace")
 	tired = Figure.of(kind, "tired")
 	bottom = Figure.of(kind, "bottom")
 	lap = Figure.of(kind, "lap")
 	belly = Figure.of(kind, "belly")
-	face.wide(Figure.of(kind, "face_wide"))
+	arms_out = Figure.of(kind, "arms")
 	setup(figure)
+	pace = float(Figure.of(kind, "pace")) * sqrt(legs)
 	puppet.clothes.fit(Figure.of(kind, "back"), Figure.of(kind, "skirt"), Figure.of(kind, "thigh"))
 	var h := BoneAttachment3D.new()
 	figure.add_child(h)
 	h.bone_name = "head"
 	h.add_child(face)
-	face.transform = (Figure.of(kind, "face") as Transform3D) * Transform3D(Basis(Vector3.UP, PI))      # a flat picture looks to +Z, a traveler to -Z
-	_lips = face.position - Vector3(0, 0.49 * float(Figure.of(kind, "face_wide")), 0)
+	face.draw(Figure.of(kind, "faces"))
+	if figure.has_meta("face"):
+		face.mesh = figure.get_meta("face")
+		var box := face.mesh.get_aabb()
+		_lips = box.get_center() - Vector3(0, 0.49 * box.size.y, 0)
+	else:
+		face.wide(Figure.of(kind, "face_wide"))
+		face.transform = (Figure.of(kind, "face") as Transform3D) * Transform3D(Basis(Vector3.UP, PI))      # a flat picture looks to +Z, a traveler to -Z
+		_lips = face.position - Vector3(0, 0.49 * float(Figure.of(kind, "face_wide")), 0)
 	face.lights.connect(func(c: Color, much: float) -> void: Figure.shine(figure, c, much))
 	before_hands = _move_bowl
+	_pitch_of_it = clampf(1.0 + (0.80 - puppet.tall_leg) * 0.7, 0.85, 1.2)
+	stepped.connect(func(s: int, hard: float) -> void: _hear("boot", puppet.foot[s].origin, 1.1 * hard))
+	sat.connect(_heard_sitting)
 	state = "here"
 
 
 func _process(dt: float) -> void:
 	if visible and puppet:
+		_armour(dt)
 		frame(dt)
+		_rustle(dt)
+
+
+# ------------------------------------------------------------ what one hears of it
+
+## only near ears: far ones would take the players away from things that matter
+func _hear(what: String, at: Vector3, loud: float) -> void:
+	var ears := get_viewport().get_camera_3d()
+	var p := global_transform * at
+	if ears and ears.global_position.distance_to(p) < 10.0:
+		Sfx.play(what, p, loud, _pitch_of_it)
+
+
+## a helmet goes up a little for drinking, and never so far that there is more to see than darkness
+func _armour(dt: float) -> void:
+	if not (puppet.at.has("helm") or puppet.at.has("visor")):
+		return
+	var was := _off
+	_off = move_toward(_off, 1.0 if _bare else 0.0, dt * 3.0)
+	if was != _off and (was == 0.0 or _off == 0.0):
+		_hear("iron", puppet.joint("head"), 0.45)
+	var e := smoothstep(0.0, 1.0, _off)
+	puppet.helm = Transform3D(Basis(Vector3.RIGHT, 0.22 * e), Vector3(0, float(Figure.of(kind, "helm")) * e, 0))
+	puppet.visor = float(Figure.of(kind, "visor")) * e
+
+
+## cloth sounds when it moves, as loud as it moves
+func _rustle(dt: float) -> void:
+	_hush -= dt
+	var quick := 0.0
+	for i in 4:
+		var p := puppet.joint(["chest", "head", "hand_R", "hand_L"][i])
+		quick = maxf(quick, p.distance_to(_moved[i]) / maxf(dt, 0.001))
+		_moved[i] = p
+	if quick > 0.4 and quick < 8.0 and _hush <= 0.0:
+		_hush = 0.45
+		_hear("rustle", puppet.joint("chest"), clampf(quick * 0.55, 0.15, 1.0) * (0.5 if walking() else 1.0))
+
+
+func _heard_sitting() -> void:
+	var p := puppet.joint("hips") - Vector3(0, bottom, 0)
+	_hear("soft", p, 0.55)
+	_hear("creak", p, 0.75)
+	_hear("leather", p, 0.9)
+
+
+func _show(what: String) -> void:
+	face.say(what)
+	_hear("ember", puppet.joint("head"), 1.3)
 
 
 # ------------------------------------------------------------ timing
 
 func new_run() -> int:
 	_run += 1
+	_bare = false
 	return _run
 
 
@@ -175,6 +242,7 @@ func _have() -> void:
 	_tip_to = 0.0
 	_bowl_way.now = global_transform.affine_inverse() * bowl.global_transform
 	_holding = true
+	_hear("grab", _bowl_way.now.origin, 0.8)
 	took.emit(bowl)
 
 
@@ -199,14 +267,19 @@ func hands_free(secs := 0.6, wait := 0.0) -> void:
 
 # ------------------------------------------------------------ what it does
 
+func belongs_on(number: int, seat_: Dictionary) -> void:
+	seat_no = number
+	seat_spot = seat_.duplicate()
+	seat_spot.at += dir(seat_.face) * (behind - BEHIND)
+
+
 ## out of the forest, along these points, and down on its seat
-func arrive(points: Array, seat_: Dictionary) -> void:
+func arrive(points: Array) -> void:
 	var run := new_run()
 	state = "coming"
 	visible = true
-	seat_spot = seat_
 	see(func() -> Variant: return cook.call() if left_to_go() < 5.5 and cook.is_valid() else null)
-	walk(points + Paths.way(points[-1] if points else spot, seat_.stand) + [seat_.at], seat_.face)
+	walk(points + Paths.way(points[-1] if points else spot, seat_spot.stand) + [seat_spot.at], seat_spot.face)
 	if not await _arrived(run): return
 	await _take_seat(run)
 
@@ -243,6 +316,7 @@ func _get_up(run: int) -> bool:
 		close = Vector2(0.35, 0.35)
 		for s in 2:
 			hands[s].go(hang.bind(s), 1.2, Vector3(0, 0, -0.08), 0.25)
+	_hear("leather", puppet.joint("hips"), 0.8)
 	rise()
 	return await _until(func() -> bool: return sitting <= 0.0, run)
 
@@ -356,21 +430,25 @@ func taste(what: String) -> void:
 
 func _drink(run: int, tip: float, part: float) -> bool:
 	tilt = Vector3(0.06, 0, 0)
+	_bare = true
 	_bowl_way.go(_at_lips, 0.55)
 	if not await rest(0.5, run): return false
 	_tip_to = tip
 	tilt = Vector3(0.20 + tip * 0.25, 0, 0)
+	_hear("slurp", puppet.joint("head"), 0.6)
 	if not await rest(0.35, run): return false
 	sip.emit(part)
 	if not await rest(0.55 + tip * 0.5, run): return false
+	_hear("gulp", puppet.joint("neck"), 1.1)
 	_tip_to = 0.0
 	tilt = Vector3.ZERO
 	_bowl_way.go(_carry, 0.55)
+	_bare = false
 	return await rest(0.55, run)
 
 
 func _react(what: String, run: int) -> void:
-	face.say(what)
+	_show(what)
 	thinks.emit(what)
 	match what:
 		"delighted":
@@ -496,6 +574,8 @@ func bring_back(from: Vector3, place: Vector3) -> void:
 	if not await rest(0.9, run): return
 	close = Vector2(0.05, 0.05)
 	if not await rest(0.12, run): return
+	if is_instance_valid(bowl):
+		Sfx.hit(bowl.card.sound, "wood", place, 0.40, bowl.mass)
 	_let_go()
 	lean = Vector3.ZERO
 	hands_free(0.6)
@@ -546,7 +626,7 @@ func leave(way: Array) -> void:
 func robbed() -> void:
 	var run := new_run()
 	_let_go()
-	face.say("unsure")
+	_show("unsure")
 	see(cook if cook.is_valid() else null)
 	lean = Vector3(-0.10, 0, 0)
 	shrug = Vector2(0.05, 0.05)

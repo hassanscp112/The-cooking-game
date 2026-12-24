@@ -9,11 +9,11 @@ from PIL import Image
 L = np.array([-.45, .55, .7]) / np.linalg.norm([-.45, .55, .7])
 # file: (scan, saturation, brightness, tint, crop as left top right bottom in 0..1)
 TILES = {
-    'mud': ('ground_mud-dark', .8, .62, (1.04, .96, .88), None),
-    'earth': ('ground_mud-trodden', .8, .72, (1.06, .95, .82), None),
-    'leaves': ('ground_forest-floor-needles', .85, .62, (1.06, .95, .80), None),
-    'moss': ('ground_moss-and-roots', .7, .50, (.92, 1., .75), None),
-    'bark': ('bark_dark-rough', .7, .80, (1.05, .96, .84), None),
+    'mud': ('ground_mud-dark', .75, 1.0, (1.04, .96, .90), None),
+    'earth': ('ground_mud-trodden', .75, .92, (1.03, .96, .90), None),
+    'leaves': ('ground_forest-floor-needles', .85, .92, (1.06, .95, .80), None),
+    'moss': ('ground_moss-and-roots', .75, .74, (.92, 1., .75), None),
+    'bark': ('bark_dark-rough', .7, .98, (1.05, .96, .84), None),
     'burned': ('ground_burned', .5, .42, (1.05, .97, .9), None),
     'stone': ('moss_rock-lichen', .35, .80, (1.05, .98, .86), None),
     'wood': ('wood_beam-rough', .85, .85, (1.08, .93, .75), None),
@@ -68,11 +68,31 @@ class Scan:
         return self.at(u, v)
 
 
+def sawn(c):
+    """the cut face of a log: at the game's few dots the scan's fine rings melt into one grey, so its cracks get deeper,
+    every eighth ring or so is drawn after, wobbling with the scan's own grain, and the bark closes it off"""
+    s = len(c)
+    y, x = (np.mgrid[:s, :s] + .5) / s
+    g = c @ [.3, .59, .11]
+    soft = np.asarray(Image.fromarray((g * 255).astype(np.uint8)).resize((40, 40), Image.BOX).resize((s, s), Image.BICUBIC), float) / 255
+    c = np.clip(c.mean((0, 1)) * 1.15 + (c - c.mean((0, 1))) * 1.9, 0, 1)
+    r = np.hypot(x - .5, y - .5) / .47                                     # 1 at the rim
+    m = np.hypot(x - .585, y - .475) / .47                                 # the heart sits a bit off the middle, like in the scan
+    q = m + (r - m) * np.clip(r, 0, 1) ** 1.5 + (soft - soft.mean()) * .35 + .03 * m * np.sin(np.arctan2(y - .475, x - .585) * 3 + 1)
+    lines = np.array([.07, .19, .29, .43, .53, .66, .76, .86])
+    ring = np.min(np.abs(q[..., None] - lines) / np.array([.030, .020, .026, .018, .028, .018, .026, .02]), -1)
+    c = c * (1 - .42 * np.clip(1.25 - ring, 0, 1))[..., None] * (1.12 - .30 * np.clip(1 - m * 2.2, 0, 1))[..., None]
+    rim = np.clip((r + (soft - soft.mean()) * .3 - .925) / .03, 0, 1)[..., None]
+    return np.clip(c * (1 - rim) + rim * c * [.34, .30, .27], 0, 1)
+
+
 if __name__ == '__main__':
     src, out = sys.argv[1:3]
     os.makedirs(out, exist_ok=True)
     for name, (scan, sat, bright, tint, crop) in TILES.items():
         c = small(grade(read(os.path.join(src, scan), crop), sat, bright, tint))
+        if name == 'log_end':
+            c = sawn(c)
         path = os.path.join(out, name + '.png')
         Image.fromarray((c * 255 + .5).astype(np.uint8)).save(path, optimize=True)
         if not os.path.exists(path + '.import'):     # smaller copies for far away, or the dots shimmer

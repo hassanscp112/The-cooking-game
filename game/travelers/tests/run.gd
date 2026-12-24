@@ -24,7 +24,7 @@ func _ready() -> void:
 	k.parts.append(g)
 	soup.name = "Liquids"
 	k.add_child(soup)
-	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes]
+	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -117,9 +117,46 @@ func _a_whole_visit() -> void:
 	check("goes away", await until(func() -> bool: return g.who.is_empty(), 60.0), t.state if is_instance_valid(t) else "")
 
 
+## a pack goes along with the back, a helmet is lifted for drinking and comes down again, a face of its own is used
+func _extras() -> void:
+	g.figure = func(_kind: String) -> Skeleton3D:
+		var sk := StandIn.build()
+		for x in [["pack", "chest", Vector3(0, 0.05, 0.2)], ["helm", "head", Vector3(0, 0.05, 0)], ["visor", "helm", Vector3(0, 0.1, -0.1)]]:
+			var i := sk.add_bone(x[0])
+			sk.set_bone_parent(i, sk.find_bone(x[1]))
+			sk.set_bone_rest(i, Transform3D(Basis(), x[2]))
+		sk.reset_bone_poses()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.2, 0.1)
+		q.center_offset = Vector3(0, 0.15, -0.12)
+		sk.set_meta("face", q)
+		return sk
+	var t := guest()
+	var sk: Skeleton3D = t.puppet.bones
+	check("its own face", t.face.mesh.get_aabb().size.y < 0.11 and t.face.position == Vector3.ZERO)
+	var b := bowl()
+	fill(b)
+	put(b, Vector3(0.3, 1.003, 0.47))
+	var off := 0.0
+	var open := 0.0
+	var turned := 0.0
+	while t.state not in ["tasted", "settling"]:
+		await get_tree().process_frame
+		var chest := sk.get_bone_global_pose(sk.find_bone("chest"))
+		var pack := sk.get_bone_global_pose(sk.find_bone("pack"))
+		off = maxf(off, pack.origin.distance_to(chest * Vector3(0, 0.05, 0.2)))
+		turned = maxf(turned, pack.basis.get_rotation_quaternion().angle_to(chest.basis.get_rotation_quaternion()))
+		open = maxf(open, sk.get_bone_pose_position(sk.find_bone("helm")).y - 0.05)
+	check("the pack stays on the back", off < 0.002 and turned < 0.01, [off, turned])
+	check("the helmet goes up to drink", absf(open - 0.10) < 0.005, open)
+	check("and comes down again", absf(sk.get_bone_pose_position(sk.find_bone("helm")).y - 0.05) < 0.001 and t.puppet.visor == 0.0)
+	t.robbed()
+	g.figure = Figure.build
+
+
 ## small, tall and broad ones sit, reach the counter, hold the bowl and get it to their face
 func _sizes() -> void:
-	for z: Vector2 in [Vector2(1, 1), Vector2(0.80, 0.9), Vector2(1.15, 0.95), Vector2(1.0, 1.35)]:
+	for z: Vector2 in [Vector2(1, 1), Vector2(0.80, 0.9), Vector2(1.15, 0.95), Vector2(1.0, 1.35), Vector2(1.08, 0.72)]:
 		g.figure = StandIn.build.bind(z.x, z.y)
 		var t := guest()
 		for i in 40:
@@ -272,28 +309,33 @@ func _late_friend() -> void:
 
 ## feet reach the ground they stand on, all the way
 func _legs() -> void:
-	var n := g.call_one()
-	var t: Traveler = g.who[n]
-	var off := 0.0
-	var deep := 0.0
-	var slid := 0.0
-	var was := [Vector3.INF, Vector3.INF]
-	while t.state != "waiting" and is_instance_valid(t):
-		await get_tree().process_frame
-		for s in 2:
-			var a := t.puppet.joint("foot_" + Puppet.SIDES[s])
-			off = maxf(off, a.distance_to(t.puppet.foot[s].origin))
-			var toe: Vector3 = t.global_transform * t.puppet.joint("toe_" + Puppet.SIDES[s])
-			deep = maxf(deep, t.ground.call(toe) - toe.y)
-			if t._step[s] < 0.0:
-				if was[s] != Vector3.INF:
-					slid = maxf(slid, was[s].distance_to(t._sole[s]))
-				was[s] = t._sole[s]
-			else:
-				was[s] = Vector3.INF
-	check("legs are long enough for every step", off < 0.02, off)
-	check("toes stay above the ground", deep < 0.03, deep)
-	check("standing feet don't slide", slid < 0.001, slid)
+	for z: Vector2 in [Vector2.ZERO, Vector2(1.08, 0.72), Vector2(0.80, 0.9)]:                # the real one, a slim one with long legs, a small one
+		g.figure = StandIn.build.bind(z.x, z.y) if z else Callable(Figure, "build")
+		var n := g.call_one()
+		var t: Traveler = g.who[n]
+		var off := 0.0
+		var deep := 0.0
+		var slid := 0.0
+		var was := [Vector3.INF, Vector3.INF]
+		while t.state != "waiting" and is_instance_valid(t):
+			await get_tree().process_frame
+			for s in 2:
+				var a := t.puppet.joint("foot_" + Puppet.SIDES[s])
+				off = maxf(off, a.distance_to(t.puppet.foot[s].origin))
+				var toe: Vector3 = t.global_transform * t.puppet.joint("toe_" + Puppet.SIDES[s])
+				deep = maxf(deep, t.ground.call(toe) - toe.y)
+				if t._step[s] < 0.0:
+					if was[s] != Vector3.INF:
+						slid = maxf(slid, was[s].distance_to(t._sole[s]))
+					was[s] = t._sole[s]
+				else:
+					was[s] = Vector3.INF
+		check("legs are long enough for every step, size %s" % z, off < 0.02, off)
+		check("toes stay above the ground, size %s" % z, deep < 0.03, deep)
+		check("standing feet don't slide, size %s" % z, slid < 0.001, slid)
+		t.queue_free()
+		g.who.clear()
+	g.figure = Figure.build
 
 
 ## every way in the camp goes round the fire, the logs and the trunks, and is not much longer than it has to be

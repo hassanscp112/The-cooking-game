@@ -13,25 +13,25 @@ def soot(p):
 
 
 def fire_stones():
-    """eleven stones, sunk in, none higher than 26 cm, nothing further out than the ring: the tripod stands round them"""
+    """nine stones, sunk in, none higher than 26 cm, nothing further out than the ring: the tripod stands round them"""
     s, g = Shape(), np.random.default_rng(3)
-    n = 10
+    n = 9
     for k in range(n):
         an = 2 * np.pi * k / n + g.normal() * .05
-        w = np.array([.38 + .05 * g.random(), .29 + .07 * g.random(), .27 + .03 * g.random()])
+        w = np.array([.41 + .06 * g.random(), .33 + .07 * g.random(), .28 + .03 * g.random()])
         r = RING - w[2] / 2 - .015
         c = FIRE + [np.cos(an) * r, 0, np.sin(an) * r]
 
         def paint(p, nn):
             face = step(-.25, .5, (FIRE - p)[:, [0, 2]] @ nn[[0, 2]] / .5)
-            return np.stack([.45 + .55 * step(-.02, .10, p[:, 1]), np.clip(soot(p) * 1.2, 0, 1) * face, np.full(3, .55 * (nn[1] > .5) * (k % 3 == 0)), np.ones(3)], 1)
+            return np.stack([.45 + .55 * step(-.02, .10, p[:, 1]), np.clip(soot(p) * 1.2, 0, 1) * face, np.full(3, step(.70, .52, soot(p).mean()) * (nn[1] < .8) * ((k * 5 + int(nn[0] * 3)) % 3 == 0) * .62), np.ones(3)], 1)
         stone(s, c, w, 140 + k, 1., paint, .24, 18, turn=np.pi / 2 - an + g.normal() * .12)
     return s
 
 
 def fire_wood(bark, ends):
     g = np.random.default_rng(8)
-    char = lambda p, t, a: np.stack([np.full(len(p), .95), step(.44, .26, np.hypot(p[:, 0] - FIRE[0], p[:, 2] - FIRE[2])), 0 * t, 1 + 0 * t], 1)
+    char = lambda p, t, a: np.stack([np.full(len(p), .95), step(.44, .26, np.hypot(p[:, 0] - FIRE[0], p[:, 2] - FIRE[2])), 0 * t, .10 + .90 * step(.20, .40, np.hypot(p[:, 0] - FIRE[0], p[:, 2] - FIRE[2]))], 1)      # burnt black toward the middle
     for k in range(7):                                                 # a star of split logs that are pushed in as they burn down
         an = 2 * np.pi * (k + .75 * g.random()) / 7
         d = np.array([np.cos(an), 0, np.sin(an)])
@@ -63,15 +63,16 @@ def seats(bark, ends):
             high = np.cos(k)
             bare = step(.86, .93, high) * step(.04, .12, t) * step(.96, .88, t)
             wet = step(-.02, .22, p[:, 1])
-            green = step(.05, -.35, high) * .8 + .9 * step(.56, .66, at.N1.fbm(p + 9, 1.6, 2)) * (high < .75)
+            green = step(.0, -.5, high) * .7 + .9 * step(.60, .70, at.N1.fbm(p + 9, 1.6, 2)) * (high < .75)
             return np.stack([(.35 + .65 * wet) * (1 + .12 * bare), bare * .95, np.clip(green, 0, 1) * (1 - bare), np.ones(len(p))], 1)
         tube(bark, path, rad, m, 1., paint, 0, start=(0, 1, 0), ends=ends)
         for k in range(3 + i):                                         # stumps of cut branches
-            t, a1 = .15 + .7 * g.random(), (1 if k % 2 else -1) * (1.2 + .7 * g.random())
+            t = (.05, .95, .055, .945)[k] + .015 * g.normal()             # only at the ends: cloaks hang down behind the seats
+            a1 = (1 if k % 2 else -1) * (.9 + .5 * g.random()) * (1 if k < 2 else -1)
             v = side * np.sin(a1) * -1 + np.array([0, np.cos(a1), 0])
             c = a + (b - a) * t + v * r * .8
             q = .045 + .03 * g.random()
-            tube(bark, [c, c + v * (.10 + .07 * g.random()) + d * .03], [q, q * .8], 6, 1., lambda p, t, k: np.stack([.8 + 0 * t, 0 * t, .5 + 0 * t, 1 + 0 * t], 1), .1, k, ends=ends)
+            tube(bark, [c, c + v * (.08 + .05 * g.random()) + d * .03], [q, q * .8], 6, 1., lambda p, t, k: np.stack([.8 + 0 * t, 0 * t, .5 + 0 * t, 1 + 0 * t], 1), .1, k, ends=ends)
 
 
 def firewood(bark, ends):
@@ -127,27 +128,30 @@ def rocks():
 
 
 def road_stone():
-    """An old way stone where one turns off: a hood of rough rock with nothing in it. It stands on its own so the game can turn it."""
+    """An old way stone where one turns off, worn into somebody in a hood with nothing in it. It stands on its own so the game can turn it."""
     s = Shape()
-    n, m = 9, 12
-    u = np.linspace(0, 1, n)
+    m = 14
     an = 2 * np.pi * np.arange(m) / m
-    wide = np.array([.30, .31, .30, .285, .265, .245, .235, .17, .05])
-    y = np.array([-.18, 0, .22, .42, .60, .78, .98, 1.13, 1.19])
-    path = np.stack([0 * y, y, .02 - .05 * u ** 2], 1)
+    #        height, half width, half depth, how far forward
+    rings = np.array([[-.20, .30, .26, 0], [.02, .31, .26, 0], [.30, .325, .26, 0], [.54, .33, .25, 0], [.69, .30, .235, 0], [.785, .225, .205, .01],
+                      [.88, .195, .195, .025], [1.00, .205, .205, .03], [1.12, .18, .185, .03], [1.22, .12, .135, -.005], [1.30, .05, .065, -.06]])
     g = np.random.default_rng(77)
-    rad = wide[:, None] * (1 + .05 * g.normal(size=(n, m)))
-    rad = rad * (1 + .10 * np.abs(np.cos(an)))[None]                   # a slab: wider than deep
-    front = np.maximum(0, -np.sin(an - np.pi)) * 0
-    paint = lambda p, t, k: np.stack([.45 + .55 * step(-.05, .2, p[:, 1]), 0 * t, np.clip(step(.52, .64, at.N2.fbm(p + 5, 2.2, 3) + .12 * (p[:, 1] < .25)), 0, 1), 1 + 0 * t], 1)
-    tube(s, path, rad + front, m, 1., paint, 0, start=(1, 0, 0), close=True)
-    # the hood: a thick rim of stone round a black hole, looking to +z
-    c = np.array([0, .80, .29])
-    k = np.linspace(0, 2 * np.pi, 11)
-    rim = np.stack([.150 * np.sin(k), .80 + .195 * np.cos(k) + .02 * (np.cos(k) > .9), .275 - .03 * np.cos(k)], 1)
-    tube(s, rim, [.052] * 11, 5, 1., paint, .12, 4)
+    path = np.stack([0 * rings[:, 0], rings[:, 0], rings[:, 3]], 1)
+    # tube() begins its ring at +x and turns towards -z or +z; both halves are alike, so only the size matters
+    rad = 1 / np.sqrt((np.cos(an)[None] / rings[:, 1:2]) ** 2 + (np.sin(an)[None] / rings[:, 2:3]) ** 2) * (1 + .035 * g.normal(size=(len(rings), m)))
+    rad[np.ix_([6, 7, 8], [10, 11])] *= .45                             # the front of the hood is hollow (10 and 11 of 14 look to +z)
+    paint = lambda p, t, k: np.stack([.45 + .55 * step(-.05, .2, p[:, 1]), 0 * t, np.clip(step(.50, .62, at.N2.fbm(p + 5, 2.2, 3) + .14 * (p[:, 1] < .3) + .08 * (p[:, 1] > 1.1)), 0, 1), 1 + 0 * t], 1)
+    tube(s, path, rad, m, 1., paint, 0, start=(1, 0, 0), close=True)
+    # the hem of the hood round a black hole, looking to +z: pointed above, round below
+    k = np.linspace(0, 2 * np.pi, 13)
+    y = .995 + np.where(np.cos(k) > 0, .185, .150) * np.cos(k)
+    x = .125 * np.sin(k) * (1 - .35 * np.maximum(np.cos(k), 0) ** 2)
+    rim = np.stack([x, y, .222 - .055 * np.maximum(np.cos(k), 0) + .012 * np.minimum(np.cos(k), 0)], 1)
+    tube(s, rim, [.036] * 13, 5, 1., paint, .10, 4)
+    c = np.array([0, .99, .165])
+    rim = (rim - c) * [.96, .96, 0] + c
     hole = Shape()
-    for i in range(10):
-        hole.tris([[c + [0, 0, -.015], rim[i] + [0, 0, .0], rim[i + 1] + [0, 0, .0]][::-1]], np.zeros((1, 3, 2)), np.tile([0., 0, 0, 0], (1, 3, 1)))
+    for i in range(12):
+        hole.tris([[c, rim[i], rim[i + 1]][::-1]], np.zeros((1, 3, 2)), np.tile([0., 0, 0, 0], (1, 3, 1)))
     s.take(hole)
     return s

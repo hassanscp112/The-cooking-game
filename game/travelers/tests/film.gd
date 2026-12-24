@@ -6,6 +6,7 @@ extends Node
 ## soup HEAT [..]  a bowl on the counter: heat, salt, burnt          food        a bowl with an onion and a walnut
 ## bring           the cook carries the bowl over                   say FACE    only the face
 ## who NAME        the next ones look like this        seat / counter   one more, already on its seat, or two steps from the counter
+## quiet           no fire, no wind: for listening to the rest (record with --write-movie OUT.avi)
 ## grey HIGH BROAD  the next ones are plain figures of this size, 1 1 is the first traveler's
 ## self / follow DX DY DZ HIGH FOV   a camera at the first traveler, turned with it, or going along
 ## go X Z YAW PITCH / cam ... / mycam         shot NAME              fps         how long a frame takes
@@ -51,7 +52,7 @@ func _ready() -> void:
 	main.hud.visible = false
 	for i in 20:
 		await get_tree().process_frame
-	RenderingServer.render_loop_enabled = false
+	RenderingServer.render_loop_enabled = OS.has_feature("movie")
 	running = true
 	if a.size() > 3:
 		await _do(a[3])
@@ -87,6 +88,11 @@ func _do(c: String) -> void:
 				await get_tree().create_timer(1.7).timeout
 		"who":                                          # who NAME: the next ones are of this kind (see figure.gd); alone: whoever
 			g.next_kind = w[1] if w.size() > 1 else ""
+		"quiet":                                        # without fire and wind, to hear the rest
+			for key: String in ["fire", "wind"]:
+				Sfx._kept.erase(key)
+				if Sfx._going.has(key):
+					Sfx._going[key].p.stop()
 		"grey":                                         # grey HIGH BROAD: the next ones are plain and of this size
 			g.figure = StandIn.build.bind(float(w[1]), float(w[2]))
 		"seat", "counter":                              # without the walk: already on its seat, or two steps from the counter
@@ -203,7 +209,7 @@ func _keep(path: String) -> void:
 		im.save_jpg(path, 0.95)
 	else:
 		im.save_png(path)
-	RenderingServer.render_loop_enabled = false
+	RenderingServer.render_loop_enabled = OS.has_feature("movie")
 
 
 var _with := Vector3.ZERO
