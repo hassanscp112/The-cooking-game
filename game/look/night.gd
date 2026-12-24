@@ -3,7 +3,7 @@ extends Node3D
 ## The light of the whole place: evening air, fog, moon, lanterns and what the camp fire throws around.
 ## The place only says where its lanterns and its fire are, and hands over the materials the fire lights by itself (`lit`).
 
-const AIR := Color("211e19")                     # the fog and the sky: far things turn into this
+const AIR := Color("3e6067")                     # the fog and the sky: far things turn into this
 const FIRE_HEIGHT := 0.6
 
 var lanterns: Array = []                         # where flames hang, the first one lights the table
@@ -25,22 +25,22 @@ func _ready() -> void:
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = AIR
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("5f7690")
-	e.ambient_light_energy = 0.2
+	e.ambient_light_color = Color("8fa3a0")
+	e.ambient_light_energy = 0.8
 	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	e.fog_enabled = true                                     # a wall one looks into, in the colour of the night
+	e.fog_enabled = true                                     # a wall one looks into, in the colour of the evening
 	e.fog_mode = Environment.FOG_MODE_DEPTH
 	e.fog_light_color = AIR
-	e.fog_depth_begin = 3.0
-	e.fog_depth_end = 17.0
-	e.fog_depth_curve = 0.75
+	e.fog_depth_begin = 6.0
+	e.fog_depth_end = 34.0
+	e.fog_depth_curve = 0.8
 	e.fog_density = 1.0
 	e.fog_sky_affect = 0.0
 	we.environment = e
 	add_child(we)
 	# the first lantern is the key: the shadow under a hand tells you how high it is
-	key.light_color = Color("ffc697")
-	key.light_energy = 1.25
+	key.light_color = Color("ffb273")
+	key.light_energy = 0.92
 	key.spot_range = 5.2
 	key.spot_angle = 68.0
 	key.spot_angle_attenuation = 0.8
@@ -53,19 +53,19 @@ func _ready() -> void:
 	key.look_at_from_position(lanterns[0] + Vector3(0.03, -0.02, -0.03), Vector3(-0.05, 0.9, 0.02), Vector3.RIGHT)
 	for i in lanterns.size():
 		var l := OmniLight3D.new()
-		l.light_color = Color("ffa85c")
+		l.light_color = Color("ff9f52")
 		l.light_energy = 0.5 if i else 0.28
 		l.omni_range = 3.0
 		l.omni_attenuation = 1.5
 		l.position = lanterns[i]
 		add_child(l)
 	var moon := DirectionalLight3D.new()                     # it only parts the shapes from the night
-	moon.light_color = Color("7f9cc4")
-	moon.light_energy = 0.05
+	moon.light_color = Color("8fb6c2")
+	moon.light_energy = 0.2
 	add_child(moon)
 	moon.look_at_from_position(Vector3(3.0, 4.0, -2.6), Vector3.ZERO)
-	fire.light_color = Color("ff8a3c")
-	fire.omni_range = 7.0
+	fire.light_color = Color("ff9348")
+	fire.omni_range = 8.0
 	fire.omni_attenuation = 1.3
 	fire.light_cull_mask = 1                                 # hands, food and guests; what never moves is on layer 2
 	fire.position = fire_at + Vector3(0, FIRE_HEIGHT, 0)
@@ -76,6 +76,6 @@ func _ready() -> void:
 func _process(_dt: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	var f := 0.90 + 0.06 * sin(t * 2.1) + 0.04 * sin(t * 5.3 + 1.0) + 0.05 * sin(t * 11.0 + 3.0 * sin(t * 1.7))
-	fire.light_energy = 1.5 * f
+	fire.light_energy = 2.2 * f
 	for m in _lit:
-		m.set_shader_parameter("fire_light", Vector3(1.0, 0.46, 0.15) * 4.2 * f)
+		m.set_shader_parameter("fire_light", Vector3(1.0, 0.50, 0.21) * 6.5 * f)

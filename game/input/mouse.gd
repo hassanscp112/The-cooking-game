@@ -27,6 +27,7 @@ func _process(_dt: float) -> void:
 		return
 	flat.by_finger = false
 	flat.fat = 0.022
+	flat.hover = true
 	var k := func(a: Key, b: Key) -> float: return float(Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b))
 	flat.walk = Vector2(k.call(KEY_D, KEY_RIGHT) - k.call(KEY_A, KEY_LEFT), k.call(KEY_S, KEY_DOWN) - k.call(KEY_W, KEY_UP))
 

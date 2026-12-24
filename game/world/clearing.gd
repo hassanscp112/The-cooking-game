@@ -120,8 +120,8 @@ func _light() -> void:
 func _cart() -> void:
 	var file := "res://assets/cart/cart.glb"
 	var wood := Paint.mat("res://assets/cart/cart.png")
-	wood.set_shader_parameter("tint", Color(0.80, 0.77, 0.74))        # years of smoke: the food has to be the brightest thing
-	for part in [["Cart", wood], ["Lanterns", Paint.mat(Cards.KIT_PAINT)], ["Lantern_Glow", Paint.mat(Cards.KIT_PAINT, 1.6)]]:
+	wood.set_shader_parameter("tint", Color(0.70, 0.60, 0.53))        # years of smoke: the food has to be the brightest thing
+	for part in [["Cart", wood], ["Lanterns", Paint.mat(Cards.KIT_PAINT)], ["Lantern_Glow", Paint.mat(Cards.KIT_PAINT, 1.6, Color(1.0, 0.70, 0.34))]]:
 		var m := Paint.part(file, part[0])
 		m.material_override = part[1]
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # its shade is painted on the ground
@@ -232,7 +232,7 @@ func _fire() -> void:
 		sparks.append(Transform3D(Basis(), FIRE + Vector3(0, 0.45, 0)))
 	_many(sq, sm, sparks)
 	(get_child(-1) as GeometryInstance3D).custom_aabb = AABB(FIRE - Vector3(1.5, 0, 1.5), Vector3(3, 4, 3))
-	for l in [[FIRE + Vector3(0, 0.55, 0), 4.6, 0.16]] + LANTERNS.map(func(x: Vector3) -> Array: return [x, 1.1, 0.10]):
+	for l in [[FIRE + Vector3(0, 0.55, 0), 4.6, 0.16]] + LANTERNS.map(func(x: Vector3) -> Array: return [x, 1.3, 0.22]):
 		var g := MeshInstance3D.new()
 		g.mesh = q
 		var gm := ShaderMaterial.new()
