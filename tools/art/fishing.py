@@ -143,41 +143,43 @@ for k in (.52, .68, .83):                                              # knots
 put('rod', c * (.72 + .28 * np.sin(v * np.pi))[..., None])
 
 # ------------------------------------------------------------ the hood
-K = 18
+K = 24
 A = np.arange(K) / K * 2 * np.pi
-FOLDS = 9
+FOLDS = 7
 
 
-def ring(z, w, h, y=0., ruffle=0., x=0.):
-    f = 1 + ruffle * np.sin(A * FOLDS / 1. + .6) + .45 * ruffle * np.sin(A * 4 + 2.)
-    return np.stack([x + np.sin(A) * w * f, y + np.cos(A) * h * f, z + 0 * A], 1)
+def ring(z, w, h, y=0., ruffle=0., x=0., lump=0.):
+    f = 1 + ruffle * np.sin(A * FOLDS + .6) + .45 * ruffle * np.sin(A * 4 + 2.) + lump * np.sin(A * 3 + z * 55) + .7 * lump * np.sin(A * 2 - z * 38 + 1)
+    return np.stack([x + np.sin(A) * w * f, y + np.cos(A) * h * f, z + .06 * ruffle * np.cos(A * 5) + .10 * lump * np.sin(A * 2 + 1)], 1)
 
 
-CLOSED = [(.100, .056, .090, 0, .17), (.086, .049, .080, 0, .13), (.068, .037, .066, 0, .05), (.048, .047, .077, 0, .07), (.012, .054, .083, .002, .03), (-.034, .055, .079, .004, .01),
-          (-.080, .049, .067, .004, 0), (-.122, .038, .050, .001, 0), (-.158, .027, .034, -.005, 0), (-.190, .017, .021, -.013, 0), (-.214, .009, .010, -.020, 0)]
-OPEN = [(.105, .074, .074, 0, .0), (.085, .070, .071, 0, .02), (.055, .066, .068, 0, .03), (.012, .060, .064, .002, .03), (-.034, .053, .058, .004, .03),
-        (-.080, .044, .049, .004, .02), (-.122, .034, .039, .001, .01), (-.158, .025, .028, -.005, 0), (-.190, .016, .018, -.013, 0), (-.214, .009, .010, -.020, 0)]
+# z, half width, half height, y, folds, x, dents: soft old felt, its tip has lain bent for years
+CLOSED = [(.108, .060, .098, .003, .10), (.096, .053, .089, .004, .10), (.082, .046, .082, .005, .05), (.070, .0425, .078, .005, .02), (.056, .047, .081, .004, .06), (.030, .054, .085, .000, .07, 0, .02), (-.004, .055, .083, -.004, .05, 0, .035),
+          (-.036, .054, .078, -.003, .02, .001, .05), (-.068, .049, .068, -.001, 0, .003, .06), (-.098, .042, .055, .002, 0, .006, .07), (-.124, .036, .044, .003, 0, .011, .05), (-.146, .025, .031, .001, 0, .017, .06),
+          (-.166, .024, .028, -.007, 0, .023, .05), (-.184, .017, .019, -.020, 0, .028, .05), (-.198, .010, .011, -.035, 0, .031)]
+OPEN = [(.105, .074, .074, 0, .0), (.085, .070, .072, 0, .03, 0, .02), (.055, .064, .068, 0, .04, 0, .03), (.012, .060, .064, .001, .03, 0, .04), (-.034, .053, .058, .002, .0, .001, .05), (-.068, .047, .051, .003, 0, .003, .06),
+        (-.098, .040, .044, .003, 0, .006, .07), (-.124, .034, .036, .003, 0, .011, .05), (-.146, .024, .026, .001, 0, .017, .06), (-.166, .023, .025, -.007, 0, .023, .05), (-.184, .016, .018, -.020, 0, .028, .05), (-.198, .010, .011, -.035, 0, .031)]
 
 
 def hood(rings, name, open_):
     o = Loft()
     out = [ring(*r) for r in rings]
-    end = np.array([0, -.026, -.226])
+    end = np.array([.033, -.050, -.206])
     out.append(np.tile(end, (K, 1)))
     o.skin(out, 'hood')
-    lining = [ring(r[0] - .001, r[1] * k, r[2] * k, r[3], r[4]) for r, k in zip(rings[:5], (.985, .93, .88, .84, .74))]
-    lining.append(np.tile([0, 0, rings[5][0]], (K, 1)))
+    lining = [ring(r[0] - .001, r[1] * k, r[2] * k, *r[3:5]) for r, k in zip(rings[:6], (.985, .93, .88, .84, .78, .60))]
+    lining.append(np.tile([0, 0, rings[7][0]], (K, 1)))
     o.skin(lining, 'inner', flip=True)
     if open_:                                                          # a ring of willow keeps it open
         o.tube([[np.sin(b) * .075, np.cos(b) * .075, .100] for b in np.arange(14) / 14 * 2 * np.pi], .0062, 'willow', 5, True)
     else:                                                              # the cord, pulled tight, and its two ends with a wooden bead
-        o.tube([[np.sin(b) * .044, np.cos(b) * .073, .067] for b in np.arange(14) / 14 * 2 * np.pi], .0052, 'cord', 5, True)
+        o.tube([[np.sin(b) * .0465, np.cos(b) * .0815 + .005, .070] for b in np.arange(16) / 16 * 2 * np.pi], .0052, 'cord', 5, True)
         for x, l in ((-.010, .058), (.012, .044)):
             o.tube([[.030 + x, -.062, .068], [.036 + x * 2, -.076, .072], [.036 + x * 3, -.076 - l * .6, .074], [.034 + x * 3.4, -.076 - l, .080]], .0040, 'cord', 4)
         b = np.array([.034, -.074, .070])
         e = np.arange(6) / 6 * 2 * np.pi
         o.skin([b + [0, d, 0] + np.stack([np.cos(e) * r, 0 * e, np.sin(e) * r], 1) for d, r in ((.013, 0), (.010, .009), (0, .013), (-.010, .009), (-.013, 0))], 'bead')
-    o.tube([end + [0, .004, .016], end + [0, .001, -.004], end + [.004, 0, -.016], end + [0, 0, -.026], end + [-.004, 0, -.016], end + [0, .001, -.004]], .0036, 'cord', 4)      # the loop for the line
+    o.tube([end + q for q in np.array([[-.002, .012, .012], [0, 0, 0], [.005, -.009, -.006], [.002, -.019, -.010], [-.003, -.010, -.008], [0, 0, 0]])], .0034, 'cord', 4)      # the loop for the line
     o.write(name)
 
 
@@ -185,22 +187,28 @@ hood(CLOSED, 'Hood_Shut', False)
 hood(OPEN, 'Hood_Open', True)
 u, v = grid('hood')
 felt = small(grade(read(folder('cloth_felt-dirty')), .5, 1.0), S)
-g = lum(pick(felt, u * 1.2, v * 1.2))
-g = g / g.mean()
+g = lum(pick(felt, u * 1.1, v * 1.1))
+g = np.clip(1 + (g / g.mean() - 1) * 1.5, .5, 1.6)
 a = u * 2 * np.pi
-fold = np.sin(a * FOLDS + .6) * step(.55, .0, v)                      # the same folds as in the shape, darker in the deep
-c = hexc('#b9b2a6') * (g ** .9)[..., None]                             # pale: every hood gets its colour in the game
-c = c * (1 + .16 * fold)[..., None]
-c = c * (.80 + .26 * step(-1, 1, np.cos(a)))[..., None]                # lighter from above
-c = np.where((np.abs(v - .018) < .010)[..., None], c * .62, c)         # the hem, and big stitches along it
-c = np.where(((np.abs(v - .052) < .011) & ((u * 26) % 1 < .55))[..., None], hexc('#e4d7b4') * .85, c)
+fold = np.sin(a * FOLDS + .6) * step(.50, .08, v) + .5 * np.sin(a * 4 + 2) * step(.6, .1, v)      # the same folds as in the shape, darker in the deep
+c = hexc('#b9b2a6') * g[..., None]                                     # pale: every hood gets its colour in the game
+c = c * (1 + .30 * fold)[..., None]
+long = noise.fbm(np.stack([np.cos(a) * 2.2, np.sin(a) * 2.2, v * 9], -1), 1., 3)
+c = c * (.62 + .76 * step(.25, .75, long))[..., None]                  # worn and faded in places
+c = c * (.70 + .36 * step(-1, .8, np.cos(a)))[..., None]               # lighter from above
+for k, w in ((.60, .5), (.70, .7), (.79, .8), (.87, .6)):              # creases across, where the tip bends
+    c = c * (1 - .42 * w * np.exp(-((v - k - .018 * np.sin(a * 2 + k * 40)) / .011) ** 2) * step(-.5, .6, np.sin(a * 1 + k * 9)))[..., None]
+c = np.where((np.abs(v - .016) < .011)[..., None], c * .55, c)         # the hem, and big stitches along it
+c = np.where(((np.abs(v - .045) < .010) & ((u * 24) % 1 < .5))[..., None], hexc('#efe2bd'), c)
+c = c * (1 - .55 * np.exp(-((v - .118) / .022) ** 2))[..., None]       # deep shade under the cord
 seam = np.abs(((u + .5) % 1) - .5)                                      # one seam along the top
-c = np.where((seam < .008)[..., None], c * .55, c)
-c = np.where(((seam < .024) & ((v * 30) % 1 < .30) & (v > .10))[..., None], hexc('#e4d7b4') * .8, c)
-px, py = (u - .30) / .085, (v - .47) / .10                              # a patch on one side
-on = np.maximum(np.abs(px), np.abs(py))
-c = np.where((on < 1)[..., None], lerp(c, hexc('#8f8468') * g[..., None], .75), c)
-c = np.where(((on > .86) & (on < 1.12) & (((px + py) * 4) % 1 < .5))[..., None], hexc('#3b3024'), c)
+c = np.where((seam < .007)[..., None], c * .45, c)
+c = np.where(((seam < .030) & (seam > .007) & ((v * 26) % 1 < .32) & (v > .15))[..., None], hexc('#efe2bd') * .9, c)
+for x0, y0, w, h, col in ((.30, .44, .085, .085, '#9c8a62'), (.74, .30, .07, .06, '#6f6a5c')):      # patches
+    px, py = (u - x0) / w, (v - y0) / h
+    on = np.maximum(np.abs(px + .12 * py), np.abs(py - .1 * px))
+    c = np.where((on < 1)[..., None], hexc(col) * g[..., None], c)
+    c = np.where(((on > .80) & (on < 1.16) & (((px - py) * 3.2) % 1 < .5))[..., None], hexc('#2b2218'), c)
 wet = step(.30, .85, noise.fbm(np.stack([np.cos(a) * 3, np.sin(a) * 3, v * 6], -1), 1., 3) + (v - .5) * .3)
 c = lerp(c, c * [.70, .68, .62], wet[..., None] * .55)
 put('hood', c)
@@ -230,5 +238,6 @@ u, v = grid('willow')
 put('willow', pick(bark, v * .4, u * 1.2) * [1.35, 1.2, .9])
 u, v = grid('bead')
 put('bead', pick(bare, u * .3, v * .3) * [1.05, .88, .66])
-glb.save(os.path.join(OUT, 'tackle.glb'))
-picture(os.path.join(OUT, 'tackle.png'), sheet)
+if __name__ == "__main__":
+    glb.save(os.path.join(OUT, 'tackle.glb'))
+    picture(os.path.join(OUT, "tackle.png"), sheet)
