@@ -27,7 +27,7 @@ func _ready() -> void:
 	world.add_child(kitchen)
 	Net.kitchen = kitchen
 	Sfx.move_in(world)
-	title_cam.fov = 52
+	title_cam.fov = 62
 	title_cam.far = 70
 	title_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	world.add_child(title_cam)
@@ -224,8 +224,8 @@ func _notification(what: int) -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	if not cooking:
-		var a := sin(_t * 0.10)                                # the cart left, the fire before it, the sign on the right
-		title_cam.look_at_from_position(Vector3(0.9 + a * 0.4, 1.6, 6.8), Vector3(3.60 + a * 0.12, 1.30, 0.55))
+		var a := sin(_t * 0.10)                                # from beside the road: the cart left, the fire before it, the sign on the right
+		title_cam.look_at_from_position(Vector3(-5.2 + a * 0.4, 1.9, 4.6), Vector3(1.6 + a * 0.12, 1.0, 5.0))
 		return
 	if hud.pause.visible != (Input.mouse_mode == Input.MOUSE_MODE_VISIBLE) and not hud.touch:
 		_capture()

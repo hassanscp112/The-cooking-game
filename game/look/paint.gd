@@ -24,10 +24,18 @@ static func dress(node: Node, m: Material) -> void:
 
 
 ## the mesh called `part` inside a model file
-static func part(model: String, part_name: String) -> MeshInstance3D:
+static func has(model: String, part_name: String) -> bool:
+	return _scene(model).find_child(part_name, true, false) != null
+
+
+static func _scene(model: String) -> Node:
 	if not _kept.has(model):
 		_kept[model] = (load(model) as PackedScene).instantiate()
-	var n: Node = _kept[model].find_child(part_name, true, false)
+	return _kept[model]
+
+
+static func part(model: String, part_name: String) -> MeshInstance3D:
+	var n := _scene(model).find_child(part_name, true, false)
 	var c := MeshInstance3D.new()
 	c.name = part_name
 	c.mesh = n.mesh

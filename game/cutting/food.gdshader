@@ -19,6 +19,7 @@ uniform float browns = 0.0;             // 0: done is a deeper raw colour .. 1: 
 uniform vec3 done_dark : source_color = vec3(0.36, 0.22, 0.14);
 uniform vec3 done_light : source_color = vec3(0.80, 0.66, 0.50);
 uniform float wet = 0.0;
+uniform vec3 warmth = vec3(0.40, 0.205, 0.085);                                // light in the shade. The night's own is blue, and blue fat looks like tin
 // a cut that is being made: everything above the blade's edge gives way to its side
 uniform vec4 blade = vec4(0.0);         // normal of the cut, pointing to this piece's side; w: where the cut is
 uniform vec4 edge = vec4(0.0);          // the way up from the edge; w: how high the edge is
@@ -67,4 +68,5 @@ void fragment() {
 	ALBEDO = c * (1.0 - 0.18 * wet);
 	SPECULAR = 0.5 * shine;
 	ROUGHNESS = 0.42;
+	IRRADIANCE = vec4(warmth, 1.0);
 }
