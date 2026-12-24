@@ -36,6 +36,7 @@ Together: one player presses Start cooking. The others, on the same Wi-Fi, pick 
 - `core/item.gd` a held thing is exactly where the hand is and pushes nothing. What lies in a held vessel travels along as its cargo and slides out over the lip when it is tipped far enough.
 - `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes. A food with a `back` in `foods.gd` opens when the knife is meant for its back (`Cuts.along_back`, asked by both jobs); while it opens say `food.leave_alone()` every frame, then `Cuts.turn_into(food, kind)` makes it the other food for everybody.
 - `pantry/` what never runs out: `pantry.gd` the crates (the host says when a new one comes up), `slate.gd` the slate with a line for every different meal served. A new crate is a line in `CRATES` and one in `HEAPS`.
+- `core/plugs.gd` how a new piece of the kitchen (tea, a grill ...) comes in without changing shared files: a folder of its own with a `part.gd` that names its node, cards, foods and liquids. Its hand motions are files in `input/jobs/` called after it.
 - Things can come and go at any time: `Kitchen.make`, `Kitchen.vanish`. Never keep an Item, keep its number and ask `kitchen.thing(id)`. Scraps and whatever came out of a crate are gone when they lie on the ground, everything else hops home.
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
 - `core/dough.gd` dough that keeps its shape and its amount.
@@ -46,6 +47,22 @@ Together: one player presses Start cooking. The others, on the same Wi-Fi, pick 
 Content rule for everything: no magic, no cross shapes (not even by accident), nothing haram (pork, alcohol, gambling, religious signs). Look at each new part for it before it goes in.
 
 Whoever holds a thing moves it, and the others see it. Dough is sent as presses, not as shapes.
+
+### Who stands where on the counter
+x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side). Write your place in here when you take one.
+
+| x | z | What |
+|---|---|---|
+| -1.70 to -1.32 | below 0.25 | tea (being built) |
+| -1.46 to -1.14 | 0.29 to 0.55 | the slate |
+| -1.1 to -0.7 | all | bread basket, dough |
+| -0.6 to -0.2 | -0.75 to -0.2 | the board and the knife |
+| -0.2 to 0.2 | -0.45 to 0 | coals with the pot |
+| 0.3 to 0.7 | -0.1 to 0.3 | two jugs |
+| 0.3 to 0.7 | -0.5 to -0.2 | two bowls |
+| 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
+| 0.83 to 1.6 | -0.63 to 0.05 | the four crates |
+| -0.8 to 0.6 | above 0.20 | keep it free: here the travelers take their bowls |
 
 ## Test
     godot --headless --fixed-fps 60 res://tests/run.tscn     # the rules of the kitchen

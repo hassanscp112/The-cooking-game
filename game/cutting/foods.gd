@@ -16,13 +16,18 @@ class_name Foods
 ## sound     how it sounds, see Cuts._hear
 ## back      only for what opens along its back (a whole fish): {line: the back from end to end, in the model, spine along Z and back up;
 ##           deep: how far below it a pointer still means the back, metres; opens: the food it becomes}. See Cuts.along_back
+## paint     its picture, if it isn't assets/food/KIND.png
 
-const ALL := {
+static var ALL := {
 	carrot = {axis = 2, hard = 0.010, skins = 0, snap = 0.34, glide = 0.8, saw = false, opens = 0.10, falls = 1.0, out = Color(0.95, 0.55, 0.18), juice = 0.30, density = 1020.0, spray = 0.10, wet = Color(0.98, 0.62, 0.25), sound = "carrot", leaf = 0.0845},
 	onion = {axis = 1, hard = 0.004, skins = 7, snap = 1.0, glide = 0.9, saw = false, opens = 0.07, falls = 0.8, out = Color(0.93, 0.86, 0.62), juice = 0.55, density = 960.0, spray = 0.22, wet = Color(0.95, 0.93, 0.80), sound = "onion"},
 	mushroom = {axis = 1, hard = 0.0, skins = 0, snap = 1.0, glide = 1.25, saw = false, opens = 0.05, falls = 0.7, out = Color(0.55, 0.40, 0.25), juice = 0.08, density = 700.0, spray = 0.0, sound = "soft", browns = 0.6, dark = Color(0.27, 0.15, 0.07), light = Color(0.70, 0.49, 0.27)},
 	meat = {axis = 2, hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = Color(0.62, 0.38, 0.26), juice = 0.70, density = 1050.0, spray = 0.0, sound = "meat", browns = 1.0, dark = Color(0.27, 0.125, 0.06), light = Color(0.66, 0.40, 0.21)},
 }
+
+static func _static_init() -> void:
+	ALL.merge(Plugs.lines("foods"))
+
 
 static var _whole := {}
 static var _look := {}
@@ -36,7 +41,7 @@ static func has(kind: String) -> bool:
 static func whole(kind: String) -> Lump:
 	if not _whole.has(kind):
 		var c: Dictionary = Cards.all[kind]
-		var m := Paint.part(Cards.FOOD, c.model)
+		var m := Paint.part(c.get("file", Cards.FOOD), c.model)
 		_whole[kind] = Lump.from_mesh(m.mesh)
 		m.free()
 	return _whole[kind]
@@ -46,10 +51,10 @@ static func whole(kind: String) -> Lump:
 static func look(kind: String) -> ShaderMaterial:
 	if not _look.has(kind):
 		var f: Dictionary = ALL[kind]
-		var s: Dictionary = FoodShapes.ALL[kind]
+		var s: Dictionary = FoodShapes.ALL[kind] if FoodShapes.ALL.has(kind) else Plugs.lines("shapes")[kind]
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://cutting/food.gdshader")
-		m.set_shader_parameter("paint", load("res://assets/food/%s.png" % kind))
+		m.set_shader_parameter("paint", load(f.get("paint", "res://assets/food/%s.png" % kind)))
 		m.set_shader_parameter("spine", PackedVector3Array(s.spine))
 		m.set_shader_parameter("ends", Vector2(s.from, s.to))
 		m.set_shader_parameter("lies", f.axis == 2)
