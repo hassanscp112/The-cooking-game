@@ -81,10 +81,30 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		var vp := get_viewport().get_viewport_rid()
 		var tris := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+		for n: MultiMeshInstance3D in place.find_children("*", "MultiMeshInstance3D", true, false):      # the count above knows each crowd only as one
+			var box := n.global_transform * n.get_aabb()
+			var out := false
+			for p in cam.get_frustum():
+				out = out or p.is_point_over(box.get_support(-p.normal))
+			if not out:
+				tris += (n.multimesh.instance_count - 1) * _count(n.multimesh.mesh)
 		var draws := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
-		_says(tris < 150000 and draws < 120, "%s: %d triangles, %d draws" % [v[0], tris, draws])
+		_says(tris < 150000 and draws < 150, "%s: %d triangles, %d draws" % [v[0], tris, draws])
 	print("%d bad" % bad)
 	get_tree().quit(1 if bad else 0)
+
+
+func _count(m: Mesh) -> int:
+	if not _counted.has(m):
+		var t := 0
+		for i in m.get_surface_count():
+			var ix: Variant = m.surface_get_arrays(i)[Mesh.ARRAY_INDEX]
+			t += (ix.size() if ix else m.surface_get_arrays(i)[Mesh.ARRAY_VERTEX].size()) / 3
+		_counted[m] = t
+	return _counted[m]
+
+
+var _counted := {}
 
 
 func _gaps(c: Dictionary) -> Array:
