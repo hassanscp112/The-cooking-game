@@ -8,7 +8,7 @@ const KINDS := ["#carrot", "#potato", "#meat", "#green"]
 const SIZE := [0.0172, 0.0156, 0.0176, 0.0160]
 const RIDE := [0.10, -0.12, -0.10, 0.10]                  # how far its middle is above the soup, in its own size
 const MANY := 90                 # of one kind, everywhere together
-const COVER := 0.60              # this much of the top may be pieces; the rest of them are further down
+const COVER := 0.48              # this much of the top may be pieces; the rest of them are further down
 
 
 class Bit:
@@ -29,6 +29,8 @@ class Bit:
 	var speed := Vector3.ZERO
 	var tumble := Vector3.ZERO
 	var age := 0.0               # seconds in this home
+	var level := 0.0             # the soup's height where it is
+	var lift := 0.0              # how much of that is waves
 
 
 var liquids: Node3D
@@ -146,7 +148,7 @@ static func _lump(square: float, rough: float, kind: int, shape: Vector3) -> Arr
 					var q := up + a * u + b * v
 					var at: Vector3 = put.call(q)
 					var e := 0.05
-					var away: Vector3 = ((put.call(q + b * e) as Vector3) - at).cross((put.call(q + a * e) as Vector3) - at).normalized()
+					var away: Vector3 = ((put.call(q + a * e) as Vector3) - at).cross((put.call(q + b * e) as Vector3) - at).normalized()
 					p.append([at, away, _tile(kind, u * 0.5 + 0.5, v * 0.5 + 0.5)])
 				for c in [0, 2, 1, 0, 3, 2]:
 					s.set_normal(p[c][1])
@@ -300,7 +302,7 @@ func _agree(v: Item, brew: Brew) -> void:
 	var room := 5
 	if liquids.tops.has(v.id) and Hollow.of(v).brim.x > 0.06:
 		var w: float = maxf((liquids.tops[v.id] as Surface).wide, 0.03)
-		room = clampi(int(COVER * w * w / 0.00031), 3, MANY)
+		room = clampi(int(COVER * w * w / 0.00031), 3, 72)
 	var want := mini(total, room)
 	var seen: int = n[0] + n[1] + n[2] + n[3]
 	for k in 4:
@@ -348,12 +350,20 @@ func _swim(v: Item, mine: Array, dt: float) -> void:
 	var every := 3 if n < 40 else 6
 	var soft := 0.45 if f else 0.0
 	var calm := 0.05 if wide > 0.1 else 0.35
+	var t := Time.get_ticks_msec() * 0.001
+	var way := 1.0 - exp(-dt * 7.0)
+	var slow := 1.0 - exp(-dt * 2.0)
+	var turning := -(f.turn if f else 0.0) * 0.8
+	var middle := top.global_position
+	var foot := v.global_position.y
+	var shallow := top.high - foot - h.bottom < 0.06 or wide < 0.1
 	for i in n:
 		var b: Bit = mine[i]
 		if b.falls:
 			continue
 		var edge := b.size / wide
 		if (i + _beat) % every == 0:
+			b.lift = top.high_at(b.p, f) * wide if f else 0.0
 			b.go = f.at(b.p, true, 0.35) - b.p * (calm + minf(absf(f.turn), 5.0) * 0.11) if f else -b.p * 0.6
 			for j in n:                                          # they make room for each other
 				var o: Bit = mine[j]
@@ -370,22 +380,22 @@ func _swim(v: Item, mine: Array, dt: float) -> void:
 						continue
 					b.go += d * (far - l) * 9.0
 					b.spin += (d.x * (o.v.y - b.v.y) - d.y * (o.v.x - b.v.x)) * 0.5
-		b.v = b.v.lerp(b.go, 1.0 - exp(-dt * 7.0))
+		b.v = b.v.lerp(b.go, way)
 		b.p += b.v * dt
 		var wall := maxf(0.98 - edge, 0.02)
 		if b.p.length() > wall:
 			b.p = b.p.normalized() * wall
-		b.spin = lerpf(b.spin, -(f.turn if f else 0.0) * 0.8, 1.0 - exp(-dt * 2.0))
+		b.spin = lerpf(b.spin, turning, slow)
 		b.yaw += b.spin * dt
 		b.sink = move_toward(b.sink, 1.0 if b.leaving else 0.0, dt * (1.6 if b.leaving else 0.9))
-		var t := Time.get_ticks_msec() * 0.001
 		var bob := sin(t * 1.9 + b.seed_) * 0.0012 * (0.4 + top.alive * 2.2)
-		var y := top.high + (top.high_at(b.p, f) * wide if f else 0.0) + b.size * float(RIDE[b.kind]) + bob - b.sink * b.size * 2.6
+		b.level = lerpf(b.level, b.lift, minf(1.0, dt * 12.0))
+		var y := top.high + b.level + b.size * float(RIDE[b.kind]) + bob - b.sink * b.size * 2.6
 		if not top.visible:
-			y = v.global_position.y + h.bottom
-		if b.sink <= 0.0:                                        # little soup: it lies on the bottom
-			y = maxf(y, v.global_position.y + h.floor_at(b.p.length() * wide) + b.size * (0.45 if b.kind != 3 else 0.1))
-		b.place = Vector3(top.global_position.x + b.p.x * wide, y, top.global_position.z + b.p.y * wide)
+			y = foot + h.bottom
+		if shallow and b.sink <= 0.0:                            # little soup: it lies on the bottom
+			y = maxf(y, foot + h.floor_at(b.p.length() * wide) + b.size * (0.45 if b.kind != 3 else 0.1))
+		b.place = Vector3(middle.x + b.p.x * wide, y, middle.z + b.p.y * wide)
 
 
 func _fall(b: Bit, dt: float) -> void:
@@ -427,7 +437,7 @@ func _draw_them() -> void:
 			if not top.visible and not b.falls:                    # a ladle under the soup
 				continue
 			if not b.falls:
-				level = top.high + (top.high_at(b.p, top.flow) * top.wide if top.flow else 0.0) - b.place.y
+				level = top.high + b.level - b.place.y
 				if dark < _shade.instance_count and level > -b.size and level < b.size * 1.2:
 					var w := b.size * 1.40
 					_shade.set_instance_transform(dark, Transform3D(Basis.from_scale(Vector3(w, 1, w)), b.place + Vector3.UP * (level + 0.0012)))

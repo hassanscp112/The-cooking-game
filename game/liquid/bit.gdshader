@@ -1,6 +1,6 @@
 // A piece of food in the soup. What is under the soup is only soup to the eye, what looks out is wet with it.
 shader_type spatial;
-render_mode cull_back, specular_disabled;
+render_mode cull_back, specular_disabled, ambient_light_disabled;
 uniform sampler2D skin : source_color, filter_nearest, repeat_disable;
 uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
 #include "res://liquid/wet.gdshaderinc"
@@ -25,9 +25,9 @@ void fragment() {
 	vec4 m = mirror(n, v, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = c;
-	EMISSION = lamp * (m.x * 0.34 + m.y * 0.05 + m.z * 0.05) + c * vec3(0.20, 0.155, 0.11);
+	EMISSION = lamp * (m.x * 0.34 + m.y * 0.05 + m.z * 0.05) + c * vec3(0.24, 0.18, 0.115);
 }
 
 void light() {
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * clamp(dot(NORMAL, LIGHT) * 0.6 + 0.4, 0.0, 1.0) * 1.5 / PI;
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * clamp(dot(NORMAL, LIGHT) * 0.6 + 0.4, 0.0, 1.0) * 1.2 / PI;
 }
