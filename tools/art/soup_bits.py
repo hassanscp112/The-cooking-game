@@ -1,9 +1,10 @@
-"""The skin of the pieces in the soup: carrot, potato, meat and green, four 64 px tiles in one picture. Cut from CC0 photo scans.
+"""The skin of the pieces in the soup: carrot, potato, meat and green, four small tiles in one picture. Cut from CC0 photo scans.
+As small as they are seen: one dot of the skin is about one dot of the screen, on all four of them.
    python3 tools/art/soup_bits.py SCANS_DIR"""
 import sys, numpy as np
 from PIL import Image, ImageFilter
 S, OUT = sys.argv[1], "game/liquid/art/bits.png"
-N = 64
+N = 24
 
 def cut(name, box):
     im = Image.open(f"{S}/{name}/colour.jpg").convert("RGB")
@@ -24,9 +25,11 @@ def grey(a):
 y, x = np.mgrid[0:N, 0:N] / (N - 1.0) * 2 - 1
 r = np.hypot(x, y)[..., None]
 carrot = cut("food_carrot-cut", (0.355, 0.36, 0.645, 0.645))
-carrot = np.clip(carrot * [0.98, 0.80, 0.55], 0, 1) * (1 - 0.30 * np.clip((r - 0.72) / 0.28, 0, 1))
+carrot = ramp(grey(carrot) + 0.05 * np.cos(r[..., 0] * 11.0), [(168, 74, 24), (198, 98, 34), (214, 122, 48), (226, 150, 70)])      # boiled: the heart is paler than the rest
+carrot = carrot * (1 - 0.34 * np.clip((r - 0.70) / 0.30, 0, 1))
 potato = ramp(grey(cut("food_flour-close", (0.1, 0.1, 0.55, 0.55))), [(170, 128, 66), (208, 170, 100), (226, 194, 130)])
-meat = ramp(grey(cut("food_meat-raw", (0.07, 0.47, 0.41, 0.81))), [(58, 32, 18), (92, 54, 31), (124, 78, 46), (176, 128, 82)])
+# boiled beef: brown long threads. The scans of meat are ham and salami, and there is no pork in this game, not even as a picture
+meat = ramp(grey(cut("bark_cedar", (0.10, 0.10, 0.26, 0.26))), [(66, 38, 22), (92, 56, 33), (114, 74, 45), (134, 92, 58)])
 green = cut("leaves_beech", (0.08, 0.05, 0.27, 0.26))
 green = ramp(grey(green), [(34, 52, 14), (62, 88, 22), (96, 122, 38), (150, 160, 78)])
 sheet = np.vstack([np.hstack([carrot, potato]), np.hstack([meat, green])])

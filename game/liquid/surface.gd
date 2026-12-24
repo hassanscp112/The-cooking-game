@@ -3,7 +3,7 @@ extends MeshInstance3D
 ## The top of the liquid in one vessel: puts the round net where the liquid stands, and tells the shader what goes on in it.
 
 const RINGS := 6
-const EYES := 24
+const EYES := 16
 static var _net: ArrayMesh
 static var _small_net: ArrayMesh
 static var _blank: ImageTexture
@@ -18,10 +18,13 @@ var alive := 0.0
 var boil := 0.0
 var _swing := Vector2.ZERO
 var _last := Vector3.INF
+var _was_at := Transform3D()
+var _was_ml := -1.0
 var _last_v := Vector3.ZERO
 var _next := 0
 var _eyes: Array[Vector4] = []
-var _fat := 0.0
+var _drift := PackedVector2Array()      # how the eyes drift, worked out anew for every third of them
+var _beat := 0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -92,7 +95,14 @@ func spot(p: Vector3) -> Vector2:
 	return Vector2(q.x, q.z)
 
 
+## nothing moved since the last time: it stands where it stood
+func rests(it: Item, ml: float) -> bool:
+	return absf(ml - _was_ml) < 0.5 and _swing.length_squared() < 1e-6 and slosh.length_squared() < 1e-7 and it.global_transform == _was_at
+
+
 func place(it: Item, hollow: Hollow, ml: float, dt: float) -> void:
+	_was_at = it.global_transform
+	_was_ml = ml
 	var up := it.global_basis.y.normalized()
 	var tip := up.angle_to(Vector3.UP)
 	var level := hollow.level(ml, tip)
@@ -129,6 +139,12 @@ func place(it: Item, hollow: Hollow, ml: float, dt: float) -> void:
 	b.y = Vector3.UP * wide
 	high = middle.y
 	global_transform = Transform3D(b, middle)
+	mat.set_shader_parameter("depth", maxf(t.y - hollow.bottom, 0.002))
+	mat.set_shader_parameter("wide", wide)
+	if it is Bucket:
+		var x := it.global_basis.x
+		mat.set_shader_parameter("staves", 14.0)
+		mat.set_shader_parameter("boards", Vector2(x.x, x.z).normalized())
 	mat.set_shader_parameter("deep", smoothstep(0.0, 0.35, (t.y - hollow.bottom) / maxf(hollow.brim.y - hollow.bottom, 0.001)))
 
 
@@ -168,11 +184,19 @@ func _float_eyes(fat: float, dt: float) -> void:
 		_eyes.append(Vector4(cos(a) * r, sin(a) * r, 0.005, _rng.randf_range(0.025, 0.07)))
 	if _eyes.size() > want:
 		_eyes.resize(want)
+	_drift.resize(EYES)
+	_beat += 1
+	var grow := 1.0 - exp(-dt * 1.8)
 	for i in _eyes.size():
 		var e := _eyes[i]
 		var p := Vector2(e.x, e.y)
-		p += flow.at(p) * dt
-		for j in i:                                         # they keep a little apart, or become one
+		var turn_ := (i + _beat) % 3 == 0
+		if turn_:
+			_drift[i] = flow.at(p)
+		var was := p.length()
+		p += _drift[i] * dt
+		p = p.limit_length(was + dt * 0.12)                  # they go round, and only slowly outwards
+		for j in (i if turn_ else 0):                       # they keep a little apart, or become one
 			var o := _eyes[j]
 			var d := p - Vector2(o.x, o.y)
 			var l := d.length()
@@ -184,12 +208,12 @@ func _float_eyes(fat: float, dt: float) -> void:
 					e.z = 0.004
 					e.w = _rng.randf_range(0.03, 0.07)
 				else:
-					p += d / l * dt * 0.25
+					p += d / l * dt * 0.75
 		if flow.busy > 0.5 and e.w > 0.05:
 			e.w = move_toward(e.w, 0.032, dt * 0.05)
 		if p.length() > 0.93:
 			p = p.normalized() * 0.93
-		e.z = lerpf(e.z, e.w, 1.0 - exp(-dt * 1.8))
+		e.z = lerpf(e.z, e.w, grow)
 		_eyes[i] = Vector4(p.x, p.y, e.z, e.w)
 	var list := _eyes.duplicate()
 	list.resize(EYES)

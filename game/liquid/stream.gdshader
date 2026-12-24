@@ -48,7 +48,11 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = min(col * 1.25, vec3(1.0));
 	EMISSION = lamp * (streak * 0.34 * (0.5 + g) + m.x * 0.25) + col * 0.30;
-	ALPHA = 1.0;
+	float clear = 1.0 - smoothstep(0.12, 0.42, cloud);           // water: only its edges, its ripples and what glints on it can be seen
+	float edge = 1.0 - smoothstep(0.20, 0.75, face);
+	ALBEDO *= mix(1.0, 0.55 + 0.5 * edge, clear);
+	EMISSION = mix(EMISSION, lamp * (streak * 0.75 * smoothstep(0.35, 0.75, g) + m.x * 0.8) + vec3(0.10, 0.12, 0.13) * smoothstep(0.55, 0.8, g), clear);
+	ALPHA = mix(1.0, clamp(0.26 + 0.40 * edge + 0.7 * streak * g + 0.35 * smoothstep(0.52, 0.75, g), 0.0, 0.92), clear);
 }
 
 void light() {

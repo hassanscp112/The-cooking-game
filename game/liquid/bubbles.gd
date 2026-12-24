@@ -5,7 +5,8 @@ extends MultiMeshInstance3D
 
 const MANY := 40
 var _mm := MultiMesh.new()
-var _all := []                   # [place, age, life, size]
+var _all := []                   # [place, age, life, size, how it drifts]
+var _beat := 0
 var _owed := 0.0
 var _rng := RandomNumberGenerator.new()
 var burst := func(_p: Vector2, _size: float) -> void: pass
@@ -25,8 +26,7 @@ func _init() -> void:
 	_mm.visible_instance_count = 0
 	multimesh = _mm
 	var m := ShaderMaterial.new()
-	m.shader = preload("res://liquid/drop.gdshader")
-	m.set_shader_parameter("skin", 1.0)
+	m.shader = preload("res://liquid/bubble.gdshader")
 	m.render_priority = 109
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -37,7 +37,7 @@ func _init() -> void:
 func froth(p: Vector2, n: int, spread: float) -> void:
 	for i in n:
 		if _all.size() < MANY:
-			_all.append([p + Vector2(_rng.randf_range(-spread, spread), _rng.randf_range(-spread, spread)), 0.0, _rng.randf_range(0.25, 1.1), _rng.randf_range(0.014, 0.034)])
+			_all.append([p + Vector2(_rng.randf_range(-spread, spread), _rng.randf_range(-spread, spread)), 0.0, _rng.randf_range(0.25, 1.1), _rng.randf_range(0.014, 0.034), Vector2.ZERO])
 
 
 func frame(top: Surface, flow: Flow, hot: float, c: Color, thick: float, dt: float) -> void:
@@ -53,11 +53,15 @@ func frame(top: Surface, flow: Flow, hot: float, c: Color, thick: float, dt: flo
 		else:
 			p = Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.80, 0.95)
 		var big := _rng.randf()
-		_all.append([p.limit_length(0.95), 0.0, _rng.randf_range(0.25, 0.9) + thick * 0.8, lerpf(0.018, 0.035 + 0.075 * hot * (1.0 + thick), big * big)])
+		_all.append([p.limit_length(0.95), 0.0, _rng.randf_range(0.25, 0.9) + thick * 0.8, lerpf(0.018, 0.035 + 0.075 * hot * (1.0 + thick), big * big), flow.at(p)])
 	var left := []
-	for b in _all:
+	_beat += 1
+	for i in _all.size():
+		var b: Array = _all[i]
 		b[1] += dt
-		b[0] += flow.at(b[0]) * dt
+		if (i + _beat) % 4 == 0:
+			b[4] = flow.at(b[0])
+		b[0] += b[4] * dt
 		if (b[0] as Vector2).length() > 0.955:
 			b[0] = (b[0] as Vector2).normalized() * 0.955
 		if b[1] > b[2]:
