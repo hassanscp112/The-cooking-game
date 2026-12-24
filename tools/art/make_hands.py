@@ -1,6 +1,7 @@
-"""The cook's two hands with sleeves: one chunky, warm, slightly knobbly pair for the whole game.
+"""The cook's two hands: slim felt mittens with a leather palm, out of a wide worn sleeve. The travelers have the same ones.
    python make_hands.py OUT_DIR SCANS_DIR
-Hand space: palm centre is the origin, fingers point to -Z, back of the hand is +Y, the right thumb is at -X."""
+Hand space: palm centre is the origin, fingers point to -Z, back of the hand is +Y, the right thumb is at -X.
+All four fingers are in one block. It still has the bones of four, so that it can follow a tapered handle."""
 import json
 import os
 import sys
@@ -11,190 +12,227 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sdfkit import *  # noqa
 from scans import Scan  # noqa
 
-OUT = sys.argv[1]
-LINEN = Scan(os.path.join(sys.argv[2], 'cloth_burlap-dense'), .8, .92, (1.06, .95, .80), 128)      # worn brown linen, CC0 photo
+OUT, SCANS = sys.argv[1], sys.argv[2]
+scan = lambda n, *a: Scan(os.path.join(SCANS, n), *a)
+FELT = scan('cloth_felt-dirty', .5, 1.10, (1.10, .97, .80), 128)
+FELT.c = FELT.c * .55 + FELT.c.mean((0, 1)) * .45                    # calmer: at 360 lines every hair is a dot
+HIDE = scan('leather_worn-dark', .55, 1.05, (1.08, .95, .74), 128)
+LINEN = scan('cloth_burlap-dense', .5, .80, (1.05, .97, .86), 128)
 A = lambda *x: np.array(x, float)
 
 # joints in centimetres. Each finger: knuckle, middle joint, end joint, tip
 F = {
-    'Thumb': dict(j=[A(-2.5, -.9, 3.1), A(-5.0, -1.5, .9), A(-6.5, -2.0, -1.8), A(-7.3, -2.35, -4.1)], r=[1.75, 1.38, 1.26, 1.08]),
-    'Index': dict(j=[A(-3.35, .25, -4.4), A(-3.85, .15, -8.2), A(-4.1, -.35, -10.7), A(-4.25, -.95, -12.7)], r=[1.25, 1.14, 1.05, .94]),
-    'Middle': dict(j=[A(-1.0, .5, -4.9), A(-1.05, .4, -9.2), A(-1.08, -.15, -12.0), A(-1.1, -.8, -14.1)], r=[1.27, 1.17, 1.08, .97]),
-    'Ring': dict(j=[A(1.3, .3, -4.6), A(1.75, .15, -8.6), A(1.95, -.4, -11.2), A(2.1, -1.05, -13.2)], r=[1.2, 1.1, 1.02, .92]),
-    'Pinky': dict(j=[A(3.4, -.1, -3.7), A(4.25, -.3, -6.8), A(4.65, -.75, -8.9), A(4.9, -1.3, -10.6)], r=[1.08, .98, .9, .8]),
+    'Thumb': dict(j=[A(-1.9, -.5, 3.0), A(-3.9, -1.0, 1.1), A(-5.0, -1.3, -1.0), A(-5.5, -1.5, -2.9)], r=[1.45, 1.32, 1.27, 1.12]),
+    'Index': dict(j=[A(-2.35, .12, -3.2), A(-2.35, .10, -5.8), A(-2.25, -.05, -7.8), A(-2.05, -.25, -9.0)], r=[1.50, 1.44, 1.36, 1.22]),
+    'Middle': dict(j=[A(-.80, .18, -3.4), A(-.80, .16, -6.2), A(-.78, .0, -8.4), A(-.72, -.2, -9.7)], r=[1.55, 1.48, 1.38, 1.22]),
+    'Ring': dict(j=[A(.80, .18, -3.4), A(.80, .16, -6.2), A(.78, .0, -8.3), A(.72, -.2, -9.6)], r=[1.55, 1.48, 1.38, 1.22]),
+    'Pinky': dict(j=[A(2.35, .12, -3.1), A(2.35, .10, -5.6), A(2.25, -.05, -7.4), A(2.05, -.25, -8.5)], r=[1.48, 1.42, 1.34, 1.20]),
 }
 WRIST = A(0, 0, 5.4)
-CUFF, ELBOW, END = 9.4, 33., 64.
+CUFF, ELBOW, END = 8.6, 33., 64.
 names, parents, pos, seg = ['Wrist', 'Palm', 'Elbow'], [-1, 0, 0], [WRIST, A(0, 0, 3.), A(0, 0, ELBOW)], [None, None, None]
 for n, f in F.items():
     for k in range(3):
         names.append(f'{n}{k + 1}')
         parents.append(1 if k == 0 else len(names) - 2)
         pos.append(f['j'][k])
-        seg.append((f['j'][k], f['j'][k + 1], (f['r'][k] + f['r'][k + 1]) / 2))
 
 
-def finger(p, f, tip=True):
+def chain(p, f, k0=.1):
+    d = cone(p, f['j'][0], f['j'][1], f['r'][0], f['r'][1])
+    for k in (1, 2):
+        d = smin(d, cone(p, f['j'][k], f['j'][k + 1], f['r'][k], f['r'][k + 1]), k0)
+    return d
+
+
+def block(p):
+    """the four fingers in their one felt pocket, with the palm"""
     d = 9e9
-    for k in range(3):
-        d = smin(d, cone(p, f['j'][k], f['j'][k + 1], f['r'][k], f['r'][k + 1]), .12) if k else cone(p, f['j'][0], f['j'][1], f['r'][0], f['r'][1])
-    for k in (1, 2):                                # joints are a little wider than the bones between them
-        d = smin(d, sphere(p, f['j'][k] + A(0, .12, 0), f['r'][k] * 1.05), .25)
-    pad = f['j'][3] * .72 + f['j'][2] * .28 + A(0, -.18, 0)   # soft pad under the tip
-    d = smin(d, sphere(p, pad, f['r'][3] * 1.0), .35)
-    return d
-
-
-def palm(p):
-    q = p.copy()
-    q[..., 1] = q[..., 1] - .55 * (1 - (q[..., 0] / 4.6) ** 2)          # the back is arched, the palm is hollow
-    t = np.clip((q[..., 2] + 5) / 10, 0, 1)
-    q[..., 0] = q[..., 0] / (1.02 - .2 * t ** 1.5)
-    d = box(q, (0, 0, .1), (4.55, 1.62, 5.0), 1.5) * .92
-    d = smin(d, ellipsoid(p, (2.9, -.9, 1.8), (1.7, 1.35, 3.4)), .9)    # heel of the hand
-    d = smin(d, ellipsoid(p, (-2.7, -.95, 2.0), (1.9, 1.55, 3.0)), 1.)  # ball of the thumb
-    d = smax(d, -ellipsoid(p, (.3, -2.55, -.9), (2.0, 1.1, 2.7)), .8)   # hollow
     for f in list(F.values())[1:]:
-        d = smin(d, sphere(p, f['j'][0] + A(0, .45, .15), 1.02), .55)   # knuckles
-    d = smin(d, cone(p, (0, 0, 4.4), (0, .05, 13), 2.55, 2.75) * 1., 1.6)
-    return d
+        d = np.minimum(d, chain(p, f)) if np.isscalar(d) else smin(d, chain(p, f), .55)
+    t = np.clip((p[..., 2] + 4) / 9, 0, 1)
+    q = p.copy()
+    q[..., 0] = q[..., 0] / (1.0 - .24 * t ** 1.6)                        # narrower towards the wrist
+    palm = box(q, (0, .05, .6), (3.82, 1.58, 4.6), 1.5) * .9
+    d = smin(d, palm, .8)
+    return smin(d, cone(p, (0, 0, 4.4), (0, .05, 15), 2.35, 2.45), 1.4)
 
 
-def skin(p):
-    fs = [finger(p, f) for f in F.values()]
-    d = palm(p)
-    r = 9e9
-    for i, f in enumerate(fs):
-        r = np.minimum(r, smin(f, d, .95 if i else 1.5))
-    r = smax(r, p[..., 2] - 12.2, .4)
-    return r
+def thumb(p):
+    return chain(p, F['Thumb'], .25)
 
 
-def sleeve(p):
-    z = p[..., 2]
-    t = np.clip((z - CUFF) / 30., 0, 1)
-    a = np.arctan2(p[..., 1], p[..., 0])
-    fold = .22 * np.sin(a * 3 + z * .55) + .16 * np.sin(a * 5 - z * .8 + 1) + .2 * np.sin(z * 1.1 + 2 * np.cos(a))
-    r = np.hypot(p[..., 0], p[..., 1] * 1.06)
-    R = 3.75 + 2.3 * t ** .8 + 1.2 * step(38, 64, z) + fold * step(0, .16, t)
-    tube = np.maximum(np.abs(r - R) - .28, np.maximum(CUFF - .1 - z, z - END))
-    # rolled-up cuff: two fat turns of linen
-    for zc, rr, w in ((CUFF + .55, 3.95, .92), (CUFF + 1.9, 4.2, .86)):
-        wob = .14 * np.sin(a * 4 + zc) + .1 * np.sin(a * 7)
-        tube = smin(tube, np.hypot(r - rr - wob, (z - zc) * .85) - w, .16)
-    return smax(tube, z - END, .3) * .8
+def mitten(p):
+    d = smin(block(p), thumb(p), .7)
+    return smax(d, p[..., 2] - 12.8, .3)
+
+
+def hem(p):
+    """the mitten ends in a hem, and its knitted wrist comes out from under it"""
+    return smax(mitten(p), p[..., 2] - 5.15, .25)
+
+
+def wrist(sides=16):
+    """even rings: a tube with few, uneven sides gets drawn lines all over"""
+    rings = [4.2, 5.4, 6.3, 7.2, 8.1, 9.2, 12.6]
+    a = np.arange(sides) / sides * 2 * np.pi
+    v = []
+    for z in rings:
+        lo, hi = np.full(sides, .5), np.full(sides, 5.)
+        for _ in range(30):                                               # where the arm ends, that way
+            m = (lo + hi) / 2
+            out = mitten(np.stack([np.cos(a) * m, np.sin(a) * m, np.full(sides, z)], -1)) > 0
+            hi, lo = np.where(out, m, hi), np.where(out, lo, m)
+        r = lo - .16
+        v += [(np.cos(b) * q, np.sin(b) * q, z) for b, q in zip(a, r)]
+    t = []
+    for i in range(len(rings) - 1):
+        for k in range(sides):
+            q = [i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k]
+            t += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
+    return np.array(v), np.array(t)
+
+
+def sleeve(sides=16):
+    """rings again, from deep inside round the fold, over the turn-up and up the arm. Its picture is unrolled along the way."""
+    c = CUFF
+    #        z, radius, light, how much of the folds it has
+    prof = [(c + 5.6, .15, .05, 0.), (c + 5.5, 3.10, .10, .2), (c + 1.6, 3.32, .22, .4), (c + .35, 3.52, .55, .6), (c - .12, 3.86, 1., .8), (c - .05, 4.20, 1., 1.), (c + .45, 4.42, 1., 1.),
+            (c + 1.9, 4.50, 1., 1.), (c + 3.4, 4.56, 1., 1.), (c + 4.15, 4.60, 1., 1.), (c + 4.42, 4.36, .7, 1.), (c + 4.40, 3.98, .30, .9), (c + 5.0, 3.94, .42, .5), (c + 6.4, 3.98, .95, .4)]
+    for z in (17.6, 20.4, 23.4, 26.6, 29.8, 33., 36.4, 40.5, 46., 54., END):
+        prof.append((z, 3.92 + 1.5 * np.clip((z - c) / 30., 0, 1) ** 1.2 + 1.3 * step(38, 64, z), 1., 1.))
+    a = np.linspace(-np.pi, np.pi, sides + 1) - np.pi / 2                 # the seam of the picture runs underneath
+    v, way, s = [], [], 0.
+    for i, (z, r, l, k) in enumerate(prof):
+        if i:
+            s += np.hypot(z - prof[i - 1][0], r - prof[i - 1][1])
+        up = step(c + 5, c + 10, z)
+        fold = (1 - up) * (.10 * np.sin(a * 3 + 1) + .07 * np.sin(a * 5)) + up * (.17 * np.sin(a * 3 + z * .5) + .12 * np.sin(a * 5 - z * .7 + 1) + .20 * np.sin(z * .9 + 2 * np.cos(a)))
+        rr = r + fold * k
+        v.append(np.stack([np.cos(a) * rr, np.sin(a) * rr / 1.05, np.full(len(a), z)], -1))
+        way.append(np.stack([np.full(len(a), s), a, np.full(len(a), l)], -1))
+    m = sides + 1
+    t = np.array([q for i in range(len(prof) - 1) for k in range(sides) for q in
+                  ((i * m + k, i * m + k + 1, (i + 1) * m + k + 1), (i * m + k, (i + 1) * m + k + 1, (i + 1) * m + k))])
+    v, way = np.concatenate(v), np.concatenate(way)
+    f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+    n = np.zeros_like(v)
+    for k in range(3):
+        np.add.at(n, t[:, k], f)
+    n[::m] = n[m - 1::m] = n[::m] + n[m - 1::m]
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    # as many dots per centimetre along the arm as round it, a little fewer above the elbow
+    e = way[:, 0]
+    knee = e[np.searchsorted(v[::m, 2][7:], ELBOW + 4) * m + 7 * m]
+    u = np.where(e < knee, e / knee * .72, .72 + .28 * (e - knee) / np.maximum(e.max() - knee, 1e-6))
+    uv = np.stack([u, (a[None] - a[0]).repeat(len(prof), 0).ravel() / (2 * np.pi)], -1)
+    return v, n, uv, t, way
 
 
 def weights(v):
-    d = np.empty((len(v), len(names)))
-    d[:, 0] = cone(v, (0, 0, 12), WRIST + A(0, 0, .8), 2.6, 2.6)
-    d[:, 1] = np.minimum(box(v, (0, 0, .2), (3.7, 1.0, 4.2), .6), cone(v, (-1.8, -.5, 3), (-2.4, -.6, .5), .6, .6)) - .55
-    d[:, 2] = 99
-    for i in range(3, len(names)):
-        a, b, r = seg[i]
-        d[:, i] = cone(v, a, b, r, r)
-    for i in range(3, len(names)):                   # a finger bone only counts beyond its own joint
-        a, b, r = seg[i]
-        u = (b - a) / np.linalg.norm(b - a)
-        along = (v - a) @ u
-        d[:, i] += np.maximum(0, -along) * .55
-    m = d.min(1, keepdims=True)
-    w = np.exp(-((d - m) / .42) ** 2)
+    """the block bends like cloth: softly from finger to finger and round every joint"""
+    n = len(names)
+    w = np.zeros((len(v), n))
+    fs = list(F.values())
+    # along the block: palm, then first, second and third bones
+    x = np.array([f['j'][0][0] for f in fs[1:]])
+    s = np.clip(np.interp(v[:, 0], x, np.arange(4.)), 0, 3)
+    side = np.maximum(0, 1 - np.abs(s[:, None] - np.arange(4)))
+    is_thumb = np.clip(.5 + .5 * (block(v) - thumb(v)) / .55, 0, 1)
+    back = step(8.2, 5.2, v[:, 2])                                        # 1 on the hand, 0 up the arm
+    for i in range(4):
+        f = fs[i + 1]
+        z = [q[2] for q in f['j']]
+        a1, a2, a3 = (1 - step(zz - .95, zz + .95, v[:, 2]) for zz in z[:3])
+        c = 3 + 3 * (i + 1)
+        w[:, c + 2] = side[:, i] * a3
+        w[:, c + 1] = side[:, i] * (a2 - a2 * a3)
+        w[:, c] = side[:, i] * (a1 - a1 * a2)
+        w[:, 1] += side[:, i] * (1 - a1)
+    w *= (1 - is_thumb)[:, None]
+    f = fs[0]
+    al = np.zeros((len(v), 3))
+    for k in range(3):                                                    # how far past each thumb joint
+        u = f['j'][k + 1] - f['j'][max(k - 1, 0)]
+        al[:, k] = step(-.8, .8, (v - f['j'][k]) @ (u / np.linalg.norm(u)))
+    w[:, 5] += is_thumb * al[:, 2]
+    w[:, 4] += is_thumb * al[:, 1] * (1 - al[:, 2])
+    w[:, 3] += is_thumb * (1 - al[:, 1]) * (.35 + .65 * al[:, 0])
+    w[:, 1] += is_thumb * (1 - al[:, 1]) * .65 * (1 - al[:, 0])
+    w[:, 1:] *= back[:, None]
+    w[:, 0] = 1 - back
     k = np.argsort(-w, 1)[:, :4]
     ww = np.take_along_axis(w, k, 1)
-    ww[ww < .03] = 0
+    ww[ww < .02] = 0
     return k, ww / ww.sum(1, keepdims=True)
 
 
-def basis_nail(f):
-    a, b = f['j'][2], f['j'][3]
-    u = (b - a) / np.linalg.norm(b - a)
-    return b, u
-
-
 N1, N2 = Noise(3), Noise(11)
-SK = dict(base='#c98a5e', light='#e3ab7a', dark='#8d5236', red='#c0593c', deep='#5b2c22', nail='#eec3a0', edge='#7a3f2c')
-SK = {k: hexc(v) for k, v in SK.items()}
+INK, THREAD = hexc('#2a1f18'), hexc('#c7ab7c')
 
 
-def paint_skin(at):
+def stitches(along, across, gap=.75, wide=.13, long=.27):
+    """a running seam: short threads along a line"""
+    return step(wide, wide * .5, np.abs(across)) * step(long, long * .7, np.abs((along / gap) % 1 - .5) * gap)
+
+
+def paint_felt(at):
     p, n, ao = at['p'], at['n'], at['ao']
-    strokes = N1.fbm(p * [1.6, 1.6, .55], .8, 4)                          # brush marks run along the hand
-    c = mix(SK['base'], SK['light'], step(.42, .66, strokes) * .55 + .35 * step(.1, .9, n[..., 1]))
-    c = mix(c, SK['dark'], step(.56, .36, strokes) * .4)
-    red = np.zeros(len(p))
-    dark = np.zeros(len(p))
-    for nm, f in F.items():
-        for k in (0, 1, 2) if nm != 'Thumb' else (1, 2):                  # rosy knuckles with drawn creases on top
-            j = f['j'][k]
-            u = f['j'][min(k + 1, 3)] - f['j'][k]
-            u = u / np.linalg.norm(u)
-            q = p - j
-            d = np.linalg.norm(q, axis=-1)
-            up = step(.0, .5, n[..., 1])
-            red = np.maximum(red, step(f['r'][k] * 1.9, f['r'][k] * .7, d) * (.75 if k == 0 else .6) * (.45 + .55 * up))
-            if k:
-                al = q @ u
-                for o in (-.28, .12, .5):
-                    dark = np.maximum(dark, step(.17, .05, np.abs(al - o + .12 * np.sin(q[..., 0] * 3))) * up * step(f['r'][k] * 1.5, f['r'][k] * .9, d) * .55)
-                dark = np.maximum(dark, step(.2, .05, np.abs(al)) * step(.0, -.5, n[..., 1]) * step(f['r'][k] * 1.6, f['r'][k], d) * .7)
-        tip = np.linalg.norm(p - f['j'][3], axis=-1)
-        red = np.maximum(red, step(2.1, .5, tip) * .55)
-    # palm lines
-    lp = step(-.2, -.7, n[..., 1]) * step(-5.6, -4.6, p[..., 2]) * step(5.5, 4.5, p[..., 2])
-    for fn in (lambda x, z: z + 2.6 - .10 * (x + 1.5) ** 2 + .15 * x, lambda x, z: z + .6 - .09 * (x + 3.4) ** 2 + .2 * x, lambda x, z: np.hypot(x + 3.4, (z - 2.6) * .8) - 2.9):
-        dark = np.maximum(dark, lp * step(.2, .06, np.abs(fn(p[..., 0], p[..., 2]))) * .75)
-    c = mix(c, SK['red'], red * .55)
-    # tendons, lightly
-    back = step(.6, .95, n[..., 1]) * step(5, 3, p[..., 2]) * step(-4.6, -3, p[..., 2])
-    for x0 in (-2.6, -.8, .95, 2.6):
-        c = mix(c, SK['light'], back * step(.42, .1, np.abs(p[..., 0] - x0 * (.75 + .25 * np.clip(-p[..., 2] / 4, -1, 1)))) * .3)
-    c = mix(c, SK['deep'], dark)
-    # nails
-    for nm, f in F.items():
-        b, u = basis_nail(f)
-        side = np.cross(u, A(0, 1, 0)) if nm != 'Thumb' else np.cross(u, A(-.45, .9, 0))
-        side /= np.linalg.norm(side)
-        up = np.cross(side, u)
-        q = p - (b + u * .12)
-        x, z, y = q @ side / (f['r'][3] * .78), q @ u / (f['r'][3] * 1.05), q @ up
-        e = np.maximum(np.abs(x) ** 2.4 + np.abs(z) ** 2.6, 0)
-        on = step(.1, .3, y) * step(.25, .6, n @ up)
-        c = mix(c, SK['edge'], step(1.75, 1.3, e) * on)
-        c = mix(c, mix(SK['nail'], hexc('#fff0dc'), step(.45, .75, z)), step(1.0, .82, e) * on)
-    c = mix(c, SK['deep'], np.clip(1 - ao, 0, 1) ** 1.2 * .75)
-    dust = step(.62, .72, N2.fbm(p, .9, 3)) * .35                          # a cook's hands are never quite clean of flour
-    c = mix(c, hexc('#ecd9b8'), dust * step(2, -4, p[..., 2]))
+    x, y, z = p.T
+    c = FELT.at(x / 15 + .13, z / 15 + y / 22)
+    c = c * (.84 + .36 * step(.32, .7, N1.fbm(p, .35, 3)))[:, None]
+    # a leather palm, sewn on: also along the inside of the fingers and the thumb
+    edge = -n[:, 1] - .30 - .22 * step(3.4, 5.2, z) * 3 + .10 * (N2.fbm(p, .7, 2) - .5)
+    hide = step(-.05, .05, edge) * step(5.0, 4.6, z)
+    c = mix(c, HIDE.at(x / 13 + .4, z / 13) * (.85 + .3 * N1.fbm(p, .8, 3))[:, None], hide)
+    c = mix(c, INK, step(.13, .03, np.abs(edge)) * step(5.2, 4.8, z) * .75)
+    # the seam round the wrist, and a darn on the back
+    c = mix(c, INK, step(.3, .12, np.abs(z - 4.55)) * .35)
+    a = np.arctan2(y, x)
+    c = mix(c, THREAD, stitches(a * 2.3, z - 4.55, .62))
+    if SIDE_DARN:
+        q = np.abs(x - 1.15) * .95, np.abs(z + .9)
+        on = step(.25, .5, n[:, 1])
+        patch = step(1.38, 1.30, np.maximum(q[0], q[1])) * on
+        c = mix(c, LINEN.at(x / 9, z / 9) * [.74, .62, .56], patch)
+        rim = np.maximum(q[0], q[1])
+        c = mix(c, INK, step(.16, .05, np.abs(rim - 1.36)) * on * .7)
+        c = mix(c, THREAD, step(.34, .24, np.abs(rim - 1.36)) * step(.11, .06, np.abs(((x + z) / .62) % 1 - .5) * .62) * on)
+    c = mix(c, hexc('#1d1511'), step(.60, .74, N1.fbm(p + 20., .45, 3)) * .45 * step(1, -5, z))      # soot at the tips
+    knit = step(5.0, 5.3, z)
+    c = mix(c, c * [.70, .66, .62] * (.86 + .28 * step(-.4, .4, np.sin(a * 16)))[:, None], knit)      # ribs
+    c = c * (.50 + .50 * ao)[:, None]
     return np.concatenate([c, np.ones((len(p), 1))], -1)
 
 
 def paint_cloth(at):
-    p, n, ao = at['p'], at['n'], at['ao']
-    z = p[..., 2]
-    a = np.arctan2(p[..., 1], p[..., 0])
-    weave = N1.fbm(np.stack([a * 6, z * 1.8, a * 0], -1), .9, 4)
-    c = LINEN.at(a / (2 * np.pi), z / 25.)
-    c = c * (.80 + .4 * step(.35, .7, N2.fbm(p, .35, 3)))[:, None]                       # washed out here, dark with use there
-    c = mix(c, hexc('#33241a'), step(.60, .74, N1.fbm(p + 40., .42, 3)) * .55)          # old stains
-    c = c * (1 - .38 * step(CUFF + 3.4, CUFF + 1.2, z) * step(.5, .62, N2.fbm(p, 1.6, 2)))[:, None]      # the cuffs have seen the pot
-    seam = step(.12, .05, np.abs(((z * 1.05) % 1.1) - .55)) * step(.09, .04, np.abs(a - 1.2)) * step(CUFF + 3.2, CUFF + 3.8, z)
-    c = mix(c, hexc('#2c2018'), seam)
-    # the band takes the player's colour: alpha 0 marks it
-    band = step(CUFF + 2.95, CUFF + 3.1, z) * step(CUFF + 5.25, CUFF + 5.1, z)
-    trim = step(.22, .1, np.minimum(np.abs(z - CUFF - 3.05), np.abs(z - CUFF - 5.15)))
-    zig = np.abs((a * 3.2 / 1.) % 1 - .5) * 1.4 + CUFF + 3.75
-    c = mix(c, mix(hexc('#ffffff') * .50, hexc('#ffffff') * .72, step(.4, .6, weave)), band)
-    stitch = band * step(.24, .12, np.abs(z - zig))
-    c = mix(c, hexc('#c9a66a'), stitch)
-    c = mix(c, hexc('#4a2c20'), trim * .9)
-    c = c * (.42 + .58 * ao)[:, None]
-    mask = 1 - band * (1 - stitch) * (1 - trim)
-    return np.concatenate([c, mask[:, None]], -1)
+    p, (s, a, lit) = at['p'], at['way'].T
+    z = p[:, 2]
+    r = np.hypot(p[:, 0], p[:, 1])
+    c = LINEN.at(a / (2 * np.pi) * 2, s / 15.)
+    c = c * (.90 + .24 * N2.fbm(p, .22, 3))[:, None]                                       # a little paler here, darker there
+    c = mix(c, hexc('#33241a'), step(.66, .80, N1.fbm(p + 40., .30, 3)) * .45)          # two or three old stains
+    c = c * (.86 + .26 * step(-.6, .8, np.sin(a * 5 + .8 * np.sin(s * .16) + 1) + .5 * np.sin(a * 11 - s * .1)))[:, None]      # soft folds run along the arm
+    s0 = s - FOLD                                                                         # along the turn-up, from the fold back
+    up = step(4.95, 4.75, s0)
+    c = mix(c, c * [.84, .82, .80], up)                                                    # it shows the inside of the cloth
+    c = mix(c, THREAD * .8, stitches(a * 4.5, s0 - 4.3, .8) * up)
+    # the band on it takes the player's colour: alpha 0 marks it
+    band = step(1.35, 1.45, s0) * step(3.55, 3.45, s0)
+    weave = .80 + .20 * step(-.3, .3, np.sin(s0 * 9.) * np.sin(a * 26))
+    c = mix(c, np.stack([weave * (.75 + .5 * (N2.fbm(p, .5, 3)))] * 3, -1), band)
+    c = mix(c, INK, step(.12, .05, np.minimum(np.abs(s0 - 1.4), np.abs(s0 - 3.5))) * .5)
+    c = mix(c, INK, step(.13, .06, np.abs(a + .35) * r) * step(5.6, 6.0, s0) * .6)       # the sewn edge up the arm
+    c = c * lit[:, None]
+    return np.concatenate([c, 1 - band[:, None]], -1)
 
 
-def part(f, lo, hi, cell, tris, size, paint, reach):
+def part(f, lo, hi, cell, tris, size, paint, reach, more=None):
     v, t = mesh(f, lo, hi, cell, tris)
     n = normals_of(f, v)
+    if more:
+        t = np.concatenate([t, more[1] + len(v)])
+        v, n = np.concatenate([v, more[0]]), np.concatenate([n, normals_of(mitten, more[0])])
     m, t, uv = unwrap(v, t, 3, size)
     v, n = v[m], n[m]
     ao = occlusion(f, v, n, reach)
@@ -202,15 +240,18 @@ def part(f, lo, hi, cell, tris, size, paint, reach):
     return v, n, uv, t, img
 
 
-full = lambda p: np.minimum(skin(p), sleeve(p))
+SIDE_DARN = True
 quick = '--quick' in sys.argv
-hv = part(skin, (-10, -4.5, -17), (7.5, 4, 13), .3 if quick else .16, 2300, 256, paint_skin, 1.6)
-sv = part(sleeve, (-9, -9, 8), (9, 9, 65), .4 if quick else .3, 900, 256, paint_cloth, 2.4)
-# one picture for both, hand left, sleeve right
+hv = part(hem, (-8.5, -4.5, -12.5), (6, 4, 6.5), .3 if quick else .16, 1350, 256, paint_felt, 1.4, wrist())
+v, n, uv, t, way = sleeve()
+FOLD = way[5 * 17, 0]
+sv = (v, n, uv, t, bake((512, 256), uv, t, dict(p=v, way=way), paint_cloth))
+print('mitten', (hv[0].max(0) - hv[0].min(0)).round(1), 'tip', hv[0][:, 2].min().round(1), 'sleeve', np.hypot(v[:, 0], v[:, 1])[:17 * 11].max().round(1) * 2, 'across')
+# one picture for both: the hand on the left third, the sleeve on the rest
 img = np.concatenate([hv[4], sv[4]], 1)
 v = np.concatenate([hv[0], sv[0]])
 n = np.concatenate([hv[1], sv[1]])
-uv = np.concatenate([hv[2] * [.5, 1], sv[2] * [.5, 1] + [.5, 0]])
+uv = np.concatenate([hv[2] * [1 / 3, 1], sv[2] * [2 / 3, 1] + [1 / 3, 0]])
 t = np.concatenate([hv[3], sv[3] + len(hv[0])])
 k, w = weights(v)
 e = step(ELBOW - 5, ELBOW + 5, sv[0][:, 2])            # the sleeve bends softly at the elbow

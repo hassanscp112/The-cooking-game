@@ -186,6 +186,15 @@ func _do(c: String) -> void:
 			main.title_cam.make_current()
 			main.view.use_camera(main.title_cam)
 			main.title_cam.look_at_from_position(Vector3(float(w[1]), float(w[2]), float(w[3])), Vector3(float(w[4]), float(w[5]), float(w[6])))
+		"close":                                            # close AROUND UP FAR [left]: looks at a hand from there, in degrees and metres, 0 0 is your own side
+			var me := main.kitchen.my_cook()
+			var at: Vector3 = me.hands[1 if w.size() > 4 else 0].shown * Vector3(0, 0, 0.02)
+			var way := me.facing() * Basis(Vector3.UP, deg_to_rad(float(w[1]))) * Basis(Vector3.RIGHT, -deg_to_rad(float(w[2]))) * Vector3.BACK
+			main.title_cam.fov = 40
+			main.set_process(false)
+			main.title_cam.make_current()
+			main.view.use_camera(main.title_cam)
+			main.title_cam.look_at_from_position(at + way * float(w[3]), at)
 		"mycam":
 			main.set_process(true)
 			main.kitchen.my_cook().camera.make_current()

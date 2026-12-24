@@ -5,6 +5,7 @@ const NAMES := ["Thumb", "Index", "Middle", "Ring", "Pinky"]
 ## how far each joint bends when a finger is fully closed, in radians
 const BEND := [[0.75, 0.75, 1.15], [1.45, 1.75, 1.1], [1.5, 1.75, 1.1], [1.55, 1.75, 1.1], [1.6, 1.75, 1.1]]
 const OPEN := -0.12
+const POCKET := 0.35           # how much further one finger can bend than its neighbours, in radians
 
 static var _joints := []      # [finger][joint 0..3] in hand space (right hand)
 static var _radii := []
@@ -95,6 +96,12 @@ func wrap(shapes: Array, at: Transform3D, limit := 1.0, squeeze := 0.0015) -> vo
 				ang = trial
 		for k in 3:
 			want[f * 3 + k] = ang[k]
+	for k in 3:                                 # the four are in one pocket: none gets far ahead of the one that is held up
+		var least := INF
+		for f in range(1, 5):
+			least = minf(least, want[f * 3 + k])
+		for f in range(1, 5):
+			want[f * 3 + k] = minf(want[f * 3 + k], least + POCKET)
 
 
 func _chain(f: int, ang: Array) -> Array:
@@ -108,7 +115,7 @@ func _chain(f: int, ang: Array) -> Array:
 
 
 func _fan(f: int, s: float) -> float:
-	return s * side * [1.2, 1.0, 0.25, -0.55, -1.3][f]
+	return s * side * (1.2 if f == 0 else 0.0)
 
 
 func update(dt: float) -> void:
