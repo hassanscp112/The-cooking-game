@@ -52,8 +52,8 @@ func call_one() -> int:
 
 ## not the same twice at one fire, as long as there are enough different ones
 func _somebody() -> String:
-	var others := Figure.guests().filter(func(k: String) -> bool: return not who.values().any(func(t: Traveler) -> bool: return t.kind == k))
-	return (others if others else Figure.guests()).pick_random()
+	var others := Figure.travelers().filter(func(k: String) -> bool: return not who.values().any(func(t: Traveler) -> bool: return t.kind == k))
+	return (others if others else Figure.travelers()).pick_random()
 
 
 func free_seat() -> int:
@@ -166,7 +166,7 @@ func _new(n: int, seat: int, kind: String) -> Traveler:
 	add_child(t)
 	t.ground = Paths.height
 	if not Figure.KINDS.has(kind):                           # a friend with another version of the game
-		kind = Figure.guests()[0]
+		kind = Figure.travelers()[0]
 	t.dress(figure.call(kind), kind)
 	t.fire = Clearing.FIRE + Vector3(0, 0.35, 0)
 	t.cook = _nearest_cook.bind(t)

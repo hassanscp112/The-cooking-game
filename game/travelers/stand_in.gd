@@ -12,7 +12,7 @@ const RIGHT := [
 	["toe_", "foot_", Vector3(0.125, 0.035, -0.105)]]
 
 
-static func build(_kind := "", high := 1.0, broad := 1.0, arms := true) -> Skeleton3D:
+static func build(_kind := "", high := 1.0, broad := 1.0) -> Skeleton3D:
 	var sk := Skeleton3D.new()
 	var list := JOINTS.duplicate(true)
 	for s in 2:
@@ -37,13 +37,12 @@ static func build(_kind := "", high := 1.0, broad := 1.0, arms := true) -> Skele
 	_limb(sk, where, "chest", Vector3(-0.08, 1.30, 0) * k, Vector3(0.08, 1.30, 0) * k, 0.165 * broad, grey)
 	_limb(sk, where, "head", Vector3(0, 1.61, 0.01) * k, Vector3(0, 1.69, 0.02) * k, 0.178, dark)
 	for n in ["R", "L"]:
-		if arms:
-			_limb(sk, where, "arm_" + n, where["arm_" + n], where["elbow_" + n], 0.062, grey)
-			_limb(sk, where, "elbow_" + n, where["elbow_" + n], where["hand_" + n], 0.055, dark)
-			_limb(sk, where, "hand_" + n, where["hand_" + n], where["finger_a_" + n], 0.042, grey)
-			_limb(sk, where, "finger_a_" + n, where["finger_a_" + n], where["finger_b_" + n], 0.034, grey)
-			_limb(sk, where, "finger_b_" + n, where["finger_b_" + n], where["finger_b_" + n] * 2.0 - where["finger_a_" + n], 0.030, grey)
-			_limb(sk, where, "thumb_a_" + n, where["thumb_a_" + n], where["thumb_a_" + n] + Vector3(0, -0.045, -0.02), 0.022, grey)
+		_limb(sk, where, "arm_" + n, where["arm_" + n], where["elbow_" + n], 0.062, grey)
+		_limb(sk, where, "elbow_" + n, where["elbow_" + n], where["hand_" + n], 0.055, dark)
+		_limb(sk, where, "hand_" + n, where["hand_" + n], where["finger_a_" + n], 0.042, grey)
+		_limb(sk, where, "finger_a_" + n, where["finger_a_" + n], where["finger_b_" + n], 0.034, grey)
+		_limb(sk, where, "finger_b_" + n, where["finger_b_" + n], where["finger_b_" + n] * 2.0 - where["finger_a_" + n], 0.030, grey)
+		_limb(sk, where, "thumb_a_" + n, where["thumb_a_" + n], where["thumb_a_" + n] + Vector3(0, -0.045, -0.02), 0.022, grey)
 		_limb(sk, where, "thigh_" + n, where["thigh_" + n], where["knee_" + n], 0.085, dark)
 		_limb(sk, where, "knee_" + n, where["knee_" + n], where["foot_" + n], 0.068, grey)
 		_limb(sk, where, "foot_" + n, where["foot_" + n] + Vector3(0, -0.038, 0.025), where["toe_" + n] + Vector3(0, 0.022, 0), 0.056, dark)

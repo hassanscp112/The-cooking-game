@@ -37,29 +37,12 @@ static func wear(who: Cook, seat: int) -> Runner:
 	r.top_level = true
 	who.add_child(r)
 	var kind := "cook_%d" % (seat % 4)
-	r.setup(Figure.build(kind) if Figure.KINDS.has(kind) else _until_it_is_there(seat))
+	r.setup(Figure.build(kind))
 	r.ground = func(p: Vector3) -> float: return Clearing.high(Vector2(p.x, p.z))
-	if Figure.KINDS.has(kind):
-		r.puppet.clothes.fit(Figure.of(kind, "back"), Figure.of(kind, "skirt"), Figure.of(kind, "thigh"))
+	r.puppet.clothes.fit(Figure.of(kind, "back"), Figure.of(kind, "skirt"), Figure.of(kind, "thigh"))
 	r._step_time = 0.17
 	r.tired = 0.0
 	return r
-
-
-## the old hood on a grey body with legs, as long as the cooks' own figures are not made
-static func _until_it_is_there(seat: int) -> Skeleton3D:
-	var sk := StandIn.build("", 1.0, 0.85, false)
-	var paint := Paint.mat("res://assets/hands/cook.png").duplicate()
-	paint.set_shader_parameter("band", Cook.COLORS[seat % 4])
-	for n in sk.get_node("on_head").get_children():
-		n.free()
-	for what: String in ["Hood", "Eyes"]:
-		if Paint.has("res://assets/hands/cook.glb", what):
-			var m := Paint.part("res://assets/hands/cook.glb", what)
-			m.material_override = paint if what == "Hood" else Paint.mat("res://assets/hands/cook.png", 1.4)
-			m.position = Vector3(0, EYES - 1.54, 0.01)
-			sk.get_node("on_head").add_child(m)
-	return sk
 
 
 ## once a frame, after the cook knows where it is
@@ -210,8 +193,10 @@ func frame(dt: float) -> void:
 	q = clampf(q, -0.30, 0.18) + 0.018 * -cos(2.0 * ph - 0.9) * beat
 	puppet.bones.scale = Vector3(1.0 - q * 0.55, 1.0 + q, 1.0 - q * 0.55)
 	puppet.trunk()
-	for s in 2:                                                          # its own arms are not seen: the hands bring theirs
-		puppet.hand[s] = Transform3D(Basis(), arm_root(s) + Vector3(0, -0.4, 0))
+	var inv := (transform * puppet.bones.transform).affine_inverse()
+	for s in 2:                                                          # its own arms are not seen, the hands bring theirs; but the cape lies on them
+		puppet.hand[s] = Transform3D(Basis(), inv * cook.hands[s].shown.origin)
+		puppet.elbow[s] = puppet.turn[puppet.at.chest].inverse() * (inv.basis * (cook.facing() * Vector3(Puppet.SIGN[s] * 0.55, -1.0, 0.25)))
 	puppet.limbs(dt)
 
 
