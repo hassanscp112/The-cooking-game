@@ -23,7 +23,6 @@ func _light() -> void:
 func _cart() -> void:
 	var file := "res://assets/cart/cart.glb"
 	var wood := Paint.mat("res://assets/cart/cart.png")
-	wood.set_shader_parameter("tint", Color(0.70, 0.60, 0.53))        # years of smoke: the food has to be the brightest thing
 	for part in [["Cart", wood], ["Lanterns", Paint.mat(Cards.KIT_PAINT)], ["Lantern_Glow", Paint.mat(Cards.KIT_PAINT, 1.6, Color(1.0, 0.70, 0.34))]]:
 		var m := Paint.part(file, part[0])
 		m.material_override = part[1]
