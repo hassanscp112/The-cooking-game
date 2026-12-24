@@ -12,7 +12,7 @@ The four earlier ones (witch, gnomes, hunter, miller) are shelved on branch `cla
 - `face.gd`, `face.gdshader` the face in the hood: thin white pixel lines, as in Hassan's first concept picture but "only white". The coloured round ones are in `archive/`. `taste.gd` is the only place that turns food into a face; its limits are a first guess.
 - `figure.gd`, `traveler.gdshader` the real figure; `Figure.build(cloak, tunic)` tints its two cloths, so other travelers can come from the same model. `clothes.gd` moves what hangs: cloak, skirt, hood tip, bag.
 - `stand_in.gd` a plain grey figure to try movement on (`Guests.figure = StandIn.build`).
-- `ground.gd` how high the ground is. `soft.gd`, `way.gd` following and moving in curves.
+- `paths.gd` seats, the road in and out, and ways round the fire and the logs, all read from `Clearing.camp()`: nothing to change here when a log moves. `soft.gd`, `way.gd` following and moving in curves.
 
 The faces are drawn cell by cell in `tools/travelers/faces.py`.
 
@@ -29,5 +29,5 @@ The faces are drawn cell by cell in `tools/travelers/faces.py`.
 
 ## Not decided or not there yet
 - The model and its look, sounds, what counts as good food (`taste.gd`), when travelers come by themselves (`Guests.coming` is off).
-- Two seats on the log, and the way through the clearing as it is now (`FOREST`, `SEATS` in `guests.gd`). They have to be set again for a new place.
+- Every traveler looks the same so far, and they walk through each other if two want the same spot.
 - Speed: about 0.05 ms of script for one traveler on the cloud machine. Never measured on a phone.
