@@ -32,7 +32,7 @@ func _ready() -> void:
 	for n in kitchen.get_parent().get_children():
 		if n is Clearing:
 			night = n.night
-	for part in [["Poles", ["wood", "burned", "bark"], Color(0.80, 0.60, 0.44)], ["Pole_Ends", ["log_end", "burned", "moss"], Color.WHITE], ["Heaps", ["earth", "leaves", "moss"], Color.WHITE]]:
+	for part in [["Poles", ["wood", "burned", "bark"], Color(1.0, 0.73, 0.52)], ["Pole_Ends", ["log_end", "burned", "moss"], Color.WHITE], ["Heaps", ["earth", "leaves", "moss"], Color.WHITE]]:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://look/scan.gdshader")
 		for i in 3:

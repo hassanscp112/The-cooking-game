@@ -559,6 +559,10 @@ func _in_hand(dt: float) -> Transform3D:
 			p.y = lerpf(p.y, maxf(p.y, cook.kitchen.rim_of(o) + 0.065 + (b * _middle(it)).y), by)
 	# above the table, not in it
 	p.y = lerpf(p.y, maxf(p.y, TABLE_Y + 0.03 + _lift.x + (_middle(it).y if it.card.has("two") else 0.06)), clampf(_over_table.x, 0.0, 1.0))
+	if it.kind == "ladle":                                    # its bowl is a long way from the hand, and lower
+		var bowl := p - b * _middle(it)
+		var over_it := 1.0 - smoothstep(0.06, 0.26, cook.kitchen.table_gap(Vector2(bowl.x, bowl.z)))
+		p.y += maxf(0.0, TABLE_Y + 0.03 + it.deep() + _under(bowl, it) - bowl.y) * over_it
 	# the middle of what you see goes there, not the thing's own zero point
 	return Transform3D(b, p - b * _middle(it))
 

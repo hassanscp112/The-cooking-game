@@ -24,7 +24,7 @@ void fragment() {
 	const vec3 GREY = vec3(0.3, 0.59, 0.11);
 	vec3 a = texture(tile_a, UV).rgb;
 	vec3 b = texture(tile_b, UV).rgb;
-	vec3 c = texture(tile_c, UV).rgb;
+	vec3 c = texture(tile_c, UV).rgb * (soot ? vec3(1.0) : vec3(0.95, 0.60, 0.36));       // the dark wood of the ladle's handle
 	float grit = dot(a, GREY);                                   // where the iron is rubbed bright
 	float bite = sqrt(grit) - 0.12;
 	float rusty = step(0.5, COLOR.g + bite * ragged * step(0.01, COLOR.g));
