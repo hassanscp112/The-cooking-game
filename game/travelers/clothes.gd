@@ -19,6 +19,9 @@ var _tip := Soft.new(Vector2.ZERO, 1.6, 0.35)
 var _bag := Soft.new(Vector2.ZERO, 1.4, 0.3)
 var _was := Vector3.ZERO
 var _ran := Vector3.ZERO
+var _back := 0.185
+var _wide := 0.205
+var _thigh := 0.150
 var fresh := true                       # it was put somewhere else, the cloth has to fall anew
 
 
@@ -34,6 +37,13 @@ func _init(who: Body) -> void:
 			_apart[r] = absf(p.rest[p.at["cloak_0_0"]].x) * (1.0 + 0.10 * r)
 		_now.resize(COLUMNS * ROWS)
 		_old.resize(COLUMNS * ROWS)
+
+
+## how far the cloak stays off the back, the skirt and the thighs
+func fit(back: float, skirt: float, thigh: float) -> void:
+	_back = back
+	_wide = skirt
+	_thigh = thigh
 
 
 ## after the limbs are where they belong
@@ -157,12 +167,12 @@ func _fall(dt: float, g: Transform3D, inv: Transform3D) -> void:
 				_now[m] += e * 0.4 * Vector3(1, 0.4, 1)
 		for i in _now.size():
 			var q := inv * _now[i]
-			q = _out_of(q, hips + Vector3(0, -0.02, 0.0), chest, 0.185)
+			q = _out_of(q, hips + Vector3(0, -0.02, 0.0), chest, _back)
 			if sit < 0.4:
-				q = _out_of(q, hips, skirt, 0.205)
+				q = _out_of(q, hips, skirt, _wide)
 			for s in 2:
-				q = _out_of(q, hips + Vector3(Puppet.SIGN[s] * 0.09, 0, 0), knees[s], 0.150)
-				q = _out_of(q, knees[s], feet[s], 0.115)
+				q = _out_of(q, hips + Vector3(Puppet.SIGN[s] * 0.09, 0, 0), knees[s], _thigh)
+				q = _out_of(q, knees[s], feet[s], _thigh * 0.77)
 			if sit > 0.6:
 				var rim := q - Vector3(q.x, log_r, Body.BEHIND)
 				var far := rim.length()

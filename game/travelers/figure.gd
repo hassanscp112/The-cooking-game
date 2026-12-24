@@ -1,37 +1,52 @@
 class_name Figure
-## The hooded traveler's body, ready for Traveler.dress(). Made by tools/travelers/traveler.py; the two cloths can have any colour.
+## The travelers' bodies, ready for Traveler.dress(). One line in KINDS for each; the files are assets/travelers/FILE.glb and FILE.png.
+## Any skeleton with the bones Puppet knows walks, sits, eats and reacts, whatever its measures. Cloth that hangs: see clothes.gd.
 
-const MODEL := preload("res://assets/travelers/traveler.glb")
-const FACE_AT := Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.140, -0.135))      # just behind the rim of the hood
+const KINDS := {
+	"wool": {file = "traveler"},
+}
+## what a kind may say about itself, and what counts when it says nothing (metres)
+const USUAL := {
+	face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.140, -0.135)),     # where the face floats, from the head's joint: just behind the rim of the hood
+	face_wide = 0.215,             # the whole picture of the face; its lines take up four fifths of that
+	pace = 0.92,                   # walks so fast, metres a second
+	tired = 1.0,                   # how bent it goes: 0 upright, 2 very bent
+	bottom = 0.115,                # hips' joint above what it sits on
+	belly = 0.0,                   # holds a bowl so much further away from its chest
+	lap = 0.140,                   # wrists above the knee joints when its hands rest there
+	back = 0.185,                  # how far the cloak stays off the middle of the body,
+	skirt = 0.205,                 # of the skirt when it stands,
+	thigh = 0.150,                 # and of the thighs
+}
 
 static var _mats := {}
 
 
-static func build(cloak := Color.WHITE, tunic := Color.WHITE) -> Skeleton3D:
-	var whole := MODEL.instantiate()
+static func of(kind: String, what: String) -> Variant:
+	return (KINDS.get(kind, {}) as Dictionary).get(what, USUAL.get(what))
+
+
+static func build(kind := "wool") -> Skeleton3D:
+	var whole: Node = (load("res://assets/travelers/%s.glb" % KINDS[kind].file) as PackedScene).instantiate()
 	var sk: Skeleton3D = whole if whole is Skeleton3D else whole.find_children("*", "Skeleton3D", true, false)[0]
 	if sk.get_parent():
 		sk.get_parent().remove_child(sk)
 		whole.free()
 	sk.owner = null
-	var m := _material(cloak, tunic)
 	for n: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
 		n.owner = null
-		n.material_override = m
+		n.material_override = _material(kind)
 		n.extra_cull_margin = 0.6
 	return sk
 
 
-static func _material(cloak: Color, tunic: Color) -> ShaderMaterial:
-	var k := [cloak, tunic]
-	if not _mats.has(k):
+static func _material(kind: String) -> ShaderMaterial:
+	if not _mats.has(kind):
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://travelers/traveler.gdshader")
-		m.set_shader_parameter("paint", preload("res://assets/travelers/traveler.png"))
-		m.set_shader_parameter("cloak", cloak)
-		m.set_shader_parameter("tunic", tunic)
-		_mats[k] = m
-	return _mats[k]
+		m.set_shader_parameter("paint", load("res://assets/travelers/%s.png" % KINDS[kind].file))
+		_mats[kind] = m
+	return _mats[kind]
 
 
 ## the glow of the face on the hood around it

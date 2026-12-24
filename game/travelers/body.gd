@@ -55,6 +55,10 @@ var _t := 0.0
 
 # sitting
 var seat := 0.0                            # height of what it sits on
+var bottom := 0.115                        # hips above that
+var lap := 0.14                            # hands above the knees
+var reaching := false                      # its hands are at something that doesn't come closer
+var _stretch := 0.0
 var sitting := 0.0                         # 0 stands, 1 sits
 var _sit_way := 0.0                        # direction: 1 down, -1 up
 var _sit_time := 1.5
@@ -356,7 +360,7 @@ func frame(dt: float) -> void:
 	var bend := 0.0
 	if sitting > 0.0:
 		var down := smoothstep(0.12, 1.0, sitting)
-		var low := Vector3(h.x * 0.4, seat + 0.115, BEHIND)
+		var low := Vector3(h.x * 0.4, seat + bottom, BEHIND)
 		hip = Vector3(lerpf(hip.x, low.x, e), lerpf(hip.y, low.y, down) + _drop.follow(0.0, dt), lerpf(hip.z, low.z, smoothstep(0.0, 0.85, sitting)))
 		bend = 0.85 * sin(PI * clampf(sitting * 1.05, 0.0, 1.0)) * (1.0 - 0.25 * sitting)
 	var turn := Basis.from_euler(Vector3(-0.05 * firm - 0.45 * bend + 0.12 * e, 0.11 * cos(ph) * firm, 0.045 * sin(ph - 0.38) * firm))
@@ -365,7 +369,7 @@ func frame(dt: float) -> void:
 
 	# back and shoulders
 	var air := sin(_t * TAU * 0.23) * breath
-	var want := Vector3(-(0.05 + 0.12 * tired + 0.09 * firm + 0.10 * e) - lean.x, lean.y - 0.20 * cos(ph - 0.35) * firm, -lean.z - 0.035 * sin(ph - 0.38) * firm)
+	var want := Vector3(-(0.05 + 0.12 * tired + 0.09 * firm + 0.10 * e) - lean.x - _stretch, lean.y - 0.20 * cos(ph - 0.35) * firm, -lean.z - 0.035 * sin(ph - 0.38) * firm)
 	var b: Vector3 = _back.follow(want, dt) if dt > 0.0 else want
 	puppet.back = b + Vector3(0.014 * air - 0.55 * bend, 0, 0)
 	var sh: Vector2 = _shrug.follow(shrug, dt)
@@ -392,7 +396,19 @@ func frame(dt: float) -> void:
 		before_hands.call(dt)
 	for s in 2:
 		puppet.hand[s] = hands[s].frame(dt)
+	_bend_over(dt)
 	puppet.limbs(dt)
+
+
+## arms too short for what the hands are at: the back helps, as much as it takes
+func _bend_over(dt: float) -> void:
+	if not reaching:
+		_stretch = move_toward(_stretch, 0.0, dt * 0.6)
+		return
+	var short := -1.0
+	for s in 2:
+		short = maxf(short, puppet.hand[s].origin.distance_to(arm_root(s)) - puppet.arm_length() * 0.985)
+	_stretch = clampf(_stretch + maxf(short, -0.05) * dt * 22.0, 0.0, 0.7)
 
 
 ## the hips can't be higher than the legs are long
@@ -433,4 +449,4 @@ func hang(s: int) -> Transform3D:
 func on_knee(s: int) -> Transform3D:
 	var k: float = Puppet.SIGN[s]
 	var p := puppet.joint("knee_" + Puppet.SIDES[s])
-	return grip(s, p + Vector3(k * 0.02, 0.140, 0.095), Vector3(-k * 0.22, -0.32, -1), Vector3(-k * 0.15, -1, 0.2))
+	return grip(s, p + Vector3(k * 0.02, lap, 0.095), Vector3(-k * 0.22, -0.32, -1), Vector3(-k * 0.15, -1, 0.2))
