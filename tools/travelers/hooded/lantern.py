@@ -6,11 +6,11 @@ SOOT, ROBE, INNER, BOOT, GLOVE, WAX = hexc('#454a55'), hexc('#4a505b'), hexc('#6
 WARM = np.array([1.5, .74, .22])
 k = .76
 UP = 1.24 * 80 + 48 * 1.18 + 8                                       # the head's joint
-TIP = V3(0, UP + 65.5 * k, -46 * k)
+TIP = V3(-22 * k, UP + 67.5 * k, -39 * k)
 f = Folk('lantern', leg=1.24, trunk=1.18, broad=.84, arm=1.2, foot=.9, fat=.74, skull=k,
          extra=[('tip', 'head', (0, UP + 52 * k, 4)), ('lantern', 'tip', TIP)])
 w, Y = f.where, f.Y
-LAMP = TIP + V3(0, -11.5, 0)
+LAMP = TIP + V3(0, -10.4, 0)
 
 
 def lit(c, a, far=52., much=1.):
@@ -21,7 +21,7 @@ def lit(c, a, far=52., much=1.):
     return c * (1 + much * (step(far, 6, r) ** 1.6 * face)[:, None] * WARM * 1.5)
 
 
-sleeve(f, lambda a: worn(woven(a['u'], a['v'], INNER, 'linen', 40, .8), a), rad=(4.4, 4.8, 4.6, 4.4, 4.2, 4.2), to=.94, cols=8, rows=6)
+sleeve(f, lambda a: worn(woven(a['u'], a['v'], INNER, 'linen', 40, .8), a), rad=(4.2, 4.2, 4.2), start=.30, to=.94, cols=8, rows=5)
 
 # the robe
 P, Q = around([[Y(129), 7, 6.5, 6.5], [Y(123), 14.5, 8, 9], [Y(112), 16, 10, 10.5], [Y(100), 14.5, 10, 10.5], [Y(90), 14, 10, 10.5], [Y(78), 17, 13, 13.5], [52, 20, 17, 17], [15, 24, 21, 22]], 112, 84)
@@ -39,7 +39,7 @@ def robe(a):
     return lit(c, a, 60)
 
 
-f.wear(P, True, 20, 13, robe, lambda X: f.w_trunk(X, .3), hem='bottom', tight=.2)
+f.wear(P, True, 20, 13, robe, lambda X: f.w_trunk(X, .3), hem='bottom', tight=.2, big=.5)
 
 # wide outer sleeves, cut off at the elbow's other side
 sleeve(f, lambda a: lit(worn(woven(a['u'], a['v'], ROBE * .94, 'herringbone', 34, .9), a, light=.36), a, 60), rad=(5.8, 6.4, 6.4, 6.6, 7.6, 8.6), to=.56, cols=9, rows=7, slack=1.1, cap=True)
@@ -47,7 +47,12 @@ sleeve(f, lambda a: lit(worn(woven(a['u'], a['v'], ROBE * .94, 'herringbone', 34
 # the hood runs out into a long tip that nods forward over its face
 T = [[15, -6, 12, 17, 16, 11.4, 1.4], [15, -13.5, 12, 18, 18, 11.9, 1.3], [15, -17.5, 13, 20.5, 21, 13.8, 1.3], [15, -14, 14, 22.5, 24, 15.6, 1.4], [15, -5, 20, 25, 28, 17.2, 1.5],
      [18, 2, 36, 25, 27, 17.6, 1.6], [30, 4, 58, 20, 18.5, 15.6, 1.8], [42, 4, 80, 14, 13, 11.6, 1.9], [54, 2, 100, 9, 8.4, 7.8, 2], [64, -5, 128, 6, 5.6, 5.2, 2],
-     [70, -17, 158, 4, 4, 3.6, 2], [70.5, -31, 186, 2.8, 2.8, 2.6, 2], [67, -42, 212, 2., 2., 1.8, 2], [65, -46.5, 222, .1, .1, .1, 2]]
+     [70, -17, 158, 4, 4, 3.6, 2], [71.5, -28, 184, 2.8, 2.8, 2.6, 2], [69, -36.5, 208, 2., 2., 1.8, 2], [67, -39.5, 222, .1, .1, .1, 2]]
+
+
+def aside(P, r):
+    """the tip nods past the face, not in front of it"""
+    return P + np.interp(r, [7, 8, 9, 10, 11, 12, 13], [0, -1, -4.2, -10, -17, -21, -22])[:, None, None] * V3(k, 0, 0)
 
 
 def blue(a):
@@ -55,13 +60,13 @@ def blue(a):
     return lit(c, a)
 
 
-q = hood(f, blue, T, cols=14, rows=16, horn=True, hold=lambda r: np.interp(r, [3, 5, 7, 13], [.2, .3, .75, .96]), slack=lambda r: np.interp(r, [3, 6, 8, 13], [1.05, 1.06, 1.16, 1.1]),
+q = hood(f, blue, T, cols=14, rows=16, horn=True, change=aside, hold=lambda r: np.interp(r, [3, 5, 7, 13], [.2, .3, .75, .96]), slack=lambda r: np.interp(r, [3, 6, 8, 13], [1.05, 1.06, 1.16, 1.1]),
          tip=lambda X: step(46 * k, 60 * k, X[:, 1] - UP) * step(8, -14, X[:, 2]))
 rim = q.rim
 q.paint = lambda a: pick(np.abs(a['v'] - rim) < .5, blue(a) * .6, pick(stitches(a['u'], a['v'], rim - 1.4), blue(a) * 1.35, blue(a)))
 
 # the hood's collar, tucked and wound round the neck
-P, Q = around([[Y(136), 9.6, 10, 9], [Y(132), 12, 11.5, 11], [Y(127), 15, 12.5, 13], [Y(121), 18.5, 13, 14]], 88, 30)
+P, Q = around([[Y(139), 9.4, 9.8, 9], [Y(133.5), 11.6, 11.3, 10.6], [Y(127), 15, 12.5, 13], [Y(121), 18.5, 13, 14]], 88, 30)
 P = f.fall('collar', P, True, wide=1.02, long=1.5, bend=.0008, gap=1.1, own=1.8, frames=180, wind=60)
 f.wear(P, True, 16, 7, lambda a: lit(worn(woven(a['u'], a['v'], SOOT * 1.05, 'wool'), a, light=.4), a, 60), lambda X: f.w_cape(X, .3) * .7 + f.weights(len(X), neck=.3), hem='bottom', tight=.2)
 
@@ -113,8 +118,11 @@ v, t_ = tube([c0 + (2.0 * np.sin(x), 11.6 + 2.2 * -np.cos(x), 0) for x in h], .5
 bits.append((v, t_, 0))
 
 
+bits = [((v - c0) * .88 + c0, t_, i) for v, t_, i in bits]
+
+
 def glass(a):
-    p = a['p'] - c0
+    p = (a['p'] - c0) / .88
     c = iron(a['p'], a['n'], IRON * .62)
     side = np.where(np.abs(a['n'][:, 0]) > .5, p[:, 2], p[:, 0])
     fl = np.exp(-(side / 1.5) ** 2 - ((p[:, 1] + 1.2) / 3.) ** 2)
@@ -124,7 +132,7 @@ def glass(a):
 
 f.put(made(bits, 72, lambda X: f.weights(len(X), lantern=1.), glass, crease=25, lamp=lambda v, i: np.where(i > .5, .82, 0.)))
 # where the hood's end is bound off
-v, t_, o = rope([TIP + (0, 1.6, 1.8), TIP + (0, .2, -.2), TIP + (0, -1.0, -.3)], [1.9, 1.7, .7], 6)
+v, t_, o = rope([TIP + (.9, 1.6, 1.4), TIP + (0, .2, -.2), TIP + (0, -1.0, -.3)], [1.9, 1.7, .7], 6)
 f.put(made([(v, t_, 0, o)], 24, lambda X: f.weights(len(X), tip=1.), lambda a: twisted(a['q'], ROPE), crease=60))
 
 boot(f, BOOT, high=24, lip=False, top=.95)

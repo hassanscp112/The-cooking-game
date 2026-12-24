@@ -109,8 +109,9 @@ class Folk:
         return d
 
     # -------------------------------------------------------- how cloth goes along with the bones
-    def w_trunk(self, P, mid=1.):
-        """tunic, robe: chest, back, then every leg takes its side along; below the knee it hangs"""
+    def w_trunk(self, P, mid=1., lap=9.5):
+        """tunic, robe: chest, back, then every leg takes its side along; below the knee it hangs. lap: how high the front lies above the
+        middle of the thighs when it sits"""
         w = self.where
         x, y, z = P[:, 0] / self.broad, P[:, 1], P[:, 2]
         H, K, s = self.H, self.K, self.trunk
@@ -120,7 +121,9 @@ class Folk:
         down = step(H, H - 20 * self.leg, y)
         between = step(9, 0, np.abs(x)) * step(-7, -13, z)
         out = np.clip(front + .95 * side * (1 - front), 0, 1)
-        leg = down * out * (1 - .38 * mid * between)
+        d = np.maximum(H - 2 - y, 0)                         # a thigh turns by 90 degrees: what hangs before it would stand up like a tray
+        lies = np.where(z < 0, np.clip((lap + d) / np.maximum(-z + d, 1.), .3, 1.), 1.)
+        leg = down * out * lies * (1 - .38 * mid * between)
         hang = step(K + 8.5 * self.leg, K - 3.5 * self.leg, y)
         tail = step(H + 6, H - 10, y) * (1 - out)
         hips = step(H + 23 * s, H + 8 * s, y)
@@ -140,8 +143,8 @@ class Folk:
         rest = (1 - arm) * (1 - neck)
         return self.weights(len(P), chest=rest * (1 - up), collar_R=rest * up * right, collar_L=rest * up * ~right, neck=neck * (1 - arm), arm_R=arm * right, arm_L=arm * ~right)
 
-    def w_cloak(self, P, top=.8):
-        """down the back: nine points on strings"""
+    def w_cloak(self, P, top=.8, under=None):
+        """down the back: nine points on strings. under: the height down to which a cape lies on it; so far it stays with the back"""
         x, y = P[:, 0], P[:, 1]
         X, (y0, y1, y2) = self.cloak_x[2], self.cloak_y
         col = [step(.2 * X, -X, x), None, step(-.2 * X, X, x)]
@@ -149,7 +152,7 @@ class Folk:
         r2 = step(y2 + 10, y2 - 10, y)
         r1 = step(y1 + 10, y1 - 10, y) * (1 - r2)
         r0 = 1 - r1 - r2
-        t = step(y0 - 7, y0 + 1, y) * top
+        t = step(y0 - 7, y0 + 1, y) * top if under is None else step(under - 9, under + 3, y)
         w = self.weights(len(P), chest=t)
         for c in range(3):
             for r, q in enumerate((r0, r1, r2)):
@@ -266,6 +269,9 @@ def garment(P, closed, cols, rows, paint, w, hem='', lip=1.3, shade=None, glow=N
     rag: the lower edge is ragged, long and short in turn, cm"""
     nv, nu = P.shape[:2]
     N, fold = D.feel(P, closed)
+    if closed and np.linalg.norm(P[-1] - P[-1].mean(0), axis=1).max() < .5:                # the end of a hood is one point
+        m = N[-4].mean(0)
+        N[-3:], fold[-3:] = m / max(np.linalg.norm(m), 1e-6), fold[-4].mean()
     mid = P.mean(1, keepdims=True) if closed else P.mean(1, keepdims=True) * [0, 1, 0]
     if ((P - mid) * N).sum() < 0:                            # normals look out
         N, fold = -N, -fold
@@ -282,6 +288,9 @@ def garment(P, closed, cols, rows, paint, w, hem='', lip=1.3, shade=None, glow=N
     u, v = U[r][:, c], np.repeat(V[r][:, None], len(c), 1)
     s, t = np.repeat(c[None].astype(float), len(r), 0), np.repeat(r[:, None].astype(float), len(c), 1)
     n = N[r][:, c % nu]
+    if closed and np.linalg.norm(P[-1] - P[-1].mean(0), axis=1).max() < .5:                # stay off the edge of the picture there
+        v = v.copy()
+        v[-1] = np.maximum(v[-1] - 1., v[-2])
     if rag:
         k = np.arange(len(c)) % (len(c) - 1 if closed else len(c))
         k = rag * ((k % 2) * 1.3 - .55 + .7 * (rand(k, 7.) - .5))

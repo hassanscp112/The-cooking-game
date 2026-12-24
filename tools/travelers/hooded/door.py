@@ -3,7 +3,7 @@ somebody else, the key round its neck."""
 from common import *
 
 SUEDE, FLEECE, HOSE, BOOT, GLOVE, PAINT = hexc('#84603e'), hexc('#a8987a'), hexc('#4d4a42'), hexc('#4d3527'), hexc('#5d4a35'), hexc('#52706b')
-f = Folk('door', leg=.74, trunk=.80, broad=.80, arm=.84, foot=.84, fat=.84, skull=.78)
+f = Folk('door', leg=.83, trunk=.74, broad=.80, arm=.90, foot=.84, fat=.84, skull=.78)
 w, Y = f.where, f.Y
 
 
@@ -26,7 +26,7 @@ def arms(a):
 
 sleeve(f, arms, rad=(5.4, 6.0, 5.8, 5.6, 5.6, 6.4), to=1.0, slack=1.35)
 
-P, Q = around([[Y(130), 7, 6.5, 6.5], [Y(123), 14.5, 8, 9.5], [Y(110), 17.5, 11, 12], [Y(97), 18.5, 12.5, 13], [Y(80), 21, 15.5, 16], [40, 24, 18.5, 19], [27, 25, 19.5, 20]], 112, 60)
+P, Q = around([[Y(130), 7, 6.5, 6.5], [Y(123), 14.5, 8, 9.5], [Y(110), 17.5, 11, 12], [Y(97), 18.5, 12.5, 13], [Y(80), 20, 14, 15.5], [46, 22.5, 16, 18.5], [34, 23.5, 16.5, 19.5]], 112, 60)
 P = pleats(P, [(0, 0), (.3, .3), (1, 1.6)], 8, 1.5)
 t = np.linspace(0, 1, 60)
 net = P = f.fall('coat', P, True, hold=step(.06, 0, t)[:, None] * np.ones(112), bend=.008, gap=1.2)
@@ -43,7 +43,7 @@ def coat(a):
     return pick(np.abs(d - 3.7) < .3, c * .55, c)
 
 
-f.wear(P, True, 18, 10, coat, lambda X: f.w_trunk(X, .3), hem='bottom', tight=.2)
+f.wear(P, True, 18, 10, coat, lambda X: f.w_trunk(X, .3, 7.5), hem='bottom', tight=.2)
 
 # far too big a hood, lined with fleece that shows all round
 WIDE = np.array([[-5.0, -9.0, -3.5, 14, 32.0, 13.0, 1.9], [-12.0, -16.5, -4.5, 14, 33.6, 13.6, 1.85], [-15.5, -20.5, -8, 14, 39.0, 18.0, 1.9], [-11.0, -15.0, -11.5, 14, 43.0, 20.8, 1.9],
@@ -66,7 +66,7 @@ P = f.fall('collar', P, True, long=1.15, bend=.004, gap=1.4, own=1.8, frames=160
 f.wear(P, True, 16, 6, lambda a: pick(a['t'] > 23, suede(a) * .8, fleece(a)), lambda X: f.w_cape(X, .3), hem='bottom', tight=.3)
 
 # the door: four planks with a round top, two iron bands, a ring to knock with, a keyhole
-wide, y0, y1, thick = 26., 47., 168., 2.3
+wide, y0, y1, thick = 26., 50., 171., 2.3
 zd = girth(net, Y(108))[2] + 9.
 lean = .05
 Rd = np.stack([V3(1, 0, 0), unit(V3(0, 1, lean)), unit(V3(0, -lean, 1))], 1)
@@ -126,7 +126,7 @@ f.put(made(bits, 190, lambda X: f.weights(len(X), chest=1.), door, crease=30))
 # two ropes round the shoulders carry it
 for s in (-1, 1):
     x = s * 10.5
-    e = f.on(np.array([[x, Y(127), 6], [x, Y(126), -4], [x * 1.05, Y(117), -13], [x * 1.12, Y(106), -15], [x * 1.4, Y(98), -9], [x * 1.62, Y(95), 2]], float), 1.4)
+    e = f.on(np.array([[x, Y(127), 6], [x, Y(126), -4], [x * 1.05, Y(117), -13], [x * 1.12, Y(106), -15], [x * 1.4, Y(98), -9], [x * 1.62, Y(95), 2]], float), 2.3)
     path = np.concatenate([[V3(x, Y(133), zd - 4.5)], e, [V3(x * 1.3, Y(97), zd - 4.5)]])
     k_ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
     path = curve(k_, path, np.linspace(0, k_[-1], 16))

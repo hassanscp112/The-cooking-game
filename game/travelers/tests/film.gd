@@ -6,6 +6,7 @@ extends Node
 ## soup HEAT [..]  a bowl on the counter: heat, salt, burnt          food        a bowl with an onion and a walnut
 ## bring           the cook carries the bowl over                   say FACE    only the face
 ## who NAME        the next ones look like this        seat / counter   one more, already on its seat, or two steps from the counter
+## row X Z GAP YAW NAME ...   these stand side by side   arc R FROM TO NAME ...   or round the fire     each FACE FACE ...   and one after the other says this
 ## quiet           no fire, no wind: for listening to the rest (record with --write-movie OUT.avi)
 ## grey HIGH BROAD  the next ones are plain figures of this size, 1 1 is the first traveler's
 ## self / follow DX DY DZ HIGH FOV   a camera at the first traveler, turned with it, or going along
@@ -107,6 +108,28 @@ func _do(c: String) -> void:
 				t.stand_at(Vector3(0.6, 0, 1.75), 0.0)
 				t.visible = true
 				t.state = "waiting"
+		"arc":                                          # arc R FROM TO NAME ...: they stand round the fire, on the far side
+			for i in w.size() - 4:
+				var a := deg_to_rad(lerpf(float(w[2]), float(w[3]), i / maxf(w.size() - 5, 1.0)))
+				var at := Clearing.FIRE + Vector3(sin(a), 0, cos(a)) * float(w[1])
+				await _do("row %f %f 0 %f %s" % [at.x, at.z, rad_to_deg(a) * 0.6, w[i + 4]])
+		"row":                                          # row X Z GAP YAW NAME ...: these stand side by side there
+			for i in w.size() - 5:
+				var k := g._next
+				g._next += 1
+				g._all(g._come, [k, i % g.seats.size(), w[i + 5]])
+				await get_tree().process_frame
+				var t: Traveler = g.who[k]
+				t.new_run()
+				t.stand_at(Vector3(float(w[1]) + (i - (w.size() - 6) * 0.5) * float(w[3]), 0, float(w[2])), deg_to_rad(float(w[4])))
+				t.visible = true
+				t.state = "waiting"
+		"each":                                         # each FACE FACE ...: what every one of them says
+			for i in mini(w.size() - 1, g.who.size()):
+				var t: Traveler = g.who.values()[i]
+				t.face.say(w[i + 1].get_slice("/", 0))
+				if t.face2:
+					t.face2.say(w[i + 1].get_slice("/", 1) if "/" in w[i + 1] else w[i + 1])
 		"until":
 			var t := 0.0
 			while first() and first().state != w[1] and t < 60.0:

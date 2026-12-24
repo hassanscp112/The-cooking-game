@@ -48,7 +48,7 @@ P, Q = around([[Y(117), 16, 10, 10.5, 96], [Y(106), 19, 12, 13, 97], [Y(97), 22,
 P = pleats(P, [(0, 0), (.3, .6), (1, 2.6)], 8, 3., False)
 t = np.linspace(0, 1, 60)
 P = f.fall('train', P, False, hold=step(.06, 0, t)[:, None] * np.ones(72), bend=.010, gap=1.4, frames=240)
-f.wear(P, False, 11, 9, lambda a: pick((63 - a['t']) < 0, quilt(a), over(quilt(a, s=5.), hexc('#3a2a1c'), step(46, 24, a['p'][:, 1]) * .55)), f.w_cloak, hem='bottom sides')
+f.wear(P, False, 11, 9, lambda a: pick((63 - a['t']) < 0, quilt(a), over(quilt(a, s=5.), hexc('#3a2a1c'), step(46, 24, a['p'][:, 1]) * .55)), lambda X: f.w_cloak(X, under=Y(92)), hem='bottom sides')
 
 # the quilt: and over the shoulders
 P, Q = around([[Y(133), 8, 7.5, 7.5], [Y(128), 14, 10, 11], [Y(122), 21, 13, 14.5], [Y(110), 27, 16, 18], [Y(98), 31, 18.5, 21], [Y(90), 32.5, 20, 23]], 96, 46)

@@ -57,7 +57,7 @@ def cloak(a):
     return pick(np.abs(63 - a['t'] - 2) < .5, c * .65, c)
 
 
-f.wear(P, False, 11, 9, cloak, f.w_cloak, hem='bottom sides')
+f.wear(P, False, 11, 9, cloak, lambda X: f.w_cloak(X, under=Y(104)), hem='bottom sides')
 
 # the hood is a short cape at the same time, as they really were
 P, Q = around([[Y(133), 8, 7.5, 7.5], [Y(128), 14, 10, 11], [Y(122), 21, 13, 14], [Y(112), 25.5, 15, 16], [Y(103), 28, 16.5, 17.5]], 96, 40)
@@ -77,7 +77,7 @@ def mantle(a):
     return pick(np.abs(d - 2.2) < .45, c * .6, c)
 
 
-f.wear(P, True, 18, 8, mantle, f.w_cape, hem='bottom', tight=.3)
+f.wear(P, True, 18, 8, mantle, f.w_cape, hem='bottom', tight=1.)
 
 q = hood(f, lambda a: olive(a))
 rim = q.rim
@@ -125,16 +125,10 @@ bowl = []
 m = 12
 g = np.arange(m) / m * 2 * np.pi
 rows = []
-for k, (s, z) in enumerate(((.02, 8.2), (.55, 7.0), (.88, 3.2), (1., -.9), (.90, -1.4), (.74, 2.2), (.42, 5.4), (.02, 6.6))):
+for k, (s, z) in enumerate(((.16, 8.2), (.55, 7.0), (.88, 3.2), (1., -.9), (.90, -1.4), (.74, 2.2), (.42, 5.4), (.14, 6.4))):
     e = np.stack([np.sin(g) * 11.2 * s, np.cos(g) * 14.5 * s * np.where(np.cos(g) < 0, 1.1, 1), np.full(m, z)], 1)
     rows.append(e)
-Vb = np.concatenate(rows)
-Tb = []
-for i in range(len(rows) - 1):
-    for k in range(m):
-        p, q, r, s_ = i * m + k, i * m + (k + 1) % m, (i + 1) * m + (k + 1) % m, (i + 1) * m + k
-        Tb += [[p, r, q], [p, s_, r]]
-Tb = np.array(Tb)
+Vb, Tb = rings(np.array(rows))
 c0 = Vb.mean(0)
 bent = Vb.copy()
 bent[:, 2] += -.012 * (bent[:, 1] - 4) ** 2 * .3

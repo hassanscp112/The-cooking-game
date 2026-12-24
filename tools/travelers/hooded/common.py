@@ -72,6 +72,7 @@ def hood(f, paint, table=PEAKED, cols=16, rows=11, hold=.2, slack=1.05, tip=None
         H = np.maximum(rim * .97, hold)[:, None] * np.ones(P.shape[1])
         P = f.fall('hood' + at_, P, True, hold=H, wide=(1 + (slack - 1) * (1 - rim))[:, None], long=(1 + (slack - 1) * (1 - rim))[:, None], frames=frames, bend=.00012,
                    gap=.9, own=0., wind=25., g=700.)
+    P[-1] = P[-1].mean(0)
     at = np.interp
     q = f.wear(P, True, cols, rows, paint, lambda X: f.w_hood(X, None if tip is None else tip(X), at_), keep_rows=[int(np.argmin(np.abs(r - 1))), int(np.argmin(np.abs(r - 2)))],
                shade=lambda X, s, t: at(t * (len(r) - 1), np.arange(len(r)), at(r, [0, 1, 1.9, 2.4], [0, .30, .92, 1])),
@@ -195,14 +196,16 @@ def bag(f, at, look, h, colour, flap, w, strap=BRASS, size=72, sag=1.15, **k):
 
 
 # ------------------------------------------------------------ sleeves and trousers
-def sleeve(f, paint, rad=(5.4, 6.2, 6.0, 5.8, 5.8, 6.2), to=.86, slack=1.16, cols=9, rows=8, lays=True, other=None, cap=False, **k):
-    """falls in rings over the arm; the open end is turned in and dark. cap: goes up over the shoulder, for one without a cape on it"""
+def sleeve(f, paint, rad=(5.4, 6.2, 6.0, 5.8, 5.8, 6.2), to=.86, slack=1.16, cols=9, rows=8, lays=True, other=None, cap=False, start=None, **k):
+    """falls in rings over the arm; the open end is turned in and dark. cap: goes up over the shoulder, for one without a cape on it. start: only from there on, 0 the elbow, 1 the wrist, under another sleeve"""
     A, E, W = (f.where[b] for b in ('arm_R', 'elbow_R', 'hand_R'))
     a, b = E - A, W - E
     path = [A - unit(a) * 2.5, A + a * .28, A + a * .62, E, E + b * .5, E + b * to]
     if cap:
         path[0] = A + a * .04
         path, rad = [A + (-6.5, 1.0, 0), A + (-2.6, .6, 0)] + path, [rad[0] * .74, rad[0] * .97] + list(rad)
+    if start is not None:
+        path, rad = [E + b * lerp(start, to, x) for x in (0, .5, 1)], rad[-3:]
     P = limb(path, rad, 40, 44)
     t = np.linspace(0, 1, 44)
     H = np.maximum(step(.05, 0, t), step(.86, .95, t) * .9)[:, None] * np.ones(40)

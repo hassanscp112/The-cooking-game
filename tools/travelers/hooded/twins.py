@@ -50,7 +50,7 @@ P, Q = around([[Y(117), 21, 10, 10.5, 98], [Y(106), 24, 12, 13, 98], [Y(97), 26,
 P = pleats(P, [(0, 0), (.3, .6), (1, 2.8)], 10, 5., False)
 t = np.linspace(0, 1, 64)
 P = f.fall('cloak', P, False, hold=step(.06, 0, t)[:, None] * np.ones(88), bend=.004, gap=1.3, frames=240)
-f.wear(P, False, 13, 9, lambda a: pick(np.abs(63 - a['t'] - 2) < .5, wine(a) * .62, wine(a)), f.w_cloak, hem='bottom sides')
+f.wear(P, False, 13, 9, lambda a: pick(np.abs(63 - a['t'] - 2) < .5, wine(a) * .62, wine(a)), lambda X: f.w_cloak(X, under=Y(99)), hem='bottom sides')
 
 # ... short in front, with one wooden pin for both
 P, Q = around([[Y(133), 17, 7.5, 7.5], [Y(128), 23, 10, 11], [Y(122), 29, 13.5, 14.5], [Y(111), 34, 16.5, 17.5], [Y(98), 38, 19, 21]], 112, 42)
@@ -88,8 +88,8 @@ for at_, tab, ch in (('head', TALL, peak), ('head2', LOW, None)):
     q.paint = lambda a, rim=q.rim: pick(np.abs(a['v'] - rim) < .5, wine(a) * .6, pick(stitches(a['u'], a['v'], rim - 1.4), wine(a) * 1.4, wine(a)))
 
 # the collar round both necks
-P, Q = around([[Y(133.5), 20, 9.5, 9], [Y(131), 23, 11.5, 11], [Y(127), 25, 13, 13.5], [Y(122), 28, 14, 15]], 104, 28)
-P[..., 1] -= P[..., 0] * .13 * step(1, 0, np.linspace(0, 1, 28))[:, None]
+P, Q = around([[Y(135.5), 19.5, 9.5, 9], [Y(131.8), 23, 11.5, 11], [Y(127), 25, 13, 13.5], [Y(122), 28, 14, 15]], 104, 28)
+P[..., 1] -= P[..., 0] * .19 * step(1, 0, np.linspace(0, 1, 28))[:, None]
 P = f.fall('collar', P, True, long=1.35, bend=.0012, gap=1.1, own=1.8, frames=180, wind=60)
 f.wear(P, True, 20, 6, lambda a: wine(a, .92), lambda X: f.w_cape(X, .3) * .8 + f.weights(len(X), chest=.2), hem='bottom', tight=.2)
 
