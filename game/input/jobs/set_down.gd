@@ -1,0 +1,52 @@
+extends HandJob
+## The bucket may stand on the ground, anywhere: aim there and press.
+
+var _spot := Vector3.ZERO
+var _busy := false
+var _t := 0.0
+
+
+func title() -> String:
+	return "put"
+
+
+func fits(held: Item, hit: Dictionary) -> Item:
+	if not held is Bucket or hit.is_empty() or hit.collider is Item or hit.normal.y < 0.75 or hit.position.y > 0.4 or not f._near(hit.position):
+		_busy = false
+		return null
+	return held
+
+
+func begin(on: Item, at: Vector3) -> void:
+	if _busy:
+		return
+	var feet := Vector2(f.cook.place.x, f.cook.place.y)
+	var way := Vector2(at.x, at.z) - feet
+	var p := feet + way.normalized() * clampf(way.length(), 0.45, 0.85)
+	_spot = Vector3(p.x, 0, p.y)
+	for i in 8:                                              # it stands on the highest ground under its edge
+		var e := p + Vector2.from_angle(i * TAU / 8.0) * on.round_part()
+		_spot.y = maxf(_spot.y if i else -9.0, Clearing.high(e))
+	_busy = true
+	_t = 0.0
+
+
+func hover(dt: float) -> Variant:
+	if not _busy:
+		return null
+	var t := frame(dt, Vector2.ZERO)
+	var it := f.hand().held
+	if _t > 1.4 or it.global_position.distance_to(t.origin) < 0.012 and _t > 0.3:
+		_busy = false
+		f.cook.kitchen.knock(it, "wood", 0.25)
+		f.cook.kitchen.release.call_deferred(f.hand())
+	return t
+
+
+func frame(dt: float, _drag: Vector2) -> Transform3D:
+	_t += dt
+	return Transform3D(Basis(Vector3.UP, f.cook.yaw), _spot + Vector3.UP * (0.004 + 0.10 * smoothstep(0.45, 0.0, _t)))
+
+
+func work_at() -> Vector3:
+	return _spot + Vector3.UP * 0.1

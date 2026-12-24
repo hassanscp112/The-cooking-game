@@ -129,6 +129,12 @@ func place(it: Item, hollow: Hollow, ml: float, dt: float) -> void:
 	b.y = Vector3.UP * wide
 	high = middle.y
 	global_transform = Transform3D(b, middle)
+	mat.set_shader_parameter("depth", maxf(t.y - hollow.bottom, 0.002))
+	mat.set_shader_parameter("wide", wide)
+	if it is Bucket:
+		var x := it.global_basis.x
+		mat.set_shader_parameter("staves", 14.0)
+		mat.set_shader_parameter("boards", Vector2(x.x, x.z).normalized())
 	mat.set_shader_parameter("deep", smoothstep(0.0, 0.35, (t.y - hollow.bottom) / maxf(hollow.brim.y - hollow.bottom, 0.001)))
 
 

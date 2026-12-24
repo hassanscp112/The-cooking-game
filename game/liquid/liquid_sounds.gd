@@ -4,7 +4,7 @@ extends Node3D
 ## A loop is kept going by asking for it every frame; when nobody asks any more it dies away.
 
 const DIR := "res://liquid/sound/"
-const SHOTS := {drip = 5, plop = 3, spill = 1}
+const SHOTS := {drip = 5, plop = 3, spill = 1, dip = 2}
 var _loops := {}                 # "pour 6" -> [player, loudness wanted, seconds since it was asked for]
 var _shots: Array[AudioStreamPlayer3D] = []
 var _next := 0

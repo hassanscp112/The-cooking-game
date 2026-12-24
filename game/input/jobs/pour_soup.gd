@@ -55,6 +55,9 @@ func _over(tip: float) -> Transform3D:
 	if it.kind == "ladle":                                   # rolled over its side, towards you: the stream falls in front of it
 		level = Basis(Vector3.UP, f.cook.yaw + 1.25)
 		to = level * Vector3.LEFT
+	elif it is Bucket:                                       # it tips about its ears
+		to = see * Vector3(-0.80, 0, -0.60)
+		level = Basis(Vector3.UP, atan2(-to.x, -to.z))
 	elif it.card.has("two"):
 		level = Basis(Vector3.UP, 0.85) * f._turned(_on.global_position, true)
 		to = see * Vector3(-0.75, 0, -0.66)
@@ -68,5 +71,7 @@ func _over(tip: float) -> Transform3D:
 	var b := Basis(Vector3.UP.cross(to).normalized(), tip) * level
 	var lip := b * (level.inverse() * to * h.brim.x + Vector3.UP * h.brim.y)
 	var there := _on.global_position - to * minf(0.045, _on.round_part() * 0.5)
+	if _on.card.has("hangs"):                                # clear of its chain, on your side
+		there += see * Vector3(0.05, 0, 0.13)
 	there.y = f.cook.kitchen.rim_of(_on) + 0.055 + 0.11 * smoothstep(0.3, 1.2, tip)
 	return Transform3D(b, there - lip)

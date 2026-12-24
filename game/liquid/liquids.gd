@@ -8,10 +8,12 @@ extends Node3D
 
 const START := {pot = [{"broth": 6700.0, "#carrot": 16, "#potato": 18, "#meat": 15, "#green": 13}, 97.0],
 	cauldron = [{"broth": 17000.0, "#carrot": 40, "#potato": 44, "#meat": 38, "#green": 32}, 97.0], jug = [{cream = 2600.0}, 18.0], jug_2 = [{beet = 2600.0}, 18.0]}
-const LOOK := {pot = Vector3(0.23, 0.085, 0.035), cauldron = Vector3(0.055, 0.045, 0.04), bowl = Vector3(0.16, 0.10, 0.06), jug = Vector3(0.12, 0.07, 0.04), ladle = Vector3(0.10, 0.06, 0.03)}
-const MOST := {ladle = 230.0, bowl = 300.0, jug = 330.0, pot = 900.0, cauldron = 1200.0}      # millilitres a second
+const LOOK := {pot = Vector3(0.23, 0.085, 0.035), cauldron = Vector3(0.055, 0.045, 0.04), bowl = Vector3(0.16, 0.10, 0.06), jug = Vector3(0.12, 0.07, 0.04), ladle = Vector3(0.10, 0.06, 0.03), bucket = Vector3(0.25, 0.115, 0.048)}
+const MOST := {ladle = 230.0, bowl = 300.0, jug = 330.0, pot = 900.0, cauldron = 1200.0, bucket = 1100.0}      # millilitres a second
 const TELL := 0.1
 const JUICE := 260.0             # millilitres of colour in a kilo of food
+const POOL := -3                 # where water comes from: the stream behind the cart
+const COLD := 11.0
 const WET := 30.0                # less than this in a vessel is not worth swimming in
 
 var kitchen: Kitchen
@@ -45,6 +47,8 @@ var _drip := {}                  # id -> seconds it still drips
 var _swims := {}                 # item id -> vessel id
 var _given := {}                 # item id -> how much of its juice it gave away, 0..1. That is also how well done it is
 var _give := 0.0
+var _under := {}                 # vessel id -> how deep its lip is under the pool's water, metres
+var _runs_off := {}              # vessel id -> seconds in which water still runs off its outside
 var _ringed := 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -59,6 +63,9 @@ func _ready() -> void:
 	add_child(sounds)
 	drops.into = func(p: Vector3) -> Dictionary: return under(p, null)
 	drops.hit = _drop_in
+	var b := Bucket.new()
+	b.setup("bucket", kitchen.new_id() if kitchen.by_id.has(kitchen.items.size()) else kitchen.items.size(), _bucket_place(), kitchen)
+	kitchen.add_item(b)
 	kitchen.child_entered_tree.connect(_new_piece)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_look_round()
@@ -68,6 +75,12 @@ func _ready() -> void:
 		var m: ShaderMaterial = jugs[1].skin.material_override.duplicate()
 		m.set_shader_parameter("tint", Color(0.66, 0.50, 0.46))
 		jugs[1].skin.material_override = m
+
+
+## it waits beside the place where you dip it
+func _bucket_place() -> Transform3D:
+	var p := Vector2(1.45, -2.75)
+	return Transform3D(Basis(Vector3.UP, 0.5), Vector3(p.x, Clearing.high(p) + 0.004, p.y))
 
 
 ## new things on the table?
@@ -183,7 +196,8 @@ func _take_over(w: Dictionary, fresh: bool) -> void:
 
 
 func _do_again(from: int, to: int, what: Dictionary, degrees: float) -> void:
-	brews[from].add(what, degrees, -1.0)
+	if from >= 0:
+		brews[from].add(what, degrees, -1.0)
 	if to >= 0:
 		brews[to].add(what, degrees)
 
@@ -245,9 +259,13 @@ func _say_move(from: int, to: int, what: Dictionary, degrees: float, secs: float
 @rpc("any_peer", "reliable", "call_remote", 5)
 func _hear_move(number: int, from: int, to: int, what: Dictionary, degrees: float, secs: float) -> void:
 	_heard[multiplayer.get_remote_sender_id()] = number
-	if not brews.has(from) or (to >= 0 and not brews.has(to)) or not _fair(what):
+	if not (brews.has(from) or from == POOL) or (to >= 0 and not brews.has(to)) or not _fair(what):
 		return
 	_changed = true
+	if from == POOL:                                         # a friend dips something into the pool
+		if to >= 0:
+			_arrive(to, what, degrees)
+		return
 	var v := kitchen.thing(from)
 	brews[from].add(what, degrees, -1.0)
 	if secs > 0.0:
@@ -291,6 +309,8 @@ func _process(dt: float) -> void:
 	for v in _vessels:
 		if v.kind == "ladle":
 			_dip(v, dt)
+		if v.holders or _runs_off.has(v.id) or _under.has(v.id):
+			_fetch(v, dt)
 	var hot := []
 	for v in _vessels:
 		_vessel(v, dt, hot)
@@ -427,7 +447,7 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 			if _calm[v.id] <= 0.0:
 				_calm.erase(v.id)
 			more = 0.0
-		if _dipped.has(v.id):
+		if _dipped.has(v.id) or _under.has(v.id):
 			more = 0.0
 		if tip < 0.12:
 			if more > 1.0:                                   # too full: it runs down all round
@@ -556,7 +576,10 @@ func under(p: Vector3, but: Item) -> Dictionary:
 			return {y = q.y + h.bottom + 0.002, item = v}
 	if absf(p.x) < Kitchen.TABLE.x and absf(p.z) < Kitchen.TABLE.y and p.y > Kitchen.TOP - 0.03:
 		return {y = Kitchen.TOP + embers.high(p)}
-	return {y = 0.0}
+	var pool := water_at(p)
+	if pool > -INF:
+		return {y = pool, pool = true}
+	return {y = Clearing.high(Vector2(p.x, p.z))}
 
 
 func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
@@ -564,6 +587,13 @@ func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 	var c: Color = brews[from.id].colour() if brews[from.id].amount() > 0.1 else _last_colour.get(from.id, Color.BLACK)
 	_last_colour[from.id] = c
 	var strong := clampf(ml / Stream.BEAT / 200.0, 0.1, 1.6)
+	if u.has("pool"):
+		if _ringed > 0.10:
+			_ringed = 0.0
+			_touch(at, 0.3 + 0.4 * strong)
+			drops.splash(at + Vector3.UP * 0.003, c, 0.4 * strong)
+			sounds.shot("drip", at, 0.3 * strong, 0.8)
+		return
 	if not u.has("item"):
 		drops.spill(at, c, ml)
 		if _ringed > 0.35:
@@ -650,6 +680,97 @@ func _dip(l: Item, dt: float) -> void:
 			var some := b.pieces() * full / maxf(b.amount(), 1.0) * 1.35
 			var n := clampi(int(some + _rng.randf()), 0, 5)
 			_pass(from, l.id, b.take(full).merged(bits.near(kitchen.thing(from), p, n, b)), b.heat)
+
+
+# ---------------------------------------------------------------- water from the stream
+
+## How high the water stands at this place, -INF: there is none. The place has the water, as nodes in the group "water":
+##   water_at(p) -> float         the same for everybody
+##   touched(p, strength)         something moves in it: rings
+func water_at(p: Vector3) -> float:
+	var y := -INF
+	for n in get_tree().get_nodes_in_group("water"):
+		y = maxf(y, n.water_at(p))
+	return y
+
+
+func _touch(p: Vector3, strength: float) -> void:
+	for n in get_tree().get_nodes_in_group("water"):
+		if n.has_method("touched") and n.water_at(p) > -INF:
+			n.touched(p, strength)
+
+
+## Whatever is dipped in with its lip under the water fills up. Its holder says how much, everybody sees it
+func _fetch(v: Item, dt: float) -> void:
+	var h := Hollow.of(v)
+	var b: Brew = brews[v.id]
+	var lip: Vector3 = lip_of(v)[0]
+	var y := water_at(lip)
+	var at := Vector3(v.global_position.x, y, v.global_position.z)
+	var wet_side := v.global_position.y - v.deep() < y                     # its foot is in the water, or more of it
+	if wet_side:
+		if not _runs_off.has(v.id):
+			_touch(at, 0.7)
+			sounds.shot("dip", at, 0.55, clampf(1.25 - h.brim.x * 2.5, 0.85, 1.2))
+			for i in 5:
+				var a := _rng.randf() * TAU
+				drops.splash(at + Vector3(cos(a), 0, sin(a)) * h.brim.x * 1.1, WATER, 0.45, 0.012)
+			_was_wet[v.id] = v.global_position
+		_runs_off[v.id] = 2.2
+		var go: float = v.global_position.distance_to(_was_wet.get(v.id, v.global_position)) / maxf(dt, 0.001)
+		_was_wet[v.id] = v.global_position
+		_rings += dt * clampf(0.6 + go * 7.0, 0.0, 6.0)
+		if _rings > 1.0:
+			_rings = 0.0
+			_touch(at, clampf(0.12 + go * 0.8, 0.0, 0.8))
+	elif _runs_off.has(v.id):                                # out again: it runs off its outside
+		var left: float = _runs_off[v.id] - dt
+		_runs_off[v.id] = left
+		if left <= 0.0:
+			_runs_off.erase(v.id)
+		elif _rng.randf() < dt * 26.0 * left * left / 4.0:
+			var a := _rng.randf() * TAU
+			var foot := v.global_transform * Vector3(cos(a) * h.brim.x * 0.86, 0.004 - v.deep(), sin(a) * h.brim.x * 0.86)
+			drops.drop(foot, Vector3(0, -0.1, 0), _rng.randf_range(0.0026, 0.0046), WATER)
+	var deep := y - lip.y
+	if deep < 0.002:
+		if _under.has(v.id):
+			_under.erase(v.id)
+			_calm[v.id] = 0.12
+		return
+	_under[v.id] = deep
+	var tip := v.global_basis.y.angle_to(Vector3.UP)
+	var all_under := clampf(deep / maxf(2.0 * h.brim.x * sin(tip), 0.004), 0.0, 1.0)
+	var goal := lerpf(h.keeps(tip), h.room, all_under) * 0.97 - b.amount()
+	var fast := clampf(h.brim.x * h.brim.x * 2.6e5, 420.0, 3400.0) * clampf(0.35 + deep / 0.03, 0.0, 1.0)
+	if goal > 2.0 and not b.bits.is_empty() or b.amount() > b.parts.get("water", 0.0) + 1.0:
+		_wash(v, b, minf(b.amount(), fast * 0.8 * dt))
+	if goal > 1.0:
+		var full := b.amount() / h.room
+		sounds.keep("fill", v.id, lip, 0.85, lerpf(0.86, 1.22, full) * clampf(1.2 - h.brim.x * 1.6, 0.9, 1.15))
+		if _rng.randf() < dt * 9.0:
+			drops.splash(Vector3(lip.x, y, lip.z), WATER, 0.25, h.brim.x * 0.3)
+		if _mine(v):
+			var ml := minf(goal, fast * dt)
+			_arrive(v.id, {water = ml}, COLD)
+			_send(POOL, v.id, {water = ml}, COLD)
+
+
+## what was in there before is washed out
+func _wash(v: Item, b: Brew, ml: float) -> void:
+	if not _mine(v):
+		return
+	var gone := b.take(ml)
+	_send(v.id, -2, gone, b.heat)
+	if b.bits and b.amount() - b.parts.get("water", 0.0) < 40.0:
+		var rest := b.bits.duplicate()
+		_send(v.id, -2, rest, b.heat)
+		_lose_bits(v, -2, rest, v.global_position)
+
+
+const WATER := Color(0.60, 0.68, 0.66)
+var _was_wet := {}
+var _rings := 0.0
 
 
 ## without a stream, at once

@@ -194,7 +194,7 @@ func frame(dt: float) -> void:
 				_go(CARRY if h.held else FREE)
 	_match_grip()
 	_left_hand(dt)
-	_light(over if hover and not working() and state != TAKING else null)
+	_light(over if hover and not working() and state != TAKING and over != h.held else null)
 	drag = Vector2.ZERO
 	look = Vector2.ZERO
 	turn = 0.0
@@ -263,7 +263,8 @@ func _keep_looking() -> void:
 	var g := -c.gaze().z
 	if by.length() < 0.00001 or g.y > -0.15:
 		return
-	var far := (Kitchen.TOP - (c.head.y - by.y)) / g.y
+	var low: bool = not _hit.is_empty() and _hit.position.y < 0.5         # on your way down to the ground
+	var far: float = ((_hit.position.y if low else Kitchen.TOP) - (c.head.y - by.y)) / g.y
 	if far > 0.0 and far < 2.5:
 		var d := g * far - by
 		c.yaw = atan2(-d.x, -d.z)

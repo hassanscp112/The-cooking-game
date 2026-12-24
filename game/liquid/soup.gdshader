@@ -10,6 +10,10 @@ uniform vec3 plain = vec3(0.6, 0.33, 0.09);
 uniform float deep = 1.0;               // 0 nearly empty: the bottom shines through
 uniform float cloud = 0.5;
 uniform vec3 pot = vec3(0.42, 0.2, 0.1);  // the vessel's own colour, seen through thin soup
+uniform float depth = 0.1;              // metres down to the bottom, for clear water
+uniform float wide = 0.1;               // metres from the middle to the wall
+uniform float staves = 0.0;             // a wooden vessel: so many boards round it
+uniform vec2 boards = vec2(1.0, 0.0);   // and which way the ones in its bottom lie
 uniform float turn = 0.0;
 uniform vec4 spoon = vec4(9.0, 9.0, 0.0, 0.0);
 uniform vec4 eddies[8];
@@ -101,6 +105,25 @@ void fragment() {
 	col = mix(col, col * 0.62, line);
 	n = normalize(n);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - at);
+	float clear = 1.0 - smoothstep(0.12, 0.42, cloud);
+	if (clear > 0.01) {                                         // clear water: you look through it at the wall and the bottom, bent and wobbling
+		vec3 t = refract(-v, normalize(n * vec3(1.6, 1.0, 1.6)), 0.75);
+		vec2 q = p * wide;
+		float a = max(dot(t.xz, t.xz), 1e-5);
+		float b = dot(q, t.xz);
+		float wall = (-b + sqrt(max(b * b - a * (dot(q, q) - wide * wide), 0.0))) / a;
+		float ground = depth / max(-t.y, 0.05);
+		float way = min(wall, ground);
+		vec2 h = q + t.xz * way;
+		float side = step(wall, ground);
+		float gap = mix(abs(fract(dot(h, boards) / 0.046) - 0.5), abs(fract(atan(h.y * boards.x - h.x * boards.y, dot(h, boards)) / TAU * staves) - 0.5), side);
+		vec3 under = pot * mix(1.0, 1.0 - 0.65 * smoothstep(0.40, 0.48, gap), step(0.5, staves));
+		under *= mix(0.80, 1.05, side) * (1.0 - 0.35 * smoothstep(0.75, 1.0, length(h) / wide) * (1.0 - side));
+		float wink = textureLod(dye, h / wide * 0.5 + 0.5, 0.0).a * moving_colour;       // light that the waves gather on the bottom
+		under *= 1.0 + 1.4 * smoothstep(0.54, 0.66, wink);
+		vec3 gone = exp(-(way + depth * 0.5) * vec3(4.2, 2.6, 3.0));
+		col = mix(col, under * gone + col * 0.10 * (1.0 - gone), clear);
+	}
 	vec4 m = mirror(n, v, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = clamp(col, 0.0, 1.0);
