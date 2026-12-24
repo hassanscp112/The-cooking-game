@@ -30,7 +30,7 @@ SETS = {        # how the kit is sorted, for people who open the file
 sc = S.reset()
 sc.unit_settings.system = 'METRIC'
 mats, got = {}, {}
-for b in sorted(glob.glob(os.path.join(a.stage, 'stage_*.blend'))):
+for b in [os.path.join(a.stage, f'stage_{g}.blend') for g in ('Body', 'Counter', 'Kit', 'Roof', 'Stove', 'Wheels')]:   # by name: a leftover file with an old layout would mix up the paint
     with bpy.data.libraries.load(b) as (f, t):
         t.objects = list(f.objects)
     for o in t.objects:
