@@ -79,20 +79,23 @@ func _lay_table() -> void:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
 	# only things you can already do something with: the rest of the kitchen comes with its own step
 	var plan := [
-		["board", t.call(-0.48, -0.40, 90)], ["dough", t.call(-0.46, -0.40, 0, 0.034)],
-		["pot", t.call(0.0, -0.22, 0, Embers.TALL)], ["jug", t.call(-0.60, -0.03, 200)], ["jug", t.call(-0.60, 0.20, 160)], ["lid", t.call(-0.30, 0.04)],
-		["ladle", Transform3D(Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.02, TOP + 0.054, -0.62))],
-		["bowl", t.call(0.56, -0.30)], ["bowl", t.call(0.33, -0.44)],
-		["basket", t.call(0.46, 0.12)], ["loaf_1", t.call(0.38, 0.10, 20, 0.02)], ["loaf_2", t.call(0.56, 0.14, 80, 0.02)],
-		["onion", t.call(0.17, -0.55, 40)], ["onion", t.call(0.24, -0.62, 160)], ["onion", t.call(0.02, 0.36, 90)],
-		["carrot", t.call(0.46, -0.58, 70)], ["carrot", t.call(0.12, 0.46, -50)],
+		["board", t.call(-0.40, -0.47, 90)], ["dough", t.call(-0.96, -0.36)],
+		["pot", t.call(0.0, -0.22, 0, Embers.TALL)], ["jug", t.call(0.40, 0.06, 200)], ["jug", t.call(0.58, 0.16, 160)], ["lid", t.call(-0.36, 0.14)],
+		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.40, TOP + 0.052, -0.64))],
+		["bowl", t.call(0.38, -0.42)], ["bowl", t.call(0.60, -0.28)],
+		["basket", t.call(-0.92, 0.16)], ["loaf_1", t.call(-1.00, 0.14, 20, 0.02)], ["loaf_2", t.call(-0.82, 0.18, 80, 0.02)],
+		["knife", Transform3D(Basis(Vector3.UP, PI + 0.16) * Basis(Vector3.BACK, PI / 2), Vector3(-0.72, TOP + 0.016, -0.52))],
+		["carrot", t.call(-0.42, -0.46, 82, 0.034)], ["carrot", t.call(-0.64, 0.02, -74)], ["carrot", t.call(-0.62, 0.12, -80)],
+		["onion", t.call(-0.62, -0.18, 40)], ["onion", t.call(-0.54, -0.12, 160)],
+		["mushroom", t.call(-0.40, -0.18, 0)], ["mushroom", t.call(-0.32, -0.13, 130)], ["mushroom", t.call(-0.43, -0.09, 230)],
+		["meat", t.call(-0.78, -0.17, 70)],
 	]
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
-		plan.append(["walnut", t.call(0.56 + cos(a) * r, -0.30 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
+		plan.append(["walnut", t.call(0.38 + cos(a) * r, -0.42 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
 	for p in plan:
-		var it: Item = Dough.new() if p[0] == "dough" else Item.new()
+		var it: Item = Dough.new() if p[0] == "dough" else Food.new() if Foods.has(p[0]) else Item.new()
 		it.setup(p[0], items.size(), p[1], self)
 		add_item(it)
 
@@ -112,6 +115,8 @@ func remove_item(id: int) -> void:
 	for h in it.holders.duplicate():
 		_unhold(h.cook.peer, h.number)
 	it.empty_out()
+	it.unload()
+	it.ride(null)
 	if it.inside:
 		it.inside.cargo.erase(it)
 	items.erase(it)
@@ -204,17 +209,6 @@ func _lies_in(it: Item, o: Item) -> bool:
 	return absf(p.x) < t.x and absf(p.z) < t.z and p.y > t.y - 0.01 and p.y < t.y + 0.06
 
 
-var _friends_carry: Array[Item] = []       # bowls, pots and boards in friends' hands, gathered once a step
-
-
-## a friend carries it around in something: it bumps into nothing, and bumping into it doesn't make it yours
-func rides_with_a_friend(o: Item) -> bool:
-	for it in _friends_carry:
-		if it != o and _lies_in(it, o):
-			return true
-	return false
-
-
 ## the vessel whose opening this point is over (or in), if any
 func vessel_at(p: Vector3, but: Item, more := 0.0) -> Item:
 	for o in items:
@@ -248,11 +242,6 @@ func _process(dt: float) -> void:
 
 
 func _physics_process(dt: float) -> void:
-	_friends_carry.clear()
-	if cooks.size() > 1:
-		for it in items:
-			if it.holders and not it.mine() and (it.card.has("tray") or it.card.solid[0].has("wall")):
-				_friends_carry.append(it)
 	var c := my_cook()
 	if c:
 		for h in c.hands:
@@ -324,6 +313,16 @@ func fell_out(it: Item) -> void:
 	Sfx.buzz(10)
 	it.quiet = 0.0
 	_still[it.id] = false
+	if linked() and multiplayer.get_peers():
+		_say_out.rpc(it.id)
+
+
+## a friend has tipped it out of what they carry
+@rpc("any_peer", "reliable")
+func _say_out(id: int) -> void:
+	var it := thing(id)
+	if it and it.boss == multiplayer.get_remote_sender_id():
+		it.ride(null)
 
 
 # ---------------------------------------------------------------- holding
@@ -333,9 +332,9 @@ func grab(h: Hand, it: Item, g: Transform3D) -> void:
 	Sfx.play("grab", it.global_position, 0.5)
 	Sfx.buzz(18)
 	if host():
-		_say_hold.rpc(me(), h.number, it.id, g, it.boss)
+		_say_hold.rpc(me(), h.number, it.id, g, it.boss, _ids(it.cargo))
 	elif linked():
-		_ask_hold.rpc_id(1, h.number, it.id, g, PackedInt32Array(it.cargo.map(func(o: Item) -> int: return o.id)))
+		_ask_hold.rpc_id(1, h.number, it.id, g, _ids(it.cargo))
 
 
 ## the hand takes another grip on what it already holds
@@ -391,18 +390,33 @@ func _hold(who: int, n: int, id: int, g: Transform3D) -> void:
 	if it.inside:                                            # taken out of what a friend is carrying
 		it.inside.cargo.erase(it)
 		it.inside = null
+	it.ride(null)
 	if it.holders.is_empty():
 		var full := riders(it)
 		it.set_boss(who)
 		if who == me():
-			for o in full:                                   # all of it at once, or one nut would claim the next one back
+			for o in full:
 				o.set_boss(who)
-				if host():
-					_say_boss.rpc(o.id, who)
 			it.fill(full)
 	it.holders.append(h)
 	it.hold_changed()
 	h.hold(it, g)
+
+
+static func _ids(what: Array[Item]) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for o in what:
+		out.append(o.id)
+	return out
+
+
+## what a friend has in the bowl they just took goes with it, all of it at once: told, not guessed
+func _load(it: Item, who: int, full: PackedInt32Array) -> void:
+	for i in full:
+		var o := thing(i)
+		if o and o.holders.is_empty() and o.inside == null:
+			o.set_boss(who)
+			o.ride(it)
 
 
 func _unhold(who: int, n: int) -> void:
@@ -413,6 +427,8 @@ func _unhold(who: int, n: int) -> void:
 	var it := h.held
 	h.let_go()
 	it.holders.erase(h)
+	if it.holders.is_empty():
+		it.unload()
 	it.hold_changed()
 	if it.holders:
 		it.set_boss(it.holders[0].cook.peer)            # the other one has it now
@@ -424,18 +440,16 @@ func _ask_hold(n: int, id: int, g: Transform3D, full: PackedInt32Array) -> void:
 	if not host() or not cooks.has(who) or thing(id) == null or n < 0 or n > 1:
 		return
 	_hold(who, n, id, g)
-	for i in full:
-		var o := thing(i)
-		if o and o.holders.is_empty() and o.inside == null:
-			o.set_boss(who)
-			_say_boss.rpc(i, who)
-	_say_hold.rpc(who, n, id, g, thing(id).boss)
+	_load(thing(id), who, full)
+	_say_hold.rpc(who, n, id, g, thing(id).boss, full)
 
 
 @rpc("authority", "reliable")
-func _say_hold(who: int, n: int, id: int, g: Transform3D, boss: int) -> void:
+func _say_hold(who: int, n: int, id: int, g: Transform3D, boss: int, full: PackedInt32Array) -> void:
 	if who != me() and cooks.has(who):
 		_hold(who, n, id, g)
+		if thing(id):
+			_load(thing(id), who, full)
 	if thing(id):
 		thing(id).set_boss(boss)
 
@@ -583,6 +597,7 @@ func _hear_rest(data: PackedByteArray) -> void:
 func _read_items(data: PackedByteArray, who: int) -> void:
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
+	var heard: Array[Item] = []
 	while b.get_position() + 28 <= data.size():
 		var id := b.get_u16()
 		var t := _get_place(b)
@@ -590,6 +605,10 @@ func _read_items(data: PackedByteArray, who: int) -> void:
 		var it := thing(id)
 		if it and it.boss == who:                          # only the one who has it may move it
 			it.hear(t, vel)
+			heard.append(it)
+	for it in heard:
+		if it.carrier and it.carrier in heard:                              # both from the same moment: this is how it lies in there
+			it.sits(it.carrier)
 
 
 ## everything nobody holds goes back to its place, with a fresh lump of dough
@@ -693,7 +712,7 @@ func _say_dough(id: int, data: PackedByteArray) -> void:
 
 ## everything a late friend needs to see the same table
 func whole() -> Dictionary:
-	var out := {cooks = [], items = [], holds = [], parts = {}}
+	var out := {cooks = [], items = [], holds = [], rides = [], parts = {}}
 	for p in parts:
 		if p.has_method("pack"):
 			out.parts[p.name] = p.pack()
@@ -704,6 +723,8 @@ func whole() -> Dictionary:
 				out.holds.append([c.peer, h.number, h.held.id, h.use])
 	for it in items:
 		out.items.append([it.id, it.global_transform, it.boss, it.pack()])
+		if it.inside or it.carrier:
+			out.rides.append([it.id, (it.inside if it.inside else it.carrier).id])
 	return out
 
 
@@ -726,6 +747,7 @@ func become(w: Dictionary) -> void:
 			h.let_go()
 		it.holders.clear()
 		it.empty_out()
+		it.unload()
 		it.hold_changed()
 		it.set_boss(n[2])
 		it.global_transform = n[1]
@@ -740,6 +762,9 @@ func become(w: Dictionary) -> void:
 	for n in w.items:
 		if thing(n[0]):
 			thing(n[0]).set_boss(n[2])
+	for n in w.get("rides", []):
+		if thing(n[0]) and thing(n[1]):
+			thing(n[0]).ride(thing(n[1]))
 
 
 func clear_cooks() -> void:

@@ -16,7 +16,7 @@ func _ready() -> void:
 	l.brews[thing("ladle").id].parts.clear()                # it comes full out of the big pot
 	l.brews[thing("ladle").id].bits.clear()
 	l.brews[thing("ladle").id]._sum = -1.0
-	var all := [_hollows, _colours, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _eating, _back_again]
+	var all := [_hollows, _colours, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _eating, _back_again]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -156,7 +156,8 @@ func _swimming() -> void:
 	var top: float = l.tops[pot.id].high
 	for n in 2:
 		var o := thing(["onion", "carrot"][n])
-		check("the %s swims" % o.kind, inside(o, pot) and absf(o.global_position.y - top) < 0.06, [o.global_position.y - top, o.global_position - pot.global_position, o.inside, o.holders, o.linear_velocity])
+		var mid := o.global_transform * o.skin.mesh.get_aabb().get_center()
+		check("the %s swims" % o.kind, inside(o, pot) and absf(mid.y - top) < 0.04, [mid.y - top, o.global_position - pot.global_position, o.inside, o.holders, o.linear_velocity])
 	var given := ml(pot)
 	await pick(thing("ladle"), Vector3(0, 0.25, 0.237))
 	await look(pot, Vector3(0, 0.14, 0))
@@ -169,6 +170,41 @@ func _swimming() -> void:
 	check("they give their colour away", l.brews[pot.id].parts.has("onion") and l.brews[pot.id].parts.has("carrot") and ml(pot) > given, l.brews[pot.id].parts)
 	k.flat.grip = false
 	await wait(0.5)
+
+
+## food that was cut first: pieces with numbers of their own
+func _pieces() -> void:
+	var pot := thing("pot")
+	var heap: Array[Food] = []
+	for kind: String in ["mushroom", "meat"]:
+		var f: Food = thing(kind)
+		var axis := Vector3.UP if Foods.ALL[kind].axis == 1 else Vector3.BACK
+		var s: Vector2 = f.lump.along(axis)
+		var piece: Food = k.get_node("Cuts")._split(f, axis, (s.x + s.y) * 0.5, k.new_id(), true, 1)
+		check("the %s falls in two" % kind, piece != null and piece.id >= 1000)
+		heap.append_array([f, piece])
+	for i in heap.size():
+		heap[i].global_position = pot.global_position + Vector3(0.04 * cos(i * 2.4), 0.30, 0.04 * sin(i * 2.4))
+		heap[i].linear_velocity = Vector3.ZERO
+		await wait(0.4)
+	await wait(1.0)
+	var top: float = l.tops[pot.id].high
+	for f in heap:
+		var mid := f.global_transform * f.skin.mesh.get_aabb().get_center()
+		check("a piece of %s swims" % f.kind, inside(f, pot) and absf(mid.y - top) < 0.04, [f.id, mid.y - top, f.global_position - pot.global_position])
+	await wait(6.0)
+	for kind: String in ["mushroom", "meat"]:
+		check("%s gives its own colour away" % kind, l.brews[pot.id].parts.has(kind), l.brews[pot.id].parts)
+	# cooked food stays cooked: when it's cut again, and for somebody who comes late
+	var done := heap[2]
+	var share: float = l._given.get(done.id, 0.0)
+	check("the meat gets done", share > 0.05 and is_equal_approx(done._paint.get_shader_parameter("cooked"), share), share)
+	var side: Vector2 = done.lump.along(Vector3.RIGHT)
+	var bit: Food = k.get_node("Cuts")._split(done, Vector3.RIGHT, (side.x + side.y) * 0.5, k.new_id(), true, 1)
+	check("a slice of it is as well done", bit != null and absf(l._given.get(bit.id, 0.0) - share) < 0.01, [share, l._given])
+	done._paint.set_shader_parameter("cooked", 0.0)
+	l.unpack(l.pack())
+	check("who comes late sees that too", done._paint.get_shader_parameter("cooked") > 0.05)
 
 
 func _eating() -> void:

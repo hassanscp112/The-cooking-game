@@ -560,7 +560,7 @@ func _quick() -> void:
 	k.flat.grip = true
 	k.flat.grip = false
 	await wait(0.6)
-	check("a click shorter than a frame takes the onion", held() == onion)
+	check("a click shorter than a frame takes the onion", held() == onion, "%s held %s job %s over %s" % [onion.global_position, held(), k.flat.job, k.flat.over])
 	await look_at_place(func() -> Vector3: return Vector3(0.1, 1.0, -0.6))
 	k.flat.grip = true
 	k.flat.grip = false
