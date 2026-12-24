@@ -85,6 +85,13 @@ func _warm_up() -> void:
 		h.position = Vector3(0, 1.2, 0)
 		world.add_child(h)
 		hands.append(h)
+	if kitchen.get_node_or_null("Guests"):                   # everybody who can come in through the forest or the network, once
+		for k: String in Figure.KINDS:
+			if k not in Guests.NOT_YET:
+				var f := Figure.build(k)
+				f.position = Vector3(hands.size() * 0.4 - 2.5, 0.1, 4.8)      # in the title picture
+				world.add_child(f)
+				hands.append(f)
 	for i in 5:
 		await get_tree().process_frame
 	for h in hands:
@@ -98,6 +105,7 @@ func _warm_up() -> void:
 
 func _exit_tree() -> void:
 	Paint.forget()
+	Figure.forget()
 
 
 func to_front() -> void:

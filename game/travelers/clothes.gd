@@ -177,6 +177,13 @@ func _fall(dt: float, g: Transform3D, inv: Transform3D) -> void:
 	var skirt := hips + (p.turn[p.at.tail] if p.at.has("tail") else p.hips.basis) * Vector3(0, -0.50, 0.0)
 	var sit := body.sitting
 	var log_r := body.seat * 0.5
+	var log_at := g * Vector3(0, log_r, body.behind)
+	var log_way := g.basis.x
+	if body.log_under:                                                    # nobody sits quite straight on it
+		var l: Dictionary = body.log_under
+		log_at = Vector3(l.a[0], l.a[1], l.a[2])
+		log_way = (Vector3(l.b[0], l.b[1], l.b[2]) - log_at).normalized()
+		log_r = l.r
 	var low := body.position.y + 0.025
 	var side := g.basis.x
 	for turn in 2:
@@ -214,15 +221,23 @@ func _fall(dt: float, g: Transform3D, inv: Transform3D) -> void:
 			for s in 2:
 				q = _out_of(q, hips + Vector3(Puppet.SIGN[s] * body.wide * 0.8, 0, 0), knees[s], _thigh)
 				q = _out_of(q, knees[s], feet[s], _thigh * 0.77)
-			if sit > 0.6:
-				var rim := q - Vector3(q.x, log_r, body.behind)
-				var far := rim.length()
-				if far < log_r + 0.035 and far > 0.001:
-					q += rim * ((log_r + 0.035) / far - 1.0)
 			_now[i] = g * q
+			if sit > 0.6:
+				_now[i] += _off_log(_now[i], log_at, log_way, log_r + 0.035)
+				if i % ROWS > 0:                                          # and half way to the one above, or the log looks out between them
+					var off := _off_log((_now[i] + _now[i - 1]) * 0.5, log_at, log_way, log_r + 0.03)
+					_now[i] += off
+					_now[i - 1] += off
 			if _now[i].y < low:
 				_now[i].y = low
 				_old[i] = _old[i].lerp(_now[i], 0.5)
+
+
+static func _off_log(q: Vector3, at: Vector3, way: Vector3, r: float) -> Vector3:
+	var rim := q - at
+	rim -= way * rim.dot(way)
+	var far := rim.length()
+	return rim * (r / far - 1.0) if far < r and far > 0.001 else Vector3.ZERO
 
 
 static func _out_of(q: Vector3, a: Vector3, b: Vector3, r: float) -> Vector3:

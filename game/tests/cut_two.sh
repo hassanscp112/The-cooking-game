@@ -7,7 +7,7 @@ T=$(mktemp -d)
 play() { timeout 60 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; until 2; wait .5; on knife#0 .3; click; wait .8; on carrot#0 .3 0 .02 -.09; wait .4; down; wait .3; drag -.3 0 1.8; up; wait .8; to -.60 1.034 -.56 .3; wait .5; click; wait 1.6; on pot .4; wait .4; click; wait 1; on onion#1 .3 0 .03 0; wait .3; down; wait .3; drag -.12 0 1.2; up; wait .4; to .1 1 -.6 .4; until 3; wait 5; foods; wait 4" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; wait .5; go -.6 1.05; wait 13; on onion#3 .3; wait .3; see; click; wait 1.2; see; until 3; wait 5; foods; wait 3" b &
+play "wait 1; join 127.0.0.1; until 2; wait .5; go -.6 1.05; wait 13; on onion#2 .3; wait .3; see; click; wait 1.2; see; until 3; wait 5; foods; wait 3" b &
 sleep 0.5
 play "wait 16; join 127.0.0.1; until 3; wait 1; on mushroom#0 .3 0 .05 0; click; wait .8; to .1 1 .3 .4; click; wait 2.4; foods; wait 1" c &
 wait

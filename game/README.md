@@ -10,6 +10,10 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Put it down, drop it in, cover with it | aim and click | tap the place |
 | Pour, stir | aim at the vessel, hold and move | hold on the vessel and move |
 | Knead | aim at the dough with an empty hand, hold and move | hold on the dough and move |
+| Chop | knife in the hand: aim at the food, hold, and move along it. Slow is thin, fast is thick. A click is one cut, the wheel turns the knife | hold on the food and move; a second finger turns the knife |
+| Sweep pieces up | knife or empty hand: press beside or on the pieces and swipe over them. A click takes the ones close by | swipe over them, or tap |
+| Tip them in | aim at the pot and click, or go on over the pot without letting go. The same with the whole cutting board | tap the pot |
+| Lay them down | aim at the table and click | tap there |
 | Drag and drop | hold, move, let go | the same |
 | Run | WASD | stick, lower left |
 | Sprint | Shift | push the stick out over its ring |
@@ -30,6 +34,7 @@ Together: one player presses Start cooking. The others, on the same Wi-Fi, pick 
 - `core/stride.gd` how a cook gets around: speed, slide, jump, bumping, how much the hands feel of it. All numbers stand at the top. The view itself never shakes.
 - `input/jobs/` one file per hand motion that is more than pour, stir or knead (see `input/hand_job.gd`). Bigger pieces of the kitchen (soup, cuts) are nodes of their own, see `PARTS` in `core/kitchen.gd`.
 - `core/item.gd` a held thing is exactly where the hand is and pushes nothing. What lies in a held vessel travels along as its cargo and slides out over the lip when it is tipped far enough.
+- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes.
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
 - `core/dough.gd` dough that keeps its shape and its amount.
 - `core/net.gd` finding and joining on the same Wi-Fi. Can be replaced by an online service without touching the kitchen.
@@ -46,6 +51,8 @@ Whoever holds a thing moves it, and the others see it. Dough is sent as presses,
     CookingHands.exe -- practice 300                         # a finished build plays by itself for 300 seconds, then closes
     godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger
     tests/fun_two.sh                                         # two players throw to each other, shove and jump
+    godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh
+    tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late
     tests/two.sh                                             # two players, then compares their tables
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
 

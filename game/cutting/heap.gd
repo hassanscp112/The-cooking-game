@@ -9,10 +9,10 @@ extends Node
 ## or the hand by itself and needs no more messages until it falls out.
 
 const MOST := 60                          # pieces, so that a slow phone is not buried when they all fall into the pot
-const ROOM := {knife = 900.0e-6}          # cubic metres that stay up there
-const HAND := 650.0e-6
+const ROOM := {knife = 1500.0e-6}          # cubic metres that stay up there: a whole piece of beef in slices
+const HAND := 800.0e-6
 const BIT := 45.0e-6                      # up to this size it is a loose bit, whatever it was
-const CHUNK := 160.0e-6                   # and up to this if it was cut off something
+const CHUNK := 350.0e-6                 # and up to this if it was cut off something: a thick slice of beef
 const HOP := 0.15                         # seconds a piece takes to its place
 const CELL := 0.008
 const WIDE := 36
@@ -94,8 +94,8 @@ func _pile(base: Item) -> Pile:
 	else:                                                     # on the flat of the blade: its side is up
 		var s: Dictionary = base.card.solid[0]
 		var h: Vector3 = s.half
-		p.frame = Transform3D(Basis(Vector3.DOWN, Vector3.RIGHT, Vector3.BACK), (s.box as Vector3) + Vector3(h.x + 0.001, 0, 0))
-		p.reach = Vector2(h.y * 0.72, h.z)
+		p.frame = Transform3D(Basis(Vector3.DOWN, Vector3.RIGHT, Vector3.BACK), (s.box as Vector3) + Vector3(h.x + 0.001, 0, 0.008))      # a little nearer to the handle: the tip is narrow
+		p.reach = Vector2(h.y * 0.55, h.z * 0.86)
 		p.card = base.card
 		base.card = base.card.duplicate()
 		base.card.carry = Vector3(5, 0, 90)                    # from now on it is carried flat
@@ -140,14 +140,15 @@ func _place(p: Pile, o: Food) -> Transform3D:
 	var third := 3 - up - long
 	var yaw := _rng.randf_range(-0.5, 0.5) if h[long] > h[third] * 1.3 else _rng.randf_range(-PI, PI)
 	var half := Vector2(h[third], h[long])
-	var room := Vector2(maxf(0.004, p.reach.x - half.x * 0.25), maxf(0.006, p.reach.y - half.y * 0.55))
+	var room := Vector2(maxf(0.004, p.reach.x - half.x * 0.25), maxf(0.006, p.reach.y - half.length() * 0.95)) if p.base.kind == "knife" \
+		else Vector2(maxf(0.004, p.reach.x - half.x * 0.25), maxf(0.006, p.reach.y - half.y * 0.55))
 	var least := INF
 	var at := Vector2.ZERO
 	var base_y := 0.0
 	for k in 14:
 		var c := Vector2(_rng.randfn(0.0, 0.5), _rng.randfn(0.0, 0.5)).limit_length(1.0) * room
 		var y := _height(p, c, half, yaw)
-		var cost := y + (c / room).length() * 0.007
+		var cost := y + (c / room).length() * 0.010
 		if cost < least:
 			least = cost
 			at = c

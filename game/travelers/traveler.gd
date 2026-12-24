@@ -44,6 +44,7 @@ var _moved: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.
 
 
 func _init(number := 1) -> void:
+	process_priority = -1                                    # before the soup, or the soup in its bowl comes one picture late
 	_luck.seed = number * 7919
 
 
@@ -325,6 +326,7 @@ func belongs_on(number: int, seat_: Dictionary) -> void:
 	seat_no = number
 	seat_spot = seat_.duplicate()
 	seat_spot.at += dir(seat_.face) * (behind - BEHIND)
+	log_under = seat_spot.get("log", {})
 
 
 ## out of the forest, along these points, and down on its seat
