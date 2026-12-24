@@ -39,6 +39,9 @@ func _do(c: String) -> void:
 					for o in main.kitchen.items:
 						if o is Food and l._given.has(o.id):
 							out += ":%s%d=%.1f" % [o.kind, o.id, 100.0 * o._paint.get_shader_parameter("cooked")]
+				for o in main.kitchen.items:                     # and which of them swim in here
+					if o.afloat and o.inside and o.inside.id == id:
+						out += ":in_%s%d=1" % [o.kind, o.id]
 				out += " "
 			print("SOUP ", out)
 		"info":                                             # what its top is drawn with

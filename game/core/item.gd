@@ -147,6 +147,8 @@ func hold_changed() -> void:
 	settle()
 
 
+var afloat := false              # it swims in the soup it is inside of: Liquids moves it, everywhere alike, nobody has to tell
+var by_spoon := false            # and it is so small that only a ladle gets it out again: a hand points through it at the soup
 var carrier: Item                # it travels in this, in a friend's hands, and bumps into nothing on the way
 var train: Array[Item] = []      # and what travels in this one
 
@@ -176,7 +178,7 @@ func sits(v: Item) -> void:
 ## loose and yours: the physics moves it. Everything else is moved by somebody
 func settle() -> void:
 	var led := not holders.is_empty() or inside != null or carrier != null
-	collision_layer = CARRIED if led else LAYER
+	collision_layer = 0 if afloat and by_spoon else CARRIED if led else LAYER
 	collision_mask = 0 if led else 1 | LAYER
 	var still := led or not mine()
 	if freeze != still:
@@ -186,7 +188,7 @@ func settle() -> void:
 			angular_velocity = Vector3.ZERO
 			_last_v = Vector3.ZERO
 			sleeping = false
-	var by_hand := led and mine()                            # drawn exactly where the hand is, every frame
+	var by_hand := led and (mine() or afloat)                # drawn exactly where the hand is, every frame
 	var way := Node.PHYSICS_INTERPOLATION_MODE_OFF if by_hand else Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	if physics_interpolation_mode != way:
 		physics_interpolation_mode = way
@@ -218,6 +220,9 @@ func _physics_process(dt: float) -> void:
 	_clack = maxf(0.0, _clack - dt)
 	if carrier:
 		return                                               # it is moved along further down
+	if afloat:
+		quiet = 9.0
+		return
 	if not mine():
 		_goal_age += dt
 		var g := _goal

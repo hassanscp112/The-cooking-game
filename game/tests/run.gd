@@ -365,7 +365,8 @@ func _in_and_out() -> void:
 	out.call("the lid")
 	await pick(pot, Vector3(0.198, 0.13, 0))
 	check("both hands carry the pot", pot.holders.size() == 2)
-	check("with all that is in it", pot.cargo.size() == 4, pot.cargo.size())
+	var along := k.items.filter(func(o: Item) -> bool: return o in pot.cargo or o.afloat and o.inside == pot).size()
+	check("with all that is in it", along == 4, along)       # the lid as cargo, what swims goes with the soup
 	await put(0.0, 0.1)
 	await wait(0.4)
 	check("and set it down full", held() == null and inside(thing("carrot"), pot) and inside(thing("onion"), pot) and lid.global_position.y - pot.global_position.y > 0.14)

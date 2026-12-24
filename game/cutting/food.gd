@@ -223,6 +223,11 @@ func thin() -> float:
 	return _thin
 
 
+## the box around it that fits best: [half its size, how it is turned]
+func box() -> Array:
+	return [_half, _turn]
+
+
 func set_wet(yes: bool) -> void:
 	_paint.set_shader_parameter("wet", 1.0 if yes else 0.0)
 

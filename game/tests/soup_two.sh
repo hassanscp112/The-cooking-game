@@ -1,17 +1,17 @@
 #!/bin/bash
 # Two players at one pot, no screen: one pours beetroot in and ladles soup into a bowl, the other comes later, throws an onion in and
 # pours cream. Both cut something up and cook it. The first fetches a bucket of water from the stream and pours some of it into the
-# big pot. A third looks in at the end. Then all three must have the same in every vessel
-# and the same pieces, equally done.      tests/soup_two.sh      (about 35 seconds, needs the port for itself)
+# big pot, and ladles some of the cut pieces into a bowl. A third looks in at the end. Then all three must have the same
+# in every vessel and the same pieces, equally done and swimming in the same one.      tests/soup_two.sh      (about 40 seconds, needs the port for itself)
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
-END=$(($(date +%s) + 35))
+END=$(($(date +%s) + 38))
 play() { timeout 60 godot --headless --max-fps 60 res://tests/soup_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "start; ladle; go 0 -1.05; on jug#1 .3 0 .1 0; click; wait .6; on pot .3 0 .14 0; down; wait .4; drag 0 .42 .5; wait .8; drag 0 -.6 .3; up; wait .3; to -.6 1 .2 .3; click; until 2; wait .5; on ladle .3 0 .25 .237; click; wait .6; on pot .3 0 .14 0; down; wait .4; stir 2 1.5; up; wait .6; on bowl#1 .3 0 .05 0; down; wait .4; drag 0 .5 .6; wait 1.2; up; print A; drop mushroom 3; to .5 .9 -.35 .3; click; wait .5; go .65 -3.28; on bucket .5 0 .1 0; wait .2; click; wait .9; to .65 -.1 -3.95 .5; wait .2; click; wait 3; go 0 3.0; wait .4; on cauldron .5 0 .3 0; wait .3; down; wait .5; drag 0 .28 .5; wait .5; drag 0 -.6 .3; up; soup $END; wait 1.5" a &
+play "start; ladle; go 0 -1.05; on jug#1 .3 0 .1 0; click; wait .6; on pot .3 0 .14 0; down; wait .4; drag 0 .42 .5; wait .8; drag 0 -.6 .3; up; wait .3; to -.6 1 .2 .3; click; until 2; wait .5; drop mushroom 6; wait .3; on ladle .3 0 .25 .237; click; wait .6; on pot .3 0 .14 0; down; wait .4; stir 2 1.5; up; wait .6; on bowl#1 .3 0 .05 0; down; wait .4; drag 0 .5 .6; wait 1.2; up; print A; to .5 .9 -.35 .3; click; wait .5; go .65 -3.28; on bucket .5 0 .1 0; wait .2; click; wait .9; to .65 -.1 -3.95 .5; wait .2; click; wait 3; go 0 3.0; wait .4; on cauldron .5 0 .3 0; wait .3; down; wait .5; drag 0 .28 .5; wait .5; drag 0 -.6 .3; up; soup $END; wait 1.5" a &
 sleep 1
 play "wait 3; join 127.0.0.1; until 2; wait .3; on onion#1 .3; click; wait .6; on pot .3 0 .14 0; click; wait .4; on jug .3 0 .1 0; click; wait .6; on pot .3 0 .14 0; down; wait .4; drag 0 .42 .5; wait .8; drag 0 -.6 .3; up; wait .5; drop meat 4; soup $END; wait .5" b &
 sleep 0.5
-play "wait 29; join 127.0.0.1; until 3; soup $END; wait .3" c &
+play "wait 30; join 127.0.0.1; until 3; soup $END; wait .3" c &
 wait
 grep -hE "SCRIPT ERROR|rpc" "$T"/?
 python3 - "$T/a" "$T/b" "$T/c" <<'P'
@@ -32,7 +32,9 @@ print("at most %.1f apart (millilitres, pieces, or hundredths of done)" % far)
 all_in = all(any(k.startswith(n) for k in pot) for n in ("cream", "beet", "onion", "meat2", "mushroom1"))
 big = max(a.values(), key=lambda v: float(v.get("broth", 0)) if v is not pot else 0)
 print("in the big pot:", " ".join("%s %s," % x for x in big.items()))
-all_in = all_in and float(big.get("water", 0)) > 200
+bowl = [k[3:] for v in a.values() if float(v.get("broth", 0)) < 1000 for k in v if k.startswith("in_")]
+print("ladled into a bowl:", bowl)
+all_in = all_in and len(bowl) > 0 and float(big.get("water", 0)) > 200
 sys.exit(0 if far < 4 and all_in else "The soups are different, or something never went in.")
 P
-r=$?; rm -r "$T"; exit $r
+r=$?; [ $r -ne 0 ] && cp "$T"/? /tmp/st/; rm -r "$T"; exit $r

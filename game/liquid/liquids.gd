@@ -13,6 +13,8 @@ const MOST := {ladle = 230.0, bowl = 300.0, jug = 330.0, pot = 900.0, cauldron =
 const TELL := 0.1
 const JUICE := 260.0             # millilitres of colour in a kilo of food
 const POOL := -3                 # where water comes from: the stream behind the cart
+const HAND := -4                 # where a real piece of food comes from: somebody threw it in
+const GONE := -2                 # eaten, or washed away
 const COLD := 11.0
 const WET := 30.0                # less than this in a vessel is not worth swimming in
 
@@ -33,6 +35,7 @@ var _bubbles := {}               # id -> Bubbles
 var _rate := {}                  # id -> [millilitres a second now, seconds until it is old news]
 var _falling := []               # [seconds left, to, parts, heat]
 var _out := {}                   # "from to" -> [parts, heat]
+var _went := {}                  # real piece -> [from, to, heat]: only the whole way of each, pot to ladle to table is pot to table
 var _said := 0                   # my bundles so far
 var _unheard := []               # and those the host may not have counted yet: [number, from, to, parts, heat]
 var _heard := {}                 # friend -> the last of their bundles that arrived here
@@ -44,7 +47,8 @@ var _spoon := {}                 # ladle id -> [last place, speed]
 var _calm := {}                  # ladle id -> seconds in which it doesn't run over yet: it is still turning upright
 var _loose := {}                 # vessel id -> pieces that are due to go over the lip
 var _drip := {}                  # id -> seconds it still drips
-var _swims := {}                 # item id -> vessel id
+var _swims := {}                 # real piece of food -> the vessel it swims in, or GONE. The same for everybody, see _go
+var _bobs := {}                  # what is no food (a knife, a ball of dough): item id -> vessel id. The physics keeps moving it
 var _given := {}                 # item id -> how much of its juice it gave away, 0..1. That is also how well done it is
 var _give := 0.0
 var _under := {}                 # vessel id -> how deep its lip is under the pool's water, metres
@@ -114,6 +118,8 @@ func _fill() -> void:
 	_falling.clear()
 	_given.clear()
 	_loose.clear()
+	for id: int in _swims.keys():
+		_free(id)
 	drops.dry()
 	bits.clear()
 
@@ -139,8 +145,17 @@ func taste(vessel: Item) -> Dictionary:
 	var bite := {}
 	for k: String in b.bits:
 		bite[k.substr(1)] = b.bits[k]
+	for id in bits.of_things(vessel.id):
+		var o := kitchen.thing(id)
+		bite[o.kind] = int(bite.get(o.kind, 0)) + 1
+		what[o.kind] = float(what.get(o.kind, 0.0)) + 0.2
 	return {pieces = bite, amount = clampf(b.amount() / Hollow.of(vessel).room, 0.0, 1.0), heat = clampf((b.heat - 20.0) / 80.0, 0.0, 1.0),
 		thick = clampf(b.thick(), 0.0, 1.0), fat = clampf(b.fat(), 0.0, 1.0), colour = b.colour(), parts = what}
+
+
+## it may be tipped for so long without anything running over: somebody drinks from it. Say it again as long as it goes on
+func calm(vessel: Item, secs: float) -> void:
+	_calm[vessel.id] = secs
 
 
 ## eats this share of a full vessel out of it. Only the host is asked, everybody sees it
@@ -150,7 +165,13 @@ func drink(vessel: Item, part: float) -> void:
 	var b: Brew = brews[vessel.id]
 	var share := clampf(part * Hollow.of(vessel).room / maxf(b.amount(), 1.0), 0.0, 1.0)
 	var what := b.take(b.amount() * share)
-	var n := roundi(b.pieces() * share) if share < 0.99 else b.pieces()
+	var real := bits.of_things(vessel.id)
+	var all := b.pieces() + real.size()
+	var n := roundi(all * share) if share < 0.99 else all
+	for id in real:
+		if n > 0:
+			what[_name(id)] = 1
+			n -= 1
 	for k: String in b.bits:
 		var some := mini(n, b.bits[k])
 		if some > 0:
@@ -169,7 +190,7 @@ func pack() -> Dictionary:
 			if f[1] == id:
 				b.add(f[2], f[3])
 		out[id] = [b.everything(), snappedf(b.heat, 0.1)]
-	return {brews = out, given = _given.duplicate(), heard = _heard.duplicate()}
+	return {brews = out, given = _given.duplicate(), swims = _swims.duplicate(), heard = _heard.duplicate()}
 
 
 func unpack(w: Dictionary) -> void:
@@ -188,9 +209,23 @@ func _take_over(w: Dictionary, fresh: bool) -> void:
 	if fresh:
 		_unheard.clear()
 		_out.clear()
+		_went.clear()
 	# what you poured since then the host didn't know yet
 	var upto: int = w.get("heard", {}).get(kitchen.me(), 0)
 	_unheard = _unheard.filter(func(m: Array) -> bool: return m[0] > upto)
+	var there: Dictionary = w.get("swims", {}).duplicate()
+	for m: Array in _unheard:
+		for p: String in m[3]:
+			if p.begins_with("@"):
+				_note(there, _number(p), m[2])
+	for id: int in _went:
+		_note(there, id, _went[id][1])
+	for id: int in _swims.keys():
+		if not there.has(id):
+			_free(id)
+	for id: int in there:
+		if _swims.get(id) != there[id]:
+			_go(id, there[id])
 	for m: Array in _unheard:
 		_do_again(m[1], m[2], m[3], m[4])
 	for k: Vector2i in _out:
@@ -205,6 +240,13 @@ func _do_again(from: int, to: int, what: Dictionary, degrees: float) -> void:
 		brews[from].add(what, degrees, -1.0)
 	if to >= 0:
 		brews[to].add(what, degrees)
+
+
+static func _note(there: Dictionary, id: int, to: int) -> void:
+	if to == -1:
+		there.erase(id)
+	else:
+		there[id] = to
 
 
 ## everything back to the start. Only the host is asked
@@ -237,6 +279,10 @@ func _send(from: int, to: int, what: Dictionary, degrees: float) -> void:
 	if not _out.has(k):
 		_out[k] = [{}, degrees]
 	for p: String in what:
+		if p.begins_with("@"):
+			var id := _number(p)
+			_went[id] = [_went[id][0] if _went.has(id) else from, to, degrees]
+			continue
 		_out[k][0][p] = float(_out[k][0].get(p, 0.0)) + float(what[p])
 
 
@@ -249,6 +295,72 @@ func _lose_bits(v: Item, to: int, what: Dictionary, at: Vector3, speed := Vector
 	if some:
 		brews[v.id].add(some, 0.0, -1.0)
 		bits.move(v, to, some, at, speed)
+	_pieces_go(v.id, to, what, at, speed)
+
+
+# A real piece of food travels between the vessels under its number, "@17", in the same bundles as the soup.
+
+static func _name(id: int) -> String:
+	return "@%d" % id
+
+
+static func _number(k: String) -> int:
+	return k.substr(1).to_int() if k.begins_with("@") else -1
+
+
+func _pieces_go(from: int, to: int, what: Dictionary, at: Vector3, speed := Vector3.INF) -> void:
+	for k: String in what:
+		if k.begins_with("@") and (from == HAND or _swims.get(_number(k)) == from):
+			_go(_number(k), to, at, speed)
+
+
+## from now on it is in this vessel (-1: on the table, a thing like any other. GONE: nowhere)
+func _go(id: int, to: int, at := Vector3.INF, speed := Vector3.INF) -> void:
+	var o := kitchen.thing(id)
+	var had: int = _swims.get(id, HAND)
+	if to == -1:
+		_free(id)
+		if o and had != HAND and at != Vector3.INF:
+			o.global_position = at + Vector3(_rng.randfn(0, 0.008), 0.01, _rng.randfn(0, 0.008))
+			o.reset_physics_interpolation()
+			if o.mine() and speed != Vector3.INF:
+				o.fly(speed + Vector3(_rng.randfn(0, 0.05), 0.0, _rng.randfn(0, 0.05)), Vector3(_rng.randfn(0, 4), 0, _rng.randfn(0, 4)))
+		return
+	_swims[id] = to
+	if o == null:
+		return                                               # it is still being cut here: _who_swims looks again
+	if not o.holders.is_empty():
+		_swims.erase(id)
+		return
+	if to == GONE:
+		bits.let_go(id)
+		o.visible = false
+	else:
+		var falls := speed != Vector3.INF
+		if falls or had == HAND or at == Vector3.INF:
+			bits.adopt(o, to, falls, at, speed if falls else o.pace())
+		else:                                                # the ladle takes it along
+			bits.adopt(o, to)
+	o.ride(null)
+	o.inside = kitchen.thing(to) if to >= 0 else null
+	o.afloat = true
+	o.settle()
+	if o.has_method("set_wet"):
+		o.call("set_wet", true)
+
+
+## it is a loose thing again
+func _free(id: int) -> void:
+	_swims.erase(id)
+	bits.let_go(id)
+	var o := kitchen.thing(id)
+	if o and o.afloat:
+		o.afloat = false
+		if o.holders.is_empty():
+			o.inside = null
+		o.visible = true
+		o.settle()
+		o.reset_physics_interpolation()
 
 
 ## tells everybody, and remembers it until the host has counted it
@@ -264,30 +376,39 @@ func _say_move(from: int, to: int, what: Dictionary, degrees: float, secs: float
 @rpc("any_peer", "reliable", "call_remote", 5)
 func _hear_move(number: int, from: int, to: int, what: Dictionary, degrees: float, secs: float) -> void:
 	_heard[multiplayer.get_remote_sender_id()] = number
-	if not (brews.has(from) or from == POOL) or (to >= 0 and not brews.has(to)) or not _fair(what):
+	if not (brews.has(from) or from == POOL or from == HAND) or (to >= 0 and not brews.has(to)) or not _fair(what):
 		return
 	_changed = true
 	if from == POOL:                                         # a friend dips something into the pool
 		if to >= 0:
 			_arrive(to, what, degrees)
 		return
+	if from == HAND:
+		for k: String in what:
+			var o := kitchen.thing(_number(k))
+			if o and to >= 0 and not _swims.has(o.id):
+				_plop(o, to)
+				_go(o.id, to)
+		return
 	var v := kitchen.thing(from)
 	brews[from].add(what, degrees, -1.0)
 	if secs > 0.0:
 		var l := lip_of(v)
+		_pieces_go(from, to, what, l[0], l[1])
 		bits.move(v, to, what, l[0], l[1])
 		_rate[from] = [Brew.amount_of(what) / maxf(secs, 0.05), 0.2]
 		if to >= 0:
 			_falling.append([0.16, to, what, degrees])
 	else:
 		bits.move(v, to, what, v.global_position)
+		_pieces_go(from, to, what, v.global_position)
 		if to >= 0:
 			_arrive(to, what, degrees)
 
 
 func _fair(what: Dictionary) -> bool:
 	for k in what:
-		if not (Brew.KINDS.has(k) or k in Bits.KINDS) or not (what[k] is float or what[k] is int) or not is_finite(what[k]) or what[k] < 0.0 or what[k] > 60000.0:
+		if not (Brew.KINDS.has(k) or k in Bits.KINDS or k is String and k.begins_with("@") and k.substr(1).is_valid_int()) or not (what[k] is float or what[k] is int) or not is_finite(what[k]) or what[k] < 0.0 or what[k] > 60000.0:
 			return false
 	return true
 
@@ -335,6 +456,13 @@ func _process(dt: float) -> void:
 
 func _tell_moves() -> void:
 	var on: bool = kitchen.linked() and multiplayer.get_peers()
+	for id: int in _went:
+		var from: int = _went[id][0]
+		var to: int = _went[id][1]
+		if from != to and not (from == HAND and to == -1):       # fished up and dropped again: nobody has to know
+			var b: Array = _out.get_or_add(Vector2i(from, to), [{}, _went[id][2]])
+			b[0][_name(id)] = 1
+	_went.clear()
 	for k: Vector2i in _out:
 		_say_move(k.x, k.y, _out[k][0], _out[k][1], 0.0 if k.y == -2 else TELL)
 	_out.clear()
@@ -372,7 +500,12 @@ func _vessel(v: Item, dt: float, hot: Array) -> void:
 	var ml := b.amount()
 	if ml < 0.5 and not streams.has(v.id):
 		if tops.has(v.id):
-			tops[v.id].visible = false
+			_shake_out(v, b, dt)
+			if tops[v.id].visible:
+				tops[v.id].visible = false
+			elif bits.of_things(v.id):                           # what is left lies on the bottom, and moves with it
+				tops[v.id].place(v, h, 20.0, dt)
+				tops[v.id].visible = false
 			bits.swim(v, b, dt, false)
 		return
 	var top := top_of(v)
@@ -486,6 +619,8 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	if _mine(v):
 		_rate.erase(v.id)
 		var ml := b.amount()
+		if ml < 25.0 and tip > 0.6:
+			_shake_out(v, b, dt)
 		var more := ml - h.keeps(tip) if ml > 0.0 else 0.0
 		if _calm.has(v.id):
 			_calm[v.id] -= dt
@@ -545,18 +680,43 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 		var to := goal
 		var had := b.amount()
 		var what := b.take(rate * dt)
-		if b.bits:                                               # pieces go over with it, the last ones at the end
-			_loose[v.id] = float(_loose.get(v.id, 0.4)) + b.pieces() * minf(1.0, rate * dt / maxf(had, 1.0)) * 1.1
-			if had < 25.0 and tip > 0.6:
-				_loose[v.id] += dt * 14.0
+		var real := bits.of_things(v.id)
+		if b.bits or real:                                       # pieces go over with it, the last ones at the end
+			_loose[v.id] = float(_loose.get(v.id, 0.4)) + (b.pieces() + real.size()) * minf(1.0, rate * dt / maxf(had, 1.0)) * 1.1
 			if _loose[v.id] >= 1.0:
 				_loose[v.id] -= 1.0
-				var k: String = b.bits.keys()[_rng.randi() % b.bits.size()]
+				var k := _any_piece(b, real)
 				what[k] = 1
 				_lose_bits(v, to, {k: 1}, lip, speed)
 		_send(v.id, to, what, b.heat)
 		if to >= 0:
 			_falling.append([0.16, to, what, b.heat])
+
+
+func _any_piece(b: Brew, real: Array[int]) -> String:
+	if real and _rng.randi() % (b.pieces() + real.size()) < real.size():
+		return _name(real[_rng.randi() % real.size()])
+	return b.bits.keys()[_rng.randi() % b.bits.size()]
+
+
+## next to nothing liquid left in it, but pieces: turned over far enough, they fall out one by one
+func _shake_out(v: Item, b: Brew, dt: float) -> void:
+	if v.holders.is_empty() or not _mine(v) or v.global_basis.y.angle_to(Vector3.UP) < 0.6 or _dipped.has(v.id) or _under.has(v.id):
+		return
+	var real := bits.of_things(v.id)
+	if not (b.bits or real):
+		return
+	_loose[v.id] = float(_loose.get(v.id, 0.5)) + dt * 16.0
+	if _loose[v.id] < 1.0:
+		return
+	_loose[v.id] = 0.0
+	var l := lip_of(v)
+	var what := {_any_piece(b, real): 1}
+	var to := _goes_to(l[0], l[1], v)
+	_send(v.id, to, what, b.heat)
+	_lose_bits(v, to, what, l[0], l[1])
+	if to >= 0:
+		_falling.append([0.16, to, what, b.heat])
 
 
 ## the lowest point of the rim: [place, how fast it runs over there, along the rim]
@@ -731,8 +891,12 @@ func _dip(l: Item, dt: float) -> void:
 		_dipped[l.id] = v.id
 		top.ring(top.spot(p), 0.08)
 		sounds.shot("plop", p, 0.35, 0.8)
-		if _mine(l) and (not brews[l.id].empty() or brews[l.id].bits):
-			_pass(l.id, v.id, brews[l.id].take(9999.0).merged(brews[l.id].bits), brews[l.id].heat)
+		var real := bits.of_things(l.id)
+		if _mine(l) and (not brews[l.id].empty() or brews[l.id].bits or real):
+			var back := brews[l.id].take(9999.0).merged(brews[l.id].bits) as Dictionary
+			for id in real:
+				back[_name(id)] = 1
+			_pass(l.id, v.id, back, brews[l.id].heat)
 	elif _dipped.has(l.id) and not in_soup:
 		var from: int = _dipped[l.id]
 		_dipped.erase(l.id)
@@ -743,9 +907,13 @@ func _dip(l: Item, dt: float) -> void:
 			var b: Brew = brews[from]
 			var full := minf(Hollow.of(l).room * 0.94, b.amount())
 			_calm[l.id] = 0.45
+			var real := bits.things_near(kitchen.thing(from), p, 4, Hollow.of(l).brim.x)      # your own pieces first
 			var some := b.pieces() * full / maxf(b.amount(), 1.0) * 1.35
-			var n := clampi(int(some + _rng.randf()), 0, 5)
-			_pass(from, l.id, b.take(full).merged(bits.near(kitchen.thing(from), p, n, b)), b.heat)
+			var n := clampi(int(some + _rng.randf()), 0, 5 - real.size())
+			var what := b.take(full).merged(bits.near(kitchen.thing(from), p, n, b)) as Dictionary
+			for id in real:
+				what[_name(id)] = 1
+			_pass(from, l.id, what, b.heat)
 
 
 # ---------------------------------------------------------------- water from the stream
@@ -809,7 +977,7 @@ func _fetch(v: Item, dt: float) -> void:
 	var all_under := clampf(deep / maxf(2.0 * h.brim.x * sin(tip), 0.004), 0.0, 1.0)
 	var goal := lerpf(h.keeps(tip), h.room, all_under) * 0.97 - b.amount()
 	var fast := maxf(clampf(h.brim.x * h.brim.x * 2.6e5, 420.0, 3400.0), h.room / 1.8) * clampf(0.35 + deep / 0.03, 0.0, 1.0)
-	if goal > 2.0 and not b.bits.is_empty() or b.amount() > b.parts.get("water", 0.0) + 1.0:
+	if goal > 2.0 and (b.bits or bits.of_things(v.id)) or b.amount() > b.parts.get("water", 0.0) + 1.0:
 		_wash(v, b, minf(b.amount(), fast * 0.8 * dt))
 	if goal > 1.0:
 		var full := b.amount() / h.room
@@ -836,8 +1004,11 @@ func _wash(v: Item, b: Brew, ml: float) -> void:
 			drops.splash(lip_of(v)[0], b.colour(), 0.3, Hollow.of(v).brim.x * 0.4)
 		b.add(gone, b.heat, -1.0)
 		_send(v.id, -2, gone, b.heat)
-	if b.bits and b.amount() - b.parts.get("water", 0.0) < 40.0:
+	var real := bits.of_things(v.id)
+	if (b.bits or real) and b.amount() - b.parts.get("water", 0.0) < 40.0:
 		var rest := b.bits.duplicate()
+		for id in real:
+			rest[_name(id)] = 1
 		_send(v.id, -2, rest, b.heat)
 		_lose_bits(v, -2, rest, v.global_position)
 
@@ -862,9 +1033,9 @@ func _pass(from: int, to: int, what: Dictionary, degrees: float) -> void:
 func _physics_process(dt: float) -> void:
 	if Engine.get_physics_frames() % 4 == 0:
 		_who_swims()
-	for id: int in _swims:
-		var o := kitchen.thing(id)                           # by number: cut pieces come and go
-		var v := kitchen.thing(_swims[id])
+	for id: int in _bobs:
+		var o := kitchen.thing(id)
+		var v := kitchen.thing(_bobs[id])
 		if o and v and o.mine() and o.holders.is_empty() and o.inside == null and tops.has(v.id):
 			_float(o, v, dt)
 	if kitchen.host():
@@ -874,31 +1045,61 @@ func _physics_process(dt: float) -> void:
 			_give = 0.0
 
 
+## what has fallen into a soup? Food swims from then on without any physics (Bits moves it, and a hundred pieces cost next to nothing)
 func _who_swims() -> void:
+	for id: int in _swims.keys():                            # by number: cut pieces come and go
+		var o := kitchen.thing(id)
+		if o == null:
+			bits.let_go(id)
+		elif o.holders:                                      # somebody was quicker
+			_free(id)
+		elif not o.afloat:
+			_go(id, _swims[id])
+	var loose: Array[Item] = []
+	for o in kitchen.items:
+		if o.holders.is_empty() and o.inside == null and not o.freeze and not brews.has(o.id) and not o.card.has("covers"):
+			loose.append(o)
 	var now := {}
 	for v in _vessels:
 		if v.kind == "ladle" or v.holders or not wet(v) or not tops.has(v.id):
 			continue
 		var top: Surface = tops[v.id]
-		for o in kitchen.riders(v):
-			if brews.has(o.id) or o.card.has("covers") or o.inside:
+		var r := v.wide() + 0.05
+		for o in loose:
+			var p := o.global_position
+			if p.y > top.high + 0.004 or absf(p.x - v.global_position.x) > r or absf(p.z - v.global_position.z) > r or not kitchen._lies_in(v, o):
 				continue
-			if o.global_position.y < top.high + 0.004:
-				now[o.id] = v.id
-				if not _swims.has(o.id):
-					_apart(o, true)
-					var at := Vector3(o.global_position.x, top.high, o.global_position.z)
-					var hard := clampf(-o.linear_velocity.y * 0.5, 0.15, 1.0)
-					top.ring(top.spot(at), 0.05 + 0.10 * hard)
-					drops.splash(at, brews[v.id].colour(), hard, minf(o.wide(), 0.04) * 0.7)
-					sounds.shot("plop", at, 0.35 + 0.5 * hard, clampf(1.25 - o.wide() * 5.0, 0.75, 1.2))
-					if o.has_method("set_wet"):
-						o.call("set_wet", true)
-	for id: int in _swims:
+			if o.card.get("food", false) and not o is Dough:
+				_plop(o, v.id)
+				_go(o.id, v.id)
+				_send(HAND, v.id, {_name(o.id): 1}, 20.0)
+				continue
+			now[o.id] = v.id
+			if not _bobs.has(o.id):
+				_apart(o, true)
+				_plop(o, v.id)
+	for id: int in _bobs:
 		if not now.has(id) and kitchen.thing(id):
 			kitchen.thing(id).gravity_scale = 1.0
 			_apart(kitchen.thing(id), false)
-	_swims = now
+	_bobs = now
+
+
+func _plop(o: Item, home: int) -> void:
+	if not tops.has(home):
+		return
+	var top: Surface = tops[home]
+	var at := Vector3(o.global_position.x, top.high, o.global_position.z)
+	var hard := clampf(-o.pace().y * 0.5, 0.15, 1.0)
+	top.ring(top.spot(at), 0.05 + 0.10 * hard)
+	drops.splash(at, brews[home].colour(), hard, minf(o.wide(), 0.04) * 0.7)
+	var now := Time.get_ticks_msec()
+	if now - _plopped > 45:                                  # a whole board of pieces is a patter, not a bang
+		_plopped = now
+		sounds.shot("plop", at, 0.35 + 0.5 * hard, clampf(1.25 - o.wide() * 5.0, 0.75, 1.2))
+
+
+var _plopped := 0
 
 
 ## What swims gives way to a ladle by the soup's own push. A ladle that comes to rest right on top of an onion must not shoot it out of the pot
@@ -952,8 +1153,10 @@ func _float(o: Item, v: Item, dt: float) -> void:
 func _cook(dt: float) -> void:
 	for id: int in _swims:
 		var o := kitchen.thing(id)
+		if o == null or _swims[id] < 0:
+			continue
 		var b: Brew = brews[_swims[id]]
-		if o == null or b.heat < 55.0:
+		if b.heat < 55.0 or b.amount() < WET:
 			continue
 		var kind: String = o.kind if Brew.KINDS.has(o.kind) else ("bread" if o.kind.begins_with("loaf") else "food")
 		var most := o.mass * JUICE
@@ -977,10 +1180,9 @@ func _new_piece(n: Node) -> void:
 	if not n is Food or n.root == n.id:
 		return
 	var story: Array = kitchen.get_node("Cuts").pack()
-	if not _given.has(n.id) and story and story[-1][3] == n.id and _given.has(story[-1][0]):
-		_given[n.id] = _given[story[-1][0]]
-	if _given.has(n.id):
-		n.call("set_cooked", _given[n.id])                    # the kitchen doesn't know its number yet
+	if not _given.has(n.id):                                 # a raw one is written down as well: who comes later must not guess
+		_given[n.id] = _given.get(story[-1][0], 0.0) if story and story[-1][3] == n.id else 0.0
+	n.call("set_cooked", _given[n.id])                       # the kitchen doesn't know its number yet
 
 
 @rpc("authority", "reliable", "call_remote", 5)

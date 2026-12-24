@@ -16,7 +16,7 @@ func _ready() -> void:
 	l.brews[thing("ladle").id].parts.clear()                # it comes full out of the big pot
 	l.brews[thing("ladle").id].bits.clear()
 	l.brews[thing("ladle").id]._sum = -1.0
-	var all := [_hollows, _colours, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _eating, _the_bucket, _dipping, _water_in_soup, _back_again]
+	var all := [_hollows, _colours, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _eating, _the_bucket, _dipping, _water_in_soup, _back_again]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -205,6 +205,107 @@ func _pieces() -> void:
 	done._paint.set_shader_parameter("cooked", 0.0)
 	l.unpack(l.pack())
 	check("who comes late sees that too", done._paint.get_shader_parameter("cooked") > 0.05)
+
+
+## what a cook cut comes up with the ladle, goes into the bowl and can be eaten. No physics while it swims
+func _own_pieces() -> void:
+	var pot := thing("pot")
+	l.brews[pot.id].bits.clear()                             # only the cook's own
+	var heap: Array[Food] = [thing("carrot")]
+	for i in 7:
+		var f: Food = heap[0]
+		var s: Vector2 = f.lump.along(Vector3.BACK)
+		heap.append(k.get_node("Cuts")._split(f, Vector3.BACK, s.x + (s.y - s.x) / (8.0 - i), k.new_id(), true, 1))
+	heap = heap.filter(func(f: Food) -> bool: return f != null)
+	check("a carrot in slices", heap.size() == 8, heap.size())
+	for i in heap.size():
+		heap[i].global_position = pot.global_position + Vector3(0.05 * cos(i * 2.4), 0.24 + 0.03 * i, 0.05 * sin(i * 2.4))
+		heap[i].reset_physics_interpolation()
+		heap[i].linear_velocity = Vector3.ZERO
+	await wait(2.0)
+	check("all of them swim, and none is physics any more", heap.all(func(f: Food) -> bool: return f.afloat and f.freeze and f.collision_mask == 0 and l._swims.get(f.id) == pot.id), l._swims)
+	check("the soup counts them", l.taste(pot).pieces.get("carrot", 0) == 8, l.taste(pot).pieces)
+	check("nobody has to tell where they are", heap.all(func(f: Food) -> bool: return f.quiet > 1.0))
+	await stand(0.1)
+	var ladle := thing("ladle")
+	var bowl := thing("bowl", 1)
+	await pick(ladle, Vector3(0, 0.25, 0.237))
+	await look(pot, Vector3(0, 0.14, 0))
+	k.flat.grip = true
+	await wait(0.4)
+	for i in 40:
+		await get_tree().process_frame
+		k.flat.drag += Vector2.from_angle(i * 0.12) * 0.012
+	k.flat.grip = false
+	await wait(0.7)
+	var up: Array[int] = l.bits.of_things(ladle.id)
+	check("the ladle brings some of them up", up.size() > 0, up)
+	var seen := up.all(func(i: int) -> bool: return k.thing(i).visible and k.thing(i).global_position.distance_to(ladle.global_position) < 0.09)
+	check("one sees them in it", seen, up.map(func(i: int) -> Vector3: return k.thing(i).global_position - ladle.global_position))
+	await look(bowl, Vector3(0, 0.05, 0))
+	k.flat.grip = true
+	await wait(0.4)
+	await drag(Vector2(0, 0.5), 0.6)
+	await wait(1.6)
+	k.flat.grip = false
+	await wait(0.4)
+	var there: Array[int] = l.bits.of_things(bowl.id)
+	there.sort()
+	up.sort()
+	check("and pours them into the bowl", there == up, [up, there, l._swims])
+	check("where they lie in the soup", there.all(func(i: int) -> bool: return k.thing(i).global_position.distance_to(bowl.global_position) < 0.11), there.map(func(i: int) -> Vector3: return k.thing(i).global_position - bowl.global_position))
+	check("whoever eats it tastes carrot", l.taste(bowl).pieces.get("carrot", 0) == up.size() and l.taste(bowl).parts.has("carrot"), l.taste(bowl))
+	k.release(k.flat.hand())
+	await wait(0.4)
+	# carried, the pieces go along
+	await pick(bowl, Vector3(0, 0.04, 0))
+	check("the bowl is no heavier for the physics", bowl.cargo.is_empty(), bowl.cargo)
+	k.my_cook().place.x -= 0.4
+	await wait(0.8)
+	check("carried, they stay in it", there.all(func(i: int) -> bool: return k.thing(i).global_position.distance_to(bowl.global_position) < 0.11))
+	# tipped out over the table they are things again
+	await put(-0.55, -0.35)
+	await wait(0.6)
+	check("put down, they are still in it", l.bits.of_things(bowl.id).size() == up.size(), l._swims)
+	var one: int = there[0]
+	l._send(bowl.id, -1, {l._name(one): 1}, 20.0)
+	l._lose_bits(bowl, -1, {l._name(one): 1}, bowl.global_position + Vector3(0.2, 0.12, 0.0), Vector3(0.1, 0, 0))
+	await wait(1.0)
+	var o := k.thing(one)
+	check("poured on the table it is a thing like any other", not o.afloat and o.inside == null and not o.freeze and o.visible and o.global_position.y > 0.9 and not l._swims.has(one), [o.afloat, o.inside, o.freeze, o.global_position])
+	for i in 14:
+		l.drink(bowl, 0.1)
+	check("eaten up, they are gone", l.bits.of_things(bowl.id).is_empty() and there.slice(1).all(func(i: int) -> bool: return not k.thing(i).visible) and l.taste(bowl).is_empty(), l._swims)
+	var p := l.pack()
+	l.unpack(p)
+	check("a late friend hears where they swim", l.pack().swims == p.swims and heap.any(func(f: Food) -> bool: return f.afloat), p.swims)
+	k.tidy()
+	await wait(0.5)
+	check("tidied up, the carrot is whole and on the table", l._swims.is_empty() and not thing("carrot").afloat and thing("carrot").visible and thing("carrot").cuts == 0 and thing("carrot").global_position.y > 0.95, [l._swims, thing("carrot").global_position])
+
+
+## a whole onion that fell in can be fished out again by hand. A slice can't: one points through it at the pot
+func _by_hand() -> void:
+	var pot := thing("pot")
+	await stand(0.1)
+	var onion := thing("onion")
+	for o: Item in [onion, thing("carrot", 1)]:
+		o.global_position = pot.global_position + Vector3(0.06 if o == onion else -0.06, 0.26, 0.02)
+		o.reset_physics_interpolation()
+		await wait(0.3)
+	await wait(1.0)
+	check("a whole onion swims", onion.afloat and not onion.by_spoon and onion.collision_layer == Item.CARRIED, [onion.afloat, onion.by_spoon])
+	await pick(onion, Vector3(0, 0.03, 0))
+	check("the hand gets it out", held() == onion and not onion.afloat and onion.inside == null and not l._swims.has(onion.id), [held(), l._swims])
+	await put(0.0, -0.35)
+	await wait(0.5)
+	check("and it lies on the table", not onion.afloat and onion.global_position.y > 0.95 and not k._lies_in(pot, onion), onion.global_position)
+	# from the pot to the ladle and back in one breath: the friends only hear where it is in the end
+	l._went.clear()
+	for way: Array in [[pot.id, 6], [6, -1], [Liquids.HAND, pot.id], [pot.id, 6]]:
+		l._send(way[0], way[1], {"@999": 1}, 20.0)
+	check("only the whole way is told", l._went[999] == [pot.id, 6, 20.0] and not l._out.values().any(func(b: Array) -> bool: return b[0].has("@999")), l._went)
+	l._went.clear()
 
 
 func _eating() -> void:

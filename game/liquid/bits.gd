@@ -3,6 +3,7 @@ extends Node3D
 ## The pieces in the soup: carrot, potato, meat and green. How many are in which vessel stands in its Brew ("#carrot" and so on)
 ## and is the same for all players. Where each one swims is only looks, and everybody works that out alone: they ride on the
 ## Flow, push each other aside, come up with the ladle, tumble down with the stream and go under in the bowl.
+## What the cooks cut themselves swims along in the same way: a Bit that moves a real thing instead of a picture (`things`).
 
 const KINDS := ["#carrot", "#potato", "#meat", "#green"]
 const SIZE := [0.0172, 0.0156, 0.0176, 0.0160]
@@ -35,10 +36,20 @@ class Bit:
 	var row := -1                # its place in the picture of its kind, -1: no room there
 	var dark := -1               # and that of its shade
 	var close: Array[Bit] = []   # those next to it, looked up now and then
+	var ride := 0.0              # how far its middle is above the soup, metres
+	var flat := 0.0              # and above the bottom, where it lies
+	var down := 0.03             # how far it goes when it sinks
+	var thing: Item              # a real piece of food, or null
+	var mid := Vector3.ZERO      # the middle of that, in its own space
+	var stand := Basis()         # how it wants to lie: on its flat side
+	var under := false           # no room at the top, it waits further down
+	var dive := 0.0              # it fell in: how far it is from where it will float, metres
+	var dive_v := 0.0
 
 
 var liquids: Node3D
 var all: Array[Bit] = []
+var things := {}                 # number of a real piece -> its Bit
 var _in := {}                    # home -> those who are there
 var _flying: Array[Bit] = []
 var _lying: Array[Bit] = []      # on the table or the ground
@@ -195,7 +206,10 @@ static func _leaf() -> ArrayMesh:
 func clear() -> void:
 	for b in all:
 		b.close.clear()                                      # they know each other, and would never go away
+	for b: Bit in things.values():
+		b.close.clear()
 	all.clear()
+	things.clear()
 	_in.clear()
 	_flying.clear()
 	_lying.clear()
@@ -218,6 +232,9 @@ func _new(kind: int, home: int) -> Bit:
 	b.yaw = _rng.randf() * TAU
 	var most := 0.75 if kind == 0 else (0.35 if kind == 3 else 1.4)
 	b.lean = Basis.from_euler(Vector3(_rng.randf_range(-most, most), 0, _rng.randf_range(-most, most)))
+	b.ride = b.size * float(RIDE[kind])
+	b.flat = b.size * (0.45 if kind != 3 else 0.1)
+	b.down = b.size * 2.6
 	all.append(b)
 	_move_in(b, home)
 	if _rows[kind].size() < MANY:
@@ -274,7 +291,7 @@ func near(vessel: Item, at: Vector3, n: int, brew: Brew) -> Dictionary:
 	var out := {}
 	var top: Surface = liquids.tops[vessel.id]
 	var p := top.spot(at)
-	var close: Array = _in.get(vessel.id, []).filter(func(b: Bit) -> bool: return not b.falls)
+	var close: Array = _in.get(vessel.id, []).filter(func(b: Bit) -> bool: return not b.falls and b.thing == null)
 	close.sort_custom(func(a: Bit, b: Bit) -> bool: return a.p.distance_squared_to(p) < b.p.distance_squared_to(p))
 	var left := brew.bits.duplicate()
 	for i in n:
@@ -382,14 +399,17 @@ func swim(v: Item, brew: Brew, dt: float, wild: bool) -> void:
 func _agree(v: Item, brew: Brew) -> void:
 	var mine: Array = _in.get(v.id, [])
 	var n := [0, 0, 0, 0]
+	var taken := 0.0                                         # square metres of the top that real pieces take
 	for b: Bit in mine:
-		if not b.leaving:
+		if b.thing:
+			taken += b.size * b.size * (1.0 - b.sink)
+		elif not b.leaving:
 			n[b.kind] += 1
 	var total := brew.pieces()
 	var room := 5
 	if liquids.tops.has(v.id) and Hollow.of(v).brim.x > 0.06:
 		var w: float = maxf((liquids.tops[v.id] as Surface).wide, 0.03)
-		room = clampi(int(COVER * w * w / 0.00031), 3, 72)
+		room = clampi(int((COVER * w * w - taken) / 0.00031), 3, 72)
 	var want := mini(total, room)
 	var seen: int = n[0] + n[1] + n[2] + n[3]
 	for k in 4:
@@ -402,7 +422,7 @@ func _agree(v: Item, brew: Brew) -> void:
 					break
 	if seen > want + 1:                                       # too crowded: one goes under
 		for b: Bit in mine:
-			if not b.leaving and not b.falls and b.age > 0.9:
+			if not b.thing and not b.leaving and not b.falls and b.age > 0.9:
 				b.leaving = true
 				break
 	var at_start := mine.is_empty() and total > 5
@@ -452,6 +472,8 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 	var bobs := 0.0012 * (0.4 + top.alive * 2.2)
 	var c: Color = f.shown if f else liquids.brews[v.id].colour()
 	var shades := _shade.instance_count
+	if _beat % 6 == 0 and not things.is_empty():
+		_take_turns(mine, wide, dt * 6.0)
 	for i in n:
 		var b: Bit = mine[i]
 		if b.falls:
@@ -477,25 +499,37 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 		b.p = p
 		b.spin = lerpf(b.spin, turning, slow)
 		b.yaw += b.spin * dt
-		if b.leaving:
+		if b.leaving or b.under:
 			b.sink = minf(b.sink + dt * 1.6, 1.0)
 		elif b.sink > 0.0:
 			b.sink = maxf(b.sink - dt * 0.9, 0.0)
 		b.level = lerpf(b.level, b.lift, up)
-		var y := high + b.level + size * float(RIDE[b.kind]) + sin(t * 1.9 + b.seed_) * bobs - b.sink * size * 2.6
+		var y := high + b.level + b.ride + sin(t * 1.9 + b.seed_) * bobs - b.sink * b.down
+		if b.thing:
+			b.dive_v += (-b.dive * 110.0 - b.dive_v * 7.0) * dt
+			b.dive += b.dive_v * dt
+			y += b.dive
+			if b.age < 4.0:
+				b.lean = b.lean.slerp(b.stand, slow).orthonormalized()
 		if not wet:
 			y = foot + h.bottom
-		if shallow and b.sink <= 0.0:                            # little soup: it lies on the bottom
-			y = maxf(y, foot + h.floor_at(out * wide) + size * (0.45 if b.kind != 3 else 0.1))
+		if shallow and b.sink <= 0.0 or b.thing:                 # little soup: it lies on the bottom
+			y = maxf(y, foot + h.floor_at(out * wide) + b.flat)
 		var at := Vector3(middle.x + p.x * wide, y, middle.z + p.y * wide)
 		b.place = at
 		# its picture
-		if b.row >= 0:
-			var mm := _mm[b.kind]
+		if b.row >= 0 or b.thing:
 			var level := high + b.level - y
-			mm.set_instance_transform(b.row, Transform3D((Basis(Vector3.UP, b.yaw) * b.lean).scaled(Vector3(size, size, size)), at) if seen else NONE)
-			mm.set_instance_color(b.row, c)
-			mm.set_instance_custom_data(b.row, Color(level, 0, 0, 0))
+			if b.thing:
+				if b.thing.visible != (seen and b.sink < 0.98):
+					b.thing.visible = not b.thing.visible
+				if b.thing.visible:
+					_put(b)
+			else:
+				var mm := _mm[b.kind]
+				mm.set_instance_transform(b.row, Transform3D((Basis(Vector3.UP, b.yaw) * b.lean).scaled(Vector3(size, size, size)), at) if seen else NONE)
+				mm.set_instance_color(b.row, c)
+				mm.set_instance_custom_data(b.row, Color(level, 0, 0, 0))
 			if wet and level > -size and level < size * 1.2:
 				if b.dark < 0:
 					if _darks.size() >= shades:
@@ -548,6 +582,13 @@ func _fall(b: Bit, dt: float) -> void:
 		return
 	b.falls = false
 	b.age = 0.0
+	if b.thing:                                              # wherever it came down: it is where everybody was told it is
+		var into := liquids.kitchen.thing(b.home) as Item
+		if into:
+			var top: Surface = liquids.top_of(into)
+			_splash_in(b, top, b.speed)
+			liquids.bit_lands(b.place, u)
+		return
 	if u.has("item") and u.item.id == b.home:
 		var top: Surface = liquids.top_of(u.item)
 		b.p = top.spot(b.place).limit_length(0.9)
@@ -562,8 +603,148 @@ func _fall(b: Bit, dt: float) -> void:
 		liquids.bit_lands(b.place, u)
 
 
+## Real pieces take room too. When the top is full some go under, and every now and then one comes up for another
+func _take_turns(mine: Array, wide: float, dt: float) -> void:
+	var up: Array[Bit] = []
+	var low: Array[Bit] = []
+	var full := 0.0
+	for b: Bit in mine:
+		if b.thing and not b.falls:
+			if b.under:
+				low.append(b)
+			else:
+				up.append(b)
+				full += b.size * b.size
+	if up.is_empty() and low.is_empty():
+		return
+	var room := 0.60 * wide * wide
+	_turn += dt
+	if full > room and up.size() > 1:
+		var b: Bit = up[_rng.randi() % up.size()]
+		if b.age > 0.5:
+			b.under = true
+	elif low and (full + low[0].size * low[0].size < room or up.is_empty()):
+		low[0].under = false
+	elif low and _turn > 1.6:
+		_turn = 0.0
+		up[_rng.randi() % up.size()].under = true
+
+
+var _turn := 0.0
+
+
+# ---------------------------------------------------------------- real pieces
+
+## a real piece swims in this vessel from now on. `falls`: it is still on its way there, from `at`
+func adopt(o: Item, home: int, falls := false, at := Vector3.ZERO, speed := Vector3.ZERO) -> void:
+	var b: Bit = things.get(o.id)
+	if b == null:
+		b = Bit.new()
+		b.kind = -1
+		b.thing = o
+		b.seed_ = o.id * 1.7
+		things[o.id] = b
+		var box := o.skin.mesh.get_aabb()
+		b.mid = box.get_center()
+		var half := box.size * 0.5
+		var turn := Basis()
+		if o.has_method("box"):                              # a cut piece knows its own best box
+			half = o.call("box")[0]
+			turn = o.call("box")[1]
+		var thin := half.min_axis_index()
+		b.flat = half[thin]
+		b.size = maxf((half.x + half.y + half.z - half[thin]) * 0.5, 0.004)
+		var longest := maxf(half.x, maxf(half.y, half.z))
+		o.by_spoon = longest < 0.057 and (longest < 0.04 or b.flat < 0.02)      # an onion or a big slice of meat can also be fished out by hand
+		b.ride = -b.flat * 0.65
+		b.down = b.flat * 2.0 + 0.030
+		b.lean = o.global_basis.orthonormalized()
+		var way := (b.lean * turn.orthonormalized())[thin]       # its thin side, up or down, whichever is nearer
+		b.stand = Basis(Quaternion(way, Vector3.UP * (1.0 if way.y >= 0.0 else -1.0))) * b.lean if absf(way.y) < 0.9999 else b.lean
+		var most := 0.10 + 0.25 * smoothstep(0.4, 0.9, b.flat / b.size)      # a slice lies flat, a cube any way it likes
+		b.stand = (Basis.from_euler(Vector3(_rng.randf_range(-most, most), 0, _rng.randf_range(-most, most))) * b.stand).orthonormalized()
+		b.place = o.global_transform * b.mid
+	else:
+		_in[b.home].erase(b)
+		_flying.erase(b)
+		_no_shade(b)
+	_move_in(b, home)
+	b.age = 0.0
+	b.under = false
+	b.sink = 0.0
+	b.falls = falls
+	o.visible = true
+	if falls:
+		b.place = at + Vector3(_rng.randfn(0, 0.006), 0.004, _rng.randfn(0, 0.006))
+		b.speed = speed * _rng.randf_range(0.8, 1.15) + Vector3(_rng.randfn(0, 0.03), _rng.randf_range(0.0, 0.08), _rng.randfn(0, 0.03))
+		b.tumble = Vector3(_rng.randf_range(-6, 6), _rng.randf_range(-3, 3), _rng.randf_range(-6, 6))
+		_flying.append(b)
+		_put(b)
+	elif liquids.tops.has(home):
+		_splash_in(b, liquids.tops[home], speed)
+
+
+## it is in: from here it goes on as it came
+func _splash_in(b: Bit, top: Surface, speed: Vector3) -> void:
+	b.p = top.spot(b.place).limit_length(maxf(0.98 - b.size / maxf(top.wide, 0.01), 0.02))
+	b.v = Vector2(speed.x, speed.z) / maxf(top.wide, 0.02) * 0.5
+	b.go = b.v
+	b.level = 0.0
+	b.dive = clampf(b.place.y - (top.high + b.ride), -0.03, 0.02)
+	b.dive_v = clampf(speed.y * 0.55, -0.9, 0.2)
+
+
+## no longer: it is a loose thing again, or gone
+func let_go(id: int) -> void:
+	var b: Bit = things.get(id)
+	if b == null:
+		return
+	things.erase(id)
+	_in[b.home].erase(b)
+	_flying.erase(b)
+	b.close.clear()
+	_no_shade(b)
+
+
+func of_things(home: int) -> Array[int]:
+	var out: Array[int] = []
+	for b: Bit in _in.get(home, []):
+		if b.thing:
+			out.append(b.thing.id)
+	return out
+
+
+## the real pieces a ladle of this width takes along that comes up here
+func things_near(vessel: Item, at: Vector3, n: int, room: float) -> Array[int]:
+	var out: Array[int] = []
+	if not liquids.tops.has(vessel.id):
+		return out
+	var top: Surface = liquids.tops[vessel.id]
+	var p := top.spot(at)
+	var close: Array = _in.get(vessel.id, []).filter(func(b: Bit) -> bool: return b.thing != null and not b.falls)
+	close.sort_custom(func(a: Bit, b: Bit) -> bool: return a.p.distance_squared_to(p) < b.p.distance_squared_to(p))
+	var left := room * room
+	for b: Bit in close:
+		if out.size() >= n or (b.p.distance_to(p) * top.wide > room * 2.2 and b.size < room):
+			break
+		var takes := b.size * b.size * 0.8
+		if b.size < room * 1.05 and takes < left:
+			left -= takes
+			out.append(b.thing.id)
+	return out
+
+
+func _put(b: Bit) -> void:
+	var turn := Basis(Vector3.UP, b.yaw) * b.lean
+	b.thing.global_transform = Transform3D(turn, b.place - turn * b.mid)
+
+
 ## one that flies or lies about
 func _draw(b: Bit) -> void:
+	if b.thing:
+		if b.falls:
+			_put(b)
+		return
 	if b.row < 0:
 		return
 	var c := Color(0.5, 0.3, 0.1)

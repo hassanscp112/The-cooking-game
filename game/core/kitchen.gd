@@ -205,7 +205,7 @@ func riders(it: Item) -> Array[Item]:
 	if not it.card.solid[0].has("wall") and not it.card.has("tray"):
 		return out
 	for o in items:
-		if o != it and o.holders.is_empty() and (o.inside == null or o.inside == it) and _lies_in(it, o):
+		if o != it and o.holders.is_empty() and (o.inside == null or o.inside == it) and not o.afloat and _lies_in(it, o):
 			out.append(o)
 	return out
 
@@ -771,7 +771,7 @@ func whole() -> Dictionary:
 				out.holds.append([c.peer, h.number, h.held.id, h.use])
 	for it in items:
 		out.items.append([it.id, it.global_transform, it.boss, it.pack()])
-		if it.inside or it.carrier:
+		if (it.inside or it.carrier) and not it.afloat:
 			out.rides.append([it.id, (it.inside if it.inside else it.carrier).id])
 	return out
 
