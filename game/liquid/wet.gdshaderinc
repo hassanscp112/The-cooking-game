@@ -1,0 +1,10 @@
+// What all liquid shares: light goes into it and comes out again, and one lantern is mirrored in it wherever you stand.
+vec4 mirror(vec3 n, vec3 v, float dull) {              // rgb-free: x lantern, y glow around it, z skim
+	vec3 away = normalize(vec3(-v.x, 0.0, -v.z) + vec3(1e-4));
+	vec3 side = vec3(-away.z, 0.0, away.x);
+	vec3 m = reflect(-v, n);
+	float a1 = dot(m, normalize(away * 0.80 + vec3(0.0, 0.80, 0.0) - side * 0.30));
+	float a2 = dot(m, normalize(away * 0.95 + vec3(0.0, 0.50, 0.0) + side * 0.55));
+	float skim = 0.04 + 0.96 * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
+	return vec4(smoothstep(0.972, 0.984, a1) + smoothstep(0.988, 0.993, a2) * 0.6, smoothstep(0.80, 1.0, a1), skim, 0.0) * dull;
+}

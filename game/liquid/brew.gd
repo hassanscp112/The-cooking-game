@@ -1,0 +1,129 @@
+class_name Brew
+extends RefCounted
+## What is in a pot, a bowl or a ladle: so many millilitres of this and that, and how hot it is.
+## Colour, thickness and fat follow from the mix. A new liquid is one more line in KINDS.
+##
+## colour  what it looks like on its own, sRGB
+## tint    how strongly it colours the rest (beetroot colours a whole pot, water nothing)
+## thick   0 water ... 1 porridge
+## fat     golden eyes on the surface
+## cloud   1 hides what is in it, 0 is clear
+
+const KINDS := {
+	water = {colour = Color(0.36, 0.38, 0.33), tint = 0.15, thick = 0.0, fat = 0.0, cloud = 0.1},
+	broth = {colour = Color(0.86, 0.66, 0.24), tint = 1.0, thick = 0.12, fat = 1.0, cloud = 0.45},
+	beet = {colour = Color(0.60, 0.05, 0.11), tint = 5.0, thick = 0.25, fat = 0.1, cloud = 0.7},
+	cream = {colour = Color(0.97, 0.88, 0.70), tint = 4.0, thick = 0.40, fat = 0.0, cloud = 1.0},
+	# what food gives away while it cooks
+	carrot = {colour = Color(0.86, 0.36, 0.05), tint = 30.0, thick = 0.3, fat = 0.5, cloud = 0.8},
+	onion = {colour = Color(0.74, 0.50, 0.17), tint = 14.0, thick = 0.3, fat = 0.0, cloud = 0.6},
+	bread = {colour = Color(0.72, 0.52, 0.28), tint = 12.0, thick = 6.0, fat = 0.0, cloud = 1.0},
+	walnut = {colour = Color(0.27, 0.15, 0.07), tint = 20.0, thick = 0.4, fat = 1.5, cloud = 0.8},
+	food = {colour = Color(0.55, 0.38, 0.18), tint = 14.0, thick = 0.4, fat = 0.2, cloud = 0.8},
+}
+
+var parts := {}                  # kind -> millilitres
+var heat := 20.0                 # degrees
+var _sum := -1.0
+var _colour := Color.BLACK
+var _thick := 0.0
+var _fat := 0.0
+var _cloud := 0.0
+
+
+func _init(what := {}, degrees := 20.0) -> void:
+	parts = what.duplicate()
+	heat = degrees
+
+
+func amount() -> float:
+	_know()
+	return _sum
+
+
+func colour() -> Color:
+	_know()
+	return _colour
+
+
+func thick() -> float:
+	_know()
+	return _thick
+
+
+func fat() -> float:
+	_know()
+	return _fat
+
+
+func cloud() -> float:
+	_know()
+	return _cloud
+
+
+func _know() -> void:
+	if _sum >= 0.0:
+		return
+	_sum = 0.0
+	var w := 0.0
+	var c := Vector3.ZERO
+	_thick = 0.0
+	_fat = 0.0
+	_cloud = 0.0
+	for k: String in parts:
+		var ml: float = parts[k]
+		var card: Dictionary = KINDS[k]
+		_sum += ml
+		var t: float = ml * card.tint
+		w += t
+		var col: Color = card.colour
+		# colours mix like paint, not like light: red and cream give a warm pink, never grey
+		c += Vector3(log(col.r + 0.02), log(col.g + 0.02), log(col.b + 0.02)) * t
+		_thick += ml * float(card.thick)
+		_fat += ml * float(card.fat)
+		_cloud += t * float(card.cloud)
+	if w > 0.0:
+		c /= w
+		_cloud /= w
+		_colour = Color(exp(c.x) - 0.02, exp(c.y) - 0.02, exp(c.z) - 0.02)
+	if _sum > 0.0:
+		_thick /= _sum
+		_fat /= _sum
+
+
+## takes this much out and gives back what it was
+func take(ml: float) -> Dictionary:
+	var all := amount()
+	var out := {}
+	if all <= 0.0 or ml <= 0.0:
+		return out
+	var share := minf(1.0, ml / all)
+	for k: String in parts:
+		out[k] = float(parts[k]) * share
+	add(out, heat, -1.0)
+	return out
+
+
+func add(what: Dictionary, degrees: float, sign_ := 1.0) -> void:
+	var had := amount()
+	var more := 0.0
+	for k: String in what:
+		if KINDS.has(k):
+			parts[k] = maxf(0.0, float(parts.get(k, 0.0)) + float(what[k]) * sign_)
+			more += float(what[k])
+			if parts[k] < 0.01:
+				parts.erase(k)
+	if sign_ > 0.0 and had + more > 0.0:
+		heat = (heat * had + degrees * more) / (had + more)
+	_sum = -1.0
+
+
+func empty() -> bool:
+	return amount() < 0.5
+
+
+static func amount_of(what: Dictionary) -> float:
+	var s := 0.0
+	for k: String in what:
+		s += float(what[k])
+	return s

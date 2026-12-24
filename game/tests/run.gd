@@ -325,7 +325,7 @@ func _pouring() -> void:
 	k.flat.grip = false
 	await wait(0.5)
 	check("a small pull pours nothing out", held().cargo.size() == 8, held().cargo.size())
-	await put(0.33, -0.44)
+	await put(0.56, -0.30)
 
 
 func _in_and_out() -> void:

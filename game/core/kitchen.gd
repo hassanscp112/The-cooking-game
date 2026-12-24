@@ -79,9 +79,9 @@ func _lay_table() -> void:
 	# only things you can already do something with: the rest of the kitchen comes with its own step
 	var plan := [
 		["board", t.call(-0.48, -0.40, 90)], ["dough", t.call(-0.46, -0.40, 0, 0.034)],
-		["pot", t.call(0.0, -0.22, 0)], ["lid", t.call(-0.30, 0.04)],
+		["pot", t.call(0.0, -0.22, 0, Embers.TALL)], ["jug", t.call(-0.60, -0.03, 200)], ["jug", t.call(-0.60, 0.20, 160)], ["lid", t.call(-0.30, 0.04)],
 		["ladle", Transform3D(Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.02, TOP + 0.054, -0.62))],
-		["bowl", t.call(0.33, -0.44)], ["bowl", t.call(0.56, -0.30)],
+		["bowl", t.call(0.56, -0.30)], ["bowl", t.call(0.33, -0.44)],
 		["basket", t.call(0.46, 0.12)], ["loaf_1", t.call(0.38, 0.10, 20, 0.02)], ["loaf_2", t.call(0.56, 0.14, 80, 0.02)],
 		["onion", t.call(0.17, -0.55, 40)], ["onion", t.call(0.24, -0.62, 160)], ["onion", t.call(0.02, 0.36, 90)],
 		["carrot", t.call(0.46, -0.58, 70)], ["carrot", t.call(0.12, 0.46, -50)],
@@ -89,7 +89,7 @@ func _lay_table() -> void:
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
-		plan.append(["walnut", t.call(0.33 + cos(a) * r, -0.44 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
+		plan.append(["walnut", t.call(0.56 + cos(a) * r, -0.30 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
 	for p in plan:
 		var it: Item = Dough.new() if p[0] == "dough" else Item.new()
 		it.setup(p[0], items.size(), p[1], self)
