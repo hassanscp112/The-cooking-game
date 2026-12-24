@@ -29,6 +29,7 @@ HITS = {
     'slap': ('dough_knead/172489', 3, .35, -24, {}),
     'lid': ('pot_lid/210100', 2, .45, -23, dict(ring=.6)),
     'step': ('steps_leaves/218305', 4, .40, -31, dict(gap=.05)),
+    'ember': ('fire_embers/532191', 4, .16, -33, dict(gap=.05)),
     'snap': ('vegetable_snap/174941', 3, .25, -23, dict(gap=.05)),
     'crust': ('bread/495813', 3, .45, -25, {}),
     'plop': ('water_plop/829677', 1, .70, -23, {}),
@@ -40,6 +41,14 @@ PIECES = {
     'stir': ('pot_scrape/341280', 4, .55, -27, {}),
     'stir_thick': ('pot_stir-thick/485484', 4, .60, -27, {}),
     'slide': ('wood_slide/368654', 2, .45, -29, {}),
+}
+# name: (recording, places from-to s, loudness, extra)              picked by eye from a picture of the recording; `start`: fade in, s
+PLACES = {
+    'boot': ('steps_earth/264469', [(.435, .62), (.843, 1.03), (1.243, 1.43), (1.795, 1.98), (2.375, 2.56), (4.04, 4.22)], -30, {}),
+    'rustle': ('cloth/732161', [(3.98, 4.45), (5.05, 5.55), (6.25, 6.75), (7.40, 7.85), (8.55, 9.05)], -31, dict(low=140, start=.08)),
+    'leather': ('rope_leather/536187', [(4.57, 4.99), (6.13, 6.43), (3.44, 3.76)], -33, dict(high=6000)),
+    'gulp': ('slurp/422263', [(1.33, 1.80), (2.48, 2.92), (3.68, 4.12), (6.20, 6.62), (7.64, 8.02)], -29, dict(low=180, start=.03)),
+    'slurp': ('slurp/28010', [(.95, 1.75), (.30, .95)], -29, dict(high=5000, start=.10)),
 }
 # name: (recording, length s, loudness, extra)                      goes round without a seam
 LOOPS = {
@@ -209,6 +218,13 @@ for name, (key, count, length, want, e) in PIECES.items():
         save(nme, level(fades(y, .07, .16), want))
         used[nme] = (key, 'from %.2f s, %.2f s long' % (j * .02, length))
     print('%-8s pieces at' % name, [round(j * .02, 1) for j in pick], 'lasting note', [round(line(made['%s_%d' % (name, i)]), 1) for i in range(len(pick))])
+for name, (key, where, want, e) in PLACES.items():
+    x = filt(load(find(key)), e)
+    for i, (a, b) in enumerate(where):
+        nme = '%s_%d' % (name, i)
+        save(nme, level(fades(x[int(a * SR):int(b * SR)], e.get('start', .003), (b - a) * .4), want))
+        used[nme] = (key, 'from %.2f s, %.2f s long' % (a, b - a))
+    print('%-8s' % name, 'lasting note', [round(line(np.pad(made['%s_%d' % (name, i)], 4096)), 1) for i in range(len(where))])
 for name, (key, length, want, e) in LOOPS.items():
     x = filt(load(find(key)), e)
     over = min(1.5, length * .18)
