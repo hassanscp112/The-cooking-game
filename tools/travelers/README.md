@@ -3,14 +3,15 @@
 Hooded travelers with no face, only darkness in the hood, and an emoji that shows what they think of the food (Hassan, 2026-12-24).
 The four earlier ones (witch, gnomes, hunter, miller) are shelved on branch `claude/project-thread-0o87j5`; their designs are not used here.
 
-**Now: movement and reactions on a plain grey stand-in. The model waits for Hassan's concept image.**
+**Now: the first traveler is modelled after Hassan's second concept picture and sits, tastes and reacts in the game. Hassan judges still pictures of it first; more travelers come after that.**
 
 ## In the game (`game/travelers/`)
 - `guests.gd` who comes, which bowl is for whom, and the messages between players. A piece of the kitchen, like the soup and the cuts.
 - `traveler.gd` what one of them does: arrive, fetch, accept, taste, react, settle down, eat up, give back, leave.
 - `body.gd` how it carries itself: walking without sliding feet, sitting, looking, holding. `puppet.gd` moves the bones, whatever the size.
-- `face.gd`, `face.gdshader` the emoji in the hood, in normal emoji colours (Hassan: not thin glowing lines). `taste.gd` is the only place that turns food into a face; its limits are a first guess.
-- `stand_in.gd` the grey figure. The real one needs the same bone names (see `puppet.gd`) and goes in at `Guests.figure`.
+- `face.gd`, `face.gdshader` the face in the hood: thin white pixel lines, as in Hassan's first concept picture but "only white". The coloured round ones are in `archive/`. `taste.gd` is the only place that turns food into a face; its limits are a first guess.
+- `figure.gd`, `traveler.gdshader` the real figure; `Figure.build(cloak, tunic)` tints its two cloths, so other travelers can come from the same model. `clothes.gd` moves what hangs: cloak, skirt, hood tip, bag.
+- `stand_in.gd` a plain grey figure to try movement on (`Guests.figure = StandIn.build`).
 - `ground.gd` how high the ground is. `soft.gd`, `way.gd` following and moving in curves.
 
 The faces are drawn cell by cell in `tools/travelers/faces.py`.
@@ -23,6 +24,7 @@ The faces are drawn cell by cell in `tools/travelers/faces.py`.
 `film.gd` lists all its commands at the top.
 
 ## For the model
+- `traveler.py`: the hooded traveler, model and picture (`python3 tools/travelers/traveler.py game/assets/travelers/`). `game/travelers/tests/turn.tscn` shows it alone from all sides.
 - `kit.py`: figures with bones, cloth and one picture from Python. `scans.py`: small tiles from the shared CC0 photo scans.
 
 ## Not decided or not there yet

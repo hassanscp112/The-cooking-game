@@ -193,9 +193,9 @@ def worn(c, a, p, dirt=.55, high=34.):
 
 
 CAPE, STRIPE = hexc('#93806b'), hexc('#6b342d')
-TUNIC, SLEEVE, CUFF = hexc('#64504a'), hexc('#a5865a'), hexc('#b1946a')
+TUNIC, SLEEVE, CUFF = hexc('#64504a'), hexc('#a08470'), hexc('#ac9280')
 TROUSERS, TURNUP = hexc('#7a573d'), hexc('#96764f')
-BOOT, SOLE, BELT, BAG, FLAP = hexc('#664636'), hexc('#35231a'), hexc('#4a2d1c'), hexc('#96693a'), hexc('#a87943')
+BOOT, SOLE, BELT, BAG, FLAP = hexc('#664636'), hexc('#35231a'), hexc('#4a2d1c'), hexc('#94623f'), hexc('#a6704b')
 SKIN, BRASS = hexc('#cf9068'), hexc('#a98a4a')
 
 
@@ -290,6 +290,7 @@ def cape():
     x = np.abs(P[..., 0]).ravel()
     y = P[..., 1].ravel()
     arm = step(9, 25, x) * .90 * step(129, 115, y)
+    arm = arm * (1 - .55 * step(-9, -17, P[..., 2].ravel()) * step(27, 17, x))              # the corners in front stay on the chest
     right = P[..., 0].ravel() > 0
     neck = step(126, 132, y) * .5
     up = step(5, 13, x)                                                        # goes up with the shoulders
@@ -405,14 +406,14 @@ def pipe(path, rad, m, seed, wrinkle, flatten=1.):
 def sleeve():
     A, E, H = where['arm_R'], where['elbow_R'], where['hand_R']
     u, f = E - A, H - E
-    path = [A + (-1, -2.5, 0), A + u * .30, A + u * .62, A + u * .86, E + f * .10, E + f * .32, E + f * .52, E + f * .56, E + f * .58, E + f * .92, E + f * .93, E + f * .88]
-    rad = [4.6, 7.4, 7.6, 7.4, 7.5, 7.9, 8.0, 8.0, 9.2, 9.8, 8.8, 5.2]
-    P, F = pipe(path, rad, 10, 4, [.1, .5, .6, .7, .7, .6, .3, .0, .15, .2, .1, 0])
+    path = [A + (-3, -1.5, 0), A + (-1, -2.5, 0), A + u * .30, A + u * .62, A + u * .86, E + f * .10, E + f * .32, E + f * .52, E + f * .56, E + f * .58, E + f * .92, E + f * .93, E + f * .88]
+    rad = [.05, 5.6, 7.4, 7.6, 7.4, 7.5, 7.9, 8.0, 8.0, 9.2, 9.8, 8.8, 5.2]
+    P, F = pipe(path, rad, 10, 4, [0, .1, .5, .6, .7, .7, .6, .3, .0, .15, .2, .1, 0])
     U, V = lengths(P)
-    k = np.arange(12)[:, None] * np.ones((1, 11))
-    bend = np.array([0, 0, 0, .2, .75, 1, 1, 1, 1, 1, 1, 1])[:, None] * np.ones((1, 11))
+    k = np.arange(13)[:, None] * np.ones((1, 11))
+    bend = np.array([0, 0, 0, 0, .2, .75, 1, 1, 1, 1, 1, 1, 1])[:, None] * np.ones((1, 11))
     w = weights(k.size, arm_R=(1 - bend).ravel(), elbow_R=bend.ravel())
-    cut, band = V[4, 0], V[7, 0] + .4
+    cut, band = V[5, 0], V[8, 0] + .4
 
     def paint(a):
         up = woven(a['u'], a['v'], TUNIC, 'felt')
@@ -421,7 +422,7 @@ def sleeve():
         c = np.where((a['v'] > band)[:, None], woven(a['u'], a['v'], CUFF, 'linen', 40, .8), c)
         c = worn(c, a, a['p'], 0)
         return np.where((np.abs(a['v'] - band - 1.2) < .5)[:, None], c * .72, c)
-    dark = np.array([1, 1, 1, 1, 1, 1, 1, .8, 1, 1, .75, .12])[:, None]
+    dark = np.array([1, 1, 1, 1, 1, 1, 1, 1, .8, 1, 1, .75, .12])[:, None]
     return cloth(P, U, V, w, paint, lambda q: q - (A + (E - A) * np.clip(((q - A) @ (E - A)) / ((E - A) @ (E - A)), 0, 2.)[:, None]), closed=True, thick=.01, shade=dark, inside=0., at=dict(fold=F))
 
 
