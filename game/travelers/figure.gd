@@ -5,7 +5,7 @@ class_name Figure
 const KINDS := {
 	"wool": {file = "traveler"},
 	"wanderer": {file = "wanderer", face = SLIM, face_wide = 0.168, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
-	"lantern": {file = "lantern", face = SLIM, face_wide = 0.16, arms = 0.11, back = 0.15, skirt = 0.17, thigh = 0.1, lap = 0.105, bottom = 0.095, pace = 0.8},
+	"lantern": {file = "lantern", face = SLIM, face_wide = 0.16, arms = 0.11, back = 0.15, skirt = 0.17, thigh = 0.1, lap = 0.105, bottom = 0.095, pace = 0.8, stoop = 0.14},
 	"sleeper": {file = "sleeper", face = SLIM, face_wide = 0.176, arms = 0.12, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1, pace = 0.74, tired = 1.5},
 	"twins": {file = "twins", face = SLIM, face_wide = 0.158, arms = 0.13, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
 	"door": {file = "door", face = SLIM, face_wide = 0.176, arms = 0.13, back = 0.165, skirt = 0.19, thigh = 0.12, lap = 0.17, bottom = 0.1},
@@ -28,6 +28,7 @@ const USUAL := {
 	bottom = 0.115,                # hips' joint above what it sits on
 	belly = 0.0,                   # holds a bowl so much further away from its chest
 	arms = 0.20,                   # hanging arms: how far they stand off, so that they don't go through a cape
+	stoop = 0.0,                   # too tall for the cart's roof: bends its knees so much under it
 	lap = 0.140,                   # wrists above the knee joints when its hands rest there
 	back = 0.185,                  # how far the cloak stays off the middle of the body,
 	skirt = 0.205,                 # of the skirt when it stands,

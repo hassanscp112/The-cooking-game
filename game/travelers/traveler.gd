@@ -54,6 +54,7 @@ func dress(figure: Skeleton3D, kind_: String) -> void:
 	bottom = Figure.of(kind, "bottom")
 	lap = Figure.of(kind, "lap")
 	belly = Figure.of(kind, "belly")
+	stoop = Figure.of(kind, "stoop")
 	arms_out = Figure.of(kind, "arms")
 	setup(figure)
 	pace = float(Figure.of(kind, "pace")) * sqrt(legs)
@@ -181,7 +182,7 @@ func _heard_sitting() -> void:
 const SECOND := {delighted = ["unsure", "delighted"], unsure = ["delighted", "unsure"], hot = ["delighted"], salty = ["delighted"], disgusted = ["disgusted"]}
 
 func _second(what: String, run: int) -> void:
-	look2 = func() -> Variant: return global_transform * puppet.joint("head")
+	look2 = _aside
 	if not await rest(0.9, run): return
 	for f: String in SECOND.get(what, []):
 		face2.say(f)
@@ -190,6 +191,11 @@ func _second(what: String, run: int) -> void:
 		if not await rest(1.5, run): return
 		look2 = cook
 	tilt2 = Vector3.ZERO
+
+
+## the second one's glance at the first: not so far round that nobody else sees its face
+func _aside() -> Variant:
+	return global_transform * (puppet.joint("head") + Vector3(0, 0, -0.20))
 
 
 func _dark() -> void:
@@ -407,7 +413,7 @@ func _pass_time(run: int) -> void:
 	while await rest(_luck.randf_range(1.2, 2.6), run):
 		breath = 1.0
 		if face2:
-			look2 = [cook, func() -> Variant: return fire, func() -> Variant: return global_transform * puppet.joint("head")][_luck.randi() % 3]
+			look2 = [cook, func() -> Variant: return fire, _aside][_luck.randi() % 3]
 		match _luck.randi_range(0, 4):
 			0, 1:                                                       # warms its hands
 				see(fire)

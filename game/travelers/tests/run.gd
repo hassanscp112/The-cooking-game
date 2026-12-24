@@ -24,7 +24,7 @@ func _ready() -> void:
 	k.parts.append(g)
 	soup.name = "Liquids"
 	k.add_child(soup)
-	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _two_heads]
+	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _two_heads, _under_the_roof]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -188,6 +188,86 @@ func _two_heads() -> void:
 	if t._holding:
 		t.robbed()
 	g.figure = Figure.build
+
+
+## every real figure at the counter: nothing of it goes through the fringe of the cart's roof, whatever the food does to it
+func _under_the_roof() -> void:
+	var fringe := _fringe()
+	for kind: String in Figure.KINDS:
+		var worst := -9.0
+		var when := ""
+		for food: Array in [[0.5, 0.0, 0.0], [0.95, 0.0, 0.0], [0.5, 0.0, 0.9]]:
+			g.next_kind = kind
+			var t := guest()
+			var b := bowl()
+			fill(b, food[0], food[1], food[2])
+			put(b, Vector3(0.3, 1.003, 0.47))
+			t.stand_at(Vector3(0.6, 0, 1.75), 0.0)
+			var points := _skin(t.puppet.bones)
+			var time := 0.0
+			while t.state not in ["settling", "eating", "returning"] and time < 25.0:
+				for i in 4:
+					await get_tree().process_frame
+				time += 4.0 / 60.0
+				if t.state not in ["at_counter", "tasting", "tasted", "giving"]:
+					continue
+				for bone: int in points:
+					var m := t.global_transform * t.puppet.bones.get_bone_global_pose(bone)
+					for q: Vector3 in points[bone]:
+						var at := m * q
+						var i := int(floor(at.x / 0.05))
+						if absf(at.z - 1.21) < 0.05 and fringe.has(i) and at.y - fringe[i] > worst:
+							worst = at.y - fringe[i]
+							when = "%s, %s, %s" % [t.state, t.face.shown, t.puppet.bones.get_bone_name(bone)]
+			if t._holding:
+				t.robbed()
+			t.queue_free()
+			g.who.clear()
+			g._asked.clear()
+			k.tidy()
+			soup.dish.clear()
+			await wait(0.2)
+		print("   %-10s %.0f cm %s the fringe (%s)" % [kind, absf(worst) * 100.0, "into" if worst > 0.0 else "below", when])
+		check("%s stays below the fringe" % kind, worst < 0.0, worst)
+
+
+## how low the cloth in front hangs, every 5 cm along the counter
+func _fringe() -> Dictionary:
+	var out := {}
+	var mesh := Paint.part("res://assets/cart/cart.glb", "Cart").mesh
+	for v: Vector3 in mesh.get_faces():
+		if v.z > 1.15 and v.y > 1.9:
+			var i := int(floor(v.x / 0.05))
+			for j in [i - 1, i, i + 1]:
+				out[j] = minf(out.get(j, 9.0), v.y)
+	return out
+
+
+## the points of a figure, each with the bone that moves it most
+func _skin(sk: Skeleton3D) -> Dictionary:
+	var out := {}
+	for n: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
+		if not n.skin:
+			continue
+		for s in n.mesh.get_surface_count():
+			var a := n.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = a[Mesh.ARRAY_BONES]
+			var w: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+			var many := bones.size() / maxi(v.size(), 1)
+			for i in v.size():
+				var top := 0
+				for j in many:
+					if w[i * many + j] > w[i * many + top]:
+						top = j
+				var bind := bones[i * many + top]
+				var bone := n.skin.get_bind_bone(bind)
+				if bone < 0:
+					bone = sk.find_bone(n.skin.get_bind_name(bind))
+				if not out.has(bone):
+					out[bone] = []
+				out[bone].append(n.skin.get_bind_pose(bind) * v[i])
+	return out
 
 
 ## small, tall and broad ones sit, reach the counter, hold the bowl and get it to their face
