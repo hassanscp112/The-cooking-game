@@ -12,6 +12,12 @@ func title() -> String:
 	return ""
 
 
+## how the player moves while pressing, for the little moving picture: "down", "side", "out" (to both sides), "round",
+## or "" if nothing has to be shown
+func motion() -> String:
+	return ""
+
+
 ## what it would work on when the player presses here with `held` in the hand (null: an empty hand), or null if it doesn't fit.
 ## `hit`: what the pointer finds (collider, position, normal), may be empty
 func fits(_held: Item, _hit: Dictionary) -> Item:

@@ -1,0 +1,114 @@
+extends "res://tests/play.gd"
+## play.gd for the menus: the start is there as in the real game, and there is a mouse, a finger and keys.
+##   point X Y [S]          the mouse goes there, 0..1 of the window        press / release / tap X Y
+##   word WORD              the mouse goes to that word in the soup          key NAME     up, down, left, right, accept, cancel
+##   type 482913            on the keyboard; enter
+##   sit KIND SEAT FACE     somebody sits by the fire                       glass 0/1    without or with words and buttons
+##   board PAGE             that page of the slate                          set NAME VALUE     a setting
+##   seen                   what is on the screen, in words                 come          as if a friend were here (for pictures only)
+
+var _at := Vector2(0.5, 0.2)
+
+
+func _prepare() -> void:
+	main.lively = true
+	Settings.keep = false
+
+
+func _do(c: String) -> void:
+	var w := c.split(" ", false)
+	if w.is_empty():
+		return
+	Settings.keep = false
+	var room := Vector2(get_window().size)
+	match w[0]:
+		"point":
+			await _go(Vector2(float(w[1]), float(w[2])), float(w[3]) if w.size() > 3 else 0.3)
+		"word":
+			var p := Vector3.ZERO
+			var n := 0
+			for l in main.title._letters:
+				if main.title.words[l.word] == w[1]:
+					p += l.node.global_position
+					n += 1
+			await _go(main.title_cam.unproject_position(p / n) / Vector2(main.view.view.size), 0.5)
+		"press", "release":
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = w[0] == "press"
+			e.position = _at * room
+			e.global_position = e.position
+			Input.parse_input_event(e)
+			await get_tree().process_frame
+		"tap":
+			_finger(0, Vector2(float(w[1]), float(w[2])), 1)
+			await get_tree().create_timer(0.08).timeout
+			_finger(0, Vector2(float(w[1]), float(w[2])), -1)
+			await get_tree().process_frame
+		"key":
+			for down in [true, false]:
+				var e := InputEventAction.new()
+				e.action = "ui_" + w[1]
+				e.pressed = down
+				Input.parse_input_event(e)
+				await get_tree().process_frame
+		"type":
+			for ch in w[1]:
+				for down in [true, false]:
+					var e := InputEventKey.new()
+					e.unicode = ch.unicode_at(0) if down else 0
+					e.keycode = ch.unicode_at(0) as Key
+					e.pressed = down
+					Input.parse_input_event(e)
+					await get_tree().process_frame
+		"enter":
+			for down in [true, false]:
+				var e := InputEventKey.new()
+				e.keycode = KEY_ENTER
+				e.physical_keycode = KEY_ENTER
+				e.pressed = down
+				Input.parse_input_event(e)
+				await get_tree().process_frame
+		"set":
+			Settings.put(w[1], str_to_var(w[2]))
+		"board":
+			main.hud.board.show_page(w[1], main.view.view.get_camera_3d())
+		"sit":
+			var g: Guests = main.kitchen.get_node("Guests")
+			var n := g._next
+			g._next += 1
+			var t := g._new(n, int(w[2]), w[1])
+			t.skip_to(t.seat_spot.at, t.seat_spot.face, true, w[3] if w.size() > 3 else "", null)
+			t.wait_here()
+		"come":
+			var k := main.kitchen
+			k.add_cook(77, 1, "Ali")
+			k.cooks[77].place = Vector2(0.9, 1.6)
+			k.cooks[77].head = Vector3(0.9, 1.64, 1.6)
+		"glass":
+			main.hud.visible = w[1] == "1"
+		"seen":
+			print("SEEN title ", main.title.on, " over ", main.title.over, " board ", main.hud.board.page, " focus ", _focus(), " cooking ", main.cooking, " mouse ", Input.mouse_mode, " toast ", main.hud._toast.text)
+		_:
+			await super(c)
+
+
+func _focus() -> String:
+	var f := get_viewport().gui_get_focus_owner()
+	return "" if f == null else f.text if f is LineEdit else f.picture + " " + f.text
+
+
+func _go(to: Vector2, secs: float) -> void:
+	var room := Vector2(get_window().size)
+	var from := _at
+	var t := 0.0
+	while t < secs:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var p := from.lerp(to, smoothstep(0.0, 1.0, minf(t / secs, 1.0)))
+		var e := InputEventMouseMotion.new()
+		e.position = p * room
+		e.global_position = e.position
+		e.relative = (p - _at) * room
+		_at = p
+		Input.parse_input_event(e)

@@ -10,6 +10,9 @@ var mouse := MouseInput.new()
 var touch := TouchInput.new()
 var hud := Hud.new()
 var title_cam := Camera3D.new()
+var title := Title.new()         # the start: the pot at the camp fire, see ui/title.gd
+var menu := Menu.new()
+var lively := false              # the real game, not a test: with the start, and guests who come by themselves
 var cooking := false
 var _t := 0.0
 var _keep := []                 # where you stood, for coming back after a cut
@@ -19,6 +22,8 @@ var pace := Pace.new()
 
 func _ready() -> void:
 	get_tree().quit_on_go_back = false
+	lively = lively or get_tree().current_scene == self
+	Settings.keep = lively
 	add_child(view)
 	view.view.add_child(world)
 	world.add_child(Clearing.new())
@@ -27,11 +32,22 @@ func _ready() -> void:
 	world.add_child(kitchen)
 	Net.kitchen = kitchen
 	Sfx.move_in(world)
-	title_cam.fov = 62
+	title_cam.fov = Title.FOV
 	title_cam.far = 70
 	title_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	world.add_child(title_cam)
+	title_cam.look_at_from_position(Title.EYE, Title.LOOK)
+	title.kitchen = kitchen
+	title.cam = title_cam
+	world.add_child(title)
+	hud.kitchen = kitchen
+	hud.view = view
 	add_child(hud)
+	menu.title = title
+	menu.hud = hud
+	menu.view = view
+	add_child(menu)
+	menu.start.connect(start)
 	add_child(mouse)
 	add_child(touch)
 	for i in [mouse, touch]:
@@ -41,9 +57,7 @@ func _ready() -> void:
 	hud.go.connect(go)
 	hud.leave.connect(leave)
 	hud.check.connect(speed_check)
-	hud.other_picture.connect(func() -> void:
-		view.choose((view.look + 1) % PixelView.LOOKS.size())
-		hud.picture_text(view.title()))
+	hud.turn_back.connect(turn_back)
 	hud.tidy.connect(kitchen.tidy)
 	hud.pressed_button.connect(_button)
 	Net.joined.connect(_joined)
@@ -51,7 +65,8 @@ func _ready() -> void:
 	Net.lost.connect(_lost)
 	Net.found_changed.connect(func() -> void: hud.kitchens(Net.found))
 	kitchen.cooks_changed.connect(_company)
-	hud.picture_text(view.title())
+	hud.board.turned.connect(_capture)
+	Settings.hear(_heard)
 	to_front()
 	pace.kitchen = kitchen
 	add_child(pace)
@@ -103,13 +118,27 @@ func _warm_up() -> void:
 	t.tween_callback(top.queue_free)
 
 
+## a setting changed
+func _heard(what: String) -> void:
+	if what in ["", "view"] and kitchen.my_cook() and not title.on:
+		kitchen.my_cook().camera.fov = Settings.now.view
+	if what in ["", "calm"] and OS.has_feature("mobile"):
+		Engine.max_fps = 30 if Settings.now.calm else 60
+	if (what == "full" or what == "" and Settings.now.full) and lively and not OS.has_feature("mobile") and DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if Settings.now.full else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
 func _exit_tree() -> void:
+	Settings.forget()
+	Letters.forget()
+	Chalk.forget()
 	Paint.forget()
 	Figure.forget()
 
 
 func to_front() -> void:
 	cooking = false
+	hud.board.let_go()
 	mouse.flat = null
 	touch.flat = null
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -117,6 +146,11 @@ func to_front() -> void:
 	view.use_camera(title_cam)
 	kitchen.clear_cooks()
 	hud.cooking(false)
+	var g := kitchen.get_node_or_null("Guests")
+	if g:
+		g.coming = false
+	if lively and not practising:
+		menu.open()
 	Net.search(true)
 
 
@@ -127,13 +161,24 @@ func start() -> void:
 	kitchen.add_cook(1, 0, Net.my_name())
 	var g := kitchen.get_node_or_null("Guests")
 	if g:                                                    # only in the real game: in the tests nobody drops in
-		g.coming = get_tree().current_scene == self
+		g.coming = lively
 	_sit_down()
 
 
 func go(where: String) -> void:
 	hud.note("Knocking ...")
+	hud.knocking(true)
 	Net.join(where)
+
+
+## never mind
+func turn_back() -> void:
+	hud.note("")
+	if Net.has_method("cancel"):
+		Net.call("cancel")
+	else:
+		Net.give_up()
+	Net.search(true)
 
 
 func _joined(whole: Dictionary) -> void:
@@ -141,6 +186,7 @@ func _joined(whole: Dictionary) -> void:
 	hud.note("")
 	hud.toast("", 0.0)
 	if cooking:                                               # back after a cut
+		hud.board.let_go()
 		kitchen.clear_cooks()
 	kitchen.become(whole)
 	_sit_down()
@@ -154,6 +200,25 @@ func _joined(whole: Dictionary) -> void:
 func _sit_down() -> void:
 	pace.fresh()
 	cooking = true
+	hud.board.put_away()
+	var c := kitchen.my_cook()
+	c.camera.fov = Settings.now.view
+	if title.on and not practising:                           # up from the pot and into the cook's eyes
+		title_cam.make_current()
+		view.use_camera(title_cam)
+		title.fly(c.camera, _arrive)
+		hud.front.visible = false
+		_capture()
+	else:
+		title.close()
+		_arrive()
+
+
+func _arrive() -> void:
+	if not cooking or kitchen.my_cook() == null:
+		return
+	kitchen.my_cook().camera.make_current()
+	view.use_camera(kitchen.my_cook().camera)
 	mouse.flat = kitchen.flat
 	touch.flat = kitchen.flat
 	hud.cooking(true)
@@ -162,9 +227,10 @@ func _sit_down() -> void:
 
 
 func _capture() -> void:
-	if hud.pause.visible:
+	if hud.paused():
 		mouse.forget()
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if cooking and not hud.pause.visible and not hud.touch and not practising else Input.MOUSE_MODE_VISIBLE
+		touch.forget()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if cooking and not hud.paused() and not hud.touch and not practising else Input.MOUSE_MODE_VISIBLE
 
 
 func leave() -> void:
@@ -173,10 +239,10 @@ func leave() -> void:
 
 
 func _failed(why: String) -> void:
-	hud.note(why)
 	if cooking:
 		to_front()
-		hud.note(why)
+	hud.knocking(false)
+	hud.note(why)
 
 
 func _lost() -> void:
@@ -187,30 +253,40 @@ func _lost() -> void:
 
 
 func _company() -> void:
-	var names := []
+	var there := {}
 	for c in kitchen.cooks.values():
 		if c.peer != kitchen.me():
-			names.append(c.title)
-	hud.company("With " + ", ".join(names) if names else "")
+			there[c.peer] = c.title
+	hud.friends(there)
 
 
 func _button(b: String) -> void:
 	match b:
 		"menu":
-			hud.show_pause(not hud.pause.visible)
+			hud.show_pause(true)
 
 
 func _input(e: InputEvent) -> void:
-	if e.is_action_pressed("ui_cancel") and cooking:
-		hud.show_pause(not hud.pause.visible)
-		_capture()
+	if e.is_action_pressed("ui_cancel"):
+		_back()
+		get_viewport().set_input_as_handled()
 	elif e is InputEventKey and e.pressed and e.physical_keycode == KEY_F3:
 		_show_speed = not _show_speed
 		hud.speed("")
-	elif e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION and cooking and not hud.pause.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	elif e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION and cooking and not hud.paused() and not title.on and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		hud.touch = false
 		hud.cooking(true)
 		_capture()
+
+
+## one step back, or the slate
+func _back() -> bool:
+	if menu.back():
+		return true
+	if cooking and not title.on:
+		hud.show_pause(true)
+		return true
+	return false
 
 
 var _show_speed := false
@@ -219,9 +295,7 @@ var _show_speed := false
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if cooking:
-				hud.show_pause(not hud.pause.visible)
-			else:
+			if not _back() and not cooking:
 				get_tree().quit()
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
 			touch.forget()
@@ -230,11 +304,9 @@ func _notification(what: int) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
-	if not cooking:
-		var a := sin(_t * 0.10)                                # from beside the road: the cart left, the fire before it, the sign on the right
-		title_cam.look_at_from_position(Vector3(-5.2 + a * 0.4, 1.9, 4.6), Vector3(1.6 + a * 0.12, 1.0, 5.0))
+	if not cooking or title.on:
 		return
-	if hud.pause.visible != (Input.mouse_mode == Input.MOUSE_MODE_VISIBLE) and not hud.touch:
+	if hud.paused() != (Input.mouse_mode == Input.MOUSE_MODE_VISIBLE) and not hud.touch:
 		_capture()
 	_hints()
 	Sfx.hold("fire", "fire", Clearing.FIRE + Vector3(0, 0.3, 0), 1.0, 2.6)
@@ -248,7 +320,7 @@ func _process(dt: float) -> void:
 ## no words: a small picture of the movement, until you have done it once
 func _hints() -> void:
 	var f := kitchen.flat
-	if f == null or hud.pause.visible or _check:
+	if f == null or hud.paused() or _check:
 		hud.aim("", false)
 		return
 	var what := ""
@@ -256,7 +328,10 @@ func _hints() -> void:
 		what = {FlatHands.POUR: "pour", FlatHands.STIR: "stir", FlatHands.KNEAD: "knead"}.get(f.state, f._job.title() if f._job else "")
 	elif f.state == FlatHands.FREE or f.state == FlatHands.CARRY:
 		what = "sure" if f.job == "throw" and f.sure else f.job
-	hud.aim(what, not f.done.has(what), f.working())
+	var way: String = {"pour": "down", "stir": "round", "knead": "out"}.get(what, "")
+	if way == "" and f._job and f._job.title() == what:
+		way = f._job.motion()
+	hud.aim(what, not f.done.has(what), f.working(), way)
 
 
 # ------------------------------------------------------------ measuring
@@ -271,6 +346,5 @@ func speed_check() -> void:
 	_check.finished.connect(func(t: String) -> void:
 		_check = null
 		hud.speed("")
-		hud.picture_text(view.title())
 		hud.toast(t, 30.0))
 	add_child(_check)

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://buapi05etf3b2"
-path="res://.godot/imported/plank_dark.png-34dc6dfffb2736c4decb51cf9fea6488.ctex"
+uid="uid://cy4ml0dkahl26"
+path="res://.godot/imported/slate.png-79b750db013cd317826bad877a7f5faa.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/plank_dark.png"
-dest_files=["res://.godot/imported/plank_dark.png-34dc6dfffb2736c4decb51cf9fea6488.ctex"]
+source_file="res://assets/ui/slate.png"
+dest_files=["res://.godot/imported/slate.png-79b750db013cd317826bad877a7f5faa.ctex"]
 
 [params]
 

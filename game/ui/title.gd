@@ -1,0 +1,463 @@
+class_name Title
+extends Node3D
+## The start of the game: you lean over the big pot at the camp fire, and the words you can choose swim in the soup, rolled out of dough.
+## It is the real soup: the pointer stirs it, the letters drift with it and swim home. Two travelers watch what you point at.
+## Menu (menu.gd) says where the pointer is and asks which word lies there.
+
+const EYE := Vector3(0.0, 1.30, 3.72)
+const LOOK := Vector3(0.0, 0.93, 4.30)
+const FOV := 74.0
+const SEATS := {1: ["lantern", "sleeper", "door"], 4: ["nest", "wanderer"]}      # who may sit where, so that both can be seen
+const MOODS := {"COOK": ["delighted", "delighted"], "JOIN": ["waiting", "delighted"], "SETTINGS": ["unsure", "waiting"], "QUIT": ["salty", "unsure"]}
+const FLY := 1.25                        # seconds from the pot to the cook's eyes
+const STEP := 0.72                       # how much of the letters' own width they stand apart
+
+class Letter:
+	var word := 0
+	var node: MeshInstance3D
+	var home := Vector2.ZERO             # metres from the middle of the pot, x to the right as you see it, y away from you
+	var face := 0.0                      # how it is turned at home
+	var p := Vector2.ZERO
+	var v := Vector2.ZERO
+	var turn := 0.0
+	var turn_v := 0.0
+	var rise := 0.0
+	var rise_v := 0.0
+	var seed_ := 0.0
+	var tall := 0.09
+	var wide := 0.05
+
+
+var cam: Camera3D
+var kitchen: Kitchen
+var on := false
+var words: Array[String] = []
+var over := ""                           # the word one points at
+var still := false                       # a board is up: nothing here answers
+var guests := true                       # somebody sits by the fire
+var _letters: Array[Letter] = []
+var _mats: Array[ShaderMaterial] = []
+var _pointer := Vector2.INF              # on the soup, metres as in Letter.home
+var _was := Vector2.INF
+var _aside := Vector2.ZERO               # the camera gives way to the pointer a little
+var _aside_to := Vector2.ZERO
+var _in := 0.0
+var _t := 0.0
+var _own: Brew                           # the soup of the menu,
+var _kept: Brew                          # and the one that is really in there
+var _flying := 0.0
+var _from := Transform3D()
+var _to: Camera3D
+var _there := Callable()
+var _watch: Array[Traveler] = []
+var _mood_t := 0.0
+var _said := ""
+var _rng := RandomNumberGenerator.new()
+
+
+func _soup() -> Liquids:
+	return kitchen.get_node_or_null("Liquids")
+
+
+func _pot() -> Item:
+	for it in kitchen.items:
+		if it.kind == "cauldron":
+			return it
+	return null
+
+
+# ------------------------------------------------------------ opening and closing
+
+func open(list: Array[String]) -> void:
+	on = true
+	still = false
+	visible = true
+	over = ""
+	_in = 0.0
+	_flying = 0.0
+	_pointer = Vector2.INF
+	_was = Vector2.INF
+	words = list
+	_write()
+	_fill()
+	if guests:
+		_seat()
+	cam.fov = FOV
+	cam.near = 0.05
+	_place_camera(0.0)
+
+
+func close() -> void:
+	if not on:
+		return
+	on = false
+	visible = false
+	_unfill()
+	for l in _letters:
+		l.node.queue_free()
+	_letters.clear()
+	for t in _watch:
+		if is_instance_valid(t):
+			t.face.say("")
+			t.see(null)
+			t.wait_here()
+	_watch.clear()
+
+
+## a thinner soup with only some pieces, in the colour of what is really in the pot, so that the letters have room
+func _fill() -> void:
+	var soup := _soup()
+	var pot := _pot()
+	if soup == null or pot == null or not soup.brews.has(pot.id):
+		return
+	_kept = soup.brews[pot.id]
+	var what := _kept.parts.duplicate()
+	if _kept.amount() < 9000.0:
+		what["broth"] = float(what.get("broth", 0.0)) + 16000.0 - _kept.amount()
+	for k: String in Bits.KINDS:
+		what[k] = {"#carrot": 9, "#potato": 5, "#meat": 4, "#green": 12}[k]
+	_own = Brew.new(what, 88.0)
+	soup.brews[pot.id] = _own
+
+
+func _unfill() -> void:
+	var soup := _soup()
+	var pot := _pot()
+	if _own and soup and pot and soup.brews.get(pot.id) == _own:
+		soup.brews[pot.id] = _kept
+	_own = null
+	_kept = null
+
+
+## somebody is always there already. They stay when you start to cook, and are the first who want something
+func _seat() -> void:
+	var g: Guests = kitchen.get_node_or_null("Guests")
+	_watch.clear()
+	if g == null:
+		return
+	for s: int in SEATS:
+		var there: Traveler = null
+		for t: Traveler in g.who.values():
+			if t.seat_no == s:
+				there = t
+		if there and there.sitting < 0.9:
+			continue
+		if there == null:
+			var n := g._next
+			g._next += 1
+			var kinds: Array = SEATS[s].filter(func(k: String) -> bool: return not g.who.values().any(func(t: Traveler) -> bool: return t.kind == k))
+			there = g._new(n, s, kinds.pick_random() if kinds else SEATS[s][0])
+			there.skip_to(there.seat_spot.at, there.seat_spot.face, true, "waiting")
+			there.state = "waiting"
+		if there.state != "waiting":
+			continue
+		there.new_run()                                      # from now on we say where it looks
+		there.lean = Vector3.ZERO
+		there.tilt = Vector3.ZERO
+		there.hands_free(0.5)
+		there.face.say("waiting")
+		_watch.append(there)
+	_said = ""
+
+
+# ------------------------------------------------------------ the letters
+
+## where each word swims: [middle, size of a letter, how strongly the line is bent round the pot]
+func _lines() -> Dictionary:
+	if "QUIT" in words:
+		return {"COOK": [Vector2(-0.004, 0.106), 0.122, 0.0], "JOIN": [Vector2(-0.122, -0.030), 0.078, 0.0], "QUIT": [Vector2(0.118, -0.030), 0.078, 0.0], "SETTINGS": [Vector2(-0.030, -0.166), 0.065, 0.30]}
+	return {"COOK": [Vector2(-0.004, 0.106), 0.122, 0.0], "JOIN": [Vector2(-0.004, -0.030), 0.088, 0.0], "SETTINGS": [Vector2(-0.030, -0.166), 0.065, 0.30]}
+
+
+func _write() -> void:
+	for l in _letters:
+		l.node.queue_free()
+	_letters.clear()
+	_mats.clear()
+	var lines := _lines()
+	for i in words.size():
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://ui/letter.gdshader")
+		m.set_shader_parameter("skin", preload("res://assets/food/dough.png"))
+		_mats.append(m)
+		var line: Array = lines[words[i]]
+		var tall: float = line[1]
+		var along := 0.0
+		var spots := []
+		for c in words[i]:
+			var w := Letters.wide(c) * tall * STEP
+			spots.append(along + w * 0.5)
+			along += w + tall * 0.10
+		along -= tall * 0.10
+		for k in words[i].length():
+			var l := Letter.new()
+			l.word = i
+			l.tall = tall
+			l.wide = Letters.wide(words[i][k]) * tall * STEP
+			l.node = MeshInstance3D.new()
+			l.node.mesh = Letters.of(words[i][k])
+			l.node.material_override = m
+			l.node.layers = 2 | 4                            # as the pieces in the soup, see bits.gd
+			l.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			l.node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			l.node.top_level = true
+			add_child(l.node)
+			var x: float = spots[k] - along * 0.5
+			var r: float = line[2]
+			if r > 0.0:                                      # along the near side of the pot
+				var a := x / r
+				l.home = Vector2(line[0].x + sin(a) * r, line[0].y + r - cos(a) * r)
+				l.face = a
+			else:
+				l.home = line[0] + Vector2(x, 0)
+			l.seed_ = _rng.randf() * TAU
+			l.p = l.home + Vector2.from_angle(_rng.randf() * TAU) * 0.03
+			l.turn = l.face + _rng.randf_range(-0.5, 0.5)
+			_letters.append(l)
+
+
+# ------------------------------------------------------------ the pointer
+
+## where the pointer is in the small picture, INF: nowhere
+func point(at: Vector2) -> void:
+	if at == Vector2.INF or not on or still:
+		_pointer = Vector2.INF
+		_aside_to = Vector2.ZERO
+		return
+	var room := Vector2(cam.get_viewport().get_visible_rect().size)
+	_aside_to = ((at / room) * 2.0 - Vector2.ONE).clampf(-1.0, 1.0)
+	_pointer = _on_soup(at)
+
+
+func _on_soup(at: Vector2) -> Vector2:
+	var top := _top()
+	if top == null:
+		return Vector2.INF
+	var hit: Variant = Plane(Vector3.UP, top.high).intersects_ray(cam.project_ray_origin(at), cam.project_ray_normal(at))
+	if hit == null:
+		return Vector2.INF
+	return _page(hit, top)
+
+
+## from the world to the page the words are written on, and back
+func _page(p: Vector3, top: Surface) -> Vector2:
+	return Vector2(top.global_position.x - p.x, p.z - top.global_position.z)
+
+
+func _top() -> Surface:
+	var soup := _soup()
+	var pot := _pot()
+	return soup.tops.get(pot.id) if soup and pot else null
+
+
+## which word lies there, "" for none
+func word_at(at: Vector2) -> String:
+	if not on or still or _flying > 0.0:
+		return ""
+	var p := _on_soup(at)
+	if p == Vector2.INF:
+		return ""
+	var best := ""
+	var near := 1.0
+	for l in _letters:
+		for q: Vector2 in [l.home, l.p]:
+			var d := ((p - q) / Vector2(l.wide * 0.5 + 0.012, l.tall * 0.5 + 0.010)).length() / 1.25
+			if d < near:
+				near = d
+				best = words[l.word]
+	return best
+
+
+## the pointer has found a word: it comes up, and one hears the soup let go of it
+func lift(_word: String) -> void:
+	var top := _top()
+	if top and not still:
+		Sfx.play("drip", top.global_position, 0.5, 0.8)
+
+
+## the pot answers: the word goes under with a plop
+func dunk(word: String) -> void:
+	var top := _top()
+	for l in _letters:
+		if words[l.word] == word:
+			l.rise_v = -0.42
+			if top:
+				top.ring(Vector2(-l.p.x, l.p.y) / top.wide, 0.05)
+	if top:
+		Sfx.play("plop", top.global_position, 1.0, 0.9)
+	var pot := _pot()
+	if pot is Hung:
+		pot.nudge(Vector2(0.0, 0.03))
+
+
+# ------------------------------------------------------------ every frame
+
+func _process(dt: float) -> void:
+	if not on:
+		return
+	dt = minf(dt, 0.05)
+	_t += dt
+	_in = minf(_in + dt / 1.6, 1.0)
+	_place_camera(dt)
+	_swim(dt)
+	_react(dt)
+	Sfx.hold("fire", "fire", Clearing.FIRE + Vector3(0, 0.3, 0), 0.8, 2.6)
+	Sfx.hold("wind", "wind", cam.global_position + Vector3(0, 1.5, 0), 0.8)
+
+
+func _place_camera(dt: float) -> void:
+	_aside = _aside.lerp(_aside_to, 1.0 - exp(-3.0 * dt))
+	var e := 1.0 - pow(1.0 - _in, 3.0)                       # it comes down to the pot
+	var eye := EYE + Vector3(-_aside.x * 0.035 + sin(_t * 0.31) * 0.012, -_aside.y * 0.018 + sin(_t * 0.43) * 0.008, 0.0) + Vector3(0.0, 0.16, -0.20) * (1.0 - e)
+	var at := LOOK + Vector3(-_aside.x * 0.050, -_aside.y * 0.020, 0.0)
+	var here := Transform3D(Basis(), eye).looking_at(at)
+	if _flying > 0.0:
+		_flying = maxf(_flying - dt, 0.0)
+		var k := 1.0 - _flying / FLY
+		k = k * k * k * (k * (k * 6.0 - 15.0) + 10.0)
+		if is_instance_valid(_to):
+			var there := _to.global_transform
+			here = Transform3D(Basis(_from.basis.get_rotation_quaternion().slerp(there.basis.get_rotation_quaternion(), k)), _from.origin.lerp(there.origin, k) + Vector3.UP * 0.16 * sin(PI * k))
+			cam.fov = lerpf(FOV, _to.fov, k)
+		if _flying == 0.0:
+			var done := _there
+			_there = Callable()
+			close()
+			if done.is_valid():
+				done.call()
+			return
+	cam.global_transform = here
+
+
+## up from the pot and into the eyes of the cook behind the counter
+func fly(to: Camera3D, there: Callable) -> void:
+	_from = cam.global_transform
+	_to = to
+	_there = there
+	_flying = FLY
+	still = true
+
+
+func flying() -> bool:
+	return _flying > 0.0
+
+
+func _swim(dt: float) -> void:
+	var top := _top()
+	if top == null or top.flow == null:
+		return
+	var f := top.flow
+	var w := maxf(top.wide, 0.05)
+	# the pointer is a spoon
+	var stirs := _pointer != Vector2.INF and _pointer.length() < w * 0.95 and not still
+	if stirs and _was != Vector2.INF and dt > 0.0:
+		var go := (_pointer - _was) / dt
+		if go.length() > 0.02:
+			f.push(Vector2(-_pointer.x, _pointer.y) / w, Vector2(-go.x, go.y) / w * 0.55, dt)
+			Sfx.hold("menu stir", "stir", top.global_position, clampf(go.length() * 0.8, 0.0, 0.55))
+		else:
+			f.leave()
+	elif _was != Vector2.INF:
+		f.leave()
+	_was = _pointer if stirs else Vector2.INF
+	for m in _mats:
+		m.set_shader_parameter("level", top.high)
+		m.set_shader_parameter("broth", Vector3(f.shown.r, f.shown.g, f.shown.b))
+	for l in _letters:
+		var mine := words[l.word] == over and not still
+		var pull := 26.0 if mine else 9.0
+		var q := Vector2(-l.p.x, l.p.y) / w
+		var with := f.at(q, true, 0.35) * w
+		with.x = -with.x
+		with = with.limit_length(0.16)
+		var off := l.home - l.p
+		pull *= 1.0 + pow(off.length() / 0.022, 2.0)          # the farther from home, the more it wants back: one can always read it
+		l.v += (off * pull + (with * (0.35 if mine else 0.85) - l.v) * 5.0) * dt
+		l.p += l.v * dt
+		if l.p.length() > w - l.tall * 0.45:
+			l.p = l.p.limit_length(w - l.tall * 0.45)
+		var wants := l.face + 0.05 * sin(_t * 0.9 + l.seed_)
+		l.turn_v += (wrapf(wants - l.turn, -PI, PI) * minf(pull, 40.0) - l.turn_v * 4.5 + with.x * with.y * 60.0 * (0.0 if mine else 1.0) + (with.x - l.v.x) * 8.0) * dt
+		l.turn = clampf(l.turn + l.turn_v * dt, l.face - 0.7, l.face + 0.7)
+		var up := 0.016 if mine else (-0.0012 if over else 0.0)      # the others duck a little
+		l.rise_v += ((up - l.rise) * 130.0 - l.rise_v * 11.0) * dt
+		l.rise += l.rise_v * dt
+		var thick := Letters.R * l.tall * 0.72
+		var y := top.high + top.high_at(q, f) * w + thick * 0.76 + l.rise + sin(_t * 1.7 + l.seed_) * 0.0008
+		var tip := clampf(l.rise / 0.016, 0.0, 1.2) * 0.42      # it lifts its top towards you
+		var flat := Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP)      # the page: x to your right, y away from you, z up
+		var b := Basis(Vector3.RIGHT, -tip) * Basis(Vector3.UP, l.turn) * flat
+		b = Basis(Vector3.RIGHT, 0.05 * sin(_t * 1.3 + l.seed_ * 2.0)) * Basis(Vector3.BACK, 0.05 * sin(_t * 1.1 + l.seed_)) * b
+		var wide_ := l.tall * STEP
+		l.node.global_transform = Transform3D(b * Basis.from_scale(Vector3(wide_, l.tall, l.tall)), Vector3(top.global_position.x - l.p.x, y + tip * l.tall * 0.2, top.global_position.z + l.p.y))
+	for i in _mats.size():
+		var lit: float = _mats[i].get_shader_parameter("lit") if _mats[i].get_shader_parameter("lit") != null else 0.0
+		_mats[i].set_shader_parameter("lit", move_toward(lit, 1.0 if words[i] == over and not still else 0.0, dt * 6.0))
+	_make_room(w)
+
+
+## the pieces of food give way to the letters
+func _make_room(w: float) -> void:
+	var soup := _soup()
+	for b: Bits.Bit in soup.bits._in.get(_pot().id, []):
+		var q := Vector2(-b.p.x, b.p.y) * w
+		for l in _letters:
+			var d: Vector2 = q - l.p
+			var room: float = l.tall * 0.50 + b.size
+			var far := d.length()
+			if far < room:
+				b.p += Vector2(-d.x, d.y) / maxf(far, 0.001) * (room - far) / w * 0.25
+
+
+# ------------------------------------------------------------ who sits there
+
+func _react(dt: float) -> void:
+	_mood_t += dt
+	var say := over if not still else ""
+	if say != _said:
+		_said = say
+		_mood_t = 0.0
+		for i in _watch.size():
+			_watch[i].face.say(MOODS[say][i % 2] if MOODS.has(say) else "waiting")
+			_watch[i].shrug = Vector2(0.05, 0.05) if say == "COOK" else Vector2.ZERO
+	for i in _watch.size():
+		var t := _watch[i]
+		if not is_instance_valid(t):
+			continue
+		var other := _watch[1 - i] if _watch.size() == 2 else null
+		match _said:
+			"COOK":                                          # food!
+				t.see(cam.global_position)
+				t.lean = Vector3(0.06, 0, 0.10 * sin(_mood_t * 9.0 + i * 1.5))
+				t.tilt = Vector3(0.05, 0, -0.20 * sin(_mood_t * 9.0 + i * 1.5))
+			"JOIN":                                          # we know each other
+				t.see(other.global_position + Vector3(0, 0.95, 0) if other else cam.global_position)
+				t.lean = Vector3(0.05, 0, 0)
+				t.tilt = Vector3(0.02, 0, 0.10 * sin(_mood_t * 3.0))
+			"SETTINGS":
+				t.see(_in_world(_pointer))
+				t.lean = Vector3.ZERO
+				t.tilt = Vector3(0, 0, 0.28 if i == 0 else -0.28)
+			"QUIT":                                          # already?
+				t.see(cam.global_position)
+				t.lean = Vector3(0.16, 0, 0)
+				t.tilt = Vector3(-0.10, 0.22 * sin(minf(_mood_t, 1.4) * 9.0), 0.05)
+			_:
+				var turn := fmod(_t * 0.11 + i * 0.5, 1.0)
+				t.lean = Vector3(0.05, 0, 0)
+				t.tilt = Vector3.ZERO
+				if _pointer != Vector2.INF and _pointer.length() < 0.6:
+					t.see(_in_world(_pointer))
+				elif turn < 0.45:
+					t.see(Clearing.FIRE + Vector3(0, 0.9, 0))
+				elif turn < 0.7:
+					t.see(cam.global_position)
+				else:
+					t.see(null)
+					t.tilt = Vector3(-0.25, 0, 0.06)
+
+
+func _in_world(p: Vector2) -> Vector3:
+	if p == Vector2.INF:
+		return Clearing.FIRE + Vector3(0, 0.9, 0)
+	return Clearing.FIRE + Vector3(-p.x, 0.85, p.y)
