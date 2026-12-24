@@ -1,0 +1,57 @@
+extends "res://tests/play.gd"
+## play.gd with everything drawn all the time (the soup's colours live in pictures that are drawn step by step), and some
+## commands for the soup:
+##   godot --write-movie DIR/film.avi --fixed-fps 30 res://tests/soup_play.tscn -- DIR "start; stir 4 3; ..."
+## stir TURNS SECONDS (while a job runs), brews (what is in everything), heat KIND DEGREES, put KIND#N X Z (set a thing down there),
+## tilt KIND#N DEGREES SECONDS (hold it in the air and tip it)
+
+
+func _ready() -> void:
+	RenderingServer.render_loop_enabled = true
+	super._ready()
+
+
+func _do(c: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	var w := c.split(" ", false)
+	if w.is_empty():
+		return
+	var l: Liquids = main.kitchen.get_node_or_null("Liquids")
+	match w[0]:
+		"brews":
+			for id: int in l.brews:
+				var b: Brew = l.brews[id]
+				print("BREW %d %s %.1f ml of %.0f, %.1f deg, thick %.2f, %s" % [id, main.kitchen.items[id].kind, b.amount(), Hollow.of(main.kitchen.items[id]).room, b.heat, b.thick(), b.parts])
+		"soup":                                             # one line, to compare two players
+			var out := ""
+			for id: int in l.brews:
+				var b: Brew = l.brews[id]
+				var keys := b.parts.keys()
+				keys.sort()
+				out += "%d:%.1f:%.1f" % [id, b.amount(), b.heat]
+				for p in keys:
+					out += ":%s=%.1f" % [p, b.parts[p]]
+				out += " "
+			print("SOUP ", out)
+		"heat":
+			l.brews[thing(w[1]).id].heat = float(w[2])
+		"put":
+			var it := thing(w[1])
+			it.global_position = Vector3(float(w[2]), Kitchen.TOP + 0.004 + (float(w[4]) if w.size() > 4 else 0.0), float(w[3]))
+			it.reset_physics_interpolation()
+		"stir":
+			var t := 0.0
+			var f := main.kitchen.flat
+			while t < float(w[2]):
+				await get_tree().process_frame
+				var dt := get_process_delta_time()
+				t += dt
+				var turn := TAU * float(w[1]) / float(w[2])
+				f.drag += Vector2.from_angle(turn * t) * 0.115 * turn * dt
+		"shot":
+			for i in 2:
+				await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(out.path_join(w[1] + ".png"))
+		_:
+			await super._do(c)
+			RenderingServer.render_loop_enabled = true
