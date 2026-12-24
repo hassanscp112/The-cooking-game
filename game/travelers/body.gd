@@ -9,6 +9,7 @@ const STANCE := 0.62                       # part of a stride a foot stays on th
 const WIDE := 0.115                        # feet apart, from the middle
 const OUT := 0.20                          # toes point out a little
 const BALL := Vector3(0, 0.035, -0.135)    # the ball of the foot seen from the ankle's foot point
+const BEHIND := 0.36                        # what it sits on is so far behind its feet
 const HEEL := Vector3(0, 0.0, 0.065)
 
 var puppet: Puppet
@@ -355,7 +356,7 @@ func frame(dt: float) -> void:
 	var bend := 0.0
 	if sitting > 0.0:
 		var down := smoothstep(0.12, 1.0, sitting)
-		var low := Vector3(h.x * 0.4, seat + 0.115, 0.36)
+		var low := Vector3(h.x * 0.4, seat + 0.115, BEHIND)
 		hip = Vector3(lerpf(hip.x, low.x, e), lerpf(hip.y, low.y, down) + _drop.follow(0.0, dt), lerpf(hip.z, low.z, smoothstep(0.0, 0.85, sitting)))
 		bend = 0.85 * sin(PI * clampf(sitting * 1.05, 0.0, 1.0)) * (1.0 - 0.25 * sitting)
 	var turn := Basis.from_euler(Vector3(-0.05 * firm - 0.45 * bend + 0.12 * e, 0.11 * cos(ph) * firm, 0.045 * sin(ph - 0.38) * firm))

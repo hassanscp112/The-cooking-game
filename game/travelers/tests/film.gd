@@ -167,6 +167,11 @@ func _do(c: String) -> void:
 			main.view.use_camera(main.title_cam)
 			_with = Vector3(float(w[1]), float(w[2]), float(w[3]))
 			_with_high = float(w[4])
+		"self":                                         # self DX DY DZ HIGH FOV: the same, but still, and turned with the traveler (-Z is before it)
+			await _do("follow " + " ".join(w.slice(1)))
+			var t := first()
+			main.title_cam.look_at_from_position(t.global_transform * _with, t.global_transform * Vector3(0, _with_high, 0))
+			_with = Vector3.ZERO
 		"mycam":
 			_with = Vector3.ZERO
 			me.camera.make_current()

@@ -164,7 +164,7 @@ func _fall(dt: float, g: Transform3D, inv: Transform3D) -> void:
 				q = _out_of(q, hips + Vector3(Puppet.SIGN[s] * 0.09, 0, 0), knees[s], 0.150)
 				q = _out_of(q, knees[s], feet[s], 0.115)
 			if sit > 0.6:
-				var rim := q - Vector3(q.x, log_r, 0.36)
+				var rim := q - Vector3(q.x, log_r, Body.BEHIND)
 				var far := rim.length()
 				if far < log_r + 0.035 and far > 0.001:
 					q += rim * ((log_r + 0.035) / far - 1.0)

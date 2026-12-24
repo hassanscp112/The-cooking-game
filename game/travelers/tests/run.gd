@@ -24,7 +24,7 @@ func _ready() -> void:
 	k.parts.append(g)
 	soup.name = "Liquids"
 	k.add_child(soup)
-	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs]
+	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -91,7 +91,7 @@ func guest() -> Traveler:
 func _a_whole_visit() -> void:
 	var n := g.call_one()
 	var t: Traveler = g.who[n]
-	check("walks in and sits down", await until(func() -> bool: return t.state == "waiting", 30.0), t.state)
+	check("walks in and sits down", await until(func() -> bool: return t.state == "waiting", 60.0), t.state)
 	check("sits on its seat", t.spot.distance_to(t.seat_spot.at) < 0.06, t.spot)
 	check("dark hood while it waits", t.face.shown == "")
 	var b := bowl()
@@ -114,7 +114,7 @@ func _a_whole_visit() -> void:
 	check("the bowl is ours again", b.boss == 1 and not b.freeze, [b.boss, b.freeze])
 	await wait(0.5)
 	check("and stands there", b.global_position.y > 0.95 and b.global_position.z > 0.3, b.global_position)
-	check("goes away", await until(func() -> bool: return g.who.is_empty(), 40.0), t.state if is_instance_valid(t) else "")
+	check("goes away", await until(func() -> bool: return g.who.is_empty(), 60.0), t.state if is_instance_valid(t) else "")
 
 
 func _faces() -> void:
@@ -181,7 +181,13 @@ func _taken_back() -> void:
 func _two_bowls() -> void:
 	var a := guest()
 	var c := guest()
-	check("only as many as there are seats", g.call_one() == -1)
+	var more := []
+	while g.free_seat() >= 0:
+		more.append(guest())
+	check("only as many as there are seats", g.call_one() == -1 and g.who.size() == Clearing.camp().seats.size())
+	for t: Traveler in more:
+		g.who.erase(g.who.find_key(t))
+		t.queue_free()
 	for i in 2:
 		fill(bowl(i))
 		put(bowl(i), Vector3(-0.5 + i, 1.003, 0.47))
@@ -222,7 +228,7 @@ func _late_friend() -> void:
 		var u: Traveler = g.who.values()[0]
 		check("the same place while " + at, u != t and u.spot.distance_to(spot) < 0.3, [u.spot, spot])
 		check("the bowl in its hands while " + at, u._holding == (at not in ["coming", "fetching"]), u._holding)
-		check("goes on from " + at, await until(func() -> bool: return g.who.is_empty(), 100.0), u.state if is_instance_valid(u) else "")
+		check("goes on from " + at, await until(func() -> bool: return g.who.is_empty(), 170.0), u.state if is_instance_valid(u) else "")
 		check("and the bowl is ours, from " + at, b.boss == 1 and b.global_position.y > 0.95, [b.boss, b.global_position])
 		k.tidy()
 
@@ -251,3 +257,35 @@ func _legs() -> void:
 	check("legs are long enough for every step", off < 0.02, off)
 	check("toes stay above the ground", deep < 0.03, deep)
 	check("standing feet don't slide", slid < 0.001, slid)
+
+
+## every way in the camp goes round the fire, the logs and the trunks, and is not much longer than it has to be
+func _ways() -> void:
+	var ends := []
+	for s: Dictionary in Paths.seats():
+		ends.append(s.stand)
+		check("a seat has room to stand before it", Paths.open(Vector2(s.stand.x, s.stand.z)), s.stand)
+		check("and a height one can sit on", s.high > 0.36 and s.high < 0.52, s.high)
+	for i in 5:
+		ends.append(Vector3(-1.3 + 0.65 * i, 0, Guests.COUNTER_Z))
+	ends.append(Paths.way_in()[-1])
+	var worst := 1.0
+	for a: Vector3 in ends:
+		for b: Vector3 in ends:
+			if a == b:
+				continue
+			var way := [a] + Paths.way(a, b)
+			var long := 0.0
+			for i in way.size() - 1:
+				long += way[i].distance_to(way[i + 1])
+				for q in 21:
+					var p: Vector3 = way[i].lerp(way[i + 1], q / 20.0)
+					if not Paths.open(Vector2(p.x, p.z), 0.12):
+						check("nothing stands in the way", false, [a, b, p])
+			check("gets there", way[-1].distance_to(b) < 0.01, [a, b])
+			worst = maxf(worst, long / maxf(a.distance_to(b), 2.0))
+	check("without going round and round", worst < 2.2, worst)
+	var road := Paths.way_in()
+	check("comes from far down the road", road[0].distance_to(Clearing.FIRE) > 13.0, road[0])
+	for p: Vector3 in road + Paths.way_out():
+		check("the road is free", Paths.open(Vector2(p.x, p.z)), p)

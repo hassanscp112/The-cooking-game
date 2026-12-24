@@ -18,7 +18,7 @@ var face := Face.new()
 var fire := Vector3.INF                    # what it warms its hands at
 var cook := Callable()                     # gives the place of a cook's eyes, or null
 var bowl: Item                             # what it holds
-var seat_spot := {}                        # {at, face, high}
+var seat_spot := {}                        # see Paths.seats()
 var state := "away"
 var _bowl_way := Way.new()
 var _holding := false
@@ -191,7 +191,7 @@ func arrive(points: Array, seat_: Dictionary) -> void:
 	visible = true
 	seat_spot = seat_
 	see(func() -> Variant: return cook.call() if left_to_go() < 5.5 and cook.is_valid() else null)
-	walk(points + [seat_.at], seat_.face)
+	walk(points + Paths.way(points[-1] if points else spot, seat_.stand) + [seat_.at], seat_.face)
 	if not await _arrived(run): return
 	await _take_seat(run)
 
@@ -214,6 +214,13 @@ func _take_seat(run: int) -> void:
 	seated.emit()
 	if not _holding:
 		_pass_time(run)
+
+
+## from where it stands, or first away from the log it sat on
+func _to(there: Vector3) -> Array:
+	if spot.distance_to(seat_spot.at) < 0.3:
+		return [seat_spot.stand] + Paths.way(seat_spot.stand, there)
+	return Paths.way(spot, there)
 
 
 func _get_up(run: int) -> bool:
@@ -262,7 +269,7 @@ func _to_fire(s: int) -> Transform3D:
 
 
 ## a bowl stands on the counter: gets up and goes there. `from`: where to stand
-func fetch(it: Item, way: Array, from: Vector3) -> void:
+func fetch(it: Item, from: Vector3) -> void:
 	var run := new_run()
 	state = "fetching"
 	breath = 1.0
@@ -270,7 +277,7 @@ func fetch(it: Item, way: Array, from: Vector3) -> void:
 	tilt = Vector3.ZERO
 	see(func() -> Variant: return it.global_position if is_instance_valid(it) else null)
 	if sitting > 0.0 and not await _get_up(run): return
-	walk(way + [from], 0.0)
+	walk(_to(from), 0.0)
 	if not await _arrived(run): return
 	state = "at_counter"
 	lean = Vector3(0.20, 0, 0)
@@ -433,11 +440,11 @@ func _fan(s := 0) -> Transform3D:
 
 
 ## back to its seat with the bowl, to eat the rest in peace
-func settle_down(way: Array) -> void:
+func settle_down() -> void:
 	var run := new_run()
 	state = "settling"
 	see(null)
-	walk(way + [seat_spot.at], seat_spot.face)
+	walk(Paths.way(spot, seat_spot.stand) + [seat_spot.at], seat_spot.face)
 	if not await _arrived(run): return
 	face.say("")
 	await _take_seat(run)
@@ -458,13 +465,13 @@ func eat_up() -> void:
 
 
 ## carries the bowl back to the counter, `from`: where to stand, `place`: where the bowl goes, both in the world
-func bring_back(way: Array, from: Vector3, place: Vector3) -> void:
+func bring_back(from: Vector3, place: Vector3) -> void:
 	var run := new_run()
 	state = "returning"
 	see(null)
 	_tip_to = 0.0
 	if sitting > 0.0 and not await _get_up(run): return
-	walk(way + [from], 0.0)
+	walk(_to(from), 0.0)
 	if not await _arrived(run): return
 	state = "giving"
 	see(_at_bowl)
@@ -497,7 +504,7 @@ func catch_up(it: Item) -> void:
 	_bowl_way.go(_carry, 0.4)
 
 
-## away into the forest
+## away down the road
 func leave(way: Array) -> void:
 	var run := new_run()
 	state = "leaving"
@@ -510,7 +517,7 @@ func leave(way: Array) -> void:
 	tilt = Vector3.ZERO
 	if not await rest(0.35, run): return
 	see(null)
-	walk(way)
+	walk(_to(way[0]) + way.slice(1))
 	if not await _until(func() -> bool: return left_to_go() < 6.0, run): return
 	face.say("")
 	if not await _until(func() -> bool: return not walking(), run): return
@@ -538,7 +545,7 @@ func robbed() -> void:
 		state = "waiting"
 		_pass_time(run)
 	else:
-		walk([Vector3(1.05, 0, 3.0), Vector3(1.35, 0, 3.85), seat_spot.at], seat_spot.face)
+		walk(Paths.way(spot, seat_spot.stand) + [seat_spot.at], seat_spot.face)
 		if not await _arrived(run): return
 		await _take_seat(run)
 

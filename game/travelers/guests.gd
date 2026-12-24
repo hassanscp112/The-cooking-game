@@ -12,31 +12,19 @@ const NOBODY := 0
 const HAND_OVER := 0.62                                  # a bowl this near to a traveler's hands is meant for it
 const SEE_IT := 1.7
 
-## the way through the forest, seats, and where one stands at the counter. Belongs to the clearing as it is now.
-const FOREST := [Vector3(-0.7, 0, 14.0), Vector3(-0.35, 0, 9.5), Vector3(-0.25, 0, 6.4), Vector3(0.75, 0, 4.75)]
-const SEATS := [
-	{at = Vector3(2.98, 0, 3.80), high = 0.415, face = 0.22, by = [Vector3(1.35, 0, 3.98), Vector3(2.1, 0, 3.93)]},
-	{at = Vector3(2.16, 0, 3.96), high = 0.415, face = -0.10, by = [Vector3(1.35, 0, 3.98)]}]
+## where one stands at the counter, and where a bowl goes back to. Seats and ways come from the camp, see paths.gd
 const COUNTER_Z := 1.10
 const PUT_Z := 0.47
-const COUNTER_WAY := [Vector3(1.05, 0, 3.0)]
-const FROM_FIRE := [Vector3(1.5, 0, 3.72)]
-const TO_FIRE := [Vector3(1.05, 0, 3.0), Vector3(1.35, 0, 3.85)]
-const FIRE := Vector3(2.35, 0.35, 2.75)
 
+var seats := Paths.seats()
 var kitchen: Kitchen
 var who := {}                                            # number -> Traveler
-var ground: GroundMap
 var figure := Callable(Figure, "build")                  # what they look like (StandIn.build: a plain grey one)
 var coming := false                                      # travelers come by themselves
 var _next := 1
 var _wait := 1.0
 var _meals := {}                                         # number -> {bowl, face, back: where the bowl goes at the end}
 var _asked := {}                                         # number -> true while its hands are out
-
-
-func _ready() -> void:
-	ground = GroundMap.read(get_parent().get_parent() if get_parent() is Kitchen else get_parent())
 
 
 func _boss() -> bool:
@@ -62,8 +50,8 @@ func call_one() -> int:
 
 
 func free_seat() -> int:
-	for i in SEATS.size():
-		if not who.values().any(func(t: Traveler) -> bool: return t.seat_spot == SEATS[i]):
+	for i in seats.size():
+		if not who.values().any(func(t: Traveler) -> bool: return t.seat_spot == seats[i]):
 			return i
 	return -1
 
@@ -123,7 +111,7 @@ func _taken(b: Item) -> bool:
 	return _meals.values().any(func(m: Dictionary) -> bool: return m.bowl == b.id)
 
 
-## a bowl with something in it that stands on the forest side of the counter
+## a bowl with something in it that stands on the fire's side of the counter
 func _served(_n: int) -> Item:
 	for it in kitchen.items:
 		if it.kind == "bowl" and it.holders.is_empty() and it.inside == null and it.quiet > 0.35 and not _taken(it):
@@ -162,19 +150,20 @@ func _hand_over(n: int) -> bool:
 
 @rpc("authority", "reliable")
 func _come(n: int, seat: int) -> void:
-	_new(n, seat).arrive(FOREST.slice(1) + SEATS[seat].by, SEATS[seat])
+	_new(n, seat).arrive(Paths.way_in().slice(1), seats[seat])
 
 
 func _new(n: int, seat: int) -> Traveler:
 	var t := Traveler.new(n)
 	t.name = "Traveler_%d" % n
 	add_child(t)
-	t.ground = ground.at
+	t.ground = Paths.height
 	t.dress(figure.call())
-	t.fire = FIRE
+	t.fire = Clearing.FIRE + Vector3(0, 0.35, 0)
 	t.cook = _nearest_cook.bind(t)
-	t.seat_spot = SEATS[seat]
-	t.stand_at(FOREST[0], Body.yaw_to(FOREST[1] - FOREST[0]))
+	t.seat_spot = seats[seat]
+	var road := Paths.way_in()
+	t.stand_at(road[0], Body.yaw_to(road[1] - road[0]))
 	who[n] = t
 	t.took.connect(_on_took.bind(n))
 	t.sip.connect(_on_sip.bind(n))
@@ -196,7 +185,7 @@ func _fetch(n: int, id: int) -> void:
 	var it := kitchen.thing(id)
 	if who.has(n) and it:
 		_meals[n] = {bowl = id}
-		who[n].fetch(it, FROM_FIRE + COUNTER_WAY, _before(it.global_position))
+		who[n].fetch(it, _before(it.global_position))
 
 
 func _before(p: Vector3) -> Vector3:
@@ -260,7 +249,7 @@ func _on_finished(face: String, n: int) -> void:
 		_all(_settle, [n, t.sitting > 0.5])
 
 
-## a free spot on the forest side of the counter, the nearest to where it is
+## a free spot on the fire's side of the counter, the nearest to where it is
 func _free_place(n: int) -> float:
 	var t: Traveler = who[n]
 	var best := 0.5
@@ -288,7 +277,7 @@ func _settle(n: int, sits: bool) -> void:
 	if sits:
 		_sure(n).eat_up()
 	else:
-		_sure(n).settle_down(TO_FIRE)
+		_sure(n).settle_down()
 
 
 ## a device that fell behind may not have come to the taking yet: it has the bowl now
@@ -300,7 +289,7 @@ func _sure(n: int) -> Traveler:
 	return t
 
 
-## the bowl goes back to the counter, at `x`, and the traveler into the forest
+## the bowl goes back to the counter, at `x`, and the traveler down the road
 @rpc("authority", "reliable")
 func _done(n: int, x: float, all_eaten: bool) -> void:
 	if not who.has(n):
@@ -313,8 +302,7 @@ func _done(n: int, x: float, all_eaten: bool) -> void:
 		for o in b.cargo.duplicate():
 			kitchen.remove_item(o.id)
 	var place := Vector3(x, Traveler.COUNTER + 0.002, PUT_Z)
-	var near := t.spot.distance_to(_before(place)) < 1.2
-	t.bring_back([] if near else (FROM_FIRE if t.sitting > 0.5 else []) + COUNTER_WAY, _before(place), place)
+	t.bring_back(_before(place), place)
 	while is_instance_valid(t) and t._holding:
 		await get_tree().process_frame
 	if not is_instance_valid(t) or t.state != "free":        # somebody took it out of its hands
@@ -324,7 +312,7 @@ func _done(n: int, x: float, all_eaten: bool) -> void:
 	_meals.erase(n)
 	await get_tree().create_timer(0.7).timeout
 	if is_instance_valid(t) and t.state == "free":
-		t.leave(COUNTER_WAY + [FOREST[2], FOREST[1], FOREST[0]])
+		t.leave(Paths.way_out())
 
 
 func _ours_again(b: Item) -> void:
@@ -357,7 +345,7 @@ func pack() -> Array:
 	var out := []
 	for n: int in who:
 		var t: Traveler = who[n]
-		out.append([n, SEATS.find(t.seat_spot), t.state, t.spot, t.yaw, t.sitting > 0.5, t.face.shown, t._holding, _meals.get(n, {})])
+		out.append([n, seats.find(t.seat_spot), t.state, t.spot, t.yaw, t.sitting > 0.5, t.face.shown, t._holding, _meals.get(n, {})])
 	return out
 
 
@@ -393,6 +381,6 @@ func _go_on(n: int, g: Array) -> void:
 			t.state = g[2]
 			if g[6] == "" and meal.has("face"):
 				t.taste(meal.face)
-		"settling": t.settle_down([])
+		"settling": t.settle_down()
 		"eating", "done": t.eat_up()
 		"returning", "giving": _done(n, meal.get("back", 0.0), false)
