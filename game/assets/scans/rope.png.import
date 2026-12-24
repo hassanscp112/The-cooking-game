@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bgjhpmh4c88b4"
-path="res://.godot/imported/ground.png-b12e9f535e0e8e58a36f78abaf02ef8e.ctex"
+uid="uid://d1ddbpi46qv0k"
+path="res://.godot/imported/rope.png-cd3b398f86c0d8982b4de9a56837b1b6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/forest/ground.png"
-dest_files=["res://.godot/imported/ground.png-b12e9f535e0e8e58a36f78abaf02ef8e.ctex"]
+source_file="res://assets/scans/rope.png"
+dest_files=["res://.godot/imported/rope.png-cd3b398f86c0d8982b4de9a56837b1b6.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
@@ -40,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

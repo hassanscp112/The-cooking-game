@@ -21,11 +21,12 @@ Together: one player presses Start cooking. The others, on the same Wi-Fi, pick 
 ## How it is built
 - `core/` the kitchen. A hand is only a place in space (`Hand.aim`) and how hard it closes (`Hand.squeeze`). Mouse, finger, network and later a VR controller all set just those two.
 - `input/` turns a look or a tap into what the hand does. `flat_hands.gd` decides what a click means here, finds a free place to put things and moves the hand there. `mouse.gd` and `touch.gd` only feed it.
+- `input/jobs/` one file per hand motion that is more than pour, stir or knead (see `input/hand_job.gd`). Bigger pieces of the kitchen (soup, cuts) are nodes of their own, see `PARTS` in `core/kitchen.gd`.
 - `core/item.gd` a held thing is exactly where the hand is and pushes nothing. What lies in a held vessel travels along as its cargo and slides out over the lip when it is tipped far enough.
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
 - `core/dough.gd` dough that keeps its shape and its amount.
 - `core/net.gd` finding and joining on the same Wi-Fi. Can be replaced by an online service without touching the kitchen.
-- `look/` the pixel look: 360 lines, ink outlines, colour steps.
+- `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
 - `ui/` start sign, small moving pictures for pour, stir and knead, menu, speed check. `sound/`, `world/` as named.
 
 Whoever holds a thing moves it, and the others see it. Dough is sent as presses, not as shapes.
@@ -44,7 +45,7 @@ Whoever holds a thing moves it, and the others see it. Dough is sent as presses,
 Android needs `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER` and `_PASSWORD`. Always sign with the same key, or phones refuse the update. Keys never go into this repository.
 
 ## Pictures and models
-Everything in `assets/` is made by the scripts in `tools/art/`. The cart comes from `art/cart/`. Fonts: Grenze Gotisch and Alegreya Sans, both under the SIL Open Font License 1.1.
+Everything in `assets/` is made by the scripts in `tools/art/`. The clearing (`assets/scans`, `assets/place`) comes from CC0 photo scans through `scans.py` and `place.py`; its sources are in `assets/scans/SOURCES.md`. The cart comes from `art/cart/`. Fonts: Grenze Gotisch and Alegreya Sans, both under the SIL Open Font License 1.1.
 
 ## Sounds
 None yet. Only cuts of real CC0 recordings may go in, each with its recording, author, link and licence in a list. Nothing made by code or by AI. The first sounds were made by code and are out; their script is in `../archive/sounds-made-by-code/`.

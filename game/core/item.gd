@@ -306,6 +306,7 @@ func _tip_out(dt: float) -> void:
 			v = v.limit_length(1.2)
 		o.linear_velocity = v
 		kitchen.fell_out(o)
+		kitchen.left.emit(o, self, into)
 
 
 # ---------------------------------------------------------------- knocks
