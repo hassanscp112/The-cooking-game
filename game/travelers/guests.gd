@@ -52,8 +52,8 @@ func call_one() -> int:
 
 ## not the same twice at one fire, as long as there are enough different ones
 func _somebody() -> String:
-	var others := Figure.KINDS.keys().filter(func(k: String) -> bool: return not who.values().any(func(t: Traveler) -> bool: return t.kind == k))
-	return (others if others else Figure.KINDS.keys()).pick_random()
+	var others := Figure.travelers().filter(func(k: String) -> bool: return not who.values().any(func(t: Traveler) -> bool: return t.kind == k))
+	return (others if others else Figure.travelers()).pick_random()
 
 
 func free_seat() -> int:

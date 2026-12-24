@@ -193,7 +193,7 @@ func _two_heads() -> void:
 ## every real figure at the counter: nothing of it goes through the fringe of the cart's roof, whatever the food does to it
 func _under_the_roof() -> void:
 	var fringe := _fringe()
-	for kind: String in Figure.KINDS:
+	for kind: String in Figure.travelers():
 		var worst := -9.0
 		var when := ""
 		for food: Array in [[0.5, 0.0, 0.0], [0.95, 0.0, 0.0], [0.5, 0.0, 0.9]]:
