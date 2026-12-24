@@ -41,6 +41,7 @@ func _ready() -> void:
 	add_child(bed)
 	_light.light_color = Color("ff6a24")
 	_light.omni_range = 0.42
+	_light.light_cull_mask = 1
 	_light.omni_attenuation = 1.2
 	_light.light_energy = 0.3
 	_light.position = Vector3(0, 0.035, 0)

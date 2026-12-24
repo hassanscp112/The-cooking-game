@@ -11,7 +11,7 @@ extends RefCounted
 
 const KINDS := {
 	water = {colour = Color(0.36, 0.38, 0.33), tint = 0.15, thick = 0.0, fat = 0.0, cloud = 0.1},
-	broth = {colour = Color(0.86, 0.66, 0.24), tint = 1.0, thick = 0.12, fat = 1.0, cloud = 0.45},
+	broth = {colour = Color(0.90, 0.72, 0.22), tint = 1.0, thick = 0.22, fat = 1.0, cloud = 0.55},
 	beet = {colour = Color(0.60, 0.05, 0.11), tint = 5.0, thick = 0.25, fat = 0.1, cloud = 0.7},
 	cream = {colour = Color(0.97, 0.88, 0.70), tint = 4.0, thick = 0.40, fat = 0.0, cloud = 1.0},
 	# what food gives away while it cooks
@@ -23,6 +23,7 @@ const KINDS := {
 }
 
 var parts := {}                  # kind -> millilitres
+var bits := {}                   # "#carrot" and so on -> how many pieces of it (Bits)
 var heat := 20.0                 # degrees
 var _sum := -1.0
 var _colour := Color.BLACK
@@ -32,8 +33,20 @@ var _cloud := 0.0
 
 
 func _init(what := {}, degrees := 20.0) -> void:
-	parts = what.duplicate()
+	add(what, degrees)
 	heat = degrees
+
+
+## liquid and pieces, the way it travels
+func everything() -> Dictionary:
+	return parts.merged(bits)
+
+
+func pieces() -> int:
+	var n := 0
+	for k: String in bits:
+		n += int(bits[k])
+	return n
 
 
 func amount() -> float:
@@ -113,6 +126,10 @@ func add(what: Dictionary, degrees: float, sign_ := 1.0) -> void:
 			more += float(what[k])
 			if parts[k] < 0.01:
 				parts.erase(k)
+		elif k.begins_with("#"):
+			bits[k] = maxi(0, int(bits.get(k, 0)) + int(what[k]) * int(sign_))
+			if bits[k] == 0:
+				bits.erase(k)
 	if sign_ > 0.0 and had + more > 0.0:
 		heat = (heat * had + degrees * more) / (had + more)
 	_sum = -1.0
@@ -125,5 +142,6 @@ func empty() -> bool:
 static func amount_of(what: Dictionary) -> float:
 	var s := 0.0
 	for k: String in what:
-		s += float(what[k])
+		if not k.begins_with("#"):
+			s += float(what[k])
 	return s
