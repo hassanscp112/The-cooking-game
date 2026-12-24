@@ -164,7 +164,7 @@ def straw(new, pt):
                 up_ = unit(OUT[f] * .51 + Z * .86)
                 dn = unit(pt(f, a, t) - pt(f, a, t - .1))
                 tuft(c, pt(f, a, t - .012) + OUT[f] * d + Z * dz, dn + ALONG[f] * RNG.uniform(-.35, .35), up_, RNG.uniform(.05, .09), RNG.uniform(.07, .13), .8, RNG.uniform(.45, .9))
-    # hazel rods pin the ridge down: two that run round it and crossed ones between
+    # hazel rods pin the ridge down: two that run round it and a zigzag between that never crosses itself or them
     r = new('Canopy_Rods', (0, 0, C['ridge_z']))
     d, dz = thick(.176)
 
@@ -178,25 +178,14 @@ def straw(new, pt):
         for f in range(4):
             path += [on(f, -1, t), on(f, 1, t), pt(f, 1, t) + unit(OUT[f] + OUT[(f + 1) % 4]) * d + Z * (dz + .004)]
         Part.sweep(r, path, P5, Z, 'rod', closed=True, cap=0, smooth=True, tone=.5)
-    for f in (0, 2):
-        half = lerp(C['ridge_x'], C['roof_x'], .13)
-        n = 8
-        for i in range(n):
-            a0, a1 = -1 + 2 * (i + .06) / n, -1 + 2 * (i + .94) / n
-            for x, (p0, p1) in enumerate(((a0, a1), (a1, a0))):
-                lift = unit(OUT[f] * .51 + Z * .86) * (.006 + .012 * x)
-                Part.sweep(r, [on(f, p0, loops[0] - .012) + lift, on(f, p1, loops[1] + .012) + lift], [(.0095, 0), (0, .0095), (-.0095, 0), (0, -.0095)], Z, 'rod', cap=0, tone=RNG.uniform(.3, .8))
-    for f in (1, 3):
-        for x, s in enumerate((-1, 1)):
-            lift = unit(OUT[f] * .51 + Z * .86) * (.006 + .012 * x)
-            Part.sweep(r, [on(f, -s * .8, loops[0] - .012) + lift, on(f, s * .8, loops[1] + .012) + lift], [(.0095, 0), (0, .0095), (-.0095, 0), (0, -.0095)], Z, 'rod', cap=0, tone=RNG.uniform(.3, .8))
-    # laths under the straw, on top of the rafters
     for f in range(4):
-        for t in (.16, .37, .58, .79):
-            e = .985
-            a, b = pt(f, -e, t, UNDER + .001), pt(f, e, t, UNDER + .001)
-            if np.linalg.norm(b - a) > .25:
-                r.board(a, b, .034, .016, pt(f, 0, t, 1) - pt(f, 0, t), 'dark', .003, tone=RNG.uniform(.3, .7))
+        n = 12 if f in (0, 2) else 2
+        w = .98 if f in (0, 2) else .82
+        for i in range(n):
+            a0, a1 = -w + 2 * w * i / n, -w + 2 * w * (i + 1) / n
+            t0, t1 = (loops[1] - .006, loops[0] + .006) if i % 2 == 0 else (loops[0] + .006, loops[1] - .006)
+            lift = unit(OUT[f] * .51 + Z * .86) * .004
+            Part.sweep(r, [on(f, a0, t0) + lift, on(f, a1, t1) + lift], [(.0095, 0), (0, .0095), (-.0095, 0), (0, -.0095)], Z, 'rod', cap=0, tone=RNG.uniform(.3, .8))
     return .165
 
 

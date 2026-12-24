@@ -432,10 +432,11 @@ shader paint(
         float up = Nn[2]; float d = hypot(gu, gv);
         float bake_ = clamp(.30 + .55 * up + .35 * blot + .20 * grit - 2.0 * max(0, d - .075), 0, 1);
         c = ramp4(1 - bake_, hx(0x8F4A1B), hx(0xB96A27), hx(0xD9963F), hx(0xEFC27A));
-        if (up > .1) {                                                       // baker's cross, opened in the oven
-            float a = min(fabs(gu) + .10 * gv * gv, fabs(gv) + .10 * gu * gu) + .0016 * n1(gu * 90, gv * 90, s);
-            float sl = ss(.0105, .0065, a) * ss(.070, .056, d);
-            float lip = ss(.0150, .0115, a) * (1 - sl) * ss(.074, .060, d);
+        if (up > .1) {                                                       // three slanting cuts side by side, opened in the oven: never a cross
+            float cu = gu * .93 + gv * .37, cv = gv * .93 - gu * .37; float nr = clamp(round(cu / .033), -1, 1); float long_ = .052 - .012 * fabs(nr);
+            float a = fabs(cu - nr * .033) + .10 * cv * cv + .0016 * n1(gu * 90, gv * 90, s);
+            float sl = ss(.0085, .0050, a) * ss(long_, long_ - .012, fabs(cv));
+            float lip = ss(.0130, .0095, a) * (1 - sl) * ss(long_ + .005, long_ - .008, fabs(cv));
             c = mix(c, hx(0x7A3A14), lip * .8); c = mix(c, mix(hx(0xF2D49A), hx(0xFBE8BE), clamp(.5 + grit, 0, 1)), sl); h += 1.6 * lip - 1.8 * sl;
             float fl = ss(.02, .30, fbm(gu * 70, gv * 70, s)) * ss(.2, .9, up); c = mix(c, hx(0xF7E9CC), fl * .55 * (1 - .4 * lip));
         }
@@ -493,11 +494,11 @@ shader paint(
     else if (kind == 41) {                                                   // sign: blue field, cream line
         float hw; color wd = wood(gu + .5, gv, .37, 0, .5, 40, hx(0x4B2C1A), hx(0x744628), hx(0x95602F), hx(0xB37E44), hx(0x2C170F), hw); float br = n1(gu * 60, gv * 5, 1);
         c = ramp4(clamp(.5 + .5 * br + .4 * blot, 0, 1), hx(0x1D3F4A), hx(0x285560), hx(0x376B73), hx(0x528A8C));
-        float ex = .175 - fabs(gu); float ell = gv < -.1485 ? .175 - hypot(gu, (gv + .1485) * 1.44) : ex; float e = min(ex, min(ell, .006 - gv + 0)); 
+        float ex = .175 - fabs(gu); float ell = .070 - hypot(max(fabs(gu) - .105, 0), max(-gv - .175, 0)); float e = min(ex, min(ell > .0699 ? ex : ell, min(.245 + gv, .006 - gv))); 
         if (e > .014 && e < .021) c = hx(0xE8D09A);
         float ch = .55 * ss(.02, .3, edge) + .5 * n1(gu * 45, gv * 6, 3) + .3 * grit - .36; float bare = ss(.04, .09, ch); c = mix(c, wd, bare); h = mix(1, hw, bare); rough = .55; worn = hx(0xE8D09A); wear = .3;
         if (photo) { c = hx(0x4A3422) * push(plank(concat(tiles, "old.png"), 1, gv, gu, .37, 1.6), 1.3); if (e > .014 && e < .021) c = hx(0x17100B); h = lum(c) * 6; worn = hx(0x8A6B45); wear = .5; }   // the line is burnt in
-    } else if (kind == 42) { c = mix(hx(0x1E3A40), hx(0x4C7C80), clamp(.5 + blot, 0, 1)); rough = .05; wear = 0; inkk = .5; }                                   // water
+    } else if (kind == 42) { c = mix(hx(0x3E6A74), hx(0x8DB8BC), clamp(.5 + blot, 0, 1)); rough = .05; wear = 0; inkk = .2; }                                   // water
 
     // shared finish: worn edges, drawn dark joints, soft shadow, light from above
     float eg = convex * wear * ss(-.30, .25, grit + .4 * blot + .12);

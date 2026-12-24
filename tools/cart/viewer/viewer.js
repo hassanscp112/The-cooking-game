@@ -314,7 +314,7 @@ if (innerWidth < 900) $('panel').open = false;
 
 // -------------------------------------------------------------- load
 // the light cart as the game uses it: with the straw roof, with the dark wood roof, and as it was before
-const FILES = { straw: ['straw.glb', 6e6], wood: ['wood.glb', 6e6], full: ['cart.glb', 11e6], old: ['old.glb', 6e6] };
+const FILES = { straw: ['straw.glb', 6e6] };
 const models = {};
 let shown = '';
 function dressUp(g, kind) {

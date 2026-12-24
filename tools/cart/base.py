@@ -80,7 +80,7 @@ def wheel(name, R, spokes, detail=True):
     # axle end, washer and linch pin
     e = L * 1.04
     p.lathe([(k * .50, e - .003), (k * .50, e + .006), (k * .34, e + .008), (.0215, e + .008), (.0215, e + .040), (.017, e + .045), (0, e + .045)], 10, (0, 0, 0), Y, 'iron', False)
-    p.board((0, e + .024, -.036), (0, e + .024, .040), .010, .010, X, 'iron', .002)
+    p.board((0, e + .024, .012), (0, e + .024, .040), .010, .010, X, 'iron', .002)      # sticks out on one side only: through the axle it draws a cross
     p.ring((0, e + .024, .046), X, .009, .0028, 8, 4)
     return p
 
@@ -401,9 +401,9 @@ def roof(detail=True):
     rx, ry = C['roof_x'], C['roof_y']
     f = new('Roof_Frame', (0, 0, pt))
     bz = pt + .055
-    for s in (-1, 1):                    # plates run long, with cut noses
-        f.board((-px - .15, s * py, bz), (px + .15, s * py, bz), .095, .11, Z, 'dark', .012, 6, .0012, tone=.5)
-        f.board((s * px, -py - .13, bz + .012), (s * px, py + .13, bz + .012), .088, .105, Z, 'dark', .012, 4, .001, tone=.55)
+    for s in (-1, 1):                    # plates end flush at the corners: running on past each other they would draw a cross over every post
+        f.board((-px - .036, s * py, bz), (px + .036, s * py, bz), .095, .11, Z, 'dark', .012, 6, .0012, tone=.5)
+        f.board((s * px, -py - .040, bz + .012), (s * px, py + .040, bz + .012), .088, .105, Z, 'dark', .012, 4, .001, tone=.55)
         f.board((s * C['ridge_x'], -py, bz + .02), (s * C['ridge_x'], py, bz + .02), .075, .085, Z, 'dark', .010, 2, .001)
         # king post and knees
         x = s * C['ridge_x']
@@ -414,14 +414,20 @@ def roof(detail=True):
     f.board((-C['ridge_x'], 0, C['ridge_z'] - .062), (C['ridge_x'], 0, C['ridge_z'] - .062), .060, .085, Z, 'dark', .010, 4, .001)
     # bent rafters fan out under the cloth
     def rafter(face, a, w=.042, t=.046, t0=.0):
-        ts = np.linspace(t0, .985, 7)
-        path = [roof_pt(face, a, q, -.034) for q in ts]
+        # above the plate and below it they stand beside each other, never in one line across it: that would be a row of crosses
+        at = py / ry if face in (0, 2) else (px - C['ridge_x']) / (rx - C['ridge_x'])
+        half = .2 if face in (0, 2) else 1 / 3
         nn = roof_pt(face, a, .5, 1) - roof_pt(face, a, .5, 0)
-        f.sweep(path, rect(w, t, .007), nn, 'oak', cap=.004, tone=RNG.uniform(.35, .6))
+        tone = RNG.uniform(.35, .6)
+        f.sweep([roof_pt(face, a, q, -.034) for q in np.linspace(t0, at + .008, 5)], rect(w, t, .007), nn, 'oak', cap=.004, tone=tone)
+        for b in ([a - half, a + half] if a == last else [a - half]):
+            f.sweep([roof_pt(face, b, q, -.034) for q in np.linspace(at - .008, .985, 3)], rect(w, t, .007), nn, 'oak', cap=.004, tone=1 - tone)
     for face in (0, 2):
+        last = -1 + 2 * 4 / 5
         for i in range(1, 5):
             rafter(face, -1 + 2 * i / 5)
     for face in (1, 3):
+        last = -1 + 2 * 2 / 3
         for i in range(1, 3):
             rafter(face, -1 + 2 * i / 3)
     for face, a in ((0, 1), (0, -1), (2, 1), (2, -1)):
