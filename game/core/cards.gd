@@ -52,8 +52,8 @@ static var all := {
 		grips = [{rim = 0.303, y = 0.335, near = 2.2}]},
 	bucket = {model = "Bucket", file = "res://liquid/art/bucket.glb", mass = 1.5, sound = "wood", solid = [{wall = [[0.086, 0.034], [0.103, 0.130], [0.114, 0.224]], thick = 0.013, floor = 0.030}],
 		holds = [[0.084, 0.031], [0.103, 0.130], [0.114, 0.224]], grips = [{bar = Vector3(0.036, 0.356, 0), to = Vector3(-0.036, 0.356, 0), r = 0.009, back = Vector3(0, 1, 0), diag = 0.0}]},
-	knife = {model = "Kitchen_Knife", mass = 0.3, sound = "iron", solid = [{box = Vector3(0, 0.004, -0.175), half = Vector3(0.004, 0.036, 0.118)}, {bar = Vector3(0, -0.005, -0.045), to = Vector3(0, -0.001, 0.075), r = 0.013}],
-		grips = [{bar = Vector3(0, -0.002, 0.064), to = Vector3(0, -0.005, -0.012), r = 0.013, back = Vector3(1, 0.05, 0), diag = 48.0}], carry = Vector3(-9, 0, 0)},
+	knife = {model = "Kitchen_Knife", mass = 0.3, sound = "iron", solid = [{box = Vector3(0, -0.004, -0.175), half = Vector3(0.004, 0.036, 0.118)}, {bar = Vector3(0, 0.005, -0.045), to = Vector3(0, 0.001, 0.075), r = 0.013}],      # its edge is down, -Y
+		grips = [{bar = Vector3(0, 0.002, 0.064), to = Vector3(0, 0.005, -0.012), r = 0.013, back = Vector3(1, 0.05, 0), diag = 48.0}], carry = Vector3(-9, 0, 0)},
 	board = {model = "Cutting_Board", mass = 1.4, sound = "wood", solid = [{box = Vector3(0, 0.0175, 0), half = Vector3(0.155, 0.017, 0.230)}, {box = Vector3(0, 0.0175, 0.282), half = Vector3(0.034, 0.017, 0.054)}],
 		grips = [{bar = Vector3(0, 0.0175, 0.310), to = Vector3(0, 0.0175, 0.275), r = 0.026, back = Vector3(0, 1, 0), diag = 80.0}, {edge = Vector2(0.155, 0.230), y = 0.034}], tray = Vector3(0.155, 0.034, 0.230), two = true},
 	pan = {model = "Skillet", mass = 1.5, sound = "iron", solid = [{wall = [[0.092, 0.008], [0.106, 0.018], [0.115, 0.041]], thick = 0.010, floor = 0.008}, {bar = Vector3(0, 0.024, 0.13), to = Vector3(0, 0.022, 0.330), r = 0.0125}, {bar = Vector3(0, 0.021, 0.335), to = Vector3(0, 0.012, 0.392), r = 0.010}],

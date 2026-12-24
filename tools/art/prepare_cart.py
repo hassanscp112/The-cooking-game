@@ -108,6 +108,64 @@ def keep(name, p):
     info[name] = dict(lo=v.min(0).round(4).tolist(), hi=v.max(0).round(4).tolist(), tris=len(p[3]))
 
 
+def sharpen(p, wide=.010):
+    """the model's blade is a flat bar, as thick at its edge as at its back. This grinds it: a bright strip that runs out to nothing"""
+    v, n, u, f = p
+    flat = (np.abs(v[:, 0]) < .0035) & (v[:, 2] < -.0610) & ((np.abs(v[:, 1]) > .012) | (v[:, 2] < -.20))
+    old = flat[f].all(1)
+    side = {}
+    for s in (-1, 1):                                                 # how the picture lies on each side, and the light strip along the old back
+        on = np.unique(f[old & (n[f][:, :, 0].mean(1) * s > .9) & (np.ptp(u[f][:, :, 0], axis=1) > .001)])
+        side[s] = np.linalg.lstsq(np.c_[v[on][:, 1:], np.ones(len(on))], u[on], rcond=None)[0]
+    back = np.unique(f[old & (n[f][:, :, 1].mean(1) > .9)])
+    light = np.linalg.lstsq(np.c_[v[back][:, 2], np.ones(len(back))], u[back], rcond=None)[0]
+    half = np.abs(v[flat][:, 0]).max()
+    low = np.array([(-.0405, -.0628), (-.0408, -.140), (-.0402, -.200), (-.0345, -.236), (-.0215, -.2625), (.0010, -.2850), (.0210, -.2968)])    # the edge, from the heel to the tip
+    top = np.array([(.0275, -.0614), (.0315, -.160), (.0342, -.2262), (.0290, -.262)])
+    way = np.gradient(low, axis=0)
+    way /= np.linalg.norm(way, axis=1)[:, None]
+    into = low + np.stack([-way[:, 1], way[:, 0]], 1) * wide          # where the grinding begins
+    into[0] = low[0] + (wide, 0)
+    into[-1] = low[-1]
+    V, N, U, F = [v], [n], [u], [f[~old]]
+    count = [len(v)]
+
+    def face(pts, uv, towards):
+        pts = np.array(pts, float)
+        nn = np.cross(pts[1] - pts[0], pts[2] - pts[0])
+        if np.linalg.norm(nn) < 1e-9:
+            return
+        nn /= np.linalg.norm(nn)
+        k = [0, 1, 2]
+        if np.dot(nn, towards) < 0:
+            nn, k = -nn, [0, 2, 1]
+        V.append(pts), N.append(np.tile(nn, (3, 1))), U.append(np.array(uv)), F.append(np.array([k]) + count[0])
+        count[0] += 3
+
+    def shine(z):
+        return np.array([z, 1.]) @ light
+
+    for s in (-1, 1):
+        ring = list(into) + list(top[::-1])
+        mid = np.array([-.002, -.150])
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            face([(s * half, *mid), (s * half, *a), (s * half, *b)], [np.array([*q, 1.]) @ side[s] for q in (mid, a, b)], (s, 0, 0))
+        for i in range(len(low) - 1):
+            a, b, c, d = low[i], low[i + 1], into[i + 1], into[i]
+            face([(0, *a), (0, *b), (s * half, *c)], [shine(q[1]) for q in (a, b, c)], (s, -.2, 0))
+            face([(0, *a), (s * half, *c), (s * half, *d)], [shine(q[1]) for q in (a, c, d)], (s, -.2, 0))
+    rim = [(q, half) for q in top] + [(low[-1], half)]
+    for (a, _), (b, _) in zip(rim, rim[1:]):                          # its back
+        face([(-half, *a), (half, *a), (half, *b)], [shine(q[1]) for q in (a, a, b)], (0, 1, -.1))
+        face([(-half, *a), (half, *b), (-half, *b)], [shine(q[1]) for q in (a, b, b)], (0, 1, -.1))
+    a, b, c = top[0], into[0], low[0]                                 # and its heel
+    for q in ([(-half, *a), (half, *a), (half, *b)], [(-half, *a), (half, *b), (-half, *b)], [(-half, *b), (half, *b), (0, *c)]):
+        face(q, [shine(z[2]) for z in q], (0, 0, 1))
+    V, N, U, F = map(np.concatenate, (V, N, U, F))
+    used, back = np.unique(F, return_inverse=True)
+    return V[used], N[used], U[used], back.reshape(-1, 3)
+
+
 for n in ('Soup_Bowl_1', 'Copper_Pot', 'Copper_Pot_Lid', 'Clay_Jug', 'Mortar', 'Bread_Basket', 'Bread_Loaf_1', 'Bread_Loaf_2', 'Bread_Loaf_3'):
     p = kit.part(n)[0]
     if n.startswith('Bread_Loaf'):
@@ -145,10 +203,10 @@ u = np.linalg.svd(hd - c)[2][0]
 u = u if np.dot(u, hd[hd[:, 0] < -.2].mean(0) - c) > 0 else -u        # from the blade towards the end of the handle
 side = np.cross((0, 1, 0), u)
 blade = v[v[:, 0] > -.03]
-edge = -side if np.dot(blade.mean(0) - c, side) > 0 else side         # the curved side of the blade is the sharp one
+edge = side if np.dot(blade.mean(0) - c, side) > 0 else -side         # sharp is the side that curves up to the tip and stands out below the handle
 q = move(p, basis_to(u, -edge), )
 q = move(q, t=-np.array([np.median(q[0][:, 0]), (basis_to(u, -edge) @ c)[1], (basis_to(u, -edge) @ c)[2]]))
-keep('Kitchen_Knife', q)
+keep('Kitchen_Knife', sharpen(q))
 g.save(os.path.join(OUT, 'kit.glb'))
 for k, v in info.items():
     print(k, v)
