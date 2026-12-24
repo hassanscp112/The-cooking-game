@@ -8,7 +8,6 @@ signal go(where: String)
 signal leave
 signal check
 signal other_picture
-signal redraw_mode
 signal tidy
 
 const INK := Color("2a1712")
@@ -228,18 +227,11 @@ func _make_pause() -> void:
 	v.add_child(_button("Speed check, 20 seconds", func() -> void:
 		show_pause(false)
 		check.emit()))
-	var m := _button("", func() -> void: redraw_mode.emit())
-	m.name = "Mode"
-	v.add_child(m)
 	var q := _button("", func() -> void: other_picture.emit())
 	q.name = "Picture"
 	v.add_child(q)
 	v.add_child(_button("Leave", func() -> void: leave.emit()))
 	pause.visible = false
-
-
-func mode_text(t: String) -> void:
-	(pause.find_child("Mode", true, false) as Button).text = t
 
 
 func picture_text(t: String) -> void:

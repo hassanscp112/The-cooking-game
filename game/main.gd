@@ -41,7 +41,6 @@ func _ready() -> void:
 	hud.go.connect(go)
 	hud.leave.connect(leave)
 	hud.check.connect(speed_check)
-	hud.redraw_mode.connect(_other_mode)
 	hud.other_picture.connect(func() -> void:
 		view.choose((view.look + 1) % PixelView.LOOKS.size())
 		hud.picture_text(view.title()))
@@ -52,7 +51,6 @@ func _ready() -> void:
 	Net.lost.connect(_lost)
 	Net.found_changed.connect(func() -> void: hud.kitchens(Net.found))
 	kitchen.cooks_changed.connect(_company)
-	hud.mode_text("Drawing: %s" % _mode_name())
 	hud.picture_text(view.title())
 	to_front()
 	pace.kitchen = kitchen
@@ -251,20 +249,6 @@ func _hints() -> void:
 
 
 # ------------------------------------------------------------ measuring
-
-func _mode_name() -> String:
-	return "simple" if RenderingServer.get_current_rendering_method() == "gl_compatibility" else "new"
-
-
-## the other way of drawing starts with the next launch
-func _other_mode() -> void:
-	var now := RenderingServer.get_current_rendering_method()
-	var next := "mobile" if now == "gl_compatibility" else "gl_compatibility"
-	var f := FileAccess.open("user://drawing.cfg", FileAccess.WRITE)
-	f.store_string("config_version=5\n\n[rendering]\n\nrenderer/rendering_method=\"%s\"\nrenderer/rendering_method.mobile=\"%s\"\n" % [next, next])
-	f.close()
-	hud.mode_text("Close the game and open it again")
-
 
 func speed_check() -> void:
 	if _check:

@@ -91,8 +91,6 @@ func _do(c: String) -> void:
 			main.view.choose(int(w[1]), false)
 		"check":
 			main.speed_check()
-		"othermode":
-			main._other_mode()
 		"mode":
 			print("MODE ", RenderingServer.get_current_rendering_method())
 		"print":

@@ -6,7 +6,6 @@ config/name="The Cooking Game"
 config/version="0.4"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
-config/project_settings_override="user://drawing.cfg"
 run/max_fps=0
 run/max_fps.mobile=60
 run/flush_stdout_on_print=true
