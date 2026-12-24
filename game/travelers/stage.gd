@@ -49,7 +49,7 @@ func _ready() -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	_fear = move_toward(_fear, _want, dt * (1.6 if _want > _fear else 0.5))
-	var weak := 1.0 - 0.62 * _fear * (0.86 + 0.14 * sin(_t * 23.0) * sin(_t * 7.3 + 1.0))
+	var weak := 1.0 - 0.5 * _fear * (0.86 + 0.14 * sin(_t * 23.0) * sin(_t * 7.3 + 1.0))
 	for l in _lamps:
 		l[0].light_energy = l[1] * weak
 	Paint.mat(Cards.KIT_PAINT, 1.6).set_shader_parameter("glow", 1.6 * weak)

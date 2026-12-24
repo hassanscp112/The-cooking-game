@@ -22,3 +22,4 @@ Real CC0 photo scans, made small and graded by `scans.py`.
 | rust | iron_rust-smooth | even brown rust; graded darker also works as old copper | rust_coarse_01 | Rust Coarse 01 | Dimitrios Savva, Rico Cilliers | photo scan | https://polyhaven.com/a/rust_coarse_01 | CC0 1.0 |
 | moss | moss_ground | real moss with bits of wood | Moss001 | Moss 001 | ambientCG (Lennart Demes) | photogrammetry | https://ambientcg.com/a/Moss001 | CC0 1.0 |
 | flour | food_flour-close | flour from very near, also works as dry dough | macro_flour | Macro Flour | Jenelle van Heerden, Dario Barresi | photo scan | https://polyhaven.com/a/macro_flour | CC0 1.0 |
+| carrot | food_carrot-cut | cut carrot with mask (no AO map exists) | FoodCrossSectionSet001 | Food Cross Section Set 001 | ambientCG (Lennart Demes) | from a single photo | https://ambientcg.com/a/FoodCrossSectionSet001 | CC0 1.0 |

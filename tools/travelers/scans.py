@@ -31,6 +31,10 @@ USE = dict(
 )
 
 
+# one thing cut out of a sheet: our name: (folder, size, left, top, side) in parts of the sheet
+CUT = dict(carrot=('food_carrot-cut', 128, .012, .016, .30))
+
+
 def tile(folder, size, colour, even, relief, contrast, turned):
     im = Image.open(os.path.join(folder, 'colour.jpg')).convert('RGB').resize((size, size), Image.LANCZOS)
     a = np.asarray(im, float) / 255.
@@ -63,5 +67,10 @@ if __name__ == '__main__':
     for k, v in USE.items():
         tile(os.path.join(src, v[0]), *v[1:]).save(os.path.join(OUT, k + '.png'))
         out.append(f'| {k} ' + rows[v[0]])
+    for k, (folder, size, x, y, w) in CUT.items():
+        im = Image.open(os.path.join(src, folder, 'colour.jpg')).convert('RGB')
+        W = im.size[0]
+        im.crop((int(x * W), int(y * W), int((x + w) * W), int((y + w) * W))).resize((size, size), Image.LANCZOS).save(os.path.join(OUT, k + '.png'))
+        out.append(f'| {k} ' + rows[folder])
     open(os.path.join(OUT, 'SOURCES.md'), 'w').write('\n'.join(out) + '\n')
     print(len(USE), 'tiles')

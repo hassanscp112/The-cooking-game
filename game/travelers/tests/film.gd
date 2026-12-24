@@ -37,6 +37,8 @@ func _ready() -> void:
 			"arrive":
 				who.arrive()
 				await who.arrived
+			"seed":
+				seed(int(w[1]))
 			"stand":
 				who.stand()
 			"wait":
@@ -61,5 +63,9 @@ func _process(_dt: float) -> void:
 	if n % every == 0:
 		RenderingServer.render_loop_enabled = true
 		RenderingServer.force_draw(false)
-		get_viewport().get_texture().get_image().save_png("%s/f%04d.png" % [out, n / every])
+		var im := get_viewport().get_texture().get_image()
+		if every == 1:
+			im.save_jpg("%s/f%04d.jpg" % [out, n], 0.96)
+		else:
+			im.save_png("%s/f%04d.png" % [out, n / every])
 		RenderingServer.render_loop_enabled = false
