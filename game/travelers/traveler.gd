@@ -13,6 +13,8 @@ signal gone
 const COUNTER := 1.0                       # height of the table
 const RIM := 0.0735                        # height of a bowl
 const ROUND := 0.084
+const LIVELY := 1.75                       # how much faster than a figure's own pace they all walk,
+const TEMPO := 1.5                         # and how much quicker they do everything else than it is written below. Hassan: "fast and funky"
 
 var kind := ""                             # which figure, see figure.gd
 var belly := 0.0
@@ -55,7 +57,8 @@ func dress(figure: Skeleton3D, kind_: String) -> void:
 	stoop = Figure.of(kind, "stoop")
 	arms_out = Figure.of(kind, "arms")
 	setup(figure)
-	pace = float(Figure.of(kind, "pace")) * sqrt(legs)
+	pace = float(Figure.of(kind, "pace")) * sqrt(legs) * LIVELY
+	hurry = 1.5
 	puppet.clothes.fit(Figure.of(kind, "back"), Figure.of(kind, "skirt"), Figure.of(kind, "thigh"))
 	var h := BoneAttachment3D.new()
 	figure.add_child(h)
@@ -73,6 +76,8 @@ func dress(figure: Skeleton3D, kind_: String) -> void:
 		_lips = face.position - Vector3(0, 0.49 * float(Figure.of(kind, "face_wide")), 0)
 	face.lights.connect(func(c: Color, much: float) -> void: Figure.shine(figure, c, much))
 	before_hands = _move_bowl
+	for w: Way in [hands[0], hands[1], _bowl_way]:
+		w.quick = TEMPO
 	_pitch_of_it = clampf(1.0 + (0.80 - puppet.tall_leg) * 0.7, 0.85, 1.2)
 	stepped.connect(func(s: int, hard: float) -> void: _hear("boot", puppet.foot[s].origin, 1.1 * hard))
 	sat.connect(_heard_sitting)
@@ -187,7 +192,7 @@ func new_run() -> int:
 
 ## waits, and says whether this is still what it should be doing
 func rest(secs: float, run: int) -> bool:
-	await get_tree().create_timer(secs, true, false, false).timeout
+	await get_tree().create_timer(secs / TEMPO, true, false, false).timeout
 	return is_inside_tree() and run == _run
 
 

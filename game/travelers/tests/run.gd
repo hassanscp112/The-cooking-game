@@ -89,17 +89,23 @@ func guest() -> Traveler:
 # ------------------------------------------------------------
 
 func _a_whole_visit() -> void:
+	var began := Engine.get_process_frames()
+	var took := [""]
+	var clock := func(what: String) -> void: took[0] += "%s %.0f s  " % [what, (Engine.get_process_frames() - began) / 60.0]
 	var n := g.call_one()
 	var t: Traveler = g.who[n]
 	check("walks in and sits down", await until(func() -> bool: return t.state == "waiting", 60.0), t.state)
+	clock.call("sits after")
 	check("sits on its seat", t.spot.distance_to(t.seat_spot.at) < 0.06, t.spot)
 	check("dark hood while it waits", t.face.shown == "")
 	var b := bowl()
 	fill(b)
 	put(b, Vector3(0.3, 1.003, 0.47))
 	check("comes for the bowl", await until(func() -> bool: return t._holding, 20.0), t.state)
+	clock.call("has the bowl")
 	check("the bowl belongs to nobody at the table", b.boss == Guests.NOBODY)
 	check("shows a face", await until(func() -> bool: return t.face.shown != "", 8.0))
+	clock.call("shows a face")
 	check("likes it", t.face.shown == "delighted", t.face.shown)
 	var far := 0.0
 	for i in 120:
@@ -108,13 +114,17 @@ func _a_whole_visit() -> void:
 	check("the bowl stays in its hands", far < 0.20, far)
 	check("takes it to its seat", await until(func() -> bool: return t.state == "eating" and t.sitting >= 1.0, 25.0), t.state)
 	check("eats up and brings the bowl back", await until(func() -> bool: return t.state == "returning", 25.0), t.state)
+	clock.call("has eaten")
 	check("the bowl is empty", soup.dish[b.id].amount < 0.05, soup.dish[b.id])
 	check("puts it on the counter", await until(func() -> bool: return not t._holding, 25.0), t.state)
 	await wait(0.3)
 	check("the bowl is ours again", b.boss == 1 and not b.freeze, [b.boss, b.freeze])
 	await wait(0.5)
 	check("and stands there", b.global_position.y > 0.95 and b.global_position.z > 0.3, b.global_position)
+	clock.call("bowl back")
 	check("goes away", await until(func() -> bool: return g.who.is_empty(), 60.0), t.state if is_instance_valid(t) else "")
+	clock.call("gone")
+	print("   ", took[0])
 
 
 ## a pack goes along with the back, a helmet is lifted for drinking and comes down again, a face of its own is used

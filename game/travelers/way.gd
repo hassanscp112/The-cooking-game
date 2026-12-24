@@ -9,15 +9,16 @@ var _high := Vector3.ZERO
 var _t := 1.0
 var _secs := 1.0
 var _wait := 0.0
+var quick := 1.0            # everything takes so much less time
 
 
 func go(to: Callable, secs := 0.6, high := Vector3.ZERO, wait := 0.0) -> void:
 	_from = now
 	goal = to
 	_high = high
-	_secs = maxf(secs, 0.001)
+	_secs = maxf(secs / quick, 0.001)
 	_t = 0.0
-	_wait = wait
+	_wait = wait / quick
 
 
 func jump(to: Callable) -> void:
