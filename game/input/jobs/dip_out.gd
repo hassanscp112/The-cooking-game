@@ -18,13 +18,18 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if _busy and held and (v == _pot or it == held) and is_instance_valid(_pot):
 		return held
 	_busy = false
-	if held == null or l == null or v == null or v == held or held.kind == "ladle" or not Hollow.of(held) or l.pours(held) or not held.cargo.is_empty() or not l.wet(v) or not l.tops.has(v.id):
+	if held == null or l == null or v == null or v == held or held.kind == "ladle" or not Hollow.of(held) or not _as_good_as_empty(l, held) or not l.wet(v) or not l.tops.has(v.id):
 		return null
 	_least = _lean(held, v, l.tops[v.id].high)
 	if _least < 0.0:
 		return null
 	_pot = v
 	return v
+
+
+## a last drop in it doesn't matter
+func _as_good_as_empty(l: Liquids, it: Item) -> bool:
+	return it.cargo.is_empty() and l.brews.has(it.id) and l.brews[it.id].amount() < Hollow.of(it).room * 0.06 and l.brews[it.id].pieces() == 0 and l.bits.of_things(it.id).is_empty()
 
 
 ## How far it has to lean to get its lip under the soup, radians. -1: it is too big for this pot, or there is too little in it

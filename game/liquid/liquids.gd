@@ -17,7 +17,7 @@ const POOL := -3                 # where water comes from: the stream behind the
 const HAND := -4                 # where a real piece of food comes from: somebody threw it in
 const GONE := -2                 # eaten, or washed away
 const COLD := 11.0
-const HURRY := 3.0               # so many times faster it runs out where somebody only wants to be rid of it
+const HURRY := 3.4               # so many times faster it runs out where somebody only wants to be rid of it
 const REFILL := 700.0            # millilitres a second that come into a jug nobody uses
 const WET := 30.0                # less than this in a vessel is not worth swimming in
 
@@ -710,7 +710,7 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 				else:
 					drops.spill(Vector3(v.global_position.x + a.x, u.y, v.global_position.z + a.z), b.colour(), gone)
 		elif more > 0.3:
-			rate = minf(more * lerpf(4.2, 2.4, clampf(b.thick(), 0.0, 1.0)) * haste + 5.0, most * haste)
+			rate = minf(more * lerpf(4.2, 2.4, clampf(b.thick(), 0.0, 1.0)) * haste + 5.0 * haste * haste, most * haste)
 	elif _rate.has(v.id):
 		_rate[v.id][1] -= dt
 		rate = _rate[v.id][0]

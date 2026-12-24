@@ -475,7 +475,7 @@ func _dipping_out() -> void:
 	var big := thing("cauldron")
 	var pot := thing("pot")
 	for way: Array in [["bowl", pot], ["bucket", big], ["jug", big], ["pot", big]]:
-		var v := thing(way[0])
+		var v := thing(way[0], 1 if way[0] == "bowl" else 0)      # the first one is full of nuts
 		var from: Item = way[1]
 		await stand(0.0)
 		if v is Bucket:
