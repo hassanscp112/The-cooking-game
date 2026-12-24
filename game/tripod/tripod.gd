@@ -87,8 +87,7 @@ func _solid() -> void:
 		var up := (Vector3(0, CROSS, 0) + Vector3(cos(a), 0, sin(a)) * PASS - foot).normalized()
 		ShapeMath.add_bodies([{bar = foot, to = foot + up * 2.4, r = 0.050}], b)
 	add_child(b)
-	kitchen.blocks.append(Vector3(position.x, position.z, 0.86))                 # the ring of stones, and the feet
-	for i in 3:
+	for i in 3:                                              # the place keeps people out of the fire, this only off the feet
 		var a := deg_to_rad(TURN + 120.0 * i)
 		kitchen.blocks.append(Vector3(position.x + sin(a) * FOOT, position.z - cos(a) * FOOT, 0.27))
 
@@ -97,8 +96,8 @@ func _solid() -> void:
 func heat_under(v: Item) -> float:
 	var p := v.global_position - position
 	if v == pot:
-		return 1.0
-	return smoothstep(1.3, 0.7, p.y) if Vector2(p.x, p.z).length() < 0.45 else 0.0
+		return Clearing.fire_power()
+	return Clearing.fire_power() * smoothstep(1.3, 0.7, p.y) if Vector2(p.x, p.z).length() < 0.45 else 0.0
 
 
 func tidy() -> void:

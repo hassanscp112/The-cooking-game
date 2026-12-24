@@ -115,7 +115,7 @@ func rest_place(n: int, ready := 0.0) -> Transform3D:
 
 
 func _settle(dt: float) -> void:
-	var stand := Vector3(place.x, TALL, place.y)
+	var stand := Vector3(place.x, TALL + Clearing.high(place), place.y)
 	var want := Vector3.ZERO
 	if lean_to != Vector3.INF:
 		var d := Vector3(lean_to.x - stand.x, 0, lean_to.z - stand.z)

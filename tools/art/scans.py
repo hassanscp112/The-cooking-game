@@ -9,6 +9,7 @@ from PIL import Image
 L = np.array([-.45, .55, .7]) / np.linalg.norm([-.45, .55, .7])
 # file: (scan, saturation, brightness, tint, crop as left top right bottom in 0..1)
 TILES = {
+    'mud': ('ground_mud-dark', .8, .62, (1.04, .96, .88), None),
     'earth': ('ground_mud-trodden', .8, .72, (1.06, .95, .82), None),
     'leaves': ('ground_forest-floor-needles', .85, .62, (1.06, .95, .80), None),
     'moss': ('ground_moss-and-roots', .7, .50, (.92, 1., .75), None),
