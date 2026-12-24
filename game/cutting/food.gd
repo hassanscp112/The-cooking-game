@@ -81,6 +81,8 @@ func _physics_process(dt: float) -> void:
 		settle()
 		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	super._physics_process(dt)
+	if inside and inside.piled:                              # the others know where it sits: it needs no messages
+		quiet = 1.0
 
 
 ## a fine line all around it, where the blade will go through. `dir`: the blade's side, in the whole vegetable

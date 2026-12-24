@@ -44,6 +44,7 @@ var _wait := 0.0
 var _made := 0                   # how many cuts there were when this chop began
 var _dull := Vector3.INF         # a chop here cut nothing: no use trying again on the spot
 var _last := 0.0
+var _dice := false               # it began on a slice: then slices are what is cut
 var _way := 0.0                  # which way the player goes along the food: 1 or -1, 0 before the first movement
 var _under: Array[Food] = []     # what this chop goes through
 var _aside: Array[Food] = []     # what only lies in the way of the blade
@@ -72,6 +73,10 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var food := hit.collider as Food
 	if food == null:                                        # just beside it counts too: nobody loses the knife over a near miss
 		food = beside(hit.position, NEAR)
+		if food and _cuts().heap.bit(food):                  # but beside loose pieces the knife sweeps them up
+			return null
+	if food and _cuts().heap.slice(food):                    # sweep.gd decides about these: a swipe or a chop
+		return null
 	if food == null or food.holders or food.inside or f.cook.kitchen.vessel_at(food.global_position, food):
 		return null
 	_aim = hit.position
@@ -179,6 +184,8 @@ func _prey() -> Array[Food]:
 		for food: Food in _cuts()._under(a - _blade * long * 0.62, a + _blade * long * 0.38):
 			if food in out or food in _aside or food.holders or food.inside or food.volume() < Food.LEAST:
 				continue
+			if not _dice and food != _food and _cuts().heap.slice(food):      # going back a little must not make crumbs of the slices
+				continue
 			if food.root != _root and food.volume() > SMALL and food.beside(_at) > 0.004:
 				_aside.append(food)
 				continue
@@ -246,6 +253,7 @@ func begin(on: Item, at: Vector3) -> void:
 	_aim = at
 	_pressed = true
 	_way = 0.0
+	_dice = _cuts().heap.slice(on as Food)
 	if _state == OVER:
 		_choose(on as Food)
 		if not _owes:

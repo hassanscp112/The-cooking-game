@@ -32,6 +32,7 @@ class Slit:
 	var quiet := 0.0
 
 var kitchen: Kitchen
+var heap: Heap                            # many pieces carried at once
 var last := 0                             # when a cut of mine went through, milliseconds
 var made := 0                             # and how many
 var slits := {}                           # number of the food -> Slit, only for my own knives
@@ -63,6 +64,13 @@ func edge_of(knife: Item) -> Array:
 				tip = low[k]
 		_edges[knife.kind] = [Vector3(0, heel.y, heel.z), Vector3(0, tip.y, tip.z)]
 	return _edges[knife.kind]
+
+
+func _ready() -> void:
+	heap = Heap.new()
+	heap.name = "Heap"
+	heap.kitchen = kitchen
+	add_child(heap)
 
 
 func _process(_dt: float) -> void:
