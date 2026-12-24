@@ -279,7 +279,7 @@ func frame(dt: float) -> void:
 	var gone := false
 	for id: int in _shown:
 		if id >= 0:
-			_swim(liquids.kitchen.items[id], _shown[id], dt)
+			_swim(liquids.kitchen.thing(id), _shown[id], dt)
 	for b in all:
 		if b.falls:
 			_fall(b, dt)

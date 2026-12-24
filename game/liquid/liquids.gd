@@ -11,6 +11,7 @@ const START := {pot = [{"broth": 6700.0, "#carrot": 16, "#potato": 18, "#meat": 
 const LOOK := {pot = Vector3(0.23, 0.085, 0.035), cauldron = Vector3(0.055, 0.045, 0.04), bowl = Vector3(0.16, 0.10, 0.06), jug = Vector3(0.12, 0.07, 0.04), ladle = Vector3(0.10, 0.06, 0.03)}
 const MOST := {ladle = 230.0, bowl = 300.0, jug = 330.0, pot = 900.0, cauldron = 1200.0}      # millilitres a second
 const TELL := 0.1
+const JUICE := 260.0             # millilitres of colour in a kilo of food
 const WET := 30.0                # less than this in a vessel is not worth swimming in
 
 var kitchen: Kitchen
@@ -42,7 +43,7 @@ var _calm := {}                  # ladle id -> seconds in which it doesn't run o
 var _loose := {}                 # vessel id -> pieces that are due to go over the lip
 var _drip := {}                  # id -> seconds it still drips
 var _swims := {}                 # item id -> vessel id
-var _given := {}                 # item id -> millilitres it gave away
+var _given := {}                 # item id -> how much of its juice it gave away, 0..1. That is also how well done it is
 var _give := 0.0
 var _ringed := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -58,6 +59,7 @@ func _ready() -> void:
 	add_child(sounds)
 	drops.into = func(p: Vector3) -> Dictionary: return under(p, null)
 	drops.hit = _drop_in
+	kitchen.child_entered_tree.connect(_new_piece)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_look_round()
 	_fill()
@@ -163,6 +165,8 @@ func _take_over(w: Dictionary, fresh: bool) -> void:
 		if brews.has(id):
 			brews[id] = Brew.new(w.brews[id][0], w.brews[id][1])
 	_given = w.given.duplicate()
+	for id: int in _given:
+		_show_done(id)
 	if fresh:
 		_unheard.clear()
 		_out.clear()
@@ -244,7 +248,7 @@ func _hear_move(number: int, from: int, to: int, what: Dictionary, degrees: floa
 	if not brews.has(from) or (to >= 0 and not brews.has(to)) or not _fair(what):
 		return
 	_changed = true
-	var v := kitchen.items[from]
+	var v := kitchen.thing(from)
 	brews[from].add(what, degrees, -1.0)
 	if secs > 0.0:
 		var l := lip_of(v)
@@ -637,7 +641,7 @@ func _dip(l: Item, dt: float) -> void:
 			_calm[l.id] = 0.45
 			var some := b.pieces() * full / maxf(b.amount(), 1.0) * 1.35
 			var n := clampi(int(some + _rng.randf()), 0, 5)
-			_pass(from, l.id, b.take(full).merged(bits.near(kitchen.items[from], p, n, b)), b.heat)
+			_pass(from, l.id, b.take(full).merged(bits.near(kitchen.thing(from), p, n, b)), b.heat)
 
 
 ## without a stream, at once
@@ -645,7 +649,7 @@ func _pass(from: int, to: int, what: Dictionary, degrees: float) -> void:
 	if what.is_empty():
 		return
 	_changed = true
-	_lose_bits(kitchen.items[from], to, what, kitchen.items[from].global_position)
+	_lose_bits(kitchen.thing(from), to, what, kitchen.thing(from).global_position)
 	_arrive(to, what, degrees)
 	_say_move(from, to, what, degrees, 0.0)
 
@@ -711,7 +715,7 @@ func _float(o: Item, v: Item, dt: float) -> void:
 	var half := minf(minf(box.size.x, box.size.y), box.size.z) * 0.5
 	var mid := o.global_transform * box.get_center()
 	var p := top.spot(mid)
-	var y := top.high + top.high_at(p, top.flow) * top.wide - half * 0.30
+	var y := top.high + top.high_at(p, top.flow) * top.wide - half * 0.50
 	var ground := v.global_position.y + Hollow.of(v).bottom + half
 	var aground := y < ground + 0.003
 	o.gravity_scale = 1.0 if aground else 0.0
@@ -749,13 +753,31 @@ func _cook(dt: float) -> void:
 		if o == null or b.heat < 55.0:
 			continue
 		var kind: String = o.kind if Brew.KINDS.has(o.kind) else ("bread" if o.kind.begins_with("loaf") else "food")
-		var most := o.mass * 260.0
-		var had: float = _given.get(id, 0.0)
-		var ml := minf(most - had, most * dt / 75.0 * smoothstep(55.0, 100.0, b.heat))
+		var most := o.mass * JUICE
+		var had: float = _given.get(id, 0.0) * most
+		var secs := 75.0 * clampf(o.thin() / 0.03, 0.3, 1.3) if o is Food else 75.0      # thin slices are done sooner
+		var ml := minf(most - had, most * dt / secs * smoothstep(55.0, 100.0, b.heat))
 		if ml > 0.001:
 			_hear_juice(_swims[id], id, kind, ml)
 			if kitchen.linked() and multiplayer.get_peers():
 				_hear_juice.rpc(_swims[id], id, kind, ml)
+
+
+func _show_done(id: int) -> void:
+	var o := kitchen.thing(id)
+	if o and o.has_method("set_cooked"):
+		o.call("set_cooked", _given[id])
+
+
+## a piece is as well done as what it was cut from
+func _new_piece(n: Node) -> void:
+	if not n is Food or n.root == n.id:
+		return
+	var story: Array = kitchen.get_node("Cuts").pack()
+	if not _given.has(n.id) and story and story[-1][3] == n.id and _given.has(story[-1][0]):
+		_given[n.id] = _given[story[-1][0]]
+	if _given.has(n.id):
+		_show_done(n.id)
 
 
 @rpc("authority", "reliable", "call_remote", 5)
@@ -763,9 +785,11 @@ func _hear_juice(vessel: int, id: int, kind: String, ml: float) -> void:
 	var o := kitchen.thing(id)
 	if not brews.has(vessel) or o == null:
 		return
-	_given[id] = float(_given.get(id, 0.0)) + ml
+	_given[id] = minf(float(_given.get(id, 0.0)) + ml / (o.mass * JUICE), 1.0)
 	brews[vessel].add({kind: ml}, brews[vessel].heat)
-	if o.has_method("set_cooked"):
-		o.call("set_cooked", clampf(_given[id] / (o.mass * 260.0), 0.0, 1.0))
+	_show_done(id)
 	if flows.has(vessel):
-		flows[vessel].drop(tops[vessel].spot(o.global_position), 0.06 + o.wide() / tops[vessel].wide * 0.7, Brew.KINDS[kind].colour, 0.04)
+		# a cloud of its colour around it, as strong as its juice really is
+		var juice: Dictionary = Brew.KINDS[kind]
+		flows[vessel].drop(tops[vessel].spot(o.global_position), 0.06 + o.wide() / tops[vessel].wide * 0.6,
+				brews[vessel].colour().lerp(juice.colour, 0.6), minf(ml * juice.tint * 0.005, 0.04))
