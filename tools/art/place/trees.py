@@ -85,7 +85,7 @@ def tree(seed, fine=2, wide=.52, high=11.5, roots=6, limbs=5, lean=.5, first=3.3
     return s, twigs, creep
 
 
-def roots(s, at, turn, size, wide, creep, high, seed, seen):
+def roots(s, at, turn, size, wide, creep, high, seed, seen, dry):
     """the roots of one tree that stands in the world: they crawl over this very ground, in and out of it, and their tips go under"""
     g = np.random.default_rng(seed)
     for a, k, far, bend in creep:
@@ -95,7 +95,12 @@ def roots(s, at, turn, size, wide, creep, high, seed, seen):
         w = wide * size
         L = far * (.75 + .5 * k) * (w / .52) ** .5 * 1.35
         u = np.linspace(0, 1, n)[:, None]
-        q = np.asarray(at) + out * (w * .75 + L * u) + side * (bend * L * .6 * u ** 1.6 + .13 * L * np.sin(u * 7 + a) * u * (1.2 - u))
+        way = lambda L: np.asarray(at) + out * (w * .75 + L * u) + side * (bend * L * .6 * u ** 1.6 + .13 * L * np.sin(u * 7 + a) * u * (1.2 - u))
+        for _ in range(12):                                                         # none reaches out over the water: it ends in the bank
+            if dry(way(L)).min() > .04:
+                break
+            L *= .86
+        q = way(L)
         r = w * (.24 * k + .13) * (1 - .84 * u[:, 0]) ** .75
         y = high(q) + r * (.30 - 1.35 * u[:, 0] ** 3) + (.62 * k * w * np.exp(-u * 5.5) + .05 * np.sin(u * 9 + a * 3) * u * (1 - u) * 4)[:, 0]
         p = np.stack([q[:, 0], y, q[:, 1]], 1)
