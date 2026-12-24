@@ -258,7 +258,7 @@ func _walk_feet(dt: float) -> void:
 			_sole[s] = _from[s].lerp(to, e)
 			_sole[s].y = 0.0
 			_sole_yaw[s] = lerp_angle(_from_yaw[s], a - Puppet.SIGN[s] * OUT * 0.8, e)
-			_lift[s] = (0.085 * sin(PI * pow(t, 0.8)) + (0.02 + 0.10 * smoothstep(1.2, 2.4, speed)) * sin(PI * t) * sin(PI * t)) * firm
+			_lift[s] = (0.085 * sin(PI * pow(t, 0.8)) + (0.02 + 0.05 * smoothstep(1.2, 2.4, speed)) * sin(PI * t) * sin(PI * t)) * firm
 			var want := lerpf(-0.80, -0.25, smoothstep(0.0, 0.45, t)) if t < 0.45 else lerpf(-0.25, 0.30, smoothstep(0.45, 0.95, t))
 			_pitch[s] = lerpf(_pitch[s], want * firm, 1.0 - exp(-24.0 * dt))
 			_toes[s] = maxf(0.0, -_pitch[s]) * (1.0 - smoothstep(0.0, 0.5, t))
@@ -366,7 +366,7 @@ func frame(dt: float) -> void:
 	var ph := TAU * _phase
 
 	# hips
-	var bob := -(0.024 + 0.020 * smoothstep(0.8, 2.2, speed)) * cos(2.0 * (ph - 0.38)) * firm
+	var bob := -(0.022 + 0.008 * smoothstep(0.8, 2.2, speed)) * cos(2.0 * (ph - 0.38)) * firm
 	var over := 0.0                                              # stands on both feet, or leans over the one that carries
 	if _way:
 		over = 0.030 * sin(ph - 0.38) * firm
@@ -412,7 +412,7 @@ func frame(dt: float) -> void:
 	puppet.back.y += g.y * 0.22                                  # the shoulders come round with the look
 
 	# hands
-	_swing.follow(Vector2(cos(ph + PI), cos(ph)) * (0.42 + 0.30 * smoothstep(1.2, 2.4, speed)) * firm, dt)
+	_swing.follow(Vector2(cos(ph + PI), cos(ph)) * (0.42 + 0.12 * smoothstep(1.2, 2.4, speed)) * firm, dt)
 	var c: Vector2 = _close.follow(close, dt)
 	puppet.close = [clampf(c.x, 0.0, 1.0), clampf(c.y, 0.0, 1.0)]
 	puppet.trunk()                                               # the hands need to know where the shoulders are now
