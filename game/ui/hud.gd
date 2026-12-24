@@ -8,7 +8,6 @@ signal go(where: String)
 signal leave
 signal check
 signal other_picture
-signal redraw_mode
 signal tidy
 
 const INK := Color("2a1712")
@@ -26,6 +25,8 @@ var _toast: Label
 var _speed: Label
 var _buttons := {}
 const STICK := 74.0
+const JUMP := 46.0
+var _jump_t := 0.0
 var _stick := Control.new()
 var _stick_to := Vector2.ZERO
 var _aim := Control.new()
@@ -52,7 +53,11 @@ func _ready() -> void:
 		_stick.draw_arc(c, STICK, 0, TAU, 32, Color(INK, 0.55), 8.0)
 		_stick.draw_arc(c, STICK, 0, TAU, 32, Color(CREAM, 0.45), 3.0)
 		_stick.draw_circle(c + _stick_to * STICK * 0.8, 28, Color(INK, 0.8))
-		_stick.draw_circle(c + _stick_to * STICK * 0.8, 24, Color(CREAM, 0.75)))
+		_stick.draw_circle(c + _stick_to * STICK * 0.8, 24, Color(CREAM, 0.75))
+		var j := jump_at()
+		_stick.draw_circle(j, JUMP, Color(INK, 0.55))
+		_stick.draw_circle(j, JUMP - 5.0, Color(CREAM, 0.75 if _jump_t > 0.0 else 0.32))
+		_stick.draw_colored_polygon(PackedVector2Array([j + Vector2(0, -22), j + Vector2(24, 12), j + Vector2(-24, 12)]), Color(INK, 0.85)))
 	_aim.set_anchors_preset(PRESET_FULL_RECT)
 	_aim.mouse_filter = MOUSE_FILTER_IGNORE
 	_aim.draw.connect(_draw_aim)
@@ -222,18 +227,11 @@ func _make_pause() -> void:
 	v.add_child(_button("Speed check, 20 seconds", func() -> void:
 		show_pause(false)
 		check.emit()))
-	var m := _button("", func() -> void: redraw_mode.emit())
-	m.name = "Mode"
-	v.add_child(m)
 	var q := _button("", func() -> void: other_picture.emit())
 	q.name = "Picture"
 	v.add_child(q)
 	v.add_child(_button("Leave", func() -> void: leave.emit()))
 	pause.visible = false
-
-
-func mode_text(t: String) -> void:
-	(pause.find_child("Mode", true, false) as Button).text = t
 
 
 func picture_text(t: String) -> void:
@@ -304,6 +302,15 @@ func stick_at() -> Vector2:
 	return Vector2(STICK + 52.0, size.y - STICK - 44.0)
 
 
+func jump_at() -> Vector2:
+	return Vector2(size.x - JUMP - 60.0, size.y - JUMP - 60.0)
+
+
+func jumped() -> void:
+	_jump_t = 0.15
+	_stick.queue_redraw()
+
+
 func stick(to: Vector2) -> void:
 	_stick_to = to
 	_stick.queue_redraw()
@@ -325,7 +332,7 @@ func _draw_aim() -> void:
 		_aim.draw_rect(Rect2(p - Vector2(r + 2, r + 2), Vector2(r + 2, r + 2) * 2.0), Color(INK, 0.85))
 		_aim.draw_rect(Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), CREAM)
 	if not touch and not _aim_busy:
-		dot.call(c, 4.0 if _aim_what in ["", "offer", "put"] else 6.0)
+		dot.call(c, 4.0 if _aim_what in ["", "offer", "put", "throw"] else 6.0)
 	if not (_aim_new and _aim_what in ["pour", "stir", "knead"]):
 		return
 	# a mouse with its left button down, or a fingertip, that moves the way you should
@@ -378,6 +385,10 @@ func speed(t: String) -> void:
 
 
 func _process(dt: float) -> void:
+	if _jump_t > 0.0:
+		_jump_t -= dt
+		if _jump_t <= 0.0:
+			_stick.queue_redraw()
 	if _toast_t > 0.0:
 		_toast_t -= dt
 		_toast.modulate.a = clampf(_toast_t * 2.0, 0, 1)

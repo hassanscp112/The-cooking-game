@@ -16,6 +16,24 @@ static func mat(picture: String, glow := 0.0, tint := Color.WHITE) -> ShaderMate
 	return _kept[k]
 
 
+## the light on what you aim at
+static func aimed(skin: MeshInstance3D) -> Material:
+	var on := skin.material_override as ShaderMaterial
+	if on == null or on.shader != preload("res://look/world.gdshader"):
+		return preload("res://look/aimed.tres")
+	var paint: Texture2D = on.get_shader_parameter("paint")
+	var tint = on.get_shader_parameter("tint")
+	var k := "aimed|%s|%s" % [paint.get_rid(), tint]
+	if not _kept.has(k):
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://look/aimed.gdshader")
+		m.set_shader_parameter("paint", paint)
+		if tint != null:
+			m.set_shader_parameter("tint", tint)
+		_kept[k] = m
+	return _kept[k]
+
+
 static func dress(node: Node, m: Material) -> void:
 	if node is MeshInstance3D:
 		node.material_override = m

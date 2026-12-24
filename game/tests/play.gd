@@ -3,7 +3,7 @@ extends Node
 ##   godot res://tests/play.tscn -- OUT_DIR "start; on onion; click; shot a"
 ## Fingers: phone (show the buttons), touch K X Y, slide K X Y S, lift_finger K
 ## Commands: start, title, wait S, on NAME [S] [x y z] (look at a thing), to X Y Z [S] (look at a place), down, up, click,
-##           drag X Y S (movement while a job runs), circle TURNS S, yaw A, pitch A, walk X Y S, go X Z (stand there),
+##           drag X Y S (movement while a job runs), circle TURNS S, yaw A, pitch A, walk X Y S, sprint 0/1, hop, friend [S], where WORD, go X Z (stand there),
 ##           shot NAME, cam X Y Z TX TY TZ FOV, mycam, say
 
 var main: Main
@@ -92,8 +92,6 @@ func _do(c: String) -> void:
 			main.view.choose(int(w[1]), false)
 		"check":
 			main.speed_check()
-		"othermode":
-			main._other_mode()
 		"mode":
 			print("MODE ", RenderingServer.get_current_rendering_method())
 		"print":
@@ -179,6 +177,18 @@ func _do(c: String) -> void:
 			main.kitchen.my_cook().pitch = float(w[1])
 		"turn":                                             # turn RADIANS: the head, a little
 			main.kitchen.my_cook().yaw += float(w[1])
+		"friend":                                           # friend [S]: look at the other cook
+			var o: Cook = main.kitchen.cooks.values().filter(func(x: Cook) -> bool: return not x.local)[0]
+			await _look(func() -> Vector3: return o.head + Vector3.DOWN * 0.3, float(w[1]) if w.size() > 1 else 0.3)
+		"where":                                            # where WORD: who is where, with what
+			var t := "WHERE %s" % w[1]
+			for o: Cook in main.kitchen.cooks.values():
+				t += " | %s %.2f %.2f air %.2f %s" % ["me" if o.local else "friend", o.place.x, o.place.y, o.air, o.hands[0].held.kind if o.hands[0].held else "-"]
+			print(t, " job ", f.job)
+		"sprint":
+			f.sprint = w[1] == "1"
+		"hop":
+			f.hop = true
 		"walk":
 			f.walk = Vector2(float(w[1]), float(w[2]))
 			await get_tree().create_timer(float(w[3])).timeout

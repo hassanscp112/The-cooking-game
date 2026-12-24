@@ -406,30 +406,6 @@ def lathe(part, prof, around, col, u=1.25, v0=0., flip=False, soft=True, wob=0.)
     return P
 
 
-def boot(at, a):
-    """a stubby worn boot, toes out: the pot's three feet"""
-    p = Part()
-    # sections across the foot: how far out, half width, sole height, top height
-    rows = [(-.034, .019, .000, .034), (-.030, .024, .000, .062), (.004, .026, .003, .060), (.030, .027, .001, .036), (.055, .026, .003, .029), (.071, .014, .012, .025)]
-    P = []
-    for z, w, y0, y1 in rows:
-        m = (y0 + y1) / 2
-        P.append([V(-w, y0, z), V(w, y0, z), V(w * 1.05, m, z), V(w * .62, y1, z), V(-w * .62, y1, z), V(-w * 1.05, m, z), V(-w, y0, z)])
-    P = np.array(P)
-    U = np.stack([P[..., 0] + P[..., 1], P[..., 2]], -1) / TILE
-    C = iron(P, None, .72 + .28 * (P[..., 1] > .02), .10, .30, 1.)
-    p.grid(P, U, C, soft=False, flip=False)
-    for k, o in ((0, V(0, 0, -1)), (-1, V(0, 0, 1))):
-        ends(p, P[k], o, (.8, .1, .3, 1))
-    # the shaft stands up into the pot's belly, a little crumpled
-    ring = lambda y, w, d, z: [V(math.cos(t) * w, y, z + math.sin(t) * d) for t in np.arange(8) * 2 * math.pi / 7 * (7 / 7)]
-    S = np.array([[V(math.cos(t) * w, y, z + math.sin(t) * d) for t in list(np.arange(7) * 2 * math.pi / 7) + [0]] for y, w, d, z in ((.045, .023, .027, -.010), (.060, .029, .031, -.013), (.068, .025, .028, -.013), (.105, .029, .032, -.013))])
-    p.grid(S, np.stack([S[..., 0] + S[..., 2], S[..., 1]], -1) / TILE, iron(S, None, .8, .12, .25, 1.), soft=False, flip=True)
-    c, s = math.cos(a), math.sin(a)                   # +Z of the boot looks along `a`
-    M = np.array([[s, 0, c], [0, 1, 0], [-c, 0, s]])
-    return p.moved(M, at)
-
-
 def pot():
     p = Part()
     AROUND = 24
@@ -458,19 +434,18 @@ def pot():
     for sx in (-1, 1):
         ear = [V(sx * (.281 + .040 * math.sin(t)), .288 + .036 * math.cos(t), 0) for t in np.linspace(-.05, math.pi + .05, 7)]
         rod(p, ear, .0115, 6, rust=.28, shade=.95, caps=False)
-    # the bail: straight up from the ears, a high bow, a dent in the middle where the hook has sat for years
-    x0, y0 = .312, .300
-    line = [V(-x0 * math.cos(t), y0 + (APEX - y0) * math.sin(t) ** .92, 0) for t in np.linspace(0, math.pi, 13)]
-    for i in (5, 7):
-        line[i] = line[i] + V(0, .006, 0)
+    # the bail: straight up from the ears, a bow, and in the middle a bent-up eye that keeps the hook from sliding.
+    # no straight bar up there: together with the hook it would make a cross from the cook's side (Hassan: no crosses, also not by accident)
+    x0, y0, low = .312, .300, APEX - .062
+    bow = [V(-x0 * math.cos(t), y0 + (low - y0) * math.sin(t) ** .92, 0) for t in np.linspace(0, 1.18, 6)]
+    eye = [V(-.052, APEX - .050, 0), V(-.027, APEX - .012, 0)]
+    half = bow + eye
+    line = half + [V(0, APEX, 0)] + [q * V(-1, 1, 1) for q in half[::-1]]
     for sx, k in ((-1, 0), (1, -1)):                  # its ends curl through the ears
         e = line[k]
         curl = [e + V(-sx * .000, -.016, .014), e + V(-sx * .004, -.030, .000), e + V(-sx * .012, -.022, -.016), e + V(-sx * .012, .004, -.022)]
         line = curl[::-1] + line if k == 0 else line + curl
     rod(p, line, BAR, 6, rust=.22, see=.75, start=V(0, 0, 1))
-    for i in range(3):
-        a = math.radians(90 + 120 * i + 0)
-        p.join(boot(V(math.cos(a) * .150, -.046, math.sin(a) * .150), a))
     return p
 
 
