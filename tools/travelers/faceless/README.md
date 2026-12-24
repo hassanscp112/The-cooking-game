@@ -1,14 +1,22 @@
 # Travelers without a hood
 
 Customers whose face is hidden by something else. Nobody ever has a face: black behind the opening, white pixel lines for what they think of the food.
-First version, still waiting for Hassan's word on the look.
+Second version, still waiting for Hassan's word on the look.
+
+## Not in this game (Hassan's rule)
+"no magic or crusader or any cross". It counts for accidents too, so look at a figure from every side, close up and at the size of the game:
+- No upright line may cross a level one: no nose bar or ridge on a helmet with a slit, no front seam over a belt, no straps that cross, no quartered shield, no quilting in squares (all lines lie one way), an arrow never at a right angle to an edge.
+- A round hole, rivet or button three dots wide turns into a plus sign in the picture. Make it nearly square (`stud`) or a slanting cut.
+- The same goes for lit mouths and price tags.
+- No long tabard over mail, no bucket helmet, no robe with a rope belt, no pointed hat.
+- A visor with two slits and a snout is a face, and nobody has a face: one slit, cuts on one side only.
 
 | kind | who | the face sits |
 |---|---|---|
-| `knight` | the knight of the snail, so slow that his crest is alive | eyes deep in the slit, the mouth is made of lit breathing holes (`faces.py`, own sheet `faces_knight.png`) |
+| `knight` | the knight of the snail, so slow that his crest is alive; the helmet is an old cooking pot, upside down, with both handles, and he wears a green jerkin | eyes deep in the slit, the mouth is made of lit breathing holes (`faces.py`, own sheet `faces_knight.png`) |
 | `squire` | wears his master's old armour, all of it too big, one shoulder plate lost | in the window under the pushed-up visor |
 | `soldier` | still walking home from a war that ended long ago; nobody told him about the arrow | between hat brim and mail |
-| `beekeeper` | an old straw hive against the stings, and the bees moved back in | in the door of the hive |
+| `beekeeper` | an old straw hive against the stings, and the bees moved back in; work jacket, leather apron | in the door of the hive |
 | `hatter` | the hat seller wears the whole stock, and every scarf nobody bought | between the lowest brim and the scarves |
 
 ## Build and look
@@ -24,7 +32,7 @@ First version, still waiting for Hassan's word on the look.
 - `dress.py` gown, sleeves, legs, boots, mittens, gauntlet cuffs, belts. A leg under a long gown begins below the knee (`high` above 1), or it looks out when its wearer sits.
 - `base.py` is a copy of `../traveler.py` for any list of parts. The hooded figures' `../tailor.py` came later and has falling cloth; move over to it when these five are approved.
 - `scans/` small tiles from CC0 photo scans, see SOURCES.md there.
-- Bones: `helm` on the knight goes up for drinking, the dark under it stays. `visor` on the squire is drawn open; 0 is open, about -1.3 is shut. `tip` carries the upper four hats and the squire's feather.
+- Bones: `helm` on the knight goes up for drinking, the dark under it stays. `visor` on the squire is drawn open; 0 is open, about -1.3 is shut (`shut squire` in `lineup.gd`). What moves gets `loose = True`, or it leaves its painted shadow behind. `tip` carries the upper four hats and the squire's feather.
 
 ## Open
 - Ideas, not built: steam from the breathing holes when the soup is too hot, the snail draws in its horns at bad food, the pile of hats sways, bees that fly.

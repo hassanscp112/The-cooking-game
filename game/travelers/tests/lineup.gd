@@ -2,6 +2,7 @@ extends "res://travelers/tests/film.gd"
 ## film.gd with more than one traveler to look at:
 ##   say KIND FACE                  only this one shows a face        near KIND DX DY DZ HIGH FOV   as `self`, before this one
 ##   stand KIND X Z DEGREES         without a walk: stands there       where                         who sits where
+##   shut KIND                      its loose visor falls and stays shut
 
 func one(kind: String) -> Traveler:
 	for t: Traveler in g.who.values():
@@ -30,6 +31,8 @@ func _do(c: String) -> void:
 		t.stand_at(Vector3(float(w[2]), 0, float(w[3])), deg_to_rad(float(w[4])))
 		t.visible = true
 		t.state = "waiting"
+	elif w.size() and w[0] == "shut":
+		one(w[1])._fallen = true
 	elif w.size() and w[0] == "where":
 		for t: Traveler in g.who.values():
 			print(t.kind, " ", t.spot, " ", rad_to_deg(t.yaw), " ", t.state)

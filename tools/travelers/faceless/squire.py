@@ -1,7 +1,7 @@
 """The knight's squire wears his master's old armour. All of it is too big, one shoulder plate is lost, and the visor does not stay up.
     python3 tools/travelers/faceless/squire.py game/assets/travelers/        -> squire.glb, squire.png"""
 from dress import *  # noqa
-from knight import SNAIL, CREAM, RED
+from knight import SNAIL, CLOTH, CREAM
 
 PIVOT = V3(0, 153.5, -1.0)
 new_bone('visor', 'head', PIVOT)                    # a turn round X, up is positive; it is drawn open
@@ -41,13 +41,13 @@ def bowl():
 
 
 def visor():
-    """a snout with slits and holes. Drawn shut, then turned up"""
+    """a round lid with one slit across, and cuts to breathe through on one side only: with two eyes and a nose it would be a face, with a ridge a cross. Drawn shut, then turned up"""
     A = rad([-84, -62, -40, -18, 0, 18, 40, 62, 84])
-    out = np.array([0, .8, 3.0, 8.5, 12.5, 8.5, 3.0, .8, 0])
+    out = np.array([0, .8, 3.0, 6.4, 7.6, 6.4, 3.0, .8, 0])
     rows = []
     for y, f, o in ((158.6, .12, 1.7), (153.6, .22, 1.9), (149.0, .55, 2.0), (143.6, 1.0, 2.0), (138.0, .70, 1.9), (133.6, .30, 1.7)):
         p = skin(A, np.full(len(A), min(y, 156.)), o)
-        p[:, 1] = y - 1.6 * f * (out / 12.5)
+        p[:, 1] = y - 1.2 * f * (out / 7.6)
         p[:, 2] -= out * f
         rows.append(p)
     P = np.array(rows)
@@ -62,13 +62,13 @@ def visor():
         y, z = q[:, 1] * c + q[:, 2] * s + PIVOT[1], -q[:, 1] * s + q[:, 2] * c + PIVOT[2]
         x = a['p'][:, 0]
         k = iron(a['u'], a['v'], a['p'], a['n'], hexc('#706d66'), .55, 23.)
-        slit = (np.abs(y - 151.2) < 1.0) & (np.abs(x) > 2.0) & (np.abs(x) < 13.5)
-        hx, hy = (x + 40) % 3.1 - 1.55, (y + 1.2) % 3.0 - 1.5
-        hole = (np.hypot(hx, hy) < .85) & (np.abs(x) < 8.5) & (np.abs(x) > 1.2) & (y < 145.5) & (y > 137.0)
-        k = np.where((slit | hole)[:, None], [.004, .004, .004], k)
-        return np.where((np.abs(x) < .5)[:, None], k * 1.35, k)
-    mid = np.stack([np.zeros(P2.shape[:2]), np.zeros(P2.shape[:2]), np.zeros(P2.shape[:2])], -1)
-    return cloth(P2, U, V, weights(P2[..., 0].size, visor=1.), paint, lambda q: q - V3(0, 148, 6), thick=.9, inside=.14, crease=40)
+        slit = (np.abs(y - 150.6 + .035 * (x + 3) ** 2 * .5) < 1.25) & (np.abs(x) < 14.0)
+        q_ = (x + .55 * y) / 3.3
+        hole = (np.abs(q_ % 1 - .5) < .20) & (x > 3.4) & (x < 12.5) & (y < 144.5) & (y > 137.0)
+        return np.where((slit | hole)[:, None], [.004, .004, .004], k)
+    q = cloth(P2, U, V, weights(P2[..., 0].size, visor=1.), paint, lambda q: q - V3(0, 148, 6), thick=.9, inside=.14, crease=40)
+    q.loose = True
+    return q
 
 
 def bolts():
@@ -88,7 +88,7 @@ def dark():
 
 def plume():
     """a feather that broke in the middle and was never mended"""
-    A, K, Z = V3(0, 172.5, 4.5), V3(.8, 188, 9.5), V3(12.5, 183.5, 17.5)
+    A, K, Z = V3(0, 172.5, 4.5), V3(1.5, 186, 10.5), V3(9.0, 174.0, 19.5)                  # the end hangs down
     quill = cord([A, (A + K) / 2 + (0, .8, -.8), K, (K + Z) / 2 + (0, .6, 0), Z], [.85, .75, .65, .55, .3], 4, dict(tip=1.), lambda a: np.broadcast_to(hexc('#8c7d60'), a['p'].shape))
     out = [quill]
     new = []
@@ -103,7 +103,7 @@ def plume():
         U, V = lengths(P)
 
         def vane(q):
-            c = RED * 1.05 * photo('hair', q['v'], q['u'], 14)
+            c = hexc('#6b5a34') * photo('hair', q['v'], q['u'], 14)
             return np.where((((q['u'] - np.abs(q['v'] - q['v'].max() / 2) * .8) / 1.7) % 1 < .25)[:, None], c * .62, c)
         n = unit(np.cross(d, side))
         new.append(cloth(P, U, V, weights(12, tip=1.), vane, lambda q, n=n: np.broadcast_to(n, q.shape), thick=.3, inside=1.))
@@ -130,10 +130,9 @@ def breastplate():
             c = np.where((np.abs(p[:, 1] - y) < .5)[:, None], c * .5, c)
         on = picture_of(SNAIL, -p[:, 0], p[:, 1] - 107.0, 1.25) & (p[:, 2] < 0)
         left = noise.fbm(p + 12, .16, 3) < .72
-        c = np.where((on & left)[:, None], hexc('#5a2b24') * squares(a['u'], a['v'], 2.4, .1), c)
+        c = np.where((on & left)[:, None], hexc('#a08a58') * squares(a['u'], a['v'], 2.4, .1), c)
         side = np.abs(np.abs(np.arctan2(p[:, 0], -p[:, 2])) - rad(90))
         buckle = (side < .16) & (np.abs(p[:, 1] - 101) < 1.4)
-        c = np.where((side < .03)[:, None], c * .45, c)
         return np.where(buckle[:, None], BELT * 1.3, c)
     w = weights(P[..., 0].size, chest=step(88, 100, P[..., 1].ravel()), spine=1 - step(88, 100, P[..., 1].ravel()))
     return by_trunk(cloth(P, U, V, w, paint, lambda q: q * [1, 0, 1], closed=True, thick=1.1, inside=.12, crease=36))
@@ -148,7 +147,7 @@ def scarf():
         P = np.stack([x, y + dip * np.cos(t), z + .5], 1)
 
         def paint(a):
-            c = woven(a['v'], a['u'], RED * 1.05, 'wool')
+            c = woven(a['v'], a['u'], CLOTH * 1.1, 'wool')
             return c * (1 + .22 * np.sin(a['v'] / 2.1 + a['u'] / 3.))[:, None]
         q = cord(P, k * (1 + .08 * np.sin(t * 5)), 7, dict(chest=.6, neck=.4), paint, closed=True)
         out.append(by_trunk(q))
@@ -156,13 +155,12 @@ def scarf():
 
 
 def quilted(base, wide=5.2, across=False, seed=0.):
-    """padding, sewn in lozenges"""
+    """padding, sewn in slanting rolls, all the same way"""
     def paint(a):
         c = woven(a['u'], a['v'], base, 'linen', 40, .8)
-        d1, d2 = (a['u'] + a['v']) / 7.2, (a['u'] - a['v']) / 7.2
-        e = np.minimum(np.abs(d1 % 1 - .5), np.abs(d2 % 1 - .5))
-        c = c * (.86 + .34 * np.clip(e * 3.0, 0, .7))[:, None]
-        c = np.where((e < .055)[:, None], c * .70, c)
+        e = np.abs(((a['u'] + .55 * a['v']) / 5.4) % 1 - .5)
+        c = c * (1.12 - .5 * (2 * e) ** 4)[:, None]
+        c = np.where((e > .45)[:, None], c * .72, c)
         return worn(c, a, a['p'], .5, 52)
     return paint
 

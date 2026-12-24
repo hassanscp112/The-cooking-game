@@ -4,13 +4,13 @@ from dress import *  # noqa
 
 new_bone('tip', 'head', (0, 172, 0))                 # what sways is the pile above the first hat
 
-COAT = hexc('#483a38')
+COAT = hexc('#5a4636')
 HATS = [  # colour, height of its brim, sideways, back, leaning sideways, half width of the brim, of the head, height of the crown, kind
     (hexc('#57432f'), 158.5, 0., 0., -.04, 28.5, 16.6, 13.0, 'broad'),
     (hexc('#3f4333'), 169.0, -1.2, .6, -.10, 20.0, 14.6, 17.0, 'tall'),
     (hexc('#5c3029'), 184.0, 1.6, 1.0, .12, 17.0, 13.2, 9.0, 'soft'),
     (hexc('#7d6a42'), 192.0, .2, 1.2, .05, 19.0, 11.4, 9.5, 'straw'),
-    (hexc('#4a4a50'), 200.0, -1.0, 1.0, -.16, 12.4, 9.6, 22.0, 'pointed')]
+    (hexc('#4a4a50'), 199.6, -1.0, 1.0, -.14, 11.6, 9.8, 9.0, 'wool')]
 
 
 def hat_out(P, n):
@@ -32,19 +32,15 @@ def hat(i):
           'tall': [(brim, 1.2), (brim - .5, 1.6), (r + .8, .4), (r, 2.0), (r * .90, high * .55), (r * .92, high * .93), (r * .80, high), (.02, high * .98)],
           'soft': [(r * .92, -.4), (r, .8), (r * .98, 2.0), (brim, 4.2), (brim * .98, 6.6), (brim * .60, high), (.02, high * 1.02)],
           'straw': [(brim, .2), (brim - .3, 1.0), (r + .6, .7), (r, 1.6), (r * .98, high * .9), (r * .86, high), (.02, high)],
-          'pointed': [(brim, 2.6), (brim - .3, 3.2), (r, .2), (r * .92, 4.0), (r * .62, high * .42), (r * .36, high * .74), (r * .15, high * .95), (.02, high)]}[kind]
-    pr = [(r * .9, pr[0][1] + .2)] + pr                             # its underside: one looks up at it
+          'wool': [(brim * .9, -.6), (brim, 1.0), (brim * .98, 4.4), (r, 4.8), (r * .92, high * .82), (r * .60, high * 1.08), (.02, high * 1.16)]}[kind]
+    pr = [(r * .9, next(y for q, y in pr if q <= r * 1.1) - (3.0 if kind == 'broad' else .9))] + pr                             # its underside: one looks up at it
     rows = []
     for k, (rr, y) in enumerate(pr):
         x, z = around(a, rr, rr * 1.04, rr * 1.04, 2.)
-        w_ = {'broad': 2.0, 'tall': .7, 'soft': .8, 'straw': .3, 'pointed': .6}[kind] * (rr > r * 1.05)
+        w_ = {'broad': 2.0, 'tall': .7, 'soft': .8, 'straw': .3, 'wool': .3}[kind] * (rr > r * 1.05 or k == 0)
         yy = y + w_ * np.sin(2 * a + i * 1.3) + (.5 * w_ * np.sin(3 * a + i))
-        if kind == 'broad' and rr > r * 1.05:                                                     # the front is turned up, or one would never see him smile
+        if kind == 'broad' and (rr > r * 1.05 or k == 0):                                                     # the front is turned up, or one would never see him smile
             yy = yy + 9.5 * (rr / brim) ** 2 * np.clip(np.cos(a), 0, 1) ** 1.5
-        if kind == 'pointed':                                                                    # its end hangs over
-            q = max(0., y / high - .45) / .55
-            x = x + 9.0 * q ** 1.8
-            yy = yy - 5.0 * q ** 3
         if kind == 'broad' and k == 7:
             yy = yy - 2.0 * np.cos(a) ** 2
         if kind == 'soft':
@@ -90,7 +86,7 @@ def tag():
 
     def paint(a):
         c = hexc('#9a8c6a') * photo('flour', a['u'], a['v'], 20)
-        ink = (np.abs(a['v'] - 3.2) < .45) & (np.abs(a['u'] - 2.5) < 1.6) | (np.abs(a['u'] - 2.5) < .45) & (np.abs(a['v'] - 3.4) < 2.0)
+        ink = (np.abs(a['u'] - 2.5) < 1.5) & ((np.abs(a['v'] - 2.2) < .45) | (np.abs(a['v'] - 4.2) < .45))          # two strokes: the price
         return np.where(ink[:, None], hexc('#3a2a20'), c)
     n = unit(np.cross(y, x))
     n = n if n[2] < 0 else -n
@@ -163,23 +159,21 @@ def ends():
 
 
 def coat():
-    R = [(127, 13, 11), (122, 20.5, 13.6), (112, 24.0, 17.4), (101, 26.0, 20.0), (91, 27.0, 21.2), (82, 28.0, 22.0), (72, 29.4, 23.0), (60, 31.2, 24.4), (48, 33.0, 26.0), (36, 34.6, 27.2), (26, 35.6, 28)]
+    R = [(127, 13, 11), (122, 20.5, 13.6), (112, 24.0, 17.4), (101, 26.0, 20.0), (91, 27.0, 21.2), (82, 28.0, 22.0), (72, 29.4, 23.0), (62, 30.8, 24.2), (53, 32.0, 25.2), (45.5, 32.8, 25.8)]
 
     def paint(a):
         c = woven(a['u'], a['v'], COAT, 'felt')
         c = worn(c, a, a['p'], .7, 42)
         p = a['p']
-        line = (np.abs(p[:, 0] - 1.5) < .5) & (p[:, 2] < 0)
-        c = np.where(line[:, None], c * .45, c)
-        for k, y in enumerate((112, 100, 88, 76)):
-            c = np.where(((np.hypot(p[:, 0] + 1.6, p[:, 1] - y) < 1.5) & (p[:, 2] < 0))[:, None], [hexc('#8a6a36'), hexc('#8c8066'), hexc('#8a6a36'), hexc('#6a3a2c')][k], c)
-        for x, y, col in ((15, 66, '#5a4c34'), (-18, 54, '#4a4a3c')):
+        for k, y in enumerate((106, 90, 74)):
+            c = np.where((stud(p[:, 0] + 6.5 - .12 * (p[:, 1] - 90), p[:, 1] - y, 1.6) & (p[:, 2] < 0))[:, None], [hexc('#8a6a36'), hexc('#8c8066'), hexc('#6a3a2c')][k], c)
+        for x, y, col in ((16, 70, '#6a5636'), (-17, 64, '#4a4a3c')):
             on = (np.abs(p[:, 0] - x) < 5.6) & (np.abs(p[:, 1] - y) < 6) & (p[:, 2] < 0)
             c = np.where(on[:, None], woven(a['u'] * 1.1, a['v'], hexc(col), 'burlap'), c)
             e = on & ((np.abs(np.abs(p[:, 0] - x) - 5.0) < .5) | (np.abs(np.abs(p[:, 1] - y) - 5.4) < .5)) & (((p[:, 0] + p[:, 1]) / 2.4) % 1 < .5)
             c = np.where(e[:, None], hexc('#95845f'), c)
         return c
-    return gown(R, paint, (0, .1, .2, .3, .5, .9, 1.3, 1.7, 2.0, 2.3, 2.5), seed=2.1, hem=1.6, belly=1.5)
+    return gown(R, paint, (0, .1, .2, .3, .5, .9, 1.3, 1.6, 1.8, 2.0), seed=2.1, hem=1.6, belly=1.5)
 
 
 def sleeve():
@@ -201,7 +195,10 @@ def hand():
 
 if __name__ == '__main__':
     from soldier import nothing
-    legs = leg_of(lambda a: worn(woven(a['u'], a['v'], hexc('#5a4a34'), 'burlap'), a, a['p'], .5, 30), high=1.12)
+    def hose(a):
+        c = woven(a['u'], a['v'], hexc('#6a5a44'), 'wool')
+        return worn(np.where((((a['p'][:, 1] - 2) / 7.0) % 1 < .42)[:, None], woven(a['u'], a['v'], hexc('#4a3b34'), 'wool'), c), a, a['p'], .5, 24)
+    legs = leg_of(hose, high=.60)
     two = [x for q in (sleeve(), hand(), legs, boot_of(leather_boot(hexc('#43352b')))) for x in (q, mirrored(q))]
     finish('hatter', [*[hat(i) for i in range(5)], *tag(), nothing(), curtain(), *rolls(), *ends(), coat(), *two],
            dict(legs=.90, trunk=.94, wide=1.06, deep=1.06, arms=.94, thick=1.05, head=1.0), flat_face(-16.4, 149.0, 19.5, bend=5.0))

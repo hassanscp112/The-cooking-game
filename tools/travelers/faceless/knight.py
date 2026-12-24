@@ -1,41 +1,44 @@
-"""The knight of the snail: so slow that his crest is alive. A bucket helm; the eyes sit deep in the slit, the mouth is lit breathing holes.
+"""The knight of the snail: so slow that a live one sits on his head. The helmet is a cooking pot with a slit sawn into it; the eyes sit deep
+in the slit, the mouth is lit breathing holes. No upright bar, no keel, no long tabard: nothing on him may form a cross (Hassan's rule).
     python3 tools/travelers/faceless/knight.py game/assets/travelers/        -> knight.glb, knight.png"""
 from dress import *  # noqa
 
-RED, CREAM, BRASS_ = hexc('#582d27'), hexc('#a3906e'), hexc('#76592f')
+CLOTH, CREAM, BRASS_ = hexc('#414731'), hexc('#a3906e'), hexc('#76592f')
+POT = hexc('#55524d')
 
 SNAIL = """
-................##..##
-................##..##
-.................#..#.
-.....######......#..#.
-...##########....####.
-..####....####..######
-.####......####.######
-.###..####..###.######
-.###.##..##.###.#####.
-.###.##..#..###.#####.
-.###..##...####.#####.
-.####.....####.#####..
-..###########.######..
-...#########.######...
-.##################...
-####################..
-######################
+.......###.............
+.....#######...........
+...####....###......#..
+..###...##...##..#..#..
+..##..######..#..#..#..
+.###.###..###.##.#..#..
+.##..##....###.#.####..
+.##..##.###.##.#.#####.
+.##..##..##.##.#.#####.
+.###.######.##.#.####..
+.###..####..##.#.###...
+..###......##.#.####...
+..##################...
+...#################...
+...################....
+.#################.....
+#################......
 """
 
 
 # ------------------------------------------------------------ the helm
-ROWS = np.array([  # height, half width, front, back, edge in front
-    (123.5, 17.6, 18.2, 17.6, 2.2), (131.5, 18.2, 18.3, 17.8, 2.4), (141.6, 18.5, 18.2, 18.0, 2.3), (149.6, 18.4, 17.8, 18.0, 2.0),
-    (158.5, 18.0, 17.0, 17.6, 1.6), (168.5, 17.0, 15.6, 16.6, 1.0), (171.6, 15.2, 13.8, 14.8, .6), (173.0, 8., 7.5, 8., 0), (173.4, .02, .02, .02, 0)])
-COLS = rad([-180, -150, -122, -96, -76, -58, -32, -6, 6, 32, 58, 76, 96, 122, 150, 180])
+ROWS = np.array([  # height, half width, front, back, edge in front. A pot upside down: its rim, its neck, its belly, its round bottom
+    (121.8, 19.6, 19.6, 19.4, 0), (124.6, 19.2, 19.2, 19.0, 0), (127.2, 17.6, 17.8, 17.6, 0), (133.0, 18.2, 18.4, 18.2, 0), (141.6, 19.2, 19.2, 19.0, 0), (149.6, 19.4, 19.2, 19.2, 0),
+    (157.5, 18.4, 18.0, 18.2, 0), (164.5, 15.4, 15.0, 15.4, 0), (169.4, 10.4, 10.0, 10.4, 0), (171.4, 5., 5., 5., 0), (171.8, .02, .02, .02, 0)])
+SLIT = 4                                              # the ring the slit is sawn into
+COLS = rad([-180, -156, -132, -108, -84, -62, -42, -21, 0, 21, 42, 62, 84, 108, 132, 156, 180])
 
 
 def skin(a, y, off=0.):
     """a spot on the helm: angle and height"""
     r = [np.interp(y, ROWS[:, 0], ROWS[:, i]) for i in range(1, 5)]
-    x, z = around(a, r[0] + off, r[1] + off, r[2] + off, 2.5, r[3])
+    x, z = around(a, r[0] + off, r[1] + off, r[2] + off, 2.05, r[3])
     return np.stack(np.broadcast_arrays(x, y, z), -1)
 
 
@@ -46,17 +49,17 @@ def angle_at(x, y):
 
 def helm():
     P = np.array([skin(COLS, np.full(len(COLS), y)) for y in ROWS[:, 0]])
-    P[0, :, 1] -= 3.2 * np.clip(np.cos(COLS), 0, 1) ** 2                                       # comes down over the chin
-    P[4:7, 10:12] += (P[4:7, 10:12] * [1, 0, 1]) * -.10                                         # somebody hit it there once
-    P[5:7, 11, 1] -= 1.6
+    P[6:8, 11:13] += (P[6:8, 11:13] * [1, 0, 1]) * -.09                                         # somebody hit it there once
     keep = np.ones((len(ROWS) - 1, len(COLS) - 1), bool)
-    keep[2, [5, 6, 8, 9]] = False                                                              # the slit, left and right of the nose
+    keep[SLIT, 5:11] = False                                                                    # one wide slit, nothing upright in it
     U, V = lengths(P)
 
     def paint(a):
-        c = iron(a['u'], a['v'], a['p'], a['n'], IRON, .5, 1., 126)
-        return np.where((np.abs(a['p'][:, 1] - 125) < .5)[:, None], c * .6, c)
-    return shell(P, weights(P[..., 0].size, helm=1.), paint, lambda q: q - V3(0, 148, 0), keep, deep=2.4, inner=.06, rim=.62, lit=.9, crease=32)
+        y = a['p'][:, 1]
+        c = iron(a['u'], a['v'], a['p'], a['n'], POT, .45, 1., 122)
+        c = over(c, hexc('#1d1a17'), step(158, 171, y + 7 * (noise(a['p'], .16) - .5)) * .55)     # black from many fires
+        return np.where((np.abs(y - 126.2) < .6)[:, None], c * .6, c)
+    return shell(P, weights(P[..., 0].size, helm=1.), paint, lambda q: q - V3(0, 146, 0), keep, deep=2.4, inner=.06, rim=.62, lit=.9, crease=40)
 
 
 def strip(a0, a1, y0, y1, na, ny, off, paint):
@@ -67,18 +70,27 @@ def strip(a0, a1, y0, y1, na, ny, off, paint):
     return cloth(P, U, V, weights(P[..., 0].size, helm=1.), paint, lambda q: q - V3(0, 148, 0), thick=off + .3, inside=0., crease=30)
 
 
-def bars():
-    def paint(a, across='u'):
+def ears():
+    """the two handles of the pot"""
+    out = []
+    for k in (-1, 1):
+        t = np.linspace(rad(-80), rad(80), 7)
+        P = np.stack([k * (17.6 + np.cos(t) * 5.4), 136.5 + np.sin(t) * 5.6, np.full(7, 1.0)], 1)
+        out.append(cord(P, 1.35, 6, dict(helm=1.), lambda a: iron(a['u'], a['v'], a['p'], a['n'], POT * 1.1, .5, 4.), up=(0, 0, 1)))
+    return out
+
+
+def brow():
+    """one band over the slit, bent down at its ends like a tired eyebrow"""
+    A = np.linspace(rad(-76), rad(76), 11)
+    drop = 1.6 * (np.abs(A) / rad(76)) ** 2.5
+    P = np.array([skin(A, y - drop, 1.2) for y in (153.6, 149.7)])
+    U, V = lengths(P)
+
+    def paint(a):
         c = BRASS_ * (1 + (photo('iron', a['u'], a['v'], 40) - 1) * 1.2) * squares(a['u'], a['v'], 2.6, .10)
-        s, w_ = (a['v'], a['u']) if across == 'v' else (a['u'], a['v'])
-        x, y = s % 6.5 - 3.25, w_ - (w_.max() + w_.min()) / 2
-        c = np.where((np.hypot(x - .55, y - .55) < 1.0)[:, None], c * .5, c)                         # the shade of a rivet, then the rivet
-        c = np.where((np.hypot(x, y) < .95)[:, None], c * 1.55, c)
-        g = noise.fbm(a['p'] + 5, .14, 3)
-        return over(c, hexc('#3f3a22'), step(.5, .8, g) * .5)
-    down = lambda a: paint(a, 'v')
-    return [strip(rad(-64), rad(64), 149.9, 153.6, 9, 2, .9, paint), strip(rad(-64), rad(64), 137.9, 141.4, 9, 2, .9, paint),
-            strip(rad(-7.5), rad(7.5), 153.4, 170.5, 3, 4, .9, down), strip(rad(-5.5), rad(5.5), 141.2, 150.2, 3, 2, .9, down)]
+        return over(c, hexc('#3f3a22'), step(.5, .8, noise.fbm(a['p'] + 5, .14, 3)) * .5)
+    return cloth(P, U, V, weights(P[..., 0].size, helm=1.), paint, lambda q: q - V3(0, 148, 0), thick=1.6, inside=0., crease=30)
 
 
 CELL = .92
@@ -114,14 +126,14 @@ def face():
 
 def dark():
     """the same helm once more, black, just inside"""
-    P = np.array([skin(COLS, np.full(len(COLS), y), -2.6) for y in (120., 131.5, 141.6, 149.6, 158.5, 168.5)] + [np.tile([[0., 169.5, 0]], (len(COLS), 1))])
+    P = np.array([skin(COLS, np.full(len(COLS), y), -2.6) for y in (119., 131.5, 141.6, 149.6, 157.5, 164.0)] + [np.tile([[0., 167.5, 0]], (len(COLS), 1))])
     Q, t = grid(P, True, lambda q: q - V3(0, 146, 0))
     return Part(Q, t, np.zeros((len(Q), 2)), weights(len(Q), head=1.), None, shade=0.)
 
 
 def snail():
     """sits on the flat top and looks where he looks, a little to the side"""
-    O = V3(1.5, 173.2, .5)
+    O = V3(1.0, 170.9, .5)
     c, s = np.cos(rad(24)), np.sin(rad(24))
     X, Z = V3(c, 0, s), V3(-s, 0, c)                       # its own right, its own back
 
@@ -159,18 +171,21 @@ def snail():
 
 
 # ------------------------------------------------------------ the rest of him
-def surcoat():
-    R = [(127, 12, 10), (122.5, 20, 13), (112, 23, 16), (101, 22.4, 16), (91.5, 20, 14.6), (86, 21.6, 16), (77, 24, 18), (66, 25.6, 19.6), (54.5, 27, 21), (45, 28.2, 22), (37, 29.4, 23)]
+def jerkin():
+    """a short padded jerkin with a jagged hem; under it hangs his mail"""
+    R = [(127, 12, 10), (122.5, 20, 13), (112, 23, 16), (101, 22.4, 16), (91.5, 20.4, 14.8), (86, 21.8, 16), (77, 24.2, 18.2), (68, 25.8, 19.6), (59, 26.6, 20.4), (50, 27.4, 21.2)]
 
     def paint(a):
-        c = woven(a['u'], a['v'], RED, 'felt')
-        c = worn(c, a, a['p'], .7, 40)
         p = a['p']
+        c = worn(woven(a['u'], a['v'], CLOTH, 'felt'), a, p, 0)
+        k = (a['u'] / 5.2) % 1
+        c = c * (1.10 - .30 * np.abs(k - .5) ** 2 * 4)[:, None]                                  # padded in upright rolls, without a seam between them
         on = picture_of(SNAIL, -p[:, 0], p[:, 1] - 105.0, 1.12) & (p[:, 2] < 0)
         c = np.where(on[:, None], woven(a['u'], a['v'], CREAM, 'linen', 40, .8) * (1 + .2 * a['fold'])[:, None], c)
-        d = p[:, 1] - 41.5
-        return np.where((np.abs(d) < .8)[:, None], c * 1.35, c)
-    return gown(R, paint, (0, .1, .2, .3, .1, .6, 1.0, 1.4, 1.7, 2.0, 2.2), hem=2.4)
+        edge = 66.5 + 5.0 * np.abs(((a['u'] / 9.6) % 1) - .5) * 2                                  # jagged
+        c = np.where((np.abs(p[:, 1] - edge - .6) < .6)[:, None], c * 1.35, c)
+        return np.where((p[:, 1] < edge)[:, None], mail(a['u'], a['v'], p, a['n']) * np.where(p[:, 1] > edge - 1.6, .55, 1.)[:, None], c)
+    return gown(R, paint, (0, .1, .2, .3, .1, .6, .9, 1.1, 1.3, 1.4), hem=.8)
 
 
 def collar():
@@ -244,7 +259,7 @@ def greave():
         back = a['p'][:, 2] > 3.5
         strap = back & ((np.abs(y - 31) < 1.4) | (np.abs(y - 21) < 1.4))
         return np.where(strap[:, None], BELT * 1.2, np.where((a['p'][:, 1] > 45)[:, None], mail(a['u'], a['v'], a['p'], a['n']), c))
-    return leg_of(paint, r=(7.0, 7.6, 8.4, 8.2, 7.2), wrinkle=0., high=1.08)
+    return leg_of(paint, r=(7.6, 8.2, 8.4, 8.2, 7.2), wrinkle=0., high=.60)
 
 
 def sabaton():
@@ -267,5 +282,5 @@ if __name__ == '__main__':
     new_bone('helm', 'head', (0, 150, 0))                       # goes up a hand's width when he drinks; the dark under it stays
     gh, gc, sl, gr, sa, pa = gauntlet_hand(), gauntlet_cuff(), mail_sleeve(), greave(), sabaton(), pauldron()
     two = [x for q in (gh, gc, sl, gr, sa, pa) for x in (q, mirrored(q))]
-    finish('knight', [helm(), *bars(), holes(), dark(), snail(), collar(), surcoat(), girdle(), *two],
+    finish('knight', [helm(), *ears(), brow(), holes(), dark(), snail(), collar(), jerkin(), girdle(), *two],
            dict(legs=1.06, trunk=1.05, wide=1.05, deep=1.0, arms=1.05, thick=1.06, shins=1.04, hands=1.08, feet=1.04), face())
