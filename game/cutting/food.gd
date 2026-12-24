@@ -9,6 +9,7 @@ var lump: Lump
 var mid := Vector3.ZERO          # my zero point, seen in the whole vegetable
 var cuts := 0                    # how often I was cut: friends compare this
 var root := -1                   # the number of the vegetable I came from
+var born := ""                   # what I was before I became another food, see turn_into()
 var density := 1000.0
 var colour_out := Color.WHITE
 var traits := {}
@@ -22,6 +23,7 @@ var _half := Vector3.ONE * 0.02  # half size of the box around it
 var _turn := Basis()             # how that box lies in it
 var _thin := 0.02
 var _still_until := 0            # see keep_still(), milliseconds
+var _alone_until := 0            # see leave_alone(), milliseconds
 var _pinned := false
 var _marked := false
 
@@ -34,21 +36,47 @@ func _exit_tree() -> void:
 
 
 func _dress() -> void:
-	traits = Foods.ALL[kind]
-	density = traits.density
-	colour_out = traits.out
-	card = Cards.all[kind]
+	born = kind
 	skin = MeshInstance3D.new()
 	add_child(skin)
-	ShapeMath.add_bodies(card.solid, self)                  # a whole one rolls on a smooth simple shape
-	for c in get_children():
-		if c is CollisionShape3D:
-			_smooth.append(c)
+	_be()
 	_hull = CollisionShape3D.new()
 	if lump == null:
 		whole()
 	else:
 		reshape(lump, lump.middle)
+
+
+## what my kind says about me
+func _be() -> void:
+	traits = Foods.ALL[kind]
+	density = traits.density
+	colour_out = traits.out
+	card = Cards.all[kind]
+	var had := get_children()
+	ShapeMath.add_bodies(card.solid, self)                  # a whole one rolls on a smooth simple shape
+	for c in get_children():
+		if c is CollisionShape3D and not c in had:
+			_smooth.append(c)
+
+
+## I am another food from now on, a carp that was opened. Same number, same place, whole and uncut.
+## Friends have to hear of it: ask Cuts.turn_into()
+func turn_into(k: String) -> void:
+	var was := _paint
+	kind = k
+	for c in _smooth:
+		if c.get_parent():
+			remove_child(c)
+		c.queue_free()
+	_smooth.clear()
+	_be()
+	_paint = null
+	skin.visible = true
+	whole()
+	for n: String in ["cooked", "wet"]:
+		if was and was.get_shader_parameter(n) != null:
+			_paint.set_shader_parameter(n, was.get_shader_parameter(n))
 
 
 func _ready() -> void:
@@ -67,6 +95,15 @@ func keep_still() -> void:
 		_pinned = true
 		freeze_mode = RigidBody3D.FREEZE_MODE_STATIC            # its middle moves when it is cut: that must not push the slice
 		settle()
+
+
+## No knife goes through it for a moment, on this table: its shape is changing. Say it again every frame
+func leave_alone() -> void:
+	_alone_until = Time.get_ticks_msec() + 200
+
+
+func left_alone() -> bool:
+	return Time.get_ticks_msec() < _alone_until
 
 
 func settle() -> void:
