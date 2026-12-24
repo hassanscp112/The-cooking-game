@@ -1,0 +1,145 @@
+"""Shapes for the place: triangles with their own corners, so every face is flat, and a colour in every corner.
+Metres, Y up. The corner colour says (shade, second tile, third tile, seen by the fire), see game/look/scan.gdshader."""
+import os
+import sys
+
+import numpy as np
+from scipy.spatial import ConvexHull
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from sdfkit import Glb, Noise, step  # noqa: F401  (used by the other files here)
+
+UP = np.array([0., 1., 0.])
+
+
+def unit(v):
+    v = np.asarray(v, float)
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
+
+
+class Shape:
+    def __init__(self):
+        self.v, self.u, self.c = [], [], []
+
+    def tris(self, p, uv, c):
+        """p: (n, 3, 3), uv: (n, 3, 2), c: (n, 3, 4)"""
+        self.v.append(np.asarray(p, float).reshape(-1, 3)), self.u.append(np.asarray(uv, float).reshape(-1, 2)), self.c.append(np.asarray(c, float).reshape(-1, 4))
+
+    def mesh(self, v, t, uv, c):
+        t = np.asarray(t)
+        self.tris(np.asarray(v)[t], np.asarray(uv)[t], np.asarray(c)[t])
+
+    def take(self, other, m=None):
+        for v, u, c in zip(other.v, other.u, other.c):
+            self.v.append(v if m is None else v @ m[:3, :3].T + m[:3, 3]), self.u.append(u), self.c.append(c)
+
+    def count(self):
+        return sum(len(x) for x in self.v) // 3
+
+    def arrays(self):
+        v, u, c = (np.concatenate(x) for x in (self.v, self.u, self.c))
+        n = np.cross(v[1::3] - v[0::3], v[2::3] - v[0::3])
+        ok = np.linalg.norm(n, axis=1) > 1e-8
+        keep = np.repeat(ok, 3)
+        n = np.repeat(unit(n[ok]), 3, 0)
+        return v[keep], n, u[keep], c[keep]
+
+    def put(self, glb, name, mat):
+        v, n, u, c = self.arrays()
+        t = np.arange(len(v)).reshape(-1, 3)
+        glb.add(name, v, n, u, t, mat, colours=c)
+        print('%-14s %6d triangles' % (name, len(t)))
+
+
+def curve(points, gap):
+    """a soft line through all points (Catmull-Rom), with a point every `gap` metres"""
+    p = np.asarray(points, float)
+    q = np.concatenate([[2 * p[0] - p[1]], p, [2 * p[-1] - p[-2]]])
+    out = []
+    for i in range(1, len(q) - 2):
+        a, b, c, d = q[i - 1:i + 3]
+        t = np.linspace(0, 1, 24, endpoint=False)[:, None]
+        out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3))
+    out = np.concatenate(out + [p[-1:]])
+    s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(out, axis=0), axis=1))])
+    want = np.linspace(0, s[-1], max(2, int(round(s[-1] / gap)) + 1))
+    return np.stack([np.interp(want, s, out[:, k]) for k in range(p.shape[1])], 1)
+
+
+def tube(s, path, rad, sides=7, tile=2., colour=None, rough=0., seed=0, turn=0., around=None, ends=None, close=False, start=None):
+    """a bent round thing. rad: one number per point, or a table (points, sides). colour(p, t, k) -> (n, 4) with t along and k round it.
+    ends: a Shape for the two cut faces, close: pull the last ring to a point"""
+    path = np.asarray(path, float)
+    n = len(path)
+    g = np.random.default_rng(seed)
+    rad = np.broadcast_to(np.asarray(rad, float).reshape(n, -1), (n, sides)) * (1 + rough * (g.random((n, sides)) * 2 - 1))
+    along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+    d = np.gradient(path, axis=0) if n > 2 else np.repeat(path[1:] - path[:1], 2, 0)
+    d = unit(d)
+    a = np.cross(d[0], [1, 0, 0] if abs(d[0][0]) < .8 else [0, 0, 1]) if start is None else np.asarray(start, float)
+    ring = np.empty((n, sides + 1, 3))
+    an = 2 * np.pi * np.arange(sides + 1) / sides + turn
+    for i in range(n):
+        a = unit(a - (a @ d[i]) * d[i])
+        b = np.cross(d[i], a)
+        r = np.append(rad[i], rad[i][0])
+        ring[i] = path[i] + (a * np.cos(an)[:, None] + b * np.sin(an)[:, None]) * r[:, None]
+    if around is None:
+        around = max(1, round(2 * np.pi * rad.mean() / tile * 2)) / 2 if tile else 1
+    uv = np.stack(np.broadcast_arrays(np.arange(sides + 1) / sides * around, -along[:, None] / tile), -1)
+    tt = np.repeat(along / along[-1], sides + 1)
+    c = np.tile([1., 0, 0, 1], (n * (sides + 1), 1)) if colour is None else np.asarray(colour(ring.reshape(-1, 3), tt, np.tile(an, n)), float)
+    i, k = np.meshgrid(np.arange(n - 1), np.arange(sides), indexing='ij')
+    q = (i * (sides + 1) + k).ravel()
+    w = sides + 1
+    t = np.concatenate([np.stack([q, q + 1, q + w + 1], 1), np.stack([q, q + w + 1, q + w], 1)])
+    s.mesh(ring.reshape(-1, 3), t, uv.reshape(-1, 2), c)
+    c = c.reshape(n, w, 4)
+    if close:
+        tip = path[-1] + d[-1] * rad[-1].mean() * .8
+        for k in range(sides):
+            s.tris([[ring[-1][k], ring[-1][k + 1], tip]], [[uv[-1][k], uv[-1][k + 1], uv[-1][k] + [0, -.03]]], [[c[-1][k], c[-1][k + 1], c[-1][k]]])
+    if ends is not None:
+        for i, flip in ((0, True), (n - 1, False)):
+            m = ring[i][:sides].mean(0)
+            for k in range(sides):
+                tri, w3 = [m, ring[i][k], ring[i][k + 1]], [(.5, .5)] + [(.5 + .47 * np.cos(x), .5 + .47 * np.sin(x)) for x in an[k:k + 2]]
+                c3 = np.array([c[i][:sides].max(0), c[i][k], c[i][k + 1]])
+                c3[0, 1:3] = 0
+                if flip:
+                    tri, w3, c3 = tri[::-1], w3[::-1], c3[::-1]
+                ends.tris([tri], [w3], [c3])
+    return ring
+
+
+def stone(s, at, size, seed, tile=1., colour=None, sink=.25, points=15, turn=None):
+    """a boulder: the skin round a handful of points. colour(p, n) -> (3, 4)"""
+    g = np.random.default_rng(seed)
+    q = unit(g.normal(size=(points, 3))) * (.8 + .2 * g.random((points, 1)))
+    q[:, 1] = np.maximum(q[:, 1], -.55)
+    a = g.random() * 6.28 if turn is None else turn
+    R = np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+    q = q * np.asarray(size) / 2 @ R.T
+    q[:, 1] -= q[:, 1].min() + sink * size[1]
+    q += at
+    h = ConvexHull(q)
+    m = q.mean(0)
+    off = g.random(2)
+    for f in h.simplices:
+        p = q[f]
+        n = np.cross(p[1] - p[0], p[2] - p[0])
+        if n @ (p.mean(0) - m) < 0:
+            p, n = p[::-1], -n
+        n = unit(n)
+        ax = np.abs(n).argmax()
+        uv = [(x[[2, 0, 0][ax]] / tile + off[0], -x[[1, 2, 1][ax]] / tile + off[1]) for x in p]
+        s.tris([p], [uv], [colour(p, n) if colour else np.tile([1., 0, 0, 1], (3, 1))])
+
+
+def mat4(x, y, z, turn=0., size=1., tip=0.):
+    c, s = np.cos(turn), np.sin(turn)
+    ry = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+    rz = np.array([[np.cos(tip), -np.sin(tip), 0], [np.sin(tip), np.cos(tip), 0], [0, 0, 1]])
+    m = np.eye(4)
+    m[:3, :3], m[:3, 3] = ry @ rz * size, (x, y, z)
+    return m

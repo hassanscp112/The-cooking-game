@@ -174,7 +174,7 @@ func room_for(_from: Vector2, to: Vector2) -> Vector2:
 			q.x = half.x * signf(q.x)
 		else:
 			q.y = half.y * signf(q.y)
-	return q.limit_length(6.0)
+	return Clearing.room_for(q)
 
 
 ## what lies in a vessel, or on a board
