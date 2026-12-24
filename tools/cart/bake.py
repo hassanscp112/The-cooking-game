@@ -22,8 +22,8 @@ def compile_osl():
     return open(oso).read()
 
 
-def paint_mats(names, img=None):
-    """Bake materials. Sockets are made by hand, so no OSL helper is needed."""
+def paint_mats(names, img=None, tiles=''):
+    """Bake materials. Sockets are made by hand, so no OSL helper is needed. `tiles`: folder with photo tiles, see photo/."""
     import hashlib
     code = compile_osl()
     out = {}
@@ -36,12 +36,13 @@ def paint_mats(names, img=None):
         s.name = 'Paint'
         s.bytecode, s.bytecode_hash = code, hashlib.md5(code.encode()).hexdigest()
         for ty, nm in (('NodeSocketInt', 'kind'), ('NodeSocketVector', 'G'), ('NodeSocketColor', 'Aux'), ('NodeSocketFloat', 'AO'), ('NodeSocketFloat', 'AOs'), ('NodeSocketVector', 'BN'), ('NodeSocketVector', 'PP'),
-                       ('NodeSocketFloat', 'ROOFX'), ('NodeSocketFloat', 'ROOFY'), ('NodeSocketFloat', 'RIDGEX')):
+                       ('NodeSocketFloat', 'ROOFX'), ('NodeSocketFloat', 'ROOFY'), ('NodeSocketFloat', 'RIDGEX'), ('NodeSocketString', 'tiles')):
             s.inputs.new(ty, nm, identifier=nm)
         for ty, nm in (('NodeSocketColor', 'Col'), ('NodeSocketColor', 'ORM'), ('NodeSocketFloat', 'Height')):
             s.outputs.new(ty, nm, identifier=nm)
         s.inputs['kind'].default_value = KIND[n]
         s.inputs['ROOFX'].default_value, s.inputs['ROOFY'].default_value, s.inputs['RIDGEX'].default_value = C['roof_x'], C['roof_y'], C['ridge_x']
+        s.inputs['tiles'].default_value = os.path.join(os.path.abspath(tiles), '') if tiles else ''
         uv = t.nodes.new('ShaderNodeUVMap'); uv.uv_map = 'Grain'
         at = t.nodes.new('ShaderNodeAttribute'); at.attribute_name = 'aux'
         ao = t.nodes.new('ShaderNodeAmbientOcclusion'); ao.samples = 3; ao.inputs['Distance'].default_value = .30

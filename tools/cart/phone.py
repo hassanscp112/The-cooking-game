@@ -420,7 +420,7 @@ for o in low.values():
 bpy.context.view_layer.update()
 
 # far away: the whole laid table as a single piece, without what nobody can make out from there
-FAR_OFF = {'Counter_Top_Right', 'Kitchen_Knife', 'Pestle', 'Water_Bucket', 'Soup_Bowl_1', 'Soup_Bowl_2', 'Soup_Bowl_3', 'Ladle_Spare', 'Skimmer', 'Cauldron_Soup'}
+FAR_OFF = {'Counter_Top_Right', 'Kitchen_Knife', 'Pestle', 'Water_Bucket', 'Soup_Bowl_1', 'Soup_Bowl_2', 'Soup_Bowl_3', 'Skimmer', 'Cauldron_Soup'}
 far = join('Cart_Far', [(o, o.matrix_world.copy()) for o in cart + kit if o.name not in FAR_OFF], Vector((0, 0, 0)))
 bpy.ops.object.select_all(action='DESELECT')
 far.select_set(True)

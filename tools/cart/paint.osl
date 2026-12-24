@@ -24,6 +24,41 @@ color ramp4(float t, color a, color b, color c, color d) {
     return mix(c, d, clamp((t - .66) / .34, 0, 1));
 }
 
+// ---- photo surfaces: evened tiles from CC0 scans (photo/make_tiles.py), mean 1, wood grain along x, size in metres
+float rep(float x) { return clamp(x - floor(x), .0006, .9994); }           // texture() here does not repeat a picture by itself
+color scan(string f, float u, float v, float size) {
+    color t = texture(f, rep(u / size), rep(v / size), "width", 0);
+    return color(pow(t[0], 2.2), pow(t[1], 2.2), pow(t[2], 2.2)) / .25;
+}
+float lum(color c) { return .3 * c[0] + .5 * c[1] + .2 * c[2]; }
+color push(color c, float k) { return color(pow(max(c[0], 0), k), pow(max(c[1], 0), k), pow(max(c[2], 0), k)); }
+// one plank of a photo of planks for one board: never crosses a joint of the photo, changes plank every tile length
+color plank(string f, int set, float u, float v, float sd, float size) {
+    float A[10] = {58, 163, 275, 388, 511, 627, 741, 851, 851, 851}; int n = 7;                              // boards
+    if (set == 1) { float B[10] = {61, 171, 286, 402, 516, 631, 746, 861, 973, 973}; n = 8; for (int i = 0; i < 10; i++) A[i] = B[i]; }     // old
+    else if (set == 2) { float B[10] = {21, 167, 320, 466, 611, 757, 899, 899, 899, 899}; n = 6; for (int i = 0; i < 10; i++) A[i] = B[i]; } // grey
+    else if (set == 3) { float B[10] = {112, 286, 458, 627, 794, 963, 963, 963, 963, 963}; n = 5; for (int i = 0; i < 10; i++) A[i] = B[i]; } // paint
+    else if (set == 4) { float B[10] = {530, 960, 960, 960, 960, 960, 960, 960, 960, 960}; n = 1; for (int i = 0; i < 10; i++) A[i] = B[i]; } // beam
+    float U = u / size + 13.7 * sd, k = floor(U), w = ss(.80, .98, U - k);
+    color c = 0;
+    for (int j = 0; j < 2; j++) {
+        float m = j ? w : 1 - w; if (m < .001) continue;
+        float q = noise("cell", sd * 91.7 + 3, k + j), z = noise("cell", sd * 57.3 + 9, k + j);
+        int i = min((int)floor(q * n), n - 1);
+        float a = A[i] + 9, hf = (A[i + 1] - 9 - a) / 2;
+        float y = v / size * 1024 + hf + (set == 4 ? hf * z * 1.6 : 0); y -= floor(y / (4 * hf)) * 4 * hf; if (y > 2 * hf) y = 4 * hf - y;
+        if (z > .5) y = 2 * hf - y;
+        c += m * scan(f, (U + .37 * z) * size, (1 - (a + y) / 1024) * size, size);
+    }
+    return c;
+}
+// a tile laid on by the side a surface faces
+color cast(string f, point q, normal n, float size) {
+    if (fabs(n[2]) > .7) return scan(f, q[0], q[1], size);
+    if (fabs(n[1]) > fabs(n[0])) return scan(f, q[0], q[2], size);
+    return scan(f, q[1], q[2], size);
+}
+
 // growth rings as brush strokes, knots that push the grain aside, long cracks
 color wood(float u0, float v0, float seed, float end, float tone, float ringd,
            color dk, color md, color lt, color hi, color ln, output float ht) {
@@ -102,7 +137,7 @@ void rose(point q, float r, color a, color b, color cream, float sd, output colo
 
 shader paint(
     int kind = 0, vector G = 0, color Aux = 0, float AO = 1, float AOs = 1, normal BN = N, point PP = P,
-    float ROOFX = 2.15, float ROOFY = 1.18, float RIDGEX = .95,
+    float ROOFX = 2.15, float ROOFY = 1.18, float RIDGEX = .95, string tiles = "",
     output color Col = 0, output color ORM = 0, output float Height = 0)
 {
     float seed = Aux[0], end = Aux[1], tone = Aux[2];
@@ -111,12 +146,19 @@ shader paint(
     float edge = 1 - clamp(dot(normalize(BN), Nn), 0, 1);
     float convex = ss(.02, .16, edge) * ss(.45, .85, AOs);
     float grit = fbm(PP[0] * 34, PP[1] * 34, PP[2] * 34), blot = fbm(PP[0] * 5, PP[1] * 5, PP[2] * 5 + 3);
+    int photo = tiles != "";                                                  // surfaces from photo scans instead of drawn noise
+    if (photo) {
+        grit = .34 * (lum(cast(concat(tiles, "dirt.png"), PP + 3 * seed, Nn, .9)) - 1);
+        blot = .62 * (lum(cast(concat(tiles, "stain.png"), PP, Nn, 1.7)) - 1);
+    }
+    float flat_ = clamp(.5 + (tone - .5) * .62, 0, 1);
     color ink = hx(0x1C0F0C);
     color c = .5; float h = 0, rough = .85, metal = 0, wear = .55, inkk = 1;
     color worn = hx(0xC79A62);
 
     if (kind == 1) {                                                         // oak
         c = wood(gu, gv, seed, end, tone, 46, hx(0x4B2C1A), hx(0x744628), hx(0x95602F), hx(0xB37E44), hx(0x2C170F), h); rough = .74;
+        if (photo) c = ramp4(flat_, hx(0x4B2C1A), hx(0x744628), hx(0x95602F), hx(0xB37E44)) * (end > .5 ? .92 * scan(concat(tiles, "end.png"), gu + seed, gv + 3 * seed, .34) : push(plank(concat(tiles, "beam.png"), 4, gu, gv, seed, 1.25), 1.25));
     } else if (kind == 2) {                                                  // scrubbed counter boards
         c = wood(gu, gv, seed, end, tone, 40, hx(0x8D683F), hx(0xAE8654), hx(0xC8A16A), hx(0xDDBD88), hx(0x5E3D25), h);
         float st = ss(.18, .42, blot) * .22; c = mix(c, hx(0x8C633A), st);
@@ -127,8 +169,11 @@ shader paint(
             float id = floor(q); if (noise("cell", point(id, floor(al), i)) > .72) km = max(km, ss(.030, .008, fabs(q - id - .5)) * ss(.5, .3, fabs(al - floor(al) - .5)));
         }
         c = mix(c, hx(0x7A5430), .45 * km); h -= .9 * km; rough = .62; worn = hx(0xEBCF9C); wear = .7;
+        if (photo) { c = ramp4(flat_, hx(0x8D683F), hx(0xAE8654), hx(0xC8A16A), hx(0xDDBD88)) * (end > .5 ? .9 * scan(concat(tiles, "end.png"), gu + seed, gv + 3 * seed, .34) : push(plank(concat(tiles, "boards.png"), 0, gu, gv, seed, 1.9), 1.5));
+                     c = mix(c, hx(0x6E4C2C), ss(.12, .42, blot) * .40); }
     } else if (kind == 3) {                                                  // old dark timber
         c = wood(gu, gv, seed, end, tone, 44, hx(0x2A1711), hx(0x44271A), hx(0x5C3822), hx(0x7A4E2E), hx(0x170B08), h); worn = hx(0x9A6A3E); rough = .78;
+        if (photo) c = ramp4(flat_, hx(0x2A1711), hx(0x44271A), hx(0x5C3822), hx(0x7A4E2E)) * (end > .5 ? .92 * scan(concat(tiles, "end.png"), gu + seed, gv + 3 * seed, .34) : push(plank(concat(tiles, "old.png"), 1, gu, gv, seed, 1.9), 1.2));
     } else if (kind == 4 || kind == 5 || kind == 28) {                       // painted boards
         float hw; color wd = wood(gu, gv, seed, end, tone, 44, hx(0x4B2C1A), hx(0x744628), hx(0x95602F), hx(0xB37E44), hx(0x2C170F), hw);
         float br = n1(gu * 3, gv * 140, s) * .5 + n1(gu * 9, gv * 50, s + 3) * .5;
@@ -136,6 +181,12 @@ shader paint(
         if (kind == 4) pc = ramp4(clamp(.5 + (tone - .5) * .55 + .55 * br + .3 * blot, 0, 1), hx(0x9A6420), hx(0xB98030), hx(0xCF9A44), hx(0xE2B766));
         else if (kind == 5) pc = ramp4(clamp(.5 + .55 * br + .35 * blot, 0, 1), hx(0x6B1A14), hx(0x8E261B), hx(0xA83524), hx(0xC04C31));
         else pc = ramp4(clamp(.5 + .5 * br + .3 * blot, 0, 1), hx(0x1D3B42), hx(0x28505A), hx(0x35656E), hx(0x4A7F85));
+        float skin = 1;
+        if (photo) {                                                         // brushed paint from one scan, bare grey board from another
+            skin = pow(lum(plank(concat(tiles, "paint.png"), 3, gu, gv, seed, 1.15)), 1.5); br = 1.3 * (skin - .95);
+            pc = (kind == 4 ? mix(hx(0xB98030), hx(0xCF9A44), .5 + (tone - .5) * 1.1) : kind == 5 ? mix(hx(0x8E261B), hx(0xA83524), .5) : mix(hx(0x28505A), hx(0x35656E), .5)) * skin * (1 + .8 * blot);
+            wd = hx(0x82603F) * push(plank(concat(tiles, "grey.png"), 2, gu, gv, seed, 1.5), 1.3); hw = lum(wd);
+        }
         color m_red = hx(0x9A2A1E), m_blue = hx(0x24535F), cream = hx(0xEBD5A2);
         float on = 0; color mc = pc;
         if (kind == 4 && fabs(PP[1]) > .40 && fabs(PP[1]) < .47 && fabs(Nn[1]) > .7) {
@@ -166,15 +217,19 @@ shader paint(
             rose(point(PP[1], PP[2] - .656, 0), .165, sg > 0 ? m_blue : m_red, sg > 0 ? m_red : m_blue, cream, 7, mc, on);
             rose(point(fabs(PP[1]) - .262, PP[2] - .700, 0), .060, sg > 0 ? m_red : m_blue, sg > 0 ? m_blue : m_red, cream, 8, mc, on);
         }
-        pc = mix(pc, mc * (.88 + .35 * br), on * .94);
+        pc = mix(pc, mc * (photo ? .15 + .85 * skin : .88 + .35 * br), on * .94);
         // the paint chips at the edges, along the grain and near the road
         float road = ss(.62, .36, PP[2]) * (kind == 4 ? 1 : 0);
         float ch = .55 * ss(.02, .30, edge) + .40 * n1(gu * 5, gv * 45, s + 8) + .35 * grit + .22 * road - .33;
+        if (photo) {                                                         // the scan says where paint lets go, edges and the road say how much
+            float pl = texture(concat(tiles, "peel.png"), rep((gu + 7.3 * seed) / 1.15), rep((gv + 3.1 * seed) / 1.15), "width", 0);
+            ch = 1.1 * (pl - .5) + .42 * ss(.02, .30, edge) + .16 * road + .35 * blot - .045;
+        }
         float bare = ss(.055, .075, ch);
         float rim = ss(.02, .05, ch) * (1 - bare);
         c = mix(pc, wd, bare); c = mix(c, pc * .55, rim * .8);
         h = mix(.35 * br + .9, hw, bare); rough = mix(.52, .8, bare);
-        c = mix(c, hx(0x4A3422), road * .45 * ss(-.1, .35, blot + grit * .5));
+        c = mix(c, hx(0x4A3422) * (1 + grit), road * (photo ? .62 : .45) * ss(-.1, .35, blot + grit * .5));
         wear = .25; worn = hx(0xF0D9A6);
     } else if (kind == 6 || kind == 13 || kind == 14 || kind == 21 || kind == 29 || kind == 43) {   // iron, cooking pot, soot, steel, skimmer, hand tools
         float cd = 1e9, c2 = 1e9; float idc = 0;
@@ -198,6 +253,13 @@ shader paint(
                           if (hypot(gu, gv) < .043 && hd < .27) { c = hx(0x100C0B); metal = 0; h = -2; } }
         c = mix(c, mix(hx(0x5A2C18), hx(0x9A5426), clamp(.5 + grit, 0, 1)), ru * .75); rough = mix(rough, .9, ru); metal = mix(metal, .1, ru);
         worn = hx(0xA9B2B8); wear = kind == 14 ? 0 : .75;
+        if (photo && kind == 6) {
+            color it = cast(concat(tiles, "iron.png"), PP + s, Nn, .62);
+            c = mix(hx(0x36373A), hx(0x4C4F53), .55) * push(it, 1.1);
+            float rd = texture(concat(tiles, "rusted.png"), rep((PP[0] + PP[1]) / .8), rep((PP[2] + .3 * PP[1]) / .8), "width", 0) - .5;
+            ru = ss(.02, .10, 1.2 * rd + .75 * (1 - AOs) + .5 * blot - .22);     // rust sits where water stays: joints and creases
+            c = mix(c, mix(hx(0x5A2C18), hx(0x9A5426), .45) * cast(concat(tiles, "rust.png"), PP + s, Nn, .5), ru * .85); wear = .6;
+        }
     } else if (kind == 7) {                                                  // woad-blue canopy
         float ax = fabs(PP[0]), ay = fabs(PP[1]);
         float tfront = ay / ROOFY, tend = (ax - RIDGEX) / (ROOFX - RIDGEX);
@@ -212,6 +274,10 @@ shader paint(
         float br = fbm(al * 3, t * 5, 2) + .5 * n1(al * 60, t * 5, 6);
         float bleach = .50 + .32 * br + .20 * (.5 - t) + .06 * (noise("cell", si + (endf ? 20 : 0) + (PP[1] > 0 ? 7 : 0)) - .5) * 2;
         c = ramp4(clamp(mix(bleach, steps_(bleach, 7, .3), .5), 0, 1), hx(0x1E3F4A), hx(0x2B5661), hx(0x3E7079), hx(0x6A979A));
+        if (photo) { float m = t * 1.36;
+            color cl = scan(concat(tiles, "cloth.png"), al + .37 * si, m + .21 * si + (PP[1] > 0 ? .4 : 0), .8); float st2 = lum(scan(concat(tiles, "stain.png"), al + 5, m, 1.5)) - 1;
+            bleach = .50 + .20 * (.5 - t) + .12 * (noise("cell", si + (endf ? 20 : 0) + (PP[1] > 0 ? 7 : 0)) - .5) + .42 * st2;
+            c = ramp4(clamp(bleach, 0, 1), hx(0x1E3F4A), hx(0x2B5661), hx(0x3E7079), hx(0x6A979A)) * push(cl, 1.25); }
         float we = sin(al * 1500) * .5 + sin(t * 1.36 * 1500) * .5; h = .35 * we; rough = .93;
         color cream = hx(0xDCC596), mr = hx(0x8E2B20);
         float dsl = (t - .56) * 1.30; float on = 0; color mc = c;
@@ -247,6 +313,9 @@ shader paint(
         float br = fbm(gu * 2.2, gv * 1.2, 3) + .6 * n1(gu * 34, gv * 1.5, 4);
         float t = .48 + .36 * br - .16 * gv + .10 * (id - .5);
         c = ramp4(clamp(mix(t, steps_(t, 7, .3), .5), 0, 1), hx(0x54120F), hx(0x7E1D17), hx(0x9C2E20), hx(0xBB4A30));
+        color cw = 1;
+        if (photo) { cw = push(cast(concat(tiles, "cloth2.png"), PP, Nn, .5), 1.5); br = .8 * (lum(cw) - 1) + .7 * blot;
+                     c = ramp4(clamp(.48 + .5 * blot - .16 * gv + .10 * (id - .5), 0, 1), hx(0x54120F), hx(0x7E1D17), hx(0x9C2E20), hx(0xBB4A30)) * cw; }
         color cream = hx(0xE2C68E);
         if (gv > .855 && gv < .925) c = cream * (.82 + .4 * br);
         else if (gv > .925) c *= .72;
@@ -257,6 +326,7 @@ shader paint(
     } else if (kind == 9) {                                                  // plain red cloth
         float br = fbm(gu * 9, gv * 30, 3);
         c = ramp4(clamp(.5 + .6 * br, 0, 1), hx(0x54120F), hx(0x7E1D17), hx(0x9C2E20), hx(0xBB4A30)); h = .3 * sin(gu * 1500); rough = .92; wear = 0;
+        if (photo) c = ramp4(clamp(.5 + .6 * blot, 0, 1), hx(0x54120F), hx(0x7E1D17), hx(0x9C2E20), hx(0xBB4A30)) * push(cast(concat(tiles, "cloth2.png"), PP, Nn, .5), 1.5);
     } else if (kind == 10) {                                                 // rope
         float t = gu * 130 + gv * 95; float f = t - floor(t); float l = ss(.0, .3, f) * (1 - ss(.7, 1, f));
         c = mix(hx(0x5E4425), mix(hx(0xA78450), hx(0xD2B27A), clamp(l + .4 * grit, 0, 1)), .25 + .75 * l); h = 1.6 * l; rough = .95; wear = 0;
@@ -294,7 +364,7 @@ shader paint(
         float tn = ss(.12, .42, blot + .4 * grit + .35 * (1 - AOs)); c = mix(c, hx(0x5A2E22), tn * .55);
         h = .6 * ss(0, .45, c2 - cd); rough = .27 + .12 * idc + .25 * tn; metal = .95; worn = hx(0xFFD3A0); wear = .7;
     } else if (kind == 17) {                                                 // brass
-        float t = .55 + .5 * blot + .2 * grit; c = ramp4(clamp(t, 0, 1), hx(0x6B4517), hx(0x9E6D24), hx(0xCB9739), hx(0xF0C869));
+        float t = .55 + .5 * blot + .2 * grit; c = ramp4(clamp(t, 0, 1), hx(0x6B4517), hx(0x9E6D24), hx(0xCB9739), hx(0xF0C869)); if (photo) c = hx(0xB4822E) * lum(cast(concat(tiles, "iron.png"), PP, Nn, .5));
         rough = .32; metal = .95; worn = hx(0xFFE6A0); wear = .7;
     } else if (kind == 18) {                                                 // straw coils
         float t = gu * 62; float f = t - floor(t); float b = n1(gu * 40, gv * 420, 2);
@@ -313,7 +383,7 @@ shader paint(
         }
         h += .8 * grit; rough = .62; wear = 0; inkk = .55;
     } else if (kind == 20) {                                                 // leather
-        c = ramp4(clamp(.5 + .7 * blot + .4 * grit, 0, 1), hx(0x3A1C12), hx(0x59301C), hx(0x7B482A), hx(0x9C6A40)); h = grit; rough = .62; worn = hx(0xC08C58); wear = .6;
+        c = ramp4(clamp(.5 + .7 * blot + .4 * grit, 0, 1), hx(0x3A1C12), hx(0x59301C), hx(0x7B482A), hx(0x9C6A40)); if (photo) c = hx(0x6A3C23) * push(cast(concat(tiles, "leather.png"), PP, Nn, .5), 1.2); h = grit; rough = .62; worn = hx(0xC08C58); wear = .6;
     } else if (kind == 22) {                                                 // bark logs, pale split ends
         if (end > .5) { float hh; c = wood(gu, gv, seed, 1, .8, 40, hx(0x9A7040), hx(0xBE9255), hx(0xD6AE70), hx(0xEBCB92), hx(0x5B3820), hh); h = hh; }
         else { float r1 = n1(gu * 9, gv * 46, s), r2 = ss(.10, .02, fabs(n1(gu * 5, gv * 38, s + 4)));
@@ -380,6 +450,8 @@ shader paint(
     if (kind == 6 || kind == 13 || kind == 16 || kind == 29 || kind == 43) h *= 3.2;
     else if (kind == 11 || kind == 12 || kind == 15 || kind == 34 || kind == 19) h *= 2.6;
     else if (kind == 7 || kind == 8) h *= 1.6;
-    ORM = color(AO, clamp(rough + .10 * grit + .12 * crease, .04, 1), clamp(metal * (1 - crease * .5), 0, 1));
+    // the game is always dark: a full metal has nothing to mirror there and turns black, so metal stays at .35 and never gets glossier than .45
+    float rr = clamp(rough + .10 * grit + .12 * crease, .04, 1);
+    ORM = color(AO, metal > .3 ? max(rr, .45) : rr, clamp(metal * .40 * (1 - crease * .5), 0, .35));
     Height = h;
 }

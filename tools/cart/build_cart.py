@@ -43,11 +43,12 @@ if __name__ == '__main__':
     ap.add_argument('--threads', type=int, default=0)
     ap.add_argument('--reuse', default='', help='groups whose pictures are already painted')
     ap.add_argument('--big', default='', help='groups painted at double size')
+    ap.add_argument('--photo', default='', help='folder with the tiles of photo/make_tiles.py: paints from photo scans instead of drawn noise')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     sc, parts, wheels, kp, slots = build()
     names = {m for p in parts + kp for m in p.M} | {m for w in wheels for m in w[0].M}
-    mats = bake.paint_mats(names)
+    mats = bake.paint_mats(names, tiles=a.photo)
     obs = S.place(sc, parts, wheels, mats)
     kobs = S.place(sc, kp, [], mats)
     if a.threads:

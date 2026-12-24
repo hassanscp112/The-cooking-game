@@ -24,7 +24,6 @@ orbit.maxPolarAngle = 1.62;
 
 // ------------------------------------------------------------ light
 const sun = new THREE.DirectionalLight(0xffffff, 3);
-sun.position.set(-5, 7.5, 6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 22 });
@@ -39,18 +38,25 @@ for (const [x, z] of [[-.78, .63], [.78, .63], [-.78, -.63], [.78, -.63]]) {
   const l = new THREE.PointLight(0xffcb92, 0, 6, 1.5);
   l.position.set(x, 2.1, z);
   l.name = 'lamp';
+  if (x * z > 0) {                               // two lanterns across from each other throw the shadows at night
+    l.castShadow = true;
+    l.shadow.mapSize.set(1024, 1024);
+    l.shadow.camera.near = .16;                  // starts outside the lantern's own frame
+    l.shadow.bias = -.002;
+    l.shadow.normalBias = .02;
+  }
   lamps.push(l);
   scene.add(l);
 }
-const fire = new THREE.PointLight(0xff6a20, 0, 2.2, 1.8);
+const fire = new THREE.PointLight(0xff8138, 0, 1.12, 1.6);      // short reach: it must not shine through the counter onto the ground
 fire.position.set(.98, 1.09, .55);
 const fire2 = fire.clone();
 fire2.position.z = -.55;
 scene.add(fire, fire2);
 
 const MOOD = {
-  day: { top: 0x8fb4bd, low: 0xe9dcb8, ground: 0x7d6b4a, sun: 0xfff0d6, si: 3.0, sky: 0xbfd6dc, gr: 0x7a6242, hi: 1.25, back: 0xffe9c8, bi: .9, lamp: .35, fire: .22, glow: 1.5, env: .55, ex: 1.0 },
-  eve: { top: 0x1b2a3a, low: 0x5a4a52, ground: 0x4a4238, sun: 0x8fa9d8, si: .85, sky: 0x5d7391, gr: 0x3a2c22, hi: .55, back: 0xff9a5a, bi: .45, lamp: 1.9, fire: .45, glow: 1.9, env: .30, ex: 1.15 },
+  day: { top: 0x8fb4bd, low: 0xe9dcb8, ground: 0x7d6b4a, sun: 0xfff0d6, si: 3.0, from: [-5, 7.5, 6], sky: 0xbfd6dc, gr: 0x7a6242, hi: 1.25, back: 0xffe9c8, bi: .9, lamp: .35, fire: .22, glow: 1.5, ex: 1.0, ink: [.085, .045, .04] },
+  night: { top: 0x0a1016, low: 0x161d1c, ground: 0x4a4238, sun: 0x86a4c8, si: .85, from: [-5, 4.4, 7.5], sky: 0x6c8088, gr: 0x33302a, hi: .52, back: 0x7f9fc0, bi: .30, lamp: 1.5, lamp2: .3, fire: .55, glow: 1.0, ex: 1.25, ink: [.022, .016, .018] },
 };
 // sky dome and ground share one small shader so the horizon melts away
 const domeU = { top: { value: new THREE.Color() }, low: { value: new THREE.Color() } };
@@ -139,9 +145,9 @@ const RT = (w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatTy
 let rt = {};
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
   depthTest: false, depthWrite: false,
-  uniforms: { img: { value: null }, ink: { value: null }, px: { value: new THREE.Vector2() }, ex: { value: 1 } },
+  uniforms: { img: { value: null }, ink: { value: null }, px: { value: new THREE.Vector2() }, ex: { value: 1 }, line: { value: new THREE.Vector3() } },
   vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader: `varying vec2 v;uniform sampler2D img,ink;uniform vec2 px;uniform float ex;
+  fragmentShader: `varying vec2 v;uniform sampler2D img,ink;uniform vec2 px;uniform float ex;uniform vec3 line;
   vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
   float edge(vec2 u){
     vec4 c=texture2D(ink,u);float e=0.;
@@ -166,7 +172,7 @@ const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMater
     vec2 u=(floor(v/px)+.5)*px;
     vec3 c=texture2D(img,u).rgb*ex;
     c=aces(c*.92);c=pow(c,vec3(1./2.2));
-    c=mix(c,vec3(.085,.045,.04),edge(u)*.9);
+    c=mix(c,line,edge(u)*.9);
     float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,1.06);
     c=floor(c*36.+.5+(bayer(v/px)-.47)*.8)/36.;
     gl_FragColor=vec4(c,1.);}`,
@@ -176,7 +182,7 @@ const quadScene = new THREE.Scene();
 quadScene.add(quad);
 quad.frustumCulled = false;
 
-const S = { mood: 'day' };
+const S = { mood: 'night' };                      // the game is always dark, so the cart is judged in the dark
 let W = 0, H = 0, dpr = 1;
 function size() {
   const w = innerWidth, h = innerHeight;
@@ -214,6 +220,7 @@ function draw() {
   u.ink.value = rt.ink.texture;
   u.px.value.set(1 / rt.img.width, 1 / rt.img.height);
   u.ex.value = MOOD[S.mood].ex;
+  u.line.value.set(...MOOD[S.mood].ink);
   renderer.setRenderTarget(null);
   renderer.setViewport(0, 0, W, H);
   renderer.render(quadScene, flatCam);
@@ -224,10 +231,10 @@ function mood(m) {
   S.mood = m;
   const o = MOOD[m];
   domeU.top.value.set(o.top); domeU.low.value.set(o.low);
-  sun.color.set(o.sun); sun.intensity = o.si;
+  sun.position.set(...o.from); sun.color.set(o.sun); sun.intensity = o.si;
   sky.color.set(o.sky); sky.groundColor.set(o.gr);
   back.color.set(o.back); back.intensity = o.bi;
-  lamps.forEach((l, i) => { l.intensity = o.lamp * (on['Lantern_' + (i + 1)] === false ? 0 : 1); });
+  lamps.forEach((l, i) => { l.intensity = (l.castShadow ? o.lamp : o.lamp2 ?? o.lamp) * (on['Lantern_' + (i + 1)] === false ? 0 : 1); });
   fire.intensity = fire2.intensity = on.Stove === false ? 0 : o.fire;
   for (const k in mats) if (k.endsWith('_Glow')) mats[k].emissiveIntensity = o.glow;
   poke();
@@ -244,7 +251,7 @@ const PARTS = [
   ['Bread basket', ['Bread_Basket', 'Bread_Loaf_1', 'Bread_Loaf_2', 'Bread_Loaf_3', 'Bread_Loaf_4']],
   ['Soup bowls', ['Soup_Bowl_1', 'Soup_Bowl_2', 'Soup_Bowl_3', 'Soup_Bowl_4', 'Soup_Bowl_5']],
   ['Jug', ['Clay_Jug']],
-  ['Hanging tools', ['Hanging_Rail_Right', 'Skillet', 'Skimmer', 'Ladle_Spare']],
+  ['Hanging tools', ['Hanging_Rail_Right', 'Skillet', 'Skimmer']],
   ['Herbs and garlic', ['Hanging_Rail_Left', 'Garlic_String', 'Herb_Bundle_Green', 'Herb_Bundle_Dried']],
   ['Lanterns', ['Lantern_1', 'Lantern_2', 'Lantern_3', 'Lantern_4']],
   ['Shop sign', ['Shop_Sign']],
@@ -290,11 +297,11 @@ function view(n) {
   document.querySelectorAll('#views [data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === n));
   poke();
 }
-$('views').innerHTML = Object.keys(VIEWS).map(n => `<button data-v="${n}">${n}</button>`).join('') + '<button id="mood" aria-pressed="false">Evening</button>';
+$('views').innerHTML = Object.keys(VIEWS).map(n => `<button data-v="${n}">${n}</button>`).join('') + '<button id="mood" aria-pressed="false">Daylight</button>';
 $('views').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.id === 'mood') { const eve = S.mood === 'day'; mood(eve ? 'eve' : 'day'); b.setAttribute('aria-pressed', eve); } else view(b.dataset.v);
+  if (b.id === 'mood') { const day = S.mood !== 'day'; mood(day ? 'day' : 'night'); b.setAttribute('aria-pressed', day); } else view(b.dataset.v);
 });
 orbit.addEventListener('change', poke);
 addEventListener('resize', () => { size(); poke(); });

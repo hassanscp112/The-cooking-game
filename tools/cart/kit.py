@@ -11,7 +11,6 @@ parts = []
 slots = {}
 BAIL = -.177        # how far the big pot's handle has swung down until it rests on the belly
 LOAVES = [(-.098, .0, .0485, .2, 1.0), (.098, .004, .0485, 1.3, .96), (-.004, .090, .1205, 2.2, 1.02), (.004, -.097, .1150, .7, .95)]   # two in the basket, two on top
-LEAN = .051         # how far the ladle has slid towards the rim it leans on
 SEG = 28            # sides of the stove holes and the soup; the phone cart uses fewer
 
 
@@ -235,23 +234,27 @@ def cauldron(cx, z):
         else:
             d = RNG.uniform(0, 6)
             leaf(s, q + Z * .003, v3(math.cos(d), math.sin(d), .1), Z, .020, .009, 'herb')
-    # ladle rests in the pot, bowl under the soup, leaning on the rim
-    l = new('Ladle', (cx - .03, cy + .03, base + .20))
-    ladle(l, v3(cx - .030 - .63 * LEAN, cy + .03 + .78 * LEAN, base + .212), unit(v3(-.42, .52, .92)), .40)
+    # ladle rests in the pot, bowl under the soup, the shaft leaning on the rim. Its point of origin is the middle of the cup
+    d = unit(v3(-.42, .52, .92))
+    c = v3(cx, cy, base + .212) + unit(v3(d[0], d[1], 0)) * .0640
+    l = new('Ladle', (c[0], c[1], base + .20))
+    ladle(l, c, d, .44)
 
 
 def ladle(l, c, d, L, mat='tool'):
+    """Drawn for a hand in the game, thicker than life: cup 13 cm wide, shaft 24 mm, wooden grip 27 mm."""
+    k = 1.5
     side = unit(np.cross(d, Z))
-    l.lathe([(0, -.036), (.022, -.032), (.038, -.018), (.044, 0), (.041, .001), (.035, -.016), (.020, -.028), (0, -.032)], 14, c, Z, mat, True)
-    b = c + unit(v3(d[0], d[1], 0)) * .042
-    path = [b - Z * .006, b + unit(v3(d[0], d[1], 0)) * .010 + Z * .012] + [b + unit(v3(d[0], d[1], 0)) * .012 + Z * .014 + d * (L * t) for t in (.1, .4, .7, .95)]
     o_ = unit(v3(d[0], d[1], 0))
+    l.lathe([(0, -.036 * k), (.022 * k, -.032 * k), (.038 * k, -.018 * k), (.044 * k, 0), (.0415 * k, .001 * k), (.0355 * k, -.016 * k), (.020 * k, -.0285 * k), (0, -.0325 * k)], 18, c, Z, mat, True)
+    b = c + o_ * (.042 * k)
+    a0 = b + o_ * .012 + Z * .014
+    path = [b - Z * .010, b + o_ * .008 + Z * .004] + [a0 + d * (L * t) for t in (.06, .16, .5, .95)]
+    l.sweep(path, ngon(.012, 8), side, mat, scale=lambda t: ((.62, .95) if t < .03 else (.75, 1) if t < .12 else (1, 1)), smooth=True, cap=.002)
     top = path[-1]
-    path += [top + o_ * (.017 - .017 * math.cos(t)) + d * (.017 * math.sin(t)) for t in np.linspace(.45, 3.5, 7)]
-    l.sweep(path, [(q[0] * .8, q[1] * 1.5) for q in ngon(.0062, 6)], side, mat, smooth=True, cap=.001)
-    # wooden sleeve on the handle
-    a, e = b + d * (L * .52) + Z * .016 + unit(v3(d[0], d[1], 0)) * .012, b + d * (L * .92) + Z * .016 + unit(v3(d[0], d[1], 0)) * .012
-    l.sweep([a, lerp(a, e, .5), e], ngon(.0115, 8), side, 'oak', smooth=True, cap=.003)
+    R = .021
+    l.sweep([top - d * .010] + [top + o_ * (R - R * math.cos(t)) + d * (R * math.sin(t)) for t in np.linspace(0, 3.5, 9)], ngon(.0072, 6), side, mat, smooth=True, cap=.001)
+    l.sweep([a0 + d * (L * t) for t in (.50, .53, .71, .89, .92)], ngon(.0136, 10), side, 'oak', scale=lambda t: ((.92, .92) if t < .02 or t > .98 else (1, 1)), smooth=True, cap=.002)
 
 
 def leaf(p, at, d, n, L, w, mat, bend=.25):
@@ -300,23 +303,25 @@ def prep(cx, h):
     p.prism(out, .034, (cx - .12, cy, h + .0175), X, Y, 'board', .005, seed=.63)
     p.ring((cx - .12 - w - .070, cy, h + .0345), Z, .0125, .0028, 12, 4, 'iron')
     k = new('Kitchen_Knife', (cx - .02, cy + .02, h + .035))
-    a = unit(v3(.93, -.36, 0))
-    b = np.cross(Z, a)
-    o = v3(cx - .16, cy + .055, h + .0375)
-    blade = [(0, 0), (.02, -.003), (.13, -.004), (.185, .010), (.215, .034), (.150, .040), (0, .040)]
-    k.prism(blade, .0032, o + a * .0, a, b, 'steel', .0012)
-    k.lathe([(0, 0), (.0125, 0), (.0135, .006), (.0115, .02), (.0125, .06), (.0150, .098), (.0135, .110), (0, .114)], 9, o + b * .026 + Z * .008, -a, 'dark', True, squash=(1, .72))
-    k.lathe([(.0145, -.004), (.0145, .006), (.012, .008)], 9, o + b * .026 + Z * .008, -a, 'brass', False, squash=(1, .8))
+    a = unit(unit(v3(.93, -.36, 0)) - Z * .052)            # lies on its grip and its tip
+    b = unit(np.cross(Z, a))
+    up = np.cross(a, b)
+    o = v3(cx - .16, cy + .055, h + .0345 + .0149)
+    blade = [(0, 0), (.02, -.004), (.150, -.006), (.200, .012), (.235, .052), (.165, .068), (0, .068)]
+    k.prism(blade, .0042, o - b * .020, a, b, 'steel', .0014)
+    g = o + b * .026
+    k.lathe([(0, 0), (.0128, 0), (.0138, .006), (.0126, .025), (.0132, .07), (.0144, .122), (.0136, .144), (.009, .150), (0, .150)], 10, g, -a, 'dark', True)
+    k.lathe([(.0146, -.005), (.0146, .007), (.0130, .009)], 10, g, -a, 'brass', False)
 
     m = new('Mortar', (cx + .27, .10, h))
     c = (cx + .27, .10, h + .001)
     m.lathe([(0, 0), (.058, 0), (.061, .008), (.050, .020), (.046, .030), (.062, .052), (.074, .085), (.078, .112), (.076, .118), (.066, .118), (.060, .095), (.046, .060), (.020, .044), (0, .042)], 26, c, Z, 'stone', True, seed=.8)
     for i in range(4):
         a = math.pi / 4 + i * math.pi / 2
-        m.board(v3(*c) + v3(math.cos(a), math.sin(a), 0) * .070 + Z * .088, v3(*c) + v3(math.cos(a), math.sin(a), 0) * .070 + Z * .114, .026, .028, v3(math.cos(a), math.sin(a), 0), 'stone', .005, seed=.8)
+        m.board(v3(*c) + v3(math.cos(a), math.sin(a), 0) * .0785 + Z * .088, v3(*c) + v3(math.cos(a), math.sin(a), 0) * .0785 + Z * .114, .026, .021, v3(math.cos(a), math.sin(a), 0), 'stone', .005, seed=.8)
     q = new('Pestle', (cx + .27, .10, h + .05))
-    ax = unit(v3(.42, .28, .9))
-    q.lathe([(0, 0), (.015, .004), (.021, .016), (.018, .034), (.0105, .055), (.0098, .110), (.013, .140), (.015, .155), (.010, .166), (0, .168)], 12, v3(*c) + Z * .048 - ax * .004, ax, 'pale', True)
+    ax = unit(v3(.50, .33, .9))
+    q.lathe([(0, 0), (.018, .004), (.0265, .018), (.0245, .036), (.0150, .056), (.0132, .075), (.0132, .135), (.0160, .165), (.0172, .180), (.012, .192), (0, .194)], 12, v3(*c) + Z * .048 + ax * .003, ax, 'pale', True)
 
     # salt and spice box, four lidless wells
     s = new('Spice_Box', (cx + .02, -.20, h))
@@ -360,8 +365,8 @@ def serving(cx, h):
     x, y = cx - .24, .24
     j = new('Clay_Jug', (x, y, h))
     j.lathe([(0, 0), (.060, 0), (.064, .010), (.062, .018), (.084, .060), (.093, .105), (.086, .150), (.062, .190), (.047, .215), (.047, .245), (.056, .262), (.055, .268), (.048, .266), (.040, .245), (.040, .215), (.054, .185), (.05, .18), (0, .17)], 30, (x, y, h + .0005), Z, 'jug', True, seed=.33, grain='round')
-    path = [v3(x + .044, y, h + .240), v3(x + .085, y, h + .250), v3(x + .116, y, h + .222), v3(x + .122, y, h + .180), v3(x + .108, y, h + .142), v3(x + .084, y, h + .125)]
-    j.sweep(path, [(q[0] * 1.4, q[1]) for q in ngon(.0085, 7)], Y, 'jug', smooth=True, cap=.002, seed=.33, tone=.05, ups=[Z, Z, X, X, X, -Z + X])
+    loop = [(.042, .240), (.066, .257), (.094, .262), (.122, .254), (.143, .234), (.154, .206), (.153, .176), (.141, .147), (.121, .122), (.098, .106), (.080, .100)]
+    j.sweep([v3(x + a, y, h + b) for a, b in loop], ngon(.0122, 8), Y, 'jug', smooth=True, cap=.002, seed=.33, tone=.05)
 
 
 # ---------------------------------------------------------------- hanging
@@ -395,22 +400,20 @@ def hanging():
         for i in range(5):
             slots[f'Slot_Rail_{nm}_{i + 1}'] = (s * px, lerp(-.44, .44, i / 4), zr)
     x = px
-    # right rail: pan, skimmer, spare ladle
+    # right rail: pan and skimmer, with round grips a hand can close around
     p = new('Skillet', slots['Slot_Rail_Right_2'])
     q = hook(rail['Right'], slots['Slot_Rail_Right_2'], d=X)
-    c = v3(x, q[1], q[2] - .345)
-    p.sweep([q + Z * .008, q - Z * .10, q - Z * .190, q - Z * .224 + X * .025], rect(.024, .007, .002), X, 'pot', cap=.002, scale=lambda t: (.75 + .5 * t, 1))
-    p.ring(q - Z * -.002, X, .012, .0032, 10, 5, 'pot')
+    c = v3(x, q[1], q[2] - .345 - LONGER)
+    bend = [q - Z * .012, q - Z * .035 + X * .006, q - Z * .075 + X * .014, q - Z * .230 + X * .016, c + Z * .150 + X * .016, c + Z * .108 + X * .020]
+    p.sweep(bend, ngon(.0135, 8), X, 'pot', cap=.002, smooth=True, scale=lambda t: ((.55, .55) if t < .04 else (.85, .85) if t < .14 else (1, 1) if t < .93 else (1.25, .8)))
+    p.ring(q - Z * -.002, X, .015, .0045, 10, 5, 'pot')
     p.lathe([(0, -.006), (.092, -.006), (.112, .004), (.122, .030), (.126, .034), (.121, .036), (.104, .006), (.088, .001), (0, .001)], 32, c, X, 'pot', True, seed=.7)
-    p = new('Skimmer', slots['Slot_Rail_Right_3'])
-    q = hook(rail['Right'], slots['Slot_Rail_Right_3'], d=X)
-    p.sweep([q + Z * .006, q - Z * .12, q - Z * .255, q - Z * .275 + X * .004], rect(.013, .005, .0015), X, 'tool', cap=.001)
-    c = q - Z * .325 + X * .006
-    p.lathe([(0, -.012), (.030, -.009), (.052, .0), (.054, .002), (.030, -.005), (0, -.008)], 16, c, X, 'skim', True, grain='planar', ref=(0, 1, 0))
-    p = new('Ladle_Spare', slots['Slot_Rail_Right_4'])
+    p = new('Skimmer', slots['Slot_Rail_Right_4'])
     q = hook(rail['Right'], slots['Slot_Rail_Right_4'], d=X)
-    p.sweep([q + Z * .006, q - Z * .12, q - Z * .25, q - Z * .285 + X * .012], rect(.013, .005, .0015), X, 'tool', cap=.001)
-    p.lathe([(0, -.036), (.022, -.032), (.038, -.018), (.044, 0), (.041, .001), (.035, -.016), (.020, -.028), (0, -.032)], 14, q - Z * .288 + X * .052, Z, 'tool', True)
+    c = q - Z * .400 + X * .006
+    p.ring(q - Z * -.002, X, .015, .0045, 10, 5, 'tool')
+    p.sweep([q - Z * .012, q - Z * .035, q - Z * .070, q - Z * .250, c + Z * .085, c + Z * .062], ngon(.0130, 8), X, 'tool', cap=.002, smooth=True, scale=lambda t: ((.55, .55) if t < .05 else (.85, .85) if t < .16 else (1, 1) if t < .8 else (.8, .8) if t < .95 else (1.2, .45)))
+    p.lathe([(0, -.018), (.045, -.0135), (.078, .0), (.081, .003), (.045, -.0085), (0, -.013)], 18, c, X, 'skim', True, grain='planar', ref=(0, 1, 0))
 
     # left rail: garlic, herbs
     x = -px
@@ -507,6 +510,9 @@ def storage(z):
     path = [v3(x, y, z + .248) + d * (.134 * math.cos(t)) + v3(-d[1], d[0], 0) * (.105 * math.sin(t)) * .75 + Z * (.075 * math.sin(t)) for t in np.linspace(-.15, math.pi + .15, 13)]
     b.sweep(path, ngon(.0075, 6), Z, 'rope', smooth=True, cap=.002)
     b.lathe([(0, .185), (.112, .185), (.117, .186)], n * 2, (x, y, z), Z, 'water', True)
+
+
+LONGER = .070                                              # the pan's handle, against its first length
 
 
 def build(bays):
