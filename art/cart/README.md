@@ -19,6 +19,9 @@ Sizes are real metres. The counter is 1.0 m high, 3.44 m long and 1.48 m deep. T
 - Every part turns and moves around its own sensible point: wheels round their axle, posts from their foot, hanging tools from their hook.
 - `Slot_...` empties mark where things attach: three bays, two burners, six counter spots, ten hooks, four lanterns, two shelf spots and the sign.
 - `Cauldron_Soup` is a separate surface, so real liquid can replace it.
+- The hooks belong to the hanging rails, so a tool comes off the rail without its hook.
+- `Drawer` is hollow and slides half a metre out towards the cook (+y in Blender) without touching anything.
+- Nothing here has collision shapes. The game adds its own simple ones.
 
 ## PC and phone
 
@@ -41,5 +44,11 @@ All sizes are in `tools/cart/config.py`. After a change, build again (Python wit
 
 The painted flowers sit at fixed places on the body, so move them in `tools/cart/paint.osl` if the body changes a lot.
 
-`tools/cart/viewer/` is the page that shows the cart in both looks. It needs `cart.glb` (from `finish.py build OUT --web DIR`) and
+`tools/cart/viewer/` is the page that shows the cart in the game's pixel look. It needs `cart.glb` (from `finish.py build OUT --web DIR`) and
 `phone.glb` (`phone_all.glb` from `phone.py`) beside it.
+
+## Checks
+
+`python tools/cart/checks/floating.py full` (or `light` for the phone cart) lists pieces that touch nothing. `same_plane.py` lists
+faces that lie in the same plane and would flicker. Run both after a change of shape. What is left today: a few millimetres
+between fire logs and leaves, and the hidden top of the frame under the counter.

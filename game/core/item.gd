@@ -61,7 +61,7 @@ func _dress() -> void:
 	ShapeMath.add_bodies(card.solid, self)
 	var food: bool = card.get("food", false)
 	skin = Paint.part(Cards.FOOD if food else Cards.KIT, card.model)
-	skin.material_override = Paint.mat(Cards.FOOD_PAINT if food else Cards.KIT_PAINT)
+	skin.material_override = Paint.mat(Cards.FOOD_PAINT if food else Cards.KIT_PAINT, 0.0, card.get("tint", Color.WHITE))
 	add_child(skin)
 	var b := skin.mesh.get_aabb()
 	_wide = maxf(b.size.x, b.size.z) * 0.5
@@ -351,7 +351,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	_last_v = st.linear_velocity
 	for i in st.get_contact_count():
 		var other := st.get_contact_collider_object(i)
-		if other is Item and not other.mine() and other.holders.is_empty():
+		if other is Item and not other.mine() and other.holders.is_empty() and not kitchen.rides_with_a_friend(other):
 			kitchen.claim.call_deferred(other)
 		var hit := st.get_contact_impulse(i).length() / mass
 		if _clack <= 0.0 and hit > 0.22 and bump > 0.12:

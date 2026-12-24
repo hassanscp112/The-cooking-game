@@ -98,7 +98,7 @@ def guard(cx, R, side, name, detail=True):
         t = v3(-math.sin(a), 0, math.cos(a))
         wid = (r + th / 2) * (a1 - a0) / n * 1.012
         o = v3(cx, 0, R) + d * (r + th / 2 + RNG.uniform(-.0015, .0015))
-        p.board(o + Y * y0, o + Y * (y1 + side * RNG.uniform(-.004, .003)), wid, th, d, 'ochre', .005, tone=RNG.uniform(.35, .7), jit=.0006)
+        p.board(o + Y * y0, o + Y * (y1 + side * (RNG.uniform(-.004, .003) - .009)), wid, th, d, 'ochre', .005, tone=RNG.uniform(.35, .7), jit=.0006)
     # face ring (painted red) and iron edge
     m = 22
     ang = [lerp(a0 - .02, a1 + .02, i / m) for i in range(m + 1)]
@@ -477,7 +477,9 @@ def roof(detail=True):
             edge = min(1, 8 * min(u, 1 - u) * L / .4)
             wav = (.020 * math.sin(math.pi * fr) + .010 * math.sin(s * 5.1 + ph)) * v * edge + .012 * v
             q = v3(a[0] + d[0] * s, a[1] + d[1] * s, C['eave_z'] + .004 - dz * v)
-            return q + out * (.006 + wav)
+            # at the corners the cloth reaches out sideways too, so it closes with its neighbour
+            side = max(0, 1 - s / .10) * -1 + max(0, 1 - (L - s) / .10)
+            return q + (out + v3(d[0], d[1], 0) * side) * (.006 + wav)
         vl.cloth(lambda u, v, f=fn: f(u, 1 - v), nu, 5, .008, 'valance',
                  lambda u, v, L=L, n=n, k=k: (u * n + k * 20.0, 1 - v), True, seed=.2 + k * .17)
         # rope that ties the edge to the ring
@@ -492,7 +494,7 @@ def roof(detail=True):
         q.lathe([(.060, -.012), (.060, .012), (.034, .026), (.026, .046), (.040, .062), (.062, .092), (.064, .116), (.048, .148), (.022, .172), (.016, .190), (0, .192)],
                 12, (x, 0, z), Z, 'red', True)
         q.lathe([(.029, .040), (.033, .044), (.033, .052), (.029, .056)], 12, (x, 0, z), Z, 'brass', True)
-        q.lathe([(.006, .180), (.005, .43), (0, .455)], 6, (x, 0, z), Z, 'iron', False)
+        q.lathe([(.011, .180), (.010, .43), (0, .462)], 6, (x, 0, z), Z, 'iron', False)
         def fl(u, v, s=s, x=x, z=z):
             w = lerp(.055, .008, u ** 1.0)
             return v3(x + .006 + u * .27, .018 * math.sin(u * 7 + s) * u ** .5, z + .355 - u * .03 + (v - .5) * 2 * w)

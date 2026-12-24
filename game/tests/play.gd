@@ -15,6 +15,7 @@ var _mark := "-"
 
 
 func _process(dt: float) -> void:
+	_report()
 	if _trace == null or main.kitchen.my_cook() == null:
 		return
 	var c := main.kitchen.my_cook()
@@ -40,6 +41,19 @@ func _ready() -> void:
 	for c in a[1].split(";"):
 		await _do(c.strip_edges())
 	get_tree().quit()
+
+
+var _watch := false
+
+
+func _report() -> void:
+	if _watch:
+		var f := main.kitchen.flat
+		var j: HandJob = f._job
+		var cuts := main.kitchen.get_node("Cuts")
+		if j and f.hand().held:
+			var e: Array = cuts.edge_of(f.hand().held)
+			print("%s st %d along %.4f high %.4f want %.4f top %.4f sure %s lift %s edge %.4f slit %s n %d" % [Engine.get_process_frames(), j._state, j._at.x, j._high - 1, j._want - 1, j._top - 1, j._sure, j._lift, (f.hand().held.global_transform * (e[0] as Vector3).lerp(e[1], 0.62)).y - 1, cuts.slits.values().map(func(x: Object) -> float: return snappedf(x.deep, .01)), main.kitchen.items.size()])
 
 
 func thing(n: String) -> Item:
@@ -187,6 +201,35 @@ func _do(c: String) -> void:
 			_mark = w[1]
 		"see":
 			print("SEE state ", f.state, " job ", f.job, " over ", f.over.kind if f.over else "", " held ", f.hand().held.kind if f.hand().held else "", " cargo ", f.hand().held.cargo.size() if f.hand().held else 0, " done ", f.done, " place ", f._place.origin.snappedf(0.001), f._place_ok)
+		"open":                                             # open NAME DX DY DZ D X Z: cut it there and lay the piece down at X Z, its cut face up
+			var fd: Food = thing(w[1])
+			var cu := main.kitchen.get_node("Cuts")
+			var n := Vector3(float(w[2]), float(w[3]), float(w[4])).normalized()
+			var id := main.kitchen.new_id()
+			var pc: Food = cu._split(fd, n, float(w[5]), id, true, 1)
+			if pc:
+				var b := Basis(Quaternion(n, Vector3.UP))
+				pc.global_transform = Transform3D(b, Vector3(float(w[6]), 1.035 - pc.lump.along(n).x + pc.mid.dot(n), float(w[7])))
+				pc.freeze = true
+		"watch":
+			_watch = not _watch
+		"pieces":                                           # how every piece of a food lies: place, size, how far it has tipped over
+			for it in main.kitchen.items:
+				if it is Food and it.root == thing(w[1]).root:
+					var ax: Vector3 = it.global_basis * (Vector3.UP if it.traits.axis == 1 else Vector3.BACK)
+					print("PIECE %d at %s size %.1f x %.1f x %.1f mm tipped %.0f" % [it.id, it.global_position.snappedf(0.001), it._half.x * 2000, it._half.y * 2000, it._half.z * 2000, rad_to_deg(asin(clampf(absf(ax.y), 0, 1)))])
+		"foods":                                            # one line per piece of food, to compare tables
+			for it in main.kitchen.items:
+				if it is Food:
+					print("FOOD %d %s cuts %d corners %d mm3 %d at %.3f %.3f %.3f" % [it.id, it.kind, it.cuts, it.lump.p.size(), roundi(it.volume() * 1e9), it.global_position.x, it.global_position.y, it.global_position.z])
+		"film":                                             # from here on every frame is drawn: for --write-movie
+			RenderingServer.render_loop_enabled = true
+		"cutting":                                          # where the knife is in its work
+			var j: HandJob = f._job
+			var cuts := main.kitchen.get_node("Cuts")
+			var e: Array = cuts.edge_of(f.hand().held) if f.hand().held else [Vector3.ZERO]
+			print("CUT state ", j._state if j else -1, " auto ", j._auto if j else 0, " high ", snappedf(j._high, .0001) if j else 0, " want ", snappedf(j._want, .0001) if j else 0, " top ", snappedf(j._top, .0001) if j else 0, " floor ", snappedf(j._floor, .0001) if j else 0,
+				" edge ", (f.hand().held.global_transform * e[0]).snappedf(.0001) if f.hand().held else 0, " slits ", cuts.slits.values().map(func(x: Object) -> float: return snappedf(x.deep, .01)), " skid ", cuts._skid.keys(), " things ", main.kitchen.items.size())
 		"say":
 			for it in main.kitchen.items:
 				print(it.id, " ", it.kind, " ", it.global_position.snappedf(0.001), " up ", snappedf(it.global_basis.y.y, 0.01), " v ", snappedf(it.linear_velocity.length(), 0.01), " held ", it.holders.size(), " boss ", it.boss)

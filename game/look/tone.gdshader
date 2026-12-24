@@ -6,8 +6,8 @@ uniform vec2 small_size = vec2(640.0, 360.0);
 uniform float exposure = 1.0;
 uniform float color_levels = 32.0;
 uniform float grain = 1.0;            // 1: even steps through a 4x4 checker, 0: finer steps in the dark with a breath of noise
-uniform float vignette = 0.6;
-uniform float saturation = 0.92;
+uniform float vignette = 0.4;
+uniform float saturation = 0.96;
 
 const float BAYER[16] = float[](
 	0.0, 8.0, 2.0, 10.0,

@@ -10,7 +10,7 @@ const touch = matchMedia('(pointer:coarse)').matches;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: q.has('shot') });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.toneMapping = THREE.NoToneMapping;       // the last pass does it, the same for both looks
+renderer.toneMapping = THREE.NoToneMapping;       // the last pass does it
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 renderer.autoClear = false;
 
@@ -19,7 +19,7 @@ const cam = new THREE.PerspectiveCamera(38, 1, .05, 80);
 const orbit = new OrbitControls(cam, canvas);
 orbit.enableDamping = true;
 orbit.minDistance = .35;
-orbit.maxDistance = 14;
+orbit.maxDistance = 24;
 orbit.maxPolarAngle = 1.62;
 
 // ------------------------------------------------------------ light
@@ -97,10 +97,11 @@ function paintGround() {
   return c;
 }
 const gcan = paintGround();
-const tex = (src, near) => {
+const tex = src => {
   const t = new THREE.CanvasTexture(src);
   t.colorSpace = THREE.SRGBColorSpace;
-  if (near) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; } else t.anisotropy = 8;
+  t.magFilter = t.minFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
   return t;
 };
 const shrink = (src, n) => {
@@ -119,8 +120,7 @@ const fade = m => {                                // ground melts into the hori
   };
   return m;
 };
-const groundM = { A: fade(new THREE.MeshLambertMaterial({ map: tex(shrink(gcan, 512), true) })), B: fade(new THREE.MeshStandardMaterial({ map: tex(gcan), roughness: 1 })) };
-const ground = new THREE.Mesh(new THREE.CircleGeometry(12, 48).rotateX(-Math.PI / 2), groundM.B);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(12, 48).rotateX(-Math.PI / 2), fade(new THREE.MeshLambertMaterial({ map: tex(shrink(gcan, 512)) })));
 {
   const uv = ground.geometry.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1, uv.getY(i) * 1);
@@ -129,71 +129,46 @@ ground.receiveShadow = true;
 scene.add(ground);
 
 // a small warm room for the shine on copper, glaze and soup
-function envMap(mood) {
-  const s = new THREE.Scene();
-  const m = MOOD[mood];
-  s.background = new THREE.Color(m.top).multiplyScalar(.55);
-  const box = (c, k, w, h, x, y, z) => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, .1), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide }));
-    b.position.set(x, y, z); b.lookAt(0, 0, 0); s.add(b);
-  };
-  if (mood === 'day') { box(0xfff0d0, 9, 4, 3, -5, 6, 5); box(0xd8e8ee, 2.2, 7, 4, 5, 4, 4); box(0xfff0d8, 3, 6, 2, 2, 4, -7); }
-  else { for (const [x, z] of [[-3, 3], [3, 3], [-3, -3], [3, -3]]) box(0xffa548, 9, 1, 1.3, x, 3.2, z); box(0x8fa9d8, 1.6, 6, 4, -5, 6, 5); }
-  box(m.ground, .5, 12, 12, 0, -4, .01);
-  const p = new THREE.PMREMGenerator(renderer);
-  const t = p.fromScene(s, .03).texture;
-  p.dispose();
-  return t;
-}
-const env = { day: envMap('day'), eve: envMap('eve') };
-
-// ------------------------------------------------------- the two looks
-const mats = {};                                  // name -> {A, B}
-const meshes = [];
+// ------------------------------------------------------- the pixel look
+const mats = {};
 const inkM = new THREE.ShaderMaterial({            // normals and depth, for the drawn outlines
   vertexShader: 'varying vec3 n;varying float d;void main(){n=normalMatrix*normal;vec4 p=modelViewMatrix*vec4(position,1.);d=-p.z;gl_Position=projectionMatrix*p;}',
   fragmentShader: 'varying vec3 n;varying float d;void main(){gl_FragColor=vec4(normalize(n)*.5+.5,d);}',
 });
-const RT = (w, h, s, near) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: s, minFilter: near ? THREE.NearestFilter : THREE.LinearFilter, magFilter: near ? THREE.NearestFilter : THREE.LinearFilter });
+const RT = (w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
 let rt = {};
 const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
   depthTest: false, depthWrite: false,
-  uniforms: { img: { value: null }, ink: { value: null }, px: { value: new THREE.Vector2() }, A: { value: 0 }, ex: { value: 1 }, w: { value: 1 } },
+  uniforms: { img: { value: null }, ink: { value: null }, px: { value: new THREE.Vector2() }, ex: { value: 1 } },
   vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-  fragmentShader: `varying vec2 v;uniform sampler2D img,ink;uniform vec2 px;uniform float A,ex,w;
+  fragmentShader: `varying vec2 v;uniform sampler2D img,ink;uniform vec2 px;uniform float ex;
   vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-  float edge(vec2 u,float k){
+  float edge(vec2 u){
     vec4 c=texture2D(ink,u);float e=0.;
     vec2 o[4];o[0]=vec2(1.,0.);o[1]=vec2(-1.,0.);o[2]=vec2(0.,1.);o[3]=vec2(0.,-1.);
     vec3 cn=normalize(c.xyz*2.-1.+1e-4);
     for(int i=0;i<4;i++){
-      vec4 s=texture2D(ink,u+o[i]*px*k);
+      vec4 s=texture2D(ink,u+o[i]*px);
       float dd=(s.w-c.w)/max(c.w,.1);
       float slope=.018/max(cn.z,.12);
       e=max(e,smoothstep(slope,slope*2.2+.004,dd)*step(.05,c.w));
       vec3 sn=normalize(s.xyz*2.-1.+1e-4);
       float turn=smoothstep(.30,.95,1.-dot(cn,sn));
-      if(A>.5){                                       // from afar, thin gaps between boards would turn into dots
-        vec3 on=normalize(texture2D(ink,u-o[i]*px*k).xyz*2.-1.+1e-4);
-        turn*=mix(1.,smoothstep(.12,.45,1.-dot(on,sn)),smoothstep(1.6,3.2,c.w));
-      }
-      e=max(e,(A>.5?.55:.62)*turn*step(abs(dd),.05)*step(.05,s.w)*step(.05,c.w));
+      vec3 on=normalize(texture2D(ink,u-o[i]*px).xyz*2.-1.+1e-4);     // from afar, thin gaps between boards would turn into dots
+      turn*=mix(1.,smoothstep(.12,.45,1.-dot(on,sn)),smoothstep(.7,1.7,c.w));
+      e=max(e,.55*turn*step(abs(dd),.05)*step(.05,s.w)*step(.05,c.w));
     }
     return e*(1.-smoothstep(7.,16.,c.w)*.6);
   }
   float b2(vec2 a){a=floor(a);return fract(a.x/2.+a.y*a.y*.75);}
   float bayer(vec2 p){return b2(.5*p)*.25+b2(p);}
   void main(){
-    vec2 u=v;
-    if(A>.5)u=(floor(v/px)+.5)*px;
+    vec2 u=(floor(v/px)+.5)*px;
     vec3 c=texture2D(img,u).rgb*ex;
     c=aces(c*.92);c=pow(c,vec3(1./2.2));
-    if(A>.5){c=mix(c,vec3(.085,.045,.04),edge(u,1.)*.9);
-      float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,1.06);
-      c=floor(c*36.+.5+(bayer(v/px)-.47)*.8)/36.;}
-    else{vec2 j=px*.38;float e=(edge(u+j,w)+edge(u-j,w)+edge(u+vec2(j.x,-j.y),w)+edge(u+vec2(-j.x,j.y),w))*.25;c=mix(c,vec3(.075,.04,.035),e*.82);
-      float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,1.02);
-      vec2 q=v-.5;c*=1.-dot(q,q)*.28;}
+    c=mix(c,vec3(.085,.045,.04),edge(u)*.9);
+    float g=dot(c,vec3(.3,.59,.11));c=mix(vec3(g),c,1.06);
+    c=floor(c*36.+.5+(bayer(v/px)-.47)*.8)/36.;
     gl_FragColor=vec4(c,1.);}`,
 }));
 const flatCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -201,7 +176,7 @@ const quadScene = new THREE.Scene();
 quadScene.add(quad);
 quad.frustumCulled = false;
 
-const S = { look: 'A', mood: 'day', cut: .5 };
+const S = { mood: 'day' };
 let W = 0, H = 0, dpr = 1;
 function size() {
   const w = innerWidth, h = innerHeight;
@@ -213,11 +188,7 @@ function size() {
   cam.updateProjectionMatrix();
   for (const k in rt) rt[k].dispose();
   const ah = Math.round(360 * Math.max(1, h / w)), aw = Math.round(ah * w / h);
-  rt = { A: RT(aw, ah, 0, true), Ai: RT(aw, ah, 0, true), B: RT(W, H, touch ? 2 : 4, false), Bi: RT(W, H, touch ? 2 : 4, false) };
-}
-function wear(look) {
-  for (const m of meshes) m.material = mats[m.userData.m][look];
-  ground.material = groundM[look];
+  rt = { img: RT(aw, ah), ink: RT(aw, ah) };
 }
 function ink(target) {
   const bg = scene.background;
@@ -231,38 +202,24 @@ function ink(target) {
   scene.background = bg;
   ground.visible = dome.visible = true;
 }
-function pass(look, x0, x1) {
-  wear(look);
-  scene.environment = look === 'B' ? env[S.mood] : null;
-  scene.environmentIntensity = MOOD[S.mood].env;
-  sky.intensity = MOOD[S.mood].hi * (look === 'A' ? 1.25 : .8);
-  renderer.shadowMap.enabled = true;
-  renderer.setRenderTarget(rt[look]);
+function draw() {
+  sky.intensity = MOOD[S.mood].hi * 1.25;
+  renderer.setRenderTarget(rt.img);
   renderer.setClearColor(0x000000, 1);
   renderer.clear();
   renderer.render(scene, cam);
-  ink(rt[look + 'i']);
-  const u = quad.material.uniforms, t = rt[look];
-  u.img.value = t.texture;
-  u.ink.value = rt[look + 'i'].texture;
-  u.px.value.set(1 / t.width, 1 / t.height);
-  u.A.value = look === 'A' ? 1 : 0;
+  ink(rt.ink);
+  const u = quad.material.uniforms;
+  u.img.value = rt.img.texture;
+  u.ink.value = rt.ink.texture;
+  u.px.value.set(1 / rt.img.width, 1 / rt.img.height);
   u.ex.value = MOOD[S.mood].ex;
-  u.w.value = Math.max(1, H / 900);
   renderer.setRenderTarget(null);
   renderer.setViewport(0, 0, W, H);
-  renderer.setScissorTest(true);
-  renderer.setScissor(Math.round(x0 * W), 0, Math.round((x1 - x0) * W), H);
   renderer.render(quadScene, flatCam);
-  renderer.setScissorTest(false);
 }
 let dirty = 3;
 const poke = () => { dirty = 3; };
-function draw() {
-  if (S.look === 'A') pass('A', 0, 1);
-  else if (S.look === 'B') pass('B', 0, 1);
-  else { pass('A', 0, S.cut); pass('B', S.cut, 1); }
-}
 function mood(m) {
   S.mood = m;
   const o = MOOD[m];
@@ -272,7 +229,7 @@ function mood(m) {
   back.color.set(o.back); back.intensity = o.bi;
   lamps.forEach((l, i) => { l.intensity = o.lamp * (on['Lantern_' + (i + 1)] === false ? 0 : 1); });
   fire.intensity = fire2.intensity = on.Stove === false ? 0 : o.fire;
-  for (const k in mats) if (k.endsWith('_Glow')) { mats[k].A.emissiveIntensity = o.glow; mats[k].B.emissiveIntensity = o.glow; }
+  for (const k in mats) if (k.endsWith('_Glow')) mats[k].emissiveIntensity = o.glow;
   poke();
 }
 
@@ -324,7 +281,7 @@ const VIEWS = {
 };
 function view(n) {
   const [p, t, f] = VIEWS[n];
-  const k = cam.aspect < 1.45 && f < 50 ? 1.45 / cam.aspect : 1;
+  const k = f < 50 ? Math.max(1, 1.1 / cam.aspect) : 1;
   orbit.target.set(...t);
   cam.position.set(...p).sub(orbit.target).multiplyScalar(k).add(orbit.target);
   cam.fov = f;
@@ -339,26 +296,6 @@ $('views').addEventListener('click', e => {
   if (!b) return;
   if (b.id === 'mood') { const eve = S.mood === 'day'; mood(eve ? 'eve' : 'day'); b.setAttribute('aria-pressed', eve); } else view(b.dataset.v);
 });
-function look(l) {
-  S.look = l;
-  document.querySelectorAll('#looks button').forEach(b => b.setAttribute('aria-pressed', b.dataset.look === l));
-  const two = l === 'AB';
-  $('split').style.display = two ? 'block' : 'none';
-  $('ta').style.display = $('tb').style.display = two ? 'block' : 'none';
-  cut(S.cut);
-}
-function cut(x) {
-  S.cut = Math.min(.96, Math.max(.04, x));
-  $('split').style.left = S.cut * 100 + '%';
-  $('split').setAttribute('aria-valuenow', Math.round(S.cut * 100));
-  $('ta').style.right = `calc(${100 - S.cut * 100}% + 26px)`;
-  $('tb').style.left = `calc(${S.cut * 100}% + 26px)`;
-  poke();
-}
-$('looks').addEventListener('click', e => { const b = e.target.closest('button'); if (b) look(b.dataset.look); });
-$('split').addEventListener('pointerdown', e => { $('split').setPointerCapture(e.pointerId); e.preventDefault(); });
-$('split').addEventListener('pointermove', e => { if ($('split').hasPointerCapture(e.pointerId)) cut(e.clientX / innerWidth); });
-$('split').addEventListener('keydown', e => { const d = { ArrowLeft: -.03, ArrowRight: .03 }[e.key]; if (d) { cut(S.cut + d); e.preventDefault(); } });
 orbit.addEventListener('change', poke);
 addEventListener('resize', () => { size(); poke(); });
 if (innerWidth < 900) $('panel').open = false;
@@ -369,39 +306,28 @@ const FILES = { full: ['cart.glb', 11e6], phone: ['phone.glb', 5e6], far: ['far.
 const models = {};
 let shown = '';
 function dressUp(g, kind) {
-  const list = [], nodes = {};
+  const nodes = {};
   g.scene.traverse(o => {
     if (!o.isMesh) return;
-    const src = o.material, soup = o.name.startsWith('Cauldron_Soup') || o.parent.name === 'Cauldron_Soup', nm = kind + src.name + (soup ? '~soup' : '');
+    const src = o.material, nm = kind + src.name;
     if (!mats[nm]) {
-      const glow = src.name.endsWith('_Glow');
-      src.map.anisotropy = 8;
-      const low = src.map.userData.low || (src.map.userData.low = tex(shrink(src.map.image, kind === 'full' ? 512 : 1024), true));
+      const low = tex(shrink(src.map.image, kind === 'full' ? 512 : 1024));
       low.flipY = false;
-      const A = new THREE.MeshLambertMaterial({ map: low });
-      let B = src;
-      if (glow) { A.emissive = new THREE.Color(0xffffff); A.emissiveMap = low; src.emissive = new THREE.Color(0xffffff); src.emissiveMap = src.map; }
-      if (src.normalScale) src.normalScale.set(1, 1);
-      if (soup) {                                 // broth keeps its colour when seen from the side
-        B = new THREE.MeshPhysicalMaterial({ map: src.map, normalMap: src.normalMap, roughnessMap: src.roughnessMap, metalnessMap: src.metalnessMap, metalness: 1, roughness: 1, specularIntensity: .42 });
-      }
-      mats[nm] = { A, B };
+      const m = mats[nm] = new THREE.MeshLambertMaterial({ map: low });
+      if (src.name.endsWith('_Glow')) { m.emissive = new THREE.Color(0xffffff); m.emissiveMap = low; }
     }
-    o.userData.m = nm;
+    o.material = mats[nm];
     o.castShadow = o.receiveShadow = true;
     if (nm.endsWith('_Glow')) o.castShadow = false;
-    list.push(o);
   });
   g.scene.traverse(o => { if (o.name) nodes[o.name] = o; });
-  models[kind] = { root: g.scene, list, nodes };
+  models[kind] = { root: g.scene, nodes };
 }
 function use(kind) {
   if (shown) scene.remove(models[shown].root);
   shown = kind;
   const m = models[kind];
   scene.add(m.root);
-  meshes.length = 0;
-  meshes.push(...m.list);
   for (const k in node) delete node[k];
   Object.assign(node, m.nodes);
   document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === kind));
@@ -424,12 +350,10 @@ document.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', (
 size();
 view('Front');
 load(q.get('m') || (touch ? 'phone' : 'full')).then(() => {
-  look(S.look);
+  mood(S.mood);
   if (q.has('shot')) window.shot = async o => {
     if (o.m) await load(o.m);
     if (o.mood) mood(o.mood);
-    if (o.look) look(o.look);
-    if (o.cut) cut(o.cut);
     if (o.view) view(o.view);
     if (o.cam) { VIEWS.x = o.cam; view('x'); }
     if (o.flat !== undefined) every(!o.flat);
