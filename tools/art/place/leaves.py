@@ -270,7 +270,7 @@ def green_places():
     a, b = np.array(fell['from'], float), np.array(fell['to'], float)
     for i in np.flatnonzero(g.random(len(q)) < want * .55):
         k = np.clip((q[i] - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
-        if np.hypot(*(q[i] - a - (b - a) * k)) < fell['thick'] * .62 or np.hypot(*(q[i] - at.L['road_stone'][:2])) < .55:
+        if np.hypot(*(q[i] - a - (b - a) * k)) < fell['thick'] * .62:
             continue
         what = 'Fern' if g.random() < .62 else 'Bush'
         size = .75 + .55 * g.random()
