@@ -11,7 +11,12 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Pour, stir | aim at the vessel, hold and move | hold on the vessel and move |
 | Knead | aim at the dough with an empty hand, hold and move | hold on the dough and move |
 | Drag and drop | hold, move, let go | the same |
-| Walk | WASD | stick, lower left |
+| Run | WASD | stick, lower left |
+| Sprint | Shift | push the stick out over its ring |
+| Jump | Space | the arrow, lower right |
+| Throw what you hold | aim far away and click; the dot grows when it will land in a pot or a friend's hands | tap there |
+| Catch | an empty hand does it by itself | the same |
+| Shove a friend | aim at them with an empty hand and click | tap them |
 | Menu | Esc | three lines |
 
 The hand finds its own way: it reaches, closes and places by itself, and the player only drives one simple motion at a time. The first controls, where the mouse moved the hand directly, were too hard. They are kept in `../archive/hands-v1/`.
@@ -22,6 +27,7 @@ Together: one player presses Start cooking. The others, on the same Wi-Fi, pick 
 - `core/` the kitchen. A hand is only a place in space (`Hand.aim`) and how hard it closes (`Hand.squeeze`). Mouse, finger, network and later a VR controller all set just those two.
 - The hands are felt mittens (`../tools/art/make_hands.py`), like those of the travelers. Inside they have the bones of four fingers and a thumb, so they still close around whatever they hold (`core/fingers.gd`). The realistic hands are kept in `../archive/hands-with-skin/`.
 - `input/` turns a look or a tap into what the hand does. `flat_hands.gd` decides what a click means here, finds a free place to put things and moves the hand there. `mouse.gd` and `touch.gd` only feed it.
+- `core/stride.gd` how a cook gets around: speed, slide, jump, bumping, how much the hands feel of it. All numbers stand at the top. The view itself never shakes.
 - `input/jobs/` one file per hand motion that is more than pour, stir or knead (see `input/hand_job.gd`). Bigger pieces of the kitchen (soup, cuts) are nodes of their own, see `PARTS` in `core/kitchen.gd`.
 - `core/item.gd` a held thing is exactly where the hand is and pushes nothing. What lies in a held vessel travels along as its cargo and slides out over the lip when it is tipped far enough.
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
@@ -30,12 +36,16 @@ Together: one player presses Start cooking. The others, on the same Wi-Fi, pick 
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
 - `ui/` start sign, small moving pictures for pour, stir and knead, menu, speed check. `sound/`, `world/` as named.
 
+Content rule for everything: no magic, no cross shapes (not even by accident), nothing haram (pork, alcohol, gambling, religious signs). Look at each new part for it before it goes in.
+
 Whoever holds a thing moves it, and the others see it. Dough is sent as presses, not as shapes.
 
 ## Test
     godot --headless --fixed-fps 60 res://tests/run.tscn     # the rules of the kitchen
     godot --headless --fixed-fps 60 res://tests/run.tscn -- _pouring _fingers     # only some of them
     CookingHands.exe -- practice 300                         # a finished build plays by itself for 300 seconds, then closes
+    godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger
+    tests/fun_two.sh                                         # two players throw to each other, shove and jump
     tests/two.sh                                             # two players, then compares their tables
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
 

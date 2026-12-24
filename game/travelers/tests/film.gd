@@ -151,7 +151,11 @@ func _do(c: String) -> void:
 			var b := _bowl()
 			b.global_transform = Transform3D(Basis(), Vector3(0.30, 1.003, 0.47))
 			b.reset_physics_interpolation()
-			if w[0] == "soup":
+			var real: Node = main.kitchen.get_node_or_null("Liquids")
+			if w[0] == "soup" and real != soup:
+				real.brews[b.id] = Brew.new({"broth": Hollow.of(b).room * 0.7}, 20.0 + 80.0 * float(w[1]))
+				print("REAL ", real.taste(b))
+			elif w[0] == "soup":
 				soup.dish[b.id] = {amount = 0.8, heat = float(w[1]), salt = float(w[2]) if w.size() > 2 else 0.0, burnt = float(w[3]) if w.size() > 3 else 0.0, parts = {broth = 0.7, onion = 0.2}}
 			else:
 				for it in main.kitchen.items:

@@ -23,6 +23,11 @@ func _ready() -> void:
 	g.kitchen = k
 	k.add_child(g)
 	k.parts.append(g)
+	var real := k.get_node_or_null("Liquids")
+	if real:
+		k.parts.erase(real)
+		real.name = "Real"
+		real.free()
 	soup.name = "Liquids"
 	k.add_child(soup)
 	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]

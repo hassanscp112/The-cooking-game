@@ -3,7 +3,8 @@
 Hooded travelers with no face, only darkness in the hood, and an emoji that shows what they think of the food (Hassan, 2026-12-24).
 The four earlier ones (witch, gnomes, hunter, miller) are shelved on branch `claude/project-thread-0o87j5`; their designs are not used here.
 
-**Now: Hassan finds the first traveler "decent but not enough". How the figures look belongs to the thread "Design several hooded figures"; skeleton, movement, white faces, reactions and sounds belong to "Make the hooded travelers".**
+How the figures look: "Design several hooded figures" and "Design knights and other faceless travelers". Skeleton, movement, white faces, reactions and sounds: "Make the hooded travelers".
+**Hassan's rule for every figure: no cross (not even two seams or straps that meet), nothing of crusaders, monks, priests or magic. The list of traps is in `faceless/README.md` under "Not in this game".**
 
 ## In the game (`game/travelers/`)
 - `guests.gd` who comes, which bowl is for whom, and the messages between players. A piece of the kitchen, like the soup and the cuts.
@@ -28,6 +29,18 @@ The faces are drawn cell by cell in `tools/travelers/faces.py`.
 - `../../archive/travelers-first-figure/`: the first hooded traveler ("wool"), replaced by the slimmer ones. `game/travelers/tests/turn.tscn` shows a figure alone from all sides.
 - `kit.py`: figures with bones, cloth and one picture from Python. `scans.py`: small tiles from the shared CC0 photo scans.
 
+## The hooded ones (`hooded/`)
+Five that stay (Hassan's "yes", 2026-12-24): `wanderer.py` (giant spoon on the back), `lantern.py` (its light hangs from its own hood, beside the face so the cook can read it), `sleeper.py` (quilt and mattress), `door.py` (took its front door along), `nest.py` (straw, a bird's nest on the hood). The one with two heads was turned down: `archive/travelers-two-in-one-cloak/`. No second one like it.
+`cooks.py N`: what the players look like to each other, 0 to 3: yellow dough, red pepper, blue pancake, green pudding cloth. In `Figure.KINDS` with `cook = true`, so they never come as guests (`Figure.travelers()`). They have the travelers' skeleton and no arms or hands of their own: those are the player's.
+
+    cd tools/travelers && python3 hooded/lantern.py ../../game/assets/travelers/        # one figure: glb and png, 10 to 40 s; then godot --headless --path game --import
+    python3 hooded/cooks.py ../../game/assets/travelers/ 2                              # one cook
+
+- `tailor.py`: how they are made. A `Folk` gives the body, its bones and slim measures. Each piece of cloth starts as a net round the body, falls on it (`f.fall`, `drape.py`), is thinned out and painted (`f.wear`). From the inside out; a cloak falls before the cape that lies on it. Falls are kept in `/tmp/tailor`.
+- `common.py`: hoods, sleeves, trousers, boots, mittens, belts and bags they share.
+- About 3,100 to 3,900 triangles, one 512 picture and one material each.
+- Look at one from four sides, at the counter, drinking, and on the log from the front and from behind. Is the face free as seen from the cart?
+
 ## A new figure
 1. `game/assets/travelers/NAME.glb` and `NAME.png` (512 x 512, one material, painted; vertex colour: r shade, g which cloth 0 / 0.5 / 1, b how much the face lights it). It stands on y = 0, looks to -Z, metres, no bone turned at rest.
 2. One line in `Figure.KINDS`: `"name": {file = "NAME"}`. From then on it comes by itself, no two alike at one fire as long as there are enough, and every player sees the same one.
@@ -40,6 +53,6 @@ The faces are drawn cell by cell in `tools/travelers/faces.py`.
 9. Look at it: `film.tscn` with `who NAME; seat; ...`, and alone from four sides with `turn.tscn -- OUT.png 3.4 0.9 0.35 NAME`. Check: hood over the face when it drinks, cloak on the log, sleeves with raised arms, skirt when it sits.
 
 ## Not decided or not there yet
-- More figures, what counts as good food (`taste.gd`), when travelers come by themselves (`Guests.coming` is off).
-- There is only one figure so far. Travelers walk through each other if two want the same spot.
-- Speed: about 0.05 ms of script for one traveler on the cloud machine. Never measured on a phone.
+- What counts as good food (`taste.gd`), when travelers come by themselves (`Guests.coming` is off).
+- Travelers walk through each other if two want the same spot.
+- Speed: five on their logs take about 1.0 ms of script a frame on the cloud machine. Never measured on a phone.
