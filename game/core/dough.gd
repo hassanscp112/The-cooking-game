@@ -10,13 +10,15 @@ const N := 1 + RINGS * SPOKES
 const MARKS := 72                # size of the picture that remembers finger marks
 const THIN := 0.006
 const HANG := 1.3
+const ROUND := 0.085            # a new lump, metres
+const HIGH := 0.055
 
 var x := PackedFloat32Array()
 var z := PackedFloat32Array()
 var h := PackedFloat32Array()    # height of each column
 var v := PackedFloat32Array()    # dough in each column, never changes in total
-var radius := 0.085
-var tall := 0.055
+var radius := ROUND
+var tall := HIGH
 var presses := 0                 # how many presses this lump has had: friends compare this
 
 var _mesh := ArrayMesh.new()
@@ -38,20 +40,7 @@ func _dress() -> void:
 	card = {model = "", mass = 0.8, sound = "soft", solid = [{can = 0.0, to_y = 0.045, r = 0.09}], grips = [{rim = 0.09, y = 0.030}], room = 0.03}
 	for a in [x, z, h, v]:
 		a.resize(N)
-	var i := 0
-	for r in RINGS + 1:
-		for s in (1 if r == 0 else SPOKES):
-			var q := float(r) / RINGS
-			var a := TAU * (s + 0.5 * (r % 2)) / SPOKES
-			var wob := 1.0 + 0.035 * sin(a * 3.0 + 1.0) + 0.02 * sin(a * 5.0)      # nobody shapes a perfect circle
-			x[i] = cos(a) * q * radius * wob
-			z[i] = sin(a) * q * radius * wob
-			h[i] = tall * pow(maxf(1.0 - pow(q * 0.97, 3.2), 0.0), 0.5) + 0.004
-			_uv.append(Vector2(0.5 + cos(a) * q * 0.485, 0.5 + sin(a) * q * 0.485))
-			i += 1
-	var ar := _areas()
-	for k in N:
-		v[k] = h[k] * ar[k]
+	_shape()
 	_make_index()
 	_marks.resize(MARKS * MARKS)
 	_marks_img = Image.create_from_data(MARKS, MARKS, false, Image.FORMAT_L8, _marks)
@@ -72,6 +61,34 @@ func _dress() -> void:
 	add_child(_body_at)
 	_new_body()
 	_draw()
+
+
+## the lump as it comes from the kneading trough
+func _shape() -> void:
+	var i := 0
+	_uv.resize(N)
+	for r in RINGS + 1:
+		for s in (1 if r == 0 else SPOKES):
+			var q := float(r) / RINGS
+			var a := TAU * (s + 0.5 * (r % 2)) / SPOKES
+			var wob := 1.0 + 0.035 * sin(a * 3.0 + 1.0) + 0.02 * sin(a * 5.0)      # nobody shapes a perfect circle
+			x[i] = cos(a) * q * ROUND * wob
+			z[i] = sin(a) * q * ROUND * wob
+			h[i] = HIGH * pow(maxf(1.0 - pow(q * 0.97, 3.2), 0.0), 0.5) + 0.004
+			_uv[i] = Vector2(0.5 + cos(a) * q * 0.485, 0.5 + sin(a) * q * 0.485)
+			i += 1
+	var ar := _areas()
+	for k in N:
+		v[k] = h[k] * ar[k]
+
+
+func fresh() -> void:
+	_shape()
+	_marks.fill(0)
+	_marks_new = true
+	presses = 0
+	_new_body()
+	_dirty = true
 
 
 # ------------------------------------------------------------ the net
@@ -123,11 +140,14 @@ func press(points: Array) -> void:
 			continue
 		# how much this bit widens now. Thin dough gives less and less
 		var give := minf(over / here, 0.12) * 0.42 * smoothstep(THIN, 0.030, here)
+		var far := r * 5.0
 		for i in N:
 			var dx := x[i] - px
+			if dx > far or dx < -far:
+				continue
 			var dz := z[i] - pz
 			var d := sqrt(dx * dx + dz * dz)
-			if d < 0.0001 or d > r * 5.0:
+			if d < 0.0001 or d > far:
 				continue
 			var f := give * (1.0 if d < r else pow(r / d, 2.35))
 			x[i] += dx * f
@@ -172,8 +192,12 @@ func height(px: float, pz: float) -> float:
 	var s := 0.0
 	var w := 0.0
 	for i in N:
-		var d := (x[i] - px) * (x[i] - px) + (z[i] - pz) * (z[i] - pz)
-		best = minf(best, d)
+		var dx := x[i] - px
+		if dx > 0.02 or dx < -0.02:
+			continue
+		var d := dx * dx + (z[i] - pz) * (z[i] - pz)
+		if d < best:
+			best = d
 		if d < 0.0004:
 			var k := 1.0 / (d + 0.000004)
 			s += h[i] * k

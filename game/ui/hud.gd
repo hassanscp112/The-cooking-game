@@ -8,6 +8,7 @@ signal go(where: String)
 signal leave
 signal check
 signal redraw_mode
+signal tidy
 
 const INK := Color("2a1712")
 const CREAM := Color("f6e7c1")
@@ -210,6 +211,9 @@ func _make_pause() -> void:
 	_number.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_number)
 	v.add_child(_button("Back to the table", func() -> void: show_pause(false)))
+	v.add_child(_button("Tidy the table", func() -> void:
+		show_pause(false)
+		tidy.emit()))
 	v.add_child(_button("Speed check, 20 seconds", func() -> void:
 		show_pause(false)
 		check.emit()))

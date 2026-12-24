@@ -41,6 +41,7 @@ func _ready() -> void:
 	hud.leave.connect(leave)
 	hud.check.connect(speed_check)
 	hud.redraw_mode.connect(_other_mode)
+	hud.tidy.connect(kitchen.tidy)
 	hud.pressed_button.connect(_button)
 	Net.joined.connect(_joined)
 	Net.failed.connect(_failed)

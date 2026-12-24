@@ -50,6 +50,14 @@ func _do(c: String) -> void:
 			for k in Dough.N:
 				hs += d.h[k] * (k % 17)
 			print("SUM dough %.4f amount %.7f presses %d r %.4f | %s" % [hs, d.amount(), d.presses, d.radius, t])
+		"bench":
+			await _bench()
+		"check":
+			main.speed_check()
+		"othermode":
+			main._other_mode()
+		"mode":
+			print("MODE ", RenderingServer.get_current_rendering_method())
 		"print":
 			print("T%.1f " % (Time.get_ticks_msec() / 1000.0), w[1], " cooks ", main.kitchen.cooks.keys(), " me ", main.kitchen.me(), " online ", Net.online, " cooking ", main.cooking, " note ", main.hud._note.text, " toast ", main.hud._toast.text)
 		"leave":
@@ -158,6 +166,41 @@ func _do(c: String) -> void:
 			for it in main.kitchen.items:
 				print(it.id, " ", it.kind, " ", it.global_position.snappedf(0.001), " up ", snappedf(it.global_basis.y.y, 0.01), " v ", snappedf(it.linear_velocity.length(), 0.01), " held ", it.holders.size(), " boss ", it.boss)
 			print("cook ", main.kitchen.cooks.keys(), " state ", f.state if f else -1, " fps ", Engine.get_frames_per_second())
+
+
+## what the busy pieces of script cost, in thousandths of a second. A slow phone needs about 6 to 10 times as long
+func _bench() -> void:
+	var k := main.kitchen
+	var d: Dough = k.items[1]
+	var c := k.my_cook()
+	var h := c.hands[0]
+	h.aim = Transform3D(Basis(Vector3.UP, PI), d.global_position + Vector3(0, 0.045, 0))
+	var pts := h.press_points()
+	var out := {}
+	var time := func(what: String, times: int, f: Callable) -> void:
+		var t := Time.get_ticks_usec()
+		for i in times:
+			f.call()
+		out[what] = snappedf((Time.get_ticks_usec() - t) / 1000.0 / times, 0.001)
+	time.call("dough press", 30, func() -> void: d.feel(pts))
+	time.call("dough settle", 30, func() -> void: d._level(0.03))
+	time.call("dough draw", 30, func() -> void: d._draw())
+	time.call("dough marks", 30, func() -> void: d._calm = 5; d._fade_marks())
+	time.call("dough top_at", 30, func() -> void: d.top_at(d.global_position))
+	time.call("hand frame", 100, func() -> void: h.show_frame(0.016, true))
+	time.call("fingers wrap", 30, func() -> void: h.fingers.wrap(k.items[3].shapes(), h.grip))
+	time.call("flat frame", 60, func() -> void: main.kitchen.flat.frame(0.016))
+	time.call("kitchen frame", 60, func() -> void: k._process(0.016))
+	time.call("riders", 60, func() -> void: k.riders(k.items[3]))
+	print("BENCH ", out)
+	RenderingServer.render_loop_enabled = true
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	for v in [main.view.view, get_viewport()]:
+		var r: RID = v.get_viewport_rid()
+		print("DRAWS ", RenderingServer.viewport_get_render_info(r, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), " triangles ", RenderingServer.viewport_get_render_info(r, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
+			" shadow draws ", RenderingServer.viewport_get_render_info(r, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), " triangles ", RenderingServer.viewport_get_render_info(r, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
+	print("MEMORY textures ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, " MB, buffers ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576, " MB")
 
 
 var _fingers := {}

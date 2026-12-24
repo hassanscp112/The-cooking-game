@@ -213,7 +213,11 @@ func carry_along(it: Item, st: PhysicsDirectBodyState3D, dv: Vector3, dw: Vector
 	if level > 0.0:
 		for o in riders(it):
 			if o.mine():
-				o.linear_velocity += (dv + dw.cross(o.global_position - st.transform.origin)) * level
+				var arm := o.global_position - st.transform.origin
+				var own := o.linear_velocity - (st.linear_velocity - dv) - (st.angular_velocity - dw).cross(arm)   # how it moves inside
+				own = own * 0.90
+				own.y = minf(own.y, 0.15)
+				o.linear_velocity = o.linear_velocity.lerp(st.linear_velocity + st.angular_velocity.cross(arm) + own, level)
 				o.angular_velocity *= 0.9
 				o.ride()
 
@@ -446,6 +450,34 @@ func _read_items(data: PackedByteArray, who: int) -> void:
 		var vel := Vector3(b.get_half(), b.get_half(), b.get_half())
 		if id < items.size() and items[id].boss == who:    # only the one who has it may move it
 			items[id].hear(t, vel)
+
+
+## everything nobody holds goes back to its place, with a fresh lump of dough
+func tidy() -> void:
+	if not host():
+		if linked():
+			_ask_tidy.rpc_id(1)
+		return
+	for it in items:
+		if it.holders.is_empty():
+			it.set_boss(1)
+			_say_boss.rpc(it.id, 1)
+			if it is Dough:
+				it.fresh()
+				_say_dough.rpc(it.id, it.pack())
+			it.global_transform = it.home
+			it.linear_velocity = Vector3.ZERO
+			it.angular_velocity = Vector3.ZERO
+			it.reset_physics_interpolation()
+			it.quiet = 0.0
+			_still[it.id] = false
+	Sfx.play("puff", Vector3(0, 1.1, 0), 0.6)
+
+
+@rpc("any_peer", "reliable")
+func _ask_tidy() -> void:
+	if host() and cooks.has(multiplayer.get_remote_sender_id()):
+		tidy()
 
 
 func go_home(it: Item) -> void:
