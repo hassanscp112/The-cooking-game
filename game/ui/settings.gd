@@ -4,7 +4,6 @@ class_name Settings
 ##   Settings.put("sound", 7)      sets it, keeps it, and tells the listeners
 ##   Settings.hear(callable)       called with the name of what changed; once now, with ""
 
-const KEPT := "user://settings.cfg"
 const USUAL := {
 	sound = 8.0,                 # 0 to 10, everything
 	forest = 8.0,                # 0 to 10, fire, wind and water alone
@@ -18,6 +17,7 @@ const USUAL := {
 	name = "",                   # what friends read over your head, "": the device's own name
 }
 static var now := USUAL.duplicate()
+static var file := "user://settings.cfg"
 static var keep := true          # tests leave the player's file alone
 static var _ears: Array[Callable] = []
 static var _read := false
@@ -28,7 +28,7 @@ static func begin() -> void:
 		return
 	_read = true
 	var f := ConfigFile.new()
-	if f.load(KEPT) != OK:
+	if f.load(file) != OK:
 		return
 	for k: String in USUAL:
 		var v: Variant = f.get_value("settings", k, USUAL[k])
@@ -55,7 +55,7 @@ static func put(what: String, value: Variant) -> void:
 	var f := ConfigFile.new()
 	for k: String in now:
 		f.set_value("settings", k, now[k])
-	f.save(KEPT)
+	f.save(file)
 
 
 static func forget() -> void:

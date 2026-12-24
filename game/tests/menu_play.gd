@@ -3,8 +3,9 @@ extends "res://tests/play.gd"
 ##   point X Y [S]          the mouse goes there, 0..1 of the window        press / release / tap X Y
 ##   word WORD              the mouse goes to that word in the soup          key NAME     up, down, left, right, accept, cancel
 ##   type 482913            on the keyboard; enter
-##   sit KIND SEAT FACE     somebody sits by the fire                       glass 0/1    without or with words and buttons
+##   nobody / sit KIND SEAT FACE     who sits by the fire                     glass 0/1    without or with words and buttons
 ##   board PAGE             that page of the slate                          set NAME VALUE     a setting
+##   film                   first of all, with --write-movie FILE.avi --fixed-fps 30
 ##   seen                   what is on the screen, in words                 come          as if a friend were here (for pictures only)
 
 var _at := Vector2(0.5, 0.2)
@@ -85,6 +86,22 @@ func _do(c: String) -> void:
 			k.add_cook(77, 1, "Ali")
 			k.cooks[77].place = Vector2(0.9, 1.6)
 			k.cooks[77].head = Vector3(0.9, 1.64, 1.6)
+		"film":                                             # with --write-movie: draws every picture, and the pointer too
+			RenderingServer.render_loop_enabled = true
+			var top := CanvasLayer.new()
+			top.layer = 50
+			var c := Control.new()
+			c.draw.connect(func() -> void:
+				if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
+					main.hud._inked_on(c, "finger", _at * c.get_viewport_rect().size + Vector2(1.5, 13), 3.0))
+			top.add_child(c)
+			add_child(top)
+			get_tree().process_frame.connect(c.queue_redraw)
+		"nobody":
+			var there: Guests = main.kitchen.get_node("Guests")
+			for t: Traveler in there.who.values():
+				t.free()
+			there.who.clear()
 		"glass":
 			main.hud.visible = w[1] == "1"
 		"seen":

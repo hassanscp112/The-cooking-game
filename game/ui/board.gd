@@ -35,6 +35,8 @@ var _note: Label
 var _dots: Chalk
 var _way := []                   # the pages one came through
 var _in := 0.0
+var _lift := 0.0
+var keyboard := func() -> int: return DisplayServer.virtual_keyboard_get_height() if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD) else 0      # tests have one of their own
 var _t := 0.0
 var _found := {}
 var _typed := ""                 # a friend's number
@@ -229,7 +231,17 @@ func _process(dt: float) -> void:
 			var w := _sheet.get_node_or_null(n)
 			if w:
 				w.queue_redraw()
+	_lift = lerpf(_lift, _in_the_way(), 1.0 - exp(-12.0 * dt)) if _in > 0.0 else 0.0
 	_place()
+
+
+## a phone's keyboard comes up from below: how far the slate has to go up so that one sees what one types
+func _in_the_way() -> float:
+	var f := get_viewport().gui_get_focus_owner()
+	if not (f is LineEdit and _sheet.is_ancestor_of(f)):
+		return 0.0
+	var high: float = keyboard.call() * size.y / maxf(get_window().size.y, 1.0)
+	return maxf(0.0, f.get_global_rect().end.y + _lift + 18.0 - (size.y - high)) if high > 0.0 else 0.0
 
 
 ## the slate comes up from below like something one lifts, a little turned, and then it is quite still, so that one can read
@@ -240,6 +252,7 @@ func _place() -> void:
 	var e := _in - 1.0
 	e = 1.0 + 2.2 * e * e * e + 1.2 * e * e if page else _in * _in        # up with a little too much swing, down without
 	var at := (rest + Vector2(40.0, room.y * 0.95) * (1.0 - e)).round() if _in < 1.0 else rest.round()
+	at.y -= _lift
 	var lean := 0.20 * (1.0 - e)
 	_sheet.size = _big
 	_sheet.pivot_offset = _big * 0.5
@@ -613,8 +626,8 @@ func _draw_control(on: Control, what: String, word: String, touch: bool) -> void
 			Marks.draw(on, "bare", m, 5.0, Color(c, 0.75))
 			on.draw_rect(Rect2((m + Vector2(-2.5, -17.5)).round(), Vector2(5, 15)), Color(0.90, 0.50, 0.20))
 			for s: float in [-1.0, 1.0]:                     # forwards and back
-				for i in 3:
-					on.draw_rect(Rect2((m + Vector2(31 + i * 5, s * (12 + i * 5)) - Vector2(2.5, 2.5)).round(), Vector2(25 - i * 10, 5)), Color(0.90, 0.50, 0.20))
+				for i in 4:
+					on.draw_rect(Rect2((m + Vector2(43.0 - (14 - i * 4), s * (9 + i * 4) - 2)).round(), Vector2(28 - i * 8, 4)), Color(0.90, 0.50, 0.20))
 		"keys":
 			for k: Array in [["W", Vector2(0, -20)], ["A", Vector2(-34, 14)], ["S", Vector2(0, 14)], ["D", Vector2(34, 14)]]:
 				_key(on, m + k[1], k[0], 30)

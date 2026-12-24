@@ -381,14 +381,14 @@ func _draw_aim() -> void:
 				var q: Vector2 = at + n[0] - along * (4.0 + i * 6.0)
 				var half := along.abs() * 3.0 + along.orthogonal().abs() * (3.0 + i * 5.0) + Vector2(ink, ink)
 				_aim.draw_rect(Rect2((q - half).round(), half * 2.0), INK if ink else CARROT)
-	_inked("finger" if touch else "mouse", at + way, 4.0)
+	_inked_on(_aim, "finger" if touch else "mouse", at + way, 4.0)
 
 
 ## a chalk picture with a dark line round it, to stand on anything
-func _inked(what: String, at: Vector2, dot: float) -> void:
+func _inked_on(on: Control, what: String, at: Vector2, dot: float) -> void:
 	for o: Vector2 in [Vector2(-3, 0), Vector2(3, 0), Vector2(0, -3), Vector2(0, 3)]:
-		Marks.draw(_aim, what, at + o, dot, INK)
-	Marks.draw(_aim, what, at, dot, CHALK)
+		Marks.draw(on, what, at + o, dot, INK)
+	Marks.draw(on, what, at, dot, CHALK)
 
 
 # ------------------------------------------------------------ messages
