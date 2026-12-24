@@ -3,21 +3,20 @@
 from dress import *  # noqa
 
 COAT, SEAM, HOSE = hexc('#4d4f4a'), hexc('#8a7c60'), hexc('#574536')
-SHIELD_RED, SHIELD_PALE = hexc('#57302a'), hexc('#8b7c60')
+SHIELD_DARK, SHIELD_PALE = hexc('#3d4a48'), hexc('#8b7c60')
 
 HAT_Y = 159.0
 TILT = rad(-17)                                   # pushed back a little, so one sees under the brim
 
 
 def hat():
-    """a kettle hat: a bowl with a ridge, a broad brim that slopes down"""
+    """a kettle hat: a smooth bowl, a broad brim that slopes down. No ridge: with the arrow it would make a cross seen from above"""
     ring_ = [(HAT_Y - 4.2, 28.0, -1.2), (HAT_Y - 3.4, 28.4, 0), (HAT_Y + .6, 19.0, 0), (HAT_Y + 2.6, 17.4, 0), (HAT_Y + 8.5, 16.8, 0), (HAT_Y + 14, 13.6, 0), (HAT_Y + 17.4, 7.6, 0), (HAT_Y + 18.4, .02, 0)]
     a = rad(np.linspace(-180, 180, 19))
     rows = []
     for y, r, _ in ring_:
         x, z = around(a, r, r * (1.02 if r > 20 else 1.08), r * 1.08, 2.05)
-        ridge = 1.6 * np.exp(-(x / 2.2) ** 2) if HAT_Y + 3 < y else 0
-        rows.append(np.stack([x, y + ridge + (.9 * np.sin(2 * a + 1.0) if r > 20 else 0) + 0 * x, z], 1))
+        rows.append(np.stack([x, y + (.9 * np.sin(2 * a + 1.0) if r > 20 else 0) + 0 * x, z], 1))
     P = np.array(rows)
     P[:2, 13:15] += [0, 2.2, 0]                                                                       # the brim got bent there
     c, s = np.cos(TILT), np.sin(TILT)
@@ -30,15 +29,16 @@ def hat():
         r = np.hypot(a_['p'][:, 0], a_['p'][:, 2])
         k = np.arctan2(a_['p'][:, 0], a_['p'][:, 2]) / (2 * np.pi) * 16
         x, y = (k % 1 - .5) * 2 * np.pi * r / 16, r - 20.4
-        c_ = np.where((np.hypot(x - .5, y + .5) < 1.05)[:, None], c_ * .5, c_)
-        c_ = np.where((np.hypot(x, y) < .95)[:, None], c_ * 1.6, c_)
+        flat_ = a_['n'][:, 1] > .45
+        c_ = np.where((stud(x - .6, y + .6, 1.0) & flat_)[:, None], c_ * .55, c_)
+        c_ = np.where((stud(x, y, .95) & flat_)[:, None], c_ * 1.6, c_)
         return np.where((np.abs(r - 26.6) < .5)[:, None], c_ * .6, c_)
     return cloth(P, U, V, weights(P[..., 0].size, head=1.), paint, lambda q: q - V3(0, HAT_Y - 9, 0), closed=True, thick=1.0, inside=.10, crease=34)
 
 
 def arrow():
     """in at the right, out at the left"""
-    A, Z = V3(24.0, HAT_Y + 18.5, 7.5), V3(-22.5, HAT_Y + 8.0, -5.5)
+    A, Z = V3(20.0, HAT_Y + 25.0, 12.0), V3(-20.5, HAT_Y + 4.5, -9.0)
     d = unit(Z - A)
 
     def shaft(a):
@@ -115,10 +115,8 @@ def coat():
         c = quilt(a['u'], a['v'], a['p'], COAT, w_)
         p = a['p']
         c = worn(c, dict(fold=0), p, .4, 62)
-        front = (np.abs(p[:, 0]) < .55) & (p[:, 2] < 0)
-        c = np.where(front[:, None], c * .4, c)
         for y in (117, 108, 99, 83.5, 74.5):
-            c = np.where(((np.hypot(p[:, 0] - 2.1, p[:, 1] - y) < 1.25) & (p[:, 2] < 0))[:, None], hexc('#7a6137'), c)
+            c = np.where((stud(p[:, 0] - 5.0 + .10 * (p[:, 1] - 96), p[:, 1] - y, 1.25) & (p[:, 2] < 0))[:, None], hexc('#7a6137'), c)
         d = p[:, 1] - 50.5
         return np.where((np.abs(d) < .6)[:, None], c * .55, c)
     return gown(R, paint, (.3, .5, .6, .6, .5, .8, 1.0, 1.1, 1.2, 1.3), m=n, seed=0, hem=.6, inside=.7)
@@ -169,12 +167,10 @@ def shield():
         plank = np.floor((x + 40) / 6.6)
         w_ = wood(y, x, hexc('#5f4a33'), 40) * (1 + .12 * (rand(plank, 3.) * 2 - 1))[:, None]
         side = (x * .82 + y * .57 > 0)
-        col = np.where(side[:, None], SHIELD_RED, SHIELD_PALE) * photo('blotch', x, y, 46) ** .6
+        col = np.where(side[:, None], SHIELD_DARK, SHIELD_PALE) * photo('blotch', x, y, 46) ** .6
         left = noise.fbm(a['p'] + 60, .10, 3) + .10 * (rand(np.floor(x / .65), np.floor(y / .65)) - .5) < .56
         c = np.where(left[:, None], col, w_)
         c = np.where((np.abs((x + 40) % 6.6 - 3.3) > 3.0)[:, None], c * .5, c)
-        cut = (np.abs(x * .5 + y * .87 - 9) < .5) & (np.abs(x * .87 - y * .5 + 3) < 9)              # a sword was here
-        c = np.where(cut[:, None], w_ * 1.5, c)
         m = (r < 6.3) | (r > 22.6)
         c = np.where(m[:, None], iron(x, y, a['p'], a['n'], hexc('#5f5d57'), .6, 20.), c)
         return np.where((np.abs(r - 22.4) < .5)[:, None], c * .5, c)

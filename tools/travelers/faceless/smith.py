@@ -36,11 +36,11 @@ def on_head(n):
 
 
 def woven(u, v, base, scan='wool', cm=46., strength=1.1, check=.05, patch=2.7):
-    """homespun: the photographed cloth, a few thicker threads both ways, hardly any squares"""
+    """homespun: the photographed cloth, a few thicker threads, all lying the same way: where two cross, a small cross would show"""
     c = np.asarray(base, float) * (1 + (photo(scan, u, v, cm) - 1) * strength)
     c = c * squares(u, v, patch, check)
-    a, b = np.floor(v / .65), np.floor(u / .65)
-    slub = (rand(a, np.floor(u / 9 + 5 * rand(a, 1.)), 3.) > .86) | (rand(b, np.floor(v / 11 + 5 * rand(b, 2.)), 7.) > .90)
+    a = np.floor(v / .65)
+    slub = rand(a, np.floor(u / 9 + 5 * rand(a, 1.)), 3.) > .84
     return np.where(slub[:, None], c * .87, c)
 
 
@@ -79,7 +79,7 @@ def shell(P, w, paint, middle, keep=None, closed=True, deep=2.0, inner=.10, rim=
 
     def edge(p, q, cell_mid):
         nonlocal o
-        if np.linalg.norm(Q[p] - Q[q]) < 1e-3:
+        if np.linalg.norm(Q[p] - Q[q]) < .3:
             return
         A = np.array([Q[p], Q[q], Q[p] - N[p] * deep, Q[q] - N[q] * deep])
         vs.append(A), uvs.append(uvs[0][[p, q, p, q]]), ws.append(w[[p, q, p, q]]), src.append(np.array([p, q, p, q]))
@@ -170,6 +170,11 @@ def cord(path, radii, m, bones, paint, squash=1., up=(0, 1, 0), closed=False, ca
 # ------------------------------------------------------------ paints
 IRON, RUST, MAIL = hexc('#67655f'), hexc('#5e3520'), hexc('#5d5b56')
 STRAW, FELT = hexc('#8d7340'), hexc('#5b4b3c')
+
+
+def stud(x, y, r):
+    """a button or a rivet: nearly square, because a small round one becomes a plus sign in our dots"""
+    return x ** 4 + y ** 4 < r ** 4
 
 
 def squares(u, v, cm=2.7, much=.10, s=0):
