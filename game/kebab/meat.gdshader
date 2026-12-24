@@ -1,0 +1,64 @@
+// Minced meat round an iron. Its shape is a small picture: one row of dots for every ring along the iron, one dot for every direction round it.
+// So squeezing it only changes a few numbers, and the phone's graphics chip builds the shape.
+shader_type spatial;
+render_mode diffuse_lambert, specular_schlick_ggx, cull_back;
+
+#include "mince.gdshaderinc"
+#include "../cooking/browning.gdshaderinc"
+uniform sampler2D shape : filter_nearest, repeat_disable;       // r: from the middle, metres. g: how far the ring hangs down
+uniform sampler2D skin : filter_linear, repeat_disable;         // r: browning / 1.25, g: wet, b: fat on it
+uniform float start = 0.05;              // where the first ring is
+uniform float gap = 0.0053;               // from ring to ring
+uniform int rings = 66;
+uniform int spokes = 12;
+uniform vec3 down = vec3(0.0, -1.0, 0.0);                       // in the skewer's own space
+uniform vec3 warmth = vec3(0.40, 0.205, 0.085);
+
+varying vec2 at;
+varying float deep_;                     // 0 on a ridge .. 1 in the dent a finger left
+
+vec3 place(int i, int k) {
+	k = (k + spokes) % spokes;
+	i = clamp(i, 0, rings - 1);
+	vec4 s = texelFetch(shape, ivec2(i, k), 0);
+	float a = 6.2831853 * float(k) / float(spokes);
+	return vec3(cos(a) * s.r, sin(a) * s.r, -(start + gap * float(i))) + down * s.g;
+}
+
+void vertex() {
+	int i = int(UV.x + 0.5);
+	int k = int(UV.y + 0.5);
+	VERTEX = place(i, k);
+	vec3 along = place(i + 1, k) - place(i - 1, k);
+	vec3 round_ = place(i, k + 1) - place(i, k - 1);
+	vec3 n = cross(along, round_);
+	float a = 6.2831853 * float(k) / float(spokes);
+	NORMAL = dot(n, n) > 1e-14 ? normalize(n) : vec3(cos(a), sin(a), 0.0);
+	float here = texelFetch(shape, ivec2(clamp(i, 0, rings - 1), k % spokes), 0).r;
+	float round_about = 0.0;
+	for (int n = -3; n <= 3; n++) round_about += texelFetch(shape, ivec2(clamp(i + n, 0, rings - 1), k % spokes), 0).r / 7.0;
+	deep_ = smoothstep(0.0016, -0.0024, here - round_about);
+	at = vec2(UV.x / float(rings - 1), UV.y / float(spokes));
+}
+
+void fragment() {
+	vec2 g = vec2(at.x * gap * float(rings - 1) / 0.105, at.y);
+	vec3 raw;
+	vec3 done;
+	float high;
+	mince(g, 0.5 + 0.5 * sin(at.x * 23.0) * sin(at.y * 12.566 + at.x * 9.0), raw, done, high);
+	vec4 s = texture(skin, vec2(at.x, fract(at.y)));
+	float brown = s.r * 1.25;
+	float cooked = clamp((1.0 - s.g) * 1.3, 0.0, 1.0);
+	vec3 c = mix(raw, browned(done, brown, mix(0.5, high, 0.8)), smoothstep(0.0, 1.0, cooked));
+	ALBEDO = c * mix(1.18, 0.56, deep_);
+	float shine = max(glaze(brown, 0.0), max(s.b, 0.35 * (1.0 - cooked)));
+	SPECULAR = 0.42 * shine;
+	ROUGHNESS = 0.40;
+	// the strands catch the light one by one
+	float e = 1.0 / 128.0;
+	float hx = textureLod(grains, g + vec2(e, 0.0), 0.0).r - high;
+	float hy = textureLod(grains, g + vec2(0.0, e), 0.0).r - high;
+	NORMAL = normalize(NORMAL - (VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 0.0, -1.0, 0.0)).xyz * hx * mix(0.75, 0.45, worked) - vec3(0.0, 1.0, 0.0) * hy * mix(0.5, 0.3, worked));
+	IRRADIANCE = vec4(warmth, 1.0);
+}
