@@ -71,7 +71,8 @@ class Light(Part):
             if mat == 'brick':
                 return                                     # bricks are painted on the mortar
             if mat == 'mortar':
-                ww, pp, qq = w + .016, p - T * .006, q + T * .006
+                e = .006 if abs(T[0]) > .5 else -.006      # front blocks reach the corner, side blocks stop at them
+                ww, pp, qq = w + .016, p - T * e, q + T * e
             kT, kU = int(abs(T).argmax()), int(abs(U).argmax())
             if abs(T[kT]) > .9995 and abs(U[kU]) > .9995 and not taper:
                 kW = 3 - kT - kU
@@ -203,6 +204,17 @@ class Light(Part):
                         break
                 if go:
                     break
+        if self.name.startswith('Counter_'):               # thin gaps would be inked as dots: close them, the picture keeps the dark joint
+            bay = (2 * (C['counter_x'] - C['rail_end']) - 2 * C['rail_cross']) / 3
+            xs = [bay / 2, bay / 2 + C['rail_cross'], C['counter_x'] - C['rail_end']]
+            lines = {0: [k * x for x in xs for k in (-1, 1)], 1: [k * (C['counter_y'] - C['rail_front']) for k in (-1, 1)], 2: [C['counter_h']]}
+            for b in B:
+                if b[2] == 'pale':
+                    for q in b[:2]:
+                        for k, ls in lines.items():
+                            for l in ls:
+                                if abs(q[k] - l) < .008:
+                                    q[k] = l
         for lo, hi, mat, _ in B:
             V = [((lo, hi)[i & 1][0], (lo, hi)[i >> 1 & 1][1], (lo, hi)[i >> 2][2]) for i in range(8)]
             F = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]]
