@@ -9,6 +9,8 @@ extends Node3D
 ## - Your own hands never wait for the network.
 
 signal cooks_changed
+signal stirred(vessel: Item, ladle: Item, turn: float)          # every physics step while a ladle moves in a vessel; turn: radians a second
+signal left(thing: Item, from: Item, into: Item)                # fell over the lip of `from`, over `into` (may be null)
 
 const SEND := 1.0 / 25.0
 const TOP := 1.0                                     # height of the table
@@ -41,9 +43,31 @@ func linked() -> bool:
 	return Net.hosting if host() else Net.online
 
 
+## Bigger pieces that look after themselves, each its own node with its own messages (soup, cuts). A piece may have
+##   kitchen                 is set before it enters the tree
+##   wet(vessel) -> bool     true: what swims in there is moved by the piece, not by the plain stirring here
+##   pours(held) -> bool     true: pressing over another vessel pours, even with nothing solid in it
+##   pack() / unpack(what)   for friends who come later; unpacked before the things are laid out, so it can make new things first
+##   tidy()                  everything back to the start (only the host is asked)
+const PARTS := {"Liquids": "res://liquid/liquids.gd", "Cuts": "res://cut/cuts.gd"}
+var parts: Array[Node] = []
+
+
 func _ready() -> void:
 	_lay_table()
+	for p: String in PARTS:
+		if ResourceLoader.exists(PARTS[p]):
+			var n: Node = load(PARTS[p]).new()
+			n.name = p
+			n.set("kitchen", self)
+			add_child(n)
+			parts.append(n)
 	multiplayer.peer_disconnected.connect(_gone)
+
+
+## does any of the bigger pieces say yes?
+func ask(what: String, about: Item) -> bool:
+	return parts.any(func(p: Node) -> bool: return p.has_method(what) and p.call(what, about))
 
 
 func _lay_table() -> void:
@@ -198,6 +222,9 @@ func _stir(ladle: Item, dt: float) -> void:
 	var r := p - v.global_position
 	var spin := (vel.x * r.z - vel.z * r.x) / maxf(r.x * r.x + r.z * r.z, 0.0025)
 	_swirl = lerpf(_swirl, clampf(spin, -10.0, 10.0), 0.16)
+	stirred.emit(v, ladle, _swirl)
+	if ask("wet", v):
+		return
 	for o in riders(v):
 		if o.kind == "lid":
 			continue
@@ -468,6 +495,9 @@ func tidy() -> void:
 			it.reset_physics_interpolation()
 			it.quiet = 0.0
 			_still[it.id] = false
+	for p in parts:
+		if p.has_method("tidy"):
+			p.tidy()
 	Sfx.play("puff", Vector3(0, 1.1, 0), 0.6)
 
 
@@ -545,7 +575,10 @@ func _say_dough(id: int, data: PackedByteArray) -> void:
 
 ## everything a late friend needs to see the same table
 func whole() -> Dictionary:
-	var out := {cooks = [], items = [], holds = []}
+	var out := {cooks = [], items = [], holds = [], parts = {}}
+	for p in parts:
+		if p.has_method("pack"):
+			out.parts[p.name] = p.pack()
 	for c in cooks.values():
 		out.cooks.append([c.peer, c.seat, c.title])
 		for h in c.hands:
@@ -558,7 +591,10 @@ func whole() -> Dictionary:
 
 func become(w: Dictionary) -> void:
 	my_id = multiplayer.get_unique_id()
-	for i in items.size():
+	for p in parts:
+		if p.has_method("unpack") and w.get("parts", {}).has(p.name):
+			p.unpack(w.parts[p.name])
+	for i in mini(items.size(), w.items.size()):
 		var it := items[i]
 		for h in it.holders.duplicate():
 			h.let_go()

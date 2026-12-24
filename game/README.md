@@ -21,6 +21,7 @@ Together: one player presses Start cooking. The others, on the same Wi-Fi, pick 
 ## How it is built
 - `core/` the kitchen. A hand is only a place in space (`Hand.aim`) and how hard it closes (`Hand.squeeze`). Mouse, finger, network and later a VR controller all set just those two.
 - `input/` turns a look or a tap into what the hand does. `flat_hands.gd` decides what a click means here, finds a free place to put things and moves the hand there. `mouse.gd` and `touch.gd` only feed it.
+- `input/jobs/` one file per hand motion that is more than pour, stir or knead (see `input/hand_job.gd`). Bigger pieces of the kitchen (soup, cuts) are nodes of their own, see `PARTS` in `core/kitchen.gd`.
 - `core/item.gd` a held thing is exactly where the hand is and pushes nothing. What lies in a held vessel travels along as its cargo and slides out over the lip when it is tipped far enough.
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
 - `core/dough.gd` dough that keeps its shape and its amount.

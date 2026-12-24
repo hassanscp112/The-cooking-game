@@ -13,7 +13,7 @@ const REACH := 1.5               # metres from your eyes
 const SEE := 0b1011              # table, loose things, things in hands
 const TABLE_Y := Kitchen.TOP
 
-enum { FREE, TAKING, CARRY, OUT, PUTTING, POUR, STIR, KNEAD }
+enum { FREE, TAKING, CARRY, OUT, PUTTING, POUR, STIR, KNEAD, WORK }
 
 ## what the device says, refreshed every frame
 var hover := true                # the hand already opens towards what you look at
@@ -35,6 +35,9 @@ var state := FREE
 var over: Item                   # what you look at and could take, or work on
 var job := ""                    # what pressing does now: take, knead, put, drop, cover, pour, stir, offer
 var done := {}                   # jobs you have really done once: no more pictures about them
+
+var jobs: Array[HandJob] = []    # every file in input/jobs/
+var _job: HandJob                # the one that fits here, or runs
 
 var _was := false
 var _t := 0.0                    # seconds in this state
@@ -60,6 +63,14 @@ var _ready := 0.0
 var _left := 0.0                 # how much the left hand helps
 
 
+func _init() -> void:
+	for n in ResourceLoader.list_directory("res://input/jobs"):
+		if n.ends_with(".gd"):
+			var j: HandJob = load("res://input/jobs/" + n).new()
+			j.f = self
+			jobs.append(j)
+
+
 func hand() -> Hand:
 	return cook.hands[0]
 
@@ -70,7 +81,7 @@ func other() -> Hand:
 
 ## a job runs: the view stands still and your movement goes into the hand
 func working() -> bool:
-	return state == POUR or state == STIR or state == KNEAD
+	return state == POUR or state == STIR or state == KNEAD or state == WORK
 
 
 func _go(to: int) -> void:
@@ -138,6 +149,15 @@ func frame(dt: float) -> void:
 					cook.kitchen.press_end(_dough)
 					_go(FREE)
 				_dough = null
+		WORK:
+			var goal := _job.frame(dt, drag)
+			if h.held:
+				_carry(dt, goal, 20.0)
+			if up:
+				_job.end(_moved, _t)
+				if _moved > 0.1:
+					done[_job.title()] = true
+				_go(CARRY if h.held else FREE)
 	_left_hand(dt)
 	_light(over if hover and not working() and state != TAKING else null)
 	drag = Vector2.ZERO
@@ -163,7 +183,7 @@ func _light(it: Item) -> void:
 func _turn(dt: float) -> void:
 	var c := cook
 	if working():
-		var goal := _dough.global_position if state == KNEAD else _vessel.global_position + Vector3.UP * 0.12
+		var goal := _job.work_at() if state == WORK else _dough.global_position if state == KNEAD else _vessel.global_position + Vector3.UP * 0.12
 		c.lean_to = goal
 		c.lean_near = 0.5
 		var d := goal - c.head
@@ -254,6 +274,15 @@ func _see() -> void:
 	_hit = _find()
 	var it: Item = _hit.collider if _hit and _hit.collider is Item else null
 	var held := hand().held
+	for j in jobs:
+		var on := j.fits(held, _hit)
+		if on and _near(on.global_position):
+			_job = j
+			over = on
+			job = j.title()
+			_spot = _hit.get("position", on.global_position)
+			return
+	_job = null
 	if held == null:
 		if it and it.card.has("bulk"):                         # a heap of nuts goes with its bowl
 			var full := cook.kitchen.vessel_at(it.global_position, it)
@@ -273,7 +302,7 @@ func _see() -> void:
 		v = it if it.is_vessel() else cook.kitchen.vessel_at(p, held)
 	if v and v != held:
 		var wide := v.round_part()
-		if held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers"):
+		if cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and v.kind == "pot") or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers"):
 			job = "pour"
 		elif held.kind == "ladle" and wide > 0.1:
 			job = "stir"
@@ -345,7 +374,9 @@ func _arm(p: Vector3, side: float) -> Vector3:
 
 func _begin() -> void:
 	_moved = 0.0
-	if job == "take":
+	if _job:
+		_start_job()
+	elif job == "take":
 		_start_take(over)
 	elif job == "knead":
 		_dough = over as Dough
@@ -472,9 +503,17 @@ func _place_hands(t: Transform3D) -> void:
 		other().aim = t * other().grip
 
 
+func _start_job() -> void:
+	_job.begin(over, _spot)
+	_go(WORK)
+
+
 func _use() -> void:
 	_moved = 0.0
 	_fresh = false
+	if _job:
+		_start_job()
+		return
 	match job:
 		"pour":
 			_vessel = over
