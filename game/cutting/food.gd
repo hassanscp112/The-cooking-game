@@ -21,6 +21,9 @@ var _pts := PackedVector3Array()  # its outermost points
 var _half := Vector3.ONE * 0.02  # half size of the box around it
 var _turn := Basis()             # how that box lies in it
 var _thin := 0.02
+var _still_until := 0            # see keep_still(), milliseconds
+var _pinned := false
+var _marked := false
 
 
 func _exit_tree() -> void:
@@ -55,6 +58,41 @@ func _ready() -> void:
 ## a long thing or a piece rolls a little and then lies still
 func _calm() -> float:
 	return 2.0 if lump != Foods.whole(kind) else 3.5 if traits.axis == 2 else 0.9
+
+
+## Nothing pushes it for a moment: a food lies still while somebody cuts it. Say it again every frame
+func keep_still() -> void:
+	_still_until = Time.get_ticks_msec() + 200
+	if not _pinned:
+		_pinned = true
+		freeze_mode = RigidBody3D.FREEZE_MODE_STATIC            # its middle moves when it is cut: that must not push the slice
+		settle()
+
+
+func settle() -> void:
+	super.settle()
+	if _pinned and not freeze:
+		freeze = true
+
+
+func _physics_process(dt: float) -> void:
+	if _pinned and Time.get_ticks_msec() > _still_until:
+		_pinned = false
+		settle()
+		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	super._physics_process(dt)
+
+
+## a fine line all around it, where the blade will go through. `dir`: the blade's side, in the whole vegetable
+func mark(dir: Vector3, d: float) -> void:
+	_marked = true
+	_paint.set_shader_parameter("mark", Vector4(dir.x, dir.y, dir.z, d))
+
+
+func unmark() -> void:
+	if _marked:
+		_marked = false
+		_paint.set_shader_parameter("mark", Vector4())
 
 
 ## as it grew
@@ -244,6 +282,19 @@ func long_way() -> Vector3:
 			best = dir
 		least = minf(least, hi - lo)
 	return best * (most / maxf(least, 0.001))
+
+
+## how far it reaches along a flat direction, in the world: from, to
+func span(dir: Vector3) -> Vector2:
+	var local := dir * global_basis
+	var at := global_position.dot(dir)
+	var lo := INF
+	var hi := -INF
+	for q in _pts:
+		var s := q.dot(local)
+		lo = minf(lo, s)
+		hi = maxf(hi, s)
+	return Vector2(lo + at, hi + at)
 
 
 func top() -> float:
