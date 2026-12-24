@@ -75,6 +75,7 @@ func _do(c: String) -> void:
 	match w[0]:
 		"start":
 			main.start()
+			TestPool.for_now(main.kitchen)
 		"sum":                                              # one line per device, to compare tables
 			var t := ""
 			for it in main.kitchen.items:

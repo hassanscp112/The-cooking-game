@@ -4,13 +4,13 @@
 # and the same pieces, equally done.      tests/soup_two.sh      (about 25 seconds, needs the port for itself)
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
-END=$(($(date +%s) + 23))
+END=$(($(date +%s) + 25))
 play() { timeout 60 godot --headless --max-fps 60 res://tests/soup_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; ladle; go 0 -1.05; on jug#1 .3 0 .1 0; click; wait .6; on pot .3 0 .14 0; down; wait .4; drag 0 .42 .5; wait .8; drag 0 -.6 .3; up; wait .3; to -.6 1 .2 .3; click; until 2; wait .5; on ladle .3 0 .25 .237; click; wait .6; on pot .3 0 .14 0; down; wait .4; stir 2 1.5; up; wait .6; on bowl#1 .3 0 .05 0; down; wait .4; drag 0 .5 .6; wait 1.2; up; print A; drop mushroom 3; soup $END; wait 1.5" a &
 sleep 1
 play "wait 3; join 127.0.0.1; until 2; wait .3; on onion#1 .3; click; wait .6; on pot .3 0 .14 0; click; wait .4; on jug .3 0 .1 0; click; wait .6; on pot .3 0 .14 0; down; wait .4; drag 0 .42 .5; wait .8; drag 0 -.6 .3; up; wait .5; drop meat 4; soup $END; wait .5" b &
 sleep 0.5
-play "wait 17; join 127.0.0.1; until 3; soup $END; wait .3" c &
+play "wait 19; join 127.0.0.1; until 3; soup $END; wait .3" c &
 wait
 grep -hE "SCRIPT ERROR|rpc" "$T"/?
 python3 - "$T/a" "$T/b" "$T/c" <<'P'
@@ -25,7 +25,7 @@ for other in b, c:
     for k in a:
         if set(a[k]) != set(other[k]): sys.exit("not the same things in vessel %s: %s" % (k, sorted(set(a[k]) ^ set(other[k]))))
         far = max([far] + [abs(float(a[k][p]) - float(other[k][p])) for p in a[k] if p != "heat"])
-pot = a["2"]
+pot = max(a.values(), key=lambda v: float(v.get("beet", 0)) if float(v.get("broth", 0)) > 3000 else 0)      # not the jug, not the big one
 print("in the pot:", " ".join("%s %s," % x for x in pot.items()))
 print("at most %.1f apart (millilitres, pieces, or hundredths of done)" % far)
 all_in = all(any(k.startswith(n) for k in pot) for n in ("cream", "beet", "onion", "meat2", "mushroom1"))

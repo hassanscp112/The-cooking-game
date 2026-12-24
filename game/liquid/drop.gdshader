@@ -1,8 +1,7 @@
-// Drops in the air, and the bubbles on a boiling pot: little round things in the soup's own colour. Drawn after the ink.
+// Drops in the air: little round things in the soup's own colour. Drawn after the ink.
 shader_type spatial;
 render_mode cull_back, specular_disabled, depth_draw_always, shadows_disabled;
 uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
-uniform float skin = 0.0;            // 1: a bubble, only a skin with air in it
 #include "res://liquid/wet.gdshaderinc"
 varying vec3 at;
 varying vec3 n_;
@@ -20,9 +19,8 @@ void fragment() {
 	float face = clamp(dot(n, v), 0.0, 1.0);
 	vec4 m = mirror(n, v, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	float rim = (1.0 - smoothstep(0.22, 0.62, face)) * COLOR.a;      // the smallest ones have none, they would be black dots
-	ALBEDO = tint * mix(1.0 + 0.3 * face, 1.12 - 0.72 * rim, skin);
-	EMISSION = lamp * (m.x * mix(0.5, 0.42, skin) + m.y * 0.10) + tint * mix(0.14, 0.04, skin);
+	ALBEDO = tint * (1.0 + 0.3 * face);
+	EMISSION = lamp * (m.x * 0.5 + m.y * 0.10) + tint * 0.14;
 	ALPHA = 1.0;
 }
 

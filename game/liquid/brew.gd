@@ -10,9 +10,9 @@ extends RefCounted
 ## cloud   1 hides what is in it, 0 is clear
 
 const KINDS := {
-	water = {colour = Color(0.36, 0.38, 0.33), tint = 0.15, thick = 0.0, fat = 0.0, cloud = 0.1},
-	broth = {colour = Color(0.90, 0.72, 0.22), tint = 1.0, thick = 0.22, fat = 1.0, cloud = 0.55},
-	beet = {colour = Color(0.60, 0.05, 0.11), tint = 5.0, thick = 0.25, fat = 0.1, cloud = 0.7},
+	water = {colour = Color(0.60, 0.68, 0.66), tint = 0.15, thick = 0.0, fat = 0.0, cloud = 0.1},
+	broth = {colour = Color(0.91, 0.75, 0.24), tint = 1.0, thick = 0.22, fat = 1.0, cloud = 0.55},
+	beet = {colour = Color(0.62, 0.05, 0.20), tint = 5.0, thick = 0.25, fat = 0.1, cloud = 0.7},
 	cream = {colour = Color(0.97, 0.88, 0.70), tint = 4.0, thick = 0.40, fat = 0.0, cloud = 1.0},
 	# what food gives away while it cooks
 	carrot = {colour = Color(0.86, 0.36, 0.05), tint = 30.0, thick = 0.3, fat = 0.5, cloud = 0.8},
@@ -135,6 +135,14 @@ func add(what: Dictionary, degrees: float, sign_ := 1.0) -> void:
 	if sign_ > 0.0 and had + more > 0.0:
 		heat = (heat * had + degrees * more) / (had + more)
 	_sum = -1.0
+
+
+## how strongly it colours what it falls into: water hardly, beetroot a lot
+func tint() -> float:
+	var t := 0.0
+	for k: String in parts:
+		t += float(parts[k]) * float(KINDS[k].tint)
+	return t / maxf(amount(), 0.001)
 
 
 func empty() -> bool:

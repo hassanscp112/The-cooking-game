@@ -43,3 +43,7 @@ shot("plop_0", "water_plop/829677_landing-in-water.ogg", 0.1, 0.6, -24)
 shot("plop_1", "water_plop/269251_splash-water.ogg", 0.1, 0.8, -24)
 shot("plop_2", "water_plop/364700_water-splash.ogg", 0.1, 0.6, -24)
 shot("spill_0", "splash_drip/210427_water-splash-2.ogg", 0.15, 0.7, -26)
+# water from the stream: a vessel goes in, and the water runs into it with gulps
+loop("fill", "water_stir/219473_bath-with-gurgle-02.ogg", 0.3, 5.6, 0.6, -21)
+shot("dip_0", "water_plop/364700_water-splash.ogg", 0.1, 0.8, -21)
+shot("dip_1", "water_plop/269251_splash-water.ogg", 0.1, 0.8, -21)

@@ -89,6 +89,9 @@ func frame(dt: float) -> void:
 		d[1] += Vector3.DOWN * 9.8 * dt
 		d[0] += d[1] * dt
 		d[4] += dt
+		if d[1].y > 0.0:                                       # on its way up
+			left.append(d)
+			continue
 		var under: Dictionary = into.call(d[0])
 		if d[0].y < under.y:
 			d[0].y = under.y
