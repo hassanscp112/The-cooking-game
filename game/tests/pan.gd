@@ -24,7 +24,7 @@ func _ready() -> void:
 	t = fry.pans[pan.id]
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
-	for c: Callable in [_falls_in, _flick, _hard, _one_big, _shake, _click_takes_it, _tips_out]:
+	for c: Callable in [_falls_in, _flick, _hard, _one_big, _shake, _click_takes_it, _tips_out, _by_finger]:
 		if only and String(c.get_method()) not in only:
 			continue
 		await _fresh()
@@ -113,6 +113,20 @@ func deepest() -> float:
 	return worst
 
 
+## how far the worst corner of a slice comes out on the other side of the pan's wall, metres
+func through() -> float:
+	var worst := 0.0
+	for b in t.bits:
+		var o := k.thing(b.id) as Food
+		var at := t.now.affine_inverse() * o.global_transform
+		for q: Vector3 in o.lump.p:
+			var l := at * (q - o.mid)
+			var r := Vector2(l.x, l.z).length()
+			if r < t.brim.x:
+				worst = maxf(worst, t.ground(r).x - l.y)
+	return worst
+
+
 # ----------------------------------------------------------------
 
 func _falls_in() -> void:
@@ -121,6 +135,7 @@ func _falls_in() -> void:
 	check("everything that falls in stays in", t.bits.size() == all.size(), "%d of %d" % [t.bits.size(), all.size()])
 	check("it comes to rest", not t.awake, InPan.lies(t))
 	check("nothing sinks through the iron", deepest() < 0.0005, deepest())
+	check("no slice sticks through the wall", through() < 0.006, through())
 	check("the pan is no soup", not k.get_node("Liquids").wet(pan))
 
 
@@ -229,3 +244,47 @@ func _tips_out() -> void:
 	var got := k.riders(bowl).size()
 	check("the pan is empty", t.bits.is_empty(), t.bits.size())
 	check("most of it is in the bowl", got > n * 0.7, "%d of %d" % [got, n])
+
+
+func _finger(p: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.position = p
+	e.pressed = down
+	main.touch._unhandled_input(e)
+
+
+## a finger comes down on the pan, waits, and flicks up that far in heights of the glass
+func _by_finger() -> void:
+	InPan.dinner(k)
+	await wait(2.0)
+	main.hud.touch = true
+	main.hud.cooking(true)
+	for far: float in [0.18, 0.28]:
+		await look()
+		var n := t.bits.size()
+		var at := k.my_cook().camera.unproject_position(pan.global_position) / Vector2(main.view.view.size) * main.view.size
+		_finger(at, true)
+		await wait(0.3)
+		var s := 0.0
+		while s < 0.11:
+			var dt := minf(get_process_delta_time(), 0.11 - s)
+			var e := InputEventScreenDrag.new()
+			e.relative = Vector2(0, -far * main.view.size.y * dt / 0.11)
+			at += e.relative
+			e.position = at
+			main.touch._unhandled_input(e)
+			s += dt
+			await get_tree().process_frame
+		_finger(at, false)
+		var high := 0.0
+		s = 0.0
+		while s < 2.4:
+			for b in t.bits:
+				high = maxf(high, b.at.origin.y - PanCoals.AT.y - PanCoals.TALL)
+			s += get_process_delta_time()
+			await get_tree().process_frame
+		check("a finger that flicks %.2f throws it" % far, high > 0.12 and high < 0.6, high)
+		check("and it is caught", t.bits.size() >= n - 1, "%d of %d" % [t.bits.size(), n])
+	main.touch.used = false
+	main.hud.touch = false
+	f.by_finger = false

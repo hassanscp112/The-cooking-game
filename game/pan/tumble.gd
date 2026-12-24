@@ -269,6 +269,9 @@ func _step(t: Transform3D, pv: Vector3, pw: Vector3, dt: float, crowd: bool) -> 
 				_topple(b, bs, n, pw, dt, along)
 		b.at = Transform3D(bs, p)
 	if crowd:
+		for b in bits:
+			if b.flat > 0.017 and b.air < 0.06:
+				_edges(b, t, inv)
 		_crowd(up, dt)
 	for b in bits:
 		if b.air > 0.0 and b.air - dt <= 0.0:                 # it has just left the iron
@@ -278,21 +281,57 @@ func _step(t: Transform3D, pv: Vector3, pw: Vector3, dt: float, crowd: bool) -> 
 				flown.append(b)
 
 
-## which side wants to be down, and how it gets there
-func _topple(b: Bit, bs: Basis, n: Vector3, pw: Vector3, dt: float, along: Vector3) -> void:
+## A slice is wide: its edges must not stick through the wall of the pan either. They push it up and inwards, and turn it
+func _edges(b: Bit, t: Transform3D, inv: Transform3D) -> void:
+	var bs := inv.basis * b.at.basis
+	var l := inv * b.at.origin
+	var far := sqrt(l.x * l.x + l.z * l.z)
+	if far < 0.02:
+		return
+	# the point of it that reaches furthest out and down, as if it were a lentil
+	var d := Vector3(l.x / far, -1.0, l.z / far)
+	var x := d.dot(bs.x) * b.half.x
+	var y := d.dot(bs.y) * b.half.y
+	var z := d.dot(bs.z) * b.half.z
+	var arm := (bs.x * b.half.x * x + bs.y * b.half.y * y + bs.z * b.half.z * z) / maxf(sqrt(x * x + y * y + z * z), 0.0001)
+	var e := l + arm
+	var r := sqrt(e.x * e.x + e.z * e.z)
+	if r > brim.x + 0.002:
+		return
+	var deepest := ground(r).x - e.y
+	if deepest <= 0.0005:
+		return
+	deepest = minf(deepest, 0.012)
+	var out_l := Vector3(l.x + arm.x, 0, l.z + arm.z).normalized()
+	var push := t.basis * (Vector3.UP * 0.55 - out_l * 0.45)
+	b.at.origin += push * deepest * 0.85
+	var a_w := t.basis * arm
+	b.at.basis = Basis((a_w.cross(t.basis.y)).normalized(), minf(0.10, deepest / maxf(a_w.length(), 0.01) * 0.35)) * b.at.basis
+	b.lean = (b.lean - t.basis * out_l * deepest * 14.0).limit_length(0.8)
+	var into := (b.v - _pv).dot(push)
+	if into < 0.0:
+		b.v -= push * into
+
+
+## which of the six sides wants to be down, on ground that looks towards n
+static func _side_down(b: Bit, bs: Basis, n: Vector3) -> int:
 	var least := minf(b.half.x, minf(b.half.y, b.half.z))
 	var best := 0.0
 	var k := 1
-	var a := Vector3.UP
 	for i in 3:
-		var ax := _axis(bs, i)
-		var d := ax.dot(n)
-		var much := absf(d) * pow(least / maxf(b.half[i], 0.001), 0.45)      # flat things would rather lie flat
+		var d := _axis(bs, i).dot(n)
+		var much := absf(d) * pow(least / maxf(b.half[i], 0.001), 0.85)      # flat things would rather lie flat
 		if much > best:
 			best = much
-			a = ax if d > 0.0 else -ax
 			k = i + (3 if d > 0.0 else 0)
-	b.side = k
+	return k
+
+
+## and how it gets there
+func _topple(b: Bit, bs: Basis, n: Vector3, pw: Vector3, dt: float, along: Vector3) -> void:
+	var least := minf(b.half.x, minf(b.half.y, b.half.z))
+	b.side = _side_down(b, bs, n)
+	var a := _axis(bs, b.side % 3) * (-1.0 if b.side < 3 else 1.0)
 	var want := (n + b.lean).normalized()
 	var turn := a.cross(want)
 	var o := 34.0 if b.half.length() < 0.03 else 24.0          # small ones are down in no time

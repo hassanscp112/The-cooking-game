@@ -84,7 +84,7 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.62
+	return 0.56
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
@@ -215,6 +215,7 @@ func _catch(t: Tumble, dt: float) -> void:
 		var to := Vector2(m.dot(_side()), m.dot(_ahead)).limit_length(0.05)
 		_off = _off.lerp(to * 0.6, 1.0 - exp(-dt * 6.0))
 	if _y < 0.002 and not fly and _still > 0.05 or _t > 2.0:
+		_frying().sounds.shot("set", _home.origin, 0.30, 1.0 + 0.1 * sin(_strong * 9.0))
 		_y = 0.0
 		_state = SHAKE
 		_again = 0.05

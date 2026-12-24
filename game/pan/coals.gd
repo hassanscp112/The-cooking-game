@@ -19,9 +19,7 @@ func _ready() -> void:
 	glow.shader = preload("res://liquid/coals.gdshader")
 	glow.set_shader_parameter("ash", preload("res://liquid/art/coals.png"))
 	var bed := MeshInstance3D.new()
-	bed.mesh = Embers._heap()
-	bed.scale = Vector3(0.90, 0.96, 0.90)
-	bed.position.y = 0.008
+	bed.mesh = _bed()
 	bed.rotation.y = 1.9
 	bed.material_override = glow
 	bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -45,9 +43,25 @@ func _ready() -> void:
 	add_child(body)
 
 
+## the same coals as under the pot, lying in the hollow of the bowl
+static func _bed() -> ArrayMesh:
+	var a := Embers._heap().surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	for i in v.size():
+		var x := v[i].x * 0.86
+		var z := v[i].z * 0.86
+		var r := sqrt(x * x + z * z)
+		var low := 0.021 + 0.002 * minf(1.0, r / 0.14) + 0.40 * maxf(0.0, r - 0.138)
+		v[i] = Vector3(x, minf(TALL - 0.004, low + (v[i].y - 0.012) * 0.9), z)
+	a[Mesh.ARRAY_VERTEX] = v
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
+
+
 func frame(dt: float) -> void:
 	_t += dt
-	_light.light_energy = 0.32 + 0.04 * sin(_t * 2.1 + 2.0) + 0.03 * sin(_t * 5.3)
+	_light.light_energy = 0.22 + 0.03 * sin(_t * 2.1 + 2.0) + 0.02 * sin(_t * 5.3)
 
 
 ## 0 to 1, see cooking/heat.gd

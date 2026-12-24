@@ -178,13 +178,13 @@ def paint():
         return c * (1 + dents(box[2], box[3], size, deep, seed)[..., None]), np.hypot(u - .5, v - .5) * 2, (x, y)
 
     # inside: black and smooth where the food lies, the wall is a little lighter, the rim is rubbed bright
-    c, r, (x, y) = metal(INNER, .150, .55, 6.2, .55, 3)
+    c, r, (x, y) = metal(INNER, .105, .50, 7.0, .34, 3)
     L = r * R_IN
     c = c * (1 - .28 * smooth(.10, .0, L) * 1. + .42 * smooth(.112, .150, L) + .5 * smooth(R_IN - .010, R_IN - .003, L))[..., None]
     brown = N1(np.stack([x * 1., 0 * x, y], -1), 34.) * smooth(.085, .115, L) * smooth(.158, .135, L)      # where the fat of years has baked on
-    c = c * (1 - .55 * brown[..., None]) + np.array([.115, .062, .030]) * .55 * brown[..., None]
+    c = c * (1 - .55 * brown[..., None]) + np.array([.060, .036, .020]) * .55 * brown[..., None]
     region(img, INNER, c)
-    c, r, (x, y) = metal(OUTER, .125, .5, 6.2, .65, 7)
+    c, r, (x, y) = metal(OUTER, .120, .5, 7.0, .55, 7)
     L = r * R_OUT
     soot = smooth(.135, .10, L) * .5
     c = c * (1 - soot + .55 * smooth(R_OUT - .014, R_OUT - .004, L))[..., None]
