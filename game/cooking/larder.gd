@@ -1,0 +1,155 @@
+class_name Larder
+## Every ingredient, one line each: how it tastes, how long it takes, what is in it. The same line counts in a pot, over coals,
+## in a pan, in dough or raw on a plate. A new ingredient needs a line here and nothing else of the rules.
+##
+## tastes  what 100 g of it bring, done: salt in grams, everything else in units (1 unit in 100 g of a dish: clearly there, see Flavour)
+## raw     the same while it is raw, where that is different (an onion bites). Mixed with `tastes` until it is done
+## over    and when it is far overdone (spinach turns bitter)
+## secs    until a piece 15 mm thick is done in boiling soup. Thin ones sooner, see time(). 0: there is nothing to cook
+## lasts   how many times as long it takes from done to falling apart. 99: it never goes bad
+## fat     millilitres of fat in 100 g
+## wet     millilitres of juice in 100 g
+## risky   raw, it can't be eaten
+## fills   how filling 100 g are: 0 water, 1 vegetables, 2 meat and bread, 3 lentils and rice
+## soaks   how many millilitres of soup or oil 100 g can take up
+## gives   what part of its taste goes into the soup by the time it is done
+## fresh   good to eat without any cooking, on a plate; in a hot soup it still counts as raw
+## flows   it is poured: one gram of it is one millilitre in a Brew. Of everything else the soup only holds the juice
+##
+## Never in here: pork, alcohol, vinegar, cloves, nutmeg, anything from the sea but fish with scales and shrimp.
+
+const PLAIN := {tastes = {}, raw = {}, over = {}, secs = 0.0, lasts = 2.5, fat = 0.0, wet = 0.0, risky = false, fills = 1.0, soaks = 0.0, gives = 0.6, fresh = false, flows = false}
+
+const ALL := {
+	# ---- cut with the knife
+	carrot = {tastes = {sweet = 4.0}, secs = 45.0, wet = 60.0, fresh = true},
+	onion = {tastes = {sweet = 4.0, savoury = 3.0}, raw = {spicy = 4.0, savoury = 2.0}, secs = 40.0, lasts = 2.0, wet = 70.0, gives = 0.8, fresh = true},
+	mushroom = {tastes = {savoury = 5.0}, secs = 30.0, lasts = 3.0, wet = 80.0, soaks = 10.0, fresh = true},
+	potato = {tastes = {sweet = 0.5}, secs = 60.0, lasts = 1.8, wet = 40.0, fills = 2.0, soaks = 25.0, gives = 0.3},
+	beetroot = {tastes = {sweet = 4.0, savoury = 1.0}, secs = 70.0, lasts = 3.0, wet = 60.0},
+	tomato = {tastes = {sour = 3.5, sweet = 2.0, savoury = 2.0}, secs = 30.0, lasts = 1.8, wet = 85.0, gives = 0.9, fresh = true},
+	pumpkin = {tastes = {sweet = 5.0}, secs = 50.0, lasts = 1.6, wet = 60.0, gives = 0.8},
+	garlic = {tastes = {savoury = 14.0, sweet = 3.0}, raw = {spicy = 14.0, savoury = 8.0}, secs = 20.0, lasts = 3.0, wet = 40.0, gives = 0.9, fresh = true},
+	chili = {tastes = {spicy = 36.0, sweet = 1.0}, secs = 20.0, lasts = 4.0, wet = 60.0, gives = 0.9, fresh = true},
+	pepper = {tastes = {sweet = 4.0, savoury = 1.0}, secs = 35.0, wet = 75.0, fresh = true},
+	spinach = {tastes = {savoury = 1.5, fragrant = 1.0}, over = {bitter = 4.0}, secs = 10.0, lasts = 4.0, wet = 80.0, gives = 0.7, fresh = true},
+	parsley = {tastes = {fragrant = 10.0}, over = {bitter = 1.0}, secs = 6.0, lasts = 3.0, wet = 60.0, gives = 0.9, fresh = true},
+	lemon = {tastes = {sour = 16.0, fragrant = 2.0}, over = {sour = 14.0, bitter = 4.0}, secs = 20.0, lasts = 4.0, wet = 60.0, gives = 1.0, fresh = true},
+	aubergine = {tastes = {savoury = 1.5}, raw = {bitter = 3.0}, secs = 40.0, wet = 70.0, soaks = 45.0},
+	zucchini = {tastes = {sweet = 1.5}, secs = 25.0, lasts = 2.0, wet = 85.0, soaks = 10.0},
+	cucumber = {tastes = {fragrant = 1.0}, secs = 25.0, wet = 90.0, fresh = true},
+	vine_leaf = {tastes = {sour = 3.0, fragrant = 1.0, salt = 1.5}, secs = 60.0, lasts = 3.0, wet = 40.0},
+	pomegranate = {tastes = {sour = 5.0, sweet = 6.0}, wet = 60.0, fresh = true},
+	# ---- out of the forest
+	chanterelle = {tastes = {savoury = 5.0, spicy = 1.5, fragrant = 2.0}, secs = 25.0, lasts = 3.0, wet = 70.0},
+	penny_bun = {tastes = {savoury = 11.0, fragrant = 1.0}, secs = 35.0, lasts = 3.0, wet = 70.0, gives = 0.8},
+	oyster_mushroom = {tastes = {savoury = 6.0}, secs = 20.0, lasts = 3.0, wet = 65.0},
+	truffle = {tastes = {savoury = 12.0, fragrant = 14.0}, secs = 30.0, lasts = 3.0, wet = 50.0, gives = 0.8, fresh = true},
+	mint = {tastes = {fragrant = 14.0}, over = {fragrant = 2.0, bitter = 2.0}, secs = 6.0, lasts = 3.0, wet = 60.0, gives = 0.9, fresh = true},
+	dill = {tastes = {fragrant = 12.0}, over = {fragrant = 2.0}, secs = 6.0, lasts = 3.0, wet = 60.0, gives = 0.9, fresh = true},
+	thyme = {tastes = {fragrant = 18.0, bitter = 1.0}, secs = 30.0, lasts = 8.0, wet = 30.0, gives = 0.9},
+	wild_garlic = {tastes = {savoury = 6.0, fragrant = 6.0}, over = {savoury = 1.0, bitter = 1.0}, secs = 8.0, lasts = 3.0, wet = 70.0, gives = 0.9, fresh = true},
+	sorrel = {tastes = {sour = 10.0, fragrant = 2.0}, secs = 8.0, lasts = 4.0, wet = 80.0, gives = 0.9, fresh = true},
+	# ---- meat, fish, egg
+	beef = {tastes = {savoury = 7.0}, raw = {savoury = 2.0}, secs = 90.0, lasts = 3.0, fat = 12.0, wet = 45.0, risky = true, fills = 2.0},
+	lamb = {tastes = {savoury = 8.0, fragrant = 1.0}, raw = {savoury = 2.0}, secs = 80.0, lasts = 3.0, fat = 16.0, wet = 45.0, risky = true, fills = 2.0},
+	lamb_ribs = {tastes = {savoury = 9.0, fragrant = 1.0}, raw = {savoury = 2.0}, secs = 120.0, lasts = 5.0, fat = 22.0, wet = 35.0, risky = true, fills = 2.0},
+	tail_fat = {tastes = {savoury = 2.0, fragrant = 1.0}, secs = 40.0, lasts = 6.0, fat = 85.0, wet = 8.0, fills = 1.5},
+	chicken = {tastes = {savoury = 6.0}, raw = {savoury = 1.0}, secs = 70.0, lasts = 1.8, fat = 7.0, wet = 55.0, risky = true, fills = 2.0},
+	bone = {tastes = {savoury = 16.0}, secs = 180.0, lasts = 99.0, fat = 18.0, wet = 5.0, fills = 0.0, gives = 1.0},
+	carp = {tastes = {savoury = 5.0}, raw = {savoury = 1.0}, secs = 25.0, lasts = 1.4, fat = 6.0, wet = 65.0, risky = true, fills = 1.8, gives = 0.4},
+	shrimp = {tastes = {savoury = 6.0, sweet = 2.0, salt = 0.4}, raw = {savoury = 1.0}, secs = 15.0, lasts = 1.5, fat = 1.0, wet = 60.0, risky = true, fills = 1.6},
+	egg_white = {tastes = {savoury = 1.0, salt = 0.2}, secs = 12.0, lasts = 3.0, wet = 80.0, risky = true, fills = 1.5, gives = 0.1},
+	egg_yolk = {tastes = {savoury = 4.0}, secs = 18.0, lasts = 3.0, fat = 28.0, wet = 45.0, risky = true, fills = 2.0, gives = 0.3},
+	# ---- out of sacks
+	lentils = {tastes = {savoury = 2.5, sweet = 0.5}, secs = 60.0, lasts = 1.5, fills = 3.0, soaks = 180.0, gives = 0.6},
+	rice = {tastes = {sweet = 0.4}, secs = 60.0, lasts = 1.6, fills = 3.0, soaks = 170.0, gives = 0.3},
+	peas = {tastes = {sweet = 5.0}, secs = 30.0, lasts = 2.5, wet = 40.0, fills = 1.8, gives = 0.4},
+	flour = {tastes = {sweet = 0.3}, raw = {bitter = 1.0}, secs = 15.0, lasts = 6.0, fills = 2.5, soaks = 90.0, gives = 1.0},
+	bulgur = {tastes = {savoury = 0.8}, secs = 40.0, lasts = 2.5, fills = 3.0, soaks = 160.0},
+	chickpeas = {tastes = {savoury = 2.0, sweet = 0.8}, raw = {bitter = 1.0}, secs = 80.0, lasts = 4.0, fat = 4.0, fills = 3.0, soaks = 30.0},
+	# ---- bread and what is made of flour
+	bread = {tastes = {salt = 1.0, sweet = 0.8}, fat = 1.0, fills = 2.5, soaks = 220.0, gives = 0.6},
+	flatbread = {tastes = {salt = 1.0, sweet = 0.6}, fat = 1.0, fills = 2.5, soaks = 120.0},
+	dough = {tastes = {sweet = 0.6}, raw = {bitter = 1.0}, secs = 45.0, lasts = 3.0, wet = 35.0, fills = 2.5, soaks = 20.0},
+	noodles = {tastes = {sweet = 0.4}, raw = {bitter = 0.6}, secs = 35.0, lasts = 1.6, fills = 2.8, soaks = 80.0},
+	# ---- nuts, seeds
+	walnut = {tastes = {bitter = 3.0, savoury = 2.0, fragrant = 1.0}, secs = 60.0, lasts = 20.0, fat = 62.0, fills = 2.5, gives = 0.4},
+	sesame = {tastes = {fragrant = 4.0, bitter = 1.0}, secs = 30.0, lasts = 10.0, fat = 50.0, fills = 2.0},
+	tahini = {tastes = {bitter = 3.0, savoury = 2.0, fragrant = 2.0}, fat = 55.0, fills = 2.5, gives = 1.0, flows = true},
+	# ---- poured
+	water = {fills = 0.0, wet = 100.0, gives = 1.0, flows = true},
+	broth = {tastes = {savoury = 0.7}, fat = 0.6, fills = 0.2, wet = 99.0, gives = 1.0, flows = true},
+	cream = {tastes = {sweet = 1.0}, fat = 26.0, fills = 1.5, wet = 65.0, gives = 1.0, flows = true},
+	yogurt = {tastes = {sour = 4.0}, fat = 5.0, fills = 1.2, wet = 85.0, gives = 1.0, flows = true},
+	oil = {tastes = {fragrant = 0.5}, fat = 100.0, fills = 1.0, gives = 1.0, flows = true},
+	dihn = {tastes = {savoury = 1.0, fragrant = 1.5}, fat = 100.0, fills = 1.0, gives = 1.0, flows = true},
+	honey = {tastes = {sweet = 45.0, fragrant = 3.0}, fills = 1.0, gives = 1.0, flows = true},
+	tamarind = {tastes = {sour = 26.0, sweet = 10.0}, fills = 0.5, gives = 1.0, flows = true},
+	tomato_paste = {tastes = {savoury = 9.0, sour = 8.0, sweet = 6.0}, fills = 0.6, gives = 1.0, flows = true},
+	pomegranate_molasses = {tastes = {sour = 26.0, sweet = 22.0}, fills = 0.6, gives = 1.0, flows = true},
+	# ---- sprinkled. So little of it is used that it needs no cooking
+	salt = {tastes = {salt = 100.0}, fills = 0.0, gives = 1.0},
+	sugar = {tastes = {sweet = 50.0}, fills = 0.5, gives = 1.0},
+	black_pepper = {tastes = {spicy = 90.0, fragrant = 40.0}, fills = 0.0, gives = 1.0},
+	turmeric = {tastes = {bitter = 20.0, fragrant = 60.0}, fills = 0.0, gives = 1.0},
+	sumac = {tastes = {sour = 60.0, fragrant = 20.0}, fills = 0.0, gives = 1.0},
+	cumin = {tastes = {fragrant = 130.0, bitter = 15.0}, fills = 0.0, gives = 1.0},
+	coriander_seed = {tastes = {fragrant = 90.0}, fills = 0.0, gives = 1.0},
+	cardamom = {tastes = {fragrant = 220.0}, fills = 0.0, gives = 1.0},
+	cinnamon = {tastes = {fragrant = 140.0, sweet = 15.0, bitter = 10.0}, fills = 0.0, gives = 1.0},
+	saffron = {tastes = {fragrant = 700.0, bitter = 40.0}, fills = 0.0, gives = 1.0},
+	dried_lime = {tastes = {sour = 45.0, fragrant = 50.0, bitter = 20.0}, fills = 0.0, gives = 1.0},
+	tea = {tastes = {bitter = 40.0, fragrant = 60.0}, fills = 0.0, gives = 1.0},
+	# ---- whatever it was
+	burnt = {tastes = {bitter = 30.0, smoky = 6.0}, fills = 0.0, gives = 1.0},
+	food = {tastes = {savoury = 1.0}},
+}
+
+## what is called differently somewhere in the game
+const SAME := {meat = "beef", loaf_1 = "bread", loaf_2 = "bread", beet = "beetroot", green = "parsley"}
+
+static var _lines := {}
+
+
+static func has(kind: String) -> bool:
+	return ALL.has(SAME.get(kind, kind))
+
+
+## the whole line, with everything filled in that it doesn't say. Never change what comes back
+static func line(kind: String) -> Dictionary:
+	var name_: String = SAME.get(kind, kind)
+	if not _lines.has(name_):
+		if not ALL.has(name_):
+			push_warning("no line in the larder for \"%s\"" % kind)
+		var l: Dictionary = PLAIN.duplicate()
+		l.merge(ALL.get(name_, {}), true)
+		l.make_read_only()
+		_lines[name_] = l
+	return _lines[name_]
+
+
+## seconds until a piece this thick (metres) is done in boiling soup
+static func time(kind: String, thick: float) -> float:
+	return float(line(kind).secs) * clampf(thick / 0.015, 0.35, 3.0)
+
+
+## how much further it gets in `dt` seconds: 0 raw, 1 done, 2 as far gone as it can be.
+## `strength`: 1 in boiling soup, 0 where it doesn't cook. Coals, pan and oven have their own idea of that
+static func cook(kind: String, done: float, thick: float, strength: float, dt: float) -> float:
+	var l := line(kind)
+	if l.secs <= 0.0 or strength <= 0.0:
+		return done
+	var secs := time(kind, thick) * (1.0 if done < 1.0 else float(l.lasts))
+	return minf(2.0, done + strength * dt / secs)
+
+
+## one millilitre of this in a Brew holds the taste of so many grams of it
+static func grams_in(kind: String) -> float:
+	var l := line(kind)
+	return 1.0 if l.flows else float(l.gives) * 1000.0 / Liquids.JUICE
+
+
+## how well soup of this heat cooks, 0 to 1
+static func boils(degrees: float) -> float:
+	return smoothstep(55.0, 97.0, degrees)
