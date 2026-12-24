@@ -66,9 +66,9 @@ def seats(bark, ends):
             green = step(.0, -.5, high) * .7 + .9 * step(.60, .70, at.N1.fbm(p + 9, 1.6, 2)) * (high < .75)
             return np.stack([(.35 + .65 * wet) * (1 + .12 * bare), bare * .95, np.clip(green, 0, 1) * (1 - bare), np.ones(len(p))], 1)
         tube(bark, path, rad, m, 1., paint, 0, start=(0, 1, 0), ends=ends)
-        for k in range(3 + i):                                         # stumps of cut branches
-            t = (.05, .95, .055, .945)[k] + .015 * g.normal()             # only at the ends: cloaks hang down behind the seats
-            a1 = (1 if k % 2 else -1) * (.9 + .5 * g.random()) * (1 if k < 2 else -1)
+        for k in range(2):                                             # stumps of cut branches. One at each end: two across from each other make a cross
+            t = (.05, .95)[k] + .015 * g.normal()                         # only at the ends: cloaks hang down behind the seats
+            a1 = (1 if k % 2 else -1) * (.9 + .5 * g.random())
             v = side * np.sin(a1) * -1 + np.array([0, np.cos(a1), 0])
             c = a + (b - a) * t + v * r * .8
             q = .045 + .03 * g.random()
