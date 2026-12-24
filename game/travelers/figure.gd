@@ -42,6 +42,7 @@ const USUAL := {
 }
 
 static var _mats := {}
+static var _scenes := {}         # kept, so that nobody's arrival makes the game stop for a moment
 
 
 static func of(kind: String, what: String) -> Variant:
@@ -53,8 +54,16 @@ static func travelers() -> Array:
 	return KINDS.keys().filter(func(k: String) -> bool: return not KINDS[k].get("cook", false))
 
 
+## when the game closes
+static func forget() -> void:
+	_mats.clear()
+	_scenes.clear()
+
+
 static func build(kind: String) -> Skeleton3D:
-	var whole: Node = (load("res://assets/travelers/%s.glb" % KINDS[kind].file) as PackedScene).instantiate()
+	if not _scenes.has(kind):
+		_scenes[kind] = load("res://assets/travelers/%s.glb" % KINDS[kind].file)
+	var whole: Node = (_scenes[kind] as PackedScene).instantiate()
 	var sk: Skeleton3D = whole if whole is Skeleton3D else whole.find_children("*", "Skeleton3D", true, false)[0]
 	var own := whole.find_child("Face", true, false) as MeshInstance3D      # its own place for the face, points given from the head's joint
 	if own:
