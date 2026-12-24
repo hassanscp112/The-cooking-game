@@ -22,7 +22,7 @@ static func seats() -> Array:
 		var stand := Vector3(s.stand[0], 0, s.stand[2])
 		var ahead := (stand - on).normalized()
 		var at := on + ahead * Body.BEHIND
-		out.append({at = at, stand = stand, face = Body.yaw_to(ahead), high = float(s.high) - height(at)})
+		out.append({at = at, stand = stand, face = Body.yaw_to(ahead), high = float(s.high) - height(at), log = Clearing.camp().bars[int(s.log)]})
 	return out
 
 

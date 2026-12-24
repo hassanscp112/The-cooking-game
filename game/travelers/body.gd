@@ -21,6 +21,7 @@ var tired := 1.0                           # how bent it walks
 # its measures, read from its bones
 var wide := 0.115                          # feet apart, from the middle
 var behind := BEHIND
+var log_under := {}                         # the log it sits on, a and b its ends, r its thickness: for the cloak that hangs over it
 var ball := Vector3(0, 0.035, -0.135)      # the ball of the foot seen from the ankle's foot point
 var heel := Vector3(0, 0.0, 0.065)
 var legs := 1.0                            # how long its legs are against the first one's
