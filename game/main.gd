@@ -5,6 +5,7 @@ extends Node
 var view := PixelView.new()
 var world := Node3D.new()
 var kitchen := Kitchen.new()
+var practising := false          # it plays by itself and leaves the mouse alone
 var mouse := MouseInput.new()
 var touch := TouchInput.new()
 var hud := Hud.new()
@@ -51,6 +52,7 @@ func _ready() -> void:
 	to_front()
 	var words := OS.get_cmdline_user_args()
 	if words.size() == 2 and words[0] == "practice":
+		practising = true
 		start()
 		var p := Practice.new()
 		p.kitchen = kitchen
@@ -114,7 +116,7 @@ func _sit_down() -> void:
 func _capture() -> void:
 	if hud.pause.visible:
 		mouse.forget()
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if cooking and not hud.pause.visible and not hud.touch else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if cooking and not hud.pause.visible and not hud.touch and not practising else Input.MOUSE_MODE_VISIBLE
 
 
 func leave() -> void:
