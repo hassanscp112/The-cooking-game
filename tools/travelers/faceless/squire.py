@@ -143,7 +143,7 @@ def scarf():
     """so the helmet does not rattle"""
     t = np.linspace(0, 2 * np.pi, 17)[:-1]
     out = []
-    for y, r, k, dip in ((124.5, 16.6, 4.4, 1.5), (129.6, 14.6, 4.0, 1.0)):
+    for y, r, k, dip in ((124.5, 16.6, 4.4, 1.5), (130.8, 14.8, 4.2, 1.0)):
         x, z = around(t + np.pi, r, r * .96, r * .96, 2.)
         P = np.stack([x, y + dip * np.cos(t), z + .5], 1)
 
@@ -173,7 +173,7 @@ def skirt():
 
 
 def sleeve():
-    return sleeve_of(quilted(MUSTARD), r=(6.4, 8.8, 9.2, 8.8, 8.8, 9.6, 9.0, 7.6), wrinkle=.6, end=.66)
+    return sleeve_of(quilted(MUSTARD), r=(6.4, 8.8, 9.2, 8.8, 8.8, 9.0, 7.0, 5.0), wrinkle=.5, end=.92, cuff=False)
 
 
 def shoulder():
@@ -216,7 +216,7 @@ def hose():
         c = woven(a['u'], a['v'], HOSE, 'wool')
         c = np.where((np.abs(a['p'][:, 1] - 44) < 3.4)[:, None] & (np.abs(a['p'][:, 0] - 11.5) < 4.0)[:, None] & (a['p'][:, 2] < 0)[:, None], woven(a['u'], a['v'], hexc('#6e5a40'), 'burlap'), c)
         return worn(c, a, a['p'], .5, 30)
-    return leg_of(paint, r=(6.6, 6.8, 6.8, 6.4, 6.0), wrinkle=.5)
+    return leg_of(paint, r=(6.2, 6.8, 6.8, 6.4, 6.0), wrinkle=.5, high=.85)
 
 
 if __name__ == "__main__":

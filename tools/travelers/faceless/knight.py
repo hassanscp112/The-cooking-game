@@ -56,7 +56,7 @@ def helm():
     def paint(a):
         c = iron(a['u'], a['v'], a['p'], a['n'], IRON, .5, 1., 126)
         return np.where((np.abs(a['p'][:, 1] - 125) < .5)[:, None], c * .6, c)
-    return shell(P, weights(P[..., 0].size, head=1.), paint, lambda q: q - V3(0, 148, 0), keep, deep=2.4, inner=.06, rim=.62, lit=.9, crease=32)
+    return shell(P, weights(P[..., 0].size, helm=1.), paint, lambda q: q - V3(0, 148, 0), keep, deep=2.4, inner=.06, rim=.62, lit=.9, crease=32)
 
 
 def strip(a0, a1, y0, y1, na, ny, off, paint):
@@ -64,7 +64,7 @@ def strip(a0, a1, y0, y1, na, ny, off, paint):
     A, Y = np.meshgrid(np.linspace(a0, a1, na), np.linspace(y1, y0, ny))
     P = np.array([skin(A[i], Y[i], off) for i in range(ny)])
     U, V = lengths(P)
-    return cloth(P, U, V, weights(P[..., 0].size, head=1.), paint, lambda q: q - V3(0, 148, 0), thick=off + .3, inside=0., crease=30)
+    return cloth(P, U, V, weights(P[..., 0].size, helm=1.), paint, lambda q: q - V3(0, 148, 0), thick=off + .3, inside=0., crease=30)
 
 
 def bars():
@@ -97,7 +97,7 @@ def hole(c, r, off):
 
 def holes():
     h = [hole(c, r, .14) for c, r in HOLES if not (r == 3 and c in (0, 6))]
-    return spots([p for p, _ in h], [n for _, n in h], 1.12, dict(head=1.))
+    return spots([p for p, _ in h], [n for _, n in h], 1.12, dict(helm=1.))
 
 
 def face():
@@ -155,7 +155,7 @@ def snail():
         sh = np.where((np.abs(turn - .62) < .09)[:, None], sh * 1.3, sh)
         fo = hexc('#8c7f66') * (1 + (photo('leather', u, v, 16) - 1) * .8)
         return skinny(np.where(is_house[:, None], sh, fo), a['p'], a['n'])
-    return solid_part(f, O + (-16, -1.5, -18), O + (16, 18, 16), .42, 330, 112, lambda v: weights(len(v), head=1.), paint, crease=44)
+    return solid_part(f, O + (-16, -1.5, -18), O + (16, 18, 16), .42, 330, 112, lambda v: weights(len(v), helm=1.), paint, crease=44)
 
 
 # ------------------------------------------------------------ the rest of him
@@ -207,7 +207,7 @@ def pauldron():
 
 
 def mail_sleeve():
-    return sleeve_of(lambda a: mail(a['u'], a['v'], a['p'], a['n']), r=(6.4, 7.8, 7.8, 7.5, 7.5, 7.7, 7.6, 7.2), wrinkle=.25, end=.66)
+    return sleeve_of(lambda a: mail(a['u'], a['v'], a['p'], a['n']), r=(6.4, 7.8, 7.8, 7.5, 7.5, 7.4, 6.2, 4.6), wrinkle=.2, end=.92, cuff=False)
 
 
 def plate(seed, low=None, base=IRON):
@@ -244,7 +244,7 @@ def greave():
         back = a['p'][:, 2] > 3.5
         strap = back & ((np.abs(y - 31) < 1.4) | (np.abs(y - 21) < 1.4))
         return np.where(strap[:, None], BELT * 1.2, np.where((a['p'][:, 1] > 45)[:, None], mail(a['u'], a['v'], a['p'], a['n']), c))
-    return leg_of(paint, r=(8.0, 9.2, 8.6, 8.2, 7.2), wrinkle=0.)
+    return leg_of(paint, r=(7.0, 7.6, 8.4, 8.2, 7.2), wrinkle=0., high=1.08)
 
 
 def sabaton():
@@ -264,6 +264,7 @@ def girdle():
 
 
 if __name__ == '__main__':
+    new_bone('helm', 'head', (0, 150, 0))                       # goes up a hand's width when he drinks; the dark under it stays
     gh, gc, sl, gr, sa, pa = gauntlet_hand(), gauntlet_cuff(), mail_sleeve(), greave(), sabaton(), pauldron()
     two = [x for q in (gh, gc, sl, gr, sa, pa) for x in (q, mirrored(q))]
     finish('knight', [helm(), *bars(), holes(), dark(), snail(), collar(), surcoat(), girdle(), *two],

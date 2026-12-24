@@ -6,7 +6,7 @@ COAT, SEAM, HOSE = hexc('#4d4f4a'), hexc('#8a7c60'), hexc('#574536')
 SHIELD_RED, SHIELD_PALE = hexc('#57302a'), hexc('#8b7c60')
 
 HAT_Y = 159.0
-TILT = rad(-5)                                    # pushed back a little, so one sees under the brim
+TILT = rad(-17)                                   # pushed back a little, so one sees under the brim
 
 
 def hat():
@@ -76,7 +76,7 @@ def collar():
     for k, (y, rx, rz) in enumerate(((158.5, 15.6, 15.8), (149, 16.2, 16.4), (139.0, 16.8, 16.8), (128.5, 17.6, 15.8), (122.0, 24.0, 17.4), (115.5, 29.5, 19.4))):
         y = np.full(25, float(y))
         if k < 3:
-            y = y * (1 - open_) + open_ * (137.6, 135.4, 132.6)[k]
+            y = y * (1 - open_) + open_ * (135.4, 133.4, 131.2)[k]
         x, z = around(t + np.pi, rx, rz, rz, 2.1)
         rows.append(np.stack([x, y - (1.4 * np.cos(t * 12) if k == 5 else 0), z + .5], 1))
     P = np.array(rows)
@@ -107,7 +107,7 @@ def quilt(u, v, p, base, wide, seed=0.):
 
 
 def coat():
-    R = [(128, 13, 11), (122.5, 20.5, 13.2), (112, 23, 15.6), (101, 22.6, 15.6), (91.5, 20.6, 14.6), (86, 22.4, 16.2), (77, 24.4, 18), (66, 26, 19.6), (56, 27.4, 20.8)]
+    R = [(128, 13, 11), (122.5, 20.5, 13.2), (112, 23, 15.6), (101, 22.6, 15.6), (91.5, 20.6, 14.6), (86, 22.4, 16.2), (77, 24.4, 18), (66, 26, 19.6), (56, 27.4, 20.8), (47.5, 28.2, 21.6)]
     n = 24
 
     def paint(a):
@@ -119,9 +119,9 @@ def coat():
         c = np.where(front[:, None], c * .4, c)
         for y in (117, 108, 99, 83.5, 74.5):
             c = np.where(((np.hypot(p[:, 0] - 2.1, p[:, 1] - y) < 1.25) & (p[:, 2] < 0))[:, None], hexc('#7a6137'), c)
-        d = p[:, 1] - 59.0
+        d = p[:, 1] - 50.5
         return np.where((np.abs(d) < .6)[:, None], c * .55, c)
-    return gown(R, paint, (.3, .5, .6, .6, .5, .8, 1.0, 1.1, 1.2), m=n, seed=0, hem=.6)
+    return gown(R, paint, (.3, .5, .6, .6, .5, .8, 1.0, 1.1, 1.2, 1.3), m=n, seed=0, hem=.6, inside=.7)
 
 
 def sleeve():
@@ -150,7 +150,7 @@ def hose():
         k = (a['v'] + a['u'] * .22) / 5.2
         w_ = woven(a['u'], a['v'], hexc('#6f6249'), 'linen', 40, .8, check=.06) * np.where((k % 1 < .16)[:, None], .5, 1.05)
         return worn(np.where(wrap[:, None], w_, c), a, a['p'], .5, 28)
-    return leg_of(paint, r=(7.6, 8.2, 8.0, 7.6, 7.0), wrinkle=.35, high=.12)
+    return leg_of(paint, r=(7.6, 8.2, 8.0, 7.6, 7.0), wrinkle=.35, high=.60)
 
 
 def shield():
@@ -218,4 +218,4 @@ def pouch():
 if __name__ == '__main__':
     two = [x for q in (sleeve(), hand(), hose(), boot_of(leather_boot(hexc('#523b2b')))) for x in (q, mirrored(q))]
     finish('soldier', [hat(), *arrow(), nothing(), collar(), coat(), girdle(), straps(), *shield(), pouch(), *two],
-           dict(legs=1.05, trunk=1.0, wide=.95, deep=.95, arms=1.05, thick=.95, shins=.94), flat_face(-16.2, 148.4, 19.5, bend=5.0))
+           dict(legs=1.05, trunk=1.0, wide=.95, deep=.95, arms=1.05, thick=.95, shins=.94), flat_face(-16.2, 147.0, 19.5, bend=5.0))

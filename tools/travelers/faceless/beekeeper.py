@@ -211,7 +211,7 @@ def rope():
 
 def honey():
     """a clay pot with a cloth over it, on the hip"""
-    O = where['bag'] + V3(6.0, -10.0, -6.0)
+    O = where['bag'] + V3(2.5, -9.5, -4.0)
     pot = lambda p: smin(ellipsoid(p, O, (7.6, 7.4, 7.6)), cone(p, O + (0, 5, 0), O + (0, 7.2, 0), 4.9, 5.4), 1.2)
     lid = lambda p: np.minimum(ellipsoid(p, O + (0, 8.2, 0), (6.2, 2.6, 6.2)), np.maximum(cone(p, O + (0, 7.6, 0), O + (0, 5.0, 0), 5.7, 6.6), np.abs(p[..., 1] - O[1] - 6.4) - 1.7))
     f = lambda p: np.minimum(np.maximum(pot(p), -(p[..., 1] - O[1] + 6.4)), lid(p))
@@ -230,7 +230,7 @@ def honey():
 
 
 if __name__ == '__main__':
-    sl, ha, le, bo = sleeve(), hand(), leg_of(lambda a: worn(woven(a['u'], a['v'], hexc('#54432f'), 'burlap'), a, a['p'], .5, 30)), boot_of(leather_boot(hexc('#4c382a')))
+    sl, ha, le, bo = sleeve(), hand(), leg_of(lambda a: worn(woven(a['u'], a['v'], hexc('#54432f'), 'burlap'), a, a['p'], .5, 30), high=1.12), boot_of(leather_boot(hexc('#4c382a')))
     two = [x for q in (sl, ha, le, bo) for x in (q, mirrored(q))]
     finish('beekeeper', [hive(), door(), sill(), handle(), *bees(), dark(), shawl(), smock(), *rope(), honey(), *two],
            dict(legs=.98, trunk=.98, head=.95), flat_face(-18.3, 146.8, 20.5, bend=3.6))

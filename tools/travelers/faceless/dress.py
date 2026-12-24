@@ -16,7 +16,7 @@ def body_weights(P):
                    thigh_R=leg * right * (1 - hang), thigh_L=leg * (1 - right) * (1 - hang), hem_R=leg * right * hang, hem_L=leg * (1 - right) * hang)
 
 
-def gown(R, paint, folds=(0,), m=24, seed=0., hem=1.5, square=2., thick=.9, belly=0., **k):
+def gown(R, paint, folds=(0,), m=24, seed=0., hem=1.5, square=2., thick=.9, belly=0., inside=.8, **k):      # light inside: a pleat may turn over when one sits
     """rings from the neck down: (height, half width, half depth). folds: how deep, one number per ring or few to be stretched"""
     R = np.array(R, float)
     t = np.linspace(0, 2 * np.pi, m + 1)                       # begins behind
@@ -36,7 +36,7 @@ def gown(R, paint, folds=(0,), m=24, seed=0., hem=1.5, square=2., thick=.9, bell
         F.append(f / max(deep.max(), .5))
     P = np.array(rows)
     U, V = lengths(P)
-    return cloth(P, U, V, body_weights(P), paint, lambda q: q * [1, 0, 1], closed=True, thick=thick, at=dict(fold=np.array(F)), **k)
+    return cloth(P, U, V, body_weights(P), paint, lambda q: q * [1, 0, 1], closed=True, thick=thick, inside=inside, at=dict(fold=np.array(F)), **k)
 
 
 def limb(path, r, bones, paint, m=10, wrinkle=0., seed=1, dark=None, crease=38., **k):
@@ -79,6 +79,10 @@ HIP, KNEE, FOOT = where['thigh_R'], where['knee_R'], where['foot_R']
 
 
 def leg_of(paint, r=(7.4, 8.0, 8.0, 7.8, 7.4), wrinkle=.45, seed=9, low=.9, high=.68):
+    if high >= 1:                                    # under a long gown: begins below the knee as a small round end, or it looks out when its wearer sits
+        top = KNEE * (2 - high) + FOOT * (high - 1)
+        path = [top, top * .9 + FOOT * .1, KNEE * .7 + FOOT * .3, KNEE * .5 + FOOT * .5, KNEE * (1 - low) + FOOT * low]
+        return limb(path, (.5, *r[1:]), ('knee_R', 'foot_R', [0] * 5), paint, wrinkle=wrinkle, seed=seed)
     path = [HIP * (1 - high) + KNEE * high, KNEE + (0, 3, 0), KNEE * .78 + FOOT * .22, KNEE * .5 + FOOT * .5, KNEE * (1 - low) + FOOT * low]
     return limb(path, r, ('thigh_R', 'knee_R', [.06, .5, .95, 1, 1]), paint, wrinkle=wrinkle, seed=seed)
 

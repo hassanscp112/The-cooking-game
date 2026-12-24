@@ -39,6 +39,8 @@ def hat(i):
         x, z = around(a, rr, rr * 1.04, rr * 1.04, 2.)
         w_ = {'broad': 2.0, 'tall': .7, 'soft': .8, 'straw': .3, 'pointed': .6}[kind] * (rr > r * 1.05)
         yy = y + w_ * np.sin(2 * a + i * 1.3) + (.5 * w_ * np.sin(3 * a + i))
+        if kind == 'broad' and rr > r * 1.05:                                                     # the front is turned up, or one would never see him smile
+            yy = yy + 9.5 * (rr / brim) ** 2 * np.clip(np.cos(a), 0, 1) ** 1.5
         if kind == 'pointed':                                                                    # its end hangs over
             q = max(0., y / high - .45) / .55
             x = x + 9.0 * q ** 1.8
@@ -199,7 +201,7 @@ def hand():
 
 if __name__ == '__main__':
     from soldier import nothing
-    legs = leg_of(lambda a: worn(woven(a['u'], a['v'], hexc('#5a4a34'), 'burlap'), a, a['p'], .5, 30))
+    legs = leg_of(lambda a: worn(woven(a['u'], a['v'], hexc('#5a4a34'), 'burlap'), a, a['p'], .5, 30), high=1.12)
     two = [x for q in (sleeve(), hand(), legs, boot_of(leather_boot(hexc('#43352b')))) for x in (q, mirrored(q))]
     finish('hatter', [*[hat(i) for i in range(5)], *tag(), nothing(), curtain(), *rolls(), *ends(), coat(), *two],
-           dict(legs=.90, trunk=.94, wide=1.06, deep=1.06, arms=.94, thick=1.05, head=1.0), flat_face(-16.4, 150.2, 20.0, bend=5.0))
+           dict(legs=.90, trunk=.94, wide=1.06, deep=1.06, arms=.94, thick=1.05, head=1.0), flat_face(-16.4, 149.0, 19.5, bend=5.0))
