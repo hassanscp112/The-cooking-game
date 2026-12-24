@@ -777,7 +777,7 @@ def build():
 
 
 def assemble(name, parts, pos, fit, face=None):
-    """like build(), for any list of parts and any size"""
+    """like build(), for any list of parts and any size. A part with `loose` (a visor) moves, so it throws no painted shadow on the others"""
     shelf(parts)
     VV, TT, o = [], [], 0
     final = [fit(q.v, getattr(q, 'fit', q.w)) for q in parts]
@@ -785,6 +785,7 @@ def assemble(name, parts, pos, fit, face=None):
         VV.append(fv), TT.append(q.t + o)
         o += len(q.v)
     whole = np.concatenate(VV), np.concatenate(TT)
+    still = whole[0], np.concatenate([x for x, q in zip(TT, parts) if not getattr(q, 'loose', False)])
     im = np.zeros((SIZE, SIZE, 3)) + .2
     out = [[] for _ in range(7)]
     o = 0
@@ -806,7 +807,7 @@ def assemble(name, parts, pos, fit, face=None):
                 def paint(a, q=q):
                     c = q.paint(a)
                     nn = a['n'] / np.maximum(np.linalg.norm(a['n'], axis=1, keepdims=True), 1e-9)
-                    ao = light_from_sky(*whole, a['pf'], nn)
+                    ao = light_from_sky(*(whole if getattr(q, 'loose', False) else still), a['pf'], nn)
                     return c * (.34 + .72 * ao ** .85)[:, None]
                 im[y:y + h, x:x + w] = bake(s, src.uv0[m] / s, T, at, paint)[:h, :w]
         g = np.zeros((len(m), 4))
