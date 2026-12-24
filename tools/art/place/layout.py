@@ -3,6 +3,7 @@ import json
 import os
 
 import numpy as np
+from scipy.ndimage import gaussian_filter, map_coordinates
 from scipy.spatial import cKDTree
 
 from kit import Noise, curve, step, unit
@@ -20,7 +21,35 @@ WHEEL = 1.02                                    # half the distance between the 
 CLEARING = curve(L['clearing'] + L['clearing'][:1], .25)[:-1]
 OAK = L['great_oak']
 WHEELS = [(-1.03, .59, .31), (.93, .59, .43), (-1.03, -.59, .31), (.93, -.59, .43)]      # x, z, radius of the cart's wheels
-SPAN = 46.                                      # the ground ends here, long after the fog has closed
+# ------------------------------------------------------------ the wider map: a hollow between rocks, the road's bank and a pond
+X0, Z0, X1, Z1 = -76., -50., 54., 54.             # the ground is made in here
+_ring = lambda p: curve(np.concatenate([np.asarray(p, float), np.asarray(p[:1], float)]), .25)[:-1]
+BOUNDS = _ring(L['bounds'])                       # x, z, how high the rock or the bank rises there
+POND = _ring(L['pond']['outline'])
+POND_LEVEL, WADE = L['pond']['level'], L['wade']
+TRAILS = {k: (curve(t['line'], .25), t['wide'] / 2) for k, t in L['trails'].items()}
+
+
+class Field:
+    """how far it is to the rim of a closed line, plus outside and minus inside, looked up in a table"""
+    CELL = .25
+
+    def __init__(self, poly):
+        self.size = int((Z1 - Z0) / self.CELL) + 1, int((X1 - X0) / self.CELL) + 1
+        x, z = np.meshgrid(X0 + self.CELL * np.arange(self.size[1]), Z0 + self.CELL * np.arange(self.size[0]))
+        q = np.stack([x.ravel(), z.ravel()], 1)
+        d, i = cKDTree(poly[:, :2]).query(q)
+        self.d = np.where(inside(poly[:, :2], q), -d, d).reshape(self.size)
+        self.extra = gaussian_filter(poly[i, 2].reshape(self.size), 3.) if poly.shape[1] > 2 else None
+
+    def look(self, table, q):
+        q = np.atleast_2d(q)
+        return map_coordinates(table, [(q[:, 1] - Z0) / self.CELL, (q[:, 0] - X0) / self.CELL], order=1, mode='nearest')
+
+    def __call__(self, q):
+        return self.look(self.d, q)
+
+
 
 
 class Line:
@@ -68,6 +97,26 @@ def outside(q):
     return np.where(inside(CLEARING, q), -d, d)
 
 
+bounds, pond = Field(BOUNDS), Field(POND)          # metres out of the walkable land, metres from the pond's water
+
+
+def trail(q):
+    """metres from the edge of the nearest trodden path, negative on it"""
+    q = np.atleast_2d(q)
+    return np.min([t.query(q)[0] - w for t, w in _trails], 0)
+
+
+_trails = [(cKDTree(p), w) for p, w in TRAILS.values()]
+JETTY = [np.array(L['jetty'][k], float) for k in ('from', 'to')]
+
+
+def beside(a, b, q):
+    """distance from places to a straight line between two points"""
+    a, b, q = np.asarray(a, float), np.asarray(b, float), np.atleast_2d(q)
+    u = np.clip((q - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+    return np.linalg.norm(q - a - (b - a) * u[:, None], axis=1)
+
+
 def log_ends(k):
     g = L['logs'][k]
     r = g['thick'] / 2
@@ -109,11 +158,17 @@ _in, _out = _sp - POOL[3] - .02, _sp + POOL[2] * .92       # where the stream ru
 FALLS = [(_in - .42, .20, .30), (_in - 2.7, .24, .32), (_in - 6.0, .30, .36), (_in - 10.5, .34, .40), (_out + 2.2, .12, .30)]       # begins at, how deep, how long
 
 
+_mouth = stream.s[int(np.argmax(pond(STREAM) < .1))]        # where it runs into the pond
+_rock = stream.s[int(np.argmax(bounds(STREAM) < .6))]        # where it comes over the rock wall
+SPRING = (_rock - .3, 3.6, .55)
+FALLS.append((_mouth - 1.1, (LEVEL - .012 * (_mouth - 1.1 - _out) - FALLS[4][1]) - POND_LEVEL, .5))
+
+
 def level(s):
     """how high the water stands at a place along the stream"""
     s = np.asarray(s, float)
-    y = LEVEL + .022 * np.maximum(_in - .42 - s, 0) - .012 * np.maximum(s - _out, 0)
-    for a, deep, long in FALLS:
+    y = LEVEL + .022 * np.maximum(_in - .42 - s, 0) - .012 * np.maximum(np.minimum(s, _mouth - 1.1) - _out, 0)
+    for a, deep, long in FALLS + [SPRING]:
         y = y + (deep * (1 - np.clip((s - a) / long, 0, 1)) if a < _sp else -deep * np.clip((s - a) / long, 0, 1))
     return y
 
@@ -155,9 +210,63 @@ def lift(p, k):
     return np.stack([p[..., 0] + 40, np.full(p.shape[:-1], k), p[..., 1] + 40], -1)
 
 
-TREES = off_the_water(forest())
+def free(q, r):
+    """metres of room a trunk of this radius has here: paths, places, the pond, the view from the camp to the jetty"""
+    q = np.atleast_2d(np.asarray(q, float))
+    out = np.minimum(trail(q) - .55, pond(q) - .9)
+    for x, z, w in L['clear']:
+        out = np.minimum(out, np.hypot(q[:, 0] - x, q[:, 1] - z) - w)
+    for p in L['gather']:
+        if not p['trees']:
+            out = np.minimum(out, np.hypot(q[:, 0] - p['at'][0], q[:, 1] - p['at'][1]) - p['r'] - .3)
+    for w in L['windfall'] + [L['fallen'], L['sunken']]:
+        out = np.minimum(out, beside(w['from'], w['to'], q) - w['thick'] / 2 - .5)
+    for i in L['gates']:
+        out = np.minimum(out, np.hypot(q[:, 0] - i['near'][0], q[:, 1] - i['near'][1]) - 3.6)
+    out = np.minimum(out, np.minimum(beside(*JETTY, q) - 3.5, beside(L['bank'][0], L['bank'][-1], q) - 2.6))
+    x, z, w = L['walnut']
+    out = np.minimum(out, np.hypot(q[:, 0] - x, q[:, 1] - z) - 5.)
+    return out - r
+
+
+def wide_forest(old):
+    """the camp's trees stay where they are, but none stands in a path or in the pond. Further out new ones: room to run between them where one walks, thick beyond"""
+    out = []
+    room = free([t['at'] for t in old], np.array([t['solid'] for t in old]))
+    limit = bounds([t['at'] for t in old])
+    for i, t in enumerate(old):
+        near = np.hypot(t['at'][0], t['at'][1] - 6) < 17
+        south = t['at'][1] > 12 and road.at(np.array([t['at']]))[1][0] * SOUTH > 0
+        if i <= len(L['trees']) or (room[i] > 0 and (near or (south and limit[i] > .4))):
+            out.append(t)
+    x, z, s = L['walnut']
+    out.append(dict(at=[x, z], size=s, turn=1.1, kind='Walnut', solid=1.25 * s))
+    g = np.random.default_rng(77)
+    n = 40000
+    q = np.stack([X0 + 4 + (X1 - X0 - 8) * g.random(n), Z0 + 4 + (Z1 - Z0 - 8) * g.random(n)], 1)
+    size, turn, kind = .72 + .75 * g.random(n) ** 1.5, g.random(n) * 6.283, g.integers(0, 3, n)
+    lim = bounds(q)
+    high = bounds.look(bounds.extra, q)
+    room = np.minimum(free(q, .62 * size), np.minimum(np.abs(road.at(q)[1]) - HALF - .9 - .62 * size, np.minimum(np.abs(track.at(q)[1]) - TRACK_HALF - .9 - .62 * size, outside(q) - 1.6 - .62 * size)))
+    room = np.minimum(room, brim(q)[0] - .62 * size * 1.35 - .30)
+    ok = (room > 0) & (lim < 17) & ~((lim > -.9) & (lim < 2.9) & (high > 1.))                      # none on the face of the rock
+    have, cell = {}, 6.
+    for t in out:
+        have.setdefault((int(t['at'][0] // cell), int(t['at'][1] // cell)), []).append((*t['at'], min(t['size'], 1.6)))
+    for i in np.flatnonzero(ok):
+        gap = 4.3 if lim[i] < 0 else 2.5 + .10 * lim[i]
+        c = int(q[i, 0] // cell), int(q[i, 1] // cell)
+        if any(np.hypot(q[i, 0] - o[0], q[i, 1] - o[1]) < gap * (.5 + .25 * (size[i] + o[2])) for a in (-1, 0, 1) for b in (-1, 0, 1) for o in have.get((c[0] + a, c[1] + b), ())):
+            continue
+        have.setdefault(c, []).append((q[i, 0], q[i, 1], size[i]))
+        out.append(dict(at=[float(q[i, 0]), float(q[i, 1])], size=float(size[i]), turn=float(turn[i]), kind='Wild_%d' % kind[i], solid=.62 * float(size[i])))
+    return out
+
+
+SOUTH = np.sign(road.at(np.array([[0., 30.]]))[1][0])
+TREES = wide_forest(off_the_water(forest()))
 _t = np.array([t['at'] for t in TREES])
-_ts = np.array([1.9 if t['kind'] == 'Oak' else t['size'] for t in TREES])
+_ts = np.array([1.9 * t['size'] / OAK[2] if t['kind'] in ('Oak', 'Walnut') else t['size'] for t in TREES])
 _trunk = cKDTree(_t)
 FAR = np.sign(road.at(np.array([[0., 30.]]))[1][0])         # which sign of `beside` is the other side of the road
 _mid = road.at(np.array([[1., 11.5]]))[0][0]       # the road right before the camp
@@ -189,39 +298,66 @@ def paved(q):
     return step(HALF + .22, HALF - .02, np.abs(road.at(np.atleast_2d(q))[1]))
 
 
-def height(q, feet=True):
+def depth(p):
+    """how deep the pond is, `p` metres from its rim (minus inside): one wades in slowly, then it falls away"""
+    p = np.maximum(-np.asarray(p, float), 0)
+    return .35 * np.minimum(p / WADE, 1) + .85 * step(WADE, WADE + 3.5, p)
+
+
+def height(q, feet=True, bed=False):
     """(n, 2) places -> (n,) metres. The clearing is flat at 0, where the cart, the fire and the logs stand.
-    feet: the tops of the paving stones and the water, for all that walks or falls; without: the earth under them"""
+    feet: the tops of the paving stones and the skin of the water, for all that falls; without: the earth under them.
+    bed: the tops of the stones, but the bottom of the water, for all that wades"""
     q = np.atleast_2d(np.asarray(q, float))
     out = outside(q)
     s, d = road.at(q)
     ts, td = track.at(q)
+    lim, rock = bounds(q), bounds.look(bounds.extra, q)
+    p = pond(q)
     wild = step(0., 2.4, out)
     n = N1.fbm(lift(q, 3.), .30, 3) - .5
     h = wild * (.10 + .055 * np.clip(out, 0, 14) + 1.5 * n * step(0., 5., out))
+    x, z = next(g['at'] for g in L['gather'] if g['kind'] == 'dip')
+    h = h - .75 * np.exp(-(np.hypot(q[:, 0] - x, q[:, 1] - z) / 5.) ** 2)
     far = d * FAR
     along = N3(np.stack([s * .22 + 2, np.zeros_like(s), np.zeros_like(s)], -1), 1.)
     h = h + 1.0 * step(9., 27., s - _mid) * step(9., 3., np.abs(d)) + .3 * step(-10., -26., s - _mid) * step(9., 3., np.abs(d))
-    h = h + (.35 + .95 * along) * step(1.7, 4.2, far) + .3 * step(1.7, 3.4, -far) * wild
+    h = h + (.35 + .95 * along) * step(1.7, 4.2, far) * step(11., 6., far) + .3 * step(1.7, 3.4, -far) * step(9., 5., -far) * wild
     d1, i = _trunk.query(q)
     h = h + .17 * _ts[i] * np.exp(-(d1 / (1.05 * _ts[i])) ** 2) * step(-.4, .8, out)
+    # the rock wall and the road's bank: steep first, then a rough top
+    rough = N2.fbm(lift(q, 8.), .55, 3) - .5
+    h = h + rock * (.78 * step(.15, 1.5 + .9 * rough, lim) + .22 * step(1.2, 5., lim)) + 1.6 * rough * step(.3, 2., lim) * step(0., 1.5, rock)
     flat = 1 - step(TRACK_HALF + .35, TRACK_HALF + 1.6, np.abs(td))                # where the cart was pulled in
     h = h * (1 - flat) + flat * (ruts(ts, td, TRACK_HALF, .055, 9.) * step(2.2, 4.4, np.hypot(q[:, 0], q[:, 1])))
     r = 1 - step(HALF + .05, HALF + .95, np.abs(d))
     climb = 1.15 * step(9., 27., s - _mid) + .35 * step(-10., -26., s - _mid)      # it climbs into the mist, so one sees it go
     # the road leans a little toward the camp and is higher in its middle, so one sees its stones from behind the counter
-    bed = climb - .02 + .055 * (1 - np.clip(np.abs(d) / HALF, 0, 1) ** 2) + .050 * far + ruts(s, d, HALF, .042, 1.) + .04 * n
-    h = h * (1 - r) + bed * r
+    bed_ = climb - .02 + .055 * (1 - np.clip(np.abs(d) / HALF, 0, 1) ** 2) + .050 * far + ruts(s, d, HALF, .042, 1.) + .04 * n
+    h = h * (1 - r) + bed_ * r
     calm = 1 - step(1.9, 2.6, np.hypot(q[:, 0] - FIRE[0], q[:, 1] - FIRE[2]))
     small = (N2.fbm(lift(q, 5.), 1.1, 2) - .5) * .045 * (1 - calm) * step(1.9, 3., np.hypot(q[:, 0] / 1.5, q[:, 1]))
     h = h + small * (1 - r)
-    if not feet:
+    if not feet and not bed:
         h = h - SUNK * paved(q)
+    # the pond: its shore comes down gently, most of all where one fishes
+    bank = step(4.5, 2., beside(L['bank'][0], L['bank'][-1], q))
+    slope = .30 - .175 * bank
+    shore = np.maximum(p, 0)
+    h = np.minimum(h, POND_LEVEL + .05 + slope * shore + 6. * step(5., 14., p) + .10 * rough * step(.2, 1.5, p))
+    h = np.maximum(h, POND_LEVEL + .04 + .02 * np.minimum(shore, 4)) * (p > 0) + (POND_LEVEL - depth(p)) * (p <= 0)
+    x, z, w = L['islet']
+    isle = POND_LEVEL + .55 * (1 - (np.hypot(q[:, 0] - x, q[:, 1] - z) / w) ** 2) + .12 * rough
+    h = np.where(p < -3, np.maximum(h, isle), h)
+    if feet and not bed:
+        h = np.where((p <= 0) & (h < POND_LEVEL - .03), POND_LEVEL - .03, h)
+    # the stream and its pool
     b, ws, pool = brim(q)
     y = level(ws)
-    bank = np.clip(h, y + .13 * step(0, .5, b) - 3. * step(.7, 2.6, b), y + .035 + np.maximum(b, 0) * (.55 + .25 * n) + 2. * step(2.5, 6., b))
+    cut = np.clip(h, y + .13 * step(0, .5, b) - 3. * step(.7, 2.6, b), y + .035 + np.maximum(b, 0) * (.55 + .25 * n) + 2. * step(2.5, 6., b) + 9. * step(4., 9., b))
     deep = np.where(pool, .50 * step(.02, -.24, b), .17 * step(.02, -.30, b))
-    return np.where(b > 0, bank, y - (.03 if feet else deep))
+    wet = y - (.03 if feet and not bed else deep)
+    return np.where(p < .02, h, np.where(b > 0, cut, wet))
 
 
 # ------------------------------------------------------------ what the fire sees

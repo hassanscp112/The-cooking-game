@@ -6,9 +6,11 @@ from scipy.interpolate import LinearNDInterpolator
 from scipy.spatial import Delaunay, cKDTree
 
 import layout as at
-from kit import Shape, step
+from kit import Shape, step, unit
 
 TILE = 2.
+REACH = 24.                                     # metres beyond the walkable land: the mist has closed long before
+CELL = 16.                                      # the ground is cut into squares, so only what is in view gets drawn
 
 
 def points():
@@ -36,19 +38,38 @@ def points():
     line = line[at.brim(line)[0] > 1.0]
     # the stream's bed and banks, and the pool's
     w = at.stream
-    rows = [np.arange(at._sp - 13, at._sp + 11, .42), np.arange(at._sp - 27, at._sp - 13, .9), np.arange(at._sp + 11, at._sp + 21, .9)]
+    rows = [np.arange(at._sp - 13, at._sp + 11, .42), np.arange(at._rock + 1.2, at._sp - 13, .7), np.arange(at._rock - .9, at._rock + 1.2, .22), np.arange(1., at._rock - .9, .9), np.arange(at._sp + 11, at._mouth + .3, .7)]
     beds = np.concatenate([w.point(np.full(11, x) + g.normal(size=11) * .04, np.array([-1.75, -1.15, -.78, -.55, -.30, 0, .30, .55, .78, 1.15, 1.75]) + g.normal(size=11) * .03) for x in np.concatenate(rows)])
     an = 2 * np.pi * np.arange(30) / 30
     k = np.hypot((beds[:, 0] - at.POOL[0]) / at.POOL[2], (beds[:, 1] - at.POOL[1]) / at.POOL[3])
     pool = np.concatenate([np.stack([at.POOL[0] + np.cos(an + e) * (at.POOL[2] + r), at.POOL[1] + np.sin(an + e) * (at.POOL[3] + r)], 1) for r, e in ((-.75, 0), (-.34, .1), (-.16, 0), (-.03, .1), (.08, 0), (.22, .1), (.46, 0), (.85, .1))])
     beds = np.concatenate([beds[k > 1.55], pool])
     line = np.concatenate([line, beds[cKDTree(line).query(beds)[0] > .15]])
+    # the pond's shore: rows along its rim, close where one fishes and wades
+    rim = at.POND
+    out_ = unit(np.stack([np.gradient(rim[:, 1]), -np.gradient(rim[:, 0])], 1))
+    out_ = out_ * np.sign(at.pond(rim + out_ * .5) - at.pond(rim - out_ * .5))[:, None]
+    shore = np.concatenate([(rim + out_ * r)[k % 2::e] + g.normal(size=(len(rim[k % 2::e]), 2)) * .05 for k, (r, e) in enumerate([(-5., 8), (-3.2, 6), (-2.2, 5), (-1.4, 4), (-.7, 3), (-.25, 3), (.05, 3), (.35, 3), (.9, 4), (1.7, 5), (2.8, 6)])])
+    x, z, w = at.L['islet']
+    ring = 2 * np.pi * np.arange(16) / 16
+    isle = np.concatenate([[[x, z]]] + [np.stack([x + np.cos(ring + r) * r, z + np.sin(ring + r) * r], 1) for r in (w * .45, w * .8, w, w * 1.25, w * 1.7)])
+    # and the foot and the edge of the rock wall
+    b2 = at.BOUNDS[:, :2]
+    up = unit(np.stack([np.gradient(b2[:, 1]), -np.gradient(b2[:, 0])], 1))
+    up = up * np.sign(at.bounds(b2 + up * .5) - at.bounds(b2 - up * .5))[:, None]
+    wall = np.concatenate([(b2 + up * r)[k % 2::e][at.BOUNDS[k % 2::e, 2] > 1.] + 0. for k, (r, e) in enumerate([(-.5, 5), (.1, 4), (.55, 4), (1.0, 4), (1.6, 4), (2.4, 5), (3.6, 6), (5.2, 8)])])
+    more = np.concatenate([shore, isle, wall])
+    more = more[(np.abs(r.at(more)[1]) > 2.8) & (np.abs(t.at(more)[1]) > 1.8) & (at.brim(more)[0] > .3)]
+    more = more[cKDTree(line).query(more)[0] > .3]
+    line = np.concatenate([line, more])
     # everything else by dice, the closer to the middle the denser
     have = [line]
-    q = (g.random((90000, 2)) * 2 - 1) * at.SPAN + [0, 6]
-    q = q[np.hypot(q[:, 0], q[:, 1] - 6) < at.SPAN]
+    q = np.concatenate([(g.random((60000, 2)) * 2 - 1) * 16 + [0, 5], g.random((90000, 2)) * [at.X1 - at.X0 - 4, at.Z1 - at.Z0 - 4] + [at.X0 + 2, at.Z0 + 2]])
+    lim, wet = at.bounds(q), at.pond(q)
+    q, lim, wet = q[lim < REACH], lim[lim < REACH], wet[lim < REACH]
     o = np.maximum(at.outside(q), 0)
-    gap = .50 + .085 * np.minimum(o, 26)
+    gap = .50 + .085 * np.minimum(o, 9 + np.clip(lim, 0, 17))
+    gap = np.maximum(gap, 2.4 * step(-3., -6., wet))
     free = (np.abs(r.at(q)[1]) > 2.6 + .35 * gap) & (np.abs(t.at(q)[1]) > 1.6 + .25 * gap) & (at.brim(q)[0] > .55)
     q, gap = q[free], gap[free]
     cell, bins = 3., {}
@@ -68,9 +89,9 @@ def points():
                         break
         if ok:
             bins.setdefault(c, []).append(i), kept.append(i)
-    rim = 2 * np.pi * np.arange(64) / 64
-    have += [q[kept], np.stack([np.cos(rim), np.sin(rim)], 1) * (at.SPAN + .5) + [0, 6]]
-    return np.concatenate(have)
+    have += [q[kept]]
+    p = np.concatenate(have)
+    return p[at.bounds(p) < REACH + 1]
 
 
 MAP = (-22., -12., 44.)                                         # the map of the ground: from x, from z, metres wide
@@ -96,13 +117,35 @@ def kinds(p):
     rim = at.brim(p)[0]
     water = 1 - step(.10, .42, rim + .5 * edge)
     fetch = 1 - step(.42, .95, np.hypot(np.maximum(np.abs(p[:, 0] - .5) - .25, 0), np.maximum(np.maximum(-3.3 - p[:, 1], p[:, 1] + 1.2), 0)) + edge)      # trodden by everybody who fetched water
-    trod = np.maximum.reduce([on_road, on_track, around, camp, path, between, water, fetch])
+    trail = 1 - step(-.25, .35, at.trail(p) + .8 * edge)
+    pond = at.pond(p)
+    beach = 1 - step(.3, 1.6 + 1.2 * step(4., 2., at.beside(at.L['bank'][0], at.L['bank'][-1], p)), pond + 1.2 * edge)
+    sand = sum(step(g_['r'], g_['r'] * .55, np.hypot(p[:, 0] - g_['at'][0], p[:, 1] - g_['at'][1]) + 1.6 * rag) for g_ in at.L['gather'] if g_['kind'] in ('truffle', 'thyme'))
+    trod = np.maximum.reduce([on_road, on_track, around, camp, path, between, water, fetch, trail, beach, sand])
     green = step(.50, .62, at.N2.fbm(q3, .7, 3)) * step(-.5, 1.5, out) * (1 - trod)
     green = np.maximum(green, (1 - step(1.2, 2.2, at.near_trunk(p))) * .9 * (1 - trod))
     green = np.maximum(green, .95 * (1 - step(.75, 1.5, rim + .9 * rag)) * step(.02, .16, rim) * (1 - fetch) * step(.40, .50, at.N3.fbm(q3, 1.1, 2)))       # wet banks are green
     green = np.maximum(green, .9 * on_road * step(.50, .60, at.N2.fbm(at.lift(p, 14.), .55, 2)))                                                 # and so are the joints of the old road, in places
     rut = np.exp(-((np.abs(td) - at.WHEEL) / .24) ** 2) * (1 - step(at.TRACK_HALF, at.TRACK_HALF + .3, np.abs(td))) * (1 - .5 * step(.1, .35, rag)) * step(1.6, 2.6, np.hypot(p[:, 0], p[:, 1]))               # the cart brought mud along
-    return np.stack([np.maximum.reduce([on_road, rut, water]), 1 - trod, green], 1)
+    dip = next(g_['at'] for g_ in at.L['gather'] if g_['kind'] == 'dip')
+    green = np.maximum(green, step(6., 3.6, np.hypot(p[:, 0] - dip[0], p[:, 1] - dip[1]) + 2.4 * rag) * (1 - trail))       # the mossy dip
+    under = step(.05, -.10, pond)
+    return np.stack([np.maximum.reduce([on_road, rut, water, under]), 1 - trod, green], 1)
+
+
+WIDE = (-62., -46., 104.)                                       # and a coarser one of the whole land
+
+
+def wide_map():
+    n = 768
+    u = (np.arange(n) + .5) / n * WIDE[2]
+    x, z = np.meshgrid(WIDE[0] + u, WIDE[1] + u)
+    p = np.stack([x.ravel(), z.ravel()], 1)
+    near = np.hypot(p[:, 0] - at.FIRE[0], p[:, 1] - at.FIRE[2]) < 17
+    see = np.zeros(len(p))
+    see[near] = at.seen(np.stack([p[near, 0], at.height(p[near]) + .02, p[near, 1]], 1))
+    c = np.concatenate([kinds(p), see[:, None]], 1).reshape(n, n, 4)
+    return Image.fromarray((np.clip(gaussian_filter(c, (.7, .7, 0)), 0, 1) * 255 + .5).astype(np.uint8), 'RGBA')
 
 
 def ground_map(high):
@@ -165,7 +208,13 @@ def ground():
     v = np.stack([p[:, 0], h, p[:, 1]], 1)
     n = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
     t = np.where((n[:, 1] < 0)[:, None], t[:, ::-1], t)
-    s = Shape()
     k = shades(p)
-    s.mesh(v, t, p / TILE, np.stack([k, k, k, 0 * k + 1], 1))
-    return s, LinearNDInterpolator(tri, top)
+    m = p[t].mean(1)
+    long = np.linalg.norm(p[t] - np.roll(p[t], 1, 1), axis=2).max(1)
+    t, m = t[(long < 9) & (at.bounds(m) < REACH)], m[(long < 9) & (at.bounds(m) < REACH)]
+    parts = {}
+    for c in np.unique(np.floor(m / CELL).astype(int), axis=0):
+        s = Shape()
+        s.mesh(v, t[(np.floor(m / CELL).astype(int) == c).all(1)], p / TILE, np.stack([k, k, k, 0 * k + 1], 1))
+        parts['%d_%d' % (c[0] + 9, c[1] + 9)] = s
+    return parts, LinearNDInterpolator(tri, top, fill_value=0.), LinearNDInterpolator(tri, at.height(p, feet=False, bed=True), fill_value=0.)
