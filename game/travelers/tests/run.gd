@@ -156,7 +156,7 @@ func _extras() -> void:
 
 ## small, tall and broad ones sit, reach the counter, hold the bowl and get it to their face
 func _sizes() -> void:
-	for z: Vector2 in [Vector2(1, 1), Vector2(0.80, 0.9), Vector2(1.15, 0.95), Vector2(1.0, 1.35)]:
+	for z: Vector2 in [Vector2(1, 1), Vector2(0.80, 0.9), Vector2(1.15, 0.95), Vector2(1.0, 1.35), Vector2(1.08, 0.72)]:
 		g.figure = StandIn.build.bind(z.x, z.y)
 		var t := guest()
 		for i in 40:
@@ -309,28 +309,33 @@ func _late_friend() -> void:
 
 ## feet reach the ground they stand on, all the way
 func _legs() -> void:
-	var n := g.call_one()
-	var t: Traveler = g.who[n]
-	var off := 0.0
-	var deep := 0.0
-	var slid := 0.0
-	var was := [Vector3.INF, Vector3.INF]
-	while t.state != "waiting" and is_instance_valid(t):
-		await get_tree().process_frame
-		for s in 2:
-			var a := t.puppet.joint("foot_" + Puppet.SIDES[s])
-			off = maxf(off, a.distance_to(t.puppet.foot[s].origin))
-			var toe: Vector3 = t.global_transform * t.puppet.joint("toe_" + Puppet.SIDES[s])
-			deep = maxf(deep, t.ground.call(toe) - toe.y)
-			if t._step[s] < 0.0:
-				if was[s] != Vector3.INF:
-					slid = maxf(slid, was[s].distance_to(t._sole[s]))
-				was[s] = t._sole[s]
-			else:
-				was[s] = Vector3.INF
-	check("legs are long enough for every step", off < 0.02, off)
-	check("toes stay above the ground", deep < 0.03, deep)
-	check("standing feet don't slide", slid < 0.001, slid)
+	for z: Vector2 in [Vector2.ZERO, Vector2(1.08, 0.72), Vector2(0.80, 0.9)]:                # the real one, a slim one with long legs, a small one
+		g.figure = StandIn.build.bind(z.x, z.y) if z else Callable(Figure, "build")
+		var n := g.call_one()
+		var t: Traveler = g.who[n]
+		var off := 0.0
+		var deep := 0.0
+		var slid := 0.0
+		var was := [Vector3.INF, Vector3.INF]
+		while t.state != "waiting" and is_instance_valid(t):
+			await get_tree().process_frame
+			for s in 2:
+				var a := t.puppet.joint("foot_" + Puppet.SIDES[s])
+				off = maxf(off, a.distance_to(t.puppet.foot[s].origin))
+				var toe: Vector3 = t.global_transform * t.puppet.joint("toe_" + Puppet.SIDES[s])
+				deep = maxf(deep, t.ground.call(toe) - toe.y)
+				if t._step[s] < 0.0:
+					if was[s] != Vector3.INF:
+						slid = maxf(slid, was[s].distance_to(t._sole[s]))
+					was[s] = t._sole[s]
+				else:
+					was[s] = Vector3.INF
+		check("legs are long enough for every step, size %s" % z, off < 0.02, off)
+		check("toes stay above the ground, size %s" % z, deep < 0.03, deep)
+		check("standing feet don't slide, size %s" % z, slid < 0.001, slid)
+		t.queue_free()
+		g.who.clear()
+	g.figure = Figure.build
 
 
 ## every way in the camp goes round the fire, the logs and the trunks, and is not much longer than it has to be

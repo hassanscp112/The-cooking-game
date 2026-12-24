@@ -58,7 +58,7 @@ func _somebody() -> String:
 
 func free_seat() -> int:
 	for i in seats.size():
-		if not who.values().any(func(t: Traveler) -> bool: return t.seat_spot == seats[i]):
+		if not who.values().any(func(t: Traveler) -> bool: return t.seat_no == i):
 			return i
 	return -1
 
@@ -157,7 +157,7 @@ func _hand_over(n: int) -> bool:
 
 @rpc("authority", "reliable")
 func _come(n: int, seat: int, kind: String) -> void:
-	_new(n, seat, kind).arrive(Paths.way_in().slice(1), seats[seat])
+	_new(n, seat, kind).arrive(Paths.way_in().slice(1))
 
 
 func _new(n: int, seat: int, kind: String) -> Traveler:
@@ -170,7 +170,7 @@ func _new(n: int, seat: int, kind: String) -> Traveler:
 	t.dress(figure.call(kind), kind)
 	t.fire = Clearing.FIRE + Vector3(0, 0.35, 0)
 	t.cook = _nearest_cook.bind(t)
-	t.seat_spot = seats[seat]
+	t.belongs_on(seat, seats[seat])
 	var road := Paths.way_in()
 	t.stand_at(road[0], Body.yaw_to(road[1] - road[0]))
 	who[n] = t
@@ -354,7 +354,7 @@ func pack() -> Array:
 	var out := []
 	for n: int in who:
 		var t: Traveler = who[n]
-		out.append([n, seats.find(t.seat_spot), t.state, t.spot, t.yaw, t.sitting > 0.5, t.face.shown, t._holding, _meals.get(n, {}), t.kind])
+		out.append([n, t.seat_no, t.state, t.spot, t.yaw, t.sitting > 0.5, t.face.shown, t._holding, _meals.get(n, {}), t.kind])
 	return out
 
 
@@ -380,7 +380,7 @@ func _go_on(n: int, g: Array) -> void:
 	var it := kitchen.thing(meal.get("bowl", -1))
 	t.skip_to(g[3], g[4], g[5], g[6], it if g[7] else null)
 	match g[2]:
-		"coming", "here": t.arrive([], t.seat_spot)
+		"coming", "here": t.arrive([])
 		"waiting": t.wait_here()
 		"fetching", "at_counter":
 			if it: _fetch(n, it.id)

@@ -8,16 +8,22 @@ signal stepped(foot: int, hard: float)     # a sole comes down
 signal sat                                 # and the rest of it, on its seat
 
 const STANCE := 0.62                       # part of a stride a foot stays on the ground
-const WIDE := 0.115                        # feet apart, from the middle
 const OUT := 0.20                          # toes point out a little
-const BALL := Vector3(0, 0.035, -0.135)    # the ball of the foot seen from the ankle's foot point
-const BEHIND := 0.36                        # what it sits on is so far behind its feet
-const HEEL := Vector3(0, 0.0, 0.065)
+const BEHIND := 0.36                       # what the first traveler sits on is so far behind its feet; the others: see `behind`
+const LEG := 0.686                         # the first traveler's legs, to which walking was tuned
 
 var puppet: Puppet
 var ground := Callable()                   # Vector3 -> height
 var pace := 0.92                           # metres a second when it walks in its own time
 var tired := 1.0                           # how bent it walks
+
+# its measures, read from its bones
+var wide := 0.115                          # feet apart, from the middle
+var behind := BEHIND
+var ball := Vector3(0, 0.035, -0.135)      # the ball of the foot seen from the ankle's foot point
+var heel := Vector3(0, 0.0, 0.065)
+var legs := 1.0                            # how long its legs are against the first one's
+var arms_out := 0.20                       # hanging arms: how far from the body
 
 # where it is
 var spot := Vector3.ZERO
@@ -78,6 +84,13 @@ func setup(skeleton: Skeleton3D) -> void:
 	add_child(skeleton)
 	puppet = Puppet.new(skeleton)
 	puppet.clothes = Clothes.new(self)
+	var foot := puppet.rest[puppet.at.foot_R]
+	var toe := puppet.rest[puppet.at.toe_R]
+	legs = puppet.tall_leg / LEG
+	wide = puppet.rest[puppet.at.thigh_R].x * 1.095
+	behind = 1.04 * puppet.rest[puppet.at.thigh_R].distance_to(puppet.rest[puppet.at.knee_R])
+	ball = Vector3(0, toe.y, toe.z - foot.z - 0.010)
+	heel = Vector3(0, 0, (foot.z - toe.z) * 0.52)
 	for s in 2:
 		hands[s].jump(hang.bind(s))
 
@@ -172,7 +185,7 @@ func _heading(d: float) -> float:
 
 func _home(s: int, a: float) -> Vector3:
 	var r := Vector3(cos(a), 0, -sin(a))
-	return spot + r * Puppet.SIGN[s] * WIDE * (1.0 + 0.45 * sitting) - dir(a) * 0.01
+	return spot + r * Puppet.SIGN[s] * wide * (1.0 + 0.45 * sitting) - dir(a) * 0.01
 
 
 func _travel(dt: float) -> void:
@@ -209,7 +222,7 @@ func turned() -> bool:
 # ------------------------------------------------------------ feet
 
 func _walk_feet(dt: float) -> void:
-	var stride := 0.44 + 0.78 * speed
+	var stride := (0.44 + 0.78 * speed / sqrt(legs)) * legs                # long legs: longer steps, not quicker ones
 	_phase = fposmod(_phase + dt * speed / stride, 1.0)
 	var firm := clampf(speed / 0.8, 0.25, 1.0)
 	for s in 2:
@@ -234,7 +247,7 @@ func _walk_feet(dt: float) -> void:
 			var a := _heading(minf(ahead, l))
 			var c := _way.sample_baked(minf(ahead, l))
 			var r := Vector3(cos(a), 0, -sin(a))
-			var to := Vector3(c.x, 0, c.z) + r * Puppet.SIGN[s] * WIDE * 0.72
+			var to := Vector3(c.x, 0, c.z) + r * Puppet.SIGN[s] * wide * 0.72
 			var e := t * t * (3.0 - 2.0 * t)
 			_sole[s] = _from[s].lerp(to, e)
 			_sole[s].y = 0.0
@@ -297,7 +310,7 @@ func _set_feet() -> void:
 		var flat := Basis(Vector3.UP, _sole_yaw[s])
 		var ankle := Vector3(0, puppet.ankle, 0)
 		var th: float = _pitch[s]
-		var pivot := BALL if th < 0.0 else HEEL
+		var pivot := ball if th < 0.0 else heel
 		var b := flat * Basis(Vector3.RIGHT, th)
 		var p: Vector3 = Vector3(_sole[s].x, g + _lift[s], _sole[s].z) + flat * pivot + b * (ankle - pivot)
 		puppet.foot[s] = Transform3D(turn_in * b, inv * p)
@@ -365,7 +378,7 @@ func frame(dt: float) -> void:
 	var bend := 0.0
 	if sitting > 0.0:
 		var down := smoothstep(0.12, 1.0, sitting)
-		var low := Vector3(h.x * 0.4, seat + bottom, BEHIND)
+		var low := Vector3(h.x * 0.4, seat + bottom, behind)
 		hip = Vector3(lerpf(hip.x, low.x, e), lerpf(hip.y, low.y, down) + _drop.follow(0.0, dt), lerpf(hip.z, low.z, smoothstep(0.0, 0.85, sitting)))
 		bend = 0.85 * sin(PI * clampf(sitting * 1.05, 0.0, 1.0)) * (1.0 - 0.25 * sitting)
 	var turn := Basis.from_euler(Vector3(-0.05 * firm - 0.45 * bend + 0.12 * e, 0.11 * cos(ph) * firm, 0.045 * sin(ph - 0.38) * firm))
@@ -446,7 +459,7 @@ func hang(s: int) -> Transform3D:
 	var l := puppet.arm_length()
 	var chest := puppet.turn[puppet.at.chest] if puppet else Basis()
 	var side := Basis(Vector3.UP, chest.get_euler().y)
-	var d := side * Vector3(k * 0.20, -0.95, -sin(a) - 0.10).normalized()
+	var d := side * Vector3(k * arms_out, -0.95, -sin(a) - 0.10).normalized()
 	return grip(s, arm_root(s) + d * l * (0.965 - 0.05 * maxf(0.0, sin(a))), side * Vector3(k * 0.04, -1, -0.12 - 0.9 * maxf(0.0, sin(a))), side * Vector3(-k, 0, 0.35))
 
 
