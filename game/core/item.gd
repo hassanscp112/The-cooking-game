@@ -266,6 +266,11 @@ func wanted() -> Transform3D:
 	return Transform3D(b, mid - b * ((h.grip.origin + h2.grip.origin) * 0.5))
 
 
+## where it is drawn right now. In your own hand that is where it is; asking the engine then gives a place from a moment ago
+func drawn() -> Transform3D:
+	return global_transform if physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF else get_global_transform_interpolated()
+
+
 ## one drawn frame in your own hand
 func follow(dt: float) -> void:
 	global_transform = wanted().orthonormalized()

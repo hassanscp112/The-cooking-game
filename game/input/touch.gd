@@ -20,6 +20,7 @@ var _from := Vector2.ZERO        # where the looking finger came down
 var _at := Vector2.ZERO
 var _since := 0.0
 var _far := 0.0
+var _mate := false               # it came down on a friend: a tap shoves them, a drag only looks around
 var _new := false                # the hand's finger came down after the last frame
 var _tap := 0                    # frames left of a tap that is being played out
 
@@ -69,7 +70,8 @@ func _down(i: int, p: Vector2) -> void:
 		flat.at = view.to_view(p)
 		flat._see()
 		# a thing, or the pot that fits what you hold: the finger is the hand
-		if (not full and flat.job != "") or (full and flat.job in ["pour", "stir"]):
+		_mate = flat.job == "shove"
+		if (not full and flat.job != "" and not _mate) or (full and flat.job in ["pour", "stir"]):
 			_hand = i
 			_at = p
 			_new = true
@@ -95,7 +97,7 @@ func _up(i: int) -> void:
 		hud.stick(Vector2.ZERO)
 	elif i == _look:
 		_look = -1
-		if _since < TAP and _far < STILL and flat.hand().held:      # a tap with something in the hand: put it there
+		if _since < TAP and _far < STILL and (flat.hand().held or _mate):   # a tap with something in the hand: put it there, or throw it
 			_at = _from
 			_tap = 3
 

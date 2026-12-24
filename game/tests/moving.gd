@@ -7,9 +7,17 @@ var f: FlatHands
 var c: Cook
 var bad := 0
 var good := 0
+var _gap := 0.0                  # the most a hand was ever away from what it holds, as drawn
+
+
+## last of all in a frame, when everything stands where it will be drawn
+func _process(_dt: float) -> void:
+	if c and f.hand().held:
+		_gap = maxf(_gap, f.hand().shown.origin.distance_to(f.hand().held.global_transform * f.hand().grip.origin))
 
 
 func _ready() -> void:
+	process_priority = 1000
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	k = main.kitchen
@@ -18,7 +26,7 @@ func _ready() -> void:
 	c = k.my_cook()
 	await wait(0.5)
 	var only := OS.get_cmdline_user_args()
-	for t: Callable in [_running, _jumping, _on_a_log, _walking_off, _with_a_bowl, _throwing, _catching, _shoving]:
+	for t: Callable in [_running, _jumping, _on_a_log, _walking_off, _with_a_bowl, _throwing, _catching, _shoving, _by_finger]:
 		if only and String(t.get_method()) not in only:
 			continue
 		await t.call()
@@ -170,6 +178,7 @@ func _with_a_bowl() -> void:
 	await wait(0.6)
 	check("a run keeps the nuts in the bowl", b.cargo.size() == full, "%d of %d" % [b.cargo.size(), full])
 	var most := 0.0
+	_gap = 0.0
 	await stand(-1.0, 1.9, Vector3(4.0, 1.4, 1.9))
 	f.walk = Vector2(0, -1)
 	f.sprint = true
@@ -178,6 +187,7 @@ func _with_a_bowl() -> void:
 		if i == 45:
 			f.walk = Vector2.ZERO
 		most = maxf(most, b.global_basis.y.angle_to(Vector3.UP))
+	check("the hand stays on it at full speed", _gap < 0.002, _gap)
 	check("a sprint makes it lean", most > 0.12 and most < 0.5, most)
 	f.look_to(Vector3(12, 3, 1.9))
 	await wait(0.1)
@@ -246,3 +256,85 @@ func _shoving() -> void:
 		top = maxf(top, c.air)
 	check("a shove sends you off", c.place.distance_to(at) > 0.5 and top > 0.05, [c.place.distance_to(at), top])
 	k.drop_cook(77)
+
+
+func _finger(i: int, p: Vector2, down: int) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = p
+	e.pressed = down > 0
+	main.touch._unhandled_input(e)
+
+
+func _drag(i: int, from: Vector2, to: Vector2, s: float) -> void:
+	var n := int(s * 60)
+	for j in n:
+		var e := InputEventScreenDrag.new()
+		e.index = i
+		e.position = from.lerp(to, (j + 1.0) / n)
+		e.relative = (to - from) / n
+		main.touch._unhandled_input(e)
+		await get_tree().process_frame
+
+
+func _on_glass(p: Vector3) -> Vector2:
+	return c.camera.unproject_position(p) / Vector2(main.view.view.size) * main.view.size
+
+
+func _by_finger() -> void:
+	main.hud.touch = true
+	main.hud.cooking(true)
+	var s := main.hud.stick_at()
+	await stand(-5.0, 1.9, Vector3(4.0, 1.6, 1.9))
+	_finger(0, s, 1)
+	await _drag(0, s, s + Vector2(0, -main.hud.STICK), 0.1)
+	await wait(0.4)
+	check("the stick runs", absf(c.stride.v.length() - Stride.RUN) < 0.2, c.stride.v.length())
+	await _drag(0, s + Vector2(0, -main.hud.STICK), s + Vector2(0, -main.hud.STICK * 1.5), 0.1)
+	await wait(0.4)
+	check("out over the ring it sprints", c.stride.v.length() > Stride.SPRINT - 0.3, c.stride.v.length())
+	_finger(1, main.hud.jump_at(), 1)
+	await wait(0.15)
+	check("the arrow jumps, while the other thumb runs", c.air > 0.3 and c.stride.v.length() > 4.0, [c.air, c.stride.v.length()])
+	_finger(1, main.hud.jump_at(), -1)
+	_finger(0, s, -1)
+	await wait(1.0)
+	check("letting go stops you", c.stride.v == Vector2.ZERO, c.stride.v)
+	var o := thing("carrot", 1)
+	await stand(o.global_position.x, -1.10, o.global_position)
+	var p := _on_glass(o.global_position)
+	_finger(0, p, 1)
+	await wait(0.08)
+	_finger(0, p, -1)
+	await wait(0.6)
+	check("a tap takes a carrot", f.hand().held == o, f.hand().held)
+	var pot := thing("cauldron")
+	await stand(0.0, -1.10, pot.global_position + Vector3.UP * 0.2)
+	p = _on_glass(pot.global_position + Vector3.UP * 0.25)
+	_finger(0, p, 1)
+	await wait(0.08)
+	_finger(0, p, -1)
+	await wait(1.6)
+	var by := Vector2(o.global_position.x - pot.global_position.x, o.global_position.z - pot.global_position.z).length()
+	check("a tap on the far pot throws it in", f.hand().held == null and by < pot.round_part(), [f.hand().held, by])
+	var mate := k.add_cook(77, 1, "Friend")
+	mate.place = Vector2(-1.0, 1.9)
+	mate.head = Vector3(-1.0, 1.64, 1.9)
+	await stand(-2.2, 1.9, Vector3(-1.0, 1.4, 1.9))
+	var mid := main.view.size * 0.5
+	_finger(0, mid, 1)
+	await _drag(0, mid, mid + Vector2(200, 0), 0.3)
+	_finger(0, mid + Vector2(200, 0), -1)
+	await wait(0.1)
+	check("looking around over a friend does not shove", f._again <= 0.0, f._again)
+	await stand(-2.2, 1.9, Vector3(-1.0, 1.4, 1.9))
+	_finger(0, mid, 1)
+	await wait(0.08)
+	_finger(0, mid, -1)
+	await wait(0.1)
+	check("a tap on a friend shoves", f._again > 0.2, f._again)
+	k.drop_cook(77)
+	main.touch.forget()
+	main.touch.used = false
+	main.hud.touch = false
+	main.hud.cooking(true)
