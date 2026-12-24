@@ -201,10 +201,13 @@ func _lies_in(it: Item, o: Item) -> bool:
 	return absf(p.x) < t.x and absf(p.z) < t.z and p.y > t.y - 0.01 and p.y < t.y + 0.06
 
 
-## a friend carries it around in something: bumping into it doesn't make it yours
+var _friends_carry: Array[Item] = []       # bowls, pots and boards in friends' hands, gathered once a step
+
+
+## a friend carries it around in something: it bumps into nothing, and bumping into it doesn't make it yours
 func rides_with_a_friend(o: Item) -> bool:
-	for it in items:
-		if it != o and it.holders and not it.mine() and (it.card.has("tray") or it.is_vessel()) and _lies_in(it, o):
+	for it in _friends_carry:
+		if it != o and _lies_in(it, o):
 			return true
 	return false
 
@@ -242,6 +245,11 @@ func _process(dt: float) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	_friends_carry.clear()
+	if cooks.size() > 1:
+		for it in items:
+			if it.holders and not it.mine() and (it.card.has("tray") or it.card.solid[0].has("wall")):
+				_friends_carry.append(it)
 	var c := my_cook()
 	if c:
 		for h in c.hands:
