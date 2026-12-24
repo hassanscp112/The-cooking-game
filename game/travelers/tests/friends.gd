@@ -11,7 +11,7 @@ extends "res://travelers/tests/film.gd"
 
 class Friend extends Cook:
 	var way: Array[Vector2] = []
-	var top := 4.2
+	var top := 3.9
 	var v := Vector2.ZERO
 	var p := Vector2.ZERO
 	var y := 0.0
@@ -45,7 +45,7 @@ class Friend extends Cook:
 			want = d.normalized() * top
 			if d.length() < 0.35:
 				way.pop_front()
-		var quick := top / 0.12 if want != Vector2.ZERO else 22.0          # a short slide to stop
+		var quick := top / 0.12 if want != Vector2.ZERO else 34.0          # stands within half a metre
 		if want != Vector2.ZERO and v.length() > 5.0 and v.angle_to(want) != 0.0:
 			quick = 30.0
 		v = v.move_toward(want, quick * dt)

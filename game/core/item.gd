@@ -165,6 +165,15 @@ func ride(v: Item) -> void:
 	settle()
 
 
+## lies in its crate until somebody takes it: nothing moves it and nobody has to tell where it is
+func shelve(on: bool) -> void:
+	shelved = on
+	settle()
+
+
+var shelved := false
+
+
 func unload() -> void:
 	for o: Item in train.duplicate():
 		o.ride(null)
@@ -178,9 +187,10 @@ func sits(v: Item) -> void:
 ## loose and yours: the physics moves it. Everything else is moved by somebody
 func settle() -> void:
 	var led := not holders.is_empty() or inside != null or carrier != null
+	shelved = shelved and not led
 	collision_layer = 0 if afloat and by_spoon else CARRIED if led else LAYER
 	collision_mask = 0 if led else 1 | LAYER
-	var still := led or not mine()
+	var still := led or shelved or not mine()
 	if freeze != still:
 		freeze = still
 		if not still:
@@ -220,7 +230,7 @@ func _physics_process(dt: float) -> void:
 	_clack = maxf(0.0, _clack - dt)
 	if carrier:
 		return                                               # it is moved along further down
-	if afloat:
+	if afloat or shelved:
 		quiet = 9.0
 		return
 	if not mine():
@@ -242,9 +252,17 @@ func _physics_process(dt: float) -> void:
 		_lost += dt
 		if _lost > 2.2:
 			_lost = 0.0
-			kitchen.go_home(self)
+			if one_of_many():
+				kitchen.vanish(self)
+			else:
+				kitchen.go_home(self)
 	else:
 		_lost = 0.0
+
+
+## there is more of it: on the ground it is lost, and doesn't hop back onto the table
+func one_of_many() -> bool:
+	return id >= Pantry.FIRST
 
 
 ## stands there open, so that something can go in

@@ -1,13 +1,14 @@
 class_name Runner
 extends Body
-## How friends see a cook move: quick silly legs, leaning into turns, arms that fly about, a jump with pedalling feet, a squashy landing,
-## and a wobble when somebody bumps into them. Everything comes from what the cook tells anyway (head, place, yaw, pitch, air): how fast
+## How friends see a cook move: quick legs, leaning a little into turns, arms that swing, a jump with the arms up and pedalling feet, a soft
+## landing, and a wobble when somebody bumps into them. Everything comes from what the cook tells anyway (head, place, yaw, pitch, air): how fast
 ## it runs, turns, brakes or slides is worked out here, so it fits whatever speeds core/stride.gd has.
 ## The game only calls wear, follow, shoulder and shoved (and threw, caught). A hand that holds or does something is never touched.
 
 const EYES := 1.64                         # above the ground, when it stands straight
 const RUNS := 2.6                          # metres a second: from here on it is a run,
-const FLIES := 5.6                         # and from here on the arms go up in the air
+const FLAT_OUT := 5.6                      # and here it runs as hard as it can
+const FUNK := 0.45                         # how much it tips, nods, sways and squashes. 1 was the first try, Hassan: "a bit too much funky"
 const BENDS := 0.36                        # how far a cook bends over the table, see Cook.LEAN
 
 var cook: Cook
@@ -20,12 +21,13 @@ var _over := 0.0                           # metres it bends forward
 var _pull := Vector3.ZERO                  # how it speeds up, brakes and is pulled into a turn
 var _rise := 0.0
 var _skid := 0.0                           # 1: slides on its heels
+var _quick := 0.0                          # how fast it ran a moment ago
 var _pedal := 0.0
 var _wild := [0.0, 0.0]                    # how much of each arm does what it likes
-var _tips := Soft.new(Vector2.ZERO, 1.7, 0.42)            # the whole cook tips over: x to its right, y forward
-var _knocked := Soft.new(Vector2.ZERO, 1.25, 0.24)        # the same from a shove
-var _squash := Soft.new(0.0, 2.7, 0.26)                   # shorter and wider, or longer and thinner
-var _bob := Soft.new(Vector2.ZERO, 2.1, 0.30)             # the head lags behind and nods
+var _tips := Soft.new(Vector2.ZERO, 1.9, 0.62)            # the whole cook tips over: x to its right, y forward
+var _knocked := Soft.new(Vector2.ZERO, 1.35, 0.34)        # the same from a shove
+var _squash := Soft.new(0.0, 2.9, 0.42)                   # shorter and wider, or longer and thinner
+var _bob := Soft.new(Vector2.ZERO, 2.3, 0.48)             # the head lags behind and nods
 var _spin := Soft.new(0.0, 2.2, 0.35)                     # the shoulders after a throw
 var _new := true
 
@@ -86,9 +88,9 @@ func follow(dt: float) -> void:
 ## somebody ran into it: metres a second, in the world
 func shoved(push: Vector3) -> void:
 	var p := transform.basis.inverse() * push
-	_knocked.speed += Vector2(p.x, -p.z) * 1.15
-	_bob.speed -= Vector2(p.x, -p.z) * 1.6
-	_squash.speed -= push.length() * 0.25
+	_knocked.speed += Vector2(p.x, -p.z) * 0.90
+	_bob.speed -= Vector2(p.x, -p.z) * 1.6 * FUNK
+	_squash.speed -= push.length() * 0.25 * FUNK
 	for s in 2:
 		if _step[s] < 0.0 and going.length() < 0.5:
 			_from[s] = _sole[s]
@@ -97,18 +99,18 @@ func shoved(push: Vector3) -> void:
 
 
 func threw(hand: int) -> void:
-	_spin.speed += Puppet.SIGN[hand] * 7.0
-	_tips.speed += Vector2(0.0, 1.8)
+	_spin.speed += Puppet.SIGN[hand] * 4.5
+	_tips.speed += Vector2(0.0, 1.8) * FUNK
 
 
 func caught(_hand: int) -> void:
-	_tips.speed -= Vector2(0.0, 2.2)
-	_squash.speed -= 0.9
+	_tips.speed -= Vector2(0.0, 2.2) * FUNK
+	_squash.speed -= 0.9 * FUNK
 
 
 func _landed(fall: float) -> void:
-	_squash.speed += fall * 1.05
-	_bob.speed += Vector2(0.0, 2.2)
+	_squash.speed += fall * 1.05 * FUNK
+	_bob.speed += Vector2(0.0, 2.2) * FUNK
 	for s in 2:
 		_sole[s] = _home(s, yaw)
 		_sole[s].y = 0.0
@@ -128,7 +130,7 @@ func frame(dt: float) -> void:
 	speed = going.length()
 	spot = feet
 	var run := smoothstep(0.35, RUNS, speed)
-	var flat_out := smoothstep(RUNS, FLIES, speed)
+	var flat_out := smoothstep(RUNS, FLAT_OUT, speed)
 	var flying := smoothstep(0.02, 0.16, air)
 
 	# the hips turn to where it runs, the eyes stay on what it looks at; backwards it runs backwards
@@ -147,7 +149,8 @@ func frame(dt: float) -> void:
 
 	# feet
 	var brakes := -_pull.dot(going.normalized()) if speed > 0.6 else 0.0
-	_skid = move_toward(_skid, smoothstep(9.0, 16.0, brakes) * smoothstep(1.0, 2.2, speed), dt * (12.0 if brakes > 9.0 else 5.0))
+	_quick = maxf(speed, move_toward(_quick, speed, dt * 14.0))
+	_skid = move_toward(_skid, smoothstep(12.0, 20.0, brakes) * smoothstep(4.3, 5.3, _quick) * smoothstep(0.8, 1.8, speed), dt * (12.0 if brakes > 12.0 else 6.0))      # only out of a sprint, stopped dead
 	if air <= 0.03:
 		if _skid > 0.35:
 			_slide_feet(dt)
@@ -161,22 +164,23 @@ func frame(dt: float) -> void:
 		_feet_in_air(flying, along)
 
 	# it tips forward when it speeds up, backward when it brakes, and into every turn
-	var lean_to := Vector2(clampf(pull.x * 0.022, -0.50, 0.50), clampf(-along.z * 0.042 - pull.z * 0.010, -0.42, 0.40))
-	lean_to.y -= 0.30 * _skid
+	var lean_to := Vector2(clampf(pull.x * 0.022, -0.50, 0.50), clampf(-along.z * 0.042 - pull.z * 0.010, -0.42, 0.40)) * FUNK
+	lean_to.y -= 0.20 * _skid
 	var tips: Vector2 = _tips.follow(lean_to, dt)
 	var knock: Vector2 = _knocked.follow(Vector2.ZERO, dt)
-	knock = knock.limit_length(0.62)
+	knock = knock.limit_length(0.42)
 	var all := Basis.from_euler(Vector3(-(tips.y + knock.y), 0, -(tips.x + knock.x)))
 	var ph := TAU * _phase
 	var beat := run * (1.0 - _skid) * (1.0 - flying)
+	var sways := beat * FUNK
 
 	# hips: up and down twice for every two steps, and swinging from side to side
-	var hop := (0.030 + 0.035 * flat_out) * -cos(2.0 * ph - 0.9) * beat
+	var hop := (0.022 + 0.014 * flat_out) * -cos(2.0 * ph - 0.9) * beat
 	var rest_hip: Vector3 = puppet.rest[puppet.at.hips]
 	var sink := 0.018 + 0.030 * run + 0.10 * _skid + 0.05 * absf(knock.x) + 0.10 * _over
 	var h: Vector3 = _sway.follow(Vector3(_carry_over(), -sink, 0.42 * _over * 0.35), dt) if dt > 0.0 else Vector3(0, -sink, 0)
 	var hip := all * (rest_hip + h) + Vector3(0, hop, 0)
-	var turn := all * Basis.from_euler(Vector3(-0.06 * run, 0.20 * cos(ph) * beat, 0.11 * sin(ph - 0.4) * beat))
+	var turn := all * Basis.from_euler(Vector3(-0.06 * run, 0.14 * cos(ph) * beat, 0.11 * sin(ph - 0.4) * sways))
 	if air <= 0.03:
 		hip.y = clampf(_highest(hip, turn), minf(hip.y, rest_hip.y * lerpf(0.84, 0.62, _skid)), hip.y)      # a foot that is left behind comes off the ground
 	puppet.hips = Transform3D(turn, hip)
@@ -184,19 +188,19 @@ func frame(dt: float) -> void:
 	# back: the shoulders turn against the hips, and stay with the eyes
 	var twist := clampf(angle_difference(yaw, _gaze.x), -1.2, 1.2)
 	var throws: float = _spin.follow(0.0, dt)
-	var b: Vector3 = _back.follow(Vector3(-(0.03 + 0.10 * run + 0.16 * flat_out + 2.0 * _over) + 0.25 * _skid, twist * 0.55 - 0.30 * cos(ph) * beat + throws, -0.5 * knock.x - 0.09 * sin(ph) * beat), dt)
+	var b: Vector3 = _back.follow(Vector3(-(0.03 + 0.08 * run + 0.09 * flat_out + 2.0 * _over) + 0.18 * _skid, twist * 0.55 - 0.20 * cos(ph) * beat + throws, -0.5 * knock.x - 0.09 * sin(ph) * sways), dt)
 	puppet.back = b + Vector3(0.016 * sin(_t * 1.9) * (1.0 - run), 0, 0.02 * sin(_t * 0.9) * (1.0 - run))
 	puppet.shrug = [0.03 * flat_out + 0.05 * flying, 0.03 * flat_out + 0.05 * flying]
 
 	# the head: where it looks, plus a nod that comes too late
-	var bob: Vector2 = _bob.follow(Vector2(-pull.x * 0.012, pull.z * 0.012), dt)
-	bob = bob.limit_length(0.55)
-	var g := Vector3(clampf(_gaze.y * 0.75, -0.9, 0.6) - bob.y - 0.10 * beat * cos(2.0 * ph + 0.6), twist, -bob.x + 0.5 * knock.x + 0.12 * sin(ph + 0.5) * beat)
+	var bob: Vector2 = _bob.follow(Vector2(-pull.x, pull.z) * 0.012 * FUNK, dt)
+	bob = bob.limit_length(0.30)
+	var g := Vector3(clampf(_gaze.y * 0.75, -0.9, 0.6) - bob.y - 0.10 * sways * cos(2.0 * ph + 0.6), twist, -bob.x + 0.5 * knock.x + 0.12 * sin(ph + 0.5) * sways)
 	puppet.neck = Basis(Vector3.UP, g.y) * Basis(Vector3.RIGHT, g.x) * Basis(Vector3.BACK, g.z)
 
 	# longer on its way up, shorter when it comes down
-	var q: float = _squash.follow(clampf(_rise * 0.030, -0.06, 0.10) * flying - 0.05 * _skid, dt)
-	q = clampf(q, -0.30, 0.18) + 0.018 * -cos(2.0 * ph - 0.9) * beat
+	var q: float = _squash.follow(clampf(_rise * 0.030, -0.06, 0.10) * FUNK * flying - 0.02 * _skid, dt)
+	q = clampf(q, -0.15, 0.08) + 0.018 * -cos(2.0 * ph - 0.9) * sways
 	puppet.bones.scale = Vector3(1.0 - q * 0.55, 1.0 + q, 1.0 - q * 0.55)
 	puppet.trunk()
 	var inv := (transform * puppet.bones.transform).affine_inverse()
@@ -225,7 +229,7 @@ func _stride() -> float:
 func _run_feet(dt: float) -> void:
 	var stride := _stride()
 	var down := lerpf(STANCE, 0.34, smoothstep(1.2, 4.5, speed))         # so long a foot stays on the ground
-	var kick := smoothstep(1.2, FLIES, speed)
+	var kick := smoothstep(1.2, FLAT_OUT, speed)
 	_phase = fposmod(_phase + dt * speed / stride, 1.0)
 	var cycle := stride / speed                                            # seconds
 	for s in 2:
@@ -253,8 +257,8 @@ func _run_feet(dt: float) -> void:
 			_sole[s] = _from[s].lerp(to, t * t * (3.0 - 2.0 * t))
 			_sole[s].y = 0.0
 			_sole_yaw[s] = lerp_angle(_from_yaw[s], yaw + Puppet.SIGN[s] * 0.10 * kick, t)
-			_lift[s] = (0.09 + 0.26 * kick) * sin(PI * pow(t, 0.75))       # the heels fly up behind it
-			var tuck := lerpf(-0.9, -1.75, kick) * sin(PI * minf(t * 1.25, 1.0)) + 0.35 * smoothstep(0.72, 1.0, t)
+			_lift[s] = (0.09 + 0.17 * kick) * sin(PI * pow(t, 0.75))       # the heels fly up behind it
+			var tuck := lerpf(-0.9, -1.45, kick) * sin(PI * minf(t * 1.25, 1.0)) + 0.35 * smoothstep(0.72, 1.0, t)
 			_pitch[s] = lerpf(_pitch[s], tuck, 1.0 - exp(-34.0 * dt))
 			_toes[s] = 0.0
 
@@ -286,7 +290,7 @@ func _feet_in_air(much: float, along: Vector3) -> void:
 
 # ------------------------------------------------------------ arms
 
-## an empty arm nobody needs does what it likes: hangs down, swings when it walks, flaps when it runs flat out, flies up in a jump, goes round when it is shoved
+## an empty arm nobody needs: hangs down, swings when it walks, pumps with a bent elbow when it runs, goes up in a jump, and round when it is shoved
 func _arm(n: int, dt: float) -> void:
 	var h: Hand = cook.hands[n]
 	var free := h.held == null and h.mood == "rest"
@@ -296,22 +300,27 @@ func _arm(n: int, dt: float) -> void:
 		return
 	var k: float = Puppet.SIGN[n]
 	var ph := TAU * (_phase + 0.5 * n)
-	var fast := smoothstep(RUNS * 1.4, FLIES, speed)
+	var pumps := smoothstep(1.6, FLAT_OUT, speed)
 	# where the arm points, seen from the chest: out, up, back
 	var goes := smoothstep(0.15, 1.2, speed)
 	var swing := -cos(ph) * lerpf(0.55, 1.15, smoothstep(0.5, RUNS, speed)) * goes + 0.03 * sin(_t * 1.3 + n * 1.7) * (1.0 - goes)
-	var d := Vector3(k * lerpf(0.24, 0.42, goes), -0.90, -swing - 0.10)
-	d = d.lerp(Vector3(k * (0.60 + 0.30 * sin(ph * 2.0 + n)), 0.80 + 0.22 * sin(ph * 2.0 + 1.3 * n), 0.28 + 0.42 * cos(ph * 2.0 + 0.8 * n)), fast)
-	d = d.lerp(Vector3(k * 0.95, 0.55 + 0.35 * sin(_t * 21.0 + n * 2.0), 0.10), smoothstep(0.04, 0.22, air) * (1.0 - 0.4 * fast))
-	var round_and_round := maxf(_skid, smoothstep(0.06, 0.22, knock))
-	var a := _t * 15.0 + n * PI
+	var d := Vector3(k * lerpf(0.24, 0.30, goes), -0.90, -swing - 0.10)
+	var ahead := -cos(ph)                                                  # 1: this hand is as far forward as it gets
+	d = d.lerp(Vector3(k * 0.26, -0.62 + 0.26 * ahead, -0.30 - 0.62 * ahead), pumps)
+	var up := smoothstep(0.10, 0.34, air)
+	d = d.lerp(Vector3(k * 0.80, 0.62 + 0.12 * sin(_t * 13.0 + n * 2.0), -0.05), up)
+	var round_and_round := maxf(0.6 * _skid, smoothstep(0.10, 0.26, knock))
+	var a := _t * 13.0 + n * PI
 	d = d.lerp(Vector3(k * 0.62, sin(a), -cos(a)), round_and_round)
 	var chest := puppet.turn[puppet.at.chest]
 	var out := (basis * chest * d).normalized()
 	var root := shoulder(k)
-	var bent := lerpf(lerpf(0.96, 0.80, goes), 0.93, maxf(fast, round_and_round))
+	var bent := lerpf(lerpf(0.96, 0.86, goes), 0.70 - 0.05 * ahead, pumps)
+	bent = lerpf(bent, 0.90, maxf(up, round_and_round))
 	var wrist := root + out * (Hand.FORE + Hand.UPPER) * bent
-	var fingers := (out + basis * chest * Vector3(-k * 0.18, 0.25 * sin(ph * 2.0 + 2.0) * fast, -0.55 * (1.0 - fast))).normalized()      # they hang a little behind
+	var loose := out + basis * chest * Vector3(-k * 0.18, 0, -0.55)        # hanging, the fingers are a little behind
+	var fist := basis * chest * Vector3(-k * 0.22, 0.10 + 0.45 * ahead, -1.0)      # running, they go where the forearm goes
+	var fingers := loose.lerp(fist, pumps * (1.0 - maxf(up, round_and_round))).lerp(out, maxf(up, round_and_round)).normalized()
 	var palm := basis * chest * Vector3(-k, -0.25, 0)
 	h.aim = h.aim.interpolate_with(Transform3D(_hand_turn(fingers, palm), wrist), _wild[n])
 

@@ -281,7 +281,7 @@ func _running_friends() -> void:
 	var hips := 9.0
 	var broken := 0
 	var fly := 0.0
-	for speed: float in [1.2, 4.2, 6.6, 9.0]:
+	for speed: float in [1.2, 3.9, 5.6, 9.0]:
 		f.top = speed
 		f.way.append_array([Vector2(1.5, 2.2), Vector2(1.7, 2.9), Vector2(-2.6, 2.4)])
 		var n := 0

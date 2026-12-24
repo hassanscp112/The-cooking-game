@@ -26,7 +26,7 @@ func _ready() -> void:
 	c = k.my_cook()
 	await wait(0.5)
 	var only := OS.get_cmdline_user_args()
-	for t: Callable in [_running, _jumping, _on_a_log, _walking_off, _with_a_bowl, _throwing, _catching, _shoving, _by_finger]:
+	for t: Callable in tests():
 		if only and String(t.get_method()) not in only:
 			continue
 		await t.call()
@@ -41,6 +41,10 @@ func _ready() -> void:
 		await wait(0.6)
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
+
+
+func tests() -> Array[Callable]:
+	return [_running, _jumping, _on_a_log, _walking_off, _with_a_bowl, _throwing, _catching, _shoving, _by_finger]
 
 
 func wait(s: float) -> void:

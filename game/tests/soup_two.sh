@@ -29,7 +29,7 @@ for other in b, c:
 pot = max(a.values(), key=lambda v: float(v.get("beet", 0)) if float(v.get("broth", 0)) > 3000 else 0)      # not the jug, not the big one
 print("in the pot:", " ".join("%s %s," % x for x in pot.items()))
 print("at most %.1f apart (millilitres, pieces, or hundredths of done)" % far)
-all_in = all(any(k.startswith(n) for k in pot) for n in ("cream", "beet", "onion", "meat2", "mushroom1"))
+all_in = all(any(k.startswith(n) for k in pot) for n in ("cream", "beet", "onion", "meat14", "mushroom7"))
 big = max(a.values(), key=lambda v: float(v.get("broth", 0)) if v is not pot else 0)
 print("in the big pot:", " ".join("%s %s," % x for x in big.items()))
 bowl = [k[3:] for v in a.values() if float(v.get("broth", 0)) < 1000 for k in v if k.startswith("in_")]
@@ -40,4 +40,4 @@ print("the other's jug, emptied and dipped into the big pot:", jug)
 all_in = all_in and len(jug) == 2 and jug[0] < 5 and jug[1] > 2000
 sys.exit(0 if far < 4 and all_in else "The soups are different, or something never went in.")
 P
-r=$?; [ $r -ne 0 ] && cp "$T"/? /tmp/st/; rm -r "$T"; exit $r
+r=$?; rm -r "$T"; exit $r

@@ -7,6 +7,7 @@ extends Node3D
 ## it stays the same Item, but only the traveler moves it. A cook who grabs it back gets it.
 
 signal tasted(guest: int, face: String)
+signal served(dish: Dictionary)                          # a traveler has just got this bowl. Only on the host
 
 const NOBODY := 0
 const HAND_OVER := 0.62                                  # a bowl this near to a traveler's hands is meant for it
@@ -129,7 +130,7 @@ func _served(_n: int) -> Item:
 	for it in kitchen.items:
 		if it.kind == "bowl" and it.holders.is_empty() and it.inside == null and it.quiet > 0.35 and not _taken(it):
 			var p := it.global_position
-			if p.y > 0.9 and p.z > 0.28 and absf(p.x) < 1.35 and it.global_basis.y.y > 0.9 and food_in(it):
+			if p.y > 0.9 and p.z > 0.20 and absf(p.x) < 1.35 and it.global_basis.y.y > 0.9 and food_in(it):
 				return it
 	return null
 
@@ -232,7 +233,9 @@ func _on_took(it: Item, n: int) -> void:
 	it.empty_out()
 	it.fill(full)
 	if _boss():
-		var face := Taste.face_for(food_in(it))
+		var dish := food_in(it)
+		var face := Taste.face_for(dish)
+		served.emit(dish)
 		_meals[n].face = face
 		_all(_taste, [n, face])
 
@@ -264,7 +267,7 @@ func _on_finished(face: String, n: int) -> void:
 		_all(_settle, [n, t.sitting > 0.5])
 
 
-## a free spot on the fire's side of the counter, the nearest to where it is
+## a free spot on the fire's side of the counter where the cook sees it, the nearest to where it is
 func _free_place(n: int) -> float:
 	var t: Traveler = who[n]
 	var best := 0.5
@@ -276,6 +279,8 @@ func _free_place(n: int) -> float:
 			var p := it.global_position
 			if it != t.bowl and p.y > 0.9 and Vector2(p.x - x, p.z - PUT_Z).length() < 0.24:
 				far += 5.0
+			elif it != t.bowl and p.y > 0.9 and absf(p.x - x) < 0.21 and p.z < PUT_Z and it.skin.mesh.get_aabb().size.y > 0.15:
+				far += 2.0                                      # behind a jug or the pot no cook would find it
 		for m: int in _meals:
 			if m != n and _meals[m].has("back") and absf(_meals[m].back - x) < 0.6:
 				far += 3.0

@@ -38,7 +38,8 @@ var made := 0                             # and how many
 var slits := {}                           # number of the food -> Slit, only for my own knives
 var _edges := {}                          # the edge of every kind of knife
 var _was := {}                            # where a knife was a frame ago
-var _story: Array = []                    # every cut since the table was laid, for friends who come later
+var _story: Array = []                    # every cut since the table was laid, for friends who come later: [what, side, where, new number, which half stays, whole one, kind]
+var _numbers := {}                        # the new numbers in it
 var _skid := {}                           # foods this knife can't cut until it is lifted
 
 
@@ -356,7 +357,12 @@ func bite() -> Slit:
 
 
 func _count() -> int:
-	return kitchen.items.size()
+	return kitchen.items.reduce(func(n: int, it: Item) -> int: return n + int(it is Food and (it.cuts > 0 or it.root != it.id)), 0)
+
+
+## was this number ever given to a piece of what is still there?
+func knows(id: int) -> bool:
+	return _numbers.has(id)
 
 
 # ---------------------------------------------------------------- through
@@ -424,7 +430,8 @@ func _split(food: Food, dir: Vector3, d: float, id: int, over: bool, who: int, p
 		parts = food.lump.cut(dir, d)
 	if parts.is_empty():
 		return null
-	_story.append([food.id, dir, d, id, over])
+	_story.append([food.id, dir, d, id, over, food.root, food.kind])
+	_numbers[id] = true
 	var stay: Lump = parts.over if over else parts.under
 	var go: Lump = parts.under if over else parts.over
 	var was := food.mid
@@ -465,7 +472,7 @@ func _hear_cut(id: int, count: int, dir: Vector3, d: float, new_id: int, over: b
 ## two tables that don't match: the host's counts
 func _differ() -> void:
 	if kitchen.host():
-		_say_all.rpc(pack())
+		_say_all.rpc(pack(), _alive())
 	elif kitchen.linked():
 		_ask_all.rpc_id(1)
 
@@ -473,16 +480,19 @@ func _differ() -> void:
 @rpc("any_peer", "reliable", "call_remote", 4)
 func _ask_all() -> void:
 	if kitchen.host():
-		_say_all.rpc_id(multiplayer.get_remote_sender_id(), pack())
+		_say_all.rpc_id(multiplayer.get_remote_sender_id(), pack(), _alive())
 
 
 @rpc("authority", "reliable", "call_remote", 4)
-func _say_all(story: Array) -> void:
+func _say_all(story: Array, alive: PackedInt32Array) -> void:
 	var places := {}
 	for it in kitchen.items:
 		if it is Food:
 			places[it.id] = it.global_transform
 	unpack(story)
+	for it in kitchen.items.duplicate():                    # what was eaten since then
+		if it is Food and not it.id in alive:
+			kitchen.remove_item(it.id)
 	for it in kitchen.items:
 		if it is Food and places.has(it.id):
 			it.global_transform = places[it.id]
@@ -492,13 +502,31 @@ func _say_all(story: Array) -> void:
 # ---------------------------------------------------------------- coming late, starting over
 
 func pack() -> Array:
+	var roots := {}                                         # nobody has to hear how something was cut that is eaten by now
+	for it in kitchen.items:
+		if it is Food:
+			roots[it.root] = true
+	_story = _story.filter(func(s: Array) -> bool: return roots.has(s[5]))
+	_numbers.clear()
+	for s: Array in _story:
+		_numbers[s[3]] = true
 	return _story.duplicate(true)
+
+
+func _alive() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for it in kitchen.items:
+		if it is Food:
+			out.append(it.id)
+	return out
 
 
 func unpack(story: Array) -> void:
 	_whole_again()
 	for s in story:
-		if s is Array and s.size() == 5 and kitchen.thing(s[0]) is Food:
+		if s is Array and s.size() == 7 and kitchen.thing(s[5]) == null and Foods.has(s[6]):       # it is eaten, but not all of its pieces are
+			kitchen.make(s[6], s[5], Transform3D(Basis(), Vector3(0, Kitchen.TOP + 0.3, 0)))
+		if s is Array and s.size() == 7 and kitchen.thing(s[0]) is Food:
 			_split(kitchen.thing(s[0]), s[1], s[2], s[3], s[4], 1)
 
 
@@ -506,6 +534,7 @@ func _whole_again() -> void:
 	for id in slits.keys():
 		_shut(id)
 	_story.clear()
+	_numbers.clear()
 	for it in kitchen.items.duplicate():
 		if it is Food:
 			if it.root != it.id:

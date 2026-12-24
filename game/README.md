@@ -6,7 +6,7 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | | Mouse | Finger |
 |---|---|---|
 | Look around | move the mouse | drag on an empty place |
-| Take a thing | aim the dot at it and click | tap it |
+| Take a thing | aim the dot at it and click. The crates never run out | tap it |
 | Put it down, drop it in, cover with it | aim and click | tap the place |
 | Pour, stir | aim at the vessel, hold and move | hold on the vessel and move |
 | Knead | aim at the dough with an empty hand, hold and move | hold on the dough and move |
@@ -35,6 +35,8 @@ Together: one player presses Start cooking. The others, on the same Wi-Fi, pick 
 - `input/jobs/` one file per hand motion that is more than pour, stir or knead (see `input/hand_job.gd`). Bigger pieces of the kitchen (soup, cuts) are nodes of their own, see `PARTS` in `core/kitchen.gd`.
 - `core/item.gd` a held thing is exactly where the hand is and pushes nothing. What lies in a held vessel travels along as its cargo and slides out over the lip when it is tipped far enough.
 - `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes.
+- `pantry/` what never runs out: `pantry.gd` the crates (the host says when a new one comes up), `slate.gd` the slate with a line for every different meal served. A new crate is a line in `CRATES` and one in `HEAPS`.
+- Things can come and go at any time: `Kitchen.make`, `Kitchen.vanish`. Never keep an Item, keep its number and ask `kitchen.thing(id)`. Scraps and whatever came out of a crate are gone when they lie on the ground, everything else hops home.
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
 - `core/dough.gd` dough that keeps its shape and its amount.
 - `core/net.gd` finding and joining on the same Wi-Fi. Can be replaced by an online service without touching the kitchen.
@@ -50,6 +52,8 @@ Whoever holds a thing moves it, and the others see it. Dough is sent as presses,
     godot --headless --fixed-fps 60 res://tests/run.tscn -- _pouring _fingers     # only some of them
     CookingHands.exe -- practice 300                         # a finished build plays by itself for 300 seconds, then closes
     godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger
+    godot --headless --fixed-fps 60 res://tests/pantry.tscn  # the crates, starting over, friends who come late
+    godot --headless --fixed-fps 60 res://tests/evening.tscn # five meals from plain water to a traveler's bowl and onto the slate
     tests/fun_two.sh                                         # two players throw to each other, shove and jump
     godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh
     tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late

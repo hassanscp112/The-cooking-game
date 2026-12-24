@@ -9,7 +9,7 @@ extends RefCounted
 ##
 ## Mouse and touch both come through here. It only ever sets where the hands are, so nothing else knows it isn't VR.
 
-const REACH := 1.5               # metres from your eyes
+const REACH := 1.62              # metres from your eyes: across the cart to where the travelers take their bowls
 const SEE := 0b1011              # table, loose things, things in hands
 const TABLE_Y := Kitchen.TOP
 const TOSS := 14.0               # so far you can aim a throw
@@ -379,6 +379,8 @@ func _see() -> void:
 	_hit = _find()
 	var it: Item = _hit.collider if _hit and _hit.collider is Item else null
 	var held := hand().held
+	if it == null and held == null and _hit and _hit.collider is Pantry.Crate:       # any part of a crate means what lies in it
+		it = _hit.collider.gives(_hit.position)
 	for j in jobs:
 		var on := j.fits(held, _hit)
 		if on and _near(on.global_position):
