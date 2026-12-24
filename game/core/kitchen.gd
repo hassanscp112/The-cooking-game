@@ -90,7 +90,7 @@ func _lay_table() -> void:
 		["mushroom", t.call(-0.40, -0.18, 0)], ["mushroom", t.call(-0.32, -0.13, 130)], ["mushroom", t.call(-0.43, -0.09, 230)],
 		["meat", t.call(-0.78, -0.17, 70)],
 	]
-	var bowls := [["bowl", t.call(0.98, 0.16, 30)], ["bowl", t.call(1.19, 0.20, 80)], ["bowl", t.call(1.40, 0.15, 10)]]
+	var bowls := [["bowl", t.call(0.84, 0.36, 30)], ["bowl", t.call(1.05, 0.41, 80)], ["bowl", t.call(1.26, 0.36, 10)]]
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018

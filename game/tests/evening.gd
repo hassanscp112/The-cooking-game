@@ -1,0 +1,144 @@
+extends "res://tests/soup.gd"
+## One meal after another, the way a player does it: from plain water, out of the crates, to a traveler, onto the slate.
+##   godot --headless --fixed-fps 60 res://tests/evening.tscn
+
+var guests: Guests
+var slate: Slate
+
+
+func _ready() -> void:
+	get_tree().root.add_child.call_deferred(main)
+	await wait(0.2)
+	k = main.kitchen
+	main.start()
+	l = k.get_node("Liquids")
+	guests = k.get_node("Guests")
+	slate = k.get_node("Slate")
+	OnTable.ladle(k)
+	await wait(0.3)
+	l.brews[thing("ladle").id] = Brew.new({}, 20.0)
+	check("the pot on the cart holds only water", l.brews[thing("pot").id].parts.keys() == ["water"] and l.brews[thing("pot").id].pieces() == 0, l.brews[thing("pot").id].everything())
+	var things := k.items.size()
+	await _meal("carrots and mushrooms", {carrot = 2, mushroom = 2}, "", 1)
+	await _meal("the same again", {}, "", 1)
+	await _meal("with beef", {meat = 1}, "", 2)
+	await _meal("and cream", {}, "cream", 3)
+	await _meal("and beetroot", {}, "beet", 4)
+	check("the crates are still full", k.get_node("Pantry").crates.all(func(c: Pantry.Crate) -> bool: return c.ids.all(func(i: int) -> bool: return k.thing(i) != null and k.thing(i).shelved)))
+	check("five bowls on the slate", slate.meals.reduce(func(n: int, m: Array) -> int: return n + int(m[1]), 0) == 5, slate.meals)
+	check("not many more things than at the start", k.items.size() <= things + 5, [things, k.items.size()])
+	print("%d checks fine, %d wrong" % [good, bad])
+	get_tree().quit(1 if bad else 0)
+
+
+func crate(kind: String) -> Pantry.Crate:
+	for c: Pantry.Crate in k.get_node("Pantry").crates:
+		if c.kind == kind:
+			return c
+	return null
+
+
+func _meal(name_: String, what: Dictionary, pour: String, lines: int) -> void:
+	print("-- ", name_)
+	var pot := thing("pot")
+	for kind: String in what:
+		for i in int(what[kind]):
+			var b := crate(kind)
+			await stand(b.global_position.x - 0.15)
+			await point(b.global_position + Vector3.UP * 0.09)
+			await click()
+			await wait(0.6)
+			var it := held()
+			check("takes a %s out of its crate" % kind, it != null and it.kind == kind, it)
+			await stand(0.1)
+			await point(pot.global_position + Vector3.UP * 0.14)
+			await click()
+			await wait(1.2)
+			check("it is in the pot", it and it.afloat and it.inside == pot, it)
+	if pour:
+		l.brews[pot.id].add({pour: 500.0}, 20.0)
+	for i in 240:                                             # four minutes go by
+		l._cook(1.0)
+		if i % 20 == 0:
+			await get_tree().process_frame
+	if what:
+		check("it has become soup", l.brews[pot.id].parts.get("broth", 0.0) > 500.0, l.brews[pot.id].parts)
+	l.brews[pot.id].heat = 70.0
+	var bowl: Item = null
+	for b in k.items:
+		if b.kind == "bowl" and ml(b) < 1.0 and k.riders(b).is_empty() and b.holders.is_empty() and b.global_position.y > 0.9:
+			bowl = b
+			break
+	check("there is an empty bowl", bowl != null)
+	if bowl == null:
+		return
+	var before: int = slate.meals.reduce(func(s: int, m: Array) -> int: return s + int(m[1]), 0)
+	await ladle_in(bowl)
+	var n := guests.call_one()
+	check("a traveler comes", n > 0, n)
+	if bowl.holders.is_empty() and bowl.global_position.z < 0.2:      # one from the cook's side goes over to the travelers
+		await stand(clampf(bowl.global_position.x, -1.0, 1.2))
+		await look(bowl, Vector3(0.078, 0.05, 0))
+		await click()
+		await wait(0.6)
+		check("takes the bowl", held() == bowl, held())
+		await stand(-0.45)
+		await point(Vector3(-0.55, 1.0, 0.40))
+		await click()
+		await wait(0.8)
+		check("and serves it", held() == null and bowl.global_position.z > 0.20 and ml(bowl) > 80.0, [held(), bowl.global_position, ml(bowl)])
+	var t := 0.0
+	var states := []
+	while guests.who.has(n) and t < 150.0:
+		if states.is_empty() or states[-1][0] != guests.who[n].state:
+			states.append([guests.who[n].state, t])
+		await wait(0.5)
+		t += 0.5
+	check("it comes, eats and goes", not guests.who.has(n), [t, states])
+	check("the slate has one bowl more", slate.meals.reduce(func(s: int, m: Array) -> int: return s + int(m[1]), 0) == before + 1 and slate.meals.size() == lines, slate.meals)
+	check("the bowl is back, and empty", bowl.global_position.y > 0.9 and ml(bowl) < 5.0 and k.riders(bowl).is_empty(), [bowl.global_position, ml(bowl), k.riders(bowl)])
+
+
+func point(p: Vector3) -> void:
+	for i in 24:
+		k.flat.look_to(p)
+		await get_tree().process_frame
+
+
+## the way a hand does it: into the pot, once round, over the bowl, tip it
+func ladle_in(bowl: Item) -> void:
+	var pot := thing("pot")
+	var ladle := thing("ladle")
+	await stand(0.25)
+	for i in 3:
+		if held() != ladle:
+			await look(ladle, Vector3(0, 0.25, 0.237))
+			await click()
+			await wait(0.7)
+	check("takes the ladle", held() == ladle, held())
+	for i in 2:
+		await stand(0.1)
+		await look(pot, Vector3(0, 0.14, 0))
+		k.flat.grip = true
+		await wait(0.4)
+		for j in 40:
+			await get_tree().process_frame
+			k.flat.drag += Vector2.from_angle(j * 0.1) * 0.012
+		k.flat.grip = false
+		await wait(0.7)
+		await stand(clampf(bowl.global_position.x, -1.0, 1.2))
+		await look(bowl, Vector3(0, 0.05, 0))
+		k.flat.grip = true
+		await wait(0.4)
+		for j in 30:
+			await get_tree().process_frame
+			k.flat.drag += Vector2(0, 0.017)
+		await wait(1.2)
+		k.flat.grip = false
+		await wait(0.6)
+	check("soup in the bowl", ml(bowl) > 80.0, ml(bowl))
+	await stand(0.25)
+	await point(Vector3(0.55, 1.0, -0.62))
+	await click()
+	await wait(0.8)
+	check("puts the ladle down", held() == null, held())

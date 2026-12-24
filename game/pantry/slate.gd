@@ -97,7 +97,7 @@ func _on_served(dish: Dictionary) -> void:
 	_add(what)
 
 
-## what one would call it: every kind of food in it, and what makes up a good part of the liquid
+## what one would call it: every kind of food that is in it or was cooked in it, and cream or beetroot if there is enough of it to see
 static func _what(dish: Dictionary) -> PackedStringArray:
 	var kinds := {}
 	for k: String in dish.get("pieces", {}):
@@ -105,7 +105,7 @@ static func _what(dish: Dictionary) -> PackedStringArray:
 			kinds[SAME.get(k, k)] = true
 	for k: String in dish.get("parts", {}):
 		var name_: String = SAME.get(k, k)
-		if float(dish.parts[k]) > (0.03 if name_ in ["cream", "beet"] else 0.12) and name_ != "water":
+		if float(dish.parts[k]) > (0.02 if name_ in ["cream", "beet"] else 0.002) and name_ != "water":      # food gives off only a few drops
 			kinds[name_] = true
 	var out := PackedStringArray()
 	for k: String in ORDER:

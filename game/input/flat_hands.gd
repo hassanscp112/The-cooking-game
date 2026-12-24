@@ -9,7 +9,7 @@ extends RefCounted
 ##
 ## Mouse and touch both come through here. It only ever sets where the hands are, so nothing else knows it isn't VR.
 
-const REACH := 1.5               # metres from your eyes
+const REACH := 1.62              # metres from your eyes: across the cart to where the travelers take their bowls
 const SEE := 0b1011              # table, loose things, things in hands
 const TABLE_Y := Kitchen.TOP
 const TOSS := 14.0               # so far you can aim a throw
