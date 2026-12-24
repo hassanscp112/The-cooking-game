@@ -91,6 +91,7 @@ var _dough: Dough
 var _posing := false             # the job holds the thing ready, right where the work will be
 var _after := Vector3.INF        # what you were working on a moment ago
 var _after_near := 0.5
+var _after_low := 0.0
 var _place := Transform3D()
 var _place_for := Vector3.INF
 var _place_ok := false
@@ -258,6 +259,8 @@ func _turn(dt: float) -> void:
 		c.lean_to = goal
 		_after_near = _job.near() if state == WORK else 0.5
 		c.lean_near = _after_near
+		_after_low = _job.low() if state == WORK else 0.0
+		c.lean_low = _after_low
 		var d := goal - c.head
 		var to_yaw := c.yaw + wrapf(atan2(-d.x, -d.z) - c.yaw, -PI, PI)
 		var y := Glide.ease_to(c.yaw, _yaw_v, to_yaw, 0.65, dt)
@@ -277,12 +280,14 @@ func _turn(dt: float) -> void:
 		c.pitch = clampf(c.pitch - look.y, -1.35, 1.2)
 		var far := state in [TAKING, OUT, PUTTING] and not by_finger and walk == Vector2.ZERO and job != "throw"      # under a finger the picture must not slide away
 		c.lean_near = 0.95
+		c.lean_low = 0.0
 		var away := Vector2(_after.x - c.place.x, _after.z - c.place.y).length() > 1.5
 		if look.length() > 0.004 or walk != Vector2.ZERO or away:       # you stay bent over the pot until you look away
 			_after = Vector3.INF
 		c.lean_to = (_place.origin if state == PUTTING else over.global_position if state == TAKING and over else _spot) if far and _spot != Vector3.INF else Vector3.INF
 		if _after != Vector3.INF:
 			c.lean_near = _after_near
+			c.lean_low = _after_low
 			c.lean_to = _after
 	if hop and not working():
 		c.stride.jump()

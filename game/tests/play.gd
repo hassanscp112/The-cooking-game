@@ -250,6 +250,11 @@ func _do(c: String) -> void:
 		"done":                                             # done NAME 0..1: how well cooked it is
 			main.kitchen.get_node("Liquids")._given[thing(w[1]).id] = float(w[2])
 			thing(w[1]).set_cooked(float(w[2]))
+		"brew":                                             # brew NAME DEGREES KIND ML KIND ML ...: this is in it now
+			var what := {}
+			for i in range(3, w.size() - 1, 2):
+				what[w[i]] = float(w[i + 1])
+			main.kitchen.get_node("Liquids").brews[thing(w[1]).id] = Brew.new(what, float(w[2]))
 		"watch":
 			_watch = not _watch
 		"pieces":                                           # how every piece of a food lies: place, size, how far it has tipped over

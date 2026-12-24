@@ -318,8 +318,11 @@ func stick(to: Vector2) -> void:
 
 # ------------------------------------------------------------ the point you aim with, and the movement a job wants
 
+const MOVES := ["pour", "raise", "strew", "stir", "knead"]      # for these there is a small moving picture, until you have done it once
+
+
 func aim(what: String, fresh: bool, busy := false) -> void:
-	if what != _aim_what or fresh != _aim_new or busy != _aim_busy or (fresh and what in ["pour", "stir", "knead"]):
+	if what != _aim_what or fresh != _aim_new or busy != _aim_busy or (fresh and what in MOVES):
 		_aim_what = what
 		_aim_new = fresh
 		_aim_busy = busy
@@ -333,16 +336,22 @@ func _draw_aim() -> void:
 		_aim.draw_rect(Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), CREAM)
 	if not touch and not _aim_busy:
 		dot.call(c, 4.0 if _aim_what in ["", "offer", "put", "throw"] else 6.0)
-	if not (_aim_new and _aim_what in ["pour", "stir", "knead"]):
+	if not (_aim_new and _aim_what in MOVES):
 		return
 	# a mouse with its left button down, or a fingertip, that moves the way you should
 	var t := fmod(Time.get_ticks_msec() / 1000.0, 1.6) / 1.6
 	var way := Vector2.ZERO
-	var at := Vector2(size.x * 0.5, size.y - 110.0)
+	var at := Vector2(size.x * (0.30 if _aim_what in ["raise", "strew"] else 0.5), size.y - 110.0)      # not over the glasses
 	match _aim_what:
 		"pour":
 			way = Vector2(0, lerpf(-44, 40, smoothstep(0.1, 0.8, t)))
 			_arrow(at + Vector2(62, -50), at + Vector2(62, 62))
+		"raise":                                             # up with the pot
+			way = Vector2(0, lerpf(40, -44, smoothstep(0.1, 0.8, t)))
+			_arrow(at + Vector2(62, 50), at + Vector2(62, -62))
+		"strew":                                             # slowly along
+			way = Vector2(lerpf(-46, 46, smoothstep(0.1, 0.8, t)), 0)
+			_arrow(at + Vector2(80, 0), at + Vector2(130, 0))
 		"stir":
 			way = Vector2.from_angle(t * TAU) * 40.0
 			_aim.draw_arc(at, 40, 0, TAU, 40, Color(INK, 0.8), 12.0)
