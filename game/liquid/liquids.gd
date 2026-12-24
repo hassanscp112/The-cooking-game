@@ -872,7 +872,7 @@ func _dip(l: Item, dt: float) -> void:
 	var v: Item = null
 	var top: Surface = null
 	for o in _vessels:
-		if o != l and o.kind != "ladle" and tops.has(o.id) and tops[o.id].visible:
+		if o != l and o.kind != "ladle" and tops.has(o.id) and tops[o.id].visible and Hollow.of(o).brim.x > Hollow.of(l).brim.x:      # it doesn't fit into a jug it only passes
 			var d := Vector2(p.x - o.global_position.x, p.z - o.global_position.z).length()
 			if d < Hollow.of(o).brim.x and p.y > o.global_position.y - 0.01 and p.y - 0.018 < tops[o.id].high:
 				v = o

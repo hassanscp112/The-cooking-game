@@ -22,6 +22,7 @@ func _ready() -> void:
 	await _meal("carrots and mushrooms", {carrot = 2, mushroom = 2}, "", 1)
 	await _meal("the same again", {}, "", 1)
 	await _meal("with beef", {meat = 1}, "", 2)
+	await _past_the_jugs()
 	await _meal("and cream", {}, "cream", 3)
 	await _meal("and beetroot", {}, "beet", 4)
 	check("the crates are still full", k.get_node("Pantry").crates.all(func(c: Pantry.Crate) -> bool: return c.ids.all(func(i: int) -> bool: return k.thing(i) != null and k.thing(i).shelved)))
@@ -29,6 +30,29 @@ func _ready() -> void:
 	check("not many more things than at the start", k.items.size() <= things + 5, [things, k.items.size()])
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
+
+
+## a ladle on its way over the counter takes nothing out of a jug it comes across
+func _past_the_jugs() -> void:
+	var ladle := thing("ladle")
+	await stand(0.25)
+	await look(ladle, Vector3(0, 0.25, 0.237))
+	await click()
+	await wait(0.6)
+	check("has the ladle", held() == ladle, held())
+	for i in 2:
+		var jug := thing("jug", i)
+		var before := [l.brews[jug.id].amount(), l.brews[jug.id].parts.size()]
+		await stand(jug.global_position.x)
+		for dz: float in [-0.10, 0.0, 0.05, 0.12]:
+			await point(jug.global_position + Vector3(0, 0.22, dz))
+			await wait(0.15)
+		check("jug %d is as it was" % i, absf(l.brews[jug.id].amount() - before[0]) < 0.01 and l.brews[jug.id].parts.size() == before[1], [before, l.brews[jug.id].parts])
+	check("and the ladle too", not l.brews[ladle.id].parts.has("cream") and not l.brews[ladle.id].parts.has("beet"), l.brews[ladle.id].parts)
+	await stand(0.25)
+	await point(Vector3(0.55, 1.0, -0.62))
+	await click()
+	await wait(0.6)
 
 
 func crate(kind: String) -> Pantry.Crate:
