@@ -14,7 +14,7 @@ The game uses the light files in `phone/` on every device.
 | `archive/` | Older versions, kept and never to be used again (bread, lanterns and cloth there carry crosses): `painted/` (yellow, red and blue), `photo-trial/` (the same colours from photo scans), `wood-roof/` (dark wood cart with a roof of split boards). |
 | `textures/` | Colour, shine (`orm`: green is roughness, blue is metal) and bump (`normal`) pictures. |
 
-Sizes are real metres. The counter is 1.0 m high, 3.44 m long and 1.48 m deep. The canopy is 4.3 m long.
+Sizes are real metres. The counter is 1.0 m high, 3.44 m long and 1.48 m deep. The straw roof is 4.6 x 2.65 m, its lowest tips hang at 2.06 m.
 
 ## Rule for every part
 
