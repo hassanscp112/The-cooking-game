@@ -17,13 +17,38 @@ uniform float runs = 0.0;                                           // how much 
 uniform vec2 down = vec2(0.0, 1.0);                                 // which way that is, on the pictures
 uniform vec3 warmth = vec3(0.40, 0.205, 0.085);
 
+// for the knife, as in cutting/food.gdshader: a piece's own zero point, a cut that is being made, and where the next one will go
+uniform vec3 middle = vec3(0.0);
+uniform vec4 blade = vec4(0.0);
+uniform vec4 edge = vec4(0.0);
+uniform float gape = 0.0;
+uniform float gape_most = 0.004;
+uniform vec4 mark = vec4(0.0);
+
+varying vec3 place;
 varying vec3 how;                                                    // which half; where it is on the pictures, by its place
 
 void vertex() {
 	vec3 p = VERTEX;
 	vec3 n = NORMAL;
-	how = vec3(COLOR.g * 2.0 - 1.0, clamp((p.z - FRONT) / BODY, 0.0, 1.0), clamp((p.y - COLOR.b * 0.10) / 0.15, 0.0, 1.0));
-	unfold(p, n, COLOR, slit, flat_, curl);
+	place = p + middle;
+	float t = clamp((p.z + middle.z - FRONT) / BODY, 0.0, 1.0);
+	if (COLOR.r > 0.99) {                                             // Carp_Open or a piece of it: it lies open already
+		how = vec3(place.x < 0.0 ? -1.0 : 1.0, t, clamp(abs(place.x) / 0.15, 0.0, 1.0));
+		p = place;
+		vec3 m = middle;
+		vec3 none = n;
+		curled(p, n, curl);
+		curled(m, none, curl);
+		p -= m;
+		if (gape != 0.0) {
+			p += blade.xyz * min(max(dot(place, edge.xyz) - edge.w, 0.0) * gape, gape_most);
+		}
+	} else {
+		how = vec3(COLOR.g * 2.0 - 1.0, t, clamp((p.y - COLOR.b * 0.10) / 0.15, 0.0, 1.0));
+		unfold(p, n, COLOR, slit, flat_, curl);
+		place = p;
+	}
 	VERTEX = p;
 	NORMAL = n;
 }
@@ -42,9 +67,9 @@ void fragment() {
 		at = UV - vec2(1.0, 0.0);
 		c = texture(inner, at).rgb;
 		raw_shine = 0.55;
-	} else if (UV.x < 0.0) {                                          // the clean cut in front
-		at = vec2(0.02, 0.5 + 0.5 * side * how.z);
-		c = texture(inner, vec2(0.5 + how.z * 0.2, 0.90)).rgb * 0.85;
+	} else if (UV.x < 0.0) {                                          // a cut face
+		at = vec2(how.y, 0.5 + 0.5 * side * how.z);
+		c = texture(inner, vec2(fract(place.x * 4.0 + place.z * 4.0), 0.86 + 0.09 * fract(place.y * 24.0))).rgb * 0.92;
 		raw_shine = 0.4;
 	} else {
 		c = texture(skin, UV).rgb;
@@ -71,7 +96,7 @@ void fragment() {
 		float gap = m.r * smoothstep(0.62, 1.15, done);
 		c = mix(c, c * vec3(0.50, 0.30, 0.15), gap * 0.85);
 	} else {
-		c = mix(c, c * vec3(1.02, 0.80, 0.52), smoothstep(0.1, 0.8, done) * 0.8);
+		c = mix(c, mix(c, vec3(light), 0.45) * vec3(0.92, 0.78, 0.58), smoothstep(0.1, 0.8, done) * 0.9);
 	}
 	float streak = chance(vec2(floor(dot_.y * 64.0), floor(dot_.x * 9.0)));
 	c = mix(c, c * vec3(1.02, 0.62, 0.10) + vec3(0.03, 0.012, 0.0), s.r * (0.55 + 0.4 * m.b));
@@ -81,7 +106,7 @@ void fragment() {
 	float speck = chance(grid);
 	if (in_side) {
 		float ash = smoothstep(0.75, 1.0, now);
-		c = mix(c, vec3(0.72, 0.68, 0.60) * (1.0 - 0.8 * ash), step(1.0 - 0.16 * s.b, speck) * 0.9);                    // grains of salt
+		c = mix(c, vec3(0.72, 0.68, 0.60) * (1.0 - 0.8 * ash), step(1.0 - 0.065 * s.b, speck) * (0.85 - 0.45 * wet));                    // grains of salt
 		c = mix(c, vec3(0.045, 0.060, 0.012) * (1.0 - 0.6 * ash), step(1.0 - 0.10 * s.a, chance(grid + 7.0)) * 0.9);     // and bits of herbs
 	}
 	float shine = max(glaze(now, max(wet, s.g * 0.5 * (1.0 - smoothstep(0.7, 1.0, now)))), raw_shine * (1.0 - white));
@@ -99,9 +124,14 @@ void fragment() {
 		c += vec3(0.55, 0.34, 0.13) * bead * 0.8;
 		shine = max(shine, tail * 0.9);
 	}
+	shine *= (1.0 - smoothstep(0.80, 1.02, now)) * (0.35 + 1.0 * m.b);
+	if (dot(mark.xyz, mark.xyz) > 0.1) {
+		float off = dot(place, mark.xyz) - mark.w;
+		c = mix(c, vec3(1.0, 0.90, 0.68), (1.0 - smoothstep(0.75, 1.35, abs(off) / max(fwidth(off), 0.0002))) * 0.8);
+	}
 	float shade = in_side ? COLOR.a : 1.0;
 	ALBEDO = c * mix(shade, 1.0, 0.4 * flat_) * (1.0 - 0.14 * wet);
 	SPECULAR = 0.55 * shine;
-	ROUGHNESS = 0.36;
+	ROUGHNESS = 0.40;
 	IRRADIANCE = vec4(warmth, 1.0);
 }

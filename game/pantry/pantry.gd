@@ -104,7 +104,7 @@ func _physics_process(dt: float) -> void:
 			if c.gone[i] > SOON:
 				c.gone[i] = 0.0
 				_say_stock.rpc(n, i, _number()) if _friends() else _say_stock(n, i, _number())
-		if Engine.get_physics_frames() % 20 == n * 5:
+		if Engine.get_physics_frames() % 20 == n * 5 % 20:
 			_take_back(c)
 
 

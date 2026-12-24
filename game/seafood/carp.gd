@@ -1,0 +1,367 @@
+class_name Carp
+extends Food
+## The big carp. Closed it is a food like any other: cut it across and you have chunks. Pull the knife along its back and it falls open
+## like a book ("carp_open"), is pressed flat, seasoned, grilled and eaten.
+## Open, it remembers what happened to every place of it: 24 along the fish, 16 across, once for the inside and once for the skin.
+## Every player counts that out alike; the host's numbers win, see seafood.gd. How it looks is up to carp.gdshader.
+
+const ALONG := 24
+const ACROSS := 16                       # from one edge of the back over the belly to the other
+const N := ALONG * ACROSS
+const FRONT := -0.21                     # where the fish begins and how long it is without its tail
+const LONG := 0.324
+const MIDDLE := 0.0807                   # so high over its belly is the zero point of the closed one
+const OPEN := 1.25                       # `slit` when it lies open
+const HIGH: Array[float] = [0.1380, 0.1496, 0.1561, 0.1585, 0.1598, 0.1593, 0.1544, 0.1470, 0.1385, 0.1267, 0.1129, 0.0985, 0.0817, 0.0691, 0.0610, 0.0560]
+const THICK: Array[float] = [0.0340, 0.0381, 0.0407, 0.0414, 0.0418, 0.0420, 0.0415, 0.0389, 0.0354, 0.0318, 0.0274, 0.0227, 0.0184, 0.0143, 0.0110, 0.0085]
+const COOKS := 0.0215                    # how fast its thickest place gets done: a second, at full heat
+const FILE := "res://seafood/art/fish.glb"
+
+enum { INSIDE, SKIN }
+
+var slit := 0.0                          # how far the knife is along its back
+var pressed := 0.0                       # 0 as it fell .. 1 flat
+var brown: Array[PackedFloat32Array] = []        # see cooking/browning.gd
+var wet: Array[PackedFloat32Array] = []
+var done := PackedFloat32Array()         # 0 raw .. 1 done .. 2 dry
+var turmeric := PackedFloat32Array()
+var tamarind := PackedFloat32Array()
+var salt := PackedFloat32Array()         # 1: as much as belongs on it
+var herbs := PackedFloat32Array()
+var hot := 0.0                           # how much heat reaches it now, for the fat and the sizzling
+var down := Vector2(0, 1)                # which way that fat runs, on the pictures
+var changed := true                      # its pictures have to be painted again
+var _open_paint: ShaderMaterial          # how it looks from the first cut along its back on
+var _glow: ShaderMaterial
+var _fire: ImageTexture
+var _spice: ImageTexture
+var _shown := Vector3(-1, -1, -1)
+var _done_mean := 0.0
+static var _soon := PackedFloat32Array() # how much faster a place gets done than the thickest one
+
+
+static func _all(v := 0.0) -> PackedFloat32Array:
+	var a := PackedFloat32Array()
+	a.resize(N)
+	a.fill(v)
+	return a
+
+
+static func along(table: Array[float], t: float) -> float:
+	var k := clampf(t, 0.0, 1.0) * 15.0
+	var i := mini(int(k), 14)
+	return lerpf(table[i], table[i + 1], k - i)
+
+
+func _init() -> void:
+	fresh()
+
+
+func fresh() -> void:
+	slit = 0.0
+	pressed = 0.0
+	brown = [_all(), _all()]
+	wet = [_all(0.45), _all(0.20)]
+	done = _all()
+	turmeric = _all()
+	tamarind = _all()
+	salt = _all()
+	herbs = _all()
+	hot = 0.0
+	changed = true
+	if _soon.is_empty():
+		for y in ACROSS:
+			for x in ALONG:
+				var v := absf((y + 0.5) / ACROSS - 0.5) * 2.0
+				var meat := sin(acos(clampf(v * 2.0 - 1.0, -1.0, 1.0))) * along(THICK, (x + 0.5) / ALONG)
+				_soon.append(1.0 / (0.35 + 0.65 * clampf(meat / 0.040, 0.0, 1.0)))
+
+
+func opened() -> bool:
+	return kind == "carp_open"
+
+
+## a piece remembers all that happened to the fish
+func sprout() -> Food:
+	var c := Carp.new()
+	c.slit = slit
+	c.pressed = pressed
+	c.brown = [brown[0].duplicate(), brown[1].duplicate()]
+	c.wet = [wet[0].duplicate(), wet[1].duplicate()]
+	for what: String in ["done", "turmeric", "tamarind", "salt", "herbs"]:
+		c.set(what, (get(what) as PackedFloat32Array).duplicate())
+	c.hot = hot
+	return c
+
+
+# ------------------------------------------------------------ its shape
+
+## Closed it lies around its middle, open it lies on its belly: the place moves with that, on every table alike
+func turn_into(k: String) -> void:
+	var was := kind
+	super.turn_into(k)
+	if k == was:
+		return
+	if k == "carp_open":
+		slit = OPEN
+	else:
+		fresh()
+	var t := global_transform * Transform3D(Basis(), Vector3(0, -MIDDLE if k == "carp_open" else MIDDLE, 0))
+	global_transform = t
+	hear(t, Vector3.ZERO)
+	reset_physics_interpolation()
+
+
+func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
+	if opened():
+		_paint = _own_paint()
+	super.reshape(l, at, mesh)
+	skin.position = Vector3.ZERO
+	if opened() and l == Foods.whole(kind):                  # still in one piece: it can move
+		_folding()
+	_shown.x = -1.0
+	changed = true
+
+
+func _own_paint() -> ShaderMaterial:
+	if _open_paint == null:
+		_open_paint = ShaderMaterial.new()
+		_open_paint.shader = preload("res://seafood/carp.gdshader")
+		_open_paint.set_shader_parameter("skin", preload("res://seafood/art/fish_big.png"))
+		_open_paint.set_shader_parameter("inner", preload("res://seafood/art/carp_inside.png"))
+		_open_paint.set_shader_parameter("map", preload("res://seafood/art/carp_map.png"))
+	return _open_paint
+
+
+static var _fold: Mesh
+
+
+## it shows the mesh that unfolds
+func _folding() -> void:
+	if _fold == null:
+		var m := Paint.part(FILE, "Carp_Fold")
+		_fold = m.mesh
+		m.free()
+	skin.mesh = _fold
+	skin.custom_aabb = AABB(Vector3(-0.20, -0.02, -0.23), Vector3(0.40, 0.24, 0.46))
+	skin.material_override = _own_paint()
+	if not opened():
+		skin.position.y = -MIDDLE
+	_shown.x = -1.0
+
+
+## the knife has come this far along its back
+func open_to(much: float) -> void:
+	if slit <= 0.0 and much > 0.0 and not opened():
+		_folding()
+	slit = maxf(slit, much)
+
+
+func _process(_dt: float) -> void:
+	if not opened() and slit <= 0.0:
+		return
+	if skin.material_overlay and skin.material_overlay != _glow and skin.mesh == _fold:      # the light on what you aim at has to fold open too
+		if _glow == null:
+			_glow = ShaderMaterial.new()
+			_glow.shader = preload("res://seafood/carp_aimed.gdshader")
+			_glow.set_shader_parameter("inner", preload("res://seafood/art/carp_inside.png"))
+		skin.material_overlay = _glow
+		_shown.x = -1.0
+	if changed:
+		paint()
+	var now := Vector3(slit, pressed, curl())
+	if now != _shown:
+		_shown = now
+		for m: ShaderMaterial in [_open_paint, _glow]:
+			if m:
+				m.set_shader_parameter("slit", now.x)
+				m.set_shader_parameter("flat_", now.y)
+				m.set_shader_parameter("curl", now.z)
+	_open_paint.set_shader_parameter("runs", hot * smoothstep(0.1, 0.5, _done_mean))
+	_open_paint.set_shader_parameter("down", down)
+
+
+## cooked, its edges come up
+func curl() -> float:
+	return smoothstep(0.35, 1.25, _done_mean) * (1.0 - 0.6 * pressed)
+
+
+static func mean(a: PackedFloat32Array) -> float:
+	var s := 0.0
+	for x in a:
+		s += x
+	return s / a.size()
+
+
+## the two little pictures the shader reads
+func paint() -> void:
+	changed = false
+	_done_mean = mean(done)
+	_own_paint()
+	var a := PackedByteArray()
+	a.resize(N * 2 * 4)
+	var b := PackedByteArray()
+	b.resize(N * 2 * 4)
+	for side in 2:
+		var br := brown[side]
+		var we := wet[side]
+		var o := side * N
+		for i in N:
+			var k := (o + i) * 4
+			a[k] = clampi(int(br[i] * 204.0), 0, 255)
+			a[k + 1] = clampi(int(we[i] * 255.0), 0, 255)
+			a[k + 2] = clampi(int(done[i] * 127.5), 0, 255)
+			a[k + 3] = 255
+	for i in N:
+		var k := i * 4
+		b[k] = clampi(int(turmeric[i] * 255.0), 0, 255)
+		b[k + 1] = clampi(int(tamarind[i] * 255.0), 0, 255)
+		b[k + 2] = clampi(int(salt[i] * 127.5), 0, 255)
+		b[k + 3] = clampi(int(herbs[i] * 255.0), 0, 255)
+	var ia := Image.create_from_data(ALONG, ACROSS * 2, false, Image.FORMAT_RGBA8, a)
+	var ib := Image.create_from_data(ALONG, ACROSS * 2, false, Image.FORMAT_RGBA8, b)
+	if _fire == null:
+		_fire = ImageTexture.create_from_image(ia)
+		_spice = ImageTexture.create_from_image(ib)
+		_open_paint.set_shader_parameter("fire", _fire)
+		_open_paint.set_shader_parameter("spice", _spice)
+	else:
+		_fire.update(ia)
+		_spice.update(ib)
+
+
+## in soup or on a skewer: all of it is this far
+func set_cooked(much: float) -> void:
+	if not opened():
+		super.set_cooked(much)
+		return
+	for i in N:
+		done[i] = maxf(done[i], much)
+	changed = true
+
+
+func set_wet(yes: bool) -> void:
+	if not opened():
+		super.set_wet(yes)
+		return
+	if yes:
+		wet[INSIDE].fill(1.0)
+		wet[SKIN].fill(1.0)
+		changed = true
+
+
+# ------------------------------------------------------------ places
+
+## where a place of the open fish is, in the whole fish. u: 0 front .. 1 tail, v: 0 and 1 the edges, 0.5 the belly
+static func spot(u: float, v: float) -> Vector3:
+	return Vector3((v - 0.5) * 2.0 * along(HIGH, u), along(THICK, u) * 0.9, FRONT + u * LONG)
+
+
+## the same in the world
+func at(u: float, v: float) -> Vector3:
+	return global_transform * (spot(u, v) - mid)
+
+
+## the other way round: which place is nearest to a point in the world
+func place_of(w: Vector3) -> Vector2:
+	var p := into_whole(w)
+	var u := clampf((p.z - FRONT) / LONG, 0.0, 1.0)
+	return Vector2(u, clampf(0.5 + 0.5 * p.x / along(HIGH, u), 0.0, 1.0))
+
+
+## Something lands on it: tamarind from the brush, salt from the fingers. `r`: how far around, metres. Most of it in the middle
+func strew(what: String, w: Vector3, much: float, r: float) -> void:
+	var on := place_of(w)
+	var a: PackedFloat32Array = get(what)
+	var c := spot(on.x, on.y)
+	for y in ACROSS:
+		for x in ALONG:
+			var d := spot((x + 0.5) / ALONG, (y + 0.5) / ACROSS).distance_to(c) / r
+			if d < 1.0:
+				var i := y * ALONG + x
+				a[i] = minf(2.0 if what == "salt" else 1.0, a[i] + much * (1.0 - d * d))
+				if what == "tamarind":
+					wet[INSIDE][i] = maxf(wet[INSIDE][i], minf(1.0, much * 3.0) * (1.0 - d * d) * 0.9)
+	set(what, a)
+	changed = true
+
+
+# ------------------------------------------------------------ the fire
+
+const GRID := Vector2i(5, 4)
+
+
+## what the fire does to it in `dt` seconds. `heat`: how hot it is at a place, seen from a side: func(place, facing) -> 0..1
+func cook(dt: float, heat: Callable) -> void:
+	var up := global_basis.y.normalized()
+	var most := 0.0
+	var sum := 0.0
+	var got: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]
+	for side in 2:
+		var way := up if side == INSIDE else -up
+		var few := PackedFloat32Array()
+		for j in GRID.y:
+			for i in GRID.x:
+				var h: float = heat.call(at(float(i) / (GRID.x - 1), float(j) / (GRID.y - 1)) + way * 0.01, way)
+				few.append(h)
+				most = maxf(most, h)
+				sum += h
+		var all := PackedFloat32Array()
+		for y in ACROSS:
+			var q := (y + 0.5) / ACROSS * (GRID.y - 1)
+			var j := mini(int(q), GRID.y - 2)
+			for x in ALONG:
+				var p := (x + 0.5) / ALONG * (GRID.x - 1)
+				var i := mini(int(p), GRID.x - 2)
+				var k := j * GRID.x + i
+				all.append(lerpf(lerpf(few[k], few[k + 1], p - i), lerpf(few[k + GRID.x], few[k + GRID.x + 1], p - i), q - j))
+		got[side] = all
+	hot = lerpf(hot, clampf(sum / (GRID.x * GRID.y), 0.0, 1.0), minf(1.0, dt * 1.5))
+	if most <= 0.02:
+		return
+	changed = true
+	Browning.step(brown[INSIDE], wet[INSIDE], got[INSIDE], dt, tamarind)
+	Browning.step(brown[SKIN], wet[SKIN], got[SKIN], dt)
+	var a := got[INSIDE]
+	var b := got[SKIN]
+	for i in N:
+		done[i] = minf(2.0, done[i] + (a[i] + 0.7 * b[i]) * COOKS * _soon[i] * dt)
+
+
+# ------------------------------------------------------------ for friends
+
+func pack() -> PackedByteArray:
+	var out := PackedByteArray()
+	if not opened() and slit <= 0.0:
+		return out
+	out.append(int(clampf(slit / OPEN, 0, 1) * 255))
+	out.append(int(clampf(pressed, 0, 1) * 255))
+	for a: PackedFloat32Array in [brown[0], brown[1], wet[0], wet[1], done, turmeric, tamarind, salt, herbs]:
+		for x in a:
+			out.append(clampi(int(x * 127.5 + 0.5), 0, 255))
+	return out.compress(FileAccess.COMPRESSION_DEFLATE)
+
+
+func unpack(data: PackedByteArray) -> void:
+	if data.is_empty():
+		return
+	var d := data.decompress(2 + N * 9, FileAccess.COMPRESSION_DEFLATE)
+	if d.size() != 2 + N * 9:
+		return
+	open_to(d[0] / 255.0 * OPEN)
+	pressed = d[1] / 255.0
+	var all: Array[PackedFloat32Array] = []
+	for k in 9:
+		var a := PackedFloat32Array()
+		a.resize(N)
+		for i in N:
+			a[i] = d[2 + k * N + i] / 127.5
+		all.append(a)
+	brown = [all[0], all[1]]
+	wet = [all[2], all[3]]
+	done = all[4]
+	turmeric = all[5]
+	tamarind = all[6]
+	salt = all[7]
+	herbs = all[8]
+	changed = true

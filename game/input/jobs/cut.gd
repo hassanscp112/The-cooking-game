@@ -18,6 +18,7 @@ const PUSH := 0.85               # at most this fast through food
 const RISE := 1.05
 const PULL := 0.024              # a hand can't change its speed faster than this: metres a frame, so that the arm keeps up at any frame rate
 const SLICE := 0.003             # the thinnest slice it makes
+const DRAW := 0.040              # sawing: this far to and fro
 const SMALL := 30.0e-6           # cubic metres: loose bits of other food up to this size are chopped along with it
 const NEAR := 0.05               # this close beside a food the knife still means the food
 const TURN := 2.0                # the wheel's steps are small; four of them are a right angle
@@ -37,6 +38,7 @@ var _floor := 1.0                # what it lies on
 var _bite_top := 1.0
 var _stroke := 0.0               # sawing: how far the knife is pushed forward
 var _saw := 0.0
+var _draw := DRAW                # and how far at most
 var _beat := 9.0                 # seconds since the last chop began
 var _owes := false               # pressed, and the chop for it hasn't come yet
 var _late := 0.0
@@ -78,6 +80,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if food and _cuts().heap.slice(food):                    # sweep.gd decides about these: a swipe or a chop
 		return null
 	if food == null or food.holders or food.inside or f.cook.kitchen.vessel_at(food.global_position, food):
+		return null
+	if _cuts().along_back(food, hit.position):              # that opens it: another job
 		return null
 	_aim = hit.position
 	return food
@@ -182,7 +186,7 @@ func _prey() -> Array[Food]:
 			break
 		var a := Vector3(_at.x, _floor + y, _at.z)
 		for food: Food in _cuts()._under(a - _blade * long * 0.62, a + _blade * long * 0.38):
-			if food in out or food in _aside or food.holders or food.inside or food.volume() < Food.LEAST:
+			if food in out or food in _aside or food.holders or food.inside or food.left_alone() or food.volume() < Food.LEAST:
 				continue
 			if not _dice and food != _food and _cuts().heap.slice(food):      # going back a little must not make crumbs of the slices
 				continue
@@ -360,6 +364,11 @@ func _start(prey: Array[Food]) -> void:
 	_v = 0.0
 	_bite_top = _top
 	_made = _cuts().made
+	_draw = DRAW
+	if prey:                                                     # wider than the blade is long: longer strokes, until it has been everywhere
+		var e: Array = _cuts().edge_of(f.hand().held)
+		var wide := prey[0].span(_blade)
+		_draw = clampf((wide.y - wide.x - (e[1] as Vector3).distance_to(e[0])) * 0.5 + 0.01, DRAW, 0.075)
 	_cuts().new_stroke()
 	_under = prey
 	for food in prey:
@@ -404,7 +413,7 @@ func _sink(dt: float) -> void:
 		var hurry := 1.0 + 0.5 * tall
 		_saw += dt
 		var was := _stroke
-		_stroke = 0.040 * tall * sin(_saw * TAU / 0.34)
+		_stroke = _draw * tall * sin(_saw * TAU / 0.34)
 		speed = 0.10 + (1.0 - tall) * 0.5 + absf(_stroke - was) / maxf(dt, 0.001) * 0.30 * hurry
 	elif deep >= float(t.snap):                                 # it cracks
 		speed = PUSH

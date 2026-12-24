@@ -15,6 +15,8 @@ class_name Foods
 ## spray     how much juice flies when the blade goes through, and wet: its colour
 ## sound     how it sounds, see Cuts._hear
 ## paint     its picture, if it isn't assets/food/KIND.png
+## back      only for what opens along its back (a whole fish): {line: the back from end to end, in the model, spine along Z and back up;
+##           deep: how far below it a pointer still means the back, metres; opens: the food it becomes}. See Cuts.along_back
 
 static var ALL := {
 	carrot = {axis = 2, hard = 0.010, skins = 0, snap = 0.34, glide = 0.8, saw = false, opens = 0.10, falls = 1.0, out = Color(0.95, 0.55, 0.18), juice = 0.30, density = 1020.0, spray = 0.10, wet = Color(0.98, 0.62, 0.25), sound = "carrot", leaf = 0.0845},

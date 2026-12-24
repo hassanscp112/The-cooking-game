@@ -3,6 +3,7 @@
 
 The long side lies along z, the back is up, the tail at +z, the middle at zero. No fish has a head: the front end is a flat cut.
   Fish_Small, Fish_Middle, Fish_Big   one closed skin each, for the knife and for the water. uv.x -1 is a cut face
+  Carp_Open                           what Carp_Fold is at the end: lying flat, for the knife to go on cutting
   Carp_Fold                           Fish_Big again, cut along the back: two halves with their insides.
                                       seafood/fold.gdshaderinc unfolds it; COLOR says how (r inner depth, g which half, b hinge height, a shade)
 Pictures: fish_*.png (upper half skin, below left a steak, below right fins), carp_inside.png and carp_map.png (r seams between flakes, g ribs, b grain).
@@ -173,7 +174,7 @@ def fins(s, f, half=None, only=None):
     # anal fin
     q = np.linspace(0, 1, 5)
     ts = .77 + .12 * q
-    r = np.stack([0 * q, f['low'](ts) + .0010 * k, place(f, ts)], -1)
+    r = np.stack([0 * q, f['low'](ts) + (.0010 if half is None else -.0022) * k, place(f, ts)], -1)      # cut open, none of it may show inside
     t = r + np.stack([0 * q, -.030 * k * (1 - .55 * q), .022 * k * (1 - .2 * q)], -1)
     fin(s, r, t, (1, 0, 0), .0014 * k + .0003, 0, side(-1))
     # behind the cut and under the belly, a pair each, lying back against the body
@@ -281,6 +282,24 @@ def fold():
         return colours
     fins(s, f, half)
     return s.done()
+
+
+def unfold(v, n, c):
+    """the same sums as in seafood/fold.gdshaderinc, for slit 1.25 and pressed flat"""
+    f = FISH['Big']
+    t = np.clip((v[:, 2] - place(f, 0)) / (f['long'] - f['tail']), 0, 1)
+    s = c[:, 1] * 2 - 1
+    tail = np.abs(s) < .5
+    s = np.where(tail, 1., s)
+    xi = c[:, 0] * DEEP
+    d = v[:, 0] * s
+    d = np.where(tail, d, (d - xi) * .90 + xi * .10)
+    up = (v[:, 1] - c[:, 2] * RISE) * 1.05
+    rest = np.where(tail, .010, f['wide'](t) * .92)
+    sink = np.where((up < -.002) & ~tail, .6 * rest, 0)
+    q = np.stack([s * up, np.maximum(rest - d - sink, .0012), v[:, 2]], -1)
+    m = np.stack([s * n[:, 1], -n[:, 0] * s, n[:, 2]], -1)
+    return q, m
 
 
 # ------------------------------------------------------------ pictures
@@ -445,7 +464,7 @@ for name in FISH:
     glb.add('Fish_' + name, v - mid, n, uv, t, mat)
     picture(os.path.join(OUT, 'fish_%s.png' % name.lower()), sheet(name))
     q = v[t]
-    vol = abs(np.einsum('ij,ij->i', q[:, 0], np.cross(q[:, 1], q[:, 2])).sum()) / 6
+    vol = (np.einsum('ij,ij->i', q[:, 0], np.cross(q[:, 1], q[:, 2])).sum()) / 6
     ts = np.linspace(0, 1, 16)
     print('Fish_%-7s %4d triangles, %4.0f cm3, cut in front: half width %.4f, half height %.4f, its middle at y %.4f, z %.4f' % (
         name, len(t), vol * 1e6, f['wide'](0), f['high'](0) / 2, f['low'](0) + f['high'](0) / 2 - mid[1], -f['long'] / 2))
@@ -454,6 +473,10 @@ for name in FISH:
         v, n, uv, c, t = fold()
         c[:, 2] += 0
         glb.add('Carp_Fold', v, n, uv, t, mat, colours=c)
+        q, m = unfold(v, n, c)
+        glb.add('Carp_Open', q, m, uv, t, mat)
+        w = q[t]
+        print('Carp_Open     %4.0f cm3' % (np.einsum('ij,ij->i', w[:, 0], np.cross(w[:, 1], w[:, 2])).sum() / 6 * 1e6), q.min(0), q.max(0))
         print('Carp_Fold     %4d triangles, %d corners; y starts at the belly, the closed one is %.4f lower' % (len(t), len(v), mid[1]))
 a, m = opened()
 picture(os.path.join(OUT, 'carp_inside.png'), a)

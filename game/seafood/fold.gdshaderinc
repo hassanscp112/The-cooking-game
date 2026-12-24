@@ -14,6 +14,15 @@ float wide_at(float t) {
 	return mix(WIDE[i], WIDE[i + 1], k - float(i));
 }
 
+// cooked, its edges come up and it gets smaller
+void curled(inout vec3 q, inout vec3 n, float curl) {
+	float far = q.x / 0.16;
+	q.y += curl * 0.034 * far * far;
+	q.x *= 1.0 - 0.09 * curl;
+	q.z *= 1.0 - 0.05 * curl;
+	n = normalize(n - vec3(curl * 0.30 * far, 0.0, 0.0) * n.y);
+}
+
 void unfold(inout vec3 p, inout vec3 n, vec4 how, float slit, float flat_, float curl) {
 	float t = clamp((p.z - FRONT) / BODY, 0.0, 1.0);
 	float s = how.g * 2.0 - 1.0;
@@ -34,14 +43,13 @@ void unfold(inout vec3 p, inout vec3 n, vec4 how, float slit, float flat_, float
 	float rest = mix(hinge, tail ? 0.010 : wide_at(t) * mix(1.0, 0.92, flat_), si);
 	vec3 q = vec3(s * (d * co + up * si), up * co - d * si + rest, p.z);
 	if (go > 0.5) {
-		q.y = max(q.y, 0.0012);                                               // fins lie flat on the board
+		if (up < -0.002 && !tail) {
+			q.y -= 0.6 * rest * go;                                           // a fin under the belly stays under it
+		}
+		q.y = max(q.y, 0.0012);                                               // and all of them lie flat on the board
 	}
-	float far = q.x / 0.16;
-	q.y += curl * 0.034 * far * far * go;
-	q.x *= 1.0 - 0.09 * curl;
-	q.z *= 1.0 - 0.05 * curl;
 	vec2 m = vec2(n.x * s, n.y);
 	n = normalize(vec3(s * (m.x * co + m.y * si), m.y * co - m.x * si, n.z));
-	n = normalize(n - vec3(curl * 0.30 * far * go, 0.0, 0.0) * n.y);
+	curled(q, n, curl * go);
 	p = q;
 }

@@ -16,15 +16,16 @@ func _ready() -> void:
 	main.kitchen.get_node("Pantry").process_mode = Node.PROCESS_MODE_DISABLED
 	var id := 500
 	var at := func(x: float, z: float, turn := 90.0) -> Transform3D: return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(x, 1.004, z))
-	var add := func(x: float, z: float, slit: float, flat: float, done: float, brown: float, turn := 90.0) -> OpenCarp:
+	var add := func(x: float, z: float, slit: float, flat: float, done: float, brown: float, turn := 90.0) -> Carp:
 		id += 1
-		var c: OpenCarp = main.kitchen.make("carp_open", id, at.call(x, z, turn))
+		var c: Carp = main.kitchen.make("carp_open", id, at.call(x, z, turn))
 		c.shelve(true)
 		c.slit = slit
+		c._shown.x = -1.0
 		c.pressed = flat
-		for i in OpenCarp.N:
-			var u := (i % OpenCarp.ALONG + 0.5) / OpenCarp.ALONG
-			c.done[i] = done * (0.85 + 0.3 * c._thin[i] - 0.3) if done > 0.0 else 0.0
+		for i in Carp.N:
+			var u := (i % Carp.ALONG + 0.5) / Carp.ALONG
+			c.done[i] = done * (0.85 + 0.3 * c._soon[i] - 0.3) if done > 0.0 else 0.0
 			c.brown[0][i] = brown * (0.75 + 0.5 * u)
 			c.brown[1][i] = brown * 0.8
 		c.changed = true
@@ -33,7 +34,7 @@ func _ready() -> void:
 	add.call(-0.85, -0.30, 0.55, 0.0, 0.0, 0.0)
 	add.call(-0.35, -0.30, 1.25, 0.0, 0.0, 0.0)
 	add.call(0.15, -0.30, 1.25, 1.0, 0.0, 0.0)
-	var c: OpenCarp = add.call(0.65, -0.30, 1.25, 1.0, 0.0, 0.0)
+	var c: Carp = add.call(0.65, -0.30, 1.25, 1.0, 0.0, 0.0)
 	for k in 40:
 		c.strew("turmeric", c.global_transform * c.spot(randf(), randf()), 0.18, 0.05)
 		c.strew("salt", c.global_transform * c.spot(randf(), randf()), 0.18, 0.05)
@@ -52,7 +53,7 @@ func _ready() -> void:
 	c = add.call(0.15, 0.25, 1.25, 1.0, 1.2, 0.62)
 	c.hot = 0.8
 	add.call(0.65, 0.25, 1.25, 1.0, 1.9, 1.0)
-	var skin: OpenCarp = add.call(1.15, 0.25, 1.25, 1.0, 1.0, 0.45)
+	var skin: Carp = add.call(1.15, 0.25, 1.25, 1.0, 1.0, 0.45)
 	skin.global_transform = Transform3D(Basis(Vector3.UP, PI / 2) * Basis(Vector3.RIGHT, PI), Vector3(1.15, 1.05, 0.25))
 	skin = add.call(1.15, -0.30, 1.25, 1.0, 0.0, 0.0)
 	skin.global_transform = Transform3D(Basis(Vector3.UP, PI / 2) * Basis(Vector3.RIGHT, PI), Vector3(1.15, 1.05, -0.30))

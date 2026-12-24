@@ -214,6 +214,14 @@ func _do(c: String) -> void:
 			main.title_cam.make_current()
 			main.view.use_camera(main.title_cam)
 			main.title_cam.look_at_from_position(at + way * float(w[3]), at)
+		"new":                                              # new KIND X Y Z DEGREES [lay]: puts a new thing there, lying as it lies on a table
+			var lay: Vector3 = Cards.all[w[1]].get("lay", Vector3.ZERO)
+			var it := main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[5]))) * Basis.from_euler(lay * PI / 180.0), Vector3(float(w[2]), float(w[3]), float(w[4]))))
+			it.reset_physics_interpolation()
+		"away":                                             # away KIND: takes all of these off the table
+			for it in main.kitchen.items.duplicate():
+				if it.kind == w[1]:
+					main.kitchen.remove_item(it.id)
 		"mycam":
 			main.set_process(true)
 			main.kitchen.my_cook().camera.make_current()
@@ -263,6 +271,12 @@ func _do(c: String) -> void:
 					var on: Item = null if it.afloat else it.inside if it.inside else it.carrier
 					var pot := main.kitchen.vessel_at(it.global_position, it) if on == null else null
 					print("FOOD %d %s cuts %d corners %d mm3 %d at %.3f %.3f %.3f on %d in %d" % [it.id, it.kind, it.cuts, it.lump.p.size(), roundi(it.volume() * 1e9), it.global_position.x, it.global_position.y, it.global_position.z, on.id if on else -1, pot.id if pot else -1])
+		"opens":                                            # opens NAME KIND: from now on it can become that, as a carp can become an opened one
+			var o: Food = thing(w[1])
+			o.traits = o.traits.duplicate()
+			o.traits.back = {line = PackedVector3Array([Vector3(0, 0.05, -0.1), Vector3(0, 0.05, 0.1)]), deep = 0.02, opens = w[2]}
+		"becomes":                                           # becomes NAME: and now it does
+			print("TURN ", main.kitchen.get_node("Cuts").turn_into(thing(w[1]), thing(w[1]).traits.back.opens))
 		"film":                                             # from here on every frame is drawn: for --write-movie
 			RenderingServer.render_loop_enabled = true
 		"cutting":                                          # where the knife is in its work
