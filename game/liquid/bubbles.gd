@@ -75,4 +75,5 @@ func frame(top: Surface, flow: Flow, hot: float, c: Color, thick: float, dt: flo
 		var at := t * Vector3(p.x, 0.004 + top.high_at(p, flow), p.y)
 		var w := s * top.wide
 		_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(w, w * (0.75 + 0.35 * e), w)), at))
+		c.a = smoothstep(0.0022, 0.0050, w)
 		_mm.set_instance_color(i, c)

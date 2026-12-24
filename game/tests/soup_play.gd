@@ -21,16 +21,16 @@ func _do(c: String) -> void:
 		"brews":
 			for id: int in l.brews:
 				var b: Brew = l.brews[id]
-				print("BREW %d %s %.1f ml of %.0f, %.1f deg, thick %.2f, %s" % [id, main.kitchen.items[id].kind, b.amount(), Hollow.of(main.kitchen.items[id]).room, b.heat, b.thick(), b.parts])
+				print("BREW %d %s %.1f ml of %.0f, %.1f deg, thick %.2f, %s" % [id, main.kitchen.items[id].kind, b.amount(), Hollow.of(main.kitchen.items[id]).room, b.heat, b.thick(), b.everything()])
 		"soup":                                             # one line, to compare two players
 			var out := ""
 			for id: int in l.brews:
 				var b: Brew = l.brews[id]
-				var keys := b.parts.keys()
+				var keys := b.everything().keys()
 				keys.sort()
 				out += "%d:%.1f:%.1f" % [id, b.amount(), b.heat]
 				for p in keys:
-					out += ":%s=%.1f" % [p, b.parts[p]]
+					out += ":%s=%.1f" % [p, b.everything()[p]]
 				out += " "
 			print("SOUP ", out)
 		"heat":

@@ -20,7 +20,7 @@ void fragment() {
 	float face = clamp(dot(n, v), 0.0, 1.0);
 	vec4 m = mirror(n, v, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	float rim = 1.0 - smoothstep(0.22, 0.62, face);
+	float rim = (1.0 - smoothstep(0.22, 0.62, face)) * COLOR.a;      // the smallest ones have none, they would be black dots
 	ALBEDO = tint * mix(1.0 + 0.3 * face, 1.12 - 0.72 * rim, skin);
 	EMISSION = lamp * (m.x * mix(0.5, 0.42, skin) + m.y * 0.10) + tint * mix(0.14, 0.04, skin);
 	ALPHA = 1.0;

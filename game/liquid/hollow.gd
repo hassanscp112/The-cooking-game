@@ -5,7 +5,7 @@ extends RefCounted
 
 const TIPS := 13                 # tables for 0 to 120 degrees
 const FILLS := 16
-const MORE := {ladle = 1.0}      # some hold more than they look
+const MORE := {cauldron = 0.35}  # holds this much of what it looks: a jug of cream must still be seen in a pot that big
 
 static var _kept := {}
 
@@ -22,7 +22,7 @@ static func of(it: Item) -> Hollow:
 	if not _kept.has(it.kind):
 		var h: Hollow = null
 		var first: Dictionary = it.card.solid[0]
-		if it.card.has("holds") or first.has("wall") and it.card.sound != "wood" or it.kind == "ladle":
+		if it.card.has("holds") or first.has("wall") and not it.card.sound in ["wood", "wicker"] or it.kind == "ladle":
 			h = Hollow.new()
 			h.more = MORE.get(it.kind, 1.0)
 			h._build(it.card.holds if it.card.has("holds") else [[float(first.wall[0][0]), float(first.floor)]] + first.wall.slice(1))
@@ -85,6 +85,16 @@ func at(y: float) -> float:
 		if y <= float(wall[i + 1][1]):
 			return lerpf(wall[i][0], wall[i + 1][0], clampf(inverse_lerp(wall[i][1], wall[i + 1][1], y), 0.0, 1.0))
 	return brim.x
+
+
+## how high the bottom or the wall is, this far from the middle
+func floor_at(r: float) -> float:
+	if r <= float(wall[0][0]):
+		return bottom
+	for i in wall.size() - 1:
+		if r <= float(wall[i + 1][0]):
+			return lerpf(wall[i][1], wall[i + 1][1], clampf(inverse_lerp(wall[i][0], wall[i + 1][0], r), 0.0, 1.0))
+	return brim.y
 
 
 ## how high the liquid stands above the vessel's zero point, straight up, when it is tipped by this much

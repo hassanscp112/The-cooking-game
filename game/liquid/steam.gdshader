@@ -1,6 +1,6 @@
 // Steam: a few big soft cards that rise, open up and are gone. Their shape is a photographed grain, torn open by a second one.
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_mix, fog_disabled;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_premul_alpha, fog_disabled;
 uniform sampler2D grit : filter_linear, repeat_enable;
 uniform vec3 lamp : source_color = vec3(1.0, 0.78, 0.55);
 varying float life;
@@ -30,6 +30,8 @@ void fragment() {
 	float g = texture(grit, UV * 0.42 + vec2(seed * 3.1, seed * 5.7 + life * 0.35)).b;
 	float h = texture(grit, UV * 0.65 + vec2(seed * 1.7 - life * 0.12, life * 0.55)).b;
 	float a = soft * soft * smoothstep(0.35, 1.0, g * 0.65 + h * 0.55);
-	ALBEDO = mix(vec3(0.42, 0.44, 0.46), lamp, 0.45) * 0.55;
-	ALPHA = a * strong * smoothstep(0.0, 0.18, life) * (1.0 - smoothstep(0.45, 1.0, life)) * 0.55;
+	a *= strong * smoothstep(0.0, 0.18, life) * (1.0 - smoothstep(0.45, 1.0, life)) * 0.55;
+	// it adds light and hides little: over a bright soup it must not look like smoke
+	ALBEDO = mix(vec3(0.42, 0.44, 0.46), lamp, 0.45) * 0.50 * a;
+	ALPHA = a * 0.45;
 }
