@@ -6,7 +6,9 @@ extends Node3D
 const LANTERNS := [Vector3(-0.78, 2.16, 0.63), Vector3(0.78, 2.16, -0.63)]
 const SHOULDER := 0.30                                       # so near a cook gets to a trunk or a log
 static var _camp := {}
-static var _high := PackedByteArray()
+static var _high: Array[PackedByteArray] = []                # tables: fine heights, fine water, coarse heights, coarse water
+static var _near := {}                                       # squares of the land: the solid things in each
+static var _may := PackedByteArray()                         # how far feet are from where they must not go
 static var FIRE := _v(camp().fire)                           # the ground in the middle of the camp fire
 var water: Water                                             # the stream and its pool, see world/water.gd
 var night := Night.new()                                     # all light, see look/night.gd
@@ -19,7 +21,11 @@ static var plain := "plain" in OS.get_cmdline_user_args()     # the grey version
 static func camp() -> Dictionary:
 	if _camp.is_empty():
 		_camp = (load("res://assets/place/camp.json") as JSON).data
-		_high = Marshalls.base64_to_raw(_camp.ground.mm)
+		for t: Dictionary in [_camp.ground, _camp.ground_wide]:
+			_high.append(Marshalls.base64_to_raw(t.mm))
+			_high.append(Marshalls.base64_to_raw(t.wet))
+		_may = Marshalls.base64_to_raw(_camp.walk.d)
+		_sort_solids()
 	return _camp
 
 
@@ -28,15 +34,22 @@ static func fire_power() -> float:
 	return 1.0
 
 
-## how high the water stands at x and z, -INF where it is dry. The pool behind the cart is the same height all over
+## how high the water stands at x and z, -INF where it is dry. The pool behind the cart and the pond are each the same height all over
 static func water_at(p: Vector2) -> float:
-	var w: Dictionary = camp().water
+	var c := camp()
+	var w: Dictionary = c.water
 	if Vector2((p.x - w.pool[0]) / w.pool[2], (p.y - w.pool[1]) / w.pool[3]).length() <= 1.0:
 		return w.level
+	if _look(p, true) < 0.01:
+		return -INF
+	if p.x < -16.0 and p.distance_to(Vector2(c.pond.middle[0], c.pond.middle[1])) < 19.0:
+		return c.pond.level
 	var best := -INF
-	var near: float = w.half
+	var near: float = w.half + 0.3
 	for i in w.line.size() - 1:
 		var a := Vector2(w.line[i][0], w.line[i][1])
+		if absf(a.x - p.x) > 2.0 or absf(a.y - p.y) > 2.0:
+			continue
 		var b := Vector2(w.line[i + 1][0], w.line[i + 1][1])
 		var on := Geometry2D.get_closest_point_to_segment(p, a, b)
 		if p.distance_to(on) < near:
@@ -45,16 +58,32 @@ static func water_at(p: Vector2) -> float:
 	return best
 
 
-## how high the ground is, for feet: x and z. On the water it is just under the surface, so what falls in floats
+## how high things lie: x and z. On the water it is just under the surface, so what falls in floats
 static func high(p: Vector2) -> float:
-	var g: Dictionary = camp().ground
-	var u := clampf((p.x - g.x) / g.cell, 0.0, g.wide - 1.001)
-	var w := clampf((p.y - g.z) / g.cell, 0.0, g.long - 1.001)
-	var i := int(w) * int(g.wide) + int(u)
-	var row := int(g.wide)
-	var a := lerpf(_high.decode_s16(i * 2), _high.decode_s16(i * 2 + 2), fposmod(u, 1.0))
-	var b := lerpf(_high.decode_s16((i + row) * 2), _high.decode_s16((i + row) * 2 + 2), fposmod(u, 1.0))
-	return lerpf(a, b, fposmod(w, 1.0)) * 0.001
+	return _look(p, false)
+
+
+## how high feet stand: the same, but in the stream and at the pond's shore they go to the bottom
+static func bed(p: Vector2) -> float:
+	return _look(p, false) - _look(p, true)
+
+
+## out of the fine table round the camp, or the coarse one of the whole land
+static func _look(p: Vector2, wet: bool) -> float:
+	var t: Dictionary = camp().ground
+	var from := 0
+	if p.x < t.x + 0.5 or p.y < t.z + 0.5 or p.x > t.x + t.cell * t.wide - 0.8 or p.y > t.z + t.cell * t.long - 0.8:
+		t = camp().ground_wide
+		from = 2
+	var u := clampf((p.x - t.x) / t.cell, 0.0, t.wide - 1.001)
+	var w := clampf((p.y - t.z) / t.cell, 0.0, t.long - 1.001)
+	var row := int(t.wide)
+	var i := int(w) * row + int(u)
+	var b: PackedByteArray = _high[from + int(wet)]
+	var fu := fposmod(u, 1.0)
+	if wet:
+		return lerpf(lerpf(b[i], b[i + 1], fu), lerpf(b[i + row], b[i + row + 1], fu), fposmod(w, 1.0)) * 0.01
+	return lerpf(lerpf(b.decode_s16(i * 2), b.decode_s16(i * 2 + 2), fu), lerpf(b.decode_s16((i + row) * 2), b.decode_s16((i + row) * 2 + 2), fu), fposmod(w, 1.0)) * 0.001
 
 
 ## the top of a log under these feet, if they are high enough to stand on it, or -INF
@@ -79,15 +108,18 @@ static func _along(b: Dictionary, p: Vector2) -> Vector2:
 const STEP := 0.14                                           # so high a foot gets by itself
 
 
-## keeps a pair of feet (x and z) out of trunks, logs and the fire, and in the camp or on the road. `feet`: how high they are, over a log they may pass
+## keeps a pair of feet (x and z) out of trunks, logs, deep water and the fire, and off the rocks. `feet`: how high they are, over a log they may pass
 static func room_for(to: Vector2, feet := -INF) -> Vector2:
 	var c := camp()
 	var q := _in_bounds(to)
 	for turn in 2:
 		q = _off(q, Vector2(c.fire[0], c.fire[2]), c.ring + 0.12)
-		for r: Array in c.circles:
-			q = _off(q, Vector2(r[0], r[1]), r[2] + SHOULDER)
-		for b: Dictionary in c.bars:
+		var near: Array = _near.get(Vector2i((q / HASH).floor()), [])
+		for r: Variant in near:
+			if r is Vector3:
+				q = _off(q, Vector2(r.x, r.y), r.z + SHOULDER)
+				continue
+			var b: Dictionary = r
 			if feet > lerpf(b.a[1], b.b[1], _along(b, q).x) + float(b.r) - STEP:
 				continue
 			var from := Vector2(b.a[0], b.a[2])
@@ -102,41 +134,45 @@ static func _off(q: Vector2, from: Vector2, r: float) -> Vector2:
 	return q if l >= r else from + (d / l if l > 0.001 else Vector2.UP) * r
 
 
-const WALK := 21.0                                           # how far one may follow the road before the mist sends one back
-static var _yard := PackedVector2Array()
-static var _ways := []
+const HASH := 3.0                                            # the land in squares: only the trunks of the one you stand in are asked
+
+
+static func _sort_solids() -> void:
+	for r: Array in _camp.circles:
+		_file(Vector3(r[0], r[1], r[2]), Rect2(r[0], r[1], 0, 0).grow(r[2] + SHOULDER + 0.1))
+	for b: Dictionary in _camp.bars:
+		_file(b, Rect2(b.a[0], b.a[2], 0, 0).expand(Vector2(b.b[0], b.b[2])).grow(b.r + SHOULDER + 0.1))
+
+
+static func _file(what: Variant, box: Rect2) -> void:
+	for x in range(floori(box.position.x / HASH), floori(box.end.x / HASH) + 1):
+		for y in range(floori(box.position.y / HASH), floori(box.end.y / HASH) + 1):
+			if not _near.has(Vector2i(x, y)):
+				_near[Vector2i(x, y)] = []
+			_near[Vector2i(x, y)].append(what)
+
+
+## metres to the next place where no one may walk (rock, bank, deep water, a gate), minus if it is one
+static func room_at(p: Vector2) -> float:
+	var t: Dictionary = camp().walk
+	var u := clampf((p.x - t.x) / t.cell, 0.0, t.wide - 1.001)
+	var w := clampf((p.y - t.z) / t.cell, 0.0, t.long - 1.001)
+	var row := int(t.wide)
+	var i := int(w) * row + int(u)
+	var fu := fposmod(u, 1.0)
+	return lerpf(lerpf(_may.decode_s8(i), _may.decode_s8(i + 1), fu), lerpf(_may.decode_s8(i + row), _may.decode_s8(i + row + 1), fu), fposmod(w, 1.0)) * float(t.unit)
 
 
 static func _in_bounds(p: Vector2) -> Vector2:
-	if _yard.is_empty():
-		for v: Array in camp().clearing:
-			_yard.append(Vector2(v[0], v[1]))
-		for w: String in ["road", "track"]:
-			var line := PackedVector2Array()
-			for v: Array in camp()[w]:
-				if Vector2(v[0], v[1] - 6.0).length() < WALK:
-					line.append(Vector2(v[0], v[1]))
-			_ways.append([line, float(camp()[w + "_half"]) + (0.35 if w == "road" else 0.0)])
-	if Geometry2D.is_point_in_polygon(p, _yard):
-		return p
-	var best := p
-	var near := INF
-	for w: Array in _ways:
-		var line: PackedVector2Array = w[0]
-		for i in line.size() - 1:
-			var on := Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1])
-			var d := p.distance_to(on)
-			if d <= w[1]:
-				return p
-			if d - w[1] < near:
-				near = d - w[1]
-				best = on + (p - on) / d * float(w[1])
-	for i in _yard.size():
-		var on := Geometry2D.get_closest_point_to_segment(p, _yard[i], _yard[(i + 1) % _yard.size()])
-		if p.distance_to(on) < near:
-			near = p.distance_to(on)
-			best = on
-	return best
+	var q := p
+	for turn in 6:
+		var d := room_at(q)
+		if d >= 0.0:
+			break
+		var e := 0.2
+		var up := Vector2(room_at(q + Vector2(e, 0)) - room_at(q - Vector2(e, 0)), room_at(q + Vector2(0, e)) - room_at(q - Vector2(0, e)))
+		q += (up.normalized() if up.length() > 0.001 else (Vector2(0, 2) - q).normalized()) * (0.004 - d)
+	return q
 
 
 static func _v(a: Array) -> Vector3:
@@ -175,6 +211,7 @@ func _cart() -> void:
 const EVENING_LIGHT := [2.2, 4.8]                            # what the sky gives the forest at Night's 0 and at its 1
 const WEARS := {"Ground": ["earth", "leaves", "moss", "mud"], "Roots": ["bark", "moss", "moss"], "Tree": ["bark", "moss", "moss"], "Rocks": ["stone", "moss", "moss"],
 	"Paving": ["stone", "mud", "moss"], "Water_Stones": ["stone", "mud", "moss"],
+	"Cliff": ["stone", "moss", "moss"], "Jetty": ["wood", "bark", "moss"], "Gate": ["bark", "moss", "moss"], "Windfall": ["bark", "moss", "moss"], "Windfall_Ends": ["log_end", "burned", "moss"],
 	"Fire_Stones": ["stone", "burned", "moss"], "Logs": ["bark", "burned", "moss"], "Seats": ["bark", "wood", "moss"], "Log_Ends": ["log_end", "burned", "moss"]}
 const GREYS := {"earth": 0.24, "leaves": 0.21, "moss": 0.21, "mud": 0.40, "bark": 0.30, "stone": 0.36, "burned": 0.10, "log_end": 0.46, "wood": 0.38}
 
@@ -189,21 +226,22 @@ func _tile(what: String) -> Texture2D:
 
 func _wear(kind: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = preload("res://look/ground.gdshader") if kind == "Ground" else preload("res://look/scan.gdshader")
-	var tiles: Array = WEARS[kind.get_slice("_", 0) if kind.begins_with("Tree") or kind.begins_with("Paving") else kind]
+	m.shader = preload("res://look/ground.gdshader") if kind.begins_with("Ground") else preload("res://look/scan.gdshader")
+	var tiles: Array = WEARS[kind if WEARS.has(kind) else kind.get_slice("_", 0)]
 	for i in tiles.size():
 		m.set_shader_parameter("tile_" + "abcd"[i], _tile("bark" if plain and tiles[0] == "bark" and tiles[i] == "moss" else tiles[i]))
-	if kind == "Ground":
-		var at: Array = camp().map
-		m.set_shader_parameter("map", load("res://assets/place/map.png"))
-		if not plain:
+	if kind.begins_with("Ground"):
+		var wide := kind == "Ground_Wide"
+		var at: Array = camp().map_wide if wide else camp().map
+		m.set_shader_parameter("map", load("res://assets/place/map_wide.png" if wide else "res://assets/place/map.png"))
+		if not plain and not wide:
 			m.set_shader_parameter("wet", load("res://assets/place/wet.png"))
 			m.set_shader_parameter("mist", Night.dial(Night.AIR))
 		m.set_shader_parameter("map_at", Vector4(at[0], at[1], at[2], at[2]))
 	if kind.begins_with("Paving") or kind == "Water_Stones":
 		m.set_shader_parameter("tint", Color(1.55, 1.50, 1.42))      # worn bare by wheels and feet: the palest thing on the ground, so the road shows from the cart
 	night.lit(m)
-	m.set_shader_parameter("evening", Night.dial(EVENING_LIGHT))
+	m.set_shader_parameter("evening", Night.dial(EVENING_LIGHT) * (1.7 if plain else 1.0))      # the grey version a little lighter, to see the shapes
 	return m
 
 
@@ -213,7 +251,7 @@ func _leafy(kind: String) -> ShaderMaterial:
 	m.set_shader_parameter("tile_a", load("res://assets/place/leaves.png"))
 	m.set_shader_parameter("sway", {"Leaves": 0.045, "Fern": 0.02, "Bush": 0.02, "Litter": 0.0}[kind])
 	night.lit(m)
-	m.set_shader_parameter("evening", Night.dial(EVENING_LIGHT))
+	m.set_shader_parameter("evening", Night.dial(EVENING_LIGHT) * (1.7 if plain else 1.0))      # the grey version a little lighter, to see the shapes
 	return m
 
 
@@ -230,32 +268,91 @@ func _forest() -> void:
 	var green := {}
 	for kind: String in ["Leaves", "Fern", "Bush", "Litter"]:
 		green[kind] = _leafy(kind)
+	var earth := [_wear("Ground"), _wear("Ground_Wide")]
+	var worn := {}                                           # one material for all pieces of a kind
+	var shapes := {}
 	for n: Node3D in place.get_children():
 		var kind := String(n.name)
 		if "_AT_" in kind:
 			continue
 		var mesh: Mesh = (n as MeshInstance3D).mesh
-		var leafy: Material = green.get(kind.get_slice("_", 0))
+		var first := kind.get_slice("_", 0)
+		var leafy: Material = green.get(first)
+		if first == "Tree" or first == "Leaves":
+			shapes[kind] = mesh
+			continue
 		if plain and leafy:
 			continue
 		if many.has(kind):
-			_many(mesh, leafy if leafy else bark, many[kind])
+			_many(mesh, leafy if leafy else bark, many[kind], 26.0)
 			continue
-		if kind == "Water":
-			water = Water.new()
-			water.mesh = mesh
-			water.dress(night, plain)
-			_still(water)
-			continue
+		if kind == "Water" or kind == "Pond":
+			if water == null:
+				water = Water.new()
+				water.dress(night, plain)
+				_still(water)
+			if kind == "Water":
+				water.mesh = mesh
+				continue
 		var one := MeshInstance3D.new()
 		one.mesh = mesh
-		one.material_override = leafy if leafy else _wear(kind)
 		one.name = kind
+		if kind == "Pond":
+			one.material_override = water.material_override
+		elif leafy:
+			one.material_override = leafy
+		elif first == "Ground":
+			one.add_to_group("ground")
+			var box := mesh.get_aabb()
+			var at: Array = camp().map
+			one.material_override = earth[0 if Rect2(at[0], at[1], at[2], at[2]).encloses(Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(-0.8)) else 1]
+		else:
+			var k := kind if WEARS.has(kind) else first
+			if not worn.has(k):
+				worn[k] = _wear(k if WEARS.has(kind) else kind)
+			one.material_override = worn[k]
 		_still(one)
+		if first == "Ground" or first == "Cliff":
+			_seen_from(one, 0.0, MIST + 12.0)
 	place.free()
+	_trees(shapes, bark, green["Leaves"])
 
 
-const SLICES := 7
+const MIST := 34.0                                           # the fog has closed here, see look/night.gd: what is further away is not drawn
+const CELL := 12.0                                           # the forest in squares of so many metres
+const NEAR := 17.0                                           # up to here a square of trees shows them fine, up to MIDDLE plainer, then as few faces as the mist lets pass
+const MIDDLE := 28.0
+static var all_near := false                                 # everything there at once and in its finest shape: for baking shadows
+
+
+## `n` is only drawn while its middle is between so many metres from the eye
+static func _seen_from(n: GeometryInstance3D, from: float, to: float) -> void:
+	if all_near:
+		return
+	n.visibility_range_begin = from
+	n.visibility_range_end = to
+
+
+## trees: [shape, x, y, z, turn, size, 1 if it is one of the camp's own, which stay fine for as long as one can see them from there]
+func _trees(shapes: Dictionary, bark: Material, leaves: Material) -> void:
+	var cells := {}
+	for t: Array in camp().trees:
+		var at := Transform3D(Basis(Vector3.UP, t[4]).scaled(Vector3.ONE * float(t[5])), Vector3(t[1], t[2], t[3]))
+		var key := [floori(t[1] / CELL), floori(t[3] / CELL), int(t[0]), int(t[6])]
+		if not cells.has(key):
+			cells[key] = []
+		cells[key].append(at)
+	for key: Array in cells:
+		var steps := [["Near", 0.0, NEAR], ["Mid", NEAR, MIDDLE], ["Far", MIDDLE, MIST + 9.0]]
+		if key[2] == 3:
+			steps = [["Oak", 0.0, MIST + 9.0]]
+		elif key[3]:
+			steps = [["Near", 0.0, 27.0], ["Mid", 27.0, 33.0], ["Far", 33.0, MIST + 9.0]]
+		for s: Array in steps.slice(0, 1) if all_near else steps:
+			var name_: String = s[0] if key[2] == 3 else "%s_%d" % [s[0], key[2]]
+			_crowd(shapes["Tree_" + name_], bark, cells[key], s[1], s[2])
+			if not plain:
+				_crowd(shapes["Leaves_" + name_], leaves, cells[key], s[1], s[2])
 
 
 ## things that never move: the fire lights them in their own shader, its lamp is only for hands, food and guests
@@ -265,24 +362,31 @@ func _still(n: GeometryInstance3D) -> void:
 	add_child(n)
 
 
-func _many(mesh: Mesh, m: Material, at: Array) -> void:
-	var parts := {}                                          # cut like a cake round the camp, so what is behind one's back is not drawn
+## the same thing many times, in squares, so what is behind one's back or in the mist is not drawn
+func _many(mesh: Mesh, m: Material, at: Array, far := 0.0) -> void:
+	var parts := {}
 	for t: Transform3D in at:
-		var slice := int((atan2(t.origin.x, t.origin.z - 4.0) + PI) / TAU * SLICES) % SLICES
-		if not parts.has(slice):
-			parts[slice] = []
-		parts[slice].append(t)
-	for slice: int in parts:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh
-		mm.instance_count = parts[slice].size()
-		for i in mm.instance_count:
-			mm.set_instance_transform(i, parts[slice][i])
-		var n := MultiMeshInstance3D.new()
-		n.multimesh = mm
-		n.material_override = m
-		_still(n)
+		var key := Vector2i(floori(t.origin.x / CELL), floori(t.origin.z / CELL))
+		if not parts.has(key):
+			parts[key] = []
+		parts[key].append(t)
+	for key: Vector2i in parts:
+		_crowd(mesh, m, parts[key], 0.0, far)
+
+
+func _crowd(mesh: Mesh, m: Material, at: Array, from: float, to: float) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = at.size()
+	for i in at.size():
+		mm.set_instance_transform(i, at[i])
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.material_override = m
+	_still(n)
+	if to > 0.0:
+		_seen_from(n, from, to)
 
 
 func _fire() -> void:
@@ -339,7 +443,7 @@ func _solid() -> void:
 	var pm := PhysicsMaterial.new()
 	pm.friction = 0.8
 	var bodies: Array[StaticBody3D] = []
-	for n: String in ["Solid_Cart", "Solid"]:                      # the counter on its own: food lying on it only has a few boxes to do with
+	for n: String in ["Solid_Cart", "Solid", "Solid_Forest"]:      # the counter on its own: food lying on it only has a few boxes to do with
 		var b := StaticBody3D.new()
 		b.name = n
 		b.collision_layer = 1
@@ -361,27 +465,27 @@ func _solid() -> void:
 	for x in [-1.52, 1.52]:
 		for z in [-0.63, 0.63]:
 			box.call(Vector3(x, 1.7, z), Vector3(0.118, 1.4, 0.118))
-	box.call(Vector3(0, -1.5, 6), Vector3(60, 1.0, 60), bodies[1])           # nothing falls out of the world
-	# the ground itself, as far as anything can be thrown
+	box.call(Vector3(-8, -3.0, 2), Vector3(110, 1.0, 90), bodies[1])         # nothing falls out of the world
+	# the ground itself, wherever one can walk and a little further
 	var skin := PackedVector3Array()
-	var a := (get_node("Ground") as MeshInstance3D).mesh.surface_get_arrays(0)
-	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-	for i in range(0, ix.size(), 3):
-		if (v[ix[i]] - FIRE).length() < 14.0:
-			for k in 3:                                          # the tops of the paving stones and the water carry, not the earth under them
-				var c := v[ix[i + k]]
-				skin.append(Vector3(c.x, maxf(c.y, high(Vector2(c.x, c.z))), c.z))
+	for g: MeshInstance3D in get_tree().get_nodes_in_group("ground"):
+		var a := g.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in range(0, ix.size(), 3):
+			var mid := (v[ix[i]] + v[ix[i + 1]] + v[ix[i + 2]]) / 3.0
+			if room_at(Vector2(mid.x, mid.z)) > -2.6:
+				for k in 3:                                  # the tops of the paving stones and the water carry, not the earth under them
+					var c := v[ix[i + k]]
+					skin.append(Vector3(c.x, maxf(c.y, high(Vector2(c.x, c.z))), c.z))
 	var earth := ConcavePolygonShape3D.new()
 	earth.set_faces(skin)
 	put.call(earth, Transform3D())
 	for r: Array in camp().circles:
-		if Vector2(r[0], r[1] - 4.0).length() > 14.0:
-			continue
 		var s := CylinderShape3D.new()
 		s.radius = r[2]
 		s.height = 6.0 if r[2] > 0.5 else 1.1
-		put.call(s, Transform3D(Basis(), Vector3(r[0], high(Vector2(r[0], r[1])) + (2.6 if r[2] > 0.5 else 0.2), r[1])))
+		put.call(s, Transform3D(Basis(), Vector3(r[0], high(Vector2(r[0], r[1])) + (2.6 if r[2] > 0.5 else 0.2), r[1])), bodies[1] if Vector2(r[0], r[1] - 4.0).length() < 14.0 else bodies[2])
 	for l: Dictionary in camp().bars:
 		var from := _v(l.a)
 		var to := _v(l.b)
@@ -389,6 +493,12 @@ func _solid() -> void:
 		s.radius = l.r
 		s.height = from.distance_to(to)
 		put.call(s, Transform3D(Basis(Quaternion(Vector3.UP, (to - from).normalized())), (from + to) * 0.5))
+	var j: Dictionary = camp().jetty
+	var foot := Vector2(j.from[0], j.from[1])
+	var tip := Vector2(j.to[0], j.to[1])
+	var deck := BoxShape3D.new()
+	deck.size = Vector3(foot.distance_to(tip), 0.10, j.width)
+	put.call(deck, Transform3D(Basis(Vector3.UP, -(tip - foot).angle()), Vector3((foot.x + tip.x) / 2, j.top - 0.05, (foot.y + tip.y) / 2)), bodies[2])
 	var ring := CylinderShape3D.new()
 	ring.radius = float(camp().ring) - 0.05
 	ring.height = 0.34
