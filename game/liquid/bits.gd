@@ -73,7 +73,7 @@ func _many(m: Mesh, mat: Material) -> MultiMesh:
 	n.material_override = mat
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	n.layers = 2                                             # the coals are under the pot, not over it
+	n.layers = 2 | 4                                         # 2: the coals are under the pot, not over it. 4: the glow over the big pot reaches them
 	n.custom_aabb = AABB(Vector3(-6, -1, -6), Vector3(12, 5, 12))
 	add_child(n)
 	return mm

@@ -7,12 +7,13 @@ const MODEL := "res://tripod/tripod.glb"
 const PIVOT := 1.93              # the same numbers as in tools/art/tripod.py
 const CROSS := 2.0
 const FOOT := 1.05
-const TURN := 28.0
-const PASS := 0.052
+const TURN := [33.0, 140.0, 256.0]
+const PASS := 0.057
 
 var kitchen: Kitchen
 var pot := Hung.new()
-var _mats := {}
+var _shine := OmniLight3D.new()
+var _fire: OmniLight3D
 
 
 static func iron(third := "") -> ShaderMaterial:
@@ -43,6 +44,13 @@ func _ready() -> void:
 	for t in ["tile_a", "tile_b", "tile_c"]:
 		rope.set_shader_parameter(t, preload("res://tripod/rope.png"))
 	_still("Lashing", rope, night)
+	_shine.light_color = Color("ffa050")                      # what the flames round the belly throw into the soup, on the ladle and the hands
+	_shine.omni_range = 1.1
+	_shine.omni_attenuation = 0.8
+	_shine.light_cull_mask = 1 | 4
+	_shine.position = Vector3(0.0, 1.35, 0.0)
+	add_child(_shine)
+	_fire = night.fire if night else null
 	_solid()
 	pot.top = position + Vector3(0, PIVOT, 0)
 	pot.setup("cauldron", kitchen.new_id() if kitchen.by_id.has(kitchen.items.size()) else kitchen.items.size(), pot.hanging(Vector2.ZERO), kitchen)
@@ -82,14 +90,18 @@ func _solid() -> void:
 	b.collision_layer = 1
 	b.collision_mask = 0
 	for i in 3:
-		var a := deg_to_rad(TURN + 120.0 * i)
+		var a := deg_to_rad(TURN[i])
 		var foot := Vector3(sin(a), 0, -cos(a)) * FOOT
 		var up := (Vector3(0, CROSS, 0) + Vector3(cos(a), 0, sin(a)) * PASS - foot).normalized()
 		ShapeMath.add_bodies([{bar = foot, to = foot + up * 2.4, r = 0.050}], b)
 	add_child(b)
 	for i in 3:                                              # the place keeps people out of the fire, this only off the feet
-		var a := deg_to_rad(TURN + 120.0 * i)
+		var a := deg_to_rad(TURN[i])
 		kitchen.blocks.append(Vector3(position.x + sin(a) * FOOT, position.z - cos(a) * FOOT, 0.27))
+
+
+func _process(_dt: float) -> void:
+	_shine.light_energy = (_fire.light_energy if _fire else 2.0) * 0.55
 
 
 ## how hot it is under a vessel, 0 to 1

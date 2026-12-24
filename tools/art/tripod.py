@@ -23,7 +23,7 @@ TILE = 2.                                            # a 256 px tile is two metr
 PIVOT = 1.93                                         # where the chain swings
 CROSS = 2.0                                          # where the poles cross
 FOOT = 1.05                                          # how far out they stand
-TURN = 28.                                           # the cook's near pole stands to their left, degrees
+TURN = (33., 140., 256.)                             # which way each pole leans out, degrees from the cook towards their left: none is in the way
 BASE = .60                                           # height of the pot's underside when it hangs still
 V = lambda *a: np.array(a, float)
 
@@ -157,7 +157,7 @@ def ends(part, ring, out, col, centre=None):
 # ------------------------------------------------------------ the three poles
 def pole_line(i):
     """foot and direction of a pole's axis: all lean to the middle and pass each other side by side, screwed like a real lashing"""
-    a = math.radians(TURN + 120 * i)
+    a = math.radians(TURN[i])
     out, side = V(math.sin(a), 0, -math.cos(a)), V(math.cos(a), 0, math.sin(a))
     foot = out * FOOT
     top = V(0, CROSS, 0) + side * PASS
@@ -167,8 +167,8 @@ def pole_line(i):
 R_CROSS = .043
 PASS = 0.
 for PASS in np.arange(.0, .12, .0005):               # just far enough apart that the wood touches and doesn't sink in
-    (p1, d1, _, _), (p2, d2, _, _) = pole_line(0), pole_line(1)
-    if abs((p2 - p1) @ unit(np.cross(d1, d2))) > 2 * R_CROSS:
+    L = [pole_line(i) for i in range(3)]
+    if min(abs((L[j][0] - L[i][0]) @ unit(np.cross(L[i][1], L[j][1]))) for i, j in ((0, 1), (1, 2), (2, 0))) > 2 * R_CROSS:
         break
 print('poles pass the middle at %.3f' % PASS)
 LONG = [2.52, 2.38, 2.60]                            # from the ground along the pole to its cut top
