@@ -109,6 +109,8 @@ func _ready() -> void:
 	_forest()
 	_fire()
 	_solid()
+	if plain:
+		StandIns.add(self, night)
 
 
 func _light() -> void:
@@ -129,9 +131,9 @@ func _cart() -> void:
 
 
 ## what each shape wears: three photo tiles, see look/scan.gdshader
-const WEARS := {"Ground": ["earth", "leaves", "moss"], "Tree": ["bark", "moss", "moss"], "Rocks": ["stone", "moss", "moss"],
-	"Fire_Stones": ["stone", "burned", "moss"], "Road_Stone": ["stone", "burned", "moss"], "Logs": ["bark", "burned", "moss"], "Log_Ends": ["log_end", "burned", "moss"]}
-const GREYS := {"earth": 0.40, "leaves": 0.27, "moss": 0.22, "bark": 0.36, "stone": 0.46, "burned": 0.10, "log_end": 0.55}
+const WEARS := {"Ground": ["earth", "leaves", "moss", "mud"], "Roots": ["bark", "moss", "moss"], "Tree": ["bark", "moss", "moss"], "Rocks": ["stone", "moss", "moss"],
+	"Fire_Stones": ["stone", "burned", "moss"], "Road_Stone": ["stone", "burned", "moss"], "Logs": ["bark", "burned", "moss"], "Seats": ["bark", "wood", "moss"], "Log_Ends": ["log_end", "burned", "moss"]}
+const GREYS := {"earth": 0.24, "leaves": 0.21, "moss": 0.21, "mud": 0.40, "bark": 0.30, "stone": 0.36, "burned": 0.10, "log_end": 0.46, "wood": 0.38}
 
 
 func _tile(what: String) -> Texture2D:
@@ -144,9 +146,14 @@ func _tile(what: String) -> Texture2D:
 
 func _wear(kind: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = preload("res://look/scan.gdshader")
-	for i in 3:
-		m.set_shader_parameter("tile_" + "abc"[i], _tile(WEARS[kind.get_slice("_", 0) if kind.begins_with("Tree") else kind][i]))
+	m.shader = preload("res://look/ground.gdshader") if kind == "Ground" else preload("res://look/scan.gdshader")
+	var tiles: Array = WEARS["Tree" if kind.begins_with("Tree") else kind]
+	for i in tiles.size():
+		m.set_shader_parameter("tile_" + "abcd"[i], _tile("bark" if plain and tiles[0] == "bark" and tiles[i] == "moss" else tiles[i]))
+	if kind == "Ground":
+		var at: Array = camp().map
+		m.set_shader_parameter("map", load("res://assets/place/map.png"))
+		m.set_shader_parameter("map_at", Vector4(at[0], at[1], at[2], at[2]))
 	night.lit(m)
 	return m
 
@@ -219,7 +226,7 @@ func _fire() -> void:
 	fm.set_shader_parameter("grit", load("res://assets/scans/stone.png"))
 	# tongues: place, width, height. A pot hangs 0.56 m up, so they part under its middle and lick up its sides
 	var tongues := []
-	for t in [[0.02, 0.02, 0.56, 0.46], [0.25, 0.08, 0.42, 0.66], [-0.23, 0.12, 0.40, 0.60], [0.10, -0.24, 0.44, 0.62], [-0.17, -0.18, 0.38, 0.52], [0.02, 0.27, 0.36, 0.50]]:
+	for t in [[0.02, 0.02, 0.74, 0.50], [0.19, 0.07, 0.62, 0.64], [-0.18, 0.09, 0.60, 0.58], [0.08, -0.18, 0.62, 0.60], [-0.13, -0.14, 0.56, 0.50], [0.02, 0.20, 0.54, 0.46]]:
 		tongues.append(Transform3D(Basis.from_scale(Vector3(t[2], t[3], t[2])), FIRE + Vector3(t[0], 0.05, t[1])))
 	_many(q, fm, tongues)
 	var sq := QuadMesh.new()
@@ -274,8 +281,7 @@ func _solid() -> void:
 	box.call(Vector3(0, -1.5, 6), Vector3(60, 1.0, 60))           # nothing falls out of the world
 	# the ground itself, as far as anything can be thrown
 	var skin := PackedVector3Array()
-	var ground := find_child("Ground", false, false) as MeshInstance3D
-	var a := ground.mesh.surface_get_arrays(0)
+	var a := (get_node("Ground") as MeshInstance3D).mesh.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	for i in range(0, ix.size(), 3):

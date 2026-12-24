@@ -1,5 +1,7 @@
 """The forest floor, the road and the tracks of the cart in one skin: many small faces where one looks closely, few where the fog is."""
 import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter
 from scipy.interpolate import LinearNDInterpolator
 from scipy.spatial import Delaunay, cKDTree
 
@@ -37,8 +39,6 @@ def points():
     q = q[np.hypot(q[:, 0], q[:, 1] - 6) < at.SPAN]
     o = np.maximum(at.outside(q), 0)
     gap = .50 + .085 * np.minimum(o, 26)
-    fire = np.hypot(q[:, 0] - at.FIRE[0], q[:, 1] - at.FIRE[2])
-    gap = np.where(fire < 4.4, .36, gap)                       # the long shadows of the logs need corners
     free = (np.abs(r.at(q)[1]) > 2.6 + .35 * gap) & (np.abs(t.at(q)[1]) > 1.6 + .25 * gap)
     q, gap = q[free], gap[free]
     cell, bins = 3., {}
@@ -63,33 +63,56 @@ def points():
     return np.concatenate(have)
 
 
-def colours(p, h):
+MAP = (-22., -12., 44.)                                         # the map of the ground: from x, from z, metres wide
+DOTS = 512
+
+
+def kinds(p):
+    """what lies here: (mud, leaves, moss), each 0 to 1, for (n, 2) places"""
     q3 = at.lift(p, 5.)
     s, d = at.road.at(p)
     ts, td = at.track.at(p)
     out = at.outside(p)
     fire = np.hypot(p[:, 0] - at.FIRE[0], p[:, 1] - at.FIRE[2])
     rag = at.N1.fbm(q3, .8, 3) - .5
-    on_road = 1 - step(at.HALF - .1, at.HALF + .5, np.abs(d) + .9 * rag)
-    on_track = 1 - step(at.TRACK_HALF, at.TRACK_HALF + .45, np.abs(td) + .8 * rag)
+    fine = at.N2.fbm(q3, 2.4, 2) - .5
+    edge = .9 * rag + .22 * fine
+    on_road = 1 - step(at.HALF - .15, at.HALF + .55, np.abs(d) + edge)
+    on_track = 1 - step(at.TRACK_HALF - .1, at.TRACK_HALF + .45, np.abs(td) + edge)
     around = 1 - step(1.7, 3.0, np.hypot(np.maximum(np.abs(p[:, 0]) - 1.6, 0), p[:, 1]) + 1.6 * rag)       # cooks walk round the cart
-    camp = 1 - step(2.3, 3.5, fire + 1.8 * rag)
-    walk = np.array(at.L['path_in'])
-    path = 1 - step(.5, 1.15, cKDTree(at.curve(walk, .1)).query(p)[0] + .8 * rag)
-    between = 1 - step(1.0, 2.0, np.abs(p[:, 0]) + np.where((p[:, 1] > .5) & (p[:, 1] < 4), 0, 9) + 1.2 * rag)
+    camp = 1 - step(2.2, 3.4, fire + 1.8 * rag + .5 * fine)
+    path = 1 - step(.45, 1.05, cKDTree(at.curve(np.array(at.L['path_in']), .1)).query(p)[0] + edge)
+    between = (1 - step(1.0, 2.0, np.abs(p[:, 0]) + 1.2 * rag)) * ((p[:, 1] > .5) & (p[:, 1] < 4))
     trod = np.maximum.reduce([on_road, on_track, around, camp, path, between])
-    green = step(.50, .60, at.N2.fbm(q3, .7, 3)) * step(-.5, 1.5, out) * (1 - trod)
+    green = step(.50, .62, at.N2.fbm(q3, .7, 3)) * step(-.5, 1.5, out) * (1 - trod)
     green = np.maximum(green, (1 - step(1.2, 2.2, at.near_trunk(p))) * .9 * (1 - trod))
+    rut = np.exp(-((np.abs(td) - at.WHEEL) / .24) ** 2) * (1 - step(at.TRACK_HALF, at.TRACK_HALF + .3, np.abs(td))) * (1 - .5 * step(.1, .35, rag)) * step(1.6, 2.6, np.hypot(p[:, 0], p[:, 1]))               # the cart brought mud along
+    return np.stack([np.maximum(on_road, rut), 1 - trod, green], 1)
+
+
+def ground_map(high):
+    """the picture behind `map` in look/ground.gdshader"""
+    u = (np.arange(DOTS) + .5) / DOTS * MAP[2]
+    x, z = np.meshgrid(MAP[0] + u, MAP[1] + u)
+    p = np.stack([x.ravel(), z.ravel()], 1)
+    h = high(p)
+    see = np.mean([at.seen(np.stack([p[:, 0], h + .02, p[:, 1]], 1), flame=at.FLAME + o) for o in ([.16, 0, .1], [-.16, .1, .05], [.02, -.1, -.17])], 0)
+    c = np.concatenate([kinds(p), see[:, None]], 1).reshape(DOTS, DOTS, 4)
+    c = gaussian_filter(c, (1., 1., 0))                                               # no stairs in the borders
+    return Image.fromarray((np.clip(c, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA')
+
+
+def shades(p):
+    """darker under the cart, beside the logs, between the roots and deep in the forest"""
     foot = .35 + .65 * step(.7, 2.1, at.near_trunk(p))
     cart = np.hypot(np.maximum(np.abs(p[:, 0]) - 1.35, 0), np.maximum(np.abs(p[:, 1]) - .45, 0))
     logs = np.ones(len(p))
     for i in range(len(at.L['logs'])):
         a, b, r = at.log_ends(i)
-        u = np.clip(((p - a[[0, 2]]) @ (b - a)[[0, 2]]) / ((b - a)[[0, 2]] @ (b - a)[[0, 2]]), 0, 1)
-        logs = np.minimum(logs, .4 + .6 * step(r * .6, r * 1.9, np.linalg.norm(p - (a[[0, 2]] + (b - a)[[0, 2]] * u[:, None]), axis=1)))
-    shade = foot * logs * (1 - .70 * step(.8, .0, cart)) * (1 - .18 * step(0, 8, out))
-    see = at.seen(np.stack([p[:, 0], h + .03, p[:, 1]], 1))
-    return np.stack([shade, 1 - trod, green, see], 1)
+        ab = (b - a)[[0, 2]]
+        u = np.clip(((p - a[[0, 2]]) @ ab) / (ab @ ab), 0, 1)
+        logs = np.minimum(logs, .4 + .6 * step(r * .6, r * 1.9, np.linalg.norm(p - (a[[0, 2]] + ab * u[:, None]), axis=1)))
+    return foot * logs * (1 - .70 * step(.8, .0, cart)) * (1 - .18 * step(0, 8, at.outside(p)))
 
 
 def ground():
@@ -101,5 +124,6 @@ def ground():
     n = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
     t = np.where((n[:, 1] < 0)[:, None], t[:, ::-1], t)
     s = Shape()
-    s.mesh(v, t, p / TILE, colours(p, h))
-    return s, LinearNDInterpolator(tri, h), (p, t)
+    k = shades(p)
+    s.mesh(v, t, p / TILE, np.stack([k, k, k, 0 * k + 1], 1))
+    return s, LinearNDInterpolator(tri, h)

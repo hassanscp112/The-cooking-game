@@ -13,7 +13,7 @@ def moss(p, side, lo=-.1, hi=1.7):
 
 
 def tree(seed, fine=2, wide=.52, high=11.5, roots=6, limbs=5, lean=.5, first=3.3, reach=(1.7, 3.6), reach_to=None):
-    """fine: 2 near, 1 in the middle, 0 far away. Returns (bark, twigs) with twigs = [(place, direction, size)] where leaves belong"""
+    """fine: 2 near, 1 in the middle, 0 far away. Returns (bark, twigs, creep): twigs = [(place, direction, size)] where leaves belong, creep = where roots leave"""
     s = Shape()
     g = np.random.default_rng(seed)
     ph = g.random(6) * 6.28
@@ -37,7 +37,7 @@ def tree(seed, fine=2, wide=.52, high=11.5, roots=6, limbs=5, lean=.5, first=3.3
         t = h / high
         r = wide * (1 - .74 * t ** 1.1) + wide * .32 * np.exp(-h / 1.0)
         ridge = sum(k * np.maximum(0, np.cos(an - a)) ** 7 for a, k in zip(ra, rs))
-        r = r * (1 + ridge * (.85 * np.exp(-h / .42) + .16 * np.exp(-h / 2.6)))
+        r = r * (1 + ridge * (.42 * np.exp(-h / .38) + .17 * np.exp(-h / 2.2)))
         r = r * (1 + .05 * np.sin(an * 5 + h * .5 + ph[2]) + .035 * np.sin(an * 9 - h * .8 + ph[3]))
         rad[i] = r
 
@@ -48,19 +48,7 @@ def tree(seed, fine=2, wide=.52, high=11.5, roots=6, limbs=5, lean=.5, first=3.3
         return np.stack([shade, moss(p, ph[4]), 0 * h, 1 + 0 * h], 1)
 
     tube(s, core(hs), rad, sides, TILE, bark, (.02, .03, .035)[fine], seed, around=2, start=(1, 0, 0))
-    if fine:
-        for a, k in zip(ra, rs):                                                     # each root goes on over the ground, in and out of it
-            out = np.array([np.cos(a), 0, np.sin(a)])
-            # the ring starts at +x and turns towards cross(up, x) = -z
-            out = np.array([np.cos(a), 0, -np.sin(a)])
-            side = np.array([-out[2], 0, out[0]])
-            n = 7 if fine == 2 else 4
-            L = (1.15 + 1.25 * k * g.random()) * wide / .52
-            u = np.linspace(0, 1, n)[:, None]
-            bend = g.normal() * .45
-            p = out * (wide * 1.02 + L * u) + side * (bend * u ** 1.6 + .10 * np.sin(u * 9 + a)) + np.array([0, 1, 0]) * ((.30 * k * wide / .52) * np.exp(-u * 3.6) - .015 + .075 * np.sin(u * 8 + a * 3) * (1 - u) - .13 * u ** 2)
-            r = wide * (.30 * k + .10) * (1 - .86 * u[:, 0]) ** .9 + .012
-            tube(s, p, r, 7 if fine == 2 else 5, TILE, lambda q, t, _: np.stack([.45 + .55 * step(-.02, .16, q[:, 1]), np.clip(.95 - .55 * t, 0, 1) * step(.0, .12, q[:, 1]), 0 * t, 1 + 0 * t], 1), .12, seed * 9 + int(a * 10), close=True)
+    creep = [(a, k, .95 + .75 * g.random(), g.normal() * .55) for a, k in zip(ra, rs)]      # how each root goes on, see roots()
     twigs = []
     if fine == 0:
         limbs = min(limbs, 3)
@@ -94,7 +82,29 @@ def tree(seed, fine=2, wide=.52, high=11.5, roots=6, limbs=5, lean=.5, first=3.3
         r = np.interp(h, hs, rad.mean(1))
         d = unit([np.cos(a), .38 + .22 * g.random(), np.sin(a)])
         limb(core(h) + d * r * .55, d, (reach[0] + (reach[1] - reach[0]) * g.random()) * (1.25 if reach_to is not None and k == 0 else 1), wide * (.40 - .035 * k), 0, seed * 31 + k)
-    return s, twigs
+    return s, twigs, creep
+
+
+def roots(s, at, turn, size, wide, creep, high, seed, seen):
+    """the roots of one tree that stands in the world: they crawl over this very ground, in and out of it, and their tips go under"""
+    g = np.random.default_rng(seed)
+    for a, k, far, bend in creep:
+        a2 = a + turn                                                                # the trunk's angles run from +x to -z, as its turn does
+        out, side = np.array([np.cos(a2), -np.sin(a2)]), np.array([np.sin(a2), np.cos(a2)])
+        n = 9
+        w = wide * size
+        L = far * (.75 + .5 * k) * (w / .52) ** .5 * 1.35
+        u = np.linspace(0, 1, n)[:, None]
+        q = np.asarray(at) + out * (w * .75 + L * u) + side * (bend * L * .6 * u ** 1.6 + .13 * L * np.sin(u * 7 + a) * u * (1.2 - u))
+        r = w * (.24 * k + .13) * (1 - .84 * u[:, 0]) ** .75
+        y = high(q) + r * (.30 - 1.35 * u[:, 0] ** 3) + (.62 * k * w * np.exp(-u * 5.5) + .05 * np.sin(u * 9 + a * 3) * u * (1 - u) * 4)[:, 0]
+        p = np.stack([q[:, 0], y, q[:, 1]], 1)
+        see = seen(p + [0, .12, 0])
+
+        def bark(v, t, _):
+            up = v[:, 1] - np.interp(t, u[:, 0], y - r)
+            return np.stack([.42 + .58 * step(.05, .22, up), np.clip(1.05 - .45 * t, 0, 1) * step(.10, .24, up), 0 * t, np.interp(t, u[:, 0], see)], 1)
+        tube(s, p, r[:, None], 7, TILE, bark, .13, int(g.integers(1e6)), close=True)
 
 
 KINDS = {'Near_0': (3, 2), 'Near_1': (11, 2), 'Near_2': (24, 2), 'Mid_0': (3, 1), 'Mid_1': (11, 1), 'Mid_2': (24, 1), 'Far_0': (3, 0), 'Far_1': (11, 0), 'Far_2': (24, 0)}

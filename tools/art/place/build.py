@@ -21,8 +21,9 @@ g = Glb()
 mat = {n: g.material(n) for n in ('Ground', 'Bark', 'Leaves', 'Stone', 'Ends')}
 
 # ------------------------------------------------------------ ground and its height map
-skin, high, _ = ground.ground()
+skin, high = ground.ground()
 skin.put(g, 'Ground', mat['Ground'])
+ground.ground_map(high).save(os.path.join(OUT, 'map.png'), optimize=True)
 CELL, LO, SIZE = .25, np.array([-20., -14.]), (161, 177)
 gx, gz = np.meshgrid(LO[0] + CELL * np.arange(SIZE[0]), LO[1] + CELL * np.arange(SIZE[1]))
 hm = high(np.stack([gx.ravel(), gz.ravel()], 1))
@@ -30,27 +31,36 @@ print('ground from %.2f to %.2f m' % (hm.min(), hm.max()))
 
 # ------------------------------------------------------------ trees
 used = sorted({t['kind'] for t in at.TREES})
-twigs = {}
+twigs, creep, wide = {}, {}, {}
 for k in used:
     if k == 'Oak':
         # the old one beside the road: its longest limb reaches over the fire
         to = np.arctan2(at.FIRE[2] - at.OAK[1], at.FIRE[0] - at.OAK[0])
-        s, tw = trees.tree(71, 2, .98, 13., 9, 6, 1.1, 3.6, (2.6, 5.2), reach_to=to)
+        s, tw, cr = trees.tree(71, 2, .98, 13., 8, 6, 1.1, 3.6, (2.6, 5.2), reach_to=to)
     else:
         seed, fine = trees.KINDS[k]
-        s, tw = trees.tree(seed, fine)
-    twigs[k] = tw
+        s, tw, cr = trees.tree(seed, fine)
+    twigs[k], creep[k], wide[k] = tw, cr, .98 if k == 'Oak' else .52
     s.put(g, 'Tree_' + k, mat['Bark'])
 for i, t in enumerate(at.TREES):
     x, z = t['at']
-    y = float(at.height([[x, z]])[0]) - .1 * t['size']
+    ring = np.array([[np.cos(a), np.sin(a)] for a in np.arange(12) * .5236]) * (1.45 if t['kind'] == 'Oak' else .85 * t['size'])
+    y = float(at.height(ring + [x, z]).min()) + .06
     t['y'] = y
     turn = 0. if t['kind'] == 'Oak' else t['turn']
     g.again('Tree_%s_AT_%d' % (t['kind'], i), 'Tree_' + t['kind'], mat4(x, y, z, turn, t['size']))
 
+under = Shape()
+for i, t in enumerate(at.TREES):
+    if not t['kind'].startswith('Far') and np.hypot(t['at'][0], t['at'][1] - 6) < 15:
+        k = t['kind']
+        trees.roots(under, t['at'], 0. if k == 'Oak' else t['turn'], t['size'], wide[k], creep[k], lambda q: high(q), 900 + i, at.seen)
+under.put(g, 'Roots', mat['Bark'])
+
 # ------------------------------------------------------------ camp
-bark, ends = Shape(), Shape()
-camp.fire_wood(bark, ends), camp.seats(bark, ends), camp.firewood(bark, ends)
+bark, ends, sat = Shape(), Shape(), Shape()
+camp.fire_wood(bark, ends), camp.seats(sat, ends), camp.firewood(bark, ends)
+sat.put(g, 'Seats', mat['Bark'])
 down, thick = camp.fallen(bark, ends)
 bark.put(g, 'Logs', mat['Bark']), ends.put(g, 'Log_Ends', mat['Ends'])
 camp.fire_stones().put(g, 'Fire_Stones', mat['Stone'])
@@ -85,7 +95,7 @@ info = dict(
     fire=r3(at.FIRE), ring=at.RING, seats=seats, path_in=[r3([x, 0, z]) for x, z in curve(at.L['path_in'], .8)],
     road=[r3([*p]) for p in at.road.point(np.arange(1, at.road.s[-1] - 1, .8))], road_half=at.HALF,
     track=[r3([*p]) for p in at.track.point(np.arange(.5, at.track.s[-1], .8))], track_half=at.TRACK_HALF,
-    clearing=[r3(p) for p in at.CLEARING[::2]], circles=circles, bars=bars, road_stone=[*at.L['road_stone'][:2], at.L['road_stone'][2]],
+    map=list(ground.MAP), clearing=[r3(p) for p in at.CLEARING[::2]], circles=circles, bars=bars, road_stone=[*at.L['road_stone'][:2], at.L['road_stone'][2]],
     ground=dict(cell=CELL, x=float(LO[0]), z=float(LO[1]), wide=SIZE[0], long=SIZE[1], mm=base64.b64encode((np.clip(hm, -30, 30) * 1000).round().astype('<i2').tobytes()).decode()))
 json.dump(info, open(os.path.join(OUT, 'camp.json'), 'w'), separators=(',', ':'))
 print('%d trees, %d solid rounds, %d seats, %.1f s' % (len(at.TREES), len(circles), len(seats), time.time() - t0))

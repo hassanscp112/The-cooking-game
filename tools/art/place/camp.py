@@ -33,13 +33,13 @@ def fire_wood(bark, ends):
     g = np.random.default_rng(8)
     char = lambda p, t, a: np.stack([np.full(len(p), .95), step(.44, .26, np.hypot(p[:, 0] - FIRE[0], p[:, 2] - FIRE[2])), 0 * t, 1 + 0 * t], 1)
     for k in range(7):                                                 # a star of split logs that are pushed in as they burn down
-        an = 2 * np.pi * (k + .3 * g.random()) / 7
+        an = 2 * np.pi * (k + .75 * g.random()) / 7
         d = np.array([np.cos(an), 0, np.sin(an)])
         n = np.array([-d[2], 0, d[0]])
         r = .042 + .018 * g.random()
-        L = .46 + .09 * g.random()
+        L = .36 + .19 * g.random()
         y = .03 + r
-        a, b = FIRE + d * L + n * g.normal() * .04 + [0, y, 0], FIRE + d * .05 + [0, y + .10 + .05 * g.random(), 0]
+        a, b = FIRE + d * L + n * g.normal() * .04 + [0, y, 0], FIRE + d * (.02 + .10 * g.random()) + n * g.normal() * .06 + [0, y + .04 + .13 * g.random(), 0]
         tube(bark, curve([a, (a + b) / 2 + [0, .012, 0], b], .14), np.linspace(r, r * .66, max(2, int(round(np.linalg.norm(b - a) / .14)) + 1))[:, None], 6, 1., char, .12, 200 + k, turn=g.random(), ends=ends)
 
 
@@ -142,9 +142,9 @@ def road_stone():
     paint = lambda p, t, k: np.stack([.45 + .55 * step(-.05, .2, p[:, 1]), 0 * t, np.clip(step(.52, .64, at.N2.fbm(p + 5, 2.2, 3) + .12 * (p[:, 1] < .25)), 0, 1), 1 + 0 * t], 1)
     tube(s, path, rad + front, m, 1., paint, 0, start=(1, 0, 0), close=True)
     # the hood: a thick rim of stone round a black hole, looking to +z
-    c = np.array([0, .80, .235])
+    c = np.array([0, .80, .29])
     k = np.linspace(0, 2 * np.pi, 11)
-    rim = np.stack([.150 * np.sin(k), .80 + .195 * np.cos(k) + .02 * (np.cos(k) > .9), .215 - .05 * np.cos(k) * .5 + 0 * k], 1)
+    rim = np.stack([.150 * np.sin(k), .80 + .195 * np.cos(k) + .02 * (np.cos(k) > .9), .275 - .03 * np.cos(k)], 1)
     tube(s, rim, [.052] * 11, 5, 1., paint, .12, 4)
     hole = Shape()
     for i in range(10):
