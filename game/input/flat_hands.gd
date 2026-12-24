@@ -73,6 +73,7 @@ var _soft_v := Vector2.ZERO
 var _high := 0.0                 # how high the dough is under the hand
 var _high_v := 0.0
 var _dough: Dough
+var _posing := false             # the job holds the thing ready, right where the work will be
 var _after := Vector3.INF        # what you were working on a moment ago
 var _place := Transform3D()
 var _place_for := Vector3.INF
@@ -105,9 +106,11 @@ func working() -> bool:
 
 
 func _go(to: int) -> void:
+	var on := _posing and state in [CARRY, WORK] and to in [CARRY, WORK]
 	state = to
 	_t = 0.0
-	_r.turn_to()
+	if not on:                                              # a job that already holds the thing ready goes straight on: no new way there
+		_r.turn_to()
 
 
 ## first your head, then the picture, then the hands: in any other order the things in your hands shake whenever you turn
@@ -143,6 +146,7 @@ func frame(dt: float) -> void:
 			_take(dt)
 		CARRY:
 			var wait: Variant = _job.hover(dt) if _job else null
+			_posing = wait != null
 			_carry(dt, wait if wait != null else _in_hand(dt), 0.36 + 0.05 * h.held.mass)
 			if down:
 				_use()
