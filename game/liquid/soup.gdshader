@@ -19,7 +19,7 @@ uniform vec4 spoon = vec4(9.0, 9.0, 0.0, 0.0);
 uniform vec4 eddies[8];
 uniform vec4 wells[5];                  // x, y, strength, size
 uniform vec4 rings[6];                  // x, y, age, strength
-uniform vec4 eyes[24];                  // x, y, size, 0: golden eyes of fat
+uniform vec4 eyes[16];                  // x, y, size, 0: golden eyes of fat
 uniform int eye_count = 0;
 uniform float alive = 0.0;              // small waves
 uniform float thick = 0.2;
@@ -73,14 +73,14 @@ void vertex() {
 void fragment() {
 	vec2 uv = p * 0.5 + 0.5;
 	vec4 c = vec4(plain, 0.5);
-	vec4 cx = textureLod(dye, uv + vec2(dot_size * 1.5, 0.0), 0.0);
-	vec4 cy = textureLod(dye, uv + vec2(0.0, dot_size * 1.5), 0.0);
+	vec4 cx = textureLod(dye, uv + vec2(dot_size * 2.5, 0.0), 0.0);
+	vec4 cy = textureLod(dye, uv + vec2(0.0, dot_size * 2.5), 0.0);
 	vec4 c0 = textureLod(dye, uv, 0.0);
 	c = mix(c, c0, moving_colour);
 	vec3 col = c.rgb * c.rgb * (0.6 + 0.4 * c.rgb);            // the picture holds screen colours
 	// the grain darkens and lightens a little: streaks that show which way it goes
 	float grain = (c.a - 0.5) * moving_colour;
-	col *= 1.0 + grain * 0.75;
+	col *= 1.0 + grain * 0.55;
 	float r = length(p);
 	// thin and clear: the vessel shines through at the rim and when it is nearly empty
 	float through = (1.0 - cloud) * max(smoothstep(0.62, 1.05, r) * 0.55, (1.0 - deep) * 0.8);
@@ -88,7 +88,7 @@ void fragment() {
 	col *= mix(0.80, 1.0, smoothstep(0.0, 0.95, r));
 	vec3 n = up;
 	vec2 g = vec2(cx.a - c0.a, cy.a - c0.a) + (vec2(dot(cx.rgb, vec3(0.333)), dot(cy.rgb, vec3(0.333))) - dot(c0.rgb, vec3(0.333))) * 1.4;
-	n.xz -= g * moving_colour * 1.3;
+	n.xz -= g * moving_colour * 0.60;
 	// fat: flat golden lenses, each with a dark line round it and a bright one inside
 	float gold = 0.0;
 	float line = 0.0;
@@ -96,13 +96,13 @@ void fragment() {
 		vec2 d = p - eyes[i].xy;
 		float s = eyes[i].z;
 		float l = length(d) / s;
-		float in_it = 1.0 - smoothstep(0.86, 1.0, l);
+		float in_it = 1.0 - smoothstep(0.70, 1.0, l);
 		gold = max(gold, in_it);
-		line = max(line, in_it * smoothstep(0.62, 0.9, l));
-		n.xz += d / s * in_it * 0.30;
+		line = max(line, in_it * smoothstep(0.45, 0.85, l));
+		n.xz += d / s * in_it * 0.18;
 	}
-	col = mix(col, col * vec3(1.65, 1.45, 1.0) + vec3(0.060, 0.032, 0.002), gold * 0.62);
-	col = mix(col, col * 0.62, line);
+	col = mix(col, col * vec3(1.65, 1.45, 1.0) + vec3(0.060, 0.032, 0.002), gold * 0.45);
+	col = mix(col, col * 0.78, line);
 	n = normalize(n);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - at);
 	float clear = 1.0 - smoothstep(0.12, 0.42, cloud);
@@ -126,8 +126,9 @@ void fragment() {
 	}
 	vec4 m = mirror(n, v, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	ALBEDO = clamp(col, 0.0, 1.0);
-	EMISSION = lamp * shine * ((m.x * mix(1.0, 0.55, thick) + m.y * 0.16) * (0.30 + 1.3 * m.z) + m.z * 0.10) + col * 0.05;
+	ALBEDO = clamp(col * mix(vec3(0.90, 0.86, 0.84), vec3(1.0), clear), 0.0, 1.0);   // room for the light on it: too bright, and red turns yellow, yellow green
+	float sheen = m.y * m.y;                                    // one broad soft light that lies over the whole top, and a little hard one in its middle
+	EMISSION = mix(vec3(1.0, 0.68, 0.44), lamp, clear) * shine * ((m.x * 0.26 + sheen * 0.16) * (0.30 + 1.3 * m.z) + m.z * 0.10) + col * 0.05;
 }
 
 void light() {
@@ -135,5 +136,5 @@ void light() {
 	// light goes into soup and comes out again: no hard dark side
 	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * clamp(d * 0.75 + 0.25, 0.0, 1.0) / PI;
 	vec3 h = normalize(LIGHT + VIEW);
-	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * smoothstep(0.90, 0.97, pow(max(dot(NORMAL, h), 0.0), 24.0)) * 0.5;
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * pow(max(dot(NORMAL, h), 0.0), 60.0) * vec3(0.13, 0.12, 0.15);
 }

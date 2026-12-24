@@ -16,6 +16,7 @@ var room := 0.0                  # millilitres up to the rim
 var more := 1.0
 var neck := 0.0                  # a jug: only what stands in its neck can be seen
 var _high: Array[PackedFloat32Array] = []
+var _upright := -1.0
 
 
 static func of(it: Item) -> Hollow:
@@ -108,6 +109,14 @@ func level(ml: float, tip: float) -> float:
 
 ## how much stays in it when it is tipped by this much
 func keeps(tip: float) -> float:
+	if tip < 0.02:                                           # most of them just stand there
+		if _upright < 0.0:
+			_upright = _keeps(0.0)
+		return _upright
+	return _keeps(tip)
+
+
+func _keeps(tip: float) -> float:
 	var l := lip(tip)
 	if level(room, tip) <= l + 0.0004:
 		return room

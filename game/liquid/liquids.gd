@@ -50,6 +50,11 @@ var _give := 0.0
 var _under := {}                 # vessel id -> how deep its lip is under the pool's water, metres
 var _runs_off := {}              # vessel id -> seconds in which water still runs off its outside
 var _ringed := 0.0
+var _owed := {}                  # vessel id -> seconds since its picture was worked out
+var _eye: Camera3D               # who looks, null: nobody knows, so everything is worked out all the time
+var _sees := Vector2.ONE         # how wide
+var _open := []                  # where something can fall into: [x, z, radius squared, item]
+var _open_at := -1
 var _rng := RandomNumberGenerator.new()
 
 
@@ -300,6 +305,7 @@ func _arrive(to: int, what: Dictionary, degrees: float) -> void:
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
 	_look_round()
+	_look_out()
 	_ringed += dt
 	for f in _falling:
 		f[0] -= dt
@@ -357,6 +363,8 @@ func top_of(v: Item) -> Surface:
 	return tops[v.id]
 
 
+## The sums (heat, what runs over) are done every frame. The picture is only worked out as often as somebody can see it:
+## every frame where one stirs or pours, half as often where it only simmers, less from afar, and not at all behind your back.
 func _vessel(v: Item, dt: float, hot: Array) -> void:
 	var b: Brew = brews[v.id]
 	var h := Hollow.of(v)
@@ -365,31 +373,68 @@ func _vessel(v: Item, dt: float, hot: Array) -> void:
 	if ml < 0.5 and not streams.has(v.id):
 		if tops.has(v.id):
 			tops[v.id].visible = false
+			bits.swim(v, b, dt, false)
 		return
 	var top := top_of(v)
 	var under_soup := _dipped.has(v.id)
 	top.visible = ml > 0.5 and not under_soup
 	_overflow(v, b, h, dt)
 	if not top.visible or b.amount() < 0.5:
+		bits.swim(v, b, dt, false)
 		return
-	top.place(v, h, b.amount(), dt)
+	var moved := not top.rests(v, b.amount())
+	if moved:
+		top.place(v, h, b.amount(), dt)
 	var f := top.flow
-	if f:
-		f.goal = b.colour()
-		f.thick = clampf(b.thick(), 0.0, 1.0)
-		var boil := smoothstep(84.0, 99.0, b.heat) * (1.0 if ml > 200.0 else 0.0)
-		_roll(f, boil, dt)
-		f.frame(dt)
-		top.alive = clampf(f.busy * 0.5 + boil * 0.8, 0.0, 1.0)
-		if boil > 0.01:
-			sounds.keep("simmer", v.id, top.global_position, 0.25 + 0.5 * boil, 0.92 + 0.12 * boil)
-			sounds.keep("roll", v.id, top.global_position, 0.55 * boil * boil, 0.95)
-		if boil > 0.01 or _bubbles.has(v.id) and _bubbles[v.id].multimesh.visible_instance_count > 0:
-			_bubbles_of(v).frame(top, f, boil, f.shown, f.thick, dt)
-	top.show_brew(b, dt)
+	var boil := smoothstep(84.0, 99.0, b.heat) * (1.0 if ml > 200.0 else 0.0) if f else 0.0
+	if boil > 0.01:
+		sounds.keep("simmer", v.id, top.global_position, 0.25 + 0.5 * boil, 0.92 + 0.12 * boil)
+		sounds.keep("roll", v.id, top.global_position, 0.55 * boil * boil, 0.95)
 	if b.heat > 45.0:
 		var strong := smoothstep(45.0, 100.0, b.heat)
 		hot.append([Vector3(top.global_position.x, top.high, top.global_position.z), top.wide, strong * (1.0 if f else 0.55)])
+	var wild := moved or f != null and f.wild > 0.10
+	var owed: float = float(_owed.get(v.id, v.id * 0.007)) + dt
+	if owed < _pause(top, wild) - 0.002:
+		_owed[v.id] = minf(owed, 5.0)
+		return
+	_owed[v.id] = 0.0
+	if f:
+		f.goal = b.colour()
+		f.thick = clampf(b.thick(), 0.0, 1.0)
+		_roll(f, boil, owed)
+		f.frame(owed)
+		top.alive = clampf(f.busy * 0.5 + boil * 0.8, 0.0, 1.0)
+	owed = minf(owed, 0.12)                                  # back in sight: it goes on from where it was
+	if f and (boil > 0.01 or _bubbles.has(v.id) and _bubbles[v.id].multimesh.visible_instance_count > 0):
+		_bubbles_of(v).frame(top, f, boil, f.shown, f.thick, owed)
+	top.show_brew(b, owed)
+	bits.swim(v, b, owed, wild)
+
+
+## how many seconds may lie between two pictures of this one
+func _pause(top: Surface, wild: bool) -> float:
+	if _eye == null:
+		return 0.0
+	var p := _eye.global_transform.affine_inverse() * top.global_position
+	var room := top.wide * 1.7 + 0.05
+	var far := -p.z
+	if far < -room or absf(p.x) > maxf(far, 0.0) * _sees.x + room or absf(p.y) > maxf(far, 0.0) * _sees.y + room:
+		return 0.5                                           # out of sight
+	if far < 1.8:
+		return 0.0 if wild else 0.033
+	return (0.033 if wild else 0.066) if far < 3.2 else 0.1
+
+
+func _look_out() -> void:
+	_eye = get_viewport().get_camera_3d() if is_inside_tree() and DisplayServer.get_name() != "headless" else null
+	if _eye == null:
+		return
+	var size := get_viewport().get_visible_rect().size
+	var half := tan(deg_to_rad(_eye.fov * 0.5))
+	_sees = Vector2(half * size.x / maxf(size.y, 1.0), half) * 1.2
+	if _eye is XRCamera3D:
+		_sees = Vector2(2.0, 2.0)
 
 
 func _bubbles_of(v: Item) -> Bubbles:
@@ -470,6 +515,8 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 		rate = _rate[v.id][0]
 		if _rate[v.id][1] <= 0.0:
 			_rate.erase(v.id)
+	if rate <= 0.0 and not _drip.has(v.id):
+		return
 	var edge := lip_of(v, sqrt(rate / most))
 	var lip: Vector3 = edge[0]
 	if rate < 9.0:
@@ -564,16 +611,25 @@ func _dribble(v: Item, b: Brew, lip: Vector3, rate: float, dt: float) -> void:
 
 ## what a falling drop meets: soup, a bowl, the board, the table, the ground
 func under(p: Vector3, but: Item) -> Dictionary:
-	for v in _vessels:
-		if v == but or v.kind == "ladle" or v.global_basis.y.y < 0.8:
-			continue
-		var h := Hollow.of(v)
-		var q := v.global_position
-		if Vector2(p.x - q.x, p.z - q.z).length() < h.brim.x + 0.004 and p.y > q.y - 0.02:
-			var b: Brew = brews[v.id]
-			if b.amount() > 3.0 and tops.has(v.id) and tops[v.id].visible:
+	var now := Engine.get_process_frames()
+	if now != _open_at:
+		_open_at = now
+		_open.clear()
+		for v in _vessels:
+			if v.kind != "ladle" and v.global_basis.y.y >= 0.8:
+				var r := Hollow.of(v).brim.x + 0.004
+				_open.append([v.global_position.x, v.global_position.z, r * r, v])
+	for o: Array in _open:
+		var x: float = p.x - o[0]
+		var z: float = p.z - o[1]
+		if x * x + z * z < o[2]:
+			var v: Item = o[3]
+			var y := v.global_position.y
+			if v == but or p.y < y - 0.02:
+				continue
+			if brews[v.id].amount() > 3.0 and tops.has(v.id) and tops[v.id].visible:
 				return {y = tops[v.id].high, item = v, surface = tops[v.id]}
-			return {y = q.y + h.bottom + 0.002, item = v}
+			return {y = y + Hollow.of(v).bottom + 0.002, item = v}
 	if absf(p.x) < Kitchen.TABLE.x and absf(p.z) < Kitchen.TABLE.y and p.y > Kitchen.TOP - 0.03:
 		return {y = Kitchen.TOP + embers.high(p)}
 	var pool := water_at(p)
@@ -647,6 +703,8 @@ func _drop_in(p: Vector3, u: Dictionary) -> void:
 
 func _dip(l: Item, dt: float) -> void:
 	var p := l.global_position
+	if l.holders.is_empty() and not _dipped.has(l.id) and _spoon.has(l.id) and _spoon[l.id][2] == null and p.distance_squared_to(_spoon[l.id][0]) < 1e-8:
+		return                                                # it hangs or lies somewhere
 	var v: Item = null
 	var top: Surface = null
 	for o in _vessels:
@@ -914,7 +972,7 @@ func _new_piece(n: Node) -> void:
 	if not _given.has(n.id) and story and story[-1][3] == n.id and _given.has(story[-1][0]):
 		_given[n.id] = _given[story[-1][0]]
 	if _given.has(n.id):
-		_show_done(n.id)
+		n.call("set_cooked", _given[n.id])                    # the kitchen doesn't know its number yet
 
 
 @rpc("authority", "reliable", "call_remote", 5)

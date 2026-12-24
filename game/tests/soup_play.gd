@@ -4,6 +4,7 @@ extends "res://tests/play.gd"
 ##   godot --write-movie DIR/film.avi --fixed-fps 30 res://tests/soup_play.tscn -- DIR "start; stir 4 3; ..."
 ## stir TURNS SECONDS (while a job runs), brews (what is in everything), heat KIND DEGREES, put KIND#N X Z (set a thing down there),
 ## drop KIND#N PIECES (cut it and throw it in),
+## mix KIND#N LIQUID ML (it is in there at once, as a cloud), swirl KIND#N SECONDS (stirs without a hand),
 ## tilt KIND#N DEGREES SECONDS (hold it in the air and tip it)
 
 
@@ -42,6 +43,21 @@ func _do(c: String) -> void:
 			print("SOUP ", out)
 		"heat":
 			l.brews[thing(w[1]).id].heat = float(w[2])
+		"mix":
+			var v := thing(w[1])
+			var one := Brew.new({w[2]: float(w[3])}, 20.0)
+			l.brews[v.id].add(one.parts, 60.0)
+			for i in 6:
+				l.flows[v.id].drop(Vector2.from_angle(i * 1.1) * 0.35, 0.22, one.colour(), 0.85)
+		"swirl":
+			var v := thing(w[1])
+			var t := 0.0
+			while t < float(w[2]):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+				var p := Vector2.from_angle(-t * 5.0) * 0.5
+				l.flows[v.id].push(p, Vector2(p.y, -p.x) * 5.0, get_process_delta_time())
+			l.flows[v.id].leave()
 		"put":
 			var it := thing(w[1])
 			it.global_position = Vector3(float(w[2]), Kitchen.TOP + 0.004 + (float(w[4]) if w.size() > 4 else 0.0), float(w[3]))
@@ -61,6 +77,10 @@ func _do(c: String) -> void:
 						cuts._hear_cut.rpc(f.id, f.cuts, axis, d, pc.id, true)
 			var pot := thing("pot")
 			for i in heap.size():
+				for t in 12:                                     # up first, then across: on the friends' tables it must not go through the pot's wall
+					heap[i].global_position = Vector3(heap[i].global_position.x, Kitchen.TOP + 0.5, heap[i].global_position.z)
+					heap[i].linear_velocity = Vector3.ZERO
+					await get_tree().physics_frame
 				heap[i].global_position = pot.global_position + Vector3(0.05 * cos(i * 2.4), 0.34, 0.05 * sin(i * 2.4))
 				heap[i].linear_velocity = Vector3.ZERO
 				await get_tree().create_timer(0.22).timeout
