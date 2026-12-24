@@ -7,7 +7,7 @@ const KINDS := {
 	"wanderer": {file = "wanderer", face = SLIM, face_wide = 0.168, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.10},
 	# no hood, they bring their own place for the face: tools/travelers/faceless/
 	"knight": {file = "knight", faces = "faces_knight", pace = 0.62, tired = 0.6, belly = 0.03, arms = 0.16, back = 0.18, skirt = 0.20, thigh = 0.125, lap = 0.125, bottom = 0.105},
-	"squire": {file = "squire", pace = 1.0, belly = 0.05, arms = 0.17, back = 0.18, skirt = 0.20, thigh = 0.11, lap = 0.11, bottom = 0.10, visor = 0.0},
+	"squire": {file = "squire", pace = 1.0, belly = 0.05, arms = 0.17, back = 0.18, skirt = 0.20, thigh = 0.11, lap = 0.11, bottom = 0.10, visor = 0.0, visor_falls = -1.3},
 	"soldier": {file = "soldier", tired = 0.9, arms = 0.13, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.10},
 	"beekeeper": {file = "beekeeper", arms = 0.16, back = 0.18, skirt = 0.21, thigh = 0.125, lap = 0.125, bottom = 0.105},
 	"hatter": {file = "hatter", tired = 0.5, belly = 0.05, arms = 0.17, back = 0.19, skirt = 0.23, thigh = 0.13, lap = 0.13, bottom = 0.105},
@@ -29,6 +29,7 @@ const USUAL := {
 	thigh = 0.150,                 # and of the thighs
 	helm = 0.10,                   # a helmet is lifted so high for drinking, a hand's width,
 	visor = 0.9,                   # and a visor opened so far, radians
+	visor_falls = 0.0,             # a loose visor is always open, but now and then it falls shut: to here
 }
 
 static var _mats := {}

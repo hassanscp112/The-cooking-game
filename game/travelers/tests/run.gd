@@ -133,7 +133,7 @@ func _extras() -> void:
 		return sk
 	var t := guest()
 	var sk: Skeleton3D = t.puppet.bones
-	check("its own face", t.face.mesh.get_aabb().size.y < 0.11 and t.face.position == Vector3.ZERO)
+	check("its own face, at the helmet", t.face.mesh.get_aabb().size.y < 0.11 and t.face.position.distance_to(Vector3(0, -0.05, 0)) < 0.001 and t.face.get_parent().bone_name == "helm")
 	var b := bowl()
 	fill(b)
 	put(b, Vector3(0.3, 1.003, 0.47))

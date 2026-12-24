@@ -37,6 +37,9 @@ var _pitch_of_it := 1.0                    # small ones sound lighter
 var _hush := 0.0
 var _bare := false                         # helmet and visor out of the way
 var _off := 0.0
+var _fallen := false                       # a loose visor
+var _visor := 0.0
+var _visor_speed := 0.0
 var _moved: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 
 
@@ -57,11 +60,12 @@ func dress(figure: Skeleton3D, kind_: String) -> void:
 	puppet.clothes.fit(Figure.of(kind, "back"), Figure.of(kind, "skirt"), Figure.of(kind, "thigh"))
 	var h := BoneAttachment3D.new()
 	figure.add_child(h)
-	h.bone_name = "head"
+	h.bone_name = "helm" if figure.has_meta("face") and puppet.at.has("helm") else "head"      # behind a slit it goes up with the helmet
 	h.add_child(face)
 	face.draw(Figure.of(kind, "faces"))
 	if figure.has_meta("face"):
 		face.mesh = figure.get_meta("face")
+		face.position = puppet.rest[puppet.at.head] - puppet.rest[puppet.at[h.bone_name]]
 		var box := face.mesh.get_aabb()
 		_lips = box.get_center() - Vector3(0, 0.49 * box.size.y, 0)
 	else:
@@ -112,7 +116,45 @@ func _armour(dt: float) -> void:
 		_hear("iron", puppet.joint("head"), 0.45)
 	var e := smoothstep(0.0, 1.0, _off)
 	puppet.helm = Transform3D(Basis(Vector3.RIGHT, 0.22 * e), Vector3(0, float(Figure.of(kind, "helm")) * e, 0))
-	puppet.visor = float(Figure.of(kind, "visor")) * e
+	var shut: float = Figure.of(kind, "visor_falls")
+	if shut == 0.0:
+		puppet.visor = float(Figure.of(kind, "visor")) * e
+		return
+	if _fallen:                                                      # it drops, bounces once and lies
+		_visor_speed += 22.0 * dt
+		_visor += _visor_speed * dt
+		if _visor >= 1.0:
+			_visor = 1.0
+			if _visor_speed > 1.0:
+				_hear("iron", puppet.joint("head"), clampf(_visor_speed * 0.16, 0.2, 1.0))
+			_visor_speed *= -0.28
+	else:
+		_visor_speed = 0.0
+		_visor = move_toward(_visor, 0.0, dt * 3.2)
+	puppet.visor = lerpf(float(Figure.of(kind, "visor")), shut, smoothstep(0.0, 1.0, _visor) if not _fallen else _visor)
+
+
+## the visor falls shut over its nose, and it has to be pushed up again
+func _visor_falls(run: int) -> void:
+	_fallen = true
+	if not await rest(0.25, run): return
+	tilt = Vector3(-0.06, 0, 0)
+	if not await rest(0.75, run): return                             # darkness. It thinks about that
+	hands[0].go(_at_visor, 0.55, Vector3(0.05, 0, -0.08))
+	close = Vector2(0.15, close.y)
+	if not await rest(0.6, run): return
+	_fallen = false
+	_hear("iron", puppet.joint("head"), 0.25)
+	tilt = Vector3(0.12, 0, 0)
+	if not await rest(0.4, run): return
+	tilt = Vector3.ZERO
+	hands[0].go((on_knee if sitting > 0.6 else hang).bind(0), 0.7)
+
+
+## under the edge of the visor, and up with it
+func _at_visor() -> Transform3D:
+	var p := puppet.joint("head") + puppet.neck * Vector3(0.11, lerpf(0.21, 0.07, _visor), lerpf(-0.13, -0.20, sin(PI * _visor)))
+	return grip(0, p + Vector3(0.03, -0.07, 0.02), puppet.neck * Vector3(-0.25, 1, -0.25), puppet.neck * Vector3(-0.5, 0.1, 1))
 
 
 ## cloth sounds when it moves, as loud as it moves
@@ -168,6 +210,7 @@ func _show(what: String) -> void:
 func new_run() -> int:
 	_run += 1
 	_mouth = "head"
+	_fallen = false
 	_bare = false
 	return _run
 
@@ -337,6 +380,8 @@ func _take_seat(run: int) -> void:
 	state = "waiting"
 	seated.emit()
 	if not _holding:
+		if float(Figure.of(kind, "visor_falls")) != 0.0:
+			await _visor_falls(run)
 		_pass_time(run)
 
 
@@ -383,6 +428,9 @@ func _pass_time(run: int) -> void:
 				see(null)
 				tilt = Vector3(-0.42, 0.1, 0.10)
 				if not await rest(2.2, run): return
+				if float(Figure.of(kind, "visor_falls")) != 0.0:
+					await _visor_falls(run)
+					continue
 				tilt = Vector3(0.10, 0, 0)
 				if not await rest(0.5, run): return
 				tilt = Vector3.ZERO
