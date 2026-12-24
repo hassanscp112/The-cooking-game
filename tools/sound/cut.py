@@ -33,12 +33,16 @@ HITS = {
     'crust': ('bread/495813', 3, .45, -25, {}),
     'plop': ('water_plop/829677', 1, .70, -23, {}),
     'drip': ('splash_drip/536188', 3, .30, -28, dict(gap=.05)),
+    'knife_crisp': ('knife_chop/125521', 4, .28, -25, dict(gap=.04)),
+    'knife_crack': ('vegetable_snap/574752', 4, .16, -25, dict(gap=.03)),
+    'knife_soft': ('knife_cut-soft/163275', 4, .32, -28, dict(gap=.04, long=True)),
     'creak': ('wood_creak/502507', 3, .90, -30, dict(gap=.05, long=True)),
 }
 # name: (recording, how many pieces, length s, loudness, extra)     steady stuff: the evenest stretches, soft at both ends
 PIECES = {
     'stir': ('pot_scrape/341280', 4, .55, -27, {}),
     'stir_thick': ('pot_stir-thick/485484', 4, .60, -27, {}),
+    'knife_saw': ('knife_cut-meat/593682', 5, .30, -28, {}),
     'slide': ('wood_slide/368654', 2, .45, -29, {}),
 }
 # name: (recording, length s, loudness, extra)                      goes round without a seam

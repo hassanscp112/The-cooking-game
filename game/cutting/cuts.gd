@@ -25,8 +25,15 @@ class Slit:
 	var paints: Array[ShaderMaterial] = []
 	var deep := 0.0                       # 0 on the skin .. 1 through
 	var ground := -1.0                    # what the food lies on: an edge that touches it is through
+	var heard := 0.0                      # how deep it was when something was last heard
+	var drawn := 0.0                      # how far the blade was drawn through since then
+	var heel := Vector3.INF
+	var place := Vector3.ZERO             # the middle of the edge, in the world
+	var quiet := 0.0
 
 var kitchen: Kitchen
+var last := 0                             # when a cut of mine went through, milliseconds
+var made := 0                             # and how many
 var slits := {}                           # number of the food -> Slit, only for my own knives
 var _edges := {}                          # the edge of every kind of knife
 var _was := {}                            # where a knife was a frame ago
@@ -85,26 +92,45 @@ func _touch(knife: Item) -> void:
 		_deeper(slits[id], heel, tip)
 	# is the edge going into something new? Only downwards, edge first
 	var go := now * (e[0] as Vector3).lerp(e[1], 0.5) - was * (e[0] as Vector3).lerp(e[1], 0.5)
-	if go.y > -0.00005:
-		if go.y > 0.0005:
-			_skid.clear()
+	if go.y > 0.0005 and kitchen.flat == null:
+		_skid.clear()
+	if go.y > -0.00005 or (kitchen.flat and Engine.get_process_frames() - _meant > 1):
 		return
-	var space := knife.get_world_3d().direct_space_state
 	var steps := clampi(ceili(go.length() / 0.006), 1, 12)
 	for s in range(1, steps + 1):
 		var t := was.interpolate_with(now, float(s) / steps)
-		var a: Vector3 = t * (e[0] as Vector3)
-		var b: Vector3 = t * (e[1] as Vector3)
-		var but: Array[RID] = []
-		for round in 8:
-			var q := PhysicsRayQueryParameters3D.create(a, b, Item.LAYER, but)
-			q.hit_from_inside = true
-			var hit := space.intersect_ray(q)
-			if hit.is_empty():
-				break
-			but.append(hit.rid)
-			if hit.collider is Food and not slits.has(hit.collider.id) and not _skid.has(hit.collider.id):
-				_bite(hit.collider, now, heel, tip)
+		for food in _under(t * (e[0] as Vector3), t * (e[1] as Vector3)):
+			if not slits.has(food.id) and not _skid.has(food.id):
+				_bite(food, now, heel, tip)
+
+
+## With mouse or finger the knife also moves by itself, to where you aim. That never cuts: only what you press does
+func mean_it() -> void:
+	_meant = Engine.get_process_frames()
+
+
+## a new stroke: what the last one went through can be cut again
+func new_stroke() -> void:
+	_skid.clear()
+
+
+var _meant := -9
+
+
+## the foods the edge touches
+func _under(heel: Vector3, tip: Vector3) -> Array[Food]:
+	var out: Array[Food] = []
+	var but: Array[RID] = []
+	for round in 8:
+		var q := PhysicsRayQueryParameters3D.create(heel, tip, Item.LAYER, but)
+		q.hit_from_inside = true
+		var hit := kitchen.get_world_3d().direct_space_state.intersect_ray(q)
+		if hit.is_empty():
+			break
+		but.append(hit.rid)
+		if hit.collider is Food:
+			out.append(hit.collider)
+	return out
 
 
 ## the edge goes into a food: work out both halves now, show them as one piece that opens behind the blade
@@ -185,8 +211,43 @@ func _deeper(s: Slit, heel: Vector3, tip: Vector3) -> void:
 	s.deep = clampf((hi - at) / maxf(hi - lo, 0.0001), 0.0, 1.0)
 	for p in s.paints:
 		p.set_shader_parameter("edge", Vector4(up.x, up.y, up.z, at))
+	_hear(s, heel, tip)
 	if at < lo + minf(TOUCH, (hi - lo) * 0.5) or (heel.y + tip.y) * 0.5 < s.ground + 0.0016:
 		_finish(s)
+
+
+## Each food has its own sound under the knife: onions crunch coat by coat, a carrot cracks, meat only when you draw the blade
+func _hear(s: Slit, heel: Vector3, tip: Vector3) -> void:
+	var at := (heel + tip) * 0.5
+	var along := absf((heel - s.heel).dot((tip - heel).normalized())) if s.heel != Vector3.INF else 0.0
+	s.heel = heel
+	s.place = at
+	s.quiet -= get_process_delta_time()
+	match String(s.food.traits.sound):
+		"onion":
+			if int(s.deep * 3.0) > int(s.heard * 3.0) or s.heard == 0.0:
+				Sfx.play("knife_crisp", at, 0.45, 0.95 + s.deep * 0.2)
+		"carrot":
+			if s.heard == 0.0:
+				Sfx.play("cut", at, 0.35)
+			if s.deep >= float(s.food.traits.snap) and s.heard < float(s.food.traits.snap):
+				Sfx.play("knife_crack", at, 0.55)
+				Sfx.buzz(9)
+		"soft":
+			if s.heard == 0.0:
+				Sfx.play("knife_soft", at, 0.6)
+		"meat":
+			s.drawn += along + maxf(0.0, s.deep - s.heard) * 0.05
+			if s.drawn > 0.012 and s.quiet <= 0.0:
+				Sfx.play("knife_saw", at, clampf(0.35 + s.drawn * 6.0, 0.35, 0.8))
+				Sfx.buzz(6)
+				s.drawn = 0.0
+				s.quiet = 0.20
+	s.heard = maxf(s.deep, 0.001)
+
+
+func _knock(food: Food, at: Vector3) -> void:
+	Sfx.play("chop", at, {carrot = 0.55, onion = 0.5}.get(food.traits.sound, 0.3))
 
 
 func _shut(id: int) -> void:
@@ -227,8 +288,21 @@ func _finish(s: Slit) -> void:
 	var piece := _split(food, s.dir, s.d, id, over, kitchen.me(), s.parts, s.skins[0].mesh, s.skins[1].mesh)
 	if kitchen.linked() and kitchen.multiplayer.get_peers():
 		_hear_cut.rpc(food.id, food.cuts, s.dir, s.d, id, over)
+	_skid[food.id] = true                                   # halves that roll against the blade are not cut a second time
+	_skid[piece.id] = true
 	_fall(food, piece, s.dir if not over else -s.dir)
+	_knock(food, s.place)
+	last = Time.get_ticks_msec()
+	made += 1
+	_spray(food, s.place)
 	through.emit(food, piece)
+
+
+## a little juice from what is juicy
+func _spray(food: Food, at: Vector3) -> void:
+	var soup := kitchen.get_node_or_null("Liquids")
+	if soup and float(food.traits.spray) > 0.0:
+		soup.drops.splash(at, food.traits.wet, float(food.traits.spray), 0.012)
 
 
 ## The slice tips over, away from the blade, and shows its inside. What was cut before makes room for it
@@ -300,6 +374,8 @@ func _hear_cut(id: int, count: int, dir: Vector3, d: float, new_id: int, over: b
 		_shut(id)
 	if _split(food, dir, d, new_id, over, who) == null:
 		_differ()
+		return
+	_knock(food, food.global_position)
 
 
 ## two tables that don't match: the host's counts

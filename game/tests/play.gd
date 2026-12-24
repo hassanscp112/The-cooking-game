@@ -219,6 +219,10 @@ func _do(c: String) -> void:
 				if it is Food and it.root == thing(w[1]).root:
 					var ax: Vector3 = it.global_basis * (Vector3.UP if it.traits.axis == 1 else Vector3.BACK)
 					print("PIECE %d at %s size %.1f x %.1f x %.1f mm tipped %.0f" % [it.id, it.global_position.snappedf(0.001), it._half.x * 2000, it._half.y * 2000, it._half.z * 2000, rad_to_deg(asin(clampf(absf(ax.y), 0, 1)))])
+		"foods":                                            # one line per piece of food, to compare tables
+			for it in main.kitchen.items:
+				if it is Food:
+					print("FOOD %d %s cuts %d corners %d mm3 %d at %.3f %.3f %.3f" % [it.id, it.kind, it.cuts, it.lump.p.size(), roundi(it.volume() * 1e9), it.global_position.x, it.global_position.y, it.global_position.z])
 		"film":                                             # from here on every frame is drawn: for --write-movie
 			RenderingServer.render_loop_enabled = true
 		"cutting":                                          # where the knife is in its work
