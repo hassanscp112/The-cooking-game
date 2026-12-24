@@ -224,7 +224,10 @@ func frame(dt: float) -> void:
 			if _ending and (walked or not _job.busy()):
 				if not walked:
 					_was = false                                 # pressed again in the meantime: that counts now
+				var want := _job.grabs() if h.held == null and not walked else null
 				_go(CARRY if h.held else FREE)
+				if want:
+					_start_take(want)
 	_match_grip()
 	_left_hand(dt)
 	_light(over if hover and not working() and state != TAKING and over != h.held else null)

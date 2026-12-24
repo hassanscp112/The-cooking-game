@@ -63,3 +63,8 @@ func end(_moved: float, _seconds: float) -> void:
 ## Asked after end(): true while it still finishes something by itself, for a second at most. Until then the hand stays at it
 func busy() -> bool:
 	return false
+
+
+## Asked when it is over: a click that meant "take this" gives it back here, and the empty hand takes it
+func grabs() -> Item:
+	return null
