@@ -1,0 +1,332 @@
+class_name Horse
+extends Node3D
+## A horse in a knitted hood. It is told where to go, what is worth a look and how it feels; how it stands, steps, breathes and swishes
+## is its own business. Hooves never slide: each one stays where it came down until it is lifted again.
+
+signal stepped(foot: int, hard: float)
+signal arrived
+
+const FACES := ["calm", "happy", "begging", "asleep", "sniffing", "yuck"]          # tools/horse/faces.py
+const BEAT := {calm = 2.6, happy = 0.26, begging = 0.5, asleep = 1.3, sniffing = 0.18, yuck = 0.3}
+const FACE := Vector2(0.22, 0.46)
+const FACE_IN := Vector3(0, -0.241, -0.246)       # the middle of the face, from the head's joint
+const LOOKS_UP := 0.575                           # the face of a horse at rest looks up by so much, radians
+const ORDER: Array[float] = [0.25, 0.75, 0.0, 0.5]       # when each hoof is lifted in a stride: left hind, left fore, right hind, right fore
+const DOWN := 0.62                                # so much of a stride a hoof stands
+const LOOKS := {"brown": "res://assets/horse/horse.png"}
+
+var bones: HorseBones
+var face := Face.new()
+var pace := 1.25                                  # metres a second
+var ground := func(_p: Vector3) -> float: return 0.0
+var watch := Callable()                           # gives the place it looks at, or null
+var low := 0.0                                    # how low it carries its head: 0 as usual, 1 at the height of a table, 2 at its hooves
+var quiet := 0.0                                  # 1: asleep
+var speed := 0.0
+var yaw := 0.0
+var _path: Array[Vector3] = []
+var _end := INF                                   # and which way it stands at the end of it
+var _turning := 0.0
+var _beat := 0.0                                  # where in its stride it is
+var _feet: Array[Dictionary] = []
+var _t := 0.0
+var _luck := RandomNumberGenerator.new()
+var _drop := Soft.new(0.0, 2.6, 1.0)
+var _sway := Soft.new(Vector3.ZERO, 0.5, 1.0)     # lean of the trunk while it rests a leg
+var _rested := 0.0                                # until it changes the leg
+var _rest_leg := 2
+var _slack: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _aim := Soft.new(Vector2.ZERO, 0.85, 0.85)    # where the face looks: up, left
+var _low := Soft.new(0.0, 0.55, 1.0)
+var _hang := Soft.new(Vector2.ZERO, 1.9, 0.28)    # the ear that hangs
+var _flick: Array[float] = [0.0, 0.0]
+var _next_flick := 2.0
+var _swish := 0.0
+var _swish_side := 1.0
+var _next_swish := 3.0
+var _shake := 0.0                                 # shakes its head: seconds left
+var _was_aim := Vector2.ZERO
+var _tail_lag := Soft.new(0.0, 0.9, 0.35)
+
+
+func _init(number := 1) -> void:
+	_luck.seed = number * 104729
+
+
+## `packed` comes without a cart: no collar, but bags
+func dress(look := "brown", hide: Array = []) -> void:
+	var whole: Node = (load("res://assets/horse/horse.glb") as PackedScene).instantiate()
+	var sk: Skeleton3D = whole if whole is Skeleton3D else whole.find_children("*", "Skeleton3D", true, false)[0]
+	if sk.get_parent():
+		sk.get_parent().remove_child(sk)
+		whole.free()
+	sk.owner = null
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://travelers/traveler.gdshader")
+	m.set_shader_parameter("paint", load(LOOKS[look]))
+	for n: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
+		n.owner = null
+		n.material_override = m
+		n.extra_cull_margin = 0.8
+		n.visible = String(n.name) not in hide
+	add_child(sk)
+	bones = HorseBones.new(sk)
+	var h := BoneAttachment3D.new()
+	sk.add_child(h)
+	h.bone_name = "head"
+	h.add_child(face)
+	face.names = FACES
+	face.beat = BEAT
+	face.draw("res://assets/horse/faces.png")
+	(face.mesh as QuadMesh).size = FACE
+	face.transform = Transform3D(Basis(Vector3.RIGHT, LOOKS_UP) * Basis(Vector3.UP, PI), FACE_IN)
+	face.lights.connect(func(c: Color, much: float) -> void: Figure.shine(sk, c, much))
+	face.say("calm")
+	for n in 4:
+		_feet.append({at = Vector3.ZERO, turn = 0.0, up = false, t = 0.0, secs = 0.4, from = Vector3.ZERO, from_turn = 0.0, from_roll = 0.0, roll = 0.0, high = 0.0, was = 0.0})
+	stand_at(position, yaw)
+
+
+func stand_at(p: Vector3, facing: float) -> void:
+	yaw = facing
+	position = Vector3(p.x, ground.call(p), p.z)
+	speed = 0.0
+	_path.clear()
+	for n in 4:
+		var f := _feet[n]
+		f.at = _home(n, position, yaw)
+		f.turn = yaw
+		f.up = false
+		f.roll = 0.0
+		f.high = 0.0
+	_apply()
+
+
+func walk(points: Array, facing := INF) -> void:
+	_path.assign(points)
+	_end = facing
+
+
+func walking() -> bool:
+	return not _path.is_empty() or absf(_turning) > 0.05
+
+
+static func dir(a: float) -> Vector3:
+	return Vector3(-sin(a), 0, -cos(a))
+
+
+static func yaw_to(d: Vector3) -> float:
+	return atan2(-d.x, -d.z)
+
+
+func _home(n: int, p: Vector3, a: float) -> Vector3:
+	var w := p + Basis(Vector3.UP, a) * bones.home[n]
+	w.y = ground.call(w)
+	return w
+
+
+func shake() -> void:
+	_shake = 0.9
+
+
+func swish() -> void:
+	_swish = 1.0
+	_swish_side = -_swish_side
+
+
+# ------------------------------------------------------------ every frame
+
+func _process(dt: float) -> void:
+	if visible and bones:
+		frame(minf(dt, 0.1))
+
+
+func frame(dt: float) -> void:
+	_t += dt
+	_travel(dt)
+	_step(dt)
+	_idle(dt)
+	_trunk(dt)
+	_look(dt)
+	_apply()
+
+
+func _travel(dt: float) -> void:
+	var want := 0.0
+	var turn_to := 0.0
+	if _path:
+		var d := _path[0] - position
+		d.y = 0.0
+		var left := d.length()
+		for i in _path.size() - 1:
+			left += _path[i].distance_to(_path[i + 1])
+		if d.length() < (0.35 if _path.size() > 1 else 0.03) or (_path.size() == 1 and d.dot(dir(yaw)) < 0.0 and d.length() < 0.3):
+			_path.pop_front()
+			if _path.is_empty() and _end == INF:
+				arrived.emit()
+		else:
+			turn_to = wrapf(yaw_to(d) - yaw, -PI, PI)
+			want = minf(pace, sqrt(2.0 * 0.7 * left) + 0.05) * clampf(1.3 - absf(turn_to), 0.12, 1.0)
+	elif _end != INF:
+		turn_to = wrapf(_end - yaw, -PI, PI)
+		if absf(turn_to) < 0.02:
+			yaw = _end
+			_end = INF
+			turn_to = 0.0
+			arrived.emit()
+	speed = move_toward(speed, want, dt * (1.6 if want > speed else 2.4))
+	var most := 0.75
+	_turning = move_toward(_turning, clampf(turn_to * 2.2, -most, most), dt * 3.0)
+	yaw = wrapf(yaw + _turning * dt, -PI, PI)
+	position += dir(yaw) * speed * dt
+
+
+func _step(dt: float) -> void:
+	var v := maxf(speed, absf(_turning) * 0.55)
+	var secs := (0.52 + 0.50 * v) / maxf(v, 0.18)             # one whole stride
+	var moving := v > 0.06
+	if moving:
+		_beat = fposmod(_beat + dt / secs, 1.0)
+	for n in 4:
+		var f := _feet[n]
+		var p := fposmod(_beat - ORDER[n] + 1.0, 1.0)         # 0: it is lifted now
+		var air := 1.0 - DOWN
+		if not f.up:
+			var lift_now := moving and p < air * 0.6
+			if not moving and not _feet.any(func(o: Dictionary) -> bool: return o.up):
+				var off: Vector3 = _home(n, position, yaw) - f.at
+				lift_now = Vector2(off.x, off.z).length() > 0.045 and _slack[n] < 0.05 or absf(wrapf(f.turn - yaw, -PI, PI)) > 0.15
+			if lift_now:
+				f.up = true
+				f.t = 0.0
+				f.from = f.at
+				f.from_turn = f.turn
+				f.from_roll = f.roll
+				f.secs = secs * air if moving else 0.42
+		if f.up:
+			if moving:
+				f.secs = lerpf(f.secs, secs * air, 0.1)
+			f.t = minf(1.0, f.t + dt / f.secs)
+			var ahead: float = (1.0 - f.t) * f.secs + (DOWN * secs * 0.5 if moving else 0.0)      # it comes down so that the body is right over it in the middle of its standing
+			var a := yaw + _turning * ahead
+			var to := _home(n, position + dir(yaw + _turning * ahead * 0.5) * speed * ahead, a)
+			var e: float = smoothstep(0.0, 1.0, f.t)
+			var hop := sin(PI * pow(f.t, 0.85))
+			var much := clampf(0.35 + v * 0.65, 0.35, 1.0)
+			f.at = f.from.lerp(to, e)
+			f.turn = lerp_angle(f.from_turn, a, e)
+			f.high = hop * (0.125 if n < 2 else 0.095) * much
+			f.roll = lerpf(f.from_roll, 0.0, e) - 0.95 * much * sin(PI * pow(f.t, 0.62)) * (1.0 if f.t < 0.9 else (1.0 - f.t) * 10.0)
+			if f.t >= 1.0:
+				f.up = false
+				f.at = to
+				f.high = 0.0
+				f.roll = 0.0
+				stepped.emit(n, clampf(0.4 + speed * 0.5, 0.3, 1.0))
+		elif moving:                                         # the heel comes up before the whole hoof does
+			var late := smoothstep(0.80, 1.0, p)
+			f.roll = -0.38 * late * minf(1.0, speed)
+		else:
+			f.roll = move_toward(f.roll, -0.62 * _slack[n], dt * 1.4)
+
+
+func _idle(dt: float) -> void:
+	var still := not walking() and speed < 0.05
+	_rested -= dt
+	if not still:
+		_rested = maxf(_rested, 1.5)
+	elif _rested < 0.0:                                      # changes the hind leg it rests; now and then it stands on all four
+		_rested = _luck.randf_range(9.0, 20.0)
+		_rest_leg = [3, 2, 0][1 if _rest_leg == 3 else 0] if _luck.randf() < 0.85 else 0
+	for n in 4:
+		_slack[n] = move_toward(_slack[n], 1.0 if still and n == _rest_leg and n > 1 and _rested < 60.0 and not _feet[n].up else 0.0, dt * 0.9)
+	_next_flick -= dt
+	if _next_flick < 0.0:
+		_next_flick = _luck.randf_range(1.2, 5.0) * (1.0 + 2.0 * quiet)
+		_flick[0 if _luck.randf() < 0.75 else 1] = 1.0
+	for s in 2:
+		_flick[s] = move_toward(_flick[s], 0.0, dt * 3.2)
+	_next_swish -= dt
+	if _next_swish < 0.0:
+		_next_swish = _luck.randf_range(3.0, 9.0) * (1.0 + quiet)
+		swish()
+	_swish = move_toward(_swish, 0.0, dt * 0.85)
+	_shake = move_toward(_shake, 0.0, dt)
+
+
+func _trunk(dt: float) -> void:
+	var go := clampf(speed / 0.9, 0.0, 1.0)
+	var w := TAU * _beat
+	var mean := 0.0
+	var h: Array[float] = []
+	for n in 4:
+		h.append(_feet[n].at.y)
+		mean += h[n] * 0.25
+	position.y = lerpf(position.y, mean, 1.0 - exp(-9.0 * dt))
+	var slope := atan2((h[0] + h[1] - h[2] - h[3]) * 0.5, bones.home[2].z - bones.home[0].z)
+	var side := _slack[2] - _slack[3]                        # the hip over a resting leg sinks
+	_sway.follow(Vector3(side, sin(_t * 0.43) * 0.5, sin(_t * 0.31 + 1.0) * 0.5), dt)
+	var s: Vector3 = _sway.now
+	var breath := sin(_t * TAU * lerpf(0.27, 0.17, quiet))
+	_drop.follow(minf(bones.too_far + 0.006 + (_drop.now as float) if bones.too_far > 0.0005 else maxf(0.0, (_drop.now as float) - 0.03), 0.09), dt)
+	bones.lift = Vector3(-0.022 * s.x + 0.006 * s.y + 0.016 * sin(w) * go, -(_drop.now as float) - 0.012 * absf(s.x) + 0.011 * cos(2.0 * w) * go, 0.004 * s.z)
+	bones.tilt = Vector3(slope + 0.010 * cos(2.0 * w + 0.9) * go, 0.020 * sin(w + 0.4) * go, -0.060 * s.x + 0.022 * sin(w) * go)
+	bones.bend = Vector3(-0.012 * cos(2.0 * w) * go + 0.004 * breath, clampf(_turning * 0.16, -0.14, 0.14) - 0.016 * sin(w) * go, 0.050 * s.x - 0.020 * sin(w) * go)
+	for i in 2:
+		bones.flap[i] = 0.010 + 0.022 * (0.5 + 0.5 * breath) + 0.05 * go * maxf(0.0, sin(w + PI * i))
+	for n in 4:
+		var f := _feet[n]
+		var load_ := 0.0 if f.up else sin(PI * clampf((fposmod(_beat - ORDER[n] + 1.0, 1.0) - (1.0 - DOWN)) / DOWN, 0.0, 1.0)) * go
+		bones.fold[n] = 0.16 * load_ - 0.30 * _slack[n] - 0.35 * clampf(f.high * 8.0, 0.0, 1.0)
+	# the tail: heavy, always a little late, and now and then after a fly
+	_tail_lag.follow(-_turning * 0.5 + 0.10 * sin(w) * go, dt)
+	var q := _swish * _swish * (3.0 - 2.0 * _swish)
+	var much: Array[float] = [0.22, 0.42, 0.52, 0.48]
+	var back: Array[float] = [0.10, 0.02, -0.05, -0.04]
+	for i in 4:
+		var wave := sin((1.0 - _swish) * 9.0 - i * 0.75) * q * _swish_side * much[i]
+		bones.tail[i] = Vector2(back[i] * (go + 0.6 * q), wave + (_tail_lag.now as float) * 0.30 + 0.025 * sin(_t * 0.9 - i * 0.6))
+
+
+func _look(dt: float) -> void:
+	var go := clampf(speed / 0.9, 0.0, 1.0)
+	_low.follow(low, dt)
+	var l: float = _low.now
+	var to: Variant = watch.call() if watch.is_valid() else null
+	var want := Vector2(-LOOKS_UP * 0.55, 0.05 * sin(_t * 0.35))             # as it carries its head when nothing is worth a look
+	if to != null:
+		var from := bones.place[bones.at.head] + Vector3(0, -0.25, -0.2)
+		var d: Vector3 = global_transform.affine_inverse() * (to as Vector3) - from
+		want = Vector2(clampf(atan2(d.y, Vector2(d.x, d.z).length()) - LOOKS_UP, -0.95, 0.25), clampf(atan2(-d.x, -d.z), -1.75, 1.75))
+	_aim.follow(want, dt)
+	var a: Vector2 = _aim.now
+	var nod := 0.045 * cos(2.0 * TAU * _beat + 2.4) * go
+	bones.neck = Vector3(nod - 0.62 * minf(l, 1.0) - 0.75 * maxf(0.0, l - 1.0) - 0.10 * absf(a.y) + 0.006 * sin(_t * 1.1), a.y * 0.58, 0.0)
+	var shaking := sin(_shake * 26.0) * 0.34 * minf(1.0, _shake * 3.0)
+	bones.head = Basis.from_euler(Vector3(a.x + nod * 0.7 + 0.012 * sin(_t * 0.7), a.y, shaking - a.y * 0.10))
+	bones.jaw = 0.0
+	# ears: the standing one turns to what it hears, the hanging one swings
+	var moved := (a - _was_aim) / maxf(dt, 0.001)
+	_was_aim = a
+	_hang.follow(Vector2(clampf(moved.x * 0.12, -0.5, 0.5) - 0.18 * go * cos(2.0 * TAU * _beat), clampf(-moved.y * 0.14 + shaking * 2.0, -0.8, 0.8)), dt)
+	var g: Vector2 = _hang.now
+	var twitch := sin(_flick[0] * PI * 3.0) * _flick[0]
+	bones.ear[0] = Vector3(-0.35 * quiet + 0.10 * g.x, -0.5 * twitch - 0.15 * a.y, -0.25 * quiet - 0.14 * twitch + g.y * 0.25)
+	bones.ear[1] = Vector3(g.x, 0.0, g.y + 0.45 * sin(_flick[1] * PI * 2.0) * _flick[1])
+	bones.tuft = Vector2(g.x * 0.25, g.y * 0.4)
+
+
+func _apply() -> void:
+	rotation.y = yaw
+	var back := global_transform.affine_inverse() if is_inside_tree() else transform.affine_inverse()
+	for n in 4:
+		var f := _feet[n]
+		var b := Basis(Vector3.UP, wrapf(f.turn - yaw, -PI, PI)) * Basis(Vector3.RIGHT, f.roll)
+		var p: Vector3 = back * (f.at as Vector3)
+		var toe := Vector3(0, 0, -HorseBones.TOE)
+		p += Basis(Vector3.UP, wrapf(f.turn - yaw, -PI, PI)) * toe - b * toe                # it tips over its toe
+		if _slack[n] > 0.0:
+			p += Vector3(0, 0, -0.06 * _slack[n]) if false else Vector3.ZERO
+		p.y += f.high
+		bones.sole[n] = Transform3D(b, p)
+	bones.pose()

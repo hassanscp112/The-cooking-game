@@ -214,6 +214,8 @@ func _do(c: String) -> void:
 			main.title_cam.make_current()
 			main.view.use_camera(main.title_cam)
 			main.title_cam.look_at_from_position(at + way * float(w[3]), at)
+		"bare":                                             # nothing but the picture: no dot, no words
+			main.hud.visible = false
 		"mycam":
 			main.set_process(true)
 			main.kitchen.my_cook().camera.make_current()

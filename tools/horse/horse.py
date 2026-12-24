@@ -30,11 +30,12 @@ def coat(a):
 
 def skin(tris=3000):
     """made whole and cut clean along the middle, so that both halves share one picture"""
-    end, way = NECK[2], unit(HEAD - NECK[1])                                # the hood hides everything above
+    way = unit(HEAD - NECK[1])
+    end = NECK[1] + way * 8                                                 # it ends just inside the hood, or it would show in the dark when the head nods
     v, t = mesh(whole, (-34, 2, -110), (34, 175, 82), .9, tris)
     v[np.abs(v[:, 0]) < 1.7, 0] = 0
     m = trimesh.Trimesh(v, t, process=False)
-    for o, n in (((0, 0, 0), (1., 0, 0)), (end + way * 1., -way), ((0, 9, 0), (0, 1., 0))):
+    for o, n in (((0, 0, 0), (1., 0, 0)), (end, -way), ((0, 9, 0), (0, 1., 0))):
         m = trimesh.intersections.slice_mesh_plane(m, n, o, cap=False)
     v, t = np.asarray(m.vertices), np.asarray(m.faces)
     t = t[~(v[t][..., 0] < 1e-4).all(1)]
@@ -228,7 +229,7 @@ def hood():
     R0 = P[0][::8]
     m = R0.mean(0)
     n = len(R0)
-    v = np.concatenate([m + (R0 - m) * 1.14 - FRONT * .7, m + (R0 - m) * .6 - FRONT * 6, [m - FRONT * 8]])
+    v = np.concatenate([m + (R0 - m) * 1.14 - FRONT * .7, m + (R0 - m) * .6 + FRONT * 1.5, [m + FRONT * 2.5]])
     i = np.arange(n)
     j = (i + 1) % n
     t = np.concatenate([np.stack([i, j, j + n], 1), np.stack([i, j + n, i + n], 1), np.stack([i + n, j + n, np.full(n, 2 * n)], 1)])
