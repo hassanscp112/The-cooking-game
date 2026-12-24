@@ -325,6 +325,7 @@ func belongs_on(number: int, seat_: Dictionary) -> void:
 	seat_no = number
 	seat_spot = seat_.duplicate()
 	seat_spot.at += dir(seat_.face) * (behind - BEHIND)
+	log_under = seat_spot.get("log", {})
 
 
 ## out of the forest, along these points, and down on its seat
