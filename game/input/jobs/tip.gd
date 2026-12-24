@@ -12,6 +12,7 @@ var _t := 0.0
 var _done := true
 var _lean := 0.0
 var _slid := 0.0
+var _rest := 0.0
 var _from := {}                  # number of a piece -> [where it sat, how long it still sticks]
 var _order: Array[Item] = []     # a hand: who falls first
 var _all := 1.0
@@ -66,13 +67,27 @@ func _pose() -> Transform3D:
 		var right := _blade.cross(Vector3.UP)
 		return Transform3D(b, c + Vector3.UP * ((RIM if _v else 0.05) + 0.05 * minf(1.0, _lean)) - right * 0.035 * minf(1.0, _lean) - b * (it.card.solid[0].box as Vector3))
 	if it.card.has("two"):
-		return f._over_lip(_v, _lean)
+		return _over_near_edge(it)
 	var p := c + Vector3.UP * (RIM + 0.03 if _v else 0.085)
 	p += f.cook.facing().x * 0.04
 	var level := f._turned(p, false)
 	var axis := (level * f.hand().use.basis.z)
 	axis = Vector3(axis.x, 0, axis.z).normalized()
 	return Transform3D(Basis(axis, _lean) * level, p)
+
+
+## The board is held over the far side of the pot and leans towards you, so you see everything slide down and fall in.
+## Leaning away from you, its back would hide all of it
+func _over_near_edge(it: Item) -> Transform3D:
+	var to := f.cook.facing().z
+	var level := f._turned(_middle(), true)
+	var edge := level.x if level.x.dot(to) > 0.0 else -level.x
+	level = Basis(Vector3.UP, edge.signed_angle_to(to, Vector3.UP) * 0.7) * level      # its long edge almost straight in front of you
+	var lean := 0.25 + _lean
+	var b := Basis(Vector3.UP.cross(to).normalized(), lean) * level
+	var half: Vector3 = it.card.tray
+	var lip := absf(to.dot(level.x)) * half.x + absf(to.dot(level.z)) * half.z
+	return Transform3D(b, _middle() + Vector3.UP * 0.05 - to * _v.round_part() * 0.25 - b * (level.inverse() * to * lip + Vector3.UP * half.y))
 
 
 func _set_out() -> void:
@@ -96,6 +111,7 @@ func begin(on: Item, at: Vector3) -> void:
 	_done = false
 	_lean = 0.0
 	_slid = 0.0
+	_rest = 0.0
 	_from.clear()
 	_order.clear()
 	_set_out()
@@ -128,7 +144,9 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	elif it.card.has("two"):
 		if there or _lean > 0.0:
 			_lean = minf(1.12, _lean + dt * (1.5 + maxf(0.0, drag.y) * 10.0))
-		if it.cargo.is_empty() or _t > 3.0:
+		if it.cargo.is_empty():
+			_rest += dt                                        # it stays up there until you have seen them fall in
+		if _rest > 0.55 or _t > 3.0:
 			_done = true
 	elif there or _lean > 0.0:
 		if it.kind == "knife":

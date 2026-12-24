@@ -1,0 +1,290 @@
+extends Node
+## Chopping with the button held, sweeping the pieces up and tipping them in:   godot --headless --fixed-fps 60 res://tests/sweeping.tscn
+
+const BESIDE := Vector3(-0.60, 1.034, -0.56)          # on the board, next to the first slice
+
+var main := Main.new()
+var k: Kitchen
+var f: FlatHands
+var heap: Heap
+var bad := 0
+var good := 0
+
+
+func _ready() -> void:
+	get_tree().root.add_child.call_deferred(main)
+	await wait(0.2)
+	k = main.kitchen
+	main.start()
+	f = k.flat
+	heap = k.get_node("Cuts").heap
+	await wait(0.8)
+	var only := OS.get_cmdline_user_args()
+	for t: Callable in [_chop_sweep_tip, _click_does_it, _in_one_go, _empty_hand, _whole_board, _beef, _walking_off, _lay_down, _by_finger]:
+		if only and String(t.get_method()) not in only:
+			continue
+		await t.call()
+		f.grip = false
+		f.walk = Vector2.ZERO
+		await wait(0.4)
+		if f.hand().held:
+			k.release(f.other()) if f.other().held else null
+			k.release(f.hand())
+		k.tidy()
+		k.my_cook().place = Vector2(-0.2, -1.05)
+		k.my_cook().yaw = k.my_cook().table_yaw()
+		await wait(1.0)
+	print("%d checks fine, %d wrong" % [good, bad])
+	get_tree().quit(1 if bad else 0)
+
+
+func wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+
+func check(what: String, ok: bool, more: Variant = "") -> void:
+	good += int(ok)
+	bad += int(not ok)
+	print("%s %s  %s" % ["fine  " if ok else "WRONG ", what, more])
+
+
+func thing(kind: String) -> Item:
+	for it in k.items:
+		if it.kind == kind and it.id < 1000:
+			return it
+	return null
+
+
+func look(p: Vector3) -> void:
+	for i in 14:                                          # the head bends while it turns
+		f.look_to(p)
+		await get_tree().process_frame
+
+
+func click(p: Vector3) -> void:
+	await look(p)
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	await wait(0.02)
+
+
+## the button is down and the hand goes this far, in heights of the picture
+func swipe(far: float, secs: float) -> void:
+	var t := 0.0
+	while t < secs:
+		var dt := get_process_delta_time()
+		f.drag += Vector2(far * dt / secs, 0)
+		t += dt
+		await get_tree().process_frame
+
+
+func _finger(p: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.position = p
+	e.pressed = down
+	main.touch._unhandled_input(e)
+
+
+func _on_glass(p: Vector3) -> Vector2:
+	return k.my_cook().camera.unproject_position(p) / Vector2(main.view.view.size) * main.view.size
+
+
+func tap(p: Vector3) -> void:
+	var at := _on_glass(p)
+	_finger(at, true)
+	await wait(0.08)
+	_finger(at, false)
+
+
+## a finger comes down there, goes this far in heights of the picture, and is lifted
+func stroke(p: Vector3, far: float, secs: float) -> void:
+	var at := _on_glass(p)
+	_finger(at, true)
+	await wait(0.12)
+	var way := Vector2(far * main.view.size.y, 0)
+	var t := 0.0
+	while t < secs:
+		var dt := minf(get_process_delta_time(), secs - t)
+		var e := InputEventScreenDrag.new()
+		at += way * dt / secs
+		e.position = at
+		e.relative = way * dt / secs
+		main.touch._unhandled_input(e)
+		t += dt
+		await get_tree().process_frame
+	_finger(at, false)
+
+
+func slices(root: int) -> Array:
+	return k.items.filter(func(o: Item) -> bool: return o is Food and o.root == root and o.id != root)
+
+
+func inside(what: Array, v: Item) -> int:
+	return what.filter(func(o: Item) -> bool: return k.vessel_at(o.global_position, o) == v and o.inside == null).size()
+
+
+## takes the knife and chops the carrot on the board. Gives back its slices
+func chop() -> Array:
+	var c := thing("carrot")
+	await click(thing("knife").global_position)
+	await wait(0.8)
+	await look(c.global_transform * Vector3(0, 0.02, -0.09))
+	f.grip = true
+	await wait(0.3)
+	await swipe(-0.45, 2.2)
+	f.grip = false
+	await wait(0.5)
+	return slices(c.id)
+
+
+func _chop_sweep_tip() -> void:
+	var s := await chop()
+	check("holding chops on and on", s.size() >= 8, s.size())
+	var thick := s.map(func(o: Food) -> float: return o.thin())
+	check("into slices as thick as the hand is fast", thick.filter(func(x: float) -> bool: return x > 0.004 and x < 0.03).size() >= s.size() - 2)
+	check("the rest lies still", thing("carrot").linear_velocity.length() < 0.05 and thing("carrot").holders.is_empty())
+	await look(BESIDE)
+	f.grip = true
+	await wait(0.1)
+	await swipe(-0.42, 0.7)
+	f.grip = false
+	await wait(0.4)
+	var knife := f.hand().held
+	check("one swipe has nearly all of them on the blade", knife.kind == "knife" and knife.cargo.size() >= s.size() - 2, knife.cargo.size())
+	var far := 0.0
+	for o in knife.cargo:
+		far = maxf(far, o.global_position.distance_to(knife.global_transform * Vector3(0, 0, -0.175)))
+	check("and there they lie, none beyond the blade", far < 0.105, far)
+	var n := knife.cargo.size()
+	await click(thing("pot").global_position)
+	await wait(1.5)
+	check("one click and they are in the pot", inside(s, thing("pot")) >= n and knife.cargo.is_empty(), inside(s, thing("pot")))
+	check("and the knife is a knife again", not knife.piled and not heap.loaded(knife))
+
+
+func _click_does_it() -> void:
+	var s := await chop()
+	await click(BESIDE)
+	await wait(1.7)
+	check("a click fetches the whole trail", f.hand().held.cargo.size() >= s.size() - 1, "%d of %d" % [f.hand().held.cargo.size(), s.size()])
+
+
+func _in_one_go() -> void:
+	var s := await chop()
+	await look(BESIDE)
+	f.grip = true
+	await wait(0.1)
+	await swipe(-0.45, 0.8)
+	var t := 0.0
+	while t < 1.6:                                          # on to the pot, the button still down
+		var d := thing("pot").global_position - f._job.work_at()
+		f.drag += Vector2(-signf(d.x) * minf(absf(d.x), 0.02), -signf(d.z) * minf(absf(d.z), 0.02)) if absf(d.x) + absf(d.z) > 0.03 else Vector2.ZERO
+		t += get_process_delta_time()
+		await get_tree().process_frame
+	f.grip = false
+	await wait(1.2)
+	check("board to pot without letting go", inside(s, thing("pot")) >= s.size() - 3, "%d of %d" % [inside(s, thing("pot")), s.size()])
+
+
+func _empty_hand() -> void:
+	var s := await chop()
+	await click(Vector3(-0.98, Kitchen.TOP, -0.62))
+	await wait(1.0)
+	check("the knife lies down", f.hand().held == null)
+	await click(s[s.size() / 2].global_position)
+	await wait(1.4)
+	var it := f.hand().held
+	check("an empty hand takes a handful", it is Food and it.cargo.size() >= 3, it.cargo.size() if it else 0)
+	if it == null:
+		return
+	var n := it.cargo.size() + 1
+	await click(thing("pot").global_position)
+	await wait(1.6)
+	check("and drops it into the pot, one may miss", f.hand().held == null and inside(s, thing("pot")) >= n - 1, "%d of %d" % [inside(s, thing("pot")), n])
+
+
+func _whole_board() -> void:
+	var s := await chop()
+	await click(Vector3(-0.98, Kitchen.TOP, -0.62))
+	await wait(1.0)
+	await click(thing("board").global_transform * Vector3(0.1, 0.03, -0.2))
+	await wait(1.0)
+	check("both hands lift the board with everything on it", f.hand().held == thing("board") and f.hand().held.cargo.size() >= s.size(), f.hand().held.cargo.size() if f.hand().held else 0)
+	await click(thing("pot").global_position)
+	await wait(2.4)
+	check("and tip it into the pot", inside(s, thing("pot")) >= s.size() - 2, "%d of %d" % [inside(s, thing("pot")), s.size()])
+
+
+func _beef() -> void:
+	var m := thing("meat")
+	await click(thing("knife").global_position)
+	await wait(0.8)
+	await look(m.global_transform * Vector3(0, 0.03, -0.07))
+	f.grip = true
+	await wait(0.3)
+	await swipe(-0.34, 2.6)
+	f.grip = false
+	await wait(0.5)
+	var s := slices(m.id)
+	check("beef is sliced without getting stuck", s.size() >= 5, s.size())
+	await click(Vector3(-0.99, Kitchen.TOP, -0.30))
+	await wait(1.7)
+	check("thick slices come along too", f.hand().held.cargo.size() >= 5, f.hand().held.cargo.size())
+
+
+func _walking_off() -> void:
+	await chop()
+	await look(BESIDE)
+	f.grip = true
+	await wait(0.1)
+	await swipe(-0.15, 0.3)
+	var n := f.hand().held.cargo.size()
+	f.walk = Vector2(0, -1)
+	await wait(0.6)
+	check("walking off ends the sweep", f.state == FlatHands.CARRY, f.state)
+	f.walk = Vector2.ZERO
+	f.grip = false
+	await wait(0.5)
+	check("and the pile stays on the knife", n > 0 and f.hand().held.cargo.size() >= n - 1, "%d, then %d" % [n, f.hand().held.cargo.size()])
+
+
+func _lay_down() -> void:
+	await chop()
+	await click(BESIDE)
+	await wait(1.7)
+	var pile: Array = f.hand().held.cargo.duplicate()
+	var spot := Vector3(-0.25, Kitchen.TOP, -0.62)
+	await click(spot)
+	await wait(1.6)
+	check("a click on the table lays the pile down there", f.hand().held.cargo.is_empty() and pile.all(func(o: Item) -> bool: return Vector2(o.global_position.x - spot.x, o.global_position.z - spot.z).length() < 0.2 and o.global_position.y > Kitchen.TOP - 0.01), pile.map(func(o: Item) -> Vector3: return (o.global_position - spot).snappedf(0.01)))
+
+
+func _by_finger() -> void:
+	main.hud.touch = true
+	main.hud.cooking(true)
+	var c := thing("carrot")
+	await look(c.global_position)
+	await tap(thing("knife").global_transform * Vector3(0, 0, 0.02))
+	await wait(0.9)
+	check("a tap takes the knife", f.hand().held == thing("knife"))
+	await stroke(c.global_transform * Vector3(0, 0.02, -0.09), -0.28, 2.2)
+	await wait(0.6)
+	var s := slices(c.id)
+	check("a finger that slides along the carrot chops it", s.size() >= 7, s.size())
+	await stroke(BESIDE, -0.42, 0.45)
+	await wait(0.5)
+	check("a finger that swipes over the slices gathers them", f.hand().held.cargo.size() >= s.size() - 2, "%d of %d" % [f.hand().held.cargo.size(), s.size()])
+	var n := f.hand().held.cargo.size()
+	await look(Vector3(-0.2, 1.0, -0.3))
+	await tap(thing("pot").global_position + Vector3.UP * 0.08)
+	await wait(1.7)
+	check("a tap on the pot tips them in", inside(s, thing("pot")) >= n - 1, "%d of %d" % [inside(s, thing("pot")), n])
+	var o := thing("onion")
+	await look(o.global_position - Vector3(0, 0, 0.1))
+	await tap(o.global_position + Vector3.UP * 0.03)
+	await wait(0.6)
+	check("a tap on the food is one cut", slices(o.id).size() == 1, slices(o.id).size())
+	main.touch.used = false
+	main.hud.touch = false
+	f.by_finger = false
