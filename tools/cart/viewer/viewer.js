@@ -56,7 +56,7 @@ scene.add(fire, fire2);
 
 const MOOD = {
   day: { top: 0x8fb4bd, low: 0xe9dcb8, ground: 0x7d6b4a, sun: 0xfff0d6, si: 3.0, from: [-5, 7.5, 6], sky: 0xbfd6dc, gr: 0x7a6242, hi: 1.25, back: 0xffe9c8, bi: .9, lamp: .35, fire: .22, glow: 1.5, ex: 1.0, ink: [.085, .045, .04] },
-  night: { top: 0x0a1016, low: 0x161d1c, ground: 0x4a4238, sun: 0x86a4c8, si: .85, from: [-5, 4.4, 7.5], sky: 0x6c8088, gr: 0x33302a, hi: .52, back: 0x7f9fc0, bi: .30, lamp: 1.5, lamp2: .3, fire: .55, glow: 1.0, ex: 1.25, ink: [.022, .016, .018] },
+  night: { top: 0x1c343b, low: 0x36545a, ground: 0x4a3c30, sun: 0x8fb6c2, si: 1.0, from: [-5, 4.4, 7.5], sky: 0x6c8088, gr: 0x33302a, hi: .52, back: 0x7f9fc0, bi: .30, lamp: 1.5, lamp2: .3, fire: .55, glow: 1.0, ex: 1.25, ink: [.022, .016, .018] },
 };
 // sky dome and ground share one small shader so the horizon melts away
 const domeU = { top: { value: new THREE.Color() }, low: { value: new THREE.Color() } };
@@ -308,8 +308,8 @@ addEventListener('resize', () => { size(); poke(); });
 if (innerWidth < 900) $('panel').open = false;
 
 // -------------------------------------------------------------- load
-// builds of the same cart: the full one, the light one for phones, and the light one painted from photo scans (trial)
-const FILES = { full: ['cart.glb', 11e6], phone: ['phone.glb', 5e6], far: ['far.glb', 5e5], photo: ['photo.glb', 6e6] };
+// builds of the same cart: the full one, the light one for phones, and the light one as it was before it was darkened
+const FILES = { full: ['cart.glb', 11e6], phone: ['phone.glb', 5e6], far: ['far.glb', 5e5], old: ['old.glb', 6e6] };
 const models = {};
 let shown = '';
 function dressUp(g, kind) {

@@ -41,6 +41,10 @@ func _do(c: String) -> void:
 							out += ":%s%d=%.1f" % [o.kind, o.id, 100.0 * o._paint.get_shader_parameter("cooked")]
 				out += " "
 			print("SOUP ", out)
+		"info":                                             # what its top is drawn with
+			var t: Surface = l.tops.get(thing(w[1]).id)
+			if t:
+				print("INFO flow ", t.flow != null, " fine ", t.flow.fine if t.flow else false, " ", ["plain", "cloud", "deep", "depth", "wide", "pot", "moving_colour"].map(func(n: String) -> String: return "%s=%s" % [n, t.mat.get_shader_parameter(n)]), " seen ", t.visible, " same ", t.material_override == t.mat)
 		"heat":
 			l.brews[thing(w[1]).id].heat = float(w[2])
 		"mix":

@@ -52,7 +52,7 @@ func linked() -> bool:
 ##   pours(held) -> bool     true: pressing over another vessel pours, even with nothing solid in it
 ##   pack() / unpack(what)   for friends who come later; unpacked before the things are laid out, so it can make new things first
 ##   tidy()                  everything back to the start; only the host is asked, before the things go home
-const PARTS := {"Tripod": "res://tripod/tripod.gd", "Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd"}
+const PARTS := {"Tripod": "res://tripod/tripod.gd", "Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd", "Guests": "res://travelers/guests.gd"}
 var parts: Array[Node] = []
 var blocks: Array[Vector3] = []                      # round places nobody walks through: x, z, radius
 
@@ -402,6 +402,7 @@ func _hold(who: int, n: int, id: int, g: Transform3D) -> void:
 		it.inside.cargo.erase(it)
 		it.inside = null
 	it.ride(null)
+	var fast := it.pace().length() if it.holders.is_empty() else 0.0
 	if it.holders.is_empty():
 		var full := riders(it)
 		it.set_boss(who)
@@ -411,7 +412,7 @@ func _hold(who: int, n: int, id: int, g: Transform3D) -> void:
 			it.fill(full)
 	it.holders.append(h)
 	it.hold_changed()
-	h.hold(it, g)
+	h.hold(it, g, fast)
 
 
 static func _ids(what: Array[Item]) -> PackedInt32Array:
