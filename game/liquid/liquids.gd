@@ -7,8 +7,8 @@ extends Node3D
 ## The host looks after the heat and what the food gives away, and now and then says how much is really in everything.
 
 const START := {pot = [{"broth": 6700.0, "#carrot": 16, "#potato": 18, "#meat": 15, "#green": 13}, 97.0],
-	cauldron = [{"broth": 17000.0, "#carrot": 40, "#potato": 44, "#meat": 38, "#green": 32}, 97.0], jug = [{cream = 2600.0}, 18.0], jug_2 = [{beet = 2600.0}, 18.0]}
-const LOOK := {pot = Vector3(0.23, 0.085, 0.035), cauldron = Vector3(0.055, 0.045, 0.04), bowl = Vector3(0.16, 0.10, 0.06), jug = Vector3(0.12, 0.07, 0.04), ladle = Vector3(0.10, 0.06, 0.03), bucket = Vector3(0.25, 0.115, 0.048)}
+	cauldron = [{"broth": 17000.0, "#carrot": 40, "#potato": 44, "#meat": 38, "#green": 32}, 97.0], jug = [{cream = 3060.0}, 18.0], jug_2 = [{beet = 3060.0}, 18.0]}
+const LOOK := {pot = Vector3(0.23, 0.085, 0.035), cauldron = Vector3(0.055, 0.045, 0.04), bowl = Vector3(0.16, 0.10, 0.06), jug = Vector3(0.045, 0.095, 0.060), ladle = Vector3(0.10, 0.06, 0.03), bucket = Vector3(0.25, 0.115, 0.048)}
 const MOST := {ladle = 230.0, bowl = 300.0, jug = 330.0, pot = 900.0, cauldron = 1200.0, bucket = 1100.0}      # millilitres a second
 const TELL := 0.1
 const JUICE := 260.0             # millilitres of colour in a kilo of food
@@ -808,7 +808,7 @@ func _fetch(v: Item, dt: float) -> void:
 	var tip := v.global_basis.y.angle_to(Vector3.UP)
 	var all_under := clampf(deep / maxf(2.0 * h.brim.x * sin(tip), 0.004), 0.0, 1.0)
 	var goal := lerpf(h.keeps(tip), h.room, all_under) * 0.97 - b.amount()
-	var fast := clampf(h.brim.x * h.brim.x * 2.6e5, 420.0, 3400.0) * clampf(0.35 + deep / 0.03, 0.0, 1.0)
+	var fast := maxf(clampf(h.brim.x * h.brim.x * 2.6e5, 420.0, 3400.0), h.room / 1.8) * clampf(0.35 + deep / 0.03, 0.0, 1.0)
 	if goal > 2.0 and not b.bits.is_empty() or b.amount() > b.parts.get("water", 0.0) + 1.0:
 		_wash(v, b, minf(b.amount(), fast * 0.8 * dt))
 	if goal > 1.0:
@@ -826,8 +826,16 @@ func _fetch(v: Item, dt: float) -> void:
 func _wash(v: Item, b: Brew, ml: float) -> void:
 	if not _mine(v):
 		return
-	var gone := b.take(ml)
-	_send(v.id, -2, gone, b.heat)
+	var old: float = b.amount() - b.parts.get("water", 0.0)         # the old goes first, the water stays
+	var gone := {}
+	for p: String in b.parts:
+		if p != "water":
+			gone[p] = float(b.parts[p]) * minf(1.0, ml / maxf(old, 0.01))
+	if gone:
+		if _rng.randf() < ml * 0.02:                         # and is seen going: a cloud of its colour at the lip
+			drops.splash(lip_of(v)[0], b.colour(), 0.3, Hollow.of(v).brim.x * 0.4)
+		b.add(gone, b.heat, -1.0)
+		_send(v.id, -2, gone, b.heat)
 	if b.bits and b.amount() - b.parts.get("water", 0.0) < 40.0:
 		var rest := b.bits.duplicate()
 		_send(v.id, -2, rest, b.heat)

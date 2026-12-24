@@ -112,6 +112,15 @@ for n in ('Soup_Bowl_1', 'Copper_Pot', 'Copper_Pot_Lid', 'Clay_Jug', 'Mortar', '
     p = kit.part(n)[0]
     if n.startswith('Bread_Loaf'):
         p = move(p, t=(0, -p[0][:, 1].min(), 0))
+    if n == 'Clay_Jug':                                               # the model's jug is full of painted water: in the game real liquid is in it
+        at, r = p[0][:, 1], np.hypot(p[0][:, 0], p[0][:, 2])
+        painted = (at > .2505) & (at < .2525) & (r < .043)
+        gone = painted[p[3]].all(1)
+        assert 0 < gone.sum() < 40 or not painted.any()
+        p = (p[0].copy(), *p[1:3], p[3][~gone])
+        deep = (at > .1795) & (at < .1815) & (r < .052) & (r > .045)  # and its inside ends right under the neck: make room for what is in it
+        p[0][deep] *= (1.5, .55, 1.5)
+        p[0][(at > .165) & (at < .175) & (r < .002)] = (0, .02, 0)
     keep(n.replace('Soup_Bowl_1', 'Soup_Bowl'), p)
 p = kit.part('Cutting_Board')[0]                                      # handle towards the cook
 keep('Cutting_Board', move(p, turn('y', 90)))

@@ -16,7 +16,7 @@ func _ready() -> void:
 	l.brews[thing("ladle").id].parts.clear()                # it comes full out of the big pot
 	l.brews[thing("ladle").id].bits.clear()
 	l.brews[thing("ladle").id]._sum = -1.0
-	var all := [_hollows, _colours, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _eating, _back_again]
+	var all := [_hollows, _colours, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _eating, _the_bucket, _dipping, _water_in_soup, _back_again]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -121,7 +121,7 @@ func _jug_to_pot() -> void:
 	var before := all_of_it()
 	await pick(jug, Vector3(0, 0.1, 0))
 	await look(pot, Vector3(0, 0.14, 0))
-	check("a jug that is carried spills nothing", ml(jug) > 2599.0, ml(jug))
+	check("a jug that is carried spills nothing", ml(jug) > 3059.0, ml(jug))
 	k.flat.grip = true
 	await wait(0.4)
 	await drag(Vector2(0, 0.42), 0.5)
@@ -221,6 +221,97 @@ func _eating() -> void:
 	for i in 12:
 		l.drink(bowl, 0.1)
 	check("until it is empty", l.taste(bowl).is_empty(), l.taste(bowl))
+
+
+## on the ground beside the stream, fetched full and poured into the big pot
+func _the_bucket() -> void:
+	var b := thing("bucket")
+	var home := b.global_position
+	check("the bucket stands on the ground by the water", absf(home.y - Clearing.high(Vector2(home.x, home.z))) < 0.02 and b.global_basis.y.y > 0.99, home)
+	check("and near it", l.water_at(Vector3(home.x - 0.5, 0, home.z - 0.7)) > -INF, home)
+	await stand(0.65, -3.0)
+	k.my_cook().yaw = 0.0
+	await pick(b, Vector3(0, 0.1, 0))
+	await wait(0.5)
+	check("it is taken by its handle", held() == b)
+	var up := b.global_transform
+	var palm := k.flat.hand().global_position
+	check("which lies in the hand over it", palm.y - up.origin.y > 0.15 and Vector2(palm.x - up.origin.x, palm.z - up.origin.z).length() < 0.06, palm - up.origin)
+	await _dip_it(b)
+	check("a click on the water fills it", ml(b) > Hollow.of(b).room * 0.9 and l.brews[b.id].parts.keys() == ["water"], [ml(b), Hollow.of(b).room])
+	check("and it comes out upright", b.global_basis.y.y > 0.97 and b.global_position.y - b.deep() > l.water_at(Vector3(0.65, 0, -3.95)), [b.global_basis.y.y, b.global_position.y])
+	var had := ml(b)
+	k.my_cook().place = Vector2(0.65, -2.2)
+	await wait(1.0)
+	k.my_cook().place = Vector2(0, 3.0)
+	await wait(1.0)
+	check("carried round the cart it keeps its water", ml(b) > had * 0.95, [had, ml(b)])
+	var big := thing("cauldron")
+	var was: float = l.brews[big.id].amount()
+	var warm: float = l.brews[big.id].heat
+	await look(big, Vector3(0, 0.3, 0))
+	k.flat.grip = true
+	await wait(0.5)
+	check("over the big pot it pours", k.flat.job == "pour", k.flat.job)
+	await drag(Vector2(0, 0.7), 0.8)
+	await wait(2.0)
+	var into: float = l.brews[big.id].parts.get("water", 0.0)
+	check("the water runs into the big pot", into > 1000.0, [into, was, ml(big), ml(b)])
+	check("and cools it", l.brews[big.id].heat < warm - 2.0, [warm, l.brews[big.id].heat])
+	k.flat.grip = false
+	await wait(0.6)
+	await look_at_place(func() -> Vector3: return Vector3(0.9, 0.05, 2.6))
+	await click()
+	await wait(0.8)
+	check("it can be put on the ground anywhere", held() == null and b.global_position.y < 0.15 and b.global_basis.y.y > 0.97, [held(), b.global_transform])
+	await wait(2.5)
+	check("and stays there", Vector2(b.global_position.x - 0.9, b.global_position.z - 2.6).length() < 0.5, b.global_position)
+
+
+## goes to the pool with what is in the hand, and clicks on the water
+func _dip_it(_v: Item) -> void:
+	var c := k.my_cook()
+	c.place = Vector2(0.65, -3.28)
+	c.yaw = 0.0
+	await wait(0.3)
+	await look_at_place(func() -> Vector3: return Vector3(0.65, l.water_at(Vector3(0.65, 0, -3.95)), -3.95))
+	await click()
+	await wait(3.6)
+
+
+func _dipping() -> void:
+	for kind: String in ["bowl", "ladle", "jug"]:
+		var v := thing(kind)
+		var full: float = ml(v)
+		await stand(-0.2)
+		await pick(v, Vector3(0, 0.25, 0.237) if kind == "ladle" else Vector3(0, 0.1 if kind == "jug" else 0.04, 0))
+		check("the %s is in the hand" % kind, held() == v, held())
+		await _dip_it(v)
+		var b: Brew = l.brews[v.id]
+		check("the %s comes out full of water" % kind, b.parts.get("water", 0.0) > Hollow.of(v).room * 0.6, [full, b.parts, Hollow.of(v).room])
+		check("and what was in it before is washed out", b.amount() - b.parts.get("water", 0.0) < 0.12 * Hollow.of(v).room, b.parts)
+		check("it stays whole and upright (%s)" % kind, held() == v and v.global_basis.y.y > 0.9, v.global_basis.y.y)
+		await stand(-0.2)
+		k.release(k.flat.hand())
+		k.tidy()
+		await wait(0.6)
+
+
+## water makes the soup thinner, lighter in colour and cooler. Over the fire it gets hot again
+func _water_in_soup() -> void:
+	var pot := thing("pot")
+	var b: Brew = l.brews[pot.id]
+	b.parts = {"broth": 5000.0}
+	b._sum = -1.0
+	b.heat = 96.0
+	var thick := b.thick()
+	var boil: float = l.boil_of(pot) if l.has_method("boil_of") else -1.0
+	b.add({"water": 1500.0}, 12.0)
+	check("water makes it thinner", b.thick() < thick * 0.95, [thick, b.thick()])
+	check("and cooler", b.heat < 80.0, b.heat)
+	var cold := b.heat
+	await wait(8.0)
+	check("over the coals it warms up again", b.heat > cold + 1.0, [cold, b.heat, boil])
 
 
 func _back_again() -> void:

@@ -118,6 +118,8 @@ void fragment() {
 		float side = step(wall, ground);
 		float gap = mix(abs(fract(dot(h, boards) / 0.046) - 0.5), abs(fract(atan(h.y * boards.x - h.x * boards.y, dot(h, boards)) / TAU * staves) - 0.5), side);
 		vec3 under = pot * mix(1.0, 1.0 - 0.65 * smoothstep(0.40, 0.48, gap), step(0.5, staves));
+		float turned = abs(fract(length(h) / 0.017) - 0.5) * 2.0;      // no boards: the rings from turning it
+		under *= 1.0 + (1.0 - step(0.5, staves)) * (0.75 - 0.45 * smoothstep(0.62, 0.95, turned) * (1.0 - side));
 		under *= mix(0.80, 1.05, side) * (1.0 - 0.35 * smoothstep(0.75, 1.0, length(h) / wide) * (1.0 - side));
 		float wink = textureLod(dye, h / wide * 0.5 + 0.5, 0.0).a * moving_colour;       // light that the waves gather on the bottom
 		under *= 1.0 + 1.4 * smoothstep(0.54, 0.66, wink);
@@ -125,10 +127,26 @@ void fragment() {
 		col = mix(col, under * gone + col * 0.10 * (1.0 - gone), clear);
 	}
 	vec4 m = mirror(n, v, 1.0);
+	float sky = 0.0;
+	if (clear > 0.01) {                                         // and the lantern lies in it, broken up by every little wave, with a thin line of light where it creeps up the wall
+		vec2 away = normalize(at.xz - CAMERA_POSITION_WORLD.xz + vec2(1e-4));
+		vec2 side = vec2(-away.y, away.x);
+		vec2 wave = n.xz + 0.020 * vec2(sin(p.y * 13.0 + TIME * 2.3) + sin(p.x * 7.0 - p.y * 9.0 - TIME * 1.7), sin(p.x * 11.0 - TIME * 2.0) + sin(p.x * 6.0 + p.y * 10.0 + TIME * 2.9));
+		float size = clamp(0.020 / wide, 0.07, 0.22);
+		vec2 d = p - away * 0.30 + side * 0.26 - wave * 1.3;
+		d = vec2(dot(d, side) * 0.62, dot(d, away));
+		float lit = 1.0 - smoothstep(size * 0.55, size, length(d));
+		d = p - away * 0.44 - side * 0.34 - wave * 1.7;
+		lit += 0.55 * (1.0 - smoothstep(size * 0.25, size * 0.5, length(d)));
+		lit += 0.40 * smoothstep(0.88, 0.94, r) * (1.0 - smoothstep(0.96, 1.0, r)) * smoothstep(0.25, 0.95, dot(p / max(r, 0.01), normalize(side * -0.6 + away)));
+		m.x = mix(m.x, lit, clear);
+		// the evening sky lies on the far half of it, with a wobbling edge
+		sky = clear * (0.25 + 0.75 * smoothstep(-0.05, 0.05, dot(p, normalize(away - side * 0.5)) - 0.30 + wave.x * 3.0 + wave.y * 2.0));
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = clamp(col * mix(vec3(0.90, 0.86, 0.84), vec3(1.0), clear), 0.0, 1.0);   // room for the light on it: too bright, and red turns yellow, yellow green
 	float sheen = m.y * m.y;                                    // one broad soft light that lies over the whole top, and a little hard one in its middle
-	EMISSION = mix(vec3(1.0, 0.68, 0.44), lamp, clear) * shine * ((m.x * 0.26 + sheen * 0.16) * (0.30 + 1.3 * m.z) + m.z * 0.10) + col * 0.05;
+	EMISSION = mix(vec3(1.0, 0.68, 0.44), lamp, clear) * shine * (m.x * (mix(0.08, 0.60, clear) + 0.34 * m.z) + sheen * mix(0.16, 0.03, clear) * (0.30 + 1.3 * m.z) + m.z * 0.10) + sky * vec3(0.020, 0.044, 0.050) + col * 0.05;
 }
 
 void light() {
