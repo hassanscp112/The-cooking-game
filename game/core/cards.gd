@@ -16,6 +16,7 @@ class_name Cards
 ## bulk      comes in heaps: in a bowl you take the bowl, not one of them
 ## goes_in   may be dropped into a pot
 ## covers    what it is the lid of
+## holds     the inside line of a vessel for what is liquid, [radius, height] from the bottom to the rim, where it differs from its wall
 ## tray      half size and height of a flat top that other things ride on
 
 const KIT := "res://assets/cart/kit.glb"
@@ -32,7 +33,8 @@ static var all := {
 			{bar = Vector3(-0.198, 0.130, 0.02), to = Vector3(-0.198, 0.130, -0.02), r = 0.010, loop = true, diag = 34.0}], two = true},
 	lid = {model = "Copper_Pot_Lid", mass = 0.8, sound = "lid", solid = [{can = 0.0, to_y = 0.018, r = 0.172}, {can = 0.018, to_y = 0.045, r = 0.10}, {ball = Vector3(0, 0.084, 0), r = 0.021}, {can = 0.045, to_y = 0.075, r = 0.010}],
 		grips = [{ball = Vector3(0, 0.084, 0), r = 0.021}], covers = "pot"},
-	jug = {model = "Clay_Jug", mass = 1.2, sound = "clay", solid = [{can = 0.0, to_y = 0.03, r = 0.066}, {can = 0.03, to_y = 0.16, r = 0.088}, {can = 0.16, to_y = 0.20, r = 0.064}, {can = 0.20, to_y = 0.270, r = 0.052},
+	jug = {model = "Clay_Jug", mass = 1.2, sound = "clay", holds = [[0.055, 0.012], [0.078, 0.060], [0.086, 0.105], [0.075, 0.140], [0.048, 0.178], [0.038, 0.215], [0.042, 0.264]],
+		solid = [{wall = [[0.044, 0.165], [0.040, 0.200], [0.042, 0.264]], thick = 0.008, floor = 0.160}, {can = 0.0, to_y = 0.03, r = 0.066}, {can = 0.03, to_y = 0.16, r = 0.088},
 			{bar = Vector3(0.124, 0.122, 0), to = Vector3(0.153, 0.174, 0), r = 0.009}, {bar = Vector3(0.154, 0.178, 0), to = Vector3(0.144, 0.235, 0), r = 0.009}],
 		grips = [{bar = Vector3(0.151, 0.166, 0), to = Vector3(0.151, 0.218, 0), r = 0.010, back = Vector3(1, 0, 0), diag = 8.0, mug = true}]},
 	mortar = {model = "Mortar", mass = 1.7, sound = "stone", solid = [{wall = [[0.036, 0.036], [0.056, 0.064], [0.063, 0.119]], thick = 0.014, floor = 0.036}], grips = [{rim = 0.076, y = 0.066}]},

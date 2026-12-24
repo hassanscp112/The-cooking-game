@@ -78,21 +78,21 @@ func _lay_table() -> void:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
 	# only things you can already do something with: the rest of the kitchen comes with its own step
 	var plan := [
-		["board", t.call(-0.10, -0.47, 90)], ["dough", t.call(-0.66, -0.36)],
-		["pot", t.call(0.28, -0.12, 0)], ["lid", t.call(-0.18, 0.10)],
-		["ladle", Transform3D(Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.62, TOP + 0.054, -0.06))],
-		["bowl", t.call(0.56, -0.40)], ["bowl", t.call(0.78, -0.26)],
-		["basket", t.call(-0.62, 0.16)], ["loaf_1", t.call(-0.70, 0.14, 20, 0.02)], ["loaf_2", t.call(-0.52, 0.18, 80, 0.02)],
-		["knife", Transform3D(Basis(Vector3.UP, PI + 0.16) * Basis(Vector3.BACK, PI / 2), Vector3(-0.42, TOP + 0.016, -0.52))],
-		["carrot", t.call(-0.12, -0.46, 82, 0.034)], ["carrot", t.call(0.02, 0.06, -62)], ["carrot", t.call(0.05, 0.13, -80)],
-		["onion", t.call(-0.33, -0.18, 40)], ["onion", t.call(-0.25, -0.12, 160)],
-		["mushroom", t.call(-0.10, -0.17, 0)], ["mushroom", t.call(-0.02, -0.12, 130)], ["mushroom", t.call(-0.14, -0.08, 230)],
-		["meat", t.call(-0.36, 0.30, 60)],
+		["board", t.call(-0.40, -0.47, 90)], ["dough", t.call(-0.96, -0.36)],
+		["pot", t.call(0.0, -0.22, 0, Embers.TALL)], ["jug", t.call(0.40, 0.06, 200)], ["jug", t.call(0.58, 0.16, 160)], ["lid", t.call(-0.36, 0.14)],
+		["ladle", Transform3D(Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.36, TOP + 0.054, -0.18))],
+		["bowl", t.call(0.34, -0.46)], ["bowl", t.call(0.58, -0.34)],
+		["basket", t.call(-0.92, 0.16)], ["loaf_1", t.call(-1.00, 0.14, 20, 0.02)], ["loaf_2", t.call(-0.82, 0.18, 80, 0.02)],
+		["knife", Transform3D(Basis(Vector3.UP, PI + 0.16) * Basis(Vector3.BACK, PI / 2), Vector3(-0.72, TOP + 0.016, -0.52))],
+		["carrot", t.call(-0.42, -0.46, 82, 0.034)], ["carrot", t.call(-0.66, 0.03, -62)], ["carrot", t.call(-0.64, 0.10, -80)],
+		["onion", t.call(-0.62, -0.18, 40)], ["onion", t.call(-0.54, -0.12, 160)],
+		["mushroom", t.call(-0.40, -0.18, 0)], ["mushroom", t.call(-0.32, -0.13, 130)], ["mushroom", t.call(-0.43, -0.09, 230)],
+		["meat", t.call(-0.66, 0.34, 60)],
 	]
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
-		plan.append(["walnut", t.call(0.56 + cos(a) * r, -0.40 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
+		plan.append(["walnut", t.call(0.34 + cos(a) * r, -0.46 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
 	for p in plan:
 		var it: Item = Dough.new() if p[0] == "dough" else Food.new() if Foods.has(p[0]) else Item.new()
 		it.setup(p[0], items.size(), p[1], self)
