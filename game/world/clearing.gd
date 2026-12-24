@@ -133,7 +133,7 @@ func _cart() -> void:
 ## what each shape wears: three photo tiles, see look/scan.gdshader
 const EVENING_LIGHT := [2.2, 4.8]                            # what the sky gives the forest at Night's 0 and at its 1
 const WEARS := {"Ground": ["earth", "leaves", "moss", "mud"], "Roots": ["bark", "moss", "moss"], "Tree": ["bark", "moss", "moss"], "Rocks": ["stone", "moss", "moss"],
-	"Fire_Stones": ["stone", "burned", "moss"], "Road_Stone": ["stone", "burned", "moss"], "Logs": ["bark", "burned", "moss"], "Seats": ["bark", "wood", "moss"], "Log_Ends": ["log_end", "burned", "moss"]}
+	"Fire_Stones": ["stone", "burned", "moss"], "Logs": ["bark", "burned", "moss"], "Seats": ["bark", "wood", "moss"], "Log_Ends": ["log_end", "burned", "moss"]}
 const GREYS := {"earth": 0.24, "leaves": 0.21, "moss": 0.21, "mud": 0.40, "bark": 0.30, "stone": 0.36, "burned": 0.10, "log_end": 0.46, "wood": 0.38}
 
 
@@ -202,10 +202,6 @@ func _forest() -> void:
 		one.mesh = mesh
 		one.material_override = leafy if leafy else _wear(kind)
 		one.name = kind
-		if kind == "Road_Stone":
-			var at: Array = camp().road_stone
-			one.position = Vector3(at[0], high(Vector2(at[0], at[1])), at[1])
-			one.rotation.y = at[2]
 		_still(one)
 	place.free()
 
