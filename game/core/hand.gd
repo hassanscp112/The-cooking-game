@@ -18,6 +18,7 @@ var grip := Transform3D()        # this hand's place in the held thing's space
 var mood := "rest"               # what empty fingers do, one of MOODS
 var push := 0.0                  # 0..1 how firmly it leans on something
 var reach_to: Item               # the thing it is about to take, so the fingers open to fit
+var near := 0.0                  # 0..1 how nearly it is there: the fingers close with it
 var fingers: Fingers
 var shown := Transform3D()
 
@@ -58,7 +59,7 @@ func hold(it: Item, g: Transform3D) -> void:
 	_from = shown
 	_t = 0.0
 	reach_to = null
-	fingers.speed = 26.0
+	fingers.speed = 20.0
 	fingers.wrap(it.shapes(), g)
 
 
@@ -66,7 +67,7 @@ func let_go() -> void:
 	held = null
 	_from = shown
 	_t = 0.0
-	fingers.speed = 16.0
+	fingers.speed = 11.0
 	_fit_key = ""
 
 
@@ -81,8 +82,10 @@ func show_frame(dt: float, local: bool) -> void:
 		shown = _from.interpolate_with(goal, e)
 	elif held:
 		shown = goal
+	elif local:
+		shown = goal
 	else:
-		shown = shown.interpolate_with(goal, 1.0 - exp(-(38.0 if local else 16.0) * dt))
+		shown = shown.interpolate_with(goal, 1.0 - exp(-16.0 * dt))
 	global_transform = shown
 	if held == null:
 		_empty_fingers()
@@ -98,7 +101,7 @@ func _empty_fingers() -> void:
 		"fist":
 			fingers.pose(0.55, 0.8, 0.85, 0.85, 0.9)
 		"reach":
-			fingers.speed = 16.0
+			fingers.speed = 13.0
 			if reach_to:
 				# close to the thing already, but not touching yet
 				var key := "%d|%.2v" % [reach_to.id, grip.origin * 3.0]
@@ -107,7 +110,7 @@ func _empty_fingers() -> void:
 					fingers.wrap(reach_to.shapes(), grip)
 					_fit = fingers.want.duplicate()
 				for i in 15:
-					fingers.want[i] = lerpf(0.02, _fit[i], 0.42)
+					fingers.want[i] = lerpf(0.02, _fit[i], lerpf(0.42, 0.92, near))
 				fingers.want_spread = 0.09
 		"steady":                                             # holds something still without taking it
 			fingers.speed = 16.0

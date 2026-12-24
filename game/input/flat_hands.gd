@@ -48,12 +48,28 @@ var _moved := 0.0                # how far you moved during this press
 var _pick_spot := Vector3.ZERO
 var _fresh := false              # this press took the thing
 var _dwell := 0.0
-var _pose := Transform3D()       # the held thing, seen from your body, so it never lags behind when you turn
+var _r := Glide.new()            # what you hold, or else your empty right hand, seen from your body, so it never lags behind when you turn
+var _l := Glide.new()            # the left hand, the same way
+var _r_held: Item                # what `_r` stands for
+var _l_does := ""                # what the left hand is on its way to
+var _lure := Glide.new()         # how far the empty hand leans towards what you look at
+var _long := 0.3                 # seconds this reach or this putting down takes
+var _arch := 0.0                 # and how high it goes over things
+var _yaw_v := 0.0
+var _pitch_v := 0.0
+var _go_v := Vector2.ZERO        # walking speed
+var _lift := Vector2.ZERO        # how high it is held over what stands below, and how fast that changes
+var _over_table := Vector2.ZERO  # 1 above the table, 0 beside it, the same way
 var _vessel: Item                # what you pour into or stir in
 var _tip := 0.0                  # radians
 var _shown_tip := 0.0
+var _tip_v := 0.0
 var _ring := Vector2.ZERO        # where the ladle is in the pot
 var _on := Vector2.ZERO          # where the hand is on the dough
+var _soft := Vector2.ZERO        # one of these two as it is shown: a mouse moves in little steps, a hand doesn't
+var _soft_v := Vector2.ZERO
+var _high := 0.0                 # how high the dough is under the hand
+var _high_v := 0.0
 var _dough: Dough
 var _after := Vector3.INF        # what you were working on a moment ago
 var _place := Transform3D()
@@ -88,6 +104,12 @@ func working() -> bool:
 func _go(to: int) -> void:
 	state = to
 	_t = 0.0
+	_r.turn_to()
+
+
+## first your head, then the picture, then the hands: in any other order the things in your hands shake whenever you turn
+func look_round(dt: float) -> void:
+	_turn(dt)
 
 
 func frame(dt: float) -> void:
@@ -103,7 +125,11 @@ func frame(dt: float) -> void:
 	if h.held == null and state not in [FREE, TAKING, KNEAD]:      # a friend took it out of your hand
 		_let_go_left()
 		_go(FREE)
-	_turn(dt)
+	if h.held != _r_held:
+		_r_held = h.held
+		var v := _r.v
+		_r.set_to(cook.global_frame().affine_inverse() * (h.held.global_transform if h.held else h.aim))
+		_r.v = v
 	_see()
 	match state:
 		FREE:
@@ -114,7 +140,7 @@ func frame(dt: float) -> void:
 			_take(dt)
 		CARRY:
 			var wait: Variant = _job.hover(dt) if _job else null
-			_carry(dt, wait if wait != null else _in_hand(), 13.0)
+			_carry(dt, wait if wait != null else _in_hand(dt), 0.36 + 0.05 * h.held.mass)
 			if down:
 				_use()
 		OUT:
@@ -154,7 +180,7 @@ func frame(dt: float) -> void:
 		WORK:
 			var goal := _job.frame(dt, drag)
 			if h.held:
-				_carry(dt, goal, 20.0)
+				_carry(dt, goal, 0.28)
 			if up:
 				_job.end(_moved, _t)
 				if _moved > 0.1:
@@ -190,24 +216,32 @@ func _turn(dt: float) -> void:
 		c.lean_to = goal
 		c.lean_near = 0.5
 		var d := goal - c.head
-		var t := (1.0 - exp(-7.0 * dt)) * (1.0 - smoothstep(0.5, 0.9, _t))
-		c.yaw = lerp_angle(c.yaw, atan2(-d.x, -d.z), t)
-		c.pitch = lerpf(c.pitch, atan2(d.y, Vector2(d.x, d.z).length()), t)
+		var to_yaw := c.yaw + wrapf(atan2(-d.x, -d.z) - c.yaw, -PI, PI)
+		var y := Glide.ease_to(c.yaw, _yaw_v, to_yaw, 0.65, dt)
+		var p := Glide.ease_to(c.pitch, _pitch_v, atan2(d.y, Vector2(d.x, d.z).length()), 0.65, dt)
+		c.yaw = y.x
+		_yaw_v = y.y
+		c.pitch = p.x
+		_pitch_v = p.y
 		_moved += drag.length()
 		_after = goal
 	else:
+		_yaw_v = 0.0
+		_pitch_v = 0.0
 		c.yaw -= look.x
 		c.pitch = clampf(c.pitch - look.y, -1.35, 1.2)
 		var far := state in [TAKING, OUT, PUTTING] and not by_finger      # under a finger the picture must not slide away
-		c.lean_near = 0.8
+		c.lean_near = 0.95
 		if look.length() > 0.004 or walk != Vector2.ZERO:       # you stay bent over the pot until you look away
 			_after = Vector3.INF
 		c.lean_to = (_place.origin if state == PUTTING else over.global_position if state == TAKING and over else _spot) if far and _spot != Vector3.INF else Vector3.INF
 		if _after != Vector3.INF:
 			c.lean_near = 0.5
 			c.lean_to = _after
-	if walk != Vector2.ZERO and not working():
-		var go := c.facing() * Vector3(walk.x, 0, walk.y).limit_length(1.0) * 1.9 * dt
+	var want := walk.limit_length(1.0) * 1.9 if not working() else Vector2.ZERO
+	_go_v = _go_v.lerp(want, 1.0 - exp(-11.0 * dt))            # a step has a beginning and an end
+	if _go_v.length() > 0.01:
+		var go := c.facing() * Vector3(_go_v.x, 0, _go_v.y) * dt
 		c.place = c.kitchen.room_for(c.place, c.place + Vector2(go.x, go.z))
 
 
@@ -236,18 +270,17 @@ func _find() -> Dictionary:
 	var n := cook.camera.project_ray_normal(at)
 	var own := _own()
 	var hit := _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, a + n * 3.0, SEE, own))
-	if hit and hit.collider is Item and not hit.collider.card.has("tray"):
+	var big: Item = hit.collider if hit and hit.collider is Item else null
+	if hand().held or big and not big.card.has("tray") and not big.is_vessel():
 		return hit
-	if hand().held:
-		return hit
-	# a small thing right beside the point counts too
+	# a small thing right beside the point counts too: a handle that leans over the rim is easier to mean than to hit
 	var s := PhysicsShapeQueryParameters3D.new()
 	var ball := SphereShape3D.new()
 	ball.radius = fat
 	s.shape = ball
 	s.collision_mask = Item.LAYER | Item.CARRIED
-	if hit and hit.collider is Item:                       # on a board: first whatever lies on it
-		own.append(hit.collider.get_rid())
+	if big:                                                # on a board or in a pot: first whatever lies there
+		own.append(big.get_rid())
 	s.exclude = own
 	s.transform = Transform3D(Basis(), a + n * 0.2)
 	s.motion = n * (2.4 if hit.is_empty() else maxf(0.05, (hit.position as Vector3).distance_to(a) - 0.2))
@@ -258,7 +291,7 @@ func _find() -> Dictionary:
 		var i := _space().get_rest_info(s)
 		if i:
 			var o := instance_from_id(i.collider_id)
-			if o is Item:
+			if o is Item and not (big and big.is_vessel() and i.point.y < cook.kitchen.rim_of(big)):
 				return {collider = o, position = i.point, normal = i.normal}
 	return hit
 
@@ -336,27 +369,25 @@ func _idle(dt: float) -> void:
 	h.push = 0.0
 	var near := cook.kitchen.table_gap(cook.place) < 0.9 and cook.pitch < 0.1
 	_ready = move_toward(_ready, 1.0 if near else 0.0, dt * 4.0)
-	var goal := cook.rest_place(0, smoothstep(0.0, 1.0, _ready))
+	var rest := cook.rest_place(0, smoothstep(0.0, 1.0, _ready))
+	var f := cook.global_frame().affine_inverse()
+	var lure := Transform3D()
 	if over and job == "take" and hover:
 		_choose_grip(h, over)
 		h.reach_to = over
 		h.mood = "reach"
+		h.near = 0.0
 		var there := over.global_transform * h.grip
-		goal = Transform3D(Basis(goal.basis.get_rotation_quaternion().slerp(there.basis.get_rotation_quaternion(), 0.45)), goal.origin + (there.origin - goal.origin) * 0.22)
+		var half := rest.basis.get_rotation_quaternion().slerp(there.basis.get_rotation_quaternion(), 0.45)
+		lure = Transform3D(Basis(half) * rest.basis.inverse(), (there.origin - rest.origin) * 0.22)
+		lure = Transform3D(f.basis * lure.basis * f.basis.inverse(), f.basis * lure.origin)
 	else:
 		h.reach_to = null
 		h.mood = "rest"
-	_glide(h, goal, 12.0, dt)
-
-
-var _was_frame := Transform3D()
-
-
-## moves a hand softly, but always together with your body
-func _glide(h: Hand, goal: Transform3D, speed: float, dt: float) -> void:
-	var f := cook.global_frame()
-	var now := _was_frame * h.aim if _was_frame != Transform3D() else f.affine_inverse() * h.aim
-	h.aim = f * now.interpolate_with(f.affine_inverse() * goal, 1.0 - exp(-speed * dt))
+	_lure.follow(lure, 0.45, dt, true)
+	var goal := f * rest
+	_r.follow(Transform3D(_lure.x.basis * goal.basis, goal.origin + _lure.x.origin), 0.55, dt)
+	h.aim = cook.global_frame() * _r.x
 
 
 func _choose_grip(h: Hand, it: Item) -> void:
@@ -387,6 +418,10 @@ func _begin() -> void:
 		var f := cook.facing().inverse()
 		var r := f * Vector3(q.x, 0, q.z)
 		_on = Vector2(r.x, r.z).limit_length(_dough.radius * 0.55)
+		_soft = _on
+		_soft_v = Vector2.ZERO
+		_high = _dough.top_at(_spot)
+		_high_v = 0.0
 		_go(KNEAD)
 
 
@@ -397,6 +432,14 @@ func _start_take(it: Item) -> void:
 	_choose_grip(hand(), it)
 	_fresh = true
 	_go(TAKING)
+	_long = clampf(0.15 + hand().aim.origin.distance_to(it.global_transform * hand().grip.origin) * 0.45, 0.20, 0.42)
+	if it.card.has("two"):
+		var o := other()
+		var inv := it.global_transform.affine_inverse()
+		var p := it.global_position
+		o.grip = it.grip_for(o.side, inv * (p - cook.facing().x * it.wide()), inv.basis * _arm(p, o.side))
+		o.reach_to = it
+		_long = maxf(_long, 0.36)
 
 
 func _take(dt: float) -> void:
@@ -404,24 +447,25 @@ func _take(dt: float) -> void:
 	if over == null or not is_instance_valid(over):
 		_go(FREE)
 		return
-	var goal := over.global_transform * h.grip
-	h.mood = "reach"
-	h.reach_to = over
-	h.aim = h.aim.interpolate_with(goal, 1.0 - exp(-26.0 * dt))
-	h.squeeze = minf(1.0, _t / 0.12)
-	if h.aim.origin.distance_to(goal.origin) > 0.02 and _t < 0.16:
-		return
-	h.aim = goal
 	var it := over
+	h.mood = "reach"
+	h.reach_to = it
+	h.near = smoothstep(0.35, 1.0, _t / _long)                 # the fingers close while the hand arrives
+	h.squeeze = h.near
+	var f := cook.global_frame()
+	_r.reach(f.affine_inverse() * it.global_transform * h.grip, _long - _t + dt, dt)
+	h.aim = f * _r.x
+	if _t < _long:
+		return
+	h.aim = it.global_transform * h.grip
 	cook.kitchen.grab(h, it, h.grip)
+	if h.held != it:
+		_go(FREE)
+		return
 	if it.card.has("two"):
 		var o := other()
-		var inv := it.global_transform.affine_inverse()
-		var p := it.global_position
-		var g := it.grip_for(o.side, inv * (p - cook.facing().x * it.wide()), inv.basis * _arm(p, o.side))
-		o.aim = it.global_transform * g
-		cook.kitchen.grab(o, it, g)
-	_pose = cook.global_frame().affine_inverse() * it.global_transform
+		o.aim = it.global_transform * o.grip
+		cook.kitchen.grab(o, it, o.grip)
 	_place_for = Vector3.INF
 	_foot = {}
 	_dwell = 0.0
@@ -453,7 +497,7 @@ func _turned(p: Vector3, flat: bool) -> Basis:
 
 
 ## the quiet place low in the picture where a thing waits until you use it
-func _in_hand() -> Transform3D:
+func _in_hand(dt: float) -> Transform3D:
 	var it := hand().held
 	var v := cook.facing() * Basis(Vector3.RIGHT, cook.pitch * 0.72)
 	var w := it.wide()
@@ -464,8 +508,15 @@ func _in_hand() -> Transform3D:
 		spot = Vector3(0.12, -0.16, -0.52)
 	var p := cook.head + v * spot
 	var b := _turned(p, false)
-	if cook.kitchen.table_gap(Vector2(p.x, p.z)) < it.wide():  # above the table, not in it
-		p.y = maxf(p.y, TABLE_Y + 0.03 + _under(p, it) + (_middle(it).y if it.card.has("two") else 0.06))
+	var above := 1.0 - smoothstep(it.wide(), it.wide() + 0.22, cook.kitchen.table_gap(Vector2(p.x, p.z)))
+	var under := _under(p, it)
+	if _t <= dt:                                             # just taken: no waiting for these two
+		_over_table = Vector2(above, 0.0)
+		_lift = Vector2(under, 0.0)
+	_over_table = Glide.ease_to(_over_table.x, _over_table.y, above, 0.25, dt)
+	_lift = Glide.ease_to(_lift.x, _lift.y, under, 0.30, dt)
+	# above the table, not in it
+	p.y = lerpf(p.y, maxf(p.y, TABLE_Y + 0.03 + _lift.x + (_middle(it).y if it.card.has("two") else 0.06)), clampf(_over_table.x, 0.0, 1.0))
 	# the middle of what you see goes there, not the thing's own zero point
 	return Transform3D(b, p - b * _middle(it))
 
@@ -476,8 +527,9 @@ func _under(p: Vector3, it: Item) -> float:
 	for o in cook.kitchen.items:
 		if o != it and o.holders.is_empty() and o.inside == null and o.skin.mesh:
 			var d := Vector2(o.global_position.x - p.x, o.global_position.z - p.z).length()
-			if d < minf(it.wide(), 0.2) + minf(o.wide(), 0.2):
-				high = maxf(high, o.global_position.y - TABLE_Y + minf(0.12, o.skin.mesh.get_aabb().end.y))
+			var r := minf(it.wide(), 0.2) + minf(o.wide(), 0.2)
+			if d < r + 0.12:
+				high = maxf(high, (o.global_position.y - TABLE_Y + minf(0.12, o.skin.mesh.get_aabb().end.y)) * (1.0 - smoothstep(r, r + 0.12, d)))
 	return clampf(high, 0.0, 0.17)
 
 
@@ -489,13 +541,14 @@ func _middle(it: Item) -> Vector3:
 	return Vector3(0, it.skin.mesh.get_aabb().size.y * 0.5, 0)
 
 
-func _carry(dt: float, goal: Transform3D, speed: float) -> void:
+## eases the held thing to `goal` (in the world); `time`: seconds until it is as good as there
+func _carry(dt: float, goal: Transform3D, time: float, loose := false) -> void:
 	var f := cook.global_frame()
 	var h := hand()
 	h.squeeze = 1.0
 	h.reach_to = null
-	_pose = _pose.interpolate_with(f.affine_inverse() * goal, 1.0 - exp(-speed * dt))
-	_place_hands(f * _pose)
+	_r.follow(f.affine_inverse() * goal, time, dt, loose)
+	_place_hands(f * _r.x)
 
 
 func _place_hands(t: Transform3D) -> void:
@@ -521,10 +574,14 @@ func _use() -> void:
 		"pour":
 			_vessel = over
 			_tip = 0.0
+			_shown_tip = 0.0
+			_tip_v = 0.0
 			_go(POUR)
 		"stir":
 			_vessel = over
 			_ring = Vector2(0.03, 0.03)
+			_soft = _ring
+			_soft_v = Vector2.ZERO
 			_go(STIR)
 		_:
 			_go(OUT)
@@ -536,7 +593,7 @@ func _hold_out(dt: float) -> void:
 	var far := _spot.distance_to(_pick_spot) if _spot != Vector3.INF else 1.0
 	if far > 0.07:
 		_moved = maxf(_moved, far)
-	var goal := _pose
+	var goal := cook.global_frame() * _r.x
 	match job:
 		"put":
 			_find_place()
@@ -562,11 +619,11 @@ func _hold_out(dt: float) -> void:
 	if job != "pour" and job != "stir":
 		_dwell = 0.0
 	if _fresh and _moved < 0.07:                               # only just taken: it comes up a little, so you feel that you have it
-		goal = Transform3D(goal.basis, goal.origin.lerp(_in_hand().origin, 0.25))
+		goal = Transform3D(goal.basis, goal.origin.lerp(_in_hand(dt).origin, 0.25))
 	if it is Dough and job == "put":
 		goal.origin.y += it.hangs() * 0.6
-	goal.origin.y += minf(0.10, (cook.global_frame() * _pose).origin.distance_to(goal.origin) * 0.30)       # over things, not through them
-	_carry(dt, goal, 17.0)
+	goal.origin.y += minf(0.10, (cook.global_frame() * _r.x).origin.distance_to(goal.origin) * 0.30)       # over things, not through them
+	_carry(dt, goal, 0.42, true)
 
 
 func _let_down() -> void:
@@ -577,7 +634,7 @@ func _let_down() -> void:
 		"put":
 			_find_place()
 			if _place_ok:
-				_go(PUTTING)
+				_start_put()
 			else:
 				_go(CARRY)
 		"drop":
@@ -586,22 +643,31 @@ func _let_down() -> void:
 			var q: Vector3 = _hit.position - v.global_position
 			_place.origin = v.global_position + Vector3(q.x, 0, q.z).limit_length(maxf(0.0, v.round_part() - minf(hand().held.wide(), 0.12) - 0.03))
 			_place.origin.y = cook.kitchen.rim_of(v) + 0.015
-			_go(PUTTING)
+			_start_put()
 		"cover":
 			_place = Transform3D(_turned(_spot, true), Vector3(over.global_position.x, cook.kitchen.rim_of(over) + 0.003, over.global_position.z))
-			_go(PUTTING)
+			_start_put()
 		_:
 			_go(CARRY)
 
 
+func _start_put() -> void:
+	var now := cook.global_frame() * _r.x
+	var far := Vector2(now.origin.x - _place.origin.x, now.origin.z - _place.origin.z).length()
+	_long = clampf(0.20 + now.origin.distance_to(_place.origin) * 0.45 + hand().held.mass * 0.03, 0.26, 0.55)
+	_arch = minf(0.11, far * 0.30)
+	_go(PUTTING)
+
+
 func _put(dt: float) -> void:
-	var now := cook.global_frame() * _pose
+	var s := clampf(_t / _long, 0.0, 1.0)
 	var goal := _place
-	var off := Vector2(now.origin.x - goal.origin.x, now.origin.z - goal.origin.z).length()
-	goal.origin.y += minf(0.12, off * 0.7)                      # first across, then down
-	_carry(dt, goal, 24.0)
-	now = cook.global_frame() * _pose
-	if now.origin.distance_to(_place.origin) < 0.006 or _t > 0.45:
+	goal.origin.y += _arch * 16.0 * s * s * (1.0 - s) * (1.0 - s)      # over things, and then straight down
+	var f := cook.global_frame()
+	hand().squeeze = 1.0
+	_r.reach(f.affine_inverse() * goal, _long - _t + dt, dt)
+	_place_hands(f * _r.x)
+	if _t >= _long:
 		_place_hands(_place)
 		var it := hand().held
 		it.follow(0.0)
@@ -711,8 +777,18 @@ func _over_lip(v: Item, tip: float) -> Transform3D:
 func _pour(dt: float) -> void:
 	_tip = clampf(_tip + drag.y * 3.6, 0.0, 1.7)
 	var show := maxf(_tip, 0.22 * smoothstep(0.05, 0.25, _t))        # it leans a little by itself: go on
-	_shown_tip = lerpf(_shown_tip if _t > dt * 1.5 else 0.0, show, 1.0 - exp(-14.0 * dt))
-	_carry(dt, _over_lip(_vessel, _shown_tip), 18.0)
+	var e := Glide.ease_to(_shown_tip, _tip_v, show, 0.13, dt)
+	_shown_tip = e.x
+	_tip_v = e.y
+	_carry(dt, _over_lip(_vessel, _shown_tip), 0.42)
+
+
+## the mouse's little steps, rounded off
+func _round_off(goal: Vector2, dt: float) -> void:
+	var a := Glide.ease_to(_soft.x, _soft_v.x, goal.x, 0.10, dt)
+	var b := Glide.ease_to(_soft.y, _soft_v.y, goal.y, 0.10, dt)
+	_soft = Vector2(a.x, b.x)
+	_soft_v = Vector2(a.y, b.y)
 
 
 # ---------------------------------------------------------------- stirring
@@ -722,7 +798,7 @@ func _in_pot(v: Item) -> Transform3D:
 	var it := hand().held
 	var c := v.global_position
 	var first: Dictionary = v.card.solid[0]
-	var off := f * Vector3(_ring.x, 0, _ring.y)
+	var off := f * Vector3(_soft.x, 0, _soft.y)
 	var low := c + off + Vector3.UP * (float(first.floor) + 0.030)
 	# the handle leans to your side and the hand goes round with it, in smaller circles
 	var arm := _arm(c, 1.0)
@@ -736,7 +812,8 @@ func _in_pot(v: Item) -> Transform3D:
 
 func _do_stir(dt: float) -> void:
 	_ring = (_ring + drag * 0.62).limit_length(maxf(0.02, _vessel.round_part() - 0.066))
-	_carry(dt, _in_pot(_vessel), 20.0)
+	_round_off(_ring, dt)
+	_carry(dt, _in_pot(_vessel), 0.40)
 
 
 ## it leans on the rim with its bowl on the bottom of the other side
@@ -756,7 +833,7 @@ func _leave_ladle() -> void:
 	for i in 3:                                                # the handle does not start in the middle of the bowl
 		b = Basis(Quaternion(level * stick, (rest - (low + b * bar)).normalized())) * level
 	_place = Transform3D(b, low)
-	_go(PUTTING)
+	_start_put()
 
 
 # ---------------------------------------------------------------- kneading
@@ -769,15 +846,20 @@ func _knead(dt: float) -> void:
 	var firm := smoothstep(0.14, 0.40, _t)
 	h.push = firm
 	_on = (_on + drag * 0.55).limit_length(_dough.radius * 0.85)
-	var p := _dough.global_position + cook.facing() * Vector3(_on.x, 0, _on.y)
-	p.y = _dough.top_at(p)
+	_round_off(_on, dt)
+	var p := _dough.global_position + cook.facing() * Vector3(_soft.x, 0, _soft.y)
+	var e := Glide.ease_to(_high, _high_v, _dough.top_at(p), 0.12, dt)
+	_high = e.x
+	_high_v = e.y
+	p.y = _high
 	var arm := _arm(p, 1.0)
 	var z := Vector3(arm.x, 0, arm.z).normalized()
 	var y := (Vector3.UP + z * 0.10).normalized()
 	z = (z - y * z.dot(y)).normalized()
 	var goal := Transform3D(Basis(y.cross(z), y, z), p + z * 0.030)
 	goal.origin.y = maxf(p.y + lerpf(0.030, 0.0165 - 0.020, firm), _dough.floor_y() + 0.0185)      # weight goes into it; how far it gives is the dough's business
-	h.aim = h.aim.interpolate_with(goal, 1.0 - exp(-22.0 * dt))
+	_r.follow(cook.global_frame().affine_inverse() * goal, 0.32, dt)
+	h.aim = cook.global_frame() * _r.x
 
 
 # ---------------------------------------------------------------- the left hand helps where it can
@@ -789,18 +871,35 @@ func _left_hand(dt: float) -> void:
 		help = _vessel
 	elif state == WORK:
 		help = _job.help()
-	if o.held == null:
-		var goal := cook.rest_place(1)
-		if help and help.holders.is_empty():
-			var inv := help.global_transform.affine_inverse()
-			var p := help.global_position
-			o.grip = help.grip_for(-1.0, inv * (p - cook.facing().x * help.wide()), inv.basis * _arm(p, -1.0))
-			o.reach_to = help
-			o.mood = "steady"
-			goal = help.global_transform * o.grip
-		else:
-			o.reach_to = null
-			o.mood = "rest"
-		o.squeeze = 0.0
-		_glide(o, goal, 14.0, dt)
-	_was_frame = cook.global_frame().affine_inverse()
+	var f := cook.global_frame()
+	if o.held:
+		_l.set_to(f.affine_inverse() * o.aim)
+		_l_does = "hold"
+		return
+	var goal := cook.rest_place(1)
+	var does := "rest"
+	if state == TAKING and over and over.card.has("two"):        # both hands go for it together
+		does = "take"
+		goal = over.global_transform * o.grip
+		o.mood = "reach"
+		o.near = hand().near
+	elif help and help.holders.is_empty():
+		does = "help %d" % help.id
+		var inv := help.global_transform.affine_inverse()
+		var p := help.global_position
+		o.grip = help.grip_for(-1.0, inv * (p - cook.facing().x * help.wide()), inv.basis * _arm(p, -1.0))
+		o.reach_to = help
+		o.mood = "steady"
+		goal = help.global_transform * o.grip
+	else:
+		o.reach_to = null
+		o.mood = "rest"
+	o.squeeze = 0.0
+	if does != _l_does:
+		_l_does = does
+		_l.turn_to()
+	if does == "take":
+		_l.reach(f.affine_inverse() * goal, _long - _t + dt, dt)
+	else:
+		_l.follow(f.affine_inverse() * goal, 0.60, dt)
+	o.aim = f * _l.x
