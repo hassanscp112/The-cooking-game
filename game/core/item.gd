@@ -127,6 +127,8 @@ func mine() -> bool:
 
 
 func set_boss(who: int) -> void:
+	if who == kitchen.me():
+		ride(null)
 	if boss != who:
 		boss = who
 		quiet = 0.0
@@ -144,12 +146,35 @@ func hold_changed() -> void:
 	settle()
 
 
-var aboard := false              # it travels in something a friend carries, and bumps into nothing on the way
+var carrier: Item                # it travels in this, in a friend's hands, and bumps into nothing on the way
+var train: Array[Item] = []      # and what travels in this one
+
+
+func ride(v: Item) -> void:
+	if carrier == v:
+		return
+	if carrier:
+		carrier.train.erase(self)
+	carrier = v
+	if v:
+		v.train.append(self)
+		seat = v.global_transform.affine_inverse() * global_transform
+	settle()
+
+
+func unload() -> void:
+	for o: Item in train.duplicate():
+		o.ride(null)
+
+
+## where a friend says it lies in what they carry
+func sits(v: Item) -> void:
+	seat = seat.interpolate_with(v._goal.affine_inverse() * _goal, 0.35)
 
 
 ## loose and yours: the physics moves it. Everything else is moved by somebody
 func settle() -> void:
-	var led := not holders.is_empty() or inside != null or aboard
+	var led := not holders.is_empty() or inside != null or carrier != null
 	collision_layer = CARRIED if led else LAYER
 	collision_mask = 0 if led else 1 | LAYER
 	var still := led or not mine()
@@ -176,10 +201,8 @@ func hear(at: Transform3D, v: Vector3) -> void:
 
 func _physics_process(dt: float) -> void:
 	_clack = maxf(0.0, _clack - dt)
-	var a := not mine() and holders.is_empty() and kitchen.rides_with_a_friend(self)
-	if aboard != a:
-		aboard = a
-		settle()
+	if carrier:
+		return                                               # it is moved along further down
 	if not mine():
 		_goal_age += dt
 		var g := _goal
@@ -188,6 +211,8 @@ func _physics_process(dt: float) -> void:
 		var d := g.origin.distance_to(global_position)
 		var t := 1.0 if d > 0.6 else 1.0 - exp(-20.0 * dt)
 		global_transform = Transform3D(Basis(global_basis.get_rotation_quaternion().slerp(g.basis.get_rotation_quaternion(), t)), global_position.lerp(g.origin, t))
+		for o in train:
+			o.global_transform = (global_transform * o.seat).orthonormalized()
 		return
 	if freeze:
 		quiet = 0.0
@@ -358,7 +383,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	_last_v = st.linear_velocity
 	for i in st.get_contact_count():
 		var other := st.get_contact_collider_object(i)
-		if other is Item and not other.mine() and other.holders.is_empty() and not other.aboard:
+		if other is Item and not other.mine() and other.holders.is_empty() and other.carrier == null:
 			kitchen.claim.call_deferred(other)
 		var hit := st.get_contact_impulse(i).length() / mass
 		if _clack <= 0.0 and hit > 0.22 and bump > 0.12:
