@@ -20,14 +20,22 @@ func begin(on: Item, at: Vector3) -> void:
 	var inv := on.global_transform.affine_inverse()
 	var see := f.cook.facing()
 	var p := inv * at
-	# on the side where the cook stands, wherever they pointed
-	var way := inv.basis * (Vector3(0, 0, 0) + see.z + see.x * clampf(see.x.dot(on.global_basis * p) / 0.3, -0.7, 0.7))
-	way = Vector3(way.x, 0, way.z).normalized()
-	var r: float = on.card.grips[0].rim
-	var c: Vector3 = way * (r - 0.006) + Vector3.UP * (on.card.solid[0].wall[-1][1] - 0.008)
-	var u := Vector3.UP.cross(way).normalized()
-	var arm := inv.basis * f._arm(on.global_transform * c, 1.0)
-	_grip = Grips.best({grips = [{bar = c - u * 0.05, to = c + u * 0.05, r = 0.014, back = Vector3.UP * 0.8 + way * 0.6, diag = 0.0}]}, 1.0, c, arm)
+	# on the side where the cook stands, wherever they pointed; and not on the ladle's handle
+	var to_me := inv.basis * see.z
+	var a := clampf(see.x.dot(on.global_basis * p) / 0.3, -0.8, 0.6) * 0.9
+	for o in on.cargo:
+		var stick := o.seat.basis * Vector3(0, 0, 1)
+		var gap := angle_difference(atan2(stick.x, stick.z), atan2(to_me.x, to_me.z) + a)
+		if absf(gap) < 0.38:
+			a += (0.38 - absf(gap)) * (1.0 if gap > 0.0 else -1.0)
+	var way := Vector3(to_me.x, 0, to_me.z).normalized().rotated(Vector3.UP, a)
+	# the palm lies on the rim from above, the wrist on this side
+	var y := (Vector3.UP * 0.9 + way * 0.45).normalized()
+	var z := inv.basis * f._arm(at, 1.0)
+	z = Vector3(z.x, 0, z.z).normalized() + way * 0.6
+	z = (z - y * z.dot(y)).normalized()
+	var c := way * 0.292 + Vector3.UP * 0.366
+	_grip = Grips._at(Basis(y.cross(z), y, z), c, Vector3(-0.004, -0.0185, -0.052))
 
 
 func frame(_dt: float, drag: Vector2) -> Transform3D:

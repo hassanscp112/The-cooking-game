@@ -80,6 +80,7 @@ var _place_ok := false
 var _foot := {}
 var _ready := 0.0
 var _left := 0.0                 # how much the left hand helps
+var _bare := false               # this job is done with an empty hand
 
 
 func _init() -> void:
@@ -124,7 +125,7 @@ func frame(dt: float) -> void:
 	if not by_finger:
 		at = view_size * 0.5
 	var h := hand()
-	if h.held == null and state not in [FREE, TAKING, KNEAD]:      # a friend took it out of your hand
+	if h.held == null and state not in [FREE, TAKING, KNEAD] and not (state == WORK and _bare):      # a friend took it out of your hand
 		_let_go_left()
 		_go(FREE)
 	if h.held != _r_held:
@@ -209,7 +210,7 @@ func _light(it: Item) -> void:
 	if is_instance_valid(_lit):
 		_lit.skin.material_overlay = null
 	_lit = it
-	if it:
+	if it and not it.card.has("hangs"):                      # a big pot right before your eyes would only look green
 		it.skin.material_overlay = preload("res://look/aimed.tres")
 
 
@@ -551,6 +552,11 @@ func _in_hand(dt: float) -> Transform3D:
 		_lift = Vector2(under, 0.0)
 	_over_table = Glide.ease_to(_over_table.x, _over_table.y, above, 0.25, dt)
 	_lift = Glide.ease_to(_lift.x, _lift.y, under, 0.30, dt)
+	for o in cook.kitchen.items:                              # nor in the side of the big pot
+		if o.card.has("hangs"):
+			var q := p - b * _middle(it) - o.global_position
+			var by := 1.0 - smoothstep(0.02, 0.24, Vector2(q.x, q.z).length() - o.round_part() - it.round_part())
+			p.y = lerpf(p.y, maxf(p.y, cook.kitchen.rim_of(o) + 0.065 + (b * _middle(it)).y), by)
 	# above the table, not in it
 	p.y = lerpf(p.y, maxf(p.y, TABLE_Y + 0.03 + _lift.x + (_middle(it).y if it.card.has("two") else 0.06)), clampf(_over_table.x, 0.0, 1.0))
 	# the middle of what you see goes there, not the thing's own zero point
@@ -596,6 +602,7 @@ func _place_hands(t: Transform3D) -> void:
 
 
 func _start_job() -> void:
+	_bare = hand().held == null
 	_job.begin(over, _spot)
 	_go(WORK)
 
@@ -841,7 +848,7 @@ func _in_pot(v: Item) -> Transform3D:
 	var off := f * Vector3(_soft.x, 0, _soft.y)
 	var wide := v.round_part()
 	var rim := cook.kitchen.rim_of(v) - c.y
-	var low := c + off + Vector3.UP * (maxf(_floor_at(v, _soft.length() + it.round_part()), rim - 0.24) + it.deep() + 0.006)      # in a deep pot not all the way down
+	var low := c + off + Vector3.UP * (maxf(float(first.floor), rim - 0.24) + it.deep() + 0.006)      # in a deep pot not all the way down
 	# the handle leans to your side and the hand goes round with it, in smaller circles
 	var arm := _arm(c, 1.0)
 	arm.y = 0.0
@@ -858,16 +865,6 @@ func _do_stir(dt: float) -> void:
 	_carry(dt, _in_pot(_vessel), 0.40)
 
 
-## how high the inside of a round vessel is, this far from its middle
-func _floor_at(v: Item, r: float) -> float:
-	var first: Dictionary = v.card.solid[0]
-	var w: Array = v.card.get("holds", first.wall)
-	for i in w.size() - 1:
-		if r > float(w[i][0]) and r <= float(w[i + 1][0]):
-			return maxf(first.floor, remap(r, w[i][0], w[i + 1][0], w[i][1], w[i + 1][1]))
-	return float(first.floor) if r <= float(w[0][0]) else float(w[-1][1])
-
-
 ## it leans on the rim with its bowl on the bottom of the other side
 func _leave_ladle() -> void:
 	var it := hand().held
@@ -875,9 +872,12 @@ func _leave_ladle() -> void:
 	var arm := _arm(c, 1.0)
 	arm.y = 0.0
 	arm = arm.normalized()
+	if _vessel is Hung:
+		_place = _vessel.global_transform * _vessel.leaning(it, arm)
+		_start_put()
+		return
 	var wide := _vessel.round_part()
-	var far := maxf(0.0, wide - it.round_part() - 0.052) if wide < 0.2 else -0.05      # a big deep pot: its bowl on this side, or it drowns
-	var low := Vector3(c.x, c.y + _floor_at(_vessel, absf(far) + it.round_part()) + it.deep() + 0.005, c.z) - arm * far
+	var low := Vector3(c.x, c.y + float(_vessel.card.solid[0].floor) + it.deep() + 0.005, c.z) - arm * maxf(0.0, wide - it.round_part() - 0.052)
 	var rest := Vector3(c.x, cook.kitchen.rim_of(_vessel) + 0.014, c.z) + arm * (wide - 0.006)
 	var bar: Vector3 = it.card.solid[1].bar
 	var stick: Vector3 = (it.card.solid[1].to - bar).normalized()

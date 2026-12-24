@@ -340,7 +340,10 @@ def rod(part, path, rad, sides=6, shade=1., rust=.2, see=1., caps=True, start=No
             ends(part, P[k], unit(np.asarray(path[k]) - np.asarray(path[j])), (.8, rust, 0, see))
 
 
-def link(a, long=.106, wide=.056, r=.0088, sides=5):
+LINK = (.114, .064, .0110)                          # length, width, thickness (half)
+
+
+def link(a, long=LINK[0], wide=LINK[1], r=LINK[2], sides=5):
     """one link round the zero point, long along Y; `a` turns it about Y"""
     p = Part()
     w, h = wide / 2 - r, long / 2 - r
@@ -363,9 +366,9 @@ def chain():
     """hangs from the zero point down to the pot's bail; the hook is part of it"""
     p = Part()
     bail = BASE + APEX - PIVOT                        # the bail's middle line, from the pivot
-    pitch = .106 - 4 * .0088 + .002
+    pitch = LINK[0] - 4 * LINK[2] + .002
     hook_top = bail + .150
-    y = hook_top + .0088 + .053 - .0088 * 2
+    y = hook_top + LINK[0] / 2 - LINK[2]
     a, i = .35, 0
     while y < -.02:
         l = link(a)
@@ -375,7 +378,7 @@ def chain():
         a += math.pi / 2 + .10 * (1 if i % 2 else -1)
         i += 1
     # the hook: a bent iron bar like an S, its lower bow holds the bail (which runs along X)
-    r, R = .0105, .027
+    r, R = .0125, .031
     c0 = V(0, bail + (R - BAR - r), 0)
     line = [c0 + V(0, -R * math.sin(t), R * math.cos(t)) for t in np.linspace(-.65, math.pi, 7)]
     top = V(0, hook_top - .021, 0)
@@ -435,7 +438,7 @@ def pot():
         y = P[..., 1]
         a = np.arctan2(P[..., 2], P[..., 0])
         drip = np.clip(np.sin(a * 5 + 1.2) + .7 * np.sin(a * 11 + .4) - .75, 0, 1) * smooth(.10, .31, y)
-        rust = .16 + .30 * N1(P, 7.) + .30 * drip + .22 * smooth(.285, .30, y) * smooth(.325, .312, y)
+        rust = .02 + .42 * N1(P, 7.) + .30 * drip + .22 * smooth(.285, .30, y) * smooth(.325, .312, y)
         soot = .72 * smooth(.17, .02, y)
         shade = (.80 + .20 * N2(P, 8.)) * (1 - .38 * smooth(.274, .296, y) * smooth(.33, .312, y))
         shade = np.where(y > .335, 1.0, shade)
@@ -515,8 +518,8 @@ def ladle():
 # ------------------------------------------------------------ pictures
 # the same list as in scans.py; wood, bark, burned wood, cut ends and earth are the place's own tiles
 TILES = {
-    'iron': ('iron_rust-heavy', .30, .34, (1.02, .98, .95), None),
-    'rust': ('iron_rust-smooth', .75, .50, (1.05, .92, .85), None),
+    'iron': ('iron_rust-heavy', .35, .62, (1.16, .98, .93), None),
+    'rust': ('iron_rust-smooth', .80, .70, (1.05, .92, .85), None),
 }
 
 
@@ -541,7 +544,7 @@ def rope_tile():
             fy, fx = y - yi, x - xi
             out[k, i] = ((strip[yi, xi] * (1 - fx) + strip[yi, xi + 1] * fx) * (1 - fy) + (strip[yi + 1, xi] * (1 - fx) + strip[yi + 1, xi + 1] * fx) * fy)
     g = (out @ [.3, .59, .11])[..., None]
-    out = np.clip((g - .30) * 1.5 + .30, .03, 1) * np.array([1.12, .90, .60]) * .74   # hemp that has hung over smoke
+    out = np.clip((g - .30) * 1.5 + .30, .03, 1) * np.array([1.18, .86, .52]) * .92   # hemp that has hung over smoke
     return np.concatenate([out, out], 1)                                            # twice round
 
 

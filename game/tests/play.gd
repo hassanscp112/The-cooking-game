@@ -187,6 +187,9 @@ func _do(c: String) -> void:
 			_mark = w[1]
 		"see":
 			print("SEE state ", f.state, " job ", f.job, " over ", f.over.kind if f.over else "", " held ", f.hand().held.kind if f.hand().held else "", " cargo ", f.hand().held.cargo.size() if f.hand().held else 0, " done ", f.done, " place ", f._place.origin.snappedf(0.001), f._place_ok)
+		"swing":                                            # how far the big pot hangs out of the middle, metres
+			var pot := thing("cauldron") as Hung
+			print("SWING ", (pot.lean * Hung.LONG).snappedf(0.001), " fast ", snappedf(pot.speed.length() * Hung.LONG, 0.01), " ladle ", thing("ladle").global_position.snappedf(0.01))
 		"say":
 			for it in main.kitchen.items:
 				print(it.id, " ", it.kind, " ", it.global_position.snappedf(0.001), " up ", snappedf(it.global_basis.y.y, 0.01), " v ", snappedf(it.linear_velocity.length(), 0.01), " held ", it.holders.size(), " boss ", it.boss)

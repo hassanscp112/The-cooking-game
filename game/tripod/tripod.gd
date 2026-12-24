@@ -31,11 +31,12 @@ func _ready() -> void:
 	for n in kitchen.get_parent().get_children():
 		if n is Clearing:
 			night = n.night
-	for part in [["Poles", ["wood", "burned", "bark"]], ["Pole_Ends", ["log_end", "burned", "moss"]], ["Heaps", ["earth", "leaves", "moss"]]]:
+	for part in [["Poles", ["wood", "burned", "bark"], Color(1.12, 0.86, 0.66)], ["Pole_Ends", ["log_end", "burned", "moss"], Color.WHITE], ["Heaps", ["earth", "leaves", "moss"], Color.WHITE]]:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://look/scan.gdshader")
 		for i in 3:
 			m.set_shader_parameter("tile_" + "abc"[i], load("res://assets/scans/%s.png" % part[1][i]))
+		m.set_shader_parameter("tint", part[2])
 		_still(part[0], m, night)
 	var rope := ShaderMaterial.new()
 	rope.shader = preload("res://look/scan.gdshader")
@@ -60,6 +61,8 @@ func _ready() -> void:
 		if it.kind == "ladle":
 			it.skin.material_override = spoon
 			it.skin.layers = 2
+			it.home = pot.global_transform * pot.leaning(it, Vector3(-1, 0, -0.8).normalized())
+			it.global_transform = it.home
 
 
 func _still(part: String, m: ShaderMaterial, night: Night) -> MeshInstance3D:

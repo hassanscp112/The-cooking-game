@@ -16,6 +16,7 @@ var pull := Vector2.INF          # a hand holds it out here (radians), INF: nobo
 var _own := false                # that hand is ours
 var _tilt := Vector2.ZERO        # the pot nods on its hook, a little late
 var _tilt_v := Vector2.ZERO
+var _rest := {}                  # ladle -> how it leans in the pot
 var _was := {}                   # held thing -> where it was
 var _tell := 0.0
 var _creak := 0.0
@@ -26,6 +27,11 @@ func _dress() -> void:
 	super()
 	skin.layers = 2                                      # the fire's own lamp would sit inside it
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
+
+## nobody else's hand empties it
+func empty_out() -> void:
+	pass
 
 
 ## it is never loose and never carried
@@ -51,6 +57,21 @@ func is_vessel() -> bool:
 func hanging(l: Vector2, nod := Vector2.ZERO) -> Transform3D:
 	var b := _bent(l)
 	return Transform3D(b * _bent(nod), top + b * Vector3(0, -LONG, 0))
+
+
+## a ladle left in it: the bowl down on the side of `arm`, where a cook stands, and the long shaft on the rim, so the grip waits for the hand
+## (in the pot's own space)
+func leaning(it: Item, arm: Vector3) -> Transform3D:
+	var bar: Vector3 = it.card.solid[1].bar
+	var stick: Vector3 = (it.card.solid[1].to - bar).normalized()
+	var level := Basis(Vector3.UP, atan2(arm.x, arm.z))
+	var w: Array = card.solid[0].wall
+	var low := arm * 0.055 + Vector3.UP * (float(card.solid[0].floor) + it.deep() + 0.034)
+	var rest := arm * (float(w[-1][0]) - 0.004) + Vector3.UP * (float(w[-1][1]) + 0.016)
+	var b := level
+	for i in 4:                                          # the shaft does not start in the middle of the bowl
+		b = Basis(Quaternion(level * stick, (rest - (low + b * bar)).normalized())) * level
+	return Transform3D(b, low)
 
 
 func _bent(l: Vector2) -> Basis:
@@ -79,12 +100,35 @@ func _process(dt: float) -> void:
 	global_transform = hanging(lean, _tilt)
 	if chain:
 		chain.basis = _bent(lean)
+	_keep_ladles(dt)
 	_sound(dt)
 	if _own and kitchen.linked() and multiplayer.get_peers():
 		_tell += dt
 		if _tell > TELL:
 			_tell = 0.0
 			_hear_pull.rpc(pull)
+
+
+## A ladle that is let go in it leans on the rim and swings along. It would slide down into the soup if it were left to the physics
+func _keep_ladles(dt: float) -> void:
+	for it in kitchen.items:
+		if it.kind != "ladle" or it.holders or it.inside:
+			continue
+		var p := global_transform.affine_inverse() * it.global_position
+		if p.y < 0.0 or p.y > 0.40 or Vector2(p.x, p.z).length() > 0.27:
+			continue
+		var arm := global_basis.inverse() * (it.global_basis * Vector3(0, 0, 1))
+		arm = Vector3(arm.x, 0, arm.z)
+		cargo.append(it)
+		it.inside = self
+		it.seat = global_transform.affine_inverse() * it.global_transform
+		it.settle()
+		it.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		_rest[it.id] = leaning(it, arm.normalized() if arm.length() > 0.1 else Vector3.FORWARD)
+	for it in cargo:
+		if _rest.has(it.id):
+			it.seat = it.seat.interpolate_with(_rest[it.id], 1.0 - exp(-14.0 * dt))
+		it.global_transform = global_transform * it.seat
 
 
 ## what moves in it, or along it, takes it with it
