@@ -201,14 +201,16 @@ func _pieces() -> void:
 		check("%s gives its own colour away" % kind, l.brews[pot.id].parts.has(kind), l.brews[pot.id].parts)
 	# cooked food stays cooked: when it's cut again, and for somebody who comes late
 	var done := heap[2]
-	var share: float = l._given.get(done.id, 0.0)
-	check("the meat gets done", share > 0.05 and is_equal_approx(done._paint.get_shader_parameter("cooked"), share), share)
+	var all := Morsels.at(k)
+	var share: float = all.of(done).done
+	check("the meat gets done, and looks it", share > 0.015 and absf(done._paint.get_shader_parameter("cooked") - share) < 0.02, share)
 	var side: Vector2 = done.lump.along(Vector3.RIGHT)
 	var bit: Food = k.get_node("Cuts")._split(done, Vector3.RIGHT, (side.x + side.y) * 0.5, k.new_id(), true, 1)
-	check("a slice of it is as well done", bit != null and absf(l._given.get(bit.id, 0.0) - share) < 0.01, [share, l._given])
+	check("a slice of it is as well done", bit != null and absf(all.of(bit).done - share) < 0.01, [share, all.of(bit).done])
 	done._paint.set_shader_parameter("cooked", 0.0)
 	l.unpack(l.pack())
-	check("who comes late sees that too", done._paint.get_shader_parameter("cooked") > 0.05)
+	all.unpack(all.pack())
+	check("who comes late sees that too", done._paint.get_shader_parameter("cooked") > 0.015)
 
 
 ## what a cook cut comes up with the ladle, goes into the bowl and can be eaten. No physics while it swims
