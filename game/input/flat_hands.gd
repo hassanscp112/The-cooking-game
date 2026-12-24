@@ -211,7 +211,7 @@ func _light(it: Item) -> void:
 		_lit.skin.material_overlay = null
 	_lit = it
 	if it:
-		it.skin.material_overlay = preload("res://look/aimed.tres")
+		it.skin.material_overlay = Paint.aimed(it.skin)
 
 
 # ---------------------------------------------------------------- looking and walking
