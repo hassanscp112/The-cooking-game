@@ -1,0 +1,51 @@
+# The game (Godot 4.8)
+
+First step of the plan: the hands test. One table in the forest, two to four cooks, and everything on it can be taken, carried, poured, stirred, kneaded and handed over. The look is not finished, and there are no sounds yet.
+
+## Play
+| | Mouse | Finger |
+|---|---|---|
+| Look around | move the mouse | drag on an empty place |
+| Take a thing | aim the dot at it and click | tap it |
+| Put it down, drop it in, cover with it | aim and click | tap the place |
+| Pour, stir | aim at the vessel, hold and move | hold on the vessel and move |
+| Knead | aim at the dough with an empty hand, hold and move | hold on the dough and move |
+| Drag and drop | hold, move, let go | the same |
+| Walk | WASD | stick, lower left |
+| Menu | Esc | three lines |
+
+The hand finds its own way: it reaches, closes and places by itself, and the player only drives one simple motion at a time. The first controls, where the mouse moved the hand directly, were too hard. They are kept in `../archive/hands-v1/`.
+
+Together: one player presses Start cooking. The others, on the same Wi-Fi, pick that kitchen from the list or type its number.
+
+## How it is built
+- `core/` the kitchen. A hand is only a place in space (`Hand.aim`) and how hard it closes (`Hand.squeeze`). Mouse, finger, network and later a VR controller all set just those two.
+- `input/` turns a look or a tap into what the hand does. `flat_hands.gd` decides what a click means here, finds a free place to put things and moves the hand there. `mouse.gd` and `touch.gd` only feed it.
+- `input/jobs/` one file per hand motion that is more than pour, stir or knead (see `input/hand_job.gd`). Bigger pieces of the kitchen (soup, cuts) are nodes of their own, see `PARTS` in `core/kitchen.gd`.
+- `core/item.gd` a held thing is exactly where the hand is and pushes nothing. What lies in a held vessel travels along as its cargo and slides out over the lip when it is tipped far enough.
+- `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
+- `core/dough.gd` dough that keeps its shape and its amount.
+- `core/net.gd` finding and joining on the same Wi-Fi. Can be replaced by an online service without touching the kitchen.
+- `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
+- `ui/` start sign, small moving pictures for pour, stir and knead, menu, speed check. `sound/`, `world/` as named.
+
+Whoever holds a thing moves it, and the others see it. Dough is sent as presses, not as shapes.
+
+## Test
+    godot --headless --fixed-fps 60 res://tests/run.tscn     # the rules of the kitchen
+    godot --headless --fixed-fps 60 res://tests/run.tscn -- _pouring _fingers     # only some of them
+    CookingHands.exe -- practice 300                         # a finished build plays by itself for 300 seconds, then closes
+    tests/two.sh                                             # two players, then compares their tables
+    godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
+
+## Build
+    godot --headless --export-release Windows build/CookingHands.exe
+    godot --headless --export-release Android build/CookingHands.apk
+
+Android needs `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER` and `_PASSWORD`. Always sign with the same key, or phones refuse the update. Keys never go into this repository.
+
+## Pictures and models
+Everything in `assets/` is made by the scripts in `tools/art/`. The clearing (`assets/scans`, `assets/place`) comes from CC0 photo scans through `scans.py` and `place.py`; its sources are in `assets/scans/SOURCES.md`. The cart comes from `art/cart/`. Fonts: Grenze Gotisch and Alegreya Sans, both under the SIL Open Font License 1.1.
+
+## Sounds
+None yet. Only cuts of real CC0 recordings may go in, each with its recording, author, link and licence in a list. Nothing made by code or by AI. The first sounds were made by code and are out; their script is in `../archive/sounds-made-by-code/`.
