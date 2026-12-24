@@ -111,7 +111,7 @@ func _running() -> void:
 	f.walk = Vector2.ZERO
 	await wait(0.8)
 	var slid := c.place.distance_to(at)
-	check("and slides on a bit", slid > 0.6 and slid < 1.6, slid)
+	check("and stands within a step", slid > 0.2 and slid < 0.65, slid)
 
 
 func _jumping() -> void:
@@ -188,7 +188,7 @@ func _with_a_bowl() -> void:
 			f.walk = Vector2.ZERO
 		most = maxf(most, b.global_basis.y.angle_to(Vector3.UP))
 	check("the hand stays on it at full speed", _gap < 0.002, _gap)
-	check("a sprint makes it lean", most > 0.12 and most < 0.5, most)
+	check("a sprint makes it lean, only a little", most > 0.03 and most < 0.16, most)
 	f.look_to(Vector3(12, 3, 1.9))
 	await wait(0.1)
 	check("a full bowl is not thrown", f.job == "offer", f.job)
