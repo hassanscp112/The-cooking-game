@@ -146,6 +146,7 @@ class Steed(Folk):
             leg = step(96, 82, y) * step(4, 9, q[:, 0]) * step(-18, -26, z)
             sho = step(5, 11, q[:, 0]) * step(-22, -34, z) * step(134, 112, y) * step(-66, -56, z) * .62
             m = np.maximum(leg, sho * (1 - ne[:, 0])) * on
+            m = np.maximum(m, step(77, 66, y) * (z < 10) * on)                              # below the breastbone there is nothing but leg
             j = [step(108, 96, y), step(90, 80, y), step(49, 41, y - .15 * (z + 40)), step(20.5, 13.5, y), step(9.6, 8.0, y)]
             for i in range(1, 5):
                 j[i] = np.minimum(j[i], j[i - 1])

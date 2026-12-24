@@ -128,8 +128,8 @@ func _leg(n: int) -> float:
 		var was := rest[d.ankle] - rest[d.blade]
 		var swing := atan2(-reach.z, -reach.y) - atan2(-was.z, -was.y)
 		var up_ := clampf(1.0 - reach.length() / was.length(), 0.0, 0.4)
-		_child(d.blade, turn[f] * Basis(Vector3.RIGHT, swing * 0.55))
-		_child(d.arm, turn[f] * Basis(Vector3.RIGHT, swing * 0.62 + up_ * 0.9))
+		_child(d.blade, turn[f] * Basis(Vector3.RIGHT, swing * 0.62))
+		_child(d.arm, turn[f] * Basis(Vector3.RIGHT, swing * 0.72 + up_ * 0.9))
 		_child(d.elbow, turn[d.arm])
 	else:
 		_child(d.thigh, turn[at.body])

@@ -39,6 +39,7 @@ def skin(tris=3000):
         m = trimesh.intersections.slice_mesh_plane(m, n, o, cap=False)
     v, t = np.asarray(m.vertices), np.asarray(m.faces)
     t = t[~(v[t][..., 0] < 1e-4).all(1)]
+    t = t[~((v[t][..., 1] > 12.) & (v[t][..., 1] < 27)).all(1)]                 # what the socks hide would only poke through them
     area = np.linalg.norm(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]), axis=1)
     t = t[area > 1e-4]
     size = 236

@@ -11,7 +11,8 @@ const BEAT := {calm = 2.6, happy = 0.26, begging = 0.5, asleep = 1.3, sniffing =
 const FACE := Vector2(0.22, 0.46)
 const FACE_IN := Vector3(0, -0.241, -0.246)       # the middle of the face, from the head's joint
 const LOOKS_UP := 0.575                           # the face of a horse at rest looks up by so much, radians
-const ORDER: Array[float] = [0.25, 0.75, 0.0, 0.5]       # when each hoof is lifted in a stride: left hind, left fore, right hind, right fore
+const ORDER: Array[float] = [0.25, 0.75, 0.0, 0.5]       # when each hoof is lifted in a stride: right hind, right fore, left hind, left fore
+const UNDER := 0.07                               # walking, all four come down so much further under its belly
 const DOWN := 0.62                                # so much of a stride a hoof stands
 const LOOKS := {"brown": "res://assets/horse/horse.png"}
 
@@ -28,10 +29,11 @@ var _path: Array[Vector3] = []
 var _end := INF                                   # and which way it stands at the end of it
 var _turning := 0.0
 var _beat := 0.0                                  # where in its stride it is
+var _going := false
 var _feet: Array[Dictionary] = []
 var _t := 0.0
 var _luck := RandomNumberGenerator.new()
-var _drop := Soft.new(0.0, 2.6, 1.0)
+var _drop := Soft.new(0.0, 0.8, 1.0)
 var _sway := Soft.new(Vector3.ZERO, 0.5, 1.0)     # lean of the trunk while it rests a leg
 var _rested := 0.0                                # until it changes the leg
 var _rest_leg := 2
@@ -120,7 +122,7 @@ static func yaw_to(d: Vector3) -> float:
 
 
 func _home(n: int, p: Vector3, a: float) -> Vector3:
-	var w := p + Basis(Vector3.UP, a) * bones.home[n]
+	var w := p + Basis(Vector3.UP, a) * (bones.home[n] + Vector3(0, 0, (UNDER if n < 2 else -UNDER) * clampf(speed, 0.0, 1.0)))
 	w.y = ground.call(w)
 	return w
 
@@ -183,10 +185,11 @@ func _travel(dt: float) -> void:
 
 func _step(dt: float) -> void:
 	var v := maxf(speed, absf(_turning) * 0.55)
-	var secs := (0.52 + 0.50 * v) / maxf(v, 0.18)             # one whole stride
+	var secs := (0.52 + 0.40 * v) / maxf(v, 0.18)             # one whole stride
 	var moving := v > 0.06
 	if moving:
-		_beat = fposmod(_beat + dt / secs, 1.0)
+		_beat = fposmod(_beat + dt / secs, 1.0) if _going else 0.93        # it sets off with its left fore
+	_going = moving
 	for n in 4:
 		var f := _feet[n]
 		var p := fposmod(_beat - ORDER[n] + 1.0, 1.0)         # 0: it is lifted now
@@ -216,7 +219,7 @@ func _step(dt: float) -> void:
 			f.at = f.from.lerp(to, e)
 			f.turn = lerp_angle(f.from_turn, a, e)
 			f.high = hop * (0.125 if n < 2 else 0.095) * much
-			f.roll = lerpf(f.from_roll, 0.0, e) - 0.95 * much * sin(PI * pow(f.t, 0.62)) * (1.0 if f.t < 0.9 else (1.0 - f.t) * 10.0)
+			f.roll = lerpf(f.from_roll, 0.0, e) - 1.0 * much * sin(PI * pow(f.t, 0.78)) * (1.0 if f.t < 0.9 else (1.0 - f.t) * 10.0)
 			if f.t >= 1.0:
 				f.up = false
 				f.at = to
@@ -224,8 +227,8 @@ func _step(dt: float) -> void:
 				f.roll = 0.0
 				stepped.emit(n, clampf(0.4 + speed * 0.5, 0.3, 1.0))
 		elif moving:                                         # the heel comes up before the whole hoof does
-			var late := smoothstep(0.80, 1.0, p)
-			f.roll = -0.38 * late * minf(1.0, speed)
+			var late := smoothstep(0.72, 1.0, p)
+			f.roll = -(0.42 if n < 2 else 0.62) * late * minf(1.0, speed)
 		else:
 			f.roll = move_toward(f.roll, -0.62 * _slack[n], dt * 1.4)
 
@@ -268,7 +271,7 @@ func _trunk(dt: float) -> void:
 	_sway.follow(Vector3(side, sin(_t * 0.43) * 0.5, sin(_t * 0.31 + 1.0) * 0.5), dt)
 	var s: Vector3 = _sway.now
 	var breath := sin(_t * TAU * lerpf(0.27, 0.17, quiet))
-	_drop.follow(minf(bones.too_far + 0.006 + (_drop.now as float) if bones.too_far > 0.0005 else maxf(0.0, (_drop.now as float) - 0.03), 0.09), dt)
+	_drop.follow(0.030 * go, dt)
 	bones.lift = Vector3(-0.022 * s.x + 0.006 * s.y + 0.016 * sin(w) * go, -(_drop.now as float) - 0.012 * absf(s.x) + 0.011 * cos(2.0 * w) * go, 0.004 * s.z)
 	bones.tilt = Vector3(slope + 0.010 * cos(2.0 * w + 0.9) * go, 0.020 * sin(w + 0.4) * go, -0.060 * s.x + 0.022 * sin(w) * go)
 	bones.bend = Vector3(-0.012 * cos(2.0 * w) * go + 0.004 * breath, clampf(_turning * 0.16, -0.14, 0.14) - 0.016 * sin(w) * go, 0.050 * s.x - 0.020 * sin(w) * go)
@@ -280,11 +283,12 @@ func _trunk(dt: float) -> void:
 		bones.fold[n] = 0.16 * load_ - 0.30 * _slack[n] - 0.35 * clampf(f.high * 8.0, 0.0, 1.0)
 	# the tail: heavy, always a little late, and now and then after a fly
 	_tail_lag.follow(-_turning * 0.5 + 0.10 * sin(w) * go, dt)
-	var q := _swish * _swish * (3.0 - 2.0 * _swish)
+	var x := 1.0 - _swish
+	var q := smoothstep(0.0, 0.22, x) * smoothstep(1.0, 0.45, x)
 	var much: Array[float] = [0.22, 0.42, 0.52, 0.48]
 	var back: Array[float] = [0.10, 0.02, -0.05, -0.04]
 	for i in 4:
-		var wave := sin((1.0 - _swish) * 9.0 - i * 0.75) * q * _swish_side * much[i]
+		var wave := sin(x * 9.5 - i * 0.75) * q * _swish_side * much[i]
 		bones.tail[i] = Vector2(back[i] * (go + 0.6 * q), wave + (_tail_lag.now as float) * 0.30 + 0.025 * sin(_t * 0.9 - i * 0.6))
 
 
