@@ -179,7 +179,7 @@ func _make_front() -> void:
 	var t := _dark("The Cooking Game", 62)
 	t.add_theme_font_override("font", title_font)
 	v.add_child(t)
-	v.add_child(_dark("Hands test", 30))
+	v.add_child(_dark("Test " + str(ProjectSettings.get_setting("application/config/version")), 30))
 	v.add_child(_button("Start cooking", func() -> void: start.emit()))
 	var h := _dark("Kitchens on this Wi-Fi", 26)
 	v.add_child(h)
