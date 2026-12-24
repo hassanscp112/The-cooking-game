@@ -358,7 +358,7 @@ func _in_and_out() -> void:
 	var d := lid.global_position - pot.global_position
 	check("the lid lies on the pot", d.y > 0.14 and d.y < 0.19 and Vector2(d.x, d.z).length() < 0.02 and lid.global_basis.y.y > 0.97, "%s up %.2f" % [d, lid.global_basis.y.y])
 	out.call("the lid")
-	await pick(pot, Vector3(0.198, 0.13, 0))
+	await pick(pot, Vector3(-0.198, 0.13, 0))
 	check("both hands carry the pot", pot.holders.size() == 2)
 	check("with all that is in it", pot.cargo.size() == 4, pot.cargo.size())
 	await put(0.0, 0.1)
@@ -557,7 +557,7 @@ func _quick() -> void:
 	k.flat.grip = true
 	k.flat.grip = false
 	await wait(0.6)
-	check("a click shorter than a frame takes the onion", held() == onion)
+	check("a click shorter than a frame takes the onion", held() == onion, "%s held %s job %s over %s" % [onion.global_position, held(), k.flat.job, k.flat.over])
 	await look_at_place(func() -> Vector3: return Vector3(0.1, 1.0, -0.6))
 	k.flat.grip = true
 	k.flat.grip = false

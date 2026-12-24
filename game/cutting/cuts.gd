@@ -22,6 +22,7 @@ class Slit:
 	var skins: Array[MeshInstance3D] = []
 	var paints: Array[ShaderMaterial] = []
 	var deep := 0.0                       # 0 on the skin .. 1 through
+	var ground := -1.0                    # what the food lies on: an edge that touches it is through
 
 var kitchen: Kitchen
 var slits := {}                           # number of the food -> Slit, only for my own knives
@@ -144,6 +145,13 @@ func _bite(food: Food, knife: Transform3D, heel: Vector3, tip: Vector3) -> void:
 		s.paints.append(p)
 	food.skin.visible = false
 	slits[food.id] = s
+	var but: Array[RID] = []
+	for it in kitchen.items:
+		if it is Food or it.holders:
+			but.append(it.get_rid())
+	var under := food.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(food.global_position, food.global_position + Vector3.DOWN * 0.3, 1 | Item.LAYER, but))
+	if under:
+		s.ground = under.position.y
 	kitchen.claim(food)
 	if not food.freeze:
 		food.linear_velocity = Vector3.ZERO
@@ -174,7 +182,7 @@ func _deeper(s: Slit, heel: Vector3, tip: Vector3) -> void:
 	s.deep = clampf((hi - at) / maxf(hi - lo, 0.0001), 0.0, 1.0)
 	for p in s.paints:
 		p.set_shader_parameter("edge", Vector4(up.x, up.y, up.z, at))
-	if at < lo + minf(TOUCH, (hi - lo) * 0.5):
+	if at < lo + minf(TOUCH, (hi - lo) * 0.5) or (heel.y + tip.y) * 0.5 < s.ground + 0.0016:
 		_finish(s)
 
 
@@ -225,11 +233,11 @@ func _finish(s: Slit) -> void:
 		var thick := span.y - span.x
 		var tall := piece.top() - (piece.global_position.y * 2.0 - piece.top())
 		if thick < tall * 0.75:
-			var spin := float(food.traits.falls) * lerpf(4.2, 2.0, thick / (tall * 0.75))
+			var spin := float(food.traits.falls) * lerpf(6.0, 3.0, thick / (tall * 0.75))
 			piece.angular_velocity = Vector3.UP.cross(out) * spin
-			piece.linear_velocity = out * (spin * tall * 0.5 + 0.02)
+			piece.linear_velocity = out * (spin * tall * 0.5 + 0.06)
 		else:
-			piece.linear_velocity = out * 0.05
+			piece.linear_velocity = out * 0.28
 	through.emit(food, piece)
 
 

@@ -9,6 +9,10 @@ enum { ABOVE, IN, DOWN }
 
 const PULL := 0.42               # metres of knife for a movement as high as the picture
 const SIDE := 0.30
+const FAST := 0.85                # metres a second: faster than this the hand can't follow
+const DROP := 1.25                # and this fast it falls in a chop
+const HOP := 0.055                # how high it goes between two chops
+const NEAR := 0.40                # how close the head comes to the board
 
 var _food: Food                  # what I cut
 var _root := -1
@@ -27,6 +31,10 @@ var _stroke_v := 0.0
 var _auto := -1.0                # seconds into a chop that runs by itself after a short press
 var _last := 0.0
 var _speed := 0.0
+var _sure := false               # pulled down so far that this chop goes through, even if the hand is already on its way up
+var _wait := 0.0
+var _lift := false               # after a cut: up it goes, all the way
+var _along := 0.0                # sideways movement that came while the blade was still in the food
 
 
 func title() -> String:
@@ -124,7 +132,7 @@ func _pose() -> Transform3D:
 	var x := Vector3.UP.cross(z).normalized()
 	var own := Basis(Quaternion(((e[1] as Vector3) - (e[0] as Vector3)).normalized(), Vector3.FORWARD))
 	var b := Basis(x, z.cross(x), z) * own
-	var c := (e[0] as Vector3).lerp(e[1], 0.5)
+	var c := (e[0] as Vector3).lerp(e[1], 0.62)                 # towards the tip, so the hand does not cover the food
 	return Transform3D(b, Vector3(_at.x, _high, _at.z) + _blade * _stroke - b * c)
 
 
@@ -176,13 +184,18 @@ func begin(on: Item, at: Vector3) -> void:
 
 
 func help() -> Item:
-	if not is_instance_valid(_food) or _food.holders or _food.wide() < 0.028:
+	if not is_instance_valid(_food) or _food.holders or _food.wide() < 0.024:
 		return null
 	var n := _blade.cross(Vector3.UP)
 	var inv := _food.global_basis.inverse()
 	var span := _food.lump.along(inv * n)
 	var left := _food.global_position.dot(n) - _food.mid.dot(inv * n) + span.x
-	return _food if _at.dot(n) - left > 0.055 else null       # no fingers under the blade
+	if _at.dot(n) - left < 0.045:                             # no room for fingers beside the blade
+		_food.steady = Vector3.INF
+		return null
+	_food.steady = Vector3(_at.x, _food.global_position.y, _at.z)
+	_food.steady_way = -n
+	return _food
 
 
 func work_at() -> Vector3:
@@ -190,6 +203,7 @@ func work_at() -> Vector3:
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
+	f.cook.lean_near = NEAR
 	_turn(f.turn if _state != IN else 0.0)
 	_want -= drag.y * PULL
 	_step(dt, drag.x)
@@ -203,39 +217,62 @@ func _step(dt: float, side: float) -> void:
 	var bite: Object = _cuts().bite()
 	match _state:
 		ABOVE:
-			_at += _blade.cross(Vector3.UP) * side * SIDE
-			_feel(_food)
-			_want = minf(_want, _top + 0.075)
-			_high = lerpf(_high, maxf(_want, _top + 0.0005), 1.0 - exp(-32.0 * dt))
+			_along += side * SIDE
+			var food_top := _top - (_top - _floor) * 0.6
+			if _want < food_top and not _food.traits.saw and _top > _floor + 0.002:
+				_sure = true                                       # a chop: from here on the knife finishes what the hand began
+			if _sure:
+				_high = maxf(_top - 0.001, _high - DROP * minf(dt, 0.03))
+			else:
+				var by := _along * (1.0 - exp(-28.0 * dt))
+				_along -= by
+				_at += _blade.cross(Vector3.UP) * by
+				_feel(_food)
+				_want = minf(_want, _top + HOP)
+				_high = lerpf(_high, maxf(_want, _top + 0.0005), 1.0 - exp(-32.0 * dt))
 			_stroke = lerpf(_stroke, 0.0, 1.0 - exp(-10.0 * dt))
-			if _want < _top and _high < _top + 0.004:
+			if (_sure or _want < _top) and _high < _top + 0.004:
 				_state = IN if _top > _floor + 0.002 else DOWN
 				_bite_top = _top
-				_speed = 0.0
+				_speed = DROP * 0.6 if _sure else 0.0
+				_wait = 0.0
+				_lift = false
 		IN:
-			_sink(dt, side, bite.food if bite else _food)
-			if _want > _high:
+			_along += side * SIDE * (0.0 if _food.traits.saw else 1.0)
+			var food: Food = bite.food if bite else _food
+			if _want < _bite_top - (_bite_top - _floor) * 0.7 - float(food.traits.hard) and not food.traits.saw:
+				_sure = true
+			_sink(dt, side, food)
+			if _want > _high and not _sure:
 				_high = lerpf(_high, _want, 1.0 - exp(-22.0 * dt))
 				if _high > _bite_top:
 					_state = ABOVE
+					_sure = false
 			if _high <= _floor + 0.0004:
 				_high = _floor + 0.0004
 				_want = maxf(_want, _high - 0.004)
 				_state = DOWN
 				_knock()
 		DOWN:
+			_wait += dt
+			if bite and _wait < 0.25:                           # the hand is still on its way down
+				_high = _floor + 0.0004
+				return
+			_along += side * SIDE
 			_want = maxf(_want, _floor - 0.004)
-			_high = lerpf(_high, maxf(_want, _floor + 0.0004), 1.0 - exp(-30.0 * dt))
-			_at += _blade.cross(Vector3.UP) * side * SIDE * smoothstep(0.3, 0.6, (_high - _floor) / maxf(0.012, _bite_top - _floor))
-			if _high > _floor + (_bite_top - _floor) * 0.6 + 0.004:
+			_want = minf(_want, _bite_top + HOP)
+			_lift = _lift or _want > lerpf(_floor, _bite_top, 0.6)
+			_high = lerpf(_high, maxf(maxf(_want, _bite_top + 0.012) if _lift else _want, _floor + 0.0004), 1.0 - exp(-24.0 * dt))
+			if _high > lerpf(_floor, _bite_top, 0.75) + 0.003:
 				_state = ABOVE
+				_sure = false
 
 
 ## The blade in the food. You push, the food pushes back, and each food does that in its own way
 func _sink(dt: float, side: float, food: Food) -> void:
 	var t: Dictionary = food.traits
 	var deep := clampf((_bite_top - _high) / maxf(0.004, _bite_top - _floor), 0.0, 1.0)
-	var push := maxf(0.0, _high - _want)
+	var push := maxf(0.0, _high - (minf(_want, _floor - 0.012) if _sure else _want))
 	var speed := 0.0
 	var tall := smoothstep(0.004, 0.03, _bite_top - _floor)     # thin things give way at once
 	if t.saw:                                                   # strokes along the blade
@@ -255,7 +292,7 @@ func _sink(dt: float, side: float, food: Food) -> void:
 			need *= 0.4 + 2.2 * (1.0 - smoothstep(0.0, 0.45, coat))
 		speed = maxf(0.0, push - need) * 20.0 * float(t.glide)
 	_speed = lerpf(_speed, speed, 1.0 - exp(-40.0 * dt))
-	_high = maxf(_floor, _high - minf(_speed, 1.3) * dt)
+	_high = maxf(_floor, _high - minf(_speed, FAST) * minf(dt, 0.03))
 
 
 func _knock() -> void:
@@ -265,6 +302,8 @@ func _knock() -> void:
 
 ## a short press: down and up again, right here
 func end(moved: float, seconds: float) -> void:
+	if is_instance_valid(_food):
+		_food.steady = Vector3.INF
 	var bite: Object = _cuts().bite()
 	if (moved < 0.035 and seconds < 0.28) or (_state == IN and bite and bite.deep > 0.5):
 		_auto = 0.0

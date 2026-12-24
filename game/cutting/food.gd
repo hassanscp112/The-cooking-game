@@ -12,8 +12,12 @@ var root := -1                   # the number of the vegetable I came from
 var density := 1000.0
 var colour_out := Color.WHITE
 var traits := {}
+var steady := Vector3.INF        # while it is cut: where the blade is. The left hand keeps to the other side
+var steady_way := Vector3.LEFT   # which way is away from the blade, in the world
 var _paint: ShaderMaterial
-var _hull: CollisionShape3D
+var _smooth: Array[CollisionShape3D] = []
+var _hull: CollisionShape3D       # a piece has edges: flat faces to lie on
+var _pts := PackedVector3Array()  # its outermost points
 var _half := Vector3.ONE * 0.02  # half size of the box around it
 var _turn := Basis()             # how that box lies in it
 var _thin := 0.02
@@ -26,6 +30,10 @@ func _dress() -> void:
 	card = Cards.all[kind]
 	skin = MeshInstance3D.new()
 	add_child(skin)
+	ShapeMath.add_bodies(card.solid, self)                  # a whole one rolls on a smooth simple shape
+	for c in get_children():
+		if c is CollisionShape3D:
+			_smooth.append(c)
 	_hull = CollisionShape3D.new()
 	add_child(_hull)
 	if lump == null:
@@ -50,17 +58,23 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		_paint = Foods.look(kind)
 	_paint.set_shader_parameter("middle", at)
 	skin.material_override = _paint
-	var h := ConvexPolygonShape3D.new()
-	h.points = l.hull(at)
-	h.margin = 0.0008
-	_hull.shape = h
-	mass = maxf(0.002, l.volume * density)
-	_measure(h.points)
 	var is_whole := l == Foods.whole(kind)
+	_pts = l.hull(at)
+	_hull.shape = null
+	if not is_whole:
+		var h := ConvexPolygonShape3D.new()
+		h.points = _pts
+		h.margin = 0.0008
+		_hull.shape = h
+	_hull.disabled = is_whole
+	for c in _smooth:
+		c.disabled = not is_whole
+	mass = maxf(0.002, l.volume * density)
+	_measure(_pts)
 	card = Cards.all[kind] if is_whole else _piece_card()
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = l.middle - at
-	angular_damp = 1.4 if is_whole else 2.2
+	angular_damp = 0.9 if is_whole else 2.0
 	quiet = 0.0
 
 
@@ -102,6 +116,38 @@ func _piece_card() -> Dictionary:
 		solid = [{box = at, half = _half * 0.94, turn = _turn}], grips = [{ball = at, r = clampf(minf(_wide * 0.8, _half.length() * 0.62), 0.006, 0.045)}]}
 
 
+## a hand that holds it still for the knife: from above, fingertips on the food, well away from the blade
+func grip_for(side: float, near: Vector3, arm: Vector3) -> Transform3D:
+	if steady == Vector3.INF or side > 0.0:
+		return super.grip_for(side, near, arm)
+	var away := Vector3(steady_way.x, 0, steady_way.z).normalized()
+	var pts := _pts
+	var far := 0.0
+	var c := global_transform * center_of_mass
+	for q in pts:
+		far = maxf(far, (global_transform * q - steady).dot(away))
+	var gap := clampf(far * 0.55, 0.045, 0.085)                 # from the blade to the fingertips
+	var back := (away + Vector3(0, 0.0, 0)).normalized()        # the wrist is on the far side of the food
+	var across := back.cross(Vector3.UP)
+	var home_way := (global_basis * arm)
+	home_way.y = 0.0
+	back = (back + home_way.normalized() * 1.1).normalized()     # and towards the cook
+	across = Vector3.UP.cross(back)
+	var high := -INF
+	for q in pts:
+		var w := global_transform * q
+		if absf((w - steady).dot(away) - gap) < 0.03:
+			high = maxf(high, w.y)
+	if high == -INF:
+		high = c.y
+	var tips := steady + away * gap + (c - steady).slide(away) * Vector3(1, 0, 1)
+	tips.y = high
+	var up := (Vector3.UP + back * -0.35).normalized()           # the palm slopes down to the fingertips
+	var z := (back - up * back.dot(up)).normalized()
+	var b := Basis(up.cross(z), up, z)
+	return global_transform.affine_inverse() * Transform3D(b, tips + z * 0.075 + up * 0.030)
+
+
 # ------------------------------------------------------------ what the soup wants to know
 
 func volume() -> float:
@@ -134,7 +180,7 @@ func into_whole(w: Vector3) -> Vector3:
 
 ## which way it is long, lying as it lies: a flat direction and how much longer that is than wide
 func long_way() -> Vector3:
-	var pts: PackedVector3Array = (_hull.shape as ConvexPolygonShape3D).points
+	var pts := _pts
 	var best := Vector3.ZERO
 	var most := 0.0
 	var least := INF
@@ -157,7 +203,7 @@ func long_way() -> Vector3:
 
 func top() -> float:
 	var y := -INF
-	for q: Vector3 in (_hull.shape as ConvexPolygonShape3D).points:
+	for q in _pts:
 		y = maxf(y, (global_transform * q).y)
 	return y
 
