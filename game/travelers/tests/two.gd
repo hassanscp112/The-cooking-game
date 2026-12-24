@@ -1,0 +1,79 @@
+extends Node
+## One of the players in the check two.sh: OUT_FILE host | friend SECONDS_LATER
+## Everyone writes down where the travelers are, what they do and which face they show, four times a second.
+
+const Soup := preload("res://travelers/tests/film.gd").StandInSoup
+const QUICK := 3.0
+
+var main := Main.new()
+var g: Guests
+var soup := Soup.new()
+var book: FileAccess
+var next := 0
+
+
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args()
+	Engine.time_scale = QUICK
+	book = FileAccess.open(a[0], FileAccess.WRITE)
+	main.name = "Main"
+	get_tree().root.add_child.call_deferred(main)
+	await get_tree().create_timer(0.5).timeout
+	g = main.kitchen.get_node_or_null("Guests")
+	if g == null:
+		g = Guests.new()
+		g.name = "Guests"
+		g.kitchen = main.kitchen
+		main.kitchen.add_child(g)
+		main.kitchen.parts.append(g)
+	if a[1] == "host":
+		if main.kitchen.get_node_or_null("Liquids") == null:
+			soup.name = "Liquids"
+			main.kitchen.add_child(soup)
+		main.start()
+		while main.kitchen.cooks.size() < 2:
+			await get_tree().process_frame
+		g.call_one()
+		await get_tree().create_timer(3.0).timeout
+		g.call_one()
+		await _serve(0, 0.5)
+		await _serve(1, 1.0)
+		while g.who:
+			await get_tree().process_frame
+		await get_tree().create_timer(3.0).timeout
+	else:
+		await get_tree().create_timer(float(a[2]), true, false, true).timeout
+		main.go("127.0.0.1")
+		while not Net.online:
+			await get_tree().process_frame
+		while Net.online:
+			await get_tree().process_frame
+	book.close()
+	get_tree().quit()
+
+
+func _serve(i: int, heat: float) -> void:
+	while g.who.is_empty() or not g.who.values().any(func(t: Traveler) -> bool: return t.state == "waiting"):
+		await get_tree().process_frame
+	var b: Item
+	for it in main.kitchen.items:
+		if it.kind == "bowl" and not soup.dish.has(it.id):
+			b = it
+			break
+	b.global_transform = Transform3D(Basis(), Vector3(0.30 - 0.5 * i, 1.003, 0.47))
+	b.reset_physics_interpolation()
+	soup.dish[b.id] = {amount = 0.8, heat = heat, salt = 0.0, burnt = 0.0, parts = {broth = 0.7, onion = 0.2}}
+
+
+func _process(_dt: float) -> void:
+	var now := int(Time.get_unix_time_from_system() * 4.0)
+	if g == null or now == next or not book.is_open():
+		return
+	next = now
+	for n: int in g.who:
+		var t: Traveler = g.who[n]
+		var b := t.bowl.global_position if t._holding and is_instance_valid(t.bowl) else Vector3.ZERO
+		book.store_line("%d %d %s %.3f %.3f %.3f %.3f %.3f %s" % [now, n, t.state, t.spot.x, t.spot.z, b.x, b.y, b.z, t.face.shown if t.face.shown else "-"])
+	for it in main.kitchen.items:
+		if it.kind == "bowl":
+			book.store_line("%d bowl%d - %.3f %.3f %.3f 0 0 -" % [now, it.id, it.global_position.x, it.global_position.y, it.global_position.z])

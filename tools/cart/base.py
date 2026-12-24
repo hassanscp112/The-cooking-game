@@ -2,7 +2,7 @@
 import math
 import numpy as np
 from cartlib import Part, RNG, v3, unit, lerp, rect, ngon
-from config import C
+from config import C, HOLES, SLOPE, tear
 
 X, Y, Z = v3(1, 0, 0), v3(0, 1, 0), v3(0, 0, 1)
 parts = []
@@ -448,7 +448,17 @@ def roof(detail=True):
         def uvf(u, v, face=face, L=L):
             return ((u * 2 - 1) * L(v) + face * 10.0 + 5.0, v * slope + 2.0)
         # flip so the normal looks outward
-        c.cloth(lambda u, v, f=fn: f(u, 1 - v), nu, nv, .007, 'canvas', lambda u, v, g=uvf: g(u, 1 - v), True, seed=.31 + face * .13)
+        holes = []
+        for side, al, m, w, h, p in HOLES:
+            if side == face:
+                ring = []
+                for k in range(13):
+                    th = 2 * math.pi * k / 13
+                    r = tear(th, p) * (1.12 if k % 2 else .86)
+                    x, t = al + w * r * math.cos(th), (m + h * r * math.sin(th)) / SLOPE
+                    ring.append(((x / L(t) * (1 if face in (0, 1) else -1) + 1) / 2, 1 - t))
+                holes.append(ring)
+        c.cloth(lambda u, v, f=fn: f(u, 1 - v), nu, nv, .007, 'canvas', lambda u, v, g=uvf: g(u, 1 - v), True, seed=.31 + face * .13, holes=holes)
     # rolled hems along hips and ridge
     for face, a in ((0, 1), (0, -1), (2, 1), (2, -1)):
         path = [roof_pt(face, a, q) + v3(0, 0, .010) for q in np.linspace(0, 1.005, 9)]

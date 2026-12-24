@@ -6,6 +6,12 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | Sound | Cut | Recording | Title | Author | Link | Licence |
 |---|---|---|---|---|---|---|
 | boil_water.ogg | from 1.1 s, 7.0 s long, goes round | 456382 | Boiling Pot of Water | monsterthing | https://freesound.org/people/monsterthing/sounds/456382/ | CC0 1.0 |
+| boot_0.ogg | from 0.43 s, 0.18 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
+| boot_1.ogg | from 0.84 s, 0.19 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
+| boot_2.ogg | from 1.24 s, 0.19 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
+| boot_3.ogg | from 1.79 s, 0.19 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
+| boot_4.ogg | from 2.38 s, 0.19 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
+| boot_5.ogg | from 4.04 s, 0.18 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
 | clay_0.ogg | from 26.31 s, 0.30 s long | 420440 | Plates Set Down.wav | davjanus | https://freesound.org/people/davjanus/sounds/420440/ | CC0 1.0 |
 | clay_1.ogg | from 24.54 s, 0.30 s long | 420440 | Plates Set Down.wav | davjanus | https://freesound.org/people/davjanus/sounds/420440/ | CC0 1.0 |
 | clay_2.ogg | from 35.38 s, 0.30 s long | 420440 | Plates Set Down.wav | davjanus | https://freesound.org/people/davjanus/sounds/420440/ | CC0 1.0 |
@@ -21,13 +27,25 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | drip_0.ogg | from 5.86 s, 0.30 s long | 536188 | water dripping.mp3 | sonscharcruterie | https://freesound.org/people/sonscharcruterie/sounds/536188/ | CC0 1.0 |
 | drip_1.ogg | from 4.15 s, 0.30 s long | 536188 | water dripping.mp3 | sonscharcruterie | https://freesound.org/people/sonscharcruterie/sounds/536188/ | CC0 1.0 |
 | drip_2.ogg | from 12.53 s, 0.30 s long | 536188 | water dripping.mp3 | sonscharcruterie | https://freesound.org/people/sonscharcruterie/sounds/536188/ | CC0 1.0 |
+| ember_0.ogg | from 4.67 s, 0.16 s long | 532191 | Fire in the stove | mcmikai | https://freesound.org/people/mcmikai/sounds/532191/ | CC0 1.0 |
+| ember_1.ogg | from 20.29 s, 0.16 s long | 532191 | Fire in the stove | mcmikai | https://freesound.org/people/mcmikai/sounds/532191/ | CC0 1.0 |
+| ember_2.ogg | from 18.04 s, 0.16 s long | 532191 | Fire in the stove | mcmikai | https://freesound.org/people/mcmikai/sounds/532191/ | CC0 1.0 |
+| ember_3.ogg | from 54.53 s, 0.13 s long | 532191 | Fire in the stove | mcmikai | https://freesound.org/people/mcmikai/sounds/532191/ | CC0 1.0 |
 | fire.ogg | from 2.4 s, 14.0 s long, goes round | 370938 | fire-crackling.wav | jmehlferber | https://freesound.org/people/jmehlferber/sounds/370938/ | CC0 1.0 |
 | grab_0.ogg | from 0.74 s, 0.28 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
 | grab_1.ogg | from 36.19 s, 0.28 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
 | grab_2.ogg | from 19.81 s, 0.28 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
+| gulp_0.ogg | from 1.33 s, 0.47 s long | 422263 | Drinking water from a glass | seenms | https://freesound.org/people/seenms/sounds/422263/ | CC0 1.0 |
+| gulp_1.ogg | from 2.48 s, 0.44 s long | 422263 | Drinking water from a glass | seenms | https://freesound.org/people/seenms/sounds/422263/ | CC0 1.0 |
+| gulp_2.ogg | from 3.68 s, 0.44 s long | 422263 | Drinking water from a glass | seenms | https://freesound.org/people/seenms/sounds/422263/ | CC0 1.0 |
+| gulp_3.ogg | from 6.20 s, 0.42 s long | 422263 | Drinking water from a glass | seenms | https://freesound.org/people/seenms/sounds/422263/ | CC0 1.0 |
+| gulp_4.ogg | from 7.64 s, 0.38 s long | 422263 | Drinking water from a glass | seenms | https://freesound.org/people/seenms/sounds/422263/ | CC0 1.0 |
 | iron_0.ogg | from 2.71 s, 0.20 s long | 218341 | Spoon, pick up, put down on countertop.wav | SpliceSound | https://freesound.org/people/SpliceSound/sounds/218341/ | CC0 1.0 |
 | iron_1.ogg | from 5.48 s, 0.20 s long | 218341 | Spoon, pick up, put down on countertop.wav | SpliceSound | https://freesound.org/people/SpliceSound/sounds/218341/ | CC0 1.0 |
 | iron_2.ogg | from 2.49 s, 0.19 s long | 218341 | Spoon, pick up, put down on countertop.wav | SpliceSound | https://freesound.org/people/SpliceSound/sounds/218341/ | CC0 1.0 |
+| leather_0.ogg | from 4.57 s, 0.42 s long | 536187 | Leather Creak / Stretching | IENBA | https://freesound.org/people/IENBA/sounds/536187/ | CC0 1.0 |
+| leather_1.ogg | from 6.13 s, 0.30 s long | 536187 | Leather Creak / Stretching | IENBA | https://freesound.org/people/IENBA/sounds/536187/ | CC0 1.0 |
+| leather_2.ogg | from 3.44 s, 0.32 s long | 536187 | Leather Creak / Stretching | IENBA | https://freesound.org/people/IENBA/sounds/536187/ | CC0 1.0 |
 | knife_crack_0.ogg | from 2.52 s, 0.16 s long | 574752 | Bone Breaks (celery snaps) | ericnorcross81 | https://freesound.org/people/ericnorcross81/sounds/574752/ | CC0 1.0 |
 | knife_crack_1.ogg | from 0.61 s, 0.16 s long | 574752 | Bone Breaks (celery snaps) | ericnorcross81 | https://freesound.org/people/ericnorcross81/sounds/574752/ | CC0 1.0 |
 | knife_crack_2.ogg | from 5.52 s, 0.16 s long | 574752 | Bone Breaks (celery snaps) | ericnorcross81 | https://freesound.org/people/ericnorcross81/sounds/574752/ | CC0 1.0 |
@@ -53,11 +71,18 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | plop_0.ogg | from 0.10 s, 0.37 s long | 829677 | Landing in Water | AardsReal | https://freesound.org/people/AardsReal/sounds/829677/ | CC0 1.0 |
 | puff_0.ogg | from 0.74 s, 0.67 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
 | puff_1.ogg | from 36.19 s, 0.70 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
+| rustle_0.ogg | from 3.98 s, 0.47 s long | 732161 | Clothing Movement | LewisEmmott5 | https://freesound.org/people/LewisEmmott5/sounds/732161/ | CC0 1.0 |
+| rustle_1.ogg | from 5.05 s, 0.50 s long | 732161 | Clothing Movement | LewisEmmott5 | https://freesound.org/people/LewisEmmott5/sounds/732161/ | CC0 1.0 |
+| rustle_2.ogg | from 6.25 s, 0.50 s long | 732161 | Clothing Movement | LewisEmmott5 | https://freesound.org/people/LewisEmmott5/sounds/732161/ | CC0 1.0 |
+| rustle_3.ogg | from 7.40 s, 0.45 s long | 732161 | Clothing Movement | LewisEmmott5 | https://freesound.org/people/LewisEmmott5/sounds/732161/ | CC0 1.0 |
+| rustle_4.ogg | from 8.55 s, 0.50 s long | 732161 | Clothing Movement | LewisEmmott5 | https://freesound.org/people/LewisEmmott5/sounds/732161/ | CC0 1.0 |
 | slap_0.ogg | from 7.02 s, 0.15 s long | 172489 | Punching Dough.flac | qubodup | https://freesound.org/people/qubodup/sounds/172489/ | CC0 1.0 |
 | slap_1.ogg | from 12.38 s, 0.13 s long | 172489 | Punching Dough.flac | qubodup | https://freesound.org/people/qubodup/sounds/172489/ | CC0 1.0 |
 | slap_2.ogg | from 0.89 s, 0.14 s long | 172489 | Punching Dough.flac | qubodup | https://freesound.org/people/qubodup/sounds/172489/ | CC0 1.0 |
 | slide_0.ogg | from 26.68 s, 0.45 s long | 368654 | Metal object sliding on wood surface | dynamique | https://freesound.org/people/dynamique/sounds/368654/ | CC0 1.0 |
 | slide_1.ogg | from 16.96 s, 0.45 s long | 368654 | Metal object sliding on wood surface | dynamique | https://freesound.org/people/dynamique/sounds/368654/ | CC0 1.0 |
+| slurp_0.ogg | from 0.95 s, 0.80 s long | 28010 | Slurp.wav | Konamiuss | https://freesound.org/people/Konamiuss/sounds/28010/ | CC0 1.0 |
+| slurp_1.ogg | from 0.30 s, 0.65 s long | 28010 | Slurp.wav | Konamiuss | https://freesound.org/people/Konamiuss/sounds/28010/ | CC0 1.0 |
 | snap_0.ogg | from 2.83 s, 0.18 s long | 174941 | Snapping Carrot.wav | ABouch | https://freesound.org/people/ABouch/sounds/174941/ | CC0 1.0 |
 | snap_1.ogg | from 1.60 s, 0.15 s long | 174941 | Snapping Carrot.wav | ABouch | https://freesound.org/people/ABouch/sounds/174941/ | CC0 1.0 |
 | snap_2.ogg | from 0.12 s, 0.14 s long | 174941 | Snapping Carrot.wav | ABouch | https://freesound.org/people/ABouch/sounds/174941/ | CC0 1.0 |

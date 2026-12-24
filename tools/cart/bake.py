@@ -5,7 +5,7 @@ import sys
 import time
 import bpy
 import numpy as np
-from config import C
+from config import C, HOLES, LIGHT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIND = dict(oak=1, pale=2, dark=3, ochre=4, red=5, iron=6, canvas=7, valance=8, red_cloth=9, rope=10, brick=11, mortar=12, pot=13, soot=14,
@@ -17,7 +17,11 @@ GLOW = {'horn', 'ember'}
 def compile_osl():
     import _cycles
     oso = os.path.join(bpy.app.tempdir or '/tmp', f'paint_{os.getpid()}.oso')
-    if not _cycles.osl_compile(os.path.join(HERE, 'paint.osl'), oso):
+    osl = oso.replace('.oso', '.osl')                      # the tears come from config.py, so that holes and frayed edges agree
+    with open(osl, 'w') as f:
+        flat = [x for h in HOLES for x in h]
+        f.write(open(os.path.join(HERE, 'paint.osl')).read().replace('#define TEARS 0', f'#define TEARS {len(HOLES)}').replace('#define LIGHT 1.0', f'#define LIGHT {float(LIGHT)}').replace('/*tears*/ 0', ', '.join(f'{x:.4f}' for x in flat)).replace('T[6]', f'T[{len(flat)}]'))
+    if not _cycles.osl_compile(osl, oso):
         raise SystemExit('paint.osl did not compile')
     return open(oso).read()
 
