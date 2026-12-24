@@ -19,7 +19,7 @@ const ALL := {
 	carrot = {axis = 2, hard = 0.010, skins = 0, snap = 0.34, glide = 0.8, saw = false, opens = 0.10, falls = 1.0, out = Color(0.95, 0.55, 0.18), juice = 0.30, density = 1020.0, spray = 0.10, wet = Color(0.98, 0.62, 0.25), sound = "carrot", leaf = 0.0845},
 	onion = {axis = 1, hard = 0.004, skins = 7, snap = 1.0, glide = 0.9, saw = false, opens = 0.07, falls = 0.8, out = Color(0.93, 0.86, 0.62), juice = 0.55, density = 960.0, spray = 0.22, wet = Color(0.95, 0.93, 0.80), sound = "onion"},
 	mushroom = {axis = 1, hard = 0.0, skins = 0, snap = 1.0, glide = 1.25, saw = false, opens = 0.05, falls = 0.7, out = Color(0.55, 0.40, 0.25), juice = 0.08, density = 700.0, spray = 0.0, sound = "soft", browns = 0.6, dark = Color(0.27, 0.15, 0.07), light = Color(0.70, 0.49, 0.27)},
-	meat = {axis = 2, hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = Color(0.62, 0.38, 0.26), juice = 0.70, density = 1050.0, spray = 0.0, sound = "meat", browns = 1.0, dark = Color(0.40, 0.17, 0.075), light = Color(0.80, 0.48, 0.25)},
+	meat = {axis = 2, hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = Color(0.62, 0.38, 0.26), juice = 0.70, density = 1050.0, spray = 0.0, sound = "meat", browns = 1.0, dark = Color(0.27, 0.125, 0.06), light = Color(0.66, 0.40, 0.21)},
 }
 
 static var _whole := {}
