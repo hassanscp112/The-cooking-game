@@ -5,6 +5,9 @@ extends Node
 ## come [N]        N travelers come          until STATE     waits for the first one to get there
 ## soup HEAT [..]  a bowl on the counter: heat, salt, burnt          food        a bowl with an onion and a walnut
 ## bring           the cook carries the bowl over                   say FACE    only the face
+## who NAME        the next ones look like this        seat / counter   one more, already on its seat, or two steps from the counter
+## grey HIGH BROAD  the next ones are plain figures of this size, 1 1 is the first traveler's
+## self / follow DX DY DZ HIGH FOV   a camera at the first traveler, turned with it, or going along
 ## go X Z YAW PITCH / cam ... / mycam         shot NAME              fps         how long a frame takes
 
 var main: Main
@@ -82,6 +85,10 @@ func _do(c: String) -> void:
 			for i in int(w[1]) if w.size() > 1 else 1:
 				g.call_one()
 				await get_tree().create_timer(1.7).timeout
+		"who":                                          # who NAME: the next ones are of this kind (see figure.gd); alone: whoever
+			g.next_kind = w[1] if w.size() > 1 else ""
+		"grey":                                         # grey HIGH BROAD: the next ones are plain and of this size
+			g.figure = StandIn.build.bind(float(w[1]), float(w[2]))
 		"seat", "counter":                              # without the walk: already on its seat, or two steps from the counter
 			var k := g.call_one()
 			await get_tree().process_frame

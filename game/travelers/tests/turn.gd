@@ -1,16 +1,10 @@
 extends Node3D
-## The model alone, from all sides, in plain light: OUT.png [pose: rest | sit] [distance] [height]
+## A figure alone, from all sides, in plain light: OUT.png [distance] [height of the middle] [camera above that] [kind, see figure.gd]
 var sub: Array[SubViewport] = []
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
-	var sk := (load("res://assets/travelers/traveler.glb") as PackedScene).instantiate()
-	var m := ShaderMaterial.new()
-	m.shader = load("res://travelers/traveler.gdshader")
-	m.set_shader_parameter("paint", load("res://assets/travelers/traveler.png"))
-	for n in sk.find_children("*", "MeshInstance3D", true, false):
-		n.material_override = m
-	add_child(sk)
+	add_child(Figure.build(a[4] if a.size() > 4 else Figure.KINDS.keys()[0]))
 	var e := WorldEnvironment.new()
 	e.environment = Environment.new()
 	e.environment.background_mode = Environment.BG_COLOR

@@ -14,6 +14,9 @@ const COUNTER := 1.0                       # height of the table
 const RIM := 0.0735                        # height of a bowl
 const ROUND := 0.084
 
+var kind := ""                             # which figure, see figure.gd
+var belly := 0.0
+var _lips := Vector3(0, 0.035, -0.135)      # from the head's joint
 var face := Face.new()
 var fire := Vector3.INF                    # what it warms its hands at
 var cook := Callable()                     # gives the place of a cook's eyes, or null
@@ -33,14 +36,23 @@ func _init(number := 1) -> void:
 	_luck.seed = number * 7919
 
 
-## `figure` has the bones Puppet knows; `face_at` is where the face floats, seen from the head's joint
-func dress(figure: Skeleton3D, face_at := Figure.FACE_AT) -> void:
+## `figure` has the bones Puppet knows; the rest it says about itself is in Figure.KINDS
+func dress(figure: Skeleton3D, kind_: String) -> void:
+	kind = kind_
+	pace = Figure.of(kind, "pace")
+	tired = Figure.of(kind, "tired")
+	bottom = Figure.of(kind, "bottom")
+	lap = Figure.of(kind, "lap")
+	belly = Figure.of(kind, "belly")
+	face.wide(Figure.of(kind, "face_wide"))
 	setup(figure)
+	puppet.clothes.fit(Figure.of(kind, "back"), Figure.of(kind, "skirt"), Figure.of(kind, "thigh"))
 	var h := BoneAttachment3D.new()
 	figure.add_child(h)
 	h.bone_name = "head"
 	h.add_child(face)
-	face.transform = face_at * Transform3D(Basis(Vector3.UP, PI))      # a flat picture looks to +Z, a traveler to -Z
+	face.transform = (Figure.of(kind, "face") as Transform3D) * Transform3D(Basis(Vector3.UP, PI))      # a flat picture looks to +Z, a traveler to -Z
+	_lips = face.position - Vector3(0, 0.49 * float(Figure.of(kind, "face_wide")), 0)
 	face.lights.connect(func(c: Color, much: float) -> void: Figure.shine(figure, c, much))
 	before_hands = _move_bowl
 	state = "here"
@@ -112,7 +124,7 @@ func _move_bowl(dt: float) -> void:
 func _carry() -> Transform3D:
 	var c := puppet.joint("chest")
 	var b := Basis(Vector3.UP, puppet.turn[puppet.at.chest].get_euler().y * 0.7)
-	var want := Vector3(c.x * 0.5, lerpf(c.y, puppet.rest[puppet.at.chest].y - 0.02, 0.5 if sitting == 0.0 else 0.0) - 0.075, c.z) + b * Vector3(0, 0, -0.335)
+	var want := Vector3(c.x * 0.5, lerpf(c.y, puppet.rest[puppet.at.chest].y - 0.02, 0.5 if sitting == 0.0 else 0.0) - 0.075, c.z) + b * Vector3(0, 0, -0.335 - belly)
 	if (_steady.now as Vector3) == Vector3.ZERO:
 		_steady.jump(want)
 	return Transform3D(b * Basis(Vector3.RIGHT, _tip.now), _steady.follow(want, get_process_delta_time()))
@@ -121,7 +133,7 @@ func _carry() -> Transform3D:
 ## at the dark opening of the hood
 func _at_lips() -> Transform3D:
 	var b := puppet.neck * Basis(Vector3.RIGHT, _tip.now)
-	var lip := puppet.joint("head") + puppet.neck * Vector3(0, 0.035, -0.135)
+	var lip := puppet.joint("head") + puppet.neck * _lips
 	return Transform3D(b, lip - b * Vector3(0, RIM, ROUND))
 
 
@@ -149,6 +161,7 @@ func _under_bowl(s: int) -> Transform3D:
 
 func _reach_for(it: Item, secs: float) -> void:
 	bowl = it
+	reaching = true
 	see(_at_bowl)
 	hands[0].go(_on_bowl.bind(0), secs, Vector3(0, 0.05, 0))
 	hands[1].go(_on_bowl.bind(1), secs * 1.12, Vector3(0, 0.05, 0), 0.05)
@@ -168,10 +181,12 @@ func _have() -> void:
 ## puts the bowl down there, in the world
 func _put_down(place: Vector3, secs := 0.7) -> void:
 	_tip_to = 0.0
+	reaching = true
 	_bowl_way.go(_on.bind(place), secs, Vector3(0, 0.06, 0))
 
 
 func _let_go() -> void:
+	reaching = false
 	_holding = false
 	bowl = null
 
@@ -327,6 +342,7 @@ func taste(what: String) -> void:
 	lean = Vector3.ZERO
 	_bowl_way.go(_carry, 0.75, Vector3(0, 0.05, 0))
 	if not await rest(0.85, run): return
+	reaching = false
 	lean = Vector3(0.14, 0, 0)                                       # smells it
 	see(null)
 	tilt = Vector3(-0.38, 0, 0.0)
@@ -529,8 +545,7 @@ func leave(way: Array) -> void:
 ## somebody took the bowl out of its hands
 func robbed() -> void:
 	var run := new_run()
-	_holding = false
-	bowl = null
+	_let_go()
 	face.say("unsure")
 	see(cook if cook.is_valid() else null)
 	lean = Vector3(-0.10, 0, 0)

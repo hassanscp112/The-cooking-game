@@ -24,7 +24,7 @@ func _ready() -> void:
 	k.parts.append(g)
 	soup.name = "Liquids"
 	k.add_child(soup)
-	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways]
+	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -115,6 +115,43 @@ func _a_whole_visit() -> void:
 	await wait(0.5)
 	check("and stands there", b.global_position.y > 0.95 and b.global_position.z > 0.3, b.global_position)
 	check("goes away", await until(func() -> bool: return g.who.is_empty(), 60.0), t.state if is_instance_valid(t) else "")
+
+
+## small, tall and broad ones sit, reach the counter, hold the bowl and get it to their face
+func _sizes() -> void:
+	for z: Vector2 in [Vector2(1, 1), Vector2(0.80, 0.9), Vector2(1.15, 0.95), Vector2(1.0, 1.35)]:
+		g.figure = StandIn.build.bind(z.x, z.y)
+		var t := guest()
+		for i in 40:
+			await get_tree().process_frame
+		var foot := 0.0
+		for s in 2:
+			foot = maxf(foot, absf(t.puppet.foot[s].origin.y - t.puppet.ankle))
+			var knee := t.puppet.joint("knee_" + Puppet.SIDES[s])
+			check("feet reach the ground, knees are bent, size %s" % z, foot < 0.03 and knee.y > t.puppet.ankle + 0.2, [foot, knee])
+		var b := bowl()
+		fill(b)
+		put(b, Vector3(0.3, 1.003, 0.47))
+		check("takes the bowl, size %s" % z, await until(func() -> bool: return t._holding, 25.0), t.state)
+		var far := 0.0
+		var near := 9.0
+		while is_instance_valid(t) and t._holding and t.state not in ["eating", "returning"]:
+			await get_tree().process_frame
+			for s in 2:
+				if t.state == "tasting" and t.face.shown == "":
+					var off := t.puppet.joint("hand_" + Puppet.SIDES[s]).distance_to(t.hands[s].now.origin)
+					far = maxf(far, off)
+			near = minf(near, b.global_position.distance_to(t.face.global_position))
+		check("its hands stay at the bowl, size %s" % z, far < 0.03, far)
+		check("the bowl gets to its face, size %s" % z, near < 0.20, near)
+		if t._holding:
+			t.robbed()
+		t.queue_free()
+		g.who.clear()
+		g._meals.clear()
+		k.tidy()
+		await wait(0.3)
+	g.figure = Figure.build
 
 
 func _faces() -> void:
