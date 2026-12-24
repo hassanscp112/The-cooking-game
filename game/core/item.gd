@@ -351,7 +351,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	_last_v = st.linear_velocity
 	for i in st.get_contact_count():
 		var other := st.get_contact_collider_object(i)
-		if other is Item and not other.mine() and other.holders.is_empty():
+		if other is Item and not other.mine() and other.holders.is_empty() and not kitchen.rides_with_a_friend(other):
 			kitchen.claim.call_deferred(other)
 		var hit := st.get_contact_impulse(i).length() / mass
 		if _clack <= 0.0 and hit > 0.22 and bump > 0.12:
