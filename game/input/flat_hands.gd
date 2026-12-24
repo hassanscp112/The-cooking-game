@@ -434,6 +434,9 @@ func _see_far(held: Item) -> void:
 	var n := cook.camera.project_ray_normal(at)
 	var hit := _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, a + n * TOSS, SEE, _own()))
 	_to = hit.position if hit else a + n * TOSS * 0.7
+	if held.is_vessel() and Clearing.water_at(Vector2(_to.x, _to.z)) > _to.y - 0.05:      # you want water in it, not it in the water: go closer
+		job = "offer"
+		return
 	var far := a.distance_to(_to)
 	var near := 0.30
 	for v in cook.kitchen.items:                              # a cook's aim: near enough at a pot is into the pot
