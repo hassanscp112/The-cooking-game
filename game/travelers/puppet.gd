@@ -22,7 +22,6 @@ var fingers := [[], []]
 var hips := Transform3D()
 var back := Vector3.ZERO              # bend of the back, spread over spine and chest: x nods forward (negative), y turns, z leans
 var neck := Basis()                   # the head's turn in the traveler's space
-var neck2 := Basis()                  # and that of a second head, `head2` on the chest
 var shrug: Array[float] = [0.0, 0.0]               # shoulders up, metres
 var foot: Array[Transform3D] = [Transform3D(), Transform3D()]        # ankles
 var toe: Array[float] = [0.0, 0.0]                 # how far the toes bend up, radians
@@ -71,7 +70,7 @@ static func _known(n: String) -> bool:
 	for k in ["cloak_", "hem_", "collar_", "arm_", "elbow_", "hand_", "thigh_", "knee_", "foot_", "toe_"]:
 		if n.begins_with(k):
 			return true
-	return n in ["hips", "spine", "chest", "neck", "head", "head2", "tail", "tip", "bag"] or hangs(n)
+	return n in ["hips", "spine", "chest", "neck", "head", "tail", "tip", "bag"] or hangs(n)
 
 
 ## these fall straight down from where they are fixed, and swing
@@ -165,8 +164,6 @@ func trunk() -> void:
 	_child(c, hips.basis * Basis.from_euler(back))
 	_child(at.neck, Basis(turn[c].get_rotation_quaternion().slerp(neck.get_rotation_quaternion(), 0.45)))
 	_child(at.head, neck)
-	if at.has("head2"):
-		_child(at.head2, neck2)
 	for s in 2:
 		var d := _side[s]
 		_child(d.collar, turn[c])

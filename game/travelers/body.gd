@@ -58,9 +58,6 @@ var shift := Vector3.ZERO                  # hips
 var stoop := 0.0                           # a very tall one bends its knees so much under the cart's roof, metres
 var shrug := Vector2.ZERO
 var tilt := Vector3.ZERO                   # head on top of where it looks: x up, y left, z to its shoulder
-var look2 := Callable()                    # the same for a second head, if there is one; it moves more slowly and on its own
-var tilt2 := Vector3.ZERO
-var _head2 := Soft.new(Vector3.ZERO, 0.9, 0.7)
 var look := Callable()                     # gives a point in the world to look at; without it the head just goes along
 var breath := 1.0
 var _t := 0.0
@@ -407,14 +404,6 @@ func frame(dt: float) -> void:
 	gaze += tilt + Vector3(0.012 * air, 0.05 * cos(ph) * firm, 0)
 	var g: Vector3 = _head.follow(gaze, dt) if dt > 0.0 else gaze
 	puppet.neck = Basis(Vector3.UP, g.y) * Basis(Vector3.RIGHT, g.x) * Basis(Vector3.BACK, g.z)
-	if puppet.at.has("head2"):
-		var g2 := Vector3(-0.08 * tired, 0.10 * sin(_t * 0.7), 0.05 * sin(_t * 0.45))
-		if look2.is_valid():
-			var q: Variant = look2.call()
-			if q is Vector3:
-				g2 += _towards(q, "head2")
-		g2 = _head2.follow(g2 + tilt2, dt) if dt > 0.0 else g2
-		puppet.neck2 = Basis(Vector3.UP, g2.y) * Basis(Vector3.RIGHT, g2.x) * Basis(Vector3.BACK, g2.z)
 	puppet.back.y += g.y * 0.22                                  # the shoulders come round with the look
 
 	# hands

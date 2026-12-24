@@ -130,9 +130,7 @@ func _do(c: String) -> void:
 		"each":                                         # each FACE FACE ...: what every one of them says
 			for i in mini(w.size() - 1, g.who.size()):
 				var t: Traveler = g.who.values()[i]
-				t.face.say(w[i + 1].get_slice("/", 0))
-				if t.face2:
-					t.face2.say(w[i + 1].get_slice("/", 1) if "/" in w[i + 1] else w[i + 1])
+				t.face.say(w[i + 1])
 		"until":
 			var t := 0.0
 			while first() and first().state != w[1] and t < 60.0:

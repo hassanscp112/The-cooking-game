@@ -25,7 +25,7 @@ The faces are drawn cell by cell in `tools/travelers/faces.py`.
 `film.gd` lists all its commands at the top.
 
 ## For the model
-- `traveler.py`: the hooded traveler, model and picture (`python3 tools/travelers/traveler.py game/assets/travelers/`). `game/travelers/tests/turn.tscn` shows it alone from all sides.
+- `../../archive/travelers-first-figure/`: the first hooded traveler ("wool"), replaced by the slimmer ones. `game/travelers/tests/turn.tscn` shows a figure alone from all sides.
 - `kit.py`: figures with bones, cloth and one picture from Python. `scans.py`: small tiles from the shared CC0 photo scans.
 
 ## A new figure
@@ -33,7 +33,6 @@ The faces are drawn cell by cell in `tools/travelers/faces.py`.
 2. One line in `Figure.KINDS`: `"name": {file = "NAME"}`. From then on it comes by itself, no two alike at one fire as long as there are enough, and every player sees the same one.
 3. **Bones it must have:** `hips spine chest neck head`, and with `_R` and `_L`: `collar arm elbow hand thigh knee foot toe`. Any bone that begins with `finger_` or `thumb_` and ends in `_R`/`_L` closes with the hand.
 4. **Bones that hang, all optional:** `cloak_0_0` to `cloak_2_2` (column, row; row 0 on the chest), `hem_R/_L`, `tail`, `tip` (of the hood), `bag`. A bone `lantern`, or any that begins with `hang_`, falls straight down from its parent and swings. A bone with any other name (a pack, a spoon) rides along with its parent.
-   **A second head** under the same cloak: `head2` on `chest`. It looks around by itself, gets a face at the same place as the first one's, has its own opinion about the food (`SECOND` in `traveler.gd`) and drinks every other sip.
 5. **Armour:** a bone `helm` (on `head`) is lifted a little for drinking, a bone `visor` opens. A helmet with a visor: hang `visor` on `helm`, else it stays behind when the helmet goes up. How far: `helm` (metres) and `visor` (radians, up is positive) in the figure's line. A mesh `Face` goes up with the helmet. A loose visor that is drawn open says `visor_falls = -1.3` (radians to shut): it falls when its wearer sits down or nods off, and a hand pushes it up again.
 6. **Its own place for the face:** a mesh called `Face` in the glb is used instead of the flat square. Its points are given from the head's joint, its picture coordinates 0 to 1 cover one face. `faces = "NAME"` in the line takes `assets/travelers/NAME.png`: two moments side by side, six faces below each other in the order of `Face.FACES`; the cells may be any size.
 7. Its measures come from its bones: legs, arms, height and width may differ. What bones can't tell goes into the same line, see `USUAL` in `figure.gd`: where the face floats and how big, pace, how bent, how thick its bottom, belly, back, skirt and thighs are.
