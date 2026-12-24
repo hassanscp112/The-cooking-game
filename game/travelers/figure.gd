@@ -4,7 +4,9 @@ class_name Figure
 
 const KINDS := {
 	"wool": {file = "traveler"},
+	"wanderer": {file = "wanderer", face = SLIM, face_wide = 0.168},
 }
+const SLIM := Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.110, -0.112))      # the face in a hood of the usual size (tailor.py)
 ## what a kind may say about itself, and what counts when it says nothing (metres)
 const USUAL := {
 	face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.140, -0.135)),     # where the face floats, from the head's joint: just behind the rim of the hood
