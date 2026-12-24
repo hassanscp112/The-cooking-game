@@ -180,23 +180,30 @@ func room_for(_from: Vector2, to: Vector2) -> Vector2:
 ## what lies in a vessel, or on a board
 func riders(it: Item) -> Array[Item]:
 	var out: Array[Item] = []
-	var first: Dictionary = it.card.solid[0]
-	if not first.has("wall") and not it.card.has("tray"):
+	if not it.card.solid[0].has("wall") and not it.card.has("tray"):
 		return out
-	var inv := it.global_transform.affine_inverse()
 	for o in items:
-		if o == it or o.holders or (o.inside and o.inside != it):
-			continue
-		var p := inv * (o.global_position + o.global_basis.y * 0.01)
-		if first.has("wall"):
-			var w: Array = first.wall[-1]
-			if Vector2(p.x, p.z).length() < float(w[0]) and p.y > -0.01 and p.y < float(w[1]) + 0.05:
-				out.append(o)
-		else:
-			var t: Vector3 = it.card.tray
-			if absf(p.x) < t.x and absf(p.z) < t.z and p.y > t.y - 0.01 and p.y < t.y + 0.06:
-				out.append(o)
+		if o != it and o.holders.is_empty() and (o.inside == null or o.inside == it) and _lies_in(it, o):
+			out.append(o)
 	return out
+
+
+func _lies_in(it: Item, o: Item) -> bool:
+	var p := it.global_transform.affine_inverse() * (o.global_position + o.global_basis.y * 0.01)
+	var first: Dictionary = it.card.solid[0]
+	if first.has("wall"):
+		var w: Array = first.wall[-1]
+		return Vector2(p.x, p.z).length() < float(w[0]) and p.y > -0.01 and p.y < float(w[1]) + 0.05
+	var t: Vector3 = it.card.tray
+	return absf(p.x) < t.x and absf(p.z) < t.z and p.y > t.y - 0.01 and p.y < t.y + 0.06
+
+
+## a friend carries it around in something: bumping into it doesn't make it yours
+func rides_with_a_friend(o: Item) -> bool:
+	for it in items:
+		if it != o and it.holders and not it.mine() and (it.card.has("tray") or it.is_vessel()) and _lies_in(it, o):
+			return true
+	return false
 
 
 ## the vessel whose opening this point is over (or in), if any
@@ -314,7 +321,7 @@ func grab(h: Hand, it: Item, g: Transform3D) -> void:
 	if host():
 		_say_hold.rpc(me(), h.number, it.id, g, it.boss)
 	elif linked():
-		_ask_hold.rpc_id(1, h.number, it.id, g)
+		_ask_hold.rpc_id(1, h.number, it.id, g, PackedInt32Array(it.cargo.map(func(o: Item) -> int: return o.id)))
 
 
 ## the hand takes another grip on what it already holds
@@ -374,8 +381,10 @@ func _hold(who: int, n: int, id: int, g: Transform3D) -> void:
 		var full := riders(it)
 		it.set_boss(who)
 		if who == me():
-			for o in full:
-				claim(o)
+			for o in full:                                   # all of it at once, or one nut would claim the next one back
+				o.set_boss(who)
+				if host():
+					_say_boss.rpc(o.id, who)
 			it.fill(full)
 	it.holders.append(h)
 	it.hold_changed()
@@ -396,11 +405,16 @@ func _unhold(who: int, n: int) -> void:
 
 
 @rpc("any_peer", "reliable")
-func _ask_hold(n: int, id: int, g: Transform3D) -> void:
+func _ask_hold(n: int, id: int, g: Transform3D, full: PackedInt32Array) -> void:
 	var who := multiplayer.get_remote_sender_id()
 	if not host() or not cooks.has(who) or thing(id) == null or n < 0 or n > 1:
 		return
 	_hold(who, n, id, g)
+	for i in full:
+		var o := thing(i)
+		if o and o.holders.is_empty() and o.inside == null:
+			o.set_boss(who)
+			_say_boss.rpc(i, who)
 	_say_hold.rpc(who, n, id, g, thing(id).boss)
 
 
@@ -453,7 +467,7 @@ func _ask_boss(id: int) -> void:
 	if not host() or not cooks.has(who) or thing(id) == null:
 		return
 	var it := thing(id)
-	if it.holders.is_empty():
+	if it.holders.is_empty() and it.inside == null:
 		it.set_boss(who)
 	_say_boss.rpc(id, it.boss)
 
