@@ -6,7 +6,8 @@ SOOT, ROBE, INNER, BOOT, GLOVE, LEGS = hexc('#40544e'), hexc('#5f4a38'), hexc('#
 WARM = np.array([1.5, .74, .22])
 k = .76
 UP = 1.24 * 80 + 48 * 1.18 + 8                                       # the head's joint
-TIP = V3(-22 * k, UP + 67.5 * k, -39 * k)
+SIDE = np.radians(70)                                                 # the tip hangs beside the face: in front of it, it hid the face from the cook
+TIP = V3(-43 * np.sin(SIDE) * k, UP + 67.5 * k, (4 - 43 * np.cos(SIDE)) * k)
 f = Folk('lantern', leg=1.24, trunk=1.18, broad=.84, arm=1.2, foot=.9, fat=.74, skull=k,
          extra=[('tip', 'head', (0, UP + 52 * k, 4)), ('lantern', 'tip', TIP)])
 w, Y = f.where, f.Y
@@ -46,15 +47,17 @@ f.wear(P, True, 20, 11, coat, lambda X: f.w_trunk(X, .3), hem='bottom', tight=.2
 # the coat's sleeves, turned up
 sleeve(f, lambda a: lit(worn(woven(a['u'], a['v'], ROBE * .94, 'herringbone', 34, .9), a, light=.36), a, 60), rad=(5.8, 6.2, 5.9, 5.7, 5.6, 5.9), to=.60, cols=9, rows=7, slack=1.1, cap=True)
 
-# the hood runs out into a long tip that nods forward over its face
+# the hood runs out into a long tip that nods over to its left
 T = [[15, -6, 12, 17, 16, 11.4, 1.4], [15, -13.5, 12, 18, 18, 11.9, 1.3], [15, -17.5, 13, 20.5, 21, 13.8, 1.3], [15, -14, 14, 22.5, 24, 15.6, 1.4], [15, -5, 20, 25, 28, 17.2, 1.5],
      [18, 2, 36, 25, 27, 17.6, 1.6], [30, 4, 58, 20, 18.5, 15.6, 1.8], [42, 4, 80, 14, 13, 11.6, 1.9], [54, 2, 100, 9, 8.4, 7.8, 2], [64, -5, 128, 6, 5.6, 5.2, 2],
      [70, -17, 158, 4, 4, 3.6, 2], [71.5, -28, 184, 2.8, 2.8, 2.6, 2], [69, -36.5, 208, 2., 2., 1.8, 2], [67, -39.5, 222, .1, .1, .1, 2]]
 
 
 def aside(P, r):
-    """the tip nods past the face, not in front of it"""
-    return P + np.interp(r, [7, 8, 9, 10, 11, 12, 13], [0, -1, -4.2, -10, -17, -21, -22])[:, None, None] * V3(k, 0, 0)
+    """drawn nodding forward, then turned to the side round the place where the tip begins"""
+    t = SIDE * np.interp(r, [5, 6, 7, 8], [0, .12, .6, 1])[:, None]
+    z = P[..., 2] - 4 * k
+    return np.stack([P[..., 0] * np.cos(t) + z * np.sin(t), P[..., 1], 4 * k + z * np.cos(t) - P[..., 0] * np.sin(t)], -1)
 
 
 def cloth_(a):
@@ -63,7 +66,7 @@ def cloth_(a):
 
 
 q = hood(f, cloth_, T, cols=14, rows=16, horn=True, change=aside, hold=lambda r: np.interp(r, [3, 5, 7, 13], [.2, .3, .75, .96]), slack=lambda r: np.interp(r, [3, 6, 8, 13], [1.05, 1.06, 1.16, 1.1]),
-         tip=lambda X: step(46 * k, 60 * k, X[:, 1] - UP) * step(8, -14, X[:, 2]))
+         tip=lambda X: step(46 * k, 60 * k, X[:, 1] - UP) * step(8, -14, 4 + X[:, 0] * np.sin(SIDE) + (X[:, 2] - 4) * np.cos(SIDE)))
 rim = q.rim
 q.paint = lambda a: pick(np.abs(a['v'] - rim) < .5, cloth_(a) * .6, pick(stitches(a['u'], a['v'], rim - 1.4), cloth_(a) * 1.35, cloth_(a)))
 
