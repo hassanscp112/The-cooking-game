@@ -1,14 +1,17 @@
 # The food cart
 
+Hassan's design (2026-12-24): dark wood in dark oak and spruce colours, no paint, a straw roof. The `phone/` files hold it now.
+The big files (`cart.blend`, `cart_base.glb`, `cart_kit.glb`, `textures/`) still show the old painted cart until the full-size build is in.
+
 | File | What it is |
 | --- | --- |
 | `cart.blend` | The full cart with every part as its own object. Open this to look around or change things. |
 | `cart_base.glb` | The flat table cart alone, with named slots, for the game engine. |
 | `cart_kit.glb` | The stove, pots and cooking gear, for the game engine. |
-| `phone/cart_phone.glb` | The same cart for phones: 9,400 triangles, one material, 12 pieces. |
-| `phone/kit_phone.glb` | The same cooking gear for phones: 12,800 triangles with everything out, one material plus its glow. |
-| `phone/cart_far.glb` | The whole laid cart as one piece, for when it stands far away: 10,500 triangles, 3 draws. |
-| `photo_trial/cart_phone.glb` | Trial: the phone cart painted from CC0 photo scans. Same shapes, same colours. Waits for Hassan's choice. |
+| `phone/cart_phone.glb` | The same cart for phones: 9,800 triangles, one material, 12 pieces. |
+| `phone/kit_phone.glb` | The same cooking gear for phones: 11,600 triangles, one material plus its glow. |
+| `phone/cart_far.glb` | The whole laid cart as one piece, for when it stands far away: 11,800 triangles, 3 draws. |
+| `archive/` | Older versions, kept and not used: `painted/` (yellow, red and blue), `photo-trial/` (the same colours from photo scans), `wood-roof/` (dark wood cart with a roof of split boards). |
 | `textures/` | Colour, shine (`orm`: green is roughness, blue is metal) and bump (`normal`) pictures. |
 
 Sizes are real metres. The counter is 1.0 m high, 3.44 m long and 1.48 m deep. The canopy is 4.3 m long.
