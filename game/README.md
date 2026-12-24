@@ -25,7 +25,7 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 
 The hand finds its own way: it reaches, closes and places by itself, and the player only drives one simple motion at a time. The first controls, where the mouse moved the hand directly, were too hard. They are kept in `../archive/hands-v1/`.
 
-Together: one player presses Start cooking. The others, on the same Wi-Fi, pick that kitchen from the list or type its number.
+Together: one player presses Start cooking. The others pick that kitchen from the list on the same Wi-Fi, or type its code of six digits from anywhere. How that works and what a build needs for it: `../tools/online/README.md`.
 
 ## How it is built
 - `core/` the kitchen. A hand is only a place in space (`Hand.aim`) and how hard it closes (`Hand.squeeze`). Mouse, finger, network and later a VR controller all set just those two.
@@ -40,7 +40,7 @@ Together: one player presses Start cooking. The others, on the same Wi-Fi, pick 
 - Things can come and go at any time: `Kitchen.make`, `Kitchen.vanish`. Never keep an Item, keep its number and ask `kitchen.thing(id)`. Scraps and whatever came out of a crate are gone when they lie on the ground, everything else hops home.
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
 - `core/dough.gd` dough that keeps its shape and its amount.
-- `core/net.gd` finding and joining on the same Wi-Fi. Can be replaced by an online service without touching the kitchen.
+- `core/net.gd` finding and joining: the same Wi-Fi and the internet at once. `core/doors.gd` makes one network of both, `core/far.gd` is Epic's service. `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
 - `ui/` start sign, small moving pictures for pour, stir and knead, menu, speed check. `sound/`, `world/` as named.
 
@@ -89,6 +89,7 @@ Its model is made by `../tools/table/make.py`.
     tests/fun_two.sh                                         # two players throw to each other, shove and jump
     godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh
     tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late
+    tests/far_two.sh                                         # three players, over a pretended bad internet and Wi-Fi at once
     tests/two.sh                                             # two players, then compares their tables
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
 
