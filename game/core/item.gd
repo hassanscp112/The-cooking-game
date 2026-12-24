@@ -82,6 +82,15 @@ func shapes() -> Array:
 	return card.solid
 
 
+## what a late friend must know about it besides its place
+func pack() -> PackedByteArray:
+	return PackedByteArray()
+
+
+func unpack(_data: PackedByteArray) -> void:
+	pass
+
+
 func grip_for(side: float, near: Vector3, arm: Vector3) -> Transform3D:
 	return Grips.best(card, side, near, arm)
 
