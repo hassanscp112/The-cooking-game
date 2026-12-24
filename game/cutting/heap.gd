@@ -35,6 +35,7 @@ var kitchen: Kitchen
 var piles := {}                            # number of the base -> Pile, only mine
 var _hops := {}                            # number of a piece -> [from, to, seconds]
 var _new := {}                             # number of the base -> pieces the others have not heard of
+var _greet := 0.0
 var _gone := []                            # what fell out in this frame
 var _rng := RandomNumberGenerator.new()
 
@@ -224,7 +225,16 @@ func drop(o: Item, v: Vector3, into: Item) -> void:
 	kitchen.left.emit(o, base, into)
 
 
+func _ready() -> void:
+	kitchen.cooks_changed.connect(func() -> void: _greet = 1.0)
+
+
 func _process(dt: float) -> void:
+	if _greet > 0.0:
+		_greet -= dt
+		if _greet <= 0.0:                                     # somebody came in while I was piling things up: say it all once more
+			for id: int in piles:
+				_new[id] = piles[id].base.cargo.duplicate() if is_instance_valid(piles[id].base) else []
 	for id: int in _hops.keys():
 		var o := kitchen.thing(id)
 		var h: Array = _hops[id]
@@ -268,9 +278,9 @@ func _tell() -> void:
 		var ids := PackedInt32Array()
 		var seats: Array[Transform3D] = []
 		for o: Item in _new[id]:
-			if is_instance_valid(o) and _hops.has(o.id):
+			if is_instance_valid(o) and o.inside:
 				ids.append(o.id)
-				seats.append(_hops[o.id][1])
+				seats.append(_hops[o.id][1] if _hops.has(o.id) else o.seat)
 		if there and ids:
 			_hear_pile.rpc(id, ids, seats)
 	_new.clear()
@@ -290,6 +300,8 @@ func _hear_pile(base_id: int, ids: PackedInt32Array, seats: Array[Transform3D]) 
 		if o == null or o == base or not seats[i].is_finite() or o.holders:
 			continue
 		var other := o.inside if o.inside else o.carrier
+		if other == base and o.seat.origin.distance_to(seats[i].origin) < 0.004:      # I know
+			continue
 		if other and other != base and other.holders and o.boss < who:      # two hands at the same piece: everybody lets the same one have it
 			continue
 		if o.inside:

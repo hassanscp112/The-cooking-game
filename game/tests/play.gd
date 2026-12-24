@@ -253,7 +253,9 @@ func _do(c: String) -> void:
 		"foods":                                            # one line per piece of food, to compare tables
 			for it in main.kitchen.items:
 				if it is Food:
-					print("FOOD %d %s cuts %d corners %d mm3 %d at %.3f %.3f %.3f" % [it.id, it.kind, it.cuts, it.lump.p.size(), roundi(it.volume() * 1e9), it.global_position.x, it.global_position.y, it.global_position.z])
+					var on: Item = it.inside if it.inside else it.carrier
+					var pot := main.kitchen.vessel_at(it.global_position, it) if on == null else null
+					print("FOOD %d %s cuts %d corners %d mm3 %d at %.3f %.3f %.3f on %d in %d" % [it.id, it.kind, it.cuts, it.lump.p.size(), roundi(it.volume() * 1e9), it.global_position.x, it.global_position.y, it.global_position.z, on.id if on else -1, pot.id if pot else -1])
 		"film":                                             # from here on every frame is drawn: for --write-movie
 			RenderingServer.render_loop_enabled = true
 		"cutting":                                          # where the knife is in its work
