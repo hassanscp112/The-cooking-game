@@ -18,6 +18,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			flat.look += e.relative * TURN
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		flat.grip = e.pressed
+	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		flat.turn += 0.13 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -0.13
 
 
 func _process(_dt: float) -> void:

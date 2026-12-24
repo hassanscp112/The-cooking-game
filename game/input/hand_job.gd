@@ -18,11 +18,22 @@ func fits(_held: Item, _hit: Dictionary) -> Item:
 	return null
 
 
+## The thing in your hand waits here while the player only aims (in the world), or null: it waits low in the picture as always
+func hover(_dt: float) -> Variant:
+	return null
+
+
+## what the left hand holds still while this runs: a thing, or null
+func help() -> Item:
+	return null
+
+
 func begin(_on: Item, _at: Vector3) -> void:
 	pass
 
 
-## one drawn frame. `drag`: movement since the last frame, 1 = the height of the picture, x to the right, y down.
+## one drawn frame. `f.turn`: how far the player turned the wheel, or a second finger, since the last frame, radians (also in hover).
+## `drag`: movement since the last frame, 1 = the height of the picture, x to the right, y down.
 ## Gives back where the held thing should be, in the world. The hands ease it there, so it may jump
 func frame(_dt: float, _drag: Vector2) -> Transform3D:
 	return Transform3D()

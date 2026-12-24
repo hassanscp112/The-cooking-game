@@ -17,6 +17,7 @@ const TOP := 1.0                                     # height of the table
 const TABLE := Vector2(1.72, 0.74)                   # half sizes
 
 var items: Array[Item] = []
+var by_id := {}                                      # the same things by their number; numbers may have gaps
 var cooks := {}
 var flat: FlatHands
 var view: PixelView
@@ -48,8 +49,8 @@ func linked() -> bool:
 ##   wet(vessel) -> bool     true: what swims in there is moved by the piece, not by the plain stirring here
 ##   pours(held) -> bool     true: pressing over another vessel pours, even with nothing solid in it
 ##   pack() / unpack(what)   for friends who come later; unpacked before the things are laid out, so it can make new things first
-##   tidy()                  everything back to the start (only the host is asked)
-const PARTS := {"Liquids": "res://liquid/liquids.gd", "Cuts": "res://cut/cuts.gd"}
+##   tidy()                  everything back to the start; only the host is asked, before the things go home
+const PARTS := {"Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd"}
 var parts: Array[Node] = []
 
 
@@ -90,9 +91,43 @@ func _lay_table() -> void:
 	for p in plan:
 		var it: Item = Dough.new() if p[0] == "dough" else Item.new()
 		it.setup(p[0], items.size(), p[1], self)
-		add_child(it)
-		items.append(it)
-		_still[it.id] = false
+		add_item(it)
+
+
+## A new thing on the table, already set up (Item.setup). Everybody has to do this with the same number, see new_id()
+func add_item(it: Item) -> void:
+	add_child(it)
+	items.append(it)
+	by_id[it.id] = it
+	_still[it.id] = false
+
+
+func remove_item(id: int) -> void:
+	var it := thing(id)
+	if it == null:
+		return
+	for h in it.holders.duplicate():
+		_unhold(h.cook.peer, h.number)
+	it.empty_out()
+	if it.inside:
+		it.inside.cargo.erase(it)
+	items.erase(it)
+	by_id.erase(id)
+	_still.erase(id)
+	it.queue_free()
+
+
+## the thing with this number, or null
+func thing(id: int) -> Item:
+	return by_id.get(id)
+
+
+## a number nobody else takes: every seat has its own thousand, so nobody waits for the host
+func new_id() -> int:
+	var n := 1000 * (1 + (my_cook().seat if my_cook() else 0))
+	while by_id.has(n):
+		n += 1
+	return n
 
 
 func add_cook(who: int, seat: int, title: String) -> Cook:
@@ -278,7 +313,9 @@ func _hold(who: int, n: int, id: int, g: Transform3D) -> void:
 	var h := c.hands[n]
 	if h.held:
 		_unhold(who, n)
-	var it := items[id]
+	var it := thing(id)
+	if it == null:
+		return
 	for o in it.holders.duplicate():                         # taken out of a friend's hand: that is how things are passed on
 		if o.cook != c:
 			_unhold(o.cook.peer, o.number)
@@ -313,17 +350,18 @@ func _unhold(who: int, n: int) -> void:
 @rpc("any_peer", "reliable")
 func _ask_hold(n: int, id: int, g: Transform3D) -> void:
 	var who := multiplayer.get_remote_sender_id()
-	if not host() or not cooks.has(who) or id < 0 or id >= items.size() or n < 0 or n > 1:
+	if not host() or not cooks.has(who) or thing(id) == null or n < 0 or n > 1:
 		return
 	_hold(who, n, id, g)
-	_say_hold.rpc(who, n, id, g, items[id].boss)
+	_say_hold.rpc(who, n, id, g, thing(id).boss)
 
 
 @rpc("authority", "reliable")
 func _say_hold(who: int, n: int, id: int, g: Transform3D, boss: int) -> void:
 	if who != me() and cooks.has(who):
 		_hold(who, n, id, g)
-	items[id].set_boss(boss)
+	if thing(id):
+		thing(id).set_boss(boss)
 
 
 @rpc("any_peer", "reliable")
@@ -364,9 +402,9 @@ func claim(it: Item) -> void:
 @rpc("any_peer", "reliable")
 func _ask_boss(id: int) -> void:
 	var who := multiplayer.get_remote_sender_id()
-	if not host() or not cooks.has(who) or id < 0 or id >= items.size():
+	if not host() or not cooks.has(who) or thing(id) == null:
 		return
-	var it := items[id]
+	var it := thing(id)
 	if it.holders.is_empty():
 		it.set_boss(who)
 	_say_boss.rpc(id, it.boss)
@@ -374,7 +412,8 @@ func _ask_boss(id: int) -> void:
 
 @rpc("authority", "reliable")
 func _say_boss(id: int, who: int) -> void:
-	items[id].set_boss(who)
+	if thing(id):
+		thing(id).set_boss(who)
 
 
 # ---------------------------------------------------------------- telling each other where things are
@@ -449,7 +488,7 @@ func _tell_items() -> void:
 
 
 func _put_item(b: StreamPeerBuffer, it: Item) -> void:
-	b.put_u8(it.id)
+	b.put_u16(it.id)
 	_put_place(b, it.global_transform)
 	for f in [it.linear_velocity.x, it.linear_velocity.y, it.linear_velocity.z]:
 		b.put_half(f)
@@ -468,12 +507,13 @@ func _hear_rest(data: PackedByteArray) -> void:
 func _read_items(data: PackedByteArray, who: int) -> void:
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
-	while b.get_position() + 27 <= data.size():
-		var id := b.get_u8()
+	while b.get_position() + 28 <= data.size():
+		var id := b.get_u16()
 		var t := _get_place(b)
 		var vel := Vector3(b.get_half(), b.get_half(), b.get_half())
-		if id < items.size() and items[id].boss == who:    # only the one who has it may move it
-			items[id].hear(t, vel)
+		var it := thing(id)
+		if it and it.boss == who:                          # only the one who has it may move it
+			it.hear(t, vel)
 
 
 ## everything nobody holds goes back to its place, with a fresh lump of dough
@@ -482,6 +522,9 @@ func tidy() -> void:
 		if linked():
 			_ask_tidy.rpc_id(1)
 		return
+	for p in parts:
+		if p.has_method("tidy"):
+			p.tidy()
 	for it in items:
 		if it.holders.is_empty() and it.inside == null:
 			it.set_boss(1)
@@ -495,9 +538,6 @@ func tidy() -> void:
 			it.reset_physics_interpolation()
 			it.quiet = 0.0
 			_still[it.id] = false
-	for p in parts:
-		if p.has_method("tidy"):
-			p.tidy()
 	Sfx.play("puff", Vector3(0, 1.1, 0), 0.6)
 
 
@@ -527,8 +567,9 @@ func knock(it: Item, other: String, loud: float) -> void:
 
 @rpc("any_peer", "unreliable", "call_remote", 1)
 func _hear_knock(id: int, other: String, loud: float) -> void:
-	if id >= 0 and id < items.size() and other in Sfx.STUFF:
-		Sfx.hit(items[id].card.sound, other, items[id].global_position, clampf(loud, 0, 1), items[id].mass)
+	var it := thing(id)
+	if it and other in Sfx.STUFF:
+		Sfx.hit(it.card.sound, other, it.global_position, clampf(loud, 0, 1), it.mass)
 
 
 # ---------------------------------------------------------------- dough: only the presses travel
@@ -551,24 +592,25 @@ func press_end(food: Item) -> void:
 
 @rpc("any_peer", "reliable", "call_remote", 4)
 func _hear_press(id: int, points: Array) -> void:
-	if id < 0 or id >= items.size() or not (items[id] is Dough) or points.size() > 12:
+	if not (thing(id) is Dough) or points.size() > 12:
 		return
 	for p in points:
 		if not (p is Array) or p.size() != 4 or not is_finite(p[0] + p[1] + p[2] + p[3]) or p[3] < 0.004 or p[3] > 0.08:
 			return
-	(items[id] as Dough).press(points)
+	(thing(id) as Dough).press(points)
 
 
 ## after each press the host's lump counts, so two lumps can never drift apart for long
 @rpc("any_peer", "reliable", "call_remote", 4)
 func _ask_dough(id: int) -> void:
-	if host() and id >= 0 and id < items.size() and items[id] is Dough:
-		_say_dough.rpc(id, (items[id] as Dough).pack())
+	if host() and thing(id) is Dough:
+		_say_dough.rpc(id, (thing(id) as Dough).pack())
 
 
 @rpc("authority", "reliable", "call_remote", 4)
 func _say_dough(id: int, data: PackedByteArray) -> void:
-	(items[id] as Dough).unpack(data)
+	if thing(id) is Dough:
+		thing(id).unpack(data)
 
 
 # ---------------------------------------------------------------- coming and going
@@ -585,7 +627,7 @@ func whole() -> Dictionary:
 			if h.held:
 				out.holds.append([c.peer, h.number, h.held.id, h.grip])
 	for it in items:
-		out.items.append([it.global_transform, it.boss, it.pack() if it is Dough else PackedByteArray()])
+		out.items.append([it.id, it.global_transform, it.boss, it.pack()])
 	return out
 
 
@@ -594,25 +636,34 @@ func become(w: Dictionary) -> void:
 	for p in parts:
 		if p.has_method("unpack") and w.get("parts", {}).has(p.name):
 			p.unpack(w.parts[p.name])
-	for i in mini(items.size(), w.items.size()):
-		var it := items[i]
+	var there := {}
+	for n in w.items:
+		there[n[0]] = true
+	for it in items.duplicate():
+		if not there.has(it.id):
+			remove_item(it.id)
+	for n in w.items:
+		var it := thing(n[0])
+		if it == null:
+			continue
 		for h in it.holders.duplicate():
 			h.let_go()
 		it.holders.clear()
 		it.empty_out()
 		it.hold_changed()
-		it.set_boss(w.items[i][1])
-		it.global_transform = w.items[i][0]
+		it.set_boss(n[2])
+		it.global_transform = n[1]
 		it.reset_physics_interpolation()
-		it.hear(w.items[i][0], Vector3.ZERO)
-		if it is Dough:
-			it.unpack(w.items[i][2])
+		it.hear(n[1], Vector3.ZERO)
+		it.unpack(n[3])
 	for c in w.cooks:
 		if not cooks.has(c[0]):
 			add_cook(c[0], c[1], c[2])
 	for h in w.holds:
 		_hold(h[0], h[1], h[2], h[3])
-		items[h[2]].set_boss(w.items[h[2]][1])
+	for n in w.items:
+		if thing(n[0]):
+			thing(n[0]).set_boss(n[2])
 
 
 func clear_cooks() -> void:

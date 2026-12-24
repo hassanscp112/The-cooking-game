@@ -27,6 +27,7 @@ var _struck := false             # pressed since the last frame, even if it is a
 var drag := Vector2.ZERO         # movement since the last frame while a job runs, 1 = the height of the picture
 var look := Vector2.ZERO         # radians since the last frame
 var walk := Vector2.ZERO
+var turn := 0.0                  # the wheel or a second finger, radians since the last frame
 var fat := 0.022                 # how far around the point it looks for something: more for a finger
 
 var cook: Cook
@@ -112,7 +113,8 @@ func frame(dt: float) -> void:
 		TAKING:
 			_take(dt)
 		CARRY:
-			_carry(dt, _in_hand(), 13.0)
+			var wait: Variant = _job.hover(dt) if _job else null
+			_carry(dt, wait if wait != null else _in_hand(), 13.0)
 			if down:
 				_use()
 		OUT:
@@ -162,6 +164,7 @@ func frame(dt: float) -> void:
 	_light(over if hover and not working() and state != TAKING else null)
 	drag = Vector2.ZERO
 	look = Vector2.ZERO
+	turn = 0.0
 
 
 var _lit: Item
@@ -784,6 +787,8 @@ func _left_hand(dt: float) -> void:
 	var help: Item = null
 	if state == STIR or state == POUR:
 		help = _vessel
+	elif state == WORK:
+		help = _job.help()
 	if o.held == null:
 		var goal := cook.rest_place(1)
 		if help and help.holders.is_empty():

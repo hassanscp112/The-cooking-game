@@ -41,6 +41,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			var d: Vector2 = (e.position - hud.stick_at()) / hud.STICK
 			flat.walk = d.limit_length(1.0) if d.length() > 0.15 else Vector2.ZERO
 			hud.stick(flat.walk)
+		elif e.index == _look and flat.working():                     # a second finger turns the tool
+			flat.turn += e.relative.x / view.size.y * TURN
 		elif e.index == _look:
 			_far += e.relative.length() / view.size.y
 			if _far > STILL:
