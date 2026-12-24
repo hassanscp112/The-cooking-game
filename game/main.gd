@@ -78,9 +78,8 @@ func _warm_up() -> void:
 	top.layer = 100
 	top.add_child(cover)
 	add_child(top)
-	var glow: Material = preload("res://look/aimed.tres")
 	for it in kitchen.items:
-		it.skin.material_overlay = glow
+		it.skin.material_overlay = Paint.aimed(it.skin)
 	var hands: Array[Node3D] = []
 	for s: String in ["right", "left"]:
 		var h: Node3D = load("res://assets/hands/hand_%s.glb" % s).instantiate()
@@ -93,8 +92,7 @@ func _warm_up() -> void:
 	for h in hands:
 		h.queue_free()
 	for it in kitchen.items:
-		if it.skin.material_overlay == glow:
-			it.skin.material_overlay = null
+		it.skin.material_overlay = null
 	var t := create_tween()
 	t.tween_property(cover, "color:a", 0.0, 0.5)
 	t.tween_callback(top.queue_free)

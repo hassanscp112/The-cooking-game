@@ -215,7 +215,7 @@ func _light(it: Item) -> void:
 		_lit.skin.material_overlay = null
 	_lit = it
 	if it and not it.card.has("hangs"):                      # a big pot right before your eyes would only look green
-		it.skin.material_overlay = preload("res://look/aimed.tres")
+		it.skin.material_overlay = Paint.aimed(it.skin)
 
 
 # ---------------------------------------------------------------- looking and walking
