@@ -180,6 +180,11 @@ func _piece_card() -> Dictionary:
 		solid = [{box = at, half = _half * 0.94, turn = _turn}], grips = [{ball = at, r = clampf(minf(_wide * 0.8, _half.length() * 0.62), 0.006, 0.045)}]}
 
 
+## a scrap on the ground stays there
+func one_of_many() -> bool:
+	return cuts > 0 or root != id or super.one_of_many()
+
+
 ## a hand that holds it still for the knife: from above, fingertips on the food, well away from the blade
 func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform) -> Transform3D:
 	if steady == Vector3.INF or side > 0.0:

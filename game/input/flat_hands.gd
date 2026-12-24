@@ -374,6 +374,8 @@ func _see() -> void:
 	_hit = _find()
 	var it: Item = _hit.collider if _hit and _hit.collider is Item else null
 	var held := hand().held
+	if it == null and held == null and _hit and _hit.collider is Pantry.Crate:       # any part of a crate means what lies in it
+		it = _hit.collider.gives(_hit.position)
 	for j in jobs:
 		var on := j.fits(held, _hit)
 		if on and _near(on.global_position):

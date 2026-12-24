@@ -52,7 +52,7 @@ func linked() -> bool:
 ##   pours(held) -> bool     true: pressing over another vessel pours, even with nothing solid in it
 ##   pack() / unpack(what)   for friends who come later; unpacked before the things are laid out, so it can make new things first
 ##   tidy()                  everything back to the start; only the host is asked, before the things go home
-const PARTS := {"Tripod": "res://tripod/tripod.gd", "Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd", "Guests": "res://travelers/guests.gd"}
+const PARTS := {"Tripod": "res://tripod/tripod.gd", "Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd", "Guests": "res://travelers/guests.gd", "Pantry": "res://pantry/pantry.gd"}
 var parts: Array[Node] = []
 var blocks: Array[Vector3] = []                      # round places nobody walks through: x, z, radius
 
@@ -90,14 +90,53 @@ func _lay_table() -> void:
 		["mushroom", t.call(-0.40, -0.18, 0)], ["mushroom", t.call(-0.32, -0.13, 130)], ["mushroom", t.call(-0.43, -0.09, 230)],
 		["meat", t.call(-0.78, -0.17, 70)],
 	]
+	var bowls := [["bowl", t.call(0.98, 0.16, 30)], ["bowl", t.call(1.19, 0.20, 80)], ["bowl", t.call(1.40, 0.15, 10)]]
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
 		plan.append(["walnut", t.call(0.38 + cos(a) * r, -0.42 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
-	for p in plan:
-		var it: Item = Dough.new() if p[0] == "dough" else Food.new() if Foods.has(p[0]) else Item.new()
-		it.setup(p[0], items.size(), p[1], self)
-		add_item(it)
+	for p in plan + bowls:
+		_laid.append([p[0], items.size(), p[1]])
+		make(p[0], items.size(), p[1])
+
+
+## a whole new thing. Everybody has to do this with the same number
+func make(k: String, id: int, at: Transform3D) -> Item:
+	var it: Item = Dough.new() if k == "dough" else Food.new() if Foods.has(k) else Item.new()
+	it.setup(k, id, at, self)
+	add_item(it)
+	return it
+
+
+## Gone for everybody: a scrap on the ground, or something that was laid back into its crate. `down`: it sinks into the heap.
+## Whoever moves it says so
+func vanish(it: Item, down := false) -> void:
+	if linked() and multiplayer.get_peers():
+		_say_vanish.rpc(it.id, down)
+	_vanish(it.id, down)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _say_vanish(id: int, down: bool) -> void:
+	var who := multiplayer.get_remote_sender_id()
+	if thing(id) and (who == 1 or thing(id).boss == who):
+		_vanish(id, down)
+
+
+func _vanish(id: int, down: bool) -> void:
+	var it := thing(id)
+	if it == null:
+		return
+	var skin := it.skin
+	var at := skin.global_transform
+	it.remove_child(skin)
+	add_child(skin)
+	skin.global_transform = at
+	skin.material_overlay = null
+	var t := skin.create_tween()
+	t.tween_property(skin, "position:y", skin.position.y - (0.08 if down else 0.05), 0.35).set_ease(Tween.EASE_IN)
+	t.tween_callback(skin.queue_free)
+	remove_item(id)
 
 
 ## A new thing on the table, already set up (Item.setup). Everybody has to do this with the same number, see new_id()
@@ -130,12 +169,20 @@ func thing(id: int) -> Item:
 	return by_id.get(id)
 
 
-## a number nobody else takes: every seat has its own thousand, so nobody waits for the host
+## A number nobody else takes: every seat has its own seven thousand, so nobody waits for the host. None is given twice as long as
+## anybody remembers the first one, for things come and go all evening
 func new_id() -> int:
-	var n := 1000 * (1 + (my_cook().seat if my_cook() else 0))
-	while by_id.has(n):
-		n += 1
-	return n
+	var from := 7000 * (1 + (my_cook().seat if my_cook() else 0))
+	if _numbered < from or _numbered >= from + 6999:
+		_numbered = from - 1
+	_numbered += 1
+	while by_id.has(_numbered) or parts.any(func(p: Node) -> bool: return p.has_method("knows") and p.knows(_numbered)):
+		_numbered += 1
+	return _numbered
+
+
+var _numbered := 0
+var _laid := []                                      # what lies on the table at the start: [kind, number, place]
 
 
 func add_cook(who: int, seat: int, title: String) -> Cook:
@@ -632,8 +679,11 @@ func tidy() -> void:
 	for p in parts:
 		if p.has_method("tidy"):
 			p.tidy()
+	_lay_again()
+	if linked() and multiplayer.get_peers():
+		_lay_again.rpc()
 	for it in items:
-		if it.holders.is_empty() and it.inside == null:
+		if it.holders.is_empty() and it.inside == null and not it.shelved:
 			it.set_boss(1)
 			_say_boss.rpc(it.id, 1)
 			if it is Dough:
@@ -646,6 +696,14 @@ func tidy() -> void:
 			it.quiet = 0.0
 			_still[it.id] = false
 	Sfx.play("puff", Vector3(0, 1.1, 0), 0.6)
+
+
+## what was eaten is there again
+@rpc("authority", "reliable", "call_remote", 4)
+func _lay_again() -> void:
+	for p: Array in _laid:
+		if thing(p[1]) == null:
+			make(p[0], p[1], p[2])
 
 
 @rpc("any_peer", "reliable")
@@ -770,7 +828,7 @@ func whole() -> Dictionary:
 			if h.held:
 				out.holds.append([c.peer, h.number, h.held.id, h.use])
 	for it in items:
-		out.items.append([it.id, it.global_transform, it.boss, it.pack()])
+		out.items.append([it.id, it.global_transform, it.boss, it.pack(), "" if it is Food and it.root != it.id else it.kind, it.home])
 		if (it.inside or it.carrier) and not it.afloat:
 			out.rides.append([it.id, (it.inside if it.inside else it.carrier).id])
 	return out
@@ -778,6 +836,9 @@ func whole() -> Dictionary:
 
 func become(w: Dictionary) -> void:
 	my_id = multiplayer.get_unique_id()
+	for n in w.items:                                        # what came since the table was laid. Pieces come with their cuts
+		if thing(n[0]) == null and n[4] != "":
+			make(n[4], n[0], n[5])
 	for p in parts:
 		if p.has_method("unpack") and w.get("parts", {}).has(p.name):
 			p.unpack(w.parts[p.name])
