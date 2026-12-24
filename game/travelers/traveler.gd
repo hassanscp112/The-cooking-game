@@ -516,15 +516,15 @@ func _react(what: String, run: int) -> void:
 			if not await rest(0.32, run): return
 			see(cook if cook.is_valid() else null)
 			tilt = Vector3(0.05, 0, 0)
-			for i in 6:                                                 # sways like somebody who knows a song
+			for i in 8:                                                 # bounces from one leg to the other
 				var k := 1.0 if i % 2 else -1.0
-				lean = Vector3(-0.02, 0, 0.11 * k)
-				tilt.z = -0.20 * k
-				shift = Vector3(0.022 * k, -0.018 if sitting == 0.0 else 0.0, 0)
-				shrug = Vector2(0.03, 0.0) if k > 0 else Vector2(0.0, 0.03)
-				if not await rest(0.21, run): return
-				shift.y = 0.0
-				if not await rest(0.21, run): return
+				lean = Vector3(-0.02, 0, 0.21 * k)
+				tilt.z = -0.34 * k
+				shift = Vector3(0.050 * k, -0.075 if sitting == 0.0 else 0.0, 0)
+				shrug = Vector2(0.055, 0.0) if k > 0 else Vector2(0.0, 0.055)
+				if not await rest(0.20, run): return
+				shift.y = 0.012 if sitting == 0.0 else 0.0
+				if not await rest(0.20, run): return
 		"unsure":
 			lean = Vector3(-0.05, 0, 0.05)
 			tilt = Vector3(0.04, 0.0, 0.34)
