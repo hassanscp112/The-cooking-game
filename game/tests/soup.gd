@@ -17,7 +17,7 @@ func _ready() -> void:
 	l.brews[thing("ladle").id].parts.clear()                # it comes full out of the big pot
 	l.brews[thing("ladle").id].bits.clear()
 	l.brews[thing("ladle").id]._sum = -1.0
-	var all := [_hollows, _colours, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _water_in_soup, _back_again]
+	var all := [_hollows, _colours, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -25,6 +25,8 @@ func _ready() -> void:
 		await t.call()
 		if held():
 			k.release(k.flat.hand())
+		if t == _things_go:                                  # there is no pot any more
+			break
 		k.tidy()
 		OnTable.soup(k)
 		await wait(0.6)
@@ -210,6 +212,20 @@ func _pieces() -> void:
 
 
 ## what a cook cut comes up with the ladle, goes into the bowl and can be eaten. No physics while it swims
+## cuts one into so many pieces and lets them fall into the pot on the cart
+func throw_in(kind: String, n: int) -> void:
+	var pot := thing("pot")
+	var heap: Array[Food] = [thing(kind)]
+	for i in n - 1:
+		var f: Food = heap[0]
+		var s: Vector2 = f.lump.along(Vector3.BACK)
+		heap.append(k.get_node("Cuts")._split(f, Vector3.BACK, s.x + (s.y - s.x) / (float(n) - i), k.new_id(), true, 1))
+	for i in heap.size():
+		heap[i].global_position = pot.global_position + Vector3(0.05 * cos(i * 2.4), 0.24 + 0.03 * i, 0.05 * sin(i * 2.4))
+		heap[i].reset_physics_interpolation()
+		heap[i].linear_velocity = Vector3.ZERO
+
+
 func _own_pieces() -> void:
 	var pot := thing("pot")
 	l.brews[pot.id].bits.clear()                             # only the cook's own
@@ -452,6 +468,167 @@ func _water_in_soup() -> void:
 	var cold := b.heat
 	await wait(8.0)
 	check("over the coals it warms up again", b.heat > cold + 1.0, [cold, b.heat, boil])
+
+
+## a big gulp out of a pot, with what swims in there
+func _dipping_out() -> void:
+	var big := thing("cauldron")
+	var pot := thing("pot")
+	for way: Array in [["bowl", pot], ["bucket", big], ["jug", big], ["pot", big]]:
+		var v := thing(way[0])
+		var from: Item = way[1]
+		await stand(0.0)
+		if v is Bucket:
+			await stand(0.65, -3.0)
+		await pick(v, {bowl = Vector3(0, 0.04, 0), bucket = Vector3(0, 0.1, 0), jug = Vector3(0, 0.1, 0), pot = Vector3(0.15, 0.1, 0)}[way[0]])
+		l.brews[v.id].take(99999.0)
+		l.brews[v.id].bits.clear()
+		check("the empty %s is in the hand" % way[0], held() == v, held())
+		if from == big:
+			var c := k.my_cook()
+			c.place = Vector2(2.2, 0.5)
+			await wait(0.2)
+			c.place = Vector2(big.global_position.x, big.global_position.z - 0.95)
+			await wait(0.3)
+		var had := ml(from)
+		var all: int = l.brews[from.id].pieces()
+		await look(from, Vector3(0, 0.16 if from == pot else 0.30, 0))
+		check("over the %s it wants to go in (%s)" % [from.kind, way[0]], k.flat.job == "dip out", k.flat.job)
+		await click()
+		var least := 1.0
+		for i in 34:
+			await wait(0.1)
+			if i % 3 == 0 and v is Bucket:
+				print("     %.1f s: %.0f ml, up %.2f, lip %.3f over the soup, least %.2f" % [i * 0.1, ml(v), v.global_basis.y.y, l.lip_of(v)[0].y - l.tops[from.id].high, k.flat._job._least if k.flat.job == "dip out" else -9.0])
+			if i > 25:
+				least = minf(least, v.global_basis.y.y)
+		check("one click fills the %s" % way[0], ml(v) > Hollow.of(v).room * 0.75, [ml(v), Hollow.of(v).room])
+		check("the soup comes out of the %s" % from.kind, absf(had - ml(from) - ml(v)) < 0.06 * ml(v) + 20.0, [had, ml(from), ml(v)])
+		check("its pieces too (%s)" % way[0], l.brews[v.id].pieces() > 0 and l.brews[v.id].pieces() + l.brews[from.id].pieces() == all, [all, l.brews[v.id].pieces(), l.brews[from.id].pieces()])
+		check("it comes out upright (%s)" % way[0], held() == v and least > 0.97 and v.global_position.y + 0.02 > k.rim_of(from), [least, v.global_position.y, k.rim_of(from)])
+		if v is Bucket:
+			await _empty_it(v)
+			var gulps := 1                                   # and on, until the big pot is empty
+			while l.wet(from) and gulps < 8:
+				gulps += 1
+				l.brews[v.id].take(99999.0)
+				l.brews[v.id].bits.clear()
+				k.my_cook().place = Vector2(2.2, 0.5)
+				await wait(0.2)
+				k.my_cook().place = Vector2(from.global_position.x, from.global_position.z - 0.95)
+				await wait(0.3)
+				await look(from, Vector3(0, 0.20, 0))
+				await click()
+				await wait(4.0)
+				print("     gulp %d: %.0f ml, %.0f ml and %d pieces are left" % [gulps, ml(v), ml(from), l.brews[from.id].pieces()])
+			check("the big pot is empty after a few of them", not l.wet(from) and l.brews[from.id].pieces() == 0 and gulps < 6, [gulps, ml(from), l.brews[from.id].pieces()])
+		if held():
+			k.release(k.flat.hand())
+		k.tidy()
+		OnTable.soup(k)
+		await wait(0.6)
+
+
+## stands beside the cart and keeps pressing at the ground
+func _empty_it(v: Item) -> void:
+	var c := k.my_cook()
+	c.place = Vector2(2.6, 1.6)
+	await wait(0.4)
+	await look_at_place(func() -> Vector3: return Vector3(3.3, Clearing.high(Vector2(3.3, 1.9)), 1.9))
+	check("at the ground the %s can be emptied" % v.kind, k.flat.job == "empty", k.flat.job)
+	var had := ml(v)
+	await click()
+	await wait(1.8 if v is Bucket else 0.5)
+	check("a short click spills nothing (%s)" % v.kind, ml(v) > had * 0.98 - 1.0, [had, ml(v)])
+	if v is Bucket:
+		check("it only puts the bucket down", held() == null and v.global_position.y < 0.2, v.global_position)
+		await pick(v, Vector3(0, 0.1, 0))
+	await look_at_place(func() -> Vector3: return Vector3(3.3, Clearing.high(Vector2(3.3, 1.9)), 1.9))
+	k.flat.grip = true
+	var t := 0.0
+	while t < 6.0 and (ml(v) > 2.0 or l.brews[v.id].pieces() or l.bits.of_things(v.id)):
+		await wait(0.1)
+		t += 0.1
+	print("     the %s is empty after %.1f s" % [v.kind, t])
+	check("a few seconds later the %s is empty" % v.kind, t < 4.6, [t, ml(v), l.brews[v.id].pieces()])
+	k.flat.grip = false
+	await wait(0.8)
+	check("and hangs upright in the hand again (%s)" % v.kind, held() == v and v.global_basis.y.y > 0.95, v.global_basis.y.y)
+
+
+func _throwing_out() -> void:
+	var pot := thing("pot")
+	await throw_in("carrot", 6)
+	await wait(1.5)
+	var own := l.bits.of_things(pot.id).size()
+	check("own pieces swim in the pot", own == 6, own)
+	await stand(0.0)
+	await pick(pot, Vector3(0.15, 0.1, 0))
+	check("the pot is in both hands", held() == pot, held())
+	await _empty_it(pot)
+	check("nothing is left in it", taste_of(pot).is_empty() and l.bits.of_things(pot.id).is_empty(), taste_of(pot))
+	# and the next meal: water from the stream
+	await _dip_it(pot)
+	check("the pot takes fresh water from the stream", ml(pot) > 5000.0 and l.brews[pot.id].parts.water > ml(pot) - 5.0, l.brews[pot.id].parts)
+	var bowl := thing("bowl")
+	k.release(k.flat.hand())
+	k.tidy()
+	OnTable.soup(k)
+	await wait(0.6)
+	l.brews[bowl.id].add({"broth": 300.0, "#carrot": 2}, 70.0)
+	await stand(0.0)
+	await pick(bowl, Vector3(0, 0.04, 0))
+	await _empty_it(bowl)
+
+
+func taste_of(v: Item) -> Dictionary:
+	return l.taste(v)
+
+
+func _jugs_fill_up() -> void:
+	var jug := thing("jug")
+	var full := ml(jug)
+	await stand(0.0)
+	await pick(jug, Vector3(0, 0.1, 0))
+	l.brews[jug.id].take(2500.0)
+	await wait(3.0)
+	check("in the hand a jug stays as it is", held() == jug and absf(ml(jug) - full + 2500.0) < 5.0, [full, ml(jug)])
+	await look_at_place(func() -> Vector3: return Vector3(-0.35, Kitchen.TOP, 0.1))
+	await click()
+	await wait(9.0)
+	check("on the table it fills up again", held() == null and absf(ml(jug) - full) < 5.0 and l.brews[jug.id].parts.size() == 1, [held(), full, l.brews[jug.id].parts])
+	l.brews[jug.id].take(99999.0)
+	l.brews[jug.id].add({water = 1000.0}, 12.0)
+	await wait(4.0)
+	check("one with water in it stays a jug of water", l.brews[jug.id].parts.keys() == ["water"], l.brews[jug.id].parts)
+
+
+## Things may be taken away or brought at any time, whatever is in them
+func _things_go() -> void:
+	var pot := thing("pot")
+	await throw_in("carrot", 4)
+	await wait(1.0)
+	var swim := l.bits.of_things(pot.id)
+	k.remove_item(swim[0])
+	await wait(0.3)
+	check("a piece that is taken away swims no more", l.bits.of_things(pot.id).size() == swim.size() - 1, l.bits.of_things(pot.id))
+	await wait(8.0)
+	check("and its number is forgotten", not l._swims.has(swim[0]) and not l._given.has(swim[0]), l._swims)
+	var bowl := thing("bowl")
+	l.brews[bowl.id].add({"broth": 300.0, "#carrot": 2}, 70.0)
+	await wait(0.5)
+	var old := bowl.id
+	k.remove_item(old)
+	var one := Item.new()                                    # and a new one in the same moment
+	one.setup("bowl", k.new_id(), Transform3D(Basis(), Vector3(0.3, Kitchen.TOP + 0.01, 0.2)), k)
+	k.add_item(one)
+	await wait(0.5)
+	check("a new bowl is empty, the old one is gone", not l.brews.has(old) and l.brews.has(one.id) and l.brews[one.id].empty(), l.brews.keys())
+	old = pot.id
+	k.remove_item(old)
+	await wait(0.5)
+	check("without its pot a piece is a loose thing again", swim.slice(1).all(func(i: int) -> bool: return not k.thing(i).afloat), swim)
+	check("and nothing remembers the pot", not l.tops.has(old) and not l.flows.has(old) and not l.pack().brews.has(old))
 
 
 func _back_again() -> void:

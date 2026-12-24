@@ -61,8 +61,10 @@ func splash(at: Vector3, c: Color, strong: float, wide := 0.012) -> void:
 		drop(at + out * wide, out * _rng.randf_range(0.10, 0.38) * (0.6 + strong) + Vector3.UP * _rng.randf_range(0.35, 1.0) * (0.55 + 0.6 * strong), _rng.randf_range(0.0022, 0.0052), c)
 
 
-## soup on the table runs together into one spot instead of a hundred
+## soup on the table runs together into one spot instead of a hundred, on the ground into a puddle
 func spill(at: Vector3, c: Color, ml: float) -> void:
+	if at.y < 0.5 and _puddle(at, c, ml):
+		return
 	for s in _spots:
 		var d := (s[0] as Vector3).distance_to(at)
 		if absf(s[0].y - at.y) < 0.01 and d < s[1] * 0.8 and s[1] < 0.16:
@@ -78,9 +80,71 @@ func spill(at: Vector3, c: Color, ml: float) -> void:
 	_spots.append([at + Vector3.UP * (0.0012 + 0.0001 * _spots.size()), maxf(0.007, sqrt(ml * 1.2e-4)), c, 1.0])
 
 
+const WIDE := 0.46               # the biggest puddle, metres from its middle
+var _puddles := []               # [node, middle, size, colour, wet]
+
+
+## A lot of it on the ground: a puddle that follows the ground and grows, a whole pot fits into it. Only a few drops: false
+func _puddle(at: Vector3, c: Color, ml: float) -> bool:
+	var best := []
+	for p: Array in _puddles:
+		var d := Vector2(at.x - p[1].x, at.z - p[1].z).length()
+		if p[4] > 0.0 and d < maxf(p[2] * 0.85, 0.16) and (best.is_empty() or p[2] > best[2]):
+			best = p
+	if best.is_empty():
+		if ml < 4.0:
+			return false
+		for p: Array in _puddles:                              # the driest one makes room
+			if best.is_empty() or p[4] < best[4]:
+				best = p
+		if _puddles.size() < 3 and (best.is_empty() or best[4] > 0.0):
+			var n := MeshInstance3D.new()
+			var m := ShaderMaterial.new()
+			m.shader = preload("res://liquid/spot.gdshader")
+			m.set_shader_parameter("grit", preload("res://liquid/art/grit.png"))
+			n.material_override = m
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			add_child(n)
+			best = [n, at, 0.0, c, 0.0]
+			_puddles.append(best)
+		best[1] = at
+		best[2] = 0.05
+		best[3] = c
+		best[0].mesh = _lie_on_ground(at)
+		best[0].global_transform = Transform3D(Basis(), Vector3(at.x, 0, at.z))
+	var had: float = best[2] * best[2]
+	var more := ml * 3.4e-5
+	best[2] = minf(sqrt(had + more), WIDE)
+	best[3] = (best[3] as Color).lerp(c, more / (had + more))
+	best[4] = 1.0
+	return true
+
+
+static func _lie_on_ground(at: Vector3) -> ArrayMesh:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 10
+	for j in n + 1:
+		for i in n + 1:
+			var u := Vector2(i, j) / n
+			var p := (u * 2.0 - Vector2.ONE) * WIDE
+			s.set_uv(u)
+			s.set_color(Color.WHITE)
+			s.add_vertex(Vector3(p.x, Clearing.high(Vector2(at.x, at.z) + p) + 0.007, p.y))
+	for j in n:
+		for i in n:
+			var a := j * (n + 1) + i
+			for k: int in [a, a + 1, a + n + 2, a, a + n + 2, a + n + 1]:
+				s.add_index(k)
+	return s.commit()
+
+
 func dry() -> void:
 	_spots.clear()
 	_drops.clear()
+	for p in _puddles:
+		p[4] = 0.0
 
 
 func frame(dt: float) -> void:
@@ -115,6 +179,13 @@ func frame(dt: float) -> void:
 		_spots[k][3] -= dt / (14.0 + _spots[k][1] * 260.0)
 		if _spots[k][3] <= 0.0:
 			_spots.remove_at(k)
+	for p in _puddles:
+		p[4] = maxf(0.0, p[4] - dt / 40.0)                     # the ground drinks it
+		p[0].visible = p[4] > 0.0
+		if p[4] > 0.0:
+			var c: Color = p[3]
+			p[0].material_override.set_shader_parameter("size", p[2] / WIDE)
+			p[0].material_override.set_shader_parameter("own", Vector4(c.r, c.g, c.b, p[4]))
 	_sm.visible_instance_count = _spots.size()
 	for i in _spots.size():
 		var s: Array = _spots[i]

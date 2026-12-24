@@ -7,12 +7,14 @@ uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
 varying vec3 at;
 varying vec3 n_;
 varying flat vec3 soup;
+varying flat float far;
 varying float over;                       // metres above the soup
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	n_ = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	soup = COLOR.rgb * COLOR.rgb * (0.6 + 0.4 * COLOR.rgb);
+	far = INSTANCE_CUSTOM.y;
 	over = at.y - MODEL_MATRIX[3].y - INSTANCE_CUSTOM.x;
 }
 
@@ -26,7 +28,7 @@ void fragment() {
 	vec4 m = mirror(n, v, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = c;
-	EMISSION = lamp * (m.x * 0.34 + m.y * 0.05 + m.z * 0.05) + c * vec3(0.24, 0.18, 0.115);
+	EMISSION = lamp * (m.x * 0.34 + m.y * 0.05 + m.z * 0.05) + c * vec3(0.24, 0.18, 0.115) * (1.0 + 1.4 * far);
 }
 
 void light() {

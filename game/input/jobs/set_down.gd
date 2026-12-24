@@ -14,6 +14,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if not held is Bucket or hit.is_empty() or hit.collider is Item or hit.normal.y < 0.75 or hit.position.y > 0.4 or not f._near(hit.position):
 		_busy = false
 		return null
+	if not _busy and f.cook.kitchen.ask("pours", held):      # something is in it: a click puts it down, a long press empties it, see throw_out.gd
+		return null
 	return held
 
 

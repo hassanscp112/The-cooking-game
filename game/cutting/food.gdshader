@@ -73,7 +73,7 @@ void fragment() {
 		c = mix(c, vec3(1.0, 0.90, 0.68), line * 0.8);
 	}
 	ALBEDO = c * (1.0 - 0.18 * wet);
-	SPECULAR = 0.5 * shine;
+	SPECULAR = 0.5 * shine * (1.0 - 0.7 * browns);           // meat: a broad white shine on a slab makes it look pale pink like ham, and that must never be in here
 	ROUGHNESS = 0.42;
 	IRRADIANCE = vec4(warmth, 1.0);
 }

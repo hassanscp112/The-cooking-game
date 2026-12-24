@@ -341,7 +341,8 @@ func move(from: Item, to: int, what: Dictionary, at: Vector3, speed := Vector3.I
 				one.falls = true
 				_flying.append(one)
 				_no_shade(one)
-				one.speed = (speed if speed != Vector3.INF else Vector3.ZERO) * _rng.randf_range(0.8, 1.15) + Vector3(_rng.randfn(0, 0.03), _rng.randf_range(0.0, 0.08), _rng.randfn(0, 0.03))
+				var wild := 0.03 + (0.22 * maxf(0.0, speed.length() - 0.5) if speed != Vector3.INF else 0.0)      # thrown out they scatter
+				one.speed = (speed if speed != Vector3.INF else Vector3.ZERO) * _rng.randf_range(0.8, 1.15) + Vector3(_rng.randfn(0, wild), _rng.randf_range(0.0, 0.08), _rng.randfn(0, wild))
 				var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
 				var front := (eye.global_position - at).normalized() * (0.010 + one.size) if eye else Vector3.ZERO      # on your side of the stream, to be seen
 				one.place = at + front + Vector3(_rng.randfn(0, 0.004), 0.004, _rng.randfn(0, 0.004))
@@ -718,12 +719,35 @@ func let_go(id: int) -> void:
 	_no_shade(b)
 
 
+## this vessel is gone
+func leave(home: int) -> void:
+	for b: Bit in _in.get(home, []).duplicate():
+		if b.thing:
+			let_go(b.thing.id)
+		else:
+			_gone(b)
+	_in.erase(home)
+
+
 func of_things(home: int) -> Array[int]:
 	var out: Array[int] = []
 	for b: Bit in _in.get(home, []):
 		if b.thing:
 			out.append(b.thing.id)
 	return out
+
+
+## how much room the real pieces in this vessel take, millilitres
+func bulk(home: int) -> float:
+	var s := 0.0
+	for b: Bit in _in.get(home, []):
+		if b.thing:
+			s += _bulk(b)
+	return s
+
+
+func _bulk(b: Bit) -> float:
+	return 5.2e6 * b.size * b.size * b.flat
 
 
 ## The piece a hand gets hold of when it reaches into the soup along this line, `far` beside it still counts: they drift about.
@@ -747,7 +771,7 @@ func at_hand(vessel: Item, a: Vector3, n: Vector3, wall: float, far: float) -> I
 
 
 ## the real pieces a ladle of this width takes along that comes up here
-func things_near(vessel: Item, at: Vector3, n: int, room: float) -> Array[int]:
+func things_near(vessel: Item, at: Vector3, n: int, room: float, space := INF) -> Array[int]:
 	var out: Array[int] = []
 	if not liquids.tops.has(vessel.id):
 		return out
@@ -760,8 +784,9 @@ func things_near(vessel: Item, at: Vector3, n: int, room: float) -> Array[int]:
 		if out.size() >= n or (b.p.distance_to(p) * top.wide > room * 2.2 and b.size < room):
 			break
 		var takes := b.size * b.size * 0.8
-		if b.size < room * 1.05 and takes < left:
+		if b.size < room * 1.05 and takes < left and _bulk(b) < space:
 			left -= takes
+			space -= _bulk(b)
 			out.append(b.thing.id)
 	return out
 
@@ -785,4 +810,4 @@ func _draw(b: Bit) -> void:
 		c = top.flow.shown if top and top.flow else liquids.brews[b.home].colour()
 	_mm[b.kind].set_instance_transform(b.row, Transform3D((Basis(Vector3.UP, b.yaw) * b.lean).scaled(Vector3.ONE * b.size), b.place))
 	_mm[b.kind].set_instance_color(b.row, c)
-	_mm[b.kind].set_instance_custom_data(b.row, Color(-1, 0, 0, 0))
+	_mm[b.kind].set_instance_custom_data(b.row, Color(-1, clampf((1.0 - b.place.y) * 2.5, 0.0, 1.0), 0, 0))      # down there no coals shine on it

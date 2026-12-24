@@ -46,7 +46,8 @@ func work_at() -> Vector3:
 	return _on.global_position + Vector3.UP * 0.13
 
 
-func _over(tip: float) -> Transform3D:
+## it runs out over this place on the ground, at this height; Vector3.INF: over what it is poured into
+func _over(tip: float, place := Vector3.INF) -> Transform3D:
 	var it := f.hand().held
 	var see := f.cook.facing()
 	var h := Hollow.of(it)
@@ -59,17 +60,22 @@ func _over(tip: float) -> Transform3D:
 		to = see * Vector3(-0.80, 0, -0.60)
 		level = Basis(Vector3.UP, atan2(-to.x, -to.z))
 	elif it.card.has("two"):
-		level = Basis(Vector3.UP, 0.85) * f._turned(_on.global_position, true)
+		level = Basis(Vector3.UP, 0.85) * f._turned(place if place != Vector3.INF else _on.global_position, true)
 		to = see * Vector3(-0.75, 0, -0.66)
 	else:
-		level = f._turned(_on.global_position, true)
+		level = f._turned(place if place != Vector3.INF else _on.global_position, true)
 		to = see * Vector3(-0.92, 0, -0.39)
 		if it.kind == "jug":                                 # its handle stays behind
 			level = Basis(Vector3.UP, f.cook.yaw - 0.40)
 			to = level * Vector3.LEFT
+	if place != Vector3.INF and it.card.has("two"):          # onto the ground: more to the side, where you see it fly
+		to = see * Vector3(-0.92, 0, -0.39)
+		level = Basis(Vector3.UP, 0.32) * level
 	to = to.normalized()
 	var b := Basis(Vector3.UP.cross(to).normalized(), tip) * level
 	var lip := b * (level.inverse() * to * h.brim.x + Vector3.UP * h.brim.y)
+	if place != Vector3.INF:
+		return Transform3D(b, place - lip)
 	var there := _on.global_position - to * minf(0.045, _on.round_part() * 0.5)
 	if _on.card.has("hangs"):                                # clear of its chain, on your side
 		there += see * Vector3(0.05, 0, 0.13)

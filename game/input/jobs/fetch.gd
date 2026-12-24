@@ -12,6 +12,10 @@ var _t := 0.0
 var _busy := false               # it has started, and goes on by itself after a short click
 var _tip := 0.0
 var _done := 0.0                 # seconds since it is full
+var _over := OVER
+var _steep := 1.12               # how far it turns over to let the water in, radians
+var _room := 0.13                # how far you can move it about in there
+var _least := 0.0                # in a shallow pot it can't stand upright below the top
 
 
 func title() -> String:
@@ -22,7 +26,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if held == null or hit.is_empty() or hit.collider is Item or not Hollow.of(held) or held.card.has("hangs"):
 		_busy = false
 		return null
-	var l: Liquids = f.cook.kitchen.get_node_or_null("Liquids")
+	var l := f.cook.kitchen.get_node_or_null("Liquids") as Liquids
 	if l == null:
 		return null
 	var p: Vector3 = hit.position
@@ -65,7 +69,7 @@ func hover(dt: float) -> Variant:
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
-	_off = (_off + drag * 0.5).limit_length(0.13)
+	_off = (_off + drag * 0.5).limit_length(_room)
 	return _pose(dt)
 
 
@@ -86,11 +90,11 @@ func _pose(dt: float) -> Transform3D:
 	var b: Brew = l.brews[it.id]
 	var see := f.cook.facing()
 	_shown = _shown.lerp(_off, 1.0 - exp(-12.0 * dt))
-	var full := clampf(b.parts.get("water", 0.0) / (h.room * 0.9), 0.0, 1.0)
+	var full := _full(b, h)
 	if _t > 0.9 and full >= 1.0:
 		_done += dt
 	# its mouth turns to the side you see, down into the water, and up again while it fills
-	var to := (see * Vector3(-0.94, 0, 0.34)).normalized()
+	var to := (see * _way()).normalized()
 	var level := f._turned(_at, true)
 	if it is Bucket:                                         # it only tips about its ears
 		level = Basis(Vector3.UP, atan2(-to.x, -to.z))
@@ -98,17 +102,27 @@ func _pose(dt: float) -> Transform3D:
 		level = Basis(Vector3.UP, f.cook.yaw + 0.25)
 		to = see * Vector3.LEFT
 	var down := smoothstep(0.12, 0.62, _t)
-	var want := lerpf(0.30, 1.12, down)
+	var out := smoothstep(0.0, 0.35, _done) if not f.grip else 0.0
+	var want := lerpf(0.30, _steep, down)
 	while want > 0.0 and h.keeps(want) < h.room * minf(full + 0.14, 1.0):      # it comes up as far as the water in it allows
 		want -= 0.04
-	_tip = move_toward(_tip, maxf(want, 0.0), dt * 1.9)
+	_tip = move_toward(_tip, maxf(want, _least * down * (1.0 - out)), dt * 1.9)
 	var tip := _tip
-	var high := lerpf(OVER, -DEEP - 0.012 * full, down)
-	var out := smoothstep(0.0, 0.35, _done) if not f.grip else 0.0
-	high = lerpf(high, OVER, out)
+	var high := lerpf(_over, -DEEP - 0.012 * full, down)
+	high = lerpf(high, _over, out)
 	var turn := Basis(Vector3.UP.cross(to).normalized(), tip) * level
 	var lip := turn * (level.inverse() * to * h.brim.x + Vector3.UP * h.brim.y)
 	# its middle stays over the same spot while it tips
 	var mid := turn * Vector3(0, h.brim.y * 0.5, 0)
 	var p := _at + see * Vector3(_shown.x, 0, _shown.y)
 	return Transform3D(turn, Vector3(p.x - mid.x, _at.y + high - lip.y, p.z - mid.z))
+
+
+## 1: it holds as much as it will get
+func _full(b: Brew, h: Hollow) -> float:
+	return clampf(b.parts.get("water", 0.0) / (h.room * 0.9), 0.0, 1.0)
+
+
+## to which side its mouth turns
+func _way() -> Vector3:
+	return Vector3(-0.94, 0, 0.34)
