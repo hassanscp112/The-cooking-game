@@ -1,9 +1,13 @@
 class_name PixelView
 extends TextureRect
-## Draws the kitchen small (360 lines) and scales it up with sharp square pixels.
+## Draws the kitchen small and scales it up with sharp square pixels.
 ## Words and buttons are drawn over it at full size, so they stay easy to read.
 
-const LINES := 360
+## The two pictures to choose from in the menu. `cost` is measured by the speed check on this very device.
+const LOOKS := [{lines = 360, grain = 1.0, title = "360 lines, grainy"}, {lines = 520, grain = 0.0, title = "520 lines, clean"}]
+const KEPT := "user://picture.cfg"
+var look := 0
+var cost := ["", ""]
 var view := SubViewport.new()
 var ink := MeshInstance3D.new()
 
@@ -18,7 +22,7 @@ func _init() -> void:
 	view.audio_listener_enable_3d = true
 	view.positional_shadow_atlas_size = 1024
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	view.size = Vector2i(640, LINES)
+	view.size = Vector2i(640, 360)
 	add_child(view)
 	material = ShaderMaterial.new()
 	material.shader = preload("res://look/tone.gdshader")
@@ -39,6 +43,10 @@ func _init() -> void:
 
 func _ready() -> void:
 	texture = view.get_texture()
+	var f := ConfigFile.new()
+	if f.load(KEPT) == OK:
+		look = clampi(f.get_value("picture", "look", 0), 0, LOOKS.size() - 1)
+		cost = f.get_value("picture", "cost", cost)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 
@@ -47,9 +55,30 @@ func _fit() -> void:
 	var s := Vector2(get_window().size)
 	if s.x < 8.0 or s.y < 8.0:
 		return
-	var w := int(round(LINES * clampf(s.x / s.y, 1.0, 2.6)))
-	view.size = Vector2i(w, LINES)
-	(material as ShaderMaterial).set_shader_parameter("small_size", Vector2(w, LINES))
+	var h: int = LOOKS[look].lines
+	var w := int(round(h * clampf(s.x / s.y, 1.0, 2.6)))
+	view.size = Vector2i(w, h)
+	var m := material as ShaderMaterial
+	m.set_shader_parameter("small_size", Vector2(w, h))
+	m.set_shader_parameter("grain", LOOKS[look].grain)
+
+
+func choose(i: int, keep := true) -> void:
+	look = i
+	_fit()
+	if keep:
+		remember()
+
+
+func remember() -> void:
+	var f := ConfigFile.new()
+	f.set_value("picture", "look", look)
+	f.set_value("picture", "cost", cost)
+	f.save(KEPT)
+
+
+func title() -> String:
+	return LOOKS[look].title + (", " + cost[look] if cost[look] else "")
 
 
 ## the outline sheet rides along with whichever camera is in use

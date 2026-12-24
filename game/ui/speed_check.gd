@@ -1,20 +1,54 @@
 class_name SpeedCheck
 extends Node
-## Cooks by itself for twenty seconds and counts pictures: the number that decides how the game is drawn on phones.
+## Cooks by itself for twenty seconds and counts pictures, ten seconds for each of the two pictures in the menu.
 
 signal finished(result: String)
 const LONG := 20.0
 var kitchen: Kitchen
 var hud: Hud
+var view: PixelView
+var _was := 0
+var _look := 0
+var _said := ""
 var _t := 0.0
 var _times := PackedFloat32Array()
 var _step := -1
 var _last := 0
 
 
+func _ready() -> void:
+	_was = view.look
+	view.choose(0, false)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+
+
+func _exit_tree() -> void:
+	view.choose(_was)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+	Engine.max_fps = ProjectSettings.get_setting("application/run/max_fps")
+
+
+func _sum_up() -> void:
+	_times.sort()
+	var sum := 0.0
+	for x in _times:
+		sum += x
+	var avg := roundi(1000.0 * _times.size() / maxf(sum, 0.001))
+	var slow := roundi(1000.0 / _times[int(_times.size() * 0.99)]) if _times else 0
+	view.cost[_look] = "%d fps" % avg
+	_said += "%s: %d fps, slowest %d.\n" % [PixelView.LOOKS[_look].title, avg, slow]
+	_times.clear()
+
+
 func _process(dt: float) -> void:
 	var now := Time.get_ticks_usec()
-	if _last and _t > 1.0:
+	if _t >= LONG * 0.5 and _look == 0:
+		_sum_up()
+		_look = 1
+		view.choose(1, false)
+		_last = 0
+	if _last and fmod(_t, LONG * 0.5) > 1.0:
 		_times.append((now - _last) / 1000.0)
 	_last = now
 	_t += dt
@@ -41,12 +75,7 @@ func _process(dt: float) -> void:
 	f.drag = Vector2.from_angle(_t * 7.0) * 0.9 * dt
 	if _t >= LONG:
 		f.grip = false
-		_times.sort()
+		_sum_up()
 		kitchen.tidy()
-		var sum := 0.0
-		for x in _times:
-			sum += x
-		var avg := 1000.0 * _times.size() / maxf(sum, 0.001)
-		var slow := 1000.0 / _times[int(_times.size() * 0.99)]
-		finished.emit("Average %d fps, slowest moments %d fps.\n%s, drawing: %s" % [round(avg), round(slow), OS.get_model_name(), RenderingServer.get_current_rendering_method()])
+		finished.emit(_said + "%s, drawing: %s" % [OS.get_model_name(), RenderingServer.get_current_rendering_method()])
 		queue_free()

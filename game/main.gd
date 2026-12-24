@@ -41,6 +41,9 @@ func _ready() -> void:
 	hud.leave.connect(leave)
 	hud.check.connect(speed_check)
 	hud.redraw_mode.connect(_other_mode)
+	hud.other_picture.connect(func() -> void:
+		view.choose((view.look + 1) % PixelView.LOOKS.size())
+		hud.picture_text(view.title()))
 	hud.tidy.connect(kitchen.tidy)
 	hud.pressed_button.connect(_button)
 	Net.joined.connect(_joined)
@@ -49,6 +52,7 @@ func _ready() -> void:
 	Net.found_changed.connect(func() -> void: hud.kitchens(Net.found))
 	kitchen.cooks_changed.connect(_company)
 	hud.mode_text("Drawing: %s" % _mode_name())
+	hud.picture_text(view.title())
 	to_front()
 	var words := OS.get_cmdline_user_args()
 	if words.size() == 2 and words[0] == "practice":
@@ -229,8 +233,10 @@ func speed_check() -> void:
 	_check = SpeedCheck.new()
 	_check.kitchen = kitchen
 	_check.hud = hud
+	_check.view = view
 	_check.finished.connect(func(t: String) -> void:
 		_check = null
 		hud.speed("")
+		hud.picture_text(view.title())
 		hud.toast(t, 30.0))
 	add_child(_check)
