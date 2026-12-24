@@ -53,4 +53,6 @@ static var all := {
 	carrot = {model = "Carrot", mass = 0.12, sound = "soft", solid = [{bar = Vector3(0, 0.020, 0.052), to = Vector3(0, 0.017, 0.010), r = 0.0195}, {bar = Vector3(0, 0.017, 0.010), to = Vector3(0, 0.011, -0.080), r = 0.012}],
 		grips = [{bar = Vector3(0, 0.02, 0.05), to = Vector3(0, 0.016, -0.02), r = 0.018, back = Vector3(0, 1, 0), diag = 74.0}], food = true, goes_in = true, palm = 100.0},
 	walnut = {model = "Walnut", mass = 0.03, sound = "nut", solid = [{ball = Vector3(0, 0.0165, 0), r = 0.0165}], grips = [{ball = Vector3(0, 0.0165, 0), r = 0.0165}], food = true, goes_in = true, palm = 100.0, bulk = true},
+	mushroom = {model = "Mushroom", mass = 0.05, sound = "soft", solid = [{egg = Vector3(0, 0.043, 0), half = Vector3(0.035, 0.017, 0.033)}, {can = 0.0, to_y = 0.034, r = 0.012}], grips = [{ball = Vector3(0, 0.040, 0), r = 0.031}], food = true, goes_in = true, palm = 100.0},
+	meat = {model = "Meat", mass = 0.70, sound = "soft", solid = [{bar = Vector3(0, 0.036, 0.034), to = Vector3(0, 0.036, -0.034), r = 0.038}], grips = [{ball = Vector3(0, 0.036, 0), r = 0.042}], food = true, goes_in = true, palm = 100.0},
 }

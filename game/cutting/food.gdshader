@@ -1,0 +1,66 @@
+// Food that can be cut anywhere. The skin is a painted picture as on everything else; a cut face is painted by place:
+// where it sat in the whole vegetable decides what it shows, so every cut at every angle shows the right inside.
+shader_type spatial;
+render_mode diffuse_lambert, specular_schlick_ggx, cull_back;
+
+uniform sampler2D paint : source_color, filter_nearest, repeat_disable;     // upper half: skin. Below left: the inside
+uniform vec3 spine[16];                 // the middle of the food and its width, from one end to the other
+uniform vec2 ends = vec2(0.0, 1.0);
+uniform vec2 wide = vec2(1.0);          // not round: wider this way, flatter that way
+uniform bool lies = false;              // the spine runs along Z, not up
+uniform bool profile = false;           // the inside is a picture of the middle, by distance from the axis and height
+uniform float leaf = 9.0;               // green stalk from here on
+uniform float juice = 0.3;
+
+uniform vec3 middle = vec3(0.0);        // this piece's own zero point in the whole food
+uniform float cooked = 0.0;             // 0 raw .. 1 done
+uniform vec3 done_tint : source_color = vec3(0.86, 0.72, 0.46);
+uniform float wet = 0.0;
+// a cut that is being made: everything above the blade's edge gives way to its side
+uniform vec4 blade = vec4(0.0);         // normal of the cut, pointing to this piece's side; w: where the cut is
+uniform vec4 edge = vec4(0.0);          // the way up from the edge; w: how high the edge is
+uniform float gape = 0.0;               // metres for every metre above the edge
+uniform float gape_most = 0.004;
+
+varying vec3 place;
+
+void vertex() {
+	place = VERTEX + middle;
+	if (gape != 0.0) {
+		float up = max(dot(place, edge.xyz) - edge.w, 0.0);
+		VERTEX += blade.xyz * min(up * gape, gape_most);
+	}
+}
+
+vec3 inside(vec3 p) {
+	vec2 q = lies ? p.xy : p.xz;
+	float along = lies ? p.z : p.y;
+	float t = clamp((along - ends.x) / (ends.y - ends.x), 0.0, 1.0) * 15.0;
+	int i = int(min(t, 14.0));
+	vec3 s = mix(spine[i], spine[i + 1], t - float(i));
+	vec2 r = (q - s.xy) / (s.z * wide);
+	vec2 at;
+	if (profile) {
+		at = vec2(length(r), clamp((0.062 - p.y) / 0.064, 0.0, 1.0)) * 0.98 + 0.01;
+		at *= 96.0;
+	} else {
+		r *= 1.0 + 0.035 * sin(along * 260.0) + 0.02 * sin(along * 610.0 + 1.0);       // nothing grows perfectly straight
+		at = clamp(r / 1.06 * 0.5 + 0.5, 0.01, 0.99) * (lies && leaf < 1.0 ? 96.0 : 128.0);
+	}
+	return texture(paint, (at + vec2(0.0, 128.0)) / 256.0).rgb;
+}
+
+void fragment() {
+	vec3 c;
+	float shine = wet;
+	if (UV.x < -0.5) {
+		c = lies && place.z > leaf ? texture(paint, vec2(0.62, 0.62)).rgb * 1.3 : inside(place);
+		shine = max(shine, juice);
+	} else {
+		c = texture(paint, UV).rgb;
+	}
+	c = mix(c, c * done_tint, cooked);
+	ALBEDO = c * (1.0 - 0.18 * wet);
+	SPECULAR = 0.5 * shine;
+	ROUGHNESS = 0.42;
+}
