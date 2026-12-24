@@ -109,6 +109,7 @@ func _small(dt: float) -> void:
 
 
 const STRING := 0.16                    # a lantern's weight is so far under its hook
+const FREE := 0.35                      # so far (radians) it swings freely
 
 func _dangle(dt: float, g: Transform3D, inv: Transform3D) -> void:
 	for i: int in _dangling:
@@ -119,10 +120,13 @@ func _dangle(dt: float, g: Transform3D, inv: Transform3D) -> void:
 		if w.is_empty() or dt <= 0.0 or hook.distance_to(w[0]) > 0.6:
 			w.assign([hook + Vector3(0, -STRING, 0), hook + Vector3(0, -STRING, 0)])
 		var at: Vector3 = w[0]
-		var v: Vector3 = (at - (w[1] as Vector3)) * exp(-1.3 * dt)
+		var v: Vector3 = (at - (w[1] as Vector3)) * exp(-1.6 * dt)
 		w[1] = at
 		at += v.limit_length(0.08) + Vector3(0, -9.0 * dt * dt, 0)
 		at = hook + (at - hook).normalized() * STRING
+		var tips := (at - hook).angle_to(Vector3.DOWN)
+		if tips > FREE:                                                # the ring binds in its hook: the further, the harder it is held back
+			at = hook + (at - hook).slerp(Vector3.DOWN * STRING, (tips - FREE) * (1.0 - exp(-16.0 * dt)) / tips)
 		w[0] = at
 		var down := (inv.basis * (at - hook)).normalized()
 		if down.y < 0.9:
