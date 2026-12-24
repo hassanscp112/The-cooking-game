@@ -1171,7 +1171,14 @@ func _left_hand(dt: float) -> void:
 		return
 	var goal := cook.rest_place(1)
 	var does := "rest"
-	if state == TAKING and over and over.card.has("two"):        # both hands go for it together
+	var own := _job.left() if state == WORK else {}
+	if own:                                                  # a job of its own
+		does = "work"
+		goal = own.at
+		o.reach_to = null
+		o.mood = own.mood
+		o.push = own.push
+	elif state == TAKING and over and over.card.has("two"):        # both hands go for it together
 		does = "take"
 		goal = over.global_transform * o.grip
 		o.mood = "reach"
@@ -1188,11 +1195,15 @@ func _left_hand(dt: float) -> void:
 	else:
 		o.reach_to = null
 		o.mood = "rest"
+	if not own:
+		o.push = 0.0
 	o.squeeze = 0.0
 	if does != _l_does:
 		_l_does = does
 		_l.turn_to()
-	if does == "take":
+	if own:
+		_l.reach(f.affine_inverse() * goal, maxf(float(own.within), dt), dt)
+	elif does == "take":
 		_l.reach(f.affine_inverse() * goal, _long - _t + dt, dt)
 	else:
 		_l.follow(f.affine_inverse() * goal, 0.60, dt)

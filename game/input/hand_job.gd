@@ -28,6 +28,12 @@ func help() -> Item:
 	return null
 
 
+## Where the left hand is while this runs, if it does something of its own: {at = its place in the world, mood = one of Hand.MOODS, push = 0..1,
+## within = seconds until it is there}. Empty: it helps to hold still what help() says, or rests
+func left() -> Dictionary:
+	return {}
+
+
 func begin(_on: Item, _at: Vector3) -> void:
 	pass
 
