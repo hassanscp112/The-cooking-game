@@ -2,8 +2,9 @@ class_name Clearing
 extends Node3D
 ## The place: the cart in a forest clearing at night, its lanterns, and the solid parts you can put things on.
 
-const DUSK := Color("0b0e12")
-var key := DirectionalLight3D.new()
+const NIGHT := Color("1b211f")
+const LANTERNS := [Vector3(-0.78, 2.16, 0.63), Vector3(0.78, 2.16, -0.63)]
+var key := SpotLight3D.new()
 
 
 func _ready() -> void:
@@ -16,42 +17,47 @@ func _light() -> void:
 	var we := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("05070a")
+	e.background_color = NIGHT
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("6d7fa8")
-	e.ambient_light_energy = 0.16
+	e.ambient_light_color = Color("5f7690")
+	e.ambient_light_energy = 0.13
 	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	e.fog_enabled = true
-	e.fog_light_color = DUSK
-	e.fog_density = 0.075
+	e.fog_enabled = true                                     # a wall one looks into, in the colour of the night
+	e.fog_mode = Environment.FOG_MODE_DEPTH
+	e.fog_light_color = NIGHT
+	e.fog_depth_begin = 3.0
+	e.fog_depth_end = 17.0
+	e.fog_depth_curve = 0.75
+	e.fog_density = 1.0
 	e.fog_sky_affect = 0.0
 	we.environment = e
 	add_child(we)
-	# lantern light from above and a little to one side: the shadow under a hand tells you how high it is
-	key.light_color = Color("ffc48c")
-	key.light_energy = 0.27
+	# the lantern at the front left is the key: the shadow under a hand tells you how high it is
+	key.light_color = Color("ffbe88")
+	key.light_energy = 1.7
+	key.spot_range = 5.2
+	key.spot_angle = 68.0
+	key.spot_angle_attenuation = 0.8
+	key.spot_attenuation = 0.75
 	key.shadow_enabled = true
-	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	key.directional_shadow_max_distance = 5.0
-	key.directional_shadow_fade_start = 0.9
-	key.shadow_bias = 0.025
-	key.shadow_normal_bias = 0.6
-	key.shadow_opacity = 0.82
+	key.shadow_bias = 0.03
+	key.shadow_normal_bias = 0.7
+	key.shadow_opacity = 0.9
 	add_child(key)
-	key.look_at_from_position(Vector3(-0.42, 1.5, 0.30), Vector3.ZERO)
-	var back := DirectionalLight3D.new()                     # the last of the sun, low between the trees
-	back.light_color = Color("ff9a5c")
-	back.light_energy = 0.03
-	add_child(back)
-	back.look_at_from_position(Vector3(3.0, 1.0, 1.6), Vector3.ZERO)
-	for p in [Vector3(-0.78, 2.16, 0.63), Vector3(0.78, 2.16, -0.63)]:
+	key.look_at_from_position(LANTERNS[0] + Vector3(0.03, -0.02, -0.03), Vector3(-0.05, 0.9, 0.02), Vector3.RIGHT)
+	for i in LANTERNS.size():
 		var l := OmniLight3D.new()
-		l.light_color = Color("ffb566")
-		l.light_energy = 0.55
-		l.omni_range = 2.6
-		l.omni_attenuation = 1.3
-		l.position = p
+		l.light_color = Color("ffa85c")
+		l.light_energy = 0.5 if i else 0.28
+		l.omni_range = 3.0
+		l.omni_attenuation = 1.5
+		l.position = LANTERNS[i]
 		add_child(l)
+	var moon := DirectionalLight3D.new()                     # hardly there: it only parts the shapes from the night
+	moon.light_color = Color("7f9cc4")
+	moon.light_energy = 0.05
+	add_child(moon)
+	moon.look_at_from_position(Vector3(3.0, 4.0, -2.6), Vector3.ZERO)
 
 
 func _cart() -> void:
@@ -103,6 +109,7 @@ func _forest() -> void:
 	var sm := ShaderMaterial.new()
 	sm.shader = preload("res://look/sky.gdshader")
 	sm.set_shader_parameter("paint", load("res://assets/forest/distance.png"))
+	sm.set_shader_parameter("night", NIGHT)
 	far.material_override = sm
 	far.position.y = 8.2
 	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -113,7 +120,7 @@ func _forest() -> void:
 	skirt.position.y = -0.03
 	var gm := StandardMaterial3D.new()
 	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	gm.albedo_color = Color("07090a")
+	gm.albedo_color = NIGHT
 	skirt.material_override = gm
 	skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(skirt)
