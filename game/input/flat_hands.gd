@@ -53,6 +53,7 @@ var _l := Glide.new()            # the left hand, the same way
 var _r_held: Item                # what `_r` stands for
 var _l_does := ""                # what the left hand is on its way to
 var _lure := Glide.new()         # how far the empty hand leans towards what you look at
+var _on_top := true              # the hand has it from above, as when picking up
 var _long := 0.3                 # seconds this reach or this putting down takes
 var _arch := 0.0                 # and how high it goes over things
 var _yaw_v := 0.0
@@ -186,6 +187,7 @@ func frame(dt: float) -> void:
 				if _moved > 0.1:
 					done[_job.title()] = true
 				_go(CARRY if h.held else FREE)
+	_match_grip()
 	_left_hand(dt)
 	_light(over if hover and not working() and state != TAKING else null)
 	drag = Vector2.ZERO
@@ -394,9 +396,9 @@ func _choose_grip(h: Hand, it: Item) -> void:
 	var inv := it.global_transform.affine_inverse()
 	var p := it.global_position
 	if it.card.has("two"):
-		h.grip = it.grip_for(h.side, inv * (p + cook.facing().x * h.side * it.wide()), inv.basis * _arm(p, h.side))
+		h.grip = it.easy_grip(h.side, inv * (p + cook.facing().x * h.side * it.wide()), inv.basis * _arm(p, h.side))
 	else:
-		h.grip = it.grip_for(h.side, inv * _spot if _spot != Vector3.INF else Vector3.ZERO, inv.basis * _arm(p, h.side))
+		h.grip = it.easy_grip(h.side, inv * _spot if _spot != Vector3.INF else Vector3.ZERO, inv.basis * _arm(p, h.side))
 
 
 ## from a place back to the shoulder
@@ -437,7 +439,7 @@ func _start_take(it: Item) -> void:
 		var o := other()
 		var inv := it.global_transform.affine_inverse()
 		var p := it.global_position
-		o.grip = it.grip_for(o.side, inv * (p - cook.facing().x * it.wide()), inv.basis * _arm(p, o.side))
+		o.grip = it.easy_grip(o.side, inv * (p - cook.facing().x * it.wide()), inv.basis * _arm(p, o.side))
 		o.reach_to = it
 		_long = maxf(_long, 0.36)
 
@@ -466,6 +468,7 @@ func _take(dt: float) -> void:
 		var o := other()
 		o.aim = it.global_transform * o.grip
 		cook.kitchen.grab(o, it, o.grip)
+	_on_top = true
 	_place_for = Vector3.INF
 	_foot = {}
 	_dwell = 0.0
@@ -473,16 +476,44 @@ func _take(dt: float) -> void:
 	_go(OUT if grip else CARRY)
 
 
+## Things are picked up and put down with the hand on top and a straight arm. In between they are held the way they are used
+func _match_grip() -> void:
+	var it := hand().held
+	var top := it == null or state == PUTTING or state == OUT and job in ["put", "drop", "cover"]
+	if top == _on_top:
+		return
+	_on_top = top
+	if it and not top:
+		var b := _turned(it.global_position, false)
+		for h in cook.hands:
+			if h.held == it:
+				cook.kitchen.shift(h, it.use_grip(h.side, h.use, b.inverse() * _arm(it.global_position, h.side)), 0.36)
+	elif it:
+		_grip_from_top(_place if state == PUTTING else it.global_transform, 0.30)
+
+
+func _grip_from_top(at: Transform3D, secs: float) -> void:
+	var it := hand().held
+	for h in cook.hands:
+		if h.held == it:
+			var near := h.use.origin
+			if it.card.has("palm"):
+				near = it.shapes_middle()
+			cook.kitchen.shift(h, it.easy_grip(h.side, near, at.basis.inverse() * _arm(at.origin, h.side), at), secs)
+
+
 # ---------------------------------------------------------------- in the hand
 
 ## how it lies in the hand here: turned so that the wrist points along your arm
 func _turned(p: Vector3, flat: bool) -> Basis:
 	var it := hand().held
-	var g := hand().grip
+	var g := hand().use
 	var deg: Vector3 = it.card.get("lay" if flat else "carry", Vector3.ZERO)
+	if cook.kitchen.ask("pours", it):                        # with something liquid in it, it stays level
+		deg = Vector3.ZERO
 	var own := Basis.from_euler(deg * PI / 180.0)
 	if it.card.has("two"):                                   # held with both hands it stays square to you
-		var line := own * (g.origin - other().grip.origin)
+		var line := own * (g.origin - other().use.origin)
 		var across := cook.facing().x
 		return Basis(Vector3.UP, atan2(across.x, across.z) - atan2(line.x, line.z)) * own
 	if it.card.has("points"):
@@ -535,7 +566,7 @@ func _under(p: Vector3, it: Item) -> float:
 
 func _middle(it: Item) -> Vector3:
 	if it.kind == "ladle":
-		return hand().grip.origin * 0.72
+		return hand().use.origin * 0.72
 	if it is Dough or it.skin.mesh == null:
 		return Vector3.ZERO
 	return Vector3(0, it.skin.mesh.get_aabb().size.y * 0.5, 0)
@@ -657,6 +688,8 @@ func _start_put() -> void:
 	_long = clampf(0.20 + now.origin.distance_to(_place.origin) * 0.45 + hand().held.mass * 0.03, 0.26, 0.55)
 	_arch = minf(0.11, far * 0.30)
 	_go(PUTTING)
+	_on_top = true
+	_grip_from_top(_place, _long * 0.85)
 
 
 func _put(dt: float) -> void:
@@ -887,7 +920,7 @@ func _left_hand(dt: float) -> void:
 		does = "help %d" % help.id
 		var inv := help.global_transform.affine_inverse()
 		var p := help.global_position
-		o.grip = help.grip_for(-1.0, inv * (p - cook.facing().x * help.wide()), inv.basis * _arm(p, -1.0))
+		o.grip = help.easy_grip(-1.0, inv * (p - cook.facing().x * help.wide()), inv.basis * _arm(p, -1.0))
 		o.reach_to = help
 		o.mood = "steady"
 		goal = help.global_transform * o.grip

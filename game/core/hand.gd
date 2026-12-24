@@ -5,6 +5,7 @@ extends Node3D
 
 const MOODS := ["rest", "press", "reach", "fist", "steady"]
 const CATCH := 0.10              # seconds a hand takes to settle on what it grabs
+const PALM := Vector3(0, -0.045, -0.030)      # about where the middle of a held thing is, seen from the hand
 const FORE := 0.276              # wrist to elbow, metres
 const UPPER := 0.31
 
@@ -15,6 +16,7 @@ var aim := Transform3D()
 var squeeze := 0.0
 var held: Item
 var grip := Transform3D()        # this hand's place in the held thing's space
+var use := Transform3D()         # the grip it is shifting to, or has
 var mood := "rest"               # what empty fingers do, one of MOODS
 var push := 0.0                  # 0..1 how firmly it leans on something
 var reach_to: Item               # the thing it is about to take, so the fingers open to fit
@@ -29,6 +31,9 @@ var _palm := 1
 var _elbow := 2
 var _from := Transform3D()
 var _t := 1.0
+var _grip_from := Transform3D()
+var _shift := 1.0
+var _shift_long := 0.3
 var _fit := PackedFloat32Array()
 var _fit_key := ""
 
@@ -56,11 +61,35 @@ func setup(c: Cook, n: int) -> void:
 func hold(it: Item, g: Transform3D) -> void:
 	held = it
 	grip = g
+	use = g
+	_shift = 1.0
 	_from = shown
 	_t = 0.0
 	reach_to = null
 	fingers.speed = 20.0
 	fingers.wrap(it.shapes(), g)
+
+
+## takes hold of the same thing in another way, without letting go of it
+func shift(to: Transform3D, secs: float) -> void:
+	if held == null or to.is_equal_approx(use):
+		return
+	use = to
+	_grip_from = grip
+	_shift = 0.0
+	_shift_long = maxf(secs, 0.05)
+	fingers.speed = 12.0
+	fingers.wrap(held.shapes(), to)
+
+
+func shifting(dt: float) -> void:
+	if held and _shift < 1.0:
+		_shift = minf(1.0, _shift + dt / _shift_long)
+		grip = use
+		if _shift < 1.0:                                       # round the thing, not through it
+			var e := smoothstep(0.0, 1.0, _shift)
+			var b := Basis(_grip_from.basis.get_rotation_quaternion().slerp(use.basis.get_rotation_quaternion(), e))
+			grip = Transform3D(b, (_grip_from * PALM).lerp(use * PALM, e) - b * PALM)
 
 
 func let_go() -> void:

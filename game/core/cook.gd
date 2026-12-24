@@ -139,6 +139,8 @@ func frame(dt: float) -> void:
 		_settle(dt)
 	else:
 		_follow_news(dt)
+	for h in hands:
+		h.shifting(dt)
 	_place_view()
 
 

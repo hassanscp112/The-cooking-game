@@ -95,6 +95,26 @@ func grip_for(side: float, near: Vector3, arm: Vector3) -> Transform3D:
 	return Grips.best(card, side, near, arm)
 
 
+## about the middle of it, in its own space
+func shapes_middle() -> Vector3:
+	return skin.mesh.get_aabb().get_center() if skin.mesh else Vector3.ZERO
+
+
+## how it is held once it is in the hand
+func use_grip(side: float, was: Transform3D, arm: Vector3) -> Transform3D:
+	if card.has("palm"):
+		return Grips.under(card, side, was.origin, arm)
+	for g in card.grips:
+		if g.has("bar"):
+			return Grips.best(card, side, was.origin, arm)
+	return was
+
+
+## the same, but for the moment it is picked up or put down, lying as `at`
+func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform) -> Transform3D:
+	return Grips.easy(card, side, near, arm, at.basis.inverse() * Vector3.UP)
+
+
 # ---------------------------------------------------------------- who moves it
 
 func mine() -> bool:

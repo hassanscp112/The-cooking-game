@@ -296,6 +296,31 @@ func grab(h: Hand, it: Item, g: Transform3D) -> void:
 		_ask_hold.rpc_id(1, h.number, it.id, g)
 
 
+## the hand takes another grip on what it already holds
+func shift(h: Hand, g: Transform3D, secs: float) -> void:
+	if h.held == null or g.is_equal_approx(h.use):
+		return
+	h.shift(g, secs)
+	if host():
+		_say_shift.rpc(me(), h.number, g, secs)
+	elif linked():
+		_ask_shift.rpc_id(1, h.number, g, secs)
+
+
+@rpc("any_peer", "reliable")
+func _ask_shift(n: int, g: Transform3D, secs: float) -> void:
+	var who := multiplayer.get_remote_sender_id()
+	if host() and cooks.has(who) and n >= 0 and n <= 1:
+		cooks[who].hands[n].shift(g, secs)
+		_say_shift.rpc(who, n, g, secs)
+
+
+@rpc("authority", "reliable")
+func _say_shift(who: int, n: int, g: Transform3D, secs: float) -> void:
+	if who != me() and cooks.has(who):
+		cooks[who].hands[n].shift(g, secs)
+
+
 func release(h: Hand) -> void:
 	var it := h.held
 	if it == null:
@@ -627,7 +652,7 @@ func whole() -> Dictionary:
 		out.cooks.append([c.peer, c.seat, c.title])
 		for h in c.hands:
 			if h.held:
-				out.holds.append([c.peer, h.number, h.held.id, h.grip])
+				out.holds.append([c.peer, h.number, h.held.id, h.use])
 	for it in items:
 		out.items.append([it.id, it.global_transform, it.boss, it.pack()])
 	return out
