@@ -1,0 +1,137 @@
+extends "res://travelers/tests/film.gd"
+## Friends that run about, without anybody at the other end: they tell what a real one tells, 25 times a second.
+##   friend SEAT X Z DEGREES                 one more                  off SEAT X Z [X Z ...]   runs there, one place after the other
+##   fast SEAT SPEED                         metres a second           hop SEAT                  jumps
+##   shove SEAT X Z                          from there, with so much  eyes SEAT DEGREES DEGREES  looks so far aside and up while it runs
+##   hold SEAT KIND                          has this in its right hand
+##   beside SEAT DX DY DZ HIGH FOV           a camera that goes along with it but does not turn with it
+##   gap                                     waits until nobody has anywhere to go
+
+class Friend extends Cook:
+	var air := 0.0
+	var runner: Runner
+	var way: Array[Vector2] = []
+	var top := 4.2
+	var v := Vector2.ZERO
+	var p := Vector2.ZERO
+	var y := 0.0
+	var h := 0.0
+	var up := 0.0
+	var aside := Vector2.ZERO
+	var _told := 0.0
+	var _air_told := 0.0
+
+	func _physics_process(dt: float) -> void:
+		var want := Vector2.ZERO
+		if way:
+			var d := way[0] - p
+			want = d.normalized() * top
+			if d.length() < 0.35:
+				way.pop_front()
+		var quick := top / 0.12 if want != Vector2.ZERO else 22.0          # a short slide to stop
+		if want != Vector2.ZERO and v.length() > 5.0 and v.angle_to(want) != 0.0:
+			quick = 30.0
+		v = v.move_toward(want, quick * dt)
+		p += v * dt
+		if v.length() > 0.5 and way:
+			y = rotate_toward(y, atan2(-want.x, -want.y), 9.0 * dt)
+		if h > 0.0 or up > 0.0:
+			up -= 14.5 * dt
+			h = maxf(0.0, h + up * dt)
+			if h == 0.0:
+				up = 0.0
+		_told += dt
+		if _told >= 0.04:
+			_told = 0.0
+			var f := Basis(Vector3.UP, y + aside.x)
+			var n := {head = Vector3(p.x, TALL + Clearing.high(p) + h, p.y), yaw = y + aside.x, pitch = aside.y - 0.1, aim = [], squeeze = [0.0, 0.0], push = [0.0, 0.0], mood = [0, 0]}
+			for i in 2:
+				var s := 1.0 if i == 0 else -1.0
+				n.aim.append(Transform3D(f * Basis(Vector3.RIGHT, -0.9) * Basis(Vector3.BACK, -s * 1.2), n.head + f * Vector3(s * 0.27, -0.72, -0.06)))
+				if hands[i].held:
+					n.aim[i] = Transform3D(f * Basis(Vector3.UP, 0.3), n.head + f * Vector3(s * 0.24, -0.45, -0.42))
+			news = n
+			news_age = 0.0
+			_air_told = h
+
+	func frame(dt: float) -> void:
+		air = lerpf(air, _air_told, 1.0 - exp(-24.0 * dt)) if _air_told > 0.0 or air > 0.02 else 0.0
+		super(dt)
+		if runner:
+			runner.follow(dt)
+		for h in hands:
+			if h.held:
+				h.held.global_transform = h.aim * h.grip.affine_inverse()
+				h.held.reset_physics_interpolation()
+
+	func shoulder(side: float) -> Vector3:
+		return runner.shoulder(side) if runner else super(side)
+
+
+var friends := {}
+var _cam: Array = []
+
+
+func _process(_dt: float) -> void:
+	if _cam:
+		var f: Friend = friends[_cam[0]]
+		var at := Vector3(f.runner.feet.x, 0, f.runner.feet.z)
+		main.title_cam.look_at_from_position(at + _cam[1], at + Vector3(0, _cam[2], 0))
+		main.title_cam.reset_physics_interpolation()
+
+
+func _do(c: String) -> void:
+	var w := c.split(" ", false)
+	if w.is_empty():
+		return
+	var k := main.kitchen
+	match w[0]:
+		"friend":
+			var f := Friend.new()
+			var seat := int(w[1])
+			k.add_child(f)
+			k.cooks[100 + seat] = f
+			f.setup(k, 100 + seat, seat, false)
+			f.p = Vector2(float(w[2]), float(w[3]))
+			f.y = deg_to_rad(float(w[4]))
+			f.place = f.p
+			f.yaw = f.y
+			f.head = Vector3(f.p.x, Cook.TALL + Clearing.high(f.p), f.p.y)
+			f.body.visible = false
+			if f.coat:
+				f.coat.visible = false
+			f.runner = Runner.wear(f, seat)
+			friends[seat] = f
+			for i in 10:
+				await get_tree().process_frame
+		"off":
+			for i in range(2, w.size() - 1, 2):
+				friends[int(w[1])].way.append(Vector2(float(w[i]), float(w[i + 1])))
+		"fast":
+			friends[int(w[1])].top = float(w[2])
+		"hop":
+			friends[int(w[1])].up = 4.0
+			friends[int(w[1])].h = 0.001
+		"shove":
+			var push := Vector3(float(w[2]), 0, float(w[3]))
+			friends[int(w[1])].v += Vector2(push.x, push.z) * 0.6
+			friends[int(w[1])].runner.shoved(push)
+		"eyes":
+			friends[int(w[1])].aside = Vector2(deg_to_rad(float(w[2])), deg_to_rad(float(w[3])))
+		"hold":
+			for it: Item in k.items:
+				if it.kind == w[2] and it.holders.is_empty():
+					var f: Friend = friends[int(w[1])]
+					var from := it.global_transform.affine_inverse()
+					k._hold(f.peer, 0, it.id, Grips.best(it.card, 1.0, from * f.hands[0].aim.origin, from * f.shoulder(1.0)))
+					break
+		"beside":
+			await super("cam 0 0 0 0 0 1 " + w[6])
+			_cam = [int(w[1]), Vector3(float(w[2]), float(w[3]), float(w[4])), float(w[5])]
+		"gap":
+			while friends.values().any(func(f: Friend) -> bool: return not f.way.is_empty() or f.h > 0.0):
+				await get_tree().process_frame
+		_:
+			if w[0] in ["cam", "mycam", "self", "follow"]:
+				_cam = []
+			await super(c)
