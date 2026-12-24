@@ -15,6 +15,7 @@ const SEE_IT := 1.7
 ## where one stands at the counter, and where a bowl goes back to. Seats and ways come from the camp, see paths.gd
 const COUNTER_Z := 1.10
 const PUT_Z := 0.47
+const NOT_YET := ["knight", "squire", "soldier", "beekeeper", "hatter"]      # finished, but Hassan hasn't chosen among them
 
 var seats := Paths.seats()
 var kitchen: Kitchen
@@ -23,7 +24,7 @@ var figure := Callable(Figure, "build")                  # kind -> its body
 var next_kind := ""                                      # who comes next; empty: somebody who isn't here yet
 var coming := false                                      # travelers come by themselves
 var _next := 1
-var _wait := 1.0
+var _wait := 6.0
 var _meals := {}                                         # number -> {bowl, face, back: where the bowl goes at the end}
 var _asked := {}                                         # number -> true while its hands are out
 
@@ -52,8 +53,9 @@ func call_one() -> int:
 
 ## not the same twice at one fire, as long as there are enough different ones
 func _somebody() -> String:
-	var others := Figure.travelers().filter(func(k: String) -> bool: return not who.values().any(func(t: Traveler) -> bool: return t.kind == k))
-	return (others if others else Figure.travelers()).pick_random()
+	var all := Figure.travelers().filter(func(k: String) -> bool: return k not in NOT_YET)
+	var others := all.filter(func(k: String) -> bool: return not who.values().any(func(t: Traveler) -> bool: return t.kind == k))
+	return (others if others else all).pick_random()
 
 
 func free_seat() -> int:

@@ -117,6 +117,9 @@ func start() -> void:
 	if not Net.open():
 		hud.toast("Friends can't join right now, but you can cook alone.")
 	kitchen.add_cook(1, 0, Net.my_name())
+	var g := kitchen.get_node_or_null("Guests")
+	if g:                                                    # only in the real game: in the tests nobody drops in
+		g.coming = get_tree().current_scene == self
 	_sit_down()
 
 
