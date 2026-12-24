@@ -7,6 +7,9 @@ Everything here is cut from real recordings under CC0 1.0 by tools/sound/soup.py
 | simmer | 456382 | Boiling Pot of Water | monsterthing | https://freesound.org/people/monsterthing/sounds/456382/ | CC0 1.0 |
 | pour | 411438 | Pouring Water | edschaefer | https://freesound.org/people/edschaefer/sounds/411438/ | CC0 1.0 |
 | stir | 219473 | Bath With Gurgle 02.wav | JarredGibb | https://freesound.org/people/JarredGibb/sounds/219473/ | CC0 1.0 |
+| fill | 219473 | Bath With Gurgle 02.wav | JarredGibb | https://freesound.org/people/JarredGibb/sounds/219473/ | CC0 1.0 |
+| dip_0 | 364700 | Water Splash | alegemaate | https://freesound.org/people/alegemaate/sounds/364700/ | CC0 1.0 |
+| dip_1 | 269251 | splash water | blukotek | https://freesound.org/people/blukotek/sounds/269251/ | CC0 1.0 |
 | drip_0 to drip_4 | 536188 | water dripping.mp3 | sonscharcruterie | https://freesound.org/people/sonscharcruterie/sounds/536188/ | CC0 1.0 |
 | plop_0 | 829677 | Landing in Water | AardsReal | https://freesound.org/people/AardsReal/sounds/829677/ | CC0 1.0 |
 | plop_1 | 269251 | splash water | blukotek | https://freesound.org/people/blukotek/sounds/269251/ | CC0 1.0 |
