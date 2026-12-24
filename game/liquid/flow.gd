@@ -1,0 +1,240 @@
+class_name Flow
+extends Node
+## How the soup in one vessel moves. The movement itself is a handful of numbers: one big turn, a few eddies the ladle leaves
+## behind it, the ladle's own push, and the wells where hot soup comes up. The colours are carried by that movement in a small
+## picture on the graphics card (dye.gdshader), the things that float ask `at()`.
+##
+## Places are measured from the middle of the vessel, 1 is the wall.
+
+const NET := 20
+const STEP := 1.0 / 30.0
+const EDDIES := 8
+const WELLS := 5
+
+var turn := 0.0                  # radians a second
+var eddies: Array[Vector4] = []  # x, y, turn, size
+var spoon := Vector4(9, 9, 0, 0)
+var wells: Array[Vector4] = []
+var goal := Color.BLACK
+var shown := Color.BLACK         # what most of the top looks like by now
+var thick := 0.1                 # thick soup comes to rest sooner
+var clear := 0.0                 # 1: water. What falls in there spreads much sooner than in soup
+var busy := 0.0                  # how much is going on, 0 to about 1
+var wild := 0.0                  # the same without the boiling: somebody stirs or pours
+var dots := 128                  # the picture's size: a pot needs more than a bowl
+var fine := true                 # false: no picture is drawn (no screen, tests)
+
+var _ports: Array[SubViewport] = []
+var _mats: Array[ShaderMaterial] = []
+var _now := 0
+var _next_eddy := 0
+var _from := Vector2.INF
+var _side := 1.0
+var _wait := 0.0
+var _pace := STEP
+var _drops := []
+var _start := 2                  # both pictures begin with one colour
+var _rng := RandomNumberGenerator.new()
+var _said := Color.TRANSPARENT
+var _tired := 0.0
+
+
+func _init() -> void:
+	for i in EDDIES:
+		eddies.append(Vector4(0, 0, 0, 0.1))
+	for i in WELLS:
+		wells.append(Vector4(0, 0, 0, 0.1))
+
+
+func _ready() -> void:
+	fine = DisplayServer.get_name() != "headless"
+	if not fine:
+		return
+	var mesh := _net()
+	for i in 2:
+		var v := SubViewport.new()
+		v.size = Vector2i(dots, dots)
+		v.disable_3d = true
+		v.transparent_bg = true
+		v.gui_disable_input = true
+		v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		v.render_target_clear_mode = SubViewport.CLEAR_MODE_NEVER
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://liquid/dye.gdshader")
+		m.set_shader_parameter("grit", preload("res://liquid/art/grit.png"))
+		m.set_shader_parameter("cell", 1.0 / dots)
+		m.set_shader_parameter("dt", STEP)
+		var n := MeshInstance2D.new()
+		n.mesh = mesh
+		n.material = m
+		v.add_child(n)
+		add_child(v)
+		_ports.append(v)
+		_mats.append(m)
+	for i in 2:
+		_mats[i].set_shader_parameter("before", _ports[1 - i].get_texture())
+
+
+func _net() -> ArrayMesh:
+	var p := PackedVector2Array()
+	var uv := PackedVector2Array()
+	var t := PackedInt32Array()
+	for y in NET + 1:
+		for x in NET + 1:
+			uv.append(Vector2(x, y) / NET)
+			p.append(Vector2(x, y) / NET * dots)
+	for y in NET:
+		for x in NET:
+			var a := y * (NET + 1) + x
+			t.append_array([a, a + 1, a + NET + 1, a + 1, a + NET + 2, a + NET + 1])
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = p
+	a[Mesh.ARRAY_TEX_UV] = uv
+	a[Mesh.ARRAY_INDEX] = t
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
+
+
+func picture() -> Texture2D:
+	return _ports[_now].get_texture() if fine else null
+
+
+## all of it one colour again
+func begin(c: Color) -> void:
+	goal = c
+	shown = c
+	_start = 2
+	turn = 0.0
+	_drops.clear()
+	for i in EDDIES:
+		eddies[i].z = 0.0
+
+
+## a cloud of colour, where something falls in or gives colour away
+func drop(at: Vector2, size: float, c: Color, strength := 1.0) -> void:
+	if _drops.size() < 24:
+		_drops.append([Vector4(at.x, at.y, size, strength), Vector4(c.r, c.g, c.b, 1.0)])
+
+
+## the ladle is here now and moves like this
+func push(at: Vector2, speed: Vector2, dt: float) -> void:
+	speed = speed.limit_length(9.0)
+	spoon = Vector4(at.x, at.y, speed.x * 0.8, speed.y * 0.8)
+	var r2 := maxf(at.length_squared(), 0.03)
+	var goes := (speed.x * at.y - speed.y * at.x) / r2
+	var arm := clampf(at.length() * 1.6, 0.0, 1.0)           # near the middle it hardly turns the pot
+	turn += (clampf(goes, -9.0, 9.0) * 0.75 - turn) * (1.0 - exp(-1.5 * arm * minf(speed.length(), 3.0) * dt))
+	if _from == Vector2.INF:
+		_from = at
+	if at.distance_to(_from) > 0.30 and speed.length() > 0.4:
+		_from = at
+		_side = -_side
+		var along := speed.normalized()
+		var size := _rng.randf_range(0.15, 0.24)
+		var c := at - along * 0.10 + Vector2(along.y, -along.x) * 0.13 * _side
+		eddies[_next_eddy] = Vector4(c.x, c.y, _side * minf(speed.length() * 1.5 + 0.8, 8.0), size)
+		_next_eddy = (_next_eddy + 1) % EDDIES
+
+
+func leave() -> void:
+	spoon = Vector4(9, 9, 0, 0)
+	_from = Vector2.INF
+
+
+## the same movement as in dye.gdshader, for things that float
+func at(p: Vector2, with_spoon := true, boil := 1.0) -> Vector2:
+	var r2 := minf(p.length_squared(), 1.0)
+	var w := 1.0 - r2 * r2
+	var v := Vector2(p.y, -p.x) * turn * (1.0 - 0.75 * r2 * r2)
+	for e in eddies:
+		if absf(e.z) > 0.05:
+			var d := Vector2(p.x - e.x, p.y - e.y)
+			var l := d.length_squared() / (e.w * e.w)
+			if l < 5.0:
+				v += Vector2(d.y, -d.x) * (e.z * exp(-l) * w)
+	if with_spoon and spoon.x < 5.0:
+		var s := Vector2(p.x - spoon.x, p.y - spoon.y)
+		var l := s.length_squared() / 0.055
+		if l < 5.0:
+			var e := exp(-l)
+			var c := (spoon.z * s.y - spoon.w * s.x) * e
+			v += Vector2(spoon.z * e - 2.0 * s.y / 0.055 * c, spoon.w * e + 2.0 * s.x / 0.055 * c)
+	for h in wells:
+		if h.z > 0.02:
+			var d := Vector2(p.x - h.x, p.y - h.y)
+			var l := d.length_squared() / (h.w * h.w)
+			if l < 5.0:
+				v += d * (h.z * exp(-l) * w * boil)
+	return v - p * maxf(v.dot(p), 0.0) * r2
+
+
+func frame(dt: float) -> void:
+	turn *= exp(-dt * lerpf(0.30, 1.5, clampf(thick, 0.0, 1.0)))
+	var stirred := absf(turn) * 0.16 + Vector2(spoon.z, spoon.w).length() * 0.12
+	for i in EDDIES:
+		var e := eddies[i]
+		if absf(e.z) > 0.05:
+			var v := Vector2(e.y, -e.x) * turn * 0.8
+			e.x += v.x * dt
+			e.y += v.y * dt
+			var p := Vector2(e.x, e.y)
+			if p.length() > 0.82:
+				p = p.normalized() * 0.82
+				e.x = p.x
+				e.y = p.y
+			e.z *= exp(-dt * lerpf(0.55, 2.2, clampf(thick, 0.0, 1.0)))
+			e.w = minf(e.w + dt * 0.03, 0.34)
+			eddies[i] = e
+			stirred += absf(e.z) * 0.02
+	wild = stirred + wells[WELLS - 1].z * 0.05
+	for h in wells:
+		stirred += h.z * 0.05
+	busy = minf(stirred, 1.5)
+	shown = shown.lerp(goal, minf(1.0, _blend() * dt / STEP))
+	if not fine:
+		return
+	_wait += dt
+	if _wait < STEP * 0.98:
+		return
+	_pace = minf(_wait, 0.07)
+	_wait = 0.0
+	var news := _start > 0 or not _drops.is_empty() or absf(goal.r - _said.r) + absf(goal.g - _said.g) + absf(goal.b - _said.b) > 0.004
+	_tired = 0.0 if news or busy > 0.02 else _tired + STEP
+	if _tired < 1.0:
+		_step()
+
+
+## mixing takes its time: nothing much by itself, a good stir does it in some seconds
+func _blend() -> float:
+	return 0.0008 + 0.0045 * minf(busy, 1.2) + 0.012 * clear
+
+
+func _step() -> void:
+	var to := 1 - _now
+	var m := _mats[to]
+	m.set_shader_parameter("dt", _pace)
+	m.set_shader_parameter("turn", turn)
+	m.set_shader_parameter("eddies", eddies)
+	m.set_shader_parameter("spoon", spoon)
+	m.set_shader_parameter("wells", wells)
+	m.set_shader_parameter("goal", Vector3(goal.r, goal.g, goal.b))
+	m.set_shader_parameter("blend", _blend())
+	m.set_shader_parameter("fresh", 0.012 + 0.05 * minf(busy, 1.0))
+	m.set_shader_parameter("shift", Vector2(_rng.randf(), _rng.randf()))
+	m.set_shader_parameter("fill", 1.0 if _start > 0 else 0.0)
+	var n := 0 if _start > 0 else mini(_drops.size(), 6)
+	var where := PackedVector4Array()
+	var what := PackedVector4Array()
+	for i in 6:
+		where.append(_drops[i][0] if i < n else Vector4(9, 9, 0.01, 0))
+		what.append(_drops[i][1] if i < n else Vector4.ZERO)
+	_drops = _drops.slice(n)
+	m.set_shader_parameter("drops", where)
+	m.set_shader_parameter("drop_colours", what)
+	m.set_shader_parameter("drop_count", n)
+	_start = maxi(0, _start - 1)
+	_said = goal
+	_ports[to].render_target_update_mode = SubViewport.UPDATE_ONCE
+	_now = to

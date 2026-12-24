@@ -1,0 +1,68 @@
+// Running water, faked in one skin: what lies on the bed where one looks down, the pale evening, the trunks, the fire and the lanterns
+// where one looks along it, white dots where it falls. Corner colour: shade (r), depth (g), foam (b), seen by the fire (a).
+// UV is across and along the stream in metres, so everything on it runs downhill.
+shader_type spatial;
+render_mode unshaded, cull_back, shadows_disabled;
+
+#include "evening.gdshaderinc"
+uniform sampler2D bed : source_color, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D grit : filter_linear_mipmap, repeat_enable;
+uniform vec3 mist : source_color = vec3(0.27, 0.38, 0.42);
+uniform vec3 lamps[2];
+uniform vec4 rings[4];
+uniform float plain = 0.0;
+varying vec3 at;
+
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+// a small light far off, drawn long by the waves
+float streak_of(vec3 back, vec3 to, float thin) {
+	float d = length(to);
+	float off = 1.0 - dot(normalize(back.xz + 1e-4), normalize(to.xz));
+	return exp(-off * thin) * exp(-pow((back.y - to.y / d) * 3.2, 2.0)) * 4.0 / (4.0 + d * d * 0.5);
+}
+
+void fragment() {
+	float deep = COLOR.g;
+	float foam = COLOR.b;
+	float calm = smoothstep(0.35, 0.9, deep);                        // the pool lies still, the shallow stream hurries
+	vec2 f = floor(UV * 40.0) / 40.0;                                 // big dots, like everything here
+	float n1 = texture(grit, vec2(f.x * 0.85, f.y * 0.30 - TIME * 0.16)).g;
+	float n2 = texture(grit, vec2(f.x * 0.40 + 0.37, f.y * 0.17 - TIME * 0.07)).g;
+	vec2 wave = (vec2(n1, n2) - 0.22) * mix(0.55, 0.16, calm);
+	float crest = 0.0;
+	for (int i = 0; i < 4; i++) {
+		vec2 to = at.xz - rings[i].xy;
+		float d = length(to) + 1e-3;
+		float run = rings[i].z * 0.42;
+		float w = sin((d - run) * 46.0 + n2 * 5.0) * exp(-abs(d - run + 0.06) * 8.0) * rings[i].w * max(1.0 - rings[i].z / 2.6, 0.0);
+		wave += to / d * w * 0.30;
+		crest += max(w, 0.0);
+	}
+	vec3 up = normalize(vec3(wave.x, 1.0, wave.y));
+	vec3 look = normalize(at - CAMERA_POSITION_WORLD);
+	vec3 back = reflect(look, up);
+	back.y = abs(back.y);
+	// what stands above the water: mist low down, dark leaves overhead, trunks in between
+	float way = atan(back.x, back.z);
+	float trunk = step(0.52, sin(way * 13.0) * 0.5 + 0.5 + (n1 - 0.2) * 0.5) * smoothstep(0.9, 0.3, back.y);
+	vec3 shine = mist * mix(1.45, 0.78, smoothstep(0.10, 0.90, back.y)) * mix(1.0, 0.60, trunk);
+	shine += fire_light * vec3(0.10, 0.09, 0.055) * streak_of(back, fire_at - at, 26.0) * COLOR.a;
+	for (int i = 0; i < 2; i++) {
+		shine += vec3(1.0, 0.58, 0.20) * step(0.30, streak_of(back, lamps[i] - at, 34.0) * 2.2 + (n1 - 0.22) * 1.2) * 0.62 * smoothstep(9.0, 3.0, length(lamps[i] - at));
+	}
+	// the bed, further off the deeper it lies
+	vec3 stones = mix(texture(bed, at.xz * 0.5 + look.xz * deep * 0.12 + wave * 0.10).rgb, vec3(0.30), plain);
+	stones *= mix(vec3(0.80, 0.88, 0.76), vec3(0.16, 0.24, 0.23), smoothstep(0.05, 0.85, deep));
+	stones *= from_sky(vec3(0.0, 1.0, 0.0)) + from_fire(at, vec3(0.0, 1.0, 0.0), COLOR.a, 0.0);
+	float along = pow(1.0 - clamp(dot(-look, up), 0.0, 1.0), 1.4);
+	vec3 col = mix(stones, shine, clamp(0.26 + 0.90 * along, 0.0, 1.0)) * mix(0.55, 1.0, COLOR.r);
+	// white water: where it falls, in thin lines where it runs, a broken line along the rim, and on the rings
+	float white = step(0.315, n1 + foam * 0.105) * step(0.05, foam) + step(0.33, n1) * mix(0.35, 0.16, calm);
+	white = max(white, 0.40 * step(deep, 0.045 + n2 * 0.10));
+	white = max(white, 0.34 * step(0.34, crest + (n1 - 0.24) * 2.6) * step(0.02, crest));
+	vec3 pale = (mist * 1.75 + vec3(0.05)) + from_fire(at, vec3(0.0, 1.0, 0.0), COLOR.a, 0.0) * 0.35;
+	ALBEDO = mix(col, pale, clamp(white, 0.0, 1.0) * 0.8);
+}
