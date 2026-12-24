@@ -44,6 +44,7 @@ var _moved: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.
 
 
 func _init(number := 1) -> void:
+	process_priority = -1                                    # before the soup, or the soup in its bowl comes one picture late
 	_luck.seed = number * 7919
 
 

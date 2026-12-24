@@ -309,7 +309,7 @@ func _arm(n: int, dt: float) -> void:
 	var chest := puppet.turn[puppet.at.chest]
 	var out := (basis * chest * d).normalized()
 	var root := shoulder(k)
-	var bent := lerpf(0.80, 0.93, maxf(fast, round_and_round))
+	var bent := lerpf(lerpf(0.96, 0.80, goes), 0.93, maxf(fast, round_and_round))
 	var wrist := root + out * (Hand.FORE + Hand.UPPER) * bent
 	var fingers := (out + basis * chest * Vector3(-k * 0.18, 0.25 * sin(ph * 2.0 + 2.0) * fast, -0.55 * (1.0 - fast))).normalized()      # they hang a little behind
 	var palm := basis * chest * Vector3(-k, -0.25, 0)
