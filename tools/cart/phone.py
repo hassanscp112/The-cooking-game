@@ -17,6 +17,7 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from scipy import ndimage
 import phone_mesh
+import glbpics
 import scene as S
 
 ap = argparse.ArgumentParser()
@@ -477,6 +478,8 @@ def export(path, objs):
         o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_image_format='JPEG', export_jpeg_quality=90, export_image_quality=90,
                               export_yup=True, export_apply=False, export_extras=False, export_tangents=False, export_animations=False, export_materials='EXPORT')
+    if not a.quick and not path.endswith('far.glb'):
+        glbpics.sharpen_colours(path, {f'{k}_color': os.path.join(a.out, f'{k}_color.png') for k in SETS})
     say(os.path.basename(path), round(os.path.getsize(path) / 1e6, 2), 'MB,', count([o for o in objs if o.type == 'MESH']), 'triangles,', sum(len(o.data.materials) for o in objs if o.type == 'MESH'), 'draws')
 
 

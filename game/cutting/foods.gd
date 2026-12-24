@@ -1,0 +1,62 @@
+class_name Foods
+## How each food takes the knife. A new food needs a model with a closed skin, a picture (tools/art/make_food.py) and a line here.
+##
+## axis      which way its spine runs in the model: 1 up, 2 along
+## hard      how far you push before the blade goes in, metres of your hand
+## skins     coats under the knife: it goes in with this many little jolts
+## snap      from this part of the way on it cracks through by itself (1: never)
+## glide     how fast the blade sinks when you push, 1 = as fast as your hand
+## saw       only strokes along the blade get through; pressing alone does nearly nothing
+## opens     how far the cut gapes behind the blade: metres for every metre of depth
+## falls     how readily a slice tips over, turns a second
+## out       the colour it gives to water
+## juice     how wet a fresh cut face shines
+## sound     name of its cutting sounds
+
+const ALL := {
+	carrot = {axis = 2, hard = 0.010, skins = 0, snap = 0.34, glide = 0.8, saw = false, opens = 0.10, falls = 1.0, out = Color(0.95, 0.55, 0.18), juice = 0.30, density = 1020.0, sound = "carrot", leaf = 0.0845},
+	onion = {axis = 1, hard = 0.004, skins = 7, snap = 1.0, glide = 0.9, saw = false, opens = 0.07, falls = 0.8, out = Color(0.93, 0.86, 0.62), juice = 0.55, density = 960.0, sound = "onion"},
+	mushroom = {axis = 1, hard = 0.0, skins = 0, snap = 1.0, glide = 1.25, saw = false, opens = 0.05, falls = 0.7, out = Color(0.55, 0.40, 0.25), juice = 0.08, density = 700.0, sound = "soft"},
+	meat = {axis = 2, hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = Color(0.62, 0.38, 0.26), juice = 0.70, density = 1050.0, sound = "meat"},
+}
+
+static var _whole := {}
+static var _look := {}
+
+
+static func has(kind: String) -> bool:
+	return ALL.has(kind)
+
+
+## the whole food as it grew. Never change it: every copy starts from the same one
+static func whole(kind: String) -> Lump:
+	if not _whole.has(kind):
+		var c: Dictionary = Cards.all[kind]
+		var m := Paint.part(Cards.FOOD, c.model)
+		_whole[kind] = Lump.from_mesh(m.mesh)
+		m.free()
+	return _whole[kind]
+
+
+## its paint: the skin, and what every place inside it looks like
+static func look(kind: String) -> ShaderMaterial:
+	if not _look.has(kind):
+		var f: Dictionary = ALL[kind]
+		var s: Dictionary = FoodShapes.ALL[kind]
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://cutting/food.gdshader")
+		m.set_shader_parameter("paint", load("res://assets/food/%s.png" % kind))
+		m.set_shader_parameter("spine", PackedVector3Array(s.spine))
+		m.set_shader_parameter("ends", Vector2(s.from, s.to))
+		m.set_shader_parameter("lies", f.axis == 2)
+		m.set_shader_parameter("profile", s.get("profile", false))
+		m.set_shader_parameter("wide", s.get("wide", Vector2.ONE))
+		m.set_shader_parameter("juice", f.juice)
+		m.set_shader_parameter("leaf", f.get("leaf", 9.0))
+		_look[kind] = m
+	return _look[kind].duplicate()
+
+
+static func forget() -> void:
+	_whole.clear()
+	_look.clear()

@@ -9,6 +9,9 @@ from config import C
 X, Y, Z = v3(1, 0, 0), v3(0, 1, 0), v3(0, 0, 1)
 parts = []
 slots = {}
+BAIL = -.177        # how far the big pot's handle has swung down until it rests on the belly
+LOAVES = [(-.098, .0, .0485, .2, 1.0), (.098, .004, .0485, 1.3, .96), (-.004, .090, .1205, 2.2, 1.02), (.004, -.097, .1150, .7, .95)]   # two in the basket, two on top
+LEAN = .051         # how far the ladle has slid towards the rim it leans on
 SEG = 28            # sides of the stove holes and the soup; the phone cart uses fewer
 
 
@@ -103,7 +106,7 @@ def stove(cx, h):
         for sx in (-1, 1):
             ys = -hy + (.095 if c % 2 == 0 else .010)
             while ys < hy - .095:
-                a, b = ys, min(ys + .170, hy - .095)
+                a, b = max(ys, -hy + .095), min(ys + .170, hy - .095)      # the corners belong to the front bricks
                 ys += .176
                 if b - a < .03:
                     continue
@@ -116,7 +119,7 @@ def stove(cx, h):
         s.board((cx - .21, sy * (hy - .040), zt - .010), (cx + .21, sy * (hy - .040), zt - .010), .050, .016, Z, 'iron', .003)   # lintel
         s.board((cx - .165, sy * (hy - .02), h + .010), (cx + .165, sy * (hy - .02), h + .010), .10, .012, Z, 'iron', .003)       # hearth lip
     for sx in (-1, 1):
-        s.board((cx + sx * (hx - .047), -hy + .03, h + .066), (cx + sx * (hx - .047), hy - .03, h + .066), .078, .122, Z, 'mortar', .002)
+        s.board((cx + sx * (hx - .047), -hy + .088, h + .066), (cx + sx * (hx - .047), hy - .088, h + .066), .078, .122, Z, 'mortar', .002)
     # inside glow bed and dark walls
     s.board((cx - hx + .08, 0, h + .012), (cx + hx - .08, 0, h + .012), hy * 2 - .16, .010, Z, 'soot', .001)
 
@@ -159,10 +162,11 @@ def stove(cx, h):
     for i in range(46):
         x, y = cx + RNG.uniform(-.27, .27), RNG.uniform(-.40, .40)
         r = RNG.uniform(.018, .036)
-        blob(f, (x, y, h + .026 + RNG.uniform(0, .016)), (r, r * RNG.uniform(.7, 1.1), r * .8), 'ember' if RNG.random() < .72 else 'soot', 6, 4, .5, i * .73, False, tone=RNG.random())
-    for i, (x, y0, y1, dx) in enumerate(((-.08, -.42, .10, .10), (.07, -.38, .02, -.12), (.08, .43, -.04, -.10), (-.06, .40, .05, .05))):
+        RNG.uniform(0, .016)
+        blob(f, (x, y, h + .017 + r * .42), (r, r * RNG.uniform(.7, 1.1), r * .8), 'ember' if RNG.random() < .72 else 'soot', 6, 4, .5, i * .73, False, tone=RNG.random())
+    for i, (x, y0, y1, dx) in enumerate(((-.08, -.455, .10, .10), (.07, -.435, .02, -.12), (.08, .460, -.04, -.10), (-.06, .440, .05, .05))):
         s_ = np.sign(y0)
-        f.lathe([(0, 0), (.022, 0), (.026, .01), (.024, .2), (.027, .36), (.022, .37), (0, .37)], 7, (cx + x, y0, h + .055), (dx * 1.2, -s_, .05), 'bark', False, wob=.10)
+        f.lathe([(0, 0), (.022, 0), (.026, .01), (.024, .2), (.027, .36), (.022, .37), (0, .37)], 7, (cx + x, y0, h + .0425), (dx * 1.2, -s_, .035), 'bark', False, wob=.10)
     return zt + .042
 
 
@@ -179,8 +183,8 @@ def cauldron(cx, z):
         p.ring((cx + sx * .222, cy, base + .238), Y, .021, .0062, 12, 6, 'pot')
     # bail handle folded down round the rim
     R = .243
-    tilt = .10
-    path = [v3(cx - .222 * math.cos(a), cy - R * math.sin(a) * math.cos(tilt), base + .240 + R * math.sin(a) * math.sin(tilt)) for a in np.linspace(-.06, math.pi + .06, 23)]
+    tilt = BAIL
+    path = [v3(cx - .222 * math.cos(a), cy - R * math.sin(a) * math.cos(tilt), base + .2294 + R * math.sin(a) * math.sin(tilt)) for a in np.linspace(-.06, math.pi + .06, 23)]
     p.sweep(path, ngon(.0062, 6), Z, 'iron', smooth=True, cap=.001)
     for a in (.6, 2.7, 4.7):
         d = v3(math.cos(a), math.sin(a), 0)
@@ -209,9 +213,16 @@ def cauldron(cx, z):
             F.append(f)
             UV.append([(V[q][0] - cx, V[q][1] - cy) for q in f])
     s.add(V, F, UV, 'soup', None, True, .5)
+    floating = []
     for i in range(24):
         a, r = RNG.uniform(0, 6.28), .165 * math.sqrt(RNG.random())
         q = v3(cx + r * math.cos(a), cy + r * math.sin(a), zc + .001)
+        for k in range(60):                                # no two pieces swim in the same spot
+            if all(np.linalg.norm(q - o) > .031 for o in floating):
+                break
+            a, r = a + 2.4, .165 * math.sqrt((k * .618 + .1) % 1)
+            q = v3(cx + r * math.cos(a), cy + r * math.sin(a), zc + .001)
+        floating.append(q)
         t = i % 4
         if t == 0:
             e = RNG.uniform(.010, .014)
@@ -226,10 +237,10 @@ def cauldron(cx, z):
             leaf(s, q + Z * .003, v3(math.cos(d), math.sin(d), .1), Z, .020, .009, 'herb')
     # ladle rests in the pot, bowl under the soup, leaning on the rim
     l = new('Ladle', (cx - .03, cy + .03, base + .20))
-    ladle(l, v3(cx - .030, cy + .03, base + .212), unit(v3(-.42, .52, .92)), .40)
+    ladle(l, v3(cx - .030 - .63 * LEAN, cy + .03 + .78 * LEAN, base + .212), unit(v3(-.42, .52, .92)), .40)
 
 
-def ladle(l, c, d, L, mat='iron'):
+def ladle(l, c, d, L, mat='tool'):
     side = unit(np.cross(d, Z))
     l.lathe([(0, -.036), (.022, -.032), (.038, -.018), (.044, 0), (.041, .001), (.035, -.016), (.020, -.028), (0, -.032)], 14, c, Z, mat, True)
     b = c + unit(v3(d[0], d[1], 0)) * .042
@@ -264,7 +275,7 @@ def copper_pot(cx, z):
     p.lathe(prof, 36, (cx, cy, b), Z, 'copper', True, seed=.4)
     p.lathe([(.158, .098), (.1635, .101), (.1635, .109), (.158, .112)], 36, (cx, cy, b), Z, 'brass', True)
     for sx in (-1, 1):
-        path = [v3(cx + sx * .156, cy - .045, b + .115), v3(cx + sx * .185, cy - .043, b + .126), v3(cx + sx * .202, cy - .022, b + .132), v3(cx + sx * .202, cy + .022, b + .132), v3(cx + sx * .185, cy + .043, b + .126), v3(cx + sx * .156, cy + .045, b + .115)]
+        path = [v3(cx + sx * .149, cy - .045, b + .115), v3(cx + sx * .185, cy - .043, b + .126), v3(cx + sx * .202, cy - .022, b + .132), v3(cx + sx * .202, cy + .022, b + .132), v3(cx + sx * .185, cy + .043, b + .126), v3(cx + sx * .149, cy + .045, b + .115)]
         p.sweep(path, ngon(.0070, 6), Z, 'brass', smooth=True, cap=.001)
         for yy in (-.045, .045):
             p.lathe([(.015, 0), (.012, .006), (0, .008)], 8, (cx + sx * .152, cy + yy, b + .115), X * sx, 'brass', True)
@@ -311,7 +322,7 @@ def prep(cx, h):
     s = new('Spice_Box', (cx + .02, -.20, h))
     x0, y0 = cx + .02, -.20
     W, D, H = .17, .085, .075
-    s.board((x0 - W, y0, h + .006), (x0 + W, y0, h + .006), D * 2, .012, Z, 'oak', .002)
+    s.board((x0 - W + .004, y0, h + .006), (x0 + W - .004, y0, h + .006), D * 2 - .008, .012, Z, 'oak', .002)
     for sy in (-1, 1):
         s.board((x0 - W, y0 + sy * (D - .006), h + H / 2 + .006), (x0 + W, y0 + sy * (D - .006), h + H / 2 + .006), .012, H, Z, 'red', .003, tone=.5)
     for i in range(5):
@@ -332,7 +343,7 @@ def serving(cx, h):
         r = .175 + .010 * i + .004 * math.sin(i)
         p.sweep([v3(bx + math.cos(a) * r * 1.12, by + math.sin(a) * r * .92, h + .016 + i * .0195) for a in np.linspace(0, 2 * math.pi, 40, endpoint=False)],
                 ngon(.0122 if i < 4 else .0145, 6), Z, 'straw', closed=True, smooth=True, cap=0, tone=RNG.random())
-    for i, (dx, dy, dz, rz, sc) in enumerate(((-.092, -.040, .058, .2, 1.0), (.090, -.045, .060, 1.3, .96), (.0, .078, .064, 2.2, 1.02), (.0, -.005, .132, .7, .95))):
+    for i, (dx, dy, dz, rz, sc) in enumerate(LOAVES):
         l = new(f'Bread_Loaf_{i + 1}', (bx + dx, by + dy, h + dz - .035))
         l.lathe([(0, -.034), (.060, -.034), (.082, -.026), (.092, -.006), (.090, .012), (.076, .032), (.052, .044), (.025, .050), (0, .051)], 24,
                 (bx + dx, by + dy, h + dz), (.06 * math.sin(i * 2), .06 * math.cos(i * 3), 1), 'bread', True, seed=i * .23 + .1, wob=.035, grain='planar', ref=(math.cos(rz), math.sin(rz), 0), squash=(sc * 1.05, sc * .96))
@@ -341,8 +352,8 @@ def serving(cx, h):
     x, y = cx + .26, .24
     prof = [(0, 0), (.036, 0), (.038, .008), (.034, .012), (.058, .024), (.078, .046), (.086, .068), (.085, .073), (.080, .072), (.071, .050), (.050, .029), (.022, .020), (0, .019)]
     for i in range(4):
-        b = new(f'Soup_Bowl_{i + 1}', (x, y, h + i * .0235))
-        b.lathe(prof, 30, (x + RNG.uniform(-.003, .003), y + RNG.uniform(-.003, .003), h + .0005 + i * .0235), Z, 'bowl', True, seed=.15 + i * .21, tone=RNG.random(), grain='planar')
+        b = new(f'Soup_Bowl_{i + 1}', (x, y, h + i * .0270))
+        b.lathe(prof, 30, (x + RNG.uniform(-.0012, .0012), y + RNG.uniform(-.0012, .0012), h + .0005 + i * .0270), Z, 'bowl', True, seed=.15 + i * .21, tone=RNG.random(), grain='planar')
     b = new('Soup_Bowl_5', (cx + .06, .30, h))
     b.lathe(prof, 30, (cx + .06, .30, h + .0005), Z, 'bowl', True, seed=.95, grain='planar')
     # glazed jug
@@ -375,8 +386,9 @@ def lantern(name, at):
 def hanging():
     zr = 1.955
     px, py = C['post_x'], C['post_y']
+    rail = {}                                              # hooks belong to the rail, so a tool comes off without its hook
     for s, nm in ((-1, 'Left'), (1, 'Right')):
-        r = new('Hanging_Rail_' + nm, (s * px, 0, zr))
+        r = rail[nm] = new('Hanging_Rail_' + nm, (s * px, 0, zr))
         r.sweep([(s * px, -py + .05, zr), (s * px, py - .05, zr)], ngon(.0105, 8), Z, 'iron', smooth=True, cap=.002)
         for sy in (-1, 1):
             r.lathe([(.030, 0), (.028, .006), (.016, .010), (.015, .024)], 10, (s * px, sy * (py - C['post_w'] * .455), zr), Y * -sy, 'iron', False)
@@ -385,25 +397,25 @@ def hanging():
     x = px
     # right rail: pan, skimmer, spare ladle
     p = new('Skillet', slots['Slot_Rail_Right_2'])
-    q = hook(p, slots['Slot_Rail_Right_2'], d=X)
+    q = hook(rail['Right'], slots['Slot_Rail_Right_2'], d=X)
     c = v3(x, q[1], q[2] - .345)
-    p.sweep([q + Z * .008, q - Z * .10, q - Z * .215], rect(.024, .007, .002), X, 'pot', cap=.002, scale=lambda t: (.75 + .5 * t, 1))
+    p.sweep([q + Z * .008, q - Z * .10, q - Z * .190, q - Z * .224 + X * .025], rect(.024, .007, .002), X, 'pot', cap=.002, scale=lambda t: (.75 + .5 * t, 1))
     p.ring(q - Z * -.002, X, .012, .0032, 10, 5, 'pot')
     p.lathe([(0, -.006), (.092, -.006), (.112, .004), (.122, .030), (.126, .034), (.121, .036), (.104, .006), (.088, .001), (0, .001)], 32, c, X, 'pot', True, seed=.7)
     p = new('Skimmer', slots['Slot_Rail_Right_3'])
-    q = hook(p, slots['Slot_Rail_Right_3'], d=X)
-    p.sweep([q + Z * .006, q - Z * .12, q - Z * .255, q - Z * .275 + X * .004], rect(.013, .005, .0015), X, 'iron', cap=.001)
+    q = hook(rail['Right'], slots['Slot_Rail_Right_3'], d=X)
+    p.sweep([q + Z * .006, q - Z * .12, q - Z * .255, q - Z * .275 + X * .004], rect(.013, .005, .0015), X, 'tool', cap=.001)
     c = q - Z * .325 + X * .006
     p.lathe([(0, -.012), (.030, -.009), (.052, .0), (.054, .002), (.030, -.005), (0, -.008)], 16, c, X, 'skim', True, grain='planar', ref=(0, 1, 0))
     p = new('Ladle_Spare', slots['Slot_Rail_Right_4'])
-    q = hook(p, slots['Slot_Rail_Right_4'], d=X)
-    p.sweep([q + Z * .006, q - Z * .12, q - Z * .25, q - Z * .285 + X * .012], rect(.013, .005, .0015), X, 'iron', cap=.001)
-    p.lathe([(0, -.036), (.022, -.032), (.038, -.018), (.044, 0), (.041, .001), (.035, -.016), (.020, -.028), (0, -.032)], 14, q - Z * .288 + X * .052, Z, 'iron', True)
+    q = hook(rail['Right'], slots['Slot_Rail_Right_4'], d=X)
+    p.sweep([q + Z * .006, q - Z * .12, q - Z * .25, q - Z * .285 + X * .012], rect(.013, .005, .0015), X, 'tool', cap=.001)
+    p.lathe([(0, -.036), (.022, -.032), (.038, -.018), (.044, 0), (.041, .001), (.035, -.016), (.020, -.028), (0, -.032)], 14, q - Z * .288 + X * .052, Z, 'tool', True)
 
     # left rail: garlic, herbs
     x = -px
     g = new('Garlic_String', slots['Slot_Rail_Left_2'])
-    q = hook(g, slots['Slot_Rail_Left_2'], d=X)
+    q = hook(rail['Left'], slots['Slot_Rail_Left_2'], d=X)
     g.sweep([q + Z * .008, q - Z * .15, q - Z * .30], ngon(.007, 6), X, 'rope', smooth=True, cap=.002)
     for i in range(9):
         a = i * 2.3
@@ -413,7 +425,7 @@ def hanging():
     for k, slot, col in ((0, 3, 'herb'), (1, 4, 'herb_dry')):
         nm = f'Slot_Rail_Left_{slot}'
         p = new('Herb_Bundle_' + ('Green' if k == 0 else 'Dried'), slots[nm])
-        q = hook(p, slots[nm], .075, d=X)
+        q = hook(rail['Left'], slots[nm], .075, d=X)
         p.lathe([(.013, -.05), (.016, -.045), (.016, -.030), (.013, -.025)], 8, q, Z, 'rope', True)
         for i in range(17):
             a = i * 2.4 + k

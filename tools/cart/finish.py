@@ -8,6 +8,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import scene as S
+import glbpics
 
 ap = argparse.ArgumentParser()
 ap.add_argument('stage')
@@ -103,6 +104,8 @@ def export(path, objs, q=93):
                               export_yup=True, export_apply=False, export_extras=True, export_tangents=False, export_animations=False, export_materials='EXPORT')
     for o in hid:
         o.hide_set(True)
+    if not a.web:
+        glbpics.sharpen_colours(path, {os.path.basename(f)[:-4]: f for f in glob.glob(os.path.join(a.stage, '*_color.png'))}, q)
     print(os.path.basename(path), round(os.path.getsize(path) / 1e6, 1), 'MB')
 
 

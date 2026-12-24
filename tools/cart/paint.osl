@@ -176,7 +176,7 @@ shader paint(
         h = mix(.35 * br + .9, hw, bare); rough = mix(.52, .8, bare);
         c = mix(c, hx(0x4A3422), road * .45 * ss(-.1, .35, blot + grit * .5));
         wear = .25; worn = hx(0xF0D9A6);
-    } else if (kind == 6 || kind == 13 || kind == 14 || kind == 21 || kind == 29) {   // iron, cooking pot, soot, steel, skimmer
+    } else if (kind == 6 || kind == 13 || kind == 14 || kind == 21 || kind == 29 || kind == 43) {   // iron, cooking pot, soot, steel, skimmer, hand tools
         float cd = 1e9, c2 = 1e9; float idc = 0;
         point q = PP * (kind == 13 ? 46 : 62) + s; point fl = floor(q);
         for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
@@ -189,9 +189,10 @@ shader paint(
         c = ramp4(t, hx(0x232325), hx(0x36373A), hx(0x4C4F53), hx(0x676B6E));
         rough = .50 + .16 * (idc - .5); metal = .78; h = .55 * ss(0, .5, dent);
         float ru = ss(.10, .34, blot * .7 + grit * .55 + .30 * (1 - AOs));
-        if (kind == 13) { c *= .80; ru *= .35; rough = .42; }
+        if (kind == 13) { c *= .80; ru = 0; rough = .42; }                          // what hands and food touch is clean, never rusty
+        if (kind == 29 || kind == 43) { c *= 1.12; ru = 0; rough = .38; }
         if (kind == 14) { c = hx(0x15110F) * (1 + blot); ru = 0; rough = .95; metal = 0; }
-        if (kind == 21) { c = ramp4(clamp(.6 + .5 * n1(gu * 3, gv * 180, 1), 0, 1), hx(0x6F757B), hx(0x90979C), hx(0xAEB5B8), hx(0xD0D5D4)); ru *= .15; rough = .30; metal = .9; h *= .1;
+        if (kind == 21) { c = ramp4(clamp(.6 + .5 * n1(gu * 3, gv * 180, 1), 0, 1), hx(0x6F757B), hx(0x90979C), hx(0xAEB5B8), hx(0xD0D5D4)); ru = 0; rough = .30; metal = .9; h *= .1;
                           if (gv > -.004 && gv < .009) c = hx(0xD8DDDC); }
         if (kind == 29) { float hd = 1; point qq = point(gu, gv, 0) * 95; point ff = floor(qq); hd = hypot(qq[0] - ff[0] - .5, qq[1] - ff[1] - .5);
                           if (hypot(gu, gv) < .043 && hd < .27) { c = hx(0x100C0B); metal = 0; h = -2; } }
@@ -376,7 +377,7 @@ shader paint(
     c *= mix(1, .62 + .38 * AO, .55 * inkk) * (1 + .07 * Nn[2]);
     Col = clamp(c, 0, 1);
     // hammered metal, brick, clay and stone need a deeper touch than wood grain
-    if (kind == 6 || kind == 13 || kind == 16 || kind == 29) h *= 3.2;
+    if (kind == 6 || kind == 13 || kind == 16 || kind == 29 || kind == 43) h *= 3.2;
     else if (kind == 11 || kind == 12 || kind == 15 || kind == 34 || kind == 19) h *= 2.6;
     else if (kind == 7 || kind == 8) h *= 1.6;
     ORM = color(AO, clamp(rough + .10 * grit + .12 * crease, .04, 1), clamp(metal * (1 - crease * .5), 0, 1));
