@@ -1,0 +1,158 @@
+// The top of a soup. The big shapes (the hollow a stirred pot gets, the wave at the ladle, rings, boiling) lift the net,
+// the small ones come out of the moving colour picture. One lantern is mirrored in it wherever you stand: that is what makes it look wet.
+shader_type spatial;
+render_mode cull_back, specular_disabled;
+
+uniform sampler2D dye : filter_linear, repeat_disable;      // rgb: colour, a: grain
+uniform float dot_size = 0.0078125;
+uniform float moving_colour = 0.0;      // 0: plain (ladle, jug)
+uniform vec3 plain = vec3(0.6, 0.33, 0.09);
+uniform float deep = 1.0;               // 0 nearly empty: the bottom shines through
+uniform float cloud = 0.5;
+uniform vec3 pot = vec3(0.42, 0.2, 0.1);  // the vessel's own colour, seen through thin soup
+uniform float depth = 0.1;              // metres down to the bottom, for clear water
+uniform float wide = 0.1;               // metres from the middle to the wall
+uniform float staves = 0.0;             // a wooden vessel: so many boards round it
+uniform vec2 boards = vec2(1.0, 0.0);   // and which way the ones in its bottom lie
+uniform float turn = 0.0;
+uniform vec4 spoon = vec4(9.0, 9.0, 0.0, 0.0);
+uniform vec4 eddies[8];
+uniform vec4 wells[5];                  // x, y, strength, size
+uniform vec4 rings[6];                  // x, y, age, strength
+uniform vec4 eyes[16];                  // x, y, size, 0: golden eyes of fat
+uniform int eye_count = 0;
+uniform float alive = 0.0;              // small waves
+uniform float thick = 0.2;
+uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
+uniform float shine = 1.0;
+#include "res://liquid/wet.gdshaderinc"
+varying vec2 p;
+varying vec3 at;
+varying vec3 up;
+
+float high(vec2 q) {
+	float r2 = dot(q, q);
+	float h = clamp(turn * turn * 0.0085, 0.0, 0.32) * (r2 - 0.45);
+	vec2 s = q - spoon.xy;
+	float sp = length(spoon.zw);
+	float near = exp(-dot(s, s) / 0.045);
+	h += near * (dot(s, spoon.zw) * 0.55 - 0.045 * min(sp, 2.0));
+	for (int i = 0; i < 8; i++) {
+		vec2 d = q - eddies[i].xy;
+		h -= min(abs(eddies[i].z), 6.0) * 0.016 * exp(-dot(d, d) / (eddies[i].w * eddies[i].w * 0.35 + 0.001));
+	}
+	vec2 in_ = q - wells[4].xy;                                 // a stream goes in here: a dent
+	h -= min(wells[4].z, 3.0) * 0.022 * exp(-dot(in_, in_) / (wells[4].w * wells[4].w * 0.5 + 0.001));
+	for (int i = 0; i < 4; i++) {
+		vec2 d = q - wells[i].xy;
+		h += wells[i].z * 0.045 * exp(-dot(d, d) / (wells[i].w * wells[i].w + 0.001)) * (0.75 + 0.45 * sin(TIME * (7.0 + float(i)) + float(i) * 2.1));
+	}
+	for (int i = 0; i < 6; i++) {
+		if (rings[i].w > 0.0) {
+			float d = length(q - rings[i].xy) - rings[i].z * 1.5;
+			h += rings[i].w * exp(-rings[i].z * 2.6) * sin(d * 21.0) * exp(-d * d * 26.0);
+		}
+	}
+	h += alive * 0.012 * (sin(q.x * 11.0 + TIME * 3.1) * sin(q.y * 9.0 - TIME * 2.6) + 0.5 * sin(q.x * 19.0 - q.y * 7.0 + TIME * 5.3));
+	return h;
+}
+
+void vertex() {
+	p = VERTEX.xz;
+	float edge = smoothstep(0.90, 1.0, length(p));
+	float h = high(p);
+	const float STEP_ = 0.03;
+	vec2 g = vec2(high(p + vec2(STEP_, 0.0)) - h, high(p + vec2(0.0, STEP_)) - h) / STEP_;
+	g -= p * edge * 0.9 * (1.0 - thick * 0.5);                 // it creeps up the wall a little
+	VERTEX.y = h + edge * 0.018;
+	up = vec3(-g.x, 1.0, -g.y);
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	NORMAL = normalize(vec3(-g.x, 1.0, -g.y));
+}
+
+void fragment() {
+	vec2 uv = p * 0.5 + 0.5;
+	vec4 c = vec4(plain, 0.5);
+	vec4 cx = textureLod(dye, uv + vec2(dot_size * 2.5, 0.0), 0.0);
+	vec4 cy = textureLod(dye, uv + vec2(0.0, dot_size * 2.5), 0.0);
+	vec4 c0 = textureLod(dye, uv, 0.0);
+	c = mix(c, c0, moving_colour);
+	vec3 col = c.rgb * c.rgb * (0.6 + 0.4 * c.rgb);            // the picture holds screen colours
+	// the grain darkens and lightens a little: streaks that show which way it goes
+	float grain = (c.a - 0.5) * moving_colour;
+	col *= 1.0 + grain * 0.55;
+	float r = length(p);
+	// thin and clear: the vessel shines through at the rim and when it is nearly empty
+	float through = (1.0 - cloud) * max(smoothstep(0.62, 1.05, r) * 0.55, (1.0 - deep) * 0.8);
+	col = mix(col, pot * (0.35 + col * 1.6), through);
+	col *= mix(0.80, 1.0, smoothstep(0.0, 0.95, r));
+	vec3 n = up;
+	vec2 g = vec2(cx.a - c0.a, cy.a - c0.a) + (vec2(dot(cx.rgb, vec3(0.333)), dot(cy.rgb, vec3(0.333))) - dot(c0.rgb, vec3(0.333))) * 1.4;
+	n.xz -= g * moving_colour * 0.60;
+	// fat: flat golden lenses, each with a dark line round it and a bright one inside
+	float gold = 0.0;
+	float line = 0.0;
+	for (int i = 0; i < eye_count; i++) {
+		vec2 d = p - eyes[i].xy;
+		float s = eyes[i].z;
+		float l = length(d) / s;
+		float in_it = 1.0 - smoothstep(0.70, 1.0, l);
+		gold = max(gold, in_it);
+		line = max(line, in_it * smoothstep(0.45, 0.85, l));
+		n.xz += d / s * in_it * 0.18;
+	}
+	col = mix(col, col * vec3(1.65, 1.45, 1.0) + vec3(0.060, 0.032, 0.002), gold * 0.45);
+	col = mix(col, col * 0.78, line);
+	n = normalize(n);
+	vec3 v = normalize(CAMERA_POSITION_WORLD - at);
+	float clear = 1.0 - smoothstep(0.12, 0.42, cloud);
+	if (clear > 0.01) {                                         // clear water: you look through it at the wall and the bottom, bent and wobbling
+		vec3 t = refract(-v, normalize(n * vec3(1.6, 1.0, 1.6)), 0.75);
+		vec2 q = p * wide;
+		float a = max(dot(t.xz, t.xz), 1e-5);
+		float b = dot(q, t.xz);
+		float wall = (-b + sqrt(max(b * b - a * (dot(q, q) - wide * wide), 0.0))) / a;
+		float ground = depth / max(-t.y, 0.05);
+		float way = min(wall, ground);
+		vec2 h = q + t.xz * way;
+		float side = step(wall, ground);
+		float gap = mix(abs(fract(dot(h, boards) / 0.046) - 0.5), abs(fract(atan(h.y * boards.x - h.x * boards.y, dot(h, boards)) / TAU * staves) - 0.5), side);
+		vec3 under = pot * mix(1.0, 1.0 - 0.65 * smoothstep(0.40, 0.48, gap), step(0.5, staves));
+		float turned = abs(fract(length(h) / 0.017) - 0.5) * 2.0;      // no boards: the rings from turning it
+		under *= 1.0 + (1.0 - step(0.5, staves)) * (0.75 - 0.45 * smoothstep(0.62, 0.95, turned) * (1.0 - side));
+		under *= mix(0.80, 1.05, side) * (1.0 - 0.35 * smoothstep(0.75, 1.0, length(h) / wide) * (1.0 - side));
+		float wink = textureLod(dye, h / wide * 0.5 + 0.5, 0.0).a * moving_colour;       // light that the waves gather on the bottom
+		under *= 1.0 + 1.4 * smoothstep(0.54, 0.66, wink);
+		vec3 gone = exp(-(way + depth * 0.5) * vec3(4.2, 2.6, 3.0));
+		col = mix(col, under * gone + col * 0.10 * (1.0 - gone), clear);
+	}
+	vec4 m = mirror(n, v, 1.0);
+	float sky = 0.0;
+	if (clear > 0.01) {                                         // and the lantern lies in it, broken up by every little wave, with a thin line of light where it creeps up the wall
+		vec2 away = normalize(at.xz - CAMERA_POSITION_WORLD.xz + vec2(1e-4));
+		vec2 side = vec2(-away.y, away.x);
+		vec2 wave = n.xz + 0.020 * vec2(sin(p.y * 13.0 + TIME * 2.3) + sin(p.x * 7.0 - p.y * 9.0 - TIME * 1.7), sin(p.x * 11.0 - TIME * 2.0) + sin(p.x * 6.0 + p.y * 10.0 + TIME * 2.9));
+		float size = clamp(0.020 / wide, 0.07, 0.22);
+		vec2 d = p - away * 0.30 + side * 0.26 - wave * 1.3;
+		d = vec2(dot(d, side) * 0.62, dot(d, away));
+		float lit = 1.0 - smoothstep(size * 0.55, size, length(d));
+		d = p - away * 0.44 - side * 0.34 - wave * 1.7;
+		lit += 0.55 * (1.0 - smoothstep(size * 0.25, size * 0.5, length(d)));
+		lit += 0.40 * smoothstep(0.88, 0.94, r) * (1.0 - smoothstep(0.96, 1.0, r)) * smoothstep(0.25, 0.95, dot(p / max(r, 0.01), normalize(side * -0.6 + away)));
+		m.x = mix(m.x, lit, clear);
+		// the evening sky lies on the far half of it, with a wobbling edge
+		sky = clear * (0.25 + 0.75 * smoothstep(-0.05, 0.05, dot(p, normalize(away - side * 0.5)) - 0.30 + wave.x * 3.0 + wave.y * 2.0));
+	}
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	ALBEDO = clamp(col * mix(vec3(0.90, 0.86, 0.84), vec3(1.0), clear), 0.0, 1.0);   // room for the light on it: too bright, and red turns yellow, yellow green
+	float sheen = m.y * m.y;                                    // one broad soft light that lies over the whole top, and a little hard one in its middle
+	EMISSION = mix(vec3(1.0, 0.68, 0.44), lamp, clear) * shine * (m.x * (mix(0.08, 0.60, clear) + 0.34 * m.z) + sheen * mix(0.16, 0.03, clear) * (0.30 + 1.3 * m.z) + m.z * 0.10) + sky * vec3(0.020, 0.044, 0.050) + col * 0.05;
+}
+
+void light() {
+	float d = dot(NORMAL, LIGHT);
+	// light goes into soup and comes out again: no hard dark side
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * clamp(d * 0.75 + 0.25, 0.0, 1.0) / PI;
+	vec3 h = normalize(LIGHT + VIEW);
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * pow(max(dot(NORMAL, h), 0.0), 60.0) * vec3(0.13, 0.12, 0.15);
+}

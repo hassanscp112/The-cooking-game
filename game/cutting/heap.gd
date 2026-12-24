@@ -1,0 +1,328 @@
+class_name Heap
+extends Node
+## Many cut pieces carried at once: a pile on the flat of a knife, or in a hand. Nobody has to bring them one by one.
+##
+## A pile is the cargo of what the hand holds: the knife, or in an empty hand the first piece itself. Its pieces lie on each
+## other in a mound and stay there however the hand turns, until they are tipped out. This knows nothing of mouse or fingers.
+##
+## Playing together: whoever piles things up tells the others which piece sits where; from then on it travels with the knife
+## or the hand by itself and needs no more messages until it falls out.
+
+const MOST := 60                          # pieces, so that a slow phone is not buried when they all fall into the pot
+const ROOM := {knife = 1500.0e-6}          # cubic metres that stay up there: a whole piece of beef in slices
+const HAND := 800.0e-6
+const BIT := 45.0e-6                      # up to this size it is a loose bit, whatever it was
+const CHUNK := 350.0e-6                 # and up to this if it was cut off something: a thick slice of beef
+const HOP := 0.15                         # seconds a piece takes to its place
+const CELL := 0.008
+const WIDE := 36
+
+## no more pieces fit on it
+func is_full(base: Item) -> bool:
+	return base.cargo.size() >= MOST or piles.has(base.id) and piles[base.id].full > float(ROOM.get(base.kind, HAND)) * 0.97
+
+
+class Pile:
+	var base: Item
+	var frame: Transform3D                 # the flat place it stands on, in the base's own space: y up, z along the blade
+	var reach: Vector2                     # how far from the middle a piece may lie: across, along
+	var high := PackedFloat32Array()       # a rough map of how high it is by now
+	var full := 0.0                        # cubic metres
+	var card := {}                         # the base's own card, to give back
+	var all: Array[Item] = []              # everything on it
+
+var kitchen: Kitchen
+var piles := {}                            # number of the base -> Pile, only mine
+var _hops := {}                            # number of a piece -> [from, to, seconds]
+var _new := {}                             # number of the base -> pieces the others have not heard of
+var _greet := 0.0
+var _gone := []                            # what fell out in this frame
+var _rng := RandomNumberGenerator.new()
+
+
+# ---------------------------------------------------------------- what can lie in a pile
+
+## something cut that is small enough to be swept up with others, and lies there loose
+func loose(it: Item) -> bool:
+	var o := it as Food
+	return o != null and o.holders.is_empty() and o.inside == null and o.carrier == null and bit(o)
+
+
+## the same, without asking where it is. What is still being cut keeps the number of the whole vegetable
+func bit(o: Food) -> bool:
+	return o.cuts + int(o.root != o.id) > 0 and (o.volume() <= BIT or o.root != o.id and o.volume() <= CHUNK)
+
+
+## so thin or small that nobody would think of slicing it any further
+func slice(o: Food) -> bool:
+	return bit(o) and (o.volume() <= BIT or o.thin() < 0.026)
+
+
+## the nearest loose piece around a place, seen from above. Not one that swims in a pot
+func near(p: Vector3, far: float) -> Food:
+	var best: Food = null
+	for it in kitchen.items:
+		if it is Food and absf(it.global_position.y - p.y) < 0.12 and loose(it):
+			var d: float = Vector2(it.global_position.x - p.x, it.global_position.z - p.z).length() - it.reach() * 0.75
+			if d < far:
+				far = d
+				best = it
+	return best if best and kitchen.vessel_at(best.global_position, best) == null else null
+
+
+func loaded(it: Item) -> bool:
+	return it != null and piles.has(it.id) and not it.cargo.is_empty()
+
+
+# ---------------------------------------------------------------- piling up
+
+func _pile(base: Item) -> Pile:
+	if piles.has(base.id):
+		return piles[base.id]
+	var p := Pile.new()
+	p.base = base
+	p.high.resize(WIDE * WIDE)
+	if base is Food:                                          # in the hollow of a hand, around the first piece
+		var lo := INF
+		var c: Vector3 = base.lump.middle - base.mid
+		for q in base._pts:
+			lo = minf(lo, q.y)
+		p.frame = Transform3D(Basis(), Vector3(c.x, lo, c.z))
+		p.reach = Vector2(0.034, 0.038)
+		_raise(p, Vector2.ZERO, Vector2(base._half.x, base._half.z).max(Vector2.ONE * 0.012), 0.0, 0.0, (c.y - lo) * 2.0)
+		p.full = base.volume()
+	else:                                                     # on the flat of the blade: its side is up
+		var s: Dictionary = base.card.solid[0]
+		var h: Vector3 = s.half
+		p.frame = Transform3D(Basis(Vector3.DOWN, Vector3.RIGHT, Vector3.BACK), (s.box as Vector3) + Vector3(h.x + 0.001, 0, 0.008))      # a little nearer to the handle: the tip is narrow
+		p.reach = Vector2(h.y * 0.55, h.z * 0.86)
+		p.card = base.card
+		base.card = base.card.duplicate()
+		base.card.carry = Vector3(5, 0, 90)                    # from now on it is carried flat
+	base.piled = true
+	piles[base.id] = p
+	return p
+
+
+## Onto the pile with it. False: there is no more room, or it isn't mine to take
+func add(base: Item, o: Food) -> bool:
+	if o == base or not loose(o) or base.cargo.size() >= MOST:
+		return false
+	var p := _pile(base)
+	var room: float = ROOM.get(base.kind, HAND)
+	if p.full > 0.0 and p.full + o.volume() > room:
+		return false
+	p.full += o.volume()
+	o.set_boss(kitchen.me())
+	var from := base.global_transform.affine_inverse() * o.global_transform
+	base.cargo.append(o)
+	o.inside = base
+	o._slid = 0.0
+	o._slide = 0.0
+	o.seat = from
+	o.settle()
+	p.all.append(o)
+	var to := _place(p, o)
+	_hops[o.id] = [from, to, 0.0]
+	_new.get_or_add(base.id, []).append(o)
+	Sfx.play("soft", o.global_position, 0.22, _rng.randf_range(0.95, 1.25))
+	return true
+
+
+## the lowest free place near the middle
+func _place(p: Pile, o: Food) -> Transform3D:
+	# its thinnest side up, its longest along the blade, and nothing quite straight
+	var h: Vector3 = o._half
+	var up := h.min_axis_index()
+	var long := h.max_axis_index()
+	if long == up:
+		long = (up + 1) % 3
+	var third := 3 - up - long
+	var yaw := _rng.randf_range(-0.5, 0.5) if h[long] > h[third] * 1.3 else _rng.randf_range(-PI, PI)
+	var half := Vector2(h[third], h[long])
+	var room := Vector2(maxf(0.004, p.reach.x - half.x * 0.25), maxf(0.006, p.reach.y - half.length() * 0.95)) if p.base.kind == "knife" \
+		else Vector2(maxf(0.004, p.reach.x - half.x * 0.25), maxf(0.006, p.reach.y - half.y * 0.55))
+	var least := INF
+	var at := Vector2.ZERO
+	var base_y := 0.0
+	for k in 14:
+		var c := Vector2(_rng.randfn(0.0, 0.5), _rng.randfn(0.0, 0.5)).limit_length(1.0) * room
+		var y := _height(p, c, half, yaw)
+		var cost := y + (c / room).length() * 0.010
+		if cost < least:
+			least = cost
+			at = c
+			base_y = y
+	_raise(p, at, half, yaw, base_y, h[up] * 2.0)
+	var own := Basis()                                       # the piece's box: up, along and across, in its own space
+	var b := Basis(_axis(o._turn, third), _axis(o._turn, up), _axis(o._turn, long))
+	if b.determinant() < 0.0:
+		b.x = -b.x
+	own = b.orthonormalized().inverse()
+	var lean := minf(0.30, 0.012 / maxf(half.y, 0.01) + base_y * 2.0)
+	var turn := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, _rng.randfn(0.0, lean)) * Basis(Vector3.BACK, _rng.randfn(0.0, lean))
+	return p.frame * Transform3D(turn * own, Vector3(at.x, base_y + h[up], at.y)).orthonormalized()
+
+
+static func _axis(b: Basis, i: int) -> Vector3:
+	return b.x if i == 0 else b.y if i == 1 else b.z
+
+
+func _height(p: Pile, c: Vector2, half: Vector2, yaw: float) -> float:
+	var most := 0.0
+	var all := 0.0
+	var n := 0
+	var s := sin(yaw)
+	var k := cos(yaw)
+	for i in 13:                                              # its middle and two rings
+		var a := TAU * i / 6.0 + (0.5 if i > 6 else 0.0)
+		var r := 0.0 if i == 0 else 0.5 if i < 7 else 0.85
+		var q := Vector2(cos(a) * half.x, sin(a) * half.y) * r
+		var y := p.high[_cell(c + Vector2(q.x * k + q.y * s, q.y * k - q.x * s))]
+		most = maxf(most, y)
+		all += y
+		n += 1
+	return lerpf(all / n, most, 0.62)
+
+
+static func _cell(q: Vector2) -> int:
+	return clampi(int(q.x / CELL + WIDE * 0.5), 0, WIDE - 1) + WIDE * clampi(int(q.y / CELL + WIDE * 0.5), 0, WIDE - 1)
+
+
+func _raise(p: Pile, c: Vector2, half: Vector2, yaw: float, from: float, thick: float) -> void:
+	var s := sin(yaw)
+	var k := cos(yaw)
+	var big := half.length()
+	var lo := Vector2i(((c - Vector2.ONE * big) / CELL).floor()) + Vector2i.ONE * WIDE / 2
+	var hi := Vector2i(((c + Vector2.ONE * big) / CELL).ceil()) + Vector2i.ONE * WIDE / 2
+	for z in range(maxi(0, lo.y), mini(WIDE, hi.y + 1)):
+		for x in range(maxi(0, lo.x), mini(WIDE, hi.x + 1)):
+			var d := (Vector2(x, z) + Vector2.ONE * (0.5 - WIDE * 0.5)) * CELL - c
+			var q := Vector2(d.x * k - d.y * s, d.x * s + d.y * k) / half
+			var r := q.length_squared()
+			if r < 1.0:
+				p.high[x + WIDE * z] = maxf(p.high[x + WIDE * z], from + thick * (1.0 - 0.25 * r))
+
+
+# ---------------------------------------------------------------- falling out
+
+## it leaves the pile from where it is, this fast. `into`: the pot it is meant for, or null
+func drop(o: Item, v: Vector3, into: Item) -> void:
+	var base := o.inside
+	if base:
+		base.cargo.erase(o)
+		if piles.has(base.id):
+			piles[base.id].all.erase(o)
+	_hops.erase(o.id)
+	o.inside = null
+	o.settle()
+	o.reset_physics_interpolation()
+	o.linear_velocity = v
+	o.angular_velocity = Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * 2.5
+	o._last_v = v
+	o.quiet = 0.0
+	kitchen._still[o.id] = false
+	_gone.append([o.id, o.global_transform, v])
+	kitchen.left.emit(o, base, into)
+
+
+func _ready() -> void:
+	kitchen.cooks_changed.connect(func() -> void: _greet = 1.0)
+
+
+func _process(dt: float) -> void:
+	if _greet > 0.0:
+		_greet -= dt
+		if _greet <= 0.0:                                     # somebody came in while I was piling things up: say it all once more
+			for id: int in piles:
+				_new[id] = piles[id].base.cargo.duplicate() if is_instance_valid(piles[id].base) else []
+	for id: int in _hops.keys():
+		var o := kitchen.thing(id)
+		var h: Array = _hops[id]
+		if o == null or o.inside == null and o.carrier == null:
+			_hops.erase(id)
+			continue
+		h[2] += dt / HOP
+		var s := smoothstep(0.0, 1.0, minf(1.0, h[2]))
+		o.seat = (h[0] as Transform3D).interpolate_with(h[1], s)
+		var base := o.inside if o.inside else o.carrier
+		o.seat.origin += base.global_basis.inverse() * Vector3.UP * 0.05 * 4.0 * s * (1.0 - s)
+		if h[2] >= 1.0:
+			_hops.erase(id)
+	for id: int in piles.keys():
+		var p: Pile = piles[id]
+		if not is_instance_valid(p.base) or p.base.holders.is_empty() or not p.base.mine() or p.base.cargo.is_empty():
+			_end(id)
+	_tell()
+
+
+## the knife is a knife again
+func _end(id: int) -> void:
+	var p: Pile = piles[id]
+	piles.erase(id)
+	if is_instance_valid(p.base):
+		p.base.piled = false
+		if p.card:
+			p.base.card = p.card
+	for o in p.all:                                           # let go of all at once: they lie where they were
+		if is_instance_valid(o) and o.mine() and o.inside == null and o.holders.is_empty():
+			o.quiet = 0.0
+			kitchen._still[o.id] = false
+			_gone.append([o.id, o.global_transform, Vector3.ZERO])
+
+
+# ---------------------------------------------------------------- telling the others
+
+func _tell() -> void:
+	var there := kitchen.linked() and not kitchen.multiplayer.get_peers().is_empty()
+	for id: int in _new:
+		var ids := PackedInt32Array()
+		var seats: Array[Transform3D] = []
+		for o: Item in _new[id]:
+			if is_instance_valid(o) and o.inside:
+				ids.append(o.id)
+				seats.append(_hops[o.id][1] if _hops.has(o.id) else o.seat)
+		if there and ids:
+			_hear_pile.rpc(id, ids, seats)
+	_new.clear()
+	if there and _gone:
+		_hear_gone.rpc(_gone)
+	_gone = []
+
+
+@rpc("any_peer", "reliable")
+func _hear_pile(base_id: int, ids: PackedInt32Array, seats: Array[Transform3D]) -> void:
+	var who := multiplayer.get_remote_sender_id()
+	var base := kitchen.thing(base_id)
+	if base == null or not kitchen.cooks.has(who) or ids.size() != seats.size() or ids.size() > MOST:
+		return
+	for i in ids.size():
+		var o := kitchen.thing(ids[i])
+		if o == null or o == base or not seats[i].is_finite() or o.holders:
+			continue
+		var other := o.inside if o.inside else o.carrier
+		if other == base and o.seat.origin.distance_to(seats[i].origin) < 0.004:      # I know
+			continue
+		if other and other != base and other.holders and o.boss < who:      # two hands at the same piece: everybody lets the same one have it
+			continue
+		if o.inside:
+			o.inside.cargo.erase(o)
+			o.inside = null
+		o.set_boss(who)
+		o.ride(base)
+		_hops[o.id] = [o.seat, seats[i], 0.0]
+
+
+@rpc("any_peer", "reliable")
+func _hear_gone(what: Array) -> void:
+	var who := multiplayer.get_remote_sender_id()
+	for w: Variant in what:
+		if not (w is Array) or w.size() != 3 or not (w[0] is int and w[1] is Transform3D and w[2] is Vector3) or not w[1].is_finite() or not w[2].is_finite():
+			return
+		var o := kitchen.thing(w[0])
+		if o and o.boss == who:
+			_hops.erase(o.id)
+			o.ride(null)
+			o.global_transform = (w[1] as Transform3D).orthonormalized()
+			o.reset_physics_interpolation()
+			o.hear(w[1], w[2])

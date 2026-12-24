@@ -1,0 +1,97 @@
+# The game (Godot 4.8)
+
+First step of the plan: the hands test. One table in the forest, two to four cooks, and everything on it can be taken, carried, poured, stirred, kneaded and handed over. The look is not finished.
+
+## Play
+| | Mouse | Finger |
+|---|---|---|
+| Look around | move the mouse | drag on an empty place |
+| Take a thing | aim the dot at it and click. The crates never run out | tap it |
+| Put it down, drop it in, cover with it | aim and click | tap the place |
+| Pour, stir | aim at the vessel, hold and move | hold on the vessel and move |
+| Knead | aim at the dough with an empty hand, hold and move | hold on the dough and move |
+| Chop | knife in the hand: aim at the food, hold, and move along it. Slow is thin, fast is thick. A click is one cut, the wheel turns the knife | hold on the food and move; a second finger turns the knife |
+| Sweep pieces up | knife or empty hand: press beside or on the pieces and swipe over them. A click takes the ones close by | swipe over them, or tap |
+| Tip them in | aim at the pot and click, or go on over the pot without letting go. The same with the whole cutting board | tap the pot |
+| Lay them down | aim at the table and click | tap there |
+| Drag and drop | hold, move, let go | the same |
+| Run | WASD | stick, lower left |
+| Sprint | Shift | push the stick out over its ring |
+| Jump | Space | the arrow, lower right |
+| Throw what you hold | aim far away and click; the dot grows when it will land in a pot or a friend's hands | tap there |
+| Catch | an empty hand does it by itself | the same |
+| Shove a friend | aim at them with an empty hand and click | tap them |
+| Menu | Esc | three lines |
+
+The hand finds its own way: it reaches, closes and places by itself, and the player only drives one simple motion at a time. The first controls, where the mouse moved the hand directly, were too hard. They are kept in `../archive/hands-v1/`.
+
+Together: one player presses Start cooking. The others, on the same Wi-Fi, pick that kitchen from the list or type its number.
+
+## How it is built
+- `core/` the kitchen. A hand is only a place in space (`Hand.aim`) and how hard it closes (`Hand.squeeze`). Mouse, finger, network and later a VR controller all set just those two.
+- The hands are felt mittens (`../tools/art/make_hands.py`), like those of the travelers. Inside they have the bones of four fingers and a thumb, so they still close around whatever they hold (`core/fingers.gd`). The realistic hands are kept in `../archive/hands-with-skin/`.
+- `input/` turns a look or a tap into what the hand does. `flat_hands.gd` decides what a click means here, finds a free place to put things and moves the hand there. `mouse.gd` and `touch.gd` only feed it.
+- `core/stride.gd` how a cook gets around: speed, slide, jump, bumping, how much the hands feel of it. All numbers stand at the top. The view itself never shakes.
+- `input/jobs/` one file per hand motion that is more than pour, stir or knead (see `input/hand_job.gd`). Bigger pieces of the kitchen (soup, cuts) are nodes of their own, see `PARTS` in `core/kitchen.gd`.
+- `core/item.gd` a held thing is exactly where the hand is and pushes nothing. What lies in a held vessel travels along as its cargo and slides out over the lip when it is tipped far enough.
+- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes.
+- `pantry/` what never runs out: `pantry.gd` the crates (the host says when a new one comes up), `slate.gd` the slate with a line for every different meal served. A new crate is a line in `CRATES` and one in `HEAPS`.
+- Things can come and go at any time: `Kitchen.make`, `Kitchen.vanish`. Never keep an Item, keep its number and ask `kitchen.thing(id)`. Scraps and whatever came out of a crate are gone when they lie on the ground, everything else hops home.
+- `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
+- `core/dough.gd` dough that keeps its shape and its amount.
+- `core/net.gd` finding and joining on the same Wi-Fi. Can be replaced by an online service without touching the kitchen.
+- `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
+- `ui/` start sign, small moving pictures for pour, stir and knead, menu, speed check. `sound/`, `world/` as named.
+
+Content rule for everything: no magic, no cross shapes (not even by accident), nothing haram (pork, alcohol, gambling, religious signs). Look at each new part for it before it goes in.
+
+Whoever holds a thing moves it, and the others see it. Dough is sent as presses, not as shapes.
+
+## Test
+    godot --headless --fixed-fps 60 res://tests/run.tscn     # the rules of the kitchen
+    godot --headless --fixed-fps 60 res://tests/run.tscn -- _pouring _fingers     # only some of them
+    CookingHands.exe -- practice 300                         # a finished build plays by itself for 300 seconds, then closes
+    godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger
+    godot --headless --fixed-fps 60 res://tests/pantry.tscn  # the crates, starting over, friends who come late
+    godot --headless --fixed-fps 60 res://tests/evening.tscn # five meals from plain water to a traveler's bowl and onto the slate
+    tests/fun_two.sh                                         # two players throw to each other, shove and jump
+    godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh
+    tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late
+    tests/two.sh                                             # two players, then compares their tables
+    godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
+
+## Build
+    godot --headless --export-release Windows build/CookingHands.exe
+    godot --headless --export-release Android build/CookingHands.apk
+
+Android needs `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER` and `_PASSWORD`. Always sign with the same key, or phones refuse the update. Keys never go into this repository.
+
+## Pictures and models
+Everything in `assets/` is made by the scripts in `tools/art/`. The tiles in `assets/scans` come from CC0 photo scans through `scans.py`; their sources are in `assets/scans/SOURCES.md`. The cart comes from `art/cart/`. Fonts: Grenze Gotisch and Alegreya Sans, both under the SIL Open Font License 1.1.
+
+### The roadside camp
+Where the fire, the logs, the road and the trees stand is written in `tools/art/place/layout.json`, in metres: the cart in the middle, its long side along x, the road at +z. Change a number and run
+
+    cd tools/art/place && python3 build.py /mnt/project-files/cc0/scans ../../../game/assets/place
+
+It writes the shapes (`place.glb`), a map of the ground (`map.png`: mud, leaves, moss, and what the fire sees), where water stands (`wet.png`), the sheet of leaves (`leaves.png`, only with `--leaves`) and the numbers the game needs (`camp.json`). `world/clearing.gd` puts it together. Others ask it: `Clearing.camp().seats`, `.path_in`, `.road`, `Clearing.high(xz)`, `Clearing.room_for(xz)`, `Clearing.FIRE`, `Clearing.fire_power()`.
+
+Content rule for the place: no magic, no statues, no cross shapes, not even by accident. So branches grow up and outward and never straight across from each other, a spray of leaves is two bands that hang like a roof and never two bands through each other, a log has one stub at each end. Look at new things from the end and from above.
+
+The road's stones come from `tools/art/place/paving.py`, the stream and the pool behind the cart from `water.py` there. `world/water.gd` is the water in the game (group "water"): `water_at(place)` says how high it stands, `touched(place, strength)` draws rings. `Clearing.camp().water.dip` is the flat stone where a cook kneels. What falls into the water floats, its solid skin lies 3 cm under the surface. The stream's sound is a cut of a CC0 recording, see `assets/place/SOURCES.md`.
+
+The light follows `Night.EVENING` (0 is Hassan's first picture, 1 the second). What stands still gets the sky and the fire from `look/evening.gdshaderinc`, not from lamps; `EVENING_LIGHT` in `clearing.gd` says how light the forest is. The trees are cut into seven slices, so only those in view are drawn.
+
+    godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a" plain     # the grey version, with grey figures for size
+    godot res://tests/plan.tscn -- OUT.png 18.2 3.2 plain                    # seen from above
+    godot res://tests/walk.tscn                                              # reach, gaps, solid things, triangles
+
+### The soup tripod
+
+- `tripod/tripod.gd` puts three poles, rope, chain and the big pot over the camp's fire; `tripod/hung.gd` makes the pot hang, swing and sound. The ladle belongs to the pot and rests in it.
+- Shapes and pictures: `python3 tools/art/tripod.py SCANS game/tripod` from the repo root. It prints how far from the middle the poles pass; that number must be `PASS` in `tripod.gd`, and its pole angles `TURN` must be the same in both files.
+- Sounds: `python3 tools/sound/tripod.py RECORDINGS`, sources in `tripod/sound/SOURCES.md`.
+- `tests/pot_two.sh`: two players see the same swing (run it alone). In tests, `OnTable.ladle(kitchen)` lays the ladle on the table first.
+
+## Sounds
+None yet. Only cuts of real CC0 recordings may go in, each with its recording, author, link and licence in a list. Nothing made by code or by AI. The first sounds were made by code and are out; their script is in `../archive/sounds-made-by-code/`.

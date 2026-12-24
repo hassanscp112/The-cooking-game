@@ -1,0 +1,9 @@
+# Where these come from
+
+`place.glb`, `camp.json`, `map.png` and `wet.png` are made by `tools/art/place/build.py`, `leaves.png` by `tools/art/place/leaves.py` from the scans listed in `../scans/SOURCES.md`.
+
+| Sound | Cut | Recording | Title | Author | Link | Licence |
+|---|---|---|---|---|---|---|
+| stream.ogg | from 33.8 s, 22 s long, goes round; freed of rumble, the loudest gurgles held down | 381202 | Water Trickling.wav | kaydinhamby | https://freesound.org/people/kaydinhamby/sounds/381202/ | CC0 1.0 |
+
+Nobody has listened to it yet: it was picked by its description, by measuring and by looking at a picture of the sound.
