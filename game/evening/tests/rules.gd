@@ -12,8 +12,8 @@ func check(what: String, ok: bool, more: Variant = "") -> void:
 
 
 func soup(more := {}) -> Dictionary:
-	var d := {what = "soup", how = "pot", grams = 420.0, heat = 65.0, cool = false, thick = 0.2, cloud = 0.5, colour = Color(0.88, 0.50, 0.12), raw = 0.0, right = 1.0, over = 0.0, burnt = 0.0,
-		taste = {salt = 0.8, savoury = 1.0}, muddy = 0.1, kinds = {broth = 0.6, carrot = 0.2, onion = 0.1, meat = 0.1}, biggest = 2.0, bad = ""}
+	var d := {what = "soup", how = "pot", grams = 420.0, heat = 65.0, cool = false, thick = 0.2, cloud = 0.6, colour = Color(0.88, 0.50, 0.12), raw = 0.0, right = 1.0, over = 0.0, burnt = 0.0,
+		taste = {salt = 0.8, savoury = 1.0}, muddy = 0.1, kinds = {broth = 0.6, carrot = 0.2, onion = 0.1, beef = 0.1}, biggest = 2.0, bad = ""}
 	d.merge(more, true)
 	return d
 
@@ -21,6 +21,7 @@ func soup(more := {}) -> Dictionary:
 func _ready() -> void:
 	_two_questions()
 	_whys()
+	_faces()
 	_tastes()
 	_every_wish()
 	_together()
@@ -53,22 +54,41 @@ func _two_questions() -> void:
 	check("the same dish always gets the same answer", Judge.judge(soup(), orange) == Judge.judge(soup(), orange))
 
 
+func _faces() -> void:
+	var all := Judge.LOOKS.values() + ["delighted", "pleased", "hot", "unsure", "disgusted"]
+	check("the hood can draw every face the judge knows", all.all(func(f: String) -> bool: return f in Face.FACES), all)
+	var kinds := {}
+	for g: String in Judge.GROUPS:
+		for k: String in Judge.GROUPS[g]:
+			if not Larder.ALL.has(k) and k != "egg":
+				kinds[k] = g
+	check("the larder knows every food in a group", kinds.is_empty(), kinds)
+	for w: Dictionary in Wishes.ALL.values() + Wishes.BITS.values():
+		for g: String in w.get("foods", []):
+			if not (Judge.GROUPS.has(g) or Larder.ALL.has(g)):
+				check("no such food", false, w)
+	for k: String in Judge.BAD:
+		check("a line for %s" % k, Judge.BAD[k].size() > 0)
+
+
 func _whys() -> void:
 	var t := func(more: Dictionary) -> String: return Judge.fault(soup(more))
 	check("delicious", t.call({}) == "", t.call({}))
 	check("hard", t.call({raw = 0.5}) == "hard")
 	check("burnt at the edges", t.call({burnt = 0.2}) == "black")
 	check("mush", t.call({over = 0.8}) == "mush")
-	check("no salt", t.call({taste = {salt = 0.2}}) == "bland")
+	check("no salt", t.call({taste = {salt = 0.2}, how = "pan"}) == "bland")
+	check("in a pot that counts as soon as salt can dissolve there", t.call({taste = {salt = 0.2}}) == ("bland" if Brew.KINDS.has("~salt") else ""))
 	check("salt is right from 0.4 to 1.6", t.call({taste = {salt = 0.5}}) == "" and t.call({taste = {salt = 1.5}}) == "")
 	check("too much salt", t.call({taste = {salt = 1.9}}) == "salty")
 	check("fighting tastes", t.call({muddy = 0.7}) == "muddy")
-	check("one taste shouts", t.call({taste = {salt = 0.8, sour = 3.0}}) == "loud", Judge.judge(soup({taste = {salt = 0.8, sour = 3.0}}), {}).line)
+	check("one taste shouts", t.call({word = "sour"}) == "sour", Judge.judge(soup({word = "sour"}), {}).line)
+	check("unless they asked for it", Judge.judge(soup({word = "sour", taste = {salt = 0.8, sour = 1.8}}), {want = Wishes.ALL.wake.want}).coins == 5)
 	check("a spoonful", t.call({grams = 20.0}) == "little")
 	check("only water", t.call({kinds = {water = 1.0}}) == "water")
 	check("hummus is cold and right", t.call({what = "cold", cool = true, heat = 15.0}) == "")
 	check("and warm it is not", t.call({what = "cold", cool = true, heat = 70.0}) == "warm")
-	check("tea needs no salt, and may be very sweet", t.call({what = "tea", grams = 90.0, taste = {salt = 0.0, sweet = 3.0, bitter = 1.0}, kinds = {tea = 1.0}}) == "")
+	check("tea needs no salt, and may be very sweet", t.call({what = "tea", grams = 90.0, taste = {salt = 0.0, sweet = 3.0, bitter = 1.0}, word = "sweet", kinds = {tea = 1.0}}) == "")
 	check("cold bread is bread", t.call({what = "bread", heat = 15.0, grams = 40.0, taste = {salt = 0.1}, kinds = {bread = 1.0}}) == "")
 
 
@@ -114,7 +134,7 @@ func _fitting(want: Dictionary) -> Dictionary:
 			"has": for g: String in v: d.kinds[Judge.GROUPS.get(g, [g])[0]] = 0.2
 			"none": d.kinds = {broth = 0.8, carrot = 0.2}
 			"most": d.kinds = {broth = 0.8, carrot = 0.2}
-			"least": d.kinds = {broth = 0.4, carrot = 0.1, onion = 0.1, meat = 0.1, mushroom = 0.1, bread = 0.1}
+			"least": d.kinds = {broth = 0.4, carrot = 0.1, onion = 0.1, beef = 0.1, mushroom = 0.1, bread = 0.1}
 			"colour": d.colour = {orange = Color(0.9, 0.5, 0.1), red = Color(0.7, 0.1, 0.15), white = Color(0.95, 0.9, 0.8), dark = Color(0.2, 0.1, 0.05), green = Color(0.3, 0.5, 0.15)}[v[0]]
 			"soft", "same": pass
 			"cool": d.cool = true
@@ -130,7 +150,7 @@ func _fitting(want: Dictionary) -> Dictionary:
 func _together() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 7
-	var can := {makes = ["soup"], foods = ["carrot", "onion", "mushroom", "meat", "beet", "cream", "bread", "salt"], day = 12, recent = [], book = [["x", "Red Sunset"]]}
+	var can := {makes = ["soup"], foods = ["carrot", "onion", "mushroom", "beef", "beetroot", "cream", "bread", "salt"], day = 12, recent = [], book = [["x", "Red Sunset"]]}
 	var seen := {}
 	var many := 0
 	for i in 600:

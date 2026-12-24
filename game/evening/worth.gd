@@ -24,7 +24,6 @@ const RAW := 0.25                         # more than this share still hard
 const BURNT := 0.10                       # or black
 const MUSH := 0.60                        # or fallen to pieces
 const MUDDY := 0.6                        # tastes that fight each other
-const LOUD := 2.4                         # one taste that shouts everything else down
 const COLD := 38.0                        # degrees
 const HOT := 82.0
 const FEW := 60.0                         # grams: that was a spoonful, not a meal

@@ -1,8 +1,7 @@
 class_name Meal
 ## What makes a dish the same dish: how it was made and which foods are in it. More salt isn't a new one, another food is.
 
-const SAME := {loaf_1 = "bread", loaf_2 = "bread", beetroot = "beet", beef = "meat"}
-const NOT_FOOD := ["water", "broth", "salt", "oil", "fat"]
+const NOT_FOOD := ["water", "broth", "salt", "oil", "burnt", "food"]
 const ENOUGH := 0.03                                         # less of it nobody would name
 
 
@@ -10,7 +9,8 @@ static func foods(d: Dictionary) -> PackedStringArray:
 	var out := {}
 	for k: String in d.get("kinds", {}):
 		if k not in NOT_FOOD and d.kinds[k] >= ENOUGH:
-			out[SAME.get(k, k)] = float(out.get(SAME.get(k, k), 0.0)) + d.kinds[k]
+			var name_: String = Larder.SAME.get(k, k)
+			out[name_] = float(out.get(name_, 0.0)) + d.kinds[k]
 	var names := out.keys()
 	names.sort_custom(func(a: String, b: String) -> bool: return out[a] > out[b] if out[a] != out[b] else a < b)
 	return PackedStringArray(names)

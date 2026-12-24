@@ -5,8 +5,6 @@ class_name Judge
 ## A dish is what Dish.of() in cooking/dish.gd says about it. What is missing there counts as fine.
 ## A wish is a line of wishes.gd. `who` is the traveler's kind: what it likes counts too, nobody tells the cooks.
 
-const FACES := {pleased = "delighted", hard = "unsure", burnt = "disgusted", asleep = "waiting"}      # until the hood knows them
-
 ## what they like, besides what they ask for. `loves`: a dish like that is always what they wanted. `minds`: for them this isn't delicious
 const TASTES := {
 	wanderer = {loves = {grams = Worth.BRIM, biggest = Worth.BIG_PIECE}, minds = {what = ["soup"], grams = Worth.SMALL_BOWL}, say = "My spoon is still hungry."},
@@ -41,28 +39,36 @@ const BAD := {
 	hard = ["It fought back.", "Hard as my road."], black = ["It tastes of the fire.", "Burnt at the edges."], mush = ["What was it, before?", "It gave up."],
 	water = ["This is rain.", "Water. Warm water."], bland = ["It needs salt.", "It tastes of nearly nothing."], salty = ["Too much salt.", "Now I need the whole stream."],
 	cold = ["It went cold.", "Cold. Like the road."], warm = ["That should be cold."], muddy = ["Too many friends in one bowl.", "I taste everything and nothing."],
-	loud = ["I only taste the %s."], little = ["That was one spoon.", "Is that all?"],
+	sour = ["Sour. My face went inside out."], spicy = ["It bites back.", "Fire. In my hood."], bitter = ["Bitter as this road."], sweet = ["That is only sugar."],
+	fatty = ["It swims in fat."], smoky = ["I ate the chimney."], little = ["That was one spoon.", "Is that all?"],
 	minds = ["Not for me."],
 }
 const YES := ["Yes. That.", "Oh.", "I could sit here until winter.", "That is what I meant.", "Who taught you this?", "I will tell the road about you.", "Don't change anything.", "My hood is warm now."]
 const LOVED := ["I didn't ask for that. I should have.", "Not what I said. Better.", "How did you know?"]
 const HOT := ["Hot! Hot. Good.", "It bit me. I like it."]
-const TASTE_WORDS := {sweet = "sugar", sour = "sour", bitter = "bitter", savoury = "meat", spicy = "fire", smoky = "smoke", fragrant = "flowers", fatty = "fat"}
+const LOUD := ["sour", "spicy", "bitter", "sweet", "fatty", "smoky"]
+## the face for what is wrong, see travelers/face.gd
+const LOOKS := {raw = "disgusted", burnt = "burnt", salt = "salty", hard = "hard", black = "burnt", salty = "salty", bland = "bland", water = "bland", muddy = "muddled", sour = "sour", spicy = "spicy", bitter = "bitter"}
 
-## foods that count as the same for a wish
+## foods that count as the same for a wish, by their names in cooking/larder.gd
 const GROUPS := {
-	meat = ["meat", "beef", "lamb", "chicken", "marrow", "mince", "kebab", "tikka"],
-	root = ["carrot", "onion", "beet", "beetroot", "potato", "garlic", "radish", "turnip"],
-	green = ["spinach", "parsley", "mint", "leek", "dill", "vine_leaf", "nettle"],
-	grain = ["rice", "lentil", "barley", "bulgur", "bread", "dough", "noodles", "loaf_1", "loaf_2", "flour"],
-	bread = ["bread", "loaf_1", "loaf_2", "flatbread", "samoon"],
-	fish = ["carp", "fish", "shrimp"],
-	nut = ["walnut", "almond", "pine_nut"],
-	red = ["beet", "beetroot", "tomato", "chili", "pomegranate", "red_lentil"],
-	beet = ["beet", "beetroot"],
-	egg = ["egg"],
-	mushroom = ["mushroom", "chanterelle", "morel", "truffle"],
-	lentil = ["lentil", "red_lentil", "brown_lentil"],
+	meat = ["beef", "lamb", "lamb_ribs", "chicken", "tail_fat"],
+	root = ["carrot", "onion", "beetroot", "potato", "garlic"],
+	green = ["spinach", "parsley", "mint", "dill", "sorrel", "wild_garlic", "peas", "vine_leaf"],
+	grain = ["rice", "lentils", "bulgur", "bread", "flatbread", "dough", "noodles", "flour"],
+	bread = ["bread", "flatbread"],
+	fish = ["carp", "shrimp"],
+	nut = ["walnut", "sesame"],
+	red = ["beetroot", "tomato", "tomato_paste", "chili", "pomegranate"],
+	egg = ["egg", "egg_white", "egg_yolk"],
+	mushroom = ["mushroom", "chanterelle", "penny_bun", "oyster_mushroom", "truffle"],
+	sour = ["lemon", "tamarind", "sumac", "sorrel", "pomegranate", "pomegranate_molasses", "dried_lime", "yogurt"],
+	hot = ["chili", "black_pepper"],
+	sweet = ["honey", "sugar", "pumpkin"],
+	scent = ["parsley", "mint", "dill", "thyme", "cardamom", "cumin", "truffle", "wild_garlic", "saffron", "cinnamon"],
+	thickens = ["bread", "flour", "lentils", "potato", "pumpkin", "rice"],
+	sunny = ["carrot", "pumpkin", "turmeric"],
+	dark = ["walnut", "tamarind", "dried_lime"],
 }
 
 
@@ -74,13 +80,13 @@ static func judge(dish: Dictionary, wish: Dictionary, who := "", again := "") ->
 	if dish.get("bad", ""):
 		out.why = dish.bad
 		out.eats = "spits"
-		out.face = {raw = "disgusted", burnt = "burnt", salt = "salty"}.get(dish.bad, "disgusted")
+		out.face = LOOKS.get(dish.bad, "disgusted")
 		out.line = _pick(BAD.get(dish.bad, BAD.raw), dish)
 		return out
 	var miss := misses(dish, wish.get("want", {}), again)
 	var likes: Dictionary = TASTES.get(who, {})
 	var loved: bool = miss != "" and likes.has("loves") and misses(dish, likes.loves) == ""
-	var wrong := fault(dish)
+	var wrong := fault(dish, wish.get("want", {}))
 	var minded: bool = wrong == "" and likes.has("minds") and misses(dish, likes.minds) == ""
 	if minded:
 		wrong = "minds"
@@ -101,18 +107,17 @@ static func judge(dish: Dictionary, wish: Dictionary, who := "", again := "") ->
 		out.face = "pleased"
 	if wrong:                                                # what is wrong with it says more than what they wanted
 		out.why = wrong
-		out.face = {hard = "hard", black = "burnt", salty = "salty"}.get(wrong, "unsure")
+		out.face = LOOKS.get(wrong, "unsure")
 		out.line = likes.say if minded and likes.has("say") else _pick(BAD[wrong], dish)
-		if wrong == "loud":
-			out.line = out.line % TASTE_WORDS.get(loudest(dish), "one thing")
 	elif not out.asked:
 		out.why = miss
 		out.line = wish.no if wish.has("no") else _said(miss, dish, wish.get("want", {}))
 	return out
 
 
-## what is wrong with it, whoever eats it: the one thing to change next time. Empty: it is delicious
-static func fault(d: Dictionary) -> String:
+## What is wrong with it, whoever eats it: the one thing to change next time. Empty: it is delicious.
+## A taste that `want` asks for can't be too strong
+static func fault(d: Dictionary, want := {}) -> String:
 	var t: Dictionary = d.get("taste", {})
 	if d.has("kinds") and Meal.foods(d).is_empty():
 		return "water"
@@ -131,23 +136,19 @@ static func fault(d: Dictionary) -> String:
 		return "cold"
 	if d.get("muddy", 0.0) > Worth.MUDDY:
 		return "muddy"
-	if t.has("salt") and t.salt < Worth.SALT.bland and d.get("what", "") not in ["tea", "bread"] and t.get("sweet", 0.0) < 1.0:
+	if t.has("salt") and _salt_counts(d) and t.salt < Worth.SALT.bland and d.get("what", "") not in ["tea", "bread"] and t.get("sweet", 0.0) < 1.0:
 		return "bland"
 	if d.get("over", 0.0) > Worth.MUSH:
 		return "mush"
-	if loudest(d):
-		return "loud"
+	var word: String = d.get("word", "good")                 # one taste shouts everything else down
+	if word in LOUD and not (d.get("what", "") == "tea" and word in ["sweet", "bitter"]) and _find(want, word) == ["that"]:
+		return word
 	return ""
 
 
-static func loudest(d: Dictionary) -> String:
-	var t: Dictionary = d.get("taste", {})
-	for k: String in TASTE_WORDS:
-		if k in ["sweet", "bitter"] and d.get("what", "") == "tea":
-			continue
-		if t.get(k, 0.0) > Worth.LOUD:
-			return k
-	return ""
+## as long as salt can't dissolve in a pot yet, nobody misses it there
+static func _salt_counts(d: Dictionary) -> bool:
+	return d.get("how", "") != "pot" or Brew.KINDS.has("~salt")
 
 
 ## the first thing of `want` that isn't so. Empty: all of it is
@@ -199,7 +200,7 @@ static func misses(d: Dictionary, want: Dictionary, again := "") -> String:
 					return k
 			_:
 				var v: Variant = d.get(k, t.get(k))
-				if v == null and k in TASTE_WORDS and d.has("taste"):
+				if v == null and k in Flavour.ALL and d.has("taste"):
 					v = 0.0
 				if v != null and (v < w[0] or v > w[1]):
 					return k if v < w[0] else k + "_much"
@@ -209,7 +210,7 @@ static func misses(d: Dictionary, want: Dictionary, again := "") -> String:
 static func share(d: Dictionary, group: String) -> float:
 	var s := 0.0
 	for k: String in d.get("kinds", {}):
-		if k == group or k in GROUPS.get(group, []):
+		if k == group or k in GROUPS.get(group, []) or Larder.SAME.get(k, k) in GROUPS.get(group, [group]):
 			s += d.kinds[k]
 	return s
 
@@ -259,8 +260,3 @@ static func _find(want: Dictionary, k: String) -> Variant:
 ## the same dish says the same line: nothing about it is thrown like a die
 static func _pick(lines: Array, d: Dictionary) -> String:
 	return lines[absi(hash([d.get("kinds", {}).keys(), roundi(d.get("grams", 0.0) * 0.1)])) % lines.size()]
-
-
-## the face that the hood can already draw
-static func drawn(face: String, faces: Array) -> String:
-	return face if face in faces else FACES.get(face, "unsure")
