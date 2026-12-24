@@ -32,6 +32,7 @@ var _last := 0.0
 var _speed := 0.0
 var _sure := false               # pulled down so far that this chop goes through, even if the hand is already on its way up
 var _wait := 0.0
+var _made := 0                   # how many cuts there were when this one began
 var _lift := false               # after a cut: up it goes, all the way
 var _along := 0.0                # sideways movement that came while the blade was still in the food
 
@@ -212,6 +213,8 @@ func _step(dt: float, side: float, down := 0.0) -> void:
 	_last = _now()
 	if not is_instance_valid(_food):
 		return
+	if not (_state == DOWN and _lift):
+		_cuts().mean_it()
 	var bite: Object = _cuts().bite()
 	match _state:
 		ABOVE:
@@ -232,6 +235,8 @@ func _step(dt: float, side: float, down := 0.0) -> void:
 			if (_sure or _want < _top) and _high < _top + 0.004:
 				_state = IN if _top > _floor + 0.002 else DOWN
 				_bite_top = _top
+				_made = _cuts().made
+				_cuts().new_stroke()
 				_speed = DROP * 0.6 if _sure else 0.0
 				_wait = 0.0
 				_lift = false
@@ -240,6 +245,8 @@ func _step(dt: float, side: float, down := 0.0) -> void:
 			var food: Food = bite.food if bite else _food
 			if _want < _bite_top - (_bite_top - _floor) * 0.7 - float(food.traits.hard):
 				_sure = true
+			if food.traits.saw and absf(side) > absf(down) + 0.0002:       # sawing: the blade works its way down by itself
+				_want = minf(_want, _high - 0.012)
 			_sink(dt, side + down * 0.8 if food.traits.saw else side, food)      # up and down is a sawing arm too
 			if _want > _high and not _sure:
 				_high = lerpf(_high, _want, 1.0 - exp(-22.0 * dt))
@@ -253,7 +260,7 @@ func _step(dt: float, side: float, down := 0.0) -> void:
 				_knock()
 		DOWN:
 			_wait += dt
-			if bite and _wait < 0.25:                           # the hand is still on its way down
+			if _still_falling():
 				_high = _floor + 0.0004
 				return
 			_along += side * SIDE
@@ -266,6 +273,15 @@ func _step(dt: float, side: float, down := 0.0) -> void:
 			if _high > lerpf(_floor, _bite_top, 0.75) + 0.003:
 				_state = ABOVE
 				_sure = false
+
+
+## the hand is a little behind where it should be: the blade has to be down on the board before it may come up
+func _still_falling() -> bool:
+	if _wait > 0.25:
+		return false
+	var e: Array = _cuts().edge_of(f.hand().held)
+	var p := f.hand().held.global_transform * (e[0] as Vector3).lerp(e[1], 0.62)
+	return _cuts().bite() != null or (_cuts().made == _made and p.y > _floor + 0.006)
 
 
 ## The blade in the food. You push, the food pushes back, and each food does that in its own way
@@ -319,7 +335,7 @@ func _chop(dt: float) -> Transform3D:
 		return _pose()
 	var bite: Object = _cuts().bite()
 	var food: Food = bite.food if bite else _food
-	if _state == DOWN and _high <= _floor + 0.001:              # through: up again, ready for the next one
+	if _state == DOWN and _high <= _floor + 0.001 and not _still_falling():              # through: up again, ready for the next one
 		_auto = maxf(_auto, 1.0)
 	if _auto < 1.0:
 		var side := 0.0

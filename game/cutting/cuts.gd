@@ -33,6 +33,7 @@ class Slit:
 
 var kitchen: Kitchen
 var last := 0                             # when a cut of mine went through, milliseconds
+var made := 0                             # and how many
 var slits := {}                           # number of the food -> Slit, only for my own knives
 var _edges := {}                          # the edge of every kind of knife
 var _was := {}                            # where a knife was a frame ago
@@ -91,26 +92,45 @@ func _touch(knife: Item) -> void:
 		_deeper(slits[id], heel, tip)
 	# is the edge going into something new? Only downwards, edge first
 	var go := now * (e[0] as Vector3).lerp(e[1], 0.5) - was * (e[0] as Vector3).lerp(e[1], 0.5)
-	if go.y > -0.00005:
-		if go.y > 0.0005:
-			_skid.clear()
+	if go.y > 0.0005 and kitchen.flat == null:
+		_skid.clear()
+	if go.y > -0.00005 or (kitchen.flat and Engine.get_process_frames() - _meant > 1):
 		return
-	var space := knife.get_world_3d().direct_space_state
 	var steps := clampi(ceili(go.length() / 0.006), 1, 12)
 	for s in range(1, steps + 1):
 		var t := was.interpolate_with(now, float(s) / steps)
-		var a: Vector3 = t * (e[0] as Vector3)
-		var b: Vector3 = t * (e[1] as Vector3)
-		var but: Array[RID] = []
-		for round in 8:
-			var q := PhysicsRayQueryParameters3D.create(a, b, Item.LAYER, but)
-			q.hit_from_inside = true
-			var hit := space.intersect_ray(q)
-			if hit.is_empty():
-				break
-			but.append(hit.rid)
-			if hit.collider is Food and not slits.has(hit.collider.id) and not _skid.has(hit.collider.id):
-				_bite(hit.collider, now, heel, tip)
+		for food in _under(t * (e[0] as Vector3), t * (e[1] as Vector3)):
+			if not slits.has(food.id) and not _skid.has(food.id):
+				_bite(food, now, heel, tip)
+
+
+## With mouse or finger the knife also moves by itself, to where you aim. That never cuts: only what you press does
+func mean_it() -> void:
+	_meant = Engine.get_process_frames()
+
+
+## a new stroke: what the last one went through can be cut again
+func new_stroke() -> void:
+	_skid.clear()
+
+
+var _meant := -9
+
+
+## the foods the edge touches
+func _under(heel: Vector3, tip: Vector3) -> Array[Food]:
+	var out: Array[Food] = []
+	var but: Array[RID] = []
+	for round in 8:
+		var q := PhysicsRayQueryParameters3D.create(heel, tip, Item.LAYER, but)
+		q.hit_from_inside = true
+		var hit := kitchen.get_world_3d().direct_space_state.intersect_ray(q)
+		if hit.is_empty():
+			break
+		but.append(hit.rid)
+		if hit.collider is Food:
+			out.append(hit.collider)
+	return out
 
 
 ## the edge goes into a food: work out both halves now, show them as one piece that opens behind the blade
@@ -268,9 +288,12 @@ func _finish(s: Slit) -> void:
 	var piece := _split(food, s.dir, s.d, id, over, kitchen.me(), s.parts, s.skins[0].mesh, s.skins[1].mesh)
 	if kitchen.linked() and kitchen.multiplayer.get_peers():
 		_hear_cut.rpc(food.id, food.cuts, s.dir, s.d, id, over)
+	_skid[food.id] = true                                   # halves that roll against the blade are not cut a second time
+	_skid[piece.id] = true
 	_fall(food, piece, s.dir if not over else -s.dir)
 	_knock(food, s.place)
 	last = Time.get_ticks_msec()
+	made += 1
 	_spray(food, s.place)
 	through.emit(food, piece)
 
