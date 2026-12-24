@@ -187,6 +187,8 @@ func _do(c: String) -> void:
 			_mark = w[1]
 		"see":
 			print("SEE state ", f.state, " job ", f.job, " over ", f.over.kind if f.over else "", " held ", f.hand().held.kind if f.hand().held else "", " cargo ", f.hand().held.cargo.size() if f.hand().held else 0, " done ", f.done, " place ", f._place.origin.snappedf(0.001), f._place_ok)
+		"ladle":                                            # out of the big pot and onto the table
+			OnTable.ladle(main.kitchen)
 		"swing":                                            # how far the big pot hangs out of the middle in metres, and what is in it
 			for it in main.kitchen.items:
 				if it is Hung:

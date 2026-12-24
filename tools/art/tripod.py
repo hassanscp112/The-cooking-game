@@ -23,7 +23,7 @@ TILE = 2.                                            # a 256 px tile is two metr
 PIVOT = 1.93                                         # where the chain swings
 CROSS = 2.0                                          # where the poles cross
 FOOT = 1.05                                          # how far out they stand
-TURN = (52., 160., 272.)                             # which way each pole leans out, degrees from the cook towards their left: none is in the way
+TURN = (50., 148., 270.)                             # which way each pole leans out, degrees from the cook towards their left: none is in the way
 BASE = .60                                           # height of the pot's underside when it hangs still
 V = lambda *a: np.array(a, float)
 

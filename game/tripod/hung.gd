@@ -7,6 +7,7 @@ extends Item
 const LONG := 1.33               # from the top of the chain to the pot's underside
 const FAR := 0.11                # how far it may swing, radians; soup runs over at about twice that
 const TELL := 0.08
+const SHOTS := {chain = 4, rope = 3, bail = 2}      # cuts in tripod/sound, see SOURCES.md there
 
 var top := Vector3.ZERO          # where the chain hangs from
 var chain: Node3D
@@ -22,6 +23,9 @@ var _lies := {}                  # what lies or swims in it
 var _tell := 0.0
 var _creak := 0.0
 var _side := 0.0
+var _ropes := 0.0
+var _voices: Array[AudioStreamPlayer3D] = []
+var _last := {}
 
 
 func _dress() -> void:
@@ -164,6 +168,8 @@ func _ladles(dt: float) -> Vector2:
 ## a thing falls in or knocks against it
 func nudge(p: Vector2) -> void:
 	speed += p / LONG
+	if p.length() > 0.02:
+		_say("bail", global_position + Vector3.UP * 0.6, clampf(p.length() * 5.0, 0.2, 0.7))
 
 
 ## the hand on its rim. `to`: how far it holds the pot out, metres; INF lets go
@@ -171,6 +177,8 @@ func held_out(to: Vector2) -> void:
 	var was := pull
 	pull = (to / LONG).limit_length(FAR) if to != Vector2.INF else Vector2.INF
 	_own = true
+	if was == Vector2.INF and to != Vector2.INF:
+		_say("bail", global_position + Vector3.UP * 0.6, 0.4)
 	if to == Vector2.INF:
 		_own = false
 		if was != Vector2.INF and kitchen.linked() and multiplayer.get_peers():
@@ -198,11 +206,40 @@ func calm() -> void:
 	_own = false
 
 
-## the chain creaks where it turns round, louder the further it went
+## Where it turns round the links shift, and when it went far the rope up there creaks as well
 func _sound(dt: float) -> void:
 	_creak = maxf(0.0, _creak - dt)
 	var s := lean.dot(speed)
-	if _side > 0.0 and s <= 0.0 and lean.length() > 0.018 and _creak <= 0.0:
-		_creak = 0.5
-		Sfx.play("chain", top + Vector3.DOWN * 0.5, clampf(lean.length() / FAR, 0.15, 1.0) * 0.7)
+	var far := lean.length() / FAR
+	if _side > 0.0 and s <= 0.0 and far > 0.12 and _creak <= 0.0:
+		_creak = 0.45
+		_say("chain", top + Vector3.DOWN * 0.6, clampf(far, 0.2, 1.0) * 0.55)
+		_ropes += far
+		if _ropes > 0.7:
+			_ropes = 0.0
+			_say("rope", top, clampf(far, 0.3, 1.0) * 0.6)
 	_side = s
+
+
+func _say(what: String, at: Vector3, loud: float) -> void:
+	if not Sfx.on or loud < 0.02:
+		return
+	var n := randi() % int(SHOTS[what])
+	if n == int(_last.get(what, -1)):
+		n = (n + 1) % int(SHOTS[what])
+	_last[what] = n
+	if _voices.size() < 3:
+		var p := AudioStreamPlayer3D.new()
+		p.unit_size = 1.6
+		p.max_distance = 14.0
+		p.top_level = true
+		add_child(p)
+		_voices.append(p)
+	else:
+		_voices.append(_voices.pop_front())
+	var v := _voices[-1]
+	v.stream = load("res://tripod/sound/%s_%d.ogg" % [what, n])
+	v.global_position = at
+	v.volume_db = linear_to_db(loud) + Sfx.LIFT
+	v.pitch_scale = randf_range(0.92, 1.04)
+	v.play()

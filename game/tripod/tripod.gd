@@ -7,8 +7,8 @@ const MODEL := "res://tripod/tripod.glb"
 const PIVOT := 1.93              # the same numbers as in tools/art/tripod.py
 const CROSS := 2.0
 const FOOT := 1.05
-const TURN := [52.0, 160.0, 272.0]
-const PASS := 0.056
+const TURN := [50.0, 148.0, 270.0]
+const PASS := 0.060
 
 var kitchen: Kitchen
 var pot := Hung.new()
@@ -32,7 +32,7 @@ func _ready() -> void:
 	for n in kitchen.get_parent().get_children():
 		if n is Clearing:
 			night = n.night
-	for part in [["Poles", ["wood", "burned", "bark"], Color(1.12, 0.86, 0.66)], ["Pole_Ends", ["log_end", "burned", "moss"], Color.WHITE], ["Heaps", ["earth", "leaves", "moss"], Color.WHITE]]:
+	for part in [["Poles", ["wood", "burned", "bark"], Color(0.80, 0.60, 0.44)], ["Pole_Ends", ["log_end", "burned", "moss"], Color.WHITE], ["Heaps", ["earth", "leaves", "moss"], Color.WHITE]]:
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://look/scan.gdshader")
 		for i in 3:
