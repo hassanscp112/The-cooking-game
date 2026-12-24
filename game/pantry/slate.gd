@@ -1,0 +1,193 @@
+class_name Slate
+extends Node3D
+## A slate at the end of the counter, with a line of chalk for every different meal the travelers got: what was in it, and a stroke
+## for every bowl. At the top: a bowl, and how many different meals that makes. Every player has the same one.
+
+const AT := Vector3(-1.30, Kitchen.TOP, 0.42)
+const FACES := -0.66                         # turned towards the cook, radians
+const SIZE := Vector2(0.38, 0.46)
+const DOTS := Vector2i(76, 92)
+const LINES := 7                             # so many fit; then the oldest ones make room
+const CHALK := Color(0.86, 0.84, 0.76)
+
+## seven dots high, drawn by hand. Nothing here may look like a cross
+const PICTURES := {
+	water = ["...#...", "..#.#..", "..#.#..", ".#...#.", ".#...#.", ".#...#.", "..###.."],
+	carrot = [".#.#.#.", "..###..", ".#####.", ".#####.", "..###..", "..###..", "...#..."],
+	onion = ["...#...", "..##...", ".#####.", "#.#.#.#", "#.#.#.#", "#.#.#.#", ".#####."],
+	mushroom = [".#####.", "#######", "#######", "..#.#..", "..#.#..", "..#.#..", "..###.."],
+	meat = [".......", ".#####.", "#######", "#..####", "#..####", "#######", ".#####."],
+	cream = ["..##...", "..###.#", ".#..##.", ".#..#.#", ".#..#..", ".####..", ".####.."],
+	beet = ["#..#..#", ".#.#.#.", "..###..", ".#####.", ".#####.", "..###..", "...#..."],
+	walnut = ["..###..", ".#.#.#.", "#..#..#", "#..#..#", "#..#..#", ".#.#.#.", "..###.."],
+	bread = [".......", "..###..", ".#.#.#.", "#.#.#.#", "#######", "#######", "......."],
+	bowl = [".......", ".......", "#######", "#######", ".#####.", ".#####.", "..###.."],
+}
+const COLORS := {
+	water = Color(0.55, 0.70, 0.76), carrot = Color(0.93, 0.55, 0.24), onion = Color(0.88, 0.74, 0.42), mushroom = Color(0.74, 0.58, 0.42),
+	meat = Color(0.80, 0.34, 0.28), cream = Color(0.93, 0.90, 0.80), beet = Color(0.76, 0.28, 0.46), walnut = Color(0.60, 0.44, 0.30), bread = Color(0.84, 0.66, 0.42), bowl = CHALK,
+}
+const DIGITS := ["###,#.#,#.#,#.#,###", ".#.,##.,.#.,.#.,###", "##.,..#,.#.,#..,###", "##.,..#,.#.,..#,##.", "#.#,#.#,###,..#,..#", "###,#..,##.,..#,##.", ".##,#..,###,#.#,###", "###,..#,.#.,.#.,.#.", "###,#.#,###,#.#,###", "###,#.#,###,..#,##."]
+const ORDER := ["meat", "carrot", "onion", "mushroom", "walnut", "bread", "beet", "cream", "water"]
+const SAME := {loaf_1 = "bread", loaf_2 = "bread"}
+
+var kitchen: Kitchen
+var meals := []                              # [what is in it, bowls served], the oldest first
+var _img := Image.create(DOTS.x, DOTS.y, false, Image.FORMAT_RGB8)
+var _tex: ImageTexture
+
+
+func _ready() -> void:
+	transform = Transform3D(Basis(Vector3.UP, FACES) * Basis(Vector3.RIGHT, 0.16), AT)
+	_draw()
+	_tex = ImageTexture.create_from_image(_img)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://look/world.gdshader")
+	m.set_shader_parameter("paint", _tex)
+	var face := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = SIZE
+	face.mesh = q
+	face.material_override = m
+	face.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0, SIZE.y * 0.5 + 0.028, -0.0085))
+	add_child(face)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := RandomNumberGenerator.new()
+	r.seed = 3
+	var w := SIZE.x * 0.5
+	var h := SIZE.y
+	Pantry._board(st, r, Vector3(0, 0.014, 0), Vector3(w + 0.026, 0.015, 0.013), 0)
+	Pantry._board(st, r, Vector3(0, h + 0.042, 0), Vector3(w + 0.026, 0.015, 0.013), 0)
+	for s: float in [-1.0, 1.0]:
+		Pantry._board(st, r, Vector3(s * (w + 0.012), h * 0.5 + 0.028, 0), Vector3(0.014, h * 0.5, 0.012), 1)
+	Pantry._board(st, r, Vector3(0, h * 0.5 + 0.028, 0.003), Vector3(w, h * 0.5, 0.004), 1)
+	var frame := MeshInstance3D.new()
+	frame.mesh = st.commit()
+	frame.material_override = Paint.mat("res://assets/scans/wood.png", 0.0, Color(1.25, 1.02, 0.80))
+	add_child(frame)
+	var leg := MeshInstance3D.new()                          # a strut behind it, so that it stands
+	var sl := SurfaceTool.new()
+	sl.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Pantry._board(sl, r, Vector3.ZERO, Vector3(0.014, 0.185, 0.007), 1)
+	leg.mesh = sl.commit()
+	leg.material_override = frame.material_override
+	leg.transform = Transform3D(Basis(Vector3.RIGHT, -0.52), Vector3(0, 0.185, 0.105))
+	add_child(leg)
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var c := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = Vector3(SIZE.x + 0.05, SIZE.y + 0.056, 0.03)
+	c.shape = b
+	c.position.y = b.size.y * 0.5
+	body.add_child(c)
+	add_child(body)
+	var guests := kitchen.get_node_or_null("Guests")
+	if guests:
+		guests.served.connect(_on_served)
+
+
+## only the host knows it first
+func _on_served(dish: Dictionary) -> void:
+	var what := _what(dish)
+	if kitchen.linked() and not multiplayer.get_peers().is_empty():
+		_say_meal.rpc(what)
+	_add(what)
+
+
+## what one would call it: every kind of food in it, and what makes up a good part of the liquid
+static func _what(dish: Dictionary) -> PackedStringArray:
+	var kinds := {}
+	for k: String in dish.get("pieces", {}):
+		if int(dish.pieces[k]) > 0:
+			kinds[SAME.get(k, k)] = true
+	for k: String in dish.get("parts", {}):
+		var name_: String = SAME.get(k, k)
+		if float(dish.parts[k]) > (0.03 if name_ in ["cream", "beet"] else 0.12) and name_ != "water":
+			kinds[name_] = true
+	var out := PackedStringArray()
+	for k: String in ORDER:
+		if kinds.has(k):
+			out.append(k)
+	return out if out else PackedStringArray(["water"])
+
+
+@rpc("authority", "reliable", "call_remote", 4)
+func _say_meal(what: PackedStringArray) -> void:
+	_add(what)
+
+
+func _add(what: PackedStringArray) -> void:
+	for m: Array in meals:
+		if m[0] == what:
+			m[1] += 1
+			_show()
+			return
+	meals.append([what, 1])
+	_show()
+
+
+func _show() -> void:
+	Sfx.play("put", global_position + Vector3.UP * 0.3, 0.5, 1.3)
+	_draw()
+	_tex.update(_img)
+
+
+func pack() -> Array:
+	return meals.duplicate(true)
+
+
+func unpack(w: Array) -> void:
+	meals = w.duplicate(true)
+	_draw()
+	_tex.update(_img)
+
+
+# ------------------------------------------------------------ chalk
+
+func _draw() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 11
+	for y in DOTS.y:                                         # wiped with a wet cloth, never quite clean
+		for x in DOTS.x:
+			var v := 0.105 + 0.022 * sin(x * 0.21 + y * 0.09 + 2.0 * sin(y * 0.05)) + r.randf_range(-0.012, 0.012)
+			_img.set_pixel(x, y, Color(v * 0.94, v * 1.02, v * 1.04))
+	_put("bowl", 6, 4, CHALK)
+	var n := str(meals.size())
+	for i in n.length():
+		_rows(DIGITS[int(n[i])].split(","), 17 + i * 8, 2, CHALK, 2)
+	for x in range(5, DOTS.x - 5):
+		if r.randf() < 0.9:
+			_dot(x, 15 + int(1.0 * sin(x * 0.12)), CHALK * 0.62)
+	var from := maxi(0, meals.size() - LINES)
+	for i in range(from, meals.size()):
+		var y := 19 + (i - from) * 10
+		var what: PackedStringArray = meals[i][0]
+		var step := 8 if what.size() < 6 else 6
+		for j in what.size():
+			_put(what[j], 4 + j * step, y, COLORS.get(what[j], CHALK))
+		var x := 4 + what.size() * step + 4
+		for j in mini(int(meals[i][1]), 30):                 # five strokes, a gap, five strokes
+			var at := x + j * 2 + (j / 5) * 2
+			if at < DOTS.x - 3:
+				for q in 6:
+					_dot(at, y + q + j % 2, CHALK * (0.75 + 0.2 * float(q % 2)))
+
+
+func _put(kind: String, x: int, y: int, c: Color) -> void:
+	_rows(PackedStringArray(PICTURES.get(kind, PICTURES.bowl)), x, y, c, 1)
+
+
+func _rows(rows: PackedStringArray, x: int, y: int, c: Color, big: int) -> void:
+	for j in rows.size():
+		for i in rows[j].length():
+			if rows[j][i] == "#":
+				for q in big * big:
+					_dot(x + i * big + q % big, y + j * big + q / big, c * (0.82 + 0.18 * fposmod(sin(float(x + i * 7 + j * 13 + q)) * 43.7, 1.0)))
+
+
+func _dot(x: int, y: int, c: Color) -> void:
+	if x >= 0 and y >= 0 and x < DOTS.x and y < DOTS.y:
+		_img.set_pixel(x, y, Color(c.r, c.g, c.b))

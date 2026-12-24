@@ -7,6 +7,7 @@ extends Node3D
 ## it stays the same Item, but only the traveler moves it. A cook who grabs it back gets it.
 
 signal tasted(guest: int, face: String)
+signal served(dish: Dictionary)                          # a traveler has just got this bowl. Only on the host
 
 const NOBODY := 0
 const HAND_OVER := 0.62                                  # a bowl this near to a traveler's hands is meant for it
@@ -232,7 +233,9 @@ func _on_took(it: Item, n: int) -> void:
 	it.empty_out()
 	it.fill(full)
 	if _boss():
-		var face := Taste.face_for(food_in(it))
+		var dish := food_in(it)
+		var face := Taste.face_for(dish)
+		served.emit(dish)
 		_meals[n].face = face
 		_all(_taste, [n, face])
 
