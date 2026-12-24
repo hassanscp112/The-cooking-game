@@ -337,6 +337,11 @@ func _find() -> Dictionary:
 	var big: Item = hit.collider if hit and hit.collider is Item else null
 	if hand().held or big and not big.card.has("tray") and not big.is_vessel():
 		return hit
+	if big and big.is_vessel() and cook.kitchen.has_node("Liquids"):      # what swims in there drifts: beside it is near enough
+		var bits: Bits = cook.kitchen.get_node("Liquids").bits
+		var o := bits.at_hand(big, a, n, a.distance_to(hit.position), fat)
+		if o:
+			return {collider = o, position = o.global_position, normal = Vector3.UP}
 	# a small thing right beside the point counts too: a handle that leans over the rim is easier to mean than to hit
 	var s := PhysicsShapeQueryParameters3D.new()
 	var ball := SphereShape3D.new()

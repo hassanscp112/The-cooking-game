@@ -11,12 +11,13 @@ func _ready() -> void:
 	k = main.kitchen
 	main.start()
 	OnTable.ladle(k)
+	OnTable.soup(k)
 	l = k.get_node("Liquids")
 	await wait(0.2)
 	l.brews[thing("ladle").id].parts.clear()                # it comes full out of the big pot
 	l.brews[thing("ladle").id].bits.clear()
 	l.brews[thing("ladle").id]._sum = -1.0
-	var all := [_hollows, _colours, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _eating, _the_bucket, _dipping, _water_in_soup, _back_again]
+	var all := [_hollows, _colours, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _water_in_soup, _back_again]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -25,6 +26,7 @@ func _ready() -> void:
 		if held():
 			k.release(k.flat.hand())
 		k.tidy()
+		OnTable.soup(k)
 		await wait(0.6)
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
@@ -289,29 +291,60 @@ func _by_hand() -> void:
 	var pot := thing("pot")
 	await stand(0.1)
 	var onion := thing("onion")
-	for o: Item in [onion, thing("carrot", 1)]:
-		o.global_position = pot.global_position + Vector3(0.06 if o == onion else -0.06, 0.26, 0.02)
-		o.reset_physics_interpolation()
-		await wait(0.3)
+	onion.global_position = pot.global_position + Vector3(0.06, 0.26, 0.02)
+	onion.reset_physics_interpolation()
 	await wait(1.0)
 	check("a whole onion swims", onion.afloat and not onion.by_spoon and onion.collision_layer == Item.CARRIED, [onion.afloat, onion.by_spoon])
-	for i in 12:                                             # it drifts about, and behind the rim one can't see it
-		await look(onion, Vector3(0, 0.03, 0))
-		await wait(0.1)
-		if k.flat.over == onion:
+	for i in 12:                                             # behind the rim one can't see it
+		if l.bits.things[onion.id].place.z > pot.global_position.z - 0.02:
 			break
-		await wait(0.4)
+		await wait(0.3)
+	await look_at_place(func() -> Vector3: return l.bits.things[onion.id].place + (pot.global_position - l.bits.things[onion.id].place).slide(Vector3.UP).limit_length(0.05) + Vector3.UP * 0.03 if l.bits.things.has(onion.id) else onion.global_position)      # not quite: it drifts about
+	var b: Bits.Bit = l.bits.things.get(onion.id)
+	var seen := [k.flat.over, k.flat._hit.get("position"), b.place if b else null, b.under if b else null, l.tops[pot.id].high]
 	await click()
-	check("the hand gets it out", held() == onion and not onion.afloat and onion.inside == null and not l._swims.has(onion.id), [held(), l._swims])
+	check("the hand gets it out", held() == onion and not onion.afloat and onion.inside == null and not l._swims.has(onion.id), [held(), seen])
 	await put(0.0, -0.35)
 	await wait(0.5)
 	check("and it lies on the table", not onion.afloat and onion.global_position.y > 0.95 and not k._lies_in(pot, onion), onion.global_position)
+	await look(pot, Vector3(0.0, 0.09, -0.148))
+	check("whoever points at the pot means the pot", k.flat.over == pot, k.flat.over)
+	# in a bowl it goes with the bowl
+	var bowl := thing("bowl", 1)
+	l.brews[bowl.id] = Brew.new({"broth": 400.0}, 80.0)
+	onion.global_position = bowl.global_position + Vector3(0, 0.16, 0)
+	onion.reset_physics_interpolation()
+	await wait(1.2)
+	check("an onion in a bowl", onion.afloat and onion.inside == bowl, [onion.afloat, onion.inside])
+	await pick(bowl, Vector3(0, 0.05, 0))
 	# from the pot to the ladle and back in one breath: the friends only hear where it is in the end
 	l._went.clear()
 	for way: Array in [[pot.id, 6], [6, -1], [Liquids.HAND, pot.id], [pot.id, 6]]:
 		l._send(way[0], way[1], {"@999": 1}, 20.0)
 	check("only the whole way is told", l._went[999] == [pot.id, 6, 20.0] and not l._out.values().any(func(b: Array) -> bool: return b[0].has("@999")), l._went)
 	l._went.clear()
+
+
+## the pot on the cart starts with water, and what one throws in makes a golden broth of it
+func _fresh() -> void:
+	k.tidy()
+	await wait(0.3)
+	var pot := thing("pot")
+	var b: Brew = l.brews[pot.id]
+	check("the pot on the cart holds only water", b.parts.keys() == ["water"] and b.bits.is_empty() and l.taste(pot).parts.is_empty(), b.everything())
+	check("the big one is full of soup", l.brews[thing("cauldron").id].parts.has("broth"))
+	var was := b.amount()
+	var clear := b.cloud()
+	var carrot := thing("carrot")
+	carrot.global_position = pot.global_position + Vector3(0, 0.25, 0)
+	carrot.reset_physics_interpolation()
+	await wait(1.0)
+	for i in 100:
+		l._cook(1.0)
+	check("a carrot colours it", b.parts.get("carrot", 0.0) > 30.0 and b.parts.get("broth", 0.0) > 700.0, b.parts)
+	check("golden, not green or grey", b.colour().r > b.colour().g and b.colour().g > b.colour().b * 1.5, b.colour())
+	check("one still sees through it a little", b.cloud() > clear + 0.05 and b.cloud() < 0.5, b.cloud())
+	check("and there is only as much more as came out of the carrot", absf(b.amount() - was - b.parts.carrot) < 0.1, b.amount() - was)
 
 
 func _eating() -> void:
@@ -426,8 +459,8 @@ func _back_again() -> void:
 	l.brews[pot.id].add({beet = 900.0}, 20.0)
 	k.tidy()
 	await wait(0.2)
-	check("tidied up, the pot is as it was", l.brews[pot.id].parts.size() == 1 and l.brews[pot.id].pieces() == all_pieces() and absf(ml(pot) - 6700.0) < 1.0, l.brews[pot.id].parts)
+	check("tidied up, the pot is as it was", l.brews[pot.id].parts.keys() == ["water"] and l.brews[pot.id].pieces() == 0 and absf(ml(pot) - 6400.0) < 1.0, l.brews[pot.id].parts)
 	var p := l.pack()
 	l.brews[pot.id].take(3000.0)
 	l.unpack(p)
-	check("a friend who comes later gets the same pot", absf(ml(pot) - 6700.0) < 1.0, ml(pot))
+	check("a friend who comes later gets the same pot", absf(ml(pot) - 6400.0) < 1.0, ml(pot))

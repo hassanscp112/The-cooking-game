@@ -18,6 +18,7 @@ var wells: Array[Vector4] = []
 var goal := Color.BLACK
 var shown := Color.BLACK         # what most of the top looks like by now
 var thick := 0.1                 # thick soup comes to rest sooner
+var clear := 0.0                 # 1: water. What falls in there spreads much sooner than in soup
 var busy := 0.0                  # how much is going on, 0 to about 1
 var wild := 0.0                  # the same without the boiling: somebody stirs or pours
 var dots := 128                  # the picture's size: a pot needs more than a bowl
@@ -207,7 +208,7 @@ func frame(dt: float) -> void:
 
 ## mixing takes its time: nothing much by itself, a good stir does it in some seconds
 func _blend() -> float:
-	return 0.0008 + 0.0045 * minf(busy, 1.2)
+	return 0.0008 + 0.0045 * minf(busy, 1.2) + 0.012 * clear
 
 
 func _step() -> void:

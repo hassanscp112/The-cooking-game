@@ -10,17 +10,17 @@ extends RefCounted
 ## cloud   1 hides what is in it, 0 is clear
 
 const KINDS := {
-	water = {colour = Color(0.60, 0.68, 0.66), tint = 0.15, thick = 0.0, fat = 0.0, cloud = 0.1},
+	water = {colour = Color(0.60, 0.68, 0.66), tint = 0.03, thick = 0.0, fat = 0.0, cloud = 0.1},
 	broth = {colour = Color(0.91, 0.75, 0.24), tint = 1.0, thick = 0.22, fat = 1.0, cloud = 0.55},
 	beet = {colour = Color(0.62, 0.05, 0.20), tint = 5.0, thick = 0.25, fat = 0.1, cloud = 0.7},
 	cream = {colour = Color(0.97, 0.88, 0.70), tint = 4.0, thick = 0.40, fat = 0.0, cloud = 1.0},
 	# what food gives away while it cooks
-	carrot = {colour = Color(0.86, 0.36, 0.05), tint = 30.0, thick = 0.3, fat = 0.5, cloud = 0.8},
-	onion = {colour = Color(0.74, 0.50, 0.17), tint = 14.0, thick = 0.3, fat = 0.0, cloud = 0.6},
+	carrot = {colour = Color(0.88, 0.42, 0.06), tint = 12.0, thick = 0.3, fat = 0.5, cloud = 0.8},
+	onion = {colour = Color(0.74, 0.50, 0.17), tint = 9.0, thick = 0.3, fat = 0.0, cloud = 0.6},
 	bread = {colour = Color(0.72, 0.52, 0.28), tint = 12.0, thick = 6.0, fat = 0.0, cloud = 1.0},
 	walnut = {colour = Color(0.27, 0.15, 0.07), tint = 20.0, thick = 0.4, fat = 1.5, cloud = 0.8},
 	mushroom = {colour = Color(0.52, 0.36, 0.17), tint = 8.0, thick = 0.5, fat = 0.1, cloud = 0.9},
-	meat = {colour = Color(0.64, 0.38, 0.12), tint = 5.0, thick = 0.4, fat = 5.0, cloud = 0.7},
+	meat = {colour = Color(0.64, 0.38, 0.12), tint = 3.0, thick = 0.4, fat = 5.0, cloud = 0.7},
 	food = {colour = Color(0.55, 0.38, 0.18), tint = 14.0, thick = 0.4, fat = 0.2, cloud = 0.8},
 }
 
@@ -81,6 +81,7 @@ func _know() -> void:
 		return
 	_sum = 0.0
 	var w := 0.0
+	var veil := 0.0
 	var c := Vector3.ZERO
 	_thick = 0.0
 	_fat = 0.0
@@ -96,10 +97,12 @@ func _know() -> void:
 		c += Vector3(log(col.r + 0.02), log(col.g + 0.02), log(col.b + 0.02)) * t
 		_thick += ml * float(card.thick)
 		_fat += ml * float(card.fat)
-		_cloud += t * float(card.cloud)
+		var dims := t if k != "water" else ml * 0.5             # water has no colour of its own, but it lets one see further down
+		veil += dims
+		_cloud += dims * float(card.cloud)
 	if w > 0.0:
 		c /= w
-		_cloud /= w
+		_cloud /= veil
 		_colour = Color(exp(c.x) - 0.02, exp(c.y) - 0.02, exp(c.z) - 0.02)
 	if _sum > 0.0:
 		_thick /= _sum
@@ -135,6 +138,17 @@ func add(what: Dictionary, degrees: float, sign_ := 1.0) -> void:
 	if sign_ > 0.0 and had + more > 0.0:
 		heat = (heat * had + degrees * more) / (had + more)
 	_sum = -1.0
+
+
+## water that food cooks in becomes broth
+func enrich(ml: float) -> void:
+	var some := minf(ml, float(parts.get("water", 0.0)))
+	if some > 0.0:
+		parts.water = float(parts.water) - some
+		if parts.water < 0.01:
+			parts.erase("water")
+		parts.broth = float(parts.get("broth", 0.0)) + some
+		_sum = -1.0
 
 
 ## how strongly it colours what it falls into: water hardly, beetroot a lot

@@ -48,6 +48,13 @@ func _do(c: String) -> void:
 			var t: Surface = l.tops.get(thing(w[1]).id)
 			if t:
 				print("INFO flow ", t.flow != null, " fine ", t.flow.fine if t.flow else false, " ", ["plain", "cloud", "deep", "depth", "wide", "pot", "moving_colour"].map(func(n: String) -> String: return "%s=%s" % [n, t.mat.get_shader_parameter(n)]), " seen ", t.visible, " same ", t.material_override == t.mat)
+		"broth":                                            # the pot on the cart is full of finished soup, as the older scripts expect
+			OnTable.soup(main.kitchen)
+		"cook":                                             # cook SECONDS: so much later, at once
+			for i in int(w[1]):
+				l._cook(1.0)
+				if i % 10 == 9:
+					await get_tree().process_frame
 		"heat":
 			l.brews[thing(w[1]).id].heat = float(w[2])
 		"mix":

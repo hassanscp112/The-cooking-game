@@ -27,6 +27,7 @@ func _ready() -> void:
 	await get_tree().create_timer(0.5).timeout
 	main.practising = true
 	main.start()
+	OnTable.soup(main.kitchen)
 	liquids = main.kitchen.get_node("Liquids")
 	liquids.set_process(false)
 	var c := main.kitchen.my_cook()
