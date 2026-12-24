@@ -6,12 +6,13 @@ extends Node3D
 ## the picture alone (the swirl from the ladle they see, the stream from the tip they see), so little has to travel.
 ## The host looks after the heat and what the food gives away, and now and then says how much is really in everything.
 
-const START := {pot = [{"broth": 6700.0, "#carrot": 16, "#potato": 18, "#meat": 15, "#green": 13}, 97.0],
+const START := {pot = [{water = 6400.0}, 86.0],              # every meal on the cart starts fresh (Hassan). The coals have been warming it
 	cauldron = [{"broth": 17000.0, "#carrot": 40, "#potato": 44, "#meat": 38, "#green": 32}, 97.0], jug = [{cream = 3060.0}, 18.0], jug_2 = [{beet = 3060.0}, 18.0]}
 const LOOK := {pot = Vector3(0.23, 0.085, 0.035), cauldron = Vector3(0.055, 0.045, 0.04), bowl = Vector3(0.16, 0.10, 0.06), jug = Vector3(0.045, 0.095, 0.060), ladle = Vector3(0.10, 0.06, 0.03), bucket = Vector3(0.25, 0.115, 0.048)}
 const MOST := {ladle = 230.0, bowl = 300.0, jug = 330.0, pot = 900.0, cauldron = 1200.0, bucket = 1100.0}      # millilitres a second
 const TELL := 0.1
 const JUICE := 260.0             # millilitres of colour in a kilo of food
+const RICH := 25.0               # so much water becomes golden broth with every millilitre of that
 const POOL := -3                 # where water comes from: the stream behind the cart
 const HAND := -4                 # where a real piece of food comes from: somebody threw it in
 const GONE := -2                 # eaten, or washed away
@@ -141,10 +142,12 @@ func taste(vessel: Item) -> Dictionary:
 	var b: Brew = brews[vessel.id]
 	var what := {}
 	for k: String in b.parts:
-		what[k] = float(b.parts[k]) / b.amount()
+		if k != "water":                                     # nobody tastes that
+			what[k] = float(b.parts[k]) / b.amount()
 	var bite := {}
 	for k: String in b.bits:
 		bite[k.substr(1)] = b.bits[k]
+		what[k.substr(1)] = float(what.get(k.substr(1), 0.0)) + 0.06 * int(b.bits[k])
 	for id in bits.of_things(vessel.id):
 		var o := kitchen.thing(id)
 		bite[o.kind] = int(bite.get(o.kind, 0)) + 1
@@ -535,6 +538,7 @@ func _vessel(v: Item, dt: float, hot: Array) -> void:
 	if f:
 		f.goal = b.colour()
 		f.thick = clampf(b.thick(), 0.0, 1.0)
+		f.clear = 1.0 - smoothstep(0.15, 0.55, b.cloud())
 		_roll(f, boil, owed)
 		f.frame(owed)
 		top.alive = clampf(f.busy * 0.5 + boil * 0.8, 0.0, 1.0)
@@ -1192,6 +1196,7 @@ func _hear_juice(vessel: int, id: int, kind: String, ml: float) -> void:
 		return
 	_given[id] = minf(float(_given.get(id, 0.0)) + ml / (o.mass * JUICE), 1.0)
 	brews[vessel].add({kind: ml}, brews[vessel].heat)
+	brews[vessel].enrich(ml * RICH)
 	_show_done(id)
 	if flows.has(vessel):
 		# a cloud of its colour around it, as strong as its juice really is

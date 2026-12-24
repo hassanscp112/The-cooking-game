@@ -42,6 +42,8 @@ class Bit:
 	var thing: Item              # a real piece of food, or null
 	var mid := Vector3.ZERO      # the middle of that, in its own space
 	var stand := Basis()         # how it wants to lie: on its flat side
+	var long := 0.012            # half its longest side
+	var little := false          # only a ladle gets it out
 	var under := false           # no room at the top, it waits further down
 	var dive := 0.0              # it fell in: how far it is from where it will float, metres
 	var dive_v := 0.0
@@ -467,7 +469,6 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 	var foot := v.global_position.y
 	var high_ := top.high - foot
 	var shallow := top.high - foot - h.bottom < 0.06 or wide < 0.1
-	var slopes := h.at(high_ - 0.05) < wide * 0.93           # a bowl: further down there is less room
 	var wet := top.visible
 	var seen: bool = wet or liquids.brews[v.id].amount() <= 0.5        # not in a ladle that is under the soup
 	var high := top.high
@@ -494,8 +495,8 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 		p += u * dt
 		p *= far / maxf(p.length(), 0.001)
 		var wall := 0.98 - size / wide
-		if slopes and b.thing:
-			wall = minf(wall, (h.at(high_ + b.ride - b.flat) - size) / wide)
+		if b.thing:                                              # all of it stays inside, at the depth it is at
+			wall = (minf(wide, h.at(high_ + b.ride + minf(b.dive, 0.0) - b.flat - b.sink * b.down)) - b.long - 0.002) / wide
 		wall = maxf(wall, 0.02)
 		var out := p.length()
 		if out > wall:
@@ -519,7 +520,7 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 		if not wet:
 			y = foot + h.bottom
 		if shallow or b.thing:                                   # little soup: it lies on the bottom, and its edge is not in the wall
-			y = maxf(y, foot + h.floor_at(minf(out * wide + size * 0.8, h.brim.x)) + b.flat)
+			y = maxf(y, foot + h.floor_at(minf(out * wide + (b.long if b.thing else size * 0.8), h.brim.x)) + b.flat)
 		var at := Vector3(middle.x + p.x * wide, y, middle.z + p.y * wide)
 		b.place = at
 		# its picture
@@ -663,7 +664,8 @@ func adopt(o: Item, home: int, falls := false, at := Vector3.ZERO, speed := Vect
 		b.flat = half[thin]
 		b.size = maxf((half.x + half.y + half.z - half[thin]) * 0.5, 0.004)
 		var longest := maxf(half.x, maxf(half.y, half.z))
-		o.by_spoon = longest < 0.057 and (longest < 0.04 or b.flat < 0.02)      # an onion or a big slice of meat can also be fished out by hand
+		b.long = longest
+		b.little = longest < 0.057 and (longest < 0.04 or b.flat < 0.02)        # an onion or a big slice of meat can also be fished out by hand
 		b.ride = -b.flat * 0.65
 		b.down = b.flat * 2.0 + 0.030
 		b.lean = o.global_basis.orthonormalized()
@@ -677,6 +679,8 @@ func adopt(o: Item, home: int, falls := false, at := Vector3.ZERO, speed := Vect
 		_flying.erase(b)
 		_no_shade(b)
 	_move_in(b, home)
+	var pot := liquids.kitchen.thing(home) as Item
+	o.by_spoon = b.little or pot == null or Hollow.of(pot).brim.x < 0.1      # who reaches for a bowl means the bowl
 	b.age = 0.0
 	b.under = false
 	b.sink = 0.0
@@ -694,7 +698,7 @@ func adopt(o: Item, home: int, falls := false, at := Vector3.ZERO, speed := Vect
 
 ## it is in: from here it goes on as it came
 func _splash_in(b: Bit, top: Surface, speed: Vector3) -> void:
-	b.p = top.spot(b.place).limit_length(maxf(0.98 - b.size / maxf(top.wide, 0.01), 0.02))
+	b.p = top.spot(b.place).limit_length(maxf(0.98 - b.long / maxf(top.wide, 0.01), 0.02))
 	b.v = Vector2(speed.x, speed.z) / maxf(top.wide, 0.02) * 0.5
 	b.go = b.v
 	b.level = 0.0
@@ -720,6 +724,26 @@ func of_things(home: int) -> Array[int]:
 		if b.thing:
 			out.append(b.thing.id)
 	return out
+
+
+## The piece a hand gets hold of when it reaches into the soup along this line, `far` beside it still counts: they drift about.
+## Whoever points at the wall of the pot from outside, or at its rim, means the pot
+func at_hand(vessel: Item, a: Vector3, n: Vector3, wall: float, far: float) -> Item:
+	var top: Surface = liquids.tops.get(vessel.id)
+	if top == null or not top.visible or n.y > -0.05:
+		return null
+	var way := (top.high - a.y) / n.y
+	var p := a + n * way
+	if way > wall + 0.012 or top.spot(p).length() > 1.1:
+		return null
+	var best: Item = null
+	for b: Bit in _in.get(vessel.id, []):
+		if b.thing and not b.falls and not b.under and not b.thing.by_spoon:
+			var d := Vector2(b.place.x - p.x, b.place.z - p.z).length() - b.size
+			if d < far:
+				far = d
+				best = b.thing
+	return best
 
 
 ## the real pieces a ladle of this width takes along that comes up here
