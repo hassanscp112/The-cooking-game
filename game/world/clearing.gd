@@ -169,10 +169,11 @@ func _cart() -> void:
 		m.material_override = part[1]
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # its shade is painted on the ground
 		add_child(m)
+		if part[0] == "Lantern_Glow":
+			night.burns(part[1], "glow", 1.6, 0)
 
 
 ## what each shape wears: three photo tiles, see look/scan.gdshader
-const EVENING_LIGHT := [2.2, 4.8]                            # what the sky gives the forest at Night's 0 and at its 1
 const WEARS := {"Ground": ["earth", "leaves", "moss", "mud"], "Roots": ["bark", "moss", "moss"], "Tree": ["bark", "moss", "moss"], "Rocks": ["stone", "moss", "moss"],
 	"Paving": ["stone", "mud", "moss"], "Water_Stones": ["stone", "mud", "moss"],
 	"Fire_Stones": ["stone", "burned", "moss"], "Logs": ["bark", "burned", "moss"], "Seats": ["bark", "wood", "moss"], "Log_Ends": ["log_end", "burned", "moss"]}
@@ -198,12 +199,10 @@ func _wear(kind: String) -> ShaderMaterial:
 		m.set_shader_parameter("map", load("res://assets/place/map.png"))
 		if not plain:
 			m.set_shader_parameter("wet", load("res://assets/place/wet.png"))
-			m.set_shader_parameter("mist", Night.dial(Night.AIR))
 		m.set_shader_parameter("map_at", Vector4(at[0], at[1], at[2], at[2]))
 	if kind.begins_with("Paving") or kind == "Water_Stones":
 		m.set_shader_parameter("tint", Color(1.55, 1.50, 1.42))      # worn bare by wheels and feet: the palest thing on the ground, so the road shows from the cart
 	night.lit(m)
-	m.set_shader_parameter("evening", Night.dial(EVENING_LIGHT))
 	return m
 
 
@@ -213,7 +212,6 @@ func _leafy(kind: String) -> ShaderMaterial:
 	m.set_shader_parameter("tile_a", load("res://assets/place/leaves.png"))
 	m.set_shader_parameter("sway", {"Leaves": 0.045, "Fern": 0.02, "Bush": 0.02, "Litter": 0.0}[kind])
 	night.lit(m)
-	m.set_shader_parameter("evening", Night.dial(EVENING_LIGHT))
 	return m
 
 
@@ -326,6 +324,7 @@ func _fire() -> void:
 		if l.size() > 3:
 			gm.set_shader_parameter("far", l[3])
 		gm.render_priority = 122
+		night.burns(gm, "power", l[2], LANTERNS.find(l[0]))
 		g.material_override = gm
 		g.scale = Vector3.ONE * l[1]
 		g.position = l[0]
