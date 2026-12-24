@@ -57,6 +57,9 @@ var lean := Vector3.ZERO                   # what the acting adds: x forward, y 
 var shift := Vector3.ZERO                  # hips
 var shrug := Vector2.ZERO
 var tilt := Vector3.ZERO                   # head on top of where it looks: x up, y left, z to its shoulder
+var look2 := Callable()                    # the same for a second head, if there is one; it moves more slowly and on its own
+var tilt2 := Vector3.ZERO
+var _head2 := Soft.new(Vector3.ZERO, 0.9, 0.7)
 var look := Callable()                     # gives a point in the world to look at; without it the head just goes along
 var breath := 1.0
 var _t := 0.0
@@ -398,11 +401,18 @@ func frame(dt: float) -> void:
 	if look.is_valid():
 		var p: Variant = look.call()
 		if p is Vector3:
-			var d: Vector3 = (transform.affine_inverse() * p) - (puppet.joint("head") + Vector3(0, 0.08, 0))
-			gaze = Vector3(clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.85, 0.5), clampf(atan2(-d.x, -d.z), -1.25, 1.25), 0)
+			gaze = _towards(p, "head")
 	gaze += tilt + Vector3(0.012 * air, 0.05 * cos(ph) * firm, 0)
 	var g: Vector3 = _head.follow(gaze, dt) if dt > 0.0 else gaze
 	puppet.neck = Basis(Vector3.UP, g.y) * Basis(Vector3.RIGHT, g.x) * Basis(Vector3.BACK, g.z)
+	if puppet.at.has("head2"):
+		var g2 := Vector3(-0.08 * tired, 0.10 * sin(_t * 0.7), 0.05 * sin(_t * 0.45))
+		if look2.is_valid():
+			var q: Variant = look2.call()
+			if q is Vector3:
+				g2 += _towards(q, "head2")
+		g2 = _head2.follow(g2 + tilt2, dt) if dt > 0.0 else g2
+		puppet.neck2 = Basis(Vector3.UP, g2.y) * Basis(Vector3.RIGHT, g2.x) * Basis(Vector3.BACK, g2.z)
 	puppet.back.y += g.y * 0.22                                  # the shoulders come round with the look
 
 	# hands
@@ -416,6 +426,12 @@ func frame(dt: float) -> void:
 		puppet.hand[s] = hands[s].frame(dt)
 	_bend_over(dt)
 	puppet.limbs(dt)
+
+
+## how a head has to turn to look at a place in the world
+func _towards(p: Vector3, bone: String) -> Vector3:
+	var d: Vector3 = (transform.affine_inverse() * p) - (puppet.joint(bone) + Vector3(0, 0.08, 0))
+	return Vector3(clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.85, 0.5), clampf(atan2(-d.x, -d.z), -1.25, 1.25), 0)
 
 
 ## arms too short for what the hands are at: the back helps, as much as it takes

@@ -24,7 +24,7 @@ func _ready() -> void:
 	k.parts.append(g)
 	soup.name = "Liquids"
 	k.add_child(soup)
-	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras]
+	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _two_heads]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -151,6 +151,42 @@ func _extras() -> void:
 	check("the helmet goes up to drink", absf(open - 0.10) < 0.005, open)
 	check("and comes down again", absf(sk.get_bone_pose_position(sk.find_bone("helm")).y - 0.05) < 0.001 and t.puppet.visor == 0.0)
 	t.robbed()
+	g.figure = Figure.build
+
+
+## two heads under one cloak: each has a face, they needn't agree, and both get to drink; a lantern hangs down whatever its hook does
+func _two_heads() -> void:
+	g.figure = func(_kind: String) -> Skeleton3D:
+		var sk := StandIn.build()
+		for x in [["head2", "chest", Vector3(-0.2, 0.28, 0)], ["tip", "head", Vector3(0, 0.25, 0.2)], ["lantern", "tip", Vector3(0, -0.02, 0.1)]]:
+			var i := sk.add_bone(x[0])
+			sk.set_bone_parent(i, sk.find_bone(x[1]))
+			sk.set_bone_rest(i, Transform3D(Basis(), x[2]))
+		sk.reset_bone_poses()
+		return sk
+	var t := guest()
+	var sk: Skeleton3D = t.puppet.bones
+	var b := bowl()
+	fill(b, 0.95)
+	put(b, Vector3(0.3, 1.003, 0.47))
+	var leans := 0.0
+	var near := 9.0
+	var said := []
+	var time := 0.0
+	while t.state not in ["done", "returning"] and time < 60.0:
+		await get_tree().process_frame
+		time += 1.0 / 60.0
+		var down := (t.global_basis * sk.get_bone_global_pose(sk.find_bone("lantern")).basis * Vector3.DOWN).normalized()
+		leans = maxf(leans, down.angle_to(Vector3.DOWN))
+		if t.face2.shown and t.face2.shown not in said:
+			said.append(t.face2.shown)
+		if t.state == "eating":
+			near = minf(near, b.global_position.distance_to(t.face2.global_position))
+	check("the second one has its own opinion", said == ["delighted"], said)
+	check("the second one drinks too", near < 0.20, near)
+	check("the lantern swings and stays down", leans > 0.03 and leans < 0.9, leans)
+	if t._holding:
+		t.robbed()
 	g.figure = Figure.build
 
 

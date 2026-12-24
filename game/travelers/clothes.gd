@@ -2,7 +2,7 @@ class_name Clothes
 extends RefCounted
 ## Everything on a traveler that hangs: the cloak on its back, the skirt of the tunic, the tip of the hood and the bag. The cloak is nine
 ## points on strings that fall in the world and stay out of the body, the log and the ground; the rest follows with a little delay.
-## Bones it knows: cloak_COLUMN_ROW, hem_R/L, tail, tip, bag. A figure without one of them goes without.
+## Bones it knows: cloak_COLUMN_ROW, hem_R/L, tail, tip, bag, and whatever dangles: `lantern`, `hang_...`. A figure without one of them goes without.
 
 const ROWS := 3
 const COLUMNS := 3
@@ -15,6 +15,7 @@ var _now := PackedVector3Array()       # in the world, column by column, three p
 var _old := PackedVector3Array()
 var _long: Array[float] = [0.0, 0.0, 0.0]
 var _apart: Array[float] = [0.0, 0.0, 0.0]
+var _dangling := {}                    # bone -> [where its weight is in the world, where it was]
 var _tip := Soft.new(Vector2.ZERO, 1.6, 0.35)
 var _bag := Soft.new(Vector2.ZERO, 1.4, 0.3)
 var _was := Vector3.ZERO
@@ -28,6 +29,9 @@ var fresh := true                       # it was put somewhere else, the cloth h
 func _init(who: Body) -> void:
 	body = who
 	p = who.puppet
+	for n: String in p.at:
+		if Puppet.hangs(n):
+			_dangling[p.at[n]] = []
 	_cloak = p.at.has("cloak_0_0")
 	if _cloak:
 		for r in ROWS:
@@ -61,6 +65,7 @@ func follow(dt: float) -> void:
 	_ran = _ran.lerp(ran, 1.0 - exp(-8.0 * dt)) if dt > 0.0 else Vector3.ZERO
 	_skirt()
 	_small(dt)
+	_dangle(dt, g, inv)
 	if _cloak:
 		_fall(dt, g, inv)
 		_hang(inv)
@@ -91,6 +96,7 @@ func _small(dt: float) -> void:
 		var i: int = p.at.tip
 		var v := p.neck.get_euler()
 		var t: Vector2 = _tip.follow(Vector2(v.x, v.y), dt)
+		p.place[i] = p.carried("head", p.rest[i])
 		p.turn[i] = p.neck * Basis.from_euler(Vector3(clampf((t.x - v.x) * 0.55, -0.35, 0.35) - 0.05 * clampf(-_ran.z, 0.0, 1.0), clampf((t.y - v.y) * 0.55, -0.35, 0.35), 0))
 	if p.at.has("bag"):
 		var i: int = p.at.bag
@@ -100,6 +106,27 @@ func _small(dt: float) -> void:
 		p.turn[i] = Basis(Vector3.UP, h.y) * Basis.from_euler(Vector3(h.x - s.x, 0, h.z - s.y).limit_length(0.5) + Vector3(0.30, 0, 0.16) * sit)
 		var q: int = p.up[i]
 		p.bones.set_bone_pose_position(i, p.rest[i] - p.rest[q] + Vector3(0.085, 0.045, 0.085) * sit)
+
+
+const STRING := 0.16                    # a lantern's weight is so far under its hook
+
+func _dangle(dt: float, g: Transform3D, inv: Transform3D) -> void:
+	for i: int in _dangling:
+		var q: int = p.up[i]
+		p.place[i] = p.place[q] + p.turn[q] * (p.rest[i] - p.rest[q])
+		var hook := g * p.place[i]
+		var w: Array = _dangling[i]
+		if w.is_empty() or dt <= 0.0 or hook.distance_to(w[0]) > 0.6:
+			w.assign([hook + Vector3(0, -STRING, 0), hook + Vector3(0, -STRING, 0)])
+		var at: Vector3 = w[0]
+		var v: Vector3 = (at - (w[1] as Vector3)) * exp(-1.3 * dt)
+		w[1] = at
+		at += v.limit_length(0.08) + Vector3(0, -9.0 * dt * dt, 0)
+		at = hook + (at - hook).normalized() * STRING
+		w[0] = at
+		var down := (inv.basis * (at - hook)).normalized()
+		if down.y < 0.9:
+			p.turn[i] = Basis(Quaternion(Vector3.DOWN, down)) * Basis(Vector3.UP, p.turn[q].get_euler().y)
 
 
 # ------------------------------------------------------------ the cloak
