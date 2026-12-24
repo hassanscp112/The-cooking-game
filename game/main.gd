@@ -1,0 +1,283 @@
+class_name Main
+extends Node
+## Puts the picture, the kitchen, the hands and the signs together.
+
+var view := PixelView.new()
+var world := Node3D.new()
+var kitchen := Kitchen.new()
+var practising := false          # it plays by itself and leaves the mouse alone
+var mouse := MouseInput.new()
+var touch := TouchInput.new()
+var hud := Hud.new()
+var title_cam := Camera3D.new()
+var cooking := false
+var _t := 0.0
+var _keep := []                 # where you stood, for coming back after a cut
+var _check: SpeedCheck
+var pace := Pace.new()
+
+
+func _ready() -> void:
+	get_tree().quit_on_go_back = false
+	add_child(view)
+	view.view.add_child(world)
+	world.add_child(Clearing.new())
+	kitchen.name = "Kitchen"
+	kitchen.view = view
+	world.add_child(kitchen)
+	Net.kitchen = kitchen
+	Sfx.move_in(world)
+	title_cam.fov = 52
+	title_cam.far = 70
+	title_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	world.add_child(title_cam)
+	add_child(hud)
+	add_child(mouse)
+	add_child(touch)
+	for i in [mouse, touch]:
+		i.view = view
+	touch.hud = hud
+	hud.start.connect(start)
+	hud.go.connect(go)
+	hud.leave.connect(leave)
+	hud.check.connect(speed_check)
+	hud.redraw_mode.connect(_other_mode)
+	hud.other_picture.connect(func() -> void:
+		view.choose((view.look + 1) % PixelView.LOOKS.size())
+		hud.picture_text(view.title()))
+	hud.tidy.connect(kitchen.tidy)
+	hud.pressed_button.connect(_button)
+	Net.joined.connect(_joined)
+	Net.failed.connect(_failed)
+	Net.lost.connect(_lost)
+	Net.found_changed.connect(func() -> void: hud.kitchens(Net.found))
+	kitchen.cooks_changed.connect(_company)
+	hud.mode_text("Drawing: %s" % _mode_name())
+	hud.picture_text(view.title())
+	to_front()
+	pace.kitchen = kitchen
+	add_child(pace)
+	_warm_up()
+	var words := OS.get_cmdline_user_args()
+	if words.size() == 2 and words[0] == "practice":
+		practising = true
+		start()
+		var p := Practice.new()
+		p.kitchen = kitchen
+		p.left = float(words[1])
+		add_child(p)
+
+
+## draws everything once that is otherwise drawn for the first time in the middle of cooking, behind a dark cover
+func _warm_up() -> void:
+	var cover := ColorRect.new()
+	cover.color = ProjectSettings.get_setting("application/boot_splash/bg_color")
+	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var top := CanvasLayer.new()
+	top.layer = 100
+	top.add_child(cover)
+	add_child(top)
+	var glow: Material = preload("res://look/aimed.tres")
+	for it in kitchen.items:
+		it.skin.material_overlay = glow
+	var hands: Array[Node3D] = []
+	for s: String in ["right", "left"]:
+		var h: Node3D = load("res://assets/hands/hand_%s.glb" % s).instantiate()
+		Paint.dress(h, Paint.mat("res://assets/hands/hand.png"))
+		h.position = Vector3(0, 1.2, 0)
+		world.add_child(h)
+		hands.append(h)
+	for i in 5:
+		await get_tree().process_frame
+	for h in hands:
+		h.queue_free()
+	for it in kitchen.items:
+		if it.skin.material_overlay == glow:
+			it.skin.material_overlay = null
+	var t := create_tween()
+	t.tween_property(cover, "color:a", 0.0, 0.5)
+	t.tween_callback(top.queue_free)
+
+
+func _exit_tree() -> void:
+	Paint.forget()
+
+
+func to_front() -> void:
+	cooking = false
+	mouse.flat = null
+	touch.flat = null
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	title_cam.make_current()
+	view.use_camera(title_cam)
+	kitchen.clear_cooks()
+	hud.cooking(false)
+	Net.search(true)
+
+
+func start() -> void:
+	Net.search(false)
+	if not Net.open():
+		hud.toast("Friends can't join right now, but you can cook alone.")
+	kitchen.add_cook(1, 0, Net.my_name())
+	_sit_down()
+
+
+func go(where: String) -> void:
+	hud.note("Knocking ...")
+	Net.join(where)
+
+
+func _joined(whole: Dictionary) -> void:
+	Net.search(false)
+	hud.note("")
+	hud.toast("", 0.0)
+	if cooking:                                               # back after a cut
+		kitchen.clear_cooks()
+	kitchen.become(whole)
+	_sit_down()
+	if _keep:
+		var c := kitchen.my_cook()
+		c.place = _keep[0]
+		c.yaw = _keep[1]
+		_keep = []
+
+
+func _sit_down() -> void:
+	pace.fresh()
+	cooking = true
+	mouse.flat = kitchen.flat
+	touch.flat = kitchen.flat
+	hud.cooking(true)
+	_company()
+	_capture()
+
+
+func _capture() -> void:
+	if hud.pause.visible:
+		mouse.forget()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if cooking and not hud.pause.visible and not hud.touch and not practising else Input.MOUSE_MODE_VISIBLE
+
+
+func leave() -> void:
+	await Net.give_up()
+	to_front()
+
+
+func _failed(why: String) -> void:
+	hud.note(why)
+	if cooking:
+		to_front()
+		hud.note(why)
+
+
+func _lost() -> void:
+	var c := kitchen.my_cook()
+	if c:
+		_keep = [c.place, c.yaw]
+	hud.toast("Connection lost. Coming back ...", 30.0)
+
+
+func _company() -> void:
+	var names := []
+	for c in kitchen.cooks.values():
+		if c.peer != kitchen.me():
+			names.append(c.title)
+	hud.company("With " + ", ".join(names) if names else "")
+
+
+func _button(b: String) -> void:
+	match b:
+		"menu":
+			hud.show_pause(not hud.pause.visible)
+
+
+func _input(e: InputEvent) -> void:
+	if e.is_action_pressed("ui_cancel") and cooking:
+		hud.show_pause(not hud.pause.visible)
+		_capture()
+	elif e is InputEventKey and e.pressed and e.physical_keycode == KEY_F3:
+		_show_speed = not _show_speed
+		hud.speed("")
+	elif e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION and cooking and not hud.pause.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		hud.touch = false
+		hud.cooking(true)
+		_capture()
+
+
+var _show_speed := false
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			if cooking:
+				hud.show_pause(not hud.pause.visible)
+			else:
+				get_tree().quit()
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			touch.forget()
+			mouse.forget()
+
+
+func _process(dt: float) -> void:
+	_t += dt
+	if not cooking:
+		var a := sin(_t * 0.10)                                # the cart left, the fire before it, the sign on the right
+		title_cam.look_at_from_position(Vector3(0.9 + a * 0.4, 1.6, 6.8), Vector3(3.60 + a * 0.12, 1.30, 0.55))
+		return
+	if hud.pause.visible != (Input.mouse_mode == Input.MOUSE_MODE_VISIBLE) and not hud.touch:
+		_capture()
+	_hints()
+	Sfx.hold("fire", "fire", Clearing.FIRE + Vector3(0, 0.3, 0), 1.0, 2.6)
+	var ears := get_viewport().get_camera_3d() if view.view.get_camera_3d() == null else view.view.get_camera_3d()
+	if ears:                                                  # the wind is all around
+		Sfx.hold("wind", "wind", ears.global_position + Vector3(0, 1.5, 0), 0.8)
+	if _show_speed and _check == null:
+		hud.speed("%d fps" % Engine.get_frames_per_second())
+
+
+## no words: a small picture of the movement, until you have done it once
+func _hints() -> void:
+	var f := kitchen.flat
+	if f == null or hud.pause.visible or _check:
+		hud.aim("", false)
+		return
+	var what := ""
+	if f.working():
+		what = {FlatHands.POUR: "pour", FlatHands.STIR: "stir", FlatHands.KNEAD: "knead"}.get(f.state, f._job.title() if f._job else "")
+	elif f.state == FlatHands.FREE or f.state == FlatHands.CARRY:
+		what = f.job
+	hud.aim(what, not f.done.has(what), f.working())
+
+
+# ------------------------------------------------------------ measuring
+
+func _mode_name() -> String:
+	return "simple" if RenderingServer.get_current_rendering_method() == "gl_compatibility" else "new"
+
+
+## the other way of drawing starts with the next launch
+func _other_mode() -> void:
+	var now := RenderingServer.get_current_rendering_method()
+	var next := "mobile" if now == "gl_compatibility" else "gl_compatibility"
+	var f := FileAccess.open("user://drawing.cfg", FileAccess.WRITE)
+	f.store_string("config_version=5\n\n[rendering]\n\nrenderer/rendering_method=\"%s\"\nrenderer/rendering_method.mobile=\"%s\"\n" % [next, next])
+	f.close()
+	hud.mode_text("Close the game and open it again")
+
+
+func speed_check() -> void:
+	if _check:
+		return
+	_check = SpeedCheck.new()
+	_check.kitchen = kitchen
+	_check.hud = hud
+	_check.view = view
+	_check.finished.connect(func(t: String) -> void:
+		_check = null
+		hud.speed("")
+		hud.picture_text(view.title())
+		hud.toast(t, 30.0))
+	add_child(_check)
