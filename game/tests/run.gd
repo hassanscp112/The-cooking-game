@@ -14,7 +14,7 @@ func _ready() -> void:
 	await wait(0.2)
 	k = main.kitchen
 	main.start()
-	var all := [_grips, _two_free_hands, _full_bowl, _dough_amount, _dough_travels, _falls_off, _hand_over, _tidy, _pouring, _in_and_out, _putting_down, _kneading, _stirring, _fingers, _a_player]
+	var all := [_grips, _two_free_hands, _full_bowl, _dough_amount, _dough_travels, _falls_off, _hand_over, _tidy, _pouring, _in_and_out, _putting_down, _kneading, _stirring, _fingers, _quick, _a_player]
 	var only := OS.get_cmdline_user_args()                   # run.tscn -- _pouring _fingers: just these
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -544,6 +544,34 @@ func _fingers() -> void:
 	check("the stick walks", k.my_cook().place.distance_to(at) > 0.2, k.my_cook().place - at)
 	await wait(0.1)
 	check("and stops", k.flat.walk == Vector2.ZERO)
+	main.hud.touch = false
+	main.hud.cooking(true)
+	main.touch.used = false
+
+
+## a touchpad click and a light tap can start and end between two frames
+func _quick() -> void:
+	await stand(0.1)
+	var onion := thing("onion")
+	await look(onion)
+	k.flat.grip = true
+	k.flat.grip = false
+	await wait(0.6)
+	check("a click shorter than a frame takes the onion", held() == onion)
+	await look_at_place(func() -> Vector3: return Vector3(0.1, 1.0, -0.6))
+	k.flat.grip = true
+	k.flat.grip = false
+	await wait(0.8)
+	check("and the next one puts it down", held() == null)
+	main.hud.touch = true
+	main.hud.cooking(true)
+	var o2 := thing("onion", 1)
+	await look(o2)
+	var p := _on_glass(o2.global_position + Vector3.UP * 0.03)
+	_finger(0, p, 1)
+	_finger(0, p, -1)
+	await wait(0.6)
+	check("a tap shorter than a frame takes one too", held() == o2)
 	main.hud.touch = false
 	main.hud.cooking(true)
 	main.touch.used = false

@@ -19,6 +19,7 @@ var _from := Vector2.ZERO        # where the looking finger came down
 var _at := Vector2.ZERO
 var _since := 0.0
 var _far := 0.0
+var _new := false                # the hand's finger came down after the last frame
 var _tap := 0                    # frames left of a tap that is being played out
 
 
@@ -63,6 +64,7 @@ func _down(i: int, p: Vector2) -> void:
 		if (not full and flat.job != "") or (full and flat.job in ["pour", "stir"]):
 			_hand = i
 			_at = p
+			_new = true
 			flat.grip = true
 			return
 	if _look < 0:
@@ -76,6 +78,8 @@ func _up(i: int) -> void:
 	if i == _hand:
 		_hand = -1
 		flat.grip = false
+		if _new:                                                     # shorter than one frame still counts
+			_tap = 2
 	elif i == _walk:
 		_walk = -1
 		flat.walk = Vector2.ZERO
@@ -91,6 +95,7 @@ func _process(dt: float) -> void:
 	if flat == null or not used:
 		return
 	_since += dt
+	_new = false
 	flat.fat = 0.040
 	flat.hover = false
 	# held still for a moment, a finger with something in the hand carries it around over the table
@@ -116,6 +121,7 @@ func forget() -> void:
 	_walk = -1
 	_look = -1
 	_tap = 0
+	_new = false
 	if flat:
 		flat.grip = false
 		flat.walk = Vector2.ZERO

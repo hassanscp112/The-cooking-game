@@ -19,7 +19,11 @@ enum { FREE, TAKING, CARRY, OUT, PUTTING, POUR, STIR, KNEAD }
 var hover := true                # the hand already opens towards what you look at
 var by_finger := false           # false: you aim with the middle of the picture
 var at := Vector2(320, 180)      # where you point, on the small picture
-var grip := false
+var grip := false:                # the button, or the finger, is down
+	set(v):
+		_struck = _struck or (v and not grip)
+		grip = v
+var _struck := false             # pressed since the last frame, even if it is already let go again
 var drag := Vector2.ZERO         # movement since the last frame while a job runs, 1 = the height of the picture
 var look := Vector2.ZERO         # radians since the last frame
 var walk := Vector2.ZERO
@@ -75,9 +79,11 @@ func _go(to: int) -> void:
 
 
 func frame(dt: float) -> void:
-	var down := grip and not _was
-	var up := _was and not grip
-	_was = grip
+	var now := grip or _struck
+	_struck = false
+	var down := now and not _was
+	var up := _was and not now
+	_was = now
 	_t += dt
 	if not by_finger:
 		at = view_size * 0.5
