@@ -17,10 +17,15 @@ The faces are drawn cell by cell in `tools/travelers/faces.py`.
 
 ## Try it
     godot --headless --fixed-fps 60 --path game res://travelers/tests/run.tscn          # the rules
-    game/travelers/tests/two.sh                                                         # two players see the same
+    game/travelers/tests/two.sh                                                         # four players see the same, two of them come late
     godot --fixed-fps 30 --path game res://travelers/tests/film.tscn -- OUT_DIR 15 "come; until waiting; soup 0.5; empty"
 
 `film.gd` lists all its commands at the top.
 
 ## For the model
 - `kit.py`: figures with bones, cloth and one picture from Python. `scans.py`: small tiles from the shared CC0 photo scans.
+
+## Not decided or not there yet
+- The model and its look, sounds, what counts as good food (`taste.gd`), when travelers come by themselves (`Guests.coming` is off).
+- Two seats on the log, and the way through the clearing as it is now (`FOREST`, `SEATS` in `guests.gd`). They have to be set again for a new place.
+- Speed: about 0.05 ms of script for one traveler on the cloud machine. Never measured on a phone.

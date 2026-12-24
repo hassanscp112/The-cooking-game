@@ -385,12 +385,12 @@ func frame(dt: float) -> void:
 	_swing.follow(Vector2(cos(ph + PI), cos(ph)) * 0.36 * firm, dt)
 	var c: Vector2 = _close.follow(close, dt)
 	puppet.close = [clampf(c.x, 0.0, 1.0), clampf(c.y, 0.0, 1.0)]
-	puppet.show()                                                # the hands need to know where the shoulders are now
+	puppet.trunk()                                               # the hands need to know where the shoulders are now
 	if before_hands.is_valid():
 		before_hands.call(dt)
 	for s in 2:
 		puppet.hand[s] = hands[s].frame(dt)
-	puppet.show()
+	puppet.limbs()
 
 
 ## the hips can't be higher than the legs are long

@@ -28,6 +28,9 @@ var hand: Array[Transform3D] = [Transform3D(), Transform3D()]        # wrists
 var elbow: Array[Vector3] = [Vector3(0.40, -0.90, 0.35), Vector3(-0.40, -0.90, 0.35)]      # where the elbows point
 var close: Array[float] = [0.25, 0.25]             # hands: 0 flat, 1 fist
 var tall_leg := 0.0
+var _side: Array[Dictionary] = []                  # numbers and measures of the limbs, looked up once
+var _fist: Array[float] = [-1.0, -1.0]             # how the fingers were last set
+var _body: Array[int] = []                         # bones that are set every frame: all but the fingers
 var ankle := 0.0
 
 
@@ -48,8 +51,33 @@ func _init(skeleton: Skeleton3D) -> void:
 	tall_leg = _long("thigh_R", "knee_R") + _long("knee_R", "foot_R")
 	ankle = rest[at.foot_R].y
 	for s in 2:
+		_side.append(_measure(s))
+	for i in up.size():
+		if i not in fingers[0] and i not in fingers[1]:
+			_body.append(i)
+	for s in 2:
 		foot[s].origin = rest[at["foot_" + SIDES[s]]]
 		hand[s].origin = rest[at["hand_" + SIDES[s]]]
+
+
+func _measure(s: int) -> Dictionary:
+	var n: String = "_" + SIDES[s]
+	var d := {}
+	for b in ["thigh", "knee", "foot", "toe", "collar", "arm", "elbow", "hand"]:
+		d[b] = at[b + n]
+	d.leg = _limb(d.thigh, d.knee, d.foot, Vector3(0, 0, -1))
+	d.reach = _limb(d.arm, d.elbow, d.hand, Vector3(0, 0, 1))
+	var along := (rest[d.hand] - rest[d.elbow]).normalized()
+	var palm := Vector3(-SIGN[s], 0, 0)
+	palm = (palm - along * palm.dot(along)).normalized()
+	d.curl = along.cross(palm).normalized()                      # turning about this takes a finger into the palm
+	d.wrist = _square(along, Vector3(-SIGN[s], 0, 0)).transposed()
+	return d
+
+
+func _limb(a: int, b: int, c: int, bends: Vector3) -> Array:
+	return [a, b, c, rest[a].distance_to(rest[b]), rest[b].distance_to(rest[c]),
+			_square(rest[b] - rest[a], bends).transposed(), _square(rest[c] - rest[b], bends).transposed()]
 
 
 func _long(a: String, b: String) -> float:
@@ -62,8 +90,7 @@ func arm_length() -> float:
 
 ## which way a wrist has to be turned so that its fingers point along `along` and its palm looks to `palm`
 func wrist(s: int, along: Vector3, palm: Vector3) -> Basis:
-	var out := rest[at["hand_" + SIDES[s]]] - rest[at["elbow_" + SIDES[s]]]
-	return _square(along, palm) * _square(out, Vector3(-SIGN[s], 0, 0)).transposed()
+	return _square(along, palm) * (_side[s].wrist as Basis)
 
 
 ## a frame with its -Y along `a` and its Z as near to `b` as it can be
@@ -74,12 +101,10 @@ static func _square(a: Vector3, b: Vector3) -> Basis:
 	return Basis(x, y, x.cross(y))
 
 
-func _child(n: String, b: Basis) -> int:
-	var i: int = at[n]
+func _child(i: int, b: Basis) -> void:
 	var p := up[i]
 	place[i] = place[p] + turn[p] * (rest[i] - rest[p])
 	turn[i] = b
-	return i
 
 
 ## where a joint is right now, and a point that rides along with it
@@ -92,12 +117,11 @@ func carried(n: String, rest_point: Vector3) -> Vector3:
 
 
 ## two bones that together reach for a point
-func _reach(first: String, second: String, last: String, to: Vector3, hint: Vector3, rest_hint: Vector3) -> void:
-	var a: int = at[first]
-	var b: int = at[second]
-	var c: int = at[last]
-	var l1 := rest[a].distance_to(rest[b])
-	var l2 := rest[b].distance_to(rest[c])
+func _reach(limb: Array, to: Vector3, hint: Vector3) -> void:
+	var a: int = limb[0]
+	var b: int = limb[1]
+	var l1: float = limb[3]
+	var l2: float = limb[4]
 	var d := to - place[a]
 	var far := clampf(d.length(), absf(l1 - l2) + 0.01, (l1 + l2) * 0.998)
 	var dir := d.normalized() if d.length_squared() > 1e-8 else Vector3.DOWN
@@ -105,53 +129,53 @@ func _reach(first: String, second: String, last: String, to: Vector3, hint: Vect
 	side = side.normalized() if side.length_squared() > 1e-6 else dir.cross(Vector3.RIGHT).normalized()
 	var x := (l1 * l1 - l2 * l2 + far * far) / (2.0 * far)
 	var mid := place[a] + dir * x + side * sqrt(maxf(0.0, l1 * l1 - x * x))
-	turn[a] = _square(mid - place[a], side) * _square(rest[b] - rest[a], rest_hint).transposed()
+	var end := place[a] + dir * far
+	turn[a] = _square(mid - place[a], side) * (limb[5] as Basis)
 	place[b] = mid
-	turn[b] = _square(place[a] + dir * far - mid, side) * _square(rest[c] - rest[b], rest_hint).transposed()
-	place[c] = place[a] + dir * far
+	turn[b] = _square(end - mid, side) * (limb[6] as Basis)
+	place[limb[2]] = end
 
 
-func show() -> void:
+## first the trunk: after this the hands know where chest, head and shoulders are
+func trunk() -> void:
 	var h: int = at.hips
+	var c: int = at.chest
 	place[h] = hips.origin
 	turn[h] = hips.basis
-	_child("spine", hips.basis * Basis.from_euler(back * 0.45))
-	var c := _child("chest", hips.basis * Basis.from_euler(back))
-	var nod := turn[c].get_rotation_quaternion().slerp(neck.get_rotation_quaternion(), 0.45)
-	_child("neck", Basis(nod))
-	_child("head", neck)
+	_child(at.spine, hips.basis * Basis.from_euler(back * 0.45))
+	_child(c, hips.basis * Basis.from_euler(back))
+	_child(at.neck, Basis(turn[c].get_rotation_quaternion().slerp(neck.get_rotation_quaternion(), 0.45)))
+	_child(at.head, neck)
 	for s in 2:
-		var n: String = SIDES[s]
-		_child("thigh_" + n, hips.basis)
-		_reach("thigh_" + n, "knee_" + n, "foot_" + n, foot[s].origin, hips.basis * Vector3(SIGN[s] * 0.22, 0, -1) + foot[s].basis * Vector3(0, 0, -0.6), Vector3(0, 0, -1))
-		turn[at["foot_" + n]] = foot[s].basis
-		_child("toe_" + n, foot[s].basis * Basis(Vector3.RIGHT, toe[s]))
-		var k := _child("collar_" + n, turn[c])
-		place[k] += turn[c] * Vector3(0, shrug[s], 0)
-		_child("arm_" + n, turn[c])
-		_reach("arm_" + n, "elbow_" + n, "hand_" + n, hand[s].origin, turn[c] * elbow[s], Vector3(0, 0, 1))
-		turn[at["hand_" + n]] = hand[s].basis
-		for f: int in fingers[s]:
-			_curl(f, s)
-	for i in up.size():
+		var d := _side[s]
+		_child(d.collar, turn[c])
+		place[d.collar] += turn[c] * Vector3(0, shrug[s], 0)
+		_child(d.arm, turn[c])
+
+
+## then arms and legs, and all of it onto the skeleton
+func limbs() -> void:
+	var c: int = at.chest
+	for s in 2:
+		var d := _side[s]
+		_child(d.thigh, hips.basis)
+		_reach(d.leg, foot[s].origin, hips.basis * Vector3(SIGN[s] * 0.22, 0, -1) + foot[s].basis * Vector3(0, 0, -0.6))
+		turn[d.foot] = foot[s].basis
+		_child(d.toe, foot[s].basis * Basis(Vector3.RIGHT, toe[s]))
+		_reach(d.reach, hand[s].origin, turn[c] * elbow[s])
+		turn[d.hand] = hand[s].basis
+		if absf(close[s] - _fist[s]) > 0.002:
+			_fist[s] = close[s]
+			for f: int in fingers[s]:
+				var much: float = close[s] * (0.75 if bones.get_bone_name(f).begins_with("thumb_") else 1.35)
+				bones.set_bone_pose_rotation(f, Quaternion(d.curl, much))
+	for i in _body:
 		var p := up[i]
 		if p < 0:
 			bones.set_bone_pose_position(i, place[i])
 			bones.set_bone_pose_rotation(i, turn[i].get_rotation_quaternion())
 		else:
 			bones.set_bone_pose_rotation(i, (turn[p].transposed() * turn[i]).get_rotation_quaternion())
-			if i == at["collar_R"] or i == at["collar_L"]:
-				bones.set_bone_pose_position(i, turn[p].transposed() * (place[i] - place[p]))
-
-
-func _curl(i: int, s: int) -> void:
-	var n := bones.get_bone_name(i)
-	var hand_at: int = at["hand_" + SIDES[s]]
-	var along := (rest[hand_at] - rest[at["elbow_" + SIDES[s]]]).normalized()
-	var palm := Vector3(-SIGN[s], 0, 0)
-	palm = (palm - along * palm.dot(along)).normalized()
-	var axis := along.cross(palm)                                # turning about this takes the finger into the palm
-	var p := up[i]
-	place[i] = place[p] + turn[p] * (rest[i] - rest[p])
-	var much: float = close[s] * (0.75 if n.begins_with("thumb_") else 1.35)
-	turn[i] = turn[p] * Basis(axis.normalized(), much)
+	for s in 2:
+		var i: int = _side[s].collar
+		bones.set_bone_pose_position(i, turn[c].transposed() * (place[i] - place[up[i]]))

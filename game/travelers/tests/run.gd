@@ -81,7 +81,8 @@ func guest() -> Traveler:
 	var n := g.call_one()
 	var t: Traveler = g.who[n]
 	t.new_run()
-	t.skip_to("waiting", t.spot, t.yaw, "")
+	t.skip_to(t.spot, t.yaw, true, "")
+	t.wait_here()
 	return t
 
 
@@ -106,12 +107,14 @@ func _a_whole_visit() -> void:
 		far = maxf(far, (t.global_transform * t.puppet.joint("hand_R")).distance_to(b.global_position))
 	check("the bowl stays in its hands", far < 0.20, far)
 	check("takes it to its seat", await until(func() -> bool: return t.state == "eating" and t.sitting >= 1.0, 25.0), t.state)
-	check("eats up", await until(func() -> bool: return not t._holding, 25.0), t.state)
+	check("eats up and brings the bowl back", await until(func() -> bool: return t.state == "returning", 25.0), t.state)
 	check("the bowl is empty", soup.dish[b.id].amount < 0.05, soup.dish[b.id])
+	check("puts it on the counter", await until(func() -> bool: return not t._holding, 25.0), t.state)
 	await wait(0.3)
 	check("the bowl is ours again", b.boss == 1 and not b.freeze, [b.boss, b.freeze])
+	await wait(0.5)
+	check("and stands there", b.global_position.y > 0.95 and b.global_position.z > 0.3, b.global_position)
 	check("goes away", await until(func() -> bool: return g.who.is_empty(), 40.0), t.state if is_instance_valid(t) else "")
-	check("the bowl is back on the cart", await until(func() -> bool: return b.global_position.y > 0.95, 6.0), b.global_position)
 
 
 func _faces() -> void:
@@ -201,18 +204,27 @@ func _solid_food() -> void:
 	check("and is eaten", k.items.size() == left - 1 or t.face.shown == "disgusted", [k.items.size(), left, t.state])
 
 
-## what a friend sees who comes in the middle of it
+## what a friend sees who comes in the middle of it, whatever is going on just then: the same one goes on and ends the visit
 func _late_friend() -> void:
-	var t := guest()
-	fill(bowl())
-	put(bowl(), Vector3(0.3, 1.003, 0.47))
-	await until(func() -> bool: return t.state == "eating" and t.sitting >= 1.0, 40.0)
-	var told := g.pack()
-	g.unpack(told)
-	await wait(0.2)
-	var u: Traveler = g.who.values()[0]
-	check("the same one sits there", u != t and u.state == "eating" and u.sitting >= 1.0, u.state)
-	check("with its bowl", u._holding and u.bowl == bowl() and bowl().global_position.distance_to(u.global_position) < 1.5, u.bowl)
+	for at in ["coming", "fetching", "tasting", "settling", "eating", "returning", "giving"]:
+		var t := guest() if at != "coming" else g.who[g.call_one()] as Traveler
+		var b := bowl()
+		fill(b)
+		put(b, Vector3(0.3, 1.003, 0.47))
+		if not await until(func() -> bool: return t.state == at, 60.0):
+			check("gets as far as " + at, false, t.state)
+			continue
+		await wait(0.4)
+		at = t.state
+		var spot := t.spot
+		g.unpack(g.pack())
+		await wait(0.1)
+		var u: Traveler = g.who.values()[0]
+		check("the same place while " + at, u != t and u.spot.distance_to(spot) < 0.3, [u.spot, spot])
+		check("the bowl in its hands while " + at, u._holding == (at not in ["coming", "fetching"]), u._holding)
+		check("goes on from " + at, await until(func() -> bool: return g.who.is_empty(), 100.0), u.state if is_instance_valid(u) else "")
+		check("and the bowl is ours, from " + at, b.boss == 1 and b.global_position.y > 0.95, [b.boss, b.global_position])
+		k.tidy()
 
 
 ## feet reach the ground they stand on, all the way

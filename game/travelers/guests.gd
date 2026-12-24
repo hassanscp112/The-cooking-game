@@ -18,7 +18,10 @@ const SEATS := [
 	{at = Vector3(2.98, 0, 3.80), high = 0.415, face = 0.22, by = [Vector3(1.35, 0, 3.98), Vector3(2.1, 0, 3.93)]},
 	{at = Vector3(2.16, 0, 3.96), high = 0.415, face = -0.10, by = [Vector3(1.35, 0, 3.98)]}]
 const COUNTER_Z := 1.10
+const PUT_Z := 0.47
 const COUNTER_WAY := [Vector3(1.05, 0, 3.0)]
+const FROM_FIRE := [Vector3(1.5, 0, 3.72)]
+const TO_FIRE := [Vector3(1.05, 0, 3.0), Vector3(1.35, 0, 3.85)]
 const FIRE := Vector3(2.35, 0.35, 2.75)
 
 var kitchen: Kitchen
@@ -28,7 +31,7 @@ var figure := Callable(StandIn, "build")                 # what they look like; 
 var coming := false                                      # travelers come by themselves
 var _next := 1
 var _wait := 1.0
-var _meals := {}                                         # number -> {bowl, face, home}
+var _meals := {}                                         # number -> {bowl, face, back: where the bowl goes at the end}
 var _asked := {}                                         # number -> true while its hands are out
 
 
@@ -94,8 +97,11 @@ func _keep_bowls() -> void:
 		if b.holders:                                        # taken back!
 			for o in b.cargo:
 				o.set_boss(b.boss)
-			t.robbed()
-			_meals.erase(n)
+			if t.state in ["returning", "giving"]:
+				t.relieved()                                        # it wanted to bring it back anyway
+			else:
+				t.robbed()
+				_meals.erase(n)
 		elif b.boss != NOBODY:
 			b.set_boss(NOBODY)
 
@@ -189,8 +195,12 @@ func _nearest_cook(t: Traveler) -> Variant:
 func _fetch(n: int, id: int) -> void:
 	var it := kitchen.thing(id)
 	if who.has(n) and it:
-		var p := it.global_position
-		who[n].fetch(it, [Vector3(1.5, 0, 3.72)] + COUNTER_WAY, Vector3(clampf(p.x, -1.3, 1.3), 0, COUNTER_Z))
+		_meals[n] = {bowl = id}
+		who[n].fetch(it, FROM_FIRE + COUNTER_WAY, _before(it.global_position))
+
+
+func _before(p: Vector3) -> Vector3:
+	return Vector3(clampf(p.x, -1.3, 1.3), 0, COUNTER_Z)
 
 
 @rpc("authority", "reliable")
@@ -203,6 +213,7 @@ func _invite(n: int, on: bool) -> void:
 func _accept(n: int, id: int) -> void:
 	var it := kitchen.thing(id)
 	if who.has(n) and it:
+		_meals[n] = {bowl = id}
 		who[n].accept(it)
 
 
@@ -244,9 +255,30 @@ func _on_finished(face: String, n: int) -> void:
 		return
 	var t: Traveler = who[n]
 	if face == "empty" or not Taste.eats_up(face):
-		_all(_done, [n, face == "empty"])
+		_all(_done, [n, _free_place(n), face == "empty"])
 	else:
 		_all(_settle, [n, t.sitting > 0.5])
+
+
+## a free spot on the forest side of the counter, the nearest to where it is
+func _free_place(n: int) -> float:
+	var t: Traveler = who[n]
+	var best := 0.5
+	var least := INF
+	for i in 9:
+		var x := -1.0 + 0.25 * i
+		var far := absf(x - t.spot.x)
+		for it in kitchen.items:
+			var p := it.global_position
+			if it != t.bowl and p.y > 0.9 and Vector2(p.x - x, p.z - PUT_Z).length() < 0.24:
+				far += 5.0
+		for m: int in _meals:
+			if m != n and _meals[m].has("back") and absf(_meals[m].back - x) < 0.6:
+				far += 3.0
+		if far < least:
+			least = far
+			best = x
+	return best
 
 
 @rpc("authority", "reliable")
@@ -254,41 +286,54 @@ func _settle(n: int, sits: bool) -> void:
 	if not who.has(n):
 		return
 	if sits:
-		who[n].eat_up()
+		_sure(n).eat_up()
 	else:
-		who[n].settle_down([COUNTER_WAY[0], Vector3(1.35, 0, 3.85)])
+		_sure(n).settle_down(TO_FIRE)
 
 
-## the bowl goes back to the counter, and the traveler into the forest
+## a device that fell behind may not have come to the taking yet: it has the bowl now
+func _sure(n: int) -> Traveler:
+	var t: Traveler = who[n]
+	var it := kitchen.thing(_meals.get(n, {}).get("bowl", -1))
+	if not t._holding and it:
+		t.catch_up(it)
+	return t
+
+
+## the bowl goes back to the counter, at `x`, and the traveler into the forest
 @rpc("authority", "reliable")
-func _done(n: int, all_eaten: bool) -> void:
+func _done(n: int, x: float, all_eaten: bool) -> void:
 	if not who.has(n):
 		return
-	var t: Traveler = who[n]
+	var t := _sure(n)
 	var b := t.bowl
+	if _meals.has(n):
+		_meals[n].back = x
 	if b and all_eaten:
 		for o in b.cargo.duplicate():
 			kitchen.remove_item(o.id)
-	var at_table := t.sitting < 0.5
-	if at_table:
-		t.give_back(Vector3(t.global_position.x, Traveler.COUNTER + 0.002, 0.50))
-	else:                                                    # leaves it where it sat
-		t.give_back(Vector3(t.global_position.x, 0, t.global_position.z) + t.global_basis * Vector3(0.30, 0, 0.30) + Vector3.UP * 0.42)
+	var place := Vector3(x, Traveler.COUNTER + 0.002, PUT_Z)
+	var near := t.spot.distance_to(_before(place)) < 1.2
+	t.bring_back([] if near else (FROM_FIRE if t.sitting > 0.5 else []) + COUNTER_WAY, _before(place), place)
 	while is_instance_valid(t) and t._holding:
 		await get_tree().process_frame
-	if b and is_instance_valid(b) and b.holders.is_empty():
-		var full := b.cargo.duplicate()
-		b.empty_out()
-		for o: Item in full:
-			o.set_boss(1)
-		b.set_boss(1)
-		b.reset_physics_interpolation()
+	if not is_instance_valid(t) or t.state != "free":        # somebody took it out of its hands
+		return
+	if is_instance_valid(b) and b.holders.is_empty():
+		_ours_again(b)
 	_meals.erase(n)
-	if is_instance_valid(t):
-		await get_tree().create_timer(0.7).timeout
-		if is_instance_valid(t):
-			var way := ([] if at_table else [Vector3(1.35, 0, 3.95)]) + [FOREST[3], FOREST[2], FOREST[1], FOREST[0]]
-			t.leave(([COUNTER_WAY[0]] + [FOREST[2], FOREST[1], FOREST[0]]) if at_table else way)
+	await get_tree().create_timer(0.7).timeout
+	if is_instance_valid(t) and t.state == "free":
+		t.leave(COUNTER_WAY + [FOREST[2], FOREST[1], FOREST[0]])
+
+
+func _ours_again(b: Item) -> void:
+	var full := b.cargo.duplicate()
+	b.empty_out()
+	for o: Item in full:
+		o.set_boss(1)
+	b.set_boss(1)
+	b.reset_physics_interpolation()
 
 
 func _on_gone(n: int) -> void:
@@ -307,12 +352,12 @@ func tidy() -> void:
 	_meals.clear()
 
 
-## a friend who comes later sees them sitting where they sit
+## a friend who comes later sees them where they are, and they go on from there
 func pack() -> Array:
 	var out := []
 	for n: int in who:
 		var t: Traveler = who[n]
-		out.append([n, SEATS.find(t.seat_spot), t.state, t.spot, t.yaw, t.face.shown, t.bowl.id if t._holding and t.bowl else -1])
+		out.append([n, SEATS.find(t.seat_spot), t.state, t.spot, t.yaw, t.sitting > 0.5, t.face.shown, t._holding, _meals.get(n, {})])
 	return out
 
 
@@ -320,18 +365,34 @@ func unpack(list: Array) -> void:
 	for t: Traveler in who.values():
 		t.queue_free()
 	who.clear()
+	_meals.clear()
 	for g: Array in list:
-		var t := _new(g[0], g[1])
-		t.skip_to(g[2], g[3], g[4], g[5])
-		if g[6] >= 0:
-			_give_later.call_deferred(t, g[6])
+		if g[2] in ["free", "leaving", "away"]:                 # its back is all there is left to see
+			continue
+		_new(g[0], g[1])
+		if g[8]:
+			_meals[g[0]] = g[8]
+		_go_on.call_deferred(g[0], g)                            # the things are laid out after the pieces are unpacked
 
 
-func _give_later(t: Traveler, id: int) -> void:                # the things are laid out after the pieces are unpacked
-	var it := kitchen.thing(id)
-	if it and is_instance_valid(t):
-		t.bowl = it
-		t._bowl_way.jump(t._carry)
-		t._holding = true
-		for s in 2:
-			t.hands[s].jump(t._on_bowl.bind(s))
+func _go_on(n: int, g: Array) -> void:
+	if not who.has(n):
+		return
+	var t: Traveler = who[n]
+	var meal: Dictionary = g[8]
+	var it := kitchen.thing(meal.get("bowl", -1))
+	t.skip_to(g[3], g[4], g[5], g[6], it if g[7] else null)
+	match g[2]:
+		"coming", "here": t.arrive([], t.seat_spot)
+		"waiting": t.wait_here()
+		"fetching", "at_counter":
+			if it: _fetch(n, it.id)
+		"taking":
+			if it: t.accept(it)
+		"tasting", "tasted":
+			t.state = g[2]
+			if g[6] == "" and meal.has("face"):
+				t.taste(meal.face)
+		"settling": t.settle_down([])
+		"eating", "done": t.eat_up()
+		"returning", "giving": _done(n, meal.get("back", 0.0), false)

@@ -215,6 +215,15 @@ func _take_seat(run: int) -> void:
 		_pass_time(run)
 
 
+func _get_up(run: int) -> bool:
+	if not _holding:
+		close = Vector2(0.35, 0.35)
+		for s in 2:
+			hands[s].go(hang.bind(s), 1.2, Vector3(0, 0, -0.08), 0.25)
+	rise()
+	return await _until(func() -> bool: return sitting <= 0.0, run)
+
+
 ## what somebody does who waits for food by a fire
 func _pass_time(run: int) -> void:
 	while await rest(_luck.randf_range(1.2, 2.6), run):
@@ -259,11 +268,7 @@ func fetch(it: Item, way: Array, from: Vector3) -> void:
 	lean = Vector3.ZERO
 	tilt = Vector3.ZERO
 	see(func() -> Variant: return it.global_position if is_instance_valid(it) else null)
-	if sitting > 0.0:
-		for s in 2:
-			hands[s].go(hang.bind(s), 1.2, Vector3(0, 0, -0.08), 0.25)
-		rise()
-		if not await _until(func() -> bool: return sitting <= 0.0, run): return
+	if sitting > 0.0 and not await _get_up(run): return
 	walk(way + [from], 0.0)
 	if not await _arrived(run): return
 	state = "at_counter"
@@ -451,9 +456,15 @@ func eat_up() -> void:
 	finished.emit("empty")
 
 
-## puts the bowl down on the ground beside its seat or back on the counter, `place` in the world
-func give_back(place: Vector3) -> void:
+## carries the bowl back to the counter, `from`: where to stand, `place`: where the bowl goes, both in the world
+func bring_back(way: Array, from: Vector3, place: Vector3) -> void:
 	var run := new_run()
+	state = "returning"
+	see(null)
+	_tip_to = 0.0
+	if sitting > 0.0 and not await _get_up(run): return
+	walk(way + [from], 0.0)
+	if not await _arrived(run): return
 	state = "giving"
 	see(_at_bowl)
 	lean = Vector3(0.20, 0, 0)
@@ -467,18 +478,31 @@ func give_back(place: Vector3) -> void:
 	state = "free"
 
 
+## a cook takes the empty bowl out of its hands
+func relieved() -> void:
+	new_run()
+	_let_go()
+	lean = Vector3.ZERO
+	hands_free(0.6)
+	state = "free"
+
+
+## has it at once, without the reaching
+func catch_up(it: Item) -> void:
+	bowl = it
+	for s in 2:
+		hands[s].go(_on_bowl.bind(s), 0.3)
+	_have()
+	_bowl_way.go(_carry, 0.4)
+
+
 ## away into the forest
 func leave(way: Array) -> void:
 	var run := new_run()
 	state = "leaving"
 	breath = 1.0
 	lean = Vector3.ZERO
-	if sitting > 0.0:
-		hands_free(1.0)
-		for s in 2:
-			hands[s].go(hang.bind(s), 1.2, Vector3(0, 0, -0.08), 0.25)
-		rise()
-		if not await _until(func() -> bool: return sitting <= 0.0, run): return
+	if sitting > 0.0 and not await _get_up(run): return
 	see(cook if cook.is_valid() else null)
 	tilt = Vector3(-0.30, 0, 0)                                      # a nod to the cook
 	if not await rest(0.45, run): return
@@ -518,26 +542,28 @@ func robbed() -> void:
 		await _take_seat(run)
 
 
-## for a friend who comes in the middle of it: straight to where it is by now
-func skip_to(what: String, where: Vector3, facing: float, face_: String) -> void:
+## for a friend who comes in the middle of it: straight to where it is by now, with what it has in its hands. Guests lets it go on from there.
+func skip_to(where: Vector3, facing: float, sits: bool, face_: String, has: Item = null) -> void:
+	new_run()
 	visible = true
-	if what in ["waiting", "eating", "done"]:
+	if sits:
 		stand_at(seat_spot.at, seat_spot.face)
 		seat = seat_spot.high
 		sitting = 1.0
 		for s in 2:
 			hands[s].jump(on_knee.bind(s))
-		state = what
-		if what == "waiting":
-			_pass_time(new_run())
-	elif what == "coming":
-		stand_at(where, facing)
-		arrive([], seat_spot)
-	elif what == "leaving":
-		visible = false
-		state = "away"
-		gone.emit.call_deferred()
 	else:
 		stand_at(where, facing)
-		state = what
 	face.say(face_)
+	if has:
+		bowl = has
+		_bowl_way.jump(_carry)
+		_holding = true
+		close = Vector2(0.42, 0.42)
+		for s in 2:
+			hands[s].jump(_on_bowl.bind(s))
+
+
+func wait_here() -> void:
+	state = "waiting"
+	_pass_time(new_run())

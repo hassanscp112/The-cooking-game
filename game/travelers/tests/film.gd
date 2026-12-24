@@ -88,7 +88,8 @@ func _do(c: String) -> void:
 			var t: Traveler = g.who[k]
 			t.new_run()
 			if w[0] == "seat":
-				t.skip_to("waiting", t.spot, t.yaw, "")
+				t.skip_to(t.spot, t.yaw, true, "")
+				t.wait_here()
 			else:
 				t.stand_at(Vector3(0.6, 0, 1.75), 0.0)
 				t.visible = true
