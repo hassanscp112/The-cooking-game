@@ -100,7 +100,62 @@ def forest():
     return out
 
 
-TREES = forest()
+# ------------------------------------------------------------ the water behind the cart
+STREAM = curve(L['stream'], .2)
+stream = Line(STREAM)
+POOL, LEVEL, DIP = L['pool'], L['level'], L['dip']
+_sp = stream.at(np.array([POOL[:2]]))[0][0]
+_in, _out = _sp - POOL[3] - .02, _sp + POOL[2] * .92       # where the stream runs into the pool, and where it leaves it
+FALLS = [(_in - .42, .20, .30), (_in - 2.7, .24, .32), (_in - 6.0, .30, .36), (_in - 10.5, .34, .40), (_out + 2.2, .12, .30)]       # begins at, how deep, how long
+
+
+def level(s):
+    """how high the water stands at a place along the stream"""
+    s = np.asarray(s, float)
+    y = LEVEL + .022 * np.maximum(_in - .42 - s, 0) - .012 * np.maximum(s - _out, 0)
+    for a, deep, long in FALLS:
+        y = y + (deep * (1 - np.clip((s - a) / long, 0, 1)) if a < _sp else -deep * np.clip((s - a) / long, 0, 1))
+    return y
+
+
+def brim(q):
+    """metres from the water's edge, negative in the water; also how far along the stream, and whether it is the pool"""
+    q = np.atleast_2d(np.asarray(q, float))
+    s, d = stream.at(q)
+    w = N2.fbm(lift(q, 21.), .9, 2) - .5
+    run = np.abs(d) - L['stream_half'] * (1 + .5 * np.sin(s * .9)) ** .5 + .30 * w
+    k = np.hypot((q[:, 0] - POOL[0]) / POOL[2], (q[:, 1] - POOL[1]) / POOL[3])
+    dip = step(1.0, .5, np.abs(q[:, 0] - (DIP[0] + DIP[1]) / 2)) * step(-4.4, -4.0, q[:, 1])       # the rim is straight where one kneels
+    pool = (k - 1) * min(POOL[2:]) * np.maximum(1, k ** .2) + .34 * w * (1 - dip)
+    return np.minimum(run, pool), np.where(pool < run, np.clip(s, _in, _out), s), pool < run
+
+
+def off_the_water(trees):
+    """a tree that would stand in the stream steps back from it"""
+    out = []
+    for i, t in enumerate(trees):
+        q = np.array(t['at'], float)
+        need = t['solid'] * 1.35 + .30
+        for _ in range(60):
+            b = brim([q])[0][0]
+            if b > need:
+                break
+            e = .05
+            g = np.array([brim([q + [e, 0]])[0][0] - brim([q - [e, 0]])[0][0], brim([q + [0, e]])[0][0] - brim([q - [0, e]])[0][0]])
+            q = q + unit(g) * .12
+        moved = np.hypot(*(q - t['at'])) > .01
+        if moved and i > len(L['trees']) and any(np.hypot(*(q - o['at'])) < (t['solid'] + o['solid']) * 1.3 for o in out):
+            continue
+        t['at'] = [float(q[0]), float(q[1])]
+        out.append(t)
+    return out
+
+
+def lift(p, k):
+    return np.stack([p[..., 0] + 40, np.full(p.shape[:-1], k), p[..., 1] + 40], -1)
+
+
+TREES = off_the_water(forest())
 _t = np.array([t['at'] for t in TREES])
 _ts = np.array([1.9 if t['kind'] == 'Oak' else t['size'] for t in TREES])
 _trunk = cKDTree(_t)
@@ -115,10 +170,6 @@ def near_trunk(q):
 
 
 # ------------------------------------------------------------ the ground
-def lift(p, k):
-    return np.stack([p[..., 0] + 40, np.full(p.shape[:-1], k), p[..., 1] + 40], -1)
-
-
 def ruts(s, d, half, deep, seed):
     """wheel tracks that wander: a main pair, and older ones beside it"""
     w = (N2.fbm(np.stack([s * .5 + 7, np.full_like(s, seed), np.zeros_like(s)], -1), .5, 2) - .5) * .5
@@ -130,8 +181,17 @@ def ruts(s, d, half, deep, seed):
     return out
 
 
-def height(q):
-    """(n, 2) places -> (n,) metres. The clearing is flat at 0, where the cart, the fire and the logs stand."""
+SUNK = .055                                     # so deep the paving stones' joints are
+
+
+def paved(q):
+    """1 where the road has its stones, 0 beside it"""
+    return step(HALF + .22, HALF - .02, np.abs(road.at(np.atleast_2d(q))[1]))
+
+
+def height(q, feet=True):
+    """(n, 2) places -> (n,) metres. The clearing is flat at 0, where the cart, the fire and the logs stand.
+    feet: the tops of the paving stones and the water, for all that walks or falls; without: the earth under them"""
     q = np.atleast_2d(np.asarray(q, float))
     out = outside(q)
     s, d = road.at(q)
@@ -149,11 +209,19 @@ def height(q):
     h = h * (1 - flat) + flat * (ruts(ts, td, TRACK_HALF, .055, 9.) * step(2.2, 4.4, np.hypot(q[:, 0], q[:, 1])))
     r = 1 - step(HALF + .05, HALF + .95, np.abs(d))
     climb = 1.15 * step(9., 27., s - _mid) + .35 * step(-10., -26., s - _mid)      # it climbs into the mist, so one sees it go
-    bed = climb - .15 + .05 * (1 - np.clip(np.abs(d) / HALF, 0, 1) ** 2) + ruts(s, d, HALF, .11, 1.) + .05 * n
+    # the road leans a little toward the camp and is higher in its middle, so one sees its stones from behind the counter
+    bed = climb - .02 + .055 * (1 - np.clip(np.abs(d) / HALF, 0, 1) ** 2) + .050 * far + ruts(s, d, HALF, .042, 1.) + .04 * n
     h = h * (1 - r) + bed * r
     calm = 1 - step(1.9, 2.6, np.hypot(q[:, 0] - FIRE[0], q[:, 1] - FIRE[2]))
     small = (N2.fbm(lift(q, 5.), 1.1, 2) - .5) * .045 * (1 - calm) * step(1.9, 3., np.hypot(q[:, 0] / 1.5, q[:, 1]))
-    return h + small * (1 - r)
+    h = h + small * (1 - r)
+    if not feet:
+        h = h - SUNK * paved(q)
+    b, ws, pool = brim(q)
+    y = level(ws)
+    bank = np.clip(h, y + .13 * step(0, .5, b) - 3. * step(.7, 2.6, b), y + .035 + np.maximum(b, 0) * (.55 + .25 * n) + 2. * step(2.5, 6., b))
+    deep = np.where(pool, .50 * step(.02, -.24, b), .17 * step(.02, -.30, b))
+    return np.where(b > 0, bank, y - (.03 if feet else deep))
 
 
 # ------------------------------------------------------------ what the fire sees

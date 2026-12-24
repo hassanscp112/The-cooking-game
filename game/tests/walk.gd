@@ -50,6 +50,14 @@ func _ready() -> void:
 		if reach.call(Vector2(c.road[i][0], c.road[i][1])):
 			walked += 0.8
 	_says(walked > 30.0, "%.0f m of road can be walked, %.0f square metres in all" % [walked, seen.size() * 0.04])
+	var dip := Vector2(c.water.dip[0], c.water.dip[2])
+	_says(reach.call(dip) and Clearing.room_for(dip).distance_to(dip) < 0.02 and Clearing.water_at(dip) == -INF, "a cook reaches the stone at the pool, %.2f m behind the counter" % (-0.74 - dip.y))
+	var under := true
+	for z: float in [0.3, 0.5, 0.75]:
+		for x: float in [-0.3, 0.0, 0.3]:
+			under = under and Clearing.water_at(dip + Vector2(x, -z)) == float(c.water.level)
+	_says(under, "and has the pool's water before the knees, %.2f m below the stone" % (c.water.dip[1] - c.water.level))
+	var wet := 0
 	# a drunk walk that pushes against everything
 	var r := RandomNumberGenerator.new()
 	r.seed = 5
@@ -62,11 +70,16 @@ func _ready() -> void:
 		var n := Clearing.room_for(q + Vector2.from_angle(way) * 0.06)
 		jump = maxf(jump, n.distance_to(q))
 		q = n
+		if Clearing.water_at(q) > -INF:
+			wet += 1
+			if wet < 6:
+				print("     wet at ", q)
 		for o: Array in c.circles:
 			deep = maxf(deep, o[2] - q.distance_to(Vector2(o[0], o[1])))
 		for b: Dictionary in c.bars:
 			deep = maxf(deep, b.r - q.distance_to(Geometry2D.get_closest_point_to_segment(q, Vector2(b.a[0], b.a[2]), Vector2(b.b[0], b.b[2]))))
 	_says(deep < 0.0, "3.6 km of pushing against everything: never inside something solid (nearest %.2f m)" % -deep)
+	_says(wet == 0, "never in the water (%d times)" % wet)
 	_says(jump < 0.35, "and never thrown about (largest step %.2f m)" % jump)
 	print("     gaps: cart to ring %.2f, ring to logs %.2f and %.2f, between the logs' far ends %.2f, far ends to the road %.2f" % _gaps(c))
 	# what a phone has to draw
