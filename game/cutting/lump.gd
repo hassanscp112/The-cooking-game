@@ -349,10 +349,10 @@ static func _ears(q: PackedVector2Array, way: float) -> PackedInt32Array:
 ## a few outer points, enough for the physics: the farthest ones in evenly spread directions
 func hull(at: Vector3, count := 26) -> PackedVector3Array:
 	var best := PackedInt32Array()
-	for k in count:
+	for k in count + 6:
 		var y := 1.0 - 2.0 * (k + 0.5) / count
 		var a := k * 2.39996
-		var dir := Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y))
+		var dir: Vector3 = Vector3(cos(a) * sqrt(1.0 - y * y), y, sin(a) * sqrt(1.0 - y * y)) if k < count else [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][k - count]
 		var far := -INF
 		var i := 0
 		for j in p.size():

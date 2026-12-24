@@ -7,7 +7,7 @@ extends Node
 
 const MOST := 120                         # more pieces than this and only big ones can still be cut
 const THIN := 0.0018                      # the thinnest slice, metres
-const TOUCH := 0.0014                     # this close to the board is through
+const TOUCH := 0.003                      # this close to the bottom is through: the physics shape of a food is a little smaller than its picture
 
 signal through(food: Food, piece: Food)   # a cut has just gone through
 signal bites(food: Food)                  # the edge has just gone in
@@ -174,7 +174,7 @@ func _deeper(s: Slit, heel: Vector3, tip: Vector3) -> void:
 	s.deep = clampf((hi - at) / maxf(hi - lo, 0.0001), 0.0, 1.0)
 	for p in s.paints:
 		p.set_shader_parameter("edge", Vector4(up.x, up.y, up.z, at))
-	if at < lo + TOUCH:
+	if at < lo + minf(TOUCH, (hi - lo) * 0.5):
 		_finish(s)
 
 

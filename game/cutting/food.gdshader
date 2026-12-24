@@ -41,10 +41,10 @@ vec3 inside(vec3 p) {
 	vec2 r = (q - s.xy) / (s.z * wide);
 	vec2 at;
 	if (profile) {
-		at = vec2(length(r), clamp((0.062 - p.y) / 0.064, 0.0, 1.0)) * 0.98 + 0.01;
+		at = vec2(length(r), clamp((0.062 - p.y / 1.28) / 0.064, 0.0, 1.0)) * 0.98 + 0.01;
 		at *= 96.0;
 	} else {
-		r *= 1.0 + 0.035 * sin(along * 260.0) + 0.02 * sin(along * 610.0 + 1.0);       // nothing grows perfectly straight
+		r *= 1.0 + 0.035 * sin(along * 200.0) + 0.02 * sin(along * 480.0 + 1.0);       // nothing grows perfectly straight
 		at = clamp(r / 1.06 * 0.5 + 0.5, 0.01, 0.99) * (lies && leaf < 1.0 ? 96.0 : 128.0);
 	}
 	return texture(paint, (at + vec2(0.0, 128.0)) / 256.0).rgb;

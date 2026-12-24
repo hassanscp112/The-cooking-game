@@ -185,6 +185,22 @@ func _do(c: String) -> void:
 			_mark = w[1]
 		"see":
 			print("SEE state ", f.state, " job ", f.job, " over ", f.over.kind if f.over else "", " held ", f.hand().held.kind if f.hand().held else "", " cargo ", f.hand().held.cargo.size() if f.hand().held else 0, " done ", f.done, " place ", f._place.origin.snappedf(0.001), f._place_ok)
+		"open":                                             # open NAME DX DY DZ D X Z: cut it there and lay the piece down at X Z, its cut face up
+			var fd: Food = thing(w[1])
+			var cu := main.kitchen.get_node("Cuts")
+			var n := Vector3(float(w[2]), float(w[3]), float(w[4])).normalized()
+			var id := main.kitchen.new_id()
+			var pc: Food = cu._split(fd, n, float(w[5]), id, true, 1)
+			if pc:
+				var b := Basis(Quaternion(n, Vector3.UP))
+				pc.global_transform = Transform3D(b, Vector3(float(w[6]), 1.035 - pc.lump.along(n).x + pc.mid.dot(n), float(w[7])))
+				pc.freeze = true
+		"cutting":                                          # where the knife is in its work
+			var j: HandJob = f._job
+			var cuts := main.kitchen.get_node("Cuts")
+			var e: Array = cuts.edge_of(f.hand().held) if f.hand().held else [Vector3.ZERO]
+			print("CUT state ", j._state if j else -1, " auto ", j._auto if j else 0, " high ", snappedf(j._high, .0001) if j else 0, " want ", snappedf(j._want, .0001) if j else 0, " top ", snappedf(j._top, .0001) if j else 0, " floor ", snappedf(j._floor, .0001) if j else 0,
+				" edge ", (f.hand().held.global_transform * e[0]).snappedf(.0001) if f.hand().held else 0, " slits ", cuts.slits.values().map(func(x: Object) -> float: return snappedf(x.deep, .01)), " skid ", cuts._skid.keys(), " things ", main.kitchen.items.size())
 		"say":
 			for it in main.kitchen.items:
 				print(it.id, " ", it.kind, " ", it.global_position.snappedf(0.001), " up ", snappedf(it.global_basis.y.y, 0.01), " v ", snappedf(it.linear_velocity.length(), 0.01), " held ", it.holders.size(), " boss ", it.boss)

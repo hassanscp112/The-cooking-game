@@ -18,6 +18,7 @@ from sdfkit import Glb, Noise, bake, hexc, mesh, normals_of, occlusion, picture,
 SCANS, OUT = sys.argv[1:3]
 os.makedirs(OUT, exist_ok=True)
 S = 256
+BIG = 1.28                                 # food is a little larger than life, like the tools: it is what the game is about
 folder = lambda n: os.path.join(SCANS, n)
 raw = lambda n, f='colour': np.asarray(Image.open(os.path.join(folder(n), f + '.jpg')).convert('RGB'), float) / 255
 lum = lambda c: c @ [.3, .59, .11]
@@ -121,7 +122,8 @@ def write(name, body, skin, inside, spine, more=''):
     sheet[:S // 2] = skin
     p = inside.shape[0]
     sheet[S // 2:S // 2 + p, :p] = inside
-    body.v = np.round(body.v, 6)
+    body.v = np.round(body.v * BIG, 6)
+    spine = (spine[0] * BIG, spine[1] * BIG, [np.asarray(s) * BIG for s in spine[2]])
     glb.add(name, body.v, body.n, body.uv(), body.t, mat)
     picture(os.path.join(OUT, name.lower() + '.png'), body.touch(sheet) if hasattr(body, 'touch') else sheet)
     q = body.v[body.t]
@@ -350,7 +352,16 @@ def meat():
     big = sorted(D, key=lambda d: -d[2].mean())[:2]
     c = raw('food_meat-raw')
     inside = round_disc(c, big[0], 128, .955)
-    inside = grade(np.clip((inside - .45) * 1.5 + .40, 0, 1), 1.02, .95, (1.0, .84, .84))
+    def raw_meat(q, rim):
+        """the scan is pale ham: its red parts become dark raw meat, its white ones fat"""
+        l = lum(q)
+        flesh = mix(hexc('#5e0f12'), hexc('#b3322b'), step(.30, .62, l)[..., None])
+        fat = np.clip(step(.40, .66, q[..., 1]) + rim, 0, 1)
+        return mix(flesh, mix(hexc('#d9a98a'), hexc('#f0dcbc'), step(.5, .8, l)[..., None]), fat[..., None] * .92)
+    n = len(inside)
+    Y, X = np.meshgrid(np.linspace(-1.06, 1.06, n), np.linspace(-1.06, 1.06, n), indexing='ij')
+    s, a = np.hypot(X, Y), np.arctan2(Y, X)
+    inside = raw_meat(inside, step(0, .035, s - .915 + .035 * np.sin(a * 2 + 1) + .02 * np.sin(a * 5)))      # an uneven edge of fat
     # skin: the fat edge and the flesh under it, from the outer band of both slices
     skin = np.zeros((256, 512, 3))
     a = np.linspace(0, 2 * np.pi, 512, endpoint=False)
@@ -360,7 +371,7 @@ def meat():
         for dd, w, f in ((d, 1 - step(.35, .65, t), 0), (d2, step(.35, .65, t), .8)):
             r = np.interp((a + f) % (2 * np.pi), np.arange(257) / 256 * 2 * np.pi, np.append(dd[2], dd[2][0])) * (.62 + .30 * abs(((t * 3) % 2) - 1))
             skin[i] += pick(c, dd[0] + np.cos(a + f) * r, dd[1] + np.sin(a + f) * r) * w
-    skin = grade(np.clip((skin - .45) * 1.4 + .40, 0, 1), .95, .90, (1.0, .84, .80))
+    skin = grade(raw_meat(skin, 0), .9, .92)
     e = [np.append((mid(t) - [0, low, 0])[:2], R * np.interp(t, ts[1:-1], sh[1:-1])) for t in np.linspace(0, 1, 16)]
     write('Meat', b, size(skin, S, S // 2), inside, (-L / 2, L / 2, e), ', wide = Vector2(1.10, 0.86)')
 
