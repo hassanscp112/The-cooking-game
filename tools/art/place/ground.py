@@ -33,13 +33,23 @@ def points():
     dist = cKDTree(line[:n_road]).query(line[n_road:])[0]
     keep[n_road:] = (dist > .22) & (np.abs(r.at(line[n_road:])[1]) > 2.0)
     line = line[keep]
+    line = line[at.brim(line)[0] > 1.0]
+    # the stream's bed and banks, and the pool's
+    w = at.stream
+    rows = [np.arange(at._sp - 13, at._sp + 11, .42), np.arange(at._sp - 27, at._sp - 13, .9), np.arange(at._sp + 11, at._sp + 21, .9)]
+    beds = np.concatenate([w.point(np.full(11, x) + g.normal(size=11) * .04, np.array([-1.75, -1.15, -.78, -.55, -.30, 0, .30, .55, .78, 1.15, 1.75]) + g.normal(size=11) * .03) for x in np.concatenate(rows)])
+    an = 2 * np.pi * np.arange(30) / 30
+    k = np.hypot((beds[:, 0] - at.POOL[0]) / at.POOL[2], (beds[:, 1] - at.POOL[1]) / at.POOL[3])
+    pool = np.concatenate([np.stack([at.POOL[0] + np.cos(an + e) * (at.POOL[2] + r), at.POOL[1] + np.sin(an + e) * (at.POOL[3] + r)], 1) for r, e in ((-.75, 0), (-.34, .1), (-.16, 0), (-.03, .1), (.08, 0), (.22, .1), (.46, 0), (.85, .1))])
+    beds = np.concatenate([beds[k > 1.55], pool])
+    line = np.concatenate([line, beds[cKDTree(line).query(beds)[0] > .15]])
     # everything else by dice, the closer to the middle the denser
     have = [line]
     q = (g.random((90000, 2)) * 2 - 1) * at.SPAN + [0, 6]
     q = q[np.hypot(q[:, 0], q[:, 1] - 6) < at.SPAN]
     o = np.maximum(at.outside(q), 0)
     gap = .50 + .085 * np.minimum(o, 26)
-    free = (np.abs(r.at(q)[1]) > 2.6 + .35 * gap) & (np.abs(t.at(q)[1]) > 1.6 + .25 * gap)
+    free = (np.abs(r.at(q)[1]) > 2.6 + .35 * gap) & (np.abs(t.at(q)[1]) > 1.6 + .25 * gap) & (at.brim(q)[0] > .55)
     q, gap = q[free], gap[free]
     cell, bins = 3., {}
     kept = []
@@ -83,11 +93,16 @@ def kinds(p):
     camp = 1 - step(2.2, 3.4, fire + 1.8 * rag + .5 * fine)
     path = 1 - step(.45, 1.05, cKDTree(at.curve(np.array(at.L['path_in']), .1)).query(p)[0] + edge)
     between = (1 - step(1.0, 2.0, np.abs(p[:, 0]) + 1.2 * rag)) * ((p[:, 1] > .5) & (p[:, 1] < 4))
-    trod = np.maximum.reduce([on_road, on_track, around, camp, path, between])
+    rim = at.brim(p)[0]
+    water = 1 - step(.10, .42, rim + .5 * edge)
+    fetch = 1 - step(.42, .95, np.hypot(np.maximum(np.abs(p[:, 0] - .5) - .25, 0), np.maximum(np.maximum(-3.3 - p[:, 1], p[:, 1] + 1.2), 0)) + edge)      # trodden by everybody who fetched water
+    trod = np.maximum.reduce([on_road, on_track, around, camp, path, between, water, fetch])
     green = step(.50, .62, at.N2.fbm(q3, .7, 3)) * step(-.5, 1.5, out) * (1 - trod)
     green = np.maximum(green, (1 - step(1.2, 2.2, at.near_trunk(p))) * .9 * (1 - trod))
+    green = np.maximum(green, .95 * (1 - step(.75, 1.5, rim + .9 * rag)) * step(.02, .16, rim) * (1 - fetch) * step(.40, .50, at.N3.fbm(q3, 1.1, 2)))       # wet banks are green
+    green = np.maximum(green, .9 * on_road * step(.50, .60, at.N2.fbm(at.lift(p, 14.), .55, 2)))                                                 # and so are the joints of the old road, in places
     rut = np.exp(-((np.abs(td) - at.WHEEL) / .24) ** 2) * (1 - step(at.TRACK_HALF, at.TRACK_HALF + .3, np.abs(td))) * (1 - .5 * step(.1, .35, rag)) * step(1.6, 2.6, np.hypot(p[:, 0], p[:, 1]))               # the cart brought mud along
-    return np.stack([np.maximum(on_road, rut), 1 - trod, green], 1)
+    return np.stack([np.maximum.reduce([on_road, rut, water]), 1 - trod, green], 1)
 
 
 def ground_map(high):
@@ -116,6 +131,8 @@ def wet(p):
     trod = kinds(p)[:, 1] < .5
     logs = np.min([np.abs(np.hypot(*(p - (at.log_ends(i)[0] + at.log_ends(i)[1])[[0, 2]] / 2).T)) for i in range(2)], 0)
     out = np.maximum(out, .85 * step(.63, .73, at.N3.fbm(q, 1.2, 2)) * trod * step(1.25, 1.9, fire) * step(.5, .9, logs) * step(.7, 1.3, np.hypot(np.maximum(np.abs(p[:, 0]) - 1.72, 0), np.maximum(np.abs(p[:, 1]) - .74, 0))))
+    rim = at.brim(p)[0]
+    out = np.where(rim < .9, np.maximum(out * step(.2, .9, rim), .42 * step(.42, .05, rim)), out)                 # damp earth round the stream, the water there has its own shape
     return np.clip(out, 0, 1)
 
 
@@ -142,7 +159,7 @@ def shades(p):
 
 def ground():
     p = points()
-    h = at.height(p)
+    h, top = at.height(p, feet=False), at.height(p)
     tri = Delaunay(p)
     t = tri.simplices
     v = np.stack([p[:, 0], h, p[:, 1]], 1)
@@ -151,4 +168,4 @@ def ground():
     s = Shape()
     k = shades(p)
     s.mesh(v, t, p / TILE, np.stack([k, k, k, 0 * k + 1], 1))
-    return s, LinearNDInterpolator(tri, h)
+    return s, LinearNDInterpolator(tri, top)

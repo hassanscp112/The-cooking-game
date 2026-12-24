@@ -8,6 +8,7 @@ const SHOULDER := 0.30                                       # so near a cook ge
 static var _camp := {}
 static var _high := PackedByteArray()
 static var FIRE := _v(camp().fire)                           # the ground in the middle of the camp fire
+var water: Water                                             # the stream and its pool, see world/water.gd
 var night := Night.new()                                     # all light, see look/night.gd
 static var plain := "plain" in OS.get_cmdline_user_args()     # the grey version: shapes and distances only
 
@@ -27,7 +28,24 @@ static func fire_power() -> float:
 	return 1.0
 
 
-## how high the ground is, for feet: x and z
+## how high the water stands at x and z, -INF where it is dry. The pool behind the cart is the same height all over
+static func water_at(p: Vector2) -> float:
+	var w: Dictionary = camp().water
+	if Vector2((p.x - w.pool[0]) / w.pool[2], (p.y - w.pool[1]) / w.pool[3]).length() <= 1.0:
+		return w.level
+	var best := -INF
+	var near: float = w.half
+	for i in w.line.size() - 1:
+		var a := Vector2(w.line[i][0], w.line[i][1])
+		var b := Vector2(w.line[i + 1][0], w.line[i + 1][1])
+		var on := Geometry2D.get_closest_point_to_segment(p, a, b)
+		if p.distance_to(on) < near:
+			near = p.distance_to(on)
+			best = lerpf(w.line[i][2], w.line[i + 1][2], a.distance_to(on) / maxf(a.distance_to(b), 0.001))
+	return best
+
+
+## how high the ground is, for feet: x and z. On the water it is just under the surface, so what falls in floats
 static func high(p: Vector2) -> float:
 	var g: Dictionary = camp().ground
 	var u := clampf((p.x - g.x) / g.cell, 0.0, g.wide - 1.001)
@@ -133,6 +151,7 @@ func _cart() -> void:
 ## what each shape wears: three photo tiles, see look/scan.gdshader
 const EVENING_LIGHT := [2.2, 4.8]                            # what the sky gives the forest at Night's 0 and at its 1
 const WEARS := {"Ground": ["earth", "leaves", "moss", "mud"], "Roots": ["bark", "moss", "moss"], "Tree": ["bark", "moss", "moss"], "Rocks": ["stone", "moss", "moss"],
+	"Paving": ["stone", "mud", "moss"], "Water_Stones": ["stone", "mud", "moss"],
 	"Fire_Stones": ["stone", "burned", "moss"], "Logs": ["bark", "burned", "moss"], "Seats": ["bark", "wood", "moss"], "Log_Ends": ["log_end", "burned", "moss"]}
 const GREYS := {"earth": 0.24, "leaves": 0.21, "moss": 0.21, "mud": 0.40, "bark": 0.30, "stone": 0.36, "burned": 0.10, "log_end": 0.46, "wood": 0.38}
 
@@ -148,7 +167,7 @@ func _tile(what: String) -> Texture2D:
 func _wear(kind: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://look/ground.gdshader") if kind == "Ground" else preload("res://look/scan.gdshader")
-	var tiles: Array = WEARS["Tree" if kind.begins_with("Tree") else kind]
+	var tiles: Array = WEARS[kind.get_slice("_", 0) if kind.begins_with("Tree") or kind.begins_with("Paving") else kind]
 	for i in tiles.size():
 		m.set_shader_parameter("tile_" + "abcd"[i], _tile("bark" if plain and tiles[0] == "bark" and tiles[i] == "moss" else tiles[i]))
 	if kind == "Ground":
@@ -158,10 +177,11 @@ func _wear(kind: String) -> ShaderMaterial:
 			m.set_shader_parameter("wet", load("res://assets/place/wet.png"))
 			m.set_shader_parameter("mist", Night.dial(Night.AIR))
 		m.set_shader_parameter("map_at", Vector4(at[0], at[1], at[2], at[2]))
+	if kind.begins_with("Paving") or kind == "Water_Stones":
+		m.set_shader_parameter("tint", Color(1.55, 1.50, 1.42))      # worn bare by wheels and feet: the palest thing on the ground, so the road shows from the cart
 	night.lit(m)
 	m.set_shader_parameter("evening", Night.dial(EVENING_LIGHT))
 	return m
-
 
 
 func _leafy(kind: String) -> ShaderMaterial:
@@ -197,6 +217,12 @@ func _forest() -> void:
 			continue
 		if many.has(kind):
 			_many(mesh, leafy if leafy else bark, many[kind])
+			continue
+		if kind == "Water":
+			water = Water.new()
+			water.mesh = mesh
+			water.dress(night, plain)
+			_still(water)
 			continue
 		var one := MeshInstance3D.new()
 		one.mesh = mesh
@@ -320,7 +346,9 @@ func _solid() -> void:
 	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	for i in range(0, ix.size(), 3):
 		if (v[ix[i]] - FIRE).length() < 14.0:
-			skin.append_array([v[ix[i]], v[ix[i + 1]], v[ix[i + 2]]])
+			for k in 3:                                          # the tops of the paving stones and the water carry, not the earth under them
+				var c := v[ix[i + k]]
+				skin.append(Vector3(c.x, maxf(c.y, high(Vector2(c.x, c.z))), c.z))
 	var earth := ConcavePolygonShape3D.new()
 	earth.set_faces(skin)
 	put.call(earth, Transform3D())

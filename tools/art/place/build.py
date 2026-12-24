@@ -12,14 +12,16 @@ import camp
 import ground
 import layout as at
 import leaves
+import paving
 import trees
+import water
 from kit import Glb, Shape, curve, mat4
 
 SCANS, OUT = sys.argv[1:3]                                    # and --leaves: cut the leaves out of the scans again
 os.makedirs(OUT, exist_ok=True)
 t0 = time.time()
 g = Glb()
-mat = {n: g.material(n) for n in ('Ground', 'Bark', 'Leaves', 'Stone', 'Ends')}
+mat = {n: g.material(n) for n in ('Ground', 'Bark', 'Leaves', 'Stone', 'Ends', 'Water')}
 if not os.path.exists(os.path.join(OUT, 'leaves.png')) or '--leaves' in sys.argv:
     leaves.sheet(SCANS, os.path.join(OUT, 'leaves.png'))
 
@@ -60,8 +62,14 @@ under = Shape()
 for i, t in enumerate(at.TREES):
     if not t['kind'].startswith('Far') and np.hypot(t['at'][0], t['at'][1] - 6) < 15:
         k = t['kind']
-        trees.roots(under, t['at'], 0. if k == 'Oak' else t['turn'], t['size'], wide[k], creep[k], lambda q: high(q), 900 + i, at.seen)
+        trees.roots(under, t['at'], 0. if k == 'Oak' else t['turn'], t['size'], wide[k], creep[k], lambda q: high(q), 900 + i, at.seen, lambda q: at.brim(q)[0])
 under.put(g, 'Roots', mat['Bark'])
+
+# ------------------------------------------------------------ the old road and the stream
+near, far = paving.road()
+near.put(g, 'Paving', mat['Stone']), far.put(g, 'Paving_Far', mat['Stone'])
+water.skin().put(g, 'Water', mat['Water'])
+water.stones().put(g, 'Water_Stones', mat['Stone'])
 
 # ------------------------------------------------------------ what grows low and what has fallen
 grown = leaves.green_places()
@@ -109,7 +117,7 @@ info = dict(
     fire=r3(at.FIRE), ring=at.RING, seats=seats, path_in=[r3([x, 0, z]) for x, z in curve(at.L['path_in'], .8)],
     road=[r3([*p]) for p in at.road.point(np.arange(1, at.road.s[-1] - 1, .8))], road_half=at.HALF,
     track=[r3([*p]) for p in at.track.point(np.arange(.5, at.track.s[-1], .8))], track_half=at.TRACK_HALF,
-    map=list(ground.MAP), clearing=[r3(p) for p in at.CLEARING[::2]], circles=circles, bars=bars,
+    map=list(ground.MAP), clearing=[r3([p[0], max(p[1], at.DIP[2])]) for p in at.CLEARING[::2]], circles=circles, bars=bars, water=water.facts(),
     ground=dict(cell=CELL, x=float(LO[0]), z=float(LO[1]), wide=SIZE[0], long=SIZE[1], mm=base64.b64encode((np.clip(hm, -30, 30) * 1000).round().astype('<i2').tobytes()).decode()))
 json.dump(info, open(os.path.join(OUT, 'camp.json'), 'w'), separators=(',', ':'))
 print('%d ferns and bushes' % len(grown))
