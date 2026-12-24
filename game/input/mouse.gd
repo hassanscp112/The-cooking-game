@@ -1,6 +1,6 @@
 class_name MouseInput
 extends Node
-## Mouse and keys, as in any first-person game: the mouse looks, the left button is the hand, WASD walks.
+## Mouse and keys, as in any first-person game: the mouse looks, the left button is the hand, WASD walks, Shift sprints, Space jumps.
 ## While a job runs, the mouse moves the hand instead of the head.
 
 const TURN := 0.0021             # radians for one step of the mouse
@@ -16,6 +16,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			flat.drag += e.relative / view.size.y
 		else:
 			flat.look += e.relative * TURN
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_SPACE:
+		flat.hop = true
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		flat.grip = e.pressed
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
@@ -29,6 +31,7 @@ func _process(_dt: float) -> void:
 	flat.fat = 0.022
 	flat.hover = true
 	var k := func(a: Key, b: Key) -> float: return float(Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b))
+	flat.sprint = Input.is_physical_key_pressed(KEY_SHIFT)
 	flat.walk = Vector2(k.call(KEY_D, KEY_RIGHT) - k.call(KEY_A, KEY_LEFT), k.call(KEY_S, KEY_DOWN) - k.call(KEY_W, KEY_UP))
 
 

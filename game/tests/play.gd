@@ -3,7 +3,7 @@ extends Node
 ##   godot res://tests/play.tscn -- OUT_DIR "start; on onion; click; shot a"
 ## Fingers: phone (show the buttons), touch K X Y, slide K X Y S, lift_finger K
 ## Commands: start, title, wait S, on NAME [S] [x y z] (look at a thing), to X Y Z [S] (look at a place), down, up, click,
-##           drag X Y S (movement while a job runs), circle TURNS S, yaw A, pitch A, walk X Y S, go X Z (stand there),
+##           drag X Y S (movement while a job runs), circle TURNS S, yaw A, pitch A, walk X Y S, sprint 0/1, hop, go X Z (stand there),
 ##           shot NAME, cam X Y Z TX TY TZ FOV, mycam, say
 
 var main: Main
@@ -178,6 +178,10 @@ func _do(c: String) -> void:
 			main.kitchen.my_cook().pitch = float(w[1])
 		"turn":                                             # turn RADIANS: the head, a little
 			main.kitchen.my_cook().yaw += float(w[1])
+		"sprint":
+			f.sprint = w[1] == "1"
+		"hop":
+			f.hop = true
 		"walk":
 			f.walk = Vector2(float(w[1]), float(w[2]))
 			await get_tree().create_timer(float(w[3])).timeout

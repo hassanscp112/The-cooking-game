@@ -246,7 +246,7 @@ func _hints() -> void:
 	if f.working():
 		what = {FlatHands.POUR: "pour", FlatHands.STIR: "stir", FlatHands.KNEAD: "knead"}.get(f.state, f._job.title() if f._job else "")
 	elif f.state == FlatHands.FREE or f.state == FlatHands.CARRY:
-		what = f.job
+		what = "sure" if f.job == "throw" and f.sure else f.job
 	hud.aim(what, not f.done.has(what), f.working())
 
 

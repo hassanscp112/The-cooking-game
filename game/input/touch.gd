@@ -2,7 +2,8 @@ class_name TouchInput
 extends Node
 ## Fingers. Touch a thing and it is in your hand; touch a place and it stands there. Or drag it over.
 ## Keep the finger on what fits the thing you hold, and the finger does the work: pull, circle, push.
-## The stick at the lower left walks, dragging anywhere else looks around.
+## The stick at the lower left walks, and sprints when you push it out over its ring. The arrow at the lower right jumps.
+## Dragging anywhere else looks around.
 
 const TAP := 0.22                # seconds
 const STILL := 0.018             # of the picture's height
@@ -40,7 +41,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.index == _walk:
 			var d: Vector2 = (e.position - hud.stick_at()) / hud.STICK
 			flat.walk = d.limit_length(1.0) if d.length() > 0.15 else Vector2.ZERO
-			hud.stick(flat.walk)
+			flat.sprint = d.length() > (1.10 if flat.sprint else 1.30)
+			hud.stick(flat.walk * (1.35 if flat.sprint else 1.0))
 		elif e.index == _look and flat.working():                     # a second finger turns the tool
 			flat.turn += e.relative.x / view.size.y * TURN
 		elif e.index == _look:
@@ -53,6 +55,10 @@ func _down(i: int, p: Vector2) -> void:
 	var b := hud.button_at(p)
 	if b != "":
 		hud.press(b)
+		return
+	if p.distance_to(hud.jump_at()) < hud.JUMP * 1.35:
+		flat.hop = true
+		hud.jumped()
 		return
 	if _walk < 0 and p.distance_to(hud.stick_at()) < hud.STICK * 1.7:
 		_walk = i
@@ -85,6 +91,7 @@ func _up(i: int) -> void:
 	elif i == _walk:
 		_walk = -1
 		flat.walk = Vector2.ZERO
+		flat.sprint = false
 		hud.stick(Vector2.ZERO)
 	elif i == _look:
 		_look = -1
@@ -130,4 +137,5 @@ func forget() -> void:
 	if flat:
 		flat.grip = false
 		flat.walk = Vector2.ZERO
+		flat.sprint = false
 	hud.stick(Vector2.ZERO)

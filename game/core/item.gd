@@ -192,6 +192,20 @@ func settle() -> void:
 		reset_physics_interpolation()
 
 
+## thrown
+func fly(v: Vector3, spin: Vector3) -> void:
+	reset_physics_interpolation()
+	linear_velocity = v
+	angular_velocity = spin
+	_last_v = v
+	quiet = 0.0
+
+
+## how fast it goes, also when a friend threw it
+func pace() -> Vector3:
+	return linear_velocity if mine() else _goal_v
+
+
 ## news from the boss
 func hear(at: Transform3D, v: Vector3) -> void:
 	_goal = at
