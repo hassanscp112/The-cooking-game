@@ -53,6 +53,8 @@ func _do(c: String) -> void:
 			print("SUM dough %.4f amount %.7f presses %d r %.4f | %s" % [hs, d.amount(), d.presses, d.radius, t])
 		"bench":
 			await _bench()
+		"look":                                             # look 1: the other picture
+			main.view.choose(int(w[1]), false)
 		"check":
 			main.speed_check()
 		"othermode":
