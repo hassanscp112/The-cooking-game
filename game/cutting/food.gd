@@ -202,6 +202,27 @@ func into_whole(w: Vector3) -> Vector3:
 	return global_transform.affine_inverse() * w + mid
 
 
+## no point of it is further from its middle
+func reach() -> float:
+	return _half.length()
+
+
+## how far a place is from its outline, seen from above. 0: over it
+func beside(w: Vector3) -> float:
+	var flat := PackedVector2Array()
+	for q in _pts:
+		var v := global_transform * q
+		flat.append(Vector2(v.x, v.z))
+	var rim := Geometry2D.convex_hull(flat)
+	var at := Vector2(w.x, w.z)
+	if Geometry2D.is_point_in_polygon(at, rim):
+		return 0.0
+	var best := INF
+	for i in rim.size() - 1:
+		best = minf(best, at.distance_to(Geometry2D.get_closest_point_to_segment(at, rim[i], rim[i + 1])))
+	return best
+
+
 ## which way it is long, lying as it lies: a flat direction and how much longer that is than wide
 func long_way() -> Vector3:
 	var pts := _pts
