@@ -124,7 +124,9 @@ void fragment() {
 		float wink = textureLod(dye, h / wide * 0.5 + 0.5, 0.0).a * moving_colour;       // light that the waves gather on the bottom
 		under *= 1.0 + 1.4 * smoothstep(0.54, 0.66, wink);
 		vec3 gone = exp(-(way + depth * 0.5) * vec3(4.2, 2.6, 3.0));
-		col = mix(col, under * gone + col * 0.10 * (1.0 - gone), clear);
+		// a clay pot is red: without some blue-green of its own, and more of it the deeper it is, water in there looks like soup
+		vec3 through = mix(under * gone, vec3(dot(under, vec3(0.30, 0.55, 0.15))) * vec3(0.62, 1.12, 1.16) * gone, 0.72);
+		col = mix(col, through + vec3(0.085, 0.165, 0.170) * (1.0 - gone * 0.55), clear);
 	}
 	vec4 m = mirror(n, v, 1.0);
 	float sky = 0.0;
@@ -146,7 +148,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = clamp(col * mix(vec3(0.90, 0.86, 0.84), vec3(1.0), clear), 0.0, 1.0);   // room for the light on it: too bright, and red turns yellow, yellow green
 	float sheen = m.y * m.y;                                    // one broad soft light that lies over the whole top, and a little hard one in its middle
-	EMISSION = mix(vec3(1.0, 0.68, 0.44), lamp, clear) * shine * (m.x * (mix(0.08, 0.60, clear) + 0.34 * m.z) + sheen * mix(0.16, 0.03, clear) * (0.30 + 1.3 * m.z) + m.z * 0.10) + sky * vec3(0.020, 0.044, 0.050) + col * 0.05;
+	EMISSION = mix(vec3(1.0, 0.68, 0.44), lamp, clear) * shine * (m.x * (mix(0.08, 0.60, clear) + 0.34 * m.z) + sheen * mix(0.16, 0.03, clear) * (0.30 + 1.3 * m.z) + m.z * 0.10) + sky * vec3(0.034, 0.082, 0.096) + col * 0.05;
 }
 
 void light() {
