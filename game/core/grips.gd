@@ -113,7 +113,7 @@ static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Tran
 	if g.has("rim"):
 		var free := flat.cross(Vector3.UP * -s)                    # the side of the thing where this arm is comfortable
 		var out := Vector3(near.x, 0, near.z)
-		out = (free + out.normalized() * 0.45).normalized() if out.length() > 0.02 else free
+		out = (free + out.normalized() * float(g.get("near", 0.45))).normalized() if out.length() > 0.02 else free
 		var y := (out + Vector3.DOWN * 0.10).normalized()
 		var x := (Vector3.UP * -s)
 		x = (x - y * x.dot(y)).normalized()
