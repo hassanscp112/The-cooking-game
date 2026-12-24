@@ -96,6 +96,9 @@ func _up(i: int) -> void:
 func _process(dt: float) -> void:
 	if flat == null or not used:
 		return
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and maxi(_hand, maxi(_walk, _look)) < 0 and _tap == 0:
+		used = false                                                 # a laptop with a touchscreen: the mouse has it again
+		return
 	_since += dt
 	_new = false
 	flat.fat = 0.040
