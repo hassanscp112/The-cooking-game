@@ -282,7 +282,7 @@ func _sink(dt: float, side: float, food: Food) -> void:
 		_stroke = clampf(_stroke, -0.05, 0.05)
 		if absf(_stroke) >= 0.05:
 			_stroke_v = 0.0
-		speed = minf(absf(_stroke_v), 0.8) * 0.30 * clampf(0.35 + push / 0.03, 0.35, 1.3) + (0.045 if push > float(t.hard) else 0.0)
+		speed = minf(absf(_stroke_v), 0.8) * 0.30 * clampf(0.65 + push / 0.04, 0.65, 1.3) + (0.045 if push > float(t.hard) else 0.0)
 	elif deep >= float(t.snap):                                 # it cracks
 		speed = 0.55 + push * 14.0
 	else:
@@ -296,7 +296,8 @@ func _sink(dt: float, side: float, food: Food) -> void:
 
 
 func _knock() -> void:
-	Sfx.play("board_%d" % (randi() % 3), Vector3(_at.x, _floor, _at.z), 0.5)
+	if Time.get_ticks_msec() - int(_cuts().last) > 200:          # the blade meets the bare board: a cut makes its own sound
+		Sfx.play("chop", Vector3(_at.x, _floor, _at.z), 0.35)
 	Sfx.buzz(14)
 
 
