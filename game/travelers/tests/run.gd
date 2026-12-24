@@ -18,11 +18,14 @@ func _ready() -> void:
 	await wait(0.2)
 	k = main.kitchen
 	main.start()
-	g = Guests.new()
-	g.name = "Guests"
-	g.kitchen = k
-	k.add_child(g)
-	k.parts.append(g)
+	g = k.get_node_or_null("Guests")                          # the game's own, but nobody comes unless a check calls them
+	if g == null:
+		g = Guests.new()
+		g.name = "Guests"
+		g.kitchen = k
+		k.add_child(g)
+		k.parts.append(g)
+	g.coming = false
 	var only := OS.get_cmdline_user_args()
 	if only != PackedStringArray(["_real_soup"]):             # that one needs the real thing, all others a dish they can make up
 		var real := k.get_node_or_null("Liquids")
