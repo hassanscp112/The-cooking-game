@@ -19,6 +19,9 @@ def table(f):
 a, b = table(sys.argv[1]), table(sys.argv[2])
 far = max(max(abs(p - q) for p, q in zip(x, y)) for x, y in zip(a[2], b[2]))
 print("dough %.2f and %.2f, presses %d and %d, things at most %.3f m apart" % (a[0], b[0], a[1], b[1], far))
+who = [[l.split()[1:] for l in open(f) if l.startswith("WHO")][0] for f in sys.argv[1:3]]
+for i, (p, q) in enumerate(zip(a[2], b[2])):
+    if max(abs(x - y) for x, y in zip(p, q)) > 0.03: print("  %d %s / %s  at %s / %s" % (i, who[0][i], who[1][i], p, q))
 sys.exit(0 if abs(a[0] - b[0]) < 0.6 and a[1] == b[1] and a[1] > 0 and far < 0.03 else "The two tables are different.")
 P
 r=$?; rm -r "$T"; exit $r
