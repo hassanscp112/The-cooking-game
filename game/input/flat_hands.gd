@@ -744,6 +744,16 @@ func _in_hand(dt: float) -> Transform3D:
 		var bowl := p - b * _middle(it)
 		var over_it := 1.0 - smoothstep(0.06, 0.26, cook.kitchen.table_gap(Vector2(bowl.x, bowl.z)))
 		p.y += maxf(0.0, TABLE_Y + 0.03 + it.deep() + _under(bowl, it) - bowl.y) * over_it
+	if it.kind == "knife":                                    # nor its point in the rim of a pot, or the hand in its handle
+		var ends := it.skin.mesh.get_aabb()
+		var tip := p + b * (Vector3(0, ends.position.y, ends.position.z) - _middle(it))
+		var butt := p + b * (Vector3(0, ends.position.y, ends.end.z) - _middle(it))
+		for o in cook.kitchen.items:
+			if o != it and o.is_vessel() and o.holders.is_empty() and o.inside == null and not o.card.has("hangs"):
+				var c := Vector2(o.global_position.x, o.global_position.z)
+				var near := Geometry2D.get_closest_point_to_segment(c, Vector2(tip.x, tip.z), Vector2(butt.x, butt.z))
+				var by := 1.0 - smoothstep(0.03, 0.16, near.distance_to(c) - o.wide())
+				p.y += maxf(0.0, cook.kitchen.rim_of(o) + 0.03 - minf(tip.y, butt.y - 0.02)) * by
 	# the middle of what you see goes there, not the thing's own zero point
 	return Transform3D(b, p - b * _middle(it))
 

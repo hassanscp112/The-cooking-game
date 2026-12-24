@@ -295,7 +295,7 @@ func _go_and_fetch(heap: Heap) -> void:
 	for o in f.cook.kitchen.items:
 		if o is Food and absf(o.global_position.y - _high) < 0.12:
 			var d := Vector2(o.global_position.x - _at.x, o.global_position.z - _at.z).length()
-			if d < near and d < FETCH and heap.loose(o) and f.cook.kitchen.vessel_at(o.global_position, o) == null:
+			if d < near and d < FETCH + (o.reach() - 0.025) * 0.6 and heap.loose(o) and f.cook.kitchen.vessel_at(o.global_position, o) == null:
 				near = d
 				best = o
 	if best == null or _spent > 1.4 or heap.is_full(f.hand().held):

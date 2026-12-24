@@ -9,10 +9,10 @@ extends Node
 ## or the hand by itself and needs no more messages until it falls out.
 
 const MOST := 60                          # pieces, so that a slow phone is not buried when they all fall into the pot
-const ROOM := {knife = 900.0e-6}          # cubic metres that stay up there
-const HAND := 650.0e-6
+const ROOM := {knife = 1500.0e-6}          # cubic metres that stay up there: a whole piece of beef in slices
+const HAND := 800.0e-6
 const BIT := 45.0e-6                      # up to this size it is a loose bit, whatever it was
-const CHUNK := 160.0e-6                   # and up to this if it was cut off something
+const CHUNK := 350.0e-6                 # and up to this if it was cut off something: a thick slice of beef
 const HOP := 0.15                         # seconds a piece takes to its place
 const CELL := 0.008
 const WIDE := 36
