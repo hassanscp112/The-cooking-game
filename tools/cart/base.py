@@ -3,6 +3,7 @@ import math
 import numpy as np
 from cartlib import Part, RNG, v3, unit, lerp, rect, ngon
 from config import C, HOLES, SLOPE, tear
+import roofs
 
 X, Y, Z = v3(1, 0, 0), v3(0, 1, 0), v3(0, 0, 1)
 parts = []
@@ -388,7 +389,8 @@ def roof_pt(face, a, t, lift=0.0):
         n = 3
         fr = ((a + 1) / 2 * n) % 1
         x, y = s * lerp(ex, rx, t), s * a * t * ry
-    z -= C['roof_sag'] * math.sin(math.pi * fr) * min(1, t * 1.6) * (1 - .55 * max(0, t - .6) / .4)
+    if C['roof'] == 'cloth':             # only cloth hangs through between the rafters
+        z -= C['roof_sag'] * math.sin(math.pi * fr) * min(1, t * 1.6) * (1 - .55 * max(0, t - .6) / .4)
     nn = unit(v3(0, (-1 if face == 0 else 1) * .52, 1)) if face in (0, 2) else unit(v3((1 if face == 1 else -1) * .52, 0, 1))
     return v3(x, y, z) + nn * lift
 
@@ -434,7 +436,12 @@ def roof(detail=True):
         a, b = cs[i], cs[(i + 1) % 4]
         f.board((*a, ez + (.0 if i % 2 else .002)), (*b, ez + (.0 if i % 2 else .002)), .040, .046, Z, 'dark', .008, 8, .001)
 
-    # canopy
+    rise = cloth(detail) if C['roof'] == 'cloth' else getattr(roofs, C['roof'])(new, roof_pt)
+    finials(rise)
+
+
+def cloth(detail=True):
+    rx, ry = C['roof_x'], C['roof_y']
     c = new('Canopy_Top', (0, 0, C['eave_z']))
     for face in range(4):
         L = (lambda t: lerp(C['ridge_x'], rx, t)) if face in (0, 2) else (lambda t: t * ry)
@@ -496,10 +503,14 @@ def roof(detail=True):
         path = [v3(a[0] + d[0] * s, a[1] + d[1] * s, C['eave_z'] + .012) + out * .012 for s in np.linspace(-.006, L + .006, 2)]
         vl.sweep(path, ngon(.013, 6), Z, 'rope', smooth=True, cap=.002)
 
-    # turned finials with an iron spike and pennant
+    return 0
+
+
+def finials(rise):
+    """Turned finials with an iron spike and pennant; rise: how much the roof stands above its frame."""
     for s, nm in ((-1, 'Finial_Left'), (1, 'Finial_Right')):
         x = s * C['ridge_x']
-        z = C['ridge_z'] + .012
+        z = C['ridge_z'] + .012 + rise
         q = new(nm, (x, 0, z))
         q.lathe([(.060, -.012), (.060, .012), (.034, .026), (.026, .046), (.040, .062), (.062, .092), (.064, .116), (.048, .148), (.022, .172), (.016, .190), (0, .192)],
                 12, (x, 0, z), Z, 'red', True)
@@ -552,7 +563,9 @@ def build(detail=True):
     bays = counter(detail)
     for i, (sx, sy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1))):
         post(i, sx, sy, detail)
+    st = RNG.getstate()                  # so that another roof changes nothing below it
     roof(detail)
+    RNG.setstate(st)
     for s in (-1, 1):
         n = 'Front' if s < 0 else 'Back'
         guard(C['big_x'], C['big_r'], s, 'Guard_Big_' + n, detail)

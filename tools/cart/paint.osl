@@ -33,6 +33,7 @@ color scan(string f, float u, float v, float size) {
     return color(pow(t[0], 2.2), pow(t[1], 2.2), pow(t[2], 2.2)) / .25;
 }
 float lum(color c) { return .3 * c[0] + .5 * c[1] + .2 * c[2]; }
+color calm(color c, float k) { return mix(color(lum(c)), c, k); }          // keeps only a part of the photo's own colours
 color push(color c, float k) { return color(pow(max(c[0], 0), k), pow(max(c[1], 0), k), pow(max(c[2], 0), k)); }
 // one plank of a photo of planks for one board: never crosses a joint of the photo, changes plank every tile length
 color plank(string f, int set, float u, float v, float sd, float size) {
@@ -174,7 +175,8 @@ shader paint(
 
     if (kind == 1) {                                                         // oak
         c = wood(gu, gv, seed, end, tone, 46, hx(0x4B2C1A), hx(0x744628), hx(0x95602F), hx(0xB37E44), hx(0x2C170F), h); rough = .74;
-        if (photo) c = ramp4(flat_, hx(0x4B2C1A), hx(0x744628), hx(0x95602F), hx(0xB37E44)) * (end > .5 ? .92 * scan(concat(tiles, "end.png"), gu + seed, gv + 3 * seed, .34) : push(plank(concat(tiles, "beam.png"), 4, gu, gv, seed, 1.25), 1.25));
+        if (photo) worn = hx(0x7A5C3C);
+        if (photo) c = ramp4(flat_, hx(0x3A2819), hx(0x493320), hx(0x573D26), hx(0x66482D)) * (end > .5 ? .92 * scan(concat(tiles, "end.png"), gu + seed, gv + 3 * seed, .34) : push(plank(concat(tiles, "beam.png"), 4, gu, gv, seed, 1.25), 1.25));
     } else if (kind == 2) {                                                  // scrubbed counter boards
         c = wood(gu, gv, seed, end, tone, 40, hx(0x8D683F), hx(0xAE8654), hx(0xC8A16A), hx(0xDDBD88), hx(0x5E3D25), h);
         float st = ss(.18, .42, blot) * .22; c = mix(c, hx(0x8C633A), st);
@@ -185,11 +187,34 @@ shader paint(
             float id = floor(q); if (noise("cell", point(id, floor(al), i)) > .72) km = max(km, ss(.030, .008, fabs(q - id - .5)) * ss(.5, .3, fabs(al - floor(al) - .5)));
         }
         c = mix(c, hx(0x7A5430), .45 * km); h -= .9 * km; rough = .62; worn = hx(0xEBCF9C); wear = .7;
-        if (photo) { c = ramp4(flat_, hx(0x8D683F), hx(0xAE8654), hx(0xC8A16A), hx(0xDDBD88)) * (end > .5 ? .9 * scan(concat(tiles, "end.png"), gu + seed, gv + 3 * seed, .34) : push(plank(concat(tiles, "boards.png"), 0, gu, gv, seed, 1.9), 1.55));
-                     c = mix(c, hx(0x6E4C2C), ss(.12, .42, blot) * .26); }
+        if (photo) { worn = hx(0xA98A5C); c = ramp4(flat_, hx(0x5F462B), hx(0x6E5232), hx(0x7D5F3B), hx(0x8B6B45)) * (end > .5 ? .9 * scan(concat(tiles, "end.png"), gu + seed, gv + 3 * seed, .34) : calm(push(plank(concat(tiles, "boards.png"), 0, gu, gv, seed, 1.9), 1.5), .45));
+                     c = mix(c, hx(0x3E2C1C), ss(.12, .42, blot) * .30); }
     } else if (kind == 3) {                                                  // old dark timber
         c = wood(gu, gv, seed, end, tone, 44, hx(0x2A1711), hx(0x44271A), hx(0x5C3822), hx(0x7A4E2E), hx(0x170B08), h); worn = hx(0x9A6A3E); rough = .78;
-        if (photo) c = ramp4(flat_, hx(0x2A1711), hx(0x44271A), hx(0x5C3822), hx(0x7A4E2E)) * (end > .5 ? .92 * scan(concat(tiles, "end.png"), gu + seed, gv + 3 * seed, .34) : push(plank(concat(tiles, "old.png"), 1, gu, gv, seed, 1.9), 1.2));
+        if (photo) worn = hx(0x6E5236);
+        if (photo) c = ramp4(flat_, hx(0x2C1E13), hx(0x392719), hx(0x452F1E), hx(0x513824)) * (end > .5 ? .92 * scan(concat(tiles, "end.png"), gu + seed, gv + 3 * seed, .34) : push(plank(concat(tiles, "old.png"), 1, gu, gv, seed, 1.9), 1.2));
+    } else if (photo && (kind == 4 || kind == 5 || kind == 45)) {            // bare boards: spruce, dark oak trim, split boards of the roof
+        float who = noise("cell", seed * 311.0 + 2);                         // every board has its own colour, like boards from different trees
+        if (kind == 4) c = mix(hx(0x503922), hx(0x67492A), tone); else if (kind == 5) c = mix(hx(0x3A2718), hx(0x4C3422), tone); else c = mix(hx(0x40281A), hx(0x5C3B23), tone);
+        if (who > .72) c = mix(c, hx(0x4B4034), kind == 4 ? .6 : .35); else if (who < .22) c = mix(c, hx(0x553420), .4);
+        c *= end > .5 ? .92 * scan(concat(tiles, "end.png"), gu + seed, gv + 3 * seed, .34) : push(kind == 4 ? plank(concat(tiles, "grey.png"), 2, gu, gv, seed, 1.5) : plank(concat(tiles, "old.png"), 1, gu, gv, seed, 1.6), kind == 45 ? 1.35 : 1.3);
+        c *= 1 + .55 * blot;
+        if (kind == 45) c *= .86 + .5 * ss(-.35, .35, n1(gu * 1.6, gv * 24, s));   // rain runs down the roof
+        float road = ss(.62, .36, PP[2]);
+        c = mix(c, hx(0x2A2018) * (1 + grit), road * .55 * ss(-.1, .35, blot + grit * .5));
+        h = lum(c) * 6; rough = .84; wear = kind == 45 ? .35 : .5; worn = kind == 4 ? hx(0x8A6B45) : hx(0x6E5236);
+    } else if (kind == 44) {                                                 // thatch: grain runs down the slope, end = cut straws
+        float cl = n1(gv * 7, gu * 1.1, s) * .5 + n1(gv * 23, gu * 2.2, s + 4) * .5;     // handfuls laid side by side
+        c = ramp4(clamp(.5 + .75 * cl + .45 * blot + .5 * (tone - .5), 0, 1), hx(0x452B19), hx(0x654427), hx(0x856038), hx(0xA27A4A));
+        if (end > .5) {
+            float k = n1(gu * 9, gv * 1.5, s) * .6 + n1(gu * 31, gv * 3, s + 2) * .6;      // the edge: straws hang down over it, cut off in a rough line
+            color th = push(scan(concat(tiles, "thatch.png"), gv * 1.2 + .4 * s, gu, 1.5), 1.5);
+            c = ramp4(clamp(.46 + .8 * k + .3 * blot, 0, 1), hx(0x452B19), hx(0x654427), hx(0x856038), hx(0xA27A4A)) * th; h = 1.6 * lum(th);
+        } else { color th = push(scan(concat(tiles, "thatch.png"), gu, gv, 1.7), 1.35); c *= th; h = 1.4 * lum(th); }
+        if (Nn[2] < -.3) c *= .60;                                           // smoke of many evenings from below
+        rough = .95; wear = 0; inkk = .8;
+    } else if (kind == 46) {                                                 // hazel rods
+        c = mix(hx(0x3F2B1B), hx(0x5A4029), tone) * push(cast(concat(tiles, "beam.png"), PP * 3 + s, Nn, 1.0), 1.2); rough = .8; worn = hx(0x7A5C3C); wear = .5;
     } else if (kind == 4 || kind == 5 || kind == 28) {                       // painted boards
         float hw; color wd = wood(gu, gv, seed, end, tone, 44, hx(0x4B2C1A), hx(0x744628), hx(0x95602F), hx(0xB37E44), hx(0x2C170F), hw);
         float br = n1(gu * 3, gv * 140, s) * .5 + n1(gu * 9, gv * 50, s + 3) * .5;
@@ -275,7 +300,7 @@ shader paint(
             float rx = fabs(Nn[2]) > .7 || fabs(Nn[1]) > fabs(Nn[0]) ? PP[0] : PP[1], ry = fabs(Nn[2]) > .7 ? PP[1] : PP[2];
             float rd = texture(concat(tiles, "rusted.png"), rep(rx / .8), rep(ry / .8), "width", 0) - .5;
             ru = ss(.02, .10, 1.2 * rd + .75 * (1 - AOs) + .5 * blot - .22);     // rust sits where water stays: joints and creases
-            c = mix(c, mix(hx(0x4E2C1C), hx(0x7A4628), .45) * cast(concat(tiles, "rust.png"), PP + s, Nn, .5), ru * .62); wear = .6;
+            c = mix(c, mix(hx(0x4E2C1C), hx(0x7A4628), .30) * cast(concat(tiles, "rust.png"), PP + s, Nn, .5), ru * .45); wear = .6;
         }
     } else if (kind == 7) {                                                  // woad-blue canopy
         float ax = fabs(PP[0]), ay = fabs(PP[1]);
@@ -358,7 +383,7 @@ shader paint(
     } else if (kind == 9) {                                                  // plain red cloth
         float br = fbm(gu * 9, gv * 30, 3);
         c = ramp4(clamp(.5 + .6 * br, 0, 1), hx(0x54120F), hx(0x7E1D17), hx(0x9C2E20), hx(0xBB4A30)); h = .3 * sin(gu * 1500); rough = .92; wear = 0;
-        if (photo) c = ramp4(clamp(.5 + .6 * blot, 0, 1), hx(0x54120F), hx(0x7E1D17), hx(0x9C2E20), hx(0xBB4A30)) * push(cast(concat(tiles, "cloth2.png"), PP, Nn, .5), 1.5);
+        if (photo) c = hx(0x6E6048) * (1 + .7 * blot) * push(cast(concat(tiles, "cloth2.png"), PP, Nn, .5), 1.5);
     } else if (kind == 10) {                                                 // rope
         float t = gu * 130 + gv * 95; float f = t - floor(t); float l = ss(.0, .3, f) * (1 - ss(.7, 1, f));
         c = mix(hx(0x5E4425), mix(hx(0xA78450), hx(0xD2B27A), clamp(l + .4 * grit, 0, 1)), .25 + .75 * l); h = 1.6 * l; rough = .95; wear = 0;
@@ -471,6 +496,7 @@ shader paint(
         float ex = .175 - fabs(gu); float ell = gv < -.1485 ? .175 - hypot(gu, (gv + .1485) * 1.44) : ex; float e = min(ex, min(ell, .006 - gv + 0)); 
         if (e > .014 && e < .021) c = hx(0xE8D09A);
         float ch = .55 * ss(.02, .3, edge) + .5 * n1(gu * 45, gv * 6, 3) + .3 * grit - .36; float bare = ss(.04, .09, ch); c = mix(c, wd, bare); h = mix(1, hw, bare); rough = .55; worn = hx(0xE8D09A); wear = .3;
+        if (photo) { c = hx(0x4A3422) * push(plank(concat(tiles, "old.png"), 1, gv, gu, .37, 1.6), 1.3); if (e > .014 && e < .021) c = hx(0x17100B); h = lum(c) * 6; worn = hx(0x8A6B45); wear = .5; }   // the line is burnt in
     } else if (kind == 42) { c = mix(hx(0x1E3A40), hx(0x4C7C80), clamp(.5 + blot, 0, 1)); rough = .05; wear = 0; inkk = .5; }                                   // water
 
     // shared finish: worn edges, drawn dark joints, soft shadow, light from above
@@ -482,12 +508,11 @@ shader paint(
     c *= mix(1, .62 + .38 * AO, .55 * inkk) * (1 + .07 * Nn[2]);
     if (photo) {                                                             // Hassan's picture: old, dark, damp wood; only food and flames are bright
         color k = 1;
-        if (kind == 1) k = color(.36, .34, .34); else if (kind == 2) k = color(.30, .225, .175); else if (kind == 3) k = color(.44, .42, .44);
-        else if (kind == 4) k = color(.52, .50, .30); else if (kind == 5) k = color(.42, .46, .62); else if (kind == 28) k = color(.6, .38, .55);
-        else if (kind == 6) k = color(.55, .48, .43); else if (kind == 9) k = color(.44, .42, .44); else if (kind == 7 || kind == 8) k = color(.80, .76, .72); else if (kind == 10) k = color(.42, .38, .34);
+        if (kind <= 5 || kind == 41 || kind == 9 || (kind >= 44 && kind <= 46)) k = 1;                  // wood and straw are mixed in their final colours
+        else if (kind == 6) k = color(.56, .47, .39); else if (kind == 7 || kind == 8) k = color(.80, .76, .72); else if (kind == 10) k = color(.42, .38, .34);
         else if (kind == 11 || kind == 12 || kind == 15) k = color(.42, .40, .38); else if (kind == 13 || kind == 43 || kind == 29) k = color(.66, .60, .54);
         else if (kind == 16 || kind == 17) k = color(.50, .46, .42); else if (kind == 18) k = color(.48, .44, .36); else if (kind == 20 || kind == 34 || kind == 35) k = .55;
-        else if (kind == 21) k = color(.62, .60, .56); else if (kind == 22 || kind == 41) k = .5; else if (kind == 36) k = color(.50, .46, .42); else if (kind == 37) k = color(.78, .62, .47);
+        else if (kind == 21) k = color(.62, .60, .56); else if (kind == 22) k = .5; else if (kind == 36) k = color(.50, .46, .42); else if (kind == 37) k = color(.78, .62, .47);
         else if (kind == 32) k = .6; else if (kind == 31) k = color(.62, .66, .60);
         if (kind == 4 || kind == 5 || kind == 1 || kind == 3) {              // moss where water runs down and stays: the front left corner, the low beams
             float corner = ss(.26, .06, hypot(PP[0] + 1.50, PP[1] + .60)) * ss(1.50, 1.02, PP[2]), low = ss(.48, .36, PP[2]) * step(.30, fabs(PP[1]));
@@ -496,13 +521,19 @@ shader paint(
             mo *= clamp(2 * corner + 1.5 * low, 0, 1);                       // not on the painted flowers and not up under the dry roof
             c = mix(c, hx(0x3A4020) * ms / k, .86 * mo * ss(-.6, .1, Nn[2]));
         }
-        c *= k == color(1) ? k : k * LIGHT;                                  // LIGHT comes from config.py: how light the whole cart is, food stays as it is
+        if (kind == 44 || kind == 45) {                                      // and on the roof: in patches, more to the back, never underneath
+            color ms = scan(concat(tiles, "moss.png"), PP[0], PP[1], .45);
+            float mo = ss(.10, .34, 1.7 * fbm(PP[0] * 1.6, PP[1] * 1.6, 5) + .7 * grit + .20 * (PP[1] > 0) + .14 * (lum(ms) - 1) - .30 + .25 * (1 - AOs)) * ss(.1, .5, Nn[2]);
+            c = mix(c, hx(0x30341B) * mix(color(lum(ms)), ms, .5), .55 * mo);
+        }
+        int own = kind == 19 || (kind >= 23 && kind <= 27) || kind == 30 || kind == 33 || (kind >= 38 && kind <= 40) || kind == 42;
+        c *= own ? k : k * LIGHT;                                  // LIGHT comes from config.py: how light the whole cart is, food stays as it is
     }
     Col = clamp(c, 0, 1);
     // hammered metal, brick, clay and stone need a deeper touch than wood grain
     if (kind == 6 || kind == 13 || kind == 16 || kind == 29 || kind == 43) h *= 3.2;
     else if (kind == 11 || kind == 12 || kind == 15 || kind == 34 || kind == 19) h *= 2.6;
-    else if (kind == 7 || kind == 8) h *= 1.6;
+    else if (kind == 7 || kind == 8 || kind == 44) h *= 1.6;
     // the game is always dark: a full metal has nothing to mirror there and turns black, so metal stays at .35 and never gets glossier than .45
     float rr = clamp(rough + .10 * grit + .12 * crease, .04, 1);
     ORM = color(AO, metal > .3 ? max(rr, .45) : rr, clamp(metal * .40 * (1 - crease * .5), 0, .35));

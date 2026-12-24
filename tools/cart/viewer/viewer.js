@@ -282,8 +282,8 @@ const VIEWS = {
   'Cook’s eyes': [[.42, 1.66, -1.38], [.42, 1.13, .35], 66],
   Stove: [[.28, 1.78, -1.05], [.98, 1.2, -.1], 42],
   Wheel: [[1.9, .9, 2.2], [.86, .5, .5], 36],
-  Painting: [[-.75, .95, 2.6], [-.12, .66, .4], 36],
-  Canopy: [[-3.4, 4.1, 4.6], [-.2, 2.45, 0], 36],
+  'Under the roof': [[.4, 1.62, -1.0], [-.5, 2.6, .7], 70],
+  Roof: [[-3.4, 4.1, 4.6], [-.2, 2.45, 0], 36],
   Counter: [[-1.75, 1.75, 1.9], [-.55, 1.0, -.05], 40],
 };
 function view(n) {
@@ -308,8 +308,8 @@ addEventListener('resize', () => { size(); poke(); });
 if (innerWidth < 900) $('panel').open = false;
 
 // -------------------------------------------------------------- load
-// builds of the same cart: the full one, the light one for phones, and the light one as it was before it was darkened
-const FILES = { full: ['cart.glb', 11e6], phone: ['phone.glb', 5e6], far: ['far.glb', 5e5], old: ['old.glb', 6e6] };
+// the light cart as the game uses it: with the straw roof, with the dark wood roof, and as it was before
+const FILES = { straw: ['straw.glb', 6e6], wood: ['wood.glb', 6e6], full: ['cart.glb', 11e6], old: ['old.glb', 6e6] };
 const models = {};
 let shown = '';
 function dressUp(g, kind) {
@@ -356,7 +356,7 @@ function load(kind) {
 document.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => load(b.dataset.m)));
 size();
 view('Front');
-load(q.get('m') || (touch ? 'phone' : 'full')).then(() => {
+load(q.get('m') || 'straw').then(() => {
   mood(S.mood);
   if (q.has('shot')) window.shot = async o => {
     if (o.m) await load(o.m);

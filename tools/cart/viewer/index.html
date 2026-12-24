@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>The food cart</title>
-<meta name="claude:search" content="A 3D viewer of a big medieval street-food cart with a painted wooden body, spoked wheels and a blue and red canopy. Turn it, walk to the cook's side, see it in the game's retro pixel look, and hide or show the stove, pots, bowls, lanterns and other parts.">
+<meta name="claude:search" content="A 3D viewer of a big medieval street-food cart with a dark wood body, spoked wheels and a straw or dark wood roof. Turn it, walk to the cook's side, see it in the game's retro pixel look, and hide or show the stove, pots, bowls, lanterns and other parts.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almendra:wght@700&family=Alegreya+Sans:wght@500;700&display=swap">
 <style>
@@ -40,7 +40,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 <body>
 <canvas id="c" tabindex="0" aria-label="3D cart. Drag to turn, scroll to zoom."></canvas>
 <h1>The food cart</h1>
-<details id="panel" open><summary>Parts</summary><div class="two"><button data-m="full" aria-pressed="false">PC cart</button><button data-m="phone" aria-pressed="false">Phone cart</button></div><div class="two one"><button data-m="old" aria-pressed="false">Before (bright cart)</button></div><div class="two"><button id="flat">Flat table</button><button id="all">Everything</button></div><div id="parts"></div></details>
+<details id="panel" open><summary>Parts</summary><div class="two"><button data-m="straw" aria-pressed="false">Straw roof</button><button data-m="wood" aria-pressed="false">Wood roof</button></div><div class="two one"><button data-m="old" aria-pressed="false">Before</button></div><div class="two"><button id="flat">Flat table</button><button id="all">Everything</button></div><div id="parts"></div></details>
 <div class="bar" id="views" role="group" aria-label="Views"></div>
 <div id="load">Rolling the cart in<div><b></b></div></div>
 <script type="module" src="viewer.js"></script>
