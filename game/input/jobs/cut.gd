@@ -317,12 +317,12 @@ func _knock() -> void:
 	Sfx.buzz(14)
 
 
-## a short press: down and up again, right here
+## a press without a pull is one chop, right here, however long it was held
 func end(moved: float, seconds: float) -> void:
 	if is_instance_valid(_food):
 		_food.steady = Vector3.INF
 	var bite: Object = _cuts().bite()
-	if (moved < 0.035 and seconds < 0.28) or (_state == IN and bite and bite.deep > 0.5):
+	if (moved < 0.035 and (seconds < 0.28 or _state == ABOVE)) or (_state == IN and bite and bite.deep > 0.5):
 		_auto = 0.0
 	elif _state != IN:
 		_state = ABOVE
