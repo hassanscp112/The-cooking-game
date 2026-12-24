@@ -156,12 +156,12 @@ class Folk:
                 w[:, self.B['cloak_%d_%d' % (c, r)]] += col[c] * q * (1 - t)
         return w
 
-    def w_hood(self, P, tip=None):
+    def w_hood(self, P, tip=None, head='head'):
         """the head, and at the bottom the shoulders. tip: 0..1, how much of the hood's end follows late"""
         y, z = P[:, 1] - self.where['neck'][1], P[:, 2]
         low = step(8, -1, y) * step(-12, 0, z)
         t = np.zeros(len(P)) if tip is None else np.asarray(tip)
-        w = self.weights(len(P), chest=low * .45, neck=low * .25, head=(1 - low * .7) * (1 - t))
+        w = self.weights(len(P), chest=low * .45, neck=low * .25, **{head: (1 - low * .7) * (1 - t)})
         if tip is not None:
             w += self.weights(len(P), tip=(1 - low * .7) * t)
         return w
@@ -178,15 +178,15 @@ class Folk:
         return self.weights(len(P), **{'thigh_' + S: 1 - bend, 'knee_' + S: bend})
 
     # -------------------------------------------------------- dressing
-    def fall(self, key, P, closed, **k):
-        """lets a net fall over everything that is on already, and remembers it"""
+    def fall(self, key, P, closed, soft=1., **k):
+        """lets a net fall over everything that is on already, and remembers it. soft: smooths out wrinkles as small as the net itself"""
         h = hashlib.md5(pickle.dumps((self.tag, key, np.round(P, 4), closed, sorted((a, np.round(np.asarray(b, float), 5).tobytes()) for a, b in k.items()), self._sum(), 7))).hexdigest()
         f = os.path.join(HOLD, h + '.npy')
         if os.path.exists(f):
-            return np.load(f)
+            return smooth_net(np.load(f), closed, soft)
         X = D.drape(P, self.under, closed, **k)
         np.save(f, X)
-        return X
+        return smooth_net(X, closed, soft)
 
     def _sum(self):
         return hashlib.md5(self.under.d.tobytes()).hexdigest()
@@ -205,7 +205,18 @@ class Folk:
             self.under.solid(lays)
         return q
 
-    def mirror(self, q):
+    def on(self, p, gap=.6, steps=6):
+        """moves points out (or in) until they lie on what is worn so far"""
+        p = np.array(p, float)
+        for _ in range(steps):
+            e = np.eye(3) * 1.2
+            g = np.stack([self.under.at(p + k) - self.under.at(p - k) for k in e], -1)
+            g /= np.maximum(np.linalg.norm(g, axis=-1, keepdims=True), 1e-6)
+            p = p + g * (gap - self.under.at(p))[:, None] * .8
+        return p
+
+    def mirror(self, q, paint=None):
+        """the same on its left. paint: but in other colours"""
         o = Part(q.v * [-1, 1, 1], q.t[:, ::-1], q.uv, None, q.paint, q.at, q.shade, q.glow, q.crease, q.lamp)
         o.w = q.w.copy()
         b = self.B
@@ -213,15 +224,21 @@ class Folk:
             if n.endswith('_R'):
                 k = b[n[:-1] + 'L']
                 o.w[:, [i, k]] = o.w[:, [k, i]]
-        o.like, o.dots = q, q.dots
+        o.dots = q.dots
+        if hasattr(q, 'size'):
+            o.size = q.size
+        if paint is None:
+            o.like = q
+        else:
+            o.paint = paint
         if q.net is not None:
-            o.net = (q.net[0] * [-1, 1, 1],) + q.net[1:]
+            o.net = (q.net[0] * [-1, 1, 1], q.net[1] * [-1, 1, 1]) + q.net[2:]
         self.parts.append(o)
         return o
 
-    def both(self, q):
+    def both(self, q, paint=None):
         self.parts.append(q)
-        return q, self.mirror(q)
+        return q, self.mirror(q, paint)
 
     def save(self, folder):
         build(self, folder)
@@ -243,9 +260,10 @@ def smooth_net(P, closed, much=1.):
     return ndimage.gaussian_filter(P, (much, much, 0), mode=m)
 
 
-def garment(P, closed, cols, rows, paint, w, hem='', lip=1.3, shade=None, glow=None, lamp=None, crease=40., dots=1., keep=(), keep_rows=(), look=None, big=1., tight=0.):
+def garment(P, closed, cols, rows, paint, w, hem='', lip=1.3, shade=None, glow=None, lamp=None, crease=40., dots=1., keep=(), keep_rows=(), look=None, big=1., tight=0., rag=0.):
     """hem: where it is turned in, letters of `top bottom sides`. shade, glow, lamp: functions of (points, s, t) with s, t from 0 to 1 across and down.
-    big: folds of the picture stronger. tight: moves the few points out by so much, so that nothing below looks through"""
+    big: folds of the picture stronger. tight: moves the few points out by so much, so that nothing below looks through.
+    rag: the lower edge is ragged, long and short in turn, cm"""
     nv, nu = P.shape[:2]
     N, fold = D.feel(P, closed)
     mid = P.mean(1, keepdims=True) if closed else P.mean(1, keepdims=True) * [0, 1, 0]
@@ -264,6 +282,14 @@ def garment(P, closed, cols, rows, paint, w, hem='', lip=1.3, shade=None, glow=N
     u, v = U[r][:, c], np.repeat(V[r][:, None], len(c), 1)
     s, t = np.repeat(c[None].astype(float), len(r), 0), np.repeat(r[:, None].astype(float), len(c), 1)
     n = N[r][:, c % nu]
+    if rag:
+        k = np.arange(len(c)) % (len(c) - 1 if closed else len(c))
+        k = rag * ((k % 2) * 1.3 - .55 + .7 * (rand(k, 7.) - .5))
+        k[-1] = k[0] if closed else k[-1]
+        e = L[-1] - L[-2]
+        L[-1] += e / np.maximum(np.linalg.norm(e, axis=-1, keepdims=True), 1e-6) * k[:, None]
+        v = v.copy()
+        v[-1] += k
     dark = np.ones(L.shape[:2])
 
     def more(a, extra, axis, end):
@@ -334,6 +360,22 @@ def around(table, nu, nv, closed=True, turn=0., power=None):
     if power is not None:                                   # squarer than an ellipse
         x, z = (np.sign(q) * np.abs(q) ** power for q in (x, z))
     return np.stack([Q[:, 1:2] * x, np.repeat(Q[:, :1], nu, 1), np.where(z > 0, Q[:, 3:4], Q[:, 2:3]) * z], -1), Q
+
+
+def pleats(P, deep, n=9, seed=0., closed=True):
+    """lays a net in uneven folds that run down, before it falls: cloth finds small wrinkles by itself, but not the large ones.
+    deep: cm for every row (or a list of (how far down 0..1, cm))"""
+    nv, nu = P.shape[:2]
+    d = np.asarray(deep, float)
+    d = curve(d[:, 0], d[:, 1], np.linspace(0, 1, nv)) if d.ndim == 2 else np.broadcast_to(d, nv)
+    a = np.linspace(0, 2 * np.pi, nu, endpoint=not closed)
+    t = np.linspace(0, 1, nv)[:, None]
+    f = (np.sin(n * a + 1.9 * np.sin(2 * a + seed) + 1.1 * np.sin(3 * a + 2.1 * seed) + .5 * t + seed)
+         + .45 * np.sin((n + 5) * a + 2.3 * np.sin(a + 1.7 * seed) - .8 * t + 3.1 * seed))
+    out = P - P.mean(1, keepdims=True)
+    out[..., 1] = 0
+    out /= np.maximum(np.linalg.norm(out, axis=-1, keepdims=True), 1e-6)
+    return P + out * (f * d[:, None])[..., None]
 
 
 def by_rows(xs, ys, nv):
