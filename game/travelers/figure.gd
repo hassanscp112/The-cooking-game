@@ -4,22 +4,25 @@ class_name Figure
 
 const KINDS := {
 	"wool": {file = "traveler"},
-	# no hood: tools/travelers/faceless/
-	"knight": {file = "knight", faces = "faces_knight", pace = 0.62, tired = 0.6, belly = 0.02},
-	"beekeeper": {file = "beekeeper"},
-	"soldier": {file = "soldier", tired = 1.5},
-	"squire": {file = "squire", pace = 1.0},
-	"hatter": {file = "hatter", tired = 0.7, belly = 0.04},
+	"wanderer": {file = "wanderer", face = SLIM, face_wide = 0.168, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.10},
+	# no hood, they bring their own place for the face: tools/travelers/faceless/
+	"knight": {file = "knight", faces = "faces_knight", pace = 0.62, tired = 0.6, belly = 0.03, arms = 0.16, back = 0.18, skirt = 0.20, thigh = 0.125, lap = 0.125, bottom = 0.105},
+	"squire": {file = "squire", pace = 1.0, belly = 0.05, arms = 0.17, back = 0.18, skirt = 0.20, thigh = 0.11, lap = 0.11, bottom = 0.10, visor = 0.0},
+	"soldier": {file = "soldier", tired = 1.4, arms = 0.13, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.10},
+	"beekeeper": {file = "beekeeper", arms = 0.16, back = 0.18, skirt = 0.21, thigh = 0.125, lap = 0.125, bottom = 0.105},
+	"hatter": {file = "hatter", tired = 0.7, belly = 0.05, arms = 0.17, back = 0.19, skirt = 0.23, thigh = 0.13, lap = 0.13, bottom = 0.105},
 }
+const SLIM := Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.110, -0.112))      # the face in a hood of the usual size (tailor.py)
 ## what a kind may say about itself, and what counts when it says nothing (metres)
 const USUAL := {
 	face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.140, -0.135)),     # where the face floats, from the head's joint: just behind the rim of the hood
 	faces = "faces",               # the sheet its faces are on, assets/travelers/....png
 	face_wide = 0.215,             # the whole picture of the face; its lines take up four fifths of that
-	pace = 0.92,                   # walks so fast, metres a second
+	pace = 0.92,                   # walks so fast, metres a second; with longer legs it gets faster by itself
 	tired = 1.0,                   # how bent it goes: 0 upright, 2 very bent
 	bottom = 0.115,                # hips' joint above what it sits on
 	belly = 0.0,                   # holds a bowl so much further away from its chest
+	arms = 0.20,                   # hanging arms: how far they stand off, so that they don't go through a cape
 	lap = 0.140,                   # wrists above the knee joints when its hands rest there
 	back = 0.185,                  # how far the cloak stays off the middle of the body,
 	skirt = 0.205,                 # of the skirt when it stands,

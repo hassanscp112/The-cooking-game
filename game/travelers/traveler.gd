@@ -21,7 +21,8 @@ var face := Face.new()
 var fire := Vector3.INF                    # what it warms its hands at
 var cook := Callable()                     # gives the place of a cook's eyes, or null
 var bowl: Item                             # what it holds
-var seat_spot := {}                        # see Paths.seats()
+var seat_spot := {}                        # see Paths.seats(), `at` fits its own legs
+var seat_no := -1
 var state := "away"
 var _bowl_way := Way.new()
 var _holding := false
@@ -44,12 +45,13 @@ func _init(number := 1) -> void:
 ## `figure` has the bones Puppet knows; the rest it says about itself is in Figure.KINDS
 func dress(figure: Skeleton3D, kind_: String) -> void:
 	kind = kind_
-	pace = Figure.of(kind, "pace")
 	tired = Figure.of(kind, "tired")
 	bottom = Figure.of(kind, "bottom")
 	lap = Figure.of(kind, "lap")
 	belly = Figure.of(kind, "belly")
+	arms_out = Figure.of(kind, "arms")
 	setup(figure)
+	pace = float(Figure.of(kind, "pace")) * sqrt(legs)
 	puppet.clothes.fit(Figure.of(kind, "back"), Figure.of(kind, "skirt"), Figure.of(kind, "thigh"))
 	var h := BoneAttachment3D.new()
 	figure.add_child(h)
@@ -265,14 +267,19 @@ func hands_free(secs := 0.6, wait := 0.0) -> void:
 
 # ------------------------------------------------------------ what it does
 
+func belongs_on(number: int, seat_: Dictionary) -> void:
+	seat_no = number
+	seat_spot = seat_.duplicate()
+	seat_spot.at += dir(seat_.face) * (behind - BEHIND)
+
+
 ## out of the forest, along these points, and down on its seat
-func arrive(points: Array, seat_: Dictionary) -> void:
+func arrive(points: Array) -> void:
 	var run := new_run()
 	state = "coming"
 	visible = true
-	seat_spot = seat_
 	see(func() -> Variant: return cook.call() if left_to_go() < 5.5 and cook.is_valid() else null)
-	walk(points + Paths.way(points[-1] if points else spot, seat_.stand) + [seat_.at], seat_.face)
+	walk(points + Paths.way(points[-1] if points else spot, seat_spot.stand) + [seat_spot.at], seat_spot.face)
 	if not await _arrived(run): return
 	await _take_seat(run)
 

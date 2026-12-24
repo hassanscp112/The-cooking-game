@@ -52,7 +52,7 @@ func _ready() -> void:
 	main.hud.visible = false
 	for i in 20:
 		await get_tree().process_frame
-	RenderingServer.render_loop_enabled = false
+	RenderingServer.render_loop_enabled = OS.has_feature("movie")
 	running = true
 	if a.size() > 3:
 		await _do(a[3])
@@ -209,7 +209,7 @@ func _keep(path: String) -> void:
 		im.save_jpg(path, 0.95)
 	else:
 		im.save_png(path)
-	RenderingServer.render_loop_enabled = false
+	RenderingServer.render_loop_enabled = OS.has_feature("movie")
 
 
 var _with := Vector3.ZERO
