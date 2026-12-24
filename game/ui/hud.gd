@@ -4,7 +4,6 @@ extends Control
 ## movement until you have done it once, who your friends are, and the few buttons a phone needs. All of it at full size.
 ## What can be in the world is in the world: the start is title.gd.
 
-signal start
 signal go(where: String)
 signal leave
 signal check

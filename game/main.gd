@@ -53,7 +53,6 @@ func _ready() -> void:
 	for i in [mouse, touch]:
 		i.view = view
 	touch.hud = hud
-	hud.start.connect(start)
 	hud.go.connect(go)
 	hud.leave.connect(leave)
 	hud.check.connect(speed_check)

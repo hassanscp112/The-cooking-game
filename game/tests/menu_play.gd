@@ -90,13 +90,13 @@ func _do(c: String) -> void:
 			RenderingServer.render_loop_enabled = true
 			var top := CanvasLayer.new()
 			top.layer = 50
-			var c := Control.new()
-			c.draw.connect(func() -> void:
+			var hand := Control.new()
+			hand.draw.connect(func() -> void:
 				if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
-					main.hud._inked_on(c, "finger", _at * c.get_viewport_rect().size + Vector2(1.5, 13), 3.0))
-			top.add_child(c)
+					main.hud._inked_on(hand, "finger", _at * hand.get_viewport_rect().size + Vector2(1.5, 13), 3.0))
+			top.add_child(hand)
 			add_child(top)
-			get_tree().process_frame.connect(c.queue_redraw)
+			get_tree().process_frame.connect(hand.queue_redraw)
 		"nobody":
 			var there: Guests = main.kitchen.get_node("Guests")
 			for t: Traveler in there.who.values():
