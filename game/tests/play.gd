@@ -186,6 +186,14 @@ func _do(c: String) -> void:
 		"friend":                                           # friend [S]: look at the other cook
 			var o: Cook = main.kitchen.cooks.values().filter(func(x: Cook) -> bool: return not x.local)[0]
 			await _look(func() -> Vector3: return o.head + Vector3.DOWN * 0.3, float(w[1]) if w.size() > 1 else 0.3)
+		"horse":                                            # horse mouth|back [S]: look at it there; horse say: how it is
+			var horse: Horse = main.kitchen.get_node("Stable").ours
+			if w[1] == "say":
+				var o := horse.global_transform.affine_inverse()
+				var held := f.hand().held
+				print("HORSE feels ", horse.feels(), " mouth ", (o * horse.mouth()).snappedf(0.01), " held ", (o * held.global_position).snappedf(0.01) if held else "", " neck ", horse.bones.neck.snappedf(0.01), " low ", snappedf(horse._nose_low, 0.01), " out ", snappedf(horse._nose_out, 0.01), " quiet ", snappedf(horse.quiet, 0.1))
+				return
+			await _look(func() -> Vector3: return horse.global_transform * horse.bones.carried("head", Vector3(0, 1.42, -1.12)) if w[1] == "mouth" else horse.global_transform * Vector3(0, 1.2, 0), float(w[2]) if w.size() > 2 else 0.3)
 		"where":                                            # where WORD: who is where, with what
 			var t := "WHERE %s" % w[1]
 			for o: Cook in main.kitchen.cooks.values():

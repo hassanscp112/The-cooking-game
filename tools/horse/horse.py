@@ -230,7 +230,7 @@ def hood():
     R0 = P[0][::8]
     m = R0.mean(0)
     n = len(R0)
-    v = np.concatenate([m + (R0 - m) * 1.14 - FRONT * .7, m + (R0 - m) * .6 + FRONT * 1.5, [m + FRONT * 2.5]])
+    v = np.concatenate([m + (R0 - m) * 1.14 - FRONT * .7, m + (R0 - m) * .62 + FRONT * 4.2, [m + FRONT * 5.4]])
     i = np.arange(n)
     j = (i + 1) % n
     t = np.concatenate([np.stack([i, j, j + n], 1), np.stack([i, j + n, i + n], 1), np.stack([i + n, j + n, np.full(n, 2 * n)], 1)])

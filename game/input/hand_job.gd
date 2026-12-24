@@ -18,6 +18,11 @@ func fits(_held: Item, _hit: Dictionary) -> Item:
 	return null
 
 
+## the same for what is no thing on the table and that nobody can take, like the horse: true if pressing here would start it
+func fits_place(_held: Item, _hit: Dictionary) -> bool:
+	return false
+
+
 ## The thing in your hand waits here while the player only aims (in the world), or null: it waits low in the picture as always
 func hover(_dt: float) -> Variant:
 	return null

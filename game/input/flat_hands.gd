@@ -384,11 +384,11 @@ func _see() -> void:
 		it = _hit.collider.gives(_hit.position)
 	for j in jobs:
 		var on := j.fits(held, _hit)
-		if on and _near(on.global_position):
+		if on and _near(on.global_position) or on == null and j.fits_place(held, _hit):
 			_job = j
 			over = on
 			job = j.title()
-			_spot = _hit.get("position", on.global_position)
+			_spot = _hit.position if _hit else on.global_position
 			return
 	_job = null
 	if held == null:

@@ -5,11 +5,13 @@ extends Node3D
 
 signal stepped(foot: int, hard: float)
 signal arrived
+signal bites                                      # while it chews
 
 const FACES := ["calm", "happy", "begging", "asleep", "sniffing", "yuck"]          # tools/horse/faces.py
 const BEAT := {calm = 2.6, happy = 0.26, begging = 0.5, asleep = 1.3, sniffing = 0.18, yuck = 0.3}
 const FACE := Vector2(0.22, 0.46)
 const FACE_IN := Vector3(0, -0.241, -0.246)       # the middle of the face, from the head's joint
+const MOUTH := Vector3(0, 1.315, -1.205)           # in the skeleton at rest
 const LOOKS_UP := 0.575                           # the face of a horse at rest looks up by so much, radians
 const ORDER: Array[float] = [0.25, 0.75, 0.0, 0.5]       # when each hoof is lifted in a stride: right hind, right fore, left hind, left fore
 const UNDER := 0.07                               # walking, all four come down so much further under its belly
@@ -21,6 +23,7 @@ var face := Face.new()
 var pace := 1.25                                  # metres a second
 var ground := func(_p: Vector3) -> float: return 0.0
 var watch := Callable()                           # gives the place it looks at, or null
+var nose := Callable()                            # gives the place its nose wants to be at, or null
 var low := 0.0                                    # how low it carries its head: 0 as usual, 1 at the height of a table, 2 at its hooves
 var quiet := 0.0                                  # 1: asleep
 var speed := 0.0
@@ -48,6 +51,13 @@ var _swish_side := 1.0
 var _next_swish := 3.0
 var _shake := 0.0                                 # shakes its head: seconds left
 var _was_aim := Vector2.ZERO
+var _nose_low := 0.0
+var _nose_out := 0.0
+var _feels := ""                                  # what its face says, and for how long
+var _feels_t := 0.0
+var _chew := 0.0
+var _bite := 0.0
+var _nod := 0.0
 var _tail_lag := Soft.new(0.0, 0.9, 0.35)
 
 
@@ -55,7 +65,7 @@ func _init(number := 1) -> void:
 	_luck.seed = number * 104729
 
 
-## `packed` comes without a cart: no collar, but bags
+## `hide`: parts it doesn't wear: Collar, Blanket, Packs
 func dress(look := "brown", hide: Array = []) -> void:
 	var whole: Node = (load("res://assets/horse/horse.glb") as PackedScene).instantiate()
 	var sk: Skeleton3D = whole if whole is Skeleton3D else whole.find_children("*", "Skeleton3D", true, false)[0]
@@ -83,7 +93,6 @@ func dress(look := "brown", hide: Array = []) -> void:
 	(face.mesh as QuadMesh).size = FACE
 	face.transform = Transform3D(Basis(Vector3.RIGHT, LOOKS_UP) * Basis(Vector3.UP, PI), FACE_IN)
 	face.lights.connect(func(c: Color, much: float) -> void: Figure.shine(sk, c, much))
-	face.say("calm")
 	for n in 4:
 		_feet.append({at = Vector3.ZERO, turn = 0.0, up = false, t = 0.0, secs = 0.4, from = Vector3.ZERO, from_turn = 0.0, from_roll = 0.0, roll = 0.0, high = 0.0, was = 0.0})
 	stand_at(position, yaw)
@@ -127,6 +136,30 @@ func _home(n: int, p: Vector3, a: float) -> Vector3:
 	return w
 
 
+## where its mouth is, somewhere in the dark
+func mouth() -> Vector3:
+	return global_transform * bones.carried("head", MOUTH)
+
+
+## a face for a while; then it is calm again, or goes on sleeping
+func feel(what: String, secs := 2.5) -> void:
+	_feels = what
+	_feels_t = secs
+
+
+func feels() -> String:
+	return _feels if _feels_t > 0.0 else "asleep" if quiet > 0.5 else "calm"
+
+
+func chew(secs := 2.4) -> void:
+	_chew = secs
+	_bite = 0.0
+
+
+func nod() -> void:
+	_nod = 1.0
+
+
 func shake() -> void:
 	_shake = 0.9
 
@@ -150,7 +183,20 @@ func frame(dt: float) -> void:
 	_idle(dt)
 	_trunk(dt)
 	_look(dt)
+	_mood(dt)
 	_apply()
+
+
+func _mood(dt: float) -> void:
+	_feels_t = maxf(0.0, _feels_t - dt)
+	_nod = move_toward(_nod, 0.0, dt * 1.3)
+	face.say(feels())
+	if _chew > 0.0:
+		_chew = maxf(0.0, _chew - dt)
+		_bite += dt * 2.6
+		if _bite >= 1.0:
+			_bite -= 1.0
+			bites.emit()
 
 
 func _travel(dt: float) -> void:
@@ -296,19 +342,34 @@ func _look(dt: float) -> void:
 	var go := clampf(speed / 0.9, 0.0, 1.0)
 	_low.follow(low, dt)
 	var l: float = _low.now
+	var there: Variant = nose.call() if nose.is_valid() else null              # it stretches: a little lower or higher, a little further, until it is there
+	var gap := Vector3.ZERO
+	if there != null:
+		gap = global_transform.affine_inverse() * (there as Vector3) - bones.carried("head", MOUTH)
+		_nose_low = clampf(_nose_low - gap.y * 5.0 * dt, -0.45 - l, 1.9 - l)
+		_nose_out = clampf(_nose_out + clampf(-gap.z, -0.3, 0.3) * 1.6 * dt, 0.0, 0.16)
+	else:
+		_nose_low = lerpf(_nose_low, 0.0, 1.0 - exp(-2.6 * dt))
+		_nose_out = lerpf(_nose_out, 0.0, 1.0 - exp(-2.6 * dt))
+	l += _nose_low
+	bones.lift.z -= _nose_out
 	var to: Variant = watch.call() if watch.is_valid() else null
 	var want := Vector2(-LOOKS_UP * 0.55, 0.05 * sin(_t * 0.35))             # as it carries its head when nothing is worth a look
 	if to != null:
 		var from := bones.place[bones.at.head] + Vector3(0, -0.25, -0.2)
 		var d: Vector3 = global_transform.affine_inverse() * (to as Vector3) - from
 		want = Vector2(clampf(atan2(d.y, Vector2(d.x, d.z).length()) - LOOKS_UP, -0.95, 0.25), clampf(atan2(-d.x, -d.z), -1.75, 1.75))
+	if there != null:                                        # the nose goes first
+		var d: Vector3 = global_transform.affine_inverse() * (there as Vector3) - bones.place[bones.at.head]
+		want = Vector2(0.08, clampf(atan2(-d.x, -d.z), -1.6, 1.6))
 	_aim.follow(want, dt)
 	var a: Vector2 = _aim.now
-	var nod := 0.045 * cos(2.0 * TAU * _beat + 2.4) * go
-	bones.neck = Vector3(nod - 0.62 * minf(l, 1.0) - 0.75 * maxf(0.0, l - 1.0) - 0.10 * absf(a.y) + 0.006 * sin(_t * 1.1), a.y * 0.58, 0.0)
+	var nod := 0.045 * cos(2.0 * TAU * _beat + 2.4) * go - 0.24 * sin(_nod * TAU * 2.0) * minf(1.0, _nod * 3.0)
+	bones.neck = Vector3(nod * 0.6 - 0.62 * minf(l, 1.0) - 0.75 * maxf(0.0, l - 1.0) - 0.10 * absf(a.y) + 0.006 * sin(_t * 1.1), a.y * 0.58, 0.0)
+	var tuck := maxf(a.x, bones.neck.x - 0.52 + 0.25 * absf(a.y))       # its chin stops at its neck
 	var shaking := sin(_shake * 26.0) * 0.34 * minf(1.0, _shake * 3.0)
-	bones.head = Basis.from_euler(Vector3(a.x + nod * 0.7 + 0.012 * sin(_t * 0.7), a.y, shaking - a.y * 0.10))
-	bones.jaw = 0.0
+	bones.head = Basis.from_euler(Vector3(tuck + nod * 0.7 + 0.012 * sin(_t * 0.7), a.y, shaking - a.y * 0.10))
+	bones.jaw = -0.13 * (0.5 - 0.5 * cos(_bite * TAU)) * minf(1.0, _chew * 4.0)
 	# ears: the standing one turns to what it hears, the hanging one swings
 	var moved := (a - _was_aim) / maxf(dt, 0.001)
 	_was_aim = a
