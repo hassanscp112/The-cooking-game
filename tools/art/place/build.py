@@ -81,7 +81,6 @@ down, thick = camp.fallen(bark, ends)
 bark.put(g, 'Logs', mat['Bark']), ends.put(g, 'Log_Ends', mat['Ends'])
 camp.fire_stones().put(g, 'Fire_Stones', mat['Stone'])
 camp.rocks().put(g, 'Rocks', mat['Stone'])
-camp.road_stone().put(g, 'Road_Stone', mat['Stone'])
 g.save(os.path.join(OUT, 'place.glb'))
 
 # ------------------------------------------------------------ what the game has to know
@@ -99,7 +98,6 @@ for i, l in enumerate(at.L['logs']):
         seats.append(dict(at=r3([p[0], 0, p[2]]), high=top, face=round(float(np.arctan2(face[0], face[2])), 3), stand=r3(np.array([p[0], 0, p[2]]) + out * (r + .42)), log=i))
 circles = [r3([*t['at'], t['solid']]) for t in at.TREES if np.hypot(t['at'][0], t['at'][1] - 6) < 24]
 circles += [r3([x, z, w * .46]) for x, z, w in at.L['rocks']]
-circles += [r3([*at.L['road_stone'][:2], .30])]
 bars = []
 for i in range(len(at.L['logs'])):
     a, b, r = at.log_ends(i)
@@ -111,7 +109,7 @@ info = dict(
     fire=r3(at.FIRE), ring=at.RING, seats=seats, path_in=[r3([x, 0, z]) for x, z in curve(at.L['path_in'], .8)],
     road=[r3([*p]) for p in at.road.point(np.arange(1, at.road.s[-1] - 1, .8))], road_half=at.HALF,
     track=[r3([*p]) for p in at.track.point(np.arange(.5, at.track.s[-1], .8))], track_half=at.TRACK_HALF,
-    map=list(ground.MAP), clearing=[r3(p) for p in at.CLEARING[::2]], circles=circles, bars=bars, road_stone=[*at.L['road_stone'][:2], at.L['road_stone'][2]],
+    map=list(ground.MAP), clearing=[r3(p) for p in at.CLEARING[::2]], circles=circles, bars=bars,
     ground=dict(cell=CELL, x=float(LO[0]), z=float(LO[1]), wide=SIZE[0], long=SIZE[1], mm=base64.b64encode((np.clip(hm, -30, 30) * 1000).round().astype('<i2').tobytes()).decode()))
 json.dump(info, open(os.path.join(OUT, 'camp.json'), 'w'), separators=(',', ':'))
 print('%d ferns and bushes' % len(grown))

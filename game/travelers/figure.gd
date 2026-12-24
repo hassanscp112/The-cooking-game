@@ -5,6 +5,12 @@ class_name Figure
 const KINDS := {
 	"wool": {file = "traveler"},
 	"wanderer": {file = "wanderer", face = SLIM, face_wide = 0.168, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.10},
+	# no hood, they bring their own place for the face: tools/travelers/faceless/
+	"knight": {file = "knight", faces = "faces_knight", pace = 0.62, tired = 0.6, belly = 0.03, arms = 0.16, back = 0.18, skirt = 0.20, thigh = 0.125, lap = 0.125, bottom = 0.105},
+	"squire": {file = "squire", pace = 1.0, belly = 0.05, arms = 0.17, back = 0.18, skirt = 0.20, thigh = 0.11, lap = 0.11, bottom = 0.10, visor = 0.0},
+	"soldier": {file = "soldier", tired = 0.9, arms = 0.13, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.10},
+	"beekeeper": {file = "beekeeper", arms = 0.16, back = 0.18, skirt = 0.21, thigh = 0.125, lap = 0.125, bottom = 0.105},
+	"hatter": {file = "hatter", tired = 0.5, belly = 0.05, arms = 0.17, back = 0.19, skirt = 0.23, thigh = 0.13, lap = 0.13, bottom = 0.105},
 }
 const SLIM := Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.110, -0.112))      # the face in a hood of the usual size (tailor.py)
 ## what a kind may say about itself, and what counts when it says nothing (metres)
