@@ -31,8 +31,8 @@ func _ready() -> void:
 	e.fog_enabled = true                                     # a wall one looks into, in the colour of the evening
 	e.fog_mode = Environment.FOG_MODE_DEPTH
 	e.fog_light_color = AIR
-	e.fog_depth_begin = 5.0
-	e.fog_depth_end = 26.0
+	e.fog_depth_begin = 6.0
+	e.fog_depth_end = 34.0
 	e.fog_depth_curve = 0.8
 	e.fog_density = 1.0
 	e.fog_sky_affect = 0.0
