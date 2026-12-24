@@ -173,7 +173,7 @@ def skirt():
 
 
 def sleeve():
-    return sleeve_of(quilted(MUSTARD), r=(6.4, 8.8, 9.2, 8.8, 8.8, 9.0, 7.0, 5.0), wrinkle=.5, end=.92, cuff=False)
+    return sleeve_of(quilted(MUSTARD), r=(6.4, 8.8, 9.2, 8.8, 8.8, 8.4, 5.6, 4.0), wrinkle=.4, end=.82, cuff=False)
 
 
 def shoulder():
