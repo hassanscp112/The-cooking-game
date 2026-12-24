@@ -16,6 +16,8 @@ class_name Cards
 ## bulk      comes in heaps: in a bowl you take the bowl, not one of them
 ## goes_in   may be dropped into a pot
 ## covers    what it is the lid of
+## file      its model file, if it isn't in the kit
+## hangs     it can't be taken, only touched
 ## holds     the inside line of a vessel for what is liquid, [radius, height] from the bottom to the rim, where it differs from its wall
 ## tray      half size and height of a flat top that other things ride on
 
@@ -42,8 +44,14 @@ static var all := {
 	mortar = {model = "Mortar", mass = 1.7, sound = "stone", solid = [{wall = [[0.036, 0.036], [0.056, 0.064], [0.063, 0.119]], thick = 0.014, floor = 0.036}], grips = [{rim = 0.076, y = 0.066}]},
 	pestle = {model = "Pestle", mass = 0.35, sound = "stone", solid = [{bar = Vector3(0, 0, 0.022), to = Vector3(0, 0, 0.034), r = 0.021}, {bar = Vector3(0, 0, 0.05), to = Vector3(0, -0.002, 0.178), r = 0.0135}],
 		grips = [{bar = Vector3(0, -0.001, 0.095), to = Vector3(0, -0.002, 0.150), r = 0.0125, back = Vector3(1, 0, -0.1), diag = -12.0}], carry = Vector3(-62, 0, 0)},
-	ladle = {model = "Ladle", mass = 0.35, sound = "iron", solid = [{wall = [[0.030, -0.033], [0.046, -0.018], [0.057, 0.0], [0.060, 0.012]], thick = 0.005, floor = -0.035, base = -0.041}, {bar = Vector3(0, 0.030, 0.082), to = Vector3(0, 0.362, 0.323), r = 0.011}],
-		grips = [{bar = Vector3(0, 0.212, 0.210), to = Vector3(0, 0.318, 0.287), r = 0.012, back = Vector3(1, 0.1, 0), diag = -16.0}], carry = Vector3(60, 0, 0), lay = Vector3(50, 0, 0), points = 0.25},
+	ladle = {model = "Ladle", file = "res://tripod/tripod.glb", mass = 0.45, sound = "iron", solid = [{wall = [[0.030, -0.033], [0.046, -0.018], [0.057, 0.0], [0.060, 0.012]], thick = 0.005, floor = -0.035, base = -0.041}, {bar = Vector3(0, 0.030, 0.082), to = Vector3(0, 0.515, 0.434), r = 0.011}],
+		grips = [{bar = Vector3(0, 0.320, 0.292), to = Vector3(0, 0.440, 0.380), r = 0.015, back = Vector3(1, 0.1, 0), diag = -16.0}], carry = Vector3(60, 0, 0), lay = Vector3(50, 0, 0), points = 0.25},
+	cauldron = {model = "Pot", file = "res://tripod/tripod.glb", mass = 30.0, sound = "iron", hangs = true,
+		solid = [{wall = [[0.130, 0.028], [0.238, 0.098], [0.280, 0.190], [0.255, 0.306], [0.288, 0.358]], thick = 0.014, floor = 0.020},
+			{bar = Vector3(-0.312, 0.300, 0), to = Vector3(-0.22, 0.530, 0), r = 0.012}, {bar = Vector3(-0.22, 0.530, 0), to = Vector3(0, 0.625, 0), r = 0.012},
+			{bar = Vector3(0, 0.625, 0), to = Vector3(0.22, 0.530, 0), r = 0.012}, {bar = Vector3(0.22, 0.530, 0), to = Vector3(0.312, 0.300, 0), r = 0.012}],
+		holds = [[0.060, 0.016], [0.130, 0.028], [0.190, 0.056], [0.238, 0.098], [0.268, 0.146], [0.280, 0.190], [0.277, 0.234], [0.264, 0.272], [0.253, 0.298], [0.256, 0.316], [0.276, 0.340], [0.288, 0.358]],
+		grips = [{rim = 0.303, y = 0.335}]},
 	knife = {model = "Kitchen_Knife", mass = 0.3, sound = "iron", solid = [{box = Vector3(0, 0.004, -0.175), half = Vector3(0.004, 0.036, 0.118)}, {bar = Vector3(0, -0.005, -0.045), to = Vector3(0, -0.001, 0.075), r = 0.013}],
 		grips = [{bar = Vector3(0, -0.002, 0.064), to = Vector3(0, -0.005, -0.012), r = 0.013, back = Vector3(1, 0.05, 0), diag = 48.0}], carry = Vector3(-9, 0, 0)},
 	board = {model = "Cutting_Board", tint = WORN, mass = 1.4, sound = "wood", solid = [{box = Vector3(0, 0.0175, 0), half = Vector3(0.155, 0.017, 0.230)}, {box = Vector3(0, 0.0175, 0.282), half = Vector3(0.034, 0.017, 0.054)}],

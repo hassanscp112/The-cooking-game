@@ -183,6 +183,9 @@ func frame(dt: float) -> void:
 			var goal := _job.frame(dt, drag)
 			if h.held:
 				_carry(dt, goal, 0.28)
+			else:                                            # an empty hand goes there itself
+				_r.follow(cook.global_frame().affine_inverse() * goal, 0.28, dt)
+				h.aim = cook.global_frame() * _r.x
 			if up:
 				_job.end(_moved, _t)
 				if _moved > 0.1:
@@ -215,7 +218,7 @@ func _light(it: Item) -> void:
 func _turn(dt: float) -> void:
 	var c := cook
 	if working():
-		var goal := _job.work_at() if state == WORK else _dough.global_position if state == KNEAD else _vessel.global_position + Vector3.UP * 0.12
+		var goal := _job.work_at() if state == WORK else _dough.global_position if state == KNEAD else _vessel.global_position + Vector3.UP * maxf(0.12, cook.kitchen.rim_of(_vessel) - _vessel.global_position.y - 0.08)
 		c.lean_to = goal
 		c.lean_near = 0.5
 		var d := goal - c.head
@@ -341,7 +344,7 @@ func _see() -> void:
 		v = it if it.is_vessel() else cook.kitchen.vessel_at(p, held)
 	if v and v != held:
 		var wide := v.round_part()
-		if cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and v.kind == "pot") or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers"):
+		if cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers"):
 			job = "pour"
 		elif held.kind == "ladle" and wide > 0.1:
 			job = "stir"
@@ -370,7 +373,8 @@ func _idle(dt: float) -> void:
 	var h := hand()
 	h.squeeze = 0.0
 	h.push = 0.0
-	var near := cook.kitchen.table_gap(cook.place) < 0.9 and cook.pitch < 0.1
+	var by_work := cook.kitchen.table_gap(cook.place) < 0.9 or cook.kitchen.blocks.any(func(b: Vector3) -> bool: return cook.place.distance_to(Vector2(b.x, b.y)) < b.z + 0.7)
+	var near := by_work and cook.pitch < 0.1
 	_ready = move_toward(_ready, 1.0 if near else 0.0, dt * 4.0)
 	var rest := cook.rest_place(0, smoothstep(0.0, 1.0, _ready))
 	var f := cook.global_frame().affine_inverse()
@@ -835,12 +839,14 @@ func _in_pot(v: Item) -> Transform3D:
 	var c := v.global_position
 	var first: Dictionary = v.card.solid[0]
 	var off := f * Vector3(_soft.x, 0, _soft.y)
-	var low := c + off + Vector3.UP * (float(first.floor) + it.deep() + 0.006)
+	var wide := v.round_part()
+	var rim := cook.kitchen.rim_of(v) - c.y
+	var low := c + off + Vector3.UP * (maxf(_floor_at(v, _soft.length() + it.round_part()), rim - 0.24) + it.deep() + 0.006)      # in a deep pot not all the way down
 	# the handle leans to your side and the hand goes round with it, in smaller circles
 	var arm := _arm(c, 1.0)
 	arm.y = 0.0
 	arm = arm.normalized()
-	var top := Vector3(c.x, cook.kitchen.rim_of(v) + 0.13, c.z) + arm * minf(0.085, v.round_part() * 0.7) + off * 0.45
+	var top := Vector3(c.x, c.y + rim + 0.13, c.z) + arm * (minf(0.085, wide * 0.7) + maxf(0.0, wide - 0.17)) + off * 0.45
 	var stick := (it.card.solid[1].to - it.card.solid[1].bar as Vector3).normalized()
 	var level := Basis(Vector3.UP, atan2(arm.x, arm.z))
 	return Transform3D(Basis(Quaternion(level * stick, (top - low).normalized())) * level, low)
@@ -852,6 +858,16 @@ func _do_stir(dt: float) -> void:
 	_carry(dt, _in_pot(_vessel), 0.40)
 
 
+## how high the inside of a round vessel is, this far from its middle
+func _floor_at(v: Item, r: float) -> float:
+	var first: Dictionary = v.card.solid[0]
+	var w: Array = v.card.get("holds", first.wall)
+	for i in w.size() - 1:
+		if r > float(w[i][0]) and r <= float(w[i + 1][0]):
+			return maxf(first.floor, remap(r, w[i][0], w[i + 1][0], w[i][1], w[i + 1][1]))
+	return float(first.floor) if r <= float(w[0][0]) else float(w[-1][1])
+
+
 ## it leans on the rim with its bowl on the bottom of the other side
 func _leave_ladle() -> void:
 	var it := hand().held
@@ -860,7 +876,8 @@ func _leave_ladle() -> void:
 	arm.y = 0.0
 	arm = arm.normalized()
 	var wide := _vessel.round_part()
-	var low := Vector3(c.x, c.y + float(_vessel.card.solid[0].floor) + it.deep() + 0.005, c.z) - arm * maxf(0.0, wide - it.round_part() - 0.052)
+	var far := maxf(0.0, wide - it.round_part() - 0.052) if wide < 0.2 else -0.05      # a big deep pot: its bowl on this side, or it drowns
+	var low := Vector3(c.x, c.y + _floor_at(_vessel, absf(far) + it.round_part()) + it.deep() + 0.005, c.z) - arm * far
 	var rest := Vector3(c.x, cook.kitchen.rim_of(_vessel) + 0.014, c.z) + arm * (wide - 0.006)
 	var bar: Vector3 = it.card.solid[1].bar
 	var stick: Vector3 = (it.card.solid[1].to - bar).normalized()

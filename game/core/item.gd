@@ -60,7 +60,7 @@ func _dress() -> void:
 	card = Cards.all[kind]
 	ShapeMath.add_bodies(card.solid, self)
 	var food: bool = card.get("food", false)
-	skin = Paint.part(Cards.FOOD if food else Cards.KIT, card.model)
+	skin = Paint.part(card.get("file", Cards.FOOD if food else Cards.KIT), card.model)
 	skin.material_override = Paint.mat(Cards.FOOD_PAINT if food else Cards.KIT_PAINT, 0.0, card.get("tint", Color.WHITE))
 	add_child(skin)
 	var b := skin.mesh.get_aabb()

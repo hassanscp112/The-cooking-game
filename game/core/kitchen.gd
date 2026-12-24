@@ -52,8 +52,9 @@ func linked() -> bool:
 ##   pours(held) -> bool     true: pressing over another vessel pours, even with nothing solid in it
 ##   pack() / unpack(what)   for friends who come later; unpacked before the things are laid out, so it can make new things first
 ##   tidy()                  everything back to the start; only the host is asked, before the things go home
-const PARTS := {"Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd"}
+const PARTS := {"Tripod": "res://tripod/tripod.gd", "Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd"}
 var parts: Array[Node] = []
+var blocks: Array[Vector3] = []                      # round places nobody walks through: x, z, radius
 
 
 func _ready() -> void:
@@ -174,6 +175,10 @@ func room_for(_from: Vector2, to: Vector2) -> Vector2:
 			q.x = half.x * signf(q.x)
 		else:
 			q.y = half.y * signf(q.y)
+	for b in blocks:
+		var d := q - Vector2(b.x, b.y)
+		if d.length() < b.z:
+			q = Vector2(b.x, b.y) + (d.normalized() if d.length() > 0.001 else Vector2.UP) * b.z
 	return q.limit_length(6.0)
 
 

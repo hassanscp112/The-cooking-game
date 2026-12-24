@@ -1,0 +1,154 @@
+class_name Hung
+extends Item
+## The big pot. It hangs, so nobody can carry it: it swings about the top of its chain when it is touched, and comes to rest again.
+## A ladle that moves in it takes it along a little; everybody works that out alone from the ladles they see.
+## A push by hand is told to the others, because nobody else can feel it.
+
+const LONG := 1.33               # from the top of the chain to the pot's underside
+const FAR := 0.11                # how far it may swing, radians; soup runs over at about twice that
+const TELL := 0.08
+
+var top := Vector3.ZERO          # where the chain hangs from
+var chain: Node3D
+var lean := Vector2.ZERO         # how far it swings, radians, towards +X and +Z
+var speed := Vector2.ZERO
+var pull := Vector2.INF          # a hand holds it out here (radians), INF: nobody does
+var _own := false                # that hand is ours
+var _tilt := Vector2.ZERO        # the pot nods on its hook, a little late
+var _tilt_v := Vector2.ZERO
+var _was := {}                   # held thing -> where it was
+var _tell := 0.0
+var _creak := 0.0
+var _side := 0.0
+
+
+func _dress() -> void:
+	super()
+	skin.layers = 2                                      # the fire's own lamp would sit inside it
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
+
+## it is never loose and never carried
+func settle() -> void:
+	collision_layer = LAYER
+	collision_mask = 0
+	freeze = true
+
+
+func hear(_at: Transform3D, _v: Vector3) -> void:
+	pass
+
+
+func _physics_process(_dt: float) -> void:
+	quiet = 9.0                                          # nothing to tell about its place
+
+
+func is_vessel() -> bool:
+	return true
+
+
+## how it hangs at a swing of `l`
+func hanging(l: Vector2, nod := Vector2.ZERO) -> Transform3D:
+	var b := _bent(l)
+	return Transform3D(b * _bent(nod), top + b * Vector3(0, -LONG, 0))
+
+
+func _bent(l: Vector2) -> Basis:
+	var a := l.length()
+	return Basis(Vector3(-l.y, 0, l.x) / a, a) if a > 0.00001 else Basis()
+
+
+func _process(dt: float) -> void:
+	dt = minf(dt, 0.05)
+	var push := _ladles(dt)
+	var steps := maxi(1, ceili(dt * 120.0))
+	var h := dt / steps
+	for i in steps:
+		var acc := -lean * (9.8 / LONG * 1.15) - speed * 0.55 + push
+		if pull != Vector2.INF:
+			acc = (pull - lean) * 130.0 - speed * 19.0
+		speed += acc * h
+		lean += speed * h
+		if lean.length() > FAR:                          # the chain groans, and that is it
+			var out := lean.normalized()
+			lean = out * FAR
+			speed -= out * maxf(0.0, speed.dot(out)) * 1.15
+		_tilt_v += (-_tilt * 60.0 - _tilt_v * 3.2 - acc * 0.16) * h
+		_tilt += _tilt_v * h
+	_tilt = _tilt.limit_length(0.05)
+	global_transform = hanging(lean, _tilt)
+	if chain:
+		chain.basis = _bent(lean)
+	_sound(dt)
+	if _own and kitchen.linked() and multiplayer.get_peers():
+		_tell += dt
+		if _tell > TELL:
+			_tell = 0.0
+			_hear_pull.rpc(pull)
+
+
+## what moves in it, or along it, takes it with it
+func _ladles(dt: float) -> Vector2:
+	var out := Vector2.ZERO
+	for c: Cook in kitchen.cooks.values():
+		for h in c.hands:
+			var it := h.held
+			if it == null or it == self:
+				continue
+			var p := it.global_position
+			var was: Vector3 = _was.get(it.id, p)
+			_was[it.id] = p
+			var q := global_transform.affine_inverse() * p
+			if q.y > 0.36 or q.y < -0.05 or Vector2(q.x, q.z).length() > 0.36:
+				continue
+			var v := ((p - was) / maxf(dt, 0.001)).limit_length(1.6)
+			var mine_v := speed * LONG
+			out += (Vector2(v.x, v.z) - mine_v) * 0.55
+	return out
+
+
+## a thing falls in or knocks against it
+func nudge(p: Vector2) -> void:
+	speed += p / LONG
+
+
+## the hand on its rim. `to`: how far it holds the pot out, metres; INF lets go
+func held_out(to: Vector2) -> void:
+	var was := pull
+	pull = (to / LONG).limit_length(FAR) if to != Vector2.INF else Vector2.INF
+	_own = true
+	if to == Vector2.INF:
+		_own = false
+		if was != Vector2.INF and kitchen.linked() and multiplayer.get_peers():
+			_hear_go.rpc(lean, speed)
+
+
+@rpc("any_peer", "unreliable_ordered", "call_remote", 6)
+func _hear_pull(to: Vector2) -> void:
+	if not _own and (to == Vector2.INF or to.is_finite()):
+		pull = to if to == Vector2.INF else to.limit_length(FAR)
+
+
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _hear_go(l: Vector2, v: Vector2) -> void:
+	if not _own and l.is_finite() and v.is_finite():
+		pull = Vector2.INF
+		lean = l.limit_length(FAR)
+		speed = v.limit_length(1.0)
+
+
+func calm() -> void:
+	lean = Vector2.ZERO
+	speed = Vector2.ZERO
+	pull = Vector2.INF
+	_own = false
+
+
+## the chain creaks where it turns round, louder the further it went
+func _sound(dt: float) -> void:
+	_creak = maxf(0.0, _creak - dt)
+	var s := lean.dot(speed)
+	if _side > 0.0 and s <= 0.0 and lean.length() > 0.018 and _creak <= 0.0:
+		_creak = 0.5
+		Sfx.play("chain", top + Vector3.DOWN * 0.5, clampf(lean.length() / FAR, 0.15, 1.0) * 0.7)
+	_side = s
