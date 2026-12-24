@@ -71,7 +71,7 @@ func _down(i: int, p: Vector2) -> void:
 		flat._see()
 		# a thing, or the pot that fits what you hold: the finger is the hand
 		_mate = flat.job == "shove"
-		if (not full and flat.job != "" and not _mate) or (full and flat.job in ["pour", "stir"]):
+		if (not full and flat.job != "" and not _mate) or (full and (flat.job in ["pour", "stir"] or flat._job)):
 			_hand = i
 			_at = p
 			_new = true

@@ -16,6 +16,7 @@ var holders: Array[Hand] = []
 var cargo: Array[Item] = []
 var inside: Item                 # whose cargo this is
 var seat := Transform3D()        # where it sits in there
+var piled := false               # what I carry is a pile that a hand keeps together: it doesn't slide off when I lean, see Heap
 var boss := 1
 var home := Transform3D()
 var kitchen: Kitchen
@@ -275,7 +276,8 @@ func drawn() -> Transform3D:
 func follow(dt: float) -> void:
 	global_transform = wanted().orthonormalized()
 	if cargo:
-		_tip_out(dt)
+		if not piled:
+			_tip_out(dt)
 		for o in cargo:
 			o.global_transform = (global_transform * _seat_now(o)).orthonormalized()
 

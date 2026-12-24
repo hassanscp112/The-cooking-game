@@ -14,6 +14,7 @@ var uv := PackedVector2Array()
 var t := PackedInt32Array()
 var volume := 0.0                         # cubic metres
 var middle := Vector3.ZERO                # centre of its weight
+var _outer := PackedVector3Array()        # see hull()
 
 
 static func from_mesh(m: Mesh) -> Lump:
@@ -347,7 +348,16 @@ static func _ears(q: PackedVector2Array, way: float) -> PackedInt32Array:
 
 
 ## a few outer points, enough for the physics: the farthest ones in evenly spread directions, as if its box were a cube
-func hull(at: Vector3, count := 26) -> PackedVector3Array:
+func hull(at: Vector3) -> PackedVector3Array:
+	if _outer.is_empty():
+		_outer = _find_outer(26)
+	var out := _outer.duplicate()
+	for i in out.size():
+		out[i] -= at
+	return out
+
+
+func _find_outer(count: int) -> PackedVector3Array:
 	var best := PackedInt32Array()
 	var lo := Vector3.INF
 	var hi := -Vector3.INF
@@ -371,5 +381,5 @@ func hull(at: Vector3, count := 26) -> PackedVector3Array:
 			best.append(i)
 	var out := PackedVector3Array()
 	for i in best:
-		out.append(p[i] - at)
+		out.append(p[i])
 	return out

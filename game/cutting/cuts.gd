@@ -32,6 +32,7 @@ class Slit:
 	var quiet := 0.0
 
 var kitchen: Kitchen
+var heap: Heap                            # many pieces carried at once
 var last := 0                             # when a cut of mine went through, milliseconds
 var made := 0                             # and how many
 var slits := {}                           # number of the food -> Slit, only for my own knives
@@ -65,7 +66,24 @@ func edge_of(knife: Item) -> Array:
 	return _edges[knife.kind]
 
 
+func _ready() -> void:
+	heap = Heap.new()
+	heap.name = "Heap"
+	heap.kitchen = kitchen
+	add_child(heap)
+
+
 func _process(_dt: float) -> void:
+	for id in _marks.keys():                                # a line stays only as long as somebody asks for it
+		if Engine.get_process_frames() - int(_marks[id]) > 0:
+			_marks.erase(id)
+			var food := kitchen.thing(id) as Food
+			if food:
+				food.unmark()
+	for t in _tasks.duplicate():
+		if WorkerThreadPool.is_task_completed(t):
+			WorkerThreadPool.wait_for_task_completion(t)
+			_tasks.erase(t)
 	var c := kitchen.my_cook()
 	var busy := {}
 	if c:
@@ -100,13 +118,70 @@ func _touch(knife: Item) -> void:
 	for s in range(1, steps + 1):
 		var t := was.interpolate_with(now, float(s) / steps)
 		for food in _under(t * (e[0] as Vector3), t * (e[1] as Vector3)):
-			if not slits.has(food.id) and not _skid.has(food.id):
+			if not slits.has(food.id) and not _skid.has(food.id) and (kitchen.flat == null or food in _meant_for):
 				_bite(food, now, heel, tip)
 
 
-## With mouse or finger the knife also moves by itself, to where you aim. That never cuts: only what you press does
-func mean_it() -> void:
+## the blade will come down here in a moment: `n` is its side and `at` any place in the cut, in the world
+func mark(food: Food, n: Vector3, at: Vector3) -> void:
+	var dir := (n * food.global_basis).normalized()
+	_marks[food.id] = Engine.get_process_frames()
+	food.mark(dir, dir.dot(food.into_whole(at)))
+
+
+## The knife is on its way down and will go through here. The sums for that are done meanwhile, on another core,
+## so that a slow phone does not stop for them when the blade arrives
+func prepare(food: Food, n: Vector3, at: Vector3) -> void:
+	if slits.has(food.id) or food.holders:
+		return
+	var dir := (n * food.global_basis).normalized()
+	var r := Ready.new()
+	r.lump = food.lump
+	r.dir = dir
+	r.d = dir.dot(food.into_whole(at))
+	r.task = WorkerThreadPool.add_task(r.work, true, "cut")
+	_tasks.append(r.task)
+	_readies[food.id] = r
+
+
+class Ready:
+	var lump: Lump
+	var dir: Vector3
+	var d: float
+	var parts := {}
+	var task := -1
+
+	func work() -> void:
+		var q := lump.cut(dir, d)
+		if not q.is_empty():
+			q.over.hull(Vector3.ZERO)
+			q.under.hull(Vector3.ZERO)
+		parts = q
+
+
+var _readies := {}
+var _tasks: Array[int] = []
+var _marks := {}
+
+
+## what was worked out before, if the blade really came down where it was meant to
+func _ready_cut(food: Food, dir: Vector3, d: float) -> Ready:
+	var r: Ready = _readies.get(food.id)
+	_readies.erase(food.id)
+	if r == null or r.lump != food.lump or r.dir.dot(dir) < 0.9995 or absf(r.d - d) > 0.0012:
+		return null
+	if r.task in _tasks:
+		WorkerThreadPool.wait_for_task_completion(r.task)
+		_tasks.erase(r.task)
+	return r
+
+
+## With mouse or finger the knife also moves by itself, to where you aim. That never cuts: only a chop does, and only these foods.
+## `on`: which way the hand goes on. What is left on that side stays where it is, the slice falls to the other
+func mean_it(foods: Array[Food], on := Vector3.ZERO) -> void:
 	_meant = Engine.get_process_frames()
+	_meant_for = foods
+	_meant_on = on
 
 
 ## a new stroke: what the last one went through can be cut again
@@ -115,6 +190,8 @@ func new_stroke() -> void:
 
 
 var _meant := -9
+var _meant_for: Array[Food] = []
+var _meant_on := Vector3.ZERO
 
 
 ## the foods the edge touches
@@ -144,7 +221,11 @@ func _bite(food: Food, knife: Transform3D, heel: Vector3, tip: Vector3) -> void:
 	var span := food.lump.along(dir)
 	if d - span.x < THIN or span.y - d < THIN:
 		return
-	var parts := food.lump.cut(dir, d)
+	var was := _ready_cut(food, dir, d)
+	if was:
+		dir = was.dir
+		d = was.d
+	var parts: Dictionary = was.parts if was else food.lump.cut(dir, d)
 	if parts.is_empty() or parts.over.volume < 2e-8 or parts.under.volume < 2e-8:
 		return
 	_skid.erase(food.id)
@@ -284,6 +365,9 @@ func _finish(s: Slit) -> void:
 	var food := s.food
 	_forget_slit(s)
 	var over: bool = s.parts.over.volume >= s.parts.under.volume      # the bigger half stays the same thing
+	var on := (food.global_basis * s.dir).dot(_meant_on)
+	if kitchen.flat and absf(on) > 0.5:
+		over = on > 0.0
 	var id := kitchen.new_id()
 	var piece := _split(food, s.dir, s.d, id, over, kitchen.me(), s.parts, s.skins[0].mesh, s.skins[1].mesh)
 	if kitchen.linked() and kitchen.multiplayer.get_peers():
@@ -442,4 +526,7 @@ func _say_fresh() -> void:
 
 
 func _exit_tree() -> void:
+	for t in _tasks:
+		WorkerThreadPool.wait_for_task_completion(t)
+	_tasks.clear()
 	Foods.forget()

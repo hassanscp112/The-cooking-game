@@ -26,6 +26,8 @@ uniform vec4 edge = vec4(0.0);          // the way up from the edge; w: how high
 uniform float gape = 0.0;               // metres for every metre above the edge
 uniform float gape_most = 0.004;
 
+uniform vec4 mark = vec4(0.0);          // where the next cut will go: normal, and where along it
+
 varying vec3 place;
 
 void vertex() {
@@ -65,6 +67,11 @@ void fragment() {
 	}
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
 	c = mix(c, mix(c * done_tint, done * (UV.x < -0.5 ? 1.1 : 1.0), browns), cooked);
+	if (dot(mark.xyz, mark.xyz) > 0.1) {
+		float off = dot(place, mark.xyz) - mark.w;
+		float line = 1.0 - smoothstep(0.75, 1.35, abs(off) / max(fwidth(off), 0.0002));      // a dot or two of the picture wide, near or far
+		c = mix(c, vec3(1.0, 0.90, 0.68), line * 0.8);
+	}
 	ALBEDO = c * (1.0 - 0.18 * wet);
 	SPECULAR = 0.5 * shine;
 	ROUGHNESS = 0.42;
