@@ -4,7 +4,8 @@ extends RefCounted
 ## its feet, looking to -Z. The measures come from the skeleton itself, so a taller or thinner figure needs no new numbers.
 ##
 ## Bones it knows (R and L): hips spine chest neck head, collar_ arm_ elbow_ hand_, thigh_ knee_ foot_ toe_, and every bone
-## that starts with thumb_ or finger_ and ends in _R or _L closes with the hand. At rest no bone is turned.
+## that starts with thumb_ or finger_ and ends in _R or _L closes with the hand. At rest no bone is turned. What hangs is moved by
+## clothes.gd. A bone nobody knows (a pack, a lantern) rides along with its parent; `helm` can be lifted and `visor` opened.
 
 const SIDES := ["R", "L"]
 const SIGN: Array[float] = [1.0, -1.0]
@@ -32,6 +33,9 @@ var _side: Array[Dictionary] = []                  # numbers and measures of the
 var _fist: Array[float] = [-1.0, -1.0]             # how the fingers were last set
 var _body: Array[int] = []                         # bones that are set every frame: all but the fingers
 var ankle := 0.0
+var _riders: Array[int] = []                       # bones that only go along
+var helm := Transform3D()                          # how the helmet is lifted off the head
+var visor := 0.0                                   # how far the visor is open, radians
 var clothes: Clothes                               # whatever hangs on it, if it wears any
 
 func _init(skeleton: Skeleton3D) -> void:
@@ -55,9 +59,18 @@ func _init(skeleton: Skeleton3D) -> void:
 	for i in up.size():
 		if i not in fingers[0] and i not in fingers[1]:
 			_body.append(i)
+			if not _known(bones.get_bone_name(i)):
+				_riders.append(i)
 	for s in 2:
 		foot[s].origin = rest[at["foot_" + SIDES[s]]]
 		hand[s].origin = rest[at["hand_" + SIDES[s]]]
+
+
+static func _known(n: String) -> bool:
+	for k in ["cloak_", "hem_", "collar_", "arm_", "elbow_", "hand_", "thigh_", "knee_", "foot_", "toe_"]:
+		if n.begins_with(k):
+			return true
+	return n in ["hips", "spine", "chest", "neck", "head", "tail", "tip", "bag"]
 
 
 func _measure(s: int) -> Dictionary:
@@ -171,6 +184,15 @@ func limbs(dt := 0.0) -> void:
 				bones.set_bone_pose_rotation(f, Quaternion(d.curl, much))
 	if clothes:
 		clothes.follow(dt)
+	for i in _riders:
+		_child(i, turn[up[i]])
+		match bones.get_bone_name(i):
+			"helm":
+				turn[i] = turn[i] * helm.basis
+				place[i] += turn[up[i]] * helm.origin
+				bones.set_bone_pose_position(i, rest[i] - rest[up[i]] + helm.origin)
+			"visor":
+				turn[i] = turn[i] * Basis(Vector3.RIGHT, visor)
 	for i in _body:
 		var p := up[i]
 		if p < 0:

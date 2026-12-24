@@ -24,7 +24,7 @@ func _ready() -> void:
 	k.parts.append(g)
 	soup.name = "Liquids"
 	k.add_child(soup)
-	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes]
+	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -115,6 +115,43 @@ func _a_whole_visit() -> void:
 	await wait(0.5)
 	check("and stands there", b.global_position.y > 0.95 and b.global_position.z > 0.3, b.global_position)
 	check("goes away", await until(func() -> bool: return g.who.is_empty(), 60.0), t.state if is_instance_valid(t) else "")
+
+
+## a pack goes along with the back, a helmet is lifted for drinking and comes down again, a face of its own is used
+func _extras() -> void:
+	g.figure = func(_kind: String) -> Skeleton3D:
+		var sk := StandIn.build()
+		for x in [["pack", "chest", Vector3(0, 0.05, 0.2)], ["helm", "head", Vector3(0, 0.05, 0)], ["visor", "helm", Vector3(0, 0.1, -0.1)]]:
+			var i := sk.add_bone(x[0])
+			sk.set_bone_parent(i, sk.find_bone(x[1]))
+			sk.set_bone_rest(i, Transform3D(Basis(), x[2]))
+		sk.reset_bone_poses()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.2, 0.1)
+		q.center_offset = Vector3(0, 0.15, -0.12)
+		sk.set_meta("face", q)
+		return sk
+	var t := guest()
+	var sk: Skeleton3D = t.puppet.bones
+	check("its own face", t.face.mesh.get_aabb().size.y < 0.11 and t.face.position == Vector3.ZERO)
+	var b := bowl()
+	fill(b)
+	put(b, Vector3(0.3, 1.003, 0.47))
+	var off := 0.0
+	var open := 0.0
+	var turned := 0.0
+	while t.state not in ["tasted", "settling"]:
+		await get_tree().process_frame
+		var chest := sk.get_bone_global_pose(sk.find_bone("chest"))
+		var pack := sk.get_bone_global_pose(sk.find_bone("pack"))
+		off = maxf(off, pack.origin.distance_to(chest * Vector3(0, 0.05, 0.2)))
+		turned = maxf(turned, pack.basis.get_rotation_quaternion().angle_to(chest.basis.get_rotation_quaternion()))
+		open = maxf(open, sk.get_bone_pose_position(sk.find_bone("helm")).y - 0.05)
+	check("the pack stays on the back", off < 0.002 and turned < 0.01, [off, turned])
+	check("the helmet goes up to drink", absf(open - 0.10) < 0.005, open)
+	check("and comes down again", absf(sk.get_bone_pose_position(sk.find_bone("helm")).y - 0.05) < 0.001 and t.puppet.visor == 0.0)
+	t.robbed()
+	g.figure = Figure.build
 
 
 ## small, tall and broad ones sit, reach the counter, hold the bowl and get it to their face
