@@ -27,6 +27,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 #panel input{appearance:none;width:20px;height:20px;flex:none;border-radius:5px;border:2px solid var(--gold);margin:0;cursor:pointer}
 #panel input:checked{background:var(--gold) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.4 3.4L13 4.6' fill='none' stroke='%232a1a12' stroke-width='2.6'/%3E%3C/svg%3E") center/100%}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+.two.one{grid-template-columns:1fr}
 .two button{background:var(--wood2);border-radius:7px;min-height:38px;padding:0 6px}
 .two button[aria-pressed=true]{background:var(--blue);font-weight:700}
 [hidden]{display:none!important}
@@ -39,7 +40,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 <body>
 <canvas id="c" tabindex="0" aria-label="3D cart. Drag to turn, scroll to zoom."></canvas>
 <h1>The food cart</h1>
-<details id="panel" open><summary>Parts</summary><div class="two"><button data-m="full" aria-pressed="false">PC cart</button><button data-m="phone" aria-pressed="false">Phone cart</button></div><div class="two"><button id="flat">Flat table</button><button id="all">Everything</button></div><div id="parts"></div></details>
+<details id="panel" open><summary>Parts</summary><div class="two"><button data-m="full" aria-pressed="false">PC cart</button><button data-m="phone" aria-pressed="false">Phone cart</button></div><div class="two one"><button data-m="photo" aria-pressed="false">Photo wood (trial)</button></div><div class="two"><button id="flat">Flat table</button><button id="all">Everything</button></div><div id="parts"></div></details>
 <div class="bar" id="views" role="group" aria-label="Views"></div>
 <div id="load">Rolling the cart in<div><b></b></div></div>
 <script type="module" src="viewer.js"></script>

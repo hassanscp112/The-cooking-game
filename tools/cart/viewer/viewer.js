@@ -308,8 +308,8 @@ addEventListener('resize', () => { size(); poke(); });
 if (innerWidth < 900) $('panel').open = false;
 
 // -------------------------------------------------------------- load
-// two builds of the same cart: the full one, and the light one for phones
-const FILES = { full: ['cart.glb', 11e6], phone: ['phone.glb', 5e6], far: ['far.glb', 5e5] };
+// builds of the same cart: the full one, the light one for phones, and the light one painted from photo scans (trial)
+const FILES = { full: ['cart.glb', 11e6], phone: ['phone.glb', 5e6], far: ['far.glb', 5e5], photo: ['photo.glb', 6e6] };
 const models = {};
 let shown = '';
 function dressUp(g, kind) {

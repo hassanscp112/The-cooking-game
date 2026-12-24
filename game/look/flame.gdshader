@@ -22,8 +22,8 @@ void fragment() {
 	float b = texture(grit, vec2(q.x * 0.31 + seed * 3.0, q.y * 0.17 + t * 0.24)).g;
 	float torn = (a + b) * 2.6 - 1.15;                       // about -0.5 to 0.5
 	float x = (q.x - 0.5) * 2.0 + (sin(t * 2.3 + high * 5.0) * 0.16 + torn * 0.5) * high;
-	float wide = 0.34 + 1.5 * high * (1.0 - high) * (1.0 - high * 0.55);      // a drop: narrow foot, belly, a point on top
-	float body = (1.0 - abs(x) / (wide * (1.0 - high * high) + 0.02)) * 0.9 - high * 0.22 + torn * (0.25 + high * 0.9);
+	float wide = 0.34 + 0.38 * (1.0 - high) * (1.0 - high) + 1.5 * high * (1.0 - high) * (1.0 - high * 0.55);      // a drop: narrow foot, belly, a point on top
+	float body = (1.0 - abs(x) / (wide * (1.0 - high * high) + 0.02)) * 0.9 - high * 0.22 + torn * (0.25 + high * 0.9) + 0.35 * (1.0 - high) * (1.0 - high);
 	body *= smoothstep(0.0, 0.06, high);
 	vec3 c = vec3(0.42, 0.045, 0.01);
 	c = mix(c, vec3(0.86, 0.17, 0.015), step(0.28, body));

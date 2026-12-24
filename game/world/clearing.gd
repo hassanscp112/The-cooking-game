@@ -1,17 +1,116 @@
 class_name Clearing
 extends Node3D
-## The place: a cart stopped for the night between giant trunks, its lanterns, a camp fire, and the solid parts you can put things on.
+## The place: a cart that pulled off a forest road for the evening, a camp fire before it, two logs to sit on, and the way through the mist.
+## Everything stands where tools/art/place/layout.json says; build.py there turns it into place.glb (shapes) and camp.json (numbers).
 
 const LANTERNS := [Vector3(-0.78, 2.16, 0.63), Vector3(0.78, 2.16, -0.63)]
-const FIRE := Vector3(2.35, 0.0, 2.75)                       # the same place as in tools/art/place.py
+const SHOULDER := 0.30                                       # so near a cook gets to a trunk or a log
+static var _camp := {}
+static var _high := PackedByteArray()
+static var FIRE := _v(camp().fire)                           # the ground in the middle of the camp fire
 var night := Night.new()                                     # all light, see look/night.gd
+static var plain := "plain" in OS.get_cmdline_user_args()     # the grey version: shapes and distances only
 
+
+# ------------------------------------------------------------ what others may ask
+
+## seats (at, high, face: turn round Y, stand: where one gets up to), path_in (from the road to the fire), road, road_half ... as in camp.json
+static func camp() -> Dictionary:
+	if _camp.is_empty():
+		_camp = (load("res://assets/place/camp.json") as JSON).data
+		_high = Marshalls.base64_to_raw(_camp.ground.mm)
+	return _camp
+
+
+## how strong the fire burns, 0 to 1. The soup takes its heat from here
+static func fire_power() -> float:
+	return 1.0
+
+
+## how high the ground is, for feet: x and z
+static func high(p: Vector2) -> float:
+	var g: Dictionary = camp().ground
+	var u := clampf((p.x - g.x) / g.cell, 0.0, g.wide - 1.001)
+	var w := clampf((p.y - g.z) / g.cell, 0.0, g.long - 1.001)
+	var i := int(w) * int(g.wide) + int(u)
+	var row := int(g.wide)
+	var a := lerpf(_high.decode_s16(i * 2), _high.decode_s16(i * 2 + 2), fposmod(u, 1.0))
+	var b := lerpf(_high.decode_s16((i + row) * 2), _high.decode_s16((i + row) * 2 + 2), fposmod(u, 1.0))
+	return lerpf(a, b, fposmod(w, 1.0)) * 0.001
+
+
+## keeps a pair of feet (x and z) out of trunks, logs and the fire, and in the camp or on the road
+static func room_for(to: Vector2) -> Vector2:
+	var c := camp()
+	var q := _in_bounds(to)
+	for turn in 2:
+		q = _off(q, Vector2(c.fire[0], c.fire[2]), c.ring + 0.12)
+		for r: Array in c.circles:
+			q = _off(q, Vector2(r[0], r[1]), r[2] + SHOULDER)
+		for b: Dictionary in c.bars:
+			var from := Vector2(b.a[0], b.a[2])
+			var on := Geometry2D.get_closest_point_to_segment(q, from, Vector2(b.b[0], b.b[2]))
+			q = _off(q, on, b.r + SHOULDER * 0.8)
+	return q
+
+
+static func _off(q: Vector2, from: Vector2, r: float) -> Vector2:
+	var d := q - from
+	var l := d.length()
+	return q if l >= r else from + (d / l if l > 0.001 else Vector2.UP) * r
+
+
+const WALK := 21.0                                           # how far one may follow the road before the mist sends one back
+static var _yard := PackedVector2Array()
+static var _ways := []
+
+
+static func _in_bounds(p: Vector2) -> Vector2:
+	if _yard.is_empty():
+		for v: Array in camp().clearing:
+			_yard.append(Vector2(v[0], v[1]))
+		for w: String in ["road", "track"]:
+			var line := PackedVector2Array()
+			for v: Array in camp()[w]:
+				if Vector2(v[0], v[1] - 6.0).length() < WALK:
+					line.append(Vector2(v[0], v[1]))
+			_ways.append([line, float(camp()[w + "_half"]) + (0.35 if w == "road" else 0.0)])
+	if Geometry2D.is_point_in_polygon(p, _yard):
+		return p
+	var best := p
+	var near := INF
+	for w: Array in _ways:
+		var line: PackedVector2Array = w[0]
+		for i in line.size() - 1:
+			var on := Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1])
+			var d := p.distance_to(on)
+			if d <= w[1]:
+				return p
+			if d - w[1] < near:
+				near = d - w[1]
+				best = on + (p - on) / d * float(w[1])
+	for i in _yard.size():
+		var on := Geometry2D.get_closest_point_to_segment(p, _yard[i], _yard[(i + 1) % _yard.size()])
+		if p.distance_to(on) < near:
+			near = p.distance_to(on)
+			best = on
+	return best
+
+
+static func _v(a: Array) -> Vector3:
+	return Vector3(a[0], a[1], a[2])
+
+
+# ------------------------------------------------------------ building it
 
 func _ready() -> void:
 	_light()
 	_cart()
 	_forest()
 	_fire()
+	_solid()
+	if plain:
+		StandIns.add(self, night)
 
 
 func _light() -> void:
@@ -29,37 +128,37 @@ func _cart() -> void:
 		m.material_override = part[1]
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # its shade is painted on the ground
 		add_child(m)
-	var b := StaticBody3D.new()
-	b.collision_layer = 1
-	b.collision_mask = 0
-	var pm := PhysicsMaterial.new()
-	pm.friction = 0.8
-	b.physics_material_override = pm
-	var box := func(at: Vector3, size: Vector3) -> void:
-		var s := BoxShape3D.new()
-		s.size = size
-		s.margin = 0.004
-		var c := CollisionShape3D.new()
-		c.shape = s
-		c.position = at
-		b.add_child(c)
-	box.call(Vector3(0, 0.94, 0), Vector3(3.44, 0.12, 1.476))
-	box.call(Vector3(0, 0.6, 0), Vector3(3.0, 0.56, 1.0))
-	for x in [-1.52, 1.52]:
-		for z in [-0.63, 0.63]:
-			box.call(Vector3(x, 1.7, z), Vector3(0.118, 1.4, 0.118))
-	box.call(Vector3(0, -0.25, 0), Vector3(40, 0.5, 40))
-	add_child(b)
 
 
-## Ground, trunks, boughs, the camp fire: all from one file that tools/art/place.py builds out of photo scans.
+## what each shape wears: three photo tiles, see look/scan.gdshader
+const WEARS := {"Ground": ["earth", "leaves", "moss", "mud"], "Roots": ["bark", "moss", "moss"], "Tree": ["bark", "moss", "moss"], "Rocks": ["stone", "moss", "moss"],
+	"Fire_Stones": ["stone", "burned", "moss"], "Road_Stone": ["stone", "burned", "moss"], "Logs": ["bark", "burned", "moss"], "Seats": ["bark", "wood", "moss"], "Log_Ends": ["log_end", "burned", "moss"]}
+const GREYS := {"earth": 0.24, "leaves": 0.21, "moss": 0.21, "mud": 0.40, "bark": 0.30, "stone": 0.36, "burned": 0.10, "log_end": 0.46, "wood": 0.38}
+
+
+func _tile(what: String) -> Texture2D:
+	if not plain:
+		return load("res://assets/scans/%s.png" % what)
+	var i := Image.create(4, 4, false, Image.FORMAT_RGB8)
+	i.fill(Color(GREYS[what], GREYS[what], GREYS[what]))
+	return ImageTexture.create_from_image(i)
+
+
+func _wear(kind: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://look/ground.gdshader") if kind == "Ground" else preload("res://look/scan.gdshader")
+	var tiles: Array = WEARS["Tree" if kind.begins_with("Tree") else kind]
+	for i in tiles.size():
+		m.set_shader_parameter("tile_" + "abcd"[i], _tile("bark" if plain and tiles[0] == "bark" and tiles[i] == "moss" else tiles[i]))
+	if kind == "Ground":
+		var at: Array = camp().map
+		m.set_shader_parameter("map", load("res://assets/place/map.png"))
+		m.set_shader_parameter("map_at", Vector4(at[0], at[1], at[2], at[2]))
+	night.lit(m)
+	return m
+
+
 func _forest() -> void:
-	var tiles := {
-		"Ground": ["earth", "leaves", "moss"], "Trunk_0": ["bark", "moss", "moss"], "Trunk_1": ["bark", "moss", "moss"],
-		"Rocks": ["stone", "moss", "moss"], "Fire_Stones": ["stone", "burned", "moss"], "Logs": ["bark", "burned", "moss"],
-		"Log_Ends": ["log_end", "burned", "moss"], "Tripod": ["wood", "burned", "moss"], "Rope": ["rope", "burned", "moss"],
-		"Cauldron": ["iron", "burned", "moss"]}
-	var leaves := {"Bough": Color(0.75, 0.85, 0.8), "Fern": Color(0.8, 0.8, 0.66), "Grass": Color(1.0, 0.92, 0.72)}
 	var place: Node = (load("res://assets/place/place.glb") as PackedScene).instantiate()
 	var many := {}
 	for n: Node3D in place.get_children():
@@ -68,27 +167,24 @@ func _forest() -> void:
 			if not many.has(kind):
 				many[kind] = []
 			many[kind].append(n.transform)
-	for kind: String in tiles.keys() + leaves.keys():
-		var mesh: Mesh = (place.get_node(kind) as MeshInstance3D).mesh
-		var m := ShaderMaterial.new()
-		if kind in tiles:
-			m.shader = preload("res://look/scan.gdshader")
-			for i in 3:
-				m.set_shader_parameter("tile_" + "abc"[i], load("res://assets/scans/%s.png" % tiles[kind][i]))
-		else:
-			m.shader = preload("res://look/leaf.gdshader")
-			m.set_shader_parameter("tile_a", load("res://assets/place/leaves.png"))
-			m.set_shader_parameter("tint", leaves[kind])
-			m.set_shader_parameter("sway", 0.05 if kind == "Bough" else 0.02)
+	var bark := _wear("Tree")
+	for n: Node3D in place.get_children():
+		var kind := String(n.name)
+		if "_AT_" in kind:
+			continue
+		var mesh: Mesh = (n as MeshInstance3D).mesh
 		if many.has(kind):
-			_many(mesh, m, many[kind])
-		else:
-			var one := MeshInstance3D.new()
-			one.mesh = mesh
-			one.material_override = m
-			one.name = kind
-			_still(one)
-		night.lit(m)
+			_many(mesh, bark, many[kind])
+			continue
+		var one := MeshInstance3D.new()
+		one.mesh = mesh
+		one.material_override = _wear(kind)
+		one.name = kind
+		if kind == "Road_Stone":
+			var at: Array = camp().road_stone
+			one.position = Vector3(at[0], high(Vector2(at[0], at[1])), at[1])
+			one.rotation.y = at[2]
+		_still(one)
 	place.free()
 
 
@@ -114,7 +210,7 @@ func _many(mesh: Mesh, m: Material, at: Array) -> void:
 
 func _fire() -> void:
 	var bed := PlaneMesh.new()
-	bed.size = Vector2(1.06, 1.06)
+	bed.size = Vector2(1.02, 1.02)
 	var em := ShaderMaterial.new()
 	em.shader = preload("res://look/ember.gdshader")
 	em.set_shader_parameter("tile_a", load("res://assets/scans/ash.png"))
@@ -128,8 +224,9 @@ func _fire() -> void:
 	var fm := ShaderMaterial.new()
 	fm.shader = preload("res://look/flame.gdshader")
 	fm.set_shader_parameter("grit", load("res://assets/scans/stone.png"))
+	# tongues: place, width, height. A pot hangs 0.56 m up, so they part under its middle and lick up its sides
 	var tongues := []
-	for t in [[0.0, 0.0, 0.70, 0.66], [0.21, 0.08, 0.50, 0.80], [-0.20, 0.10, 0.46, 0.68], [0.08, -0.20, 0.52, 0.72], [-0.15, -0.15, 0.42, 0.52]]:
+	for t in [[0.02, 0.02, 0.74, 0.50], [0.19, 0.07, 0.62, 0.64], [-0.18, 0.09, 0.60, 0.58], [0.08, -0.18, 0.62, 0.60], [-0.13, -0.14, 0.56, 0.50], [0.02, 0.20, 0.54, 0.46]]:
 		tongues.append(Transform3D(Basis.from_scale(Vector3(t[2], t[3], t[2])), FIRE + Vector3(t[0], 0.05, t[1])))
 	_many(q, fm, tongues)
 	var sq := QuadMesh.new()
@@ -154,3 +251,61 @@ func _fire() -> void:
 		g.position = l[0]
 		_still(g)
 	night.lit(em)
+
+
+# ------------------------------------------------------------ solid things: what is put down or dropped stays on them
+
+func _solid() -> void:
+	var b := StaticBody3D.new()
+	b.name = "Solid"
+	b.collision_layer = 1
+	b.collision_mask = 0
+	var pm := PhysicsMaterial.new()
+	pm.friction = 0.8
+	b.physics_material_override = pm
+	var put := func(s: Shape3D, at: Transform3D) -> void:
+		var c := CollisionShape3D.new()
+		c.shape = s
+		c.transform = at
+		b.add_child(c)
+	var box := func(at: Vector3, size: Vector3) -> void:
+		var s := BoxShape3D.new()
+		s.size = size
+		s.margin = 0.004
+		put.call(s, Transform3D(Basis(), at))
+	box.call(Vector3(0, 0.94, 0), Vector3(3.44, 0.12, 1.476))
+	box.call(Vector3(0, 0.6, 0), Vector3(3.0, 0.56, 1.0))
+	for x in [-1.52, 1.52]:
+		for z in [-0.63, 0.63]:
+			box.call(Vector3(x, 1.7, z), Vector3(0.118, 1.4, 0.118))
+	box.call(Vector3(0, -1.5, 6), Vector3(60, 1.0, 60))           # nothing falls out of the world
+	# the ground itself, as far as anything can be thrown
+	var skin := PackedVector3Array()
+	var a := (get_node("Ground") as MeshInstance3D).mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for i in range(0, ix.size(), 3):
+		if (v[ix[i]] - FIRE).length() < 14.0:
+			skin.append_array([v[ix[i]], v[ix[i + 1]], v[ix[i + 2]]])
+	var earth := ConcavePolygonShape3D.new()
+	earth.set_faces(skin)
+	put.call(earth, Transform3D())
+	for r: Array in camp().circles:
+		if Vector2(r[0], r[1] - 4.0).length() > 14.0:
+			continue
+		var s := CylinderShape3D.new()
+		s.radius = r[2]
+		s.height = 6.0 if r[2] > 0.5 else 1.1
+		put.call(s, Transform3D(Basis(), Vector3(r[0], high(Vector2(r[0], r[1])) + (2.6 if r[2] > 0.5 else 0.2), r[1])))
+	for l: Dictionary in camp().bars:
+		var from := _v(l.a)
+		var to := _v(l.b)
+		var s := CylinderShape3D.new()
+		s.radius = l.r
+		s.height = from.distance_to(to)
+		put.call(s, Transform3D(Basis(Quaternion(Vector3.UP, (to - from).normalized())), (from + to) * 0.5))
+	var ring := CylinderShape3D.new()
+	ring.radius = float(camp().ring) - 0.05
+	ring.height = 0.34
+	put.call(ring, Transform3D(Basis(), FIRE + Vector3(0, 0.0, 0)))
+	add_child(b)

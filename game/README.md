@@ -45,7 +45,18 @@ Whoever holds a thing moves it, and the others see it. Dough is sent as presses,
 Android needs `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER` and `_PASSWORD`. Always sign with the same key, or phones refuse the update. Keys never go into this repository.
 
 ## Pictures and models
-Everything in `assets/` is made by the scripts in `tools/art/`. The clearing (`assets/scans`, `assets/place`) comes from CC0 photo scans through `scans.py` and `place.py`; its sources are in `assets/scans/SOURCES.md`. The cart comes from `art/cart/`. Fonts: Grenze Gotisch and Alegreya Sans, both under the SIL Open Font License 1.1.
+Everything in `assets/` is made by the scripts in `tools/art/`. The tiles in `assets/scans` come from CC0 photo scans through `scans.py`; their sources are in `assets/scans/SOURCES.md`. The cart comes from `art/cart/`. Fonts: Grenze Gotisch and Alegreya Sans, both under the SIL Open Font License 1.1.
+
+### The roadside camp
+Where the fire, the logs, the road and the trees stand is written in `tools/art/place/layout.json`, in metres: the cart in the middle, its long side along x, the road at +z. Change a number and run
+
+    cd tools/art/place && python3 build.py /mnt/project-files/cc0/scans ../../../game/assets/place
+
+It writes the shapes (`place.glb`), a map of the ground (`map.png`: mud, leaves, moss, and what the fire sees) and the numbers the game needs (`camp.json`). `world/clearing.gd` puts it together. Others ask it: `Clearing.camp().seats`, `.path_in`, `.road`, `Clearing.high(xz)`, `Clearing.room_for(xz)`, `Clearing.FIRE`, `Clearing.fire_power()`.
+
+    godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a" plain     # the grey version, with grey figures for size
+    godot res://tests/plan.tscn -- OUT.png 18.2 3.2 plain                    # seen from above
+    godot res://tests/walk.tscn                                              # reach, gaps, solid things, triangles
 
 ## Sounds
 None yet. Only cuts of real CC0 recordings may go in, each with its recording, author, link and licence in a list. Nothing made by code or by AI. The first sounds were made by code and are out; their script is in `../archive/sounds-made-by-code/`.

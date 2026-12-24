@@ -169,8 +169,8 @@ shader paint(
             float id = floor(q); if (noise("cell", point(id, floor(al), i)) > .72) km = max(km, ss(.030, .008, fabs(q - id - .5)) * ss(.5, .3, fabs(al - floor(al) - .5)));
         }
         c = mix(c, hx(0x7A5430), .45 * km); h -= .9 * km; rough = .62; worn = hx(0xEBCF9C); wear = .7;
-        if (photo) { c = ramp4(flat_, hx(0x8D683F), hx(0xAE8654), hx(0xC8A16A), hx(0xDDBD88)) * (end > .5 ? .9 * scan(concat(tiles, "end.png"), gu + seed, gv + 3 * seed, .34) : push(plank(concat(tiles, "boards.png"), 0, gu, gv, seed, 1.9), 1.5));
-                     c = mix(c, hx(0x6E4C2C), ss(.12, .42, blot) * .40); }
+        if (photo) { c = ramp4(flat_, hx(0x8D683F), hx(0xAE8654), hx(0xC8A16A), hx(0xDDBD88)) * (end > .5 ? .9 * scan(concat(tiles, "end.png"), gu + seed, gv + 3 * seed, .34) : push(plank(concat(tiles, "boards.png"), 0, gu, gv, seed, 1.9), 1.2));
+                     c = mix(c, hx(0x6E4C2C), ss(.12, .42, blot) * .26); }
     } else if (kind == 3) {                                                  // old dark timber
         c = wood(gu, gv, seed, end, tone, 44, hx(0x2A1711), hx(0x44271A), hx(0x5C3822), hx(0x7A4E2E), hx(0x170B08), h); worn = hx(0x9A6A3E); rough = .78;
         if (photo) c = ramp4(flat_, hx(0x2A1711), hx(0x44271A), hx(0x5C3822), hx(0x7A4E2E)) * (end > .5 ? .92 * scan(concat(tiles, "end.png"), gu + seed, gv + 3 * seed, .34) : push(plank(concat(tiles, "old.png"), 1, gu, gv, seed, 1.9), 1.2));
@@ -223,7 +223,7 @@ shader paint(
         float ch = .55 * ss(.02, .30, edge) + .40 * n1(gu * 5, gv * 45, s + 8) + .35 * grit + .22 * road - .33;
         if (photo) {                                                         // the scan says where paint lets go, edges and the road say how much
             float pl = texture(concat(tiles, "peel.png"), rep((gu + 7.3 * seed) / 1.15), rep((gv + 3.1 * seed) / 1.15), "width", 0);
-            ch = 1.1 * (pl - .5) + .42 * ss(.02, .30, edge) + .16 * road + .35 * blot - .045;
+            ch = 1.1 * (pl - .5) + .42 * ss(.02, .30, edge) + .16 * road + .35 * blot - .115 - .10 * on;     // what somebody painted by hand is kept in better shape
         }
         float bare = ss(.055, .075, ch);
         float rim = ss(.02, .05, ch) * (1 - bare);

@@ -8,6 +8,7 @@
 | `phone/cart_phone.glb` | The same cart for phones: 9,400 triangles, one material, 12 pieces. |
 | `phone/kit_phone.glb` | The same cooking gear for phones: 12,800 triangles with everything out, one material plus its glow. |
 | `phone/cart_far.glb` | The whole laid cart as one piece, for when it stands far away: 10,500 triangles, 3 draws. |
+| `photo_trial/cart_phone.glb` | Trial: the phone cart painted from CC0 photo scans. Same shapes, same colours. Waits for Hassan's choice. |
 | `textures/` | Colour, shine (`orm`: green is roughness, blue is metal) and bump (`normal`) pictures. |
 
 Sizes are real metres. The counter is 1.0 m high, 3.44 m long and 1.48 m deep. The canopy is 4.3 m long.
@@ -41,6 +42,11 @@ All sizes are in `tools/cart/config.py`. After a change, build again (Python wit
     python tools/cart/build_cart.py build --res 2048 --big Body,Counter,Roof
     python tools/cart/finish.py build art/cart
     python tools/cart/phone.py build art/cart/phone
+
+Painting from photo scans instead (trial): make the tiles once, then give their folder to the build. `tools/cart/photo/SOURCES.md` lists the scans.
+
+    python tools/cart/photo/make_tiles.py SCANS_DIR TILES_DIR
+    python tools/cart/build_cart.py build_photo --res 1024 --big Body,Counter,Roof --photo TILES_DIR
 
 The painted flowers sit at fixed places on the body, so move them in `tools/cart/paint.osl` if the body changes a lot.
 

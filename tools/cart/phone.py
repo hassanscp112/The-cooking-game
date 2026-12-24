@@ -4,7 +4,6 @@ for the kit, painted straight from the finished full cart.
 Writes cart_phone.glb, kit_phone.glb and cart_far.glb (one single piece for
 when the cart stands far away)."""
 import argparse
-import glob
 import json
 import math
 import os
@@ -207,7 +206,7 @@ for k, obs in SETS.items():
 
 # ------------------------------------------------------------- full cart in
 full = {}
-for b in sorted(glob.glob(os.path.join(a.stage, 'stage_*.blend'))):
+for b in [os.path.join(a.stage, f'stage_{g}.blend') for g in ('Body', 'Counter', 'Kit', 'Roof', 'Stove', 'Wheels')]:   # by name: a leftover file with an old layout would mix up the paint
     with bpy.data.libraries.load(b) as (f, t):
         t.objects = list(f.objects)
     for o in t.objects:
