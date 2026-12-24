@@ -402,6 +402,7 @@ func _hold(who: int, n: int, id: int, g: Transform3D) -> void:
 		it.inside.cargo.erase(it)
 		it.inside = null
 	it.ride(null)
+	var fast := it.pace().length() if it.holders.is_empty() else 0.0
 	if it.holders.is_empty():
 		var full := riders(it)
 		it.set_boss(who)
@@ -411,7 +412,7 @@ func _hold(who: int, n: int, id: int, g: Transform3D) -> void:
 			it.fill(full)
 	it.holders.append(h)
 	it.hold_changed()
-	h.hold(it, g)
+	h.hold(it, g, fast)
 
 
 static func _ids(what: Array[Item]) -> PackedInt32Array:

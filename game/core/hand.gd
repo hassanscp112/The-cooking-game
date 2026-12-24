@@ -36,6 +36,8 @@ var _shift := 1.0
 var _shift_long := 0.3
 var _fit := PackedFloat32Array()
 var _fit_key := ""
+var _gave: Item                  # what a friend has just let go of: if it flies, that was a throw
+var _gave_t := 0.0
 
 
 func setup(c: Cook, n: int) -> void:
@@ -58,7 +60,10 @@ func setup(c: Cook, n: int) -> void:
 	fingers.attach(_sk)
 
 
-func hold(it: Item, g: Transform3D) -> void:
+func hold(it: Item, g: Transform3D, fast := 0.0) -> void:
+	if cook.runner and it.holders.size() < 2 and fast > 2.5:
+		cook.runner.caught(number)
+	_gave = null
 	held = it
 	grip = g
 	use = g
@@ -93,6 +98,8 @@ func shifting(dt: float) -> void:
 
 
 func let_go() -> void:
+	_gave = held if cook.runner else null
+	_gave_t = 0.25
 	held = null
 	_from = shown
 	_t = 0.0
@@ -103,6 +110,13 @@ func let_go() -> void:
 ## one drawn frame
 func show_frame(dt: float, local: bool) -> void:
 	_t = minf(1.0, _t + dt / CATCH)
+	if _gave:
+		_gave_t -= dt
+		if is_instance_valid(_gave) and _gave.pace().length() > 3.0:
+			cook.runner.threw(number)
+			_gave = null
+		elif _gave_t <= 0.0:
+			_gave = null
 	var goal := aim
 	if held:
 		goal = held.drawn() * grip
