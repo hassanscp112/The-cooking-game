@@ -192,7 +192,7 @@ func _a_lantern() -> void:
 	g.figure = Figure.build
 
 
-## every real figure at the counter: nothing of it goes through the fringe of the cart's roof, whatever the food does to it
+## every real figure at the counter: nothing of it goes through the edge of the cart's roof, whatever the food does to it
 func _under_the_roof() -> void:
 	var fringe := _fringe()
 	for kind: String in Figure.guests():
@@ -218,7 +218,7 @@ func _under_the_roof() -> void:
 					for q: Vector3 in points[bone]:
 						var at := m * q
 						var i := int(floor(at.x / 0.05))
-						if absf(at.z - 1.21) < 0.05 and fringe.has(i) and at.y - fringe[i] > worst:
+						if absf(at.z - 1.22) < 0.11 and fringe.has(i) and at.y - fringe[i] > worst:
 							worst = at.y - fringe[i]
 							when = "%s, %s, %s" % [t.state, t.face.shown, t.puppet.bones.get_bone_name(bone)]
 			if t._holding:
@@ -233,12 +233,12 @@ func _under_the_roof() -> void:
 		check("%s stays below the fringe" % kind, worst < 0.0, worst)
 
 
-## how low the cloth in front hangs, every 5 cm along the counter
+## how low the straw in front hangs, every 5 cm along the counter
 func _fringe() -> Dictionary:
 	var out := {}
 	var mesh := Paint.part("res://assets/cart/cart.glb", "Cart").mesh
 	for v: Vector3 in mesh.get_faces():
-		if v.z > 1.15 and v.y > 1.9:
+		if v.z > 1.10 and v.y > 1.9:
 			var i := int(floor(v.x / 0.05))
 			for j in [i - 1, i, i + 1]:
 				out[j] = minf(out.get(j, 9.0), v.y)
