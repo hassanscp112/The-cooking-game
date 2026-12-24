@@ -25,8 +25,10 @@ func _ready() -> void:
 	await _past_the_jugs()
 	await _meal("and cream", {}, "cream", 3)
 	await _meal("and beetroot", {}, "beet", 4)
+	await _start_over()
+	await _meal("a fresh one, onion and beef", {onion = 2, meat = 1}, "", 5)
 	check("the crates are still full", k.get_node("Pantry").crates.all(func(c: Pantry.Crate) -> bool: return c.ids.all(func(i: int) -> bool: return k.thing(i) != null and k.thing(i).shelved)))
-	check("five bowls on the slate", slate.meals.reduce(func(n: int, m: Array) -> int: return n + int(m[1]), 0) == 5, slate.meals)
+	check("six bowls on the slate", slate.meals.reduce(func(n: int, m: Array) -> int: return n + int(m[1]), 0) == 6, slate.meals)
 	check("not many more things than at the start", k.items.size() <= things + 5, [things, k.items.size()])
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
@@ -53,6 +55,30 @@ func _past_the_jugs() -> void:
 	await point(Vector3(0.55, 1.0, -0.62))
 	await click()
 	await wait(0.6)
+
+
+## tips the old soup out beside the cart, fetches water from the stream and puts the pot back on the heat
+func _start_over() -> void:
+	print("-- a fresh start")
+	var pot := thing("pot")
+	var home := pot.global_position
+	await stand(0.1)
+	await pick(pot, Vector3(0.15, 0.1, 0))
+	check("takes the pot", held() == pot, held())
+	await _empty_it(pot)
+	check("the old soup is gone", l.taste(pot).is_empty() and l.bits.of_things(pot.id).is_empty(), l.taste(pot))
+	await _dip_it(pot)
+	check("only water is in it", l.brews[pot.id].parts.get("water", 0.0) > l.brews[pot.id].amount() - 20.0 and ml(pot) > 4000.0, l.brews[pot.id].parts)
+	await stand(0.1)
+	await point(home + Vector3(0.16, 0.02, 0.12))             # only about there: it finds the coals by itself
+	await click()
+	await wait(1.5)
+	var off := Vector2(pot.global_position.x - home.x, pot.global_position.z - home.z).length()
+	check("back where it stood, upright", held() == null and off < 0.06 and pot.global_basis.y.y > 0.99, [held(), off, pot.global_position, home])
+	check("and full", ml(pot) > 4000.0, ml(pot))
+	var cold: float = l.brews[pot.id].heat
+	await wait(6.0)
+	check("it gets warm again", l.brews[pot.id].heat > cold + 0.2, [cold, l.brews[pot.id].heat])
 
 
 func crate(kind: String) -> Pantry.Crate:
@@ -82,6 +108,7 @@ func _meal(name_: String, what: Dictionary, pour: String, lines: int) -> void:
 	if pour:
 		l.brews[pot.id].add({pour: 500.0}, 20.0)
 	for i in 240:                                             # four minutes go by
+		l._warm(pot, l.brews[pot.id], 1.0)
 		l._cook(1.0)
 		if i % 20 == 0:
 			await get_tree().process_frame

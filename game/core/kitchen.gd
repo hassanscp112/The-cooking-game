@@ -74,6 +74,14 @@ func ask(what: String, about: Item) -> bool:
 	return parts.any(func(p: Node) -> bool: return p.has_method(what) and p.call(what, about))
 
 
+## where a thing wants to stand when it is put down about here: a pot on its fire, not a hand's width beside it
+func seat_for(it: Item, at: Vector3) -> Vector3:
+	for p in parts:
+		if p.has_method("seat"):
+			at = p.seat(it, at)
+	return at
+
+
 func _lay_table() -> void:
 	var t := func(px: float, pz: float, turn := 0.0, py := 0.0) -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))

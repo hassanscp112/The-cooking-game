@@ -275,7 +275,8 @@ func _turn(dt: float) -> void:
 		c.pitch = clampf(c.pitch - look.y, -1.35, 1.2)
 		var far := state in [TAKING, OUT, PUTTING] and not by_finger and walk == Vector2.ZERO and job != "throw"      # under a finger the picture must not slide away
 		c.lean_near = 0.95
-		if look.length() > 0.004 or walk != Vector2.ZERO:       # you stay bent over the pot until you look away
+		var away := Vector2(_after.x - c.place.x, _after.z - c.place.y).length() > 1.5
+		if look.length() > 0.004 or walk != Vector2.ZERO or away:       # you stay bent over the pot until you look away
 			_after = Vector3.INF
 		c.lean_to = (_place.origin if state == PUTTING else over.global_position if state == TAKING and over else _spot) if far and _spot != Vector3.INF else Vector3.INF
 		if _after != Vector3.INF:
@@ -987,6 +988,7 @@ func _find_place() -> void:
 	if _foot.get("of") != it:
 		_foot = {of = it, shapes = _outline(it)}
 	var own := _own()
+	var want := cook.kitchen.seat_for(it, _spot)
 	var t := Kitchen.TABLE - Vector2(0.01, 0.01)
 	var space := _space()
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -1006,7 +1008,7 @@ func _find_place() -> void:
 			var b: Basis = w[0]
 			var from: Vector2 = w[2]
 			var to: Vector2 = w[3]
-			var aim := Vector2(_spot.x, _spot.z).clamp(from, to)
+			var aim := Vector2(want.x, want.z).clamp(from, to)
 			var p := Vector3(aim.x + cos(a) * r, 0, aim.y + sin(a) * r)
 			if p.x < from.x or p.x > to.x or p.z < from.y or p.z > to.y or not _near(p):
 				continue

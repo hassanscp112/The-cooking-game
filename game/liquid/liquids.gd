@@ -658,6 +658,12 @@ func _roll(f: Flow, boil: float, dt: float) -> void:
 	f.wells[Flow.WELLS - 1] = l
 
 
+## a pot that would stand half on the coals goes right onto them
+func seat(v: Item, at: Vector3) -> Vector3:
+	var near := Vector2(at.x - Embers.AT.x, at.z - Embers.AT.z).length() < Embers.WIDE + v.round_part()
+	return Embers.AT if v.kind == "pot" and near else at
+
+
 func _warm(v: Item, b: Brew, dt: float) -> void:
 	if b.amount() < 1.0:
 		return
@@ -665,7 +671,7 @@ func _warm(v: Item, b: Brew, dt: float) -> void:
 	for f in _fires:
 		fire = maxf(fire, f.heat_under(v))
 	if fire > 0.0:
-		b.heat = move_toward(b.heat, 100.0, dt * fire * 1.6 * clampf(4000.0 / maxf(b.amount(), 400.0), 0.6, 4.0))
+		b.heat = move_toward(b.heat, 100.0, dt * fire * 3.2 * clampf(4000.0 / maxf(b.amount(), 400.0), 0.6, 4.0))
 	else:
 		b.heat += (20.0 - b.heat) * dt * (0.0016 if b.amount() > 1500.0 else 0.006)
 
