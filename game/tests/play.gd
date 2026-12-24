@@ -10,7 +10,26 @@ var main: Main
 var out := ""
 
 
+var _trace: FileAccess
+var _mark := "-"
+
+
+func _process(dt: float) -> void:
+	if _trace == null or main.kitchen.my_cook() == null:
+		return
+	var c := main.kitchen.my_cook()
+	var row := [_mark, "%.5f" % dt]
+	var body := c.camera.global_transform.affine_inverse()      # as you see it
+	for h in c.hands:
+		var p: Vector3 = body * h.shown.origin
+		var q: Quaternion = (body.basis * h.shown.basis).get_rotation_quaternion()
+		row.append_array(["%.5f" % p.x, "%.5f" % p.y, "%.5f" % p.z, "%.5f" % q.x, "%.5f" % q.y, "%.5f" % q.z, "%.5f" % q.w])
+	row.append_array(["%.5f" % c.head.x, "%.5f" % c.head.y, "%.5f" % c.head.z, "%.5f" % c.yaw, "%.5f" % c.pitch, "%.4f" % main.kitchen.flat._tip])
+	_trace.store_line(" ".join(row))
+
+
 func _ready() -> void:
+	process_priority = 100
 	var a := OS.get_cmdline_user_args()
 	out = a[0]
 	main = Main.new()
@@ -160,6 +179,10 @@ func _do(c: String) -> void:
 				await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(out.path_join(w[1] + ".png"))
 			RenderingServer.render_loop_enabled = false
+		"trace":                                            # trace FILE: writes down every frame from here on (hand, left hand, view), for tests/smooth.py
+			_trace = FileAccess.open(out.path_join(w[1]), FileAccess.WRITE)
+		"mark":
+			_mark = w[1]
 		"see":
 			print("SEE state ", f.state, " job ", f.job, " over ", f.over.kind if f.over else "", " held ", f.hand().held.kind if f.hand().held else "", " cargo ", f.hand().held.cargo.size() if f.hand().held else 0, " done ", f.done, " place ", f._place.origin.snappedf(0.001), f._place_ok)
 		"say":

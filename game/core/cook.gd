@@ -19,6 +19,7 @@ var lean_to := Vector3.INF       # what you bend over, if anything
 var lean_near := 0.5             # and how near to it your head goes
 var head := Vector3.ZERO
 var _bend := Vector3.ZERO
+var _bend_v := Vector3.ZERO
 var camera: Camera3D
 var body: Node3D
 var kitchen: Kitchen
@@ -118,7 +119,10 @@ func _settle(dt: float) -> void:
 		var d := Vector3(lean_to.x - stand.x, 0, lean_to.z - stand.z)
 		var far := clampf(d.length() - lean_near, 0.0, LEAN)
 		want = d.normalized() * far + Vector3.DOWN * far * 0.12
-	_bend = _bend.lerp(want, 1.0 - exp(-9.0 * dt))
+	for i in 3:
+		var e := Glide.ease_to(_bend[i], _bend_v[i], want[i], 0.70, dt)
+		_bend[i] = e.x
+		_bend_v[i] = e.y
 	head = stand + _bend
 
 
@@ -135,6 +139,8 @@ func frame(dt: float) -> void:
 		_settle(dt)
 	else:
 		_follow_news(dt)
+	for h in hands:
+		h.shifting(dt)
 	_place_view()
 
 
