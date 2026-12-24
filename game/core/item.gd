@@ -1,0 +1,324 @@
+class_name Item
+extends RigidBody3D
+## Anything you can pick up. Whoever holds it moves it for everybody ("boss"); the others only watch it move.
+##
+## In a hand a thing is exactly where the hand is, and nothing on the table can be knocked over with it.
+## What lies in it or on it is its cargo: that stays put until the thing is tipped, then it slides to the low side and over the lip.
+
+const LAYER := 2                 # loose things
+const CARRIED := 8               # things in somebody's hand: only a look can find them, nothing bumps into them
+
+var id := 0
+var kind := ""
+var card := {}
+var skin: MeshInstance3D
+var holders: Array[Hand] = []
+var cargo: Array[Item] = []
+var inside: Item                 # whose cargo this is
+var seat := Transform3D()        # where it sits in there
+var boss := 1
+var home := Transform3D()
+var kitchen: Kitchen
+var quiet := 0.0                 # seconds without moving
+var _slid := 0.0                 # how far it has slid from its seat, metres
+var _slide := 0.0                # and how fast
+var _wide := 0.05
+var _lost := 0.0                 # seconds spent on the ground
+var _clack := 0.0
+var _last_v := Vector3.ZERO
+var _goal := Transform3D()       # where the boss says it is
+var _goal_v := Vector3.ZERO
+var _goal_age := 9.0
+
+
+func setup(k: String, number: int, at: Transform3D, in_kitchen: Kitchen) -> void:
+	kind = k
+	id = number
+	kitchen = in_kitchen
+	name = "Item_%d_%s" % [number, k]
+	_dress()
+	mass = card.mass
+	collision_layer = LAYER
+	collision_mask = 1 | LAYER
+	continuous_cd = mass < 0.1
+	contact_monitor = true
+	max_contacts_reported = 4
+	can_sleep = true
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	var pm := PhysicsMaterial.new()
+	pm.friction = 0.75
+	pm.bounce = 0.08
+	physics_material_override = pm
+	linear_damp = 0.15
+	angular_damp = 1.6 if kind == "walnut" else 0.9
+	home = at
+	transform = at
+	_goal = at
+
+
+func _dress() -> void:
+	card = Cards.all[kind]
+	ShapeMath.add_bodies(card.solid, self)
+	var food: bool = card.get("food", false)
+	skin = Paint.part(Cards.FOOD if food else Cards.KIT, card.model)
+	skin.material_override = Paint.mat(Cards.FOOD_PAINT if food else Cards.KIT_PAINT)
+	add_child(skin)
+	var b := skin.mesh.get_aabb()
+	_wide = maxf(b.size.x, b.size.z) * 0.5
+
+
+## how far it reaches sideways
+func wide() -> float:
+	return _wide
+
+
+## how wide its round part is
+func round_part() -> float:
+	var first: Dictionary = card.solid[0]
+	return float(first.wall[-1][0]) + float(first.thick) if first.has("wall") else first.get("r", _wide)
+
+
+func shapes() -> Array:
+	return card.solid
+
+
+func grip_for(side: float, near: Vector3, arm: Vector3) -> Transform3D:
+	return Grips.best(card, side, near, arm)
+
+
+# ---------------------------------------------------------------- who moves it
+
+func mine() -> bool:
+	return boss == kitchen.me()
+
+
+func set_boss(who: int) -> void:
+	if boss != who:
+		boss = who
+		quiet = 0.0
+		if who != kitchen.me():
+			_goal = global_transform
+			_goal_v = Vector3.ZERO
+			_goal_age = 0.0
+	settle()
+
+
+func hold_changed() -> void:
+	quiet = 0.0
+	if holders.is_empty() or not mine():
+		empty_out()
+	settle()
+
+
+## loose and yours: the physics moves it. Everything else is moved by somebody
+func settle() -> void:
+	var led := not holders.is_empty() or inside != null
+	collision_layer = CARRIED if led else LAYER
+	collision_mask = 0 if led else 1 | LAYER
+	var still := led or not mine()
+	if freeze != still:
+		freeze = still
+		if not still:
+			linear_velocity = Vector3.ZERO
+			angular_velocity = Vector3.ZERO
+			_last_v = Vector3.ZERO
+			sleeping = false
+	var by_hand := led and mine()                            # drawn exactly where the hand is, every frame
+	var way := Node.PHYSICS_INTERPOLATION_MODE_OFF if by_hand else Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	if physics_interpolation_mode != way:
+		physics_interpolation_mode = way
+		reset_physics_interpolation()
+
+
+## news from the boss
+func hear(at: Transform3D, v: Vector3) -> void:
+	_goal = at
+	_goal_v = v
+	_goal_age = 0.0
+
+
+func _physics_process(dt: float) -> void:
+	_clack = maxf(0.0, _clack - dt)
+	if not mine():
+		_goal_age += dt
+		var g := _goal
+		if _goal_age < 0.2:
+			g.origin += _goal_v * _goal_age
+		var d := g.origin.distance_to(global_position)
+		var t := 1.0 if d > 0.6 else 1.0 - exp(-20.0 * dt)
+		global_transform = Transform3D(Basis(global_basis.get_rotation_quaternion().slerp(g.basis.get_rotation_quaternion(), t)), global_position.lerp(g.origin, t))
+		return
+	if freeze:
+		quiet = 0.0
+		return
+	quiet = quiet + dt if linear_velocity.length_squared() < 0.0004 and angular_velocity.length_squared() < 0.01 else 0.0
+	if global_position.y < 0.6:                              # fell off the cart: hop back after a moment
+		_lost += dt
+		if _lost > 2.2:
+			_lost = 0.0
+			kitchen.go_home(self)
+	else:
+		_lost = 0.0
+
+
+## stands there open, so that something can go in
+func is_vessel() -> bool:
+	return card.solid[0].has("wall") and global_basis.y.y > 0.8 and kind != "ladle"
+
+
+# ---------------------------------------------------------------- in the hand
+
+## where the hands want it to be
+func wanted() -> Transform3D:
+	var h := holders[0]
+	var t := h.aim * h.grip.affine_inverse()
+	if holders.size() < 2:
+		return t
+	var h2 := holders[1]
+	var t2 := h2.aim * h2.grip.affine_inverse()
+	var q := t.basis.get_rotation_quaternion().slerp(t2.basis.get_rotation_quaternion(), 0.5)
+	var b := Basis(q)
+	var within := b * (h2.grip.origin - h.grip.origin)
+	var outside := h2.aim.origin - h.aim.origin
+	if within.length() > 0.06 and outside.length() > 0.06:   # it turns with the line between the two hands
+		b = Basis(Quaternion(within.normalized(), outside.normalized())) * b
+	var mid := (h.aim.origin + h2.aim.origin) * 0.5
+	return Transform3D(b, mid - b * ((h.grip.origin + h2.grip.origin) * 0.5))
+
+
+## one drawn frame in your own hand
+func follow(dt: float) -> void:
+	global_transform = wanted().orthonormalized()
+	if cargo:
+		_tip_out(dt)
+		for o in cargo:
+			o.global_transform = (global_transform * _seat_now(o)).orthonormalized()
+
+
+func fill(things: Array[Item]) -> void:
+	for o in things:
+		cargo.append(o)
+		o.inside = self
+		o.seat = global_transform.affine_inverse() * o.global_transform
+		o._slid = 0.0
+		o._slide = 0.0
+		o.settle()
+
+
+## put down: everything in it is loose again
+func empty_out() -> void:
+	for o in cargo:
+		o.inside = null
+		o.settle()
+	cargo.clear()
+
+
+## the low side of it, seen from inside
+func _low() -> Vector3:
+	var d := global_basis.inverse() * Vector3.DOWN
+	d.y = 0.0
+	return d.normalized() if d.length() > 0.05 else Vector3.ZERO
+
+
+func _seat_now(o: Item) -> Transform3D:
+	if o._slid <= 0.0:
+		return o.seat
+	var dir := _low()
+	var p := o.seat.origin + dir * o._slid
+	p.y += maxf(0.0, _wall_at(p, o)[0] - _wall_at(o.seat.origin, o)[0])
+	var b := o.seat.basis
+	if dir != Vector3.ZERO and o.wide() < 0.06:              # small round things roll
+		b = Basis(Vector3.UP.cross(dir).normalized(), o._slid / o.wide()) * b
+	return Transform3D(b, p)
+
+
+## inside height and steepness of the vessel where this thing touches it
+func _wall_at(p: Vector3, o: Item) -> Vector2:
+	var first: Dictionary = card.solid[0]
+	if not first.has("wall"):
+		return Vector2.ZERO
+	var r := Vector2(p.x, p.z).length() + minf(o.wide(), 0.04) * 0.8
+	var w: Array = first.wall
+	if r <= float(w[0][0]):
+		return Vector2(first.floor, 0.0)
+	for i in w.size() - 1:
+		if r < float(w[i + 1][0]):
+			var run: float = w[i + 1][0] - w[i][0]
+			var rise: float = w[i + 1][1] - w[i][1]
+			return Vector2(float(w[i][1]) + rise * (r - float(w[i][0])) / run, minf(atan2(rise, run), 1.15))      # nobody has to turn a pot upside down
+	return Vector2(w[-1][1], 0.0)
+
+
+func _over_lip(p: Vector3, o: Item) -> bool:
+	var first: Dictionary = card.solid[0]
+	if first.has("wall"):
+		return Vector2(p.x, p.z).length() + minf(o.wide(), 0.04) * 0.8 >= float(first.wall[-1][0])
+	var t: Vector3 = card.get("tray", Vector3(0.1, 0, 0.1))
+	return absf(p.x) > t.x or absf(p.z) > t.z
+
+
+func _tip_out(dt: float) -> void:
+	var tilt := global_basis.y.angle_to(Vector3.UP)
+	var dir := _low()
+	var order := cargo.duplicate()
+	order.sort_custom(func(a: Item, b: Item) -> bool: return a.seat.origin.dot(dir) + a.seat.origin.y * 1.5 > b.seat.origin.dot(dir) + b.seat.origin.y * 1.5)
+	var gone: Array[Item] = []
+	for i in order.size():
+		var o: Item = order[i]
+		var p := o.seat.origin + dir * o._slid
+		var slope: float = _wall_at(p, o).y * (0.72 + 0.26 * i / maxf(1.0, order.size() - 1.0))   # the top of the heap goes first
+		var pull := 9.8 * sin(tilt - slope) if tilt > 0.12 and dir != Vector3.ZERO else -6.0
+		if absf(pull) < 3.4 and absf(o._slide) < 0.02:       # it sticks a little before it goes
+			pull = 0.0
+			o._slide = 0.0
+		o._slide = clampf(o._slide + pull * 0.45 * dt, -0.5, 0.75)
+		for j in i:                                          # nobody overtakes the one in front
+			var a: Item = order[j]
+			if a in gone:
+				continue
+			var gap := (a.seat.origin + dir * a._slid) - p
+			var ahead := gap.dot(dir)
+			if ahead > 0.0 and (gap - dir * ahead).length() < (a.wide() + o.wide()) * 0.7 and ahead < (a.wide() + o.wide()) * 0.8:
+				o._slide = minf(o._slide, maxf(a._slide, 0.0))
+		o._slid += o._slide * dt
+		if o._slid <= 0.0:
+			o._slid = 0.0
+			o._slide = 0.0
+		elif _over_lip(o.seat.origin + dir * o._slid, o):
+			gone.append(o)
+	for o in gone:
+		var at := (global_transform * _seat_now(o)).orthonormalized()
+		var speed := clampf(o._slide, 0.2, 0.6)
+		cargo.erase(o)
+		o.inside = null
+		o.global_transform = at
+		o.settle()
+		o.reset_physics_interpolation()
+		var out := global_basis * dir
+		var v := Vector3(out.x, 0, out.z).normalized() * speed
+		var into := kitchen.vessel_at(at.origin, self, 0.12)
+		if into:                                             # a cook's aim: what is poured over a pot lands in the pot
+			var t := sqrt(2.0 * maxf(0.02, at.origin.y - kitchen.rim_of(into)) / 9.8)
+			var to := into.global_position - at.origin
+			var off := Vector3(to.x, 0, to.z)
+			var room := maxf(0.0, into.round_part() - o.wide() - 0.03)
+			v = off.limit_length(maxf(0.0, off.length() - room * 0.7)) / t + v * 0.35
+			v = v.limit_length(1.2)
+		o.linear_velocity = v
+		kitchen.fell_out(o)
+
+
+# ---------------------------------------------------------------- knocks
+
+func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
+	# the harder the hit, the louder
+	var bump := (st.linear_velocity - _last_v).length()
+	_last_v = st.linear_velocity
+	for i in st.get_contact_count():
+		var other := st.get_contact_collider_object(i)
+		if other is Item and not other.mine() and other.holders.is_empty():
+			kitchen.claim.call_deferred(other)
+		var hit := st.get_contact_impulse(i).length() / mass
+		if _clack <= 0.0 and hit > 0.22 and bump > 0.12:
+			_clack = 0.09
+			kitchen.knock.call_deferred(self, other.card.sound if other is Item else "wood", clampf(hit * 0.55, 0.08, 1.0))
