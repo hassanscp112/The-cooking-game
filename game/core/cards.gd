@@ -68,3 +68,7 @@ static var all := {
 	mushroom = {model = "Mushroom", mass = 0.11, sound = "soft", solid = [{egg = Vector3(0, 0.055, 0), half = Vector3(0.0448, 0.0218, 0.0422)}, {can = 0.0, to_y = 0.0435, r = 0.0154}], grips = [{ball = Vector3(0, 0.0512, 0), r = 0.0397}], food = true, goes_in = true, palm = 14.0},
 	meat = {model = "Meat", mass = 1.20, sound = "soft", solid = [{bar = Vector3(0.020, 0.0440, 0.0425), to = Vector3(0.020, 0.0440, -0.0425), r = 0.0435}, {bar = Vector3(-0.015, 0.0440, 0.0425), to = Vector3(-0.015, 0.0440, -0.0425), r = 0.0435}], grips = [{ball = Vector3(0, 0.0461, 0), r = 0.0538}], food = true, goes_in = true, palm = 14.0},
 }
+
+
+static func _static_init() -> void:
+	all.merge(Plugs.lines("cards"))
