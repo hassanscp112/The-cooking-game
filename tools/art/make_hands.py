@@ -1,4 +1,4 @@
-"""The cook's two hands: slim felt mittens with a leather palm, out of a wide worn sleeve. The travelers have the same ones.
+"""The cook's two hands: slim felt mittens with an oval of leather in the palm, out of a wide worn sleeve. The travelers have the same ones.
    python make_hands.py OUT_DIR SCANS_DIR
 Hand space: palm centre is the origin, fingers point to -Z, back of the hand is +Y, the right thumb is at -X.
 All four fingers are in one block. It still has the bones of four, so that it can follow a tapered handle."""
@@ -181,11 +181,12 @@ def paint_felt(at):
     x, y, z = p.T
     c = FELT.at(x / 15 + .13, z / 15 + y / 22)
     c = c * (.84 + .36 * step(.32, .7, N1.fbm(p, .35, 3)))[:, None]
-    # a leather palm, sewn on: also along the inside of the fingers and the thumb
-    edge = -n[:, 1] - .30 - .22 * step(3.4, 5.2, z) * 3 + .10 * (N2.fbm(p, .7, 2) - .5)
-    hide = step(-.05, .05, edge) * step(5.0, 4.6, z)
+    # a leather palm, sewn on: a plain oval, so it never looks like a sign
+    under = step(.05, .30, -n[:, 1])
+    out = np.hypot(x / 1.75, (z - .7) / 2.9) + .05 * (N2.fbm(p, .7, 2) - .5)
+    hide = step(1.02, .98, out) * under
     c = mix(c, HIDE.at(x / 13 + .4, z / 13) * (.85 + .3 * N1.fbm(p, .8, 3))[:, None], hide)
-    c = mix(c, INK, step(.13, .03, np.abs(edge)) * step(5.2, 4.8, z) * .75)
+    c = mix(c, INK, step(.055, .02, np.abs(out - 1)) * under * .75)
     # the seam round the wrist, and a darn on the back
     c = mix(c, INK, step(.3, .12, np.abs(z - 4.55)) * .35)
     a = np.arctan2(y, x)
