@@ -54,6 +54,8 @@ Where the fire, the logs, the road and the trees stand is written in `tools/art/
 
 It writes the shapes (`place.glb`), a map of the ground (`map.png`: mud, leaves, moss, and what the fire sees), where water stands (`wet.png`), the sheet of leaves (`leaves.png`, only with `--leaves`) and the numbers the game needs (`camp.json`). `world/clearing.gd` puts it together. Others ask it: `Clearing.camp().seats`, `.path_in`, `.road`, `Clearing.high(xz)`, `Clearing.room_for(xz)`, `Clearing.FIRE`, `Clearing.fire_power()`.
 
+The road's stones come from `tools/art/place/paving.py`, the stream and the pool behind the cart from `water.py` there. `world/water.gd` is the water in the game (group "water"): `water_at(place)` says how high it stands, `touched(place, strength)` draws rings. `Clearing.camp().water.dip` is the flat stone where a cook kneels. What falls into the water floats, its solid skin lies 3 cm under the surface. The stream's sound is a cut of a CC0 recording, see `assets/place/SOURCES.md`.
+
 The light follows `Night.EVENING` (0 is Hassan's first picture, 1 the second). What stands still gets the sky and the fire from `look/evening.gdshaderinc`, not from lamps; `EVENING_LIGHT` in `clearing.gd` says how light the forest is. The trees are cut into seven slices, so only those in view are drawn.
 
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a" plain     # the grey version, with grey figures for size

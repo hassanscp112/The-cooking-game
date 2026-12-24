@@ -266,6 +266,8 @@ def green_places():
     group = at.N2.fbm(at.lift(q, 9.), .55, 2)
     want = step(.47, .60, group) * step(.25, .9, o) * step(9.5, 3., o) + .75 * step(2.3, 1.35, trunk) * step(.3, .9, o)
     want = want * (d_road > at.HALF + .55) * (d_track > at.TRACK_HALF + .75) * (trunk > 1.12)
+    rim = at.brim(q)[0]
+    want = np.maximum(want, .55 * step(2.0, .8, rim) * step(.2, .9, o)) * (rim > .42)                  # ferns like wet feet
     fell = at.L['fallen']
     a, b = np.array(fell['from'], float), np.array(fell['to'], float)
     for i in np.flatnonzero(g.random(len(q)) < want * .55):
@@ -297,7 +299,7 @@ def litter(high):
         n = np.linalg.norm(q - (a[[0, 2]] + ab * u[:, None]), axis=1)
         want = want + .25 * (n < r + .34) * (fire > 1.9)
         want = want * (n > r * .82)
-    want = want * step(1.0, 2.2, fire) * (cart > .35) * (1 - .55 * step(at.HALF, at.HALF - .5, d)) * (at.near_trunk(q) > 1.05)
+    want = want * step(1.0, 2.2, fire) * (cart > .35) * (1 - .55 * step(at.HALF, at.HALF - .5, d)) * (at.near_trunk(q) > 1.05) * (at.brim(q)[0] > .06)
     q = q[g.random(len(q)) < want]
     y = high(q)
     see = at.seen(np.stack([q[:, 0], y + .05, q[:, 1]], 1))
@@ -315,6 +317,17 @@ def litter(high):
         c = np.array([q[i][0], y[i] + .014 + .012 * g.random(), q[i][1]])
         v = [c - x * w - z * w, c + x * w - z * w, c + x * w + z * w, c - x * w + z * w]
         s.mesh(v, [[0, 1, 2], [0, 2, 3]], uv(FALLEN[k], [0, 1, 1, 0], [1, 1, 0, 0]), np.tile([.62 + .38 * g.random(), 0, 0, see[i]], (4, 1)))
+    # a few on the pool, against its far side, never where the bucket goes in
+    n = 0
+    while n < 11:
+        q = np.array([at.POOL[0] + 1.5 * (g.random() * 2 - 1), at.POOL[1] + 1.1 * (g.random() * 2 - 1)])
+        if not -.42 < at.brim([q])[0][0] < -.05 or (q[1] > -4.3 and abs(q[0] - .65) < .75):
+            continue
+        a, k, w = g.random() * 6.28, int(g.integers(6, 14)), .085 + .04 * g.random()
+        x, z = np.array([np.cos(a), 0, np.sin(a)]) * w, np.array([-np.sin(a), 0, np.cos(a)]) * w
+        c = np.array([q[0], at.LEVEL + .006, q[1]])
+        s.mesh([c - x - z, c + x - z, c + x + z, c - x + z], [[0, 1, 2], [0, 2, 3]], uv(FALLEN[k], [0, 1, 1, 0], [1, 1, 0, 0]), np.tile([.75 + .25 * g.random(), 0, 0, .3], (4, 1)))
+        n += 1
     return s
 
 

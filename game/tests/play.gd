@@ -98,6 +98,8 @@ func _do(c: String) -> void:
 				await get_tree().process_frame
 		"cut":                                              # the network goes away, as when a phone sleeps
 			OS.delay_msec(int(float(w[1]) * 1000.0))
+		"touch":                                                # x z strength: rings on the water
+			(get_tree().get_first_node_in_group("water") as Water).touched(Vector3(float(w[1]), 0, float(w[2])), float(w[3]))
 		"wait":
 			await get_tree().create_timer(float(w[1])).timeout
 		"on":
