@@ -23,7 +23,9 @@ func _do(c: String) -> void:
 			for id: int in l.brews:
 				var b: Brew = l.brews[id]
 				print("BREW %d %s %.1f ml of %.0f, %.1f deg, thick %.2f, %s" % [id, main.kitchen.items[id].kind, b.amount(), Hollow.of(main.kitchen.items[id]).room, b.heat, b.thick(), b.everything()])
-		"soup":                                             # one line, to compare two players
+		"soup":                                             # soup [WHEN]: one line, to compare players. WHEN: at this second of the clock
+			while w.size() > 1 and Time.get_unix_time_from_system() < float(w[1]):
+				await get_tree().process_frame
 			var out := ""
 			for id: int in l.brews:
 				var b: Brew = l.brews[id]
@@ -32,6 +34,10 @@ func _do(c: String) -> void:
 				out += "%d:%.1f:%.1f" % [id, b.amount(), b.heat]
 				for p in keys:
 					out += ":%s=%.1f" % [p, b.everything()[p]]
+				if b.amount() > 5000.0:                          # how well done every piece is, 0..100, as it is drawn
+					for o in main.kitchen.items:
+						if o is Food and l._given.has(o.id):
+							out += ":%s%d=%.1f" % [o.kind, o.id, 100.0 * o._paint.get_shader_parameter("cooked")]
 				out += " "
 			print("SOUP ", out)
 		"heat":
@@ -46,9 +52,13 @@ func _do(c: String) -> void:
 			var s: Vector2 = f.lump.along(axis)
 			var heap: Array[Food] = [f]
 			for i in range(1, int(w[2])):
-				var pc: Food = main.kitchen.get_node("Cuts")._split(f, axis, lerpf(s.x, s.y, float(i) / int(w[2])), main.kitchen.new_id(), true, 1)
+				var cuts := main.kitchen.get_node("Cuts")
+				var d := lerpf(s.x, s.y, float(i) / int(w[2]))
+				var pc: Food = cuts._split(f, axis, d, main.kitchen.new_id(), true, main.kitchen.me())
 				if pc:
 					heap.append(pc)
+					if main.kitchen.linked() and main.kitchen.multiplayer.get_peers():
+						cuts._hear_cut.rpc(f.id, f.cuts, axis, d, pc.id, true)
 			var pot := thing("pot")
 			for i in heap.size():
 				heap[i].global_position = pot.global_position + Vector3(0.05 * cos(i * 2.4), 0.34, 0.05 * sin(i * 2.4))
