@@ -421,7 +421,7 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	var fuller := 0.5
 	var goal := _goes_to(lip, speed, v)
 	if goal >= 0:
-		fuller = clampf(brews[goal].amount() / Hollow.of(kitchen.items[goal]).room, 0.0, 1.0)
+		fuller = clampf(brews[goal].amount() / Hollow.of(kitchen.thing(goal)).room, 0.0, 1.0)
 	sounds.keep("pour", v.id, lip + Vector3.DOWN * 0.12, 0.35 + 0.6 * full, (1.12 - 0.22 * full) * lerpf(0.88, 1.18, fuller))      # a vessel sounds higher the fuller it gets
 	s.pour(lip + Vector3.UP * 0.001, speed, rate, h.brim.x * lerpf(0.22, 0.62, full), across, dt)
 	if _mine(v):
@@ -585,9 +585,9 @@ func _physics_process(dt: float) -> void:
 	if Engine.get_physics_frames() % 4 == 0:
 		_who_swims()
 	for id: int in _swims:
-		var o := kitchen.items[id]
-		var v := kitchen.items[_swims[id]]
-		if o.mine() and o.holders.is_empty() and o.inside == null and tops.has(v.id):
+		var o := kitchen.thing(id)                           # by number: cut pieces come and go
+		var v := kitchen.thing(_swims[id])
+		if o and v and o.mine() and o.holders.is_empty() and o.inside == null and tops.has(v.id):
 			_float(o, v, dt)
 	if kitchen.host():
 		_give += dt
@@ -617,9 +617,9 @@ func _who_swims() -> void:
 					if o.has_method("set_wet"):
 						o.call("set_wet", true)
 	for id: int in _swims:
-		if not now.has(id):
-			kitchen.items[id].gravity_scale = 1.0
-			_apart(kitchen.items[id], false)
+		if not now.has(id) and kitchen.thing(id):
+			kitchen.thing(id).gravity_scale = 1.0
+			_apart(kitchen.thing(id), false)
 	_swims = now
 
 
@@ -673,9 +673,9 @@ func _float(o: Item, v: Item, dt: float) -> void:
 ## food in hot soup gives its colour away, bit by bit. Only the host works it out
 func _cook(dt: float) -> void:
 	for id: int in _swims:
-		var o := kitchen.items[id]
+		var o := kitchen.thing(id)
 		var b: Brew = brews[_swims[id]]
-		if b.heat < 55.0:
+		if o == null or b.heat < 55.0:
 			continue
 		var kind: String = o.kind if Brew.KINDS.has(o.kind) else ("bread" if o.kind.begins_with("loaf") else "food")
 		var most := o.mass * 260.0
@@ -689,9 +689,9 @@ func _cook(dt: float) -> void:
 
 @rpc("authority", "reliable", "call_remote", 5)
 func _hear_juice(vessel: int, id: int, kind: String, ml: float) -> void:
-	if not brews.has(vessel) or id < 0 or id >= kitchen.items.size():
+	var o := kitchen.thing(id)
+	if not brews.has(vessel) or o == null:
 		return
-	var o := kitchen.items[id]
 	_given[id] = float(_given.get(id, 0.0)) + ml
 	brews[vessel].add({kind: ml}, brews[vessel].heat)
 	if o.has_method("set_cooked"):
