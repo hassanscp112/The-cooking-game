@@ -49,7 +49,7 @@ static var all := {
 			{bar = Vector3(-0.312, 0.300, 0), to = Vector3(-0.22, 0.492, 0), r = 0.012}, {bar = Vector3(-0.22, 0.492, 0), to = Vector3(0, 0.605, 0), r = 0.012},
 			{bar = Vector3(0, 0.605, 0), to = Vector3(0.22, 0.492, 0), r = 0.012}, {bar = Vector3(0.22, 0.492, 0), to = Vector3(0.312, 0.300, 0), r = 0.012}],
 		holds = [[0.060, 0.016], [0.130, 0.028], [0.190, 0.056], [0.238, 0.098], [0.268, 0.146], [0.280, 0.190], [0.277, 0.234], [0.264, 0.272], [0.253, 0.298], [0.256, 0.316], [0.276, 0.340], [0.288, 0.358]],
-		grips = [{rim = 0.303, y = 0.335}]},
+		grips = [{rim = 0.303, y = 0.335, near = 2.2}]},
 	knife = {model = "Kitchen_Knife", mass = 0.3, sound = "iron", solid = [{box = Vector3(0, 0.004, -0.175), half = Vector3(0.004, 0.036, 0.118)}, {bar = Vector3(0, -0.005, -0.045), to = Vector3(0, -0.001, 0.075), r = 0.013}],
 		grips = [{bar = Vector3(0, -0.002, 0.064), to = Vector3(0, -0.005, -0.012), r = 0.013, back = Vector3(1, 0.05, 0), diag = 48.0}], carry = Vector3(-9, 0, 0)},
 	board = {model = "Cutting_Board", mass = 1.4, sound = "wood", solid = [{box = Vector3(0, 0.0175, 0), half = Vector3(0.155, 0.017, 0.230)}, {box = Vector3(0, 0.0175, 0.282), half = Vector3(0.034, 0.017, 0.054)}],

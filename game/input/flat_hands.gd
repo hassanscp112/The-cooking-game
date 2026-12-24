@@ -984,7 +984,8 @@ func _left_hand(dt: float) -> void:
 		does = "help %d" % help.id
 		var inv := help.global_transform.affine_inverse()
 		var p := help.global_position
-		o.grip = help.easy_grip(-1.0, inv * (p - cook.facing().x * help.wide()), inv.basis * _arm(p, -1.0))
+		var side := cook.facing() * Vector3(-1, 0, 1.0 if help is Hung else 0.0).normalized()      # a hanging pot's handle stands at its sides: hold it in front of that
+		o.grip = help.easy_grip(-1.0, inv * (p + side * help.wide()), inv.basis * _arm(p, -1.0))
 		o.reach_to = help
 		o.mood = "steady"
 		goal = help.global_transform * o.grip
