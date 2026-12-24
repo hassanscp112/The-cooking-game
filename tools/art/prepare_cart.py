@@ -73,9 +73,9 @@ def basis_to(frm_x, frm_y):
 
 
 cart, kit = Src(os.path.join(SRC, 'cart_phone.glb')), Src(os.path.join(SRC, 'kit_phone.glb'))
-for s, n in ((cart, 'cart'), (kit, 'kit')):
+for s, n, px in ((cart, 'cart', 2048), (kit, 'kit', 1024)):        # the counter is what you look at all the time, close up
     im = s.picture('color')
-    im.resize((1024, 1024), Image.LANCZOS).save(os.path.join(OUT, n + '.png'), optimize=True)
+    im.resize((px, px), Image.LANCZOS).save(os.path.join(OUT, n + '.png'), optimize=True)
 
 # ---- the cart: everything that never moves becomes one piece
 g = Glb()
