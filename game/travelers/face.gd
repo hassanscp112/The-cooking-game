@@ -18,10 +18,17 @@ var _t := 0.0
 func _init() -> void:
 	mesh = QuadMesh.new()
 	_m.shader = preload("res://travelers/face.gdshader")
-	_m.set_shader_parameter("faces", preload("res://assets/travelers/faces.png"))
+	draw("faces")
 	material_override = _m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visible = false
+
+
+## another sheet of the same kind: two moments side by side, the six FACES below each other
+func draw(sheet: String) -> void:
+	var t: Texture2D = load("res://assets/travelers/%s.png" % sheet)
+	_m.set_shader_parameter("faces", t)
+	_m.set_shader_parameter("cells", t.get_size() / Vector2(2, FACES.size()))
 
 
 func wide(metres: float) -> void:

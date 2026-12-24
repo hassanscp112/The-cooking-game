@@ -4,6 +4,8 @@ extends Node3D
 ## and holds things with its hands. What it does and why is decided in traveler.gd; this only makes it look like somebody with weight.
 
 signal there                               # came to the end of its way
+signal stepped(foot: int, hard: float)     # a sole comes down
+signal sat                                 # and the rest of it, on its seat
 
 const STANCE := 0.62                       # part of a stride a foot stays on the ground
 const WIDE := 0.115                        # feet apart, from the middle
@@ -215,6 +217,7 @@ func _walk_feet(dt: float) -> void:
 		if q < STANCE:
 			if _step[s] >= 0.0:
 				_step[s] = -1.0
+				stepped.emit(s, firm)
 			var u := q / STANCE
 			var want := 0.30 * (1.0 - u / 0.14) if u < 0.14 else (-0.80 * pow((u - 0.60) / 0.40, 1.5) if u > 0.60 else 0.0)
 			_pitch[s] = lerpf(_pitch[s], want * firm, 1.0 - exp(-30.0 * dt))
@@ -257,6 +260,7 @@ func _stand_feet(dt: float) -> void:
 			_toes[s] = maxf(0.0, -_pitch[s]) * 0.7
 			if t >= 1.0:
 				_step[s] = -1.0
+				stepped.emit(s, 0.45)
 		else:
 			_pitch[s] = move_toward(_pitch[s], 0.0, dt * 3.5)
 			_toes[s] = maxf(0.0, -_pitch[s])
@@ -321,6 +325,7 @@ func _sit(dt: float) -> void:
 	sitting = clampf(sitting + _sit_way * dt / _sit_time, 0.0, 1.0)
 	if _sit_way > 0.0 and before < 0.86 and sitting >= 0.86:
 		_drop.speed = -0.42                                      # the last bit is a fall
+		sat.emit()
 	if sitting == 0.0 or sitting == 1.0:
 		_sit_way = 0.0
 
@@ -408,7 +413,7 @@ func _bend_over(dt: float) -> void:
 	var short := -1.0
 	for s in 2:
 		short = maxf(short, puppet.hand[s].origin.distance_to(arm_root(s)) - puppet.arm_length() * 0.985)
-	_stretch = clampf(_stretch + maxf(short, -0.05) * dt * 14.0, 0.0, 0.6)
+	_stretch = clampf(_stretch + maxf(short, -0.05) * dt * 22.0, 0.0, 0.7)
 
 
 ## the hips can't be higher than the legs are long

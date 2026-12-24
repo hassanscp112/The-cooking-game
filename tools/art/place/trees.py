@@ -91,7 +91,7 @@ def roots(s, at, turn, size, wide, creep, high, seed, seen):
     for a, k, far, bend in creep:
         a2 = a + turn                                                                # the trunk's angles run from +x to -z, as its turn does
         out, side = np.array([np.cos(a2), -np.sin(a2)]), np.array([np.sin(a2), np.cos(a2)])
-        n = 9
+        n = 8
         w = wide * size
         L = far * (.75 + .5 * k) * (w / .52) ** .5 * 1.35
         u = np.linspace(0, 1, n)[:, None]
@@ -104,7 +104,7 @@ def roots(s, at, turn, size, wide, creep, high, seed, seen):
         def bark(v, t, _):
             up = v[:, 1] - np.interp(t, u[:, 0], y - r)
             return np.stack([.42 + .58 * step(.05, .22, up), np.clip(1.05 - .45 * t, 0, 1) * step(.10, .24, up), 0 * t, np.interp(t, u[:, 0], see)], 1)
-        tube(s, p, r[:, None], 7, TILE, bark, .13, int(g.integers(1e6)), close=True)
+        tube(s, p, r[:, None], 6, TILE, bark, .13, int(g.integers(1e6)), close=True)
 
 
 KINDS = {'Near_0': (3, 2), 'Near_1': (11, 2), 'Near_2': (24, 2), 'Mid_0': (3, 1), 'Mid_1': (11, 1), 'Mid_2': (24, 1), 'Far_0': (3, 0), 'Far_1': (11, 0), 'Far_2': (24, 0)}

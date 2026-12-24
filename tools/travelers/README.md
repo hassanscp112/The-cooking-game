@@ -11,6 +11,7 @@ The four earlier ones (witch, gnomes, hunter, miller) are shelved on branch `cla
 - `body.gd` how it carries itself: walking without sliding feet, sitting, looking, holding. `puppet.gd` moves the bones, whatever the size.
 - `face.gd`, `face.gdshader` the face in the hood: thin white pixel lines, as in Hassan's first concept picture but "only white". The coloured round ones are in `archive/`. `taste.gd` is the only place that turns food into a face; its limits are a first guess.
 - `figure.gd`, `traveler.gdshader` the figures, one line each in `Figure.KINDS`: see "A new figure". `clothes.gd` moves what hangs: cloak, skirt, hood tip, bag.
+- Sounds: in `traveler.gd` under "what one hears of it". Cloth sounds by itself, as loud as it moves; the cuts (`boot rustle leather gulp slurp ember`) come from `tools/sound/cut.py`. Picked by picture and measured against fire and wind, **nobody has listened to them yet**.
 - `stand_in.gd` a plain grey figure to try movement on, in any size (`Guests.figure = StandIn.build.bind(high, broad)`).
 - `paths.gd` seats, the road in and out, and ways round the fire and the logs, all read from `Clearing.camp()`: nothing to change here when a log moves. `soft.gd`, `way.gd` following and moving in curves.
 
@@ -31,12 +32,14 @@ The faces are drawn cell by cell in `tools/travelers/faces.py`.
 1. `game/assets/travelers/NAME.glb` and `NAME.png` (512 x 512, one material, painted; vertex colour: r shade, g which cloth 0 / 0.5 / 1, b how much the face lights it). It stands on y = 0, looks to -Z, metres, no bone turned at rest.
 2. One line in `Figure.KINDS`: `"name": {file = "NAME"}`. From then on it comes by itself, no two alike at one fire as long as there are enough, and every player sees the same one.
 3. **Bones it must have:** `hips spine chest neck head`, and with `_R` and `_L`: `collar arm elbow hand thigh knee foot toe`. Any bone that begins with `finger_` or `thumb_` and ends in `_R`/`_L` closes with the hand.
-4. **Bones that hang, all optional:** `cloak_0_0` to `cloak_2_2` (column, row; row 0 on the chest), `hem_R/_L`, `tail`, `tip` (of the hood), `bag`. More hanging things: ask the movement thread, or make them ride on one of these.
-5. Its measures come from its bones: legs, arms, height and width may differ. What bones can't tell goes into the same line, see `USUAL` in `figure.gd`: where the face floats and how big, pace, how bent, how thick its bottom, belly, back, skirt and thighs are.
-6. Limits the movement was tried with (plain figures, `_sizes`): 0.80 to 1.15 times the first one's height, 0.9 to 1.35 times its width. The table is 1.0 m high, seats about 0.45 m.
-7. Look at it: `film.tscn` with `who NAME; seat; ...`, and alone from four sides with `turn.tscn -- OUT.png 3.4 0.9 0.35 NAME`. Check: hood over the face when it drinks, cloak on the log, sleeves with raised arms, skirt when it sits.
+4. **Bones that hang, all optional:** `cloak_0_0` to `cloak_2_2` (column, row; row 0 on the chest), `hem_R/_L`, `tail`, `tip` (of the hood), `bag`. A bone with any other name (a pack, a lantern) rides along with its parent. More hanging things: ask the movement thread.
+5. **Armour:** a bone `helm` (on `head`) is lifted a little for drinking, a bone `visor` opens. A helmet with a visor: hang `visor` on `helm`, else it stays behind when the helmet goes up. How far: `helm` (metres) and `visor` (radians, up is positive) in the figure's line.
+6. **Its own place for the face:** a mesh called `Face` in the glb is used instead of the flat square. Its points are given from the head's joint, its picture coordinates 0 to 1 cover one face. `faces = "NAME"` in the line takes `assets/travelers/NAME.png`: two moments side by side, six faces below each other in the order of `Face.FACES`; the cells may be any size.
+7. Its measures come from its bones: legs, arms, height and width may differ. What bones can't tell goes into the same line, see `USUAL` in `figure.gd`: where the face floats and how big, pace, how bent, how thick its bottom, belly, back, skirt and thighs are.
+8. Limits the movement was tried with (plain figures, `_sizes`): 0.80 to 1.15 times the first one's height, 0.9 to 1.35 times its width. The table is 1.0 m high, seats about 0.45 m.
+9. Look at it: `film.tscn` with `who NAME; seat; ...`, and alone from four sides with `turn.tscn -- OUT.png 3.4 0.9 0.35 NAME`. Check: hood over the face when it drinks, cloak on the log, sleeves with raised arms, skirt when it sits.
 
 ## Not decided or not there yet
-- More figures, sounds, what counts as good food (`taste.gd`), when travelers come by themselves (`Guests.coming` is off).
+- More figures, what counts as good food (`taste.gd`), when travelers come by themselves (`Guests.coming` is off).
 - There is only one figure so far. Travelers walk through each other if two want the same spot.
 - Speed: about 0.05 ms of script for one traveler on the cloud machine. Never measured on a phone.
