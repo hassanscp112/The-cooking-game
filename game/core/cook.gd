@@ -5,6 +5,7 @@ extends Node3D
 const TALL := 1.64
 const COLORS := [Color("d09a2c"), Color("a8321f"), Color("2f748c"), Color("5f7d34")]
 const LEAN := 0.36               # how far the head can come over the table
+const KNEEL := 0.97              # lower than this under your eyes, and you go down on a knee for it
 
 var peer := 1
 var seat := 0
@@ -138,7 +139,7 @@ func _settle(dt: float) -> void:
 	if lean_to != Vector3.INF:
 		var d := Vector3(lean_to.x - stand.x, 0, lean_to.z - stand.z)
 		var far := clampf(d.length() - lean_near, 0.0, LEAN)
-		want = d.normalized() * far + Vector3.DOWN * far * 0.12
+		want = d.normalized() * far + Vector3.DOWN * maxf(far * 0.12, stand.y - lean_to.y - KNEEL)
 	for i in 3:
 		var e := Glide.ease_to(_bend[i], _bend_v[i], want[i], 0.70, dt)
 		_bend[i] = e.x

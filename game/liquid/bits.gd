@@ -8,6 +8,7 @@ const KINDS := ["#carrot", "#potato", "#meat", "#green"]
 const SIZE := [0.0172, 0.0156, 0.0176, 0.0160]
 const RIDE := [0.10, -0.12, -0.10, 0.10]                  # how far its middle is above the soup, in its own size
 const MANY := 90                 # of one kind, everywhere together
+const NONE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 const COVER := 0.48              # this much of the top may be pieces; the rest of them are further down
 
 
@@ -31,11 +32,18 @@ class Bit:
 	var age := 0.0               # seconds in this home
 	var level := 0.0             # the soup's height where it is
 	var lift := 0.0              # how much of that is waves
+	var row := -1                # its place in the picture of its kind, -1: no room there
+	var dark := -1               # and that of its shade
+	var close: Array[Bit] = []   # those next to it, looked up now and then
 
 
 var liquids: Node3D
 var all: Array[Bit] = []
-var _shown := {}                 # vessel -> its bits, made anew every frame
+var _in := {}                    # home -> those who are there
+var _flying: Array[Bit] = []
+var _lying: Array[Bit] = []      # on the table or the ground
+var _rows: Array = [[], [], [], []]      # who stands where in the picture. Only those who moved are written anew
+var _darks: Array[Bit] = []
 var _mm: Array[MultiMesh] = []
 var _shade := MultiMesh.new()
 var _beat := 0
@@ -47,7 +55,7 @@ func _init() -> void:
 	var skin := ShaderMaterial.new()
 	skin.shader = preload("res://liquid/bit.gdshader")
 	skin.set_shader_parameter("skin", preload("res://liquid/art/bits.png"))
-	for m: ArrayMesh in [_coin(), _lump(0.62, 0.10, 1, Vector3(1.0, 0.78, 0.86)), _lump(0.55, 0.12, 2, Vector3(1.05, 0.74, 0.86)), _leaf()]:
+	for m: ArrayMesh in [_coin(), _lump(0.42, 0.05, 1, Vector3(1.0, 0.78, 0.86)), _lump(0.46, 0.08, 2, Vector3(1.05, 0.74, 0.86)), _leaf()]:
 		var mm := _many(m, skin)
 		mm.use_custom_data = true
 		mm.instance_count = MANY
@@ -185,20 +193,80 @@ static func _leaf() -> ArrayMesh:
 # ---------------------------------------------------------------- where they go
 
 func clear() -> void:
+	for b in all:
+		b.close.clear()                                      # they know each other, and would never go away
 	all.clear()
+	_in.clear()
+	_flying.clear()
+	_lying.clear()
+	_rows = [[], [], [], []]
+	_darks.clear()
+	for m in _mm:
+		m.visible_instance_count = 0
+	_shade.visible_instance_count = 0
+
+
+func _exit_tree() -> void:
+	clear()
 
 
 func _new(kind: int, home: int) -> Bit:
 	var b := Bit.new()
 	b.kind = kind
-	b.home = home
 	b.size = SIZE[kind] * _rng.randf_range(0.80, 1.18)
 	b.seed_ = _rng.randf() * TAU
 	b.yaw = _rng.randf() * TAU
 	var most := 0.75 if kind == 0 else (0.35 if kind == 3 else 1.4)
 	b.lean = Basis.from_euler(Vector3(_rng.randf_range(-most, most), 0, _rng.randf_range(-most, most)))
 	all.append(b)
+	_move_in(b, home)
+	if _rows[kind].size() < MANY:
+		b.row = _rows[kind].size()
+		_rows[kind].append(b)
+		_mm[kind].set_instance_transform(b.row, NONE)
+		_mm[kind].visible_instance_count = b.row + 1
 	return b
+
+
+func _move_in(b: Bit, home: int) -> void:
+	b.home = home
+	if not _in.has(home):
+		_in[home] = []
+	_in[home].append(b)
+
+
+func _gone(b: Bit) -> void:
+	_in[b.home].erase(b)
+	_flying.erase(b)
+	_lying.erase(b)
+	all.erase(b)
+	b.close.clear()
+	_no_shade(b)
+	if b.row >= 0:                                           # the last one takes its place
+		var r: Array = _rows[b.kind]
+		var last: Bit = r.pop_back()
+		var mm := _mm[b.kind]
+		if last != b:
+			mm.set_instance_transform(b.row, mm.get_instance_transform(last.row))
+			mm.set_instance_color(b.row, mm.get_instance_color(last.row))
+			mm.set_instance_custom_data(b.row, mm.get_instance_custom_data(last.row))
+			last.row = b.row
+			r[b.row] = last
+		mm.visible_instance_count = r.size()
+		b.row = -1
+
+
+func _no_shade(b: Bit) -> void:
+	if b.dark < 0:
+		return
+	var last: Bit = _darks.pop_back()
+	if last != b:
+		_shade.set_instance_transform(b.dark, _shade.get_instance_transform(last.dark))
+		_shade.set_instance_color(b.dark, _shade.get_instance_color(last.dark))
+		last.dark = b.dark
+		_darks[b.dark] = last
+	_shade.visible_instance_count = _darks.size()
+	b.dark = -1
 
 
 ## which kinds a ladle takes along that comes up here: those next to it
@@ -206,7 +274,7 @@ func near(vessel: Item, at: Vector3, n: int, brew: Brew) -> Dictionary:
 	var out := {}
 	var top: Surface = liquids.tops[vessel.id]
 	var p := top.spot(at)
-	var close := all.filter(func(b: Bit) -> bool: return b.home == vessel.id and not b.falls)
+	var close: Array = _in.get(vessel.id, []).filter(func(b: Bit) -> bool: return not b.falls)
 	close.sort_custom(func(a: Bit, b: Bit) -> bool: return a.p.distance_squared_to(p) < b.p.distance_squared_to(p))
 	var left := brew.bits.duplicate()
 	for i in n:
@@ -225,20 +293,22 @@ func move(from: Item, to: int, what: Dictionary, at: Vector3, speed := Vector3.I
 		var kind := KINDS.find(k)
 		for i in int(what[k]):
 			var one: Bit = null
-			for b in all:
-				if b.home == from.id and b.kind == kind and not b.falls:
+			for b: Bit in _in.get(from.id, []):
+				if b.kind == kind and not b.falls:
 					if one == null or _where(b, from).distance_squared_to(at) < _where(one, from).distance_squared_to(at):
 						one = b
 			if to == -2:
 				if one:
-					all.erase(one)
+					_gone(one)
 				continue
 			if one == null:
 				one = _new(kind, from.id)
 				one.place = at
 			else:
 				one.place = _where(one, from)
-			one.home = to
+			_in[one.home].erase(one)
+			_flying.erase(one)
+			_move_in(one, to)
 			one.age = 0.0
 			one.leaving = false
 			one.sink = 0.0
@@ -250,6 +320,8 @@ func move(from: Item, to: int, what: Dictionary, at: Vector3, speed := Vector3.I
 				one.falls = false
 			else:
 				one.falls = true
+				_flying.append(one)
+				_no_shade(one)
 				one.speed = (speed if speed != Vector3.INF else Vector3.ZERO) * _rng.randf_range(0.8, 1.15) + Vector3(_rng.randfn(0, 0.03), _rng.randf_range(0.0, 0.08), _rng.randfn(0, 0.03))
 				var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
 				var front := (eye.global_position - at).normalized() * 0.013 if eye else Vector3.ZERO      # on your side of the stream, to be seen
@@ -264,36 +336,51 @@ func _where(b: Bit, v: Item) -> Vector3:
 	return top.global_position + Vector3(b.p.x, 0, b.p.y) * top.wide
 
 
+## those in the air and on the table. The ones in a vessel move when that is drawn anew (Liquids calls `swim`)
 func frame(dt: float) -> void:
-	_beat += 1
-	_shown.clear()
-	for b in all:
+	for i in range(_flying.size() - 1, -1, -1):
+		var b := _flying[i]
 		b.age += dt
-		if not _shown.has(b.home):
-			_shown[b.home] = []
-		_shown[b.home].append(b)
-	for v: Item in liquids._vessels:
-		var brew: Brew = liquids.brews[v.id]
-		if brew.bits or _shown.has(v.id):
-			_agree(v, brew)
-	var gone := false
-	for id: int in _shown:
-		if id >= 0:
-			_swim(liquids.kitchen.thing(id), _shown[id], dt)
-	for b in all:
-		if b.falls:
-			_fall(b, dt)
-		elif b.home == -1 and b.age > 14.0:
+		_fall(b, dt)
+		if not b.falls:
+			_flying.remove_at(i)
+			if b.size < 0.002:
+				_gone(b)
+				continue
+			if b.home == -1:
+				_lying.append(b)
+		_draw(b)
+	for i in range(_lying.size() - 1, -1, -1):
+		var b := _lying[i]
+		b.age += dt
+		if b.age > 14.0:
 			b.size -= dt * 0.01
-		gone = gone or b.size < 0.002 or (b.leaving and b.sink >= 1.0)
-	if gone:
-		all = all.filter(func(b: Bit) -> bool: return b.size >= 0.002 and not (b.leaving and b.sink >= 1.0))
-	_draw_them()
+			if b.size < 0.002:
+				_gone(b)
+			else:
+				_draw(b)
+
+
+func swim(v: Item, brew: Brew, dt: float, wild: bool) -> void:
+	if brew.bits.is_empty() and not _in.has(v.id):
+		return
+	var mine: Array = _in.get(v.id, [])
+	for b: Bit in mine:
+		if not b.falls:
+			b.age += dt
+	_agree(v, brew)
+	mine = _in.get(v.id, [])
+	_beat += 1
+	_swim(v, mine, dt, wild)
+	for i in range(mine.size() - 1, -1, -1):
+		var b: Bit = mine[i]
+		if b.leaving and b.sink >= 1.0:
+			_gone(b)
 
 
 ## as many to be seen as there are, if there is room for them; others wait further down
 func _agree(v: Item, brew: Brew) -> void:
-	var mine: Array = _shown.get(v.id, [])
+	var mine: Array = _in.get(v.id, [])
 	var n := [0, 0, 0, 0]
 	for b: Bit in mine:
 		if not b.leaving:
@@ -339,7 +426,7 @@ func _agree(v: Item, brew: Brew) -> void:
 			break                                                # one after the other
 
 
-func _swim(v: Item, mine: Array, dt: float) -> void:
+func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 	if not liquids.tops.has(v.id):
 		return
 	var top: Surface = liquids.tops[v.id]
@@ -347,55 +434,109 @@ func _swim(v: Item, mine: Array, dt: float) -> void:
 	var wide := maxf(top.wide, 0.01)
 	var h := Hollow.of(v)
 	var n := mine.size()
-	var every := 3 if n < 40 else 6
+	var every := maxi(1, roundi((0.1 if wild else 0.2) / maxf(dt, 0.004)))       # each one looks where to go so often
 	var soft := 0.45 if f else 0.0
 	var calm := 0.05 if wide > 0.1 else 0.35
 	var t := Time.get_ticks_msec() * 0.001
 	var way := 1.0 - exp(-dt * 7.0)
 	var slow := 1.0 - exp(-dt * 2.0)
+	var up := minf(1.0, dt * 12.0)
 	var turning := -(f.turn if f else 0.0) * 0.8
+	var round_ := Vector2.from_angle(-f.turn * 0.85 * dt) if f else Vector2.RIGHT      # what they want and how they go turns with the pot, or all of them end up at the wall
 	var middle := top.global_position
 	var foot := v.global_position.y
 	var shallow := top.high - foot - h.bottom < 0.06 or wide < 0.1
+	var wet := top.visible
+	var seen: bool = wet or liquids.brews[v.id].amount() <= 0.5        # not in a ladle that is under the soup
+	var high := top.high
+	var bobs := 0.0012 * (0.4 + top.alive * 2.2)
+	var c: Color = f.shown if f else liquids.brews[v.id].colour()
+	var shades := _shade.instance_count
 	for i in n:
 		var b: Bit = mine[i]
 		if b.falls:
 			continue
-		var edge := b.size / wide
+		var size := b.size
 		if (i + _beat) % every == 0:
-			b.lift = top.high_at(b.p, f) * wide if f else 0.0
-			b.go = f.at(b.p, true, 0.35) - b.p * (calm + minf(absf(f.turn), 5.0) * 0.11) if f else -b.p * 0.6
-			for j in n:                                          # they make room for each other
-				var o: Bit = mine[j]
-				if j == i or o.falls or o.sink > 0.6:
-					continue
-				var d := b.p - o.p
-				var far := (b.size + o.size) * 0.92 / wide
-				var l := d.length_squared()
-				if l < far * far * 3.2:
-					l = sqrt(l)
-					d = d / l if l > 0.001 else Vector2.from_angle(b.seed_)
-					b.go += d * (far * 1.79 - l) * soft          # loosely from afar, so that they spread
-					if l > far:
-						continue
-					b.go += d * (far - l) * 9.0
-					b.spin += (d.x * (o.v.y - b.v.y) - d.y * (o.v.x - b.v.x)) * 0.5
-		b.v = b.v.lerp(b.go, way)
-		b.p += b.v * dt
-		var wall := maxf(0.98 - edge, 0.02)
-		if b.p.length() > wall:
-			b.p = b.p.normalized() * wall
+			_look(b, mine, f, wide, calm, soft, (i + _beat) / every % 5 == 0 or b.close.is_empty())
+		var g := b.go
+		var u := b.v
+		g = Vector2(g.x * round_.x - g.y * round_.y, g.x * round_.y + g.y * round_.x)
+		b.go = g
+		u = Vector2(u.x * round_.x - u.y * round_.y, u.x * round_.y + u.y * round_.x).lerp(g, way)
+		b.v = u
+		var p := b.p
+		var far := sqrt(maxf(p.length_squared() + 2.0 * p.dot(u) * dt, 0.0))       # a straight step along a circle would lead outwards
+		p += u * dt
+		p *= far / maxf(p.length(), 0.001)
+		var wall := maxf(0.98 - size / wide, 0.02)
+		var out := p.length()
+		if out > wall:
+			p *= wall / out
+			out = wall
+		b.p = p
 		b.spin = lerpf(b.spin, turning, slow)
 		b.yaw += b.spin * dt
-		b.sink = move_toward(b.sink, 1.0 if b.leaving else 0.0, dt * (1.6 if b.leaving else 0.9))
-		var bob := sin(t * 1.9 + b.seed_) * 0.0012 * (0.4 + top.alive * 2.2)
-		b.level = lerpf(b.level, b.lift, minf(1.0, dt * 12.0))
-		var y := top.high + b.level + b.size * float(RIDE[b.kind]) + bob - b.sink * b.size * 2.6
-		if not top.visible:
+		if b.leaving:
+			b.sink = minf(b.sink + dt * 1.6, 1.0)
+		elif b.sink > 0.0:
+			b.sink = maxf(b.sink - dt * 0.9, 0.0)
+		b.level = lerpf(b.level, b.lift, up)
+		var y := high + b.level + size * float(RIDE[b.kind]) + sin(t * 1.9 + b.seed_) * bobs - b.sink * size * 2.6
+		if not wet:
 			y = foot + h.bottom
 		if shallow and b.sink <= 0.0:                            # little soup: it lies on the bottom
-			y = maxf(y, foot + h.floor_at(b.p.length() * wide) + b.size * (0.45 if b.kind != 3 else 0.1))
-		b.place = Vector3(middle.x + b.p.x * wide, y, middle.z + b.p.y * wide)
+			y = maxf(y, foot + h.floor_at(out * wide) + size * (0.45 if b.kind != 3 else 0.1))
+		var at := Vector3(middle.x + p.x * wide, y, middle.z + p.y * wide)
+		b.place = at
+		# its picture
+		if b.row >= 0:
+			var mm := _mm[b.kind]
+			var level := high + b.level - y
+			mm.set_instance_transform(b.row, Transform3D((Basis(Vector3.UP, b.yaw) * b.lean).scaled(Vector3(size, size, size)), at) if seen else NONE)
+			mm.set_instance_color(b.row, c)
+			mm.set_instance_custom_data(b.row, Color(level, 0, 0, 0))
+			if wet and level > -size and level < size * 1.2:
+				if b.dark < 0:
+					if _darks.size() >= shades:
+						continue
+					b.dark = _darks.size()
+					_darks.append(b)
+					_shade.visible_instance_count = _darks.size()
+				var w := size * 1.60
+				_shade.set_instance_transform(b.dark, Transform3D(Basis(Vector3(w, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, w)), Vector3(at.x, y + level + 0.0012, at.z)))
+				_shade.set_instance_color(b.dark, Color(c.r, c.g, c.b, 0.62 * (1.0 - b.sink)))
+			elif b.dark >= 0:
+				_no_shade(b)
+
+
+## where it wants to go: along with the soup, and out of the others' way
+func _look(b: Bit, mine: Array, f: Flow, wide: float, calm: float, soft: float, search: bool) -> void:
+	var p := b.p
+	b.lift = liquids.tops[b.home].high_at(p, f) * wide if f else 0.0
+	var go := f.at(p, true, 0.35) - p * (calm + minf(absf(f.turn), 5.0) * 0.025) if f else p * -0.6
+	var home := b.home
+	if search:
+		var reach := (b.size + 0.021) * 0.92 / wide * 2.3
+		reach *= reach
+		b.close.clear()
+		for o: Bit in mine:
+			if o != b and p.distance_squared_to(o.p) < reach:
+				b.close.append(o)
+	for o in b.close:
+		if o.falls or o.sink > 0.6 or o.home != home:
+			continue
+		var d := p - o.p
+		var far := (b.size + o.size) * 0.92 / wide
+		var l := d.length_squared()
+		if l < far * far * 3.2:
+			l = sqrt(l)
+			d = d / l if l > 0.001 else Vector2.from_angle(b.seed_)
+			go += d * (far * 1.79 - l) * soft                    # loosely from afar, so that they spread
+			if l < far:
+				go += d * (far - l) * 9.0
+				b.spin += (d.x * (o.v.y - b.v.y) - d.y * (o.v.x - b.v.x)) * 0.5
+	b.go = go
 
 
 func _fall(b: Bit, dt: float) -> void:
@@ -421,33 +562,14 @@ func _fall(b: Bit, dt: float) -> void:
 		liquids.bit_lands(b.place, u)
 
 
-func _draw_them() -> void:
-	var n := [0, 0, 0, 0]
-	var dark := 0
-	for b in all:
-		if n[b.kind] >= MANY:
-			continue
-		var c := Color(0.5, 0.3, 0.1)
-		var level := -1.0
-		if b.home >= 0 and liquids.brews[b.home].amount() > 0.5:
-			var top: Surface = liquids.tops.get(b.home)
-			if top == null:
-				continue
-			c = top.flow.shown if top.flow else liquids.brews[b.home].colour()
-			if not top.visible and not b.falls:                    # a ladle under the soup
-				continue
-			if not b.falls:
-				level = top.high + b.level - b.place.y
-				if dark < _shade.instance_count and level > -b.size and level < b.size * 1.2:
-					var w := b.size * 1.40
-					_shade.set_instance_transform(dark, Transform3D(Basis.from_scale(Vector3(w, 1, w)), b.place + Vector3.UP * (level + 0.0012)))
-					_shade.set_instance_color(dark, Color(1, 1, 1, 0.65 * (1.0 - b.sink)))
-					dark += 1
-		var way := (Basis(Vector3.UP, b.yaw) * b.lean).scaled(Vector3.ONE * b.size)
-		_mm[b.kind].set_instance_transform(n[b.kind], Transform3D(way, b.place))
-		_mm[b.kind].set_instance_color(n[b.kind], c)
-		_mm[b.kind].set_instance_custom_data(n[b.kind], Color(level, 0, 0, 0))
-		n[b.kind] += 1
-	for k in 4:
-		_mm[k].visible_instance_count = n[k]
-	_shade.visible_instance_count = dark
+## one that flies or lies about
+func _draw(b: Bit) -> void:
+	if b.row < 0:
+		return
+	var c := Color(0.5, 0.3, 0.1)
+	if b.home >= 0 and liquids.brews[b.home].amount() > 0.5:
+		var top: Surface = liquids.tops.get(b.home)
+		c = top.flow.shown if top and top.flow else liquids.brews[b.home].colour()
+	_mm[b.kind].set_instance_transform(b.row, Transform3D((Basis(Vector3.UP, b.yaw) * b.lean).scaled(Vector3.ONE * b.size), b.place))
+	_mm[b.kind].set_instance_color(b.row, c)
+	_mm[b.kind].set_instance_custom_data(b.row, Color(-1, 0, 0, 0))

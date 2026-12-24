@@ -19,6 +19,7 @@ var goal := Color.BLACK
 var shown := Color.BLACK         # what most of the top looks like by now
 var thick := 0.1                 # thick soup comes to rest sooner
 var busy := 0.0                  # how much is going on, 0 to about 1
+var wild := 0.0                  # the same without the boiling: somebody stirs or pours
 var dots := 128                  # the picture's size: a pot needs more than a bowl
 var fine := true                 # false: no picture is drawn (no screen, tests)
 
@@ -186,6 +187,7 @@ func frame(dt: float) -> void:
 			e.w = minf(e.w + dt * 0.03, 0.34)
 			eddies[i] = e
 			stirred += absf(e.z) * 0.02
+	wild = stirred + wells[WELLS - 1].z * 0.05
 	for h in wells:
 		stirred += h.z * 0.05
 	busy = minf(stirred, 1.5)
