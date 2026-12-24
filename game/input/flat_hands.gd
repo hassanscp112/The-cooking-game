@@ -221,7 +221,8 @@ func frame(dt: float) -> void:
 				if _moved > 0.1:
 					done[name] = true
 			if _ending and (walked or not _job.busy()):
-				_was = false                                     # pressed again in the meantime: that counts now
+				if not walked:
+					_was = false                                 # pressed again in the meantime: that counts now
 				_go(CARRY if h.held else FREE)
 	_match_grip()
 	_left_hand(dt)

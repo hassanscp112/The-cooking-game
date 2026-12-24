@@ -148,11 +148,16 @@ func _do(c: String) -> void:
 		"phone":
 			main.hud.touch = true
 			main.hud.cooking(main.cooking)
-		"touch":                                            # touch FINGER X Y
+		"finger":                                           # finger NUMBER X Y: it comes down there
 			_finger(int(w[1]), Vector2(float(w[2]), float(w[3])), 1)
 		"touch_on":                                         # touch_on FINGER NAME x y z
 			var on: Vector2 = main.kitchen.my_cook().camera.unproject_position(thing(w[2]).global_transform * Vector3(float(w[3]), float(w[4]), float(w[5])))
 			_finger(int(w[1]), on / s, 1)
+		"finger_at":                                        # finger_at NUMBER x y z: comes down on this place in the kitchen
+			_finger(int(w[1]), main.kitchen.my_cook().camera.unproject_position(Vector3(float(w[2]), float(w[3]), float(w[4]))) / s, 1)
+		"slide_at":                                         # slide_at NUMBER x y z S: slides to a place in the kitchen
+			var there: Vector2 = main.kitchen.my_cook().camera.unproject_position(Vector3(float(w[2]), float(w[3]), float(w[4]))) / s
+			await _do("slide %s %f %f %s" % [w[1], there.x, there.y, w[5]])
 		"slide":                                            # slide FINGER X Y S
 			var k := int(w[1])
 			var from: Vector2 = _fingers[k]
