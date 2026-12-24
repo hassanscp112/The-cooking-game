@@ -1,0 +1,205 @@
+extends Node
+## Plays travelers in the running game and keeps pictures of it.
+##   godot --fixed-fps 30 --path game res://travelers/tests/film.tscn -- OUT_DIR EVERY "come; until waiting; soup 0.5; wait 4" [cam X Y Z TX TY TZ FOV]
+## EVERY: one picture for so many frames (0: only `shot NAME`). Without cam it is seen through the cook's eyes.
+## come [N]        N travelers come          until STATE     waits for the first one to get there
+## soup HEAT [..]  a bowl on the counter: heat, salt, burnt          food        a bowl with an onion and a walnut
+## bring           the cook carries the bowl over                   say FACE    only the face
+## go X Z YAW PITCH / cam ... / mycam         shot NAME              fps         how long a frame takes
+
+var main: Main
+var g: Guests
+var out := ""
+var every := 0
+var n := 0
+var running := false
+var dish := {}
+
+
+class StandInSoup extends Node:                     # until the real soup is here
+	var dish := {}
+	func taste(b: Item) -> Dictionary: return dish.get(b.id, {})
+	func drink(b: Item, part: float) -> void:
+		if dish.has(b.id): dish[b.id].amount = maxf(0.0, dish[b.id].amount - part)
+
+
+var soup := StandInSoup.new()
+
+
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args()
+	out = a[0]
+	every = int(a[1])
+	main = Main.new()
+	get_tree().root.add_child.call_deferred(main)
+	for i in 6:
+		await get_tree().process_frame
+	main.start()
+	g = main.kitchen.get_node_or_null("Guests")
+	if g == null:
+		g = Guests.new()
+		g.name = "Guests"
+		g.kitchen = main.kitchen
+		main.kitchen.add_child(g)
+		main.kitchen.parts.append(g)
+	if main.kitchen.get_node_or_null("Liquids") == null:
+		soup.name = "Liquids"
+		main.kitchen.add_child(soup)
+	main.hud.visible = false
+	for i in 20:
+		await get_tree().process_frame
+	RenderingServer.render_loop_enabled = false
+	running = true
+	if a.size() > 3:
+		await _do(a[3])
+	for c in a[2].split(";"):
+		await _do(c.strip_edges())
+	running = false
+	print("FILM ", n, " frames")
+	get_tree().quit()
+
+
+func first() -> Traveler:
+	return g.who.values()[0] if g.who else null
+
+
+func _bowl(i := 0) -> Item:
+	for it in main.kitchen.items:
+		if it.kind == "bowl":
+			if i == 0:
+				return it
+			i -= 1
+	return null
+
+
+func _do(c: String) -> void:
+	var w := c.split(" ", false)
+	if w.is_empty():
+		return
+	var me := main.kitchen.my_cook()
+	match w[0]:
+		"come":
+			for i in int(w[1]) if w.size() > 1 else 1:
+				g.call_one()
+				await get_tree().create_timer(1.7).timeout
+		"seat", "counter":                              # without the walk: already on its seat, or two steps from the counter
+			var k := g.call_one()
+			await get_tree().process_frame
+			var t: Traveler = g.who[k]
+			t.new_run()
+			if w[0] == "seat":
+				t.skip_to("waiting", t.spot, t.yaw, "")
+			else:
+				t.stand_at(Vector3(0.6, 0, 1.75), 0.0)
+				t.visible = true
+				t.state = "waiting"
+		"until":
+			var t := 0.0
+			while first() and first().state != w[1] and t < 60.0:
+				await get_tree().process_frame
+				t += get_process_delta_time()
+			print("%5.1f s  %s" % [n / 30.0, first().state if first() else "nobody"])
+		"empty":
+			while g.who:
+				await get_tree().process_frame
+		"face":                                         # waits until the face is there
+			var t := 0.0
+			while first() and first().face.shown == "" and t < 30.0:
+				await get_tree().process_frame
+				t += get_process_delta_time()
+		"wait":
+			await get_tree().create_timer(float(w[1])).timeout
+		"soup", "food":
+			var b := _bowl()
+			b.global_transform = Transform3D(Basis(), Vector3(0.30, 1.003, 0.47))
+			b.reset_physics_interpolation()
+			if w[0] == "soup":
+				soup.dish[b.id] = {amount = 0.8, heat = float(w[1]), salt = float(w[2]) if w.size() > 2 else 0.0, burnt = float(w[3]) if w.size() > 3 else 0.0, parts = {broth = 0.7, onion = 0.2}}
+			else:
+				for it in main.kitchen.items:
+					if it.kind == "onion":
+						it.global_transform = Transform3D(Basis(), Vector3(0.30, 1.03, 0.47))
+						it.reset_physics_interpolation()
+						break
+		"bring":
+			var t := first()
+			var h := me.hands[0]
+			var b := _bowl()
+			main.kitchen.flat = null
+			me.place = Vector2(t.spot.x + 0.25, t.spot.z - 2.4)
+			h.grip = b.grip_for(1.0, Vector3(0, 0.05, 0.08), Vector3(0.1, 0.4, 0.5))
+			h.aim = b.global_transform * h.grip
+			main.kitchen.grab(h, b, h.grip)
+			var s := 0.0
+			while h.held and s < 6.0:
+				await get_tree().process_frame
+				s += get_process_delta_time()
+				var from := Vector3(me.place.x, 1.15, me.place.y + 0.30)
+				var to := t.global_transform * Vector3(0, 1.0, -0.30)
+				h.aim = Transform3D(Basis(Vector3.UP, PI), from.lerp(to, smoothstep(0.5, 2.5, s))) * h.grip
+			print("handed over after ", snappedf(s, 0.1))
+		"say":
+			for t: Traveler in g.who.values():
+				t.face.say(w[1] if w.size() > 1 else "")
+		"go":
+			me.place = Vector2(float(w[1]), float(w[2]))
+			me.yaw = float(w[3])
+			me.pitch = float(w[4])
+		"cam":
+			main.set_process(false)
+			main.title_cam.fov = float(w[7])
+			main.title_cam.make_current()
+			main.view.use_camera(main.title_cam)
+			main.title_cam.look_at_from_position(Vector3(float(w[1]), float(w[2]), float(w[3])), Vector3(float(w[4]), float(w[5]), float(w[6])))
+		"bright":                                       # to judge movement, not the look
+			var e: Environment = (main.world.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
+			e.ambient_light_energy = 3.0
+			e.ambient_light_color = Color.WHITE
+			e.fog_enabled = false
+		"follow":                                       # follow DX DY DZ HIGH FOV: a camera that goes along, seen from the traveler's side
+			main.set_process(false)
+			main.title_cam.fov = float(w[5])
+			main.title_cam.make_current()
+			main.view.use_camera(main.title_cam)
+			_with = Vector3(float(w[1]), float(w[2]), float(w[3]))
+			_with_high = float(w[4])
+		"mycam":
+			_with = Vector3.ZERO
+			me.camera.make_current()
+			main.view.use_camera(me.camera)
+		"look":
+			main.view.choose(int(w[1]), false)
+		"shot":
+			_keep("%s/%s.png" % [out, w[1]])
+		"cost":
+			var from := Time.get_ticks_usec()
+			for i in 200:
+				for t: Traveler in g.who.values():
+					t.frame(1.0 / 60.0)
+			print("COST ", g.who.size(), " travelers: ", (Time.get_ticks_usec() - from) / 200000.0, " ms a frame")
+
+
+func _keep(path: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	RenderingServer.force_draw(false)
+	var im := get_viewport().get_texture().get_image()
+	if path.ends_with("jpg"):
+		im.save_jpg(path, 0.95)
+	else:
+		im.save_png(path)
+	RenderingServer.render_loop_enabled = false
+
+
+var _with := Vector3.ZERO
+var _with_high := 1.0
+
+
+func _process(_dt: float) -> void:
+	if _with and first():
+		var p := first().spot
+		main.title_cam.look_at_from_position(p + _with, p + Vector3(0, _with_high, 0))
+	if not running:
+		return
+	n += 1
+	if every and n % every == 0:
+		_keep("%s/f%05d.jpg" % [out, n / every])

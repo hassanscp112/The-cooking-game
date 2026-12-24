@@ -1,0 +1,434 @@
+class_name Body
+extends Node3D
+## How a traveler carries itself: walks along a way without its feet sliding, turns on the spot by stepping, sits down, looks at things,
+## and holds things with its hands. What it does and why is decided in traveler.gd; this only makes it look like somebody with weight.
+
+signal there                               # came to the end of its way
+
+const STANCE := 0.62                       # part of a stride a foot stays on the ground
+const WIDE := 0.115                        # feet apart, from the middle
+const OUT := 0.20                          # toes point out a little
+const BALL := Vector3(0, 0.035, -0.135)    # the ball of the foot seen from the ankle's foot point
+const HEEL := Vector3(0, 0.0, 0.065)
+
+var puppet: Puppet
+var ground := Callable()                   # Vector3 -> height
+var pace := 0.92                           # metres a second when it walks in its own time
+var tired := 1.0                           # how bent it walks
+
+# where it is
+var spot := Vector3.ZERO
+var yaw := 0.0
+var speed := 0.0
+var want_yaw := 0.0
+var _turn_speed := 0.0
+var _way: Curve3D
+var _gone := 0.0
+var _phase := 0.0
+var _high := 0.0                           # smoothed ground under it
+
+# feet, in the world
+var _sole: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _sole_yaw: Array[float] = [0.0, 0.0]
+var _from: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _from_yaw: Array[float] = [0.0, 0.0]
+var _step: Array[float] = [-1.0, -1.0]                  # -1 stands, 0..1 on its way
+var _pitch: Array[float] = [0.0, 0.0]
+var _lift: Array[float] = [0.0, 0.0]
+var _toes: Array[float] = [0.0, 0.0]
+var _step_time := 0.40
+
+# posture: every value follows its goal like something with weight
+var _back := Soft.new(Vector3.ZERO, 1.15, 0.72)
+var _sway := Soft.new(Vector3.ZERO, 1.6, 0.8)
+var _head := Soft.new(Vector3.ZERO, 1.25, 0.78)       # pitch, yaw, roll in its own space
+var _shrug := Soft.new(Vector2.ZERO, 1.5, 0.6)
+var _swing := Soft.new(Vector2.ZERO, 1.1, 0.42)       # hanging arms
+var lean := Vector3.ZERO                   # what the acting adds: x forward, y turn, z to its right
+var shift := Vector3.ZERO                  # hips
+var shrug := Vector2.ZERO
+var tilt := Vector3.ZERO                   # head on top of where it looks: x up, y left, z to its shoulder
+var look := Callable()                     # gives a point in the world to look at; without it the head just goes along
+var breath := 1.0
+var _t := 0.0
+
+# sitting
+var seat := 0.0                            # height of what it sits on
+var sitting := 0.0                         # 0 stands, 1 sits
+var _sit_way := 0.0                        # direction: 1 down, -1 up
+var _sit_time := 1.5
+var _drop := Soft.new(0.0, 2.2, 0.35)      # the last bit it falls onto the seat
+
+# hands
+var hands: Array[Way] = [Way.new(), Way.new()]
+var close := Vector2(0.35, 0.35)
+var _close := Soft.new(Vector2(0.35, 0.35), 2.0, 0.9)
+var before_hands := Callable()             # called with the time that passed, once the shoulders are where they will be
+
+
+func setup(skeleton: Skeleton3D) -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(skeleton)
+	puppet = Puppet.new(skeleton)
+	for s in 2:
+		hands[s].jump(hang.bind(s))
+
+
+func stand_at(p: Vector3, facing: float) -> void:
+	spot = Vector3(p.x, 0, p.z)
+	yaw = facing
+	want_yaw = facing
+	_way = null
+	speed = 0.0
+	_high = _ground(spot)
+	for s in 2:
+		_sole[s] = _home(s, yaw)
+		_sole_yaw[s] = yaw - Puppet.SIGN[s] * OUT
+		_step[s] = -1.0
+	for s in 2:
+		hands[s].jump(hang.bind(s))
+	frame(0.0)
+
+
+# ------------------------------------------------------------ where to go
+
+func _ground(p: Vector3) -> float:
+	return ground.call(p) if ground.is_valid() else 0.0
+
+
+static func dir(a: float) -> Vector3:
+	return Vector3(-sin(a), 0, -cos(a))
+
+
+static func yaw_to(d: Vector3) -> float:
+	return atan2(-d.x, -d.z)
+
+
+## walks through these points and turns to `facing` at the end (INF: stays the way it came)
+func walk(points: Array, facing := INF) -> void:
+	var list := [spot]
+	for p: Vector3 in points:
+		if Vector2(p.x - list[-1].x, p.z - list[-1].z).length() > 0.12:
+			list.append(Vector3(p.x, 0, p.z))
+	_facing_after = facing
+	if list.size() < 2:
+		_way = null
+		want_yaw = facing if facing != INF else yaw
+		_done.call_deferred()
+		return
+	_way = Curve3D.new()
+	_way.bake_interval = 0.08
+	for i in list.size():
+		var before: Vector3 = list[maxi(i - 1, 0)]
+		var after: Vector3 = list[mini(i + 1, list.size() - 1)]
+		var d := (after - before) * 0.5
+		var a := d.limit_length((list[i] - before).length()) * 0.36
+		var b := d.limit_length((after - list[i]).length()) * 0.36
+		_way.add_point(list[i], -a, b)
+	_gone = 0.0
+	_phase = STANCE
+
+
+var _facing_after := INF
+
+
+func _done() -> void:
+	there.emit()
+
+
+func walking() -> bool:
+	return _way != null
+
+
+func left_to_go() -> float:
+	return _way.get_baked_length() - _gone if _way else 0.0
+
+
+func stop() -> void:
+	if _way:
+		var end := minf(_gone + 0.45 * speed * speed + 0.1, _way.get_baked_length())
+		var short := Curve3D.new()
+		for i in 9:
+			short.add_point(_way.sample_baked(lerpf(_gone, end, i / 8.0)))
+		_way = short
+		_gone = 0.0
+		_facing_after = INF
+
+
+func _heading(d: float) -> float:
+	var l := _way.get_baked_length()
+	var a := _way.sample_baked(clampf(d - 0.10, 0.0, l))
+	var b := _way.sample_baked(clampf(d + 0.10, 0.0, l))
+	return yaw_to(b - a) if a.distance_squared_to(b) > 1e-6 else yaw
+
+
+func _home(s: int, a: float) -> Vector3:
+	var r := Vector3(cos(a), 0, -sin(a))
+	return spot + r * Puppet.SIGN[s] * WIDE * (1.0 + 0.45 * sitting) - dir(a) * 0.01
+
+
+func _travel(dt: float) -> void:
+	if _way:
+		var left := left_to_go()
+		var want := minf(pace, sqrt(maxf(0.0, 2.0 * 0.75 * left)) + 0.04)
+		speed = move_toward(speed, want, dt * (1.3 if want > speed else 2.5))
+		# somebody who starts off in another direction turns first
+		var off := absf(angle_difference(yaw, _heading(_gone + 0.25)))
+		if off > 0.9 and _gone < 0.3:
+			speed = minf(speed, 0.12)
+		_gone += speed * dt
+		var q := _way.sample_baked(_gone)
+		spot = Vector3(q.x, 0, q.z)
+		want_yaw = _heading(_gone + 0.22)
+		if left <= 0.015:
+			_way = null
+			if _facing_after != INF:
+				want_yaw = _facing_after
+			there.emit()
+	else:
+		speed = move_toward(speed, 0.0, dt * 2.0)
+	var d := angle_difference(yaw, want_yaw)
+	var top := 2.0 if _way else 1.7
+	_turn_speed = move_toward(_turn_speed, clampf(d * 3.2, -top, top), dt * 6.0)
+	yaw += _turn_speed * dt
+	_high = lerpf(_high, _ground(spot), 1.0 - exp(-7.0 * dt)) if dt > 0.0 else _ground(spot)
+
+
+func turned() -> bool:
+	return absf(angle_difference(yaw, want_yaw)) < 0.06 and _step[0] < 0.0 and _step[1] < 0.0
+
+
+# ------------------------------------------------------------ feet
+
+func _walk_feet(dt: float) -> void:
+	var stride := 0.44 + 0.78 * speed
+	_phase = fposmod(_phase + dt * speed / stride, 1.0)
+	var firm := clampf(speed / 0.8, 0.25, 1.0)
+	for s in 2:
+		var q := fposmod(_phase + 0.5 * s, 1.0)
+		if q < STANCE:
+			if _step[s] >= 0.0:
+				_step[s] = -1.0
+			var u := q / STANCE
+			var want := 0.30 * (1.0 - u / 0.14) if u < 0.14 else (-0.80 * pow((u - 0.60) / 0.40, 1.5) if u > 0.60 else 0.0)
+			_pitch[s] = lerpf(_pitch[s], want * firm, 1.0 - exp(-30.0 * dt))
+			_toes[s] = maxf(0.0, -_pitch[s])
+			_lift[s] = 0.0
+		else:
+			if _step[s] < 0.0:
+				_from[s] = _sole[s]
+				_from_yaw[s] = _sole_yaw[s]
+			var t := (q - STANCE) / (1.0 - STANCE)
+			_step[s] = t
+			var ahead := _gone + (1.0 - q + STANCE * 0.5) * stride
+			var l := _way.get_baked_length()
+			var a := _heading(minf(ahead, l))
+			var c := _way.sample_baked(minf(ahead, l))
+			var r := Vector3(cos(a), 0, -sin(a))
+			var to := Vector3(c.x, 0, c.z) + r * Puppet.SIGN[s] * WIDE * 0.72
+			var e := t * t * (3.0 - 2.0 * t)
+			_sole[s] = _from[s].lerp(to, e)
+			_sole[s].y = 0.0
+			_sole_yaw[s] = lerp_angle(_from_yaw[s], a - Puppet.SIGN[s] * OUT * 0.8, e)
+			_lift[s] = (0.075 * sin(PI * pow(t, 0.8)) + 0.02 * sin(PI * t) * sin(PI * t)) * firm
+			var want := lerpf(-0.80, -0.25, smoothstep(0.0, 0.45, t)) if t < 0.45 else lerpf(-0.25, 0.30, smoothstep(0.45, 0.95, t))
+			_pitch[s] = lerpf(_pitch[s], want * firm, 1.0 - exp(-24.0 * dt))
+			_toes[s] = maxf(0.0, -_pitch[s]) * (1.0 - smoothstep(0.0, 0.5, t))
+
+
+func _stand_feet(dt: float) -> void:
+	for s in 2:
+		if _step[s] >= 0.0:
+			_step[s] = minf(1.0, _step[s] + dt / _step_time)
+			var t: float = _step[s]
+			var e := t * t * (3.0 - 2.0 * t)
+			var aim := yaw + clampf(angle_difference(yaw, want_yaw), -0.55, 0.55)
+			_sole[s] = _from[s].lerp(_home(s, aim), e)
+			_sole[s].y = 0.0
+			_sole_yaw[s] = lerp_angle(_from_yaw[s], aim - Puppet.SIGN[s] * OUT, e)
+			_lift[s] = 0.055 * sin(PI * t)
+			_pitch[s] = -0.42 * sin(PI * pow(t, 0.6)) * (1.0 - t)
+			_toes[s] = maxf(0.0, -_pitch[s]) * 0.7
+			if t >= 1.0:
+				_step[s] = -1.0
+		else:
+			_pitch[s] = move_toward(_pitch[s], 0.0, dt * 3.5)
+			_toes[s] = maxf(0.0, -_pitch[s])
+			_lift[s] = 0.0
+	if _step[0] >= 0.0 or _step[1] >= 0.0 or (sitting > 0.05 and _sit_way == 0.0):
+		return
+	var worst := -1
+	var most := 1.0
+	for s in 2:
+		var off: float = Vector2(_sole[s].x - _home(s, yaw).x, _sole[s].z - _home(s, yaw).z).length() / 0.06
+		off = maxf(off, absf(angle_difference(_sole_yaw[s], yaw - Puppet.SIGN[s] * OUT)) / 0.42)
+		if off > most:
+			most = off
+			worst = s
+	if worst >= 0:
+		_from[worst] = _sole[worst]
+		_from_yaw[worst] = _sole_yaw[worst]
+		_step[worst] = 0.0
+
+
+## a small step in place, for somebody who can't stand still
+func shuffle(s: int) -> void:
+	if _step[0] < 0.0 and _step[1] < 0.0 and _way == null:
+		_from[s] = _sole[s]
+		_from_yaw[s] = _sole_yaw[s]
+		_step[s] = 0.0
+
+
+func _set_feet() -> void:
+	var inv := global_transform.affine_inverse() if is_inside_tree() else transform.affine_inverse()
+	var turn_in := inv.basis
+	for s in 2:
+		var g := _ground(_sole[s])
+		var flat := Basis(Vector3.UP, _sole_yaw[s])
+		var ankle := Vector3(0, puppet.ankle, 0)
+		var th: float = _pitch[s]
+		var pivot := BALL if th < 0.0 else HEEL
+		var b := flat * Basis(Vector3.RIGHT, th)
+		var p: Vector3 = Vector3(_sole[s].x, g + _lift[s], _sole[s].z) + flat * pivot + b * (ankle - pivot)
+		puppet.foot[s] = Transform3D(turn_in * b, inv * p)
+		puppet.toe[s] = _toes[s]
+
+
+# ------------------------------------------------------------ sitting
+
+## sits down on something `high` above the ground, half a step behind its feet
+func sit(high: float, secs := 1.5) -> void:
+	seat = high
+	_sit_way = 1.0
+	_sit_time = secs
+
+
+func rise(secs := 1.3) -> void:
+	_sit_way = -1.0
+	_sit_time = secs
+
+
+func _sit(dt: float) -> void:
+	if _sit_way == 0.0:
+		return
+	var before := sitting
+	sitting = clampf(sitting + _sit_way * dt / _sit_time, 0.0, 1.0)
+	if _sit_way > 0.0 and before < 0.86 and sitting >= 0.86:
+		_drop.speed = -0.42                                      # the last bit is a fall
+	if sitting == 0.0 or sitting == 1.0:
+		_sit_way = 0.0
+
+
+# ------------------------------------------------------------ everything together
+
+func frame(dt: float) -> void:
+	_t += dt
+	_travel(dt)
+	position = Vector3(spot.x, _high, spot.z)
+	rotation = Vector3(0, yaw, 0)
+	if _way:
+		_walk_feet(dt)
+	else:
+		_stand_feet(dt)
+	_sit(dt)
+	_set_feet()
+	var firm := clampf(speed / 0.8, 0.0, 1.0)
+	var ph := TAU * _phase
+
+	# hips
+	var bob := -0.020 * cos(2.0 * (ph - 0.38)) * firm
+	var over := 0.0                                              # stands on both feet, or leans over the one that carries
+	if _way:
+		over = 0.030 * sin(ph - 0.38) * firm
+	else:
+		for s in 2:
+			if _step[s] >= 0.0:
+				over = -Puppet.SIGN[s] * 0.045 * sin(PI * _step[s])
+	var h := Vector3(over, bob - 0.018 - 0.012 * tired, 0) + shift
+	h = _sway.follow(h, dt) if dt > 0.0 else h
+	if firm > 0.0:
+		h.y = lerpf(h.y, bob - 0.018 - 0.012 * tired + shift.y, firm)    # the bounce of a step must not lag
+	var hip_rest: Vector3 = puppet.rest[puppet.at.hips]
+	var hip := hip_rest + h
+	var e := sitting * sitting * (3.0 - 2.0 * sitting)
+	var bend := 0.0
+	if sitting > 0.0:
+		var down := smoothstep(0.12, 1.0, sitting)
+		var low := Vector3(h.x * 0.4, seat + 0.115, 0.36)
+		hip = Vector3(lerpf(hip.x, low.x, e), lerpf(hip.y, low.y, down) + _drop.follow(0.0, dt), lerpf(hip.z, low.z, smoothstep(0.0, 0.85, sitting)))
+		bend = 0.85 * sin(PI * clampf(sitting * 1.05, 0.0, 1.0)) * (1.0 - 0.25 * sitting)
+	var turn := Basis.from_euler(Vector3(-0.05 * firm - 0.45 * bend + 0.12 * e, 0.11 * cos(ph) * firm, 0.045 * sin(ph - 0.38) * firm))
+	hip.y = minf(hip.y, _highest(hip, turn))
+	puppet.hips = Transform3D(turn, hip)
+
+	# back and shoulders
+	var air := sin(_t * TAU * 0.23) * breath
+	var want := Vector3(-(0.05 + 0.12 * tired + 0.09 * firm + 0.10 * e) - lean.x, lean.y - 0.20 * cos(ph - 0.35) * firm, -lean.z - 0.035 * sin(ph - 0.38) * firm)
+	var b: Vector3 = _back.follow(want, dt) if dt > 0.0 else want
+	puppet.back = b + Vector3(0.014 * air - 0.55 * bend, 0, 0)
+	var sh: Vector2 = _shrug.follow(shrug, dt)
+	puppet.shrug = [sh.x + 0.005 * air, sh.y + 0.005 * air]
+
+	# head
+	var gaze := Vector3(-0.10 * tired - 0.05 * firm, 0, 0)
+	if look.is_valid():
+		var p: Variant = look.call()
+		if p is Vector3:
+			var d: Vector3 = (transform.affine_inverse() * p) - (puppet.joint("head") + Vector3(0, 0.08, 0))
+			gaze = Vector3(clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.85, 0.5), clampf(atan2(-d.x, -d.z), -1.25, 1.25), 0)
+	gaze += tilt + Vector3(0.012 * air, 0.05 * cos(ph) * firm, 0)
+	var g: Vector3 = _head.follow(gaze, dt) if dt > 0.0 else gaze
+	puppet.neck = Basis(Vector3.UP, g.y) * Basis(Vector3.RIGHT, g.x) * Basis(Vector3.BACK, g.z)
+	puppet.back.y += g.y * 0.22                                  # the shoulders come round with the look
+
+	# hands
+	_swing.follow(Vector2(cos(ph + PI), cos(ph)) * 0.36 * firm, dt)
+	var c: Vector2 = _close.follow(close, dt)
+	puppet.close = [clampf(c.x, 0.0, 1.0), clampf(c.y, 0.0, 1.0)]
+	puppet.show()                                                # the hands need to know where the shoulders are now
+	if before_hands.is_valid():
+		before_hands.call(dt)
+	for s in 2:
+		puppet.hand[s] = hands[s].frame(dt)
+	puppet.show()
+
+
+## the hips can't be higher than the legs are long
+func _highest(hip: Vector3, turn: Basis) -> float:
+	var out := 9.0
+	for s in 2:
+		var joint: Vector3 = hip + turn * (puppet.rest[puppet.at["thigh_" + Puppet.SIDES[s]]] - puppet.rest[puppet.at.hips])
+		var f: Vector3 = puppet.foot[s].origin
+		var flat := Vector2(joint.x - f.x, joint.z - f.z).length()
+		var l := puppet.tall_leg * 0.992
+		out = minf(out, f.y + sqrt(maxf(0.01, l * l - flat * flat)) + hip.y - joint.y)
+	return out
+
+
+# ------------------------------------------------------------ goals for hands
+
+func arm_root(s: int) -> Vector3:
+	return puppet.joint("arm_" + Puppet.SIDES[s])
+
+
+## the wrist at `p`, fingers along `along`, palm towards `palm`, all in its own space
+func grip(s: int, p: Vector3, along: Vector3, palm: Vector3) -> Transform3D:
+	return Transform3D(puppet.wrist(s, along, palm), p)
+
+
+## an arm that just hangs, and swings when it walks
+func hang(s: int) -> Transform3D:
+	var k: float = Puppet.SIGN[s]
+	var a: float = (_swing.now as Vector2)[s]
+	var l := puppet.arm_length()
+	var chest := puppet.turn[puppet.at.chest] if puppet else Basis()
+	var side := Basis(Vector3.UP, chest.get_euler().y)
+	var d := side * Vector3(k * 0.20, -0.95, -sin(a) - 0.10).normalized()
+	return grip(s, arm_root(s) + d * l * (0.965 - 0.05 * maxf(0.0, sin(a))), side * Vector3(k * 0.04, -1, -0.12 - 0.9 * maxf(0.0, sin(a))), side * Vector3(-k, 0, 0.35))
+
+
+## hand on its own knee, while it sits
+func on_knee(s: int) -> Transform3D:
+	var k: float = Puppet.SIGN[s]
+	var p := puppet.joint("knee_" + Puppet.SIDES[s])
+	return grip(s, p + Vector3(k * 0.02, 0.105, 0.105), Vector3(-k * 0.22, -0.32, -1), Vector3(-k * 0.15, -1, 0.2))
