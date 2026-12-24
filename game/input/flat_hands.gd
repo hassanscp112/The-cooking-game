@@ -646,7 +646,7 @@ func _hold_out(dt: float) -> void:
 			var v := over
 			var p := Vector3(v.global_position.x, cook.kitchen.rim_of(v) + 0.03, v.global_position.z)
 			if job == "drop":
-				var q: Vector3 = _hit.position - v.global_position
+				var q := _into(v)
 				p += Vector3(q.x, 0, q.z).limit_length(maxf(0.0, v.round_part() - minf(it.wide(), 0.12) - 0.03))
 			goal = Transform3D(_turned(p, true), p)
 			if job == "pour" or job == "stir":                 # dragged over the pot and still holding: the job begins by itself
@@ -683,7 +683,7 @@ func _let_down() -> void:
 		"drop":
 			_place = Transform3D(_turned(_spot, true), Vector3.ZERO)
 			var v := over
-			var q: Vector3 = _hit.position - v.global_position
+			var q := _into(v)
 			_place.origin = v.global_position + Vector3(q.x, 0, q.z).limit_length(maxf(0.0, v.round_part() - minf(hand().held.wide(), 0.12) - 0.03))
 			_place.origin.y = cook.kitchen.rim_of(v) + 0.015
 			_start_put()
@@ -728,6 +728,16 @@ func _put(dt: float) -> void:
 func _let_go_left() -> void:
 	if other().held:
 		cook.kitchen.release(other())
+
+
+## where you point in a vessel, from its middle. In a deep pot the pointer meets the far wall: what you mean is where it goes through the opening
+func _into(v: Item) -> Vector3:
+	var p: Vector3 = _hit.position
+	var n := cook.camera.project_ray_normal(at)
+	var under := cook.kitchen.rim_of(v) - 0.08 - p.y
+	if under > 0.0 and n.y < -0.15:
+		p += n * (under / n.y)
+	return p - v.global_position
 
 
 # ---------------------------------------------------------------- a free place on the table

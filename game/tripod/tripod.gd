@@ -7,8 +7,8 @@ const MODEL := "res://tripod/tripod.glb"
 const PIVOT := 1.93              # the same numbers as in tools/art/tripod.py
 const CROSS := 2.0
 const FOOT := 1.05
-const TURN := [33.0, 140.0, 256.0]
-const PASS := 0.057
+const TURN := [52.0, 160.0, 272.0]
+const PASS := 0.056
 
 var kitchen: Kitchen
 var pot := Hung.new()

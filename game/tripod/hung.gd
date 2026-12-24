@@ -18,6 +18,7 @@ var _tilt := Vector2.ZERO        # the pot nods on its hook, a little late
 var _tilt_v := Vector2.ZERO
 var _rest := {}                  # ladle -> how it leans in the pot
 var _was := {}                   # held thing -> where it was
+var _lies := {}                  # what lies or swims in it
 var _tell := 0.0
 var _creak := 0.0
 var _side := 0.0
@@ -47,6 +48,15 @@ func hear(_at: Transform3D, _v: Vector3) -> void:
 
 func _physics_process(_dt: float) -> void:
 	quiet = 9.0                                          # nothing to tell about its place
+	var now := {}
+	for o in kitchen.riders(self):
+		if o.inside or o.holders or o.kind == "ladle":
+			continue
+		now[o.id] = true
+		if not _lies.has(o.id):                          # it fell in: the pot feels it
+			var d := o.global_position - global_position
+			nudge((Vector2(d.x, d.z) * 0.7 + Vector2(o.linear_velocity.x, o.linear_velocity.z) * 0.12).limit_length(0.12) * clampf(o.mass * 4.0, 0.4, 1.0))
+	_lies = now
 
 
 func is_vessel() -> bool:
