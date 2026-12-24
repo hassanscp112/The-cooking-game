@@ -106,6 +106,20 @@ class Body:
         self.extra = np.concatenate([getattr(self, 'extra', np.zeros((0, 2))), np.stack([uv[0] + (uv[2] - uv[0]) * o.u, uv[1] + (uv[3] - uv[1]) * o.w], -1)])
         self.v, self.n = np.concatenate([self.v, o.v]), np.concatenate([self.n, o.n])
 
+    def cut_ends(self):
+        """both ends flat and open, as the butcher's knife left them: uv.x -1 shows what is inside"""
+        k = round(1 / self.u[1])
+        last = len(self.v) - (k + 1)
+        for mid, ring, way in ((0, k + 1, -1), (last, last - (k + 1), 1)):
+            hub = (self.t >= mid) & (self.t < mid + k + 1)
+            mine = hub.any(1)
+            fan = self.t[mine]
+            at, new = np.unique(fan, return_inverse=True)
+            self.t = np.concatenate([self.t[~mine], new.reshape(-1, 3) + len(self.v)])
+            self.v = np.concatenate([self.v, self.v[at]])
+            self.n = np.concatenate([self.n, np.tile([0, 0, way], (len(at), 1))])
+            self.extra = np.concatenate([getattr(self, 'extra', np.zeros((0, 2))), np.tile([-1.0, 0.0], (len(at), 1))])
+
     def uv(self):
         """skin: the whole width, upper half of the sheet"""
         m = np.stack([(self.u * (S - 1) + .5) / S, (self.w * (S / 2 - 3) + 1.5) / S], -1)
@@ -333,45 +347,63 @@ def _wavy(rings, k):
     return b
 
 
-# ------------------------------------------------------------ meat: a boned piece of pork neck, along Z
+# ------------------------------------------------------------ meat: a boned piece of pork neck, along Z, with its layer of fat on top
 def meat():
-    K, L = 20, .135
-    ts = [0, .0, .012, .05, .12, .22, .34, .46, .58, .70, .80, .89, .95, .988, 1, 1]
-    sh = [0, .90, .955, .985, 1.02, 1.03, .995, 1.0, 1.03, 1.02, .99, .985, .96, .94, .88, 0]
+    K, L = 24, .135
+    ts = [0, .0, .014, .06, .14, .24, .36, .48, .60, .72, .82, .90, .955, .986, 1, 1]
+    sh = [0, .93, .972, .99, 1.03, 1.05, 1.0, .985, 1.02, 1.05, 1.0, .985, .965, .945, .90, 0]
     R = .041
+    mid = lambda t: np.array([.004 * np.sin(t * 4), R * .86, 0])
+    edge = lambda t: .15 * np.sin(t * 5 + 1) + .07 * np.sin(t * 13) + .04 * np.sin(t * 29 + 2)      # the fat ends in a crooked line
+    def cap(a, t):
+        """1 where the fat lies: over the top and a little down one side"""
+        return step(-.14, .14, np.cos(a - 1.9) - .60 + edge(t))
     rings = []
-    mid = lambda t: np.array([.003 * np.sin(t * 4), R * .86, 0])
     for t, s in zip(ts, sh):
         a = turn(K)
-        rings.append((mid(t) + [0, 0, (t - .5) * L], [1.10, 0, 0], [0, .86, 0], R * s * (1 + wob(a, (2, .02, t * 3), (3, .025, 1 + t * 2), (5, .012, t * 5)))))
+        r = R * s * (1 + wob(a, (2, .03, t * 3), (3, .03, 1 + t * 2), (5, .014, t * 5)))
+        r = r * (1 + .035 * cap(a, t))                                        # the fat stands proud of the flesh
+        flat = np.where(np.sin(a) < 0, np.minimum(1, .80 / np.maximum(-np.sin(a), .01)), 1)      # and it lies on a flat side
+        rings.append((mid(t) + [0, 0, (t - .5) * L], [1.10, 0, 0], [0, .86, 0], r * flat))
     b = Body(rings, K)
+    b.cut_ends()
     low = b.v[:, 1].min()
     b.v[:, 1] -= low
-    uv = b.uv()
     D = discs('food_meat-raw')
     big = sorted(D, key=lambda d: -d[2].mean())[:2]
     c = raw('food_meat-raw')
     inside = round_disc(c, big[0], 128, .955)
-    def raw_meat(q, rim):
+
+    def raw_meat(q, fat):
         """the scan is pale ham: its red parts become dark raw meat, its white ones fat"""
         l = lum(q)
-        flesh = mix(hexc('#5e0f12'), hexc('#b3322b'), step(.30, .62, l)[..., None])
-        fat = np.clip(step(.40, .66, q[..., 1]) + rim, 0, 1)
-        return mix(flesh, mix(hexc('#d9a98a'), hexc('#f0dcbc'), step(.5, .8, l)[..., None]), fat[..., None] * .92)
+        flesh = mix(hexc('#54100f'), hexc('#a63a2c'), step(.30, .62, l)[..., None])
+        fat = np.clip(step(.40, .66, q[..., 1]) + fat, 0, 1)
+        return mix(flesh, mix(hexc('#cf9c7c'), hexc('#ecd9b6'), step(.5, .8, l)[..., None]), fat[..., None] * .94)
     n = len(inside)
     Y, X = np.meshgrid(np.linspace(-1.06, 1.06, n), np.linspace(-1.06, 1.06, n), indexing='ij')
     s, a = np.hypot(X, Y), np.arctan2(Y, X)
-    inside = raw_meat(inside, step(0, .035, s - .915 + .035 * np.sin(a * 2 + 1) + .02 * np.sin(a * 5)))      # an uneven edge of fat
-    # skin: the fat edge and the flesh under it, from the outer band of both slices
-    skin = np.zeros((256, 512, 3))
-    a = np.linspace(0, 2 * np.pi, 512, endpoint=False)
-    for i in range(256):
-        t = i / 255
-        d, d2 = big
-        for dd, w, f in ((d, 1 - step(.35, .65, t), 0), (d2, step(.35, .65, t), .8)):
-            r = np.interp((a + f) % (2 * np.pi), np.arange(257) / 256 * 2 * np.pi, np.append(dd[2], dd[2][0])) * (.62 + .30 * abs(((t * 3) % 2) - 1))
-            skin[i] += pick(c, dd[0] + np.cos(a + f) * r, dd[1] + np.sin(a + f) * r) * w
-    skin = grade(raw_meat(skin, 0), .9, .92)
+    rim = .955 - .035 * np.sin(a * 2 + 1) - .02 * np.sin(a * 5) - .15 * step(.35, .8, np.cos(a - 1.9))          # thick on top, a thin line below
+    inside = raw_meat(inside, step(0, .04, s - rim))
+    # skin: a piece from the red heart of each slice, drawn out along the grain, and over it the fat
+    H, W = 256, 512
+    T, U = np.meshgrid((np.arange(H) + .5) / H, np.arange(W) / W, indexing='ij')
+    A = U * 2 * np.pi
+    tri = lambda x: abs((x % 2) - 1)
+    skin = 0
+    for d, (x, y), k in ((big[0], (-.42, .28), 0), (big[1], (.42, .18), 1)):
+        px = d[2].mean()
+        look = pick(c, d[0] + (x + .36 * (tri(U * 5 + .13 * np.sin(T * 7 + k)) - .5) * 2) * px, d[1] + (y + .30 * (tri(T * 1.7 + k * .6 + .08 * np.sin(A * 3)) - .5) * 2) * px)
+        w = .5 + .5 * np.sin(A * 2 + k * np.pi + 1.5 * np.sin(T * 5))
+        skin = skin + look * step(.3, .7, w)[..., None]
+    l = lum(skin)
+    lard = cap(A, T + .02 * np.sin(A * 17) + .03 * (l - .45) * 4)
+    flesh = raw_meat(skin, 0) * (.86 + .14 * step(.0, .5, 1 - lard))[..., None]
+    tallow = mix(hexc('#b87258'), hexc('#dcc094'), step(.36, .52, ndimage.gaussian_filter(l, (4, 2), mode='wrap'))[..., None]) * (.90 + .9 * (l - ndimage.gaussian_filter(l, 6, mode='wrap')))[..., None]
+    skin = mix(flesh, tallow, lard[..., None])
+    line = np.exp(-((lard - .45) / .25) ** 2)                                  # a pink shadow where the fat ends
+    skin = mix(skin, skin * hexc('#c06a58'), (line * .55)[..., None])
+    skin = grade(skin, .95, .92)
     e = [np.append((mid(t) - [0, low, 0])[:2], R * np.interp(t, ts[1:-1], sh[1:-1])) for t in np.linspace(0, 1, 16)]
     write('Meat', b, size(skin, S, S // 2), inside, (-L / 2, L / 2, e), ', wide = Vector2(1.10, 0.86)')
 

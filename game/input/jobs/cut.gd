@@ -11,6 +11,7 @@ const PULL := 0.42               # metres of knife for a movement as high as the
 const SIDE := 0.30
 const FAST := 0.85                # metres a second: faster than this the hand can't follow
 const DROP := 1.25                # and this fast it falls in a chop
+const NEAR := 0.05                # this close beside a food the knife still means the food
 const HOP := 0.055                # how high it goes between two chops
 
 var _food: Food                  # what I cut
@@ -32,6 +33,9 @@ var _last := 0.0
 var _speed := 0.0
 var _sure := false               # pulled down so far that this chop goes through, even if the hand is already on its way up
 var _wait := 0.0
+var _up := 0.0                   # how fast it rises and falls right now: a hand has to get going first
+var _down := 0.0
+var _late := 0.0
 var _made := 0                   # how many cuts there were when this one began
 var _lift := false               # after a cut: up it goes, all the way
 var _along := 0.0                # sideways movement that came while the blade was still in the food
@@ -53,12 +57,12 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if hit.is_empty():
 		return null
 	var food := hit.collider as Food
-	if food == null:                                        # just beside it counts too, so the end of a carrot is easy to reach
-		var near := 0.03
+	if food == null:                                        # just beside it counts too: nobody loses the knife over a near miss
+		var near := NEAR
 		for it in f.cook.kitchen.items:
-			if it is Food and it.holders.is_empty() and it.inside == null:
-				var g: float = Vector2(it.global_position.x - hit.position.x, it.global_position.z - hit.position.z).length() - it.wide()
-				if g < near and absf(it.global_position.y - hit.position.y) < 0.08:
+			if it is Food and it.holders.is_empty() and it.inside == null and it.global_position.distance_to(hit.position) - it.reach() < near:
+				var g: float = it.beside(hit.position)
+				if g < near:
 					near = g
 					food = it
 	if food == null or food.holders or food.inside or f.cook.kitchen.vessel_at(food.global_position, food):
@@ -98,9 +102,24 @@ func _place(food: Food, p: Vector3) -> void:
 	var inv := food.global_basis.inverse()
 	var span := food.lump.along(inv * n)
 	var zero := food.global_position.dot(n) - food.mid.dot(inv * n)
-	var s := clampf(p.dot(n), zero + span.x + 0.0025, zero + span.y - 0.0025)
+	var s := p.dot(n)
+	var least := 0.0025 if food.beside(p) < 0.004 else minf(0.008, (span.y - span.x) * 0.3)      # missed the end: a slice you can see, not a shaving
+	s = clampf(s, zero + span.x + least, zero + span.y - least)
 	var c := food.global_transform * (food.lump.middle - food.mid)
 	_at = n * s + _blade * c.dot(_blade)
+
+
+## places the cut and feels for the food there. Beside its thin end there is nothing to feel: then a little further in
+func _find_place(food: Food) -> void:
+	_place(food, _aim)
+	_feel(food)
+	var c := food.global_transform * (food.lump.middle - food.mid)
+	var n := _blade.cross(Vector3.UP)
+	for k in 6:
+		if _top > _floor + 0.003:
+			break
+		_at += n * signf((c - _at).dot(n)) * 0.005
+		_feel(food)
 
 
 ## the board under it, and how high the food stands under the edge
@@ -149,8 +168,7 @@ func hover(dt: float) -> Variant:
 	if _state == IN and _cuts().bite() and _flat(_aim - _at).length() < 0.05:      # it stays in what it has begun
 		return _pose()
 	_state = ABOVE
-	_place(food, _aim)
-	_feel(food)
+	_find_place(food)
 	_stroke = 0.0
 	_high = _top + 0.020
 	_want = _high
@@ -175,9 +193,10 @@ func begin(on: Item, at: Vector3) -> void:
 	_aim = at
 	if _state != IN:
 		_choose(on as Food)
-		_place(on as Food, _aim)
-		_feel(on as Food)
+		_find_place(on as Food)
 		_state = ABOVE
+		_sure = false
+		_along = 0.0
 		_want = _top + 0.004
 	else:
 		_want = _high
@@ -223,8 +242,10 @@ func _step(dt: float, side: float, down := 0.0) -> void:
 			if _want < food_top and _top > _floor + 0.002:
 				_sure = true                                       # a chop: from here on the knife finishes what the hand began
 			if _sure:
-				_high = maxf(_top - 0.001, _high - DROP * minf(dt, 0.03))
+				_down = minf(_down + 0.024 / maxf(dt, 0.002), DROP)
+				_high = maxf(_top - 0.001, _high - _down * minf(dt, 0.03))
 			else:
+				_down = 0.0
 				var by := _along * (1.0 - exp(-28.0 * dt))
 				_along -= by
 				_at += _blade.cross(Vector3.UP) * by
@@ -257,10 +278,13 @@ func _step(dt: float, side: float, down := 0.0) -> void:
 				_high = _floor + 0.0004
 				_want = maxf(_want, _high - 0.004)
 				_state = DOWN
+				_up = 0.0
+				_down = 0.0
 				_knock()
 		DOWN:
 			_wait += dt
 			if _still_falling():
+				_up = 0.0
 				_high = _floor + 0.0004
 				return
 			_along += side * SIDE
@@ -269,19 +293,34 @@ func _step(dt: float, side: float, down := 0.0) -> void:
 			_lift = _lift or _want > lerpf(_floor, _bite_top, 0.6) or bool(_food.traits.saw)
 			if _lift:
 				_want = maxf(_want, _bite_top + 0.012)
-			_high = lerpf(_high, _want if _lift else _floor + 0.0004, 1.0 - exp(-24.0 * dt))
+			_rise(_want if _lift else _floor + 0.0004, 24.0, dt)
 			if _high > lerpf(_floor, _bite_top, 0.75) + 0.003:
 				_state = ABOVE
 				_sure = false
 
 
+## is the knife over the place of the cut?
+func _here() -> bool:
+	return _flat(_edge() - _at - _blade * _stroke).length() < 0.008
+
+
+## the middle of the real edge
+func _edge() -> Vector3:
+	var e: Array = _cuts().edge_of(f.hand().held)
+	return f.hand().held.global_transform * (e[0] as Vector3).lerp(e[1], 0.62)
+
+
+## up from the board: quick, but it has to get going first, or the hand would swing through the table
+func _rise(to: float, hurry: float, dt: float) -> void:
+	_up = minf(_up + 0.012 / maxf(dt, 0.002), 1.6)
+	_high += clampf((to - _high) * (1.0 - exp(-hurry * dt)), -_up * dt, _up * dt)
+
+
 ## the hand is a little behind where it should be: the blade has to be down on the board before it may come up
 func _still_falling() -> bool:
-	if _wait > 0.25:
+	if _wait > 0.4:
 		return false
-	var e: Array = _cuts().edge_of(f.hand().held)
-	var p := f.hand().held.global_transform * (e[0] as Vector3).lerp(e[1], 0.62)
-	return _cuts().bite() != null or (_cuts().made == _made and p.y > _floor + 0.006)
+	return _cuts().bite() != null or (_cuts().made == _made and _edge().y > _floor + 0.006)
 
 
 ## The blade in the food. You push, the food pushes back, and each food does that in its own way
@@ -324,6 +363,7 @@ func end(moved: float, seconds: float) -> void:
 	var bite: Object = _cuts().bite()
 	if (moved < 0.035 and (seconds < 0.28 or _state == ABOVE)) or (_state == IN and bite and bite.deep > 0.5):
 		_auto = 0.0
+		_late = 0.0
 	elif _state != IN:
 		_state = ABOVE
 
@@ -332,6 +372,10 @@ func _chop(dt: float) -> Transform3D:
 	_auto += dt
 	if not is_instance_valid(_food):
 		_auto = -1.0
+		return _pose()
+	if _state == ABOVE and _auto < 1.0 and _late < 0.35 and not _here():      # clicked while the knife was still on its way to the place
+		_late += dt
+		_auto = 0.0
 		return _pose()
 	var bite: Object = _cuts().bite()
 	var food: Food = bite.food if bite else _food
@@ -354,7 +398,7 @@ func _chop(dt: float) -> Transform3D:
 	else:
 		_state = DOWN if _high < _bite_top else ABOVE
 		_want = _bite_top + 0.02
-		_high = lerpf(_high, _want, 1.0 - exp(-16.0 * dt))
+		_rise(_want, 18.0, dt)
 		if _auto > 1.0 + 0.16:
 			_auto = -1.0
 			_state = ABOVE
