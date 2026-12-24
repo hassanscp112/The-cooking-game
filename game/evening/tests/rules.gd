@@ -1,0 +1,196 @@
+extends Node
+## The two questions, the wishes and the names, without a kitchen:   godot --headless res://evening/tests/rules.tscn
+
+var good := 0
+var bad := 0
+
+
+func check(what: String, ok: bool, more: Variant = "") -> void:
+	good += int(ok)
+	bad += int(not ok)
+	print("%s %s  %s" % ["fine  " if ok else "WRONG ", what, more])
+
+
+func soup(more := {}) -> Dictionary:
+	var d := {what = "soup", how = "pot", grams = 420.0, heat = 65.0, cool = false, thick = 0.2, cloud = 0.5, colour = Color(0.88, 0.50, 0.12), raw = 0.0, right = 1.0, over = 0.0, burnt = 0.0,
+		taste = {salt = 0.8, savoury = 1.0}, muddy = 0.1, kinds = {broth = 0.6, carrot = 0.2, onion = 0.1, meat = 0.1}, biggest = 2.0, bad = ""}
+	d.merge(more, true)
+	return d
+
+
+func _ready() -> void:
+	_two_questions()
+	_whys()
+	_tastes()
+	_every_wish()
+	_together()
+	_names()
+	_words()
+	print("%d checks fine, %d wrong" % [good, bad])
+	get_tree().quit(1 if bad else 0)
+
+
+func _two_questions() -> void:
+	var red := {want = {colour = ["red"]}}
+	var orange := {want = {colour = ["orange"]}}
+	var both := Judge.judge(soup(), orange)
+	check("both: full price, and it bounces", both.coins == 5 and both.eats == "bounce" and both.face == "delighted", both)
+	var one := Judge.judge(soup(), red)
+	check("not what they asked for, but good: half", one.coins == 3 and one.eats == "all" and one.why == "colour" and not one.asked and one.good, one)
+	var other := Judge.judge(soup({heat = 25.0}), orange)
+	check("what they asked for, but cold: half", other.coins == 3 and other.eats == "all" and other.why == "cold" and other.asked, other)
+	var none := Judge.judge(soup({heat = 25.0}), red)
+	check("neither: nothing, and half of it stays", none.coins == 0 and none.eats == "half" and none.why == "cold", none)
+	for b: String in ["raw", "burnt", "salt"]:
+		var v := Judge.judge(soup({bad = b}), orange)
+		check("can't be eaten, %s: nothing" % b, v.coins == 0 and v.eats == "spits" and v.line != "", v)
+	for what: String in Worth.PRICE:
+		var d := soup({what = what})
+		check("%s pays its price, and half of it rounded up" % what, Judge.judge(d, {}).coins == Worth.PRICE[what] and Judge.judge(d, red).coins == ceili(Worth.PRICE[what] * 0.5))
+	check("nothing in the bowl", Judge.judge({}, orange).coins == 0)
+	check("a dish nobody has described is fine", Judge.judge({what = "soup"}, {want = {heat = [42, 200]}}).coins == 5, Judge.judge({what = "soup"}, {}))
+	check("very hot still pays", Judge.judge(soup({heat = 95.0}), orange).face == "hot" and Judge.judge(soup({heat = 95.0}), orange).coins == 5)
+	check("the same dish always gets the same answer", Judge.judge(soup(), orange) == Judge.judge(soup(), orange))
+
+
+func _whys() -> void:
+	var t := func(more: Dictionary) -> String: return Judge.fault(soup(more))
+	check("delicious", t.call({}) == "", t.call({}))
+	check("hard", t.call({raw = 0.5}) == "hard")
+	check("burnt at the edges", t.call({burnt = 0.2}) == "black")
+	check("mush", t.call({over = 0.8}) == "mush")
+	check("no salt", t.call({taste = {salt = 0.2}}) == "bland")
+	check("salt is right from 0.4 to 1.6", t.call({taste = {salt = 0.5}}) == "" and t.call({taste = {salt = 1.5}}) == "")
+	check("too much salt", t.call({taste = {salt = 1.9}}) == "salty")
+	check("fighting tastes", t.call({muddy = 0.7}) == "muddy")
+	check("one taste shouts", t.call({taste = {salt = 0.8, sour = 3.0}}) == "loud", Judge.judge(soup({taste = {salt = 0.8, sour = 3.0}}), {}).line)
+	check("a spoonful", t.call({grams = 20.0}) == "little")
+	check("only water", t.call({kinds = {water = 1.0}}) == "water")
+	check("hummus is cold and right", t.call({what = "cold", cool = true, heat = 15.0}) == "")
+	check("and warm it is not", t.call({what = "cold", cool = true, heat = 70.0}) == "warm")
+	check("tea needs no salt, and may be very sweet", t.call({what = "tea", grams = 90.0, taste = {salt = 0.0, sweet = 3.0, bitter = 1.0}, kinds = {tea = 1.0}}) == "")
+	check("cold bread is bread", t.call({what = "bread", heat = 15.0, grams = 40.0, taste = {salt = 0.1}, kinds = {bread = 1.0}}) == "")
+
+
+func _tastes() -> void:
+	var red := {want = {colour = ["red"]}}
+	var full := soup({grams = 620.0, biggest = 4.0})
+	check("the wanderer loves a full bowl with big pieces, whatever it asked for", Judge.judge(full, red, "wanderer").coins == 5, Judge.judge(full, red, "wanderer").line)
+	check("nobody else does", Judge.judge(full, red, "lantern").coins == 3)
+	check("a small bowl makes the wanderer sad", Judge.judge(soup({grams = 200.0}), {}, "wanderer").why == "minds", Judge.judge(soup({grams = 200.0}), {}, "wanderer").line)
+	check("the lantern loves clear soup", Judge.judge(soup({cloud = 0.1}), red, "lantern").coins == 5)
+	check("the sleeper loves it soft, mild and creamy", Judge.judge(soup({thick = 0.6, biggest = 1.0, colour = Color(0.8, 0.6, 0.3)}), red, "sleeper").coins == 5)
+	check("and minds it spicy", Judge.judge(soup({taste = {salt = 0.8, spicy = 1.4}}), {}, "sleeper").why == "minds")
+	check("the nest loves bread", Judge.judge(soup({what = "bread", kinds = {bread = 1.0}}), red, "nest").coins == 5)
+	check("never an egg for the nest", Judge.judge(soup({kinds = {broth = 0.7, egg = 0.3}}), {}, "nest").line == "Was that... an egg?")
+	var key := Meal.key(soup())
+	var same := {want = {same = true}}
+	check("the door wants the same again", Judge.judge(soup(), same, "door", key).coins == 5 and Judge.judge(soup({kinds = {broth = 0.8, mushroom = 0.2}}), same, "door", key).coins == 3)
+	check("more salt is the same dish", Judge.judge(soup({taste = {salt = 1.1}}), same, "door", key).coins == 5)
+
+
+## every slip can be done, and is not done by just anything
+func _every_wish() -> void:
+	var easy := []
+	for id: String in Wishes.ALL:
+		var w: Dictionary = Wishes.ALL[id]
+		var d := _fitting(w.want)
+		var m := Judge.misses(d, w.want, Meal.key(d))
+		check("\"%s\"" % w.say, m == "", m)
+		if w.want and Judge.misses(soup({kinds = {broth = 0.8, potatoe = 0.2}, colour = Color(0.6, 0.4, 0.2)}), w.want, "") == "":
+			easy.append(id)
+		check("   its slip is short enough", w.say.length() <= 76, w.say.length())
+	print("       a plain soup already does: ", easy)
+	check("about sixty of them", Wishes.ALL.size() >= 58, Wishes.ALL.size())
+
+
+func _fitting(want: Dictionary) -> Dictionary:
+	var d := soup()
+	for k: String in want:
+		var v: Variant = want[k]
+		match k:
+			"any": d.merge(_fitting(v[0]), true)
+			"what": d.what = v[0]
+			"has": for g: String in v: d.kinds[Judge.GROUPS.get(g, [g])[0]] = 0.2
+			"none": d.kinds = {broth = 0.8, carrot = 0.2}
+			"most": d.kinds = {broth = 0.8, carrot = 0.2}
+			"least": d.kinds = {broth = 0.4, carrot = 0.1, onion = 0.1, meat = 0.1, mushroom = 0.1, bread = 0.1}
+			"colour": d.colour = {orange = Color(0.9, 0.5, 0.1), red = Color(0.7, 0.1, 0.15), white = Color(0.95, 0.9, 0.8), dark = Color(0.2, 0.1, 0.05), green = Color(0.3, 0.5, 0.15)}[v[0]]
+			"soft", "same": pass
+			"cool": d.cool = true
+			_: 
+				var mid: float = (v[0] + minf(v[1], v[0] + 1.0)) * 0.5 if v[1] < 100 else v[0] + 5.0
+				if d.has(k):
+					d[k] = mid
+				else:
+					d.taste[k] = mid
+	return d
+
+
+func _together() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 7
+	var can := {makes = ["soup"], foods = ["carrot", "onion", "mushroom", "meat", "beet", "cream", "bread", "salt"], day = 12, recent = [], book = [["x", "Red Sunset"]]}
+	var seen := {}
+	var many := 0
+	for i in 600:
+		for who: String in ["wanderer", "lantern", "sleeper", "door", "nest"]:
+			var w := Wishes.pick(who, can, r)
+			seen[w.say] = true
+			many += int("+" in w.id)
+			if "+" in w.id and Judge.misses(_fitting(w.want), w.want) != "":
+				check("this one can't be done", false, w)
+			if w.say.length() > 76 or "%" in w.say or w.say == "":
+				check("this one is no slip", false, w)
+			if who == "nest" and "egg" in w.say.to_lower():
+				check("the nest never asks for eggs", false, w)
+	check("many different slips from the same few foods", seen.size() > 120, seen.size())
+	check("some with two or three wishes", many > 300, many)
+	print("       for example: ", seen.keys().filter(func(s: String) -> bool: return ", and " in s).slice(0, 8))
+	can.day = 1
+	for i in 200:
+		var w := Wishes.pick("lantern", can, r)
+		if "+" in w.id or w.id in ["tea", "lentil", "fish", "eggs", "road"]:
+			check("too early for this", false, w)
+	check("the first visit of the door", Wishes.pick("door", can, r).id == "first")
+	can.last = "soup:pot:carrot"
+	check("and the next", Wishes.pick("door", can, r).id == "again")
+	can.recent = ["warm"]
+	var again := 0
+	for i in 300:
+		again += int(Wishes.pick("lantern", can, r).id == "warm")
+	check("not the same slip again and again", again < 5, again)
+
+
+func _names() -> void:
+	var a := soup()
+	check("salt doesn't make a new dish", Meal.key(a) == Meal.key(soup({taste = {salt = 1.4}, heat = 40.0})), Meal.key(a))
+	check("another food does", Meal.key(a) != Meal.key(soup({kinds = {broth = 0.6, carrot = 0.2, onion = 0.2}})))
+	check("and another way to cook it", Meal.key(a) != Meal.key(soup({what = "kebab", how = "coals"})))
+	check("a loaf is bread", Meal.foods(soup({kinds = {loaf_1 = 0.2, loaf_2 = 0.2}})) == PackedStringArray(["bread"]))
+	var names := []
+	for i in 40:
+		names.append(Meal.name_for(soup({kinds = {"broth": 0.5, "carrot": 0.1, "food_%d" % i: 0.3}}), names))
+	var different := {}
+	for n: String in names:
+		different[n] = true
+	check("every page gets its own name", different.size() == names.size(), names.slice(0, 12))
+
+
+## the rules for what is in the game count for every word
+func _words() -> void:
+	var no := RegEx.create_from_string("(?i)\\b(pork|bacon|ham|wine|beer|ale|mead|rum|magic|witch|spell|curse|devil|demon|hell|god|church|cross|crusad\\w*|pray\\w*|bet|gambl\\w*|dice|luck\\w*|loan|interest|debt|holy|angel|soul|ghost)\\b")
+	var all := []
+	for w: Dictionary in Wishes.ALL.values() + Wishes.BITS.values():
+		all.append(w.say)
+		all.append(w.get("no", ""))
+	for table: Dictionary in [Judge.NO, Judge.BAD, Meal.FIRST, Meal.SECOND]:
+		for list: Array in table.values():
+			all.append_array(list)
+	all.append_array(Judge.YES + Judge.LOVED + Judge.HOT)
+	for k: String in Judge.TASTES:
+		all.append(Judge.TASTES[k].get("say", ""))
+	var wrong := all.filter(func(s: String) -> bool: return no.search(s) != null)
+	check("no word that doesn't belong here, in %d lines" % all.size(), wrong.is_empty(), wrong)
+	var long := all.filter(func(s: String) -> bool: return s.length() > 76)
+	check("and none too long for a slip", long.is_empty(), long)
