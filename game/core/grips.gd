@@ -56,7 +56,7 @@ static func under(card: Dictionary, side: float, near: Vector3, arm: Vector3) ->
 	if not g.has("bar"):
 		var r: float = g.get("r", 0.04)
 		var y := (Vector3.DOWN + Vector3.UP.cross(flat) * side * 0.40).normalized()
-		var spot := Vector3(-0.012 * side, -0.026, -0.066).lerp(Vector3(-0.004 * side, -0.0175 - r, -0.030), smoothstep(0.016, 0.040, r))
+		var spot := Vector3(-0.010 * side, -0.026, -0.050).lerp(Vector3(-0.004 * side, -0.0175 - r, -0.030), smoothstep(0.016, 0.040, r))
 		return _at(Basis(y.cross(flat), y, flat), g.get("ball", Vector3.ZERO), spot)
 	var u := (g.to - g.bar as Vector3).normalized()
 	var z := flat
@@ -123,7 +123,7 @@ static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Tran
 		var y := (Vector3.UP + flat * 0.45).normalized()
 		var z := (flat - y * flat.dot(y)).normalized()
 		var big := smoothstep(0.018, 0.040, r)
-		var spot := Vector3(-0.030 * s, -0.040, -0.082).lerp(Vector3(-0.008 * s, -0.0175 - r, -0.034), big)
+		var spot := Vector3(-0.017 * s, -0.018 - r, -0.054).lerp(Vector3(-0.008 * s, -0.0175 - r, -0.034), big)
 		return _at(Basis(y.cross(z), y, z), g.ball, spot)
 	# an edge: fingers on top, thumb underneath
 	var h: Vector2 = g.edge
@@ -142,7 +142,7 @@ static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Tran
 		p.z = h.y * n.z
 		p.x = clampf(p.x, -h.x + 0.04, h.x - 0.04)
 	var z := (n + flat * 0.5).normalized()
-	return _at(Basis(Vector3.UP.cross(z), Vector3.UP, z), p - n * 0.035, Vector3(0, -0.0185, -0.062))
+	return _at(Basis(Vector3.UP.cross(z), Vector3.UP, z), p - n * 0.035, Vector3(0, -0.0185, -0.048))
 
 
 static func _at(b: Basis, c: Vector3, palm_spot: Vector3) -> Transform3D:

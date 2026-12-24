@@ -133,7 +133,7 @@ def unwrap(v, t, pad=3, res=512):
 
 def bake(size, uv, idx, attrs, paint):
     """fills every texel with paint(attributes at that point); attrs: {name: per-vertex array}"""
-    W = H = size
+    W, H = size if isinstance(size, tuple) else (size, size)
     owner = np.full((H, W), -1, int)
     bar = np.zeros((H, W, 3))
     P = uv * [W, H]

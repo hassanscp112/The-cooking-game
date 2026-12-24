@@ -24,6 +24,7 @@ var _walked := 0.0
 var _was_at := Vector2.ZERO
 var camera: Camera3D
 var body: Node3D
+var coat: Node3D
 var kitchen: Kitchen
 var news := {}                   # latest message from this friend
 var news_age := 0.0
@@ -71,6 +72,10 @@ func _dress_up() -> void:
 	p.set_shader_parameter("band", COLORS[seat % 4])
 	m.material_override = p
 	body.add_child(m)
+	if Paint.has("res://assets/hands/cook.glb", "Body"):          # the coat: it turns with you, but doesn't nod
+		coat = Paint.part("res://assets/hands/cook.glb", "Body")
+		coat.material_override = p
+		add_child(coat)
 	var e := Paint.part("res://assets/hands/cook.glb", "Eyes")
 	e.material_override = Paint.mat("res://assets/hands/cook.png", 1.4)
 	e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -90,8 +95,9 @@ func gaze() -> Basis:
 	return Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 
 
+## your own arms come in from further out, or they would cover the table; friends have the shoulders of their figure
 func shoulder(side: float) -> Vector3:
-	return head + facing() * Vector3(side * 0.24, -0.33, 0.05)
+	return head + facing() * (Vector3(side * 0.24, -0.33, 0.05) if local else Vector3(side * 0.17, -0.31, 0.02))
 
 
 ## the direction that faces the table from here
@@ -133,6 +139,8 @@ func _place_view() -> void:
 		camera.global_transform = Transform3D(gaze(), head)
 	if body:
 		body.global_transform = Transform3D(facing() * Basis(Vector3.RIGHT, pitch * 0.55), head)
+	if coat:
+		coat.global_transform = Transform3D(facing(), head)
 
 
 ## called once a frame by the kitchen, in the right order: body, view, hands

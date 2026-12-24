@@ -1,6 +1,6 @@
 # The game (Godot 4.8)
 
-First step of the plan: the hands test. One table in the forest, two to four cooks, and everything on it can be taken, carried, poured, stirred, kneaded and handed over. The look is not finished, and there are no sounds yet.
+First step of the plan: the hands test. One table in the forest, two to four cooks, and everything on it can be taken, carried, poured, stirred, kneaded and handed over. The look is not finished.
 
 ## Play
 | | Mouse | Finger |
@@ -20,6 +20,7 @@ Together: one player presses Start cooking. The others, on the same Wi-Fi, pick 
 
 ## How it is built
 - `core/` the kitchen. A hand is only a place in space (`Hand.aim`) and how hard it closes (`Hand.squeeze`). Mouse, finger, network and later a VR controller all set just those two.
+- The hands are felt mittens (`../tools/art/make_hands.py`), like those of the travelers. Inside they have the bones of four fingers and a thumb, so they still close around whatever they hold (`core/fingers.gd`). The realistic hands are kept in `../archive/hands-with-skin/`.
 - `input/` turns a look or a tap into what the hand does. `flat_hands.gd` decides what a click means here, finds a free place to put things and moves the hand there. `mouse.gd` and `touch.gd` only feed it.
 - `input/jobs/` one file per hand motion that is more than pour, stir or knead (see `input/hand_job.gd`). Bigger pieces of the kitchen (soup, cuts) are nodes of their own, see `PARTS` in `core/kitchen.gd`.
 - `core/item.gd` a held thing is exactly where the hand is and pushes nothing. What lies in a held vessel travels along as its cargo and slides out over the lip when it is tipped far enough.
