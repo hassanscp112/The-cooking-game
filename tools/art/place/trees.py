@@ -66,11 +66,13 @@ def tree(seed, fine=2, wide=.52, high=11.5, roots=6, limbs=5, lean=.5, first=3.3
         tube(s, p, r, ((4, 6, 8), (3, 4, 5))[min(depth, 1)][fine], TILE,
              lambda w, t, a: np.stack([dark * (.62 + .38 * (np.sin(a) > -.3)), .5 * step(.6, .1, t) * (g.random() < .7), 0 * t, 1 + 0 * t], 1), .08, k, close=True)
         if depth == 0 and fine:
+            last = 0
             for m in range(3 if fine == 2 else 2):
                 i = 1 + int((n - 2) * (m + g.random()) / 3)
-                i = min(i, n - 2)
+                i = last = min(max(i, last + 1), n - 2)                 # never two side branches from one spot: with the limb they would make a cross
                 v = unit(p[i + 1] - p[i])
-                w = unit(np.cross(v, [0, 1, 0])) * (1 if m % 2 else -1)
+                side = unit(np.cross(v, [0, 1, 0]))
+                w = side * np.cos((.35, 2.5, 1.3)[m]) + np.cross(side, v) * np.sin((.35, 2.5, 1.3)[m])      # up and outward like a V, never straight across
                 limb(p[i], unit(v * .7 + w * .8 + [0, .25 * g.normal(), 0]), length * (.34 + .2 * g.random()), r[i] * .55, 1, k * 7 + m)
         twigs.append((p[-1], unit(p[-1] - p[-2]), 1.1 - .25 * depth))
         if depth == 0:

@@ -12,7 +12,7 @@ const PORT := 47800
 const SHOUT := 47790
 const TRIES := 4
 const MOST := 4
-const VERSION := "hands-1"
+const VERSION := "hands-2"
 
 var kitchen: Kitchen
 var hosting := false

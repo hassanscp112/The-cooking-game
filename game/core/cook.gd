@@ -20,6 +20,9 @@ var lean_near := 0.5             # and how near to it your head goes
 var head := Vector3.ZERO
 var _bend := Vector3.ZERO
 var _bend_v := Vector3.ZERO
+var stride := Stride.new()       # your own way of getting around
+var air := 0.0                   # how high the feet are off the ground
+var runner: Node                 # a friend's whole body, if there is one: travelers/runner.gd
 var _walked := 0.0
 var _was_at := Vector2.ZERO
 var camera: Camera3D
@@ -43,6 +46,7 @@ func setup(k: Kitchen, who: int, at_seat: int, is_local: bool) -> void:
 	var s: Array = [[Vector2(0.0, -1.10), PI], [Vector2(0.0, 1.10), 0.0], [Vector2(0.95, -1.10), PI], [Vector2(-0.95, 1.10), 0.0]][seat % 4]
 	place = s[0]
 	yaw = s[1]
+	stride.feet = Clearing.high(place)
 	_settle(0.0)
 	for n in 2:
 		var h := Hand.new()
@@ -64,7 +68,13 @@ func setup(k: Kitchen, who: int, at_seat: int, is_local: bool) -> void:
 	_place_view()
 
 
+const RUNNER := "res://travelers/runner.gd"
+
+
 func _dress_up() -> void:
+	if ResourceLoader.exists(RUNNER):
+		runner = load(RUNNER).wear(self, seat)
+		return
 	body = Node3D.new()
 	add_child(body)
 	var m := Paint.part("res://assets/hands/cook.glb", "Hood")
@@ -97,6 +107,8 @@ func gaze() -> Basis:
 
 ## your own arms come in from further out, or they would cover the table; friends have the shoulders of their figure
 func shoulder(side: float) -> Vector3:
+	if runner:
+		return runner.shoulder(side)
 	return head + facing() * (Vector3(side * 0.24, -0.33, 0.05) if local else Vector3(side * 0.17, -0.31, 0.02))
 
 
@@ -121,7 +133,7 @@ func rest_place(n: int, ready := 0.0) -> Transform3D:
 
 
 func _settle(dt: float) -> void:
-	var stand := Vector3(place.x, TALL + Clearing.high(place), place.y)
+	var stand := Vector3(place.x, TALL + stride.feet, place.y)
 	var want := Vector3.ZERO
 	if lean_to != Vector3.INF:
 		var d := Vector3(lean_to.x - stand.x, 0, lean_to.z - stand.z)
@@ -132,6 +144,15 @@ func _settle(dt: float) -> void:
 		_bend[i] = e.x
 		_bend_v[i] = e.y
 	head = stand + _bend
+	air = maxf(0.0, stride.feet - kitchen.floor_at(place, stride.feet)) if not stride.standing else 0.0
+
+
+## somebody pushed: metres a second
+func shoved(push: Vector2) -> void:
+	if local:
+		stride.shoved(push)
+	elif runner:
+		runner.shoved(Vector3(push.x, 0, push.y))
 
 
 func _place_view() -> void:
@@ -149,6 +170,8 @@ func frame(dt: float) -> void:
 		_settle(dt)
 	else:
 		_follow_news(dt)
+		if runner:
+			runner.follow(dt)
 	for h in hands:
 		h.shifting(dt)
 	_place_view()
@@ -157,9 +180,11 @@ func frame(dt: float) -> void:
 func after(dt: float) -> void:
 	for h in hands:
 		h.show_frame(dt, local)
-	_walked += place.distance_to(_was_at)
+	var went := place.distance_to(_was_at)
 	_was_at = place
-	if _walked > 0.62:                                        # you hear your own steps, and your friends'
+	if air < 0.02:
+		_walked += went
+	if _walked > 0.62 + minf(went / maxf(dt, 0.001), 8.0) * 0.10:      # you hear your own steps, and your friends'. Fast ones are longer
 		_walked = 0.0
 		Sfx.play("step", Vector3(place.x, 0.05, place.y), 0.8 if local else 1.0)
 
@@ -168,15 +193,16 @@ func _follow_news(dt: float) -> void:
 	if news.is_empty():
 		return
 	news_age += dt
-	var t := 1.0 - exp(-14.0 * dt)
+	var t := 1.0 - exp(-20.0 * dt)                            # as quickly as the things in the hands, or the arms would hang behind
 	head = head.lerp(news.head, t)
+	air = lerpf(air, news.air, t)
 	place = Vector2(head.x, head.z)
 	yaw = lerp_angle(yaw, news.yaw, t)
 	pitch = lerpf(pitch, news.pitch, t)
 	for n in 2:
 		var h := hands[n]
 		var a: Transform3D = news.aim[n]
-		h.aim = h.aim.interpolate_with(a, 1.0 - exp(-24.0 * dt))
+		h.aim = h.aim.interpolate_with(a, t)
 		h.squeeze = news.squeeze[n]
 		h.push = news.push[n]
 		if h.held == null:

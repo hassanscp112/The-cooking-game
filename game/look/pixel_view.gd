@@ -26,8 +26,6 @@ func _init() -> void:
 	add_child(view)
 	material = ShaderMaterial.new()
 	material.shader = preload("res://look/tone.gdshader")
-	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
-		material.set_shader_parameter("exposure", 1.24)       # the other way of drawing adds up light darker
 	var q := QuadMesh.new()
 	q.size = Vector2(2, 2)
 	q.flip_faces = true

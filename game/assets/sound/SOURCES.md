@@ -46,6 +46,23 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | leather_0.ogg | from 4.57 s, 0.42 s long | 536187 | Leather Creak / Stretching | IENBA | https://freesound.org/people/IENBA/sounds/536187/ | CC0 1.0 |
 | leather_1.ogg | from 6.13 s, 0.30 s long | 536187 | Leather Creak / Stretching | IENBA | https://freesound.org/people/IENBA/sounds/536187/ | CC0 1.0 |
 | leather_2.ogg | from 3.44 s, 0.32 s long | 536187 | Leather Creak / Stretching | IENBA | https://freesound.org/people/IENBA/sounds/536187/ | CC0 1.0 |
+| knife_crack_0.ogg | from 2.52 s, 0.16 s long | 574752 | Bone Breaks (celery snaps) | ericnorcross81 | https://freesound.org/people/ericnorcross81/sounds/574752/ | CC0 1.0 |
+| knife_crack_1.ogg | from 0.61 s, 0.16 s long | 574752 | Bone Breaks (celery snaps) | ericnorcross81 | https://freesound.org/people/ericnorcross81/sounds/574752/ | CC0 1.0 |
+| knife_crack_2.ogg | from 5.52 s, 0.16 s long | 574752 | Bone Breaks (celery snaps) | ericnorcross81 | https://freesound.org/people/ericnorcross81/sounds/574752/ | CC0 1.0 |
+| knife_crack_3.ogg | from 4.65 s, 0.14 s long | 574752 | Bone Breaks (celery snaps) | ericnorcross81 | https://freesound.org/people/ericnorcross81/sounds/574752/ | CC0 1.0 |
+| knife_crisp_0.ogg | from 7.18 s, 0.28 s long | 125521 | chopping-lettuce.wav | krissyeliot | https://freesound.org/people/krissyeliot/sounds/125521/ | CC0 1.0 |
+| knife_crisp_1.ogg | from 1.98 s, 0.28 s long | 125521 | chopping-lettuce.wav | krissyeliot | https://freesound.org/people/krissyeliot/sounds/125521/ | CC0 1.0 |
+| knife_crisp_2.ogg | from 5.78 s, 0.28 s long | 125521 | chopping-lettuce.wav | krissyeliot | https://freesound.org/people/krissyeliot/sounds/125521/ | CC0 1.0 |
+| knife_crisp_3.ogg | from 16.87 s, 0.27 s long | 125521 | chopping-lettuce.wav | krissyeliot | https://freesound.org/people/krissyeliot/sounds/125521/ | CC0 1.0 |
+| knife_saw_0.ogg | from 12.30 s, 0.30 s long | 593682 | CUTTING MEAT WITH DULL KNIFE | levypeck | https://freesound.org/people/levypeck/sounds/593682/ | CC0 1.0 |
+| knife_saw_1.ogg | from 2.54 s, 0.30 s long | 593682 | CUTTING MEAT WITH DULL KNIFE | levypeck | https://freesound.org/people/levypeck/sounds/593682/ | CC0 1.0 |
+| knife_saw_2.ogg | from 13.96 s, 0.30 s long | 593682 | CUTTING MEAT WITH DULL KNIFE | levypeck | https://freesound.org/people/levypeck/sounds/593682/ | CC0 1.0 |
+| knife_saw_3.ogg | from 10.10 s, 0.30 s long | 593682 | CUTTING MEAT WITH DULL KNIFE | levypeck | https://freesound.org/people/levypeck/sounds/593682/ | CC0 1.0 |
+| knife_saw_4.ogg | from 0.80 s, 0.30 s long | 593682 | CUTTING MEAT WITH DULL KNIFE | levypeck | https://freesound.org/people/levypeck/sounds/593682/ | CC0 1.0 |
+| knife_soft_0.ogg | from 7.85 s, 0.32 s long | 163275 | Cutting Zucchini | qubodup | https://freesound.org/people/qubodup/sounds/163275/ | CC0 1.0 |
+| knife_soft_1.ogg | from 6.46 s, 0.32 s long | 163275 | Cutting Zucchini | qubodup | https://freesound.org/people/qubodup/sounds/163275/ | CC0 1.0 |
+| knife_soft_2.ogg | from 8.92 s, 0.32 s long | 163275 | Cutting Zucchini | qubodup | https://freesound.org/people/qubodup/sounds/163275/ | CC0 1.0 |
+| knife_soft_3.ogg | from 12.97 s, 0.32 s long | 163275 | Cutting Zucchini | qubodup | https://freesound.org/people/qubodup/sounds/163275/ | CC0 1.0 |
 | lid_0.ogg | from 5.93 s, 0.44 s long | 210100 | Pot Lid | bowlingballout | https://freesound.org/people/bowlingballout/sounds/210100/ | CC0 1.0 |
 | lid_1.ogg | from 10.16 s, 0.45 s long | 210100 | Pot Lid | bowlingballout | https://freesound.org/people/bowlingballout/sounds/210100/ | CC0 1.0 |
 | nut_0.ogg | from 3.33 s, 0.12 s long | 628997 | Marbles_Hitting each other.wav | KaleidacousticsAudio | https://freesound.org/people/KaleidacousticsAudio/sounds/628997/ | CC0 1.0 |

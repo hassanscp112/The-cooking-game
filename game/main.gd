@@ -27,7 +27,7 @@ func _ready() -> void:
 	world.add_child(kitchen)
 	Net.kitchen = kitchen
 	Sfx.move_in(world)
-	title_cam.fov = 52
+	title_cam.fov = 62
 	title_cam.far = 70
 	title_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	world.add_child(title_cam)
@@ -41,7 +41,6 @@ func _ready() -> void:
 	hud.go.connect(go)
 	hud.leave.connect(leave)
 	hud.check.connect(speed_check)
-	hud.redraw_mode.connect(_other_mode)
 	hud.other_picture.connect(func() -> void:
 		view.choose((view.look + 1) % PixelView.LOOKS.size())
 		hud.picture_text(view.title()))
@@ -52,7 +51,6 @@ func _ready() -> void:
 	Net.lost.connect(_lost)
 	Net.found_changed.connect(func() -> void: hud.kitchens(Net.found))
 	kitchen.cooks_changed.connect(_company)
-	hud.mode_text("Drawing: %s" % _mode_name())
 	hud.picture_text(view.title())
 	to_front()
 	pace.kitchen = kitchen
@@ -222,8 +220,8 @@ func _notification(what: int) -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	if not cooking:
-		var a := sin(_t * 0.10)                                # the cart left, the fire before it, the sign on the right
-		title_cam.look_at_from_position(Vector3(0.9 + a * 0.4, 1.6, 6.8), Vector3(3.60 + a * 0.12, 1.30, 0.55))
+		var a := sin(_t * 0.10)                                # from beside the road: the cart left, the fire before it, the sign on the right
+		title_cam.look_at_from_position(Vector3(-5.2 + a * 0.4, 1.9, 4.6), Vector3(1.6 + a * 0.12, 1.0, 5.0))
 		return
 	if hud.pause.visible != (Input.mouse_mode == Input.MOUSE_MODE_VISIBLE) and not hud.touch:
 		_capture()
@@ -246,25 +244,11 @@ func _hints() -> void:
 	if f.working():
 		what = {FlatHands.POUR: "pour", FlatHands.STIR: "stir", FlatHands.KNEAD: "knead"}.get(f.state, f._job.title() if f._job else "")
 	elif f.state == FlatHands.FREE or f.state == FlatHands.CARRY:
-		what = f.job
+		what = "sure" if f.job == "throw" and f.sure else f.job
 	hud.aim(what, not f.done.has(what), f.working())
 
 
 # ------------------------------------------------------------ measuring
-
-func _mode_name() -> String:
-	return "simple" if RenderingServer.get_current_rendering_method() == "gl_compatibility" else "new"
-
-
-## the other way of drawing starts with the next launch
-func _other_mode() -> void:
-	var now := RenderingServer.get_current_rendering_method()
-	var next := "mobile" if now == "gl_compatibility" else "gl_compatibility"
-	var f := FileAccess.open("user://drawing.cfg", FileAccess.WRITE)
-	f.store_string("config_version=5\n\n[rendering]\n\nrenderer/rendering_method=\"%s\"\nrenderer/rendering_method.mobile=\"%s\"\n" % [next, next])
-	f.close()
-	hud.mode_text("Close the game and open it again")
-
 
 func speed_check() -> void:
 	if _check:

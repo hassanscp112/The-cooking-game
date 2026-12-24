@@ -60,7 +60,7 @@ func _dress() -> void:
 	card = Cards.all[kind]
 	ShapeMath.add_bodies(card.solid, self)
 	var food: bool = card.get("food", false)
-	skin = Paint.part(Cards.FOOD if food else Cards.KIT, card.model)
+	skin = Paint.part(card.get("file", Cards.FOOD if food else Cards.KIT), card.model)
 	skin.material_override = Paint.mat(Cards.FOOD_PAINT if food else Cards.KIT_PAINT, 0.0, card.get("tint", Color.WHITE))
 	add_child(skin)
 	var b := skin.mesh.get_aabb()
@@ -192,6 +192,20 @@ func settle() -> void:
 		reset_physics_interpolation()
 
 
+## thrown
+func fly(v: Vector3, spin: Vector3) -> void:
+	reset_physics_interpolation()
+	linear_velocity = v
+	angular_velocity = spin
+	_last_v = v
+	quiet = 0.0
+
+
+## how fast it goes, also when a friend threw it
+func pace() -> Vector3:
+	return linear_velocity if mine() else _goal_v
+
+
 ## news from the boss
 func hear(at: Transform3D, v: Vector3) -> void:
 	_goal = at
@@ -250,6 +264,11 @@ func wanted() -> Transform3D:
 		b = Basis(Quaternion(within.normalized(), outside.normalized())) * b
 	var mid := (h.aim.origin + h2.aim.origin) * 0.5
 	return Transform3D(b, mid - b * ((h.grip.origin + h2.grip.origin) * 0.5))
+
+
+## where it is drawn right now. In your own hand that is where it is; asking the engine then gives a place from a moment ago
+func drawn() -> Transform3D:
+	return global_transform if physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF else get_global_transform_interpolated()
 
 
 ## one drawn frame in your own hand

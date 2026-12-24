@@ -52,8 +52,9 @@ func linked() -> bool:
 ##   pours(held) -> bool     true: pressing over another vessel pours, even with nothing solid in it
 ##   pack() / unpack(what)   for friends who come later; unpacked before the things are laid out, so it can make new things first
 ##   tidy()                  everything back to the start; only the host is asked, before the things go home
-const PARTS := {"Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd"}
+const PARTS := {"Tripod": "res://tripod/tripod.gd", "Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd"}
 var parts: Array[Node] = []
+var blocks: Array[Vector3] = []                      # round places nobody walks through: x, z, radius
 
 
 func _ready() -> void:
@@ -78,20 +79,23 @@ func _lay_table() -> void:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
 	# only things you can already do something with: the rest of the kitchen comes with its own step
 	var plan := [
-		["board", t.call(-0.48, -0.40, 90)], ["dough", t.call(-0.46, -0.40, 0, 0.034)],
-		["pot", t.call(0.0, -0.22, 0)], ["lid", t.call(-0.30, 0.04)],
-		["ladle", Transform3D(Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.02, TOP + 0.054, -0.62))],
-		["bowl", t.call(0.33, -0.44)], ["bowl", t.call(0.56, -0.30)],
-		["basket", t.call(0.46, 0.12)], ["loaf_1", t.call(0.38, 0.10, 20, 0.02)], ["loaf_2", t.call(0.56, 0.14, 80, 0.02)],
-		["onion", t.call(0.17, -0.55, 40)], ["onion", t.call(0.24, -0.62, 160)], ["onion", t.call(0.02, 0.36, 90)],
-		["carrot", t.call(0.46, -0.58, 70)], ["carrot", t.call(0.12, 0.46, -50)],
+		["board", t.call(-0.40, -0.47, 90)], ["dough", t.call(-0.96, -0.36)],
+		["pot", t.call(0.0, -0.22, 0, Embers.TALL)], ["jug", t.call(0.40, 0.06, 200)], ["jug", t.call(0.58, 0.16, 160)], ["lid", t.call(-0.36, 0.14)],
+		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.40, TOP + 0.052, -0.64))],
+		["bowl", t.call(0.38, -0.42)], ["bowl", t.call(0.60, -0.28)],
+		["basket", t.call(-0.92, 0.16)], ["loaf_1", t.call(-1.00, 0.14, 20, 0.02)], ["loaf_2", t.call(-0.82, 0.18, 80, 0.02)],
+		["knife", Transform3D(Basis(Vector3.UP, PI + 0.16) * Basis(Vector3.BACK, PI / 2), Vector3(-0.72, TOP + 0.016, -0.52))],
+		["carrot", t.call(-0.42, -0.46, 82, 0.034)], ["carrot", t.call(-0.64, 0.02, -74)], ["carrot", t.call(-0.62, 0.12, -80)],
+		["onion", t.call(-0.62, -0.18, 40)], ["onion", t.call(-0.54, -0.12, 160)],
+		["mushroom", t.call(-0.40, -0.18, 0)], ["mushroom", t.call(-0.32, -0.13, 130)], ["mushroom", t.call(-0.43, -0.09, 230)],
+		["meat", t.call(-0.78, -0.17, 70)],
 	]
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
-		plan.append(["walnut", t.call(0.33 + cos(a) * r, -0.44 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
+		plan.append(["walnut", t.call(0.38 + cos(a) * r, -0.42 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
 	for p in plan:
-		var it: Item = Dough.new() if p[0] == "dough" else Item.new()
+		var it: Item = Dough.new() if p[0] == "dough" else Food.new() if Foods.has(p[0]) else Item.new()
 		it.setup(p[0], items.size(), p[1], self)
 		add_item(it)
 
@@ -168,7 +172,18 @@ func table_gap(p: Vector2) -> float:
 	return (p.abs() - TABLE).max(Vector2.ZERO).length()
 
 
-func room_for(_from: Vector2, to: Vector2) -> Vector2:
+## at the table or beside a pot, where one stops and works
+func by_work(p: Vector2, near: float) -> bool:
+	return table_gap(p) < near or blocks.any(func(b: Vector3) -> bool: return p.distance_to(Vector2(b.x, b.y)) < b.z + near)
+
+
+## what feet stand on: the ground, or a log if they are up there already
+func floor_at(p: Vector2, feet: float) -> float:
+	return maxf(Clearing.high(p), Clearing.log_top(p, feet))
+
+
+## where a cook ends up who wants to go there. `feet`: how high they are
+func room_for(_from: Vector2, to: Vector2, feet := -INF) -> Vector2:
 	var half := TABLE + Vector2(0.30, 0.30)
 	var q := to
 	if absf(q.x) < half.x and absf(q.y) < half.y:      # keep out of the cart, slide along it
@@ -176,7 +191,12 @@ func room_for(_from: Vector2, to: Vector2) -> Vector2:
 			q.x = half.x * signf(q.x)
 		else:
 			q.y = half.y * signf(q.y)
-	return Clearing.room_for(q)
+	q = Clearing.room_for(q, feet)
+	for b in blocks:
+		var d := q - Vector2(b.x, b.y)
+		if d.length() < b.z:
+			q = Vector2(b.x, b.y) + (d.normalized() if d.length() > 0.001 else Vector2.UP) * b.z
+	return q
 
 
 ## what lies in a vessel, or on a board
@@ -504,7 +524,7 @@ func _tell_hands() -> void:
 	if c == null:
 		return
 	var b := StreamPeerBuffer.new()
-	for f in [c.head.x, c.head.y, c.head.z, c.yaw, c.pitch]:
+	for f in [c.head.x, c.head.y, c.head.z, c.yaw, c.pitch, c.air]:
 		b.put_half(f)
 	for h in c.hands:
 		_put_place(b, h.aim)
@@ -516,11 +536,11 @@ func _tell_hands() -> void:
 @rpc("any_peer", "unreliable_ordered", "call_remote", 1)
 func _hear_hands(data: PackedByteArray) -> void:
 	var c: Cook = cooks.get(multiplayer.get_remote_sender_id())
-	if c == null or data.size() != 10 + 2 * 22:
+	if c == null or data.size() != 12 + 2 * 22:
 		return
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
-	var n := {head = Vector3(b.get_half(), b.get_half(), b.get_half()), yaw = b.get_half(), pitch = b.get_half(), aim = [], squeeze = [], push = [], mood = []}
+	var n := {head = Vector3(b.get_half(), b.get_half(), b.get_half()), yaw = b.get_half(), pitch = b.get_half(), air = b.get_half(), aim = [], squeeze = [], push = [], mood = []}
 	for k in 2:
 		n.aim.append(_get_place(b))
 		var s := b.get_u8()
@@ -697,6 +717,42 @@ func _ask_dough(id: int) -> void:
 func _say_dough(id: int, data: PackedByteArray) -> void:
 	if thing(id) is Dough:
 		thing(id).unpack(data)
+
+
+# ---------------------------------------------------------------- fun between friends
+
+## a friend flies: `push` in metres a second
+func shove(o: Cook, push: Vector2) -> void:
+	push = push.limit_length(8.0)
+	_feel_shove(o.peer, push)
+	if linked() and multiplayer.get_peers():
+		_say_shove.rpc(o.peer, push)
+
+
+@rpc("any_peer", "reliable")
+func _say_shove(who: int, push: Vector2) -> void:
+	if cooks.has(multiplayer.get_remote_sender_id()) and push.is_finite():
+		_feel_shove(who, push.limit_length(8.0))
+
+
+func _feel_shove(who: int, push: Vector2) -> void:
+	var c: Cook = cooks.get(who)
+	if c == null:
+		return
+	Sfx.play("slap", c.head + Vector3.DOWN * 0.4, clampf(push.length() * 0.2, 0.3, 1.0), 0.8)
+	c.shoved(push)
+	if c.local:
+		Sfx.buzz(30)
+
+
+## Out of the hand through the air. It is yours until somebody else has it
+func toss(h: Hand, v: Vector3, spin: Vector3) -> void:
+	var it := h.held
+	if it == null:
+		return
+	release(h)
+	it.fly(v, spin)
+	Sfx.play("grab", it.global_position, 0.7, 0.8)
 
 
 # ---------------------------------------------------------------- coming and going

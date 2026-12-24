@@ -57,8 +57,30 @@ static func high(p: Vector2) -> float:
 	return lerpf(a, b, fposmod(w, 1.0)) * 0.001
 
 
-## keeps a pair of feet (x and z) out of trunks, logs and the fire, and in the camp or on the road
-static func room_for(to: Vector2) -> Vector2:
+## the top of a log under these feet, if they are high enough to stand on it, or -INF
+static func log_top(p: Vector2, feet: float) -> float:
+	var best := -INF
+	for b: Dictionary in camp().bars:
+		var t := _along(b, p)
+		var top := lerpf(b.a[1], b.b[1], t.x) + float(b.r)
+		if t.y < b.r + 0.09 and feet > top - STEP:
+			best = maxf(best, top)
+	return best
+
+
+## how far along a log this place is (0 to 1), and how far from its middle
+static func _along(b: Dictionary, p: Vector2) -> Vector2:
+	var from := Vector2(b.a[0], b.a[2])
+	var way := Vector2(b.b[0], b.b[2]) - from
+	var t := clampf((p - from).dot(way) / way.length_squared(), 0.0, 1.0)
+	return Vector2(t, p.distance_to(from + way * t))
+
+
+const STEP := 0.14                                           # so high a foot gets by itself
+
+
+## keeps a pair of feet (x and z) out of trunks, logs and the fire, and in the camp or on the road. `feet`: how high they are, over a log they may pass
+static func room_for(to: Vector2, feet := -INF) -> Vector2:
 	var c := camp()
 	var q := _in_bounds(to)
 	for turn in 2:
@@ -66,6 +88,8 @@ static func room_for(to: Vector2) -> Vector2:
 		for r: Array in c.circles:
 			q = _off(q, Vector2(r[0], r[1]), r[2] + SHOULDER)
 		for b: Dictionary in c.bars:
+			if feet > lerpf(b.a[1], b.b[1], _along(b, q).x) + float(b.r) - STEP:
+				continue
 			var from := Vector2(b.a[0], b.a[2])
 			var on := Geometry2D.get_closest_point_to_segment(q, from, Vector2(b.b[0], b.b[2]))
 			q = _off(q, on, b.r + SHOULDER * 0.8)

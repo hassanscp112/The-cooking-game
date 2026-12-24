@@ -1,0 +1,116 @@
+// The top of a soup. The big shapes (the hollow a stirred pot gets, the wave at the ladle, rings, boiling) lift the net,
+// the small ones come out of the moving colour picture. One lantern is mirrored in it wherever you stand: that is what makes it look wet.
+shader_type spatial;
+render_mode cull_back, specular_disabled;
+
+uniform sampler2D dye : filter_linear, repeat_disable;      // rgb: colour, a: grain
+uniform float dot_size = 0.0078125;
+uniform float moving_colour = 0.0;      // 0: plain (ladle, jug)
+uniform vec3 plain = vec3(0.6, 0.33, 0.09);
+uniform float deep = 1.0;               // 0 nearly empty: the bottom shines through
+uniform float cloud = 0.5;
+uniform vec3 pot = vec3(0.42, 0.2, 0.1);  // the vessel's own colour, seen through thin soup
+uniform float turn = 0.0;
+uniform vec4 spoon = vec4(9.0, 9.0, 0.0, 0.0);
+uniform vec4 eddies[8];
+uniform vec4 wells[5];                  // x, y, strength, size
+uniform vec4 rings[6];                  // x, y, age, strength
+uniform vec4 eyes[24];                  // x, y, size, 0: golden eyes of fat
+uniform int eye_count = 0;
+uniform float alive = 0.0;              // small waves
+uniform float thick = 0.2;
+uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
+uniform float shine = 1.0;
+#include "res://liquid/wet.gdshaderinc"
+varying vec2 p;
+varying vec3 at;
+varying vec3 up;
+
+float high(vec2 q) {
+	float r2 = dot(q, q);
+	float h = clamp(turn * turn * 0.0085, 0.0, 0.32) * (r2 - 0.45);
+	vec2 s = q - spoon.xy;
+	float sp = length(spoon.zw);
+	float near = exp(-dot(s, s) / 0.045);
+	h += near * (dot(s, spoon.zw) * 0.55 - 0.045 * min(sp, 2.0));
+	for (int i = 0; i < 8; i++) {
+		vec2 d = q - eddies[i].xy;
+		h -= min(abs(eddies[i].z), 6.0) * 0.016 * exp(-dot(d, d) / (eddies[i].w * eddies[i].w * 0.35 + 0.001));
+	}
+	vec2 in_ = q - wells[4].xy;                                 // a stream goes in here: a dent
+	h -= min(wells[4].z, 3.0) * 0.022 * exp(-dot(in_, in_) / (wells[4].w * wells[4].w * 0.5 + 0.001));
+	for (int i = 0; i < 4; i++) {
+		vec2 d = q - wells[i].xy;
+		h += wells[i].z * 0.045 * exp(-dot(d, d) / (wells[i].w * wells[i].w + 0.001)) * (0.75 + 0.45 * sin(TIME * (7.0 + float(i)) + float(i) * 2.1));
+	}
+	for (int i = 0; i < 6; i++) {
+		if (rings[i].w > 0.0) {
+			float d = length(q - rings[i].xy) - rings[i].z * 1.5;
+			h += rings[i].w * exp(-rings[i].z * 2.6) * sin(d * 21.0) * exp(-d * d * 26.0);
+		}
+	}
+	h += alive * 0.012 * (sin(q.x * 11.0 + TIME * 3.1) * sin(q.y * 9.0 - TIME * 2.6) + 0.5 * sin(q.x * 19.0 - q.y * 7.0 + TIME * 5.3));
+	return h;
+}
+
+void vertex() {
+	p = VERTEX.xz;
+	float edge = smoothstep(0.90, 1.0, length(p));
+	float h = high(p);
+	const float STEP_ = 0.03;
+	vec2 g = vec2(high(p + vec2(STEP_, 0.0)) - h, high(p + vec2(0.0, STEP_)) - h) / STEP_;
+	g -= p * edge * 0.9 * (1.0 - thick * 0.5);                 // it creeps up the wall a little
+	VERTEX.y = h + edge * 0.018;
+	up = vec3(-g.x, 1.0, -g.y);
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	NORMAL = normalize(vec3(-g.x, 1.0, -g.y));
+}
+
+void fragment() {
+	vec2 uv = p * 0.5 + 0.5;
+	vec4 c = vec4(plain, 0.5);
+	vec4 cx = textureLod(dye, uv + vec2(dot_size * 1.5, 0.0), 0.0);
+	vec4 cy = textureLod(dye, uv + vec2(0.0, dot_size * 1.5), 0.0);
+	vec4 c0 = textureLod(dye, uv, 0.0);
+	c = mix(c, c0, moving_colour);
+	vec3 col = c.rgb * c.rgb * (0.6 + 0.4 * c.rgb);            // the picture holds screen colours
+	// the grain darkens and lightens a little: streaks that show which way it goes
+	float grain = (c.a - 0.5) * moving_colour;
+	col *= 1.0 + grain * 0.75;
+	float r = length(p);
+	// thin and clear: the vessel shines through at the rim and when it is nearly empty
+	float through = (1.0 - cloud) * max(smoothstep(0.62, 1.05, r) * 0.55, (1.0 - deep) * 0.8);
+	col = mix(col, pot * (0.35 + col * 1.6), through);
+	col *= mix(0.80, 1.0, smoothstep(0.0, 0.95, r));
+	vec3 n = up;
+	vec2 g = vec2(cx.a - c0.a, cy.a - c0.a) + (vec2(dot(cx.rgb, vec3(0.333)), dot(cy.rgb, vec3(0.333))) - dot(c0.rgb, vec3(0.333))) * 1.4;
+	n.xz -= g * moving_colour * 1.3;
+	// fat: flat golden lenses, each with a dark line round it and a bright one inside
+	float gold = 0.0;
+	float line = 0.0;
+	for (int i = 0; i < eye_count; i++) {
+		vec2 d = p - eyes[i].xy;
+		float s = eyes[i].z;
+		float l = length(d) / s;
+		float in_it = 1.0 - smoothstep(0.86, 1.0, l);
+		gold = max(gold, in_it);
+		line = max(line, in_it * smoothstep(0.62, 0.9, l));
+		n.xz += d / s * in_it * 0.30;
+	}
+	col = mix(col, col * vec3(1.65, 1.45, 1.0) + vec3(0.060, 0.032, 0.002), gold * 0.62);
+	col = mix(col, col * 0.62, line);
+	n = normalize(n);
+	vec3 v = normalize(CAMERA_POSITION_WORLD - at);
+	vec4 m = mirror(n, v, 1.0);
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	ALBEDO = clamp(col, 0.0, 1.0);
+	EMISSION = lamp * shine * ((m.x * mix(1.0, 0.55, thick) + m.y * 0.16) * (0.30 + 1.3 * m.z) + m.z * 0.10) + col * 0.05;
+}
+
+void light() {
+	float d = dot(NORMAL, LIGHT);
+	// light goes into soup and comes out again: no hard dark side
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * clamp(d * 0.75 + 0.25, 0.0, 1.0) / PI;
+	vec3 h = normalize(LIGHT + VIEW);
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * smoothstep(0.90, 0.97, pow(max(dot(NORMAL, h), 0.0), 24.0)) * 0.5;
+}

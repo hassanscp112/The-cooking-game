@@ -16,6 +16,9 @@ class_name Cards
 ## bulk      comes in heaps: in a bowl you take the bowl, not one of them
 ## goes_in   may be dropped into a pot
 ## covers    what it is the lid of
+## file      its model file, if it isn't in the kit
+## hangs     it can't be taken, only touched
+## holds     the inside line of a vessel for what is liquid, [radius, height] from the bottom to the rim, where it differs from its wall
 ## tray      half size and height of a flat top that other things ride on
 
 const KIT := "res://assets/cart/kit.glb"
@@ -32,14 +35,21 @@ static var all := {
 			{bar = Vector3(-0.198, 0.130, 0.02), to = Vector3(-0.198, 0.130, -0.02), r = 0.010, loop = true, diag = 34.0}], two = true},
 	lid = {model = "Copper_Pot_Lid", mass = 0.8, sound = "lid", solid = [{can = 0.0, to_y = 0.018, r = 0.172}, {can = 0.018, to_y = 0.045, r = 0.10}, {ball = Vector3(0, 0.084, 0), r = 0.021}, {can = 0.045, to_y = 0.075, r = 0.010}],
 		grips = [{ball = Vector3(0, 0.084, 0), r = 0.021}], covers = "pot"},
-	jug = {model = "Clay_Jug", mass = 1.2, sound = "clay", solid = [{can = 0.0, to_y = 0.03, r = 0.066}, {can = 0.03, to_y = 0.16, r = 0.088}, {can = 0.16, to_y = 0.20, r = 0.064}, {can = 0.20, to_y = 0.270, r = 0.052},
+	jug = {model = "Clay_Jug", mass = 1.2, sound = "clay", holds = [[0.055, 0.012], [0.078, 0.060], [0.086, 0.105], [0.075, 0.140], [0.048, 0.178], [0.038, 0.215], [0.042, 0.264]],
+		solid = [{wall = [[0.044, 0.165], [0.040, 0.200], [0.042, 0.264]], thick = 0.008, floor = 0.160}, {can = 0.0, to_y = 0.03, r = 0.066}, {can = 0.03, to_y = 0.16, r = 0.088},
 			{bar = Vector3(0.124, 0.122, 0), to = Vector3(0.153, 0.174, 0), r = 0.009}, {bar = Vector3(0.154, 0.178, 0), to = Vector3(0.144, 0.235, 0), r = 0.009}],
 		grips = [{bar = Vector3(0.151, 0.166, 0), to = Vector3(0.151, 0.218, 0), r = 0.010, back = Vector3(1, 0, 0), diag = 8.0, mug = true}]},
 	mortar = {model = "Mortar", mass = 1.7, sound = "stone", solid = [{wall = [[0.036, 0.036], [0.056, 0.064], [0.063, 0.119]], thick = 0.014, floor = 0.036}], grips = [{rim = 0.076, y = 0.066}]},
 	pestle = {model = "Pestle", mass = 0.35, sound = "stone", solid = [{bar = Vector3(0, 0, 0.022), to = Vector3(0, 0, 0.034), r = 0.021}, {bar = Vector3(0, 0, 0.05), to = Vector3(0, -0.002, 0.178), r = 0.0135}],
 		grips = [{bar = Vector3(0, -0.001, 0.095), to = Vector3(0, -0.002, 0.150), r = 0.0125, back = Vector3(1, 0, -0.1), diag = -12.0}], carry = Vector3(-62, 0, 0)},
-	ladle = {model = "Ladle", mass = 0.35, sound = "iron", solid = [{wall = [[0.030, -0.033], [0.046, -0.018], [0.057, 0.0], [0.060, 0.012]], thick = 0.005, floor = -0.035, base = -0.041}, {bar = Vector3(0, 0.030, 0.082), to = Vector3(0, 0.362, 0.323), r = 0.011}],
-		grips = [{bar = Vector3(0, 0.212, 0.210), to = Vector3(0, 0.318, 0.287), r = 0.012, back = Vector3(1, 0.1, 0), diag = -16.0}], carry = Vector3(60, 0, 0), lay = Vector3(50, 0, 0), points = 0.25},
+	ladle = {model = "Ladle", file = "res://tripod/tripod.glb", mass = 0.45, sound = "iron", solid = [{wall = [[0.030, -0.033], [0.046, -0.018], [0.057, 0.0], [0.060, 0.012]], thick = 0.005, floor = -0.035, base = -0.041}, {bar = Vector3(0, 0.030, 0.082), to = Vector3(0, 0.515, 0.434), r = 0.011}],
+		grips = [{bar = Vector3(0, 0.320, 0.292), to = Vector3(0, 0.440, 0.380), r = 0.015, back = Vector3(1, 0.1, 0), diag = -16.0}], carry = Vector3(60, 0, 0), lay = Vector3(50, 0, 0), points = 0.25},
+	cauldron = {model = "Pot", file = "res://tripod/tripod.glb", mass = 30.0, sound = "iron", hangs = true,
+		solid = [{wall = [[0.130, 0.028], [0.238, 0.098], [0.280, 0.190], [0.255, 0.306], [0.288, 0.358]], thick = 0.014, floor = 0.020},
+			{bar = Vector3(-0.312, 0.300, 0), to = Vector3(-0.22, 0.492, 0), r = 0.012}, {bar = Vector3(-0.22, 0.492, 0), to = Vector3(0, 0.605, 0), r = 0.012},
+			{bar = Vector3(0, 0.605, 0), to = Vector3(0.22, 0.492, 0), r = 0.012}, {bar = Vector3(0.22, 0.492, 0), to = Vector3(0.312, 0.300, 0), r = 0.012}],
+		holds = [[0.060, 0.016], [0.130, 0.028], [0.190, 0.056], [0.238, 0.098], [0.268, 0.146], [0.280, 0.190], [0.277, 0.234], [0.264, 0.272], [0.253, 0.298], [0.256, 0.316], [0.276, 0.340], [0.288, 0.358]],
+		grips = [{rim = 0.303, y = 0.335, near = 2.2}]},
 	knife = {model = "Kitchen_Knife", mass = 0.3, sound = "iron", solid = [{box = Vector3(0, 0.004, -0.175), half = Vector3(0.004, 0.036, 0.118)}, {bar = Vector3(0, -0.005, -0.045), to = Vector3(0, -0.001, 0.075), r = 0.013}],
 		grips = [{bar = Vector3(0, -0.002, 0.064), to = Vector3(0, -0.005, -0.012), r = 0.013, back = Vector3(1, 0.05, 0), diag = 48.0}], carry = Vector3(-9, 0, 0)},
 	board = {model = "Cutting_Board", mass = 1.4, sound = "wood", solid = [{box = Vector3(0, 0.0175, 0), half = Vector3(0.155, 0.017, 0.230)}, {box = Vector3(0, 0.0175, 0.282), half = Vector3(0.034, 0.017, 0.054)}],
@@ -49,8 +59,10 @@ static var all := {
 	basket = {model = "Bread_Basket", mass = 0.6, sound = "wicker", solid = [{wall = [[0.150, 0.012], [0.190, 0.055], [0.232, 0.106]], thick = 0.016, floor = 0.014, squash = 0.82}], grips = [{rim = 0.243, y = 0.080}], two = true},
 	loaf_1 = {model = "Bread_Loaf_1", mass = 0.45, sound = "soft", solid = [{egg = Vector3(0, 0.043, 0), half = Vector3(0.090, 0.044, 0.083)}], grips = [{ball = Vector3(0, 0.043, 0), r = 0.045}], palm = 14.0, goes_in = true},
 	loaf_2 = {model = "Bread_Loaf_3", mass = 0.45, sound = "soft", solid = [{egg = Vector3(0, 0.043, 0), half = Vector3(0.088, 0.044, 0.091)}], grips = [{ball = Vector3(0, 0.043, 0), r = 0.045}], palm = 14.0, goes_in = true},
-	onion = {model = "Onion", mass = 0.18, sound = "soft", solid = [{egg = Vector3(0, 0.036, 0), half = Vector3(0.041, 0.036, 0.041)}], grips = [{ball = Vector3(0, 0.036, 0), r = 0.038}], food = true, goes_in = true, palm = 14.0},
-	carrot = {model = "Carrot", mass = 0.12, sound = "soft", solid = [{bar = Vector3(0, 0.020, 0.052), to = Vector3(0, 0.017, 0.010), r = 0.0195}, {bar = Vector3(0, 0.017, 0.010), to = Vector3(0, 0.011, -0.080), r = 0.012}],
-		grips = [{bar = Vector3(0, 0.02, 0.05), to = Vector3(0, 0.016, -0.02), r = 0.018, back = Vector3(0, 1, 0), diag = 74.0, any = true}], food = true, goes_in = true, palm = 14.0},
+	onion = {model = "Onion", mass = 0.38, sound = "soft", solid = [{egg = Vector3(0, 0.0461, 0), half = Vector3(0.0525, 0.0461, 0.0525)}], grips = [{ball = Vector3(0, 0.0461, 0), r = 0.0486}], food = true, goes_in = true, palm = 14.0},
+	carrot = {model = "Carrot", mass = 0.25, sound = "soft", solid = [{bar = Vector3(0, 0.0256, 0.0666), to = Vector3(0, 0.0218, 0.0128), r = 0.025}, {bar = Vector3(0, 0.0218, 0.0128), to = Vector3(0, 0.0141, -0.1024), r = 0.0154}],
+		grips = [{bar = Vector3(0, 0.0256, 0.064), to = Vector3(0, 0.0205, -0.0256), r = 0.023, back = Vector3(0, 1, 0), diag = 74.0, any = true}], food = true, goes_in = true, palm = 14.0},
 	walnut = {model = "Walnut", mass = 0.03, sound = "nut", solid = [{ball = Vector3(0, 0.0165, 0), r = 0.0165}], grips = [{ball = Vector3(0, 0.0165, 0), r = 0.0165}], food = true, goes_in = true, palm = 14.0, bulk = true},
+	mushroom = {model = "Mushroom", mass = 0.11, sound = "soft", solid = [{egg = Vector3(0, 0.055, 0), half = Vector3(0.0448, 0.0218, 0.0422)}, {can = 0.0, to_y = 0.0435, r = 0.0154}], grips = [{ball = Vector3(0, 0.0512, 0), r = 0.0397}], food = true, goes_in = true, palm = 14.0},
+	meat = {model = "Meat", mass = 1.20, sound = "soft", solid = [{bar = Vector3(0.020, 0.0440, 0.0425), to = Vector3(0.020, 0.0440, -0.0425), r = 0.0435}, {bar = Vector3(-0.015, 0.0440, 0.0425), to = Vector3(-0.015, 0.0440, -0.0425), r = 0.0435}], grips = [{ball = Vector3(0, 0.0461, 0), r = 0.0538}], food = true, goes_in = true, palm = 14.0},
 }
