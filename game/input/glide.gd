@@ -1,0 +1,152 @@
+class_name Glide
+extends RefCounted
+## Moves something the way a calm hand would: it never jumps, it goes on from the speed and the push it already has, and it eases in and out.
+## `reach` is at a goal at an exact moment and moves along with it from then on.
+## `follow` does the same with its own clock, or, for a goal that hops about, runs after it loosely.
+
+const HOP := 0.03                # a goal that jumps further than this in one frame is a new goal
+
+var x := Transform3D()           # where it is
+var v := Vector3.ZERO            # metres a second
+var w := Vector3.ZERO            # radians a second
+var _a := Vector3.ZERO           # how both of these are changing
+var _aw := Vector3.ZERO
+var _g := Transform3D()          # the goal a frame ago
+var _gv := Vector3.ZERO
+var _gw := Vector3.ZERO
+var _e := Vector3.ZERO           # how far off the goal, and how fast that changes
+var _ev := Vector3.ZERO
+var _r := Vector3.ZERO
+var _rv := Vector3.ZERO
+var _step := 0                   # 0 new goal, 1 seen once, 2 on the way
+var _left := 0.0
+
+
+func set_to(at: Transform3D) -> void:
+	x = at.orthonormalized()
+	v = Vector3.ZERO
+	w = Vector3.ZERO
+	turn_to()
+	_a = Vector3.ZERO
+	_aw = Vector3.ZERO
+
+
+## the goal is a different one from now on
+func turn_to() -> void:
+	_step = 0
+
+
+## be there in `left` seconds
+func reach(goal: Transform3D, left: float, dt: float) -> void:
+	if dt <= 0.0:
+		return
+	goal = goal.orthonormalized()
+	if _step == 0:                                             # one frame just on as before, to see how the goal moves
+		_step = 1
+		_g = goal
+		if left > dt * 1.01:
+			x.origin += v * dt
+			x.basis = _spin(w * dt) * x.basis
+			return
+	var gv := ((goal.origin - _g.origin) / dt).limit_length(9.0)
+	var gw := (_turned(goal.basis * _g.basis.inverse()) / dt).limit_length(30.0)
+	if _step == 1:
+		_step = 2
+		_e = x.origin - _g.origin
+		_ev = v - gv
+		_r = _turned(x.basis * _g.basis.inverse())
+		_rv = w - gw
+	if left <= dt * 1.01:
+		_e = Vector3.ZERO
+		_ev = Vector3.ZERO
+		_r = Vector3.ZERO
+		_rv = Vector3.ZERO
+		_a = Vector3.ZERO
+		_aw = Vector3.ZERO
+	else:
+		var p := _soft(_e, _ev, _a, left, dt)
+		_e = p[0]
+		_ev = p[1]
+		_a = p[2]
+		var q := _soft(_r, _rv, _aw, left, dt)
+		_r = q[0]
+		_rv = q[1]
+		_aw = q[2]
+	x = Transform3D(_spin(_r) * goal.basis, goal.origin + _e)
+	v = gv + _ev
+	w = gw + _rv
+	_g = goal
+	_gv = gv
+	_gw = gw
+
+
+## `time`: seconds until it is there, or as good as there when it is `loose`
+func follow(goal: Transform3D, time: float, dt: float, loose := false) -> void:
+	if dt <= 0.0:
+		return
+	if loose:
+		_run_after(goal.orthonormalized(), time, dt)
+		return
+	if _step == 0:
+		_left = time
+	elif _step == 2 and ((goal.origin - _g.origin) - _gv * dt).length() > HOP:
+		_step = 0
+		_left = maxf(_left, time * 0.7)
+	reach(goal, _left, dt)
+	_left = maxf(0.0, _left - dt)
+
+
+func _run_after(goal: Transform3D, time: float, dt: float) -> void:
+	_step = 0
+	var o := 7.5 / maxf(time, 0.03)
+	var p := _spring(x.origin - goal.origin, v, _a, o, dt)
+	x.origin = goal.origin + p[0]
+	v = p[1]
+	_a = p[2]
+	var q := _spring(_turned(x.basis * goal.basis.inverse()), w, _aw, o, dt)
+	x.basis = _spin(q[0]) * goal.basis
+	w = q[1]
+	_aw = q[2]
+
+
+## a spring that never swings over and whose pull also starts softly
+static func _spring(e: Vector3, s: Vector3, a: Vector3, o: float, t: float) -> Array[Vector3]:
+	var k := exp(-o * t)
+	var c1 := s + e * o
+	var c2 := (a + s * (2.0 * o) + e * (o * o)) * 0.5
+	var p := e + (c1 + c2 * t) * t
+	var d := c1 + c2 * (2.0 * t)
+	return [p * k, (d - p * o) * k, (c2 * 2.0 - d * (2.0 * o) + p * (o * o)) * k]
+
+
+## one step along the smoothest way (least jerk) that brings place, speed and push to zero after `n` seconds
+static func _soft(e: Vector3, s: Vector3, a: Vector3, n: float, t: float) -> Array[Vector3]:
+	var c3 := (e * -20.0 - s * (12.0 * n) - a * (3.0 * n * n)) / (2.0 * n * n * n)
+	var c4 := (e * 30.0 + s * (16.0 * n) + a * (3.0 * n * n)) / (2.0 * n * n * n * n)
+	var c5 := (e * -12.0 - s * (6.0 * n) - a * (n * n)) / (2.0 * n * n * n * n * n)
+	return [e + (s + (a * 0.5 + (c3 + (c4 + c5 * t) * t) * t) * t) * t,
+		s + (a + (c3 * 3.0 + (c4 * 4.0 + c5 * (5.0 * t)) * t) * t) * t,
+		a + (c3 * 6.0 + (c4 * 12.0 + c5 * (20.0 * t)) * t) * t]
+
+
+static func _turned(b: Basis) -> Vector3:
+	var q := b.get_rotation_quaternion()
+	if q.w < 0.0:
+		q = -q
+	var s := Vector3(q.x, q.y, q.z)
+	var n := s.length()
+	return s * (2.0 * atan2(n, q.w) / n) if n > 1e-7 else Vector3.ZERO
+
+
+static func _spin(r: Vector3) -> Basis:
+	var n := r.length()
+	return Basis(r / n, n) if n > 1e-7 else Basis()
+
+
+## the same for a single number: [value, speed] after one frame
+static func ease_to(now: float, speed: float, goal: float, time: float, dt: float) -> Vector2:
+	var o := 4.74 / maxf(time, 0.02)
+	var k := exp(-o * dt)
+	var e := now - goal
+	var c := speed + e * o
+	return Vector2(goal + (e + c * dt) * k, (speed - c * (o * dt)) * k)
