@@ -15,6 +15,9 @@ uniform float juice = 0.3;
 uniform vec3 middle = vec3(0.0);        // this piece's own zero point in the whole food
 uniform float cooked = 0.0;             // 0 raw .. 1 done
 uniform vec3 done_tint : source_color = vec3(0.86, 0.72, 0.46);
+uniform float browns = 0.0;             // 0: done is a deeper raw colour .. 1: the raw colour is gone, dark and light parts get their own
+uniform vec3 done_dark : source_color = vec3(0.36, 0.22, 0.14);
+uniform vec3 done_light : source_color = vec3(0.80, 0.66, 0.50);
 uniform float wet = 0.0;
 // a cut that is being made: everything above the blade's edge gives way to its side
 uniform vec4 blade = vec4(0.0);         // normal of the cut, pointing to this piece's side; w: where the cut is
@@ -59,7 +62,8 @@ void fragment() {
 	} else {
 		c = texture(paint, UV).rgb;
 	}
-	c = mix(c, c * done_tint, cooked);
+	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
+	c = mix(c, mix(c * done_tint, done * (UV.x < -0.5 ? 1.1 : 1.0), browns), cooked);
 	ALBEDO = c * (1.0 - 0.18 * wet);
 	SPECULAR = 0.5 * shine;
 	ROUGHNESS = 0.42;
