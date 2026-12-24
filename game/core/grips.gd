@@ -1,0 +1,81 @@
+class_name Grips
+## Finds where and how a hand holds a thing. The answer is the hand's place in the thing's own space,
+## so it is the same question for a mouse, a finger and a VR controller.
+## Hand space: palm centre is zero, fingers point to -Z, the back of the hand is +Y, a right thumb is at -X.
+
+
+## `near` is where the hand (or the pointer) touches the thing, `arm` points from there back to the shoulder. Both in the thing's space.
+static func best(card: Dictionary, side: float, near: Vector3, arm: Vector3) -> Transform3D:
+	var win := Transform3D()
+	var least := INF
+	for g in card.grips:
+		var d := _far(g, near)
+		if d < least:
+			least = d
+			win = _place(g, side, near, arm)
+	return win
+
+
+static func _far(g: Dictionary, p: Vector3) -> float:
+	if g.has("bar"):
+		return p.distance_to(Geometry3D.get_closest_point_to_segment(p, g.bar, g.to)) - 0.02
+	if g.has("edge"):
+		var h: Vector2 = g.edge
+		return minf(absf(h.x - absf(p.x)), absf(h.y - absf(p.z)))
+	return 0.0
+
+
+static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Transform3D:
+	var flat := Vector3(arm.x, 0, arm.z).normalized()
+	if flat.is_zero_approx():
+		flat = Vector3.BACK
+	if g.has("bar"):
+		var a: Vector3 = g.bar
+		var b: Vector3 = g.to
+		var c := Geometry3D.get_closest_point_to_segment(near, a, b)
+		var u := (b - a).normalized()
+		var back: Vector3 = g.get("back", Vector3.RIGHT)
+		if g.has("loop"):                                          # a pot handle: from below on the near side, over the top on the far side
+			var here := signf(a.x)
+			back = Vector3(here * 0.75, -0.5, 0) if here == s else Vector3(-here * 0.97, -0.2, 0)
+		elif s < 0 and not g.has("mug"):
+			back.x = -back.x
+		var y := (back - u * back.dot(u)).normalized()
+		var dg := deg_to_rad(float(g.diag))
+		var v := y.cross(u)
+		var x := -s * cos(dg) * u - sin(dg) * v
+		var z := -sin(dg) * u + s * cos(dg) * v
+		return _at(Basis(x, y, z), c, Vector3(-0.004 * s, -0.0165 - float(g.r), -0.016))
+	if g.has("rim"):
+		var free := flat.cross(Vector3.UP * -s)                    # the side of the thing where this arm is comfortable
+		var out := Vector3(near.x, 0, near.z)
+		out = (free + out.normalized() * 0.45).normalized() if out.length() > 0.02 else free
+		var y := (out + Vector3.DOWN * 0.10).normalized()
+		var x := (Vector3.UP * -s)
+		x = (x - y * x.dot(y)).normalized()
+		return _at(Basis(x, y, x.cross(y)), out * float(g.rim) + Vector3.UP * float(g.y), Vector3(0.004 * s, -0.018, -0.024))
+	if g.has("ball"):
+		var r: float = g.r
+		var y := (Vector3.UP + flat * 0.45).normalized()
+		var z := (flat - y * flat.dot(y)).normalized()
+		var big := smoothstep(0.018, 0.040, r)
+		var spot := Vector3(-0.030 * s, -0.040, -0.082).lerp(Vector3(-0.008 * s, -0.0175 - r, -0.034), big)
+		return _at(Basis(y.cross(z), y, z), g.ball, spot)
+	# an edge: fingers on top, thumb underneath
+	var h: Vector2 = g.edge
+	var p := Vector3(clampf(near.x, -h.x, h.x), g.y, clampf(near.z, -h.y, h.y))
+	var n: Vector3
+	if h.x - absf(p.x) < h.y - absf(p.z):
+		n = Vector3(signf(p.x), 0, 0)
+		p.x = h.x * n.x
+		p.z = clampf(p.z, -h.y + 0.04, h.y - 0.04)
+	else:
+		n = Vector3(0, 0, signf(p.z))
+		p.z = h.y * n.z
+		p.x = clampf(p.x, -h.x + 0.04, h.x - 0.04)
+	var z := (n + flat * 0.5).normalized()
+	return _at(Basis(Vector3.UP.cross(z), Vector3.UP, z), p - n * 0.035, Vector3(0, -0.0185, -0.062))
+
+
+static func _at(b: Basis, c: Vector3, palm_spot: Vector3) -> Transform3D:
+	return Transform3D(b, c - b * palm_spot)
