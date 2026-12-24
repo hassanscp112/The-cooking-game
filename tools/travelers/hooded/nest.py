@@ -30,18 +30,7 @@ def tunic(a):
 
 
 f.wear(P, True, 18, 10, tunic, lambda X: f.w_trunk(X, .3), hem='bottom', tight=.2)
-rx, rf, rb = girth(net, yb, 2)
-g = np.linspace(0, 2 * np.pi, 21)
-bits = []
-for dy in (0, 2.2, 4.3):
-    e = f.on(np.stack([(rx + 1) * np.sin(g), yb + dy - .8 * np.cos(g + dy), -np.cos(g) * np.where(np.cos(g) > 0, rf + 1, rb + 1)], 1), .7)
-    v, t_, o = rope(e, 1.15, 4)
-    bits.append((v, t_, 0, o))
-kz = -rf - 1.4
-for a, b in ((V3(-4, yb + 1, kz), V3(-6.5, yb - 14, kz - 1.8)), (V3(-4, yb + 1, kz), V3(-2.4, yb - 18, kz - 1.8))):
-    v, t_, o = rope([a, lerp(a, b, .4) + (0, 0, -1), b], 1.1, 4)
-    bits.append((v, t_, 0, o))
-f.put(made(bits, 84, lambda X: f.weights(len(X), hips=.6, spine=.4), lambda a: twisted(a['q'], STRAW * .85), crease=60))
+belt(f, net, yb, 5.0, hexc('#54402c'))                              # leather, not a rope with hanging ends: that is a monk
 
 
 def straw(a, ends=1e9, k=1., tie=(), seed=0., mossy=.0):

@@ -27,14 +27,16 @@ f.wear(P, True, 18, 10, shirt, lambda X: f.w_trunk(X, .3), hem='bottom', tight=.
 def quilt(a, size=10.5, s=0., k=1.):
     """squares of everything that was left over, each with its own pattern, sewn down all round so that they puff up"""
     u, v = a['u'] / size, a['v'] / size
-    i, j = np.floor(u), np.floor(v)
+    j = np.floor(v)
+    u = u + .5 * (j % 2)                                                            # laid like bricks: seams meet, but never cross
+    i = np.floor(u)
     x, y = u - i, v - j
     n = (rand(i, j, s) * len(PATCH)).astype(int)
     n = np.where(n == (rand(i - 1, j, s) * len(PATCH)).astype(int), (n + 3) % len(PATCH), n)
     c = PATCH[n] * k
     q = rand(i, j, s + 2)
     c = pick((q < .18) & ((x * 4) % 1 < .42), c * .66, c)                            # stripes
-    c = pick((q > .18) & (q < .30) & (((x * 3) % 1 < .5) ^ ((y * 3) % 1 < .5)), c * .74, c)          # checks
+    c = pick((q > .18) & (q < .30) & (((x + y) * 3) % 1 < .5), c * .74, c)                          # slanted stripes
     c = pick((q > .30) & (q < .40) & ((((x * 3) % 1 - .5) ** 2 + ((y * 3) % 1 - .5) ** 2) < .06), c * 1.45, c)       # dots
     c = c * photo('wool', a['u'], a['v'], 40) * (1 + .14 * (rand(np.floor(a['u'] / 2.6), np.floor(a['v'] / 2.6)) - .5))[:, None]
     e = np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y)) * size

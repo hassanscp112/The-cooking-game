@@ -7,7 +7,6 @@ const KINDS := {
 	"wanderer": {file = "wanderer", face = SLIM, face_wide = 0.168, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
 	"lantern": {file = "lantern", face = SLIM, face_wide = 0.16, arms = 0.11, back = 0.15, skirt = 0.17, thigh = 0.1, lap = 0.105, bottom = 0.095, pace = 0.8, stoop = 0.14},
 	"sleeper": {file = "sleeper", face = SLIM, face_wide = 0.176, arms = 0.12, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1, pace = 0.74, tired = 1.5},
-	"twins": {file = "twins", face = SLIM, face_wide = 0.158, arms = 0.13, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
 	"door": {file = "door", face = SLIM, face_wide = 0.176, arms = 0.13, back = 0.165, skirt = 0.19, thigh = 0.12, lap = 0.17, bottom = 0.1},
 	"nest": {file = "nest", face = SLIM, face_wide = 0.178, arms = 0.13, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1, pace = 0.72, tired = 0.4},
 	# no hood, they bring their own place for the face: tools/travelers/faceless/

@@ -52,7 +52,7 @@ t = np.linspace(0, 1, 64)
 P = f.fall('cloak', P, False, hold=step(.06, 0, t)[:, None] * np.ones(88), bend=.004, gap=1.3, frames=240)
 f.wear(P, False, 13, 9, lambda a: pick(np.abs(63 - a['t'] - 2) < .5, wine(a) * .62, wine(a)), lambda X: f.w_cloak(X, under=Y(99)), hem='bottom sides')
 
-# ... short in front, with one wooden pin for both
+# ... short in front, with one wooden button for both
 P, Q = around([[Y(133), 17, 7.5, 7.5], [Y(128), 23, 10, 11], [Y(122), 29, 13.5, 14.5], [Y(111), 34, 16.5, 17.5], [Y(98), 38, 19, 21]], 112, 42)
 P = pleats(P, [(0, 0), (.3, .5), (1, 1.9)], 9, 1.)
 t = np.linspace(0, 1, 42)
@@ -93,15 +93,13 @@ P[..., 1] -= P[..., 0] * .19 * step(1, 0, np.linspace(0, 1, 28))[:, None]
 P = f.fall('collar', P, True, long=1.35, bend=.0012, gap=1.1, own=1.8, frames=180, wind=60)
 f.wear(P, True, 20, 6, lambda a: wine(a, .92), lambda X: f.w_cape(X, .3) * .8 + f.weights(len(X), chest=.2), hem='bottom', tight=.2)
 
-# the pin: a whittled stick through both edges, held by a loop
-c0 = f.on(np.array([[0, Y(119.5), -20.]]), 3.4)[0]
+# one big wooden button for both (a stick through a ring would cross the slit)
+c0 = f.on(np.array([[-.8, Y(119.5), -20.]]), 1.6)[0]
 R = frame((0, .15, -1), (0, 1, 0))
-ax = unit(R[:, 0] + R[:, 1] * .22)
-v1, t1 = tube([c0 - ax * 9.5, c0 - ax * 8.8, c0 + ax * 4, c0 + ax * 8.5, c0 + ax * 10], [.6, 1.35, 1.3, 1.5, .8], 6)
-g = np.linspace(0, 2 * np.pi, 11)
-v2, t2 = tube([c0 + R[:, 0] * 4.4 * np.sin(x) + R[:, 1] * 3.6 * np.cos(x) - R[:, 2] * (1.1 * np.abs(np.sin(x)) - .4) for x in g], .8, 5)
-f.put(made([(v1, t1, 0, np.stack([(v1 - c0) @ R[:, 1], (v1 - c0) @ ax, (v1 - c0) @ R[:, 2]], 1)), (v2, t2, 1)], 44, lambda X: f.weights(len(X), chest=1.),
-           lambda a: pick(a['id'] < .5, wood(a['q'], hexc('#8a6b45')), iron(a['p'], a['n'], BRASS * .8)), crease=50))
+v1, t1, _ = spun([(.05, -.8), (4.6, -.8), (5.0, .1), (4.4, 1.1), (3.4, .8), (.05, .7)], 11)
+v1 = v1[:, [0, 2, 1]]
+f.put(made([(v1 @ R.T + c0, t1[:, ::-1], 0, v1)], 44, lambda X: f.weights(len(X), chest=1.),
+           lambda a: wood(a['q'], hexc('#8a6b45')) * np.where(np.abs(np.hypot(a['q'][:, 0], a['q'][:, 1]) - 3.6) < .45, .55, 1.)[:, None], crease=40))
 
 boot(f, hexc('#5a3e2c'), high=30, other=hexc('#6f4a35'))
 mitten(f, hexc('#74573a'), 'wool', other=hexc('#59503f'))
