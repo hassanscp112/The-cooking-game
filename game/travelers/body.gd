@@ -408,7 +408,7 @@ func _bend_over(dt: float) -> void:
 	var short := -1.0
 	for s in 2:
 		short = maxf(short, puppet.hand[s].origin.distance_to(arm_root(s)) - puppet.arm_length() * 0.985)
-	_stretch = clampf(_stretch + maxf(short, -0.05) * dt * 14.0, 0.0, 0.6)
+	_stretch = clampf(_stretch + maxf(short, -0.05) * dt * 22.0, 0.0, 0.7)
 
 
 ## the hips can't be higher than the legs are long
