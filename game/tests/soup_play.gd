@@ -3,6 +3,7 @@ extends "res://tests/play.gd"
 ## commands for the soup:
 ##   godot --write-movie DIR/film.avi --fixed-fps 30 res://tests/soup_play.tscn -- DIR "start; stir 4 3; ..."
 ## stir TURNS SECONDS (while a job runs), brews (what is in everything), heat KIND DEGREES, put KIND#N X Z (set a thing down there),
+## drop KIND#N PIECES (cut it and throw it in),
 ## tilt KIND#N DEGREES SECONDS (hold it in the air and tip it)
 
 
@@ -39,6 +40,20 @@ func _do(c: String) -> void:
 			var it := thing(w[1])
 			it.global_position = Vector3(float(w[2]), Kitchen.TOP + 0.004 + (float(w[4]) if w.size() > 4 else 0.0), float(w[3]))
 			it.reset_physics_interpolation()
+		"drop":                                             # drop KIND#N PIECES: cut into so many, one after the other into the pot
+			var f: Food = thing(w[1])
+			var axis := Vector3.UP if Foods.ALL[f.kind].axis == 1 else Vector3.BACK
+			var s: Vector2 = f.lump.along(axis)
+			var heap: Array[Food] = [f]
+			for i in range(1, int(w[2])):
+				var pc: Food = main.kitchen.get_node("Cuts")._split(f, axis, lerpf(s.x, s.y, float(i) / int(w[2])), main.kitchen.new_id(), true, 1)
+				if pc:
+					heap.append(pc)
+			var pot := thing("pot")
+			for i in heap.size():
+				heap[i].global_position = pot.global_position + Vector3(0.05 * cos(i * 2.4), 0.34, 0.05 * sin(i * 2.4))
+				heap[i].linear_velocity = Vector3.ZERO
+				await get_tree().create_timer(0.22).timeout
 		"stir":
 			var t := 0.0
 			var f := main.kitchen.flat
