@@ -52,7 +52,8 @@ void fragment() {
 	shine += fire_light * vec3(0.30, 0.27, 0.16) * streak * m.a * mix(0.12, 1.0, step(0.40, lum + 0.2 * sin(at.y * 90.0 + TIME))) * 5.0 / (6.0 + d2);
 	water *= step(-0.2, -abs(face.y - 1.0));
 	ALBEDO = mix(col, col * 0.25, water) * COLOR.r;
-	vec3 lit = col * (COLOR.r * from_sky(face) + mix(0.35, 1.0, COLOR.r) * from_sun(at, face) + mix(0.45, 1.0, COLOR.r) * from_fire(at, face, m.a, 0.0));
+	vec3 left = past_people(at);
+	vec3 lit = col * (COLOR.r * left.x * from_sky(face) + mix(0.35, 1.0, COLOR.r) * left.y * from_sun(at, face) + mix(0.45, 1.0, COLOR.r) * left.z * from_fire(at, face, m.a, 0.0));
 	EMISSION = mix(lit, shine * mix(0.6, 1.0, COLOR.r), water);
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
 }
