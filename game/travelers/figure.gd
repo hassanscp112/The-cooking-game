@@ -3,7 +3,6 @@ class_name Figure
 ## Any skeleton with the bones Puppet knows walks, sits, eats and reacts, whatever its measures. Cloth that hangs: see clothes.gd.
 
 const KINDS := {
-	"wool": {file = "traveler"},
 	"wanderer": {file = "wanderer", face = SLIM, face_wide = 0.168, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
 	"lantern": {file = "lantern", face = SLIM, face_wide = 0.16, arms = 0.11, back = 0.15, skirt = 0.17, thigh = 0.1, lap = 0.105, bottom = 0.095, pace = 0.8, stoop = 0.14},
 	"sleeper": {file = "sleeper", face = SLIM, face_wide = 0.176, arms = 0.12, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1, pace = 0.74, tired = 1.5},
@@ -54,7 +53,7 @@ static func travelers() -> Array:
 	return KINDS.keys().filter(func(k: String) -> bool: return not KINDS[k].get("cook", false))
 
 
-static func build(kind := "wool") -> Skeleton3D:
+static func build(kind: String) -> Skeleton3D:
 	var whole: Node = (load("res://assets/travelers/%s.glb" % KINDS[kind].file) as PackedScene).instantiate()
 	var sk: Skeleton3D = whole if whole is Skeleton3D else whole.find_children("*", "Skeleton3D", true, false)[0]
 	var own := whole.find_child("Face", true, false) as MeshInstance3D      # its own place for the face, points given from the head's joint

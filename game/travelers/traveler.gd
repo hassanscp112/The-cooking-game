@@ -13,13 +13,13 @@ signal gone
 const COUNTER := 1.0                       # height of the table
 const RIM := 0.0735                        # height of a bowl
 const ROUND := 0.084
+const LIVELY := 1.75                       # how much faster than a figure's own pace they all walk,
+const TEMPO := 1.5                         # and how much quicker they do everything else than it is written below. Hassan: "fast and funky"
 
 var kind := ""                             # which figure, see figure.gd
 var belly := 0.0
-var _mouth := "head"                      # which head drinks
 var _lips := Vector3(0, 0.035, -0.135)      # from the head's joint
 var face := Face.new()
-var face2: Face                            # of a second head under the same cloak
 var fire := Vector3.INF                    # what it warms its hands at
 var cook := Callable()                     # gives the place of a cook's eyes, or null
 var bowl: Item                             # what it holds
@@ -57,7 +57,8 @@ func dress(figure: Skeleton3D, kind_: String) -> void:
 	stoop = Figure.of(kind, "stoop")
 	arms_out = Figure.of(kind, "arms")
 	setup(figure)
-	pace = float(Figure.of(kind, "pace")) * sqrt(legs)
+	pace = float(Figure.of(kind, "pace")) * sqrt(legs) * LIVELY
+	hurry = 1.5
 	puppet.clothes.fit(Figure.of(kind, "back"), Figure.of(kind, "skirt"), Figure.of(kind, "thigh"))
 	var h := BoneAttachment3D.new()
 	figure.add_child(h)
@@ -74,16 +75,9 @@ func dress(figure: Skeleton3D, kind_: String) -> void:
 		face.transform = (Figure.of(kind, "face") as Transform3D) * Transform3D(Basis(Vector3.UP, PI))      # a flat picture looks to +Z, a traveler to -Z
 		_lips = face.position - Vector3(0, 0.49 * float(Figure.of(kind, "face_wide")), 0)
 	face.lights.connect(func(c: Color, much: float) -> void: Figure.shine(figure, c, much))
-	if puppet.at.has("head2"):
-		face2 = Face.new()
-		face2.draw(Figure.of(kind, "faces"))
-		face2.mesh = face.mesh
-		face2.transform = face.transform
-		var h2 := BoneAttachment3D.new()
-		figure.add_child(h2)
-		h2.bone_name = "head2"
-		h2.add_child(face2)
 	before_hands = _move_bowl
+	for w: Way in [hands[0], hands[1], _bowl_way]:
+		w.quick = TEMPO
 	_pitch_of_it = clampf(1.0 + (0.80 - puppet.tall_leg) * 0.7, 0.85, 1.2)
 	stepped.connect(func(s: int, hard: float) -> void: _hear("boot", puppet.foot[s].origin, 1.1 * hard))
 	sat.connect(_heard_sitting)
@@ -178,36 +172,12 @@ func _heard_sitting() -> void:
 	_hear("leather", p, 0.9)
 
 
-## a second head has its own mind: what it says to what the first one thinks, and what it comes round to
-const SECOND := {delighted = ["unsure", "delighted"], unsure = ["delighted", "unsure"], hot = ["delighted"], salty = ["delighted"], disgusted = ["disgusted"]}
-
-func _second(what: String, run: int) -> void:
-	look2 = _aside
-	if not await rest(0.9, run): return
-	for f: String in SECOND.get(what, []):
-		face2.say(f)
-		_hear("ember", puppet.joint("head2"), 0.9)
-		tilt2 = Vector3(0.0, 0.0, 0.16 if f == "unsure" else -0.10)
-		if not await rest(1.5, run): return
-		look2 = cook
-	tilt2 = Vector3.ZERO
-
-
-## the second one's glance at the first: not so far round that nobody else sees its face
-func _aside() -> Variant:
-	return global_transform * (puppet.joint("head") + Vector3(0, 0, -0.20))
-
-
 func _dark() -> void:
 	face.say("")
-	if face2:
-		face2.say("")
 
 
 func _show(what: String) -> void:
 	face.say(what)
-	if face2:
-		_second(what, _run)
 	_hear("ember", puppet.joint("head"), 1.3)
 
 
@@ -215,7 +185,6 @@ func _show(what: String) -> void:
 
 func new_run() -> int:
 	_run += 1
-	_mouth = "head"
 	_fallen = false
 	_bare = false
 	return _run
@@ -223,7 +192,7 @@ func new_run() -> int:
 
 ## waits, and says whether this is still what it should be doing
 func rest(secs: float, run: int) -> bool:
-	await get_tree().create_timer(secs, true, false, false).timeout
+	await get_tree().create_timer(secs / TEMPO, true, false, false).timeout
 	return is_inside_tree() and run == _run
 
 
@@ -283,9 +252,9 @@ func _carry() -> Transform3D:
 
 ## at the dark opening of the hood
 func _at_lips() -> Transform3D:
-	var n := puppet.neck2 if _mouth == "head2" else puppet.neck
+	var n := puppet.neck
 	var b := n * Basis(Vector3.RIGHT, _tip.now)
-	var lip := puppet.joint(_mouth) + n * _lips
+	var lip := puppet.joint("head") + n * _lips
 	return Transform3D(b, lip - b * Vector3(0, RIM, ROUND))
 
 
@@ -412,8 +381,6 @@ func _get_up(run: int) -> bool:
 func _pass_time(run: int) -> void:
 	while await rest(_luck.randf_range(1.2, 2.6), run):
 		breath = 1.0
-		if face2:
-			look2 = [cook, func() -> Variant: return fire, _aside][_luck.randi() % 3]
 		match _luck.randi_range(0, 4):
 			0, 1:                                                       # warms its hands
 				see(fire)
@@ -527,11 +494,11 @@ func _drink(run: int, tip: float, part: float) -> bool:
 	if not await rest(0.5, run): return false
 	_tip_to = tip
 	tilt = Vector3(0.20 + tip * 0.25, 0, 0)
-	_hear("slurp", puppet.joint(_mouth), 0.6)
+	_hear("slurp", puppet.joint("head"), 0.6)
 	if not await rest(0.35, run): return false
 	sip.emit(part)
 	if not await rest(0.55 + tip * 0.5, run): return false
-	_hear("gulp", puppet.joint(_mouth), 1.1)
+	_hear("gulp", puppet.joint("head"), 1.1)
 	_tip_to = 0.0
 	tilt = Vector3.ZERO
 	_bowl_way.go(_carry, 0.55)
@@ -549,15 +516,15 @@ func _react(what: String, run: int) -> void:
 			if not await rest(0.32, run): return
 			see(cook if cook.is_valid() else null)
 			tilt = Vector3(0.05, 0, 0)
-			for i in 6:                                                 # sways like somebody who knows a song
+			for i in 8:                                                 # bounces from one leg to the other
 				var k := 1.0 if i % 2 else -1.0
-				lean = Vector3(-0.02, 0, 0.11 * k)
-				tilt.z = -0.20 * k
-				shift = Vector3(0.022 * k, -0.018 if sitting == 0.0 else 0.0, 0)
-				shrug = Vector2(0.03, 0.0) if k > 0 else Vector2(0.0, 0.03)
-				if not await rest(0.21, run): return
-				shift.y = 0.0
-				if not await rest(0.21, run): return
+				lean = Vector3(-0.02, 0, 0.21 * k)
+				tilt.z = -0.34 * k
+				shift = Vector3(0.050 * k, -0.075 if sitting == 0.0 else 0.0, 0)
+				shrug = Vector2(0.055, 0.0) if k > 0 else Vector2(0.0, 0.055)
+				if not await rest(0.20, run): return
+				shift.y = 0.012 if sitting == 0.0 else 0.0
+				if not await rest(0.20, run): return
 		"unsure":
 			lean = Vector3(-0.05, 0, 0.05)
 			tilt = Vector3(0.04, 0.0, 0.34)
@@ -644,8 +611,6 @@ func eat_up() -> void:
 	see(fire)
 	for part: float in [0.24, 0.22, 0.20]:
 		if not await rest(_luck.randf_range(1.2, 2.2), run): return
-		if face2:
-			_mouth = "head2" if _mouth == "head" else "head"            # they take turns
 		if not await _drink(run, 0.65 + (0.5 if part < 0.21 else 0.0), part): return
 		see(fire)
 	state = "done"
@@ -753,8 +718,6 @@ func skip_to(where: Vector3, facing: float, sits: bool, face_: String, has: Item
 	else:
 		stand_at(where, facing)
 	face.say(face_)
-	if face2:
-		face2.say(SECOND[face_][-1] if SECOND.has(face_) else "")
 	if has:
 		bowl = has
 		_bowl_way.jump(_carry)
