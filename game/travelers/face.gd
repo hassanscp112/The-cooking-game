@@ -15,7 +15,7 @@ var _want := 0.0
 var _t := 0.0
 
 
-func _init(wide := 0.27) -> void:
+func _init(wide := 0.215) -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(wide, wide)
 	mesh = q

@@ -139,6 +139,8 @@ func _do(c: String) -> void:
 				var to := t.global_transform * Vector3(0, 1.0, -0.30)
 				h.aim = Transform3D(Basis(Vector3.UP, PI), from.lerp(to, smoothstep(0.5, 2.5, s))) * h.grip
 			print("handed over after ", snappedf(s, 0.1))
+			me.place = Vector2(-0.4, -0.75)                    # and back out of the picture
+			h.aim = Transform3D(Basis(), Vector3(-0.1, 0.8, -0.7))
 		"say":
 			for t: Traveler in g.who.values():
 				t.face.say(w[1] if w.size() > 1 else "")
@@ -147,6 +149,7 @@ func _do(c: String) -> void:
 			me.yaw = float(w[3])
 			me.pitch = float(w[4])
 		"cam":
+			_with = Vector3.ZERO
 			main.set_process(false)
 			main.title_cam.fov = float(w[7])
 			main.title_cam.make_current()

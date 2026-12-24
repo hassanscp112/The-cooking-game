@@ -7,7 +7,7 @@ uniform vec2 cells = vec2(22.0);       // one picture with its dark rim
 uniform vec2 sheet = vec2(2.0, 6.0);         // moments side by side, faces below each other
 uniform vec2 which = vec2(0.0);
 uniform float lit : hint_range(0.0, 1.0) = 0.0;   // how many of the dots are there
-uniform float power = 0.8;
+uniform float power = 1.0;
 
 float rnd(vec2 p) {
 	return fract(52.9829189 * fract(dot(p + 7.0, vec2(0.06711056, 0.00583715))));

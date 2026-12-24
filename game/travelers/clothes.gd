@@ -72,8 +72,8 @@ func _skirt() -> void:
 		var i: int = p.at.tail
 		var under := smoothstep(0.35, 0.95, sit)                       # goes along under the thighs when it sits down
 		var back := clampf(-_ran.z, -1.0, 1.5) * 0.10
-		p.turn[i] = p.hips.basis * Basis(Vector3.RIGHT, lerpf(-back, 1.50, under))
-		p.bones.set_bone_pose_scale(i, Vector3(1.0, lerpf(1.0, 0.62, under), lerpf(1.0, 0.42, under)))
+		p.turn[i] = p.hips.basis * Basis(Vector3.RIGHT, lerpf(-back, 1.60, under))
+		p.bones.set_bone_pose_scale(i, Vector3(lerpf(1.0, 0.86, under), lerpf(1.0, 0.46, under), lerpf(1.0, 0.42, under)))
 
 
 func _small(dt: float) -> void:
@@ -89,7 +89,7 @@ func _small(dt: float) -> void:
 		var s: Vector2 = _bag.follow(Vector2(h.x + 0.25 * clampf(-_ran.z, -1.0, 1.0), h.z), dt)
 		p.turn[i] = Basis(Vector3.UP, h.y) * Basis.from_euler(Vector3(h.x - s.x, 0, h.z - s.y).limit_length(0.5) + Vector3(0.30, 0, 0.16) * sit)
 		var q: int = p.up[i]
-		p.bones.set_bone_pose_position(i, p.rest[i] - p.rest[q] + Vector3(0.022, 0.055, -0.03) * sit)
+		p.bones.set_bone_pose_position(i, p.rest[i] - p.rest[q] + Vector3(0.085, 0.045, 0.085) * sit)
 
 
 # ------------------------------------------------------------ the cloak
@@ -126,6 +126,7 @@ func _fall(dt: float, g: Transform3D, inv: Transform3D) -> void:
 	var chest := p.place[p.at.chest]
 	var knees: Array[Vector3] = [p.place[p.at.knee_R], p.place[p.at.knee_L]]
 	var feet: Array[Vector3] = [p.place[p.at.foot_R], p.place[p.at.foot_L]]
+	var skirt := hips + (p.turn[p.at.tail] if p.at.has("tail") else p.hips.basis) * Vector3(0, -0.50, 0.0)
 	var sit := body.sitting
 	var log_r := body.seat * 0.5
 	var low := body.position.y + 0.025
@@ -157,6 +158,8 @@ func _fall(dt: float, g: Transform3D, inv: Transform3D) -> void:
 		for i in _now.size():
 			var q := inv * _now[i]
 			q = _out_of(q, hips + Vector3(0, -0.02, 0.0), chest, 0.185)
+			if sit < 0.4:
+				q = _out_of(q, hips, skirt, 0.205)
 			for s in 2:
 				q = _out_of(q, hips + Vector3(Puppet.SIGN[s] * 0.09, 0, 0), knees[s], 0.150)
 				q = _out_of(q, knees[s], feet[s], 0.115)

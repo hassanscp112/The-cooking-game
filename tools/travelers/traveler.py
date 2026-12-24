@@ -15,7 +15,7 @@ noise, noise2 = Noise(3), Noise(11)
 
 # ------------------------------------------------------------ bones
 MID = [('hips', '', (0, 80, 0)), ('spine', 'hips', (0, 91, .8)), ('chest', 'spine', (0, 105, 1.2)), ('neck', 'chest', (0, 128, .5)), ('head', 'neck', (0, 136, 0)),
-       ('tip', 'head', (0, 152, 17)), ('tail', 'hips', (0, 80, 9)), ('bag', 'hips', (22.5, 87, -5))]
+       ('tip', 'head', (0, 156, 17)), ('tail', 'hips', (0, 80, 9)), ('bag', 'hips', (17.5, 88, -10.5))]
 SIDE = [('collar_', 'chest', (5, 123, 0)), ('arm_', 'collar_', (19.5, 121, 1)), ('elbow_', 'arm_', (30, 98, 2)), ('hand_', 'elbow_', (39, 77, -1)),
         ('finger_a_', 'hand_', (42.6, 67.5, -2)), ('finger_b_', 'finger_a_', (44.4, 62.7, -2.5)), ('thumb_a_', 'hand_', (38.8, 73, -5.6)),
         ('thigh_', 'hips', (10.5, 78, 0)), ('knee_', 'thigh_', (11.5, 43.5, -1.5)), ('foot_', 'knee_', (12, 9.5, 3)), ('toe_', 'foot_', (12.5, 3.5, -9.5)),
@@ -192,10 +192,10 @@ def worn(c, a, p, dirt=.55, high=34.):
     return over(c, hexc('#3a2a1c'), mud)
 
 
-CAPE, STRIPE = hexc('#857a6b'), hexc('#6b342d')
+CAPE, STRIPE = hexc('#93806b'), hexc('#6b342d')
 TUNIC, SLEEVE, CUFF = hexc('#64504a'), hexc('#a5865a'), hexc('#b1946a')
 TROUSERS, TURNUP = hexc('#7a573d'), hexc('#96764f')
-BOOT, SOLE, BELT, BAG, FLAP = hexc('#6d4030'), hexc('#35231a'), hexc('#4a2d1c'), hexc('#96693a'), hexc('#a87943')
+BOOT, SOLE, BELT, BAG, FLAP = hexc('#664636'), hexc('#35231a'), hexc('#4a2d1c'), hexc('#96693a'), hexc('#a87943')
 SKIN, BRASS = hexc('#cf9068'), hexc('#a98a4a')
 
 
@@ -212,11 +212,11 @@ def hood():
                   [-10.6, -15.6, 127.5, 151, 174.8, 16.6, 1.45, .3],
                   [-4.0, -5.0, 126.0, 150, 178.0, 18.8, 1.55, 1.0],
                   [3.0, 6.5, 125.5, 149, 180.6, 20.4, 1.50, 1.6],
-                  [10.0, 16.0, 126.5, 147, 178.5, 20.2, 1.50, 2.0],            # pinched: here the crest falls over
-                  [17.5, 24.0, 128.0, 146, 170.0, 18.2, 1.60, 1.8],
-                  [24.0, 28.5, 132.0, 144, 158.0, 12.6, 1.75, 1.2],
-                  [28.0, 30.0, 137.5, 142.0, 147.0, 5.5, 1.8, .3],
-                  [29.6, 29.7, 141.99, 142.0, 142.01, .02, 1.8, 0]])
+                  [8.5, 17.0, 127.0, 148, 178.6, 19.8, 1.45, 2.0],            # pinched: here the crest falls over
+                  [13.5, 26.0, 130.0, 148, 172.5, 17.2, 1.50, 1.8],
+                  [17.5, 32.0, 134.5, 148, 163.5, 11.6, 1.6, 1.2],
+                  [23.0, 34.5, 140.5, 147.0, 154.0, 5.6, 1.7, .3],
+                  [33.0, 33.1, 145.49, 145.5, 145.51, .02, 1.8, 0]])
     m = 18
     a = np.linspace(0, 2 * np.pi, m + 1)
     s, c = np.sin(a), -np.cos(a)
@@ -246,9 +246,11 @@ def hood():
     lit = np.array([.0, 1., .75, .16, 0, 0, 0, 0, 0, 0, 0])[:, None]
 
     def paint(a):
-        c = woven(a['u'], a['v'], CAPE)
-        c = worn(c, a, a['p'], 0)
-        c = c * np.where(a['v'] > 9.5, 1., 1.08)[:, None]
+        p = a['p']
+        panel = p[:, 2] + .10 * (p[:, 1] - 150) > 15.5                                       # the back is a piece of its own, sewn on
+        c = np.where(panel[:, None], woven(*flat(p, a['n']), CAPE), woven(a['u'], a['v'], CAPE))
+        c = worn(c, a, p, 0)
+        c = np.where((np.abs(p[:, 2] + .10 * (p[:, 1] - 150) - 15.5) < .55)[:, None], c * .66, c)
         c = np.where((np.abs(a['v'] - 14.4) < .5)[:, None], c * .62, c)                     # the hem of the rim
         c = np.where((stitches(a['u'], a['v'], 13.2))[:, None], c * 1.35, c)
         return c
@@ -287,10 +289,12 @@ def cape():
     U, V = lengths(P)
     x = np.abs(P[..., 0]).ravel()
     y = P[..., 1].ravel()
-    arm = step(12, 31, x) * .62 * step(127, 114, y)
+    arm = step(9, 25, x) * .90 * step(129, 115, y)
     right = P[..., 0].ravel() > 0
     neck = step(126, 132, y) * .5
-    w = weights(x.size, chest=(1 - arm) * (1 - neck), neck=neck * (1 - arm), arm_R=arm * right, arm_L=arm * ~right)
+    up = step(5, 13, x)                                                        # goes up with the shoulders
+    rest = (1 - arm) * (1 - neck)
+    w = weights(x.size, chest=rest * (1 - up), collar_R=rest * up * right, collar_L=rest * up * ~right, neck=neck * (1 - arm), arm_R=arm * right, arm_L=arm * ~right)
     long = V.max()
 
     def paint(a):
@@ -352,7 +356,7 @@ def tunic():
     for k, (y, rx, rz) in enumerate(R):
         f = z * grow[k]
         drop = np.where(k == 11, 2.2 * np.sin(3 * t + 1) - 1.5 * np.abs(np.sin(t)), 0)
-        rows.append(np.stack([(rx + f) * np.sin(t), y + drop, (rz + f) * np.cos(t) * np.where(np.cos(t) < 0, 1 - .27 * step(88, 70, y), 1) + .4], 1))
+        rows.append(np.stack([(rx + f) * np.sin(t), y + drop, (rz + f) * np.cos(t) * (1 - np.where(np.cos(t) < 0, .27, .16) * step(88, 70, y)) + .4], 1))
         folds.append(f / 1.5)
     P = np.array(rows)
     U, V = lengths(P)
@@ -362,9 +366,9 @@ def tunic():
     side = step(10, 24, np.abs(x))
     down = step(80, 60, y)
     mid = step(9, 0, np.abs(x)) * step(-8, -16, zz)                            # sinks in between the legs
-    leg = down * np.clip(front + .45 * side * (1 - front), 0, 1) * (1 - .38 * mid)
-    hang = step(52, 40, y) * front
-    tail = step(86, 70, y) * (1 - np.clip(front + .45 * side * (1 - front), 0, 1))
+    leg = down * np.clip(front + .95 * side * (1 - front), 0, 1) * (1 - .38 * mid)
+    hang = step(52, 40, y)
+    tail = step(86, 70, y) * (1 - np.clip(front + .95 * side * (1 - front), 0, 1))
     hips = step(103, 88, y) * (1 - leg - tail)
     chest = step(96, 110, y)
     w = weights(x.size, chest=chest, spine=np.clip(1 - chest - step(103, 88, y), 0, 1), hips=np.clip(hips, 0, 1), tail=tail,
@@ -423,20 +427,20 @@ def sleeve():
 
 def trousers():
     A, K, F0 = where['thigh_R'], where['knee_R'], where['foot_R']
-    path = [A + (0, -6, 0), A * .55 + K * .45, A * .25 + K * .75, K + (0, 2, 0), K * .78 + F0 * .22, K * .55 + F0 * .45, K * .48 + F0 * .52, K * .47 + F0 * .53, K * .23 + F0 * .77, K * .24 + F0 * .76, K * .30 + F0 * .70]
-    rad = [9.4, 8.9, 8.6, 8.4, 8.1, 7.8, 7.8, 9.0, 9.7, 8.6, 6.0]
-    P, F = pipe(path, rad, 10, 9, [.2, .4, .5, .6, .5, .4, .2, .15, .2, .1, 0])
+    path = [A * .32 + K * .68, K + (0, 3, 0), K * .78 + F0 * .22, K * .55 + F0 * .45, K * .48 + F0 * .52, K * .47 + F0 * .53, K * .23 + F0 * .77, K * .24 + F0 * .76, K * .30 + F0 * .70]
+    rad = [7.4, 8.0, 8.0, 7.8, 7.8, 9.0, 9.7, 8.6, 6.0]
+    P, F = pipe(path, rad, 10, 9, [.2, .5, .5, .4, .2, .15, .2, .1, 0])
     U, V = lengths(P)
-    bend = np.array([0, 0, .12, .5, .95, 1, 1, 1, 1, 1, 1])[:, None] * np.ones((1, 11))
+    bend = np.array([.06, .5, .95, 1, 1, 1, 1, 1, 1])[:, None] * np.ones((1, 11))
     w = weights(bend.size, thigh_R=(1 - bend).ravel(), knee_R=bend.ravel())
-    band = V[6, 0] + .4
+    band = V[4, 0] + .4
 
     def paint(a):
         c = woven(a['u'], a['v'], TROUSERS, 'burlap')
         c = np.where((a['v'] > band)[:, None], woven(a['u'], a['v'], TURNUP, 'burlap'), c)
         c = worn(c, a, a['p'], .5, 30)
         return np.where((np.abs(a['v'] - band - 1.2) < .5)[:, None], c * .72, c)
-    dark = np.array([1, 1, 1, 1, 1, 1, .8, 1, 1, .7, .1])[:, None]
+    dark = np.array([1, 1, 1, 1, .8, 1, 1, .7, .1])[:, None]
     mid = lambda q: q - np.stack([np.interp(-q[:, 1], [-78, -43.5, -9.5], [10.5, 11.5, 12]), q[:, 1], np.interp(-q[:, 1], [-78, -43.5, -9.5], [0, -1.5, 3])], 1)
     return cloth(P, U, V, w, paint, mid, closed=True, thick=.01, shade=dark, inside=0., at=dict(fold=F))
 
@@ -497,7 +501,7 @@ def hand():
         n = -n
     HAND.update(d=d, s=s, n=n)
     tips = []
-    for k, (o, l) in enumerate(((3.6, 8.6), (1.25, 9.6), (-1.15, 9.0), (-3.45, 7.4))):
+    for k, (o, l) in enumerate(((4.05, 8.0), (1.38, 9.0), (-1.32, 8.5), (-3.95, 7.0))):
         a = A + s * o - d * 1.0
         b = E + s * o * .97 + n * .3
         c = A + s * o * .92 + d * l + n * .9
@@ -506,11 +510,11 @@ def hand():
     def f(p):
         q = p - W
         x, y, z = q @ d, q @ s, q @ n
-        palm = box(np.stack([x, y, z], -1), (5.3, 0, .1), (5.0, 4.9 - .05 * 0, 2.35), 2.1)
+        palm = box(np.stack([x, y, z], -1), (5.3, 0, .1), (5.0, 5.35, 2.45), 2.1)
         o = smin(palm, cone(p, W - d * 5, W + d * 2.5, 3.1, 3.3), 2.2)
         for a, b, c in tips:
-            fing = np.minimum(cone(p, a, b, 1.42, 1.36), cone(p, b, c, 1.36, 1.12))
-            o = smin(o, fing, .35)
+            fing = np.minimum(cone(p, a, b, 1.42, 1.38), cone(p, b, c, 1.38, 1.25))
+            o = smin(o, fing, .12)
         th = np.minimum(cone(p, T - d * 1.5 - s * 1.2, T + d * 3.4 + s * 1.5 + n * .8, 1.9, 1.6), cone(p, T + d * 3.4 + s * 1.5 + n * .8, T + d * 7.0 + s * 1.9 + n * 1.8, 1.55, 1.25))
         return smin(o, th, .9)
 
@@ -521,11 +525,11 @@ def hand():
         u, v = flat(p, a['n'])
         c = SKIN * (1 + (photo('leather', u, v, 30).mean(-1, keepdims=True) - 1) * .35)
         c = c * (1 + .06 * (rand(np.floor(u / 1.8), np.floor(v / 1.8)) * 2 - 1))[:, None]
-        gap = np.min([np.abs(y - g) for g in (2.42, .05, -2.3)], 0)
-        c = np.where((x > 8.6)[:, None] & (gap < .42)[:, None], c * [.50, .40, .36], c)          # between the fingers
+        gap = np.min([np.abs(y - g) for g in (2.72, .03, -2.64)], 0)
+        c = np.where((x > 8.6)[:, None] & (gap < .42)[:, None], c * [.60, .50, .46], c)          # between the fingers
         out = (q @ n) < 0
         kn = (np.abs(x - 9.6) < .9) | (np.abs(x - 14.6) < .7)
-        c = np.where((kn & out)[:, None], c * [1.05, .86, .80], c)
+        c = np.where((kn & out)[:, None], c * [1.0, .92, .88], c)
         c = over(c, hexc('#7c4c34'), step(.6, .8, noise2.fbm(p, .35, 2)) * .35)
         return over(c, hexc('#5a3a2a'), step(1.5, -3, x) * .6)
 
@@ -537,35 +541,44 @@ def hand():
         a_ = step(LA - 1.6, LA + 1.0, x)
         b_ = step(LB - 1.0, LB + 1.0, x)
         return weights(len(v), thumb_a_R=thumb, finger_a_R=(a_ - b_) * (1 - thumb), finger_b_R=b_ * (1 - thumb), hand_R=(1 - a_) * (1 - thumb))
-    return solid_part(f, W + (-9, -24, -12), W + (12, 8, 9), .38, 360, 128, w, paint, crease=50)
+    return solid_part(f, W + (-9, -24, -12), W + (12, 8, 9), .34, 420, 128, w, paint, crease=50)
+
+
+BAG_TURN = np.radians(38.)                                                      # it sits on the front of the hip and looks forward and out
 
 
 def bag():
-    O = where['bag'] + V3(4.6, -2.5, 0)
+    O = where['bag'] + V3(3.6, -4.0, -2.4)
+    c, s = np.cos(BAG_TURN), np.sin(BAG_TURN)
+    X, Z = V3(c, 0, -s), V3(s, 0, c)                                            # away from the body, along the belt
 
-    def body(p):
+    def own(p):
         q = p - O
+        return np.stack([q @ X, q[..., 1], q @ Z], -1)
+
+    def body(q):
         k = 1 + .013 * np.clip(-q[..., 1], 0, 20)                                # wider below
-        return box(np.stack([q[..., 2] / k, q[..., 1] + 9.6, q[..., 0] / k], -1), (0, 0, 0), (7.0, 8.0, 3.6), 1.7) * .9
+        return box(np.stack([q[..., 2] / k, q[..., 1] + 9.6, q[..., 0] / k], -1), (0, 0, 0), (7.0, 8.0, 3.4), 1.7) * .9
 
-    def flap(p):
-        q = p - O
-        d = box(np.stack([q[..., 2], q[..., 1] + 5.2 - .035 * q[..., 2] ** 2, q[..., 0]], -1), (0, 0, .5), (7.9, 4.3, 4.3), 1.6)
-        return d
+    def flap(q):
+        return box(np.stack([q[..., 2], q[..., 1] + 5.2 - .035 * q[..., 2] ** 2, q[..., 0]], -1), (0, 0, .5), (7.9, 4.3, 4.1), 1.6)
 
-    def strap(p):
-        q = p - O
-        a = box(np.stack([q[..., 2], q[..., 1], q[..., 0]], -1), (0, -10.6, 4.7), (1.1, 3.0, .7), .3)
-        b = np.minimum(box(q, (-1.6, 1.2, 5.0), (.8, 4.2, 1.1), .3), box(q, (-1.6, 1.2, -5.0), (.8, 4.2, 1.1), .3))
+    def strap(q):
+        a = box(np.stack([q[..., 2], q[..., 1], q[..., 0]], -1), (0, -10.6, 4.5), (1.2, 3.0, .7), .3)
+        b = np.minimum(box(q, (-2.2, 2.4, 5.0), (.8, 5.2, 1.1), .3), box(q, (-2.2, 2.4, -5.0), (.8, 5.2, 1.1), .3))
         return np.minimum(a, b)
-    f = lambda p: np.minimum(np.minimum(body(p), flap(p)), strap(p))
+
+    def f(p):
+        q = own(p)
+        return np.minimum(np.minimum(body(q), flap(q)), strap(q))
 
     def paint(a):
         p = a['p']
-        q = p - O
-        u, v = flat(p, a['n'])
-        is_flap = flap(p) < .25
-        is_strap = strap(p) < .2
+        q = own(p)
+        n = np.stack([a['n'] @ X, a['n'][:, 1], a['n'] @ Z], -1)
+        u, v = flat(q, n)
+        is_flap = flap(q) < .25
+        is_strap = strap(q) < .2
         g = photo('leather', u, v, 30)
         sq = (1 + .13 * (rand(np.floor(u / 2.4), np.floor(v / 2.4)) * 2 - 1))[:, None]
         c = np.where(is_flap[:, None], FLAP, BAG) * g ** .8 * sq
@@ -573,10 +586,10 @@ def bag():
         c = np.where(rim[:, None], c * .62, c)
         c = np.where((~is_flap & (np.abs(np.abs(q[:, 2]) - 6.4) < .5))[:, None], c * .7, c)
         c = np.where(is_strap[:, None], BELT * g ** .8, c)
-        buckle = is_strap & (np.abs(q[:, 1] + 10.6) < 1.3) & (q[:, 0] > 4)
-        c = np.where(buckle[:, None], hexc('#c9bfae'), c)
+        buckle = is_strap & (np.abs(q[:, 1] + 10.6) < 1.4) & (q[:, 0] > 3.6)
+        c = np.where(buckle[:, None], hexc('#b9ac94'), c)
         return over(c, hexc('#3c2614'), step(.58, .8, noise.fbm(p, .2, 3)) * .5)
-    return solid_part(f, O + (-7, -20, -11), O + (8, 7, 11), .42, 210, 128, lambda v: weights(len(v), bag=1.), paint)
+    return solid_part(f, O + (-13, -20, -13), O + (13, 9, 13), .42, 230, 128, lambda v: weights(len(v), bag=1.), paint)
 
 
 def belt():
