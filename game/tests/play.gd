@@ -212,6 +212,9 @@ func _do(c: String) -> void:
 				var b := Basis(Quaternion(n, Vector3.UP))
 				pc.global_transform = Transform3D(b, Vector3(float(w[6]), 1.035 - pc.lump.along(n).x + pc.mid.dot(n), float(w[7])))
 				pc.freeze = true
+		"done":                                             # done NAME 0..1: how well cooked it is
+			main.kitchen.get_node("Liquids")._given[thing(w[1]).id] = float(w[2])
+			thing(w[1]).set_cooked(float(w[2]))
 		"watch":
 			_watch = not _watch
 		"pieces":                                           # how every piece of a food lies: place, size, how far it has tipped over
