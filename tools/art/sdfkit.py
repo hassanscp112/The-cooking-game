@@ -56,7 +56,9 @@ class Noise:
         self.g, self.n = g, n
 
     def __call__(self, p, scale=1.):
-        q = np.asarray(p) * scale
+        q = np.asarray(p, float) * scale
+        if q.ndim == 1:
+            return self(q[None] / scale, scale)[0]
         return ndimage.map_coordinates(self.g, np.moveaxis(q, -1, 0) % self.n, order=1, mode='grid-wrap')
 
     def fbm(self, p, scale=1., o=4):
@@ -188,6 +190,8 @@ class Glb:
         a = np.ascontiguousarray(a)
         ct = {'f': 5126, 'H': 5123, 'I': 5125, 'B': 5121}[a.dtype.char]
         d = dict(bufferView=self.view(a.tobytes(), target), componentType=ct, count=len(a), type=kind)
+        if ct == 5121 and kind == 'VEC4':
+            d['normalized'] = True                   # colours, 0..255
         if kind == 'VEC3':
             d['min'], d['max'] = a.min(0).tolist(), a.max(0).tolist()
         self.j['accessors'].append(d)
@@ -197,9 +201,11 @@ class Glb:
         self.j['materials'].append(dict(name=name))
         return len(self.j['materials']) - 1
 
-    def add(self, name, v, n, uv, t, mat, skin=None, joints=None, weights=None, at=(0, 0, 0)):
+    def add(self, name, v, n, uv, t, mat, skin=None, joints=None, weights=None, at=(0, 0, 0), colours=None):
         at_ = dict(POSITION=self.acc(v.astype(np.float32), 'VEC3', 34962), NORMAL=self.acc(n.astype(np.float32), 'VEC3', 34962),
                    TEXCOORD_0=self.acc(uv.astype(np.float32), 'VEC2', 34962))
+        if colours is not None:
+            at_['COLOR_0'] = self.acc((np.clip(colours, 0, 1) * 255 + .5).astype(np.uint8), 'VEC4', 34962)
         if joints is not None:
             at_['JOINTS_0'] = self.acc(joints.astype(np.uint16), 'VEC4', 34962)
             at_['WEIGHTS_0'] = self.acc(weights.astype(np.float32), 'VEC4', 34962)
@@ -210,6 +216,12 @@ class Glb:
         elif any(at):
             nd['translation'] = list(map(float, at))
         self.j['nodes'].append(nd)
+        self.j['scenes'][0]['nodes'].append(len(self.j['nodes']) - 1)
+
+    def again(self, name, like, matrix):
+        """the mesh called `like` once more, somewhere else; matrix: 4 x 4, rows"""
+        m = next(i for i, x in enumerate(self.j['meshes']) if x['name'] == like)
+        self.j['nodes'].append(dict(name=name, mesh=m, matrix=[float(v) for v in np.asarray(matrix, float).T.reshape(-1)]))
         self.j['scenes'][0]['nodes'].append(len(self.j['nodes']) - 1)
 
     def skeleton(self, names, parents, pos):

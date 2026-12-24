@@ -1,16 +1,20 @@
 class_name Clearing
 extends Node3D
-## The place: the cart in a forest clearing at night, its lanterns, and the solid parts you can put things on.
+## The place: a cart stopped for the night between giant trunks, its lanterns, a camp fire, and the solid parts you can put things on.
 
-const NIGHT := Color("1b211f")
+const NIGHT := Color("211e19")
 const LANTERNS := [Vector3(-0.78, 2.16, 0.63), Vector3(0.78, 2.16, -0.63)]
+const FIRE := Vector3(2.35, 0.0, 2.75)                       # the same place as in tools/art/place.py
 var key := SpotLight3D.new()
+var fire := OmniLight3D.new()
+var _lit: Array[ShaderMaterial] = []
 
 
 func _ready() -> void:
 	_light()
 	_cart()
 	_forest()
+	_fire()
 
 
 func _light() -> void:
@@ -20,7 +24,7 @@ func _light() -> void:
 	e.background_color = NIGHT
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("5f7690")
-	e.ambient_light_energy = 0.13
+	e.ambient_light_energy = 0.2
 	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	e.fog_enabled = true                                     # a wall one looks into, in the colour of the night
 	e.fog_mode = Environment.FOG_MODE_DEPTH
@@ -33,8 +37,8 @@ func _light() -> void:
 	we.environment = e
 	add_child(we)
 	# the lantern at the front left is the key: the shadow under a hand tells you how high it is
-	key.light_color = Color("ffbe88")
-	key.light_energy = 1.7
+	key.light_color = Color("ffc697")
+	key.light_energy = 1.25
 	key.spot_range = 5.2
 	key.spot_angle = 68.0
 	key.spot_angle_attenuation = 0.8
@@ -62,7 +66,9 @@ func _light() -> void:
 
 func _cart() -> void:
 	var file := "res://assets/cart/cart.glb"
-	for part in [["Cart", Paint.mat("res://assets/cart/cart.png")], ["Lanterns", Paint.mat(Cards.KIT_PAINT)], ["Lantern_Glow", Paint.mat(Cards.KIT_PAINT, 1.6)]]:
+	var wood := Paint.mat("res://assets/cart/cart.png")
+	wood.set_shader_parameter("tint", Color(0.80, 0.77, 0.74))        # years of smoke: the food has to be the brightest thing
+	for part in [["Cart", wood], ["Lanterns", Paint.mat(Cards.KIT_PAINT)], ["Lantern_Glow", Paint.mat(Cards.KIT_PAINT, 1.6)]]:
 		var m := Paint.part(file, part[0])
 		m.material_override = part[1]
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # its shade is painted on the ground
@@ -90,70 +96,51 @@ func _cart() -> void:
 	add_child(b)
 
 
+## Ground, trunks, boughs, the camp fire: all from one file that tools/art/place.py builds out of photo scans.
 func _forest() -> void:
-	var g := MeshInstance3D.new()
-	g.mesh = PlaneMesh.new()
-	g.mesh.size = Vector2(22, 22)
-	g.material_override = Paint.mat("res://assets/forest/ground.png")
-	g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(g)
-	var far := MeshInstance3D.new()
-	var cy := CylinderMesh.new()
-	cy.top_radius = 24.0
-	cy.bottom_radius = 24.0
-	cy.height = 22.0
-	cy.radial_segments = 32
-	cy.rings = 1
-	cy.cap_bottom = false
-	far.mesh = cy
-	var sm := ShaderMaterial.new()
-	sm.shader = preload("res://look/sky.gdshader")
-	sm.set_shader_parameter("paint", load("res://assets/forest/distance.png"))
-	sm.set_shader_parameter("night", NIGHT)
-	far.material_override = sm
-	far.position.y = 8.2
-	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(far)
-	var skirt := MeshInstance3D.new()                        # the ground between the last trees and the painted ones
-	skirt.mesh = PlaneMesh.new()
-	skirt.mesh.size = Vector2(60, 60)
-	skirt.position.y = -0.03
-	var gm := StandardMaterial3D.new()
-	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	gm.albedo_color = NIGHT
-	skirt.material_override = gm
-	skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(skirt)
+	var tiles := {
+		"Ground": ["earth", "leaves", "moss"], "Trunk_0": ["bark", "moss", "moss"], "Trunk_1": ["bark", "moss", "moss"],
+		"Rocks": ["stone", "moss", "moss"], "Fire_Stones": ["stone", "burned", "moss"], "Logs": ["bark", "burned", "moss"],
+		"Log_Ends": ["log_end", "burned", "moss"], "Tripod": ["wood", "burned", "moss"], "Rope": ["rope", "burned", "moss"],
+		"Cauldron": ["iron", "burned", "moss"]}
+	var leaves := {"Bough": Color(0.75, 0.85, 0.8), "Fern": Color(0.8, 0.8, 0.66), "Grass": Color(1.0, 0.92, 0.72)}
+	var place: Node = (load("res://assets/place/place.glb") as PackedScene).instantiate()
+	var many := {}
+	for n: Node3D in place.get_children():
+		var kind := String(n.name).get_slice("_AT_", 0)
+		if n.name != kind:
+			if not many.has(kind):
+				many[kind] = []
+			many[kind].append(n.transform)
+	for kind: String in tiles.keys() + leaves.keys():
+		var mesh: Mesh = (place.get_node(kind) as MeshInstance3D).mesh
+		var m := ShaderMaterial.new()
+		if kind in tiles:
+			m.shader = preload("res://look/scan.gdshader")
+			for i in 3:
+				m.set_shader_parameter("tile_" + "abc"[i], load("res://assets/scans/%s.png" % tiles[kind][i]))
+		else:
+			m.shader = preload("res://look/leaf.gdshader")
+			m.set_shader_parameter("tile_a", load("res://assets/place/leaves.png"))
+			m.set_shader_parameter("tint", leaves[kind])
+			m.set_shader_parameter("sway", 0.05 if kind == "Bough" else 0.02)
+		if many.has(kind):
+			_many(mesh, m, many[kind])
+		else:
+			var one := MeshInstance3D.new()
+			one.mesh = mesh
+			one.material_override = m
+			one.name = kind
+			_still(one)
+		_lit.append(m)
+	place.free()
 
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
-	var firs := []
-	for i in 26:
-		var a := TAU * i / 26.0 + rng.randf_range(-0.09, 0.09)
-		var r := rng.randf_range(6.6, 8.2) if i % 2 else rng.randf_range(9.2, 13.0)
-		var p := Vector3(cos(a) * r * 1.1, 0, sin(a) * r)
-		if absf(p.z + 3.4) < 1.0 and absf(p.x) > 4.0:       # leave the road open
-			p.z += 2.4
-		firs.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.85, 1.35)), p))
-	var fir := Paint.part("res://assets/forest/forest.glb", "Fir")
-	_many(fir.mesh, Paint.mat("res://assets/forest/fir.png"), firs)
-	fir.free()
-	var q := QuadMesh.new()
-	q.size = Vector2(0.55, 0.55)
-	q.center_offset = Vector3(0, 0.25, 0)
-	var pm := ShaderMaterial.new()
-	pm.shader = preload("res://look/plants.gdshader")
-	pm.render_priority = 120
-	pm.set_shader_parameter("paint", load("res://assets/forest/plants.png"))
-	var tufts := []
-	while tufts.size() < 190:
-		var a := rng.randf() * TAU
-		var r := rng.randf_range(3.4, 10.0)
-		var p := Vector3(cos(a) * r * 1.2, 0, sin(a) * r)
-		if absf(p.z + 3.2) < 1.3 and rng.randf() < 0.9:
-			continue
-		tufts.append(Transform3D(Basis(Vector3.UP, rng.randf() * PI).scaled(Vector3.ONE * rng.randf_range(0.7, 1.7)), p))
-	_many(q, pm, tufts)
+
+## things that never move: the fire lights them in their own shader, its lamp is only for hands, food and guests
+func _still(n: GeometryInstance3D) -> void:
+	n.layers = 2
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
 
 
 func _many(mesh: Mesh, m: Material, at: Array) -> void:
@@ -166,5 +153,65 @@ func _many(mesh: Mesh, m: Material, at: Array) -> void:
 	var n := MultiMeshInstance3D.new()
 	n.multimesh = mm
 	n.material_override = m
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(n)
+	_still(n)
+
+
+func _fire() -> void:
+	var bed := PlaneMesh.new()
+	bed.size = Vector2(1.06, 1.06)
+	var em := ShaderMaterial.new()
+	em.shader = preload("res://look/ember.gdshader")
+	em.set_shader_parameter("tile_a", load("res://assets/scans/ash.png"))
+	var b := MeshInstance3D.new()
+	b.mesh = bed
+	b.material_override = em
+	b.position = FIRE + Vector3(0, 0.035, 0)
+	_still(b)
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	var fm := ShaderMaterial.new()
+	fm.shader = preload("res://look/flame.gdshader")
+	fm.set_shader_parameter("grit", load("res://assets/scans/stone.png"))
+	var tongues := []
+	for t in [[0.0, 0.0, 0.70, 0.66], [0.21, 0.08, 0.50, 0.80], [-0.20, 0.10, 0.46, 0.68], [0.08, -0.20, 0.52, 0.72], [-0.15, -0.15, 0.42, 0.52]]:
+		tongues.append(Transform3D(Basis.from_scale(Vector3(t[2], t[3], t[2])), FIRE + Vector3(t[0], 0.05, t[1])))
+	_many(q, fm, tongues)
+	var sq := QuadMesh.new()
+	sq.size = Vector2(0.018, 0.018)
+	var sm := ShaderMaterial.new()
+	sm.shader = preload("res://look/spark.gdshader")
+	sm.render_priority = 121
+	var sparks := []
+	for i in 14:
+		sparks.append(Transform3D(Basis(), FIRE + Vector3(0, 0.45, 0)))
+	_many(sq, sm, sparks)
+	(get_child(-1) as GeometryInstance3D).custom_aabb = AABB(FIRE - Vector3(1.5, 0, 1.5), Vector3(3, 4, 3))
+	for l in [[FIRE + Vector3(0, 0.55, 0), 4.6, 0.16]] + LANTERNS.map(func(x: Vector3) -> Array: return [x, 1.1, 0.10]):
+		var g := MeshInstance3D.new()
+		g.mesh = q
+		var gm := ShaderMaterial.new()
+		gm.shader = preload("res://look/glow.gdshader")
+		gm.set_shader_parameter("power", l[2])
+		gm.render_priority = 122
+		g.material_override = gm
+		g.scale = Vector3.ONE * l[1]
+		g.position = l[0]
+		_still(g)
+	fire.light_color = Color("ff8a3c")
+	fire.omni_range = 7.0
+	fire.omni_attenuation = 1.3
+	fire.light_cull_mask = 1
+	fire.position = FIRE + Vector3(0, 0.6, 0)
+	add_child(fire)
+	for m in _lit:
+		m.set_shader_parameter("fire_at", fire.position)
+	_lit.append(em)
+
+
+## the fire is never still: two slow swings and a nervous one
+func _process(_dt: float) -> void:
+	var t := Time.get_ticks_msec() * 0.001
+	var f := 0.90 + 0.06 * sin(t * 2.1) + 0.04 * sin(t * 5.3 + 1.0) + 0.05 * sin(t * 11.0 + 3.0 * sin(t * 1.7))
+	fire.light_energy = 1.5 * f
+	for m in _lit:
+		m.set_shader_parameter("fire_light", Vector3(1.0, 0.46, 0.15) * 4.2 * f)

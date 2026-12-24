@@ -156,13 +156,13 @@ func _button(text: String, what: Callable) -> Button:
 func _panel() -> Array:
 	var box := MarginContainer.new()
 	box.set_anchors_preset(PRESET_FULL_RECT)
-	box.add_theme_constant_override("margin_left", 56)
+	box.add_theme_constant_override("margin_right", 56)
 	box.add_theme_constant_override("margin_top", 40)
 	box.add_theme_constant_override("margin_bottom", 40)
 	var p := PanelContainer.new()
 	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	p.custom_minimum_size = Vector2(470, 0)
-	p.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	p.size_flags_horizontal = SIZE_SHRINK_END
 	p.size_flags_vertical = SIZE_SHRINK_CENTER
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
