@@ -428,9 +428,17 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 		if tip < 0.12:
 			if more > 1.0:                                   # too full: it runs down all round
 				var gone := minf(more, dt * 60.0)
-				_send(v.id, -1, b.take(gone), b.heat)
 				var a := Vector3.RIGHT.rotated(Vector3.UP, _rng.randf() * TAU) * (v.round_part() + 0.012)
-				drops.spill(Vector3(v.global_position.x + a.x, under(v.global_position + a, v).y, v.global_position.z + a.z), b.colour(), gone)
+				if tip > 0.03:                               # on the low side, once there is one
+					a = Vector3(v.global_basis.y.x, 0, v.global_basis.y.z).normalized().rotated(Vector3.UP, _rng.randf_range(-0.5, 0.5)) * a.length()
+				var u := under(v.global_position + a, v)
+				var to: int = u.item.id if u.has("item") else -1             # a brimful ladle over a bowl loses nothing beside it
+				var what := b.take(gone)
+				_send(v.id, to, what, b.heat)
+				if to >= 0:
+					_falling.append([0.16, to, what, b.heat])
+				else:
+					drops.spill(Vector3(v.global_position.x + a.x, u.y, v.global_position.z + a.z), b.colour(), gone)
 		elif more > 0.3:
 			rate = minf(more * lerpf(4.2, 2.4, clampf(b.thick(), 0.0, 1.0)) + 5.0, most)
 	elif _rate.has(v.id):
