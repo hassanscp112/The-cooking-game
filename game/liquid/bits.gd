@@ -514,7 +514,7 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 func _look(b: Bit, mine: Array, f: Flow, wide: float, calm: float, soft: float, search: bool) -> void:
 	var p := b.p
 	b.lift = liquids.tops[b.home].high_at(p, f) * wide if f else 0.0
-	var go := f.at(p, true, 0.35) - p * (calm + minf(absf(f.turn), 5.0) * 0.11) if f else p * -0.6
+	var go := f.at(p, true, 0.35) - p * (calm + minf(absf(f.turn), 5.0) * 0.025) if f else p * -0.6
 	var home := b.home
 	if search:
 		var reach := (b.size + 0.021) * 0.92 / wide * 2.3
