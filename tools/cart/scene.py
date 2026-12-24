@@ -7,7 +7,7 @@ from mathutils import Vector, Matrix
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 FLAT = dict(oak=(.30, .17, .08), dark=(.13, .075, .04), pale=(.52, .36, .19), ochre=(.60, .36, .08), red=(.36, .05, .035), iron=(.07, .075, .085),
-            canvas=(.10, .20, .24), valance=(.36, .04, .035), red_cloth=(.36, .04, .035), rope=(.45, .33, .18), brass=(.55, .36, .10), leather=(.18, .08, .035))
+            rod=(.16, .09, .04), thatch=(.42, .31, .13), shake=(.10, .055, .025), canvas=(.10, .20, .24), valance=(.36, .04, .035), red_cloth=(.36, .04, .035), rope=(.45, .33, .18), brass=(.55, .36, .10), leather=(.18, .08, .035))
 
 
 def reset():
