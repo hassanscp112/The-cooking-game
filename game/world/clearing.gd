@@ -131,6 +131,7 @@ func _cart() -> void:
 
 
 ## what each shape wears: three photo tiles, see look/scan.gdshader
+const EVENING_LIGHT := [2.2, 4.8]                            # what the sky gives the forest at Night's 0 and at its 1
 const WEARS := {"Ground": ["earth", "leaves", "moss", "mud"], "Roots": ["bark", "moss", "moss"], "Tree": ["bark", "moss", "moss"], "Rocks": ["stone", "moss", "moss"],
 	"Fire_Stones": ["stone", "burned", "moss"], "Road_Stone": ["stone", "burned", "moss"], "Logs": ["bark", "burned", "moss"], "Seats": ["bark", "wood", "moss"], "Log_Ends": ["log_end", "burned", "moss"]}
 const GREYS := {"earth": 0.24, "leaves": 0.21, "moss": 0.21, "mud": 0.40, "bark": 0.30, "stone": 0.36, "burned": 0.10, "log_end": 0.46, "wood": 0.38}
@@ -155,8 +156,10 @@ func _wear(kind: String) -> ShaderMaterial:
 		m.set_shader_parameter("map", load("res://assets/place/map.png"))
 		if not plain:
 			m.set_shader_parameter("wet", load("res://assets/place/wet.png"))
+			m.set_shader_parameter("mist", Night.dial(Night.AIR))
 		m.set_shader_parameter("map_at", Vector4(at[0], at[1], at[2], at[2]))
 	night.lit(m)
+	m.set_shader_parameter("evening", Night.dial(EVENING_LIGHT))
 	return m
 
 
@@ -167,6 +170,7 @@ func _leafy(kind: String) -> ShaderMaterial:
 	m.set_shader_parameter("tile_a", load("res://assets/place/leaves.png"))
 	m.set_shader_parameter("sway", {"Leaves": 0.045, "Fern": 0.02, "Bush": 0.02, "Litter": 0.0}[kind])
 	night.lit(m)
+	m.set_shader_parameter("evening", Night.dial(EVENING_LIGHT))
 	return m
 
 
@@ -206,6 +210,9 @@ func _forest() -> void:
 	place.free()
 
 
+const SLICES := 7
+
+
 ## things that never move: the fire lights them in their own shader, its lamp is only for hands, food and guests
 func _still(n: GeometryInstance3D) -> void:
 	n.layers = 2
@@ -214,16 +221,23 @@ func _still(n: GeometryInstance3D) -> void:
 
 
 func _many(mesh: Mesh, m: Material, at: Array) -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = at.size()
-	for i in at.size():
-		mm.set_instance_transform(i, at[i])
-	var n := MultiMeshInstance3D.new()
-	n.multimesh = mm
-	n.material_override = m
-	_still(n)
+	var parts := {}                                          # cut like a cake round the camp, so what is behind one's back is not drawn
+	for t: Transform3D in at:
+		var slice := int((atan2(t.origin.x, t.origin.z - 4.0) + PI) / TAU * SLICES) % SLICES
+		if not parts.has(slice):
+			parts[slice] = []
+		parts[slice].append(t)
+	for slice: int in parts:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = parts[slice].size()
+		for i in mm.instance_count:
+			mm.set_instance_transform(i, parts[slice][i])
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		n.material_override = m
+		_still(n)
 
 
 func _fire() -> void:
@@ -257,12 +271,15 @@ func _fire() -> void:
 		sparks.append(Transform3D(Basis(), FIRE + Vector3(0, 0.45, 0)))
 	_many(sq, sm, sparks)
 	(get_child(-1) as GeometryInstance3D).custom_aabb = AABB(FIRE - Vector3(1.5, 0, 1.5), Vector3(3, 4, 3))
-	for l in [[FIRE + Vector3(0, 0.55, 0), 4.6, 0.16]] + LANTERNS.map(func(x: Vector3) -> Array: return [x, 1.3, 0.22]):
+	# the second one is the mist round the whole camp: from the road it is a warm spot in a blue wood, but it never lies like a veil over the cooking
+	for l in [[FIRE + Vector3(0, 0.55, 0), 4.6, 0.16], [FIRE + Vector3(0, 1.3, 0), 15.0, 0.30, Vector2(6, 14)]] + LANTERNS.map(func(x: Vector3) -> Array: return [x, 1.3, 0.22]):
 		var g := MeshInstance3D.new()
 		g.mesh = q
 		var gm := ShaderMaterial.new()
 		gm.shader = preload("res://look/glow.gdshader")
 		gm.set_shader_parameter("power", l[2])
+		if l.size() > 3:
+			gm.set_shader_parameter("far", l[3])
 		gm.render_priority = 122
 		g.material_override = gm
 		g.scale = Vector3.ONE * l[1]

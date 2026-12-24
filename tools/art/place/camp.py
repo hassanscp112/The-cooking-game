@@ -31,7 +31,7 @@ def fire_stones():
 
 def fire_wood(bark, ends):
     g = np.random.default_rng(8)
-    char = lambda p, t, a: np.stack([np.full(len(p), .95), step(.44, .26, np.hypot(p[:, 0] - FIRE[0], p[:, 2] - FIRE[2])), 0 * t, 1 + 0 * t], 1)
+    char = lambda p, t, a: np.stack([np.full(len(p), .95), step(.44, .26, np.hypot(p[:, 0] - FIRE[0], p[:, 2] - FIRE[2])), 0 * t, .10 + .90 * step(.20, .40, np.hypot(p[:, 0] - FIRE[0], p[:, 2] - FIRE[2]))], 1)      # burnt black toward the middle
     for k in range(7):                                                 # a star of split logs that are pushed in as they burn down
         an = 2 * np.pi * (k + .75 * g.random()) / 7
         d = np.array([np.cos(an), 0, np.sin(an)])

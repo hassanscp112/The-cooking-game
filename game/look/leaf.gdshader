@@ -3,11 +3,10 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled, shadows_disabled;
 
+#include "evening.gdshaderinc"
 uniform sampler2D tile_a : source_color, filter_nearest_mipmap, repeat_disable;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float sway = 0.03;
-uniform vec3 fire_at = vec3(0.0, 0.5, 0.0);
-uniform vec3 fire_light = vec3(0.0);
 varying vec3 at;
 
 void vertex() {
@@ -18,12 +17,10 @@ void vertex() {
 
 void fragment() {
 	vec4 c = texture(tile_a, UV);
-	vec3 to = fire_at - at;
-	float d2 = dot(to, to);
-	float reach = clamp(1.0 - d2 / 260.0, 0.0, 1.0);
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	ALBEDO = c.rgb * COLOR.r * tint;
-	EMISSION = c.rgb * tint * mix(0.3, 1.0, COLOR.r) * fire_light * (0.55 * COLOR.a * reach * reach / (1.1 + d2 * 0.10));
+	vec3 col = c.rgb * tint;
+	ALBEDO = col * COLOR.r;
+	EMISSION = col * (COLOR.r * from_sky(vec3(0.0, 0.4, 0.0)) + mix(0.3, 1.0, COLOR.r) * from_fire(at, vec3(0.0), COLOR.a, 1.0));
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
 }

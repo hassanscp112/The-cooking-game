@@ -1,6 +1,6 @@
 # Photo scans behind the tiles
 
-All CC0 1.0. `tools/art/scans.py` makes the small tiles, `tools/art/place/` lays them on the camp. `assets/place/leaves.png` (not in use now) came from `archive/place-v1/place.py`.
+All CC0 1.0. `tools/art/scans.py` makes the small tiles, `tools/art/place/` lays them on the camp. `tools/art/place/leaves.py` cuts the oak sprays, ferns, bushes and fallen leaves of `assets/place/leaves.png` from the leaf scans at the end. The rings on the sawn log ends are drawn after the scan, because its own are too fine for the game's dots.
 
 | Folder | What it is | Id | Title | Author | How | Link | Licence |
 |---|---|---|---|---|---|---|---|
@@ -16,6 +16,8 @@ All CC0 1.0. `tools/art/scans.py` makes the small tiles, `tools/art/place/` lays
 | iron_rust-smooth | even brown rust; graded darker also works as old copper | rust_coarse_01 | Rust Coarse 01 | Dimitrios Savva, Rico Cilliers | photo scan | https://polyhaven.com/a/rust_coarse_01 | CC0 1.0 |
 | cloth_burlap-dense | dense burlap: flour sack | hessian_380 | Hessian 380 | colormass, Rico Cilliers | photo scan | https://polyhaven.com/a/hessian_380 | CC0 1.0 |
 | ash_fire-pit | texture sheet of a model: ash and charcoal in a stone ring | stone_fire_pit | Stone Fire Pit | Sebastian Platen | model texture | https://polyhaven.com/a/stone_fire_pit | CC0 1.0 |
-| leaves_ivy | single ivy leaves with mask (no AO map exists) | LeafSet017 | Leaf Set 017 | ambientCG (Lennart Demes) | photogrammetry | https://ambientcg.com/a/LeafSet017 | CC0 1.0 |
-| leaves_beech | single beech leaves with mask (no AO map exists) | LeafSet024 | Leaf Set 024 | ambientCG (Lennart Demes) | photogrammetry | https://ambientcg.com/a/LeafSet024 | CC0 1.0 |
-| leaves_pine-needles | dry pine needles with mask (no AO map exists) | PineNeedles001 | Pine Needles 001 | ambientCG (Lennart Demes) | from a single photo | https://ambientcg.com/a/PineNeedles001 | CC0 1.0 |
+| leaves_oak-green | single green oak leaves with mask, some eaten | LeafSet016 | Leaf Set 016 | ambientCG (Lennart Demes) | photogrammetry | https://ambientcg.com/a/LeafSet016 | CC0 1.0 |
+| leaves_oak-dry | single dry brown oak leaves with mask | LeafSet012 | Leaf Set 012 | ambientCG (Lennart Demes) | multi-angle photos | https://ambientcg.com/a/LeafSet012 | CC0 1.0 |
+| leaves_maple-autumn | single maple leaves turning colour, with mask | LeafSet027 | Leaf Set 027 | ambientCG (Lennart Demes) | multi-angle photos | https://ambientcg.com/a/LeafSet027 | CC0 1.0 |
+| leaves_maple-fallen | single maple leaves yellow, orange and red, with mask (512 high) | LeafSet028 | Leaf Set 028 | ambientCG (Lennart Demes) | multi-angle photos | https://ambientcg.com/a/LeafSet028 | CC0 1.0 |
+| plant_fern | texture sheet of a model: five fern fronds with mask | fern_02 | Fern 02 | Rob Tuytel, Rico Cilliers | scanned | https://polyhaven.com/a/fern_02 | CC0 1.0 |
