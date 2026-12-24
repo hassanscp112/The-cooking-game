@@ -211,6 +211,13 @@ func _do(c: String) -> void:
 				pc.freeze = true
 		"watch":
 			_watch = not _watch
+		"pieces":                                           # how every piece of a food lies: place, size, how far it has tipped over
+			for it in main.kitchen.items:
+				if it is Food and it.root == thing(w[1]).root:
+					var ax: Vector3 = it.global_basis * (Vector3.UP if it.traits.axis == 1 else Vector3.BACK)
+					print("PIECE %d at %s size %.1f x %.1f x %.1f mm tipped %.0f" % [it.id, it.global_position.snappedf(0.001), it._half.x * 2000, it._half.y * 2000, it._half.z * 2000, rad_to_deg(asin(clampf(absf(ax.y), 0, 1)))])
+		"film":                                             # from here on every frame is drawn: for --write-movie
+			RenderingServer.render_loop_enabled = true
 		"cutting":                                          # where the knife is in its work
 			var j: HandJob = f._job
 			var cuts := main.kitchen.get_node("Cuts")

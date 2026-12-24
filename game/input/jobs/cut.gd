@@ -12,7 +12,6 @@ const SIDE := 0.30
 const FAST := 0.85                # metres a second: faster than this the hand can't follow
 const DROP := 1.25                # and this fast it falls in a chop
 const HOP := 0.055                # how high it goes between two chops
-const NEAR := 0.40                # how close the head comes to the board
 
 var _food: Food                  # what I cut
 var _root := -1
@@ -203,14 +202,13 @@ func work_at() -> Vector3:
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
-	f.cook.lean_near = NEAR
 	_turn(f.turn if _state != IN else 0.0)
 	_want -= drag.y * PULL
-	_step(dt, drag.x)
+	_step(dt, drag.x, drag.y)
 	return _pose()
 
 
-func _step(dt: float, side: float) -> void:
+func _step(dt: float, side: float, down := 0.0) -> void:
 	_last = _now()
 	if not is_instance_valid(_food):
 		return
@@ -219,7 +217,7 @@ func _step(dt: float, side: float) -> void:
 		ABOVE:
 			_along += side * SIDE
 			var food_top := _top - (_top - _floor) * 0.6
-			if _want < food_top and not _food.traits.saw and _top > _floor + 0.002:
+			if _want < food_top and _top > _floor + 0.002:
 				_sure = true                                       # a chop: from here on the knife finishes what the hand began
 			if _sure:
 				_high = maxf(_top - 0.001, _high - DROP * minf(dt, 0.03))
@@ -240,9 +238,9 @@ func _step(dt: float, side: float) -> void:
 		IN:
 			_along += side * SIDE * (0.0 if _food.traits.saw else 1.0)
 			var food: Food = bite.food if bite else _food
-			if _want < _bite_top - (_bite_top - _floor) * 0.7 - float(food.traits.hard) and not food.traits.saw:
+			if _want < _bite_top - (_bite_top - _floor) * 0.7 - float(food.traits.hard):
 				_sure = true
-			_sink(dt, side, food)
+			_sink(dt, side + down * 0.8 if food.traits.saw else side, food)      # up and down is a sawing arm too
 			if _want > _high and not _sure:
 				_high = lerpf(_high, _want, 1.0 - exp(-22.0 * dt))
 				if _high > _bite_top:
@@ -261,8 +259,10 @@ func _step(dt: float, side: float) -> void:
 			_along += side * SIDE
 			_want = maxf(_want, _floor - 0.004)
 			_want = minf(_want, _bite_top + HOP)
-			_lift = _lift or _want > lerpf(_floor, _bite_top, 0.6)
-			_high = lerpf(_high, maxf(maxf(_want, _bite_top + 0.012) if _lift else _want, _floor + 0.0004), 1.0 - exp(-24.0 * dt))
+			_lift = _lift or _want > lerpf(_floor, _bite_top, 0.6) or bool(_food.traits.saw)
+			if _lift:
+				_want = maxf(_want, _bite_top + 0.012)
+			_high = lerpf(_high, _want if _lift else _floor + 0.0004, 1.0 - exp(-24.0 * dt))
 			if _high > lerpf(_floor, _bite_top, 0.75) + 0.003:
 				_state = ABOVE
 				_sure = false
@@ -282,7 +282,7 @@ func _sink(dt: float, side: float, food: Food) -> void:
 		_stroke = clampf(_stroke, -0.05, 0.05)
 		if absf(_stroke) >= 0.05:
 			_stroke_v = 0.0
-		speed = minf(absf(_stroke_v), 0.8) * 0.30 * clampf(0.35 + push / 0.03, 0.35, 1.3) + maxf(0.0, push - float(t.hard)) * 1.1
+		speed = minf(absf(_stroke_v), 0.8) * 0.30 * clampf(0.35 + push / 0.03, 0.35, 1.3) + (0.045 if push > float(t.hard) else 0.0)
 	elif deep >= float(t.snap):                                 # it cracks
 		speed = 0.55 + push * 14.0
 	else:
@@ -291,7 +291,7 @@ func _sink(dt: float, side: float, food: Food) -> void:
 			var coat := fposmod(deep * float(t.skins), 1.0)
 			need *= 0.4 + 2.2 * (1.0 - smoothstep(0.0, 0.45, coat))
 		speed = maxf(0.0, push - need) * 20.0 * float(t.glide)
-	_speed = lerpf(_speed, speed, 1.0 - exp(-40.0 * dt))
+	_speed = lerpf(_speed, speed, 1.0 - exp(-(16.0 if t.saw else 40.0) * dt))
 	_high = maxf(_floor, _high - minf(_speed, FAST) * minf(dt, 0.03))
 
 

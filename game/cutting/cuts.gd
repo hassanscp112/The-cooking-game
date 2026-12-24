@@ -9,6 +9,8 @@ const MOST := 120                         # more pieces than this and only big o
 const THIN := 0.0018                      # the thinnest slice, metres
 const TOUCH := 0.003                      # this close to the bottom is through: the physics shape of a food is a little smaller than its picture
 
+const GIVE := 0.75                        # how fast older slices make room, metres a second
+
 signal through(food: Food, piece: Food)   # a cut has just gone through
 signal bites(food: Food)                  # the edge has just gone in
 
@@ -149,7 +151,8 @@ func _bite(food: Food, knife: Transform3D, heel: Vector3, tip: Vector3) -> void:
 	for it in kitchen.items:
 		if it is Food or it.holders:
 			but.append(it.get_rid())
-	var under := food.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(food.global_position, food.global_position + Vector3.DOWN * 0.3, 1 | Item.LAYER, but))
+	var from := food.global_transform * (food.lump.middle - food.mid)
+	var under := food.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 0.3, 1 | Item.LAYER, but))
 	if under:
 		s.ground = under.position.y
 	kitchen.claim(food)
@@ -224,21 +227,37 @@ func _finish(s: Slit) -> void:
 	var piece := _split(food, s.dir, s.d, id, over, kitchen.me(), s.parts, s.skins[0].mesh, s.skins[1].mesh)
 	if kitchen.linked() and kitchen.multiplayer.get_peers():
 		_hear_cut.rpc(food.id, food.cuts, s.dir, s.d, id, over)
-	# the slice tips away from the blade
-	var out := food.global_basis * (-s.dir if over else s.dir)
-	out.y = 0.0
-	if out.length() > 0.3:
-		out = out.normalized()
-		var span := piece.lump.along(s.dir)
-		var thick := span.y - span.x
-		var tall := piece.top() - (piece.global_position.y * 2.0 - piece.top())
-		if thick < tall * 0.75:
-			var spin := float(food.traits.falls) * lerpf(6.0, 3.0, thick / (tall * 0.75))
-			piece.angular_velocity = Vector3.UP.cross(out) * spin
-			piece.linear_velocity = out * (spin * tall * 0.5 + 0.06)
-		else:
-			piece.linear_velocity = out * 0.28
+	_fall(food, piece, s.dir if not over else -s.dir)
 	through.emit(food, piece)
+
+
+## The slice tips over, away from the blade, and shows its inside. What was cut before makes room for it
+func _fall(food: Food, piece: Food, dir: Vector3) -> void:
+	var out := food.global_basis * dir
+	out.y = 0.0
+	if out.length() < 0.3:                                  # cut flat: the upper half just lies there
+		return
+	out = out.normalized()
+	var span := piece.lump.along(dir)
+	var thick := span.y - span.x
+	var tall := 0.0
+	var c := piece.global_transform * piece.center_of_mass
+	tall = (piece.top() - c.y) * 2.0
+	for o in kitchen.items:
+		if o is Food and o != food and o != piece and o.holders.is_empty() and o.inside == null and o.mine():
+			var to: Vector3 = o.global_position - c
+			var far := Vector2(to.x, to.z).length()
+			if absf(to.y) < 0.05 and far < 0.20 and to.dot(out) > 0.35 * far:
+				o.sleeping = false
+				o.linear_velocity += out * GIVE * (1.0 - far / 0.20)
+	if thick < tall * 0.8:
+		# just enough to carry its middle over its lower edge
+		var lift := Vector2(thick, tall).length() * 0.5 - tall * 0.5
+		var spin := 1.35 * float(piece.traits.falls) * sqrt(1.6 * 9.8 * lift) / (tall * 0.5)
+		piece.angular_velocity = Vector3.UP.cross(out) * spin
+		piece.linear_velocity = out * (spin * tall * 0.5 + 0.10)
+	else:
+		piece.linear_velocity = out * 0.26
 
 
 ## the same on everybody's table

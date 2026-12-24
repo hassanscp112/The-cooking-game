@@ -23,6 +23,13 @@ var _turn := Basis()             # how that box lies in it
 var _thin := 0.02
 
 
+func _exit_tree() -> void:
+	if is_queued_for_deletion():
+		for c: Node in _smooth + [_hull]:
+			if c and c.get_parent() == null:
+				c.queue_free()
+
+
 func _dress() -> void:
 	traits = Foods.ALL[kind]
 	density = traits.density
@@ -35,7 +42,6 @@ func _dress() -> void:
 		if c is CollisionShape3D:
 			_smooth.append(c)
 	_hull = CollisionShape3D.new()
-	add_child(_hull)
 	if lump == null:
 		whole()
 	else:
@@ -60,15 +66,21 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	skin.material_override = _paint
 	var is_whole := l == Foods.whole(kind)
 	_pts = l.hull(at)
-	_hull.shape = null
-	if not is_whole:
+	if is_whole:
+		if _hull.get_parent():
+			remove_child(_hull)
+	else:
 		var h := ConvexPolygonShape3D.new()
 		h.points = _pts
 		h.margin = 0.0008
 		_hull.shape = h
-	_hull.disabled = is_whole
-	for c in _smooth:
-		c.disabled = not is_whole
+		if _hull.get_parent() == null:
+			add_child(_hull)
+	for c in _smooth:                                        # only shapes that count are children: the hands look at all of them
+		if is_whole and c.get_parent() == null:
+			add_child(c)
+		elif not is_whole and c.get_parent():
+			remove_child(c)
 	mass = maxf(0.002, l.volume * density)
 	_measure(_pts)
 	card = Cards.all[kind] if is_whole else _piece_card()
@@ -117,9 +129,9 @@ func _piece_card() -> Dictionary:
 
 
 ## a hand that holds it still for the knife: from above, fingertips on the food, well away from the blade
-func grip_for(side: float, near: Vector3, arm: Vector3) -> Transform3D:
+func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform) -> Transform3D:
 	if steady == Vector3.INF or side > 0.0:
-		return super.grip_for(side, near, arm)
+		return super.easy_grip(side, near, arm, at)
 	var away := Vector3(steady_way.x, 0, steady_way.z).normalized()
 	var pts := _pts
 	var far := 0.0
@@ -145,7 +157,7 @@ func grip_for(side: float, near: Vector3, arm: Vector3) -> Transform3D:
 	var up := (Vector3.UP + back * -0.35).normalized()           # the palm slopes down to the fingertips
 	var z := (back - up * back.dot(up)).normalized()
 	var b := Basis(up.cross(z), up, z)
-	return global_transform.affine_inverse() * Transform3D(b, tips + z * 0.075 + up * 0.030)
+	return global_transform.affine_inverse() * Transform3D(b, tips + z * 0.098 + up * 0.030)
 
 
 # ------------------------------------------------------------ what the soup wants to know
