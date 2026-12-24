@@ -27,6 +27,9 @@ USE = dict(
     planks=('wood_beam-rough', 256, .4, .6, .8, 1.1, False),
     rust=('iron_rust-smooth', 256, .5, .5, .8, 1., False),
     moss=('moss_ground', 256, .6, .7, .8, 1.1, False),
+    thatch=('reed_thatch', 512, .45, .7, 1., 1.35, False),
+    peel=('wood_paint-peeling-mixed', 256, .0, .5, .7, 1.5, False),
+    wicker=('wicker_basket', 256, .3, .7, .8, 1.2, False),
     flour=('food_flour-close', 256, .4, .8, 1., 1.4, False),
 )
 

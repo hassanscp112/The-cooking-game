@@ -25,10 +25,11 @@ sleeve(f, arms, rad=(5.2, 5.8, 5.4, 5.2, 5.0, 5.1), to=.90)
 # the coat: leather, belted, two tails in front
 Y = f.Y
 P, Q = around([[Y(129), 8, 7, 7], [Y(123), 16, 9, 10], [Y(112), 18, 11.5, 12], [Y(101), 16.5, 11.5, 12], [Y(91), 15.5, 11, 11.5], [Y(80), 19, 15, 15], [66, 26, 22, 22]], 112, 64)
+P = pleats(P, [(0, 0), (.5, 0), (.75, .8), (1, 1.6)], 8, 4.)
 t = np.linspace(0, 1, 64)
 belt = np.exp(-((P[:, 0, 1] - Y(91)) / 3.5) ** 2)
 H = np.maximum(step(.06, 0, t), belt * .5)[:, None] * np.ones(112)
-body_net = P = f.fall('coat', P, True, hold=H, wide=by_rows([0, .5, .62, 1], [1, 1.02, 1.1, 1.22], 64), bend=.0012, gap=1.2)
+body_net = P = f.fall('coat', P, True, hold=H, bend=.004, gap=1.2)
 
 
 def coat(a):
@@ -43,10 +44,26 @@ def coat(a):
 
 f.wear(P, True, 22, 12, coat, lambda X: f.w_trunk(X, .3), hem='bottom', tight=.2)
 
+# the cloak: from the shoulders to the calves
+P, Q = around([[Y(117), 15.5, 10, 9.6, 98], [Y(106), 18, 12, 11.5, 99], [Y(97), 20, 12, 14.5, 100], [Y(80), 24, 12, 19, 98], [60, 27, 12, 23, 96], [28, 31, 12, 27, 94]], 72, 64, closed=False)
+P = pleats(P, [(0, 0), (.3, .6), (1, 2.6)], 8, 6., False)
+t = np.linspace(0, 1, 64)
+P = f.fall('cloak', P, False, hold=step(.06, 0, t)[:, None] * np.ones(72), bend=.004, gap=1.3, frames=260)
+
+
+def cloak(a):
+    c = woven(a['u'], a['v'], CLOAK, 'felt')
+    c = worn(c, a, .8, 60)
+    return pick(np.abs(63 - a['t'] - 2) < .5, c * .65, c)
+
+
+f.wear(P, False, 11, 9, cloak, lambda X: f.w_cloak(X, under=Y(104)), hem='bottom sides')
+
 # the hood is a short cape at the same time, as they really were
 P, Q = around([[Y(133), 8, 7.5, 7.5], [Y(128), 14, 10, 11], [Y(122), 21, 13, 14], [Y(112), 25.5, 15, 16], [Y(103), 28, 16.5, 17.5]], 96, 40)
+P = pleats(P, [(0, 0), (.4, .3), (1, 1.4)], 7, 5.)
 t = np.linspace(0, 1, 40)
-P = f.fall('mantle', P, True, hold=step(.08, 0, t)[:, None] * np.ones(96), wide=by_rows([0, .4, 1], [1, 1.03, 1.12], 40), bend=.0010, gap=1.)
+P = f.fall('mantle', P, True, hold=step(.08, 0, t)[:, None] * np.ones(96), bend=.004, gap=1.)
 
 
 def olive(a, k=1.):
@@ -60,21 +77,7 @@ def mantle(a):
     return pick(np.abs(d - 2.2) < .45, c * .6, c)
 
 
-f.wear(P, True, 18, 8, mantle, f.w_cape, hem='bottom', tight=.3)
-
-# the cloak: from the shoulders to the calves
-P, Q = around([[Y(119), 17, 10, 11.5, 98], [Y(100), 21, 12, 15.5, 100], [Y(80), 24, 12, 19, 98], [60, 27, 12, 23, 96], [28, 31, 12, 27, 94]], 72, 64, closed=False)
-t = np.linspace(0, 1, 64)
-P = f.fall('cloak', P, False, hold=step(.06, 0, t)[:, None] * np.ones(72), wide=by_rows([0, .3, 1], [1, 1.08, 1.25], 64), bend=.0012, gap=1.3, frames=260)
-
-
-def cloak(a):
-    c = woven(a['u'], a['v'], CLOAK, 'felt')
-    c = worn(c, a, .8, 60)
-    return pick(np.abs(63 - a['t'] - 2) < .5, c * .65, c)
-
-
-f.wear(P, False, 11, 9, cloak, f.w_cloak, hem='bottom sides', lays=False)
+f.wear(P, True, 18, 8, mantle, f.w_cape, hem='bottom', tight=1.)
 
 q = hood(f, lambda a: olive(a))
 rim = q.rim
@@ -122,16 +125,10 @@ bowl = []
 m = 12
 g = np.arange(m) / m * 2 * np.pi
 rows = []
-for k, (s, z) in enumerate(((.02, 8.2), (.55, 7.0), (.88, 3.2), (1., -.9), (.90, -1.4), (.74, 2.2), (.42, 5.4), (.02, 6.6))):
+for k, (s, z) in enumerate(((.16, 8.2), (.55, 7.0), (.88, 3.2), (1., -.9), (.90, -1.4), (.74, 2.2), (.42, 5.4), (.14, 6.4))):
     e = np.stack([np.sin(g) * 11.2 * s, np.cos(g) * 14.5 * s * np.where(np.cos(g) < 0, 1.1, 1), np.full(m, z)], 1)
     rows.append(e)
-Vb = np.concatenate(rows)
-Tb = []
-for i in range(len(rows) - 1):
-    for k in range(m):
-        p, q, r, s_ = i * m + k, i * m + (k + 1) % m, (i + 1) * m + (k + 1) % m, (i + 1) * m + k
-        Tb += [[p, r, q], [p, s_, r]]
-Tb = np.array(Tb)
+Vb, Tb = rings(np.array(rows))
 c0 = Vb.mean(0)
 bent = Vb.copy()
 bent[:, 2] += -.012 * (bent[:, 1] - 4) ** 2 * .3
