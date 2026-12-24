@@ -352,7 +352,7 @@ def serving(cx, h):
         l = new(f'Bread_Loaf_{i + 1}', (bx + dx, by + dy, h + dz - .035))
         l.lathe([(0, -.034), (.060, -.034), (.082, -.026), (.092, -.006), (.090, .012), (.076, .032), (.052, .044), (.025, .050), (0, .051)], 24,
                 (bx + dx, by + dy, h + dz), (.06 * math.sin(i * 2), .06 * math.cos(i * 3), 1), 'bread', True, seed=i * .23 + .1, wob=.035, grain='planar', ref=(math.cos(rz), math.sin(rz), 0), squash=(sc * 1.05, sc * .96))
-    # planar map on loaves, so the baker's cuts sit on top (side by side: Hassan wants no cross anywhere)
+    # planar map on loaves, so the baker's cuts sit on top (side by side, never a cross)
     # stack of turned bowls
     x, y = cx + .26, .24
     prof = [(0, 0), (.036, 0), (.038, .008), (.034, .012), (.058, .024), (.078, .046), (.086, .068), (.085, .073), (.080, .072), (.071, .050), (.050, .029), (.022, .020), (0, .019)]

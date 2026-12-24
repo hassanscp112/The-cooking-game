@@ -18,7 +18,7 @@ Sizes are real metres. The counter is 1.0 m high, 3.44 m long and 1.48 m deep. T
 
 ## Rule for every part
 
-Hassan: no magic, no cross anywhere, nothing haram. So nothing on the cart may cross in a plus, not even by accident:
+A design rule for the whole game: no crosses, no magic, no alcohol and no pork. Nothing on the cart may cross in a plus, not even by accident:
 bread has cuts side by side, lanterns have upright bars only, the ridge rods zigzag, rafters stand beside each other above
 and below the plate, axle pins stick out on one side, the sign is a plain board and no shield, and the jug holds water.
 
