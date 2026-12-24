@@ -217,9 +217,13 @@ def boughs(twigs, seed, fine):
             roll = g.normal() * .35
             dark = np.clip(1.02 - .06 * max(p[1] - 3, 0) + .12 * g.normal(), .5, 1.1)
             box = OAK[int(g.random() < .42)]
-            strip(s, box, line, side * np.cos(roll) + np.array([0, np.sin(roll), 0]), L * .95, dark * np.linspace(.62, 1., len(t)))
-            if fine:                                                 # and one on edge, so it has a body from every side
-                strip(s, box, line + [0, -.08, 0], side * np.cos(roll + 1.35) + np.array([0, np.sin(roll + 1.35), 0]), L * .78, dark * np.linspace(.5, .85, len(t)))
+            if not fine:
+                strip(s, box, line, side * np.cos(roll) + np.array([0, np.sin(roll), 0]), L * .95, dark * np.linspace(.62, 1., len(t)))
+                continue
+            wide = L * .82                                             # near trees: two bands that hang down left and right of the twig like a roof, so it has
+            for m, fall in ((1, .42 + .3 * abs(roll)), (-1, .95)):       # a body from every side. They only meet at the top: two bands through each other look like a cross from the end
+                hang = side * m * np.cos(fall) - np.array([0, np.sin(fall), 0])
+                strip(s, box, line + [0, wide * .22, 0] + hang * wide / 2, hang, wide, dark * np.linspace(.62, 1., len(t)) * (1 if m > 0 else .82))
     return s
 
 
