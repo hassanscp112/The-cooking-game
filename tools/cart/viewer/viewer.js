@@ -172,7 +172,12 @@ const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMater
       float slope=.018/max(cn.z,.12);
       e=max(e,smoothstep(slope,slope*2.2+.004,dd)*step(.05,c.w));
       vec3 sn=normalize(s.xyz*2.-1.+1e-4);
-      e=max(e,(A>.5?.55:.62)*smoothstep(.30,.95,1.-dot(cn,sn))*step(abs(dd),.05)*step(.05,s.w)*step(.05,c.w));
+      float turn=smoothstep(.30,.95,1.-dot(cn,sn));
+      if(A>.5){                                       // from afar, thin gaps between boards would turn into dots
+        vec3 on=normalize(texture2D(ink,u-o[i]*px*k).xyz*2.-1.+1e-4);
+        turn*=mix(1.,smoothstep(.12,.45,1.-dot(on,sn)),smoothstep(1.6,3.2,c.w));
+      }
+      e=max(e,(A>.5?.55:.62)*turn*step(abs(dd),.05)*step(.05,s.w)*step(.05,c.w));
     }
     return e*(1.-smoothstep(7.,16.,c.w)*.6);
   }
@@ -196,7 +201,7 @@ const quadScene = new THREE.Scene();
 quadScene.add(quad);
 quad.frustumCulled = false;
 
-const S = { look: 'AB', mood: 'day', cut: .5 };
+const S = { look: 'A', mood: 'day', cut: .5 };
 let W = 0, H = 0, dpr = 1;
 function size() {
   const w = innerWidth, h = innerHeight;
