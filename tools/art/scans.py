@@ -9,11 +9,11 @@ from PIL import Image
 L = np.array([-.45, .55, .7]) / np.linalg.norm([-.45, .55, .7])
 # file: (scan, saturation, brightness, tint, crop as left top right bottom in 0..1)
 TILES = {
-    'mud': ('ground_mud-dark', .8, .62, (1.04, .96, .88), None),
-    'earth': ('ground_mud-trodden', .8, .72, (1.06, .95, .82), None),
-    'leaves': ('ground_forest-floor-needles', .85, .62, (1.06, .95, .80), None),
-    'moss': ('ground_moss-and-roots', .7, .50, (.92, 1., .75), None),
-    'bark': ('bark_dark-rough', .7, .80, (1.05, .96, .84), None),
+    'mud': ('ground_mud-dark', .75, 1.0, (1.04, .96, .90), None),
+    'earth': ('ground_mud-trodden', .8, .86, (1.06, .95, .82), None),
+    'leaves': ('ground_forest-floor-needles', .85, .92, (1.06, .95, .80), None),
+    'moss': ('ground_moss-and-roots', .75, .74, (.92, 1., .75), None),
+    'bark': ('bark_dark-rough', .7, .98, (1.05, .96, .84), None),
     'burned': ('ground_burned', .5, .42, (1.05, .97, .9), None),
     'stone': ('moss_rock-lichen', .35, .80, (1.05, .98, .86), None),
     'wood': ('wood_beam-rough', .85, .85, (1.08, .93, .75), None),

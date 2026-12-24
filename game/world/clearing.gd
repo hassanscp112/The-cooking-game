@@ -153,7 +153,19 @@ func _wear(kind: String) -> ShaderMaterial:
 	if kind == "Ground":
 		var at: Array = camp().map
 		m.set_shader_parameter("map", load("res://assets/place/map.png"))
+		if not plain:
+			m.set_shader_parameter("wet", load("res://assets/place/wet.png"))
 		m.set_shader_parameter("map_at", Vector4(at[0], at[1], at[2], at[2]))
+	night.lit(m)
+	return m
+
+
+
+func _leafy(kind: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://look/leaf.gdshader")
+	m.set_shader_parameter("tile_a", load("res://assets/place/leaves.png"))
+	m.set_shader_parameter("sway", {"Leaves": 0.045, "Fern": 0.02, "Bush": 0.02, "Litter": 0.0}[kind])
 	night.lit(m)
 	return m
 
@@ -168,17 +180,23 @@ func _forest() -> void:
 				many[kind] = []
 			many[kind].append(n.transform)
 	var bark := _wear("Tree")
+	var green := {}
+	for kind: String in ["Leaves", "Fern", "Bush", "Litter"]:
+		green[kind] = _leafy(kind)
 	for n: Node3D in place.get_children():
 		var kind := String(n.name)
 		if "_AT_" in kind:
 			continue
 		var mesh: Mesh = (n as MeshInstance3D).mesh
+		var leafy: Material = green.get(kind.get_slice("_", 0))
+		if plain and leafy:
+			continue
 		if many.has(kind):
-			_many(mesh, bark, many[kind])
+			_many(mesh, leafy if leafy else bark, many[kind])
 			continue
 		var one := MeshInstance3D.new()
 		one.mesh = mesh
-		one.material_override = _wear(kind)
+		one.material_override = leafy if leafy else _wear(kind)
 		one.name = kind
 		if kind == "Road_Stone":
 			var at: Array = camp().road_stone
@@ -224,9 +242,9 @@ func _fire() -> void:
 	var fm := ShaderMaterial.new()
 	fm.shader = preload("res://look/flame.gdshader")
 	fm.set_shader_parameter("grit", load("res://assets/scans/stone.png"))
-	# tongues: place, width, height. A pot hangs 0.56 m up, so they part under its middle and lick up its sides
+	# cards: place, width, height. A pot hangs 0.56 m up: the middle stays low, the ones round it lick up its sides
 	var tongues := []
-	for t in [[0.02, 0.02, 0.74, 0.50], [0.19, 0.07, 0.62, 0.64], [-0.18, 0.09, 0.60, 0.58], [0.08, -0.18, 0.62, 0.60], [-0.13, -0.14, 0.56, 0.50], [0.02, 0.20, 0.54, 0.46]]:
+	for t in [[0.0, 0.0, 0.84, 0.52], [0.20, 0.13, 0.62, 0.66], [-0.21, 0.10, 0.60, 0.60], [0.04, -0.23, 0.64, 0.62]]:
 		tongues.append(Transform3D(Basis.from_scale(Vector3(t[2], t[3], t[2])), FIRE + Vector3(t[0], 0.05, t[1])))
 	_many(q, fm, tongues)
 	var sq := QuadMesh.new()
