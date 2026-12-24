@@ -44,15 +44,15 @@ FISH = dict(
     Big=dict(long=.420, tail=.096, high=curve([(0, .138), (.13, .156), (.30, .160), (.50, .143), (.70, .106), (.86, .070), (1, .056)]),
              wide=curve([(0, .034), (.15, .041), (.36, .042), (.56, .034), (.76, .021), (.90, .0125), (1, .0085)]),
              low=curve([(0, .008), (.18, .0), (.40, .002), (.60, .016), (.80, .036), (1, .049)]), fork=.36,
-             dorsal=(.30, .80, .036), scales=15.0, back='#3d3216', side='#b0822f', belly='#d8b878', fin='#7a4a28'),
+             dorsal=(.30, .80, .036), scales=15.0, back='#2a2616', side='#7d6330', belly='#b39d74', fin='#5f3d26'),
     Middle=dict(long=.280, tail=.066, high=curve([(0, .062), (.15, .070), (.35, .071), (.55, .062), (.75, .046), (.9, .033), (1, .029)]),
                 wide=curve([(0, .019), (.18, .0225), (.40, .022), (.60, .017), (.80, .010), (1, .0050)]),
                 low=curve([(0, .003), (.2, .0), (.45, .002), (.65, .009), (.85, .018), (1, .021)]), fork=.55,
-                dorsal=(.34, .58, .022), scales=9.0, back='#3a3520', side='#a98d4c', belly='#dcc894', fin='#8a5a34'),
+                dorsal=(.34, .58, .022), scales=9.0, back='#2b2a1c', side='#80703f', belly='#b8aa80', fin='#6b4a2e'),
     Small=dict(long=.140, tail=.034, high=curve([(0, .027), (.18, .030), (.40, .030), (.60, .026), (.80, .018), (1, .0125)]),
                wide=curve([(0, .0085), (.2, .0100), (.42, .0095), (.62, .0074), (.82, .0042), (1, .0024)]),
                low=curve([(0, .002), (.22, .0), (.5, .0015), (.7, .0050), (.88, .0085), (1, .0095)]), fork=.6,
-               dorsal=(.42, .60, .011), scales=4.6, back='#2f3a36', side='#97a19a', belly='#d5d8cc', fin='#6d6a52'))
+               dorsal=(.42, .60, .011), scales=4.6, back='#242d2b', side='#6d7772', belly='#acafa4', fin='#56543f'))
 RINGS = np.array([0, .035, .10, .18, .27, .36, .45, .54, .62, .70, .775, .845, .91, .96, 1.0])
 K = 8                                                      # places from back to belly, on one side
 
@@ -107,7 +107,7 @@ class Skin:
 
     def done(self):
         v, n, uv, c = (np.concatenate(x) for x in (self.v, self.n, self.uv, self.c))
-        t = np.concatenate(self.t)[:, ::-1]                         # Godot reads glTF: counter-clockwise is the front
+        t = np.concatenate(self.t)                                  # counter-clockwise is the front
         return v, n, uv, c, t
 
 
@@ -309,7 +309,7 @@ def skin(f, name):
     e, who = scales(W, H, f['scales'] * k * .62, dy, f['scales'] * k * .80)
     c = mix(hexc(f['belly']), hexc(f['side']), step(.05, .42, v))
     c = mix(c, hexc(f['back']), step(.55, .93, v))
-    beat = rough('copper_pot-beaten', 30, None, 512)[:H, :W]
+    beat = rough('iron_worn-dark', 26, None, 512)[:H, :W]
     hide = rough('leather_wrinkled', 20, None, 512)[:H, :W]
     c = c * (.80 + .36 * who)[..., None]
     c = c * (1.16 - .30 * e)[..., None]                             # the free edge of a scale lies in the shade of the next
@@ -331,7 +331,7 @@ def finned(f):
     many = np.where(w > .5, 17, 11)
     bend = (u - .5) * (1 - .10 * b) + .5
     ray = .5 + .5 * np.cos(2 * np.pi * many * bend)
-    old = rough('leather_worn-dark', 20, None, n) if False else rough('leather_wrinkled', 18, None, n)
+    old = rough('leather_wrinkled', 18, None, n)
     c = mix(hexc(f['fin']) * .52, hexc(f['fin']) * 1.18, (ray ** 1.5)[..., None])
     c = mix(c, hexc(f['side']) * .75, step(.35, .0, b)[..., None] * .6)
     c = mix(c, c * .45, step(.80, 1., b)[..., None])
@@ -342,34 +342,32 @@ def flesh(n, seed=0, warm=1.0):
     """raw carp: rosy, a bit glassy, with the finest grain of a real scan in it"""
     a = rough('food_flour-close', 30, None, 512)
     b = rough('leather_fine-brown', 26, None, 512)
-    c = np.ones((512, 512, 3)) * mix(hexc('#d99f8c'), hexc('#e9c3ae'), .35)
+    c = np.ones((512, 512, 3)) * mix(hexc('#c98f7e'), hexc('#dcb4a0'), .35)
     c = c * np.clip(.55 + .45 * a, .8, 1.2)[..., None] * np.clip(.5 + .5 * b, .75, 1.2)[..., None]
     return size(np.roll(c, seed, 0), n, n)
 
 
 def steak(n=128):
-    """what a cut across shows: flakes in nested bows, the dark line, the round backbone, the empty belly"""
+    """what a cut across shows: flakes in nested bows, a round backbone, and a thin slit where the belly was emptied.
+    No dark line and no open hole: with them every slice looked like a shouting face"""
     m = n * 3
     y, x = np.mgrid[:m, :m] / (m - 1) * 2.12 - 1.06
     y = -y
     c = flesh(m)
     r = np.hypot(x, y)
-    bows = np.zeros((m, m))
-    for sd in (-1, 1):                                              # bows open to the side, above and below the dark line
-        for cy in (.62, -.10):
-            d = np.hypot((x - sd * .98) * 1.05, (y - cy) * 1.30)
-            band = np.abs(((d * 6.2) % 1) - .5) * 2
-            here = (x * sd > .02) & (np.abs(y - cy) < .40)
-            bows = np.where(here, np.maximum(bows, step(.80, .97, band)), bows)
-    c = mix(c, hexc('#f0d9c8'), (bows * .62)[..., None])
-    dark = np.exp(-((y - .28 + .10 * x * x) / .055) ** 2) * step(.16, .40, np.abs(x)) * step(1.05, .80, np.abs(x))
-    c = mix(c, hexc('#7c2f2a'), (dark * .72)[..., None])
-    hollow = step(.05, -.03, np.maximum(np.hypot(x * 1.42, (y + .42) * 1.62) - .74, y - .02))
-    c = mix(c, hexc('#4a201c'), hollow[..., None] * .92)
-    c = mix(c, hexc('#b9a49a'), (np.exp(-((np.hypot(x * 1.42, (y + .42) * 1.62) - .76) / .035) ** 2) * (y < .06) * .75)[..., None])
-    bone = np.hypot(x * .62, (y - .14) * 1.55) if False else np.hypot(x * .55, y - .16)
-    c = mix(c, hexc('#e6d6bd'), step(.115, .095, bone)[..., None])
-    c = mix(c, hexc('#8d3b33'), step(.045, .028, bone)[..., None] * .8)
+    d = np.hypot(x * .92, (y - .10) * .80)                          # flakes: coats around the backbone, a little wavy, closer together outside
+    a = np.arctan2(x, y - .10)
+    ring = d * 5.2 + .22 * np.sin(a * 5 + 1) + .12 * np.sin(a * 9)
+    seam = step(.78, .97, np.abs((ring % 1) - .5) * 2) * step(.16, .30, d)
+    c = mix(c, hexc('#f2ddcd'), (seam * .60)[..., None])
+    c = mix(c, hexc('#b5695c'), (step(.80, 1.0, d) * step(1.02, .94, r) * .30)[..., None])
+    w = .050 * step(-1.0, -.75, y) + .022
+    slit = step(w + .02, w - .01, np.abs(x + .03 * np.sin(y * 7))) * step(-.02, -.10, y)
+    c = mix(c, hexc('#c9b2a6'), (step(w + .075, w + .02, np.abs(x + .03 * np.sin(y * 7))) * step(.0, -.08, y) * .7)[..., None])
+    c = mix(c, hexc('#7a3d35'), slit[..., None] * .85)
+    bone = np.hypot(x * .80, y - .10)
+    c = mix(c, hexc('#e4d2b8'), step(.135, .110, bone)[..., None])
+    c = mix(c, hexc('#a8705f'), step(.050, .030, bone)[..., None] * .6)
     c = mix(c, hexc('#8a6a34'), step(.945, .985, r)[..., None])
     return size(c, n, n)
 
@@ -386,7 +384,7 @@ def opened():
     hh = v * f['high'](t) * 1000
     cave = np.maximum(CAVE(t), 0.)
     c = flesh(n, 40)
-    grain = rough('food_bread-crust', 22, None, n)
+    grain = rough('food_bread-crust', 22, (.34, .34, .66, .66), n)
     fine = rough('leather_fine-brown', 16, None, n)
     # meat of the back: thin seams in the shape of a lying W, one flake behind the other
     # (a wave with round bends, half a step apart on both sides, so that they never meet in the middle)
@@ -395,9 +393,10 @@ def opened():
     gap = np.abs((along % 1) - .5) * 2
     seam = step(.80, .97, gap)
     meat = step(-.03, .05, v - cave)
-    dark = np.exp(-((v - .80) / .040) ** 2) * step(1., .9, t)      # the dark meat along the side
+    dark = np.exp(-((v - .80 - .012 * np.sin(mm * .06) - .010 * np.sin(mm * .17)) / (.030 + .020 * fine)) ** 2) * step(1., .8, t) * np.clip(.2 + .8 * fine, 0, 1.3)      # the dark meat along the side
     c = mix(c, hexc('#f3ddcf'), (seam * meat * .62)[..., None])
     c = mix(c, hexc('#8c3a32'), (dark * meat * .55)[..., None])
+    c = mix(c, c * np.array([.80, .70, .68]), (step(.62, .0, gap) * meat * .55)[..., None])      # every flake is deeper in the middle, glassy
     # the belly: a pale, silvery lining over slanting ribs
     lining = mix(hexc('#cdb0a4'), hexc('#e8d6c8'), np.clip(.5 + 1.6 * (fine - 1), 0, 1)[..., None])
     inner_ = 1 - meat
@@ -408,9 +407,8 @@ def opened():
     c = mix(c, hexc('#f4e9da'), (rib * .75)[..., None])
     c = mix(c, hexc('#a4584c'), (step(.52, .70, off) * step(.86, .74, off) * inner_ * step(.02, .12, v) * .42)[..., None])
     # the backbone stays on one side; the other keeps its red groove
-    at = np.where(cave > .02, cave, 0) * 1.0
-    at = np.where(t > .62, np.interp(t, [.62, .76, 1.0], [.42, .50, .50]), np.maximum(at, .42))
-    d = np.abs(v - at) * f['high'](t) * 1000
+    at = curve([(0, .60), (.30, .60), (.55, .55), (.80, .50), (1, .50)])(t) + .006 * np.sin(mm * .05)
+    d = np.abs(v - at) * f['high'](t) * 1000 / (1 - .58 * step(.25, 1., t))         # it gets thinner towards the tail
     knots = .5 + .5 * np.cos(mm / 8.0 * 2 * np.pi)
     bone = step(4.6 + 1.2 * knots, 3.0 + 1.0 * knots, d) * (side > 0)
     c = mix(c, hexc('#7d2a26'), (step(8.5, 4.0, d) * .62)[..., None])
