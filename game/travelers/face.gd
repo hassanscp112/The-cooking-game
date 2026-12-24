@@ -15,15 +15,17 @@ var _want := 0.0
 var _t := 0.0
 
 
-func _init(wide := 0.215) -> void:
-	var q := QuadMesh.new()
-	q.size = Vector2(wide, wide)
-	mesh = q
+func _init() -> void:
+	mesh = QuadMesh.new()
 	_m.shader = preload("res://travelers/face.gdshader")
 	_m.set_shader_parameter("faces", preload("res://assets/travelers/faces.png"))
 	material_override = _m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	visible = false
+
+
+func wide(metres: float) -> void:
+	(mesh as QuadMesh).size = Vector2(metres, metres)
 
 
 func say(what: String) -> void:

@@ -144,9 +144,12 @@ func hold_changed() -> void:
 	settle()
 
 
+var aboard := false              # it travels in something a friend carries, and bumps into nothing on the way
+
+
 ## loose and yours: the physics moves it. Everything else is moved by somebody
 func settle() -> void:
-	var led := not holders.is_empty() or inside != null
+	var led := not holders.is_empty() or inside != null or aboard
 	collision_layer = CARRIED if led else LAYER
 	collision_mask = 0 if led else 1 | LAYER
 	var still := led or not mine()
@@ -173,6 +176,10 @@ func hear(at: Transform3D, v: Vector3) -> void:
 
 func _physics_process(dt: float) -> void:
 	_clack = maxf(0.0, _clack - dt)
+	var a := not mine() and holders.is_empty() and kitchen.rides_with_a_friend(self)
+	if aboard != a:
+		aboard = a
+		settle()
 	if not mine():
 		_goal_age += dt
 		var g := _goal
@@ -351,7 +358,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	_last_v = st.linear_velocity
 	for i in st.get_contact_count():
 		var other := st.get_contact_collider_object(i)
-		if other is Item and not other.mine() and other.holders.is_empty() and not kitchen.rides_with_a_friend(other):
+		if other is Item and not other.mine() and other.holders.is_empty() and not other.aboard:
 			kitchen.claim.call_deferred(other)
 		var hit := st.get_contact_impulse(i).length() / mass
 		if _clack <= 0.0 and hit > 0.22 and bump > 0.12:

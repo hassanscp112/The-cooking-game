@@ -1,5 +1,5 @@
 class_name StandIn
-## A plain grey figure to try the movement on, until the real traveler is modelled. It has the same bones as the real one will have.
+## A plain grey figure to try the movement on, in any size: the movement has to fit whoever is modelled next. Same bones as the real ones.
 
 const JOINTS := [
 	["hips", "", Vector3(0, 0.92, 0)], ["spine", "hips", Vector3(0, 1.04, 0.01)], ["chest", "spine", Vector3(0, 1.20, 0.015)],
@@ -12,9 +12,9 @@ const RIGHT := [
 	["toe_", "foot_", Vector3(0.125, 0.035, -0.105)]]
 
 
-static func build() -> Skeleton3D:
+static func build(_kind := "", high := 1.0, broad := 1.0) -> Skeleton3D:
 	var sk := Skeleton3D.new()
-	var list := JOINTS.duplicate()
+	var list := JOINTS.duplicate(true)
 	for s in 2:
 		var x := Vector3(1 if s == 0 else -1, 1, 1)
 		var n := "R" if s == 0 else "L"
@@ -22,6 +22,7 @@ static func build() -> Skeleton3D:
 			list.append([j[0] + n, j[1] + n if String(j[1]).ends_with("_") else j[1], j[2] * x])
 	var where := {}
 	for j in list:
+		j[2] = Vector3(j[2]) * Vector3(broad, high, high)
 		var i := sk.add_bone(j[0])
 		where[j[0]] = j[2]
 		if j[1]:
@@ -30,10 +31,11 @@ static func build() -> Skeleton3D:
 	sk.reset_bone_poses()
 	var grey := _mat(0.40)
 	var dark := _mat(0.24)
-	_limb(sk, where, "hips", Vector3(-0.07, 0.95, 0), Vector3(0.07, 0.95, 0), 0.135, grey)
-	_limb(sk, where, "spine", Vector3(0, 1.05, 0), Vector3(0, 1.18, 0), 0.15, dark)
-	_limb(sk, where, "chest", Vector3(-0.08, 1.30, 0), Vector3(0.08, 1.30, 0), 0.165, grey)
-	_limb(sk, where, "head", Vector3(0, 1.61, 0.01), Vector3(0, 1.69, 0.02), 0.178, dark)
+	var k := Vector3(broad, high, high)
+	_limb(sk, where, "hips", Vector3(-0.07, 0.95, 0) * k, Vector3(0.07, 0.95, 0) * k, 0.135 * broad, grey)
+	_limb(sk, where, "spine", Vector3(0, 1.05, 0) * k, Vector3(0, 1.18, 0) * k, 0.15 * broad, dark)
+	_limb(sk, where, "chest", Vector3(-0.08, 1.30, 0) * k, Vector3(0.08, 1.30, 0) * k, 0.165 * broad, grey)
+	_limb(sk, where, "head", Vector3(0, 1.61, 0.01) * k, Vector3(0, 1.69, 0.02) * k, 0.178, dark)
 	for n in ["R", "L"]:
 		_limb(sk, where, "arm_" + n, where["arm_" + n], where["elbow_" + n], 0.062, grey)
 		_limb(sk, where, "elbow_" + n, where["elbow_" + n], where["hand_" + n], 0.055, dark)

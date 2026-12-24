@@ -19,7 +19,8 @@ const PUT_Z := 0.47
 var seats := Paths.seats()
 var kitchen: Kitchen
 var who := {}                                            # number -> Traveler
-var figure := Callable(Figure, "build")                  # what they look like (StandIn.build: a plain grey one)
+var figure := Callable(Figure, "build")                  # kind -> its body
+var next_kind := ""                                      # who comes next; empty: somebody who isn't here yet
 var coming := false                                      # travelers come by themselves
 var _next := 1
 var _wait := 1.0
@@ -45,8 +46,14 @@ func call_one() -> int:
 		return -1
 	var n := _next
 	_next += 1
-	_all(_come, [n, seat])
+	_all(_come, [n, seat, next_kind if next_kind else _somebody()])
 	return n
+
+
+## not the same twice at one fire, as long as there are enough different ones
+func _somebody() -> String:
+	var others := Figure.KINDS.keys().filter(func(k: String) -> bool: return not who.values().any(func(t: Traveler) -> bool: return t.kind == k))
+	return (others if others else Figure.KINDS.keys()).pick_random()
 
 
 func free_seat() -> int:
@@ -149,16 +156,18 @@ func _hand_over(n: int) -> bool:
 # ------------------------------------------------------------ what everybody plays
 
 @rpc("authority", "reliable")
-func _come(n: int, seat: int) -> void:
-	_new(n, seat).arrive(Paths.way_in().slice(1), seats[seat])
+func _come(n: int, seat: int, kind: String) -> void:
+	_new(n, seat, kind).arrive(Paths.way_in().slice(1), seats[seat])
 
 
-func _new(n: int, seat: int) -> Traveler:
+func _new(n: int, seat: int, kind: String) -> Traveler:
 	var t := Traveler.new(n)
 	t.name = "Traveler_%d" % n
 	add_child(t)
 	t.ground = Paths.height
-	t.dress(figure.call())
+	if not Figure.KINDS.has(kind):                           # a friend with another version of the game
+		kind = Figure.KINDS.keys()[0]
+	t.dress(figure.call(kind), kind)
 	t.fire = Clearing.FIRE + Vector3(0, 0.35, 0)
 	t.cook = _nearest_cook.bind(t)
 	t.seat_spot = seats[seat]
@@ -345,7 +354,7 @@ func pack() -> Array:
 	var out := []
 	for n: int in who:
 		var t: Traveler = who[n]
-		out.append([n, seats.find(t.seat_spot), t.state, t.spot, t.yaw, t.sitting > 0.5, t.face.shown, t._holding, _meals.get(n, {})])
+		out.append([n, seats.find(t.seat_spot), t.state, t.spot, t.yaw, t.sitting > 0.5, t.face.shown, t._holding, _meals.get(n, {}), t.kind])
 	return out
 
 
@@ -357,7 +366,7 @@ func unpack(list: Array) -> void:
 	for g: Array in list:
 		if g[2] in ["free", "leaving", "away"]:                 # its back is all there is left to see
 			continue
-		_new(g[0], g[1])
+		_new(g[0], g[1], g[9])
 		if g[8]:
 			_meals[g[0]] = g[8]
 		_go_on.call_deferred(g[0], g)                            # the things are laid out after the pieces are unpacked
