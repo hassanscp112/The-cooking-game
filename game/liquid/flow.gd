@@ -142,7 +142,7 @@ func leave() -> void:
 
 
 ## the same movement as in dye.gdshader, for things that float
-func at(p: Vector2, with_spoon := true) -> Vector2:
+func at(p: Vector2, with_spoon := true, boil := 1.0) -> Vector2:
 	var r2 := minf(p.length_squared(), 1.0)
 	var w := 1.0 - r2 * r2
 	var v := Vector2(p.y, -p.x) * turn * (1.0 - 0.75 * r2 * r2)
@@ -164,7 +164,7 @@ func at(p: Vector2, with_spoon := true) -> Vector2:
 			var d := Vector2(p.x - h.x, p.y - h.y)
 			var l := d.length_squared() / (h.w * h.w)
 			if l < 5.0:
-				v += d * (h.z * exp(-l) * w)
+				v += d * (h.z * exp(-l) * w * boil)
 	return v - p * maxf(v.dot(p), 0.0) * r2
 
 

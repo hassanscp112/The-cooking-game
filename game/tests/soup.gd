@@ -39,6 +39,10 @@ func all_of_it() -> float:
 	return s
 
 
+func all_pieces() -> int:
+	return 16 + 18 + 15 + 13
+
+
 func _hollows() -> void:
 	for v in l._vessels:
 		var h := Hollow.of(v)
@@ -85,6 +89,8 @@ func _ladle_to_bowl() -> void:
 	await wait(0.7)
 	check("the ladle comes up full", ml(ladle) > Hollow.of(ladle).room * 0.85, ml(ladle))
 	await look(bowl, Vector3(0, 0.05, 0))
+	var pieces: int = l.brews[ladle.id].pieces()
+	check("with pieces in it", pieces > 0 and pieces + l.brews[pot.id].pieces() == all_pieces(), [pieces, all_pieces()])
 	check("and is still full over the bowl", ml(ladle) > Hollow.of(ladle).room * 0.8, ml(ladle))
 	k.flat.grip = true
 	await wait(0.4)
@@ -93,6 +99,9 @@ func _ladle_to_bowl() -> void:
 	await wait(1.4)
 	check("one pull empties it", ml(ladle) < Hollow.of(ladle).room * 0.06, ml(ladle))
 	check("into the bowl", ml(bowl) > Hollow.of(ladle).room * 0.8, ml(bowl))
+	check("the pieces too", l.brews[bowl.id].pieces() == pieces and l.brews[ladle.id].pieces() == 0, l.brews[bowl.id].bits)
+	await wait(1.0)
+	check("and they are seen in there", l.bits.all.filter(func(b: Bits.Bit) -> bool: return b.home == bowl.id and not b.falls).size() == pieces)
 	check("and nothing is lost on the way", absf(all_of_it() - before) < 6.0, all_of_it() - before)
 	k.flat.grip = false
 	await wait(0.4)
@@ -142,7 +151,7 @@ func _swimming() -> void:
 	var top: float = l.tops[pot.id].high
 	for n in 2:
 		var o := thing(["onion", "carrot"][n])
-		check("the %s swims" % o.kind, inside(o, pot) and absf(o.global_position.y - top) < 0.06, o.global_position.y - top)
+		check("the %s swims" % o.kind, inside(o, pot) and absf(o.global_position.y - top) < 0.06, [o.global_position.y - top, o.global_position - pot.global_position, o.inside, o.holders, o.linear_velocity])
 	var given := ml(pot)
 	await pick(thing("ladle"), Vector3(0, 0.25, 0.237))
 	await look(pot, Vector3(0, 0.14, 0))
@@ -160,10 +169,11 @@ func _swimming() -> void:
 func _eating() -> void:
 	var bowl := thing("bowl", 1)
 	check("an empty bowl tastes of nothing", l.taste(bowl).is_empty())
-	l.brews[bowl.id] = Brew.new({broth = 400.0, cream = 100.0}, 80.0)
+	l.brews[bowl.id] = Brew.new({"broth": 400.0, "cream": 100.0, "#meat": 2, "#carrot": 3}, 80.0)
 	await wait(0.1)
 	var t := l.taste(bowl)
 	check("a full one does", absf(t.amount - 500.0 / Hollow.of(bowl).room) < 0.02 and t.heat > 0.6 and absf(t.parts.broth - 0.8) < 0.01, t)
+	check("and says which pieces", t.pieces == {"meat": 2, "carrot": 3}, t.pieces)
 	l.drink(bowl, 0.1)
 	await wait(0.2)
 	check("a mouthful makes it less", absf(l.taste(bowl).amount - t.amount + 0.1) < 0.01, l.taste(bowl).amount)
@@ -177,7 +187,7 @@ func _back_again() -> void:
 	l.brews[pot.id].add({beet = 900.0}, 20.0)
 	k.tidy()
 	await wait(0.2)
-	check("tidied up, the pot is as it was", l.brews[pot.id].parts.size() == 1 and absf(ml(pot) - 6700.0) < 1.0, l.brews[pot.id].parts)
+	check("tidied up, the pot is as it was", l.brews[pot.id].parts.size() == 1 and l.brews[pot.id].pieces() == all_pieces() and absf(ml(pot) - 6700.0) < 1.0, l.brews[pot.id].parts)
 	var p := l.pack()
 	l.brews[pot.id].take(3000.0)
 	l.unpack(p)
