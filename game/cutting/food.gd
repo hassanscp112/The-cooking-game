@@ -241,6 +241,14 @@ func set_cooked(much: float) -> void:
 	_paint.set_shader_parameter("cooked", clampf(much, 0.0, 1.0))
 
 
+## how brown it is on each side of its box: +x +y +z -x -y -z, numbers as in cooking/browning.gd
+func set_brown(b: PackedFloat32Array) -> void:
+	_paint.set_shader_parameter("seared", true)
+	_paint.set_shader_parameter("sides", _turn)
+	_paint.set_shader_parameter("brown_to", Vector3(b[0], b[1], b[2]))
+	_paint.set_shader_parameter("brown_from", Vector3(b[3], b[4], b[5]))
+
+
 func round_part() -> float:
 	return minf(_half.length() * 0.7, _wide)
 

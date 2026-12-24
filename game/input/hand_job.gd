@@ -49,6 +49,12 @@ func near() -> float:
 	return 0.5
 
 
+## Seconds the hand takes to follow what frame() says. 0: it is there at once, for a job that eases its own movement, like the jerk
+## that throws the food in a pan
+func pace() -> float:
+	return 0.28
+
+
 ## let go. `moved`: how far the player moved in all; a short press without movement is a click
 func end(_moved: float, _seconds: float) -> void:
 	pass

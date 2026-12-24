@@ -210,10 +210,16 @@ func frame(dt: float) -> void:
 				_dough = null
 		WORK:
 			var goal := _job.frame(dt, drag)
-			if h.held:
-				_carry(dt, goal, 0.28)
+			var pace := _job.pace()
+			if h.held and pace <= 0.0:                         # exactly there
+				if h.held != _r_held:                            # it has just been taken: from now on this stands for it
+					_r_held = h.held
+				_r.set_to(cook.global_frame().affine_inverse() * goal)
+				_place_hands(goal)
+			elif h.held:
+				_carry(dt, goal, pace)
 			else:                                            # an empty hand goes there itself
-				_r.follow(cook.global_frame().affine_inverse() * goal, 0.28, dt)
+				_r.follow(cook.global_frame().affine_inverse() * goal, pace, dt)
 				h.aim = cook.global_frame() * _r.x
 			if up and not _ending:
 				_ending = true
