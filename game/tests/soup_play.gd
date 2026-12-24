@@ -1,0 +1,116 @@
+extends "res://tests/play.gd"
+## play.gd with everything drawn all the time (the soup's colours live in pictures that are drawn step by step), and some
+## commands for the soup:
+##   godot --write-movie DIR/film.avi --fixed-fps 30 res://tests/soup_play.tscn -- DIR "start; stir 4 3; ..."
+## stir TURNS SECONDS (while a job runs), brews (what is in everything), heat KIND DEGREES, put KIND#N X Z (set a thing down there),
+## drop KIND#N PIECES (cut it and throw it in),
+## mix KIND#N LIQUID ML (it is in there at once, as a cloud), swirl KIND#N SECONDS (stirs without a hand),
+## tilt KIND#N DEGREES SECONDS (hold it in the air and tip it)
+
+
+func _ready() -> void:
+	RenderingServer.render_loop_enabled = true
+	super._ready()
+
+
+func _do(c: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	var w := c.split(" ", false)
+	if w.is_empty():
+		return
+	var l: Liquids = main.kitchen.get_node_or_null("Liquids")
+	match w[0]:
+		"brews":
+			for id: int in l.brews:
+				var b: Brew = l.brews[id]
+				print("BREW %d %s %.1f ml of %.0f, %.1f deg, thick %.2f, %s" % [id, main.kitchen.items[id].kind, b.amount(), Hollow.of(main.kitchen.items[id]).room, b.heat, b.thick(), b.everything()])
+		"soup":                                             # soup [WHEN]: one line, to compare players. WHEN: at this second of the clock
+			while w.size() > 1 and Time.get_unix_time_from_system() < float(w[1]):
+				await get_tree().process_frame
+			var out := ""
+			for id: int in l.brews:
+				var b: Brew = l.brews[id]
+				var keys := b.everything().keys()
+				keys.sort()
+				out += "%d:%.1f:%.1f" % [id, b.amount(), b.heat]
+				for p in keys:
+					out += ":%s=%.1f" % [p, b.everything()[p]]
+				if b.amount() > 5000.0:                          # how well done every piece is, 0..100, as it is drawn
+					for o in main.kitchen.items:
+						if o is Food and l._given.has(o.id):
+							out += ":%s%d=%.1f" % [o.kind, o.id, 100.0 * o._paint.get_shader_parameter("cooked")]
+				for o in main.kitchen.items:                     # and which of them swim in here
+					if o.afloat and o.inside and o.inside.id == id:
+						out += ":in_%s%d=1" % [o.kind, o.id]
+				out += " "
+			print("SOUP ", out)
+		"info":                                             # what its top is drawn with
+			var t: Surface = l.tops.get(thing(w[1]).id)
+			if t:
+				print("INFO flow ", t.flow != null, " fine ", t.flow.fine if t.flow else false, " ", ["plain", "cloud", "deep", "depth", "wide", "pot", "moving_colour"].map(func(n: String) -> String: return "%s=%s" % [n, t.mat.get_shader_parameter(n)]), " seen ", t.visible, " same ", t.material_override == t.mat)
+		"broth":                                            # the pot on the cart is full of finished soup, as the older scripts expect
+			OnTable.soup(main.kitchen)
+		"cook":                                             # cook SECONDS: so much later, at once
+			for i in int(w[1]):
+				l._cook(1.0)
+				if i % 10 == 9:
+					await get_tree().process_frame
+		"heat":
+			l.brews[thing(w[1]).id].heat = float(w[2])
+		"mix":
+			var v := thing(w[1])
+			var one := Brew.new({w[2]: float(w[3])}, 20.0)
+			l.brews[v.id].add(one.parts, 60.0)
+			for i in 6:
+				l.flows[v.id].drop(Vector2.from_angle(i * 1.1) * 0.35, 0.22, one.colour(), 0.85)
+		"swirl":
+			var v := thing(w[1])
+			var t := 0.0
+			while t < float(w[2]):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+				var p := Vector2.from_angle(-t * 5.0) * 0.5
+				l.flows[v.id].push(p, Vector2(p.y, -p.x) * 5.0, get_process_delta_time())
+			l.flows[v.id].leave()
+		"put":
+			var it := thing(w[1])
+			it.global_position = Vector3(float(w[2]), Kitchen.TOP + 0.004 + (float(w[4]) if w.size() > 4 else 0.0), float(w[3]))
+			it.reset_physics_interpolation()
+		"drop":                                             # drop KIND#N PIECES: cut into so many, one after the other into the pot
+			var f: Food = thing(w[1])
+			var axis := Vector3.UP if Foods.ALL[f.kind].axis == 1 else Vector3.BACK
+			var s: Vector2 = f.lump.along(axis)
+			var heap: Array[Food] = [f]
+			for i in range(1, int(w[2])):
+				var cuts := main.kitchen.get_node("Cuts")
+				var d := lerpf(s.x, s.y, float(i) / int(w[2]))
+				var pc: Food = cuts._split(f, axis, d, main.kitchen.new_id(), true, main.kitchen.me())
+				if pc:
+					heap.append(pc)
+					if main.kitchen.linked() and main.kitchen.multiplayer.get_peers():
+						cuts._hear_cut.rpc(f.id, f.cuts, axis, d, pc.id, true)
+			var pot := thing("pot")
+			for i in heap.size():
+				for t in 12:                                     # up first, then across: on the friends' tables it must not go through the pot's wall
+					heap[i].global_position = Vector3(heap[i].global_position.x, Kitchen.TOP + 0.5, heap[i].global_position.z)
+					heap[i].linear_velocity = Vector3.ZERO
+					await get_tree().physics_frame
+				heap[i].global_position = pot.global_position + Vector3(0.05 * cos(i * 2.4), 0.34, 0.05 * sin(i * 2.4))
+				heap[i].linear_velocity = Vector3.ZERO
+				await get_tree().create_timer(0.22).timeout
+		"stir":
+			var t := 0.0
+			var f := main.kitchen.flat
+			while t < float(w[2]):
+				await get_tree().process_frame
+				var dt := get_process_delta_time()
+				t += dt
+				var turn := TAU * float(w[1]) / float(w[2])
+				f.drag += Vector2.from_angle(turn * t) * 0.115 * turn * dt
+		"shot":
+			for i in 2:
+				await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(out.path_join(w[1] + ".png"))
+		_:
+			await super._do(c)
+			RenderingServer.render_loop_enabled = true
