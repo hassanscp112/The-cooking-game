@@ -14,6 +14,7 @@ const SEE := 0b1011              # table, loose things, things in hands
 const TABLE_Y := Kitchen.TOP
 
 enum { FREE, TAKING, CARRY, OUT, PUTTING, POUR, STIR, KNEAD, WORK }
+const WORDS := ["free", "taking", "carrying", "holding out", "putting", "pouring", "stirring", "kneading", "working"]
 
 ## what the device says, refreshed every frame
 var hover := true                # the hand already opens towards what you look at
@@ -706,6 +707,8 @@ func _put(dt: float) -> void:
 		it.follow(0.0)
 		_let_go_left()
 		cook.kitchen.release(hand())
+		var into := cook.kitchen.vessel_at(it.global_position, it)
+		cook.kitchen.knock(it, into.card.sound if into else "wood", clampf(0.22 + it.mass * 0.16, 0.2, 0.6))
 		hand().squeeze = 0.0
 		done.put = true
 		_go(FREE)

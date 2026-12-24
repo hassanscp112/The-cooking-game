@@ -1,0 +1,113 @@
+# Sounds: where every one comes from
+
+Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, faded, freed of rumble and brought to one loudness by `tools/sound/cut.py`. No music, no made-up sounds, no voices.
+**Nobody has listened to them yet**: the takes were picked by measuring and by looking at pictures of the sound.
+
+| Sound | Cut | Recording | Title | Author | Link | Licence |
+|---|---|---|---|---|---|---|
+| boil_water.ogg | from 1.1 s, 7.0 s long, goes round | 456382 | Boiling Pot of Water | monsterthing | https://freesound.org/people/monsterthing/sounds/456382/ | CC0 1.0 |
+| clay_0.ogg | from 26.31 s, 0.30 s long | 420440 | Plates Set Down.wav | davjanus | https://freesound.org/people/davjanus/sounds/420440/ | CC0 1.0 |
+| clay_1.ogg | from 24.54 s, 0.30 s long | 420440 | Plates Set Down.wav | davjanus | https://freesound.org/people/davjanus/sounds/420440/ | CC0 1.0 |
+| clay_2.ogg | from 35.38 s, 0.30 s long | 420440 | Plates Set Down.wav | davjanus | https://freesound.org/people/davjanus/sounds/420440/ | CC0 1.0 |
+| copper_0.ogg | from 3.96 s, 0.32 s long | 553850 | pot clatter.wav | skysonglark | https://freesound.org/people/skysonglark/sounds/553850/ | CC0 1.0 |
+| copper_1.ogg | from 8.94 s, 0.35 s long | 553850 | pot clatter.wav | skysonglark | https://freesound.org/people/skysonglark/sounds/553850/ | CC0 1.0 |
+| copper_2.ogg | from 9.29 s, 0.37 s long | 553850 | pot clatter.wav | skysonglark | https://freesound.org/people/skysonglark/sounds/553850/ | CC0 1.0 |
+| creak_0.ogg | from 1.94 s, 0.69 s long | 502507 | Creaking Wood 4 Steps | Rudmer_Rotteveel | https://freesound.org/people/Rudmer_Rotteveel/sounds/502507/ | CC0 1.0 |
+| creak_1.ogg | from 0.38 s, 0.41 s long | 502507 | Creaking Wood 4 Steps | Rudmer_Rotteveel | https://freesound.org/people/Rudmer_Rotteveel/sounds/502507/ | CC0 1.0 |
+| creak_2.ogg | from 3.02 s, 0.90 s long | 502507 | Creaking Wood 4 Steps | Rudmer_Rotteveel | https://freesound.org/people/Rudmer_Rotteveel/sounds/502507/ | CC0 1.0 |
+| crust_0.ogg | from 8.02 s, 0.44 s long | 495813 | bread crunch.wav | mealwyrm | https://freesound.org/people/mealwyrm/sounds/495813/ | CC0 1.0 |
+| crust_1.ogg | from 6.79 s, 0.11 s long | 495813 | bread crunch.wav | mealwyrm | https://freesound.org/people/mealwyrm/sounds/495813/ | CC0 1.0 |
+| crust_2.ogg | from 9.67 s, 0.35 s long | 495813 | bread crunch.wav | mealwyrm | https://freesound.org/people/mealwyrm/sounds/495813/ | CC0 1.0 |
+| drip_0.ogg | from 5.86 s, 0.30 s long | 536188 | water dripping.mp3 | sonscharcruterie | https://freesound.org/people/sonscharcruterie/sounds/536188/ | CC0 1.0 |
+| drip_1.ogg | from 4.15 s, 0.30 s long | 536188 | water dripping.mp3 | sonscharcruterie | https://freesound.org/people/sonscharcruterie/sounds/536188/ | CC0 1.0 |
+| drip_2.ogg | from 12.53 s, 0.30 s long | 536188 | water dripping.mp3 | sonscharcruterie | https://freesound.org/people/sonscharcruterie/sounds/536188/ | CC0 1.0 |
+| fire.ogg | from 2.4 s, 14.0 s long, goes round | 370938 | fire-crackling.wav | jmehlferber | https://freesound.org/people/jmehlferber/sounds/370938/ | CC0 1.0 |
+| grab_0.ogg | from 0.74 s, 0.28 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
+| grab_1.ogg | from 36.19 s, 0.28 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
+| grab_2.ogg | from 19.81 s, 0.28 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
+| iron_0.ogg | from 2.71 s, 0.20 s long | 218341 | Spoon, pick up, put down on countertop.wav | SpliceSound | https://freesound.org/people/SpliceSound/sounds/218341/ | CC0 1.0 |
+| iron_1.ogg | from 5.48 s, 0.20 s long | 218341 | Spoon, pick up, put down on countertop.wav | SpliceSound | https://freesound.org/people/SpliceSound/sounds/218341/ | CC0 1.0 |
+| iron_2.ogg | from 2.49 s, 0.19 s long | 218341 | Spoon, pick up, put down on countertop.wav | SpliceSound | https://freesound.org/people/SpliceSound/sounds/218341/ | CC0 1.0 |
+| lid_0.ogg | from 5.93 s, 0.44 s long | 210100 | Pot Lid | bowlingballout | https://freesound.org/people/bowlingballout/sounds/210100/ | CC0 1.0 |
+| lid_1.ogg | from 10.16 s, 0.45 s long | 210100 | Pot Lid | bowlingballout | https://freesound.org/people/bowlingballout/sounds/210100/ | CC0 1.0 |
+| nut_0.ogg | from 3.33 s, 0.12 s long | 628997 | Marbles_Hitting each other.wav | KaleidacousticsAudio | https://freesound.org/people/KaleidacousticsAudio/sounds/628997/ | CC0 1.0 |
+| nut_1.ogg | from 23.09 s, 0.12 s long | 628997 | Marbles_Hitting each other.wav | KaleidacousticsAudio | https://freesound.org/people/KaleidacousticsAudio/sounds/628997/ | CC0 1.0 |
+| nut_2.ogg | from 1.44 s, 0.12 s long | 628997 | Marbles_Hitting each other.wav | KaleidacousticsAudio | https://freesound.org/people/KaleidacousticsAudio/sounds/628997/ | CC0 1.0 |
+| plop_0.ogg | from 0.10 s, 0.37 s long | 829677 | Landing in Water | AardsReal | https://freesound.org/people/AardsReal/sounds/829677/ | CC0 1.0 |
+| puff_0.ogg | from 0.74 s, 0.67 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
+| puff_1.ogg | from 36.19 s, 0.70 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
+| slap_0.ogg | from 7.02 s, 0.15 s long | 172489 | Punching Dough.flac | qubodup | https://freesound.org/people/qubodup/sounds/172489/ | CC0 1.0 |
+| slap_1.ogg | from 12.38 s, 0.13 s long | 172489 | Punching Dough.flac | qubodup | https://freesound.org/people/qubodup/sounds/172489/ | CC0 1.0 |
+| slap_2.ogg | from 0.89 s, 0.14 s long | 172489 | Punching Dough.flac | qubodup | https://freesound.org/people/qubodup/sounds/172489/ | CC0 1.0 |
+| slide_0.ogg | from 26.68 s, 0.45 s long | 368654 | Metal object sliding on wood surface | dynamique | https://freesound.org/people/dynamique/sounds/368654/ | CC0 1.0 |
+| slide_1.ogg | from 16.96 s, 0.45 s long | 368654 | Metal object sliding on wood surface | dynamique | https://freesound.org/people/dynamique/sounds/368654/ | CC0 1.0 |
+| snap_0.ogg | from 2.83 s, 0.18 s long | 174941 | Snapping Carrot.wav | ABouch | https://freesound.org/people/ABouch/sounds/174941/ | CC0 1.0 |
+| snap_1.ogg | from 1.60 s, 0.15 s long | 174941 | Snapping Carrot.wav | ABouch | https://freesound.org/people/ABouch/sounds/174941/ | CC0 1.0 |
+| snap_2.ogg | from 0.12 s, 0.14 s long | 174941 | Snapping Carrot.wav | ABouch | https://freesound.org/people/ABouch/sounds/174941/ | CC0 1.0 |
+| soft_0.ogg | from 3.50 s, 0.30 s long | 382642 | Bag Of Flour Dropped On Counter Top.wav | bbrocer | https://freesound.org/people/bbrocer/sounds/382642/ | CC0 1.0 |
+| soft_1.ogg | from 5.29 s, 0.30 s long | 382642 | Bag Of Flour Dropped On Counter Top.wav | bbrocer | https://freesound.org/people/bbrocer/sounds/382642/ | CC0 1.0 |
+| soft_2.ogg | from 0.25 s, 0.27 s long | 382642 | Bag Of Flour Dropped On Counter Top.wav | bbrocer | https://freesound.org/people/bbrocer/sounds/382642/ | CC0 1.0 |
+| squish_0.ogg | from 41.67 s, 0.55 s long | 323769 | Kneading Bread.wav | PrincessGrace | https://freesound.org/people/PrincessGrace/sounds/323769/ | CC0 1.0 |
+| squish_1.ogg | from 27.22 s, 0.55 s long | 323769 | Kneading Bread.wav | PrincessGrace | https://freesound.org/people/PrincessGrace/sounds/323769/ | CC0 1.0 |
+| squish_2.ogg | from 156.48 s, 0.55 s long | 323769 | Kneading Bread.wav | PrincessGrace | https://freesound.org/people/PrincessGrace/sounds/323769/ | CC0 1.0 |
+| squish_3.ogg | from 160.71 s, 0.55 s long | 323769 | Kneading Bread.wav | PrincessGrace | https://freesound.org/people/PrincessGrace/sounds/323769/ | CC0 1.0 |
+| step_0.ogg | from 53.27 s, 0.40 s long | 218305 | 01-20 Footsteps, sneakers on dry leaves.wav | SpliceSound | https://freesound.org/people/SpliceSound/sounds/218305/ | CC0 1.0 |
+| step_1.ogg | from 55.98 s, 0.40 s long | 218305 | 01-20 Footsteps, sneakers on dry leaves.wav | SpliceSound | https://freesound.org/people/SpliceSound/sounds/218305/ | CC0 1.0 |
+| step_2.ogg | from 38.50 s, 0.40 s long | 218305 | 01-20 Footsteps, sneakers on dry leaves.wav | SpliceSound | https://freesound.org/people/SpliceSound/sounds/218305/ | CC0 1.0 |
+| step_3.ogg | from 74.61 s, 0.40 s long | 218305 | 01-20 Footsteps, sneakers on dry leaves.wav | SpliceSound | https://freesound.org/people/SpliceSound/sounds/218305/ | CC0 1.0 |
+| stir_0.ogg | from 3.44 s, 0.55 s long | 341280 | metal soft scrape.wav | taure | https://freesound.org/people/taure/sounds/341280/ | CC0 1.0 |
+| stir_1.ogg | from 0.86 s, 0.55 s long | 341280 | metal soft scrape.wav | taure | https://freesound.org/people/taure/sounds/341280/ | CC0 1.0 |
+| stir_2.ogg | from 6.46 s, 0.55 s long | 341280 | metal soft scrape.wav | taure | https://freesound.org/people/taure/sounds/341280/ | CC0 1.0 |
+| stir_3.ogg | from 2.26 s, 0.55 s long | 341280 | metal soft scrape.wav | taure | https://freesound.org/people/taure/sounds/341280/ | CC0 1.0 |
+| stir_thick_0.ogg | from 36.54 s, 0.60 s long | 485484 | Squishing.wav | christo13 | https://freesound.org/people/christo13/sounds/485484/ | CC0 1.0 |
+| stir_thick_1.ogg | from 7.62 s, 0.60 s long | 485484 | Squishing.wav | christo13 | https://freesound.org/people/christo13/sounds/485484/ | CC0 1.0 |
+| stir_thick_2.ogg | from 34.14 s, 0.60 s long | 485484 | Squishing.wav | christo13 | https://freesound.org/people/christo13/sounds/485484/ | CC0 1.0 |
+| stir_thick_3.ogg | from 20.40 s, 0.60 s long | 485484 | Squishing.wav | christo13 | https://freesound.org/people/christo13/sounds/485484/ | CC0 1.0 |
+| stone_0.ogg | from 9.91 s, 0.20 s long | 133893 | jar_and_ceramic_set_down.wav | moxobna | https://freesound.org/people/moxobna/sounds/133893/ | CC0 1.0 |
+| stone_1.ogg | from 17.46 s, 0.20 s long | 133893 | jar_and_ceramic_set_down.wav | moxobna | https://freesound.org/people/moxobna/sounds/133893/ | CC0 1.0 |
+| stone_2.ogg | from 17.66 s, 0.18 s long | 133893 | jar_and_ceramic_set_down.wav | moxobna | https://freesound.org/people/moxobna/sounds/133893/ | CC0 1.0 |
+| wicker_0.ogg | from 36.66 s, 0.55 s long | 202965 | Basket Creak | sheepfilms | https://freesound.org/people/sheepfilms/sounds/202965/ | CC0 1.0 |
+| wicker_1.ogg | from 29.73 s, 0.55 s long | 202965 | Basket Creak | sheepfilms | https://freesound.org/people/sheepfilms/sounds/202965/ | CC0 1.0 |
+| wicker_2.ogg | from 56.76 s, 0.55 s long | 202965 | Basket Creak | sheepfilms | https://freesound.org/people/sheepfilms/sounds/202965/ | CC0 1.0 |
+| wind.ogg | from 39.6 s, 24.0 s long, goes round | 531016 | Wind Through Trees ambience.wav | Noted451 | https://freesound.org/people/Noted451/sounds/531016/ | CC0 1.0 |
+| wood_0.ogg | from 18.43 s, 0.32 s long | 463651 | wood board hit.wav | alec_mackay | https://freesound.org/people/alec_mackay/sounds/463651/ | CC0 1.0 |
+| wood_1.ogg | from 23.04 s, 0.32 s long | 463651 | wood board hit.wav | alec_mackay | https://freesound.org/people/alec_mackay/sounds/463651/ | CC0 1.0 |
+| wood_2.ogg | from 28.16 s, 0.32 s long | 463651 | wood board hit.wav | alec_mackay | https://freesound.org/people/alec_mackay/sounds/463651/ | CC0 1.0 |
+
+## Finished cuts taken over from Scrapshift's kitchen
+
+| Sound | There | Made from |
+|---|---|---|
+| boil.ogg | ur2c_boil | 453680, 683097 |
+| chop_0.ogg | ur2c_chop_0 | 582370, 456977 |
+| chop_1.ogg | ur2c_chop_1 | 582370, 456977 |
+| chop_2.ogg | ur2c_chop_2 | 582370, 456977 |
+| cut_0.ogg | ur2b_cut_0 | 582370, 456977 |
+| cut_1.ogg | ur2b_cut_1 | 582370, 456977 |
+| cut_2.ogg | ur2b_cut_2 | 582370, 456977 |
+| hiss_0.ogg | ur2d_hiss_0 | 436470 |
+| hiss_1.ogg | ur2d_hiss_1 | 436470 |
+| ladle_0.ogg | ur2c_ladle_0 | 482602, 148994, 482607 |
+| ladle_1.ogg | ur2c_ladle_1 | 482602, 148994, 482607 |
+| pour.ogg | ur2c_pour | 453680, 567941 |
+| salt_0.ogg | ur2d_salt_0 | 778058 |
+| salt_1.ogg | ur2d_salt_1 | 778058 |
+| scrape.ogg | ur2d_scrape | 482607 |
+| splash.ogg | ur2c_splash | 867459, 395864, 148994 |
+| splat.ogg | ur2d_splat | 103354, 867459 |
+
+| Recording | Title | Author | Link | Licence |
+|---|---|---|---|---|
+| 103354 | squirting bottle.wav | cognito perceptu | https://freesound.org/people/cognito%20perceptu/sounds/103354/ | CC0 1.0 |
+| 148994 | Pan_impact_1.wav | deleted_user_2104797 | https://freesound.org/people/deleted_user_2104797/sounds/148994/ | CC0 1.0 |
+| 395864 | Hot metal in water.wav | jokallset | https://freesound.org/people/jokallset/sounds/395864/ | CC0 1.0 |
+| 436470 | ShovelSizzle8_mod.MP3 | rabban625 | https://freesound.org/people/rabban625/sounds/436470/ | CC0 1.0 |
+| 453680 | waterfall wide reservoir water treatment plant close splashy movement1.flac | kyles | https://freesound.org/people/kyles/sounds/453680/ | CC0 1.0 |
+| 456977 | box.wav | 1urker | https://freesound.org/people/1urker/sounds/456977/ | CC0 1.0 |
+| 482602 | Short Metal Scrape 1_1 | Joao_Janz | https://freesound.org/people/Joao_Janz/sounds/482602/ | CC0 1.0 |
+| 482607 | Short Metal Scrape 1_4 | Joao_Janz | https://freesound.org/people/Joao_Janz/sounds/482607/ | CC0 1.0 |
+| 567941 | 200727 Drips, slow med, metallic, large pot water, ms.flac | TRP | https://freesound.org/people/TRP/sounds/567941/ | CC0 1.0 |
+| 582370 | axe hits - 3.wav | quatricise | https://freesound.org/people/quatricise/sounds/582370/ | CC0 1.0 |
+| 683097 | bubble bursting | florianreichelt | https://freesound.org/people/florianreichelt/sounds/683097/ | CC0 1.0 |
+| 778058 | Metallic_Container_Shake_Medium_05 | BlondPanda | https://freesound.org/people/BlondPanda/sounds/778058/ | CC0 1.0 |
+| 867459 | Waboba Moon Ball Water Splash 4 | qubodup | https://freesound.org/people/qubodup/sounds/867459/ | CC0 1.0 |

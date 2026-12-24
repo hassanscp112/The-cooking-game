@@ -26,7 +26,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	view.choose(_was)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
-	Engine.max_fps = ProjectSettings.get_setting("application/run/max_fps")
+	Engine.max_fps = ProjectSettings.get_setting_with_override("application/run/max_fps")
 
 
 func _sum_up() -> void:

@@ -20,6 +20,8 @@ func _ready() -> void:
 		if only and String(t.get_method()) not in only:
 			continue
 		await t.call()
+		for h in k.my_cook().hands:                             # the next one starts with empty hands
+			k.release(h)
 		k.tidy()
 		await wait(0.6)
 	print("%d checks fine, %d wrong" % [good, bad])
