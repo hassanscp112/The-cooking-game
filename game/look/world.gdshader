@@ -11,5 +11,5 @@ uniform float wrap_light = 0.0;
 void fragment() {
 	vec4 c = texture(paint, UV);
 	ALBEDO = mix(c.rgb * band, c.rgb, c.a) * tint;
-	EMISSION = c.rgb * glow;
+	EMISSION = c.rgb * tint * glow;
 }

@@ -1,5 +1,5 @@
 """The cook's two hands with sleeves: one chunky, warm, slightly knobbly pair for the whole game.
-   python make_hands.py OUT_DIR
+   python make_hands.py OUT_DIR SCANS_DIR
 Hand space: palm centre is the origin, fingers point to -Z, back of the hand is +Y, the right thumb is at -X."""
 import json
 import os
@@ -9,8 +9,10 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sdfkit import *  # noqa
+from scans import Scan  # noqa
 
 OUT = sys.argv[1]
+LINEN = Scan(os.path.join(sys.argv[2], 'cloth_burlap-dense'), .8, .92, (1.06, .95, .80), 128)      # worn brown linen, CC0 photo
 A = lambda *x: np.array(x, float)
 
 # joints in centimetres. Each finger: knuckle, middle joint, end joint, tip
@@ -171,17 +173,19 @@ def paint_cloth(at):
     z = p[..., 2]
     a = np.arctan2(p[..., 1], p[..., 0])
     weave = N1.fbm(np.stack([a * 6, z * 1.8, a * 0], -1), .9, 4)
-    c = mix(hexc('#cdbb94'), hexc('#efe2bf'), step(.38, .64, weave))
-    c = mix(c, hexc('#8f7a55'), step(.5, .3, N2.fbm(p, .5, 3)) * .5)
+    c = LINEN.at(a / (2 * np.pi), z / 25.)
+    c = c * (.80 + .4 * step(.35, .7, N2.fbm(p, .35, 3)))[:, None]                       # washed out here, dark with use there
+    c = mix(c, hexc('#33241a'), step(.60, .74, N1.fbm(p + 40., .42, 3)) * .55)          # old stains
+    c = c * (1 - .38 * step(CUFF + 3.4, CUFF + 1.2, z) * step(.5, .62, N2.fbm(p, 1.6, 2)))[:, None]      # the cuffs have seen the pot
     seam = step(.12, .05, np.abs(((z * 1.05) % 1.1) - .55)) * step(.09, .04, np.abs(a - 1.2)) * step(CUFF + 3.2, CUFF + 3.8, z)
-    c = mix(c, hexc('#5a4630'), seam)
+    c = mix(c, hexc('#2c2018'), seam)
     # the band takes the player's colour: alpha 0 marks it
     band = step(CUFF + 2.95, CUFF + 3.1, z) * step(CUFF + 5.25, CUFF + 5.1, z)
     trim = step(.22, .1, np.minimum(np.abs(z - CUFF - 3.05), np.abs(z - CUFF - 5.15)))
     zig = np.abs((a * 3.2 / 1.) % 1 - .5) * 1.4 + CUFF + 3.75
-    c = mix(c, mix(hexc('#ffffff') * .82, hexc('#ffffff'), step(.4, .6, weave)), band)
+    c = mix(c, mix(hexc('#ffffff') * .50, hexc('#ffffff') * .72, step(.4, .6, weave)), band)
     stitch = band * step(.24, .12, np.abs(z - zig))
-    c = mix(c, hexc('#f3dc9c'), stitch)
+    c = mix(c, hexc('#c9a66a'), stitch)
     c = mix(c, hexc('#4a2c20'), trim * .9)
     c = c * (.42 + .58 * ao)[:, None]
     mask = 1 - band * (1 - stitch) * (1 - trim)

@@ -4,13 +4,14 @@ class_name Paint
 static var _kept := {}
 
 
-static func mat(picture: String, glow := 0.0) -> ShaderMaterial:
-	var k := "%s|%s" % [picture, glow]
+static func mat(picture: String, glow := 0.0, tint := Color.WHITE) -> ShaderMaterial:
+	var k := "%s|%s|%s" % [picture, glow, tint]
 	if not _kept.has(k):
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://look/world.gdshader")
 		m.set_shader_parameter("paint", load(picture))
 		m.set_shader_parameter("glow", glow)
+		m.set_shader_parameter("tint", tint)
 		_kept[k] = m
 	return _kept[k]
 
