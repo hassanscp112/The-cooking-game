@@ -121,7 +121,7 @@ func slices(root: int) -> Array:
 
 
 func inside(what: Array, v: Item) -> int:
-	return what.filter(func(o: Item) -> bool: return k.vessel_at(o.global_position, o) == v and o.inside == null).size()
+	return what.filter(func(o: Item) -> bool: return k.vessel_at(o.global_position, o) == v and (o.inside == null or o.afloat)).size()
 
 
 ## takes the knife and chops the carrot on the board. Gives back its slices

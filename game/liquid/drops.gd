@@ -92,7 +92,7 @@ func frame(dt: float) -> void:
 		if d[1].y > 0.0:                                       # on its way up
 			left.append(d)
 			continue
-		var under: Dictionary = into.call(d[0])
+		var under: Dictionary = into.call(d[0] - d[1] * dt)
 		if d[0].y < under.y:
 			d[0].y = under.y
 			hit.call(d[0], under)

@@ -341,7 +341,7 @@ func move(from: Item, to: int, what: Dictionary, at: Vector3, speed := Vector3.I
 				_no_shade(one)
 				one.speed = (speed if speed != Vector3.INF else Vector3.ZERO) * _rng.randf_range(0.8, 1.15) + Vector3(_rng.randfn(0, 0.03), _rng.randf_range(0.0, 0.08), _rng.randfn(0, 0.03))
 				var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
-				var front := (eye.global_position - at).normalized() * 0.013 if eye else Vector3.ZERO      # on your side of the stream, to be seen
+				var front := (eye.global_position - at).normalized() * (0.010 + one.size) if eye else Vector3.ZERO      # on your side of the stream, to be seen
 				one.place = at + front + Vector3(_rng.randfn(0, 0.004), 0.004, _rng.randfn(0, 0.004))
 				one.tumble = Vector3(_rng.randf_range(-9, 9), _rng.randf_range(-4, 4), _rng.randf_range(-9, 9))
 
@@ -465,7 +465,9 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 	var round_ := Vector2.from_angle(-f.turn * 0.85 * dt) if f else Vector2.RIGHT      # what they want and how they go turns with the pot, or all of them end up at the wall
 	var middle := top.global_position
 	var foot := v.global_position.y
+	var high_ := top.high - foot
 	var shallow := top.high - foot - h.bottom < 0.06 or wide < 0.1
+	var slopes := h.at(high_ - 0.05) < wide * 0.93           # a bowl: further down there is less room
 	var wet := top.visible
 	var seen: bool = wet or liquids.brews[v.id].amount() <= 0.5        # not in a ladle that is under the soup
 	var high := top.high
@@ -491,7 +493,10 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 		var far := sqrt(maxf(p.length_squared() + 2.0 * p.dot(u) * dt, 0.0))       # a straight step along a circle would lead outwards
 		p += u * dt
 		p *= far / maxf(p.length(), 0.001)
-		var wall := maxf(0.98 - size / wide, 0.02)
+		var wall := 0.98 - size / wide
+		if slopes and b.thing:
+			wall = minf(wall, (h.at(high_ + b.ride - b.flat) - size) / wide)
+		wall = maxf(wall, 0.02)
 		var out := p.length()
 		if out > wall:
 			p *= wall / out
@@ -513,8 +518,8 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 				b.lean = b.lean.slerp(b.stand, slow).orthonormalized()
 		if not wet:
 			y = foot + h.bottom
-		if shallow and b.sink <= 0.0 or b.thing:                 # little soup: it lies on the bottom
-			y = maxf(y, foot + h.floor_at(out * wide) + b.flat)
+		if shallow or b.thing:                                   # little soup: it lies on the bottom, and its edge is not in the wall
+			y = maxf(y, foot + h.floor_at(minf(out * wide + size * 0.8, h.brim.x)) + b.flat)
 		var at := Vector3(middle.x + p.x * wide, y, middle.z + p.y * wide)
 		b.place = at
 		# its picture
@@ -527,6 +532,8 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 					_put(b)
 			else:
 				var mm := _mm[b.kind]
+				if shallow:                                          # it can't go down, so it gets less
+					size *= 1.0 - b.sink
 				mm.set_instance_transform(b.row, Transform3D((Basis(Vector3.UP, b.yaw) * b.lean).scaled(Vector3(size, size, size)), at) if seen else NONE)
 				mm.set_instance_color(b.row, c)
 				mm.set_instance_custom_data(b.row, Color(level, 0, 0, 0))
@@ -577,11 +584,12 @@ func _fall(b: Bit, dt: float) -> void:
 	b.speed.y -= 9.8 * dt
 	b.place += b.speed * dt
 	b.lean = (Basis.from_euler(b.tumble * dt) * b.lean).orthonormalized()
-	var u: Dictionary = liquids.under(b.place, null)
+	var u: Dictionary = liquids.under(b.place - b.speed * dt, null)      # from where it just was: now it may be right through a bowl
 	if b.place.y > float(u.y) + b.size * 0.3 or b.speed.y > 0.0:
 		return
 	b.falls = false
 	b.age = 0.0
+	b.place.y = maxf(b.place.y, float(u.y) - 0.004)          # on a slow phone one step can go right through a bowl
 	if b.thing:                                              # wherever it came down: it is where everybody was told it is
 		var into := liquids.kitchen.thing(b.home) as Item
 		if into:

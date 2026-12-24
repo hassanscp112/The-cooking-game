@@ -295,7 +295,13 @@ func _by_hand() -> void:
 		await wait(0.3)
 	await wait(1.0)
 	check("a whole onion swims", onion.afloat and not onion.by_spoon and onion.collision_layer == Item.CARRIED, [onion.afloat, onion.by_spoon])
-	await pick(onion, Vector3(0, 0.03, 0))
+	for i in 12:                                             # it drifts about, and behind the rim one can't see it
+		await look(onion, Vector3(0, 0.03, 0))
+		await wait(0.1)
+		if k.flat.over == onion:
+			break
+		await wait(0.4)
+	await click()
 	check("the hand gets it out", held() == onion and not onion.afloat and onion.inside == null and not l._swims.has(onion.id), [held(), l._swims])
 	await put(0.0, -0.35)
 	await wait(0.5)

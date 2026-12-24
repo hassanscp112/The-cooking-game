@@ -85,12 +85,13 @@ func frame(dt: float) -> void:
 		k[4] += dt
 	while _knots.size() > 0:
 		var k: Array = _knots[0]
-		var y: float = floor_y.call(k[0])
+		var y: float = floor_y.call(k[0] - k[1] * dt)        # seen from where it just was: now it may be right through a bowl
 		if k[0].y > y:
 			break
 		var back: float = clampf((y - k[0].y) / maxf(-k[1].y, 0.1), 0.0, 0.05)
 		landed.emit(Vector3(k[0].x, y, k[0].z) - Vector3(k[1].x, 0, k[1].z) * back, k[1], float(k[2]) * BEAT)
-		_under = [k[0], k[1], k[2], k[3], k[4]]
+		var deep := minf(1.0, 0.005 / maxf(y - k[0].y, 0.0001))      # just under the top and no further: a bowl is thin, and a slow phone takes long steps
+		_under = [(k[0] as Vector3) - (k[1] as Vector3) * back * (1.0 - deep), k[1], k[2], k[3], k[4]]
 		_knots.pop_front()
 	busy = _knots.size() > 0
 	visible = busy
