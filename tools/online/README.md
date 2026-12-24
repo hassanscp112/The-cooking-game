@@ -32,6 +32,19 @@ The export says "Online play is in this build", or warns "NO ONLINE PLAY in this
 **Windows:** three files now lie next to the exe and have to travel with it: `EOSSDK-Win64-Shipping.dll`,
 `libeosg.windows.template_release.x86_64.dll`, `xaudio2_9redist.dll`. Without them the game still runs, over Wi-Fi only.
 
+**Android:** the add-on needs Godot's Gradle build and turns it on by itself. Once per machine:
+
+- a JDK (17 or 21) and an Android SDK folder with `platforms/android-36`, `build-tools/36.1.0`, `build-tools/35.0.0`,
+  `platform-tools` and an empty `cmdline-tools/latest`, both set in Godot's editor settings
+  (`export/android/java_sdk_path`, `export/android/android_sdk_path`). The packages are zips on
+  dl.google.com/android/repository, their names are in `repository2-3.xml` there.
+- the first export with `--install-android-build-template` in front of `--export-release Android build/CookingHands.apk`.
+  It makes `game/android/`, which stays out of the repository.
+- If Maven Central answers 404 for things that exist, it is limiting the machine: use Google's copy of it,
+  `https://maven-central.storage-download.googleapis.com/maven2/`, in `~/.gradle/init.gradle`.
+
+Signing is the same as before. `fit.py` changes one place in the add-on, which doesn't know Godot 4.8's new template yet.
+
 ## Test
 
     tests/far_two.sh           # three players on a pretended internet that is late, shuffles and loses packets
