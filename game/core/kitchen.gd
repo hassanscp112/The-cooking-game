@@ -1,0 +1,745 @@
+class_name Kitchen
+extends Node3D
+## The table, the things on it and the cooks around it, the same for everyone who is connected.
+##
+## Rules for playing together:
+## - Whoever holds a thing moves it for everybody. When two hold it, the first one moves it and both pull.
+## - Things that only get pushed belong to whoever pushes them.
+## - The host keeps the list of who has what, and has the last word.
+## - Your own hands never wait for the network.
+
+signal cooks_changed
+signal stirred(vessel: Item, ladle: Item, turn: float)          # every physics step while a ladle moves in a vessel; turn: radians a second
+signal left(thing: Item, from: Item, into: Item)                # fell over the lip of `from`, over `into` (may be null)
+
+const SEND := 1.0 / 25.0
+const TOP := 1.0                                     # height of the table
+const TABLE := Vector2(1.72, 0.74)                   # half sizes
+
+var items: Array[Item] = []
+var by_id := {}                                      # the same things by their number; numbers may have gaps
+var cooks := {}
+var flat: FlatHands
+var view: PixelView
+var _send := 0.0
+var _claimed := {}
+var _rubs := {}                                      # where everybody's ladle was a frame ago
+var _rub_t := 0.0
+var _spoon := Vector3.INF                            # where the ladle was a moment ago
+var _swirl := 0.0
+var _still := {}                                     # things whose resting place has been told to everyone
+
+
+var my_id := 1
+
+
+func me() -> int:
+	return my_id
+
+
+func host() -> bool:
+	return my_id == 1
+
+
+## false while the connection is cut: you can go on cooking, and get the host's table back afterwards
+func linked() -> bool:
+	return Net.hosting if host() else Net.online
+
+
+## Bigger pieces that look after themselves, each its own node with its own messages (soup, cuts). A piece may have
+##   kitchen                 is set before it enters the tree
+##   wet(vessel) -> bool     true: what swims in there is moved by the piece, not by the plain stirring here
+##   pours(held) -> bool     true: pressing over another vessel pours, even with nothing solid in it
+##   pack() / unpack(what)   for friends who come later; unpacked before the things are laid out, so it can make new things first
+##   tidy()                  everything back to the start; only the host is asked, before the things go home
+const PARTS := {"Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd"}
+var parts: Array[Node] = []
+
+
+func _ready() -> void:
+	_lay_table()
+	for p: String in PARTS:
+		if ResourceLoader.exists(PARTS[p]):
+			var n: Node = load(PARTS[p]).new()
+			n.name = p
+			n.set("kitchen", self)
+			add_child(n)
+			parts.append(n)
+	multiplayer.peer_disconnected.connect(_gone)
+
+
+## does any of the bigger pieces say yes?
+func ask(what: String, about: Item) -> bool:
+	return parts.any(func(p: Node) -> bool: return p.has_method(what) and p.call(what, about))
+
+
+func _lay_table() -> void:
+	var t := func(px: float, pz: float, turn := 0.0, py := 0.0) -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
+	# only things you can already do something with: the rest of the kitchen comes with its own step
+	var plan := [
+		["board", t.call(-0.48, -0.40, 90)], ["dough", t.call(-0.46, -0.40, 0, 0.034)],
+		["pot", t.call(0.0, -0.22, 0)], ["lid", t.call(-0.30, 0.04)],
+		["ladle", Transform3D(Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.02, TOP + 0.054, -0.62))],
+		["bowl", t.call(0.33, -0.44)], ["bowl", t.call(0.56, -0.30)],
+		["basket", t.call(0.46, 0.12)], ["loaf_1", t.call(0.38, 0.10, 20, 0.02)], ["loaf_2", t.call(0.56, 0.14, 80, 0.02)],
+		["onion", t.call(0.17, -0.55, 40)], ["onion", t.call(0.24, -0.62, 160)], ["onion", t.call(0.02, 0.36, 90)],
+		["carrot", t.call(0.46, -0.58, 70)], ["carrot", t.call(0.12, 0.46, -50)],
+	]
+	for k in 8:
+		var a := TAU * k / 8.0
+		var r := 0.030 if k % 2 else 0.018
+		plan.append(["walnut", t.call(0.33 + cos(a) * r, -0.44 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
+	for p in plan:
+		var it: Item = Dough.new() if p[0] == "dough" else Item.new()
+		it.setup(p[0], items.size(), p[1], self)
+		add_item(it)
+
+
+## A new thing on the table, already set up (Item.setup). Everybody has to do this with the same number, see new_id()
+func add_item(it: Item) -> void:
+	add_child(it)
+	items.append(it)
+	by_id[it.id] = it
+	_still[it.id] = false
+
+
+func remove_item(id: int) -> void:
+	var it := thing(id)
+	if it == null:
+		return
+	for h in it.holders.duplicate():
+		_unhold(h.cook.peer, h.number)
+	it.empty_out()
+	if it.inside:
+		it.inside.cargo.erase(it)
+	items.erase(it)
+	by_id.erase(id)
+	_still.erase(id)
+	it.queue_free()
+
+
+## the thing with this number, or null
+func thing(id: int) -> Item:
+	return by_id.get(id)
+
+
+## a number nobody else takes: every seat has its own thousand, so nobody waits for the host
+func new_id() -> int:
+	var n := 1000 * (1 + (my_cook().seat if my_cook() else 0))
+	while by_id.has(n):
+		n += 1
+	return n
+
+
+func add_cook(who: int, seat: int, title: String) -> Cook:
+	var c := Cook.new()
+	add_child(c)
+	c.setup(self, who, seat, who == me())
+	c.title = title
+	cooks[who] = c
+	if who == me():
+		view.use_camera(c.camera)
+		flat = FlatHands.new()
+		flat.cook = c
+	cooks_changed.emit()
+	return c
+
+
+func my_cook() -> Cook:
+	return cooks.get(me())
+
+
+## a free place at the table; four of them
+func free_seat() -> int:
+	for s in 4:
+		var used := false
+		for c in cooks.values():
+			used = used or c.seat == s
+		if not used:
+			return s
+	return -1
+
+
+## how far a pair of feet is from the table's edge
+func table_gap(p: Vector2) -> float:
+	return (p.abs() - TABLE).max(Vector2.ZERO).length()
+
+
+func room_for(_from: Vector2, to: Vector2) -> Vector2:
+	var half := TABLE + Vector2(0.30, 0.30)
+	var q := to
+	if absf(q.x) < half.x and absf(q.y) < half.y:      # keep out of the cart, slide along it
+		if half.x - absf(q.x) < half.y - absf(q.y):
+			q.x = half.x * signf(q.x)
+		else:
+			q.y = half.y * signf(q.y)
+	return q.limit_length(6.0)
+
+
+## what lies in a vessel, or on a board
+func riders(it: Item) -> Array[Item]:
+	var out: Array[Item] = []
+	var first: Dictionary = it.card.solid[0]
+	if not first.has("wall") and not it.card.has("tray"):
+		return out
+	var inv := it.global_transform.affine_inverse()
+	for o in items:
+		if o == it or o.holders or (o.inside and o.inside != it):
+			continue
+		var p := inv * (o.global_position + o.global_basis.y * 0.01)
+		if first.has("wall"):
+			var w: Array = first.wall[-1]
+			if Vector2(p.x, p.z).length() < float(w[0]) and p.y > -0.01 and p.y < float(w[1]) + 0.05:
+				out.append(o)
+		else:
+			var t: Vector3 = it.card.tray
+			if absf(p.x) < t.x and absf(p.z) < t.z and p.y > t.y - 0.01 and p.y < t.y + 0.06:
+				out.append(o)
+	return out
+
+
+## the vessel whose opening this point is over (or in), if any
+func vessel_at(p: Vector3, but: Item, more := 0.0) -> Item:
+	for o in items:
+		if o != but and o.is_vessel():
+			var r: float = o.card.solid[0].wall[-1][0]
+			if Vector2(p.x - o.global_position.x, p.z - o.global_position.z).length() < r + more and p.y > o.global_position.y - 0.02:
+				return o
+	return null
+
+
+func rim_of(o: Item) -> float:
+	return o.global_position.y + float(o.card.solid[0].wall[-1][1])
+
+
+# ---------------------------------------------------------------- every frame
+
+func _process(dt: float) -> void:
+	if flat and my_cook():
+		flat.look_round(dt)
+	for c in cooks.values():
+		c.frame(dt)
+	if flat and my_cook():
+		flat.view_size = view.view.size
+		flat.frame(dt)
+	for it in items:
+		if it.holders and it.mine():
+			it.follow(dt)
+	for c in cooks.values():
+		c.after(dt)
+		_hear_ladle(c, dt)
+
+
+func _physics_process(dt: float) -> void:
+	var c := my_cook()
+	if c:
+		for h in c.hands:
+			if h.held and h.held.kind == "ladle":
+				_stir(h.held, dt)
+			elif h.held == null and h.mood == "press" and h.push > 0.05 and Engine.get_physics_frames() % 2 == 0:
+				for it in items:
+					if it is Dough and it.holders.is_empty() and it.inside == null and it.global_position.distance_to(h.aim.origin) < 0.30:
+						it.feel(h.press_points())
+	_send += dt
+	if _send >= SEND:
+		_send = 0.0
+		if linked() and multiplayer.get_peers():
+			_tell_hands()
+			_tell_items()
+
+
+## metal on metal: a ladle going round in a dry pot, your own or a friend's
+func _hear_ladle(c: Cook, dt: float) -> void:
+	for h in c.hands:
+		if h.held == null or h.held.kind != "ladle":
+			continue
+		var p := h.held.global_position
+		var was: Vector3 = _rubs.get(c.peer, p)
+		_rubs[c.peer] = p
+		_rub_t = maxf(0.0, _rub_t - dt)
+		var speed := (p - was).length() / maxf(dt, 0.001)
+		if speed < 0.10 or speed > 3.0 or _rub_t > 0.0:
+			continue
+		var v := vessel_at(p, h.held)
+		if v and p.y < rim_of(v) - 0.02 and not ask("wet", v):
+			_rub_t = 0.34
+			Sfx.play("stir", p, clampf(speed * 0.45, 0.08, 0.35))
+
+
+## a ladle going round takes everything in the pot along with it
+func _stir(ladle: Item, dt: float) -> void:
+	var p := ladle.global_position
+	var v := vessel_at(p, ladle)
+	if v == null or p.y > rim_of(v):
+		_spoon = Vector3.INF
+		_swirl = 0.0
+		return
+	var vel := (p - _spoon) / dt if _spoon != Vector3.INF else Vector3.ZERO
+	_spoon = p
+	var r := p - v.global_position
+	var spin := (vel.x * r.z - vel.z * r.x) / maxf(r.x * r.x + r.z * r.z, 0.0025)
+	_swirl = lerpf(_swirl, clampf(spin, -10.0, 10.0), 0.16)
+	stirred.emit(v, ladle, _swirl)
+	if ask("wet", v):
+		return
+	for o in riders(v):
+		if o.kind == "lid":
+			continue
+		if not o.mine():
+			claim(o)
+			continue
+		if absf(_swirl) < 0.4 and vel.length() < 0.05:
+			continue
+		var q := o.global_position - v.global_position
+		var want := Vector3(q.z, 0, -q.x) * _swirl * 0.9
+		var near := 1.0 - smoothstep(0.03, 0.07, Vector2(o.global_position.x - p.x, o.global_position.z - p.z).length())
+		want = want.lerp(vel * 0.9, near * 0.6)
+		o.sleeping = false
+		o.linear_velocity = Vector3(lerpf(o.linear_velocity.x, want.x, 0.35), o.linear_velocity.y, lerpf(o.linear_velocity.z, want.z, 0.35))
+
+
+func fell_out(it: Item) -> void:
+	Sfx.buzz(10)
+	it.quiet = 0.0
+	_still[it.id] = false
+
+
+# ---------------------------------------------------------------- holding
+
+func grab(h: Hand, it: Item, g: Transform3D) -> void:
+	_hold(me(), h.number, it.id, g)
+	Sfx.play("grab", it.global_position, 0.5)
+	Sfx.buzz(18)
+	if host():
+		_say_hold.rpc(me(), h.number, it.id, g, it.boss)
+	elif linked():
+		_ask_hold.rpc_id(1, h.number, it.id, g)
+
+
+## the hand takes another grip on what it already holds
+func shift(h: Hand, g: Transform3D, secs: float) -> void:
+	if h.held == null or g.is_equal_approx(h.use):
+		return
+	h.shift(g, secs)
+	if host():
+		_say_shift.rpc(me(), h.number, g, secs)
+	elif linked():
+		_ask_shift.rpc_id(1, h.number, g, secs)
+
+
+@rpc("any_peer", "reliable")
+func _ask_shift(n: int, g: Transform3D, secs: float) -> void:
+	var who := multiplayer.get_remote_sender_id()
+	if host() and cooks.has(who) and n >= 0 and n <= 1:
+		cooks[who].hands[n].shift(g, secs)
+		_say_shift.rpc(who, n, g, secs)
+
+
+@rpc("authority", "reliable")
+func _say_shift(who: int, n: int, g: Transform3D, secs: float) -> void:
+	if who != me() and cooks.has(who):
+		cooks[who].hands[n].shift(g, secs)
+
+
+func release(h: Hand) -> void:
+	var it := h.held
+	if it == null:
+		return
+	_unhold(me(), h.number)
+	Sfx.buzz(8)
+	if host():
+		_say_unhold.rpc(me(), h.number, it.boss)
+	elif linked():
+		_ask_unhold.rpc_id(1, h.number)
+
+
+func _hold(who: int, n: int, id: int, g: Transform3D) -> void:
+	var c: Cook = cooks.get(who)
+	if c == null:
+		return
+	var h := c.hands[n]
+	if h.held:
+		_unhold(who, n)
+	var it := thing(id)
+	if it == null:
+		return
+	for o in it.holders.duplicate():                         # taken out of a friend's hand: that is how things are passed on
+		if o.cook != c:
+			_unhold(o.cook.peer, o.number)
+	if it.inside:                                            # taken out of what a friend is carrying
+		it.inside.cargo.erase(it)
+		it.inside = null
+	if it.holders.is_empty():
+		var full := riders(it)
+		it.set_boss(who)
+		if who == me():
+			for o in full:
+				claim(o)
+			it.fill(full)
+	it.holders.append(h)
+	it.hold_changed()
+	h.hold(it, g)
+
+
+func _unhold(who: int, n: int) -> void:
+	var c: Cook = cooks.get(who)
+	if c == null or c.hands[n].held == null:
+		return
+	var h := c.hands[n]
+	var it := h.held
+	h.let_go()
+	it.holders.erase(h)
+	it.hold_changed()
+	if it.holders:
+		it.set_boss(it.holders[0].cook.peer)            # the other one has it now
+
+
+@rpc("any_peer", "reliable")
+func _ask_hold(n: int, id: int, g: Transform3D) -> void:
+	var who := multiplayer.get_remote_sender_id()
+	if not host() or not cooks.has(who) or thing(id) == null or n < 0 or n > 1:
+		return
+	_hold(who, n, id, g)
+	_say_hold.rpc(who, n, id, g, thing(id).boss)
+
+
+@rpc("authority", "reliable")
+func _say_hold(who: int, n: int, id: int, g: Transform3D, boss: int) -> void:
+	if who != me() and cooks.has(who):
+		_hold(who, n, id, g)
+	if thing(id):
+		thing(id).set_boss(boss)
+
+
+@rpc("any_peer", "reliable")
+func _ask_unhold(n: int) -> void:
+	var who := multiplayer.get_remote_sender_id()
+	if not host() or not cooks.has(who) or n < 0 or n > 1:
+		return
+	var it: Item = cooks[who].hands[n].held
+	_unhold(who, n)
+	if it:
+		_say_unhold.rpc(who, n, it.boss)
+
+
+@rpc("authority", "reliable")
+func _say_unhold(who: int, n: int, boss: int) -> void:
+	if not cooks.has(who):
+		return
+	var it: Item = cooks[who].hands[n].held
+	if who != me():
+		_unhold(who, n)
+	if it:
+		it.set_boss(boss)
+
+
+# ---------------------------------------------------------------- pushing
+
+func claim(it: Item) -> void:
+	if it.mine() or it.holders or it.inside or Time.get_ticks_msec() - int(_claimed.get(it.id, -999)) < 250:
+		return
+	_claimed[it.id] = Time.get_ticks_msec()
+	it.set_boss(me())
+	if host():
+		_say_boss.rpc(it.id, me())
+	elif linked():
+		_ask_boss.rpc_id(1, it.id)
+
+
+@rpc("any_peer", "reliable")
+func _ask_boss(id: int) -> void:
+	var who := multiplayer.get_remote_sender_id()
+	if not host() or not cooks.has(who) or thing(id) == null:
+		return
+	var it := thing(id)
+	if it.holders.is_empty():
+		it.set_boss(who)
+	_say_boss.rpc(id, it.boss)
+
+
+@rpc("authority", "reliable")
+func _say_boss(id: int, who: int) -> void:
+	if thing(id):
+		thing(id).set_boss(who)
+
+
+# ---------------------------------------------------------------- telling each other where things are
+
+func _tell_hands() -> void:
+	var c := my_cook()
+	if c == null:
+		return
+	var b := StreamPeerBuffer.new()
+	for f in [c.head.x, c.head.y, c.head.z, c.yaw, c.pitch]:
+		b.put_half(f)
+	for h in c.hands:
+		_put_place(b, h.aim)
+		b.put_u8(int(clampf(h.squeeze, 0, 1) * 15) | int(clampf(h.push, 0, 1) * 15) << 4)
+		b.put_u8(Hand.MOODS.find(h.mood))
+	_hear_hands.rpc(b.data_array)
+
+
+@rpc("any_peer", "unreliable_ordered", "call_remote", 1)
+func _hear_hands(data: PackedByteArray) -> void:
+	var c: Cook = cooks.get(multiplayer.get_remote_sender_id())
+	if c == null or data.size() != 10 + 2 * 22:
+		return
+	var b := StreamPeerBuffer.new()
+	b.data_array = data
+	var n := {head = Vector3(b.get_half(), b.get_half(), b.get_half()), yaw = b.get_half(), pitch = b.get_half(), aim = [], squeeze = [], push = [], mood = []}
+	for k in 2:
+		n.aim.append(_get_place(b))
+		var s := b.get_u8()
+		n.squeeze.append((s & 15) / 15.0)
+		n.push.append((s >> 4) / 15.0)
+		n.mood.append(clampi(b.get_u8(), 0, Hand.MOODS.size() - 1))
+	c.news = n
+	c.news_age = 0.0
+
+
+func _put_place(b: StreamPeerBuffer, t: Transform3D) -> void:
+	b.put_float(t.origin.x)
+	b.put_float(t.origin.y)
+	b.put_float(t.origin.z)
+	var q := t.basis.orthonormalized().get_rotation_quaternion()
+	for f in [q.x, q.y, q.z, q.w]:
+		b.put_half(f)
+
+
+func _get_place(b: StreamPeerBuffer) -> Transform3D:
+	var o := Vector3(b.get_float(), b.get_float(), b.get_float())
+	var q := Quaternion(b.get_half(), b.get_half(), b.get_half(), b.get_half())
+	return Transform3D(Basis(q.normalized()) if q.length_squared() > 0.1 else Basis(), o)
+
+
+func _tell_items() -> void:
+	var b := StreamPeerBuffer.new()
+	var rest := StreamPeerBuffer.new()
+	for it in items:
+		if not it.mine():
+			continue
+		if it.quiet > 0.4:
+			if not _still[it.id]:                          # say once, for sure, where it came to rest
+				_still[it.id] = true
+				_put_item(rest, it)
+			continue
+		_still[it.id] = false
+		_put_item(b, it)
+		if b.get_size() > 1100:
+			_hear_items.rpc(b.data_array)
+			b = StreamPeerBuffer.new()
+	if b.get_size():
+		_hear_items.rpc(b.data_array)
+	if rest.get_size():
+		_hear_rest.rpc(rest.data_array)
+
+
+func _put_item(b: StreamPeerBuffer, it: Item) -> void:
+	b.put_u16(it.id)
+	_put_place(b, it.global_transform)
+	for f in [it.linear_velocity.x, it.linear_velocity.y, it.linear_velocity.z]:
+		b.put_half(f)
+
+
+@rpc("any_peer", "unreliable_ordered", "call_remote", 2)
+func _hear_items(data: PackedByteArray) -> void:
+	_read_items(data, multiplayer.get_remote_sender_id())
+
+
+@rpc("any_peer", "reliable", "call_remote", 3)
+func _hear_rest(data: PackedByteArray) -> void:
+	_read_items(data, multiplayer.get_remote_sender_id())
+
+
+func _read_items(data: PackedByteArray, who: int) -> void:
+	var b := StreamPeerBuffer.new()
+	b.data_array = data
+	while b.get_position() + 28 <= data.size():
+		var id := b.get_u16()
+		var t := _get_place(b)
+		var vel := Vector3(b.get_half(), b.get_half(), b.get_half())
+		var it := thing(id)
+		if it and it.boss == who:                          # only the one who has it may move it
+			it.hear(t, vel)
+
+
+## everything nobody holds goes back to its place, with a fresh lump of dough
+func tidy() -> void:
+	if not host():
+		if linked():
+			_ask_tidy.rpc_id(1)
+		return
+	for p in parts:
+		if p.has_method("tidy"):
+			p.tidy()
+	for it in items:
+		if it.holders.is_empty() and it.inside == null:
+			it.set_boss(1)
+			_say_boss.rpc(it.id, 1)
+			if it is Dough:
+				it.fresh()
+				_say_dough.rpc(it.id, it.pack())
+			it.global_transform = it.home
+			it.linear_velocity = Vector3.ZERO
+			it.angular_velocity = Vector3.ZERO
+			it.reset_physics_interpolation()
+			it.quiet = 0.0
+			_still[it.id] = false
+	Sfx.play("puff", Vector3(0, 1.1, 0), 0.6)
+
+
+@rpc("any_peer", "reliable")
+func _ask_tidy() -> void:
+	if host() and cooks.has(multiplayer.get_remote_sender_id()):
+		tidy()
+
+
+func go_home(it: Item) -> void:
+	var t := it.home
+	t.origin.y += 0.12
+	it.global_transform = t
+	it.linear_velocity = Vector3.ZERO
+	it.angular_velocity = Vector3.ZERO
+	it.reset_physics_interpolation()
+	Sfx.play("puff", t.origin, 0.5)
+
+
+func knock(it: Item, other: String, loud: float) -> void:
+	Sfx.hit(it.card.sound, other, it.global_position, loud, it.mass)
+	if it.holders and it.holders[0].cook == my_cook() and loud > 0.2:
+		Sfx.buzz(int(6 + loud * 16))
+	if linked() and multiplayer.get_peers():
+		_hear_knock.rpc(it.id, other, loud)
+
+
+@rpc("any_peer", "unreliable", "call_remote", 1)
+func _hear_knock(id: int, other: String, loud: float) -> void:
+	var it := thing(id)
+	if it and other in Sfx.STUFF:
+		Sfx.hit(it.card.sound, other, it.global_position, clampf(loud, 0, 1), it.mass)
+
+
+# ---------------------------------------------------------------- dough: only the presses travel
+
+func press(d: Dough, points: Array) -> void:
+	d.press(points)
+	if d.presses % 5 == 1:
+		Sfx.play("squish", d.global_position, 0.35)
+	if linked() and multiplayer.get_peers():
+		_hear_press.rpc(d.id, points)
+
+
+func press_end(food: Item) -> void:
+	if food is Dough:
+		if host():
+			_say_dough.rpc(food.id, food.pack())
+		elif linked():
+			_ask_dough.rpc_id(1, food.id)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_press(id: int, points: Array) -> void:
+	if not (thing(id) is Dough) or points.size() > 12:
+		return
+	for p in points:
+		if not (p is Array) or p.size() != 4 or not is_finite(p[0] + p[1] + p[2] + p[3]) or p[3] < 0.004 or p[3] > 0.08:
+			return
+	(thing(id) as Dough).press(points)
+
+
+## after each press the host's lump counts, so two lumps can never drift apart for long
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _ask_dough(id: int) -> void:
+	if host() and thing(id) is Dough:
+		_say_dough.rpc(id, (thing(id) as Dough).pack())
+
+
+@rpc("authority", "reliable", "call_remote", 4)
+func _say_dough(id: int, data: PackedByteArray) -> void:
+	if thing(id) is Dough:
+		thing(id).unpack(data)
+
+
+# ---------------------------------------------------------------- coming and going
+
+## everything a late friend needs to see the same table
+func whole() -> Dictionary:
+	var out := {cooks = [], items = [], holds = [], parts = {}}
+	for p in parts:
+		if p.has_method("pack"):
+			out.parts[p.name] = p.pack()
+	for c in cooks.values():
+		out.cooks.append([c.peer, c.seat, c.title])
+		for h in c.hands:
+			if h.held:
+				out.holds.append([c.peer, h.number, h.held.id, h.use])
+	for it in items:
+		out.items.append([it.id, it.global_transform, it.boss, it.pack()])
+	return out
+
+
+func become(w: Dictionary) -> void:
+	my_id = multiplayer.get_unique_id()
+	for p in parts:
+		if p.has_method("unpack") and w.get("parts", {}).has(p.name):
+			p.unpack(w.parts[p.name])
+	var there := {}
+	for n in w.items:
+		there[n[0]] = true
+	for it in items.duplicate():
+		if not there.has(it.id):
+			remove_item(it.id)
+	for n in w.items:
+		var it := thing(n[0])
+		if it == null:
+			continue
+		for h in it.holders.duplicate():
+			h.let_go()
+		it.holders.clear()
+		it.empty_out()
+		it.hold_changed()
+		it.set_boss(n[2])
+		it.global_transform = n[1]
+		it.reset_physics_interpolation()
+		it.hear(n[1], Vector3.ZERO)
+		it.unpack(n[3])
+	for c in w.cooks:
+		if not cooks.has(c[0]):
+			add_cook(c[0], c[1], c[2])
+	for h in w.holds:
+		_hold(h[0], h[1], h[2], h[3])
+	for n in w.items:
+		if thing(n[0]):
+			thing(n[0]).set_boss(n[2])
+
+
+func clear_cooks() -> void:
+	for c in cooks.values():
+		for h in c.hands:
+			if h.held:
+				_unhold(c.peer, h.number)
+		c.queue_free()
+	cooks.clear()
+	flat = null
+	my_id = 1
+	for it in items:
+		it.set_boss(1)
+
+
+func _gone(who: int) -> void:
+	drop_cook(who)
+
+
+func drop_cook(who: int) -> void:
+	var c: Cook = cooks.get(who)
+	if c == null:
+		return
+	for n in 2:
+		_unhold(who, n)
+	cooks.erase(who)
+	c.queue_free()
+	for it in items:
+		if it.boss == who:                                   # nobody moves these any more: the host does
+			it.set_boss(1)
+	cooks_changed.emit()
