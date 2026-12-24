@@ -18,6 +18,9 @@ uniform vec3 done_tint : source_color = vec3(0.86, 0.72, 0.46);
 uniform float browns = 0.0;             // 0: done is a deeper raw colour .. 1: the raw colour is gone, dark and light parts get their own
 uniform vec3 done_dark : source_color = vec3(0.36, 0.22, 0.14);
 uniform vec3 done_light : source_color = vec3(0.80, 0.66, 0.50);
+uniform float over = 0.0;               // 0: just done .. 1: cooked far too long
+uniform vec3 over_tint : source_color = vec3(0.97, 0.95, 0.90);
+uniform float over_pale = 0.45;         // how much of its colour is gone by then
 uniform float wet = 0.0;
 uniform vec3 warmth = vec3(0.40, 0.205, 0.085);                                // light in the shade. The night's own is blue, and blue fat looks like tin
 // a cut that is being made: everything above the blade's edge gives way to its side
@@ -32,6 +35,8 @@ varying vec3 place;
 
 void vertex() {
 	place = VERTEX + middle;
+	VERTEX *= 1.0 - 0.05 * over;                            // soft and slumped: its edges are not straight any more
+	VERTEX += (sin(place.yzx * 260.0 + place.zxy * 170.0) + 0.6 * sin(place.zxy * 610.0)) * 0.0011 * over;
 	if (gape != 0.0) {
 		float up = max(dot(place, edge.xyz) - edge.w, 0.0);
 		VERTEX += blade.xyz * min(up * gape, gape_most);
@@ -67,6 +72,7 @@ void fragment() {
 	}
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
 	c = mix(c, mix(c * done_tint, done * (UV.x < -0.5 ? 1.1 : 1.0), browns), cooked);
+	c = mix(c, mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * 1.12, over_pale) * over_tint, over);
 	if (dot(mark.xyz, mark.xyz) > 0.1) {
 		float off = dot(place, mark.xyz) - mark.w;
 		float line = 1.0 - smoothstep(0.75, 1.35, abs(off) / max(fwidth(off), 0.0002));      // a dot or two of the picture wide, near or far

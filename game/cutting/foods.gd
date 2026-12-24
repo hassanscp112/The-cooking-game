@@ -10,6 +10,7 @@ class_name Foods
 ## opens     how far the cut gapes behind the blade: metres for every metre of depth
 ## falls     how readily a slice tips over, turns a second
 ## browns    cooked, how far it leaves its raw colour behind; dark and light: what its dark and light parts turn into
+## pale      cooked far too long, how much of its colour is gone, and tint: what is left of it is seen through this
 ## out       the colour it gives to water
 ## juice     how wet a fresh cut face shines
 ## spray     how much juice flies when the blade goes through, and wet: its colour
@@ -66,6 +67,9 @@ static func look(kind: String) -> ShaderMaterial:
 		if f.has("browns"):
 			m.set_shader_parameter("done_dark", f.dark)
 			m.set_shader_parameter("done_light", f.light)
+		if f.has("pale"):
+			m.set_shader_parameter("over_pale", f.pale)
+			m.set_shader_parameter("over_tint", f.tint)
 		_look[kind] = m
 	return _look[kind].duplicate()
 
