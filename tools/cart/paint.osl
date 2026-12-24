@@ -1,0 +1,384 @@
+// Paints every surface of the cart. One shader, one "kind" per material.
+// G   = grain position on the board, in metres (u along the grain)
+// Aux = (random number of this board, 1 on cut ends, tone 0..1)
+// AO, AOs = wide and tight shadow; BN = rounded normal, finds the edges
+#define PI2 6.2831853
+
+color hx(int h) {
+    float r = ((h >> 16) & 255) / 255.0, g = ((h >> 8) & 255) / 255.0, b = (h & 255) / 255.0;
+    return color(pow(r, 2.2), pow(g, 2.2), pow(b, 2.2));
+}
+// works with the edges given in either order
+float ss(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+float n1(float a, float b, float c) { return noise("perlin", point(a, b, c)); }
+float fbm(float a, float b, float c) {
+    return .55 * n1(a, b, c) + .28 * n1(a * 2.1, b * 2.1, c + 3) + .17 * n1(a * 4.3, b * 4.3, c + 7);
+}
+float steps_(float t, float n, float soft) {      // brushy bands instead of a smooth ramp
+    float x = t * n, f = floor(x), r = x - f;
+    return (f + ss(.5 - soft, .5 + soft, r)) / n;
+}
+color ramp4(float t, color a, color b, color c, color d) {
+    if (t < .33) return mix(a, b, clamp(t / .33, 0, 1));
+    if (t < .66) return mix(b, c, (t - .33) / .33);
+    return mix(c, d, clamp((t - .66) / .34, 0, 1));
+}
+
+// growth rings as brush strokes, knots that push the grain aside, long cracks
+color wood(float u0, float v0, float seed, float end, float tone, float ringd,
+           color dk, color md, color lt, color hi, color ln, output float ht) {
+    float s = seed * 53.0;
+    float u = u0 + s * 1.7, v = v0 + s * .31;
+    ht = 0;
+    color c;
+    if (end > .5) {
+        float r = hypot(u0 + .02 + .03 * seed, v0 * 1.1 + .05 + .02 * seed) + .004 * fbm(u0 * 30, v0 * 30, s);
+        float q = r * 210.0; q -= floor(q);
+        float t = .30 + .40 * tone + .25 * fbm(u0 * 40, v0 * 40, s) - .38 * ss(.62, .9, q) * (1 - ss(.93, 1, q));
+        float a = atan2(v0 + .05, u0 + .02) * 7 + s;
+        float ck = ss(.90, .985, noise("cell", floor(a))) * ss(.10, .02, fabs(a - floor(a) - .5));
+        c = ramp4(clamp(t, 0, 1), dk, md, md, lt);
+        c = mix(c, ln, .75 * ck);
+        ht = -.5 * ck;
+        return c * .92;
+    }
+    float w = n1(u * 1.3, v * 7, s) * .030 + n1(u * 4.1, v * 17, s + 2) * .009;
+    float f = (v + w) * ringd;
+    float kn = 0, core = 0;
+    float cu = floor(u / .62), cv = floor(v / .16);
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+        float a = cu + i, b = cv + j;
+        float pr = noise("cell", a, b + s);
+        if (pr > .60) {
+            float ku = (a + .2 + .6 * noise("cell", a + 9.2, b)) * .62, kv = (b + .25 + .5 * noise("cell", a, b + 4.4)) * .16;
+            float sz = .55 + .8 * noise("cell", a + 3.3, b + 1.7);
+            float du = (u - ku) / (.052 * sz), dv = (v - kv) / (.017 * sz);
+            float e = exp(-(du * du + dv * dv));
+            kn += e * 2.6; core = max(core, exp(-(du * du * 5 + dv * dv * 3.2)));
+        }
+    }
+    f += kn;
+    float fr = f - floor(f);
+    float id = noise("cell", floor(f), s);
+    float broad = n1(u * .8, v * 11, s + 5), fine = n1(u * 5, v * 260, s), mid = n1(u * 2.4, v * 62, s + 9);
+    float t = .50 + (tone - .5) * .62 + .20 * broad + .20 * mid + .13 * fine + .16 * (fr - .5) + .14 * (id - .5);
+    t = mix(t, steps_(clamp(t, 0, 1), 6, .22), .65);
+    c = ramp4(clamp(t, 0, 1), dk, md, lt, hi);
+    // a dark drawn line with a light stroke beside it
+    float gate = ss(-.22, .30, n1(u * 1.9, floor(f) * 7.7, s + 1));
+    float l = ss(.80, .90, fr) * (1 - ss(.94, 1.0, fr)) * gate;
+    float h = ss(.0, .05, fr) * (1 - ss(.10, .24, fr)) * gate;
+    c = mix(c, ln, .62 * l);
+    c = mix(c, hi, .30 * h);
+    c = mix(c, ln, .82 * ss(.55, .85, core));
+    c = mix(c, dk, .35 * ss(.10, .55, core));
+    float ck = ss(.022, .006, fabs(n1(u * .9, v * 30, s + 20))) * ss(.16, .34, n1(u * 1.4, v * 5, s + 31));
+    c = mix(c, ln * .7, .85 * ck);
+    ht = .30 * mid + .20 * fine - .85 * l - 1.6 * ck + .25 * h - .4 * core;
+    return c;
+}
+
+// painted folk flower: eight petals, thin leaves between, ringed centre
+void rose(point q, float r, color a, color b, color cream, float sd, output color c, output float m) {
+    float d = hypot(q[0], q[1]) / r;
+    if (d > 1.12) return;
+    float an = atan2(q[1], q[0]) + .05 * n1(q[0] * 30, q[1] * 30, sd);
+    d += .025 * n1(q[0] * 40, q[1] * 40, sd + 4);
+    float p = an / PI2 * 8; float pf = fabs(p - floor(p) - .5) * 2;        // 0 on a petal's axis
+    float lf = 1 - pf;                                                       // 0 on a leaf's axis
+    float petal = .92 * sqrt(max(0, 1 - pow(pf * 1.08, 2.2)));
+    float leafl = 1.02 * max(0, 1 - lf * 3.4);
+    if (d < leafl && d > .30) { c = b; m = 1; if (lf < .045) c = cream; }
+    if (d < petal && d > .20) {
+        c = a; m = 1;
+        if (d > petal - .055) c = cream;
+        else if (pf < .10 && d > .34 && d < .70) c = a * .45;
+        else c *= .86 + .35 * d;
+    }
+    if (d < .27) { c = cream; m = 1; }
+    if (d < .21) { c = hx(0xD69A2D); m = 1; }
+    if (d < .10) { c = a * .55; m = 1; }
+}
+
+shader paint(
+    int kind = 0, vector G = 0, color Aux = 0, float AO = 1, float AOs = 1, normal BN = N, point PP = P,
+    float ROOFX = 2.15, float ROOFY = 1.18, float RIDGEX = .95,
+    output color Col = 0, output color ORM = 0, output float Height = 0)
+{
+    float seed = Aux[0], end = Aux[1], tone = Aux[2];
+    float gu = G[0], gv = G[1], s = seed * 41.0;
+    normal Nn = normalize(N);
+    float edge = 1 - clamp(dot(normalize(BN), Nn), 0, 1);
+    float convex = ss(.02, .16, edge) * ss(.45, .85, AOs);
+    float grit = fbm(PP[0] * 34, PP[1] * 34, PP[2] * 34), blot = fbm(PP[0] * 5, PP[1] * 5, PP[2] * 5 + 3);
+    color ink = hx(0x1C0F0C);
+    color c = .5; float h = 0, rough = .85, metal = 0, wear = .55, inkk = 1;
+    color worn = hx(0xC79A62);
+
+    if (kind == 1) {                                                         // oak
+        c = wood(gu, gv, seed, end, tone, 46, hx(0x4B2C1A), hx(0x744628), hx(0x95602F), hx(0xB37E44), hx(0x2C170F), h); rough = .74;
+    } else if (kind == 2) {                                                  // scrubbed counter boards
+        c = wood(gu, gv, seed, end, tone, 40, hx(0x8D683F), hx(0xAE8654), hx(0xC8A16A), hx(0xDDBD88), hx(0x5E3D25), h);
+        float st = ss(.18, .42, blot) * .22; c = mix(c, hx(0x8C633A), st);
+        // light knife marks in two directions
+        float km = 0;
+        for (int i = 0; i < 2; i++) {
+            float an = i ? 1.1 : -.55; float q = (PP[0] * cos(an) + PP[1] * sin(an)) * 24 + .3 * n1(PP[0] * 3, PP[1] * 3, 4 + i), al = (PP[1] * cos(an) - PP[0] * sin(an)) * 9;
+            float id = floor(q); if (noise("cell", point(id, floor(al), i)) > .72) km = max(km, ss(.030, .008, fabs(q - id - .5)) * ss(.5, .3, fabs(al - floor(al) - .5)));
+        }
+        c = mix(c, hx(0x7A5430), .45 * km); h -= .9 * km; rough = .62; worn = hx(0xEBCF9C); wear = .7;
+    } else if (kind == 3) {                                                  // old dark timber
+        c = wood(gu, gv, seed, end, tone, 44, hx(0x2A1711), hx(0x44271A), hx(0x5C3822), hx(0x7A4E2E), hx(0x170B08), h); worn = hx(0x9A6A3E); rough = .78;
+    } else if (kind == 4 || kind == 5 || kind == 28) {                       // painted boards
+        float hw; color wd = wood(gu, gv, seed, end, tone, 44, hx(0x4B2C1A), hx(0x744628), hx(0x95602F), hx(0xB37E44), hx(0x2C170F), hw);
+        float br = n1(gu * 3, gv * 140, s) * .5 + n1(gu * 9, gv * 50, s + 3) * .5;
+        color pc;
+        if (kind == 4) pc = ramp4(clamp(.5 + (tone - .5) * .55 + .55 * br + .3 * blot, 0, 1), hx(0x9A6420), hx(0xB98030), hx(0xCF9A44), hx(0xE2B766));
+        else if (kind == 5) pc = ramp4(clamp(.5 + .55 * br + .35 * blot, 0, 1), hx(0x6B1A14), hx(0x8E261B), hx(0xA83524), hx(0xC04C31));
+        else pc = ramp4(clamp(.5 + .5 * br + .3 * blot, 0, 1), hx(0x1D3B42), hx(0x28505A), hx(0x35656E), hx(0x4A7F85));
+        color m_red = hx(0x9A2A1E), m_blue = hx(0x24535F), cream = hx(0xEBD5A2);
+        float on = 0; color mc = pc;
+        if (kind == 4 && fabs(PP[1]) > .40 && fabs(PP[1]) < .47 && fabs(Nn[1]) > .7) {
+            float x = PP[0], z = PP[2];
+            if (PP[1] < 0) {
+                rose(point(x + .318, z - .656, 0), .158, m_red, m_blue, cream, 1, mc, on);
+                rose(point(x - .088, z - .656, 0), .158, m_blue, m_red, cream, 2, mc, on);
+                rose(point(x + .115, z - .765, 0), .040, m_red, m_blue, cream, 3, mc, on);
+                rose(point(x + .115, z - .548, 0), .040, m_blue, m_red, cream, 4, mc, on);
+                if (x > -.60 && x < .37) {                                   // thin painted frame
+                    float fx = min(x + .505, .275 - x), fz = min(z - .462, .850 - z), fd = min(fx, fz);
+                    if (fd > .012 && fd < .020) { mc = m_red; on = 1; }
+                }
+                if (x < -.62 && z > .705) {                                  // band over the small wheel
+                    float bx = (x + 1.42) / .082; float tri = fabs(bx - floor(bx) - .5) * 2;
+                    float zz = (z - .745) / .085;
+                    if (zz > 0 && zz < 1) { mc = zz < tri ? m_red : m_blue; on = 1; if (fabs(zz - tri) < .11) mc = cream; }
+                    if ((zz > -.17 && zz < -.06) || (zz > 1.06 && zz < 1.17)) { mc = m_red; on = 1; }
+                }
+            } else if (z > .73 && x < -.6) {                                 // drawer
+                float dx = fabs(x + 1.005);
+                rose(point(dx - .235, z - .793, 0), .046, m_red, m_blue, cream, 5, mc, on);
+                rose(point(dx - .130, z - .793, 0), .030, m_blue, m_red, cream, 6, mc, on);
+            }
+        }
+        if (kind == 4 && fabs(PP[0]) > 1.42 && fabs(Nn[0]) > .7 && fabs(PP[1]) < .42) {
+            float sg = PP[0] < 0 ? 1 : -1;
+            rose(point(PP[1], PP[2] - .656, 0), .165, sg > 0 ? m_blue : m_red, sg > 0 ? m_red : m_blue, cream, 7, mc, on);
+            rose(point(fabs(PP[1]) - .262, PP[2] - .700, 0), .060, sg > 0 ? m_red : m_blue, sg > 0 ? m_blue : m_red, cream, 8, mc, on);
+        }
+        pc = mix(pc, mc * (.88 + .35 * br), on * .94);
+        // the paint chips at the edges, along the grain and near the road
+        float road = ss(.62, .36, PP[2]) * (kind == 4 ? 1 : 0);
+        float ch = .55 * ss(.02, .30, edge) + .40 * n1(gu * 5, gv * 45, s + 8) + .35 * grit + .22 * road - .33;
+        float bare = ss(.055, .075, ch);
+        float rim = ss(.02, .05, ch) * (1 - bare);
+        c = mix(pc, wd, bare); c = mix(c, pc * .55, rim * .8);
+        h = mix(.35 * br + .9, hw, bare); rough = mix(.52, .8, bare);
+        c = mix(c, hx(0x4A3422), road * .45 * ss(-.1, .35, blot + grit * .5));
+        wear = .25; worn = hx(0xF0D9A6);
+    } else if (kind == 6 || kind == 13 || kind == 14 || kind == 21 || kind == 29) {   // iron, cooking pot, soot, steel, skimmer
+        float cd = 1e9, c2 = 1e9; float idc = 0;
+        point q = PP * (kind == 13 ? 46 : 62) + s; point fl = floor(q);
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
+            point cc = fl + point(i, j, k); point off = noise("cell", cc);
+            float d = distance(q, cc + off);
+            if (d < cd) { c2 = cd; cd = d; idc = noise("cell", cc + 17); } else if (d < c2) c2 = d;
+        }
+        float dent = clamp(c2 - cd, 0, 1);
+        float t = clamp(.42 + .16 * (idc - .5) + .42 * blot + .16 * dent + .16 * grit, 0, 1);
+        c = ramp4(t, hx(0x232325), hx(0x36373A), hx(0x4C4F53), hx(0x676B6E));
+        rough = .50 + .16 * (idc - .5); metal = .78; h = .55 * ss(0, .5, dent);
+        float ru = ss(.10, .34, blot * .7 + grit * .55 + .30 * (1 - AOs));
+        if (kind == 13) { c *= .80; ru *= .35; rough = .42; }
+        if (kind == 14) { c = hx(0x15110F) * (1 + blot); ru = 0; rough = .95; metal = 0; }
+        if (kind == 21) { c = ramp4(clamp(.6 + .5 * n1(gu * 3, gv * 180, 1), 0, 1), hx(0x6F757B), hx(0x90979C), hx(0xAEB5B8), hx(0xD0D5D4)); ru *= .15; rough = .30; metal = .9; h *= .1;
+                          if (gv > -.004 && gv < .009) c = hx(0xD8DDDC); }
+        if (kind == 29) { float hd = 1; point qq = point(gu, gv, 0) * 95; point ff = floor(qq); hd = hypot(qq[0] - ff[0] - .5, qq[1] - ff[1] - .5);
+                          if (hypot(gu, gv) < .043 && hd < .27) { c = hx(0x100C0B); metal = 0; h = -2; } }
+        c = mix(c, mix(hx(0x5A2C18), hx(0x9A5426), clamp(.5 + grit, 0, 1)), ru * .75); rough = mix(rough, .9, ru); metal = mix(metal, .1, ru);
+        worn = hx(0xA9B2B8); wear = kind == 14 ? 0 : .75;
+    } else if (kind == 7) {                                                  // woad-blue canopy
+        float ax = fabs(PP[0]), ay = fabs(PP[1]);
+        float tfront = ay / ROOFY, tend = (ax - RIDGEX) / (ROOFX - RIDGEX);
+        int endf = tend > tfront; float t = endf ? tend : tfront;
+        float hw = endf ? max(t * ROOFY, .001) : mix(RIDGEX, ROOFX, t);
+        float a = (endf ? PP[1] : PP[0]) / hw; float nseg = endf ? 3 : 5;
+        float sp = (a + 1) / 2 * nseg; float si = floor(sp); float fx = sp - si;
+        float wx = (fx - .5) * 2 * hw / nseg;                                // metres from the middle of the strip
+        float half_ = hw / nseg;
+        float hem = half_ - fabs(wx);
+        float al = endf ? PP[1] : PP[0];
+        float br = fbm(al * 3, t * 5, 2) + .5 * n1(al * 60, t * 5, 6);
+        float bleach = .50 + .32 * br + .20 * (.5 - t) + .06 * (noise("cell", si + (endf ? 20 : 0) + (PP[1] > 0 ? 7 : 0)) - .5) * 2;
+        c = ramp4(clamp(mix(bleach, steps_(bleach, 7, .3), .5), 0, 1), hx(0x1E3F4A), hx(0x2B5661), hx(0x3E7079), hx(0x6A979A));
+        float we = sin(al * 1500) * .5 + sin(t * 1.36 * 1500) * .5; h = .35 * we; rough = .93;
+        color cream = hx(0xDCC596), mr = hx(0x8E2B20);
+        float dsl = (t - .56) * 1.30; float on = 0; color mc = c;
+        rose(point(wx, dsl, 0), min(.165, half_ * .80), mr, cream, cream, si + 3, mc, on);
+        c = mix(c, mc, on * (.72 + .3 * ss(-.3, .2, grit)));
+        // sawtooth border at the eave
+        float eb = (1 - t) * 1.36;
+        if (eb > .020 && eb < .100) {
+            float n = floor(al / .115 + .5); float tr = fabs(al / .115 - n) * 2; float zz = (eb - .020) / .080;
+            c = mix(c, zz < 1 - tr ? mr : cream * .92, .88);
+        } else if (eb > .108 && eb < .120) c = mix(c, cream, .8);
+        // sewn seams with stitches
+        if (hem < .020) { c *= .82; h += .8; if (fabs(hem - .010) < .0022 && fabs(t * 1.36 * 38 - floor(t * 1.36 * 38) - .5) < .30) { c = cream; h += .6; } }
+        // three patches, each a different piece of cloth
+        float pa = 0; color pcx = c; point pq = 0;
+        if (!endf && PP[1] < 0 && si == 1) { pq = point(wx + .10, dsl + .315, 0); pa = 1; pcx = hx(0xA9793D); }
+        if (!endf && PP[1] > 0 && si == 3) { pq = point(wx - .06, dsl + .30, 0); pa = 1; pcx = hx(0x8A3A2A); }
+        if (endf && PP[0] < 0 && si == 1) { pq = point(wx - .03, dsl + .02 - .30, 0); pa = 0; }
+        if (pa > 0) {
+            float cr = cos(.16), sr = sin(.16); float qx = pq[0] * cr - pq[1] * sr, qy = pq[0] * sr + pq[1] * cr;
+            float bx = .085 - fabs(qx), by = .070 - fabs(qy), b = min(bx, by) + .003 * n1(qx * 60, qy * 60, 1);
+            if (b > 0) {
+                c = pcx * (.85 + .5 * fbm(qx * 20, qy * 20, 4)); h = 1.2 + .3 * we;
+                float al2 = bx < by ? qy : qx;
+                if (fabs(b - .010) < .0024 && fabs(al2 * 60 - floor(al2 * 60) - .5) < .30) c = cream;
+            } else if (b > -.006) c *= .6;
+        }
+        float st = ss(.10, .40, fbm(al * 2.2, t * 2.6, 14)); c = mix(c, c * hx(0xC9B48E), st * .45);
+        c = mix(c, hx(0x4B4A34), .35 * ss(.80, 1.0, t) * ss(-.05, .3, blot + grit * .4));
+        wear = 0; inkk = .7;
+    } else if (kind == 8) {                                                  // scalloped valance: gu in scallops, gv 0..1 down
+        float fr = gu - floor(gu); float id = noise("cell", floor(gu));
+        float br = fbm(gu * 2.2, gv * 1.2, 3) + .6 * n1(gu * 34, gv * 1.5, 4);
+        float t = .48 + .36 * br - .16 * gv + .10 * (id - .5);
+        c = ramp4(clamp(mix(t, steps_(t, 7, .3), .5), 0, 1), hx(0x54120F), hx(0x7E1D17), hx(0x9C2E20), hx(0xBB4A30));
+        color cream = hx(0xE2C68E);
+        if (gv > .855 && gv < .925) c = cream * (.82 + .4 * br);
+        else if (gv > .925) c *= .72;
+        float dd = fabs(fr - .5) * .30 + fabs(gv - .50) * .22; float d2 = fabs(fr - .5) * .30 + fabs(gv - .50) * .22;
+        if (dd < .030) c = cream * (.85 + .3 * br); if (d2 < .014) c = hx(0x2B5661);
+        if (gv < .10) c *= .80; if (fabs(gv - .10) < .012 && fabs(gu * 14 - floor(gu * 14) - .5) < .3) c = cream;
+        h = .35 * (sin(gu * 460) + sin(gv * 390)) * .5; rough = .92; wear = 0; inkk = .6;
+    } else if (kind == 9) {                                                  // plain red cloth
+        float br = fbm(gu * 9, gv * 30, 3);
+        c = ramp4(clamp(.5 + .6 * br, 0, 1), hx(0x54120F), hx(0x7E1D17), hx(0x9C2E20), hx(0xBB4A30)); h = .3 * sin(gu * 1500); rough = .92; wear = 0;
+    } else if (kind == 10) {                                                 // rope
+        float t = gu * 130 + gv * 95; float f = t - floor(t); float l = ss(.0, .3, f) * (1 - ss(.7, 1, f));
+        c = mix(hx(0x5E4425), mix(hx(0xA78450), hx(0xD2B27A), clamp(l + .4 * grit, 0, 1)), .25 + .75 * l); h = 1.6 * l; rough = .95; wear = 0;
+    } else if (kind == 11) {                                                 // brick
+        float t = .5 + (tone - .5) * .9 + .45 * blot + .30 * grit;
+        c = ramp4(clamp(mix(t, steps_(t, 6, .3), .5), 0, 1), hx(0x6E2F1E), hx(0x964428), hx(0xB45E36), hx(0xCF8450));
+        float pit = ss(.20, .36, fbm(PP[0] * 90, PP[1] * 90, PP[2] * 90)); c = mix(c, c * .5, pit); h = -1.2 * pit + .5 * grit;
+        c = mix(c, hx(0x2A1A16), .75 * ss(.17, .02, fabs(PP[0] - .98) - .16 + .10 * blot) * ss(.42, .47, fabs(PP[1])));   // soot round the fire mouth
+        rough = .92; worn = hx(0xE0A06C); wear = .6;
+    } else if (kind == 12) {                                                 // mortar
+        c = hx(0x6A5B4C) * (1 + .8 * grit); h = grit; rough = .97; wear = .1;
+    } else if (kind == 15) {                                                 // clay slab
+        float t = .52 + .42 * blot + .22 * grit;
+        c = ramp4(clamp(mix(t, steps_(t, 6, .3), .5), 0, 1), hx(0x7E5B42), hx(0xA07A5A), hx(0xBE9873), hx(0xD8B88F));
+        float d1 = distance(point(PP[0], PP[1], 0), point(.98, .205, 0)) - .20, d2 = distance(point(PP[0], PP[1], 0), point(.98, -.265, 0)) - .15;
+        float so = ss(.24, -.01, min(d1, d2) + .16 * blot + .05 * grit); c = mix(c, hx(0x33241E), so * .82);
+        float ck = 0;
+        {   point q = point(PP[0] * 5.2 + .55 * n1(PP[0] * 7, PP[1] * 7, 1) + .16 * n1(PP[0] * 30, PP[1] * 30, 2), PP[1] * 5.2 + .55 * n1(PP[0] * 7, PP[1] * 7, 11) + .16 * n1(PP[0] * 30, PP[1] * 30, 12), 0), fl = floor(q);
+            float cd = 1e9, c2 = 1e9, i1 = 0, i2 = 0;
+            for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+                point cc = fl + point(i, j, 0), o = noise("cell", cc); float d = hypot(q[0] - cc[0] - o[0], q[1] - cc[1] - o[1]), id = noise("cell", cc + 31);
+                if (d < cd) { c2 = cd; i2 = i1; cd = d; i1 = id; } else if (d < c2) { c2 = d; i2 = id; } }
+            float pick = fabs(i1 - i2);                                       // only some borders split open, thinning out to nothing
+            ck = ss(.030, .006, (c2 - cd) + .05 * ss(.12, -.12, n1(PP[0] * 5, PP[1] * 5, 8))) * step(.26, pick);
+        }
+        c = mix(c, hx(0x3A2820), .85 * ck); h = .6 * grit - 2 * ck;
+        rough = .90; worn = hx(0xE9CFA6); wear = .55;
+    } else if (kind == 16) {                                                 // copper
+        point q = PP * 58; point fl = floor(q); float cd = 1e9, c2 = 1e9, idc = 0;
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
+            point cc = fl + point(i, j, k); float d = distance(q, cc + noise("cell", cc));
+            if (d < cd) { c2 = cd; cd = d; idc = noise("cell", cc + 5); } else if (d < c2) c2 = d; }
+        float t = .52 + .13 * (idc - .5) + .42 * blot + .14 * clamp(c2 - cd, 0, 1);
+        c = ramp4(clamp(t, 0, 1), hx(0x7C341C), hx(0xAE5630), hx(0xD07C48), hx(0xF0AE78));
+        float tn = ss(.12, .42, blot + .4 * grit + .35 * (1 - AOs)); c = mix(c, hx(0x5A2E22), tn * .55);
+        h = .6 * ss(0, .45, c2 - cd); rough = .27 + .12 * idc + .25 * tn; metal = .95; worn = hx(0xFFD3A0); wear = .7;
+    } else if (kind == 17) {                                                 // brass
+        float t = .55 + .5 * blot + .2 * grit; c = ramp4(clamp(t, 0, 1), hx(0x6B4517), hx(0x9E6D24), hx(0xCB9739), hx(0xF0C869));
+        rough = .32; metal = .95; worn = hx(0xFFE6A0); wear = .7;
+    } else if (kind == 18) {                                                 // straw coils
+        float t = gu * 62; float f = t - floor(t); float b = n1(gu * 40, gv * 420, 2);
+        c = ramp4(clamp(.52 + .5 * b + .25 * blot, 0, 1), hx(0x7A5626), hx(0xA97F3C), hx(0xCFA557), hx(0xE8C983));
+        if (f < .16) { c = hx(0x6E3F22); h = 1; } h += .8 * b; rough = .9; wear = .2;
+    } else if (kind == 19) {                                                 // bread
+        float up = Nn[2]; float d = hypot(gu, gv);
+        float bake_ = clamp(.30 + .55 * up + .35 * blot + .20 * grit - 2.0 * max(0, d - .075), 0, 1);
+        c = ramp4(1 - bake_, hx(0x8F4A1B), hx(0xB96A27), hx(0xD9963F), hx(0xEFC27A));
+        if (up > .1) {                                                       // baker's cross, opened in the oven
+            float a = min(fabs(gu) + .10 * gv * gv, fabs(gv) + .10 * gu * gu) + .0016 * n1(gu * 90, gv * 90, s);
+            float sl = ss(.0105, .0065, a) * ss(.070, .056, d);
+            float lip = ss(.0150, .0115, a) * (1 - sl) * ss(.074, .060, d);
+            c = mix(c, hx(0x7A3A14), lip * .8); c = mix(c, mix(hx(0xF2D49A), hx(0xFBE8BE), clamp(.5 + grit, 0, 1)), sl); h += 1.6 * lip - 1.8 * sl;
+            float fl = ss(.02, .30, fbm(gu * 70, gv * 70, s)) * ss(.2, .9, up); c = mix(c, hx(0xF7E9CC), fl * .55 * (1 - .4 * lip));
+        }
+        h += .8 * grit; rough = .62; wear = 0; inkk = .55;
+    } else if (kind == 20) {                                                 // leather
+        c = ramp4(clamp(.5 + .7 * blot + .4 * grit, 0, 1), hx(0x3A1C12), hx(0x59301C), hx(0x7B482A), hx(0x9C6A40)); h = grit; rough = .62; worn = hx(0xC08C58); wear = .6;
+    } else if (kind == 22) {                                                 // bark logs, pale split ends
+        if (end > .5) { float hh; c = wood(gu, gv, seed, 1, .8, 40, hx(0x9A7040), hx(0xBE9255), hx(0xD6AE70), hx(0xEBCB92), hx(0x5B3820), hh); h = hh; }
+        else { float r1 = n1(gu * 9, gv * 46, s), r2 = ss(.10, .02, fabs(n1(gu * 5, gv * 38, s + 4)));
+               c = ramp4(clamp(.5 + .7 * r1 + .3 * grit, 0, 1), hx(0x2C2019), hx(0x4C392B), hx(0x6B5440), hx(0x8C745A)); c = mix(c, hx(0x1A110D), r2 * .8); h = 1.6 * r1 - 2.5 * r2;
+               c = mix(c, hx(0x5E6B3A), .5 * ss(.16, .4, blot + .3 * grit)); }
+        rough = .95; wear = .25;
+    } else if (kind == 23) {                                                 // lantern horn
+        c = mix(hx(0xE58A2B), hx(0xFFE3A0), clamp(.55 + .7 * blot + .25 * sin(gv * 60), 0, 1)); rough = .4; wear = 0; inkk = .2;
+    } else if (kind == 24) {                                                 // embers
+        float t = clamp(.45 + 1.1 * fbm(PP[0] * 60, PP[1] * 60, PP[2] * 60) + .4 * (tone - .5), 0, 1); c = ramp4(t, hx(0x240A06), hx(0xB02A0A), hx(0xFF7A1C), hx(0xFFD76A)); wear = 0; inkk = 0; rough = 1;
+    } else if (kind == 25) {                                                 // soup
+        float d = hypot(gu, gv), a = atan2(gv, gu); float sw = fbm(gu * 9 + .4 * sin(a * 2 + d * 26), gv * 9 + .4 * cos(a * 2 + d * 26), 1);
+        c = ramp4(clamp(.5 + .75 * sw, 0, 1), hx(0x9E4A10), hx(0xC7681A), hx(0xE08C2C), hx(0xF0B050));
+        point q = point(gu, gv, 0) * 62; point fl = floor(q); float on = 0;
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { point cc = fl + point(i, j, 0); point o = noise("cell", cc); float r = .10 + .26 * noise("cell", cc + 9);
+            float dd = hypot(q[0] - cc[0] - o[0], q[1] - cc[1] - o[1]); if (dd < r && noise("cell", cc + 2) > .35) { on = max(on, dd > r - .07 ? 1.0 : .45); } }
+        c = mix(c, hx(0xFFD27A), on * .6); h = on * .4;
+        float gr = ss(.38, .5, fbm(gu * 120, gv * 120, 6) + .2); c = mix(c, hx(0x3F5A1E), gr * .8);
+        c = mix(c, hx(0xF6CF85), .7 * ss(.168, .184, d + .006 * sin(a * 23) + .004 * sin(a * 41)));
+        rough = .10; wear = 0; inkk = .35;
+    } else if (kind == 26) { c = mix(hx(0xD85A12), hx(0xF58A2A), clamp(tone + .4 * grit, 0, 1)); rough = .22; wear = .3; worn = hx(0xFFC27A); inkk = .4; }        // carrot
+    else if (kind == 27) { c = mix(hx(0xE3C27A), hx(0xF8E6B4), clamp(tone + .5 * grit, 0, 1)); rough = .30; wear = 0; inkk = .4; }                              // potato
+    else if (kind == 30) { float d = hypot(gu, gv); float r = d * 330; c = mix(hx(0x8FB24A), hx(0xDDE7A8), .5 + .5 * sin(r)); rough = .25; wear = 0; inkk = .4; } // leek
+    else if (kind == 31 || kind == 32) {                                     // herbs: fresh, dried
+        float vein = ss(.0016, .0004, fabs(gv)); 
+        c = kind == 31 ? ramp4(clamp(tone + .5 * grit, 0, 1), hx(0x3A5C24), hx(0x548032), hx(0x74A142), hx(0x9CC262)) : ramp4(clamp(tone + .5 * grit, 0, 1), hx(0x75623A), hx(0x968248), hx(0xB4A35F), hx(0xD0C284));
+        c = mix(c, c * 1.5, vein * .6); rough = .7; wear = 0; inkk = .35;
+    } else if (kind == 33) {                                                 // garlic
+        float st = n1(gv * 260, gu * 6, s); c = ramp4(clamp(.62 + .45 * st + .3 * blot, 0, 1), hx(0xA9826E), hx(0xD8C2A8), hx(0xEFE3CC), hx(0xFBF6E8)); c = mix(c, hx(0x9A5A78), .35 * ss(.15, .4, st)); rough = .5; wear = 0; inkk = .5;
+    } else if (kind == 34) {                                                 // grey stone
+        float t = .5 + .4 * blot + .35 * grit; c = ramp4(clamp(mix(t, steps_(t, 6, .3), .5), 0, 1), hx(0x55524E), hx(0x77736C), hx(0x98938A), hx(0xBAB5A8)); float pit = ss(.22, .36, fbm(PP[0] * 120, PP[1] * 120, PP[2] * 120)); c = mix(c, c * .55, pit); h = -pit + grit; rough = .88; worn = hx(0xD8D4C6); wear = .6;
+    } else if (kind == 35) {                                                 // green glazed jug, bare clay foot, drips
+        float z = gv; float dr = .058 + .016 * n1(gu * 26, 1, 3) + .012 * n1(gu * 70, 2, 5);
+        float gl = tone < .1 ? 1.0 : ss(dr - .002, dr + .002, z); color cl = ramp4(clamp(.5 + .5 * blot + .2 * grit, 0, 1), hx(0x7A3F25), hx(0xA35C36), hx(0xBE7A4C), hx(0xD79C6C));
+        color g = ramp4(clamp(.42 + .55 * blot + .25 * n1(gu * 30, gv * 8, 2), 0, 1), hx(0x1E3F2A), hx(0x2F6040), hx(0x4C8455), hx(0x8DB777));
+        c = mix(cl, g, gl); h = 1.5 * gl; rough = mix(.88, .16, gl); worn = hx(0xB98A5A); wear = .6;
+        if (gl > .5 && tone > .1 && fabs(z - .215) < .004) c = hx(0xE8D9A6);
+    } else if (kind == 36) {                                                 // turned wooden bowl
+        c = wood(gu, gv, seed, 0, .55, 60, hx(0x6E4322), hx(0x935F30), hx(0xB88144), hx(0xD6A664), hx(0x47270F), h); rough = .45; worn = hx(0xE8C48C); wear = .6;
+    } else if (kind == 37) {                                                 // chopping board, scarred
+        c = wood(gu, gv, .37, end, .6, 34, hx(0x7E5128), hx(0xA6733C), hx(0xC8954F), hx(0xE0B878), hx(0x4E2C14), h);
+        float k1 = gu * .8 + gv * .6 + .02 * n1(gu * 9, gv * 9, 1); float kk = k1 * 70; float kf = fabs(kk - floor(kk) - .5);
+        float km = ss(.06, .015, kf) * ss(.05, .25, n1(gu * 7, gv * 7, floor(kk))) * ss(.20, .12, hypot(gu - .03, gv * 1.3)); c = mix(c, hx(0x5E381A), km * .65); h -= 1.8 * km; rough = .5; worn = hx(0xF0D09A); wear = .7;
+    } else if (kind == 38) { c = mix(hx(0xD8D4CC), hx(0xFFFDF6), clamp(.5 + 1.2 * grit, 0, 1)); h = 1.5 * grit; rough = .6; wear = 0; inkk = .4; }              // salt
+    else if (kind == 39) { c = mix(hx(0x1F1712), hx(0x6A5644), clamp(.4 + 1.6 * fbm(PP[0] * 160, PP[1] * 160, 3), 0, 1)); h = 1.5 * grit; rough = .85; wear = 0; } // pepper
+    else if (kind == 40) { c = mix(hx(0xB2460F), hx(0xF0A02A), clamp(.4 + 1.3 * fbm(PP[0] * 130, PP[1] * 130, 3), 0, 1)); h = 1.5 * grit; rough = .85; wear = 0; } // saffron
+    else if (kind == 41) {                                                   // sign: blue field, cream line
+        float hw; color wd = wood(gu + .5, gv, .37, 0, .5, 40, hx(0x4B2C1A), hx(0x744628), hx(0x95602F), hx(0xB37E44), hx(0x2C170F), hw); float br = n1(gu * 60, gv * 5, 1);
+        c = ramp4(clamp(.5 + .5 * br + .4 * blot, 0, 1), hx(0x1D3F4A), hx(0x285560), hx(0x376B73), hx(0x528A8C));
+        float ex = .175 - fabs(gu); float ell = gv < -.1485 ? .175 - hypot(gu, (gv + .1485) * 1.44) : ex; float e = min(ex, min(ell, .006 - gv + 0)); 
+        if (e > .014 && e < .021) c = hx(0xE8D09A);
+        float ch = .55 * ss(.02, .3, edge) + .5 * n1(gu * 45, gv * 6, 3) + .3 * grit - .36; float bare = ss(.04, .09, ch); c = mix(c, wd, bare); h = mix(1, hw, bare); rough = .55; worn = hx(0xE8D09A); wear = .3;
+    } else if (kind == 42) { c = mix(hx(0x1E3A40), hx(0x4C7C80), clamp(.5 + blot, 0, 1)); rough = .05; wear = 0; inkk = .5; }                                   // water
+
+    // shared finish: worn edges, drawn dark joints, soft shadow, light from above
+    float eg = convex * wear * ss(-.30, .25, grit + .4 * blot + .12);
+    c = mix(c, worn * (.85 + .3 * tone), clamp(eg, 0, 1) * .75);
+    float crease = 1 - ss(.28, .80, AOs);
+    c = mix(c, ink, .72 * crease * inkk);
+    c = mix(c, c * hx(0xB98F86), .55 * (1 - ss(.35, .95, AO)) * inkk);
+    c *= mix(1, .62 + .38 * AO, .55 * inkk) * (1 + .07 * Nn[2]);
+    Col = clamp(c, 0, 1);
+    // hammered metal, brick, clay and stone need a deeper touch than wood grain
+    if (kind == 6 || kind == 13 || kind == 16 || kind == 29) h *= 3.2;
+    else if (kind == 11 || kind == 12 || kind == 15 || kind == 34 || kind == 19) h *= 2.6;
+    else if (kind == 7 || kind == 8) h *= 1.6;
+    ORM = color(AO, clamp(rough + .10 * grit + .12 * crease, .04, 1), clamp(metal * (1 - crease * .5), 0, 1));
+    Height = h;
+}

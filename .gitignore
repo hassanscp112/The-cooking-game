@@ -1,0 +1,6 @@
+__pycache__/
+build/
+*.blend1
+art/cart/phone/*.png
+art/cart/phone/phone_all.glb
+art/cart/phone/slots.json
