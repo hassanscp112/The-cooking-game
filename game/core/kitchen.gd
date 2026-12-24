@@ -78,7 +78,7 @@ func _lay_table() -> void:
 	var plan := [
 		["board", t.call(-0.48, -0.40, 90)], ["dough", t.call(-0.46, -0.40, 0, 0.034)],
 		["pot", t.call(0.0, -0.22, 0)], ["lid", t.call(-0.30, 0.04)],
-		["ladle", Transform3D(Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.02, TOP + 0.028, -0.62))],
+		["ladle", Transform3D(Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.02, TOP + 0.054, -0.62))],
 		["bowl", t.call(0.33, -0.44)], ["bowl", t.call(0.56, -0.30)],
 		["basket", t.call(0.46, 0.12)], ["loaf_1", t.call(0.38, 0.10, 20, 0.02)], ["loaf_2", t.call(0.56, 0.14, 80, 0.02)],
 		["onion", t.call(0.17, -0.55, 40)], ["onion", t.call(0.24, -0.62, 160)], ["onion", t.call(0.02, 0.36, 90)],

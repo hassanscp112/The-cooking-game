@@ -832,7 +832,7 @@ func _in_pot(v: Item) -> Transform3D:
 	var c := v.global_position
 	var first: Dictionary = v.card.solid[0]
 	var off := f * Vector3(_soft.x, 0, _soft.y)
-	var low := c + off + Vector3.UP * (float(first.floor) + 0.030)
+	var low := c + off + Vector3.UP * (float(first.floor) + it.deep() + 0.006)
 	# the handle leans to your side and the hand goes round with it, in smaller circles
 	var arm := _arm(c, 1.0)
 	arm.y = 0.0
@@ -844,7 +844,7 @@ func _in_pot(v: Item) -> Transform3D:
 
 
 func _do_stir(dt: float) -> void:
-	_ring = (_ring + drag * 0.62).limit_length(maxf(0.02, _vessel.round_part() - 0.066))
+	_ring = (_ring + drag * 0.62).limit_length(maxf(0.02, _vessel.round_part() - hand().held.round_part() - 0.024))
 	_round_off(_ring, dt)
 	_carry(dt, _in_pot(_vessel), 0.40)
 
@@ -857,7 +857,7 @@ func _leave_ladle() -> void:
 	arm.y = 0.0
 	arm = arm.normalized()
 	var wide := _vessel.round_part()
-	var low := Vector3(c.x, c.y + float(_vessel.card.solid[0].floor) + 0.032, c.z) - arm * maxf(0.0, wide - 0.095)
+	var low := Vector3(c.x, c.y + float(_vessel.card.solid[0].floor) + it.deep() + 0.005, c.z) - arm * maxf(0.0, wide - it.round_part() - 0.052)
 	var rest := Vector3(c.x, cook.kitchen.rim_of(_vessel) + 0.014, c.z) + arm * (wide - 0.006)
 	var bar: Vector3 = it.card.solid[1].bar
 	var stick: Vector3 = (it.card.solid[1].to - bar).normalized()

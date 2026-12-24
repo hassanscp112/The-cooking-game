@@ -78,6 +78,11 @@ func round_part() -> float:
 	return float(first.wall[-1][0]) + float(first.thick) if first.has("wall") else first.get("r", _wide)
 
 
+## how far it reaches below its own zero point: a ladle's zero is in the middle of its bowl
+func deep() -> float:
+	return -float(card.solid[0].get("base", 0.0))
+
+
 func shapes() -> Array:
 	return card.solid
 

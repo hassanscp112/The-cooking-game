@@ -340,14 +340,14 @@ func _in_and_out() -> void:
 		check("click on the pot and it falls in (%d)" % n, inside(thing("onion", n) if n < 2 else thing("carrot"), pot))
 	out.call("throwing things in")
 	var ladle := thing("ladle")
-	await pick(ladle, Vector3(0, 0.2, 0.19))
+	await pick(ladle, Vector3(0, 0.25, 0.237))
 	await look(pot, Vector3(0, 0.08, 0))
 	await click()
 	await wait(0.6)
 	check("the ladle stands in the pot", inside(ladle, pot) and held() == null, ladle.global_position - pot.global_position)
-	check("its handle leans over the rim", (ladle.global_transform * Vector3(0, 0.265, 0.243)).y > k.rim_of(pot), ladle.global_transform * Vector3(0, 0.265, 0.243))
+	check("its handle leans over the rim", (ladle.global_transform * Vector3(0, 0.318, 0.287)).y > k.rim_of(pot), ladle.global_transform * Vector3(0, 0.318, 0.287))
 	out.call("the ladle")
-	await pick(ladle, Vector3(0, 0.22, 0.21))
+	await pick(ladle, Vector3(0, 0.265, 0.248))
 	await put(-0.1, -0.6)
 	check("and comes out again", not inside(ladle, pot) and held() == null, ladle.global_position)
 	var lid := thing("lid")
@@ -375,7 +375,7 @@ func _putting_down() -> void:
 		var it := thing(kind)
 		for turn in 4:
 			if held() == null:
-				await look(it, Vector3(0, 0.2, 0.19) if kind == "ladle" else (Vector3(0.198, 0.13, 0) if kind == "pot" else (Vector3(0, 0.03, 0.2) if kind == "board" else (Vector3(-0.19, 0.08, 0) if kind == "basket" else (Vector3(0.078, 0.07, 0) if kind == "bowl" else Vector3(0, 0.03, 0))))))
+				await look(it, Vector3(0, 0.25, 0.237) if kind == "ladle" else (Vector3(0.198, 0.13, 0) if kind == "pot" else (Vector3(0, 0.03, 0.2) if kind == "board" else (Vector3(-0.19, 0.08, 0) if kind == "basket" else (Vector3(0.078, 0.07, 0) if kind == "bowl" else Vector3(0, 0.03, 0))))))
 				await click()
 			if held() != it:
 				k.tidy()                                          # something stands in front of it: that is not a fault
@@ -431,7 +431,7 @@ func _stirring() -> void:
 	await look(pot, Vector3(0, 0.08, 0))
 	await click()
 	await wait(0.3)
-	await pick(thing("ladle"), Vector3(0, 0.2, 0.19))
+	await pick(thing("ladle"), Vector3(0, 0.25, 0.237))
 	await look(pot, Vector3(0, 0.08, 0))
 	k.flat.grip = true
 	await wait(0.3)
