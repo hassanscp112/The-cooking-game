@@ -1298,7 +1298,7 @@ func _find_place() -> void:
 	q.motion = Vector3.DOWN * 0.40
 	_place_ok = false
 	var ways := []                                            # how it may lie: a long ladle finds room sooner if it may turn
-	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" or it.card.has("spout") else [0.0]):
+	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" or it.card.has("spout") or it.card.get("turns", false) else [0.0]):
 		var b := Basis(Vector3.UP, turn) * _turned(_spot, true)
 		ways.append([b, -_reaches(b, Vector3.DOWN), low + Vector2(_reaches(b, -way.x), _reaches(b, -way.z)),      # all of it on the table
 			high - Vector2(_reaches(b, way.x), _reaches(b, way.z))])
