@@ -435,6 +435,7 @@ func _do(c: String) -> void:
 			print("TURN ", main.kitchen.get_node("Cuts").turn_into(thing(w[1]), thing(w[1]).traits.back.opens))
 		"film":                                             # from here on every frame is drawn: for --write-movie
 			RenderingServer.render_loop_enabled = true
+			print("FILM frame ", Engine.get_process_frames())
 		"cutting":                                          # where the knife is in its work
 			var j: HandJob = f._job if f._job and "_top" in f._job else null
 			var cuts := main.kitchen.get_node("Cuts")
