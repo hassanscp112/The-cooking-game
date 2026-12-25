@@ -5,7 +5,7 @@ extends Item
 const PEG := Vector3(0.0, 0.1785, 0.0)       # the stub of a branch one turns it by, as it stands at zero
 const PEG_LONG := Vector2(0.075, 0.190)      # from here to there out of the wheel's middle, along the bar
 
-var spit: Spit
+var spit: Turner
 
 
 func _dress() -> void:

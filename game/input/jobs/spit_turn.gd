@@ -19,7 +19,7 @@ func motion() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	return hit.collider if held == null and hit and hit.collider is SpitWheel else null
+	return hit.collider if held == null and hit and hit.collider is SpitWheel and hit.collider.spit is Spit else null
 
 
 func begin(on: Item, _at: Vector3) -> void:

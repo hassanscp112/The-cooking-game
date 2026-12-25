@@ -115,6 +115,7 @@ void fragment() {
 	}
 	float cooked = smoothstep(0.0, 0.004, into + (g.r - 0.5) * 0.0015);
 	brown += (high - 0.62) * 0.30 * smoothstep(0.05, 0.45, brown);                  // edges that stick out are crisp first
+	brown += (texture(flesh, uv * 0.21 + 0.37).b - 0.5) * 0.55 * smoothstep(0.10, 0.45, brown) * step(cap, 0.5);      // never browned the same all over
 	vec3 c = crust(kind, done, brown, g);
 	if (cap > 0.5) {                                                                // the face of a slice: long fibres across it, fat between them, soft folds
 		vec3 wide_ = texture(flesh, vec2(disc.x * 0.9 + disc.y * 0.4, disc.y * 1.1 - disc.x * 0.5) / 0.42 + own).rgb;
@@ -149,5 +150,6 @@ void fragment() {
 	float coal = smoothstep(1.00, 1.18, brown) * side * hot * step(high, 0.35);
 	// it glistens: the light of the sky and of the fires in the fat, whichever way you look at it
 	float wetly = smoothstep(0.90, 0.995, dot(NORMAL, normalize(vec3(-0.25, 0.62, 0.74)))) * shine * smoothstep(0.45, 0.8, g.r + 0.25 * g.b);
-	EMISSION = c * vec3(1.5, 1.15, 0.8) * wetly * 1.3 + vec3(1.0, 0.60, 0.24) * pop * 0.50 + vec3(0.95, 0.17, 0.02) * coal * (0.5 + 0.5 * sin(TIME * 2.3 + s));
+	vec3 ember = c * vec3(1.0, 0.36, 0.10) * smoothstep(-0.30, 0.95, dot(normalize(out_), to_fire)) * hot * 0.85 * mix(0.45, 1.0, gap_);      // the coals shine round its edge
+	EMISSION = ember + c * vec3(1.5, 1.15, 0.8) * wetly * 1.3 + vec3(1.0, 0.60, 0.24) * pop * 0.50 + vec3(0.95, 0.17, 0.02) * coal * (0.5 + 0.5 * sin(TIME * 2.3 + s));
 }

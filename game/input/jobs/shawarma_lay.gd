@@ -24,12 +24,12 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return held
 
 
-func begin(on: Item, _at: Vector3) -> void:
+func begin(on: Item, at: Vector3) -> void:
 	if _busy:
 		return
 	_busy = true
 	_t = 0.0
-	_to = _w.home_of(on)
+	_to = _w.home_of(on, at)
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:

@@ -278,10 +278,10 @@ func _do(c: String) -> void:
 					mq.coals.step(0.1)
 					mq.coals.step(0.15)
 					mq._cook(0.25)
-		"spit":                                             # spit SPEED [ANGLE]: it turns so fast, radians a second
-			var sp: Spit = main.kitchen.get_node("Spit")
+		"spit":                                             # spit SPEED [ANGLE [tower]]: it turns so fast, radians a second
+			var sp: Turner = main.kitchen.get_node("Tower" if w.size() > 3 else "Spit")
 			sp.speed = float(w[1])
-			sp._runs = Spit.RUNS
+			sp._runs = Turner.RUNS
 			if w.size() > 2:
 				sp.angle = float(w[2])
 		"roll":                                             # roll WHICH red|chicken|empty [S]: this roll of shawarma is new, and has turned over the fire for S seconds

@@ -14,9 +14,8 @@ const MIX := [[[0, 7], [2, 1]], [[1, 11], [2, 1]]]      # what the rolls are mad
 
 const STACKS := 100                          # the numbers of the stacks that lie ready begin here
 const SOON := 0.45                           # seconds until the next one lies there
-const STUMPS := [[Vector3(1.02, 0, 0.66), 0.4], [Vector3(1.47, 0, 0.50), 2.1]]      # beside the spit, at the cook's right: red meat and chicken
-
-enum { KNIFE }
+## beside the spit at the cook's right, and at both sides of the tower: red meat and chicken, and which way the stump is turned
+const STUMPS := [["Spit", Vector3(1.02, 0, 0.66), 0.4], ["Spit", Vector3(1.47, 0, 0.50), 2.1], ["Tower", Vector3(-0.66, 0, 0.04), 1.0], ["Tower", Vector3(0.68, 0, 0.10), 3.3]]
 
 var kitchen: Kitchen
 var here := true
@@ -29,9 +28,9 @@ var _smoke := Steam.new()
 var _fly := Strips.new(56)                   # strips in the air, and the ribbons that still hang on a blade
 var _falling: Array[Dictionary] = []
 var _settling: Array[Dictionary] = []
-var _lies := [-1, -1]                       # the numbers of the two stacks that lie ready
-var _taken := [0.0, 0.0]
-var _beside: Array[Object] = []              # what stands round the spit: point there to put something back
+var _lies := [-1, -1, -1, -1]                # the numbers of the stacks that lie ready
+var _taken := [0.0, 0.0, 0.0, 0.0]
+var _beside := {}                            # what stands round the spit and the tower -> that one: point there to put something back
 var _next := STACKS
 var _odd := {}                               # seat -> seconds it has not been like the host's
 var _ribbons := {}                           # who shaves -> Ribbon
@@ -42,6 +41,7 @@ class Seat:
 	extends RefCounted
 	var number := 0
 	var roll := Roll.new()
+	var on: Turner                           # what turns it
 	var frame: Node3D                        # doesn't turn. Z runs along the roll, X looks away from the cook
 	var way := 1.0                           # the knife goes to +Z or to -Z
 	var tip := 1.0                           # and its tip to this side
@@ -68,6 +68,9 @@ class Seat:
 
 	func along() -> Vector3:
 		return frame.global_basis.z
+
+	func stands() -> bool:
+		return on is Tower
 
 	## the other way round: [s, a, d]
 	func where(p: Vector3) -> Vector3:
@@ -116,28 +119,47 @@ func _ready() -> void:
 	_begin.call_deferred()
 
 
-## the spit has to stand first
+## spit and tower have to stand first
 func _begin() -> void:
 	var spit := kitchen.get_node_or_null("Spit") as Spit
-	if spit and spit.is_free():
-		_lying(spit)
-	for s in seats:
-		fresh_roll(s.number, s.number % 2, 61.0)
-	kitchen.make("long_knife", FIRST + KNIFE, _rest()).shelve(true)
+	var tower := kitchen.get_node_or_null("Tower") as Tower
 	if spit:
-		for i in 2:
-			var m := spit.still("Stump_%d" % (i + 1), spit, Transform3D(Basis(Vector3.UP, STUMPS[i][1]), STUMPS[i][0]))
-			var b := StaticBody3D.new()
-			ShapeMath.add_bodies([{can = 0.0, to_y = 0.47, r = 0.19}], b)
-			b.collision_layer = 1
-			b.collision_mask = 0
-			b.transform = m.transform
-			spit.add_child(b)
-			_beside.append(b)
-			kitchen.blocks.append(Vector3(m.global_position.x, m.global_position.z, 0.36))
-			_lay(i, FIRST + STACKS + i, false)
-		_beside.append_array([spit.stones, spit.wheel])
-		_next = STACKS + 2
+		_knife(0, spit, Transform3D(Basis(Vector3.UP, PI * 0.5 + 0.06) * Basis(Vector3.BACK, PI * 0.5), Vector3(-0.62, 0.375, 0.300)))
+		if spit.is_free():
+			var s := _seat(spit)
+			s.pan = _put_pan(spit, Transform3D(Basis(), Vector3(0, 0.352, 0.292)))
+			s.pan.add_child(s.heap)
+	if tower:
+		_knife(1, tower, Transform3D(Basis(), Tower.KNIFE))
+		var s := _seat(tower)
+		s.way = -1.0
+		s.tip = -1.0
+		s.from = deg_to_rad(112.0)
+		s.to = deg_to_rad(248.0)
+		s.fire = Vector2(1, 0)
+		s.pan = _put_pan(tower, Transform3D(Basis(), Tower.PAN))
+		s.pan.add_child(s.heap)
+	for s in seats:
+		fresh_roll(s.number, 1 if s.stands() else 0, 61.0)
+	for i in STUMPS.size():
+		var at := kitchen.get_node_or_null(STUMPS[i][0]) as Turner
+		if at == null:
+			continue
+		var m := at.still(Spit.FILE, "Stump_%d" % (i % 2 + 1), at, Transform3D(Basis(Vector3.UP, STUMPS[i][2]), STUMPS[i][1]))
+		var b := StaticBody3D.new()
+		ShapeMath.add_bodies([{can = 0.0, to_y = 0.47, r = 0.19}], b)
+		b.collision_layer = 1
+		b.collision_mask = 0
+		b.transform = m.transform
+		at.add_child(b)
+		_beside[b] = at
+		kitchen.blocks.append(Vector3(m.global_position.x, m.global_position.z, 0.30))
+		_lay(i, FIRST + STACKS + i, false)
+	for t: Turner in [spit, tower]:
+		if t:
+			_beside[t.stones] = t
+			_beside[t.wheel] = t
+	_next = STACKS + STUMPS.size()
 
 
 ## `mix`: which line of MIX, -1 for an empty bar. It has been turning over the fire for so many seconds
@@ -154,25 +176,18 @@ func fresh_roll(n: int, mix: int, seconds: float) -> void:
 			s.roll.cook(STEP, s.rises, s.fire.rotated(-k * 0.21))
 
 
-func _rest() -> Transform3D:
-	var t := kitchen.get_node_or_null("Spit") as Node3D
-	var at := t.global_transform * Vector3(-0.62, 0.375, 0.300) if t else Vector3(0, Kitchen.TOP, 0)
-	return Transform3D((t.global_basis if t else Basis()) * Basis(Vector3.UP, PI * 0.5 + 0.06) * Basis(Vector3.BACK, PI * 0.5), at)
+func _knife(i: int, by: Turner, rest: Transform3D) -> void:
+	kitchen.make("long_knife", FIRST + i, by.global_transform * rest).shelve(true)
 
 
-func _lying(spit: Spit) -> void:
+func _seat(on: Turner) -> Seat:
 	var s := Seat.new()
 	var l := Load.new()
 	l.roll = s.roll
 	l.add_child(s.roll)
-	spit.put_on(l)
-	s.frame = spit.frame
-	_seat(s)
-	s.pan = _put_pan(spit, Transform3D(Basis(), Vector3(0, 0.352, 0.292)))
-	s.pan.add_child(s.heap)
-
-
-func _seat(s: Seat) -> void:
+	on.put_on(l)
+	s.on = on
+	s.frame = on.frame
 	s.number = seats.size()
 	s.rises.resize(Roll.RINGS)
 	seats.append(s)
@@ -185,6 +200,7 @@ func _seat(s: Seat) -> void:
 	s.body.collision_layer = 1
 	s.body.collision_mask = 0
 	s.frame.add_child(s.body)
+	return s
 
 
 func _put_pan(on: Node3D, at: Transform3D) -> Node3D:
@@ -202,11 +218,10 @@ func _friends() -> bool:
 # ------------------------------------------------------------ slices
 
 func _lay(i: int, id: int, rises: bool) -> void:
-	var spit := kitchen.get_node_or_null("Spit") as Node3D
-	if spit == null or kitchen.thing(id):
+	if kitchen.get_node_or_null(STUMPS[i][0]) == null or kitchen.thing(id):
 		return
-	var it: Slices = kitchen.make("slices", id, spit.global_transform * Transform3D(Basis(Vector3.UP, i * 2.0 + id), STUMPS[i][0] + Vector3(0, 0.471, 0)))
-	it.holds(Slices.ready_made(i == 1))
+	var it: Slices = kitchen.make("slices", id, _stump(i) * Transform3D(Basis(Vector3.UP, i * 2.0 + id), Vector3.ZERO))
+	it.holds(Slices.ready_made(i % 2 == 1))
 	it.shelve(true)
 	_lies[i] = id
 	if rises:
@@ -216,15 +231,19 @@ func _lay(i: int, id: int, rises: bool) -> void:
 		Sfx.play("soft", it.global_position, 0.5, 0.7)
 
 
+func _stump(i: int) -> Transform3D:
+	return (kitchen.get_node(STUMPS[i][0]) as Node3D).global_transform * Transform3D(Basis(), STUMPS[i][1] + Vector3(0, 0.471, 0))
+
+
 @rpc("authority", "reliable", "call_local", 4)
 func _say_lay(i: int, id: int) -> void:
-	_lay(clampi(i, 0, 1), id, true)
+	_lay(clampi(i, 0, STUMPS.size() - 1), id, true)
 
 
 ## the host sees to it that there is always a stack of each
 func _stock(dt: float) -> void:
-	for i in 2:
-		var it := kitchen.thing(_lies[i])
+	for i in _lies.size():
+		var it := kitchen.thing(_lies[i]) if _lies[i] >= 0 else null
 		if _lies[i] < 0 or it and it.shelved:
 			_taken[i] = 0.0
 			continue
@@ -266,17 +285,22 @@ func _press(seat: int, id: int, n: int) -> void:
 	Sfx.play("squish", at, 0.5, randf_range(0.8, 1.0))
 
 
-## does this stand beside the meat, so that one can put the knife and the slices back there?
+## does this stand beside a roll, so that one can put the knife and the slices back there?
 func beside(o: Object) -> bool:
 	return o in _beside or o is Slices and (o as Slices).shelved
 
 
-## where a thing of mine belongs
-func home_of(it: Item) -> Transform3D:
-	if it is Slices:
-		var i := 1 if (it as Slices).kinds.count(Roll.CHICKEN) * 2 > (it as Slices).kinds.size() else 0
-		return (get_node("../Spit") as Node3D).global_transform * Transform3D(Basis(), STUMPS[i][0] + Vector3(0, 0.471 + Slices.MOST * Roll.THICK, 0))
-	return it.home
+## where a thing of mine belongs, for somebody who points there
+func home_of(it: Item, at: Vector3) -> Transform3D:
+	if not it is Slices:
+		return it.home
+	var kinds := (it as Slices).kinds
+	var best := 0
+	for i in STUMPS.size():
+		if _lies[i] >= 0 and i % 2 == int(kinds.count(Roll.CHICKEN) * 2 > kinds.size()) and (_lies[best] < 0 or best % 2 != i % 2 or
+				_stump(i).origin.distance_to(at) < _stump(best).origin.distance_to(at)):
+			best = i
+	return _stump(best) * Transform3D(Basis(), Vector3(0, Slices.MOST * Roll.THICK, 0))
 
 
 ## and there it is now: slices become part of the stack that lies there
@@ -339,10 +363,7 @@ func _cook(s: Seat) -> void:
 	s.owed += drops[0]
 	if s.owed > 0.7:
 		s.owed = randf_range(-0.3, 0.1)
-		var p := s.point(drops[1] * Roll.GAP, -PI * 0.5, Roll.WIDE * 0.96)
-		var spit := kitchen.get_node_or_null("Spit") as Spit
-		if spit:
-			spit.drip(p)
+		s.on.drip(s.point(drops[1] * Roll.GAP, -PI * 0.5, Roll.WIDE * 0.96))
 
 
 func _smokes(dt: float) -> void:
@@ -353,7 +374,10 @@ func _smokes(dt: float) -> void:
 			continue
 		loud += s.roll.hot
 		for k in 2:
-			from.append([s.point(s.roll.long() * (0.27 + 0.46 * k), PI * 0.5, Roll.WIDE * 0.9), 0.20, clampf(s.roll.hot * 2.6, 0.0, 1.0)])
+			var up := s.point(s.roll.long() * (0.27 + 0.46 * k), PI * 0.5, Roll.WIDE * 0.9)
+			if s.stands():
+				up = s.point(s.roll.long() * (0.96 - 0.3 * k), 0.5 - k, Roll.WIDE * 0.9)
+			from.append([up, 0.20, clampf(s.roll.hot * 2.6, 0.0, 1.0)])
 		Sfx.hold("shawarma_%d" % s.number, "sizzle", s.point(s.roll.long() * 0.5, 0.0, 0.0), clampf(0.10 + s.roll.hot * 0.35, 0.0, 0.5))
 	_smoke.frame(from, dt)
 	_smoke.visible = not from.is_empty()
@@ -457,7 +481,7 @@ func _let_fall(s: Seat, c: PackedFloat32Array, at: Transform3D, luck: float) -> 
 	if _falling.size() >= _fly.room() - 6:
 		return
 	var p := s.pan.global_transform.affine_inverse() * at.origin
-	var to := Vector2(clampf(p.x + (luck - 0.5) * 0.09, -PAN.x + 0.03, PAN.x - 0.03), (fmod(luck * 17.0, 1.0) - 0.5) * PAN.y * 1.3)
+	var to := Vector2(clampf(p.x + (luck - 0.5) * (0.34 if s.stands() else 0.09), -PAN.x + 0.03, PAN.x - 0.03), (fmod(luck * 17.0, 1.0) - 0.5) * PAN.y * 1.3)
 	var full := s.pile.grams > FULL                                        # then it falls over the side
 	if full:
 		to.y = PAN.y + 0.10 + 0.12 * fmod(luck * 17.0, 1.0)
@@ -582,7 +606,7 @@ func tidy() -> void:
 	for s in seats:
 		s.pile.clear()
 		_show_pile(s)
-		fresh_roll(s.number, s.number % 2, 61.0)
+		fresh_roll(s.number, 1 if s.stands() else 0, 61.0)
 		if _friends():
 			_say_all.rpc(s.number, s.roll.pack(), s.pile.pack())
 
