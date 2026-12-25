@@ -1,0 +1,54 @@
+# One day at the cart
+
+Travelers come down the road, lay a slip with a wish on the counter, eat what a cook puts beside it, answer on the same slip and pay. Coins go into the clay jar. Some travelers bring something tied up; whoever tips enough coins into its bowl may cut the rope and set it up. What somebody loved gets a page in the notebook. The approved plan has the why; this is where things are.
+
+| File | What it is |
+|---|---|
+| `worth.gd` | **every number**: prices, how many come and when, salt limits, what everything costs that travelers bring |
+| `wishes.gd` | every wish: its words, what it wants, from which day on, who says it |
+| `judge.gd` | the two questions (is it good? is it what I asked for?) and every answer |
+| `meal.gd` | what a dish is called and when two are the same one |
+| `evening.gd` | who comes when, slips, pay, pages, the end of the day, begin and save. The host decides, `_all` tells everybody |
+| `purse.gd` | coins and the jar. `papers.gd`, `paper.gd`: slips and the one before your eyes |
+| `gifts.gd` | bundles: brought, paid, cut loose, carried, set up. `cozy.gd`: cushions, lanterns, cloths, mittens |
+| `saved.gd` | the save on the host's device, old carts, pages one takes home from a friend's cart |
+| `../input/jobs/evening_*.gd` | the hands: sweep coins, tip the jar, cut the rope, set down a bundle, turn a lantern down |
+
+## A new dish, wish or thing to buy
+- A dish is judged by its summary (`cooking/dish.gd`), never by its recipe. Two questions, both yes: full price and it bounces. One yes: half. None: nothing. Not to be eaten at all: spat out.
+- Another folder brings its own lines in its `part.gd`, nothing here changes. No class of the game may be named in a `part.gd`: it is read before all of them are there.
+
+```gdscript
+var makes := ["burger"]                     # words its eats() gives as "what"
+var dishes := {burger = {coins = 8, word = "a burger", names = ["Stack", "Bun"], wishes = {
+	smash = {say = "Something flat that was round before."},
+	high = {say = "As high as it goes.", want = {what = ["burger"], least = 4}, from = 3}}}}
+var gift := {id = "burger", price = 60, look = "Crate", say = "An iron plate. I sat on it.", stands = Vector3(1.1, 1.0, -0.4), makes = ["burger"]}
+```
+
+- `after = "pan"` or `after = ["pan", "manqal"]`: nobody brings it before the cart has those. `parts = ["Spit", "Shawarma"]` if it is more than the folder it stands in.
+- `id` is its word in the save: never change one that is out there. `look` is one of the bundles in `art/gifts.json`.
+- A piece of the kitchen that wants to be remembered with a new version of the game has `keep()` and `kept(what)`.
+- Things have fixed numbers here: 39600 the jar, 39601 to 39639 what comes out of crates, 39640 and 39641 the bundles.
+
+## Somebody comes back for a dish
+A page of the notebook that can be cooked here today may be ordered again: by the kind of traveler who loved it, from the next day on, and more seldom by others who heard of it (`_known` in `wishes.gd`; `COMES_BACK`, `HAS_HEARD`, `NOT_AGAIN`). Only one at a time, all others stay loose words.
+- `slips[n].page_asked` is the page's key on every device, `e.remembers(n)` its dish. The slip draws it (`Paper._remember`), and the book on the cart's column hangs open there.
+- `Meal.rough(dish)` is all that is ever shown of it: what went in, one to three pictures for a bit, some or a lot. No steps, no grams, nothing to tick off.
+- `Meal.near(dish, that one)` judges it: cooked the same way, with what it was mostly made of. The little things may be others, and something new in it is fine.
+
+## The save
+Written every morning, every two minutes and when somebody leaves. It has two halves: the cart (day, coins, what was bought, pages) works with every version; the table exactly as it was only counts for the same version. **Raise `config/version` with every version that players get**, or an old table is read by a new game.
+
+## Rules for everything one sees
+Nothing here may look like a cross: ropes side by side, plain discs for wheels, round knots, stripes one way. Coins show a spoon. Nothing is drawn by lot: the next thing somebody brings is always the next in the list, its price stays the same, and nobody owes anything.
+
+## Tests
+
+	godot --headless --fixed-fps 60 res://evening/tests/rules.tscn      # wishes, judging, names, prices
+	godot --headless --fixed-fps 60 res://evening/tests/cart.tscn       # visits, coins, the notebook, a day, the lantern
+	godot --headless --fixed-fps 60 res://evening/tests/save.tscn       # stop and go on, broken files, old carts
+	godot --headless --fixed-fps 60 res://evening/tests/gifts.tscn      # bundles from the road to their place
+	evening/tests/friends.sh                                            # four cooks at one cart with real hands, compared at the end
+	xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 30 res://evening/tests/film.tscn -- OUT_DIR
+	    # also film_gifts, film_cozy, film_lantern, film_phone, film_papers, film_again, film_back; film_cost says what all of it costs a phone

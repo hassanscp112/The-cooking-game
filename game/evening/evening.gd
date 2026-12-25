@@ -6,28 +6,38 @@ extends Node3D
 ## Travelers (Guests) ask, on the host:       meant_for(n, bowl)   judge(n, bowl) -> {face, eats, coins, line}
 ## and on every device, when the hand opens:  slip_place(n)  paper_of(n)  lay_slip(n)      coins_place(n)  coins_in(n)  lay_coins(n)
 ## If nobody calls lay_slip or lay_coins, the slip lies there when they sit, and the coins when the bowl is back.
+## Something big on somebody's back:           bundle(id) -> Node3D   bundle_place(id)   lay_bundle(id), see gifts.gd
 
 signal judged(n: int, dish: Dictionary, verdict: Dictionary)      # only on the host
 signal paid(coins: int)                                           # they are in the jar; everywhere
+signal pages_changed                                              # a new page, a new name, or another cart; everywhere
 
 const SPOTS := [-0.05, 0.30, -0.40, 0.65, -0.75]                  # where slips stand on the counter, the best place first
 const SLIP_Z := 0.62
 const BESIDE := 0.34                                              # a bowl this near to a slip is meant for whoever wrote it
-const JAR := Vector3(-0.97, Kitchen.TOP, 0.59)
+const JAR := Vector3(-0.97, Kitchen.TOP, 0.59)                     # where it stands at first, and comes back to when it falls
+const JAR_ID := 39600
 const AFTER := {tea = "And now a glass of tea.", food = "And now something to eat."}
 const OFTEN := 120.0                                              # seconds from one save to the next
+const LAMPS := [Vector3(-0.78, 2.16, 0.63), Vector3(0.78, 2.16, -0.63), Vector3(0.78, 2.16, 0.63), Vector3(-0.78, 2.16, -0.63)]      # all four on the cart; the first two throw light, Clearing.LANTERNS
+const BURNS := 0.6                                                # a lantern one can put out
 const NOT_BY_THEMSELVES := ["free", "leaving", "away"]
 
 var kitchen: Kitchen
 var on := false                                                   # wishes, judging, pay. Off in other parts' tests: there everybody eats anything
 var open := false                                                 # travelers come by the clock. Only in the real game
-var slips := {}                                                   # traveler -> {say, by, spot, line}, and on the host also id, want, no, verdict
+var slips := {}                                                   # traveler -> {say, by, spot, line, page_asked: a dish of the notebook, by its key, or ""}, and on the host also id, want, no, verdict
 var coins := 0                                                    # in the jar
 var today := {meals = 0, coins = 0}
-var last := ""                                                    # what the door had last time, by its key
+var last := {}                                                    # the dish the door had last time
+var pages := []                                                   # the notebook: [{key, name, dish, by, day}], the oldest first. notebook/ shows it
 var recent: Array[String] = []                                    # wishes somebody had not long ago
 var papers := Papers.new()
 var purse := Purse.new()
+var gifts := Gifts.new()
+var cozy := Cozy.new()
+var dark := false                                                 # somebody put the lanterns out, and the night flies by
+var dims := 0.0                                                   # a hand is just turning the flame down; it says so in every frame
 var _due := PackedFloat32Array()                                  # the hours at which somebody still comes today
 var _due_for := [-1, 0]                                           # day and cooks this was made for
 var _seen := {}                                                   # travelers whose words we listen to
@@ -42,10 +52,22 @@ func _ready() -> void:
 	_remember_fresh.call_deferred()
 	papers.kitchen = kitchen
 	papers.evening = self
+	papers.name = "Papers"
 	add_child(papers)
 	purse.kitchen = kitchen
-	purse.at = JAR
+	purse.jar = kitchen.make("jar", JAR_ID, Transform3D(Basis(Vector3.UP, 0.30), JAR))      # its tag towards the middle, where the cooks are
+	purse.name = "Purse"
 	add_child(purse)
+	gifts.kitchen = kitchen
+	gifts.evening = self
+	gifts.name = "Gifts"
+	add_child(gifts)
+	cozy.kitchen = kitchen
+	cozy.evening = self
+	cozy.name = "Cozy"
+	add_child(cozy)
+	for i in LAMPS.size():
+		add_child(Lamp.new(i))
 	var day := kitchen.get_node_or_null("Day")
 	if day:
 		day.dawned.connect(_on_dawn)
@@ -67,6 +89,7 @@ func _all(what: Callable, args: Array) -> void:
 
 
 func _process(dt: float) -> void:
+	_lamplight(dt)
 	var g := guests()
 	if g == null:
 		return
@@ -131,6 +154,8 @@ static func hours_for(day: int, cooks: int) -> PackedFloat32Array:
 
 
 func _arrivals(g: Guests) -> void:
+	if dark:                                                 # nobody comes to a dark cart
+		return
 	if _due_for != [Day.number, kitchen.cooks.size()]:
 		_due_for = [Day.number, kitchen.cooks.size()]
 		_due = PackedFloat32Array()
@@ -144,7 +169,11 @@ func _arrivals(g: Guests) -> void:
 		here += int(t.state not in NOT_BY_THEMSELVES)
 	if here < Worth.cooks(kitchen.cooks.size(), Worth.AT_ONCE) and g.free_seat() >= 0 and _free_spot() >= 0:
 		_due.remove_at(0)
-		g.call_one()
+		var place := gifts.room()                            # and maybe it brings something. The first one only wants to eat
+		var id := gifts.next_one() if place >= 0 and (today.meals > 0 or Day.number > 1) else ""
+		if id:
+			gifts.bring(place, id)
+		g.call_one(id)
 
 
 # ------------------------------------------------------------ what they wish for
@@ -152,20 +181,31 @@ func _arrivals(g: Guests) -> void:
 ## what can be cooked here, and out of what
 func can() -> Dictionary:
 	var makes := ["soup"]
+	for one: Dictionary in Worth.gifts():
+		if one.has("makes") and one.get("parts", []).all(func(t: String) -> bool: return kitchen.has_node(t)):
+			for m: String in one.makes:
+				if m not in makes:
+					makes.append(m)
 	for p in Plugs.all():
-		if p.get("makes") and kitchen.get_node_or_null(str(p.get("title"))):
-			for m: String in p.makes:
+		if kitchen.get_node_or_null(str(p.get("title"))):
+			for m: String in (p.get("makes") if p.get("makes") else []) + (p.dishes.keys() if p.get("dishes") else []):
 				if m not in makes:
 					makes.append(m)
 	var foods := {}
 	var pantry := kitchen.get_node_or_null("Pantry")
 	if pantry:
-		for c: Pantry.Crate in pantry.crates:
-			foods[Larder.SAME.get(c.kind, c.kind)] = true
+		for kind: String in Pantry.lines():
+			if pantry.has(kind):
+				foods[Larder.SAME.get(kind, kind)] = true
 	for it in kitchen.items:
 		if Foods.has(it.kind) or Larder.SAME.has(it.kind):
 			foods[Larder.SAME.get(it.kind, it.kind)] = true
-	return {makes = makes, foods = foods.keys(), day = Day.number, book = [], last = last, recent = recent}
+	var book := []                                           # what is in the notebook and can be cooked here today
+	for p: Dictionary in pages:
+		if p.dish.get("what", "soup") in makes and not (pantry and Array(Meal.foods(p.dish)).any(func(f: String) -> bool: return Pantry.lines().has(f) and not pantry.has(f))):
+			book.append(p)
+	var asked := slips.values().any(func(s: Dictionary) -> bool: return s.get("page_asked", "") != "" and s.by != "door")
+	return {makes = makes, foods = foods.keys(), day = Day.number, book = book, last = last, recent = recent, asked = asked}
 
 
 func _wishes(n: int, kind: String) -> void:
@@ -177,8 +217,23 @@ func _wishes(n: int, kind: String) -> void:
 	w.by = kind
 	w.spot = spot
 	w.line = ""
+	w.page_asked = w.get("page", "") if page_of(w.get("page", "")) else ""      # the door also comes back for what nobody would put into a book
+	w.erase("page")
 	slips[n] = w
-	_all(_slip, [n, w.say, kind, spot])
+	_all(_slip, [n, w.say, kind, spot, w.page_asked])
+
+
+## a page of the notebook by its key, or {}
+func page_of(key: String) -> Dictionary:
+	for p: Dictionary in pages if key else []:
+		if p.key == key:
+			return p
+	return {}
+
+
+## what somebody remembers and has drawn on its slip, until it has its answer
+func remembers(n: int) -> Dictionary:
+	return page_of(slips.get(n, {}).get("page_asked", "")).get("dish", {})
 
 
 ## in the middle first, but not where a bowl or a jug is in the way
@@ -200,10 +255,13 @@ func _free_spot() -> int:
 
 
 @rpc("authority", "reliable")
-func _slip(n: int, say: String, by: String, spot: int) -> void:
+func _slip(n: int, say: String, by: String, spot: int, page_asked := "") -> void:
 	if not slips.has(n):
 		slips[n] = {}
-	slips[n].merge({say = say, by = by, spot = clampi(spot, 0, SPOTS.size() - 1), line = ""}, true)
+	slips[n].merge({say = say, by = by, spot = clampi(spot, 0, SPOTS.size() - 1), line = "", page_asked = page_asked}, true)
+	var d := remembers(n)
+	if d:
+		Sketch.ahead(d)
 
 
 ## its written side looks at the cooks, each a little askew
@@ -215,6 +273,19 @@ func slip_place(n: int) -> Transform3D:
 
 func paper_of(n: int) -> MeshInstance3D:
 	return papers.paper(n)
+
+
+## what somebody brings down the road on its back: tied up, where it sets it down, and there it stands
+func bundle(id: String) -> Node3D:
+	return gifts.bundle(id)
+
+
+func bundle_place(id: String) -> Transform3D:
+	return gifts.stands(id)
+
+
+func lay_bundle(id: String) -> void:
+	gifts.lay(id)
 
 
 func lay_slip(n: int) -> void:
@@ -249,17 +320,25 @@ func judge(n: int, bowl: Item) -> Dictionary:
 		_wishes(n, traveler(n).kind if traveler(n) else "")
 	var s: Dictionary = slips[n]
 	var dish := Dish.of(kitchen, bowl)
-	var v := Judge.judge(dish, s, s.by, last)
+	var v := Judge.judge(dish, s, s.by)
 	s.verdict = v
+	var page := _worth_a_page(dish, v, s.by)
+	if page:
+		v.coins += Worth.NEW_DISH
 	if dish and s.by == "door" and v.eats != "spits":
-		last = Meal.key(dish)
-	_all(_verdict, [n, v.line, v.coins, v.face, v.eats])
+		last = Meal.short(dish)
+	_all(_verdict, [n, v.line, v.coins, v.face, v.eats, page])
 	judged.emit(n, dish, v)
 	return v
 
 
 @rpc("authority", "reliable")
-func _verdict(n: int, line: String, pays: int, face: String, eats: String) -> void:
+func _verdict(n: int, line: String, pays: int, face: String, eats: String, page := {}) -> void:
+	if page:
+		if slips.has(n):
+			slips[n].page = page                             # it goes into the book when the face shows it, see _says
+		else:
+			_into_book(page)
 	if slips.has(n):
 		slips[n].line = line
 		slips[n].pays = pays
@@ -280,11 +359,11 @@ func _next_wish(n: int, has_paid: bool) -> void:
 		s.erase("no")
 		say = AFTER.tea if tea else AFTER.food
 	s.erase("verdict")
-	_all(_once_more, [n, say, int(s.get("dish", 0)) + int(has_paid)])
+	_all(_once_more, [n, say, int(s.get("dish", 0)) + int(has_paid), "" if has_paid else s.get("page_asked", "")])
 
 
 @rpc("authority", "reliable")
-func _once_more(n: int, say: String, dish: int) -> void:
+func _once_more(n: int, say: String, dish: int, page_asked := "") -> void:
 	if not slips.has(n):
 		return
 	if _seen.has(n):
@@ -294,7 +373,7 @@ func _once_more(n: int, say: String, dish: int) -> void:
 		_seen[n].coins = false
 	for k in ["pays", "face", "eats"]:
 		slips[n].erase(k)
-	slips[n].merge({line = "", say = say, dish = dish}, true)
+	slips[n].merge({line = "", say = say, dish = dish, page_asked = page_asked}, true)
 	papers._write(n)
 
 
@@ -303,11 +382,79 @@ func heap_of(n: int) -> int:
 	return n * 10 + int(slips.get(n, {}).get("dish", 0))
 
 
+## what stands on its slip by now: nothing before it has tasted, though the host knows it a moment earlier
+func answer_of(n: int) -> String:
+	return slips.get(n, {}).get("line", "") if _seen.get(n, {}).has("said") else ""
+
+
 ## the face shows it first, then the line writes itself
 func _says(n: int) -> void:
 	if slips.get(n, {}).get("line", "") and not _seen[n].has("said"):
 		_seen[n].said = true
 		papers.answer(n)
+		if slips[n].has("page"):
+			_into_book(slips[n].page)
+			slips[n].erase("page")
+
+
+# ------------------------------------------------------------ the notebook
+
+## a dish somebody asked for and loved, for the first time: its page, or {}. Only the host asks
+func _worth_a_page(dish: Dictionary, v: Dictionary, by: String) -> Dictionary:
+	if not v.asked or not v.good or not Meal.real(dish):
+		return {}
+	var key := Meal.key(dish)
+	if pages.any(func(p: Dictionary) -> bool: return p.key == key) or slips.values().any(func(s: Dictionary) -> bool: return s.get("page", {}).get("key", "") == key):
+		return {}
+	return {key = key, name = Meal.name_for(dish, pages.map(func(p: Dictionary) -> String: return p.name)), dish = Meal.short(dish), by = by, day = Day.number}
+
+
+func _into_book(page: Dictionary) -> void:
+	if pages.any(func(p: Dictionary) -> bool: return p.key == page.key):
+		return
+	pages.append(page)
+	_drawn_again(page.key)
+	if not kitchen.host():                                   # a friend takes it home too
+		Saved.bring_home(page)
+	pages_changed.emit()
+
+
+## any cook may give a dish another name
+func rename(key: String, name_: String) -> void:
+	name_ = name_.strip_edges().replace("\n", " ").left(32)
+	if name_ == "":
+		return
+	if kitchen.host():
+		_all(_named, [key, name_])
+	elif kitchen.linked():
+		_ask_name.rpc_id(1, key, name_)
+
+
+@rpc("any_peer", "reliable")
+func _ask_name(key: String, name_: String) -> void:
+	if kitchen.host() and kitchen.cooks.has(multiplayer.get_remote_sender_id()):
+		rename(key, name_)
+
+
+@rpc("authority", "reliable")
+func _named(key: String, name_: String) -> void:
+	for p: Dictionary in pages:
+		if p.key == key and p.name != name_:
+			for s: Dictionary in slips.values():             # whoever is just asking for it has heard the new name already
+				if s.get("page_asked", "") == key:
+					s.say = s.say.replace(p.name, name_)
+			p.name = name_
+			_drawn_again(key)
+			if not kitchen.host():
+				Saved.bring_home(p)
+			pages_changed.emit()
+
+
+## the slips that ask for this dish
+func _drawn_again(key: String) -> void:
+	for n: int in slips:
+		if slips[n].get("page_asked", "") == key and papers.has(n):
+			papers._write(n)
 
 
 # ------------------------------------------------------------ what they pay
@@ -323,7 +470,7 @@ func coins_place(n: int) -> Vector3:
 	var least := INF
 	for o: Vector2 in [Vector2(0.17, 0.02), Vector2(-0.17, 0.02), Vector2(0.14, -0.13), Vector2(-0.14, -0.13), Vector2(0.27, 0.0), Vector2(-0.27, 0.0)]:
 		var p := Vector3(clampf(x + o.x, -1.5, 1.5), Kitchen.TOP, 0.47 + o.y)
-		var cost := o.length() + (3.0 if Vector2(p.x - JAR.x, p.z - JAR.z).length() < 0.17 else 0.0)
+		var cost := o.length()
 		for it in kitchen.items:
 			var q := it.global_position
 			if q.y > 0.9 and it.holders.is_empty() and Vector2(q.x - p.x, q.z - p.z).length() < 0.055 + it.wide():
@@ -383,6 +530,7 @@ func _into_jar(ids: PackedInt32Array, all: int, more: int) -> void:
 		_taken[id] = true
 	coins = all
 	today.coins += more
+	_chalk()
 	purse.sweep(ids, all)
 	paid.emit(more)
 
@@ -392,6 +540,8 @@ func _into_jar(ids: PackedInt32Array, all: int, more: int) -> void:
 func _over(n: int) -> void:
 	if not _seen[n].coins:
 		lay_coins(n)
+	if slips.get(n, {}).has("page"):
+		_into_book(slips[n].page)
 	_seen.erase(n)
 	slips.erase(n)
 	papers.take_away(n)
@@ -399,10 +549,86 @@ func _over(n: int) -> void:
 
 ## a new morning: what lay about is in the jar, and the slate is clean
 func _on_dawn(_number: int) -> void:
-	if kitchen.host() and purse.heaps:
-		_in_with(PackedInt32Array(purse.heaps.keys()))
+	if kitchen.host():                                       # a friend's clock is a moment early or late: it hears of it from here
+		if purse.heaps:
+			_in_with(PackedInt32Array(purse.heaps.keys()))
+		_all(_new_day, [])
+		save.call_deferred()
+
+
+@rpc("authority", "reliable")
+func _new_day() -> void:
 	today = {meals = 0, coins = 0}
-	save.call_deferred()
+	_chalk(true)
+
+
+## the slate on the counter is for today only
+func _chalk(wiped := false) -> void:
+	var s: Slate = kitchen.get_node_or_null("Slate")
+	if s:
+		s.day_is(today.coins, wiped)
+
+
+# ------------------------------------------------------------ the end of the day
+
+## what a hand finds of a lantern on the cart
+class Lamp extends StaticBody3D:
+	var i := 0
+	func _init(i_: int) -> void:
+		i = i_ % 2
+		position = LAMPS[i_]
+		collision_layer = 1
+		collision_mask = 0
+		var c := CollisionShape3D.new()
+		var b := BoxShape3D.new()
+		b.size = Vector3(0.17, 0.28, 0.17)
+		c.shape = b
+		add_child(c)
+
+
+## the lanterns burn, so somebody can put them out
+func burns() -> bool:
+	return on and not dark and Night.lamp(1, Day.hour) > BURNS
+
+
+## A cook has put the lantern out: the day is over, and the night takes a few seconds. Who still sits there sleeps on the log
+func douse(first: int) -> void:
+	if kitchen.host():
+		_all(_doused, [first])
+		var day := kitchen.get_node_or_null("Day") as Day
+		if day:
+			await get_tree().create_timer(1.1).timeout
+			if dark:
+				day.to_morning()
+	elif kitchen.linked():
+		_ask_douse.rpc_id(1, first)
+
+
+@rpc("any_peer", "reliable")
+func _ask_douse(first: int) -> void:
+	if kitchen.host() and burns() and kitchen.cooks.has(multiplayer.get_remote_sender_id()):
+		douse(first)
+
+
+@rpc("authority", "reliable")
+func _doused(first: int) -> void:
+	if dark:
+		return
+	dark = true
+	Night.first = first
+	for i in Clearing.LANTERNS.size():
+		get_tree().create_timer(0.0 if i == first else 0.4).timeout.connect(func() -> void: Sfx.play("puff", Clearing.LANTERNS[i], 0.6))
+	var g := guests()
+	for t: Traveler in g.who.values() if g else []:
+		t.waited = maxf(t.waited, 9999.0)
+
+
+func _lamplight(dt: float) -> void:
+	if dark and Day.part() == "day":                         # by then they would be out anyway
+		dark = false
+		Night.out = 0.0
+	Night.out = move_toward(Night.out, 1.0 if dark else dims, dt * (1.6 if dark else 4.0))
+	dims = 0.0
 
 
 # ------------------------------------------------------------ the save
@@ -414,20 +640,31 @@ func _remember_fresh() -> void:
 ## The real game begins, on the host: with the cart as it was left, or with a new one
 func begin() -> void:
 	open = true
-	on = true
 	_due_for = [-1, 0]
 	_save_in = OFTEN
 	var w := Saved.read()
-	if w.get("game", "") == Saved.game() and w.get("whole", {}):
+	var c: Dictionary = w.get("cart", {})
+	var same: bool = w.get("game", "") == Saved.game() and w.get("whole", {})
+	if same:
 		_become(w.whole)
 	else:
 		_become(_fresh)
 		_send_home()
-	var c: Dictionary = w.get("cart", {})
+	on = true
+	dark = false
+	gifts.begin(c.get("gifts", {}), same)
 	coins = c.get("coins", 0) + (0 if purse.heaps else c.get("lying", 0))
 	today = c.get("today", {meals = 0, coins = 0}).duplicate()
-	last = c.get("last", "")
+	_chalk()
 	recent.assign(c.get("recent", []))
+	pages = c.get("pages", []).duplicate(true)
+	for p: Dictionary in Saved.from_friends():               # dishes this cook helped with at another cart
+		_save_in = 4.0
+		if not pages.any(func(q: Dictionary) -> bool: return q.key == p.key):
+			pages.append(p)
+	var had: Variant = c.get("last", {})                     # older saves only knew its key
+	last = had if had is Dictionary else page_of(had).get("dish", {})
+	pages_changed.emit()
 	purse.tell(coins)
 	var day := kitchen.get_node_or_null("Day")
 	if day:
@@ -464,13 +701,22 @@ func _send_home() -> void:
 
 
 func to_keep() -> Dictionary:
-	var c := {day = _clock[1], hour = _clock[0], coins = coins, today = today.duplicate(), last = last, recent = Array(recent), parts = {}}
+	var c := {day = _clock[1], hour = _clock[0], coins = coins, today = today.duplicate(), last = last, recent = Array(recent.duplicate()), pages = _all_pages(), gifts = gifts.keep(), parts = {}}
 	for id: int in purse.heaps:                              # with another version of the game the table is a new one: these are in the jar then
 		c.lying = c.get("lying", 0) + purse.heaps[id][1]
 	for p in kitchen.parts:
 		if p != self and p.has_method("keep"):
 			c.parts[str(p.name)] = p.keep()
 	return c
+
+
+## also those that somebody is only just about to be happy about
+func _all_pages() -> Array:
+	var out := pages.duplicate(true)
+	for s: Dictionary in slips.values():
+		if s.has("page"):
+			out.append(s.page.duplicate(true))
+	return out
 
 
 ## only the real game, and only the cook whose cart it is
@@ -484,8 +730,10 @@ func stop() -> void:
 	save()
 	open = false
 	on = false
+	dark = false
 	_send_home()
 	purse.clear()
+	gifts.clear()
 
 
 func _notification(what: int) -> void:
@@ -501,11 +749,13 @@ func pack() -> Dictionary:
 	for n: int in slips:
 		var s: Dictionary = slips[n]
 		var here: Dictionary = _seen.get(n, {})
-		out.append([n, s.say, s.by, s.spot, s.get("line", ""), s.get("pays", 0), s.get("face", ""), s.get("eats", ""), here.get("slip", false), here.has("said"), here.get("coins", false), s.get("dish", 0), here.get("back", INF)])
-	return {slips = out, heaps = purse.heaps.duplicate(true), coins = coins, today = today.duplicate(), taken = _taken.keys()}
+		out.append([n, s.say, s.by, s.spot, s.get("line", ""), s.get("pays", 0), s.get("face", ""), s.get("eats", ""), here.get("slip", false), here.has("said"), here.get("coins", false), s.get("dish", 0), here.get("back", INF), s.get("page_asked", ""), s.get("want", {}), s.get("no", "")])
+	return {on = on, dark = dark, slips = out, heaps = purse.heaps.duplicate(true), coins = coins, today = today.duplicate(), taken = _taken.keys(), gifts = gifts.pack(), pages = _all_pages()}
 
 
 func unpack(w: Dictionary) -> void:
+	on = w.get("on", on)
+	dark = w.get("dark", false)
 	if not kitchen.host():                                   # somebody else's cart
 		open = false
 	papers.clear()
@@ -519,12 +769,19 @@ func unpack(w: Dictionary) -> void:
 	purse.tell(coins)
 	for id: int in w.heaps:
 		purse.lay(id, w.heaps[id][0], w.heaps[id][1])
+	pages = w.get("pages", []).duplicate(true)
 	for s: Array in w.slips:
-		_slip(s[0], s[1], s[2], s[3])
+		_slip(s[0], s[1], s[2], s[3], s[13])
+		slips[s[0]].want = s[14]                             # for a cart that goes on: they still want what they wanted
+		if s[15]:
+			slips[s[0]].no = s[15]
 		slips[s[0]].dish = s[11]
 		if s[7]:
 			_verdict(s[0], s[4], s[5], s[6], s[7])
 	today = w.today                                          # the answers above have been counted already
+	_chalk()
+	gifts.unpack(w.gifts)
+	pages_changed.emit()
 	_after.call_deferred(w.slips)                            # the travelers are there after all pieces are unpacked
 
 
@@ -540,7 +797,7 @@ func _after(list: Array) -> void:
 			if s[12] != INF:
 				_seen[n].back = s[12]
 			t.thinks.connect(func(_f: String) -> void: _says(n))
-		if s[8]:
-			lay_slip(n)
 		if s[9]:
 			_seen[n].said = true
+		if s[8]:
+			lay_slip(n)

@@ -11,6 +11,7 @@ static var _blank: ImageTexture
 var flow: Flow                   # null: too small or too rarely seen to have its own moving colours
 var mat := ShaderMaterial.new()
 var wide := 0.1                  # metres to the wall, where the top is now
+var whirls := 1.0                # see whirl_in
 var high := 0.0                  # height of the top, world
 var lip := 0.3                   # wall left above it, in `wide`
 var rings: Array[Vector4] = []
@@ -93,6 +94,11 @@ func ring(p: Vector2, strength: float) -> void:
 	_next = (_next + 1) % RINGS
 
 
+## The same turning makes a deeper hollow in a wide pot, and it runs over sooner: everything up to a hanging pot counts as small
+static func whirl_in(wide_: float) -> float:
+	return 1.0 + 2.0 * smoothstep(0.30, 0.50, wide_)
+
+
 ## a wave goes over the rim there
 func throw_over(way: Vector2) -> void:
 	crest = way.normalized()
@@ -103,7 +109,7 @@ func throw_over(way: Vector2) -> void:
 func _surge(dt: float) -> void:
 	var want := 0.0
 	if flow and flow.spoon.x < 5.0:
-		want = 0.8 * smoothstep(3.6, 6.0, absf(flow.turn))
+		want = 0.8 * smoothstep(3.6, 6.0, absf(flow.turn) * sqrt(whirls))
 	lift = lerpf(minf(lift, 1.0), want, 1.0 - exp(-dt * 7.0))
 	if _burst < 1.0:
 		_burst += dt / 0.34
@@ -176,6 +182,8 @@ func place(it: Item, hollow: Hollow, ml: float, dt: float) -> void:
 	global_transform = Transform3D(b, middle)
 	mat.set_shader_parameter("depth", maxf(t.y - hollow.bottom, 0.002))
 	mat.set_shader_parameter("wide", wide)
+	whirls = whirl_in(wide)
+	mat.set_shader_parameter("whirls", whirls)
 	if it is Bucket:
 		var x := it.global_basis.x
 		mat.set_shader_parameter("staves", 14.0)
@@ -207,6 +215,7 @@ func show_brew(b: Brew, dt: float) -> void:
 		mat.set_shader_parameter("dot_size", 1.0 / flow.dots)
 	mat.set_shader_parameter("turn", flow.turn)
 	mat.set_shader_parameter("spoon", flow.spoon)
+	mat.set_shader_parameter("spoon_b", flow.spoon_b)
 	mat.set_shader_parameter("eddies", flow.eddies)
 	mat.set_shader_parameter("wells", flow.wells)
 	_float_eyes(b.fat(), dt)
@@ -262,7 +271,7 @@ func _float_eyes(fat: float, dt: float) -> void:
 func high_at(q: Vector2, f: Flow) -> float:
 	if f == null:
 		return 0.0
-	var whirl := clampf(f.turn * f.turn * 0.0085, 0.0, 0.32)
+	var whirl := clampf(f.turn * f.turn * 0.0085 * whirls, 0.0, 0.32)
 	var h := whirl * (q.length_squared() - 0.45) - maxf(whirl * 0.55 - lip * 0.7, 0.0)
 	for i in Flow.WELLS - 1:
 		var w := f.wells[i]
