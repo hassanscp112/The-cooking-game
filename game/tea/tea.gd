@@ -17,7 +17,8 @@ const STEP := 0.5
 const BOILS := 98.4
 const FIRST := 35000                                 # its things have fixed numbers, the same for everybody
 const AT := Vector3(-1.52, Kitchen.TOP, 0.075)       # the tray
-const COALS := Vector3(-1.52, Kitchen.TOP, -0.29)    # the trough
+const TROUGH := Vector3(-1.52, Kitchen.TOP, -0.29)   # where the trough of coals stands in the beginning
+static var coals := Transform3D(Basis(), TROUGH)     # and where now: players may move it, see moves/on_cart.gd
 const HOT := Vector2(0.087, 0.0)                    # its hot end, under the kettle; seen from its middle
 const MILD := Vector2(-0.084, 0.0)                   # and the gentle end on your side, where only the small pot has room
 const HIGH := 0.0665                                 # top of its bars
@@ -35,6 +36,7 @@ var _open := {}                                      # small pot -> how far its 
 var _step := 0.0
 var _told := {}
 var _told_leaves := {}
+var _fire := Node3D.new()
 var _coals := ShaderMaterial.new()
 var _light := OmniLight3D.new()
 var _t := 0.0
@@ -64,7 +66,7 @@ func _places() -> Array:
 	for i in 6:
 		var a := TAU * (i + 0.5) / 6.0
 		out.append(["glass", FIRST + 1 + i, t.call(AT + Vector3(cos(a) * RING, 0.0032, sin(a) * RING), 40.0 + i * 53.0)])
-	var stove := t.call(COALS + Vector3(HOT.x, HIGH, HOT.y), 90.0) as Transform3D
+	var stove := t.call(TROUGH + Vector3(HOT.x, HIGH, HOT.y), 90.0) as Transform3D
 	out.append(["kettle", FIRST + 10, stove])
 	out.append(["quri", FIRST + 11, stove * Transform3D(Basis(), Vector3(0, SEAT, 0))])
 	var x := -1.665
@@ -79,30 +81,46 @@ const SEAT := 0.1375                                 # how high the small pot si
 
 
 func _trough() -> void:
+	coals = Transform3D(Basis(), TROUGH)
+	add_child(_fire)
+	_fire.global_transform = coals
 	var n := Paint.part(FILE, "Trough")
 	n.material_override = Paint.mat("res://tea/art/tea.png")
-	n.transform = Transform3D(Basis(Vector3.UP, PI), COALS)
-	add_child(n)
+	n.transform = Transform3D(Basis(Vector3.UP, PI))
+	_fire.add_child(n)
 	_coals.shader = preload("res://liquid/coals.gdshader")
 	_coals.set_shader_parameter("ash", preload("res://liquid/art/coals.png"))
 	var c := Paint.part(FILE, "Coals")
 	c.material_override = _coals
-	c.transform = Transform3D(Basis(Vector3.UP, PI), COALS)
+	c.transform = Transform3D(Basis(Vector3.UP, PI))
 	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(c)
+	_fire.add_child(c)
 	_light.light_color = Color("ff6a24")
 	_light.omni_range = 0.34
 	_light.omni_attenuation = 1.2
 	_light.light_energy = 0.3
 	_light.light_cull_mask = 1
-	_light.position = COALS + Vector3(0, 0.055, 0)
-	add_child(_light)
+	_light.position = Vector3(0, 0.055, 0)
+	_fire.add_child(_light)
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
-	body.position = COALS
+	body.name = "Body"
 	ShapeMath.add_bodies([{box = Vector3(0, HIGH * 0.5, 0), half = Vector3(0.160, HIGH * 0.5, 0.096)}], body)
-	add_child(body)
+	_fire.add_child(body)
+
+
+func counter_pieces() -> Dictionary:
+	return {tea = {at = _fire.global_transform, half = Vector2(0.160, 0.096), high = HIGH, body = _fire.get_node("Body")}}
+
+
+func counter_piece_at(_piece: String, to: Transform3D) -> void:
+	coals = to
+	_fire.global_transform = to
+
+
+func _exit_tree() -> void:
+	coals = Transform3D(Basis(), TROUGH)
 
 
 func _process(dt: float) -> void:
@@ -282,7 +300,7 @@ func _from_afar() -> void:
 		g.item.skin.visible = not far
 		if far:
 			some.append(g)
-	var near := eye.global_position.distance_squared_to(COALS) < AFAR * AFAR
+	var near := eye.global_position.distance_squared_to(coals.origin) < AFAR * AFAR
 	if near != _near:                                        # the shadows of the little bowls can't be seen from there either
 		_near = near
 		var small: Array[MeshInstance3D] = []
@@ -366,21 +384,22 @@ const OVER := 24.0                                   # millilitres a second at t
 
 ## how high the coals lie there, metres above the table
 func high(p: Vector3) -> float:
-	return 0.044 if absf(p.x - COALS.x) < 0.150 and absf(p.z - COALS.z) < 0.086 else 0.0
+	var q := coals.affine_inverse() * p
+	return 0.044 if absf(q.x) < 0.150 and absf(q.z) < 0.086 else 0.0
 
 
 ## something wet fell there: onto the coals?
 func wetted(at: Vector3, ml: float) -> bool:
-	if high(at) == 0.0 or at.y > COALS.y + 0.4:
+	if high(at) == 0.0 or at.y > coals.origin.y + 0.4:
 		return false
 	_damp = minf(1.0, _damp + ml / 55.0)
-	liquids._sizzle(Vector3(at.x, COALS.y + 0.05, at.z), 0.25 + 0.75 * _damp)
+	liquids._sizzle(Vector3(at.x, coals.origin.y + 0.05, at.z), 0.25 + 0.75 * _damp)
 	return true
 
 
 ## how hot it is under a vessel, 0 to 1
 func heat_under(v: Item) -> float:
-	var p := v.global_position - COALS
+	var p := coals.affine_inverse() * v.global_position
 	if p.y > HIGH - 0.01 and p.y < HIGH + 0.03 and absf(p.x) < 0.17 and absf(p.z) < 0.09:
 		var mild := smoothstep(0.03, -0.06, p.x)
 		if mild > 0.5 and is_instance_valid(liquids) and liquids.brews.has(v.id) and liquids.brews[v.id].heat > 95.0:
@@ -395,9 +414,10 @@ func heat_under(v: Item) -> float:
 
 ## it stands on the bars, not half beside them; and the small pot on the kettle
 func seat(v: Item, at: Vector3) -> Vector3:
-	if v.kind in ["kettle", "quri"] and absf(at.x - COALS.x) < 0.22 and absf(at.z - COALS.z) < 0.16 and at.y > Kitchen.TOP + 0.02:
-		var spot := HOT if v.kind == "kettle" or at.x > COALS.x else MILD
-		return COALS + Vector3(spot.x, HIGH + 0.001, spot.y)
+	var q := coals.affine_inverse() * at
+	if v.kind in ["kettle", "quri"] and absf(q.x) < 0.22 and absf(q.z) < 0.16 and at.y > Kitchen.TOP + 0.02:
+		var spot := HOT if v.kind == "kettle" or q.x > 0.0 else MILD
+		return coals * Vector3(spot.x, HIGH + 0.001, spot.y)
 	return at
 
 

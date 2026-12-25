@@ -8,53 +8,67 @@ const TALL := 0.052
 const WIDE := 0.205
 const ASIDE := 0.10              # a pot this far out of the middle gets half the heat
 var _bed := ShaderMaterial.new()
+var beds: Array[Node3D] = []     # each of them with its light and what one bumps into: players may move them, see moves/on_cart.gd
 var _lights: Array[OmniLight3D] = []
 var _t := 0.0
+var _begin: Array[Vector3] = []
 
 
 func _ready() -> void:
+	_begin = BEDS.duplicate()
 	var iron := ShaderMaterial.new()
 	iron.shader = preload("res://look/world.gdshader")
 	iron.set_shader_parameter("paint", preload("res://liquid/art/iron.png"))
 	iron.set_shader_parameter("tint", Color(0.34, 0.31, 0.30))
 	_bed.shader = preload("res://liquid/coals.gdshader")
 	_bed.set_shader_parameter("ash", preload("res://liquid/art/coals.png"))
-	var pans := SurfaceTool.new()                            # all of them are drawn in one go, and so are their coals
-	var heaps := SurfaceTool.new()
+	var pan := _pan()
+	var heap := _heap()
 	for i in BEDS.size():
-		var at := Transform3D(Basis(Vector3.UP, i * 1.9), BEDS[i])      # not twice the same heap
-		pans.append_from(_pan(), 0, at)
-		heaps.append_from(_heap(), 0, at)
-	var pan := MeshInstance3D.new()
-	pan.mesh = pans.commit()
-	pan.material_override = iron
-	add_child(pan)
-	var bed := MeshInstance3D.new()
-	bed.mesh = heaps.commit()
-	bed.material_override = _bed
-	bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(bed)
-	var body := StaticBody3D.new()
-	body.collision_layer = 1
-	body.collision_mask = 0
-	for at in BEDS:
+		var n := Node3D.new()
+		n.position = BEDS[i]
+		add_child(n)
+		beds.append(n)
+		for m: Array in [[pan, iron], [heap, _bed]]:
+			var skin := MeshInstance3D.new()
+			skin.mesh = m[0]
+			skin.material_override = m[1]
+			skin.rotation.y = i * 1.9                        # not twice the same heap
+			if m[1] == _bed:
+				skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.add_child(skin)
 		var light := OmniLight3D.new()
 		light.light_color = Color("ff6a24")
 		light.omni_range = 0.42
 		light.light_cull_mask = 1
 		light.omni_attenuation = 1.2
 		light.light_energy = 0.3
-		light.position = at + Vector3(0, 0.035, 0)
-		add_child(light)
+		light.position = Vector3(0, 0.035, 0)
+		n.add_child(light)
 		_lights.append(light)
+		var body := StaticBody3D.new()
+		body.name = "Body"
+		body.collision_layer = 1
+		body.collision_mask = 0
 		var c := CollisionShape3D.new()
 		var s := CylinderShape3D.new()
 		s.radius = WIDE
 		s.height = TALL
 		c.shape = s
-		c.position = at + Vector3.UP * TALL * 0.5
+		c.position = Vector3.UP * TALL * 0.5
 		body.add_child(c)
-	add_child(body)
+		n.add_child(body)
+
+
+## the next kitchen begins with them where they belong
+func _exit_tree() -> void:
+	BEDS = _begin
+
+
+## one of them stands there from now on
+func stands(i: int, to: Transform3D) -> void:
+	beds[i].transform = to
+	BEDS[i] = to.origin
 
 
 ## pan, lugs and feet

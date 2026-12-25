@@ -4,6 +4,10 @@ extends "res://tests/moving.gd"
 ##   godot --headless res://tests/taste.tscn -- list          prints how a few soups and grilled things come out
 
 
+func _enter_tree() -> void:
+	OnTable.before()                                         # these checks were written for the cart's table as it was
+
+
 func tests() -> Array[Callable]:
 	return [_larder, _salt, _soups, _others, _times, _in_the_pot, _crumbles, _fish, _bones, _dry_pot, _cut_in_two, _bowl, _plate, _late]
 

@@ -12,6 +12,7 @@ func _enter_tree() -> void:
 
 
 func tests() -> Array[Callable]:
+	OnTable.loose(k)
 	for spot: String in Table.SPOTS:
 		k.bring_table(spot)
 	for it: Item in k.items.duplicate():                     # the baker's things would be in the way at end_left

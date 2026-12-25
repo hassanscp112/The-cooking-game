@@ -93,12 +93,12 @@ func _on_the_kettle() -> void:
 	for i in 1200:
 		l._warm(q, brew(q), 0.05)
 	check("on the kettle it gets hot and doesn't boil", brew(q).heat > 88.0 and brew(q).heat < 97.0, brew(q).heat)
-	q.global_position = Tea.COALS + Vector3(Tea.MILD.x, Tea.HIGH, Tea.MILD.y)
+	q.global_position = Tea.TROUGH + Vector3(Tea.MILD.x, Tea.HIGH, Tea.MILD.y)
 	for i in 1200:
 		l._warm(q, brew(q), 0.05)
 	check("nor at the gentle end of the coals", brew(q).heat > 90.0 and brew(q).heat < 97.0, brew(q).heat)
 	thing("kettle").global_position = Vector3(-0.3, Kitchen.TOP, 0.1)
-	q.global_position = Tea.COALS + Vector3(Tea.HOT.x, Tea.HIGH, Tea.HOT.y)
+	q.global_position = Tea.TROUGH + Vector3(Tea.HOT.x, Tea.HIGH, Tea.HOT.y)
 	for i in 1200:
 		l._warm(q, brew(q), 0.05)
 	check("right over the coals it does", brew(q).heat > 99.0, brew(q).heat)
@@ -108,7 +108,7 @@ func _boils_over() -> void:
 	var q := thing("quri")
 	thing("kettle").global_position = Vector3(-0.95, Kitchen.TOP + 0.002, 0.35)
 	q.empty_out()
-	q.global_transform = Transform3D(Basis.IDENTITY, Tea.COALS + Vector3(Tea.HOT.x, Tea.HIGH + 0.002, Tea.HOT.y))
+	q.global_transform = Transform3D(Basis.IDENTITY, Tea.TROUGH + Vector3(Tea.HOT.x, Tea.HIGH + 0.002, Tea.HOT.y))
 	q.reset_physics_interpolation()
 	fill(q, {tea = 260.0, water = 100.0}, 98.0)
 	var wettest := 0.0
@@ -130,9 +130,9 @@ func _wet_coals() -> void:
 	await stand(-2.05, -0.25)
 	thing("quri").global_position = Vector3(-0.95, Kitchen.TOP + 0.002, 0.35)
 	await pick(v, Vector3(0, 0.05, 0))
-	t.wetted(Tea.COALS + Vector3(0.05, 0.045, 0.0), 60.0)
+	t.wetted(Tea.TROUGH + Vector3(0.05, 0.045, 0.0), 60.0)
 	check("water on the coals makes them damp", t._damp > 0.8, t._damp)
-	check("beside them it does nothing", not t.wetted(Tea.COALS + Vector3(0.0, 0.0, 0.2), 60.0))
+	check("beside them it does nothing", not t.wetted(Tea.TROUGH + Vector3(0.0, 0.0, 0.2), 60.0))
 	await wait(Tea.DRIES + 1.0)
 	check("after a while they glow again", t._damp == 0.0, t._damp)
 
@@ -259,7 +259,7 @@ func _the_kettle_takes_the_pot() -> void:
 	await look_at_spot(Vector3(-1.433, 1.068, -0.29))
 	await click()
 	await wait(1.2)
-	check("back on the coals, both of them", held() == null and absf(v.global_position.x - (Tea.COALS.x + Tea.HOT.x)) < 0.01 and t._on_kettle(q, v), [v.global_position, q.global_position])
+	check("back on the coals, both of them", held() == null and absf(v.global_position.x - (Tea.TROUGH.x + Tea.HOT.x)) < 0.01 and t._on_kettle(q, v), [v.global_position, q.global_position])
 
 
 ## a glass in the left hand counts like one on the tray: sugar, tea and what a judge reads

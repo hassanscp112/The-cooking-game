@@ -36,6 +36,12 @@ func fits_place(held: Item, hit: Dictionary) -> bool:
 	if m == null:
 		return false
 	var p: Vector3 = hit.position
+	var piece := m.cart.of(hit.collider)                     # a fire, the rest or the tray on the cart's table
+	if piece:
+		_station = ""
+		_haul = m.cart.haul(piece)
+		return _haul.holders.is_empty() and not f._friend(FlatHands.ARM)
+	_haul = null
 	_station = m.which(Vector2(p.x, p.z), Moves.NEAR if p.y > 0.06 else 0.01)      # also the ground under it
 	if _station == "" or f._friend(FlatHands.ARM):
 		return false
@@ -81,13 +87,13 @@ func begin(_on: Item, at: Vector3) -> void:
 			if _haul._mark:
 				_haul._mark.no()
 			Sfx.play("wood_knock", _haul.global_position + Vector3.UP * 0.5, 0.35, 1.3)
-	else:
+	elif _station:
 		_haul = Moves.at(f.cook.kitchen).haul(_station)
 
 
 ## you stay as you are and look where you look: one lifts with straight arms
 func work_at() -> Vector3:
-	return _see
+	return _haul.global_position if f.hand().held is Shift else _see
 
 
 func near() -> float:
@@ -120,7 +126,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 		return h.aim
 	f.done["lift"] = true
 	_haul.ready_for(c)
-	Moves.at(c.kitchen).lift(_station)
+	_haul._up()
 	for o in c.hands:
 		o.grip = _haul.grip_of(c, o.side)
 		o.aim = _haul.global_transform * o.grip

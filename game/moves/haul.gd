@@ -111,12 +111,12 @@ func settle() -> void:
 		_look = 0.0
 		fits = "wait"
 		if not mine():
-			global_transform = moves.stands(station)
+			global_transform = _is_at()
 			_goal = global_transform
-		moves.lift(station)
+		_up()
 		if mine() and is_instance_valid(cook()) and cook().local:
 			_mark = Mark.new()
-			_mark.hull = moves.up[station].hull
+			_mark.hull = _hull()
 			kitchen.add_child(_mark)
 		Sfx.play("wood_knock", global_position + Vector3.UP * 0.4, 0.6, 0.6)
 	elif not led and _carried:
@@ -124,9 +124,40 @@ func settle() -> void:
 		if _mark:
 			_mark.queue_free()
 			_mark = null
-		moves.put(station, _down if _said else moves.up[station].base, _stood)      # let go without a word, its cook has left the game: back it goes
+		_down_now(_down if _said else _was())                # let go without a word, its cook has left the game: back it goes
 		_lands()
 	super()
+
+
+# what a piece on the cart's table does otherwise, see shift.gd
+
+func _up() -> void:
+	moves.lift(station)
+
+
+func _down_now(to: Transform3D) -> void:
+	moves.put(station, to, _stood)
+
+
+## where it stood before
+func _was() -> Transform3D:
+	return moves.up[station].base
+
+
+func _is_at() -> Transform3D:
+	return moves.stands(station)
+
+
+func _hull() -> PackedVector2Array:
+	return moves.up[station].hull
+
+
+func _has_room(on: Transform3D) -> String:
+	return moves.has_room(station, on)
+
+
+func _set_now(to: Transform3D) -> void:
+	moves.pose(station, to)
 
 
 ## Let go: what stood on it stands on it, wherever the station goes now
@@ -216,6 +247,7 @@ func follow(dt: float) -> void:
 	moves.pose(station, to)
 	for o in cargo:
 		o.global_transform = (to * o.seat).orthonormalized()
+		_carried_too(o)
 	for h in c.hands:
 		if h.held == self:
 			h.aim = to * h.grip
@@ -247,6 +279,12 @@ func _pushed(to: Transform3D) -> Vector2:
 	return shift
 
 
+## what lies in a pan on it doesn't slide
+func _carried_too(o: Item) -> void:
+	for p in kitchen.who("carried"):
+		p.carried(o)
+
+
 ## something is in its way: it slides along, and its cook with it
 func _give_way(c: Cook, to: Transform3D, dt: float) -> void:
 	var shift := _pushed(to)
@@ -265,7 +303,7 @@ func _looks(to: Transform3D, dt: float) -> void:
 		if on.origin.distance_to(_seen.origin) > 0.004 or on.basis.x.distance_to(_seen.basis.x) > 0.004:
 			_seen = on
 			_whole = false
-			fits = moves.has_room(station, on)
+			fits = _has_room(on)
 		elif not _whole and fits in ["", "wait"]:            # it holds still: now the long look, whether it shuts anybody off
 			look_now()
 	if _mark:
@@ -292,7 +330,7 @@ func _physics_process(dt: float) -> void:
 		return
 	super(dt)
 	if not mine():
-		moves.pose(station, _down if _said else global_transform)
+		_set_now(_down if _said else global_transform)
 
 
 func hear(at: Transform3D, v: Vector3) -> void:

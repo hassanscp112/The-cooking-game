@@ -198,7 +198,7 @@ func _lay_table() -> void:
 		plan += [
 			["carrot", t.call(-0.42, -0.46, 82, 0.034)], ["carrot", t.call(-0.86, 0.24, -84)], ["carrot", t.call(-0.84, 0.32, -90)],
 			["onion", t.call(-0.64, 0.24, 40)], ["onion", t.call(-0.60, 0.34, 160)],
-			["mushroom", t.call(-0.40, -0.18, 0)], ["mushroom", t.call(-0.32, -0.13, 130)], ["mushroom", t.call(-0.43, -0.09, 230)],
+			["mushroom", t.call(-0.225, 0.05, 0)], ["mushroom", t.call(-0.13, 0.065, 130)], ["mushroom", t.call(-0.185, -0.035, 230)],      # the kitten sits between the pot and the boards
 			["meat", t.call(-0.10, 0.22, 70)],
 		]
 	for p in plan + bowls:

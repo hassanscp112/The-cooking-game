@@ -28,6 +28,8 @@ const BIG := 450.0e-6                        # cubic metres: a part with a bone 
 const HALF := 330.0e-6                       # and it splits everything down to here, a pumpkin too
 const COME := 0.10                           # let go this close to its place, a tool finds the last bit by itself
 
+static var stand := Transform3D(Basis(), AT + Vector3.UP * Kitchen.TOP)      # where it stands now: players may move it, see moves/on_cart.gd
+
 var kitchen: Kitchen
 var body: StaticBody3D
 var _next := -1                              # the tool the hand takes as soon as the other one lies here
@@ -36,7 +38,7 @@ var _asked := {}                             # number of a tool -> the last pict
 
 ## where the tool of this notch lies, in the world
 static func _in_notch(p: Dictionary) -> Transform3D:
-	var plank := Transform3D(Basis(Vector3.RIGHT, -SLOPE), Vector3(AT.x, Kitchen.TOP + FRONT.x, AT.z + FRONT.y))
+	var plank := stand * Transform3D(Basis(Vector3.RIGHT, -SLOPE), Vector3(0, FRONT.x, FRONT.y))
 	var back := Vector3(-cos(LEAN), sin(LEAN), 0.0)                                      # from its edge to its back
 	var face := Vector3(sin(LEAN), cos(LEAN), 0.0)                                       # the side one sees, turned to the board
 	return plank * Transform3D(Basis(-face, back, Vector3.FORWARD), Vector3(p.x, 0.0, BUTT + p.butt) + face * p.thick + back * p.edge)
@@ -94,7 +96,8 @@ func _ready() -> void:
 	c.transform = Transform3D(Basis(Vector3.RIGHT, -SLOPE), Vector3(0, FRONT.x, FRONT.y)) * Transform3D(Basis(), Vector3(0, -0.010, 0.220))
 	body.add_child(c)
 	add_child(body)
-	position = AT + Vector3.UP * Kitchen.TOP
+	stand = Transform3D(Basis(), AT + Vector3.UP * Kitchen.TOP)
+	global_transform = stand
 	for p: Dictionary in PLACES:
 		if p.number > 0 and Cards.all.has(p.kind) and kitchen.thing(p.number) == null:
 			kitchen._laid.append([p.kind, p.number, _in_notch(p)])
@@ -103,6 +106,25 @@ func _ready() -> void:
 		if belongs(it):
 			it.home = home_of(it)
 			it.shelve(it.global_position.distance_to(it.home.origin) < 0.005)
+
+
+func _exit_tree() -> void:
+	stand = Transform3D(Basis(), AT + Vector3.UP * Kitchen.TOP)
+
+
+## its two sides and its front lip are for lifting the whole of it; anywhere else on it a click takes the nearest tool
+func edge(p: Vector3) -> bool:
+	var q := to_local(p)
+	return absf(q.x) > WIDE * 0.5 - 0.012 or q.z < FRONT.y + 0.020
+
+
+func counter_pieces() -> Dictionary:
+	return {rest = {at = global_transform, half = Vector2(WIDE * 0.5, 0.222), high = 0.030, body = body}}
+
+
+func counter_piece_at(_piece: String, to: Transform3D) -> void:
+	stand = to
+	global_transform = to
 
 
 ## the tool of this kind, wherever it is. Of several the one that nobody has, and that lies nearest to here
@@ -123,7 +145,7 @@ func tool_of(kind: String, here := Vector3.INF) -> Item:
 
 ## is this place on the rest, or right beside it?
 func over(p: Vector3) -> bool:
-	var q := p - global_position
+	var q := to_local(p)
 	return absf(q.x) < WIDE * 0.5 + 0.015 and absf(q.z) < 0.24 and q.y > -0.01 and q.y < 0.16
 
 
@@ -162,6 +184,8 @@ func _process(dt: float) -> void:
 		if f and f.state == FlatHands.FREE and it and it.holders.is_empty():
 			f._spot = it.global_position
 			f._start_take(it)
+	if Moves.at(kitchen) and Moves.at(kitchen).cart.up.has("rest"):      # somebody carries it, with all that lies in it
+		return
 	for it in kitchen.items:
 		if not belongs(it) or it.holders or it.inside or it.carrier:
 			continue

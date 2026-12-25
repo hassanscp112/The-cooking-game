@@ -43,6 +43,7 @@ const WIDE := Vector2i(86, 76)
 const CORNER := Vector2(-9.0, -4.2)
 
 var kitchen: Kitchen
+var cart: OnCart                             # the pieces on the cart's own table, see on_cart.gd
 var up := {}                                 # name -> Lifted: what is being carried right now
 var _all_free: Array[Vector3] = []
 var _land := PackedByteArray()               # 1: nobody stands there, because of the land itself
@@ -56,6 +57,7 @@ class Lifted:
 	var tables := []                         # [Table, middle, turn]
 	var shelved := {}                        # Item -> Transform3D: what lies in its crates, hangs on its pegs
 	var homes := {}                          # Item -> Transform3D: whatever belongs there, wherever it is
+	var laid := {}                           # number -> Transform3D: the same in Kitchen._laid, also of what has been eaten
 	var blocks: Array[Vector3] = []          # as they stood
 	var edge := PackedVector2Array()         # points all round it and in it, seen from above
 	var hull := PackedVector2Array()         # its outline
@@ -74,6 +76,11 @@ func _ready() -> void:
 		h.station = ALL.keys()[i]
 		h.moves = self
 		h.shelve(true)
+	cart = OnCart.new()
+	cart.name = "OnCart"
+	cart.moves = self
+	cart.kitchen = kitchen
+	add_child(cart)
 
 
 func _exit_tree() -> void:
@@ -193,6 +200,9 @@ func lift(station: String) -> Lifted:
 			u.homes[it] = inv * it.home
 		if it.shelved and _on_it(station, it.global_position):
 			u.shelved[it] = inv * it.global_transform
+	for p: Array in kitchen._laid:
+		if _on_it(station, p[2].origin):
+			u.laid[p[1]] = inv * p[2]
 	u.edge = _edge(station, inv)
 	u.hull = Geometry2D.convex_hull(u.edge)
 	if u.hull.size() > 1 and u.hull[0].is_equal_approx(u.hull[-1]):
@@ -274,6 +284,9 @@ func put(station: String, to: Transform3D, stood := {}) -> void:
 	for it: Item in u.shelved:
 		if is_instance_valid(it) and it.shelved:
 			it._goal = it.global_transform
+	for p: Array in kitchen._laid:
+		if u.laid.has(p[1]):
+			p[2] = to * u.laid[p[1]]
 	var turned := by.basis.get_euler().y
 	for place: String in _places(station):
 		var w := by * _where(place)
@@ -292,6 +305,9 @@ func put(station: String, to: Transform3D, stood := {}) -> void:
 
 ## Its cook sets it down here. Everybody hears the exact place, before they see it let go
 func set_down(h: Haul) -> void:
+	if h is Shift:
+		cart.set_down(h)
+		return
 	var to := h.on_ground(h.global_transform)
 	h.lands(to)
 	if kitchen.linked() and multiplayer.get_peers():
@@ -395,10 +411,12 @@ func pack() -> Dictionary:
 		var f := first(s)
 		if t.origin.distance_to(f.origin) > 0.0005 or absf(wrapf(t.basis.get_euler().y - f.basis.get_euler().y, -PI, PI)) > 0.0005:
 			out[s] = [snappedf(t.origin.x, 0.0001), snappedf(t.origin.z, 0.0001), snappedf(rad_to_deg(t.basis.get_euler().y), 0.001)]
+	out.cart = cart.pack()
 	return out
 
 
 func unpack(w: Dictionary) -> void:
+	cart.unpack(w.get("cart", {}))
 	for s: String in ALL:
 		var l: Variant = w.get(s)
 		goes(s, flat(Vector2(l[0], l[1]), deg_to_rad(l[2])) if l is Array and l.size() == 3 and LAND.grow(0.5).has_point(Vector2(l[0], l[1])) else first(s))

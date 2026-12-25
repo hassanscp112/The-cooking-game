@@ -502,7 +502,7 @@ func _see() -> void:
 	_hit = _find()
 	var it: Item = _hit.collider if _hit and _hit.collider is Item else null
 	var held := hand().held
-	_touch(_hit.collider if _hit and _hit.collider.has_method("pressed") and _near(_hit.position) else null)
+	_touch(_hit.collider if _hit and not held is Haul and _hit.collider.has_method("pressed") and _near(_hit.position) else null)      # with a station in both hands a press sets it down
 	if _touched:
 		job = _touched.word
 		_spot = _hit.position

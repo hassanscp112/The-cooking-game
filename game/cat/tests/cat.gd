@@ -72,7 +72,7 @@ func _comes_along() -> void:
 		await stand(x, -1.10, Vector3(x, 1, -0.3))
 		await wait(7.5)
 		check("comes along to %.1f" % x, on_counter() and beside(x) < 0.95 and not cat.kit.walking(), [cat.kit.position, cat.kit.pose])
-		if x > -1.0:                                        # at the tea there is only one free place, half before the knife
+		if absf(x) < 1.0:                                   # at the tea and at the burgers there is only one free place, half before something
 			check("  and hides nothing you could take", not cat._covers(c))
 		check("  and you see it there", not cat._hidden(c, cat.kit.at()), cat.kit.position)
 		check("  not through anything", _deep < 0.15, "%.2f s" % _deep)
@@ -97,7 +97,7 @@ func _out_of_the_way() -> void:
 	await click()
 	await wait(1.6)
 	check("what you put down lies where you wanted it", Vector2(bowl.global_position.x - here.x, bowl.global_position.z - here.z).length() < 0.12 and bowl.holders.is_empty(), bowl.global_position - here)
-	await wait(1.4)
+	await wait(3.0)                                         # the next free place is at the end of the table
 	check("and the kitten has made room", cat.kit.position.distance_to(bowl.global_position) > bowl.wide() and cat.ways.roomy(cat.kit.at(), 0.03), cat.kit.position - bowl.global_position)
 	check("without pushing anything", moved(was) < 0.004, moved(was))
 
@@ -230,7 +230,7 @@ func _shut_in() -> void:
 func _hops_out() -> void:
 	var ring: Array[Item] = []
 	for it in k.items.duplicate():
-		if it.kind in ["bowl", "jug", "lid"]:
+		if it.kind in ["bowl", "jug", "lid"] or it.global_position.distance_to(Vector3(0.30, 1.0, 0.45)) < 0.42 and it != cat:
 			it.global_position = Vector3(3.0 + 0.4 * ring.size(), 0.5, -3.0)
 	await stand(1.1, -1.10, Vector3(1.1, 1, -0.3))
 	cat.kit.put(Vector2(0.30, 0.45), 0.0, "sit")
@@ -238,7 +238,7 @@ func _hops_out() -> void:
 		var a := TAU * i / 8.0
 		var it := k.make("bowl", k.new_id(), Transform3D(Basis.IDENTITY, Vector3(0.30 + cos(a) * 0.20, 1.01, 0.45 + sin(a) * 0.20)))
 		ring.append(it)
-	await wait(0.6)
+	await wait(1.2)
 	cat.ways.look_at_all()
 	var was := {}
 	for it in ring:

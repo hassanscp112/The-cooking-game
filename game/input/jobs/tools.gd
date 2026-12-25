@@ -26,7 +26,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var it := hit.collider as Item
 	_far = false
 	if held == null:
-		if hit.collider != rest.body:
+		if hit.collider != rest.body or rest.edge(hit.position):
 			return null
 		var near: Item = null
 		for o in f.cook.kitchen.items:
@@ -71,7 +71,7 @@ func _swap() -> void:
 
 
 func work_at() -> Vector3:
-	return ToolRest.AT + Vector3.UP * (Kitchen.TOP + 0.05)
+	return ToolRest.stand.origin + Vector3.UP * 0.05
 
 
 func near() -> float:

@@ -167,6 +167,37 @@ func seat(v: Item, at: Vector3) -> Vector3:
 	return mid if v.kind == PAN and Vector2(at.x - mid.x, at.z - mid.z).length() < PanCoals.WIDE + 0.12 else at
 
 
+## its fire can be moved, see moves/on_cart.gd
+func counter_pieces() -> Dictionary:
+	var out := {pan = {at = coals.global_transform, round = PanCoals.WIDE, high = PanCoals.TALL, body = coals.body}}
+	for s in stores:
+		if s.kind == "egg":
+			out.eggs = {at = s.crate.global_transform, round = s.crate.half.x, high = s.crate.half.y * 2.0, body = s.crate}
+	return out
+
+
+func counter_piece_at(piece: String, to: Transform3D) -> void:
+	if piece == "pan":
+		coals.global_transform = to
+	else:
+		_nest().crate.global_transform = to
+
+
+func _nest() -> PanStore:
+	return stores.filter(func(s: PanStore) -> bool: return s.kind == "egg")[0]
+
+
+## the butter goes along with the tray
+func counter_takes() -> Array:
+	return stores.filter(func(s: PanStore) -> bool: return s.kind != "egg").map(func(s: PanStore) -> Node3D: return s.crate)
+
+
+## where the next egg, the next butter comes up
+func counter_moved(_piece: String, _by: Transform3D) -> void:
+	for s in stores:
+		s.moved()
+
+
 ## a station was moved with this pan on it, see Burgers.stand_at(): what lies in it comes along and doesn't slide
 func carried(pan: Item) -> void:
 	if pans.has(pan.id):
