@@ -63,13 +63,16 @@ func paper(n: int) -> MeshInstance3D:
 	return front
 
 
-func lay(n: int, at: Transform3D) -> void:
+func lay(n: int, at_: Transform3D) -> void:
 	var p := paper(n)
+	for m: int in _slips.keys():                             # somebody's who is on the way home
+		if m != n and has(m) and _slips[m].node.get_parent() == self and at(m).distance_to(at_.origin) < 0.06:
+			take_away(m)
 	if p.get_parent() != self:
 		p.reparent(self)
-	p.global_transform = at
+	p.global_transform = at_
 	p.visible = true
-	Sfx.play("page", at.origin, 0.6)
+	Sfx.play("page", at_.origin, 0.6)
 
 
 func has(n: int) -> bool:

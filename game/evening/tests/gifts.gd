@@ -328,8 +328,7 @@ func _cozy() -> void:
 	var n := g.call_one()
 	var t: Traveler = g.who[n]
 	await until(func() -> bool: return t.state == "waiting", 60.0)
-	await wait(1.2)
-	check("a cushion is flat under whoever sits on it", e.cozy._soft[t.seat_no] > 0.9 and e.cozy._soft[(t.seat_no + 1) % 5] < 0.1, e.cozy._soft)
+	check("a cushion is flat under whoever sits on it", await until(func() -> bool: return e.cozy._soft[t.seat_no] > 0.9, 20.0) and e.cozy._soft[(t.seat_no + 1) % 5] < 0.1, [e.cozy._soft, t.state, t.sitting])      # it may get up once for the fire
 	var w := k.whole()
 	y.clear()
 	check("gone with the cart", e.cozy._there.is_empty() and e.cozy._lamps.is_empty() and c.sleeve.get_shader_parameter("tint") == Color.WHITE)

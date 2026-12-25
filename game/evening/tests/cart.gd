@@ -17,7 +17,7 @@ func tests() -> Array[Callable]:
 	e.on = true
 	g.crowd.on = false
 	Saved.dir = "user://test_%d/" % OS.get_process_id()      # nobody's own cart
-	return [_hours, _a_visit, _stays_for_tea, _two_slips, _ten, _into_the_rail, _a_child, _a_family, _the_side_pot, _side_is_bad, _side_comes_between, _side_for_a_family, _pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _comes_back, _a_day, _the_lantern, _clean_up]
+	return [_hours, _a_visit, _stays_for_tea, _two_slips, _ten, _makes_room, _into_the_rail, _a_child, _a_family, _the_side_pot, _side_is_bad, _side_comes_between, _side_for_a_family, _pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _comes_back, _a_day, _the_lantern, _clean_up]
 
 
 func fresh() -> void:
@@ -60,6 +60,8 @@ func bowl_at(i: int, x: float, z: float) -> Item:
 	var b := thing("bowl", i)
 	b.global_transform = Transform3D(Basis(), Vector3(x, Kitchen.TOP + 0.002, z))
 	b.linear_velocity = Vector3.ZERO
+	b.set_boss(k.me())                                       # somebody may have had it who was cleared away by fresh(),
+	g._left.erase(b.id)                                      # or brought it back half full
 	return b
 
 
@@ -177,6 +179,33 @@ func _ten() -> void:
 	for i in Evening.SPOTS.size():
 		e.slips.erase(700 + i)
 		e._seen.erase(700 + i)
+
+
+## all ten places are taken: whoever has paid and goes home leaves its place to the next one, but its answer stays until that one is there
+func _makes_room() -> void:
+	fresh()
+	var a := await come("lantern")
+	var t: Traveler = g.who[a]
+	await until(sits.bind(a), 70.0)
+	var spot: int = e.slips[a].spot
+	soup(bowl_at(2, Evening.SPOTS[spot], 0.42))
+	var eats := await until(func() -> bool: return e.slips[a].has("eats"), 30.0)
+	_nine()
+	check("no place is left while it eats", eats and e._free_spot() == -1, e._free_spot())
+	check("it has eaten and paid and goes", await until(func() -> bool: return t.state == "leaving", 60.0) and e._seen[a].coins, t.state)
+	_nine()
+	check("its place is free now, its slip still there", e._free_spot() == spot and e.papers.has(a), [e._free_spot(), spot])
+	var b := await come("wanderer")
+	check("the next one gets it", e.slips[b].spot == spot, e.slips[b])
+	check("until that one is there one can still read the answer", e.papers.has(a) or not g.who.has(a), e.papers.has(a))
+	check("and the old slip goes when the new one is laid", await until(func() -> bool: return e._seen.has(b) and e._seen[b].slip, 40.0) and not e.papers.has(a) and e.papers.has(b), [e.papers.has(a), e.papers.has(b)])
+
+
+## nobody has written them, so they are gone again with the next picture
+func _nine() -> void:
+	for i in 9:
+		e.slips[700 + i] = {spot = e._free_spot(), say = "", by = "wanderer", line = "", pays = 0}
+		e._seen[700 + i] = {slip = true, coins = true}
 
 
 ## with a bowl of soup in the hand the slip it would go to comes up, and no bowl is ever put down on the rail
@@ -337,7 +366,7 @@ func _side_is_bad() -> void:
 	side_soup({}, 0.0001)
 	var b := bowl_at(2, Evening.SPOTS[e.slips[a].spot], 0.42)
 	soup(b)
-	check("its own order is paid as always, and the cup on top of it", await until(func() -> bool: return e.slips[a].has("pays"), 30.0) and e.coins_in(a) == e.slips[a].verdict.coins + Worth.SIDE and e.slips[a].verdict.coins >= Worth.price("soup"), e.slips[a])
+	check("its own order is paid as always, and the cup on top of it", await until(func() -> bool: return e.slips[a].has("pays"), 30.0) and e.coins_in(a) == e.slips[a].verdict.coins + Worth.SIDE and e.slips[a].verdict.coins >= Worth.price("soup"), [e.slips[a], t.state, b.quiet, b.boss])
 	await until(func() -> bool: return e.purse.heaps.has(a * 10), 60.0)
 	check("in one heap", e.purse.heaps[a * 10][1] == e.coins_in(a), e.purse.heaps)
 

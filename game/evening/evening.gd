@@ -239,14 +239,16 @@ func remembers(n: int) -> Dictionary:
 	return page_of(slips.get(n, {}).get("page_asked", "")).get("dish", {})
 
 
-## in the middle first, but not where a bowl or a jug is in the way
+## In the middle first, but not where a bowl or a jug is in the way. Who has paid and is on the way home needs its place no more: when no other
+## is left it is the next one's, and its slip goes when the new one is laid (papers.gd). Until then one can read its answer
 func _free_spot() -> int:
 	var best := -1
 	var least := INF
 	for i in SPOTS.size():
-		if slips.values().any(func(s: Dictionary) -> bool: return s.spot == i):
+		var here := slips.keys().filter(func(n: int) -> bool: return slips[n].spot == i)
+		if not here.all(_goes_home):
 			continue
-		var cost := i * 0.5
+		var cost := i * 0.5 + 1000.0 * here.size()
 		for it in kitchen.items:
 			var p := it.global_position
 			if p.y > 0.9 and absf(p.x - SPOTS[i]) < 0.10 + it.wide() and absf(p.z - SLIP_Z) < 0.07 + it.wide():
@@ -255,6 +257,11 @@ func _free_spot() -> int:
 			least = cost
 			best = i
 	return best
+
+
+func _goes_home(n: int) -> bool:
+	var t := traveler(n)
+	return t != null and t.state == "leaving" and _seen.get(n, {}).get("coins", false)
 
 
 @rpc("authority", "reliable")
