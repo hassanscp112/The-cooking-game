@@ -4,7 +4,7 @@ extends Node3D
 ## A piece of the kitchen that brings itself, see core/plugs.gd. Everything about kebab that travels between friends goes through here.
 ##
 ## For others: heat_at() and heat_under() (pots and bread over it), add_coal(), drip() (fat from a roast), lay() and the skewers in `slots`.
-## arrive() puts it into a running game, `here` says whether it stands there. Zero is on the counter under its middle, -Z is the cook's side.
+## It can come and go in a running game (Kitchen.bring_part, drop_part). Zero is on the counter under its middle, -Z is the cook's side.
 
 const FIRST := 36000             # numbers nobody else gives away: under those of the crates, over those of the four seats
 const HANDFUL := 185.0           # grams
@@ -20,7 +20,6 @@ const TELL := 0.7
 enum { BASIN, SKEWER = 1, FAN = 9, CHARCOAL = 10, BRAND = 11, WATER = 12, KNIFE = 13, SUMAC = 14 }
 
 var kitchen: Kitchen
-var here := true
 var coals := Coals.new()
 var slots := []                  # eight of {id, roll, goal, wait, again}: who lies there and how far it is turned round
 var covered := 0                 # a bit for every place that something lies over, a plate for burgers: no skewer with meat goes there
@@ -94,7 +93,7 @@ func _bring() -> void:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(x, Kitchen.TOP + 0.002 + y, z))
 	kitchen.make("basin", FIRST + BASIN, butcher.place(Butcher.BASIN))
 	kitchen.make("water_bowl", FIRST + WATER, butcher.place(Vector2(-0.215, -0.225), 40.0))
-	kitchen.make("sumac_bowl", FIRST + SUMAC, t.call(1.55, -0.58, 25))
+	kitchen.make("sumac_bowl", FIRST + SUMAC, t.call(0.178, -0.655, 25))
 	kitchen.make("knife", FIRST + KNIFE, butcher.place(Vector2(0.09, -0.235), 0.0, 0.014) * Transform3D(Basis(Vector3.UP, 1.42) * Basis(Vector3.BACK, PI / 2), Vector3.ZERO)).set_meta("elsewhere", true)      # not on the rest beside the board
 	for i in PLACES:
 		kitchen.make("skewer", FIRST + SKEWER + i, place_of(i))
@@ -131,8 +130,6 @@ func _friends() -> bool:
 # ------------------------------------------------------------ what others may ask
 
 func heat_at(place: Vector3, facing := Vector3.ZERO) -> float:
-	if not here:
-		return 0.0
 	var p := to_local(place)
 	if p.y < 0.03 or p.y > 0.62 or absf(p.x) > HALF.x + 0.10 or absf(p.z) > HALF.z + 0.10:
 		return 0.0
@@ -182,7 +179,7 @@ func handful(plate: Item) -> Node3D:
 
 ## is this point of the world over the trough or at the grips? Gives its place in here, or INF
 func spot(hit: Dictionary) -> Vector3:
-	if not here or hit.is_empty():
+	if hit.is_empty():
 		return Vector3.INF
 	var p := to_local(hit.position)
 	var on: bool = hit.collider == _body or hit.collider is Skewer and slot_of(hit.collider.id) >= 0
@@ -318,8 +315,6 @@ func _hold_skewers(dt: float) -> void:
 # ------------------------------------------------------------ every frame
 
 func _process(dt: float) -> void:
-	if not here:
-		return
 	coals.frame(dt)
 	_hold_skewers(dt)
 	_t = minf(_t + dt, COOK_STEP)
@@ -594,19 +589,18 @@ func pack() -> Array:
 	var who := []
 	for s: Dictionary in slots:
 		who.append([s.id, s.goal])
-	return [here, coals.pack(), who, irons.pack(), wraps.pack(), dusting.pack()]
+	return [coals.pack(), who, irons.pack(), wraps.pack(), dusting.pack()]
 
 
 func unpack(w: Array) -> void:
-	if w.size() != 6:                                      # a cart that was saved by an older version of the game
+	if w.size() != 5:                                      # a cart that was saved by an older version of the game
 		return
-	here = w[0]
-	coals.unpack(w[1])
+	coals.unpack(w[0])
 	for i in PLACES:
-		slots[i] = {id = w[2][i][0], roll = w[2][i][1], goal = w[2][i][1], wait = true, again = 0.0, out = 0.0}
-	irons.unpack(w[3])
-	wraps.unpack(w[4])
-	dusting.unpack(w[5])
+		slots[i] = {id = w[1][i][0], roll = w[1][i][1], goal = w[1][i][1], wait = true, again = 0.0, out = 0.0}
+	irons.unpack(w[2])
+	wraps.unpack(w[3])
+	dusting.unpack(w[4])
 
 
 ## everything as at the start; only the host is asked
