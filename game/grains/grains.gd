@@ -222,6 +222,10 @@ func _arrive(id: int, h: Dictionary, where: Vector2, wide: float) -> void:
 	var it := kitchen.thing(id)
 	if it == null:
 		return
+	for p in kitchen.parts:                                  # a trough that makes dough of it: its part has takes() and pour_in(), as for liquids
+		if p != self and p.has_method("pour_in") and p.takes(it):
+			p.pour_in(it, h.parts, h.get("heat", 20.0), it.global_transform * Vector3(where.x, float(inside(it)[0][1]), where.y))
+			return
 	_lot_of(it).put(h, where, wide)
 	_fresh[id] = 0.0
 	_dirty[id] = true
@@ -382,7 +386,7 @@ func drop(from: int, h: Dictionary, p: Vector3, v: Vector3, a := Vector2.ZERO, w
 	var c := colours(h)
 	var to: Item = u.get("item")
 	var t := sqrt(maxf(fall, 0.0) / 4.9)
-	rain.pour(h.ml, p, v, Vector3(wide * 0.5, 0.004, wide * 0.5), fall, c, 0.0 if to else LIES)
+	rain.pour(h.ml, p, v, Vector3(wide * 0.5, 0.004, wide * 0.5), fall, c, 0.0 if to else LIES, powder(h))
 	_hear_fall(h.ml, u, t)
 	if to:
 		var q := to.global_transform.affine_inverse() * Vector3(p.x + v.x * t, to.global_position.y, p.z + v.z * t)
@@ -425,6 +429,14 @@ func below(p: Vector3, v: Vector3, but: Item) -> Dictionary:
 				if high > best.y - 0.002:
 					best = {y = high, item = o, x = q.x, z = q.z}
 	return best
+
+
+## flour falls as a veil, not as grains
+static func powder(h: Dictionary) -> bool:
+	var fine := 0.0
+	for k: String in h.parts:
+		fine += h.parts[k] * (1.0 if Grain.line(k).look == 2 and not Grain.line(k).has("dye") else -1.0)
+	return fine > 0.0
 
 
 ## a few colours as they are in this handful, for what flies
@@ -493,7 +505,7 @@ func _hear_move(from: int, to: int, h: Dictionary, a: Vector2, wide: float, b: V
 			var out := it.global_basis * Vector3(a.x, 0, a.y).normalized()
 			var v := Vector3(out.x, 0, out.z) * 0.24 + Vector3.DOWN * 0.12
 			var u := below(lip, v, it)
-			rain.pour(h.ml, lip, v, Vector3(0.012, 0.004, 0.012), lip.y - u.y, colours(h), 0.0 if to >= 0 else LIES)
+			rain.pour(h.ml, lip, v, Vector3(0.012, 0.004, 0.012), lip.y - u.y, colours(h), 0.0 if to >= 0 else LIES, powder(h))
 			_hear_fall(h.ml, u, falls)
 	if to >= 0:
 		if falls > 0.0:
