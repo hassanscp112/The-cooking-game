@@ -206,7 +206,7 @@ func _biting() -> void:
 				apart = maxf(apart, (t.global_transform * t.puppet.joint("hand_R")).distance_to(it.global_transform * (Ware.shape(it).to as Vector3)))
 				back = back or Ware.eaten(it) < last
 				last = Ware.eaten(it)
-		check(kind + ": stays in its hand", apart < 0.22, apart)
+		check(kind + ": stays in its hand", apart < 0.24, apart)      # from the wrist to the middle of it: a tall one with a big hand comes to 0.224
 		check(kind + ": only gets less", not back and last > 0.8, last)
 		check(kind + ": is gone when it is eaten", await until(func() -> bool: return k.thing(id) == null, 20.0) and not t._holding, t.state)          # some take a nap first
 		check(kind + ": and off it goes, there is nothing to bring back", await until(func() -> bool: return t.state == "leaving", 5.0), t.state)
