@@ -30,6 +30,8 @@ uniform float blow = 0.0;                            // steam has blown it up li
 uniform vec2 half_ = vec2(0.133, 0.171);
 uniform vec4 turn = vec4(1.0, 0.0, 0.0, 0.0);        // it is being turned over: which way, where it folds, how round. No roundness: it isn't
 uniform vec2 ends = vec2(0.13, 0.13);                // how far it reaches against that way and along it
+uniform vec2 bent = vec2(0.0);                       // it lies on the baker's cushion, or sticks to the wall of the tannour: how much of each
+uniform vec4 wall = vec4(4.2, 0.14, 1.0, 0.0);       // how round that wall is (1 / metres), how much wider it gets upwards, and how the bread is turned on it (cos, sin)
 uniform vec4 speck_0 = vec4(0.0);                    // herbs and other things that were kneaded in, as in dough.gdshader
 uniform vec4 speck_1 = vec4(0.0);
 uniform float coarse_0 = 46.0;
@@ -108,6 +110,24 @@ vec3 turning(vec2 q) {
 	return vec3(p.x, r * (1.0 - cos(a)) - thick * smoothstep(0.6, 1.0, u), p.y);
 }
 
+vec3 bend(vec3 p) {
+	if (bent.x > 0.001) {
+		float s = length(p.xz);                               // half an egg, 13.6 cm wide and 5.2 deep, and up its side
+		float u = min(s / 0.153, 1.0);
+		float t = 1.5708 * u * (0.728 + 0.272 * pow(u, 3.2));
+		p = mix(p, vec3(p.x / max(s, 1e-4) * 0.136 * sin(t), 0.052 * (1.0 - cos(t)) + max(s - 0.153, 0.0) + p.y, p.z / max(s, 1e-4) * 0.136 * sin(t)), bent.x);
+	}
+	if (bent.y > 0.001) {
+		float x = p.x * wall.z + p.z * wall.w;            // along the wall, and down it
+		float z = p.z * wall.z - p.x * wall.w;
+		float r = 1.0 / wall.x - wall.y * z;
+		float a = x / r;
+		float to = r * sin(a) - p.y * sin(a);
+		p = mix(p, vec3(to * wall.z - z * wall.w, r * (1.0 - cos(a)) + p.y * cos(a), to * wall.w + z * wall.z), bent.y);
+	}
+	return p;
+}
+
 vec3 lying(vec2 q, float m, float up) {
 	vec3 p = turn.w > 0.0 ? turning(q) : vec3(q.x, 0.0, q.y);
 	p.y += bubbles * (0.0016 + 0.0016 * sin(q.x * 43.0 + 1.3) * sin(q.y * 37.0) + 0.004 * m * m * m * (0.5 + 0.5 * sin(atan(q.y, q.x) * 4.0 + 0.8)));
@@ -115,7 +135,7 @@ vec3 lying(vec2 q, float m, float up) {
 		vec2 o = q / half_;
 		p.y += up * blow * 0.52 * min(half_.x, half_.y) * pow(max(1.0 - dot(o, o), 0.0), 0.85);
 	}
-	return p;
+	return bent == vec2(0.0) ? p : bend(p);
 }
 
 vec3 goes(vec2 q, float m, vec4 w, float shut, float up) {

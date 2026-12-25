@@ -12,6 +12,7 @@ extends Item
 ##   over_it(place)                         where a place on the flat bread has moved to
 ##   eaten_to(share)                        bitten off from its -Z end. edge() says where that end is now
 ## One's own is baked: laid on hot iron as a flat dough it becomes one of these with the dough's outline, see breads.gd and baking.gd.
+##   cling(cushion, wall)                   it lies on the round cushion of the baker, or sticks to the wall of the tannour: 0 to 1 of each. See tannour/
 ##   turn_by(way, how_far)                  its edge comes up and goes over, 0 to 1. turn_over(way): it goes on by itself and lies on its other side
 ## The shape itself is worked out in flatbread.gdshader; path(), _goes() here are the same sums.
 
@@ -44,6 +45,10 @@ var blow := 0.0                  # it is blown up like a cushion, and should be
 var blows := 0.0
 var turning := 0.0               # 0 to 1: so far over it is
 var way := Vector2.RIGHT         # and which way it goes, in its own space
+var baked_in := "iron"           # and what baked it last: iron, tannour, oven. For whoever judges it
+var bent := Vector2.ZERO         # how much of the cushion's shape it has, and of a wall's
+var bends := Vector2.ZERO        # and should have
+var wall := Vector4(4.2, 0.14, 1.0, 0.0)         # see its shader
 
 static var _net: ArrayMesh
 static var _maps := {}           # where the blisters are, a few to choose from
@@ -121,6 +126,15 @@ func flat() -> void:
 		roll.w = 0.0
 		_awake = 1.0
 		_fit()
+
+
+## `round_`: that wall's radius, `opens`: metres it gets wider in a metre upwards, `turn`: how the bread is turned on it
+func cling(cushion: float, to_wall: float, round_ := 0.0, opens := 0.0, turn := 0.0) -> void:
+	bends = Vector2(cushion, to_wall)
+	if to_wall > 0.0:
+		wall = Vector4(1.0 / round_, opens, cos(turn), sin(turn))
+		_mat.set_shader_parameter("wall", wall)
+	_awake = maxf(_awake, 0.6)
 
 
 func shut() -> bool:
@@ -281,9 +295,26 @@ func _fold() -> Vector2:
 	return Vector2(lerpf(-_ends.x, _ends.y, turning), 0.0006 + 0.034 * pow(sin(PI * clampf(turning * 0.94 + 0.06, 0.0, 1.0)), 0.8))
 
 
+func _bend(p: Vector3) -> Vector3:
+	if bent.x > 0.001:
+		var s := maxf(Vector2(p.x, p.z).length(), 1e-4)
+		var u := minf(s / 0.153, 1.0)
+		var t := PI * 0.5 * u * (0.728 + 0.272 * pow(u, 3.2))
+		p = p.lerp(Vector3(p.x / s * 0.136 * sin(t), 0.052 * (1.0 - cos(t)) + maxf(s - 0.153, 0.0) + p.y, p.z / s * 0.136 * sin(t)), bent.x)
+	if bent.y > 0.001:
+		var x := p.x * wall.z + p.z * wall.w
+		var z := p.z * wall.z - p.x * wall.w
+		var r := 1.0 / wall.x - wall.y * z
+		var a := x / r
+		var to := (r - p.y) * sin(a)
+		p = p.lerp(Vector3(to * wall.z - z * wall.w, r * (1.0 - cos(a)) + p.y * cos(a), to * wall.w + z * wall.z), bent.y)
+	return p
+
+
 func _goes(q: Vector2, m: float) -> Vector3:
 	var w := _ways.lerp(_late, m)
-	var p := w.x * (_turning(q) if turning > 0.0 else Vector3(q.x, 0, q.y))
+	var p := _turning(q) if turning > 0.0 else Vector3(q.x, 0, q.y)
+	p = w.x * (_bend(p) if bent != Vector2.ZERO else p)
 	if w.y > 0.001:
 		p += w.y * _wrapped(q, lerpf(shown.w, _shut_late, m))
 	if w.z > 0.001:
@@ -320,6 +351,14 @@ func _process(dt: float) -> void:
 		blow = move_toward(blow, blows, dt * (0.35 if blows > blow else 1.6))
 		_awake = maxf(_awake, 0.3)
 		_mat.set_shader_parameter("blow", smoothstep(0.0, 1.0, blow))
+	if holders:
+		bends = Vector2.ZERO
+	if bent != bends:                                        # a slap: it takes the wall's shape in an instant, and lets go of it softly
+		bent = bent.lerp(bends, 1.0 - exp(-dt * (38.0 if bends.y > bent.y else 15.0)))
+		if bent.distance_to(bends) < 0.003:
+			bent = bends
+		_awake = maxf(_awake, 0.3)
+		_mat.set_shader_parameter("bent", bent)
 	_asked += dt
 	if how == "hang" and _asked > 0.25:                      # nobody hangs it over anything any more
 		flat()
@@ -686,15 +725,16 @@ static func blisters(which: int) -> ImageTexture:
 # ---------------------------------------------------------------- for a friend who comes late
 
 func pack() -> PackedByteArray:
-	return var_to_bytes([how if how == "wrap" else "flat", roll, eaten, grams, filling, stains, _stained, as_dough() if mix else {}, baking.pack() if baking else PackedByteArray(), turned]).compress(FileAccess.COMPRESSION_ZSTD)
+	return var_to_bytes([how if how == "wrap" else "flat", roll, eaten, grams, filling, stains, _stained, as_dough() if mix else {}, baking.pack() if baking else PackedByteArray(), turned, baked_in]).compress(FileAccess.COMPRESSION_ZSTD)
 
 
 func unpack(data: PackedByteArray) -> void:
 	var a: Variant = bytes_to_var(data.decompress(1 << 19, FileAccess.COMPRESSION_ZSTD))
-	if not a is Array or a.size() != 10:
+	if not a is Array or a.size() != 11:
 		return
 	grams = a[3]
 	turned = a[9]
+	baked_in = str(a[10])
 	if a[7]:
 		becomes(a[7])
 	if a[8]:

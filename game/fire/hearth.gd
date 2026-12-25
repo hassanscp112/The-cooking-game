@@ -36,6 +36,7 @@ class Burning:
 var title := "camp"
 var small := false
 var wide := 1.0                              # only a small one: so much broader and deeper
+var well := 0.0                              # it burns at the bottom of something so deep, metres: whoever looks in there means it
 var number := 0
 var flame := 1.0
 var embers := 1.0

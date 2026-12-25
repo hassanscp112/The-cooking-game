@@ -114,6 +114,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 39801, 39802 | the big pot and its ladle |
 | 39810, 39811 | crock and ladle of the pizza shelf |
 | 39850 | the oven's peel |
+| 39855, 39856 | the tannour's cushion and hook |
 | 40000 and up | what never runs out in its crate |
 
 ### Who stands where on the counter

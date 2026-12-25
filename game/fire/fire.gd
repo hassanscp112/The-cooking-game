@@ -171,7 +171,7 @@ func meant(p: Vector3) -> Hearth:
 		if not is_instance_valid(h) or not h.is_visible_in_tree():
 			continue
 		var d := h.global_transform.affine_inverse() * p
-		if Vector2(d.x, d.z).length() < (0.24 * h.wide if h.small else 0.80) and d.y > -0.1 and d.y < (0.30 if h.small else 0.80):
+		if Vector2(d.x, d.z).length() < ((0.24 + 0.08 * float(h.well > 0.0)) * h.wide if h.small else 0.80) and d.y > -0.1 and d.y < (maxf(0.30, h.well) if h.small else 0.80):
 			return h
 	return null
 

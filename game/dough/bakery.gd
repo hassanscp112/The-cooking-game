@@ -476,6 +476,7 @@ func _process(dt: float) -> void:
 ## something is done to a dough, here and at everybody's table
 ##   roll  [ax, az, bx, bz, low, move x, move z, thick]
 ##   edge  [way x, way z]      by  [metres]      let  [metres, and then turned by]
+##   flat  [low, how much of the way]                      the round cushion of the tannour is pressed on it
 ##   bit   [x, z, wide]        out [x, y, z]     off  []       a bit of it is pulled at, so far, and let go of again
 func act(d: Dough, what: String, with: Array) -> void:
 	_do(d, what, with)
@@ -492,7 +493,7 @@ func done(d: Dough) -> void:
 	_tell[d.id] = 0.3
 
 
-const NEEDS := {roll = 8, edge = 2, by = 1, let = 2, bit = 3, out = 3, off = 0, whirl = 2}
+const NEEDS := {roll = 8, edge = 2, by = 1, let = 2, bit = 3, out = 3, off = 0, whirl = 2, flat = 2}
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
@@ -528,6 +529,8 @@ func _do(d: Dough, what: String, w: Array, far := false) -> void:
 			d.pull_to(Vector3(w[0], w[1], w[2]), far)
 		"off":
 			d.let_bit()
+		"flat":
+			d.flatten(w[0], clampf(w[1], 0.0, 1.0))
 		"whirl":
 			d.whirl = clampf(w[0], -1.0, 1.0) * 12.0
 			if w[1] > 0.0:
