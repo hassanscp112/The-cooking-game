@@ -38,7 +38,7 @@ func _do(c: String) -> void:
 				out += "%d:%.1f:%.1f" % [id, b.amount(), b.heat]
 				for p in keys:
 					out += ":%s=%.1f" % [p, b.everything()[p]]
-				if b.amount() > 5000.0:                          # how well done every piece is, 0..100, as it is drawn
+				if b.amount() > 2000.0:                          # how well done every piece is, 0..100, as it is drawn
 					for o in main.kitchen.items:
 						if o is Food and l._given.has(o.id):
 							out += ":%s%d=%.1f" % [o.kind, o.id, 100.0 * float(Morsels.at(main.kitchen).of(o).done) if Morsels.at(main.kitchen) and not o._paint.get_shader_parameter("cooked") is float else 100.0 * o._paint.get_shader_parameter("cooked")]

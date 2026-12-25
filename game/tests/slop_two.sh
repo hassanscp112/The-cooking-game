@@ -1,9 +1,9 @@
 #!/bin/bash
 # Two players, no screen: the guest stirs the host's brimful pot like mad, then whirls round with a full bowl. Both must have lost
-# the same.      tests/slop_two.sh      (about 25 seconds, needs the port for itself)
+# the same.      tests/slop_two.sh      (about 35 seconds, needs the port for itself)
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
-END=$(($(date +%s) + 20))
+END=$(($(date +%s) + 28))
 play() { timeout 45 godot --headless --max-fps 60 res://tests/soup_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; ladle; season pot water 2800; season bowl#1 broth 740; until 2; soup $END; wait 1" a &
 sleep 1

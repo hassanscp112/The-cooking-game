@@ -100,6 +100,11 @@ func pack() -> PackedByteArray:
 
 
 func unpack(data: PackedByteArray) -> void:
+	for o in cargo:                                      # the ladle of your own table: where it is now the others know. In here still, it is taken up again
+		o.inside = null
+		o.settle()
+	cargo.clear()
+	_rest.clear()
 	var to: Variant = bytes_to_var(data) if data.size() >= 4 else null
 	if to is float and is_finite(to):
 		_lift_to = clampf(to, LOW, HIGH)
