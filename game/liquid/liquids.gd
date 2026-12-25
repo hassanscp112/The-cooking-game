@@ -142,7 +142,7 @@ func _forget(id: int) -> void:
 	for m: Dictionary in [tops, flows, streams, _bubbles]:
 		if m.has(id):
 			m[id].queue_free()
-	for m: Dictionary in [brews, tops, flows, streams, _bubbles, _rate, _dipped, _spoon, _calm, _loose, _drip, _under, _runs_off, _wet_with, _in_pot, _was_wet, _gush, _stood, _own, _owed, _over, _over_there, _last_colour, _last_tint, _fell_at]:
+	for m: Dictionary in [brews, tops, flows, streams, _bubbles, _rate, _dipped, _spoon, _calm, _loose, _drip, _under, _runs_off, _wet_with, _in_pot, _was_wet, _gush, _stood, _own, _owed, _over, _over_there, _last_colour, _last_tint, _fell_at, fell]:
 		m.erase(id)
 	slop.forget(id)
 	for l: int in _dipped.keys():
@@ -649,6 +649,8 @@ func top_of(v: Item) -> Surface:
 		var big := Hollow.of(v).brim.x > 0.06
 		var s := Surface.new(big)
 		s.mat.set_shader_parameter("pot", LOOK.get(v.kind, v.card.get("look", LOOK.bowl)))
+		if v.card.has("own_top"):                            # a glass looks different from a bowl of soup
+			s.mat.shader = load(v.card.own_top)
 		add_child(s)
 		tops[v.id] = s
 		if big:
@@ -702,7 +704,10 @@ func _vessel(v: Item, dt: float, hot: Array) -> void:
 		sounds.keep("roll", v.id, top.global_position, 0.55 * boil * boil, 0.95)
 	if b.heat > 45.0:
 		var strong := smoothstep(45.0, 100.0, b.heat)
-		hot.append([Vector3(top.global_position.x, top.high, top.global_position.z), top.wide, strong * (1.0 if f else 0.55)])
+		if h.spout != Vector3.INF:                             # it comes out of the spout
+			hot.append([v.global_transform * h.spout, 0.012, strong * 0.8])
+		else:
+			hot.append([Vector3(top.global_position.x, top.high, top.global_position.z), top.wide, strong * (1.0 if f else 0.55)])
 	var wild := moved or f != null and f.wild > 0.10
 	var owed: float = float(_owed.get(v.id, v.id * 0.007)) + dt
 	if owed < _pause(top, wild) - 0.002:
@@ -811,6 +816,7 @@ func _warm(v: Item, b: Brew, dt: float) -> void:
 
 func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	var tip := v.global_basis.y.angle_to(Vector3.UP)
+	var to_spout := h.way(v)
 	var rate := 0.0
 	var most: float = MOST.get(v.kind, v.card.get("most", 300.0))
 	var haste := 1.0
@@ -824,7 +830,7 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 		var ml := b.amount()
 		if ml < 25.0 and tip > 0.6:
 			_shake_out(v, b, dt * haste)
-		var more := minf(ml + _taken(v, h, ml) - h.keeps(tip), ml) if ml > 0.0 else 0.0
+		var more := minf(ml + _taken(v, h, ml) - h.keeps(tip, to_spout), ml) if ml > 0.0 else 0.0
 		if _calm.has(v.id):
 			_calm[v.id] -= dt
 			if _calm[v.id] <= 0.0:
@@ -889,13 +895,13 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	var full := minf(sqrt(rate / most), 1.4)
 	var speed: Vector3 = (edge[1] as Vector3) * lerpf(1.0, 2.6, clampf((rate / most - 1.0) / 1.2, 0.0, 1.0))      # thrown out, not poured
 	var across: Vector3 = edge[2]
-	s.dye(_looks(v), b.cloud())
+	s.dye(_looks(v) if b.thin() == b.colour() else b.thin(), b.cloud())
 	var fuller := 0.5
 	var goal := _goes_to(lip, speed, v)
 	if goal >= 0:
 		fuller = clampf(brews[goal].amount() / Hollow.of(kitchen.thing(goal)).room, 0.0, 1.0)
 	sounds.keep("pour", v.id, lip + Vector3.DOWN * 0.12, minf(1.0, 0.35 + 0.6 * full), (1.12 - 0.22 * full) * lerpf(0.88, 1.18, fuller))      # a vessel sounds higher the fuller it gets
-	s.pour(lip + Vector3.UP * 0.001, speed, rate, h.brim.x * lerpf(0.22, 0.62, full), across, dt)
+	s.pour(lip + Vector3.UP * 0.001, speed, rate, float(v.card.get("mouth", 0.006)) if h.by_spout(tip, to_spout) else h.brim.x * lerpf(0.22, 0.62, full), across, dt)
 	if _mine(v):
 		var to := goal
 		var had := b.amount()
@@ -976,6 +982,10 @@ func lip_of(v: Item, full := 0.6) -> Array:
 	if _over_there.has(v.id) and up.y > 0.93:                # it stands upright: over there a wave went over
 		out = _over_there[v.id]
 		low = (v.global_basis.inverse() * out * Vector3(1, 0, 1)).normalized()
+	if h.by_spout(up.angle_to(Vector3.UP), h.way(v)):        # a thin stream that shoots out a little
+		var along := v.global_basis * Vector3(h.spout.x, 0, h.spout.z).normalized()
+		var flat := Vector3(along.x, 0, along.z).normalized()
+		return [v.global_transform * h.spout, (flat * 0.85 + Vector3.UP * minf(along.y, 0.0) * 0.5) * lerpf(0.10, 0.34, full), flat.cross(Vector3.UP)]
 	return [v.global_transform * (low * h.brim.x + Vector3.UP * h.brim.y), (out * 0.75 + up * 0.25) * lerpf(0.16, 0.46, full),
 		(v.global_basis * low.cross(Vector3.UP)).normalized()]
 
@@ -1025,7 +1035,7 @@ func under(p: Vector3, but: Item) -> Dictionary:
 		_open_at = now
 		_open.clear()
 		for v in _vessels:
-			if v.kind != "ladle" and v.global_basis.y.y >= 0.8:
+			if v.kind != "ladle" and v.global_basis.y.y >= 0.8 and not v.has_meta("shut"):      # shut: something sits on it like a lid
 				var r := Hollow.of(v).brim.x + 0.004
 				_open.append([v.global_position.x, v.global_position.z, r * r, v])
 	for o: Array in _open:
@@ -1060,6 +1070,8 @@ func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 		_last_tint[from.id] = brews[from.id].tint()
 	var c: Color = _last_colour.get(from.id, WATER)
 	var strong := clampf(ml / Stream.BEAT / 200.0, 0.1, 1.6)
+	if u.has("item"):
+		fell[u.item.id] = speed.y * speed.y / 19.6
 	if u.has("pool"):
 		if _ringed > 0.10:
 			_ringed = 0.0
@@ -1080,7 +1092,7 @@ func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 		return
 	if not u.has("surface"):
 		if _rng.randf() < 0.25:
-			drops.splash(at + Vector3.UP * 0.004, c, 0.2 * strong)
+			drops.splash(at + Vector3.UP * 0.004, c, 0.2 * strong, 0.012, clampf(Hollow.of(u.item).brim.x * 14.0, 0.36, 1.0))
 		return
 	var top: Surface = u.surface
 	var p := top.spot(at).limit_length(0.92)
@@ -1089,7 +1101,7 @@ func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 		_ringed = 0.0
 		top.ring(p, (0.05 + 0.05 * strong) * minf(1.0, 0.09 / top.wide + 0.35))
 		if _rng.randf() < 0.7:
-			drops.splash(at + Vector3.UP * 0.003, c, 0.25 + 0.25 * strong)
+			drops.splash(at + Vector3.UP * 0.003, c, 0.25 + 0.25 * strong, 0.012 if top.wide > 0.04 else 0.004, clampf(top.wide * 14.0, 0.36, 1.0))
 	var f := top.flow
 	if f:
 		var side := Vector2(speed.x, speed.z) / top.wide
@@ -1106,6 +1118,7 @@ func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 
 
 var _fell_at := {}               # vessel id -> where the last stream hit it
+var fell := {}                   # vessel id -> how far the last stream into it fell, metres
 var _last_colour := {}
 var _last_tint := {}
 

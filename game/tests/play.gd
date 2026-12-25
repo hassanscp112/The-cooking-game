@@ -292,6 +292,19 @@ func _do(c: String) -> void:
 			var tasting := Tasting.at(main.kitchen)
 			print("FACES %s spoon %s hoods %s pantry %s" % [w[1], tasting._spoons.values().map(func(x: Dictionary) -> String: return x.word + ":" + "+".join(x.pictures) if x.left > 0.0 else "-"),
 				tasting._hoods.values().map(func(x: Dictionary) -> String: return x.face.shown if x.face.shown else "-"), ",".join((main.kitchen.get_node("Pantry") as Pantry)._here)])
+		"brew":                                             # brew NAME DEGREES KIND ML KIND ML ...: this is in it now
+			var what := {}
+			for i in range(3, w.size() - 1, 2):
+				what[w[i]] = float(w[i + 1])
+			main.kitchen.get_node("Liquids").brews[thing(w[1]).id] = Brew.new(what, float(w[2]))
+		"tea":                                              # what is steeping, and what is in every vessel of the tea corner
+			var l: Liquids = main.kitchen.get_node("Liquids")
+			var t: Node = main.kitchen.get_node("Tea")
+			print("TEA steeps ", t.steeps, " sugar ", t.sugar)
+			for it in main.kitchen.items:
+				if it.kind in ["quri", "kettle", "glass"] and l.brews[it.id].amount() > 0.5:
+					var b: Brew = l.brews[it.id]
+					print("   %s %.1f degrees %s %s" % [it.kind, b.heat, b.parts, b.melted])
 		"watch":
 			_watch = not _watch
 		"pieces":                                           # how every piece of a food lies: place, size, how far it has tipped over
