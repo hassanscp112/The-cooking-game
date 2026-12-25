@@ -118,13 +118,13 @@ func _lay_table() -> void:
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
-		plan.append(["walnut", t.call(0.750 + cos(a) * r, 0.010 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
+		plan.append(["walnut", t.call(0.725 + cos(a) * r, 0.02 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
 	if loose:
 		plan += [
 			["carrot", t.call(-0.42, -0.46, 82, 0.034)], ["carrot", t.call(-0.64, 0.02, -74)], ["carrot", t.call(-0.62, 0.12, -80)],
 			["onion", t.call(-0.62, -0.18, 40)], ["onion", t.call(-0.54, -0.12, 160)],
 			["mushroom", t.call(-0.40, -0.18, 0)], ["mushroom", t.call(-0.32, -0.13, 130)], ["mushroom", t.call(-0.43, -0.09, 230)],
-			["meat", t.call(-0.78, -0.17, 70)],
+			["meat", t.call(-0.78, -0.12, 70)],
 		]
 	for p in plan + bowls:
 		_laid.append([p[0], items.size(), p[1]])

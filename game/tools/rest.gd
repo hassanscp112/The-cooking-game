@@ -17,6 +17,8 @@ const PLACES := {
 	cleaver = {x = -0.034, number = 6001, butt = 0.1045, on = [[-0.043, 0.0143], [-0.258, 0.0036]]},
 	knife = {x = 0.092, number = -1, butt = 0.088, on = [[-0.040, 0.0125], [-0.285, 0.0015]]},
 }
+const BIG := 450.0e-6                        # cubic metres: a part with a bone in it this big is work for the cleaver
+const HALF := 330.0e-6                       # and it splits everything down to here, a pumpkin too
 const COME := 0.10                           # let go this close to its place, a tool finds the last bit by itself
 
 var kitchen: Kitchen
@@ -38,9 +40,17 @@ static func home(kind: String) -> Transform3D:
 	return plank * Transform3D(turn, Vector3(p.x, high * cos(tip), BUTT + float(p.butt)))
 
 
-## (a knife that lives somewhere else, as the one at the butcher's block, has the meta "elsewhere")
+## which tool is for this food
+static func right_for(food: Food) -> String:
+	if food.traits.get("sheets", false) and food.volume() > BIG and not food.on_body:
+		return "long_knife"
+	return "cleaver" if food.on_body or food.traits.has("bone") and food.volume() > BIG else "knife"
+
+
+## (the knife at the butcher's block has the meta "elsewhere")
+## The long knife that lies at the spit is another one: it belongs there
 static func belongs(it: Item) -> bool:
-	return it != null and PLACES.has(it.kind) and not it.has_meta("elsewhere")
+	return it != null and PLACES.has(it.kind) and not it.has_meta("elsewhere") and (int(PLACES[it.kind].number) < 0 or it.id == int(PLACES[it.kind].number))
 
 
 func _ready() -> void:
@@ -73,7 +83,7 @@ func _ready() -> void:
 ## the tool of this kind, wherever it is
 func tool_of(kind: String) -> Item:
 	for it in kitchen.items:
-		if it.kind == kind:
+		if it.kind == kind and belongs(it):
 			return it
 	return null
 
@@ -120,10 +130,14 @@ func _process(dt: float) -> void:
 			f._spot = it.global_position
 			f._start_take(it)
 	for it in kitchen.items:
-		if not belongs(it) or it.shelved or it.holders or it.inside or it.carrier:
+		if not belongs(it) or it.holders or it.inside or it.carrier:
 			continue
 		var to := home(it.kind)
 		var far := it.global_position.distance_to(to.origin)
+		if it.shelved:
+			if far > 0.01:                                          # I have just come, and it has not been here for a while
+				it.shelve(false)
+			continue
 		if far < 0.004 and it.global_basis.y.dot(to.basis.y) > 0.999:
 			it.global_transform = to
 			it.reset_physics_interpolation()

@@ -8,6 +8,7 @@ extends Node
 
 const OPEN := 0.36               # so far a bread falls open again when it lies there with food in it
 const HELD := 0.80               # and so far a hand closes it
+const LOOSE := 0.58              # or so far round shaved meat, so that one sees what is in it
 const FAT := Color(0.62, 0.36, 0.13)
 
 var kitchen: Kitchen
@@ -41,6 +42,11 @@ static func floor_of(on: Item) -> float:
 		return 0.0
 	var first: Dictionary = on.card.solid[0]
 	return float(first.wall[-1][1]) if first.has("wall") else first.box.y + first.half.y
+
+
+## does anything lie in it, things or what the bread itself keeps
+func filled(b: Item) -> bool:
+	return b != null and (fills.has(b.id) or "filling" in b and not b.filling.is_empty())
 
 
 func fill_of(bread: Item) -> Stowed:
@@ -130,6 +136,8 @@ func _process(dt: float) -> void:
 			var b := kitchen.thing(id)
 			if b:
 				_bend(b, dt)
+			if filled(b):
+				continue
 			if b == null or shuts[id].now <= 0.0 and shuts[id].goal <= 0.0:
 				shuts.erase(id)
 
@@ -166,7 +174,7 @@ func _shut(id: int, goal: float, secs: float, room: Vector2) -> void:
 		shuts[id] = {now = 0.0, goal = 0.0, speed = 1.0, size = Vector2(0.05, 0.022), shown = -1.0}
 		_measure(id)
 	var s: Dictionary = shuts[id]
-	if room != Vector2.ZERO and not fills.has(id):
+	if room != Vector2.ZERO and not filled(kitchen.thing(id)):
 		s.size = room
 	s.goal = goal
 	s.speed = absf(goal - s.now) / maxf(secs, 0.01)
@@ -174,11 +182,15 @@ func _shut(id: int, goal: float, secs: float, room: Vector2) -> void:
 
 ## how much room the food in it takes: across and upwards
 func _measure(id: int) -> void:
-	if not shuts.has(id) or not fills.has(id):
+	var b := kitchen.thing(id)
+	if not shuts.has(id) or not filled(b):
 		return
 	var wide := 0.036
 	var high := 0.016
-	for e in (fills[id] as Stowed).all:
+	if "filling" in b and b.filling:
+		wide = b.full().y
+		high = b.full().z
+	for e in (fills[id] as Stowed).all if fills.has(id) else []:
 		if not is_instance_valid(e.it):
 			continue
 		var seat: Transform3D = e.seat
@@ -207,13 +219,13 @@ func _bend(b: Item, dt: float) -> void:
 		return
 	var s: Dictionary = shuts[b.id]
 	if b.mine() and s.goal < 1.0:                            # a hand closes it a little, on the table it falls open again
-		var want := HELD if b.holders else OPEN
-		if fills.has(b.id) and not s.get("busy", false) and absf(s.goal - want) > 0.004:
+		var want := (HELD if fills.has(b.id) else LOOSE) if b.holders else OPEN
+		if filled(b) and not s.get("busy", false) and absf(s.goal - want) > 0.004:
 			shut_to(b, want, 0.22)
 	s.now = move_toward(s.now, s.goal, s.speed * dt)
 	if absf(s.now - s.shown) > 0.008 or s.now == s.goal and s.shown != s.now:
 		s.shown = s.now
-		if s.now <= 0.0 and not fills.has(b.id):
+		if s.now <= 0.0 and not filled(b):
 			b.call("flat")
 		else:
 			b.call("wrap", 0.30, s.size.x, s.size.y, s.now)
@@ -363,6 +375,8 @@ func _look_at_hand() -> void:
 					gather(h.held)
 					if fills.has(now) and not folded(h.held):
 						shut_to(h.held, HELD, 0.25)
+				if filled(h.held) and not shuts.has(now):
+					shut_to(h.held, LOOSE, 0.25)
 	_mine = now
 
 

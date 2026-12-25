@@ -8,7 +8,7 @@ extends RefCounted
 var title := "Tools"
 var node := "res://tools/rest.gd"
 var cards := {
-	cleaver = {model = "Cleaver", file = "res://tools/tools.glb", paint = Cards.KIT_PAINT, mass = 0.75, sound = "iron", carry = Vector3(-9, 0, 0),
+	cleaver = {model = "Cleaver", file = "res://tools/tools.glb", paint = Cards.KIT_PAINT, mass = 0.75, sound = "iron", carry = Vector3(-9, 0, 0), lay = Vector3(0, 0, 90),
 		solid = [{box = Vector3(0, -0.021, -0.158), half = Vector3(0.004, 0.056, 0.106)}, {bar = Vector3(0, 0.0085, -0.048), to = Vector3(0, 0.0085, 0.088), r = 0.0150}],
 		grips = [{bar = Vector3(0, 0.0085, 0.076), to = Vector3(0, 0.0085, -0.004), r = 0.0140, back = Vector3(1, 0.05, 0), diag = 42.0}]},
 }
