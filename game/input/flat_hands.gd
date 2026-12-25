@@ -220,6 +220,8 @@ func frame(dt: float) -> void:
 					_start_take(want)
 	_match_grip()
 	_left_hand(dt)
+	if not is_instance_valid(over):                          # a job may use up what it was begun on
+		over = null
 	_light(over if hover and not working() and state != TAKING and over != h.held else null)
 	drag = Vector2.ZERO
 	look = Vector2.ZERO

@@ -4,70 +4,72 @@ extends Item
 
 const WIDE := 0.122              # how far the meat may reach in it
 const BALL := Vector2(0.1992, 0.1855)      # its inside is part of a ball: how high the middle of that is, and how big, see bowl() in tools/art/kebab.py
+const MOST := 2600.0             # grams: more would fall over the rim
 
 var mix := Mix.new()
-var _heap := MeshInstance3D.new()
-var _paint := ShaderMaterial.new()
+var mound := Mound.new(WIDE, BALL)
 
 
 func _dress() -> void:
 	super._dress()
 	skin.material_override = Paint.mat(card.paint)
-	_paint.shader = preload("res://kebab/heap.gdshader")
-	_paint.set_shader_parameter("grains", preload("res://kebab/grains.png"))
-	_heap.material_override = _paint
-	add_child(_heap)
+	add_child(mound)
 	redraw()
 
 
 func take(g: float) -> Mix:
 	var out := mix.take(g)
+	mound.scoop(out.volume())
 	redraw()
 	return out
 
 
+## All of this falls in. `at`: where, seen from its middle; `heap`: how it lay before, or null
+func pour_in(what: Mix, at: Vector2, heap: Mound = null) -> void:
+	var c: Array = heap.mean() if heap else [what.colour(), what.fine]
+	var vol := what.volume()
+	for i in 3 if vol > 6e-5 else 1:                         # in a few lumps
+		var a := i * 2.1 + at.x * 30.0
+		var one := vol / 3.0 if vol > 6e-5 else vol
+		mound.drop(at + Vector2(cos(a), sin(a)) * (0.035 if vol > 6e-5 else 0.0), one, c[0], c[1])
+	var g := mix.grams()
+	var was := mix.mixed
+	mix.add(what)
+	if g > 0.0:                                               # what is new lies beside the rest until somebody mixes it
+		mix.mixed = was * g / (g + what.grams() * 3.0)
+	redraw()
+
+
+## is this place of the world over what lies in it?
+func over(p: Vector3) -> bool:
+	var q := to_local(p)
+	return Vector2(q.x, q.z).length() < 0.118 and mix.grams() > 1.0
+
+
 func pack() -> PackedByteArray:
-	return var_to_bytes(mix.pack())
+	return var_to_bytes([mix.pack(), mound.pack()])
 
 
 func unpack(data: PackedByteArray) -> void:
 	if data.size():
-		mix = Mix.from(bytes_to_var(data))
+		var w: Array = bytes_to_var(data)
+		mix = Mix.from(w[0])
+		mound.unpack(w[1])
 		redraw()
 
 
-static func _floor(r: float) -> float:
-	return BALL.x - sqrt(maxf(0.0, BALL.y * BALL.y - r * r))
+## a whole new filling, evenly spread
+func fill_with(what: Mix) -> void:
+	mix = what
+	mound.empty()
+	if mix.grams() > 1.0:
+		mound.drop(Vector2.ZERO, mix.volume(), mix.colour(), mix.fine)
+		for k in 6:
+			mound.press(Vector2(cos(k * 2.4), sin(k * 2.4)) * 0.05, Vector2(-sin(k * 2.4), cos(k * 2.4)), 0.5)
+	redraw()
 
 
-## a mound that grows with what is in it
 func redraw() -> void:
-	var vol := mix.grams() / Meat.DENSE
-	_heap.visible = vol > 1e-6
-	if not _heap.visible:
-		return
-	mix.paint(_paint)
-	var r := minf(WIDE, pow(vol / 0.75, 1.0 / 3.0) * 1.15)
-	var h := vol / (PI * r * r * 0.56)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(0)
-	var around := 22
-	var rows := 6
-	for i in rows + 1:
-		var q := float(i) / rows
-		for k in around + 1:
-			var t := TAU * (k % around) / around
-			var wob := 1.0 + 0.05 * sin(t * 3.0 + 1.0) + 0.04 * sin(t * 5.0)
-			var y := h * (1.0 - pow(q, 2.6)) * (1.0 + 0.10 * sin(t * 4.0 + q * 5.0) * q) + 0.007 * sin(t * 2.0 + 0.7) * q * (1.0 - q) * 4.0
-			var p := Vector3(cos(t) * r * q * wob, 0.0, sin(t) * r * q * wob)
-			p.y = maxf(_floor(0.0) + y, _floor(r * q * wob) + 0.0015 - (0.004 if i == rows else 0.0))
-			st.set_uv(Vector2(p.x, p.z) / 0.140)
-			st.add_vertex(p)
-	for i in rows:
-		for k in around:
-			var o := i * (around + 1) + k
-			for n: int in [o, o + around + 1, o + 1, o + 1, o + around + 1, o + around + 2]:
-				st.add_index(n)
-	st.generate_normals()
-	_heap.mesh = st.commit()
+	mound.wet = mix.wet() * 0.6
+	mound.worked = mix.worked
+	mound.redraw()

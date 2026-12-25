@@ -291,7 +291,8 @@ func _ladle_to_bowl() -> void:
 func _jug_to_pot() -> void:
 	await stand(-0.2)
 	var pot := thing("pot")
-	var jug := thing("jug", 1)
+	var jug := thing("jug")
+	l.brews[jug.id] = Brew.new({beet = 3060.0}, 18.0)         # something one can see
 	var had := ml(pot)
 	var gold: Color = l.brews[pot.id].colour()
 	var before := all_of_it()
@@ -302,7 +303,7 @@ func _jug_to_pot() -> void:
 	await wait(0.4)
 	await drag(Vector2(0, 0.42), 0.5)
 	await wait(1.5)
-	check("beetroot runs into the pot", ml(pot) > had + 100.0, ml(pot) - had)
+	check("it runs into the pot", ml(pot) > had + 100.0, ml(pot) - had)
 	check("and all of it", absf(all_of_it() - before) < 1.0, all_of_it() - before)
 	check("the soup turns red", l.brews[pot.id].colour().g < gold.g * 0.9, l.brews[pot.id].colour())
 	await drag(Vector2(0, -0.6), 0.3)

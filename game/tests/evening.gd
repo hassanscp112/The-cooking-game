@@ -27,9 +27,9 @@ func _ready() -> void:
 		await _meal("the same again", {}, "", false)
 		await _meal("with beef", {meat = 1})
 	if only.is_empty() or "_poured" in only:
-		await _past_the_jugs()
+		await _past_the_jug()
 		await _meal("and cream", {}, "cream")
-		await _meal("and beetroot", {}, "beet")
+		await _meal("and beetroot", {beetroot = 1})
 	if only.is_empty() or "_fresh" in only:
 		await _start_over()
 		await _meal("a fresh one, onion and beef", {onion = 2, meat = 1})
@@ -41,22 +41,21 @@ func _ready() -> void:
 
 
 ## a ladle on its way over the counter takes nothing out of a jug it comes across
-func _past_the_jugs() -> void:
+func _past_the_jug() -> void:
 	var ladle := thing("ladle")
 	await stand(0.25)
 	await look(ladle, Vector3(0, 0.25, 0.237))
 	await click()
 	await wait(0.6)
 	check("has the ladle", held() == ladle, held())
-	for i in 2:
-		var jug := thing("jug", i)
-		var before := [l.brews[jug.id].amount(), l.brews[jug.id].parts.size()]
-		await stand(jug.global_position.x)
-		for dz: float in [-0.10, 0.0, 0.05, 0.12]:
-			await point(jug.global_position + Vector3(0, 0.22, dz))
-			await wait(0.15)
-		check("jug %d is as it was" % i, absf(l.brews[jug.id].amount() - before[0]) < 0.01 and l.brews[jug.id].parts.size() == before[1], [before, l.brews[jug.id].parts])
-	check("and the ladle too", not l.brews[ladle.id].parts.has("cream") and not l.brews[ladle.id].parts.has("beet"), l.brews[ladle.id].parts)
+	var jug := thing("jug")
+	var before := [l.brews[jug.id].amount(), l.brews[jug.id].parts.size()]
+	await stand(jug.global_position.x)
+	for dz: float in [-0.10, 0.0, 0.05, 0.12]:
+		await point(jug.global_position + Vector3(0, 0.22, dz))
+		await wait(0.15)
+	check("the jug is as it was", absf(l.brews[jug.id].amount() - before[0]) < 0.01 and l.brews[jug.id].parts.size() == before[1], [before, l.brews[jug.id].parts])
+	check("and the ladle too", not l.brews[ladle.id].parts.has("cream"), l.brews[ladle.id].parts)
 	await stand(0.25)
 	await point(Vector3(0.55, 1.0, -0.62))
 	await click()

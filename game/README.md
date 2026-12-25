@@ -86,7 +86,7 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | -0.2 to 0.2 | -0.45 to 0 | coals with the pot |
 | 0.10 to 0.24 | -0.57 to -0.44 | the salt cellar |
 | -0.13 to -0.08 | -0.70 to -0.44 | the tasting spoon |
-| 0.3 to 0.7 | -0.1 to 0.3 | two jugs |
+| 0.35 to 0.6 | -0.05 to 0.2 | the jug of cream |
 | 0.22 to 0.62 | -0.52 to -0.10 | coals with the frying pan, its handle towards you |
 | -0.06 to 0.12 | -0.7 to -0.5 | a bowl, in front of the pot |
 | 0.64 to 0.81 | -0.4 to -0.2 | the bowl of walnuts, between pan and crates |
