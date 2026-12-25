@@ -1657,6 +1657,11 @@ func _hood() -> float:
 	return 1.0 if puppet.small == 1.0 else (puppet.small + 0.9) * 0.5
 
 
+## how high the top of its hood is, in the world: a child's is lower, and so is everybody's who sits
+func top() -> float:
+	return global_position.y + puppet.joint("head").y + 0.40 * _hood()
+
+
 ## its hand at the hood where a jaw would be
 func _at_jaw(s := 0) -> Transform3D:
 	var h := puppet.joint("head")

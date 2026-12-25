@@ -61,6 +61,8 @@ func follow(dt: float) -> void:
 		_was = body.position
 		moved = Vector3.ZERO
 		_settle(g)
+		for w: Array in _dangling.values():                       # and a lantern hangs still, or it would be flung up by the jump
+			w.clear()
 		fresh = false
 	_was = body.position
 	var ran := inv.basis * (moved / maxf(dt, 0.001))
