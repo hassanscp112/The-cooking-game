@@ -143,7 +143,7 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 1.44 to 1.68 | 0.05 to 0.56 | the two big bowls for noodles |
 | 1.40 to 1.52 | -0.13 to -0.01 | the dish of spring onions, between the big bowls and the jar with the irons |
 | 1.32 to 1.41 | 0.00 to 0.42 | the long sticks for noodles, beside the big bowls |
-| 1.50 to 1.60 | -0.63 to -0.53 | the bowl of sumac, between the manqal and the end of the table |
+| 0.13 to 0.23 | -0.71 to -0.60 | the bowl of sumac, between the bowl and the clarified butter. Not at the end of the table: there the roof post hides it |
 | 0.36 to 0.44 | -0.70 to -0.63 | the long sticks for noodles, beside the ladle |
 | -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
 | 1.26 at the start | -0.03 | the kitten. It has no place of its own: it sits wherever it is free, hides nothing and makes room, so don't plan round it |
