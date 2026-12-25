@@ -34,6 +34,11 @@ var _slow := 0.0                                             # seconds this phon
 var _out := 1.0                                              # how much sun there is where the eye is
 
 
+## the air of the camp, for whoever wants to paint something in it elsewhere
+func air() -> Environment:
+	return _air
+
+
 ## a material that includes look/evening.gdshaderinc: it is lit from here from now on
 func lit(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("fire_at", fire_at + Vector3(0, FIRE_HEIGHT, 0))
