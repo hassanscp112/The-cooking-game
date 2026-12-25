@@ -3,9 +3,11 @@ extends "res://input/jobs/pour_soup.gd"
 ## pull down and it tips, push up and it comes back. A short click tips it all by itself.
 
 const ALONE := 0.95              # seconds the click's pour takes
+const MOST := 2.4                # and at most, when there is a lot in it
 
 var _g: Grains
 var _own := -1.0
+var _waits := 0.0
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -20,6 +22,18 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return v
 
 
+## a scoop over the bowl in your other hand
+func into(held: Item, v: Item, ever: bool) -> bool:
+	_g = Grains.at(f.cook.kitchen)
+	return _g != null and held.card.has("scoops") and v.is_vessel() and not v.card.has("scoops") and not v.card.has("two") and v.kind != "ladle" and not Grains.inside(v).is_empty() \
+			and (ever or _g.pours(held)) and not _g.shut(v)
+
+
+## out of the scoop a click tips it all; anything else in your hand, and the other hand takes that bowl, as everywhere
+func click_takes() -> bool:
+	return not f.hand().held or not f.hand().held.card.has("scoops")
+
+
 func begin(on: Item, at: Vector3) -> void:
 	super.begin(on, at)
 	_own = -1.0
@@ -27,10 +41,15 @@ func begin(on: Item, at: Vector3) -> void:
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
+	if _on.holders and not f.met():
+		_t = minf(_t, 0.1)
+		drag = Vector2.ZERO
 	var it := f.hand().held
 	var most := 2.35 if it.card.has("scoops") else 2.05
 	if _own >= 0.0:
-		_own += dt
+		_waits += dt
+		if _own < ALONE - 0.23 or _g.ml(it) < 4.0 or _waits > MOST:      # it stays tipped until all is out
+			_own += dt
 		_tip = most * smoothstep(0.0, 0.30, _own) * (1.0 - smoothstep(ALONE - 0.22, ALONE, _own))
 	else:
 		_tip = clampf(_tip + drag.y * (4.4 if it.card.has("scoops") else 3.1), 0.0, most)
@@ -70,6 +89,7 @@ func _over(tip: float, place := Vector3.INF) -> Transform3D:
 func end(moved: float, seconds: float) -> void:
 	if moved < 0.03 and seconds < 0.30:
 		_own = 0.0
+		_waits = 0.0
 
 
 func busy() -> bool:

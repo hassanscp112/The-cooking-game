@@ -26,6 +26,10 @@ func title() -> String:
 	return ["tray", "flip", "lift"][_what]
 
 
+func motion() -> String:
+	return ["", "up", "up"][_what]
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	_d = DolmaStation.at(f.cook.kitchen)
 	if _d == null or hit.is_empty():

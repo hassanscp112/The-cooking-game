@@ -12,12 +12,20 @@ var _seen := Vector4.ZERO        # the same as one sees it, and how fast it goes
 var _own := -1.0
 
 
+func into(_held: Item, _v: Item, _ever: bool) -> bool:
+	return false
+
+
 func title() -> String:
 	return "draw"
 
 
 func motion() -> String:
 	return "round"
+
+
+func click_takes() -> bool:
+	return false
 
 
 func fits(held: Item, hit: Dictionary) -> Item:

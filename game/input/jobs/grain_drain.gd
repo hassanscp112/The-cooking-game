@@ -8,8 +8,16 @@ var _more := 0.0                 # what the player adds
 var _wet := false                # there was water in it at the start
 
 
+func into(_held: Item, _v: Item, _ever: bool) -> bool:
+	return false
+
+
 func title() -> String:
 	return "empty"
+
+
+func motion() -> String:
+	return "down"
 
 
 func fits(held: Item, hit: Dictionary) -> Item:

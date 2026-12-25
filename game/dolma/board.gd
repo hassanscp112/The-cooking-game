@@ -164,7 +164,7 @@ func does(what: String, a: Array, who: int) -> void:
 			if a.size() == 1 and a[0] is float and is_finite(a[0]):
 				goal = clampf(a[0], 0.0, 1.4)
 		"done":                                              # [number of the new thing, how firm]
-			if a.size() == 2 and a[0] is int and a[1] is float and filled() > 0 and kitchen.thing(a[0]) == null:
+			if a.size() == 2 and a[0] is int and a[1] is float and filled() > 0 and (kitchen.thing(a[0]) == null or kitchen.thing(a[0]) is Rolls):
 				_finish(a[0], clampf(a[1], 0.0, 0.4))
 	_more = {}
 	_stir = true
@@ -188,8 +188,16 @@ func _finish(id: int, tight: float) -> void:
 		out.append(w)
 		from.append(Transform3D(Basis(), slot(i) - Vector3(0, TOP, Wrap.LONG * w.scale())) if w.rolled() else Transform3D(Basis(), Vector3(0, -TOP - w.girth(), 0)) * stand(i, w))
 		wraps[i] = null
-	var it := kitchen.make("rolls", id, global_transform * Transform3D(Basis(), Vector3(0, TOP + 0.001, 0))) as Rolls
-	it.hold_these(out, from)
+	var here := global_transform * Transform3D(Basis(), Vector3(0, TOP + 0.001, 0))
+	var it := kitchen.thing(id) as Rolls
+	if it:                                                   # they come to the others in your other hand
+		var way := it.global_transform.affine_inverse() * here
+		for i in from.size():
+			from[i] = way * from[i]
+		it.add(out, from)
+	else:
+		it = kitchen.make("rolls", id, here) as Rolls
+		it.hold_these(out, from)
 	s = 0.0
 	goal = 0.0
 

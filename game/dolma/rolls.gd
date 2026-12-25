@@ -51,12 +51,12 @@ func hold_these(what: Array[Wrap], from: Array[Transform3D] = []) -> void:
 	_fit()
 
 
-func add(more: Array[Wrap]) -> void:
+## `from`: as in hold_these
+func add(more: Array[Wrap], from: Array[Transform3D]) -> void:
 	var was: Array[Transform3D] = []
 	for i in wraps.size():
 		was.append(place(i, wraps.size()))
-	for i in more.size():
-		was.append(Transform3D(Basis(), Vector3(0, 0.07, 0.0)))
+	was.append_array(from)
 	hold_these(wraps + more, was)
 
 

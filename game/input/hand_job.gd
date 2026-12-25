@@ -24,6 +24,31 @@ func fits(_held: Item, _hit: Dictionary) -> Item:
 	return null
 
 
+## the same for what is no thing on the table and that nobody can take, like the horse: true if pressing here would start it
+func fits_place(_held: Item, _hit: Dictionary) -> bool:
+	return false
+
+
+## `held` can be worked into `v` while your other hand holds that one, like a teapot and a glass. `ever`: also if it is empty right now
+func into(_held: Item, _v: Item, _ever: bool) -> bool:
+	return false
+
+
+## true if either hand can do it as it is. All other work is done with the right one: what the left holds is passed over first
+func either() -> bool:
+	return false
+
+
+## work for an empty hand: may it go on while the other hand has this? It is passed over to the left one then
+func spare(_held: Item) -> bool:
+	return false
+
+
+## a short click on `over` doesn't do any work: the free hand takes that thing instead
+func click_takes() -> bool:
+	return false
+
+
 ## The thing in your hand waits here while the player only aims (in the world), or null: it waits low in the picture as always
 func hover(_dt: float) -> Variant:
 	return null
@@ -64,6 +89,12 @@ func work_at() -> Vector3:
 ## how near your head comes to it, metres. More, and you see all of a long pour
 func near() -> float:
 	return 0.5
+
+
+## Seconds the hand takes to follow what frame() says. 0: it is there at once, for a job that eases its own movement, like the jerk
+## that throws the food in a pan
+func pace() -> float:
+	return 0.28
 
 
 ## how far you go down on your knees for it, metres: for work close to the ground

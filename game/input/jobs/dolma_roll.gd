@@ -37,6 +37,14 @@ func title() -> String:
 	return "fill" if _next != ROLL else "close" if _on and _on.group() == "cup" else "roll"
 
 
+func motion() -> String:
+	return "side" if _next != ROLL else "up"
+
+
+func spare(held: Item) -> bool:
+	return held is Rolls and (held as Rolls).wraps.size() < Rolls.MOST
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held != null or hit.is_empty() or not hit.collider is RollBoard:
 		return null
@@ -266,6 +274,10 @@ func busy() -> bool:
 func _finish() -> void:
 	f.hand().push = 0.0
 	f.hand().mood = "rest"
+	var has := f.other().held as Rolls
+	if has and has.wraps.size() + _on.filled() <= Rolls.MOST:
+		_d.tell(_on, "done", [has.id, clampf(_s - 1.0, 0.0, 0.4)])
+		return
 	var id := f.cook.kitchen.new_id()
 	_d.tell(_on, "done", [id, clampf(_s - 1.0, 0.0, 0.4)])
 	var it := f.cook.kitchen.thing(id)

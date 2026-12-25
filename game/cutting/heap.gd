@@ -13,6 +13,7 @@ const ROOM := {knife = 1500.0e-6}          # cubic metres that stay up there: a 
 const HAND := 800.0e-6
 const BIT := 45.0e-6                      # up to this size it is a loose bit, whatever it was
 const CHUNK := 350.0e-6                 # and up to this if it was cut off something: a thick slice of beef
+const STUB := 80.0e-6                    # and so much of the food itself still goes with its slices when they are chopped
 const HOP := 0.15                         # seconds a piece takes to its place
 const CELL := 0.008
 const WIDE := 36
@@ -56,6 +57,11 @@ func bit(o: Food) -> bool:
 ## so thin or small that nobody would think of slicing it any further
 func slice(o: Food) -> bool:
 	return bit(o) and (o.volume() <= BIT or o.thin() < 0.026)
+
+
+## what is left of a food when the rest of it is in slices: too thick for one, too little to go on slicing. It is chopped with them
+func stub(o: Food) -> bool:
+	return o.cuts > 0 and o.root == o.id and o.volume() <= STUB and o.holders.is_empty() and o.inside == null and o.carrier == null
 
 
 ## the nearest loose piece around a place, seen from above. Not one that swims in a pot
@@ -114,6 +120,8 @@ func add(base: Item, o: Food) -> bool:
 		return false
 	p.full += o.volume()
 	o.set_boss(kitchen.me())
+	if o.ops and Mincer.last_of(o) < 2:                       # swept up, its chips don't stay in order
+		kitchen.get_node("Cuts").mincer.loosen([o] as Array[Food], 1.1)
 	var from := base.global_transform.affine_inverse() * o.global_transform
 	base.cargo.append(o)
 	o.inside = base

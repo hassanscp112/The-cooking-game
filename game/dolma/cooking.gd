@@ -9,6 +9,8 @@ const MEAT := 36.0
 const RICE := 44.0               # until the rice has drunk what it needs
 const DRINKS := 1.5              # grams of sauce for a gram of rice
 const BY_ITSELF := 0.42          # so far the rice gets with the juice of meat and onion alone
+const STEAMED := 0.80            # and so far in the steam under a lid
+const SURGE := 0.022             # metres the boiling sauce comes up between them
 const HOLDS := 70.0              # millilitres a leaf can hold when the rice is done; more, and it opens
 
 
@@ -32,7 +34,7 @@ static func step(p: Pack, v: Item, soup: Liquids, fire: float, lid: bool, weight
 		p.rested = 0.0
 	if p.cake or hot <= 0.0 and sauce < 1.0:
 		return
-	var level := v_level(v, soup, sauce)
+	var level := v_level(v, soup, sauce) + (SURGE * p.boil if sauce > 1.0 else 0.0)
 	var red := clampf(float(b.parts.get("sour_red", 0.0)) / maxf(sauce, 1.0) * 2.0, 0.0, 1.0) if b else 0.0
 	var thirsty := 0.0
 	var wants := PackedFloat32Array()
@@ -52,7 +54,8 @@ static func step(p: Pack, v: Item, soup: Liquids, fire: float, lid: bool, weight
 				wants[i] = minf(due * dt / RICE * (0.12 + 0.95 * hot) * under, due * 1.35 - w.drunk)
 				thirsty += wants[i]
 			var x := w.drunk / due
-			var far := BY_ITSELF + (1.0 - BY_ITSELF) * x if x < 1.0 else 1.0 + (x - 1.0) * 2.2
+			var alone := STEAMED if lid and sauce > 25.0 else BY_ITSELF
+			var far := alone + (1.0 - alone) * x if x < 1.0 else 1.0 + (x - 1.0) * 2.2
 			w.done = maxf(w.done, move_toward(w.done, far, dt / 30.0 * warm))
 		else:
 			w.done = minf(1.0, w.done + dt / (MEAT if w.kind != "rib" else float(SOFT.rib)) * warm)

@@ -20,6 +20,14 @@ func title() -> String:
 	return "core"
 
 
+func motion() -> String:
+	return "side"
+
+
+func spare(held: Item) -> bool:
+	return held is Rolls and (held as Rolls).wraps.size() < Rolls.MOST
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held != null or hit.is_empty() or not hit.collider is RollBoard:
 		return null
