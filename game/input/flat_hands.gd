@@ -343,7 +343,7 @@ func _turn(dt: float) -> void:
 		c.yaw -= look.x
 		c.pitch = clampf(c.pitch - look.y, -1.35, 1.2)
 		var far := state in [TAKING, OUT, PUTTING] and not by_finger and walk == Vector2.ZERO and job != "throw"      # under a finger the picture must not slide away
-		c.lean_near = 0.95
+		c.lean_near = 0.55 if state == PUTTING and hand().held and hand().held.card.has("two") else 0.95      # both arms round something long: you bend over with it
 		c.lean_low = 0.0
 		var away := Vector2(_after.x - c.place.x, _after.z - c.place.y).length() > 1.5
 		if look.length() > 0.004 or walk != Vector2.ZERO or away:       # you stay bent over the pot until you look away
@@ -506,7 +506,7 @@ func _see() -> void:
 				_with = n
 				over = on
 				job = j.title()
-				_spot = _hit.position if _hit else on.global_position
+				_spot = _hit.position if _hit else on.global_position if on else cook.head + cook.facing() * Vector3(0, -0.4, -1.0)
 				return
 	if one_free():                                           # your other hand still has something, and the free one can do this
 		for j in jobs:
@@ -555,7 +555,7 @@ func _see() -> void:
 			return
 	job = "put"
 	var t := cook.kitchen.table_at(Vector2(p.x, p.z))
-	if it == null and p.y < t.top - 0.1:                     # the side of the cart or the ground: the nearest edge of the table
+	if it == null and p.y < t.top - 0.1 and cook.kitchen.home_for(held, _hit) == null:      # the side of the cart or the ground: the nearest edge of the table
 		var q := t.nearest(Vector2(p.x, p.z))
 		if q.distance_to(Vector2(p.x, p.z)) > 0.35:
 			_spot = Vector3.INF
@@ -717,7 +717,7 @@ func _flying() -> void:
 	if state != FREE and state != CARRY or cook._sits > 0.0:
 		return
 	for it in cook.kitchen.items:
-		if not it.holders.is_empty() or it.inside or it.carrier or it == _threw and _threw_t < 0.45:
+		if it.shelved or it.sleeping or not it.holders.is_empty() or it.inside or it.carrier or it == _threw and _threw_t < 0.45:
 			continue
 		var v := it.pace()
 		if Vector2(v.x, v.z).length() < 1.8:
@@ -1354,7 +1354,7 @@ func _find_place() -> void:
 	q.motion = Vector3.DOWN * 0.40
 	_place_ok = false
 	var ways := []                                            # how it may lie: a long ladle finds room sooner if it may turn
-	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" or it.card.has("spout") or it.card.get("turns", false) else [0.0]):
+	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" or it.card.has("spout") or it.card.get("turns", false) or it.card.get("any_way", false) else [0.0]):
 		var b := Basis(Vector3.UP, turn) * _turned(_spot, true)
 		ways.append([b, -_reaches(b, Vector3.DOWN), low + Vector2(_reaches(b, -way.x), _reaches(b, -way.z)),      # all of it on the table
 			high - Vector2(_reaches(b, way.x), _reaches(b, way.z))])
@@ -1532,6 +1532,7 @@ func _left_hand(dt: float) -> void:
 	var f := cook.global_frame()
 	for h: Hand in cook.hands:
 		h.wide = move_toward(h.wide, _job.elbows() if state == WORK else 0.0, dt * 5.0)
+		h.sure = state == WORK and _job.sure()
 	if o.held and o.held == hand().held:
 		_l.set_to(f.affine_inverse() * o.aim)
 		_l_does = "hold"

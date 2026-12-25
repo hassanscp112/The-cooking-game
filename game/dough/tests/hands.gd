@@ -2,7 +2,7 @@ extends "res://tests/hands_sheet.gd"
 ## The motions of the dough, looked at and measured like every tool (see hands_sheet.gd). Most of them are done with empty hands.
 ##   godot res://dough/tests/hands.tscn -- OUT_DIR|check [knead pull mix roll cut join cover bread_turn bread_carry ...]
 
-const ALL := ["knead", "pull", "mix", "roll", "cut", "join", "cover", "bread_turn", "bread_carry", "sheet_carry"]
+const ALL := ["knead", "pull", "mix", "roll", "cut", "join", "cover", "bread_turn", "bread_carry", "sheet_carry", "stretch", "chop", "toss"]
 
 
 func _ready() -> void:
@@ -93,6 +93,41 @@ func _motion(what: String) -> void:
 			c.place = Vector2(-1.1, -1.12)
 			spot = on.global_position
 			press = false
+		"chop", "toss":
+			_thing("dough").global_position = Vector3(3.7, 0.89, -0.8)
+			for i in k.items.duplicate():
+				if i is Ribbons or i is Dough and i.id != Bakery.PIN + 1:
+					k.vanish(i)
+			var d: Dough = sheet(k, spot, 400.0, 0.16)
+			for i in 2:
+				d.take_edge(Vector2(1, 0))                   # away from the cook, as a cook does it
+				for n in 20:
+					d.fold_to(d.fold_most() * n / 19.0)
+					await get_tree().process_frame
+				d.let_edge()
+				await _wait(0.8)
+			spot = d.global_position
+			on = d
+			if what == "chop":
+				f._start_take(_thing("knife"))
+				await _wait(1.4)
+				move = "side"
+				secs = 3.0
+			else:
+				var all: NoodleCuts = NoodleCuts.at(k)
+				var s := all.begin(d, 1.0)
+				while s.left_over() > 0.001:
+					all.slice(s, minf(s.now_at() + 0.005, s.to))
+				all.finish(s)
+				on = s
+				spot = s.global_transform * s.shapes_middle()
+				secs = 1.2
+		"stretch":
+			_thing("dough").global_position = Vector3(3.7, 0.89, -0.8)
+			f._start_take(sheet(k, spot, 230.0, 0.10))
+			await _wait(1.2)
+			spot = Vector3(9.0, 1.9, -0.42)
+			move = "round"
 		"sheet_carry":
 			on = sheet(k, spot + Vector3(0, 0.01, 0.1), 160.0, 0.14)
 			_thing("dough").global_position = Vector3(3.7, 0.89, -0.8)
@@ -123,6 +158,14 @@ func _motion(what: String) -> void:
 		await _drive(move, 0.3)
 		await HandShots.take(main, out.path_join(what + "-2.png"))
 		_say(what, "2")
+	if what == "stretch":
+		print("HANDS the sheet is %.3f wide and %.4f thick, whirls %.1f" % [f.hand().held.radius, f.hand().held.tall, f.hand().held.whirl])
+		await _drive(move, 6.0)
+		print("HANDS the sheet is %.3f wide and %.4f thick, whirls %.1f" % [f.hand().held.radius, f.hand().held.tall, f.hand().held.whirl])
+		if not check:
+			await HandShots.take(main, out.path_join(what + "-3.png"))
+			await _wait(1.8)
+			await HandShots.take(main, out.path_join(what + "-4.png"))
 	f.grip = false
 	await _wait(0.9)
 	_done()

@@ -330,7 +330,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		return chop.frame(dt, drag)
 	_want += f.cook.facing() * Vector3(drag.x, 0, drag.y) * (FINGER if f.by_finger else MOUSE)
 	_want = _at + _flat(_want - _at).limit_length(0.07)          # it never runs far behind
-	_want = f.cook.kitchen.table_at(Vector2(_at.x, _at.z)).keep(_want)
+	if not is_instance_valid(_food) or _food.on_body == null:      # what turns on the spit lies on no table
+		_want = f.cook.kitchen.table_at(Vector2(_at.x, _at.z)).keep(_want)
 	_run(dt)
 	return _pose()
 

@@ -44,7 +44,7 @@ func _ready() -> void:
 
 
 func tests() -> Array[Callable]:
-	return [_running, _jumping, _on_a_log, _walking_off, _with_a_bowl, _throwing, _catching, _shoving, _by_finger]
+	return [_running, _jumping, _on_a_log, _walking_off, _with_a_bowl, _throwing, _catching, _shoving, _by_finger, _coming_back]
 
 
 func wait(s: float) -> void:
@@ -351,3 +351,19 @@ func _by_finger() -> void:
 	main.touch.used = false
 	main.hud.touch = false
 	main.hud.cooking(true)
+
+
+## The line broke, you are back already, and only now the host notices that the old line is dead and says so: your old cook must not go
+## before the new one is there, the camera and the ink outline hang on it.
+func _coming_back() -> void:
+	var whole := k.whole()
+	k._gone(k.me())
+	await wait(0.2)
+	check("your own old line going dead doesn't take you away", k.my_cook() != null and is_instance_valid(main.view.ink))
+	main._joined(whole)
+	await wait(0.2)
+	c = k.my_cook()
+	f = k.flat
+	var ink: Variant = main.view.ink
+	check("back again you see out of the new cook's eyes, outlines and all", is_instance_valid(ink) and ink.get_parent() == c.camera and c.camera.current)
+	check("and it has hands to work with", f != null and f.cook == c and main.mouse.flat == f)

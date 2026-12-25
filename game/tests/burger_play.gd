@@ -42,7 +42,7 @@ func _slice(kind: String, at: Vector3) -> Item:
 
 func _cooked(p: Patty, what: PackedStringArray) -> void:
 	var g := float(what[1]) if what.size() > 1 else 100.0
-	p.made_of(Mix.new({beef = g * 0.9, tail_fat = g * 0.1}, 1.0, 0.6))
+	(main.kitchen.get_node("Burger") as Burgers)._mixed(p, Mix.new({beef = g * 0.9, tail_fat = g * 0.1, "~salt" = g * 0.012}, 1.0, 0.6))
 	p.high = 0.0095
 	p.rag = 1.0
 	p.lace = 0.012
@@ -51,6 +51,7 @@ func _cooked(p: Patty, what: PackedStringArray) -> void:
 	p.heats = Vector2.ONE * 1.3
 	p.warm = 1.0
 	p.look(float(what[2]) if what.size() > 2 else 1.0, PackedFloat32Array([b * 0.7, b, b * 0.7, b * 0.7, b, b * 0.7]))
+	Morsels.at(main.kitchen).tell(p, {done = float(what[2]) if what.size() > 2 else 1.0, brown = b, how = "pan", heat = 82.0})
 
 
 func _do(line: String) -> void:
@@ -63,6 +64,11 @@ func _do(line: String) -> void:
 			print("SEE FILM ", w[1], " ", Engine.get_process_frames())
 			_peeking = w[1] == "1"
 			RenderingServer.render_loop_enabled = _peeking
+		"arms":
+			var me: Cook = main.kitchen.my_cook()
+			for h in me.hands:
+				var c: Camera3D = main.get_viewport().get_camera_3d() if main.get_viewport().get_camera_3d() else me.camera
+				print("ARM ", h.side, " ", h.mood, " held ", h.held, " hand ", c.global_transform.affine_inverse() * h.shown.origin, " px ", c.unproject_position(h.shown.origin), " elbow ", c.unproject_position(h.elbow), " shoulder ", c.global_transform.affine_inverse() * me.shoulder(h.side), " pitch ", me.pitch)
 		"fire":
 			k.get_node("Manqal").add_coal(1.2, 1.0, -0.18)
 			_fry().irons[_plate().id].heat = 0.86

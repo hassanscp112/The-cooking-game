@@ -3,10 +3,12 @@ extends RefCounted
 
 var title := "Manqal"
 var node := "res://kebab/manqal.gd"
+var sounds := "res://kebab/sound/"
 
 const FILE := "res://kebab/kebab.glb"
 const PAINT := "res://kebab/kebab.png"
 const MEAT := "res://kebab/food.glb"
+const PLACES := preload("res://core/places.gd")
 const SHELF := 0.94        # as Butcher.SHELF. This file must not name a script that knows the foods: they are being collected while it loads
 
 var cards := {
@@ -50,8 +52,6 @@ var crates := {
 
 
 static func _shelf(x: float, turn: float) -> Vector3:
-	var t := Table.on("block")
-	var p := t.out(Vector2(-x, 0.485))                         # you stand at its -z
-	var at := Vector3(p.x, p.y, rad_to_deg(t.turn) + 180.0 + turn)
-	t.free()
-	return at
+	var block: Array = PLACES.TABLES.block                     # where, turned by how much
+	var way := Basis(Vector3.UP, block[1]) * Vector3(-x, 0, 0.485)      # you stand at its -z
+	return Vector3(block[0].x + way.x, block[0].y + way.z, rad_to_deg(block[1]) + 180.0 + turn)

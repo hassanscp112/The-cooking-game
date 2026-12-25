@@ -215,9 +215,9 @@ func lay(to: Transform3D, on_hook: bool) -> void:
 
 
 ## Somebody tips it out: its rim is here, and so far over
-func tip_at(at: Transform3D) -> void:
+func tip_at(at: Transform3D, still := 0.35) -> void:
 	_held_at = at
-	_held_t = 0.35
+	_held_t = still
 
 
 ## where an idle left hand waits while this hangs on its arm, seen from the head
@@ -250,6 +250,11 @@ func frame(dt: float) -> void:
 				_t = 9.0
 				Sfx.play("wicker", global_position, 0.5)
 		return
+	# an empty one on an arm is nothing to empty hands: they mean the ground or the hook behind it
+	var me := kitchen.my_cook()
+	var solid_ := CARRIED if things or me == null or me.hands.any(func(h: Hand) -> bool: return h.held != null) else 0
+	if collision_layer != solid_:
+		collision_layer = solid_
 	var goal := _hang(c, minf(dt, 0.05))
 	_tilted = move_toward(_tilted, 1.0 if _held_t > 0.0 else 0.0, dt * 5.0)
 	if _tilted > 0.0:

@@ -41,7 +41,7 @@ func _ready() -> void:
 		k.parts.erase(real_evening)
 		real_evening.name = "Real_Evening"
 		real_evening.free()
-	var all := [_a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _of_another_part, _together, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
+	var all := [_same_words, _a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _long_pieces, _of_another_part, _together, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _behind, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
 	if only == PackedStringArray(["_real_soup"]):
 		all = [_real_soup]
 	for t: Callable in all:
@@ -55,8 +55,27 @@ func _ready() -> void:
 		k.tidy()
 		soup.dish.clear()
 		await wait(0.5)
+	for key: String in _bends:
+		if _bends[key][0] > Puppet.BENDS + 0.1:
+			check("no wrist bends that far: " + key, false, _bends[key])
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
+
+
+var _bends := {}
+
+
+## how far wrists are bent, by what somebody is doing
+func _process(_dt: float) -> void:
+	if g == null:
+		return
+	for t: Traveler in g.who.values():
+		if is_instance_valid(t) and t.puppet:
+			for s in 2:
+				var key := "%s %s %s" % [t.state, t.how, "RL"[s]]
+				var b := t.puppet.bent(s)
+				if b > _bends.get(key, [0.0])[0]:
+					_bends[key] = [b, t.kind]
 
 
 func wait(s: float) -> void:
@@ -182,7 +201,7 @@ func _biting() -> void:
 				last = Ware.eaten(it)
 		check(kind + ": stays in its hand", apart < 0.22, apart)
 		check(kind + ": only gets less", not back and last > 0.8, last)
-		check(kind + ": is gone when it is eaten", await until(func() -> bool: return k.thing(id) == null, 5.0) and not t._holding, t.state)
+		check(kind + ": is gone when it is eaten", await until(func() -> bool: return k.thing(id) == null, 20.0) and not t._holding, t.state)          # some take a nap first
 		check(kind + ": and off it goes, there is nothing to bring back", await until(func() -> bool: return t.state == "leaving", 5.0), t.state)
 		await empty()
 	# a loaf in the bread basket isn't served, and nobody eats the board
@@ -239,6 +258,63 @@ func _scooping() -> void:
 	await until(func() -> bool: return not t._holding, 25.0)
 	await empty()
 	k.remove_item(plate.id)
+
+
+## What travelers ask of the parts of the kitchen is asked with so many words. A part that uses the same word for something else stops
+## a traveler in the middle of a meal. Two parts once had a `handful` with other arguments
+func _same_words() -> void:
+	for word: Array in [["eats", 1], ["eaten_from", 2], ["fish_on", 1], ["handful", 1]]:
+		var other := k.parts.filter(func(p: Node) -> bool: return p.has_method(word[0]) and p.get_method_argument_count(word[0]) != word[1])
+		check(word[0] + " means the same to all", other.is_empty(), other)
+
+
+## a kebab on a plate or in a bowl: bit by bit, never whole between two fingers
+func _long_pieces() -> void:
+	var grill := Stand.SomeRolls.new()
+	k.add_child(grill)
+	k.parts.append(grill)
+	var dish := Stand.add(k, "dish", Vector3(0.3, 1.003, 0.47))
+	for it: Item in [dish, bowl(4)]:
+		put(it, Vector3(0.3, 1.003, 0.47))
+		var one := Stand.add(k, "long_one", Vector3(0.3, 1.04, 0.47)) as Stand.SomeLongOne
+		var number := one.id
+		await wait(1.0)
+		var t := guest()
+		check(it.kind + ": comes for it", await until(func() -> bool: return t._holding and t.bowl == it, 25.0) and it.cargo.has(one), [t.state, it.cargo.size()])
+		check(it.kind + ": with its fingers", await until(func() -> bool: return t.how == "scoop" and t._lump != null, 12.0) and t._bits.is_empty(), [t.how, t._bits.size()])
+		var whole := false
+		var steps := [0.0]
+		while is_instance_valid(t) and t.state not in ["returning", "leaving"]:
+			await get_tree().process_frame
+			whole = whole or t._bits.has(one)
+			if is_instance_valid(one) and one.least > steps[-1]:
+				steps.append(one.least)
+		check(it.kind + ": bit by bit", not whole and steps.size() > 4 and steps[-1] > 0.95, steps)
+		check(it.kind + ": it is gone", await until(func() -> bool: return not t._holding, 25.0) and k.thing(number) == null and it.cargo.is_empty(), t.state)
+		await empty()
+		put(it, Vector3(-0.9, 1.003, 0.10))
+	k.parts.erase(grill)
+	grill.queue_free()
+	k.remove_item(dish.id)
+
+
+## a friend who came while it ate is a second behind: the host is done, here it still chews. Its last face shows all the same
+func _behind() -> void:
+	for way: Array in [["all", "pleased"], ["bounce", "delighted"], ["half", "salty"]]:
+		var t := guest()
+		var b := bowl()
+		fill(b)
+		put(b, Vector3(0.3, 1.003, 0.47))
+		if not await until(func() -> bool: return t.state == "eating", 60.0):
+			check("eats, " + way[0], false, t.state)
+			continue
+		t.eats = way[0]
+		t.why = "salty"
+		await wait(0.5)
+		g._done(g.who.find_key(t), 0.3, true, false)
+		check("its last face, " + way[0], t.face.shown == way[1] and t.state == "returning", [t.face.shown, t.state])
+		await until(func() -> bool: return g.who.is_empty(), 60.0)
+		k.tidy()
 
 
 ## rice, dolma: only their own part knows what lies on a plate or in a bowl
@@ -468,6 +544,7 @@ func _slip_and_coins() -> void:
 func _how_much() -> void:
 	var e := evening({})
 	var spat := [0]
+	g.next_kind = "wanderer"                                # the sleeper naps after the best ones, and has more faces
 	for how: String in ["spits", "half", "all", "bounce"]:
 		e.says = {face = {spits = "burnt", half = "sour", all = "pleased", bounce = "delighted"}[how], eats = how, coins = 0, line = ""}
 		var b := served()
@@ -501,6 +578,7 @@ func _how_much() -> void:
 	check("half a bread lies on the counter again", await until(func() -> bool: return t2.state == "leaving", 80.0) and is_instance_valid(it) and it.global_position.y > 0.99 and Ware.eaten(it) > 0.3 and Ware.eaten(it) < 0.7, [t2.state, Ware.eaten(it)])
 	await empty()
 	e.free()
+	g.next_kind = ""
 
 
 ## nods off when it takes long; food wakes it
@@ -877,7 +955,7 @@ func _sizes() -> void:
 			await get_tree().process_frame
 			for s in 2:
 				if t.state == "tasting" and t.face.shown == "":
-					var off := t.puppet.joint("hand_" + Puppet.SIDES[s]).distance_to(t.hands[s].now.origin)
+					var off := t.puppet.tips(s).distance_to(t.puppet.tips(s, t.hands[s].now))
 					far = maxf(far, off)
 			near = minf(near, b.global_position.distance_to(t.face.global_position))
 		check("its hands stay at the bowl, size %s" % z, far < 0.03, far)

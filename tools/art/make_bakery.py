@@ -201,7 +201,73 @@ def flour_dish():
     return v, t, paint
 
 
-TOOLS = {'Pin': pin, 'Trough': trough, 'Leaven': leaven, 'Flour_Dish': flour_dish}
+def stick():
+    """a hazel stick for bread over the fire: bark where the hand is, peeled and pointed at the other end. Its tip looks to -Z, zero is where the hand's end begins"""
+    zs = np.array([.130, .1285, .10, .05, .0, -.06, -.13, -.20, -.262, -.268, -.34, -.42, -.50, -.548, -.566, -.572])
+    rs = np.array([.0062, .0086, .0088, .0086, .0088, .0085, .0084, .0083, .0083, .0076, .0074, .0072, .0069, .0066, .0040, .0008])
+    v, t = lathe(np.stack([rs, zs], 1)[::-1], 10)
+    v = v[:, [0, 2, 1]]                                      # it lies along z
+    t = t[:, ::-1]
+    z = v[:, 2]
+    bend = step(-.30, .13, z)                                # grown, not turned: a little crooked, but straight where the bread goes
+    v[:, 0] += .0045 * np.sin((z + .30) * 13) * bend
+    v[:, 1] += .0030 * np.sin((z + .30) * 17 + 1) * bend
+    knot = np.exp(-((z - .062) / .010) ** 2) + np.exp(-((z + .135) / .009) ** 2)
+    v[:, 0] += .0022 * knot * np.sign(v[:, 0] + 1e-6)
+    bark = Scan(scan('bark_dark-smooth'), .85, 1.15, (1.05, .93, .78))
+    wood = Scan(scan('wood_oiled-worn-table'), .55, 1.55, (1.10, 1.0, .80))
+
+    def paint(p, n):
+        a = np.arctan2(p[:, 1], p[:, 0]) / (2 * np.pi)
+        b = bark.at(p[:, 2] / .20, a * .35 + .2) * (.80 + .45 * N1.fbm(p * [160, 160, 40], 1., 3))[:, None]
+        w = wood.at(p[:, 2] / .60, a * .16 + .3) * (.82 + .32 * N1.fbm(p * [240, 240, 24], 1., 3))[:, None]
+        edge = step(-.2660, -.2645, p[:, 2] + .003 * np.sin(a * 2 * np.pi * 2 + 1))
+        c = mix(w, b, edge)
+        c = mix(c, hexc('#8d7850') * (.8 + .4 * N1.fbm(p * 300, 1., 2))[:, None], step(.1286, .1296, p[:, 2]))      # where it was cut off
+        burnt = step(-.545, -.570, p[:, 2]) * .55 + .25 * step(.55, .75, N1.fbm(p * [90, 90, 20], 1., 2)) * step(-.30, -.52, p[:, 2])
+        return mix(c, hexc('#2a1d14'), burnt)
+    return v, t, paint
+
+
+def stick_jar():
+    """a tall narrow clay jar for them"""
+    v, t = lathe([(.040, 0), (.046, .002), (.050, .030), (.052, .070), (.049, .110), (.046, .132), (.0495, .142), (.0475, .146), (.044, .144), (.0425, .132),
+                  (.045, .110), (.047, .070), (.044, .030), (.030, .012), (.0, .010)], 18)
+    v = rough(v, 38., .0030)
+    clay = Scan(scan('clay_fired-pot'), .9, .80, (1., .86, .72))
+
+    def paint(p, n):
+        a, r = np.arctan2(p[:, 2], p[:, 0]), np.hypot(p[:, 0], p[:, 2])
+        c = clay.at(a / 2.2, p[:, 1] / .18) * (.70 + .5 * N1.fbm(p * [36, 180, 36], 1., 3))[:, None]
+        glaze = step(.0, .010, p[:, 1] - .104 - .012 * np.sin(a * 3 + 1) - .008 * np.sin(a * 7))                    # dipped in once, it ran
+        c = mix(c, c * hexc('#5d6b4c') * 2.0, glaze * .75)
+        inner = step(.0, .4, -(n[:, 0] * p[:, 0] + n[:, 2] * p[:, 2]) / np.maximum(r, .01))
+        c = c * (1 - .55 * inner * step(.140, .100, p[:, 1]))[:, None]
+        return c * (1 - .4 * step(.010, .0, p[:, 1]))[:, None]
+    return v, t, paint
+
+
+def dumpling():
+    """a bit of dough pinched off between thumb and finger: thin in the middle, thick at both ends. Its picture comes from dough/dumpling.gdshader"""
+    line = [(.0, -.0140), (.0042, -.0134), (.0074, -.0112), (.0090, -.0078), (.0092, -.0040), (.0086, .0), (.0088, .0040), (.0092, .0078), (.0078, .0114), (.0046, .0140), (.0, .0150)]
+    v, t = lathe(line, 13)
+    v = v[:, [0, 2, 1]]
+    t = t[:, ::-1]
+    x, y, z = v.T.copy()
+    dent = np.exp(-((z - .001) / .0062) ** 2)
+    v[:, 0] = x * (1 - .52 * dent * step(-.004, .006, np.abs(x) - .1 * np.abs(y)))      # where it was held
+    v[:, 1] = y * (1 + .20 * dent) + .0016 * np.sin(z * 190)
+    v[:, 0] += .0028 * np.sin(z * 120 + .6)                                             # torn off with a turn
+    a = z * 26
+    v[:, 0], v[:, 1] = v[:, 0] * np.cos(a) - v[:, 1] * np.sin(a), v[:, 0] * np.sin(a) + v[:, 1] * np.cos(a)
+    v[:, 1] -= v[:, 1].min()
+
+    def paint(p, n):
+        return np.broadcast_to(hexc('#c9b083'), p.shape).copy()
+    return v, t, paint
+
+
+TOOLS = {'Pin': pin, 'Trough': trough, 'Leaven': leaven, 'Flour_Dish': flour_dish, 'Stick': stick, 'Stick_Jar': stick_jar, 'Dumpling': dumpling}
 
 
 def tools():

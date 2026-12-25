@@ -198,6 +198,14 @@ func settle() -> void:
 	collision_layer = 0 if afloat and by_spoon else CARRIED if led else LAYER
 	collision_mask = 0 if led else 1 | LAYER
 	var still := led or shelved or not mine()
+	var way_ := RigidBody3D.FREEZE_MODE_STATIC if shelved else RigidBody3D.FREEZE_MODE_KINEMATIC      # what nobody took yet costs the physics nothing
+	if freeze_mode != way_ and not _own_freeze():
+		freeze_mode = way_
+	if shelved and _dozes():
+		quiet = 9.0
+		set_physics_process(false)
+	elif not is_physics_processing():
+		set_physics_process(true)
 	if freeze != still:
 		freeze = still
 		if not still:
@@ -210,6 +218,16 @@ func settle() -> void:
 	if physics_interpolation_mode != way:
 		physics_interpolation_mode = way
 		reset_physics_interpolation()
+
+
+## in its crate it has nothing to do at all
+func _dozes() -> bool:
+	return false
+
+
+## a slice says itself how it is held fast, see cutting/food.gd
+func _own_freeze() -> bool:
+	return false
 
 
 ## thrown
@@ -257,7 +275,7 @@ func _physics_process(dt: float) -> void:
 		quiet = 0.0
 		return
 	quiet = quiet + dt if linear_velocity.length_squared() < 0.0004 and angular_velocity.length_squared() < 0.01 else 0.0
-	if global_position.y < 0.6:                              # fell off the cart: hop back after a moment
+	if global_position.y < 0.6 and global_position.distance_squared_to(home.origin) > 0.09:      # fell off the cart: hop back after a moment
 		_lost += dt
 		if _lost > 2.2:
 			_lost = 0.0
@@ -436,7 +454,7 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	_last_v = st.linear_velocity
 	for i in st.get_contact_count():
 		var other := st.get_contact_collider_object(i)
-		if other is Item and not other.mine() and other.holders.is_empty() and other.carrier == null:
+		if mine() and other is Item and not other.mine() and other.holders.is_empty() and other.carrier == null:
 			kitchen.claim.call_deferred(other)
 		var hit := st.get_contact_impulse(i).length() / mass
 		if _clack <= 0.0 and hit > 0.22 and bump > 0.12:

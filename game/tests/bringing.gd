@@ -218,9 +218,9 @@ func _barrow() -> void:
 	check("you stand between its handles", Vector2(b.global_position.x, b.global_position.z).distance_to(c.place) < 0.5, c.place)
 	for h in c.hands:
 		check("the hand is on its handle", ShapeMath.one(b.card.solid[2 if h.side > 0 else 3], b.global_transform.affine_inverse() * (h.shown * Vector3(0, -0.020, -0.03))) < 0.03, ShapeMath.one(b.card.solid[2 if h.side > 0 else 3], b.global_transform.affine_inverse() * (h.shown * Vector3(0, -0.020, -0.03))))
-	c.place = Vector2(-4.2, 7.4)
+	c.place = Vector2(-4.2, 8.6)
 	c.yaw = -PI * 0.5
-	await wait(0.6)
+	await wait(1.0)
 	var from := wheel(b)
 	f.walk = Vector2(0, -1)
 	var worst := 0.0
@@ -242,9 +242,20 @@ func _barrow() -> void:
 	check("nobody walks through it", k.room_for(q, q, 0.0).distance_to(q) > 0.2, k.room_for(q, q, 0.0).distance_to(q))
 
 
+## a place so far from there with nothing in between: the kitchen gets fuller and fuller
+func free_way(to: Vector2, far: float) -> Vector2:
+	for i in 32:
+		var way := Vector2.from_angle(i * TAU / 32.0)
+		if range(8, int(far * 10.0) + 4).all(func(n: int) -> bool: return k.room_for(to + way * n * 0.1, to + way * n * 0.1).distance_to(to + way * n * 0.1) < 0.01):
+			return to + way * far
+	return to + Vector2(far, 0)
+
+
 func _barrow_load() -> void:
 	var b := bw()
 	w._do_clear(1)
+	while w.stacks[0].parts.size() > w.stacks[0].most - 2:      # the saws have laid some on it
+		w.stacks[0].take_last()
 	await wait(0.3)
 	var rounds := w.stacks[0].parts.size()
 	for i in 3:
@@ -273,8 +284,9 @@ func _barrow_load() -> void:
 	check("its handles still take the barrow", f.hand().held == b, f.hand().held)
 	var c := k.my_cook()
 	var s := w.stacks[0]
-	c.place = Vector2(s.global_position.x + 2.9, s.global_position.z)
-	c.yaw = PI * 0.5
+	c.place = free_way(Vector2(s.global_position.x, s.global_position.z), 2.9)
+	c.yaw = atan2(c.place.x - s.global_position.x, c.place.y - s.global_position.z)
+	b.dir = c.yaw
 	await wait(0.8)
 	check("beside the pile it pours out", f.job == "tip", [f.job, wheel(b), s.global_position])
 	await press()

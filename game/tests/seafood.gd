@@ -277,7 +277,7 @@ func _threading() -> void:
 	if got == null:
 		return
 	var cr: Vector3 = Pantry.lines().shrimp.stands.origin
-	await stand(0.45, -3.2, cr + Vector3.UP * 0.05)
+	await stand(0.95, -3.35, cr + Vector3.UP * 0.05)           # between the butcher's block and the stream
 	check("over the shrimps it says thread", f.job == "thread", f.job)
 	await click()
 	await wait(0.9)

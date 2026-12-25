@@ -3,7 +3,7 @@ extends "res://tests/tools.gd"
 
 
 func _all() -> Array:
-	return [_burst_and_crush, _held_it_cuts, _swept_up_whole, _crush_by_finger, _leaves_fall_apart, _leaves_by_finger, _off_the_bone, _bone_by_finger, _only_knocks]
+	return [_burst_and_crush, _held_it_cuts, _swept_up_whole, _crush_by_finger, _leaves_fall_apart, _leaves_by_finger, _off_the_bone, _bone_by_finger, _nothing_flies, _only_knocks]
 
 
 func _garlic() -> Food:
@@ -254,6 +254,31 @@ func _bone_by_finger() -> void:
 	await wait(1.6)
 	_opened("by finger", leg, much)
 	f.by_finger = false
+
+
+## the light bone must not be thrown about by the meat that lands beside it
+func _nothing_flies() -> void:
+	_room()
+	await wait(0.2)
+	var far := 0.0
+	for i in 40:
+		var turn := i * 0.7
+		var at := Transform3D(Basis(Vector3.UP, turn), Vector3(-0.40, Kitchen.TOP + 0.0185, -0.47))
+		var leg := k.make("chicken", k.new_id(), at) as Food
+		for n in i % 3 + 1:
+			await get_tree().process_frame
+		leg.global_transform = at
+		k.get_node("Cuts").boning.finish(leg)
+		var all := _all_of(leg.id)
+		var was := all.map(func(o: Food) -> Vector3: return o.global_position)
+		for n in 24:
+			await get_tree().physics_frame
+		for n in all.size():
+			far = maxf(far, (all[n].global_position - was[n]).length())
+		for o: Food in all:
+			k.vanish(o)
+		await get_tree().physics_frame
+	check("forty legs, and no piece jumps away", far < 0.03, far)
 
 
 func _only_knocks() -> void:

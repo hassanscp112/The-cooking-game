@@ -50,6 +50,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var l := f.cook.kitchen.get_node("Liquids") as Liquids
 	var ml: float = l.brews[it.id].amount() if l.brews.has(it.id) else 0.0
 	var due := 0.0
+	var most := 2.4 if it.card.has("scoops") else 2.1
 	if _wet and ml > 12.0:                                   # a little further than it needs, so that it runs in a good stream
 		var h := Hollow.of(it)
 		var full := ml + l._taken(it, h, ml)
@@ -57,8 +58,21 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			due += 0.05
 		l.hurry(it, 0.2)
 	elif not _wet:                                           # nothing but rice: that is thrown away
-		due = 2.1
+		due = most
 	_more = clampf(_more + drag.y * 3.4, -0.6, 1.4)
-	_tip = clampf(move_toward(_tip, due + _more, dt * 1.7) if _t > 0.12 else 0.0, 0.0, 2.1)
+	_tip = clampf(move_toward(_tip, due + _more, dt * (1.7 if _wet else 3.0)) if _t > 0.12 else 0.0, 0.0, most)
 	_shown = Glide.ease_to(_shown.x, _shown.y, _tip, 0.12, dt)
 	return _over(_shown.x, _spot + Vector3.UP * HIGH + f.cook.facing() * (Vector3(0.27, 0, 0.12) if it.card.has("two") else Vector3(0.10, 0, 0)))
+
+
+## a scoop and a sack have no wall that holds water: they go over like where one pours grain
+func _over(tip: float, place := Vector3.INF) -> Transform3D:
+	if Hollow.of(f.hand().held) != null:
+		return super._over(tip, place)
+	if _dry == null:
+		_dry = preload("res://input/jobs/grain_pour.gd").new()
+		_dry.f = f
+	return _dry._over(tip, place)
+
+
+var _dry: HandJob

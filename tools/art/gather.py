@@ -842,7 +842,7 @@ def hazel():
     b.put('Hazel_Bush')
     b = Tris()
     at = lambda s: np.array([.012 * math.sin(s * 5), 2.4 * s, .010 * math.sin(s * 4 + 1)])
-    b.tube([at(s) for s in (0, .25, .5, .75, 1.)], [.015, .0135, .0115, .009, .005], 6, WOOD, 1.2)
+    b.tube([at(s) for s in (0, .25, .5, .75, 1.)], [.015, .0135, .0115, .009, .005], 6, BARK, 1.2)
     for j in range(4):
         c = j * 2.4
         twig(b, at(.66 + .11 * j), (math.cos(c), .9, math.sin(c)), .34, .2)

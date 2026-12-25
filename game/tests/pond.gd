@@ -161,6 +161,10 @@ func _do(c: String) -> void:
 		"bare":                                             # as if hazel grew in this forest: only the first rod is there
 			for i in range(1, Fishing.RODS):
 				part.rods[i].make(-1.0)
+		"rods":                                             # somebody has already made all of them
+			for r in part.rods:
+				r.own_made = r.id > Fishing.FIRST
+				r.make(1.0)
 		"port":                                             # the host writes down which port it got, so several tests can run at once
 			FileAccess.open(out.path_join("port"), FileAccess.WRITE).store_string(str(Net.port))
 		"meet":                                             # and a friend waits for that and joins

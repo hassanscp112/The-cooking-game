@@ -211,6 +211,8 @@ func _roll(dt: float, drag: Vector2) -> Transform3D:
 	var row := _on.global_position + _on.global_basis.z * (_on.front() + 0.004) + see.z * 0.050 + Vector3.UP * (top + 0.024)
 	_r = Transform3D(lean * Basis(Vector3.UP, 0.10), row + see.x * 0.135)
 	_l = Transform3D(lean * Basis(Vector3.UP, -0.10), row - see.x * 0.135)
+	if f.second():                                           # the other one is full: this one does it from the middle, going to and fro a little
+		_r.origin = row + see.x * 0.05 * sin(_s * 5.0)
 	return _r
 
 

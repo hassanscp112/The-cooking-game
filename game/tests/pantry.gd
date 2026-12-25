@@ -37,6 +37,7 @@ func from_crate(kind: String) -> Item:
 
 func _taking() -> void:
 	check("every crate is full", full())
+	check("no two parts of the kitchen took the same place in the pantry", shared_places().is_empty(), shared_places())
 	for kind: String in ["carrot", "onion", "mushroom", "meat"]:
 		var were := crate(kind).ids.duplicate()
 		var it: Item = await from_crate(kind)
@@ -301,3 +302,15 @@ func _sacks() -> void:
 	k.release(f.hand())
 	await wait(6.0)
 	check("the sacks are full again", sacks.all(func(s: Item) -> bool: return grains.ml(s) > 900.0), sacks.map(func(s: Item) -> float: return grains.ml(s)))
+## crates that stand in each other (a cheese or a pumpkin has none, so they may stand closer than two crates)
+func shared_places() -> Array:
+	var out := []
+	var all: Array = (k.get_node("Pantry") as Pantry).crates
+	for i in all.size():
+		for j in i:
+			var a: Pantry.Crate = all[i]
+			var b: Pantry.Crate = all[j]
+			var q := a.global_transform.affine_inverse() * b.global_position
+			if absf(q.x) < (a.half.x + b.half.x) * 0.5 and absf(q.z) < (a.half.z + b.half.z) * 0.9 and absf(q.y) < 0.08:
+				out.append([a.kind, b.kind])
+	return out

@@ -83,24 +83,23 @@ var crates := {
 	turmeric = {thing = "turmeric_bowl", rack = Vector2(3.22, 0), turn = 60},
 	oil = {thing = "oil_cruet", rack = Vector2(3.72, 0), turn = 25},
 	honey = {thing = "honey_pot", rack = Vector2(4.26, 0), turn = -20},
-	pepper = {rack = Vector2(0, 1)},                         # sausage, column 1, comes from the pizza
+	potato = {rack = Vector2(0, 1)},
+	beetroot = {rack = Vector2(1, 1)},
 	tomato = {rack = Vector2(2, 1)},
 	chili = {rack = Vector2(3, 1)},
 	spinach = {rack = Vector2(4, 1)},
 	chicken = {rack = Vector2(0, 2)},
 	bone = {rack = Vector2(1, 2)},
-	marinated_beef = {rack = Vector2(3.40, 2), bare = [[0.0, -0.012, 84.0]]},      # buns and a cheese, column 2 to 3, come from the burger
-	marinated_chicken = {rack = Vector2(4.06, 2), bare = [[0.0, -0.012, 95.0]]},
+	pepper = {rack = Vector2(2, 2)},
+	marinated_beef = {rack = Vector2(2.87, 2), bare = [[0.0, 0.0, 12.0]]},
+	marinated_chicken = {rack = Vector2(3.61, 2), bare = [[0.0, 0.0, 12.0]]},
 	# the low back of the wagon
 	lentils = {thing = "lentil_sack", tail = Vector3(-0.090, -0.112, 20), also = ["sack_scoop"]},
 	peas = {thing = "pea_sack", tail = Vector3(-0.090, 0.084, 130), also = ["sack_scoop"]},
 	rice = {thing = "small_rice_sack", tail = Vector3(0.100, 0.084, 250), also = ["sack_scoop"]},
 	flour = {thing = "flour_sack", tail = Vector3(0.100, -0.112, 300), also = ["sack_scoop"]},
 	sack_scoop = {thing = "sack_scoop", tail = Vector3(-0.115, -0.268, 88)},
-	# on the ground: roots at the wagon's other end, two pumpkins beside its back
-	potato = {tail = Vector3(1.900, -0.030, 6), floor = 0.0},
-	beetroot = {tail = Vector3(1.880, 0.270, -5), floor = 0.0},
-	pumpkin = {tail = Vector3(-0.330, -0.270, 40), floor = 0.0, bare = [[0.0, 0.0, 12.0], [0.030, 0.165, 200.0]]},
+	pumpkin = {tail = Vector3(-0.330, -0.270, 40), floor = 0.0, bare = [[0.0, 0.0, 12.0], [0.030, 0.165, 200.0]]},      # two on the ground beside it
 }
 
 ## seven dots by seven, nothing like a cross

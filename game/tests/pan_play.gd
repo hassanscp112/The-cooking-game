@@ -8,20 +8,6 @@ func _fry() -> Frying:
 	return main.kitchen.get_node("Frying")
 
 
-func _mix(g: float, holds: float) -> void:
-	var k := main.kitchen
-	var m := k.get_node_or_null("Mortars")
-	if m == null:
-		m = load("res://tests/pan_mix.gd").new()
-		m.name = "Mortars"
-		k.add_child(m)
-	m.holds = holds
-	for o in k.items:
-		if o.kind == "bowl":
-			m.left[o.id] = g
-			break
-
-
 func _do(line: String) -> void:
 	var w := line.split(" ", false)
 	if w.is_empty():
@@ -33,7 +19,11 @@ func _do(line: String) -> void:
 		"beef":
 			InPan.fill(k, InPan.cut(k, InPan.whole(k, "meat")[0], 0.022).slice(1, 4))
 		"whole":                                             # whole ones, which every table knows
-			InPan.fill(k, InPan.whole(k, "mushroom").slice(0, 3) + InPan.whole(k, "onion").slice(0, 2) + InPan.whole(k, "carrot").slice(0, 1))
+			var some := InPan.whole(k, "mushroom").slice(0, 3) + InPan.whole(k, "onion").slice(0, 2)
+			InPan.fill(k, some)
+			for i in some.size():                              # side by side: what lies on top of the others is not in the pan, and a hand would take it
+				var a := TAU * i / some.size()
+				some[i].global_position = InPan.pan(k).global_position + Vector3(cos(a) * 0.07, 0.07, sin(a) * 0.07)
 		"lies":                                              # one line per piece in the pan, to compare tables
 			for id: int in _fry().pans:
 				var t: Tumble = _fry().pans[id]
@@ -74,19 +64,17 @@ func _do(line: String) -> void:
 				await get_tree().process_frame
 		"state":                                             # state NAME: everything about the pan that has to be alike at every table
 			_state(w[1])
-		"mix":                                               # mix GRAMS [HOLDS]: one of the bowls is full of falafel mix
-			_mix(float(w[1]), float(w[2]) if w.size() > 2 else 0.9)
+		"mix":                                               # mix GRAMS: a bowl of falafel mix stands next to the pan
+			PanMix.bowl(k, float(w[1]))
 		"load":                                              # load N: so many are in the falafel maker
-			_mix(1.0, 0.9)
 			var m: Mould = k.items.filter(func(o: Item) -> bool: return o is Mould)[0]
-			m.heap_up(k.get_node("Mortars")._what(100.0), int(w[1]))
+			m.heap_up(PanMix.handful(100.0), int(w[1]))
 		"falafel":                                           # falafel N [HOLDS]: so many lie in the pan
-			_mix(1.0, float(w[2]) if w.size() > 2 else 0.9)
 			for i in int(w[1]):
 				var a := i * 2.4
 				var p := InPan.pan(k).global_position + Vector3(cos(a), 0, sin(a)) * 0.092 * sqrt((i + 0.3) / float(w[1])) + Vector3.UP * 0.05
 				var o := k.make("falafel", k.new_id(), Transform3D(Basis(Vector3.UP, a), p)) as Falafel
-				o.made_of(k.get_node("Mortars")._what(25.0), 25.0)
+				o.made_of(PanMix.handful(25.0, float(w[2]) if w.size() > 2 else 0.9), 25.0)
 				o.fly(Vector3.DOWN * 0.2, Vector3.ZERO)
 		"batter":                                            # batter ML: beaten eggs are poured into the pan
 			k.get_node("Liquids").fill(InPan.pan(k), {egg_white = float(w[1]) * 0.67, egg_yolk = float(w[1]) * 0.33}, 18.0)
@@ -173,7 +161,7 @@ func _state(at: String) -> void:
 	var f := _fry()
 	for id: int in f.pans:
 		var i: Skillet = f.irons[id]
-		print("STATE %s pan heat %.2f fat %.1f burns %d singed %d lid %d held %d" % [at, i.heat, i.fat(), int(f.blaze.on(id)), int(f.blaze.singed.has(id)), int(f.lids.has(id)), k.thing(id).holders.size()])
+		print("STATE %s %s heat %.2f fat %.1f burns %d singed %d lid %d held %d" % [at, "pan" if k.thing(id).kind == Frying.PAN else k.thing(id).kind, i.heat, i.fat(), int(f.blaze.on(id)), int(f.blaze.singed.has(id)), int(f.lids.has(id)), k.thing(id).holders.size()])
 		for b in i.t.bits:
 			var p := i.t.now.affine_inverse() * b.at.origin
 			print("STATE %s in_%d_%s x %.3f z %.3f side %d done %.2f" % [at, b.id, k.thing(b.id).kind, p.x, p.z, b.side, f.sears[b.id].done if f.sears.has(b.id) else -1.0])

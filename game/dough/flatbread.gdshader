@@ -10,6 +10,7 @@ uniform vec4 ways = vec4(1.0, 0.0, 0.0, 0.0);        // how much of each: lies f
 uniform vec4 ways_late = vec4(1.0, 0.0, 0.0, 0.0);   // the same a moment ago: its rim comes last
 uniform vec4 roll = vec4(0.2, 0.04, 0.03, 0.0);      // what it is wrapped round: length, width, thickness. shut 0..1
 uniform float shut_late = 0.0;
+uniform float pinch = 0.0;                           // a fist closes it at its lower end, however open it is above
 uniform mat4 line = mat4(1.0);                       // the line it hangs over is its Z
 uniform vec2 over = vec2(0.02, 0.1);                 // how round, and half how long that is
 uniform vec4 held = vec4(0.0, 0.0, 0.16, 0.0);       // where it is held, x and z, and how stiff it is
@@ -61,6 +62,7 @@ vec2 path(float s, float f, float r, float g, float top, float most) {
 }
 
 vec3 wrapped(vec2 q, float shut) {
+	shut = mix(shut, 1.0, pinch * smoothstep(0.030, 0.085, q.y));
 	float e = smoothstep(roll.x * 0.5 - 0.02, roll.x * 0.5 + 0.045, abs(q.y)) * smoothstep(0.35, 1.0, shut);
 	float w = max(roll.y * (1.0 - 0.30 * e), 0.014);
 	float t = max(roll.z * (1.0 - 0.55 * e), 0.012);
@@ -111,7 +113,7 @@ vec3 lying(vec2 q, float m, float up) {
 	p.y += bubbles * (0.0016 + 0.0016 * sin(q.x * 43.0 + 1.3) * sin(q.y * 37.0) + 0.004 * m * m * m * (0.5 + 0.5 * sin(atan(q.y, q.x) * 4.0 + 0.8)));
 	if (blow > 0.0) {
 		vec2 o = q / half_;
-		p.y += up * blow * 0.050 * pow(max(1.0 - dot(o, o), 0.0), 0.85);
+		p.y += up * blow * 0.52 * min(half_.x, half_.y) * pow(max(1.0 - dot(o, o), 0.0), 0.85);
 	}
 	return p;
 }

@@ -24,6 +24,7 @@ var _rag := 0.0
 var _lace := 0.0
 var _hiss := 0.0
 var _roll := 0.0
+var _turn := TURN
 var _force := 0.0
 var _told := 0.0
 var _over := true
@@ -95,7 +96,7 @@ func _foot() -> Vector3:
 
 
 func _pose() -> Transform3D:
-	var b := f.cook.facing() * Basis(Vector3.UP, TURN) * Basis(Vector3.BACK, _roll)
+	var b := f.cook.facing() * Basis(Vector3.UP, _turn) * Basis(Vector3.BACK, _roll)
 	return Transform3D(b, _foot() + Vector3.UP * _y)
 
 
@@ -104,6 +105,9 @@ func hover(_dt: float) -> Variant:
 		return null
 	_y = _p.high + REACH
 	_roll = 0.0
+	# its handle is the same both ways round: the way it was taken stays, or the whole arm would turn over
+	var wrist := Basis(Vector3.UP, TURN) * f.hand().grip.basis.z
+	_turn = TURN if wrist.z > 0.0 else TURN - PI
 	return _pose()
 
 
@@ -211,7 +215,9 @@ func left(_dt: float) -> Variant:
 	if on == null:
 		return null
 	var t := h.aim if h.aim else _pose() * h.grip
-	return [t * Transform3D(Basis(Vector3.UP, -2.0 * TURN), Vector3(0.0, 0.030, -0.030)) * Transform3D(Basis(), Vector3(0, 0, 0.030)), 0.10]
+	# it comes from the cook's left, whichever way round the right fist holds the handle
+	var b := f.cook.facing() * Basis(Vector3.UP, -TURN)
+	return [Transform3D(b, t * Vector3(0, 0, -0.030) + Vector3.UP * 0.030) * Transform3D(Basis(), Vector3(0, 0, 0.030)), 0.10]
 
 
 func end(_m: float, _s: float) -> void:

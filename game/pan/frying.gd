@@ -320,7 +320,7 @@ func _physics_process(_dt: float) -> void:
 			continue
 		var t: Tumble = pans[id]
 		var inv := pan.global_transform.affine_inverse()
-		for o in kitchen.items:
+		for o: Item in kitchen.free_ones():
 			if not o.card.get("food", false) or o.freeze or o.inside or o.carrier or o.holders or o.afloat or o is Dough or o.card.has("bakes") or o.card.has("bulk"):
 				continue
 			var p := inv * o.global_position
@@ -367,12 +367,35 @@ func _spill(pan: Item, b: Tumble.Bit) -> void:
 			var to := into.global_position - o.global_position
 			var room := maxf(0.0, flat.x - o.wide() - 0.02)
 			var off := Vector3(to.x, 0, to.z)
-			v = (off.limit_length(maxf(0.0, off.length() - room * 0.6)) / fall).limit_length(1.2) + Vector3.UP * minf(v.y, 0.0) * 0.5
+			off = off.limit_length(maxf(0.0, off.length() - room * 0.6)) if o.wide() < 0.035 or flat.y > 0.035 else off + _beside(o, into, flat.x, t.bits.any(func(x: Tumble.Bit) -> bool: var y := kitchen.thing(x.id); return y != null and y.wide() >= 0.035))
+			v = (off / fall).limit_length(1.2) + Vector3.UP * minf(v.y, 0.0) * 0.5
 		o.fly(v, b.w.limit_length(12.0))
 		kitchen._still[o.id] = false
 		kitchen.left.emit(o, pan, into)
 		if _others():
 			_hear_out.rpc(pan.id, o.id, o.global_transform, v)
+
+
+var _put := {}                   # number of a wide piece -> [the plate, where on it, seen from its middle]
+
+
+## Two fried eggs share a plate instead of lying on top of each other: the next one goes to the emptier side. A single one lies in the middle
+func _beside(o: Item, on: Item, wide: float, more: bool) -> Vector3:
+	var sum := Vector3.ZERO
+	var n := 0
+	for id: int in _put.keys():
+		var other := kitchen.thing(id)
+		if other == null or other.holders or other.global_position.distance_to(on.global_position) > wide + 0.12:
+			_put.erase(id)
+		elif _put[id][0] == on.id and id != o.id:
+			sum += _put[id][1]
+			n += 1
+	var most := maxf(0.0, wide - o.wide() * 0.85)
+	var from := o.global_position - on.global_position
+	var way := Vector3(from.x, 0, from.z) if sum.length() < 0.004 else -sum
+	var at := way.normalized() * most * (0.75 if n or more else 0.0)
+	_put[o.id] = [on.id, at]
+	return at
 
 
 ## How wide a thing is on which food can be laid, and how high over its own middle that is: a vessel, a tray, a bread. Zero: nothing for food
@@ -582,7 +605,9 @@ func _from_boss(pan_id: int) -> bool:
 	return pan != null and pans.has(pan_id) and (pan.boss == multiplayer.get_remote_sender_id() or multiplayer.get_remote_sender_id() == 1)
 
 
-## where every piece lies: number, place in the pan, turn, how brown it is on its six sides and how well done
+const EACH := 24                 # bytes for one piece
+
+## where every piece lies: number, place in the pan, turn, how brown it is on its six sides and how well done, and which side is down
 func _how_it_lies(pan_id: int) -> PackedByteArray:
 	var t: Tumble = pans[pan_id]
 	var s := StreamPeerBuffer.new()
@@ -597,16 +622,19 @@ func _how_it_lies(pan_id: int) -> PackedByteArray:
 		for i in 6:
 			s.put_u8(roundi(clampf(r.brown[i], 0.0, 1.0) * 255.0))
 		s.put_u8(roundi(clampf(r.done * 0.5, 0.0, 1.0) * 255.0))
+		s.put_u8(b.side)
 	return s.data_array
 
 
 @rpc("any_peer", "reliable", "call_remote", 6)
 func _hear_lies(pan_id: int, data: PackedByteArray) -> void:
-	if _from_boss(pan_id) and data.size() % 23 == 0:
+	if _from_boss(pan_id) and data.size() % EACH == 0:
 		_lay(pan_id, data)
 
 
 func _lay(pan_id: int, data: PackedByteArray) -> bool:
+	if data.size() % EACH:                                 # saved by an older game: then it falls in by itself
+		return true
 	var pan := kitchen.thing(pan_id)
 	var t: Tumble = pans[pan_id]
 	var s := StreamPeerBuffer.new()
@@ -621,6 +649,7 @@ func _lay(pan_id: int, data: PackedByteArray) -> bool:
 		var seen := PackedFloat32Array()
 		for i in 7:
 			seen.append(s.get_u8() / 255.0)
+		var side := mini(s.get_u8(), 5)
 		var o := kitchen.thing(id)
 		if o == null:
 			whole = false
@@ -636,7 +665,8 @@ func _lay(pan_id: int, data: PackedByteArray) -> bool:
 			b.at = t.now * seat
 		b.goal = seat                                      # it slides there, nobody sees a jump
 		b.glides = 0.35
-		b.side = Tumble._side_down(b, seat.basis, Vector3.UP)
+		b.side = side
+		b.ends = side
 		var r: Skillet.Sear = sears.get(id)
 		if r:                                              # brown never goes back
 			for i in 6:
@@ -684,24 +714,24 @@ func toss(pan: Item, on: bool) -> void:
 var _blades := {}                # number of the turner -> [where its blade was, how fast it goes]
 
 func _find_blades(dt: float) -> void:
-	for it in kitchen.items:
-		if it.kind == "pan_turner":
-			var at := it.drawn()
-			var was: Array = _blades.get(it.id, [at, Vector3.ZERO])
-			var v: Vector3 = (at.origin - (was[0] as Transform3D).origin) / maxf(dt, 0.001)
-			_blades[it.id] = [at, v if v.length() < 4.0 and it.holders else Vector3.ZERO]
+	for it: Item in kitchen.of("pan_turner"):
+		var at := it.drawn()
+		var was: Array = _blades.get(it.id, [at, Vector3.ZERO])
+		var v: Vector3 = (at.origin - (was[0] as Transform3D).origin) / maxf(dt, 0.001)
+		_blades[it.id] = [at, v if v.length() < 4.0 and it.holders else Vector3.ZERO]
 
 
-## those that touch the iron of this pan
+## those that are down on the iron of this pan. A finger above the food they only wait to see what is meant
 func _in_here(pan: Item) -> Array:
 	var out := []
 	var inv := pan.drawn().affine_inverse()
-	var brim: Vector2 = pans[pan.id].brim
+	var t: Tumble = pans[pan.id]
 	for id: int in _blades:
 		var it := kitchen.thing(id)
 		if it and it.holders and it.cargo.is_empty() and it.train.is_empty():
 			var l: Vector3 = inv * (_blades[id][0] as Transform3D).origin
-			if l.y < 0.010 + brim.y * 0.5 and l.y > -0.02 and Vector2(l.x, l.z).length() < brim.x:      # over a flat plate it has to be really down
+			var r := Vector2(l.x, l.z).length()
+			if r < t.brim.x and l.y > -0.02 and l.y - maxf(t.ground(r).x, t.ground(minf(r + 0.03, t.brim.x - 0.011)).x * 0.8) < 0.014:
 				out.append(_blades[id])
 	return out
 
@@ -1294,16 +1324,17 @@ var _soot := {}                  # number of the pan -> how much it still smokes
 func _find_lids(dt: float) -> void:
 	var was := lids.duplicate()
 	lids.clear()
-	for it in kitchen.items:
-		if it.holders or it.inside or it.afloat or it.carrier and not pans.has(it.carrier.id):
+	for id: int in pans:
+		var pan := kitchen.thing(id)
+		if pan == null or not pan.card.has("lid"):
 			continue
-		for id: int in pans:
-			var pan := kitchen.thing(id)
-			if pan and pan.card.get("lid", "") == it.kind:
-				var l := pan.drawn().affine_inverse() * it.drawn().origin
-				var high: float = (pans[id] as Tumble).brim.y
-				if Vector2(l.x, l.z).length() < 0.045 and l.y > high - 0.02 and l.y < high + 0.03:
-					lids[id] = it.id
+		for it: Item in kitchen.of(pan.card.lid):
+			if it.holders or it.inside or it.afloat or it.carrier and not pans.has(it.carrier.id):
+				continue
+			var l := pan.drawn().affine_inverse() * it.drawn().origin
+			var high: float = (pans[id] as Tumble).brim.y
+			if Vector2(l.x, l.z).length() < 0.045 and l.y > high - 0.02 and l.y < high + 0.03:
+				lids[id] = it.id
 	for id: int in pans:
 		var i: Skillet = irons[id]
 		i.steam = move_toward(i.steam, 1.0 if lids.has(id) else 0.0, dt * (1.6 if lids.has(id) else 3.0))

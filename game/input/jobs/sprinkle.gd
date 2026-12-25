@@ -95,8 +95,12 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var y := Strew.rim(it).y
 	var still := Basis(Vector3.UP.cross(to).normalized(), _tip.x)
 	var lip := still * (to * r * 0.92 + Vector3.UP * y)
-	var high := 0.065 if _row and not _row.alone() else 0.10
-	return Transform3D(b, over + Vector3.UP * high - to * 0.022 - lip)
+	return Transform3D(b, over + Vector3.UP * above() - to * 0.022 - lip)
+
+
+## how high over it the lip is
+func above() -> float:
+	return 0.065 if _row and not _row.alone() else 0.10
 
 
 func work_at() -> Vector3:

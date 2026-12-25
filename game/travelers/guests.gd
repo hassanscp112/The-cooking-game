@@ -10,6 +10,7 @@ signal tasted(guest: int, face: String)
 signal served(dish: Dictionary)                          # a traveler has just got this bowl. Only on the host
 
 const NOBODY := 0
+const ASKS := 0.1                                         # seconds
 const SEE_IT := 1.7
 const LOW := 0.36                                         # flames so low that somebody by the fire throws a stick on it,
 const BY_GATE := 5.4                                     # metres: the leaves swing out towards those who come
@@ -36,6 +37,8 @@ var _meals := {}                                         # number -> {bowl: what
 var _alone := {}                          # big trays: when a cook's hand was last near them
 var _still := {}                                         # what a cook holds out: thing -> [where, how full, since when]
 var _clock := 0.0
+var _line: Array[int] = []                               # things there that are looked into next
+var _asks := 0.0                                          # when the counter is looked at next
 var _asked := {}                                         # number -> true while its hands are out
 var _left := {}                                          # what somebody brought back half full, until a cook has had it in hand. The host's
 
@@ -95,8 +98,22 @@ func _process(dt: float) -> void:
 			_wait = randf_range(14.0, 30.0)
 			call_one()
 	_mind_fire(dt)
-	_mind_trays()
 	_clock += dt
+	var asks := _clock >= _asks                              # what stands there for them: all things are gone through now and then,
+	var trays: Array[Item] = []                              # and one a frame is looked into, or it takes too long
+	if asks:
+		_asks = _clock + ASKS
+		trays = kitchen.items.filter(Feast.is_for)
+		_mind_trays(trays)
+		if _line.is_empty() and who.values().any(func(t: Traveler) -> bool: return t.state == "waiting"):
+			_line = _on_counter()
+	var next: Item = null
+	while _line and next == null:
+		var it := kitchen.thing(_line.pop_front())
+		if it and _stands_there(it) and _good(it) and not _in_store(it):
+			next = it
+		elif it:
+			break
 	for id: int in _left.keys():
 		var it := kitchen.thing(id)
 		if it == null or it.holders:
@@ -106,11 +123,11 @@ func _process(dt: float) -> void:
 		if _open_to(t) and _hand_over(n):
 			continue
 		if t.state == "waiting" and not _meals.has(n):
-			var b := _served(n)
-			if b:
-				_meals[n] = {bowl = b.id}
-				_all(_fetch, [n, b.id])
-			elif _gathers(n):
+			if next and next.kind not in t.had and (_evening() == null or _evening().meant_for(n, next)):
+				_meals[n] = {bowl = next.id}
+				_all(_fetch, [n, next.id])
+				next = null
+			elif asks and _gathers(n, trays):
 				pass
 			elif t.stays > 0.0:
 				t.stays -= dt
@@ -234,17 +251,25 @@ func _taken(b: Item) -> bool:
 
 ## it can be eaten, nobody has it yet, and this one hasn't had the same already
 func _for(t: Traveler, it: Item) -> bool:
-	return Ware.can(it) and not Feast.is_for(it) and it.kind not in t.had and not _taken(it) and Ware.eaten(it) == 0.0 and not food_in(it).is_empty()
+	return it.kind not in t.had and _good(it)
 
 
-## a bowl with something in it, a glass, a bread that stands on the fire's side of the counter
-func _served(n: int) -> Item:
+func _good(it: Item) -> bool:
+	return Ware.can(it) and not Feast.is_for(it) and not _taken(it) and Ware.eaten(it) == 0.0 and not food_in(it).is_empty()
+
+
+## bowls, glasses, breads that stand on the fire's side of the counter, by their numbers
+func _on_counter() -> Array[int]:
+	var out: Array[int] = []
 	for it in kitchen.items:
-		if it.holders.is_empty() and it.inside == null and it.carrier == null and it.quiet > 0.35 and Ware.can(it):
-			var p := it.global_position
-			if p.y > 0.9 and p.z > 0.20 and absf(p.x) < 1.35 and it.global_basis.y.y > 0.9 and _for(who[n], it) and not _in_store(it) and not _left.has(it.id) and (_evening() == null or _evening().meant_for(n, it)):
-				return it
-	return null
+		if _stands_there(it) and Ware.can(it):
+			out.append(it.id)
+	return out
+
+
+func _stands_there(it: Item) -> bool:
+	var p := it.position
+	return p.z > 0.20 and p.y > 0.9 and absf(p.x) < 1.35 and it.quiet > 0.35 and it.holders.is_empty() and it.inside == null and it.carrier == null and it.basis.y.y > 0.9 and not _left.has(it.id)
 
 
 ## a loaf in the bread basket isn't served
@@ -253,9 +278,9 @@ func _in_store(it: Item) -> bool:
 
 
 ## A big tray for all of them, and there is still room round it. `_alone`: since when no cook's hand has been near it
-func _gathers(n: int) -> bool:
-	for it in kitchen.items:
-		if not Feast.is_for(it) or it.kind in who[n].had or not Feast.ready(kitchen, it):
+func _gathers(n: int, trays: Array[Item]) -> bool:
+	for it in trays:
+		if it.kind in who[n].had or not Feast.ready(kitchen, it):
 			continue
 		var there := _meals.values().filter(func(m: Dictionary) -> bool: return m.get("tray", -1) == it.id)
 		if there.size() >= Feast.MOST or there.is_empty() and _clock - float(_alone.get(it.id, _clock)) < Feast.ALONE:
@@ -267,9 +292,9 @@ func _gathers(n: int) -> bool:
 	return false
 
 
-func _mind_trays() -> void:
-	for it in kitchen.items:
-		if Feast.is_for(it) and (not _alone.has(it.id) or it.holders or Feast.hands_at(kitchen, it)):
+func _mind_trays(trays: Array[Item]) -> void:
+	for it in trays:
+		if not _alone.has(it.id) or it.holders or Feast.hands_at(kitchen, it):
 			_alone[it.id] = _clock
 
 
@@ -614,6 +639,8 @@ func _sure(n: int) -> Traveler:
 func _done(n: int, x: float, all_eaten: bool, stays: bool) -> void:
 	if not who.has(n):
 		return
+	if who[n].state in ["settling", "eating"]:   # it is a little behind here, for a friend who came late: only its face
+		who[n]._show(Moods.last(who[n]))
 	if _meals.get(n, {}).has("tray"):                        # the tray stays, only its place is free again
 		_meals.erase(n)
 		await Feast.ends(who[n])

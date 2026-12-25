@@ -115,6 +115,12 @@ func _bucket_place() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, 0.5), Vector3(p.x, Clearing.high(p) + 0.004, p.y))
 
 
+## a station has gone, and with it perhaps a fire: nobody may ask that one any more, see Kitchen.drop_part()
+func look_again() -> void:
+	_known = Vector2i(-1, -1)
+	_look_round()
+
+
 ## new things on the table?
 func _look_round() -> void:
 	var now := Vector2i(kitchen.items.size(), kitchen.items[-1].id if kitchen.items else -1)
@@ -373,6 +379,9 @@ func drink(vessel: Item, part: float) -> void:
 			n -= some
 	_send(vessel.id, -2, what, b.heat)
 	_lose_bits(vessel, -2, what, vessel.global_position)
+	for p in kitchen.parts:                                   # what else is in there: noodles
+		if p.has_method("drunk"):
+			p.drunk(vessel, part)
 
 
 ## what is on its way counts as arrived. `heard`: up to which of each friend's bundles this is counted
@@ -715,6 +724,8 @@ func _tell_moves() -> void:
 	_slopped.clear()
 	_quiet.clear()
 	_whole += TELL
+	if not kitchen.host():                                    # what cooked here before you came to a friend is nobody's business
+		_turned.clear()
 	if fmod(_whole, 0.5) < TELL * 0.9 or _whole > 3.0:
 		for k: Array in _turned:
 			_changed = true
@@ -1253,7 +1264,7 @@ func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 	var c: Color = _last_colour.get(from.id, WATER)
 	var strong := clampf(ml / Stream.BEAT / 200.0, 0.1, 1.6)
 	for p in kitchen.parts:                                  # a pizza, a roast: what is poured over them stays there
-		if p.has_method("catches") and p.catches(from, at, ml, c):
+		if p.has_method("takes_pour") and p.takes_pour(from, at, ml, c):
 			if _rng.randf() < 0.3:
 				drops.splash(at + Vector3.UP * 0.012, c, 0.12 * strong, 0.012)
 			return
@@ -1629,7 +1640,7 @@ func _who_swims() -> void:
 		elif not o.afloat:
 			_go(id, _swims[id])
 	var loose: Array[Item] = []
-	for o in kitchen.items:
+	for o: Item in kitchen.free_ones():
 		if o.holders.is_empty() and o.inside == null and not o.freeze and not brews.has(o.id) and not o.card.has("covers"):
 			loose.append(o)
 	var now := {}

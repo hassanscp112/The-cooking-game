@@ -25,9 +25,9 @@ var cards := {
 	bone = {model = "Bone", file = FILE, mass = 0.33, sound = "wood", solid = [{bar = Vector3(0, 0.0230, -0.040), to = Vector3(0, 0.0230, 0.030), r = 0.0215}, {bar = Vector3(-0.012, 0.0250, 0.050), to = Vector3(0.012, 0.0250, 0.050), r = 0.0245}, {bar = Vector3(0, 0.0230, -0.0625), to = Vector3(0, 0.0230, -0.044), r = 0.0225}],
 		grips = [{bar = Vector3(0, 0.0235, -0.030), to = Vector3(0, 0.0235, 0.015), r = 0.0210, back = Vector3(0, 1, 0), diag = 74.0, any = true}], food = true, goes_in = true, palm = 14.0},
 	marinated_beef = {model = "Marinated_Beef", file = FILE, mass = 4.7, sound = "soft", solid = [{bar = Vector3(0.006, 0.066, -0.066), to = Vector3(0.006, 0.066, 0.066), r = 0.065}, {box = Vector3(0.006, 0.040, 0), half = Vector3(0.076, 0.040, 0.112)}, {box = Vector3(0.006, 0.066, 0), half = Vector3(0.034, 0.034, 0.1335)}],
-		grips = [{ball = Vector3(0.006, 0.066, 0.078), r = 0.066}, {ball = Vector3(0.006, 0.066, -0.078), r = 0.066}], food = true, two = true},
+		grips = [{ball = Vector3(0.006, 0.066, 0.078), r = 0.068}, {ball = Vector3(0.006, 0.066, -0.078), r = 0.068}], food = true, two = true},
 	marinated_chicken = {model = "Marinated_Chicken", file = FILE, mass = 4.1, sound = "soft", solid = [{bar = Vector3(0.006, 0.064, -0.064), to = Vector3(0.006, 0.064, 0.064), r = 0.063}, {box = Vector3(0.006, 0.040, 0), half = Vector3(0.072, 0.040, 0.110)}, {box = Vector3(0.006, 0.064, 0), half = Vector3(0.033, 0.033, 0.1305)}],
-		grips = [{ball = Vector3(0.006, 0.064, 0.076), r = 0.064}, {ball = Vector3(0.006, 0.064, -0.076), r = 0.064}], food = true, two = true},
+		grips = [{ball = Vector3(0.006, 0.064, 0.076), r = 0.066}, {ball = Vector3(0.006, 0.064, -0.076), r = 0.066}], food = true, two = true},
 }
 
 ## how the knife goes through them, see foods.gd
