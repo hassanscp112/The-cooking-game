@@ -313,7 +313,7 @@ h.write('Helmet')
 
 u, v = grid('bark')                                                     # tubes lie along u, the stump goes round with it: bark looks right both ways
 c = pick(small(grade(read(folder('bark_pine')), .85, 1.2, (1.05, .95, .84)), T), u * 1.0, v * .5)
-put('bark', c * (.80 + .25 * noise(np.stack([u * 7, v * 5, 0 * u], -1)))[..., None])
+put('bark', c * [.86, .93, .98] * (.50 + .30 * noise(np.stack([u * 7, v * 5, 0 * u], -1)))[..., None])
 u, v = grid('top')
 r = np.hypot(u - .5, v - .5) * 2
 g = pick(bare, u * .5, v * .5)

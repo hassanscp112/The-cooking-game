@@ -31,6 +31,7 @@ var pull := 0.0                  # 0..1 how hard the line pulls
 var catch: Catch                 # what hangs on it
 var help := 0.0                  # 0..1 a friend pulls along
 var helper: Cook                 # and who that is
+var pulled := true               # a cook is pulling at it right now, it doesn't only come back up by itself
 var up_for := 0.0                # seconds a fish has been hanging there
 
 var _bend := Vector3.ZERO        # how far the tip is off the straight line, in the world
@@ -361,7 +362,7 @@ func _fight(dt: float, p: Vector3) -> void:
 	line.end = fish_at
 	if slip >= 1.0:
 		fishing.tell("lose", [id])
-	elif fresh < 0.30 and level > -INF and p.y - level > line.long + 0.10 and Vector2(to.x, to.z).length() < 1.6 and (size == 0 or _tip_v.y > UPWARD):
+	elif fresh < 0.30 and level > -INF and p.y - level > line.long + 0.10 and Vector2(to.x, to.z).length() < 1.6 and pulled and (size == 0 or _tip_v.y > UPWARD):
 		_lift(size)
 
 
@@ -630,7 +631,9 @@ func _show(dt: float) -> void:
 	if state == WATER:
 		var b := sin(Time.get_ticks_msec() * 0.0021) * 0.006
 		var up := Vector3(_lean.x + b * 6.0, 1.0, _lean.y + b * 3.0).normalized()
-		bob.global_transform = Transform3D(_upright(up), float_at + Vector3.UP * (_dip.x + b))
+		var cam := get_viewport().get_camera_3d()            # far out it is bigger, or one doesn't see it go under
+		var big := clampf(cam.global_position.distance_to(float_at) * 0.30, 1.0, 2.0) if cam else 1.0
+		bob.global_transform = Transform3D(_upright(up).scaled(Vector3.ONE * big), float_at + Vector3.UP * (_dip.x + b))
 		bob.visible = _dip.x > -0.15
 		hood.visible = false
 		return

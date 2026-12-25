@@ -6,6 +6,7 @@ extends HandJob
 const REST := [0.75, 0.40, 0.34, 0.62, 1.02]                  # how high it points in each state of the rod, radians
 const BACK := 2.15
 const LEANS := 0.95
+const LOOKS := 1.5               # seconds
 
 var rod: FishingRod
 var _up := 0.75
@@ -72,6 +73,7 @@ func _water_ahead() -> Vector3:
 func hover(dt: float) -> Variant:
 	if rod == null:
 		return null
+	rod.pulled = false
 	var rest: float = REST[rod.state]
 	if _swing > 0.0:
 		_throwing(dt)
@@ -102,6 +104,7 @@ func begin(_on: Item, _at: Vector3) -> void:
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	var was := _up
+	rod.pulled = true
 	_up = clampf(_up + drag.y * 3.0, 0.02, BACK)
 	_side = clampf(_side + drag.x * 1.9, -LEANS, LEANS)
 	_most = maxf(_most, _up)
@@ -118,7 +121,13 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			var flat := Vector2(to.x - f.cook.head.x, to.z - f.cook.head.z).length()
 			to.y = maxf(to.y, f.cook.head.y - flat * 0.75)
 			_look = _look.lerp(to, 1.0 - exp(-4.0 * dt))
-		FishingRod.UP: _look = _look.lerp(rod.line.at[FishLine.N - 1], 1.0 - exp(-5.0 * dt))
+		FishingRod.UP:                                       # the rod comes down in front of you, and one looks at what one has got
+			if rod.up_for < LOOKS:
+				_up = move_toward(_up, REST[FishingRod.UP], dt * 3.0)
+				_side = move_toward(_side, 0.0, dt * 1.5)
+			var it := rod.line.at[FishLine.N - 1]
+			it.y = clampf(it.y, f.cook.head.y - 1.0, f.cook.head.y + 0.25)
+			_look = _look.lerp(it, 1.0 - exp(-5.0 * dt))
 	return _pose()
 
 
@@ -173,4 +182,4 @@ func end(moved: float, seconds: float) -> void:
 
 
 func busy() -> bool:
-	return rod != null and f.hand().held == rod and (_swing > 0.0 or rod.state == FishingRod.UP and rod.up_for < 0.8)      # and one looks at what one has got
+	return rod != null and f.hand().held == rod and (_swing > 0.0 or rod.state == FishingRod.UP and rod.up_for < LOOKS)      # and one looks at what one has got

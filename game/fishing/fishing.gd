@@ -131,7 +131,7 @@ func _stand() -> void:
 		put.call("Fork", Transform3D(g.basis * Basis(Vector3.UP, [0.2, -0.3, 0.1, -0.15][i]).scaled(Vector3.ONE * [1.0, 0.95, 1.04, 0.97][i]), foot))
 	put.call("Stump", _beside(0.95, 1.10))
 	var j := _jetty()
-	put.call("Trunk", Transform3D(Basis(Vector3.UP, atan2(-j.way.x, -j.way.y) + 1.15), Vector3(trunk.x, level, trunk.y)))
+	put.call("Trunk", Transform3D(Basis(Vector3.UP, atan2(-j.way.x, -j.way.y) + 1.15), Vector3(trunk.x, level - 0.07, trunk.y)))
 	var m := MeshInstance3D.new()
 	m.mesh = s.commit()
 	m.material_override = Paint.mat("res://fishing/art/tackle.png")
