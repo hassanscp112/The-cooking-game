@@ -9,6 +9,7 @@ extends "res://tests/play.gd"
 ##   chop KIND TIMES VESSEL   one of it, cut again and again by itself, falls into a vessel
 ##   mince KIND TIMES VESSEL  the same as fine as with a knife, one heap
 ##   put KIND VESSEL          one more of it falls in
+##   embers NAME, burnt NAME  how far something in the raked embers is; or it is done at once
 ##   seeds VESSEL [HALVES]    what is in a pomegranate, knocked out of it
 ##   liquid VESSEL WHAT ML    poured in from above
 ##   dish VESSEL              what the judges would read about it
@@ -104,6 +105,18 @@ func _do(c: String) -> void:
 			var k := main.kitchen
 			k.make(w[1], k.new_id(), Transform3D(Basis(Vector3.UP, 0.6), thing(w[2]).global_position + Vector3.UP * 0.12))
 			await _do("nth " + w[1])
+		"embers":                                            # embers NAME: how burnt and done what lies in the raked embers is
+			var o := thing(w[1]) as Food
+			var m := Morsels.at(main.kitchen).of(o)
+			print("EMBERS %s lying %s brown %s done %.2f black %.2f patch %.2f shelved %s at %.3v" % [o.kind, part().cinders.lying.has(o.id), part().cinders.sear(o).brown, m.done, part().cinders.black(o), Fire.patch, o.shelved, o.global_position])
+		"burnt":                                             # burnt NAME: black all round and soft inside
+			var o := thing(w[1]) as Food
+			var a := part().cinders.sear(o)
+			for i in 6:
+				a.brown[i] = 1.02 + 0.03 * i
+				a.wet[i] = 0.0
+			o.set_brown(a.brown)
+			Morsels.at(main.kitchen).tell(o, {done = 1.1, brown = 1.05, black = 1.0, how = "coals"})
 		"mince":
 			var v := thing(w[3])
 			var k := main.kitchen

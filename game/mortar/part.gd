@@ -44,7 +44,7 @@ var cards := {
 
 var foods := {
 	aubergine_flesh = {axis = 2, hard = 0.002, skins = 0, snap = 1.0, glide = 1.2, saw = false, opens = 0.04, falls = 0.4, out = Color(0.56, 0.44, 0.24), juice = 0.45, density = 820.0, spray = 0.0, sound = "wet", gloss = 0.35,
-		paint = "res://mortar/art/aubergine_flesh.png", browns = 0.5, dark = Color(0.24, 0.13, 0.055), light = Color(0.70, 0.52, 0.28), done = Color(1, 1, 1), pale = 0.1, tint = Color(0.92, 0.84, 0.62), lift = 0.95},
+		paint = "res://mortar/art/aubergine_flesh.png", done = Color(0.98, 0.97, 0.90), pale = 0.1, tint = Color(0.92, 0.84, 0.62), lift = 0.95},
 }
 
 var shapes := {

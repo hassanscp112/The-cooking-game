@@ -13,3 +13,5 @@ Nobody has listened to them yet: the takes were picked by measuring and by looki
 | toss_0 to toss_3 | 42812 | Mixing food wooden spoon.wav | KidsCastTechy | https://freesound.org/people/KidsCastTechy/sounds/42812/ | CC0 1.0 |
 | spice_0 to spice_2 | 98794 | pouring sugar.wav | davahey | https://freesound.org/people/davahey/sounds/98794/ | CC0 1.0 |
 | peas_0 to peas_2 | 184306 | Pouring Cereal Into Bowl | swiftoid | https://freesound.org/people/swiftoid/sounds/184306/ | CC0 1.0 |
+| peeling | 536187 (a leather belt stretched) | Leather Creak / Stretching | IENBA | https://freesound.org/people/IENBA/sounds/536187/ | CC0 1.0 |
+| peel_0 to peel_2 | 807394 (an apple sliced, very close) | Food - Slicing a fruit | Vrymaa | https://freesound.org/people/Vrymaa/sounds/807394/ | CC0 1.0 |

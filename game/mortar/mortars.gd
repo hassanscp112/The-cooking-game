@@ -44,6 +44,8 @@ var kitchen: Kitchen
 var crumbs := Crumbs.new()
 var rows := MortarRows.new()
 var loads: Loads
+var cinders := Cinders.new()                                 # what lies in the raked embers
+var peeling := Peeling.new()                                 # what is just coming out of its burnt skin
 var beds := {}                                               # number of a vessel -> its Mash
 var stocks := {}                                             # number of a bowl -> its Stock
 var _rng := RandomNumberGenerator.new()
@@ -61,6 +63,10 @@ func _ready() -> void:
 	crumbs.lands = _lands
 	loads = Loads.new(self)
 	add_child(loads)
+	cinders.kitchen = kitchen
+	add_child(cinders)
+	peeling.kitchen = kitchen
+	add_child(peeling)
 	kitchen.child_entered_tree.connect(_comes)
 	for it in kitchen.items:
 		_comes(it)
@@ -1062,6 +1068,8 @@ func pack() -> Dictionary:
 		if not beds[id].empty():
 			out[id] = beds[id].pack()
 	out.loads = loads.pack()
+	out.cinders = cinders.pack()
+	out.peeling = peeling.pack()
 	out.coats = {}
 	for it in kitchen.items:
 		if PestleCoat.ENDS.has(it.kind) and it.skin.has_node("PestleCoat"):
@@ -1071,6 +1079,8 @@ func pack() -> Dictionary:
 
 func unpack(w: Dictionary) -> void:
 	loads.unpack(w.get("loads", {}))
+	cinders.unpack(w.get("cinders", []))
+	peeling.unpack(w.get("peeling", {}))
 	for id: int in w.get("coats", {}):
 		if kitchen.thing(id) and PestleCoat.ENDS.has(kitchen.thing(id).kind):
 			PestleCoat.of(kitchen.thing(id)).unpack(w.coats[id])
@@ -1094,5 +1104,7 @@ func _wipe() -> void:
 		if it.skin.has_node("PestleCoat"):
 			PestleCoat.of(it).rinse()
 	loads.wipe()
+	cinders.wipe()
+	peeling.wipe()
 	for m: Dictionary in [_coat, _dressed, _sore, _in]:
 		m.clear()
