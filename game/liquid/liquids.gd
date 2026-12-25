@@ -222,19 +222,21 @@ func soak(vessel: Item, ml: float) -> Dictionary:
 	if not kitchen.host() or not brews.has(vessel.id) or ml <= 0.0:
 		return {}
 	var b: Brew = brews[vessel.id]
-	var what := b.take(ml)
+	var what := b.drain(ml)
 	_send(vessel.id, GONE, what, b.heat)
 	return what
 
 
-## so much of one liquid in there becomes another: water becomes tea, tea becomes stewed. Only the host is asked, everybody sees it
-func turn(vessel: Item, from: String, to: String, ml: float) -> void:
-	if not kitchen.host() or not brews.has(vessel.id) or not Brew.KINDS.has(from) or not (to == "" or Brew.KINDS.has(to)):
-		return
+## so much of one liquid in there becomes another: water becomes tea, tea becomes stewed. Only the host is asked, everybody sees it.
+## Gives back how much it was. What else it can do: Brew.turn()
+func turn(vessel: Item, from: String, to: String, ml: float) -> float:
+	if not kitchen.host() or not brews.has(vessel.id) or not (from == "" or Brew.knows(from)) or not (to == "" or Brew.knows(to)):
+		return 0.0
 	var some := brews[vessel.id].turn(from, to, ml) as float
 	if some > 0.0:
 		var k := [vessel.id, from, to]
 		_turned[k] = float(_turned.get(k, 0.0)) + some
+	return some
 
 
 ## so much of one liquid goes off as steam. What was dissolved in it stays, and gets stronger
@@ -244,7 +246,7 @@ func steam_off(vessel: Item, what: String, ml: float) -> void:
 
 @rpc("authority", "reliable", "call_remote", 5)
 func _hear_turn(vessel: int, from: String, to: String, ml: float) -> void:
-	if brews.has(vessel) and Brew.KINDS.has(from) and (to == "" or Brew.KINDS.has(to)):
+	if brews.has(vessel) and (from == "" or Brew.knows(from)) and (to == "" or Brew.knows(to)) and is_finite(ml) and ml >= 0.0:
 		brews[vessel].turn(from, to, ml)
 
 
@@ -274,6 +276,8 @@ func taste(vessel: Item) -> Dictionary:
 		if k != "water":                                     # nobody tastes that
 			what[k] = float(b.parts[k]) / b.amount()
 	var bite := {}
+	for k in b.swimmers():
+		what[k] = float(what.get(k, 0.0)) + (b.grams_of(k) / Brew.DENSE + b.water_in(k)) / b.amount()
 	for k: String in b.bits:
 		bite[k.substr(1)] = b.bits[k]
 		what[k.substr(1)] = float(what.get(k.substr(1), 0.0)) + 0.06 * int(b.bits[k])
@@ -561,7 +565,7 @@ func _hear_move(number: int, from: int, to: int, what: Dictionary, degrees: floa
 
 func _fair(what: Dictionary) -> bool:
 	for k in what:
-		if not (Brew.KINDS.has(k) or k in Bits.KINDS or k is String and (k.begins_with("@") and k.substr(1).is_valid_int() or k.begins_with("~") and k.length() < 20 and k.substr(1).is_valid_identifier())) or not (what[k] is float or what[k] is int) or not is_finite(what[k]) or what[k] < 0.0 or what[k] > 60000.0:
+		if not ((k is String or k is StringName) and Brew.knows(k) or k in Bits.KINDS or k is String and (k.begins_with("@") and k.substr(1).is_valid_int() or k.begins_with("~") and k.length() < 20 and k.substr(1).is_valid_identifier())) or not (what[k] is float or what[k] is int) or not is_finite(what[k]) or what[k] < 0.0 or what[k] > 60000.0:
 			return false
 	return true
 
@@ -748,6 +752,7 @@ func _vessel(v: Item, dt: float, hot: Array) -> void:
 	owed = minf(owed, 0.12)                                  # back in sight: it goes on from where it was
 	if f and (boil > 0.01 or _bubbles.has(v.id) and _bubbles[v.id].multimesh.visible_instance_count > 0):
 		_bubbles_of(v).frame(top, f, boil, f.shown, f.thick, owed)
+	top.boil = boil
 	top.show_brew(b, owed)
 	bits.swim(v, b, owed, wild)
 
@@ -966,6 +971,9 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	var speed: Vector3 = (edge[1] as Vector3) * lerpf(1.0, 2.6, clampf((rate / most - 1.0) / 1.2, 0.0, 1.0))      # thrown out, not poured
 	var across: Vector3 = edge[2]
 	s.dye(_looks(v) if b.thin().is_equal_approx(b.colour()) else b.thin(), b.cloud())      # tea lets the light through
+	var swim := b.swim_ml() / maxf(b.amount(), 1.0)
+	var gr: Color = Swarm.colours(b)[0] if swim > 0.002 else Color.BLACK
+	s.mat.set_shader_parameter("grain", Vector4(gr.r, gr.g, gr.b, minf(swim * 1.5, 0.7)))
 	var fuller := 0.5
 	var goal := _goes_to(lip, speed, v)
 	if goal >= 0:
@@ -1134,6 +1142,14 @@ func under(p: Vector3, but: Item) -> Dictionary:
 	return {y = Clearing.high(Vector2(p.x, p.z))}
 
 
+## rice and lentils that went beside lie there for a while
+func _stay_there(b: Brew, at: Vector3, ml: float) -> void:
+	var g := Grains.at(kitchen)
+	var some := ml * b.swim_ml() / maxf(b.amount(), 1.0)
+	if g and some > 0.0:
+		g.rain.pour(some * 0.7, at + Vector3.UP * 0.012, Vector3.ZERO, Vector3(0.016, 0.0, 0.016), 0.012, Swarm.colours(b), Grains.LIES)
+
+
 func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 	var u := under(at, from)
 	if u.has("item"):
@@ -1157,6 +1173,7 @@ func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 		return
 	if not u.has("item"):
 		drops.spill(at, c, ml)
+		_stay_there(brews[from.id], at, ml)
 		if _ringed > 0.35:
 			_ringed = 0.0
 			sounds.shot("spill", at, 0.35 * strong)

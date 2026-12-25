@@ -67,6 +67,12 @@ func _do(c: String) -> void:
 				l.flows[v.id].drop(Vector2.from_angle(i * 1.1) * 0.35, 0.22, one.colour(), 0.85)
 		"season":                                           # season KIND#N WHAT MUCH: grams of ~salt, or millilitres of something that flows
 			l.season(thing(w[1]), {w[2]: float(w[3])})
+		"heap":                                             # heap KIND#N WHAT GRAMS [S]: so much rice or flour is poured into it, over S seconds
+			var secs := float(w[4]) if w.size() > 4 else 0.0
+			for i in maxi(1, int(secs * 10.0)):
+				Grains.at(l.kitchen).give(thing(w[1]), Lot.handful({w[2]: float(w[3]) / maxi(1, int(secs * 10.0))}), Vector2.from_angle(i * 0.9) * 0.02, 0.03)
+				if secs > 0.0:
+					await get_tree().create_timer(0.1).timeout
 		"soak":                                             # soak KIND#N ML: so much of it is drunk. Only on the host
 			print("SOAKED ", l.soak(thing(w[1]), float(w[2])))
 		"meal":                                             # meal WATER FOOD=GRAMS ...: the pot holds a soup of this, all of it done

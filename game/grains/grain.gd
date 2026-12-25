@@ -16,6 +16,7 @@ const ALL := {
 	lentils = {what = 0, dense = 0.80, raw = Color(0.78, 0.36, 0.14), done = Color(0.80, 0.55, 0.22), look = 1, size = 0.95, drinks = 1.8},
 	peas = {what = 0, dense = 0.75, raw = Color(0.50, 0.56, 0.26), done = Color(0.47, 0.56, 0.22), look = 1, size = 1.6, drinks = 0.4},
 	flour = {what = 0, dense = 0.55, raw = Color(0.86, 0.82, 0.73), done = Color(0.82, 0.74, 0.58), look = 2, size = 1.0, drinks = 0.6},
+	lump = {what = 0, dense = 0.90, raw = Color(0.90, 0.84, 0.70), done = Color(0.86, 0.77, 0.57), look = 2, size = 1.0, drinks = 0.6},      # flour nobody stirred in
 	lamb = {what = 1, dense = 0.95, raw = Color(0.56, 0.17, 0.12), done = Color(0.40, 0.245, 0.15), look = 0, size = 1.0, drinks = 0.0},
 	beef = {what = 1, dense = 0.95, raw = Color(0.50, 0.12, 0.09), done = Color(0.36, 0.215, 0.13), look = 0, size = 1.0, drinks = 0.0},
 	tail_fat = {what = 1, dense = 0.90, raw = Color(0.80, 0.68, 0.58), done = Color(0.72, 0.58, 0.38), look = 0, size = 1.0, drinks = 0.0},
