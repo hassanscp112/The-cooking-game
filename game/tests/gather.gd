@@ -263,6 +263,14 @@ func _swap() -> void:
 	await wait(0.7)
 	await calm()
 	check("the other one on your arm", mine() == u)
+	k.my_cook().place = Vector2(2.6, -2.4)
+	var takes := []
+	for deep: float in [-1.0, -1.15, -1.3]:                  # it hangs before your eyes then, and still you mean the ground
+		k.my_cook().pitch = deep
+		await wait(0.5)
+		if f.job == "take":
+			takes.append([deep, f.over])
+	check("looking down past an empty basket on your arm never takes hold of it", u.things.size() > 0 or takes.is_empty(), takes)
 	await stand(t.global_position, 0.8, Vector2(0.3, 1))
 	await look(t.global_transform * Vector3(0, Trug.HANDLE - 0.01, 0))
 	await press()
