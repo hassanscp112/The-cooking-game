@@ -94,7 +94,8 @@ func _meal(name_: String, what: Dictionary, pour: String, lines: int) -> void:
 	for kind: String in what:
 		for i in int(what[kind]):
 			var b := crate(kind)
-			await stand(b.global_position.x - 0.15)
+			var here := b.global_position - b.global_basis.z * 1.30        # in front of the lowest step
+			await stand(here.x, here.z)
 			await point(b.global_position + Vector3.UP * 0.09)
 			await click()
 			await wait(0.6)
