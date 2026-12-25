@@ -1,6 +1,6 @@
 extends HandJob
-## The rake: aim at the fire or at the patch beside it, hold and pull towards you. The blade goes in behind the embers and
-## brings them out through the gap in the stones. A click does one pull by itself; keep moving to and fro for more.
+## The rake: aim at the fire or at the patch beside it, or into the oven, hold and pull towards you. The blade goes in behind the embers and
+## brings them out: through the gap in the stones, or through the oven's mouth. A click does one pull by itself; keep moving to and fro for more.
 
 const BLADE := Vector3(0, -0.070, 0.004)     # the lower edge, in the rake's own space
 
@@ -11,10 +11,11 @@ var _s := 0.0                                # 0 in the fire, 1 on the patch
 var _load := 0.0
 var _own := false                            # let go: it finishes the pull by itself
 var _t := 0.0
+var _at: Node                                # the camp fire, or the oven: see "the rake" in fire/fire.gd
 
 
-func _fire() -> Fire:
-	return f.cook.kitchen.get_node_or_null("Fire")
+func _fire() -> Node:
+	return _at if is_instance_valid(_at) else f.cook.kitchen.get_node_or_null("Fire")
 
 
 func title() -> String:
@@ -32,12 +33,16 @@ func work_at() -> Vector3:
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held == null or held.kind != "rake" or hit.is_empty() or not f._near(hit.position):
 		return null
-	var p: Vector3 = hit.position
-	var there := Vector2(p.x - Fire.PATCH.x, p.z - Fire.PATCH.z).length() < 0.42 or _fire().meant(p) == _fire().camp
-	return held if there else null
+	if _state != REST:
+		return held
+	for part in f.cook.kitchen.who("rakes"):
+		if part.rakes(hit.position):
+			_at = part
+			return held
+	return null
 
 
-func begin(_on: Item, _at: Vector3) -> void:
+func begin(_what: Item, _place: Vector3) -> void:
 	_own = false
 	_start()
 
@@ -52,8 +57,8 @@ func _start() -> void:
 ## the rake with its edge at `s` of the way, `high` metres over it. The handle points to the cook, a little up
 func _pose(s: float, high: float) -> Transform3D:
 	var c := f.cook
-	var p := _fire().way(s) + Vector3.UP * high
-	var hands := Vector3(c.place.x, c.head.y - 0.55, c.place.y) + (p - Vector3(c.place.x, p.y, c.place.y)).normalized() * 0.32 + c.facing().x * 0.14
+	var p: Vector3 = _fire().way(s) + Vector3.UP * high
+	var hands := Vector3(c.place.x, maxf(c.head.y - 0.55, p.y + 0.17), c.place.y) + (p - Vector3(c.place.x, p.y, c.place.y)).normalized() * 0.32 + c.facing().x * 0.14
 	var z := (hands - p).normalized()
 	var x := Vector3.UP.cross(z).normalized()
 	var b := Basis(x, z.cross(x), z)
@@ -83,7 +88,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 				if by > 0.0:
 					Sfx.hold("rake", "slide", edge, clampf(by / dt * 0.25, 0.0, 0.5))
 			if _s >= 0.97:
-				fire.act("pull", [Fire.PULL * _load])
+				fire.pull(Fire.PULL * _load)
 				fire.ride(Vector3.ZERO, Vector3.RIGHT, 0.0)
 				_state = BACK
 				_t = 0.0

@@ -501,6 +501,9 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 		iron_.brew.heat = iron_.degrees() if iron_.water() < 2.0 else minf(iron_.degrees(), 100.0)
 		if tossing.has(pan.id) or t.awake and pan.holders and pan.drawn().basis.y.y > 0.93:      # a toss keeps the oil in the pan
 			soups.calm(pan, 0.12)
+	iron_.above = 0.0
+	for p in kitchen.who("from_above"):
+		iron_.above = maxf(iron_.above, p.from_above(pan.global_position))
 	blaze.pan(pan, iron_, dt)
 	iron_.flames = blaze.burns.get(pan.id, 0.0)
 	var was := t.speed

@@ -7,6 +7,7 @@ render_mode diffuse_lambert, specular_disabled, cull_back;
 uniform sampler2D paint : source_color, filter_nearest_mipmap, repeat_disable;
 uniform float hot = 0.0;                          // 0 cold .. 1 as hot as it gets
 uniform float burns = 0.0;                        // how much fire is in it
+uniform float ashes = 0.0;                        // how much glows in the ash hole under the mouth
 uniform vec3 blaze = vec3(-0.24, 0.11, -0.02);    // where that fire is, inside
 varying vec3 p;
 varying vec3 at;
@@ -41,6 +42,9 @@ void fragment() {
 	float lip = burns * smoothstep(0.42, 0.75, p.z + 0.06) * clamp(dot(normalize(n_), normalize(q)) * 0.8 + 0.2, 0.0, 1.0) * 0.028 / (0.05 + dot(q, q)) * step(-0.12, p.y);
 	lip *= 1.0 + 7.0 * step(abs(p.x), 0.225) * step(p.y, 0.275) * smoothstep(0.66, 0.50, p.z);      // most of it the walls of the mouth
 	vec3 evening_ = c * COLOR.g * (from_sky(face) + from_fire(at, face, 0.85, 0.0));
+	vec3 pit = vec3(0.0, -0.285, 0.51) - p;
+	float under = ashes * step(p.y, -0.055) * step(abs(p.x), 0.235) * step(0.24, p.z) * clamp(dot(normalize(n_), normalize(pit)) * 0.8 + 0.2, 0.0, 1.0) * 0.020 / (0.016 + dot(pit, pit));
+	evening_ += sqrt(max(c, vec3(0.0))) * vec3(1.0, 0.34, 0.09) * under * (0.8 + 0.2 * flick);
 	EMISSION = mix(evening_ + c * vec3(1.0, 0.42, 0.12) * lip * flick, in_light, inside);
 	ALBEDO = mix(c * COLOR.g, room * 0.02, inside);
 }

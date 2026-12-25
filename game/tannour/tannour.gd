@@ -80,6 +80,7 @@ func _ready() -> void:
 	add_child(jar)
 	hearth = Fire.light(kitchen, "tannour", self, Transform3D(Basis(), Vector3(0, FLOOR, 0)))
 	hearth.well = TOP - FLOOR
+	hearth.housed = true
 	_light.light_color = Color("ff8a3c")                      # on the breads, on what goes in there, and up into the cook's hood
 	_light.omni_range = 1.25
 	_light.omni_attenuation = 1.1

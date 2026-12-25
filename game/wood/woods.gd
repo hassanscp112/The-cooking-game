@@ -691,7 +691,7 @@ func _process(dt: float) -> void:
 		if not gone:
 			var base: Transform3D = (a.to as Item).drawn() if a.to is Item else a.to.global_transform
 			var g: Transform3D = a.from.interpolate_with(base * a.to.place(a.i), smoothstep(0.0, 1.0, s))
-			g.origin.y += 0.16 * 4.0 * s * (1.0 - s)
+			g.origin.y += (a.to.arc if a.to is Hearth else 0.16) * 4.0 * s * (1.0 - s)
 			a.n.global_transform = g
 		if s >= 1.0 or gone:
 			_air.erase(a)

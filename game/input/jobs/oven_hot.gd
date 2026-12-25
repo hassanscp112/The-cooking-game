@@ -1,5 +1,5 @@
 extends HandJob
-## Bare hands don't reach into a hot oven: the hand goes near, feels it and jerks back. The peel is for that.
+## Bare hands don't reach into a hot oven for bread: the hand goes near, feels it and jerks back. The peel is for that. Pots and pans: oven_pot.gd
 
 const FROM := 0.35               # as hot as this, 0..1
 
@@ -17,7 +17,7 @@ func title() -> String:
 func fits(held: Item, hit: Dictionary) -> Item:
 	if _busy:
 		return _o.peel
-	if held or hit.is_empty() or not hit.collider is Item:
+	if held or hit.is_empty() or not hit.collider is Item or not (Peel.carries(hit.collider) or hit.collider.inside is Dough):
 		return null
 	_o = f.cook.kitchen.get_node_or_null("Oven") as Oven
 	if _o == null or _o.hot < FROM or not _o.inside(hit.position) or Vector2(hit.position.x - f.cook.place.x, hit.position.z - f.cook.place.y).length() > 1.7:

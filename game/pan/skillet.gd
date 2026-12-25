@@ -37,6 +37,7 @@ var specks := 0.0                # burnt crumbs in the fat, 0 to 1. They stay un
 var pool: PanPool
 var fizz: Array[Vector4] = []
 var steam := 0.0                 # 1: a lid lies on it and the steam cooks from above
+var above := 0.0                 # 0 to 1: it stands in an oven, and the dome bakes from above and from the sides
 var flames := 0.0                # the oil burns, 0 to 1, see PanBlaze
 
 
@@ -176,6 +177,9 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 			for i in 6:
 				if s.heats[i] > hot * 0.4:
 					s.wet[i] = 1.0
+		if above > 0.0:
+			for i in 6:
+				s.heats[i] = maxf(s.heats[i], above * clampf((inv.basis * (b.at.basis * SIDES[i])).y * 0.55 + 0.45, 0.05, 1.0))
 		if flames > 0.05 and steam < 0.5:                    # it lies in the fire
 			for i in 6:
 				s.heats[i] = maxf(s.heats[i], 0.75 + 0.25 * flames)
@@ -184,6 +188,7 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 		var was := s.done
 		var strong := hot * QUICK * (0.0 if not on and under <= 0.0 else lerpf(lerpf(0.35, 0.65, b.loose) if b.under else 0.80, 1.35, under))
 		strong = maxf(strong, hot * QUICK * 0.55 * steam) * smoothstep(0.12, 0.30, hot)      # under a lid also what lies on top gets done
+		strong = maxf(strong, above * QUICK * 0.45)
 		if line.secs > 0.0:
 			s.done = Larder.cook(kind, s.done, pow(o.lump.volume / chips.chips.size(), 1.0 / 3.0) if chips else _thick(b), strong, dt)
 		# its water comes out, and boils away at once if the pan is hot enough
