@@ -2,7 +2,7 @@ extends "res://tests/soup.gd"
 ## One meal after another, the way a player does it: from plain water, out of the crates, to a traveler, onto the slate.
 ##   godot --headless --fixed-fps 60 res://tests/evening.tscn              or in three parts, side by side:  -- _first,  -- _poured,  -- _fresh
 
-const LADLE := Vector3(1.12, 1.0, 0.12)        # room behind the manqal
+const LADLE := Vector3(0.55, 1.0, -0.62)
 
 var guests: Guests
 var served := 0                   # bowls
@@ -19,6 +19,7 @@ func _ready() -> void:
 	guests = k.get_node("Guests")
 	slate = k.get_node("Slate")
 	OnTable.ladle(k)
+	thing("bowl", 1).global_position = Vector3(0.27, Kitchen.TOP + 0.01, 0.15)      # the ladle's handle would lie across it
 	await wait(0.3)
 	l.brews[thing("ladle").id] = Brew.new({}, 20.0)
 	check("the pot on the cart holds only water", l.brews[thing("pot").id].parts.keys() == ["water"] and l.brews[thing("pot").id].pieces() == 0, l.brews[thing("pot").id].everything())

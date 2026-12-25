@@ -60,7 +60,7 @@ class Plate extends Thing:
 		h.scale = Vector3.ONE * maxf(0.001, pow(1.0 - share, 0.4))
 
 
-class Skewer extends Thing:
+class OnASkewer extends Thing:
 	func _dress() -> void:
 		card = {mass = 0.2, sound = "soft", solid = [{box = Vector3(0, 0.012, 0), half = Vector3(0.015, 0.012, 0.12)}], grips = [{bar = Vector3(0, 0.012, 0.05), to = Vector3(0, 0.012, 0.0), r = 0.012, back = Vector3(0, 1, 0), diag = 0.0}], eaten = {how = "bite"}}
 		super()
@@ -151,7 +151,7 @@ class Till extends Node3D:
 
 
 static func add(k: Kitchen, kind: String, at: Vector3) -> Item:
-	var it: Item = {glass = Glass, tray = Tray, plate = Plate, skewer = Skewer}[kind].new()
+	var it: Item = {glass = Glass, tray = Tray, plate = Plate, skewer = OnASkewer}[kind].new()
 	it.setup(kind, k.new_id(), Transform3D(Basis(), at), k)
 	k.add_item(it)
 	return it
