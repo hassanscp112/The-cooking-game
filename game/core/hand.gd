@@ -46,6 +46,7 @@ var _fit_key := ""
 var _bar := {}                   # the handle it has closed round, see Grips.handle
 var _end := 0.0                  # which end of it does the work, see Grips.tip
 var _on := Vector3.ZERO          # where on it, in the thing's space
+var _on_to := Vector3.ZERO       # and where on it the hand is sliding to
 var _thumb := 1.0                # which end of it the thumb points to
 var _w := Vector3.ZERO           # which way round it the wrist lies, in the thing's space
 var _lean := 0.0
@@ -121,10 +122,7 @@ func shift(to: Transform3D, secs: float) -> void:
 		_bar = {}
 		fingers.wrap(held.shapes(), to)
 	elif bar == _bar:                                          # still round this handle: at most a bit further along it
-		var on := Geometry3D.get_closest_point_to_segment(_in_card(to * Fingers.hollow(_bar.r)), _bar.bar, _bar.to)
-		if on.distance_to(_on) > 0.01:
-			_on = on
-			_regrip(_so)
+		_on_to = _along(_in_card(to * Fingers.hollow(_bar.r)))
 	else:
 		_take_bar(to)
 		_regrip(held.drawn().affine_inverse() * shown)
@@ -155,7 +153,8 @@ func _take_bar(g: Transform3D) -> void:
 	_end = Grips.tip(held.card, _bar)
 	var turn := held.handle_turn().basis.inverse()
 	var u := (_bar.to - _bar.bar as Vector3).normalized()
-	_on = Geometry3D.get_closest_point_to_segment(_in_card(g * Fingers.hollow(_bar.r)), _bar.bar, _bar.to)
+	_on = _along(_in_card(g * Fingers.hollow(_bar.r)))
+	_on_to = _on
 	var x := turn * g.basis.x
 	var z := turn * g.basis.z
 	_thumb = 1.0 if (-x * side).dot(u) >= 0.0 else -1.0
@@ -166,6 +165,30 @@ func _take_bar(g: Transform3D) -> void:
 	_regrip(g)
 	_calm = 0.0
 	_look = 0.0
+
+
+## where its fist is round the handle, in the thing's space
+func fist_on() -> Vector3:
+	return held.handle_turn() * _on_to if held else Vector3.ZERO
+
+
+## a place on the same handle, so many metres on from this hand towards the end that works. null: there is no handle in it
+func beside(gap: float) -> Variant:
+	if _bar.is_empty() or _bar.has("mug") or _bar.has("loop") or _bar.has("cup"):
+		return null
+	return held.handle_turn() * (_on_to + (_bar.to - _bar.bar as Vector3).normalized() * gap * (_end if _end != 0.0 else 1.0))
+
+
+## the end of the stretch of handle its card gives for this hand: 1 the one nearer to the end that works, -1 the other
+func far_end(way: float) -> Vector3:
+	return held.handle_turn() * (_bar.to if way * (_end if _end != 0.0 else 1.0) > 0.0 else _bar.bar)
+
+
+## Where on the handle's line this place is. A second hand may hold a tool further along than its card says for one
+func _along(p: Vector3) -> Vector3:
+	var u := (_bar.to - _bar.bar as Vector3).normalized()
+	var on: Vector3 = _bar.bar + u * (p - _bar.bar as Vector3).dot(u)
+	return on if on.distance_to(p) < 0.03 and not _bar.has("cup") else Geometry3D.get_closest_point_to_segment(p, _bar.bar, _bar.to)
 
 
 ## lets go a little and closes again, from one hold of the handle to another
@@ -204,8 +227,10 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 		w = w.rotated(t, clampf(off * (1.0 - exp(-dt * fast)), -10.0 * dt, 10.0 * dt))
 	_w = (all.inverse() * w).normalized()
 	_lean = lerpf(_lean, Grips.lean_for(t, d), 1.0 - exp(-dt * 9.0))
+	var slides := _on.distance_to(_on_to)
+	_on = _on.lerp(_on_to, 1.0 - exp(-dt * 4.0 / _shift_long))
 	var g := Grips.fist_at(u * _thumb, _w, _lean, side, _on, float(_bar.r))
-	fingers.fist(float(_bar.r), _lean)
+	fingers.fist(float(_bar.r), _lean, 1.0 - 0.30 * smoothstep(0.005, 0.05, slides))
 	if _grab < 1.0:                                             # round the thing, not through it
 		_grab = minf(1.0, _grab + dt / 0.28)
 		var k := smoothstep(0.0, 1.0, _grab)
@@ -237,6 +262,17 @@ func _floor() -> float:
 	var p := Vector2(shown.origin.x, shown.origin.z)
 	var table := cook.kitchen.table_at(p)
 	return table.top if table.gap(p) < 0.03 else 0.0
+
+
+## For an empty hand that holds on to something which is no Item, or steadies it: the rim of a ring, a pole, a rope. `at` and `along` in the world, `r` how
+## thick. Sets its mood and gives back where the hand has to be, for example what a job's left() returns
+func clasp(at: Vector3, along: Vector3, r := 0.012) -> Transform3D:
+	var was := aim.basis.x.dot(along) * -side if mood == "steady" and push > 0.0 else 0.0
+	mood = "steady"
+	reach_to = null
+	push = r * 10.0                                            # friends hear of it this way
+	var d := (cook.shoulder(side) - at + cook.facing() * Vector3(side * 0.12, -0.22, 0.10)).normalized()
+	return Grips.round_it(at, along, r, d, side, signf(was) if absf(was) > 0.1 else 0.0)
 
 
 func let_go() -> void:
@@ -319,6 +355,8 @@ func _empty_fingers() -> void:
 					_fit = fingers.want.duplicate()
 				for i in 15:
 					fingers.want[i] = _fit[i]
+			elif push > 0.0:                                   # see clasp()
+				fingers.fist(push * 0.1, 0.15)
 			else:
 				fingers.pose(0.35, 0.4, 0.42, 0.45, 0.5, 0.04)
 		"squeeze":                                            # closes round something soft, as far as it pushes
