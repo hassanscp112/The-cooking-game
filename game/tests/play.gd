@@ -227,6 +227,10 @@ func _do(c: String) -> void:
 			me.place = rt.out(Vector2(float(w[1]), float(w[2])))
 			me.yaw = me.table_yaw()
 			f.look = Vector2.ZERO
+		"tto":                                              # tto X Y Z: looks at a place, seen from the rice table
+			var rt := DolmaStation.at(main.kitchen).table
+			var there := rt.out(Vector2(float(w[1]), float(w[3])))
+			await _look(func() -> Vector3: return Vector3(there.x, float(w[2]), there.y), 0.3)
 		"tcam":                                             # tcam X Y Z TX TY TZ FOV: like cam, seen from the rice table
 			var rt := DolmaStation.at(main.kitchen).table
 			var ca := rt.out(Vector2(float(w[1]), float(w[3])))
@@ -462,6 +466,24 @@ func _do(c: String) -> void:
 				up.global_position = thing(w[1]).global_position + Vector3(0, 0.14, 0)
 		"fast":                                             # fast X: time runs X times as fast
 			Engine.time_scale = float(w[1])
+		"door":                                             # looks at the grip of the clay stove's iron door
+			await _look(func() -> Vector3: return DolmaStation.at(main.kitchen).handle(), 0.3)
+		"meals":                                            # all rice and dolma there is, for comparing two players
+			var ms := DolmaStation.at(main.kitchen)
+			for id: int in ms.packs:
+				var pk: Pack = ms.packs[id]
+				if not pk.empty():
+					print("PACK ", id, " ", pk.what.size(), " ", int(pk.cake), " ", ",".join(range(pk.what.size()).map(func(i: int) -> String: return "%.3f:%.3f:%.3f:%.3f" % [pk.what[i].seed, pk.at[i].origin.x, pk.at[i].origin.z, pk.what[i].drunk])))
+			for it in main.kitchen.items:
+				if it is Rolls:
+					print("ROLLS ", it.id, " ", it.wraps.size())
+				elif it is RollBoard:
+					print("BOARD ", it.id, " ", it.leaves(), " ", it.filled(), " ", snappedf(it.goal, 0.01))
+			var mg := Grains.at(main.kitchen)
+			for id: int in mg.lots:
+				if mg.lots[id].heap.ml > 5.0 and main.kitchen.thing(id) and not main.kitchen.thing(id).card.get("refills", false):
+					print("LOT ", id, " ", roundi(mg.lots[id].heap.ml), " ", roundi(mg.lots[id].grams()), " ", roundi(mg.lots[id].drunk), " %.2f %.2f %.2f" % [mg.lots[id].done, mg.lots[id].starch, mg.lots[id].stands])
+			print("DOOR %.2f flips %d" % [ms.goal, ms.flips.size()])
 		"lot":                                              # lot VESSEL: what the rice in it is like
 			var l := Grains.at(main.kitchen).lot(thing(w[1]))
 			var b: Brew = (main.kitchen.get_node("Liquids") as Liquids).brews.get(thing(w[1]).id)

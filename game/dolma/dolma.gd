@@ -288,6 +288,10 @@ func _pot_does(v: Item, what: String, a: Array) -> void:
 				f.goal = clampf(a[0], 0.0, PI)
 				f.who = int(a[1])
 				f.heard = 0.0
+		"hold":                                              # [who]: a second one has the other side
+			if flips.has(v.id) and a.size() == 1 and a[0] is int:
+				flips[v.id].helper = a[0]
+				flips[v.id].helped = 0.0
 		"off":                                               # nobody has their hands on it any more
 			if flips.has(v.id):
 				flips[v.id].who = 0
