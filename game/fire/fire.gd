@@ -152,7 +152,7 @@ func _process(dt: float) -> void:
 	if _tell > 5.0:
 		_tell = 0.0
 		if kitchen.linked() and not multiplayer.get_peers().is_empty():
-			_so_it_is.rpc(hearths.map(func(h: Hearth) -> PackedFloat32Array: return h.pack() if is_instance_valid(h) else PackedFloat32Array()), patch)
+			_so_it_is.rpc(hearths.map(func(h: Variant) -> PackedFloat32Array: return h.pack() if is_instance_valid(h) else PackedFloat32Array()), patch)
 
 
 @rpc("authority", "unreliable")

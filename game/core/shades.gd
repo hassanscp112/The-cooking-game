@@ -52,7 +52,7 @@ func forget(id: int) -> void:
 ## a whole station that stands away from the counter never moves there: called once, when it has built itself
 func station(part: Node) -> void:
 	await get_tree().create_timer(0.5).timeout
-	if not is_instance_valid(part):
+	if not is_instance_valid(part) or not part.is_inside_tree():      # taken away again meanwhile: a new cart starts empty
 		return
 	for g: GeometryInstance3D in part.find_children("*", "GeometryInstance3D", true, false):
 		if g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and _far((g.global_transform * g.get_aabb()).get_center()):
