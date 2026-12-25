@@ -23,7 +23,7 @@ func _ready() -> void:
 	pond.step.connect(func(what: String, a: Array) -> void: steps.append([what, a]))
 	await wait(0.8)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return a != "-v")
-	for t: Callable in [_stands, _casts, _bites, _too_late, _too_hard, _into_the_bucket, _to_the_ground, _slaps, _by_finger, _old_one_alone, _giant_alone, _on_the_grass, _dragged, _wading, _kettle, _giant_by_finger, _snatch, _bait, _out_of_a_stick, _hoods, _late, _waiting]:
+	for t: Callable in [_stands, _casts, _bites, _too_late, _too_hard, _into_the_bucket, _to_the_ground, _slaps, _by_finger, _old_one_alone, _giant_alone, _on_the_grass, _dragged, _hurled, _wading, _kettle, _giant_by_finger, _snatch, _bait, _out_of_a_stick, _hoods, _late, _waiting]:
 		if only and String(t.get_method()) not in only:
 			continue
 		print("-- ", t.get_method())
@@ -413,6 +413,9 @@ func _on_the_grass() -> void:
 	check("and every flop makes it a little more tired", was < 1.0, was)
 	g.life = 0.6
 	g._next = 2.5
+	while c._sits > 0.0:                                      # it may have thrown you over once more
+		await wait(0.1)
+	g._next = 2.5
 	await beside(g, -0.2)
 	check("with empty hands one can lie down on it", f.job == "hold", f.job)
 	f.grip = true
@@ -452,6 +455,46 @@ func _dragged() -> void:
 	await click()
 	await wait(1.5)
 	check("and there it lies", not g.hauled() and g.global_position.y < Clearing.high(Vector2(g.global_position.x, g.global_position.z)) + 0.35, g.global_position)
+
+
+## the throwing button: the big one goes a few metres and lies there, the giant only slips out of the hands
+func _hurled() -> void:
+	c.place = Vector2(-9.0, -1.0)
+	await wait(0.2)
+	var it: Catch = k.make("catch_grand", k.new_id(), Transform3D(Basis(), c.head + c.facing() * Vector3(0, -0.4, -0.6)))
+	it.fishing = pond
+	it.set_boss(k.me())
+	it.life = 0.0
+	f._start_take(it)
+	await wait(1.2)
+	await look_at(Vector3(c.place.x + 0.5, c.head.y - 0.2, c.place.y - 6.0))
+	var from := it.global_position
+	f.hurl = true
+	await wait(0.5)
+	check("the arm waits, drawn back", c.hands[f.lead].held == it and f.state == FlatHands.HURL, f.state)
+	f.hurl = false
+	var high := 0.0
+	for i in 25:
+		await wait(0.1)
+		high = maxf(high, it.global_position.y - from.y)
+	var far := Vector2(it.global_position.x - from.x, it.global_position.z - from.z).length()
+	check("the big one flies a few metres", it.holders.is_empty() and far > 1.8 and far < 6.5, [far, high, from, it.global_position])
+	check("and lies on the ground", it.global_position.y < Clearing.high(Vector2(it.global_position.x, it.global_position.z)) + 0.3, it.global_position)
+	k.vanish(it)
+	var g: Giant = await lies(0.0, 0.45)
+	await click()
+	await wait(1.6)
+	check("the giant is in the hands", g.hauled(), "")
+	from = g.global_position
+	f.hurl = true
+	await wait(0.5)
+	f.hurl = false
+	high = 0.0
+	for i in 20:
+		await wait(0.1)
+		high = maxf(high, g.global_position.y - from.y)
+	far = Vector2(g.global_position.x - from.x, g.global_position.z - from.z).length()
+	check("nobody throws two metres of fish, it only slips down", not g.hauled() and far < 0.6 and high < 0.4, [far, high])
 
 
 ## cooks may walk through the pond now: the giant comes along, and what is pulled out from there still lands on dry ground
