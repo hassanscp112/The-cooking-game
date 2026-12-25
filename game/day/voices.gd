@@ -6,7 +6,7 @@ extends Node
 const BIRDS := [[4.7, 0.0], [5.7, 1.0], [8.3, 0.9], [10.5, 0.4], [16.0, 0.35], [18.0, 0.6], [19.4, 0.0]]
 const CRICKETS := [[3.6, 1.0], [5.3, 0.0], [18.4, 0.0], [20.4, 1.0]]
 ## single ones: sound, from and to which hour, how often a minute, how loud
-const CALLS := {"bird": [5.2, 19.0, 7.0, 0.55], "raven": [7.0, 18.6, 0.4, 0.6], "owl": [20.6, 4.4, 0.6, 0.5]}
+const CALLS := {"bird": [5.2, 19.0, 7.0, 0.85], "raven": [7.0, 18.6, 0.4, 0.6], "owl": [20.6, 4.4, 0.6, 0.5]}
 const AWAY := 6.5                                            # this far from the ears: it tells where, the loudness tells how far
 
 var _wait := {}
@@ -44,7 +44,7 @@ func _process(dt: float) -> void:
 	var ears := cam.global_position
 	var h := Day.hour
 	if birds(h) > 0.02:
-		Sfx.hold("birds", "birds", ears + Vector3(-2.0, 2.5, -1.0), birds(h))
+		Sfx.hold("birds", "birds", ears + Vector3(-2.0, 2.5, -1.0), birds(h) * 1.5)
 	if crickets(h) > 0.02:
 		Sfx.hold("crickets", "crickets", ears + Vector3(1.5, -0.8, 2.0), crickets(h))
 	for what: String in CALLS:

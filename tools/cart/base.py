@@ -3,6 +3,7 @@ import math
 import numpy as np
 from cartlib import Part, RNG, v3, unit, lerp, rect, ngon
 from config import C, HOLES, SLOPE, tear
+import roofs
 
 X, Y, Z = v3(1, 0, 0), v3(0, 1, 0), v3(0, 0, 1)
 parts = []
@@ -79,7 +80,7 @@ def wheel(name, R, spokes, detail=True):
     # axle end, washer and linch pin
     e = L * 1.04
     p.lathe([(k * .50, e - .003), (k * .50, e + .006), (k * .34, e + .008), (.0215, e + .008), (.0215, e + .040), (.017, e + .045), (0, e + .045)], 10, (0, 0, 0), Y, 'iron', False)
-    p.board((0, e + .024, -.036), (0, e + .024, .040), .010, .010, X, 'iron', .002)
+    p.board((0, e + .024, .012), (0, e + .024, .040), .010, .010, X, 'iron', .002)      # sticks out on one side only: through the axle it draws a cross
     p.ring((0, e + .024, .046), X, .009, .0028, 8, 4)
     return p
 
@@ -388,7 +389,8 @@ def roof_pt(face, a, t, lift=0.0):
         n = 3
         fr = ((a + 1) / 2 * n) % 1
         x, y = s * lerp(ex, rx, t), s * a * t * ry
-    z -= C['roof_sag'] * math.sin(math.pi * fr) * min(1, t * 1.6) * (1 - .55 * max(0, t - .6) / .4)
+    if C['roof'] == 'cloth':             # only cloth hangs through between the rafters
+        z -= C['roof_sag'] * math.sin(math.pi * fr) * min(1, t * 1.6) * (1 - .55 * max(0, t - .6) / .4)
     nn = unit(v3(0, (-1 if face == 0 else 1) * .52, 1)) if face in (0, 2) else unit(v3((1 if face == 1 else -1) * .52, 0, 1))
     return v3(x, y, z) + nn * lift
 
@@ -399,9 +401,9 @@ def roof(detail=True):
     rx, ry = C['roof_x'], C['roof_y']
     f = new('Roof_Frame', (0, 0, pt))
     bz = pt + .055
-    for s in (-1, 1):                    # plates run long, with cut noses
-        f.board((-px - .15, s * py, bz), (px + .15, s * py, bz), .095, .11, Z, 'dark', .012, 6, .0012, tone=.5)
-        f.board((s * px, -py - .13, bz + .012), (s * px, py + .13, bz + .012), .088, .105, Z, 'dark', .012, 4, .001, tone=.55)
+    for s in (-1, 1):                    # plates end flush at the corners: running on past each other they would draw a cross over every post
+        f.board((-px - .036, s * py, bz), (px + .036, s * py, bz), .095, .11, Z, 'dark', .012, 6, .0012, tone=.5)
+        f.board((s * px, -py - .040, bz + .012), (s * px, py + .040, bz + .012), .088, .105, Z, 'dark', .012, 4, .001, tone=.55)
         f.board((s * C['ridge_x'], -py, bz + .02), (s * C['ridge_x'], py, bz + .02), .075, .085, Z, 'dark', .010, 2, .001)
         # king post and knees
         x = s * C['ridge_x']
@@ -412,14 +414,20 @@ def roof(detail=True):
     f.board((-C['ridge_x'], 0, C['ridge_z'] - .062), (C['ridge_x'], 0, C['ridge_z'] - .062), .060, .085, Z, 'dark', .010, 4, .001)
     # bent rafters fan out under the cloth
     def rafter(face, a, w=.042, t=.046, t0=.0):
-        ts = np.linspace(t0, .985, 7)
-        path = [roof_pt(face, a, q, -.034) for q in ts]
+        # above the plate and below it they stand beside each other, never in one line across it: that would be a row of crosses
+        at = py / ry if face in (0, 2) else (px - C['ridge_x']) / (rx - C['ridge_x'])
+        half = .2 if face in (0, 2) else 1 / 3
         nn = roof_pt(face, a, .5, 1) - roof_pt(face, a, .5, 0)
-        f.sweep(path, rect(w, t, .007), nn, 'oak', cap=.004, tone=RNG.uniform(.35, .6))
+        tone = RNG.uniform(.35, .6)
+        f.sweep([roof_pt(face, a, q, -.034) for q in np.linspace(t0, at + .008, 5)], rect(w, t, .007), nn, 'oak', cap=.004, tone=tone)
+        for b in ([a - half, a + half] if a == last else [a - half]):
+            f.sweep([roof_pt(face, b, q, -.034) for q in np.linspace(at - .008, .985, 3)], rect(w, t, .007), nn, 'oak', cap=.004, tone=1 - tone)
     for face in (0, 2):
+        last = -1 + 2 * 4 / 5
         for i in range(1, 5):
             rafter(face, -1 + 2 * i / 5)
     for face in (1, 3):
+        last = -1 + 2 * 2 / 3
         for i in range(1, 3):
             rafter(face, -1 + 2 * i / 3)
     for face, a in ((0, 1), (0, -1), (2, 1), (2, -1)):
@@ -434,7 +442,12 @@ def roof(detail=True):
         a, b = cs[i], cs[(i + 1) % 4]
         f.board((*a, ez + (.0 if i % 2 else .002)), (*b, ez + (.0 if i % 2 else .002)), .040, .046, Z, 'dark', .008, 8, .001)
 
-    # canopy
+    rise = cloth(detail) if C['roof'] == 'cloth' else getattr(roofs, C['roof'])(new, roof_pt)
+    finials(rise)
+
+
+def cloth(detail=True):
+    rx, ry = C['roof_x'], C['roof_y']
     c = new('Canopy_Top', (0, 0, C['eave_z']))
     for face in range(4):
         L = (lambda t: lerp(C['ridge_x'], rx, t)) if face in (0, 2) else (lambda t: t * ry)
@@ -496,10 +509,14 @@ def roof(detail=True):
         path = [v3(a[0] + d[0] * s, a[1] + d[1] * s, C['eave_z'] + .012) + out * .012 for s in np.linspace(-.006, L + .006, 2)]
         vl.sweep(path, ngon(.013, 6), Z, 'rope', smooth=True, cap=.002)
 
-    # turned finials with an iron spike and pennant
+    return 0
+
+
+def finials(rise):
+    """Turned finials with an iron spike and pennant; rise: how much the roof stands above its frame."""
     for s, nm in ((-1, 'Finial_Left'), (1, 'Finial_Right')):
         x = s * C['ridge_x']
-        z = C['ridge_z'] + .012
+        z = C['ridge_z'] + .012 + rise
         q = new(nm, (x, 0, z))
         q.lathe([(.060, -.012), (.060, .012), (.034, .026), (.026, .046), (.040, .062), (.062, .092), (.064, .116), (.048, .148), (.022, .172), (.016, .190), (0, .192)],
                 12, (x, 0, z), Z, 'red', True)
@@ -552,7 +569,9 @@ def build(detail=True):
     bays = counter(detail)
     for i, (sx, sy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1))):
         post(i, sx, sy, detail)
+    st = RNG.getstate()                  # so that another roof changes nothing below it
     roof(detail)
+    RNG.setstate(st)
     for s in (-1, 1):
         n = 'Front' if s < 0 else 'Back'
         guard(C['big_x'], C['big_r'], s, 'Guard_Big_' + n, detail)
