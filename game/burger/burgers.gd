@@ -48,9 +48,7 @@ func _stands() -> void:
 		_bring()
 	elif not there and is_instance_valid(plate):
 		for n: int in [PLATE, SMASHER]:
-			var it := kitchen.thing(FIRST + n)
-			if it:
-				kitchen.vanish(it)
+			kitchen.remove_item(FIRST + n)                     # every device does it by itself, as it does with the manqal
 
 
 func manqal() -> Manqal:
@@ -75,6 +73,9 @@ func eats(thing: Item) -> Dictionary:
 		if kitchen.thing(l.id):
 			bites.append(all.bite(kitchen.thing(l.id)))
 	var fried: bool = bites.any(func(b: Dictionary) -> bool: return b.how == "pan")
+	var hot: float = bites.reduce(func(most: float, b: Dictionary) -> float: return maxf(most, b.heat), 0.0)
+	for b: Dictionary in bites:                               # the meat warms bread, cheese and whatever else lies on it
+		b.heat = lerpf(b.heat, hot, 0.5)
 	return {what = "burger" if fried else "bread", how = "pan" if fried else "none", bites = bites}
 
 
@@ -244,12 +245,29 @@ func _roll(from: int, id: int, p: Vector3, g: float, who: int) -> void:
 		return
 	var m := b.take(g)
 	var ball := kitchen.make("patty", id, Transform3D(Basis(Vector3.UP, id * 1.7), b.global_transform * p)) as Patty
-	ball.made_of(m)
+	_mixed(ball, m)
 	ball.global_position.y -= ball.high * 0.45
 	ball.set_boss(who)
 	ball.shelve(true)                                         # it waits there for the hand
 	_balls[id] = 0.0
 	Sfx.play("squish", ball.global_position, 0.6, 0.95)
+
+
+## what is in it, also for those who taste it: beef, fat, onion, and the salt that was kneaded in. `came`: what of it is new
+func _mixed(p: Patty, m: Mix, came := m) -> void:
+	p.made_of(m)
+	var all := Morsels.at(kitchen)
+	if all == null:
+		return
+	var foods := {}
+	for k: String in m.parts:
+		if not k.begins_with("~"):
+			foods[k] = m.parts[k]
+	var tastes := all.of(p).tastes.duplicate()                 # somebody may have strewn something on it before
+	for k: String in came.parts:
+		if k.begins_with("~"):
+			tastes[k.substr(1)] = float(tastes.get(k.substr(1), 0.0)) + float(came.parts[k])
+	all.tell(p, {mix = foods, tastes = tastes})
 
 
 func _wait(dt: float) -> void:
@@ -285,10 +303,11 @@ func _more(id: int, from: int) -> void:
 	if p == null or b == null or b.mix.grams() < 1.0:
 		return
 	var m := p.mix
-	m.add(b.take(minf(MORE, BIG - p.grams())))
+	var came := b.take(minf(MORE, BIG - p.grams()))
+	m.add(came)
 	p.rag = 0.0
 	p.lace = 0.0
-	p.made_of(m)
+	_mixed(p, m, came)
 	Sfx.play("squish", p.global_position, 0.6, 1.05)
 
 
