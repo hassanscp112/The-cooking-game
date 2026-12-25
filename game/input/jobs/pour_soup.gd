@@ -6,6 +6,7 @@ var _on: Item
 var _tip := 0.0
 var _shown := Vector2.ZERO        # the tip as you see it, and how fast it changes
 var _t := 0.0
+var _stop := -1.0                 # seconds since you let go: it comes upright over the pot before it goes away
 
 
 func title() -> String:
@@ -42,6 +43,7 @@ func begin(on: Item, _at: Vector3) -> void:
 	_tip = 0.0
 	_shown = Vector2.ZERO
 	_t = 0.0
+	_stop = -1.0
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
@@ -49,9 +51,21 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	if _on.holders and not f.met():
 		_t = minf(_t, 0.1)
 		drag = Vector2.ZERO
+	if _stop >= 0.0:
+		_stop += dt
+		_tip = 0.0
+		drag = Vector2.ZERO
 	_tip = clampf(_tip + drag.y * (4.4 if f.hand().held.kind == "jug" else 2.9), 0.0, 1.5 if f.hand().held.kind == "ladle" else 1.95)
-	_shown = Glide.ease_to(_shown.x, _shown.y, maxf(_tip, 0.14 * smoothstep(0.1, 0.4, _t)), 0.16, dt)
+	_shown = Glide.ease_to(_shown.x, _shown.y, maxf(_tip, 0.14 * smoothstep(0.1, 0.4, _t) * float(_stop < 0.0)), 0.16, dt)
 	return _over(_shown.x)
+
+
+func end(_moved: float, _seconds: float) -> void:
+	_stop = 0.0
+
+
+func busy() -> bool:
+	return _stop >= 0.0 and _stop < 0.30 and _shown.x > 0.25 and is_instance_valid(_on)
 
 
 func work_at() -> Vector3:
