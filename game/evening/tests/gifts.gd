@@ -52,7 +52,7 @@ func _on_its_back() -> void:
 	e.today.meals = 1
 	e._due_for = [2, 1]
 	e._due = PackedFloat32Array([12.0])
-	g.next_kind = "wanderer"
+	g.next_kind = "lantern"
 	await wait(0.3)
 	g.next_kind = ""
 	check("somebody comes with it", y.slots[0].get("id") == "sack_1" and y.slots[0].how == "comes" and g.who.size() == 1, y.slots)
@@ -60,7 +60,7 @@ func _on_its_back() -> void:
 	var t: Traveler = g.who[n]
 	await wait(1.0)
 	var d: float = y._shown[0].node.global_position.distance_to(t.global_position)
-	check("on its back", d > 0.2 and d < 1.3 and y._shown[0].node.visible and y.slots[0].by == "wanderer", [d, y.slots[0]])
+	check("on its back", d > 0.2 and d < 1.3 and y._shown[0].node.visible and y.slots[0].by == "lantern", [d, y.slots[0]])
 	k.become(bytes_to_var(var_to_bytes(k.whole())))
 	t = g.who[n]
 	await wait(0.5)
@@ -277,7 +277,7 @@ func _cozy() -> void:
 	day.set_to(12.0, 3)
 	await wait(0.3)
 	check("and not by day", not e.cozy._lamps[0][2].visible)
-	g.next_kind = "wanderer"
+	g.next_kind = "lantern"
 	var n := g.call_one()
 	var t: Traveler = g.who[n]
 	await until(func() -> bool: return t.state == "waiting", 60.0)

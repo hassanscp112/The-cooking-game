@@ -24,8 +24,10 @@ func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	lively = lively or get_tree().current_scene == self
 	Settings.keep = lively
-	Pantry.not_yet = ["spoon"] if lively else []             # it needs a new way to show the taste: Hassan doesn't want a face in it
 	Kitchen.loose = not lively
+	if not lively and Saved.dir == "user://":                # a test neither reads nor writes over somebody's cart
+		Saved.dir = "user://test_%d/" % OS.get_process_id()
+	Pantry.not_yet = []                                     # what is being built and must not stand in the real game yet
 	add_child(view)
 	view.view.add_child(world)
 	var place := Clearing.new()
@@ -69,6 +71,7 @@ func _ready() -> void:
 	Net.found_changed.connect(func() -> void: hud.kitchens(Net.found))
 	kitchen.cooks_changed.connect(_company)
 	hud.board.turned.connect(_capture)
+	hud.board.take.connect(menu.take)
 	Settings.hear(_heard)
 	to_front()
 	pace.kitchen = kitchen

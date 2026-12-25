@@ -9,6 +9,8 @@ const EVERY := 0.1                                           # the hours move sl
 const LIGHT_UP := [18.45, 18.62]                             # when each lantern is lit at dusk, and when it goes out in the morning
 const PUT_OUT := [6.35, 6.22]
 
+static var out := 0.0                                        # 1: a cook has put the lanterns out, one after the other. evening/evening.gd turns it
+static var first := 0                                        # which one goes first
 static var people := PackedVector4Array()                    # who throws a shade: feet on the ground (x, y, z) and how tall. day/day.gd keeps it
 var lanterns: Array = []                                     # where flames hang, the first one lights the table
 var fire_at := Vector3.ZERO                                  # on the ground, in the middle of the camp fire
@@ -50,7 +52,7 @@ func burns(m: ShaderMaterial, what: String, full: float, which: int) -> void:
 ## how brightly lantern `i` burns at this hour, 0 to 1: somebody lights one after the other
 static func lamp(i: int, hour: float) -> float:
 	i = i % LIGHT_UP.size()
-	return 1.0 - smoothstep(PUT_OUT[i], PUT_OUT[i] + 0.03, hour) * (1.0 - smoothstep(LIGHT_UP[i], LIGHT_UP[i] + 0.05, hour))
+	return (1.0 - smoothstep(PUT_OUT[i], PUT_OUT[i] + 0.03, hour) * (1.0 - smoothstep(LIGHT_UP[i], LIGHT_UP[i] + 0.05, hour))) * (1.0 - smoothstep(0.0 if i == first else 0.35, 0.65 if i == first else 1.0, out))
 
 
 func _ready() -> void:
@@ -116,7 +118,7 @@ func _sheet(n: MeshInstance3D, m: ShaderMaterial) -> void:
 	n.mesh = q
 	n.material_override = m
 	n.extra_cull_margin = 16384.0
-	n.layers = 2
+	n.layers = 2 | Mirror.LAYER
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(n)
@@ -195,7 +197,7 @@ func show_hour() -> void:
 		ink.set_shader_parameter("fade_start", lerpf(8.0, 3.0, now.mist))
 		ink.set_shader_parameter("fade_end", lerpf(13.0, 6.0, now.mist))
 	key.light_color = now.key
-	key.light_energy = now.key_power
+	key.light_energy = now.key_power * (1.0 - 0.75 * out * (1.0 - smoothstep(4.6, 6.0, h) * (1.0 - smoothstep(17.5, 18.5, h))))
 	for i in _hung.size():
 		_hung[i].light_energy = (0.5 if i else 0.28) * lamp(i, h)
 		_hung[i].visible = _hung[i].light_energy > 0.01

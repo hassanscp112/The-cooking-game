@@ -1,0 +1,152 @@
+extends "res://tests/play.gd"
+## One of up to four cooks in the check friends.sh: does what a script says, with real hands, see tests/play.gd. More commands:
+##   cart DIR         a new cart from the beginning, saved in there      calm    early in the evening of the third day, and nobody comes by themselves
+##   fast N           time goes N times as fast                          coins N this much is in the jar (the host says so)
+##   guest KIND [ID]  a traveler comes, maybe with something on its back serve N a good soup stands beside the slip of the Nth
+##   need WHAT [N]    waits until this device sees it: sits N, heap, jar N, waits I, paid I, loose I, owned ID, pages N, dark, morning, cooks N
+##   aim WHAT [I]     looks at it: jar, heap, bundle I, thing I (a loose one), flag I, lamp I, floor X Z
+##   thing I          says where the loose one is. empty: lets go                        rename NAME   the newest page
+##   flag NAME        and on another device: after NAME
+##   eve WORD         one line about the whole evening, to compare the devices
+
+const PATIENCE := 42.0                                       # real seconds
+
+var _quiet := false
+
+
+func _process(dt: float) -> void:
+	super(dt)
+	if _quiet:
+		_evening()._due.clear()
+
+
+func _evening() -> Evening:
+	return main.kitchen.get_node("Evening")
+
+
+func _sees(w: PackedStringArray) -> bool:
+	var e := _evening()
+	var g := e.guests()
+	var i := int(w[2]) if w.size() > 2 else 0
+	var slot: Dictionary = e.gifts.slots[clampi(i, 0, 1)]
+	match w[1]:
+		"sits":
+			return g.who.has(i) and g.who[i].state == "waiting" and e.slips.has(i) and e._seen[i].slip
+		"heap":
+			return not e.purse.heaps.is_empty()
+		"jar":
+			return e.coins >= i
+		"waits", "loose":
+			return slot.get("how", "") == w[1]
+		"paid":
+			return e.gifts.paid(i)
+		"owned":
+			return w[2] in e.gifts.owned
+		"pages":
+			return e.pages.size() >= i
+		"dark":
+			return e.dark
+		"morning":
+			return Day.number > 3
+		"cooks":
+			return main.kitchen.cooks.size() >= i
+	return false
+
+
+func _place(w: PackedStringArray) -> Vector3:
+	var e := _evening()
+	var i := int(w[2]) if w.size() > 2 else 0
+	match w[1]:
+		"jar":
+			return e.purse.jar.global_position + Vector3.UP * 0.1
+		"heap":
+			return e.purse.heaps.values()[0][0] + Vector3.UP * 0.004 if e.purse.heaps else Vector3(0, 1, 0.5)
+		"bundle":
+			return e.gifts.middle(i)
+		"thing":
+			var it := main.kitchen.thing(Gifts.FIRST + i)
+			return it.global_position + Vector3.UP * 0.12 if it else Vector3.ZERO
+		"flag":
+			return e.gifts.place(e.gifts.slots[i].id).origin if e.gifts.slots[i] else Vector3.ZERO
+		"lamp":
+			return Evening.LAMPS[i]
+	return Vector3(i, 0, float(w[3]))
+
+
+func _do(c: String) -> void:
+	var w := c.split(" ", false)
+	if w.is_empty():
+		return
+	var k := main.kitchen
+	match w[0]:
+		"cart":
+			Saved.dir = out.path_join(w[1]) + "/"
+			Saved.start_new(false)
+		"calm":
+			(k.get_node("Guests") as Guests).coming = true
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var day: Day = k.get_node("Day")
+			day.set_to(18.0, 3)
+			_quiet = true
+		"fast":
+			Engine.time_scale = float(w[1])
+		"coins":
+			var e := _evening()
+			e._all(e._into_jar, [PackedInt32Array(), int(w[1]), int(w[1])])
+		"guest":
+			var g := _evening().guests()
+			if w.size() > 2:
+				_evening().gifts.bring(_evening().gifts.room(), w[2])
+			g.next_kind = w[1]
+			g.call_one(w[2] if w.size() > 2 else "")
+			g.next_kind = ""
+		"serve":
+			var e := _evening()
+			var n := int(w[1])
+			e.slips[n].want = {}
+			e.slips[n].erase("no")
+			var b: Item = k.items.filter(func(q: Item) -> bool: return q.kind == "bowl")[n - 1]
+			b.global_transform = Transform3D(Basis(), Vector3(Evening.SPOTS[e.slips[n].spot] + 0.02, Kitchen.TOP + 0.002, 0.40))
+			b.reset_physics_interpolation()
+			var l: Liquids = k.get_node("Liquids")
+			l.brews[b.id] = Brew.new({water = 330.0, broth = 60.0, carrot = 60.0, onion = 40.0}, 64.0)
+			l.brews[b.id].melted["~salt"] = l.brews[b.id].amount() * 0.0075
+			l._changed = true
+		"need":
+			var until := Time.get_ticks_msec() + int(PATIENCE * 1000.0)
+			while not _sees(w):
+				if Time.get_ticks_msec() > until:
+					print("NEVER SEEN: ", c)
+					return
+				await get_tree().process_frame
+			print("T%.1f sees %s" % [Time.get_ticks_msec() / 1000.0, " ".join(w.slice(1))])
+		"aim":
+			await _look(_place.bind(w), 0.3)
+			print("AIM %s job %s over %s" % [w[1], k.flat.job, k.flat.over.kind if k.flat.over else "-"])
+		"flag":                                              # flag NAME ... after NAME: one device waits for another
+			FileAccess.open(out.path_join("../" + w[1] + ".flag"), FileAccess.WRITE).store_8(1)
+		"after":
+			while not FileAccess.file_exists(out.path_join("../" + w[1] + ".flag")):
+				await get_tree().process_frame
+		"thing":                                             # where the loose one is, and in whose hands
+			var it := k.thing(Gifts.FIRST + int(w[1]))
+			print("THING ", [it.global_position.snappedf(0.01), it.boss, it.shelved, snappedf(it.quiet, 0.01), it.holders.size(), it.freeze, k.my_cook().place, k.flat.job] if it else "none", " wants ", _place(PackedStringArray(["", "flag", w[1]])).snappedf(0.01))
+		"empty":
+			k.release(k.flat.hand())
+		"rename":
+			var e := _evening()
+			if e.pages:
+				e.rename(e.pages[-1].key, " ".join(w.slice(1)))
+		"eve":
+			var e := _evening()
+			var slips := e.slips.keys()
+			slips.sort()
+			var owned := e.gifts.owned.duplicate()
+			owned.sort()
+			print("EVE %s " % w[1], JSON.stringify({coins = e.coins, tag = e.purse.shown, today = e.today, heaps = e.purse.heaps.keys(), slips = slips, owned = owned, slots = e.gifts.slots.map(func(s: Dictionary) -> String: return "%s %s %s" % [s.id, s.paid, s.how] if s else "-"),
+				pages = e.pages.map(func(p: Dictionary) -> String: return "%s: %s" % [p.key, p.name]), dark = e.dark, day = Day.number, on = e.on, crates = ",".join((k.get_node("Pantry") as Pantry)._here)}, "", true))
+			var home := Saved._from_friends()
+			print("HOME ", JSON.stringify(home.map(func(p: Dictionary) -> String: return p.name)))
+		_:
+			await super(c)

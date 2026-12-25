@@ -23,13 +23,39 @@ func words() -> Array[String]:
 ## after COOK, if there is a cart one can go on with
 func _which_cart() -> void:
 	_keys = _keys and title.over != ""
-	title.turn_over(["GO ON", "NEW CART", "BACK"] as Array[String])
+	var list: Array[String] = ["GO ON", "NEW CART", "BACK"]
+	if Saved.old():
+		list.insert(2, "OLD CARTS")
+	title.turn_over(list)
 	hud.cart(Saved.about())
+
+
+## a new one: from the first morning with a pot and a knife, or with everything one can cook with
+func _what_cart() -> void:
+	_keys = _keys and title.over != ""
+	title.turn_over(["EMPTY CART", "FULL CART", "BACK"] as Array[String])
+	hud.cart({})
+
+
+## one step back from the words that swim there now
+func _words_before() -> void:
+	if "FULL CART" in title.words and Saved.there():
+		_which_cart()
+	else:
+		_first_words()
 
 
 func _first_words() -> void:
 	title.turn_over(words())
 	hud.cart({})
+
+
+## one of the old carts comes back, and today's is laid aside
+func take(file: String) -> void:
+	if not _busy and title.on and Saved.take_back(file):
+		_busy = true
+		hud.cart({})
+		start.emit()
 
 
 func open() -> void:
@@ -124,16 +150,20 @@ func choose(w: String) -> void:
 		"COOK" when Saved.there():
 			_which_cart()
 		"BACK":
-			_first_words()
-		"COOK", "GO ON", "NEW CART":
+			_words_before()
+		"COOK", "NEW CART":
+			_what_cart()
+		"GO ON", "EMPTY CART", "FULL CART":
 			_busy = true
 			hud.cart({})
-			if w == "NEW CART":
-				Saved.start_new()                            # the old one is laid aside
-			elif w == "GO ON":
+			if w == "GO ON":
 				Saved.go_on()
+			else:
+				Saved.start_new(w == "FULL CART")            # the old one is laid aside
 			await get_tree().create_timer(0.30).timeout
 			start.emit()
+		"OLD CARTS":
+			hud.board.show_page("carts", title.cam)
 		"JOIN":
 			hud.board.show_page("join", title.cam)
 		"SETTINGS":
@@ -149,7 +179,7 @@ func back() -> bool:
 	if hud.board.open():
 		hud.board.back()
 		return true
-	if title.on and not _busy and "GO ON" in title.words and not title.turning():
-		_first_words()
+	if title.on and not _busy and "BACK" in title.words and not title.turning():
+		_words_before()
 		return true
 	return false

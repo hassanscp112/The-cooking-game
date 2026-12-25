@@ -6,6 +6,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinat
 from scipy.spatial import ConvexHull, Delaunay
 
 import layout as at
+import pond_map
 from kit import Shape, curve, step, stone, tube, unit
 
 GRID = .25                                       # the table of where feet may go
@@ -400,6 +401,6 @@ def spots(far):
 
 def facts():
     j = at.L['jetty']
-    return dict(pond=dict(middle=at.L['pond']['middle'], level=at.POND_LEVEL, outline=[r3(p) for p in at.POND[::4]], wade=at.WADE, islet=at.L['islet']),
+    return dict(pond=dict(map=pond_map.FACTS, middle=at.L['pond']['middle'], level=at.POND_LEVEL, outline=[r3(p) for p in at.POND[::4]], wade=at.WADE, islet=at.L['islet']),
                 jetty={'from': j['from'], 'to': j['to'], 'width': j['width'], 'top': j['top']}, bank=at.L['bank'],
                 trails={k: [r3(p) for p in c[::4]] for k, (c, w) in at.TRAILS.items()})

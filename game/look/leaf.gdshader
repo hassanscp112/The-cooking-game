@@ -1,5 +1,5 @@
 // Boughs, ferns, low bushes and fallen leaves: cards with holes, lit from both sides, moving a little in the night air.
-// The corner colour says how dark a spot is (r), how much it sways (g) and what the camp fire sees (a).
+// The corner colour says how dark a spot is (r), how much it sways (g) and what the camp fire sees (a); what floats on the pond has its own turn (b).
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, cull_disabled, shadows_disabled;
 
@@ -12,6 +12,11 @@ varying vec3 at;
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	at.y += sin(TIME * 0.9 + at.x * 1.3 + at.z * 0.7) * sway * COLOR.g;
+	if (COLOR.b > 0.01) {                                    // slowly to and fro on the water
+		float mine = COLOR.b * 19.0;
+		at.xz += vec2(sin(TIME * 0.23 + mine) + 0.5 * sin(TIME * 0.41 + mine * 2.3), cos(TIME * 0.19 + mine * 1.7)) * 0.055;
+		at.y += sin(TIME * 0.9 + at.x * 1.1 + at.z * 0.8) * 0.004;
+	}
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(at, 1.0)).xyz;
 }
 
