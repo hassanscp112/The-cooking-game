@@ -72,6 +72,8 @@ class Crate:
 	var ids: Array[int] = []                 # what lies there
 	var gone: Array[float] = []              # seconds since it was taken
 	var kitchen: Kitchen
+	var block := Vector3.INF                 # on the ground: nobody walks through it
+	var by := ""                             # the table it stands at
 
 	func gives(p: Vector3) -> Item:
 		var best: Item = null
@@ -99,7 +101,7 @@ static func lines() -> Dictionary:
 				_lines.erase(kind)                           # nobody has made it yet
 				continue
 			if l.has("by"):
-				var by: Array = Places.TABLES[l.by]
+				var by := Places.line(l.by)
 				var on: Vector2 = by[0] + Vector2(l.at.x, l.at.y).rotated(-by[1])
 				l.at = Vector3(on.x, on.y, l.at.z + rad_to_deg(by[1]))
 			if l.has("rack"):
@@ -204,6 +206,23 @@ func _set_up(kinds: PackedStringArray) -> void:
 	_build_rack()
 
 
+## what goes along when a cook moves a station, see moves/: its crates, and the steps on the shelf wagon
+func station_takes(station: String) -> Array:
+	var table: String = Moves.ALL[station].get("table", "")
+	if table == "":
+		return []
+	return crates.filter(func(c: Crate) -> bool: return c.by == table) + ([_rack] if table == SPOT and _rack else [])
+
+
+func station_moved(station: String, by: Transform3D) -> void:
+	for c: Crate in station_takes(station).filter(func(n: Node) -> bool: return n is Crate):
+		for i in c.places.size():
+			c.places[i] = by * c.places[i]
+		if c.block != Vector3.INF:
+			c.block = Vector3(c.position.x, c.position.z, c.block.z)
+	_lines.clear()                                           # where the next crate will stand
+
+
 func _take_away(kind: String, number: int) -> void:
 	if kitchen.thing(number):
 		kitchen.remove_item(number)
@@ -225,6 +244,7 @@ func _new_crate(kind: String, l: Dictionary) -> void:
 	b.collision_layer = 1
 	b.collision_mask = 0
 	b.transform = l.stands
+	b.by = SPOT if l.has("rack") or l.has("tail") else l.get("by", "")
 	add_child(b)
 	var on_top: Array = l.get("places", [])
 	var heap: Dictionary = l.get("heap", {})
@@ -454,9 +474,9 @@ func _ground(b: Crate, high: float) -> void:
 	c.shape = s
 	c.position = Vector3(0, -high * 0.5, 0)
 	b.add_child(c)
-	var at := Vector3(b.position.x, b.position.z, 0.19)
-	kitchen.blocks.append(at)
-	b.tree_exiting.connect(func() -> void: kitchen.blocks.erase(at))
+	b.block = Vector3(b.position.x, b.position.z, 0.19)
+	kitchen.blocks.append(b.block)
+	b.tree_exiting.connect(func() -> void: kitchen.blocks.erase(b.block))
 
 
 static func _box() -> ArrayMesh:

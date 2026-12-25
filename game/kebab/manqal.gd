@@ -145,6 +145,18 @@ func stand_at(ground: Transform3D) -> void:
 	reset_physics_interpolation()
 
 
+## what goes along when a cook moves the manqal or the butcher's block, see moves/
+func station_takes(station: String) -> Array:
+	return [butcher] if station == "block" else []
+
+
+func station_moved(station: String, _by: Transform3D) -> void:
+	if station == "manqal":
+		stand_at(Places.at("manqal"))
+	elif station == "block":
+		butcher.turn = butcher.table.turn + PI
+
+
 func _is_on(place: Vector3) -> bool:
 	var p := transform.affine_inverse() * place
 	return p.x > BOARD.position.x - 0.03 and p.x < HOOK.x + 0.05 and absf(p.z) < 0.25 and p.y > SHELF - 0.03 and p.y < 0.75

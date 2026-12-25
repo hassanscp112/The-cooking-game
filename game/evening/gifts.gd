@@ -88,7 +88,7 @@ func place(id: String) -> Transform3D:
 	var on := func(x: float, y: float, z: float, turn := 0.0) -> Transform3D: return Transform3D(Basis(Vector3.UP, turn), Vector3(x, y, z))
 	var ground := func(p: Vector2, turn := 0.0) -> Transform3D: return on.call(p.x, Clearing.high(p), p.y, turn)
 	var table := func(s: String) -> Transform3D:
-		var t: Array = Places.TABLES[s]
+		var t := Places.line(s)
 		return on.call(t[0].x, Table.HIGH, t[0].y, t[1]) if kitchen.tables.any(func(q: Table) -> bool: return q.spot == s) else ground.call(t[0], t[1])
 	match at:
 		"tea":

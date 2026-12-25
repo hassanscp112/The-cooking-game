@@ -107,6 +107,12 @@ func _ready() -> void:
 	add_child(_smoke)
 
 
+## a cook has moved it, see moves/
+func station_moved(station: String, _by: Transform3D) -> void:
+	if station == "tannour":
+		_block = Vector3(position.x, position.z, OUT)
+
+
 func _exit_tree() -> void:
 	if is_instance_valid(kitchen):
 		kitchen.blocks.erase(_block)

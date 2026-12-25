@@ -61,6 +61,18 @@ func eats(it: Item) -> Dictionary:
 	return sticks.eats(it) if it is BreadStick else loaves.eats(it) if it is Loaf else breads.eats(it)
 
 
+## what goes along when a cook moves the flour table, see moves/
+func station_takes(station: String) -> Array:
+	return [pot, sticks.jar, dust] if station == "flour" else []
+
+
+func station_moved(station: String, by: Transform3D) -> void:
+	if station == "flour":
+		for c: Pantry.Crate in [pot, sticks.jar]:
+			for i in c.places.size():
+				c.places[i] = by * c.places[i]
+
+
 ## the leaven pot stands fast. What is taken out of it comes up again
 func _put_up_pot(at: Transform3D) -> void:
 	pot = Pantry.Crate.new()

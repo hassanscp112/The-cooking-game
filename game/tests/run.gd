@@ -438,6 +438,10 @@ func _putting_down() -> void:
 			if held():
 				k.flat.done.erase("x")                           # no room there, or it fits into something: also fine
 			for o: Item in before:
+				if o.holders:                                        # that click meant the small thing under it: your free hand took it
+					k.release(o.holders[0])
+					await wait(0.5)
+					continue
 				check("putting the %s down moves no %s" % [kind, o.kind], o.global_position.distance_to(before[o]) < 0.012, o.global_position - before[o])
 			if held() == null:
 				check("the %s lies on the table" % kind, it.global_position.y > 0.99 and it.global_position.y < 1.3, it.global_position)

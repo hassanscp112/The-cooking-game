@@ -29,6 +29,7 @@ var fat := Fat.new()
 var sauces := Sauces.new()
 var garnish := Garnish.new()
 var threads := Threads.new()
+var still: Still                 # all of it as one shape, for whoever is far away
 var table: LowTable
 var _t := 0.0
 var _truth := 0.0
@@ -141,11 +142,17 @@ func _build() -> void:
 	add_child(sauces)
 	add_child(garnish)
 	add_child(threads)
-	var still := Still.new()
+	still = Still.new()
 	still.kitchen = kitchen
 	still.paint = Paint.mat(SHEET)
 	still.middle = Vector3(table.at.x, table.top, table.at.y)
 	add_child(still)
+
+
+## a cook has moved the low table, see moves/
+func station_moved(station: String, _by: Transform3D) -> void:
+	if station == "low":
+		still.middle = Vector3(table.at.x, table.top, table.at.y)
 
 
 ## sauce out of a ladle, see liquid/liquids.gd

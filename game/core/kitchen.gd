@@ -451,6 +451,8 @@ func room_for(_from: Vector2, to: Vector2, feet := -INF, afoot := false) -> Vect
 ## what lies in a vessel, or on a board
 func riders(it: Item) -> Array[Item]:
 	var out: Array[Item] = []
+	if it is Haul:                                           # a whole station: what stands on it
+		return it.load_up()
 	if not it.card.solid[0].has("wall") and not it.card.has("tray"):
 		return out
 	var first: Dictionary = it.card.solid[0]
