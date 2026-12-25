@@ -24,7 +24,7 @@ func _ready() -> void:
 	t = fry.pans[pan.id]
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
-	for c: Callable in [_falls_in, _flick, _hard, _one_big, _shake, _click_takes_it, _tips_out, _by_finger, _costs, _fries, _too_full, _sticks, _oil_stands, _pours, _told,
+	for c: Callable in [_falls_in, _flick, _hard, _one_big, _shake, _click_takes_it, _tips_out, _by_finger, _finger_fries, _costs, _fries, _too_full, _sticks, _oil_stands, _pours, _told,
 			_turner_turns, _turner_pushes, _turner_lifts,
 			_egg_cracks, _egg_sets, _egg_cold, _egg_turned, _egg_slides_out, _eggs_share, _egg_scrambled, _egg_beaten, _egg_dropped, _egg_nest,
 			_falafel_shaped, _falafel_fries, _falafel_falls_apart, _falafel_cut,
@@ -338,6 +338,73 @@ func _by_finger() -> void:
 	f.by_finger = false
 
 
+var _tip := Vector2.ZERO           # where the finger is
+
+
+func finger_at(p: Vector3) -> void:
+	for i in 25:
+		f.look_to(p)
+		await get_tree().process_frame
+	_tip = k.my_cook().camera.unproject_position(p) / Vector2(main.view.view.size) * main.view.size
+	_finger(_tip, true)
+
+
+func finger_moves(way: Vector2, secs: float) -> void:
+	var s := 0.0
+	while s < secs:
+		var dt := minf(get_process_delta_time(), secs - s)
+		var e := InputEventScreenDrag.new()
+		e.relative = Vector2(way.x, -way.y) * main.view.size.y * dt / secs
+		_tip += e.relative
+		e.position = _tip
+		main.touch._unhandled_input(e)
+		s += dt
+		await get_tree().process_frame
+
+
+## everything else one does at the pan, with a finger on glass
+func _finger_fries() -> void:
+	await hot(0.6, 12.0)
+	main.hud.touch = true
+	main.hud.cooking(true)
+	var shell := store_egg()
+	await finger_at(shell.global_position)
+	await wait(0.08)
+	_finger(_tip, false)
+	await wait(1.0)
+	check("a tap takes the egg", f.hand().held == shell, f.hand().held)
+	await finger_at(pan.global_position + Vector3(0, 0.02, 0))
+	await wait(0.5)
+	await finger_moves(Vector2(0, -0.26), 0.5)
+	await wait(0.4)
+	_finger(_tip, false)
+	await wait(0.8)
+	var e: Egg = eggs()[0] if eggs() else null
+	check("pressed and pulled down, it is in the pan and whole", e != null and not e.broken and t.bits.size() == 1, t.bits.size())
+	if e == null:
+		return
+	await fry_on(16.0)
+	await finger_at(thing("pan_turner").global_transform * Vector3(0, 0.122, 0.235))
+	await wait(0.08)
+	_finger(_tip, false)
+	await wait(1.0)
+	check("a tap takes the turner", f.hand().held == thing("pan_turner"), f.hand().held)
+	var side := t.find(e.id).side
+	await finger_at(t.find(e.id).at.origin)
+	await wait(0.08)
+	_finger(_tip, false)
+	await wait(1.6)
+	check("a tap on the egg turns it over", t.find(e.id) != null and t.find(e.id).side != side, "%d %d" % [side, t.find(e.id).side])
+	await finger_at(t.find(e.id).at.origin)
+	await wait(1.1)
+	_finger(_tip, false)
+	await wait(0.6)
+	check("held still it comes up on the blade", e in f.hand().held.cargo, f.hand().held.cargo)
+	main.touch.used = false
+	main.hud.touch = false
+	f.by_finger = false
+
+
 ## what one drawn frame costs on this machine, thousandths of a second. A weak phone needs six to ten times as long
 func _costs() -> void:
 	InPan.dinner(k, 3)
@@ -510,10 +577,14 @@ func take(it: Item) -> void:
 	for i in 20:
 		f.look_to(it.global_position + Vector3.UP * 0.01)
 		await get_tree().process_frame
+	if "trace" in OS.get_cmdline_user_args():
+		print("TAKE %s at %s: over %s job %s hit %s" % [it.kind, it.global_position, f.over.kind if f.over else "-", f.job, f._hit.get("collider")])
 	f.grip = true
 	await wait(0.05)
 	f.grip = false
 	await wait(0.7)
+	if "trace" in OS.get_cmdline_user_args():
+		print("GOT ", f.hand().held, " other ", f.cook.hands[1 - f.lead].held)
 
 
 func look_at_bit(b: Tumble.Bit) -> void:
@@ -869,7 +940,7 @@ func mix_in_bowl(grams: float, holds := 0.9) -> Item:
 	m.name = "Mortars"
 	m.holds = holds
 	k.add_child(m)
-	var b := thing("bowl")
+	var b: Item = k.items.filter(func(o: Item) -> bool: return o.kind == "bowl" and o.global_position.z < -0.5)[0]
 	m.left[b.id] = grams
 	return b
 

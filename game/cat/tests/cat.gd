@@ -54,7 +54,7 @@ func moved(was: Dictionary) -> float:
 
 func _sits_beside_you() -> void:
 	await stand(0.0, -1.10, Vector3(0, 1, -0.3))
-	await wait(1.0)
+	await wait(5.0)                                         # it starts at the end of the counter and comes along
 	check("sits on the counter beside the cook", on_counter() and beside(0.0) < 0.75 and cat.kit.position.z < 0.0, cat.kit.position)
 	check("on a free place", cat.ways.roomy(cat.kit.at(), 0.02))
 	await wait(1.5)

@@ -80,10 +80,8 @@ func _ready() -> void:
 	blaze.name = "Blaze"
 	add_child(blaze)
 	kitchen.cooks_changed.connect(func() -> void: _greet = 1.2)
-	if kitchen.items.all(func(o: Item) -> bool: return o.kind != PAN):
-		var n: int = kitchen.new_id() if kitchen.by_id.has(kitchen.items.size()) else kitchen.items.size()
-		kitchen.make(PAN, n, Transform3D(Basis(Vector3.UP, PI + 0.10), PanCoals.AT + Vector3.UP * (PanCoals.TALL + 0.001)))
-	_bring("falafel_mould", Transform3D(Basis(Vector3.UP, 0.9), Vector3(0.655, Kitchen.TOP + 0.001, -0.600)))
+	_bring(PAN, Transform3D(Basis(Vector3.UP, PI + 0.10), PanCoals.AT + Vector3.UP * (PanCoals.TALL + 0.001)))
+	_bring("falafel_mould", Transform3D(Basis(Vector3.UP, 2.3), Vector3(0.292, Kitchen.TOP + 0.001, -0.525)))
 	_bring("pan_turner", Transform3D(Basis(Vector3.UP, PI - 0.06) * Basis(Vector3.RIGHT, deg_to_rad(25.5)), Vector3(0.575, Kitchen.TOP + 0.015, -0.455)))
 	_store("egg", "Nest", Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.630, Kitchen.TOP, -0.070)), [Transform3D(Basis.from_euler(Vector3(0.10, 0.8, 0.0)), Vector3(0.0, 0.066, 0.004))], Vector3(0.080, 0.022, 0.080))
 	_store("dihn", "Butter_Pot", Transform3D(Basis(Vector3.UP, 2.2), Vector3(0.305, Kitchen.TOP, -0.625)), [Transform3D(Basis.from_euler(Vector3(0.22, 0.7, 0.10)), Vector3(-0.006, 0.039, -0.004))], Vector3(0.044, 0.026, 0.044))
@@ -99,10 +97,14 @@ func _store(kind: String, model: String, at: Transform3D, places: Array, half: V
 	stores.append(s)
 
 
-## one more thing on the counter, if it isn't there yet. The same number for everybody, because every kitchen begins alike
+## one more thing on the counter, if it isn't there yet. Their numbers count down from the last one of ours, the same for everybody
 func _bring(kind: String, at: Transform3D) -> void:
 	if kitchen.items.all(func(o: Item) -> bool: return o.kind != kind):
-		kitchen.make(kind, kitchen.new_id() if kitchen.by_id.has(kitchen.items.size()) else kitchen.items.size(), at)
+		kitchen.make(kind, PanStore.LAST - _brought, at)
+	_brought += 1
+
+
+var _brought := 0
 
 
 ## every pan there is
@@ -236,6 +238,14 @@ func tidy() -> void:
 	_empty()
 	if kitchen.linked() and multiplayer.get_peers():
 		_empty.rpc()
+
+
+## the pan leaves the cart: whatever is in it is a loose thing again
+func _exit_tree() -> void:
+	for id: int in pans:
+		for b: Tumble.Bit in pans[id].bits.duplicate():
+			_free(pans[id], b.id)
+	chips.forget()
 
 
 @rpc("authority", "reliable", "call_remote", 6)
@@ -407,6 +417,10 @@ func _hear_out(pan_id: int, id: int, at: Transform3D, v: Vector3) -> void:
 
 # ---------------------------------------------------------------- every frame
 
+var tell_now := false
+var _now_and_then := 0.0
+
+
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
 	_look()
@@ -429,6 +443,10 @@ func _process(dt: float) -> void:
 	var tell := _tell > 0.5
 	if tell:
 		_tell = 0.0
+	_now_and_then += dt
+	tell_now = _now_and_then > 1.3
+	if tell_now:
+		_now_and_then = 0.0
 	_find_blades(dt)
 	_look_after_splats(dt)
 	_find_lids(dt)
@@ -501,6 +519,8 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 			_spill(pan, b)
 		if t.awake:
 			_told[pan.id] = false
+			if tell_now and not tossing.has(pan.id) and pan.holders.is_empty() and t.flying() == 0 and _others():      # butter keeps it going for long
+				_hear_lies.rpc(pan.id, _how_it_lies(pan.id))
 		elif not _told.get(pan.id, false):
 			_told[pan.id] = true
 			if _others():
@@ -1326,8 +1346,35 @@ func _boils(pan: Item, i: Skillet, dt: float, hot: Array) -> void:
 		sounds.shot("spit", pan.global_position, 0.5 * angry, _rng.randf_range(0.9, 1.2))
 
 
+## Everybody works out by himself how hot the iron is and what has boiled away. So that it doesn't drift apart, the host says now and
+## then how it is at his table: hot iron, juice, tomatoes that fell apart, crumbs, fat on the iron
+var _agree := 0
+
+func _compare() -> void:
+	_agree += 1
+	if _agree % 4 or not _others():
+		return
+	for id: int in irons:
+		var i: Skillet = irons[id]
+		if i.heat > 0.02:
+			_hear_iron.rpc(id, PackedFloat32Array([i.heat, i.juice, i.sauce, i.specks, i.greased]))
+
+
+@rpc("authority", "unreliable_ordered", "call_remote", 6)
+func _hear_iron(id: int, w: PackedFloat32Array) -> void:
+	if not irons.has(id) or w.size() != 5 or Array(w).any(func(x: float) -> bool: return not is_finite(x)):
+		return
+	var i: Skillet = irons[id]
+	i.heat = lerpf(i.heat, clampf(w[0], 0.0, 1.0), 0.5)
+	i.juice = lerpf(i.juice, clampf(w[1], 0.0, 300.0), 0.5)
+	i.sauce = lerpf(i.sauce, clampf(w[2], 0.0, 300.0), 0.5)
+	i.specks = clampf(w[3], 0.0, 1.0)
+	i.greased = clampf(w[4], 0.0, 1.0)
+
+
 ## what the food has become, for whoever eats it. The host, twice a second
 func _report() -> void:
+	_compare()
 	var all := Morsels.at(kitchen)
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
 	for id: int in pans:

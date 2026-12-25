@@ -30,6 +30,10 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var it := hit.collider as Item
 	if it == null or it == held or it.is_vessel() or it.holders:
 		return null
+	if Frying.flat_of(it).x < 0.045:                         # food that lies on a plate already: the plate is meant
+		it = fry._under(hit.position + Vector3.UP * 0.03, held)
+		if it == null or it.is_vessel() or it.holders:
+			return null
 	var top := Frying.flat_of(it)
 	if top.x < 0.045:
 		return null

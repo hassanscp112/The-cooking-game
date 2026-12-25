@@ -44,6 +44,10 @@ func title() -> String:
 	return "toss"
 
 
+func motion() -> String:
+	return "up"
+
+
 func pace() -> float:
 	return 0.0 if f.hand().held else TAKES
 
