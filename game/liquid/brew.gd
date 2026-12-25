@@ -9,7 +9,7 @@ extends RefCounted
 ## fat     golden eyes on the surface
 ## cloud   1 hides what is in it, 0 is clear
 
-const KINDS := {
+static var KINDS := {
 	water = {colour = Color(0.60, 0.68, 0.66), tint = 0.03, thick = 0.0, fat = 0.0, cloud = 0.1},
 	broth = {colour = Color(0.91, 0.75, 0.24), tint = 1.0, thick = 0.22, fat = 1.0, cloud = 0.55},
 	beet = {colour = Color(0.62, 0.05, 0.20), tint = 5.0, thick = 0.25, fat = 0.1, cloud = 0.7},
@@ -23,6 +23,10 @@ const KINDS := {
 	meat = {colour = Color(0.64, 0.38, 0.12), tint = 3.0, thick = 0.4, fat = 5.0, cloud = 0.7},
 	food = {colour = Color(0.55, 0.38, 0.18), tint = 14.0, thick = 0.4, fat = 0.2, cloud = 0.8},
 }
+
+static func _static_init() -> void:
+	KINDS.merge(Plugs.lines("drinks"))
+
 
 var parts := {}                  # kind -> millilitres
 var bits := {}                   # "#carrot" and so on -> how many pieces of it (Bits)
