@@ -82,10 +82,10 @@ void fragment() {
 	vec3 ground = texture(earth, bed * 0.5).rgb;
 	const vec3 GREY = vec3(0.3, 0.59, 0.11);
 	ground = mix(ground, texture(mud, bed * 0.5).rgb * vec3(0.95, 1.0, 0.80), step(0.5, smoothstep(0.15, 0.60, g.r * 1.4) + (dot(ground, GREY) - 0.2) * 1.2));
-	ground = mix(ground, mix(vec3(0.36, 0.33, 0.27), texture(stone, bed * 0.5).rgb, 0.45) * g.b * 1.35, step(0.20, g.b));
+	ground = mix(ground, mix(vec3(0.30, 0.27, 0.21), texture(stone, bed * 0.5).rgb, 0.70) * (0.30 + 0.70 * g.b), step(0.24, g.b));
 	vec2 sway = vec2(sin(TIME * 0.7 + bed.y * 1.7), cos(TIME * 0.6 + bed.x * 1.4)) * 0.05;
 	vec3 green = texture(weed, bed * vec2(0.9, 0.35) + sway).rgb;
-	ground = mix(ground, green * vec3(0.62, 0.82, 0.48), step(0.5, g.g + (dot(green, GREY) - 0.16) * 1.6) * step(0.05, g.g));
+	ground = mix(ground, green * vec3(0.52, 0.60, 0.40), step(0.5, g.g + (dot(green, GREY) - 0.16) * 1.6) * step(0.05, g.g));
 	ground = mix(ground, vec3(0.30), plain);
 	float sun = sun_sees(vec3(bed.x, at.y, bed.y));
 	vec3 light = from_sky(vec3(0.0, 1.0, 0.0)) * 0.85 + sun_light * sun_to.y * sun * 0.8;
