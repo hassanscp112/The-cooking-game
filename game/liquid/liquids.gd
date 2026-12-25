@@ -114,7 +114,10 @@ func _look_round() -> void:
 		if Hollow.of(it):
 			_vessels.append(it)
 			if not brews.has(it.id):
-				brews[it.id] = Brew.new()
+				var s: Array = it.card.get("filled", [{}, 20.0])
+				brews[it.id] = Brew.new(s[0], s[1])
+				if it.card.has("refills"):
+					_own[it.id] = s[0]
 	for id: int in brews.keys():
 		if kitchen.thing(id) == null:
 			_forget(id)
@@ -129,7 +132,7 @@ func _forget(id: int) -> void:
 	for m: Dictionary in [tops, flows, streams, _bubbles]:
 		if m.has(id):
 			m[id].queue_free()
-	for m: Dictionary in [brews, tops, flows, streams, _bubbles, _rate, _dipped, _spoon, _calm, _loose, _drip, _under, _runs_off, _wet_with, _in_pot, _was_wet, _gush, _stood, _own, _owed, _last_colour, _last_tint]:
+	for m: Dictionary in [brews, tops, flows, streams, _bubbles, _rate, _dipped, _spoon, _calm, _loose, _drip, _under, _runs_off, _wet_with, _in_pot, _was_wet, _gush, _stood, _own, _owed, _last_colour, _last_tint, _fell_at]:
 		m.erase(id)
 	for l: int in _dipped.keys():
 		if _dipped[l] == id:
@@ -153,9 +156,9 @@ func _fill() -> void:
 	for v in _vessels:
 		seen[v.kind] = int(seen.get(v.kind, 0)) + 1
 		var k := v.kind if seen[v.kind] == 1 else "%s_%d" % [v.kind, seen[v.kind]]
-		var s: Array = START.get(k, [{}, 20.0])
+		var s: Array = START.get(k, v.card.get("filled", [{}, 20.0]))
 		brews[v.id] = Brew.new(s[0], s[1])
-		if v.kind == "jug":
+		if v.kind == "jug" or v.card.has("refills"):
 			_own[v.id] = s[0]
 		if flows.has(v.id):
 			flows[v.id].begin(brews[v.id].colour())
@@ -467,8 +470,21 @@ func _fair(what: Dictionary) -> bool:
 	return true
 
 
+## a part of the kitchen that has something else in this vessel than liquid (a paste, a salad) takes over what is poured on it:
+## takes(vessel) -> bool, pour_in(vessel, what, degrees, place in the world). Everybody works that out alike, nobody has to tell
+func _taker(v: Item) -> Node:
+	for p in kitchen.parts:
+		if p.has_method("takes") and p.takes(v):
+			return p
+	return null
+
+
 func _arrive(to: int, what: Dictionary, degrees: float) -> void:
 	if not brews.has(to):
+		return
+	var other := _taker(kitchen.thing(to))
+	if other:
+		other.pour_in(kitchen.thing(to), what, degrees, _fell_at.get(to, kitchen.thing(to).global_position))
 		return
 	var b: Brew = brews[to]
 	var first := b.amount() < 6.0
@@ -537,7 +553,7 @@ func top_of(v: Item) -> Surface:
 	if not tops.has(v.id):
 		var big := Hollow.of(v).brim.x > 0.06
 		var s := Surface.new(big)
-		s.mat.set_shader_parameter("pot", LOOK.get(v.kind, LOOK.bowl))
+		s.mat.set_shader_parameter("pot", LOOK.get(v.kind, v.card.get("look", LOOK.bowl)))
 		add_child(s)
 		tops[v.id] = s
 		if big:
@@ -681,7 +697,7 @@ func _warm(v: Item, b: Brew, dt: float) -> void:
 func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	var tip := v.global_basis.y.angle_to(Vector3.UP)
 	var rate := 0.0
-	var most: float = MOST.get(v.kind, 300.0)
+	var most: float = MOST.get(v.kind, v.card.get("most", 300.0))
 	var haste := 1.0
 	if _gush.has(v.id):
 		haste = HURRY
@@ -873,6 +889,8 @@ func under(p: Vector3, but: Item) -> Dictionary:
 
 func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 	var u := under(at, from)
+	if u.has("item"):
+		_fell_at[u.item.id] = at
 	if brews[from.id].amount() > 0.1:
 		_last_colour[from.id] = brews[from.id].colour()
 		_last_tint[from.id] = brews[from.id].tint()
@@ -920,6 +938,7 @@ func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 			_bubbles_of(u.item).froth(p, 1, 0.10)
 
 
+var _fell_at := {}               # vessel id -> where the last stream hit it
 var _last_colour := {}
 var _last_tint := {}
 

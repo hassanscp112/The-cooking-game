@@ -33,11 +33,32 @@ static var KINDS := {
 	garlic = {shape = "clove", size = Vector2(0.0125, 0.0066), skin = 0, colour = Color("e6dcc0"), inside = Color("eee8d2"), hard = 0.8, into = [["lump", 3, 0.66], ["lump", 2, 0.62]], hop = 0.0, flat = 0.38, water = 0.58, oil = 0.0, dense = 1.0, one = 3.0},
 	walnut = {shape = "nut", size = Vector2(0.0120, 0.0075), skin = 1, colour = Color("a87a43"), inside = Color("dcc391"), hard = 0.8, into = [["shard", 3, 0.62], ["shard", 3, 0.6]], hop = 0.4, water = 0.04, oil = 0.42, dense = 0.75, one = 2.0},
 	leaf = {shape = "leaf", size = Vector2(0.0125, 0.0080), skin = 4, colour = Color("6f9e40"), inside = Color("4c7a2a"), hard = 1.0, into = [["leaf", 2, 0.66], ["leaf", 2, 0.6]], hop = 0.0, water = 0.72, oil = 0.0, dense = 0.90, one = 0.35, grind = 1.8},
+	# ---- pastes that are poured in: never whole
+	tahini = {shape = "lump", size = Vector2(0.006, 0.004), skin = 7, colour = Color("cdb283"), inside = Color("cdb283"), hard = 0.1, into = [], hop = 0.0, water = 0.02, oil = 0.56, dense = 1.0, one = 1.0},
+	yogurt = {shape = "lump", size = Vector2(0.006, 0.004), skin = 7, colour = Color("eeeadd"), inside = Color("eeeadd"), hard = 0.1, into = [], hop = 0.0, water = 0.62, oil = 0.04, dense = 1.0, one = 1.0},
+	# ---- cut food that goes into the mortar
 	onion = {shape = "lump", size = Vector2(0.0085, 0.0062), skin = 0, colour = Color("e3d3b6"), inside = Color("e6dcc6"), hard = 0.9, into = [["lump", 2, 0.66], ["lump", 2, 0.6]], hop = 0.1, flat = 0.6, water = 0.85, oil = 0.0, dense = 1.0, one = 1.2},
 	carrot = {shape = "lump", size = Vector2(0.0085, 0.0065), skin = 3, colour = Color("d2691e"), inside = Color("df8232"), hard = 1.6, into = [["shard", 3, 0.62], ["shard", 2, 0.6]], hop = 0.5, water = 0.80, oil = 0.0, dense = 1.0, one = 1.2},
 	mushroom = {shape = "lump", size = Vector2(0.0090, 0.0065), skin = 0, colour = Color("9a7448"), inside = Color("c7ad84"), hard = 0.6, into = [["lump", 2, 0.66], ["lump", 2, 0.6]], hop = 0.0, flat = 0.5, water = 0.88, oil = 0.0, dense = 0.9, one = 1.0},
 	meat = {shape = "lump", size = Vector2(0.0095, 0.0070), skin = 3, colour = Color("6e1d16"), inside = Color("84291e"), hard = 1.8, into = [["lump", 2, 0.72], ["lump", 2, 0.66]], hop = 0.0, flat = 0.5, water = 0.62, oil = 0.08, dense = 1.0, one = 1.5},
 }
+
+
+## what the shared larder calls it, see cooking/larder.gd; and how done it is before anybody cooks it
+const LARDER := {pepper = "black_pepper", coriander = "coriander_seed", lime = "dried_lime", chickpea = "chickpeas", chickpea_raw = "chickpeas", leaf = "mint", cardamom_seed = "cardamom", meat = "beef"}
+
+
+static func larder(kind: String) -> String:
+	return LARDER.get(kind, kind)
+
+
+## the same amounts under the larder's names
+static func as_food(mix: Dictionary) -> Dictionary:
+	var out := {}
+	for k: String in mix:
+		var n := larder(k)
+		out[n] = float(out.get(n, 0.0)) + float(mix[k])
+	return out
 
 
 static func has(kind: String) -> bool:

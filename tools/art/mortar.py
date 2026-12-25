@@ -288,6 +288,39 @@ m.grid(P, band(P, s, 192, 448, 64, 24))
 put(grade(arr(raw('iron_worn-dark', (0, 0, 420, 420)), 64, 64), '#1d1a18', '#3d3833', '#6d6259', .8), 192, 448)
 m.save(g, 'Hook')
 
+# ------------------------------------------------------------ little jugs of the same clay: wide open, with a strap to hold them by, so that nobody takes them for bottles
+def jug(name, prof, inside, ear, lip):
+    """prof, inside: outer and inner line, the last row of one is the first of the other. ear: points of the handle. lip: how far it is pinched out"""
+    top = prof[-1][1]
+
+    def pinch(P):
+        P = P.copy()
+        r, a, y = np.hypot(P[..., 0], P[..., 2]), np.arctan2(P[..., 2], P[..., 0]), P[..., 1]
+        near = np.exp(-((((a) % (2 * np.pi)) - np.pi) / .42) ** 2) * step(top - .020, top, y)
+        k = 1 + near * lip
+        P[..., 0] *= k
+        P[..., 2] *= 1 - near * .16
+        P[..., 1] += near * .0035
+        return P
+    m = Mesh()
+    P, s = lathe(prof, 18, pinch)
+    m.grid(P, band(P, .5 * s, 192, 320, 64, 128), True)
+    P, s = lathe(inside, 18, pinch)
+    m.grid(P, band(P, .52 + .44 * s, 192, 320, 64, 128), True)
+    e = np.array(ear, float)
+    t = np.linspace(0, len(e) - 1, 9)
+    e = np.stack([np.interp(t, range(len(e)), e[:, 0]), np.interp(t, range(len(e)), e[:, 1])], -1)
+    e[1:-1] = (e[:-2] + 2 * e[1:-1] + e[2:]) / 4
+    P, s = rod([(0, y, x) for x, y in e], [.0062, .0056, .0052, .0050, .0050, .0050, .0052, .0058, .0066], 6)
+    P = P[..., [2, 1, 0]] * [1, 1, 1.35]                                   # the handle stands at +X, flat like a strap
+    m.grid(P, band(P, .15 + .3 * s, 192, 320, 64, 128), True)
+    m.save(g, name)
+
+
+jug('Small_Jug', [(0, 0), (.0260, 0), (.0300, .004), (.0400, .020), (.0440, .038), (.0420, .054), (.0365, .067), (.0350, .075), (.0375, .0840), (.0365, .0860)],
+    [(.0365, .0860), (.0335, .0835), (.0312, .075), (.0328, .067), (.0385, .054), (.0405, .038), (.0365, .020), (.0250, .008), (0, .0065)],
+    [(.034, .078), (.052, .081), (.066, .070), (.066, .052), (.055, .038), (.040, .030)], .20)
+
 os.makedirs(OUT, exist_ok=True)
 g.save(f'{OUT}/mortar.glb')
 Image.fromarray((sheet * 255 + .5).astype(np.uint8)).save(f'{OUT}/mortar.png', optimize=True)

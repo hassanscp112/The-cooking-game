@@ -24,7 +24,9 @@ class Grain:
 	var hurt := 0.0
 	var grams := 0.1
 	var mix := {}                                            # a lump of paste, a puff of powder: what is in it, grams. Empty: only its own kind
-	var wets := Vector2.ZERO                                 # and water and oil that go with it, millilitres
+	var lumps := {}                                          # what lies whole in it
+	var wets := {}                                           # and what liquid goes with it, millilitres
+	var split := 0.0
 	var colour := Color.WHITE
 	var inside := Color.WHITE
 	var skin := 0

@@ -18,8 +18,10 @@ var crumbs: Crumbs
 var grains: Array[Crumbs.Grain] = []
 var fine := {}                                               # kind -> grams in the soft mass
 var raw := {}                                                # kind -> grams that lie whole in it: more than one can show piece by piece
-var water := 0.0                                             # poured in, on top of what the food brings along
-var oil := 0.0
+var wets := {}                                               # what was poured in and worked in, liquid -> millilitres. The food brings its own on top of that
+var over := {}                                               # and what still lies on top: a pool of oil, millilitres
+var pool := PackedFloat32Array()                             # how thick it lies there
+var split := 0.0                                             # 1: oil and garlic have parted, because the oil came too fast
 var mill := 0.0                                              # how fine the soft mass is, 0 coarse .. 1 powder or cream
 var worked := 0.0                                            # how long it has been worked, for herbs that turn bitter
 var changes := 0
@@ -66,6 +68,7 @@ func _init(v: Item, c: Crumbs) -> void:
 	for i in 34:
 		_rise.append((_floor[mini(i + 1, 33)] - _floor[maxi(i - 1, 0)]) / (reach / 32.0 * (2.0 if i > 0 and i < 32 else 1.0)))
 	h.resize(N * N)
+	pool.resize(N * N)
 	ground.resize(N * N)
 	_in.resize(N * N)
 	for i in N * N:
@@ -98,7 +101,7 @@ func _at(i: int) -> Vector2:
 # ---------------------------------------------------------------- what is in here
 
 func empty() -> bool:
-	return grains.is_empty() and fine.is_empty() and raw.is_empty() and water + oil < 0.5
+	return grains.is_empty() and fine.is_empty() and raw.is_empty() and _sum(wets) + _sum(over) < 0.5
 
 
 func soft() -> float:
@@ -110,6 +113,15 @@ static func _sum(d: Dictionary) -> float:
 	for k: String in d:
 		s += float(d[k])
 	return s
+
+
+## millilitres of oil, and of everything else, that were worked in
+func oil() -> float:
+	return float(wets.get("oil", 0.0))
+
+
+func water() -> float:
+	return _sum(wets) - oil()
 
 
 ## everything in here, kind -> grams, whether whole or crushed
@@ -144,11 +156,11 @@ func fineness() -> float:
 func wetness() -> float:
 	var all := _sum(fine)
 	if all <= 0.0:
-		return 1.0 if water + oil > 0.0 else 0.0
-	var s := water + oil
+		return 1.0 if wets else 0.0
+	var s := _sum(wets)
 	for k: String in fine:
 		s += float(fine[k]) * (float(Crush.KINDS[k].water) + float(Crush.KINDS[k].oil))
-	return s / (all + water + oil)
+	return s / (all + _sum(wets))
 
 
 ## millilitres of the soft mass
@@ -406,9 +418,9 @@ func take_in(g: Crumbs.Grain, p: Vector3, v: Vector3) -> void:
 	changes += 1
 	if g.mix:                                                # soft already: it becomes part of the mass
 		_more(fine, g.mix)
-		water += g.wets.x
-		oil += g.wets.y
-		var ml := g.wets.x + g.wets.y
+		_more(raw, g.lumps)
+		_more(wets, g.wets)
+		var ml := _sum(g.wets) * 0.85 + _sum(g.lumps)
 		for k: String in g.mix:
 			ml += float(g.mix[k]) * Crush.room(k)
 		var was := _sum(fine)
@@ -702,6 +714,8 @@ func rub(from: Vector2, to: Vector2, force: float, seed_: int) -> Dictionary:
 		return heard
 	var w := wetness()
 	if soft() > 0.0:
+		_take_pool(to.x, to.y, FOOT * 1.2, minf(0.8, far * 18.0))
+		_calm_down(far * 1.6)
 		var pushed := press(to.x, to.y, foot_at(to.x, to.y, 0.72), FOOT * 0.94, way / far)
 		smear(from, to, FOOT * 1.25, 0.6, 0.035 + minf(far, 0.03))
 		_finer(far * 14.0 * force)
@@ -726,40 +740,231 @@ func rub(from: Vector2, to: Vector2, force: float, seed_: int) -> Dictionary:
 
 # ---------------------------------------------------------------- something poured in
 
-## water, lemon, oil ...: it soaks in where it falls
-func soak(x: float, z: float, water_ml: float, oil_ml: float, c: Color, tint: float) -> void:
+## What was poured on it. Thin things lie on top and find the lowest place, until somebody works them in;
+## tahini and yogurt are pastes themselves
+func pour_on(x: float, z: float, what: String, ml: float) -> void:
+	if ml <= 0.0:
+		return
 	changes += 1
-	water += water_ml
-	oil += oil_ml
-	lay(x, z, (water_ml + oil_ml) * 0.7, c.lerp(Color(_dye_at(x, z).x, _dye_at(x, z).y, _dye_at(x, z).z), 1.0 - tint), 0.016)
+	if Crush.has(what):
+		var g := ml * float(Crush.KINDS[what].dense)
+		mill = lerpf(mill, 1.0, clampf(g / maxf(_sum(fine) + g, 0.01), 0.0, 1.0))
+		_more(fine, {what: g})
+		lay(x, z, ml, Crush.KINDS[what].colour, 0.011)
+		return
+	_more(over, {what: ml})
+	_wet_more(x, z, ml, 0.012)
 
 
-## takes so many grams of the soft mass out and gives back what was in them, as one lump
-func scoop(grams: float) -> Dictionary:
-	var all := soft() + water + oil
-	if all <= 0.0 or grams <= 0.0:
-		return {}
-	var part := minf(1.0, grams / all)
-	var out := {mix = {}, raw = {}, water = water * part, oil = oil * part, colour = colour(), mill = mill, grams = 0.0}
-	for k: String in fine.keys():
-		out.mix[k] = float(fine[k]) * part
-	for k: String in raw.keys():
-		out.raw[k] = float(raw[k]) * part
-	_more(fine, out.mix, -1.0)
-	_more(raw, out.raw, -1.0)
-	out.grams = _sum(out.mix) + _sum(out.raw)
-	water *= 1.0 - part
-	oil *= 1.0 - part
-	if part > 0.985:
-		_has_dye = false
-		fine.clear()
-		raw.clear()
-		water = 0.0
-		oil = 0.0
+func _wet_more(x: float, z: float, ml: float, r: float) -> void:
+	var p := Vector2(x, z).limit_length(reach - cell * 1.6)
+	var spots := _round(p.x, p.y, maxf(r, cell * 1.45))
+	var sum := 0.0
+	for q in range(1, spots.size(), 2):
+		sum += spots[q]
+	for q in range(0, spots.size(), 2):
+		pool[int(spots[q])] += ml * 1e-6 / (sum * cell * cell) * spots[q + 1]
+	_dirty = true
+	_flow = 260
+
+
+var _flow := 0                                               # rounds the pool still has to find its level
+
+
+## The pool finds its level: what stands higher than beside it goes there
+func _level() -> void:
+	if _flow <= 0:
+		return
+	_flow -= 1
+	var lean := Vector2(_down.x, _down.z) / maxf(0.25, -_down.y) * cell
+	var moved := 0.0
 	for i in _spots:
-		h[i] *= 1.0 - part if part <= 0.985 else 0.0
+		var p := pool[i]
+		var s := ground[i] + h[i] + p
+		var j := i + 1
+		if j < N * N and _in[j]:
+			var q := pool[j]
+			if p + q > 0.00004:
+				var d := clampf((s - ground[j] - h[j] - q + lean.x) * 0.30, -q * 0.45, p * 0.45)
+				p -= d
+				s -= d
+				pool[j] = q + d
+				moved += absf(d)
+		j = i + N
+		if j < N * N and _in[j]:
+			var q := pool[j]
+			if p + q > 0.00004:
+				var d := clampf((s - ground[j] - h[j] - q + lean.y) * 0.30, -q * 0.45, p * 0.45)
+				p -= d
+				pool[j] = q + d
+				moved += absf(d)
+		pool[i] = p
+	_dirty = true
+	if moved > 0.0002:
+		_flow = maxi(_flow, 30)
+
+
+## Somebody works in it here: what lies on top goes into the mass. Too much oil at once, and a garlic sauce comes apart
+func _take_pool(x: float, z: float, r: float, much: float) -> void:
+	var there := _sum(over)
+	if there <= 0.0:
+		return
+	var spots := _round(x, z, r)
+	var gone := 0.0
+	for q in range(0, spots.size(), 2):
+		var i := int(spots[q])
+		var d := pool[i] * minf(1.0, much * (0.4 + spots[q + 1]))
+		pool[i] -= d
+		gone += d
+	if _sum(fine) <= 0.0:                                    # nothing there to take it up: it only sloshes
+		for q in range(0, spots.size(), 2):
+			pool[int(spots[q])] += gone * spots[q + 1] * 2.0 / maxf(1.0, spots.size())
+		_flow = maxi(_flow, 40)
+		return
+	var ml := minf(gone * cell * cell * 1e6, there)
+	if ml < 0.001:
+		return
+	var had := _sum(fine) + _sum(wets)
+	for k: String in over.keys():
+		var part := float(over[k]) * ml / there
+		_more(over, {k: -part})
+		_more(wets, {k: part})
+		if k == "oil" and float(fine.get("garlic", 0.0)) > 0.35 * _sum(fine):
+			split = clampf(split + maxf(0.0, part / had - 0.030) * 3.0, 0.0, 1.0)
+	lay(x, z, ml * 0.85, _mean_at(x, z, r), r)
+	if _sum(over) < 0.2:
+		over.clear()
+		pool.fill(0.0)
+	_flow = maxi(_flow, 60)
+
+
+func _mean_at(x: float, z: float, r: float) -> Color:
+	var c := Vector3.ZERO
+	for p: Vector2 in [Vector2.ZERO, Vector2(r, 0), Vector2(-r, 0), Vector2(0, r), Vector2(0, -r)]:
+		c += _dye_at(clampf(x + p.x * 0.6, -reach, reach), clampf(z + p.y * 0.6, -reach, reach))
+	return Color(c.x, c.y, c.z) / 5.0
+
+
+## a pinch of powder falls here: it lies on top as a dusting that one sees until it is worked in
+func dust(x: float, z: float, mix: Dictionary, c: Color, fine_: float, seed_: int) -> void:
+	changes += 1
+	var g := _sum(mix)
+	var was := _sum(fine)
+	_more(fine, mix)
+	mill = lerpf(mill, fine_, clampf(g / maxf(was + g, 0.001), 0.0, 1.0))
+	if was < 0.5:
+		var ml := 0.0
+		for k: String in mix:
+			ml += float(mix[k]) * Crush.room(k)
+		lay(x, z, ml, c, 0.014)
+		return
+	_rng.seed = seed_
+	for i in clampi(int(g * 90.0), 5, 44):
+		var a := _rng.randf() * TAU
+		var d := 0.030 * sqrt(_rng.randf())
+		_dot(x + cos(a) * d, z + sin(a) * d, c, _rng.randf_range(0.55, 1.0))
+	_dyed = true
+
+
+func _dot(x: float, z: float, c: Color, much: float) -> void:
+	if x * x + z * z > reach * reach:
+		return
+	var i := (clampi(int((x / reach * 0.5 + 0.5) * DOTS), 0, DOTS - 1) + clampi(int((z / reach * 0.5 + 0.5) * DOTS), 0, DOTS - 1) * DOTS) * 3
+	_dye[i] += (c.r - _dye[i]) * much
+	_dye[i + 1] += (c.g - _dye[i + 1]) * much
+	_dye[i + 2] += (c.b - _dye[i + 2]) * much
+
+
+# ---------------------------------------------------------------- the spoon
+
+const SPOON := 0.026                                         # half as wide as its bowl
+
+
+## the back of the spoon goes over it: a valley, and a ridge where it pushes. `low`: how deep, 0 only smooths it .. 1 down to the plate
+func spread(from: Vector2, to: Vector2, low: float) -> void:
+	changes += 1
+	var way := to - from
+	var far := way.length()
+	if far < 0.0005 or soft() <= 0.0:
+		return
+	var bed_ := floor_at(to.x, to.y) + 0.0022
+	press(to.x, to.y, lerpf(maxf(bed_, top_at(to.x, to.y) - 0.0015), bed_, low), SPOON, way / far * 0.35)
+	smear(from, to, SPOON * 0.92, 0.42, 0.012)
+	_run = maxi(_run, _spots.size())
+	_flow = maxi(_flow, 60)
+
+
+## stirring and folding: everything the spoon goes through is mixed, what lies on top goes under
+func fold(from: Vector2, to: Vector2, seed_: int) -> Dictionary:
+	changes += 1
+	_rng.seed = seed_
+	var heard := {crack = 0.0, soft = 0.0, dust = 0.0, stone = 0.0}
+	var way := to - from
+	var far := way.length()
+	if far < 0.0005:
+		return heard
+	_take_pool(to.x, to.y, SPOON * 1.3, minf(0.9, far * 26.0))
+	if soft() > 0.0:
+		var here := top_at(to.x, to.y) - floor_at(to.x, to.y)
+		press(to.x, to.y, floor_at(to.x, to.y) + here * 0.45, SPOON * 0.95, way / far)
+		smear(from, to, SPOON * 1.5, 0.75, 0.05 + minf(far * 2.5, 0.10))
+		_calm_down(far)
+		heard["soft" if wetness() > 0.24 else "dust"] += 0.3
+	for g in grains:
+		var q := Vector2(g.p.x, g.p.z)
+		var on := Geometry2D.get_closest_point_to_segment(q, from, to)
+		var d := q.distance_to(on)
+		if d < SPOON + g.r():
+			g.still = 0
+			g.looked = 0
+			g.v += Vector3(way.x / far * 0.30, 0.10 + 0.15 * _rng.randf(), way.y / far * 0.30) * minf(1.0, far * 60.0)
+	return heard
+
+
+## work mends a sauce that has parted, slowly
+func _calm_down(work: float) -> void:
+	split = maxf(0.0, split - work * 0.10)
+	worked += work * 0.2
+
+
+## so many millilitres out of the soft mass, right here if there is enough. What was in them, as one lump
+func scoop(ml: float, at := Vector2.INF) -> Dictionary:
+	var all := volume()
+	var there := _sum(over)
+	if all + there <= 0.05 or ml <= 0.0:
+		return {}
+	var part := minf(1.0, ml / maxf(all + there, 0.01))
+	if part > 0.985 or all + there - ml < 1.0:
+		part = 1.0
+	var out := {mix = {}, raw = {}, wets = {}, colour = colour() if at == Vector2.INF or all <= 0.0 else _mean_at(at.x, at.y, SPOON), mill = mill, split = split, wet = wetness(), ml = (all + there) * part}
+	for w: Array in [[fine, out.mix], [raw, out.raw], [wets, out.wets], [over, out.wets]]:
+		for k: String in w[0].keys():
+			_more(w[1], {k: float(w[0][k]) * part})
+			w[0][k] = float(w[0][k]) * (1.0 - part)
+			if part >= 1.0 or w[0][k] < 0.0005:
+				w[0].erase(k)
+	var rest := all * part
+	if part < 1.0 and at != Vector2.INF:                     # a hole where the spoon went in
+		var spots := _round(at.x, at.y, SPOON * 1.1)
+		for n in 2:
+			for q in range(0, spots.size(), 2):
+				var i := int(spots[q])
+				var d := minf(h[i] * 0.8 * spots[q + 1], rest / (cell * cell * 1e6))
+				h[i] -= d
+				rest -= d * cell * cell * 1e6
+	var keep := 1.0 - rest / maxf(all, 0.01) if part < 1.0 else 0.0
+	for i in _spots:
+		h[i] *= keep
+		pool[i] *= 1.0 - part
+	if part >= 1.0:
+		_has_dye = false
+		split = 0.0
+		mill = 0.0
+		worked = 0.0
 	changes += 1
 	_dirty = true
+	_run = _spots.size() * 2
+	_flow = maxi(_flow, 60)
 	return out
 
 
@@ -768,8 +973,10 @@ func wipe() -> void:
 		_gone(g)
 	fine.clear()
 	raw.clear()
-	water = 0.0
-	oil = 0.0
+	wets.clear()
+	over.clear()
+	pool.fill(0.0)
+	split = 0.0
 	mill = 0.0
 	worked = 0.0
 	h.fill(0.0)
@@ -799,6 +1006,7 @@ func _process(dt: float) -> void:
 	_was_held = held or not vessel.quiet > 0.2
 	_roll(dt)
 	_settle()
+	_level()
 	_show()
 
 
@@ -838,7 +1046,7 @@ func _dress(w: Hollow) -> void:
 	mesh = _net
 	custom_aabb = AABB(Vector3(-reach, 0, -reach), Vector3(reach * 2, _brim + 0.05, reach * 2))
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_tall_img = Image.create(N, N, false, Image.FORMAT_RGF)
+	_tall_img = Image.create(N, N, false, Image.FORMAT_RGBF)
 	_tall = ImageTexture.create_from_image(_tall_img)
 	_tint = ImageTexture.create_from_image(Image.create(DOTS, DOTS, false, Image.FORMAT_RGB8))
 	_mat = ShaderMaterial.new()
@@ -861,26 +1069,32 @@ func _show() -> void:
 		_dirty = false
 		var any := false
 		var s := PackedFloat32Array()                        # how high, how thick
-		s.resize(N * N * 2)
+		s.resize(N * N * 3)
 		s.fill(-1.0)
 		for i in _spots:
 			var t := h[i]
-			any = any or t > 0.0002
-			s[i * 2] = ground[i] + t - 0.0006 + minf(t, 0.0012) * 0.5
-			s[i * 2 + 1] = t
+			var o := pool[i]
+			any = any or t + o > 0.0002
+			s[i * 3] = ground[i] + t + o - 0.0006 + minf(t + o, 0.0012) * 0.5
+			s[i * 3 + 1] = t
+			s[i * 3 + 2] = o
 		for q in range(0, _beside.size(), 2):
-			s[_beside[q] * 2] = s[_beside[q + 1] * 2]
-			s[_beside[q] * 2 + 1] = s[_beside[q + 1] * 2 + 1]
+			for k in 3:
+				s[_beside[q] * 3 + k] = s[_beside[q + 1] * 3 + k]
 		visible = any
 		if any:
-			_tall_img.set_data(N, N, false, Image.FORMAT_RGF, s.to_byte_array())
+			_tall_img.set_data(N, N, false, Image.FORMAT_RGBF, s.to_byte_array())
 			_tall.update(_tall_img)
 			var w := wetness()
 			_mat.set_shader_parameter("wet", smoothstep(0.16, 0.42, w))
 			_mat.set_shader_parameter("runny", smoothstep(0.5, 0.85, w))
 			_mat.set_shader_parameter("speck", _speck())
+			if over:
+				var b := Brew.new(over)
+				_mat.set_shader_parameter("film", b.colour())
+				_mat.set_shader_parameter("veil", 0.35 + 0.65 * b.cloud() if not over.has("oil") else 0.45)
 			_mat.set_shader_parameter("coarse", clampf(1.0 - mill + (0.5 if raw else 0.0), 0.0, 1.0))
-			_mat.set_shader_parameter("greasy", clampf((oil + _oil_of()) / maxf(_sum(fine), 1.0) * 2.0, 0.0, 1.0))
+			_mat.set_shader_parameter("greasy", clampf((oil() + _oil_of()) / maxf(_sum(fine), 1.0) * 2.0, 0.0, 1.0))
 	if _dyed and visible:
 		_dyed = false
 		var img := Image.create_from_data(DOTS, DOTS, false, Image.FORMAT_RGBF, _dye.to_byte_array())
@@ -910,6 +1124,11 @@ func pack() -> Dictionary:
 	b.resize(_spots.size() * 2)
 	for q in _spots.size():
 		b.encode_u16(q * 2, clampi(int(h[_spots[q]] * 400000.0), 0, 65535))
+	var o_ := PackedByteArray()
+	if over:
+		o_.resize(_spots.size() * 2)
+		for q in _spots.size():
+			o_.encode_u16(q * 2, clampi(int(pool[_spots[q]] * 400000.0), 0, 65535))
 	var img := Image.create_from_data(DOTS, DOTS, false, Image.FORMAT_RGBF, _dye.to_byte_array())
 	img.convert(Image.FORMAT_RGB8)
 	var g := StreamPeerBuffer.new()
@@ -927,7 +1146,7 @@ func pack() -> Dictionary:
 		var q := o.b.get_rotation_quaternion()
 		for f in [q.x, q.y, q.z, q.w]:
 			g.put_half(f)
-	return {fine = fine.duplicate(), raw = raw.duplicate(), water = water, oil = oil, mill = mill, worked = worked, h = b.compress(FileAccess.COMPRESSION_ZSTD),
+	return {fine = fine.duplicate(), raw = raw.duplicate(), wets = wets.duplicate(), over = over.duplicate(), split = split, mill = mill, worked = worked, h = b.compress(FileAccess.COMPRESSION_ZSTD), pool = o_.compress(FileAccess.COMPRESSION_ZSTD) if over else o_,
 		dye = img.get_data().compress(FileAccess.COMPRESSION_ZSTD), kinds = kinds, grains = g.data_array}
 
 
@@ -938,14 +1157,21 @@ func unpack(w: Dictionary) -> void:
 				return
 	fine = w.fine
 	raw = w.raw
-	water = w.water
-	oil = w.oil
+	wets = w.wets
+	over = w.over
+	split = w.split
 	mill = w.mill
 	worked = w.worked
 	var b := (w.h as PackedByteArray).decompress(_spots.size() * 2, FileAccess.COMPRESSION_ZSTD)
 	if b.size() == _spots.size() * 2:
 		for q in _spots.size():
 			h[_spots[q]] = b.decode_u16(q * 2) / 400000.0
+	pool.fill(0.0)
+	if over:
+		var o_ := (w.pool as PackedByteArray).decompress(_spots.size() * 2, FileAccess.COMPRESSION_ZSTD)
+		if o_.size() == _spots.size() * 2:
+			for q in _spots.size():
+				pool[_spots[q]] = o_.decode_u16(q * 2) / 400000.0
 	var d := (w.dye as PackedByteArray).decompress(DOTS * DOTS * 3, FileAccess.COMPRESSION_ZSTD)
 	if d.size() == DOTS * DOTS * 3:
 		var img := Image.create_from_data(DOTS, DOTS, false, Image.FORMAT_RGB8, d)

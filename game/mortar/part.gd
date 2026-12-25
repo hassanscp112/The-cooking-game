@@ -24,10 +24,39 @@ var cards := {
 		solid = [{wall = [[0.092, 0.0125], [0.106, 0.0165], [0.1235, 0.0255]], thick = 0.006, floor = 0.011}],
 		holds = [[0.004, 0.0108], [0.050, 0.011], [0.092, 0.0125], [0.106, 0.0165], [0.118, 0.0235], [0.1225, 0.0255]],
 		grips = [{rim = 0.122, y = 0.020}]},
-	spice_bowl = {model = "Spice_Bowl", file = FILE, mass = 0.10, sound = "clay", dry = true,
+	spice_bowl = {model = "Spice_Bowl", file = FILE, mass = 0.10, sound = "clay", bare = true,
 		solid = [{wall = [[0.018, 0.0062], [0.029, 0.011], [0.040, 0.032]], thick = 0.004, floor = 0.0058}],
 		grips = [{rim = 0.0405, y = 0.022}]},
-	deep_bowl = {model = "Deep_Bowl", file = FILE, mass = 0.35, sound = "clay", dry = true,
+	deep_bowl = {model = "Deep_Bowl", file = FILE, mass = 0.35, sound = "clay", bare = true,
 		solid = [{wall = [[0.034, 0.0108], [0.055, 0.0192], [0.076, 0.056]], thick = 0.007, floor = 0.010}],
 		grips = [{rim = 0.077, y = 0.040}]},
+	lemon_jug = _jug("lemon_juice", 240.0, 45.0),
+	tahini_jug = _jug("tahini", 270.0, 24.0),
+	yogurt_jug = _jug("yogurt", 270.0, 32.0),
 }
+
+## what flows out of the jugs, and what crushed spices do to a soup. Everything else about them stands in cooking/larder.gd
+var drinks := {
+	lemon_juice = {colour = Color(0.93, 0.87, 0.58), tint = 0.6, thick = 0.02, fat = 0.0, cloud = 0.45},
+	tahini = {colour = Color(0.80, 0.68, 0.47), tint = 4.5, thick = 0.80, fat = 0.4, cloud = 1.0},
+	yogurt = {colour = Color(0.95, 0.93, 0.87), tint = 4.0, thick = 0.60, fat = 0.0, cloud = 1.0},
+	black_pepper = {colour = Color(0.36, 0.28, 0.20), tint = 5.0, thick = 0.2, fat = 0.0, cloud = 0.7},
+	cumin = {colour = Color(0.55, 0.40, 0.20), tint = 10.0, thick = 0.3, fat = 0.0, cloud = 0.8},
+	coriander_seed = {colour = Color(0.68, 0.55, 0.34), tint = 8.0, thick = 0.3, fat = 0.0, cloud = 0.7},
+	sesame = {colour = Color(0.80, 0.68, 0.47), tint = 6.0, thick = 0.6, fat = 0.6, cloud = 0.9},
+	saffron = {colour = Color(0.95, 0.60, 0.06), tint = 900.0, thick = 0.0, fat = 0.0, cloud = 0.3},
+	sumac = {colour = Color(0.52, 0.12, 0.13), tint = 14.0, thick = 0.2, fat = 0.0, cloud = 0.6},
+	cardamom = {colour = Color(0.58, 0.56, 0.36), tint = 6.0, thick = 0.1, fat = 0.0, cloud = 0.6},
+	dried_lime = {colour = Color(0.30, 0.20, 0.11), tint = 16.0, thick = 0.1, fat = 0.0, cloud = 0.6},
+	chickpeas = {colour = Color(0.86, 0.74, 0.48), tint = 9.0, thick = 3.0, fat = 0.1, cloud = 1.0},
+	mint = {colour = Color(0.28, 0.42, 0.12), tint = 9.0, thick = 0.2, fat = 0.0, cloud = 0.6},
+}
+
+
+## one small jug that is never empty for long. most: it lets out so many millilitres a second, look: how it shines, see liquids.gd
+static func _jug(what: String, ml: float, most: float) -> Dictionary:
+	return {model = "Small_Jug", file = FILE, mass = 0.45, sound = "clay", filled = [{what: ml}, 15.0], refills = true, most = most, look = Vector3(0.36, 0.22, 0.14),
+		holds = [[0.0250, 0.008], [0.0365, 0.020], [0.0405, 0.038], [0.0385, 0.054], [0.0328, 0.067], [0.0312, 0.075], [0.0350, 0.085]],
+		solid = [{wall = [[0.0312, 0.066], [0.0312, 0.075], [0.0350, 0.085]], thick = 0.005, floor = 0.060}, {can = 0.0, to_y = 0.012, r = 0.034}, {can = 0.012, to_y = 0.058, r = 0.0445},
+			{bar = Vector3(0.046, 0.034, 0), to = Vector3(0.066, 0.054, 0), r = 0.006}, {bar = Vector3(0.066, 0.056, 0), to = Vector3(0.056, 0.080, 0), r = 0.006}],
+		grips = [{bar = Vector3(0.0655, 0.050, 0), to = Vector3(0.0640, 0.074, 0), r = 0.0065, back = Vector3(1, 0, 0), diag = 8.0, mug = true}]}
