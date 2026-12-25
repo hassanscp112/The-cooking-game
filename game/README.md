@@ -17,7 +17,7 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Sweep pieces up | knife or empty hand: press beside or on the pieces and swipe over them. A click takes the ones close by | swipe over them, or tap |
 | Tip them in | aim at the pot and click, or go on over the pot without letting go. The same with the whole cutting board | tap the pot |
 | Lay them down | aim at the table and click | tap there |
-| Use both hands | with something in one hand take a second thing: the other hand does it. Right button or Q changes which hand you move. Pot in one hand and glass in the other: hold and pour, the glass comes under the stream by itself | the same; the button with the two hands changes them |
+| Use both hands | with something in one hand take a second thing: the other hand does it. Right button or Q changes which hand you move. Pot in one hand and glass in the other: hold and pour, the glass comes under the stream by itself | tap; a tap on what the other hand holds changes them |
 | Give it to a traveler | aim at the traveler with the food in your hand and click | tap the traveler |
 | Drag and drop | hold, move, let go | the same |
 | Run | WASD | stick, lower left |
