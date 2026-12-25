@@ -6,6 +6,7 @@ extends Node
 ## soup HEAT [..]  a bowl on the counter: heat, salt, burnt          food        a bowl with an onion and a walnut
 ## thing KIND [X Z] glass, tray, plate, skewer or something real like loaf_1, on the counter       tray [N]  a cook brings N glasses over
 ## judge FACE EATS COINS [minds]   somebody takes orders and says how the food is: judge salty half 3 (eats: spits, half, all, bounce)
+## gifts YAW KIND ID ...   they stand in a row, each with that bundle from evening/worth.gd on its back
 ## orders          the game's own slips, judging and coins
 ## late            whoever waits falls asleep now
 ## bring [KIND LEFT]  the cook holds the bowl out to it, or a glass, loaf_1, ..., in the right hand (0) or the left (1)                   say FACE    only the face
@@ -206,6 +207,20 @@ func _do(c: String) -> void:
 					t.lean = Vector3(0.40, 0, 0)
 					t.state = "bringing"
 					x += 0.95
+		"gifts":                                        # gifts YAW KIND LOOK_ID ...: the real bundles of game/evening/, one on each back
+			var e := main.kitchen.get_node("Evening")
+			e.set_process(false)
+			e.gifts.set_process(false)
+			for i in range(2, w.size() - 1, 2):
+				var t := g._new(900 + g.who.size(), 0, w[i])
+				var at := Vector2(-2.2 + 0.55 * (i - 2), 9.0)
+				t.stand_at(Vector3(at.x, Clearing.high(at), at.y), float(w[1]))
+				e.gifts.slots[0] = {id = w[i + 1], paid = 0, how = "comes", by = "", late = 0.0}
+				e.gifts._show(0)
+				var n: Node3D = e.gifts._shown[0].node
+				t.carry(n, func() -> Transform3D: return Transform3D())
+				t.lean = Vector3(0.40, 0, 0)
+				t.state = "bringing"
 		"orders":                                       # the real thing: slips, judging and coins of game/evening/
 			main.kitchen.get_node("Evening").on = true
 		"low":                                          # the wood in the camp fire is almost gone

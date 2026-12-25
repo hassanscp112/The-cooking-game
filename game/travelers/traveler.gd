@@ -741,8 +741,10 @@ func _take_seat(run: int) -> void:
 func carry(node: Node3D, place: Callable) -> void:
 	load_ = {node = node, place = place}
 	node.visible = true
-	_load_box = _box_of(node)
+	_load_box = _box_of(node, Basis())
 	_load_turn = Basis(Vector3.UP, PI * 0.5) if _load_box.size.x < _load_box.size.z else Basis()      # its flat side against the back
+	_load_turn = Basis(Vector3.RIGHT, -_slope(node, _load_turn)) * _load_turn
+	_load_box = _box_of(node, _load_turn)
 	_load_way.jump(_on_back)
 	for s in 2:
 		hands[s].jump(_on_strap.bind(s))
@@ -755,17 +757,37 @@ func carry(node: Node3D, place: Callable) -> void:
 		_ropes.append(r)
 
 
-static func _box_of(node: Node3D) -> AABB:
-	var out := AABB()
+## all its corners when it is turned so
+static func _corners(node: Node3D, turned: Basis) -> PackedVector3Array:
+	var out := PackedVector3Array()
 	for m: MeshInstance3D in ([node] if node is MeshInstance3D else []) + node.find_children("*", "MeshInstance3D", true, false):
 		var t := Transform3D()
 		var n: Node3D = m
 		while n != node:
 			t = n.transform * t
 			n = n.get_parent()
-		var b := t * m.mesh.get_aabb()
-		out = b if out.size == Vector3.ZERO else out.merge(b)
+		for s in m.mesh.get_surface_count():
+			out.append_array(Transform3D(turned) * t * (m.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array))
 	return out
+
+
+static func _box_of(node: Node3D, turned: Basis) -> AABB:
+	var all := _corners(node, turned)
+	var out := AABB(all[0], Vector3.ZERO) if all else AABB()
+	for p in all:
+		out = out.expand(p)
+	return out
+
+
+## A sack is narrower at the top. Tipped by so much, radians, its side lies along the back
+static func _slope(node: Node3D, turned: Basis) -> float:
+	var box := _box_of(node, turned)
+	var near := [INF, INF]                                                   # its side at the back: below, above
+	for p in _corners(node, turned):
+		var up := (p.y - box.position.y) / box.size.y
+		if absf(p.x - box.get_center().x) < 0.17 and (up < 0.40 or up > 0.60 and up < 0.90):
+			near[int(up > 0.5)] = minf(near[int(up > 0.5)], p.z)
+	return clampf(atan2(near[1] - near[0], box.size.y * 0.55), 0.0, 0.32) if near[1] < INF and near[0] < INF else 0.0
 
 
 static var _rope_mesh: Mesh
@@ -789,18 +811,18 @@ static func _rope() -> Mesh:
 	return _rope_mesh
 
 
-## half as wide and as tall as it is when it hangs on the back
+## as it hangs on the back: across, up, away from it
 func _load_size() -> Vector3:
-	return (_load_turn * _load_box.size).abs()
+	return _load_box.size
 
 
 func _on_back() -> Transform3D:
 	var c := puppet.joint("chest")
 	var turn: Basis = puppet.turn[puppet.at.chest]
 	var size := _load_size()
-	var mid := _load_turn * _load_box.get_center()
+	var mid := _load_box.get_center()
 	var low := maxf(-0.06 - size.y * 0.5, 0.34 - c.y)                        # not on the ground, whatever its height
-	var hang_ := Vector3(-mid.x, low - (mid.y - size.y * 0.5), float(Figure.of(kind, "back")) + 0.05 + size.z * 0.5 - mid.z)
+	var hang_ := Vector3(-mid.x, low - (mid.y - size.y * 0.5), float(Figure.of(kind, "behind")) + 0.01 + size.z * 0.5 - mid.z)
 	return Transform3D(turn, c) * Transform3D(_load_turn, hang_)
 
 
@@ -820,7 +842,7 @@ func _pull_ropes() -> void:
 		var k: float = Puppet.SIGN[s]
 		var over := c + turn * Vector3(k * 0.125, 0.115, 0.03)
 		var fist: Vector3 = hands[s].now.origin + turn * Vector3(-k * 0.03, 0.06, 0.02)
-		var knot := node * (_load_turn.inverse() * (_load_turn * _load_box.get_center() + Vector3(k * minf(size.x * 0.3, 0.16), size.y * 0.30, -size.z * 0.5)))
+		var knot := node * (_load_turn.inverse() * (_load_box.get_center() + Vector3(k * minf(size.x * 0.3, 0.16), size.y * 0.30, -size.z * 0.5)))
 		_span(_ropes[s * 2], fist, over)
 		_span(_ropes[s * 2 + 1], over, knot)
 
