@@ -139,6 +139,8 @@ Its model is made by `../tools/table/make.py`.
     tests/two.sh                                             # two players, then compares their tables
     godot --headless --fixed-fps 60 res://dough/tests/run.tscn   # kneading, rolling, folding, also by finger, and what it costs
     dough/tests/two.sh                                       # two players on one dough
+    godot --headless --fixed-fps 60 res://tests/shawarma.tscn    # the roll, shaving, pressing, a handful, the tower, also by finger
+    tests/shawarma_two.sh                                    # three players shave, take a handful, one comes late
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
     godot res://tests/menu_play.tscn -- OUT_DIR "word JOIN; press; release; wait 1; shot a"   # the same with the start and the menus
 

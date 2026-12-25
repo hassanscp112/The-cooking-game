@@ -294,7 +294,8 @@ func _friends_get_it() -> void:
 	var brown: float = skin(r)[0]
 	var grams := r.grams()
 	r.clear()
-	w._say_all(0, roll, pile)
+	w._say_roll(0, roll)
+	w._say_pile(0, pile)
 	check("who comes late sees the same", absf(skin(r)[0] - brown) < 0.02 and absf(r.grams() - grams) < 40.0, [brown, skin(r)[0], grams, r.grams()])
 
 

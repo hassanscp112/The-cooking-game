@@ -33,6 +33,7 @@ var _lies := [-1, -1, -1, -1]                # the numbers of the stacks that li
 var _taken := [0.0, 0.0, 0.0, 0.0]
 var _beside := {}                            # what stands round the spit and the tower -> that one: point there to put something back
 var _next := STACKS
+var _less := {}                              # and the same for its pan
 var _odd := {}                               # seat -> seconds it has not been like the host's
 var _ribbons := {}                           # who shaves -> Ribbon
 
@@ -349,7 +350,7 @@ func _process(dt: float) -> void:
 			_tell = 0.0
 			_told = (_told + 1) % (Roll.SECTORS * maxi(1, seats.size()))
 			var s := seats[_told / Roll.SECTORS]
-			_say_sector.rpc(s.number, _told % Roll.SECTORS, s.roll.cuts, s.roll.kinds.size(), s.roll.pack_sector(_told % Roll.SECTORS))
+			_say_sector.rpc(s.number, _told % Roll.SECTORS, s.roll.cuts, s.roll.kinds.size(), s.roll.pack_sector(_told % Roll.SECTORS), s.pile.strips.size() if _calm(s) else -1, s.pile.grams)
 
 
 ## the heat along the roll
@@ -647,10 +648,15 @@ func eats(thing: Item) -> Dictionary:
 ## The host says how one part of a roll after the other is getting on. Only while both have seen the same cuts, or a cut would close again.
 ## Who stays different for a while (two pressed or cut in the same moment) asks for the whole roll
 @rpc("authority", "unreliable", "call_remote", 4)
-func _say_sector(n: int, c: int, cuts: int, slices: int, b: PackedByteArray) -> void:
+func _say_sector(n: int, c: int, cuts: int, slices: int, b: PackedByteArray, pieces: int, grams: float) -> void:
 	if n >= seats.size():
 		return
 	var r := seats[n].roll
+	if pieces >= 0 and _calm(seats[n]):                                    # the same in the pans, too: a ribbon may have torn a moment later here
+		_less[n] = 0 if pieces == seats[n].pile.strips.size() and absf(grams - seats[n].pile.grams) < 4.0 else _less.get(n, 0) + 1
+		if _less[n] > 6:
+			_less[n] = 0
+			_ask_pile.rpc_id(1, n)
 	if r.cuts == cuts and r.kinds.size() == slices:
 		r.unpack_sector(c, b)
 		_odd[n] = 0
@@ -664,17 +670,33 @@ func _say_sector(n: int, c: int, cuts: int, slices: int, b: PackedByteArray) -> 
 @rpc("any_peer", "reliable", "call_remote", 4)
 func _ask(n: int) -> void:
 	if kitchen.host() and n >= 0 and n < seats.size():
-		_say_all.rpc_id(multiplayer.get_remote_sender_id(), n, seats[n].roll.pack(), seats[n].pile.pack())
+		_say_roll.rpc_id(multiplayer.get_remote_sender_id(), n, seats[n].roll.pack())
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _ask_pile(n: int) -> void:
+	if kitchen.host() and n >= 0 and n < seats.size():
+		_say_pile.rpc_id(multiplayer.get_remote_sender_id(), n, seats[n].pile.pack())
 
 
 @rpc("authority", "reliable", "call_remote", 4)
-func _say_all(n: int, roll: PackedByteArray, pile: PackedByteArray) -> void:
+func _say_roll(n: int, roll: PackedByteArray) -> void:
 	if n < seats.size():
 		var was := seats[n].roll.turned_
 		seats[n].roll.unpack(roll)
 		seats[n].roll.turned_ = was
+
+
+@rpc("authority", "reliable", "call_remote", 4)
+func _say_pile(n: int, pile: PackedByteArray) -> void:
+	if n < seats.size():
 		seats[n].pile.unpack(pile)
 		_show_pile(seats[n])
+
+
+## nothing is being shaved off it, and nothing falls
+func _calm(s: Seat) -> bool:
+	return not _falling.any(func(f: Dictionary) -> bool: return f.seat == s.number) and not _ribbons.values().any(func(r: Ribbon) -> bool: return r.seat == s.number and r.age < 0.6)
 
 
 ## who comes late asks for the rolls by itself: with them the kitchen would not fit into one message
@@ -691,6 +713,7 @@ func unpack(w: Array) -> void:
 	if _friends():
 		for s in seats:
 			_ask.rpc_id(1, s.number)
+			_ask_pile.rpc_id(1, s.number)
 
 
 ## starting over: a full roll, an empty pan
@@ -703,7 +726,8 @@ func tidy() -> void:
 		_show_pile(s)
 		fresh_roll(s.number, 1 if s.stands() else 0, 61.0)
 		if _friends():
-			_say_all.rpc(s.number, s.roll.pack(), s.pile.pack())
+			_say_roll.rpc(s.number, s.roll.pack())
+			_say_pile.rpc(s.number, s.pile.pack())
 
 
 func _show_pile(s: Seat) -> void:

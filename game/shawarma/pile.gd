@@ -149,12 +149,13 @@ func pack() -> PackedByteArray:
 		var t := places[i]
 		s.put_half(t.origin.x)
 		s.put_half(t.origin.z)
-	return s.data_array
+	return s.data_array.compress(FileAccess.COMPRESSION_DEFLATE)
 
 
 ## fills an empty one
 func unpack(b: PackedByteArray) -> void:
 	clear()
+	b = b.decompress_dynamic(1 << 16, FileAccess.COMPRESSION_DEFLATE)
 	if b.size() < 2:
 		return
 	var s := StreamPeerBuffer.new()
