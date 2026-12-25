@@ -17,7 +17,7 @@ func _ready() -> void:
 	l.brews[thing("ladle").id].parts.clear()                # it comes full out of the big pot
 	l.brews[thing("ladle").id].bits.clear()
 	l.brews[thing("ladle").id]._sum = -1.0
-	var all := [_hollows, _colours, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
+	var all := [_hollows, _colours, _melting, _soaking, _brimful, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -77,6 +77,80 @@ func _colours() -> void:
 	check("cream makes it lighter", b.colour().get_luminance() > red.get_luminance() * 1.3, b.colour())
 	var out := b.take(500.0)
 	check("nothing gets lost", absf(b.amount() + Brew.amount_of(out) - 1900.0) < 0.01)
+
+
+func _melting() -> void:
+	var b := Brew.new({"water": 1000.0, "~salt": 10.0}, 90.0)
+	check("salt takes no room", absf(b.amount() - 1000.0) < 0.01 and absf(b.strong("~salt") - 10.0) < 0.01, b.everything())
+	var out := b.take(250.0)
+	check("a quarter of the soup has a quarter of the salt", absf(float(out["~salt"]) - 2.5) < 0.001 and absf(b.strong("~salt") - 10.0) < 0.01, [out, b.everything()])
+	b.add({water = 750.0}, 20.0)
+	check("water makes it weaker", absf(b.strong("~salt") - 5.0) < 0.01, b.strong("~salt"))
+	var pot := thing("pot")
+	var bowl := thing("bowl", 1)
+	var was := l.taste(pot).hash()
+	l.season(pot, {"~salt": 30.0, "~sweet": 5.0})
+	var t := l.taste(pot)
+	check("whoever eats it tastes the salt", absf(t.melted.salt - 30000.0 / ml(pot)) < 0.05 and t.melted.has("sweet") and t.hash() != was, t.melted)
+	var had := ml(pot)
+	l.season(pot, {"@3": 1, "#carrot": 2})
+	l.fill(pot, {nonsense = 20.0}, 20.0)
+	check("but only what dissolves or flows goes in that way", ml(pot) == had and l.brews[pot.id].pieces() == 62, l.brews[pot.id].everything())
+	l.fill(bowl, {cream = 100.0}, 15.0)
+	check("somebody fills a bowl by hand", absf(ml(bowl) - 100.0) < 0.1 and l.brews[bowl.id].heat < 30.0, l.brews[bowl.id].everything())
+	l.turn(bowl, "cream", "broth", 30.0)
+	l.turn(bowl, "beet", "broth", 30.0)
+	check("one liquid becomes another, never more than there is", absf(l.brews[bowl.id].parts.cream - 70.0) < 0.1 and absf(l.brews[bowl.id].parts.broth - 30.0) < 0.1 and absf(ml(bowl) - 100.0) < 0.1, l.brews[bowl.id].everything())
+	l.brews[bowl.id] = Brew.new({"water": 0.4, "~salt": 4.0}, 20.0)
+	l.brews[bowl.id].take(9.0)
+	check("an empty one has no salt left", l.brews[bowl.id].everything().is_empty(), l.brews[bowl.id].everything())
+
+
+## a stand-in for whatever stands in a pot like stones
+class Stones extends Node:
+	var pot: Item
+	var ml := 1500.0
+	func displaces(v: Item) -> Vector2:
+		return Vector2(ml, 0.09) if v == pot else Vector2.ZERO
+
+
+func _soaking() -> void:
+	var pot := thing("pot")
+	l.season(pot, {"~salt": 60.0})
+	var had := ml(pot)
+	var got := l.soak(pot, 700.0)
+	check("rice drinks, and salt and colour come along", absf(ml(pot) - had + 700.0) < 0.1 and absf(float(got["~salt"]) - 60.0 * 700.0 / had) < 0.01 and got.broth > 600.0, got)
+	check("the pieces stay", l.brews[pot.id].pieces() == 62)
+	await wait(0.3)
+	var high := l.top_of(pot).high
+	var s := Stones.new()
+	s.pot = pot
+	l._solids.append(s)
+	await wait(0.3)
+	check("between stones the same soup stands higher", l.top_of(pot).high > high + 0.012, [high, l.top_of(pot).high])
+	check("and nothing is lost by it", absf(ml(pot) - had + 700.0) < 1.0, ml(pot))
+	s.ml = 6000.0
+	await wait(4.0)
+	check("too many of them, and it runs over", ml(pot) < had - 900.0, [had, ml(pot)])
+	l._solids.erase(s)
+	s.free()
+
+
+## Hassan's picture of 0.6: stirred in a full pot, the water lay on the rim like a sheet of glass
+func _brimful() -> void:
+	var pot := thing("pot")
+	l.brews[pot.id] = Brew.new({"water": Hollow.of(pot).room * 0.95}, 60.0)
+	var rim := pot.global_position.y + Hollow.of(pot).brim.y
+	var top := l.top_of(pot)
+	var worst := -1.0
+	var deepest := 1.0
+	for i in 90:
+		l.flows[pot.id].turn = 7.0
+		await get_tree().process_frame
+		worst = maxf(worst, top.high + (maxf(top.high_at(Vector2.RIGHT, top.flow), 0.0) + top.slosh.length()) * top.wide - rim)
+		deepest = minf(deepest, top.high_at(Vector2.ZERO, top.flow))
+	check("a full pot can be stirred and its edge stays under the rim", worst < 0.001, worst)
+	check("the middle goes down instead", deepest < -0.2, deepest)
 
 
 func _ladle_to_bowl() -> void:

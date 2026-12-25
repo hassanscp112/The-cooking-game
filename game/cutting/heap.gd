@@ -84,7 +84,7 @@ func _pile(base: Item) -> Pile:
 	p.high.resize(WIDE * WIDE)
 	if base is Food:                                          # in the hollow of a hand, around the first piece
 		var lo := INF
-		var c: Vector3 = base.lump.middle - base.mid
+		var c: Vector3 = base.heart()
 		for q in base._pts:
 			lo = minf(lo, q.y)
 		p.frame = Transform3D(Basis(), Vector3(c.x, lo, c.z))

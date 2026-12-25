@@ -18,7 +18,7 @@ const TABLES := {
 	back_right = [Vector2(-1.40, -2.80), 0.05],              # rice and dolma, with the clay stove at its end. You turn round from the counter and stand at it
 	back_left = [Vector2(2.40, -2.76), -0.06],               # mortar and cold food
 	end_left = [Vector2(3.48, -0.42), PI / 2 - 0.04],        # flour, dough and noodles. You stand between it and the cart
-	end_right = [Vector2(-3.48, -0.42), PI / 2 + 0.04],      # the pantry, the same way round
+	end_right = [Vector2(-3.48, -0.42), 0.04 - PI / 2],      # the pantry, the same way round. At both ends the table's own -z is the side you stand at
 }
 
 ## what stands on the ground: at (x, z), turned by degrees, and how much room it takes: "round" is a radius, "half" the half sizes of a box before
@@ -30,8 +30,8 @@ const GROUND := {
 	split_wood = {at = Vector2(4.42, 3.42), turn = 27.0, half = Vector2(0.45, 0.26), cook = Vector2(3.95, 4.10)},
 	horse = {at = Vector2(-5.40, 1.62), turn = -75.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(-3.70, 1.55)},
 	chopping = {at = Vector2(-6.20, 6.40), turn = 0.0, round = 0.36, cook = Vector2(-5.45, 6.10)},
-	gifts = {at = Vector2(-2.50, 8.70), turn = 12.0, half = Vector2(1.15, 0.50), cook = Vector2(-2.30, 7.80)},
-	guest_horse = {at = Vector2(4.60, 8.10), turn = 60.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(3.30, 7.00)},
+	gifts = {at = Vector2(-3.30, 7.00), turn = 12.0, half = Vector2(1.15, 0.50), cook = Vector2(-3.10, 6.10)},
+	guest_horse = {at = Vector2(4.60, 7.80), turn = 60.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(3.30, 7.00)},
 }
 
 ## round the camp fire: degrees seen from its middle, 0 is towards the cart and 90 at the cook's left, and how far out
