@@ -22,6 +22,7 @@ const LIVELY := 1.75                       # how much faster than a figure's own
 const TEMPO := 1.5                         # and how much quicker they do everything else than it is written below. Hassan: "fast and funky"
 const STIR := 0.62                         # seconds for one turn with a spoon
 const LATE := 75.0                         # who waits so long for its food nods off, seconds. The sleeper needs less
+const FORWARD := 0.34                      # as far as it bends to take something
 const BEFORE := 1.10                       # so far in front of the counter it stands (z)
 
 var number := 0                            # the same for all players
@@ -59,6 +60,8 @@ var _load_turn := Basis()
 var _ropes: Array[MeshInstance3D] = []
 var _stick: Node3D                         # for the fire, in its right hand
 var _bowl_way := Way.new()
+var _turn := Basis()                       # how the bowl itself was turned when it got it: that stays, only its hands don't care
+var given := false                         # out of a cook's hand, not from the counter
 var _plate := Way.new()                    # the saucer in its left hand, if there is one
 var _spoon_way := Way.new()
 var _saucer: Node3D
@@ -292,7 +295,8 @@ func _move_bowl(dt: float) -> void:
 	_bowl_way.frame(dt)
 	if not is_instance_valid(bowl):
 		return
-	var t := global_transform * _bowl_way.now
+	var turned := Transform3D(_turn, Vector3.ZERO)
+	var t := global_transform * _bowl_way.now * turned
 	bowl.global_transform = t
 	bowl.hear(t, Vector3.ZERO)
 	for o in bowl.cargo:
@@ -302,7 +306,7 @@ func _move_bowl(dt: float) -> void:
 	if _bits or _lump:
 		_move_bits()
 	if is_instance_valid(_saucer):
-		_saucer.global_transform = global_transform * _plate.now
+		_saucer.global_transform = global_transform * _plate.now * turned
 		if is_instance_valid(_spoon):
 			_spoon.global_transform = global_transform * _spoon_way.frame(dt)
 
@@ -342,7 +346,7 @@ func _on(place: Vector3) -> Transform3D:
 
 ## both hands round the bowl from the sides
 func _on_bowl(s: int) -> Transform3D:
-	var t: Transform3D = _bowl_way.now if _holding else (global_transform.affine_inverse() * bowl.global_transform if is_instance_valid(bowl) else _carry())
+	var t: Transform3D = _bowl_way.now if _holding else (_there() if is_instance_valid(bowl) else _carry())
 	var k: float = Puppet.SIGN[s]
 	return t * grip(s, Vector3(k * (ware.wide + 0.034), 0.028, 0.072), Vector3(-k * 0.30, -0.10, -1.0), Vector3(-k, 0.42, 0.0))
 
@@ -370,22 +374,23 @@ func _saucer_on_knee() -> Transform3D:
 
 
 func _under_saucer() -> Transform3D:
-	return _plate.now * grip(1, Vector3(-0.058, -0.022, 0.082), Vector3(0.55, 0.05, -1.0), Vector3(0.15, 1, 0.0))
+	var t: Transform3D = _plate.now if _holding or not is_instance_valid(_saucer) else _there() * Ware.rest(bowl, _saucer)
+	return t * grip(1, Vector3(-0.058, -0.022, 0.082), Vector3(0.55, 0.05, -1.0), Vector3(0.15, 1, 0.0))
 
 
 ## from the side: on the table and on its knee there is no room below
 func _beside_saucer() -> Transform3D:
-	var t: Transform3D = _plate.now if _holding or not is_instance_valid(_saucer) else global_transform.affine_inverse() * _saucer.global_transform
+	var t: Transform3D = _plate.now if _holding or not is_instance_valid(_saucer) else _there() * Ware.rest(bowl, _saucer)
 	return t * grip(1, Vector3(-0.088, 0.020, 0.062), Vector3(0.42, -0.10, -1.0), Vector3(1, -0.25, 0.0))
 
 
 func _at_glass() -> Transform3D:
-	var t: Transform3D = _bowl_way.now if _holding or not is_instance_valid(bowl) else global_transform.affine_inverse() * bowl.global_transform
+	var t: Transform3D = _bowl_way.now if _holding or not is_instance_valid(bowl) else _there()
 	return t * grip(0, Vector3(ware.wide + 0.036, ware.high * 0.62, 0.078), Vector3(-0.40, -0.06, -1.0), Vector3(-1, 0.10, 0.0))
 
 
 func _spoon_on_saucer() -> Transform3D:
-	return _on_saucer() * Ware.rest(bowl, _spoon) if is_instance_valid(bowl) else _spoon_way.now
+	return _on_saucer() * Transform3D(_turn, Vector3.ZERO) * Ware.rest(bowl, _spoon) if is_instance_valid(bowl) else _spoon_way.now
 
 
 ## round and round on the bottom of the glass
@@ -440,9 +445,11 @@ func _on_food(s: int) -> Transform3D:
 	if not is_instance_valid(bowl):
 		return hands[s].now
 	var k: float = Puppet.SIGN[s]
-	var t: Transform3D = _bowl_way.now if _holding else global_transform.affine_inverse() * bowl.global_transform
+	var t: Transform3D = _bowl_way.now if _holding else _there()
 	var f := Ware.shape(bowl)
 	var p := t * (f.from as Vector3).lerp(f.to, 0.72 if _both_hands() else 0.86)
+	if not _holding and given:                                       # the cook's hand is above it: from below
+		return grip(s, p + Vector3(k * (f.half * 0.8 if _both_hands() else 0.0), -0.042, 0.078), Vector3(-k * 0.20, 0.10, -1.0), Vector3(-k * 0.2, 1, 0.1))
 	if not _holding:                                                 # it lies there: from above
 		return grip(s, p + Vector3(k * (f.half * 0.8 if _both_hands() else 0.0), 0.075, 0.075), Vector3(-k * 0.25, -0.62, -1.0), Vector3(-k * 0.3, -1, 0.35))
 	if _both_hands():
@@ -576,8 +583,19 @@ func _stir(run: int) -> bool:
 
 
 ## `way`: how it is eaten, if that isn't the usual way for such a thing
+## where it stands or is held now, as if it looked the same way as this one: so the hands never cross, however the cook holds it
+func _there() -> Transform3D:
+	var t := global_transform.affine_inverse() * bowl.global_transform
+	if how == "bite":
+		return t
+	var up := t.basis.y.normalized()
+	var x := up.cross(Vector3.BACK).normalized()
+	return Transform3D(Basis(x, up, x.cross(up)), t.origin)
+
+
 func _about(it: Item, way := "") -> void:
 	bowl = it
+	_turn = Basis()
 	ware = Ware.of(it, way)
 	how = ware.how
 	_saucer = Ware.part(it, "saucer")
@@ -595,7 +613,7 @@ func _reach_for(it: Item, secs: float) -> void:
 			hands[1].go(_on_food.bind(1), secs * 1.12, Vector3(0, 0.05, 0), 0.05)
 		return
 	hands[0].go(_at_glass if _saucer else _on_bowl.bind(0), secs, Vector3(0, 0.05, 0))
-	hands[1].go(_beside_saucer if _saucer else _on_bowl.bind(1), secs * 1.12, Vector3(0, 0.05, 0), 0.05)
+	hands[1].go((_under_saucer if given else _beside_saucer) if _saucer else _on_bowl.bind(1), secs * 1.12, Vector3(0, 0.05, 0), 0.05)
 
 
 func _have() -> void:
@@ -603,7 +621,8 @@ func _have() -> void:
 	_steady.jump(Vector3.ZERO)
 	_tip.jump(0.0)
 	_tip_to = 0.0
-	var here := global_transform.affine_inverse() * bowl.global_transform
+	var here := _there()
+	_turn = here.basis.inverse() * (global_basis.inverse() * bowl.global_basis)
 	_holding = true
 	if _saucer:
 		var under := here * Ware.rest(bowl, _saucer)
@@ -1178,6 +1197,7 @@ func fetch(it: Item, from: Vector3) -> void:
 	lean = Vector3.ZERO
 	tilt = Vector3.ZERO
 	see(func() -> Variant: return it.global_position if is_instance_valid(it) else null)
+	given = false
 	if _slept and not await _startle(run): return
 	if sitting > 0.0 and not await _get_up(run): return
 	walk(_to(from), 0.0)
@@ -1189,18 +1209,43 @@ func fetch(it: Item, from: Vector3) -> void:
 	_have()
 
 
-## a cook holds a bowl out to it
+## where it wants something that a cook holds out to it, before its chest
+func wants_at() -> Vector3:
+	var c := puppet.joint("chest")
+	return global_transform * (c + Vector3(0.0, -0.12, -minf(0.42, puppet.arm_length() * 0.80)))
+
+
+## can it take something there without getting up?
+func reaches(p: Vector3) -> bool:
+	var q := global_transform.affine_inverse() * p - puppet.joint("chest")
+	return q.z < 0.0 and q.length() < puppet.arm_length() * 0.92 + FORWARD * 0.40
+
+
+## bends as far forward as its arms are short of it
+func _lean_to(it: Item) -> void:
+	if is_instance_valid(it):
+		var q := global_transform.affine_inverse() * it.global_position - puppet.joint("chest")
+		lean = Vector3(clampf((q.length() - puppet.arm_length() * 0.80) / 0.40 + lean.x, 0.10, FORWARD), 0, 0)
+
+
+## a cook holds something out to it: both hands close round it first, only then does the cook's hand let go
 func accept(it: Item) -> void:
-	new_run()
+	var run := new_run()
 	state = "taking"
+	given = true
 	_dark()
 	breath = 1.0
 	shrug = Vector2.ZERO
 	tilt = Vector3.ZERO
-	lean = Vector3(0.12, 0, 0)
+	_lean_to(it)
 	_reach_for(it, 0.42)
-	if not await rest(0.50, _run): return
-	_have()
+	if not await rest(0.25, run): return
+	_lean_to(it)
+	if not await rest(0.32, run): return
+	close = Vector2(0.42, 0.42)
+	if not await rest(0.16, run): return
+	if is_instance_valid(it):
+		_have()
 
 
 ## puts its hands out when a cook comes near with a bowl
