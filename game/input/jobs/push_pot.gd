@@ -15,7 +15,9 @@ func motion() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	return hit.collider if held == null and hit and hit.collider is Hung else null
+	if held or hit.is_empty() or not hit.collider is Hung:
+		return null
+	return hit.collider if (hit.collider.global_transform.affine_inverse() * (hit.position as Vector3)).y <= 0.40 else null      # by its handle it goes up and down: lift_pot.gd
 
 
 func begin(on: Item, at: Vector3) -> void:
@@ -58,7 +60,7 @@ func frame(_dt: float, drag: Vector2) -> Transform3D:
 
 
 func work_at() -> Vector3:
-	return _on.top + Vector3(0, 0.27 - Hung.LONG, 0)
+	return _on.top + Vector3(0, 0.27 - _on.long(), 0)
 
 
 func end(_moved: float, _seconds: float) -> void:
