@@ -137,8 +137,11 @@ func _do(c: String) -> void:
 			OS.delay_msec(int(float(w[1]) * 1000.0))
 		"touch":                                                # x z strength: rings on the water
 			(get_tree().get_first_node_in_group("water") as Water).touched(Vector3(float(w[1]), 0, float(w[2])), float(w[3]))
-		"table":                                             # table SPOT: one more table, see Table.SPOTS
-			main.kitchen.bring_table(w[1])
+		"table":                                             # table SPOT: one more table, see Table.SPOTS, or "post": the bakers' lamp
+			if w[1] == "post":
+				Stations.bring_post(main.kitchen)
+			else:
+				main.kitchen.bring_table(w[1])
 		"meal":                                              # meal KIND KIND...: as if somebody got it, for the slate
 			main.kitchen.get_node("Slate")._add(PackedStringArray(w.slice(1)))
 		"hour":                                             # hour H: the clock is put there

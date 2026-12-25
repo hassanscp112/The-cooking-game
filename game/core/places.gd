@@ -29,6 +29,7 @@ const GROUND := {
 	stove = {at = Vector2(-2.85, -2.52), turn = 7.0, round = 0.32, cook = Vector2(-2.94, -3.30)},      # goes with back_right: 1.16 m from its middle
 	tray_step = {at = Vector2(-0.691, -2.872), turn = 7.0, round = 0.25, cook = Vector2(-0.70, -3.62)},                 # the big tray, at the other end of the rice table
 	tannour = {at = Vector2(3.46, 0.86), turn = 0.0, round = 0.38, cook = Vector2(2.72, 0.80)},
+	lamp = {at = Vector2(4.20, 1.45), turn = -20.0, round = 0.10, cook = Vector2(3.06, 1.52)},      # a lantern on a post for both of them, see stations/stations.gd
 	oven = {at = Vector2(3.88, 2.38), turn = -63.0, half = Vector2(0.73, 1.12), off = Vector2(0.0, -0.43), cook = Vector2(2.78, 2.94)},
 	split_wood = {at = Vector2(4.42, 3.42), turn = 27.0, half = Vector2(0.45, 0.26), cook = Vector2(3.95, 4.10)},
 	tower = {at = Vector2(4.90, 5.40), turn = 75.5, half = Vector2(0.35, 0.30), cook = Vector2(4.20, 5.22)},      # upright shawarma, its closed back to the bushes
