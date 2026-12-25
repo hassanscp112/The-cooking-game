@@ -577,10 +577,14 @@ func take(it: Item) -> void:
 	for i in 20:
 		f.look_to(it.global_position + Vector3.UP * 0.01)
 		await get_tree().process_frame
+	if "trace" in OS.get_cmdline_user_args():
+		print("TAKE %s at %s: over %s job %s hit %s" % [it.kind, it.global_position, f.over.kind if f.over else "-", f.job, f._hit.get("collider")])
 	f.grip = true
 	await wait(0.05)
 	f.grip = false
 	await wait(0.7)
+	if "trace" in OS.get_cmdline_user_args():
+		print("GOT ", f.hand().held, " other ", f.cook.hands[1 - f.lead].held)
 
 
 func look_at_bit(b: Tumble.Bit) -> void:
