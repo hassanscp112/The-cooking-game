@@ -1,4 +1,4 @@
-class_name Flakes
+class_name Shells
 extends MultiMeshInstance3D
 ## Bits of egg shell: they hop off, fall, and lie there for a while. Only for the eye.
 

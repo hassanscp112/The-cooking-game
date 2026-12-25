@@ -175,6 +175,8 @@ func _sit() -> void:
 	air = 0.0
 	_bend = Vector3.ZERO
 	_bend_v = Vector3.ZERO
+
+
 ## pulled too hard, and what you pulled at came loose: you sit on your backside for a moment
 func sit(secs: float) -> void:
 	_sits = secs
