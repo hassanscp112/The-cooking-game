@@ -4,7 +4,6 @@ extends HandJob
 ## Press on a piece and hold still: up it comes, with all that lies on the blade. Then point where it should go and press again.
 
 const MOUSE := 0.50              # metres for a movement as high as the picture
-const ROOM := 0.098              # this far from the middle the blade goes
 const HOLDS := 0.34              # held still so long: it is to be lifted
 const SLIDES := 0.13             # seconds until the blade is under it
 const TURNS := 0.34
@@ -47,7 +46,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var it := hit.collider as Item
 	var v: Item = it if it and it.is_vessel() else k.vessel_at(hit.position, held)
 	if held.cargo.is_empty():
-		if v == null or v.kind != Frying.PAN or not _frying().pans.has(v.id):
+		if v == null or not Frying.fries(v) or not _frying().pans.has(v.id) or not _frying().open(v):
 			return null
 		if not working_on(v):
 			_aim(v, hit.position)
@@ -79,7 +78,12 @@ func _aim(v: Item, p: Vector3) -> void:
 				least = off
 				p = b.at.origin
 	var l := v.global_transform.affine_inverse() * p
-	_want = Vector3(l.x, 0, l.z).limit_length(ROOM)
+	_want = Vector3(l.x, 0, l.z).limit_length(_room())
+
+
+## this far from the middle the blade goes
+func _room() -> float:
+	return (_frying().pans[_pan.id] as Tumble).plain
 
 
 ## the blade over the iron. `high`: metres above it, `roll`: turned round its handle
@@ -88,12 +92,12 @@ func _pose(l: Vector3, high: float, roll: float) -> Transform3D:
 	var pan := _pan.drawn()
 	var back := _back()
 	var r := Vector2(l.x, l.z).length()
-	var p := pan * Vector3(l.x, maxf(t.ground(r).x, t.ground(minf(r + 0.03, 0.14)).x * 0.8) + 0.0012 + high, l.z)
+	var p := pan * Vector3(l.x, maxf(t.ground(r).x, t.ground(minf(r + 0.03, t.brim.x - 0.011)).x * 0.8) + 0.0012 + high, l.z)
 	# the handle has to clear the rim
 	var to := pan.basis.inverse() * back
 	var c := Vector2(l.x, l.z)
 	var d := Vector2(to.x, to.z).normalized()
-	var along := -c.dot(d) + sqrt(maxf(0.0, c.dot(d) * c.dot(d) - c.length_squared() + 0.156 * 0.156))
+	var along := -c.dot(d) + sqrt(maxf(0.0, c.dot(d) * c.dot(d) - c.length_squared() + pow(t.brim.x + 0.005, 2.0)))
 	var handle := 0.0052 + 0.115 * smoothstep(0.03, 0.22, along)
 	var lean := clampf(atan2(t.brim.y + 0.012 - handle - high, along), 0.02, 0.85)
 	var z := (back * cos(lean) + Vector3.UP * sin(lean)).normalized()
@@ -151,7 +155,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		return f.hand().aim
 	var way := f.cook.facing() * Vector3(drag.x, 0, drag.y) * MOUSE
 	_want = (_want + _pan.global_basis.inverse() * way) * Vector3(1, 0, 1)
-	_want = _want.limit_length(ROOM)
+	_want = _want.limit_length(_room())
 	match _state:
 		DOWN:
 			_at = _at.lerp(_want, 1.0 - exp(-dt * 18.0))
@@ -190,7 +194,7 @@ func _go_under(what: int) -> void:
 	_t = 0.0
 	var first := some[0]
 	var l := t.now.affine_inverse() * first.at.origin
-	_want = Vector3(l.x, 0, l.z).limit_length(ROOM)
+	_want = Vector3(l.x, 0, l.z).limit_length(_room())
 	_from = _at
 	_side = -1.0 if l.dot(_pan.global_basis.inverse() * f.cook.facing().x) > 0.0 else 1.0      # it turns towards the middle
 	_under = [first.id]

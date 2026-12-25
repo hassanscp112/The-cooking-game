@@ -314,6 +314,11 @@ func eaten_to(share: float) -> void:
 	_dirty = true
 
 
+## how much of it has been eaten
+func gone() -> float:
+	return _share
+
+
 func _process(dt: float) -> void:
 	if broken and ran < 1.0:
 		ran = minf(1.0, ran + dt / lerpf(0.55, 6.0, minf(1.0, firm * 1.5)))

@@ -8,6 +8,20 @@ func _fry() -> Frying:
 	return main.kitchen.get_node("Frying")
 
 
+func _mix(g: float, holds: float) -> void:
+	var k := main.kitchen
+	var m := k.get_node_or_null("Mortars")
+	if m == null:
+		m = load("res://tests/pan_mix.gd").new()
+		m.name = "Mortars"
+		k.add_child(m)
+	m.holds = holds
+	for o in k.items:
+		if o.kind == "bowl":
+			m.left[o.id] = g
+			break
+
+
 func _do(line: String) -> void:
 	var w := line.split(" ", false)
 	if w.is_empty():
@@ -34,6 +48,20 @@ func _do(line: String) -> void:
 		"egg":                                               # egg X Z [broken]: one falls into the pan there, seen from its middle
 			var pan := InPan.pan(k)
 			_fry()._open_now(-1, pan.id, k.new_id(), pan.global_position + Vector3(float(w[1]), 0.09, float(w[2])), float(w[1]) * 40.0, w.size() > 3, k.me())
+		"mix":                                               # mix GRAMS [HOLDS]: one of the bowls is full of falafel mix
+			_mix(float(w[1]), float(w[2]) if w.size() > 2 else 0.9)
+		"load":                                              # load N: so many are in the falafel maker
+			_mix(1.0, 0.9)
+			var m: Mould = k.items.filter(func(o: Item) -> bool: return o is Mould)[0]
+			m.heap_up(k.get_node("Mortars")._what(100.0), int(w[1]))
+		"falafel":                                           # falafel N [HOLDS]: so many lie in the pan
+			_mix(1.0, float(w[2]) if w.size() > 2 else 0.9)
+			for i in int(w[1]):
+				var a := i * 2.4
+				var p := InPan.pan(k).global_position + Vector3(cos(a), 0, sin(a)) * 0.092 * sqrt((i + 0.3) / float(w[1])) + Vector3.UP * 0.05
+				var o := k.make("falafel", k.new_id(), Transform3D(Basis(Vector3.UP, a), p)) as Falafel
+				o.made_of(k.get_node("Mortars")._what(25.0), 25.0)
+				o.fly(Vector3.DOWN * 0.2, Vector3.ZERO)
 		"batter":                                            # batter ML: beaten eggs are poured into the pan
 			k.get_node("Liquids").fill(InPan.pan(k), {egg_white = float(w[1]) * 0.67, egg_yolk = float(w[1]) * 0.33}, 18.0)
 		"fried":                                             # fried SECONDS: the eggs have been there so much longer
@@ -56,6 +84,36 @@ func _do(line: String) -> void:
 			k.get_node("Liquids").fill(InPan.pan(k), {water = float(w[1])}, 20.0)
 		"sliced":                                            # cut WHAT THICK HALVES
 			InPan.fill(k, InPan.cut(k, InPan.whole(k, w[1])[0], float(w[2]) * 0.001, int(w[3])))
+		"chopped":                                           # chopped WHAT THICK GRID (mm) [HOW MANY SLICES]
+			var some := InPan.chopped(k, InPan.whole(k, w[1])[0], float(w[2]) * 0.001, float(w[3]) * 0.001)
+			InPan.fill(k, some.slice(0, int(w[4])) if w.size() > 4 else some)
+			print("CHIPS ", some.map(func(o: Food) -> int: return o.dice.chips.size()), " triangles ", some.map(func(o: Food) -> int: return o.skin.mesh.surface_get_array_len(0) / 3))
+		"take":                                              # take KIND: into the hand, wherever it lies
+			var it := thing(w[1])
+			var at: Vector3 = it.global_transform * f_grip(it)
+			await _look(func() -> Vector3: return at, 0.5)
+			await super._do("click")
+			await super._do("wait 0.9")
+			print("TOOK ", k.flat.hand().held)
+		"at":                                                # at KIND [DX DY DZ] [S]: looks at the first one of these
+			var o: Item = k.items.filter(func(x: Item) -> bool: return x.kind == w[1] and x.holders.is_empty())[0]
+			var off := Vector3(float(w[2]), float(w[3]), float(w[4])) if w.size() > 4 else Vector3.UP * 0.01
+			var s := 0.0
+			while s < (float(w[5]) if w.size() > 5 else 0.6):
+				k.flat.look_to(o.global_position + off)
+				await get_tree().process_frame
+				s += get_process_delta_time()
+		"held":                                              # held X Y Z: how it is turned in the hand, to try it out
+			k.flat.hand().held.card["carry"] = Vector3(float(w[1]), float(w[2]), float(w[3]))
+		"fire":
+			_fry().blaze.light(InPan.pan(k), true)
+		"lid":                                               # it lies on the pan
+			var lid: Item = k.items.filter(func(x: Item) -> bool: return x.kind == "lid")[0]
+			lid.global_transform = Transform3D(Basis(), InPan.pan(k).global_position + Vector3(0, 0.052, 0))
+			lid.reset_physics_interpolation()
+			lid.fly(Vector3.ZERO, Vector3.ZERO)
+		"turned":
+			turn_all()
 		"brown":
 			for i in int(float(w[1]) / 0.12):
 				for id: int in _fry().irons:
@@ -75,3 +133,16 @@ func _do(line: String) -> void:
 			await super._do("up")
 		_:
 			await super._do(line)
+
+
+## every piece in the pan is turned upside down at once
+func turn_all() -> void:
+	for id: int in _fry().pans:
+		var t: Tumble = _fry().pans[id]
+		for b in t.bits.duplicate():
+			t.turn_over(b, Vector3.RIGHT)
+
+
+func f_grip(it: Item) -> Vector3:
+	var g: Dictionary = it.card.grips[0]
+	return (g.bar + g.to) * 0.5 if g.has("bar") else g.get("ball", Vector3.ZERO)

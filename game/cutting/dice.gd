@@ -677,15 +677,17 @@ static func _thinnest(c: Chip) -> Array:
 
 # ---------------------------------------------------------------- to be drawn
 
-const FORMAT := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+const FORMAT := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 
-## the arrays of its mesh: every chip as it lies towards its row, where it was in the slice, and the number of its row
+## the arrays of its mesh: every chip as it lies towards its row, where it was in the slice, and the number of its row.
+## And for a pan, where every chip goes its own way: the middle of the chip, and its number
 func arrays() -> Array:
 	var p := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var who := PackedVector2Array()
 	var place := PackedVector3Array()
+	var single := PackedVector4Array()
 	var back: Array[Transform3D] = []
 	for t in lead:
 		back.append(t.affine_inverse())
@@ -694,7 +696,8 @@ func arrays() -> Array:
 	for i in chips.size():
 		var c := chips[i]
 		var off := back[row[i]] * seats[i]
-		wide[row[i]] = maxf(wide[row[i]], (off * c.middle).distance_to(heart[row[i]]) + c.far)
+		var mid := off * c.middle
+		wide[row[i]] = maxf(wide[row[i]], mid.distance_to(heart[row[i]]) + c.far)
 		p.append_array(off * c.tri_p)
 		n.append_array(Transform3D(off.basis, Vector3.ZERO) * c.tri_n)
 		uv.append_array(c.tri_uv)
@@ -703,6 +706,10 @@ func arrays() -> Array:
 		w.resize(c.tri_p.size())
 		w.fill(Vector2(row[i], 0.0))
 		who.append_array(w)
+		var s := PackedVector4Array()
+		s.resize(c.tri_p.size())
+		s.fill(Vector4(mid.x, mid.y, mid.z, i))
+		single.append_array(s)
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = p
@@ -710,6 +717,7 @@ func arrays() -> Array:
 	a[Mesh.ARRAY_TEX_UV] = uv
 	a[Mesh.ARRAY_TEX_UV2] = who
 	a[Mesh.ARRAY_CUSTOM0] = place.to_byte_array().to_float32_array()
+	a[Mesh.ARRAY_CUSTOM1] = single.to_byte_array().to_float32_array()
 	return a
 
 

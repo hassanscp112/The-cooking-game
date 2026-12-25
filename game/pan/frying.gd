@@ -1,6 +1,7 @@
 class_name Frying
 extends Node3D
 ## The frying pan: Tumble moves what lies in it, Skillet knows the iron, the fat and what they do to the food, PanPool shows the oil.
+## Everything whose card says `fries` is such a pan: the one with the handle, and flat iron plates.
 ## Here they come together: what goes in and out, what one sees and hears, and what the others are told.
 ##
 ## Playing together: whoever has the pan decides. Everybody works out alone how the food slides and flies, from the pan they see.
@@ -17,6 +18,11 @@ var sears := {}                  # number of a piece -> Skillet.Sear
 var tossing := {}                # number of the pan -> who is tossing it
 var sounds := PanSounds.new()
 var shards := Shards.new()
+var falafels := Falafels.new()
+var chips := PanChips.new()
+var holds := EggHolds.new()
+var blaze := PanBlaze.new()
+var lids := {}                   # number of the pan -> number of what covers it
 var _steam := Steam.new()
 var _smoke := Steam.new()
 var _tell := 0.0
@@ -40,20 +46,44 @@ static func iron() -> ShaderMaterial:
 	return _iron
 
 
+## Food fries in this. It has to be round, and its first solid is its inside
+## it lies in a hot pan, or has set in an egg that came out of one
+static func lies_in(o: Item) -> bool:
+	return o.afloat and is_instance_valid(o.inside) and (o.inside is Egg or fries(o.inside))
+
+
+static func fries(o: Item) -> bool:
+	return o != null and o.card.get("fries", false)
+
+
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(coals)
 	add_child(_steam)
 	var m: ShaderMaterial = _smoke.material_override
-	m.set_shader_parameter("lamp", Color(0.42, 0.50, 0.62))
+	m.shader = preload("res://pan/smoke.gdshader")
+	m.set_shader_parameter("lamp", Color(0.50, 0.53, 0.58))
 	add_child(_smoke)
 	add_child(sounds)
 	shards.kitchen = kitchen
 	add_child(shards)
+	falafels.kitchen = kitchen
+	falafels.fry = self
+	falafels.name = "Falafels"
+	add_child(falafels)
+	holds.kitchen = kitchen
+	holds.fry = self
+	holds.name = "Holds"
+	add_child(holds)
+	blaze.kitchen = kitchen
+	blaze.fry = self
+	blaze.name = "Blaze"
+	add_child(blaze)
 	kitchen.cooks_changed.connect(func() -> void: _greet = 1.2)
 	if kitchen.items.all(func(o: Item) -> bool: return o.kind != PAN):
 		var n: int = kitchen.new_id() if kitchen.by_id.has(kitchen.items.size()) else kitchen.items.size()
 		kitchen.make(PAN, n, Transform3D(Basis(Vector3.UP, PI + 0.10), PanCoals.AT + Vector3.UP * (PanCoals.TALL + 0.001)))
+	_bring("falafel_mould", Transform3D(Basis(Vector3.UP, 0.9), Vector3(0.655, Kitchen.TOP + 0.001, -0.600)))
 	_bring("pan_turner", Transform3D(Basis(Vector3.UP, PI - 0.06) * Basis(Vector3.RIGHT, deg_to_rad(25.5)), Vector3(0.575, Kitchen.TOP + 0.015, -0.455)))
 	_store("egg", "Nest", Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.630, Kitchen.TOP, -0.070)), [Transform3D(Basis.from_euler(Vector3(0.10, 0.8, 0.0)), Vector3(0.0, 0.066, 0.004))], Vector3(0.080, 0.022, 0.080))
 	_look()
@@ -77,14 +107,18 @@ func _bring(kind: String, at: Transform3D) -> void:
 ## every pan there is
 func _look() -> void:
 	for it in kitchen.items:
-		if it.kind == PAN and not pans.has(it.id):
+		if fries(it) and not pans.has(it.id):
 			var i := Skillet.new(it)
 			irons[it.id] = i
 			pans[it.id] = i.t
 			i.t.pool = i.pool
 			add_child(i.pool)
 			_hiss[it.id] = Vector2.ZERO
-			it.skin.material_override = iron().duplicate()
+			var m := iron().duplicate() as ShaderMaterial
+			if it.card.has("paint"):
+				m.set_shader_parameter("paint", load(it.card.paint))
+			m.set_shader_parameter("edge", Vector2(i.t.plain + 0.007, maxf(i.t.plain + 0.010, i.t.brim.x - 0.023)))
+			it.skin.material_override = m
 	for id: int in pans.keys():
 		if kitchen.thing(id) == null:
 			irons[id].pool.queue_free()
@@ -110,18 +144,35 @@ func pours(held: Item) -> bool:
 ## what is in the pan as food, see cooking/dish.gd. The oil that stays in the pan is not eaten
 func eats(thing: Item) -> Dictionary:
 	var all := Morsels.at(kitchen)
-	if all == null or not pans.has(thing.id) or pans[thing.id].bits.is_empty():
+	if all == null:
+		return {}
+	if thing is Egg or thing is Curd:                        # served by itself, with all that has set in it
+		return {what = "fried", how = "pan", bites = [all.bite(thing)] + holds.bites(thing)}
+	if not pans.has(thing.id) or pans[thing.id].bits.is_empty():
 		return {}
 	var bites := []
 	for b: Tumble.Bit in pans[thing.id].bits:
 		if kitchen.thing(b.id):
 			bites.append(all.bite(kitchen.thing(b.id)))
+			bites.append_array(holds.bites(kitchen.thing(b.id)))
 	return {what = "fried", how = "pan", bites = bites}
 
 
 func seat(v: Item, at: Vector3) -> Vector3:
 	var near := Vector2(at.x - PanCoals.AT.x, at.z - PanCoals.AT.z).length() < PanCoals.WIDE + 0.12
 	return PanCoals.AT if v.kind == PAN and near else at
+
+
+## how hot the iron is at this place, 0 to 1, for whatever lies on it and browns by itself. 0 where there is no pan
+func iron_at(place: Vector3) -> float:
+	for id: int in pans:
+		var pan := kitchen.thing(id)
+		if pan == null:
+			continue
+		var l := pan.drawn().affine_inverse() * place
+		if l.y > -0.02 and l.y < 0.05 and Vector2(l.x, l.z).length() < (pans[id] as Tumble).brim.x:
+			return (irons[id] as Skillet).heat
+	return 0.0
 
 
 func in_pan(id: int) -> int:
@@ -132,10 +183,10 @@ func in_pan(id: int) -> int:
 
 
 func pack() -> Dictionary:
-	var out := {irons = {}, lies = {}, sears = {}, stores = stores.map(func(s: PanStore) -> Array: return s.pack())}
+	var out := {irons = {}, lies = {}, sears = {}, stores = stores.map(func(s: PanStore) -> Array: return s.pack()), holds = holds.all.duplicate(true), blaze = blaze.pack()}
 	for id: int in pans:
 		var i: Skillet = irons[id]
-		out.irons[id] = [i.heat, i.juice, i.greased, i.crusts]
+		out.irons[id] = [i.heat, i.juice, i.greased, i.crusts, i.sauce, i.specks]
 		out.lies[id] = _how_it_lies(id)
 	for id: int in sears:
 		out.sears[id] = [sears[id].brown, sears[id].wet, sears[id].done]
@@ -153,6 +204,8 @@ func unpack(w: Dictionary) -> void:
 			i.juice = w.irons[id][1]
 			i.greased = w.irons[id][2]
 			i.crusts.assign(w.irons[id][3])
+			i.sauce = w.irons[id][4]
+			i.specks = w.irons[id][5]
 	for id: int in w.sears:
 		var s := Skillet.Sear.new()
 		s.brown = w.sears[id][0]
@@ -160,6 +213,8 @@ func unpack(w: Dictionary) -> void:
 		s.done = w.sears[id][2]
 		sears[id] = s
 	_late = w.lies.duplicate()
+	holds._late = w.holds.duplicate(true)
+	blaze.unpack(w.blaze)
 	_greet = 0.0
 
 
@@ -173,8 +228,9 @@ var _late := {}                  # how it lies in the pans, for things that are 
 func tidy() -> void:
 	for s in stores:
 		s.tidy()
+	holds.let_all_go()
 	for it in kitchen.items.duplicate():
-		if it is Egg:
+		if it is Egg or it is Curd or it is Falafel:
 			kitchen.vanish(it)
 	_empty()
 	if kitchen.linked() and multiplayer.get_peers():
@@ -183,13 +239,18 @@ func tidy() -> void:
 
 @rpc("authority", "reliable", "call_remote", 6)
 func _empty() -> void:
+	holds.let_all_go()
+	blaze.all_out()
 	for id: int in pans:
 		for b: Tumble.Bit in pans[id].bits.duplicate():
 			_free(pans[id], b.id)
 		irons[id].juice = 0.0
+		irons[id].sauce = 0.0
+		irons[id].specks = 0.0
 		irons[id].greased = 0.40
 		irons[id].crusts.clear()
 	sears.clear()
+	chips.all.clear()
 
 
 # ---------------------------------------------------------------- in and out
@@ -200,7 +261,7 @@ static func box_of(o: Item) -> Array:
 		return o.box()
 	if o is Food:
 		var b: Array = o.box()
-		return [b[0], Transform3D(b[1], o.lump.middle - o.mid)]
+		return [b[0], Transform3D(b[1], o.heart())]
 	var a := o.skin.mesh.get_aabb()
 	return [a.size * 0.5, Transform3D(Basis(), a.get_center())]
 
@@ -227,6 +288,8 @@ func _take_in(pan: Item, o: Item, v: Vector3, w: Vector3) -> void:
 func _free(t: Tumble, id: int) -> void:
 	t.drop(id)
 	var o := kitchen.thing(id)
+	if o is Food:
+		chips.leave(o)
 	if o:
 		o.afloat = false
 		o.by_spoon = false
@@ -235,7 +298,7 @@ func _free(t: Tumble, id: int) -> void:
 		o.reset_physics_interpolation()
 
 
-## what fell into a pan. Whoever moves the piece says so
+## What fell into a pan. Whoever moves the piece says so. Dough, and what says `bakes` on its card, browns by itself: it asks iron_at()
 func _physics_process(_dt: float) -> void:
 	if Engine.get_physics_frames() % 2:
 		return
@@ -243,12 +306,13 @@ func _physics_process(_dt: float) -> void:
 		var pan := kitchen.thing(id)
 		if pan == null or pan.global_basis.y.y < 0.75:
 			continue
+		var t: Tumble = pans[id]
 		var inv := pan.global_transform.affine_inverse()
 		for o in kitchen.items:
-			if not o.card.get("food", false) or o.freeze or o.inside or o.carrier or o.holders or o.afloat or o is Dough or o.card.has("bulk"):
+			if not o.card.get("food", false) or o.freeze or o.inside or o.carrier or o.holders or o.afloat or o is Dough or o.card.has("bakes") or o.card.has("bulk"):
 				continue
 			var p := inv * o.global_position
-			if p.y < 0.075 and p.y > -0.01 and Vector2(p.x, p.z).length() < 0.150 and o.wide() < 0.10 and o.linear_velocity.y < 0.6:
+			if p.y < 0.075 and p.y > -0.01 and Vector2(p.x, p.z).length() < t.brim.x and o.wide() < t.plain + 0.002 and o.linear_velocity.y < 0.6:
 				var v := o.linear_velocity
 				var w := o.angular_velocity
 				_take_in(pan, o, v, w)
@@ -347,10 +411,13 @@ func _process(dt: float) -> void:
 		_tell = 0.0
 	_find_blades(dt)
 	_look_after_splats(dt)
+	_find_lids(dt)
 	for id: int in pans:
 		var pan := kitchen.thing(id)
 		if pan:
 			_pan(pan, dt, beat, hot, smoky)
+	holds.frame()
+	blaze.frame(dt)
 	if tell and kitchen.host():
 		_report()
 		_find_batter()
@@ -369,6 +436,8 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 		iron_.brew.heat = iron_.degrees() if iron_.water() < 2.0 else minf(iron_.degrees(), 100.0)
 		if tossing.has(pan.id) or t.awake and pan.holders and pan.drawn().basis.y.y > 0.93:      # a toss keeps the oil in the pan
 			soups.calm(pan, 0.12)
+	blaze.pan(pan, iron_, dt)
+	iron_.flames = blaze.burns.get(pan.id, 0.0)
 	var was := t.speed
 	for i in range(t.bits.size() - 1, -1, -1):               # taken away, eaten, or cut by somebody
 		var o := kitchen.thing(t.bits[i].id)
@@ -377,10 +446,13 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 				o.afloat = false
 				o.by_spoon = false
 				o.settle()
+				if o is Food:
+					chips.leave(o)
 			t.drop(t.bits[i].id)
 	if t.bits.is_empty() and not t.awake:
 		t.frame(pan.drawn(), dt)
 		_wet_iron(pan, iron_, was, dt)
+		_boils(pan, iron_, dt, hot)
 		_smokes(pan, iron_, dt, smoky)
 		return
 	t.feel = 1.0 if tossing.has(pan.id) or pan.holders.is_empty() or pan.drawn().basis.y.y < 0.90 else 0.0
@@ -389,9 +461,13 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 	t.guided = pan.mine()
 	t.blades = _in_here(pan)
 	_run_eggs(pan, iron_, was, dt)
+	falafels.look_after(pan, iron_, dt)
 	t.frame(pan.drawn(), dt)
 	for b in t.bits:
 		kitchen.thing(b.id).global_transform = t.place(b).orthonormalized()
+	chips.frame(pan, iron_, sears, dt)
+	if t.flown:
+		blaze.tossed(pan, iron_)
 	if pan.mine():
 		if t.flown and _others():
 			_hear_flown.rpc(pan.id, _throw(t, t.flown))
@@ -414,6 +490,7 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 	if beat > 0.0:
 		iron_.cook(beat, sears, kitchen, _show)
 	_wet_iron(pan, iron_, was, dt)
+	_boils(pan, iron_, dt, hot)
 	_sizzle(pan, iron_, dt, hot)
 	_smokes(pan, iron_, dt, smoky)
 
@@ -573,11 +650,12 @@ func _find_blades(dt: float) -> void:
 func _in_here(pan: Item) -> Array:
 	var out := []
 	var inv := pan.drawn().affine_inverse()
+	var wide: float = pans[pan.id].brim.x
 	for id: int in _blades:
 		var it := kitchen.thing(id)
 		if it and it.holders and it.cargo.is_empty() and it.train.is_empty():
 			var l: Vector3 = inv * (_blades[id][0] as Transform3D).origin
-			if l.y < 0.034 and l.y > -0.02 and Vector2(l.x, l.z).length() < 0.15:
+			if l.y < 0.034 and l.y > -0.02 and Vector2(l.x, l.z).length() < wide:
 				out.append(_blades[id])
 	return out
 
@@ -589,6 +667,9 @@ func _scrape(pan: Item, i: Skillet, k: Array, dt: float) -> void:
 	sounds.keep("scrape", pan.id, pan.global_position, clampf(v.length() * 0.8, 0.08, 0.42), clampf(1.15 + v.length() * 0.25, 1.1, 1.5))
 	var l: Vector3 = i.t.now.affine_inverse() * (k[0] as Transform3D).origin
 	i.scrape(l, 0.040, v.length() * dt * 0.10)
+	for b in i.t.bits:
+		if (b.at.origin - (k[0] as Transform3D).origin).length() < b.flat + 0.045:
+			chips.stir(b.id, v.length() * dt)
 	for b in i.t.bits:                                        # through an egg that is still soft
 		var e := kitchen.thing(b.id) as Egg
 		if e and e.landed and e.mid < 0.75:
@@ -641,6 +722,7 @@ func _scramble_now(pan_id: int, egg: int, ids: PackedInt32Array, places: PackedV
 	var t: Tumble = pans[pan_id]
 	var e := kitchen.thing(egg) as Egg
 	var was: Skillet.Sear = sears.get(egg, _raw)
+	holds.open(egg, pan)
 	t.drop(egg)
 	e.afloat = false
 	e.skin.visible = false
@@ -935,6 +1017,9 @@ func _run_eggs(pan: Item, i: Skillet, was: Vector3, dt: float) -> void:
 				b.flat = c[0].x
 				b.at = t.now * l * b.box
 				t.wake()
+				if pan.mine():
+					e.global_transform = (t.now * l).orthonormalized()
+					holds.close(pan, i, e)
 
 
 var _egg_was := {}
@@ -953,7 +1038,7 @@ func _puddle(pan: Item, i: Skillet, x: Array, some: Array, push: Vector3, dt: fl
 	var free := (1.0 - smoothstep(0.15, 0.55, e.edge())) * smoothstep(0.03, 0.12, lean.length())
 	c += lean * free * dt * lerpf(0.16, 0.42, smoothstep(0.5, 1.2, lean.length()))
 	if t.now.basis.y.y > 0.85:
-		c = c.limit_length(0.088)
+		c = c.limit_length(t.plain - 0.010)
 	var near: Array[Vector3] = []                             # which way the others lie, and how far this one may go there
 	for o: Array in some:
 		if o[0] == b or not (o[1] as Egg).landed:
@@ -981,7 +1066,7 @@ func _puddle(pan: Item, i: Skillet, x: Array, some: Array, push: Vector3, dt: fl
 	var turn := l.basis.x
 	var yaw := atan2(turn.z, turn.x)
 	var room := PackedFloat32Array()
-	var wide := 0.106 if t.now.basis.y.y > 0.93 else 0.124
+	var wide := t.plain + (0.008 if t.now.basis.y.y > 0.93 else 0.026)
 	for k in Egg.RAYS:
 		var d := Vector2.from_angle(TAU * k / Egg.RAYS + yaw)
 		var along := c.dot(d)
@@ -1081,22 +1166,22 @@ func _look_after_splats(dt: float) -> void:
 ## the film of fat, the oil that stands in it, and what has burnt on
 func _wet_iron(pan: Item, i: Skillet, was: Vector3, dt: float) -> void:
 	var b := i.brew
-	var ml := (b.amount() if b else 0.0) + i.juice
+	var ml := (b.amount() if b else 0.0) + i.juice + i.sauce * 0.7
 	i.pool.frame(pan.drawn(), ml, (i.t.speed - was) / maxf(dt, 0.001) * (1.0 if tossing.has(pan.id) else 0.25), dt)
 	if i.pool.visible:
 		var wet := i.water() / maxf(ml, 0.01)
-		var c := b.colour() if b and b.amount() > 0.5 else JUICE
+		var c := b.colour() if b and b.amount() > 0.5 else i.juice_is
 		if b and i.juice > 0.0:
-			c = c.lerp(JUICE, i.juice / ml * 0.8)
-		i.pool.look(c, lerpf(0.10, 0.45, wet), smoothstep(0.45, 0.75, i.heat) * (1.0 - wet), i.fizz, wet)
+			c = c.lerp(i.juice_is, i.juice / ml * 0.8)
+		if i.sauce > 0.5:
+			c = c.lerp(i.sauce_is, clampf(i.sauce * 1.6 / ml, 0.0, 0.95))
+		c = c.lerp(Color(0.95, 0.36, 0.06), 0.7 * i.flames)
+		i.pool.look(c, lerpf(0.10, 0.45, wet), smoothstep(0.45, 0.75, i.heat) * (1.0 - wet), i.fizz, wet, i.specks)
 	var m: ShaderMaterial = pan.skin.material_override
 	m.set_shader_parameter("fat", 0.25 + 0.75 * i.greased)
 	var spots := PackedVector4Array(i.crusts)
 	spots.resize(Skillet.CRUSTS)
 	m.set_shader_parameter("crusts", spots)
-
-
-const JUICE := Color(0.66, 0.50, 0.30)
 
 
 ## oil that is too hot, and what burns
@@ -1106,9 +1191,81 @@ func _smokes(pan: Item, i: Skillet, dt: float, smoky: Array) -> void:
 		var s: Skillet.Sear = sears.get(b.id)
 		if s and (b.rests or b.air < 0.05) and i.heat > 0.5:
 			much = maxf(much, smoothstep(0.80, 1.05, s.brown[b.side]) * 0.8)
-	i.smoke = lerpf(i.smoke, much, 1.0 - exp(-dt * 1.6))
+	much = maxf(much, maxf(blaze.risk(pan.id), 0.5 * i.flames)) * (1.0 - 0.75 * i.steam)
+	if _soot.has(pan.id):
+		much = maxf(much, _soot[pan.id])
+		_soot[pan.id] -= dt * 0.16
+		if _soot[pan.id] <= 0.0:
+			_soot.erase(pan.id)
+	i.smoke = lerpf(i.smoke, much, 1.0 - exp(-dt * (6.0 if much > i.smoke else 1.6)))
 	if i.smoke > 0.04:
 		smoky.append([pan.drawn().origin + Vector3.UP * 0.03, 0.12, i.smoke])
+
+
+## a cloud all at once: a lid is lifted, or a fire has gone out
+func puff(pan: int, much: float) -> void:
+	_soot[pan] = much
+	var h: Vector2 = _hiss[pan]
+	_hiss[pan] = Vector2(h.x, maxf(h.y, much * 0.6))
+
+
+var _soot := {}                  # number of the pan -> how much it still smokes after that
+
+
+## What lies on a pan as its lid. Under it the steam cooks from above, little boils away, and nothing burns
+func _find_lids(dt: float) -> void:
+	var was := lids.duplicate()
+	lids.clear()
+	for it in kitchen.items:
+		if it.holders or it.inside or it.afloat or it.carrier and not pans.has(it.carrier.id):
+			continue
+		for id: int in pans:
+			var pan := kitchen.thing(id)
+			if pan and pan.card.get("lid", "") == it.kind:
+				var l := pan.drawn().affine_inverse() * it.drawn().origin
+				var high: float = (pans[id] as Tumble).brim.y
+				if Vector2(l.x, l.z).length() < 0.045 and l.y > high - 0.02 and l.y < high + 0.03:
+					lids[id] = it.id
+	for id: int in pans:
+		var i: Skillet = irons[id]
+		i.steam = move_toward(i.steam, 1.0 if lids.has(id) else 0.0, dt * (1.6 if lids.has(id) else 3.0))
+		if was.has(id) and not lids.has(id) and i.heat > Skillet.BOILS and pans[id].bits:
+			_puffs[id] = 1.0
+
+
+var _puffs := {}                 # number of the pan -> steam that comes out when the lid is lifted
+
+
+## can one get at what is in it?
+func open(pan: Item) -> bool:
+	return not lids.has(pan.id)
+
+
+## Water that was poured in: it hisses on hot iron, and in hot oil it spits in all directions
+func _boils(pan: Item, i: Skillet, dt: float, hot: Array) -> void:
+	var at := pan.drawn().origin + Vector3.UP * 0.02
+	if _puffs.has(pan.id):
+		_puffs[pan.id] -= dt * 0.7
+		hot.append([at + Vector3.UP * 0.03, 0.13, 1.2 * maxf(0.0, _puffs[pan.id])])
+		if _puffs[pan.id] <= 0.0:
+			_puffs.erase(pan.id)
+	var wet := i.water() - i.juice
+	if wet < 1.0 or i.heat < Skillet.BOILS - 0.02:
+		return
+	var lid := 1.0 - 0.8 * i.steam
+	var angry := smoothstep(2.0, 12.0, i.fat()) * smoothstep(0.32, 0.50, i.heat)
+	sounds.keep("fry", pan.id, pan.global_position, (0.14 + 0.45 * angry) * lid, 0.9 + 0.2 * angry)
+	if i.t.bits.is_empty():
+		hot.append([at, 0.11, (0.5 + 0.6 * angry) * lid])
+	var soup := kitchen.get_node_or_null("Liquids") as Liquids
+	if soup == null or angry < 0.05 or i.steam > 0.5:
+		return
+	if _rng.randf() < dt * 60.0 * angry:
+		var a := _rng.randf() * TAU
+		var p := i.t.now * Vector3(cos(a) * 0.07, 0.014, sin(a) * 0.07)
+		soup.drops.drop(p, Vector3(cos(a), 0, sin(a)) * _rng.randf_range(0.1, 0.7) + Vector3.UP * _rng.randf_range(0.7, 1.7), _rng.randf_range(0.0009, 0.0018), Color(0.93, 0.70, 0.26))
+	if _rng.randf() < dt * 3.0 * angry:
+		sounds.shot("spit", pan.global_position, 0.5 * angry, _rng.randf_range(0.9, 1.2))
 
 
 ## what the food has become, for whoever eats it. The host, twice a second
@@ -1132,7 +1289,7 @@ func _report() -> void:
 			var s: Skillet.Sear = sears.get(b.id)
 			if o == null or s == null:
 				continue
-			var drinks := 0.0 if o is Egg or o is Curd else all.thirst(o, 0.5) * greedy
+			var drinks := 0.0 if o is Egg or o is Curd and o.kind == "curd" else all.thirst(o, 0.5) * greedy
 			if drinks > 0.05 and i.fat() > 1.0 and i.pool.depth(0, 0) >= 0.0:
 				all.soak(o, soups.soak(pan, minf(drinks, i.fat() * 0.2)))
 			var now := s.done + s.average() * 3.0 + s.black()
@@ -1142,6 +1299,9 @@ func _report() -> void:
 			var what := {done = s.done, brown = s.average(), black = s.black(), how = "pan", dry = clampf((s.done - 1.0) * 0.9, 0.0, 1.0), heat = lerpf(20.0, 95.0, minf(s.done * 1.5, 1.0))}
 			if o is Egg or o is Curd:
 				what.mix = o.mix()
+			elif o is Falafel:
+				what.mix = o.mix
+				what.fine = o.fine
 			all.tell(o, what)
 
 
@@ -1191,7 +1351,15 @@ func _sizzle(pan: Item, i: Skillet, dt: float, hot: Array) -> void:
 	if loud > 0.02:
 		sounds.keep("fry", pan.id, pan.global_position, loud, 0.96 + 0.10 * now.y)
 	var at := pan.drawn().origin + Vector3.UP * 0.02
-	if now.x > 0.05:
+	var where := Vector3.INF                                  # on a wide plate it steams and spits only where something fries
+	if t.plain > 0.12:
+		for b in t.bits:
+			if (b.air < 0.05 or b.rests) and not b.under:
+				if now.x > 0.05 and b.flat > 0.02:
+					hot.append([Vector3(b.at.origin.x, at.y, b.at.origin.z), b.flat + 0.03, clampf(strong * (0.62 + 0.75 * now.y), 0.0, 1.1)])
+				if where == Vector3.INF or _rng.randf() < 0.5:
+					where = b.at.origin
+	elif now.x > 0.05:
 		hot.append([at, 0.11, clampf(now.x * (0.62 + 0.75 * now.y), 0.0, 1.1)])
 	# fat spits
 	var soup := kitchen.get_node_or_null("Liquids") as Liquids
@@ -1199,4 +1367,6 @@ func _sizzle(pan: Item, i: Skillet, dt: float, hot: Array) -> void:
 		var a := _rng.randf() * TAU
 		var r := sqrt(_rng.randf()) * 0.105
 		var p := t.now * Vector3(cos(a) * r, 0.012, sin(a) * r)
+		if where.is_finite():
+			p = where + (p - t.now.origin) * 0.6
 		soup.drops.drop(p, Vector3(_rng.randfn(0, 0.12), _rng.randf_range(0.35, 0.95 + 0.5 * now.y), _rng.randfn(0, 0.12)), _rng.randf_range(0.0007, 0.0013), Color(0.93, 0.70, 0.26))
