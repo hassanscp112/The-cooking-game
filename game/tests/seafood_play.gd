@@ -111,6 +111,52 @@ func _do(c: String) -> void:
 				mq._lay(s.id, int(w[2]), 0.0)
 				mq._hold_skewers(0.0)
 				s.reset_physics_interpolation()
+		"both":
+			var it := main.kitchen.make(w[2], int(w[1]), Transform3D(Basis(), Vector3(float(w[3]), float(w[4]), float(w[5]))))
+			if it is Carp:
+				it.pressed = 1.0
+		"ring":
+			_sea().put_on(main.kitchen.thing(int(w[2])), _sea().stands[int(w[1])], float(w[3]) if w.size() > 3 else Seafood.STAND, float(w[4]) if w.size() > 4 else 0.0)
+		"tendto":
+			_sea().tend(_sea().stands[int(w[1])], float(w[2]), float(w[3]), 0.0, true)
+		"push":
+			for k in w.slice(2):
+				_sea().threads.push(main.kitchen.thing(Threads.FIRST + int(w[1])), main.kitchen.thing(int(k)))
+				await get_tree().create_timer(0.25).timeout
+		"onion":
+			var it := main.kitchen.thing(int(w[1])) as Carp
+			for i in 4:
+				_sea().garnish.strewn(it, "onion_sumac", float(w[2]) / 4.0, it.at(0.2 + 0.15 * i, 0.4))
+		"lemon":
+			var l := main.kitchen.thing(int(w[1])) as Food
+			if l.lump == Foods.whole("lemon"):
+				main.kitchen.get_node("Cuts").part(l, l.global_basis * Vector3.FORWARD, l.global_transform * l.heart())
+				await get_tree().create_timer(0.3).timeout
+			var on := main.kitchen.thing(int(w[2])) as Carp
+			_sea().squeeze(l, on, on.at(0.4, 0.5) + Vector3.UP * 0.1, _sea().juice(l) * 0.6)
+		"bites":
+			var it := main.kitchen.thing(int(w[1])) as Carp
+			for i in int(w[2]):
+				_sea().bite(it, it.next_bite(Vector3(float(w[3]), float(w[4]), float(w[5]))), 0.03)
+				await get_tree().create_timer(0.1).timeout
+		"sea":
+			var all := {}
+			for it in main.kitchen.items:
+				if it is Carp and it.opened():
+					all["fish%d" % it.id] = [it.left(), Carp.mean(it.brown[0]), Carp.mean(it.brown[1]), Carp.mean(it.done), Carp.mean(it.tamarind), it.coat.much() / 20.0 if it.coat else 0.0, it.global_position.x, it.global_position.y, it.global_position.z]
+				if it.kind == "lemon":
+					all["lemon%d" % it.id] = [_sea().juice(it) / 100.0]
+			for i in _sea().stands.size():
+				var s := _sea().stands[i]
+				all["ring%d" % i] = [s.id, s.far, wrapf(s.turn, -PI, PI)]
+			for id: int in _sea().threads.on:
+				for b: Threads.Bit in _sea().threads.on[id]:
+					all["iron%d_%d" % [id, b.id]] = [b.at] + Array(b.sear.brown)
+			for id: int in _sea().garnish.lies:
+				all["lies%d" % id] = [_sea().garnish.lies[id].size()]
+			for t in ["herb_brush"]:
+				all[t] = [(thing(t) as SauceTool).ml / 34.0]
+			print("SEA %s %s" % [w[1], JSON.stringify(all)])
 		"job":
 			var f := main.kitchen.flat
 			var h := f.hand().held
