@@ -17,6 +17,5 @@ var cards := {
 		tray = Vector3(0.040, 0.003, 0.046)},
 }
 var drinks := {
-	oil = {colour = Color(0.93, 0.72, 0.20), tint = 0.8, thick = 0.12, fat = 1.0, cloud = 0.12},
 	dihn = {colour = Color(0.96, 0.78, 0.26), tint = 1.0, thick = 0.15, fat = 1.0, cloud = 0.25},      # clarified butter, melted
 }
