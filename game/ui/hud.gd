@@ -385,6 +385,11 @@ func _draw_aim() -> void:
 			for i in 4:
 				dots.append(Vector2(52, -42 + i * 13))
 			tips.append([Vector2(52, 38), Vector2.DOWN])
+		"up":
+			way = Vector2(0, lerpf(34, -34, smoothstep(0.1, 0.8, t)))
+			for i in 4:
+				dots.append(Vector2(52, 42 - i * 13))
+			tips.append([Vector2(52, -38), Vector2.UP])
 		"fro":
 			way = Vector2(0, sin(t * TAU) * -34.0)
 			for i in 3:

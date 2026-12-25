@@ -200,7 +200,7 @@ func _write() -> void:
 	for i in words.size():
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://ui/letter.gdshader")
-		m.set_shader_parameter("skin", preload("res://assets/food/dough.png"))
+		m.set_shader_parameter("skin", preload("res://dough/dough.png"))
 		_mats.append(m)
 		var line: Array = lines[words[i]]
 		var tall: float = line[1]

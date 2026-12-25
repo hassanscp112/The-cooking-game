@@ -25,13 +25,20 @@ func _ready() -> void:
 		AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Around"), Settings.loud(Settings.now.forest)))
 	for i in 14:
 		_players.append(_player())
-	for f in ResourceLoader.list_directory(DIR):              # all of them now, so that none makes the picture stop later
+	_keep(DIR)                                               # all of them now, so that none makes the picture stop later
+	for part in Plugs.all():
+		if part.get("sounds"):
+			_keep(part.sounds)
+
+
+func _keep(dir: String) -> void:
+	for f in ResourceLoader.list_directory(dir):
 		if f.ends_with(".ogg"):
 			var cut := f.get_basename().rsplit("_", true, 1)
 			var what := cut[0] if cut.size() == 2 and cut[1].is_valid_int() else f.get_basename()
 			if not _kept.has(what):
 				_kept[what] = []
-			_kept[what].append(load(DIR + f))
+			_kept[what].append(load(dir + f))
 
 
 func _player() -> AudioStreamPlayer3D:

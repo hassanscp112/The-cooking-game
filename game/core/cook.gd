@@ -141,8 +141,8 @@ func _settle(dt: float) -> void:
 	var want := Vector3.ZERO
 	if lean_to != Vector3.INF:
 		var d := Vector3(lean_to.x - stand.x, 0, lean_to.z - stand.z)
-		var far := clampf(d.length() - lean_near, 0.0, LEAN)
-		want = d.normalized() * far + Vector3.DOWN * (maxf(far * 0.12, stand.y - lean_to.y - KNEEL) + lean_low)
+		var far := clampf(d.length() - lean_near, minf(0.0, 0.5 - lean_near), LEAN)      # or a step back from something tall
+		want = d.normalized() * far + Vector3.DOWN * (maxf(absf(far) * 0.12, stand.y - lean_to.y - KNEEL) + lean_low)
 	for i in 3:
 		var e := Glide.ease_to(_bend[i], _bend_v[i], want[i], 0.70, dt)
 		_bend[i] = e.x

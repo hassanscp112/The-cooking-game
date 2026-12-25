@@ -15,7 +15,7 @@ const HALF := Vector3(0.165, 0.055, 0.137)   # half the outside of a crate
 const SMALL := Vector3(0.132, 0.044, 0.108)  # and of a small one on the rack
 const RISES := 0.45                          # seconds until the next one lies on top
 const SOON := 0.35                           # and so long after the last one was taken it sets off
-const SPOT := "end_left"                     # the table under the rack, see Table.SPOTS
+const SPOT := "end_right"                    # the table under the rack, see core/places.gd
 const STEP := Vector2(0.236, 0.125)          # each step of the rack is so deep and so much higher than the one before
 const APART := 0.284                         # from one small crate to the next, five on a step
 const MORNING := ["carrot", "onion", "mushroom", "meat", "salt", "spoon"]      # what a new cart begins with
@@ -45,6 +45,7 @@ const HEAPS := {
 
 ## true: everything there is stands there from the start, for trying things out. The evening sets it to false before the kitchen opens
 static var everything := true
+static var not_yet := []                     # kinds that are being built: the real game leaves them out at the start, see main.gd. Tests have them
 static var _lines := {}
 
 var kitchen: Kitchen
@@ -109,7 +110,7 @@ static func on_rack(place: Vector2, turn := 0.0) -> Transform3D:
 
 func _ready() -> void:
 	_wood = Paint.mat("res://assets/scans/wood.png", 0.0, Color(1.25, 1.02, 0.80))
-	_set_up(PackedStringArray(lines().keys() if everything else MORNING))
+	_set_up(PackedStringArray((lines().keys() if everything else MORNING).filter(func(kind: String) -> bool: return not kind in not_yet)))
 	_stock_all()
 
 
@@ -225,7 +226,10 @@ func _physics_process(dt: float) -> void:
 			c.gone[i] += dt
 			if c.gone[i] > SOON:
 				c.gone[i] = 0.0
-				_say_stock.rpc(c.kind, i, _number()) if _friends() else _say_stock(c.kind, i, _number())
+				if _friends():
+					_say_stock.rpc(c.kind, i, _number())
+				else:
+					_say_stock(c.kind, i, _number())
 		if Engine.get_physics_frames() % maxi(20, crates.size()) == n:
 			_take_back(c)
 

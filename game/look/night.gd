@@ -26,6 +26,7 @@ var _shafts := ShaderMaterial.new()
 var _beams := MeshInstance3D.new()
 var _map: Texture2D = load("res://assets/place/sun.png")
 var _seen: Image                                             # the same, for asking here
+var _crowns: Image                                           # the trees from above, for the land beyond the camp
 var _wait := 0.0
 var _slow := 0.0                                             # seconds this phone has been too slow
 var _out := 1.0                                              # how much sun there is where the eye is
@@ -35,6 +36,7 @@ var _out := 1.0                                              # how much sun ther
 func lit(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("fire_at", fire_at + Vector3(0, FIRE_HEIGHT, 0))
 	m.set_shader_parameter("sun_map", _map)
+	m.set_shader_parameter("crowns", load("res://assets/place/crowns.png"))
 	_lit.append(m)
 	if now:
 		_dress(m)
@@ -55,6 +57,9 @@ func _ready() -> void:
 	_seen = _map.get_image()
 	if _seen.is_compressed():
 		_seen.decompress()
+	_crowns = load("res://assets/place/crowns.png").get_image()
+	if _crowns.is_compressed():
+		_crowns.decompress()
 	var we := WorldEnvironment.new()
 	_air.background_mode = Environment.BG_COLOR
 	_air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -119,6 +124,21 @@ func _sheet(n: MeshInstance3D, m: ShaderMaterial) -> void:
 
 ## how much of the sun or the moon reaches a place now, 0 to 1
 func sun_at(p: Vector3) -> float:
+	var off := smoothstep(14.5, 16.8, maxf(absf(p.x), absf(p.z - Sun.MIDDLE.z)))
+	return lerpf(_near_sun(p) if off < 1.0 else 0.0, _far_sun(p) if off > 0.0 else 0.0, off)
+
+
+## out in the forest, the same as sun_sees() in look/evening.gdshaderinc does it
+func _far_sun(p: Vector3) -> float:
+	var to: Vector3 = now.to
+	var q := Vector2(p.x, p.z) + Vector2(to.x, to.z) / maxf(to.y, 0.20) * maxf(6.5 - p.y, 0.0)
+	var i := Vector2i((q - Vector2(-62.0, -46.0)) / 104.0 * _crowns.get_width())
+	if i.x < 0 or i.y < 0 or i.x >= _crowns.get_width() or i.y >= _crowns.get_height():
+		return 1.0
+	return smoothstep(0.44, 0.56, _crowns.get_pixelv(i).r)
+
+
+func _near_sun(p: Vector3) -> float:
 	var b := Sun.between(Hours.way(Day.hour))
 	var out := 0.0
 	for k in 2:
@@ -180,7 +200,7 @@ func show_hour() -> void:
 		_hung[i].light_energy = (0.5 if i else 0.28) * lamp(i, h)
 		_hung[i].visible = _hung[i].light_energy > 0.01
 	for f: Array in _burns:
-		f[0].set_shader_parameter(f[1], f[2] * (lamp(f[3], h) if f[3] >= 0 else clampf((now.fire - 0.42) / 0.44, 0.0, 1.0)))
+		f[0].set_shader_parameter(f[1], f[2] * (lamp(f[3], h) if f[3] >= 0 else clampf((now.fire - 0.42) / 0.44, 0.0, 1.0) * Clearing.fire_glow()))
 	var warm: Vector3 = now.light
 	var strong := maxf(maxf(warm.x, warm.y), maxf(warm.z, 0.001))
 	high.light_color = Color(warm.x / strong, warm.y / strong, warm.z / strong)
@@ -223,7 +243,7 @@ func _process(dt: float) -> void:
 	# the fire is never still: two slow swings and a nervous one
 	var t := Time.get_ticks_msec() * 0.001
 	var f := 0.90 + 0.06 * sin(t * 2.1) + 0.04 * sin(t * 5.3 + 1.0) + 0.05 * sin(t * 11.0 + 3.0 * sin(t * 1.7))
-	f *= now.fire
+	f *= now.fire * Clearing.fire_glow()
 	fire.light_energy = 2.2 * f
 	var all := people.duplicate()
 	all.resize(12)

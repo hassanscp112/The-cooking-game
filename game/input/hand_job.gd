@@ -12,7 +12,7 @@ func title() -> String:
 	return ""
 
 
-## how the player moves while pressing, for the little moving picture: "down", "side", "out" (to both sides), "fro" (away and back), "round",
+## how the player moves while pressing, for the little moving picture: "down", "up", "side", "out" (to both sides), "fro" (away and back), "round",
 ## or "" if nothing has to be shown
 func motion() -> String:
 	return ""
@@ -36,6 +36,11 @@ func hover(_dt: float) -> Variant:
 
 ## what the left hand holds still while this runs: a thing, or null
 func help() -> Item:
+	return null
+
+
+## or where the job wants the left hand itself, in the world, for work that takes two: a place, or null. Its mood is the job's business then
+func left(_dt: float) -> Variant:
 	return null
 
 

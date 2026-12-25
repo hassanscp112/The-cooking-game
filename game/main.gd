@@ -24,6 +24,7 @@ func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	lively = lively or get_tree().current_scene == self
 	Settings.keep = lively
+	Pantry.not_yet = ["spoon"] if lively else []             # it needs a new way to show the taste: Hassan doesn't want a face in it
 	add_child(view)
 	view.view.add_child(world)
 	var place := Clearing.new()
@@ -327,10 +328,10 @@ func _hints() -> void:
 		return
 	var what := ""
 	if f.working():
-		what = {FlatHands.POUR: "pour", FlatHands.STIR: "stir", FlatHands.KNEAD: "knead"}.get(f.state, f._job.title() if f._job else "")
+		what = {FlatHands.POUR: "pour", FlatHands.STIR: "stir"}.get(f.state, f._job.title() if f._job else "")
 	elif f.state == FlatHands.FREE or f.state == FlatHands.CARRY:
 		what = "sure" if f.job == "throw" and f.sure else f.job
-	var way: String = {"pour": "down", "stir": "round", "knead": "out"}.get(what, "")
+	var way: String = {"pour": "down", "stir": "round"}.get(what, "")
 	if way == "" and f._job and f._job.title() == what:
 		way = f._job.motion()
 	hud.aim(what, not f.done.has(what), f.working(), way)

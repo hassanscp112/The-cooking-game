@@ -13,7 +13,7 @@ func title() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if held == null or hit.is_empty() or not f.cook.kitchen.ask("pours", held):
+	if held == null or hit.is_empty() or held.card.has("spout") or not f.cook.kitchen.ask("pours", held):      # a teapot has its own way, see tea_pour.gd
 		return null
 	var it: Item = hit.collider if hit.collider is Item else null
 	var v: Item = null
