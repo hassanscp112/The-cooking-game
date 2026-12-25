@@ -2,6 +2,8 @@ class_name Paper
 extends Control
 ## One slip as a picture: a few words by hand, a drawing of whose it is, and later their answer. The same for the little one on the
 ## counter and for the big one before your eyes. Everything is measured on a paper of 256 by 180 and grows with it.
+## Who comes back for a dish has drawn it under the words, with what it remembers of it: the notebook's drawing, and beside it the foods,
+## one to three times for a bit, some or a lot. No words, no steps. Their answer takes its place.
 
 const SIZE := Vector2(256, 180)
 const INK := Color(0.17, 0.10, 0.07)
@@ -23,8 +25,10 @@ static var _hoods: Texture2D
 var by := "other"
 var say := ""
 var line := ""
+var dish := {}                                               # what they remember, see Meal.short()
 var written := 1.0                                           # how much of the answer is there, 0 to 1
 var _fit := {}
+var _drawn := Control.new()                                  # the drawing has dots, the words have none
 
 
 static func hand_of(kind: String) -> Font:
@@ -37,19 +41,25 @@ static func hand_of(kind: String) -> Font:
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = SIZE
+	_drawn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_drawn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_drawn.draw.connect(_remember)
+	add_child(_drawn)
 	if _paper == null:
 		_paper = load(DIR + "paper.png")
 		_hoods = load(DIR + "hoods.png")
 
 
-func put(kind: String, words: String, answer := "", part := 1.0) -> void:
+func put(kind: String, words: String, answer := "", part := 1.0, remembered := {}) -> void:
 	by = kind if kind in KINDS else "other"
-	if words != say or answer != line:
+	if words != say or answer != line or remembered.is_empty() != dish.is_empty():
 		_fit.clear()
+	dish = remembered
 	say = words
 	line = answer
 	written = part
 	queue_redraw()
+	_drawn.queue_redraw()
 
 
 ## the biggest letters with which `words` fit into this room, on a paper of the usual size
@@ -93,7 +103,7 @@ func _draw() -> void:
 	draw_texture_rect_region(_hoods, pic, Rect2(i * side, 0, side, side), INK)
 	var f := hand_of(by)
 	if _fit.is_empty():
-		_fit.say = _letters(say, Vector2(228, 82 if line else 100), 44.0)
+		_fit.say = _letters(say, Vector2(228, 82 if line else 80 if dish else 100), 44.0)
 		_fit.under = clampf(14.0 + _high(_lines(f, say, 228 * 4.0, _fit.say * 4.0), _fit.say * 4.0) / 4.0 + 7.0, 72.0, 113.0)      # a short wish leaves more room for the answer
 		_fit.line = _letters(line, Vector2(168, LOW - _fit.under - 8.0), 36.0) if line else 10.0
 	_words(f, say, Vector2(14, 13) * s, 228 * s, _fit.say * s, INK, -1)
@@ -101,6 +111,33 @@ func _draw() -> void:
 		var w := minf(1.0, written * 6.0)
 		draw_line(Vector2(16, _fit.under) * s, Vector2(16 + 150 * w, _fit.under - 1.5) * s, Color(LATER, 0.75), 1.6 * s, true)
 		_words(f, line, Vector2(16, _fit.under + 8.0) * s, 168 * s, _fit.line * s, LATER, int(ceil(line.length() * clampf(written, 0.0, 1.0))))
+
+
+## the dots are whole ones, or the drawing would look torn
+func _remember() -> void:
+	if dish.is_empty() or line or _fit.is_empty() or not Sketch.ahead(dish):
+		return
+	var s := size.x / SIZE.x
+	var pic := Sketch.of(dish)
+	var room := Vector2(108.0, LOW + 3.0 - minf(_fit.under, 110.0)) * s
+	var dot := minf(room.x / pic.get_width(), room.y / pic.get_height())
+	dot = maxf(1.0, floorf(dot * 2.0) * 0.5 if dot < 2.0 else floorf(dot))
+	var big := pic.get_size() * dot
+	var at := Vector2(10.0 * s, (LOW + 3.0) * s - big.y).round()
+	_drawn.draw_texture_rect(pic, Rect2(at, big), false)
+	var one := Sketch.FOOD * dot
+	var from := at.x + big.x + 3.0 * s
+	var step := maxf(one * 0.5, 1.0)
+	var wide := one + step * 2.0 + 2.0 * s
+	var y := at.y + (big.y - one * 3.0) * 0.5
+	var i := 0
+	for o: Array in Meal.rough(dish):
+		var x := from + wide * (i / 3)
+		if x + one > 190.0 * s:
+			break
+		for k: int in o[1]:
+			_drawn.draw_texture_rect(Sketch.food(o[0]), Rect2(Vector2(x + step * k, y + one * (i % 3) + (dot if k % 2 else 0.0)).round(), Vector2(one, one)), false)
+		i += 1
 
 
 func _words(f: Font, words: String, at: Vector2, wide: float, k: float, c: Color, upto: int) -> void:

@@ -36,7 +36,7 @@ func _go_on() -> void:
 	e._due = PackedFloat32Array()
 	e.coins = 128
 	e.pages = [{key = "soup:pot:beef", name = "Old Coat", dish = {what = "soup"}, by = "door", day = 2}]
-	e.last = "soup:pot:beef"
+	e.last = {what = "soup", kinds = {water = 0.8, beef = 0.2}}
 	var n := await come("sleeper", {say = "Soft, please.", want = {heat = Worth.WARM}})
 	await until(func() -> bool: return e._seen[n].slip and g.who[n].state == "waiting", 60.0)
 	e.purse.lay(9990, Vector3(0.3, 1.0, 0.47), 6)
@@ -72,7 +72,8 @@ func _go_on() -> void:
 	check("with its slip", e.papers.has(m) and e.slips[m].say == "Soft, please.", e.slips)
 	check("the coins on the counter", e.purse.heaps.get(9990, [0, 0])[1] == 6, e.purse.heaps)
 	check("what was in the hand is back in its place", f.hand().held == null and k.items.all(func(i: Item) -> bool: return i.holders.is_empty()))
-	check("what the door had", e.last == "soup:pot:beef")
+	check("what the door had", e.last == {what = "soup", kinds = {water = 0.8, beef = 0.2}})
+	check("and what is on the slip still counts", e.slips[m].want == {heat = Worth.WARM}, e.slips[m])
 	var x: float = Evening.SPOTS[e.slips[m].spot]
 	var b := bowl_at(2, x, 0.40)
 	soup(b)
@@ -119,7 +120,7 @@ func _a_new_cart() -> void:
 	await start_again()
 	var old := Saved.old()
 	check("and can be found there", old.size() >= 1 and old[0].coins == 50, old)
-	check("a new one begins at nothing", e.coins == 0 and e.pages.is_empty() and Day.number == 1 and absf(Day.hour - Day.FIRST) < 0.1 and e.last == "", [e.coins, Day.number, Day.hour])
+	check("a new one begins at nothing", e.coins == 0 and e.pages.is_empty() and Day.number == 1 and absf(Day.hour - Day.FIRST) < 0.1 and e.last.is_empty(), [e.coins, Day.number, Day.hour])
 
 
 func _the_old_one_again() -> void:

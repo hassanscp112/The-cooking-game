@@ -47,12 +47,8 @@ const ALL := {
 	mother = {say = "Like somebody has waited for me all day with it.", want = {heat = Worth.WARM, soft = true, least = 3}, from = 3},
 	# the door never wants anything new
 	first = {say = "Anything. I will remember it.", want = {}, by = ["door"], only = true},
-	again = {say = "The same as last time.", want = {same = true}, by = ["door"], only = true},
-	knock = {say = "Knock knock. You know what I eat.", want = {same = true}, by = ["door"], only = true, from = 4},
-	# out of the notebook: %s is the name the cooks gave it
-	book = {say = "That %s again, please.", want = {}, book = true},
-	heard = {say = "Somebody on the road told me about %s.", want = {}, book = true},
-	last_time = {say = "The one from last time. %s, was it?", want = {}, book = true},
+	again = {say = "The same as last time.", want = {}, by = ["door"], only = true, like = true},
+	knock = {say = "Knock knock. You know what I eat.", want = {}, by = ["door"], only = true, from = 4, like = true},
 	# with more foods in the crates
 	wake = {say = "Wake me up.", want = {any = [{sour = [1.0, 99]}, {spicy = [1.0, 99]}]}, foods = ["sour", "hot"], by = ["sleeper"]},
 	smoke = {say = "Spicy. I want smoke to come out of my hood.", want = {spicy = [1.4, 99]}, foods = ["hot"]},
@@ -81,6 +77,19 @@ const ALL := {
 	turning = {say = "A slice of what is turning over there.", want = {what = ["roast"]}, makes = ["roast"], by = ["wanderer"]},
 	round = {say = "Something round, with a lot on it.", want = {what = ["pizza"], least = 3}, makes = ["pizza"]},
 }
+
+## Out of the notebook: somebody comes back for a dish because it was good. %s is the name the cooks gave it. Their slip has a drawing of
+## it, with what they remember of it, see Paper. The first time the cooks found it out by themselves.
+const BACK := {
+	any = ["%s again, please.", "The one from last time. %s, was it?", "I came all the way back for %s.", "I still think about %s."],
+	wanderer = ["I walked in a circle to come back to %s."], lantern = ["I would find %s in the dark."],
+	sleeper = ["I slept so well after %s."], nest = ["The nest still talks about %s."],
+}
+## and the others have heard of it
+const HEARD := ["Somebody on the road told me about %s.", "They talk about %s at the next fire.", "Is this the cart with %s?", "I met one who hummed all the way. It said: %s."]
+const COMES_BACK := 0.30                                      # so often, once somebody of its kind has loved a dish. Most of them want something else
+const HAS_HEARD := 0.13
+const NOT_AGAIN := 8                                         # wishes until somebody asks for the same dish again
 
 ## pieces for slips with two or three wishes at once. Two of one `about` never meet
 const BITS := {
@@ -123,13 +132,20 @@ static func word(what: String) -> String:
 	return WORDS.get(what, Worth.dishes().get(what, {}).get("word", "it"))
 
 
-## A wish for somebody who has just come. `can`: {makes, foods, day, book: [[key, name]], last: what the door had, recent: ids nobody
-## should say again so soon}. What comes back travels over the network and into the save: {id, say, want}
+## A wish for somebody who has just come. `can`: {makes, foods, day, book: pages of the notebook that can be cooked, last: the dish the
+## door had, recent: ids nobody should say again so soon, asked: somebody is just waiting for a dish out of the book}.
+## What comes back: {id, say, want, no?, page?: key of the dish it asks for}
 static func pick(who: String, can: Dictionary, r: RandomNumberGenerator) -> Dictionary:
 	var day: int = can.get("day", 1)
 	if who == "door":
-		var id := "first" if can.get("last", "") == "" else "knock" if day >= ALL.knock.from and r.randf() < 0.4 else "again"
-		return {id = id, say = ALL[id].say, want = ALL[id].want}
+		var had: Dictionary = can.get("last", {})
+		if had.is_empty():
+			return {id = "first", say = ALL.first.say, want = {}}
+		var id := "knock" if day >= ALL.knock.from and r.randf() < 0.4 else "again"
+		return {id = id, say = ALL[id].say, want = {like = had}, page = Meal.key(had)}
+	var known := _known(who, can, r)
+	if known:
+		return known
 	var many := 1
 	if day >= Worth.TWO_FROM and r.randf() < 0.45:
 		many = 3 if day >= Worth.THREE_FROM and r.randf() < 0.4 else 2
@@ -145,8 +161,6 @@ static func pick(who: String, can: Dictionary, r: RandomNumberGenerator) -> Dict
 		var weight := 4.0 if who in w.get("by", []) else 1.0
 		if w.has("makes") and w.makes != ["soup"]:                 # what is new on the cart is on everybody's mind
 			weight *= 1.8
-		if w.get("book", false):
-			weight *= 1.5
 		if id in can.get("recent", []):
 			weight *= 0.04
 		from.append(id)
@@ -155,17 +169,37 @@ static func pick(who: String, can: Dictionary, r: RandomNumberGenerator) -> Dict
 	var out := {id = id, say = every[id].say, want = every[id].want}
 	if every[id].has("no"):
 		out.no = every[id].no
-	if every[id].get("book", false):
-		var page: Array = can.book[r.randi() % can.book.size()]
-		out.say = out.say % page[1]
-		out.want = {same = page[0]}
 	return out
+
+
+## A dish they had here and loved, or one the road talks about: {} most of the time. Whoever loved it needs a night to come back
+static func _known(who: String, can: Dictionary, r: RandomNumberGenerator) -> Dictionary:
+	if can.get("asked", false):
+		return {}
+	var recent: Array = can.get("recent", []).slice(-NOT_AGAIN)
+	var had := []
+	var heard := []
+	for p: Dictionary in can.get("book", []):
+		if "page " + p.key in recent:
+			continue
+		if p.get("by", "") != who:
+			heard.append(p)
+		elif p.get("day", 1) < can.get("day", 1):
+			had.append(p)
+	var x := r.randf()
+	var mine := not had.is_empty() and x < COMES_BACK
+	if not mine and (heard.is_empty() or x > (COMES_BACK if had else 0.0) + HAS_HEARD):
+		return {}
+	var from := had if mine else heard
+	var page: Dictionary = from[r.randi() % from.size()]
+	var lines: Array = BACK.any + BACK.get(who, []) + BACK.get(who, []) if mine else HEARD
+	return {id = "page " + page.key, say = lines[r.randi() % lines.size()] % page.name, want = {like = page.dish}, page = page.key}
 
 
 static func fits(w: Dictionary, who: String, can: Dictionary) -> bool:
 	if can.get("day", 1) < w.get("from", 1) or who in w.get("not_by", []) or w.get("only", false) and who not in w.get("by", []):
 		return false
-	if w.get("book", false) and can.get("book", []).is_empty() or w.want.has("same"):
+	if w.get("like", false):
 		return false
 	if w.has("makes") and not w.makes.any(func(m: String) -> bool: return m in can.get("makes", ["soup"])):
 		return false
