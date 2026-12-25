@@ -168,7 +168,7 @@ func under(p: Vector3) -> Carp:
 
 
 ## Something liquid lands here, see Liquids._land. Every PC works out the stream by itself, so nobody has to be told
-func catches(from: Item, place: Vector3, ml: float, hue: Color) -> bool:
+func poured_on(from: Item, place: Vector3, ml: float, hue: Color) -> bool:
 	var c := under(place)
 	if c == null:
 		return false

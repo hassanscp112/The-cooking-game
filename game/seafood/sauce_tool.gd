@@ -23,7 +23,7 @@ func _dress() -> void:
 
 
 func holds() -> float:
-	return card.dips
+	return card.soaks
 
 
 func take(what: Dictionary, some: float, c: Color, how_pulpy: float, warm: float) -> void:
