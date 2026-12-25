@@ -7,7 +7,9 @@ extends Node3D
 const LIKES := ["carrot", "beetroot", "loaf_1", "loaf_2", "walnut", "parsley"]
 const HATES := ["onion", "meat", "chicken", "mushroom", "garlic", "chili", "dough"]
 const SMELLS := 2.3                               # so near its mouth it notices what somebody holds
-const TAKES := 0.24                               # and so near it can eat it
+const BITES := 0.09                               # and with its end so near it can eat it
+const HEAD := 0.42                                # nobody's own head is nearer to its head
+const CAREFUL := 0.11                             # so far it stays away from what it only smells
 const LONELY := 26.0                              # seconds with nobody near until it falls asleep
 const NOTICES := 3.1                              # who is that near keeps it awake
 const SHARE := 0.34                               # so many travelers bring a horse, as long as its place is free
@@ -66,7 +68,27 @@ func stays(h: Horse) -> void:
 	for z: float in [-0.45, 0.10, 0.62]:
 		var p := h.position + Basis(Vector3.UP, h.yaw) * Vector3(0, 0, z)
 		_minds[h].blocks.append(Vector3(p.x, p.z, 0.46))
+	_minds[h].blocks.append(_head_room(h))
 	kitchen.blocks.append_array(_minds[h].blocks)
+
+
+## nor puts their own head into its hood: this one goes along when it looks round. The last of its blocks
+func _head_room(h: Horse) -> Vector3:
+	var p := h.global_transform * h.bones.carried("head", Vector3(0, 1.45, -1.06))
+	return Vector3(p.x, p.z, HEAD)
+
+
+func _head_moves(h: Horse) -> void:
+	var its: Array[Vector3] = _minds[h].blocks
+	if its.is_empty():
+		return
+	var now := _head_room(h)
+	if now.distance_squared_to(its[-1]) < 0.0001:
+		return
+	var n := kitchen.blocks.find(its[-1])
+	if n >= 0:
+		kitchen.blocks[n] = now
+		its[-1] = now
 
 
 func goes(h: Horse) -> void:
@@ -121,6 +143,7 @@ func _think(h: Horse, m: Mind, dt: float) -> void:
 	if h.speed > 0.1:
 		m.at = Callable()
 		return
+	_head_moves(h)
 	var mouth := h.mouth()
 	var near: Cook = null
 	for c: Cook in kitchen.cooks.values():
@@ -207,7 +230,7 @@ func _treat(mouth: Vector3) -> Item:
 
 func _nose(h: Horse, m: Mind) -> Variant:
 	if m.smell and is_instance_valid(m.smell) and (m.held_out > 0.0 or m.smell.global_position.distance_to(h.mouth()) < 0.75):
-		return m.smell.global_position
+		return near_end(m.smell, h.mouth()) if m.smell.kind in LIKES else _short_of(h, near_end(m.smell, h.mouth()))
 	return null
 
 
@@ -224,7 +247,26 @@ func tempt(h: Horse, it: Item) -> void:
 
 
 func reaches(h: Horse, it: Item) -> bool:
-	return it.global_position.distance_to(h.mouth()) < TAKES + 0.5 * it.wide()
+	return near_end(it, h.mouth()).distance_to(h.mouth()) < BITES
+
+
+## the place on a thing that is nearest to there: a nose goes to the end of a ladle, not through it to its middle
+static func near_end(it: Item, to: Vector3) -> Vector3:
+	var best := it.global_position
+	for c in it.get_children():
+		if c is CollisionShape3D:
+			var t := it.global_transform * (c.transform as Transform3D)
+			var box: AABB = c.shape.get_debug_mesh().get_aabb()
+			var p := t * (t.affine_inverse() * to).clamp(box.position, box.end)
+			if p.distance_squared_to(to) < best.distance_squared_to(to):
+				best = p
+	return best
+
+
+## what it doesn't eat it only smells: it keeps its hood off it
+func _short_of(h: Horse, p: Vector3) -> Vector3:
+	var out := h.global_basis * Vector3(0, 0, 1)
+	return p + out * CAREFUL
 
 
 func offer(h: Horse, it: Item) -> void:
