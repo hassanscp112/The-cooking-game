@@ -51,6 +51,11 @@ func add(more: Array[Wrap]) -> void:
 	hold_these(wraps + more, was)
 
 
+## the first few of them go somewhere else
+func lose(many: int) -> void:
+	hold_these(wraps.slice(many))
+
+
 func _fit() -> void:
 	var top := 0.0
 	var wide := 0.0

@@ -26,7 +26,7 @@ void vertex() {
 	q = vec2(q.x * cos(turn) - q.y * sin(turn), q.x * sin(turn) + q.y * cos(turn));
 	float flat_ = 1.0 - smoothstep(0.1, 0.4, s);
 	q.x = mix(q.x, max(q.x, -r * 0.75), flat_);                       // it lies on the leaf
-	vec3 at = vec3(VERTEX.x * (HALF - 0.004), q.x + r * mix(1.0, 0.75, flat_) + SKIN, q.y - go);
+	vec3 at = vec3(VERTEX.x * (HALF - 0.004 - 0.007 * smoothstep(0.5, 1.0, s)), q.x + r * mix(1.0, 0.75, flat_) + SKIN, q.y - go);
 	vec3 n = vec3(NORMAL.x, NORMAL.y * cos(turn) - NORMAL.z * sin(turn), NORMAL.y * sin(turn) + NORMAL.z * cos(turn));
 	VERTEX = (MODELVIEW_MATRIX * vec4(at, 1.0)).xyz;
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(n, 0.0)).xyz);

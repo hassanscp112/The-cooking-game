@@ -242,6 +242,25 @@ func _do(c: String) -> void:
 			_trace = FileAccess.open(out.path_join(w[1]), FileAccess.WRITE)
 		"mark":
 			_mark = w[1]
+		"pack":                                             # pack N [tight]: so many rolls lie in the wide pot, ring by ring
+			var ds := DolmaStation.at(main.kitchen)
+			var pot := thing("wide_pot")
+			var pk := ds.pack_of(pot)
+			var near := Vector2(0, 0.13)
+			for i in int(w[1]):
+				var r := Wrap.new()
+				r.seed = float(i % 2) + fmod(i * 0.377, 0.97)
+				r.tight = float(w[2]) if w.size() > 2 else 0.2
+				r.fill = Lot.handful({rice = 17.0, lamb = 17.0, onion = 5.0, parsley = 1.0, dill = 0.6, tomato_paste = 1.6, "~salt" = 0.36})
+				r.salt = 0.36
+				var t := pk.place(r, near, fmod(r.seed * 7.31, 1.0))
+				near = Vector2(t.origin.x, t.origin.z).rotated(0.6)
+				var q := t.basis.get_rotation_quaternion()
+				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w]), t.origin + Vector3.UP * 0.05])
+			print("SAY packed ", pk.what.size(), " high ", snappedf(pk.top(), 0.001), " level ", snappedf(pk.level(), 0.001), " firm ", snappedf(pk.firm(), 0.01), " ml ", roundi(pk.ml()))
+		"off":                                              # off NAME: it stands on the ground out of the way
+			thing(w[1]).global_position = Vector3(-3.2, 0.9, -3.0)
+			main.kitchen.remove_item(thing(w[1]).id)
 		"see":
 			print("SEE state ", f.state, " job ", f.job, " over ", f.over.kind if f.over else "", " held ", f.hand().held.kind if f.hand().held else "", " cargo ", f.hand().held.cargo.size() if f.hand().held else 0, " done ", f.done, " place ", f._place.origin.snappedf(0.001), f._place_ok)
 		"ladle":                                            # out of the big pot and onto the table

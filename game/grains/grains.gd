@@ -521,7 +521,7 @@ static func _fair(h: Dictionary) -> bool:
 	if not h.get("parts") is Dictionary or not h.get("share") is Color or not h.get("tint") is Color or not h.get("ml") is float or not is_finite(h.ml) or h.ml < 0.0 or h.ml > 30000.0:
 		return false
 	for k: Variant in h.parts:
-		if not k is String or not h.parts[k] is float or not is_finite(h.parts[k]) or h.parts[k] < 0.0 or h.parts[k] > 30000.0:
+		if not (k is String or k is StringName) or not h.parts[k] is float or not is_finite(h.parts[k]) or h.parts[k] < 0.0 or h.parts[k] > 30000.0:
 			return false
 	for k: String in ["drunk", "oil", "done", "starch", "loose", "broken", "crust", "heat"]:
 		if h.has(k) and not (h[k] is float and is_finite(h[k])):

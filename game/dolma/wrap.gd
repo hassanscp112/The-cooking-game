@@ -63,7 +63,7 @@ static func from(w: Array) -> Wrap:
 	if w.size() != 4 or not w[0] is String or not w[1] is Dictionary or not w[3] is PackedFloat32Array or w[3].size() != KEEP.size() or not (w[2] is float) or not is_finite(w[2]):
 		return null
 	for k: Variant in w[1]:
-		if not k is String or not w[1][k] is float or not is_finite(w[1][k]):
+		if not (k is String or k is StringName) or not w[1][k] is float or not is_finite(w[1][k]):
 			return null
 	var o := Wrap.new()
 	o.kind = w[0]
