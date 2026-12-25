@@ -19,7 +19,7 @@ func _ready() -> void:
 	bakery = k.get_node("Bakery")
 	await wait(0.8)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return a != "-v")
-	for t: Callable in [_kneads, _any_way, _rolls, _folds_a_sheet, _by_finger, _wild, _late, _cost]:
+	for t: Callable in tests():
 		if only and String(t.get_method()) not in only:
 			continue
 		print("-- ", t.get_method())
@@ -35,6 +35,10 @@ func _ready() -> void:
 		await wait(0.8)
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
+
+
+func tests() -> Array[Callable]:
+	return [_kneads, _any_way, _rolls, _folds_a_sheet, _by_finger, _wild, _late, _cost]
 
 
 func wait(s: float) -> void:
@@ -122,7 +126,7 @@ func _process(_dt: float) -> void:
 		for i in now.size():
 			var by := absf(now[i] - _seen[i])
 			if by > 0.03 and _jump < 5.0 and "-v" in OS.get_cmdline_user_args():
-				print("jump ", by, " towards ", i * 30, " bend ", d.bend, " state ", f._job._state if f._job else -1, " spring ", d._spring)
+				print("jump ", by, " towards ", i * 30, " bend ", d.bend, " state ", f._job.get("_state") if f._job else -1, " spring ", d._spring)
 			_jump = maxf(_jump, by)
 	_seen = now
 

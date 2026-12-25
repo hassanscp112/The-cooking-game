@@ -4,6 +4,7 @@ extends Item
 ## sinks down onto it and follows its shape, also while the dough rises beneath it. A dough under a cloth rests faster and stays soft.
 ## It is a net of points that all swim softly to where the cloth wants to be, so it never jumps from one shape to another.
 
+const WAYS := 40                 # directions in which the edge of what it covers is felt
 const M := 21                    # points along each side
 const WIDE := 0.46               # metres along each side
 const STEP := WIDE / (M - 1)
@@ -60,7 +61,9 @@ func _fit(r: float, tall: float) -> void:
 
 func setup(k: String, number: int, at: Transform3D, in_kitchen: Kitchen) -> void:
 	super(k, number, at, in_kitchen)
-	_folded(at)
+	if _hanging.is_empty():
+		_make_shapes()
+	_to = at * _folded_up
 	_p = _to.duplicate()
 	_draw()
 
@@ -89,6 +92,7 @@ func lay(on: Item) -> void:
 
 
 func _sit(on: Item) -> void:
+	_lies.clear()
 	var r: float = on.round_part() if on.is_vessel() else (on as Dough).radius
 	_fit(r + 0.012, _top(on) + 0.012)
 
@@ -158,17 +162,31 @@ func _process(dt: float) -> void:
 
 func _want() -> void:
 	var on := kitchen.thing(over) if over else null
-	var at := drawn() if holders else global_transform
 	if holders:
-		_hangs(at)
+		var at := drawn()
+		_to = Transform3D(Basis(Vector3.UP, at.basis.get_euler().y), at * Vector3(0, 0.02, 0)) * _hanging
 	elif on:
-		_covers(on)
+		if _lies.is_empty():
+			_covers(on)
+		_to = Transform3D(Basis(Vector3.UP, on.global_rotation.y), on.global_position) * _lies
 	else:
-		_folded(at)
+		_to = global_transform * _folded_up
+
+
+static var _folded_up := PackedVector3Array()      # its shapes round its own middle
+static var _hanging := PackedVector3Array()
+var _lies := PackedVector3Array()                  # and over what it covers, turned with that. Empty: work it out
+
+
+static func _make_shapes() -> void:
+	_folded_up.resize(M * M)
+	_hanging.resize(M * M)
+	_folded()
+	_hangs()
 
 
 ## folded twice, a little askew, as one lays it down
-func _folded(at: Transform3D) -> void:
+static func _folded() -> void:
 	for i in M * M:
 		var x := (i % M - M / 2) * STEP
 		var z := (i / M - M / 2) * STEP
@@ -176,26 +194,26 @@ func _folded(at: Transform3D) -> void:
 		var u := absf(x + 0.004) - WIDE * 0.25
 		var w := absf(z - 0.006) - WIDE * 0.25
 		y += 0.003 * sin(u * 40.0 + w * 13.0) * sin(w * 27.0 + 1.0) + 0.004 * smoothstep(0.06, 0.115, -u) + 0.004 * smoothstep(0.06, 0.115, -w)
-		_to[i] = at * Vector3(u * 0.80, maxf(y, 0.002), w * 0.80)
+		_folded_up[i] = Vector3(u * 0.80, maxf(y, 0.002), w * 0.80)
 
 
 ## pinched in its middle: it falls in folds from the hand
-func _hangs(at: Transform3D) -> void:
-	var top := at * Vector3(0, 0.02, 0)
-	var turn := at.basis.get_euler().y
+static func _hangs() -> void:
 	for i in M * M:
 		var x := (i % M - M / 2) * STEP
 		var z := (i / M - M / 2) * STEP
 		var r := sqrt(x * x + z * z)
-		var a := atan2(z, x) + turn
+		var a := atan2(z, x)
 		var out := r * (0.26 + 0.13 * sin(a * 5.0 + 0.6)) + 0.012 * smoothstep(0.0, 0.03, r)
-		_to[i] = top + Vector3(cos(a) * out, 0.014 * exp(-r * 40.0) - r * 0.93, sin(a) * out)
+		_hanging[i] = Vector3(cos(a) * out, 0.014 * exp(-r * 40.0) - r * 0.93, sin(a) * out)
 
 
 ## over a dough or a trough: flat on top, over the edge, down, and what is left of it lies on the table
 func _covers(on: Item) -> void:
 	var b := Basis(Vector3.UP, on.global_rotation.y + _spin)
+	var back := Basis(Vector3.UP, -on.global_rotation.y)
 	var c := on.global_position
+	_lies.resize(M * M)
 	var bakery := kitchen.get_node_or_null("Bakery") as Bakery
 	var bowl := on.is_vessel()
 	var d: Dough = on as Dough if on is Dough else bakery.dough_in(on) if bakery else null
@@ -204,19 +222,28 @@ func _covers(on: Item) -> void:
 	var floor_ := kitchen.top_at(Vector2(c.x, c.z)) - c.y if kitchen.table_gap(Vector2(c.x, c.z)) < 0.01 else 0.0
 	if d and not bowl and bakery and bakery.trough_under(d):
 		floor_ = 0.0
+	var edges := PackedFloat32Array()                        # its edge, and how high it is just inside of it, in WAYS directions
+	var tops := PackedFloat32Array()
+	edges.resize(WAYS)
+	tops.resize(WAYS)
+	for j in WAYS:
+		var u := Vector2.from_angle(TAU * j / WAYS)
+		if bowl:                                             # its two grips stick out
+			edges[j] = rim + 0.030 * pow(absf(u.dot(Vector2(on.global_basis.x.x, on.global_basis.x.z))), 14.0)
+			tops[j] = high
+		else:
+			edges[j] = d.edge_at(_flat(d, u)) + 0.010
+			var inner := _flat(d, u) * edges[j] * 0.86
+			tops[j] = maxf(d.height(inner.x, inner.y), 0.006)
 	for i in M * M:
 		var q := b * Vector3((i % M - M / 2) * STEP, 0, (i / M - M / 2) * STEP)
 		var r := Vector2(q.x, q.z).length()
 		var u := Vector2(q.x, q.z) / maxf(r, 1e-4)
-		var edge := rim
-		if bowl:                                             # its two grips stick out
-			edge += 0.030 * pow(absf(u.dot(Vector2(on.global_basis.x.x, on.global_basis.x.z))), 14.0)
-		else:
-			edge = d.edge_at(_flat(d, u)) + 0.010
-		var top := high
-		if not bowl:
-			var inner := _flat(d, u) * edge * 0.86
-			top = maxf(d.height(inner.x, inner.y), 0.006)
+		var j := fposmod(atan2(u.y, u.x) / TAU, 1.0) * WAYS
+		var j0 := int(j) % WAYS
+		var j1 := (j0 + 1) % WAYS
+		var edge := lerpf(edges[j0], edges[j1], j - floorf(j))
+		var top := lerpf(tops[j0], tops[j1], j - floorf(j))
 		var y := 0.0
 		if r <= edge:
 			if bowl:                                         # it sags between the rims, down to the dough at most
@@ -237,12 +264,12 @@ func _covers(on: Item) -> void:
 			r = edge + down * (0.30 + 0.24 * folds) + along * 0.93
 			# what is too much of it stands up in folds that run out from the dough and get flat towards the hem
 			y = top - down + (0.005 + minf(fall, 0.06) * 0.26) * (0.5 + 0.5 * folds) * smoothstep(0.0, 0.06, more) * smoothstep(0.18, 0.0, along)
-		_to[i] = c + Vector3(u.x * r, maxf(y, floor_) + OFF, u.y * r)
-	var raw := _to.duplicate()                               # linen doesn't crease as sharply as that
+		_lies[i] = back * Vector3(u.x * r, maxf(y, floor_) + OFF, u.y * r)
+	var raw := _lies.duplicate()                               # linen doesn't crease as sharply as that
 	for z in range(1, M - 1):
 		for x in range(1, M - 1):
 			var i := z * M + x
-			_to[i].y = maxf(lerpf(raw[i].y, (raw[i - 1].y + raw[i + 1].y + raw[i - M].y + raw[i + M].y) * 0.25, 0.7), raw[i].y - 0.004)
+			_lies[i].y = maxf(lerpf(raw[i].y, (raw[i - 1].y + raw[i + 1].y + raw[i - M].y + raw[i + M].y) * 0.25, 0.7), raw[i].y - 0.004)
 
 
 ## a way seen in the dough's own space
@@ -254,19 +281,20 @@ static func _flat(d: Dough, u: Vector2) -> Vector2:
 func _draw() -> void:
 	var n := PackedVector3Array()
 	n.resize(M * M)
-	for z in M:
-		for x in M:
-			var i := z * M + x
-			var a := _p[i + 1 if x < M - 1 else i] - _p[i - 1 if x > 0 else i]
-			var b := _p[i + M if z < M - 1 else i] - _p[i - M if z > 0 else i]
-			n[i] = b.cross(a).normalized()
 	var c := PackedColorArray()                              # dark in the hollows, light on the ridges
 	c.resize(M * M)
+	var i := 0
 	for z in M:
 		for x in M:
-			var i := z * M + x
-			var round_ := (_p[i + 1 if x < M - 1 else i] + _p[i - 1 if x > 0 else i] + _p[i + M if z < M - 1 else i] + _p[i - M if z > 0 else i]) * 0.25
-			c[i] = Color(clampf(0.5 + (_p[i] - round_).dot(n[i]) * 90.0, 0.0, 1.0), 0, 0)
+			var here := _p[i]
+			var e := _p[i + 1] if x < M - 1 else here
+			var w := _p[i - 1] if x > 0 else here
+			var s := _p[i + M] if z < M - 1 else here
+			var o := _p[i - M] if z > 0 else here
+			var up := (s - o).cross(e - w).normalized()
+			n[i] = up
+			c[i].r = clampf(0.5 + (here - (e + w + s + o) * 0.25).dot(up) * 90.0, 0.0, 1.0)
+			i += 1
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = _p
