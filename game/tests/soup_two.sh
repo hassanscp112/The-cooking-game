@@ -4,6 +4,7 @@
 # big pot, and ladles some of the cut pieces into a bowl. The other empties the jug on the ground and dips it into the big pot, and empties half of that again. The first pours lentils into the pot. Both season it, and the host lets something drink from it. A third looks in at the end. Then all three must have the same
 # in every vessel and the same pieces, equally done and swimming in the same one.      tests/soup_two.sh      (about 45 seconds, needs the port for itself)
 cd "$(dirname "$0")/.."
+export OLD_TABLE=1             # this is about liquids, not about where things stand now
 T=$(mktemp -d)
 END=$(($(date +%s) + 60))
 play() { timeout 95 godot --headless --max-fps 60 res://tests/soup_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }

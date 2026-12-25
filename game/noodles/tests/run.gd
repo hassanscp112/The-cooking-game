@@ -8,6 +8,7 @@ var n: Noodles
 
 
 func _ready() -> void:
+	OnTable.before()                                         # one pot without a ladle, which would hide the egg
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	k = main.kitchen
