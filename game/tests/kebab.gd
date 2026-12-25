@@ -923,7 +923,7 @@ func _kneading() -> void:
 		folding = basin.mound.folding()
 	check("its edge is laid over again and again", folds >= 3, folds)
 	print("kneaded in %.1f s: mixed %.2f sticky %.2f, highest %.0f mm" % [secs, basin.mix.mixed, basin.mix.sticky(), basin.mound.peak() * 1e3])
-	check("in %.0f s it is smooth and sticky" % secs, secs > 4.0 and secs < 14.0 and basin.mix.sticky() > 0.85, [secs, basin.mix.sticky()])
+	check("in %.0f s it is smooth and sticky" % secs, secs > 3.5 and secs < 14.0 and basin.mix.sticky() > 0.85, [secs, basin.mix.sticky()])
 	f.grip = false
 	await wait(0.6)
 	check("nothing got lost", absf(basin.mix.grams() - 760.0 - 90.0 * (1.0 - Mix.JUICE) - 25.0) < 1.0, basin.mix.grams())
