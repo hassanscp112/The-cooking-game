@@ -972,7 +972,7 @@ func _turned(p: Vector3, flat: bool, h := hand()) -> Basis:
 		var line := own * (g.origin - other().use.origin)
 		var across := cook.facing().x
 		return Basis(Vector3.UP, atan2(across.x, across.z) - atan2(line.x, line.z)) * own
-	var ahead := Grips.ahead(it.card, g, own, hand().side)
+	var ahead := Grips.ahead(it.card, g, own, h.side)
 	if not is_nan(ahead):
 		return Basis(Vector3.UP, cook.yaw + ahead) * own
 	if it.card.has("points"):
