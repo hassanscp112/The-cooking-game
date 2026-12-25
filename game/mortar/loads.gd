@@ -9,7 +9,7 @@ const PLACES := {mixing_spoon = Vector3(0, 0.0065, 0.001), pinch = Vector3(0, 0,
 const WIDE := {mixing_spoon = 0.0225, pinch = 0.0085}
 const SPOON_ML := 34.0                                       # a heaped wooden spoon
 const PINCH := 1.6                                           # grams between two fingers
-const SPECKS := 22                                           # so many one sees on one piece of food
+const SPECKS := 34                                           # so many one sees on one piece of food
 const DRY := 0.24                                            # drier than this it is a powder, see Mash.wetness()
 
 
@@ -458,17 +458,16 @@ func _drift(dt: float) -> void:
 
 ## Something soft or powdery from a bowl sticks to a piece of food that was turned over in it
 func cling(o: Item, colour: Color, ml: float, wet: bool) -> void:
-	for k in clampi(int(ml * 9.0), 2, 6):
+	for k in clampi(int(ml * 16.0), 3, 10):
 		var on := _skin_of(o)
-		var g := crumbs.make("pepper", "speck", Vector2.ONE * (_rng.randf_range(0.0024, 0.0042) if wet else _rng.randf_range(0.0010, 0.0019)), 0.0)
-		if wet:
-			g.size.y *= 0.40
+		var g := crumbs.make("pepper", "speck", Vector2.ONE * (_rng.randf_range(0.0022, 0.0040) if wet else _rng.randf_range(0.0014, 0.0026)), 0.0)
+		g.flat = 0.40 if wet else 0.30
 		g.skin = 7 if wet else 6
 		g.wet = 0.6 if wet else 0.0
-		g.colour = colour.lightened(_rng.randf() * 0.12)
+		g.colour = Color.from_hsv(colour.h, minf(1.0, colour.s * 1.2), minf(1.0, colour.v * _rng.randf_range(1.25, 1.75)))      # in the shade of the bowl it is dark enough
 		crumbs.paint(g)
 		g.b = _upright(on[1]) * Basis(Vector3.UP, _rng.randf() * TAU)
-		g.p = on[0] + on[1] * g.size.y * 0.3
+		g.p = on[0] + on[1] * g.size.y * g.flat * 0.4
 		_stick(g, o)
 
 
@@ -477,7 +476,8 @@ func dab(o: Item, p: Vector3, down: Vector3, got: Dictionary) -> void:
 	var on := _skin_of(o, p + down * 0.02)
 	var r := pow(float(got.ml) * 1e-6 * 0.24, 1.0 / 3.0)
 	for k in 6:
-		var g := crumbs.make("pepper", "speck", Vector2(r * _rng.randf_range(0.6, 0.95), r * _rng.randf_range(0.30, 0.50)), 0.0)
+		var g := crumbs.make("pepper", "speck", Vector2.ONE * r * _rng.randf_range(0.7, 1.1), 0.0)
+		g.flat = _rng.randf_range(0.35, 0.60)
 		g.skin = 7
 		g.wet = 0.6
 		g.colour = (got.colour as Color).lightened(_rng.randf() * 0.06)

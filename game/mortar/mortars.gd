@@ -517,6 +517,8 @@ func _draw(v: Item, from: Vector2, to: Vector2, how: int, force: float) -> void:
 			_toss(v, m, from, to)
 		_:
 			var heard := m.rub(from, to, force, 7)
+			if m.too_much() > 15.0:
+				_runs_over(v, m, int(to.x * 1e5) & 0xffff)
 			if heard.crack > 0.3:
 				Sfx.play("nut", v.global_transform * Vector3(to.x, 0.04, to.y), 0.15, 1.5)
 

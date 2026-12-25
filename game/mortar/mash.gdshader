@@ -20,6 +20,7 @@ varying vec3 at;
 varying mat3 turn;
 varying vec2 on;
 varying float low;
+varying vec2 rim;                                             // how high it is here, and how far from the wall
 
 float high(vec2 i) {
 	return texture(tall, (i + 0.5) / across).r * 0.001;
@@ -44,6 +45,7 @@ void vertex() {
 	if (far > w) {
 		p *= w / far;
 	}
+	rim = vec2(y, w - far);
 	VERTEX = vec3(p.x, y, p.y);
 	on = p / reach;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -65,6 +67,9 @@ void fragment() {
 	vec3 all = (a + b + c1 + d) * 0.00025;
 	float thick = all.g;
 	float pool = all.b;
+	if (rim.y < 0.004 && rim.x > all.r + 0.0022) {               // the net climbs on up the bare wall: that is not food
+		discard;
+	}
 	vec3 slope = vec3((a.r + c1.r) - (b.r + d.r), 0.0, (a.r + b.r) - (c1.r + d.r)) * 0.0005;
 	slope.y = 1.24 / across * 2.0 * reach * 0.80;
 	vec2 p = on * reach / 0.075;

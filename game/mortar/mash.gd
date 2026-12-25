@@ -35,10 +35,11 @@ var h := PackedFloat32Array()                                # how high the soft
 var ground := PackedFloat32Array()
 var _in := PackedByteArray()
 var _spots := PackedInt32Array()                             # columns inside the wall
-var _beside := PackedInt32Array()                            # outside, inside, outside, inside ...
+var _climb := PackedInt32Array()                             # columns on the steep wall and right behind it, each with the one next to it towards the middle
 var _outside := PackedInt32Array()
 var _floor := PackedFloat32Array()                           # by distance from the middle
 var _rise := PackedFloat32Array()
+var _slip := PackedFloat32Array()                            # 1 on the floor .. 0.2 on the steep wall, where nothing heaps up
 var _brim := 0.1
 var _dye := PackedFloat32Array()
 var _has_dye := false
@@ -84,19 +85,21 @@ func _init(v: Item, c: Crumbs) -> void:
 			_outside.append(i)
 	_holds = 0.0
 	for i in _spots:
-		_holds += maxf(0.0, _brim - 0.010 - ground[i]) * cell * cell * 1e6
+		_holds += maxf(0.0, _brim - (0.030 if _brim > 0.05 else 0.004) - ground[i]) * cell * cell * 1e6
+	_slip.resize(N * N)
 	for i in N * N:
-		if _in[i] == 0 and _at(i).length() < reach + cell * 1.6:
-			var best := -1
-			var near := 9.0
-			for y in range(-1, 2):
-				for x in range(-1, 2):
-					var j := i + x + y * N
-					if absi(i % N + x - N / 2) <= N / 2 and j >= 0 and j < N * N and _in[j] and _at(j).distance_to(_at(i)) < near:
-						near = _at(j).distance_to(_at(i))
-						best = j
-			if best >= 0:
-				_beside.append_array([i, best])
+		_slip[i] = lerpf(1.0, 0.2, smoothstep(0.5, 1.1, _rise[int(minf(_at(i).length() / reach, 1.0) * 32.0)]))
+	var steep := []
+	for i in N * N:
+		var q := _at(i)
+		var far := q.length()
+		if far < reach + cell * 1.6 and far > cell * 1.5 and (_in[i] == 0 or _rise[int(minf(far / reach, 1.0) * 32.0)] > 0.5):
+			var to := q * (1.0 - cell * 1.1 / far)
+			steep.append([far, i, clampi(roundi((to.x + reach) / cell), 0, N - 1) + clampi(roundi((to.y + reach) / cell), 0, N - 1) * N])
+	steep.sort()
+	for e: Array in steep:
+		if e[1] != e[2]:
+			_climb.append_array([e[1], e[2]])
 	_dye.resize(DOTS * DOTS * 3)
 	_dye.fill(0.7)
 	_dress(w)
@@ -408,10 +411,10 @@ func _settle() -> void:
 	if _run <= 0:
 		return
 	var s := _slope()
-	var limit := s.x * cell * (1.41 if _slant else 1.0)
+	var steep_ := s.x * cell * (1.41 if _slant else 1.0)
 	var k := s.y
 	var lean := Vector2(_down.x, _down.z) / maxf(0.25, -_down.y) * cell
-	var many := mini((170 if _fresh <= 0.0 else 420) if N < 30 else 420, _run)
+	var many := mini((270 if _fresh <= 0.0 else 420) if N < 30 else 420, _run)
 	_run -= many
 	var moved := 0.0
 	var last := _spots.size()
@@ -423,6 +426,7 @@ func _settle() -> void:
 			_slant = not _slant
 		var hi := h[i]
 		var si := ground[i] + hi
+		var limit := steep_ * _slip[i]
 		var j := i + (1 + N if _slant else 1)
 		if j < N * N and _in[j]:
 			var d := si - ground[j] - h[j] + (lean.x + lean.y if _slant else lean.x)
@@ -485,35 +489,63 @@ func _paint(x: float, z: float, r: float, c: Color, much: float) -> void:
 	_dyed = true
 
 
-## the colour goes along with what moves over it, and slowly becomes one
+## The colour goes along with what moves over it, and slowly becomes one. Only what lies there counts, not the bare stone around it
 func smear(from: Vector2, to: Vector2, r: float, much := 0.55, blend := 0.05) -> void:
+	if _under_dot.is_empty():
+		_under_dot.resize(DOTS * DOTS)
+		for i in DOTS * DOTS:
+			var x := roundi((i % DOTS + 0.5) / DOTS * (N - 1))
+			_under_dot[i] = x + roundi((i / DOTS + 0.5) / DOTS * (N - 1)) * N
 	var k := DOTS / (2.0 * reach)
 	var cx := (to.x + reach) * k
 	var cz := (to.y + reach) * k
 	var by := ((to - from) * k).limit_length(r * k * 0.8)
 	var rr := r * k
-	var mean := Vector3.ZERO
-	var n := 0
+	var drag := much > 0.0 and by.length_squared() > 0.01
+	var mr := 0.0
+	var mg := 0.0
+	var mb := 0.0
+	var n := 0.0
 	var list := PackedInt32Array()
+	var bare := PackedInt32Array()
 	for zz in range(maxi(0, int(cz - rr)), mini(DOTS, int(cz + rr) + 1)):
 		for xx in range(maxi(0, int(cx - rr)), mini(DOTS, int(cx + rr) + 1)):
 			if (xx + 0.5 - cx) * (xx + 0.5 - cx) + (zz + 0.5 - cz) * (zz + 0.5 - cz) < rr * rr:
-				var i := (xx + zz * DOTS) * 3
+				var o := xx + zz * DOTS
+				var tall := h[_under_dot[o]]
+				if tall < 0.0002:
+					bare.append(o * 3)
+					continue
+				var i := o * 3
 				list.append(i)
-				var j := (clampi(roundi(xx - by.x), 0, DOTS - 1) + clampi(roundi(zz - by.y), 0, DOTS - 1) * DOTS) * 3
-				_dye[i] += (_dye[j] - _dye[i]) * much
-				_dye[i + 1] += (_dye[j + 1] - _dye[i + 1]) * much
-				_dye[i + 2] += (_dye[j + 2] - _dye[i + 2]) * much
-				mean += Vector3(_dye[i], _dye[i + 1], _dye[i + 2])
-				n += 1
-	if n == 0:
+				if drag:
+					var j := clampi(roundi(xx - by.x), 0, DOTS - 1) + clampi(roundi(zz - by.y), 0, DOTS - 1) * DOTS
+					if h[_under_dot[j]] >= 0.0002:
+						j *= 3
+						_dye[i] += (_dye[j] - _dye[i]) * much
+						_dye[i + 1] += (_dye[j + 1] - _dye[i + 1]) * much
+						_dye[i + 2] += (_dye[j + 2] - _dye[i + 2]) * much
+				mr += _dye[i] * tall
+				mg += _dye[i + 1] * tall
+				mb += _dye[i + 2] * tall
+				n += tall
+	if n <= 0.0:
 		return
-	mean /= n
+	mr /= n
+	mg /= n
+	mb /= n
 	for i in list:
-		_dye[i] += (mean.x - _dye[i]) * blend
-		_dye[i + 1] += (mean.y - _dye[i + 1]) * blend
-		_dye[i + 2] += (mean.z - _dye[i + 2]) * blend
+		_dye[i] += (mr - _dye[i]) * blend
+		_dye[i + 1] += (mg - _dye[i + 1]) * blend
+		_dye[i + 2] += (mb - _dye[i + 2]) * blend
+	for i in bare:                                           # what gets there next comes from here
+		_dye[i] = mr
+		_dye[i + 1] = mg
+		_dye[i + 2] = mb
 	_dyed = true
+
+
+var _under_dot := PackedInt32Array()                         # dot of the colour picture -> the column below it
 
 
 # ---------------------------------------------------------------- single pieces
@@ -1256,9 +1288,21 @@ func _show() -> void:
 			s[i * 3 + 2] = o * 1000.0
 		for i in _outside:
 			s[i * 3] = ground[i] * 1000.0
-		for q in range(0, _beside.size(), 2):
-			for k in 3:
-				s[_beside[q] * 3 + k] = s[_beside[q + 1] * 3 + k]
+		for q in range(0, _climb.size(), 2):                 # it goes on level for one more step or two, into the wall: no teeth where the net crosses it
+			var i := _climb[q] * 3
+			var j := _climb[q + 1] * 3
+			var k := 1.0 if _in[_climb[q]] == 0 else 0.0
+			var there := s[j + 1] + s[j + 2]
+			if k == 0.0 and s[j] < s[i] and there > 2.3:
+				k = 1.0 - smoothstep(0.8, 2.2, s[i + 1] + s[i + 2])
+			elif k == 0.0 and s[i + 1] + s[i + 2] < 2.6:     # a thin film high on the wall only looks torn
+				s[i + 1] *= 0.2
+				s[i + 2] *= 0.2
+			if k > 0.0:                                      # two steps at a corner, no further
+				var less := minf(1.0, (2.4 if there > 2.41 else 1.8) / maxf(there, 0.01))
+				s[i] = lerpf(s[i], s[j], k)
+				s[i + 1] = lerpf(s[i + 1], s[j + 1] * less, k)
+				s[i + 2] = lerpf(s[i + 2], s[j + 2] * less, k)
 		visible = any
 		if any:
 			var img := Image.create_from_data(N, N, false, Image.FORMAT_RGBF, s.to_byte_array())
