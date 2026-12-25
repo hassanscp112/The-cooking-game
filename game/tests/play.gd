@@ -117,6 +117,11 @@ func _do(c: String) -> void:
 				_paces.clear()
 				_pace_at = Time.get_ticks_usec()
 			_paces.append(0.0)
+		"part":                                             # part TITLE 0|1: this station is put away, or brought, as when a traveler leaves it
+			if w[2] == "0":
+				main.kitchen.drop_part(w[1])
+			else:
+				main.kitchen.bring_part(w[1])
 		"hide":                                             # hide NODE: a part of the kitchen, or every thing of a kind; again shows it
 			for n in main.kitchen.get_children():
 				if n is Node3D and (n.name == w[1] or n is Item and n.kind == w[1]):
