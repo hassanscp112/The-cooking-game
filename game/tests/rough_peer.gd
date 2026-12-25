@@ -9,6 +9,7 @@ const LATE := [0.03, 0.12]           # seconds, for packets that may arrive in a
 var inner: MultiplayerPeer
 var wrong := 0                       # packets of the kind Epic doesn't know
 var deaf := false                    # hears and says nothing, as if the cable were cut
+static var _cut: Array[MultiplayerPeer] = []      # closed while deaf: kept, so that no goodbye gets out
 var _late: Array[Array] = []         # [when, from, channel, mode, data]
 var _in: Array[Array] = []
 var _target := 0
@@ -24,7 +25,9 @@ static func around(p: MultiplayerPeer) -> RoughPeer:
 
 func around_this(p: MultiplayerPeer) -> void:
 	inner = p
-	p.peer_connected.connect(func(id: int) -> void: peer_connected.emit(id))
+	p.peer_connected.connect(func(id: int) -> void:
+		(p as ENetMultiplayerPeer).get_peer(id).set_timeout(0, 40000, 60000)      # it is the game that has to notice who is gone
+		peer_connected.emit(id))
 	p.peer_disconnected.connect(func(id: int) -> void: peer_disconnected.emit(id))
 
 
@@ -95,4 +98,7 @@ func _is_refusing_new_connections() -> bool:
 func _disconnect_peer(id: int, force: bool) -> void:
 	inner.disconnect_peer(id, force)
 func _close() -> void:
+	if deaf:
+		_cut.append(inner)
+		return
 	inner.close()

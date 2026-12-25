@@ -175,6 +175,10 @@ func _do(c: String) -> void:
 		"deaf":                                                 # deaf 1: the internet is cut, without anybody saying goodbye
 			var p: RoughPeer = Net.far.peer if "peer" in Net.far and Net.far.peer else Net.pals._api.peer
 			p.deaf = w[1] == "1"
+		"doze":                                                 # the phone slept a moment: it goes back in before the host has noticed anything
+			Net._on_cut()
+		"freeze":                                               # freeze SECONDS: stands completely still, like a weak phone that builds the kitchen
+			OS.delay_msec(int(float(w[1]) * 1000.0))
 		"untilout":                                              # until the connection is noticed to be gone
 			while Net.online:
 				await get_tree().process_frame
