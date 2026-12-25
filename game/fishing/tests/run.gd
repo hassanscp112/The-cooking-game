@@ -467,7 +467,7 @@ func _hurled() -> void:
 	it.life = 0.0
 	f._start_take(it)
 	await wait(1.2)
-	await look_at(Vector3(c.place.x + 0.5, c.head.y - 0.2, c.place.y - 6.0))
+	await look_at(Vector3(c.place.x - 3.0, c.head.y - 0.2, c.place.y + 5.2))      # dry all the way: in water it would swim off
 	var from := it.global_position
 	f.hurl = true
 	await wait(0.5)
