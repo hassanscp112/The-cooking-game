@@ -307,7 +307,7 @@ func _pour(s: Stock, to: Item, n: int, seed_: int) -> void:
 			continue
 		crumbs.fly(g, from, _way(from, to, l[1]), bed(to) if bed(to) else to)
 	if _rng.randf() < 0.6:
-		Sfx.play("nut" if float(c.size.x) > 0.006 else "shake", l[0], 0.12, 1.6)
+		Sfx.play("peas" if float(c.size.x) > 0.006 else "spice", l[0], 0.3)
 
 
 ## a cook's aim: what is poured over a vessel lands in it
@@ -358,7 +358,7 @@ func _slide(v: Item, to: Item, ml: float, seed_: int, mine: bool) -> void:
 		g.spin = Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * 3.0
 		crumbs.fly(g, from, _way(from, to, l[1]), bed(to) if bed(to) else to)
 		if _rng.randf() < 0.5:
-			Sfx.play("squish" if got.wet > Loads.DRY else "shake", from, 0.25, 1.0)
+			Sfx.play("paste" if got.wet > Loads.DRY else "spice", from, 0.35)
 
 
 ## from here straight into there
@@ -429,12 +429,29 @@ func _strike(v: Item, p: Vector2, force: float, seed_: int) -> void:
 	var m := bed(v)
 	var heard := m.strike(p.x, p.y, force, seed_)
 	_runs_over(v, m, seed_)
+	_dirty(v, m, "stone_pestle", p, 0.14)
 	var at := v.global_transform * Vector3(p.x, 0.04, p.y)
-	Sfx.play("stone", at, clampf(force * (0.12 + 0.38 * heard.stone), 0.0, 0.8), 1.15)
+	Sfx.play("pestle", at, clampf(force * (0.14 + 0.56 * heard.stone), 0.0, 0.9), 1.06 - 0.14 * force)
 	if heard.crack > 0.0:
-		Sfx.play("nut", at, clampf(0.25 + heard.crack * 0.25, 0.0, 0.8), 1.25)
+		Sfx.play("pestle_crack", at, clampf(0.15 + heard.crack * 0.25, 0.0, 0.7), 1.0)
 	if heard.soft > 0.05:
-		Sfx.play("squish", at, clampf(0.15 + heard.soft * 0.4, 0.0, 0.6), 1.1)
+		Sfx.play("paste", at, clampf(0.15 + heard.soft * 0.45, 0.0, 0.65))
+
+
+## what sticks to the tool that was in there: to the nearest one, on every PC alike
+func _dirty(v: Item, m: Mash, kind: String, p: Vector2, much: float) -> void:
+	var it: Item = null
+	var d := 0.30
+	for o in kitchen.items:
+		if o.kind == kind:
+			var far := o.global_position.distance_to(v.global_transform * Vector3(p.x, 0.05, p.y))
+			if far < d:
+				d = far
+				it = o
+	if it == null or m.soft() < 1.0:
+		return
+	var goal := clampf(m.volume() / 25.0, 0.0, 1.0) * lerpf(0.30, 1.0, smoothstep(0.12, 0.30, m.wetness())) * (1.0 - 0.6 * smoothstep(0.7, 1.0, m.wetness()))
+	Coat.of(it).dirty(m.colour(), goal, much)
 
 
 var _sore := {}                                               # number of a food -> how much it has been hit
@@ -478,7 +495,7 @@ func _burst(v: int, id: int, kind: String, grams: float, at: Vector3, done: floa
 	for k: String in soaked:
 		if Brew.KINDS.has(k) and not Crush.KINDS.has(k):
 			beds[v].wets[k] = float(beds[v].wets.get(k, 0.0)) + float(soaked[k])
-	Sfx.play("squish", kitchen.thing(v).global_transform * at, 0.5, 1.0)
+	Sfx.play("paste", kitchen.thing(v).global_transform * at, 0.6)
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
@@ -511,6 +528,11 @@ func draw(v: Item, from: Vector2, to: Vector2, how: int, force := 1.0) -> void:
 
 func _draw(v: Item, from: Vector2, to: Vector2, how: int, force: float) -> void:
 	var m := bed(v)
+	if not _hum.has(v.id):
+		_hum[v.id] = [0.0, 0.0, how]
+	_hum[v.id][0] += from.distance_to(to)
+	_hum[v.id][2] = how
+	_dirty(v, m, "stone_pestle" if how == RUB else "mixing_spoon", to, 0.02 if how == RUB else 0.05)
 	match how:
 		SPREAD:
 			m.spread(from, to, 0.62)
@@ -522,7 +544,28 @@ func _draw(v: Item, from: Vector2, to: Vector2, how: int, force: float) -> void:
 			if m.too_much() > 15.0:
 				_runs_over(v, m, int(to.x * 1e5) & 0xffff)
 			if heard.crack > 0.3:
-				Sfx.play("nut", v.global_transform * Vector3(to.x, 0.04, to.y), 0.15, 1.5)
+				Sfx.play("pestle_crack", v.global_transform * Vector3(to.x, 0.04, to.y), 0.12, 1.25)
+
+
+var _hum := {}                                                # number of a vessel -> [metres rubbed just now, metres a second, how]
+
+## stone on stone, or thick paste being pushed about: as loud as the hand is fast, for the friends' hands too
+func _sing(dt: float) -> void:
+	for id: int in _hum.keys():
+		var h: Array = _hum[id]
+		var v := kitchen.thing(id)
+		h[1] = lerpf(h[1], h[0] / maxf(dt, 0.001), 1.0 - exp(-dt * 9.0))
+		h[0] = 0.0
+		if v == null or h[1] < 0.004:
+			_hum.erase(id)
+			continue
+		var m := bed(v)
+		var at := v.global_position + Vector3.UP * 0.05
+		var thick := smoothstep(0.08, 0.35, m.wetness()) * clampf(m.volume() / 30.0, 0.0, 1.0)
+		if h[2] == RUB:
+			Sfx.hold("rub%d" % id, "pestle_rub", at, clampf(h[1] * 1.7, 0.0, 0.8) * (1.0 - 0.8 * thick))
+		if thick > 0.05:
+			Sfx.hold("mash%d" % id, "pestle_mash", at, clampf(h[1] * 1.6, 0.0, 0.6) * thick)
 
 
 var _in := {}                                                 # number of a vessel -> [frame, the food that lies in it]
@@ -562,7 +605,7 @@ func _toss(v: Item, m: Mash, from: Vector2, to: Vector2) -> void:
 	if some:
 		m.among(to, Mash.SPOON * 1.8, _pile.bind(v))
 	if some and _rng.randf() < 0.25:
-		Sfx.play("squish" if m.water() + m.oil() + Mash._sum(m.over) > 1.0 else "shake", v.global_position, 0.12, 1.3)
+		Sfx.play("toss", v.global_position, 0.3)
 
 
 ## how high the food stands here over the bottom of the vessel
@@ -628,7 +671,7 @@ func _dip(o: Item, v: Item, at: Vector2) -> void:
 	var got := m.scoop(clampf(o.mass * 1000.0 * 0.25, 3.0, 12.0), at)
 	if got.is_empty():
 		return
-	Sfx.play("squish", v.global_transform * Vector3(at.x, 0.03, at.y), 0.3, 1.2)
+	Sfx.play("paste", v.global_transform * Vector3(at.x, 0.03, at.y), 0.35)
 	var inv := o.drawn().affine_inverse()
 	loads.dab(o, inv * (v.global_transform * Vector3(at.x, m.top_at(at.x, at.y), at.y)), inv.basis * Vector3.DOWN, got)
 	if o is Food:
@@ -763,6 +806,17 @@ func _tend(v: Item, m: Mash) -> void:
 		m.among(Vector2.ZERO, m.reach, _pile.bind(v), false)
 
 
+## a dirty pestle or spoon held into water comes out clean
+func _rinse() -> void:
+	var l := kitchen.get_node_or_null("Liquids") as Liquids
+	if l == null:
+		return
+	for it in kitchen.items:
+		if Coat.ENDS.has(it.kind) and it.skin.has_node("Coat") and Coat.of(it).is_dirty():
+			if l.water_at(it.global_position) > it.global_position.y:
+				Coat.of(it).rinse()
+
+
 ## More than fits runs over the rim, a lump at every hit
 func _runs_over(v: Item, m: Mash, seed_: int) -> void:
 	var more := m.too_much()
@@ -779,6 +833,7 @@ func _runs_over(v: Item, m: Mash, seed_: int) -> void:
 
 func _process(dt: float) -> void:
 	_now += dt
+	_sing(dt)
 	for m: Dictionary in [_coat, _dressed, _sore, _in]:
 		for id: int in m.keys():
 			if kitchen.thing(id) == null:
@@ -797,6 +852,7 @@ func _process(dt: float) -> void:
 		_look = 0.0
 		for id: int in beds:
 			_tend(kitchen.thing(id), beds[id])
+		_rinse()
 	_tell += dt
 	if _tell > 0.1:
 		_tell = 0.0
@@ -842,11 +898,18 @@ func pack() -> Dictionary:
 		if not beds[id].empty():
 			out[id] = beds[id].pack()
 	out.loads = loads.pack()
+	out.coats = {}
+	for it in kitchen.items:
+		if Coat.ENDS.has(it.kind) and it.skin.has_node("Coat"):
+			out.coats[it.id] = Coat.of(it).pack()
 	return out
 
 
 func unpack(w: Dictionary) -> void:
 	loads.unpack(w.get("loads", {}))
+	for id: int in w.get("coats", {}):
+		if kitchen.thing(id) and Coat.ENDS.has(kitchen.thing(id).kind):
+			Coat.of(kitchen.thing(id)).unpack(w.coats[id])
 	for id: int in beds:
 		beds[id].wipe()
 		if w.has(id):
@@ -863,6 +926,9 @@ func tidy() -> void:
 func _wipe() -> void:
 	for id: int in beds:
 		beds[id].wipe()
+	for it in kitchen.items:
+		if it.skin.has_node("Coat"):
+			Coat.of(it).rinse()
 	loads.wipe()
 	for m: Dictionary in [_coat, _dressed, _sore, _in]:
 		m.clear()

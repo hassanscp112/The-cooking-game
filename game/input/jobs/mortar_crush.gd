@@ -143,7 +143,6 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	_want = _inside(_want + Vector2(way.x, way.z))
 	_pace = lerpf(_pace, by.length() / dt, 1.0 - exp(-10.0 * dt))
 	_calm = 0.0 if by.length() > 0.0006 else _calm + dt
-	var was := _at
 	_at = _at.lerp(_want, 1.0 - exp(-22.0 * dt))
 	var floor_ := m.foot_at(_at.x, _at.y)
 	match _state:
@@ -180,7 +179,6 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 				var to := _from.move_toward(_at, minf(0.012, _from.distance_to(_at)))
 				_part().rub(_v, _from, to, 1.0)
 				_from = to
-			Sfx.hold("grind", "grind", _v.global_position + Vector3.UP * 0.05, clampf(_at.distance_to(was) / dt * 1.6, 0.0, 0.8))
 			if _calm > 0.16 or _let:
 				_go(REST)
 		OVER:                                                 # done: it goes up again

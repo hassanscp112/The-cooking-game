@@ -16,6 +16,14 @@ extends "res://tests/play.gd"
 ##   cost                     what the busy scripts take
 
 
+var _loud := {}                                               # what goes on -> how loud it got
+
+func _process(dt: float) -> void:
+	super._process(dt)
+	for k: String in Sfx._going:
+		_loud[k] = snappedf(maxf(_loud.get(k, 0.0), Sfx._going[k].now), 0.01)
+
+
 func part() -> Mortars:
 	return main.kitchen.get_node("Mortars")
 
@@ -113,6 +121,15 @@ func _do(c: String) -> void:
 			var q := t.out(Vector2(float(w[2]), float(w[3])))
 			main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, 0.6), Vector3(q.x, t.top + 0.03, q.y)))
 			await _do("nth " + w[1])
+		"sounds":                                            # what has been heard so far, and what is heard right now
+			print("SOUNDS ", " ".join(Sfx._last.keys()), " | loudest:", _loud)
+			Sfx._last.clear()
+			_loud.clear()
+		"coat":
+			for k_ in ["stone_pestle", "mixing_spoon"]:
+				var c_ := Coat.of(thing(k_))
+				print("COAT ", k_, " ", c_.amount, " want ", c_._want, " tone ", c_._tone, " goal ", c_._goal)
+			print("COLOUR ", part().bed(thing("stone_mortar")).colour())
 		"things":
 			var t := ""
 			for it in main.kitchen.items:

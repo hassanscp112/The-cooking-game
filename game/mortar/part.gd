@@ -5,6 +5,7 @@ const FILE := "res://mortar/art/mortar.glb"
 
 var title := "Mortars"
 var node := "res://mortar/mortars.gd"
+var sounds := "res://mortar/sound/"
 var cards := {
 	stone_mortar = {model = "Mortar", file = FILE, mass = 6.0, sound = "stone",
 		solid = [{wall = [[0.050, 0.041], [0.0895, 0.080], [0.103, 0.133]], thick = 0.016, floor = 0.036}],

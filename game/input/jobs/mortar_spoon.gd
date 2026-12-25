@@ -162,7 +162,6 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 					var to := _from.move_toward(_at, minf(0.012, _from.distance_to(_at)))
 					_part().draw(_v, _from, to, Mortars.SPREAD if plate else Mortars.FOLD)
 					_from = to
-				Sfx.hold("fold", "squish", _v.global_position + Vector3.UP * 0.04, clampf(by.length() / dt * 0.5, 0.0, 0.35))
 			else:
 				_from = _at
 			return _pose(0.0, -0.25 if plate else 0.0)
@@ -173,7 +172,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			if q >= 0.5 and not _done:
 				_done = true
 				if _part().loads.scoop(it, _v, _at):
-					Sfx.play("squish", it.global_position, 0.3, 1.2)
+					Sfx.play("paste", it.global_position, 0.35)
 			if q >= 1.0:
 				_go(OVER)
 				_let = false
