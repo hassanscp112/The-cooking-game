@@ -147,8 +147,8 @@ func _cup() -> void:
 		return
 	var s := size.x / SIZE.x
 	var rows: Array = CUPS[int(side > 0)]
-	var dot := maxf(1.0, roundf(s * 2.0) * 0.5) * 1.5
-	var at := (Vector2(194, 108) * s - Vector2(8.0, 0.0) * dot).round()
+	var dot := maxf(1.0, roundf(s * 2.0) * 0.5) * 2.0
+	var at := (Vector2(196, 101) * s - Vector2(8.0, 0.0) * dot).round()
 	for y in rows.size():
 		for x in rows[y].length():
 			if rows[y][x] != ".":

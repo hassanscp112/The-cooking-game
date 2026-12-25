@@ -33,13 +33,13 @@ func fits(held: Item, hit: Dictionary) -> Item:
 			if ToolRest.belongs(o) and o.shelved and (near == null or absf(o.global_position.x - hit.position.x) < absf(near.global_position.x - hit.position.x)):
 				near = o
 		return near
-	if ToolRest.belongs(it) and it != held and it.holders.is_empty() and it.inside == null:
+	if ToolRest.belongs(it) and it != held and it.holders.is_empty() and it.inside == null and (it.kind != held.kind or it.shelved):
 		return it
 	if hit.collider == rest.body:
 		return held
 	var food := it as Food
 	if food and food.holders.is_empty() and food.inside == null and (held.kind != "knife" or ToolRest.right_for(food) != "knife"):
-		var right := rest.tool_of(ToolRest.right_for(food))
+		var right := rest.tool_of(ToolRest.right_for(food), hit.position)
 		if right and right != held and right.holders.is_empty() and right.inside == null:
 			_far = not f._near(right.global_position)
 			return held if _far else right                       # out of reach: at least the click does nothing silly
@@ -47,7 +47,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 
 
 func begin(on: Item, _at: Vector3) -> void:
-	_to = on if on != f.hand().held else null
+	var held := f.hand().held
+	_to = null if held and held.kind == on.kind else on        # the rest itself, or another one of the same: yours just goes back
 	_on = not _far
 
 

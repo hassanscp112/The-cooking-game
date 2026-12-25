@@ -16,10 +16,10 @@ var dishes := {burger = {coins = 8, word = "a burger", names = ["Stack", "Bun", 
 	drip = {say = "It should drip on my knees.", want = {what = ["burger"], has = ["melting_cheese"]}, foods = ["melting_cheese"], no = "My knees are dry."},
 	high = {say = "As high as it goes.", want = {what = ["burger"], grams = [440.0, 99999.0]}, from = 3, no = "I could see over it."},
 }}}
-var gift := {id = "burger", price = 130, look = "Crate", say = "An iron plate. I sat on it.", stands = Vector3(0.83, 1.203, -0.485), makes = ["burger"], foods = ["bun_bottom", "cheese_block"], after = ["manqal", "pan"]}
+var gift := {id = "burger", price = 130, look = "Crate", say = "An iron plate. I sat on it.", stands = Vector3(1.0, 1.0, -0.47), makes = ["burger"], foods = ["bun_bottom", "cheese_block"], after = ["pan"]}
 
 var cards := {
-	iron_plate = {model = "Plate", file = IRON, paint = PAINT, mass = 6.0, sound = "iron", hangs = true, pool = true, fries = true, most = 120.0,
+	iron_plate = {model = "Plate", file = IRON, paint = PAINT, mass = 6.0, sound = "iron", hangs = true, pool = true, fries = true, shine = 0.3, most = 120.0,
 		solid = [{wall = [[0.182, 0.0044], [0.190, 0.0066], [0.1955, 0.0125]], thick = 0.005, floor = 0.0042}], grips = [{rim = 0.200, y = 0.010}]},
 	smasher = {model = "Press", file = IRON, paint = PAINT, mass = 1.1, sound = "iron", solid = [{can = 0.0, to_y = 0.0165, r = 0.0555}, {bar = Vector3(0.046, 0.0565, 0), to = Vector3(-0.046, 0.0565, 0), r = 0.0135}],
 		grips = [{bar = Vector3(0.026, 0.0565, 0), to = Vector3(-0.026, 0.0565, 0), r = 0.0137, back = Vector3(0, 1, 0), diag = 0.0, any = true}]},

@@ -2,7 +2,7 @@ extends "res://dough/tests/run.gd"
 ## Bread for the oven: bigger pieces under both hands, pointed ends, slits with the knife, baking, slicing, a bun cut open.
 ##   godot --headless --fixed-fps 60 res://dough/tests/loaves.tscn [-- names]
 
-const HERE := Vector3(3.36, 0.89, -0.42)
+static var HERE := Places.on_table("end_left", 0.00, -0.12)
 
 var loaves: Loaves
 
@@ -256,7 +256,7 @@ func peel() -> Peel:
 	var p := thing("peel") as Peel
 	if f.hand().held != p:
 		await stand()
-		k.my_cook().place = Vector2(2.72, 0.1)
+		k.my_cook().place = Places.stand("end_left") + Vector2(0, 0.52)
 		p.lean()
 		await wait(0.2)
 		f._start_take(p)
@@ -272,7 +272,7 @@ func press_at(p: Vector3) -> void:
 
 
 func before_oven() -> void:
-	k.my_cook().place = Vector2(2.78, 2.94)
+	k.my_cook().place = Places.GROUND.oven.cook
 	k.my_cook().yaw = -PI / 2.0
 	await wait(0.4)
 
@@ -411,7 +411,7 @@ func _by_the_fire() -> void:
 	var o := oven()
 	var s: ShapedDough = buns(80.0, 0.0, [Vector2.ZERO])[0]
 	s.shelve(true)
-	s.global_position = o.spot(Vector3(3.723, 1.021, 2.469), s.flat_round())
+	s.global_position = o.spot(Vector3(4.786, 1.021, 3.625), s.flat_round())
 	var place := o.room.to_local(s.global_position)
 	var it: Item = s
 	var t := 0.0

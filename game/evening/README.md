@@ -40,6 +40,16 @@ Slips stand in a wooden rail along the counter's front edge, up to ten (`SPOTS`:
 - With food in the hand that slip comes up a little (`Papers.offered`) and is before your eyes. Pointing at a slip itself, though it is out of reach, puts the food down before it (`goes_to`, asked by `kitchen.goes_to()`).
 - `kitchen.strips`: hands put nothing down in the rail.
 
+## The pot over the campfire
+
+Whatever hangs over the fire is for everybody (`side_pot.gd`). Each traveler takes one cup of it, on the way from the counter or while it waits on its log, and sits down with it. Good: 2 coins on top of its own order (`Worth.SIDE`, a child half). Not good: none, the rest goes into the fire, and the steam over the pot draws what was wrong. **What it thinks of its own order never changes because of it.**
+
+- "Good" is only the second question of `Judge`, is it delicious. Too hot doesn't count, it cools in the cup, and neither does "fallen to pieces".
+- Nobody goes while a cook is at the pot or left it less than 7 seconds ago, when something in it is raw, when it is only water, or to something its slip says it doesn't want. Who didn't like it tries again when a cook has changed the soup. Who liked it has had its cup.
+- Two at most stand there. Children stay on the log and drink from their parent's cup. How all of that moves is `../travelers/cup.gd`; the host tastes and takes out what is in the cup (`SIDE_CUP`).
+- On the slip a little cup steams, or it is poured out (`slips[n].side`).
+- A quarter of an hour over a good fire boils away a third of it, so what was salted strongly in the morning is too salty in the evening. Water helps.
+
 ## Somebody comes back for a dish
 A page of the notebook that can be cooked here today may be ordered again: by the kind of traveler who loved it, from the next day on, and more seldom by others who heard of it (`_known` in `wishes.gd`; `COMES_BACK`, `HAS_HEARD`, `NOT_AGAIN`). Only one at a time, all others stay loose words.
 - `slips[n].page_asked` is the page's key on every device, `e.remembers(n)` its dish. The slip draws it (`Paper._remember`), and the book on the cart's column hangs open there.

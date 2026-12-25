@@ -3,7 +3,13 @@ extends "res://tests/moving.gd"
 ## (the hands and the walking come from tests/moving.gd)
 
 
-const TOGETHER := [["animal_bench", "animal_cart"], ["animal_cart", "animal_bench"]]      # nobody walks between these, the shafts of the cart lean at the bench
+const TOGETHER := [["animal_bench", "animal_cart"], ["animal_cart", "animal_bench"],      # nobody walks between these, the shafts of the cart lean at the bench
+	["manqal", "low"], ["low", "manqal"]]                                                 # and the fish's low table begins right behind the coals
+
+
+func _enter_tree() -> void:
+	OnTable.before()
+
 
 func tests() -> Array[Callable]:
 	for spot: String in Table.SPOTS:

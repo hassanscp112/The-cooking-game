@@ -6,9 +6,11 @@ const FINGER := 0.76             # under a finger the hand keeps up with it
 
 var _m: Manqal
 var _x := 0.0
+var _from := 0.0
 var _slot := -1
 var _down := false
 var _t := 0.0
+var _at := Vector3.ZERO
 
 
 func title() -> String:
@@ -22,12 +24,19 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if _m == null:
 		return null
 	var p := _m.spot(hit)
-	return held if p != Vector3.INF and _m.free_slot(p.x, not held.bare()) >= 0 else null
+	_at = p
+	return held if p != Vector3.INF and _m.free_slot(p.x) >= 0 else null
+
+
+## between the others, but right at the grip of one your other hand takes that one
+func before(it: Item) -> bool:
+	return _m != null and _m.slot_of(it.id) >= 0 and _at.z > Manqal.GRIP + 0.06
 
 
 func begin(_on: Item, at: Vector3) -> void:
 	_x = _m.to_local(at).x
-	_slot = _m.free_slot(_x, _meat())
+	_from = _x
+	_slot = _m.free_slot(_x)
 	_down = false
 	_t = 0.0
 
@@ -37,7 +46,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	if not _down:
 		var right := f.cook.camera.global_basis.x.dot(_m.global_basis.x)
 		_x = clampf(_x + drag.x * right * (FINGER if f.by_finger else MOUSE), -Manqal.HALF.x, Manqal.HALF.x)
-		var s := _m.free_slot(_x, _meat())
+		var s := _m.free_slot(_x)
 		if s >= 0 and s != _slot:
 			_slot = s
 			Sfx.buzz(8)
@@ -56,7 +65,7 @@ func _roll(it: Item) -> float:
 
 
 func work_at() -> Vector3:
-	return _m.to_global(Vector3(Manqal.slot_x(_slot) * 0.6, 0.14, -0.05))
+	return _m.to_global(Vector3(lerpf(_from, Manqal.slot_x(_slot), 0.6), 0.14, -0.05))
 
 
 func near() -> float:
@@ -79,7 +88,3 @@ func busy() -> bool:
 	Sfx.play("iron", it.global_position, 0.30, 1.25)
 	return false
 
-
-func _meat() -> bool:
-	var sk := f.hand().held as Skewer
-	return sk != null and not sk.bare()

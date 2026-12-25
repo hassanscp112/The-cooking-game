@@ -1,6 +1,6 @@
-"""Smash burgers: the flat iron plate over the manqal, the smashing iron, two halves of a bun and a block of cheese.
+"""Smash burgers: the flat iron plate, the drum of coals it stands on, the smashing iron, two halves of a bun and a block of cheese.
     python3 tools/art/burger.py SCANS_DIR game/burger/art
-Metres, Y up. The plate's zero is the middle of its underside, so is the smashing iron's. Bun and cheese are foods like any other, see
+Metres, Y up. The plate's zero is the middle of its underside, so is the smashing iron's; the drum's is on the table, under the plate's. Bun and cheese are foods like any other, see
 foodkit.py: they can be cut anywhere."""
 import math
 import os
@@ -20,12 +20,13 @@ INSIDE = [(.0, .0042), (.090, .0040), (.150, .0042), (.182, .0044), (.190, .0066
 OUTSIDE = [(.0, .0), (.180, .0), (.194, .0040), (.2005, .0120), (.2005, .0146), (.1980, .0152), (.1955, .0125)]
 R_IN, R_OUT = length(INSIDE), length(OUTSIDE)
 INNER, OUTER, STRAP, WOOD, FACE, EDGE = (2, 2, 100, 100), (106, 2, 100, 100), (210, 2, 16, 80), (230, 2, 20, 60), (2, 106, 52, 52), (58, 106, 80, 12)
-ALL = (INNER, OUTER, STRAP, WOOD, FACE, EDGE)
+DRUM, LIP, LEDGE = (2, 162, 160, 26), (2, 194, 44, 24), (52, 194, 44, 48)
+ALL = (INNER, OUTER, STRAP, WOOD, FACE, EDGE, DRUM, LIP, LEDGE)
 
 
 # ------------------------------------------------------------ iron
 def plate():
-    """a wide flat plate with a finger-high rim. Two flat irons under it lie across the manqal, and at each of their ends one can lift it"""
+    """a wide flat plate with a finger-high rim, and an eye in front and behind to lift it by"""
     p = Part()
     disc(p, OUTSIDE, OUTER, R_OUT, lambda q: tint(np.where(q[..., 1] > .010, 1., .50 + .4 * smooth(.0, .010, q[..., 1])))(q), True, .0015)
     disc(p, INSIDE, INNER, R_IN, tint(1., 1.), False, .0015)
@@ -33,8 +34,111 @@ def plate():
         path = [V(.052 * math.cos(a), .0105 - .0025 * math.sin(a), z * (.1965 + .030 * math.sin(a))) for a in np.linspace(.02, math.pi - .02, 9)]
         q, u = rods(path, .0045, 6, 1., start=V(0, 1, 0))
         p.grid(q, spot(STRAP, u[..., 0] % 1, .3 + .4 * np.linspace(0, 1, 9)[:, None] + 0 * u[..., 0]), tint(.95)(q))
-    for x in (-.118, .118):
-        bar(p, [V(x, -.0040, z) for z in (-.236, -.12, .0, .12, .236)], [.011] * 5, [.0040] * 5, STRAP, sides=4, shade=.72)
+    return p
+
+
+TALL = .112                                               # so high over the table the plate stands
+WALL = [(.020, .160), (.034, .177), (.060, .186), (.084, .186), (.100, .182)]      # height and how wide it is there
+MOUTH = math.radians(26)                                  # half as wide as the opening is
+
+
+def drum():
+    """a squat drum of riveted sheet iron on three feet. In front a mouth with a lip, where one sees the coals lie; behind six slits for the air;
+    at the cook's right a wooden ledge for the smashing iron, at the left a ring to carry it by"""
+    p = Part()
+    slits = [math.radians(90 + d) for d in (-50, -30, -10, 10, 30, 50)]
+    cook = -math.pi / 2
+    an = [cook + MOUTH * k for k in (-1, -.94, -.75, -.4, 0, .4, .75, .94, 1)]
+    for q in slits:
+        an += [q - .044, q + .044]
+    for q in np.radians(np.arange(-40, 241, 20)):
+        if min(abs((q - o + math.pi) % (2 * math.pi) - math.pi) for o in an) > .10:
+            an.append(q)
+    an = np.sort((np.array(an) - cook) % (2 * math.pi)) + cook
+    an = np.append(an, an[0] + 2 * math.pi)
+    off = (an - cook + math.pi) % (2 * math.pi) - math.pi
+    lo, hi = np.full(len(an), .034), np.full(len(an), .084)
+    m = np.abs(off) < MOUTH + 1e-6
+    hi[m] = .058 + .028 * np.sqrt(np.clip(1 - (off[m] / MOUTH) ** 2, 0, 1))
+    hole = np.array([abs((off[i] + off[i + 1]) / 2) < MOUTH and abs(off[i] - off[i + 1]) < 1 for i in range(len(an) - 1)])
+    for q in slits:
+        at = np.abs(an - q) < .05
+        lo[at], hi[at] = .042, .078
+        hole |= at[:-1] & at[1:]
+    wide = lambda y, thin: np.interp(y, [w[0] for w in WALL], [w[1] for w in WALL]) - thin
+
+    def sheet(thin, shade, out):
+        ys = [0 * lo + .020, lo, (lo + hi) / 2, hi, 0 * lo + .091, 0 * lo + .100]
+        P = np.stack([np.stack([wide(y, thin) * np.cos(an), y, wide(y, thin) * np.sin(an)], -1) for y in ys])
+        U = spot(DRUM, np.abs(off)[None].repeat(6, 0) / math.pi, 1 - (P[..., 1] - .020) / .080)
+        p.grid(P, U, tint(shade)(P), flip=out)
+        t = p.t[-1].reshape(5, len(an) - 1, 2, 3)
+        keep = np.ones((5, len(an) - 1), bool)
+        keep[1:3, hole] = False
+        p.t[-1] = t[keep].reshape(-1, 3)
+        return P
+    A, B = sheet(.0, 1., True), sheet(.0045, .42, False)
+    T = []
+    for j in np.nonzero(hole)[0]:                          # the edges of the openings show how thick the sheet is
+        for a, b in (((1, j), (1, j + 1)), ((3, j), (3, j + 1))) + tuple(((i, k), (i + 1, k)) for i in (1, 2) for k, o in ((j, j - 1), (j + 1, (j + 1) % len(hole))) if not hole[o]):
+            T += [[A[a], A[b], B[b]], [A[a], B[b], B[a]], [A[b], A[a], B[b]], [B[b], A[a], B[a]]]
+    p.flat(T, np.broadcast_to(spot(STRAP, .5, .2), (len(T), 3, 2)), np.broadcast_to([.55, 0, 0, 1], (len(T), 3, 4)))
+    rim = np.stack([A[-1], (A[-1] + B[-1]) / 2 + V(0, .003, 0), B[-1]])
+    p.grid(rim, spot(STRAP, np.array([0, .5, 1])[:, None].repeat(len(an), 1), np.abs(off)[None].repeat(3, 0) / math.pi), tint(1.15)(rim), flip=True)
+    disc(p, [(.0, .012), (.120, .012), (.160, .020)], OUTER, R_OUT, tint(.45), True)
+    disc(p, [(.156, .024), (.0, .024)], OUTER, R_OUT, tint(.25), True)
+    way = lambda a: V(math.cos(a), 0, math.sin(a))
+    for a in np.radians((90, 207, 333)):                   # three lugs carry the plate, three feet the drum
+        e = V(-math.sin(a), 0, math.cos(a)) * .013
+        lug = [way(a) * r + V(0, y, 0) + e * k for r, y in ((.186, .098), (.186, TALL), (.160, TALL), (.160, .092)) for k in (-1, 1)]
+        T = []
+        for i, j, k, l in ((0, 1, 3, 2), (2, 3, 5, 4), (4, 5, 7, 6), (0, 2, 4, 6), (1, 7, 5, 3)):
+            f = [lug[n] for n in (i, j, k, l)]
+            mid = np.mean(lug, 0)
+            f = f if np.cross(f[1] - f[0], f[2] - f[0]) @ (np.mean(f, 0) - mid) > 0 else f[::-1]
+            T += [[f[0], f[1], f[2]], [f[0], f[2], f[3]]]
+        p.flat(T, np.broadcast_to(spot(STRAP, .5, .3), (len(T), 3, 2)), np.broadcast_to([.9, 0, 0, 1], (len(T), 3, 4)))
+        q, u = rods([way(a) * r + V(0, y, 0) for r, y in ((.128, .020), (.158, .016), (.172, .004), (.182, .004))], .0085, 5, 1., start=V(0, 1, 0))
+        p.grid(q, spot(STRAP, u[..., 0] % 1, .4 + .3 * np.linspace(0, 1, 4)[:, None] + 0 * u[..., 0]), tint(.7)(q))
+        ends(p, q[-1], way(a), (.6, 0, 0, 1))
+        p.u[-1][:] = spot(STRAP, .5, .5)
+    for a in np.radians((-138, -122, -58, -42, -20, 0, 20, 160, 180, 200, 80, 100, 120, 60, 40, 140)):      # rivets in the band
+        c, n = way(a) * .1862 + V(0, .0925, 0), way(a)
+        e, h = V(-n[2], 0, n[0]), V(0, 1, 0)
+        rim = [c + (e * math.cos(t) + h * math.sin(t)) * .0050 for t in np.arange(5) * 2 * math.pi / 5]
+        T = [[c + n * .0036, rim[(i + 1) % 5], rim[i]] for i in range(5)]
+        if np.cross(T[0][1] - T[0][0], T[0][2] - T[0][0]) @ n < 0:
+            T = [[t[0], t[2], t[1]] for t in T]
+        p.flat(T, np.broadcast_to(spot(STRAP, .5, .1), (5, 3, 2)), np.broadcast_to([1.1, 0, 0, 1], (5, 3, 4)))
+    # the lip under the mouth
+    zs = [(-.160, .078, 0.), (-.195, .078, 0.), (-.222, .072, .0), (-.234, .058, .004), (-.240, .046, .0125)]
+    xs = [(-1, .015), (-.93, .003), (-.5, .0), (.0, .0), (.5, .0), (.93, .003), (1, .015)]
+    for down, shade, flip in ((0, .85, True), (-.004, .6, False)):
+        q = np.array([[V(x * w, .031 + max(y, up) + down, z) for x, y in xs] for z, w, up in zs])
+        n = np.array([[(1, x * .5 + .5) for x, _ in xs]] * 5)[..., 1]
+        p.grid(q, spot(LIP, n, np.linspace(0, 1, 5)[:, None].repeat(7, 1)), tint(shade)(q), closed=False, flip=flip)
+    # the wooden ledge, cut round so that it lies against the drum
+    zs = np.array([-.100, -.094, -.080, -.045, 0, .045, .080, .094, .100])
+    outer = np.array([-.330, -.345, -.352, -.354, -.355, -.354, -.352, -.345, -.330])
+    inner = -np.sqrt(.190 ** 2 - zs ** 2)
+    x = np.stack([inner + (outer - inner) * t for t in (0, .5, 1)], 1)
+    Q = {}
+    for y, shade in ((.096, 1.), (.080, .5)):
+        q = np.stack([x, 0 * x + y, zs[:, None].repeat(3, 1)], -1)
+        Q[y] = q
+        p.grid(q, spot(LEDGE, (x + .355) / .20, (zs[:, None].repeat(3, 1) + .1) / .2), tint(shade, 0, 1.)(q), closed=False, flip=y < .09)
+    ring = lambda q: np.concatenate([q[:, 2], q[::-1, 0], q[:1, 2]])
+    q = np.stack([ring(Q[.096]), ring(Q[.080])])
+    n = q.shape[1]
+    p.grid(q, spot(LEDGE, np.array([.02, .10])[:, None].repeat(n, 1), np.linspace(0, 3, n)[None].repeat(2, 0) % 1), tint(.72, 0, 1.)(q), soft=False, flip=False)
+    for z in (-.060, .060):
+        bar(p, [V(-.176, .036, z), V(-.20, .044, z), V(-.335, .077, z)], [.008] * 3, [.0032] * 3, STRAP, sides=4, shade=.8)
+    # and the ring
+    c = V(.1895, .066, 0)
+    bar(p, [c + V(0, .010, -.012), c + V(.004, .010, 0), c + V(0, .010, .012)], [.003] * 3, [.009] * 3, STRAP, sides=4, shade=.9)
+    path = [c + V(.004 + .010 * (1 - math.cos(t)) * .5, -.012 + .022 * math.cos(t), .024 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 12)[:-1]]
+    q, u = rods(path + [path[0]], .0040, 5, 1., closed=True, start=V(1, 0, 0))
+    p.grid(q, spot(STRAP, u[..., 0] % 1, .5 + 0 * u[..., 0]), tint(1.)(q))
     return p
 
 
@@ -100,6 +204,26 @@ def iron_sheet():
     g = (c @ [.3, .59, .11])[..., None]
     c = c * (1 + .7 * (g / g.mean() - 1)) * (.98 - .34 * smooth(.14, .0, v) - .34 * smooth(.86, 1., v) - .22 * np.exp(-((v - .5) / .22) ** 2))[..., None] * .95
     P_.region(img, WOOD, c)
+    c, _, x, y = metal(DRUM, .255, .75, 13., .40, 23)      # u: from the mouth round to the back, v: from the rim down
+    u, v = P_.grid(DRUM)
+    rust = Scan(os.path.join(SCANS, 'iron_rust-smooth'), .55, .9, (1.0, .86, .74)).at(u * 1.4 + .2, v * .25 + .6)
+    n = P_.N1(np.stack([u * 8., v * 1.4, 0 * u], -1), 3.)
+    k = (np.clip(.30 + .75 * smooth(.35, .75, n) * smooth(.30, .9, v), 0, .8) * smooth(.04, .20, u))[..., None]
+    c = c * (1 - k) + rust / (rust.mean() + 1e-6) * .185 * k
+    c = c * (1 - .80 * smooth(.30, .12, u + .10 * n) * smooth(1.0, .15, v))[..., None]                       # soot over the mouth
+    c = c * np.where((v > .165) & (v < .215), .55, np.where(v <= .165, 1.25, 1.))[..., None]      # the band that holds the rim
+    P_.region(img, DRUM, c)
+    c, _, _, _ = metal(LIP, .200, .5, 7., .45, 29)
+    u, v = P_.grid(LIP)
+    P_.region(img, LIP, c * (1 - .55 * smooth(.6, .0, v))[..., None])
+    old = Scan(os.path.join(SCANS, 'wood_oiled-worn-table'), .85, .75, (1.02, .94, .84))
+    u, v = P_.grid(LEDGE)
+    c = old.at(u * .20 + .1, v * .20 + .35)
+    g = (c @ [.3, .59, .11])[..., None]
+    c = c * (1 + .8 * (g / g.mean() - 1)) / g.mean() * .20
+    c = c * (1 - .40 * smooth(.40, .20, np.abs(np.hypot((u - .36) * 1.0, v - .52) - .0) + .02 * P_.N2(np.stack([u * 9, 0 * u, v * 9], -1), 2.)))[..., None]      # where the hot iron has stood for years
+    c = c * (1 - .5 * (smooth(.06, .0, v) + smooth(.94, 1., v) + smooth(.05, .0, u)))[..., None]
+    P_.region(img, LEDGE, c)
     near = np.zeros((SIZE, SIZE), bool)
     for x, y, w, h in ALL:
         near[y:y + h, x:x + w] = True
@@ -252,5 +376,5 @@ print('\n'.join(notes))
 Image.fromarray((iron_sheet() * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, 'iron.png'), optimize=True)
 g2 = Glb2()
 m2 = g2.material('iron')
-print('irons', plate().put(g2, 'Plate', m2) + press().put(g2, 'Press', m2))
+print('irons', plate().put(g2, 'Plate', m2) + press().put(g2, 'Press', m2) + drum().put(g2, 'Drum', m2))
 g2.save(os.path.join(OUT, 'iron.glb'))

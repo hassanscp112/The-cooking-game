@@ -2,15 +2,18 @@ extends "res://dough/tests/run.gd"
 ## The flat bread: the pile, how it lies, hangs and wraps, what is in it, and what friends are sent. No screen needed.
 
 
+func _enter_tree() -> void:
+	OnTable.before()                                         # these checks were written for the cart's table as it was
+
+
 func tests() -> Array:
 	return [_pile, _shapes, _wraps, _hangs, _holds, _stains, _late, _whirls, _whirls_by_finger, _bakes, _late_from_the_iron, _costs]
 
 
 const Play := preload("res://tests/play.gd")
-const IRON := Vector3(0.80, 1.215, -0.485)
 
 
-func one(at := Vector3(3.42, 0.89, -0.42)) -> Flatbread:
+func one(at := Places.on_table("end_left", 0.00, -0.06)) -> Flatbread:
 	return k.make("flatbread", k.new_id(), Transform3D(Basis(), at)) as Flatbread
 
 
@@ -151,13 +154,13 @@ func _late() -> void:
 	b.soak(b.global_position, 4.0, Color(0.5, 0.2, 0.05, 0.9))
 	b.wrap(0.2, 0.05, 0.036, 1.0)
 	b.eaten_to(0.3)
-	var o := one(Vector3(3.42, 0.89, -0.1))
+	var o := one(Places.on_table("end_left", -0.32, -0.05))
 	o.unpack(b.pack())
 	check("a late friend gets the same bread", o.shut() and o.filling.size() == 1 and o.filling[0].own == PackedByteArray([1, 2]) and o.stains.size() == 1 and absf(o.eaten - 0.3) < 0.001 and o.roll.is_equal_approx(b.roll), [o.how, o.roll, o.filling, o.stains])
 	check("small enough to send", b.pack().size() < 600, b.pack().size())
 	k.vanish(b)
 	k.vanish(o)
-	var d := k.make("dough", k.new_id(), Transform3D(Basis(), Vector3(3.42, 0.89, -0.42))) as Dough
+	var d := k.make("dough", k.new_id(), Transform3D(Basis(), Places.on_table("end_left", 0.00, -0.06))) as Dough
 	await wait(2.0)
 	check("a dough nobody has touched needs nothing", d.pack().is_empty(), d.pack().size())
 	k.vanish(d)
@@ -167,7 +170,7 @@ func _late() -> void:
 func _takes_a_sheet() -> Dough:
 	clear()
 	await stand()
-	var d := Play.sheet(k, Vector3(3.42, 0.89, -0.42), 210.0, 0.095)
+	var d := Play.sheet(k, Places.on_table("end_left", 0.00, -0.06), 210.0, 0.095)
 	await wait(0.5)
 	await look(d.global_position)
 	await click()
@@ -244,7 +247,7 @@ func _lays_on_iron() -> Flatbread:
 	var plate := thing("iron_plate")
 	k.thing(36101).global_position = Vector3(0.2, 1.0, 0.3)
 	k.get_node("Frying").irons[plate.id].heat = 0.85
-	Play.sheet(k, IRON, 210.0, 0.135)
+	Play.sheet(k, plate.global_position + Vector3(-0.03, 0.013, 0.0), 210.0, 0.135)
 	for i in 30:
 		await wait(0.1)
 		for it in k.items:
@@ -283,7 +286,7 @@ func _bakes() -> void:
 	await wait(1.2)
 	check("and turns it over", b.turned == 1.0 and b.turning == 0.0, [b.turned, b.turning])
 	check("the brown side looks up now", o.mean(o.spot, 0) >= under and o.mean(o.spot, 1) < under, [o.mean(o.spot, 0), o.mean(o.spot, 1)])
-	check("on the iron, not in it", b.global_basis.y.y > 0.98 and absf(b.global_position.y - 1.2112) < 0.006, b.global_position)
+	check("on the iron, not in it", b.global_basis.y.y > 0.98 and absf(b.global_position.y - thing("iron_plate").global_position.y - 0.0082) < 0.006, b.global_position)
 	var most := 0.0
 	for i in 40:
 		await wait(0.2)
@@ -303,7 +306,7 @@ func _bakes() -> void:
 	check("forgotten it burns", bones.sum_up().z > 0.15 and bakery.eats(b).bites[0].black > 0.15, bones.sum_up())
 	check("only what lies on the iron", bones.mean(bones.ground, 0) < 0.3, bones.mean(bones.ground, 0))
 	k.vanish(b)
-	var thick := k.make("dough", k.new_id(), Transform3D(Basis(), IRON + Vector3.UP * 0.03)) as Dough
+	var thick := k.make("dough", k.new_id(), Transform3D(Basis(), thing("iron_plate").global_position + Vector3(-0.03, 0.043, 0.0))) as Dough
 	await wait(2.0)
 	check("a whole lump doesn't become a flat bread", is_instance_valid(thick) and k.items.has(thick))
 	k.vanish(thick)
@@ -316,7 +319,7 @@ func _late_from_the_iron() -> void:
 	await wait(4.0)
 	k.get_node("Frying").irons[thing("iron_plate").id].heat = 0.0
 	var data := b.pack()
-	var o := one(Vector3(3.42, 0.89, -0.42))
+	var o := one(Places.on_table("end_left", 0.00, -0.06))
 	o.unpack(data)
 	var a := b.own_baking()
 	var z := o.own_baking()

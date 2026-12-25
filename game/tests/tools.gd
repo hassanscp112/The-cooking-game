@@ -6,16 +6,62 @@ const Beast := preload("res://tests/beast.gd")
 var _off := []
 
 
+func _enter_tree() -> void:
+	OnTable.before()                                         # these checks were written for the cart's table as it was
+
+
 func _all() -> Array:
-	return [_take_and_swap, _thrown_down, _wrong_tool, _whole_leg, _through_the_bone, _big_ones, _by_finger_too, _hollow, _sheets, _to_the_last_sheet, _sheets_by_finger, _carving]
+	return [_four_knives, _take_and_swap, _thrown_down, _wrong_tool, _whole_leg, _through_the_bone, _big_ones, _by_finger_too, _hollow, _sheets, _to_the_last_sheet, _sheets_by_finger, _carving]
 
 
+## the one in the hand, or the first one that lies there
 func tool(kind: String) -> Item:
-	return (k.get_node("Tools") as ToolRest).tool_of(kind)
+	var held := f.hand().held
+	return held if held and held.kind == kind else (k.get_node("Tools") as ToolRest).tool_of(kind)
 
 
 func home(kind: String) -> bool:
-	return tool(kind).shelved and tool(kind).global_position.distance_to(ToolRest.home(kind).origin) < 0.001
+	return tool(kind).shelved and at_home(tool(kind))
+
+
+func at_home(it: Item) -> bool:
+	return it.shelved and it.global_position.distance_to(ToolRest.home_of(it).origin) < 0.001
+
+
+func knives() -> Array:
+	return k.items.filter(func(it: Item) -> bool: return it.kind == "knife" and ToolRest.belongs(it))
+
+
+## four of the same: each has its own notch, and whichever a cook takes goes back into it
+func _four_knives() -> void:
+	var all := knives()
+	check("four of the same knife", all.size() == 4 and all.all(at_home), all.size())
+	for a: Item in all:
+		for b: Item in all:
+			if a != b and a.global_position.distance_to(b.global_position) < 0.038:
+				check("each lies by itself", false, [a.id, b.id])
+	for it: Item in all:
+		await click(it.global_transform * Vector3(0, 0, 0.04))
+		await wait(0.8)
+		check("a click takes that one", f.hand().held == it, [it.id, f.hand().held])
+		var next: Item = all[(all.find(it) + 1) % 4]
+		await click(next.global_transform * Vector3(0, 0, 0.04))
+		await wait(0.9)
+		check("a click on another one only puts it back", f.hand().held == null and all.all(at_home), f.hand().held)
+	var mine: Item = all[2]
+	mine.shelve(false)
+	mine.global_transform = Transform3D(Basis(Vector3.UP, 2.0) * Basis(Vector3.BACK, PI / 2), Vector3(0.0, Kitchen.TOP + 0.03, -0.62))
+	mine.reset_physics_interpolation()
+	await wait(0.5)
+	check("the nearest free one is offered", (k.get_node("Tools") as ToolRest).tool_of("knife", ToolRest.home_of(all[3]).origin) == all[3])
+	await click(tool("cleaver").global_position)
+	await wait(0.8)
+	await click(mine.global_position)
+	await wait(1.0)
+	check("one that lies on the table is changed for the cleaver", f.hand().held == mine and home("cleaver"), f.hand().held)
+	await click(ToolRest.AT + Vector3(-0.10, Kitchen.TOP + 0.04, -0.08))
+	await wait(0.8)
+	check("and goes home to its own notch", all.all(at_home))
 
 
 func _take_and_swap() -> void:
