@@ -44,13 +44,13 @@ uniform float gape = 0.0;               // metres for every metre above the edge
 uniform float gape_most = 0.004;
 uniform float limp = 0.0;               // a thin sheet folds over to the blade's side while it is cut: radians for every metre above the edge
 uniform float hang = 0.0;               // it hangs over something with its middle: how much it bends, one over metres. Less than 0: its ends stand up
+uniform vec4 across = vec4(0.0);        // w: where that middle is, along edge.xyz
 // one half of a leg whose bone is taken out: it rolls to its side behind the blade
 uniform float rolls = 0.0;              // how far at most, radians
 uniform float roll_at = 0.0;            // where along Z the blade is; it goes towards -Z
 uniform vec3 roll_on = vec3(0.0);       // the bone runs through here
 uniform vec3 roll_way = vec3(0.0, 0.0, 1.0);        // and that way
 uniform vec2 roll_far = vec2(0.05, 0.07);           // how far to the side, and how long behind the blade it takes
-uniform vec4 across = vec4(0.0);        // w: where that middle is, along edge.xyz
 
 uniform float lit = 0.0;                // what you aim at catches light
 uniform vec4 mark = vec4(0.0);          // where the next cut will go: normal, and where along it

@@ -2,7 +2,7 @@ extends "res://tests/hands_sheet.gd"
 ## The motions of the dough, looked at and measured like every tool (see hands_sheet.gd). Most of them are done with empty hands.
 ##   godot res://dough/tests/hands.tscn -- OUT_DIR|check [knead pull mix roll cut join cover bread_turn bread_carry ...]
 
-const ALL := ["knead", "pull", "mix", "roll", "cut", "join", "cover", "bread_turn", "bread_carry", "sheet_carry", "stretch"]
+const ALL := ["knead", "pull", "mix", "roll", "cut", "join", "cover", "bread_turn", "bread_carry", "sheet_carry", "stretch", "chop", "toss"]
 
 
 func _ready() -> void:
@@ -93,6 +93,35 @@ func _motion(what: String) -> void:
 			c.place = Vector2(-1.1, -1.12)
 			spot = on.global_position
 			press = false
+		"chop", "toss":
+			_thing("dough").global_position = Vector3(3.7, 0.89, -0.8)
+			for i in k.items.duplicate():
+				if i is Ribbons or i is Dough and i.id != Bakery.PIN + 1:
+					k.vanish(i)
+			var d: Dough = sheet(k, spot, 400.0, 0.16)
+			for i in 2:
+				d.take_edge(Vector2(1, 0))                   # away from the cook, as a cook does it
+				for n in 20:
+					d.fold_to(d.fold_most() * n / 19.0)
+					await get_tree().process_frame
+				d.let_edge()
+				await _wait(0.8)
+			spot = d.global_position
+			on = d
+			if what == "chop":
+				f._start_take(_thing("knife"))
+				await _wait(1.4)
+				move = "side"
+				secs = 3.0
+			else:
+				var all: NoodleCuts = NoodleCuts.at(k)
+				var s := all.begin(d, 1.0)
+				while s.left_over() > 0.001:
+					all.slice(s, minf(s.now_at() + 0.005, s.to))
+				all.finish(s)
+				on = s
+				spot = s.global_transform * s.shapes_middle()
+				secs = 1.2
 		"stretch":
 			_thing("dough").global_position = Vector3(3.7, 0.89, -0.8)
 			f._start_take(sheet(k, spot, 230.0, 0.10))
