@@ -17,6 +17,7 @@ for v in me.vertices:
 weights /= np.maximum(weights.sum(1, keepdims=True), 1e-9)
 skin = np.c_[np.array([v.co for v in me.vertices]), np.ones(len(me.vertices))]
 UNDER = weights[:, [IN_ORDER.index(n) for n in IN_ORDER if not n.startswith(('tail', 'ear', 'head'))]].sum(1) > .5
+BELLY = weights[:, [IN_ORDER.index(n) for n in IN_ORDER if n.startswith('spine')]].sum(1) > .6
 TRUNKS = weights[:, [IN_ORDER.index(n) for n, _ in TRUNK[:-1]]].sum(1) > .6
 
 
@@ -201,15 +202,20 @@ SIDE = [(0., 186), (.25, 228), (.5, 280), (.75, 326), (1., 352)]
 calm = lay_tail(on_floor(ring_pose(0), -.010, TRUNKS), RING)              # it lies on its flank and its belly; what is under it of its legs nobody sees
 write('sleep', [basis(lay_tail((ring_pose(math.sin(2 * math.pi * i / 105))[0], calm[1]), RING)) for i in range(106)])
 if BODY == 'cat':
-    low = lay_tail(on_floor(loaf_pose(0)), SIDE)
+    low = lay_tail(on_floor(loaf_pose(0), -.003, BELLY), SIDE)               # it lies on its belly, and nobody sees what is under it of its rump and paws
     write('loaf', [basis(lay_tail((loaf_pose(math.sin(2 * math.pi * i / 105))[0], low[1]), SIDE)) for i in range(106)])
     stand, lie = read('idle', 1), basis(low)
-    write('lie_down', way(stand, lie, 32, ('neck', 'head', 'tail')))
-    write('get_up', way(lie, stand, 28, ('tail',)))
-else:
+    write('lie_down', way(stand, lie, 32, ('neck', 'head', 'tail'), BELLY, -.003))
+    write('get_up', way(lie, stand, 28, ('tail',), BELLY, -.003))
+else:                                                    # that one lay on its paws, with air under its belly
+    deep = drawn(*read('loaf', 1))[BELLY, 2].min() + .003
+    print('loaf goes down by %.0f mm' % (1000 * deep))
+    for clip, from_, to in (('loaf', 1, 1), ('lie_down', 0, 1), ('get_up', 1, 0)):
+        a, b = (int(x) for x in bpy.data.actions[clip].frame_range)
+        write(clip, [(q, loc + W3['pelvis'].inverted() @ V((0, 0, -deep * (from_ + (to - from_) * smooth((i - a) / (b - a)))))) for i, (q, loc) in ((i, read(clip, i)) for i in range(a, b + 1))])
     lie = read('loaf', 1)
-write('curl_up', way(lie, basis(calm), 44, ('neck', 'head', 'tail'), TRUNKS, -.011))
-write('wake', way(basis(calm), lie, 40, ('tail',), TRUNKS, -.011))
+write('curl_up', way(lie, basis(calm), 44, ('neck', 'head', 'tail'), BELLY, -.011))
+write('wake', way(basis(calm), lie, 40, ('tail',), BELLY, -.011))
 
 # ------------------------------------------------------------ where its face would sink into the floor, the head lies higher
 hb = rig.pose.bones['head']
