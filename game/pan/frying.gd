@@ -86,6 +86,7 @@ func _ready() -> void:
 	_bring("falafel_mould", Transform3D(Basis(Vector3.UP, 0.9), Vector3(0.655, Kitchen.TOP + 0.001, -0.600)))
 	_bring("pan_turner", Transform3D(Basis(Vector3.UP, PI - 0.06) * Basis(Vector3.RIGHT, deg_to_rad(25.5)), Vector3(0.575, Kitchen.TOP + 0.015, -0.455)))
 	_store("egg", "Nest", Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.630, Kitchen.TOP, -0.070)), [Transform3D(Basis.from_euler(Vector3(0.10, 0.8, 0.0)), Vector3(0.0, 0.066, 0.004))], Vector3(0.080, 0.022, 0.080))
+	_store("dihn", "Butter_Pot", Transform3D(Basis(Vector3.UP, 2.2), Vector3(0.305, Kitchen.TOP, -0.625)), [Transform3D(Basis.from_euler(Vector3(0.22, 0.7, 0.10)), Vector3(-0.006, 0.039, -0.004))], Vector3(0.044, 0.026, 0.044))
 	_look()
 
 
@@ -257,8 +258,8 @@ func _empty() -> void:
 
 ## the box around a thing: [half its size, where and how it lies in the thing]
 static func box_of(o: Item) -> Array:
-	if o is Egg or o is Curd:
-		return o.box()
+	if o is Egg or o is Curd or o is ButterLump:
+		return o.in_pan_box()
 	if o is Food:
 		var b: Array = o.box()
 		return [b[0], Transform3D(b[1], o.heart())]
@@ -271,6 +272,7 @@ func _take_in(pan: Item, o: Item, v: Vector3, w: Vector3) -> void:
 	var b := box_of(o)
 	var bit := t.add(o.id, b[0], b[1], o.global_transform, v, w)
 	bit.wet = o is Egg and o.wet and o.landed
+	bit.slick = 0.16 if o is ButterLump else 1.0
 	o.ride(null)
 	o.inside = pan
 	o.afloat = true                                        # somebody else moves it, everywhere alike
@@ -312,6 +314,8 @@ func _physics_process(_dt: float) -> void:
 			if not o.card.get("food", false) or o.freeze or o.inside or o.carrier or o.holders or o.afloat or o is Dough or o.card.has("bakes") or o.card.has("bulk"):
 				continue
 			var p := inv * o.global_position
+			if pan.holders and o.linear_velocity.y > -0.3:         # what was just tipped out isn't scooped up again on the way back
+				continue
 			if p.y < 0.075 and p.y > -0.01 and Vector2(p.x, p.z).length() < t.brim.x and o.wide() < t.plain + 0.002 and o.linear_velocity.y < 0.6:
 				var v := o.linear_velocity
 				var w := o.angular_velocity
@@ -348,9 +352,10 @@ func _spill(pan: Item, b: Tumble.Bit) -> void:
 		o.set_boss(kitchen.me())
 		var v := b.v.limit_length(3.0)
 		if into and v.y < 0.5:                               # a cook's aim: what is tipped over a bowl lands in the bowl
-			var fall := sqrt(2.0 * maxf(0.02, o.global_position.y - kitchen.rim_of(into)) / 9.8)
+			var flat := flat_of(into)
+			var fall := sqrt(2.0 * maxf(0.02, o.global_position.y - into.global_position.y - flat.y) / 9.8)
 			var to := into.global_position - o.global_position
-			var room := maxf(0.0, into.round_part() - o.wide() - 0.02)
+			var room := maxf(0.0, flat.x - o.wide() - 0.02)
 			var off := Vector3(to.x, 0, to.z)
 			v = (off.limit_length(maxf(0.0, off.length() - room * 0.6)) / fall).limit_length(1.2) + Vector3.UP * minf(v.y, 0.0) * 0.5
 		o.fly(v, b.w.limit_length(12.0))
@@ -360,16 +365,31 @@ func _spill(pan: Item, b: Tumble.Bit) -> void:
 			_hear_out.rpc(pan.id, o.id, o.global_transform, v)
 
 
+## How wide a thing is on which food can be laid, and how high over its own middle that is: a vessel, a tray, a bread. Zero: nothing for food
+static func flat_of(o: Item) -> Vector2:
+	if o.is_vessel():
+		return Vector2(o.round_part(), o.card.solid[0].wall[-1][1])
+	if o is Dough:
+		return Vector2(o.radius, o.tall) if o.tall < 0.035 else Vector2.ZERO
+	if o.card.has("tray") and not o.card.has("points") and o.global_basis.y.y > 0.9:
+		return Vector2(minf(o.card.tray.x, o.card.tray.z), o.card.tray.y)
+	return Vector2.ZERO
+
+
 ## the vessel that is meant: the nearest one below
 func _under(p: Vector3, pan: Item) -> Item:
 	var best: Item = null
 	var least := 0.13
+	var high := -INF
 	for o in kitchen.items:
-		if o != pan and o.is_vessel() and p.y > o.global_position.y - 0.02:
-			var far := Vector2(p.x - o.global_position.x, p.z - o.global_position.z).length() - o.round_part()
-			if far < least:
-				least = far
+		var wide := flat_of(o).x
+		if o != pan and wide > 0.045 and p.y > o.global_position.y - 0.02:
+			var far := Vector2(p.x - o.global_position.x, p.z - o.global_position.z).length() - wide
+			var top := o.global_position.y + flat_of(o).y
+			if maxf(far, 0.0) < least or far <= 0.0 and least <= 0.0 and top > high:      # of a plate on a tray, the plate
+				least = maxf(far, 0.0)
 				best = o
+				high = top
 	return best
 
 
@@ -418,6 +438,10 @@ func _process(dt: float) -> void:
 			_pan(pan, dt, beat, hot, smoky)
 	holds.frame()
 	blaze.frame(dt)
+	_limp -= dt
+	if _limp < 0.0:
+		_limp = 0.2
+		_hang_down()
 	if tell and kitchen.host():
 		_report()
 		_find_batter()
@@ -451,6 +475,7 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 			t.drop(t.bits[i].id)
 	if t.bits.is_empty() and not t.awake:
 		t.frame(pan.drawn(), dt)
+		iron_.fizz.clear()
 		_wet_iron(pan, iron_, was, dt)
 		_boils(pan, iron_, dt, hot)
 		_smokes(pan, iron_, dt, smoky)
@@ -462,6 +487,7 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 	t.blades = _in_here(pan)
 	_run_eggs(pan, iron_, was, dt)
 	falafels.look_after(pan, iron_, dt)
+	_melt(iron_, dt)
 	t.frame(pan.drawn(), dt)
 	for b in t.bits:
 		kitchen.thing(b.id).global_transform = t.place(b).orthonormalized()
@@ -1011,7 +1037,7 @@ func _run_eggs(pan: Item, i: Skillet, was: Vector3, dt: float) -> void:
 				e.wet = false
 				b.stuck = 0.0
 				b.glued = false
-				var c := e.box()
+				var c := e.in_pan_box()
 				b.half = c[0]
 				b.box = c[1]
 				b.flat = c[0].x
@@ -1130,6 +1156,18 @@ func _batter_now(pan_id: int, id: int, w: float, y: float) -> void:
 	e.mass = (e.white + e.yolk) * 0.001
 
 
+var _limp := 0.0
+
+## set eggs that are not in a pan lie on whatever there is
+func _hang_down() -> void:
+	for it in kitchen.items:
+		if it is Egg and not it.wet:
+			if it.inside and pans.has(it.inside.id):
+				it.flat()
+			elif it.holders or it.inside or it.carrier or it.pace().length() < 0.05:
+				it.drape()
+
+
 ## a yolk breaks: whoever has the pan, or works in it, says so
 func break_yolk(e: Egg) -> void:
 	e.break_yolk()
@@ -1164,6 +1202,26 @@ func _look_after_splats(dt: float) -> void:
 # ---------------------------------------------------------------- hot iron
 
 ## the film of fat, the oil that stands in it, and what has burnt on
+## butter gets small while it lies there, and wanders about on its own film: the same way for everybody
+func _melt(i: Skillet, dt: float) -> void:
+	for b in i.t.bits:
+		var o := kitchen.thing(b.id) as ButterLump
+		if o == null or o.warm <= 0.0:
+			continue
+		var c := o.in_pan_box()
+		if absf(c[0].x - b.half.x) > 0.0003:
+			var l := b.at * b.box.affine_inverse()
+			b.half = c[0]
+			b.box = c[1]
+			b.flat = c[0].x
+			b.at = l * b.box
+			i.t.wake()
+		if b.air < 0.05 and i.t.speed.length() < 0.05 and i.t.spin.length() < 0.1:
+			var a := o.id * 2.4 + o.left * 9.0
+			var l := i.t.now.affine_inverse() * b.at.origin
+			b.v += (i.t.now.basis * (Vector3(cos(a), 0, sin(a)) * 0.030 - Vector3(l.x, 0, l.z) * 0.35) - b.v) * minf(1.0, o.warm * dt * 40.0) * Vector3(1, 0, 1)
+
+
 func _wet_iron(pan: Item, i: Skillet, was: Vector3, dt: float) -> void:
 	var b := i.brew
 	var ml := (b.amount() if b else 0.0) + i.juice + i.sauce * 0.7
@@ -1287,7 +1345,7 @@ func _report() -> void:
 		for b in i.t.bits:
 			var o := kitchen.thing(b.id)
 			var s: Skillet.Sear = sears.get(b.id)
-			if o == null or s == null:
+			if o == null or s == null or o is ButterLump:
 				continue
 			var drinks := 0.0 if o is Egg or o is Curd and o.kind == "curd" else all.thirst(o, 0.5) * greedy
 			if drinks > 0.05 and i.fat() > 1.0 and i.pool.depth(0, 0) >= 0.0:

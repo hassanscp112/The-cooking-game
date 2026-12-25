@@ -47,6 +47,7 @@ class Bit:
 	var light := 1.12                   # how well: under 1 it sinks
 	var wet := false                    # a raw egg: it lies where it lies, nothing pushes it and it pushes nothing
 	var loose := 0.0                    # chopped: 1 when every chip lies on its own
+	var slick := 1.0                    # how much of the friction it feels: butter glides on what melts under it
 	var over_blade := 0.0               # seconds in which the turner slides under it instead of pushing it
 
 var wall: Array = []             # the inside of the pan: [radius, height] from the bottom to the rim
@@ -334,7 +335,7 @@ func _step(t: Transform3D, pv: Vector3, pw: Vector3, dt: float, crowd: float) ->
 				var along := rel - n * into
 				var slide := along.length()
 				if slide > 0.0001:
-					var brake := minf(slide, mu * maxf(push, G * dt * 0.7))
+					var brake := minf(slide, mu * b.slick * maxf(push, G * dt * 0.7))
 					b.v -= along / slide * brake
 				# it topples onto the nearest side, and turns with the bend of the wall as it slides up there
 				b.air = 0.0

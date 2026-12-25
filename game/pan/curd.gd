@@ -64,7 +64,7 @@ func size() -> float:
 	return 0.85 + 0.45 * fposmod(id * 0.618, 1.0)
 
 
-func box() -> Array:
+func in_pan_box() -> Array:
 	return [BIG * size(), Transform3D()]
 
 

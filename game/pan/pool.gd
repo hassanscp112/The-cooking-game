@@ -34,6 +34,13 @@ func _init(t: Tumble) -> void:
 	top_level = true
 	visible = false
 	_fizz.resize(FIZZ)
+	var line := PackedVector2Array([Vector2(0.0, t.ground(0.0).x)])
+	for w: Array in t.wall:
+		if w[0] > 0.0:
+			line.append(Vector2(w[0], w[1]))
+	while line.size() < 8:
+		line.append(line[-1] + Vector2(0.001, 0.001))
+	mat.set_shader_parameter("wall", line)
 	var from := 0.0
 	for k in 8:
 		var to := (t.brim.x - 0.001) * (k + 1.0) / 8.0

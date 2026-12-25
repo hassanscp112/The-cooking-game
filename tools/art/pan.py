@@ -32,7 +32,8 @@ TALL = .062                                               # the pan stands this 
 INNER, OUTER, BOWL, STRAP, WOOD, LUG = (2, 2, 72, 72), (78, 2, 84, 84), (2, 90, 112, 112), (168, 2, 16, 76), (190, 2, 20, 44), (216, 2, 32, 32)
 BLADE, BRASS, SHELL, STRAW, CLAY, INSIDE_SHELL = (118, 92, 30, 48), (152, 92, 40, 40), (196, 92, 56, 40), (118, 144, 64, 40), (188, 144, 64, 40), (216, 38, 32, 32)
 CRUMB, CRUST = (2, 206, 48, 48), (54, 206, 48, 48)                                         # these two repeat, see pan/falafel.gdshader
-ALL = (INNER, OUTER, BOWL, STRAP, WOOD, LUG, BLADE, BRASS, SHELL, STRAW, CLAY, INSIDE_SHELL, CRUMB, CRUST)
+DIHN, GLAZE = (106, 206, 48, 48), (158, 206, 64, 48)
+ALL = (INNER, OUTER, BOWL, STRAP, WOOD, LUG, BLADE, BRASS, SHELL, STRAW, CLAY, INSIDE_SHELL, CRUMB, CRUST, DIHN, GLAZE)
 
 
 def spot(box, u, v):
@@ -306,6 +307,49 @@ def nest():
     return p
 
 
+def butter_pot():
+    """a squat clay pot, glazed only round its mouth, full of clarified butter that a spoon has been in many times"""
+    p = Part()
+    shade = lambda P: tint(.50 + .50 * smooth(.0, .040, P[..., 1]))(P)
+    lathe(p, [(.0, .0), (.026, .0), (.031, .003), (.041, .016), (.0445, .029), (.0425, .040)], CLAY, shade, 18, True, .006, (2, 1))
+    lathe(p, [(.0425, .040), (.0400, .0465), (.0412, .0515), (.0440, .0540), (.0425, .0560), (.0385, .0545), (.0370, .0480), (.0375, .0420)], GLAZE, (1, 0, 0, 1), 18, True, .006, (2, 1))
+    an = np.arange(19) * 2 * math.pi / 18
+    rs = np.array([.0385, .0345, .0285, .0215, .0140, .0070, .0])
+    P = np.zeros((len(rs), 19, 3))
+    for i, r in enumerate(rs):
+        x, z = r * np.cos(an), r * np.sin(an)
+        y = .0440 + .0022 * np.sin(x * 160 + 1.) * np.cos(z * 130) * (r < .036)
+        for cx, cz, rr, d in ((.012, .008, .024, .0120), (-.017, -.010, .015, .0065), (.010, -.024, .013, .0045)):      # where the spoon went in
+            k = np.hypot(x - cx, z - cz) / rr
+            y = y - d * np.clip(1 - k ** 2, 0, 1) + d * .30 * np.exp(-((k - 1.12) / .16) ** 2)
+        P[i] = np.stack([x, y + .0030 * smooth(.030, .0385, r), z], -1)
+    P[:, -1] = P[:, 0]
+    c = np.ones(P.shape[:2] + (4,)) * [1., 0, 0, 1]
+    c[..., 0] = .62 + .38 * smooth(.030, .046, P[..., 1])
+    p.grid(P, spot(DIHN, .5 + P[..., 0] / .080, .5 + P[..., 2] / .080), c, flip=True)
+    return p
+
+
+def butter():
+    """a spoonful of it: rolled up by the spoon, thick on one side. Its zero is under its middle, the shader melts it"""
+    p = Part()
+    k, rows = 14, 9
+    an = np.arange(k + 1) * 2 * math.pi / k
+    P = np.zeros((rows, k + 1, 3))
+    for i, t in enumerate(np.linspace(0, 1, rows)):
+        r = math.sin(math.pi * min(max(t, 0), 1)) ** .62
+        y = -math.cos(math.pi * t)
+        x, z = r * np.cos(an), r * np.sin(an)
+        roll = .13 * np.sin(z * 7.5 + x * 2.2 + 1.2 * y)                                    # the furrows of the spoon run over it
+        bump = 1 + .11 * np.sin(2 * an + 1.0) + .06 * np.sin(3 * an + y * 2.) + roll * (.35 + .65 * max(y, 0))
+        P[i] = np.stack([x * bump * .0185, np.full(k + 1, .0088 + y * .0088) * (1 + (.20 * np.sin(an * 1. + .4) * r + .8 * roll * r) * (y > 0)), z * bump * .0142], -1)
+    P[:, -1] = P[:, 0]
+    U = spot(DIHN, .5 + P[..., 0] / .060 + P[..., 1] / .09, .5 + P[..., 2] / .060)
+    c = np.ones(P.shape[:2] + (4,)) * [1., 0, 0, 1]
+    p.grid(P, U, c, flip=True)
+    return p
+
+
 # ------------------------------------------------------------ the picture
 def dents(w, h, size, deep, seed, round_=False):
     """hammer marks: (h, w) of light and shade, one mark every `size` dots"""
@@ -413,6 +457,22 @@ def paint():
     c = fired.at(u * .6 + .1, v * .5 + .2)
     g = (c @ [.3, .59, .11])[..., None]
     region(img, CLAY, c / g.mean() * .27 * (1 + .4 * (g / g.mean() - 1)))
+    # clarified butter: grains in it, ivory where the light lies and yellow in the furrows
+    u, v = grid(DIHN)
+    q = np.stack([u, 0 * u, v], -1)
+    n = N1(q, 9.) * .6 + N2(q, 21.) * .4
+    g = np.random.default_rng(21).standard_normal(u.shape)
+    c = np.array([.80, .655, .325]) * (1 + .26 * (n - .5) + .045 * g)[..., None]
+    k = (smooth(.60, .74, N2(q, 14.)) * .55)[..., None]
+    region(img, DIHN, c * (1 - k) + np.array([.88, .79, .52]) * k)
+    # a brown glaze that ran down the pot before it was fired
+    u, v = grid(GLAZE)
+    q = np.stack([u, 0 * u, v], -1)
+    c = fired.at(u * .6 + .3, v * .4 + .5)
+    g = (c @ [.3, .59, .11])[..., None]
+    glaze = np.array([.255, .118, .045]) * (.75 + .5 * N1(q, 6.))[..., None]
+    k = smooth(.20, .06, v - .10 * N2(np.stack([u, 0 * u, 0 * u], -1), 13.))[..., None]
+    region(img, GLAZE, glaze * (1 - k) + c / g.mean() * .27 * k)
     # crumbs and crust, only light and dark: the food gives the colour. They repeat without a seam
     def loop(name, crop, soft, deep):
         im = Image.open(os.path.join(SCANS, name, 'colour.jpg')).convert('L')
@@ -448,7 +508,7 @@ if __name__ == '__main__':
     glb = Glb()
     m = glb.material('pan')
     n = 0
-    for name, what in (('Pan', pan()), ('Fire_Bowl', bowl()), ('Turner', turner()), ('Mould', mould()), ('Mould_Lever', mould_lever()), ('Falafel', falafel()), ('Egg', egg()), ('Shell_A', shell(0)), ('Shell_B', shell(1)), ('Nest', nest())):
+    for name, what in (('Pan', pan()), ('Fire_Bowl', bowl()), ('Turner', turner()), ('Mould', mould()), ('Mould_Lever', mould_lever()), ('Falafel', falafel()), ('Egg', egg()), ('Shell_A', shell(0)), ('Shell_B', shell(1)), ('Nest', nest()), ('Butter_Pot', butter_pot()), ('Butter', butter())):
         k = what.put(glb, name, m)
         n += k
     glb.save(os.path.join(OUT, 'pan.glb'))
