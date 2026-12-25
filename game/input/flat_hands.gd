@@ -136,6 +136,10 @@ func _init() -> void:
 			jobs.append(j)
 			if j.either():
 				_either.append(j)
+	var end := jobs.filter(func(j: HandJob) -> bool: return j.last())
+	for j in end:
+		jobs.erase(j)
+	jobs.append_array(end)
 
 
 func hand() -> Hand:

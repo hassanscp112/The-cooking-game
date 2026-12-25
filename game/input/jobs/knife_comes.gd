@@ -33,6 +33,11 @@ func spare(held: Item) -> bool:
 	return not held.card.has("two")
 
 
+## An open carp is pressed flat first, a bread is turned: whatever a food has of its own comes before the knife
+func last() -> bool:
+	return true
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held or hit.is_empty() or not hit.collider is Food:
 		return null
