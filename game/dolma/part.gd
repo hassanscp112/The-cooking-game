@@ -27,7 +27,7 @@ var cards := {
 	cloth_lid = {of = THING, model = "Cloth_Lid", scale = 0.84, file = FILE, paint = PAINT, mass = 0.7, sound = "soft", covers = "wide_pot",
 		solid = [{can = 0.0, to_y = 0.028, r = 0.182}, {can = 0.028, to_y = 0.060, r = 0.10}, {ball = Vector3(0, 0.108, 0), r = 0.024}, {can = 0.060, to_y = 0.095, r = 0.018}],
 		grips = [{ball = Vector3(0, 0.108, 0), r = 0.024}]},
-	big_tray = {of = THING, model = "Big_Tray", file = FILE, paint = PAINT, mass = 1.6, sound = "copper", two = true, holds = [[0.207, 0.0055], [0.234, 0.0085], [0.262, 0.0265]],
+	big_tray = {of = THING, model = "Big_Tray", takes_flip = true, file = FILE, paint = PAINT, mass = 1.6, sound = "copper", two = true, holds = [[0.207, 0.0055], [0.234, 0.0085], [0.262, 0.0265]],
 		solid = [{wall = [[0.207, 0.0055], [0.234, 0.0085], [0.262, 0.0265]], thick = 0.010, floor = 0.0055}], grips = [{rim = 0.272, y = 0.022}]},
 	pot_weight = {of = THING, model = "Weight", scale = 0.84, file = FILE, paint = PAINT, mass = 0.8, sound = "clay", solid = [{can = 0.0, to_y = 0.0165, r = 0.138}], grips = [{edge = Vector2(0.115, 0.115), y = 0.009}], goes_in = true},
 	turner = {of = THING, model = "Turner", file = FILE, paint = PAINT, mass = 0.25, sound = "copper", points = 0.25, tray = Vector3(0.040, 0.006, 0.040), carry = Vector3(18, 0, 0),

@@ -18,6 +18,7 @@ var _light := OmniLight3D.new()
 var _door: MeshInstance3D
 var _t := 0.0
 var packs := {}                  # vessel id -> Pack: what is packed in the pot, and the cake on the tray
+var flips := {}                  # pot id -> PotFlip: the tray lies on it, or it lies on the tray
 var _views := {}                 # vessel id -> PackView
 var _beds := {}                  # vessel id -> what other things lie on in there
 
@@ -65,7 +66,7 @@ func _lay() -> void:
 		["wide_pot", Transform3D(Basis(Vector3.UP, stove.turn), Vector3(STOVE.x, SEAT + 0.002, STOVE.y))],
 		["cloth_lid", Transform3D(Basis(Vector3.UP, stove.turn), Vector3(STOVE.x, SEAT + 0.154, STOVE.y))],
 		["big_tray", Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, BENCH_TOP + 0.002, BENCH.y))],
-		["turner", Transform3D(Basis(Vector3.UP, 0.7), Vector3(BENCH.x - 0.03, BENCH_TOP + 0.012, BENCH.y - 0.06))],
+		["turner", on.call(0.500, 0.012, -90)],
 	]
 	for i in plan.size():
 		kitchen.make(plan[i][0], FIRST + i, plan[i][1])
@@ -231,6 +232,107 @@ func _pot_does(v: Item, what: String, a: Array) -> void:
 			if a.size() == 1 and a[0] is float and packs.has(v.id):
 				packs[v.id].press(clampf(a[0], 0.0, 0.3))
 				_bedding(v)
+		"cover":                                             # [tray, where the pot stands, turning about, how high its rim is]
+			var tray := kitchen.thing(a[0]) if a.size() == 4 and a[0] is int else null
+			if tray and a[1] is Transform3D and a[2] is Vector3 and a[3] is float and not flips.has(v.id):
+				var f := PotFlip.new()
+				f.pot = v.id
+				f.tray = tray.id
+				f.base = (a[1] as Transform3D).orthonormalized()
+				f.axis = (a[2] as Vector3).normalized()
+				f.high = clampf(a[3], 0.02, 0.4)
+				flips[v.id] = f
+				Sfx.hit("copper", "copper", v.global_position, 0.5, 1.6)
+		"turn":                                              # [radians, who]
+			if flips.has(v.id) and a.size() == 2 and a[0] is float and is_finite(a[0]):
+				var f: PotFlip = flips[v.id]
+				f.goal = clampf(a[0], 0.0, PI)
+				f.who = int(a[1])
+				f.heard = 0.0
+		"off":                                               # nobody has their hands on it any more
+			if flips.has(v.id):
+				flips[v.id].who = 0
+		"knock":
+			if flips.has(v.id) and flips[v.id].turned:
+				var f: PotFlip = flips[v.id]
+				f.knocks += 1
+				f.shake = 0.006
+				if packs.has(f.tray):
+					packs[f.tray].stuck *= 0.55
+				Sfx.hit("copper", "wood", v.global_position, 0.8, 1.0)
+		"lift":                                              # [metres, who]
+			if flips.has(v.id) and flips[v.id].turned and a.size() == 2 and a[0] is float and is_finite(a[0]):
+				var f: PotFlip = flips[v.id]
+				f.goal_up = clampf(a[0], 0.0, 0.30)
+				f.who = int(a[1])
+				f.heard = 0.0
+		"open":                                              # [how well it stands, a number for the mess, how fast]
+			if flips.has(v.id) and not flips[v.id].opened and a.size() == 3 and a[0] is float and a[1] is int and a[2] is float:
+				_opens(flips[v.id], clampf(a[0], 0.0, 1.0), a[1], clampf(a[2], 0.05, 3.0))
+
+
+## the pot lies on its head: what was in it lies on the tray
+func _turned_over(f: PotFlip) -> void:
+	f.turned = true
+	f.a = PI
+	f.v = 0.0
+	var pot := kitchen.thing(f.pot)
+	var tray := kitchen.thing(f.tray)
+	Sfx.hit("copper", "wood", pot.global_position, 1.0, 3.0)
+	Sfx.play("grain_dig", pot.global_position, 0.9, 0.6)
+	Sfx.buzz(45)
+	if packs.has(pot.id) and not packs[pot.id].empty():
+		var p: Pack = packs[pot.id]
+		_forget(pot.id)
+		_forget(tray.id)
+		p.turn_over(f.base.basis.inverse() * f.axis, f.high, float(Grains.inside(tray)[0][1]))
+		packs[tray.id] = p
+		_show(tray)
+	turned_over.emit(pot, tray)
+
+
+signal turned_over(pot: Item, tray: Item)
+
+
+func _opens(f: PotFlip, q: float, seed_: int, fast: float) -> void:
+	f.opened = true
+	var tray := kitchen.thing(f.tray)
+	if tray == null or not packs.has(f.tray):
+		return
+	var p: Pack = packs[f.tray]
+	var w := Grains.inside(tray)
+	_views[f.tray].tumbles(p.fall(q, seed_, float(w[-1][0]) - 0.010), fast)
+	_bedding(tray)
+	if q < 0.72:
+		Sfx.play("grain_dig", tray.global_position, 0.9, 0.8)
+
+
+func _flipping(dt: float) -> void:
+	for id: int in flips.keys():
+		var f: PotFlip = flips[id]
+		var pot := kitchen.thing(id)
+		var tray := kitchen.thing(f.tray)
+		if pot == null or tray == null or pot.holders or tray.holders or pot.inside or tray.inside:      # somebody has taken one of them
+			flips.erase(id)
+			for it: Item in [pot, tray]:
+				if it and it.shelved:
+					it.shelve(false)
+			continue
+		var was := f.a
+		f.frame(dt)
+		if f.a <= 0.0 and was > 0.02:
+			Sfx.hit("copper", "copper", pot.global_position, 0.5, 1.6)
+		if not f.turned and f.a >= PI - 0.001:
+			_turned_over(f)
+		if f.up > 0.02 and _views.has(f.tray):
+			_views[f.tray].freed(f.up)
+		var at := f.places()
+		for i in 2:
+			var it: Item = [pot, tray][i]
+			if not it.shelved:
+				it.shelve(true)
+				it.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			it.global_transform = at[i]
 
 
 ## what is packed in there, or an empty one
@@ -282,7 +384,7 @@ func pack() -> Dictionary:
 	for id: int in packs:
 		if not packs[id].empty():
 			out[id] = packs[id].pack()
-	return {packs = out, fire = fire}
+	return {packs = out, fire = fire, flips = flips.values().map(func(f: PotFlip) -> Array: return f.pack())}
 
 
 func unpack(w: Dictionary) -> void:
@@ -295,6 +397,9 @@ func unpack(w: Dictionary) -> void:
 			packs[id] = p
 			_show(v)
 			_bedding(v)
+	for f: Array in w.get("flips", []):
+		if f.size() == 9 and kitchen.thing(f[0]) and kitchen.thing(f[1]):
+			flips[f[0]] = PotFlip.from(f)
 
 
 ## Kitchen asks the host: everything back to the start
@@ -317,6 +422,11 @@ func _clear() -> void:
 			kitchen.remove_item(it.id)
 	for id: int in packs.keys():
 		_forget(id)
+	for f: PotFlip in flips.values():
+		for id: int in [f.pot, f.tray]:
+			if kitchen.thing(id):
+				kitchen.thing(id).shelve(false)
+	flips.clear()
 
 
 func _forget(id: int) -> void:
@@ -337,6 +447,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	var flick := 0.86 + 0.10 * sin(_t * 9.0) + 0.06 * sin(_t * 23.7)
 	_light.light_energy = (0.35 + 0.9 * fire) * flick
+	_flipping(dt)
 	var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
 	for id: int in _views.keys():
 		var v := kitchen.thing(id)

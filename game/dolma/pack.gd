@@ -211,6 +211,70 @@ func press(much: float) -> void:
 	changed = true
 
 
+# ---------------------------------------------------------------- turned over
+
+## All of it lies upside down on a tray now: what was at the bottom is the top. `axis`: it was turned about that, in the pot's space.
+## `rim`: how high the pot is
+func turn_over(axis: Vector3, rim: float, floor_: float) -> void:
+	var b := Basis(axis, PI)
+	var gap := rim - top()                                   # so far it falls inside the pot
+	for i in at.size():
+		var p := at[i].origin
+		var q := b * Vector3(p.x, 0, p.z)
+		at[i] = Transform3D(b * at[i].basis, Vector3(q.x, maxf(rim - p.y - gap, size(what[i]).y * 0.9) + floor_, q.z))
+	low = floor_
+	cake = true
+	pressed = clampf(pressed - gap * 2.0, 0.0, 1.0)
+	heights()
+	changed = true
+
+
+## The pot comes off: how well does it stand? 1 like a cake .. 0 everything rolls over the tray. `wet`: millilitres of sauce that came along
+func stands(fast: float, wet: float) -> float:
+	if what.is_empty():
+		return 0.0
+	var soft := 0.0
+	var loose := 0.0
+	for w in what:
+		soft += smoothstep(0.35, 0.9, w.skin)
+		loose += (0.5 if w.tight < 0.06 and w.kind == "leaf" else 0.0) + w.burst * 0.5
+	soft /= what.size()
+	loose /= what.size()
+	var q := 0.10 + 0.55 * smoothstep(0.42, 0.74, firm()) + 0.22 * smoothstep(2.0, 16.0, rested) + 0.15 * soft
+	q -= 0.30 * smoothstep(60.0, 420.0, wet) + 0.28 * smoothstep(0.35, 1.1, fast) + 0.45 * loose + 0.35 * (1.0 - soft)
+	return clampf(q, 0.0, 1.0)
+
+
+## Where every piece ends up: [new places, how it gets there]. The same number gives the same mess everywhere. `wide`: how far the tray goes
+func fall(q: float, seed_: int, wide: float) -> Array[Transform3D]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	var out: Array[Transform3D] = []
+	var bad := pow(1.0 - q, 1.4)
+	var high := maxf(top() - low, 0.01)
+	var dir := rng.randf() * TAU
+	var lean := Vector3(cos(dir), 0, sin(dir)) * bad * 0.55
+	for i in at.size():
+		var t := at[i]
+		var s := size(what[i])
+		var y := (t.origin.y - low) / high                   # 0 at the tray .. 1 on top
+		var side := Vector2(t.origin.x, t.origin.z).length() / r
+		var risk := bad * (0.35 + 0.9 * y) * (0.45 + 0.9 * side) + (rng.randf() - 0.5) * 0.5 * bad
+		var a := atan2(t.origin.z, t.origin.x) + rng.randf_range(-0.25, 0.25)
+		if risk > 0.34 and y > 0.12:                         # this one tumbles down the side
+			var d := rng.randf_range(r + s.y, maxf(wide - s.y, r + s.y + 0.01))
+			if bad > 0.75 and rng.randf() < 0.12:
+				d = wide + 0.04
+			out.append(Transform3D(Basis(Vector3.UP, -a - PI / 2.0 + rng.randf_range(-0.5, 0.5)) * Basis(Vector3.RIGHT, rng.randf() * TAU), Vector3(cos(a) * d, low + s.y * 0.95 + rng.randf() * s.y * 1.2 * bad, sin(a) * d)))
+			continue
+		var sink := 1.0 - 0.30 * bad * y                      # the rest leans and sags
+		var p := Vector3(t.origin.x, low + (t.origin.y - low) * sink, t.origin.z) + lean * (t.origin.y - low)
+		p += Vector3(t.origin.x, 0, t.origin.z) * bad * 0.22 * (1.0 - y)
+		var tip := Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.0, 0.5) * bad)
+		out.append(Transform3D(tip * t.basis, p))
+	return out
+
+
 func pack() -> Array:
 	var t := PackedFloat32Array()
 	for a in at:

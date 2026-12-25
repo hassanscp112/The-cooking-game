@@ -56,6 +56,7 @@ func put(i: int, at: Transform3D, w: Wrap, s: float, shown := 1.0) -> void:
 	fat.g *= shown
 	stuff.multimesh.set_instance_transform(i, at if fat.g > 0.004 else Transform3D(Basis().scaled(Vector3.ZERO), at.origin))
 	stuff.multimesh.set_instance_custom_data(i, fat)
+	stuff.multimesh.set_instance_color(i, Color(clampf(w.done, 0.0, 1.0), clampf(w.meat, 0.0, 1.0), clampf(w.meat - 1.0, 0.0, 1.0), w.sauce))
 
 
 func hide_leaf(i: int) -> void:
@@ -76,6 +77,18 @@ func dress(h: Dictionary) -> void:
 	var s: Color = h.share
 	stuff_mat.set_shader_parameter("share", Vector4(s.r, s.g, s.b, s.a) / maxf(s.r + s.g + s.b + s.a, 0.001))
 	stuff_mat.set_shader_parameter("dye", Vector2(h.tint.r, h.tint.g))
+	for i in 4:                                              # what it is made of: raw, and done
+		var raw := Vector4.ZERO
+		var done := Vector4.ZERO
+		for k: String in h.parts:
+			if k.begins_with("~") or Grain.line(k).has("dye") or Grain.line(k).what != i:
+				continue
+			var g := Grain.line(k)
+			raw += Vector4(g.raw.r, g.raw.g, g.raw.b, 1.0) * float(h.parts[k])
+			done += Vector4(g.done.r, g.done.g, g.done.b, 1.0) * float(h.parts[k])
+		if raw.w > 0.0:
+			stuff_mat.set_shader_parameter("col%d" % i, Color(raw.x / raw.w, raw.y / raw.w, raw.z / raw.w))
+			stuff_mat.set_shader_parameter("end%d" % i, Color(done.x / raw.w, done.y / raw.w, done.z / raw.w))
 
 
 # ---------------------------------------------------------------- the nets

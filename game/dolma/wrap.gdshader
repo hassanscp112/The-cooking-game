@@ -37,7 +37,7 @@ void fragment() {
 		discard;
 	}
 	vec3 leafy = c.rgb * mix(0.90, 1.12, mine);
-	vec3 done = leafy * vec3(0.92, 0.72, 0.60) + vec3(0.012, 0.004, 0.0);
+	vec3 done = leafy * vec3(0.86, 0.80, 0.58) + vec3(0.012, 0.006, 0.0);
 	leafy = mix(leafy, done, state.r);
 	leafy = mix(leafy, leafy * vec3(1.15, 0.62, 0.42) + vec3(0.02, 0.0, 0.0), state.a * 0.45);
 	ALBEDO = browned(leafy, state.g, spot) * (1.0 + 0.35 * lit);
