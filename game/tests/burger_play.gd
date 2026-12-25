@@ -1,11 +1,39 @@
 extends "res://tests/pan_play.gd"
 ## Like pan_play.tscn, with a few words more for burgers:
 ##   fire (the manqal burns, the plate is hot), ball X Z [GRAMS] [HIGH MM] [DONE BROWN] (falls on the plate, seen from its middle; already so flat),
+##   pile X Z KIND KIND .. (a pile on the counter; KIND@DX,DZ in millimetres out of the middle; patty:110:0.9:0.6 grams, done, brown),
 ##   put KIND X Z [HIGH] (a thing lies there on the plate), give KIND (one lies on the counter before you)
 
 
 func _plate() -> Item:
 	return (main.kitchen.get_node("Burger") as Burgers).plate
+
+
+## one slice out of the middle of it
+func _slice(kind: String, at: Vector3) -> Item:
+	var k := main.kitchen
+	var it := k.make(kind, k.new_id(), Transform3D(Basis(), at)) as Food
+	it.set_boss(k.me())
+	var all := InPan.cut(k, it, 0.007)
+	var one := all[all.size() / 2]
+	for o in all:
+		if o != one:
+			k.vanish(o)
+	one.global_transform = Transform3D(Basis(Vector3.UP, randf() * TAU), at)
+	return one
+
+
+func _cooked(p: Patty, what: PackedStringArray) -> void:
+	var g := float(what[1]) if what.size() > 1 else 100.0
+	p.made_of(Mix.new({beef = g * 0.9, tail_fat = g * 0.1}, 1.0, 0.6))
+	p.high = 0.0095
+	p.rag = 1.0
+	p.lace = 0.012
+	p.reshape()
+	var b := float(what[3]) if what.size() > 3 else 0.65
+	p.heats = Vector2.ONE * 1.3
+	p.warm = 1.0
+	p.look(float(what[2]) if what.size() > 2 else 1.0, PackedFloat32Array([b * 0.7, b, b * 0.7, b * 0.7, b, b * 0.7]))
 
 
 func _do(line: String) -> void:
@@ -37,9 +65,37 @@ func _do(line: String) -> void:
 		"put":
 			var it := k.make(w[1], k.new_id(), _plate().global_transform * Transform3D(Basis(), Vector3(float(w[2]), 0.012, float(w[3]))))
 			it.set_boss(k.me())
-		"give":
-			var it := k.make(w[1], k.new_id(), Transform3D(Basis(), Vector3(float(w[2]), Kitchen.TOP + 0.01, float(w[3]))))
+		"give":                                              # give KIND X Z: also a slice (cheese_block onion beetroot potato), patty:110:1:0.6 or a whole one (onion:1)
+			var what := w[1].split(":")
+			var at := Vector3(float(w[2]), Kitchen.TOP + 0.01, float(w[3]))
+			var it := _slice(what[0], at) if what[0] in ["cheese_block", "onion", "beetroot", "potato"] and what.size() < 2 else k.make(what[0], k.new_id(), Transform3D(Basis(Vector3.UP, 0.4), at))
 			it.set_boss(k.me())
+			if it is Patty:
+				_cooked(it, what)
+		"pile":
+			var at := Vector3(float(w[1]), Kitchen.TOP + 0.012, float(w[2]))
+			var base: Item = null
+			for i in range(3, w.size()):
+				var how := w[i].split("@")
+				var what := how[0].split(":")
+				var it := _slice(what[0], at + Vector3.UP * 0.2) if what[0] in ["cheese_block", "onion", "beetroot", "potato"] and what.size() < 2 else k.make(what[0], k.new_id(), Transform3D(Basis(Vector3.UP, randf() * TAU), at + Vector3.UP * (0.0 if base == null else 0.2)))
+				it.set_boss(k.me())
+				if it is Patty:
+					_cooked(it, what)
+				if base == null:
+					base = it
+					await get_tree().create_timer(0.3).timeout
+				else:
+					var off := Vector2.ZERO
+					if how.size() > 1:
+						off = Vector2(float(how[1].get_slice(",", 0)), float(how[1].get_slice(",", 1))) * 0.001
+					var t := (k.get_node("Burger") as Burgers).towers
+					t.put(base, t.arrange(base, [it] as Array[Item], off))
+					await get_tree().create_timer(0.12).timeout
+		"away":                                              # away X Z R: nothing lies there any more
+			for it in k.items.duplicate():
+				if Vector2(it.global_position.x - float(w[1]), it.global_position.z - float(w[2])).length() < float(w[3]):
+					k.vanish(it)
 		"flip":
 			for b: Tumble.Bit in _fry().pans[_plate().id].bits:
 				_fry().pans[_plate().id].turn_over(b, Vector3.BACK)

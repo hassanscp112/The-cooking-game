@@ -80,7 +80,9 @@ void fragment() {
 		b = max(b, brown.x * 0.95 * (1.0 - smoothstep(0.0, 0.0040, p.y)));             // the crust comes up round the lowest edge
 		b = max(b, brown.z * 0.95 * smoothstep(tall - 0.0040, tall, p.y));
 		float crust = smoothstep(0.08, 0.45, b);
-		b += crust * ((lumps - 0.46) * 0.62 + 0.12 * smoothstep(0.78, 1.0, round_));       // ridges and the rim first, hollows stay light
+		float plain = b;
+		b += crust * ((lumps - 0.50) * 0.50 + 0.08 * smoothstep(0.78, 1.0, round_));       // ridges and the rim first, hollows stay light
+		b = min(b, plain * 0.86 + 0.10);
 		raw = mix(raw, vec3(0.30, 0.070, 0.050) * (0.62 + 0.75 * lumps), 0.42);
 		done = mix(done, vec3(0.300, 0.165, 0.092) * (0.45 + 1.0 * lumps), 0.60);
 		done = mix(done, vec3(dot(done, vec3(0.34))) * vec3(1.05, 0.94, 0.84), dry * 0.75);

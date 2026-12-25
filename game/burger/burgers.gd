@@ -10,10 +10,14 @@ enum { PLATE, SMASHER }
 
 var kitchen: Kitchen
 var plate: Item
+var towers := Towers.new()
 var _last := {}                  # number of a patty -> when we last told how it is pressed
 
 
 func _ready() -> void:
+	towers.kitchen = kitchen
+	towers.name = "Towers"
+	add_child(towers)
 	_bring.call_deferred()                                    # the manqal comes after us
 
 
@@ -51,8 +55,55 @@ func _process(dt: float) -> void:
 	for it in kitchen.items:
 		if it is Patty:
 			var at := lies(it)
-			it.fries(smoothstep(0.35, 0.7, frying().irons[at[0].id].heat) if at and (at[1].air < 0.05 or at[1].rests) else 0.0)
+			it.fries(smoothstep(0.35, 0.7, frying().irons[at[0].id].heat) if at and (at[1].air < 0.05 or at[1].rests) else 0.0, dt)
+	_melting(dt)
 	_puffs(dt)
+
+
+# ---------------------------------------------------------------- cheese
+
+const MELTS := ["cheese_block"]
+var melts := {}                  # number of a slice -> Melt
+
+
+## a slice that lies on something hot goes soft
+func _melting(dt: float) -> void:
+	for id: int in towers.all:
+		var t: Tower = towers.all[id]
+		for i in t.layers.size():
+			var l := t.layers[i]
+			var o := kitchen.thing(l.id) as Food
+			if o == null or not o.kind in MELTS or l.fall > 0.0 or l.half.y > 0.011:
+				continue
+			var m: Melt = melts.get(l.id)
+			var j := l.on[0] if l.on else -1
+			var under := kitchen.thing(id if j < 0 else t.layers[j].id)
+			var hot := maxf((under as Patty).warm if under is Patty else 0.0, 0.0)
+			if m == null and hot < 0.05:
+				continue
+			if m == null:
+				m = Melt.new()
+				m.dress(o, l.turn.transposed() * Vector3.UP)
+				o.skin.visible = false
+				melts[l.id] = m
+			if hot > 0.05 and m.much < 1.0:
+				m.much = minf(1.0, m.much + dt * 0.085 * hot * (1.0 if m.much < 0.75 else 0.35))
+			# what it hangs over
+			var foot := t.foot if j < 0 else Vector2(t.layers[j].half.x, t.layers[j].half.z)
+			var at := Vector2.ZERO if j < 0 else t.layers[j].at
+			m.on = minf(foot.x, foot.y) * 1.04
+			var c := m.transform.basis.inverse() * (l.turn.transposed() * Vector3(at.x - l.at.x, 0, at.y - l.at.y))
+			m.off = Vector2(c.x, c.z)
+			m.drop = (under as Patty).high if under is Patty else 0.02
+			m.drop += 0.012 if j >= 0 and l.y > 0.03 else 0.0
+			m.show_it()
+	for id: int in melts.keys():
+		var o := kitchen.thing(id) as Food
+		if o == null or o.cuts != melts[id].cuts:
+			if o:
+				melts[id].queue_free()
+				o.skin.visible = true
+			melts.erase(id)
 
 
 # ---------------------------------------------------------------- pressing

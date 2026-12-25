@@ -24,6 +24,7 @@ var sides := PackedFloat32Array([0, 0, 0, 0, 0, 0])
 var done := 0.0
 var lost := 0.0                  # how much of its juice is gone, 0 to 1: pressed out of it, or fried away
 var frying := 0.0                # it lies on hot iron right now
+var warm := 0.0                  # 0 cold .. 1 straight from the iron: cheese melts on it
 var paint_ := ShaderMaterial.new()
 var _was := 0.0
 
@@ -163,7 +164,9 @@ func show_it() -> void:
 	paint_.set_shader_parameter("juicy", smoothstep(0.30, 0.65, done) * (1.0 - smoothstep(0.35, 0.9, lost)) * (1.0 - 0.4 * smoothstep(1.2, 1.6, done)))
 
 
-func fries(now: float) -> void:
+func fries(now: float, dt := 0.0) -> void:
+	frying = now
+	warm = move_toward(warm, now * smoothstep(0.1, 0.5, done), dt * (0.30 if now > warm else 0.012))
 	if absf(now - _was) > 0.05:
 		_was = now
 		paint_.set_shader_parameter("frying", now)
