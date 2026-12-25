@@ -373,7 +373,7 @@ func _paint_page(on: Control, side: int, n: int, open: bool) -> void:
 		elif pages().is_empty():
 			on.draw_texture_rect(Sketch.empty(), place, false, Color(1, 1, 1, 0.45))
 	elif p:
-		var foods := Sketch.rough(p.dish)
+		var foods := Meal.rough(p.dish)
 		var l := _list(foods)
 		for i: int in l[2]:
 			for k: int in foods[i][1]:
@@ -393,7 +393,7 @@ func _write_page(on: Control, side: int, n: int, open: bool) -> void:
 			var big := _big_enough(p.name)
 			on.draw_string(Chalk.FONT, Vector2(30, 34 + 28 + big * 0.32), p.name, HORIZONTAL_ALIGNMENT_LEFT, -1, big, ink)
 			Marks.line(on, Vector2(30, 84), Vector2(PAGE.x - 20, 84), Color(ink, 0.45), 3.0, 4)
-		var foods := Sketch.rough(p.dish)
+		var foods := Meal.rough(p.dish)
 		var l := _list(foods)
 		for i: int in l[2]:
 			var word := Sketch.word(foods[i][0])

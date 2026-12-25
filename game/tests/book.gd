@@ -325,7 +325,7 @@ func _asked_again() -> void:
 	await wait(1.6)
 	check("nobody asks any more: it shuts", h.shows == "" and h._open == 0.0 and not h._faces[0].visible and Notebook.open_at == "")
 	for p: Dictionary in load("res://tests/book_pages.gd").new(10).pages:
-		var foods := Sketch.rough(p.dish)
+		var foods := Meal.rough(p.dish)
 		check("roughly what went in, never numbers or steps: %s" % p.name, foods.size() > 0 and foods.all(func(f: Array) -> bool: return f[1] in [1, 2, 3]), foods)
 		for pic: Image in [HungBook.left_page(p.dish, p.by), HungBook.right_page(p.dish)]:
 			check("a page of %s without a cross" % p.name, pic.get_width() > 40 and not _crossed(pic))

@@ -365,7 +365,7 @@ static func left_page(dish: Dictionary, who: String) -> Image:
 
 ## what went in, one to three of each. The fewer there are, the bigger they stand there
 static func right_page(dish: Dictionary) -> Image:
-	var foods := Sketch.rough(dish).slice(0, 7)
+	var foods := Meal.rough(dish).slice(0, 7)
 	var high := maxi(68, foods.size() * 17 + 10)
 	var wide := roundi(high * ROOM.x / ROOM.y)
 	var out := _sheet_of(1, wide, high)

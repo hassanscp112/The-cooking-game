@@ -16,19 +16,6 @@ static func foods(d: Dictionary) -> PackedStringArray:
 	return PackedStringArray(names)
 
 
-## TEMPORARY
-static func rough(d: Dictionary) -> Array:
-	var all := 0.0
-	var by := {}
-	for k: String in d.get("kinds", {}):
-		var n: String = Larder.SAME.get(k, k)
-		by[n] = float(by.get(n, 0.0)) + d.kinds[k]
-	var names := foods(d)
-	for k in names:
-		all += by[k]
-	return Array(names).map(func(k: String) -> Array: return [k, 3 if by[k] > all * 0.34 else 2 if by[k] > all * 0.14 else 1])
-
-
 static func key(d: Dictionary) -> String:
 	var names := Array(foods(d))
 	names.sort()

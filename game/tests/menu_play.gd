@@ -9,7 +9,7 @@ extends "res://tests/play.gd"
 ##   board PAGE             that page of the slate                          set NAME VALUE     a setting
 ##   pages N                N dishes in the notebook, before `saved` they are in the save            book    take it down
 ##   guest KIND S           looks at that traveler
-##   asks KIND I            that one asks for the dish on page I again
+##   asks KIND [I]          that one asks for the dish on page I again, or for nothing special
 ##   loved I                one more: somebody loved dish I
 ##   hint WAY               the small moving picture for that movement (down, side, out, fro, round)
 ##   film                   first of all, with --write-movie FILE.avi --fixed-fps 30
@@ -145,8 +145,9 @@ func _do(c: String) -> void:
 			var e: Evening = main.kitchen.get_node("Evening")
 			for n: int in e.guests().who:
 				if e.guests().who[n].kind == w[1] and e.slips.has(n):
-					var p: Dictionary = e.pages[int(w[2])]
-					e.slips[n].merge({say = Wishes.ALL.book.say % p.name, want = {same = p.key}, page_asked = p.key}, true)
+					var p: Dictionary = e.pages[int(w[2])] if w.size() > 2 else {}
+					e.slips[n].want = {same = p.key} if p else {}
+					e._slip(n, "That %s again, please." % p.name if p else "Something warm. Anything.", w[1], e.slips[n].spot, p.get("key", ""))
 					e.papers._write(n)
 		"loved":
 			var e: Evening = main.kitchen.get_node("Evening")
