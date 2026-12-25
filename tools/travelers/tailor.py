@@ -689,14 +689,16 @@ def build(f, folder):
     now['dots'] = dots
     VV, TT, o = [], [], 0
     for q in parts:
+        if getattr(q, 'mesh', None):                        # may be taken off in the game: leaves no shadow on what is under it
+            continue
         v, t = fine(q) if q.net is not None else (q.v, q.t)
         VV.append(v), TT.append(t + o)
         o += len(v)
     sky = Sky(np.concatenate(VV), np.concatenate(TT))
     im = np.zeros((SIZE, SIZE, 3)) + .2
-    out = [[] for _ in range(7)]
-    o = 0
+    groups = {}                                             # a part with a name of its own (`mesh`) becomes a mesh of its own
     for q in parts:
+        out, o = groups.setdefault(getattr(q, 'mesh', None) or f.name.capitalize(), ([[] for _ in range(7)], [0]))
         m, n, t = split(q.v, q.t, q.crease)
         src = getattr(q, 'like', q)
         if q.paint is None:
@@ -730,20 +732,23 @@ def build(f, folder):
         g = np.zeros((len(m), 4))
         g[:, 0], g[:, 1], g[:, 2], g[:, 3] = q.shade[m], 0, q.glow[m], 1 - q.lamp[m]
         k, w = four(q.w[m])
-        for a, b in zip(out, (q.v[m] * .01, n, uv, t + o, k, w, g)):
+        for a, b in zip(out, (q.v[m] * .01, n, uv, t + o[0], k, w, g)):
             a.append(b)
-        o += len(m)
-    v, n, uv, t, k, w, g = [np.concatenate(a) for a in out]
+        o[0] += len(m)
     G = Glb()
     skin = G.skeleton(f.names, f.parents, [f.where[b] * .01 for b in f.names])
-    G.add(f.name.capitalize(), v, n, uv, t, G.material(f.name), skin, k, w, colours=g)
+    paint = G.material(f.name)
+    for name, (out, _) in groups.items():
+        v, n, uv, t, k, w, g = [np.concatenate(a) for a in out]
+        G.add(name, v, n, uv, t, paint, skin, k, w, colours=g)
     G.save(os.path.join(folder, f.name + '.glb'))
     picture(os.path.join(folder, f.name + '.png'), im)
     if '--parts' in sys.argv:
         for q in parts:
             print('   %5d  %s' % (len(q.t), getattr(q.paint, '__name__', '-')), getattr(q, 'box', ''))
-    print('%s: %d triangles, %d points, %d bones, %.2f dots a cm, %.2f m high' % (f.name, len(t), len(v), len(f.names), dots, v[:, 1].max()))
-    return v, n, uv, t, g, im
+    size = {name: sum(len(x) for x in out[3]) for name, (out, _) in groups.items()}
+    high = max(x[:, 1].max() for out, _ in groups.values() for x in out[0])
+    print('%s: %s triangles, %d points, %d bones, %.2f dots a cm, %.2f m high' % (f.name, ' + '.join(map(str, size.values())), sum(o[0] for _, o in groups.values()), len(f.names), dots, high))
 
 
 def peek(folder, name, path, size=(300, 520), angles=(25, 90, 180, 300), zoom=1., high=None):

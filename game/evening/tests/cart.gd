@@ -1,0 +1,226 @@
+extends "res://tests/moving.gd"
+## A traveler comes, writes, eats, answers, pays, and a hand pushes the coins into the jar:
+##   godot --headless --fixed-fps 60 res://evening/tests/cart.tscn -- [_a_visit _pushing ...]
+## (the hands and the walking come from tests/moving.gd)
+
+var e: Evening
+var g: Guests
+var l: Liquids
+
+
+func tests() -> Array[Callable]:
+	e = k.get_node("Evening")
+	g = k.get_node("Guests")
+	l = k.get_node("Liquids")
+	e._luck.seed = 5
+	e.on = true
+	return [_hours, _a_visit, _stays_for_tea, _two_slips, _pushing, _bowl_taken_back, _a_late_friend, _a_day]
+
+
+func fresh() -> void:
+	for t: Traveler in g.who.values():
+		t.queue_free()
+	g.who.clear()
+	g._meals.clear()
+	g._asked.clear()
+	e.slips.clear()
+	e._seen.clear()
+	e._taken.clear()
+	e.papers.clear()
+	e.purse.clear()
+	e.coins = 0
+	e.purse.tell(0)
+
+
+func until(what: Callable, secs: float) -> bool:
+	var t := 0.0
+	while t < secs:
+		if what.call():
+			return true
+		await get_tree().process_frame
+		t += 1.0 / 60
+	return what.call()
+
+
+## a bowl of good hot soup, or a bad one
+func soup(b: Item, more := {}) -> void:
+	for o in k.riders(b):
+		k.remove_item(o.id)
+	var parts := {water = 330.0, broth = 60.0, carrot = 60.0, onion = 40.0}
+	parts.merge(more, true)
+	l.brews[b.id] = Brew.new(parts, more.get("_heat", 64.0))
+	l.brews[b.id].parts.erase("_heat")
+	l.brews[b.id].melted["~salt"] = l.brews[b.id].amount() * 0.0075
+
+
+func bowl_at(i: int, x: float, z: float) -> Item:
+	var b := thing("bowl", i)
+	b.global_transform = Transform3D(Basis(), Vector3(x, Kitchen.TOP + 0.002, z))
+	b.linear_velocity = Vector3.ZERO
+	return b
+
+
+func come(kind: String, wish := {}) -> int:
+	g.next_kind = kind
+	var n := g.call_one()
+	g.next_kind = ""
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if wish:
+		e.slips[n].want = wish.get("want", {})
+		e.slips[n].say = wish.get("say", "Something.")
+	return n
+
+
+func _hours() -> void:
+	for n in range(1, 5):
+		var h := Evening.hours_for(3, n)
+		check("%d cooks: %d travelers a day" % [n, Worth.A_DAY[n - 1]], h.size() == Worth.A_DAY[n - 1] and h[0] >= 9.5 and h[-1] <= 21.4, h)
+	check("on the first day somebody comes soon", Evening.hours_for(1, 1)[0] < 8.0)
+
+
+func _a_visit() -> void:
+	fresh()
+	var n := await come("wanderer", {say = "Something hot.", want = {heat = Worth.WARM}})
+	var t: Traveler = g.who[n]
+	check("a wish is there before it has arrived", e.slips.has(n) and e.slips[n].by == "wanderer", e.slips)
+	check("the slip lies there when it sits", await until(func() -> bool: return e.papers.has(n), 60.0) and t.state == "waiting", t.state)
+	check("on the counter, on the fire's side", absf(e.papers.at(n).z - Evening.SLIP_Z) < 0.01 and absf(e.papers.at(n).y - 1.0) < 0.01, e.papers.at(n))
+	var x: float = Evening.SPOTS[e.slips[n].spot]
+	var b := bowl_at(2, x + 0.02, 0.40)
+	soup(b)
+	check("it fetches the bowl", await until(func() -> bool: return t.state == "at_counter" or t._holding, 30.0), t.state)
+	check("it has said something", await until(func() -> bool: return _seen_said(n), 20.0), e.slips.get(n))
+	check("that is what it wanted, and good", e.slips[n].verdict.asked and e.slips[n].verdict.good, e.slips[n].verdict)
+	check("it pays five", e.coins_in(n) == 5, e.coins_in(n))
+	check("the coins lie there afterwards", await until(func() -> bool: return e.purse.heaps.has(n * 10), 90.0), [t.state if is_instance_valid(t) else "gone"])
+	var p: Vector3 = e.purse.heaps[n * 10][0]
+	check("beside its empty bowl", Vector2(p.x - b.global_position.x, p.z - b.global_position.z).length() < 0.32 and Vector2(p.x - b.global_position.x, p.z - b.global_position.z).length() > 0.11, [p, b.global_position])
+	check("the jar is still empty", e.coins == 0)
+	check("the traveler goes and the slip with it", await until(func() -> bool: return not e.slips.has(n) and not e.papers._slips.has(n), 60.0), e.slips)
+	check("but the coins wait", e.purse.heaps.has(n * 10) and e.purse.heaps[n * 10][1] == 5)
+	check("one meal today", e.today.meals == 1, e.today)
+
+
+## who stays for one more thing has a new wish on its slip, and pays for that by itself
+func _stays_for_tea() -> void:
+	fresh()
+	var n := await come("lantern", {say = "Something hot.", want = {heat = Worth.WARM}})
+	var t: Traveler = g.who[n]
+	await until(func() -> bool: return e.papers.has(n), 60.0)
+	t.had.append("glass")                                    # it has had its tea already: so it stays for something to eat
+	e._verdict(n, "Good.", 3, "delighted", "bounce")
+	e.slips[n].verdict = {}
+	e.lay_coins(n)
+	check("the first coins lie there", e.purse.heaps.has(n * 10) and e.purse.heaps[n * 10][1] == 3, e.purse.heaps)
+	await wait(0.2)
+	check("then there is a new wish on the same slip", e.slips[n].say == Evening.AFTER.food and e.slips[n].line == "" and not e.slips[n].has("verdict"), e.slips[n])
+	var b := bowl_at(2, Evening.SPOTS[e.slips[n].spot], 0.42)
+	soup(b)
+	check("whatever is good counts as asked for", await until(func() -> bool: return e.slips[n].has("verdict"), 30.0) and e.slips[n].verdict.asked, e.slips[n])
+	check("and there are two heaps in the end", await until(func() -> bool: return e.purse.heaps.has(n * 10 + 1), 90.0) and e.purse.heaps.has(n * 10), e.purse.heaps)
+
+
+func _seen_said(n: int) -> bool:
+	return e._seen.get(n, {}).has("said")
+
+
+func _two_slips() -> void:
+	fresh()
+	var a := await come("lantern", {want = {heat = Worth.WARM}})
+	var b := await come("sleeper", {want = {heat = Worth.WARM}})
+	check("both wait", await until(func() -> bool: return e.papers.has(a) and e.papers.has(b), 70.0), e.slips)
+	check("two different places", e.slips[a].spot != e.slips[b].spot)
+	var y := bowl_at(2, Evening.SPOTS[e.slips[b].spot], 0.42)
+	soup(y)
+	check("the bowl beside a slip is for whoever wrote it", e.meant_for(b, y) and not e.meant_for(a, y))
+	check("the right one comes", await until(func() -> bool: return g._meals.has(b), 5.0) and not g._meals.has(a), g._meals)
+	var far := bowl_at(3, 1.2, 0.30)
+	check("a bowl beside nobody's slip is for anybody", e.meant_for(a, far) and e.meant_for(b, far))
+	soup(far, {water = 100.0, _heat = 15.0})
+	check("so the other one takes it", await until(func() -> bool: return g._meals.has(a), 5.0), g._meals)
+	check("cold: half the coins, or none", await until(func() -> bool: return e.slips.get(a, {}).has("verdict"), 30.0) and e.coins_in(a) < 5, e.slips.get(a))
+
+
+func _pushing() -> void:
+	fresh()
+	e._taken.clear()
+	e.today.coins = 0
+	e.purse.lay(9010, Vector3(-0.15, Kitchen.TOP, 0.47), 5)
+	e.purse.lay(9020, Vector3(-0.55, Kitchen.TOP, 0.49), 8)
+	e.purse.lay(9030, Vector3(1.20, Kitchen.TOP, 0.47), 3)
+	var p: Vector3 = e.purse.heaps[9010][0]
+	await stand(-0.55, -1.05, p)
+	await wait(0.2)
+	f.look_to(p)
+	await wait(0.1)
+	check("the hand means the coins", f.job == "coins", [f.job, f._hit.get("position")])
+	await click()
+	await wait(0.7)
+	check("one click pushes them", not e.purse.heaps.has(9010), e.purse.heaps)
+	check("and what lies on the way to the jar", not e.purse.heaps.has(9020), e.purse.heaps)
+	check("but not what lies on the other side", e.purse.heaps.has(9030), e.purse.heaps)
+	check("thirteen in the jar", e.coins == 13 and e.today.coins == 13, [e.coins, e.today])
+	await wait(1.5)
+	check("the tag says so when all are in", e.purse.shown == 13 and e.purse._way.is_empty(), e.purse.shown)
+	check("the hand is free again", f.state == FlatHands.FREE)
+	e._on_dawn(2)
+	await wait(1.6)
+	check("in the morning the forgotten ones are in it too", e.coins == 16 and e.purse.heaps.is_empty() and e.purse.shown == 16, [e.coins, e.purse.shown])
+	check("a new day begins at nothing", e.today.meals == 0 and e.today.coins == 0, e.today)
+
+
+func _bowl_taken_back() -> void:
+	fresh()
+	var n := await come("nest", {want = {heat = Worth.WARM}})
+	await until(func() -> bool: return e.papers.has(n), 60.0)
+	var b := bowl_at(2, Evening.SPOTS[e.slips[n].spot], 0.42)
+	soup(b)
+	await until(func() -> bool: return _seen_said(n), 40.0)
+	g.who[n].robbed()
+	g._meals.erase(n)
+	b.set_boss(1)
+	b.global_position = Vector3(0.6, 1.002, -0.3)
+	check("without its bowl it waits again, and its answer counts no more", await until(func() -> bool: return g.who[n].state == "waiting" and not e.slips[n].has("verdict"), 30.0), e.slips[n])
+	check("and gets another chance", e.meant_for(n, b) and e.coins_in(n) == 0 and e.slips[n].line == "")
+
+
+func _a_late_friend() -> void:
+	fresh()
+	var n := await come("door", {want = {heat = Worth.WARM}})
+	await until(func() -> bool: return e.papers.has(n), 60.0)
+	e.purse.lay(950, Vector3(0.3, 1.0, 0.47), 6)
+	e.coins = 21
+	var parcel: Array = bytes_to_var(var_to_bytes([g.pack(), e.pack()]))
+	e.unpack(parcel[1])
+	g.unpack(parcel[0])
+	await wait(0.3)
+	check("a late friend sees the slip", e.papers.has(n) and e.slips[n].by == "door", e.slips)
+	check("the coins", e.purse.heaps.get(950, [0, 0])[1] == 6)
+	check("and the jar", e.coins == 21 and e.purse.shown == 21)
+	fresh()
+
+
+## the clock alone brings them
+func _a_day() -> void:
+	fresh()
+	var day: Day = k.get_node("Day")
+	day.set_to(7.2, 1)
+	g.coming = true
+	await wait(0.2)
+	check("the evening takes over", not g.coming and e.open)
+	var most := 0
+	var came := {}
+	var h := 7.2
+	while h < 22.0:
+		h += 0.02
+		day.set_to(h, 1)
+		await get_tree().process_frame
+		most = maxi(most, g.who.size())
+		for m: int in g.who:
+			came[m] = g.who[m].kind
+		if g.who.size() >= 2 and int(h * 50) % 40 == 0:
+			for m: int in g.who.keys():
+				g._on_gone(m)
+	check("six came, two at most at once", came.size() == 6 and most == 2, [came, most])
+	e.open = false

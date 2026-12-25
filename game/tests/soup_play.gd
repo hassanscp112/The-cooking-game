@@ -24,7 +24,7 @@ func _do(c: String) -> void:
 		"brews":
 			for id: int in l.brews:
 				var b: Brew = l.brews[id]
-				print("BREW %d %s %.1f ml of %.0f, %.1f deg, thick %.2f, %s" % [id, main.kitchen.items[id].kind, b.amount(), Hollow.of(main.kitchen.items[id]).room, b.heat, b.thick(), b.everything()])
+				print("BREW %d %s %.1f ml of %.0f, %.1f deg, thick %.2f, %s" % [id, main.kitchen.thing(id).kind, b.amount(), Hollow.of(main.kitchen.thing(id)).room, b.heat, b.thick(), b.everything()])
 		"soup":                                             # soup [WHEN]: one line, to compare players. WHEN: at this second of the clock
 			while w.size() > 1 and Time.get_unix_time_from_system() < float(w[1]):
 				await get_tree().process_frame
@@ -39,7 +39,7 @@ func _do(c: String) -> void:
 				if b.amount() > 5000.0:                          # how well done every piece is, 0..100, as it is drawn
 					for o in main.kitchen.items:
 						if o is Food and l._given.has(o.id):
-							out += ":%s%d=%.1f" % [o.kind, o.id, 100.0 * o._paint.get_shader_parameter("cooked")]
+							out += ":%s%d=%.1f" % [o.kind, o.id, 100.0 * float(str(o._paint.get_shader_parameter("cooked")))]      # nobody has set it yet: 0
 				for o in main.kitchen.items:                     # and which of them swim in here
 					if o.afloat and o.inside and o.inside.id == id:
 						out += ":in_%s%d=1" % [o.kind, o.id]

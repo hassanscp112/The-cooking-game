@@ -1,4 +1,4 @@
-"""A copy of ../traveler.py without its last step, with assemble() for any list of parts in any size. To be replaced by the shared ../tailor.py.
+"""The first traveler's script (archive/travelers-first-figure) without its last step, with assemble() for any list of parts in any size.
 
 The hooded traveler, modelled after Hassan's concept picture (2026-12-24): big pointed hood with nothing but dark in it, shoulder cape
 with a woven stripe, long cloak, belted tunic, bag with its own spoon, turned-up cuffs, heavy boots.
@@ -777,7 +777,8 @@ def build():
 
 
 def assemble(name, parts, pos, fit, face=None):
-    """like build(), for any list of parts and any size. A part with `loose` (a visor) moves, so it throws no painted shadow on the others"""
+    """like build(), for any list of parts and any size. A part with `loose` (a visor) moves, so it throws no painted shadow on the others.
+    Parts with the same `apart` (an arm) only shade each other: the arm that hangs down here is somewhere else a moment later, and the sun would find a black patch"""
     shelf(parts)
     VV, TT, o = [], [], 0
     final = [fit(q.v, getattr(q, 'fit', q.w)) for q in parts]
@@ -785,7 +786,10 @@ def assemble(name, parts, pos, fit, face=None):
         VV.append(fv), TT.append(q.t + o)
         o += len(q.v)
     whole = np.concatenate(VV), np.concatenate(TT)
-    still = whole[0], np.concatenate([x for x, q in zip(TT, parts) if not getattr(q, 'loose', False)])
+    def round_it(q):
+        if getattr(q, 'loose', False):
+            return whole
+        return whole[0], np.concatenate([x for x, r in zip(TT, parts) if not getattr(r, 'loose', False) and getattr(r, 'apart', '') == getattr(q, 'apart', '')])
     im = np.zeros((SIZE, SIZE, 3)) + .2
     out = [[] for _ in range(7)]
     o = 0
@@ -807,7 +811,7 @@ def assemble(name, parts, pos, fit, face=None):
                 def paint(a, q=q):
                     c = q.paint(a)
                     nn = a['n'] / np.maximum(np.linalg.norm(a['n'], axis=1, keepdims=True), 1e-9)
-                    ao = light_from_sky(*(whole if getattr(q, 'loose', False) else still), a['pf'], nn)
+                    ao = light_from_sky(*round_it(q), a['pf'], nn)
                     return c * (.34 + .72 * ao ** .85)[:, None]
                 im[y:y + h, x:x + w] = bake(s, src.uv0[m] / s, T, at, paint)[:h, :w]
         g = np.zeros((len(m), 4))

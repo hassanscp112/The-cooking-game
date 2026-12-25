@@ -154,9 +154,10 @@ func _voices() -> void:
 
 func _shades() -> void:
 	await wait(0.1)
-	check("the cook throws a shade", Night.people.size() == 1 and absf(Night.people[0].w - 1.74) < 0.1, Night.people)
+	var horses: int = k.get_node("Stable").shades().size()
+	check("the cook throws a shade", Night.people.size() == 1 + horses and absf(Night.people[0].w - 1.74) < 0.1, Night.people)
 	var g: Guests = k.get_node("Guests")
 	g.call_one()
 	await wait(1.0)
-	check("and a traveler too", Night.people.size() == 2 and Night.people[1].w > 1.0 and Night.people[1].w < 2.4, Night.people)
+	check("and a traveler too", Night.people.size() >= 2 + horses and Night.people[1].w > 1.0 and Night.people[1].w < 2.4, Night.people)
 	g.tidy()

@@ -24,8 +24,17 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return v
 
 
+func into(held: Item, v: Item, ever: bool) -> bool:
+	return not held.card.has("spout") and Hollow.of(held) != null and Hollow.of(v) != null and v.is_vessel() and not v.card.has("spout") and not v.kind in ["jug", "ladle"] and not v.card.has("two") \
+			and (f.cook.kitchen.ask("pours", held) if not ever else held.kind in ["ladle", "jug"]) and not v.has_meta("shut")
+
+
+func click_takes() -> bool:
+	return true
+
+
 func help() -> Item:
-	return _on
+	return _on if is_instance_valid(_on) and _on.holders.is_empty() else null
 
 
 func begin(on: Item, _at: Vector3) -> void:
@@ -37,6 +46,9 @@ func begin(on: Item, _at: Vector3) -> void:
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
+	if _on.holders and not f.met():
+		_t = minf(_t, 0.1)
+		drag = Vector2.ZERO
 	_tip = clampf(_tip + drag.y * (4.4 if f.hand().held.kind == "jug" else 2.9), 0.0, 1.5 if f.hand().held.kind == "ladle" else 1.95)
 	_shown = Glide.ease_to(_shown.x, _shown.y, maxf(_tip, 0.14 * smoothstep(0.1, 0.4, _t)), 0.16, dt)
 	return _over(_shown.x)
@@ -60,8 +72,8 @@ func _over(tip: float, place := Vector3.INF) -> Transform3D:
 		to = see * Vector3(-0.80, 0, -0.60)
 		level = Basis(Vector3.UP, atan2(-to.x, -to.z))
 	elif it.card.has("two"):
-		level = Basis(Vector3.UP, 0.85) * f._turned(place if place != Vector3.INF else _on.global_position, true)
-		to = see * Vector3(-0.75, 0, -0.66)
+		level = Basis(Vector3.UP, 0.42) * f._turned(place if place != Vector3.INF else _on.global_position, true)      # no further, or your right arm has to go round it
+		to = see * Vector3(-0.41, 0, -0.91)
 	else:
 		level = f._turned(place if place != Vector3.INF else _on.global_position, true)
 		to = see * Vector3(-0.92, 0, -0.39)
