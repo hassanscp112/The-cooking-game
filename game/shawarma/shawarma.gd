@@ -102,6 +102,7 @@ class Ribbon:
 	var long := 0.0
 	var most := 0.04                         # it breaks when it is this long
 	var miss := 0.0
+	var heard := 0
 	var age := 9.0
 	var at := Vector3.ZERO                   # [s, a, d] of the blade, a in the roll's own space
 	var number := 0
@@ -426,8 +427,10 @@ func _shave(n: int, steps: PackedFloat32Array, who: int) -> void:
 			r.long += went
 			if r.long > r.most or r.miss > Roll.GAP * 2.5:
 				_break(s, r)
-	var spot := s.point(r.at.x, r.at.y + s.angle(), r.at.z)
-	Sfx.hold("shave_%d" % who, "shave", spot, 0.5)
+	var t := Time.get_ticks_msec()
+	if r.got.volume > 0.0 and t > r.heard:                 # one stroke of the blade after the other
+		r.heard = t + randi_range(170, 260)
+		Sfx.play("knife_saw", s.point(r.at.x, r.at.y + s.angle(), r.at.z), 0.45, lerpf(0.85, 1.15, clampf(r.got.brown, 0.0, 1.0)))
 
 
 ## The end of a ribbon in the world: X goes on along the cut, Y looks out of the roll

@@ -3,6 +3,7 @@ extends RefCounted
 
 var title := "Shawarma"
 var node := "res://shawarma/shawarma.gd"
+var sounds := "res://shawarma/sound/"
 
 const FILE := "res://shawarma/shawarma.glb"
 const PAINT := "res://shawarma/shawarma.png"

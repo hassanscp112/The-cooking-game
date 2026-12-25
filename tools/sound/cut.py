@@ -63,7 +63,7 @@ PLACES = {
     'raven': ('forest_birds/275466', [(.33, 1.95), (6.28, 7.20)], -30, dict(low=550, high=4500, start=.06)),
     'owl': ('forest_night/465697', [(.12, 4.38), (2.08, 4.38)], -32, dict(low=350, high=4000, start=.05)),
 }
-# name: (recording, length s, loudness, extra)                      goes round without a seam   to: use only what comes before, s
+# name: (recording, length s, loudness, extra)                      goes round without a seam   from/to: use only what lies between, s
 LOOPS = {
     'fire': ('fire_campfire/370938', 14.0, -27, {}),
     'wind': ('forest_wind/531016', 24.0, -36, dict(high=2500)),
@@ -86,6 +86,10 @@ PART = {
         HITS={
             'fold': ('dough_knead/323769', 4, .40, -27, dict(gap=.04, long=True, low=90)),
             'flop': ('dough_knead/172489', 4, .30, -26, dict(high=4500)),
+        }),
+    'shawarma': dict(
+        LOOPS={
+            'sizzle': ('frying/197997', 11.0, -30, {'low': 220, 'from': 24.0}),          # lamb
         }),
 }
 if ONLY:
@@ -256,7 +260,7 @@ for name, (key, where, want, e) in PLACES.items():
         used[nme] = (key, 'from %.2f s, %.2f s long' % (a, b - a))
     print('%-8s' % name, 'lasting note', [round(line(np.pad(made['%s_%d' % (name, i)], 4096)), 1) for i in range(len(where))])
 for name, (key, length, want, e) in LOOPS.items():
-    x = filt(load(find(key), e.get('to')), e)
+    x = filt(load(find(key), e.get('to')), e)[int(e.get('from', 0) * SR):]
     over = min(1.5, length * .18)
     n, o = int(length * SR), int(over * SR)
     v, w = env(x, .05)
@@ -273,7 +277,7 @@ for name, (key, length, want, e) in LOOPS.items():
     z = z * 10 ** ((want - np.mean([loud(z[i:i + SR]) for i in range(0, len(z) - SR, SR)])) / 20)
     z *= min(1.0, 10 ** (-1.5 / 20) / np.abs(z).max())
     save(name, z)
-    used[name] = (key, 'from %.1f s, %.1f s long, goes round' % (j * w / SR, len(z) / SR))
+    used[name] = (key, 'from %.1f s, %.1f s long, goes round' % (j * w / SR + e.get('from', 0), len(z) / SR))
     print('%-8s loop from %.1f s, %.1f s' % (name, j * w / SR, len(z) / SR))
 for name, src in KIT.items():
     p = os.path.join(SRC, 'scrapshift-kit', src + '.ogg')
