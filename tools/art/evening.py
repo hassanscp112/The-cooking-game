@@ -304,8 +304,44 @@ for i, turn in ((0, 1), (cuts, 0)):                                        # its
             t_ = [c3[0], c3[k], c3[k + 1]]
             rail.append(t_ if turn else [t_[0], t_[2], t_[1]]), railuv.append([(.1, .1), (.3, .1), (.3, .3)])
 flat('Rail', rail, railuv, 6)
+# the little dipper a traveler brings along for the pot over the fire: a bowl and its handle out of one piece of wood. Its zero is the middle of
+# its foot, the handle goes to +Z and up; the fist is at (0, .118, .205), see travelers/cup.gd
+prof = [(.0, .000), (.020, .000), (.034, .011), (.0425, .030), (.0430, .049), (.0375, .0505), (.0345, .031), (.022, .014), (.0, .011)]
+K = 11
+cup, cupuv = [], []
+way = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.array(prof), axis=0).T))]) / .16
+def cup_pt(i, j):
+    r, h = prof[i]
+    t = (j % K) * 2 * math.pi / K + .1
+    w = r * (1 + .025 * math.sin(2 * t + 1) + .02 * math.sin(3 * t))       # carved, not turned
+    return np.array([w * math.cos(t), h + (.0015 * math.sin(t * 2) if h > .04 else 0), w * math.sin(t)])
+for i in range(len(prof) - 1):
+    for j in range(K):
+        a, b, c_, d_ = cup_pt(i, j), cup_pt(i, j + 1), cup_pt(i + 1, j), cup_pt(i + 1, j + 1)
+        ua, ub = j / K * 2, (j + 1) / K * 2
+        if prof[i][0] > 0:
+            cup.append([a, c_, b]), cupuv.append([(ua, way[i]), (ua, way[i + 1]), (ub, way[i])])
+        if prof[i + 1][0] > 0:
+            cup.append([b, c_, d_]), cupuv.append([(ub, way[i]), (ua, way[i + 1]), (ub, way[i + 1])])
+line = [((.0400, .040), .0125, .0070), ((.0800, .066), .0085, .0062), ((.1400, .094), .0080, .0060), ((.2050, .118), .0105, .0065), ((.2500, .131), .0115, .0060), ((.2640, .130), .0060, .0040)]      # z and y, half as wide, half as thick
+def rod(i, k):
+    (z_, y_), w, h = line[i]
+    a = math.radians(24)
+    s_, u_ = [(1, .55), (.55, 1), (-.55, 1), (-1, .55), (-1, -.55), (-.55, -1), (.55, -1), (1, -.55)][k % 8]
+    return np.array([s_ * w + .0015 * math.sin(i * 1.9), y_ + u_ * h * math.cos(a), z_ - u_ * h * math.sin(a)])
+for i in range(len(line) - 1):
+    for k in range(8):
+        a, b, c_, d_ = rod(i, k), rod(i, k + 1), rod(i + 1, k), rod(i + 1, k + 1)
+        cup.extend([[a, b, c_], [b, d_, c_]])
+        u0, u1, v0, v1 = i / 5, (i + 1) / 5, .5 + k / 16, .5 + (k + 1) / 16
+        cupuv.extend([[(u0, v0), (u0, v1), (u1, v0)], [(u0, v1), (u1, v1), (u1, v0)]])
+for k in range(1, 7):
+    cup.append([rod(5, 0), rod(5, k), rod(5, k + 1)]), cupuv.append([(.1, .1), (.2, .1), (.2, .2)])
+flat('Dipper', cup, cupuv, 6)
+sip = [[[0, 0, 0], cup_pt(6, j + 1) * [1, 0, 1], cup_pt(6, j) * [1, 0, 1]] for j in range(K)]
+flat('Sip', sip, [[(.5, .5), (.6, .5), (.5, .6)]] * K, 6)                   # what is in it, at height 0
 wood = scans.small(scans.grade(scans.read(os.path.join(SCANS, 'wood_beam-rough'), (0, 0, 1, .25)), .62, 1.05, (1.06, .97, .86)), 256)
 save(wood[:64], 'rail.png')
 g.save(os.path.join(OUT, 'evening.glb'))
-for n_, m in zip(['Coin', 'Jar', 'Rope', 'Tag', 'Written', 'Blank', 'Rail'], g.j['meshes']):
+for n_, m in zip(['Coin', 'Jar', 'Rope', 'Tag', 'Written', 'Blank', 'Rail', 'Dipper', 'Sip'], g.j['meshes']):
     print(m['name'], g.j['accessors'][m['primitives'][0]['indices']]['count'] // 3, 'triangles')

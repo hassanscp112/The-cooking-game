@@ -17,6 +17,7 @@ signal unloads                              # what it brought on its back stands
 signal feeds(from: Vector3)                  # throws a stick on the fire, out of its hand there
 signal gathered                            # it is at its place round a big tray
 signal pulls(place: Vector2)               # and takes a handful from there, see feast.gd
+signal helps(what: String, child: int)      # itself from the pot over the fire: "dips", "tastes", "pours", or "child" when that one had a sip, see cup.gd
 signal gone
 
 const COUNTER := 1.0                       # height of the table
@@ -70,6 +71,8 @@ var _load_box := AABB()
 var _load_turn := Basis()
 var _ropes: Array[MeshInstance3D] = []
 var _stick: Node3D                         # for the fire, in its right hand
+var cup: Cup                               # its own, with some of the pot over the fire in it, see cup.gd
+var pot_said := {}                         # and what it thinks of that: {face, good, kids}. From the host
 var _bowl_way := Way.new()
 var _turn := Basis()                       # how the bowl itself was turned when it got it: that stays, only its hands don't care
 var feast := {}                            # it eats from one big tray with others: {tray, food, edge, low}, see feast.gd
@@ -250,6 +253,9 @@ func new_run() -> int:
 	_bare = false
 	if is_instance_valid(_stick):                                    # drops it, there is something better to do
 		_stick.queue_free()
+	if is_instance_valid(cup):
+		cup.away()
+	cup = null
 	return _run
 
 
@@ -302,6 +308,8 @@ func _move_bowl(dt: float) -> void:
 		_pull_ropes()
 	if is_instance_valid(_stick):
 		_stick.global_transform = global_transform * _in_fist()
+	if is_instance_valid(cup):
+		cup.frame(dt)
 	if _lump and feast:
 		_move_bits()
 	if not _holding:

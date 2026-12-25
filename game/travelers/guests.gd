@@ -355,7 +355,7 @@ func wants_at(t: Traveler, _it: Item = null) -> Vector3:
 
 
 func _open_to(t: Traveler) -> bool:
-	return not _meals.has(t.number) and (t.state == "waiting" or t.state == "coming" and (t.laid or _evening() == null) and t.visible)
+	return not _meals.has(t.number) and (t.state in ["waiting", "helping"] or t.state == "coming" and (t.laid or _evening() == null) and t.visible)
 
 
 func _of(it: Item) -> Array:
@@ -884,7 +884,7 @@ func _go_on(n: int, g: Array) -> void:
 			_gather(n, meal.tray, meal.place)
 		return
 	match g[2]:
-		"coming", "ordering", "here", "bringing", "together": _arrive(n, [] if t.laid else Paths.rest_of_way_in(t.spot))
+		"coming", "ordering", "here", "bringing", "together", "helping": _arrive(n, [] if t.laid else Paths.rest_of_way_in(t.spot))
 		"waiting", "resting": t.wait_here()
 		"fetching", "at_counter":
 			if it: _fetch(n, it.id)

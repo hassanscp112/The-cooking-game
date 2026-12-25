@@ -39,6 +39,7 @@ var papers := Papers.new()
 var purse := Purse.new()
 var gifts := Gifts.new()
 var cozy := Cozy.new()
+var side := SidePot.new()                                         # the pot over the campfire, where everybody helps itself
 var dark := false                                                 # somebody put the lanterns out, and the night flies by
 var dims := 0.0                                                   # a hand is just turning the flame down; it says so in every frame
 var _due := PackedFloat32Array()                                  # the hours at which somebody still comes today
@@ -74,6 +75,10 @@ func _ready() -> void:
 	cozy.evening = self
 	cozy.name = "Cozy"
 	add_child(cozy)
+	side.kitchen = kitchen
+	side.evening = self
+	side.name = "SidePot"
+	add_child(side)
 	for i in LAMPS.size():
 		add_child(Lamp.new(i))
 	var day := kitchen.get_node_or_null("Day")
@@ -122,6 +127,7 @@ func _process(dt: float) -> void:
 		if not _seen.has(n):
 			_seen[n] = {slip = false, coins = false}
 			t.thinks.connect(func(_f: String) -> void: _says(n))
+			t.helps.connect(side.on_helps.bind(n))
 		var s: Dictionary = _seen[n]
 		if g._meals.has(n):                                  # where its bowl goes in the end. Bread leaves nothing: then beside the slip
 			if g._meals[n].has("back"):
@@ -430,6 +436,8 @@ func _once_more(n: int, say: String, dish: int, page_asked := "", draws := "") -
 		_seen[n].coins = false
 	for k in ["pays", "face", "eats"]:
 		slips[n].erase(k)
+	if dish != slips[n].get("dish", 0):                      # what it had out of the other pot is paid, too
+		slips[n].erase("side")
 	slips[n].merge({line = "", say = say, dish = dish, page_asked = page_asked, draws = draws}, true)
 	papers._write(n)
 
@@ -517,7 +525,15 @@ func _drawn_again(key: String) -> void:
 # ------------------------------------------------------------ what they pay
 
 func coins_in(n: int) -> int:
-	return slips.get(n, {}).get("pays", 0)
+	return slips.get(n, {}).get("pays", 0) + slips.get(n, {}).get("side", 0)
+
+
+## It has had a cup out of the pot over the fire, see side_pot.gd. The coins come with those for its own order; none: it wasn't good
+@rpc("authority", "reliable")
+func _had_some(n: int, extra: int) -> void:
+	if slips.has(n) and not _seen.get(n, {}).get("coins", false):
+		slips[n].side = extra
+		papers._write(n)
 
 
 ## beside the empty bowl, on whichever side nothing stands
@@ -806,8 +822,8 @@ func pack() -> Dictionary:
 	for n: int in slips:
 		var s: Dictionary = slips[n]
 		var here: Dictionary = _seen.get(n, {})
-		out.append([n, s.say, s.by, s.spot, s.get("line", ""), s.get("pays", 0), s.get("face", ""), s.get("eats", ""), here.get("slip", false), here.has("said"), here.get("coins", false), s.get("dish", 0), here.get("back", INF), s.get("page_asked", ""), s.get("want", {}), s.get("no", ""), s.get("draws", "")])
-	return {on = on, dark = dark, slips = out, heaps = purse.heaps.duplicate(true), coins = coins, today = today.duplicate(), taken = _taken.keys(), gifts = gifts.pack(), pages = _all_pages()}
+		out.append([n, s.say, s.by, s.spot, s.get("line", ""), s.get("pays", 0), s.get("face", ""), s.get("eats", ""), here.get("slip", false), here.has("said"), here.get("coins", false), s.get("dish", 0), here.get("back", INF), s.get("page_asked", ""), s.get("want", {}), s.get("no", ""), s.get("draws", ""), s.get("side", -1)])
+	return {on = on, dark = dark, slips = out, heaps = purse.heaps.duplicate(true), coins = coins, today = today.duplicate(), taken = _taken.keys(), gifts = gifts.pack(), pages = _all_pages(), side = side.pack()}
 
 
 func unpack(w: Dictionary) -> void:
@@ -833,16 +849,20 @@ func unpack(w: Dictionary) -> void:
 		if s[15]:
 			slips[s[0]].no = s[15]
 		slips[s[0]].dish = s[11]
+		if s.size() > 17 and s[17] >= 0:
+			slips[s[0]].side = s[17]
 		if s[7]:
 			_verdict(s[0], s[4], s[5], s[6], s[7])
 	today = w.today                                          # the answers above have been counted already
 	_chalk()
 	gifts.unpack(w.gifts)
+	side.unpack(w.get("side", {}))
 	pages_changed.emit()
-	_after.call_deferred(w.slips)                            # the travelers are there after all pieces are unpacked
+	_after.call_deferred(w.slips, w.get("side", {}))                            # the travelers are there after all pieces are unpacked
 
 
-func _after(list: Array) -> void:
+func _after(list: Array, cups := {}) -> void:
+	side.hand_out.call_deferred(cups)                        # one moment later: first they sit down
 	for s: Array in list:
 		var n: int = s[0]
 		var t := traveler(n)
@@ -854,6 +874,7 @@ func _after(list: Array) -> void:
 			if s[12] != INF:
 				_seen[n].back = s[12]
 			t.thinks.connect(func(_f: String) -> void: _says(n))
+			t.helps.connect(side.on_helps.bind(n))
 		if s[9]:
 			_seen[n].said = true
 		if s[8]:
