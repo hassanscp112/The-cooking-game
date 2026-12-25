@@ -20,15 +20,15 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	_r = Roast.at(f.cook.kitchen)
 	if _r == null:
 		return null
-	if _r.hung and hit.collider is Item and (hit.collider == _r.hung or hit.collider == _r.hook or hit.collider is Food and hit.collider.on_body == _r.hung):
-		return hit.collider
+	if _r.meant(hit, f.cook.head):
+		return _r.hung
 	if held != _r.brush and hit.collider != _r.pan and _sea():             # the bowls of the masgouf are its own business
 		return null
 	var v := hit.collider as Item
 	if v and not v.is_vessel():
 		v = f.cook.kitchen.vessel_at(hit.position, held)
 	var l := f.cook.kitchen.get_node_or_null("Liquids") as Liquids
-	if v == null or l == null or v == held or v.holders or not l.wet(v) or not (v == _r.pan or l.tops.has(v.id)):
+	if v == null or l == null or v == held or v.holders or not (l.pours(v) if v == _r.pan else l.wet(v) and l.tops.has(v.id)):      # a few drops of fat are enough
 		return null
 	_bowl = v
 	return v

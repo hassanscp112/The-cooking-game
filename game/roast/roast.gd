@@ -28,6 +28,7 @@ const LEG := 39282                           # the first raw leg on the peg. Lat
 const SOON := 25.0                           # seconds until another one hangs there
 const MOST := 5                              # so many legs there may be about
 const LEAST := 0.18                          # kilos: what is lighter is no roast
+const BESIDES := 0.10                         # so far beside the meat one may look and still mean it
 const CRUMB := 0.008                         # what is lighter than this falls into the fat and is gone
 const STEP := 0.12
 const TELL := 0.25
@@ -227,6 +228,22 @@ func hangable(it: Item) -> bool:
 	if it is Animal:
 		return not it.card.has("two") and it.kilos() > LEAST
 	return it is Limb and it.ops.is_empty() and it.dice == null and it.mass > LEAST and not it.on_body is Animal
+
+
+## Does somebody who looks there mean what hangs on the hook? Yes when they look at it, and also close beside it, as long as there is only the ground
+## or the fire behind: it is thin further up, it swings, and with every slice it gets thinner
+func meant(hit: Dictionary, head: Vector3) -> bool:
+	if hung == null or hit.is_empty():
+		return false
+	if hit.collider is Item:
+		return hit.collider == hung or hit.collider == hook or hit.collider is Food and hit.collider.on_body == hung
+	var top := hook.global_position
+	var low := top.y
+	for l in parts():
+		low = minf(low, l.low())
+	var far := (hit.position as Vector3) - head
+	var near := Geometry3D.get_closest_points_between_segments(head, hit.position, top + Vector3.DOWN * 0.08, Vector3(top.x, minf(low + 0.03, top.y - 0.09), top.z))
+	return near[0].distance_to(near[1]) < BESIDES and (near[0] - head).length() < far.length() - 0.05
 
 
 ## where the string goes round a part: [the place in the whole part, how thick it is there]

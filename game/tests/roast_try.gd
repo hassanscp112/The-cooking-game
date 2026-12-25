@@ -63,6 +63,10 @@ func _do(c: String) -> void:
 			r.turn = 0.0
 			r.spin = 0.0
 			r.let_go(0.0)
+		"turned":                                           # turned ANGLE: it hangs still, and like this
+			r.turn = float(w[1])
+			r.spin = 0.0
+			r.let_go(0.0)
 		"same":                                             # same WHEN: all there is to compare with my friends
 			var all := {}
 			for l: Limb in k.every(Limb):

@@ -21,10 +21,10 @@ func motion() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if held or hit.is_empty() or not hit.collider is Item:
+	if held:
 		return null
 	_r = Roast.at(f.cook.kitchen)
-	return hit.collider if _r and _r.hung and (hit.collider == _r.hung or hit.collider == _r.hook or hit.collider is Food and hit.collider.on_body == _r.hung) else null
+	return _r.hung if _r and _r.meant(hit, f.cook.head) else null
 
 
 func near() -> float:

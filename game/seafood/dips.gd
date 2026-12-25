@@ -28,7 +28,7 @@ static func poured(b: Brew, ml: float) -> Dictionary:
 
 func dip(tool: SauceTool, v: Item) -> void:
 	var l := _liquids()
-	if l == null or not l.wet(v):
+	if l == null or not l.pours(v):
 		return
 	var b: Brew = l.brews[v.id]
 	var ml := minf(tool.holds(), b.amount())

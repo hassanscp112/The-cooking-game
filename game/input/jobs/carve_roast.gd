@@ -4,8 +4,8 @@ extends HandJob
 ## Near the bone there is nothing more to take: turn it, there is more on the other side.
 
 const PULL := 0.95               # metres down for a movement as high as the picture
-const THICK := [0.0100, 0.0135, 0.0175]      # a slice. Where the meat is round a thin one would be a shaving, so it is cut thicker there
-const WORTH := 0.0095            # square metres: from this size on it is a slice
+const THICK := [0.0100, 0.0135, 0.0175, 0.0220, 0.0270]      # a slice is as thin as it can be and still something to eat
+const GOOD := 0.075              # kilos: from this weight on it is
 const LEAST := 0.0045            # a thinner one isn't worth it
 const BONE := 0.013              # so near to the bone the knife doesn't go
 const OVER := 0.022              # it waits so high over the slice
@@ -36,6 +36,7 @@ var _rest := 0.0                 # seconds since the hand moved
 var _saw := 0.0
 var _stroke := 0.0
 var _wait := 0.0
+var _skins := {}                 # part -> [its shape, places on its skin, the way each looks and how large it is], see _skin()
 
 
 func title() -> String:
@@ -58,7 +59,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	if _state != READY:                                          # the stroke of a click runs to its end
 		return _r.hung
-	return _r.hung if hit and (hit.collider == _r.hung or hit.collider == _r.hook or hit.collider is Food and hit.collider.on_body == _r.hung) else null
+	return _r.hung if _r.meant(hit, f.cook.head) else null
 
 
 func _cuts_with() -> Array:
@@ -67,77 +68,125 @@ func _cuts_with() -> Array:
 
 # ------------------------------------------------------------ where the slice is
 
-## The side you see, and how much one can take there. Of all ways to lean the blade the one that gives the longest slice
+## The side you see, and how much one can take there. Of all ways to lean the blade, and of all depths, the one that gives the broadest slice
 func _find() -> void:
 	var c := _r.hook.global_position
 	var see := f.cook.head - c
 	var flat := Vector3(see.x, 0, see.z).normalized()
 	var parts := _r.parts()
 	var pts: Array[PackedVector3Array] = []
+	var skins: Array[Array] = []
 	for l in parts:
-		var w := PackedVector3Array()
-		for q in l._pts:
-			w.append(l.global_transform * q)
-		pts.append(w)
+		pts.append(l.global_transform * l._pts)
+		var s := _skin(l)
+		skins.append([l.global_transform * (s[1] as PackedVector3Array), Transform3D(l.global_basis, Vector3.ZERO) * (s[2] as PackedVector3Array)])
 	_t = flat.cross(Vector3.UP)
 	_prey.clear()
-	for thick: float in THICK:
-		if _try(flat, parts, pts, thick) > WORTH:
-			break
-
-
-## the best cut as deep as this. Gives back how large its slice is, square metres
-func _try(flat: Vector3, parts: Array[Limb], pts: Array[PackedVector3Array], thick: float) -> float:
 	var best := 0.0
-	var size := 0.0
 	for lean: float in LEANS:
-		var n := (flat * cos(lean) + Vector3.UP * sin(lean)).normalized()
-		var up := _t.cross(n)
-		var front := -INF
-		var fronts := PackedFloat32Array()
-		for w in pts:
-			var most := -INF
-			for p in w:
-				most = maxf(most, p.dot(n))
-			fronts.append(most)
-			front = maxf(front, most)
-		var bone := -INF
-		for i in parts.size():
-			if fronts[i] > front - 0.03:                             # what lies deeper is not in this slice, and its bone in nobody's way
-				for b: Vector3 in parts[i].traits.get("bone", []):
-					bone = maxf(bone, (parts[i].global_transform * (parts[i].form * (b - parts[i].mid))).dot(n))
-		var room := front - bone - BONE if bone > -INF else INF
-		if room < LEAST:
+		best = _try(flat, lean, parts, pts, skins, best)
+
+
+## The skin of a part in about a hundred pieces, as large as two fingers: enough to know what a slice weighs before it is cut
+func _skin(l: Limb) -> Array:
+	if _skins.has(l) and _skins[l][0] == l.lump:
+		return _skins[l]
+	var at := {}
+	var way := {}
+	var big := {}
+	var m := l.lump
+	for i in range(0, m.t.size(), 3):
+		var a := l.form * (m.p[m.t[i]] - l.mid)
+		var b := l.form * (m.p[m.t[i + 1]] - l.mid)
+		var c := l.form * (m.p[m.t[i + 2]] - l.mid)
+		var w := (b - a).cross(c - a) * 0.5
+		var s := w.length()
+		var k := Vector3i(((a + b + c) / 3.0 / 0.022).round())
+		at[k] = at.get(k, Vector3.ZERO) + (a + b + c) / 3.0 * s
+		way[k] = way.get(k, Vector3.ZERO) + w
+		big[k] = big.get(k, 0.0) + s
+	var places := PackedVector3Array()
+	var ways := PackedVector3Array()
+	for k: Vector3i in at:
+		if big[k] > 0.0:
+			places.append(at[k] / big[k])
+			ways.append(way[k])
+	for o: Variant in _skins.keys():
+		if not is_instance_valid(o):
+			_skins.erase(o)
+	_skins[l] = [m, places, ways]
+	return _skins[l]
+
+
+## The thinnest good slice with the blade leaning like this. If it is a broader one than the best so far, it is the one. Gives back how broad the best is
+func _try(flat: Vector3, lean: float, parts: Array[Limb], pts: Array[PackedVector3Array], skins: Array[Array], best: float) -> float:
+	var n := (flat * cos(lean) + Vector3.UP * sin(lean)).normalized()
+	var up := _t.cross(n)
+	var front := -INF
+	var fronts := PackedFloat32Array()
+	for w in pts:
+		var most := -INF
+		for p in w:
+			most = maxf(most, p.dot(n))
+		fronts.append(most)
+		front = maxf(front, most)
+	var bone := -INF
+	for i in parts.size():
+		if fronts[i] > front - 0.03:                                 # what lies deeper is not in this slice, and its bone in nobody's way
+			for b: Vector3 in parts[i].traits.get("bone", []):
+				bone = maxf(bone, (parts[i].global_transform * (parts[i].form * (b - parts[i].mid))).dot(n))
+	var room := front - bone - BONE if bone > -INF else INF
+	if room < LEAST:
+		return best
+	var high_ := PackedFloat32Array()                                # how far each piece of skin stands out over the deepest cut, and how much meat is behind it
+	var much := PackedFloat32Array()
+	for i in parts.size():
+		var places: PackedVector3Array = skins[i][0]
+		var ways: PackedVector3Array = skins[i][1]
+		for k in places.size():
+			var h := front - places[k].dot(n)
+			if h < THICK[-1]:
+				high_.append(h)
+				much.append(ways[k].dot(n) * parts[i].density)
+	var deep := 0.0
+	var kilos := 0.0
+	for thick: float in THICK:
+		deep = minf(thick, room)
+		kilos = 0.0
+		for k in high_.size():
+			if high_[k] < deep:
+				kilos += (deep - high_[k]) * much[k]
+		if kilos >= GOOD or thick >= room:
+			break
+	var broad := kilos / deep * minf(1.0, kilos / GOOD) * (1.12 if lean == _lean else 1.0)      # it doesn't swing to and fro between two that are as good
+	if broad <= best:
+		return best
+	var d := front - deep
+	var lo := Vector2(INF, INF)
+	var hi := -lo
+	var prey: Array[Food] = []
+	for i in parts.size():
+		if fronts[i] - d < LEAST * 0.6 or parts[i].volume() < Food.LEAST:
 			continue
-		var d := front - minf(thick, room)
-		var lo := Vector2(INF, INF)
-		var hi := -lo
-		var prey: Array[Food] = []
-		for i in parts.size():
-			if fronts[i] - d < LEAST * 0.6 or parts[i].volume() < Food.LEAST:
-				continue
-			var back := INF
-			for p in pts[i]:
-				back = minf(back, p.dot(n))
-				if p.dot(n) > d - 0.003:
-					var q := Vector2(p.dot(_t), p.dot(up))
-					lo = lo.min(q)
-					hi = hi.max(q)
-			if d - back > 0.006:
-				prey.append(parts[i])
-		var long := hi.y - lo.y + (0.012 if lean == _lean else 0.0)        # it doesn't swing to and fro between two that are as good
-		if prey.is_empty() or long < best:
-			continue
-		best = long
-		size = (hi.y - lo.y) * (hi.x - lo.x)
-		_lean = lean
-		_n = n
-		_up = up
-		_d = d
-		_prey = prey
-		_high = Vector2(lo.y, hi.y)
-		_mid = _t * (lo.x + hi.x) * 0.5 + n * d
-	return size
+		var back := INF
+		for p in pts[i]:
+			back = minf(back, p.dot(n))
+			if p.dot(n) > d - 0.003:
+				var q := Vector2(p.dot(_t), p.dot(up))
+				lo = lo.min(q)
+				hi = hi.max(q)
+		if d - back > 0.006:
+			prey.append(parts[i])
+	if prey.is_empty():
+		return best
+	_lean = lean
+	_n = n
+	_up = up
+	_d = d
+	_prey = prey
+	_high = Vector2(lo.y, hi.y)
+	_mid = _t * (lo.x + hi.x) * 0.5 + n * d
+	return broad
 
 
 func _place() -> Vector3:
