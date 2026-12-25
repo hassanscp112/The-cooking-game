@@ -26,8 +26,8 @@ var cards := {
 
 ## rack: Vector2(column from the left, step from the front)
 var crates := {
-	salt = {thing = "salt_cellar", at = Vector3(0.10, -0.60, 0)},
-	spoon = {thing = "tasting_spoon", at = Vector3(0.24, -0.58, 14)},
+	salt = {thing = "salt_cellar", at = Vector3(0.17, -0.505, 0)},
+	spoon = {thing = "tasting_spoon", at = Vector3(-0.105, -0.565, 8)},
 	garlic = {rack = Vector2(0, 0)},
 	lemon = {rack = Vector2(1, 0)},
 	parsley = {rack = Vector2(2, 0)},

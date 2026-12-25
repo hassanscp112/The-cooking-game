@@ -101,7 +101,7 @@ static func lines() -> Dictionary:
 ## a place on the rack: column 0 to 4 from the left, as you stand between it and the cart, step 0 to 2. In between is fine too
 static func on_rack(place: Vector2, turn := 0.0) -> Transform3D:
 	var t := Table.on(SPOT)
-	var q := t.out(Vector2((place.x - 2.0) * APART, -t.half.y + STEP.x * (place.y + 0.5)))
+	var q := t.out(Vector2((2.0 - place.x) * APART, -t.half.y + STEP.x * (place.y + 0.5)))
 	var out := Transform3D(Basis(Vector3.UP, t.turn + deg_to_rad(turn)), Vector3(q.x, t.top + STEP.y * place.y, q.y))
 	t.free()
 	return out

@@ -59,6 +59,9 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | -1.1 to -0.7 | all | bread basket, dough |
 | -0.6 to -0.2 | -0.75 to -0.2 | the board and the knife |
 | -0.2 to 0.2 | -0.45 to 0 | coals with the pot |
+| 0.10 to 0.24 | -0.57 to -0.44 | the salt cellar |
+| -0.13 to -0.08 | -0.70 to -0.44 | the tasting spoon |
+| -0.03 to 0.46 | -0.72 to -0.58 | the ladle |
 | 0.3 to 0.7 | -0.1 to 0.3 | two jugs |
 | 0.3 to 0.7 | -0.5 to -0.2 | two bowls |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
