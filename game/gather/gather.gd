@@ -234,6 +234,15 @@ func trugs() -> Array[Trug]:
 	return out
 
 
+## This takes both arms: the basket waits on the ground beside you
+func hands_free() -> void:
+	var t := trug_of(kitchen.me())
+	if t:
+		var c := kitchen.my_cook()
+		var p := c.place + Vector2(c.facing().x.x, c.facing().x.z) * -0.45
+		act("lay", [t.id, Transform3D(Basis(Vector3.UP, c.yaw), Vector3(p.x, Clearing.high(p), p.y)), false])
+
+
 ## the basket on this cook's arm
 func trug_of(who: int) -> Trug:
 	for t in trugs():

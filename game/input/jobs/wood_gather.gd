@@ -7,7 +7,7 @@ const ROUND := 0.62              # what lies this near to where you point comes 
 const CLICK := 4                 # so many come from the stack with one click
 
 var _on: Item
-var _stack: WoodStack
+var _stack: Node3D                # a stack, or the wheelbarrow
 var _aim := Vector3.ZERO
 var _grip := Transform3D()
 var _t := 0.0
@@ -32,7 +32,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if o is WoodPiece and o.holders.is_empty() and not (held and (held as Armful).full(o.shape)) and not (held and o.stands):
 		_stack = null
 		return o
-	if held == null and o is WoodStack and not o.parts.is_empty():
+	if held == null and (o is WoodStack or o is Barrow) and not o.parts.is_empty():
 		_stack = o
 		return o.knob
 	if not o is Item:                                        # sticks on the forest floor
@@ -108,11 +108,8 @@ func _open() -> void:
 	var k := f.cook.kitchen
 	h.reach_to = null
 	var g := k.get_node_or_null("Gather") as Gather
-	var t := g.trug_of(k.me()) if g else null
-	if t:                                                    # this takes both arms: the basket waits beside you
-		var c := f.cook
-		var p := c.place + Vector2(c.facing().x.x, c.facing().x.z) * -0.45
-		g.act("lay", [t.id, Transform3D(Basis(Vector3.UP, c.yaw), Vector3(p.x, Clearing.high(p), p.y)), false])
+	if g:
+		g.hands_free()
 	var id := k.new_id()
 	var at := _pose()
 	at.origin = h.aim.origin.lerp(at.origin, 0.4)

@@ -274,6 +274,11 @@ func _turn(dt: float) -> void:
 			c.lean_to = _after
 		else:
 			c.lean_low = 0.0
+	if c.sits.is_valid():                                     # a step or a jump, and you are out again
+		if (hop or walk.length() > 0.6) and c.gets_out.is_valid():
+			c.gets_out.call()
+		hop = false
+		return
 	if hop and not working():
 		c.stride.jump()
 	hop = false

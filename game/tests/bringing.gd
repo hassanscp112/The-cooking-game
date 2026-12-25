@@ -3,7 +3,7 @@ extends "res://tests/wood.gd"
 
 
 func _tests() -> Array[Callable]:
-	return [_sticks, _saw, _saw_by_hand, _long_saw, _morning, _late]
+	return [_sticks, _saw, _saw_by_hand, _long_saw, _barrow, _barrow_load, _barrow_ways, _barrow_over, _barrow_friend, _morning, _late]
 
 
 func drop_all() -> void:
@@ -180,3 +180,230 @@ func _late() -> void:
 	w.unpack(data)
 	check("late friends see the same", w.trunks[2].off == [0, 1] and is_equal_approx(w.trunks[1].deep[0], 0.05) and w.twigs.there[7] == 0 and w.twigs.day == 2)
 	await wait(0.2)
+
+
+func bw() -> Barrow:
+	return k.thing(Woods.BARROW) as Barrow
+
+
+func to_barrow() -> void:
+	var b := bw()
+	var c := k.my_cook()
+	var p := b.global_position + b.global_basis.x * 0.8
+	c.place = Vector2(p.x, p.z)
+	await wait(0.1)
+	await look(b.global_transform * Vector3(0.2, -0.03, -0.3))
+	print("   to it: ", f.job, " ", f.over, " ", f._hit.get("collider"), " ", b.to_local(f._hit.get("position", Vector3.ZERO)) + Barrow.HANDS, " state ", f.state)
+	await press()
+	await calm()
+	await wait(0.4)
+
+
+func wheel(b: Barrow) -> Vector3:
+	return b.global_transform * -Barrow.HANDS
+
+
+func _barrow() -> void:
+	var b := bw()
+	var c := k.my_cook()
+	check("the barrow stands by the block", b != null and b.shelved and absf(wheel(b).y - Clearing.high(Vector2(wheel(b).x, wheel(b).z))) < 0.02, wheel(b))
+	var p := b.global_position + b.global_basis.x * 0.8
+	await go(Vector2(p.x, p.z))
+	await look(b.global_transform * Vector3(0.2, -0.03, -0.3))
+	check("a hand on it takes it", f.job == "take", f.job)
+	await press()
+	await calm()
+	await wait(0.4)
+	check("with both hands", f.hand().held == b and f.other().held == b, [f.hand().held, f.other().held])
+	check("you stand between its handles", Vector2(b.global_position.x, b.global_position.z).distance_to(c.place) < 0.5, c.place)
+	for h in c.hands:
+		check("the hand is on its handle", ShapeMath.one(b.card.solid[2 if h.side > 0 else 3], b.global_transform.affine_inverse() * (h.shown * Vector3(0, -0.020, -0.03))) < 0.03, ShapeMath.one(b.card.solid[2 if h.side > 0 else 3], b.global_transform.affine_inverse() * (h.shown * Vector3(0, -0.020, -0.03))))
+	c.place = Vector2(-4.2, 7.4)
+	c.yaw = -PI * 0.5
+	await wait(0.6)
+	var from := wheel(b)
+	f.walk = Vector2(0, -1)
+	var worst := 0.0
+	for i in 60:
+		await get_tree().process_frame
+		var w := wheel(b)
+		worst = maxf(worst, absf(w.y - Clearing.high(Vector2(w.x, w.z))))
+	f.walk = Vector2.ZERO
+	check("it rolls before you", wheel(b).distance_to(from) > 2.0 and wheel(b).x > c.place.x + 1.5, [from, wheel(b), c.place])
+	check("on the ground, or just over it", worst < 0.25, worst)
+	check("its wheel turned as far", absf(b.rolled - wheel(b).distance_to(from)) < 0.5, [b.rolled, wheel(b).distance_to(from)])
+	await wait(0.4)
+	await press()
+	await calm()
+	await wait(0.5)
+	check("a press lets it down", f.hand().held == null and f.other().held == null and b.shelved and b.holders.is_empty())
+	check("on wheel and legs", absf(wheel(b).y - Clearing.high(Vector2(wheel(b).x, wheel(b).z))) < 0.02 and b.global_basis.y.y > 0.95, wheel(b))
+	var q := Vector2(b.global_position.x, b.global_position.z) + Vector2(b.global_basis.x.x, b.global_basis.x.z) * 0.0 + Vector2(-b.global_basis.z.x, -b.global_basis.z.z) * 0.8
+	check("nobody walks through it", k.room_for(q, q, 0.0).distance_to(q) > 0.2, k.room_for(q, q, 0.0).distance_to(q))
+
+
+func _barrow_load() -> void:
+	var b := bw()
+	w._do_clear(1)
+	await wait(0.3)
+	var rounds := w.stacks[0].parts.size()
+	for i in 3:
+		var side := b.global_position + b.global_basis.x * 0.95 - b.global_basis.z * 0.8
+		await go(Vector2(side.x, side.z))
+		var a := k.make("armful", k.new_id(), Transform3D(Basis(), side + Vector3.UP * 0.8)) as Armful
+		for n in 2:
+			a.add(Timber.whole(700 + i * 2 + n, 0.095, 0.32))
+		for h in k.my_cook().hands:
+			k.grab(h, a, a.under(h.side))
+		f._go(FlatHands.CARRY)
+		await look(b.global_transform * Vector3(0, -0.10, -0.7))
+		check("wood on your arms goes into it", f.job == "put" and f._job != null, [f.job, f._job])
+		await press()
+		await calm()
+		await wait(0.6)
+	check("six round logs fit", b.parts.size() == 6, b.parts.size())
+	var out := 0
+	for i in 6:
+		var p := Transform3D(Basis(), Barrow.HANDS) * b.place(i)
+		out += int(absf(p.origin.x) > 0.24 or p.origin.z < 0.2 or p.origin.z > 1.0 or p.origin.y > 0.75)
+	check("and lie in it", out == 0, range(6).map(func(i: int) -> Vector3: return Barrow.HANDS + b.place(i).origin))
+	await look(b.top())
+	check("wood can be taken out again", f.job == "take" and f.over == b.knob, [f.job, f.over])
+	await to_barrow()
+	check("its handles still take the barrow", f.hand().held == b, f.hand().held)
+	var c := k.my_cook()
+	var s := w.stacks[0]
+	c.place = Vector2(s.global_position.x + 2.9, s.global_position.z)
+	c.yaw = PI * 0.5
+	await wait(0.8)
+	check("beside the pile it pours out", f.job == "tip", [f.job, wheel(b), s.global_position])
+	await press()
+	await wait(2.0)
+	check("the pile takes what it has room for", b.parts.size() + s.parts.size() == rounds + 6 and s.full(), [b.parts.size(), s.parts.size()])
+	check("and you still have the barrow", f.hand().held == b and not f.working() and b.tipping == 0.0, [f.hand().held, f.state])
+	await press()
+	await calm()
+
+
+## against the cart, trees and all: it never goes through
+func _barrow_ways() -> void:
+	var b := bw()
+	await to_barrow()
+	var c := k.my_cook()
+	check("taken", f.hand().held == b)
+	seed(5)
+	var bad := 0
+	var stuck := 0
+	for i in 14:
+		c.place = [Vector2(0, 7.0), Vector2(-5, 3.0), Vector2(5.0, 6.0), Vector2(19, -5), Vector2(-3, -5)][i % 5]
+		c.yaw = randf_range(-PI, PI)
+		await wait(0.3)
+		f.walk = Vector2(randf_range(-0.4, 0.4), -1)
+		f.sprint = i % 2 == 0
+		var was := c.place
+		for j in 90:
+			c.yaw += randf_range(-0.02, 0.05)
+			await get_tree().process_frame
+			var w2 := Vector2(wheel(b).x, wheel(b).z)
+			if k.room_for(w2, w2, c.stride.feet).distance_to(w2) > 0.13 or not b.global_transform.is_finite():
+				bad += 1
+		stuck += int(c.place.distance_to(was) < 0.05)
+		f.walk = Vector2.ZERO
+		f.sprint = false
+	check("its wheel never goes through things", bad < 12, bad)
+	check("and one gets on with it", stuck < 5, stuck)
+	await press()
+	await calm()
+	await wait(0.3)
+
+
+func _barrow_over() -> void:
+	var b := bw()
+	while b.parts.size() < 6:
+		b.add(Timber.whole(800 + b.parts.size(), 0.095, 0.32))
+	await wait(0.2)
+	await to_barrow()
+	var c := k.my_cook()
+	c.place = Vector2(-1.0, 9.6)
+	c.yaw = PI * 0.5
+	await wait(0.6)
+	f.walk = Vector2(0, -1)
+	for i in 100:
+		c.yaw += 0.006
+		await get_tree().process_frame
+	check("a run with wide turns goes well", b.parts.size() == 6, [b.parts.size(), b.lean])
+	c.place = Vector2(-1.0, 9.6)
+	c.yaw = PI * 0.5
+	await wait(1.0)
+	for i in 40:
+		c.yaw -= 0.05
+		await get_tree().process_frame
+	check("a plain run round a corner is safe", b.parts.size() == 6, [b.parts.size(), b.lean])
+	c.place = Vector2(3.0, 9.6)
+	c.yaw = PI * 0.5
+	f.walk = Vector2.ZERO
+	await wait(0.6)
+	f.walk = Vector2(0, -1)
+	f.sprint = true
+	await wait(0.6)
+	var most := 0.0
+	for i in 45:
+		c.yaw += 0.075
+		await get_tree().process_frame
+		most = maxf(most, absf(b.lean))
+	f.walk = Vector2.ZERO
+	f.sprint = false
+	check("a sharp one at full speed throws it over", b.parts.is_empty() and most > Barrow.OVER, [b.parts.size(), most])
+	await wait(1.6)
+	check("then it stands up again in your hands", f.hand().held == b and absf(b.lean) < 0.1, [f.hand().held, b.lean])
+	check("the logs lie on the ground", w.pieces().filter(func(p: WoodPiece) -> bool: return p.shape.log >= 700 and p.global_position.y < 0.7).size() >= 6, w.pieces().size())
+	await press()
+	await calm()
+	await wait(0.4)
+
+
+func _barrow_friend() -> void:
+	var b := bw()
+	var c := k.my_cook()
+	var o := k.add_cook(77, 1, "Friend")
+	o.place = Vector2(-3, 7)
+	await to_barrow()
+	w._do_ride(77, b.id)
+	check("a friend gets in", b.rider == 77 and o.sits.is_valid())
+	await wait(0.2)
+	check("and sits in it", o.head.distance_to(b.global_transform * (Barrow.SEAT + Vector3(0, Cook.SITS, 0) - Barrow.HANDS)) < 0.12, o.head)
+	c.place = Vector2(-4.2, 7.4)
+	c.yaw = -PI * 0.5
+	await wait(1.2)
+	f.walk = Vector2(0, -1)
+	await wait(0.7)
+	check("they go along", o.head.distance_to(b.global_transform * (Barrow.SEAT + Vector3(0, Cook.SITS, 0) - Barrow.HANDS)) < 0.15, o.head)
+	f.walk = Vector2.ZERO
+	check("no wood on a friend", not b.takes(Timber.whole(1, 0.09, 0.32)))
+	w._do_off(77, b.id)
+	check("and out again", b.rider == 0 and not o.sits.is_valid())
+	await press()
+	await calm()
+	await wait(0.3)
+	k.drop_cook(77)
+	# and now you are the one who is wheeled about
+	var g := k.add_cook(78, 2, "Other")
+	g.place = Vector2(b.global_position.x, b.global_position.z)
+	for h in g.hands:
+		k._hold(78, h.number, b.id, load("res://input/jobs/wood_barrow.gd").grip_of(h.side))
+	var at := b.global_position + b.global_basis.x * 0.9 - b.global_basis.z * 0.8
+	await go(Vector2(at.x, at.z))
+	await look(b.global_transform * Vector3(0, -0.10, -0.7))
+	check("you can get into a friend's barrow", f.job == "sit", f.job)
+	await press()
+	await wait(0.3)
+	check("you sit", c.sits.is_valid() and b.rider == k.me() and c.head.y < 1.6, c.head)
+	f.walk = Vector2(1, 0)
+	await wait(0.2)
+	f.walk = Vector2.ZERO
+	check("a step and you are out", not c.sits.is_valid() and b.rider == 0)
+	await wait(0.5)
+	check("on your feet", c.stride.standing and absf(c.stride.feet - k.floor_at(c.place, c.stride.feet)) < 0.05, c.stride.feet)
+	k.drop_cook(78)
+	await wait(0.2)
+	check("its pusher has left: it stands", b.shelved and b.holders.is_empty() and b.mine())

@@ -8,6 +8,8 @@ extends Acts
 const AXE := 39500                           # numbers of the tools, the same for everybody; nobody else gives these away
 const SAW := 39502
 const LONG_SAW := 39503
+const BARROW := 39520
+const PARKED := [-7.55, 7.72, 82.0]           # where the wheelbarrow stands on the first morning: x and z of its wheel, turned by degrees
 const TRUNKS := [[19.5, -3.4, 50.0], [21.3, -13.0, 50.0], [24.9, 0.5, 20.0]]      # where the storm leaves young trees: x, z, turned by degrees
 const LEAST := 0.095                         # what is thicker than this stays on the block for the next stroke, metres
 const TALL := 0.332                          # the block's top over the ground
@@ -79,7 +81,40 @@ func _ready() -> void:
 		var t := trunks[e[2]]
 		kitchen.make(e[0], e[1], saw_on(t, e[0]))
 		(kitchen.thing(e[1]) as WoodTool).stick(kitchen.thing(e[1]).home)
+	var bw := Vector2(PARKED[0], PARKED[1])
+	var bb := Basis(Vector3.UP, deg_to_rad(PARKED[2]))
+	var b := kitchen.make("barrow", BARROW, Barrow.resting(Transform3D(bb, Vector3(bw.x, 0, bw.y) + bb * Barrow.HANDS))) as Barrow
+	b.settle()
 	_new_day.call_deferred()
+
+
+## What a hand aims at that wants wood out of a heap: the heap as a thing. It is in no list and never moves by itself
+static func knob(of: Node, looks: MeshInstance3D) -> Item:
+	var k := Item.new()
+	k.kitchen = of.kitchen
+	k.kind = "wood"
+	k.card = Cards.all.wood
+	k.skin = looks
+	k.collision_layer = 0
+	k.collision_mask = 0
+	k.freeze = true
+	k.shelved = true
+	return k
+
+
+## a heap of wood by its number: a stack, or the barrow
+func pile(k: int) -> Node3D:
+	if k >= 0 and k < stacks.size():
+		return stacks[k]
+	return kitchen.thing(k) as Barrow
+
+
+func barrows() -> Array[Barrow]:
+	var out: Array[Barrow] = []
+	for it in kitchen.items:
+		if it is Barrow:
+			out.append(it)
+	return out
 
 
 ## the day is a part of its own
@@ -484,30 +519,30 @@ func _do_gather(who: int, id: int, piece: int) -> void:
 
 
 func _may_unstack(_who: int, id: int, k: int) -> bool:
-	return kitchen.thing(id) is Armful and k >= 0 and k < stacks.size() and not stacks[k].parts.is_empty()
+	return kitchen.thing(id) is Armful and pile(k) != null and not pile(k).parts.is_empty()
 
 
 func _do_unstack(who: int, id: int, k: int) -> void:
 	if not _may_unstack(who, id, k):
 		return
-	var s := stacks[k]
-	var from := s.global_transform * s.place(s.parts.size() - 1)
-	var t := s.take_last()
+	var s: Node3D = pile(k)
+	var from: Transform3D = s.global_transform * s.place(s.parts.size() - 1)
+	var t: Timber = s.take_last()
 	_throw(t.mesh(t.middle()), from, kitchen.thing(id), t)
 
 
 func _may_stack(_who: int, id: int, k: int) -> bool:
-	var a := kitchen.thing(id) as Armful
-	return a != null and not a.parts.is_empty() and k >= 0 and k < stacks.size() and stacks[k].takes(a.parts[-1])
+	var a := kitchen.thing(id)
+	return (a is Armful or a is Barrow) and id != k and not a.parts.is_empty() and pile(k) != null and pile(k).takes(a.parts[-1])
 
 
 func _do_stack(who: int, id: int, k: int) -> void:
 	if not _may_stack(who, id, k):
 		return
-	var a := kitchen.thing(id) as Armful
-	var from := a.drawn() * a.place(a.parts.size() - 1)
-	var t := pop(a)
-	_throw(t.mesh(t.middle()), from, stacks[k], t)
+	var a := kitchen.thing(id)
+	var from: Transform3D = a.drawn() * a.place(a.parts.size() - 1)
+	var t: Timber = pop(a) if a is Armful else a.take_last()
+	_throw(t.mesh(t.middle()), from, pile(k), t)
 
 
 ## One piece out of an armful. An empty one is gone, for everybody. For all who burn or carry wood: call it inside a deed of your own
@@ -530,6 +565,95 @@ func _do_spill(who: int, id: int, at: Transform3D, ids: PackedInt32Array) -> voi
 		_new_piece(a.parts[i], ids[i], (at * a.place(i)).orthonormalized(), who)
 	kitchen.remove_item(id)
 	Sfx.play("wood_fall", at.origin, 0.8)
+
+
+# ---------------------------------------------------------------- the wheelbarrow
+
+## it goes over: whoever pushes it says so
+func wheel_over(b: Barrow, side: float) -> void:
+	var ids := PackedInt32Array()
+	for i in b.parts.size():
+		ids.append(kitchen.new_id())
+	act("over", [b.id, side, ids])
+
+
+func _may_over(_who: int, id: int, _side: float, ids: PackedInt32Array) -> bool:
+	return kitchen.thing(id) is Barrow and (kitchen.thing(id) as Barrow).parts.size() == ids.size()
+
+
+func _do_over(who: int, id: int, side: float, ids: PackedInt32Array) -> void:
+	var b := kitchen.thing(id) as Barrow
+	if b == null:
+		return
+	var out := -b.global_basis.x * side
+	out.y = 0.0
+	out = out.normalized()
+	var on := b.drawn()
+	for i in mini(ids.size(), b.parts.size()):
+		var p := _new_piece(b.parts[i], ids[i], (on * b.place(i)).orthonormalized(), who)
+		if who == kitchen.me():
+			p.fly(out * randf_range(1.2, 2.4) + on.basis.z * randf_range(-0.9, 0.2) + Vector3.UP * randf_range(0.6, 1.8), Vector3(randf_range(-4, 4), randf_range(-3, 3), randf_range(-4, 4)))
+	while not b.parts.is_empty():
+		b.take_last()
+	b.gone_over = 0.0
+	Sfx.play("wood_fall", b.global_position + out * 0.5, 1.0, 0.8)
+	if b.rider:
+		var c: Cook = kitchen.cooks.get(b.rider)
+		_do_off(b.rider, id)
+		if c:
+			c.shoved(Vector2(out.x, out.z) * Stride.SHOVE)
+
+
+func _may_ride(who: int, id: int) -> bool:
+	var b := kitchen.thing(id) as Barrow
+	return b != null and b.rider == 0 and b.parts.is_empty() and b.cook() != null and b.cook().peer != who
+
+
+## a friend sits down in it
+func _do_ride(who: int, id: int) -> void:
+	var b := kitchen.thing(id) as Barrow
+	var c: Cook = kitchen.cooks.get(who)
+	if c == null or not _may_ride(who, id):
+		return
+	b.rider = who
+	_seat(b)
+	Sfx.play("wood_knock", b.global_position, 0.8, 0.7)
+
+
+func _seat(b: Barrow) -> void:
+	var c: Cook = kitchen.cooks.get(b.rider)
+	if c:
+		c.sits = b.seat_place
+		c.gets_out = func() -> void: act("off", [b.id])
+
+
+func _do_off(who: int, id: int) -> void:
+	var b := kitchen.thing(id) as Barrow
+	if b == null or b.rider != who:
+		return
+	b.rider = 0
+	var c: Cook = kitchen.cooks.get(who)
+	if c:
+		c.sits = Callable()
+		c.gets_out = Callable()
+		if c.local:                                            # beside it, not into it
+			var x := b.global_basis.x
+			var p := c.place + Vector2(x.x, x.z).normalized() * 0.75
+			c.place = kitchen.room_for(c.place, p, Clearing.high(p))
+			c.stride.feet = Clearing.high(c.place) + 0.25
+			c.stride.standing = false
+
+
+## the pusher let go, or somebody left the game
+func _look_after() -> void:
+	for b in barrows():
+		if b.rider == 0:
+			continue
+		var c: Cook = kitchen.cooks.get(b.rider)
+		if c == null:
+			b.rider = 0
+		elif not c.sits.is_valid():                            # came in with a late friend's news
+			_seat(b)
 
 
 ## a round log out of the arms, upright onto the block
@@ -559,6 +683,7 @@ func _throw(mesh: Mesh, from: Transform3D, to: Node3D, t: Timber) -> void:
 
 
 func _process(dt: float) -> void:
+	_look_after()
 	for a in _air.duplicate():
 		a.t += dt
 		var s: float = minf(1.0, a.t / a.long)
@@ -584,6 +709,9 @@ func tidy() -> void:
 
 func _do_clear(_who: int) -> void:
 	dawned(twigs.day)
+	for b in barrows():
+		if b.holders.is_empty() and b.rider == 0:
+			b._stand(b.home)
 	for w in pieces():
 		if w.holders.is_empty():
 			for s in stacks:
