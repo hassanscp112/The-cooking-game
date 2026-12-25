@@ -16,7 +16,7 @@ var _rolls := {}                 # pin id -> where it was, for its turning
 var _tell := {}                  # dough id -> seconds until the host's shape counts
 var dust: FlourDust              # the flour on the board
 var breads: Breads
-var slices: Slices
+var slices: NoodleCuts
 var pot: Pantry.Crate            # the leaven pot: point at it and you mean the old dough in it
 
 
@@ -43,7 +43,7 @@ func _ready() -> void:
 	breads = Breads.new()
 	add_child(breads)
 	breads.set_up(self, PIN + plan.size())
-	slices = Slices.new()
+	slices = NoodleCuts.new()
 	add_child(slices)
 	slices.set_up(self)
 

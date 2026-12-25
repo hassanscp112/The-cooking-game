@@ -10,7 +10,7 @@ const AHEAD := 0.035             # so far it still goes on after you have stoppe
 const LIFTS := 0.007             # so high it comes out over the dough
 const BEGINS := 0.018            # moved so far, and it is no click any more
 
-var _s: Strips
+var _s: Ribbons
 var _slicing := false
 var _ready := false              # the knife has arrived at the end of the pack
 var _moved := 0.0
@@ -87,7 +87,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	if _beat < 0.5:                                          # on its way down it slides on
 		var step := clampf(_goal - _s_at(), 0.0, WIDEST)
 		var left_ := end_ - _s_at()
-		var least := maxf(LEAST, left_ / maxf(Strips.MOST - 1 - _s.cuts.size(), 1.0))
+		var least := maxf(LEAST, left_ / maxf(Ribbons.MOST - 1 - _s.cuts.size(), 1.0))
 		if step < least:
 			step = 0.0 if _beat < 0.12 else least
 			if _beat < 0.12:
@@ -126,7 +126,7 @@ func _place(x: float, up: float) -> Vector3:
 
 
 func _set_up() -> void:
-	var all := Slices.at(f.cook.kitchen)
+	var all := NoodleCuts.at(f.cook.kitchen)
 	var across := f.cook.facing().x * -f.hand().side
 	var w := _d.ply_way.normalized()
 	var u := _d.global_basis * Vector3(w.y, 0, -w.x)
@@ -140,7 +140,7 @@ func _set_up() -> void:
 
 
 func _cut_here() -> void:
-	Slices.at(f.cook.kitchen).slice(_s, _s.start() + _s.way * _x)
+	NoodleCuts.at(f.cook.kitchen).slice(_s, _s.start() + _s.way * _x)
 	Sfx.play("knife_soft", _at, 0.45, randf_range(0.95, 1.12))
 	Sfx.buzz(8)
 
@@ -173,6 +173,6 @@ func end(moved: float, seconds: float) -> void:
 	if not _slicing:                                         # a click: straight through, in two
 		_owes = true
 	elif is_instance_valid(_s):
-		Slices.at(f.cook.kitchen).finish(_s)
+		NoodleCuts.at(f.cook.kitchen).finish(_s)
 	_slicing = false
 	super(moved, seconds)

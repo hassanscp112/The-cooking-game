@@ -1,8 +1,8 @@
-class_name Strips
+class_name Ribbons
 extends Item
 ## What the knife makes of a folded sheet of dough: noodles that still lie folded beside each other, as long as nobody shakes them up. Then they
 ## come loose one by one, and all of them are one bundle of noodles (noodles/bundle.gd), the only noodle of the game.
-## Its x runs along the row of cuts, its z along the noodles. Slices looks after it.
+## Its x runs along the row of cuts, its z along the noodles. NoodleCuts looks after it.
 
 const MOST := 128                # strips
 const ROW := 64                  # so many places along the pack are remembered
@@ -40,7 +40,7 @@ func _dress() -> void:
 	card = Cards.all[kind].duplicate()
 	skin = MeshInstance3D.new()
 	add_child(skin)
-	_mat.shader = preload("res://dough/strips.gdshader")
+	_mat.shader = preload("res://dough/ribbons.gdshader")
 	_mat.render_priority = 104                               # after the ink
 	_mat.set_shader_parameter("paint", preload("res://dough/dough.png"))
 	loose.resize(MOST)
@@ -390,7 +390,7 @@ func unpack(data: PackedByteArray) -> void:
 	for i: int in [1, 2, 3, 5, 6, 7, 9, 10]:
 		if not a[i] is float or not is_finite(a[i]):
 			return
-	var all := Slices.at(kitchen)
+	var all := NoodleCuts.at(kitchen)
 	if all and id not in all.strips:
 		all.strips.append(id)
 	dough_id = a[0]

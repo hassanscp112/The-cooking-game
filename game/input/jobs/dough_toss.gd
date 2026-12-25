@@ -5,7 +5,7 @@ const MOUSE := 0.42
 const MUCH := 1.6               # so much looser for a movement as high as the picture
 const TELL := 0.10
 
-var _s: Strips
+var _s: Ribbons
 var _at := Vector2.ZERO          # along the strips, across them
 var _soft := Vector2.ZERO
 var _v := Vector2.ZERO
@@ -28,12 +28,12 @@ func motion() -> String:
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held or f.other().held or hit.is_empty():
 		return null
-	var s := hit.collider as Strips
+	var s := hit.collider as Ribbons
 	return s if s and s.dough_id == 0 and s.cuts.size() > 0 else null
 
 
 func begin(on: Item, at: Vector3) -> void:
-	_s = on as Strips
+	_s = on as Ribbons
 	_late = 0
 	var q := _s.global_transform.affine_inverse() * at
 	_at = Vector2(q.x, q.z)
@@ -71,7 +71,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	_tell += dt
 	if _tell > TELL and _went > 0.004 and _t > 0.15:
 		var much := _went * MUCH
-		Slices.at(f.cook.kitchen).toss(_s, _soft.x, minf(much, 0.25))
+		NoodleCuts.at(f.cook.kitchen).toss(_s, _soft.x, minf(much, 0.25))
 		_heard += _went
 		_went = 0.0
 		_tell = 0.0
@@ -122,11 +122,11 @@ func near() -> float:
 func end(moved: float, _seconds: float) -> void:
 	f.hand().push = 0.0
 	if is_instance_valid(_s) and moved < 0.03:               # a click shakes them once
-		Slices.at(f.cook.kitchen).toss(_s, _soft.x, 0.35)
+		NoodleCuts.at(f.cook.kitchen).toss(_s, _soft.x, 0.35)
 
 
-func busy() -> bool:                                         # the last ones still fall into place. Then Slices makes the bundle
-	if is_instance_valid(_s) and _s.looseness() >= Strips.LET:
+func busy() -> bool:                                         # the last ones still fall into place. Then NoodleCuts makes the bundle
+	if is_instance_valid(_s) and _s.looseness() >= Ribbons.LET:
 		_late += 1
 		return _late < 90
 	return false

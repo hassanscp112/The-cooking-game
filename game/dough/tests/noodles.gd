@@ -14,7 +14,7 @@ func clear() -> void:
 	for id: int in [39001, 39002, 39008]:
 		k.thing(id).global_position = Vector3(6, 0.1, -3)
 	for it: Item in k.items.duplicate():
-		if it is Strips or it is NoodleBundle or it is Dough and it.id != Bakery.PIN + 1:
+		if it is Ribbons or it is NoodleBundle or it is Dough and it.id != Bakery.PIN + 1:
 			k.vanish(it)
 
 
@@ -86,7 +86,7 @@ func _slices() -> void:
 	check("over a folded sheet the knife says slice", f.job == "slice", f.job)
 	f.grip = true
 	await wait(0.15)
-	var s: Strips
+	var s: Ribbons
 	var last := 0
 	var most := 0
 	var secs := 0.0
@@ -96,7 +96,7 @@ func _slices() -> void:
 		await get_tree().process_frame
 		secs += 1.0 / 60.0
 		if s == null:
-			s = thing("strips") as Strips
+			s = thing("ribbons") as Ribbons
 		if not is_instance_valid(s):
 			continue
 		most = maxi(most, s.cuts.size() - last)
@@ -125,7 +125,7 @@ func _slices() -> void:
 	await _shakes(s, what)
 
 
-func _shakes(s: Strips, what: Dictionary) -> void:
+func _shakes(s: Ribbons, what: Dictionary) -> void:
 	var knife := f.hand().held
 	if knife:
 		k.release(f.hand())
@@ -154,7 +154,7 @@ func _shakes(s: Strips, what: Dictionary) -> void:
 	check("none jumps", jump < 0.15, jump)
 	await wait(0.8)
 	var n := thing("noodles") as NoodleBundle
-	check("they are a bundle of noodles now", n != null and thing("strips") == null, n)
+	check("they are a bundle of noodles now", n != null and thing("ribbons") == null, n)
 	if n == null:
 		return
 	check("the same ones", n.count == what.count and absf(n.long - what.length_m) < 0.002 and absf(n.grams - what.grams) < 0.5, [n.count, n.long, n.grams])
@@ -176,7 +176,7 @@ func _in_two() -> void:
 	var many := k.items.filter(func(i: Item) -> bool: return i is Dough).size()
 	await click()
 	await wait(1.0)
-	check("a click only cuts the pack in two", k.items.filter(func(i: Item) -> bool: return i is Dough).size() == many + 1 and thing("strips") == null, many)
+	check("a click only cuts the pack in two", k.items.filter(func(i: Item) -> bool: return i is Dough).size() == many + 1 and thing("ribbons") == null, many)
 	check("both are still folded", d.plies > 2.5, d.plies)
 	clear()
 
@@ -192,7 +192,7 @@ func _leaves_some() -> void:
 	for n in 150:
 		f.drag += Vector2((1.0 if n % 60 < 30 else -1.0) * 0.30 / 60.0, 0)
 		await get_tree().process_frame
-	var s := thing("strips") as Strips
+	var s := thing("ribbons") as Ribbons
 	check("while the knife is in it the sheet ends at the blade", s and s.dough_id == d.id and d._mat.get_shader_parameter("crop").w == 1.0)
 	f.grip = false
 	await wait(0.8)
@@ -219,7 +219,7 @@ func _by_finger() -> void:
 	await look(d.global_position + Vector3.UP * 0.01)
 	var at := k.my_cook().camera.unproject_position(d.global_position + Vector3.UP * 0.01) / Vector2(main.view.view.size)
 	await _finger(at, 420, func(n: int) -> Vector2: return Vector2((1.0 if n % 60 < 30 else -1.0) * 0.30 / 60.0, 0))
-	var s := thing("strips") as Strips
+	var s := thing("ribbons") as Ribbons
 	check("a finger that goes over it slices", s and s.cuts.size() > 12, s.cuts.size() if s else 0)
 	if s == null:
 		main.hud.touch = false
@@ -235,7 +235,7 @@ func _by_finger() -> void:
 	await look(mid)
 	at = k.my_cook().camera.unproject_position(mid) / Vector2(main.view.view.size)
 	await _finger(at, 330, func(n: int) -> Vector2: return Vector2(0.1, 1.0) * (1.0 if n % 36 < 18 else -1.0) * 0.4 / 60.0)
-	check("and shakes them up", thing("noodles") != null and thing("strips") == null)
+	check("and shakes them up", thing("noodles") != null and thing("ribbons") == null)
 	main.hud.touch = false
 	clear()
 
@@ -270,13 +270,13 @@ func _late() -> void:
 	o.unpack(d.pack())
 	check("a late friend's sheet has the same layers", absf(o.plies - d.plies) < 0.001 and o.ply_way.distance_to(d.ply_way) < 0.001, [o.plies, d.plies])
 	k.vanish(o)
-	var all := Slices.at(k)
+	var all := NoodleCuts.at(k)
 	var s := all.begin(d, 1.0)
 	for i in 30:
 		all.slice(s, s.from + 0.004 * (i + 1))
 	all.finish(s)
 	s.toss(0.0, 0.7)
-	var t: Strips = k.make("strips", k.new_id(), Transform3D(Basis(), HERE + Vector3(0, 0, 0.3)))
+	var t: Ribbons = k.make("ribbons", k.new_id(), Transform3D(Basis(), HERE + Vector3(0, 0, 0.3)))
 	t.freeze = true
 	t.unpack(s.pack())
 	check("and the same strips", t.cuts == s.cuts and absf(t.looseness() - s.looseness()) < 0.001 and absf(t.grams() - s.grams()) < 0.01, [t.cuts.size(), t.looseness(), t.grams(), s.grams()])
@@ -290,7 +290,7 @@ func _late() -> void:
 
 func _cost() -> void:
 	var d := await pack_of()
-	var all := Slices.at(k)
+	var all := NoodleCuts.at(k)
 	var t := Time.get_ticks_usec()
 	var s := all.begin(d, 1.0)
 	var began := Time.get_ticks_usec() - t

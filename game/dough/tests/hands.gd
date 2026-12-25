@@ -96,7 +96,7 @@ func _motion(what: String) -> void:
 		"chop", "toss":
 			_thing("dough").global_position = Vector3(3.7, 0.89, -0.8)
 			for i in k.items.duplicate():
-				if i is Strips or i is Dough and i.id != Bakery.PIN + 1:
+				if i is Ribbons or i is Dough and i.id != Bakery.PIN + 1:
 					k.vanish(i)
 			var d: Dough = sheet(k, spot, 400.0, 0.16)
 			for i in 2:
@@ -114,7 +114,7 @@ func _motion(what: String) -> void:
 				move = "side"
 				secs = 3.0
 			else:
-				var all: Slices = Slices.at(k)
+				var all: NoodleCuts = NoodleCuts.at(k)
 				var s := all.begin(d, 1.0)
 				while s.left_over() > 0.001:
 					all.slice(s, minf(s.now_at() + 0.005, s.to))
