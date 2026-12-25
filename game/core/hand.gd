@@ -21,6 +21,7 @@ var mood := "rest"               # what empty fingers do, one of MOODS
 var push := 0.0                  # 0..1 how firmly it leans on something
 var reach_to: Item               # the thing it is about to take, so the fingers open to fit
 var near := 0.0                  # 0..1 how nearly it is there: the fingers close with it
+var tied: Item                   # a friend's hand on something heavy that isn't lifted: it sits there, whatever the news say
 var fingers: Fingers
 var shown := Transform3D()
 var elbow := Vector3.ZERO       # where its arm bends, in the world
@@ -37,6 +38,7 @@ var _shift := 1.0
 var _shift_long := 0.3
 var _fit := PackedFloat32Array()
 var _fit_key := ""
+var _tie := Transform3D()
 var _gave: Item                  # what a friend has just let go of: if it flies, that was a throw
 var _gave_t := 0.0
 
@@ -108,6 +110,23 @@ func let_go() -> void:
 	_fit_key = ""
 
 
+## this friend's hand holds on to a thing that nobody lifts, here in the world. Every frame anew; `g`: how it closes round it, in its space
+func tie(it: Item, at: Transform3D, g: Transform3D) -> void:
+	if tied != it:
+		_from = shown
+		_t = 0.0
+	tied = it
+	_tie = at
+	grip = g
+
+
+func untie(it: Item) -> void:
+	if tied == it:
+		tied = null
+		_from = shown
+		_t = 0.0
+
+
 ## one drawn frame
 func show_frame(dt: float, local: bool) -> void:
 	_t = minf(1.0, _t + dt / CATCH)
@@ -121,10 +140,14 @@ func show_frame(dt: float, local: bool) -> void:
 	var goal := aim
 	if held:
 		goal = held.drawn() * grip
+	elif is_instance_valid(tied):
+		goal = _tie
+		reach_to = tied
+		mood = "steady"
 	if _t < 1.0:
 		var e := _t * _t * (3.0 - 2.0 * _t)
 		shown = _from.interpolate_with(goal, e)
-	elif held:
+	elif held or tied:
 		shown = goal
 	elif local:
 		shown = goal

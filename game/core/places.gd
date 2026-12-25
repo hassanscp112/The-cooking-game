@@ -9,6 +9,7 @@ class_name Places
 ##   at your left    bread: the flour table, the tannour, the oven, and the split wood they burn
 ##   at your right   the pantry, and behind it the horse
 ##   at the fire     the hanging pot, the fish at your left, the roast at your right
+##   beside it       the big pot, at your right between the cart's end and the fire
 ##   by the road     the chopping block, the gifts, the travelers' horses
 ## A station that isn't bought yet is not there at all, and nothing else moves when it comes.
 ## tests/places.tscn measures the ways between them.
@@ -31,6 +32,7 @@ const GROUND := {
 	horse = {at = Vector2(-5.40, 1.62), turn = -75.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(-3.70, 1.55)},
 	chopping = {at = Vector2(-6.20, 6.40), turn = 0.0, round = 0.36, cook = Vector2(-5.45, 6.10)},
 	gifts = {at = Vector2(-3.30, 7.00), turn = 12.0, half = Vector2(1.15, 0.50), cook = Vector2(-3.10, 6.10)},
+	big_pot = {at = Vector2(-2.95, 2.50), turn = 141.0, round = 0.63, cook = Vector2(-2.35, 1.75)},      # the mouth of its fire looks to the cart
 	guest_horse = {at = Vector2(4.60, 7.80), turn = 60.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(3.30, 6.70)},
 }
 

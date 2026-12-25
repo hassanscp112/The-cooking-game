@@ -1,0 +1,91 @@
+extends HandJob
+## Stirring the big pot: both hands go to the long ladle, and you draw circles. It is heavy: it comes slowly, then the soup takes it along.
+## Circles of any size and speed will do. A straight pull moves it straight, and whoever holds still only holds on.
+
+const GAIN := 1.7                # metres of the bowl for a movement as long as the picture is high
+
+var _on: BigLadle
+var _to := Vector2.ZERO
+var _v := Vector2.ZERO           # how fast the player moves, picture heights a second, smoothed
+var _was := Vector2.ZERO
+var _bend := 0.0                 # how fast that turns, radians a second
+var _t := 0.0
+
+
+func title() -> String:
+	return "stir big"
+
+
+func motion() -> String:
+	return "round"
+
+
+func fits(held: Item, hit: Dictionary) -> Item:
+	if held or hit.is_empty():
+		return null
+	var it: Object = hit.collider
+	if it is BigLadle and it.pot:
+		return it
+	var place := f.cook.kitchen.get_node_or_null("BigPot") as BigPotPlace
+	return place.ladle if it is BigPot and place and place.ladle.pot else null
+
+
+func begin(on: Item, _at: Vector3) -> void:
+	_on = on
+	_to = _on.p
+	_v = Vector2.ZERO
+	_was = Vector2.ZERO
+	_bend = 0.0
+	_t = 0.0
+
+
+func frame(dt: float, drag: Vector2) -> Transform3D:
+	_t += dt
+	_v = _v.lerp(drag / maxf(dt, 0.001), 1.0 - exp(-12.0 * dt))
+	var fast := _v.length()
+	if fast > 0.06 and _was.length() > 0.06:
+		_bend = lerpf(_bend, clampf(_was.angle_to(_v) / maxf(dt, 0.001), -12.0, 12.0), 1.0 - exp(-5.0 * dt))
+	else:
+		_bend *= exp(-3.0 * dt)
+	_was = _v
+	var h := f.hand()
+	var there := _on.hand_at(f.cook, 1.0)
+	h.grip = _on.hand_on(1.0)
+	h.reach_to = _on
+	h.near = smoothstep(0.12, 0.02, h.aim.origin.distance_to(there.origin))
+	h.mood = "steady" if h.near > 0.85 else "reach"
+	var way := f.cook.facing() * Vector3(drag.x, 0, drag.y) * GAIN
+	var turns := smoothstep(0.7, 2.2, absf(_bend)) * smoothstep(0.04, 0.12, fast)
+	var hard := smoothstep(0.03, 0.55, fast)
+	_to += Vector2(way.x, way.z)
+	_to = _to.lerp(_on.p, 1.0 - exp(-dt * (6.0 * turns + 2.5 * (1.0 - hard))))
+	_to = _on.p + (_to - _on.p).limit_length(BigLadle.LEAD * 1.2)
+	if h.near > 0.3 or _t > 0.4:
+		_on.pull(_to, -signf(_bend) * turns * hard)
+	return there
+
+
+func left(_dt: float) -> Variant:
+	var o := f.other()
+	var there := _on.hand_at(f.cook, -1.0)
+	o.grip = _on.hand_on(-1.0)
+	o.reach_to = _on
+	o.near = smoothstep(0.12, 0.02, o.aim.origin.distance_to(there.origin))
+	o.mood = "steady" if o.near > 0.85 else "reach"
+	return there
+
+
+func work_at() -> Vector3:
+	var see := f.cook.facing()
+	return _on.pot.global_position + Vector3.UP * 0.74 + (see.z * 0.10 + see.x * 0.05)      # the pot and both hands
+
+
+func near() -> float:
+	return 0.92
+
+
+func end(_moved: float, _seconds: float) -> void:
+	_on.let_go()
+	for h in f.cook.hands:
+		h.reach_to = null
+		h.mood = "rest"

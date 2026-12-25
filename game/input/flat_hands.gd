@@ -1141,7 +1141,7 @@ func _left_hand(dt: float) -> void:
 		goal = over.global_transform * o.grip
 		o.mood = "reach"
 		o.near = hand().near
-	elif help and help.holders.is_empty():
+	elif help and help.holders.is_empty() and help.round_part() < 0.45:       # nobody can reach round the big pot
 		does = "help %d" % help.id
 		var inv := help.global_transform.affine_inverse()
 		var p := help.global_position
