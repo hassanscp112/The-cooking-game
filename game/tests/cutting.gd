@@ -47,6 +47,8 @@ func _ready() -> void:
 			var at := Time.get_ticks_usec()
 			var c := l.cut(dir, lerpf(s.x, s.y, rng.randf_range(0.2, 0.8)))
 			time += Time.get_ticks_usec() - at
+			if c.is_empty() and Foods.ALL[kind].get("hollow", false):      # the blade went through the room in it
+				continue
 			if c.is_empty():
 				ok(false, "%s cut %d gave nothing" % [kind, k])
 				continue

@@ -18,6 +18,11 @@ class_name Foods
 ## sound     how it sounds, see Cuts._hear
 ## back      only for what opens along its back (a whole fish): {line: the back from end to end, in the model, spine along Z and back up;
 ##           deep: how far below it a pointer still means the back, metres; opens: the food it becomes}. See Cuts.along_back
+## joint     a part of an animal: {at: the place in its own space where it meets the body, out: the way from there into the part}. See Cuts.take_off
+## bone      [from, to], the line its bone runs along: a blade knocks on it, slows for a moment and goes through. Big ones are for the cleaver
+## hollow    true: it has a room inside, so a cut can leave more than two pieces. See Cuts._part_ways
+## smash     true: it is several pieces grown side by side in one skin, each a closed body of the model, like garlic. The flat of the knife bursts it
+##           and then crushes them, see Cuts.smash. Its picture has a second skin, below right, for a piece out of its paper
 ## stain     the colour it leaves on the board
 ## leaf      from here on along the spine a cut shows the green of its stalk; dots: how wide its picture of the inside is
 ## paint     its picture, if it isn't assets/food/KIND.png

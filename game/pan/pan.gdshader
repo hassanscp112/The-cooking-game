@@ -4,6 +4,7 @@ render_mode diffuse_lambert, specular_schlick_ggx, cull_back;
 
 uniform sampler2D paint : source_color, filter_nearest_mipmap, repeat_disable;
 uniform float fat = 0.7;                 // how much of it lies in there, 0 dry
+uniform vec2 edge = vec2(0.105, 0.128);   // the fat ends here, metres from the middle
 uniform vec3 warmth = vec3(0.16, 0.135, 0.125);
 uniform vec4 crusts[8];                  // what stuck to it: x, z, how wide, how black
 varying float r;
@@ -18,7 +19,7 @@ void fragment() {
 	vec3 c = texture(paint, UV).rgb * COLOR.r;
 	float inside = step(0.5, COLOR.g);
 	float wood = step(0.5, COLOR.b);
-	float film = fat * inside * (1.0 - smoothstep(0.105, 0.128, r));
+	float film = fat * inside * (1.0 - smoothstep(edge.x, edge.y, r));
 	float stuck = 0.0;
 	float black = 0.0;
 	for (int i = 0; i < 8; i++) {

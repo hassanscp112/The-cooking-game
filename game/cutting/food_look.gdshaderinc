@@ -11,6 +11,7 @@ uniform float leaf = 9.0;               // green stalk from here on
 uniform float dots = 128.0;             // how wide the picture of the inside is
 uniform float juice = 0.3;
 uniform float tall = 1.28;              // profile: how many times larger it is than its picture says
+uniform bool peeled = false;            // out of its paper, like a clove of garlic: its own skin is below right on the picture, five times round
 
 uniform vec3 middle = vec3(0.0);        // this piece's own zero point in the whole food
 uniform float cooked = 0.0;             // 0 raw .. 1 done
@@ -26,13 +27,21 @@ uniform bool seared = false;            // it has been in a pan or over a fire: 
 uniform mat3 sides = mat3(1.0);         // how that box lies in it
 uniform vec3 brown_to = vec3(0.0);      // the sides that look along the box's axes
 uniform vec3 brown_from = vec3(0.0);    // and the other three
+uniform vec3 box_mid = vec3(0.0);       // the middle of that box, from this piece's own zero
+uniform vec3 box_half = vec3(1.0);
+uniform float shrink = 1.0;             // its water has gone: so much smaller
+uniform vec4 coat : source_color = vec4(0.0);      // a sauce that sticks to it, and how much
 uniform float wet = 0.0;
+uniform vec4 dust = vec4(0.0);          // sumac, pepper: its colour, a: how thick it lies on whatever looks up
 uniform vec3 warmth = vec3(0.40, 0.205, 0.085);                                // light in the shade. The night's own is blue, and blue fat looks like tin
 // a cut that is being made: everything above the blade's edge gives way to its side
 uniform vec4 blade = vec4(0.0);         // normal of the cut, pointing to this piece's side; w: where the cut is
 uniform vec4 edge = vec4(0.0);          // the way up from the edge; w: how high the edge is
 uniform float gape = 0.0;               // metres for every metre above the edge
 uniform float gape_most = 0.004;
+uniform float limp = 0.0;               // a thin sheet folds over to the blade's side while it is cut: radians for every metre above the edge
+uniform float hang = 0.0;               // it hangs over something with its middle: how much it bends, one over metres. Less than 0: its ends stand up
+uniform vec4 across = vec4(0.0);        // w: where that middle is, along edge.xyz
 
 uniform float lit = 0.0;                // what you aim at catches light
 uniform vec4 mark = vec4(0.0);          // where the next cut will go: normal, and where along it
@@ -86,15 +95,24 @@ void chip(inout vec3 v, inout vec3 n, mat4 model, int r) {
 	v = core + off * m + turned(q, v - heart[r].xyz);
 	n = turned(q, n);
 }
+#ifdef IN_PAN
+#include "res://pan/chips.gdshaderinc"
+#endif
 #endif
 
 void vertex() {
 #ifdef DICED
 	place = grown * CUSTOM0.xyz + middle;
+#ifdef IN_PAN
+	chip_in_pan(VERTEX, NORMAL, MODEL_MATRIX, int(UV2.x + 0.5), CUSTOM1);
+	luck = luck_of(CUSTOM1.w);
+#else
 	chip(VERTEX, NORMAL, MODEL_MATRIX, int(UV2.x + 0.5));
+#endif
 	own = VERTEX;
 #else
 	place = VERTEX + middle;
+	VERTEX *= shrink;
 #endif
 	way = NORMAL;
 	VERTEX *= 1.0 - 0.05 * over;                            // soft and slumped: its edges are not straight any more
@@ -103,9 +121,54 @@ void vertex() {
 		float up = max(dot(place, edge.xyz) - edge.w, 0.0);
 		VERTEX += blade.xyz * min(up * gape, gape_most);
 	}
+	if (limp != 0.0) {                                      // it winds round a circle that gets smaller the deeper the blade is
+		float up = max(dot(place, edge.xyz) - edge.w, 0.0);
+		float off = dot(place, blade.xyz) - blade.w;
+		float a = up * limp;
+		VERTEX += edge.xyz * (sin(a) / limp - off * sin(a) - up) + blade.xyz * ((1.0 - cos(a)) / limp + off * cos(a) - off);
+		vec2 n = vec2(dot(NORMAL, edge.xyz), dot(NORMAL, blade.xyz));
+		NORMAL += edge.xyz * (n.x * cos(a) - n.y * sin(a) - n.x) + blade.xyz * (n.x * sin(a) + n.y * cos(a) - n.y);
+	}
+	if (hang != 0.0) {
+		float up = dot(place, edge.xyz) - across.w;
+		float a = up * hang;
+		VERTEX += blade.xyz * 0.5 * a * up - edge.xyz * a * a * up / 6.0;
+		NORMAL = normalize(NORMAL + blade.xyz * a * dot(NORMAL, edge.xyz) - edge.xyz * a * dot(NORMAL, blade.xyz));
+	}
 }
 
+#ifdef YOLK
+// Half a boiled egg: white all round, and the yolk sets from its edge inwards, see noodles/boiled_egg.gdshader
+uniform float yolk = 0.0168;            // metres, half of it
+uniform float firm = 0.3;               // 0: it still runs .. 1: set right through
+
+float yolk_t(vec3 p) {
+	vec3 q = p - vec3(0.0008, 0.0010, -0.0022);
+	return (length(q * vec3(1.0, 1.0, 0.93)) + 0.0004 * sin(p.x * 420.0 + p.z * 300.0) + 0.0003 * sin(p.y * 510.0 - p.z * 260.0)) / yolk;
+}
+
+float yolk_soft(vec3 p) {
+	float t = yolk_t(p);
+	return (1.0 - smoothstep(1.0 - firm * 1.15 - 0.10, 1.0 - firm * 1.15 + 0.12, t)) * step(t, 1.0);
+}
+
+vec3 egg_inside(vec3 p) {
+	float t = yolk_t(p);
+	vec3 spot = floor(p * 900.0);
+	float grain = fract(sin(dot(spot, vec3(12.99, 78.23, 37.72))) * 43758.55);
+	vec3 white = mix(vec3(0.80, 0.745, 0.64), vec3(0.86, 0.81, 0.71), smoothstep(1.0, 1.5, t));
+	vec3 set = mix(vec3(0.85, 0.50, 0.10), vec3(0.93, 0.62, 0.19), grain);
+	vec3 jam = mix(vec3(0.66, 0.15, 0.0), vec3(0.80, 0.26, 0.004), smoothstep(0.0, 0.9, t));
+	vec3 y = mix(set, jam, yolk_soft(p));
+	y = mix(y, vec3(0.36, 0.36, 0.22), smoothstep(0.90, 0.99, t) * over * 0.8);      // boiled for ever: a grey edge
+	return mix(y, white, smoothstep(0.985, 1.015, t));
+}
+#endif
+
 vec3 inside(vec3 p) {
+#ifdef YOLK
+	return egg_inside(p);
+#endif
 	vec2 q = lies ? p.xy : p.xz;
 	float along = lies ? p.z : p.y;
 	float t = clamp((along - ends.x) / (ends.y - ends.x), 0.0, 1.0) * 15.0;
@@ -129,8 +192,12 @@ void fragment() {
 	if (UV.x < -0.5) {
 		c = lies && place.z > leaf ? texture(paint, vec2(0.62, 0.62)).rgb * 1.3 : inside(place);
 		shine = max(shine, juice);
+#ifdef YOLK
+		shine = max(shine, yolk_soft(place) * 0.45);
+#endif
 	} else {
-		c = texture(paint, UV).rgb;
+		c = texture(paint, peeled ? vec2(0.512 + 0.476 * fract(UV.x * 5.0), 0.512 + 0.948 * UV.y) : UV).rgb;
+		shine = max(shine, peeled ? 0.35 : 0.0);
 	}
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
 	c = mix(c, mix(c * done_tint, done * (UV.x < -0.5 ? 1.1 : 1.0), browns), cooked);
@@ -139,10 +206,34 @@ void fragment() {
 		vec3 q = normalize(way) * sides;                      // seen from its box
 		vec3 much = q * q;
 		float b = dot(much, mix(brown_from, brown_to, step(vec3(0.0), q)));
-		vec3 spot = floor(place * 260.0);                     // it browns in specks, and first on its ridges
+#ifdef IN_PAN
+		b = mix(b, dot(brown_from + brown_to, vec3(1.0 / 6.0)), 0.4 * apart) * mix(1.0, luck, apart);
+		vec3 spot = floor(place * 260.0);                     // a chip browns in specks, and first on its ridges
+		float blotch = 1.0;
 		float grain = fract(sin(dot(spot, vec3(12.99, 78.23, 37.72))) * 43758.55) * 0.55 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.45;
+#else
+		vec3 spot = floor(place * 480.0) / 480.0;             // it browns in blotches and specks, a cube on its edges first, a skin blackens in blisters
+		vec3 w = spot * vec3(330.0, 350.0, 310.0) + 1.7 * sin(spot.zxy * vec3(210.0, 190.0, 230.0));
+		float blotch = 0.18 * (sin(w.x) + sin(w.y + 1.0) + sin(w.z + 2.0));
+		vec3 e = abs((place - middle - box_mid) * sides) / box_half;
+		float rim = UV.x < -0.5 ? smoothstep(0.55, 1.0, max(min(e.x, e.y), min(max(e.x, e.y), e.z))) : 0.0;
+		b += (blotch * (UV.x < -0.5 ? 0.45 : 0.75) + 0.22 * rim) * smoothstep(0.03, 0.40, b);
+		float grain = fract(sin(dot(spot, vec3(6235.2, 37550.4, 18105.6))) * 43758.55);
+		grain = grain * 0.45 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.55;
+#endif
 		c = browned(c, b, grain);
+		c += vec3(0.050, 0.043, 0.038) * smoothstep(0.90, 1.10, b) * (1.0 - smoothstep(0.0, 0.40, abs(blotch))) * (0.3 + 1.4 * grain);     // coal is grey where it cracks
 		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, wet) * 0.8);
+	}
+	c = mix(c, coat.rgb * (0.7 + 0.6 * dot(c, vec3(0.3, 0.5, 0.2))), coat.a);
+	if (dust.a > 0.0) {
+		vec3 crumb = floor(place * 900.0);
+		float much = dust.a * smoothstep(-0.45, 0.55, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
+		float one = fract(sin(dot(crumb, vec3(12.989, 78.233, 37.719))) * 43758.55);
+		float heap = 0.5 + 0.5 * sin(place.x * 410.0 + 2.0 * sin(place.z * 370.0)) * sin(place.y * 390.0 + place.z * 330.0);
+		float there = step(one * 0.75 + heap * 0.35, much * 1.12);
+		c = mix(c, dust.rgb * (0.65 + 0.6 * fract(one * 7.7)), there * 0.92);
+		shine *= 1.0 - 0.8 * there;
 	}
 	if (dot(mark.xyz, mark.xyz) > 0.1) {
 #ifdef DICED

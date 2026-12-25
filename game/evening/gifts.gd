@@ -291,7 +291,7 @@ func _stands_there(i: int) -> void:
 	_bowl_and_sign(i)
 	var v: Dictionary = _shown[i]
 	var s: Dictionary = shapes()[look_of(i)]
-	var b := Bundle.new()
+	var b := Parcel.new()
 	b.slot = i
 	b.collision_layer = 1
 	b.collision_mask = 0
@@ -315,7 +315,7 @@ func _stands_there(i: int) -> void:
 	kitchen.blocks.append(v.block)
 
 
-class Bundle:
+class Parcel:
 	extends StaticBody3D
 	var slot := 0
 
@@ -334,7 +334,7 @@ func middle(i: int) -> Vector3:
 func at_hit(hit: Dictionary) -> int:
 	if hit.is_empty():
 		return -1
-	if hit.collider is Bundle and slots[hit.collider.slot].get("how", "") == "waits":
+	if hit.collider is Parcel and slots[hit.collider.slot].get("how", "") == "waits":
 		return hit.collider.slot
 	return -1
 

@@ -23,7 +23,7 @@ var told := Vector4(0, 0, AIR, 0)        # done, brown, warm and millilitres it 
 
 ## nothing has happened to it yet
 func fresh() -> bool:
-	return done <= 0.0 and brown <= 0.0 and fine <= 0.0 and tastes.is_empty() and soaked.is_empty() and mix.is_empty() and warm <= AIR + 1.0
+	return done <= 0.0 and brown <= 0.0 and fine <= 0.0 and tastes.is_empty() and soaked.is_empty() and mix.is_empty() and gave <= 0.0 and warm <= AIR + 1.0
 
 
 func heat(now: float) -> float:

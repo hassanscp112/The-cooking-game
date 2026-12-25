@@ -15,6 +15,9 @@ const RUN := 0.40 * SIZE
 const FACE := [0.1163, 0.050, 0.0, 0.1338]       # how far forward, how wide, how round and how high its face lies in the model
 const ROUND := 0.045 * SIZE      # its head is as big as this
 const TURNS := 5.5               # radians a second
+const HOPS := 1.25               # a leap: the speed of the clip,
+const LEAVES := 0.22             # when its paws leave the table,
+const LANDS := 0.80              # and when they are down again
 
 var player: AnimationPlayer
 var bones: Skeleton3D
@@ -31,6 +34,7 @@ var ground := func(_p: Vector2) -> float: return 0.0          # how high the tab
 var _next := ""                  # the pose at the end of the clip that runs
 var _left := 0.0                 # and how much longer that takes
 var _high := 0.0
+var _hop := []                   # from where to where in the world, how high, and how far it is with it: 0 to 1
 
 
 func _init() -> void:
@@ -71,6 +75,17 @@ func go(along: PackedVector2Array, then: String, look: float, speed := 1.0) -> v
 	hurry = speed
 
 
+## over what stands in between, in one leap
+func hop(to: Vector2, high: float, then: String, look: float) -> void:
+	path = PackedVector2Array()
+	wanted = then
+	facing = look
+	_left = 0.0
+	pose = "idle"
+	_hop = [position, Vector3(to.x, ground.call(to), to.y), high, 0.0]
+	play("pounce", 0.08, HOPS)
+
+
 func be(what: String) -> void:
 	wanted = what
 
@@ -78,6 +93,7 @@ func be(what: String) -> void:
 ## there at once, without a step
 func put(at: Vector2, look: float, what: String) -> void:
 	path = PackedVector2Array()
+	_hop = []
 	way = look
 	facing = look
 	wanted = what
@@ -94,11 +110,16 @@ func at() -> Vector2:
 
 
 func walking() -> bool:
-	return not path.is_empty()
+	return not path.is_empty() or not _hop.is_empty()
+
+
+## where it will be in the end
+func goal() -> Vector2:
+	return Vector2(_hop[1].x, _hop[1].z) if _hop else path[-1] if path else at()
 
 
 func settled() -> bool:
-	return path.is_empty() and pose == wanted and _left <= 0.0
+	return not walking() and pose == wanted and _left <= 0.0
 
 
 ## the dark where a face would be, in the world
@@ -132,6 +153,10 @@ func _joint(n: String) -> Vector3:
 # ------------------------------------------------------------ how it does it
 
 func _process(dt: float) -> void:
+	if _hop:
+		_leap(dt)
+		rotation.y = way
+		return
 	if _left > 0.0:                                          # sitting down, getting up: that takes as long as it takes
 		_left -= dt * player.speed_scale
 		if _left > 0.0:
@@ -170,6 +195,20 @@ func _towards(to: String) -> void:
 		return
 	play(clip, 0.12, 1.5 if walking() else 1.0)
 	_left = player.get_animation(clip).length
+
+
+## the clip crouches, flies from LEAVES to LANDS (seconds of it) and lands
+func _leap(dt: float) -> void:
+	var a: Vector3 = _hop[0]
+	var b: Vector3 = _hop[1]
+	way = rotate_toward(way, atan2(a.x - b.x, a.z - b.z), TURNS * 2.5 * dt)
+	_hop[3] += dt * HOPS
+	var t := clampf(inverse_lerp(LEAVES, LANDS, _hop[3]), 0.0, 1.0)
+	position = a.lerp(b, t) + Vector3.UP * 4.0 * _hop[2] * t * (1.0 - t)
+	if _hop[3] >= 1.0:
+		_high = b.y
+		_hop = []
+		play("idle", 0.15)
 
 
 func _step(dt: float) -> void:

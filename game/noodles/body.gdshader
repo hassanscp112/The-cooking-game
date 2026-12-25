@@ -1,0 +1,46 @@
+// The inside of a heap of noodles: what one sees between the ones that lie on top. Darker, and wound round like them
+shader_type spatial;
+render_mode cull_back, specular_disabled, shadows_disabled;
+
+uniform vec3 colour : source_color = vec3(0.84, 0.76, 0.58);
+uniform vec3 dome = vec3(0.012, 0.05, 0.08);      // lowest, highest, how wide
+uniform float fine = 0.003;                       // metres: how thick one is
+uniform float turn = 0.0;
+varying vec2 at;
+
+void vertex() {
+	float r = length(VERTEX.xz);
+	at = VERTEX.xz * dome.z;
+	float y = mix(dome.x, dome.y, 0.98 * (1.0 - r * r * 0.45)) - 0.0050 - 0.016 * smoothstep(0.72, 1.0, r);
+	VERTEX = vec3(at.x, y, at.y);
+	NORMAL = normalize(vec3(at.x * 5.0, 1.0, at.y * 5.0));
+}
+
+// loose circles round five middles, one over the other
+float rings(vec2 q, out float k) {
+	float best = 0.0;
+	k = 0.0;
+	for (int i = 0; i < 5; i++) {
+		float a = float(i) * 2.399 + turn * 0.6;
+		vec2 c = vec2(cos(a), sin(a)) * dome.z * 0.26;
+		float l = length(q - c) / (fine * 1.9) + float(i) * 0.37;
+		float n = floor(l);
+		float seen = step(0.52, fract(sin(n * 12.9 + float(i) * 78.2) * 437.5));      // not every one of them is up here
+		float s = (1.0 - abs(fract(l) - 0.5) * 2.0) * seen * (0.6 + 0.1 * float(i));
+		if (s > best) {
+			best = s;
+			k = fract(sin(n * 3.7 + float(i) * 9.1) * 91.7);
+		}
+	}
+	return best;
+}
+
+void fragment() {
+	float k;
+	float s = rings(at, k);
+	ALBEDO = colour * mix(0.16, 0.50 + 0.12 * k, smoothstep(0.10, 0.55, s));
+}
+
+void light() {
+	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * clamp(dot(NORMAL, LIGHT) * 0.55 + 0.45, 0.0, 1.0) / PI;
+}
