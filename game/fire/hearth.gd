@@ -42,6 +42,7 @@ var means := Callable()                      # means.call(place): whoever points
 var mouth := Vector3.ZERO                    # wood flies in through here, in its own space
 var air := 1.0                               # 0..1: behind a shut door the flames sink and the wood hardly burns. The embers go on glowing
 var number := 0
+var lick := Vector3.ZERO                      # a small one: so much nearer to whoever looks in the flames come up, or the arch of an oven hides them
 var flame := 1.0
 var embers := 1.0
 var wood: Array[Burning] = []
@@ -419,7 +420,9 @@ func _set_flames() -> void:
 	var mm := _flames.multimesh
 	var f := _shown.x
 	var size := Vector3(0.42 * wide, 0.42 * pow(wide, 0.6), 1.0) if small else Vector3.ONE        # broader, but not as much higher: it licks along what stands over it
-	mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3(lerpf(0.46, 0.84, f), lerpf(0.20, 0.52, f), 1.0) * size), Vector3(0, 0.04, -0.05 if small else 0.0)))
+	if lick != Vector3.ZERO:                                  # the draught pulls them along under the dome
+		size *= Vector3(1.0 + 0.7 * f, 1.0 + 0.25 * f, 1.0)
+	mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3(lerpf(0.46, 0.84, f), lerpf(0.20, 0.52, f), 1.0) * size), Vector3(0, 0.04, -0.05 if small else 0.0) + lick * Vector3(1.0 + f, 1.0, 1.0)))
 	mm.set_instance_custom_data(0, Color(clampf(0.25 + f, 0, 1), 0.13, 0, 0))
 	for k in 5:                                               # one on each place where wood burns, licking up its sides
 		var hot := 0.0
@@ -432,7 +435,7 @@ func _set_flames() -> void:
 			if small and b.slot == k or not small and Vector2(p.x, p.z).normalized().dot(Vector2(cos(a), sin(a))) > 0.80:
 				hot = maxf(hot, b.lit * (1.0 - smoothstep(0.75, 1.0, b.burnt)) * clampf(b.bright / 0.21, 0.6, 1.35))
 				if small:
-					mid = Vector3(p.x, p.y, p.z - 0.05)
+					mid = Vector3(p.x, p.y, p.z - 0.05) + lick * 0.8
 		_card[k + 1] = lerpf(_card[k + 1], hot, 0.10)
 		hot = _card[k + 1]
 		var across := lerpf(0.10, 0.60, minf(hot, 1.0))

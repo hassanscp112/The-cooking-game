@@ -6,6 +6,7 @@ extends Node3D
 const MODEL := "res://oven/oven.glb"
 const FLOOR := 1.02                  # the same numbers as in tools/art/oven.py
 const BLAZE := Vector3(-0.24, 0.11, -0.02)
+const LOOK := 0.34                           # how far one bends down to look in, for all that is done in there
 const HEARTH := Vector3(-0.245, 0.0, -0.04)
 const GAP := Vector3(0.0, 0.0, 0.58)             # the embers fall through here
 const PIT := Vector3(0.0, -0.31, 0.50)           # and lie here
@@ -82,6 +83,7 @@ func _ready() -> void:
 	hearth = Fire.light(kitchen, "oven", room, Transform3D(Basis(), HEARTH))
 	hearth.housed = true
 	hearth.mouth = Vector3(0.03, 0.13, 0.52) - HEARTH
+	hearth.lick = Vector3(0.07, -0.02, 0.13)
 	hearth.means = func(p: Vector3) -> bool: return not shut() and (inside(p) or before(p))
 	_heap()
 	_light.light_color = Color("ff8a3c")                      # what comes out of the mouth: on the peel, the hands, the cook's front
@@ -140,7 +142,7 @@ func _put(part: String, m: Material) -> MeshInstance3D:
 
 
 ## How hot it is at a place in the oven, for everything that browns (see cooking/heat.gd): the floor heats from below, the dome from
-## above, and the fire from its side, much more when near. Outside the oven it is nothing
+## above, and the fire from its side, much more when near; behind the door it hardly burns, so there all of the floor is alike. Outside the oven it is nothing
 func heat_at(place: Vector3, facing := Vector3.ZERO) -> float:
 	var p := room.to_local(place)
 	if p.y < -0.02 or p.y > 0.40 or p.z > 0.44 or Vector2(p.x / 0.47, p.z / 0.49).length() > 1.0:
@@ -151,12 +153,23 @@ func heat_at(place: Vector3, facing := Vector3.ZERO) -> float:
 	var to := BLAZE - p
 	var near := 0.030 / (0.030 + maxf(0.0, to.length_squared() - 0.02))
 	var air := h * CLOSED if shut() else 0.0
-	return clampf(dome + ground + air + (burns * 0.80 + hearth.embers * 0.20) * near * 0.82 * Heat.seen(facing, room.global_basis * to + Vector3.UP * 0.1), 0.0, 1.0)
+	return clampf(dome + ground + air + (burns * 0.80 + hearth.embers * 0.20) * near * (0.35 if shut() else 0.82) * Heat.seen(facing, room.global_basis * to + Vector3.UP * 0.1), 0.0, 1.0)
 
 
 ## Behind the door the air stands still, hot all round and damp: a cool oven bakes better than open, a very hot one is gentler
 func _even() -> float:
 	return minf(hot * 1.25, 0.44 + 0.44 * hot) if shut() else hot
+
+
+## who stands before it and looks into its mouth bends down to it (see input/flat_hands.gd), as low as when he works in there
+func peeks(c: Cook, hit: Dictionary, already: bool) -> Dictionary:
+	var p := room.to_local(hit.position)
+	var me := room.to_local(Vector3(c.place.x, 0, c.place.y))
+	var more := 0.08 if already else 0.0
+	if shut() or me.z < 0.95 or me.z > 1.75 + more * 3.0 or absf(me.x) > 0.60 + more or absf(p.x) > 0.26 + more or p.y < -0.06 - more or p.y > 0.27 + more or p.z > 0.62 + more:
+		return {}
+	var pot := c.hands.any(func(h: Hand) -> bool: return h.held != null and not h.held is Peel and h.held.is_vessel())      # that needs room before the shelf
+	return {at = room.to_global(Vector3(0, 0.10, 0.10)), near = clampf(me.z + 0.10, 1.25, 1.55) if pot else 1.25, low = LOOK}
 
 
 ## for whatever stands in there with a floor of its own: a pot, a pan. The dome cooks from above too, see pan/skillet.gd

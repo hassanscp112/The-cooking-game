@@ -28,7 +28,7 @@ func near() -> float:
 
 
 func low() -> float:
-	return 0.0 if _fire() is Fire else 0.20                  # you look into the oven
+	return 0.0 if _fire() is Fire else Oven.LOOK                  # you look into the oven
 
 
 func work_at() -> Vector3:

@@ -41,7 +41,7 @@ func near() -> float:
 
 
 func low() -> float:
-	return 0.20
+	return Oven.LOOK
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:

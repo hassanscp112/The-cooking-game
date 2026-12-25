@@ -86,11 +86,11 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 1.05
+	return 1.05 if _part != OUT or _t < 0.2 else 1.35         # and back with it, or it stays stuck in the shelf before the mouth
 
 
 func low() -> float:
-	return 0.24
+	return Oven.LOOK
 
 
 func pace() -> float:

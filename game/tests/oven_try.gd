@@ -58,6 +58,15 @@ func _do(c: String) -> void:
 				print("SEE held ", it2.kind, " at ", o.room.to_local(it2.global_position).snappedf(0.01), " its z ", (o.room.global_basis.inverse() * it2.global_basis.z).snappedf(0.01), " fist on ", k.flat.hand().fist_on().snappedf(0.01), " = ", o.room.to_local(it2.global_transform * k.flat.hand().fist_on()).snappedf(0.01), " cook ", o.room.to_local(k.my_cook().head).snappedf(0.01))
 			print("SEE stacks ", k.get_node("Woods").stacks.map(func(q: WoodStack) -> Array: return [q.parts.size(), o.room.to_local(q.global_position).snappedf(0.01)]))
 			print("SEE hands ", k.my_cook().hands.map(func(h: Hand) -> String: return h.held.kind if h.held else "-"), " job ", k.flat.job, " over ", k.flat.over.kind if k.flat.over else "-")
+		"puts_down":                                        # what is in the hands is where it belongs again, without a way to it
+			var it: Item = k.my_cook().hands[k.flat.lead].held
+			k.release(k.my_cook().hands[k.flat.lead])
+			if k.my_cook().hands[1 - k.flat.lead].held == it:
+				k.release(k.my_cook().hands[1 - k.flat.lead])
+			if it and it.has_method("lean"):
+				it.call("lean")
+			elif it:
+				it.global_transform = it.home
 		"hold":                                             # hold KIND: a new one is in the hands
 			var me := k.my_cook()
 			var at := Vector3(me.place.x, 0.9, me.place.y) - me.facing().z * 0.5
@@ -87,6 +96,50 @@ func _do(c: String) -> void:
 			k.flat._start_take(thing(w[1]))
 			await get_tree().create_timer(0.8).timeout
 			print("SEE holds ", k.my_cook().hands.map(func(h: Hand) -> String: return h.held.kind if h.held else "-"))
+		"raw":                                              # raw X Z GRAMS LONG DEGREES [PATTERN N]: a loaf ready for the oven lies on the flour table
+			var b := bun(k, float(w[3]), float(w[4]), Vector3(float(w[1]), 0.89, float(w[2])), float(w[5]))
+			if w.size() > 7:
+				b.scored(ShapedDough.score(w[6], int(w[7])))
+				b.opened = 1.0
+				b.look()
+			print("SEE raw ", b.id)
+		"rawin":                                            # rawin X Z GRAMS LONG DEGREES PATTERN N: one that lies in the oven already
+			var o := oven()
+			var b := bun(k, float(w[3]), float(w[4]), o.room.to_global(Vector3(float(w[1]), 0, float(w[2]))), float(w[5]))
+			b.scored(ShapedDough.score(w[6], int(w[7])))
+			b.opened = 1.0
+			b.look()
+			b.shelve(true)
+			b.global_position = o.spot(b.global_position, 0.09)
+		"known":                                            # no more pictures about how to move
+			for n in ["take", "pour", "put", "hot", "turn", "rake", "feed", "open", "slice", "pull"]:
+				k.flat.done[n] = true
+		"seared":                                           # how far what lies in the frying pan is
+			var iron: Skillet = (k.get_node("Frying") as Frying).irons.get(InPan.pan(k).id)
+			print("SEE iron %.2f above %.2f" % [iron.heat, iron.above])
+			var m := Morsels.at(k)
+			for it in k.of_food() if k.has_method("of_food") else k.items:
+				if it is Food and it.inside == InPan.pan(k):
+					print("SEE bit %s done %.2f brown %.2f black %.2f" % [it.kind, m.of(it).done, m.of(it).brown, m.of(it).black])
+		"panned":                                           # panned KIND KIND ...: pieces of these lie in the frying pan, with a little oil
+			(k.get_node("Liquids") as Liquids).fill(InPan.pan(k), {oil = 12.0}, 20.0)
+			var bits: Array[Food] = []
+			for kind in w.slice(1):
+				var f := k.make(kind, k.new_id(), Transform3D(Basis(), InPan.pan(k).global_position + Vector3(0, 0.5, 0))) as Food
+				f.freeze = true
+				await get_tree().process_frame
+				var all := InPan.cut(k, f, 0.018, 1)
+				all.sort_custom(func(a: Food, b: Food) -> bool: return a.mass > b.mass)
+				for b in all.slice(5):
+					k.vanish(b)
+				bits.append_array(all.slice(0, 5))
+			InPan.fill(k, bits)
+			await get_tree().create_timer(1.2).timeout
+			for b in bits.duplicate():
+				if b.inside == null:
+					bits.erase(b)
+					k.vanish(b)
+			print("SEE in the pan ", bits.map(func(b: Food) -> String: return b.kind))
 		"water":                                            # water ML X Z: poured in there
 			var o := oven()
 			o.takes_pour(null, o.room.to_global(Vector3(float(w[2]), 0.01, float(w[3]))), float(w[1]), Color.WHITE)

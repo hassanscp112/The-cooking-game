@@ -43,7 +43,7 @@ func near() -> float:
 
 
 func low() -> float:
-	return 0.24 if _on.housed else 0.0                       # you look in there
+	return Oven.LOOK if _on.title == "oven" else 0.24 if _on.housed else 0.0                       # you look in there
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:

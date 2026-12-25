@@ -255,7 +255,7 @@ func near() -> float:
 
 
 func low() -> float:
-	return 0.26 if _in_oven else 0.0
+	return Oven.LOOK if _in_oven else 0.0
 
 
 ## which way the handle points, seen from the blade
