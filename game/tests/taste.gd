@@ -5,7 +5,7 @@ extends "res://tests/moving.gd"
 
 
 func tests() -> Array[Callable]:
-	return [_larder, _salt, _soups, _others, _times, _in_the_pot, _dry_pot, _cut_in_two, _bowl, _plate, _late]
+	return [_larder, _salt, _soups, _others, _times, _in_the_pot, _crumbles, _dry_pot, _cut_in_two, _bowl, _plate, _late]
 
 
 ## a soup out of the kitchen's own numbers: `water` millilitres, {kind: grams} all cooked to `done`, and what is strewn in, in grams
@@ -205,6 +205,52 @@ func _in_the_pot() -> void:
 
 
 ## no soup in it: the pot is a pan. With water it stops browning
+## a pumpkin that boils for long and is stirred is a cream soup in the end, and none of its taste is lost on the way
+func _crumbles() -> void:
+	var v := pot()
+	var l: Liquids = k.get_node("Liquids")
+	var all := Morsels.at(k)
+	var steams := l.stew.steams
+	l.stew.steams = false
+	l.brews[v.id] = Brew.new({water = 2500.0}, 99.0)
+	var fresh := func(kind: String) -> Food: return k.make(kind, k.new_id(), Transform3D(Basis(), Vector3(0.0, 1.6, 0.0)))
+	var big: Food = fresh.call("pumpkin")
+	var keeps: Food = fresh.call("carrot")
+	for it: Item in [big, keeps]:
+		put_in(it, v)
+	await wait(1.5)
+	check("both swim", big.afloat and keeps.afloat and big.inside == v, [big.afloat, keeps.afloat])
+	for it: Item in [big, keeps]:
+		all.tell(it, {done = 1.0, gave = Larder.line(it.kind).gives})
+		l._given[it.id] = 1.0
+	l.brews[v.id].add({pumpkin = big.mass * Liquids.JUICE, carrot = keeps.mass * Liquids.JUICE}, 99.0)
+	await wait(0.3)
+	var sweet: float = Dish.of(k, v).taste.sweet
+	var thin: float = l.brews[v.id].thick()
+	var most := 0
+	var secs := 0
+	var pieces := func() -> Array: return k.items.filter(func(i: Item) -> bool: return i.kind == "pumpkin" and i.inside == v)
+	while secs < 900 and pieces.call():
+		secs += 1
+		l.brews[v.id].heat = 99.0
+		for i in 4:
+			l.flows[v.id].wild = 0.6                         # somebody stirs
+			l.stew.step(0.25)
+			all.now += 0.25
+			all._in_pots(0.25)
+		most = maxi(most, pieces.call().size())
+		if secs % 5 == 0:
+			await get_tree().physics_frame
+	print("     a whole pumpkin is gone after %d seconds, at most %d pieces, thick %.2f to %.2f" % [secs, most, thin, l.brews[v.id].thick()])
+	check("it breaks into pieces, but not into too many", most > 4 and most <= int(Stew.MANY) * 2, most)
+	check("and they melt away", pieces.call().is_empty() and secs > 60 and secs < 420, [secs, pieces.call().size()])
+	check("the soup is thick from it", l.brews[v.id].thick() > thin + 0.08, [thin, l.brews[v.id].thick()])
+	var after: float = Dish.of(k, v).taste.sweet
+	check("as sweet as before", absf(after - sweet) < 0.12 * sweet, [sweet, after])
+	check("a carrot stays a carrot", k.thing(keeps.id) != null and keeps.afloat)
+	l.stew.steams = steams
+
+
 func _dry_pot() -> void:
 	var all := Morsels.at(k)
 	var liquids: Liquids = k.get_node("Liquids")

@@ -2,7 +2,7 @@ extends Node
 ## Plays by itself from a small script and takes pictures, so every change can be looked at.
 ##   godot res://tests/play.tscn -- OUT_DIR "start; on onion; click; shot a"
 ## Fingers: phone (show the buttons), touch K X Y, slide K X Y S, lift_finger K
-## Commands: start, title, wait S, on NAME [S] [x y z] (look at a thing), to X Y Z [S] (look at a place), down, up, click,
+## Commands: dish NAME, start, title, wait S, on NAME [S] [x y z] (look at a thing), to X Y Z [S] (look at a place), down, up, click,
 ##           drag X Y S (movement while a job runs), circle TURNS S, yaw A, pitch A, walk X Y S, sprint 0/1, hop, friend [S], where WORD, go X Z (stand there),
 ##           fill THING WHAT GRAMS [X Z], shot NAME, cam X Y Z TX TY TZ FOV, mycam, say, only KIND.., bring KIND.., season NAME GRAMS, faces WORD
 
@@ -903,7 +903,9 @@ func _do(c: String) -> void:
 			o.traits.back = {line = PackedVector3Array([Vector3(0, 0.05, -0.1), Vector3(0, 0.05, 0.1)]), deep = 0.02, opens = w[2]}
 		"becomes":                                           # becomes NAME: and now it does
 			print("TURN ", main.kitchen.get_node("Cuts").turn_into(thing(w[1]), thing(w[1]).traits.back.opens))
-		"movie", "draw":                                            # from here on every frame is drawn: for --write-movie
+		"draw":                                             # from here to the next shot every frame is drawn: water that is stirred needs that
+			RenderingServer.render_loop_enabled = true
+		"movie":                                            # from here on every frame is drawn: for --write-movie
 			RenderingServer.render_loop_enabled = true
 			print("FILM from picture ", Engine.get_process_frames())
 		"clear":                                            # the counter as in the real game: no loose vegetables

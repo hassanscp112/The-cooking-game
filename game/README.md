@@ -62,6 +62,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `mortar/` crushing, spices, pastes, salads. `crush.gd` one line per thing that can be crushed; `crumbs.gd` every loose piece, drawn in one go; `mash.gd` what lies in a mortar, bowl or plate: its pieces, and a small height map of what is soft already, so that a pestle or a spoon really pushes it; `mortars.gd` the station: who hits what, the bowls that never run out, what friends are told (hits and circles, and now and then the whole truth by whoever worked last); `loads.gd` a pinch, a spoonful, powder on food; `coat.gd` what sticks to pestle and spoon; `served.gd` plates a traveler can eat from; `rows.gd` draws all its bowls and jugs in one go. Other parts ask `Mortars.mix_of(vessel)` and `take(vessel, grams)`. Its things have the numbers 300 to 325. New sounds: `../tools/sound/mortar.py`.
 - `dough/` flour, dough, bread and noodles, all on the table `end_left`. `dough.gd` is dough that keeps its shape and its amount, `batch.gd` flour and water in the wooden trough until they are dough, `bakery.gd` the tools, the leaven pot and what friends are told, `bin.gd` the heap of flour that never ends, `dust.gd` flour on the board, `cloth.gd` the cloth over a resting dough. `flatbread.gd` is a baked flatbread that hangs, bends and wraps things (what others may call stands at its top), `breads.gd` the pile of them on the counter. The hands: `input/jobs/knead.gd`, `roll_out.gd` and `dough_*.gd`.
 - `fishing/` the pond: rods, hoods, fish that are alive, the old carp in its helmet (see Fishing below).
+- `stations/` the bodies and lanterns of the four side stations: `stations.gd`, and what the parts that work there may count on in its `README.md`.
 - `cat/` the camp's kitten, always on the counter beside whoever petted or fed it last. `cat.gd` decides (only the host) and feels (every device for itself), `kitten.gd` is its body and how it gets from one pose to the next, `cat_paths.gd` where on the counter it can sit and walk. New meat or fish: a word of its name in `LIKES`. It never has a living face: where one would be it is black with white lines, like in the travelers' hoods (`assets/cat/faces.png`, drawn by `../tools/cats/faces.py`).
 - `tea/` Iraqi tea: `tea.gd` the coals, the leaves, the sugar and the teapot that boils over, `glass_look.gd` the tea in one glass (strong at the bottom, weak on top, foam from a high pour, mint leaves that swim in it). Hands: `input/jobs/tea_pour.gd`, `input/row.gd` goes from glass to glass.
 - `tea/` Iraqi tea: `tea.gd` the coals, the leaves, the sugar and the teapot that boils over, `glass_look.gd` the tea in one glass (strong at the bottom, weak on top, foam from a high pour). Hands: `input/jobs/tea_pour.gd`, `input/row.gd` goes from glass to glass.
@@ -107,6 +108,9 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 39000 | dough |
 | 39600 to 39799 | cruets, bowls and jars of the pantry |
 | 39800 | crock and ladle of the pizza shelf |
+| 39500 to 39599 | axe, saws, barrow, baskets of the forest |
+| 39600 to 39699 | the coin jar, bundles by the road and what comes out of them |
+| 39700 to 39799 | cruets, bowls, jars and sacks of the pantry |
 | 39850 | oven |
 | 39900 | axe, rake, wood |
 | 40000 and up | what never runs out in its crate |
@@ -126,7 +130,7 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | -0.2 to 0.2 | -0.45 to 0 | coals with the pot |
 | 0.10 to 0.24 | -0.57 to -0.44 | the salt cellar |
 | -0.13 to -0.08 | -0.70 to -0.44 | the tasting spoon |
-| 0.3 to 0.7 | -0.1 to 0.3 | two jugs |
+| 0.35 to 0.6 | -0.05 to 0.2 | the jug of cream |
 | 0.22 to 0.62 | -0.52 to -0.10 | coals with the frying pan, its handle towards you |
 | 0.53 to 0.62 | -0.55 to -0.36 | the pan's turner |
 | 0.55 to 0.71 | -0.15 to 0.01 | the nest with eggs |
@@ -134,6 +138,7 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 0.25 to 0.36 | -0.68 to -0.57 | the pot of clarified butter |
 | -0.06 to 0.12 | -0.7 to -0.5 | a bowl, in front of the pot |
 | 0.64 to 0.81 | -0.07 to 0.11 | the bowl of walnuts, beside the jugs |
+| 0.64 to 0.81 | -0.1 to 0.1 | the bowl of walnuts, behind the manqal, beside the jug |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
 | 0.70 to 1.50 | -0.72 to -0.25 | the manqal. The four big crates stand in the pantry |
 | 1.55 to 1.66 | -0.14 to -0.02 | the clay jar with four narrow irons for shrimps and chunks |
@@ -194,6 +199,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh
     godot --headless --fixed-fps 60 res://travelers/tests/run.tscn              # the travelers and how friends see a cook move. `-- _legs _faces` only these
     godot --headless --fixed-fps 60 res://travelers/tests/run.tscn -- _real_soup    # with the real soup, always alone
+    godot --headless --fixed-fps 60 res://stations/tests/run.tscn   # the bodies of the side stations: heights, solid shapes, feet, lanterns, cost
     godot --headless --fixed-fps 60 res://tests/soup.tscn    # everything liquid: colours, boiling away, sticking, grains, eggs, cream, frying in a dry pot. `-- _cream_splits` only this
     tests/soup_two.sh                                        # three players at one pot, one comes late; tests/stew_two.sh: eggs, split cream, pieces that fall apart; tests/slop_two.sh: spilling
     tests/taste_two.sh                                       # one tastes, both see the pictures in the steam; new ingredients come for both

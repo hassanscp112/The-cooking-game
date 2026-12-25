@@ -5,6 +5,7 @@ extends "res://tests/play.gd"
 ## stir TURNS SECONDS (while a job runs), brews (what is in everything), heat KIND DEGREES, put KIND#N X Z (set a thing down there),
 ## drop KIND#N PIECES (cut it and throw it in),
 ## mix KIND#N LIQUID ML (it is in there at once, as a cloud), swirl KIND#N SECONDS (stirs without a hand),
+## boil SECONDS (so much later at once),
 ## fresh KIND#N (its colour is what is in it, at once), known WORD.. (no hint for this motion),
 ## season KIND#N ~salt GRAMS, soak KIND#N ML (rice drinks so much),
 ## meal WATER FOOD=GRAMS ... (the pot holds a soup of this, all of it done)
@@ -118,6 +119,15 @@ func _do(c: String) -> void:
 			l.brews[pot.id] = b
 			l.flows[pot.id].begin(b.colour())
 			print("MEAL %s: %.0f ml, thick %.2f, cloud %.2f, fat %.2f, #%s" % [" ".join(w.slice(2)), b.amount(), b.thick(), b.cloud(), b.fat(), b.colour().to_html(false)])
+		"boil":                                             # boil SECONDS: so much later at once, with everything that swims in there getting on
+			var all := Morsels.at(main.kitchen)
+			for i in int(w[1]):
+				l._cook(1.0)
+				for n in 4:
+					all.now += 0.25
+					all._in_pots(0.25)
+				if i % 4 == 3:
+					await get_tree().physics_frame
 		"stuck":                                            # stuck KIND#N 0..1: so much sits on the bottom
 			l.stew.stuck[thing(w[1]).id] = float(w[2])
 		"swirl":
