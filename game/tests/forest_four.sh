@@ -14,7 +14,7 @@ play "wait 1; join 127.0.0.1; until 3; wait 1; beside 39510 -.2 .8 .5; wait .3; 
 sleep 16
 play "wait .5; join 127.0.0.1; until 4; meet ride 4; wait 1; forest riding; meet ridden 4; meet still 4; wait 1; forest end; meet over 4" d &
 wait
-grep -h SEE "$T"/?
+grep -HE "SEE|LINE CUT" "$T"/? | sed "s#.*/##"
 grep -hE -A6 "SCRIPT ERROR|rpc" "$T"/? | cut -c1-200; errors=$(cat "$T"/? | grep -c "SCRIPT ERROR")
 python3 - "$T" <<'P'
 import json, sys

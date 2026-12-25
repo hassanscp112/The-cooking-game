@@ -45,6 +45,7 @@ func _ready() -> void:
 	await get_tree().create_timer(0.3).timeout
 	RenderingServer.render_loop_enabled = false            # only draw when a picture is taken
 	main.mouse.set_process(false)                          # nobody sits at the keys: `walk` and `sprint` are meant
+	Net.lost.connect(func() -> void: print("LINE CUT at %.1f s" % (Time.get_ticks_msec() / 1000.0)))
 	for c in a[1].split(";"):
 		await _do(c.strip_edges())
 	get_tree().quit()
@@ -1105,7 +1106,10 @@ func _look(at: Callable, secs: float) -> void:
 	while t < secs:
 		await get_tree().process_frame
 		t += get_process_delta_time()
-		if not is_instance_valid(c) or not is_instance_valid(f):       # the connection broke meanwhile, and you came back as a new cook
+		if not is_instance_valid(c) or not is_instance_valid(f):       # the connection broke meanwhile: look again as the new cook
+			while main.kitchen.my_cook() == null or main.kitchen.flat == null:
+				await get_tree().process_frame
+			await _look(at, secs)
 			return
 		f.look_to(at.call())
 		var e := smoothstep(0.0, 1.0, minf(1.0, t / secs))
