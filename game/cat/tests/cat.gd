@@ -121,8 +121,8 @@ func _petted() -> void:
 	f.grip = true
 	for i in 90:
 		await get_tree().process_frame
-		near = minf(near, c.hands[0].shown.origin.distance_to(cat.kit.back(0.3).origin))
-	check("the hand reaches its back", near < 0.06, near)
+		near = minf(near, minf(c.hands[0].shown.origin.distance_to(cat.kit.back(0.3).origin), c.hands[0].shown.origin.distance_to(cat.kit.head().origin) - Kitten.ROUND))
+	check("the hand reaches its fur", near < 0.06, near)
 	check("it likes that", cat.kit.face.shown == "happy" and cat._purr > 0.0 and cat.fond == k.me(), cat.kit.face.shown)
 	f.grip = false
 	await wait(1.2)
@@ -169,7 +169,7 @@ func _too_big() -> void:
 	await _to_the_cat()
 	await click()
 	await wait(2.6)
-	check("a whole piece of beef doesn't fit into the jug", k.thing(whole.id) == whole and f.hand().held == whole and f.state == FlatHands.CARRY, f.state)
+	check("a whole piece of beef doesn't go in", k.thing(whole.id) == whole and f.hand().held == whole and f.state == FlatHands.CARRY, f.state)
 
 
 func _snubs() -> void:

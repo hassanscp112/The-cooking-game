@@ -1,5 +1,5 @@
 extends HandJob
-## Holds something out to the kitten. If it goes into the jug it is gone, if it is too big it knocks against it: cut it smaller.
+## Holds something out to the kitten. What fits goes into the dark and is gone, at what is too big it only nibbles: cut it smaller.
 
 var _cat: Cat
 var _t := 0.0

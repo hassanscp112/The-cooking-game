@@ -1,10 +1,8 @@
 class_name Kitten
 extends Node3D
-## The kitten's body: its clips, the face in its jug, where it looks and how it gets somewhere. It stands on its own zero and looks to -Z.
+## The kitten's body: its clips, the face in the dark, where it looks and how it gets somewhere. It stands on its own zero and looks to -Z.
 ## Tell it where to go and how to sit; the steps in between (get up, turn round, walk, sit down) it finds by itself.
 ## Why it goes there is decided in part `Cat` (cat.gd).
-
-signal clonk(hard: float)        # its jug touches the table
 
 const MODEL := "res://assets/cat/kitten.glb"
 const SIZE := 1.18               # a little larger than life, or its face would be lost in a small picture
@@ -14,13 +12,14 @@ const INTO := {sit = "sit_down", loaf = "lie_down", sleep = "curl_up", crouch = 
 const OUT_OF := {sit = "stand_up", loaf = "get_up", sleep = "wake", crouch = ""}            # and back again
 const WALK := 0.12 * SIZE        # metres a second at which the paws don't slide
 const RUN := 0.40 * SIZE
-const ROUND := 0.050 * SIZE      # its head is as big as this
+const FACE := [0.1163, 0.050, 0.0, 0.1338]       # how far forward, how wide, how round and how high its face lies in the model
+const ROUND := 0.045 * SIZE      # its head is as big as this
 const TURNS := 5.5               # radians a second
 
 var player: AnimationPlayer
 var bones: Skeleton3D
 var skin: MeshInstance3D
-var face := KittenFace.new()
+var face := KittenFace.new(FACE[1], FACE[2])
 var gaze := KittenGaze.new()
 var pose := "idle"               # what it does now
 var wanted := "idle"             # and what it should do in the end
@@ -31,7 +30,6 @@ var facing := 0.0                # the yaw it wants in the end
 var ground := func(_p: Vector2) -> float: return 0.0          # how high the table is there
 var _next := ""                  # the pose at the end of the clip that runs
 var _left := 0.0                 # and how much longer that takes
-var _hit := 0.0
 var _high := 0.0
 
 
@@ -54,7 +52,7 @@ func _init() -> void:
 	bones.add_child(on)
 	on.add_child(face)
 	var rest := bones.get_bone_global_rest(bones.find_bone("head"))
-	face.transform = rest.affine_inverse() * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.1312, -0.1185))
+	face.transform = rest.affine_inverse() * Transform3D(Basis(Vector3.UP, PI), Vector3(0, FACE[3], -FACE[0]))
 	play("idle", 0.0)
 
 
@@ -103,12 +101,12 @@ func settled() -> bool:
 	return path.is_empty() and pose == wanted and _left <= 0.0
 
 
-## the dark in its jug, in the world
+## the dark where a face would be, in the world
 func mouth() -> Vector3:
 	return face.global_position
 
 
-## a place on its back, in the world. 0: behind the jug, 1: where the tail begins
+## a place on its back, in the world. 0: behind the head, 1: where the tail begins
 func back(t: float) -> Transform3D:
 	var names := ["neck", "spine_3", "spine_2", "spine_1", "pelvis"]
 	var k := clampf(t, 0.0, 1.0) * (names.size() - 1.001)
@@ -134,10 +132,6 @@ func _joint(n: String) -> Vector3:
 # ------------------------------------------------------------ how it does it
 
 func _process(dt: float) -> void:
-	if _hit > 0.0:
-		_hit -= dt
-		if _hit <= 0.0:
-			clonk.emit(0.5 if _next == "sleep" or pose == "sleep" else 0.3)
 	if _left > 0.0:                                          # sitting down, getting up: that takes as long as it takes
 		_left -= dt * player.speed_scale
 		if _left > 0.0:
@@ -176,8 +170,6 @@ func _towards(to: String) -> void:
 		return
 	play(clip, 0.12, 1.5 if walking() else 1.0)
 	_left = player.get_animation(clip).length
-	if clip == "curl_up":
-		_hit = 1.0                                           # there its jug comes down
 
 
 func _step(dt: float) -> void:

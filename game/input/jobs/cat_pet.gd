@@ -6,7 +6,7 @@ const HAND := 0.030              # from its fur to the middle of the palm
 
 var _cat: Cat
 var _t := 0.0
-var _at := 0.0                   # 0 behind the jug, 1 at the tail
+var _at := 0.0                   # 0 behind the head, 1 at the tail
 var _way := 0.0
 var _side := 0.0
 var _head := false

@@ -2,7 +2,7 @@ class_name KittenGaze
 extends SkeletonModifier3D
 ## Turns the kitten's head to what it looks at, after the clip has moved it: a third in the neck, the rest in the head.
 
-const SIDE := 1.15               # radians, no further: then the jug would touch its shoulders
+const SIDE := 1.15               # radians, no further: then its chin would touch its shoulders
 const UP := 0.62
 const DOWN := -0.75
 

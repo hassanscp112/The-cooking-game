@@ -1,11 +1,10 @@
 class_name KittenFace
 extends MeshInstance3D
-## What the kitten shows in the dark of its jug: thin white lines, never a living face. Drawn cell by cell in tools/cats/faces.py.
+## What the kitten shows in the dark inside its fur: thin white lines, never a living face. Drawn cell by cell in tools/cats/faces.py.
 
 const FACES := ["looks", "blinks", "happy", "drowsy", "asleep", "hunts", "begs", "eats", "snubs"]
 const BEAT := {looks = 1.7, begs = 0.55, eats = 0.17, drowsy = 1.4}              # how long one of its two moments lasts
 const DIM := {asleep = 0.42, drowsy = 0.8}
-const WIDE := 0.060
 
 var shown := "looks"
 var bright := 1.0
@@ -14,10 +13,23 @@ var _t := 0.0
 var _blink := 2.0
 
 
-func _init() -> void:
-	var q := QuadMesh.new()
-	q.size = Vector2(WIDE, WIDE)
-	mesh = q
+## `wide`: metres across. `round`: how fast it falls back beside the middle, for a face that lies on something round (metres = round x distance^2)
+func _init(wide: float, round_ := 0.0) -> void:
+	var st := SurfaceTool.new()
+	var n := 6 if round_ > 0.0 else 1
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for y in n + 1:
+		for x in n + 1:
+			var p := (Vector2(x, y) / n - Vector2(0.5, 0.5)) * wide
+			st.set_uv(Vector2(float(x) / n, 1.0 - float(y) / n))
+			st.set_normal(Vector3.BACK)
+			st.add_vertex(Vector3(p.x, p.y, -round_ * p.length_squared()))
+	for y in n:
+		for x in n:
+			var a := y * (n + 1) + x
+			for i: int in [a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2]:
+				st.add_index(i)
+	mesh = st.commit()
 	var t: Texture2D = load("res://assets/cat/faces.png")
 	_m.shader = preload("res://travelers/face.gdshader")
 	_m.set_shader_parameter("faces", t)

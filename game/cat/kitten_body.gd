@@ -10,7 +10,7 @@ func _init(k: Kitten) -> void:
 	kit = k
 	collision_mask = 0
 	collision_layer = Item.CARRIED
-	for s: Array in [[0.056, 0.17, Vector3(0, 0.088, 0.018)], [0.056, 0.0, Vector3(0, 0.131, -0.088)]]:       # its body and its jug
+	for s: Array in [[0.056, 0.17, Vector3(0, 0.088, 0.018)], [0.056, 0.0, Vector3(0, 0.131, -0.088)]]:       # its body and its head
 		var c := CollisionShape3D.new()
 		if s[1] > 0.0:
 			var p := CapsuleShape3D.new()

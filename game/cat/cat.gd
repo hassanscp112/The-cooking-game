@@ -1,7 +1,7 @@
 class_name Cat
 extends Node3D
 ## The camp's kitten. It lives on the counter and is always beside a cook: whoever petted or fed it last, or else the host.
-## It got its head into a milk jug once and never took it out again.
+## Where a face would be its fur goes in and it is dark, like in the travelers' hoods.
 ##
 ## A piece of the kitchen, it comes in through part.gd. The host decides where it goes and when it sleeps and tells everybody.
 ## Where it looks, its face and its purring every device makes up by itself. Whoever pets or feeds it says so.
@@ -56,7 +56,6 @@ func _ready() -> void:
 	kit.add_child(body)
 	ways = CatPaths.new(kitchen.get_world_3d())
 	kit.ground = ways.ground
-	kit.clonk.connect(func(hard: float) -> void: _hear("clay", kit.mouth(), hard, 1.25))
 	_home()
 
 
@@ -461,7 +460,7 @@ func _eaten(id: int, who: int) -> void:
 func _too_big(id: int, _who: int) -> void:
 	if not _his(kitchen.thing(id)):
 		return
-	_hear("clay", kit.mouth(), 0.55, 1.3)
+	_hear("nibble", kit.mouth(), 0.5, 1.1)
 	feel("begs", 2.5)
 
 
