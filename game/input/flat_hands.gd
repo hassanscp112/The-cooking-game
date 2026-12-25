@@ -506,7 +506,7 @@ func _see() -> void:
 				_with = n
 				over = on
 				job = j.title()
-				_spot = _hit.position if _hit else on.global_position
+				_spot = _hit.position if _hit else on.global_position if on else cook.head + cook.facing() * Vector3(0, -0.4, -1.0)
 				return
 	if one_free():                                           # your other hand still has something, and the free one can do this
 		for j in jobs:
