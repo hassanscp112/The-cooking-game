@@ -18,8 +18,27 @@ var cards := {
 	# its wall comes second: so nobody takes it for a bowl for soup or rice
 	bait_bowl = {model = "Bait_Bowl", file = TACKLE, own = "res://fishing/bait_bowl.gd", mass = 0.4, sound = "wood", solid = [{box = Vector3(0, 0.007, 0), half = Vector3(0.036, 0.006, 0.036)}, {wall = [[0.046, 0.013], [0.074, 0.033], [0.086, 0.054]], thick = 0.006, floor = 0.012}], grips = [{rim = 0.090, y = 0.040}]},
 	used_hood = _hood("Hood_Shut", 0.42, 0.05, "soft"), used_helmet = _hood("Helmet", 1.0, 2.0, "iron"),
-	catch_small = _fish("Fish_Small", 0.12, 0.14), catch_middle = _fish("Fish_Middle", 0.9, 0.28), catch_big = _fish("Fish_Big", 2.6, 0.42), catch_old = _fish("Fish_Big", 9.0, 1.05),
+	# carried by its bow, which lies before its bottom
+	used_cauldron = {model = "Cauldron", file = TACKLE, own = "res://fishing/used_hood.gd", mass = 4.0, sound = "iron", solid = [{bar = Vector3(0, 0, -0.09), to = Vector3(0, 0, 0.01), r = 0.130}],
+		grips = [{bar = Vector3(0.004, -0.045, -0.281), to = Vector3(0.004, 0.045, -0.281), r = 0.0105, back = Vector3(0, 0, -1), loop = true}], carry = Vector3(-80, 0, 0)},
+	catch_small = _fish("Fish_Small", 0.12, 0.14), catch_middle = _fish("Fish_Middle", 0.9, 0.28), catch_big = _fish("Fish_Big", 2.6, 0.42), catch_old = _fish("Fish_Big", 9.0, 1.05), catch_grand = _fish("Fish_Large", 5.4, 0.62),
+	catch_giant = _giant(), giant_front = _end(0), giant_tail = _end(1),
 }
+
+
+## Taller than a cook. Nobody lifts it: one takes it by one of its ends and drags it, two carry it, see fishing/giant.gd
+static func _giant() -> Dictionary:
+	return {model = "Mangar_whole", file = "res://animals/mangar.glb", paint = "res://animals/mangar_whole.png", own = "res://fishing/giant.gd", mass = 34.0, sound = "soft", long = 1.28, two = true, fixed = true,
+		solid = [{bar = Vector3(0, 0.055, -0.70), to = Vector3(0, 0.050, 0.04), r = 0.093}, {bar = Vector3(0, -0.055, -0.70), to = Vector3(0, -0.050, 0.04), r = 0.093},
+			{bar = Vector3(0, 0, 0.08), to = Vector3(0, 0, 0.34), r = 0.055}, {box = Vector3(0, 0, 0.58), half = Vector3(0.012, 0.13, 0.12)}],
+		grips = [{bar = Vector3(0, 0, 0.40), to = Vector3(0, 0, 0.50), r = 0.03}]}
+
+
+## what one has in the hands of it: the bow of the kettle it wears, or its tail. A fish lies on its side, so its back and its belly are to the right and to the left
+static func _end(which: int) -> Dictionary:
+	var g := [{bar = Vector3(0.012, 0.110, 0.022), to = Vector3(0.008, 0.045, -0.012), r = 0.0125}, {bar = Vector3(-0.004, -0.110, 0.022), to = Vector3(0.0, -0.045, -0.012), r = 0.0125}] if which == 0 \
+		else [{bar = Vector3(0, 0.030, 0.070), to = Vector3(0, 0.030, 0.005), r = 0.027}, {bar = Vector3(0, -0.030, -0.005), to = Vector3(0, -0.030, -0.070), r = 0.027}]
+	return {model = "Mangar_tail", file = "res://animals/mangar.glb", own = "res://fishing/giant_end.gd", mass = 6.0, sound = "soft", two = true, solid = [{ball = Vector3.ZERO, r = 0.05}], grips = g}
 
 
 static func _hood(model: String, small: float, kg: float, sound: String) -> Dictionary:

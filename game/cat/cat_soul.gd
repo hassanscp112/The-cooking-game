@@ -6,7 +6,7 @@ extends Node3D
 ## The host decides where a cat goes and when it sleeps and tells everybody. Where it looks, its face and its purring every device makes up
 ## by itself. Whoever pets or feeds it says so. `Cat` is the kitten on the counter, `CampCat` (cats/camp_cat.gd) one of those round the camp.
 
-const LIKES := ["meat", "lamb", "kebab", "mince", "chicken", "liver", "fish", "carp", "trout", "shrimp", "cream", "cheese"]       # in the name of a thing
+const LIKES := ["meat", "lamb", "kebab", "mince", "chicken", "liver", "fish", "carp", "trout", "bunni", "shabbout", "mangar", "shrimp", "cream", "cheese"]       # in the name of a thing
 const HATES := ["onion", "garlic", "lemon", "chili", "salt"]
 const FITS := 0.047              # half as wide as what goes in to it,
 const LONG := 0.085              # and half as long

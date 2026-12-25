@@ -4,18 +4,20 @@ extends Node3D
 ## The host thinks for the fish. Whoever holds a rod decides what happens on its line, because only they feel it without a delay.
 
 const RODS := 4
-const GROUPS := ["bread", "dough", "green", "meat", "cooked", "other"]
-## how much each fish likes it: small, bunni, carp, the old one. An empty hood is better than nothing for the small ones
+const GROUPS := ["bread", "dough", "green", "meat", "cooked", "other", "fish"]      # its number is sent: new ones go to the end
+## how much each fish likes it: small, bunni, carp, the old one, shabbout, the giant. An empty hood is better than nothing for the small ones
 const LIKES := {
-	"": [1.0, 0.30, 0.12, 0.0],
-	"bread": [1.7, 0.6, 0.6, 0.0],
-	"dough": [0.8, 0.5, 1.8, 0.0],
-	"green": [0.4, 1.8, 0.4, 0.0],
-	"meat": [0.5, 0.4, 1.7, 0.0],
-	"cooked": [0.5, 0.6, 0.7, 1.8],
-	"other": [0.8, 0.8, 0.6, 0.0],
+	"": [1.0, 0.30, 0.12, 0.0, 0.10, 0.0],
+	"bread": [1.7, 0.6, 0.6, 0.0, 0.5, 0.0],
+	"dough": [0.8, 0.5, 1.8, 0.0, 1.1, 0.0],
+	"green": [0.4, 1.8, 0.4, 0.0, 1.7, 0.0],
+	"meat": [0.5, 0.4, 1.7, 0.0, 0.7, 0.3],
+	"cooked": [0.5, 0.6, 0.7, 1.8, 0.5, 0.0],
+	"other": [0.8, 0.8, 0.6, 0.0, 0.5, 0.0],
+	"fish": [0.0, 0.0, 0.3, 0.0, 0.3, 1.8],
 }
-const SORTS := {bread = ["bread", "flatbread", "loaf", "samoon", "rice", "noodles", "bulgur", "flour"], dough = ["dough", "minced", "mince"], meat = ["meat", "beef", "lamb", "chicken", "tail_fat", "lamb_ribs"],
+const SORTS := {fish = ["small_fish", "bunni", "carp", "carp_open", "shabbout", "shrimp", "mangar_front", "mangar_middle", "mangar_loin", "mangar_tail"],
+	bread = ["bread", "flatbread", "loaf", "samoon", "rice", "noodles", "bulgur", "flour"], dough = ["dough", "minced", "mince"], meat = ["meat", "beef", "lamb", "chicken", "tail_fat", "lamb_ribs"],
 	green = ["parsley", "spinach", "mint", "dill", "thyme", "wild_garlic", "sorrel", "mushroom", "chanterelle", "penny_bun", "oyster_mushroom", "truffle", "vine_leaf", "berry", "blackberry", "raspberry", "blueberry", "walnut"]}
 const HOURS := {morning = 1.25, day = 0.85, evening = 1.25, night = 0.9}      # they bite best at dawn and at dusk
 const FIRST := 6900              # numbers of the rods: below everybody's own ones, above what lies on the table
@@ -102,6 +104,19 @@ func behind_on_jetty(friend: Vector2, want: Vector2, far: float) -> Vector2:
 	var d := p - friend
 	var off: float = d.dot(j.side)
 	return onto_jetty(friend + j.side * off - j.way * sqrt(maxf(far * far - off * off, 0.0)))
+
+
+## where something very big comes down that was pulled out by somebody here: on the grass before the jetty, or behind them
+func landing(from: Vector3, cook: Vector2) -> Vector3:
+	var j := _jetty()
+	var back := (cook - Vector2(from.x, from.z)).normalized()
+	var p: Vector2 = j.from - j.way * 2.6 - j.side * 0.5 if on_jetty(cook) else cook + back * 2.4
+	for i in 6:                                              # not into the stand, a tree or the water
+		var q := kitchen.room_for(p, p)
+		if q.distance_to(p) < 0.05 and water_at(Vector3(p.x, 0, p.y)) == -INF:
+			break
+		p = (q if q.distance_to(p) > 0.05 else p) + (back if not on_jetty(cook) else -j.way) * 0.5
+	return Vector3(p.x, kitchen.floor_at(p, -INF) + 0.3, p.y)
 
 
 func landwards(p: Vector2) -> Vector3:
@@ -246,7 +261,7 @@ func _hear(what: String, a: Array) -> void:
 
 signal step(what: String, a: Array)      # after each of them; for the tests, and for whoever wants to know what was caught
 
-const FREE := ["stick", "wind", "unhood", "hold_on", "slap", "bait"]      # steps anybody may tell about a thing that isn't theirs
+const FREE := ["stick", "wind", "unhood", "slap", "bait", "hug", "tugs"]      # steps anybody may tell about a thing that isn't theirs
 
 
 func _step(what: String, a: Array) -> void:
@@ -298,7 +313,7 @@ func _step(what: String, a: Array) -> void:
 			if kitchen.host() and i >= 0 and shoal.fish[i].rod == r.id:
 				shoal._leave(shoal.fish[i], true)
 		"lift":
-			_lift(r, a[1], a[2], a[3], a[4])
+			_lift(r, a[1], a[2], a[3], a[4], a[5] if a.size() > 5 else [])
 		"drop":
 			r.on_drop(a[1], a[2], kitchen.thing(a[3]) if a[3] >= 0 else null)
 		"loose":
@@ -321,10 +336,22 @@ func _step(what: String, a: Array) -> void:
 				Sfx.play("soft", bowl.global_position, 0.6)
 				Sfx.play("wood", bowl.global_position, 0.3, 1.2)
 		"tugs":
-			if c and not (a[2] == kitchen.me()):
+			if c is Giant:
+				c.pulls(a[2], a[1])
+			elif c and not (a[2] == kitchen.me()):
 				c.tug(a[1], c.global_position)
+		"hug":
+			if c is Giant:
+				c.hugged(a[1], a[2])
+		"flop":
+			if c is Giant:
+				c.on_flop(a[1], a[2])
+		"snatch":
+			_snatched(r, a[1])
 		"unhood":
-			if c:
+			if c is Giant:
+				_unhood_giant(c, a[1], a[2])
+			elif c:
 				_unhood(c, a[1], a[2])
 		"slap":
 			if c:
@@ -332,10 +359,8 @@ func _step(what: String, a: Array) -> void:
 				c.life = minf(1.0, c.life + 0.05)
 				Sfx.play("flop", c.global_position, 1.3)
 				Sfx.play("slap", c.global_position, 0.6, 1.1)
-		"hold_on":
-			r.helper = kitchen.cooks.get(a[1])
-			if r.helper == null:
-				r.help = 0.0
+		"crew":
+			r.on_crew(a[1])
 
 
 ## Plop: the front comes off with the hood, and a clean fish is left for the knife. `ids`: numbers for that, and one for the hood
@@ -360,16 +385,71 @@ func _unhood(c: Catch, ids: Array, v: Vector3) -> void:
 	Sfx.play("squish", p, 0.6, 1.2)
 
 
-func _lift(r: FishingRod, id: int, size: int, at: Vector3, v: Vector3) -> void:
+## A big shadow has taken what was on your line, and now that is on it. Its kettle hangs in the cord
+func _snatched(r: FishingRod, i: int) -> void:
+	var was := r.number
+	if r.state != FishingRod.FISH:                           # the little one was out already
+		if kitchen.host():
+			shoal._leave(shoal.fish[i], false)
+		return
+	r.on_snatch(i)
+	if kitchen.host():
+		if was >= 0:
+			shoal._leave(shoal.fish[was], true)
+		var s := shoal.fish[i]
+		s.mode = Shoal.HOOKED
+		s.rod = r.id
+		s.t = 0.0
+
+
+## Plop, and everybody who pulled sits down. The kettle flies off, and what is left is an animal like the ones on the straw cart: for the spit, the bench and
+## the cleaver. In a kitchen that has none of these yet it comes apart by itself
+func _unhood_giant(g: Giant, ids: Array, v: Vector3) -> void:
+	if ids.size() < 6:
+		return
+	var at := g.global_transform.orthonormalized()
+	for who: int in g.pulling:
+		var c: Cook = kitchen.cooks.get(who)
+		if c and g.pulling[who] > 0.05:
+			c.sit(1.3)
+			if c.local:
+				c.stride.v += Vector2(v.x, v.z).normalized() * 1.8
+	var h := kitchen.make("used_cauldron", ids[5], at * Transform3D(Basis(), Vector3(0, 0, -Giant.FRONT - 0.04)))
+	h.set_boss(g.boss)
+	if h.mine():
+		h.fly(v + Vector3.UP * 1.4, Vector3(3, 5, -4))
+	var boss := g.boss
+	var p := h.global_position
+	g.gone()
+	kitchen.remove_item(g.id)
+	var part := Animals.at(kitchen)
+	if part:
+		part._bring("mangar", ids.slice(0, 5), at).set_boss(boss)
+	else:
+		var plan := Animals.plan("mangar")
+		for i in 4:
+			var l := kitchen.make(plan[i].kind, ids[i + 1], at * plan[i].at)
+			l.set_boss(boss)
+	Sfx.play("plop", p, 1.4, 0.5)
+	Sfx.play("squish", p, 0.9, 0.7)
+	Sfx.play("iron", p, 0.9, 0.6)
+
+
+func _lift(r: FishingRod, id: int, size: int, at: Vector3, v: Vector3, more: Array) -> void:
 	var i := r.number
+	if kitchen.host() and i >= 0 and shoal.fish[i].size != size:      # the giant had just taken it, and holds nothing now
+		shoal._leave(shoal.fish[i], true)
+		i = -1
 	var c: Catch = kitchen.make(Shoal.SIZES[size], id, Transform3D(Basis(), at))
 	c.fishing = self
 	c.set_boss(r.boss)
 	c.wear(r.id - FIRST)
 	r.on_lift(c, v)
 	if v != Vector3.ZERO and c.mine():
-		c.flung = 0.55
-		c.fly(v, Vector3(randf_range(-9, 9), randf_range(-4, 4), randf_range(-9, 9)))
+		c.flung = 0.55 if size < Shoal.GIANT else 1.0
+		c.fly(v, Vector3(randf_range(-9, 9), randf_range(-4, 4), randf_range(-9, 9)) if size < Shoal.GIANT else Vector3(1.2, randf_range(-2, 2), 4.0))
+	if c is Giant:
+		c.make_ends(more)
 	if kitchen.host() and i >= 0:
 		var s := shoal.fish[i]
 		s.mode = Shoal.GONE
@@ -391,10 +471,25 @@ func _hear_rod(b: PackedByteArray) -> void:
 			r.hear_news(b)
 
 
+## take hold of whoever is last in the row that pulls at this rod, or let go. Whoever holds the rod says who stands behind whom
+func hold_on(r: FishingRod, on: bool) -> void:
+	if r.mine():
+		r.line_up(kitchen.me(), on)
+	elif kitchen.linked():
+		_ask_hold_on.rpc_id(r.boss, r.id, on)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _ask_hold_on(id: int, on: bool) -> void:
+	var r := rod(id)
+	if r and r.mine():
+		r.line_up(multiplayer.get_remote_sender_id(), on)
+
+
 ## a friend pulls along with whoever holds this rod
 func pull_along(r: FishingRod, much: float) -> void:
 	if r.mine():
-		r.help = much
+		r.pulls[kitchen.me()] = much
 	elif Time.get_ticks_msec() - _pulled > 70 and kitchen.linked():
 		_pulled = Time.get_ticks_msec()
 		_hear_pull.rpc_id(r.boss, r.id, much)
@@ -406,8 +501,9 @@ var _pulled := 0
 @rpc("any_peer", "unreliable_ordered", "call_remote", 5)
 func _hear_pull(id: int, much: float) -> void:
 	var r := rod(id)
-	if r and r.mine() and r.helper and r.helper.peer == multiplayer.get_remote_sender_id():
-		r.help = clampf(much, 0.0, 1.0)
+	var who := multiplayer.get_remote_sender_id()
+	if r and r.mine() and who in r.crew:
+		r.pulls[who] = clampf(much, 0.0, 1.0)
 
 
 @rpc("authority", "unreliable_ordered", "call_remote", 5)
@@ -515,8 +611,8 @@ func landed(r: FishingRod) -> void:
 
 const PLACES := 7                # so many tails fit into one bucket
 
-func takes_fish(v: Item) -> bool:
-	return v is Bucket and _in(v).size() < PLACES
+func takes_fish(v: Item, c: Catch) -> bool:
+	return v is Bucket and c != null and c.long < 0.55 and _in(v).size() < PLACES
 
 
 func _in(v: Item) -> Array[Item]:

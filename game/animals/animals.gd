@@ -144,6 +144,8 @@ func _hang(a: Animal, i: int, l: Limb) -> void:
 
 
 func _on_bench(it: Item) -> Transform3D:
+	if it.card.has("flat"):                                  # a fish on its side
+		return bench.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), Vector3(0, AnimalBench.TOP + float(it.card.flat) - 0.012, 0.0))
 	return bench.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, AnimalBench.TOP + float(it.card.low) - 0.018, 0.0))
 
 

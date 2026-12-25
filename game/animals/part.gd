@@ -12,6 +12,7 @@ var gift := {id = "sheep", price = 130, look = "Spit", parts = ["Spit", "Animals
 ## `shade`: the light on it away from the lanterns. The usual warm shade would make pale fat orange or pink
 const RED := {dark = Color(0.27, 0.125, 0.06), light = Color(0.66, 0.47, 0.29), out = Color(0.62, 0.38, 0.26), shade = Vector3(0.33, 0.29, 0.225)}
 const BIRD := {dark = Color(0.44, 0.23, 0.09), light = Color(0.86, 0.68, 0.42), out = Color(0.86, 0.74, 0.46), shade = Vector3(0.36, 0.28, 0.18)}
+const FISH := {dark = Color(0.40, 0.24, 0.11), light = Color(0.88, 0.76, 0.56), out = Color(0.86, 0.76, 0.58), shade = Vector3(0.34, 0.29, 0.21)}
 const FOUR_LEGS := {ribs = ["shoulder"], ribs_b = ["shoulder_b"], saddle = ["leg", "leg_b", "tail"]}
 const SPECIES := {
 	sheep = {meat = "lamb", tastes = {all = "lamb", ribs = "lamb_ribs", tail = "tail_fat"}, holds = FOUR_LEGS, look = RED},
@@ -19,6 +20,8 @@ const SPECIES := {
 	calf = {meat = "veal", tastes = {all = "beef"}, holds = FOUR_LEGS, look = RED},
 	hen = {meat = "chicken", tastes = {all = "chicken"}, holds = {}, look = BIRD},
 	duck = {meat = "duck", tastes = {all = "chicken"}, holds = {}, look = BIRD},
+	# the giant from the pond, when its kettle is off (fishing/giant.gd): it never lies on the cart. Held under its body with both arms, laid down on its side
+	mangar = {meat = "mangar", tastes = {all = "carp"}, holds = {middle = ["front"], loin = ["tail"]}, look = FISH, fish = true},
 }
 const DIR := "res://animals/"
 
@@ -52,6 +55,8 @@ func _read(s: String, about: Dictionary) -> void:
 		same[k] = about.tastes.get(p.name.trim_suffix("_b"), about.tastes.all)
 		if p.has("joint"):
 			foods[k].joint = {at = _v(p.joint), out = _v(p.out)}
+			if about.has("fish"):                                   # there is a joint in every hand of its back
+				foods[k].joint.near = 0.09
 		if int(p.axis) == 1:                                     # it is laid down on its hollow side
 			cards[k].lay = Vector3(0, 0, 90.0 if p.out[0] > 0.0 else -90.0)
 			# a side of ribs hangs along the whole backbone: wherever one chops it, it comes off there
@@ -71,7 +76,15 @@ func _read(s: String, about: Dictionary) -> void:
 	cards[s] = {model = s.capitalize() + "_Cords", file = DIR + s + ".glb", paint = "res://assets/scans/rope.png", own = DIR + "animal.gd", mass = snappedf(all, 0.1), sound = "soft", plan = plan, meat = about.meat,
 		solid = [{box = (lo + hi) * 0.5, half = (hi - lo) * 0.5 * Vector3(0.74, 0.93, 0.90)}],
 		low = -lo.y, wide = maxf(-lo.y, hi.y) + 0.045, long = maxf(-lo.z, hi.z), coat = paint}      # so far down and so far to its sides it reaches from the bar, and so far along it
-	if four:
+	if about.has("fish"):
+		cards[s].two = true
+		cards[s].mass = 20.0                                     # the hands would lag too far behind with all of it
+		cards[s].whole = s.capitalize() + "_whole"
+		cards[s].coat = DIR + s + "_whole.png"
+		cards[s].flat = hi.x                                     # half as thick as that it is when it lies on its side
+		cards[s].spot = Vector3(0.0, -0.46, -0.66)
+		cards[s].grips = [{bar = Vector3(0, 0, 0.30), to = Vector3(0, 0, 0.18), r = 0.075, back = Vector3(0, 0.3, 1), diag = 70.0}, {bar = Vector3(0, 0, -0.26), to = Vector3(0, 0, -0.38), r = 0.105, back = Vector3(0, 0.3, 1), diag = 70.0}]
+	elif four:
 		cards[s].two = true
 		cards[s].grips = _by_the_legs(file.parts, plan)
 		cards[s].spot = Vector3(0.0, -0.45 - lo.y * -0.3, -0.74)

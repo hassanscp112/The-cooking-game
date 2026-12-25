@@ -105,7 +105,7 @@ func fold(on: bool) -> void:
 		return
 	if on and _new == null:
 		_new = MeshInstance3D.new()
-		_new.mesh = _in_one()
+		_new.mesh = one_piece(kind)
 		_new.material_override = _news_paint[kind].duplicate()  # each of two chickens catches light by itself
 		add_child(_new)
 	_new.visible = on
@@ -115,14 +115,22 @@ func fold(on: bool) -> void:
 
 
 ## the skins of all its parts. The cut faces between them lie inside and are left out
-func _in_one() -> ArrayMesh:
-	if _news.has(kind):
-		return _news[kind]
+static func one_piece(what: String) -> ArrayMesh:
+	if _news.has(what):
+		return _news[what]
+	var parts := Animals.plan(what)
+	if Cards.all[what].has("whole"):                         # it has a skin without joints
+		var n_ := Paint.part(Cards.all[what].file, Cards.all[what].whole)
+		_news[what] = n_.mesh
+		n_.free()
+		_news_paint[what] = _look_of(parts[0].kind)
+		_news_paint[what].set_shader_parameter("paint", load(Cards.all[what].coat))
+		return _news[what]
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var u := PackedVector2Array()
 	var t := PackedInt32Array()
-	for p: Dictionary in plan:
+	for p: Dictionary in parts:
 		var about: Dictionary = Foods.ALL[p.kind]
 		var part := Paint.part(Cards.all[p.kind].file, Cards.all[p.kind].model)
 		var a := part.mesh.surface_get_arrays(0)
@@ -147,14 +155,18 @@ func _in_one() -> ArrayMesh:
 	out[Mesh.ARRAY_INDEX] = t
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out)
-	_news[kind] = m
-	var look := Foods.look(plan[0].kind)
+	_news[what] = m
+	_news_paint[what] = _look_of(parts[0].kind)
+	return m
+
+
+static func _look_of(part: String) -> ShaderMaterial:
+	var look := Foods.look(part)
 	look.shader = Limb.LOOK
 	look.set_shader_parameter("sheet", Vector4(0, 0, 1, 1))
-	look.set_shader_parameter("warmth", Foods.ALL[plan[0].kind].shade)
+	look.set_shader_parameter("warmth", Foods.ALL[part].shade)
 	look.set_shader_parameter("crust", RoastCrust.new().picture())
-	_news_paint[kind] = look
-	return m
+	return look
 
 
 ## what one points at catches light
