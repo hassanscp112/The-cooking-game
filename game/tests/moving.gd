@@ -25,10 +25,12 @@ func _process(_dt: float) -> void:
 
 func _ready() -> void:
 	process_priority = 1000
+	OnTable.before()
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	k = main.kitchen
 	main.start()
+	OnTable.loose(k)
 	f = k.flat
 	c = k.my_cook()
 	await wait(0.5)

@@ -693,7 +693,17 @@ func _on_second() -> bool:
 	var a := cook.camera.project_ray_origin(at)
 	var n := cook.camera.project_ray_normal(at)
 	var t := (mid - a).dot(n)
-	return t > 0.0 and mid.distance_to(a + n * t) < it.wide() + fat
+	if t <= 0.0 or mid.distance_to(a + n * t) > it.wide() + fat:
+		return false
+	if it.is_vessel():
+		return true
+	var back := it.global_transform.affine_inverse()         # a knife is long and thin: beside it you mean the board under it
+	var far := it.wide() + 0.05
+	for i in 25:
+		var p := back * (a + n * (t + far * (i / 12.0 - 1.0)))
+		if it.card.solid.any(func(s: Dictionary) -> bool: return ShapeMath.one(s, p) < fat * 0.7):
+			return true
+	return false
 
 
 ## Out of reach: it flies there, if it is something one tosses. What is full, a tool, or a thing for both hands goes down as near to there as you
