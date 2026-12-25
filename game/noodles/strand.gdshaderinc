@@ -58,7 +58,7 @@ vec4 strand(float n, vec3 o, float seed, float t, out vec3 d) {
 	} else if (loose > 0.5) {
 		g1 = int(n + 0.5) % live;
 		g2 = live < 3 ? g1 : (g1 + 2) % live;
-		m = fract(seed * 7.13) * 0.8;
+		m = fract(seed * 7.13) * 0.30;
 	} else {
 		float f = seed * float(live - 1);
 		g1 = int(f);

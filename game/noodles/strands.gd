@@ -7,7 +7,7 @@ const G := 12                    # strings
 const N := 17                    # points on each: an odd number, so that there is a middle
 const PULLED := 8                # strings while it is between two hands: they have to be moved one by one
 const MOST := 72                 # noodles drawn; more than that nobody can count
-const CUTS := 21                 # pieces each is drawn with
+const CUTS := 34                 # pieces each is drawn with
 
 static var _net: ArrayMesh
 

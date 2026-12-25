@@ -7,7 +7,12 @@ var _puffs: Array[FlourPuff] = []
 var _floured: Array[Floured] = []
 var _next := 0
 var _steam := Steam.new()
-const STICKS := 35000            # their number: what a part lays down at the start has one below the pantry's
+var _flakes := Flakes.new()
+var _in_water := {}              # number of a raw egg -> seconds it has been in hot water
+var _look_at := 0.0
+const STICKS := 38900            # their number, and the bowls' behind it: see Numbers in README.md
+const BOWLS := [Vector3(1.56, 0.16, 0.4), Vector3(1.55, 0.44, 2.1)]      # x, z, turned
+var toppings := Toppings.new()
 
 
 func _ready() -> void:
@@ -18,7 +23,16 @@ func _ready() -> void:
 		_floured.append(Floured.new())
 		add_child(_floured[-1])
 	kitchen.make("noodle_sticks", STICKS, Transform3D(Basis(Vector3.UP, PI / 2 + 0.06), Vector3(0.40, Kitchen.TOP + 0.009, -0.665)))
+	for i in BOWLS.size():
+		var b: Vector3 = BOWLS[i]
+		kitchen.make("noodle_bowl", STICKS + 1 + i, Transform3D(Basis(Vector3.UP, b.z), Vector3(b.x, Kitchen.TOP + 0.002, b.y)))
+	toppings.name = "Toppings"
+	toppings.kitchen = kitchen
+	toppings.noodles = self
+	add_child(toppings)
 	add_child(_steam)
+	_flakes.kitchen = kitchen
+	add_child(_flakes)
 
 
 func _process(dt: float) -> void:
@@ -30,6 +44,56 @@ func _process(dt: float) -> void:
 	if hot:
 		_steam.frame(hot, dt)
 
+
+# ---------------------------------------------------------------- eggs
+
+const SETS := 9.0                # seconds in boiling water until the white of a raw egg is set
+const OFTEN := 0.25
+
+## The host watches the eggs in every pot: a raw one becomes a boiled one, and that goes on cooking in its shell
+func _physics_process(dt: float) -> void:
+	_look_at += dt
+	if _look_at < OFTEN or not kitchen.host():
+		return
+	var step := _look_at
+	_look_at = 0.0
+	var soups := kitchen.get_node_or_null("Liquids") as Liquids
+	var all := Morsels.at(kitchen)
+	if soups == null or all == null:
+		return
+	for it in kitchen.items.duplicate():
+		var raw: bool = it.kind == "egg"
+		if not raw and not (it is BoiledEgg and it.shell > 0.0) or it.shelved or it.holders:
+			continue
+		var hot := _heat_round(soups, it)
+		if hot <= 0.0:
+			continue
+		if not raw:
+			all.cook(it, hot, step, "pot")
+			continue
+		if it.get("cracked"):
+			continue
+		_in_water[it.id] = float(_in_water.get(it.id, 0.0)) + step * hot
+		if _in_water[it.id] > SETS:
+			_in_water.erase(it.id)
+			var at_: Transform3D = it.global_transform
+			kitchen.vanish(it)
+			var id := kitchen.new_id()
+			say("egg", [id, at_])
+			all.tell(kitchen.thing(id), {done = BoiledEgg.WHITE_SET, how = "pot", mix = {egg_white = 60.0, egg_yolk = 33.0}, heat = 90.0})
+
+
+## 0..1: how strongly the soup cooks what lies in it here
+func _heat_round(soups: Liquids, it: Item) -> float:
+	if it.afloat and it.inside:
+		return Larder.boils(soups.brews[it.inside.id].heat) if soups.brews.has(it.inside.id) else 0.0
+	for v in kitchen.items:
+		if soups.brews.has(v.id) and v != it and v.is_vessel() and soups.wet(v) and kitchen._lies_in(v, it):
+			return Larder.boils(soups.brews[v.id].heat)
+	return 0.0
+
+
+# ---------------------------------------------------------------- flour
 
 ## noodles hit the table: a slap, and flour flies
 func slap(place: Vector3, hard: float, flour: float, across := Vector3.RIGHT) -> void:
@@ -91,13 +155,16 @@ static func make(k: Kitchen, place: Transform3D, what := {}) -> NoodleBundle:
 ##   into   [number, what it goes into]
 ##   lift   [number, number of what comes out, the sticks, grams]
 ##   lay    [number, place]                             it lies there by itself
+##   egg    [number, place]                             a raw egg has set in hot water: this one comes instead of it
+##   peel   [number, 0..1]                              so much of its shell is off
+##   top    [number of any food, the bowl, place in it]  it lies on the noodles now, see toppings.gd
 func say(what: String, with: Array) -> void:
 	_do(what, with, kitchen.me())
 	if kitchen.linked() and multiplayer.get_peers():
 		_hear.rpc(what, with)
 
 
-const NEEDS := {make = 3, pull = 3, again = 1, up = 2, give = 1, fold = 3, hold = 3, into = 2, lift = 4, lay = 2}
+const NEEDS := {make = 3, pull = 3, again = 1, up = 2, give = 1, fold = 3, hold = 3, into = 2, lift = 4, lay = 2, top = 3, egg = 2, peel = 2}
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
@@ -111,6 +178,9 @@ func bundle(id: int) -> NoodleBundle:
 
 
 func _do(what: String, w: Array, who: int) -> void:
+	if what in ["egg", "peel"]:
+		_egg(what, w, who)
+		return
 	var b := bundle(w[0])
 	match what:
 		"make", "pull":
@@ -170,6 +240,29 @@ func _do(what: String, w: Array, who: int) -> void:
 				b.set_boss(who)
 				b.settle()
 				b.reset_physics_interpolation()
+		"top":
+			var bowl := kitchen.thing(w[1])
+			var it := kitchen.thing(w[0])
+			if it and bowl and w[2] is Transform3D and (w[2] as Transform3D).is_finite() and toppings.takes(bowl) and toppings.fits(bowl, it):
+				toppings.lay(it, bowl, w[2])
+
+
+func _egg(what: String, w: Array, who: int) -> void:
+	if what == "egg":
+		if kitchen.thing(w[0]) == null and w[1] is Transform3D and who == 1:
+			var e: BoiledEgg = kitchen.make("boiled_egg", w[0], w[1])
+			e.shell = 1.0
+			e.set_boss(1)
+			e.set_cooked(BoiledEgg.WHITE_SET)
+		return
+	var e := kitchen.thing(w[0]) as BoiledEgg
+	if e == null or not w[1] is float:
+		return
+	var off := clampf(e.shell - 1.0 + w[1], 0.0, 1.0)
+	e.shell = 1.0 - w[1]
+	var at_ := e.drawn().origin
+	_flakes.off(at_, Vector3(randf_range(-0.4, 0.4), 0.2, randf_range(-0.4, 0.4)), clampi(int(off * 34.0), 2, 8))
+	Sfx.play("clay", at_, 0.10 + 0.4 * off, randf_range(2.0, 2.5))
 
 
 func _let_go(b: NoodleBundle) -> void:
@@ -252,3 +345,44 @@ func displaces(v: Item) -> Vector2:
 		return Vector2.ZERO
 	var h := Hollow.of(v)
 	return Vector2(b.room() * 0.9, h.level(minf(b.room() / 0.5, h.room), 0.0)) if h else Vector2.ZERO
+
+
+# ---------------------------------------------------------------- for whoever judges it, see cooking/dish.gd
+
+func eats(thing: Item) -> Dictionary:
+	var b := thing as NoodleBundle if thing is NoodleBundle else in_it(thing)
+	if b == null or b != thing and thing.round_part() > Toppings.WIDEST:
+		return {}
+	var all := Morsels.at(kitchen)
+	var own := all.bite(b)
+	own.tastes = (own.tastes as Dictionary).duplicate()
+	own.tastes.salt = float(own.tastes.get("salt", 0.0)) + b.salt
+	var bites := [own]
+	var out := {what = "noodles", how = "pot", bites = bites, chewy = smoothstep(0.55, 0.85, b.cooked) * (1.0 - smoothstep(1.05, 1.5, b.cooked)), pulled = b.count > 1 and b.wide_ < 1.5}
+	if b == thing:
+		return out
+	for o in toppings.on(thing):
+		bites.append(all.bite(o))
+	var soups := kitchen.get_node_or_null("Liquids") as Liquids
+	if soups:
+		for id in soups.bits.of_things(thing.id):
+			if kitchen.thing(id):
+				bites.append(all.bite(kitchen.thing(id)))
+		if soups.brews.has(thing.id) and not soups.brews[thing.id].empty():
+			out.brew = soups.brews[thing.id]
+	return out
+
+
+## everything starts afresh. What lay on the noodles is loose then, and the pantry clears it away
+func tidy() -> void:
+	for b in kitchen.items.duplicate():
+		if b is NoodleBundle:
+			kitchen.vanish(b)
+
+
+func pack() -> Dictionary:
+	return {tops = toppings.pack()}
+
+
+func unpack(w: Dictionary) -> void:
+	toppings.unpack(w.get("tops", []))

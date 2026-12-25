@@ -35,11 +35,71 @@ func _do(c: String) -> void:
 		"noodles":                                          # noodles X Z GRAMS [THICK_MM]: a bundle lies there
 			var at := Vector2(float(w[1]), float(w[2]))
 			Noodles.make(main.kitchen, Transform3D(Basis(), Vector3(at.x, main.kitchen.top_at(at) + 0.003, at.y)), {grams = float(w[3]), thick_m = (float(w[4]) if w.size() > 4 else 2.4) * 0.001, length_m = 0.9})
+		"intopot":                                          # every bundle that lies about goes into the pot
+			for it in main.kitchen.items.duplicate():
+				if it is NoodleBundle and it.on == 0:
+					Noodles.at(main.kitchen).say("into", [it.id, thing("pot").id])
 		"boiled":                                           # boiled DONE: all noodles are so well done
 			for it in main.kitchen.items:
 				if it is NoodleBundle:
-					Morsels.at(main.kitchen).of(it).done = float(w[1])
+					Morsels.at(main.kitchen).tell(it, {done = float(w[1])})
 					it.set_cooked(float(w[1]))
+		"inbowl":                                           # inbowl N: a bundle that lies about goes into noodle_bowl#N
+			for it in main.kitchen.items.duplicate():
+				if it is NoodleBundle and it.on == 0:
+					Noodles.at(main.kitchen).say("into", [it.id, thing("noodle_bowl#" + w[1]).id])
+		"judge":                                            # judge N: what noodle_bowl#N is worth
+			print("JUDGE ", Dish.of(main.kitchen, thing("noodle_bowl#" + w[1])))
+		"slices":                                           # slices KIND N X Z DONE [FROM TO]: a new one is cut into N, the pieces lie from X Z on to the right. FROM TO: only this part of it, 0..1
+			var at := Vector2(float(w[3]), float(w[4]))
+			var fd: Food = main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(), Vector3(at.x, 3.0, at.y)))
+			fd.freeze = true
+			var axis := Vector3.UP if Foods.ALL[fd.kind].axis == 1 else Vector3.BACK
+			var span: Vector2 = fd.lump.along(axis)
+			var lo := float(w[6]) if w.size() > 7 else 0.0
+			var hi := float(w[7]) if w.size() > 7 else 1.0
+			var all: Array[Food] = [fd]
+			for i in range(0 if lo > 0.0 else 1, int(w[2]) + (1 if hi < 1.0 else 0)):
+				var pc: Food = main.kitchen.get_node("Cuts")._split(fd, axis, lerpf(span.x, span.y, lerpf(lo, hi, float(i) / int(w[2]))), main.kitchen.new_id(), true, main.kitchen.me())
+				if pc:
+					all.append(pc)
+			if lo > 0.0:
+				main.kitchen.vanish(all.pop_at(1))
+			if hi < 1.0:
+				main.kitchen.vanish(all.pop_front())
+			for i in all.size():
+				var b := Toppings.box_of(all[i])
+				var y := main.kitchen.top_at(at) + (b[0] as Vector3).y + 0.002
+				all[i].freeze = false
+				all[i].global_transform = Transform3D(Basis(), Vector3(at.x - i * ((b[0] as Vector3).x * 2.0 + 0.006), y, at.y)) * (b[1] as Transform3D)
+				all[i].linear_velocity = Vector3.ZERO
+				all[i].reset_physics_interpolation()
+				Morsels.at(main.kitchen).tell(all[i], {done = float(w[5])})
+				all[i].set_cooked(float(w[5]))
+		"egg":                                              # egg X Z DONE [SHELL]: a boiled one lies there
+			var id := main.kitchen.new_id()
+			Noodles.at(main.kitchen).say("egg", [id, Transform3D(Basis(Vector3.UP, 1.4), Vector3(float(w[1]), main.kitchen.top_at(Vector2(float(w[1]), float(w[2]))) + 0.03, float(w[2])))])
+			main.kitchen.thing(id).shell = float(w[4]) if w.size() > 4 else 0.0
+			Morsels.at(main.kitchen).tell(main.kitchen.thing(id), {done = float(w[3]), how = "pot", mix = {egg_white = 60.0, egg_yolk = 33.0}})
+		"eggs":                                             # every egg there is, and how far it is
+			for it in main.kitchen.items:
+				if it is BoiledEgg or it.kind == "egg" and not it.shelved:
+					var m: Variant = Morsels.at(main.kitchen).of(it).done if it is BoiledEgg else 0.0
+					print("EGG %d %s at (%.2f, %.2f, %.2f) in %s afloat %s shell %s cracked %s %s" % [it.id, it.kind, it.global_position.x, it.global_position.y, it.global_position.z, it.inside.kind if it.inside else "-", it.afloat, it.get("shell"), it.get("cracked"), m])
+		"halve":                                            # halve X Z: the boiled egg there is cut lengthwise, both halves lie face up
+			for it in main.kitchen.items.duplicate():
+				if it is BoiledEgg and Vector2(it.global_position.x - float(w[1]), it.global_position.z - float(w[2])).length() < 0.04:
+					var pc: Food = main.kitchen.get_node("Cuts")._split(it, Vector3.UP, 0.0, main.kitchen.new_id(), true, main.kitchen.me())
+					for k in 2:
+						var h: Food = [it, pc][k]
+						var bx := Toppings.box_of(h)
+						h.global_transform = Transform3D(Basis(Vector3.UP, 0.4 * k), Vector3(float(w[1]) - 0.03 + 0.07 * k, main.kitchen.top_at(Vector2(float(w[1]), float(w[2]))) + bx[0].y + 0.001, float(w[2]))) * (bx[1] as Transform3D)
+						h.linear_velocity = Vector3.ZERO
+						h.reset_physics_interpolation()
+		"tops":
+			var t := Noodles.at(main.kitchen).toppings
+			for id: int in t.laid:
+				print("TOP %d %s in %d at %s half %s" % [id, main.kitchen.thing(id).kind, t.laid[id].v, t.laid[id].at.origin.snappedf(0.001), t.laid[id].half.snappedf(0.001)])
 		"bundles":
 			for it in main.kitchen.items:
 				if it is NoodleBundle:

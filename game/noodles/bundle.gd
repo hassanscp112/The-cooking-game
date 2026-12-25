@@ -11,7 +11,10 @@ enum { ROLLED, HELD, GIVEN }     # what a cook does with it: it lies under both 
 
 var count := 1                   # how many noodles
 var long := 0.3                  # metres each
-var grams := 150.0               # of dough
+var grams := 150.0:              # of dough
+	set(v):
+		grams = v
+		mass = maxf(0.002, v * 0.001)
 var salt := 0.0                  # grams in it
 var flour := 0.0                 # 0..1 dry flour on it
 var wide_ := 1.0                 # cut ones are wider than thick
@@ -51,11 +54,54 @@ func _dress() -> void:
 	_wide = 0.062
 	strands = Strands.new()
 	add_child(strands)
+	_body = MeshInstance3D.new()
+	_body.mesh = _mound()
+	var b := ShaderMaterial.new()
+	b.shader = preload("res://noodles/body.gdshader")
+	b.render_priority = 102                                  # after the ink, before its strands
+	_body.material_override = b
+	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_body.custom_aabb = AABB(Vector3(-0.16, -0.05, -0.16), Vector3(0.32, 0.25, 0.32))
+	_body.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_body.top_level = true
+	_body.visible = false
+	add_child(_body)
+
+
+var _body: MeshInstance3D        # what one sees between the noodles on top, in a bowl
+static var _net: ArrayMesh
+
+
+## a round net, 1 from its middle to its edge
+static func _mound() -> ArrayMesh:
+	if _net:
+		return _net
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const K := 16
+	var rs := [0.0, 0.35, 0.65, 0.85, 1.0]
+	for r: float in rs:
+		for k in K:
+			s.set_normal(Vector3.UP)
+			s.add_vertex(Vector3(cos(TAU * k / K), 0, sin(TAU * k / K)) * r)
+	for i in rs.size() - 1:
+		for k in K:
+			var a := i * K + k
+			var b := i * K + (k + 1) % K
+			for j: int in [a, a + K, b, b, a + K, b + K]:
+				s.add_index(j)
+	_net = s.commit()
+	return _net
 
 
 ## metres across one of them
 func thick() -> float:
 	return sqrt(4.0 * grams / 1.15e6 / (PI * maxf(count, 1.0) * maxf(long, 0.05) * wide_))
+
+
+## and as it looks: they drink while they cook
+func plump() -> float:
+	return thick() * (1.0 + 0.50 * smoothstep(0.1, 1.2, cooked))
 
 
 ## for the cooking: thin ones are done sooner
@@ -124,6 +170,7 @@ func _now(how: String) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	_body.visible = on != 0 and _how == "in" and count > 20 and _t > 0.35
 	if puller:
 		_between(dt)
 	elif holders:
@@ -331,7 +378,11 @@ func _lie_in(v: Item, dt: float) -> void:
 		strands.shadow_on(-INF)
 		_level = -INF
 	strands.global_transform = at_
+	_body.global_transform = at_
 	global_transform = at_ * Transform3D(Basis(), Vector3(0, low, 0))
+	if at_.basis.y.y < 0.30 and kitchen.host():              # it was turned over: out they slide
+		Noodles.at(kitchen).say("lay", [id, Transform3D(Basis(), at_ * Vector3(0, h.brim.y if h else 0.08, 0) + Vector3.DOWN * 0.02)])
+		return
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
 	var level := -INF
 	var stir := 0.0
@@ -350,18 +401,35 @@ func _lie_in(v: Item, dt: float) -> void:
 		up = (level + 0.004 - high) * smoothstep(0.25, 0.85, cooked) + maxf(0.0, level - 0.03 - high) * (1.0 - smoothstep(0.25, 0.85, cooked)) * 0.8
 	_turn += stir * 0.8 * dt + boil * 0.10 * dt * sin(_now_s * 0.31)
 	_now_s += dt
-	if _t > 1.8 and absf(level - _level) < 0.0004 and absf(stir) < 0.02 and boil < 0.02 and absf(up - _up) < 0.0004 and absf(high - _was_high) < 0.0004:
+	_shaken = maxf(0.0, _shaken - dt * 2.6)
+	if _shaken <= 0.0 and _t > 1.8 and absf(level - _level) < 0.0004 and absf(stir) < 0.02 and boil < 0.02 and absf(up - _up) < 0.0004 and absf(high - _was_high) < 0.0004:
 		return
 	_level = level
 	_was_high = high
 	_up = lerpf(_up, up, 1.0 - exp(-2.0 * dt)) if _t > 0.5 else up
 	var wide := Vector2(h.at(low + 0.012) if h else float(first.wall[0][0]), h.at(minf(high + _up, h.brim.y)) if h else float(first.wall[-1][0])) * 0.93
 	strands.long = long
-	strands.lie(dt, wide, low + 0.003 + _up, high + _up, _turn, lerpf(2.0, 11.0, smoothstep(0.05, 0.9, _t)), 0.0045 * boil, _now_s)
+	_dome = Vector3(low + 0.003 + _up, high + _up, wide.y)
+	strands.lie(dt, wide, low + 0.003 + _up, high + _up, _turn, lerpf(2.0, 11.0, smoothstep(0.05, 0.9, _t)), 0.0045 * boil + 0.004 * _shaken * sin(_shaken * 9.0), _now_s * (1.0 + 4.0 * _shaken))
 	strands.soaked(level)
 	strands.draw()
+	var m: ShaderMaterial = _body.material_override
+	m.set_shader_parameter("dome", _dome * Vector3(1, 1, 0.97))
+	m.set_shader_parameter("turn", _turn)
 
 
+## how high they stand in their bowl, so far from its middle
+func crest(r: float) -> float:
+	return 0.008 + lerpf(_dome.x, _dome.y, 0.98 * (1.0 - minf(r * r / maxf(_dome.z * _dome.z, 1e-6), 1.0) * 0.45))
+
+
+## something was laid on them
+func nudge(heavy: float) -> void:
+	_shaken = clampf(heavy * 8.0, 0.25, 1.0)
+
+
+var _shaken := 0.0
+var _dome := Vector3(0.012, 0.05, 0.08)      # lowest, highest, how wide
 var _level := -INF
 var _up := 0.0
 var _was_high := 0.0
@@ -426,9 +494,9 @@ func _look() -> void:
 	if now == _dressed:
 		return
 	_dressed = now
-	strands.dress(count, thick(), wide_)
+	strands.dress(count, plump(), wide_)
 	var nested := _how == "lies" or _how == "in"
-	strands.shape("spread", 0.013 if nested else 0.014 if _how == "sticks" else _rope())
+	strands.shape("spread", 0.017 if nested else 0.014 if _how == "sticks" else _rope())
 	strands.shape("pinch", Vector3.ZERO if nested or _how == "sticks" else Vector3(1, 0, 1) if _how == "hands" else Vector3.ONE)
 	strands.shape("loose", 1.0 if nested or _how == "sticks" else 0.0)
 	strands.shape("bulge", _bulge())
@@ -440,7 +508,10 @@ func _look() -> void:
 	var raw := Color(0.80, 0.70, 0.52)
 	var done := Color(0.90, 0.70, 0.36)
 	var mush := Color(0.80, 0.70, 0.50)
-	strands.tell("colour", raw.lerp(done, smoothstep(0.1, 1.0, cooked)).lerp(mush, smoothstep(1.2, 2.0, cooked)))
+	var c := raw.lerp(done, smoothstep(0.1, 1.0, cooked)).lerp(mush, smoothstep(1.2, 2.0, cooked))
+	strands.tell("colour", c)
+	(_body.material_override as ShaderMaterial).set_shader_parameter("colour", c)
+	(_body.material_override as ShaderMaterial).set_shader_parameter("fine", maxf(plump(), 0.0022))
 	strands.tell("clear", smoothstep(0.2, 1.0, cooked))
 	strands.tell("lit", 0.35 if skin.material_overlay else 0.0)
 

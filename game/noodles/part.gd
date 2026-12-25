@@ -11,4 +11,20 @@ var cards := {
 	noodle_sticks = {own = "res://noodles/sticks.gd", model = "Sticks", file = "res://noodles/sticks.glb", paint = "res://noodles/sticks.png", mass = 0.06, sound = "wood",
 		solid = [{bar = Vector3(0, 0, 0.008), to = Vector3(0, 0, 0.392), r = 0.0075}], reach = 0.80,
 		grips = [{bar = Vector3(0, 0, 0.36), to = Vector3(0, 0, 0.27), r = 0.010, back = Vector3(0.6, 1, 0), diag = 34.0}], carry = Vector3(-24, 0, 0), points = 0.30},
+	# wide and heavy, for a whole meal. Its wall as in tools/art/noodle_bowl.py
+	noodle_bowl = {model = "Noodle_Bowl", file = "res://noodles/bowl.glb", paint = "res://noodles/bowl.png", mass = 0.7, sound = "clay",
+		solid = [{wall = [[0.036, 0.012], [0.050, 0.0155], [0.072, 0.028], [0.0885, 0.049], [0.0975, 0.0765]], thick = 0.006, floor = 0.0125}],
+		grips = [{rim = 0.1015, y = 0.052}], eaten = {how = "sip", high = 0.0775, wide = 0.1015}},
+	# egg out of the pan's nest, boiled: see boiled_egg.gd
+	boiled_egg = {own = "res://noodles/boiled_egg.gd", model = "Boiled_Egg", file = "res://noodles/boiled_egg.glb", mass = 0.093, sound = "soft", food = true, goes_in = true, palm = 14.0,
+		solid = [{bar = Vector3(0, 0, -0.0095), to = Vector3(0, 0, 0.0095), r = 0.0255}], grips = [{ball = Vector3.ZERO, r = 0.0265}], eaten = {how = "bite", sound = "grab", loud = 0.3}},
+}
+## it holds together under the knife, and its white is as even as cheese
+var foods := {
+	boiled_egg = {axis = 2, hard = 0.0, skins = 0, snap = 1.0, glide = 1.1, saw = false, opens = 0.06, falls = 0.45, out = Color(0.88, 0.80, 0.62), juice = 0.22, density = 1030.0, spray = 0.0, sound = "soft",
+		paint = "res://noodles/boiled_egg.png", done = Color(1, 1, 1), pale = 0.10, tint = Color(0.97, 0.95, 0.88)},
+}
+## made by tools/art/noodle_egg.py
+var shapes := {
+	boiled_egg = {from = -0.0349, to = 0.0349, volume = 9.024e-05, spine = [Vector3(0.0000, 0.0000, 0.0026), Vector3(0.0000, 0.0000, 0.0135), Vector3(0.0000, 0.0000, 0.0184), Vector3(0.0000, 0.0000, 0.0217), Vector3(0.0000, 0.0000, 0.0234), Vector3(0.0000, 0.0000, 0.0248), Vector3(0.0000, 0.0000, 0.0252), Vector3(0.0000, 0.0000, 0.0255), Vector3(0.0000, 0.0000, 0.0250), Vector3(0.0000, 0.0000, 0.0243), Vector3(0.0000, 0.0000, 0.0230), Vector3(0.0000, 0.0000, 0.0212), Vector3(0.0000, 0.0000, 0.0190), Vector3(0.0000, 0.0000, 0.0158), Vector3(0.0000, 0.0000, 0.0112), Vector3(0.0000, 0.0000, 0.0026)]},
 }

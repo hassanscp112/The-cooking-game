@@ -65,6 +65,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 37000 | pan and eggs |
 | 38000 to 38799 | rice and dolma |
 | 38800 | seafood |
+| 38900 to 38919 | noodles: the long sticks, the big bowls |
 | 39000 | dough |
 | 39600 to 39799 | cruets, bowls and jars of the pantry |
 | 39850 | oven |
@@ -92,6 +93,8 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 0.64 to 0.81 | -0.4 to -0.2 | the bowl of walnuts, between pan and crates |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
 | 0.70 to 1.50 | -0.72 to -0.25 | the manqal. The four big crates stand in the pantry |
+| 1.44 to 1.68 | 0.05 to 0.56 | the two big bowls for noodles |
+| 0.36 to 0.44 | -0.70 to -0.63 | the long sticks for noodles, beside the ladle |
 | -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
 | -0.85 to 0.80 | 0.38 to 0.72 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their slips and coins |
 

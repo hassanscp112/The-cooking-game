@@ -4,7 +4,7 @@ extends HandJob
 
 const PORTION := 150.0           # grams of dough: one bowl
 const MOUSE := 0.55              # metres up for a movement as high as the picture
-const UP := 0.30                 # so far over the rim they are free
+const UP := 0.25                 # so far over the rim they are free
 
 var _v: Item
 var _t := 0.0
@@ -34,10 +34,10 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return _v
 
 
-## the sticks with their tips at p, their ends at your hand
+## the sticks with their tips at p, coming in from your right, so that your arm isn't in front of it
 static func hold(f: FlatHands, p: Vector3, steep: float) -> Transform3D:
-	var back := f.cook.facing().z.rotated(Vector3.UP, 0.42)
-	var z := (back * cos(steep) + Vector3.UP * sin(steep)).normalized()
+	var out := (f.cook.facing().x * 0.90 + f.cook.facing().z * 0.44).normalized()
+	var z := (out * cos(steep) + Vector3.UP * sin(steep)).normalized()
 	var x := Vector3.UP.cross(z).normalized()
 	return Transform3D(Basis(x, z.cross(x), z), p)
 
@@ -52,7 +52,7 @@ func _water() -> float:
 
 func _place(high: float) -> Transform3D:
 	var c := _v.global_position
-	return hold(f, Vector3(c.x + _x.x, high, c.z + _x.y), 0.62)
+	return hold(f, Vector3(c.x + _x.x, high, c.z + _x.y), 0.38)
 
 
 func hover(_dt: float) -> Variant:
@@ -78,7 +78,7 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.62
+	return 0.74
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:

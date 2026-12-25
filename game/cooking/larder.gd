@@ -62,6 +62,7 @@ const ALL := {
 	shrimp = {tastes = {savoury = 6.0, sweet = 2.0, salt = 0.4}, raw = {savoury = 1.0}, secs = 15.0, lasts = 1.5, fat = 1.0, wet = 60.0, risky = true, fills = 1.6},
 	egg_white = {tastes = {savoury = 1.0, salt = 0.2}, secs = 12.0, lasts = 3.0, wet = 80.0, risky = true, fills = 1.5, gives = 0.1},
 	egg_yolk = {tastes = {savoury = 4.0}, secs = 18.0, lasts = 3.0, fat = 28.0, wet = 45.0, risky = true, fills = 2.0, gives = 0.3},
+	boiled_egg = {tastes = {savoury = 2.1, salt = 0.1}, secs = 20.0, lasts = 2.2, fat = 10.0, wet = 60.0, risky = true, fills = 1.8, gives = 0.05},      # see noodles/boiled_egg.gd
 	# ---- out of sacks
 	lentils = {tastes = {savoury = 2.5, sweet = 0.5}, secs = 60.0, lasts = 1.5, fills = 3.0, soaks = 180.0, gives = 0.6},
 	rice = {tastes = {sweet = 0.4}, secs = 60.0, lasts = 1.6, fills = 3.0, soaks = 170.0, gives = 0.3},

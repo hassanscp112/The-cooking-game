@@ -48,7 +48,7 @@ func _place(down: float) -> Transform3D:
 	var held := f.hand().held
 	var high := rim + lerpf(_hangs + 0.05, 0.035, down)
 	if held is NoodleSticks:
-		return preload("res://input/jobs/noodle_lift.gd").hold(f, Vector3(c.x, high, c.z), 0.62)
+		return preload("res://input/jobs/noodle_lift.gd").hold(f, Vector3(c.x, high, c.z), 0.38)
 	return Transform3D(f._turned(c, false), Vector3(c.x, high, c.z))
 
 
@@ -76,7 +76,7 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.58
+	return 0.70
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
