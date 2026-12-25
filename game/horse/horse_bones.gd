@@ -95,6 +95,8 @@ func pose() -> void:
 	_child(at.head, head)
 	_child(at.jaw, head * Basis(Vector3.RIGHT, jaw))
 	_child(at.forelock, head * Basis.from_euler(Vector3(tuft.x, 0, tuft.y)))
+	_child(at.cord, Basis(Vector3.UP, head.get_euler().y) * Basis.from_euler(Vector3(tuft.x * 2.0, 0, tuft.y * 1.6)))       # it hangs, however the head is held
+	_child(at.peak, head * Basis.from_euler(Vector3(tuft.x * 0.8, 0, tuft.y * 0.8)))
 	for s in 2:
 		_child(at["ear" + ["_R", "_L"][s]], head * Basis.from_euler(ear[s]))
 		_child(at["flap" + ["_R", "_L"][s]], turn[b] * Basis(Vector3.BACK, flap[s] * [1.0, -1.0][s]))
