@@ -83,6 +83,7 @@ class SomeSkewer extends Thing:
 class SomeTill extends Node3D:
 	var says := {face = "pleased", eats = "all", coins = 4, line = ""}
 	var on := true
+	var slips := {}                          # the notebook looks into it
 	var laid: Array[int] = []
 	var paid: Array[int] = []
 	var asked := 0
