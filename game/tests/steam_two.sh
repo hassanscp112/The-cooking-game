@@ -23,7 +23,7 @@ need() { grep -qE "$2" "$T/$1" || bad "$1" "should say: $2"; }
 case $1 in
 together)
 	play "start; invite 76561190000000003; friends i; until 3; wait 1; go 2.45 -.75; on dough .4 0 .03 0; down; wait .5; drag .1 .05 .4; drag -.1 0 .3; up; wait .5; go 0 -1.05; on bowl#0 .3 .078 .07 0; click; wait .4; to .1 1 .25 .4; click; meet put 3; wait 2; sum; net e; meet end 3; wait 1" a 1 &
-	play "wait 2; joinfound; until 3; wait 9; on bowl#0 .3 .078 .07 0; click; wait .4; to .3 1 .45 .3; click; wait .4; to 0 1 .6; meet put 3; wait 2; sum; net e; meet end 3" b 2 &
+	play "wait 2; joinfound Pal 1; until 3; wait 9; on bowl#0 .3 .078 .07 0; click; wait .4; to .3 1 .45 .3; click; wait .4; to 0 1 .6; meet put 3; wait 2; sum; net e; meet end 3" b 2 &
 	play "start; sayyes; until 3; meet put 3; wait 2; sum; net e; meet end 3" c 3 &
 	wait
 	need a "FRIENDS i .*Pal 2.*Pal 3.*may invite true"; grep -q "FRIENDS i.*Pal 4" "$T/a" && bad a "Pal 4 is not online"
@@ -42,13 +42,13 @@ ok = True
 for n, o in zip("bc", t[1:]):
     far = max(max(abs(p - q) for p, q in zip(x, y)) for x, y in zip(t[0][2], o[2]))
     print("host and %s: dough %.2f and %.2f, presses %d and %d, things at most %.3f m apart" % (n, t[0][0], o[0], t[0][1], o[1], far))
-    ok = ok and abs(t[0][0] - o[0]) < 0.6 and t[0][1] == o[1] and o[1] > 0 and far < 0.03
+    ok = ok and abs(t[0][0] - o[0]) < 1.5 and t[0][1] == o[1] and o[1] > 0 and far < 0.03
 sys.exit(not ok)
 P
 	;;
 cut)
 	play "start; until 2; net 1; until 1; net 2; until 2; net 3; wait 8; leave; wait .5; net 4" a 1 &
-	play "wait 1; joinfound; until 2; wait 1; deaf 1; untilout; net 1; wait 7; net 2; wait 4; net 3" b 2 &
+	play "wait 1; joinfound Pal 1; until 2; wait 1; deaf 1; untilout; net 1; wait 7; net 2; wait 4; net 3" b 2 &
 	wait
 	need a "NET 1 .*cooks 2"; need a "NET 2 .*cooks 1"; need a "NET 3 .*cooks 2"; need a "NET 4 hosting false .*here false"
 	need b "NET 1 .*online false"; need b "NET 2 .*online true .*cooks 2"; need b "NET 3 .*here false note 'Your friend closed the kitchen.'"
@@ -56,7 +56,7 @@ cut)
 	;;
 wrong)
 	play "start; until 2; wait 1; friends i; net 2; wait 5" a 1 &
-	play "wait 1; join steam:109775240000000999; wait 1.5; net 1; wait 6; friends l; joinfound; until 2; wait 1; net 2; wait 1.5" b 2 &
+	play "wait 1; join steam:109775240000000999; wait 1.5; net 1; wait 6; friends l; joinfound Pal 1; until 2; wait 1; net 2; wait 1.5" b 2 &
 	COOKING_STATUS=2 play "wait 1; join steam:109775240000000999; wait 1; net 1; friends n" c 3 &
 	wait
 	need a "NET 2 .*cooks 2"

@@ -164,9 +164,10 @@ func _do(c: String) -> void:
 			print("ASKED by ", ask[0])
 			Net.pals.asked.emit(int(ask[1].get_slice(":", 1)))
 		"joinfound":
-			while Net.found.is_empty():
+			var mine := func() -> Array: return Net.found.keys().filter(func(k: String) -> bool: return w.size() < 2 or Net.found[k].name == " ".join(w.slice(1)))
+			while mine.call().is_empty():                    # joinfound NAME: that one, else the first
 				await get_tree().process_frame
-			main.go(Net.found.keys()[0])
+			main.go(mine.call()[0])
 		"joinsign":                                             # types the code of the first kitchen on the pretended internet
 			while DirAccess.get_files_at(OS.get_environment("COOKING_SIGNS")).is_empty():
 				await get_tree().process_frame

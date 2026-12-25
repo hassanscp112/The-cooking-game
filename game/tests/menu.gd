@@ -18,9 +18,11 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	Settings.keep = false
+	Net.pals = load("res://tests/pals_stand_in.gd").new()
 	await _start()
 	await _pause()
 	await _heard()
+	await _friends()
 	await _join()
 	_no_carts()
 	print("%d checks fine, %d wrong" % [good, bad])
@@ -392,6 +394,109 @@ func _heard() -> void:
 	await wait(0.5)
 	check("a finger on the three lines: the slate", main.hud.board.page == "pause", main.hud.board.page)
 	main.hud.touch = false
+
+
+## friends on a pretended Steam: calling them, and being called
+func _friends() -> void:
+	var b: Board = main.hud.board
+	var pals: Node = Net.pals
+	var line := func(t: String) -> Chalk:
+		for l in b._lines:
+			if l is Chalk and l.text == t:
+				return l
+		return null
+	main.hud.show_pause(true)
+	await wait(0.6)
+	check("without Steam there is nobody to call", line.call("Invite") == null)
+	pals.there = true
+	pals.say(["Ali", "Sara"])
+	await wait(0.7)
+	check("Steam is there: the slate offers it by itself", line.call("Invite") != null)
+	check("and you still point at the same line", get_viewport().gui_get_focus_owner() == line.call("Cook on"))
+	line.call("Invite").pressed.emit()
+	check("who is online", b.page == "invite" and line.call("Ali") and line.call("Sara") and line.call("Ali").hint == "playing")
+	line.call("Sara").grab_focus()
+	pals.say(["Zaid", "Sara"])
+	await wait(0.7)
+	var order := b._lines.slice(1).map(func(l: Chalk) -> String: return l.text)
+	check("somebody new comes below, nobody changes places", order == ["Ali", "Sara", "Zaid"], order)
+	check("who went is not called", line.call("Ali").hint == "gone")
+	line.call("Ali").pressed.emit()
+	check("and nothing is sent to them", pals.sent.is_empty())
+	check("the hand stays on the same friend", get_viewport().gui_get_focus_owner() == line.call("Sara"))
+	await _key("accept")
+	check("one press calls", pals.sent == ["Sara"] and line.call("Sara").hint == "invited", pals.sent)
+	await _key("accept")
+	check("but only once", pals.sent == ["Sara"])
+	pals.say(range(15).map(func(i: int) -> String: return "Friend %d" % i))
+	b.show_page("invite", b._cam, false)
+	check("many friends: a few at a time", b._lines.size() == 8 and line.call("More").hint == "1 of 3", b._lines.size())
+	for i in 2:
+		line.call("More").pressed.emit()
+	check("the last ones", line.call("Friend 14") != null and line.call("Friend 0") == null and line.call("More").hint == "3 of 3")
+	line.call("More").pressed.emit()
+	check("and round again", line.call("Friend 0") != null)
+	pals.say([])
+	b.show_page("invite", b._cam)
+	check("nobody online: it says so", b._sheet.get_children().any(func(c: Node) -> bool: return c is Chalk and c.text == "Nobody is online"))
+	b.show_page("pause", b._cam)
+	b.show_page("invite", b._cam, false)
+	pals.room = false
+	await wait(0.7)
+	check("no more place: back to the first page, without that line", b.page == "pause" and line.call("Invite") == null, b.page)
+	b.put_away()
+	await wait(0.4)
+	Net.invited.emit("Somebody With A Very Long Name Indeed", "127.0.0.1:9")
+	await wait(0.2)
+	check("a friend asks while you cook: a line at the top, and nothing stops", main.hud._call.visible and not b.open())
+	check("it fits", main.hud._call_at.position.x > 0.0 and main.hud._call_at.end.x < main.hud.size.x, main.hud._call_at)
+	Net.invited.emit("Ali", "127.0.0.1:9")
+	await _key("cancel")
+	await wait(0.3)
+	check("on the slate one can say yes", line.call("Go to Ali") != null and not main.hud._call.visible)
+	check("but not by pressing too fast", get_viewport().gui_get_focus_owner() == line.call("Cook on"))
+	b.put_away()
+	b.called.since -= 200000
+	await wait(0.2)
+	check("after a while it is too late", b.called.is_empty())
+	Net.invited.emit("Ali", "127.0.0.1:9")
+	main.hud.show_pause(true)
+	Net.hosting = true
+	main.kitchen.add_cook(77, 1, "Omar")
+	var go: Chalk = line.call("Go to Ali")
+	go.grab_focus()
+	await _key("accept")
+	check("others are in your kitchen: it asks first", main.cooking and go.text.begins_with("Really"))
+	main.kitchen.drop_cook(77)
+	await _key("accept")
+	await wait(0.6)
+	check("yes: out of this kitchen, and on the way to that one", not main.cooking and main.title.on and b.page == "knock" and Net.address == "127.0.0.1:9", [main.cooking, b.page, Net.address])
+	await _key("cancel")
+	await wait(0.5)
+	check("never mind: at the start again", not b.open() and main.title.on, b.page)
+	b.show_page("settings", main.title_cam)
+	Net.invited.emit("Ali", "127.0.0.1:9")
+	await wait(0.4)
+	check("a friend asks at the start: not in the middle of something", b.page == "settings")
+	await _key("cancel")
+	await wait(0.6)
+	check("but then", b.page == "called")
+	await _key("cancel")
+	await wait(0.6)
+	check("not now", not b.open() and b.called.is_empty())
+	Net.invited.emit("Ali", "127.0.0.1:9")
+	await wait(0.6)
+	line.call("Go there").pressed.emit()
+	await wait(0.2)
+	check("go there", b.page == "knock", b.page)
+	main._failed("Nobody answered.")
+	check("nobody there: the slate says why", b.page == "join" and b._note.text == "Nobody answered.")
+	pals.there = false
+	pals.room = true
+	b.put_away()
+	await wait(0.4)
+	main.start()
+	await wait(1.8)
 
 
 func _join() -> void:

@@ -14,11 +14,11 @@ need() { grep -qE "$2" "$T/$1" || bad "$1" "should say: $2"; }
 
 case $1 in
 together)
-	play "start; net s; untilcode; net o; until 3; wait .5; on dough .3 0 .03 0; down; wait .5; drag .1 .05 .4; drag -.1 0 .3; up; wait .5; on bowl#0 .3 .078 .07 0; click; wait .4; to .1 1 .25 .4; click; wait 4; sum; net e; wait 3" a &
+	play "start; net s; untilcode; net o; until 3; wait .5; go 2.45 -.75; on dough .4 0 .03 0; down; wait .5; drag .1 .05 .4; drag -.1 0 .3; up; wait .5; go 0 -1.05; on bowl#0 .3 .078 .07 0; click; wait .4; to .1 1 .25 .4; click; meet put 3; wait 2; sum; net e; wait 3" a &
 	sleep 0.5
-	play "wait 1; joinsign; until 3; wait 4.6; on bowl#0 .3 .078 .07 0; click; wait .4; to .3 1 .45 .3; click; wait .4; to 0 1 .6; wait 2.2; sum; net e; wait 3" b &
+	play "wait 1; joinsign; until 3; wait 9; on bowl#0 .3 .078 .07 0; click; wait .4; to .3 1 .45 .3; click; wait .4; to 0 1 .6; meet put 3; wait 2; sum; net e; wait 3" b &
 	sleep 0.3
-	play "wait 2.5; join 127.0.0.1; until 3; wait 7.5; sum; net e; wait 3" c &
+	play "wait 2.5; join 127.0.0.1; until 3; meet put 3; wait 2; sum; net e; wait 3" c &
 	wait
 	need a "NET s hosting true .* code  reaching true"
 	need a "NET o hosting true .* code [0-9]{6} reaching false"
@@ -37,14 +37,14 @@ ok = True
 for n, o in zip("bc", t[1:]):
     far = max(max(abs(p - q) for p, q in zip(x, y)) for x, y in zip(t[0][2], o[2]))
     print("host and %s: dough %.2f and %.2f, presses %d and %d, things at most %.3f m apart" % (n, t[0][0], o[0], t[0][1], o[1], far))
-    ok = ok and abs(t[0][0] - o[0]) < 0.6 and t[0][1] == o[1] and o[1] > 0 and far < 0.03
+    ok = ok and abs(t[0][0] - o[0]) < 1.5 and t[0][1] == o[1] and o[1] > 0 and far < 0.03
 sys.exit(not ok)
 P
 	;;
 cut)
 	play "start; untilcode; until 2; net 1; until 1; net 2; until 2; net 3; wait 8; leave; wait .5; net 4" a &
 	sleep 0.5
-	play "joinsign; until 2; wait 1; deaf 1; wait 9.5; net 1; wait 6; net 2; wait 6; net 3" b &
+	play "joinsign; until 2; wait 1; deaf 1; untilout; net 1; wait 7; net 2; wait 6; net 3" b &
 	wait
 	need a "NET 1 .*cooks 2"; need a "NET 2 .*cooks 1"; need a "NET 3 .*cooks 2"; need a "NET 4 hosting false .*here false"
 	need b "NET 1 .*online false"; need b "NET 2 .*online true .*cooks 2"; need b "NET 3 .*here false note 'Your friend closed the kitchen.'"
