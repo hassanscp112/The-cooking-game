@@ -153,7 +153,7 @@ func _fill() -> void:
 	for v in _vessels:
 		seen[v.kind] = int(seen.get(v.kind, 0)) + 1
 		var k := v.kind if seen[v.kind] == 1 else "%s_%d" % [v.kind, seen[v.kind]]
-		var s: Array = START.get(k, [{}, 20.0])
+		var s: Array = START.get(k, v.card.get("starts", [{}, 20.0]))
 		brews[v.id] = Brew.new(s[0], s[1])
 		if v.kind == "jug":
 			_own[v.id] = s[0]
@@ -878,6 +878,11 @@ func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 		_last_tint[from.id] = brews[from.id].tint()
 	var c: Color = _last_colour.get(from.id, WATER)
 	var strong := clampf(ml / Stream.BEAT / 200.0, 0.1, 1.6)
+	for p in kitchen.parts:                                  # a pizza, a roast: what is poured over them stays there
+		if p.has_method("catches") and p.catches(from, at, ml, c):
+			if _rng.randf() < 0.3:
+				drops.splash(at + Vector3.UP * 0.012, c, 0.12 * strong, 0.012)
+			return
 	if u.has("pool"):
 		if _ringed > 0.10:
 			_ringed = 0.0

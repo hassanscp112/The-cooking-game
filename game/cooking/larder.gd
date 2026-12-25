@@ -86,8 +86,12 @@ const ALL := {
 	dihn = {tastes = {savoury = 1.0, fragrant = 1.5}, fat = 100.0, fills = 1.0, gives = 1.0, flows = true},
 	honey = {tastes = {sweet = 45.0, fragrant = 3.0}, fills = 1.0, gives = 1.0, flows = true},
 	tamarind = {tastes = {sour = 26.0, sweet = 10.0}, fills = 0.5, gives = 1.0, flows = true},
+	tomato_sauce = {tastes = {sour = 3.0, sweet = 2.5, savoury = 3.0, salt = 0.6}, wet = 85.0, gives = 1.0, flows = true},
 	tomato_paste = {tastes = {savoury = 9.0, sour = 8.0, sweet = 6.0}, fills = 0.6, gives = 1.0, flows = true},
 	pomegranate_molasses = {tastes = {sour = 26.0, sweet = 22.0}, fills = 0.6, gives = 1.0, flows = true},
+	# ---- cheese: a white salty one, and one that runs
+	cheese = {tastes = {salt = 2.5, savoury = 1.5}, fat = 20.0, wet = 50.0, fills = 2.0, lasts = 99.0, fresh = true},
+	melting_cheese = {tastes = {salt = 1.2, savoury = 1.2}, fat = 25.0, wet = 45.0, fills = 2.0, lasts = 99.0, fresh = true},
 	# ---- sprinkled. So little of it is used that it needs no cooking
 	salt = {tastes = {salt = 100.0}, fills = 0.0, gives = 1.0},
 	sugar = {tastes = {sweet = 50.0}, fills = 0.5, gives = 1.0},

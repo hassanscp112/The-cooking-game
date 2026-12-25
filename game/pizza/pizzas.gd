@@ -1,0 +1,420 @@
+class_name Pizzas
+extends Node3D
+## All pizzas in the kitchen. A dough that is flat enough becomes one with the first thing that lands on it, whatever that is: a piece from
+## a hand, a knife or a board, strewn cheese, sauce out of a ladle. What one Pizza is and how it bakes: pizza.gd.
+##
+## Playing together: whoever scatters says what landed where. Everybody bakes alike, and now and then the host says how brown it really is.
+
+const FLIES := 90                        # shreds in the air at once
+const TELL := 0.1
+const TRUTH := 3.0
+
+var kitchen: Kitchen
+var all := {}                            # number of the dough -> Pizza
+var tub: Tub
+var _flat: Array[Dough] = []
+var _look := 0
+var _air := MultiMeshInstance3D.new()
+var _falls := []                         # [dough's number, from, to (on the dough), seconds, how long, millilitres, turn]
+var _say := {}                           # number of the dough -> what I strewed, for the others
+var _strokes := {}                       # and where I spread
+var _tell := 0.0
+var _bake := 0.0
+var _truth := 0.0
+var _oven: Node
+
+
+## the wooden tub with torn cheese. It never runs out: whatever part of it you point at, there is a handful for you
+class Tub:
+	extends Pantry.Crate
+	var id := -1
+	var wait := 0.0
+
+	func gives(_p: Vector3) -> Item:
+		return kitchen.thing(id)
+
+	func over(p: Vector3) -> bool:
+		var q := global_transform.affine_inverse() * p
+		return Vector2(q.x, q.z).length() < 0.14 and q.y > 0.0 and q.y < 0.24
+
+
+func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://pizza/shred.gdshader")
+	m.set_shader_parameter("grain", preload("res://pizza/grain.png"))
+	m.set_shader_parameter("loose", true)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = Shreds.one()
+	mm.instance_count = FLIES
+	mm.visible_instance_count = 0
+	mm.custom_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 6, 40))
+	_air.multimesh = mm
+	_air.material_override = m
+	_air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_air)
+	_set_table(m)
+
+
+## its own table beside the cart: room for a dough, the crock with the sauce and the tub with the cheese
+func _set_table(cheese: Material) -> void:
+	var t := kitchen.bring_table("end_left")
+	var spot := func(x: float, z: float, turn: float) -> Transform3D:
+		var p := t.out(Vector2(x, z))
+		return Transform3D(Basis(Vector3.UP, t.turn + turn), Vector3(p.x, t.top + 0.001, p.y))
+	var c := Tub.new()
+	c.name = "Tub"
+	c.kitchen = kitchen
+	c.kind = "melting_cheese"
+	c.collision_layer = 1
+	c.collision_mask = 0
+	c.transform = spot.call(0.53, -0.16, 0.7)
+	add_child(c)
+	var skin := Paint.part("res://pizza/pizza.glb", "Tub")
+	skin.material_override = Paint.mat("res://pizza/pots.png")
+	c.add_child(skin)
+	var r := RandomNumberGenerator.new()
+	r.seed = 9
+	var heap := MeshInstance3D.new()
+	heap.mesh = Shreds.many(range(120).map(func(i: int) -> Transform3D:
+		var q := sqrt((i + 0.5) / 120.0) * 0.118
+		return Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.6, 0.6), r.randf() * TAU, r.randf_range(-0.6, 0.6))).scaled(Vector3.ONE * 1.25), Vector3(cos(i * 2.4) * q, 0.080 - q * q * 1.6 + r.randf_range(-0.004, 0.004), sin(i * 2.4) * q))))
+	heap.material_override = cheese
+	heap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	c.add_child(heap)
+	var under := MeshInstance3D.new()                          # no hole shows between the shreds
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.05
+	disc.bottom_radius = 0.118
+	disc.height = 0.03
+	disc.radial_segments = 14
+	disc.rings = 1
+	under.mesh = disc
+	under.material_override = cheese
+	under.position.y = 0.055
+	c.add_child(under)
+	var s := CylinderShape3D.new()
+	s.radius = 0.135
+	s.height = 0.085
+	var b := CollisionShape3D.new()
+	b.shape = s
+	b.position.y = 0.0425
+	c.add_child(b)
+	tub = c
+	if kitchen.host():
+		_stock(_next_number(), false)
+	if not kitchen.items.any(func(i: Item) -> bool: return i.kind == "sauce_crock"):
+		kitchen.make("sauce_crock", kitchen.new_id() if kitchen.by_id.has(39800) else 39800, spot.call(0.53, 0.15, 0.3))
+
+
+# ---------------------------------------------------------------- the tub
+
+func _next_number() -> int:
+	var p := kitchen.get_node_or_null("Pantry")
+	return p._number() if p else kitchen.new_id()
+
+
+func _handful_place() -> Transform3D:
+	return tub.global_transform * Transform3D(Basis(), Vector3(0, 0.070, 0))
+
+
+func _stock(id: int, rises: bool) -> void:
+	if kitchen.thing(id):
+		return
+	var it := kitchen.make("melting_cheese", id, _handful_place())
+	it.shelve(true)
+	tub.id = id
+	if rises:
+		it.skin.position.y = -0.03
+		it.create_tween().tween_property(it.skin, "position", Vector3.ZERO, 0.3)
+
+
+@rpc("authority", "reliable", "call_remote", 4)
+func _say_stock(id: int) -> void:
+	_stock(id, true)
+
+
+func _keep_stocked(dt: float) -> void:
+	var it := kitchen.thing(tub.id)
+	if it and it.shelved:
+		tub.wait = 0.0
+	else:
+		tub.wait += dt
+		if tub.wait > 0.35:
+			tub.wait = 0.0
+			var id := _next_number()
+			_stock(id, true)
+			if _friends():
+				_say_stock.rpc(id)
+	if Engine.get_physics_frames() % 20 == 0:                  # laid back into the tub
+		for o in kitchen.items:
+			if o is Handful and not o.shelved and o.holders.is_empty() and o.inside == null and o.carrier == null and o.quiet > 0.2 and tub.over(o.global_position):
+				kitchen.vanish(o, true)
+				break
+
+
+func _friends() -> bool:
+	return kitchen.linked() and not multiplayer.get_peers().is_empty()
+
+
+# ---------------------------------------------------------------- which dough
+
+## the flat dough under (or over) this place, if it lies there for everybody to top it
+func under(p: Vector3, more := 0.0) -> Dough:
+	for d in _flat:
+		if is_instance_valid(d) and d.holders.is_empty() and d.carrier == null:
+			var q := d.global_transform.affine_inverse() * p
+			if absf(q.y) < 0.6 and Vector2(q.x, q.z).length() < (_edge(d, q) + more):
+				return d
+	return null
+
+
+func _edge(d: Dough, q: Vector3) -> float:
+	return (all[d.id] as Pizza).far(atan2(q.z, q.x)) if all.has(d.id) else d.radius
+
+
+func at(d: Dough) -> Pizza:
+	if not all.has(d.id):
+		var p := Pizza.new(d)
+		all[d.id] = p
+		d.add_child(p)
+	return all[d.id]
+
+
+## anything one could eat, up to the size of a whole onion
+static func edible(o: Item) -> bool:
+	return (o is Food or o.card.get("food", false) or o.kind.begins_with("loaf")) and not o is Dough and o.wide() < 0.10
+
+
+# ---------------------------------------------------------------- what falls on it
+
+func _physics_process(dt: float) -> void:
+	_look -= 1
+	if _look <= 0:
+		_look = 12
+		_flat.clear()
+		for it in kitchen.items:
+			if it is Dough and (all.has(it.id) or Pizza.fits(it)) and it.inside == null:
+				_flat.append(it)
+	if kitchen.host():
+		_keep_stocked(dt)
+	if _flat:
+		for o in kitchen.items:
+			if not o.freeze and not o.afloat and o.mine() and edible(o):
+				_touch_down(o)
+	for id: int in all.keys():
+		var p: Pizza = all[id]
+		if not is_instance_valid(p) or kitchen.thing(id) == null:
+			all.erase(id)
+			continue
+		for piece: int in p.laid.keys():
+			var o: Item = p.laid[piece][0] if is_instance_valid(p.laid[piece][0]) else null
+			if o == null or o.holders or o.inside != p.dough:       # somebody took it off again
+				p.lift(piece)
+	_bake += dt
+	if _bake > 0.2:
+		_heat(_bake)
+		_bake = 0.0
+
+
+func _touch_down(o: Item) -> void:
+	var c := o.global_transform * (o.lump.middle - o.mid if o is Food else o.shapes_middle())
+	for d in _flat:
+		if not is_instance_valid(d) or d.holders or d.carrier:
+			continue
+		var q := d.global_transform.affine_inverse() * c
+		if absf(q.y) > 0.12 or Vector2(q.x, q.z).length() > _edge(d, q):
+			continue
+		var p2 := Vector2(q.x, q.z)
+		var low := q.y - _reaches_down(o)
+		var top := (all[d.id] as Pizza).top(p2) if all.has(d.id) else d.tall
+		if low > top + 0.005 + maxf(0.0, -o.linear_velocity.y) * 0.017 or o.linear_velocity.y > 0.4:
+			continue
+		if o is Handful:
+			_crumble(o, d, p2)
+		else:
+			var p := at(d)
+			lay(d, o, p.rest(o))
+		return
+
+
+static func _reaches_down(o: Item) -> float:
+	if o is Food:
+		var b: Array = o.box()
+		var t: Basis = o.global_basis * (b[1] as Basis)
+		return absf(t.x.y) * b[0].x + absf(t.y.y) * b[0].y + absf(t.z.y) * b[0].z
+	return o.wide() * 0.6
+
+
+## from now on it lies there, for everybody
+func lay(d: Dough, o: Item, seat: Transform3D) -> void:
+	at(d).lay(o, seat)
+	Sfx.play("soft", o.global_position, 0.30, randf_range(1.05, 1.35))
+	if _friends():
+		_say_lay.rpc(d.id, o.id, seat)
+
+
+@rpc("any_peer", "reliable", "call_remote", 5)
+func _say_lay(id: int, piece: int, seat: Transform3D) -> void:
+	var d := kitchen.thing(id) as Dough
+	var o := kitchen.thing(piece)
+	if d == null or o == null or o.holders or not seat.is_finite() or seat.origin.length() > 0.3 or not kitchen.cooks.has(multiplayer.get_remote_sender_id()):
+		return
+	at(d).lay(o, seat.orthonormalized())
+
+
+# ---------------------------------------------------------------- cheese
+
+## A shred leaves the hand here and lands there (a place on the dough)
+func throw(d: Dough, from: Vector3, to: Vector2, ml: float) -> void:
+	_fall(d.id, from, to, ml, randf() * TAU)
+	if _friends():
+		_say.get_or_add(d.id, []).append_array([from.x, from.y, from.z, to.x, to.y, ml])
+
+
+func _fall(id: int, from: Vector3, to: Vector2, ml: float, turn: float) -> void:
+	var d := kitchen.thing(id) as Dough
+	if d == null:
+		return
+	var high := maxf(0.02, from.y - d.global_position.y)
+	_falls.append([id, from, to, 0.0, sqrt(2.0 * high / 9.8), ml, turn])
+
+
+## put down in one lump: it lies there in a heap
+func _crumble(o: Handful, d: Dough, p: Vector2) -> void:
+	while o.left > 0.0:
+		var ml := minf(o.left, randf_range(0.45, 0.95))
+		o.left -= ml
+		var to := p + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * 0.042
+		throw(d, o.global_position, to.limit_length(at(d).far(to.angle()) - 0.006), ml)
+	kitchen.vanish(o)
+
+
+func _process(dt: float) -> void:
+	var mm := _air.multimesh
+	var n := 0
+	var still := []
+	for f: Array in _falls:
+		var d := kitchen.thing(f[0]) as Dough
+		if d == null:
+			continue
+		f[3] += dt
+		var t: float = f[3] / f[4]
+		if t >= 1.0:
+			at(d).strew(f[2], f[5], f[6])
+			_heard_cheese(d.global_position)
+			continue
+		still.append(f)
+		if n < FLIES:
+			var end := d.global_transform * Vector3(f[2].x, 0.012, f[2].y)
+			var p: Vector3 = (f[1] as Vector3).lerp(end, t)
+			p.y = lerpf(f[1].y, end.y, t * t)
+			mm.set_instance_transform(n, Transform3D(Basis.from_euler(Vector3(f[3] * 9.0 + f[6], f[6], f[3] * 7.0)), p))
+			mm.set_instance_custom_data(n, Color(0, 0, 0, fposmod(f[6], 1.0)))
+			n += 1
+	_falls = still
+	mm.visible_instance_count = n
+	_tell += dt
+	if _tell > TELL:
+		_tell = 0.0
+		if _friends():
+			for id: int in _say:
+				_say_strewn.rpc(id, PackedFloat32Array(_say[id]))
+			for id: int in _strokes:
+				_say_spread.rpc(id, PackedFloat32Array(_strokes[id]))
+		_say.clear()
+		_strokes.clear()
+
+
+var _heard := 0.0
+
+
+func _heard_cheese(p: Vector3) -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	if now - _heard > 0.055:
+		_heard = now
+		Sfx.play("soft", p, 0.10, randf_range(1.5, 1.9))
+
+
+@rpc("any_peer", "reliable", "call_remote", 5)
+func _say_strewn(id: int, what: PackedFloat32Array) -> void:
+	if what.size() > 6 * 200 or not kitchen.cooks.has(multiplayer.get_remote_sender_id()):
+		return
+	for i in range(0, what.size() - 5, 6):
+		if is_finite(what[i] + what[i + 1] + what[i + 2] + what[i + 3] + what[i + 4]) and what[i + 5] > 0.0 and what[i + 5] < 5.0:
+			_fall(id, Vector3(what[i], what[i + 1], what[i + 2]), Vector2(what[i + 3], what[i + 4]).limit_length(0.2), what[i + 5], randf() * TAU)
+
+
+# ---------------------------------------------------------------- sauce
+
+## Something liquid lands here. Everybody's PC works out the stream by itself, so nobody has to be told
+func catches(_from: Item, place: Vector3, ml: float, colour: Color) -> bool:
+	var d := under(place)
+	if d == null or place.y < d.global_position.y - 0.05:
+		return false
+	var q := d.global_transform.affine_inverse() * place
+	at(d).pour(Vector2(q.x, q.z), ml, colour)
+	return true
+
+
+## the back of the ladle goes from here to there (places on the dough)
+func spread(d: Dough, from: Vector2, to: Vector2) -> void:
+	at(d).spread(from, to)
+	if _friends():
+		_strokes.get_or_add(d.id, []).append_array([from.x, from.y, to.x, to.y])
+
+
+@rpc("any_peer", "reliable", "call_remote", 5)
+func _say_spread(id: int, what: PackedFloat32Array) -> void:
+	var d := kitchen.thing(id) as Dough
+	if d == null or what.size() > 4 * 60 or not kitchen.cooks.has(multiplayer.get_remote_sender_id()):
+		return
+	for i in range(0, what.size() - 3, 4):
+		if is_finite(what[i] + what[i + 1] + what[i + 2] + what[i + 3]):
+			at(d).spread(Vector2(what[i], what[i + 1]).limit_length(0.2), Vector2(what[i + 2], what[i + 3]).limit_length(0.2))
+
+
+# ---------------------------------------------------------------- the fire
+
+func _heat(dt: float) -> void:
+	if _oven == null:
+		_oven = kitchen.get_node_or_null("Oven")
+	for p: Pizza in all.values():
+		var mid := p.dough.global_position + Vector3.UP * 0.02
+		p.burns = 0.0
+		if _oven:
+			p.blaze = _oven.room.to_global(Oven.BLAZE)
+			p.burns = _oven.glow_at(mid)
+		if Heat.at(kitchen, mid) > 0.08:
+			p.bake(dt * (_oven.haste if _oven else 1.0), func(at_: Vector3, facing: Vector3) -> float: return Heat.at(kitchen, at_, facing))
+
+
+# ---------------------------------------------------------------- friends who come later, and starting over
+
+func pack() -> Dictionary:
+	var out := {tub = tub.id, pizzas = {}}
+	for id: int in all:
+		out.pizzas[id] = (all[id] as Pizza).pack()
+	return out
+
+
+func unpack(w: Dictionary) -> void:
+	for p: Pizza in all.values():
+		p.leave()
+	all.clear()
+	tub.id = int(w.get("tub", -1))
+	var it := kitchen.thing(tub.id)
+	if it:
+		it.shelve(true)
+	_late = w.get("pizzas", {})
+
+
+var _late := {}                          # pizzas a friend told me about whose things are not all laid out yet
+
+
+func tidy() -> void:
+	for p: Pizza in all.values():
+		p.leave()
+	all.clear()

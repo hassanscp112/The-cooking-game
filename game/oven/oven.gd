@@ -121,6 +121,12 @@ func heat_at(place: Vector3, facing := Vector3.ZERO) -> float:
 	return clampf(dome + ground + burns * near * 0.82 * Heat.seen(facing, room.global_basis * to + Vector3.UP * 0.1), 0.0, 1.0)
 
 
+## how much of the fire's own light falls on what stands there
+func glow_at(place: Vector3) -> float:
+	var p := room.to_local(place)
+	return burns * smoothstep(0.62, 0.34, p.z) if absf(p.x) < 0.5 and p.z > -0.5 and p.y > -0.05 and p.y < 0.4 else 0.0
+
+
 func _picture() -> void:
 	var b := PackedByteArray()
 	b.resize(AROUND * RINGS * 3)

@@ -1,0 +1,94 @@
+extends HandJob
+## Sauce on a flat dough. Keep pressing with a full ladle and it runs out where you point; then its round back goes down on the dough,
+## and your circles spread the sauce. Any vessel with something liquid in it can be poured over it too.
+
+const MOUSE := 0.55
+const PRESS := 0.0015            # so deep the ladle's back sits in the sauce
+
+var _d: Dough
+var _at := Vector2.ZERO          # on the dough
+var _want := Vector2.ZERO
+var _last := Vector2.ZERO
+var _tip := 0.0
+var _down := 0.0                 # 0 up and pouring .. 1 on the dough
+var _t := 0.0
+var _hiss := 0.0
+var _pour: HandJob
+
+
+func title() -> String:
+	return "pour" if f.hand().held and f.cook.kitchen.ask("pours", f.hand().held) else "spread"
+
+
+func _pizzas() -> Pizzas:
+	return f.cook.kitchen.get_node_or_null("Pizzas") as Pizzas
+
+
+func fits(held: Item, hit: Dictionary) -> Item:
+	if held == null or hit.is_empty() or _pizzas() == null or not (held.kind == "ladle" or f.cook.kitchen.ask("pours", held)):
+		return null
+	var d := _pizzas().under(hit.position)
+	if d == null or hit.position.y > d.global_position.y + 0.10:
+		return null
+	_d = d
+	return d
+
+
+func begin(_on: Item, at: Vector3) -> void:
+	var q := _d.global_transform.affine_inverse() * at
+	_at = Vector2(q.x, q.z)
+	_want = _at
+	_last = _at
+	_tip = 0.0
+	_t = 0.0
+	_down = 0.0
+	if _pour == null:
+		for j in f.jobs:
+			if (j.get_script() as Script).resource_path.get_file() == "pour_soup.gd":
+				_pour = j
+
+
+func work_at() -> Vector3:
+	return _d.global_position + Vector3.UP * 0.02
+
+
+func near() -> float:
+	return 0.46
+
+
+func frame(dt: float, drag: Vector2) -> Transform3D:
+	var it := f.hand().held
+	if it == null or not is_instance_valid(_d) or _d.holders:
+		return f.hand().aim
+	_t += dt
+	var see := f.cook.facing()
+	var by := _d.global_basis.inverse() * (see * Vector3(drag.x, 0, drag.y)) * MOUSE
+	_want = (_want + Vector2(by.x, by.z)).limit_length(_d.radius - (0.022 if it.kind == "ladle" else 0.0))
+	_at = _at.lerp(_want, 1.0 - exp(-18.0 * dt))
+	var full := f.cook.kitchen.ask("pours", it)
+	if full and _down < 0.05:
+		_tip = move_toward(_tip, 1.45 if it.kind == "ladle" else 1.75, dt * 1.9)
+	else:
+		_tip = move_toward(_tip, 0.0, dt * 6.0)
+		if it.kind == "ladle" and _tip < 0.6:
+			_down = move_toward(_down, 1.0, dt * 4.5)
+	var place := _d.global_transform * Vector3(_at.x, 0.0, _at.y)
+	var over: Transform3D = _pour._over(_tip, place + Vector3.UP * (0.075 + 0.02 * _tip))
+	if it.kind != "ladle" or _down <= 0.0:
+		return over
+	var p := _pizzas().at(_d)
+	var high := _d.global_position.y + p.top(_at) + it.deep() - PRESS
+	var way := _at - _last
+	if _down >= 1.0 and it.global_position.y < high + 0.012 and way.length() > 0.004:
+		_pizzas().spread(_d, _last, _at)
+		_last = _at
+		_hiss -= dt
+		if _hiss <= 0.0:
+			_hiss = 0.30
+			Sfx.play("slide", place, 0.16, 0.8)
+	elif _down < 1.0:
+		_last = _at
+	# it leans back against the way it goes, so its round side glides over the sauce
+	var level := Basis(Vector3.UP, f.cook.yaw + float(it.card.get("points", 0.0)))
+	var on := Transform3D(level, Vector3(place.x, high, place.z))
+	return over.interpolate_with(on, smoothstep(0.0, 1.0, _down))
