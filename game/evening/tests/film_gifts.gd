@@ -13,7 +13,7 @@ func story() -> void:
 	y._comes(1, "sack_1")
 	y.lay("sack_1")
 	y.slots[1].by = "door"
-	g.next_kind = "wanderer"
+	g.next_kind = "lantern"
 	y.bring(0, id)
 	var m := g.call_one(id)
 	var t: Traveler = g.who[m]

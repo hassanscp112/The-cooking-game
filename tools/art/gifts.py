@@ -174,10 +174,8 @@ for i, (name, d) in enumerate(WHAT.items()):
     if ONLY and name not in ONLY:
         continue
     f = cloth_over(name)
-    v, t = mesh(f, (-44, -2, -30), (40, 72, 30), 1.0, 620 if name not in ('Sack', 'Crate') else 420)
+    v, t = mesh(f, (-44, -2, -30), (40, 72, 30), 1.0, 640 if name not in ('Sack', 'Crate') else 440)      # with its underside: on a back one sees that
     v[:, 1] = np.maximum(v[:, 1], 0)
-    keep = ~(v[t][:, :, 1] < .15).all(1)                                      # nobody sees it from below
-    t = t[keep]
     n = normals_of(f, v, .4)
     m, idx, uv = unwrap(v, t, 2, S)
     v, n = v[m], n[m]
