@@ -1,24 +1,65 @@
 class_name Embers
 extends Node3D
-## For now: a flat iron pan of embers on three feet that carries the test pot. The real pot will hang over the fire;
-## then only `under()` has to say how hot it is there.
+## The flat iron pans of embers on three feet that carry the cart's pots, one for each: BEDS. What stands on one asks `under()` how hot it gets.
 
 const AT := Vector3(0.0, Kitchen.TOP, -0.22)
+static var BEDS: Array[Vector3] = [AT, Places.on_counter("pot_2").origin]
 const TALL := 0.052
 const WIDE := 0.205
 const ASIDE := 0.10              # a pot this far out of the middle gets half the heat
 var _bed := ShaderMaterial.new()
-var _light := OmniLight3D.new()
+var _lights: Array[OmniLight3D] = []
 var _t := 0.0
 
 
 func _ready() -> void:
-	position = AT
 	var iron := ShaderMaterial.new()
 	iron.shader = preload("res://look/world.gdshader")
 	iron.set_shader_parameter("paint", preload("res://liquid/art/iron.png"))
 	iron.set_shader_parameter("tint", Color(0.34, 0.31, 0.30))
-	var all := SurfaceTool.new()                             # pan, lugs and feet are drawn in one go
+	_bed.shader = preload("res://liquid/coals.gdshader")
+	_bed.set_shader_parameter("ash", preload("res://liquid/art/coals.png"))
+	var pans := SurfaceTool.new()                            # all of them are drawn in one go, and so are their coals
+	var heaps := SurfaceTool.new()
+	for i in BEDS.size():
+		var at := Transform3D(Basis(Vector3.UP, i * 1.9), BEDS[i])      # not twice the same heap
+		pans.append_from(_pan(), 0, at)
+		heaps.append_from(_heap(), 0, at)
+	var pan := MeshInstance3D.new()
+	pan.mesh = pans.commit()
+	pan.material_override = iron
+	add_child(pan)
+	var bed := MeshInstance3D.new()
+	bed.mesh = heaps.commit()
+	bed.material_override = _bed
+	bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(bed)
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	for at in BEDS:
+		var light := OmniLight3D.new()
+		light.light_color = Color("ff6a24")
+		light.omni_range = 0.42
+		light.light_cull_mask = 1
+		light.omni_attenuation = 1.2
+		light.light_energy = 0.3
+		light.position = at + Vector3(0, 0.035, 0)
+		add_child(light)
+		_lights.append(light)
+		var c := CollisionShape3D.new()
+		var s := CylinderShape3D.new()
+		s.radius = WIDE
+		s.height = TALL
+		c.shape = s
+		c.position = at + Vector3.UP * TALL * 0.5
+		body.add_child(c)
+	add_child(body)
+
+
+## pan, lugs and feet
+static func _pan() -> ArrayMesh:
+	var all := SurfaceTool.new()
 	all.append_from(_lathe([Vector2(0.0, 0.012), Vector2(0.13, 0.012), Vector2(0.185, 0.020), Vector2(WIDE, 0.044), Vector2(WIDE + 0.006, 0.043), Vector2(0.190, 0.012), Vector2(0.13, 0.004), Vector2(0.0, 0.004)], 24), 0, Transform3D())
 	all.index()                                              # the boxes are numbered, so it has to be too, or it is left out
 	for i in 3:                                              # three lugs carry the pot, three feet the pan
@@ -28,35 +69,7 @@ func _ready() -> void:
 			var b := BoxMesh.new()
 			b.size = part[0]
 			all.append_from(b, 0, Transform3D(Basis(Vector3.UP, -a), part[1]))
-	var pan := MeshInstance3D.new()
-	pan.mesh = all.commit()
-	pan.material_override = iron
-	add_child(pan)
-	_bed.shader = preload("res://liquid/coals.gdshader")
-	_bed.set_shader_parameter("ash", preload("res://liquid/art/coals.png"))
-	var bed := MeshInstance3D.new()
-	bed.mesh = _heap()
-	bed.material_override = _bed
-	bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(bed)
-	_light.light_color = Color("ff6a24")
-	_light.omni_range = 0.42
-	_light.light_cull_mask = 1
-	_light.omni_attenuation = 1.2
-	_light.light_energy = 0.3
-	_light.position = Vector3(0, 0.035, 0)
-	add_child(_light)
-	var body := StaticBody3D.new()
-	body.collision_layer = 1
-	body.collision_mask = 0
-	var c := CollisionShape3D.new()
-	var s := CylinderShape3D.new()
-	s.radius = WIDE
-	s.height = TALL
-	c.shape = s
-	c.position.y = TALL * 0.5
-	body.add_child(c)
-	add_child(body)
+	return all.commit()
 
 
 static func _lathe(line: Array, around: int) -> ArrayMesh:
@@ -117,15 +130,27 @@ static func _heap() -> ArrayMesh:
 
 func frame(dt: float) -> void:
 	_t += dt
-	_light.light_energy = 0.30 + 0.04 * sin(_t * 2.3) + 0.03 * sin(_t * 5.9 + 1.0)
+	for i in _lights.size():
+		_lights[i].light_energy = 0.30 + 0.04 * sin(_t * 2.3 + i * 2.0) + 0.03 * sin(_t * 5.9 + 1.0 + i * 1.3)
+
+
+## the pan of embers next to this place on the table
+static func nearest(p: Vector3) -> Vector3:
+	var out := BEDS[0]
+	for at in BEDS:
+		if Vector2(p.x - at.x, p.z - at.z).length_squared() < Vector2(p.x - out.x, p.z - out.z).length_squared():
+			out = at
+	return out
 
 
 ## how hot a vessel gets where it stands, 0 to 1
 func under(v: Item) -> float:
-	var d := Vector2(v.global_position.x - AT.x, v.global_position.z - AT.z).length()
-	return 1.0 - smoothstep(0.03, 0.17, d) if v.global_position.y - AT.y < TALL + 0.05 and v.global_position.y > AT.y else 0.0
+	var p := v.global_position
+	var at := nearest(p)
+	return 1.0 - smoothstep(0.03, 0.17, Vector2(p.x - at.x, p.z - at.z).length()) if p.y - at.y < TALL + 0.05 and p.y > at.y else 0.0
 
 
 ## what spilled soup meets here
 func high(p: Vector3) -> float:
-	return 0.03 if Vector2(p.x - AT.x, p.z - AT.z).length() < WIDE else 0.0
+	var at := nearest(p)
+	return 0.03 if Vector2(p.x - at.x, p.z - at.z).length() < WIDE else 0.0

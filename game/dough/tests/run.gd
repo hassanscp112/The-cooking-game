@@ -64,7 +64,7 @@ func dough() -> Dough:
 
 func stand() -> void:
 	var c := k.my_cook()
-	c.place = Vector2(2.72, -0.42)
+	c.place = Places.stand("end_left")
 	c.yaw = c.table_yaw()
 	f.look = Vector2.ZERO
 	await wait(0.2)
@@ -190,7 +190,7 @@ func _any_way() -> void:
 		f.grip = false
 		await wait(0.9)
 		check("folds when pushed towards %.1f" % a, d.kneaded > was + 0.03 and sound(d), d.kneaded - was)
-	check("it is still on the table, by the cook", bakery.table.gap(Vector2(d.global_position.x, d.global_position.z)) == 0.0 and Vector2(d.global_position.x - 3.41, d.global_position.z + 0.12).length() < 0.25, d.global_position)
+	check("it is still on the table, by the cook", bakery.table.gap(Vector2(d.global_position.x, d.global_position.z)) == 0.0 and d.global_position.distance_to(Places.on_table("end_left", -0.30, -0.08)) < 0.25, d.global_position)
 
 
 func _take_pin() -> void:
