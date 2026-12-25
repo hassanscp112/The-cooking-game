@@ -87,11 +87,11 @@ void fragment() {
 	c *= mix(1.0, 0.22, fat * (1.0 - smoothstep(0.6, 1.3, rim)));
 	float veil = 0.0;
 	if (deep > 0.0) {
-		veil = 1.0 - exp(-deep / mix(0.045, 0.007, clamp(cloud * 1.4, 0.0, 1.0)));
+		veil = 1.0 - exp(-deep / mix(0.050, 0.012, clamp(cloud * 1.2, 0.0, 1.0)));
 		if (veil > 0.90) {
 			discard;
 		}
-		c = mix(c * 0.85, soup * soup, veil);
+		c = mix(c, mix(soup, c * (0.35 + soup * 1.6), 0.45), veil * 0.62);      // golden through a brown broth
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = c;

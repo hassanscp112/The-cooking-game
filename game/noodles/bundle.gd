@@ -393,13 +393,19 @@ func _lie_in(v: Item, dt: float) -> void:
 		if soups.flows.has(v.id):
 			stir = soups.flows[v.id].turn
 		boil = smoothstep(84.0, 99.0, soups.brews[v.id].heat)
+		var c: Color = soups.brews[v.id].colour()
+		if absf(c.r - _soup.r) + absf(c.g - _soup.g) + absf(c.b - _soup.b) > 0.01:
+			_soup = c
+			strands.tell("soup", c)
+			strands.tell("cloud", soups.brews[v.id].cloud())
 		wet = 1.0
 	var high := (h.level(minf(room() / 0.50, h.room * 1.1), 0.0) if h else low + 0.04) + 0.004
 	if h and room() / 0.50 > h.room:
 		high += 0.02
 	var up := 0.0
-	if level > high:                                         # more water than noodles
-		up = (level + 0.004 - high) * smoothstep(0.25, 0.85, cooked) + maxf(0.0, level - 0.03 - high) * (1.0 - smoothstep(0.25, 0.85, cooked)) * 0.8
+	var out_ := 0.013 if v.round_part() < Toppings.WIDEST else 0.004      # so far they look out of the broth
+	if level + out_ > high + 0.004:                                         # more water than noodles
+		up = maxf(0.0, level + out_ - high) * smoothstep(0.25, 0.85, cooked) + maxf(0.0, level - 0.03 - high) * (1.0 - smoothstep(0.25, 0.85, cooked)) * 0.8
 	_turn += stir * 0.8 * dt + boil * 0.10 * dt * sin(_now_s * 0.31)
 	_now_s += dt
 	_shaken = maxf(0.0, _shaken - dt * 2.6)
@@ -445,6 +451,7 @@ func nudge(heavy: float) -> void:
 
 
 var _shaken := 0.0
+var _soup := Color.BLACK                     # what they swim in, as it was last told
 var pressed := PackedFloat32Array()          # what lies on them, see Toppings
 var _dome := Vector3(0.012, 0.05, 0.08)      # lowest, highest, how wide
 var _level := -INF

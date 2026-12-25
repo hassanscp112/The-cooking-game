@@ -5,7 +5,7 @@ extends Node3D
 
 ## a gram looks like so many, how wide one is, is it a ring, its colours
 const LOOKS := {
-	scallion = [3.4, 0.0052, true, [Color("dfe6b8"), Color("aac868"), Color("74a844"), Color("5c8c38")]],
+	scallion = [6.5, 0.0054, true, [Color("dfe6b8"), Color("aac868"), Color("74a844"), Color("5c8c38")]],
 	parsley = [5.0, 0.0050, false, [Color("67983c"), Color("4d7a30")]],
 	mint = [4.0, 0.0056, false, [Color("62985a"), Color("4a7c48")]],
 	dill = [6.0, 0.0040, false, [Color("7ea04a"), Color("62863e")]],
