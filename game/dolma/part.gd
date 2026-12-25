@@ -51,5 +51,5 @@ const JUG_GRIPS := [{bar = Vector3(0.151, 0.166, 0), to = Vector3(0.151, 0.218, 
 
 var drinks := {
 	sour_red = {colour = Color(0.66, 0.15, 0.05), tint = 3.0, thick = 0.16, fat = 0.3, cloud = 0.75},       # tomato, pomegranate molasses, lemon
-	rice_water = {colour = Color(0.93, 0.92, 0.87), tint = 9.0, thick = 0.10, fat = 0.0, cloud = 0.95},          # what washing takes off the rice
+	starch = {colour = Color(0.93, 0.92, 0.87), tint = 9.0, thick = 0.10, fat = 0.0, cloud = 0.95},          # what washing takes off the rice
 }
