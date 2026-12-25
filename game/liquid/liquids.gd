@@ -324,6 +324,9 @@ func drink(vessel: Item, part: float) -> void:
 			n -= some
 	_send(vessel.id, -2, what, b.heat)
 	_lose_bits(vessel, -2, what, vessel.global_position)
+	for p in kitchen.parts:                                   # what else is in there: noodles
+		if p.has_method("drunk"):
+			p.drunk(vessel, part)
 
 
 ## what is on its way counts as arrived. `heard`: up to which of each friend's bundles this is counted
@@ -664,6 +667,8 @@ func _tell_moves() -> void:
 	_slopped.clear()
 	_quiet.clear()
 	_whole += TELL
+	if not kitchen.host():                                    # what cooked here before you came to a friend is nobody's business
+		_turned.clear()
 	if fmod(_whole, 0.5) < TELL * 0.9 or _whole > 3.0:
 		for k: Array in _turned:
 			_changed = true

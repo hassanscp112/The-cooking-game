@@ -190,7 +190,7 @@ func _in_pots(dt: float) -> void:
 		var b: Brew = soups.brews[it.inside.id]
 		if it is Catch:                                      # a live fish in a bucket is no food yet
 			continue
-		var hot := Larder.boils(b.heat)
+		var hot := Larder.boils(b.heat) * float(it.inside.card.get("gentle", 1.0))
 		if hot <= 0.0 and b.heat < Morsel.AIR + 5.0:
 			continue
 		var m := _own(it)

@@ -261,12 +261,11 @@ func _scooping() -> void:
 
 
 ## What travelers ask of the parts of the kitchen is asked with so many words. A part that uses the same word for something else stops
-## a traveler in the middle of a meal. `handful` with two is the hand that reaches into the minced meat, see input/jobs/kebab_knead.gd
+## a traveler in the middle of a meal. It was `handful` first, until two parts had a `handful` with other arguments
 func _same_words() -> void:
-	for word: Array in [["eats", 1], ["eaten_from", 2], ["fish_on", 1]]:
+	for word: Array in [["eats", 1], ["eaten_from", 2], ["fish_on", 1], ["mouthful", 1]]:
 		var other := k.parts.filter(func(p: Node) -> bool: return p.has_method(word[0]) and p.get_method_argument_count(word[0]) != word[1])
 		check(word[0] + " means the same to all", other.is_empty(), other)
-	print("handful: ", k.parts.filter(func(p: Node) -> bool: return p.has_method("handful")).map(func(p: Node) -> String: return "%s %d" % [p.name, p.get_method_argument_count("handful")]))
 
 
 ## a kebab on a plate or in a bowl: bit by bit, never whole between two fingers
@@ -545,6 +544,7 @@ func _slip_and_coins() -> void:
 func _how_much() -> void:
 	var e := evening({})
 	var spat := [0]
+	g.next_kind = "wanderer"                                # the sleeper naps after the best ones, and has more faces
 	for how: String in ["spits", "half", "all", "bounce"]:
 		e.says = {face = {spits = "burnt", half = "sour", all = "pleased", bounce = "delighted"}[how], eats = how, coins = 0, line = ""}
 		var b := served()
@@ -578,6 +578,7 @@ func _how_much() -> void:
 	check("half a bread lies on the counter again", await until(func() -> bool: return t2.state == "leaving", 80.0) and is_instance_valid(it) and it.global_position.y > 0.99 and Ware.eaten(it) > 0.3 and Ware.eaten(it) < 0.7, [t2.state, Ware.eaten(it)])
 	await empty()
 	e.free()
+	g.next_kind = ""
 
 
 ## nods off when it takes long; food wakes it
