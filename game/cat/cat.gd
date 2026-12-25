@@ -1,0 +1,443 @@
+class_name Cat
+extends Node3D
+## The camp's kitten. It lives on the counter and is always beside a cook: whoever petted or fed it last, or else the host.
+## It got its head into a milk jug once and never took it out again.
+##
+## A piece of the kitchen, it comes in through part.gd. The host decides where it goes and when it sleeps and tells everybody.
+## Where it looks, its face and its purring every device makes up by itself. Whoever pets or feeds it says so.
+## Rule of the house: it is never in the way. It finds a free place, gets up when somebody needs it, and pushes nothing.
+
+const LIKES := ["meat", "lamb", "kebab", "mince", "chicken", "liver", "fish", "carp", "trout", "shrimp", "cream", "cheese"]       # in the name of a thing
+const HATES := ["onion", "garlic", "lemon", "chili", "salt"]
+const FITS := 0.047              # half as wide as what goes through the mouth of the jug
+const SMELLS := 1.1              # metres: so near it notices what somebody holds
+const TAKES := 0.10              # and so near it takes it
+const SIDE := 0.44               # so far beside you it sits,
+const FRONT := 0.28              # and never closer in front of you, where you work
+const FAR := 0.95                # further away than this, and it comes after you
+const NEAR_EDGE := 0.56          # its favourite line along your side of the counter
+const START := Vector2(0.30, -0.60)
+
+var kitchen: Kitchen
+var kit := Kitten.new()
+var body: KittenBody
+var ways: CatPaths
+var fond := 0                    # the number of the cook it likes best at the moment
+# the host's part
+var _bored := 0.0                # seconds since it last did something
+var _patience := 18.0
+var _behind := 0.0               # you have been too far away for so long
+var _shy := 0.0                  # something has been in its place for so long
+var _look_again := 0.0
+var _busy := 0.0                 # somebody is with it: it stays
+# everybody's part
+var _at := Callable()            # what it looks at
+var _until := 0.0
+var _mood := ""
+var _mood_t := 0.0
+var _purr := 0.0
+var _chew := 0.0
+var _held_out := 0.0             # somebody really means it
+var _tasty: Item
+var _luck := RandomNumberGenerator.new()
+var _t := 0.0
+
+
+func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(kit)
+	body = KittenBody.new(kit)
+	kit.add_child(body)
+	ways = CatPaths.new(kitchen.get_world_3d())
+	kit.ground = ways.ground
+	kit.clonk.connect(func(hard: float) -> void: _hear("clay", kit.mouth(), hard, 1.25))
+	_home()
+
+
+func _home() -> void:
+	kit.put(START, 0.5, "sit")
+	kit.position.y = Kitchen.TOP
+
+
+## the host decides; and you, while the connection is cut
+func _leads() -> bool:
+	return kitchen.host() or not kitchen.linked()
+
+
+func _tell(what: Callable, args: Array) -> void:
+	what.callv(args)
+	if kitchen.linked() and multiplayer.get_peers():
+		what.rpc.callv(args)
+
+
+func _hear(what: String, at: Vector3, loud: float, pitch := 1.0) -> void:
+	Sfx.play(what, at, loud, pitch)
+
+
+func _physics_process(_dt: float) -> void:
+	if _leads():
+		ways.look()
+
+
+func _process(dt: float) -> void:
+	_t += dt
+	_feel(dt)
+	if _leads() and not kitchen.cooks.is_empty():
+		_decide(dt)
+
+
+# ------------------------------------------------------------ the host: where it goes
+
+func _decide(dt: float) -> void:
+	_bored += dt
+	_busy = maxf(0.0, _busy - dt)
+	_look_again -= dt
+	var again := _look_again <= 0.0
+	if again:
+		_look_again = 0.2
+	if kit.walking():
+		if again and not ways.open(kit.path, kit.at()):      # something was put down in its way
+			_go_to(kit.path[-1], kit.wanted, kit.hurry)
+		return
+	if again:
+		_shy = _shy + 0.2 if _in_the_way() else 0.0
+	if _shy > 0.15 and _busy <= 0.0:
+		_shy = 0.0
+		_move(true)
+		return
+	var c := friend()
+	if c == null or _busy > 0.0:
+		return
+	var there := _beside(c)
+	_behind = _behind + dt if absf(there - kit.position.x) > FAR else 0.0
+	if _behind > (1.8 if kit.pose == "sleep" else 0.5) and c.stride.v.length() < 1.0:
+		_behind = 0.0
+		_move(false)
+	elif _bored > _patience:
+		_something_else(c)
+
+
+## whom it stays with: its friend, unless that one is somewhere else and another cook stands at the counter
+func friend() -> Cook:
+	var best: Cook = null
+	var least := INF
+	for c: Cook in kitchen.cooks.values():
+		var far := maxf(0.0, _gap(c) - 0.9) * 2.0 + (0.0 if c.peer == fond else 0.6) + (0.0 if c.peer == 1 else 0.3)
+		if far < least:
+			least = far
+			best = c
+	return best
+
+
+func _gap(c: Cook) -> float:
+	return (c.place.abs() - Kitchen.TABLE).max(Vector2.ZERO).length()
+
+
+## where along the counter this cook is
+func _beside(c: Cook) -> float:
+	return clampf(c.place.x, -1.2, 1.2)
+
+
+## is something here that wasn't when it sat down, or does a hand want to put something here?
+func _in_the_way() -> bool:
+	if not ways.roomy(kit.at(), 0.045):
+		return true
+	for c: Cook in kitchen.cooks.values():
+		for h in c.hands:
+			if h.held and not tasty(h.held):
+				var p := h.held.global_position
+				if p.y < Kitchen.TOP + 0.30 and Vector2(p.x, p.z).distance_to(kit.at()) < 0.10 + minf(0.12, h.held.wide()):
+					return true
+	return false
+
+
+## to the best free place near its friend. `quick`: away from here, now
+func _move(quick: bool) -> void:
+	var c := friend()
+	if c == null:
+		return
+	var x := _beside(c)
+	var mine := -1.0 if c.place.y < 0.0 else 1.0               # which side of the counter
+	var from := kit.at()
+	var hands: Array[Vector2] = []
+	for o: Cook in kitchen.cooks.values():
+		for h in o.hands:
+			if h.held and h.held.global_position.y < Kitchen.TOP + 0.4:
+				hands.append(Vector2(h.held.global_position.x, h.held.global_position.z))
+	var cost := func(p: Vector2) -> float:
+		var much := absf(absf(p.x - x) - SIDE) + 0.7 * absf(p.y - mine * NEAR_EDGE) + 0.35 * p.distance_to(from)
+		if absf(p.x - x) < FRONT:                               # where you work
+			much += 1.2
+		if p.y > 0.13 and p.x > -0.92 and p.x < 0.72:         # where the travelers take their bowls
+			much += 2.0
+		for q in hands:
+			much += maxf(0.0, 0.34 - p.distance_to(q)) * 6.0
+		return INF if quick and p.distance_to(from) < 0.12 else much
+	var to := ways.best(cost)
+	if to == Vector2.INF:
+		return
+	var far := to.distance_to(from)
+	if not quick and far < 0.2:
+		return
+	_go_to(to, "sit", 2.3 if quick else 3.0 if far > 1.0 else 2.0 if far > 0.45 else 1.5)
+
+
+func _go_to(to: Vector2, then: String, speed: float) -> void:
+	var p := ways.way(kit.at(), to)
+	if p.is_empty():                                         # shut in: it waits until somebody makes room
+		if kit.walking():
+			_tell(_say_go, [PackedVector2Array(), then, kit.way, 1.0, kit.position])
+		return
+	var c := friend()
+	var look := atan2(-(c.place.x - to.x), -(c.place.y - to.y)) if c else kit.way
+	look += _luck.randf_range(-0.35, 0.35)
+	_tell(_say_go, [p, then, look, speed, kit.position])
+	_bored = 0.0
+	_patience = _luck.randf_range(16.0, 34.0)
+
+
+## it has sat like this long enough
+func _something_else(c: Cook) -> void:
+	_bored = 0.0
+	_patience = _luck.randf_range(22.0, 45.0)
+	var with_you := _gap(c) < 0.9
+	match kit.pose:
+		"idle":
+			_tell(_say_be, ["sit"])
+		"sit":
+			if with_you and _luck.randf() < 0.35:
+				_move(false)
+			if not kit.walking():
+				_tell(_say_be, ["loaf"])
+		"loaf":
+			if not with_you or _luck.randf() < 0.6:
+				_tell(_say_be, ["sleep"])
+				_patience = _luck.randf_range(50.0, 110.0)
+			else:
+				_tell(_say_be, ["sit"])
+		"sleep":
+			if with_you:
+				_tell(_say_be, ["loaf"])
+				_patience = 9.0
+
+
+@rpc("authority", "reliable")
+func _say_go(path: PackedVector2Array, then: String, look: float, speed: float, from: Vector3) -> void:
+	if not _leads():
+		var off := from - kit.position                       # a friend's kitten may be a step behind
+		if off.length() > 0.25:
+			kit.put(Vector2(from.x, from.z), kit.way, "idle")
+	kit.go(path, then, look, speed)
+
+
+@rpc("authority", "reliable")
+func _say_be(what: String) -> void:
+	kit.be(what)
+
+
+# ------------------------------------------------------------ everybody: what one sees and hears of it
+
+func _feel(dt: float) -> void:
+	_until -= dt
+	_mood_t = maxf(0.0, _mood_t - dt)
+	_held_out = maxf(0.0, _held_out - dt)
+	_purr = maxf(0.0, _purr - dt)
+	_chew = maxf(0.0, _chew - dt)
+	var f := kitchen.flat
+	var held: Item = f.hand().held if f else null
+	body.collision_layer = Item.CARRIED if held == null or tasty(held) else 0
+	_smell()
+	var awake := kit.pose != "sleep" and kit.wanted != "sleep"
+	if _until <= 0.0 and _held_out <= 0.0:
+		_until = _luck.randf_range(2.2, 6.5)
+		_at = _something()
+	var g := kit.gaze
+	g.at = _at.call() if _at.is_valid() else null
+	g.how = 0.0 if not awake else 0.25 if kit.walking() else 0.75 if kit.pose == "loaf" else 1.0
+	g.nod = 0.10 * sin(_t * 21.0) if _chew > 0.0 else 0.0
+	g.tilt = 0.0 if _mood != "begs" or _mood_t <= 0.0 else 0.30 * sin(_t * 0.9)
+	kit.face.say(_mood if _mood_t > 0.0 else "asleep" if not awake else "drowsy" if kit.pose == "loaf" and _until > 1.0 and not _at.is_valid() else "looks")
+	if _purr > 0.0:
+		Sfx.hold("cat", "purr", kit.position + Vector3.UP * 0.08, 0.55 * minf(1.0, _purr), 0.7)
+
+
+func feel(what: String, secs: float) -> void:
+	_mood = what
+	_mood_t = secs
+
+
+func tasty(it: Item) -> bool:
+	return LIKES.any(func(s: String) -> bool: return it.kind.contains(s))
+
+
+func _awful(it: Item) -> bool:
+	return HATES.any(func(s: String) -> bool: return it.kind.contains(s))
+
+
+## what the cooks have in their hands
+func _smell() -> void:
+	if _held_out > 0.0 or _chew > 0.0:
+		return
+	var was := _tasty
+	_tasty = null
+	var least := SMELLS
+	for c: Cook in kitchen.cooks.values():
+		for h in c.hands:
+			if h.held == null:
+				continue
+			var d := h.held.global_position.distance_to(kit.mouth())
+			if tasty(h.held) and d < least:
+				least = d
+				_tasty = h.held
+			elif _awful(h.held) and d < 0.27 and kit.pose != "sleep" and _mood != "snubs":
+				feel("snubs", 1.6)
+				var away := kit.mouth() + (kit.mouth() - h.held.global_position).normalized() * 0.5
+				_look(func() -> Variant: return away, 1.6)
+	if _tasty:
+		if kit.pose == "sleep" and _leads() and _luck.randf() < 0.02:
+			_wake()
+		var it := _tasty
+		_look(func() -> Variant: return it.global_position if is_instance_valid(it) else null, 0.4)
+		if kit.pose != "sleep" and _mood_t < 0.2:
+			feel("hunts" if least > 0.55 else "begs", 0.6)
+		if was == null and kit.pose != "sleep":
+			_hear("mew", kit.mouth(), 0.5)
+
+
+func _look(what: Callable, secs: float) -> void:
+	_at = what
+	_until = secs
+
+
+## mostly up at a cook; or at a hand, at what lies there, at a traveler, at the fire, at nothing
+func _something() -> Callable:
+	var many: Array[Callable] = []
+	var c := friend()
+	if c and c.head.distance_to(kit.position) < 3.0:
+		for i in 5:
+			many.append(func() -> Variant: return c.head if is_instance_valid(c) else null)
+		for i in 2:
+			many.append(func() -> Variant: return c.hands[0].shown.origin if is_instance_valid(c) else null)
+	var g := kitchen.get_node_or_null("Guests")
+	if g:
+		for t: Node3D in g.who.values():
+			many.append(func() -> Variant: return t.global_position + Vector3.UP * 1.3 if is_instance_valid(t) else null)
+	many.append(func() -> Variant: return Clearing.FIRE + Vector3.UP * 0.7)
+	for i in 2:
+		many.append(Callable())
+	return many.pick_random()
+
+
+func _wake() -> void:
+	_tell(_say_be, ["sit"])
+	_bored = 0.0
+	_patience = 20.0
+
+
+# ------------------------------------------------------------ being petted: input/jobs/cat_pet.gd
+
+func stroke() -> void:
+	_tell(_stroked, [kitchen.me()])
+
+
+@rpc("any_peer", "reliable")
+func _stroked(who: int) -> void:
+	fond = who
+	feel("happy", 2.4)
+	_purr = 7.0
+	var c: Cook = kitchen.cooks.get(who)
+	if c:
+		_look(func() -> Variant: return c.head if is_instance_valid(c) else null, 3.0)
+	if _leads():
+		_busy = 3.0
+		_bored = 0.0
+		if kit.walking():
+			_tell(_say_go, [PackedVector2Array(), "sit", kit.way, 1.0, kit.position])
+		elif kit.pose == "sleep":
+			_tell(_say_be, ["loaf"])
+
+
+# ------------------------------------------------------------ eating out of a hand: input/jobs/cat_feed.gd
+
+func tempt(it: Item) -> void:
+	_held_out = 0.3
+	feel("begs", 0.6)
+	_look(func() -> Variant: return it.global_position if is_instance_valid(it) else null, 0.5)
+	if _leads():
+		_busy = 1.0
+
+
+func reaches(it: Item) -> bool:
+	return it.global_position.distance_to(kit.mouth()) < TAKES + 0.6 * it.wide()
+
+
+## what is too big for the mouth of the jug knocks against it. Cut it smaller
+func offer(it: Item) -> bool:
+	var fits := it.wide() < FITS
+	_tell(_eaten if fits else _too_big, [it.id, kitchen.me()])
+	return fits
+
+
+## only who has a thing may give it away
+func _his(it: Item) -> bool:
+	var from := multiplayer.get_remote_sender_id()
+	return it != null and (from == 0 or from == 1 or it.boss == from)
+
+
+@rpc("any_peer", "reliable")
+func _eaten(id: int, who: int) -> void:
+	var it := kitchen.thing(id)
+	if not _his(it):
+		return
+	var bite := it.skin                                      # into the dark with it
+	var at := bite.global_transform
+	it.remove_child(bite)
+	add_child(bite)
+	bite.global_transform = at
+	bite.material_overlay = null
+	kitchen.remove_item(id)
+	var t := bite.create_tween().set_parallel()
+	t.tween_method(func(k: float) -> void: bite.global_position = at.origin.lerp(kit.face.global_transform * Vector3(0, 0, -0.03), k), 0.0, 1.0, 0.16)
+	t.tween_property(bite, "scale", bite.scale * 0.3, 0.10).set_delay(0.08)
+	t.chain().tween_callback(bite.queue_free)
+	fond = who
+	_tasty = null
+	_held_out = 0.0
+	_chew = 2.2
+	feel("eats", 2.2)
+	_hear("nibble", kit.mouth(), 0.7)
+	get_tree().create_timer(2.2).timeout.connect(func() -> void:
+		feel("happy", 3.5)
+		_purr = 9.0)
+	if _leads():
+		_busy = 5.0
+		_bored = 0.0
+
+
+@rpc("any_peer", "reliable")
+func _too_big(id: int, _who: int) -> void:
+	if not _his(kitchen.thing(id)):
+		return
+	_hear("clay", kit.mouth(), 0.55, 1.3)
+	feel("begs", 2.5)
+
+
+# ------------------------------------------------------------ friends who come later, and starting over
+
+func pack() -> Array:
+	return [kit.path[-1] if kit.walking() else kit.at(), kit.facing, kit.wanted, fond]
+
+
+func unpack(w: Array) -> void:
+	kit.put(w[0], w[1], w[2])
+	fond = w[3]
+
+
+func tidy() -> void:
+	_tell(_say_home, [])
+
+
+@rpc("authority", "reliable")
+func _say_home() -> void:
+	_home()
+	_bored = 0.0

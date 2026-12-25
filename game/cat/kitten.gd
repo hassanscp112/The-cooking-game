@@ -1,0 +1,191 @@
+class_name Kitten
+extends Node3D
+## The kitten's body: its clips, the face in its jug, where it looks and how it gets somewhere. It stands on its own zero and looks to -Z.
+## Tell it where to go and how to sit; the steps in between (get up, turn round, walk, sit down) it finds by itself.
+## Why it goes there is decided in part `Cat` (cat.gd).
+
+signal clonk(hard: float)        # its jug touches the table
+
+const MODEL := "res://assets/cat/kitten.glb"
+const SIZE := 1.18               # a little larger than life, or its face would be lost in a small picture
+const LOOPS := ["idle", "walk", "run", "sit", "loaf", "sleep", "crouch"]
+const DOWN := {sit = "idle", loaf = "idle", crouch = "idle", sleep = "loaf"}                # the pose each one is reached from
+const INTO := {sit = "sit_down", loaf = "lie_down", sleep = "curl_up", crouch = ""}         # with which clip,
+const OUT_OF := {sit = "stand_up", loaf = "get_up", sleep = "wake", crouch = ""}            # and back again
+const WALK := 0.12 * SIZE        # metres a second at which the paws don't slide
+const RUN := 0.40 * SIZE
+const TURNS := 5.5               # radians a second
+
+var player: AnimationPlayer
+var bones: Skeleton3D
+var skin: MeshInstance3D
+var face := KittenFace.new()
+var gaze := KittenGaze.new()
+var pose := "idle"               # what it does now
+var wanted := "idle"             # and what it should do in the end
+var path := PackedVector2Array() # x, z: still to go
+var hurry := 1.0                 # 1 walks, 2 and more runs
+var way := 0.0                   # its yaw
+var facing := 0.0                # the yaw it wants in the end
+var ground := func(_p: Vector2) -> float: return 0.0          # how high the table is there
+var _next := ""                  # the pose at the end of the clip that runs
+var _left := 0.0                 # and how much longer that takes
+var _hit := 0.0
+var _high := 0.0
+
+
+func _init() -> void:
+	var b: Node3D = (load(MODEL) as PackedScene).instantiate()
+	b.scale = Vector3.ONE * SIZE
+	add_child(b)
+	player = b.find_children("*", "AnimationPlayer", true, false)[0]
+	bones = b.find_children("*", "Skeleton3D", true, false)[0]
+	skin = b.find_children("*", "MeshInstance3D", true, false)[0]
+	for c: String in LOOPS:
+		player.get_animation(c).loop_mode = Animation.LOOP_LINEAR
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://travelers/traveler.gdshader")
+	m.set_shader_parameter("paint", load("res://assets/cat/kitten.png"))
+	skin.material_override = m
+	bones.add_child(gaze)
+	var on := BoneAttachment3D.new()
+	on.bone_name = "head"
+	bones.add_child(on)
+	on.add_child(face)
+	var rest := bones.get_bone_global_rest(bones.find_bone("head"))
+	face.transform = rest.affine_inverse() * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0.1312, -0.1185))
+	play("idle", 0.0)
+
+
+func play(clip: String, blend := 0.2, speed := 1.0) -> void:
+	if player.current_animation != clip or not player.is_playing():
+		player.play(clip, blend)
+	player.speed_scale = speed
+
+
+# ------------------------------------------------------------ what one can tell it
+
+func go(along: PackedVector2Array, then: String, look: float, speed := 1.0) -> void:
+	path = along
+	wanted = then
+	facing = look
+	hurry = speed
+
+
+func be(what: String) -> void:
+	wanted = what
+
+
+## there at once, without a step
+func put(at: Vector2, look: float, what: String) -> void:
+	path = PackedVector2Array()
+	way = look
+	facing = look
+	wanted = what
+	pose = what
+	_left = 0.0
+	_high = ground.call(at)
+	position = Vector3(at.x, _high, at.y)
+	rotation.y = way
+	play(what, 0.0)
+
+
+func at() -> Vector2:
+	return Vector2(position.x, position.z)
+
+
+func walking() -> bool:
+	return not path.is_empty()
+
+
+func settled() -> bool:
+	return path.is_empty() and pose == wanted and _left <= 0.0
+
+
+## the dark in its jug, in the world
+func mouth() -> Vector3:
+	return face.global_position
+
+
+## a place on its back, in the world. 0: behind the jug, 1: where the tail begins
+func back(t: float) -> Transform3D:
+	var names := ["neck", "spine_3", "spine_2", "spine_1", "pelvis"]
+	var k := clampf(t, 0.0, 1.0) * (names.size() - 1.001)
+	var a := _joint(names[int(k)])
+	var b := _joint(names[int(k) + 1])
+	var along := (a - b).normalized()                          # towards the head
+	var up := global_basis.y
+	up = (up - along * up.dot(along)).normalized()
+	return Transform3D(Basis(up.cross(-along), up, -along).orthonormalized(), a.lerp(b, k - int(k)) + up * 0.034 * SIZE)
+
+
+func _joint(n: String) -> Vector3:
+	return bones.global_transform * bones.get_bone_global_pose(bones.find_bone(n)).origin
+
+
+# ------------------------------------------------------------ how it does it
+
+func _process(dt: float) -> void:
+	if _hit > 0.0:
+		_hit -= dt
+		if _hit <= 0.0:
+			clonk.emit(0.5 if _next == "sleep" or pose == "sleep" else 0.3)
+	if _left > 0.0:                                          # sitting down, getting up: that takes as long as it takes
+		_left -= dt * player.speed_scale
+		if _left > 0.0:
+			return
+		pose = _next
+		play(pose, 0.15)
+	if path.is_empty() and absf(angle_difference(way, facing)) < 0.05:
+		if pose != wanted:
+			_towards(wanted)
+		elif pose == "idle":
+			play("idle")
+	elif pose != "idle":
+		_towards("idle")
+	elif path.is_empty():                                    # round on the spot
+		way = rotate_toward(way, facing, TURNS * 0.55 * dt)
+		play("walk", 0.15, 1.7)
+	else:
+		_step(dt)
+	rotation.y = way
+
+
+func _towards(to: String) -> void:
+	var up: Array[String] = [to]                             # from standing to there
+	while DOWN.has(up[0]):
+		up.push_front(DOWN[up[0]])
+	var clip := ""
+	if pose in up:
+		_next = up[up.find(pose) + 1]
+		clip = INTO[_next]
+	else:
+		_next = DOWN[pose]
+		clip = OUT_OF[pose]
+	if clip == "":
+		pose = _next
+		play(pose, 0.2)
+		return
+	play(clip, 0.12, 1.5 if walking() else 1.0)
+	_left = player.get_animation(clip).length
+	if clip == "curl_up":
+		_hit = 1.0                                           # there its jug comes down
+
+
+func _step(dt: float) -> void:
+	var runs := hurry >= 1.8
+	var speed := RUN * hurry / 1.8 if runs else WALK * hurry
+	var to := path[0] - at()
+	while to.length() < 0.012:
+		path.remove_at(0)
+		if path.is_empty():
+			return
+		to = path[0] - at()
+	var goal := atan2(-to.x, -to.y)
+	var off := absf(angle_difference(way, goal))
+	way = rotate_toward(way, goal, TURNS * dt * (0.55 + off))
+	var on := speed * dt * clampf(1.25 - off * 0.9, 0.0, 1.0)           # first round, then on
+	var p := at() + to.limit_length(on)
+	_high = lerpf(_high, ground.call(p), 1.0 - exp(-14.0 * dt))
+	position = Vector3(p.x, _high, p.y)
+	play("run" if runs else "walk", 0.18, hurry / 1.8 if runs else hurry)
