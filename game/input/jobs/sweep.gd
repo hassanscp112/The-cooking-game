@@ -3,7 +3,7 @@ extends HandJob
 ## With an empty hand: you take one piece and the ones around it come along; hold on and swipe, and the hand gathers the rest.
 ## A short press is enough too: then it fetches by itself what lies close by. Go on over a pot without letting go, and it all goes in.
 ##
-## On a slice the knife can also cut again: hold still and it chops, move and it sweeps.
+## On slices the knife can also chop them smaller, see chop.gd: press and stay there a moment and it chops. A swipe or a click sweeps.
 
 const MOUSE := 0.62              # metres for a movement as high as the picture
 const FINGER := 0.62
@@ -16,7 +16,7 @@ const HAND := 0.062              # an empty hand takes what is this close to its
 
 enum { DECIDE, REACH, SWEEP }
 
-var _cut: HandJob                # the knife's other job
+var _cut: HandJob                # the knife's other job: chop.gd
 var _tip: HandJob                # what comes after this
 var _on: Food
 var _aim := Vector3.ZERO
@@ -54,7 +54,7 @@ func _find_jobs() -> void:
 	if _cut == null:
 		for j in f.jobs:
 			var file := (j.get_script() as Script).resource_path.get_file()
-			if file == "cut.gd":
+			if file == "chop.gd":
 				_cut = j
 			elif file == "tip.gd":
 				_tip = j
@@ -216,7 +216,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	return _sweep(dt)
 
 
-## held still on a slice: it is to be cut again
+## held still on a slice: all of them are chopped smaller
 func _chop() -> HandJob:
 	f._job = _cut
 	_cut.begin(_on, _aim)
@@ -277,7 +277,7 @@ func _sweep(dt: float) -> Transform3D:
 	if low and v == null:
 		var got := 0
 		for o in k.items.duplicate():
-			if o is Food and absf(o.global_position.y - _high) < 0.16 and _gap(o) < (0.004 if _knife() else 0.012) and heap.loose(o) and k.vessel_at(o.global_position, o) == null:
+			if o is Food and absf(o.global_position.y - _high) < 0.16 and _gap(o) < (0.045 if o.ops else 0.004 if _knife() else 0.012) and heap.loose(o) and k.vessel_at(o.global_position, o) == null:
 				if heap.add(it, o):
 					got += 1
 					if got >= 4:
@@ -314,9 +314,8 @@ func busy() -> bool:
 
 
 func end(_m: float, seconds: float) -> void:
-	if _state == DECIDE:                                       # a click on a slice: one chop
-		_chop().end(0.0, 0.0)
-		return
+	if _state == DECIDE:                                       # a click on the slices: up with them
+		_state = SWEEP
 	if seconds < 0.30 and _moved < 0.05:
 		_fetch = true
 		_spent = 0.0
