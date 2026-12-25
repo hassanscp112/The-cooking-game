@@ -367,12 +367,35 @@ func _spill(pan: Item, b: Tumble.Bit) -> void:
 			var to := into.global_position - o.global_position
 			var room := maxf(0.0, flat.x - o.wide() - 0.02)
 			var off := Vector3(to.x, 0, to.z)
-			v = (off.limit_length(maxf(0.0, off.length() - room * 0.6)) / fall).limit_length(1.2) + Vector3.UP * minf(v.y, 0.0) * 0.5
+			off = off.limit_length(maxf(0.0, off.length() - room * 0.6)) if o.wide() < 0.035 or flat.y > 0.035 else off + _beside(o, into, flat.x, t.bits.any(func(x: Tumble.Bit) -> bool: var y := kitchen.thing(x.id); return y != null and y.wide() >= 0.035))
+			v = (off / fall).limit_length(1.2) + Vector3.UP * minf(v.y, 0.0) * 0.5
 		o.fly(v, b.w.limit_length(12.0))
 		kitchen._still[o.id] = false
 		kitchen.left.emit(o, pan, into)
 		if _others():
 			_hear_out.rpc(pan.id, o.id, o.global_transform, v)
+
+
+var _put := {}                   # number of a wide piece -> [the plate, where on it, seen from its middle]
+
+
+## Two fried eggs share a plate instead of lying on top of each other: the next one goes to the emptier side. A single one lies in the middle
+func _beside(o: Item, on: Item, wide: float, more: bool) -> Vector3:
+	var sum := Vector3.ZERO
+	var n := 0
+	for id: int in _put.keys():
+		var other := kitchen.thing(id)
+		if other == null or other.holders or other.global_position.distance_to(on.global_position) > wide + 0.12:
+			_put.erase(id)
+		elif _put[id][0] == on.id and id != o.id:
+			sum += _put[id][1]
+			n += 1
+	var most := maxf(0.0, wide - o.wide() * 0.85)
+	var from := o.global_position - on.global_position
+	var way := Vector3(from.x, 0, from.z) if sum.length() < 0.004 else -sum
+	var at := way.normalized() * most * (0.75 if n or more else 0.0)
+	_put[o.id] = [on.id, at]
+	return at
 
 
 ## How wide a thing is on which food can be laid, and how high over its own middle that is: a vessel, a tray, a bread. Zero: nothing for food
