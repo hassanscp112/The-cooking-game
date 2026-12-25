@@ -189,17 +189,12 @@ func _do(c: String) -> void:
 			for t: Traveler in g.who.values():
 				await _carry_over(tray, t)
 		"judge":
-			var e := main.kitchen.get_node_or_null("Evening")
-			if e and not e is Stand.Till:
-				main.kitchen.parts.erase(e)
-				e.name = "Real_Evening"
-				e.free()
-				e = null
-			if e == null:
-				e = Stand.Till.new()
-				main.kitchen.add_child(e)
-			if e is Stand.Till:
-				e.says = {face = w[1], eats = w[2], coins = int(w[3]), line = ""}
+			_till().says = {face = w[1], eats = w[2], coins = int(w[3]), line = ""}
+		"gift":                                         # gift [WIDE HIGH DEEP]: somebody brings something big on its back
+			var e := _till()
+			if w.size() > 3:
+				e.size = Vector3(float(w[1]), float(w[2]), float(w[3]))
+			g.call_one("bundle %d" % g._next)
 		"orders":                                       # the real thing: slips, judging and coins of game/evening/
 			main.kitchen.get_node("Evening").on = true
 		"low":                                          # the wood in the camp fire is almost gone
@@ -298,6 +293,20 @@ func _carry_over(it: Item, t: Traveler) -> void:
 	else:
 		me.place = Vector2(-0.4, -0.75)                          # and back out of the picture
 		h.aim = Transform3D(Basis(), Vector3(-0.1, 0.8, -0.7))
+
+
+## a stand-in for the orders, in place of the real ones
+func _till() -> Stand.Till:
+	var e := main.kitchen.get_node_or_null("Evening")
+	if e and not e is Stand.Till:
+		main.kitchen.parts.erase(e)
+		e.name = "Real_Evening"
+		e.free()
+		e = null
+	if e == null:
+		e = Stand.Till.new()
+		main.kitchen.add_child(e)
+	return e
 
 
 func _tea(it: Item) -> void:

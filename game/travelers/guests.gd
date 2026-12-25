@@ -57,19 +57,20 @@ func _all(what: Callable, args: Array) -> void:
 
 # ------------------------------------------------------------ what the host decides
 
-func call_one() -> int:
+## `gift`: something big it brings on its back, a name Evening knows (see bundle)
+func call_one(gift := "") -> int:
 	var seat := free_seat()
 	if seat < 0:
 		return -1
 	var n := _next
 	_next += 1
-	_all(_come, [n, seat, next_kind if next_kind else _somebody()])
+	_all(_come, [n, seat, next_kind if next_kind else _somebody(gift != ""), gift])
 	return n
 
 
 ## not the same twice at one fire, as long as there are enough different ones
-func _somebody() -> String:
-	var all := Figure.travelers().filter(func(k: String) -> bool: return k not in NOT_YET)
+func _somebody(strong := false) -> String:
+	var all := Figure.travelers().filter(func(k: String) -> bool: return k not in NOT_YET and (Figure.of(k, "carries") or not strong))
 	var others := all.filter(func(k: String) -> bool: return not who.values().any(func(t: Traveler) -> bool: return t.kind == k))
 	return (others if others else all).pick_random()
 
@@ -269,9 +270,19 @@ func _hand_over(n: int) -> bool:
 # ------------------------------------------------------------ what everybody plays
 
 @rpc("authority", "reliable")
-func _come(n: int, seat: int, kind: String) -> void:
-	_new(n, seat, kind)
+func _come(n: int, seat: int, kind: String, gift: String) -> void:
+	_brings(_new(n, seat, kind), gift)
 	_arrive(n, Paths.way_in().slice(1))
+
+
+func _brings(t: Traveler, gift: String) -> void:
+	var e := _evening()
+	if gift and e:
+		t.gift = gift
+		t.carry(e.bundle(gift), e.bundle_place.bind(gift))
+		t.unloads.connect(func() -> void:
+			t.gift = ""
+			if _evening(): _evening().lay_bundle(gift))
 
 
 func _arrive(n: int, way: Array) -> void:
@@ -579,7 +590,7 @@ func pack() -> Dictionary:
 			bitten[it.id] = Ware.eaten(it)
 	for n: int in who:
 		var t: Traveler = who[n]
-		out.append([n, t.seat_no, t.state, t.spot, t.yaw, t.sitting > 0.5, t.face.shown, t._holding, _meals.get(n, {}), t.kind, t.had, t.stays, t.laid, t.waited, t.asleep])
+		out.append([n, t.seat_no, t.state, t.spot, t.yaw, t.sitting > 0.5, t.face.shown, t._holding, _meals.get(n, {}), t.kind, t.had, t.stays, t.laid, t.waited, t.asleep, t.gift])
 	return {who = out, bitten = bitten}
 
 
@@ -598,6 +609,7 @@ func unpack(w: Dictionary) -> void:
 		t.stays = g[11]
 		t.laid = g[12]
 		t.waited = g[13]
+		_brings(t, g[15])
 		if g[8]:
 			_meals[g[0]] = g[8]
 		_go_on.call_deferred(g[0], g)                            # the things are laid out after the pieces are unpacked
@@ -613,7 +625,7 @@ func _go_on(n: int, g: Array) -> void:
 	t.eats = meal.get("eats", "all")
 	t.why = meal.get("face", "")
 	match g[2]:
-		"coming", "ordering", "here": _arrive(n, [])
+		"coming", "ordering", "here", "bringing": _arrive(n, [])
 		"waiting": t.wait_here()
 		"fetching", "at_counter":
 			if it: _fetch(n, it.id)

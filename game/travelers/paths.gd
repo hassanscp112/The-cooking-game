@@ -179,6 +179,17 @@ static func way(from: Vector3, to: Vector3) -> Array:
 	return out
 
 
+## where to stand `far` from something, on the side one comes from if that is free
+static func beside(p: Vector3, far: float, from: Vector3) -> Vector3:
+	var a := atan2(from.x - p.x, from.z - p.z)
+	for i in 16:
+		var q := p + Vector3(sin(a), 0, cos(a)) * far
+		if open(Vector2(q.x, q.z)):
+			return q
+		a += PI / 8.0 * (i + 1) * (1 if i % 2 else -1)
+	return p + Vector3(sin(a), 0, cos(a)) * far
+
+
 static func _clear(a: Vector2, b: Vector2) -> bool:
 	var n := maxi(2, ceili(a.distance_to(b) / 0.1))
 	for i in range(1, n):

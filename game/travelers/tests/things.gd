@@ -112,6 +112,35 @@ class Till extends Node3D:
 	func coins_in(_n: int) -> int:
 		return says.coins
 
+	var size := Vector3(0.66, 0.80, 0.46)
+	var _bundles := {}
+	var down: Array[String] = []
+
+	func bundle(gift: String) -> Node3D:
+		if not _bundles.has(gift):
+			var m := MeshInstance3D.new()
+			var b := BoxMesh.new()
+			b.size = size
+			m.mesh = b
+			m.position.y = size.y * 0.5
+			var paint := StandardMaterial3D.new()
+			paint.albedo_color = Color(0.34, 0.27, 0.19)
+			m.material_override = paint
+			var n := Node3D.new()
+			n.add_child(m)
+			n.visible = false
+			add_child(n)
+			_bundles[gift] = n
+		return _bundles[gift]
+
+	func bundle_place(_gift: String) -> Transform3D:
+		var p := Vector2(-2.5, 8.7)
+		return Transform3D(Basis(Vector3.UP, 0.3), Vector3(p.x, Clearing.high(p), p.y))
+
+	func lay_bundle(gift: String) -> void:
+		down.append(gift)
+		_bundles[gift].global_transform = bundle_place(gift)
+
 	func lay_coins(n: int) -> void:
 		paid.append(n)
 		for i: int in says.coins:

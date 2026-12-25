@@ -13,6 +13,7 @@ signal spits                               # and this is where it goes
 signal puffs(smoke: bool)                  # out of the hood: smoke, or steam
 signal lays                                # its slip of paper lies on the counter
 signal pays                                # its coins do
+signal unloads                              # what it brought on its back stands on the ground
 signal feeds(from: Vector3)                  # throws a stick on the fire, out of its hand there
 signal gone
 
@@ -48,6 +49,12 @@ var _slept := false
 var _sheet: Node3D                         # the slip, as long as it has it in its hand
 var _sheet_way := Way.new()
 var _slip := Callable()                    # where it goes
+var gift := ""                              # what that is, for Guests
+var load_ := {}                             # something big on its back: {node, place: Callable -> where it goes}. See carry()
+var _load_way := Way.new()
+var _load_box := AABB()
+var _load_turn := Basis()
+var _ropes: Array[MeshInstance3D] = []
 var _stick: Node3D                         # for the fire, in its right hand
 var _bowl_way := Way.new()
 var _plate := Way.new()                    # the saucer in its left hand, if there is one
@@ -108,7 +115,7 @@ func dress(figure: Skeleton3D, kind_: String) -> void:
 		_lips = face.position - Vector3(0, 0.49 * float(Figure.of(kind, "face_wide")), 0)
 	face.lights.connect(func(c: Color, much: float) -> void: Figure.shine(figure, c, much))
 	before_hands = _move_bowl
-	for w: Way in [hands[0], hands[1], _bowl_way, _plate, _spoon_way, _sheet_way]:
+	for w: Way in [hands[0], hands[1], _bowl_way, _plate, _spoon_way, _sheet_way, _load_way]:
 		w.quick = TEMPO
 	_pitch_of_it = clampf(1.0 + (0.80 - puppet.tall_leg) * 0.7, 0.85, 1.2)
 	stepped.connect(func(s: int, hard: float) -> void: _hear("boot", puppet.foot[s].origin, 1.1 * hard))
@@ -270,6 +277,9 @@ func _move_bowl(dt: float) -> void:
 		puppet.elbow[s] = Vector3(k * 0.40, -0.90, 0.35).lerp(Vector3(k * 1.05, -0.60, -0.15), smoothstep(0.0, 1.0, _elbows))
 	if is_instance_valid(_sheet):
 		_sheet.global_transform = global_transform * _sheet_way.frame(dt)
+	if load_ and is_instance_valid(load_.node):
+		load_.node.global_transform = global_transform * _load_way.frame(dt)
+		_pull_ropes()
 	if is_instance_valid(_stick):
 		_stick.global_transform = global_transform * _in_fist()
 	if not _holding:
@@ -659,6 +669,10 @@ func arrive(points: Array, slip := Callable(), sheet := Callable()) -> void:
 	var run := new_run()
 	state = "coming"
 	visible = true
+	if load_:
+		if not await _deliver(points, run): return
+		points = []
+		state = "coming"
 	if slip.is_valid():
 		if not await _order(points, slip, sheet, run): return
 		points = []
@@ -688,6 +702,160 @@ func _take_seat(run: int) -> void:
 		if float(Figure.of(kind, "visor_falls")) != 0.0:
 			await _visor_falls(run)
 		_pass_time(run)
+
+
+# ------------------------------------------------------------ something big, tied up with rope
+
+## It has this on its back when it comes. `node`: its zero is the ground under its middle. `place()`: where it is to stand, in the world
+func carry(node: Node3D, place: Callable) -> void:
+	load_ = {node = node, place = place}
+	node.visible = true
+	_load_box = _box_of(node)
+	_load_turn = Basis(Vector3.UP, PI * 0.5) if _load_box.size.x < _load_box.size.z else Basis()      # its flat side against the back
+	_load_way.jump(_on_back)
+	for s in 2:
+		hands[s].jump(_on_strap.bind(s))
+	close = Vector2(0.9, 0.9)
+	for i in 4:
+		var r := MeshInstance3D.new()
+		r.mesh = _rope()
+		r.top_level = true
+		add_child(r)
+		_ropes.append(r)
+
+
+static func _box_of(node: Node3D) -> AABB:
+	var out := AABB()
+	for m: MeshInstance3D in ([node] if node is MeshInstance3D else []) + node.find_children("*", "MeshInstance3D", true, false):
+		var t := Transform3D()
+		var n: Node3D = m
+		while n != node:
+			t = n.transform * t
+			n = n.get_parent()
+		var b := t * m.mesh.get_aabb()
+		out = b if out.size == Vector3.ZERO else out.merge(b)
+	return out
+
+
+static var _rope_mesh: Mesh
+
+static func _rope() -> Mesh:
+	if _rope_mesh == null:
+		var c := CylinderMesh.new()
+		c.top_radius = 0.011
+		c.bottom_radius = 0.011
+		c.height = 1.0
+		c.radial_segments = 5
+		c.rings = 0
+		c.cap_top = false
+		c.cap_bottom = false
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.36, 0.27, 0.16)
+		m.roughness = 1.0
+		m.metallic_specular = 0.0
+		c.material = m
+		_rope_mesh = c
+	return _rope_mesh
+
+
+## half as wide and as tall as it is when it hangs on the back
+func _load_size() -> Vector3:
+	return (_load_turn * _load_box.size).abs()
+
+
+func _on_back() -> Transform3D:
+	var c := puppet.joint("chest")
+	var turn: Basis = puppet.turn[puppet.at.chest]
+	var size := _load_size()
+	var mid := _load_turn * _load_box.get_center()
+	var low := maxf(-0.06 - size.y * 0.5, 0.34 - c.y)                        # not on the ground, whatever its height
+	var hang_ := Vector3(-mid.x, low - (mid.y - size.y * 0.5), float(Figure.of(kind, "back")) + 0.05 + size.z * 0.5 - mid.z)
+	return Transform3D(turn, c) * Transform3D(_load_turn, hang_)
+
+
+func _on_strap(s: int) -> Transform3D:
+	var k: float = Puppet.SIGN[s]
+	var turn: Basis = puppet.turn[puppet.at.chest]
+	return grip(s, puppet.joint("chest") + turn * Vector3(k * 0.135, -0.055, -0.195), turn * Vector3(-k * 0.25, 0.95, 0.10), turn * Vector3(-k * 0.55, 0.0, 0.85))
+
+
+## one rope over each shoulder: from the hand up, and down to what hangs there
+func _pull_ropes() -> void:
+	var turn: Basis = puppet.turn[puppet.at.chest]
+	var c := puppet.joint("chest")
+	var size := _load_size()
+	var node := global_transform.affine_inverse() * (load_.node as Node3D).global_transform
+	for s in 2:
+		var k: float = Puppet.SIGN[s]
+		var over := c + turn * Vector3(k * 0.125, 0.115, 0.03)
+		var fist: Vector3 = hands[s].now.origin + turn * Vector3(-k * 0.03, 0.06, 0.02)
+		var knot := node * (_load_turn.inverse() * (_load_turn * _load_box.get_center() + Vector3(k * minf(size.x * 0.3, 0.16), size.y * 0.30, -size.z * 0.5)))
+		_span(_ropes[s * 2], fist, over)
+		_span(_ropes[s * 2 + 1], over, knot)
+
+
+func _span(r: MeshInstance3D, a: Vector3, b: Vector3) -> void:
+	var y := b - a
+	var x := y.cross(Vector3(0.31, 0.22, 0.93)).normalized()
+	r.global_transform = global_transform * Transform3D(Basis(x, y, x.cross(y).normalized()), (a + b) * 0.5)
+
+
+## with all that on its back down the road, sets it down, and then it is a guest like everybody else
+func _deliver(points: Array, run: int) -> bool:
+	state = "bringing"
+	var quick := pace
+	pace *= 0.86
+	lean = Vector3(0.40, 0, 0)
+	var there := func() -> Vector3: return (load_.place.call() as Transform3D).origin
+	see(func() -> Variant: return there.call() if left_to_go() < 6.0 else null)
+	var from: Vector3 = points[-1] if points else spot
+	var p: Vector3 = there.call()
+	var stand := Paths.beside(p, _load_size().z * 0.5 + 0.46, from)
+	walk(points + Paths.way(from, stand), yaw_to(stand - p))                  # its back to the place
+	if not await _arrived(run):
+		pace = quick
+		return false
+	pace = quick
+	see(null)
+	tilt = Vector3(-0.1, 0.5, 0)                                             # over its shoulder: is there room?
+	if not await rest(0.45, run): return false
+	tilt = Vector3(-0.2, 0, 0)
+	shift = Vector3(0, -0.16, 0.05)                                          # down in the knees,
+	lean = Vector3(0.22, 0, 0)
+	if not await rest(0.40, run): return false
+	_load_way.go(_to_ground, 0.55, Vector3(0, 0.03, 0.05))                       # and off its back
+	if not await rest(0.56, run): return false
+	(load_.node as Node3D).global_transform = load_.place.call()
+	load_ = {}
+	for r in _ropes:
+		r.queue_free()
+	_ropes.clear()
+	unloads.emit()
+	close = Vector2(0.2, 0.2)
+	shift = Vector3.ZERO
+	lean = Vector3(-0.22, 0, 0)                                              # oh, that back
+	tilt = Vector3(0.25, 0, 0)
+	shrug = Vector2(0.04, 0.04)
+	for s in 2:
+		hands[s].go(_on_hip.bind(s), 0.5)
+	_hear("leather", puppet.joint("hips"), 0.8)
+	if not await rest(0.95, run): return false
+	shrug = Vector2.ZERO
+	lean = Vector3.ZERO
+	tilt = Vector3.ZERO
+	hands_free(0.5)
+	return true
+
+
+func _to_ground() -> Transform3D:
+	return global_transform.affine_inverse() * (load_.place.call() as Transform3D)
+
+
+## both hands in the small of its back
+func _on_hip(s: int) -> Transform3D:
+	var k: float = Puppet.SIGN[s]
+	var h := puppet.joint("hips")
+	return grip(s, h + Vector3(k * 0.20, 0.10, 0.04), Vector3(-k * 0.55, -0.25, 0.75), Vector3(-k * 0.8, 0, -0.5))
 
 
 # ------------------------------------------------------------ its wish on a slip of paper, and coins
