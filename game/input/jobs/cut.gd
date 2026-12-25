@@ -156,7 +156,7 @@ func _feel(food: Food) -> void:
 		but.append(f.hand().held.get_rid())
 	var y := food.global_position.y
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(_at.x, y + 0.02, _at.z), Vector3(_at.x, y - 0.2, _at.z), 1 | Item.LAYER, but))
-	_floor = hit.position.y if hit else Kitchen.TOP
+	_floor = hit.position.y if hit else f.cook.kitchen.top_at(Vector2(_at.x, _at.z))
 	_top = _floor
 	var own: Array[RID] = []
 	if f.hand().held:
@@ -286,8 +286,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	_turn(f.turn, dt)
 	_want += f.cook.facing() * Vector3(drag.x, 0, drag.y) * (FINGER if f.by_finger else MOUSE)
 	_want = _at + _flat(_want - _at).limit_length(0.07)          # it never runs far behind
-	_want.x = clampf(_want.x, -Kitchen.TABLE.x, Kitchen.TABLE.x)
-	_want.z = clampf(_want.z, -Kitchen.TABLE.y, Kitchen.TABLE.y)
+	_want = f.cook.kitchen.table_at(Vector2(_at.x, _at.z)).keep(_want)
 	_run(dt)
 	return _pose()
 
