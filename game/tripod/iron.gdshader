@@ -8,9 +8,15 @@ uniform sampler2D tile_a : source_color, filter_nearest_mipmap_anisotropic, repe
 uniform sampler2D tile_b : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tile_c : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;
 uniform float ragged = 1.6;
+uniform float middling = 0.12;           // how bright the first tile is, about: copper is brighter than old iron
 uniform bool soot = true;                // the third tile is soot, with sparks crawling in it. If not it is wood, which has no shine
 uniform vec3 fire_at = vec3(0.0, 0.3, 0.0);
 uniform vec3 fire_light = vec3(0.0);
+uniform vec3 hearth_at = vec3(0.0);      // a second fire of its own, close to it: the big pot stands on one
+uniform vec3 hearth_light = vec3(0.0);
+uniform float polish = 0.0;              // copper: a dull mirror, bent by every dent of the hammer
+uniform vec3 sky_up = vec3(0.5);         // what stands in it, filled in hour by hour by look/night.gd
+uniform vec3 sky_down = vec3(0.3);
 uniform vec3 sky : source_color = vec3(0.40, 0.38, 0.42);
 varying vec3 at;
 varying vec3 face;
@@ -26,7 +32,7 @@ void fragment() {
 	vec3 b = texture(tile_b, UV).rgb;
 	vec3 c = texture(tile_c, UV).rgb * (soot ? vec3(1.0) : vec3(0.95, 0.60, 0.36));       // the dark wood of the ladle's handle
 	float grit = dot(a, GREY);                                   // where the iron is rubbed bright
-	float bite = sqrt(grit) - 0.12;
+	float bite = sqrt(grit) - middling;
 	float rusty = step(0.5, COLOR.g + bite * ragged * step(0.01, COLOR.g));
 	float third = soot ? step(0.5, COLOR.b - bite * ragged * step(0.01, COLOR.b)) : COLOR.b;
 	vec3 col = mix(a, b, rusty);
@@ -39,7 +45,24 @@ void fragment() {
 	float nl = clamp((dot(normalize(face), to) / sqrt(d2 + 0.01) + 0.60) / 1.60, 0.0, 1.0);
 	float reach = clamp(1.0 - d2 / 140.0, 0.0, 1.0);
 	vec3 glow = fire_light * (nl * nl * COLOR.a * reach * reach / (0.24 + d2 * 1.0));
+	to = hearth_at - at;
+	d2 = dot(to, to);
+	nl = clamp((dot(normalize(face), to) / sqrt(d2 + 0.01) + 0.25) / 1.25, 0.0, 1.0);
+	glow += hearth_light * (nl * nl * COLOR.a / (0.22 + d2 * 2.4));
 	EMISSION = (col + vec3(0.010 + 0.10 * worn)) * glow;
+	if (polish > 0.0) {
+		const float STEP_ = 2.0 / 256.0;
+		vec2 dent = vec2(dot(texture(tile_a, UV + vec2(STEP_, 0.0)).rgb, GREY), dot(texture(tile_a, UV + vec2(0.0, STEP_)).rgb, GREY)) - vec2(grit);
+		vec3 n = normalize(face);
+		vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-4, 0.0, 0.0));
+		n = normalize(n - (side * dent.x + cross(n, side) * dent.y) * 3.0);
+		vec3 r = reflect(normalize(at - CAMERA_POSITION_WORLD), n);
+		vec3 seen = mix(sky_down * 0.5, sky_up, smoothstep(-0.25, 0.75, r.y) * smoothstep(-0.2, 0.35, r.y));
+		seen += fire_light * 0.22 * pow(max(dot(r, normalize(fire_at - at)), 0.0), 9.0);
+		seen += hearth_light * 0.5 * pow(max(dot(r, normalize(hearth_at - at)), 0.0), 6.0);
+		vec3 own = col / max(max(col.r, max(col.g, col.b)), 0.02);
+		EMISSION += own * own * seen * polish * COLOR.r * (1.0 - rusty) * (1.0 - third);
+	}
 	if (soot) {                                                  // sparks eat their way through the soot
 		float n = texture(tile_c, UV * 1.7).g * 9.0 + TIME * 0.10;
 		float hot = smoothstep(0.93, 1.0, fract(n)) * step(0.5, COLOR.b) * step(0.6, COLOR.a);

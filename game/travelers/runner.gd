@@ -54,6 +54,9 @@ static func wear(who: Cook, seat: int) -> Runner:
 func follow(dt: float) -> void:
 	if dt <= 0.0:
 		return
+	if cook.sits.is_valid():
+		_ride(cook.sits.call(), dt)
+		return
 	_soles = cook.head.y - EYES + 0.05
 	var high := _ground(Vector3(cook.head.x, 0, cook.head.z))
 	var was_air := air
@@ -83,6 +86,31 @@ func follow(dt: float) -> void:
 	frame(dt)
 	for n in 2:
 		_arm(n, dt)
+
+
+## it sits in the wheelbarrow and holds on to both sides: `on` is the place it sits on, looking ahead
+func _ride(on: Transform3D, dt: float) -> void:
+	_t += dt
+	_new = true                                                            # when it gets out it begins anew
+	transform = on
+	yaw = on.basis.get_euler().y
+	puppet.hips = Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(0, 0.115, 0.0))
+	var look := clampf(angle_difference(yaw, cook.yaw), -1.3, 1.3)
+	puppet.back = Vector3(-0.10 + 0.02 * sin(_t * 2.0), look * 0.4, 0)
+	puppet.shrug = [0.03, 0.03]
+	puppet.neck = Basis(Vector3.UP, look) * Basis(Vector3.RIGHT, clampf(cook.pitch * 0.75, -0.9, 0.6))
+	puppet.bones.scale = Vector3.ONE
+	puppet.trunk()
+	for s in 2:
+		puppet.foot[s] = Transform3D(Basis(Vector3.RIGHT, 0.55), Vector3(Puppet.SIGN[s] * 0.115, puppet.ankle + 0.045, -0.50))
+		puppet.toe[s] = 0.0
+		var h: Hand = cook.hands[s]
+		if h.held == null and h.mood == "rest":
+			var k: float = Puppet.SIGN[s]
+			h.aim = on * Transform3D(_hand_turn(Vector3(k * 0.25, -0.75, -0.62), Vector3(-k, -0.2, 0)), Vector3(k * 0.315, 0.215, -0.08))
+		puppet.hand[s] = Transform3D(Basis(), (transform * puppet.bones.transform).affine_inverse() * h.shown.origin)
+		puppet.elbow[s] = Vector3(Puppet.SIGN[s] * 0.8, -0.5, 0.4)
+	puppet.limbs(dt)
 
 
 ## somebody ran into it: metres a second, in the world
