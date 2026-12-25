@@ -146,7 +146,7 @@ func grams(it: Item) -> float:
 
 
 func thickness(it: Item) -> float:
-	var t: float = it.thin() if it is Food else 0.03
+	var t: float = it.call("thin") if it.has_method("thin") else 0.03
 	return t * (1.0 - 0.7 * of(it).fine)
 
 
@@ -188,6 +188,8 @@ func _in_pots(dt: float) -> void:
 		if not it.afloat or it.inside == null or not soups.brews.has(it.inside.id) or dry.has(it.inside.id) or it.inside.card.has("pool"):      # a frying pan tells by itself
 			continue
 		var b: Brew = soups.brews[it.inside.id]
+		if it is Catch:                                      # a live fish in a bucket is no food yet
+			continue
 		var hot := Larder.boils(b.heat)
 		if hot <= 0.0 and b.heat < Morsel.AIR + 5.0:
 			continue

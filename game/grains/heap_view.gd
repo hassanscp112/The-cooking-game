@@ -1,17 +1,18 @@
 class_name HeapView
 extends Node3D
-## What a heap in a vessel looks like: a net that stands as high as the heap, and some single grains on top of it.
+## What a heap in a vessel looks like: a net that stands as high as the heap, and pieces of golden crust
+## where some of it lies.
 
 const SPOKES := 36
 const ROUNDS := 11
 static var _net: ArrayMesh
-static var _one: ArrayMesh
+static var _piece: ArrayMesh
 static var _tiles := {}
 
 var top := MeshInstance3D.new()
-var some := MultiMeshInstance3D.new()
+var gold: MultiMeshInstance3D            # the pieces of crust, once there are any
+var gold_mat: ShaderMaterial
 var mat := ShaderMaterial.new()
-var grain_mat := ShaderMaterial.new()
 var _high := ImageTexture.new()
 var _shares := ImageTexture.new()
 var _tints := ImageTexture.new()
@@ -19,38 +20,20 @@ var _near := PackedInt32Array()          # for the places outside the vessel: th
 var _set := {}
 var _wait := 0.0
 var _cake := 0.0
+var _tall := 0.05
 
 
 func _init(m: Mass) -> void:
 	if _net == null:
 		_net = _disc()
-		_one = grain(6)
 	top.mesh = _net
 	mat.shader = preload("res://grains/heap.gdshader")
-	grain_mat.shader = preload("res://grains/grain.gdshader")
 	top.material_override = mat
 	top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var r := m.rim
 	var hi := r.y + r.x * 1.4
 	top.custom_aabb = AABB(Vector3(-r.x, 0, -r.x), Vector3(r.x * 2, hi, r.x * 2))
 	add_child(top)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_custom_data = true
-	mm.mesh = _one
-	mm.instance_count = clampi(int(r.x * r.x * PI * 5200.0), 26, 330)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	for i in mm.instance_count:
-		var a := rng.randf() * TAU
-		var d := sqrt(rng.randf()) * 0.485
-		mm.set_instance_custom_data(i, Color(0.5 + cos(a) * d, 0.5 + sin(a) * d, rng.randf(), rng.randf()))
-	some.multimesh = mm
-	some.material_override = grain_mat
-	some.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	some.custom_aabb = top.custom_aabb
-	some.visibility_range_end = 2.1
-	add_child(some)
 	var w := []
 	for p: Array in m.wall:
 		w.append(Vector2(p[0], p[1]))
@@ -59,7 +42,6 @@ func _init(m: Mass) -> void:
 	both("field", m.cell * Mass.N)
 	mat.set_shader_parameter("wall", w)
 	mat.set_shader_parameter("walls", mini(m.wall.size(), 8))
-	grain_mat.set_shader_parameter("wide", r.x)
 	_near.resize(Mass.N * Mass.N)
 	for i in _near.size():
 		_near[i] = i
@@ -76,7 +58,8 @@ func both(what: String, v: Variant) -> void:
 		return
 	_set[what] = v
 	mat.set_shader_parameter(what, v)
-	grain_mat.set_shader_parameter(what, v)
+	if gold_mat:
+		gold_mat.set_shader_parameter(what, v)
 
 
 static func picture(look: int) -> Texture2D:
@@ -90,11 +73,14 @@ func show_lot(l: Lot, dt: float, far: float) -> void:
 	if not visible:
 		return
 	_wait -= dt
-	var due := l.whole
-	if absf(_cake - due) > 0.001:                            # touched: it is a heap like any other from there on
-		_cake = move_toward(_cake, due, dt * 5.0) if _cake >= 0.0 else due
-		both("cake", Vector3(l.round, m.low[Mass.N * Mass.N / 2 + Mass.N / 2] + m.ml * 1e-6 / (PI * l.round * l.round), _cake))
-		some.multimesh.visible_instance_count = -1 if _cake < 0.5 else some.multimesh.instance_count / 6
+	var due := smoothstep(0.35, 0.60, l.stands) if m.skin else 0.0
+	if l.whole > 0.0:
+		_tall = m.low[Mass.N * Mass.N / 2 + Mass.N / 2] + m.ml * 1e-6 / (PI * l.round * l.round)
+	if absf(_cake - due) > 0.001:                            # it stands like a cake, also with a piece out of it, until most of it is gone
+		_cake = move_toward(_cake, due, dt * 5.0)
+		both("cake", Vector3(l.round, _tall, _cake))
+	var cut := move_toward(float(_set.get("cut", 0.0)), 1.0 - l.whole, dt * 6.0)
+	both("cut", cut)
 	if not m.changed or _wait > 0.0:
 		return
 	_wait = 0.028 if far < 1.6 else 0.07 if far < 3.0 else 0.2
@@ -102,10 +88,14 @@ func show_lot(l: Lot, dt: float, far: float) -> void:
 	var n := Mass.N * Mass.N
 	var d := PackedFloat32Array()
 	d.resize(n * 2)
+	var golden := 0.0
 	for i in n:
 		var j := _near[i]
 		d[i * 2] = m.h[j]
 		d[i * 2 + 1] = m.h[j] - m.low[j]
+		if m.tint[j].a > golden and d[i * 2 + 1] > 0.003:
+			golden = m.tint[j].a
+	_pieces(golden > 0.03 and (_cake < 0.9 or l.whole < 0.5), m)
 	_put(_high, "heights", Image.create_from_data(Mass.N, Mass.N, false, Image.FORMAT_RGF, d.to_byte_array()), Image.FORMAT_RGH)
 	both("plain", m.plain)
 	if m.plain:
@@ -114,6 +104,65 @@ func show_lot(l: Lot, dt: float, far: float) -> void:
 	else:
 		_put(_shares, "shares", Image.create_from_data(Mass.N, Mass.N, false, Image.FORMAT_RGBAF, _over_edge(m.share)), Image.FORMAT_RGBA8)
 		_put(_tints, "tints", Image.create_from_data(Mass.N, Mass.N, false, Image.FORMAT_RGBAF, _over_edge(m.tint)), Image.FORMAT_RGBA8)
+
+
+## crust that broke lies on it in sheets
+func _pieces(any: bool, m: Mass) -> void:
+	if gold:
+		gold.visible = any
+	if not any or gold:
+		return
+	if _piece == null:
+		_piece = _sheet()
+	gold = MultiMeshInstance3D.new()
+	gold_mat = ShaderMaterial.new()
+	gold_mat.shader = preload("res://grains/crust.gdshader")
+	for k: String in _set:
+		gold_mat.set_shader_parameter(k, _set[k])
+	gold_mat.set_shader_parameter("grains", preload("res://grains/grains.png"))
+	gold_mat.set_shader_parameter("wide", m.rim.x)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = _piece
+	mm.instance_count = clampi(int(m.rim.x * m.rim.x * PI * 1500.0), 10, 90)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for i in mm.instance_count:                              # evenly, not in clumps
+		var a := i * 2.39996 + rng.randf() * 0.7
+		var r := sqrt((i + 0.4) / mm.instance_count) * 0.46
+		mm.set_instance_transform(i, Transform3D())          # unset, a graphics card reads zeros here and draws nothing
+		mm.set_instance_custom_data(i, Color(0.5 + cos(a) * r, 0.5 + sin(a) * r, rng.randf(), rng.randf()))
+	gold.multimesh = mm
+	gold.material_override = gold_mat
+	gold.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gold.custom_aabb = top.custom_aabb
+	gold.visibility_range_end = 5.0
+	add_child(gold)
+
+
+## an uneven piece of crust, about three centimetres, bent like the pot it comes from. UV.x: how near its rim, UV.y: 1 its golden side,
+## 0 its white underside. The shader bites the rim off along the grains
+static func _sheet() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var long := [0.0185, 0.0165, 0.0125, 0.0140, 0.0175, 0.0170, 0.0120, 0.0130, 0.0165, 0.0150]
+	var up := []
+	var low := []
+	for i in long.size():
+		var a := TAU * i / long.size() + 0.2
+		var p := Vector3(cos(a) * long[i], 0, sin(a) * long[i])
+		up.append(p + Vector3.UP * (0.0032 - 8.0 * long[i] * long[i]))
+		low.append(p * 0.90 + Vector3.UP * (-0.0003 - 8.0 * long[i] * long[i]))
+	for i in long.size():
+		var k := (i + 1) % long.size()
+		for v: Array in [[Vector3(0, 0.0032, 0), 0.0, 1.0], [up[i], 1.0, 1.0], [up[k], 1.0, 1.0], [low[i], 0.80, 0.0], [low[k], 0.80, 0.0], [up[i], 0.84, 0.45],
+				[up[i], 0.84, 0.45], [low[k], 0.80, 0.0], [up[k], 0.84, 0.45]]:
+			st.set_uv(Vector2(v[1], v[2]))
+			var out: Vector3 = (v[0] as Vector3) * Vector3(26, 0, 26)
+			st.set_normal((out + Vector3.UP).normalized() if v[2] == 1.0 else out.normalized())
+			st.add_vertex(v[0])
+	return st.commit()
 
 
 func _over_edge(c: PackedColorArray) -> PackedByteArray:
@@ -172,8 +221,8 @@ func dress(l: Lot) -> void:
 	both("mush", snappedf(maxf(smoothstep(1.2, 1.9, l.done), l.broken * 0.7), 0.02))
 	both("shine", snappedf(clampf(l.oil / maxf(l.grams() * 0.06, 1.0), 0.0, 0.7) + 0.35 * l.wet(), 0.02))
 	both("size", snappedf(s * grown, 0.01))
+	both("soft", snappedf(cooked, 0.05))
 	both("loose", snappedf((0.35 + 0.65 * maxf(l.loose, 1.0 - cooked)) * (1.0 - smoothstep(1.2, 1.7, l.done)), 0.02))
-	some.visible = fine < all * 0.5 or all == 0.0
 
 
 static func _disc() -> ArrayMesh:
@@ -208,7 +257,7 @@ static func _disc() -> ArrayMesh:
 
 
 ## one grain of rice, half as big again as life, along x; `more`: a small bunch of them
-static func grain(sides: int, more := 1, seed_ := 3) -> ArrayMesh:
+static func grain(sides: int, more := 1, seed_ := 3, wide := 0.0042) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
@@ -216,7 +265,7 @@ static func grain(sides: int, more := 1, seed_ := 3) -> ArrayMesh:
 	sides = mini(sides, 4)
 	for n in more:
 		var b := Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)) if more > 1 else Basis()
-		var at := Vector3(rng.randfn(0, 0.0042), rng.randfn(0, 0.0042), rng.randfn(0, 0.0042)) if more > 1 else Vector3.ZERO
+		var at := Vector3(rng.randfn(0, wide), rng.randfn(0, wide), rng.randfn(0, wide)) if more > 1 else Vector3.ZERO
 		var line := [[-0.0050, 0.0], [-0.0034, 0.0013], [0.0034, 0.0013], [0.0050, 0.0]]
 		for i in 3:
 			for s in sides:
@@ -226,8 +275,6 @@ static func grain(sides: int, more := 1, seed_ := 3) -> ArrayMesh:
 					var r: float = line[c[0]][1]
 					q.append([at + b * Vector3(line[c[0]][0], cos(a) * r, sin(a) * r), b * Vector3(signf(line[c[0]][0]) * 0.35, cos(a), sin(a)).normalized()])
 				for k: int in [0, 1, 2, 0, 2, 3]:
-					if i == 0 and k == 1 and false:
-						continue
 					st.set_normal(q[k][1])
 					st.add_vertex(q[k][0])
 	st.index()

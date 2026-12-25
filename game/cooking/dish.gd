@@ -11,6 +11,7 @@ class_name Dish
 ##     taste     salt in grams in 100 g, everything else as strongly as one feels it (1: clearly there), see Flavour
 ##     muddy     0 to 1: too many tastes, none of them leads
 ##     word      the first thing somebody would say: good, bland, salty, sour, bitter, spicy, sweet, fatty, smoky, muddy
+##     lumps     0 smooth to 1: flour that nobody stirred in
 ##     kinds     {carrot = share by weight ...}, also what is only left of it in the soup
 ##     biggest   centimetres of the biggest piece
 ##     dry       0 juicy to 1
@@ -45,7 +46,7 @@ static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
 	if all == null:
 		return {}
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
-	if soups and soups.brews.has(thing.id) and not soups.brews[thing.id].empty():
+	if soups and soups.brews.has(thing.id) and not soups.brews[thing.id].empty() and (soups.brews[thing.id].amount() > 40.0 or not _served_on(kitchen, thing)):
 		var bites := []
 		for id in soups.bits.of_things(thing.id):
 			if kitchen.thing(id):
@@ -66,6 +67,11 @@ static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
 	if together:
 		parts.push_front(sum({bites = together}))
 	return {} if parts.is_empty() else parts[0] if parts.size() == 1 else plate(parts)
+
+
+## food lies on it: a little oil or juice that ran onto the plate along with it doesn't make it a soup
+static func _served_on(kitchen: Kitchen, thing: Item) -> bool:
+	return kitchen.riders(thing).any(func(o: Item) -> bool: return o.card.get("food", false) or o.card.has("eaten"))
 
 
 ## everything about it from what is in it
@@ -101,6 +107,20 @@ static func sum(said: Dictionary) -> Dictionary:
 			Flavour.add(tastes, Flavour.of(k.substr(1), g), 1.0 - float(Larder.line(k.substr(1)).gives))
 			big = maxf(big, 0.02)
 			fills += g * float(Larder.line(k.substr(1)).fills)
+		for k in brew.swimmers():                                  # lentils, rice, peas: they weigh what they drank as well
+			var g := brew.grams_of(k)
+			var l := Larder.line("flour" if k == "lump" else k)
+			var done := brew.done_of(k)
+			var with := g + brew.water_in(k)
+			grams += g - Brew.room_of("%" + k, g)
+			solid += with
+			shares["raw" if done < DONE and l.secs > 0.0 else "over" if done > OVER else "right"] += with
+			if l.risky and done < SAFE:
+				risky += g
+			_more(kinds, "flour" if k == "lump" else k, with)
+			Flavour.add(tastes, Flavour.of("flour" if k == "lump" else k, g, done), 1.0 - float(l.gives) * minf(done, 1.0))
+			fills += g * float(l.fills)
+			big = maxf(big, 0.014 if k == "lump" else 0.006)
 	for b: Dictionary in bites:
 		var l := Larder.line(b.kind)
 		var g: float = b.grams
@@ -152,6 +172,7 @@ static func sum(said: Dictionary) -> Dictionary:
 		colour = brew.colour() if brew and not brew.empty() else Color(c.x, c.y, c.z) / maxf(solid, 1.0),
 		raw = shares.raw, right = shares.right, over = shares.over, burnt = shares.burnt,
 		taste = met, muddy = Flavour.muddy(feels), word = Flavour.first_word(met, Flavour.muddy(feels)),
+		lumps = clampf(brew.grams_of("lump") / maxf(grams, 1.0) * 20.0, 0.0, 1.0) if brew else 0.0,
 		kinds = kinds, biggest = big * 100.0, dry = dry / maxf(solid, 1.0), fills = fills / grams, bad = "", parts = [],
 	}
 	out.colour.a = 1.0

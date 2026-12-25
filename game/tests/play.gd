@@ -235,7 +235,9 @@ func _do(c: String) -> void:
 		"swap":                                             # the other hand leads
 			f.swap = true
 			await get_tree().process_frame
-		"hands":                                            # what is in the right and the left one, who leads, and what pressing would do
+		"hands":                                            # hands NAME (left): the hand of this moment, from the cook's eyes and from both sides
+			await HandShots.take(main, out.path_join(w[1] + ".png"), ["eyes", "left", "right"], int(w.size() > 2))
+		"both":                                             # what is in the right and the left one, who leads, and what pressing would do
 			print("HANDS right %s left %s leads %s job %s over %s" % (main.kitchen.my_cook().hands.map(func(h: Hand) -> String: return h.held.kind if h.held else "-")
 				+ [["right", "left"][f.lead], f.job, f.over.kind if f.over else "-"]))
 		"lift_finger":
@@ -245,7 +247,7 @@ func _do(c: String) -> void:
 		"batch":
 			var b: Batch = main.kitchen.get_node("Bakery").batch(thing("trough"))
 			print("BATCH one %.2f off %.2f middle %.3v flour %.0f water %.0f high %.3f" % [b.one, b.off, b.middle(), b.flour(), b.water(), b.highest()])
-		"fill":                                             # fill trough flour 500 [x z]: it falls in there
+		"fill" when "=" not in c:                                             # fill trough flour 500 [x z]: it falls in there
 			var v := thing(w[1])
 			var at := v.global_transform * Vector3(float(w[4]) if w.size() > 5 else 0.0, 0.05, float(w[5]) if w.size() > 5 else 0.0)
 			main.kitchen.get_node("Bakery").pour_in(v, {w[2]: float(w[3])}, 20.0, at)
@@ -264,6 +266,10 @@ func _do(c: String) -> void:
 			me.place = rt.out(Vector2(float(w[1]), float(w[2])))
 			me.yaw = me.table_yaw()
 			f.look = Vector2.ZERO
+		"tto":                                              # tto X Y Z: looks at a place, seen from the rice table
+			var rt := DolmaStation.at(main.kitchen).table
+			var there := rt.out(Vector2(float(w[1]), float(w[3])))
+			await _look(func() -> Vector3: return Vector3(there.x, float(w[2]), there.y), 0.3)
 		"tcam":                                             # tcam X Y Z TX TY TZ FOV: like cam, seen from the rice table
 			var rt := DolmaStation.at(main.kitchen).table
 			var ca := rt.out(Vector2(float(w[1]), float(w[3])))
@@ -347,8 +353,6 @@ func _do(c: String) -> void:
 			main.set_process(true)
 			main.kitchen.my_cook().camera.make_current()
 			main.view.use_camera(main.kitchen.my_cook().camera)
-		"hands":                                            # hands NAME (left): the hand of this moment, from the cook's eyes and from both sides
-			await HandShots.take(main, out.path_join(w[1] + ".png"), ["eyes", "left", "right"], int(w.size() > 2))
 		"shot":
 			RenderingServer.render_loop_enabled = true
 			for i in 2:
@@ -391,7 +395,7 @@ func _do(c: String) -> void:
 				full.pile.add(PackedFloat32Array([Shawarma._breaks_at(lo), 0.020 + 0.012 * fmod(lo * 5.0, 1.0), 0.6, 0.55 + 0.45 * fmod(lo * 9.0, 1.0), float(w.size() > 3), 0.12 * fmod(lo * 3.0, 1.0), 0.0, lo]),
 						(fmod(lo * 11.0, 1.0) - 0.5) * 0.40, (fmod(lo * 7.0, 1.0) - 0.5) * 0.08)
 			main.kitchen.get_node("Shawarma")._show_pile(full)
-		"stuffed":                                          # stuffed X Y Z YAW HANDFULS [chicken]: a flatbread lies there with shaved meat in it
+		"stuffed" when w[1].is_valid_float():                                          # stuffed X Y Z YAW HANDFULS [chicken]: a flatbread lies there with shaved meat in it
 			var sw: Shawarma = main.kitchen.get_node("Shawarma")
 			var br: Flatbread = main.kitchen.make("flatbread", main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, float(w[4])), Vector3(float(w[1]), float(w[2]), float(w[3]))))
 			for i in int(w[5]):
@@ -460,6 +464,8 @@ func _do(c: String) -> void:
 			for it in main.kitchen.items:
 				if it is Mince or it is Basin:
 					print("NOTE %s %d at %s: %.0f g %s mixed %.2f worked %.2f fine %.2f high %.0f mm wide %.0f mm" % [it.kind, it.id, it.global_position.snappedf(0.001), it.mix.grams(), it.mix.parts, it.mix.mixed, it.mix.worked, it.mix.fine, it.mound.peak() * 1e3, it.mound.reach() * 1e3])
+		"live":                                             # from here on every frame is drawn, also between pictures: soup, smoke and falling leaves need that
+			RenderingServer.render_loop_enabled = true
 		"frames":                                           # frames 1, frames 0: every frame from here to there as jpg (run with --fixed-fps 24)
 			_film = w[1] == "1"
 			RenderingServer.render_loop_enabled = _film
@@ -482,7 +488,6 @@ func _do(c: String) -> void:
 				r.seed = float(i % 2) + fmod(i * 0.377, 0.97)
 				r.tight = float(w[2]) if w.size() > 2 else 0.2
 				r.fill = Lot.handful({rice = 17.0, lamb = 17.0, onion = 5.0, parsley = 1.0, dill = 0.6, tomato_paste = 1.6, "~salt" = 0.36})
-				r.salt = 0.36
 				if w.size() > 3:                             # pack N tight cooked
 					r.skin = float(w[3])
 					r.done = float(w[3])
@@ -493,6 +498,39 @@ func _do(c: String) -> void:
 				var q := t.basis.get_rotation_quaternion()
 				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w]), t.origin + Vector3.UP * 0.05])
 			print("SAY packed ", pk.what.size(), " high ", snappedf(pk.top(), 0.001), " level ", snappedf(pk.level(), 0.001), " firm ", snappedf(pk.firm(), 0.01), " ml ", roundi(pk.ml()))
+		"veg":                                              # veg STATE: a row of vegetables on the board: 0 shut, 1 open, 2 filled
+			var rb := thing("roll_board") as RollBoard
+			var ds := DolmaStation.at(main.kitchen)
+			for i in 5:
+				ds.tell(rb, "lay", [i, randf(), Transform3D(Basis(), Vector3(0, 0.3, 0)), Wrap.CUPS[(i * 3) % 4]])
+				if w[1] != "0":
+					ds.tell(rb, "core", [i])
+				if w[1] == "2":
+					var h := Lot.handful({rice = 17.0, lamb = 17.0, onion = 5.0, parsley = 1.0, dill = 0.6, tomato_paste = 1.6, "~salt" = 0.36})
+					ds.tell(rb, "fill", [i, h.parts, 60.0])
+		"stuffed":                                          # stuffed KIND N [cooked] [burnt] [ml]: so many of that kind lie in the wide pot too
+			var ds := DolmaStation.at(main.kitchen)
+			var pot := thing("wide_pot")
+			var pk := ds.pack_of(pot)
+			var near := Vector2(0, 0.13)
+			for i in int(w[2]):
+				var r := Wrap.new()
+				r.kind = w[1] if w[1] != "cup" else Wrap.CUPS[i % 4]
+				r.seed = Wrap.new_seed(r.kind)
+				r.tight = 0.2
+				r.open = 1.0 if r.cup() else 0.0
+				if r.kind != "rib":
+					r.fill = Lot.handful({rice = 17.0, lamb = 17.0, onion = 5.0, parsley = 1.0, dill = 0.6, tomato_paste = 1.6, "~salt" = 0.36})
+					r.fill.ml = (30.0 if r.kind == "onion" else 42.0 if r.kind == "leaf" else float(Wrap.BODY[r.kind][1])) if w.size() < 6 else float(w[5])
+				var far := float(w[3]) if w.size() > 3 else 0.0
+				for k: String in ["skin", "done", "meat", "sauce"]:
+					r.set(k, far)
+				r.black = float(w[4]) if w.size() > 4 else 0.0
+				var t := pk.place(r, near, fmod(r.seed * 7.31, 1.0))
+				near = Vector2(t.origin.x, t.origin.z).rotated(0.6)
+				var q := t.basis.get_rotation_quaternion()
+				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w]), t.origin + Vector3.UP * 0.05])
+			print("SAY packed ", pk.what.size(), " high ", snappedf(pk.top(), 0.001), " firm ", snappedf(pk.firm(), 0.01))
 		"cooked":                                           # what the pot has done to the rolls so far
 			for id: int in DolmaStation.at(main.kitchen).packs:
 				var pk: Pack = DolmaStation.at(main.kitchen).packs[id]
@@ -504,8 +542,9 @@ func _do(c: String) -> void:
 				pk.rested = float(w[1])
 				pk.press(0.3)
 				pk.press(0.3)
-		"cake":                                             # cake N Q: so many cooked rolls lie on the big tray, turned over this well
-			await _do("pack %s 0.2 1" % w[1])
+		"cake", "turnover":                                 # cake N Q: so many cooked rolls lie on the big tray, turned over this well. turnover Q: whatever is packed
+			if w[0] == "cake":
+				await _do("pack %s 0.2 1" % w[1])
 			var ds := DolmaStation.at(main.kitchen)
 			var fl := PotFlip.new()
 			fl.pot = thing("wide_pot").id
@@ -513,21 +552,71 @@ func _do(c: String) -> void:
 			fl.base = thing("wide_pot").global_transform
 			fl.high = DolmaStation._rim(thing("wide_pot"))
 			ds._turned_over(fl)
-			ds._opens(fl, float(w[2]), 7, 0.5)
+			ds._opens(fl, float(w[-1]), 7, 0.5)
 		"rice":                                             # rice VESSEL GRAMS [drunk g] [done] [starch] [loose] [crust]: so much of it lies in there
 			var g := Grains.at(main.kitchen)
 			var n := func(i: int, or_: float) -> float: return float(w[i]) if w.size() > i else or_
 			g._arrive(thing(w[1]).id, Lot.handful({rice = float(w[2])}, {drunk = n.call(3, 0.0), done = n.call(4, 0.0), starch = n.call(5, 1.0), loose = n.call(6, 1.0), crust = n.call(7, 0.0), heat = 95.0 if n.call(4, 0.0) > 0.0 else 15.0}), Vector2.ZERO, g.lot(thing(w[1])).heap.rim.x * 0.9 if g.lot(thing(w[1])) else 0.1)
+			g.lot(thing(w[1])).crust = n.call(7, 0.0)
+		"golden":                                           # golden VESSEL MUCH: cooked rice with so much crust in it
+			var hh := Lot.handful({rice = 60.0}, {drunk = 90.0, done = 1.0, starch = 0.15, loose = 0.8, heat = 90.0})
+			hh.tint.a = float(w[2])
+			Grains.at(main.kitchen)._arrive(thing(w[1]).id, hh, Vector2.ZERO, 0.06)
+			await get_tree().create_timer(0.4).timeout
+			for v: Node in thing(w[1]).get_children():
+				if v is HeapView:
+					print("SAY gold ", v.gold, " seen ", v.gold.visible if v.gold else false)
 		"pour":                                             # pour VESSEL WHAT ML DEGREES
 			(main.kitchen.get_node("Liquids") as Liquids).fill(thing(w[1]), {w[2]: float(w[3])}, float(w[4]))
 		"fire":                                             # fire 0..1: the clay stove's door
 			DolmaStation.at(main.kitchen).goal = float(w[1])
+		"dish":                                             # dish THING: what somebody who eats it would say
+			var di := Dish.of(main.kitchen, thing(w[1]))
+			var short := func(d: Dictionary) -> String: return ", ".join(d.keys().filter(func(k: String) -> bool: return d[k] >= 0.03).map(func(k: String) -> String: return "%s %.2f" % [k, d[k]]))
+			if di:
+				print("SAY dish ", w[1], ": ", di.what, " ", di.word, " bad '", di.bad, "' ", roundi(di.grams), " g, ", roundi(di.heat), " deg, raw ", snappedf(di.raw, 0.01), " right ", snappedf(di.right, 0.01), " over ", snappedf(di.over, 0.01), " burnt ", snappedf(di.burnt, 0.01), " dry ", snappedf(di.dry, 0.01), " fills ", snappedf(di.fills, 0.01), " biggest ", snappedf(di.biggest, 0.1))
+				print("SAY   tastes ", short.call(di.taste), "; of ", short.call(di.kinds))
+			else:
+				print("SAY dish ", w[1], ": nothing to eat")
+		"eaten":                                            # eaten THING SHARE: so much of it is gone. What fingers bring up from it hangs over it
+			for old in get_tree().get_nodes_in_group("fingers"):
+				old.queue_free()
+			var up: Node3D
+			for part in main.kitchen.parts:
+				if up == null and part.has_method("handful"):
+					up = part.handful(thing(w[1]))
+			for part in main.kitchen.parts:
+				if part.has_method("eaten_from"):
+					part.eaten_from(thing(w[1]), float(w[2]))
+			if up:
+				up.add_to_group("fingers")
+				add_child(up)
+				up.global_position = thing(w[1]).global_position + Vector3(0, 0.14, 0)
 		"fast":                                             # fast X: time runs X times as fast
 			Engine.time_scale = float(w[1])
+		"door":                                             # looks at the grip of the clay stove's iron door
+			await _look(func() -> Vector3: return DolmaStation.at(main.kitchen).handle(), 0.3)
+		"meals":                                            # all rice and dolma there is, for comparing two players
+			var ms := DolmaStation.at(main.kitchen)
+			for id: int in ms.packs:
+				var pk: Pack = ms.packs[id]
+				if not pk.empty():
+					print("PACK ", id, " ", pk.what.size(), " ", int(pk.cake), " ", ",".join(range(pk.what.size()).map(func(i: int) -> String: return "%.3f:%.3f:%.3f:%.3f" % [pk.what[i].seed, pk.at[i].origin.x, pk.at[i].origin.z, pk.what[i].drunk])))
+			for it in main.kitchen.items:
+				if it is Rolls:
+					print("ROLLS ", it.id, " ", it.wraps.size())
+				elif it is RollBoard:
+					print("BOARD ", it.id, " ", it.leaves(), " ", it.filled(), " ", snappedf(it.goal, 0.01))
+			var mg := Grains.at(main.kitchen)
+			for id: int in mg.lots:
+				if mg.lots[id].heap.ml > 5.0 and main.kitchen.thing(id) and not main.kitchen.thing(id).card.get("refills", false):
+					print("LOT ", id, " ", roundi(mg.lots[id].heap.ml), " ", roundi(mg.lots[id].grams()), " ", roundi(mg.lots[id].drunk), " %.2f %.2f %.2f" % [mg.lots[id].done, mg.lots[id].starch, mg.lots[id].stands])
+			print("DOOR %.2f flips %d" % [ms.goal, ms.flips.size()])
 		"lot":                                              # lot VESSEL: what the rice in it is like
 			var l := Grains.at(main.kitchen).lot(thing(w[1]))
 			var b: Brew = (main.kitchen.get_node("Liquids") as Liquids).brews.get(thing(w[1]).id)
 			if l:
+				print("SAY golden ", l.mean(), " skin ", l.heap.skin, " plain ", l.heap.plain, " stands ", snappedf(l.stands, 0.01))
 				print("SAY ", w[1], " ml ", roundi(l.heap.ml), " rice ", roundi(l.grams()), " drunk ", roundi(l.drunk), " of ", roundi(l.thirst()), " done ", snappedf(l.done, 0.01), " starch ", snappedf(l.starch, 0.01), " loose ", snappedf(l.loose, 0.01), " broken ", snappedf(l.broken, 0.01), " crust ", snappedf(l.crust, 0.01), " heat ", roundi(l.heat), " water ", roundi(b.amount()) if b else 0, " at ", roundi(b.heat) if b else 0)
 		"dye":                                              # dye VESSEL: the colours its water has in the picture and in the sums
 			var so := main.kitchen.get_node("Liquids") as Liquids
@@ -550,27 +639,7 @@ func _do(c: String) -> void:
 		"swing":                                            # how far the big pot hangs out of the middle in metres, and what is in it
 			for it in main.kitchen.items:
 				if it is Hung:
-					print("SWING ", (it.lean * Hung.LONG).snapped(Vector2.ONE * 0.001), " fast ", snappedf(it.speed.length() * Hung.LONG, 0.01), " in it ", main.kitchen.riders(it).map(func(o: Item) -> String: return "%s %s" % [o.kind, (o.global_position - it.global_position).snapped(Vector3.ONE * 0.01)]))
-		"bread":                                            # bread ID wrap L W T SHUT | bread ID flat | bread ID eaten SHARE | bread ID soak X Y Z G
-			var b := thing(w[1]) as Flatbread
-			match w[2]:
-				"wrap": b.wrap(float(w[3]), float(w[4]), float(w[5]), float(w[6]))
-				"flat": b.flat()
-				"hang": _hang_up(b)
-				"fill": b.put_in({place = Vector3(float(w[3]), 0.0, float(w[4])), length = float(w[5]), width = float(w[6]), thick = float(w[7]), turn = 0.0, grams = 90.0, bites = [], own = PackedByteArray(), by = "play"})
-				"marks":                                         # does the bread know where the picture has its points?
-					for i in 9:
-						for j in 9:
-							var q := Vector2((i - 4) / 4.2 * 0.125, (j - 4) / 4.2 * 0.165)
-							if q.length() < b._rim_at(q) * 0.97:
-								var m := MeshInstance3D.new()
-								m.mesh = BoxMesh.new()
-								m.mesh.size = Vector3(0.004, 0.004, 0.004)
-								b.add_child(m)
-								m.transform = b.over_it(Vector3(q.x, 0.001, q.y))
-				"eaten": b.eaten_to(float(w[3]))
-				"soak": b.soak(b.global_position + Vector3(float(w[3]), float(w[4]), float(w[5])), float(w[6]), Color(0.42, 0.10, 0.03))
-				"make": print("BREAD ", main.kitchen.make("flatbread", main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, float(w[6]) if w.size() > 6 else 0.0), Vector3(float(w[3]), float(w[4]), float(w[5])))).id)
+					print("SWING ", (it.lean * Hung.LONG).snapped(Vector2.ONE * 0.001), " fast ", snappedf(it.speed.length() * Hung.LONG, 0.01), " lift ", snappedf(it.lift, 0.001), " in it ", main.kitchen.riders(it).map(func(o: Item) -> String: return "%s %s" % [o.kind, (o.global_position - it.global_position).snapped(Vector3.ONE * 0.01)]))
 		"make":                                             # make KIND X Y Z [DEGREES]: one more thing
 			main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[5]) if w.size() > 5 else 0.0)), Vector3(float(w[2]), float(w[3]), float(w[4]))))
 		"find":                                             # find KIND [NUMBER] [S]: goes to what grows in the forest and looks at it
@@ -646,6 +715,36 @@ func _do(c: String) -> void:
 		"burn":                                             # burn S: the fire is that much later
 			for i in int(float(w[1]) * 4.0):
 				main.kitchen.get_node("Fire").camp.burn(0.25)
+		"bread":                                            # bread ID wrap L W T SHUT | bread ID flat | bread ID eaten SHARE | bread ID soak X Y Z G
+			var b := thing(w[1]) as Flatbread
+			match w[2]:
+				"wrap": b.wrap(float(w[3]), float(w[4]), float(w[5]), float(w[6]))
+				"flat": b.flat()
+				"hang": _hang_up(b)
+				"fill": b.put_in({place = Vector3(float(w[3]), 0.0, float(w[4])), length = float(w[5]), width = float(w[6]), thick = float(w[7]), turn = 0.0, grams = 90.0, bites = [], own = PackedByteArray(), by = "play"})
+				"marks":                                         # does the bread know where the picture has its points?
+					for i in 9:
+						for j in 9:
+							var q := Vector2((i - 4) / 4.2 * 0.125, (j - 4) / 4.2 * 0.165)
+							if q.length() < b._rim_at(q) * 0.97:
+								var m := MeshInstance3D.new()
+								m.mesh = BoxMesh.new()
+								m.mesh.size = Vector3(0.004, 0.004, 0.004)
+								b.add_child(m)
+								m.transform = b.over_it(Vector3(q.x, 0.001, q.y))
+				"eaten": b.eaten_to(float(w[3]))
+				"turn": main.kitchen.get_node("Bakery").breads.tell_turn(b, Vector2(float(w[3]), float(w[4])), 0.0, 1)
+				"soak": b.soak(b.global_position + Vector3(float(w[3]), float(w[4]), float(w[5])), float(w[6]), Color(0.42, 0.10, 0.03))
+				"make": print("BREAD ", main.kitchen.make("flatbread", main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, float(w[6]) if w.size() > 6 else 0.0), Vector3(float(w[3]), float(w[4]), float(w[5])))).id)
+		"iron":                                             # iron HEAT: the plate on the manqal is this hot now
+			var plate: Item = main.kitchen.items.filter(func(i): return i.kind == "iron_plate")[0]
+			main.kitchen.get_node("Frying").irons[plate.id].heat = float(w[1])
+			print("PLATE ", plate.id, " ", plate.global_position)
+		"sheet":                                            # sheet X Y Z GRAMS RADIUS [HERB GRAMS]: a dough rolled out this wide
+			print("SHEET ", sheet(main.kitchen, Vector3(float(w[1]), float(w[2]), float(w[3])), float(w[4]), float(w[5]), {w[6]: float(w[7])} if w.size() > 6 else {}).id)
+		"baked":                                            # what is known about every bread
+			for b in main.kitchen.items.filter(func(i): return i is Flatbread and not i.shelved):
+				print("BREAD ", b.id, " ", b.global_position, " ", b.how, " blow ", snappedf(b.blow, 0.01), " turned ", b.turned, " turning ", b.turning, " ", b.baking.sum_up() if b.baking else "ready", " up ", b.global_basis.y, " thick ", snappedf(b.thick, 0.0001), " floor ", main.kitchen.floor_under(b) if main.kitchen.has_method("floor_under") else _below(b), " ", main.kitchen.get_node("Bakery").eats(b) if b.baking else "")
 		"open":                                             # open NAME DX DY DZ D X Z: cut it there and lay the piece down at X Z, its cut face up
 			var fd: Food = thing(w[1])
 			var cu := main.kitchen.get_node("Cuts")
@@ -792,7 +891,7 @@ func _do(c: String) -> void:
 		"face":                                             # face [S]: look at the first traveler
 			var t: Traveler = main.kitchen.get_node("Guests").who.values()[0]
 			await _look(func() -> Vector3: return t.global_transform * t.puppet.joint("head"), float(w[1]) if w.size() > 1 else 0.3)
-		"beside":                                           # beside M [SIDE]: stand so far before the first traveler's hands
+		"before":                                           # before M [SIDE]: stand so far before the first traveler's hands
 			var g: Guests = main.kitchen.get_node("Guests")
 			var t: Traveler = g.who.values()[0]
 			var to := g.wants_at(t)
@@ -906,6 +1005,32 @@ func _look(at: Callable, secs: float) -> void:
 
 
 ## a bread over a skewer that nobody sees, for a while
+static func sheet(k: Kitchen, at: Vector3, g: float, r: float, more := {}) -> Dough:
+	var d := k.make("dough", k.new_id(), Transform3D(Basis(), at)) as Dough
+	d.new = false
+	d.mix = {flour = g * 0.61, water = g * 0.38, "~salt" = g * 0.01}
+	d.mix.merge(more)
+	d.kneaded = 0.85
+	d.floury = 0.5
+	for i in Dough.N:
+		d.x[i] *= r / Dough.ROUND
+		d.z[i] *= r / Dough.ROUND
+		d.h[i] = 0.004 if i > Dough.N - 1 - Dough.SPOKES else 0.006
+	d._weigh(d.grams() / Dough.DENSE * 1e-6)
+	d._wet = d.wet()
+	d._new_body()
+	d._specks()
+	d._dirty = true
+	return d
+
+
+func _below(b: Item) -> float:
+	var q := PhysicsRayQueryParameters3D.create(b.global_position + Vector3.UP * 0.05, b.global_position + Vector3.DOWN * 0.1)
+	q.exclude = [b.get_rid()]
+	var h := b.get_world_3d().direct_space_state.intersect_ray(q)
+	return h.position.y if h else 0.0
+
+
 func _hang_up(b: Flatbread) -> void:
 	b.freeze = true
 	var there := b.global_transform

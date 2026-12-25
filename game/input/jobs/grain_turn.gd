@@ -47,6 +47,10 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			_went = 0.0
 			Sfx.play("grain_dig", f.hand().held.global_position, clampf(0.3 + _v.length(), 0.3, 0.8), 1.15)
 			Sfx.buzz(6)
+	var l := _g.lot(_on)
+	if l and l.heat > 55.0:                                  # a cloud of steam wherever it opens
+		var there := _in_vessel(_shown)
+		_g.steams_there(_on.global_transform * Vector3(there.x, l.heap.high_at(there.x, there.y), there.y), 0.055, GrainCooking.steams(l) * clampf(_v.length() * 4.0, 0.2, 1.6))
 	return _pose()
 
 

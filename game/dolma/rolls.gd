@@ -1,12 +1,13 @@
 class_name Rolls
 extends DolmaThing
-## A handful of finished rolls: they lie in a little heap in your hand, and wherever you put them.
+## A handful of finished rolls, stuffed vegetables or ribs: they lie in a little heap in your hand, and wherever you put them.
 
 const MOST := 15
 const GATHER := 0.34             # seconds they take from the board into their heap
 
 var wraps: Array[Wrap] = []
 var view: WrapsView
+var cups: VegView
 var _from: Array[Transform3D] = []
 var _t := 9.0
 var _shape: CollisionShape3D
@@ -36,18 +37,26 @@ func hold_these(what: Array[Wrap], from: Array[Transform3D] = []) -> void:
 	_from = from
 	_t = 0.0 if from else 9.0
 	_drawn = false
-	if wraps:
-		view.dress(wraps[0].fill)
+	if wraps.any(func(w: Wrap) -> bool: return not w.rolled()) and cups == null:
+		cups = VegView.new(MOST)
+		cups.room(AABB(Vector3(-0.4, -0.02, -0.2), Vector3(0.8, 0.24, 0.4)))
+		skin.add_child(cups)
+	for w in wraps:
+		if w.fill:
+			view.dress(w.fill)
+			if cups:
+				cups.dress(w.fill)
+			break
 	mass = 0.03 * maxi(wraps.size(), 1)
 	_fit()
 
 
-func add(more: Array[Wrap]) -> void:
+## `from`: as in hold_these
+func add(more: Array[Wrap], from: Array[Transform3D]) -> void:
 	var was: Array[Transform3D] = []
 	for i in wraps.size():
 		was.append(place(i, wraps.size()))
-	for i in more.size():
-		was.append(Transform3D(Basis(), Vector3(0, 0.07, 0.0)))
+	was.append_array(from)
 	hold_these(wraps + more, was)
 
 
@@ -59,13 +68,15 @@ func lose(many: int) -> void:
 func _fit() -> void:
 	var top := 0.0
 	var wide := 0.0
+	var long := 0.0
 	for i in wraps.size():
+		long = maxf(long, wraps[i].size().x)
 		var p := place(i, wraps.size()).origin
 		top = maxf(top, p.y + wraps[i].girth() * 2.0)
 		wide = maxf(wide, absf(p.z) + wraps[i].girth())
 	if _shape and _shape.shape is BoxShape3D and wraps:
 		_shape.shape = _shape.shape.duplicate()
-		_shape.shape.size = Vector3(Wrap.HALF * 2.0, top, wide * 2.0)
+		_shape.shape.size = Vector3(long * 2.0, top, wide * 2.0)
 		_shape.position.y = top * 0.5
 
 
@@ -91,7 +102,9 @@ func place(i: int, n: int) -> Transform3D:
 static func middled(at: Transform3D, w: Wrap, spin := 0.0) -> Transform3D:
 	var s := 1.0 + w.tight
 	var r := w.girth()
-	return at * Transform3D(Basis(Vector3.RIGHT, spin), Vector3(0, r, 0)) * Transform3D(Basis(), Vector3(0, -r, Wrap.LONG * minf(s, 1.0)))
+	if not w.rolled():                                       # its zero is its middle
+		return at * Transform3D(Basis(Vector3.RIGHT, spin + w.seed * TAU), Vector3(0, r, 0))
+	return at * Transform3D(Basis(Vector3.RIGHT, spin), Vector3(0, r, 0)) * Transform3D(Basis(), Vector3(0, -r, Wrap.LONG * w.scale() * minf(s, 1.0)))
 
 
 func _process(dt: float) -> void:
@@ -99,16 +112,27 @@ func _process(dt: float) -> void:
 	if not _drawn:
 		_drawn = _t > GATHER
 		var e := smoothstep(0.0, 1.0, clampf(_t / GATHER, 0.0, 1.0))
-		view.count(wraps.size())
+		var n := 0
+		var m := 0
 		for i in wraps.size():
 			var at := place(i, wraps.size())
 			if i < _from.size() and e < 1.0:
 				var a := _from[i]
 				at = Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(at.basis.get_rotation_quaternion(), e)), a.origin.lerp(at.origin, e) + Vector3.UP * 0.05 * sin(e * PI))
-			view.put(i, middled(at, wraps[i]), wraps[i], 1.0 + wraps[i].tight)
+			if wraps[i].rolled():
+				view.put(n, middled(at, wraps[i]), wraps[i], 1.0 + wraps[i].tight)
+				n += 1
+			else:
+				cups.put(m, middled(at, wraps[i]), wraps[i])
+				m += 1
+		view.count(n)
+		if cups:
+			cups.count(m)
 	var lit := 1.0 if skin.material_overlay else 0.0
 	if view.lit != lit:
 		view.light_up(lit)
+		if cups:
+			cups.light_up(lit)
 
 
 func one_of_many() -> bool:

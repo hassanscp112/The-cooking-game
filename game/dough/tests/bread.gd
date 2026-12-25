@@ -23,7 +23,12 @@ func _pile() -> void:
 	var c := k.my_cook()
 	c.place = Vector2(-1.1, -1.1)
 	c.yaw = c.table_yaw()
-	await wait(0.2)
+	var cat: Cat = k.get_children().filter(func(n: Node) -> bool: return n is Cat)[0]
+	for i in 40:                                             # the kitten comes along, and makes room
+		await wait(0.25)
+		if i > 8 and not cat.kit.walking() and not cat._covers(c):
+			break
+	print("the kitten has made room: ", not cat._covers(c), " ", cat.kit.at())
 	var p: Pantry.Crate = bakery.breads.pile
 	var first := k.thing(p.ids[0])
 	check("a bread lies on the pile", first is Flatbread and first.shelved)

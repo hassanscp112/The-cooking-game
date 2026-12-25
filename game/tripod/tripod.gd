@@ -66,7 +66,7 @@ func _ready() -> void:
 			night.lit(m)
 		m.set_shader_parameter("fire_at", position + Vector3(0, 0.30, 0))
 	for it in kitchen.items:
-		if it.kind == "ladle":
+		if it.kind == "ladle" and not it.has_meta("on_table") and it.id < 1000:      # the cart's own: the bakers have another one
 			it.skin.material_override = spoon
 			it.skin.layers = 2
 			it.set_meta("on_table", it.home)                 # its place on the cart, for the tests
@@ -102,14 +102,15 @@ func _solid() -> void:
 
 
 func _process(_dt: float) -> void:
-	_shine.light_energy = (_fire.light_energy if _fire else 2.0) * 0.8
+	_shine.light_energy = (_fire.light_energy if _fire else 2.0) * (0.55 + 0.5 * Hung.heat(pot.lift))
+	_shine.position.y = 1.35 + pot.lift
 
 
 ## how hot it is under a vessel, 0 to 1
 func heat_under(v: Item) -> float:
 	var p := v.global_position - position
 	if v == pot:
-		return Clearing.fire_power()
+		return Clearing.fire_power() * Hung.heat(pot.lift)
 	return Clearing.fire_power() * smoothstep(1.3, 0.7, p.y) if Vector2(p.x, p.z).length() < 0.45 else 0.0
 
 

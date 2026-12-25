@@ -25,6 +25,7 @@ var busy := 0.0                  # how much is going on, 0 to about 1
 var wild := 0.0                  # the same without the boiling: somebody stirs or pours
 var heavy := 1.0                 # so many times slower than a small pot it starts to turn. It comes to rest more slowly too
 var dots := 128                  # the picture's size: a pot needs more than a bowl
+var swarm: Swarm                 # rice or lentils that go with it, or nobody
 var fine := true                 # false: no picture is drawn (no screen, tests)
 
 var _ports: Array[SubViewport] = []
@@ -42,6 +43,8 @@ var _start := 2                  # both pictures begin with one colour
 var _rng := RandomNumberGenerator.new()
 var _said := Color.TRANSPARENT
 var _tired := 0.0
+var _rolled := 0.0
+var _swam := false
 
 
 func _init() -> void:
@@ -235,7 +238,7 @@ func frame(dt: float) -> void:
 		return
 	_pace = minf(_wait, 0.07)
 	_wait = 0.0
-	var news := _start > 0 or not _drops.is_empty() or absf(goal.r - _said.r) + absf(goal.g - _said.g) + absf(goal.b - _said.b) > 0.004
+	var news := _start > 0 or swarm != null and swarm.visible != _swam or not _drops.is_empty() or absf(goal.r - _said.r) + absf(goal.g - _said.g) + absf(goal.b - _said.b) > 0.004
 	_tired = 0.0 if news or busy > 0.02 else _tired + STEP
 	if _tired < 1.0:
 		_step()
@@ -260,6 +263,15 @@ func _step() -> void:
 	m.set_shader_parameter("fresh", 0.012 + 0.05 * minf(busy, 1.0))
 	m.set_shader_parameter("shift", Vector2(_rng.randf(), _rng.randf()))
 	m.set_shader_parameter("fill", 1.0 if _start > 0 else 0.0)
+	var swims := swarm != null and swarm.visible
+	m.set_shader_parameter("corner", Swarm.corner(dots) if swims else 0)
+	m.set_shader_parameter("scatter", 0.0 if _swam else 1.0)
+	_swam = swims
+	if swarm:
+		m.set_shader_parameter("roll_was", _rolled)
+		_rolled = swarm.rolled()
+		m.set_shader_parameter("roll", _rolled)
+		m.set_shader_parameter("grains", float(swarm.multimesh.instance_count))
 	var n := 0 if _start > 0 else mini(_drops.size(), 6)
 	var where := PackedVector4Array()
 	var what := PackedVector4Array()

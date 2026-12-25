@@ -138,6 +138,20 @@ func add(more: float, at: Vector2, wide: float, what := Color(1, 0, 0, 0), colou
 	awake = maxf(awake, 1.2)
 
 
+## something wet and colourful runs over it there
+func stain(at: Vector2, wide: float, colour: Color) -> void:
+	plain = false
+	changed = true
+	for v in N:
+		for u in N:
+			var i := v * N + u
+			if _inside[i] == 0 or h[i] - low[i] < LEAST:
+				continue
+			var d := Vector2(_px[u], _px[v]).distance_to(at) / wide
+			if d < 1.0:
+				tint[i] = (tint[i] + colour * ((1.0 - d * d) * (1.0 - d * d))).clamp()
+
+
 func _wipe(what: Color, colour: Color) -> void:
 	plain = true
 	share.fill(what)

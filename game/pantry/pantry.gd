@@ -331,6 +331,7 @@ func _heap(kind: String, h: Dictionary) -> Node3D:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(kind)
 	var all: Array[Transform3D] = []
+	kind = h.get("like", kind)                                # the heap may show another food than the one you take: halves of a bun lie there whole
 	var skin := Foods.whole(kind).to_mesh(Vector3.ZERO)
 	var mid := skin.get_aabb().get_center() * Vector3(1, 0, 1)                  # a carrot's zero is not its middle
 	var lift: float = h.get("lift", 0.0)

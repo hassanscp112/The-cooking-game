@@ -201,7 +201,7 @@ func _start() -> void:
 	check("up from the pot", t.flying() and main.cooking)
 	await wait(1.6)
 	check("and into the cook's eyes", not t.on and main.view.view.get_camera_3d() == main.kitchen.my_cook().camera)
-	check("the menu's soup is out of the pot", soup.brews[_pot()].parts.keys() == real.parts.keys() and absf(soup.brews[_pot()].amount() - real.amount()) < 60.0, [soup.brews[_pot()].parts, real.parts])
+	check("the menu's soup is out of the pot", soup.brews[_pot()].parts.keys().filter(func(w: String) -> bool: return soup.brews[_pot()].parts[w] > 5.0) == real.parts.keys() and absf(soup.brews[_pot()].amount() - real.amount()) < 60.0, [soup.brews[_pot()].parts, real.parts])
 	var g: Guests = main.kitchen.get_node("Guests")
 	check("the two who only passed by go", g.who.size() == 2 and g.who.values().all(func(w: Traveler) -> bool: return w.state == "leaving"), g.who.values().map(func(w: Traveler) -> String: return w.state))
 

@@ -27,6 +27,8 @@ uniform float shine = 0.0;               // wet or oily
 uniform float holes = 0.0;               // the steam has made itself ways out
 uniform float crust = 0.0;               // how brown the layer on the hot floor is
 uniform vec3 cake = vec3(0.1, 0.05, 0.0);   // turned over in one piece: how wide it is, how high its top is, and how much that is so
+uniform float cut = 0.0;                 // 1: somebody has taken some of the cake, its top is as high as the pictures say
+uniform float soft = 0.0;                // 1: cooked. Soft grains lie close and shade each other less
 varying vec2 at;
 varying float high;
 varying vec2 uv_;
@@ -53,15 +55,26 @@ void vertex() {
 	float gx = textureLod(heights, uv_ + vec2(e, 0.0), 0.0).r - textureLod(heights, uv_ - vec2(e, 0.0), 0.0).r;
 	float gz = textureLod(heights, uv_ + vec2(0.0, e), 0.0).r - textureLod(heights, uv_ - vec2(0.0, e), 0.0).r;
 	NORMAL = normalize(vec3(-gx, 2.0 * e * field, -gz));
-	if (cake.z > 0.0) {                                    // a round cake with a straight side: some rings are its top, one its edge, one its foot
+	if (cake.z > 0.0) {                                    // a round cake with a straight side: some rings are its top, one its edge, one its foot. The rest is what lies beside it
 		float t = length(d);
 		vec2 way = d / max(t, 1e-4);
-		float top_ = textureLod(heights, vec2(0.5), 0.0).r;
-		float k = t < 0.66 ? t / 0.637 * 0.955 : t < 0.75 ? 1.0 : t < 0.84 ? 1.02 : 1.02 + (t - 0.8);
-		float hh = t < 0.60 ? cake.y : t < 0.66 ? cake.y - 0.0015 : t < 0.75 ? cake.y - 0.006 : 0.0;
-		at = mix(at, way * min(k * cake.x, wall[walls - 1].x), cake.z);
+		float last = wall[walls - 1].x;
+		float one = field / 22.0;
+		float k = t < 0.66 ? t / 0.637 * 0.955 * cake.x : t < 0.75 ? cake.x : t < 0.84 ? 1.02 * cake.x : mix(1.02 * cake.x, last, (t - 0.80) / 0.20);
+		k = min(k, last);
+		float read = t < 0.84 ? min(k, cake.x - one * 1.1) : min(k + one * 0.95, last);      // the pictures are coarse: at its edge they already sink
+		vec2 uv = way * read / field + 0.5;
+		float there = textureLod(heights, uv, 0.0).r;
+		float top_ = mix(cake.y, there, cut);
+		float hh = t < 0.60 ? top_ : t < 0.66 ? top_ - 0.0015 : t < 0.75 ? max(top_ - 0.006, wall[0].y) : t < 0.84 ? 0.0 : there;
+		at = mix(at, way * k, cake.z);
+		uv_ = mix(uv_, uv, cake.z);
 		h = mix(h, hh, cake.z);
-		NORMAL = normalize(mix(NORMAL, normalize(vec3(way.x, t < 0.60 ? 60.0 : t < 0.66 ? 1.0 : 0.15, way.y)), cake.z));
+		gx = textureLod(heights, uv + vec2(e, 0.0), 0.0).r - textureLod(heights, uv - vec2(e, 0.0), 0.0).r;
+		gz = textureLod(heights, uv + vec2(0.0, e), 0.0).r - textureLod(heights, uv - vec2(0.0, e), 0.0).r;
+		vec3 n = normalize(vec3(way.x, t < 0.60 ? 60.0 : t < 0.66 ? 1.0 : 0.15, way.y));
+		vec3 m = normalize(vec3(-gx, 2.0 * e * field, -gz));
+		NORMAL = normalize(mix(NORMAL, t < 0.60 || t >= 0.84 ? mix(n, m, cut) : n, cake.z));
 	}
 	high = h;
 	VERTEX = vec3(at.x, h, at.y);
@@ -74,12 +87,13 @@ void fragment() {
 		u = vec2(atan(at.y, at.x) * cake.x, high) / tile;
 	}
 	vec4 g = texture(grains, u);
-	float deep = cake.z > 0.5 ? solid * 0.03 : texture(heights, uv_).g;
+	float deep = cake.z > 0.5 ? mix(solid * 0.03, texture(heights, uv_).g, cut) : texture(heights, uv_).g;
 	if (deep < 0.0004 + 0.0042 * (1.0 - g.b)) {              // at its edge it thins out grain by grain
 		discard;
 	}
 	vec4 share = plain ? share_all : texture(shares, uv_);
 	vec4 tint = plain ? tint_all : texture(tints, uv_);
+	solid *= mix(1.0, smoothstep(0.06, 0.24, tint.a), cut);     // where a piece came off lies the white rice
 	share /= max(share.r + share.g + share.b + share.a, 0.001);
 	float who = fract(g.g * 7.13);                              // which grain, 0 to 1
 	vec3 c = who < share.r ? col0 : who < share.r + share.g ? col1 : who < share.r + share.g + share.b ? col2 : col3;
@@ -95,16 +109,17 @@ void fragment() {
 	s = mix(s, 0.86 + 0.07 * sin(at.x * 61.0 + 2.0 * sin(at.y * 43.0)) * sin(at.y * 57.0 + 1.3), fine);
 	s = mix(s, 0.5 * s + 0.36, step(share.r, who) * share.g * 0.6);
 	s = mix(s, 0.66 + 0.30 * s, solid);                    // pressed flat by the pot
-	c *= 0.22 + 0.86 * s;
-	float sheet = fract(sin(dot(floor(at / 0.0085 + 0.35 * vec2(own, who)), vec2(12.99, 78.23))) * 43758.5);
-	float brown = tint.a < 0.34 ? (sheet < tint.a * 1.9 ? 0.60 : 0.0) : tint.a * (0.80 + 0.36 * own);      // a little of it: golden pieces between white grains
+	c *= mix(vec3(0.22), vec3(0.62, 0.55, 0.43), soft) + mix(vec3(0.86), vec3(0.44, 0.50, 0.58), soft) * s;
+	float brown = cake.z > 0.5 && cut > 0.5 ? 0.0 : tint.a < 0.34 ? 0.0 : tint.a * (0.80 + 0.36 * own);      // a little of it lies on top in pieces, see crust.gdshader
 	if (solid > 0.5) {                                     // golden here, brown there, and paler down its side
 		vec2 w = at * 21.0;
 		float n = 0.5 + 0.25 * sin(w.x + 2.1 * sin(w.y * 0.7)) + 0.25 * sin(w.y * 1.3 + 1.7 * sin(w.x * 0.9));
 		brown = crust * (0.62 + 0.46 * n) * (0.90 + 0.2 * own);
 		brown *= mix(1.0, smoothstep(0.35, 1.0, high / cake.y) * 0.8, step(cake.x * 0.965, length(at)));
 	}
-	brown = max(brown, crust * (1.0 - smoothstep(0.0045, 0.0105, deep)));
+	if (cake.z < 0.5) {
+		brown = max(brown, crust * (1.0 - smoothstep(0.0045, 0.0105, deep)));
+	}
 	if (holes > 0.02) {
 		vec2 q = at / 0.023;
 		vec2 i = floor(q);
@@ -121,5 +136,5 @@ void fragment() {
 	float e = 1.0 / 256.0;
 	float hx = texture(grains, u + vec2(e, 0.0)).b - g.b;
 	float hy = texture(grains, u + vec2(0.0, e)).b - g.b;
-	NORMAL = normalize(NORMAL - (VIEW_MATRIX * MODEL_MATRIX * vec4(hx, 0.0, hy, 0.0)).xyz * 1.5 * bump * (1.0 - 0.8 * fine));
+	NORMAL = normalize(NORMAL - (VIEW_MATRIX * MODEL_MATRIX * vec4(hx, 0.0, hy, 0.0)).xyz * 1.5 * bump * (1.0 - 0.45 * soft) * (1.0 - 0.8 * fine));
 }

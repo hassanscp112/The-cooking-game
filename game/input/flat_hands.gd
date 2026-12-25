@@ -262,7 +262,7 @@ func frame(dt: float) -> void:
 				_job.end(_moved, _t)
 				if _moved > 0.1:
 					done[name] = true
-				if click and _could_take(over):                  # only a click: you want that one in your other hand
+				if click and is_instance_valid(over) and _could_take(over):                  # only a click: you want that one in your other hand
 					_meet = null
 					_take_too(over)
 					_after_work()
@@ -277,7 +277,7 @@ func frame(dt: float) -> void:
 					_start_take(want)
 	_match_grip()
 	_left_hand(dt)
-	if not is_instance_valid(over):                          # a job may use up what it was begun on
+	if not is_instance_valid(over):                          # used up while it was worked on
 		over = null
 	_light(over if hover and not working() and state != TAKING and over != hand().held and over != other().held and (_job == null or _job.lights()) else null)
 	_after_work()
@@ -365,7 +365,7 @@ func _turn(dt: float) -> void:
 	hop = false
 	if working() and walk.length() > 0.5 and _t > 0.15:        # you walk away: nothing holds you
 		_off = true
-	c.stride.frame(c, walk if not working() else Vector2.ZERO, sprint, dt)
+	c.stride.frame(c, walk if not working() and c._sits <= 0.0 else Vector2.ZERO, sprint, dt)
 
 
 ## The head is still bending down or straightening up while you only aim: what you look at stays in the middle.
@@ -499,11 +499,20 @@ func _see() -> void:
 	for n: int in ([lead, 1 - lead] if second() else [lead]):
 		for j in jobs:
 			var on := j.fits(cook.hands[n].held, _hit)
-			if on and _near(on.global_position) or on == null and j.fits_place(cook.hands[n].held, _hit):
+			if on and (j.walks() or _near(on.global_position)) or on == null and j.fits_place(cook.hands[n].held, _hit):
 				if tool and on != it:                              # right on a handle that stands in the pot: you mean the ladle, not the soup
 					break
 				_job = j
 				_with = n
+				over = on
+				job = j.title()
+				_spot = _hit.position if _hit else on.global_position
+				return
+	if one_free():                                           # your other hand still has something, and the free one can do this
+		for j in jobs:
+			var on := j.fits(null, _hit) if j.spare(held) else null
+			if on and _near(on.global_position):
+				_job = j
 				over = on
 				job = j.title()
 				_spot = _hit.position if _hit else on.global_position
@@ -514,7 +523,7 @@ func _see() -> void:
 		if it and it.card.has("bulk"):                         # a heap of nuts goes with its bowl
 			var full := cook.kitchen.vessel_at(it.global_position, it)
 			it = full if full else it
-		if it and not it.card.has("fixed") and _near(it.global_position):
+		if it and not it.card.has("hangs") and not it.card.has("fixed") and _near(it.global_position):
 			over = it
 			_spot = _hit.position
 			job = "take"
@@ -565,9 +574,9 @@ func _see_vessel(held: Item, it: Item, p: Vector3) -> bool:
 	if Hollow.of(v) == null and _pair():                      # nobody pours tea over the bread with a glass in the other hand
 		return false
 	var wide := v.round_part()
-	if held.card.get("covers", "") == v.kind:                 # a teapot goes onto its kettle, even full
+	if held.card.get("covers", "") == v.kind or v.card.get("lid", "") == held.kind:      # a teapot goes onto its kettle, even full
 		job = "cover"
-	elif cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers"):
+	elif cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers") and (held.card.has("tray") or held.card.solid[0].has("wall")):
 		job = "pour"
 	elif held.kind == "ladle" and wide > 0.1:
 		job = "stir"
@@ -705,7 +714,7 @@ func _shove() -> void:
 
 ## something flies by: an empty hand catches it. With both hands full it hits you
 func _flying() -> void:
-	if state != FREE and state != CARRY:
+	if state != FREE and state != CARRY or cook._sits > 0.0:
 		return
 	for it in cook.kitchen.items:
 		if not it.holders.is_empty() or it.inside or it.carrier or it == _threw and _threw_t < 0.45:
@@ -714,7 +723,7 @@ func _flying() -> void:
 		if Vector2(v.x, v.z).length() < 1.8:
 			continue
 		var d := it.global_position - cook.head
-		if state == FREE or one_free() and not it.card.has("two"):
+		if (state == FREE or one_free() and not it.card.has("two")) and it.mass < 5.0:      # nobody catches the old carp, it only hits you
 			d += Vector3.UP * 0.30 + cook.facing().z * 0.30
 			if d.length() < CATCH and v.x * d.x + v.z * d.z < 0.0:
 				if state == CARRY:
@@ -1031,6 +1040,8 @@ func _in_hand(dt: float, h: Hand) -> Transform3D:
 		spot = it.card.get("spot", Vector3(0.0, -0.38, -0.60))
 	elif it is Dough:
 		spot = Vector3(0.12, -0.16, -0.52)
+	elif it.has_method("drops") and it.drops() > 0.0:        # something hangs down from it: higher up, or nobody sees it
+		spot = Vector3(0.14, -0.235 + it.drops() * 0.7, -0.56)
 	spot.x *= h.side
 	var p := cook.head + v * spot
 	var b := _turned(p, false, h)
@@ -1046,7 +1057,7 @@ func _in_hand(dt: float, h: Hand) -> Transform3D:
 	k.over = Glide.ease_to(k.over.x, k.over.y, above, 0.25, dt)
 	k.lift = Glide.ease_to(k.lift.x, k.lift.y, under, 0.30, dt)
 	for o in cook.kitchen.items:                              # nor in the side of the big pot
-		if o.card.has("hangs"):
+		if o.card.has("hangs") and o.card.solid[0].has("wall"):
 			var q := p - b * _middle(it, h) - o.global_position
 			var by := 1.0 - smoothstep(0.02, 0.24, Vector2(q.x, q.z).length() - o.round_part() - it.round_part())
 			p.y = lerpf(p.y, maxf(p.y, cook.kitchen.rim_of(o) + 0.065 + (b * _middle(it, h)).y), by)
@@ -1089,6 +1100,8 @@ func _under(p: Vector3, it: Item, top: float) -> float:
 func _middle(it: Item, h := hand()) -> Vector3:
 	if it.kind == "ladle":
 		return h.use.origin * 0.72
+	if it.card.has("reach"):                                 # a long tool: held at its end
+		return h.use.origin * float(it.card.reach)
 	if it is Dough or it.skin.mesh == null:
 		return Vector3.ZERO
 	return Vector3(0, it.skin.mesh.get_aabb().size.y * 0.5, 0)
@@ -1123,7 +1136,8 @@ func _place_hands(t: Transform3D) -> void:
 
 func _start_job() -> void:
 	if not _job.either():
-		if hand().number == 1 and other().held != hand().held:   # all work is done with the right hand
+		var spare := one_free() and _job.spare(hand().held) and _job.fits(hand().held, _hit) == null
+		if (hand().number == 0) == spare and other().held != hand().held:       # all work is done with the right hand
 			_pass()
 		if not (other().held and other().held == hand().held):
 			_lead_with(0)
@@ -1340,7 +1354,7 @@ func _find_place() -> void:
 	q.motion = Vector3.DOWN * 0.40
 	_place_ok = false
 	var ways := []                                            # how it may lie: a long ladle finds room sooner if it may turn
-	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" or it.card.has("spout") else [0.0]):
+	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" or it.card.has("spout") or it.card.get("turns", false) else [0.0]):
 		var b := Basis(Vector3.UP, turn) * _turned(_spot, true)
 		ways.append([b, -_reaches(b, Vector3.DOWN), low + Vector2(_reaches(b, -way.x), _reaches(b, -way.z)),      # all of it on the table
 			high - Vector2(_reaches(b, way.x), _reaches(b, way.z))])
@@ -1516,6 +1530,8 @@ func _left_hand(dt: float) -> void:
 	elif state == WORK:
 		help = _job.help()
 	var f := cook.global_frame()
+	for h: Hand in cook.hands:
+		h.wide = move_toward(h.wide, _job.elbows() if state == WORK else 0.0, dt * 5.0)
 	if o.held and o.held == hand().held:
 		_l.set_to(f.affine_inverse() * o.aim)
 		_l_does = "hold"

@@ -54,6 +54,8 @@ func room(box: AABB) -> void:
 
 ## number `i` lies there and is rolled so far
 func put(i: int, at: Transform3D, w: Wrap, s: float, shown := 1.0) -> void:
+	if w.kind == "onion":                                    # the same, only smaller
+		at = at * Transform3D(Basis.from_scale(Vector3.ONE * w.scale()), Vector3.ZERO)
 	leaves.multimesh.set_instance_transform(i, at)
 	leaves.multimesh.set_instance_custom_data(i, w.numbers(s))
 	leaves.multimesh.set_instance_color(i, w.looks())
@@ -77,11 +79,15 @@ func light_up(on: float) -> void:
 
 ## the filling has the colours of the bowl it comes from
 func dress(h: Dictionary) -> void:
+	colour(stuff_mat, h)
+
+
+static func colour(m: ShaderMaterial, h: Dictionary) -> void:
 	if h.is_empty():
 		return
 	var s: Color = h.share
-	stuff_mat.set_shader_parameter("share", Vector4(s.r, s.g, s.b, s.a) / maxf(s.r + s.g + s.b + s.a, 0.001))
-	stuff_mat.set_shader_parameter("dye", Vector2(h.tint.r, h.tint.g))
+	m.set_shader_parameter("share", Vector4(s.r, s.g, s.b, s.a) / maxf(s.r + s.g + s.b + s.a, 0.001))
+	m.set_shader_parameter("dye", Vector2(h.tint.r, h.tint.g))
 	for i in 4:                                              # what it is made of: raw, and done
 		var raw := Vector4.ZERO
 		var done := Vector4.ZERO
@@ -92,8 +98,8 @@ func dress(h: Dictionary) -> void:
 			raw += Vector4(g.raw.r, g.raw.g, g.raw.b, 1.0) * float(h.parts[k])
 			done += Vector4(g.done.r, g.done.g, g.done.b, 1.0) * float(h.parts[k])
 		if raw.w > 0.0:
-			stuff_mat.set_shader_parameter("col%d" % i, Color(raw.x / raw.w, raw.y / raw.w, raw.z / raw.w))
-			stuff_mat.set_shader_parameter("end%d" % i, Color(done.x / raw.w, done.y / raw.w, done.z / raw.w))
+			m.set_shader_parameter("col%d" % i, Color(raw.x / raw.w, raw.y / raw.w, raw.z / raw.w))
+			m.set_shader_parameter("end%d" % i, Color(done.x / raw.w, done.y / raw.w, done.z / raw.w))
 
 
 # ---------------------------------------------------------------- the nets

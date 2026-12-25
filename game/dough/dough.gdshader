@@ -52,16 +52,6 @@ vec4 skin(vec2 a, vec2 b) {
 	return p;
 }
 
-// single bits of something, some 5 mm apart: 1 on one of them
-float bits(vec2 at, float many, float seed, float fine) {
-	vec2 g = at * fine + seed;
-	vec2 c = floor(g);
-	vec3 r = fract(sin(vec3(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)), dot(c, vec2(419.2, 371.9))) + seed) * 43758.5453);
-	vec2 d = fract(g) - 0.28 - 0.44 * r.xy;
-	d = vec2(d.x * cos(r.z * 6.0) - d.y * sin(r.z * 6.0), d.x * sin(r.z * 6.0) + d.y * cos(r.z * 6.0)) * vec2(1.0, 1.7);
-	return step(fract(r.z * 7.3), many) * smoothstep(0.26, 0.17, length(d));
-}
-
 vec3 specked(vec3 c, vec2 a, vec2 b, vec4 s, float seed, float fine) {
 	float on = bits(a, s.a, seed, fine);
 	if (swap > 0.0) {

@@ -108,7 +108,7 @@ static func page_of(k: Kitchen, key: String) -> Dictionary:
 static func asked(k: Kitchen) -> Array:
 	var out := []
 	var e: Node = k.get_node_or_null("Evening")
-	var slips: Dictionary = e.slips if e else {}
+	var slips: Dictionary = e.slips if e and "slips" in e else {}
 	for n: int in slips:
 		var key: String = slips[n].get("page_asked", "")
 		if key and slips[n].get("line", "") == "" and page_of(k, key) and not out.any(func(w: Array) -> bool: return w[0] == key):
