@@ -40,7 +40,7 @@ func pace() -> float:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if held == null or held.kind != "turner" or hit.is_empty() or _frying() == null:
+	if held == null or held.kind != "pan_turner" or hit.is_empty() or _frying() == null:
 		return null
 	var k := f.cook.kitchen
 	var it := hit.collider as Item

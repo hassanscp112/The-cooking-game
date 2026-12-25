@@ -31,7 +31,7 @@ func title() -> String:
 ## what would go onto the pile: the held thing with all that a hand keeps together with it, or what lies on a blade
 func _what(held: Item) -> Array[Item]:
 	var out: Array[Item] = []
-	if held.card.get("food", false):
+	if _towers().can_lie(held):
 		out.append(held)
 	elif held.kind not in ["turner", "pan_turner", "knife"]:
 		return out
@@ -93,7 +93,7 @@ func _pose(high: float) -> Transform3D:
 	if tower:
 		var s := tower.shift(tower.high)
 		p += Vector3(s[0].x, 0, s[0].y)
-	if held.card.get("food", false):
+	if _towers().can_lie(held):
 		var l := t.layer(held, up.basis)
 		_last = up * Transform3D(l.turn, p + Vector3.UP * l.half.y - l.turn * l.mid)
 	else:

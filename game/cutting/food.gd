@@ -19,6 +19,7 @@ var steady_way := Vector3.LEFT   # which way is away from the blade, in the worl
 var dice: Dice                    # chopped smaller, I am many chips: this is how they lie, see Mincer
 var ops := PackedVector4Array()   # every chop that made them
 var ops_shown := 0                # and how many of these can be seen by now
+var shrunk := 1.0                 # its water is gone: so much smaller it looks
 var scattered := 0.0              # 0: the chips lie together .. 1: each on its own
 var stays_scattered := false
 var _paint: ShaderMaterial
@@ -163,7 +164,14 @@ func unmark() -> void:
 
 ## the other half when I am cut, before it has its shape. A food with a memory of its own gives it on here
 func sprout() -> Food:
-	return Food.new()
+	var f := Food.new()
+	f.shrunk = shrunk
+	return f
+
+
+func set_shrunk(much: float) -> void:
+	shrunk = much
+	_paint.set_shader_parameter("shrink", much)
 
 
 ## as it grew
@@ -189,6 +197,7 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		stays_scattered = false
 		_paint.shader = Foods.LOOK
 	_paint.set_shader_parameter("middle", at)
+	_paint.set_shader_parameter("shrink", shrunk)
 	skin.material_override = _paint
 	skin.transform = Transform3D(form, Vector3.ZERO)
 	var is_whole := l == Foods.whole(kind) and form == Basis()

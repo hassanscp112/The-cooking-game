@@ -205,11 +205,12 @@ func _exit_tree() -> void:
 func _scatter(dt: float) -> void:
 	for it in kitchen.items:
 		var food := it as Food
-		if food == null or food.dice == null:
+		if food == null or food.dice == null or food.afloat and Frying.fries(food.inside):      # in a pan they lie as PanChips says
 			continue
 		var pot := food.inside if food.afloat else null
 		if pot:
-			var r := pot.round_part()
+			var h := Hollow.of(pot)
+			var r := (h.at((pot.global_transform.affine_inverse() * food.global_position).y - 0.012) if h else pot.round_part() - 0.01) * 0.955      # pots are not quite round, and narrower below
 			food.scatter(clampf(0.015 * sqrt(food.dice.lead.size()), 0.02, minf(0.075, r * 0.8)), Vector4(pot.global_position.x, pot.global_position.z, r, 1.0), dt * 1.6)
 		elif food.scattered > 0.0 and not food.stays_scattered:
 			food.gather(dt * 5.0)

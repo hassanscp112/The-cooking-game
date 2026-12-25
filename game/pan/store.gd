@@ -4,8 +4,8 @@ extends Node3D
 ## Take it and after a moment the next one is there. Put a whole one back and it is part of the heap again.
 ## Like the crates of the pantry, for things that are no food to cut. The host decides when a new one comes and what number it has.
 
-const FIRST := 36000
-const LAST := 36999
+const FIRST := 37000
+const LAST := 37999
 const SOON := 0.35
 const RISES := 0.40
 
@@ -72,10 +72,10 @@ func _physics_process(dt: float) -> void:
 			_say(i, _next)
 			if _friends():
 				_say.rpc(i, _next)
-	if Engine.get_physics_frames() % 23 == 0:
-		for it in kitchen.items:                               # laid back
-			if it.kind == kind and not it.shelved and it.holders.is_empty() and it.inside == null and it.carrier == null and not it.afloat and it.quiet > 0.3 \
-					and not it.get("cracked") and crate.over(it.global_position):
+	if Engine.get_physics_frames() % 4 == 0:
+		for it in kitchen.items:                               # laid back: it goes down into the heap before it can roll off
+			if it.kind == kind and not it.shelved and it.holders.is_empty() and it.inside == null and it.carrier == null and not it.afloat \
+					and it.linear_velocity.length() < 1.3 and not it.get("cracked") and crate.over(it.global_position) and crate.to_local(it.global_position).y < 0.13:
 				kitchen.vanish(it, true)
 				return
 

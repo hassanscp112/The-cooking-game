@@ -15,12 +15,18 @@ const QUICK := 3.0               # hot iron and hot fat are so much quicker than
 const DROPS := 0.0075            # so much colder a millilitre of water makes it
 const FAT := ["oil", "dihn"]
 const CRUSTS := 8
+const MELTS := {tomato = 0.62}   # these fall apart when they are done, and so much of them turns into sauce
+const SHRINKS := 0.0042          # for every millilitre of water in 100 g: an onion loses more than a quarter of its size
+const QUICK_TO_BURN := {garlic = 1.9, chili = 1.5}
 
 var pan: Item
 var t: Tumble
 var heat := 0.0
 var brew: Brew                   # what was poured into it, belongs to Liquids. Null in a kitchen without them
 var juice := 0.0                 # millilitres of water that came out of the food and have not boiled away
+var juice_is := Color(0.66, 0.50, 0.30)      # and what colour that is
+var sauce := 0.0                 # tomatoes that fell apart: this stays, and sticks to everything else
+var sauce_is := Color(0.62, 0.14, 0.04)
 var greased := 0.40              # how well the iron is covered with fat, 0 dry
 var fire := 0.0
 var full := 0.0                  # how loud it fries, 0 to 1
@@ -41,6 +47,10 @@ class Sear:
 	var shown := -1.0
 	var told := -1.0
 	var gave := 0.0                        # millilitres of water it has given away
+	var full := Vector3.ZERO               # half its size before it shrank
+	var shrunk := 1.0
+	var melted := 0.0                      # what part of it has become sauce
+	var coat := 0.0
 
 	func average() -> float:
 		var s := 0.0
@@ -88,8 +98,8 @@ func warm(to: float, dt: float) -> void:
 	heat += (goal - heat) * (1.0 - exp(-dt * (WARMS if goal > heat else COOLS) / slow))
 	var wet := water()
 	if wet > 0.05 and heat > BOILS - 0.03:                   # what boils away takes heat with it
-		var gone := minf(wet, (heat - BOILS + 0.03) * 34.0 * minf(1.0, wet / 5.0) * dt)
-		heat = maxf(BOILS - 0.03, heat - gone * DROPS / slow * 3.0)
+		var gone := minf(wet, (heat - BOILS + 0.03) * 46.0 * minf(1.0, wet / 5.0) * dt)
+		heat = maxf(BOILS - 0.03, heat - gone * DROPS / slow * 2.0)
 		var own := minf(gone, juice)
 		juice -= own
 		_steamed += gone - own
@@ -136,8 +146,10 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 			continue
 		var deep := pool.depth(l.x, l.z) if on or b.swims else 0.0
 		var foot := l.y - t.ground(Vector2(l.x, l.z).length()).x - b.tall
+		if deep > 0.003 and hot > 0.35:                      # what fries hard stands in its own foam, and that is hot oil too
+			deep += 0.0045 * smoothstep(0.35, 0.6, hot)
 		var under := clampf((deep - foot) / maxf(b.tall * 2.0, 0.002), 0.0, 1.0)      # what part of it lies in the oil
-		var kind := "egg_white" if o is Curd else o.kind
+		var kind: String = o.larder() if o is Curd else o.kind
 		var line := Larder.line(kind)
 		for i in 6:
 			s.heats[i] = hot * (0.10 if on else 0.02)
@@ -146,34 +158,79 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 				s.heats[i] = maxf(s.heats[i], hot * 0.94 * smoothstep(up * 0.5 + 0.5 - 0.35, up * 0.5 + 0.5 + 0.1, under))
 		if on:
 			s.heats[b.side] = maxf(s.heats[b.side], hot * (0.42 if b.under else lerpf(0.76, 1.0, minf(greased, 1.0))))
+		var chips: Dice = o.dice if o is Food else null
+		var loose := b.loose if chips else 0.0
+		if loose > 0.0 and (on or under > 0.0):              # chips: every one has its own side down, and stirring brings them all there
+			var all_round := minf(hot, 0.62 + 0.35 * maxf(0.0, hot - 0.62)) * lerpf(0.86, 1.0, minf(greased, 1.0)) * (0.7 if b.under else 1.0)
+			for i in 6:
+				s.heats[i] = lerpf(s.heats[i], all_round * (1.0 if i == b.side else 0.86), loose)
 		if drowned:
 			for i in 6:
 				if s.heats[i] > hot * 0.4:
 					s.wet[i] = 1.0
 		# done all through
 		var was := s.done
-		var strong := hot * QUICK * (0.0 if not on and under <= 0.0 else lerpf(0.35 if b.under else 0.80, 1.35, under))
+		var strong := hot * QUICK * (0.0 if not on and under <= 0.0 else lerpf(lerpf(0.35, 0.65, b.loose) if b.under else 0.80, 1.35, under))
 		strong *= smoothstep(0.12, 0.30, hot)
 		if line.secs > 0.0:
-			s.done = Larder.cook(kind, s.done, _thick(b), strong, dt)
+			s.done = Larder.cook(kind, s.done, pow(o.lump.volume / chips.chips.size(), 1.0 / 3.0) if chips else _thick(b), strong, dt)
 		# its water comes out, and boils away at once if the pan is hot enough
 		var all := o.mass * 1000.0 * float(line.wet) / 100.0 * 0.28
-		var gives := minf(all - s.gave, all * (s.done - was) / 1.15 + (0.012 * all * hot * dt if on else 0.0))
+		var gives := minf(all - s.gave, all * (s.done - was) / 1.15 + (lerpf(0.012, 0.035, loose) * all * hot * dt if on else 0.0))
 		if gives > 0.0:
 			s.gave += gives
+			juice_is = juice_is.lerp(_juice_of(kind), gives / (juice + gives + 2.0))
 			juice += gives
+		var left := 1.0 - s.gave / maxf(all, 0.01) if all > 0.0 else 0.0
+		if o is Food and not o is Falafel:
+			if float(line.wet) >= 55.0 and not line.risky:   # vegetables: as long as water comes out of them they only turn soft and clear, not brown
+				for i in 6:
+					s.wet[i] = maxf(s.wet[i], minf(0.92, left * 1.15 - 0.12))
+			_melt(b, o, s, kind, dt)
+			_shrink(b, o, s, 1.0 - (1.0 - left) * float(line.wet) * SHRINKS)
 		if float(line.fat) > 5.0 and on and hot > 0.4:
 			greased = minf(1.0, greased + dt * 0.25)
-		var more := Browning.step(s.brown, s.wet, s.heats, dt)
+		var more := Browning.step(s.brown, s.wet, s.heats, dt * float(QUICK_TO_BURN.get(kind, 1.0)) * lerpf(1.0, 1.15, loose))
 		_stick(b, s, line, on, hot, under, dt)
 		if more > 0.0 or s.done != was:
 			changed.call(b.id, s)
 		# what one sees and hears of it
-		var left := 1.0 - s.gave / maxf(all, 0.01) if all > 0.0 else 0.0
 		if (on or under > 0.0) and hot > 0.30 and fizz.size() < PanPool.FIZZ:
 			fizz.append(Vector4(l.x, l.z, b.flat * 0.86, clampf(smoothstep(0.30, 0.62, hot) * (0.16 + 0.95 * left) * (0.6 + 0.6 * under), 0.0, 1.0)))
 	for i in range(crusts.size() - 1, -1, -1):               # what sticks to the iron turns black by itself
 		crusts[i].w = minf(1.0, crusts[i].w + dt * 0.05 * smoothstep(0.45, 0.8, hot))
+
+
+static func _juice_of(kind: String) -> Color:
+	return (Brew.KINDS.get(kind, Brew.KINDS.food).colour as Color).lerp(Color(0.66, 0.50, 0.30), 0.35)
+
+
+## it gets smaller as its water goes
+func _shrink(b: Tumble.Bit, o: Food, s: Sear, to: float) -> void:
+	to = clampf(to * (1.0 - 0.45 * s.melted), 0.4, 1.0)
+	if to > s.shrunk - 0.006:
+		return
+	s.shrunk = to
+	o.set_shrunk(to)
+	if o.dice == null:
+		if s.full == Vector3.ZERO:
+			s.full = b.half
+		b.flat *= s.full.x * to / maxf(b.half.x, 0.0001)
+		b.half = s.full * to
+
+
+func _melt(b: Tumble.Bit, o: Food, s: Sear, kind: String, dt: float) -> void:
+	if MELTS.has(kind) and s.done > 0.85 and s.melted < 1.0:
+		var more := minf(1.0 - s.melted, dt * 0.09 * smoothstep(0.85, 1.4, s.done) * (1.6 if o.dice else 0.7))
+		s.melted += more
+		sauce += more * o.mass * 1000.0 * float(MELTS[kind])
+		if Brew.KINDS.has(kind):
+			sauce_is = Brew.KINDS[kind].colour
+	if sauce > 1.0 and (b.air < 0.05 or b.rests):
+		var much := minf(0.62, sauce / maxf(20.0, 14.0 + 4.0 * t.bits.size())) * (0.0 if MELTS.has(kind) else 1.0)
+		if much > s.coat + 0.01:
+			s.coat = move_toward(s.coat, much, dt * 0.12)
+			(o.skin.material_override as ShaderMaterial).set_shader_parameter("coat", Color(sauce_is, s.coat))
 
 
 ## An egg knows itself how it sets, see Egg. Here it only gets its heat, and what the others ask of every piece is written down
