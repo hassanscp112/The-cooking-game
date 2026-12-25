@@ -382,6 +382,11 @@ func heap_of(n: int) -> int:
 	return n * 10 + int(slips.get(n, {}).get("dish", 0))
 
 
+## what stands on its slip by now: nothing before it has tasted, though the host knows it a moment earlier
+func answer_of(n: int) -> String:
+	return slips.get(n, {}).get("line", "") if _seen.get(n, {}).has("said") else ""
+
+
 ## the face shows it first, then the line writes itself
 func _says(n: int) -> void:
 	if slips.get(n, {}).get("line", "") and not _seen[n].has("said"):
@@ -792,7 +797,7 @@ func _after(list: Array) -> void:
 			if s[12] != INF:
 				_seen[n].back = s[12]
 			t.thinks.connect(func(_f: String) -> void: _says(n))
-		if s[8]:
-			lay_slip(n)
 		if s[9]:
 			_seen[n].said = true
+		if s[8]:
+			lay_slip(n)

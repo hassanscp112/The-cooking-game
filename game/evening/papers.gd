@@ -18,6 +18,8 @@ var _slips := {}                                             # traveler -> {node
 var _news := {}                                              # traveler -> seconds its answer still shows itself
 var _in := 0.0                                               # how far the card has come in
 var _tilt := 0.0
+var _aside := 0.0                                            # how far it has moved out of the way of a face, in its own widths
+var _side := 1.0
 var _last := -1
 var _t := 0.0
 var _brush: SubViewport
@@ -132,7 +134,7 @@ func _next() -> void:
 		if not is_inside_tree():
 			return
 	if s and _slips.has(n):
-		(_brush.get_child(0) as Paper).put(s.by, s.say, s.get("line", ""), 1.0, dish)
+		(_brush.get_child(0) as Paper).put(s.by, s.say, evening.answer_of(n), 1.0, dish)
 		_brush.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
@@ -233,6 +235,18 @@ func _look() -> int:
 	return best
 
 
+## where the head of this traveler is on the glass; INF: far away, behind you, or nobody
+func _head(n: int, room: Vector2) -> Vector2:
+	var t := evening.traveler(n) if n >= 0 else null
+	var c := kitchen.my_cook()
+	if t == null or c == null:
+		return Vector2.INF
+	var p := t.puppet.joint("head") + Vector3.UP * 0.08
+	if c.camera.is_position_behind(p) or c.camera.global_position.distance_to(p) > 3.2:
+		return Vector2.INF
+	return c.camera.unproject_position(p) / Vector2(c.camera.get_viewport().get_visible_rect().size) * room
+
+
 func _show(dt: float) -> void:
 	if reading != -1 and _last != reading and _in < 0.25:
 		_last = reading
@@ -251,7 +265,7 @@ func _show(dt: float) -> void:
 		s = evening.gifts.slots[GIFT - _last]
 		s = {by = s.by, say = Worth.gift(s.id).get("say", "")} if s else {}
 	if s:
-		card.put(s.by, s.say, s.get("line", ""), _slips.get(_last, {}).get("part", 1.0), evening.remembers(_last))
+		card.put(s.by, s.say, evening.answer_of(_last), _slips.get(_last, {}).get("part", 1.0), evening.remembers(_last))
 	var room := card.get_viewport_rect().size
 	var k := minf(room.y * 0.32 / Paper.SIZE.y, room.x * 0.44 / Paper.SIZE.x)
 	card.size = Paper.SIZE * k
@@ -259,4 +273,15 @@ func _show(dt: float) -> void:
 	var e := 1.0 - pow(1.0 - _in, 3.0)
 	card.rotation = _tilt + (1.0 - e) * 0.10
 	var aside := _last <= GIFT                               # the price and the bowl are in the middle then
-	card.position = Vector2((room.x - card.size.x) * (0.14 if aside else 0.5), lerpf(-card.size.y * 1.15, room.y * (0.06 if aside else 0.025), e))
+	var want_aside := 0.0
+	var head := _head(_last, room)
+	if head != Vector2.INF:                                  # who wrote it stands right behind it, and its face says more than the paper
+		var free := card.size.x * 0.5 + room.y * 0.13
+		var off := head.x - room.x * 0.5
+		if absf(off) < free and head.y < card.size.y + room.y * (0.17 if _aside > 0.05 else 0.14):
+			if _aside < 0.05:
+				_side = -1.0 if off > 0.0 else 1.0
+			want_aside = maxf(0.0, free + off * _side) / card.size.x
+	_aside = lerpf(_aside, want_aside, 1.0 - exp(-9.0 * dt)) if _in > 0.3 else want_aside
+	var x := (room.x - card.size.x) * (0.14 if aside else 0.5) + _aside * _side * card.size.x
+	card.position = Vector2(clampf(x, 0.0, room.x - card.size.x), lerpf(-card.size.y * 1.15, room.y * (0.06 if aside else 0.025), e))
