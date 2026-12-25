@@ -351,22 +351,20 @@ func _close(loops: Array[PackedVector3Array], x: Vector3, y: Vector3, out: Vecto
 			s += q[i].cross(q[(i + 1) % q.size()])
 		flat.append(q)
 		area.append(s * 0.5)
-	if area.is_empty():
-		return
-	var big := 0
-	for i in area.size():
-		if absf(area[i]) > absf(area[big]):
-			big = i
-	var way := signf(area[big])
-	var used := {}
+	const way := -1.0                                       # this way round runs the outline of anything solid, seen along x and y. A room in it runs the other way
+	var used := {}                                          # a hole -> the outline it is in: the closest one around it, leaves can lie in one another
+	for h in loops.size():
+		if area[h] * way < 0.0:
+			for i in loops.size():
+				if area[i] * way > 0.0 and Geometry2D.is_point_in_polygon(flat[h][0], flat[i]) and (not used.has(h) or absf(area[i]) < absf(area[used[h]])):
+					used[h] = i
 	for i in loops.size():
 		if area[i] * way <= 0.0:
 			continue
 		var ring := loops[i].duplicate()
 		var q := flat[i].duplicate()
 		for h in loops.size():                              # holes are joined to the outline by a cut to the nearest point
-			if area[h] * way < 0.0 and Geometry2D.is_point_in_polygon(flat[h][0], flat[i]):
-				used[h] = true
+			if used.get(h, -1) == i:
 				var bi := 0
 				var bj := 0
 				var near := INF
@@ -434,10 +432,16 @@ func _lid(ring: PackedVector3Array, q: PackedVector2Array, way: float, out: Vect
 			tri.append(i)
 			tri.append((i + 1) % q.size())
 		q.append(c)
-	var sum := 0.0
+	var along_ := true                                      # do its triangles run the way the outline runs? Asked at an edge of it, for the area of the thinnest ones is only noise
 	for i in range(0, tri.size(), 3):
-		sum += (q[tri[i + 1]] - q[tri[i]]).cross(q[tri[i + 2]] - q[tri[i]])
-	var swap := (sum > 0.0) != back                         # all triangles of a lid run the same way round, even the thinnest
+		var step := 0
+		for k in 3:
+			var go := posmod(tri[i + (k + 1) % 3] - tri[i + k], ring.size()) if maxi(tri[i + k], tri[i + (k + 1) % 3]) < ring.size() else 0
+			step += 1 if go == 1 else (-1 if go == ring.size() - 1 else 0)
+		if step != 0:
+			along_ = step > 0
+			break
+	var swap := ((way > 0.0) != back) == along_             # all triangles of a lid run the same way round, even the thinnest
 	for i in range(0, tri.size(), 3):
 		var a := tri[i]
 		var b := tri[i + 1]

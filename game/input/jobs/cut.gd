@@ -210,6 +210,9 @@ func _lay_across(food: Food) -> void:
 				_find_place(food)
 			return
 	var to := 0.0 if off < PI / 2 - 0.25 else -0.50               # whichever way round is shorter
+	var end := _flat(_aim - c)
+	if absf(off - PI / 2) < 0.90 and end.length() > food.reach() * 0.25:      # it points at you, and you pressed on one end: the knife starts at the right end then, the rest lies under your left hand
+		to = 0.0 if end.rotated(Vector3.UP, -off).dot(ahead.cross(Vector3.UP)) > 0.0 else -0.50
 	_round = to - off if to == 0.0 else PI + to - off
 	_round_blade = to - ahead.signed_angle_to(_blade, Vector3.UP)
 	_round_t = 0.0
