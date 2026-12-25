@@ -94,7 +94,7 @@ func _bring() -> void:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(x, Kitchen.TOP + 0.002 + y, z))
 	kitchen.make("basin", FIRST + BASIN, butcher.place(Butcher.BASIN))
 	kitchen.make("water_bowl", FIRST + WATER, butcher.place(Vector2(-0.215, -0.225), 40.0))
-	kitchen.make("sumac_bowl", FIRST + SUMAC, t.call(0.30, -0.605, 25))
+	kitchen.make("sumac_bowl", FIRST + SUMAC, t.call(0.42, -0.655, 25))
 	kitchen.make("knife", FIRST + KNIFE, butcher.place(Vector2(0.09, -0.235), 0.0, 0.014) * Transform3D(Basis(Vector3.UP, 1.42) * Basis(Vector3.BACK, PI / 2), Vector3.ZERO))
 	for i in PLACES:
 		kitchen.make("skewer", FIRST + SKEWER + i, place_of(i))

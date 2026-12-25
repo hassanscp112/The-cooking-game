@@ -232,12 +232,13 @@ func frame(dt: float) -> void:
 				_go(CARRY)
 		STIR:
 			_do_stir(dt)
-			if up:
+			var wide := is_instance_valid(_vessel) and _vessel.round_part() > 0.45      # in the big pot nobody would find a small ladle again: there a click is one scoop
+			if up or wide and not now:
 				if _moved > 0.6:
 					done.stir = true
-				if _t < 0.22 and _moved < 0.03:              # just a click: leave it standing in there
+				if not wide and _t < 0.22 and _moved < 0.03:              # just a click: leave it standing in there
 					_leave_ladle()
-				else:
+				elif not wide or _t > 0.55:
 					_go(CARRY)
 		WORK:
 			var goal := _job.frame(dt, drag)
@@ -275,7 +276,7 @@ func frame(dt: float) -> void:
 					_start_take(want)
 	_match_grip()
 	_left_hand(dt)
-	if not is_instance_valid(over):                          # a job may use up what it was begun on
+	if not is_instance_valid(over):                          # used up while it was worked on
 		over = null
 	_light(over if hover and not working() and state != TAKING and over != hand().held and over != other().held else null)
 	_after_work()
@@ -288,6 +289,7 @@ func _after_work() -> void:
 
 
 var _lit: Item
+var _touched: Object             # see _touch
 
 
 ## what you aim at catches a little light
@@ -352,6 +354,11 @@ func _turn(dt: float) -> void:
 			c.lean_to = _after
 		else:
 			c.lean_low = 0.0
+	if c.sits.is_valid():                                     # a step or a jump, and you are out again
+		if (hop or walk.length() > 0.6) and c.gets_out.is_valid():
+			c.gets_out.call()
+		hop = false
+		return
 	if hop and not working():
 		c.stride.jump()
 	hop = false
@@ -369,7 +376,7 @@ func _keep_looking() -> void:
 	var g := -c.gaze().z
 	if by.length() < 0.00001 or g.y > -0.15:
 		return
-	var low: bool = not _hit.is_empty() and _hit.position.y < 0.5         # on your way down to the ground
+	var low: bool = not _hit.is_empty() and _hit.position.y - Clearing.high(Vector2(_hit.position.x, _hit.position.z)) < 0.5     # on your way down to the ground
 	var far: float = ((_hit.position.y if low else c.kitchen.top_at(c.place)) - (c.head.y - by.y)) / g.y
 	if far > 0.0 and far < 2.5:
 		var d := g * far - by
@@ -441,6 +448,18 @@ func _near(p: Vector3) -> bool:
 	return Vector2(p.x - cook.place.x, p.z - cook.place.y).length() < REACH
 
 
+## Something fixed that answers when it is pressed, with a full hand too, like the notebook on the column. Such a body has
+## `word` (what the press is called), pressed(), and aimed(on) for the light on it
+func _touch(what: Object) -> void:
+	if what == _touched:
+		return
+	if is_instance_valid(_touched):
+		_touched.aimed(false)
+	_touched = what
+	if what:
+		what.aimed(true)
+
+
 ## what is under the pointer, and what would pressing do
 func _see() -> void:
 	if working() or state == TAKING or state == PUTTING:
@@ -451,6 +470,12 @@ func _see() -> void:
 	_hit = _find()
 	var it: Item = _hit.collider if _hit and _hit.collider is Item else null
 	var held := hand().held
+	_touch(_hit.collider if _hit and _hit.collider.has_method("pressed") and _near(_hit.position) else null)
+	if _touched:
+		job = _touched.word
+		_spot = _hit.position
+		_job = null
+		return
 	if it == null and held == null and _hit and _hit.collider is Pantry.Crate:       # any part of a crate means what lies in it
 		it = _hit.collider.gives(_hit.position)
 	_with = lead
@@ -761,7 +786,9 @@ func _arm(p: Vector3, side: float) -> Vector3:
 
 func _begin() -> void:
 	_moved = 0.0
-	if _job:
+	if _touched:
+		_touched.pressed()
+	elif _job:
 		_start_job()
 	elif job == "shove":
 		_shove()
@@ -1094,6 +1121,9 @@ func _start_job() -> void:
 
 
 func _use() -> void:
+	if _touched:
+		_touched.pressed()
+		return
 	_moved = 0.0
 	_fresh = false
 	_lead_with(_with)
@@ -1354,10 +1384,11 @@ func _over_lip(v: Item, tip: float) -> Transform3D:
 	var axis := Vector3.UP.cross(to).normalized()
 	var b := Basis(axis, tip) * level
 	var first: Dictionary = it.card.solid[0]
-	var lip: float = first.wall[-1][0] if first.has("wall") else (it.card.tray as Vector3).x
+	var brim := Hollow.of(it).brim if Hollow.of(it) else Vector2(0.1, 0.1)
+	var lip: float = first.wall[-1][0] if first.has("wall") else brim.x
 	if it.card.has("tray"):
 		lip = absf(to.dot(level.x)) * it.card.tray.x + absf(to.dot(level.z)) * it.card.tray.z
-	var high: float = first.wall[-1][1] if first.has("wall") else it.card.tray.y
+	var high: float = first.wall[-1][1] if first.has("wall") else it.card.tray.y if it.card.has("tray") else brim.y
 	var there := v.global_position - to * v.round_part() * 0.35
 	there.y = cook.kitchen.rim_of(v) + 0.05
 	return Transform3D(b, there - b * (level.inverse() * to * lip + Vector3.UP * high))
@@ -1473,7 +1504,7 @@ func _left_hand(dt: float) -> void:
 		goal = over.global_transform * o.grip
 		o.mood = "reach"
 		o.near = hand().near
-	elif help and help.holders.is_empty():
+	elif help and help.holders.is_empty() and help.round_part() < 0.45:       # nobody can reach round the big pot
 		does = "help %d" % help.id
 		var inv := help.global_transform.affine_inverse()
 		var p := help.global_position

@@ -23,6 +23,7 @@ var _spoon: MeshInstance3D
 var _glass := ShaderMaterial.new()
 var _look := ShaderMaterial.new()
 var _seed := 0.0
+var _apart := 0.0                        # 1: a cook drinks, and the saucer with its spoon stays on the left palm
 
 
 func _ready() -> void:
@@ -55,6 +56,19 @@ func _ready() -> void:
 		_fresh(b)
 
 
+func _saucer(dt: float) -> void:
+	var c: Cook = item.holders[0].cook if item.holders.size() == 1 else null
+	var drinks := c != null and c.hands[1].held == null and (item.global_transform * Vector3(0, 0.0975, 0)).distance_to(c.head) < (0.19 if c.local else 0.30)      # friends drink at the edge of the hood
+	if not drinks and _apart == 0.0:
+		return
+	_apart = move_toward(_apart, 1.0 if drinks else 0.0, dt * 5.0) if c else 0.0
+	var there := item.global_transform
+	if _apart > 0.0:
+		there = there.interpolate_with(Transform3D(Basis(Vector3.UP, c.yaw), c.hands[1].shown * Hand.PALM), smoothstep(0.0, 1.0, _apart))
+	item.skin.global_transform = there
+	_spoon.global_transform = there
+
+
 ## what a picture of many of them at once needs, see tea.gd
 func mesh_of(what: String) -> Mesh:
 	return _body.mesh if what == "Tea" else _shell.mesh
@@ -82,6 +96,7 @@ func _fresh(b: Brew) -> void:
 
 
 func frame(dt: float) -> void:
+	_saucer(dt)
 	var b: Brew = liquids.brews.get(item.id)
 	if b == null:
 		return

@@ -79,6 +79,13 @@ var _sit_way := 0.0                        # direction: 1 down, -1 up
 var _sit_time := 1.5
 var _drop := Soft.new(0.0, 2.2, 0.35)      # the last bit it falls onto the seat
 
+# kneeling
+const KNEE := 0.070                        # a knee joint above the ground it kneels on
+const TUCKED := -1.25                      # a foot behind it stands on its toes, radians
+var kneeling := 0.0                        # 0 stands, 1 on both knees
+var _kneel_way := 0.0
+var _kneel_time := 1.0
+
 # hands
 var hands: Array[Way] = [Way.new(), Way.new()]
 var close := Vector2(0.35, 0.35)
@@ -324,7 +331,7 @@ func _fly(dt: float) -> void:
 
 ## a small step in place, for somebody who can't stand still
 func shuffle(s: int) -> void:
-	if _step[0] < 0.0 and _step[1] < 0.0 and _way == null:
+	if _step[0] < 0.0 and _step[1] < 0.0 and _way == null and not is_down():
 		_from[s] = _sole[s]
 		_from_yaw[s] = _sole_yaw[s]
 		_step[s] = 0.0
@@ -371,6 +378,60 @@ func _sit(dt: float) -> void:
 		_sit_way = 0.0
 
 
+# ------------------------------------------------------------ kneeling
+
+## one knee, then the other
+func kneel(secs := 1.0) -> void:
+	_kneel_way = 1.0
+	_kneel_time = secs
+
+
+func unkneel(secs := 0.85) -> void:
+	_kneel_way = -1.0
+	_kneel_time = secs
+
+
+func is_down() -> bool:
+	return sitting > 0.0 or kneeling > 0.0
+
+
+func _kneel(dt: float) -> void:
+	if _kneel_way == 0.0:
+		return
+	var before := kneeling
+	kneeling = clampf(kneeling + _kneel_way * dt / _kneel_time, 0.0, 1.0)
+	if _kneel_way > 0.0 and before < 0.55 and kneeling >= 0.55:
+		stepped.emit(0, 0.8)
+	if kneeling == 0.0 or kneeling == 1.0:
+		if _kneel_way > 0.0:
+			stepped.emit(1, 0.8)
+		_kneel_way = 0.0
+
+
+## the hips' height on both knees, and where the ankle of leg s is then: the shin on the ground, the foot on its toes
+func _on_knees(s: int) -> Array:
+	var side: String = Puppet.SIDES[s]
+	var hip: Vector3 = puppet.rest[puppet.at["thigh_" + side]]
+	var knee: Vector3 = puppet.rest[puppet.at["knee_" + side]]
+	var thigh := hip.distance_to(knee)
+	var shin := knee.distance_to(puppet.rest[puppet.at["foot_" + side]])
+	var ahead := 0.20 * thigh
+	var b := Basis(Vector3.RIGHT, TUCKED)
+	var high := ball.y + (b * (Vector3(0, puppet.ankle, 0) - ball)).y
+	var back := sqrt(maxf(0.01, shin * shin - (high - KNEE) * (high - KNEE)))
+	return [KNEE + sqrt(thigh * thigh - ahead * ahead) + puppet.rest[puppet.at.hips].y - hip.y,
+			Transform3D(b, Vector3(Puppet.SIGN[s] * wide * 1.15, high, puppet.rest[puppet.at.hips].z - ahead + back))]
+
+
+func _kneeling_feet() -> void:
+	for s in 2:
+		var e := smoothstep(0.0, 0.50, kneeling) if s == 0 else smoothstep(0.50, 1.0, kneeling)
+		var to: Transform3D = _on_knees(s)[1]
+		to.origin.y += _ground(spot + Basis(Vector3.UP, yaw) * to.origin) - position.y
+		puppet.foot[s] = Transform3D(puppet.foot[s].basis.orthonormalized().slerp(to.basis, e), puppet.foot[s].origin.lerp(to.origin, e) + Vector3(0, 0.05 * sin(PI * e), 0))
+		puppet.toe[s] = lerpf(puppet.toe[s], -TUCKED * 0.92, e)
+
+
 # ------------------------------------------------------------ everything together
 
 func frame(dt: float) -> void:
@@ -383,8 +444,11 @@ func frame(dt: float) -> void:
 	else:
 		_stand_feet(dt)
 	_sit(dt)
+	_kneel(dt)
 	_fly(dt)
 	_set_feet()
+	if kneeling > 0.0:
+		_kneeling_feet()
 	var firm := clampf(speed / 0.8, 0.0, 1.0)
 	var ph := TAU * _phase
 
@@ -411,6 +475,9 @@ func frame(dt: float) -> void:
 		var low := Vector3(h.x * 0.4, seat + bottom, behind)
 		hip = Vector3(lerpf(hip.x, low.x, e), lerpf(hip.y, low.y, down) + _drop.follow(0.0, dt), lerpf(hip.z, low.z, smoothstep(0.0, 0.85, sitting)))
 		bend = 0.85 * sin(PI * clampf(sitting * 1.05, 0.0, 1.0)) * (1.0 - 0.25 * sitting)
+	if kneeling > 0.0:
+		hip.y = lerpf(hip.y, float(_on_knees(0)[0]) + h.y * 0.4, smoothstep(0.10, 0.75, kneeling))
+		bend += 0.30 * sin(PI * kneeling)
 	var turn := Basis.from_euler(Vector3(-0.05 * firm - 0.45 * bend + 0.12 * e, 0.11 * cos(ph) * firm, 0.045 * sin(ph - 0.38) * firm))
 	hip.y = minf(hip.y, _highest(hip, turn))
 	puppet.hips = Transform3D(turn, hip)
@@ -496,6 +563,13 @@ func hang(s: int) -> Transform3D:
 	var side := Basis(Vector3.UP, chest.get_euler().y)
 	var d := side * Vector3(k * arms_out, -0.95, -sin(a) - 0.10).normalized()
 	return grip(s, arm_root(s) + d * l * (0.965 - 0.05 * maxf(0.0, sin(a))), side * Vector3(k * 0.04, -1, -0.12 - 0.9 * maxf(0.0, sin(a))), side * Vector3(-k, 0, 0.35))
+
+
+## hand on its own thigh, while it kneels
+func on_thigh(s: int) -> Transform3D:
+	var k: float = Puppet.SIGN[s]
+	var p := puppet.joint("thigh_" + Puppet.SIDES[s]).lerp(puppet.joint("knee_" + Puppet.SIDES[s]), 0.45)
+	return grip(s, p + Vector3(k * 0.02, 0.09, -lap * 0.95), Vector3(-k * 0.25, -1.0, -0.15), Vector3(0, -0.15, 1))
 
 
 ## hand on its own knee, while it sits

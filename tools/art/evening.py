@@ -72,9 +72,10 @@ for i, n in enumerate(names):
         d.line([17, 7, 24, 7], fill=255)
     elif n == 'sleeper':                                                   # the quilt over its shoulders
         hood(d, 14, 9, 7, 8)
+        d.rectangle([6, 16, 22, 18], fill=0)
         d.polygon([(5, 16), (23, 16), (27, 27), (1, 27)], outline=255)
         d.line([4, 21, 24, 21], fill=255)
-        for a, b, k in [(9, 16, 21), (14, 21, 27), (19, 16, 21), (6, 21, 27), (22, 21, 27)]:
+        for a, b, k in [(11, 16, 21), (14, 21, 27), (17, 16, 21), (7, 21, 27), (21, 21, 27)]:      # no seam goes on where another line ends: that would be a cross
             d.line([a, b, a, k], fill=255)
     elif n == 'door':                                                      # small, with its own front door
         d.rectangle([10, 1, 25, 27], outline=255)

@@ -18,9 +18,9 @@ static func at(kitchen: Kitchen, place: Vector3, facing := Vector3.ZERO) -> floa
 
 
 ## what burns in the camp fire: x flames, which heat what is beside and above them, y embers, which heat what is close over them.
-## Both 0 to 1. The wood decides this one day
+## Both 0 to 1. The wood in it decides, see fire/fire.gd
 static func in_camp() -> Vector2:
-	return Vector2.ONE * Clearing.fire_power()
+	return Clearing.fire
 
 
 ## beside the camp fire: from the side, stronger low down and near. Over it: from below
