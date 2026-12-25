@@ -258,7 +258,8 @@ func _spill() -> void:
 		return
 	var n := a.parts.size()
 	var was := w.pieces().size()
-	var p := k.my_cook().place
+	var p := Vector2(3.3, 1.0)                                 # open ground beside the cart
+	k.my_cook().place = p
 	await look(Vector3(p.x - 0.7, 0, p.y + 0.3))
 	check("the ground takes it", f.job == "put", f.job)
 	await press()

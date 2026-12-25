@@ -8,12 +8,19 @@ var c: Cook
 var bad := 0
 var good := 0
 var _gap := 0.0                  # the most a hand was ever away from what it holds, as drawn
+var _slip := 0.0                 # the most it ever moved on what it holds from one picture to the next: a fist may wander along a handle, slowly
+var _seat := Vector3.INF
 
 
 ## last of all in a frame, when everything stands where it will be drawn
 func _process(_dt: float) -> void:
 	if c and f.hand().held:
 		_gap = maxf(_gap, f.hand().shown.origin.distance_to(f.hand().held.global_transform * f.hand().grip.origin))
+		var seat := f.hand().held.global_transform.affine_inverse() * f.hand().shown.origin
+		_slip = maxf(_slip, seat.distance_to(_seat) if _seat != Vector3.INF else 0.0)
+		_seat = seat
+	else:
+		_seat = Vector3.INF
 
 
 func _ready() -> void:
@@ -44,7 +51,7 @@ func _ready() -> void:
 
 
 func tests() -> Array[Callable]:
-	return [_running, _jumping, _on_a_log, _walking_off, _with_a_bowl, _throwing, _catching, _shoving, _by_finger, _coming_back]
+	return [_running, _jumping, _over_a_log, _on_a_log, _through_the_pool, _through_the_pond, _off_the_jetty, _walking_off, _with_a_bowl, _throwing, _catching, _shoving, _by_finger, _coming_back]
 
 
 func wait(s: float) -> void:
@@ -131,14 +138,115 @@ func _jumping() -> void:
 	check("and lands", c.stride.standing and c.air == 0.0)
 
 
+## Hassan: "i should walk over anything". `most`: how fast the eyes went up or down at the worst, metres a second
+func _cross(from: Vector2, to: Vector2, secs: float) -> Dictionary:
+	await stand(from.x, from.y, Vector3(to.x, 1.4, to.y))
+	c.yaw = atan2(from.x - to.x, from.y - to.y)
+	c.pitch = -0.2
+	await wait(0.7)
+	var way := (to - from).normalized()
+	var out := {high = -INF, low = INF, dry = INF, still = 0.0}
+	_gap = 0.0
+	_slip = 0.0
+	f.walk = Vector2(0, -1)
+	var t := 0.0
+	while t < secs and (c.place - from).dot(way) < from.distance_to(to):
+		var was := c.place
+		await get_tree().process_frame
+		t += 1.0 / 60
+		out.high = maxf(out.high, c.stride.feet)
+		out.low = minf(out.low, c.stride.feet)
+		out.still += 1.0 / 60 if c.place.distance_to(was) < 0.004 else 0.0
+		for h: Hand in c.hands:
+			var y := Clearing.water_at(Vector2(h.shown.origin.x, h.shown.origin.z))
+			out.dry = minf(out.dry, h.shown.origin.y - y)
+			if h.held:
+				out.dry = minf(out.dry, h.held.global_position.y - y)
+	f.walk = Vector2.ZERO
+	await wait(0.5)
+	out.there = (c.place - from).dot(way) >= from.distance_to(to) - 0.1
+	out.secs = t
+	return out
+
+
+func _over_a_log() -> void:
+	for b: Dictionary in Clearing.camp().bars:
+		var mid := Vector2(b.a[0] + b.b[0], b.a[2] + b.b[2]) * 0.5
+		var out: Vector2 = Vector2(b.b[2] - b.a[2], b.a[0] - b.b[0]).normalized() * (b.r + 0.95)
+		var free := true                                       # some lie so close to a station or a trunk that nobody comes from there
+		for q: Vector2 in [mid + out, mid - out]:
+			free = free and k.way_for(q, q, Clearing.bed(q)).distance_to(q) < 0.02 and not k.by_work(q, 0.3)
+		if not free or b.r < 0.2:
+			continue
+		for side: float in [1.0, -1.0]:
+			var ground := Clearing.bed(mid + out * side)
+			var r := await _cross(mid + out * side, mid - out * side, 3.0)
+			check("walks over the log at %.1f %.1f, %.2f m high" % [mid.x, mid.y, (b.a[1] + b.b[1]) * 0.5 + b.r - ground], r.there and c.stride.standing and r.still < 0.2, r)
+	for s: Array in Clearing.camp().circles:
+		if s.size() > 3 and k.way_for(Vector2.ZERO, Vector2(s[0], s[1]), s[3]).distance_to(Vector2(s[0], s[1])) < 0.02:
+			var at := Vector2(s[0], s[1])
+			for i in 4:
+				var out: Vector2 = Vector2.from_angle(i * PI / 4) * (s[2] + 0.75)
+				if k.way_for(at, at + out, Clearing.bed(at + out)).distance_to(at + out) < 0.02 and k.way_for(at, at - out, Clearing.bed(at - out)).distance_to(at - out) < 0.02:
+					var r := await _cross(at + out, at - out, 3.0)
+					check("walks over the stone or stump at %.1f %.1f" % [at.x, at.y], r.there and r.high > s[3] - 0.12 and c.stride.standing, r)
+					break
+
+
+## with a full pot, there and back
+func _through_the_pool() -> void:
+	var l: Liquids = k.get_node("Liquids")
+	var pot := thing("pot")
+	l.brews[pot.id] = Brew.new({water = Hollow.of(pot).room * 0.8}, 40.0)
+	k.grab(f.hand(), pot, Grips.best(pot.card, f.hand().side, Vector3(0.12, 0.1, 0), Vector3(0, 0, 1)))
+	await wait(0.6)
+	check("has the pot", f.hand().held == pot, f.hand().held)
+	var pool: Array = Clearing.camp().water.pool
+	var a := Vector2(0.4, -2.75)
+	var b := Vector2(1.9, -6.2)
+	var full: float = l.brews[pot.id].amount()
+	await _cross(Vector2(-4.0, 1.9), Vector2(0.4, 1.9), 3.0)
+	var lost_dry: float = full - l.brews[pot.id].amount()
+	for way: Array in [[a, b], [b, a]]:
+		full = l.brews[pot.id].amount()
+		var r := await _cross(way[0], way[1], 4.0)
+		check("walks through the pool behind the cart", r.there and r.low < float(Clearing.camp().water.level) - 0.15, r)
+		check("the hands and the pot stay above the water", r.dry > 0.12, r.dry)
+		check("the hand stays on the pot's handle", _gap < 0.07 and _slip < 0.004, [_gap, _slip])
+		check("and no more slops out than on dry ground", full - l.brews[pot.id].amount() < lost_dry + 5.0, [full - l.brews[pot.id].amount(), lost_dry])
+	await stand(pool[0], pool[1], Vector3(0, 1, 0))
+	await wait(0.4)
+	check("one can stand in the middle of it", c.place.distance_to(Vector2(pool[0], pool[1])) < 0.02 and c.stride.standing and c.stride.feet < float(Clearing.camp().water.level) - 0.2, [c.place, c.stride.feet])
+
+
+func _through_the_pond() -> void:
+	var level: float = Clearing.camp().pond.level
+	var r := await _cross(Vector2(-17.0, 0.5), Vector2(-31.0, -4.0), 14.0)
+	check("wades out to the island", r.there and r.low > level - Clearing.WAIST - 0.02 and r.low < level - Clearing.WAIST + 0.1, r)
+	check("in to the waist, and the hands stay dry", r.dry > 0.05, r.dry)
+	r = await _cross(Vector2(-39.5, -4.5), Vector2(-52.6, -4.5), 14.0)
+	check("and on to the far shore", r.there and c.stride.feet > level - 0.3, [r, c.stride.feet])
+
+
+## walks off the side of the jetty and gets out again
+func _off_the_jetty() -> void:
+	var j: Dictionary = Clearing.camp().jetty
+	var a := Vector2(j.from[0], j.from[1])
+	var e := Vector2(j.to[0], j.to[1])
+	var way := (e - a).normalized()
+	var on := a.lerp(e, 0.7)
+	var r := await _cross(on, on + way.orthogonal() * 3.0, 4.0)
+	check("steps off the jetty into the pond", r.there and c.stride.standing and c.stride.feet < float(Clearing.camp().pond.level) - 0.1, [r, c.stride.feet])
+	r = await _cross(c.place, a - way * 1.5, 8.0)
+	check("and wades out again", r.there and c.stride.feet > float(Clearing.camp().pond.level), [r, c.stride.feet])
+
+
 func _on_a_log() -> void:
 	var b: Dictionary = Clearing.camp().bars[0]
 	var mid := Vector3((b.a[0] + b.b[0]) / 2, 1.2, (b.a[2] + b.b[2]) / 2)
 	await stand(mid.x - 1.35, mid.z - 0.9, mid)
 	f.walk = Vector2(0, -1)
-	await wait(0.6)
-	var before := Vector2(mid.x, mid.z).distance_to(c.place)
-	check("a log stops feet", before > 0.4, before)
+	await wait(0.12)
 	f.hop = true
 	await wait(0.13)
 	f.hop = false
