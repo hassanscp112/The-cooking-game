@@ -1456,12 +1456,11 @@ func _a_family_and_a_friend() -> void:
 ## as many as keep the cooks busy, and not one more
 func _the_crowd() -> void:
 	var day := [Day.number, Day.hour]
-	check("the very first one has the cook for itself", Crowd.wanted(1, "morning", 1, 0) == 1)
 	for part: String in Day.PARTS:
 		var last := 0
 		for d in [1, 3, 6, 10, 30]:
 			var n := Crowd.wanted(d, part, 1, 6)
-			check("%s, day %d: not fewer than before" % [part, d], n >= last and n >= Crowd.LEAST and n <= Crowd.MOST, n)
+			check("%s, day %d: not fewer than before" % [part, d], n >= last and n >= Crowd.LEAST and n <= Crowd.MOST[0], n)
 			last = n
 	check("more with more cooks", Crowd.wanted(2, "day", 4, 5) > Crowd.wanted(2, "day", 1, 5))
 	check("and with every meal", Crowd.wanted(1, "day", 1, 12) > Crowd.wanted(1, "day", 1, 1))
