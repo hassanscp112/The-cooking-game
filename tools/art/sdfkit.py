@@ -201,9 +201,11 @@ class Glb:
         self.j['materials'].append(dict(name=name))
         return len(self.j['materials']) - 1
 
-    def add(self, name, v, n, uv, t, mat, skin=None, joints=None, weights=None, at=(0, 0, 0), colours=None):
+    def add(self, name, v, n, uv, t, mat, skin=None, joints=None, weights=None, at=(0, 0, 0), colours=None, uv2=None):
         at_ = dict(POSITION=self.acc(v.astype(np.float32), 'VEC3', 34962), NORMAL=self.acc(n.astype(np.float32), 'VEC3', 34962),
                    TEXCOORD_0=self.acc(uv.astype(np.float32), 'VEC2', 34962))
+        if uv2 is not None:
+            at_['TEXCOORD_1'] = self.acc(uv2.astype(np.float32), 'VEC2', 34962)
         if colours is not None:
             at_['COLOR_0'] = self.acc((np.clip(colours, 0, 1) * 255 + .5).astype(np.uint8), 'VEC4', 34962)
         if joints is not None:
