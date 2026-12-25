@@ -189,11 +189,11 @@ for name, clay, stuff, seed in (('Pepper_Bowl', P_RED2, P_PEPPER, 2.), ('Turmeri
 
 
 def spout(P, a):
-    """the rim drawn out into a lip towards +X, as if pinched with two fingers"""
+    """the rim drawn out into a lip towards -X, away from the handle, as if pinched with two fingers"""
     k = step(.095, .128, P[..., 1])
-    near = np.exp(-(np.minimum(a, 2 * np.pi - a) / .42) ** 2)[None, :]
+    near = np.exp(-((a - np.pi) / .42) ** 2)[None, :]
     out = P.copy()
-    out[..., 0] += .020 * k * near
+    out[..., 0] -= .020 * k * near
     out[..., 1] += .006 * k * near
     out[..., 2] *= 1 - .35 * k * near
     return out
@@ -202,7 +202,7 @@ def spout(P, a):
 m = Mesh()
 lathe(m, [(0, .0), (.034, .0), (.038, .004), (.052, .022), (.060, .045), (.056, .068), (.040, .088), (.026, .100), (.023, .110), (.028, .124), (.030, .130),
           (.027, .131), (.024, .124), (.019, .110), (.018, .098), (.0, .094)], P_CRUET, 15, .012, 3., spout)
-bar(m, [(-.024, .117, 0), (-.045, .124, 0), (-.066, .112, 0), (-.074, .088, 0), (-.068, .064, 0), (-.052, .050, 0)], [.0075, .0075, .0078, .0078, .0076, .0085], P_GRIP, 6, 1.35)
+bar(m, [(.024, .117, 0), (.045, .124, 0), (.066, .112, 0), (.074, .088, 0), (.068, .064, 0), (.052, .050, 0)], [.0075, .0075, .0078, .0078, .0076, .0085], P_GRIP, 6, 1.35)
 save('Oil_Cruet', m)
 
 
