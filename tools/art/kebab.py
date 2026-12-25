@@ -55,80 +55,76 @@ def solid(name, f, lo, hi, cell, tris, at, size, paint, reach=2., eps=.05):
     put(name, v, n, t, uv, m, at, size, paint, reach, f=f)
 
 
-# ------------------------------------------------------------ the skewer: zero is where the iron leaves the grip, the tip looks to -Z
-IRON = dict(long=46.0, wide=.62, thick=.17)        # half width, half thickness
-GRIP = 11.5
+# ------------------------------------------------------------ the skewer, the wide flat Iraqi sheesh: one long strip of iron with a point like a
+# sword's, and its other end rolled into an eye. Zero is where the meat's side ends and the hand's begins, the tip looks to -Z
+IRON = dict(wide=1.25, thick=.17)                  # half width, half thickness
 forged, dark_wood, light_wood = scan('iron_worn-dark', .5, .42, (1.0, .96, .92)), scan('wood_oiled-dark', .95, 1.5), scan('wood_oiled-worn-table', .9, 1.35)
 rusty, ashy, straw = scan('iron_rust-smooth', .7, .55), scan('ash_fire-pit', .4, .8), scan('reed_thatch', .7, 1.0)
 bark = scan('bark_dark-rough', .8, .95)
 
 
 def skewer():
-    rows = [(1.2, .40, .30), (0, .42, .30), (-1.6, .40, .28), (-3.4, .60, .18)]           # a round tang goes over into the flat blade
-    rows += [(-z, IRON['wide'], IRON['thick']) for z in (12, 24, 34, 41)] + [(-44.2, .42, .13), (-46.0, .06, .05)]
-    V, U, T = [], [], []
-    ring = [(-1, 0), (-.72, 1), (.72, 1), (1, 0), (.72, -1), (-.72, -1)]
-    for i, (z, w, h) in enumerate(rows):
-        for k in range(7):
-            x, y = ring[k % 6]
-            V.append((x * w, y * h, z))
-            U.append((.01 + .98 * (1.2 - z) / 47.2, .02 + .96 * k / 6))
-    for i in range(len(rows) - 1):
-        for k in range(6):
-            a, b, c, d = i * 7 + k, i * 7 + k + 1, i * 7 + 7 + k, i * 7 + 8 + k
-            T += [(a, c, b), (b, c, d)]
-    V, T = np.array(V, float), np.array(T)
-    q = V[T]
-    if np.einsum('ij,ij->i', q[:, 0] - [0, 0, -22], np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])).sum() < 0:
-        T = T[:, ::-1]
-    N = np.array([(ring[k % 6][0] * .35, ring[k % 6][1] or .001, 0) for i in range(len(rows)) for k in range(7)], float)
-    N /= np.linalg.norm(N, axis=1, keepdims=True)
+    W, H = IRON['wide'], IRON['thick']
+    path = [(0, 1.20 - .02, .08, .55)]                                                    # y, z, how far the strip has turned, its half width
+    eye, turns = .62, 1.62 * math.pi
+    for k in range(9, -1, -1):                                                           # the eye: the strip rolled up over itself
+        a = turns * k / 9
+        path.append((eye - eye * math.cos(a), 11.6 + eye * math.sin(a), a, W * .80))
+    path = path[1:]
+    path += [(0, z, 0, w) for z, w in ((8.0, W * .82), (3.0, W * .88), (0.6, W), (-14, W), (-28, W), (-41.2, W), (-43.4, W * .80), (-45.2, W * .44), (-46.2, W * .06))]
+    V, U, N = [], [], []
+    ring = [(-1, 0), (-.80, 1), (.80, 1), (1, 0), (.80, -1), (-.80, -1)]
+    long = 0.
+    T, sharp = [], []
+    for i, (y, z, a, w) in enumerate(path):
+        if i:
+            long += math.hypot(y - path[i - 1][0], z - path[i - 1][1])
+        h = H * (.45 if i >= len(path) - 2 else 1)
+        up = np.array([0, math.cos(a), -math.sin(a)])
+        for e in range(6):                                                               # every face has corners of its own, so its edges stay sharp
+            for q in (e, (e + 1) % 6):
+                x, t = ring[q]
+                V.append(np.array([x * w, y, z]) + up * t * h)
+                f = np.array([ring[e][0] + ring[(e + 1) % 6][0], 0, 0]) * .5
+                f = f * (0 if abs(ring[e][1] + ring[(e + 1) % 6][1]) > 1.5 else 1)
+                N.append(f + up * (ring[e][1] + ring[(e + 1) % 6][1]) * .5)
+                U.append((long, (e if q == e else e + 1) / 6))
+    n = 12
+    for i in range(len(path) - 1):
+        for e in range(6):
+            a, b = i * n + e * 2, i * n + e * 2 + 1
+            T += [(a, b, a + n), (b, b + n, a + n)]
+    for i in (0, len(path) - 1):                                                         # its two ends
+        c = [i * n + e * 2 for e in range(6)]
+        T += [(c[0], c[k], c[k + 1]) for k in range(1, 5)]
+    V, T, N, U = np.array(V, float), np.array(T), np.array(N, float), np.array(U, float)
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-6)
+    fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+    want = N[T].sum(1)
+    want[-8:-4], want[-4:] = [0, 0, 1], [0, 0, -1]
+    T = np.where((np.einsum('ij,ij->i', fn, want) < 0)[:, None], T[:, ::-1], T)
+    U[:, 0] = .01 + .98 * U[:, 0] / long
+    U[:, 1] = .02 + .96 * U[:, 1]
 
     def paint(at):
-        p = at['p']
-        c = forged.at(p[:, 0] / 9 + p[:, 1] / 5, p[:, 2] / 14)
-        c = c * (.75 + .6 * N2.fbm(p * [1, 1, .4], .8, 3))[:, None]
-        burnt = step(-5, -9, p[:, 2]) * step(-44, -38, p[:, 2])                  # where the meat and the fire are, it is black and brown
-        c = mix(c, c * hexc('#6a4a38') * 1.1, burnt * step(.35, .6, N1.fbm(p, .9, 3)))
-        edge = step(.80, .98, np.abs(p[:, 0]) / IRON['wide'])
-        return mix(c, np.full_like(c, .42), edge * .55)
-    return V, N, T, np.array(U), paint
-
-
-def grip(p):
-    r = np.hypot(p[..., 0], p[..., 1] * 1.12)
-    z = p[..., 2]
-    R = 1.02 + .20 * np.sin(np.clip((z - 1.0) / 9.5, 0, 1) * math.pi) + .16 * step(9.2, 10.6, z)
-    d = np.maximum(r - R, np.maximum(.25 - z, z - GRIP + .1)) - .10
-    ring_ = np.maximum(np.abs(r - .95) - .28, np.abs(z - .75) - .62) - .06
-    return smin(d, ring_, .15)
-
-
-def paint_grip(at):
-    p, n, ao = at['p'], at['n'], at['ao']
-    a = np.arctan2(p[:, 1], p[:, 0])
-    c = light_wood.at(a / 6.28 * 1.0, p[:, 2] / 13)
-    c = worn(c, p * [1.5, 1.5, .35], .8, .35)
-    c = mix(c, c * hexc('#7c5638'), step(3.0, 1.4, p[:, 2]) * .8)                  # scorched near the fire
-    iron_ = forged.at(a, p[:, 2] / 6) * 1.25
-    c = mix(c, iron_, step(1.46, 1.38, p[:, 2]))
-    c = c * (1 - .55 * step(.16, .05, np.abs(p[:, 2] - 1.45)))[:, None]
-    c = c * (1 - .4 * step(.12, .04, np.abs(p[:, 2] - 9.3)))[:, None]
-    return shade(c, ao, .45)
+        p, face = at['p'], at['uv'][:, 1] * 6
+        c = forged.at(p[:, 0] / 9 + p[:, 1] / 5 + face.astype(int) * .37, p[:, 2] / 14)
+        c = c * (1.15 + .8 * N2.fbm(p * [1.6, 1, .25], .9, 3))[:, None] * 1.25             # rubbed along its length, a thousand times
+        c = c / np.maximum(c.mean(1, keepdims=True), .01) * (.42 * c.mean(1) + .16)[:, None]
+        edge = np.maximum(step(.78, .96, np.abs(p[:, 0]) / W), step(-41, -44, p[:, 2]))
+        c = mix(c, np.full_like(c, .40) * [1.02, 1.0, .95], edge * .45)
+        burnt = step(1.5, -3, p[:, 2]) * step(-43.5, -39, p[:, 2])                         # where the meat and the fire are, it is brown and black
+        c = mix(c, c * hexc('#7a4a30') * 1.2, burnt * step(.36, .66, N1.fbm(p, .7, 3)) * .8)
+        c = mix(c, c * .45, step(.55, .72, N2.fbm(p + 9, .55, 3)) * .5)
+        return np.clip(c, 0, 1)
+    return V, N, T, U, paint
 
 
 def make_skewer():
     v, n, t, uv, paint = skewer()
-    vg, tg = mesh(grip, (-1.9, -1.9, 0), (1.9, 1.9, 12), .12, 130)
-    ng = normals_of(grip, vg, .05)
-    mg, tg, ug = unwrap(vg, tg, 1, 64)
-    img = bake((256, 24), uv, t, dict(p=v, n=n, ao=np.ones(len(v))), paint)
-    sheet[0:24, 0:256] = img
-    wood = bake((64, 64), ug, tg, dict(p=vg[mg], n=ng[mg], ao=occlusion(grip, vg, ng, .8)[mg]), paint_grip)
-    sheet[24:88, 0:64] = wood
-    u1, u2 = uv * [256, 24] / SHEET, (ug * 64 + [0, 24]) / SHEET
-    glb.add('Skewer', np.concatenate([v, vg[mg]]) * .01, np.concatenate([n, ng[mg]]), np.concatenate([u1, u2]), np.concatenate([t, tg + len(v)]), mat)
-    print('Skewer', len(t) + len(tg), 'triangles')
+    sheet[0:24, 0:256] = bake((256, 24), uv, t, dict(p=v, n=n, uv=uv), paint)
+    glb.add('Skewer', v * .01, n, uv * [256, 24] / SHEET, t, mat)
+    print('Skewer', len(t), 'triangles', v.min(0).round(1), v.max(0).round(1))
 
 
 # ------------------------------------------------------------ the wide wooden bowl the meat is worked in, and the little one with water
@@ -224,8 +220,8 @@ def trough(p):
     d = np.maximum(d, -np.maximum(hole, 12 - np.abs(z)))
     # where the skewers lie: deep notches on the far side, shallow ones on yours
     near = np.min([np.abs(x - c) for c in PLACES], 0)
-    notch = np.maximum(near - .95 - .25 * np.clip(y - TOP + 1.3, 0, 2), TOP - 1.25 - y)
-    d = np.maximum(d, -np.where(z > 0, notch, np.maximum(near - 1.1, TOP - .62 - y)))
+    notch = np.maximum(near - 1.55 - .25 * np.clip(y - TOP + 1.3, 0, 2), TOP - 1.25 - y)
+    d = np.maximum(d, -np.where(z > 0, notch, np.maximum(near - 1.65, TOP - .62 - y)))
     return d
 
 
@@ -245,7 +241,7 @@ def paint_trough(at):
     rim = step(TOP - 1.3, TOP - .4, p[:, 1]) * step(-1.6, -.9, side)
     c = mix(c, c * 1.3 + .07, rim * step(.35, .6, N1.fbm(p, .8, 3)) * .7)                # rubbed bright by all the skewers
     near = np.min([np.abs(p[:, 0] - q) for q in PLACES], 0)
-    c = c * (1 - .35 * step(2.2, .9, near) * step(TOP - 4, TOP - .5, p[:, 1]))[:, None]   # burnt fat under each of them
+    c = c * (1 - .35 * step(2.9, 1.5, near) * step(TOP - 4, TOP - .5, p[:, 1]))[:, None]   # burnt fat under each of them
     return shade(c, ao, .34)
 
 
@@ -401,25 +397,25 @@ def grains(S=128, seed=5):
     high = np.zeros((S, S))
     who = np.zeros((S, S))
     Y, X = np.mgrid[:S, :S] + .5
-    for i in range(760):
+    for i in range(2700):                                                               # short thick crumbs of meat and fat, as a big knife leaves them
         x, y, a = r.random() * S, r.random() * S, r.random() * 2 * math.pi
-        bend = r.normal(0, .22)
-        n, rad, lift, num = r.integers(5, 13), r.uniform(1.7, 2.7), r.random() * .55, r.random()
+        bend = r.normal(0, .30)
+        n, rad, lift, num = r.integers(2, 7), r.uniform(1.0, 1.75), r.random() * .45, r.random()
         for k in range(n):
-            x, y, a = x + math.cos(a) * 1.3, y + math.sin(a) * 1.3, a + bend
+            x, y, a = x + math.cos(a) * 1.2, y + math.sin(a) * 1.2, a + bend
             x0, y0 = int(x), int(y)
             for dy in range(-3, 4):
                 for dx in range(-3, 4):
                     px, py = x0 + dx, y0 + dy
                     d = math.hypot(px + .5 - x, py + .5 - y) / rad
                     if d < 1:
-                        h = lift + .45 * math.sqrt(1 - d * d) * (1 - .35 * abs(2 * k / (n - 1) - 1) ** 3)
+                        h = lift + .55 * math.sqrt(1 - d * d) * (1 - .35 * abs(2 * k / (n - 1) - 1) ** 3)
                         if h > high[py % S, px % S]:
                             high[py % S, px % S], who[py % S, px % S] = h, num
     speck = np.zeros((S, S))
     for i in range(330):                                                                 # chopped onion and herbs: little crooked chips
         x, y, num, a = r.random() * S, r.random() * S, r.uniform(.02, 1), r.random() * math.pi
-        w, h = r.uniform(1.0, 2.4), r.uniform(.7, 1.5)
+        w, h = r.uniform(.9, 1.9), r.uniform(.6, 1.1)
         for dy in range(-4, 5):
             for dx in range(-4, 5):
                 u, v = dx * math.cos(a) + dy * math.sin(a), -dx * math.sin(a) + dy * math.cos(a)

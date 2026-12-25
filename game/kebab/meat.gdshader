@@ -22,7 +22,8 @@ vec3 place(int i, int k) {
 	i = clamp(i, 0, rings - 1);
 	vec4 s = texelFetch(shape, ivec2(i, k), 0);
 	float a = 6.2831853 * float(k) / float(spokes);
-	return vec3(cos(a) * s.r, sin(a) * s.r, -(start + gap * float(i))) + down * s.g;
+	vec2 way = normalize(vec2(cos(a) * 1.8, sin(a)));               // WIDE in meat.gd
+	return vec3(way * s.r, -(start + gap * float(i))) + down * s.g;
 }
 
 void vertex() {
@@ -42,7 +43,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 g = vec2(at.x * gap * float(rings - 1) / 0.105, at.y);
+	vec2 g = vec2(at.x * gap * float(rings - 1) / 0.140, at.y);
 	vec3 raw;
 	vec3 done;
 	float high;
@@ -56,14 +57,14 @@ void fragment() {
 	vec3 c = browned(done, brown, mix(0.5, high, 0.8));
 	c *= 1.0 + 0.55 * smoothstep(0.20, 0.45, brown) * (1.0 - smoothstep(0.70, 0.95, brown));       // fat on it catches the light of the coals
 	c = mix(raw, c, smoothstep(0.0, 1.0, cooked));
-	ALBEDO = c * mix(1.18, 0.56, deep_);
+	ALBEDO = c * mix(1.14, 0.70, deep_);
 	float shine = max(glaze(brown, 0.0), max(s.b, 0.35 * (1.0 - cooked)));
-	SPECULAR = 0.42 * shine;
-	ROUGHNESS = mix(0.40, 0.24, s.b * cooked);
+	SPECULAR = 0.50 * shine * smoothstep(0.55, 0.92, high);          // it glistens crumb by crumb, it is not glazed
+	ROUGHNESS = mix(0.46, 0.34, s.b * cooked);
 	// the strands catch the light one by one
 	float e = 1.0 / 128.0;
 	float hx = textureLod(grains, g + vec2(e, 0.0), 0.0).r - high;
 	float hy = textureLod(grains, g + vec2(0.0, e), 0.0).r - high;
-	NORMAL = normalize(NORMAL - (VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 0.0, -1.0, 0.0)).xyz * hx * mix(0.75, 0.45, worked) - vec3(0.0, 1.0, 0.0) * hy * mix(0.5, 0.3, worked));
+	NORMAL = normalize(NORMAL - (VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 0.0, -1.0, 0.0)).xyz * hx * mix(1.0, 0.8, worked) - vec3(0.0, 1.0, 0.0) * hy * mix(0.7, 0.55, worked));
 	IRRADIANCE = vec4(warmth, 1.0);
 }

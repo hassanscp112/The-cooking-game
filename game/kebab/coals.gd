@@ -261,7 +261,7 @@ func step(dt: float) -> void:
 		else:
 			var rest := lerpf(0.52, 0.72, amount[i])
 			h = move_toward(h, rest, dt * (0.035 if h < rest else 0.030 + 0.05 * (h - rest)))
-			h = minf(1.0, h + w * dt * 0.42 * (1.12 - h))
+			h = minf(1.0, h + w * dt * 0.80 * (1.12 - h))
 			ash[i] = clampf(ash[i] + dt * (0.045 if wild[i] < 0.2 else 0.0) * (0.9 - ash[i]) - w * dt * 1.6 * ash[i], 0.0, 1.0)
 		hot[i] = h
 		wild[i] = maxf(0.0, wild[i] - dt * (0.11 + 0.9 * w))        # flames sink, and wind takes them away

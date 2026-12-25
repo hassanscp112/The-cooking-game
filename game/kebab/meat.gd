@@ -11,8 +11,8 @@ const START := 0.050             # the first ring, metres from the grip
 const GAP := 0.0053
 const STEP := 1.0 / 30.0         # a squeeze is worked out in steps of this length, for everybody alike
 const DENSE := 1.05e6            # grams in a cubic metre
-const GOOD := 8.4e-4             # the cross-section a closed hand leaves, square metres
-const FLAT := 1.75               # and how much wider than high
+const GOOD := 11.6e-4            # the cross-section a closed hand leaves, square metres
+const FLAT := 2.30               # and how much wider than high
 const HAND := 0.040              # half as wide as the hand that squeezes
 const LONG := GAP * (RINGS - 1)
 const HAND_LEAVES := GOOD * DENSE    # grams in a metre of it
@@ -306,12 +306,12 @@ func mark(s: float, side: float) -> void:
 		var d := START + GAP * i - s
 		if a[i] < GOOD * 0.1 or absf(d) > HAND * 1.35:
 			continue
-		var wave := cos(d / 0.0205 * TAU)                                              # ridge, finger, ridge ...
+		var wave := cos(d / 0.0225 * TAU)                                              # ridge, finger, ridge ...
 		var thumb := exp(-pow((d - 0.004) / 0.014, 2.0))
 		for k in SPOKES:
 			var up := sin(TAU * k / SPOKES) * side
 			var f := smoothstep(-0.55, 0.35, up)
-			var want := lerpf(-0.0040 * thumb + 0.0010, 0.0034 * wave, f)
+			var want := lerpf(-0.0032 * thumb + 0.0008, 0.0019 * wave, f)
 			var o := i * SPOKES + k
 			dent[o] = lerpf(dent[o], want, 0.75)
 	_new_shape = true
@@ -468,17 +468,17 @@ func judge() -> Dictionary:
 
 
 ## a kebab as a good hand leaves it, `g` grams, for tests and pictures
-func made(m: Mix, g := 300.0) -> void:
+func made(m: Mix, g := 360.0) -> void:
 	clear()
 	put(m, 0.09)
-	var n := int(g / HAND_LEAVES / GAP)
+	var n := int(g / HAND_LEAVES / GAP) + 3                                             # its two ends are thinner
 	for i in RINGS:
 		var e := smoothstep(0.0, 3.0, float(i)) * smoothstep(0.0, 3.0, float(n - i)) if i < n else 0.0
 		a[i] = GOOD * e
 		flat[i] = FLAT
 		firm[i] = 1.0
 		for k in SPOKES:
-			dent[i * SPOKES + k] = 0.0021 * sin(i * GAP * TAU / 0.0235 + sin(i * 0.31) * 0.7 + (0.9 if k > 5 else 0.0)) * e * (0.75 + 0.25 * sin(i * 0.9 + k))
+			dent[i * SPOKES + k] = 0.0016 * sin(i * GAP * TAU / 0.0250 + sin(i * 0.31) * 0.7 + (0.9 if k > 5 else 0.0)) * e * (0.75 + 0.25 * sin(i * 0.9 + k))
 	_new_shape = true
 
 
@@ -501,13 +501,22 @@ func show_now() -> void:
 
 static var _cos := PackedFloat32Array()
 static var _sin := PackedFloat32Array()
+static var _rough := PackedFloat32Array()
+const WIDE := 1.8                # the directions of the spokes lie on an ellipse this much wider than high
+const BOXY := 0.55               # 0: an ellipse, 1: almost a box
+const ROUGH := 0.0016
 
 
 func _draw_shape() -> void:
 	if _cos.is_empty():
-		for k in SPOKES:
-			_cos.append(cos(TAU * k / SPOKES))
-			_sin.append(sin(TAU * k / SPOKES))
+		for k in SPOKES:                                                  # more of them where a flat kebab has its shoulders, as in meat.gdshader
+			var way := Vector2(cos(TAU * k / SPOKES) * WIDE, sin(TAU * k / SPOKES)).normalized()
+			_cos.append(way.x)
+			_sin.append(way.y)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 11
+		for n in RINGS * SPOKES:                                          # coarse meat never gets a smooth outline
+			_rough.append(rng.randf_range(-ROUGH, ROUGH))
 	var data := PackedFloat32Array()
 	data.resize(RINGS * SPOKES * 2)
 	for i in RINGS:
@@ -517,14 +526,17 @@ func _draw_shape() -> void:
 			for k in SPOKES:
 				data[(k * RINGS + i) * 2] = 0.0012
 			continue
-		var w := sqrt(area * flat[i] / PI)
-		var h := sqrt(area / (PI * flat[i]))
+		var boxy := clampf(flat[i] - 1.1, 0.0, 1.0) * BOXY                # squeezed flat it has shoulders; a handful is round
+		var w := sqrt(area * flat[i] / PI) * (1.0 - 0.09 * boxy)
+		var h := sqrt(area / (PI * flat[i])) * (1.0 - 0.09 * boxy)
 		var soft := minf(1.0, h / 0.009)
 		for k in SPOKES:
-			var x := h * _cos[k]
-			var y := w * _sin[k]
+			var x := _cos[k] / w
+			var y := _sin[k] / h
+			var x2 := x * x
+			var y2 := y * y
 			var o := (k * RINGS + i) * 2
-			data[o] = maxf(0.0012, w * h / sqrt(x * x + y * y) + dent[i * SPOKES + k] * soft)
+			data[o] = maxf(0.0012, lerpf(1.0 / sqrt(x2 + y2), 1.0 / sqrt(sqrt(x2 * x2 + y2 * y2)), boxy) + (dent[i * SPOKES + k] + _rough[i * SPOKES + k]) * soft)
 			data[o + 1] = hang[i]
 	_shape.set_data(RINGS, SPOKES, false, Image.FORMAT_RGF, data.to_byte_array())
 	_shape_tex.update(_shape)

@@ -248,7 +248,7 @@ func _do(c: String) -> void:
 			for i in int(w[1]):
 				var sk: Skewer = main.kitchen.thing(Manqal.FIRST + Manqal.SKEWER + i)
 				if sk.meat.bare() or w.size() < 3:
-					sk.meat.made(Manqal.first_mix().take(300.0))
+					sk.meat.made(Manqal.first_mix().take(Skewer.FULL), Skewer.FULL)
 			if w.size() > 2:
 				for n in int(float(w[2]) * 4.0):
 					if n % 32 == 31:
@@ -321,17 +321,6 @@ func _do(c: String) -> void:
 					var on: Item = null if it.afloat else it.inside if it.inside else it.carrier
 					var pot := main.kitchen.vessel_at(it.global_position, it) if on == null else null
 					print("FOOD %d %s cuts %d corners %d mm3 %d at %.3f %.3f %.3f on %d in %d" % [it.id, it.kind, it.cuts, it.lump.p.size(), roundi(it.volume() * 1e9), it.global_position.x, it.global_position.y, it.global_position.z, on.id if on else -1, pot.id if pot else -1])
-		"grill":                                            # grill S TURN: the coals and the meat are S seconds further, turned every TURN seconds
-			var mq: Manqal = main.kitchen.get_node("Manqal")
-			for n in int(float(w[1]) * 4.0):
-				if w.size() > 2 and n % int(float(w[2]) * 4.0) == int(float(w[2]) * 4.0) - 1:
-					mq.turn(255, 1.0)
-					for o: Dictionary in mq.slots:
-						o.roll = o.goal
-					mq._hold_skewers(0.0)
-				mq.coals.step(0.1)
-				mq.coals.step(0.15)
-				mq._cook(0.25)
 		"film":                                             # from here on every frame is drawn: for --write-movie
 			RenderingServer.render_loop_enabled = true
 		"cutting":                                          # where the knife is in its work
