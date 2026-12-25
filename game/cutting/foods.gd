@@ -19,7 +19,11 @@ class_name Foods
 ## back      only for what opens along its back (a whole fish): {line: the back from end to end, in the model, spine along Z and back up;
 ##           deep: how far below it a pointer still means the back, metres; opens: the food it becomes}. See Cuts.along_back
 ## joint     a part of an animal: {at: the place in its own space where it meets the body, out: the way from there into the part}. See Cuts.take_off
-## bone      [from, to], the line its bone runs along: a blade knocks on it, slows for a moment and goes through. Big ones are for the cleaver
+## bone      [from, to, radius], the line its bone runs along: a blade knocks on it, slows for a moment and goes through. Big ones are for the cleaver.
+##           With a radius every cut through it shows the bone as one round spot; without, the picture of the inside has to
+## off_bone  {meat: the model of the meat alone, with the room the bone leaves in it; bone: the food that comes out; at: how that one lies in the
+##           whole}. The kitchen knife runs along the bone, and the meat rolls open to both sides. The cut is x = 0. See Boning
+## never     true: no blade goes through, it only knocks on it
 ## hollow    true: it has a room inside, so a cut can leave more than two pieces. See Cuts._part_ways
 ## smash     true: it is several pieces grown side by side in one skin, each a closed body of the model, like garlic. The flat of the knife bursts it
 ##           and then crushes them, see Cuts.smash. Its picture has a second skin, below right, for a piece out of its paper
@@ -85,6 +89,9 @@ static func look(kind: String) -> ShaderMaterial:
 		if f.has("browns"):
 			m.set_shader_parameter("done_dark", f.dark)
 			m.set_shader_parameter("done_light", f.light)
+		if f.get("bone", []).size() > 2:
+			m.set_shader_parameter("bone_from", Vector4(f.bone[0].x, f.bone[0].y, f.bone[0].z, f.bone[2]))
+			m.set_shader_parameter("bone_to", f.bone[1])
 		if f.has("pale"):
 			m.set_shader_parameter("over_pale", f.pale)
 			m.set_shader_parameter("over_tint", f.tint)
@@ -93,6 +100,16 @@ static func look(kind: String) -> ShaderMaterial:
 			m.set_shader_parameter("done_tint", f.done)
 		_look[kind] = m
 	return _look[kind].duplicate()
+
+
+## another closed body out of the same model, in the same places: the meat without its bone. Never change it either
+static func body(kind: String, model: String) -> Lump:
+	var key := kind + "/" + model
+	if not _whole.has(key):
+		var m := Paint.part(Cards.all[kind].get("file", Cards.FOOD), model)
+		_whole[key] = Lump.from_mesh(m.mesh)
+		m.free()
+	return _whole[key]
 
 
 static func forget() -> void:
