@@ -11,6 +11,7 @@ const LEANS := {pot = Vector3(0.62, 0, 0.78), pot_2 = Vector3(0.42, 0, 0.90)}   
 static var away := false                     # for tests that need the cart as it was before
 
 var kitchen: Kitchen
+var tray: Node3D
 
 
 func _ready() -> void:
@@ -18,10 +19,12 @@ func _ready() -> void:
 		return
 	var skin := Paint.part(FILE, "Tray")
 	skin.material_override = Paint.mat(Cards.KIT_PAINT)
-	add_child(skin)
-	skin.global_transform = Places.on_counter("tray")
+	tray = Node3D.new()
+	add_child(tray)
+	tray.global_transform = Places.on_counter("tray")
+	tray.add_child(skin)
 	var body := StaticBody3D.new()
-	body.name = "Tray_Body"
+	body.name = "Body"
 	body.collision_layer = 1
 	body.collision_mask = 0
 	for b: Array in [[Vector3(0, Places.TRAY_FLOOR * 0.5, 0), Vector3(0.372, Places.TRAY_FLOOR, 0.214)], [Vector3(0, 0.010, -0.101), Vector3(0.372, 0.020, 0.012)], [Vector3(0, 0.010, 0.101), Vector3(0.372, 0.020, 0.012)]]:
@@ -30,14 +33,22 @@ func _ready() -> void:
 		c.shape.size = b[1]
 		c.position = b[0]
 		body.add_child(c)
-	add_child(body)
-	body.global_transform = skin.global_transform
+	tray.add_child(body)
 	_lay("board", FIRST, Places.on_counter("board_2", 0.002))
 	_lay("pot", FIRST + 1, Places.on_counter("pot_2", Embers.TALL + 0.002))
 	for i in 2:
 		var spot: String = LEANS.keys()[i]
 		var l := _lay("ladle", FIRST + 2 + i, Places.on_counter(spot, Embers.TALL + 0.002) * _leaning(Places.on_counter(spot).basis.inverse() * LEANS[spot]))
 		l.skin.material_override = Tripod.iron("res://assets/scans/wood.png")
+
+
+## it can be moved, see moves/on_cart.gd
+func counter_pieces() -> Dictionary:
+	return {tray = {at = tray.global_transform, half = Vector2(0.186, 0.107), high = 0.020, body = tray.get_node("Body")}} if tray else {}
+
+
+func counter_piece_at(_piece: String, to: Transform3D) -> void:
+	tray.global_transform = to
 
 
 func _lay(kind: String, id: int, at: Transform3D) -> Item:

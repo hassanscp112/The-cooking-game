@@ -14,6 +14,7 @@ var kitchen: Kitchen
 var all := {}                            # number of the dough -> Pizza
 var tubs: Array[Tub] = []
 var shelf: PizzaShelf
+var _boards := []                        # what one sees of it
 var _flat: Array[Dough] = []
 var _look := 0
 var _air := {}                           # what is strewn -> the MultiMesh of what falls through the air
@@ -104,6 +105,11 @@ func _tub(kind: String, where: Transform3D, wide: float, tall: float, up: float)
 	return c
 
 
+## what goes along when a cook moves the flour table, see moves/
+func station_takes(station: String) -> Array:
+	return _boards + tubs if station == "flour" else []
+
+
 ## All that is drawn of the shelf and its bowls are two things: what is wood, and what is glazed
 func _set_bowls(spot: Callable) -> void:
 	const BOWL := 0.47                                        # the crock, made smaller
@@ -129,6 +135,7 @@ func _set_bowls(spot: Callable) -> void:
 		n.material_override = Paint.mat(a[1])
 		n.transform = where
 		add_child(n)
+		_boards.append(n)
 
 
 # ---------------------------------------------------------------- the tub

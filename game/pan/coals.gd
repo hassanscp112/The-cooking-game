@@ -8,6 +8,7 @@ const TALL := 0.062                          # the pan stands on three lugs, thi
 const WIDE := 0.200
 var tall := TALL                             # so high over its zero stands what it heats
 var glow := 1.0
+var body: StaticBody3D
 var _light := OmniLight3D.new()
 var _t := 0.0
 
@@ -44,7 +45,7 @@ func _body() -> void:
 
 ## round ones: [middle, radius, height], and boxes: [middle, half]
 func _solid(what: Array) -> void:
-	var body := StaticBody3D.new()
+	body = StaticBody3D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
 	for w: Array in what:
