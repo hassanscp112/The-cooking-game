@@ -671,7 +671,7 @@ func _in_a_bread() -> void:
 	var m := part()
 	var w := m.wraps
 	var ms := Morsels.at(k)
-	no_bowl()
+	no_bowl_at(Vector3(-0.03, Kitchen.TOP, -0.60))
 	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.004, -0.58)))
 	var sk := await done_one()
 	if sk == null:
