@@ -9,6 +9,8 @@ extends RefCounted
 
 const SIDES := ["R", "L"]
 const SIGN: Array[float] = [1.0, -1.0]
+const BENDS := 1.45                      # so far a wrist bends, radians
+const FINGERS := 0.10                    # from the wrist to where they hold something, metres
 
 var bones: Skeleton3D
 var at := {}                          # name -> number
@@ -89,6 +91,7 @@ func _measure(s: int) -> Dictionary:
 	var palm := Vector3(-SIGN[s], 0, 0)
 	palm = (palm - along * palm.dot(along)).normalized()
 	d.curl = along.cross(palm).normalized()                      # turning about this takes a finger into the palm
+	d.along = along
 	d.wrist = _square(along, Vector3(-SIGN[s], 0, 0)).transposed()
 	return d
 
@@ -104,6 +107,17 @@ func _long(a: String, b: String) -> float:
 
 func arm_length() -> float:
 	return _long("arm_R", "elbow_R") + _long("elbow_R", "hand_R")
+
+
+## how far a wrist is bent right now, radians: 0 hand and forearm in one line
+func bent(s: int) -> float:
+	var d := _side[s]
+	return (turn[d.hand] * (d.along as Vector3)).angle_to(place[d.hand] - place[d.elbow])
+
+
+## where its fingers hold something: right now, or with the wrist at `h`
+func tips(s: int, h := Transform3D(turn[_side[s].hand], place[_side[s].hand])) -> Vector3:
+	return h * ((_side[s].along as Vector3) * FINGERS)
 
 
 ## which way a wrist has to be turned so that its fingers point along `along` and its palm looks to `palm`
@@ -154,6 +168,32 @@ func _reach(limb: Array, to: Vector3, hint: Vector3) -> void:
 	place[limb[2]] = end
 
 
+## An arm reaches for `h`. No wrist bends further than BENDS: first the elbow comes up behind the hand, then the hand turns the rest
+## of the way about its fingertips, which stay where they are
+func _arm(d: Dictionary, h: Transform3D, hint: Vector3) -> Basis:
+	_reach(d.reach, h.origin, hint)
+	var a := h.basis * (d.along as Vector3)
+	var over := a.angle_to(place[d.hand] - place[d.elbow]) - BENDS
+	if over <= 0.0:
+		return h.basis
+	hint = hint.normalized().lerp(-a, minf(over * 0.5, 0.25))
+	_reach(d.reach, h.origin, hint)
+	for i in 5:
+		a = h.basis * (d.along as Vector3)
+		var f := (place[d.hand] - place[d.elbow]).normalized()
+		over = a.angle_to(f) - BENDS
+		if over < 0.01:
+			break
+		var about := a.cross(f)
+		if about.length_squared() < 1e-4:
+			about = h.basis * (d.curl as Vector3)
+		var tips := h.origin + a * FINGERS
+		h.basis = Basis(about.normalized(), over) * h.basis
+		h.origin = tips - h.basis * (d.along as Vector3) * FINGERS
+		_reach(d.reach, h.origin, hint)
+	return h.basis
+
+
 ## first the trunk: after this the hands know where chest, head and shoulders are
 func trunk() -> void:
 	var h: int = at.hips
@@ -180,8 +220,7 @@ func limbs(dt := 0.0) -> void:
 		_reach(d.leg, foot[s].origin, hips.basis * Vector3(SIGN[s] * 0.22, 0, -1) + foot[s].basis * Vector3(0, 0, -0.6))
 		turn[d.foot] = foot[s].basis
 		_child(d.toe, foot[s].basis * Basis(Vector3.RIGHT, toe[s]))
-		_reach(d.reach, hand[s].origin, turn[c] * elbow[s])
-		turn[d.hand] = hand[s].basis
+		turn[d.hand] = _arm(d, hand[s], turn[c] * elbow[s])
 		if absf(close[s] - _fist[s]) > 0.002:
 			_fist[s] = close[s]
 			for f: int in fingers[s]:

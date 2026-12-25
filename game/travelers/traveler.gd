@@ -283,7 +283,7 @@ func _at_bowl() -> Variant:
 # ------------------------------------------------------------ the bowl in its hands
 
 func _move_bowl(dt: float) -> void:
-	_elbows = move_toward(_elbows, 1.0 if _bare else 0.0, dt * 3.5)
+	_elbows = move_toward(_elbows, 1.0 if _bare else 0.85 if how == "scoop" and _holding else 0.0, dt * 3.5)
 	for s in 2:                                                      # out to the sides on the way to the hood, or the arms go through the cape
 		var k: float = Puppet.SIGN[s]
 		puppet.elbow[s] = Vector3(k * 0.40, -0.90, 0.35).lerp(Vector3(k * 1.05, -0.60, -0.15), smoothstep(0.0, 1.0, _elbows))
@@ -470,7 +470,7 @@ func _on_food(s: int) -> Transform3D:
 
 func _to_plate(turn: float) -> Transform3D:
 	var c := cos(turn) * float(ware.wide) * 0.35
-	return _bowl_way.now * grip(0, Vector3(0.030 + c, float(ware.high) + 0.085, 0.060 + sin(turn) * float(ware.wide) * 0.25), Vector3(-0.22, -0.95, -0.42), Vector3(-0.35, -0.30, 1.0))
+	return _bowl_way.now * grip(0, Vector3(0.102 + c, float(ware.high) + 0.030, 0.045 + sin(turn) * float(ware.wide) * 0.25), Vector3(-0.90, -0.36, -0.25), Vector3(-0.20, -0.75, 0.60))      # from the side: no wrist can come from straight above a plate in its lap
 
 
 func _fingers_in() -> Transform3D:

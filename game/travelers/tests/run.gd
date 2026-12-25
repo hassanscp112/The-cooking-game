@@ -55,8 +55,27 @@ func _ready() -> void:
 		k.tidy()
 		soup.dish.clear()
 		await wait(0.5)
+	for key: String in _bends:
+		if _bends[key][0] > Puppet.BENDS + 0.1:
+			check("no wrist bends that far: " + key, false, _bends[key])
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
+
+
+var _bends := {}
+
+
+## how far wrists are bent, by what somebody is doing
+func _process(_dt: float) -> void:
+	if g == null:
+		return
+	for t: Traveler in g.who.values():
+		if is_instance_valid(t) and t.puppet:
+			for s in 2:
+				var key := "%s %s %s" % [t.state, t.how, "RL"[s]]
+				var b := t.puppet.bent(s)
+				if b > _bends.get(key, [0.0])[0]:
+					_bends[key] = [b, t.kind]
 
 
 func wait(s: float) -> void:
@@ -935,7 +954,7 @@ func _sizes() -> void:
 			await get_tree().process_frame
 			for s in 2:
 				if t.state == "tasting" and t.face.shown == "":
-					var off := t.puppet.joint("hand_" + Puppet.SIDES[s]).distance_to(t.hands[s].now.origin)
+					var off := t.puppet.tips(s).distance_to(t.puppet.tips(s, t.hands[s].now))
 					far = maxf(far, off)
 			near = minf(near, b.global_position.distance_to(t.face.global_position))
 		check("its hands stay at the bowl, size %s" % z, far < 0.03, far)
