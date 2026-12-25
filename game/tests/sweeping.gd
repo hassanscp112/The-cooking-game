@@ -467,6 +467,9 @@ func _smaller() -> void:
 
 ## what is left of the carrot is too thick for a slice: it is chopped with the others all the same, nobody has to see to it
 func _thick_end() -> void:
+	for it in k.items.duplicate():                           # what another test has left on the board
+		if it.kind == "beetroot":
+			k.remove_item(it.id)
 	var c := thing("carrot") as Food
 	var cuts: Node = k.get_node("Cuts")
 	var way: Vector3 = c.global_basis.z
@@ -486,9 +489,7 @@ func _thick_end() -> void:
 	f.grip = false
 	await wait(0.6)
 	check("chopped with the others", c.dice != null and c.dice.chips.size() > 3, c.dice.chips.size() if c.dice else 1)
-	all = slices(c.id) + [c]
-	var m: Vector3 = all.reduce(func(sum: Vector3, o: Food) -> Vector3: return sum + o.global_position, Vector3.ZERO) / all.size()
-	await click(m)
+	await click(c.global_position)
 	await wait(1.4)
 	check("and swept up with them", c.inside == thing("knife"), c.inside)
 

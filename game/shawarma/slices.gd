@@ -57,7 +57,7 @@ func _dress() -> void:
 	_paint.shader = preload("res://shawarma/roll.gdshader")
 	_tex = ImageTexture.create_from_image(Image.create_empty(MOST, 1, false, Image.FORMAT_R8))
 	for u: Array in [["flesh", preload("res://shawarma/flesh.png")], ["shape", _shape], ["skin", _skin], ["kinds", _tex], ["rings", RINGS], ["spokes", SPOKES], ["slices", float(MOST)],
-			["thick", Roll.THICK], ["bar", 0.001], ["wide", 0.135], ["full", 0.0]]:
+			["thick", Roll.THICK], ["bar", 0.001], ["wide", 0.135], ["full", 0.0], ["fresh", Vector3(0.40, 0.62, 0.75)]]:
 		_paint.set_shader_parameter(u[0], u[1])
 	skin = MeshInstance3D.new()
 	skin.mesh = _net

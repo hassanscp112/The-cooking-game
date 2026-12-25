@@ -120,7 +120,7 @@ void fragment() {
 		vec3 wide_ = texture(flesh, vec2(disc.x * 0.9 + disc.y * 0.4, disc.y * 1.1 - disc.x * 0.5) / 0.42 + own).rgb;
 		float lean = kind > 1.5 ? 0.25 : kind > 0.5 ? 0.65 : 1.0;                  // the fat itself is nearly plain
 		raw *= mix(1.0, mix(0.72, 1.45, smoothstep(0.30, 0.72, wide_.b)) * mix(0.80, 1.16, smoothstep(0.25, 0.70, wide_.r)), lean);
-		raw = mix(raw, vec3(0.60, 0.33, 0.19), smoothstep(0.62, 0.86, wide_.g) * 0.75 * step(kind, 0.5));
+		raw = mix(raw, vec3(0.60, 0.33, 0.19) * fresh.x, smoothstep(0.62, 0.86, wide_.g) * 0.75 * step(kind, 0.5));
 	}
 	c = mix(raw, c, cooked);
 	float gap_ = smoothstep(0.02, 0.42, high);

@@ -42,11 +42,14 @@ static func home(kind: String) -> Transform3D:
 
 ## which tool is for this food
 static func right_for(food: Food) -> String:
+	if food.traits.get("sheets", false) and food.volume() > BIG and not food.on_body:
+		return "long_knife"
 	return "cleaver" if food.on_body or food.traits.has("bone") and food.volume() > BIG else "knife"
 
 
+## The long knife that lies at the spit is another one: it belongs there
 static func belongs(it: Item) -> bool:
-	return it != null and PLACES.has(it.kind)
+	return it != null and PLACES.has(it.kind) and (int(PLACES[it.kind].number) < 0 or it.id == int(PLACES[it.kind].number))
 
 
 func _ready() -> void:
@@ -79,7 +82,7 @@ func _ready() -> void:
 ## the tool of this kind, wherever it is
 func tool_of(kind: String) -> Item:
 	for it in kitchen.items:
-		if it.kind == kind:
+		if it.kind == kind and belongs(it):
 			return it
 	return null
 

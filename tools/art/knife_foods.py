@@ -172,7 +172,112 @@ def pepper():
     write('Pepper', b, size(c, S, S // 2), size(k, 128, 128), (L0, L1, spine))
 
 
-for food in (pepper,):
+# ------------------------------------------------------------ meat for the shawarma: big, boned, out of its marinade. It lies along Z, and the
+# long knife takes one thin sheet after the other off its end
+def smooth(b):
+    """normals for a skin whose points were moved: one for every place"""
+    at_, i = np.unique(np.round(b.v, 6), axis=0, return_inverse=True)
+    i = i.reshape(-1)
+    g = np.cross(b.v[b.t[:, 1]] - b.v[b.t[:, 0]], b.v[b.t[:, 2]] - b.v[b.t[:, 0]])
+    n = np.zeros_like(at_)
+    for k in range(3):
+        np.add.at(n, i[b.t[:, k]], g)
+    b.n = (n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12))[i]
+
+
+def log(name, K, L, R, wide, thick, form, inside, skin):
+    """thick: [how far along 0..1, how thick] from end to end; form(angle, along): its outline, 1 = round"""
+    a = turn(K)
+    mid = lambda t: np.array([.006 * np.sin(t * 4 + .5), R * wide[1], 0])
+    rings = []
+    for t, s in thick:
+        r = R * s * form(a, t)
+        flat = np.where(np.sin(a) < 0, np.minimum(1, .86 / np.maximum(-np.sin(a), .01)), 1)                    # it lies on a flat side
+        rings.append((mid(t) + [0, 0, (t - .5) * L], [wide[0], 0, 0], [0, wide[1], 0], r * flat))
+    b = Body(rings, K)
+    low = b.v[:, 1].min()
+    b.v[:, 1] -= low
+    T, A = around()
+    X, Y, s, w = raster()
+    sh = np.array(thick)
+    spine = [np.append((mid(t) - [0, low, 0])[:2], R * max(np.interp(t, sh[1:-1, 0], sh[1:-1, 1]), .72)) for t in np.linspace(0, 1, 16)]
+    write(name, b, size(skin(T, A), S, S // 2), size(inside(X, Y, s, w), 128, 128), (-L / 2, L / 2, spine), ', wide = Vector2(%.2f, %.2f)' % wide)
+
+
+def rub(T, A, dark, light, spice, seed):
+    """what the marinade left on it: oily, thicker in some places, and full of ground spices"""
+    v = at(fine('leather_cracked', 40), A * 160, T * 330)
+    big = ndimage.gaussian_filter(at(fine('leather_wrinkled', 90), A * 80, T * 260), 5, mode='wrap')
+    big = (big - big.mean()) / big.std()
+    c = mix(dark, light, L3(step(-1.6, 1.8, big * .8 + (v - 1) * 4)))
+    r = np.random.default_rng(seed)
+    for tone, many, wide in spice:
+        d = np.zeros(T.shape)
+        d[r.integers(0, T.shape[0], many), r.integers(0, T.shape[1], many)] = 2 * np.pi * wide ** 2
+        c = mix(c, hexc(tone), L3(step(.25, .65, ndimage.gaussian_filter(d, wide, mode='wrap')) * .85))
+    return c
+
+
+ENDS = [(0, 0), (0, .42), (.012, .66), (.045, .84), (.11, .95), (.20, 1.0), (.34, 1.03), (.50, 1.04), (.66, 1.02), (.80, .97), (.89, .90), (.955, .77), (.988, .58), (1, .36), (1, 0)]
+
+
+def marinated_beef():
+    form = lambda a, t: 1 + wob(a, (2, .035, t * 2 + .4), (3, .040, 1 + t * 2), (5, .014, t * 5))
+    hide = lum(read(folder('leather_cracked')))
+    veins, soft = even(hide, 14), ndimage.gaussian_filter(hide, 26, mode='wrap')
+
+    def inside(X, Y, s, w):
+        x, y = 640 + X * 240 + 26 * np.sin(Y * 2.4 + .6), 600 + Y * 190
+        v = at(veins, x, y) / veins.std()
+        tone = (at(soft, x, y) - soft.mean()) / soft.std() * .7 + at(even(hide, 5), x, y) / veins.std() * .5
+        c = mix(hexc('#450d0c'), hexc('#8a2a20'), L3(step(-1.7, 1.6, tone)))
+        # three muscles that grow together: two crooked lines of fat that never meet
+        l1 = np.exp(-((X + .30 - .16 * np.sin(Y * 2.7 + .5)) / .024) ** 2) * step(-.95, -.7, Y)
+        l2 = np.exp(-((Y * .8 - .16 - .10 * np.sin(X * 4 + 1)) / .022) ** 2) * step(.0, .16, X)
+        line = np.maximum(l1, l2) * step(-1.3, 1.0, ndimage.gaussian_filter(v, 5) * 4)
+        vein = np.clip(np.maximum(step(.7, 2.5, ndimage.gaussian_filter(v, 1.7)), line * .9), 0, 1)
+        c = mix(c, mix(hexc('#b0604a'), hexc('#dcb48a'), L3(step(.5, 1, vein))), L3(vein * .85))
+        c = c * [.80, .70, .70]
+        c = mix(c, hexc('#36130b'), L3(step(.80, .95, s) * .80))                            # so deep the marinade went in
+        return mix(c, hexc('#4e2212'), L3(step(.95, .99, s)))
+
+    def skin(T, A):
+        return rub(T, A, hexc('#33140d'), hexc('#643020'), (('#1a0d08', 420, 1.1), ('#9a5a28', 260, 1.0), ('#55521f', 150, 1.2)), 4)
+    log('Marinated_Beef', 24, .210, .058, (1.16, .94), ENDS, form, inside, skin)
+
+
+def marinated_chicken():
+    """boned thighs, pressed together: every cut goes through a few of them, with marinade in between"""
+    form = lambda a, t: 1 + .055 * np.abs(np.sin(a * 1.5 + t * 3.0 + .5)) + wob(a, (2, .03, t * 3 + 2), (5, .018, t * 9)) - .03
+    grain = even(lum(read(folder('wood_oiled-dark'))), 9)
+    hide = even(lum(read(folder('leather_cracked'))), 14)
+    lumps = np.array([(-.46, -.44), (.46, -.50), (.10, .16), (-.66, .40), (.44, .72)])
+
+    def inside(X, Y, s, w):
+        v = at(hide, 300 + X * 230, 500 + Y * 230) / hide.std()
+        x, y = X + .09 * np.sin(Y * 4 + 1) + .03 * np.sin(Y * 11) + .014 * v, Y + .09 * np.sin(X * 3.6) + .03 * np.sin(X * 9.3 + 2) + .014 * v
+        d = np.hypot(x[..., None] - lumps[:, 0], (y[..., None] - lumps[:, 1]) * 1.15)
+        near = np.sort(d, -1)
+        who = d.argmin(-1)
+        lean = np.array([.4, 2.1, 2.8, .9, 1.7])[who]
+        f = at(grain, 200 + (X * np.cos(lean) + Y * np.sin(lean)) * 90, 300 + (Y * np.cos(lean) - X * np.sin(lean)) * 330) / grain.std()
+        c = mix(hexc('#b87d4c'), hexc('#dcb27f'), L3(step(-1.8, 1.6, f * .7 + v * .35)))
+        c = c * L3(np.array([1.0, .88, 1.03, .92, .96])[who])
+        gap = near[..., 1] - near[..., 0]
+        tight_ = .5 + .5 * np.sin(X * 3.1 - 2.4 * np.sin(Y * 3.3) + 2.1)
+        c = mix(c, hexc('#e6c890'), L3(np.exp(-((gap - .085) / .035) ** 2) * .55 * tight_))           # a little soft fat along each
+        tight = .5 + .5 * np.sin(X * 5.1 + 1.7 * np.sin(Y * 4.3) + .6)                       # here they lie close, there the marinade fills the gap
+        c = mix(c, hexc('#96531c'), L3(step(.020 + .060 * tight, .008, gap) * np.clip(1.15 * tight, .10, .9)))
+        c = c * [.84, .76, .68]
+        c = mix(c, hexc('#a46826'), L3(step(.80, .97, s) * .85))
+        return mix(c, hexc('#824a18'), L3(step(.95, .99, s)))
+
+    def skin(T, A):
+        return rub(T, A, hexc('#7a4416'), hexc('#b07c36'), (('#7a2a10', 420, 1.1), ('#e6c27a', 160, 1.2), ('#4a4a1c', 170, 1.1)), 9)
+    log('Marinated_Chicken', 24, .205, .056, (1.14, .92), ENDS, form, inside, skin)
+
+
+for food in (pepper, marinated_beef, marinated_chicken):
     food()
 glb.save(os.path.join(OUT, 'foods.glb'))
 print('\n'.join(notes))

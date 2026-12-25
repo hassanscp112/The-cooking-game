@@ -36,11 +36,15 @@ class Slit:
 	var heel := Vector3.INF
 	var place := Vector3.ZERO             # the middle of the edge, in the world
 	var quiet := 0.0
+	var sheet := -1                       # which half is a thin sheet that folds over, see sheets.gd
+	var up := Vector3.UP                  # away from the edge, in the whole vegetable
+	var limp := 0.0
 
 var kitchen: Kitchen
 var heap: Heap                            # many pieces carried at once
 var stains: Stains                        # what juicy ones leave on the board
 var mincer: Mincer                        # chops slices smaller
+var sheets: Sheets                        # big thin ones off the long knife, for shawarma
 var last := 0                             # when a cut of mine went through, milliseconds
 var made := 0                             # and how many
 var slits := {}                           # number of the food -> Slit, only for my own knives
@@ -93,6 +97,11 @@ func _ready() -> void:
 	mincer.kitchen = kitchen
 	mincer.cuts = self
 	add_child(mincer)
+	sheets = Sheets.new()
+	sheets.name = "Sheets"
+	sheets.kitchen = kitchen
+	sheets.cuts = self
+	add_child(sheets)
 
 
 func _process(_dt: float) -> void:
@@ -128,6 +137,7 @@ func _process(_dt: float) -> void:
 
 
 func _touch(knife: Item) -> void:
+	_tool = knife.kind
 	var e := edge_of(knife)
 	var now := knife.global_transform
 	var was: Transform3D = _was.get(knife.id, now)
@@ -201,6 +211,7 @@ func along_back(food: Food, place: Vector3, blade := Vector3.ZERO) -> bool:
 	return yes
 
 
+var _tool := ""                           # what I am just cutting with
 var _opens := -1                          # the food whose back the pointer is at
 
 
@@ -415,6 +426,7 @@ func _bite(food: Food, knife: Transform3D, heel: Vector3, tip: Vector3) -> void:
 	for l: PackedVector3Array in parts.loops:
 		s.rim.append_array(l)
 	var small := 1 if parts.over.volume >= parts.under.volume else 0
+	s.sheet = Sheets.thin_half(food, dir, d, _tool)
 	for k in 2:
 		var l: Lump = parts.under if k else parts.over
 		var m := MeshInstance3D.new()
@@ -423,7 +435,7 @@ func _bite(food: Food, knife: Transform3D, heel: Vector3, tip: Vector3) -> void:
 		var p: ShaderMaterial = food.skin.material_override.duplicate()
 		p.set_shader_parameter("middle", l.middle)
 		var way := -dir if k else dir
-		p.set_shader_parameter("blade", Vector4(way.x, way.y, way.z, d))
+		p.set_shader_parameter("blade", Vector4(way.x, way.y, way.z, -d if k else d))
 		p.set_shader_parameter("gape", float(food.traits.opens) * (1.7 if k == small else 0.3))
 		p.set_shader_parameter("gape_most", 0.0055 if k == small else 0.0012)
 		m.material_override = p
@@ -468,8 +480,12 @@ func _deeper(s: Slit, heel: Vector3, tip: Vector3) -> void:
 		_shut(s.food.id)
 		return
 	s.deep = clampf((hi - at) / maxf(hi - lo, 0.0001), 0.0, 1.0)
+	s.up = up
 	for p in s.paints:
 		p.set_shader_parameter("edge", Vector4(up.x, up.y, up.z, at))
+	if s.sheet >= 0:
+		s.limp = Sheets.bend(s.deep, hi - at)
+		s.paints[s.sheet].set_shader_parameter("limp", s.limp)
 	_hear(s, heel, tip)
 	if at < lo + minf(TOUCH, (hi - lo) * 0.5) or (heel.y + tip.y) * 0.5 < s.ground + 0.0016:
 		_finish(s)
@@ -581,6 +597,8 @@ func _finish(s: Slit) -> void:
 	made += 1
 	_spray(food, s.place)
 	through.emit(food, piece)
+	if s.sheet >= 0:
+		sheets.off(food, piece, -s.dir if over else s.dir, s.up, Sheets.FOLD * smoothstep(0.05, 1.0, s.deep))
 
 
 # ---------------------------------------------------------------- from an animal
