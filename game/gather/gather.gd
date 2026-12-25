@@ -553,12 +553,14 @@ func _do_take_out(who: int, id: int, kind: String, data: PackedByteArray, new: i
 		if who == kitchen.me():
 			it.fly(v, Vector3(randf_range(-4, 4), randf_range(-2, 2), randf_range(-4, 4)))
 		else:
-			t.tip_at(tipped(at.origin, t.global_basis.x if t._held_t > 0.0 else kitchen.cooks[who].facing().x if kitchen.cooks.has(who) else Vector3.RIGHT))
+			var p := at.origin
+			p.y = kitchen.top_at(Vector2(p.x, p.z)) + 0.015
+			t.tip_at(tipped(p, t.global_basis.x if t._held_t > 0.0 else -kitchen.cooks[who].facing().x if kitchen.cooks.has(who) else Vector3.LEFT))
 		if t.things.size() % 2 == 0:
 			Sfx.play("tumble", at.origin, 0.5, randf_range(0.9, 1.15))
 
 
-## A basket tipped out over this place: its low side is just above it, `side`: to which side it is held
+## A basket tipped out over this place: whatever of it hangs lowest, its rim or its handle, is just above it. `side`: to which side it is held
 static func tipped(over: Vector3, side: Vector3, much := 1.0) -> Transform3D:
 	side.y = 0.0
 	side = side.normalized()
@@ -567,7 +569,10 @@ static func tipped(over: Vector3, side: Vector3, much := 1.0) -> Transform3D:
 	var z := Vector3.UP.cross(side).normalized()
 	var x := up.cross(z).normalized()
 	var b := Basis(x, up, x.cross(up))
-	return Transform3D(b, over + side * 0.04 + Vector3.UP * 0.05 - b * Vector3(-0.150, 0.14, 0))
+	var low := 0.0
+	for p: Vector3 in [Vector3(0.125, 0, 0), Vector3(0.150, 0.14, 0), Vector3(0.142, 0.16, 0), Vector3(0.115, 0.28, 0), Vector3(0.10, 0.32, 0), Vector3(0, 0.372, 0)]:
+		low = minf(low, minf((b * p).y, (b * (p * Vector3(-1, 1, 1))).y) - 0.012)
+	return Transform3D(b, over + side * 0.20 * much - Vector3.UP * low)
 
 
 ## everything back, a fresh morning
