@@ -21,6 +21,7 @@ class_name Cards
 ## hangs     it can't be taken, only touched
 ## holds     the inside line of a vessel for what is liquid, [radius, height] from the bottom to the rim, where it differs from its wall
 ## tray      half size and height of a flat top that other things ride on
+## own       the script this kind of thing runs on, if it is more than a plain Item
 
 const KIT := "res://assets/cart/kit.glb"
 const KIT_PAINT := "res://assets/cart/kit.png"

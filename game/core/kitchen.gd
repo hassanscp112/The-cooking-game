@@ -115,7 +115,7 @@ func _lay_table() -> void:
 
 ## a whole new thing. Everybody has to do this with the same number
 func make(k: String, id: int, at: Transform3D) -> Item:
-	var own: String = Cards.all.get(k, {}).get("own", "")
+	var own: String = Cards.all.get(k, {}).get("own", "")      # a card may name the script its things run on
 	var it: Item = load(own).new() if own else Dough.new() if k == "dough" else Food.new() if Foods.has(k) else Item.new()
 	it.setup(k, id, at, self)
 	add_item(it)
