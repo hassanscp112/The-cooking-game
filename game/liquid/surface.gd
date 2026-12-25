@@ -12,6 +12,7 @@ var flow: Flow                   # null: too small or too rarely seen to have it
 var mat := ShaderMaterial.new()
 var wide := 0.1                  # metres to the wall, where the top is now
 var high := 0.0                  # height of the top, world
+var lip := 0.3                   # wall left above it, in `wide`
 var rings: Array[Vector4] = []
 var slosh := Vector2.ZERO        # how much it leans, metres per metre
 var alive := 0.0
@@ -121,9 +122,16 @@ func place(it: Item, hollow: Hollow, ml: float, dt: float) -> void:
 	_last_v = _last_v.lerp(v, 0.5)
 	wide = maxf(maxf(t.z, t.w), 0.002)
 	visible = t.z > 0.002                                    # out of sight in a jug's belly
+	var spare := clampf((hollow.lip(tip) - level) / wide, 0.03, 0.6)
 	var stiff := 9.8 / maxf(wide, 0.03) * 1.6
 	_swing += (Vector2(-push.x, -push.z) * 0.9 - slosh * stiff - _swing * 3.2) * minf(dt, 0.033)
-	slosh = (slosh + _swing * minf(dt, 0.033)).limit_length(0.32)
+	slosh = (slosh + _swing * minf(dt, 0.033)).limit_length(minf(0.32, spare))      # never over the rim
+	lip = maxf(spare - slosh.length(), 0.0)
+	mat.set_shader_parameter("lip", lip)
+	var to_fire := Vector2(middle.x - Clearing.FIRE.x, middle.z - Clearing.FIRE.z).length()
+	mat.set_shader_parameter("shine", lerpf(0.15, 1.0, maxf(smoothstep(4.0, 1.4, Vector2(middle.x, middle.z).length()), smoothstep(3.4, 1.0, to_fire))))
+	mat.set_shader_parameter("warmth", 0.34 * Clearing.fire_power() / (1.0 + to_fire * to_fire * 0.16) * smoothstep(9.0, 4.0, to_fire))
+	mat.set_shader_parameter("flare", clampf((hollow.at(minf(t.y + 0.02, hollow.brim.y)) - hollow.at(maxf(t.y - 0.02, hollow.bottom))) / 0.04, -1.0, 1.5) if tip < 0.1 else 0.0)
 	var along := it.global_basis * low
 	along.y = 0.0
 	along = along.normalized() if along.length() > 0.01 else Vector3.RIGHT
@@ -225,7 +233,8 @@ func _float_eyes(fat: float, dt: float) -> void:
 func high_at(q: Vector2, f: Flow) -> float:
 	if f == null:
 		return 0.0
-	var h := clampf(f.turn * f.turn * 0.0085, 0.0, 0.32) * (q.length_squared() - 0.45)
+	var whirl := clampf(f.turn * f.turn * 0.0085, 0.0, 0.32)
+	var h := whirl * (q.length_squared() - 0.45) - maxf(whirl * 0.55 - lip * 0.7, 0.0)
 	for i in Flow.WELLS - 1:
 		var w := f.wells[i]
 		if w.z > 0.02:

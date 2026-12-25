@@ -100,7 +100,7 @@ func _pose(dt: float) -> Transform3D:
 func _full(b: Brew, h: Hollow) -> float:
 	if _t > 3.6 or is_instance_valid(_pot) and not f.cook.kitchen.get_node("Liquids").wet(_pot):
 		return 1.0
-	return clampf(b.amount() / (h.room * 0.9), 0.0, 1.0)
+	return clampf(b.amount() / (h.room * h.fit * 0.93), 0.0, 1.0)
 
 
 func _way() -> Vector3:
