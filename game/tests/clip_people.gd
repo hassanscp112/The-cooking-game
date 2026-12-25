@@ -59,7 +59,7 @@ func _at_all(k: String) -> void:
 	for w: Array in names:
 		for a in 4:
 			for aside: float in [0.0, 0.25]:
-				var p: Vector3 = w[0].people()[w[1]]
+				var p: Vector4 = w[0].people()[w[1]]
 				var way := Vector2.from_angle(a * TAU / 4.0 + 0.4)
 				var from := Vector2(p.x, p.y) + way * 1.5 + way.orthogonal() * aside
 				if main.kitchen.room_for(from, from).distance_to(from) > 0.1:       # the fire, a table
@@ -78,14 +78,16 @@ func _at_all(k: String) -> void:
 						near = minf(near, Vector2(c.head.x, c.head.z).distance_to(on))
 					if i > 20 and w[0] is Guests:
 						for h in c.hands:
-							hand = minf(hand, Vector2(h.shown.origin.x, h.shown.origin.z).distance_to(on))
+							if h.shown.origin.y < p.w + 0.04:         # higher up it goes over the hood
+								hand = minf(hand, Vector2(h.shown.origin.x, h.shown.origin.z).distance_to(on))
 							if h.held:
 								var tip := h.held.drawn() * h.held.shapes_middle()
-								hand = minf(hand, Vector2(tip.x, tip.z).distance_to(on))
+								if tip.y < p.w + 0.04:
+									hand = minf(hand, Vector2(tip.x, tip.z).distance_to(on))
 					if trace and i > 20 and i % 6 == 0 and w[0] is Guests and c.hands[0].held:
 						var h := c.hands[0]
 						var tip := h.held.drawn() * h.held.shapes_middle()
-						print("TRACE %d: cook %.2f, hand %.2f, thing %.2f, way %d, still in %d" % [i, c.place.distance_to(on), Vector2(h.shown.origin.x, h.shown.origin.z).distance_to(on), Vector2(tip.x, tip.z).distance_to(on), f._rests[0].aside, f._rests[0].stuck])
+						print("TRACE %d: cook %.2f, hand %.2f, thing %.2f, way %d, still in %d, high %.2f %.2f, top %.2f" % [i, c.place.distance_to(on), Vector2(h.shown.origin.x, h.shown.origin.z).distance_to(on), Vector2(tip.x, tip.z).distance_to(on), f._rests[0].aside, f._rests[0].stuck, h.shown.origin.y, tip.y, p.w])
 				f.walk = Vector2.ZERO
 				var bad := near < HEAD or hand < HAND
 				_bad += int(bad)

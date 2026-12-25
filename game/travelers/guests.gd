@@ -699,12 +699,12 @@ func _bitten(id: int, share: float) -> void:
 		Ware.bite_off(it, share)
 
 
-## where they are, x and z, and how far a cook keeps away from their middle: core/stride.gd
-func people() -> PackedVector3Array:
-	var out := PackedVector3Array()
+## where they are, x and z, how far a cook keeps away from their middle, and how high the top of the hood is: core/stride.gd, input/flat_hands.gd
+func people() -> PackedVector4Array:
+	var out := PackedVector4Array()
 	for t: Traveler in who.values():
 		if is_instance_valid(t) and t.visible:
-			out.append(Vector3(t.global_position.x, t.global_position.z, 0.54))
+			out.append(Vector4(t.global_position.x, t.global_position.z, 0.54, t.top()))
 	return out
 
 
