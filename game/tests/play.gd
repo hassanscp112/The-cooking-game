@@ -397,6 +397,9 @@ func _do(c: String) -> void:
 				sp.angle = float(w[2])
 		"roll":                                             # roll WHICH red|chicken|empty [S]: this roll of shawarma is new, and has turned over the fire for S seconds
 			main.kitchen.get_node("Shawarma").fresh_roll(int(w[1]), ["red", "chicken"].find(w[2]), float(w[3]) if w.size() > 3 else 61.0)
+		"aside":                                            # aside 1|0: the lying roll of shawarma makes room for a whole animal, or goes back on the spit
+			var sha: Shawarma = main.kitchen.get_node("Shawarma")
+			print("ASIDE ", sha.put_away(Transform3D(Basis(Vector3.UP, deg_to_rad(127.0)), Vector3(-6.15, 0.93, 4.85))) if w[1] == "1" else sha.put_back())
 		"panful":                                           # panful WHICH GRAMS [chicken]: so much shaved meat lies in the pan of this roll already
 			var full: Shawarma.Seat = main.kitchen.get_node("Shawarma").seats[int(w[1])]
 			for i in 400:
@@ -416,16 +419,16 @@ func _do(c: String) -> void:
 						var lo := fmod((k + i * 37) * 0.618034 + 0.3, 1.0)
 						much.add(PackedFloat32Array([Shawarma._breaks_at(lo), 0.020 + 0.012 * fmod(lo * 5.0, 1.0), 0.6, 0.55 + 0.45 * fmod(lo * 9.0, 1.0), float(w.size() > 6), 0.12 * fmod(lo * 3.0, 1.0), 0.0, lo]), 0, 0)
 				sw.fill(sw._handful(main.kitchen.new_id(), br.global_transform, Shavings.pack_strips(much.strips)), br)
-			print("STUFFED %d with %.0f g, %d pieces, %.3f high, all %s" % [br.id, Bundle.grams_in(br), sw._bundles[br.id].pile.strips.size(), sw.high_in(br), br.full()])
+			print("STUFFED %d with %.0f g, %d pieces, %.3f high, all %s" % [br.id, WrapFilling.grams_in(br), sw._bundles[br.id].pile.strips.size(), sw.high_in(br), br.full()])
 		"shaved":                                           # shaved: both rolls of shawarma, their pans and all handfuls in one line each
 			for st: Shawarma.Seat in main.kitchen.get_node("Shawarma").seats:
-				print("SHAVED %d slices %d cuts %d grams %d pan %d pieces %d angle %.2f" % [st.number, st.roll.kinds.size(), st.roll.cuts, st.roll.grams(), st.pile.grams, st.pile.strips.size(), st.angle()])
+				print("SHAVED %d slices %d cuts %d grams %d pan %d pieces %d angle %.2f lies %.2f %.2f" % [st.number, st.roll.kinds.size(), st.roll.cuts, st.roll.grams(), st.pile.grams, st.pile.strips.size(), st.angle(), st.load_.global_position.x, st.load_.global_position.y])
 			for it in main.kitchen.items:
 				if it is Shavings:
 					print("HANDFUL %d grams %d pieces %d at %.2f %.2f %.2f" % [it.id, it.grams(), it.pile.strips.size(), it.global_position.x, it.global_position.y, it.global_position.z])
 				if it is Flatbread and it.filling:
-					var bu: Bundle = main.kitchen.get_node("Shawarma")._bundles.get(it.id)
-					print("WRAP %d grams %d pieces %d shut %.2f high %.3f" % [it.id, Bundle.grams_in(it), bu.pile.strips.size() if bu else -1, it.roll.w, it.roll.z])
+					var bu: WrapFilling = main.kitchen.get_node("Shawarma")._bundles.get(it.id)
+					print("WRAP %d grams %d pieces %d shut %.2f high %.3f topped %d with %d" % [it.id, WrapFilling.grams_in(it), bu.pile.strips.size() if bu else -1, it.roll.w, it.roll.z, bu._bits.size() if bu else 0, it.filling.size()])
 		"coals":                                            # coals settled|full|empty: the manqal as after ten minutes, or filled but cold
 			var co: Coals = main.kitchen.get_node("Manqal").coals
 			if w[1] == "empty":
@@ -897,7 +900,7 @@ func _do(c: String) -> void:
 			o.traits.back = {line = PackedVector3Array([Vector3(0, 0.05, -0.1), Vector3(0, 0.05, 0.1)]), deep = 0.02, opens = w[2]}
 		"becomes":                                           # becomes NAME: and now it does
 			print("TURN ", main.kitchen.get_node("Cuts").turn_into(thing(w[1]), thing(w[1]).traits.back.opens))
-		"movie", "draw":                                            # from here on every frame is drawn: for --write-movie
+		"draw", "movie":                                    # from here on every frame is drawn: water that is stirred needs that, and --write-movie
 			RenderingServer.render_loop_enabled = true
 			print("FILM from picture ", Engine.get_process_frames())
 		"clear":                                            # the counter as in the real game: no loose vegetables

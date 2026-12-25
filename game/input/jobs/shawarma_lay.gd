@@ -21,7 +21,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	_w = f.cook.kitchen.get_node_or_null("Shawarma")
 	if _w == null or not (_w.is_mine(held) or held is Slices) or not _w.beside(hit.collider) or _w.seat_of(hit.collider):
 		return null
-	return held
+	return held if _w.home_of(held, hit.position) != null else null
 
 
 func begin(on: Item, at: Vector3) -> void:
@@ -29,7 +29,10 @@ func begin(on: Item, at: Vector3) -> void:
 		return
 	_busy = true
 	_t = 0.0
-	_to = _w.home_of(on, at)
+	var to: Variant = _w.home_of(on, at)
+	_to = to if to != null else on.home
+	if on is Slices:                                         # round as they are, they come down as you hold them
+		_to.basis = f._turned(_to.origin, true)
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:
