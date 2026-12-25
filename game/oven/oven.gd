@@ -359,6 +359,31 @@ func _process(dt: float) -> void:
 			if kitchen.linked():
 				_say_turn.rpc(id, _turns[id])
 		_turns.clear()
+	_word += dt
+	if _word > 3.0 and kitchen.host():
+		_word = 0.0
+		if kitchen.linked() and not multiplayer.get_peers().is_empty():
+			_so_it_is.rpc(PackedFloat32Array([hot, ash, glow, _vapour_, door.rests() if is_instance_valid(door) else 0]))
+
+
+var _word := 0.0
+var _odd := 0
+
+
+## the host's word every few seconds, for whoever missed something: the heat, what lies in the ash hole, and where the door is
+@rpc("authority", "unreliable")
+func _so_it_is(w: PackedFloat32Array) -> void:
+	if w.size() != 5 or Array(w).any(func(x: float) -> bool: return not is_finite(x)):
+		return
+	hot = clampf(w[0], 0.0, 1.0)
+	ash = clampf(w[1], 0.0, 1.0)
+	glow = clampf(w[2], 0.0, 1.0)
+	_vapour_ = clampf(w[3], 0.0, 1.0)
+	var mine_ := door.rests() if is_instance_valid(door) else 0
+	_odd = _odd + 1 if w[4] > 0 and mine_ > 0 and int(w[4]) != mine_ else 0      # twice in a row: it is not just on its way
+	if _odd > 1:
+		_odd = 0
+		door.put(shut_place() if int(w[4]) == 2 else door.home)
 
 
 # ---------------------------------------------------------------- the rake: the same motion as at the camp fire, see input/jobs/ember_rake.gd

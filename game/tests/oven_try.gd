@@ -67,6 +67,29 @@ func _do(c: String) -> void:
 			k.flat._start_take(it)
 			await get_tree().create_timer(0.6).timeout
 			print("SEE holds ", k.my_cook().hands.map(func(h: Hand) -> String: return h.held.kind if h.held else "-"))
+		"same":                                             # same WHEN: all there is to compare with my friends
+			var o := oven()
+			var soups := k.get_node("Liquids") as Liquids
+			var out_ := {hot = o.hot, flame = o.hearth.flame, embers = o.hearth.embers, wood = o.hearth.wood.size(), ash = o.ash, glow = o.glow, steam = o.steam(), shut = o.shut(), door = [], things = {}, breads = {}, water = {}}
+			var dp := o.room.to_local(o.door.global_position)
+			out_.door = [dp.x, dp.y, dp.z]
+			for it in k.items:
+				if it.inside == null and o.inside(it.global_position) and it != o.door:
+					var p := o.room.to_local(it.global_position)
+					out_.things[str(it.id)] = [p.x, p.y, p.z]
+					if it is Loaf or it is ShapedDough:
+						out_.breads[str(it.id)] = [it.baking.heart, it.baking.sum_up().x]
+					if soups.brews.has(it.id):
+						out_.water[str(it.id)] = [soups.brews[it.id].amount(), soups.brews[it.id].heat]
+			print("SAME %s %s" % [w[1], JSON.stringify(out_)])
+		"gets":                                             # gets KIND: this one comes into the hands, wherever it stands
+			k.flat._spot = Vector3.INF
+			k.flat._start_take(thing(w[1]))
+			await get_tree().create_timer(0.8).timeout
+			print("SEE holds ", k.my_cook().hands.map(func(h: Hand) -> String: return h.held.kind if h.held else "-"))
+		"water":                                            # water ML X Z: poured in there
+			var o := oven()
+			o.takes_pour(null, o.room.to_global(Vector3(float(w[2]), 0.01, float(w[3]))), float(w[1]), Color.WHITE)
 		"which":                                            # which vessels go through the mouth
 			var J := load("res://input/jobs/oven_pot.gd")
 			var seen := {}

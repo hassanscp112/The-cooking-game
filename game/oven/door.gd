@@ -23,9 +23,19 @@ func _physics_process(dt: float) -> void:
 	super(dt)
 
 
+## 1 leans on the wagon, 2 stands in the mouth, 0 on its way or in a hand
+func rests() -> int:
+	return 0 if holders or carrier or inside or _tips >= 0.0 else 2 if stands else 1 if global_position.distance_to(home.origin) < 0.06 else 0
+
+
 ## it leans on the wagon again
 func lean() -> void:
-	global_transform = home
+	put(home)
+
+
+## it is there, without a way to it
+func put(to: Transform3D) -> void:
+	global_transform = to
 	shelve(true)
 	reset_physics_interpolation()
 	kitchen._still[id] = false
@@ -73,10 +83,7 @@ func _process(dt: float) -> void:
 	var was := stands
 	stands = holders.is_empty() and carrier == null and global_position.distance_to(there.origin) < 0.06
 	if stands and not shelved and mine():
-		global_transform = there
-		shelve(true)
-		reset_physics_interpolation()
-		kitchen._still[id] = false
+		put(there)
 	elif holders.is_empty() and carrier == null and not shelved and mine() and global_position.distance_to(home.origin) < 0.06:
 		lean()
 	if stands != was and stands:

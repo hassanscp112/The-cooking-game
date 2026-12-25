@@ -374,6 +374,18 @@ func _late_friend() -> void:
 	o.tidy()
 	o.unpack(p)
 	check("who comes later finds the same oven", absf(o.hot - 0.66) < 0.02 and absf(o.ash - 0.8) < 0.02 and absf(o.glow - 0.7) < 0.02 and absf(o.steam() - 0.5) < 0.05, p)
+	var word := PackedFloat32Array([0.5, 0.9, 0.6, 0.0, 2.0])
+	o._so_it_is(word)
+	await wait(0.1)
+	check("the host's word: the heat is right at once, the door may be on its way", absf(o.hot - 0.5) < 0.02 and not o.shut(), [o.hot, o.shut()])
+	o._so_it_is(word)
+	await wait(0.1)
+	check("the second time the door goes where the host sees it", o.shut())
+	word[4] = 1.0
+	o._so_it_is(word)
+	o._so_it_is(word)
+	await wait(0.1)
+	check("and back", not o.shut() and o.door.rests() == 1)
 
 
 func _tidy() -> void:
