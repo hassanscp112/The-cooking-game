@@ -123,6 +123,9 @@ func place(id: String) -> Transform3D:
 			var b: Dictionary = Clearing.camp().bars[1]
 			return ground.call(Vector2(b.a[0] + b.b[0], b.a[2] + b.b[2]) * 0.5 + Vector2(0.62, -0.42), 0.98)
 	var g := Worth.gift(id)                                  # another folder's: it says so itself
+	if g.has("station"):                                     # a station of core/places.gd: players may have put something else at its first place
+		var s := Places.at(g.station)
+		return on.call(s.origin.x, g.stands.y if g.get("stands") is Vector3 else s.origin.y, s.origin.z)
 	if g.get("stands") is Vector3:
 		return on.call(g.stands.x, g.stands.y, g.stands.z)
 	return on.call(-1.9, Clearing.high(Vector2(-1.9, -1.35)), -1.35)

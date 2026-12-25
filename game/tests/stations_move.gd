@@ -6,7 +6,7 @@ var m: Moves
 
 func tests() -> Array[Callable]:
 	m = Moves.at(k)
-	return [_by_hand, _every, _where_to_hold]
+	return [_by_hand, _every, _nobody_shut_in, _not_bought, _packed, _nobody_remembers, _where_to_hold]
 
 
 ## the place on a station's side that a cook standing before it can lay a hand on
@@ -46,8 +46,8 @@ func hold(secs: float) -> void:
 func about(s: String) -> Dictionary:
 	var inv := m.stands(s).affine_inverse()
 	var out := {}
-	for it in k.items:
-		if not it is Haul and it.holders.is_empty() and m._on_it(s, it.global_position):
+	for it in k.items:                                       # the big ladle swims in its pot
+		if not it is Haul and not it is BigLadle and it.holders.is_empty() and m._on_it(s, it.global_position):
 			out[it] = inv * it.global_transform
 	return out
 
@@ -142,6 +142,205 @@ func _every() -> void:
 		check(s + ": let go without a word it goes back", m.stands(s).origin.distance_to(base.origin) < 0.001 and not m.up.has(s), m.stands(s).origin)
 		o = off_by(s, was)
 		check(s + ": with everything", o[0] < 0.03, o)
+
+
+func flat(x: float, z: float, deg: float) -> Transform3D:
+	return Moves.flat(Vector2(x, z), deg_to_rad(deg))
+
+
+func _draw_net(st: String, to: Transform3D) -> void:
+	var net := m._net(st)
+	var inv := to.affine_inverse()
+	var wide := Geometry2D.offset_polygon(m.up[st].hull, Moves.FEET - 0.03)
+	var seen := m._flood(net, Vector2(0, -1.15))
+	for y in Moves.WIDE.y:
+		var l := "   %5.1f " % (Moves.CORNER.y + y * Moves.CELL)
+		for x in Moves.WIDE.x:
+			var p := Moves.CORNER + Vector2(x, y) * Moves.CELL
+			var q := inv * Vector3(p.x, 0, p.y)
+			l += "R" if Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), wide[0]) else "." if seen[y * Moves.WIDE.x + x] else "#" if net[y * Moves.WIDE.x + x] else "o"
+		print(l)
+
+
+func _nobody_shut_in() -> void:
+	for s: String in Moves.ALL:                              # each may stand where it stands, by its own rules
+		var u := m.lift(s)
+		var on := u.base
+		u.base = Transform3D(Basis(), Vector3(0, 0, 99))
+		var no := m.has_room(s, on)
+		u.base = on
+		m.put(s, on)
+		check("where it stands in a new game it may stand: " + s, no == "", no)
+	m.lift("pantry")
+	check("over the fire nothing stands", m.may_stand("pantry", flat(0, 3.6, 0)) != "", m.may_stand("pantry", flat(0, 3.6, 0)))
+	check("nor in the cart", m.may_stand("pantry", flat(0.4, 0.2, 0)) != "", m.may_stand("pantry", flat(0.4, 0.2, 0)))
+	check("nor in another station", m.may_stand("pantry", flat(4.6, -1.0, 90)) != "", m.may_stand("pantry", flat(4.6, -1.0, 90)))
+	check("nor in the stream", m.may_stand("pantry", flat(0.6, -4.2, 0)) != "", m.may_stand("pantry", flat(0.6, -4.2, 0)))
+	c.place = Vector2(-1.0, -2.0)
+	check("nor where a friend stands", m.has_room("pantry", flat(-1.5, -2.3, 0)) == "somebody is there", m.has_room("pantry", flat(-1.5, -2.3, 0)))
+	c.place = Vector2(0.6, -1.1)
+	check("but on free ground", m.may_stand("pantry", flat(-1.5, -2.3, 0)) == "", m.may_stand("pantry", flat(-1.5, -2.3, 0)))
+	m.put("pantry", m.up.pantry.base)
+	# three stations and the cart round a cook. Only through the stream is no way out of here: there one wades (Hassan: "i should walk over anything")
+	var pantry := m.stands("pantry")
+	var rice := m.stands("rice")
+	m.goes("pantry", flat(-1.6, -2.2, 90))
+	m.goes("rice", flat(2.0, -2.2, 90))
+	m.lift("mortar")
+	c.place = Vector2(0.2, -1.6)
+	check("two sides are closed, one is open", m._shut_off("mortar", m.up.mortar.base) == "", m._shut_off("mortar", m.up.mortar.base))
+	var no := m._shut_off("mortar", flat(-0.06, -3.2, 0))
+	check("whoever is behind the counter still gets out", no != "", no)
+	c.place = Vector2(4.0, 1.0)
+	no = m._shut_off("mortar", flat(-0.06, -3.2, 0))
+	check("and nobody loses the way to the counter", no != "", no)
+	if no == "":
+		_draw_net("mortar", flat(-0.06, -3.2, 0))
+	m.put("mortar", m.up.mortar.base)
+	m.goes("pantry", pantry)
+	m.goes("rice", rice)
+	var ways := m._goals("")
+	for g: String in ["the fire", "the road", "the stream", "the bowls", "the pond", "the wood"]:
+		check("in the beginning one gets to " + g, ways.has(g))
+	print("   ", ways.size(), " places are looked after: ", ways.keys())
+
+
+## a station that isn't bought yet finds its place, even when another one stands there now
+func _not_bought() -> void:
+	var tower := m.stands("tower")
+	k.drop_part("Shawarma")
+	k.drop_part("Tower")
+	await wait(0.2)
+	check("the tower is gone", not m.here("tower"))
+	var bench := m.stands("bench")
+	m.goes("bench", tower)
+	check("then something else may stand there", m.stands("bench").origin.distance_to(tower.origin) < 0.01)
+	var t := Time.get_ticks_usec()
+	m._keep_room()
+	print("   a new place took ", (Time.get_ticks_usec() - t) / 1000.0, " ms: ", m.stands("tower").origin, " instead of ", tower.origin)
+	var to := m.stands("tower").origin
+	check("it gets the next free place", to.distance_to(tower.origin) > 0.5 and to.distance_to(tower.origin) < 3.0, to)
+	k.bring_part("Tower")
+	k.bring_part("Shawarma")
+	await wait(0.3)
+	check("and there it stands when somebody brings it", m.here("tower") and k.get_node("Tower").global_position.distance_to(to) < 0.02, k.get_node("Tower").global_position)
+	m.goes("tower", tower.translated(Vector3(0, 0, -20)))
+	m.goes("bench", bench)
+	m.goes("tower", tower)
+
+
+func _packed() -> void:
+	var to := {pantry = flat(-4.4, 0.6, 250), rice = flat(-4.6, -2.2, 150), oven = flat(4.4, 4.0, -70)}
+	var was := {}
+	for s: String in to:
+		was[s] = m.stands(s)
+		m.goes(s, to[s])
+	var w := k.whole()
+	var things := {}
+	for it in k.items:
+		things[it.id] = it.global_transform
+	for s: String in to:
+		m.goes(s, was[s])
+	check("everything is where it was in a new game", m.pack().is_empty(), m.pack())
+	k.become(w)
+	await wait(0.1)
+	for s: String in to:
+		check("the saved game puts it there again: " + s, m.stands(s).origin.distance_to(to[s].origin) < 0.001 and absf(wrapf(m.stands(s).basis.get_euler().y - to[s].basis.get_euler().y, -PI, PI)) < 0.001, m.stands(s))
+	var worst := 0.0
+	var who := ""
+	for it in k.items:
+		if things.has(it.id) and it.global_position.distance_to(things[it.id].origin) > worst:
+			worst = it.global_position.distance_to(things[it.id].origin)
+			who = "%s %d" % [it.kind, it.id]
+	check("with everything on it", worst < 0.03, [worst, who])
+	var kept := m.keep()
+	for s: String in to:
+		m.goes(s, was[s])
+	m.kept(JSON.parse_string(JSON.stringify(kept)))
+	check("also in another version of the game", m.pack().keys().size() == 3, m.pack())
+	for s: String in to:
+		m.goes(s, was[s])
+
+
+## Every station goes far away, and then nothing that anybody keeps in a variable may still lie where it stood
+func _nobody_remembers() -> void:
+	for s: String in Moves.ALL:
+		if not m.here(s):
+			continue
+		var old := m.stands(s)
+		_edge = m.lift(s).hull
+		m.put(s, old)
+		_where = old
+		m.put(s, Transform3D(Basis(Vector3.UP, 0.7), Vector3(40, 0, 0)) * old)
+		await wait(0.5)
+		_seen.clear()
+		_found.clear()
+		for n in k.get_children():
+			if not n is Cook and n != m:
+				_search(n, "%s %d" % [n.kind, n.id] if n is Item else str(n.name), 0)
+		for known: String in FINE:
+			for q: String in _found.keys():
+				if q.match(known):
+					_found.erase(q)
+		check(s + ": nobody thinks it is still there", _found.is_empty(), _found)
+		m.put(s, old)
+		await wait(0.1)
+
+
+## what lies there and has nothing to do with the station
+const FINE := ["Evening._fresh*", "*.home", "*liquid_sounds.gd*", "bigladle*", "Cat*", "*cat*", "Guests*"]
+var _seen := {}
+var _found := {}
+var _where: Transform3D
+var _edge: PackedVector2Array
+
+
+func _there(p: Vector3) -> bool:
+	if not p.is_finite() or absf(p.y) > 2.6 or Vector2(p.x, p.z).length() < 1.6:
+		return false
+	var q := _where.affine_inverse() * p
+	return Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), _edge)
+
+
+func _search(o: Object, path: String, deep: int) -> void:
+	if o == null or not is_instance_valid(o) or _seen.has(o.get_instance_id()) or deep > 5 or o is Moves:
+		return
+	_seen[o.get_instance_id()] = true
+	if o is Node3D and _there(o.global_position):
+		_found[path + " stands"] = o.global_position
+	if o.get_script():
+		for p in o.get_property_list():
+			if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				_value(o.get(p.name), path + "." + p.name, deep)
+	if o is Node:
+		for n in o.get_children():
+			if not n is Item and not n is Cook:
+				_search(n, path + "/" + (str(n.get_script().resource_path.get_file()) if n.get_script() else str(n.get_class())), deep)
+
+
+func _value(v: Variant, path: String, deep: int) -> void:
+	match typeof(v):
+		TYPE_VECTOR3:
+			if _there(Vector3(v.x, 0, v.y) if "block" in path else v):      # a block is x, z and how wide
+				_found[path] = v
+		TYPE_VECTOR2:
+			if _there(Vector3(v.x, 0, v.y)):
+				_found[path] = v
+		TYPE_TRANSFORM3D:
+			if _there(v.origin):
+				_found[path] = v.origin
+		TYPE_ARRAY:
+			for i in mini(v.size(), 60):
+				_value(v[i], path + "[]", deep + 1)
+		TYPE_DICTIONARY:
+			for i: Variant in v.keys().slice(0, 60):
+				_value(v[i], path + "{%s}" % (i if i is String else ""), deep + 1)
+		TYPE_PACKED_VECTOR3_ARRAY:
+			if v.size() and _there(v[0]):
+				_found[path] = v[0]
+		TYPE_OBJECT:
+			if v is RefCounted and v.get_script():
+				_search(v, path + ">" + v.get_script().resource_path.get_file(), deep + 1)
 
 
 ## from everywhere round it: how much of what one sees of a station is good for lifting it, and what is there instead

@@ -829,8 +829,8 @@ func _page_controls() -> void:
 	var touch := Hud.by_touch()
 	_big = Vector2(620, 470)
 	var y := _head("Controls")
-	var all := [["tap", "Take, put,\nthrow"], ["hold", "Cut, stir,\npour"], ["drag", "Look"], ["stick", "Walk"], ["push", "Run"], ["arrow", "Jump"]] if touch \
-			else [["click", "Take, put,\nthrow"], ["hold", "Cut, stir,\npour"], ["wheel", "Turn the\nknife"], ["keys", "Walk"], ["shift", "Run"], ["space", "Jump"]]
+	var all := [["tap", "Take, put,\nthrow"], ["hold", "Cut, stir,\npour, move\na station"], ["drag", "Look"], ["stick", "Walk"], ["push", "Run"], ["arrow", "Jump"]] if touch \
+			else [["click", "Take, put,\nthrow"], ["hold", "Cut, stir,\npour, move\na station"], ["wheel", "Turn what\nyou hold"], ["keys", "Walk"], ["shift", "Run"], ["space", "Jump"]]
 	for i in all.size():
 		var c := Control.new()
 		c.material = Chalk.mat()

@@ -9,6 +9,7 @@ const UP := 0.075                # so high it is lifted
 const WHILE := 0.35              # seconds until it is up and has come round
 const APART := 0.27              # each hand so far from the middle
 const OFF := 0.045               # the middle of a fist from the wood
+const LAGS := 0.6                # so far it stays behind when its end hits something while you turn, radians
 const LOOK := 0.12               # so often it is looked whether it may stand here, seconds
 
 var station := ""
@@ -26,6 +27,7 @@ var _side := 0.0                 # and to their right: it comes to the middle
 var _t := 0.0
 var _look := 0.0
 var _seen := Transform3D()
+var _whole := false              # that was the whole look, not only the quick one
 var _carried := false
 var _down := Transform3D()       # where it was set down
 var _said := false               # somebody said so
@@ -199,8 +201,14 @@ func follow(dt: float) -> void:
 	_turned = lerp_angle(_turned, _turn, soon)
 	_far = lerpf(_far, BEFORE + _deep(_turned), soon)
 	_side = lerpf(_side, -_aside(_turned), soon)
-	_dir = wrapf(_dir + clampf(wrapf(c.yaw - _dir, -PI, PI) * (1.0 - exp(-14.0 * dt)), -4.0 * dt, 4.0 * dt), -PI, PI)      # heavy: it comes round after you
+	var was := _dir
+	var off := wrapf(c.yaw - _dir, -PI, PI)
+	_dir = wrapf(_dir + clampf(off * (1.0 - exp(-14.0 * dt)), -4.0 * dt, 4.0 * dt), -PI, PI)      # heavy: it comes round after you
 	var to := _wanted(c)
+	_near_by(to, dt)
+	if absf(off) < LAGS and _pushed(to).length() > 0.004 and c.stride.v.length() < 0.3:      # you only look round and its end hits something: there it stays
+		_dir = was
+		to = _wanted(c)
 	_give_way(c, to, dt)
 	to = _wanted(c)
 	to.origin.y = UP * smoothstep(0.0, WHILE, _t) * (1.0 - letting) + 0.006 * sin(_t * 7.0) * clampf(c.stride.v.length() * 0.4, 0.0, 1.0)
@@ -214,13 +222,16 @@ func follow(dt: float) -> void:
 	_looks(to, dt)
 
 
-## something is in its way: it slides along, and its cook with it
-func _give_way(c: Cook, to: Transform3D, dt: float) -> void:
+func _near_by(to: Transform3D, dt: float) -> void:
 	var mid := Vector2(to.origin.x, to.origin.z)
 	_look -= dt
 	if _look <= 0.0 or _tables.is_empty():
 		_tables = moves.near_tables(mid, station)
 		_blocks = moves.near_blocks(mid)
+
+
+## how far it has to go from there so that nothing is in its way
+func _pushed(to: Transform3D) -> Vector2:
 	var shift := Vector2.ZERO
 	for i in 4:
 		var most := Vector2.ZERO
@@ -233,6 +244,12 @@ func _give_way(c: Cook, to: Transform3D, dt: float) -> void:
 		if most.length() < 0.004:
 			break
 		shift += most
+	return shift
+
+
+## something is in its way: it slides along, and its cook with it
+func _give_way(c: Cook, to: Transform3D, dt: float) -> void:
+	var shift := _pushed(to)
 	if shift.length() < 0.004:
 		return
 	shift = shift.limit_length(maxf(6.0 * dt, 0.01))
@@ -245,11 +262,21 @@ func _looks(to: Transform3D, dt: float) -> void:
 	if _look <= 0.0:
 		_look = LOOK
 		var on := on_ground(to)
-		if not on.is_equal_approx(_seen):
+		if on.origin.distance_to(_seen.origin) > 0.004 or on.basis.x.distance_to(_seen.basis.x) > 0.004:
 			_seen = on
-			fits = moves.may_stand(station, on)
+			_whole = false
+			fits = moves.has_room(station, on)
+		elif not _whole and fits in ["", "wait"]:            # it holds still: now the long look, whether it shuts anybody off
+			look_now()
 	if _mark:
 		_mark.shows(on_ground(to), fits == "", dt)
+
+
+## may it really stand right here?
+func look_now() -> void:
+	_whole = true
+	_seen = on_ground(global_transform)
+	fits = moves.may_stand(station, _seen)
 
 
 ## Where it would stand. Close to where it was in the beginning it goes right back there

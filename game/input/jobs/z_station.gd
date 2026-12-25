@@ -19,7 +19,7 @@ func title() -> String:
 
 
 func motion() -> String:
-	return ""
+	return "wheel" if f.hand().held is Haul else "hold"
 
 
 func either() -> bool:
@@ -62,6 +62,8 @@ func hover(_dt: float) -> Variant:
 	if f.hand().held is Haul:
 		_haul = f.hand().held
 		_haul.spin += f.turn
+		if f.turn != 0.0:
+			f.done["put"] = true
 		return _haul.global_transform
 	return null
 
@@ -73,6 +75,7 @@ func begin(_on: Item, at: Vector3) -> void:
 	_see = f.cook.head + f.cook.gaze() * Vector3(0, 0, -0.5)
 	if f.hand().held is Haul:
 		_haul = f.hand().held
+		_haul.look_now()
 		if _haul.fits != "":
 			_over = true
 			if _haul._mark:
@@ -115,6 +118,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	_over = true
 	if _haul.holders:
 		return h.aim
+	f.done["lift"] = true
 	_haul.ready_for(c)
 	Moves.at(c.kitchen).lift(_station)
 	for o in c.hands:

@@ -14,24 +14,27 @@ const FIRST := 39900                         # the numbers of the hauls, in the 
 ##   with           other places in GROUND that go along
 ##   node           the piece of the kitchen that is the station itself: that node stands there
 ##   holds          so high are the hands, metres over the ground
+##   room           what it takes up with all that belongs to it, from its zero: x, z and how far that way. Only for one that isn't bought yet:
+##                  of one that is there every edge is known. tests/stations_move.gd compares the two
 const ALL := {
-	mortar = {table = "back_left", holds = 0.78},
-	block = {table = "block", holds = 0.72},
-	flour = {table = "end_left", holds = 0.80},
-	rice = {table = "back_right", with = ["stove", "tray_step"], holds = 0.78},
-	pantry = {table = "end_right", holds = 0.80},
-	tannour = {ground = "tannour", node = "Tannour", holds = 0.62},
-	lamp = {ground = "lamp", node = "Bakers_Lamp", holds = 1.0},
-	oven = {ground = "oven", node = "Oven", holds = 0.62},
-	tower = {ground = "tower", node = "Tower", holds = 0.62},
-	big_pot = {ground = "big_pot", node = "BigPot", holds = 0.45},
-	spit = {ground = "spit", node = "Spit", holds = 0.50},
-	manqal = {ground = "manqal", node = "Manqal", holds = 0.78},
-	low = {ground = "low_table", spot = "low", holds = 0.56},
-	bench = {ground = "animal_bench", spot = "animal_bench", holds = 0.68},
-	straw = {ground = "animal_cart", spot = "animal_cart", holds = 0.50},
+	mortar = {table = "back_left", holds = 0.78, room = [-0.74, -0.36, 2.15, 0.88]},
+	block = {table = "block", holds = 0.72, room = [-0.32, -0.34, 0.64, 0.68]},
+	flour = {table = "end_left", holds = 0.80, room = [-0.85, -0.36, 1.94, 0.80]},
+	rice = {table = "back_right", with = ["stove", "tray_step"], holds = 0.78, room = [-1.58, -0.36, 2.88, 0.86]},
+	pantry = {table = "end_right", holds = 0.80, room = [-1.46, -0.54, 2.94, 1.30]},
+	tannour = {ground = "tannour", node = "Tannour", holds = 0.62, room = [-0.38, -0.38, 0.76, 0.76]},
+	lamp = {ground = "lamp", node = "Bakers_Lamp", holds = 1.0, room = [-0.10, -0.10, 0.20, 0.20]},
+	oven = {ground = "oven", node = "Oven", holds = 0.62, room = [-0.73, -1.55, 1.46, 2.24]},
+	tower = {ground = "tower", node = "Tower", holds = 0.62, room = [-0.86, -0.30, 1.71, 0.60]},
+	big_pot = {ground = "big_pot", node = "BigPot", holds = 0.45, room = [-0.63, -0.63, 1.26, 1.26]},
+	spit = {ground = "spit", node = "Spit", holds = 0.50, room = [-1.66, -0.85, 2.86, 1.30]},
+	manqal = {ground = "manqal", node = "Manqal", holds = 0.78, room = [-0.99, -0.25, 1.98, 0.50]},
+	low = {ground = "low_table", spot = "low", holds = 0.56, room = [-0.64, -0.25, 1.28, 0.50]},
+	bench = {ground = "animal_bench", spot = "animal_bench", holds = 0.68, room = [-0.66, -0.26, 1.32, 0.52]},
+	straw = {ground = "animal_cart", spot = "animal_cart", holds = 0.50, room = [-0.82, -0.60, 1.64, 1.20]},
 }
 const LAND := Rect2(-8.3, -3.4, 14.8, 11.2)  # the kitchen's ground, x and z: level everywhere. No station leaves it
+const FIXED := ["horse", "guest_horse", "gifts", "split_wood", "chopping"]      # these stay where they are, and their places stay free also when nobody is there
 const LEVEL := 0.03                          # so uneven may it be under a station, metres
 const NEAR := 0.12                           # what is so near to a station stands on it, or leans on it
 const FEET := 0.30                           # half of what one needs to pass
@@ -41,7 +44,7 @@ const CORNER := Vector2(-9.0, -4.2)
 
 var kitchen: Kitchen
 var up := {}                                 # name -> Lifted: what is being carried right now
-var later := {}                              # name -> [x, z, radians]: from the saved game, for a station that isn't bought yet
+var _all_free: Array[Vector3] = []
 var _land := PackedByteArray()               # 1: nobody stands there, because of the land itself
 
 
@@ -56,6 +59,8 @@ class Lifted:
 	var blocks: Array[Vector3] = []          # as they stood
 	var edge := PackedVector2Array()         # points all round it and in it, seen from above
 	var hull := PackedVector2Array()         # its outline
+	var net := PackedByteArray()             # the net without it, and of which moment that is
+	var net_of := -1
 	var goals := {}                          # places that one could get to before: name -> x, z
 
 
@@ -215,7 +220,8 @@ func lift(station: String) -> Lifted:
 
 
 func _on_it(station: String, p: Vector3) -> bool:
-	return p.y > -0.1 and p.y < 2.4 and which(Vector2(p.x, p.z), NEAR, station) == station
+	var o := _where(_place(station)).origin
+	return p.y > -0.1 and p.y < 2.4 and Vector2(p.x - o.x, p.z - o.z).length_squared() < 5.8 and gap(station, Vector2(p.x, p.z)) < NEAR and which(Vector2(p.x, p.z), NEAR, station) == station
 
 
 ## what lies on it and isn't held: it goes along as if the station were a tray
@@ -290,6 +296,8 @@ func set_down(h: Haul) -> void:
 	h.lands(to)
 	if kitchen.linked() and multiplayer.get_peers():
 		_say_down.rpc(h.station, to.origin.x, to.origin.z, to.basis.get_euler().y)
+	if kitchen.host():
+		_keep_room.call_deferred()
 
 
 @rpc("any_peer", "reliable")
@@ -299,6 +307,122 @@ func _say_down(station: String, x: float, z: float, turn: float) -> void:
 	var h := haul(station)
 	if h.holders and h.holders[0].cook.peer == multiplayer.get_remote_sender_id():
 		h.lands(flat(Vector2(x, z), turn))
+		if kitchen.host():
+			_keep_room.call_deferred()
+
+
+# ---------------------------------------------------------------- what isn't bought yet, friends who come later, the saved game
+
+## Wherever it is, there it goes, on this device. A station that isn't there yet will come to that place: everything that is built asks core/places.gd
+func goes(station: String, to: Transform3D) -> void:
+	if up.has(station):
+		for h: Hand in haul(station).holders.duplicate():
+			kitchen._unhold(h.cook.peer, h.number)
+	var from := stands(station)
+	if from.origin.distance_to(to.origin) < 0.0005 and absf(wrapf(from.basis.get_euler().y - to.basis.get_euler().y, -PI, PI)) < 0.0005:
+		return
+	if here(station):
+		put(station, to)
+		return
+	var by := to * from.affine_inverse()
+	for place: String in _places(station):
+		var w := by * _where(place)
+		Places.put(place, Vector2(w.origin.x, w.origin.z), w.basis.get_euler().y)
+	Paths.forget()
+
+
+## The host: whatever isn't bought yet must still have its place. If something stands there now, it gets the nearest free one
+func _keep_room() -> void:
+	for s: String in ALL:
+		if not here(s) and not free_for(s, stands(s)):
+			var to := free_place(s)
+			goes(s, to)
+			if kitchen.linked() and multiplayer.get_peers():
+				_say_place.rpc(s, to.origin.x, to.origin.z, to.basis.get_euler().y)
+
+
+@rpc("authority", "reliable")
+func _say_place(station: String, x: float, z: float, turn: float) -> void:
+	if ALL.has(station) and is_finite(x + z + turn):
+		goes(station, flat(Vector2(x, z), turn))
+
+
+## is nothing there, for a station that nobody carries?
+func free_for(station: String, to: Transform3D) -> bool:
+	var r: Array = ALL[station].room
+	var mid := Vector2(to.origin.x, to.origin.z)
+	var tables := near_tables(mid, station)
+	var blocks := near_blocks(mid)
+	var n := Vector2i((Vector2(r[2], r[3]) / 0.2).ceil())
+	for i in n.x + 1:
+		for j in n.y + 1:
+			var p := to * Vector3(r[0] + r[2] * i / n.x, 0, r[1] + r[3] * j / n.y)
+			if out_of(Vector2(p.x, p.z), tables, blocks).distance_to(Vector2(p.x, p.z)) > 0.05:
+				return false
+	return true
+
+
+## the free place nearest to where it stands in a new game, with a way to it and past it, its working side to the cart if it has to turn
+func free_place(station: String) -> Transform3D:
+	var home := first(station)
+	if free_for(station, home):
+		return home
+	var u := Lifted.new()
+	u.base = home
+	u.now = home
+	var r: Array = ALL[station].room
+	u.hull = PackedVector2Array([Vector2(r[0], r[1]), Vector2(r[0] + r[2], r[1]), Vector2(r[0] + r[2], r[1] + r[3]), Vector2(r[0], r[1] + r[3])])
+	u.goals = _goals(station)
+	for ring in range(1, 40):
+		for i in ring * 6:
+			var on := Vector2(home.origin.x, home.origin.z) + Vector2.from_angle(TAU * i / (ring * 6.0)) * ring * 0.25
+			for turn: float in [home.basis.get_euler().y, atan2(-on.x, on.y) + PI if on.length() > 0.5 else 0.0]:
+				var to := flat(on, turn)
+				if LAND.has_point(on) and free_for(station, to):
+					up[station] = u
+					var no := _shut_off(station, to)
+					up.erase(station)
+					if no == "":
+						return to
+	return home
+
+
+## where every station is that isn't at its first place, also those nobody has bought: name -> [x, z, degrees]. For friends who come later (Kitchen.whole)
+func pack() -> Dictionary:
+	var out := {}
+	for s: String in ALL:
+		var t: Transform3D = up[s].base if up.has(s) else _where(_place(s))
+		var f := first(s)
+		if t.origin.distance_to(f.origin) > 0.0005 or absf(wrapf(t.basis.get_euler().y - f.basis.get_euler().y, -PI, PI)) > 0.0005:
+			out[s] = [snappedf(t.origin.x, 0.0001), snappedf(t.origin.z, 0.0001), snappedf(rad_to_deg(t.basis.get_euler().y), 0.001)]
+	return out
+
+
+func unpack(w: Dictionary) -> void:
+	for s: String in ALL:
+		var l: Variant = w.get(s)
+		goes(s, flat(Vector2(l[0], l[1]), deg_to_rad(l[2])) if l is Array and l.size() == 3 and LAND.grow(0.5).has_point(Vector2(l[0], l[1])) else first(s))
+
+
+## for the saved game, see evening/evening.gd
+func keep() -> Dictionary:
+	return pack()
+
+
+## The same, but perhaps from an older version of the game, whose stations were smaller: what doesn't fit there any more goes to its first place
+func kept(w: Dictionary) -> void:
+	unpack(w)
+	for s: String in w:
+		if ALL.has(s) and here(s):
+			var u := lift(s)
+			var to := u.base
+			u.base = Transform3D(Basis(), Vector3.INF)       # as if it had never stood there
+			var no := in_something(s, to)
+			u.base = to
+			put(s, to)
+			if no:
+				push_warning("%s doesn't fit there any more: %s" % [s, no])
+				goes(s, free_place(s))
 
 
 ## where nobody walks through it, also for whoever takes the station away again (Kitchen.drop_part)
@@ -376,26 +500,68 @@ func near_blocks(p: Vector2) -> Array:
 
 ## Can it stay here? Level ground, nothing in it, nobody in it, and everybody still gets everywhere: "" is yes, or why not
 func may_stand(station: String, to: Transform3D) -> String:
+	var no := has_room(station, to)
+	return no if no else _shut_off(station, to)
+
+
+## x, z and how wide: here nothing may stand, though it is empty now. Behind the cart and before it, where the travelers get their bowls, round the
+## camp fire, at the seats, on their way in, and where one stands at whatever never moves
+func _free() -> Array[Vector3]:
+	if _all_free.is_empty():
+		for x: float in [-1.2, -0.4, 0.4, 1.2]:
+			_all_free.append(Vector3(x, -1.15, 0.30))
+			_all_free.append(Vector3(x, 1.15, 0.30))
+		_all_free.append(Vector3(Clearing.FIRE.x, Clearing.FIRE.z, 1.12))
+		for g: String in FIXED:
+			var c: Vector2 = Places.GROUND[g].cook
+			_all_free.append(Vector3(c.x, c.y, 0.25))
+		for s: Dictionary in Clearing.camp().seats:
+			_all_free.append(Vector3(s.stand[0], s.stand[2], 0.25))
+		for p: Array in Clearing.camp().path_in:
+			_all_free.append(Vector3(p[0], p[2], 0.45))
+		var b := Woods.PARKED
+		_all_free.append(Vector3(b[0], b[1], 0.55))
+	return _all_free
+
+
+## The quick half of it, to ask while one walks. Whether it shuts somebody off takes longer
+func has_room(station: String, to: Transform3D) -> String:
 	var u: Lifted = up[station]
-	var mid := Vector2(to.origin.x, to.origin.z)
-	var tables := near_tables(mid, station)
-	var blocks := near_blocks(mid)
-	for e in u.edge:
-		var p3 := to * Vector3(e.x, 0, e.y)
-		var p := Vector2(p3.x, p3.z)
-		if to.origin.distance_to(u.base.origin) < 0.01:      # it stood here before
-			break
-		var q := out_of(p, tables, blocks)
-		if q.distance_to(p) > 0.05:
-			return "in something at %.2f %.2f, %.2f m" % [p.x, p.y, q.distance_to(p)]
-		if absf(Clearing.high(p)) > LEVEL or Clearing.water_at(p) > -INF:
-			return "not level at %.2f %.2f" % [p.x, p.y]
+	var no := in_something(station, to)
+	if no:
+		return no
 	var inv := to.affine_inverse()
 	for who: Vector2 in _people(station):
 		var q := inv * Vector3(who.x, 0, who.y)
 		if Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), u.hull):
 			return "somebody is there"
-	return _shut_off(station, to)
+	return ""
+
+
+func in_something(station: String, to: Transform3D) -> String:
+	var u: Lifted = up[station]
+	var mid := Vector2(to.origin.x, to.origin.z)
+	var tables := near_tables(mid, station)
+	var blocks := near_blocks(mid)
+	var free := _free().filter(func(f: Vector3) -> bool: return mid.distance_to(Vector2(f.x, f.y)) < 3.2)
+	if to.origin.distance_to(u.base.origin) < 0.01:          # it stood here before
+		return ""
+	var tight := 0.18 if to.origin.distance_to(first(station).origin) < 0.01 else 0.05      # the oven leans on a tree in the beginning
+	for e in u.edge:
+		var p3 := to * Vector3(e.x, 0, e.y)
+		var p := Vector2(p3.x, p3.z)
+		var q := out_of(p, tables, blocks)
+		if q.distance_to(p) > tight:
+			return "in something at %.2f %.2f, %.2f m" % [p.x, p.y, q.distance_to(p)]
+		for g: String in FIXED:
+			if Places.gap(g, p) < 0.05:
+				return "that is the place of " + g
+		for f: Vector3 in free:
+			if p.distance_squared_to(Vector2(f.x, f.y)) < f.z * f.z:
+				return "somebody has to stand at %.2f %.2f" % [f.x, f.y]
+		if absf(Clearing.high(p)) > LEVEL or Clearing.water_at(p) > -INF:
+			return "not level at %.2f %.2f" % [p.x, p.y]
+	return ""
 
 
 ## who stands about: friends and travelers, not the one who carries it
@@ -439,7 +605,10 @@ func _cook_at(station: String) -> Vector2:
 
 func _shut_off(station: String, to: Transform3D) -> String:
 	var u: Lifted = up[station]
-	var net := _net(station)
+	if u.net.is_empty() or u.net_of != Places.times + up.size() * 100000:
+		u.net = _net(station)
+		u.net_of = Places.times + up.size() * 100000
+	var net := u.net.duplicate()
 	var inv := to.affine_inverse()
 	var box := Rect2(Vector2(to.origin.x, to.origin.z), Vector2.ZERO)
 	for e in u.hull:
