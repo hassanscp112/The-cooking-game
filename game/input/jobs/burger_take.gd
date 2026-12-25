@@ -1,6 +1,6 @@
 extends HandJob
 ## An empty hand at a pile of food. With a bun on top it is done: a click anywhere takes all of it. Before that you take what you point at,
-## and everything that lies on it comes along. Hold a moment, and a finished one comes apart the same way.
+## and everything that lies on it comes along. Hold a moment, and a finished one comes apart the same way. A bun with nothing in it just opens.
 
 const HOLDS := 0.40
 const LIDS := ["bun_top", "loaf_1", "loaf_2"]
@@ -29,7 +29,10 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var base := _towers().base_of(it)
 	if base == null or base.holders or base == it:
 		return null
-	var last: Tower.Layer = _towers().all[base.id].layers[-1]
+	var layers: Array[Tower.Layer] = _towers().all[base.id].layers
+	if layers.size() == 1 and base.kind == "bun_bottom":
+		return null
+	var last := layers[-1]
 	var top := f.cook.kitchen.thing(last.id)
 	if top == null or not top.kind in LIDS:
 		return null

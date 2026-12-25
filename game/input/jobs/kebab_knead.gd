@@ -107,6 +107,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 
 
 func left(_dt: float) -> Variant:
+	if _t < 0.18:                                    # perhaps only a click
+		return null
 	var o := f.other()
 	o.mood = "press"
 	o.push = f.hand().push

@@ -87,6 +87,13 @@ PART = {
             'fold': ('dough_knead/323769', 4, .40, -27, dict(gap=.04, long=True, low=90)),
             'flop': ('dough_knead/172489', 4, .30, -26, dict(high=4500)),
         }),
+    'burger': dict(
+        HITS={
+            'smash': ('food_squish/151184', 3, .45, -23, dict(gap=.04, long=True, low=80)),
+        },
+        PLACES={                                                 # meat pressed on hot iron: up at once, and slowly down again
+            'sear': ('frying/197997', [(40.18, 42.10), (35.75, 37.70), (33.10, 35.00)], -22, dict(low=220, start=.05)),
+        }),
 }
 if ONLY:
     HITS, PIECES, PLACES, LOOPS, KIT = (PART[ONLY].get(k, {}) for k in ('HITS', 'PIECES', 'PLACES', 'LOOPS', 'KIT'))

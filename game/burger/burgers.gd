@@ -380,7 +380,7 @@ func _smack_now(p: Patty, hard: float, lost: float) -> void:
 	var at := lies(p)
 	var fry := frying()
 	var from := p.global_position
-	Sfx.play("squish", from, clampf(0.35 + hard * 0.5, 0.0, 0.9), lerpf(1.0, 0.72, hard))
+	Sfx.play("smash", from, clampf(0.35 + hard * 0.5, 0.0, 0.9), lerpf(1.05, 0.80, hard))
 	if at.is_empty():
 		Sfx.play("soft", from, 0.3 + 0.4 * hard, 0.8)
 		return
@@ -392,7 +392,8 @@ func _smack_now(p: Patty, hard: float, lost: float) -> void:
 	fry._hiss[at[0].id] = Vector2(maxf(fry._hiss[at[0].id].x, hot * (0.4 + 0.6 * hard)), 1.0)
 	Sfx.play("iron", from, 0.10 + 0.22 * hard, 0.75)
 	if hot > 0.1:
-		fry.sounds.shot("spit", from, (0.25 + 0.45 * hard) * hot, randf_range(0.85, 1.0))
+		Sfx.play("sear", from, (0.30 + 0.60 * hard) * hot, randf_range(0.92, 1.04))
+		fry.sounds.shot("spit", from, (0.15 + 0.35 * hard) * hot, randf_range(0.85, 1.0))
 		_rings.append([from, 0.0, hard * hot, p.broad])
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
 	if soups:
