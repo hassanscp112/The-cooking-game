@@ -7,6 +7,7 @@ extends "res://tests/play.gd"
 ##   ... walk                                                      while you run with it, and while you set it down for a traveler
 ##   godot res://tests/hands_sheet.tscn -- check ...                no pictures, but every frame is looked at: how far the wrist bends, whether an
 ##                                                                 arm goes through a table, whether the hand jumps. The game ends with the number of faults
+##   ... eat                                                       food, or a bowl or plate with something in it, on its way to the mouth
 ##   ... trace                                                     with `check`: also where the hand is whenever a wrist bends too far
 ## tests/hands_sheet.sh puts them together on sheets, with their names.
 
@@ -151,6 +152,39 @@ func _walk(k: String) -> void:
 	await _away()
 
 
+## up from the table with it, and bite after bite. See yum/yum.gd
+func _eat(k: String) -> void:
+	await _stand(Vector2(0.6, 2.2), 0.0, -0.1)
+	var f := main.kitchen.flat
+	if not await _hold(k):
+		return
+	var it := f.hand().held
+	if it.card.solid[0].has("wall") and k != "flat_plate":
+		main.kitchen.get_node("Liquids").brews[it.id] = Brew.new({"water": 60.0 if k == "glass" else 150.0, "~salt": 1.5}, 55.0)
+	elif it.card.has("tray") or it.card.solid[0].has("wall"):
+		var on: Array[Item] = []
+		for i in 5:
+			var o := main.kitchen.make("falafel", main.kitchen.new_id(), it.global_transform * Transform3D(Basis(), Vector3(0.04 * cos(i * 1.256), 0.02, 0.04 * sin(i * 1.256))))
+			o.set_boss(main.kitchen.me())
+			on.append(o)
+		it.fill(on)
+	await get_tree().create_timer(0.6).timeout
+	if f.job != "eat":
+		print("HANDS %s can't be eaten: %s" % [k, f.job])
+	_begin(k + " eaten")
+	f.grip = true
+	for i in 4:
+		await get_tree().create_timer([0.28, 0.25, 0.3, 0.3][i]).timeout
+		if not check:
+			await HandShots.take(main, out.path_join("%s-eat%d.png" % [k, i]))
+	if check:
+		await get_tree().create_timer(1.6).timeout
+	f.grip = false
+	await get_tree().create_timer(0.8).timeout
+	_done()
+	await _away()
+
+
 func _ready() -> void:
 	process_priority = 100
 	var a := OS.get_cmdline_user_args()
@@ -170,6 +204,8 @@ func _ready() -> void:
 	kinds.erase("left")
 	var walk := "walk" in kinds
 	kinds.erase("walk")
+	var eat := "eat" in kinds
+	kinds.erase("eat")
 	trace = "trace" in kinds
 	kinds.erase("trace")
 	print("TOOLS ", " ".join(Cards.all.keys().filter(func(k: String) -> bool: return not Cards.all[k].get("food", false) and Cards.all[k].has("grips") and not Cards.all[k].has("hangs"))))
@@ -183,6 +219,8 @@ func _ready() -> void:
 			await _left(k)
 		elif walk:
 			await _walk(k)
+		elif eat:
+			await _eat(k)
 		else:
 			await _sheet(k)
 	if check:

@@ -226,6 +226,16 @@ func _slices_to_eat() -> void:
 	check("slowly while the cheese holds it", slow > 1.0 and near.mass < 0.5, [slow, near.mass, near.clings])
 	var d := Dish.of(k, near)
 	check("one slice is a pizza to eat", d.get("what") == "pizza" and d.grams > 90.0 and d.grams < 260.0 and d.bad == "" and d.taste.salt < 1.6, d)
+	f.look_to(f.cook.head + Vector3(0, 0.5, 0) + f.cook.facing() * Vector3(0, 0, -1.0))
+	await wait(0.3)
+	check("up there it goes to the mouth", f.job == "eat", f.job)
+	var full: float = near.grams()
+	f.grip = true
+	await wait(0.5)
+	f.grip = false
+	await wait(0.6)
+	check("a bite of the slice is gone, the crust still in the hand", is_instance_valid(near) and f.hand().held == near and near.grams() < full * 0.93 and near.grams() > full * 0.5, [full, near.grams() if is_instance_valid(near) else 0.0])
+	near.eaten_to(0.0)
 	var q := t.out(Vector2(-0.30, -0.05))
 	f.look_to(Vector3(q.x, t.top, q.y))
 	await wait(0.4)

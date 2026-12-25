@@ -305,7 +305,7 @@ func _with_a_bowl() -> void:
 	check("a sprint makes it lean, only a little", most > 0.03 and most < 0.16, most)
 	f.look_to(Vector3(12, 3, 1.9))
 	await wait(0.1)
-	check("a mere click does not throw a full bowl", f.job == "put", f.job)
+	check("a mere click does not throw a full bowl", f.job in ["put", "eat"], f.job)
 	await click()
 	await wait(1.0)
 	check("it is put down before you, upright and full", f.hand().held == null and b.global_basis.y.y > 0.95 and k.riders(b).size() == full, [f.hand().held, b.global_position, k.riders(b).size(), full])

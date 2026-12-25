@@ -6,6 +6,7 @@ const TALL := 1.64
 const COLORS := [Color("d09a2c"), Color("a8321f"), Color("2f748c"), Color("5f7d34")]
 const LEAN := 0.36               # how far the head can come over the table
 const SITS := 0.74               # your eyes over what you sit on
+const ON_LOG := 0.09             # and so much more on a log, where nobody has to duck: where the hood of the figure is
 const KNEEL := 0.97              # lower than this under your eyes, and you go down on a knee for it
 
 var peer := 1
@@ -27,6 +28,8 @@ var stride := Stride.new()       # your own way of getting around
 var air := 0.0                   # how high the feet are off the ground
 var sits := Callable()           # somebody wheels you about: gives the place you sit on, in the world. See wood/barrow.gd
 var gets_out := Callable()       # and what happens when you want to get up again
+var on_log := {}                 # the log you sit on, if it is one: a line of Clearing.camp().bars. See yum/yum.gd
+var chews := 0.0                 # seconds: something is in the mouth
 var burden: Variant              # something hangs on the left arm: where an idle left hand waits then, seen from the head. See gather/trug.gd
 var runner: Node                 # a friend's whole body, if there is one: travelers/runner.gd
 var _walked := 0.0
@@ -139,6 +142,8 @@ func rest_place(n: int, ready := 0.0) -> Transform3D:
 		return global_frame() * (burden as Transform3D)
 	var side := 1.0 if n == 0 else -1.0
 	var f := facing()
+	if on_log:                                               # on your knees
+		return sits.call() * knee(side) if sits.is_valid() and ready <= 0.0 else rest_up(side)
 	# beside your feet and not under your head: bent over a table, the hand would hang in it
 	# when you lean, the shoulder goes and the hand stays: then it hangs along the arm, or the wrist would be bent double
 	var lean := Vector3(head.x - place.x, 0, head.z - place.y).limit_length(LEAN)
@@ -146,9 +151,18 @@ func rest_place(n: int, ready := 0.0) -> Transform3D:
 			Vector3(place.x, head.y, place.y) + f * Vector3(side * 0.27, -0.72, -0.06))
 	if ready <= 0.0:
 		return hang
-	var v := f * Basis(Vector3.RIGHT, pitch * 0.75)
-	var up := Transform3D(v * Basis(Vector3.UP, side * 0.35) * Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.BACK, -side * 0.35), head + v * Vector3(side * 0.23, -0.27, -0.43))
-	return hang.interpolate_with(up, ready)
+	return hang.interpolate_with(rest_up(side), ready)
+
+
+## ready in front of you
+func rest_up(side: float) -> Transform3D:
+	var v := facing() * Basis(Vector3.RIGHT, pitch * 0.75)
+	return Transform3D(v * Basis(Vector3.UP, side * 0.35) * Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.BACK, -side * 0.35), head + v * Vector3(side * 0.23, -0.27, -0.43))
+
+
+## a hand on its own knee, seen from what you sit on
+static func knee(side: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, side * 0.18) * Basis(Vector3.RIGHT, -0.38), Vector3(side * 0.13, 0.20, -0.33))
 
 
 func _settle(dt: float) -> void:
@@ -176,7 +190,7 @@ func _settle(dt: float) -> void:
 
 func _sit() -> void:
 	var s: Transform3D = sits.call()
-	head = s * Vector3(0, SITS, -0.02)
+	head = s * Vector3(0, SITS + (ON_LOG if on_log else 0.0), -0.02)
 	place = Vector2(head.x, head.z)
 	stride.v = Vector2.ZERO
 	stride.feet = Clearing.high(place)

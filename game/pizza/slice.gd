@@ -30,6 +30,8 @@ var _mats: Array[ShaderMaterial] = []
 var sag := 0.0                           # so far it hangs down, a metre away from its crust
 var clings := 0                          # so many strands of cheese still hold it back, see CheeseStrings
 var _heavy := 0.1
+var _all: PizzaPiece                     # as it was before somebody took a bite
+var _bites := []                         # its tip and its crust then
 
 
 func _dress() -> void:
@@ -81,10 +83,41 @@ func _be() -> void:
 	card.mass = mass
 	card.solid = [{box = crust, half = Vector3(minf(0.04, _wide * 0.6), 0.010, 0.014), turn = Basis(Vector3.UP.cross(out), Vector3.UP, out)}, {box = Vector3(0, 0.006, 0), half = Vector3(_wide * 0.5, 0.005, _wide * 0.5)}]
 	card.grips = [{ball = crust, r = 0.010}]
+	if _wide < 0.17:                                         # more than that is no slice yet
+		card.eaten = {how = "bite", from = out * -_tip() + Vector3.UP * 0.008, to = out * far + Vector3.UP * 0.008, sound = "crust", loud = 0.5, first = 0.30}
 	for m in _mats:
 		m.set_shader_parameter("frozen", true)
 		m.set_shader_parameter("held_at", crust)
 		m.set_shader_parameter("sag", sag)
+
+
+## how far its tip is from its middle
+func _tip() -> float:
+	var least := 0.0
+	for p in piece.rim:
+		least = minf(least, Vector3(p.x - piece.middle.x, 0, p.y - piece.middle.y).dot(out))
+	return -least
+
+
+## Bitten off from the tip on: its own cut makes the new end, so one sees dough, sauce and cheese there. The rest stays where it is in the hand
+func eaten_to(share: float) -> void:
+	if piece == null or share <= 0.0 or share >= 1.0:
+		return
+	if _all == null:
+		_all = piece
+		var s := Ware.shape(self)
+		_bites = [s.from, s.to]
+	var way := (_bites[1] - _bites[0]) as Vector3
+	var from := _all.middle + Vector2(_bites[0].x, _bites[0].z) + Vector2(way.x, way.z) * share
+	var dir := Vector2(way.x, way.z).normalized().rotated(0.30 * sin(share * 40.0))      # no mouth bites straight
+	var two := _all.split(dir, dir.dot(from))
+	if two.is_empty():
+		return
+	piece = two[0] if dir.dot((two[0] as PizzaPiece).middle - (two[1] as PizzaPiece).middle) > 0.0 else two[1]
+	piece.middle = _all.middle
+	_be()
+	card.eaten.from = _bites[0]
+	card.eaten.to = _bites[1]
 
 
 func shapes_middle() -> Vector3:

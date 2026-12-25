@@ -1155,6 +1155,8 @@ func _in_hand(dt: float, h: Hand) -> Transform3D:
 		spot = Vector3(0.12, -0.16, -0.52)
 	elif it.has_method("drops") and it.drops() > 0.0:        # something hangs down from it: higher up, or nobody sees it
 		spot = Vector3(0.14, -0.235 + it.drops() * 0.7, -0.56)
+	if cook.on_log and not it.card.has("two"):               # not in the lap of whoever sits beside you
+		spot.x -= 0.09
 	spot.x *= h.side
 	var p := cook.head + v * spot
 	var b := _turned(p, false, h)
