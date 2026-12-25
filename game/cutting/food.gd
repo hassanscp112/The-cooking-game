@@ -481,6 +481,17 @@ func box() -> Array:
 	return [_half, _turn]
 
 
+## how far under the top of a soup my middle swims, see Bits. Chips lie side by side there: each has to look out by itself, not only
+## the heap they were
+func rides() -> float:
+	if dice == null or dice.wide.is_empty():
+		return -_half[_half.min_axis_index()] * 0.65
+	var sum := 0.0
+	for w in dice.wide:
+		sum += w
+	return -sum / dice.wide.size() * 0.20
+
+
 func set_wet(yes: bool) -> void:
 	_paint.set_shader_parameter("wet", 1.0 if yes else 0.0)
 
