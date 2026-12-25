@@ -1,12 +1,15 @@
 class_name Skewer
 extends Item
-## The Iraqi sheesh: one long, wide, flat strip of iron. Zero is where the hand's end begins, the tip looks to -Z. What is on it: minced meat, see Meat.
+## The Iraqi sheesh: one long, wide, flat strip of iron. Zero is where the hand's end begins, the tip looks to -Z.
+## On it is minced meat, see Meat, or pieces of any food one behind the other, see Irons.
 
 const LONG := 0.46               # the iron
 const FULL := 360.0              # grams of meat it holds
+const TIP := 0.425               # so far pieces may go
 
 var meat := Meat.new()
 var owed := PackedFloat32Array() # fat that has run together but not dripped yet, for every cooking ring
+var pieces := Stowed.new(self)
 
 
 func _init() -> void:
@@ -19,22 +22,61 @@ func _dress() -> void:
 	add_child(meat)
 
 
+func bare() -> bool:
+	return meat.bare() and pieces.empty()
+
+
+## do pieces of food go on it the way Irons does it? The narrow iron for shrimps has a way of its own
+func spears() -> bool:
+	return true
+
+
+## how far along the iron it is taken: the next piece goes on from there
+func end() -> float:
+	var s := Meat.START if meat.bare() else meat.span().y + 0.012
+	for e in pieces.all:
+		s += float(e.long)
+	return s
+
+
 func shapes() -> Array:
-	if meat.bare():
+	var from := 0.0
+	var to := 0.0
+	var t := Vector2(0.03, 0.03)
+	if not meat.bare():
+		var s := meat.span()
+		from = s.x
+		to = s.y
+		t = meat.thick((s.x + s.y) * 0.5) * 0.9
+	elif not pieces.empty():
+		from = Meat.START
+		to = end()
+	else:
 		return card.solid
-	var s := meat.span()
-	var t := meat.thick((s.x + s.y) * 0.5)
-	return card.solid + [{box = Vector3(0, 0, -(s.x + s.y) * 0.5), half = Vector3(t.x * 0.9, t.y * 0.9, (s.y - s.x) * 0.5)}]
+	return card.solid + [{box = Vector3(0, 0, -(from + to) * 0.5), half = Vector3(t.x, t.y, (to - from) * 0.5)}]
 
 
 func room() -> float:
-	return FULL - meat.grams()
+	return FULL - meat.grams() if pieces.empty() else 0.0
+
+
+## in your own hand: exactly there, in the same frame
+func follow(dt: float) -> void:
+	super.follow(dt)
+	pieces.carry(dt, global_transform)
+
+
+func _process(dt: float) -> void:
+	if pieces.all and not (mine() and holders):
+		pieces.carry(dt, drawn())
 
 
 func pack() -> PackedByteArray:
-	return var_to_bytes(meat.pack())
+	return var_to_bytes([meat.pack(), pieces.pack()])
 
 
 func unpack(data: PackedByteArray) -> void:
 	if data.size():
-		meat.unpack(bytes_to_var(data))
+		var w: Array = bytes_to_var(data)
+		meat.unpack(w[0])
+		pieces.unpack(w[1])

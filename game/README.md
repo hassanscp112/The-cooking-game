@@ -89,7 +89,7 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 0.3 to 0.7 | -0.1 to 0.3 | two jugs |
 | 0.22 to 0.62 | -0.52 to -0.10 | coals with the frying pan, its handle towards you |
 | -0.06 to 0.12 | -0.7 to -0.5 | a bowl, in front of the pot |
-| 0.64 to 0.81 | -0.4 to -0.2 | the bowl of walnuts, between pan and crates |
+| 0.64 to 0.81 | -0.07 to 0.11 | the bowl of walnuts, beside the jugs |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
 | 0.70 to 1.50 | -0.72 to -0.25 | the manqal. The four big crates stand in the pantry |
 | 1.55 to 1.66 | -0.14 to -0.02 | the clay jar with four narrow irons for shrimps and chunks |

@@ -16,9 +16,11 @@ class_name Places
 ## tables: middle, turned by (radians round Y). All are 1.44 x 0.72 m, see table.gd. Each table's own -z is the side you stand at, see stand().
 ## The two behind you are turned towards the fire, and you work at their far side: over your food you see your friends, the fire and the travelers.
 ## One gets at them from both sides, so whoever stands at the counter only turns round to put something down there
+## A table of another size says half of it after that, and one that may touch another says which
 const TABLES := {
 	back_right = [Vector2(-1.70, -2.72), 0.12],              # rice and dolma, with the clay stove at its outer end
 	back_left = [Vector2(2.40, -2.88), -0.22],               # mortar and cold food
+	block = [Vector2(1.26, -2.71), PI, Vector2(0.32, 0.34), "back_left"],       # the butcher's block: you stand between it and the counter, the manqal right behind you. The stream is close behind it
 	end_left = [Vector2(3.48, -0.42), PI / 2 - 0.04],        # flour, dough and noodles. You stand between it and the cart
 	end_right = [Vector2(-3.48, -0.42), 0.04 - PI / 2],      # the pantry, the same way round
 }
@@ -47,6 +49,11 @@ const FIRE := {
 }
 ## raked embers for the skin of a fish and for a kettle
 const EMBERS := Rect2(0.41, 2.92, 0.50, 0.36)
+
+
+## two tables that touch on purpose
+static func side_by_side(a: String, b: String) -> bool:
+	return TABLES.get(a, []).size() > 3 and TABLES[a][3] == b or TABLES.get(b, []).size() > 3 and TABLES[b][3] == a
 
 
 ## where one stands to work at a table, on the ground plan

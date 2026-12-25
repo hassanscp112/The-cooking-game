@@ -422,6 +422,8 @@ func set_cooked(much: float) -> void:
 func set_brown(b: PackedFloat32Array) -> void:
 	_paint.set_shader_parameter("seared", true)
 	_paint.set_shader_parameter("sides", _turn)
+	_paint.set_shader_parameter("box_mid", heart())
+	_paint.set_shader_parameter("box_half", _half)
 	_paint.set_shader_parameter("brown_to", Vector3(b[0], b[1], b[2]))
 	_paint.set_shader_parameter("brown_from", Vector3(b[3], b[4], b[5]))
 

@@ -220,6 +220,8 @@ func frame(dt: float) -> void:
 					_start_take(want)
 	_match_grip()
 	_left_hand(dt)
+	if not is_instance_valid(over):                          # a job may use up what it was begun on
+		over = null
 	_light(over if hover and not working() and state != TAKING and over != h.held else null)
 	drag = Vector2.ZERO
 	look = Vector2.ZERO
@@ -725,7 +727,7 @@ func _in_hand(dt: float) -> Transform3D:
 	var w := it.wide()
 	var spot := Vector3(0.20 + w * 0.25, -0.235, -0.47 - w * 0.35)
 	if it.card.has("two"):
-		spot = Vector3(0.0, -0.38, -0.60)
+		spot = it.card.get("spot", Vector3(0.0, -0.38, -0.60))
 	elif it is Dough:
 		spot = Vector3(0.12, -0.16, -0.52)
 	var p := cook.head + v * spot
