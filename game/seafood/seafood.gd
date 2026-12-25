@@ -170,28 +170,43 @@ func strewn(on: Item, what: String, grams: float, place: Vector3) -> bool:
 # ------------------------------------------------------------ a lemon
 
 const JUICE := 0.42                         # grams in a millilitre of lemon
-var _squeezed := {}                         # number of a piece of lemon -> grams that are out of it
+const SLICE := 0.2                          # less than this part of a whole one is no piece to squeeze: it goes into the soup as it is
 
 
-## how much is left in it, grams
+## how much is left in it, grams. What ran out stands in its Morsel (gave), so a cut divides it and a soup doesn't get it twice
 func juice(l: Food) -> float:
-	return l.volume() * 1e6 * JUICE - float(_squeezed.get(l.id, 0.0))
+	if l.lump.volume < Foods.whole(l.kind).volume * SLICE:
+		return 0.0
+	return l.volume() * 1e6 * JUICE * (1.0 - _gave(l)) if _gave(l) < 0.98 else 0.0
 
 
-## so much runs out of it over there; seen by everybody, tasted once
+func _gave(l: Food) -> float:
+	var m := Morsels.at(kitchen)
+	return m.of(l).gave if m else 0.0
+
+
+## So much runs out of it over there; seen by everybody, tasted once. All that a piece tastes of is in its juice
 func squeeze(l: Food, on: Item, at: Vector3, grams: float) -> void:
 	grams = minf(grams, juice(l))
+	if grams <= 0.0:
+		return
 	_squeeze(l, at, grams)
 	if _friends():
 		_say_squeeze.rpc(l.id, at, grams)
 	var s := kitchen.get_node_or_null("Strew") as Strew
 	if s:
-		s._lands(on, "lemon", grams, at)
+		s._lands(on, "lemon", grams / JUICE, at)
+
+
+## the emptier, the smaller
+func _wrung(l: Food) -> void:
+	l.skin.scale = Vector3.ONE * lerpf(1.0, 0.86, _gave(l))
 
 
 func _squeeze(l: Food, at: Vector3, grams: float) -> void:
-	_squeezed[l.id] = float(_squeezed.get(l.id, 0.0)) + grams
-	l.skin.scale = Vector3.ONE * lerpf(1.0, 0.86, clampf(_squeezed[l.id] / maxf(l.volume() * 1e6 * JUICE, 0.1), 0.0, 1.0))
+	if Morsels.at(kitchen):
+		Morsels.at(kitchen).tell(l, {gave = minf(1.0, _gave(l) + grams / maxf(l.volume() * 1e6 * JUICE, 0.1))})
+	_wrung(l)
 	var c := sauces.under(at)
 	if c:
 		c.moisten(c.flat_place(at), 0.045)
@@ -237,6 +252,9 @@ func _process(dt: float) -> void:
 	if _t >= TICK:
 		_warm(_t * haste)
 		_t = 0.0
+		for it in kitchen.items:                                 # a friend squeezed it, or it was cut since
+			if it.kind == "lemon" and _gave(it) > 0.0:
+				_wrung(it)
 	_truth += dt
 	if _truth > TRUTH and kitchen.host():
 		_truth = 0.0
