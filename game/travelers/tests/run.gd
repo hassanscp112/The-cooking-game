@@ -357,6 +357,28 @@ func _together() -> void:
 	# a friend who comes in the middle of it
 	e.says = {face = "pleased", eats = "all", coins = 3, line = ""}
 	put(tray, Vector3(2.06, 0.622, 3.93))
+	# every kind reaches it from every place
+	var reach := {}
+	for kind in Figure.travelers():
+		for i in 4:
+			fish.gone = 0
+			g._alone.clear()
+			var others := []
+			for o in i:                                             # the places before it are taken
+				var p: Vector3 = Feast.place(k, tray, others).at
+				others.append(Vector2(p.x, p.z))
+			g.next_kind = kind
+			var t := guest()
+			await wait(0.1)
+			var here := Feast.place(k, tray, others, t.puppet.arm_length())
+			t.stand_at(here.at, 0.0)
+			g._gather(t.number, tray.id, here)
+			var far := [0.0]
+			t.pulls.connect(func(place: Vector2) -> void: far[0] = maxf(far[0], (t.global_transform * t.puppet.joint("hand_R")).distance_to(fish.global_transform * fish.flat_spot(place))))
+			await until(func() -> bool: return fish.gone >= 3, 25.0)
+			reach["%s %d" % [kind, i]] = snappedf(far[0], 0.01)
+			await empty()
+	check("every kind reaches it from every place", reach.values().all(func(d: float) -> bool: return d > 0.0 and d < 0.19), reach)
 	for at in ["gathering", "gathered", "sharing", "rising"]:
 		fish.gone = 0
 		var t := guest()

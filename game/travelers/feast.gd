@@ -12,6 +12,7 @@ const MOST := 4
 const HANDFULS := 6                        # after the first one
 const FROM_EDGE := 0.33                    # the middle of whoever kneels there, from the edge of the table
 const APART := 0.50
+const SHORT := 0.44                        # arms, metres
 const LOW := 0.80                          # a table lower than that is knelt at
 const ALONE := 2.5                         # so long nobody's hand has been near it: the cook has finished with it, seconds
 const NEAR := 0.42
@@ -52,8 +53,9 @@ static func hands_at(kitchen: Kitchen, tray: Item) -> bool:
 	return false
 
 
-## The best free place round it: {at, yaw, edge: how far the table is before it, low: it kneels}. {}: there is none. `taken`: where others are
-static func place(kitchen: Kitchen, tray: Item, taken: Array) -> Dictionary:
+## The best free place round it: {at, yaw, edge: how far the table is before it, low: it kneels}. {}: there is none. `taken`: where others are,
+## `arm`: how long its arms are
+static func place(kitchen: Kitchen, tray: Item, taken: Array, arm := 1.0) -> Dictionary:
 	var c := Vector2(tray.global_position.x, tray.global_position.z)
 	var t := kitchen.table_at(c)
 	var q := t.mine(c)
@@ -67,8 +69,8 @@ static func place(kitchen: Kitchen, tray: Item, taken: Array) -> Dictionary:
 		for i in range(-4, 5):
 			var p := t.out(n * out + across * clampf(q.dot(across) + i * 0.17, -wide, wide))
 			var far := p.distance_to(c)
-			if p.distance_to(fire) < t.at.distance_to(fire):                             # there the cook looks after the next fish
-				far += 0.30
+			if p.distance_to(fire) < t.at.distance_to(fire) and arm > SHORT:             # there the cook looks after the next fish. But it
+				far += 0.30                                                               # is near the food, and some have short arms
 			if far >= least or p.distance_to(c) > 1.0 or not Paths.open(p, FROM_EDGE - 0.06):
 				continue
 			if taken.any(func(o: Vector2) -> bool: return o.distance_to(p) < APART):
@@ -192,6 +194,7 @@ static func _handful(t: Traveler, run: int) -> int:
 		return NOTHING
 	var there := f.global_transform * (f.flat_spot(p) as Vector3)
 	t.see(there)
+	t.lean = _over_to(t, there)
 	t.reaching = true
 	t.close = Vector2(0.10, t.close.y)
 	t.hands[0].go(_at.bind(t, there, 0.0), 0.42, Vector3(0, 0.07, 0))
@@ -208,6 +211,7 @@ static func _handful(t: Traveler, run: int) -> int:
 	t.add_child(t._lump)
 	t.pulls.emit(p)
 	t.reaching = false
+	t.lean = Vector3.ZERO
 	t._bare = true
 	t.hands[0].go(t._fingers_in, 0.45, Vector3(0.02, 0, -0.04))
 	t.tilt = Vector3(-0.10, 0, 0)
@@ -232,6 +236,16 @@ static func ends(t: Traveler) -> void:
 	t.feast = {}
 	t.hands_free(0.5)
 	t.state = "gave"
+
+
+## leans over as far as its arm is short of the food, to that side
+static func _over_to(t: Traveler, there: Vector3) -> Vector3:
+	var q := t.global_transform.affine_inverse() * there + Vector3(0.03, 0.09, 0.06) - t.puppet.joint("arm_R")
+	var short := q.length() - t.puppet.arm_length() * 0.86
+	if short <= 0.0:
+		return Vector3.ZERO
+	var side := Vector2(q.x, -q.z).normalized() * minf(short / 0.27, 0.66)
+	return Vector3(maxf(side.y, 0.0), 0.0, side.x)
 
 
 static func _top(t: Traveler) -> float:
