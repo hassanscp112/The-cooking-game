@@ -383,7 +383,7 @@ func _run(dt: float) -> void:
 			if (_pressed and prey and _dull == Vector3.INF or _owes) and _beat >= beat and _high > _top + wind - 0.001 and _high < _top + maxf(0.05, hop * 1.3):
 				_start(prey)
 		FALL:
-			_cuts().mean_it(_under, _blade.cross(Vector3.UP) * _way)
+			_cuts().mean_it(_under, _blade.cross(Vector3.UP) * _way, _blade.cross(Vector3.UP), _at)
 			if _high > _top:
 				_v = maxf(_v - pull / maxf(dt, 0.002), -drop)
 				_high = maxf(_top - 0.0005, _high + _v * minf(dt, 0.034))

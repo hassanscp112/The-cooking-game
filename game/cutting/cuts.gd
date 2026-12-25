@@ -364,10 +364,13 @@ func _ready_cut(food: Food, dir: Vector3, d: float) -> Ready:
 
 ## With mouse or finger the knife also moves by itself, to where you aim. That never cuts: only a chop does, and only these foods.
 ## `on`: which way the hand goes on. What is left on that side stays where it is, the slice falls to the other
-func mean_it(foods: Array[Food], on := Vector3.ZERO) -> void:
+## `n` and `at`: the cut itself, where the fine line showed it. It lands exactly there, also when the arm is a little behind on a slow phone
+func mean_it(foods: Array[Food], on := Vector3.ZERO, n := Vector3.ZERO, at := Vector3.ZERO) -> void:
 	_meant = Engine.get_process_frames()
 	_meant_for = foods
 	_meant_on = on
+	_meant_n = n
+	_meant_at = at
 
 
 ## a new stroke: what the last one went through can be cut again
@@ -378,6 +381,8 @@ func new_stroke() -> void:
 var _meant := -9
 var _meant_for: Array[Food] = []
 var _meant_on := Vector3.ZERO
+var _meant_n := Vector3.ZERO
+var _meant_at := Vector3.ZERO
 
 
 ## the foods the edge touches
@@ -407,6 +412,9 @@ func _bite(food: Food, knife: Transform3D, heel: Vector3, tip: Vector3) -> void:
 		return
 	var dir := food.side_into_whole(knife.basis.x)
 	var d := dir.dot(food.into_whole((heel + tip) * 0.5))
+	if kitchen.flat and _meant_n != Vector3.ZERO:
+		dir = food.side_into_whole(_meant_n)
+		d = dir.dot(food.into_whole(_meant_at))
 	var span := food.lump.along(dir)
 	if d - span.x < THIN or span.y - d < THIN:
 		return

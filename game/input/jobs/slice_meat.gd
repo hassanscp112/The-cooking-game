@@ -100,10 +100,15 @@ func _run(dt: float) -> void:
 		if is_instance_valid(_food) and (_whip > 0.0 or absf((_edge() - _at).dot(_blade.cross(Vector3.UP))) > 0.002) and _slow < 0.35:
 			_beat = minf(_beat, beat * 0.95)
 			_slow += dt
+		if _dull != Vector3.INF and _beat > beat:                    # that stroke went beside it: nobody moves the hand here, so it tries again by itself
+			_dull = Vector3.INF
+			_slow = 0.0
 	_whip = maxf(0.0, _whip - dt / 0.17)
 
 
 func _start(prey: Array[Food]) -> void:
+	var n := _blade.cross(Vector3.UP)
+	_at += n * clampf((_meant(_food, _at) - _at).dot(n), -0.012, 0.012)      # one sheet is as thick as the other, at any speed
 	super._start(prey)
 	_slow = 0.0
 	_way = -_end                                                 # the meat stays, the sheet goes
@@ -133,8 +138,9 @@ func _pose() -> Transform3D:
 		return t
 	var k := sin(PI * _whip) * _end
 	var n := _blade.cross(Vector3.UP)
-	var axis := _blade
-	return Transform3D(Basis(axis, -k * 0.55) * t.basis, t.origin + n * k * 0.022 + Vector3.UP * absf(k) * 0.015)
+	var edge := Vector3(_at.x, _high, _at.z) + _blade * _stroke    # it leans over on its edge, and that goes away from the meat: never back into it
+	var lean := Basis(_blade, -k * 0.55)
+	return Transform3D(lean * t.basis, edge + lean * (t.origin - edge) + n * k * 0.022 + Vector3.UP * absf(k) * 0.015)
 
 
 func near() -> float:
