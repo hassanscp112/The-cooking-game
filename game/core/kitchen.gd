@@ -102,7 +102,10 @@ func drop_part(title: String) -> void:
 		if str(p.get("title")) == title and p.get("cards"):
 			kinds = p.cards
 	var its: Dictionary = _brought.get(title, {items = [], blocks = [], tables = []})
+	var pantry := get_node_or_null("Pantry") as Pantry
 	for it in items.duplicate():
+		if pantry and pantry.crates.any(func(c: Pantry.Crate) -> bool: return it.id in c.ids):
+			continue                                     # what lies in a crate is the pantry's, see Pantry.only()
 		if kinds.has(it.kind) or it in its.items:
 			remove_item(it.id)
 	for b: Vector3 in its.blocks:
@@ -171,7 +174,7 @@ func _lay_table() -> void:
 		["board", t.call(-0.40, -0.47, 90)], ["dough", t.call(-1.06, -0.36)],
 		["pot", t.call(0.0, -0.22, 0, Embers.TALL)], ["jug", t.call(0.40, 0.06, 200)], ["jug", t.call(0.58, 0.16, 160)], ["lid", t.call(-0.36, 0.14)],
 		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.40, TOP + 0.052, -0.64))],
-		["bowl", t.call(0.725, -0.30)], ["bowl", t.call(0.03, -0.60)],
+		["bowl", t.call(0.750, 0.010)], ["bowl", t.call(0.03, -0.60)],
 		["basket", t.call(-0.92, 0.16)], ["loaf_1", t.call(-1.00, 0.14, 20, 0.02)], ["loaf_2", t.call(-0.82, 0.18, 80, 0.02)],
 		["knife", Transform3D(Basis(Vector3.UP, PI + 0.16) * Basis(Vector3.BACK, PI / 2), Vector3(-0.72, TOP + 0.016, -0.52))],
 	]
@@ -179,7 +182,7 @@ func _lay_table() -> void:
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
-		plan.append(["walnut", t.call(0.725 + cos(a) * r, -0.30 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
+		plan.append(["walnut", t.call(0.750 + cos(a) * r, 0.010 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
 	if loose:
 		plan += [
 			["carrot", t.call(-0.42, -0.46, 82, 0.034)], ["carrot", t.call(-0.64, 0.02, -74)], ["carrot", t.call(-0.62, 0.12, -80)],
