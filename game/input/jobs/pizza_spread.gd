@@ -20,6 +20,10 @@ func title() -> String:
 	return "pour" if f.hand().held and f.cook.kitchen.ask("pours", f.hand().held) else "spread"
 
 
+func motion() -> String:
+	return "round"
+
+
 func _pizzas() -> Pizzas:
 	return f.cook.kitchen.get_node_or_null("Pizzas") as Pizzas
 

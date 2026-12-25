@@ -5,6 +5,7 @@ extends "res://tests/play.gd"
 ## stir TURNS SECONDS (while a job runs), brews (what is in everything), heat KIND DEGREES, put KIND#N X Z (set a thing down there),
 ## drop KIND#N PIECES (cut it and throw it in),
 ## mix KIND#N LIQUID ML (it is in there at once, as a cloud), swirl KIND#N SECONDS (stirs without a hand),
+## season KIND#N ~salt GRAMS, soak KIND#N ML (rice drinks so much),
 ## tilt KIND#N DEGREES SECONDS (hold it in the air and tip it)
 
 
@@ -63,6 +64,10 @@ func _do(c: String) -> void:
 			l.brews[v.id].add(one.parts, 60.0)
 			for i in 6:
 				l.flows[v.id].drop(Vector2.from_angle(i * 1.1) * 0.35, 0.22, one.colour(), 0.85)
+		"season":                                           # season KIND#N WHAT MUCH: grams of ~salt, or millilitres of something that flows
+			l.season(thing(w[1]), {w[2]: float(w[3])})
+		"soak":                                             # soak KIND#N ML: so much of it is drunk. Only on the host
+			print("SOAKED ", l.soak(thing(w[1]), float(w[2])))
 		"swirl":
 			var v := thing(w[1])
 			var t := 0.0
@@ -72,6 +77,12 @@ func _do(c: String) -> void:
 				var p := Vector2.from_angle(-t * 5.0) * 0.5
 				l.flows[v.id].push(p, Vector2(p.y, -p.x) * 5.0, get_process_delta_time())
 			l.flows[v.id].leave()
+		"whirl":                                            # whirl RADIANS S: the cook spins round
+			var t := 0.0
+			while t < float(w[2]):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+				main.kitchen.my_cook().yaw += float(w[1]) * get_process_delta_time() / float(w[2])
 		"put":
 			var it := thing(w[1])
 			it.global_position = Vector3(float(w[2]), Kitchen.TOP + 0.004 + (float(w[4]) if w.size() > 4 else 0.0), float(w[3]))

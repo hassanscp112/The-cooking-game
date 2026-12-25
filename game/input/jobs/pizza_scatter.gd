@@ -22,6 +22,10 @@ func title() -> String:
 	return "scatter"
 
 
+func motion() -> String:
+	return "round"
+
+
 func _pizzas() -> Pizzas:
 	return f.cook.kitchen.get_node_or_null("Pizzas") as Pizzas
 

@@ -6,7 +6,7 @@ import layout as at
 from kit import Shape, step, stone
 from paving import slab
 
-S0, S1 = at._sp - 27., at._sp + 20.
+S0, S1 = max(.6, at._rock - 6.), at._mouth + .5
 
 
 def skin():
@@ -23,13 +23,14 @@ def skin():
         return v, np.stack([across, along], 1), np.stack([shade, deep, foam, at.seen(v + [0, .03, 0])], 1)
     # the running part, with a row wherever a step begins or ends
     rows = list(np.arange(S0, at._in + .12, .45)) + list(np.arange(at._out - .10, S1, .45))
-    for a, deep, long in at.FALLS:
+    for a, deep, long in at.FALLS + [at.SPRING]:
         rows = [r for r in rows if not a - .16 < r < a + long + .16] + [a - .02, a + long * .33, a + long * .66, a + long, a + long + .3]
     rows = np.array(sorted(r for r in rows if r <= at._in + .14 or r >= at._out - .12))
     lanes = np.array([-1., -.55, 0, .55, 1.]) * (at.L['stream_half'] * 1.3 + .16)
     foam = np.zeros(len(rows))
-    for a, deep, long in at.FALLS:
-        foam = np.maximum(foam, step(a - .10, a + .05, rows) * step(a + long + .75, a + long + .05, rows))
+    for a, deep, long in at.FALLS + [at.SPRING]:
+        big = deep > 2                                                  # the waterfall: white threads with dark water between them, and a splash where it lands
+        foam = np.maximum(foam, step(a - .10, a + .05, rows) * step(a + long + (2.0 if big else .75), a + long + (.6 if big else .05), rows) * np.where(big & (rows < a + long * .9), .62, 1.))
     p = np.concatenate([at.stream.point(np.full(len(lanes), r), lanes) for r in rows])
     v, u, c = corners(p, np.repeat(foam, len(lanes)))
     n = len(lanes)
@@ -104,7 +105,7 @@ def flat(s, q, top, thick, seed, inset):
 def facts():
     """for the game: see Clearing.water_at"""
     r3 = lambda v: [round(float(x), 3) for x in v]
-    line = np.arange(at._sp - 12, at._sp + 10, .6)
+    line = np.arange(at._rock - 1.5, at._mouth + .6, .6)
     q = at.stream.point(line)
     return dict(pool=r3(at.POOL), level=at.LEVEL, half=at.L['stream_half'], line=[r3([x, z, y]) for (x, z), y in zip(q, at.level(line))],
                 dip=r3([(at.DIP[0] + at.DIP[1]) / 2, .022, at.DIP[2]]), fall=r3([at.stream.point(at._in - .2)[0], at.LEVEL + .1, at.stream.point(at._in - .2)[1]]))

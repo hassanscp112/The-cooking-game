@@ -1,13 +1,13 @@
 #!/bin/bash
 # Two players on this machine cut at the same time. One sweeps the slices up and tips them into the pot, the other gathers a
-# handful and stands there with it when a third player comes. Then the three tables have to hold the same pieces in the same places.
+# handful and stands there with it when a third player comes. Each of them also turns a food into another one. Then the three tables have to hold the same pieces in the same places.
 #   tests/cut_two.sh            (needs `godot` on the path; about 30 seconds)
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { timeout 60 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "start; until 2; wait .5; on knife#0 .3; click; wait .8; on carrot#0 .3 0 .02 -.09; wait .4; down; wait .3; drag -.3 0 1.8; up; wait .8; to -.60 1.034 -.56 .3; wait .5; click; wait 1.6; on pot .4; wait .4; click; wait 1; on onion#1 .3 0 .03 0; wait .3; down; wait .3; drag -.12 0 1.2; up; wait .4; to .1 1 -.6 .4; until 3; wait 5; foods; wait 4" a &
+play "start; opens carrot#1 meat; opens carrot#2 meat; until 2; wait 1.5; becomes carrot#2; wait .1; on knife#0 .3; click; wait .8; on carrot#0 .3 0 .02 -.09; wait .4; down; wait .3; drag -.3 0 1.8; up; wait .8; to -.60 1.034 -.56 .3; wait .5; click; wait 1.6; on pot .4; wait .4; click; wait 1; on onion#1 .3 0 .03 0; wait .3; down; wait .3; drag -.12 0 1.2; up; wait .4; to .1 1 -.6 .4; until 3; wait 5; foods; wait 4" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; wait .5; go -.6 1.05; wait 13; on onion#4 .3; wait .3; see; click; wait 1.2; see; until 3; wait 5; foods; wait 3" b &
+play "wait 1; join 127.0.0.1; until 2; opens carrot#1 meat; opens carrot#2 meat; wait 2.5; becomes carrot#1; go -.6 1.05; wait 13; on onion#4 .3; wait .3; see; click; wait 1.2; see; until 3; wait 5; foods; wait 3" b &
 sleep 0.5
 play "wait 16; join 127.0.0.1; until 3; wait 1; on mushroom#0 .3 0 .05 0; click; wait .8; to .1 1 .3 .4; click; wait 2.4; foods; wait 1" c &
 wait
@@ -34,6 +34,8 @@ for n, o in zip("bc", t[1:]):
             bad += 1; print("different at", n, i, t[0][i], o[i])
         if o[i][5] < 0:                                   # where it swims in a pot is not told, only that it does
             far = max(far, max(abs(p - q) for p, q in zip(o[i][6], t[0][i][6])))
+if sum(v[0] == "meat" for v in t[0].values()) != 4:
+    bad += 1; print("two of the carrots should have become meat: that makes four")
 cut = sum(1 for i in t[0] if 7000 <= i < 40000)
 pot = sum(1 for v in t[0].values() if v[5] >= 0)
 held = sum(1 for v in t[0].values() if v[4] >= 0)

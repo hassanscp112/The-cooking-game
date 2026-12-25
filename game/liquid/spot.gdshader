@@ -13,7 +13,7 @@ varying float seed;
 
 void vertex() {
 	vec4 c = own.a > 0.0 ? own : COLOR;
-	tint = c.rgb * (0.35 + 0.65 * c.rgb);
+	tint = c.rgb * (0.35 + 0.65 * c.rgb) * vec3(1.12, 0.92, 0.74);
 	wet = c.a;
 	seed = float(INSTANCE_ID) * 0.37;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

@@ -37,7 +37,13 @@ func _peel() -> Peel:
 
 
 func title() -> String:
+	if _does == UNDER and _in_oven and not _busy and not f.done.has("turn"):
+		return "turn"
 	return {UNDER: "take", LEAVE: "put", TURN: "turn", HOME: "put"}.get(_does, "")
+
+
+func motion() -> String:
+	return "side" if title() == "turn" else ""
 
 
 func fits(held: Item, hit: Dictionary) -> Item:

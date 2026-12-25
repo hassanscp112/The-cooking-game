@@ -40,7 +40,7 @@ void fragment() {
 	float g2 = texture(grit, vec2(run.x * 0.5 + 0.02, run.y * 1.6 + 0.015)).g;
 	n = normalize(n + (g2 - g) * 1.1 * normalize(cross(n, vec3(0.0, 1.0, 0.0)) + vec3(1e-4)));
 	float face = clamp(dot(n, v), 0.0, 1.0);
-	vec3 col = colour * colour * (0.6 + 0.4 * colour);
+	vec3 col = colour * colour * (0.6 + 0.4 * colour) * vec3(1.12, 0.94, 0.80);
 	col *= mix(1.35, 0.85, cloud) + (g - 0.5) * 0.45;       // lit through from behind where it is clear
 	col *= 0.55 + 0.45 * smoothstep(0.0, 0.55, face);
 	vec4 m = mirror(n, v, 1.0);

@@ -87,6 +87,7 @@ var _soft_v := Vector2.ZERO
 var _posing := false             # the job holds the thing ready, right where the work will be
 var _after := Vector3.INF        # what you were working on a moment ago
 var _after_near := 0.5
+var _after_low := 0.0
 var _place := Transform3D()
 var _place_for := Vector3.INF
 var _place_ok := false
@@ -241,7 +242,8 @@ func _turn(dt: float) -> void:
 		c.lean_to = goal
 		_after_near = _job.near() if state == WORK else 0.5
 		c.lean_near = _after_near
-		c.lean_low = _job.low() if state == WORK else 0.0
+		_after_low = _job.low() if state == WORK else 0.0
+		c.lean_low = _after_low
 		var d := goal - c.head
 		var to_yaw := c.yaw + wrapf(atan2(-d.x, -d.z) - c.yaw, -PI, PI)
 		var y := Glide.ease_to(c.yaw, _yaw_v, to_yaw, 0.65, dt)
@@ -261,12 +263,14 @@ func _turn(dt: float) -> void:
 		c.pitch = clampf(c.pitch - look.y, -1.35, 1.2)
 		var far := state in [TAKING, OUT, PUTTING] and not by_finger and walk == Vector2.ZERO and job != "throw"      # under a finger the picture must not slide away
 		c.lean_near = 0.95
+		c.lean_low = 0.0
 		var away := Vector2(_after.x - c.place.x, _after.z - c.place.y).length() > 1.5
 		if look.length() > 0.004 or walk != Vector2.ZERO or away:       # you stay bent over the pot until you look away
 			_after = Vector3.INF
 		c.lean_to = (_place.origin if state == PUTTING else over.global_position if state == TAKING and over else _spot) if far and _spot != Vector3.INF else Vector3.INF
 		if _after != Vector3.INF:
 			c.lean_near = _after_near
+			c.lean_low = _after_low
 			c.lean_to = _after
 		else:
 			c.lean_low = 0.0
@@ -400,12 +404,12 @@ func _see() -> void:
 		v = it if it.is_vessel() else cook.kitchen.vessel_at(p, held)
 	if v and v != held:
 		var wide := v.round_part()
-		if cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers"):
+		if held.card.get("covers", "") == v.kind:             # a teapot goes onto its kettle, even full
+			job = "cover"
+		elif cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers"):
 			job = "pour"
 		elif held.kind == "ladle" and wide > 0.1:
 			job = "stir"
-		elif held.card.get("covers", "") == v.kind:
-			job = "cover"
 		elif held.card.has("goes_in") and minf(held.wide(), held.round_part()) < wide * 0.85:
 			job = "drop"
 		if job != "":
@@ -979,7 +983,7 @@ func _find_place() -> void:
 	q.motion = Vector3.DOWN * 0.40
 	_place_ok = false
 	var ways := []                                            # how it may lie: a long ladle finds room sooner if it may turn
-	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" else [0.0]):
+	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" or it.card.has("spout") else [0.0]):
 		var b := Basis(Vector3.UP, turn) * _turned(_spot, true)
 		ways.append([b, -_reaches(b, Vector3.DOWN), Vector2(-t.x + _reaches(b, -way.x), -t.y + _reaches(b, -way.z)),      # all of it on the table
 			Vector2(t.x - _reaches(b, way.x), t.y - _reaches(b, way.z))])
