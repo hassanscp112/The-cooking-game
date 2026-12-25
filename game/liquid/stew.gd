@@ -229,7 +229,11 @@ func _swell(v: Item, b: Brew, dt: float) -> void:
 			if Brew.KINDS.has(food):
 				l.turn(v, "water", food, g * JUICE * minf(more, 1.0 - done))
 		elif done > 1.05 and not food in ["lump", "egg_white", "egg_yolk"]:
-			l.turn(v, key, food if Brew.KINDS.has(food) else "mush", g * (1.0 - exp(-dt * hot / BREAKS / float(line.lasts) * 1.5)))
+			var gone := g * (1.0 - exp(-dt * hot / BREAKS / float(line.lasts) * 1.5))
+			var tasty := minf(gone, gone * (1.0 - float(line.gives)) / Larder.grams_in(food)) if Brew.KINDS.has(food) else 0.0      # most of its taste is in the soup already
+			l.turn(v, key, food, tasty)
+			l.turn(v, key, "mush", (gone - tasty) * 0.5)
+			l.turn(v, key, "water", (gone - tasty) * 0.5)
 
 
 ## Sour or boiled too hard, cream falls into white flakes and thin whey

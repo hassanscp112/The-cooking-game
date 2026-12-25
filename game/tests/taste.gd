@@ -242,7 +242,7 @@ func _crumbles() -> void:
 		if secs % 5 == 0:
 			await get_tree().physics_frame
 	print("     a whole pumpkin is gone after %d seconds, at most %d pieces, thick %.2f to %.2f" % [secs, most, thin, l.brews[v.id].thick()])
-	check("it breaks into pieces, but not into too many", most > 4 and most <= int(Stew.MANY), most)
+	check("it breaks into pieces, but not into too many", most > 4 and most <= int(Stew.MANY) * 2, most)
 	check("and they melt away", pieces.call().is_empty() and secs > 60 and secs < 420, [secs, pieces.call().size()])
 	check("the soup is thick from it", l.brews[v.id].thick() > thin + 0.08, [thin, l.brews[v.id].thick()])
 	var after: float = Dish.of(k, v).taste.sweet

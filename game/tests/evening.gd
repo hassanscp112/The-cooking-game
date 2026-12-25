@@ -140,6 +140,9 @@ func _meal(name_: String, what: Dictionary, pour := "", new := true) -> void:
 	var n := guests.call_one()
 	check("a traveler comes", n > 0, n)
 	if bowl.holders.is_empty() and bowl.global_position.z < 0.2:      # one from the cook's side goes over to the travelers
+		if held() == null:
+			OnTable.ladle(k, 0.08)                               # let go of here it may lie across the bowl
+			await wait(0.3)
 		await stand(clampf(bowl.global_position.x, -1.0, 1.2))
 		await look(bowl, Vector3(0.078, 0.05, 0))
 		await click()
