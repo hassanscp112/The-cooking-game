@@ -310,10 +310,10 @@ def grey(name, box):
 
 leather, grit, flour, bark = grey('leather_wrinkled', (0, 0, 380, 380)), grey('ground_gravelly-earth-grey', (100, 100, 700, 700)), grey('food_flour-close', (0, 0, 500, 500)), grey('bark_pale-rough', (0, 0, 420, 420))
 Y, X = np.meshgrid(np.linspace(0, 1, T), np.linspace(0, 1, T), indexing='ij')
-smooth = .86 + .14 * rank(flour, 1, 4)                                                         # 0 a smooth skin: chickpea, coriander, garlic
-wrinkle = .42 + .58 * rank(leather, 3, 14) ** .8                                               # 1 wrinkled: peppercorn, sumac, dried lime
+smooth = .92 + .08 * rank(flour, .5, 2)                                                         # 0 a smooth skin: chickpea, coriander, garlic
+wrinkle = .58 + .42 * rank(leather, 3, 14) ** .8                                               # 1 wrinkled: peppercorn, sumac, dried lime
 ribs = (.62 + .38 * (.5 + .5 * np.sin(X * 2 * np.pi * 7)) ** .7) * (.85 + .15 * rank(bark, 2, 12))      # 2 ribs along: cumin, cardamom, chili
-broken = .55 + .45 * rank(grit, 4, 20)                                                         # 3 a broken face
+broken = .74 + .26 * rank(grit, 4, 20)                                                         # 3 a broken face
 vein = .70 + .22 * rank(flour, 3, 12) + .14 * np.exp(-((X - .5) / .03) ** 2) - .12 * (np.abs(((Y * 5 + np.abs(X - .5) * 2.4) % 1) - .5) < .07)      # 4 a leaf
 powder = .74 + .26 * rank(grit, 12, 40)                                                        # 5 powder
 crumbs = .40 + .60 * rank(grit, 5, 15)                                                         # 6 crumbs

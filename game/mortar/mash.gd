@@ -41,6 +41,7 @@ var _dirty := true
 var _dyed := true
 var _run := 0                                                # columns still to be looked after
 var _next := 0
+var _slant := false                                          # by turns to the sides and across, or every heap gets corners
 var _tall: ImageTexture
 var _tint: ImageTexture
 var _tall_img: Image
@@ -241,6 +242,7 @@ func _round(x: float, z: float, r: float) -> PackedFloat32Array:
 ## Something round is pressed in, its lowest point at this height: what was there goes up around it, more of it ahead
 func press(x: float, z: float, low: float, r: float, ahead := Vector2.ZERO) -> float:
 	var gone := 0.0
+	var film := 0.0011 if wetness() > 0.24 else 0.0002        # paste sticks to the stone
 	var ring := PackedFloat32Array()
 	var sum := 0.0
 	var far := r * 1.9
@@ -257,14 +259,14 @@ func press(x: float, z: float, low: float, r: float, ahead := Vector2.ZERO) -> f
 			if d < r:
 				var over := ground[i] + h[i] - (low + r - sqrt(r * r - d * d))
 				if over > 0.0:
-					over = minf(over, maxf(0.0, h[i] - 0.0003))
+					over = minf(over, maxf(0.0, h[i] - film))
 					h[i] -= over
 					gone += over
 			elif d < far:
 				var w := 1.0 - (d - r) / (far - r)
 				if ahead != Vector2.ZERO:
 					w *= maxf(0.08, 1.0 + 1.5 * (dx * ahead.x + dz * ahead.y) / d)
-				w /= 1.0 + maxf(0.0, ground[i] + h[i] - low) * 40.0          # rather to the side than up the wall
+				w /= 1.0 + maxf(0.0, ground[i] + h[i] - low) * 260.0          # rather to the side than up the wall
 				ring.append(i)
 				ring.append(w)
 				sum += w
@@ -280,7 +282,7 @@ func press(x: float, z: float, low: float, r: float, ahead := Vector2.ZERO) -> f
 func _slope() -> Vector2:
 	var w := wetness()
 	if w < 0.24:
-		return Vector2(lerpf(0.62, 1.5, smoothstep(0.12, 0.24, w)), 0.20)
+		return Vector2(lerpf(0.42, 1.2, smoothstep(0.12, 0.24, w)), 0.22)
 	return Vector2(lerpf(1.5, 0.03, smoothstep(0.34, 0.86, w)), lerpf(0.05, 0.22, smoothstep(0.5, 0.9, w)))
 
 
@@ -289,7 +291,7 @@ func _settle() -> void:
 	if _run <= 0:
 		return
 	var s := _slope()
-	var limit := s.x * cell
+	var limit := s.x * cell * (1.41 if _slant else 1.0)
 	var k := s.y
 	var lean := Vector2(_down.x, _down.z) / maxf(0.25, -_down.y) * cell
 	var many := mini(170, _run)
@@ -301,11 +303,12 @@ func _settle() -> void:
 		_next += 1
 		if _next >= last:
 			_next = 0
+			_slant = not _slant
 		var hi := h[i]
 		var si := ground[i] + hi
-		var j := i + 1
+		var j := i + (1 + N if _slant else 1)
 		if j < N * N and _in[j]:
-			var d := si - ground[j] - h[j] + lean.x
+			var d := si - ground[j] - h[j] + (lean.x + lean.y if _slant else lean.x)
 			if d > limit:
 				d = minf((d - limit) * k, hi * 0.5)
 				h[i] = hi - d
@@ -320,9 +323,9 @@ func _settle() -> void:
 				h[i] = hi
 				si += d
 				moved += d
-		j = i + N
+		j = i + (N - 1 if _slant else N)
 		if j < N * N and _in[j]:
-			var d := si - ground[j] - h[j] + lean.y
+			var d := si - ground[j] - h[j] + (lean.y - lean.x if _slant else lean.y)
 			if d > limit:
 				d = minf((d - limit) * k, hi * 0.5)
 				h[i] = hi - d

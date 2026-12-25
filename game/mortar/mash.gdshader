@@ -17,6 +17,7 @@ varying vec3 at;
 varying vec3 n_;
 varying vec2 on;
 varying float thick;
+varying float low;
 
 float high(ivec2 i, float mid) {
 	float y = texelFetch(tall, clamp(i, ivec2(0), ivec2(26)), 0).r;
@@ -31,7 +32,8 @@ void vertex() {
 	float r = high(i + ivec2(1, 0), y);
 	float u = high(i - ivec2(0, 1), y);
 	float d = high(i + ivec2(0, 1), y);
-	NORMAL = normalize(vec3(l - r, 2.0 * step_, u - d));
+	NORMAL = normalize(vec3(l - r, 1.5 * step_, u - d));
+	low = clamp(((l + r + u + d) * 0.25 - y) / step_ * 2.2, -0.5, 1.0);
 	vec2 p = VERTEX.xz * reach;
 	float k = clamp((y - heights.x) / (heights.y - heights.x), 0.0, 1.0) * 15.0;
 	int a = int(min(k, 14.0));
@@ -54,13 +56,14 @@ float skin(vec2 p, vec2 tile) {
 void fragment() {
 	vec2 p = on * reach / 0.075;
 	float crumbs = skin(p, vec2(2.0, 1.0));
-	float even = mix(skin(p * 1.4, vec2(1.0, 1.0)), skin(p, vec2(3.0, 1.0)), wet);
+	float even = mix(0.12 + 0.88 * skin(p * 1.4, vec2(1.0, 1.0)), skin(p, vec2(3.0, 1.0)), wet);
 	float g = mix(even, crumbs, coarse * 0.85);
 	if (thick < 0.00015 + mix(0.0011, 0.0006, wet) * (1.0 - crumbs)) {      // thin places are only a scattering
 		discard;
 	}
 	vec3 c = texture(tint, on * 0.5 + 0.5).rgb * (0.30 + 0.80 * g);
-	c *= 1.0 - speck * step(skin(p * 2.3 + 0.37, vec2(2.0, 1.0)), 0.62);
+	c *= 1.0 - 0.45 * low;                                     // hollows are darker, ridges lighter
+	c *= 1.0 - speck * step(skin(p * 1.7 + 0.37, vec2(1.0, 1.0)), 0.77);
 	vec3 dx = dFdx(at);
 	vec3 dy = dFdy(at);
 	vec3 n = normalize(n_);
@@ -75,5 +78,5 @@ void fragment() {
 	vec4 m = mirror(n, v, shine);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = c * (1.0 - 0.16 * wet);
-	EMISSION = vec3(1.0, 0.72, 0.42) * (m.x * 0.42 + m.y * 0.10 + m.z * 0.05);
+	EMISSION = vec3(1.0, 0.72, 0.42) * (m.x * mix(0.10, 0.42, runny) * smoothstep(0.80, 0.97, g) + m.y * 0.09 + m.z * 0.05);
 }

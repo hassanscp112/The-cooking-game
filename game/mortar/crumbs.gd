@@ -75,6 +75,7 @@ static func look() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://mortar/crumb.gdshader")
 	m.set_shader_parameter("skins", preload("res://mortar/art/skins.png"))
+	m.render_priority = 101                                  # just after the ink lines
 	return m
 
 
