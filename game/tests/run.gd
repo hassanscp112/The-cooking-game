@@ -314,7 +314,7 @@ func _pouring() -> void:
 		k.flat.grip = false
 		await wait(0.4)
 		check("and the bowl is still in your hand", held() == bowl)
-		await put(0.45, -0.5)
+		await put(0.2, 0.42)
 		check("until you put it down", held() == null and bowl.global_basis.y.y > 0.98 and absf(bowl.global_position.y - 1.0) < 0.01, bowl.global_position)
 		k.tidy()
 		await wait(0.5)
@@ -354,7 +354,7 @@ func _in_and_out() -> void:
 	check("its handle leans over the rim", (ladle.global_transform * Vector3(0, 0.318, 0.287)).y > k.rim_of(pot), ladle.global_transform * Vector3(0, 0.318, 0.287))
 	out.call("the ladle")
 	await pick(ladle, Vector3(0, 0.265, 0.248))
-	await put(-0.1, -0.6)
+	await put(-0.1, 0.45)
 	check("and comes out again", not inside(ladle, pot) and held() == null, ladle.global_position)
 	var lid := thing("lid")
 	await pick(lid, Vector3(0, 0.08, 0))
@@ -436,8 +436,8 @@ func _kneading() -> void:
 	check("and loses nothing", absf(d.amount() / amount - 1.0) < 0.002)
 	check("the dough stays where it was", d.global_position.distance_to(d.home.origin) < 0.13, d.global_position.distance_to(d.home.origin))
 	await pick(d, Vector3(0, 0.02, 0))
-	await put(0.1, -0.6)
-	await wait(0.4)                                         # the ladle lies there in these checks, so the dough goes further, beside it
+	await put(-0.1, 0.45)
+	await wait(0.4)
 	check("a click picks the dough up and puts it down", held() == null and d.global_position.y < 1.05 and d.global_position.distance_to(d.home.origin) > 0.2, [d.global_position, k.flat.job, k.flat.state, k.flat._place_ok, d.radius, k.flat._spot])
 
 
@@ -524,13 +524,13 @@ func _fingers() -> void:
 	# dragging a thing over the table
 	var o2 := thing("onion", 1)
 	var a := _on_glass(o2.global_position + Vector3.UP * 0.03)
-	var b := _on_glass(Vector3(0.6, 1.0, -0.55))
+	var b := _on_glass(Vector3(0.55, 1.0, -0.64))
 	_finger(0, a, 1)
 	await _slide(0, a, b, 0.6)
 	await wait(0.1)
 	_finger(0, b, -1)
 	await wait(0.8)
-	check("a thing can be dragged across the table", held() == null and Vector2(o2.global_position.x - 0.6, o2.global_position.z + 0.55).length() < 0.1, o2.global_position)
+	check("a thing can be dragged across the table", held() == null and Vector2(o2.global_position.x - 0.55, o2.global_position.z + 0.64).length() < 0.1, o2.global_position)
 	# pouring with one finger: drag the bowl over the pot, wait a moment, pull down
 	var bowl := thing("bowl")
 	a = _on_glass(bowl.global_position + Vector3.UP * 0.05)
@@ -575,7 +575,7 @@ func _quick() -> void:
 	k.flat.grip = false
 	await wait(0.6)
 	check("a click shorter than a frame takes the onion", held() == onion, "%s held %s job %s over %s" % [onion.global_position, held(), k.flat.job, k.flat.over])
-	await look_at_place(func() -> Vector3: return Vector3(0.1, 1.0, -0.6))
+	await look_at_place(func() -> Vector3: return Vector3(0.1, 1.0, 0.45))
 	k.flat.grip = true
 	k.flat.grip = false
 	await wait(0.8)
@@ -620,7 +620,7 @@ func _a_player() -> void:
 		for o in k.items:
 			if not o.global_position.is_finite():
 				check("everything stays somewhere", false, o.kind)
-			elif o.global_position.y < k.top_at(Vector2(o.global_position.x, o.global_position.z)) - 0.1 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and not o is Bucket:
+			elif o.global_position.y < k.top_at(Vector2(o.global_position.x, o.global_position.z)) - 0.1 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and not o.shelved and not o is Bucket:
 				low += 1
 	check("clicking around for a while knocks next to nothing off the cart", low < 12, low)
 	for h in k.my_cook().hands:

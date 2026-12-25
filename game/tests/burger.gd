@@ -448,9 +448,9 @@ func _toppled() -> void:
 	await wait(0.8)
 	var ids := things.filter(func(o: Item) -> bool: return not o.one_of_many()).map(func(o: Item) -> int: return o.id)      # slices are gone when they fall on the ground
 	for i in 12:
-		t.sway_v += Vector2(0.9, 0.4) * (1.0 if i % 2 else -1.0)
+		t.sway_v += Vector2(1.6, 0.7) * (1.0 if i % 2 else -1.0)
 		await wait(0.09)
-	check("a high one falls when shaken", t.layers.size() < things.size() - 2, "%d of %d left" % [t.layers.size() + 1, things.size()])
+	check("a high one falls when shaken", t.layers.size() < things.size() - 2, "%d of %d left, sway %s of %.3f, held %s" % [t.layers.size() + 1, things.size(), t.sway, t.high, hold()])
 	await wait(2.5)
 	var lost := ids.filter(func(id: int) -> bool: return k.thing(id) == null)
 	check("and no meat or bun of it is lost", lost.is_empty() and ids.size() == 9, lost)

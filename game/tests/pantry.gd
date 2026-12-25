@@ -21,9 +21,14 @@ func full() -> bool:
 	return pantry.crates.all(func(c_: Pantry.Crate) -> bool: return c_.ids.all(func(i: int) -> bool: return k.thing(i) and k.thing(i).shelved))
 
 
+## in front of the lowest step, looking into this crate
+func in_front(b: Pantry.Crate, high := 0.08) -> void:
+	var here := b.global_position - b.global_basis.z * 1.30
+	await stand(here.x, here.z, b.global_position + Vector3.UP * high)
+
+
 func from_crate(kind: String) -> Item:
-	var b := crate(kind)
-	await stand(b.global_position.x - 0.1, -1.10, b.global_position + Vector3.UP * 0.08)
+	await in_front(crate(kind))
 	await click()
 	await wait(0.6)
 	return f.hand().held
@@ -32,11 +37,11 @@ func from_crate(kind: String) -> Item:
 func _taking() -> void:
 	check("every crate is full", full())
 	for kind: String in ["carrot", "onion", "mushroom", "meat"]:
-		var before := crate(kind).ids.duplicate()
+		var were := crate(kind).ids.duplicate()
 		var it: Item = await from_crate(kind)
-		check("takes one out of the crate: " + kind, it and it.kind == kind and not it.shelved and it.id in before, it)
+		check("takes one out of the crate: " + kind, it and it.kind == kind and not it.shelved and it.id in were, it)
 		await wait(0.8)
-		check("the next one lies there: " + kind, full() and crate(kind).ids != before, crate(kind).ids)
+		check("the next one lies there: " + kind, full() and crate(kind).ids != were, crate(kind).ids)
 		if it:
 			k.release(f.hand())
 			await wait(0.3)
@@ -48,7 +53,7 @@ func _putting_back() -> void:
 	await wait(0.8)
 	check("one more than before", k.items.size() == n + 1, [n, k.items.size()])
 	var id := it.id
-	await stand(1.3, -1.10, crate("onion").global_position + Vector3(0, 0.10, 0))
+	await in_front(crate("onion"), 0.10)
 	await click()
 	await wait(2.5)
 	check("laid back into the crate it is part of the heap again", k.thing(id) == null and k.items.size() == n and full(), [n, k.items.size(), k.thing(id)])

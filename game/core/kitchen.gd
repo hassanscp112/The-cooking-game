@@ -53,6 +53,7 @@ func linked() -> bool:
 ##   pours(held) -> bool     true: pressing over another vessel pours, even with nothing solid in it
 ##   pack() / unpack(what)   for friends who come later; unpacked before the things are laid out, so it can make new things first
 ##   tidy()                  everything back to the start; only the host is asked, before the things go home
+##   shades()                who in it throws a shade on the ground: Vector4(x, y, z of the feet, how tall), see day/day.gd
 const PARTS := {"Tripod": "res://tripod/tripod.gd", "Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd", "Guests": "res://travelers/guests.gd", "Pantry": "res://pantry/pantry.gd", "Slate": "res://pantry/slate.gd"}
 var parts: Array[Node] = []
 var blocks: Array[Vector3] = []                      # round places nobody walks through: x, z, radius
@@ -89,6 +90,16 @@ func seat_for(it: Item, at: Vector3) -> Vector3:
 
 ## a carrot, onions and a few more beside the board, for trying things out. The real game keeps the counter clear: they come out of the pantry's crates
 static var loose := true
+
+
+## a piece of the kitchen may know exactly where this belongs when it is put down here: an onion goes back into the onions. Or null
+func home_for(it: Item, hit: Dictionary) -> Variant:
+	for p in parts:
+		if p.has_method("home_for"):
+			var at: Variant = p.home_for(it, hit)
+			if at != null:
+				return at
+	return null
 
 
 func _lay_table() -> void:
@@ -893,7 +904,7 @@ func become(w: Dictionary) -> void:
 	for n in w.items:
 		there[n[0]] = true
 	for it in items.duplicate():
-		if not there.has(it.id):
+		if not there.has(it.id) and not it.card.has("hangs"):    # the pot on its chain belongs to the place
 			remove_item(it.id)
 	for n in w.items:
 		var it := thing(n[0])

@@ -147,21 +147,13 @@ func _ready() -> void:
 		for i in 3:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		var vp := get_viewport().get_viewport_rid()
-		var tris := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
 		var most := {}
-		for n: MultiMeshInstance3D in place.find_children("*", "MultiMeshInstance3D", true, false):      # the count above knows each crowd only as one
-			var box := n.global_transform * n.get_aabb()
-			var d := cam.global_position.distance_to(box.get_center())
-			var out := n.visibility_range_end > 0.0 and (d < n.visibility_range_begin or d >= n.visibility_range_end)
-			for p in cam.get_frustum():
-				out = out or p.is_point_over(box.get_support(-p.normal))
-			if not out:
-				tris += (n.multimesh.instance_count - 1) * _count(n.multimesh.mesh)
-				var what := n.multimesh.mesh.resource_name.trim_suffix("_0").trim_suffix("_1").trim_suffix("_2")
-				most[what] = most.get(what, Vector2i()) + Vector2i(n.multimesh.instance_count * _count(n.multimesh.mesh), 1)
-		var draws := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
-		_says(tris < 170000 and draws < 200, "%s: %d triangles, %d draws" % [v[0], tris, draws])
+		var all := _drawn(place, get_viewport(), cam, most)
+		var mirror: Mirror = place.water.mirror
+		var upside := _drawn(place, mirror, mirror.eye, {}) if mirror.taken else Vector2i.ZERO      # the pond's own picture of the forest
+		var tris := all.x + upside.x
+		var draws := all.y + upside.y
+		_says(tris < 170000 and draws < 200, "%s: %d triangles, %d draws%s" % [v[0], tris, draws, ", %d and %d of them in the pond's mirror" % [upside.x, upside.y] if upside.x else ""])
 		if "most" in OS.get_cmdline_user_args():
 			for n: MeshInstance3D in place.find_children("*", "MeshInstance3D", true, false):
 				var box := n.global_transform * n.get_aabb()
@@ -198,3 +190,19 @@ func _gaps(c: Dictionary) -> Array:
 	for p: Array in c.road:
 		road = minf(road, minf(e0.distance_to(Vector2(p[0], p[1])), e1.distance_to(Vector2(p[0], p[1]))) - c.road_half)
 	return [f.y - c.ring - 0.74, side.call(c.bars[0]), side.call(c.bars[1]), e0.distance_to(e1) - c.bars[0].r - c.bars[1].r, road]
+
+
+## triangles and draws of one picture
+func _drawn(place: Node, vp: Viewport, cam: Camera3D, most: Dictionary) -> Vector2i:
+	var tris := RenderingServer.viewport_get_render_info(vp.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+	for n: MultiMeshInstance3D in place.find_children("*", "MultiMeshInstance3D", true, false):      # the count above knows each crowd only as one
+		var box := n.global_transform * n.get_aabb()
+		var d := cam.global_position.distance_to(box.get_center())
+		var out := n.visibility_range_end > 0.0 and (d < n.visibility_range_begin or d >= n.visibility_range_end) or not (n.layers & cam.cull_mask)
+		for p in cam.get_frustum():
+			out = out or p.is_point_over(box.get_support(-p.normal))
+		if not out:
+			tris += (n.multimesh.instance_count - 1) * _count(n.multimesh.mesh)
+			var what := n.multimesh.mesh.resource_name.trim_suffix("_0").trim_suffix("_1").trim_suffix("_2")
+			most[what] = most.get(what, Vector2i()) + Vector2i(n.multimesh.instance_count * _count(n.multimesh.mesh), 1)
+	return Vector2i(tris, RenderingServer.viewport_get_render_info(vp.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))

@@ -10,7 +10,7 @@ extends Node3D
 ## The host decides when a new one comes up and tells everybody its number. A piece of the kitchen like the soup, see PARTS in core/kitchen.gd.
 
 const FIRST := 40000                         # numbers nobody else gives away, see Kitchen.new_id()
-const THINGS := 39900                        # and those of cruets, bowls and jars, one for each
+const THINGS := 39600                        # and those of cruets, bowls and jars, one for each
 const HALF := Vector3(0.165, 0.055, 0.137)   # half the outside of a crate
 const SMALL := Vector3(0.132, 0.044, 0.108)  # and of a small one on the rack
 const RISES := 0.45                          # seconds until the next one lies on top
@@ -18,9 +18,10 @@ const SOON := 0.35                           # and so long after the last one wa
 const SPOT := "end_right"                    # the table under the rack, see core/places.gd
 const STEP := Vector2(0.236, 0.125)          # each step of the rack is so deep and so much higher than the one before
 const APART := 0.284                         # from one small crate to the next, five on a step
+const TOP_STEP := Vector2(0.290, 0.350)      # the highest step is deeper, and four big crates stand on it: from one to the next
 const MORNING := ["carrot", "onion", "mushroom", "meat", "salt", "spoon"]      # what a new cart begins with
 
-## Kind, where the crate stands (x, z, degrees), and where the real ones lie on the heap: x, y, z, turned by x, y, z degrees.
+## The four big crates: kind, its place on the highest step (column 0 to 3), and where the real ones lie on the heap: x, y, z, turned by x, y, z degrees.
 ## More of them come out of the part.gd of any other folder, see plugs.gd:
 ##   var crates := {
 ##      potato = {rack = Vector2(0, 1)},                                a small crate on the rack: column 0 to 4, step 0 to 2. The heap makes itself
@@ -30,10 +31,10 @@ const MORNING := ["carrot", "onion", "mushroom", "meat", "salt", "spoon"]      #
 ##      salt = {thing = "salt_cellar", at = Vector3(0.1, -0.58, 0)}}    or on the counter
 ## `floor`: how high it stands, the counter if there is nothing
 const CRATES := [
-	["carrot", Vector3(1.02, -0.085, 4), [[-0.035, 0.108, -0.010, 0, 14, 0], [0.050, 0.110, 0.006, 0, 172, 0]]],
-	["onion", Vector3(1.385, -0.070, -5), [[-0.046, 0.098, -0.012, 14, 30, 8], [0.058, 0.100, 0.016, -10, 160, -12]]],
-	["mushroom", Vector3(1.00, 0.230, -3), [[-0.056, 0.082, -0.020, 24, 20, 10], [0.030, 0.086, 0.030, -18, 150, 14]]],
-	["meat", Vector3(1.375, 0.245, 6), [[0.004, 0.106, 0.004, 0, 74, 0]]],
+	["carrot", Vector2(0, 3), [[-0.035, 0.108, -0.010, 0, 14, 0], [0.050, 0.110, 0.006, 0, 172, 0]]],
+	["onion", Vector2(1, 3), [[-0.046, 0.098, -0.012, 14, 30, 8], [0.058, 0.100, 0.016, -10, 160, -12]]],
+	["mushroom", Vector2(2, 3), [[-0.056, 0.082, -0.020, 24, 20, 10], [0.030, 0.086, 0.030, -18, 150, 14]]],
+	["meat", Vector2(3, 3), [[0.004, 0.106, 0.004, 0, 74, 0]]],
 ]
 ## the heap under them: rows in x, rows in z, first height, how far they are apart, how much each is turned about at random
 const HEAPS := {
@@ -84,7 +85,7 @@ class Crate:
 static func lines() -> Dictionary:
 	if _lines.is_empty():
 		for c: Array in CRATES:
-			_lines[c[0]] = {at = c[1], places = c[2], heap = HEAPS[c[0]]}
+			_lines[c[0]] = {rack = c[1], big = true, places = c[2], heap = HEAPS[c[0]]}
 		_lines.merge(Plugs.lines("crates"))
 		for kind: String in _lines.keys():
 			var l: Dictionary = _lines[kind].duplicate()
@@ -99,10 +100,13 @@ static func lines() -> Dictionary:
 	return _lines
 
 
-## a place on the rack: column 0 to 4 from the left, as you stand between it and the cart, step 0 to 2. In between is fine too
+## a place on the rack: column 0 to 4 from the left, as you stand between it and the cart, step 0 to 2. In between is fine too. Step 3: big ones, 0 to 3
 static func on_rack(place: Vector2, turn := 0.0) -> Transform3D:
 	var t := Table.on(SPOT)
-	var out := rack(t) * Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3((2.0 - place.x) * APART, STEP.y * place.y, -t.half.y + STEP.x * (place.y + 0.5)))
+	var at := Vector3((2.0 - place.x) * APART, STEP.y * place.y, -t.half.y + STEP.x * (place.y + 0.5))
+	if place.y >= 3.0:
+		at = Vector3((1.5 - place.x) * TOP_STEP.y, at.y, -t.half.y + STEP.x * 3.0 + TOP_STEP.x * 0.5)
+	var out := rack(t) * Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), at)
 	t.free()
 	return out
 
@@ -191,7 +195,7 @@ func _new_crate(kind: String, l: Dictionary) -> void:
 	b.name = "Crate_" + kind
 	b.kitchen = kitchen
 	b.kind = kind
-	b.half = SMALL if l.has("rack") else HALF
+	b.half = SMALL if l.has("rack") and not l.get("big", false) else HALF
 	b.collision_layer = 1
 	b.collision_mask = 0
 	b.transform = l.stands
@@ -248,6 +252,20 @@ func _number() -> int:
 	while kitchen.by_id.has(_next):
 		_next += 1
 	return _next
+
+
+## pointing at the crate it came from means back into it, wherever there is room or not
+func home_for(it: Item, hit: Dictionary) -> Variant:
+	var c := hit.get("collider") as Crate
+	if c == null and hit.get("collider") is Item and hit.collider.shelved:
+		for o in crates:
+			if hit.collider.id in o.ids:
+				c = o
+	if c == null or c.kind != it.kind or not it is Food or it.cuts > 0 or it.root != it.id:
+		return null
+	var q := c.global_transform.affine_inverse() * (hit.position as Vector3)
+	var room := (Vector2(c.half.x, c.half.z) * 0.45)
+	return c.global_transform * Transform3D(Basis(Vector3.UP, it.global_basis.get_euler().y), Vector3(clampf(q.x, -room.x, room.x), 0.17, clampf(q.z, -room.y, room.y)))
 
 
 ## a whole one that was laid back
@@ -410,29 +428,36 @@ func _build_rack() -> void:
 	(_rack as StaticBody3D).collision_layer = 1
 	(_rack as StaticBody3D).collision_mask = 0
 	_rack.transform = rack(t)
+	var far := STEP.x * 3.0 + TOP_STEP.x - t.half.y * 2.0
+	t.more = Vector2(0, far) if _rack.basis.z.dot(t.basis.z) > 0.0 else Vector2(far, 0)
+	t.tall = STEP.y * 3.0
 	add_child(_rack)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r := RandomNumberGenerator.new()
 	r.seed = 21
 	var wide := APART * 2.5 + 0.006
-	for i: int in [1, 2]:
-		var z := -t.half.y + STEP.x * (i + 0.5)
+	for i: int in [1, 2, 3]:
+		var deep := STEP.x if i < 3 else TOP_STEP.x
+		var z := -t.half.y + STEP.x * i + deep * 0.5
 		var y := STEP.y * i
-		_board(st, r, Vector3(0, y - 0.009, z - STEP.x * 0.25), Vector3(wide, 0.009, STEP.x * 0.245), 0)
-		_board(st, r, Vector3(0, y - 0.009, z + STEP.x * 0.25), Vector3(wide, 0.009, STEP.x * 0.245), 0)
-		_board(st, r, Vector3(0, y - 0.030, z - STEP.x * 0.5 + 0.010), Vector3(wide - 0.01, 0.014, 0.008), 0)
+		_board(st, r, Vector3(0, y - 0.009, z - deep * 0.25), Vector3(wide, 0.009, deep * 0.245), 0)
+		_board(st, r, Vector3(0, y - 0.009, z + deep * 0.25), Vector3(wide, 0.009, deep * 0.245), 0)
+		_board(st, r, Vector3(0, y - 0.030, z - deep * 0.5 + 0.010), Vector3(wide - 0.01, 0.014, 0.008), 0)
 		for x: float in [-wide + 0.03, 0.0, wide - 0.03]:
-			_board(st, r, Vector3(x, (y - 0.018) * 0.5, z), Vector3(0.011, (y - 0.018) * 0.5, STEP.x * 0.46), 2)
+			if i < 3:
+				_board(st, r, Vector3(x, (y - 0.018) * 0.5, z), Vector3(0.011, (y - 0.018) * 0.5, deep * 0.46), 2)
+			else:                                            # behind the table: down to the ground
+				_board(st, r, Vector3(x, (y - 0.018 - t.top) * 0.5, z + 0.06), Vector3(0.022, (y - 0.018 + t.top) * 0.5, 0.022), 1)
 		var c := CollisionShape3D.new()
 		var b := BoxShape3D.new()
-		b.size = Vector3(wide * 2.0, y, STEP.x)
+		b.size = Vector3(wide * 2.0, y, deep)
 		c.shape = b
 		c.position = Vector3(0, y * 0.5, z)
 		_rack.add_child(c)
 	for k: String in on:
 		if not all[k].has("thing") and not all[k].get("bare", false):
-			_crate(st, r, SMALL, _rack.transform.affine_inverse() * all[k].stands)
+			_crate(st, r, HALF if all[k].get("big", false) else SMALL, _rack.transform.affine_inverse() * all[k].stands)
 	var m := MeshInstance3D.new()
 	m.mesh = st.commit()
 	m.material_override = _wood

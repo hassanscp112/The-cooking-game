@@ -39,6 +39,15 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return v
 
 
+func into(held: Item, v: Item, ever: bool) -> bool:
+	return held.card.has("spout") and Hollow.of(v) != null and v.is_vessel() and not v.card.has("spout") and not v.card.has("two") and str(held.card.get("covers", "")) != v.kind \
+			and (ever or f.cook.kitchen.ask("pours", held)) and not v.has_meta("shut")
+
+
+func click_takes() -> bool:
+	return true
+
+
 func begin(on: Item, _at: Vector3) -> void:
 	_on = on
 	_t = 0.0
@@ -50,6 +59,8 @@ func begin(on: Item, _at: Vector3) -> void:
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
+	if _on.holders and not f.met():                          # your other hand is still on its way with the glass
+		_t = minf(_t, 0.12)
 	var it := f.hand().held
 	_high = clampf(_high - drag.y * 1.05, LOW, TALL)
 	_high_now = Glide.ease_to(_high_now.x, _high_now.y, _high, 0.30, dt)
