@@ -153,7 +153,10 @@ func _up_and_down() -> void:
 	hold(c_, Vector2(3.0, 6.4), 0.0)
 	c_.stays = 0.0
 	check("finds a way onto a log", c_._goes_log())
-	await wait(20.0)
+	for i in 90:                                             # the farthest one is a walk of half a minute round the fire
+		await wait(0.5)
+		if c_.aloft and c_.kit.settled():
+			break
 	check("sits up there", c_.aloft and c_.kit.position.y > 0.35 and c_.kit.settled(), [c_.kit.position, c_.kit.pose, c_.plan])
 	check("and comes down again", c_._goes_roam() or c_._goes_nap())
 	await wait(5.0)
