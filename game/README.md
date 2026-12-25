@@ -168,7 +168,7 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 1.32 to 1.41 | 0.00 to 0.42 | the long sticks for noodles, beside the big bowls |
 | 0.36 to 0.44 | -0.70 to -0.63 | the long sticks for noodles, beside the ladle |
 | -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
-| 1.26 at the start | -0.03 | the kitten. It has no place of its own: it sits wherever it is free, hides nothing and makes room, so don't plan round it |
+| -0.06 at the start | 0.25 | the kitten, between the pot's lid and the bread basket. That is its favourite place, because one sees it there from everywhere; please leave a round place of 25 cm free there. It sits wherever it is free, hides nothing and makes room, so don't plan round it otherwise |
 | -0.89 to 0.88 | 0.66 to 0.74 | the wooden rail for up to ten slips, `Evening.SPOTS`. Nothing tall right behind it, or nobody can read them. `kitchen.strips`: hands put nothing down there |
 | -0.85 to 0.80 | 0.38 to 0.64 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their coins |
 
@@ -254,6 +254,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     tests/epic_real.sh                                       # three players over Epic's real service, needs the keys
     tests/steam_two.sh                                       # three players, on a pretended Steam and Wi-Fi at once
     godot --headless --fixed-fps 60 res://cat/tests/cat.tscn # the kitten: comes along, makes room, is petted and fed, naps
+    godot --headless --fixed-fps 60 res://cat/tests/map.tscn -- _map 0 1.1 # a map in letters of where it could sit, for a cook who stands there
     cat/tests/cat_two.sh                                     # three players see the same kitten, one comes late
     godot --headless --fixed-fps 60 res://cats/tests/cats.tscn # the cats round the camp: petted, fed, up on a log, out of your way; MINUTES=10 before it for a longer life
     godot --headless --fixed-fps 60 res://cats/tests/ways.tscn # a map of where they can walk, in letters
@@ -309,7 +310,7 @@ Everything in `assets/` is made by the scripts in `tools/art/`. The tiles in `as
 ### The kitten
 `CATS=FOLDER python3 tools/cats/bare.py SCANS game/assets/cat black` makes `kitten.glb` and `kitten.png` from the kitten of Hassan's Scrapshift, whose original files stay out of this public repository (project files, `cats/from-scrapshift/1_tiny_kitten`). Its fur, bones and clips are as they were, only the screen is gone. The other words instead of `black`, and the heads of `tools/cats/kitten.py` (a jug, a loaf), are ideas that were not taken; the loaf is Hassan's second choice. Its sounds: `assets/sound/SOURCES.md`.
 
-In the game it is `cat/`: `cat.gd` decides where it goes and what it feels, `cat_paths.gd` knows where it fits. It asks the solid shapes, so a new station needs nothing for it; only leave it one round place of 25 cm on the counter. It keeps away from the front of whatever you can take and from where pot or jugs would hide it. What shuts it in, it leaps over (42 cm at most); a place no walk leads to, it walks up to and jumps in.
+In the game it is `cat/`: `cat.gd` decides where it goes and what it feels, `cat_paths.gd` knows where it fits. It asks the solid shapes, so a new station needs nothing for it; only leave it one round place of 25 cm on the counter. It keeps away from the front of whatever you can take and from where pot or jugs would hide it. It stays out of what is kept free in the table above: `SERVED`, `PILE` and `CHOPS` in `cat.gd`, the last two measured from the iron plate and from every board, so they move along. It sits where you see its face, but lies down only where you see all of it: behind the pot it gets up for that and naps at the end of the counter. What shuts it in, it leaps over (42 cm at most); a place no walk leads to, it walks up to and jumps in. `cat/tests/map.tscn` draws in letters where it could sit.
 
 ### The cats round the camp
 Two grown bodies, `cat.glb` and `peg.glb` (with a carved wooden leg), and six furs on them and on the kitten's body. `CATS=FOLDER python3 tools/cats/camp.py cat|peg game/assets/cat/BODY.glb` makes a body from the grown cats of Hassan's Scrapshift (their original files stay in the project files too, `cats/from-scrapshift/`): no screen, a black face like the kitten's, a larger head, a third of the triangles, and clips of their own for lying down, sleeping curled up and getting up (`tools/cats/poses.py`). `python3 tools/cats/coats.py SCANS game/assets/cat [NAME ...]` paints the furs; a new one is a function there and a line in `COATS`. Then a line in `Cats.WHO`, and it lives here. One look at a body from all sides: `res://cat/tests/turn.tscn`; pictures and films: `res://cats/tests/film.tscn` (words at the top of `film.gd`).
