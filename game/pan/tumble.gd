@@ -13,6 +13,7 @@ const STEP := 1.0 / 120.0
 const SLIP := 0.30               # friction on hot iron with a little fat
 const DRY := 0.62                # and without
 const SOFT := 0.86               # corners are round: a box reaches less far than its corners would
+const FULL := 44                 # more than this, and it does fall over the rim
 const CELL := 0.045              # neighbours are looked for this far apart
 
 class Bit:
@@ -30,6 +31,7 @@ class Bit:
 	var flew := 0.0                     # how long the last flight took, for the sound of the landing
 	var side := 1                       # which side is down: 0 1 2 for +x +y +z of the box, 3 4 5 for the other three
 	var lean := Vector3.ZERO            # what lies under one edge of it tilts it
+	var wild := false                   # thrown too hard: nobody helps it back
 	var under := false                  # it lies on others, not on the iron
 	var goal := Transform3D()           # where a friend says it lies in the pan
 	var glides := 0.0                   # seconds in which it still slides there
@@ -288,12 +290,13 @@ func _edges(b: Bit, t: Transform3D, inv: Transform3D) -> void:
 	var far := sqrt(l.x * l.x + l.z * l.z)
 	if far < 0.02:
 		return
-	# the point of it that reaches furthest out and down, as if it were a lentil
+	# the point of it that reaches furthest out and down, half a lentil, half a box
 	var d := Vector3(l.x / far, -1.0, l.z / far)
 	var x := d.dot(bs.x) * b.half.x
 	var y := d.dot(bs.y) * b.half.y
 	var z := d.dot(bs.z) * b.half.z
 	var arm := (bs.x * b.half.x * x + bs.y * b.half.y * y + bs.z * b.half.z * z) / maxf(sqrt(x * x + y * y + z * z), 0.0001)
+	arm = arm.lerp(bs.x * b.half.x * signf(x) + bs.y * b.half.y * signf(y) + bs.z * b.half.z * signf(z), 0.5)      # half slices have corners
 	var e := l + arm
 	var r := sqrt(e.x * e.x + e.z * e.z)
 	if r > brim.x + 0.002:
@@ -357,6 +360,7 @@ func _aim(b: Bit) -> void:
 	var end := from + flat * t - goal
 	var room := maxf(0.02, wall[1][0] - b.flat * 0.75)
 	var wild := smoothstep(2.35, 3.1, up)                       # too hard: it flies where it wants
+	b.wild = wild > 0.35
 	var close := end.limit_length(room * (0.55 + 0.45 * _rng.randf()))
 	end = end.lerp(close, kind * (1.0 - 0.75 * wild))
 	b.v = (goal + end - from) / t + Vector3.UP * up
@@ -474,6 +478,11 @@ func _rest(dt: float) -> void:
 		var l := inv * b.at.origin
 		var r := Vector2(l.x, l.z).length()
 		var beside := r > brim.x + b.flat * 0.25
+		if beside and not tipped and not b.wild and kind > 0.0 and l.y > 0.0 and l.y < brim.y + 0.03 and r < brim.x + 0.06 and bits.size() <= FULL:
+			b.at.origin -= now.basis * Vector3(l.x, 0, l.z) / r * (r - brim.x + 0.004)      # it teeters on the rim, and drops in
+			b.at.origin.y = maxf(b.at.origin.y, now.origin.y + brim.y)
+			b.v = speed - now.basis * Vector3(l.x, 0, l.z) / r * 0.25
+			beside = false
 		if beside and (l.y < brim.y + 0.03 or tipped) or l.y < -0.05 or tipped and l.y > brim.y + 0.05 and b.v.y < speed.y:
 			out.append(b)
 			bits.remove_at(i)

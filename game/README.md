@@ -59,7 +59,9 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | -0.6 to -0.2 | -0.75 to -0.2 | the board and the knife |
 | -0.2 to 0.2 | -0.45 to 0 | coals with the pot |
 | 0.3 to 0.7 | -0.1 to 0.3 | two jugs |
-| 0.3 to 0.7 | -0.5 to -0.2 | two bowls |
+| 0.22 to 0.62 | -0.52 to -0.10 | coals with the frying pan, its handle towards you |
+| -0.06 to 0.12 | -0.7 to -0.5 | a bowl, in front of the pot |
+| 0.64 to 0.81 | -0.4 to -0.2 | the bowl of walnuts, between pan and crates |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
 | 0.83 to 1.6 | -0.63 to 0.05 | the four crates |
 | -0.8 to 0.6 | above 0.20 | keep it free: here the travelers take their bowls |
