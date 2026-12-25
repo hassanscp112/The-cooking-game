@@ -258,7 +258,7 @@ func _gathers(n: int) -> bool:
 		var there := _meals.values().filter(func(m: Dictionary) -> bool: return m.get("tray", -1) == it.id)
 		if there.size() >= Feast.MOST or there.is_empty() and _clock - float(_alone.get(it.id, _clock)) < Feast.ALONE:
 			continue
-		var at := Feast.place(kitchen, it, there.map(func(m: Dictionary) -> Vector2: return Vector2(m.place.at.x, m.place.at.z)))
+		var at := Feast.place(kitchen, it, there.map(func(m: Dictionary) -> Vector2: return Vector2(m.place.at.x, m.place.at.z)), who[n].puppet.arm_length())
 		if at:
 			_all(_gather, [n, it.id, at])
 			return true
