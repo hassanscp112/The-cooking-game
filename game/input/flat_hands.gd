@@ -224,7 +224,10 @@ func frame(dt: float) -> void:
 			if _ending and (walked or not _job.busy()):
 				if not walked:
 					_was = false                                 # pressed again in the meantime: that counts now
+				var want := _job.grabs() if h.held == null and not walked else null
 				_go(CARRY if h.held else FREE)
+				if want:
+					_start_take(want)
 	_match_grip()
 	_left_hand(dt)
 	_light(over if hover and not working() and state != TAKING and over != h.held else null)
@@ -1182,7 +1185,15 @@ func _left_hand(dt: float) -> void:
 		return
 	var goal := cook.rest_place(1)
 	var does := "rest"
-	if state == TAKING and over and over.card.has("two"):        # both hands go for it together
+	var led: Variant = _job.left(dt) if state == WORK else null
+	var within := -1.0
+	if led is Array:
+		within = maxf(float(led[1]), dt)
+		led = led[0]
+	if led != null:
+		does = "work"
+		goal = led
+	elif state == TAKING and over and over.card.has("two"):        # both hands go for it together
 		does = "take"
 		goal = over.global_transform * o.grip
 		o.mood = "reach"
@@ -1199,12 +1210,16 @@ func _left_hand(dt: float) -> void:
 	else:
 		o.reach_to = null
 		o.mood = "rest"
+	if led == null:
+		o.push = 0.0
 	o.squeeze = 0.0
 	if does != _l_does:
 		_l_does = does
 		_l.turn_to()
-	if does == "take":
+	if within > 0.0:
+		_l.reach(f.affine_inverse() * goal, within, dt)
+	elif does == "take":
 		_l.reach(f.affine_inverse() * goal, _long - _t + dt, dt)
 	else:
-		_l.follow(f.affine_inverse() * goal, 0.60, dt)
+		_l.follow(f.affine_inverse() * goal, 0.28 if does == "work" else 0.60, dt)
 	o.aim = _swing(f * _l.x, -1.0) if does == "rest" else f * _l.x

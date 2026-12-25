@@ -16,10 +16,10 @@ const SOON := 0.35                           # and so long after the last one wa
 ##   var crates := {potato = {at = Vector3(3.0, -0.35, 4), floor = 1.0, places = [[...], ...], heap = {many = [...], turn = 8.0, tip = 3.0}}}
 ## `floor`: how high it stands, the counter if there is nothing
 const CRATES := [
-	["carrot", Vector3(1.02, -0.46, 4), [[-0.035, 0.108, -0.010, 0, 14, 0], [0.050, 0.110, 0.006, 0, 172, 0]]],
-	["onion", Vector3(1.385, -0.44, -5), [[-0.046, 0.098, -0.012, 14, 30, 8], [0.058, 0.100, 0.016, -10, 160, -12]]],
-	["mushroom", Vector3(1.00, -0.145, -3), [[-0.056, 0.082, -0.020, 24, 20, 10], [0.030, 0.086, 0.030, -18, 150, 14]]],
-	["meat", Vector3(1.375, -0.125, 6), [[0.004, 0.106, 0.004, 0, 74, 0]]],
+	["carrot", Vector3(1.02, -0.085, 4), [[-0.035, 0.108, -0.010, 0, 14, 0], [0.050, 0.110, 0.006, 0, 172, 0]]],
+	["onion", Vector3(1.385, -0.070, -5), [[-0.046, 0.098, -0.012, 14, 30, 8], [0.058, 0.100, 0.016, -10, 160, -12]]],
+	["mushroom", Vector3(1.00, 0.230, -3), [[-0.056, 0.082, -0.020, 24, 20, 10], [0.030, 0.086, 0.030, -18, 150, 14]]],
+	["meat", Vector3(1.375, 0.245, 6), [[0.004, 0.106, 0.004, 0, 74, 0]]],
 ]
 ## the heap under them: rows in x, rows in z, first height, how far they are apart, how much each is turned about at random
 const HEAPS := {
