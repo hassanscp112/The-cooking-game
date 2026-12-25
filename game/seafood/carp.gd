@@ -14,7 +14,7 @@ const MIDDLE := 0.0807                   # so high over its belly is the zero po
 const OPEN := 1.25                       # `slit` when it lies open
 const HIGH: Array[float] = [0.1380, 0.1496, 0.1561, 0.1585, 0.1598, 0.1593, 0.1544, 0.1470, 0.1385, 0.1267, 0.1129, 0.0985, 0.0817, 0.0691, 0.0610, 0.0560]
 const THICK: Array[float] = [0.0340, 0.0381, 0.0407, 0.0414, 0.0418, 0.0420, 0.0415, 0.0389, 0.0354, 0.0318, 0.0274, 0.0227, 0.0184, 0.0143, 0.0110, 0.0085]
-const COOKS := 0.0215                    # how fast its thickest place gets done: a second, at full heat
+const COOKS := 0.0180                    # how fast its thickest place gets done: a second, at full heat
 const FILE := "res://seafood/art/fish.glb"
 
 enum { INSIDE, SKIN }
@@ -114,6 +114,7 @@ func turn_into(k: String) -> void:
 
 func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	if opened():
+		slit = OPEN
 		_paint = _own_paint()
 	super.reshape(l, at, mesh)
 	skin.position = Vector3.ZERO
