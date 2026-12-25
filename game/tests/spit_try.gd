@@ -38,6 +38,8 @@ func _do(c: String) -> void:
 					if is_instance_valid(l) and l.on_body == a:
 						an()._say_done(l)
 			await _do("ask")
+		"tidy":
+			main.kitchen.tidy()
 		"tool":                                              # tool KIND: it is in the right hand at once
 			var me := main.kitchen.my_cook()
 			for it in main.kitchen.items:

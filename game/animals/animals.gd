@@ -30,6 +30,7 @@ var _gone: Array[float] = []                 # how long each place on the cart h
 var _looks := 0.0
 var _drip := 0.0
 var _hands := -1.0                           # when the free hand has caught something
+var _bar := StaticBody3D.new()               # thicker than the bar, so that one can mean it with an animal in hand. Only a look can find it, and only then
 var _loose: Array[Limb] = []                 # what came off: none of it falls from the bench
 
 
@@ -66,6 +67,13 @@ func _ready() -> void:
 	if cuts:
 		cuts.off_body.connect(_came_off)
 	kitchen.child_entered_tree.connect(_new_piece)
+	var thick := CollisionShape3D.new()
+	thick.shape = BoxShape3D.new()
+	thick.shape.size = Vector3(2.0, 0.34, 0.30)
+	_bar.add_child(thick)
+	_bar.collision_layer = 0
+	_bar.collision_mask = 0
+	add_child(_bar)
 	if Cards.all.has("cleaver"):
 		kitchen.make("cleaver", CLEAVER, bench.slit()).shelve(true)
 	for i in AnimalCart.SLOTS.size():
@@ -166,7 +174,7 @@ func home_for(it: Item, hit: Dictionary) -> Variant:
 		return null
 	var c: Object = hit.collider
 	var s := spit()
-	if s and s.here and (c == s.stones or c == s.wheel or _near_bar(hit.position)):
+	if s and s.here and (c == _bar or c == s.stones or c == s.wheel or _near_bar(hit.position)):
 		var x := room_at(it, s.to_local(hit.position).x)
 		return _over_bar(it, x) if x < 9.0 else null
 	if c is Node and bench.is_ancestor_of(c) and it.card.has("two") and _is_free(bench, it):
@@ -419,8 +427,13 @@ func _something_lies_at(p: Vector3) -> bool:
 ## Raw ones that only lie there are drawn in one go. Whoever has the blade in hand sees their parts, and so does everybody once something was cut
 func _fold() -> void:
 	var blade := false
+	var one := false
 	for h in kitchen.my_cook().hands if kitchen.my_cook() else []:
 		blade = blade or h.held != null and h.held.kind in ["cleaver", "knife"]
+		one = one or h.held is Animal
+	_bar.collision_layer = Item.CARRIED if one and spit() and spit().here else 0
+	if one and spit():
+		_bar.global_transform = Transform3D(spit().global_basis.orthonormalized(), spit().to_global(Vector3(0, spit().high + 0.02, 0)))
 	for a: Variant in all:
 		if is_instance_valid(a):
 			a.fold(not blade and a.seat_on == null and a.is_new())
