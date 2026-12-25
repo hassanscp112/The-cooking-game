@@ -10,7 +10,7 @@ func _ready() -> void:
 	await wait(0.2)
 	k = main.kitchen
 	main.start()
-	OnTable.ladle(k)
+	OnTable.ladle(k, 0.08)
 	OnTable.soup(k)
 	l = k.get_node("Liquids")
 	await wait(0.2)

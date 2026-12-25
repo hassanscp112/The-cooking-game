@@ -45,7 +45,7 @@ static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
 	if all == null:
 		return {}
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
-	if soups and soups.brews.has(thing.id) and not soups.brews[thing.id].empty():
+	if soups and soups.brews.has(thing.id) and not soups.brews[thing.id].empty() and (soups.brews[thing.id].amount() > 40.0 or not _served_on(kitchen, thing)):
 		var bites := []
 		for id in soups.bits.of_things(thing.id):
 			if kitchen.thing(id):
@@ -66,6 +66,11 @@ static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
 	if together:
 		parts.push_front(sum({bites = together}))
 	return {} if parts.is_empty() else parts[0] if parts.size() == 1 else plate(parts)
+
+
+## food lies on it: a little oil or juice that ran onto the plate along with it doesn't make it a soup
+static func _served_on(kitchen: Kitchen, thing: Item) -> bool:
+	return kitchen.riders(thing).any(func(o: Item) -> bool: return o.card.get("food", false) or o.card.has("eaten"))
 
 
 ## everything about it from what is in it

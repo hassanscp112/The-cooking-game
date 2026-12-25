@@ -29,6 +29,8 @@ uniform vec3 brown_to = vec3(0.0);      // the sides that look along the box's a
 uniform vec3 brown_from = vec3(0.0);    // and the other three
 uniform vec3 box_mid = vec3(0.0);       // the middle of that box, from this piece's own zero
 uniform vec3 box_half = vec3(1.0);
+uniform float shrink = 1.0;             // its water has gone: so much smaller
+uniform vec4 coat : source_color = vec4(0.0);      // a sauce that sticks to it, and how much
 uniform float wet = 0.0;
 uniform vec4 dust = vec4(0.0);          // sumac, pepper: its colour, a: how thick it lies on whatever looks up
 uniform vec3 warmth = vec3(0.40, 0.205, 0.085);                                // light in the shade. The night's own is blue, and blue fat looks like tin
@@ -93,15 +95,24 @@ void chip(inout vec3 v, inout vec3 n, mat4 model, int r) {
 	v = core + off * m + turned(q, v - heart[r].xyz);
 	n = turned(q, n);
 }
+#ifdef IN_PAN
+#include "res://pan/chips.gdshaderinc"
+#endif
 #endif
 
 void vertex() {
 #ifdef DICED
 	place = grown * CUSTOM0.xyz + middle;
+#ifdef IN_PAN
+	chip_in_pan(VERTEX, NORMAL, MODEL_MATRIX, int(UV2.x + 0.5), CUSTOM1);
+	luck = luck_of(CUSTOM1.w);
+#else
 	chip(VERTEX, NORMAL, MODEL_MATRIX, int(UV2.x + 0.5));
+#endif
 	own = VERTEX;
 #else
 	place = VERTEX + middle;
+	VERTEX *= shrink;
 #endif
 	way = NORMAL;
 	VERTEX *= 1.0 - 0.05 * over;                            // soft and slumped: its edges are not straight any more
@@ -161,6 +172,9 @@ void fragment() {
 		vec3 q = normalize(way) * sides;                      // seen from its box
 		vec3 much = q * q;
 		float b = dot(much, mix(brown_from, brown_to, step(vec3(0.0), q)));
+#ifdef IN_PAN
+		b = mix(b, dot(brown_from + brown_to, vec3(1.0 / 6.0)), 0.4 * apart) * mix(1.0, luck, apart);
+#endif
 		vec3 spot = floor(place * 480.0) / 480.0;             // it browns in blotches and specks, a cube on its edges first, a skin blackens in blisters
 		vec3 w = spot * vec3(330.0, 350.0, 310.0) + 1.7 * sin(spot.zxy * vec3(210.0, 190.0, 230.0));
 		float blotch = 0.18 * (sin(w.x) + sin(w.y + 1.0) + sin(w.z + 2.0));
@@ -173,6 +187,7 @@ void fragment() {
 		c += vec3(0.050, 0.043, 0.038) * smoothstep(0.90, 1.10, b) * (1.0 - smoothstep(0.0, 0.40, abs(blotch))) * (0.3 + 1.4 * grain);     // coal is grey where it cracks
 		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, wet) * 0.8);
 	}
+	c = mix(c, coat.rgb * (0.7 + 0.6 * dot(c, vec3(0.3, 0.5, 0.2))), coat.a);
 	if (dust.a > 0.0) {
 		vec3 crumb = floor(place * 900.0);
 		float much = dust.a * smoothstep(-0.45, 0.55, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);

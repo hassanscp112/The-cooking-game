@@ -41,6 +41,7 @@ const ALL := {
 	cucumber = {tastes = {fragrant = 1.0}, secs = 25.0, wet = 90.0, fresh = true},
 	vine_leaf = {tastes = {sour = 3.0, fragrant = 1.0, salt = 1.5}, secs = 60.0, lasts = 3.0, wet = 40.0},
 	pomegranate = {tastes = {sour = 5.0, sweet = 6.0}, wet = 60.0, fresh = true},
+	falafel = {tastes = {savoury = 2.5, fragrant = 1.0}, raw = {bitter = 1.0}, secs = 38.0, lasts = 2.5, fat = 3.0, wet = 45.0, fills = 3.0, soaks = 14.0},      # what it was mixed from counts, see Falafel.mix
 	# ---- out of the forest
 	chanterelle = {tastes = {savoury = 5.0, spicy = 1.5, fragrant = 2.0}, secs = 25.0, lasts = 3.0, wet = 70.0},
 	penny_bun = {tastes = {savoury = 11.0, fragrant = 1.0}, secs = 35.0, lasts = 3.0, wet = 70.0, gives = 0.8},
@@ -118,7 +119,7 @@ const ALL := {
 }
 
 ## what is called differently somewhere in the game
-const SAME := {meat = "beef", loaf_1 = "bread", loaf_2 = "bread", beet = "beetroot", green = "parsley"}
+const SAME := {meat = "beef", loaf_1 = "bread", loaf_2 = "bread", beet = "beetroot", green = "parsley", falafel_crumb = "falafel"}
 
 static var _lines := {}
 
