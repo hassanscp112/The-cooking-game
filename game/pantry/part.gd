@@ -29,6 +29,9 @@ var cards := {
 	pea_sack = sack({peas = 1400.0}, Color(0.88, 0.95, 0.80)),
 	small_rice_sack = sack({rice = 1500.0}, Color.WHITE),
 	flour_sack = sack({flour = 1000.0}, Color(1.08, 1.06, 1.02)),
+	sack_scoop = {own = "res://dolma/thing.gd", model = "Rice_Scoop", file = DOLMA, paint = "res://dolma/kit.png", mass = 0.18, sound = "wood", scoops = true, points = 0.30,      # the rice station has one like it
+		solid = [{wall = [[0.020, 0.0075], [0.039, 0.016], [0.051, 0.034], [0.056, 0.058]], thick = 0.005, floor = 0.006}, {bar = Vector3(0, 0.066, 0.064), to = Vector3(0, 0.069, 0.210), r = 0.0125}],
+		grips = [{bar = Vector3(0, 0.067, 0.100), to = Vector3(0, 0.069, 0.185), r = 0.0125, back = Vector3(1, 0.5, 0), diag = 40.0, any = true}]},
 	tasting_spoon = {model = "Tasting_Spoon", file = FILE, paint = PAINT, mass = 0.05, sound = "wood", solid = [{bar = Vector3(0, 0.012, -0.128), to = Vector3(0, 0.012, 0.126), r = 0.010}],
 		grips = [{bar = Vector3(0, 0.022, 0.020), to = Vector3(0, 0.023, 0.090), r = 0.007, back = Vector3(0.5, 1, 0), diag = 30.0, any = true}], points = 0.15},
 	tomato = {model = "Tomato", file = FOODS, mass = 0.29, sound = "soft", solid = [{egg = Vector3(0, 0.0310, 0), half = Vector3(0.0440, 0.0310, 0.0440)}], grips = [{ball = Vector3(0, 0.0320, 0), r = 0.0405}],
@@ -91,11 +94,11 @@ var crates := {
 	marinated_beef = {rack = Vector2(3.02, 2), bare = [[0.0, 0.0, 12.0]]},
 	marinated_chicken = {rack = Vector2(4.02, 2), bare = [[0.0, 0.0, 12.0]]},
 	# the low back of the wagon
-	lentils = {thing = "lentil_sack", tail = Vector3(-0.090, -0.112, 20), also = ["scoop"]},
-	peas = {thing = "pea_sack", tail = Vector3(-0.090, 0.084, 130), also = ["scoop"]},
-	rice = {thing = "small_rice_sack", tail = Vector3(0.100, 0.084, 250), also = ["scoop"]},
-	flour = {thing = "flour_sack", tail = Vector3(0.100, -0.112, 300), also = ["scoop"]},
-	scoop = {thing = "scoop", tail = Vector3(-0.115, -0.268, 88)},
+	lentils = {thing = "lentil_sack", tail = Vector3(-0.090, -0.112, 20), also = ["sack_scoop"]},
+	peas = {thing = "pea_sack", tail = Vector3(-0.090, 0.084, 130), also = ["sack_scoop"]},
+	rice = {thing = "small_rice_sack", tail = Vector3(0.100, 0.084, 250), also = ["sack_scoop"]},
+	flour = {thing = "flour_sack", tail = Vector3(0.100, -0.112, 300), also = ["sack_scoop"]},
+	sack_scoop = {thing = "sack_scoop", tail = Vector3(-0.115, -0.268, 88)},
 	pumpkin = {tail = Vector3(-0.330, -0.270, 40), floor = 0.0, bare = [[0.0, 0.0, 12.0], [0.030, 0.165, 200.0]]},      # two on the ground beside it
 }
 

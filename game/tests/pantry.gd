@@ -276,7 +276,7 @@ func _sacks() -> void:
 	var sacks: Array[Item] = [thing("lentil_sack"), thing("pea_sack"), thing("small_rice_sack"), thing("flour_sack")]
 	check("four sacks stand on the wagon's low back, open side up", sacks.all(func(s: Item) -> bool: return s != null and absf(s.global_position.y - 0.50) < 0.01 and s.global_basis.y.y > 0.99), sacks.map(func(s: Item) -> Vector3: return s.global_position))
 	check("full", sacks.all(func(s: Item) -> bool: return grains.ml(s) > 900.0), sacks.map(func(s: Item) -> float: return grains.ml(s)))
-	var scoop: Item = k.items.filter(func(i: Item) -> bool: return i.kind == "scoop" and t.mine(Vector2(i.global_position.x, i.global_position.z)).x < -0.7)[0]
+	var scoop := thing("sack_scoop")
 	check("and a scoop lies there", absf(scoop.global_position.y - 0.50) < 0.03, scoop.global_position)
 	var here := t.out(Vector2(-0.85, -0.80))
 	var pot := thing("pot")
