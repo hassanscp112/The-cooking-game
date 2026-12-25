@@ -299,9 +299,20 @@ func drag(by: Vector2, secs: float) -> void:
 
 
 func pick(it: Item, spot := Vector3(0, 0.03, 0)) -> void:
+	var c := k.my_cook()
+	var from := c.place
+	var there := it.global_position
+	var step := absf(from.y + 1.08) < 0.12 and absf(there.z) < 0.74 and absf(there.x) < 1.72 and absf(there.x - from.x) > 0.45
+	if step:                                                 # along the counter to where it stands, and back
+		c.place.x = clampf(there.x, -1.40, 1.20)
+		await look(it, spot)
+		await wait(0.4)
 	await look(it, spot)
 	await click()
 	check("one click takes the " + it.kind, held() == it, held().kind if held() else "nothing")
+	if step:
+		c.place = from
+		await wait(0.3)
 
 
 ## clicks on a place on the table

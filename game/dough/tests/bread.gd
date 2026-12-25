@@ -10,7 +10,7 @@ const Play := preload("res://tests/play.gd")
 const IRON := Vector3(0.80, 1.215, -0.485)
 
 
-func one(at := Vector3(3.42, 0.89, -0.42)) -> Flatbread:
+func one(at := Places.on_table("end_left", 0.00, -0.06)) -> Flatbread:
 	return k.make("flatbread", k.new_id(), Transform3D(Basis(), at)) as Flatbread
 
 
@@ -151,13 +151,13 @@ func _late() -> void:
 	b.soak(b.global_position, 4.0, Color(0.5, 0.2, 0.05, 0.9))
 	b.wrap(0.2, 0.05, 0.036, 1.0)
 	b.eaten_to(0.3)
-	var o := one(Vector3(3.42, 0.89, -0.1))
+	var o := one(Places.on_table("end_left", -0.32, -0.05))
 	o.unpack(b.pack())
 	check("a late friend gets the same bread", o.shut() and o.filling.size() == 1 and o.filling[0].own == PackedByteArray([1, 2]) and o.stains.size() == 1 and absf(o.eaten - 0.3) < 0.001 and o.roll.is_equal_approx(b.roll), [o.how, o.roll, o.filling, o.stains])
 	check("small enough to send", b.pack().size() < 600, b.pack().size())
 	k.vanish(b)
 	k.vanish(o)
-	var d := k.make("dough", k.new_id(), Transform3D(Basis(), Vector3(3.42, 0.89, -0.42))) as Dough
+	var d := k.make("dough", k.new_id(), Transform3D(Basis(), Places.on_table("end_left", 0.00, -0.06))) as Dough
 	await wait(2.0)
 	check("a dough nobody has touched needs nothing", d.pack().is_empty(), d.pack().size())
 	k.vanish(d)
@@ -167,7 +167,7 @@ func _late() -> void:
 func _takes_a_sheet() -> Dough:
 	clear()
 	await stand()
-	var d := Play.sheet(k, Vector3(3.42, 0.89, -0.42), 210.0, 0.095)
+	var d := Play.sheet(k, Places.on_table("end_left", 0.00, -0.06), 210.0, 0.095)
 	await wait(0.5)
 	await look(d.global_position)
 	await click()
@@ -316,7 +316,7 @@ func _late_from_the_iron() -> void:
 	await wait(4.0)
 	k.get_node("Frying").irons[thing("iron_plate").id].heat = 0.0
 	var data := b.pack()
-	var o := one(Vector3(3.42, 0.89, -0.42))
+	var o := one(Places.on_table("end_left", 0.00, -0.06))
 	o.unpack(data)
 	var a := b.own_baking()
 	var z := o.own_baking()

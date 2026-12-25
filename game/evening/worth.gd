@@ -52,7 +52,7 @@ const MILD := [0.0, 0.9]                  # grams of salt in 100
 const GIFTS := [
 	{id = "sack_1", price = 5, look = "Sack", foods = ["black_pepper", "garlic", "potato", "oil"], at = "pantry", say = "Garlic, pepper, potatoes, oil. My eyes are still wet."},
 	{id = "tea", price = 20, look = "Kettle", parts = ["Tea"], makes = ["tea"], at = "tea", say = "A kettle and glasses. Too quiet for me alone."},
-	{id = "bowls", price = 5, look = "Crate", things = [["bowl", 0.86, 0.22, 40], ["bowl", 1.06, 0.24, 100], ["bowl", 1.26, 0.22, 200]], at = "bowls", say = "Three more bowls. One of them wobbles."},
+	{id = "bowls", price = 5, look = "Crate", things = [["bowl", 1.255, -0.02, 40, 0.028], ["bowl", 1.255, 0.17, 100, 0.028], ["bowl", 1.255, 0.36, 200, 0.028]], at = "bowls", say = "Three more bowls. One of them wobbles."},
 	{id = "mortar", price = 30, look = "Mortar", parts = ["Mortars"], makes = ["cold"], at = "mortar", say = "A mortar. It is heavier than I am."},
 	{id = "sack_2", price = 6, look = "Sack", foods = ["spinach", "parsley", "lemon"], at = "pantry", say = "Something green, and lemons. I ate one like an apple."},
 	{id = "cushions", price = 6, look = "Crate", cozy = true, at = "logs", say = "Cushions. The log is hard."},

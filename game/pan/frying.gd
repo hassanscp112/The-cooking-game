@@ -81,10 +81,10 @@ func _ready() -> void:
 	add_child(blaze)
 	kitchen.cooks_changed.connect(func() -> void: _greet = 1.2)
 	_bring(PAN, Transform3D(Basis(Vector3.UP, PI + 0.10), PanCoals.AT + Vector3.UP * (PanCoals.TALL + 0.001)))
-	_bring("falafel_mould", Transform3D(Basis(Vector3.UP, 2.3), Vector3(0.292, Kitchen.TOP + 0.001, -0.525)))
+	_bring("falafel_mould", Places.on_counter("falafel", 0.001))
 	_bring("pan_turner", Transform3D(Basis(Vector3.UP, PI - 0.06) * Basis(Vector3.RIGHT, deg_to_rad(25.5)), Vector3(0.575, Kitchen.TOP + 0.015, -0.455)))
-	_store("egg", "Nest", Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.630, Kitchen.TOP, -0.070)), [Transform3D(Basis.from_euler(Vector3(0.10, 0.8, 0.0)), Vector3(0.0, 0.066, 0.004))], Vector3(0.080, 0.022, 0.080))
-	_store("dihn", "Butter_Pot", Transform3D(Basis(Vector3.UP, 2.2), Vector3(0.305, Kitchen.TOP, -0.625)), [Transform3D(Basis.from_euler(Vector3(0.22, 0.7, 0.10)), Vector3(-0.006, 0.039, -0.004))], Vector3(0.044, 0.026, 0.044))
+	_store("egg", "Nest", Places.on_counter("eggs"), [Transform3D(Basis.from_euler(Vector3(0.10, 0.8, 0.0)), Vector3(0.0, 0.066, 0.004))], Vector3(0.080, 0.022, 0.080))
+	_store("dihn", "Butter_Pot", Places.on_counter("butter", Places.TRAY_FLOOR), [Transform3D(Basis.from_euler(Vector3(0.22, 0.7, 0.10)), Vector3(-0.006, 0.039, -0.004))], Vector3(0.044, 0.026, 0.044))
 	_look()
 
 

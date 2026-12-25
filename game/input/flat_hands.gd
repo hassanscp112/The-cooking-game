@@ -513,6 +513,9 @@ func _see() -> void:
 		job = "swap"
 		return
 	var tool: bool = it != null and _could_take(it) and not it.is_vessel() and not it is Food and it.card.grips.any(func(g: Dictionary) -> bool: return g.has("bar"))
+	if tool and held:                                        # with a full hand you mean the pot, unless you point at the handle above its rim
+		var stands := cook.kitchen.vessel_at(_hit.position, it)
+		tool = stands == null or stands == held or _hit.position.y > cook.kitchen.rim_of(stands)
 	for j in jobs:                                           # first of all what either hand can do as it is
 		if j.either():
 			for n: int in ([lead, 1 - lead] if second() else [lead]):
