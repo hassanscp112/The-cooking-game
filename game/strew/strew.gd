@@ -6,7 +6,8 @@ extends Node3D
 ## A thing one can strew out of says so on its card:
 ##   dry     what it is, a line in cooking/larder.gd: "salt", "sugar", "tea" ...
 ##   grain   how it looks: "crystal", "powder", "leaf", "pod" or "sliver"
-##   pinch   grams a second. A whole pot of soup gets up to four times that: nobody wants to stand there salting for half a minute
+##   pinch   grams a second. A whole pot of soup gets up to four times that out of a bowl that never
+##           empties: nobody wants to stand there salting for half a minute
 ##   dust    its colour, if it isn't white
 ## A vessel whose content changes (a mortar) says it by its part of the kitchen instead:
 ##   strews(held) -> {} or {dry = "cumin" or {cumin = 3.0, salt = 1.0}, grain = .., pinch = .., dust = .., left = grams}
@@ -135,7 +136,7 @@ func _trickle(it: Item, what: Dictionary, dt: float) -> void:
 	var out := it.global_basis.y
 	out = Vector3(out.x, 0, out.z).normalized() * 0.10
 	var land := _under(lip + out * 0.12, it)
-	g = minf(g * _handful(land.item), float(what.get("left", INF)))
+	g = minf(g, float(what.left)) if "left" in what else g * _handful(land.item)      # a bunch of mint is soon gone as it is
 	var grain: String = what.get("grain", "crystal")
 	var look: Array = LOOKS[grain]
 	var n: float = float(_due.get(it.id, _rng.randf())) + g * look[1]
