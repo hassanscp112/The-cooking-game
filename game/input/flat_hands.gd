@@ -1155,7 +1155,9 @@ func _left_hand(dt: float) -> void:
 	if does != _l_does:
 		_l_does = does
 		_l.turn_to()
-	if does == "take":
+	if own:
+		_l.reach(f.affine_inverse() * goal, maxf(float(own.within), dt), dt)
+	elif does == "take":
 		_l.reach(f.affine_inverse() * goal, _long - _t + dt, dt)
 	else:
 		_l.follow(f.affine_inverse() * goal, 0.28 if does == "work" else 0.60, dt)
