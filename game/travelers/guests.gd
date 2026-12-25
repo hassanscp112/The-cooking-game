@@ -20,7 +20,6 @@ const STAYS := 60.0                                      # who has had soup wait
 
 ## where one stands at the counter, and where a bowl goes back to. Seats and ways come from the camp, see paths.gd
 const PUT_Z := 0.47
-const NOT_YET := ["knight", "squire", "soldier", "beekeeper", "hatter"]      # finished, but Hassan hasn't chosen among them
 
 var seats := Paths.seats()
 var kitchen: Kitchen
@@ -70,7 +69,7 @@ func call_one(gift := "") -> int:
 
 ## not the same twice at one fire, as long as there are enough different ones
 func _somebody(strong := false) -> String:
-	var all := Figure.travelers().filter(func(k: String) -> bool: return k not in NOT_YET and (Figure.of(k, "carries") or not strong))
+	var all := Figure.travelers().filter(func(k: String) -> bool: return Figure.of(k, "carries") or not strong)
 	var others := all.filter(func(k: String) -> bool: return not who.values().any(func(t: Traveler) -> bool: return t.kind == k))
 	return (others if others else all).pick_random()
 
