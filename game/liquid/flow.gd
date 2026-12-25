@@ -22,6 +22,7 @@ var shown := Color.BLACK         # what most of the top looks like by now
 var thick := 0.1                 # thick soup comes to rest sooner
 var clear := 0.0                 # 1: water. What falls in there spreads much sooner than in soup
 var busy := 0.0                  # how much is going on, 0 to about 1
+var called := false                # somebody touched it since it was laid to rest, see Liquids._rests_there
 var wild := 0.0                  # the same without the boiling: somebody stirs or pours
 var heavy := 1.0                 # so many times slower than a small pot it starts to turn. It comes to rest more slowly too
 var dots := 128                  # the picture's size: a pot needs more than a bowl
@@ -122,12 +123,19 @@ func begin(c: Color) -> void:
 
 ## a cloud of colour, where something falls in or gives colour away
 func drop(at: Vector2, size: float, c: Color, strength := 1.0) -> void:
+	called = true
 	if _drops.size() < 24:
 		_drops.append([Vector4(at.x, at.y, size, strength), Vector4(c.r, c.g, c.b, 1.0)])
 
 
+## nothing turns in there, and its colours have settled. If nobody sees it they can do that later
+func still(seen: bool) -> bool:
+	return busy < 0.002 and spoon.x > 5.0 and _drops.is_empty() and (not seen or _tired >= 1.0 or not fine and absf(shown.r - goal.r) + absf(shown.g - goal.g) + absf(shown.b - goal.b) < 0.004)
+
+
 ## a ladle is here now and moves like this. `who`: which one, if there may be two of them
 func push(at: Vector2, speed: Vector2, dt: float, who := 0) -> void:
+	called = true
 	speed = speed.limit_length(9.0)
 	var n := _who.find(who)
 	if n < 0:

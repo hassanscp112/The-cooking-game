@@ -25,6 +25,8 @@ for other in b, c:
     for k in a:
         if set(a[k]) != set(other[k]): sys.exit("not the same things in vessel %s: %s" % (k, sorted(set(a[k]) ^ set(other[k]))))
         far = max([far] + [abs(float(a[k][p]) - float(other[k][p])) for p in a[k] if p != "heat"])
+        for p in a[k]:
+            if p != "heat" and abs(float(a[k][p]) - float(other[k][p])) > 6: print("  %s in %s: %s and %s" % (p, k, a[k][p], other[k][p]))
 pot = max(a.values(), key=lambda v: float(v.get("%potato", 0)))
 print("in the pot:", " ".join("%s %s," % x for x in pot.items()))
 print("at most %.1f apart (millilitres, pieces, or hundredths of done)" % far)

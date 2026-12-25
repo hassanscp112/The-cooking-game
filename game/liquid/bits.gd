@@ -751,6 +751,10 @@ func leave(home: int) -> void:
 	_in.erase(home)
 
 
+func any_in(home: int) -> bool:
+	return _in.has(home) and not _in[home].is_empty()
+
+
 func of_things(home: int) -> Array[int]:
 	var out: Array[int] = []
 	for b: Bit in _in.get(home, []):
