@@ -552,3 +552,4 @@ func tidy() -> void:
 func _wipe() -> void:
 	for id: int in beds:
 		beds[id].wipe()
+	loads.wipe()

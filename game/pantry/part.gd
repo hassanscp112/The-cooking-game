@@ -27,6 +27,12 @@ var cards := {
 		grips = [{bar = Vector3(0, 0.022, 0.020), to = Vector3(0, 0.023, 0.090), r = 0.007, back = Vector3(0.5, 1, 0), diag = 30.0, any = true}], points = 0.15},
 }
 
+## what flows out of the cruet and the honey pot, see brew.gd
+var drinks := {
+	oil = {colour = Color(0.93, 0.72, 0.20), tint = 0.8, thick = 0.12, fat = 1.0, cloud = 0.12},
+	honey = {colour = Color(0.80, 0.48, 0.10), tint = 2.0, thick = 0.75, fat = 0.0, cloud = 0.25},
+}
+
 ## rack: Vector2(column from the left, step from the front)
 var crates := {
 	salt = {thing = "salt_cellar", at = Vector3(0.17, -0.505, 0)},

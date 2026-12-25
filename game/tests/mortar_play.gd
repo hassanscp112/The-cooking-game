@@ -49,6 +49,12 @@ func _do(c: String) -> void:
 			var v := thing(w[1])
 			part().crumbs.fly(part().loads.as_lump(got), v.global_position + Vector3(0, 0.15, 0), Vector3.ZERO, part().bed(v))
 		"job":
+			var h_: Item = main.kitchen.flat.hand().held
+			if h_ == null and w.size() > 1:
+				h_ = thing(w[1])
+			if h_:
+				var l_: Node = main.kitchen.get_node("Liquids")
+				print("POURS ", main.kitchen.ask("pours", h_), " ", l_.brews[h_.id].parts if l_.brews.has(h_.id) else "no brew", " ", Hollow.of(h_), " vessel ", l_._vessels.has(h_))
 			print("JOB ", main.kitchen.flat.job, " over ", main.kitchen.flat.over, " held ", main.kitchen.flat.hand().held)
 		"into":
 			var p := thing(w[1]).global_position
