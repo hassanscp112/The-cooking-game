@@ -149,8 +149,8 @@ func _build() -> void:
 
 
 ## sauce out of a ladle, see liquid/liquids.gd
-func poured_on(from: Item, place: Vector3, ml: float, hue: Color) -> bool:
-	return sauces.poured_on(from, place, ml, hue)
+func takes_pour(from: Item, place: Vector3, ml: float, hue: Color) -> bool:
+	return sauces.takes_pour(from, place, ml, hue)
 
 
 ## Salt or powder falls on a fish, see strew/strew.gd: it stays where it fell. With 0 grams the question is only whether it may

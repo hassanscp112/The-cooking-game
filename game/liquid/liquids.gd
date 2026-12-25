@@ -1266,7 +1266,7 @@ func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 	var c: Color = _last_colour.get(from.id, WATER)
 	var strong := clampf(ml / Stream.BEAT / 200.0, 0.1, 1.6)
 	for p in kitchen.parts:                                  # a pizza, a roast: what is poured over them stays there
-		if p.has_method("poured_on") and p.poured_on(from, at, ml, c):
+		if p.has_method("takes_pour") and p.takes_pour(from, at, ml, c):
 			if _rng.randf() < 0.3:
 				drops.splash(at + Vector3.UP * 0.012, c, 0.12 * strong, 0.012)
 			return

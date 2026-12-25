@@ -436,7 +436,7 @@ func _say_strewn(id: int, which: int, what: PackedFloat32Array) -> void:
 # ---------------------------------------------------------------- sauce
 
 ## Something liquid lands here. Everybody's PC works out the stream by itself, so nobody has to be told
-func catches(from: Item, place: Vector3, ml: float, colour: Color) -> bool:
+func takes_pour(from: Item, place: Vector3, ml: float, colour: Color) -> bool:
 	var d := under(place)
 	if d == null or place.y < d.global_position.y - 0.05:
 		return false

@@ -57,6 +57,9 @@ uniform vec4 mark = vec4(0.0);          // where the next cut will go: normal, a
 
 varying vec3 place;
 varying vec3 way;
+#ifdef CRUST
+#include "res://animals/crust.gdshaderinc"
+#endif
 
 #ifdef DICED
 // Chopped smaller: many chips in one mesh, see Dice. UV2.x is the row a chip belongs to, CUSTOM0 where it was in the slice
@@ -216,7 +219,13 @@ void fragment() {
 		shine = max(shine, peeled ? 0.35 : 0.0);
 	}
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
-	c = mix(c, mix(c * done_tint, done * (UV.x < -0.5 ? 1.1 : 1.0), browns), cooked);
+	float much = cooked;
+#ifdef CRUST
+	vec4 roast = crust_at(place, UV.x > -0.5);              // a part of an animal is done from its skin inwards
+	much = max(much, smoothstep(-0.012, 0.010, roast.b - roast.a) * smoothstep(0.0, 0.006, roast.b));
+	c = mix(c, c * vec3(1.05, 0.80, 0.72) + vec3(0.035, 0.012, 0.010), (1.0 - much) * smoothstep(-0.032, -0.004, roast.b - roast.a) * smoothstep(0.004, 0.02, roast.b));      // still pink
+#endif
+	c = mix(c, mix(c * done_tint, done * (UV.x < -0.5 ? 1.1 : 1.0), browns), much);
 	c = mix(c, mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * over_lift, over_pale) * over_tint, over);
 	if (bone_from.w > 0.0 && UV.x < -0.5) {
 		vec3 run = bone_to - bone_from.xyz;
@@ -248,6 +257,19 @@ void fragment() {
 		c += vec3(0.050, 0.043, 0.038) * smoothstep(0.90, 1.10, b) * (1.0 - smoothstep(0.0, 0.40, abs(blotch))) * (0.3 + 1.4 * grain);     // coal is grey where it cracks
 		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, wet) * 0.8);
 	}
+#ifdef CRUST
+	if (roast.b > 0.0) {
+		vec3 spot = floor(place * 480.0) / 480.0;
+		vec3 w = spot * vec3(210.0, 260.0, 190.0) + 2.6 * sin(spot.zxy * vec3(71.0, 58.0, 83.0)) + 1.3 * sin(spot.yzx * vec3(233.0, 197.0, 251.0));
+		float blotch = 0.10 * (sin(w.x) + sin(w.y + 1.0) + sin(w.z + 2.0)) + 0.5 * (0.42 - dot(c, vec3(0.3, 0.5, 0.2)));      // lean meat first, then the fat
+		float grain = fract(sin(dot(spot, vec3(6235.2, 37550.4, 18105.6))) * 43758.55) * 0.45 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.55;
+		float b = roast.r * (1.0 - smoothstep(0.0005, 0.0045, roast.a));
+		b += blotch * 0.6 * smoothstep(0.03, 0.40, b);
+		c = browned(c, b, grain);
+		c += vec3(0.050, 0.043, 0.038) * smoothstep(0.92, 1.12, b) * (1.0 - smoothstep(0.0, 0.40, abs(blotch))) * (0.3 + 1.4 * grain);
+		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, roast.g * 0.4) * (UV.x < -0.5 ? 0.4 : 1.0));
+	}
+#endif
 	c = mix(c, coat.rgb * (0.7 + 0.6 * dot(c, vec3(0.3, 0.5, 0.2))), coat.a);
 	if (dust.a > 0.0) {
 		vec3 crumb = floor(place * 900.0);
