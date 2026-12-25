@@ -8,12 +8,14 @@ func oven() -> Oven:
 	return main.kitchen.get_node("Oven")
 
 
-static func bun(k: Kitchen, grams: float, long: float, at: Vector3, turn := 0.0) -> ShapedDough:
-	var d: Dough = k.make("dough", k.new_id(), Transform3D(Basis(), at))
-	d.start({flour = 0.6 * grams, water = 0.385 * grams, salt = 0.015 * grams}, 0.9)
-	d.risen = 1.0
-	var b := k.get_node("Bakery") as Bakery
-	var s := b.sticks.shape(d, Vector2(1, 0))
+## a raw loaf or bun of good dough, ready to go in
+static func bun(k: Kitchen, grams: float, long: float, at: Vector3, degrees := 0.0) -> ShapedDough:
+	var s: ShapedDough = (k.get_node("Bakery") as Bakery).sticks.rope(at, grams, long, degrees)
+	s.long = maxf(long, s.ball())
+	s.sat = 1.0
+	s.puff = 0.9
+	s.fit()
+	s.look()
 	return s
 
 
@@ -56,6 +58,23 @@ func _do(c: String) -> void:
 				print("SEE held ", it2.kind, " at ", o.room.to_local(it2.global_position).snappedf(0.01), " its z ", (o.room.global_basis.inverse() * it2.global_basis.z).snappedf(0.01), " fist on ", k.flat.hand().fist_on().snappedf(0.01), " = ", o.room.to_local(it2.global_transform * k.flat.hand().fist_on()).snappedf(0.01), " cook ", o.room.to_local(k.my_cook().head).snappedf(0.01))
 			print("SEE stacks ", k.get_node("Woods").stacks.map(func(q: WoodStack) -> Array: return [q.parts.size(), o.room.to_local(q.global_position).snappedf(0.01)]))
 			print("SEE hands ", k.my_cook().hands.map(func(h: Hand) -> String: return h.held.kind if h.held else "-"), " job ", k.flat.job, " over ", k.flat.over.kind if k.flat.over else "-")
+		"hold":                                             # hold KIND: a new one is in the hands
+			var me := k.my_cook()
+			var at := Vector3(me.place.x, 0.9, me.place.y) - me.facing().z * 0.5
+			var it := k.make(w[1], k.new_id(), Transform3D(me.facing(), at))
+			it.freeze = true
+			k.flat._spot = Vector3.INF
+			k.flat._start_take(it)
+			await get_tree().create_timer(0.6).timeout
+			print("SEE holds ", k.my_cook().hands.map(func(h: Hand) -> String: return h.held.kind if h.held else "-"))
+		"which":                                            # which vessels go through the mouth
+			var J := load("res://input/jobs/oven_pot.gd")
+			var seen := {}
+			for it in k.items:
+				if not seen.has(it.kind) and (Hollow.of(it) != null or Frying.fries(it)):
+					seen[it.kind] = "%s round %.3f tall %.3f" % ["yes" if J.goes_in(it) else "no", it.round_part(), J._tall(it)]
+			for n in seen:
+				print("SEE vessel ", n, " ", seen[n])
 		"times":
 			for h: Hearth in [oven().hearth]:
 				h.set_meta("times", float(w[1]))

@@ -1,8 +1,9 @@
 extends HandJob
 ## Pots and pans in the oven. With one in the hand point into the mouth and press: it goes in and stands on the hot floor. An empty hand takes it out
 ## again, the mittens are thick enough for a handle. What is wider or higher than the mouth stays outside.
+## A pot with two handles goes in lengthwise: one hand leads it, and the other one takes hold again as soon as it is outside.
 
-const BEFORE := 0.80             # so far from the middle of the oven it waits, metres
+const BEFORE := 0.76             # so far from the middle of the oven its rim waits, metres
 const WIDEST := 0.165
 const HIGHEST := 0.235
 const OVER := 0.035              # so high over the floor it goes in
@@ -29,7 +30,7 @@ func either() -> bool:
 
 ## is it a vessel that goes through the mouth?
 static func goes_in(v: Item) -> bool:
-	return v != null and (Hollow.of(v) != null or Frying.fries(v)) and v.round_part() <= WIDEST and _tall(v) <= HIGHEST and not v is Peel
+	return v != null and not v.card.get("dips", false) and v.card.get("sound") != "wood" and v.round_part() >= 0.06 and (Hollow.of(v) != null or Frying.fries(v)) and v.round_part() <= WIDEST and _tall(v) <= HIGHEST and not v is Peel
 
 
 static func _tall(v: Item) -> float:
@@ -57,6 +58,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if not hit.collider == _o.body or not goes_in(held) or not (_o.inside(hit.position) or _o.before(hit.position)):
 		return null
 	var near: Vector3 = _o.room.to_local(hit.position)            # not further in than one can reach
+	if held.card.grips[0].has("rim"):                            # the arm goes in beside it
+		near.x = minf(near.x, 0.15 - held.round_part())
 	var spot: Variant = _o.free_spot(_o.room.to_global(Vector3(near.x, 0, clampf(near.z, 0.02, 0.22))), held.round_part())
 	if spot == null:
 		return null
@@ -95,9 +98,25 @@ func pace() -> float:
 
 
 ## along the way through the mouth: 0 before it, 1 where it stands. First straight in, then to the side
+## where one takes hold of it on the side of the mouth, a hair to the right
+func _near_grip(at: Transform3D, side: float) -> Transform3D:
+	var inv := at.affine_inverse()
+	var z := _o.room.global_basis * Vector3(0.25 * side, 0, 1.0).normalized()
+	return Grips.best(_it.card, side, inv * (at.origin + z * _it.wide() + Vector3.UP * 0.08), inv.basis * z)
+
+
+## the handle in this hand comes to your side: it has to be in the mouth and not in the clay beside it
+func _lengthwise(b: Basis, g: Transform3D) -> Basis:
+	var out := b * Vector3(g.origin.x, 0, g.origin.z)
+	if out.length() < 0.04 or _it.card.grips[0].has("rim"):
+		return b
+	var z := _o.room.global_basis * Vector3(-0.45 * _o.room.to_local(_to).x, 0, 1.0)
+	return Basis(Vector3.UP, atan2(z.x, z.z) - atan2(out.x, out.z)) * b
+
+
 func _way(k: float, high: float) -> Vector3:
 	var a := _o.room.to_local(_to)
-	var z := lerpf(BEFORE, a.z, k)
+	var z := lerpf(BEFORE + _it.round_part(), a.z, k)
 	return _o.room.to_global(Vector3(a.x * smoothstep(0.62, minf(a.z, 0.5), z), a.y + high, z))
 
 
@@ -109,9 +128,12 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 		return h.aim
 	match _part:
 		WAY, IN, DOWN:
-			var b := f._turned(_to, true)
+			var b := _lengthwise(f._turned(_to, true), h.use)
 			if _part == WAY:
 				if _t > 0.24:
+					f._let_go_left()
+					if _it.card.grips[0].has("rim"):                    # the hand goes round the rim to your side of it
+						f.cook.kitchen.shift(h, _near_grip(_it.global_transform, h.side), 0.18)
 					_go(IN)
 				return Transform3D(b, _way(0.0, OVER))
 			if _part == IN:
@@ -123,8 +145,9 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 				_leave()
 			return goal
 		REACH:
-			f._spot = _it.global_position
-			f._choose_grip(h, _it)
+			h.grip = _near_grip(_it.global_transform, h.side)
+			h.reach_to = _it
+			h.near = smoothstep(0.25, 0.45, _t)
 			var at := _it.global_transform * h.grip
 			h.mood = "reach"
 			var k := smoothstep(0.10, 0.42, _t)
@@ -143,6 +166,13 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 		OUT:
 			if _t > 0.50:
 				_stop()
+				h.reach_to = null
+				if _it.card.has("two") and f.one_free():        # outside the other hand takes hold of it too
+					var o := f.other()
+					var from := _it.global_transform.affine_inverse()
+					var g := _it.easy_grip(o.side, from * (_it.global_position * 2.0 - _it.global_transform * h.use.origin), from.basis * f._arm(_it.global_position, o.side))
+					o.catch_in = 0.22
+					f.cook.kitchen.grab(o, _it, g)
 			return Transform3D(_b, _way(1.0 - smoothstep(0.08, 0.48, _t), OVER * smoothstep(0.0, 0.10, _t)))
 	return h.aim
 

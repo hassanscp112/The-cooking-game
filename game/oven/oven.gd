@@ -16,6 +16,7 @@ const HEATS := 0.0042            # a second: from cold to hot in four minutes
 const COOLS := 0.0036            # it stays hot for about three minutes when the flames have sunk
 const KEEPS := 0.0009            # and much longer behind the door
 const CHOKED := 0.10             # so much air the fire gets behind the door
+const CLOSED := 0.10             # so much more heat there is on every side behind the door
 const STAYS := 260.0             # seconds until only a third of the raked embers still glows
 const AROUND := 24
 const RINGS := 6
@@ -144,11 +145,18 @@ func heat_at(place: Vector3, facing := Vector3.ZERO) -> float:
 	var p := room.to_local(place)
 	if p.y < -0.02 or p.y > 0.40 or p.z > 0.44 or Vector2(p.x / 0.47, p.z / 0.49).length() > 1.0:
 		return 0.0
-	var dome := hot * 0.42 * Heat.seen(facing, Vector3.UP)
-	var ground := hot * 0.40 * Heat.seen(facing, Vector3.DOWN)
+	var h := _even()
+	var dome := h * 0.42 * Heat.seen(facing, Vector3.UP)
+	var ground := h * 0.40 * Heat.seen(facing, Vector3.DOWN)
 	var to := BLAZE - p
 	var near := 0.030 / (0.030 + maxf(0.0, to.length_squared() - 0.02))
-	return clampf(dome + ground + (burns * 0.80 + hearth.embers * 0.20) * near * 0.82 * Heat.seen(facing, room.global_basis * to + Vector3.UP * 0.1), 0.0, 1.0)
+	var air := h * CLOSED if shut() else 0.0
+	return clampf(dome + ground + air + (burns * 0.80 + hearth.embers * 0.20) * near * 0.82 * Heat.seen(facing, room.global_basis * to + Vector3.UP * 0.1), 0.0, 1.0)
+
+
+## Behind the door the air stands still, hot all round and damp: a cool oven bakes better than open, a very hot one is gentler
+func _even() -> float:
+	return minf(hot * 1.25, 0.44 + 0.44 * hot) if shut() else hot
 
 
 ## for whatever stands in there with a floor of its own: a pot, a pan. The dome cooks from above too, see pan/skillet.gd
@@ -462,8 +470,10 @@ func _count_steam(dt: float) -> void:
 		var c: Crusting = it.baking if it is ShapedDough or it is Loaf else null
 		if c:
 			var sum := c.sum_up()
+			var damp := 0.3 * clampf(1.2 - c.heart, 0.0, 1.0)       # out of its middle, and more from its skin
 			for x in c.wet:
-				_wet += x / c.wet.size() * clampf(c.hot * 1.5, 0.0, 1.0) * 0.4
+				damp += x / c.wet.size() * 0.8
+			_wet += damp * clampf(c.hot * 1.5, 0.0, 1.0)
 			_burnt = maxf(_burnt, smoothstep(0.02, 0.25, sum.y))
 		elif it is Dough and pizzas and pizzas.all.has(it.id):
 			_wet += 0.35 * clampf(hot * 1.5, 0.0, 1.0)

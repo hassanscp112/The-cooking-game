@@ -77,6 +77,8 @@ func _process(dt: float) -> void:
 		shelve(true)
 		reset_physics_interpolation()
 		kitchen._still[id] = false
+	elif holders.is_empty() and carrier == null and not shelved and mine() and global_position.distance_to(home.origin) < 0.06:
+		lean()
 	if stands != was and stands:
 		Sfx.play("wood", there.origin, 0.6, 0.62)
 		Sfx.buzz(18)
