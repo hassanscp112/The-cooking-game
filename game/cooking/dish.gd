@@ -69,7 +69,7 @@ static func sum(said: Dictionary) -> Dictionary:
 	var bites: Array = said.get("bites", [])
 	var brew: Brew = said.get("brew")
 	var grams := brew.amount() if brew else 0.0
-	var tastes := Flavour.of_liquid(brew.parts) if brew else {}
+	var tastes := Flavour.of_liquid(brew.parts.merged(brew.melted)) if brew else {}
 	var kinds := {}
 	var shares := {raw = 0.0, right = 0.0, over = 0.0, burnt = 0.0}
 	var solid := 0.0

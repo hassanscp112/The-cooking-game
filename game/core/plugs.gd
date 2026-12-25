@@ -9,6 +9,7 @@ class_name Plugs
 ##   var foods := {lemon = {...}}            how they take the knife, see foods.gd
 ##   var shapes := {lemon = {...}}           made by tools/art/make_food.py together with the model
 ##   var drinks := {tea = {...}}             new liquids, see brew.gd
+##   var sounds := "res://tea/sound/"        its own recordings, cut by tools/sound/cut.py ... part=tea, see sfx.gd
 ##   var crates := {potato = {...}}          what never runs out, see pantry/pantry.gd
 ##   var chalk := {potato = {...}}           its little picture on the slate, see pantry/slate.gd
 ##

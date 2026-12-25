@@ -4,7 +4,7 @@ extends Node
 ## Fingers: phone (show the buttons), touch K X Y, slide K X Y S, lift_finger K
 ## Commands: start, title, wait S, on NAME [S] [x y z] (look at a thing), to X Y Z [S] (look at a place), down, up, click,
 ##           drag X Y S (movement while a job runs), circle TURNS S, yaw A, pitch A, walk X Y S, sprint 0/1, hop, friend [S], where WORD, go X Z (stand there),
-##           shot NAME, cam X Y Z TX TY TZ FOV, mycam, say
+##           shot NAME, cam X Y Z TX TY TZ FOV, mycam, say, only KIND.., bring KIND.., season NAME GRAMS, faces WORD
 
 var main: Main
 var out := ""
@@ -35,12 +35,18 @@ func _ready() -> void:
 	out = a[0]
 	main = Main.new()
 	main.name = "Main"
+	_prepare()
 	get_tree().root.add_child.call_deferred(main)
 	await get_tree().create_timer(0.3).timeout
 	RenderingServer.render_loop_enabled = false            # only draw when a picture is taken
 	for c in a[1].split(";"):
 		await _do(c.strip_edges())
 	get_tree().quit()
+
+
+## before it goes into the tree
+func _prepare() -> void:
+	pass
 
 
 var _watch := false
@@ -79,7 +85,7 @@ func _do(c: String) -> void:
 			var t := ""
 			for it in main.kitchen.items:
 				t += "%s " % it.global_position.snappedf(0.01)
-			var d: Dough = main.kitchen.items[1]
+			var d: Dough = thing("dough")
 			var hs := 0.0
 			for k in Dough.N:
 				hs += d.h[k] * (k % 17)
@@ -128,6 +134,19 @@ func _do(c: String) -> void:
 			main.kitchen.bring_table(w[1])
 		"meal":                                              # meal KIND KIND...: as if somebody got it, for the slate
 			main.kitchen.get_node("Slate")._add(PackedStringArray(w.slice(1)))
+		"hour":                                             # hour H: the clock is put there
+			main.kitchen.get_node("Day").set_to(float(w[1]))
+			await get_tree().create_timer(0.25).timeout
+		"gate":                                             # gate East|West 0..1: how far it stands open
+			for g in main.find_children("Way_" + w[1], "", true, false):
+				if g is Gate:
+					g.open = float(w[2])
+		"clock":                                             # the clock goes; clock now: what it says
+			main.kitchen.get_node("Day").running = true
+			if w.size() > 1:
+				print("CLOCK %.4f %d" % [Day.hour, Day.number])
+		"morning":
+			main.kitchen.get_node("Day").to_morning()
 		"wait":
 			await get_tree().create_timer(float(w[1])).timeout
 		"on":
@@ -273,6 +292,29 @@ func _do(c: String) -> void:
 				if it is Food and it.root == root:
 					main.kitchen.get_node("Liquids")._given[it.id] = minf(float(w[2]), 1.0)
 					it.set_cooked(float(w[2]))
+		"only":                                             # only KIND ...: exactly these ingredients on the cart. bring KIND ...: these too
+			(main.kitchen.get_node("Pantry") as Pantry).only(Array(w.slice(1)))
+		"bring":
+			(main.kitchen.get_node("Pantry") as Pantry).bring(Array(w.slice(1)))
+		"season":                                           # season NAME GRAMS: salt into it
+			(main.kitchen.get_node("Liquids") as Liquids).season(thing(w[1]), {"~salt": float(w[2])})
+		"faces":                                            # what the tasting spoon and the friends' hoods show, and what the pantry has
+			var tasting := Tasting.at(main.kitchen)
+			print("FACES %s spoon %s hoods %s pantry %s" % [w[1], tasting._spoons.values().map(func(x: Dictionary) -> String: return x.word if x.left > 0.0 else "-"),
+				tasting._hoods.values().map(func(x: Dictionary) -> String: return x.face.shown if x.face.shown else "-"), ",".join((main.kitchen.get_node("Pantry") as Pantry)._here)])
+		"brew":                                             # brew NAME DEGREES KIND ML KIND ML ...: this is in it now
+			var what := {}
+			for i in range(3, w.size() - 1, 2):
+				what[w[i]] = float(w[i + 1])
+			main.kitchen.get_node("Liquids").brews[thing(w[1]).id] = Brew.new(what, float(w[2]))
+		"tea":                                              # what is steeping, and what is in every vessel of the tea corner
+			var l: Liquids = main.kitchen.get_node("Liquids")
+			var t: Node = main.kitchen.get_node("Tea")
+			print("TEA steeps ", t.steeps, " sugar ", t.sugar)
+			for it in main.kitchen.items:
+				if it.kind in ["quri", "kettle", "glass"] and l.brews[it.id].amount() > 0.5:
+					var b: Brew = l.brews[it.id]
+					print("   %s %.1f degrees %s %s" % [it.kind, b.heat, b.parts, b.melted])
 		"watch":
 			_watch = not _watch
 		"pieces":                                           # how every piece of a food lies: place, size, how far it has tipped over
@@ -315,7 +357,7 @@ func _do(c: String) -> void:
 ## what the busy pieces of script cost, in thousandths of a second. A slow phone needs about 6 to 10 times as long
 func _bench() -> void:
 	var k := main.kitchen
-	var d: Dough = k.items[1]
+	var d: Dough = thing("dough")
 	var c := k.my_cook()
 	var h := c.hands[0]
 	h.aim = Transform3D(Basis(Vector3.UP, PI), d.global_position + Vector3(0, 0.045, 0))

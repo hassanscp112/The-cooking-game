@@ -1,0 +1,130 @@
+class_name Menu
+extends Node
+## Brings the pointer, a finger, keys or a controller to the start (title.gd) and to the slate (board.gd).
+## At the start: point at a word in the soup and press. Everywhere: Esc, Back or B goes one step back.
+
+signal start
+
+var title: Title
+var hud: Hud
+var view: PixelView
+var _pressed := ""
+var _keys := false               # somebody uses keys: the pointer has to move again before it counts
+var _busy := false
+
+
+func words() -> Array[String]:
+	var out: Array[String] = ["COOK", "JOIN", "SETTINGS"]
+	if not OS.has_feature("mobile"):
+		out.append("QUIT")
+	return out
+
+
+func open() -> void:
+	_busy = false
+	_pressed = ""
+	title.open(words())
+	_pointer(true)
+
+
+## a mitten with one finger out, instead of the arrow
+func _pointer(on: bool) -> void:
+	if not on or DisplayServer.get_name() == "headless":
+		Input.set_custom_mouse_cursor(null)
+		return
+	var rows: Array = Marks.PICTURES.finger
+	var k := maxi(2, roundi(get_window().size.y / 240.0))
+	var w: int = rows[0].length()
+	var i := Image.create((w + 2) * k, (rows.size() + 2) * k, false, Image.FORMAT_RGBA8)
+	for pass_ in 2:
+		for y in rows.size():
+			for x in w:
+				if rows[y][x] == "#":
+					if pass_ == 0:
+						i.fill_rect(Rect2i(x * k, y * k, 3 * k, 3 * k), Hud.INK)
+					else:
+						i.fill_rect(Rect2i((x + 1) * k, (y + 1) * k, k, k), Marks.CHALK)
+	Input.set_custom_mouse_cursor(ImageTexture.create_from_image(i), Input.CURSOR_ARROW, Vector2(4 * k + k * 0.5, k))
+
+
+func _process(_dt: float) -> void:
+	if title.on:
+		title.still = hud.board.open() or title.flying()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not title.on or title.flying():
+		return
+	if hud.board.open():
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not hud.board.covers(e.position):
+			hud.board.back()                                 # beside the slate: away with it
+		return
+	if e is InputEventMouseMotion or e is InputEventMouseButton:
+		var at := view.to_view(e.position)
+		if e is InputEventMouseMotion and _keys and e.relative.length() < 2.0:
+			return
+		_keys = false
+		title.point(at)
+		var w := title.word_at(at)
+		_over(w)
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				_pressed = w
+			else:
+				if w != "" and w == _pressed:
+					choose(w)
+				_pressed = ""
+				if e.device == InputEvent.DEVICE_ID_EMULATION:       # the finger is gone, and the spoon with it
+					title.point(Vector2.INF)
+					_over("")
+	elif e.is_action_pressed("ui_accept"):
+		if title.over:
+			choose(title.over)
+		else:
+			_step(0)
+	else:
+		for k: Array in [["ui_down", 1], ["ui_right", 1], ["ui_up", -1], ["ui_left", -1]]:
+			if e.is_action_pressed(k[0], true):
+				_step(k[1])
+
+
+func _over(w: String) -> void:
+	if w != title.over:
+		title.over = w
+		if w:
+			title.lift(w)
+
+
+func _step(by: int) -> void:
+	_keys = true
+	title.point(Vector2.INF)
+	var list := title.words
+	var i := list.find(title.over)
+	_over(list[posmod(i + by, list.size())] if i >= 0 else list[0])
+
+
+func choose(w: String) -> void:
+	if _busy:
+		return
+	title.dunk(w)
+	match w:
+		"COOK":
+			_busy = true
+			await get_tree().create_timer(0.30).timeout
+			start.emit()
+		"JOIN":
+			hud.board.show_page("join", title.cam)
+		"SETTINGS":
+			hud.board.show_page("settings", title.cam)
+		"QUIT":
+			_busy = true
+			await get_tree().create_timer(0.55).timeout
+			get_tree().quit()
+
+
+## Esc and its relatives. True if there was something to go back from
+func back() -> bool:
+	if hud.board.open():
+		hud.board.back()
+		return true
+	return false
