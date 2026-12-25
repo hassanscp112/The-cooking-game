@@ -16,7 +16,10 @@ Without the add-on, the keys, the internet or Steam the other doors stay shut an
     tools/online/get.sh                      # Epic's add-on (EOSG 3.1.0), the Windows engine with Steam in it, the keys
     godot --headless --path game --import    # twice: the first time may crash after its work is done
 
-Neither goes into the repository. The keys lie in the project's files, `build/epic-keys.cfg`:
+As long as there are no keys, Epic's add-on is left out: then Windows has only the two Steam files next to it, and the phone
+is built the simple way, without Gradle.
+
+None of it goes into the repository. The keys lie in the project's files, `build/epic-keys.cfg`:
 
     [epic]
     product_id=""
@@ -29,7 +32,7 @@ They come from Epic's Developer Portal (dev.epicgames.com/portal), product "The 
 policy "Peer2Peer", which allows signs (lobbies) and connections and nothing else. The keys end up inside the finished
 game, as in every game with Epic's service, so that policy is what keeps them harmless.
 
-The export says "Online play is in this build", or warns "NO ONLINE PLAY in this build".
+The export says "Joining by code is in this build" and "Steam is in this build", or warns "NO CODES" and "NO STEAM".
 
 **Windows:** five files now lie next to the exe and have to travel with it:
 

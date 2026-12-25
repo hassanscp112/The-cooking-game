@@ -11,7 +11,10 @@ FROM="https://github.com/3ddelano/epic-online-services-godot/releases/download/$
 COMMIT=705827e9978e97994f90c3cf7cd3923047fa6a50
 KEYS=${1:-/mnt/project-files/build/epic-keys.cfg}
 HERE=addons/epic-online-services-godot
-if [ "$(cat $HERE/VERSION 2>/dev/null)" != "$OURS" ]; then
+if [ ! -f "$KEYS" ]; then                                # of no use without keys, and it makes the Android build a long one
+	echo "No keys ($KEYS), so Epic's add-on stays out: no joining by code from far away. Steam and Wi-Fi work."
+	[ ! -d $HERE ] || echo "There is an old copy in game/$HERE. Take it away before a build."
+elif [ "$(cat $HERE/VERSION 2>/dev/null)" != "$OURS" ]; then
 	T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 	get() {
 		curl -sSfL --retry 3 -o "$T/$1.zip" "$FROM-$1-$COMMIT.zip"
@@ -42,7 +45,6 @@ if [ "$(cat online/steam/VERSION 2>/dev/null)" != "$S" ]; then
 	touch online/steam/.gdignore; echo "$S" > online/steam/VERSION
 fi
 echo "Steam $S for Windows is in place."
-if [ -f "$KEYS" ]; then mkdir -p online; cp "$KEYS" online/keys.cfg; echo "Online add-on $V and the keys are in place."
-else echo "Online add-on $V is in place, but there are no keys ($KEYS). Without them the game plays over Wi-Fi only."; fi
+if [ -f "$KEYS" ]; then mkdir -p online; cp "$KEYS" online/keys.cfg; echo "Online add-on $V and the keys are in place."; fi
 echo "Now let Godot read it in, twice, because the first time may crash after its work is done (a Godot bug):"
 echo "  godot --headless --path game --import; godot --headless --path game --import"

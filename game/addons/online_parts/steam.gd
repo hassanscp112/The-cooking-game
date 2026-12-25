@@ -22,6 +22,8 @@ func _get_export_options_overrides(p: EditorExportPlatform) -> Dictionary:
 
 
 func _export_begin(_features: PackedStringArray, _debug: bool, _path: String, _flags: int) -> void:
+	if get_export_platform().get_os_name() != "Windows":
+		return
 	if not _there(get_export_platform()):
 		push_warning("NO STEAM in this build. Run tools/online/get.sh first.")
 		return
