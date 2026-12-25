@@ -306,11 +306,11 @@ func _grilling() -> void:
 	var m: Manqal = k.get_node("Manqal")
 	m.coals.settled()
 	for i in 3:
-		k.remove_item(Manqal.FIRST + Manqal.SKEWER + 2 + i)
+		k.remove_item(Manqal.iron(2 + i))
 	await wait(0.2)
 	var all := threaded(5)
 	var raw: float = (all[0] as Shrimp).curl()
-	m.lay(iron(), 3)
+	m.lay(iron(), 9)
 	await wait(0.4)
 	var th := sea().threads
 	var first: Threads.Bit = th.on[iron().id][0]

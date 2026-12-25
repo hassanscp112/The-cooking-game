@@ -4,7 +4,7 @@ extends "res://tests/moving.gd"
 
 
 func tests() -> Array[Callable]:
-	var burgers := k.get_node_or_null("Burger") as Burgers       # its plate lies over half of the manqal, and it takes balls out of the basin: not here
+	var burgers := k.get_node_or_null("Burger") as Burgers       # it takes balls out of the basin: not here
 	if burgers:
 		k.vanish(burgers.plate)
 		k.parts.erase(burgers)
@@ -58,6 +58,17 @@ func _camp_heat() -> void:
 
 func part() -> Manqal:
 	return k.get_node("Manqal")
+
+
+const SPREAD := [0, 2, 4, 6, 9, 11, 13, 15]        # eight irons from the gentle end to the hot one
+const TOGETHER := [5, 6, 7, 8, 9, 10, 11, 12]      # and side by side, where a hand reaches them all
+
+
+## stands before the manqal on the cooks' side, right in front of this place of the world, and looks at it
+func at_manqal(look: Vector3, aside := 0.0) -> void:
+	var m := part()
+	var p := m.to_global(Vector3(clampf(m.to_local(look).x + aside, -0.6, 0.6), 0, -0.65))
+	await stand(p.x, p.z, look)
 
 
 ## squeezes along the iron the way a player does: there and back over `from`..`to`, once in `round_` seconds
@@ -133,7 +144,9 @@ func _squashing() -> void:
 	var sk := thing("skewer", 1) as Skewer
 	var bowl := thing("basin") as Basin
 	bowl.fill_with(Manqal.first_mix())
-	await take(sk)
+	await at_manqal(sk.global_transform * Vector3(0, 0, -0.1))
+	await click()
+	await wait(0.9)
 	sk = f.hand().held as Skewer                              # they lie close together, one of them
 	check("takes a skewer", sk != null)
 	var had := bowl.mix.grams()
@@ -169,13 +182,13 @@ func grill(secs: float, turns := 8.0, fans := 0.0) -> void:
 	m.irons.seat()
 	for n in int(secs * 4.0):
 		if turns > 0.0 and n % int(turns * 4.0) == int(turns * 4.0) - 1:
-			m.turn(255, 1.0)
+			m.turn((1 << Manqal.PLACES) - 1, 1.0)
 			for o: Dictionary in m.slots:
 				o.roll = o.goal
 			m._hold_skewers(0.0)
 			m.irons.seat()
 		if fans > 0.0 and n % int(fans * 4.0) == 0:
-			for x in [-0.25, 0.0, 0.25]:
+			for x in [-0.6, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6]:
 				m.blow(x, 0.6)
 		m.coals.step(0.1)
 		m.coals.step(0.15)
@@ -183,14 +196,19 @@ func grill(secs: float, turns := 8.0, fans := 0.0) -> void:
 		m.coals._flying(0.25)
 
 
-func full(n: int, mix: Mix = null) -> Array:
+func full(n: int, mix: Mix = null, where := SPREAD) -> Array:
 	var out := []
+	for i in Manqal.SKEWERS - Butcher.RACK:                    # the others out of the way
+		var o := part().slot_of(Manqal.iron(i))
+		if o >= 0:
+			part().slots[o].id = -1
 	for i in n:
-		var s: Skewer = k.thing(Manqal.FIRST + Manqal.SKEWER + i)
+		var s: Skewer = k.thing(Manqal.iron(i))
 		s.meat.made((mix if mix else Manqal.first_mix()).copy().take(300.0), 300.0)
-		if part().slot_of(s.id) < 0:
-			part()._lay(s.id, i, 0.0)
+		part()._lay(s.id, where[i], 0.0)
 		out.append(s)
+	for i in range(n, Manqal.SKEWERS - Butcher.RACK):
+		part()._lay(Manqal.iron(i), part().free_slot(Manqal.slot_x(where[i % 8])), 0.0)
 	return out
 
 
@@ -231,7 +249,7 @@ func _grilling() -> void:
 	check("and dry it out", j.done > 1.35, j.done)
 	# fire that is too hot: black outside, raw inside
 	m.coals.settled()
-	for i in Coals.N:
+	for i in m.coals.cells:
 		m.coals.hot[i] = 1.0
 		m.coals.wild[i] = 1.0
 	s = full(8)
@@ -288,7 +306,7 @@ func _lighting() -> void:
 	await click()
 	await wait(0.8)
 	check("takes it out", f.hand().held == b and b.burns())
-	await stand(1.0, -1.12, m.global_position + Vector3.UP * 0.1)
+	await at_manqal(m.global_position + Vector3.UP * 0.1)
 	f.grip = true
 	await wait(1.5)
 	check("nothing burns without charcoal", m.coals.glow == 0.0)
@@ -297,7 +315,7 @@ func _lighting() -> void:
 	m.tip(0.0, 0.0, 1.0)
 	m.tip(-0.2, 0.0, 1.0)
 	m.tip(0.2, 0.0, 1.0)
-	await stand(1.0, -1.12, m.global_position + Vector3.UP * 0.1)
+	await at_manqal(m.global_position + Vector3.UP * 0.1)
 	check("the stick says light", f.job == "light", f.job)
 	f.grip = true
 	var t := 0.0
@@ -313,7 +331,7 @@ func _lighting() -> void:
 		for h in m.coals.hot:
 			n += int(h >= 0.3)
 		return n
-	var calm := Coals.new()
+	var calm := Coals.new(2, Manqal.BED)
 	calm.unpack(m.coals.pack())
 	var at: int = lit.call()
 	for i in 200:
@@ -325,7 +343,7 @@ func _lighting() -> void:
 	var slow := 0
 	for h in calm.hot:
 		slow += int(h >= 0.3)
-	print("lit at first %d, 20 s later %d, fanned %d of %d" % [at, slow, lit.call(), Coals.N])
+	print("lit at first %d, 20 s later %d, fanned %d of %d" % [at, slow, lit.call(), m.coals.cells])
 	check("the glow creeps on by itself", slow > at + 4)
 	check("and faster when somebody fans", lit.call() > slow * 1.3, lit.call())
 	await stand(-0.25, -1.12, Vector3(-0.25, 1.0, -0.64))
@@ -338,84 +356,85 @@ func _lighting() -> void:
 func _laying_turning() -> void:
 	var m := part()
 	m.coals.settled()
-	full(3)
-	var s: Skewer = k.thing(Manqal.FIRST + Manqal.SKEWER + 1)
-	await stand(1.0, -1.12, m.place_of(1) * Vector3(0, 0, -0.1))
+	full(3, null, TOGETHER)
+	var s: Skewer = k.thing(Manqal.iron(1))
+	var at := m.slot_of(s.id)
+	await at_manqal(m.place_of(at) * Vector3(0, 0, -0.1))
 	check("a hand on it says turn", f.job == "turn", f.job)
 	await click()
 	await wait(0.8)
-	check("a click takes the skewer", f.hand().held == s and m.slot_of(s.id) < 0, m.slots[1].id)
-	await stand(1.0, -1.12, m.place_of(1) * Vector3(0, 0, -0.15))
+	check("a click takes the skewer", f.hand().held == s and m.slot_of(s.id) < 0, m.slots[at].id)
+	await at_manqal(m.place_of(at) * Vector3(0, 0, -0.15))
 	check("with it in the hand it says lay", f.job == "lay", f.job)
 	await click()
 	await wait(1.0)
-	check("and it lies in the notch again", f.hand().held == null and m.slot_of(s.id) == 1 and s.global_position.distance_to(m.place_of(1).origin) < 0.02, [m.slot_of(s.id), s.global_position])
+	check("and it lies in the notch again", f.hand().held == null and m.slot_of(s.id) == at and s.global_position.distance_to(m.place_of(at).origin) < 0.02, [m.slot_of(s.id), s.global_position])
 	# one swipe turns all it passes
 	var was := []
 	for x: Dictionary in m.slots:
 		was.append(x.goal)
-	await stand(1.0, -1.12, m.place_of(0).origin + Vector3(0, 0, -0.05))
+	await at_manqal(m.place_of(at - 2) * Vector3(0, 0, 0.05))
 	f.grip = true
 	await wait(0.15)
 	for n in 50:
-		f.drag += Vector2(-0.62 / 50.0, 0)
+		f.drag += Vector2(-0.80 / 50.0, 0)
 		await get_tree().process_frame
 	await wait(0.4)
 	f.grip = false
 	await wait(0.4)
 	var over := 0
-	for i in 8:
+	for i in Manqal.PLACES:
 		over += int(absf(angle_difference(m.slots[i].goal, was[i])) > 2.0)
 	check("one swipe turns them all over", over == m.slots.filter(func(x: Dictionary) -> bool: return x.id >= 0).size() and over >= 5, over)
 	check("nobody took one", f.hand().held == null)
-	var g: float = m.slots[2].goal
-	await stand(1.0, -1.12, m.place_of(2).origin + Vector3(0, 0, -0.05))
+	var g: float = m.slots[at + 1].goal
+	await at_manqal(m.place_of(at + 1) * Vector3(0, 0, 0.05))
 	f.grip = true
 	await wait(0.8)
 	f.grip = false
 	await wait(0.4)
-	check("held still, only this one turns", absf(angle_difference(m.slots[2].goal, g)) > 2.0 and f.hand().held == null)
+	check("held still, only this one turns", absf(angle_difference(m.slots[at + 1].goal, g)) > 2.0 and f.hand().held == null)
 
 
 func _coal_and_fan() -> void:
 	var m := part()
 	m.coals.empty()
 	var b: Item = k.thing(Manqal.FIRST + Manqal.CHARCOAL)
-	await stand(0.95, -1.12, b.global_position + Vector3.UP * 0.1)
+	await at_manqal(b.global_position + Vector3.UP * 0.1)
 	await click()
 	await wait(0.8)
 	check("takes the charcoal", f.hand().held == b)
-	await stand(1.0, -1.12, m.global_position + Vector3(0.2, 0.1, 0))
+	await at_manqal(m.to_global(Vector3(0.6, 0.1, 0)))
 	check("it says tip", f.job == "coal", f.job)
 	f.grip = true
 	await wait(0.8)
 	for n in 140:
-		f.drag += Vector2(0.60 / 140.0, 0)
+		f.drag += Vector2(0.80 / 140.0, 0)
 		await get_tree().process_frame
 	f.grip = false
 	await wait(0.6)
 	var sum := 0.0
 	for a in m.coals.amount:
-		sum += a / Coals.N
+		sum += a / m.coals.cells
 	check("one swipe fills most of it", sum > 0.4, sum)
 	k.release(f.hand())
 	k.go_home(b)
 	await wait(0.5)
 	m.coals.settled()
-	var a := m.coals.hot[Coals.cell(0.0, 0.0)]
+	var a := m.coals.hot[m.coals.cell(0.0, 0.0)]
 	var fan: Item = k.thing(Manqal.FIRST + Manqal.FAN)
-	await stand(1.2, -1.12, fan.global_transform * Vector3(0.1, 0, -0.2))
+	await at_manqal(fan.global_transform * Vector3(0.1, 0, -0.2))
 	await click()
 	await wait(0.8)
 	check("takes the fan", f.hand().held == fan)
-	await stand(1.0, -1.12, m.global_position + Vector3(0.0, 0.1, 0))
+	await at_manqal(m.to_global(Vector3(0.0, 0.1, 0)))
 	check("it says fan", f.job == "fan", f.job)
 	f.grip = true
 	await wait(0.4)
 	for n in 120:
 		f.drag += Vector2(0, 0.04 * (1 if n / 8 % 2 else -1))
 		await get_tree().process_frame
-	var b2 := m.coals.hot[Coals.cell(0.0, 0.0)]
+	var b2 := m.coals.hot[m.coals.cell(0.0, 0.0)]
 	check("two seconds of fanning make it glow", b2 > a + 0.08, [a, b2])
 	f.grip = false
 	await wait(0.4)
@@ -432,11 +451,11 @@ func _friends_get_it() -> void:
 	full(2)
 	grill(30.0)
 	var w: Array = bytes_to_var(var_to_bytes(m.pack()))
-	var n := Coals.new()
+	var n := Coals.new(2, Manqal.BED)
 	n.unpack(w[0])
-	check("a late friend gets the coals", absf(n.hot[20] - m.coals.hot[20]) < 0.01 and w[1].size() == 8)
+	check("a late friend gets the coals", absf(n.hot[20] - m.coals.hot[20]) < 0.01 and w[1].size() == Manqal.PLACES)
 	n.free()
-	var a: Meat = k.thing(Manqal.FIRST + Manqal.SKEWER).meat
+	var a: Meat = k.thing(Manqal.iron(0)).meat
 	var b := Meat.new()
 	b.unpack(bytes_to_var(var_to_bytes(a.pack())))
 	b.done.fill(0.0)
@@ -493,8 +512,8 @@ func _spearing() -> void:
 	await wait(0.3)
 	var lying := bits.filter(func(b: Food) -> bool: return b.global_position.y > 0.8).size()
 	check("eight cubes lie on the block", lying == 8, lying)
-	var sk := k.thing(Manqal.FIRST + Manqal.SKEWER + 7) as Skewer
-	check("three skewers wait on the rack over the block", sk.shelved and part().slots.filter(func(o: Dictionary) -> bool: return o.id < 0).size() == 3)
+	var sk := k.thing(Manqal.iron(Manqal.SKEWERS - 1)) as Skewer
+	check("three skewers wait on the rack over the block", sk.shelved and part().slots.filter(func(o: Dictionary) -> bool: return o.id >= 0).size() == Manqal.SKEWERS - 3)
 	await at_block()
 	f.look_to(sk.global_transform * Vector3(0, 0, -0.1))
 	await click()
@@ -534,7 +553,7 @@ func _spearing() -> void:
 	b.free()
 	# a long thing never sits across: that would make a plus sign
 	var c: Food = k.make("chili", k.new_id(), part().butcher.place(Vector2(-0.1, 0.0), 90.0))
-	var o := k.thing(Manqal.FIRST + Manqal.SKEWER) as Skewer
+	var o := k.thing(Manqal.iron(0)) as Skewer
 	var seat := irons.seat_on(o, c)
 	check("a chili goes on lengthwise", seat and absf((seat[0].basis * Vector3(0, 0, 1)).z) > 0.9, seat)
 	k.vanish(c)
@@ -551,8 +570,10 @@ func _roasting() -> void:
 	var m := part()
 	m.coals.settled()
 	var ms := Morsels.at(k)
-	var sk := k.thing(Manqal.FIRST + Manqal.SKEWER + 3) as Skewer
-	var two := k.thing(Manqal.FIRST + Manqal.SKEWER + 4) as Skewer
+	var sk := k.thing(Manqal.iron(3)) as Skewer
+	var two := k.thing(Manqal.iron(4)) as Skewer
+	m._lay(sk.id, m.free_slot(0.15), 0.0)
+	m._lay(two.id, m.free_slot(0.25), 0.0)
 	for it in cubes("lamb", 0.036, Vector2.ZERO, 6):
 		m.irons.thread(sk, it)
 	for i in 3:
@@ -591,10 +612,10 @@ func pull(way: Vector2, secs := 0.7) -> void:
 ## a skewer with done meat, in the hand
 func done_one(i := 3) -> Skewer:
 	part().coals.settled()
-	full(5)
+	full(5, null, TOGETHER)
 	grill(50.0)
-	var s := k.thing(Manqal.FIRST + Manqal.SKEWER + i) as Skewer
-	await stand(1.0, -1.12, part().place_of(i) * Vector3(0, 0, -0.1))
+	var s := k.thing(Manqal.iron(i)) as Skewer
+	await at_manqal(part().place_of(part().slot_of(s.id)) * Vector3(0, 0, -0.1))
 	await click()
 	await wait(0.8)
 	return f.hand().held as Skewer
@@ -603,7 +624,7 @@ func done_one(i := 3) -> Skewer:
 ## out of the hand, back in its notch
 func aside(sk: Skewer, i := 3) -> void:
 	k._unhold(k.me(), 0)
-	part()._lay(sk.id, i, 0.0)
+	part()._lay(sk.id, TOGETHER[i], 0.0)
 
 
 ## which of the bowls stands there is another one when other parts came first
@@ -760,19 +781,20 @@ func _grabbing() -> void:
 	no_bowl_at(Vector3(-0.03, Kitchen.TOP, -0.58))
 	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.004, -0.58)))
 	m.coals.settled()
-	full(5)
+	full(5, null, TOGETHER)
 	grill(50.0)
 	await take(bread)
 	check("the bread is in the hand", f.hand().held == bread)
-	var s := k.thing(Manqal.FIRST + Manqal.SKEWER + 3) as Skewer
-	await stand(1.0, -1.12, m.place_of(3) * Vector3(0, 0, -0.1))
+	var s := k.thing(Manqal.iron(3)) as Skewer
+	var at := m.slot_of(s.id)
+	await at_manqal(m.place_of(at) * Vector3(0, 0, -0.1))
 	check("over a skewer it says grab", f.job == "grab", f.job)
 	await pull(Vector2(0, 0.55))
 	await wait(0.5)
-	check("the meat is in the bread and the iron lies bare in its notch", s.bare() and m.slot_of(s.id) == 3 and w.fill_of(bread) != null and w.fill_of(bread).things().size() == 1, [s.bare(), m.slot_of(s.id)])
+	check("the meat is in the bread and the iron lies bare in its notch", s.bare() and m.slot_of(s.id) == at and w.fill_of(bread) != null and w.fill_of(bread).things().size() == 1, [s.bare(), m.slot_of(s.id)])
 	check("the bread is still in the hand", f.hand().held == bread)
 	check("the left hand has let go", f.other().held == null)
-	check("the iron is where it was", s.global_position.distance_to(m.place_of(3).origin) < 0.03, s.global_position)
+	check("the iron is where it was", s.global_position.distance_to(m.place_of(at).origin) < 0.03, s.global_position)
 
 
 func _spearing_times() -> void:
@@ -782,7 +804,7 @@ func _spearing_times() -> void:
 	var on := []
 	var n := 2
 	for w in [["tomato", 0.0], ["lamb", 0.036], ["tail_fat", 0.030], ["onion", 0.034], ["chili", 0.0], ["tomato", 0.033]]:
-		var sk: Skewer = k.thing(Manqal.FIRST + Manqal.SKEWER + n)
+		var sk: Skewer = k.thing(Manqal.iron(n))
 		m._lay(sk.id, n, 0.0)
 		n += 1
 		var its: Array[Food] = []

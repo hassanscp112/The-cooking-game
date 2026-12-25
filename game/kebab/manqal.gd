@@ -118,10 +118,20 @@ func _exit_tree() -> void:
 		kitchen.blocks.erase(b)
 
 
-## The whole manqal goes to another place, with its coals, the irons in its notches, its lamp and its board. `ground`: the middle of it on the
-## ground, -Z where the cooks stand. What lies on its board or its shelf are things like any others: on_it() says which
+## The whole manqal goes to another place, with its coals, the irons in its notches, its lamp, its board and the fan on its hook. `ground`: the
+## middle of it on the ground, -Z where the cooks stand. Every machine calls it, every frame if somebody pushes. Loose things on its board or its
+## shelf are things like any others: on_it() says which, whoever moves it takes them along. Where they belong goes with it here
 func stand_at(ground: Transform3D) -> void:
-	transform = ground * Transform3D(Basis(), Vector3(OFF, LEGS, 0))
+	var to := ground * Transform3D(Basis(), Vector3(OFF, LEGS, 0))
+	var way := to * transform.affine_inverse()
+	for it in kitchen.items if is_inside_tree() else []:
+		if _is_on(it.home.origin):
+			var there := it.shelved and it.global_position.distance_to(it.home.origin) < 0.02
+			it.home = way * it.home
+			if there and slot_of(it.id) < 0:
+				it.global_transform = it.home
+				it.reset_physics_interpolation()
+	transform = to
 	board.goes_to(transform)
 	for b in _blocks:
 		kitchen.blocks.erase(b)
@@ -133,14 +143,17 @@ func stand_at(ground: Transform3D) -> void:
 	reset_physics_interpolation()
 
 
-## what stands and lies on it and isn't in a notch: bread, sumac, the charcoal, the fan
+func _is_on(place: Vector3) -> bool:
+	var p := transform.affine_inverse() * place
+	return p.x > BOARD.position.x - 0.03 and p.x < HOOK.x + 0.05 and absf(p.z) < 0.25 and p.y > SHELF - 0.03 and p.y < 0.75
+
+
+## what lies loose on it and isn't in a notch or on its hook: bread, sumac, the charcoal
 func on_it() -> Array[Item]:
 	var out: Array[Item] = []
 	for it in kitchen.items:
-		if it.holders.is_empty() and it.inside == null and slot_of(it.id) < 0:
-			var p := to_local(it.global_position)
-			if p.x > BOARD.position.x - 0.03 and p.x < HALF.x and absf(p.z) < 0.25 and p.y > SHELF - 0.03 and p.y < 0.75:
-				out.append(it)
+		if it.holders.is_empty() and it.inside == null and not it.shelved and slot_of(it.id) < 0 and _is_on(it.global_position):
+			out.append(it)
 	return out
 
 
@@ -173,7 +186,7 @@ func _bring() -> void:
 		return transform * Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(x, y + 0.002, z))
 	kitchen.make("basin", FIRST + BASIN, butcher.place(Butcher.BASIN))
 	kitchen.make("water_bowl", FIRST + WATER, butcher.place(Vector2(-0.215, -0.225), 40.0))
-	kitchen.make("sumac_bowl", FIRST + SUMAC, on.call(-1.12, BOARD_TOP, -0.135, 25))
+	kitchen.make("sumac_bowl", FIRST + SUMAC, on.call(-1.150, BOARD_TOP, 0.175, 25))
 	kitchen.make("knife", FIRST + KNIFE, butcher.place(Vector2(0.09, -0.235), 0.0, 0.014) * Transform3D(Basis(Vector3.UP, 1.42) * Basis(Vector3.BACK, PI / 2), Vector3.ZERO)).set_meta("elsewhere", true)      # not on the rest beside the board
 	for i in SKEWERS:
 		kitchen.make("skewer", iron(i), place_of(i))

@@ -41,16 +41,16 @@ func begin(_on: Item, at: Vector3) -> void:
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
 	var right := f.cook.camera.global_basis.x.dot(_m.global_basis.x)
-	_x = clampf(_x + drag.x * right * 0.9, -FAR, FAR)
+	_x = clampf(_x + drag.x * right * 1.25, -FAR, FAR)
 	_tip = move_toward(_tip, 0.0 if _done else 1.0, dt * (4.0 if _done else 2.6))
 	if _tip > 0.75:
 		_owed += dt
 		if _owed > 0.10:
-			var kg := _owed * 1.7
+			var kg := _owed * 2.9
 			_owed = 0.0
 			var z := randf_range(-0.13, 0.13)
 			_m.tip(_x, z * 0.5, kg)
-			for i in 3:
+			for i in 4:
 				_m.coals.speck(2, Vector3(_x + randf_range(-0.05, 0.05), 0.28, z * 0.4 - 0.02), Vector3(randf_range(-0.2, 0.2), -0.4, randf_range(-0.1, 0.7)), 1.0, randf_range(0.030, 0.044))
 	# it stands on your right and tips over to the left, so you see the lumps roll out
 	var side := f.cook.facing().x

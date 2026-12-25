@@ -324,7 +324,7 @@ func _fires(dt: float) -> void:
 		_crackle -= dt * (0.3 + glow + n * 0.4)
 		if _crackle < 0.0:
 			_crackle = _rng.randf_range(0.5, 2.2)
-			Sfx.play("ember", global_position + Vector3(_rng.randf_range(-0.3, 0.3), 0.1, 0), _rng.randf_range(0.15, 0.35))
+			Sfx.play("ember", to_global(Vector3(_rng.randf_range(-0.8, 0.8) * half.x, 0.1, 0)), _rng.randf_range(0.15, 0.35))
 
 
 # ------------------------------------------------------------ sparks, drops of fat, lumps of charcoal
