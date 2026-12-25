@@ -16,8 +16,12 @@ const TILE := 0.24               # metres of dough for one repeat of its picture
 const UNDER := Vector2(0.37, 0.61)      # the underside shows another part of the same picture
 const G := 40                    # squares each way when the shape is read off as a grid
 const HANG := 1.3
+const BOWL := 0.118              # metres from the middle of the trough to where its wall holds a dough
 const ROUND := 0.085            # a new lump, metres
 const HIGH := 0.055
+const DENSE := 1.15              # grams of dough in a millilitre
+const GRAMS := 1164.0            # and what a new lump weighs
+const PLAIN := {flour = 720.0, water = 432.0, "~salt" = 12.0}
 
 var x := PackedFloat32Array()
 var z := PackedFloat32Array()
@@ -43,13 +47,23 @@ var _skin := PackedVector2Array()      # and which bit of the picture it shows: 
 var _index := PackedInt32Array()       # lying down
 var _index_all := PackedInt32Array()   # with its underside, for when that can be seen
 var _fresh := PackedVector2Array()     # the same picture laid on anew, not stretched: it takes over softly every now and then
+var _deep := 0.0                  # it still rises out of the crumbs
 var _spring := 0.0               # just folded: it draws itself together
 var _hear := 0.0                 # how far it was pushed since it was last heard
 var _touched := 0                # when it was last pressed
 var _swap := 1.0                       # 0..1 how far it has
 var _worn := 0.0                       # how much was done to the skin since
+var mix := PLAIN.duplicate()    # what is in it: grams, water in millilitres, see cooking/larder.gd
 var kneaded := 0.0               # 0 rough and shaggy .. 1 smooth and springy
 var floury := 0.0                # 0 its underside sticks .. 1 it lies on flour and slides
+var loose := {}                  # what lies on it and isn't worked in yet, like `mix`
+var tense := 0.0                 # 1 just worked: it draws itself together when it is rolled. A rest lets go of it
+var puff := 0.0                  # 0 flat .. 1 risen to twice its size
+var cover := 0.0                 # a cloth lies over it
+var pull := {}                   # a bit of it that somebody is pulling off: at (its middle), r (its radius), by (how far it came, in space)
+var _wet := 0.6                  # wet(), remembered
+var _draws := 0.0                # rolled out, so much of its width it is still going to take back
+var _age := 0.0
 var bend := {}                   # an edge that is being laid over: way (to that edge, from the middle), far (how far out it was), by (how far it came back), lies 0..1
 var _gh := PackedFloat32Array()  # the shape as a grid: height, how much of a square is dough, and its picture
 var _gw := PackedFloat32Array()
@@ -109,6 +123,102 @@ func _shape() -> void:
 		v[k] = h[k] * ar[k]
 
 
+## What the batch in the trough has become (see Batch.lump): the same shape, now as one dough. This thing already lies where its middle was
+func lay_over(l: Dictionary) -> void:
+	bend = {}
+	mix = l.parts
+	kneaded = 0.0
+	var i := 0
+	for r in RINGS + 1:
+		for s in (1 if r == 0 else SPOKES):
+			var q := float(r) / RINGS
+			var j := 2 * s + r % 2
+			var p := Vector2.from_angle(PI * j / SPOKES) * (float(l.rim[j % (SPOKES * 2)]) * q)
+			x[i] = p.x
+			z[i] = p.y
+			h[i] = maxf(Batch._soft(l.tall, l.at + p * (1.0 if r < RINGS else 0.95)), 0.004)
+			var q2: Vector2 = l.at + p
+			_skin[i] = (q2 + Vector2(Batch._soft(l.ux, q2), Batch._soft(l.uz, q2))) / TILE + Vector2(0.5, 0.5)
+			i += 1
+	_weigh(grams() / DENSE * 1e-6)
+	_wet = wet()
+	_new_body()
+	_calm = 90
+	_spring = 0.25
+	_deep = 1.0
+	_mat.set_shader_parameter("low", 1.0)
+	_draw()
+
+
+## its heights count as they are, but all of it together is this much, cubic metres
+func _weigh(want: float) -> void:
+	var ar := _areas()
+	var now := 0.0
+	for i in N:
+		now += h[i] * ar[i]
+	for i in N:
+		v[i] = h[i] * ar[i] * want / now
+		h[i] = v[i] / ar[i]
+
+
+func grams() -> float:
+	var s := 0.0
+	for kind: String in mix:
+		s += float(mix[kind])
+	return s
+
+
+## grams of water in a gram of flour: 0.45 is stiff and cracks, 0.6 is right, 0.8 sticks to everything
+func wet() -> float:
+	return float(mix.get("water", 0.0)) / maxf(float(mix.get("flour", 0.0)), 1.0)
+
+
+## something more is in it now
+func take_in(what: Dictionary) -> void:
+	var was := grams()
+	for kind: String in what:
+		mix[kind] = float(mix.get(kind, 0.0)) + float(what[kind])
+	_grow(grams() / maxf(was, 1.0))
+	_wet = wet()
+
+
+func _grow(by: float) -> void:
+	for i in N:
+		v[i] *= by
+	mass = clampf(grams() * 0.001, 0.05, 3.0)
+	_dirty = true
+	_calm = maxi(_calm, 12)
+
+
+## something falls onto it: flour, a sip of water, salt. It lies there until it is kneaded in
+func strew(what: Dictionary) -> void:
+	for kind: String in what:
+		loose[kind] = float(loose.get(kind, 0.0)) + float(what[kind])
+	_dirty = true
+
+
+func _work_in(share: float) -> void:
+	if loose.is_empty():
+		return
+	var some := {}
+	for kind: String in loose.keys():
+		var g: float = loose[kind]
+		some[kind] = g if g < 0.8 else g * share
+		loose[kind] = g - float(some[kind])
+		if loose[kind] <= 0.0:
+			loose.erase(kind)
+	take_in(some)
+
+
+## how far it is from good dough: 0 .. 1 a batter that runs, and 0 .. 1 dry, so that it cracks
+func runny() -> float:
+	return smoothstep(0.70, 1.0, _wet)
+
+
+func dry() -> float:
+	return smoothstep(0.53, 0.40, _wet)
+
+
 ## lays its picture on anew, without the stretching. Both are drawn for a moment, one fading into the other
 func _renew() -> void:
 	if _swap < 1.0:
@@ -122,6 +232,13 @@ func _renew() -> void:
 
 
 func fresh() -> void:
+	mix = PLAIN.duplicate()
+	loose = {}
+	tense = 0.0
+	puff = 0.0
+	pull = {}
+	_draws = 0.0
+	_wet = wet()
 	_shape()
 	_swap = 1.0
 	_marks.fill(0)
@@ -216,6 +333,9 @@ func press(points: Array) -> void:
 				X[i] += dx * f
 				Z[i] += dz * f
 	_worn += 0.02
+	_work_in(minf(0.05, work * 6.0))
+	if puff > 0.01:                                          # the air goes out of it
+		_swell(puff * (1.0 - minf(0.12, work * 8.0)))
 	_hear += work
 	if _hear > 0.045:
 		_hear = 0.0
@@ -282,18 +402,56 @@ func _recentre() -> void:
 
 
 func _stay_on_table() -> void:
-	var at := global_position
-	var t := Kitchen.TABLE - Vector2(0.012, 0.012)
-	if not lies() or absf(at.x) + radius * 1.5 < t.x and absf(at.z) + radius * 1.5 < t.y or absf(at.y - Kitchen.TOP) > 0.03:
+	if not lies():
 		return
+	var at := global_position
 	var b := global_basis
-	for i in N:
-		var p := Vector2(at.x + b.x.x * x[i] + b.z.x * z[i], at.z + b.x.z * x[i] + b.z.z * z[i])
-		var q := p.clamp(-t, t)
-		if q != p:
-			var d := (q - p) * 0.6
+	var most := 0.0
+	for i in range(N - SPOKES, N):
+		most = maxf(most, x[i] * x[i] + z[i] * z[i])
+	most = sqrt(most)
+	var bakery := kitchen.get_node_or_null("Bakery") as Bakery
+	var bowl := bakery.trough_under(self) if bakery else null
+	if bowl:                                                 # its wall holds it together
+		var c := Vector2(at.x - bowl.global_position.x, at.z - bowl.global_position.z)
+		most += c.length()
+		if most < BOWL:
+			return
+		var far_ := 0.0
+		for i in range(N - SPOKES, N):
+			far_ = maxf(far_, (c + Vector2(b.x.x * x[i] + b.z.x * z[i], b.x.z * x[i] + b.z.z * z[i])).length())
+		if far_ < BOWL:
+			return
+		for i in N:
+			var p := c + Vector2(b.x.x * x[i] + b.z.x * z[i], b.x.z * x[i] + b.z.z * z[i])
+			var d := p * (_pressed_in(p.length(), BOWL, far_) / maxf(p.length(), 1e-4) - 1.0)
 			x[i] += b.x.x * d.x + b.x.z * d.y
 			z[i] += b.z.x * d.x + b.z.z * d.y
+		return
+	var t := kitchen.table_at(Vector2(at.x, at.z))
+	var h2 := t.half - Vector2(0.012, 0.012)
+	var m := t.mine(Vector2(at.x, at.z)).abs()
+	if m.x + most < h2.x and m.y + most < h2.y or absf(at.y - t.top) > 0.03:
+		return
+	var out := Vector2.ZERO
+	var on := PackedVector2Array()
+	for i in N:
+		on.append(t.mine(Vector2(at.x + b.x.x * x[i] + b.z.x * z[i], at.z + b.x.z * x[i] + b.z.z * z[i])))
+		out = out.max(on[i].abs())
+	if out.x < h2.x and out.y < h2.y:
+		return
+	for i in N:
+		var p := on[i]
+		var q := Vector2(signf(p.x) * _pressed_in(absf(p.x), h2.x, out.x), signf(p.y) * _pressed_in(absf(p.y), h2.y, out.y))
+		var d := (q - p).rotated(-t.turn)
+		x[i] += b.x.x * d.x + b.x.z * d.y
+		z[i] += b.z.x * d.x + b.z.z * d.y
+
+
+## What would reach over the edge pushes the rest back a little, the nearer to the edge the more. `far`: how far out the furthest of it is
+static func _pressed_in(a: float, edge: float, far: float) -> float:
+	var from := edge * 0.6
+	return a if far <= edge or a <= from else from + (a - from) * (edge - from) / (far - from)
 
 
 func _ring_middle(r: int) -> Vector2:
@@ -310,7 +468,8 @@ func _round_up(k: float) -> void:
 	for i in N:
 		all_ += v[i]
 	var size := pow(all_, 0.3333)                            # a small ball is as soft as a big one
-	k *= smoothstep(0.16, 0.42, tall / size)
+	var thin := 1.0 - 0.8 * runny()
+	k *= smoothstep(0.16 * thin, 0.42 * thin, tall / size)
 	if k < 0.0002:
 		return
 	var o := N - SPOKES
@@ -322,7 +481,7 @@ func _round_up(k: float) -> void:
 		far[s] = sqrt((x[o + s] - x[0]) * (x[o + s] - x[0]) + (z[o + s] - z[0]) * (z[o + s] - z[0]))
 		all += far[s]
 	all /= SPOKES
-	var high := all_ / (PI * all * all * all) - 0.50
+	var high := all_ / (PI * all * all * all) - stands()
 	var sinks := 1.0 + clampf(high * k * 6.0, 0.0, 0.03)
 	if high < 0.0:                                           # folded dough is springy and gathers itself up again
 		sinks += maxf(high, -0.3) * k * _spring * 2.2
@@ -335,6 +494,11 @@ func _round_up(k: float) -> void:
 			var q := lerpf(1.0, f, float(r + 1) / RINGS)
 			x[i] = x[0] + (x[i] - x[0]) * q
 			z[i] = z[0] + (z[i] - z[0]) * q
+
+
+## how high for its width it stays standing: fresh from the hands it is firm, after a rest it is soft and flat, a batter runs
+func stands() -> float:
+	return lerpf(lerpf(0.34, 0.50, maxf(tense, 0.5 * dry())), 0.07, runny())
 
 
 ## It draws itself up into a dome. The dough of every column goes a little towards what a round lump of this size would have there, none is lost
@@ -467,6 +631,10 @@ func roll(a: Vector2, b: Vector2, low: float, m: Vector2, r: float) -> bool:
 		x[i] += n.x * go + along.x * side
 		z[i] += n.y * go + along.y * side
 	_worn += 0.02
+	tense = minf(1.0, tense + way * 0.12)
+	_draws = maxf(_draws, tense * 0.16)
+	if puff > 0.01:
+		_swell(puff * 0.985)
 	_hear += way
 	if _hear > 0.11:
 		_hear = 0.0
@@ -620,7 +788,12 @@ func _lay_flat() -> void:
 	bend = {}
 	Sfx.play("flop", global_position, 0.35 if tall < 0.012 else 0.55)
 	var seam := _net_over(w, fold)
-	kneaded = minf(1.0, kneaded + 0.09 * clampf(by / (radius * 1.2), 0.0, 1.0) * smoothstep(0.010, 0.03, tall))
+	var much := clampf(by / (radius * 1.2), 0.0, 1.0) * smoothstep(0.010, 0.03, tall)
+	kneaded = minf(1.0, kneaded + 0.09 * much * (1.0 - 0.6 * maxf(runny(), dry())))
+	tense = minf(1.0, tense + 0.14 * much)
+	_work_in(0.4 * much)
+	if puff > 0.01:
+		_swell(puff * (1.0 - 0.4 * much))
 	_marks.fill(0)
 	for i in seam.size():                                    # the seam: it goes away as you knead on
 		var p := seam[i]
@@ -700,13 +873,7 @@ func _net_over(w: Vector2, fold: float) -> PackedVector2Array:
 			x[i] = p.x - mid.x
 			z[i] = p.y - mid.y
 			i += 1
-	var ar := _areas()
-	var now := 0.0
-	for k in N:
-		now += h[k] * ar[k]
-	for k in N:
-		v[k] = h[k] * ar[k] * before / now
-		h[k] = v[k] / ar[k]
+	_weigh(before)
 	if _swap < 1.0:
 		_swap = 1.0
 		_mat.set_shader_parameter("swap", 0.0)
@@ -948,8 +1115,49 @@ func grip_for(side: float, near: Vector3, arm: Vector3) -> Transform3D:
 	return Grips.best({grips = [{rim = radius * 0.97, y = maxf(0.030, tall * 0.5)}]}, side, near, arm)
 
 
+## what goes on in it while nobody touches it
+func _live(dt: float) -> void:
+	_age += dt
+	if _age < 0.25:
+		return
+	tense *= exp(-_age / (16.0 if cover > 0.5 else 26.0))
+	var old := float(mix.get("leaven", 0.0)) / maxf(grams(), 1.0)
+	if old > 0.004 and puff < 1.0 and holders.is_empty():
+		var warm := Heat.at(kitchen, global_position + Vector3.UP * 0.05)
+		_swell(minf(1.0, puff + _age / RISES * lerpf(0.4, 1.0, smoothstep(0.01, 0.10, old)) * (1.0 + 2.5 * smoothstep(0.05, 0.35, warm)) * (1.4 if cover > 0.5 else 1.0)))
+	_age = 0.0
+	if _calm == 0 and holders.is_empty() and tall > 0.010:
+		var all := amount()
+		if all / (PI * radius * radius * radius) > stands() + 0.015:       # it goes soft and sinks
+			_calm = 6
+
+
+const RISES := 75.0              # seconds until it is twice as big, with enough leaven, away from the fire
+
+
+## it is this much risen now
+func _swell(to: float) -> void:
+	var by := (1.0 + 1.1 * to) / (1.0 + 1.1 * puff)
+	puff = to
+	if absf(by - 1.0) > 1e-5:
+		for i in N:
+			v[i] *= by
+		_calm = maxi(_calm, 6)
+		_dirty = true
+
+
 func _physics_process(dt: float) -> void:
 	super(dt)
+	_live(dt)
+	if _draws > 0.002 and holders.is_empty() and Engine.get_physics_frames() - _touched > 12:             # a sheet that had no rest shrinks back
+		var by := minf(_draws * 0.08 + 0.0004, _draws)
+		_draws -= by
+		for i in N:
+			x[i] *= 1.0 - by
+			z[i] *= 1.0 - by
+		_level(0.02)
+		_dirty = true
+		_calm = maxi(_calm, 8)
 	if _calm > 0 and holders.is_empty():
 		_calm -= 1
 		if _calm % (2 if _spring > 0.05 else 3) == 0 and Engine.get_physics_frames() - _touched > 3:      # it springs back a little, then rests
@@ -962,11 +1170,14 @@ func _physics_process(dt: float) -> void:
 		if _calm == 0:
 			_recentre()
 			_new_body()
-			if tall > pow(amount(), 0.3333) * 0.8:           # a tower can't stand
+			if puff < 0.05 and tall > pow(amount(), 0.3333) * 0.8:           # a tower can't stand
 				_calm = 20
 
 
 func _process(dt: float) -> void:
+	if _deep > 0.0:
+		_deep = maxf(0.0, _deep - dt * 1.5)
+		_mat.set_shader_parameter("low", _deep * _deep)
 	var want := 1.0 if holders else 0.0
 	if absf(_sag - want) > 0.001:
 		_sag = lerpf(_sag, want, 1.0 - exp(-6.0 * dt))
@@ -1004,14 +1215,17 @@ func _process(dt: float) -> void:
 func _new_body() -> void:
 	var r := 0.0
 	var t := 0.0
+	var least := 9.0
 	for s in SPOKES:
 		var i := N - SPOKES + s
-		r += sqrt(x[i] * x[i] + z[i] * z[i])
+		var far := sqrt(x[i] * x[i] + z[i] * z[i])
+		r += far
+		least = minf(least, far)
 	for i in N - SPOKES * 2:
 		t += h[i]
 	radius = r / SPOKES
 	tall = t / (N - SPOKES * 2)
-	_body.radius = radius * 0.95
+	_body.radius = minf(radius, least * 1.08) * 0.95
 	_body.height = maxf(tall, 0.008)
 	_body_at.position.y = _body.height * 0.5
 	card.solid = [{can = 0.0, to_y = tall, r = radius}]
@@ -1070,7 +1284,7 @@ func _draw() -> void:
 		p[i] = _bent(x[i], z[i], h[i], h[i]) if over and x[i] * w.x + z[i] * w.y > fold else Vector3(x[i], h[i], z[i])
 		uv[i] = _skin[i]
 		uv2[i] = _uv[i]
-		c[i] = Color(clampf(h[i] * 25.0, 0.0, 1.0), 0, 0)
+		c[i] = Color(clampf(h[i] * 25.0, 0.0, 1.0), 0, 0, ceilf(float(i) / SPOKES) / RINGS)
 	for s in SPOKES:
 		var i := N - SPOKES + s
 		var a := N - SPOKES + (s + 1) % SPOKES
@@ -1140,6 +1354,10 @@ func _draw() -> void:
 	_mesh.clear_surfaces()
 	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT if turns else 0)
 	_mat.set_shader_parameter("kneaded", kneaded)
+	_mat.set_shader_parameter("flour", clampf(0.35 * (1.0 - runny()) + float(loose.get("flour", 0.0)) / 25.0, 0.0, 1.0))
+	_mat.set_shader_parameter("wet", clampf(runny() + float(loose.get("water", 0.0)) / 60.0, 0.0, 1.0))
+	_mat.set_shader_parameter("dry", dry() * (1.0 - 0.5 * kneaded))
+	_mat.set_shader_parameter("puff", puff)
 
 
 ## finger marks live on the dough's own skin, so they travel and stretch with it
@@ -1193,10 +1411,16 @@ func pack() -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	b.put_32(presses)
 	b.put_u8(_calm)
-	b.put_half(kneaded)
+	for k: float in [kneaded, floury, tense, puff, _draws]:
+		b.put_half(k)
+	b.put_var([mix, loose])
+	var far := 0.01
 	for i in N:
-		b.put_half(x[i])
-		b.put_half(z[i])
+		far = maxf(far, maxf(absf(x[i]), absf(z[i])))
+	b.put_float(far)
+	for i in N:
+		b.put_16(roundi(x[i] / far * 32767.0))
+		b.put_16(roundi(z[i] / far * 32767.0))
 		b.put_half(_skin[i].x)
 		b.put_half(_skin[i].y)
 		b.put_float(v[i])
@@ -1210,11 +1434,23 @@ func unpack(data: PackedByteArray) -> void:
 	presses = b.get_32()
 	var calm := b.get_u8()
 	kneaded = b.get_half()
+	floury = b.get_half()
+	tense = b.get_half()
+	puff = b.get_half()
+	_draws = b.get_half()
+	var m2: Variant = b.get_var()
+	if m2 is Array and m2.size() == 2 and m2[0] is Dictionary and m2[1] is Dictionary:
+		mix = m2[0]
+		loose = m2[1]
+	_wet = wet()
+	mass = clampf(grams() * 0.001, 0.05, 3.0)
 	bend = {}
+	pull = {}
 	_swap = 1.0
+	var far := b.get_float() / 32767.0
 	for i in N:
-		x[i] = b.get_half()
-		z[i] = b.get_half()
+		x[i] = b.get_16() * far
+		z[i] = b.get_16() * far
 		_skin[i] = Vector2(b.get_half(), b.get_half())
 		v[i] = b.get_float()
 	var m := data.slice(b.get_position()).decompress(MARKS * MARKS, FileAccess.COMPRESSION_ZSTD)

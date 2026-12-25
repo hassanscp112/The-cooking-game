@@ -4,7 +4,7 @@ extends Node
 ## Fingers: phone (show the buttons), touch K X Y, slide K X Y S, lift_finger K
 ## Commands: start, title, wait S, on NAME [S] [x y z] (look at a thing), to X Y Z [S] (look at a place), down, up, click,
 ##           drag X Y S (movement while a job runs), circle TURNS S, yaw A, pitch A, walk X Y S, sprint 0/1, hop, friend [S], where WORD, go X Z (stand there),
-##           shot NAME, cam X Y Z TX TY TZ FOV, mycam, say
+##           give THING WHAT GRAMS [X Z], shot NAME, cam X Y Z TX TY TZ FOV, mycam, say
 
 var main: Main
 var out := ""
@@ -191,6 +191,13 @@ func _do(c: String) -> void:
 			_finger(int(w[1]), _fingers[int(w[1])], -1)
 		"fov":
 			main.kitchen.my_cook().camera.fov = float(w[1])
+		"batch":
+			var b: Batch = main.kitchen.get_node("Bakery").batch(thing("trough"))
+			print("BATCH one %.2f off %.2f middle %.3v flour %.0f water %.0f high %.3f" % [b.one, b.off, b.middle(), b.flour(), b.water(), b.highest()])
+		"give":                                             # give trough flour 500 [x z]: it falls in there
+			var v := thing(w[1])
+			var at := v.global_transform * Vector3(float(w[4]) if w.size() > 5 else 0.0, 0.05, float(w[5]) if w.size() > 5 else 0.0)
+			main.kitchen.get_node("Bakery").pour_in(v, {w[2]: float(w[3])}, 20.0, at)
 		"go":
 			var me := main.kitchen.my_cook()
 			me.place = Vector2(float(w[1]), float(w[2]))
