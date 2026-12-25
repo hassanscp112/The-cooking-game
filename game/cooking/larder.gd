@@ -106,6 +106,8 @@ const ALL := {
 	tomato_sauce = {tastes = {sour = 3.0, sweet = 2.5, savoury = 3.0, salt = 0.6}, wet = 85.0, gives = 1.0, flows = true},
 	tomato_paste = {tastes = {savoury = 9.0, sour = 8.0, sweet = 6.0}, fills = 0.6, gives = 1.0, flows = true},
 	saffron_water = {tastes = {fragrant = 8.0, bitter = 0.4}, fills = 0.0, wet = 100.0, gives = 1.0, flows = true},
+	sour_red = {tastes = {sour = 5.0, savoury = 2.5, sweet = 2.5, salt = 0.6}, fat = 2.0, fills = 0.2, wet = 90.0, gives = 1.0, flows = true},      # tomato, pomegranate molasses and lemon over the dolma
+	starch = {fills = 0.5, wet = 60.0, gives = 1.0, flows = true},                                    # what washing takes off the rice
 	pomegranate_molasses = {tastes = {sour = 26.0, sweet = 22.0}, fills = 0.6, gives = 1.0, flows = true},
 	amba = {tastes = {salt = 2.5, sour = 14.0, spicy = 4.0, fragrant = 6.0}, fills = 0.4, gives = 1.0, flows = true},      # sour mango with turmeric
 	masgouf_sauce = {tastes = {salt = 0.8, savoury = 5.0, sour = 4.0, sweet = 3.0, fragrant = 1.0}, fat = 6.0, fills = 0.5, gives = 1.0, flows = true},
@@ -135,7 +137,7 @@ const ALL := {
 }
 
 ## what is called differently somewhere in the game
-const SAME := {meat = "beef", loaf_1 = "bread", loaf_2 = "bread", bun_top = "bread", bun_bottom = "bread", cheese_block = "melting_cheese", beet = "beetroot", green = "parsley", falafel_crumb = "falafel", carp_open = "carp", bunni = "carp", small_fish = "carp"}
+const SAME := {meat = "beef", marinated_beef = "beef", marinated_chicken = "chicken", loaf_1 = "bread", loaf_2 = "bread", bun_top = "bread", bun_bottom = "bread", cheese_block = "melting_cheese", beet = "beetroot", green = "parsley", falafel_crumb = "falafel", carp_open = "carp", bunni = "carp", small_fish = "carp"}
 
 static var _lines := {}
 

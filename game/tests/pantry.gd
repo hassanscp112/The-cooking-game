@@ -105,10 +105,10 @@ func _many() -> void:
 
 func _starting_over() -> void:
 	var it: Item = await from_crate("mushroom")
-	await stand(0.2, -1.10, Vector3(0.185, 1.0, -0.625))
+	await stand(0.0, -1.00, Vector3(0.0, 1.0, 0.30))
 	await click()
 	await wait(1.0)
-	check("a mushroom from the crate lies on the table", is_instance_valid(it) and it.global_position.y > 0.9 and not it.shelved, it)
+	check("a mushroom from the crate lies on the table", is_instance_valid(it) and it.global_position.y > 0.9 and not it.shelved and it.holders.is_empty(), it)
 	var id := it.id
 	k.remove_item(thing("meat", 0).id)
 	k.tidy()
