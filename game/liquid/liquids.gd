@@ -7,7 +7,7 @@ extends Node3D
 ## The host looks after the heat and what the food gives away, and now and then says how much is really in everything.
 
 const START := {pot = [{water = 6400.0}, 86.0],              # every meal on the cart starts fresh (Hassan). The coals have been warming it
-	cauldron = [{"broth": 17000.0, "#carrot": 40, "#potato": 44, "#meat": 38, "#green": 32}, 97.0], jug = [{cream = 3060.0}, 18.0], jug_2 = [{beet = 3060.0}, 18.0]}
+	cauldron = [{"broth": 17000.0, "~salt": 136.0, "#carrot": 40, "#potato": 44, "#meat": 38, "#green": 32}, 97.0], jug = [{cream = 3060.0}, 18.0], jug_2 = [{beet = 3060.0}, 18.0]}
 const LOOK := {pot = Vector3(0.23, 0.085, 0.035), cauldron = Vector3(0.055, 0.045, 0.04), bowl = Vector3(0.16, 0.10, 0.06), jug = Vector3(0.045, 0.095, 0.060), ladle = Vector3(0.10, 0.06, 0.03), bucket = Vector3(0.25, 0.115, 0.048)}
 const MOST := {ladle = 230.0, bowl = 300.0, jug = 330.0, pot = 900.0, cauldron = 1200.0, bucket = 1100.0}      # millilitres a second
 const TELL := 0.1
