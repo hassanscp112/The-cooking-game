@@ -82,10 +82,19 @@ func _ready() -> void:
 			it.shelve(it.global_position.distance_to(it.home.origin) < 0.005)
 
 
+func _tools() -> Array[Item]:
+	var out: Array[Item] = []
+	for kind: String in PLACES:
+		for it: Item in kitchen.of(kind):
+			if belongs(it):
+				out.append(it)
+	return out
+
+
 ## the tool of this kind, wherever it is
 func tool_of(kind: String) -> Item:
-	for it in kitchen.items:
-		if it.kind == kind and belongs(it):
+	for it: Item in kitchen.of(kind):
+		if belongs(it):
 			return it
 	return null
 
@@ -131,8 +140,8 @@ func _process(dt: float) -> void:
 		if f and f.state == FlatHands.FREE and it and it.holders.is_empty():
 			f._spot = it.global_position
 			f._start_take(it)
-	for it in kitchen.items:
-		if not belongs(it) or it.holders or it.inside or it.carrier:
+	for it in _tools():
+		if it.holders or it.inside or it.carrier:
 			continue
 		var to := home(it.kind)
 		var far := it.global_position.distance_to(to.origin)

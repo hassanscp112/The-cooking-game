@@ -4,8 +4,8 @@ extends Item
 
 
 func load_() -> NoodleBundle:
-	for it in kitchen.items:
-		if it is NoodleBundle and it.on == id:
+	for it: NoodleBundle in kitchen.every(NoodleBundle):
+		if it.on == id:
 			return it
 	return null
 

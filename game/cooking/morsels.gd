@@ -210,8 +210,8 @@ func _in_pots(dt: float) -> void:
 ## As soon as there is soup again it can't. Gives back the numbers of these pots
 func _dry_pots(soups: Liquids, dt: float) -> Dictionary:
 	var out := {}
-	for v in kitchen.items:
-		if not soups.brews.has(v.id) or v.kind == "ladle" or v.card.has("pool"):
+	for v in soups._vessels:
+		if not is_instance_valid(v) or not soups.brews.has(v.id) or v.kind == "ladle" or v.card.has("pool"):
 			continue
 		var fire := soups.embers.under(v)
 		for p in kitchen.parts:

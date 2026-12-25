@@ -211,6 +211,7 @@ func settle() -> void:
 		set_physics_process(true)
 	if freeze != still:
 		freeze = still
+		kitchen._loose_at = -1
 		if not still:
 			linear_velocity = Vector3.ZERO
 			angular_velocity = Vector3.ZERO
@@ -255,6 +256,9 @@ func hear(at: Transform3D, v: Vector3) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if sleeping and quiet > 3.0 and _lost == 0.0 and not freeze:       # it lies where it belongs, and nothing has touched it for long
+		quiet += dt
+		return
 	_clack = maxf(0.0, _clack - dt)
 	if carrier:
 		return                                               # it is moved along further down
@@ -322,7 +326,7 @@ func wanted() -> Transform3D:
 
 ## where it is drawn right now. In your own hand that is where it is; asking the engine then gives a place from a moment ago
 func drawn() -> Transform3D:
-	return global_transform if physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF else get_global_transform_interpolated()
+	return global_transform if sleeping or physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF else get_global_transform_interpolated()
 
 
 ## The physics hands back where a held thing was one step ago. Whoever asks where it is means where it was drawn: a job that turns it on from there

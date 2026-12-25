@@ -180,8 +180,8 @@ func _process(dt: float) -> void:
 			l.wait -= dt
 		else:
 			_fly(l, s, dt)
-	for it in kitchen.items:                                  # the first few sheets are smaller than a whole stack is wide
-		if it is Slices and it._shown < 6.0 and it.kinds.size() < 8:
+	for it: Slices in kitchen.every(Slices):                  # the first few sheets are smaller than a whole stack is wide
+		if it._shown < 6.0 and it.kinds.size() < 8:
 			var w := lerpf(0.66, 1.0, smoothstep(0.0, 5.0, it._shown))
 			it.skin.basis = Basis(Vector3(w, 0, 0), Vector3(0, 0, -w), Vector3(0, 1, 0))
 

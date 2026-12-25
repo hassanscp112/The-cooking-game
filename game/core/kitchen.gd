@@ -250,7 +250,7 @@ func _vanish(id: int, down: bool) -> void:
 func add_item(it: Item) -> void:
 	add_child(it)
 	items.append(it)
-	_lists.clear()
+	_changed()
 	by_id[it.id] = it
 	_still[it.id] = false
 	if not it.mine():                                        # made by the host while we watch: ours must not fall by itself, or it comes to lie elsewhere
@@ -269,7 +269,7 @@ func remove_item(id: int) -> void:
 	if it.inside:
 		it.inside.cargo.erase(it)
 	items.erase(it)
-	_lists.clear()
+	_changed()
 	by_id.erase(id)
 	_still.erase(id)
 	shades.forget(id)
@@ -295,14 +295,52 @@ func every(made_by: Script) -> Array:
 	return _lists[made_by]
 
 
-## what the physics moves here: nobody holds it, and it lies in no crate. Gathered once in every step of the physics
+## all things whose card says this about them: having("covers") are the lids
+func having(word: String) -> Array:
+	if not _said.has(word):
+		_said[word] = items.filter(func(it: Item) -> bool: return it.card.has(word))
+	return _said[word]
+
+
+func _changed() -> void:
+	_lists.clear()
+	_said.clear()
+	_loose_at = -1
+
+
+## what the physics moves here: nobody holds it, and it lies in no crate. Gathered again when something was let go or taken (Item.settle),
+## and a few times a second in any case, so look at the thing itself before you do something with it
 func free_ones() -> Array[Item]:
 	var now := Engine.get_physics_frames()
-	if now != _loose_at or _loose_n != items.size():
+	if _loose_at < 0 or now - _loose_at > 5:
 		_loose_at = now
-		_loose_n = items.size()
-		_loose = items.filter(func(it: Item) -> bool: return not it.freeze and not it.inside)
+		_loose = []
+		for it in items:
+			if not it.freeze and not it.inside:
+				_loose.append(it)
 	return _loose
+
+
+## and those of them that move just now: what falls, rolls or flies
+func moving_ones() -> Array[Item]:
+	var now := Engine.get_physics_frames()
+	if _loose_at < 0 or now != _moving_at:
+		_moving_at = now
+		_moving = []
+		for it in free_ones():
+			if not it.sleeping:
+				_moving.append(it)
+	return _moving
+
+
+## what anybody has in their hands, each thing once
+func in_hands() -> Array[Item]:
+	var out: Array[Item] = []
+	for c: Cook in cooks.values():
+		for h in c.hands:
+			if h.held and h.held not in out:
+				out.append(h.held)
+	return out
 
 
 ## the parts of the kitchen that can do this, by the name of what they are asked
@@ -316,9 +354,11 @@ func who(can: StringName) -> Array:
 
 
 var _lists := {}
+var _said := {}
 var _loose: Array[Item] = []
 var _loose_at := -1
-var _loose_n := -1
+var _moving: Array[Item] = []
+var _moving_at := -1
 var _who := {}
 var _askers := 0
 
@@ -493,8 +533,8 @@ func _process(dt: float) -> void:
 	if flat and my_cook():
 		flat.view_size = view.view.size
 		flat.frame(dt)
-	for it in items:
-		if it.holders and it.mine():
+	for it in in_hands():
+		if it.mine():
 			it.follow(dt)
 	for c in cooks.values():
 		c.after(dt)

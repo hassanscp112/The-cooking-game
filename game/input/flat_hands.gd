@@ -48,6 +48,7 @@ var job := ""                    # what pressing does now: take, put, drop, cove
 var done := {}                   # jobs you have really done once: no more pictures about them
 
 var jobs: Array[HandJob] = []    # every file in input/jobs/
+var _either: Array[HandJob] = []  # and those that either hand can do
 var _job: HandJob                # the one that fits here, or runs
 
 var _was := false
@@ -123,6 +124,8 @@ func _init() -> void:
 			var j: HandJob = load("res://input/jobs/" + n).new()
 			j.f = self
 			jobs.append(j)
+			if j.either():
+				_either.append(j)
 
 
 func hand() -> Hand:
@@ -513,19 +516,22 @@ func _see() -> void:
 		job = "swap"
 		return
 	var tool: bool = it != null and _could_take(it) and not it.is_vessel() and not it is Food and it.card.grips.any(func(g: Dictionary) -> bool: return g.has("bar"))
-	for j in jobs:                                           # first of all what either hand can do as it is
-		if j.either():
-			for n: int in ([lead, 1 - lead] if second() else [lead]):
-				if j.fits_place(cook.hands[n].held, _hit):
-					_job = j
-					_with = n
-					job = j.title()
-					_spot = _hit.position if _hit else cook.head + cook.facing() * Vector3(0, -0.4, -1.0)
-					return
-	for n: int in ([lead, 1 - lead] if second() else [lead]):
+	var both: Array[int] = [lead]
+	if second():
+		both.append(1 - lead)
+	for j in _either:                                        # first of all what either hand can do as it is
+		for n in both:
+			if j.fits_place(cook.hands[n].held, _hit):
+				_job = j
+				_with = n
+				job = j.title()
+				_spot = _hit.position if _hit else cook.head + cook.facing() * Vector3(0, -0.4, -1.0)
+				return
+	for n in both:
+		var has := cook.hands[n].held
 		for j in jobs:
-			var on := j.fits(cook.hands[n].held, _hit)
-			if on and (j.walks() or _near(on.global_position)) or on == null and j.fits_place(cook.hands[n].held, _hit):
+			var on := j.fits(has, _hit)
+			if on and (j.walks() or _near(on.global_position)) or on == null and not j.no_place and j.fits_place(has, _hit):
 				if tool and on != it:                              # right on a handle that stands in the pot: you mean the ladle, not the soup
 					break
 				_job = j
@@ -742,7 +748,8 @@ func _shove() -> void:
 func _flying() -> void:
 	if state != FREE and state != CARRY or cook._sits > 0.0:
 		return
-	for it in cook.kitchen.items:
+	var some := cook.kitchen.items if cook.kitchen.cooks.size() > 1 else cook.kitchen.moving_ones()      # what a friend threw isn't moved by the physics here
+	for it in some:
 		if it.shelved or it.sleeping or not it.holders.is_empty() or it.inside or it.carrier or it == _threw and _threw_t < 0.45:
 			continue
 		var v := it.pace()

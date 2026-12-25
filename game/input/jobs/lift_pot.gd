@@ -26,8 +26,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	# the chain and the handle are thin: beside them is near enough
 	var a := f.cook.camera.project_ray_origin(f.at)
 	var n := f.cook.camera.project_ray_normal(f.at)
-	for it in f.cook.kitchen.items:
-		if it is Hung and it.global_position.distance_squared_to(a) < 9.0:
+	for it: Hung in f.cook.kitchen.every(Hung):
+		if it.global_position.distance_squared_to(a) < 9.0:
 			var t: Transform3D = it.global_transform
 			for bar: Array in [[Vector3(0, 0.60, 0), Vector3(0, 0.95, 0), 0.05], [Vector3(0, 0.60, 0), Vector3(0.24, 0.47, 0), 0.04], [Vector3(0, 0.60, 0), Vector3(-0.24, 0.47, 0), 0.04]]:
 				var p := Geometry3D.get_closest_points_between_segments(a, a + n * 3.0, t * (bar[0] as Vector3), t * (bar[1] as Vector3))

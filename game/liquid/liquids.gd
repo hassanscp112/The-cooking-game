@@ -1695,6 +1695,8 @@ func _look_for_lost() -> void:
 	_lost = now
 
 
+const SQUARES := 3.0                                          # to a metre
+
 ## what has fallen into a soup? Food swims from then on without any physics (Bits moves it, and a hundred pieces cost next to nothing)
 func _who_swims() -> void:
 	for id: int in _swims.keys():                            # by number: cut pieces come and go
@@ -1705,17 +1707,29 @@ func _who_swims() -> void:
 			_free(id)
 		elif not o.afloat:
 			_go(id, _swims[id])
-	var loose: Array[Item] = []
+	var loose := {}                                          # squares of the ground plan -> what lies there
 	for o: Item in kitchen.free_ones():
 		if o.holders.is_empty() and o.inside == null and not o.freeze and not brews.has(o.id) and not o.card.has("covers"):
-			loose.append(o)
+			var k := Vector2i((Vector2(o.position.x, o.position.z) * SQUARES).floor())
+			if loose.has(k):
+				loose[k].append(o)
+			else:
+				loose[k] = [o]
 	var now := {}
 	for v in _vessels:
 		if not is_instance_valid(v) or v.card.has("dips") or v.holders or not wet(v) or not tops.has(v.id):
 			continue
 		var top: Surface = tops[v.id]
 		var r := v.wide() + 0.05
-		for o in loose:
+		var mid := Vector2(v.global_position.x, v.global_position.z)
+		var from := Vector2i(((mid - Vector2.ONE * r) * SQUARES).floor())
+		var to := Vector2i(((mid + Vector2.ONE * r) * SQUARES).floor())
+		var near: Array[Item] = []
+		for kx in range(from.x, to.x + 1):
+			for kz in range(from.y, to.y + 1):
+				if loose.has(Vector2i(kx, kz)):
+					near.append_array(loose[Vector2i(kx, kz)])
+		for o in near:
 			var p := o.global_position
 			if p.y > top.high + 0.10 or absf(p.x - v.global_position.x) > r or absf(p.z - v.global_position.z) > r \
 					or p.y > top.high + 0.004 and not _stands_in(o, top.high, v.wide() * 2.0) or not kitchen._lies_in(v, o):
