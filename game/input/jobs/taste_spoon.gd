@@ -1,6 +1,6 @@
 extends HandJob
-## One click with the tasting spoon: it dips in, comes up to your mouth, and out of the empty spoon your own hood looks back at you
-## with a face that says what it tastes of. You may look and walk around meanwhile; another click puts an end to it.
+## One click with the tasting spoon: it dips in, comes up to your mouth, and the steam of the rest draws what it tastes of, see pantry/savour.gd.
+## You may look and walk around meanwhile; another click puts an end to it.
 
 const DIPS := 0.42               # seconds until it is in there
 const OUT := 0.62                # it leaves with something in it
@@ -128,9 +128,10 @@ func _pose(dt: float) -> Transform3D:
 	if _step == 2 and _t > MOUTH + late:
 		_step = 3
 		Sfx.play("slurp", f.cook.head, 0.5, 1.1)
+		_tasting().sip(it)
 	if _step == 3 and _t > BACK + late:
 		_step = 4
-		_tasting().tell(it, f.cook, Tasting.face_for(_got))
+		_tasting().tell(it, f.cook, Tasting.face_for(_got), Savour.about(_got))
 		f.done["taste"] = true
 	if _step == 4 and not _tasting().looking(it):
 		_busy = false
@@ -140,7 +141,7 @@ func _pose(dt: float) -> Transform3D:
 	elif _held_for != _step and _step != 1:
 		_held_for = _step
 		var arm := goal.basis.inverse() * (f.cook.shoulder(f.hand().side) - goal * HANDLE)
-		_grip(Grips.easy(it.card, f.hand().side, HANDLE, arm, goal.basis.inverse() * (Vector3.UP if _step < 3 else goal.basis.y)))
+		_grip(Grips.easy(it.card, f.hand().side, HANDLE, arm, goal.basis.inverse() * (Vector3.UP if _step != 3 else goal.basis.y)))
 	return goal
 
 
@@ -161,7 +162,7 @@ func _way(step: int) -> Transform3D:
 			return _held(side * Vector3(0.75, 0.0, 0.66), Vector3.UP, eye * Vector3(0.03, -0.075, -0.27) + Vector3.UP * 0.004 * sin(_t * 9.0))
 		3:
 			return _held(eye.basis * Vector3(0.65, -0.25, -0.72), eye.basis * Vector3(0.1, 0.8, 0.6), eye * Vector3(0.0, -0.135, -0.10))
-	return _held(eye.basis * Vector3(0.36, -0.93, 0.04), eye.basis * Vector3(-0.06, 0.06, 1.0), eye * Vector3(0.016, 0.004, -0.158))
+	return _held(side * Vector3(0.75, 0.0, 0.66), Vector3.UP, eye * Vector3(0.0, -0.060, -0.34))      # level, and the steam stands over it
 
 
 ## the spoon with its handle that way, its hollow open to `open`, and the hollow at this place

@@ -13,6 +13,7 @@ var _high := START
 var _high_now := Vector2(START, 0.0)
 var _tip := Vector2.ZERO
 var _t := 0.0
+var _stop := -1.0                # seconds since you let go: the spout comes up over the glass before the pot goes away
 
 
 func title() -> String:
@@ -39,9 +40,19 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return v
 
 
+func into(held: Item, v: Item, ever: bool) -> bool:
+	return held.card.has("spout") and Hollow.of(v) != null and v.is_vessel() and not v.card.has("spout") and not v.card.has("two") and str(held.card.get("covers", "")) != v.kind \
+			and (ever or f.cook.kitchen.ask("pours", held)) and not v.has_meta("shut")
+
+
+func click_takes() -> bool:
+	return true
+
+
 func begin(on: Item, _at: Vector3) -> void:
 	_on = on
 	_t = 0.0
+	_stop = -1.0
 	_tip = Vector2.ZERO
 	_high = START
 	_high_now = Vector2(START, 0.0)
@@ -50,6 +61,11 @@ func begin(on: Item, _at: Vector3) -> void:
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
+	if _stop >= 0.0:
+		_stop += dt
+		drag = Vector2.ZERO
+	if _on.holders and not f.met():                          # your other hand is still on its way with the glass
+		_t = minf(_t, 0.12)
 	var it := f.hand().held
 	_high = clampf(_high - drag.y * 1.05, LOW, TALL)
 	_high_now = Glide.ease_to(_high_now.x, _high_now.y, _high, 0.30, dt)
@@ -60,11 +76,13 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var b: Brew = f.cook.kitchen.get_node("Liquids").brews[it.id]
 	var most := float(it.card.most)
 	var goal := 0.0
-	if _t > 0.16:
+	if _t > 0.16 and _stop < 0.0:
 		goal = _tip_for(h, b.amount() - most * 0.205)
 		if _row.between():         # between two glasses it nearly stops
 			goal = minf(goal, _tip_for(h, b.amount() - most * 0.04))
-	_tip = Glide.ease_to(_tip.x, _tip.y, goal, 0.16, dt)
+	if _stop >= 0.0:                                         # a jerk back, and the last drops still find the glass
+		goal = -0.12
+	_tip = Glide.ease_to(_tip.x, _tip.y, goal, 0.16 if _stop < 0.0 else 0.11, dt)
 	var level := Basis(Vector3.UP, f.cook.yaw - 0.42)
 	var to := level * Vector3(h.spout.x, 0, h.spout.z).normalized()
 	var turn := Basis(Vector3.UP.cross(to).normalized(), _tip.x) * level
@@ -108,4 +126,8 @@ func low() -> float:
 
 
 func end(_moved: float, _seconds: float) -> void:
-	_row = null
+	_stop = 0.0
+
+
+func busy() -> bool:
+	return _stop < 0.42 + _high_now.x * 0.4 and _t > 0.45

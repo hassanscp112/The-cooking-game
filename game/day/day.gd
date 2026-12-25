@@ -166,4 +166,7 @@ func _who_throws_a_shade() -> void:
 					var top: Vector3 = t.puppet.bones.global_transform * t.puppet.place[t.puppet.at.head]
 					var low := Clearing.high(Vector2(top.x, top.z))
 					all.append(Vector4(top.x, low, top.z, maxf(top.y - low, 0.3) + 0.22))
+		for p in kitchen.parts:
+			if p.has_method("shades"):                              # who else is that big, a horse for example
+				all.append_array(p.shades())
 	Night.people = all

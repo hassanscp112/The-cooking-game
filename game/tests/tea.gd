@@ -15,7 +15,7 @@ func _ready() -> void:
 	t = k.get_node("Tea")
 	await wait(0.3)
 	var only := OS.get_cmdline_user_args()
-	for f: Callable in [_steeping, _too_strong, _on_the_kettle, _strewing, _on_food, _the_lid, _long_pour, _sugar_melts, _the_kettle_takes_the_pot, _the_tray, _what_it_is, _back_again]:
+	for f: Callable in [_steeping, _too_strong, _on_the_kettle, _boils_over, _wet_coals, _strewing, _on_food, _the_lid, _long_pour, _sugar_melts, _the_kettle_takes_the_pot, _in_the_hand, _the_tray, _what_it_is, _a_guest, _back_again]:
 		if only and String(f.get_method()) not in only:
 			continue
 		await f.call()
@@ -102,6 +102,39 @@ func _on_the_kettle() -> void:
 	for i in 1200:
 		l._warm(q, brew(q), 0.05)
 	check("right over the coals it does", brew(q).heat > 99.0, brew(q).heat)
+
+
+func _boils_over() -> void:
+	var q := thing("quri")
+	thing("kettle").global_position = Vector3(-0.95, Kitchen.TOP + 0.002, 0.35)
+	q.empty_out()
+	q.global_transform = Transform3D(Basis.IDENTITY, Tea.COALS + Vector3(Tea.HOT.x, Tea.HIGH + 0.002, Tea.HOT.y))
+	q.reset_physics_interpolation()
+	fill(q, {tea = 260.0, water = 100.0}, 98.0)
+	var wettest := 0.0
+	var froth := 0.0
+	for i in 40:
+		await wait(0.25)
+		wettest = maxf(wettest, t._damp)
+		froth = maxf(froth, float(t._froth.get(q.id, 0.0)))
+	check("foam comes out under the lid", froth > 0.5, froth)
+	check("and takes tea with it, but not all of it", brew(q).amount() < 345.0 and brew(q).amount() > 200.0, brew(q).amount())
+	check("the coals get damp from it", wettest > 0.25, wettest)
+	fill(q, {tea = 90.0, water = 10.0}, 99.9)
+	await wait(4.0)
+	check("a small pot that is nearly empty doesn't boil over", brew(q).amount() > 99.0, brew(q).amount())
+
+
+func _wet_coals() -> void:
+	var v := thing("kettle")
+	await stand(-2.05, -0.25)
+	thing("quri").global_position = Vector3(-0.95, Kitchen.TOP + 0.002, 0.35)
+	await pick(v, Vector3(0, 0.05, 0))
+	t.wetted(Tea.COALS + Vector3(0.05, 0.045, 0.0), 60.0)
+	check("water on the coals makes them damp", t._damp > 0.8, t._damp)
+	check("beside them it does nothing", not t.wetted(Tea.COALS + Vector3(0.0, 0.0, 0.2), 60.0))
+	await wait(Tea.DRIES + 1.0)
+	check("after a while they glow again", t._damp == 0.0, t._damp)
 
 
 func _strewing() -> void:
@@ -229,6 +262,60 @@ func _the_kettle_takes_the_pot() -> void:
 	check("back on the coals, both of them", held() == null and absf(v.global_position.x - (Tea.COALS.x + Tea.HOT.x)) < 0.01 and t._on_kettle(q, v), [v.global_position, q.global_position])
 
 
+## a glass in the left hand counts like one on the tray: sugar, tea and what a judge reads
+func _in_the_hand() -> void:
+	var g := glass(1)
+	var bowl := thing("sugar_bowl")
+	var q := thing("quri")
+	var flat := k.flat
+	var c := k.my_cook()
+	k.flat = null                                            # both hands are led from here
+	var at := Vector3(-0.60, 1.25, -1.10)
+	c.hands[1].aim = Transform3D(Basis(), at)
+	k._hold(k.me(), 1, g.id, Transform3D())
+	await wait(0.5)
+	check("the left hand has the glass", g.holders.size() == 1 and g.global_position.distance_to(at) < 0.02, g.global_position)
+	t.sugar.erase(g.id)
+	await _tipped(bowl, 1.25, 0.10, g)
+	var sweet := float(t.sugar.get(g.id, 0.0))
+	check("sugar falls into a glass in the hand", sweet > 1.0, sweet)
+	fill(q, {tea = 330.0, water = 60.0}, 90.0)
+	l.brews[g.id] = Brew.new({}, 20.0)
+	await _tipped(q, 0.95, 0.28, g)
+	check("and tea", brew(g).amount() > 15.0, [brew(g).amount(), brew(q).amount()])
+	check("little goes beside it, and only while this test takes aim", brew(g).amount() + brew(q).amount() > 370.0, brew(g).amount() + brew(q).amount())
+	await wait(3.0)
+	check("the sugar melts in the hand", float(brew(g).melted.get("~sweet", 0.0)) > 0.1, brew(g).melted)
+	var d := Dish.of(k, g)
+	check("and it is tea for whoever judges it", d.get("what", "") == "tea" and float(d.get("strength", 0.0)) > 0.4, d)
+	k._unhold(k.me(), 1)
+	k.flat = flat
+
+
+## held over the glass by the right hand and tipped so far for a while
+func _tipped(it: Item, far: float, up: float, over: Item) -> void:
+	var h := k.my_cook().hands[0]
+	h.aim = Transform3D(Basis(), over.global_position + Vector3(0.3, 0.3, 0))
+	k._hold(k.me(), 0, it.id, Transform3D())
+	await wait(0.4)
+	var turn := Basis(Vector3.BACK, far)                     # to -x
+	if it.card.has("spout"):                                 # the spout is at -x: the end of it goes over the glass, a little back for the way it shoots out
+		h.aim = Transform3D(turn, over.global_position + Vector3(0.0, 0.10 + up, 0) - turn * Hollow.of(it).spout)
+		await wait(0.25)
+		var out: Vector3 = l.lip_of(it, 0.95)[1]
+		var secs := (out.y + sqrt(maxf(out.y * out.y + 19.6 * (up + 0.05), 0.0))) / 9.8
+		h.aim.origin -= Vector3(out.x, 0, out.z) * secs
+		await wait(1.6)
+	else:
+		h.aim = Transform3D(turn, Vector3.ZERO)
+		var s: Dictionary = it.card.solid[0]
+		h.aim.origin = over.global_position + Vector3(0.022, 0.09 + up, 0) - turn * Vector3(-float(s.r) * 0.92, float(s.to_y), 0)
+		await wait(1.2)
+	h.aim = Transform3D(Basis(), over.global_position + Vector3(0.3, 0.3, 0))
+	await wait(0.3)
+	k._unhold(k.me(), 0)
+
+
 func look_at_spot(p: Vector3) -> void:
 	await look_at_place(func() -> Vector3: return p)
 
@@ -263,6 +350,34 @@ func _what_it_is() -> void:
 	fill(g, {tea = 2.0, water = 98.0}, 78.0)
 	d = Dish.of(k, g)
 	check("hardly any tea in it is bland", d.get("word") == "bland", d)
+
+
+## the travelers' own checks look at how it drinks (travelers/tests/run.gd). Here: does it take what was really brewed?
+func _a_guest() -> void:
+	var guests: Node = k.get_node("Guests")
+	guests.coming = false
+	var g := glass(3)
+	fill(g, {tea = 45.0, water = 45.0}, 78.0)
+	t._take(g.id, "sugar", 6.0)
+	g.empty_out()
+	g.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.3, 1.012, 0.47))
+	g.reset_physics_interpolation()
+	var who: Traveler = guests.who[guests.call_one()]
+	var secs := 0.0
+	while not who._holding and secs < 40.0:
+		await wait(0.25)
+		secs += 0.25
+	check("a traveler takes the glass", who._holding and who.bowl == g, who.state)
+	var faces := {}
+	secs = 0.0
+	while who.state != "leaving" and secs < 130.0:
+		await wait(0.5)
+		secs += 0.5
+		faces[who.face.shown] = true
+	check("likes it", faces.has("delighted") or faces.has("pleased"), faces)
+	check("drinks it up", brew(g).amount() < 8.0, brew(g).everything())
+	check("stirred the sugar in", t.sugar.get(g.id, 0.0) < 1.5, t.sugar)
+	check("and brings the glass back", absf(g.global_position.y - 1.012) < 0.03 and g.global_basis.y.y > 0.98, g.global_position)
 
 
 func _back_again() -> void:

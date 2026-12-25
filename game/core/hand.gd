@@ -3,7 +3,7 @@ extends Node3D
 ## One hand. The whole game only knows this: where a hand is (`aim`), and how hard it closes (`squeeze`).
 ## A mouse, a finger, a VR controller, a test or a friend on the network all just set those two.
 
-const MOODS := ["rest", "press", "reach", "fist", "steady"]
+const MOODS := ["rest", "press", "reach", "fist", "steady", "squeeze"]
 const CATCH := 0.10              # seconds a hand takes to settle on what it grabs
 const LEAVE := 0.24              # and to come away from what it held
 const PALM := Vector3(0, -0.045, -0.030)      # about where the middle of a held thing is, seen from the hand
@@ -33,6 +33,7 @@ var _sk: Skeleton3D
 var _wrist := 0
 var _palm := 1
 var _elbow := 2
+var catch_in := CATCH            # the same for the next thing it takes, then it is CATCH again: longer when a thing is passed over
 var _from := Transform3D()
 var _settle := CATCH
 var _t := 1.0
@@ -96,7 +97,8 @@ func hold(it: Item, g: Transform3D, fast := 0.0) -> void:
 	_shift = 1.0
 	_from = shown
 	_t = 0.0
-	_settle = CATCH
+	_settle = catch_in
+	catch_in = CATCH
 	_ways[1] = Quaternion()
 	reach_to = null
 	fingers.speed = 20.0
@@ -356,6 +358,9 @@ func _empty_fingers() -> void:
 				fingers.fist(push * 0.1, 0.15)
 			else:
 				fingers.pose(0.35, 0.4, 0.42, 0.45, 0.5, 0.04)
+		"squeeze":                                            # closes round something soft, as far as it pushes
+			fingers.speed = 24.0
+			fingers.pose(0.12 + push * 0.42, 0.26 + push * 0.30, 0.28 + push * 0.30, 0.30 + push * 0.30, 0.34 + push * 0.30, 0.03)
 		_:
 			fingers.speed = 9.0
 			var b := sin(Time.get_ticks_msec() * 0.0011 + number * 2.0) * 0.015      # never quite still
