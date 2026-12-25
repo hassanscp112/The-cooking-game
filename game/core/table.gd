@@ -3,6 +3,7 @@ extends Node3D
 ## A place to work at. The cart's counter is the first one; more stand round the cart, see places.gd.
 ## A piece of the kitchen that needs room calls `kitchen.bring_table("back_right")` on every player's PC, also in a running game.
 ## Asked twice, it is still one table. Everything that lies on it is an Item like any other, so a late friend gets it anyway.
+## What it looks like: a stump, a trough, a hearth, a wagon, see stations/stations.gd. A spot without a body of its own is a plain table.
 
 const SPOTS := Places.TABLES     # where a table may stand: middle (x, z), turned by
 const HALF := Vector2(0.72, 0.36)
@@ -13,6 +14,8 @@ var at := Vector2.ZERO
 var half := HALF
 var top := HIGH
 var turn := 0.0                  # round Y
+var corner := 0.0                # so big are its round corners, 0: it has none
+var feet: Array[Rect2] = []      # what else of it feet can't walk through, in its own x and z
 
 
 static func cart() -> Table:
@@ -28,6 +31,9 @@ static func on(place: String) -> Table:
 	t.at = SPOTS[place][0]
 	t.turn = SPOTS[place][1]
 	t.name = "Table_" + place
+	if Stations.has(place):
+		t.corner = Stations.BODY[place].get("corner", 0.0)
+		t.feet.assign(Stations.BODY[place].feet)
 	return t
 
 
@@ -36,6 +42,9 @@ func _ready() -> void:
 		return
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	transform = Transform3D(Basis(Vector3.UP, turn), Vector3(at.x, 0, at.y))
+	if Stations.has(spot):
+		Stations.dress(self)
+		return
 	var m := Paint.part("res://assets/table/table.glb", "Table")
 	m.material_override = Paint.mat("res://assets/table/table.png")
 	m.position.y = top - HIGH
@@ -67,13 +76,22 @@ func out(q: Vector2) -> Vector2:
 
 ## how far away its edge is, 0 on it
 func gap(p: Vector2) -> float:
-	return (mine(p).abs() - half).max(Vector2.ZERO).length()
+	var q := mine(p)
+	return q.distance_to(_on(q, half, corner))
 
 
 ## the nearest place on it, this far from its edge
 func nearest(p: Vector2, inside := 0.0) -> Vector2:
-	var h := (half - Vector2(inside, inside)).max(Vector2.ZERO)
-	return out(mine(p).clamp(-h, h))
+	return out(_on(mine(p), (half - Vector2(inside, inside)).max(Vector2.ZERO), maxf(corner - inside, 0.0)))
+
+
+## the nearest place in a rectangle with round corners
+static func _on(q: Vector2, h: Vector2, r: float) -> Vector2:
+	var c := q.clamp(-h, h)
+	if r > 0.0:
+		var mid := c.clamp(Vector2(r, r) - h, h - Vector2(r, r))
+		c = mid + (q - mid).limit_length(r) if absf(q.x) > h.x - r and absf(q.y) > h.y - r else c
+	return c
 
 
 ## the same for a place in the world; it keeps its height
@@ -84,12 +102,20 @@ func keep(p: Vector3, inside := 0.0) -> Vector3:
 
 ## where feet end up that wanted to go here: outside, sliding along it
 func room_for(p: Vector2, more: float) -> Vector2:
-	var q := mine(p)
-	var h := half + Vector2(more, more)
-	if absf(q.x) >= h.x or absf(q.y) >= h.y:
-		return p
-	if h.x - absf(q.x) < h.y - absf(q.y):
-		q.x = h.x * signf(q.x)
+	var q := _off(mine(p), Rect2(-half, half * 2.0).grow(more))
+	for r in feet:                                           # the end of a trough, the shafts of a wagon: one may stand closer to them
+		q = _off(q, r.grow(more - 0.08))
+	return out(q) if q != mine(p) else p
+
+
+static func _off(q: Vector2, r: Rect2) -> Vector2:
+	if q.x <= r.position.x or q.y <= r.position.y or q.x >= r.end.x or q.y >= r.end.y:
+		return q
+	var c := r.get_center()
+	var h := r.size * 0.5
+	var d := q - c
+	if h.x - absf(d.x) < h.y - absf(d.y):
+		d.x = h.x * (signf(d.x) if d.x else 1.0)
 	else:
-		q.y = h.y * signf(q.y)
-	return out(q)
+		d.y = h.y * (signf(d.y) if d.y else 1.0)
+	return c + d
