@@ -156,7 +156,7 @@ func _run(dt: float) -> void:
 func _part() -> void:
 	var l := _line()
 	_last = _at
-	Sfx.play("dough_cut", _at, 0.6)
+	Sfx.play("knife_soft", _at, 0.6)
 	Sfx.buzz(14)
 	_bakery().cut(_d, l[0], l[1])
 

@@ -401,6 +401,8 @@ func _recentre() -> void:
 	_dirty = true
 
 
+## None of it hangs over the edge of the table, or of the trough it lies in. If it has only wandered there it is pulled back, see _back;
+## what is bigger than the table is pressed together
 func _stay_on_table() -> void:
 	if not lies():
 		return
@@ -410,42 +412,48 @@ func _stay_on_table() -> void:
 	for i in range(N - SPOKES, N):
 		most = maxf(most, x[i] * x[i] + z[i] * z[i])
 	most = sqrt(most)
+	_back = Vector3.ZERO
 	var bakery := kitchen.get_node_or_null("Bakery") as Bakery
 	var bowl := bakery.trough_under(self) if bakery else null
 	if bowl:                                                 # its wall holds it together
 		var c := Vector2(at.x - bowl.global_position.x, at.z - bowl.global_position.z)
-		most += c.length()
-		if most < BOWL:
-			return
-		var far_ := 0.0
-		for i in range(N - SPOKES, N):
-			far_ = maxf(far_, (c + Vector2(b.x.x * x[i] + b.z.x * z[i], b.x.z * x[i] + b.z.z * z[i])).length())
-		if far_ < BOWL:
-			return
-		for i in N:
-			var p := c + Vector2(b.x.x * x[i] + b.z.x * z[i], b.x.z * x[i] + b.z.z * z[i])
-			var d := p * (_pressed_in(p.length(), BOWL, far_) / maxf(p.length(), 1e-4) - 1.0)
-			x[i] += b.x.x * d.x + b.x.z * d.y
-			z[i] += b.z.x * d.x + b.z.z * d.y
+		if most + c.length() > BOWL:
+			var by := -c.limit_length(most + c.length() - BOWL)
+			_back = Vector3(by.x, 0, by.y)
+		if most > BOWL:
+			for i in N:
+				var r := sqrt(x[i] * x[i] + z[i] * z[i])
+				var q := _pressed_in(r, BOWL, most) / maxf(r, 1e-4)
+				x[i] *= q
+				z[i] *= q
 		return
 	var t := kitchen.table_at(Vector2(at.x, at.z))
 	var h2 := t.half - Vector2(0.012, 0.012)
 	var m := t.mine(Vector2(at.x, at.z)).abs()
 	if m.x + most < h2.x and m.y + most < h2.y or absf(at.y - t.top) > 0.03:
 		return
-	var out := Vector2.ZERO
 	var on := PackedVector2Array()
+	var lo := Vector2(9, 9)
+	var hi := Vector2(-9, -9)
 	for i in N:
 		on.append(t.mine(Vector2(at.x + b.x.x * x[i] + b.z.x * z[i], at.z + b.x.z * x[i] + b.z.z * z[i])))
-		out = out.max(on[i].abs())
-	if out.x < h2.x and out.y < h2.y:
+		lo = lo.min(on[i])
+		hi = hi.max(on[i])
+	var mid := (lo + hi) * 0.5
+	var half := (hi - lo) * 0.5
+	var back := (mid.clamp(-(h2 - half).max(Vector2.ZERO), (h2 - half).max(Vector2.ZERO)) - mid).rotated(-t.turn)
+	_back = Vector3(back.x, 0, back.y)
+	if half.x <= h2.x and half.y <= h2.y:
 		return
 	for i in N:
-		var p := on[i]
-		var q := Vector2(signf(p.x) * _pressed_in(absf(p.x), h2.x, out.x), signf(p.y) * _pressed_in(absf(p.y), h2.y, out.y))
+		var p := on[i] - mid
+		var q := Vector2(signf(p.x) * _pressed_in(absf(p.x), h2.x, half.x), signf(p.y) * _pressed_in(absf(p.y), h2.y, half.y))
 		var d := (q - p).rotated(-t.turn)
 		x[i] += b.x.x * d.x + b.x.z * d.y
 		z[i] += b.z.x * d.x + b.z.z * d.y
+
+
+var _back := Vector3.ZERO       # so far it still has to be pulled to lie right
 
 
 ## What would reach over the edge pushes the rest back a little, the nearer to the edge the more. `far`: how far out the furthest of it is
@@ -804,6 +812,7 @@ func _lay_flat() -> void:
 			_mark(o.x, o.y, 0.006, 0.55)
 	_worn = 2.0
 	_spring = 1.0
+	_stay_on_table()
 	_new_body()
 	_dirty = true
 	_calm = 90
@@ -1149,6 +1158,14 @@ func _swell(to: float) -> void:
 func _physics_process(dt: float) -> void:
 	super(dt)
 	_live(dt)
+	if _back != Vector3.ZERO:
+		if holders:
+			_back = Vector3.ZERO
+		else:
+			var by := _back * 0.10
+			_back = _back - by if _back.length() > 0.0008 else Vector3.ZERO
+			global_position += by
+			_goal.origin += by
 	if _draws > 0.002 and holders.is_empty() and Engine.get_physics_frames() - _touched > 12:             # a sheet that had no rest shrinks back
 		var by := minf(_draws * 0.08 + 0.0004, _draws)
 		_draws -= by
