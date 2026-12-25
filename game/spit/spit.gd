@@ -11,7 +11,7 @@ const LOW := 0.70                            # so high the bar lies; the same nu
 const HIGH := 0.84
 const FREE := 0.90                           # half of what fits between the piers
 const WHEEL := Vector3(-1.30, 0.0, 0.0)      # from the middle of the bar
-const WHEEL_ID := 37090
+const WHEEL_ID := 35590
 const BED := 0.236                           # where the ember bed's zero is
 
 var high := LOW

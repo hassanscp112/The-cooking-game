@@ -121,6 +121,7 @@ var row := PackedInt32Array()             # which chip it goes along with
 var lead: Array[Transform3D] = []         # the seat of each row
 var was: Array[Transform3D] = []          # and where that was before the last change, to move there softly
 var heart := PackedVector3Array()         # middle of each row, where it was in the slice
+var wide := PackedFloat32Array()      # and how far its chips reach from there, see arrays()
 var middle := Vector3.ZERO                # of the whole
 var volume := 0.0
 var flat := {}                            # after loosen(): {up, reach, high, low}
@@ -622,9 +623,12 @@ func arrays() -> Array:
 	var back: Array[Transform3D] = []
 	for t in lead:
 		back.append(t.affine_inverse())
+	wide.clear()
+	wide.resize(lead.size())
 	for i in chips.size():
 		var c := chips[i]
 		var off := back[row[i]] * seats[i]
+		wide[row[i]] = maxf(wide[row[i]], (off * c.middle).distance_to(heart[row[i]]) + c.far)
 		p.append_array(off * c.tri_p)
 		n.append_array(Transform3D(off.basis, Vector3.ZERO) * c.tri_n)
 		uv.append_array(c.tri_uv)
@@ -657,11 +661,12 @@ func places(t: Array[Transform3D]) -> Array:
 	return [p, q]
 
 
+## the middle of every row, and how far it reaches from there
 func hearts() -> PackedVector4Array:
 	var p := PackedVector4Array()
 	p.resize(ROWS)
 	for i in heart.size():
-		p[i] = Vector4(heart[i].x, heart[i].y, heart[i].z, 0.0)
+		p[i] = Vector4(heart[i].x, heart[i].y, heart[i].z, wide[i] if i < wide.size() else 0.0)
 	return p
 
 

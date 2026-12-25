@@ -133,7 +133,7 @@ func _shaving() -> void:
 	await wait(1.5)
 	var lost := had - s.roll.grams()
 	check("drawing it along the meat shaves", lost > 30.0, lost)
-	check("and what comes off lies in the pan", s.pile.grams > lost * 0.6 and s.pile.grams < lost * 1.3, [s.pile.grams, lost])
+	check("and what comes off lies in the pan", s.pile.grams > lost * 0.75 and s.pile.grams < lost * 1.2, [s.pile.grams, lost])
 	var short := 0
 	for one in s.pile.strips:
 		short += int(one[Strips.LONG] < 0.055)
@@ -284,15 +284,18 @@ func _by_finger() -> void:
 func _friends_get_it() -> void:
 	var w := part()
 	full(0, 61.0)
-	var r := w.seats[0].roll
+	var s := w.seats[0]
+	var r := s.roll
 	r.cut(0.1, 0.5, 2.0, 0.13, 0.13)
-	var all: Array = bytes_to_var(var_to_bytes(w.pack()))
-	print("told: a roll %d bytes, a part of it %d, everything for who comes late %d" % [r.pack().size(), r.pack_sector(0).size(), var_to_bytes(all).size()])
-	check("not too much to tell", r.pack_sector(0).size() < 1100, r.pack_sector(0).size())
+	var roll := r.pack()
+	var pile := s.pile.pack()
+	print("told: a roll %d bytes, its pan with %d g %d, a part of the roll %d, what everybody gets at the door %d" % [roll.size(), s.pile.grams, pile.size(), r.pack_sector(0).size(), var_to_bytes(w.pack()).size()])
+	check("not too much to tell", r.pack_sector(0).size() < 1100 and roll.size() < 8000 and var_to_bytes(w.pack()).size() < 300, roll.size())
 	var brown: float = skin(r)[0]
+	var grams := r.grams()
 	r.clear()
-	w.unpack(all)
-	check("who comes late sees the same", absf(skin(r)[0] - brown) < 0.02 and r.kinds.size() == Roll.SLICES, [brown, skin(r)[0]])
+	w._say_all(0, roll, pile)
+	check("who comes late sees the same", absf(skin(r)[0] - brown) < 0.02 and absf(r.grams() - grams) < 40.0, [brown, skin(r)[0], grams, r.grams()])
 
 
 func _what_it_costs() -> void:

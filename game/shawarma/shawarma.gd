@@ -4,11 +4,12 @@ extends Node3D
 ## A roll sits in a Seat: the lying one on the shared spit (spit/spit.gd), the standing one in the tower. The knife, the browning and the strips are the
 ## same for both; a Seat only knows which way its roll points, where its fire is and where the strips fall.
 
-const FIRST := 37000                         # numbers nobody else gives away
+const FIRST := 35500                         # numbers nobody else gives away, see "Numbers" in the README
 const STEP := 0.5                            # seconds until every place of a roll was cooked once
 const TELL := 0.6
 const FALLS := 6.5                           # the strips fall a little slower than real ones, so that you can see them
 const PAN := Vector2(0.318, 0.070)           # half of the pan's floor; the same numbers are in tools/art/shawarma.py
+const MOST := 7                              # pieces a ribbon falls into
 const FULL := 1500.0                         # grams a pan holds
 const MIX := [[[0, 7], [2, 1]], [[1, 11], [2, 1]]]      # what the rolls are made of that stand there at first: red meat with tail fat, and chicken
 
@@ -25,7 +26,7 @@ var _clock := 0
 var _tell := 0.0
 var _told := 0
 var _smoke := Steam.new()
-var _fly := Strips.new(56)                   # strips in the air, and the ribbons that still hang on a blade
+var _fly := Strips.new(72)                   # strips in the air, and the ribbons that still hang on a blade
 var _falling: Array[Dictionary] = []
 var _settling: Array[Dictionary] = []
 var _lies := [-1, -1, -1, -1]                # the numbers of the stacks that lie ready
@@ -255,7 +256,7 @@ func _stock(dt: float) -> void:
 		if _taken[i] < SOON:
 			continue
 		_taken[i] = 0.0
-		_next = _next + 1 if _next < 899 else STACKS
+		_next = _next + 1 if _next < 499 else STACKS
 		while kitchen.thing(FIRST + _next):
 			_next += 1
 		if _friends():
@@ -457,7 +458,7 @@ static func _breaks_at(luck: float) -> float:
 	return lerpf(0.105, 0.140, (luck - 0.93) / 0.07)
 
 
-## it tears off, and into two or three strips
+## it tears off, and into as many pieces as it weighs
 func _break(s: Seat, r: Ribbon) -> void:
 	var one := _line(r)
 	var e := _edge(s, r)
@@ -469,15 +470,16 @@ func _break(s: Seat, r: Ribbon) -> void:
 	r.most = _breaks_at(fmod(r.number * 0.618034, 1.0))
 	if one[Strips.LONG] < 0.010 or grams < 1.5:
 		return
-	var n := clampi(roundi(one[Strips.WIDE] / 0.029), 1, 3)
+	var side := clampi(roundi(one[Strips.WIDE] / 0.029), 1, 3)
+	var n := clampi(roundi(grams / (Strips.grams(one) / side * 0.95)), 1, MOST)      # a thick one falls apart in layers
 	for j in n:
 		var c := one.duplicate()
 		var luck := fmod(one[Strips.SEED] * (7.0 + j * 3.0) + j * 0.37, 1.0)
 		c[Strips.SEED] = luck
-		c[Strips.WIDE] = one[Strips.WIDE] / n * lerpf(0.9, 1.15, luck)
+		c[Strips.WIDE] = one[Strips.WIDE] / side * lerpf(0.9, 1.15, luck)
 		c[Strips.LONG] = one[Strips.LONG] * lerpf(0.70, 1.15, fmod(luck * 5.0, 1.0))
 		c[Strips.BROWN] = clampf(one[Strips.BROWN] * lerpf(0.85, 1.15, fmod(luck * 9.0, 1.0)), 0.0, 1.25)
-		var at := e * Transform3D(Basis(), Vector3(0, 0, (j - (n - 1) * 0.5) * one[Strips.WIDE] / n)) * Strips.end_of(c).affine_inverse()
+		var at := e * Transform3D(Basis(), Vector3(0, 0.004 * (j / side), (j % side - (side - 1) * 0.5) * one[Strips.WIDE] / side)) * Strips.end_of(c).affine_inverse()
 		_let_fall(s, c, at, luck)
 	if one[Strips.LONG] > 0.045 or r.number % 3 == 0:
 		Sfx.play("crust", e.origin, 0.10 + 0.15 * one[Strips.BROWN], randf_range(1.1, 1.4))
@@ -675,8 +677,9 @@ func _say_all(n: int, roll: PackedByteArray, pile: PackedByteArray) -> void:
 		_show_pile(seats[n])
 
 
+## who comes late asks for the rolls by itself: with them the kitchen would not fit into one message
 func pack() -> Array:
-	return [here, _lies, seats.map(func(s: Seat) -> Array: return [s.roll.pack(), s.pile.pack()])]
+	return [here, _lies]
 
 
 func unpack(w: Array) -> void:
@@ -685,11 +688,9 @@ func unpack(w: Array) -> void:
 	for id: int in _lies:
 		if kitchen.thing(id):
 			kitchen.thing(id).shelve(true)
-	for i in mini(seats.size(), w[2].size()):
-		var s := seats[i]
-		s.roll.unpack(w[2][i][0])
-		s.pile.unpack(w[2][i][1])
-		_show_pile(s)
+	if _friends():
+		for s in seats:
+			_ask.rpc_id(1, s.number)
 
 
 ## starting over: a full roll, an empty pan

@@ -12,7 +12,7 @@ const SLAB := 0.505                          # half way up the slab
 const RIM := 0.195
 const COALS := Vector3(0.0, 0.972, -0.318)   # the zero of the bed, which stands on edge
 const PAN := Vector3(0.0, 0.352, 0.275)
-const WHEEL_ID := 37091
+const WHEEL_ID := 35591
 const TONGUES := 5
 const KNIFE := Vector3(0.345, 0.902, -0.02)  # on two knobs of clay at its right side
 

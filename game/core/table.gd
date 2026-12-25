@@ -13,6 +13,8 @@ var at := Vector2.ZERO
 var half := HALF
 var top := HIGH
 var turn := 0.0                  # round Y
+var more := Vector2.ZERO         # its shelves stand out so much further than its top: towards its -z, towards its +z
+var tall := 0.0                  # and so much higher
 
 
 static func cart() -> Table:
@@ -25,8 +27,11 @@ static func cart() -> Table:
 static func on(place: String) -> Table:
 	var t := Table.new()
 	t.spot = place
-	t.at = SPOTS[place][0]
-	t.turn = SPOTS[place][1]
+	var line: Array = SPOTS[place]
+	t.at = line[0]
+	t.turn = line[1]
+	if line.size() > 2:
+		t.half = line[2]
 	t.name = "Table_" + place
 	return t
 
@@ -36,16 +41,17 @@ func _ready() -> void:
 		return
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	transform = Transform3D(Basis(Vector3.UP, turn), Vector3(at.x, 0, at.y))
-	var m := Paint.part("res://assets/table/table.glb", "Table")
-	m.material_override = Paint.mat("res://assets/table/table.png")
-	m.position.y = top - HIGH
-	add_child(m)
+	if half == HALF:                                         # one of another size is brought by a part, with a body of its own
+		var m := Paint.part("res://assets/table/table.glb", "Table")
+		m.material_override = Paint.mat("res://assets/table/table.png")
+		m.position.y = top - HIGH
+		add_child(m)
 	var b := StaticBody3D.new()
 	b.collision_layer = 1
 	b.collision_mask = 0
 	b.physics_material_override = PhysicsMaterial.new()
 	b.physics_material_override.friction = 0.8
-	for s: Array in [[Vector3(half.x, 0.06, half.y), top - 0.06], [Vector3(half.x - 0.06, 0.02, 0.17), 0.27]]:      # the top, and the boards low down
+	for s: Array in [[Vector3(half.x, 0.06, half.y), top - 0.06], [Vector3(half.x - 0.06, 0.02, 0.17), 0.27]].slice(0, 2 if half == HALF else 1):      # the top, and the boards low down
 		var c := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = s[0] * 2.0
@@ -65,15 +71,25 @@ func out(q: Vector2) -> Vector2:
 	return at + q.rotated(-turn)
 
 
+## its corners, by its own middle and sides
+func low() -> Vector2:
+	return -half - Vector2(0, more.x)
+
+
+func high() -> Vector2:
+	return half + Vector2(0, more.y)
+
+
 ## how far away its edge is, 0 on it
 func gap(p: Vector2) -> float:
-	return (mine(p).abs() - half).max(Vector2.ZERO).length()
+	var q := mine(p)
+	return (q - q.clamp(low(), high())).length()
 
 
 ## the nearest place on it, this far from its edge
 func nearest(p: Vector2, inside := 0.0) -> Vector2:
-	var h := (half - Vector2(inside, inside)).max(Vector2.ZERO)
-	return out(mine(p).clamp(-h, h))
+	var i := Vector2(minf(inside, half.x), minf(inside, half.y))
+	return out(mine(p).clamp(low() + i, high() - i))
 
 
 ## the same for a place in the world; it keeps its height
@@ -83,13 +99,16 @@ func keep(p: Vector3, inside := 0.0) -> Vector3:
 
 
 ## where feet end up that wanted to go here: outside, sliding along it
-func room_for(p: Vector2, more: float) -> Vector2:
+func room_for(p: Vector2, feet: float) -> Vector2:
 	var q := mine(p)
-	var h := half + Vector2(more, more)
-	if absf(q.x) >= h.x or absf(q.y) >= h.y:
+	var a := low() - Vector2(feet, feet)
+	var b := high() + Vector2(feet, feet)
+	if q.x <= a.x or q.y <= a.y or q.x >= b.x or q.y >= b.y:
 		return p
-	if h.x - absf(q.x) < h.y - absf(q.y):
-		q.x = h.x * signf(q.x)
+	var x := a.x if q.x - a.x < b.x - q.x else b.x
+	var y := a.y if q.y - a.y < b.y - q.y else b.y
+	if absf(x - q.x) < absf(y - q.y):
+		q.x = x
 	else:
-		q.y = h.y * signf(q.y)
+		q.y = y
 	return out(q)

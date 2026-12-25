@@ -416,14 +416,17 @@ func pack() -> PackedByteArray:
 		for i in last:
 			var p := (k * RINGS + i) * 2
 			s.put_u8(clampi(roundi(_shape[p] * 1500.0), 0, 255))
-			s.put_u8(int(_shape[p + 1] * 255.0))
-	for c in SECTORS:
-		s.put_data(pack_sector(c))
-	return s.data_array.compress(FileAccess.COMPRESSION_ZSTD)
+			s.put_u8(int(_shape[p + 1] * 15.0) * 17)
+	for part in 4:                                             # like beside like, and no finer than one sees: that packs to a third
+		var i := part
+		while i < _skin.size():
+			s.put_u8(_skin[i] & (0xfc if part == 0 else 0xf0))
+			i += 4
+	return s.data_array.compress(FileAccess.COMPRESSION_DEFLATE)
 
 
 func unpack(b: PackedByteArray) -> void:
-	b = b.decompress_dynamic(1 << 20, FileAccess.COMPRESSION_ZSTD)
+	b = b.decompress_dynamic(1 << 20, FileAccess.COMPRESSION_DEFLATE)
 	if b.is_empty():
 		return
 	clear()
@@ -438,8 +441,15 @@ func unpack(b: PackedByteArray) -> void:
 			var p := (k * RINGS + i) * 2
 			_shape[p] = s.get_u8() / 1500.0
 			_shape[p + 1] = s.get_u8() / 255.0
-	for c in SECTORS:
-		unpack_sector(c, s.get_data(PART * 4)[1])
+	var rest: PackedByteArray = s.get_data(SECTORS * PART * 4)[1]
+	if rest.size() == SECTORS * PART * 4:
+		var skin := PackedByteArray()
+		skin.resize(rest.size())
+		for i in SECTORS * PART:
+			for part in 4:
+				skin[i * 4 + part] = rest[part * SECTORS * PART + i]
+		for c in SECTORS:
+			unpack_sector(c, skin.slice(c * PART * 4, (c + 1) * PART * 4))
 	_all_new()
 	at_once()
 

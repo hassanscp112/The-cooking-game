@@ -429,7 +429,11 @@ func help() -> Item:
 
 
 func near() -> float:
-	return 0.44
+	return 0.36
+
+
+func low() -> float:
+	return 0.10
 
 
 func work_at() -> Vector3:

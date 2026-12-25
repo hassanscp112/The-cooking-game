@@ -107,7 +107,7 @@ func _ready() -> void:
 
 ## it waits beside the place where you dip it
 func _bucket_place() -> Transform3D:
-	var p := Vector2(1.45, -2.85)
+	var p := Vector2(0.74, -2.80)                            # beside the way to the stream, clear of the butcher's block
 	return Transform3D(Basis(Vector3.UP, 0.5), Vector3(p.x, Clearing.high(p) + 0.004, p.y))
 
 
@@ -1037,7 +1037,10 @@ func under(p: Vector3, but: Item) -> Dictionary:
 				continue
 			if brews[v.id].amount() > 3.0 and tops.has(v.id) and tops[v.id].visible:
 				return {y = tops[v.id].high, item = v, surface = tops[v.id]}
-			return {y = y + Hollow.of(v).bottom + 0.002, item = v}
+			var floor_ := {y = y + Hollow.of(v).bottom + 0.002, item = v}
+			if v.card.has("pool"):                             # its owner shows what is wet in there
+				floor_.clean = true
+			return floor_
 	var on := kitchen.table_at(Vector2(p.x, p.z))
 	if on.gap(Vector2(p.x, p.z)) == 0.0 and p.y > on.top - 0.03:
 		var coals := embers.high(p) if on.spot == "" else 0.0
@@ -1413,7 +1416,6 @@ func _look_for_lost() -> void:
 
 ## what has fallen into a soup? Food swims from then on without any physics (Bits moves it, and a hundred pieces cost next to nothing)
 func _who_swims() -> void:
-	_look_round()                                            # a vessel may have been taken away since the last picture
 	for id: int in _swims.keys():                            # by number: cut pieces come and go
 		var o := kitchen.thing(id)
 		if o == null:                                        # not cut yet here, or gone for good
