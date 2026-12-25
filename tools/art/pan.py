@@ -199,6 +199,7 @@ def lathe(p, line, box, col, sides=16, flip=False, wob=0., tile=(1., 1.), axis='
     w = 1 + wob * (np.sin(2 * an + .7) + .6 * np.sin(3 * an + 2.))
     w[-1] = w[0]
     P = np.stack([line[:, :1] * np.cos(an) * w, np.repeat(line[:, 1:], sides + 1, 1), line[:, :1] * np.sin(an) * w], -1)
+    P[:, -1] = P[:, 0]                                      # all the way round is the same place, to the last digit: only a closed skin can be cut
     if axis == 'z':
         P = P[..., [0, 2, 1]]
     L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]) / length(line)
