@@ -54,11 +54,12 @@ func drop(at: Vector3, v: Vector3, size: float, c: Color) -> void:
 
 
 ## a crown of little drops where something goes in
-func splash(at: Vector3, c: Color, strong: float, wide := 0.012) -> void:
+## small: under 1 for something as little as a glass
+func splash(at: Vector3, c: Color, strong: float, wide := 0.012, small := 1.0) -> void:
 	for i in int(clampf(strong * 9.0, 1.0, 12.0)):
 		var a := _rng.randf() * TAU
 		var out := Vector3(cos(a), 0, sin(a))
-		drop(at + out * wide, out * _rng.randf_range(0.10, 0.38) * (0.6 + strong) + Vector3.UP * _rng.randf_range(0.35, 1.0) * (0.55 + 0.6 * strong), _rng.randf_range(0.0022, 0.0052), c)
+		drop(at + out * wide, out * _rng.randf_range(0.10, 0.38) * (0.6 + strong) * small + Vector3.UP * _rng.randf_range(0.35, 1.0) * (0.55 + 0.6 * strong), _rng.randf_range(0.0022, 0.0052) * small, c)
 
 
 ## soup on the table runs together into one spot instead of a hundred, on the ground into a puddle

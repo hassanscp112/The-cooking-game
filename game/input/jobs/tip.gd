@@ -29,7 +29,7 @@ func title() -> String:
 
 
 func _board(it: Item) -> bool:
-	return it.card.has("tray") and not it.cargo.is_empty()
+	return it.card.has("tray") and it.cargo.any(func(o: Item) -> bool: return not o.is_vessel())      # nobody tips a tray of full glasses
 
 
 func fits(held: Item, hit: Dictionary) -> Item:

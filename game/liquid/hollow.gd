@@ -18,6 +18,8 @@ var room := 0.0                  # millilitres up to the rim
 var more := 1.0
 var fit := 0.97
 var neck := 0.0                  # a jug: only what stands in its neck can be seen
+var spout := Vector3.INF         # a teapot: the tip of its spout, where it runs out
+var lidded := false              # and its lid is on: it runs out nowhere else
 var _high: Array[PackedFloat32Array] = []
 var _upright := -1.0
 
@@ -29,6 +31,8 @@ static func of(it: Item) -> Hollow:
 		if it.card.has("holds") or first.has("wall") and not it.card.sound in ["wood", "wicker"] or it.kind == "ladle":
 			h = Hollow.new()
 			h.more = MORE.get(it.kind, 1.0)
+			h.spout = it.card.get("spout", Vector3.INF)
+			h.lidded = it.card.get("lidded", false)
 			h.fit = FIT.get(it.kind, 0.97)
 			h._build(it.card.holds if it.card.has("holds") else [[float(first.wall[0][0]), float(first.floor)]] + first.wall.slice(1))
 		_kept[it.kind] = h
@@ -111,17 +115,31 @@ func level(ml: float, tip: float) -> float:
 	return lerpf(lerpf(_high[i][k], _high[i][k + 1], f - k), lerpf(_high[i + 1][k], _high[i + 1][k + 1], f - k), t - i)
 
 
-## how much stays in it when it is tipped by this much
-func keeps(tip: float) -> float:
+## a pot with a spout: how much it is tipped that way, 1 right over the spout, -1 away from it
+func way(v: Item) -> float:
+	if spout == Vector3.INF:
+		return 1.0
+	var low := v.global_basis.inverse() * Vector3.DOWN
+	var a := Vector2(low.x, low.z)
+	return a.normalized().dot(Vector2(spout.x, spout.z).normalized()) if a.length() > 0.01 else 1.0
+
+
+## does it run out of the spout when it is tipped like this, and not over the rim?
+func by_spout(tip: float, to: float) -> bool:
+	return spout != Vector3.INF and (lidded or _tap(tip, to) <= _rim(tip))
+
+
+## how much stays in it when it is tipped by this much. `to`: see way()
+func keeps(tip: float, to := 1.0) -> float:
 	if tip < 0.02:                                           # most of them just stand there
 		if _upright < 0.0:
-			_upright = _keeps(0.0)
+			_upright = _keeps(0.0, 1.0)
 		return _upright
-	return _keeps(tip)
+	return _keeps(tip, to)
 
 
-func _keeps(tip: float) -> float:
-	var l := lip(tip)
+func _keeps(tip: float, to: float) -> float:
+	var l := lip(tip, to)
 	if level(room, tip) <= l + 0.0004:
 		return room
 	var a := 0.0
@@ -135,9 +153,19 @@ func _keeps(tip: float) -> float:
 	return a
 
 
-## the lowest point of the rim, measured the same way
-func lip(tip: float) -> float:
+## the lowest point where it can run out, measured the same way
+func lip(tip: float, to := 1.0) -> float:
+	if spout == Vector3.INF:
+		return _rim(tip)
+	return _tap(tip, to) if lidded else minf(_rim(tip), _tap(tip, to))
+
+
+func _rim(tip: float) -> float:
 	return brim.y * cos(tip) - brim.x * sin(tip)
+
+
+func _tap(tip: float, to: float) -> float:
+	return spout.y * cos(tip) - Vector2(spout.x, spout.z).length() * sin(tip) * to
 
 
 ## the flat top of the liquid, cut off by the wall. In the plane in which it is tipped:
