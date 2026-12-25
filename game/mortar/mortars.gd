@@ -42,6 +42,7 @@ class Stock:
 
 var kitchen: Kitchen
 var crumbs := Crumbs.new()
+var rows := Rows.new()
 var loads: Loads
 var beds := {}                                               # number of a vessel -> its Mash
 var stocks := {}                                             # number of a bowl -> its Stock
@@ -56,6 +57,7 @@ var _rubbed := {}                                            # number of a vesse
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(crumbs)
+	add_child(rows)
 	crumbs.lands = _lands
 	loads = Loads.new(self)
 	add_child(loads)
@@ -146,6 +148,7 @@ func _comes(n: Node) -> void:
 	if it == null or it.card.get("file", "") != "res://mortar/art/mortar.glb":
 		return
 	it.skin.material_override = Paint.mat("res://mortar/art/mortar.png")
+	rows.add(it)
 	if it.kind in BEDS and not beds.has(it.id):
 		var m := Mash.new(it, crumbs)
 		m.spill = _spill
@@ -411,8 +414,7 @@ func _lands(g: Crumbs.Grain) -> void:
 ## one rolls over the lip of a vessel that is tipped
 func _spill(m: Mash, g: Crumbs.Grain) -> void:
 	m.grains.erase(g)
-	for o in g.close:
-		o.close.erase(g)
+	g.leave()
 	var at := m.vessel.drawn()
 	var from := at * g.p
 	var to := kitchen.vessel_at(from, m.vessel, 0.06)

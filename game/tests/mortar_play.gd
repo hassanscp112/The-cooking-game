@@ -14,14 +14,24 @@ extends "res://tests/play.gd"
 ##   lay KIND X Z             one more of it on my table
 ##   nth KIND                 the newest one of it, called KIND#it from now on
 ##   cost                     what the busy scripts take
+##   busy [VESSEL]            with a name: starts measuring what it takes in every picture; without: says it
+##   draws                    what the graphics card gets with my things, and without them
 
 
 var _loud := {}                                               # what goes on -> how loud it got
 
 func _process(dt: float) -> void:
 	super._process(dt)
+	if _timed:
+		var t := Time.get_ticks_usec()
+		_timed._process(dt)
+		_took.append(Time.get_ticks_usec() - t)
 	for k: String in Sfx._going:
 		_loud[k] = snappedf(maxf(_loud.get(k, 0.0), Sfx._going[k].now), 0.01)
+
+
+var _timed: Mash
+var _took: Array[int] = []
 
 
 func part() -> Mortars:
@@ -130,6 +140,61 @@ func _do(c: String) -> void:
 				var c_ := Coat.of(thing(k_))
 				print("COAT ", k_, " ", c_.amount, " want ", c_._want, " tone ", c_._tone, " goal ", c_._goal)
 			print("COLOUR ", part().bed(thing("stone_mortar")).colour())
+		"busy":                                              # busy VESSEL / busy: from here to there, what the vessel takes in every picture
+			if w.size() > 1:
+				_timed = part().bed(thing(w[1]))
+				_timed.set_process(false)
+				_took.clear()
+			else:
+				_timed.set_process(true)
+				_timed = null
+				_took.sort()
+				var sum := 0
+				for t in _took:
+					sum += t
+				print("BUSY ms a picture: usual %.2f, 90 of 100 under %.2f, longest %.2f, %d pictures" % [sum / 1000.0 / _took.size(), _took[int(_took.size() * 0.9)] / 1000.0, _took[-1] / 1000.0, _took.size()])
+		"draws":                                             # what the graphics card gets, with my things and without them
+			var said := []
+			for hide in [false, true]:
+				for id in range(Mortars.FIRST, Mortars.FIRST + Mortars.PLACES.size()):
+					if main.kitchen.thing(id):
+						main.kitchen.thing(id).visible = not hide
+				part().visible = not hide
+				RenderingServer.render_loop_enabled = true
+				for i in 3:
+					await RenderingServer.frame_post_draw
+				RenderingServer.render_loop_enabled = false
+				said.append("%d draws, %d triangles" % [RenderingServer.viewport_get_render_info(main.view.view.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(main.view.view.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)])
+			for id in range(Mortars.FIRST, Mortars.FIRST + Mortars.PLACES.size()):
+				if main.kitchen.thing(id):
+					main.kitchen.thing(id).visible = true
+			part().visible = true
+			var many := {}
+			var all: Array[Node] = [part()]
+			for id in range(Mortars.FIRST, Mortars.FIRST + Mortars.PLACES.size()):
+				if main.kitchen.thing(id):
+					all.append(main.kitchen.thing(id))
+			for top in all:
+				for g: GeometryInstance3D in top.find_children("*", "GeometryInstance3D", true, false):
+					if not g.is_visible_in_tree() or g.layers == 0:
+						continue
+					var mesh: Mesh = g.mesh if g is MeshInstance3D else (g.multimesh.mesh if g is MultiMeshInstance3D else null)
+					if mesh == null or g is MultiMeshInstance3D and g.multimesh.visible_instance_count == 0:
+						continue
+					var t := 0
+					for k in mesh.get_surface_count():
+						t += (mesh.surface_get_array_index_len(k) if mesh.surface_get_array_index_len(k) > 0 else mesh.surface_get_array_len(k)) / 3
+					if g is MultiMeshInstance3D:
+						t *= g.multimesh.visible_instance_count if g.multimesh.visible_instance_count >= 0 else g.multimesh.instance_count
+					var who := "%s / %s %s" % [top.kind if top is Item else "part", g.name, "shadow" if g.cast_shadow else ""]
+					if not many.has(who):
+						many[who] = [0, 0, 0]
+					many[who][0] += 1
+					many[who][1] += mesh.get_surface_count()
+					many[who][2] += t
+			for who: String in many:
+				print("  ", who, " x", many[who][0], " surfaces ", many[who][1], " triangles ", many[who][2])
+			print("DRAWS with the mortar's things: %s; without: %s" % said)
 		"things":
 			var t := ""
 			for it in main.kitchen.items:

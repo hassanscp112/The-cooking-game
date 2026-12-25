@@ -8,7 +8,7 @@ extends MeshInstance3D
 ## Everything here is in the vessel's own space, metres. Amounts are grams, water and oil millilitres.
 
 const DOTS := 48                                             # dots of the colour picture across
-const CALM := 10                                             # so many frames without moving, and a piece sleeps
+const CALM := 12                                             # so many frames without moving, and a piece sleeps
 const MOST := 130                                            # single pieces in one vessel
 const FOOT := 0.0305                                         # the pestle's foot, half as wide
 
@@ -593,6 +593,7 @@ func take_in(g: Crumbs.Grain, p: Vector3, v: Vector3) -> void:
 	g.v = v
 	g.low = 0.0
 	g.still = 0
+	g.tired = 0.0
 	g.looked = 0
 	grains.append(g)
 
@@ -628,6 +629,12 @@ func wake(x: float, z: float, r: float) -> void:
 	for g in grains:
 		if (g.p.x - x) * (g.p.x - x) + (g.p.z - z) * (g.p.z - z) < r * r:
 			g.still = 0
+			g.tired = 0.0
+
+
+var _seen_ := 0
+var _lively := 0.0
+var _fat := PackedFloat32Array()                             # how big each of them is
 
 
 func _roll(dt: float) -> void:
@@ -635,16 +642,28 @@ func _roll(dt: float) -> void:
 	var leaning := _down.y > -0.97
 	var at := vessel.drawn()
 	var gone: Array[Crumbs.Grain] = []
-	for n in grains.size():
+	if changes != _seen_:
+		_seen_ = changes
+		_lively = 1.5
+	_lively -= dt
+	var many := grains.size()
+	_fat.resize(many)
+	for n in many:
+		_fat[n] = grains[n].r()
+	for n in many:
 		var g := grains[n]
 		if g.still >= CALM:
-			continue
-		var r := g.r()
+			if _lively < 0.0 or (n + _beat) % 27:            # while somebody works in there: now and then it looks whether it still lies on something
+				continue
+			g.still = CALM - 5
+			g.tired = 0.92
+		var r := _fat[n]
 		g.v += _down * 9.8 * dt
 		g.v *= 1.0 - minf(1.0, 1.6 * dt)
 		var p := g.p + g.v * dt
 		var d := sqrt(p.x * p.x + p.z * p.z)
 		var touch := false
+		var by := false                                      # leans on another one
 		var up := Vector3.UP
 		if d > reach * 0.985 and p.y > _brim - r:
 			if leaning and Vector2(p.x, p.z).dot(Vector2(_down.x, _down.z)) > 0.0:
@@ -673,30 +692,38 @@ func _roll(dt: float) -> void:
 				g.v -= up * into * (1.12 if into < -0.25 else 1.0)
 			g.v *= 1.0 - minf(1.0, (4.0 if leaning else 9.0) * dt)
 		if g.looked <= 0:
-			g.looked = 5 + n % 3
+			g.looked = 7 + n % 3
 			g.close.clear()
-			for o in grains:
-				if o != g and absf(o.p.x - p.x) < 0.03 and o.p.distance_squared_to(p) < (r + o.r() + 0.005) * (r + o.r() + 0.005):
-					g.close.append(o)
+			g.rooms.clear()
+			var far := r + 0.005
+			for k in many:
+				var o := grains[k]
+				if o != g and absf(o.p.x - p.x) < 0.03:
+					var q := _fat[k]
+					if o.p.distance_squared_to(p) < (far + q) * (far + q):
+						g.close.append(o)
+						g.rooms.append((r + q) * 0.88)
 		g.looked -= 1
-		for o in g.close:
+		for k in g.close.size():
+			var o := g.close[k]
 			if o.home != self:
 				continue
 			var apart := p - o.p
-			var room := (r + o.r()) * 0.88
+			var room := g.rooms[k]
 			var l := apart.length_squared()
 			if l < room * room and l > 1e-12:
 				l = sqrt(l)
 				var push := apart / l * (room - l)
-				p += push * 0.5
+				p += push * (0.5 - 0.03 * g.still)
 				g.v += push * 9.0
+				by = true
 				if apart.y > absf(apart.x) + absf(apart.z):
 					touch = true
-				if room - l > room * 0.12:
+				if room - l > room * 0.12 and g.still < CALM - 5:
 					o.p -= push * 0.4
-					if o.still >= CALM:
-						o.still = CALM - 4
-		var pace := (p - g.p).length() / maxf(dt, 0.001)
+					if o.still >= CALM and g.v.length_squared() > 0.02:
+						o.still = CALM - 5
+						o.tired = 0.6
 		if touch:
 			var flat_ := (g.b.z - up * g.b.z.dot(up))
 			if flat_.length_squared() > 0.01 and absf(g.size.x - g.size.y) > g.size.y * 0.3:       # long ones lie down
@@ -708,8 +735,21 @@ func _roll(dt: float) -> void:
 				g.b = (Basis(axis.normalized(), minf(g.v.length() * dt / r, 0.6)) * g.b).orthonormalized()
 		elif g.spin != Vector3.ZERO:
 			g.b = (Basis.from_euler(g.spin * dt) * g.b).orthonormalized()
+		p = g.p.lerp(p, 1.0 - 0.85 * smoothstep(0.3, 1.0, g.tired))        # a heap comes to rest, it doesn't tremble for ever
+		if leaning or p.distance_squared_to(g.rest) > 0.0016 * 0.0016:      # in a heap they always tremble a little: it counts whether it gets away from its place
+			g.rest = p
+			g.still = 0
+		else:
+			g.still += 1
+		if leaning:
+			g.tired = 0.0
+		elif touch or by:
+			g.tired += dt
+			if g.tired > 1.0:
+				g.still = CALM
+		else:
+			g.tired = maxf(0.0, g.tired - 4.0 * dt)
 		g.p = p
-		g.still = g.still + 1 if touch and pace < 0.035 and not leaning else 0
 		if g.still >= CALM:
 			g.v = Vector3.ZERO
 			g.spin = Vector3.ZERO
@@ -780,7 +820,8 @@ func strike(x: float, z: float, force: float, seed_: int) -> Dictionary:
 		if d > room * 1.7:
 			continue
 		g.still = 0
-		g.looked = 0
+		g.tired = 0.0 if d < room * 1.2 else minf(g.tired, 0.6)
+		g.looked = mini(g.looked, 2)
 		var c: Dictionary = Crush.KINDS[g.kind]
 		var near := 1.0 - d / (room * 1.7)
 		var out := Vector3(dx, 0, dz) / maxf(d, 0.001)
@@ -850,8 +891,7 @@ func _beside_it(o: Crumbs.Grain, g: Crumbs.Grain) -> void:
 
 func _gone(g: Crumbs.Grain) -> void:
 	grains.erase(g)
-	for o in g.close:
-		o.close.erase(g)
+	g.leave()
 	crumbs.drop(g)
 
 
@@ -923,6 +963,7 @@ func rub(from: Vector2, to: Vector2, force: float, seed_: int) -> Dictionary:
 		if d > room:
 			continue
 		g.still = 0
+		g.tired = 0.0
 		g.looked = 0
 		var side := (q - on) / maxf(d, 0.001)
 		g.v += Vector3(side.x * 0.10 + way.x / far * 0.16, 0.05, side.y * 0.10 + way.y / far * 0.16) * minf(1.0, far * 60.0)
@@ -1121,6 +1162,7 @@ func fold(from: Vector2, to: Vector2, seed_: int) -> Dictionary:
 		var d := q.distance_to(on)
 		if d < SPOON + g.r():
 			g.still = 0
+			g.tired = 0.0
 			g.looked = 0
 			g.v += Vector3(way.x / far * 0.30, 0.10 + 0.15 * _rng.randf(), way.y / far * 0.30) * minf(1.0, far * 60.0)
 	return heard
@@ -1204,6 +1246,7 @@ func _process(dt: float) -> void:
 		if down.y > -0.97:
 			for g in grains:
 				g.still = 0
+				g.tired = 0.0
 			_run = maxi(_run, _spots.size())
 	var held := not vessel.holders.is_empty() or vessel.carrier != null or vessel.inside != null
 	if held or _was_held:                                    # everything in it goes along
@@ -1241,6 +1284,7 @@ func among(at: Vector2, r: float, pile: Callable, again := true) -> void:
 		if q.distance_to(at) < r and (again or g.low == 0.0):
 			g.low = float(pile.call(q)) * _rng.randf_range(0.25, 1.05)
 			g.still = 0
+			g.tired = 0.0
 
 
 ## more than it can hold: this much stands over its rim, millilitres

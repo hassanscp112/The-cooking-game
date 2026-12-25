@@ -34,13 +34,23 @@ class Grain:
 	var skin := 0
 	var wet := 0.0
 	var still := 0                                           # frames without moving: from CALM on it sleeps
-	var close: Array[Grain] = []
+	var rest := Vector3.ZERO                                 # it hasn't got away from here for so many frames
+	var tired := 0.0                                         # seconds since something moved it, while it lies on something
+	var close: Array[Grain] = []                             # its neighbours
+	var rooms := PackedFloat32Array()                        # and how near each of them may come
 	var looked := 0
 	var row := -1
 	var to: Object                                           # in the air: the vessel it is meant for
 	var secs := 0.0
 	var dust := false                                        # only for the eye, it weighs nothing
 	var low := 0.0                                           # a speck in the air: so high is what it falls on, in the world. In a vessel: so high it lies among the food
+
+	func leave() -> void:                                    # its neighbours needn't look after it any more
+		for o in close:
+			var k := o.close.find(self)
+			if k >= 0:
+				o.close.remove_at(k)
+				o.rooms.remove_at(k)
 
 	func r() -> float:
 		return (size.x + size.y * 2.0) / 3.0 * (0.55 + 0.45 * flat)
