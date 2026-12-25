@@ -4,7 +4,7 @@ extends Node3D
 ## A roll sits in a Seat: the lying one on the shared spit (spit/spit.gd), the standing one in the tower. The knife, the browning and the strips are the
 ## same for both; a Seat only knows which way its roll points, where its fire is and where the strips fall.
 
-const FIRST := 37000                         # numbers nobody else gives away
+const FIRST := 35500                         # numbers nobody else gives away, see "Numbers" in the README
 const STEP := 0.5                            # seconds until every place of a roll was cooked once
 const TELL := 0.6
 const FALLS := 6.5                           # the strips fall a little slower than real ones, so that you can see them

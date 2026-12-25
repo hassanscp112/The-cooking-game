@@ -71,6 +71,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 0 to 6999 | what lies on the counter at the start (6001 the cleaver, 6002 the long knife) |
 | 7000 to 34999 | new things, 7000 for each of the four players |
 | 35000 | tea |
+| 35500 to 35999 | shawarma, and the wheels of the spit and the tower |
 | 36000 | kebab |
 | 37000 | pan and eggs |
 | 38000 to 38799 | rice and dolma |
