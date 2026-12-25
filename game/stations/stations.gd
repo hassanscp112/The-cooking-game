@@ -17,16 +17,16 @@ const PAINT := "res://stations/stations.png"
 ##   feet    where nobody can walk, beside the 0.30 m round the working surface
 ##   shelf   the working surface itself is a box unless the corners are round
 const BODY := {
-	back_left = {mesh = "Stump", lamp = Vector3(-0.56, 1.655, -0.275), corner = 0.20,
-		solid = [], feet = [Rect2(-0.74, -0.52, 1.50, 0.88)]},
+	back_left = {mesh = "Stump", lamp = Vector3(0.56, 1.655, 0.275), corner = 0.20,
+		solid = [], feet = [Rect2(-0.74, -0.36, 1.50, 0.88)]},
 	end_left = {mesh = "Trough", lamp = Vector3(0.665, 1.615, 0.305),
 		solid = [[Vector3(-0.01, 0.68, 0), Vector3(0.725, 0.14, 0.27)], [Vector3(0.89, 0.575, 0), Vector3(0.18, 0.024, 0.22)], [Vector3(1.061, 0.70, 0), Vector3(0.022, 0.19, 0.37)],
 			[Vector3(0.885, 0.70, 0.285), Vector3(0.16, 0.135, 0.028)], [Vector3(0.885, 0.70, -0.285), Vector3(0.16, 0.135, 0.028)]],
 		feet = [Rect2(-0.85, -0.36, 1.94, 0.80)]},
-	back_right = {mesh = "Hearth", lamp = Vector3(-0.05, 1.104, -0.426), power = 0.6,      # it stands close to what it lights
-		solid = [[Vector3(0, 0.40, 0), Vector3(0.735, 0.44, 0.375)], [Vector3(0, 0.74, -0.428), Vector3(0.735, 0.17, 0.0625)], [Vector3(-0.05, 0.96, -0.428), Vector3(0.16, 0.052, 0.06)],
-			[Vector3(1.02, 0.36, -0.03), 0.262, 0.36], [Vector3(-0.88, 0.36, -0.24), Vector3(0.10, 0.36, 0.10)], [Vector3(-1.16, 0.28, -0.265), Vector3(0.20, 0.27, 0.07)], [Vector3(-1.44, 0.21, -0.10), Vector3(0.10, 0.20, 0.17)]],
-		feet = [Rect2(-1.58, -0.50, 2.88, 0.84)]},
+	back_right = {mesh = "Hearth", lamp = Vector3(-0.05, 1.104, 0.426), power = 0.6,      # it stands close to what it lights
+		solid = [[Vector3(0, 0.40, 0), Vector3(0.735, 0.44, 0.375)], [Vector3(0, 0.74, 0.428), Vector3(0.735, 0.17, 0.0625)], [Vector3(-0.05, 0.96, 0.428), Vector3(0.16, 0.052, 0.06)],
+			[Vector3(1.02, 0.36, -0.03), 0.262, 0.36], [Vector3(-0.88, 0.36, 0.36), Vector3(0.10, 0.36, 0.10)], [Vector3(-1.16, 0.28, 0.385), Vector3(0.20, 0.27, 0.07)], [Vector3(-1.44, 0.21, 0.22), Vector3(0.10, 0.20, 0.17)]],
+		feet = [Rect2(-1.58, -0.34, 2.88, 0.84)]},
 	end_right = {mesh = "Wagon", lamp = Vector3(0.56, 1.735, -0.32),
 		solid = [[Vector3(0, 0.63, 0.14), Vector3(0.748, 0.19, 0.50)], [Vector3(0, 0.94, 0.258), Vector3(0.72, 0.063, 0.38)], [Vector3(0, 1.066, 0.376), Vector3(0.72, 0.063, 0.262)], [Vector3(0, 1.19, 0.493), Vector3(0.72, 0.065, 0.145)],
 			[Vector3(-0.92, 0.487, 0), Vector3(0.19, 0.013, 0.34)]],
