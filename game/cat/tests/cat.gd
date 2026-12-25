@@ -9,7 +9,7 @@ var _seen := 0
 
 func tests() -> Array[Callable]:
 	cat = k.get_node("Cat")
-	return [_sits_beside_you, _comes_along, _out_of_the_way, _aimed_through, _petted, _fed, _too_big, _snubs, _naps, _shut_in, _hops_out, _late_friend]
+	return [_sits_beside_you, _comes_along, _out_of_the_way, _aimed_through, _petted, _within_reach, _fed, _too_big, _snubs, _naps, _shut_in, _hops_out, _late_friend]
 
 
 func _process(dt: float) -> void:
@@ -153,6 +153,21 @@ func _petted() -> void:
 	await click()
 	await wait(1.4)
 	check("a click is one stroke", f.state == FlatHands.FREE and cat._purr > 4.0, [f.state, cat._purr])
+
+
+## behind the pot, where it sits most of the time, you can pet it from wherever you stand
+func _within_reach() -> void:
+	await real_table()
+	var from := []
+	for x: float in [0.0, 0.4, -0.4, -0.7]:
+		cat.kit.put(Cat.START, 0.1, "sit")
+		cat._bored = -99.0
+		await stand(x, -1.10, cat.kit.head().origin)
+		f.look_to(cat.kit.head().origin)
+		await wait(0.2)
+		if f.job == "pet":
+			from.append(x)
+	check("and in its favourite place you reach it from wherever you stand", from.size() == 4, from)
 
 
 ## a cube of beef as it comes off the board
