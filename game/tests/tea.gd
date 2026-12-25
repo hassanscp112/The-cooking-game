@@ -15,7 +15,7 @@ func _ready() -> void:
 	t = k.get_node("Tea")
 	await wait(0.3)
 	var only := OS.get_cmdline_user_args()
-	for f: Callable in [_steeping, _too_strong, _on_the_kettle, _strewing, _on_food, _the_lid, _long_pour, _sugar_melts, _the_kettle_takes_the_pot, _the_tray, _what_it_is, _a_guest, _back_again]:
+	for f: Callable in [_steeping, _too_strong, _on_the_kettle, _boils_over, _wet_coals, _strewing, _on_food, _the_lid, _long_pour, _sugar_melts, _the_kettle_takes_the_pot, _the_tray, _what_it_is, _a_guest, _back_again]:
 		if only and String(f.get_method()) not in only:
 			continue
 		await f.call()
@@ -102,6 +102,39 @@ func _on_the_kettle() -> void:
 	for i in 1200:
 		l._warm(q, brew(q), 0.05)
 	check("right over the coals it does", brew(q).heat > 99.0, brew(q).heat)
+
+
+func _boils_over() -> void:
+	var q := thing("quri")
+	thing("kettle").global_position = Vector3(-0.95, Kitchen.TOP + 0.002, 0.35)
+	q.empty_out()
+	q.global_transform = Transform3D(Basis.IDENTITY, Tea.COALS + Vector3(Tea.HOT.x, Tea.HIGH + 0.002, Tea.HOT.y))
+	q.reset_physics_interpolation()
+	fill(q, {tea = 260.0, water = 100.0}, 98.0)
+	var wettest := 0.0
+	var froth := 0.0
+	for i in 40:
+		await wait(0.25)
+		wettest = maxf(wettest, t._damp)
+		froth = maxf(froth, float(t._froth.get(q.id, 0.0)))
+	check("foam comes out under the lid", froth > 0.5, froth)
+	check("and takes tea with it, but not all of it", brew(q).amount() < 345.0 and brew(q).amount() > 200.0, brew(q).amount())
+	check("the coals get damp from it", wettest > 0.25, wettest)
+	fill(q, {tea = 90.0, water = 10.0}, 99.9)
+	await wait(4.0)
+	check("a small pot that is nearly empty doesn't boil over", brew(q).amount() > 99.0, brew(q).amount())
+
+
+func _wet_coals() -> void:
+	var v := thing("kettle")
+	await stand(-2.05, -0.25)
+	thing("quri").global_position = Vector3(-0.95, Kitchen.TOP + 0.002, 0.35)
+	await pick(v, Vector3(0, 0.05, 0))
+	t.wetted(Tea.COALS + Vector3(0.05, 0.045, 0.0), 60.0)
+	check("water on the coals makes them damp", t._damp > 0.8, t._damp)
+	check("beside them it does nothing", not t.wetted(Tea.COALS + Vector3(0.0, 0.0, 0.2), 60.0))
+	await wait(Tea.DRIES + 1.0)
+	check("after a while they glow again", t._damp == 0.0, t._damp)
 
 
 func _strewing() -> void:

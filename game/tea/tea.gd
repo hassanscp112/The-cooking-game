@@ -440,7 +440,11 @@ func _melt(dt: float) -> void:
 				news[id] = 0.0
 		if news:
 			_hear_sugar.rpc(news)
-			_told = sugar.duplicate()
+			for id: int in news:
+				if news[id] > 0.0:
+					_told[id] = news[id]
+				else:
+					_told.erase(id)
 
 
 @rpc("authority", "reliable", "call_remote", 5)
