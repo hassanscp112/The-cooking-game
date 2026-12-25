@@ -3,6 +3,7 @@ extends "res://tests/play.gd"
 ##   point X Y [S]          the mouse goes there, 0..1 of the window        press / release / tap X Y
 ##   word WORD              the mouse goes to that word in the soup          key NAME     up, down, left, right, accept, cancel
 ##   type 482913            on the keyboard; enter
+##   saved DAY COINS        there is a cart to go on with                    saved          there is none
 ##   nobody / sit KIND SEAT FACE     who sits by the fire                     glass 0/1    without or with words and buttons
 ##   board PAGE             that page of the slate                          set NAME VALUE     a setting
 ##   hint WAY               the small moving picture for that movement (down, side, out, fro, round)
@@ -30,7 +31,7 @@ func _do(c: String) -> void:
 			var p := Vector3.ZERO
 			var n := 0
 			for l in main.title._letters:
-				if main.title.words[l.word] == w[1]:
+				if main.title.words[l.word] == " ".join(w.slice(1)):
 					p += l.node.global_position
 					n += 1
 			await _go(main.title_cam.unproject_position(p / n) / Vector2(main.view.view.size), 0.5)
@@ -104,6 +105,12 @@ func _do(c: String) -> void:
 			top.add_child(hand)
 			add_child(top)
 			get_tree().process_frame.connect(hand.queue_redraw)
+		"saved":
+			Saved.dir = "user://pictures/"
+			for f: String in DirAccess.get_files_at(Saved.dir):
+				DirAccess.remove_absolute(Saved.dir + f)
+			if w.size() > 1:
+				Saved.write({game = "", cart = {day = int(w[1]), coins = int(w[2])}, whole = {}})
 		"nobody":
 			var there: Guests = main.kitchen.get_node("Guests")
 			for t: Traveler in there.who.values():

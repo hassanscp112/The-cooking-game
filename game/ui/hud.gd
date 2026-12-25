@@ -28,6 +28,7 @@ var front := Control.new()       # the game's name, at the start
 var kitchen: Kitchen
 var view: PixelView
 var _on := false                 # cooking
+var _cart := {}
 var _note := Label.new()
 var _toast := Label.new()
 var _speed := Label.new()
@@ -123,6 +124,7 @@ func _fit() -> void:
 # ------------------------------------------------------------ at the start
 
 func _draw_front() -> void:
+	_draw_cart()
 	var at := Vector2(_safe.position.x + 34, size.y - 268)
 	for i in 3:
 		var t: String = ["The", "Cooking", "Game"][i]
@@ -131,6 +133,26 @@ func _draw_front() -> void:
 		front.draw_string(NAME, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 96, Color(0.93, 0.89, 0.80))
 	front.draw_string_outline(FONT, Vector2(at.x + 4, size.y - 26), "Test " + str(ProjectSettings.get_setting("application/config/version")), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, INK)
 	front.draw_string(FONT, Vector2(at.x + 4, size.y - 26), "Test " + str(ProjectSettings.get_setting("application/config/version")), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(CHALK, 0.8))
+
+
+## what stands in chalk on the iron of the pot: the cart one can go on with, {day, coins}. Empty: nothing
+func cart(what: Dictionary) -> void:
+	_cart = what
+	front.queue_redraw()
+
+
+func _draw_cart() -> void:
+	if _cart.is_empty():
+		return
+	var day := "Day %d" % _cart.day
+	var all := str(_cart.coins)
+	var a := FONT.get_string_size(day, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+	var b := FONT.get_string_size(all, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+	var x := size.x * 0.5 - (a + 70.0 + b) * 0.5
+	var y := size.y - 20.0
+	front.draw_string(FONT, Vector2(x, y), day, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, CHALK)
+	Marks.draw(front, "coin", Vector2(x + a + 48.0, y - 10.0), 2.5, Color(0.93, 0.72, 0.34))
+	front.draw_string(FONT, Vector2(x + a + 70.0, y), all, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, CHALK)
 
 
 func kitchens(found: Dictionary) -> void:
