@@ -2,9 +2,9 @@
 // thins out and breaks off by itself. Drawn after the ink: something this thin would be all outline.
 shader_type spatial;
 render_mode cull_back, specular_disabled, depth_draw_always, shadows_disabled;
-const int KNOTS = 28;
-uniform vec4 knots[28];              // xyz, half width
-uniform vec4 shape[28];              // half depth, how far it has fallen in seconds, how full, 0
+const int KNOTS = 36;
+uniform vec4 knots[36];              // xyz, half width
+uniform vec4 shape[36];              // half depth, how far it has fallen in seconds, how full, 0
 uniform vec3 across = vec3(1.0, 0.0, 0.0);
 uniform vec3 colour = vec3(0.6, 0.3, 0.1);
 uniform sampler2D grit : filter_linear, repeat_enable;

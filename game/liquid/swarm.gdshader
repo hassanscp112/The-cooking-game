@@ -13,6 +13,7 @@ uniform float roll = 0.0;                // how often they have come up and gone
 uniform float up = 1.0;                  // what part of them the soup carries; the others lie at the bottom
 uniform vec4 kinds[4];                   // rgb, and up to which share of all it is this one
 uniform vec4 shapes[4];                  // half its length, height, width in metres, how uneven
+uniform vec4 bends;                      // how much each of them is curled
 uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
 uniform float warmth = 0.0;
 #include "res://liquid/wet.gdshaderinc"
@@ -44,15 +45,22 @@ void vertex() {
 	vec4 s = shapes[which];
 	vec3 half_ = s.xyz * mix(1.0, 0.55 + 0.9 * c3, s.w) * (0.88 + 0.24 * c2);
 	a = c3 * 40.0 + roll * (c1 - 0.5) * 9.0 + turn * 0.02;
-	float lean = (c2 - 0.5) * 1.1;
+	float flat_ = 1.0 - 0.94 * min(bends[which], 1.0);          // strings and flakes lie on the soup
+	float lean = (c2 - 0.5) * 1.1 * flat_;
 	vec3 along = normalize(vec3(cos(a), lean, sin(a)));
-	vec3 side = normalize(vec3(-sin(a), (c1 - 0.5) * 0.7, cos(a)));
+	vec3 side = normalize(vec3(-sin(a), (c1 - 0.5) * 0.7 * flat_, cos(a)));
 	vec3 high_ = normalize(cross(side, along));
 	side = cross(along, high_);
 	mat3 m = mat3(along, high_, side);
 	float h = min(high(p), mix(0.5, lip, smoothstep(0.55, 0.93, length(p))));
-	float dive = mix(-1.6, 0.10 + 0.35 * (c1 - 0.3), there);  // most of it stays under the soup
-	vec3 q = m * (VERTEX * half_);
+	float dive = mix(-1.6 / flat_, 0.10 + 0.35 * (c1 - 0.3) + 0.9 * (1.0 - flat_), there);  // most of it stays under the soup
+	float bend = bends[which] * (c1 < 0.5 ? c1 * 1.3 - 1.0 : c1 * 1.3 - 0.3);
+	vec3 o = VERTEX;
+	o.z *= mix(1.0, 0.30 + 0.75 * abs(sin(o.x * 2.6 + c3 * 9.0)), min(abs(bend) * 2.0, 1.0));      // torn, not cut
+	o.z = o.z * half_.z + bend * half_.x * (o.x * o.x - 0.35 + 2.0 * (c2 - 0.5) * o.x * (1.0 - o.x * o.x));      // an arc, or an S
+	o.y = o.y * half_.y + abs(bend) * half_.y * 1.5 * sin(o.x * 4.0 + c3 * 6.0);
+	o.x *= half_.x * (1.0 - 0.25 * abs(bend));
+	vec3 q = m * o;
 	float rise = dive * half_.y;
 	over = q.y + rise;
 	p *= 1.0 + clamp(h, -0.4, 0.4) * flare;

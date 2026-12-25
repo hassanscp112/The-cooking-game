@@ -213,6 +213,56 @@ func fill(vessel: Item, what: Dictionary, degrees: float) -> void:
 	_send(HAND, vessel.id, what, degrees)
 
 
+## An egg is opened over this vessel. If hot soup that nobody stirs is in it, it stays an egg (SoftEgg) and swims, and this is true.
+## Otherwise it runs into the soup like anything else: fill() it in
+func egg_in(vessel: Item, at: Vector3) -> bool:
+	var b: Brew = brews.get(vessel.id)
+	var f: Flow = flows.get(vessel.id)
+	if b == null or vessel.card.has("pool") or b.liquid() < 250.0 or b.heat < Stew.SETS or f and f.wild > 0.3 or _taker(vessel):
+		return false
+	var id := kitchen.new_id()
+	var yaw := _rng.randf() * TAU
+	_egg_now(vessel.id, id, at, yaw)
+	if kitchen.linked() and multiplayer.get_peers():
+		_hear_egg.rpc(vessel.id, id, at, yaw)
+	return true
+
+
+func _egg_now(vessel: int, id: int, at: Vector3, yaw: float) -> void:
+	kitchen.make("soft_egg", id, Transform3D(Basis(Vector3.UP, yaw), at)).reset_physics_interpolation()
+	_given[id] = 0.0
+	_go(id, vessel, at, Vector3.DOWN * 0.4)
+
+
+@rpc("any_peer", "reliable", "call_remote", 5)
+func _hear_egg(vessel: int, id: int, at: Vector3, yaw: float) -> void:
+	if brews.has(vessel) and at.is_finite() and is_finite(yaw) and kitchen.thing(id) == null:
+		_egg_now(vessel, id, at, yaw)
+
+
+## A piece in this vessel falls in two, because it is soft and somebody stirs. Only the host is asked
+func halve(o: Food, vessel: Item) -> bool:
+	var cuts := kitchen.get_node_or_null("Cuts")
+	var b: Bits.Bit = bits.things.get(o.id)
+	if cuts == null or b == null or b.falls:
+		return false
+	var half: Vector3 = o.box()[0]
+	var side := o.global_basis * (o.box()[1] as Basis)[half.max_axis_index()] + Vector3(_rng.randfn(0, 0.25), _rng.randfn(0, 0.25), _rng.randfn(0, 0.25))
+	var at := o.global_transform * o.heart() + side * half[half.max_axis_index()] * _rng.randf_range(-0.25, 0.25)
+	var piece: Food = cuts.part(o, side.normalized(), at)
+	if piece == null:
+		return false
+	_go(piece.id, vessel.id)
+	_send(HAND, vessel.id, {_name(piece.id): 1}, 20.0)
+	return true
+
+
+## A piece in this vessel is gone, and this is what it leaves in the soup
+func crumble(o: Item, vessel: Item, what: Dictionary) -> void:
+	fill(vessel, what, brews[vessel.id].heat)
+	kitchen.vanish(o)
+
+
 ## the same for salt, sugar and spice, which are as warm as what they fall into
 func season(vessel: Item, what: Dictionary) -> void:
 	if brews.has(vessel.id):
@@ -657,7 +707,7 @@ func _tell_moves() -> void:
 	if fmod(_whole, 0.5) < TELL * 0.9 or _whole > 3.0:
 		for k: Array in _turned:
 			_changed = true
-			if on:
+			if on and kitchen.host():                          # what was before joining somebody is nobody's business
 				_hear_turn.rpc(k[0], k[1], k[2], _turned[k])
 		_turned.clear()
 	if _whole > 3.0:
@@ -978,7 +1028,8 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	var full := minf(sqrt(rate / most), 1.4)
 	var speed: Vector3 = (edge[1] as Vector3) * lerpf(1.0, 2.6, clampf((rate / most - 1.0) / 1.2, 0.0, 1.0))      # thrown out, not poured
 	var across: Vector3 = edge[2]
-	s.dye(_looks(v) if b.thin().is_equal_approx(b.colour()) else b.thin(), b.cloud())      # tea lets the light through
+	s.folds = b.folds()
+	s.dye(_looks(v) if b.thin().is_equal_approx(b.colour()) else b.thin(), lerpf(b.cloud(), 0.75, s.folds))      # tea lets the light through
 	var swim := b.swim_ml() / maxf(b.amount(), 1.0)
 	var gr: Color = Swarm.colours(b)[0] if swim > 0.002 else Color.BLACK
 	s.mat.set_shader_parameter("grain", Vector4(gr.r, gr.g, gr.b, minf(swim * 1.5, 0.7)))
@@ -1650,8 +1701,15 @@ func _new_piece(n: Node) -> void:
 	var story: Array = kitchen.get_node("Cuts").pack()
 	if not _given.has(n.id):                                 # a raw one is written down as well: who comes later must not guess
 		_given[n.id] = _given.get(story[-1][0], 0.0) if story and story[-1][3] == n.id else 0.0
+	if story and story[-1][3] == n.id and bits.things.has(story[-1][0]):      # it fell apart in the soup
+		_refit.call_deferred(story[-1][0])
 	if Morsels.at(kitchen) == null:
 		n.call("set_cooked", _given[n.id])                   # the kitchen doesn't know its number yet
+
+
+func _refit(id: int) -> void:
+	if kitchen.thing(id):
+		bits.refit(kitchen.thing(id))
 
 
 @rpc("authority", "reliable", "call_remote", 5)

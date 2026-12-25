@@ -18,6 +18,7 @@ uniform float staves = 0.0;             // a wooden vessel: so many boards round
 uniform vec2 boards = vec2(1.0, 0.0);   // and which way the ones in its bottom lie
 uniform vec4 eyes[16];                  // x, y, size, 0: golden eyes of fat
 uniform int eye_count = 0;
+uniform float golden = 0.0;             // there is real oil on it, not only what broth has
 uniform float thick = 0.2;
 uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
 uniform float shine = 1.0;               // how much of the lantern or the fire is mirrored in it
@@ -78,7 +79,8 @@ void fragment() {
 		n.xz += d / s * in_it * 0.18;
 	}
 	col = mix(col, col * vec3(1.65, 1.45, 1.0) + vec3(0.060, 0.032, 0.002), gold * 0.45);
-	col = mix(col, col * 0.78, line);
+	col = mix(col, mix(col, vec3(0.80, 0.54, 0.040), 0.75) * 1.05, gold * golden * 0.9);
+	col = mix(col, col * (0.78 - 0.16 * golden), line);
 	n = normalize(n);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - at);
 	float clear = 1.0 - smoothstep(0.12, 0.42, cloud);
@@ -96,7 +98,7 @@ void fragment() {
 		float gap = mix(abs(fract(dot(h, boards) / 0.046) - 0.5), abs(fract(atan(h.y * boards.x - h.x * boards.y, dot(h, boards)) / TAU * staves) - 0.5), side);
 		vec3 under = pot * mix(1.0, 1.0 - 0.65 * smoothstep(0.40, 0.48, gap), step(0.5, staves));
 		float turned = abs(fract(length(h) / 0.017) - 0.5) * 2.0;      // no boards: the rings from turning it
-		under *= 1.0 + (1.0 - step(0.5, staves)) * (0.75 - 0.45 * smoothstep(0.62, 0.95, turned) * (1.0 - side));
+		under *= 1.0 + (1.0 - step(0.5, staves)) * (0.75 - 0.45 * (1.0 - 0.8 * smoothstep(0.03, 0.08, depth)) * smoothstep(0.62, 0.95, turned) * (1.0 - side));
 		under *= mix(0.80, 1.05, side) * (1.0 - 0.35 * smoothstep(0.75, 1.0, length(h) / wide) * (1.0 - side));
 		float wink = textureLod(dye, h / wide * 0.5 + 0.5, 0.0).a * moving_colour;       // light that the waves gather on the bottom
 		float strong = max(c.r, max(c.g, c.b));

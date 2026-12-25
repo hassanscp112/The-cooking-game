@@ -105,7 +105,7 @@ static func sum(said: Dictionary) -> Dictionary:
 			var with := g + brew.water_in(k)
 			grams += g - Brew.room_of("%" + k, g)
 			solid += with
-			shares["raw" if done < DONE and l.secs > 0.0 else "over" if done > OVER else "right"] += with
+			shares["burnt" if k == "burnt" else "raw" if done < DONE and l.secs > 0.0 else "over" if done > OVER else "right"] += with
 			if l.risky and done < SAFE:
 				risky += g
 			_more(kinds, "flour" if k == "lump" else k, with)
