@@ -113,6 +113,17 @@ func _ready() -> void:
 	_fill()
 
 
+## what never runs out here, because it stands in a jug that is full again by itself: cream, oil, sauces ... See can() in evening/evening.gd
+func stocked() -> Array:
+	var out := {}
+	for id: int in _own:
+		if kitchen.thing(id):
+			for k: String in _own[id]:
+				if not k.begins_with("~") and k != "water":
+					out[k] = true
+	return out.keys()
+
+
 ## it waits beside the place where you dip it
 func _bucket_place() -> Transform3D:
 	var p := Vector2(0.74, -2.80)                            # beside the way to the stream, clear of the butcher's block

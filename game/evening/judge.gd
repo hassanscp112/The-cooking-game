@@ -54,20 +54,20 @@ const LOOKS := {raw = "disgusted", burnt = "burnt", salt = "salty", hard = "hard
 
 ## foods that count as the same for a wish, by their names in cooking/larder.gd
 const GROUPS := {
-	meat = ["beef", "lamb", "lamb_ribs", "chicken", "tail_fat"],
+	meat = ["beef", "marinated_beef", "patty", "lamb", "lamb_ribs", "chicken", "marinated_chicken", "sujuk", "tail_fat"],      # a bone alone is no meat, but see "none" in wishes.gd
 	root = ["carrot", "onion", "beetroot", "potato", "garlic"],
-	green = ["spinach", "parsley", "mint", "dill", "sorrel", "wild_garlic", "peas", "vine_leaf"],
-	grain = ["rice", "lentils", "bulgur", "bread", "flatbread", "dough", "noodles", "flour"],
+	green = ["spinach", "parsley", "mint", "dill", "sorrel", "wild_garlic", "peas", "vine_leaf", "basil", "scallion"],
+	grain = ["rice", "lentils", "bulgur", "bread", "flatbread", "dough", "noodles", "flour", "corn"],
 	bread = ["bread", "flatbread"],
 	fish = ["carp", "shrimp"],
 	nut = ["walnut", "sesame"],
-	red = ["beetroot", "tomato", "tomato_paste", "chili", "pomegranate"],
-	egg = ["egg", "egg_white", "egg_yolk"],
+	red = ["beetroot", "tomato", "tomato_paste", "tomato_sauce", "chili", "pomegranate"],
+	egg = ["egg", "egg_white", "egg_yolk", "soft_egg", "boiled_egg"],
 	mushroom = ["mushroom", "chanterelle", "penny_bun", "oyster_mushroom", "truffle"],
-	sour = ["lemon", "tamarind", "sumac", "sorrel", "pomegranate", "pomegranate_molasses", "dried_lime", "yogurt"],
-	hot = ["chili", "black_pepper"],
+	sour = ["lemon", "tamarind", "sumac", "sorrel", "pomegranate", "pomegranate_molasses", "dried_lime", "yogurt", "lemon_juice", "pickles", "onion_sumac", "amba"],
+	hot = ["chili", "dried_chili", "black_pepper"],
 	sweet = ["honey", "sugar", "pumpkin"],
-	scent = ["parsley", "mint", "dill", "thyme", "cardamom", "cumin", "truffle", "wild_garlic", "saffron", "cinnamon"],
+	scent = ["parsley", "mint", "dill", "thyme", "cardamom", "cumin", "truffle", "wild_garlic", "saffron", "cinnamon", "basil", "coriander_seed"],
 	thickens = ["bread", "flour", "lentils", "potato", "pumpkin", "rice"],
 	sunny = ["carrot", "pumpkin", "turmeric"],
 	dark = ["walnut", "tamarind", "dried_lime"],

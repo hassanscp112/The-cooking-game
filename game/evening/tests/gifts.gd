@@ -261,6 +261,9 @@ func _everything() -> void:
 	_nobody()
 	check("a cart to try things out: all ways of cooking are there", y.everything and k.has_node("Mortars") and "honey" in e.can().foods and "oil" in e.can().foods, e.can())
 	check("small things still come", y.next_one() == "bowls", y.next_one())
+	var can := e.can().merged({day = 99}, true)
+	var never := Wishes.all().keys().filter(func(w: String) -> bool: return not Wishes.all()[w].get("like", false) and not Wishes.fits(Wishes.all()[w], Wishes.all()[w].get("by", [""])[0], can) and w != "tea_mint")      # that one waits until somebody has found mint in the forest
+	check("and every wish may come up with all of it", never.is_empty(), never)
 	main.to_front()
 	await wait(0.2)
 	Saved.start_new(false)
