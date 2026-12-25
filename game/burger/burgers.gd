@@ -78,7 +78,7 @@ func _melting(dt: float) -> void:
 			var m: Melt = melts.get(l.id)
 			var j := l.on[0] if l.on else -1
 			var under := kitchen.thing(id if j < 0 else t.layers[j].id)
-			var hot := maxf((under as Patty).warm if under is Patty else 0.0, 0.0)
+			var hot: float = (under as Patty).warm if under is Patty else melts[under.id].much * 0.75 if under and melts.has(under.id) else 0.0
 			if m == null and hot < 0.05:
 				continue
 			if m == null:
@@ -87,7 +87,7 @@ func _melting(dt: float) -> void:
 				o.skin.visible = false
 				melts[l.id] = m
 			if hot > 0.05 and m.much < 1.0:
-				m.much = minf(1.0, m.much + dt * 0.085 * hot * (1.0 if m.much < 0.75 else 0.35))
+				m.much = minf(1.0, m.much + dt * 0.17 * hot * (1.0 if m.much < 0.75 else 0.35))
 			# what it hangs over
 			var foot := t.foot if j < 0 else Vector2(t.layers[j].half.x, t.layers[j].half.z)
 			var at := Vector2.ZERO if j < 0 else t.layers[j].at

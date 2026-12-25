@@ -51,7 +51,7 @@ vec4 sheet(vec2 q, out vec3 up) {
 	up = normalize(mix(vec3(way.x * sin(arc), cos(arc), way.y * sin(arc)), vec3(0.0, 1.0, 0.0), lies));
 	vec2 at = off + way * (min(r, edge) + out_);
 	float y = -down;
-	y += soft * (1.0 - smoothstep(0.0, 0.004, s)) * 0.0011 * (sin(p.x * 190.0 + seed) * sin(p.y * 170.0 - seed) + 0.6 * sin(p.x * 420.0) * sin(p.y * 390.0));
+	y += soft * (1.0 - smoothstep(0.0, 0.004, s)) * 0.0011 * (sin(p.x * 170.0 + 2.1 * sin(p.y * 83.0 + seed) + seed) + 0.7 * sin(p.y * 131.0 + 1.9 * sin(p.x * 97.0 - seed)) + 0.35 * sin(p.x * 290.0 + p.y * 213.0)) * 0.55;
 	return vec4(at.x, y, at.y, s);
 }
 

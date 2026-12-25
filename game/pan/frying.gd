@@ -612,12 +612,12 @@ func _find_blades(dt: float) -> void:
 func _in_here(pan: Item) -> Array:
 	var out := []
 	var inv := pan.drawn().affine_inverse()
-	var wide: float = pans[pan.id].brim.x
+	var brim: Vector2 = pans[pan.id].brim
 	for id: int in _blades:
 		var it := kitchen.thing(id)
 		if it and it.holders and it.cargo.is_empty() and it.train.is_empty():
 			var l: Vector3 = inv * (_blades[id][0] as Transform3D).origin
-			if l.y < 0.034 and l.y > -0.02 and Vector2(l.x, l.z).length() < wide:
+			if l.y < 0.010 + brim.y * 0.5 and l.y > -0.02 and Vector2(l.x, l.z).length() < brim.x:      # over a flat plate it has to be really down
 				out.append(_blades[id])
 	return out
 

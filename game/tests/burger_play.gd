@@ -5,6 +5,23 @@ extends "res://tests/pan_play.gd"
 ##   put KIND X Z [HIGH] (a thing lies there on the plate), give KIND (one lies on the counter before you)
 
 
+var _peek := OS.get_environment("PEEK").to_int()      # a film to look over first: one picture for so many frames
+var _n := 0
+var _peeking := false
+
+
+func _process(dt: float) -> void:
+	if _peek > 0:
+		if _peeking:
+			_n += 1
+			if _n % _peek == 1:
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_jpg(out.path_join("p%04d.jpg" % (_n / _peek)), 0.9)
+			RenderingServer.render_loop_enabled = _n % _peek == 0 or _n < 2
+		return
+	super._process(dt)
+
+
 func _plate() -> Item:
 	return (main.kitchen.get_node("Burger") as Burgers).plate
 
@@ -42,6 +59,10 @@ func _do(line: String) -> void:
 		return
 	var k := main.kitchen
 	match w[0]:
+		"film":                                             # film 1, film 0: says which frames of the movie are meant
+			print("SEE FILM ", w[1], " ", Engine.get_process_frames())
+			_peeking = w[1] == "1"
+			RenderingServer.render_loop_enabled = _peeking
 		"fire":
 			k.get_node("Manqal").add_coal(1.2, 1.0, -0.18)
 			_fry().irons[_plate().id].heat = 0.86
@@ -60,6 +81,7 @@ func _do(line: String) -> void:
 				await get_tree().create_timer(0.4).timeout
 				var s: Skillet.Sear = _fry().sears[p.id]
 				s.done = float(w[5])
+				p.warm = clampf(s.done, 0.0, 1.0)
 				s.brown = PackedFloat32Array([float(w[6]) * 0.6, 0, float(w[6]) * 0.6, float(w[6]) * 0.6, float(w[6]), float(w[6]) * 0.6])
 				_fry()._show(p.id, s)
 		"put":
@@ -92,6 +114,15 @@ func _do(line: String) -> void:
 					var t := (k.get_node("Burger") as Burgers).towers
 					t.put(base, t.arrange(base, [it] as Array[Item], off))
 					await get_tree().create_timer(0.12).timeout
+		"melted":                                            # melted NAME: a slice of cheese lies on it already and has gone soft
+			var on := thing(w[1])
+			var b := k.get_node("Burger") as Burgers
+			var one := _slice("cheese_block", on.global_position + Vector3.UP * 0.1)
+			(on as Patty).warm = 1.0
+			b.towers.put(on, b.towers.arrange(on, [one] as Array[Item], Vector2.ZERO))
+			await get_tree().create_timer(0.3).timeout
+			if b.melts.has(one.id):
+				b.melts[one.id].much = 0.7
 		"away":                                              # away X Z R: nothing lies there any more
 			for it in k.items.duplicate():
 				if Vector2(it.global_position.x - float(w[1]), it.global_position.z - float(w[2])).length() < float(w[3]):

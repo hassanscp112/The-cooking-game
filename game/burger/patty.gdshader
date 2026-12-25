@@ -83,10 +83,12 @@ void fragment() {
 		float plain = b;
 		b += crust * ((lumps - 0.50) * 0.50 + 0.08 * smoothstep(0.78, 1.0, round_));       // ridges and the rim first, hollows stay light
 		b = min(b, plain * 0.86 + 0.10);
+		b -= 0.13 * smoothstep(0.35, 0.60, b) * (1.0 - smoothstep(0.78, 0.98, b));          // a good crust is brown for a long time before it is black
 		raw = mix(raw, vec3(0.30, 0.070, 0.050) * (0.62 + 0.75 * lumps), 0.42);
 		done = mix(done, vec3(0.300, 0.165, 0.092) * (0.45 + 1.0 * lumps), 0.60);
 		done = mix(done, vec3(dot(done, vec3(0.34))) * vec3(1.05, 0.94, 0.84), dry * 0.75);
-		vec3 c = mix(raw, browned(done, max(b, 0.0), mix(0.5, high_, 0.35)) * (1.0 + 0.55 * crust * (1.0 - smoothstep(0.62, 0.90, b))), cooked);
+		vec3 c = mix(raw, browned(done, max(b, 0.0), mix(0.5, high_, 0.35)) * (1.0 + 0.80 * crust * (1.0 - smoothstep(0.60, 0.92, b))), cooked);
+		c *= mix(vec3(1.0), vec3(0.94, 1.24, 1.22), crust);                                // fried brown, not red
 		// juice that comes up through it and stands there in beads
 		float bead = 0.0;
 		if (juicy > 0.01 && over_ > 0.0) {
