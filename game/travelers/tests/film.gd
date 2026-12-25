@@ -170,27 +170,20 @@ func _do(c: String) -> void:
 			if real:
 				real[0].global_transform = Transform3D(Basis(), at)
 				real[0].reset_physics_interpolation()
+				_tea(real[0])
 			else:
 				_tea(Stand.add(main.kitchen, w[1], at))
+		"tray":
+			var tray := _some("tray", Vector3(0.0, 1.003, -0.30))
+			var glasses := main.kitchen.items.filter(func(it: Item) -> bool: return it.kind == "glass")
+			for i in (int(w[1]) if w.size() > 1 else 6):
+				var it: Item = glasses[i] if i < glasses.size() else Stand.add(main.kitchen, "glass", tray.global_position + Vector3(cos(TAU * i / 6.0) * 0.11, 0.022, sin(TAU * i / 6.0) * 0.11))
+				_tea(it)
+			await get_tree().create_timer(0.3).timeout
+			for t: Traveler in g.who.values():
+				await _carry_over(tray, t)
 		"bring":
-			var t := first()
-			var h := me.hands[0]
-			var b := _bowl()
-			main.kitchen.flat = null
-			me.place = Vector2(t.spot.x + 0.25, t.spot.z - 2.4)
-			h.grip = b.grip_for(1.0, Vector3(0, 0.05, 0.08), Vector3(0.1, 0.4, 0.5))
-			h.aim = b.global_transform * h.grip
-			main.kitchen.grab(h, b, h.grip)
-			var s := 0.0
-			while h.held and s < 6.0:
-				await get_tree().process_frame
-				s += get_process_delta_time()
-				var from := Vector3(me.place.x, 1.15, me.place.y + 0.30)
-				var to := t.global_transform * Vector3(0, 1.0, -0.30)
-				h.aim = Transform3D(Basis(Vector3.UP, PI), from.lerp(to, smoothstep(0.5, 2.5, s))) * h.grip
-			print("handed over after ", snappedf(s, 0.1))
-			me.place = Vector2(-0.4, -0.75)                    # and back out of the picture
-			h.aim = Transform3D(Basis(), Vector3(-0.1, 0.8, -0.7))
+			await _carry_over(_bowl(), first())
 		"say":
 			for t: Traveler in g.who.values():
 				t.face.say(w[1] if w.size() > 1 else "")
@@ -241,6 +234,40 @@ func _do(c: String) -> void:
 const Stand := preload("res://travelers/tests/things.gd")
 
 
+func _some(kind: String, at: Vector3) -> Item:
+	for it in main.kitchen.items:
+		if it.kind == kind:
+			return it
+	return Stand.add(main.kitchen, kind, at)
+
+
+## the cook carries it to this traveler, who takes it, or something that stands on it
+func _carry_over(it: Item, t: Traveler) -> void:
+	var me: Cook = main.kitchen.my_cook()
+	var h: Hand = me.hands[0]
+	main.kitchen.flat = null
+	var out_ := (t.global_transform.basis * Vector3(0, 0, -1)).normalized()
+	me.place = Vector2(t.spot.x, t.spot.z) + Vector2(out_.x, out_.z) * 1.25
+	if h.held != it:
+		h.grip = it.grip_for(1.0, Vector3(0, 0.05, 0.08), Vector3(0.1, 0.4, 0.5))
+		h.aim = it.global_transform * h.grip
+		main.kitchen.grab(h, it, h.grip)
+	var turn := Basis(Vector3.UP, atan2(out_.x, out_.z))
+	var s := 0.0
+	while h.held and not t._holding and s < 6.0:
+		await get_tree().process_frame
+		s += get_process_delta_time()
+		var from := t.global_position + out_ * 1.1 + Vector3.UP * 1.12
+		var to := t.global_position + out_ * 0.40 + Vector3.UP * 1.0
+		h.aim = Transform3D(turn, from.lerp(to, smoothstep(0.5, 2.0, s))) * h.grip
+	print("handed over after ", snappedf(s, 0.1))
+	if h.held:                                               # the others stay on it
+		h.aim = Transform3D(turn, t.global_position + out_ * 1.1 + Vector3.UP * 1.12) * h.grip
+	else:
+		me.place = Vector2(-0.4, -0.75)                          # and back out of the picture
+		h.aim = Transform3D(Basis(), Vector3(-0.1, 0.8, -0.7))
+
+
 func _tea(it: Item) -> void:
 	if it.kind != "glass":
 		return
@@ -248,7 +275,7 @@ func _tea(it: Item) -> void:
 	if real == soup:
 		soup.dish[it.id] = {amount = 0.8, heat = 0.6, parts = {tea = 0.9, sugar = 0.1}}
 	else:
-		real.brews[it.id] = Brew.new({"broth": Hollow.of(it).room * 0.8}, 70.0)
+		real.brews[it.id] = Brew.new({"tea" if Brew.KINDS.has("tea") else "broth": Hollow.of(it).room * 0.8}, 70.0)
 
 
 func _keep(path: String) -> void:
