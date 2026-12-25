@@ -107,7 +107,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	match _state:
 		SHUT:
 			if _t > SHUT_T:
-				_got = _w.handful(_seat, _at)
+				_got = _w.take_some(_seat, _at)
 				if _got:
 					var o := f.other()
 					var inv := _got.global_transform.affine_inverse()

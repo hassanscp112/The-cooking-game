@@ -973,6 +973,9 @@ func _egg_nest() -> void:
 # ---------------------------------------------------------------- falafel
 
 func mix_in_bowl(grams: float, holds := 0.9) -> Item:
+	var real := k.get_node_or_null("Mortars")
+	if real and real.has_method("mix_of") and not "holds" in real:      # the real one steps aside: a mix that is ready at once
+		real.name = "RealMortars"
 	var m: Node = load("res://tests/pan_mix.gd").new()
 	m.name = "Mortars"
 	m.holds = holds
@@ -993,8 +996,9 @@ func look_there(p: Vector3) -> void:
 
 
 func fall_in(n: int, holds := 0.9) -> void:
-	if k.get_node_or_null("Mortars") == null:
+	if k.get_node_or_null("Mortars") == null or not "holds" in k.get_node("Mortars"):
 		mix_in_bowl(0.0, holds)
+	k.get_node("Mortars").holds = holds
 	for i in n:
 		var a := i * 2.4
 		var o := k.make("falafel", k.new_id(), Transform3D(Basis(Vector3.UP, a), pan.global_position + Vector3(cos(a), 0, sin(a)) * 0.09 * sqrt((i + 0.3) / n) + Vector3.UP * 0.05)) as Falafel

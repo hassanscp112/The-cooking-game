@@ -496,6 +496,7 @@ func _bun() -> void:
 		return
 	await stand(-3.3, -1.35)
 	await look(func() -> Vector3: return bun.global_position + Vector3.UP * 0.02)
+	print("DBG ", bun, " ", bun.global_position, " ", f.over, " ", f._hit.get("position"), " ", f._hit.get("collider"), " ", (k.get_node("Pantry") as Pantry).crates.map(func(c: Pantry.Crate) -> Array: return [c.kind, c.global_position.snappedf(0.01)]))
 	await click()
 	await wait(1.0)
 	check("one takes a whole bun", hold() and hold().kind == "bun_bottom" and b.towers.all.has(hold().id) and b.towers.all[hold().id].layers.size() == 1, hold())

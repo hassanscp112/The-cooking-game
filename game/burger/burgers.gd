@@ -220,7 +220,7 @@ const BIG := 270.0
 
 ## A click on the meat in the basin with an empty hand: a handful of it, rolled round, and the hand takes it. Null: there is too little.
 ## Asked by input/jobs/kebab_knead.gd
-func handful(b: Basin, at: Vector3) -> Item:
+func ball_out_of(b: Basin, at: Vector3) -> Item:
 	var all := b.mix.grams()
 	if all < 35.0:
 		return null

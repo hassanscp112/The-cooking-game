@@ -160,8 +160,10 @@ func _full() -> void:
 func _tip() -> void:
 	var t := mine()
 	var kinds := t.things.map(func(e: Dictionary) -> String: return e.kind)
-	k.my_cook().place = Vector2(0.50, -1.2)
-	await look(Vector3(0.50, Kitchen.TOP, -0.56))
+	var free := free_spot()
+	k.my_cook().place = Vector2(free.x, -0.98)
+	await look(free)
+	print("DBG ", free, " ", f._hit.get("position"), " ", f._hit.get("collider"))
 	check("over the table it can be tipped out", f.job == "pour", [f.job, f.over])
 	var before := k.items.size()
 	await press()
@@ -190,7 +192,7 @@ func _put_in() -> void:
 	check("one of them in the hand", f.hand().held != null, f.hand().held)
 	if f.hand().held == null:
 		return
-	k.my_cook().place = Vector2(0.45, -3.4)
+	k.my_cook().place = Vector2(0.1, -2.0)
 	k.my_cook().pitch = -1.3
 	await wait(1.0)
 	check("it can go back into the basket on your arm", f.job == "put", [f.job, f.over])
@@ -243,8 +245,8 @@ func _ground() -> void:
 	await wait(0.7)
 	await calm()
 	check("with things in it, its handle puts it on your arm", mine() == t, [f.job, f.over, f.hand().held])
-	k.my_cook().place = Vector2(2.6, -2.4)
-	await look(Vector3(3.1, 0, -3.0) if Clearing.water_at(Vector2(3.1, -3.0)) < Clearing.high(Vector2(3.1, -3.0)) else Vector3(3.3, 0, -2.0))
+	k.my_cook().place = Vector2(0.1, -1.6)                    # the free way to the stream
+	await look(Vector3(0.1, Clearing.high(Vector2(0.1, -2.3)), -2.3))
 	check("the ground takes it", f.job == "put", [f.job, f.over, f._hit.get("position")])
 	await press()
 	await wait(0.8)

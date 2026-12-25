@@ -266,6 +266,23 @@ func click() -> void:
 	await wait(0.5)
 
 
+## the emptiest place on the counter, not further than this from the cook's edge
+func free_spot(most_z := 0.36) -> Vector3:
+	var best := Vector3.ZERO
+	var most := -1.0
+	for i in 27:
+		for j in 12:
+			var p := Vector2(-1.17 + i * 0.09, -0.62 + j * 0.09)
+			var room := 9.0
+			for o in k.items:
+				if o.global_position.y > Kitchen.TOP - 0.1 and o.holders.is_empty() and o.skin.mesh:
+					room = minf(room, Vector2(o.global_position.x, o.global_position.z).distance_to(p) - o.wide())
+			if p.y <= most_z and room > most:
+				most = room
+				best = Vector3(p.x, Kitchen.TOP, p.y)
+	return best
+
+
 func held() -> Item:
 	return k.flat.hand().held
 
