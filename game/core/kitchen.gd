@@ -103,7 +103,7 @@ func _lay_table() -> void:
 		["basket", t.call(-0.92, 0.16)], ["loaf_1", t.call(-1.00, 0.14, 20, 0.02)], ["loaf_2", t.call(-0.82, 0.18, 80, 0.02)],
 		["knife", Transform3D(Basis(Vector3.UP, PI + 0.16) * Basis(Vector3.BACK, PI / 2), Vector3(-0.72, TOP + 0.016, -0.52))],
 	]
-	var bowls := [["bowl", t.call(0.84, 0.36, 30)], ["bowl", t.call(1.05, 0.41, 80)], ["bowl", t.call(1.26, 0.36, 10)]]
+	var bowls := [["bowl", t.call(0.84, 0.54, 30)], ["bowl", t.call(1.05, 0.58, 80)], ["bowl", t.call(1.26, 0.54, 10)]]
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
@@ -122,7 +122,8 @@ func _lay_table() -> void:
 
 ## a whole new thing. Everybody has to do this with the same number
 func make(k: String, id: int, at: Transform3D) -> Item:
-	var own: String = Cards.all.get(k, {}).get("own", "")
+	var c: Dictionary = Cards.all.get(k, {})
+	var own: String = c.get("own", c.get("of", ""))
 	var it: Item = load(own).new() if own else Food.new() if Foods.has(k) else Item.new()
 	it.setup(k, id, at, self)
 	add_item(it)

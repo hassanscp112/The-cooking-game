@@ -210,7 +210,7 @@ func left(_dt: float) -> Variant:
 	o.reach_to = null
 	o.mood = "press"
 	o.push = f.hand().push
-	return _l
+	return [_l, maxf(0.02, 0.24 - _t)]
 
 
 func work_at() -> Vector3:

@@ -12,11 +12,12 @@ void mince(vec2 at, float patch_, out vec3 raw, out vec3 done, out float high) {
 	vec3 g = textureLod(grains, at, 0.0).rgb;
 	high = g.r;
 	float lump = patch_ * (1.0 - mixed);                                  // not mixed yet: fat here, lean there
-	float is_fat = step(g.g, clamp(fatty * 0.95 + lump * 0.9, 0.0, 1.0));
-	float deep = mix(0.42, 0.66, worked) + mix(0.62, 0.40, worked) * g.r;
-	vec3 lean = mix(vec3(0.290, 0.058, 0.038), vec3(0.215, 0.032, 0.026), beef) * mix(0.84, 1.16, fract(g.g * 7.3));
-	raw = mix(lean, vec3(0.52, 0.33, 0.23), is_fat * mix(0.9, 0.42, worked)) * deep;
-	done = mix(vec3(0.150, 0.072, 0.040), vec3(0.340, 0.205, 0.110), is_fat * 0.7) * deep * mix(0.85, 1.15, fract(g.g * 7.3));
+	float is_fat = step(g.g, clamp(fatty * 1.75 + lump * 0.9, 0.0, 1.0));       // tail fat is lighter than meat: it fills more than its weight
+	float own = fract(g.g * 7.3);                                          // every crumb has a tone of its own
+	float deep = mix(0.26, 0.36, worked) + mix(0.92, 0.82, worked) * g.r;
+	vec3 lean = mix(vec3(0.470, 0.120, 0.088), vec3(0.340, 0.055, 0.042), beef) * mix(0.60, 1.30, own);
+	raw = mix(lean, vec3(0.82, 0.56, 0.44) * mix(0.78, 1.06, fract(own * 3.7)), is_fat * mix(0.95, 0.80, worked)) * deep;
+	done = mix(vec3(0.225, 0.118, 0.066) * mix(0.66, 1.20, own), vec3(0.45, 0.290, 0.165), is_fat * 0.75) * deep;
 	float is_onion = step(0.01, g.b) * step(g.b, onion);
 	raw = mix(raw, vec3(0.56, 0.42, 0.33) * (0.6 + 0.4 * g.r), is_onion * 0.6);
 	done = mix(done, vec3(0.42, 0.25, 0.10), is_onion * 0.7);

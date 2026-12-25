@@ -46,7 +46,6 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(rain)
 	add_child(steam)
-	Sfx.learn("res://grains/sound/")
 	_look_round()
 
 

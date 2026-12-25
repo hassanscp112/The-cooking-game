@@ -120,7 +120,7 @@ func left(_dt: float) -> Variant:
 	o.reach_to = null
 	o.mood = "reach"
 	o.push = 0.6
-	return _l
+	return [_l, maxf(0.02, 0.22 - _t)]
 
 
 func work_at() -> Vector3:
