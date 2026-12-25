@@ -41,7 +41,7 @@ func _ready() -> void:
 		k.parts.erase(real_evening)
 		real_evening.name = "Real_Evening"
 		real_evening.free()
-	var all := [_a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _tea, _from_the_tray, _gates, _low_fire, _something_big, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
+	var all := [_a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
 	if only == PackedStringArray(["_real_soup"]):
 		all = [_real_soup]
 	for t: Callable in all:
@@ -897,6 +897,70 @@ func _something_big() -> void:
 	await wait(0.3)
 	check("a friend who comes later sees it only once", g.who[n].load_.is_empty() and e.down == ["oven"], e.down)
 	k.remove_child(e)
+	e.free()
+
+
+## what only one of them does: see the end of moods.gd
+func _habits() -> void:
+	g.figure = Figure.build
+	var e := evening({face = "unsure", eats = "half", coins = 3, line = "", why = "minds"})
+	# the one with the door knocks on it before it orders
+	g.next_kind = "door"
+	var t: Traveler = g.who[g.call_one()]
+	await until(func() -> bool: return t.state == "ordering", 60.0)
+	var near := INF
+	var knocks := 0
+	var was := 0.0
+	while t.state == "ordering" and not t.laid:
+		await get_tree().process_frame
+		var c: Vector3 = t.puppet.turn[t.puppet.at.chest].inverse() * (t.puppet.joint("hand_L") - t.puppet.joint("chest"))
+		near = minf(near, c.distance_to(Vector3(-0.205, 0.40, 0.06)))
+		if t.pat == 0.0 and was != 0.0:
+			knocks += 1
+		was = t.pat
+	check("knocks on its own door", knocks == 3 and near < 0.16, [knocks, near])
+	check("and then lays its slip there", t.laid, t.state)
+	await empty()
+	# small bowls and eggs
+	for kind: String in ["wanderer", "nest"]:
+		g.next_kind = kind
+		served()
+		t = guest()
+		var high := 0.0
+		check(kind + ": this isn't for one like it", await until(func() -> bool: return t.minds and t.state == "tasted" or t.face.shown == "unsure", 30.0), t.state)
+		var began := Engine.get_process_frames()
+		while t.state == "tasting":
+			await get_tree().process_frame
+			high = maxf(high, t.puppet.joint("hand_R").y - t.puppet.joint("head").y)
+		check(kind + ": takes its time to say so", Engine.get_process_frames() - began > 150, Engine.get_process_frames() - began)
+		if kind == "nest":
+			check("nest: a hand up to the nest", high > 0.25, high)
+		check(kind + ": still has the bowl in its hands", t._holding and t._at_bowl() != null, t.state)
+		await empty()
+		k.tidy()
+	# the bottom of the bowl
+	e.says = {face = "delighted", eats = "bounce", coins = 5, line = ""}
+	g.next_kind = "lantern"
+	served()
+	t = guest()
+	await until(func() -> bool: return t.state == "tasting", 30.0)
+	var deep := 0.0
+	while t.face.shown == "" and t.state == "tasting":
+		await get_tree().process_frame
+		deep = maxf(deep, t.lean.x)
+	check("the lantern goes over the bowl before the first sip", deep > 0.27, deep)
+	await empty()
+	k.tidy()
+	# and a good sleep
+	g.next_kind = "sleeper"
+	served()
+	t = guest()
+	check("the sleeper drops off after a good meal", await until(func() -> bool: return t.state == "done" and t.face.shown == "asleep", 90.0), t.state)
+	check("with the bowl still in its hands", t._holding)
+	check("wakes up again and brings it back", await until(func() -> bool: return t.state == "returning", 20.0) and t.face.shown != "asleep", [t.state, t.face.shown])
+	check("and hops, and pays", await until(func() -> bool: return e.paid.size() == 1, 40.0), t.state)
+	await empty()
+	g.next_kind = ""
 	e.free()
 
 

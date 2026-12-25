@@ -42,6 +42,8 @@ var stays := 0.0                           # sits on for so many seconds, though
 var brisk := false                         # somebody else is waiting for a place by the fire
 var eats := "all"                          # spits, half, all or bounce: what it does with its food. Comes with the taste
 var why := ""                              # and the face of the first bite
+var minds := false                         # and it isn't for one of its kind: a small bowl, an egg
+var pat := 0.0                             # a hand that pats or knocks, so far off, metres
 var waited := 0.0                          # for its food, since it sat down
 var asleep := false
 var laid := false                          # its slip lies on the counter
@@ -886,6 +888,7 @@ func _order(points: Array, slip: Callable, sheet: Callable, run: int) -> bool:
 		walk([now], 0.0)
 		if not await _arrived(run): return false
 	state = "ordering"
+	if not await Moods.knocks(self, run): return false
 	lean = Vector3(0.20, 0, 0)
 	reaching = true
 	_sheet_way.go(_sheet_down, 0.50, Vector3(0, 0.04, 0))
@@ -942,6 +945,18 @@ func _on_sheet(high: float) -> Transform3D:
 func _in_bag(_s := 0) -> Transform3D:
 	var h := puppet.joint("hips")
 	return grip(0, h + Vector3(0.165, 0.10, -0.03), Vector3(-0.15, -1.0, -0.25), Vector3(-1, 0, 0.1))
+
+
+## up behind its shoulder, where its door is
+func _at_door() -> Transform3D:
+	var c := puppet.joint("chest")
+	return grip(1, c + puppet.turn[puppet.at.chest] * Vector3(-0.205, 0.40, 0.06 + pat), Vector3(0.25, 1.0, 0.25), Vector3(0.3, 0, -1))
+
+
+## flat on top of the nest on its hood
+func _on_nest() -> Transform3D:
+	var turn: Basis = puppet.turn[puppet.at.head]
+	return grip(0, puppet.joint("head") + turn * Vector3(0.13, 0.375 + pat, -0.06), turn * Vector3(-1.0, 0.10, 0.1), turn * Vector3(-0.15, -1, 0))
 
 
 ## coins beside what it ate from. `at` gives the place. Whoever ate on the log comes to the counter for it
@@ -1213,9 +1228,10 @@ func _begging(s: int) -> Transform3D:
 
 
 ## the first taste: smells it, lifts it into the dark, and for a moment nothing happens at all
-func taste(what: String, way := "", eats_ := "all") -> void:
+func taste(what: String, way := "", eats_ := "all", minds_ := false) -> void:
 	var run := new_run()
 	state = "tasting"
+	minds = minds_
 	why = what
 	eats = eats_
 	lean = Vector3.ZERO
@@ -1231,6 +1247,7 @@ func taste(what: String, way := "", eats_ := "all") -> void:
 	tilt = Vector3(-0.38, 0, 0.0)
 	if not await rest(0.75, run): return
 	lean = Vector3.ZERO
+	if not await Moods.peers(self, run): return
 	if is_instance_valid(_spoon) and not await _stir(run): return
 	if not await _eat(-1, run): return
 	see(null)
@@ -1335,6 +1352,7 @@ func _react(what: String, run: int) -> void:
 	_show(what)
 	thinks.emit(what)
 	if not await Moods.react(self, what, run): return
+	if minds and not await Moods.minds(self, run): return
 	if eats == "spits" and not await Moods.spit(self, run): return
 	see(cook if cook.is_valid() else null)
 	_keep_close(0.6)
@@ -1401,6 +1419,7 @@ func eat_up() -> void:
 		see(fire)
 	state = "done"
 	if not await Moods.ends(self, eats, why, run): return
+	if eats == "bounce" and not await Moods.drops_off(self, run): return
 	finished.emit("empty")
 
 

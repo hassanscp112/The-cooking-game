@@ -5,7 +5,7 @@ extends Node
 ## come [N]        N travelers come          until STATE     waits for the first one to get there
 ## soup HEAT [..]  a bowl on the counter: heat, salt, burnt          food        a bowl with an onion and a walnut
 ## thing KIND [X Z] glass, tray, plate, skewer or something real like loaf_1, on the counter       tray [N]  a cook brings N glasses over
-## judge FACE EATS COINS   somebody takes orders and says how the food is: judge salty half 3 (eats: spits, half, all, bounce)
+## judge FACE EATS COINS [minds]   somebody takes orders and says how the food is: judge salty half 3 (eats: spits, half, all, bounce)
 ## orders          the game's own slips, judging and coins
 ## late            whoever waits falls asleep now
 ## bring           the cook carries the bowl over                   say FACE    only the face
@@ -189,7 +189,7 @@ func _do(c: String) -> void:
 			for t: Traveler in g.who.values():
 				await _carry_over(tray, t)
 		"judge":
-			_till().says = {face = w[1], eats = w[2], coins = int(w[3]), line = ""}
+			_till().says = {face = w[1], eats = w[2], coins = int(w[3]), line = "", why = w[4] if w.size() > 4 else ""}
 		"gift":                                         # gift [WIDE HIGH DEEP]: somebody brings something big on its back
 			var e := _till()
 			if w.size() > 3:

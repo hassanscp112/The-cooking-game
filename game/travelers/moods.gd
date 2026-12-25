@@ -242,6 +242,107 @@ static func ends(t: Traveler, eats: String, why: String, run: int) -> bool:
 	return true
 
 
+# ------------------------------------------------------------ what only one of them does. Nobody explains it, the cooks see it
+
+## before the first sip: the tall one holds its lantern over the bowl to see the bottom
+static func peers(t: Traveler, run: int) -> bool:
+	if t.kind != "lantern" or t.how != "sip":
+		return true
+	t.see(t._at_bowl)
+	t._bowl_way.go(func() -> Transform3D: return Transform3D(Basis(), Vector3(0, -0.07, -0.27)) * t._carry(), 0.5)      # out to where the lantern hangs
+	t.lean = Vector3(0.20, 0, 0)
+	t.tilt = Vector3(-0.26, 0, 0.0)
+	if not await t.rest(0.55, run): return false
+	for side: float in [0.22, -0.20]:                                    # and round the edge
+		t.tilt = Vector3(-0.30, 0.10 * signf(side), side)
+		t.lean = Vector3(0.28, 0, side * 0.35)
+		if not await t.rest(0.62, run): return false
+	t.see(null)
+	_still(t)
+	t._keep_close(0.4, Vector3(0, 0.05, 0))
+	return await t.rest(0.25, run)
+
+
+## after it: this isn't for one like me, see TASTES in evening/judge.gd
+static func minds(t: Traveler, run: int) -> bool:
+	match t.kind:
+		"wanderer":                                                     # up at its big spoon, down into the small bowl, up again
+			for i in 2:
+				t.see(func() -> Variant: return t.global_transform * (t.puppet.joint("chest") + Vector3(0.75, 0.55, 0.10)))
+				t.tilt = Vector3(0.10, 0, 0.10)
+				if not await t.rest(0.85, run): return false
+				t.see(t._at_bowl)
+				t.tilt = Vector3(-0.16, 0, 0)
+				if not await t.rest(0.70, run): return false
+			t.shrug = Vector2(0.06, 0.06)                                    # ah well
+			if not await t.rest(0.35, run): return false
+			t.shrug = Vector2(-0.03, -0.03)
+			t.lean = Vector3(0.10, 0, 0)
+			if not await t.rest(0.6, run): return false
+		"nest":                                                         # are they all still there? A hand up to its nest, and away from that bowl
+			t.see(t._at_bowl)
+			t.lean = Vector3(-0.16, 0, 0)
+			t.shrug = Vector2(0.06, 0.06)
+			if not await t.rest(0.55, run): return false
+			t.hands[0].go(t._on_nest, 0.45, Vector3(0.10, 0, -0.10))
+			t.see(null)
+			t.tilt = Vector3(0.05, 0, 0)
+			if not await t.rest(0.60, run): return false
+			for i in 3:                                                      # one, two, three
+				t.pat = 0.030
+				if not await t.rest(0.13, run): return false
+				t.pat = 0.0
+				if not await t.rest(0.22, run): return false
+			t.hands[0].go(t._on_it.bind(0), 0.6, Vector3(0.10, 0, -0.10))
+			if not await t.rest(0.65, run): return false
+	_still(t)
+	return true
+
+
+## at the counter, before it lays its slip there: the small one knocks on its own door
+static func knocks(t: Traveler, run: int) -> bool:
+	if t.kind != "door":
+		return true
+	t.see(_cook(t))
+	t.close = Vector2(t.close.x, 0.85)
+	t.hands[1].go(t._at_door, 0.45, Vector3(-0.08, 0, 0))
+	if not await t.rest(0.50, run): return false
+	for i in 3:
+		t.pat = -0.075
+		if not await t.rest(0.13, run): return false
+		t._hear("knock", t.hands[1].now.origin, 1.2)
+		t.pat = 0.0
+		if not await t.rest(0.15, run): return false
+	t.tilt = Vector3(0, 0, 0.16)                                         # anybody home?
+	if not await t.rest(0.45, run): return false
+	t.tilt = Vector3.ZERO
+	t.close = Vector2(t.close.x, 0.35)
+	t.hands[1].go(t.hang.bind(1), 0.5)
+	return true
+
+
+## a good meal in its belly, and warm feet: the sleeper is gone for a moment, with the bowl in its lap
+static func drops_off(t: Traveler, run: int) -> bool:
+	if t.kind != "sleeper" or t.sitting < 1.0:
+		return true
+	t.see(null)
+	t.tilt = Vector3(-0.30, 0, 0.10)
+	t.lean = Vector3(0.05, 0, 0.04)
+	if not await t.rest(0.8, run): return false
+	t.face.say("asleep")
+	for i in 2:
+		t._hear("snore", t.puppet.joint("head"), 0.8)
+		t.tilt = Vector3(-0.38, 0.05, 0.16)
+		t.shrug = Vector2(0.02, 0.02)
+		if not await t.rest(1.9, run): return false
+		t.tilt.x = -0.48
+		t.shrug = Vector2(-0.018, -0.018)
+		if not await t.rest(2.2, run): return false
+	if not await t._startle(run): return false
+	t._show("pleased")
+	return true
+
+
 ## the best thing it ate in weeks: two hops before it goes
 static func hop(t: Traveler, run: int) -> bool:
 	t._show("delighted")

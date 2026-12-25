@@ -375,11 +375,11 @@ func _on_took(it: Item, n: int) -> void:
 		var how: String = Ware.of(it).how
 		if how == "sip" and it.cargo and _wet_in(it).get("amount", 0.0) < 0.05:
 			how = "scoop"                                        # only pieces: nobody can drink that
-		_all(_taste, [n, says.face, how, says.eats])
+		_all(_taste, [n, says.face, how, says.eats, says.get("why", "") == "minds"])
 
 
 @rpc("authority", "reliable")
-func _taste(n: int, face: String, how: String, eats: String) -> void:
+func _taste(n: int, face: String, how: String, eats: String, minds: bool) -> void:
 	if not who.has(n) or not face in Face.FACES:
 		return
 	var t: Traveler = who[n]
@@ -387,9 +387,10 @@ func _taste(n: int, face: String, how: String, eats: String) -> void:
 		_meals[n].face = face
 		_meals[n].how = how
 		_meals[n].eats = eats
+		_meals[n].minds = minds
 	if not t._holding:                                       # the news was quicker than the hands
 		await t.took
-	t.taste(face, how, eats)
+	t.taste(face, how, eats, minds)
 	tasted.emit(n, face)
 
 
@@ -635,7 +636,7 @@ func _go_on(n: int, g: Array) -> void:
 			t.why = meal.get("face", "")
 			t.eats = meal.get("eats", "all")
 			if g[6] == "" and meal.has("face"):
-				t.taste(meal.face, meal.get("how", ""), t.eats)
+				t.taste(meal.face, meal.get("how", ""), t.eats, meal.get("minds", false))
 		"settling": t.settle_down()
 		"eating", "done": t.eat_up()
 		"staying": t.stay()

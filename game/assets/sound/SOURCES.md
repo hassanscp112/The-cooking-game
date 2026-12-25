@@ -58,6 +58,10 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | gate_0.ogg | from 3.15 s, 1.55 s long | 397620 | Wood Creaking.wav | laft2k | https://freesound.org/people/laft2k/sounds/397620/ | CC0 1.0 |
 | gate_1.ogg | from 16.30 s, 1.65 s long | 397620 | Wood Creaking.wav | laft2k | https://freesound.org/people/laft2k/sounds/397620/ | CC0 1.0 |
 | gate_2.ogg | from 32.70 s, 1.70 s long | 397620 | Wood Creaking.wav | laft2k | https://freesound.org/people/laft2k/sounds/397620/ | CC0 1.0 |
+| knock_0.ogg | from 1.83 s, 0.21 s long | 443476 | Knock on a Wooden Door | bwarpus99 | https://freesound.org/people/bwarpus99/sounds/443476/ | CC0 1.0 |
+| knock_1.ogg | from 2.07 s, 0.21 s long | 443476 | Knock on a Wooden Door | bwarpus99 | https://freesound.org/people/bwarpus99/sounds/443476/ | CC0 1.0 |
+| knock_2.ogg | from 2.32 s, 0.21 s long | 443476 | Knock on a Wooden Door | bwarpus99 | https://freesound.org/people/bwarpus99/sounds/443476/ | CC0 1.0 |
+| knock_3.ogg | from 2.56 s, 0.21 s long | 443476 | Knock on a Wooden Door | bwarpus99 | https://freesound.org/people/bwarpus99/sounds/443476/ | CC0 1.0 |
 | grab_0.ogg | from 0.74 s, 0.28 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
 | grab_1.ogg | from 36.19 s, 0.28 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
 | grab_2.ogg | from 19.81 s, 0.28 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
