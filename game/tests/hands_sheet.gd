@@ -52,7 +52,7 @@ func _process(dt: float) -> void:
 		var bend := rad_to_deg(h.shown.basis.z.angle_to(c.facing() * h._go)) if h.held or bare and f_works() else 0.0
 		w[3] = w[3] + dt if bend > BENDS else 0.0
 		if trace and bend > BENDS:
-			print("TRACE %s %s: %.0f deg, hand %.2v from the head, held at %.2v, forearm %.2v" % [_now, h.name, bend, c.facing().inverse() * (h.shown.origin - c.head), h.held.drawn().affine_inverse() * h.shown.origin, h._go])
+			print("TRACE %s %s: %.0f deg, hand %.2v from the head, held at %.2v, wrist %.2v, forearm %.2v" % [_now, h.name, bend, c.facing().inverse() * (h.shown.origin - c.head), h.held.drawn().affine_inverse() * h.shown.origin, c.facing().inverse() * h.shown.basis.z, h._go])
 		if w[3] > 0.3 or bend <= BENDS:                             # it may on the way from one hold to another, that takes 0.28 s
 			w[0] = maxf(w[0], bend)
 
@@ -209,6 +209,11 @@ func _sheet(k: String) -> void:
 	if not await _hold(k):
 		print("HANDS %s could not be taken" % k)
 		return
+	if k == "aubergine":                                         # black and soft from the embers, or there is nothing to peel
+		var o := main.kitchen.flat.hand().held as Food
+		main.kitchen.get_node("Mortars").cinders.sear(o).brown.fill(1.05)
+		o.set_brown(main.kitchen.get_node("Mortars").cinders.sear(o).brown)
+		Morsels.at(main.kitchen).tell(o, {done = 1.1, brown = 1.05, black = 1.0})
 	if check:                                                    # look up and down and walk about with it
 		var c := main.kitchen.my_cook()
 		for i in 100:

@@ -20,6 +20,7 @@ var _over := true
 var _roll := 0.0
 var _food: Food
 var _by_stem := false
+var _fingers := HoldOn.new()
 
 
 func title() -> String:
@@ -57,6 +58,7 @@ func begin(on: Item, at: Vector3) -> void:
 	_wait = NEXT
 	_self = false
 	_over = false
+	_fingers = HoldOn.new()
 	_peeling().view_of(_food)
 	_roll = _turn(int(_far))
 	var t := _pose()                                         # by its stem, so that one sees what comes off
@@ -143,10 +145,12 @@ func left(_dt: float) -> Variant:
 	var k := int(_far)
 	var h := f.other()
 	var t := _food.drawn() * v.transform
+	var fresh := _fingers.fresh(k)
+	var soon := maxf(0.045, maxf(0.0, COMES - _t) + maxf(0.0, _wait))       # it goes to the next strip, and is there when that comes off
 	if k >= Peeling.STRIPS:
-		return [h.clasp(t * (Vector3(0.0125, 0.036, 0.092) + v.hat.position), t.basis.z, 0.008), 0.10]
+		return [_fingers.at(h, t * (Vector3(0.0125, 0.036, 0.092) + v.hat.position), t.basis.z, 0.008), soon, fresh]
 	var e := t * v.end_of(k)
-	return [h.clasp(e.origin, e.basis.x, 0.007), 0.10 if _wait > 0.0 else 0.03]
+	return [_fingers.at(h, e.origin, e.basis.x, 0.007), soon, fresh]
 
 
 func end(moved: float, _seconds: float) -> void:

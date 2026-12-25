@@ -30,6 +30,8 @@ func begin(_on: Item, _at: Vector3) -> void:
 func frame(dt: float, _drag: Vector2) -> Transform3D:
 	_t += dt
 	var it := f.hand().held
+	if it == null:                                           # it has it already
+		return f.hand().aim
 	var home := _horse.get_parent() as Stable
 	home.tempt(_horse, it)
 	if not _said and _t > 0.35 and (home.reaches(_horse, it) or _t > 1.3):

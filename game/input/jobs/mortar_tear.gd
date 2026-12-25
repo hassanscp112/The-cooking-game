@@ -17,6 +17,7 @@ var _gone := false               # it is off already, the hand goes back for the
 var _done := 0
 var _self := false
 var _over := true
+var _fingers := HoldOn.new()
 
 
 func _part() -> Mortars:
@@ -52,11 +53,15 @@ func begin(on: Item, _p: Vector3) -> void:
 	_done = 0
 	_self = false
 	_over = false
+	_fingers = HoldOn.new()
+	var h := f.hand()
+	var t := _pose()
 	if _b is Flatbread:                                      # at the end that is torn last
-		var h := f.hand()
-		var t := _pose()
 		var far := Vector3(0, -0.0033, (_b as Flatbread).half.y)
 		f.cook.kitchen.shift(h, Grips.best(_b.card, h.side, far, t.basis.inverse() * f._arm(t * far, h.side)), COMES)
+		_part().stretch(_b)
+	else:                                                    # a loaf lies in the open hand, however it was turned before
+		f.cook.kitchen.shift(h, _b.use_grip(h.side, h.use, t.basis.inverse() * f._arm(t.origin, h.side)), COMES)
 
 
 func work_at() -> Vector3:
@@ -122,10 +127,11 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 func left(_dt: float) -> Variant:
 	if _over or not is_instance_valid(_b) or _b.is_queued_for_deletion() or f.other().held:
 		return null
+	var fresh := _fingers.fresh(_done)
 	var e := Mortars.torn_at(_b)
 	var way := f.cook.facing() * Vector3(-f.hand().side * 0.80, -0.35, 0.30)
 	var far := (0.055 * _pull * _pull) if not _gone else 0.055 * _pull
-	return [f.other().clasp(e.origin + way * far, e.basis.x, 0.007 if _b is Flatbread else 0.022), 0.05 if _t > COMES else 0.12]
+	return [_fingers.at(f.other(), e.origin + way * far, e.basis.x, 0.007 if _b is Flatbread else 0.022), maxf(maxf(0.05, COMES - _t), _pull * 0.13 if _gone else 0.0), fresh]
 
 
 func end(moved: float, _seconds: float) -> void:

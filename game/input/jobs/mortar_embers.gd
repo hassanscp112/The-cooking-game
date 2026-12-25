@@ -33,7 +33,10 @@ func begin(_on: Item, at: Vector3) -> void:
 		return
 	_busy = true
 	_t = 0.0
-	_to = _cinders().place_for(f.hand().held as Food, at, f.cook.yaw)
+	var h := f.hand()
+	_to = _cinders().place_for(h.held as Food, at, f.cook.yaw)
+	var arm := f._arm(_to.origin + Vector3.UP * HIGH, h.side)
+	f.cook.kitchen.shift(h, h.held.use_grip(h.side, h.use, _to.basis.inverse() * arm), 0.25)
 
 
 func hover(dt: float) -> Variant:
