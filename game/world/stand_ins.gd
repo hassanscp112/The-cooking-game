@@ -4,6 +4,7 @@ extends Node3D
 ## Two cooks at the cart (the player is a third), one at the pot, a traveler on every seat and one coming down the road.
 
 const COOKS := [[1.25, -1.30, 0.0], [-1.25, -1.35, 0.0], [-1.30, 3.30, 0.9]]      # x, z, turn; three, so the player is the fourth
+const OUT := [[-20.7, -2.9, -1.7], [-17.7, 1.0, -1.6], [23.0, -4.7, 1.0], [-9.2, -17.0, 0.6], [16.6, 27.4, 0.6]]      # one fishing from the jetty, one from the bank, one at the fallen trees, one in the hollow, one at the east gate
 var _grey := ShaderMaterial.new()
 
 
@@ -24,6 +25,8 @@ static func add(place: Node3D, night: Night) -> void:
 	far.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0])
 	s._body(Vector3(far[0][0], Clearing.high(Vector2(far[0][0], far[0][1])), far[0][1]), -2.0, 0.0)
 	s._tripod(Clearing.FIRE)
+	for o: Array in OUT:
+		s._body(Vector3(o[0], Clearing.bed(Vector2(o[0], o[1])), o[1]), o[2], 0.0)
 
 
 ## seat 0: standing, 1.75 m with the hood

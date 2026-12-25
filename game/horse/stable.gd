@@ -4,8 +4,8 @@ extends Node3D
 ## A piece of the kitchen, see part.gd. Where a horse looks and what it does with its ears every device makes up by itself;
 ## what it eats, whom it likes and who comes along the road is told to everybody.
 
-const LIKES := ["carrot", "beet", "loaf_1", "loaf_2", "walnut"]
-const HATES := ["onion", "meat", "mushroom", "dough"]
+const LIKES := ["carrot", "beetroot", "loaf_1", "loaf_2", "walnut", "parsley"]
+const HATES := ["onion", "meat", "chicken", "mushroom", "garlic", "chili", "dough"]
 const SMELLS := 2.3                               # so near its mouth it notices what somebody holds
 const TAKES := 0.24                               # and so near it can eat it
 const LONELY := 26.0                              # seconds with nobody near until it falls asleep

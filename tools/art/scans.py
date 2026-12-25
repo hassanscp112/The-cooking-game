@@ -20,6 +20,8 @@ TILES = {
     'iron': ('iron_rust-smooth', .35, .50, (1., .95, .9), None),
     'rope': ('cloth_burlap-dense', .7, .62, (1., .93, .8), (0, 0, .25, .25)),
     'log_end': ('wood_end-grain-cracked', .7, .62, (1.04, .93, .76), (.05, .07, .97, .92)),
+    'path': ('ground_earth-stony', .60, 1.02, (1.04, .97, .90), None),
+    'pale': ('bark_pale-peeling', .30, .60, (1.05, .98, .90), None),
     'ash': ('ash_fire-pit', .5, .8, (1., .97, .92), (.22, .34, .77, .89)),
 }
 

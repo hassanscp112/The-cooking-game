@@ -120,7 +120,7 @@ func _pose(dt: float) -> Transform3D:
 
 ## 1: it holds as much as it will get
 func _full(b: Brew, h: Hollow) -> float:
-	return clampf(b.parts.get("water", 0.0) / (h.room * 0.9), 0.0, 1.0)
+	return clampf(b.parts.get("water", 0.0) / (h.room * h.fit * 0.93), 0.0, 1.0)
 
 
 ## to which side its mouth turns

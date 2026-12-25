@@ -15,7 +15,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if flat.working():
 			flat.drag += e.relative / view.size.y
 		else:
-			flat.look += e.relative * TURN
+			flat.look += e.relative * TURN * Settings.turn()
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_SPACE:
 		flat.hop = true
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:

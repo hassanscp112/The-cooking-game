@@ -36,6 +36,7 @@ var _drops := []
 var _start := 2                  # both pictures begin with one colour
 var _rng := RandomNumberGenerator.new()
 var _said := Color.TRANSPARENT
+var _left := 0.0                 # seconds since the ladle last moved it
 var _tired := 0.0
 
 
@@ -120,6 +121,7 @@ func drop(at: Vector2, size: float, c: Color, strength := 1.0) -> void:
 
 ## the ladle is here now and moves like this
 func push(at: Vector2, speed: Vector2, dt: float) -> void:
+	_left = 0.0
 	speed = speed.limit_length(9.0)
 	spoon = Vector4(at.x, at.y, speed.x * 0.8, speed.y * 0.8)
 	var r2 := maxf(at.length_squared(), 0.03)
@@ -171,6 +173,9 @@ func at(p: Vector2, with_spoon := true, boil := 1.0) -> Vector2:
 
 
 func frame(dt: float) -> void:
+	if _left > 0.25 and spoon.x < 5.0:                       # the ladle was taken away altogether
+		leave()
+	_left += dt
 	turn *= exp(-dt * lerpf(0.30, 1.5, clampf(thick, 0.0, 1.0)))
 	var stirred := absf(turn) * 0.16 + Vector2(spoon.z, spoon.w).length() * 0.12
 	for i in EDDIES:
