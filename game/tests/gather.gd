@@ -411,7 +411,7 @@ func _strew() -> void:
 	check("over the pot its leaves can be strewn", f.job == "strew", f.job)
 	var had := left_of(it)
 	var number := it.id
-	await press(1.5)
+	await press(0.8)                                     # a whole pot takes them by the handful, see Strew._handful
 	await wait(0.5)
 	await calm()
 	check("some leaves have gone into the soup", is_instance_valid(it) and left_of(it) < had - 1.0 and left_of(it) > 0.0, left_of(it) if is_instance_valid(it) else -1)
