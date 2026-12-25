@@ -606,11 +606,17 @@ func aside(sk: Skewer, i := 3) -> void:
 	part()._lay(sk.id, i, 0.0)
 
 
+## which of the bowls stands there is another one when other parts came first
+func no_bowl_at(place: Vector3) -> void:
+	for it: Item in k.items.duplicate():
+		if it.kind == "bowl" and it.global_position.distance_to(place) < 0.25:
+			k.vanish(it)
+
+
 ## A skewer in the hand over a plate or the board: the meat stays there, the iron comes out
 func _pulling() -> void:
 	var w := part().wraps
-	var bowl := thing("bowl", 1)
-	k.vanish(bowl)
+	no_bowl_at(Vector3(-0.03, Kitchen.TOP, -0.60))
 	var plate: Item = k.make("plate", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.002, -0.60)))
 	var sk := await done_one()
 	check("a skewer with done meat is in the hand", sk != null and sk.meat.judge().done > 0.7)

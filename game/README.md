@@ -11,6 +11,8 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Pour, stir | aim at the vessel, hold and move | hold on the vessel and move |
 | Knead | aim at the dough with an empty hand, hold, push away and pull back: the edge comes along and is folded over | the same on the dough |
 | Roll out | take the pin, hold it over the dough and move to and fro | the same |
+| Whirl a sheet | a thin sheet of dough in the hand, look up from the table, hold and go round: on two fists it gets wide and thin | the finger on the sheet, go round |
+| Bake bread | lay a thin sheet on the hot iron plate; with an empty hand hold its edge and push away to turn it over; click takes it off | the same |
 | Chop | knife in the hand: aim at the food, hold, and move along it. Slow is thin, fast is thick. A click is one cut, the wheel turns the knife | hold on the food and move; a second finger turns the knife |
 | Sweep pieces up | knife or empty hand: press beside or on the pieces and swipe over them. A click takes the ones close by | swipe over them, or tap |
 | Tip them in | aim at the pot and click, or go on over the pot without letting go. The same with the whole cutting board | tap the pot |
@@ -143,6 +145,8 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 0.64 to 0.81 | -0.1 to 0.1 | the bowl of walnuts, behind the manqal, beside the jug |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
 | 0.70 to 1.50 | -0.72 to -0.25 | the manqal. The four big crates stand in the pantry |
+| 0.70 to 1.50 | -0.72 to -0.25 | the manqal, and over its left half the iron plate for burgers. The four big crates stand in the pantry |
+| 0.37 to 0.47 | -0.70 to -0.61 | the bowl of sumac |
 | 1.55 to 1.66 | -0.14 to -0.02 | the clay jar with four narrow irons for shrimps and chunks |
 | 1.44 to 1.68 | 0.05 to 0.56 | the two big bowls for noodles |
 | 1.50 to 1.64 | -0.18 to -0.04 | the dish of spring onions, beside the big bowls |
@@ -232,8 +236,11 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     evening/tests/friends.sh                                 # four cooks at one cart: coins, a bundle, a new page, the lantern
     godot --headless --fixed-fps 60 res://dough/tests/flour.tscn # flour, water, mixing, salt and herbs, leaven, cloth, dividing, pulling a piece off
     godot --headless --fixed-fps 60 res://dough/tests/bread.tscn # the flatbread: hanging, wrapping, eating, what lies in it
+    godot --headless --fixed-fps 60 res://dough/tests/bread.tscn # the flatbread: hanging, wrapping, eating, what lies in it, whirling the sheet, baking, turning, burning
     dough/tests/two.sh                                       # two players on one dough
     dough/tests/two_flour.sh                                 # two players mix, cut, cover and take leaven
+    dough/tests/two_bread.sh                                 # three players whirl, bake and turn one bread
+    godot --headless --fixed-fps 60 res://dough/tests/hands.tscn -- check   # every motion with dough: arm in the table, wrists, jumps; without check it makes pictures
     godot --headless --fixed-fps 60 res://tests/shawarma.tscn    # the roll, shaving, pressing, a handful, the tower, also by finger
     tests/shawarma_two.sh                                    # three players shave, take a handful, one comes late
     godot --headless --fixed-fps 60 res://fishing/tests/run.tscn # casting, bites, the bucket, the hood, the old carp alone, bait, a new rod, also by finger

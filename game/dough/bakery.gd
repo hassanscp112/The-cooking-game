@@ -525,7 +525,7 @@ func _do(d: Dough, what: String, w: Array, far := false) -> void:
 		"off":
 			d.let_bit()
 		"whirl":
-			d.whirl = clampf(w[0], -12.0, 12.0)
+			d.whirl = clampf(w[0], -1.0, 1.0) * 12.0
 			if w[1] > 0.0:
 				d.on_fists(minf(w[1], 0.06))
 			else:

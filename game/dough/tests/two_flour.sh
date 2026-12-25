@@ -5,9 +5,9 @@
 cd "$(dirname "$0")/../.."
 T=$(mktemp -d)
 play() { timeout 60 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "start; until 2; wait .5; go 2.72 -.75; wait 1.5; fill trough flour 400; fill trough water 240; wait .5; on trough .3; down; circle 8 7; up; wait 1.5; doughs; say; wait 11; doughs; say; wait 2" a &
+play "start; until 2; wait .5; go 2.72 -.75; wait 1.5; heap trough flour 400; heap trough water 240; wait .5; on trough .3; down; circle 8 7; up; wait 1.5; doughs; say; wait 11; doughs; say; wait 2" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; go 2.72 -.05; wait 1.5; fill trough flour 400; fill trough water 240; wait 9.8; doughs; say; go -.7 -1.1; on knife .3; click; wait .9; go 2.72 -.05; wait .4; on 39001 .3; click; wait 1.0; to 2.95 .89 -.45 .3; click; wait .9; on cloth .3; click; wait .9; on trough .3; click; wait 1.5; on 39006 .3; click; wait .9; on 39001 .3; click; wait 2.2; doughs; say" b &
+play "wait 1; join 127.0.0.1; until 2; go 2.72 -.05; wait 1.5; heap trough flour 400; heap trough water 240; wait 9.8; doughs; say; go -.7 -1.1; on knife .3; click; wait .9; go 2.72 -.05; wait .4; on 39001 .3; click; wait 1.0; to 2.95 .89 -.45 .3; click; wait .9; on cloth .3; click; wait .9; on trough .3; click; wait 1.5; on 39006 .3; click; wait .9; on 39001 .3; click; wait 2.2; doughs; say" b &
 wait
 grep -hE "SCRIPT ERROR|rpc" "$T/a" "$T/b"
 python3 - "$T/a" "$T/b" <<'P'

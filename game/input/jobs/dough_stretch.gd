@@ -90,7 +90,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	_tell += dt
 	if _tell > TELL and _bakery():
 		_tell = 0.0
-		_bakery().tell(_d, "whirl", [snappedf(_d.whirl, 0.1), APART])
+		_bakery().tell(_d, "whirl", [snappedf(_d.whirl / 12.0, 0.01), APART])
 	return _pose()
 
 
@@ -117,6 +117,6 @@ func end(_moved: float, _seconds: float) -> void:
 	if is_instance_valid(_d):
 		_d.off_fists()
 		if _bakery():
-			_bakery().tell(_d, "whirl", [snappedf(_d.whirl, 0.1), 0.0])
+			_bakery().tell(_d, "whirl", [snappedf(_d.whirl / 12.0, 0.01), 0.0])
 			_bakery().done(_d)
 	f._on_top = true                                         # and the hand has it by its edge again
