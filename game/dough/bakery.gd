@@ -17,6 +17,7 @@ var _tell := {}                  # dough id -> seconds until the host's shape co
 var dust: FlourDust              # the flour on the board
 var breads: Breads
 var slices: NoodleCuts
+var sticks: Sticks
 var pot: Pantry.Crate            # the leaven pot: point at it and you mean the old dough in it
 
 
@@ -46,11 +47,14 @@ func _ready() -> void:
 	slices = NoodleCuts.new()
 	add_child(slices)
 	slices.set_up(self)
+	sticks = Sticks.new()
+	add_child(sticks)
+	sticks.set_up(self, PIN + plan.size() + 1, on(0.63, 0.275))
 
 
 ## what is in a bread, for whoever judges it, see cooking/dish.gd
 func eats(it: Item) -> Dictionary:
-	return breads.eats(it)
+	return sticks.eats(it) if it is BreadStick else breads.eats(it)
 
 
 ## the leaven pot stands fast. What is taken out of it comes up again
@@ -258,7 +262,7 @@ static func _numbers(w: Array, many: int) -> bool:
 
 ## for a friend who comes later
 func pack() -> Dictionary:
-	var out := {dust = dust.pack(), breads = breads.pack(), leaven = pot.ids[0] if kitchen.thing(pot.ids[0]) and kitchen.thing(pot.ids[0]).shelved else 0}
+	var out := {dust = dust.pack(), breads = breads.pack(), sticks = sticks.pack(), leaven = pot.ids[0] if kitchen.thing(pot.ids[0]) and kitchen.thing(pot.ids[0]).shelved else 0}
 	for id: int in batches:
 		out[id] = batches[id].pack()
 	return out
@@ -267,6 +271,7 @@ func pack() -> Dictionary:
 func unpack(w: Dictionary) -> void:
 	dust.unpack(w.dust)
 	breads.unpack(w.get("breads", 0))
+	sticks.unpack(w.get("sticks", 0))
 	pot.gone[0] = 0.0
 	if w.leaven:
 		_old(w.leaven)
@@ -280,7 +285,9 @@ func unpack(w: Dictionary) -> void:
 ## everything from the start. Only the host is asked
 func tidy() -> void:
 	for it: Item in kitchen.items.duplicate():
-		if it is Dough and it.id != PIN + 1 and it.holders.is_empty() and not it.shelved:
+		if (it is Dough and it.id != PIN + 1 or it is ShapedDough) and it.holders.is_empty() and not it.shelved:
+			kitchen.vanish(it)
+		elif it is BreadStick and it.holders.is_empty() and not it.id in sticks.jar.ids:
 			kitchen.vanish(it)
 		elif it is Cloth:
 			cover(it, null)

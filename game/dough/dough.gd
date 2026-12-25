@@ -156,6 +156,35 @@ func lay_over(l: Dictionary) -> void:
 	_draw()
 
 
+## what hands had rolled into a ball or a rope is a net again: under the pin, or pressed flat. It lies in the same place
+func out_of(s: ShapedDough) -> void:
+	new = false
+	bend = {}
+	mix = s.mix.duplicate()
+	loose = s.loose.duplicate()
+	kneaded = s.kneaded
+	floury = s.floury
+	tense = s.tense
+	puff = s.puff
+	var i := 0
+	for r in RINGS + 1:
+		for k in (1 if r == 0 else SPOKES):
+			var u := Vector2.from_angle(TAU * (k + 0.5 * (r % 2)) / SPOKES)
+			var p := u * s.edge(u) * float(r) / RINGS
+			x[i] = p.x
+			z[i] = p.y
+			h[i] = maxf(s.height(p.x * 0.97, p.y * 0.97), 0.004)
+			_skin[i] = p / TILE + Vector2(0.31, 0.17)
+			i += 1
+	_weigh(s.amount())
+	_wet = wet()
+	mass = clampf(grams() * 0.001, 0.05, 3.0)
+	_new_body()
+	_calm = 30
+	_dirty = true
+	_draw()
+
+
 ## its heights count as they are, but all of it together is this much, cubic metres
 func _weigh(want: float) -> void:
 	var ar := _areas()
