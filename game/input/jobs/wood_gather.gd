@@ -35,6 +35,13 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if held == null and o is WoodStack and not o.parts.is_empty():
 		_stack = o
 		return o.knob
+	if not o is Item:                                        # sticks on the forest floor
+		var tw := _woods().twigs
+		var i := tw.near(hit.position, 0.24, f.cook.place)
+		if i >= 0 and not (held and (held as Armful).full(tw.shape(i))):
+			_stack = null
+			tw.show_knob(i)
+			return tw.knob
 	return null
 
 
@@ -100,6 +107,12 @@ func _open() -> void:
 	var h := f.hand()
 	var k := f.cook.kitchen
 	h.reach_to = null
+	var g := k.get_node_or_null("Gather") as Gather
+	var t := g.trug_of(k.me()) if g else null
+	if t:                                                    # this takes both arms: the basket waits beside you
+		var c := f.cook
+		var p := c.place + Vector2(c.facing().x.x, c.facing().x.z) * -0.45
+		g.act("lay", [t.id, Transform3D(Basis(Vector3.UP, c.yaw), Vector3(p.x, Clearing.high(p), p.y)), false])
 	var id := k.new_id()
 	var at := _pose()
 	at.origin = h.aim.origin.lerp(at.origin, 0.4)
@@ -133,6 +146,11 @@ func _next() -> void:
 				least = d
 				best = p
 	if best == null:
+		var i := w.twigs.near(_aim, ROUND * (1.35 if _left and _got > 0 else 1.0), f.cook.place)
+		if i >= 0 and not a.full(w.twigs.shape(i)):
+			_got += 1
+			w.act("twig", [a.id, i, w.twigs.day])
+			return
 		_over = _left or _got == 0
 		return
 	_got += 1

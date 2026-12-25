@@ -6,6 +6,9 @@ extends Acts
 ## Everybody splits their own copy the same way. A stack or an armful is a list of shapes; only its changes are told.
 
 const AXE := 39500                           # numbers of the tools, the same for everybody; nobody else gives these away
+const SAW := 39502
+const LONG_SAW := 39503
+const TRUNKS := [[19.5, -3.4, 50.0], [21.3, -13.0, 50.0], [24.9, 0.5, 20.0]]      # where the storm leaves young trees: x, z, turned by degrees
 const LEAST := 0.095                         # what is thicker than this stays on the block for the next stroke, metres
 const TALL := 0.332                          # the block's top over the ground
 const ROUND := 0.262
@@ -15,6 +18,10 @@ var block := StaticBody3D.new()
 var block_top := Transform3D()               # the middle of its top, in the world
 var stacks: Array[WoodStack] = []
 var chips := Chips.new()
+var dust := Sawdust.new()
+var twigs := Twigs.new()
+var trunks: Array[Trunk] = []
+var tugs := {}                               # number of a long saw -> how much a friend pulls at its other end
 var _air: Array[Dictionary] = []             # wood that flies from hand to stack or fire and back, only for the eye. Where it lands has add(), has_place(), place() and landed()
 var _ready_split := {}                       # what the next stroke will do, worked out while the axe is still coming down
 
@@ -31,6 +38,10 @@ func _ready() -> void:
 	Timber._hum(0.0, 0.0)
 	bring_sounds("res://wood/sound/")
 	add_child(chips)
+	add_child(dust)
+	twigs.kitchen = kitchen
+	add_child(twigs)
+	_blow_down()
 	var s := spot("block")
 	block.name = "Block"
 	block.collision_layer = 1
@@ -64,6 +75,44 @@ func _ready() -> void:
 	kitchen.make("axe", AXE, _stuck_at(block_top.origin + Vector3(0.05, 0, 0.02), 0.6))
 	(kitchen.thing(AXE) as WoodTool).stick(kitchen.thing(AXE).home)
 	_stock()
+	for e: Array in [["saw", SAW, 0], ["long_saw", LONG_SAW, 1]]:      # they wait on a trunk, their teeth in its bark
+		var t := trunks[e[2]]
+		kitchen.make(e[0], e[1], saw_on(t, e[0]))
+		(kitchen.thing(e[1]) as WoodTool).stick(kitchen.thing(e[1]).home)
+	_new_day.call_deferred()
+
+
+## the day is a part of its own
+func _new_day() -> void:
+	var d := kitchen.get_node_or_null("Day")
+	if d and d.has_signal("dawned") and not d.dawned.is_connected(dawned):
+		d.dawned.connect(dawned)
+
+
+## a new morning: new sticks in the forest, and new trees on the stumps
+func dawned(number: int) -> void:
+	twigs.grow(number)
+	dust.clear()
+	for t in trunks:
+		t.fresh(number)
+
+
+func _blow_down() -> void:
+	for e: Array in TRUNKS:
+		var way := Vector2.from_angle(deg_to_rad(e[2]))
+		var p := Vector2(e[0], e[1])
+		var a := Clearing.high(p - way * Trunk.STUMPS)
+		var b := Clearing.high(p + way * Trunk.STUMPS)
+		var x := Vector3(way.x * Trunk.STUMPS * 2.0, b - a, way.y * Trunk.STUMPS * 2.0).normalized()
+		var z := x.cross(Vector3.UP).normalized()
+		var t := Trunk.new()
+		t.kitchen = kitchen
+		t.number = trunks.size()
+		t.log = 5000 + t.number * 17
+		t.thick = [0.100, 0.094, 0.104][t.number]
+		t.transform = Transform3D(Basis(x, z.cross(x), z), Vector3(p.x, (a + b) * 0.5 + Trunk.RISE + t.thick * 0.94, p.y))
+		trunks.append(t)
+		add_child(t)
 
 
 ## what is there on the first morning
@@ -325,6 +374,82 @@ func _do_turn(_who: int, id: int, to: Basis) -> void:
 		w.stand(Transform3D(to, w._go.origin), 0.10)
 
 
+# ---------------------------------------------------------------- sawing
+
+## Where a saw is in this cut: `out` points to its cook, `deep` is how far its teeth are down, `s` from -1 (pushed) to 1 (pulled)
+static func saw_in(t: Trunk, e: int, kind: String, out: Vector3, down: float, s: float, tilt := 0.0) -> Transform3D:
+	var x := t.cut_at(e)
+	var top := t.global_transform * Vector3(x, 0, 0) + Vector3.UP * t.radius(x)
+	var u := t.global_basis.x * signf(t.global_basis.x.dot(Vector3.UP.cross(out)))
+	var z := (out - u * out.dot(u)).normalized()
+	var long := kind == "long_saw"
+	var b := Basis(u, z.cross(u), z)
+	b = b * Basis(Vector3.RIGHT, -tilt)                        # the handle higher
+	return Transform3D(b, top + Vector3.DOWN * down + b * (Vector3(0, 0.085, 0.02 + 0.36 * s) if long else Vector3(0, 0.044, 0.295 + 0.185 * s)))
+
+
+## How a saw rests on a trunk: always along it. Lying across they would make a shape that is not in this game
+static func saw_on(t: Trunk, kind: String) -> Transform3D:
+	var long := kind == "long_saw"
+	var top := t.global_transform * Vector3(0.0 if long else 1.0, 0, 0) + Vector3.UP * t.thick
+	return Transform3D(Basis(Vector3.UP.cross(t.global_basis.x).normalized(), Vector3.UP, t.global_basis.x).orthonormalized() * Basis(Vector3.BACK, 0.10), top + Vector3.UP * (0.078 if long else 0.040))
+
+
+func _may_kerf(_who: int, k: int, e: int, _deep: float) -> bool:
+	return k >= 0 and k < trunks.size() and trunks[k].off[e] < Trunk.EACH
+
+
+## the saw is so deep now
+func _do_kerf(_who: int, k: int, e: int, deep: float) -> void:
+	if not _may_kerf(0, k, e, deep):
+		return
+	var t := trunks[k]
+	var more := deep - t.deep[e]
+	if more <= 0.0:
+		return
+	t.kerf(e, deep)
+	t.pulled = Time.get_ticks_msec() * 0.001
+	var x := t.cut_at(e)
+	dust.fall(t.global_transform * Vector3(x, t.thick * 0.4 - deep, 0), k * 8 + e * 4 + t.off[e], more / (t.radius(x) * 2.0), t.global_basis.z)
+
+
+func _may_sawn(_who: int, k: int, e: int, n: int, _id: int) -> bool:
+	return k >= 0 and k < trunks.size() and trunks[k].off[e] == n and n < Trunk.EACH
+
+
+## it is through: the round drops
+func _do_sawn(who: int, k: int, e: int, n: int, id: int) -> void:
+	if not _may_sawn(who, k, e, n, id):
+		return
+	var t := trunks[k]
+	var at := t.next_place(e)
+	var p := _new_piece(t.next(e), id, at, who)
+	t.sawn(e)
+	Sfx.play("wood_fall", at.origin, 0.9, 0.85)
+	if who == kitchen.me():
+		var side := t.global_basis.x * (1.0 if e else -1.0)
+		p.fly(side * 0.45 + Vector3.DOWN * 0.3, t.global_basis.z * (-1.6 if e else 1.6))
+
+
+## a friend pulls at the other handle
+func _do_tug(_who: int, id: int, much: float) -> void:
+	tugs[id] = minf(float(tugs.get(id, 0.0)) + much, 2.5)
+
+
+# ---------------------------------------------------------------- sticks
+
+func _may_twig(_who: int, id: int, i: int, d: int) -> bool:
+	return d == twigs.day and i >= 0 and i < twigs.there.size() and twigs.there[i] == 1 and kitchen.thing(id) is Armful
+
+
+func _do_twig(who: int, id: int, i: int, d: int) -> void:
+	if not _may_twig(who, id, i, d):
+		return
+	twigs.take(i)
+	var t := twigs.shape(i)
+	_throw(t.mesh(t.middle()), twigs.at[i], kitchen.thing(id), t)
+
+
 # ---------------------------------------------------------------- the axe rests
 
 func _do_stick(_who: int, id: int, at: Transform3D) -> void:
@@ -458,6 +583,7 @@ func tidy() -> void:
 
 
 func _do_clear(_who: int) -> void:
+	dawned(twigs.day)
 	for w in pieces():
 		if w.holders.is_empty():
 			for s in stacks:
@@ -468,10 +594,16 @@ func _do_clear(_who: int) -> void:
 
 
 ## wood that came since the table was laid travels with the things themselves, see WoodPiece.pack
-func pack() -> Array:
-	return stacks.map(func(s: WoodStack) -> PackedByteArray: return s.pack())
+func pack() -> Dictionary:
+	return {stacks = stacks.map(func(s: WoodStack) -> PackedByteArray: return s.pack()), day = twigs.day, twigs = twigs.there, trunks = trunks.map(func(t: Trunk) -> Array: return t.pack())}
 
 
-func unpack(w: Array) -> void:
-	for i in mini(w.size(), stacks.size()):
-		stacks[i].unpack(w[i])
+func unpack(w: Dictionary) -> void:
+	for i in mini(w.stacks.size(), stacks.size()):
+		stacks[i].unpack(w.stacks[i])
+	if w.day != twigs.day:
+		twigs.grow(w.day)
+	if w.twigs.size() == twigs.there.size():
+		twigs.there = w.twigs.duplicate()
+	for i in mini(w.trunks.size(), trunks.size()):
+		trunks[i].unpack(w.trunks[i])

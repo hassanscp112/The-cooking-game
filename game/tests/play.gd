@@ -282,6 +282,17 @@ func _do(c: String) -> void:
 					me.place = main.kitchen.room_for(me.place, Vector2(pl.x, pl.z) + from)
 					await _look(func() -> Vector3: return pl, float(w[3]) if w.size() > 3 else 0.5)
 					break
+		"beside":                                           # beside NUMBER DX DZ [S]: stands there from the thing with that number and looks at it
+			var bs := main.kitchen.thing(int(w[1]))
+			var mc := main.kitchen.my_cook()
+			mc.place = main.kitchen.room_for(mc.place, Vector2(bs.global_position.x + float(w[2]), bs.global_position.z + float(w[3])))
+			await _look(func() -> Vector3: return bs.global_position, float(w[4]) if w.size() > 4 else 0.5)
+		"trunk":                                            # trunk NUMBER END [S]: stands at that end of a fallen tree and looks at where the saw goes
+			var tr: Trunk = (main.kitchen.get_node("Woods") as Woods).trunks[int(w[1])]
+			var tp := tr.global_transform * Vector3(tr.cut_at(int(w[2])), 0.05, 0)
+			var tc := main.kitchen.my_cook()
+			tc.place = main.kitchen.room_for(tc.place, Vector2(tp.x + tr.global_basis.z.x, tp.z + tr.global_basis.z.z))
+			await _look(func() -> Vector3: return tp, float(w[3]) if w.size() > 3 else 0.5)
 		"skin":                                             # skin PART MODEL PICTURE X Y Z [DEGREES] [TILT]: only a shape to look at
 			var sk := Paint.part("res://" + w[2], w[1])
 			sk.material_override = Paint.mat("res://" + w[3])
