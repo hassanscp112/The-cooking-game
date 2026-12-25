@@ -50,6 +50,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `cat/` the camp's kitten, always on the counter beside whoever petted or fed it last. `cat.gd` decides (only the host) and feels (every device for itself), `kitten.gd` is its body and how it gets from one pose to the next, `cat_paths.gd` where on the counter it can sit and walk. New meat or fish: a word of its name in `LIKES`. It never has a living face: where one would be it is black with white lines, like in the travelers' hoods (`assets/cat/faces.png`, drawn by `../tools/cats/faces.py`).
 - `tea/` Iraqi tea: `tea.gd` the coals, the leaves, the sugar and the teapot that boils over, `glass_look.gd` the tea in one glass (strong at the bottom, weak on top, foam from a high pour). Hands: `input/jobs/tea_pour.gd`, `input/row.gd` goes from glass to glass.
 - `strew/` whatever is dry and trickles: salt, sugar, leaves, spices. What a card or a part must say for it is written at the top of `strew.gd`.
+- `stations/` the bodies and lanterns of the four side stations: `stations.gd`, and what the parts that work there may count on in its `README.md`.
 - `core/net.gd` finding and joining: the same Wi-Fi and the internet at once. `core/doors.gd` makes one network of both, `core/far.gd` is Epic's service. `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
 - `horse/` our horse and the ones that travelers bring, see `../tools/horse/README.md`.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
@@ -122,10 +123,10 @@ You cook looking to +z (fire, travelers, road), so +x is at your left. Who belon
 
 A station that isn't bought yet is not there, and nothing else moves when it comes.
 
-A table is 1.44 x 0.72 m and 88 cm high, one model for all. A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too. Every table's own -z is the side you work at, `Places.stand("back_right")` says where that is: between the table and the cart at the two ends, on the far side at the two behind you. One gets at them from all sides. It is dark there in the evening: bring a small lamp.
+A table is 1.44 x 0.72 m and 88 cm high, and each of the four has a body of its own: a stump, a trough, a clay hearth, a shelf wagon, see `stations/README.md`. A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too. Every table's own -z is the side you work at, `Places.stand("back_right")` says where that is: between the table and the cart at the two ends, on the far side at the two behind you. One gets at them from all sides. Each brings its own small lantern, lit at dusk; for tannour and oven there is one on a post, `Stations.bring_post(kitchen)`.
 
 Never use `Kitchen.TOP` and `Kitchen.TABLE` for a place that may be on another table: ask `kitchen.top_at(p)`, `table_at(p)` (its `mine()`, `out()`, `nearest()`, `gap()`), `table_gap(p)`.
-Its model is made by `../tools/table/make.py`.
+The bodies are made by `../tools/stations/make.py`, the plain table for a spot without one by `../tools/table/make.py`.
 
 ## Test
     godot --headless --fixed-fps 60 res://tests/run.tscn     # the rules of the kitchen
@@ -153,6 +154,7 @@ Its model is made by `../tools/table/make.py`.
     godot --headless --fixed-fps 60 res://travelers/tests/run.tscn              # the travelers and how friends see a cook move. `-- _legs _faces` only these
     godot --headless --fixed-fps 60 res://travelers/tests/run.tscn -- _real_soup    # with the real soup, always alone
     tests/taste_two.sh                                       # one tastes, both see the pictures in the steam; new ingredients come for both
+    godot --headless --fixed-fps 60 res://stations/tests/run.tscn   # the bodies of the side stations: heights, solid shapes, feet, lanterns, cost
     tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late
     tests/far_two.sh                                         # three players, over a pretended bad internet and Wi-Fi at once
     godot --headless --fixed-fps 60 res://cat/tests/cat.tscn # the kitten: comes along, makes room, is petted and fed, naps
