@@ -182,8 +182,21 @@ func _tip() -> void:
 			break
 	check("over the table it can be tipped out", f.job == "pour", [f.job, f.over])
 	var before := k.items.size()
-	await press()
-	await wait(1.8)
+	f.grip = true
+	var low := INF
+	var hands := 0.0
+	for i in 40:
+		await get_tree().process_frame
+		if i == 3:
+			f.grip = false
+		if i > 28:                                            # tipped over by now
+			for p: Vector3 in [Vector3(0.15, 0.14, 0), Vector3(-0.15, 0.14, 0), Vector3(0.115, 0.28, 0), Vector3(-0.115, 0.28, 0), Vector3(0, 0.372, 0)]:
+				low = minf(low, (t.global_transform * p).y)
+			for h in k.my_cook().hands:
+				hands = maxf(hands, h.shown.origin.distance_to(t.global_transform * Vector3(0, 0.15, 0)))
+	check("tipped out it hangs over the table, not in it", low > Kitchen.TOP, low - Kitchen.TOP)
+	check("both hands hold it", hands < 0.36, hands)
+	await wait(1.4)
 	await calm()
 	check("one click empties it", t.things.is_empty() and k.items.size() == before + kinds.size(), [t.things.size(), k.items.size() - before, kinds.size()])
 	check("it is on your arm again", mine() == t and f.state == FlatHands.FREE)

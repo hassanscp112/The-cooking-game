@@ -138,7 +138,23 @@ func _strike() -> void:
 	var kg := all_wood()
 	await look(w.block_top.origin + Vector3.UP * 0.30)
 	check("the axe is ready over the log", f.job == "split" and f._posing, [f.job, f._posing])
-	await press(0.6)
+	var log_at := w.block_top.origin + Vector3.UP * 0.30
+	var hands := k.my_cook().hands
+	var thumbs := hands.map(func(h: Hand) -> float: return h._thumb)
+	var clear := INF
+	var turned := false
+	f.grip = true
+	for i in 60:
+		await get_tree().process_frame
+		for h: Hand in hands:
+			turned = turned or h._thumb != thumbs[h.number]
+			if i > 18:                                        # it is on its way up: from here on the log is to be seen
+				for arm: Array in [[h.shown.origin, h.elbow], [h.elbow, h.cook.shoulder(h.side)]]:
+					var q := Geometry3D.get_closest_points_between_segments(h.cook.head, log_at, arm[0], arm[1])
+					clear = minf(clear, q[0].distance_to(q[1]) - Hand.THICK)
+	f.grip = false
+	check("no sleeve hangs in front of the log while the axe is up", clear > 0.0, clear)
+	check("nobody turns their hands round on the handle in a stroke", not turned)
 	await wait(0.6)
 	check("one full stroke makes two", w.pieces().size() == 2, w.pieces().size())
 	check("both halves stand again", w.standing().size() == 2, w.standing().size())

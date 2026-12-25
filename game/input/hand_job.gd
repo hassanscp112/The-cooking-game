@@ -105,6 +105,11 @@ func elbows() -> float:
 	return 0.0
 
 
+## both hands keep their hold now, as they have it: in a stroke they don't turn round on the handle, even where that would be easier
+func sure() -> bool:
+	return false
+
+
 ## Seconds the hand takes to follow what frame() says. 0: it is there at once, for a job that eases its own movement, like the jerk
 ## that throws the food in a pan
 func pace() -> float:
