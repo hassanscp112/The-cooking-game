@@ -19,6 +19,7 @@ glb = Glb()
 mat = glb.material('Gear')
 soft, fine = Noise(3), Noise(9)
 total = 0
+made = {}
 
 
 def finish(name, v, t, room, paint, f=None, reach=3., shade=1., more=None):
@@ -48,6 +49,7 @@ def finish(name, v, t, room, paint, f=None, reach=3., shade=1., more=None):
     if more:
         idx = np.concatenate([idx, more[3] + len(p)])
         p, n, uv = (np.concatenate([a, b]) for a, b in zip((p, n, uv), more))
+    made[name] = p, n, uv, idx
     glb.add(name, p, n, uv, idx, mat)
     total += len(idx)
     print('%-12s %4d triangles  %s .. %s cm' % (name, len(idx), (p.min(0) * 100).round(1), (p.max(0) * 100).round(1)))
@@ -346,6 +348,146 @@ v, t = mesh(flake, (-2.6, -.6, -2.2), (2.6, 2.2, 2.2), .10, 92)
 finish('Flake', v, t, (640, 480, 32, 32), paint_flake, flake, .6, 1.1)
 
 
+# ------------------------------------------------------------ what is strewn over it at the table: onion with sumac, and pickled turnip and cucumber
+def dots(x0, paint):
+    """32 x 32 dots of the picture"""
+    v_, u_ = np.mgrid[:32, :32] / 31.
+    q = np.stack([u_ * 6, v_ * 6, u_ * 0 + x0], -1).reshape(-1, 3)
+    sheet[480:512, x0:x0 + 32] = np.clip(paint(u_, v_, soft(q, 1.).reshape(32, 32), fine(q, 1.6).reshape(32, 32)), 0, 1)
+
+
+def onion_(u, v, a, b):
+    c = mix(np.ones((32, 32, 3)) * [.90, .84, .80], [.97, .95, .88], step(.2, .7, v))
+    c = mix(c, [.46, .16, .26], step(.22, .04, v))                                                     # its purple skin side
+    c = c * (.80 + .20 * np.sin(u * 40 + a * 5))[..., None]
+    return mix(c, [.40, .07, .07], step(.60, .68, b) * .9)                                             # sumac
+
+
+def turnip_(u, v, a, b):
+    c = mix(np.ones((32, 32, 3)) * [.74, .42, .45], [.55, .16, .27], step(.30, .02, np.minimum(np.minimum(v, 1 - v), np.minimum(u, 1 - u))))
+    return c * (.74 + .42 * a)[..., None]
+
+
+def cucumber_(u, v, a, b):
+    r_, w = np.hypot(u - .5, v - .5) * 2, np.arctan2(v - .5, u - .5)
+    c = mix(np.ones((32, 32, 3)) * [.62, .62, .34], [.72, .71, .46], step(.35, .65, r_))
+    c = mix(c, [.46, .47, .22], step(.35, .8, np.cos(w * 3 + .5)) * step(.62, .5, r_) * step(.10, .25, r_) * .7)      # three chambers of seeds
+    c = mix(c, [.24, .30, .10], step(.80, .90, r_))
+    return c * (.78 + .36 * a)[..., None]
+
+
+for x0, paint in ((672, onion_), (704, turnip_), (736, cucumber_)):
+    dots(x0, paint)
+at_ = lambda x0, u, v: np.stack([(x0 + 1.5 + np.asarray(u, float) * 29) / SHEET[0], (480 + 1.5 + np.asarray(v, float) * 29) / SHEET[1]], -1)
+
+
+def solid(faces):
+    """[four corners or more of a flat face], [their places in the picture] -> places, normals, uv, corners; centimetres"""
+    P, N_, U, T = [], [], [], []
+    for q, u in faces:
+        q = np.array(q, float)
+        n_ = np.cross(q[1] - q[0], q[2] - q[0])
+        k = len(P)
+        P.extend(q), U.extend(u), N_.extend([n_ / max(np.linalg.norm(n_), 1e-9)] * len(q))
+        T.extend((k, k + i, k + i + 1) for i in range(1, len(q) - 1))
+    return np.array(P), np.array(N_), np.array(U), np.array(T)
+
+
+def sliver(r_=1.55, high=.24, thick=.62, turn=3.3, n_=6):
+    """half a ring of onion, lying flat"""
+    a = np.linspace(-turn / 2, turn / 2, n_ + 1)
+    ring = lambda k, y: np.stack([np.sin(a) * (r_ + k), np.full(n_ + 1, y) + .10 * np.sin(a * 2.3), np.cos(a) * (r_ + k)], -1)
+    ends = np.where((np.arange(n_ + 1) == 0) | (np.arange(n_ + 1) == n_), .35, 1.)                 # it gets narrow at its ends
+    ob, ot, ib, it = ring(thick * ends, 0), ring(thick * ends, high), ring(0, .03), ring(0, high - .03)
+    u = np.linspace(0, 1, n_ + 1)
+    F = []
+    for i in range(n_):
+        j = i + 1
+        F.append(([ob[i], ob[j], ot[j], ot[i]], at_(672, [u[i], u[j], u[j], u[i]], [0, 0, .15, .15])))
+        F.append(([ib[j], ib[i], it[i], it[j]], at_(672, [u[j], u[i], u[i], u[j]], [.6, .6, 1, 1])))
+        F.append(([ot[i], ot[j], it[j], it[i]], at_(672, [u[i], u[j], u[j], u[i]], [.12, .12, .8, .8])))
+    return solid(F)
+
+
+def stick(l=2.1, w=.42, h=.40):
+    """a baton of turnip, one end thinner"""
+    a = np.array([(-w, 0, -l), (w, 0, -l * .96), (w * .8, .06, l), (-w * .75, .06, l * .95)])
+    b = a * [.94, 1, .97] + [0, 2 * h, 0]
+    F = [(b[::-1], at_(704, [0, 1, 1, 0], [0, 0, .28, .28]))]
+    for i in range(4):
+        j = (i + 1) % 4
+        F.append(([a[j], a[i], b[i], b[j]][::-1], at_(704, [0, 0, 1, 1], [0, .3, .3, 0]) if i % 2 == 0 else at_(704, [0, 0, .25, .25], [0, 1, 1, 0])))
+    return solid(F)
+
+
+def coin(r_=1.25, h=.42, n_=9):
+    """a slice of cucumber"""
+    a = np.arange(n_) / n_ * 2 * np.pi
+    k = 1 + .05 * np.sin(a * 2)
+    top = np.stack([np.cos(a) * r_ * k, np.full(n_, h), np.sin(a) * r_ * k], -1)
+    low = top * [1.03, 0, 1.03]
+    F = [(top[::-1], at_(736, .5 + np.cos(a[::-1]) * .5, .5 + np.sin(a[::-1]) * .5))]
+    for i in range(n_):
+        j = (i + 1) % n_
+        F.append(([top[i], top[j], low[j], low[i]], at_(736, [.5, .55, .55, .5], [.0, .0, .03, .03])))
+    return solid(F)
+
+
+def outwards(part):
+    """every face looks away from the middle of its own body"""
+    P, N_, U, T = part
+    area = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]])
+    turned = np.einsum('ij,ij->i', area, N_[T[:, 0]]) < 0
+    T = T.copy()
+    T[turned] = T[turned][:, ::-1]
+    return P, N_, U, T
+
+
+def put(parts):
+    P, N_, U, T, k = [], [], [], [], 0
+    for (p, n_, u, t_), m, move in parts:
+        P.append(p @ m.T + move), N_.append(n_ @ m.T / np.cbrt(np.linalg.det(m))), U.append(u), T.append(t_ + k)
+        k += len(p)
+    return tuple(np.concatenate(x) for x in (P, N_, U, T))
+
+
+def spin(yaw, tip=0., roll=0.):
+    c, s, a, b, e, g_ = np.cos(yaw), np.sin(yaw), np.cos(tip), np.sin(tip), np.cos(roll), np.sin(roll)
+    return np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]]) @ np.array([[1, 0, 0], [0, a, -b], [0, b, a]]) @ np.array([[e, -g_, 0], [g_, e, 0], [0, 0, 1]])
+
+
+def add(name, part):
+    global total
+    p, n_, u, t_ = part
+    glb.add(name, p * .01, n_, u, t_, mat)
+    total += len(t_)
+    print('%-12s %4d triangles' % (name, len(t_)))
+
+
+ONION, TURNIP, CUCUMBER = map(outwards, (sliver(), stick(), coin()))
+add('Onion', ONION), add('Turnip', TURNIP), add('Cucumber', CUCUMBER)
+
+
+def heaped(name, room_, what, many, seed, high=1.7):
+    """a small bowl full of it: a round heap underneath, whole pieces lying on it"""
+    r = np.random.default_rng(seed)
+    b, bn, bu, bt = made['Bowl']
+    parts = [((b * 100, bn, bu, bt), np.eye(3) * .84, np.zeros(3))]
+    a = np.linspace(0, 2 * np.pi, 13)[:-1]
+    P = [np.array([0, 3.5 + high, 0])] + [np.array([np.cos(k) * q, 3.5 + high * h, np.sin(k) * q]) for q, h in ((3.0, .80), (5.3, .05)) for k in a]
+    T = [(0, 1 + (i + 1) % 12, 1 + i) for i in range(12)] + [x for i in range(12) for x in ((1 + i, 1 + (i + 1) % 12, 13 + (i + 1) % 12), (1 + i, 13 + (i + 1) % 12, 13 + i))]
+    P = np.array(P)
+    parts.append((outwards((P, np.stack([P[:, 0] * .12, np.ones(25), P[:, 2] * .12], -1) / np.sqrt(1 + (P[:, [0, 2]] ** 2).sum(1) * .0144)[:, None], at_(room_, .46 + P[:, 0] / 60, (.06 if room_ == 672 else .10) + (P[:, 2] + 5.3) / 90), np.array(T))), np.eye(3), np.zeros(3)))
+    for i in range(many):
+        q, k = 4.0 * np.sqrt((i + .5) / many), i * 2.4 + r.uniform(-.3, .3)
+        parts.append((what[i % len(what)], spin(r.uniform(0, 6.3), r.uniform(-.45, .45), r.uniform(-.5, .5)) * r.uniform(.85, 1.05), np.array([np.cos(k) * q, 3.5 + high * (1 - (q / 5.6) ** 2) - .12, np.sin(k) * q])))
+    add(name, put(parts))
+
+
+heaped('Onion_Bowl', 672, [ONION], 24, 4)
+heaped('Pickle_Bowl', 704, [TURNIP, TURNIP, CUCUMBER], 18, 9)
+
+
 # ------------------------------------------------------------ the big tray, cut out of one board, worn pale where the knife went
 board = S('wood_oiled-worn-table', .80, 1.35, (1.05, .98, .84))
 
@@ -376,6 +518,8 @@ finish('Tray', v, t, (256, 0, 256, 256), paint_tray, tray, 3., 1.05)
 # ------------------------------------------------------------ the low table everybody eats at: a slab with its bark still on, on two pieces of the same trunk
 plank, rind, endgrain = S('wood_beam-hewn', .78, 1.2, (1.04, .98, .88)), S('bark_dark-rough', .85, 1.15), S('wood_end-grain-cracked', .8, 1.1)
 
+LONGER = 1.155                                                                                       # 1.28 m
+
 
 def eating():
     """by hand, so that its edges stay sharp: [corners], [triangles]"""
@@ -395,7 +539,7 @@ def eating():
         V.extend([(x, y, z) for x, z in ring] + [(np.mean([x for x, _ in ring]), y, np.mean([z for _, z in ring]))])
         n = len(ring)
         T.extend([(k0 + j, k0 + n, k0 + (j + 1) % n) if y > 57 else (k0 + j, k0 + (j + 1) % n, k0 + n) for j in range(n)])
-    xs = np.array([-55.4, -40, -22, -6, 11, 27, 42, 55.2])
+    xs = np.array([-55.4, -40, -22, -6, 11, 27, 42, 55.2]) * LONGER
     far = [(x, 25.6 + .9 * np.sin(x * .13 + .6) + .6 * np.sin(x * .31 + 2.)) for x in xs]
     near = [(x, -25.2 - .9 * np.sin(x * .11 + 3.) - .6 * np.sin(x * .27)) for x in xs]
     grow = lambda e, g: [(x, z + np.sign(z) * g) for x, z in e]
@@ -403,7 +547,7 @@ def eating():
     lid([*grow(near, .4), *grow(far, .4)[::-1]], 56.)
     for e in (far[::-1], near):
         face([(x, 62., z) for x, z in e], [(x, 59.4, z) for x, z in grow(e, 1.9)], [(x, 56., z) for x, z in grow(e, .4)])
-    for x, e0, e1 in ((-55.4, far[0], near[0]), (55.2, near[-1], far[-1])):
+    for x, e0, e1 in ((xs[0], far[0], near[0]), (xs[-1], near[-1], far[-1])):
         face([(x, 62., e0[1]), (x, 62., e1[1])], [(x, 56., e0[1] + .4 * np.sign(e0[1])), (x, 56., e1[1] + .4 * np.sign(e1[1]))])
     for s in (-1, 1):
         ring = lambda y, r: [(s * 35 + np.cos(a) * r * (1 + .07 * np.sin(a * 3 + s)), y, s * -1.5 + np.sin(a) * r * 1.3) for a in np.linspace(0, -2 * np.pi, 10)]
@@ -414,9 +558,9 @@ def eating():
 def paint_eating(p, n):
     top = step(.8, .9, n[:, 1]) * (p[:, 1] > 60)
     c = rind.at(p[:, 0] / 46 + .1, p[:, 1] / 40 + np.abs(p[:, 2]) / 60)
-    end = (np.abs(n[:, 0]) > .95) * (p[:, 1] > 55.5) * (np.abs(p[:, 0]) > 54.8)
+    end = (np.abs(n[:, 0]) > .95) * (p[:, 1] > 55.5) * (np.abs(p[:, 0]) > 54.8 * LONGER)
     c = mix(c, endgrain.at(p[:, 2] / 60 + .5, p[:, 1] / 12), end * 1.)
-    w = plank.at(p[:, 2] / 40 + .3, p[:, 0] / 112 + .5)
+    w = plank.at(p[:, 2] / 40 + .3, p[:, 0] / 130 + .5)
     ring = np.abs(np.hypot(p[:, 0] - 46, p[:, 2] - 14) - 3.9)                                           # a wet cup once stood here
     w = mix(w, w * .60, step(.8, .3, ring) * step(.35, .6, soft(p, .3)) * .8)
     w = mix(w, w * [.66, .56, .46], step(.55, .8, soft(p, .10)) * .7)                                   # and fat went into the wood

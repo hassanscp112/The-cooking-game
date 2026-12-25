@@ -27,6 +27,7 @@ var kitchen: Kitchen
 var stands: Array[Stand] = []
 var fat := Fat.new()
 var sauces := Sauces.new()
+var garnish := Garnish.new()
 var table: LowTable
 var _t := 0.0
 var _truth := 0.0
@@ -102,6 +103,9 @@ func _ready() -> void:
 	sauces.name = "Sauces"
 	sauces.kitchen = kitchen
 	sauces.sea = self
+	garnish.name = "Garnish"
+	garnish.kitchen = kitchen
+	garnish.sea = self
 	for a in PLACES:
 		var s := Stand.new()
 		s.angle = deg_to_rad(Places.FIRE[a][0])
@@ -128,6 +132,7 @@ func _build() -> void:
 		mm.set_instance_transform(i, stands[i].shown())
 	add_child(fat)
 	add_child(sauces)
+	add_child(garnish)
 
 
 ## sauce out of a ladle, see liquid/liquids.gd
@@ -137,6 +142,12 @@ func catches(from: Item, place: Vector3, ml: float, hue: Color) -> bool:
 
 ## Salt or powder falls on a fish, see strew/strew.gd: it stays where it fell. With 0 grams the question is only whether it may
 func strewn(on: Item, what: String, grams: float, place: Vector3) -> bool:
+	if Garnish.KINDS.has(what):
+		if not garnish.takes(on, what):
+			return false
+		if grams > 0.0:
+			garnish.strewn(on, what, grams, place)
+		return true
 	var c := on as Carp
 	if c == null or not c.opened():
 		return false
@@ -152,6 +163,11 @@ func strewn(on: Item, what: String, grams: float, place: Vector3) -> bool:
 	if Morsels.at(kitchen):
 		Morsels.at(kitchen).season(c, Flavour.of(what, grams))
 	return true
+
+
+## those pieces I draw myself where they lie, so the falling ones needn't stay
+func keeps(on: Item, what: String) -> bool:
+	return garnish.takes(on, what)
 
 
 static func _mesh(part: String) -> Mesh:
@@ -547,6 +563,7 @@ func bite(c: Carp, p: Vector2, r := 0.030, by: Item = null, at := Vector3.ZERO, 
 func _bite(c: Carp, p: Vector2, r: float, by: Item, at: Vector3, who: int) -> void:
 	var hue := c.flake_colour(p)
 	Sfx.play("fish_flake", c.global_transform * c.flat_spot(p), 0.8)
+	garnish.bitten(c, p, r)
 	c.bite(p, r)
 	if by == null and not kitchen.cooks.has(who):
 		return
@@ -602,7 +619,7 @@ func _gone(key: Variant) -> void:
 # ------------------------------------------------------------ friends who come later, and starting over
 
 func pack() -> Array:
-	return stands.map(func(s: Stand) -> Array: return [s.id if s.fish else -1, s.far, s.turn]) + [[_lies if lying else -1, 0.0, _lies_turn]]
+	return stands.map(func(s: Stand) -> Array: return [s.id if s.fish else -1, s.far, s.turn]) + [[_lies if lying else -1, 0.0, _lies_turn], garnish.pack()]
 
 
 func unpack(w: Array) -> void:
@@ -611,11 +628,14 @@ func unpack(w: Array) -> void:
 		stands[n].id = -1
 		if int(w[n][0]) >= 0:
 			_on_later(n, int(w[n][0]), float(w[n][1]), float(w[n][2]))
-	if w.size() > stands.size() and int(w[-1][0]) >= 0:
-		_say_lies(int(w[-1][0]), float(w[-1][2]))
+	if w.size() > stands.size() + 1:
+		if int(w[stands.size()][0]) >= 0:
+			_say_lies(int(w[stands.size()][0]), float(w[stands.size()][2]))
+		garnish.unpack(w[-1])
 
 
 func tidy() -> void:
+	garnish.tidy()
 	if lying and is_instance_valid(lying):
 		lying.shelve(false)
 	lying = null

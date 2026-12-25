@@ -19,6 +19,8 @@ var cards := {
 		grips = [{edge = Vector2(0.150, 0.19), y = 0.030}]},
 	tamarind_bowl = _bowl("tamarind", 190.0),
 	amba_bowl = _bowl("amba", 190.0),
+	onion_bowl = _strewn("Onion_Bowl", "onion_sumac", Color(0.80, 0.70, 0.68)),
+	pickle_bowl = _strewn("Pickle_Bowl", "pickles", Color(0.70, 0.24, 0.34)),
 	fish_tray = {model = "Tray", file = GEAR, paint = SHEET, mass = 1.9, sound = "wood", solid = [{box = Vector3(0, 0.0125, 0), half = Vector3(0.290, 0.0025, 0.210)}, {box = Vector3(0, 0.0035, 0), half = Vector3(0.270, 0.0035, 0.190)}],
 		grips = [{edge = Vector2(0.318, 0.206), y = 0.026}], tray = Vector3(0.268, 0.015, 0.188), two = true},
 	sauce_pot = {model = "Sauce_Pot", file = GEAR, paint = SHEET, mass = 1.1, sound = "clay", filled = [{masgouf_sauce = 760.0}, 62.0], refills = true, look = Vector3(0.36, 0.22, 0.14),
@@ -39,7 +41,7 @@ var cards := {
 var drinks := {
 	tamarind = {colour = Color(0.27, 0.115, 0.045), tint = 14.0, thick = 0.35, fat = 0.0, cloud = 0.95},
 	amba = {colour = Color(0.86, 0.69, 0.15), tint = 9.0, thick = 0.75, fat = 0.1, cloud = 1.0, pulp = 0.15},
-	masgouf_sauce = {colour = Color(0.79, 0.45, 0.17), tint = 7.0, thick = 0.80, fat = 0.3, cloud = 1.0, pulp = 1.0},
+	masgouf_sauce = {colour = Color(0.80, 0.55, 0.23), tint = 7.0, thick = 0.80, fat = 0.3, cloud = 1.0, pulp = 1.0},
 }
 
 var foods := {
@@ -60,6 +62,11 @@ var shapes := {
 	carp = {from = -0.21, to = 0.114, wide = Vector2(0.50, 1.0), spine = [Vector3(0, -0.0037, 0.0690), Vector3(0, -0.0021, 0.0748), Vector3(0, -0.0019, 0.0781), Vector3(0, -0.0014, 0.0792), Vector3(0, -0.0004, 0.0799), Vector3(0, 0.0000, 0.0796), Vector3(0, -0.0014, 0.0772), Vector3(0, -0.0023, 0.0735), Vector3(0, -0.0012, 0.0693), Vector3(0, -0.0013, 0.0633), Vector3(0, -0.0017, 0.0565), Vector3(0, -0.0017, 0.0492), Vector3(0, -0.0038, 0.0409), Vector3(0, -0.0051, 0.0345), Vector3(0, -0.0048, 0.0305), Vector3(0, -0.0037, 0.0280)]},
 	carp_open = {from = -0.21, to = 0.114, wide = Vector2(1.0, 1.0), spine = [Vector3(0, -0.0037, 0.0690), Vector3(0, -0.0021, 0.0748), Vector3(0, -0.0019, 0.0781), Vector3(0, -0.0014, 0.0792), Vector3(0, -0.0004, 0.0799), Vector3(0, 0.0000, 0.0796), Vector3(0, -0.0014, 0.0772), Vector3(0, -0.0023, 0.0735), Vector3(0, -0.0012, 0.0693), Vector3(0, -0.0013, 0.0633), Vector3(0, -0.0017, 0.0565), Vector3(0, -0.0017, 0.0492), Vector3(0, -0.0038, 0.0409), Vector3(0, -0.0051, 0.0345), Vector3(0, -0.0048, 0.0305), Vector3(0, -0.0037, 0.0280)]},
 }
+
+
+## full of something that is strewn over the fish by hand, see strew/strew.gd and garnish.gd
+static func _strewn(model: String, what: String, hue: Color) -> Dictionary:
+	return {model = model, file = GEAR, paint = SHEET, mass = 0.45, sound = "clay", solid = [{can = 0.0, to_y = 0.050, r = 0.060}], grips = [{rim = 0.058, y = 0.030}], dry = what, grain = "sliver", pinch = 13.0, dust = hue}
 
 
 static func _bowl(what: String, ml: float) -> Dictionary:
