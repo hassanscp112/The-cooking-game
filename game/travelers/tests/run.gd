@@ -41,7 +41,7 @@ func _ready() -> void:
 		k.parts.erase(real_evening)
 		real_evening.name = "Real_Evening"
 		real_evening.free()
-	var all := [_a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
+	var all := [_a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
 	if only == PackedStringArray(["_real_soup"]):
 		all = [_real_soup]
 	for t: Callable in all:
@@ -360,7 +360,7 @@ func _asleep() -> void:
 	var h := hold(b)
 	h.aim = Transform3D(Basis(), t.global_transform * Vector3(0, 1.0, -1.0)) * h.grip
 	check("wakes up when a cook comes with a bowl", await until(func() -> bool: return not t.asleep and t.face.shown == "", 3.0), [t.asleep, t.face.shown])
-	h.aim = Transform3D(Basis(), t.global_transform * Vector3(0, 1.0, -0.25)) * h.grip
+	h.aim = Transform3D(Basis(), g.wants_at(t)) * h.grip
 	check("and takes it", await until(func() -> bool: return t._holding, 3.0), t.state)
 	k.flat = flat
 	await empty()
@@ -441,11 +441,12 @@ func _from_the_tray() -> void:
 	await get_tree().physics_frame
 	var one := guest()
 	var two := guest()
+	await wait(0.5)
 	var h := hold(tray)
 	check("the glasses ride along", tray.cargo.size() + tray.train.size() == 3, [tray.cargo.size(), tray.train.size()])
 	for t: Traveler in [one, two]:
 		var from := tray.global_position
-		var to: Vector3 = t.global_transform * Vector3(0, 0, -0.45) + Vector3(0, 1.0, 0)
+		var to := g.wants_at(t)
 		var s := 0.0
 		while not t._holding and s < 6.0:
 			await get_tree().process_frame
@@ -777,9 +778,101 @@ func _hand_over() -> void:
 	h.aim = Transform3D(Basis(), t.global_transform * Vector3(0, 1.0, -1.0)) * h.grip
 	check("puts its hands out", await until(func() -> bool: return g._asked.size() == 1, 2.0))
 	await wait(0.6)
-	h.aim = Transform3D(Basis(), t.global_transform * Vector3(0, 1.0, -0.25)) * h.grip
+	h.aim = Transform3D(Basis(), g.wants_at(t)) * h.grip
 	check("takes it out of the hand", await until(func() -> bool: return t._holding and h.held == null, 3.0), [t.state, h.held])
 	check("tastes sitting down", await until(func() -> bool: return t.face.shown == "delighted", 8.0) and t.sitting >= 1.0)
+	k.flat = flat
+
+
+## whatever it is, in whichever hand, for whoever: their hands close round it first, then the cook's hand is empty, and nothing jumps
+func _hand_to_hand() -> void:
+	var flat := k.flat
+	k.flat = null
+	var plate := Stand.add(k, "plate", Vector3(-0.9, 1.01, 0.1))
+	var skewer := Stand.add(k, "skewer", Vector3(-0.6, 1.01, 0.1))
+	var other: Item = k.items.filter(func(o: Item) -> bool: return o.kind == "spoon" or o.kind == "ladle" or o.kind == "loaf_2")[0]
+	var i := 0
+	for one: String in ["glass door 0", "glass nest 1", "bowl wanderer 1", "loaf_1 sleeper 0", "skewer lantern 1", "plate knight 0", "glass sleeper 1"]:
+		var w := one.split(" ")
+		g.next_kind = w[1]
+		var t := guest()
+		await wait(0.5)
+		var it: Item
+		match w[0]:
+			"glass": it = tea(Vector3(0.0, 1.01, 0.1))
+			"plate": it = plate
+			"skewer": it = skewer
+			"bowl":
+				it = bowl()
+				fill(it)
+			_: it = k.items.filter(func(o: Item) -> bool: return o.kind == w[0])[0]
+		var c := k.my_cook()
+		var h: Hand = c.hands[int(w[2])]
+		var idle: Hand = c.hands[1 - int(w[2])]
+		var to := t.wants_at()
+		var facing := Basis(Vector3.UP, t.yaw + PI + 0.5 * (i % 3 - 1))          # the cook looks at it, more or less
+		c.place = Vector2(to.x, to.z) - Vector2(facing.z.x, facing.z.z) * -0.6
+		k.grab(h, it, Transform3D(Basis(), Vector3(0.06, 0.04, 0.05)))
+		k.grab(idle, other, Transform3D(Basis(), Vector3(0, 0.04, 0.05)))
+		idle.aim = Transform3D(facing, to + facing.z * 0.5 + facing.x * 0.3) * idle.grip
+		check(one + ": would take it", g.wants(t, it) and not g.wants(t, other) or other.kind.begins_with("loaf"), [t.state, g.wants(t, it)])
+		var s := 0.0
+		var before := [Vector3.ZERO, Vector3.ZERO]
+		var worst := 0.0
+		var empty_hand := -1.0
+		var gap := [9.0, 9.0]
+		while s < 5.0 and (empty_hand < 0.0 or s < empty_hand + 0.5):
+			h.aim = Transform3D(facing, (to + facing.z * 0.7).lerp(t.wants_at(), minf(1.0, s / 0.8))) * h.grip
+			await get_tree().process_frame
+			s += 1.0 / 60.0
+			if not is_instance_valid(it):
+				break
+			if h.held == null and empty_hand < 0.0:
+				empty_hand = s
+			if s > 0.9:
+				worst = maxf(worst, (it.global_position - before[0]).distance_to(before[0] - before[1]))
+			before = [it.global_position, before[0]]
+			if h.held:
+				for a in 2:
+					gap[a] = (t.global_transform * t.puppet.joint(["hand_R", "hand_L"][a])).distance_to(t.global_transform * t.hands[a].now.origin)
+				if t.state == "taking":
+					gap[1] = maxf(gap[1], 0.0) if t.how != "bite" or t._both_hands() else 0.0
+		check(one + ": takes it", t._holding and t.bowl == it and h.held == null, [t.state, h.held])
+		check(one + ": before the cook lets go its hands are there", gap[0] < 0.03 and gap[1] < 0.03, gap)
+		check(one + ": nothing jumps", worst < 0.02, worst)
+		check(one + ": the other hand keeps what it has", idle.held == other, idle.held)
+		var r := t.puppet.joint("hand_R")
+		var l := t.puppet.joint("hand_L")
+		check(one + ": its hands don't cross", r.x > l.x, [r, l])
+		check(one + ": quickly", empty_hand > 0.0 and empty_hand < 2.2, empty_hand)
+		k.release(idle)
+		await empty()
+		k.tidy()
+		i += 1
+	# past it, or while somebody still pours
+	g.next_kind = ""
+	var t2 := guest()
+	var b := bowl()
+	fill(b)
+	var h2 := hold(b)
+	await wait(0.5)                                          # until it really sits
+	var p := t2.wants_at()
+	k.my_cook().place = Vector2(p.x, p.z - 0.6)
+	for f in 60:
+		h2.aim = Transform3D(Basis(), p + Vector3(-0.75 + 1.5 * f / 60.0, 0, 0)) * h2.grip
+		await get_tree().process_frame
+	check("nobody takes what is only carried past", h2.held == b, t2.state)
+	soup.dish[b.id].amount = 0.1
+	for f in 60:
+		h2.aim = Transform3D(Basis(), p) * h2.grip
+		soup.dish[b.id].amount += 0.01
+		await get_tree().process_frame
+	check("nor while it is still being filled", h2.held == b, t2.state)
+	check("but then", await until(func() -> bool: return t2._holding and h2.held == null, 3.0), t2.state)
+	await empty()
+	for o: Item in [plate, skewer]:
+		if is_instance_valid(o):
+			k.remove_item(o.id)
 	k.flat = flat
 
 

@@ -8,7 +8,7 @@ extends Node
 ## judge FACE EATS COINS [minds]   somebody takes orders and says how the food is: judge salty half 3 (eats: spits, half, all, bounce)
 ## orders          the game's own slips, judging and coins
 ## late            whoever waits falls asleep now
-## bring           the cook carries the bowl over                   say FACE    only the face
+## bring [KIND LEFT]  the cook holds the bowl out to it, or a glass, loaf_1, ..., in the right hand (0) or the left (1)                   say FACE    only the face
 ## who NAME        the next ones look like this        seat / counter   one more, already on its seat, or two steps from the counter
 ## row X Z GAP YAW NAME ...   these stand side by side   arc R FROM TO NAME ...   or round the fire     each FACE FACE ...   and one after the other says this
 ## visor           the first one's loose visor falls shut
@@ -217,7 +217,9 @@ func _do(c: String) -> void:
 			for t: Traveler in g.who.values():
 				t.waited = 999.0
 		"bring":
-			await _carry_over(_bowl(), first())
+			var it := _bowl() if w.size() < 2 else _some(w[1], Vector3(0.30, 1.008, 0.0))
+			_tea(it)
+			await _carry_over(it, first(), int(w[2]) if w.size() > 2 else 0)
 		"say":
 			for t: Traveler in g.who.values():
 				t.face.say(w[1] if w.size() > 1 else "")
@@ -280,14 +282,14 @@ func _some(kind: String, at: Vector3) -> Item:
 
 
 ## the cook carries it to this traveler, who takes it, or something that stands on it
-func _carry_over(it: Item, t: Traveler) -> void:
+func _carry_over(it: Item, t: Traveler, left := 0) -> void:
 	var me: Cook = main.kitchen.my_cook()
-	var h: Hand = me.hands[0]
+	var h: Hand = me.hands[left]
 	main.kitchen.flat = null
 	var out_ := (t.global_transform.basis * Vector3(0, 0, -1)).normalized()
 	me.place = Vector2(t.spot.x, t.spot.z) + Vector2(out_.x, out_.z) * 1.25
 	if h.held != it:
-		h.grip = it.grip_for(1.0, Vector3(0, 0.05, 0.08), Vector3(0.1, 0.4, 0.5))
+		h.grip = it.grip_for(h.side, Vector3(0, 0.05, 0.08), Vector3(0.1, 0.4, 0.5))
 		h.aim = it.global_transform * h.grip
 		main.kitchen.grab(h, it, h.grip)
 	var turn := Basis(Vector3.UP, atan2(out_.x, out_.z))
@@ -296,7 +298,7 @@ func _carry_over(it: Item, t: Traveler) -> void:
 		await get_tree().process_frame
 		s += get_process_delta_time()
 		var from := t.global_position + out_ * 1.1 + Vector3.UP * 1.12
-		var to := t.global_position + out_ * 0.40 + Vector3.UP * 1.0
+		var to := g.wants_at(t)
 		h.aim = Transform3D(turn, from.lerp(to, smoothstep(0.5, 2.0, s))) * h.grip
 	print("handed over after ", snappedf(s, 0.1))
 	if h.held:                                               # the others stay on it
