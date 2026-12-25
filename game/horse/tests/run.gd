@@ -99,8 +99,6 @@ func _visit(kind: String) -> void:
 	var secs := 0.0
 	var look := func() -> void:
 		nums.look()
-		if not is_instance_valid(t):
-			return
 		if s.visit.rope.held.is_valid():
 			seen.rope = maxf(seen.rope, s.visit._hand(t).distance_to(s.visit.rope.tied.call()))
 			seen.lag = maxf(seen.lag, t.spot.distance_to(h.position))
@@ -125,7 +123,10 @@ func _visit(kind: String) -> void:
 	var out := 0.0
 	var took := -1.0
 	while s.visit and out < 60.0:
-		look.call()
+		if is_instance_valid(t):
+			look.call()
+		else:
+			nums.look()
 		if OS.has_environment("TELL") and int(out * 60) % 20 == 0:
 			print("ok    %.1f s: traveler %.2f m/s, horse %.2f of %.2f, rope %.2f %s, path %d" % [out, t.speed if is_instance_valid(t) else 0.0, h.speed, h.pace, s.visit._hand(t).distance_to(s.visit.rope.tied.call()) if is_instance_valid(t) else 0.0, s.visit.rope.held.is_valid(), h._path.size()])
 		if took < 0.0 and s.visit.rope.held.is_valid():

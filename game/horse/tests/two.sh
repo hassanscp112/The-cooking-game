@@ -13,7 +13,7 @@ def book(n):
     out = {}
     for l in open(sys.argv[1] + "/" + n):
         w = l.split()
-        if w[1] in ("ours", "theirs"): out[int(w[0]), w[1]] = (w[2], [float(x) for x in w[3:6]], w[6], w[7])
+        if w[1] in ("ours", "theirs", "1"): out[int(w[0]), w[1]] = (w[2], [float(x) for x in w[3:6]], w[6], w[7])
     return out
 def story(b, n, k):
     s = []
@@ -27,11 +27,13 @@ for name in "bc":
     b = book(name); both = sorted(set(a) & set(b))
     ts = [t for t, m in both if m == "theirs"]
     ts = [t for t in ts if t > min(t for t, m in b if m == "theirs") + 6 or name == "b"]
-    far = sorted(((a[t, "theirs"][1][0] - b[t, "theirs"][1][0]) ** 2 + (a[t, "theirs"][1][1] - b[t, "theirs"][1][1]) ** 2) ** .5 for t in ts if b[t, "theirs"][2] == a[t, "theirs"][2])
+    gap = lambda t, m: ((a[t, m][1][0] - b[t, m][1][0]) ** 2 + (a[t, m][1][1] - b[t, m][1][1]) ** 2) ** .5
+    lost = max((gap(t, "theirs") - gap(t, "1") for t in ts if (t, "1") in a and (t, "1") in b), default=0)      # who comes in just then sees the traveler a little later, and the horse with them
+    far = sorted(gap(t, "theirs") for t in ts if b[t, "theirs"][2] == a[t, "theirs"][2])
     end = [b[max(t for t, m in both if m == "ours"), "ours"][2], a[max(t for t, m in both if m == "ours"), "ours"][2]]
-    ok = far and far[len(far) // 2] < .2 and far[-1] < 1.5 and end[0] == end[1] and "dun" in story(b, "theirs", 2)
+    ok = far and far[len(far) // 2] < .2 and far[-1] < 3 and lost < 1 and end[0] == end[1] and "dun" in story(b, "theirs", 2)
     bad += not ok
-    print(name, "the traveler's horse: %d looks, middle %.2f m apart, worst %.2f m, saw" % (len(far), far[len(far) // 2] if far else -1, far[-1] if far else -1), story(b, "theirs", 0), "| ours", story(b, "ours", 0), "carrots left", end, "" if ok else "  DIFFERENT")
+    print(name, "the traveler's horse: %d looks, middle %.2f m apart, worst %.2f m, %.2f m more than its traveler, saw" % (len(far), far[len(far) // 2] if far else -1, far[-1] if far else -1, lost), story(b, "theirs", 0), "| ours", story(b, "ours", 0), "carrots left", end, "" if ok else "  DIFFERENT")
 sys.exit(bad > 0)
 P
 r=$?; [ -n "$KEEP" ] && cp -r "$T" "$KEEP"; rm -r "$T"; exit $r

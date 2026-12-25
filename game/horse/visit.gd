@@ -91,7 +91,8 @@ func _hand(t: Traveler) -> Vector3:
 
 
 func _take(t: Traveler) -> void:
-	rope.take(func() -> Vector3: return _hand(t))
+	var its: WeakRef = weakref(t)
+	rope.take(func() -> Vector3: return _hand(its.get_ref()) if its.get_ref() else rope.tied.call())
 	t.close = Vector2(0.95, 0.35)
 	t.hands[0].go(func() -> Transform3D:
 		var h := t.hang(0)

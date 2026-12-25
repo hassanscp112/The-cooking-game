@@ -149,10 +149,10 @@ func _think(h: Horse, m: Mind, dt: float) -> void:
 		if h._chew <= 0.0 and h._low.now > 1.4:
 			h.chew(1.6)
 	if m.smell and is_instance_valid(m.smell):
-		m.at = func() -> Variant: return m.smell.global_position if is_instance_valid(m.smell) else null
+		m.at = _eyes_on(m.smell, func(o: Item) -> Vector3: return o.global_position)
 		m.until = 0.5
 	elif m.fondness > 0.0 and is_instance_valid(m.fond):
-		m.at = func() -> Variant: return m.fond.head if is_instance_valid(m.fond) else null
+		m.at = _eyes_on(m.fond, func(o: Cook) -> Vector3: return o.head)
 		m.until = 0.5
 	elif h.quiet > 0.3:
 		m.at = Callable()
@@ -165,17 +165,24 @@ func _think(h: Horse, m: Mind, dt: float) -> void:
 func _something(near: Cook) -> Callable:
 	var many: Array[Callable] = []
 	if near:
-		var c := near
 		for i in 4:
-			many.append(func() -> Variant: return c.head if is_instance_valid(c) else null)
-		many.append(func() -> Variant: return c.hands[0].shown.origin if is_instance_valid(c) else null)
+			many.append(_eyes_on(near, func(o: Cook) -> Vector3: return o.head))
+		many.append(_eyes_on(near, func(o: Cook) -> Vector3: return o.hands[0].shown.origin))
 	var g := kitchen.get_node_or_null("Guests")
 	if g:
 		for t: Node3D in g.who.values():
-			many.append(func() -> Variant: return t.global_position + Vector3.UP * 1.4 if is_instance_valid(t) else null)
+			many.append(_eyes_on(t, func(o: Node3D) -> Vector3: return o.global_position + Vector3.UP * 1.4))
 	many.append(func() -> Variant: return Clearing.FIRE + Vector3.UP * 0.7)
 	many.append(Callable())
 	return many.pick_random()
+
+
+## where that is, for as long as it is there: a traveler goes home, a carrot gets eaten
+func _eyes_on(what: Node3D, place: Callable) -> Callable:
+	var it: WeakRef = weakref(what)
+	return func() -> Variant:
+		var o: Variant = it.get_ref()
+		return place.call(o) if o else null
 
 
 func _treat(mouth: Vector3) -> Item:
