@@ -43,6 +43,7 @@ func _go_on() -> void:
 	var pot := thing("pot")
 	l.brews[pot.id].add({carrot = 700.0, onion = 300.0}, 70.0)
 	var knife := thing("knife")
+	knife.shelve(false)                                       # it lies on the rest from the start
 	knife.global_position = Vector3(0.9, 1.02, -0.2)
 	var held := thing("onion")
 	await take(held)
