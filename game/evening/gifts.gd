@@ -101,7 +101,7 @@ func place(id: String) -> Transform3D:
 		"pan":
 			return on.call(0.46, Kitchen.TOP, -0.30)
 		"bowls":
-			return on.call(1.06, Kitchen.TOP, 0.24)
+			return on.call(1.255, Kitchen.TOP, 0.17)
 		"lanterns", "cloth":
 			return on.call(0.0, Kitchen.TOP, 0.50)
 		"mortar":
@@ -585,7 +585,7 @@ func give(g: Dictionary, ids: PackedInt32Array) -> void:
 			var lies := Basis.from_euler(Cards.all[t[0]].get("lay", Vector3.ZERO) * PI / 180.0)
 			if t[0] == "knife":                              # on its side
 				lies = Basis(Vector3.BACK, PI / 2)
-			kitchen.make(t[0], ids[k], Transform3D(Basis(Vector3.UP, deg_to_rad(t[3])) * lies, Vector3(t[1], Kitchen.TOP + (0.016 if t[0] == "knife" else 0.004), t[2])))
+			kitchen.make(t[0], ids[k], Transform3D(Basis(Vector3.UP, deg_to_rad(t[3])) * lies, Vector3(t[1], Kitchen.TOP + (0.016 if t[0] == "knife" else 0.004) + (t[4] if t.size() > 4 else 0.0), t[2])))
 
 
 ## the cloth sinks down round what was in it, and the wind takes it

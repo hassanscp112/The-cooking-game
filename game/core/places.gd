@@ -4,38 +4,45 @@ class_name Places
 ##
 ## x runs along the cart, z from the stream (minus) over the cart to the fire and the road (plus). You cook looking to +z, so +x is at your left.
 ## Who belongs together stands together:
-##   in the middle   the cart: board, pot, pan and manqal side by side, tea at your right end
-##   behind you      two tables turned to the fire, and the way to the stream between them
-##   at your left    bread: the flour table, the tannour, the oven, and the split wood they burn
-##   at your right   the pantry, then the big pot and the spit, and behind them the horse
+##   in the middle   the cart: boards, pots, pan and burgers side by side, tea at your right end
+##   behind you      nothing at all, only the way to the stream
+##   at your left    one bow of stations: mortar, butcher's block, flour table, tannour, oven, and the split wood they burn
+##   at your right   another bow: rice and dolma, the pantry, the big pot and the spit, and behind them the horse
+##   before the cart the manqal, at the left between counter and fire: a straight way from the butcher's block, and you look over the coals to the fire
 ##   at the fire     the hanging pot, the fish at your left, the roast at your right
 ##   by the road     the chopping block, the gifts, the shawarma tower, the travelers' horses
+##
+## Hassan, after playing 0.11: "The cart place is too crowded, i need space to move and traverse between the cooking stations.
+## Also make them intuitive, i dont want to leave the cart and go to another station then i have to go around". So:
+##   - the ground behind the counter stays empty. Nothing new goes there
+##   - every table's own -z, where you work, lies on the side you come from: a straight line from the counter ends where you stand
+##   - both ends of the cart are 2 m wide, so that a friend passes behind somebody who works
 ## A station that isn't bought yet is not there at all, and nothing else moves when it comes.
-## tests/places.tscn measures the ways between them.
+## tests/places.tscn measures all of this. The same numbers stand in `stations` in tools/art/place/layout.json, where the ground is made level for them.
 
 ## tables: middle, turned by (radians round Y). All are 1.44 x 0.72 m, see table.gd. Each table's own -z is the side you stand at, see stand().
-## The two behind you are turned towards the fire, and you work at their far side: over your food you see your friends, the fire and the travelers.
-## One gets at them from both sides, so whoever stands at the counter only turns round to put something down there
+## Mortar and rice, where one works for long, are turned so far towards the fire that it stays at the edge of your picture.
 ## A table of another size says half of it after that, and one that may touch another says which
 const TABLES := {
-	back_right = [Vector2(-1.70, -2.72), 0.12],              # rice and dolma, with the clay stove at its outer end
-	back_left = [Vector2(2.40, -2.88), -0.22],               # mortar and cold food
-	block = [Vector2(1.26, -2.56), PI, Vector2(0.32, 0.34), "back_left"],       # the butcher's block: you stand between it and the counter, the manqal right behind you. The baskets by the stream are close behind it
-	end_left = [Vector2(3.48, -0.42), PI / 2 - 0.04],        # flour, dough and noodles. You stand between it and the cart
-	end_right = [Vector2(-3.48, -0.42), 0.04 - PI / 2],      # the pantry, the same way round
+	back_left = [Vector2(4.40, -2.60), 10.0 * PI / 180.0],                      # mortar and cold food, its crates at the outer end
+	block = [Vector2(4.64, -0.96), 88.0 * PI / 180.0, Vector2(0.32, 0.34), "end_left"],     # the butcher's block, right at the end of the flour table
+	end_left = [Vector2(4.90, 0.48), PI / 2],                                   # flour, dough and noodles
+	back_right = [Vector2(-4.92, -2.55), -17.0 * PI / 180.0],                   # rice and dolma, with the clay stove at its outer end
+	end_right = [Vector2(-4.62, -0.34), -PI / 2],                               # the pantry
 }
 
 ## what stands on the ground: at (x, z), turned by degrees, and how much room it takes: "round" is a radius, "half" the half sizes of a box before
 ## it is turned, moved by "off". "cook" is where one stands to work at it, "helper" where a second one does
 const GROUND := {
-	stove = {at = Vector2(-2.85, -2.52), turn = 7.0, round = 0.32, cook = Vector2(-2.94, -3.30)},      # goes with back_right: 1.16 m from its middle
-	tray_step = {at = Vector2(-0.691, -2.872), turn = 7.0, round = 0.25, cook = Vector2(-0.70, -3.62)},                 # the big tray, at the other end of the rice table
-	tannour = {at = Vector2(3.46, 0.86), turn = -94.6, round = 0.38, cook = Vector2(2.72, 0.80)},
-	lamp = {at = Vector2(4.22, 0.86), turn = 52.0, round = 0.10, cook = Vector2(4.75, 0.62)},      # a lantern on a post for both of them, see stations/stations.gd
-	oven = {at = Vector2(3.88, 2.38), turn = -63.0, half = Vector2(0.73, 1.12), off = Vector2(0.0, -0.43), cook = Vector2(2.78, 2.94)},
-	split_wood = {at = Vector2(4.42, 3.42), turn = 27.0, half = Vector2(0.45, 0.26), cook = Vector2(3.95, 4.10)},
-	tower = {at = Vector2(4.90, 5.40), turn = 75.5, half = Vector2(0.35, 0.30), cook = Vector2(4.20, 5.22)},      # upright shawarma, its closed back to the bushes
-	big_pot = {at = Vector2(-2.95, 2.50), turn = 195.0, round = 0.63, cook = Vector2(-3.80, 2.02)},               # the pot between you and the fire; the mouth of its own fire looks to the cart
+	stove = {at = Vector2(-6.047, -2.832), turn = -17.0, round = 0.32, cook = Vector2(-5.82, -3.58)},      # goes with back_right: 1.16 m from its middle
+	tray_step = {at = Vector2(-3.936, -2.280), turn = -17.0, round = 0.25, cook = Vector2(-3.72, -3.00)},                 # the big tray, at the other end of the rice table
+	tannour = {at = Vector2(4.92, 2.08), turn = -94.6, round = 0.38, cook = Vector2(4.18, 2.03)},
+	lamp = {at = Vector2(5.70, 2.08), turn = 52.0, round = 0.10, cook = Vector2(6.22, 1.83)},      # a lantern on a post for both of them, see stations/stations.gd
+	oven = {at = Vector2(4.95, 3.55), turn = -68.0, half = Vector2(0.73, 1.12), off = Vector2(0.0, -0.43), cook = Vector2(3.80, 4.01)},
+	split_wood = {at = Vector2(5.32, 4.78), turn = 27.0, half = Vector2(0.45, 0.26), cook = Vector2(4.62, 5.08)},
+	tower = {at = Vector2(5.00, 6.10), turn = 75.5, half = Vector2(0.35, 0.30), cook = Vector2(4.30, 5.92)},      # upright shawarma, its closed back to the bushes
+	manqal = {at = Vector2(2.40, 2.60), turn = -25.0, half = Vector2(0.99, 0.25), cook = Vector2(2.67, 2.01), helper = Vector2(3.08, 2.20)},      # its board for bread and sumac at the cook's right, next to the counter
+	big_pot = {at = Vector2(-3.42, 2.52), turn = 195.0, round = 0.63, cook = Vector2(-4.27, 2.04)},               # the pot between you and the fire; the mouth of its own fire looks to the cart
 	spit = {at = Vector2(-4.45, 4.65), turn = 127.0, half = Vector2(1.20, 0.45), cook = Vector2(-5.13, 5.16), helper = Vector2(-5.45, 3.33)},      # whole animals and lying shawarma. The wheel is at its own +x end
 	animal_bench = {at = Vector2(-6.15, 4.85), turn = 127.0, half = Vector2(0.66, 0.26), cook = Vector2(-5.62, 4.46)},      # the raw animal lies on it, behind whoever turns the spit
 	animal_cart = {at = Vector2(-7.30, 3.45), turn = 100.0, half = Vector2(0.82, 0.60), cook = Vector2(-6.32, 3.28)},      # the raw animals on their straw. Its shafts look to the bench
@@ -52,6 +59,23 @@ const FIRE := {
 	roast = [326.4, 0.777],                               # where the meat hangs when nobody has moved the pole
 	roast_pole = [299.1, 2.09],                           # and where that pole stands
 }
+## The cart's own table: x and z of the middle, and how many degrees it is turned. x from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the
+## travelers'). Hassan: "orginize the starting table of the cart better", "add another pot in the table so we can cook multiple stuff".
+## From your right to your left: tea | board, knives, board | pots | pan | burgers | room to build them. Behind the knives the second pot, so both
+## boards are swept into it; behind pan and burgers the bread, then the bowls, in piles that stay within your reach; the jugs beside the second pot.
+## All that is strewn stands on one tray before the first pot. The manqal is a station of its own on the ground, so x 1.23 to 1.45 stays free.
+## Between the boards and z 0.38 nothing stands from x -0.55 to -0.20: there lies what is cut. The whole table is in the README
+const COUNTER := {
+	board = Vector3(-0.40, -0.49, 90), board_2 = Vector3(-1.12, -0.49, 4),
+	pot = Vector3(0.0, -0.22, 0), pot_2 = Vector3(-0.76, -0.08, 8), lid = Vector3(-0.38, 0.17, 0),
+	jug = Vector3(-1.10, 0.02, 160), jug_2 = Vector3(-1.27, 0.09, 200),
+	tray = Vector3(0.150, -0.630, 0), salt = Vector3(0.045, -0.595, 0), sumac = Vector3(0.163, -0.595, 25), butter = Vector3(0.270, -0.595, 126), spoon = Vector3(0.150, -0.702, 90),
+	eggs = Vector3(0.680, -0.080, 29), falafel = Vector3(0.590, 0.030, 132),
+	basket = Vector3(0.36, 0.185, 0), walnuts = Vector3(0.700, 0.120, 0), breads = Vector3(0.970, 0.095, 97),
+	bowl_1 = Vector3(1.255, -0.02, 30), bowl_2 = Vector3(1.255, 0.17, 80), bowl_3 = Vector3(1.255, 0.36, 10), bowl_4 = Vector3(1.065, 0.36, 140),
+	burgers = Vector3(1.00, -0.47, 0),
+}
+const TRAY_FLOOR := 0.010                    # so much higher stands what is on the tray
 ## raked embers for the skin of a fish and for a kettle
 const EMBERS := Rect2(0.41, 2.92, 0.50, 0.36)
 
@@ -66,10 +90,22 @@ static func stand(table: String) -> Vector2:
 	return TABLES[table][0] + Vector2(0, -0.72).rotated(-TABLES[table][1])
 
 
+## a place on a table, in the table's own directions: `side` along it, `off` away from you, at this height
+static func on_table(table: String, side: float, off: float, high := 0.89) -> Vector3:
+	var p: Vector2 = TABLES[table][0] + Vector2(side, off).rotated(-TABLES[table][1])
+	return Vector3(p.x, high, p.y)
+
+
 ## a station's place in the world, on the ground
 static func at(what: String) -> Transform3D:
 	var g: Dictionary = GROUND[what]
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(g.turn)), Vector3(g.at.x, Clearing.high(g.at), g.at.y))
+
+
+## a place on the cart's table, `up` metres over the wood
+static func on_counter(what: String, up := 0.0) -> Transform3D:
+	var c: Vector3 = COUNTER[what]
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(c.z)), Vector3(c.x, Kitchen.TOP + up, c.y))
 
 
 static func by_fire(what: String) -> Vector2:
