@@ -25,13 +25,6 @@ func d() -> Dough:
 	return null
 
 
-func _sauce() -> float:
-	var sum := 0.0
-	for v in z.sauce:
-		sum += v
-	return sum * Pizza.CELL * Pizza.CELL * 1000.0
-
-
 func _do(c: String) -> void:
 	var w := c.split(" ", false)
 	var k: Kitchen = main.kitchen
@@ -46,6 +39,7 @@ func _do(c: String) -> void:
 			for i in 60:
 				o._level(0.2)
 			o._dirty = true
+			o.kneaded = 1.0
 			o._new_body()
 			if w.size() > 3:
 				var at := Vector2(float(w[2]), float(w[3]))
@@ -110,8 +104,13 @@ func _do(c: String) -> void:
 			while secs > 0.0:
 				z.bake(0.2, func(p: Vector3, _f: Vector3) -> float: return hot * (0.85 + 0.15 * sin(p.x * 14.0)))
 				secs -= 0.2
+		"near":                                             # near NAME: puts it here on the table: near ladle X Z TURN
+			var it := thing(w[1])
+			var q := Vector2(float(w[2]), float(w[3]))
+			it.global_transform = Transform3D(Basis(Vector3.UP, float(w[4])) * it.home.basis, Vector3(q.x, k.top_at(q) + it.home.origin.y - Kitchen.TOP, q.y))
+			it.reset_physics_interpolation()
 		"tell":
-			print("MARK pieces %d cheese %.1f sauce %.1f held %s job %s" % [z.laid.size(), z.cheese, _sauce(), main.kitchen.flat.hand().held.kind if main.kitchen.flat.hand().held else "-", main.kitchen.flat.job])
+			print("MARK pieces %d cheese %.1f sauce %.1f held %s job %s" % [z.laid.size(), z.cheese, z.sauce_ml(), main.kitchen.flat.hand().held.kind if main.kitchen.flat.hand().held else "-", main.kitchen.flat.job])
 		"time":
 			var t := Time.get_ticks_usec()
 			z._shape()

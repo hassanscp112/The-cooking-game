@@ -53,7 +53,11 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.46
+	return 0.36
+
+
+func low() -> float:
+	return 0.14
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:

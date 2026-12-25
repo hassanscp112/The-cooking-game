@@ -1,6 +1,6 @@
 // Torn cheese as it was strewn, before it runs: each shred sinks into the molten cheese at its place.
 shader_type spatial;
-render_mode diffuse_lambert, specular_disabled, cull_back;
+render_mode diffuse_lambert_wrap, specular_disabled, cull_back, depth_draw_always;          // ALPHA: drawn after the ink lines, or there would be nothing but lines
 
 #include "pizza.gdshaderinc"
 uniform float round_ = 0.15;
@@ -10,6 +10,7 @@ uniform bool loose = false;             // still in the hand, in the bowl or in 
 varying vec3 at;
 varying float own;
 varying float gone;
+varying float face_up;
 
 void vertex() {
 	own = INSTANCE_CUSTOM.a;
@@ -26,16 +27,19 @@ void vertex() {
 		VERTEX += down * (INSTANCE_CUSTOM.z * 0.0 + stands(INSTANCE_CUSTOM.xy, s.g) * 0.001 * 0.6 - 0.004 * soft);
 	}
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	face_up = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz).y;
 }
 
 void fragment() {
 	if (gone > 0.985) {
 		discard;
 	}
-	vec3 c = mix(vec3(0.84, 0.74, 0.55), vec3(0.87, 0.80, 0.64), own) * (0.92 + 0.16 * texture(grain, UV + own).a);
+	vec3 c = mix(vec3(0.90, 0.72, 0.36), vec3(0.92, 0.79, 0.49), own) * (0.92 + 0.16 * texture(grain, UV + own).a);
 	c = mix(c, vec3(0.88, 0.68, 0.38), gone);
 	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
 	EMISSION = c * oven_light(at, face, TIME);
+	c *= mix(0.55, 1.0, smoothstep(-0.2, 0.8, face_up));
+	ALPHA = 1.0;
 	ALBEDO = c * mix(1.0, 0.25, min(1.0, burns * 1.2));
-	IRRADIANCE = vec4(0.42, 0.31, 0.20, 1.0);
+	IRRADIANCE = vec4(0.42, 0.31, 0.20, min(1.0, burns * 4.0));                          // in the oven its own light, outside the evening's
 }

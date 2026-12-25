@@ -70,7 +70,11 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.44
+	return 0.34
+
+
+func low() -> float:
+	return 0.16
 
 
 func _pose() -> Transform3D:

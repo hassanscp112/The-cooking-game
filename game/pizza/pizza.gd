@@ -92,6 +92,8 @@ func _ready() -> void:
 		_new[what[0]] = true
 	_look.shader = preload("res://pizza/base.gdshader")
 	_look.set_shader_parameter("hue", _tex.hue)
+	_look.set_shader_parameter("paint", load("res://dough/dough.png"))
+	_look.set_shader_parameter("kneaded", dough.kneaded)
 	_share(_look)
 	_skin.mesh = _mesh
 	_skin.material_override = _look
@@ -105,6 +107,7 @@ func _ready() -> void:
 	_shred.custom_aabb = AABB(Vector3(-0.2, -0.02, -0.2), Vector3(0.4, 0.1, 0.4))
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://pizza/shred.gdshader")
+	m.render_priority = 102                                 # after the ink
 	_share(m)
 	_strewn.multimesh = _shred
 	_strewn.material_override = m
@@ -371,8 +374,12 @@ func top(p: Vector2) -> float:
 
 func pour(p: Vector2, ml: float, colour: Color) -> void:
 	var r := 0.016
+	var all := [0.0]
+	_blot(p, r, func(_i: int, k: float) -> void: all[0] += k)
+	if all[0] <= 0.0:
+		return
 	_blot(p, r, func(i: int, k: float) -> void:
-		var add := ml * 3.0 * k / (PI * r * r * 1e6) * 1000.0
+		var add: float = ml * k / (all[0] * CELL * CELL * 1000.0)
 		var t := add / maxf(add + sauce[i], 0.001)
 		sauce[i] += add
 		_hue[i * 3] = int(lerpf(_hue[i * 3], colour.r8, t))
@@ -380,6 +387,19 @@ func pour(p: Vector2, ml: float, colour: Color) -> void:
 		_hue[i * 3 + 2] = int(lerpf(_hue[i * 3 + 2], colour.b8, t)))
 	_run(p, 0.05)
 	_new.hue = true
+
+
+## millilitres of sauce on it
+func sauce_ml() -> float:
+	var sum := 0.0
+	for h in sauce:
+		sum += h
+	return sum * CELL * CELL * 1000.0
+
+
+## and how much a dough of this size keeps. The rest runs over its edge
+func room() -> float:
+	return PI * dough.radius * dough.radius * 1000.0 * 3.2
 
 
 ## every dot within r of a place: what(number, 1 in the middle to 0 at the rim)

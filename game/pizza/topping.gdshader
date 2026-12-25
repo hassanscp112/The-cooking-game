@@ -84,5 +84,5 @@ void fragment() {
 	ALBEDO = c * mix(1.0, 0.25, min(1.0, burns * 1.2)) * mix(0.72, 1.0, smoothstep(0.0, 0.45, high));
 	SPECULAR = 0.4 * shine * (1.0 - 0.7 * browns);
 	ROUGHNESS = 0.42;
-	IRRADIANCE = vec4(0.40, 0.24, 0.12, 1.0);
+	IRRADIANCE = vec4(0.40, 0.24, 0.12, min(1.0, burns * 4.0));                          // in the oven its own light, outside the evening's
 }

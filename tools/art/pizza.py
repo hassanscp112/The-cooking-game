@@ -82,7 +82,7 @@ def turned(prof, sides, left, name, glb, mat):
     d = np.gradient(prof, axis=0)
     d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
     n = np.stack([np.cos(a)[None] * d[:, 1:], np.repeat(-d[:, :1], sides + 1, 1), np.sin(a)[None] * d[:, 1:]], -1)
-    uv = np.stack([np.broadcast_to(a / (2 * np.pi) * .496 + (.002 if left else .502), v.shape[:2]), np.repeat(run[:, None] * .98 + .01, sides + 1, 1)], -1)
+    uv = np.stack([np.broadcast_to((a / (2 * np.pi) * 108 + (2 if left else 114)) / W, v.shape[:2]), np.repeat(run[:, None] * .98 + .01, sides + 1, 1)], -1)
     k = sides + 1
     t = []
     for i in range(len(prof) - 1):
@@ -102,12 +102,12 @@ def turned(prof, sides, left, name, glb, mat):
 
 
 def paint(prof, run, scan, warm, img, x0):
-    """one half of the picture: round it to the right, along its line from the bottom outside to the bottom inside downwards"""
+    """one strip of the picture: round it to the right, along its line from the bottom outside to the bottom inside downwards"""
     v = (np.arange(W) + .5) / W
     r, y = np.interp(v, run, prof[:, 0]), np.interp(v, run, prof[:, 1])
     top = np.argmax(prof[:, 1])
     inside = v > run[top]
-    u = (np.arange(W // 2) + .5) / (W // 2)
+    u = (np.arange(112) + .5) / (112)
     U, V_ = np.meshgrid(u, np.cumsum(np.hypot(np.gradient(r), np.gradient(y))) / .22)
     c = scan.at(U * 2, V_) if warm else scan.at(V_, U * 3)
     shade = np.where(inside, .42 + .58 * np.clip(y / prof[top, 1], 0, 1) ** 1.3, .62 + .38 * np.clip(y / prof[top, 1] * 1.6, 0, 1))
@@ -123,14 +123,55 @@ def paint(prof, run, scan, warm, img, x0):
         raw = g ** 1.2 * [.58, .31, .18]
         smooth = (.6 + .4 * g) * [.36, .165, .062] * (1 - .35 * drip[..., None]) * (1 + .55 * edge[:, None, None])
         c = raw * (1 - glazed) + smooth * glazed
-    img[:, x0:x0 + W // 2] = c
+    img[:, x0:x0 + 112] = c
 
 
 glb = Glb()
 mat = glb.material('pots')
 img = np.zeros((W, W, 3))
 paint(*turned(CROCK, 22, True, 'Crock', glb, mat), clay, True, img, 0)
-paint(*turned(TUB, 22, False, 'Tub', glb, mat), wood, False, img, W // 2)
+paint(*turned(TUB, 22, False, 'Tub', glb, mat), wood, False, img, 112)
+
+
+# an iron hook for one of the cart's lanterns, clamped to the back of the table. Zero: the table's edge, on top; it leans over the table (+z)
+def rod(line, r, k=5):
+    line, r = np.array(line, float), np.array(r, float)
+    d = np.gradient(line, axis=0)
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    side = np.array([1., 0, 0])                               # all of it stays in one plane
+    up = np.cross(d, side)
+    a = np.arange(k + 1) / k * 2 * np.pi
+    n = np.cos(a)[None, :, None] * side + np.sin(a)[None, :, None] * up[:, None]
+    v = line[:, None] + n * r[:, None, None]
+    run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    uv = np.stack([np.broadcast_to(np.arange(k + 1) / k * 28 + 226, v.shape[:2]) / W, np.repeat(run[:, None] / .75, k + 1, 1)], -1)
+    t = [q for i in range(len(line) - 1) for j in range(k) for q in ((i * (k + 1) + j, (i + 1) * (k + 1) + j, i * (k + 1) + j + 1), (i * (k + 1) + j + 1, (i + 1) * (k + 1) + j, (i + 1) * (k + 1) + j + 1))]
+    t = np.array(t)
+    f, m = v.reshape(-1, 3), n.reshape(-1, 3)
+    if (np.cross(f[t[:, 1]] - f[t[:, 0]], f[t[:, 2]] - f[t[:, 0]]) * m[t[:, 0]]).sum() < 0:
+        t = t[:, ::-1]
+    return f, m, uv.reshape(-1, 2), t
+
+
+def join(parts):
+    n, out = 0, [[], [], [], []]
+    for f, m, uv, t in parts:
+        for o, x in zip(out, (f, m, uv, t + n)):
+            o.append(x)
+        n += len(f)
+    return [np.concatenate(o) for o in out]
+
+
+q = np.linspace(0, 1, 9) * np.pi * .93
+bow = np.stack([q * 0, .50 + .070 * np.sin(q), -.012 + .070 - .070 * np.cos(q)], -1)
+glb.add('Hook', *join([
+    rod(np.r_[[(0, -.075, -.012), (0, 0, -.012), (0, .25, -.012), (0, .42, -.012)], bow], np.r_[[.0065] * 4, np.linspace(.0062, .0042, 9)]),
+    rod([(0, -.072, .055), (0, -.075, .045), (0, -.075, -.010), (0, -.068, -.014)], [.0058] * 4),
+    rod([(0, .0045, .058), (0, .0045, .040), (0, .0045, -.008), (0, 0, -.014)], [.0052] * 4)]), mat)
+iron = Scan(os.path.join(SCANS, 'iron_worn-dark'), .7, .95, (1, 1, 1), 256)
+X_, Y_ = np.meshgrid(np.arange(32) / 32 * .25, np.arange(W) / W)
+g_ = iron.at(X_, Y_) @ [.3, .59, .11]
+img[:, 224:] = np.array([.115, .102, .092]) + np.clip(g_ - g_.mean() + .06, 0, 1)[..., None] * [.62, .56, .50]
 glb.save(os.path.join(OUT, 'pizza.glb'))
 picture(os.path.join(OUT, 'pots.png'), img)
 
