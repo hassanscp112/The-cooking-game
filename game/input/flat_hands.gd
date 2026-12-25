@@ -351,6 +351,11 @@ func _turn(dt: float) -> void:
 			c.lean_to = _after
 		else:
 			c.lean_low = 0.0
+	if c.sits.is_valid():                                     # a step or a jump, and you are out again
+		if (hop or walk.length() > 0.6) and c.gets_out.is_valid():
+			c.gets_out.call()
+		hop = false
+		return
 	if hop and not working():
 		c.stride.jump()
 	hop = false
@@ -368,7 +373,7 @@ func _keep_looking() -> void:
 	var g := -c.gaze().z
 	if by.length() < 0.00001 or g.y > -0.15:
 		return
-	var low: bool = not _hit.is_empty() and _hit.position.y < 0.5         # on your way down to the ground
+	var low: bool = not _hit.is_empty() and _hit.position.y - Clearing.high(Vector2(_hit.position.x, _hit.position.z)) < 0.5     # on your way down to the ground
 	var far: float = ((_hit.position.y if low else c.kitchen.top_at(c.place)) - (c.head.y - by.y)) / g.y
 	if far > 0.0 and far < 2.5:
 		var d := g * far - by
