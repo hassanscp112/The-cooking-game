@@ -40,8 +40,6 @@ var drinks := {
 	penny_bun = {colour = Color(0.45, 0.29, 0.13), tint = 9.0, thick = 0.5, fat = 0.1, cloud = 0.9},
 	oyster_mushroom = {colour = Color(0.58, 0.46, 0.30), tint = 6.0, thick = 0.5, fat = 0.1, cloud = 0.8},
 	truffle = {colour = Color(0.48, 0.32, 0.17), tint = 7.0, thick = 0.3, fat = 0.3, cloud = 0.7},
-	wild_garlic = {colour = Color(0.60, 0.58, 0.20), tint = 6.0, thick = 0.3, fat = 0.0, cloud = 0.5},
-	sorrel = {colour = Color(0.60, 0.55, 0.17), tint = 8.0, thick = 0.8, fat = 0.0, cloud = 0.7},
 	thyme = {colour = Color(0.52, 0.45, 0.18), tint = 4.0, thick = 0.1, fat = 0.0, cloud = 0.3},
 }
 

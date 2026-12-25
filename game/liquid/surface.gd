@@ -20,8 +20,11 @@ var rings: Array[Vector4] = []
 var slosh := Vector2.ZERO        # how much it leans, metres per metre
 var crest := Vector2.RIGHT       # where a wave stands at the wall
 var lift := 0.0                  # 1: it reaches the rim, more: it goes over
+var called := false              # as in Flow
+var _lit := 1.0
 var _burst := 1.0                # a wave on its way over: 0 it begins, 1 it is gone
 var alive := 0.0
+var warmth := 0.0                # what the camp fire gives to all that swims in it
 var boil := 0.0
 var _swing := Vector2.ZERO
 var _last := Vector3.INF
@@ -113,6 +116,7 @@ func _swims(b: Brew, dt: float) -> void:
 
 
 func ring(p: Vector2, strength: float) -> void:
+	called = true
 	rings[_next] = Vector4(p.x, p.y, 0.0, strength)
 	_next = (_next + 1) % RINGS
 
@@ -124,6 +128,7 @@ static func whirl_in(wide_: float) -> float:
 
 ## a wave goes over the rim there
 func throw_over(way: Vector2) -> void:
+	called = true
 	crest = way.normalized()
 	_burst = 0.0
 
@@ -151,6 +156,29 @@ func spot(p: Vector3) -> Vector2:
 ## nothing moved since the last time: it stands where it stood
 func rests(it: Item, ml: float) -> bool:
 	return absf(ml - _was_ml) < 0.5 and _swing.length_squared() < 1e-6 and slosh.length_squared() < 1e-7 and it.global_transform == _was_at
+
+
+## neither waves nor rings nor anything that swims in it
+func still(seen: bool) -> bool:
+	if alive > 0.01 or boil > 0.01 or _burst < 1.0 or lift > 0.001 or swarm and swarm.visible or flow and not flow.still(seen):
+		return false
+	return _swing.length_squared() < 1e-6 and slosh.length_squared() < 1e-7 and rings.all(func(r: Vector4) -> bool: return r.w <= 0.0)
+
+
+## what the lantern, the camp fire and the hour give it. That changes slowly
+func light(dt: float) -> void:
+	_lit += dt
+	if _lit < 0.25:
+		return
+	_lit = 0.0
+	var middle := global_position
+	var to_fire := Vector2(middle.x - Clearing.FIRE.x, middle.z - Clearing.FIRE.z).length()
+	mat.set_shader_parameter("shine", lerpf(0.15, 1.0, maxf(smoothstep(4.0, 1.4, Vector2(middle.x, middle.z).length()), smoothstep(3.4, 1.0, to_fire))))
+	warmth = 0.34 * Clearing.fire_power() / (1.0 + to_fire * to_fire * 0.16) * smoothstep(9.0, 4.0, to_fire)
+	_both("warmth", warmth)
+	warmth *= lerpf(2.3, 1.0, smoothstep(0.0, 0.30, Night.sunny))      # solid things have no light of their own: at night the fire is all they get
+	if swarm:
+		swarm.mat.set_shader_parameter("warmth", warmth)
 
 
 func place(it: Item, hollow: Hollow, ml: float, dt: float) -> void:
@@ -184,9 +212,6 @@ func place(it: Item, hollow: Hollow, ml: float, dt: float) -> void:
 	slosh = (slosh + _swing * minf(dt, 0.033)).limit_length(minf(0.32, spare))      # never over the rim
 	lip = maxf(spare - slosh.length(), 0.0)
 	_both("lip", lip)
-	var to_fire := Vector2(middle.x - Clearing.FIRE.x, middle.z - Clearing.FIRE.z).length()
-	mat.set_shader_parameter("shine", lerpf(0.15, 1.0, maxf(smoothstep(4.0, 1.4, Vector2(middle.x, middle.z).length()), smoothstep(3.4, 1.0, to_fire))))
-	_both("warmth", 0.34 * Clearing.fire_power() / (1.0 + to_fire * to_fire * 0.16) * smoothstep(9.0, 4.0, to_fire))
 	_both("flare", clampf((hollow.at(minf(t.y + 0.02, hollow.brim.y)) - hollow.at(maxf(t.y - 0.02, hollow.bottom))) / 0.04, -1.0, 1.5) if tip < 0.1 else 0.0)
 	var along := it.global_basis * low
 	along.y = 0.0
@@ -203,6 +228,7 @@ func place(it: Item, hollow: Hollow, ml: float, dt: float) -> void:
 	b.y = Vector3.UP * wide
 	high = middle.y
 	global_transform = Transform3D(b, middle)
+	light(dt)
 	mat.set_shader_parameter("depth", maxf(t.y - hollow.bottom, 0.002))
 	_both("wide", wide)
 	whirls = whirl_in(wide)

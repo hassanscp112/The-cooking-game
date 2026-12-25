@@ -23,8 +23,11 @@ a, b, c = [soup(f) for f in sys.argv[1:]]
 far = 0
 for other in b, c:
     for k in a:
+        for x, y in (a[k], other[k]), (other[k], a[k]):                # a last millilitre may be gone at one table and not yet at the other
+            for p in set(x) - set(y):
+                if not p.startswith("in_") and float(x[p]) < 6: y[p] = "0"
         if set(a[k]) != set(other[k]): sys.exit("not the same things in vessel %s: %s" % (k, sorted(set(a[k]) ^ set(other[k]))))
-        far = max([far] + [abs(float(a[k][p]) - float(other[k][p])) for p in a[k] if p != "heat"])
+        far = max([far] + [abs(float(a[k][p]) - float(other[k][p])) / max(1.0, float(a[k][p]) / 6000) for p in a[k] if p != "heat"])      # the big one steams off six at a time
 pot = max(a.values(), key=lambda v: float(v.get("%potato", 0)))
 print("in the pot:", " ".join("%s %s," % x for x in pot.items()))
 print("at most %.1f apart (millilitres, pieces, or hundredths of done)" % far)
