@@ -1,0 +1,142 @@
+extends "res://tests/moving.gd"
+## More tables than the counter:   godot --headless --fixed-fps 60 res://tests/tables.tscn
+## (the hands and the walking come from tests/moving.gd)
+
+
+func tests() -> Array[Callable]:
+	for spot: String in Table.SPOTS:
+		k.bring_table(spot)
+	return [_there, _putting, _turned_table, _walking_round, _lifting_over, _cutting, _a_late_friend]
+
+
+func _there() -> void:
+	check("asked twice it is one table", k.bring_table("back_right") == k.tables[1] and k.tables.size() == 1 + Table.SPOTS.size())
+	check("the counter is what it was", k.top_at(Vector2(0.3, 0.2)) == Kitchen.TOP and k.table_gap(Vector2(1.72 + 0.3, 0.74 + 0.4)) - 0.5 < 0.0001)
+	for t in k.tables:
+		var p := t.out(Vector2(0.3, -0.2))
+		check("a place on it goes there and back", t.mine(p).distance_to(Vector2(0.3, -0.2)) < 0.0001 and k.table_at(p) == t and is_equal_approx(k.top_at(p), t.top), t.spot)
+	for a in k.tables:
+		for b in k.tables:
+			if a != b:
+				var near := INF
+				for i in 21:
+					for j in 11:
+						near = minf(near, a.gap(b.out(Vector2(i / 10.0 - 1.0, j / 5.0 - 1.0) * b.half)))
+				check("room for a cook between two tables", near > 0.85, "%s %s %.2f" % [a.spot, b.spot, near])
+
+
+## stands at the side of a table and looks at a place on it
+func at_table(t: Table, q: Vector2, side := 1.0) -> Vector3:
+	var p := t.out(q)
+	var s := t.out(Vector2(q.x, side * (t.half.y + 0.36)))
+	var to := Vector3(p.x, t.top, p.y)
+	await stand(s.x, s.y, to)
+	return to
+
+
+func _putting() -> void:
+	for spot: String in ["back_right", "back_left"]:
+		var t := k.bring_table(spot)
+		for kind: String in ["onion", "bowl", "pot"]:
+			var it := thing(kind)
+			await take(it)
+			var to: Vector3 = await at_table(t, Vector2(-0.2, 0.05))
+			await wait(0.4)
+			await click()
+			await wait(1.2)
+			var p := it.global_position
+			check("puts down on %s: %s" % [spot, kind], it.holders.is_empty() and t.gap(Vector2(p.x, p.z)) == 0.0 and absf(p.y - t.top) < 0.09 and Vector2(p.x - to.x, p.z - to.z).length() < 0.36, p)
+			await wait(0.8)
+			check("and it stays there", it.global_position.distance_to(p) < 0.02, it.global_position)
+			k.go_home(it)
+			await wait(0.4)
+
+
+## the far corner: all of it has to be on the table, also when the table stands across
+func _turned_table() -> void:
+	var t := k.bring_table("end_left")
+	var it := thing("bowl")
+	await take(it)
+	await at_table(t, Vector2(0.71, 0.33))
+	await wait(0.4)
+	await click()
+	await wait(1.2)
+	var q := t.mine(Vector2(it.global_position.x, it.global_position.z))
+	check("a bowl stands wholly on the corner of a turned table", it.holders.is_empty() and q.x + it.round_part() < t.half.x + 0.002 and q.y + it.round_part() < t.half.y + 0.002 and q.x > 0.5 and q.y > 0.15, q)
+
+
+func _walking_round() -> void:
+	for t: Table in k.tables:
+		var ok := true
+		for i in 24:
+			var a := TAU * i / 24
+			var from := t.at + Vector2(cos(a), sin(a)) * 1.9
+			var p := from
+			for s in 60:
+				p = k.room_for(p, p + (t.at - p).limit_length(0.05))
+			ok = ok and t.gap(p) > 0.29
+		check("nobody walks through it", ok, t.spot)
+	# from the counter to the stream, and all the way round the back tables
+	c.stride = Stride.new()
+	await stand(0.65, -1.3, Vector3(0.65, 0.0, -4.0))
+	f.walk = Vector2(0, -1)
+	await wait(1.0)
+	check("the way to the stream is free", c.place.y < -2.9, c.place)
+	f.walk = Vector2.ZERO
+	await stand(-0.3, -1.5, Vector3(-3.0, 1.2, -1.5))
+	f.walk = Vector2(0, -1)
+	await wait(1.0)
+	check("and the way along between counter and table", c.place.x < -2.2, c.place)
+
+
+## what is in the hand clears the edge of both, and never sinks into either
+func _lifting_over() -> void:
+	var it := thing("jug")
+	await take(it)
+	await stand(-1.40, -1.45, Vector3(-1.40, 1.0, -0.4))
+	await wait(0.5)
+	var low := INF
+	for i in 90:
+		c.yaw += TAU / 90
+		await get_tree().process_frame
+		var p := it.global_position
+		var t := k.table_at(Vector2(p.x, p.z))
+		if t.gap(Vector2(p.x, p.z)) == 0.0:
+			low = minf(low, p.y - t.top)
+	check("turning round between them", low > -0.02, low)
+
+
+func _cutting() -> void:
+	var t := k.bring_table("back_right")
+	var board := thing("board")
+	var carrot := thing("carrot", 1)
+	var p := t.out(Vector2(0.1, 0.05))
+	for o: Array in [[board, 0.004], [carrot, 0.060]]:
+		o[0].global_transform = Transform3D(Basis(Vector3.UP, PI / 2), Vector3(p.x, t.top + o[1], p.y))
+		o[0].linear_velocity = Vector3.ZERO
+		o[0].reset_physics_interpolation()
+		await wait(0.3)
+	await take(thing("knife"))
+	check("has the knife", f.hand().held and f.hand().held.kind == "knife")
+	var n := k.items.size()
+	var s := t.out(Vector2(0.1, 0.72))
+	await stand(s.x, s.y, carrot.global_position)
+	await wait(0.5)
+	await click()
+	await wait(1.5)
+	check("cuts on another table too", k.items.size() == n + 1, k.items.size() - n)
+
+
+func _a_late_friend() -> void:
+	var w: Dictionary = bytes_to_var(var_to_bytes(k.whole()))
+	var world := Node3D.new()
+	var box := SubViewport.new()
+	box.own_world_3d = true
+	add_child(box)
+	box.add_child(world)
+	var other := Kitchen.new()
+	other.view = k.view
+	world.add_child(other)
+	other.become(w)
+	check("a friend who comes late has the same tables", other.tables.map(func(t: Table) -> String: return t.spot) == k.tables.map(func(t: Table) -> String: return t.spot))
+	box.queue_free()

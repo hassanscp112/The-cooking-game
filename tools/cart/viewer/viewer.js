@@ -53,10 +53,13 @@ fire.position.set(.98, 1.09, .55);
 const fire2 = fire.clone();
 fire2.position.z = -.55;
 scene.add(fire, fire2);
+const camp = new THREE.PointLight(0xff8f45, 0, 14, 1.3);         // the campfire in front of the cart, as in the game
+camp.position.set(2.2, 1.5, 4.8);
+scene.add(camp);
 
 const MOOD = {
-  day: { top: 0x8fb4bd, low: 0xe9dcb8, ground: 0x7d6b4a, sun: 0xfff0d6, si: 3.0, from: [-5, 7.5, 6], sky: 0xbfd6dc, gr: 0x7a6242, hi: 1.25, back: 0xffe9c8, bi: .9, lamp: .35, fire: .22, glow: 1.5, ex: 1.0, ink: [.085, .045, .04] },
-  night: { top: 0x1c343b, low: 0x36545a, ground: 0x4a3c30, sun: 0x8fb6c2, si: 1.0, from: [-5, 4.4, 7.5], sky: 0x6c8088, gr: 0x33302a, hi: .52, back: 0x7f9fc0, bi: .30, lamp: 1.5, lamp2: .3, fire: .55, glow: 1.0, ex: 1.25, ink: [.022, .016, .018] },
+  day: { top: 0x8fb4bd, low: 0xe9dcb8, ground: 0x7d6b4a, sun: 0xfff0d6, si: 3.0, from: [-5, 7.5, 6], sky: 0xbfd6dc, gr: 0x7a6242, hi: 1.25, back: 0xffe9c8, bi: .9, lamp: .35, fire: .22, camp: 0, glow: 1.5, ex: 1.0, ink: [.085, .045, .04] },
+  night: { top: 0x14262b, low: 0x2a4045, ground: 0x4a3c30, sun: 0x8fb6c2, si: 1.0, from: [-5, 4.4, 7.5], sky: 0x8a9698, gr: 0x5a4634, hi: .95, back: 0x7f9fc0, bi: .45, lamp: 2.0, lamp2: .8, fire: .55, camp: 9, glow: 1.0, ex: 1.25, ink: [.022, .016, .018] },
 };
 // sky dome and ground share one small shader so the horizon melts away
 const domeU = { top: { value: new THREE.Color() }, low: { value: new THREE.Color() } };
@@ -236,6 +239,7 @@ function mood(m) {
   back.color.set(o.back); back.intensity = o.bi;
   lamps.forEach((l, i) => { l.intensity = (l.castShadow ? o.lamp : o.lamp2 ?? o.lamp) * (on['Lantern_' + (i + 1)] === false ? 0 : 1); });
   fire.intensity = fire2.intensity = on.Stove === false ? 0 : o.fire;
+  camp.intensity = o.camp;
   for (const k in mats) if (k.endsWith('_Glow')) mats[k].emissiveIntensity = o.glow;
   poke();
 }
@@ -277,18 +281,19 @@ $('all').addEventListener('click', () => every(true));
 
 // ------------------------------------------------------------- views
 const VIEWS = {
-  Front: [[-3.9, 2.1, 6.6], [.12, 1.42, 0], 38],
+  Front: [[-3.7, 2.0, 6.25], [.12, 1.55, 0], 38],
   'Cook’s side': [[4.0, 2.3, -5.8], [0, 1.4, 0], 38],
   'Cook’s eyes': [[.42, 1.66, -1.38], [.42, 1.13, .35], 66],
   Stove: [[.28, 1.78, -1.05], [.98, 1.2, -.1], 42],
   Wheel: [[1.9, .9, 2.2], [.86, .5, .5], 36],
-  Painting: [[-.75, .95, 2.6], [-.12, .66, .4], 36],
-  Canopy: [[-3.4, 4.1, 4.6], [-.2, 2.45, 0], 36],
+  'Under the roof': [[.4, 1.62, -1.0], [-.5, 2.6, .7], 70],
+  Roof: [[-3.4, 4.1, 4.6], [-.2, 2.45, 0], 36],
   Counter: [[-1.75, 1.75, 1.9], [-.55, 1.0, -.05], 40],
 };
 function view(n) {
   const [p, t, f] = VIEWS[n];
   const k = f < 50 ? Math.max(1, 1.1 / cam.aspect) : 1;
+  orbit.maxPolarAngle = t[1] > p[1] ? 2.8 : 1.62;      // only the view from under the roof looks up
   orbit.target.set(...t);
   cam.position.set(...p).sub(orbit.target).multiplyScalar(k).add(orbit.target);
   cam.fov = f;
@@ -308,8 +313,8 @@ addEventListener('resize', () => { size(); poke(); });
 if (innerWidth < 900) $('panel').open = false;
 
 // -------------------------------------------------------------- load
-// builds of the same cart: the full one, the light one for phones, and the light one as it was before it was darkened
-const FILES = { full: ['cart.glb', 11e6], phone: ['phone.glb', 5e6], far: ['far.glb', 5e5], old: ['old.glb', 6e6] };
+// the light cart as the game uses it: with the straw roof, with the dark wood roof, and as it was before
+const FILES = { straw: ['straw.glb', 6e6] };
 const models = {};
 let shown = '';
 function dressUp(g, kind) {
@@ -356,7 +361,7 @@ function load(kind) {
 document.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => load(b.dataset.m)));
 size();
 view('Front');
-load(q.get('m') || (touch ? 'phone' : 'full')).then(() => {
+load(q.get('m') || 'straw').then(() => {
   mood(S.mood);
   if (q.has('shot')) window.shot = async o => {
     if (o.m) await load(o.m);

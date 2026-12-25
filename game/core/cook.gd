@@ -18,6 +18,7 @@ var yaw := PI                    # 0 looks to -Z
 var pitch := -0.62
 var lean_to := Vector3.INF       # what you bend over, if anything
 var lean_near := 0.5             # and how near to it your head goes
+var lean_low := 0.0              # and how far you go down on your knees for it, besides
 var head := Vector3.ZERO
 var _bend := Vector3.ZERO
 var _bend_v := Vector3.ZERO
@@ -115,10 +116,12 @@ func shoulder(side: float) -> Vector3:
 
 ## the direction that faces the table from here
 func table_yaw() -> float:
-	var g := place.abs() - Kitchen.TABLE
+	var t := kitchen.table_at(place)
+	var q := t.mine(place)
+	var g := q.abs() - t.half
 	if g.y > g.x:
-		return PI if place.y < 0.0 else 0.0
-	return PI / 2 if place.x > 0.0 else -PI / 2
+		return t.turn + (PI if q.y < 0.0 else 0.0)
+	return t.turn + (PI / 2 if q.x > 0.0 else -PI / 2)
 
 
 ## where an idle hand waits: ready in front of you, or hanging down
@@ -139,7 +142,7 @@ func _settle(dt: float) -> void:
 	if lean_to != Vector3.INF:
 		var d := Vector3(lean_to.x - stand.x, 0, lean_to.z - stand.z)
 		var far := clampf(d.length() - lean_near, 0.0, LEAN)
-		want = d.normalized() * far + Vector3.DOWN * maxf(far * 0.12, stand.y - lean_to.y - KNEEL)
+		want = d.normalized() * far + Vector3.DOWN * (maxf(far * 0.12, stand.y - lean_to.y - KNEEL) + lean_low)
 	for i in 3:
 		var e := Glide.ease_to(_bend[i], _bend_v[i], want[i], 0.70, dt)
 		_bend[i] = e.x
