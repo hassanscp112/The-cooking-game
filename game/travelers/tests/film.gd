@@ -5,6 +5,8 @@ extends Node
 ## come [N]        N travelers come          until STATE     waits for the first one to get there
 ## soup HEAT [..]  a bowl on the counter: heat, salt, burnt          food        a bowl with an onion and a walnut
 ## thing KIND [X Z] glass, tray, plate, skewer or something real like loaf_1, on the counter       tray [N]  a cook brings N glasses over
+## judge FACE EATS COINS   somebody takes orders and says how the food is: judge salty half 3 (eats: spits, half, all, bounce)
+## late            whoever waits falls asleep now
 ## bring           the cook carries the bowl over                   say FACE    only the face
 ## who NAME        the next ones look like this        seat / counter   one more, already on its seat, or two steps from the counter
 ## row X Z GAP YAW NAME ...   these stand side by side   arc R FROM TO NAME ...   or round the fire     each FACE FACE ...   and one after the other says this
@@ -25,7 +27,7 @@ var dish := {}
 
 class StandInSoup extends Node:                     # until the real soup is here
 	var dish := {}
-	func taste(b: Item) -> Dictionary: return dish.get(b.id, {})
+	func taste(b: Item) -> Dictionary: return dish.get(b.id, {}) if dish.get(b.id, {}).get("amount", 0.0) > 0.03 else {}
 	func drink(b: Item, part: float) -> void:
 		if dish.has(b.id): dish[b.id].amount = maxf(0.0, dish[b.id].amount - part)
 
@@ -182,6 +184,16 @@ func _do(c: String) -> void:
 			await get_tree().create_timer(0.3).timeout
 			for t: Traveler in g.who.values():
 				await _carry_over(tray, t)
+		"judge":
+			var e := main.kitchen.get_node_or_null("Evening")
+			if e == null:
+				e = Stand.Evening.new()
+				main.kitchen.add_child(e)
+			if e is Stand.Evening:
+				e.says = {face = w[1], eats = w[2], coins = int(w[3]), line = ""}
+		"late":                                         # they have waited long enough to fall asleep
+			for t: Traveler in g.who.values():
+				t.waited = 999.0
 		"bring":
 			await _carry_over(_bowl(), first())
 		"say":

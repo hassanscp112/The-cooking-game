@@ -36,7 +36,12 @@ func _ready() -> void:
 			real.free()
 		soup.name = "Liquids"
 		k.add_child(soup)
-	var all := [_a_whole_visit, _biting, _scooping, _tea, _from_the_tray, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
+	var real_evening := k.get_node_or_null("Evening")             # a stand-in says how it tastes and what it pays
+	if real_evening:
+		k.parts.erase(real_evening)
+		real_evening.name = "Real_Evening"
+		real_evening.free()
+	var all := [_a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _tea, _from_the_tray, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
 	if only == PackedStringArray(["_real_soup"]):
 		all = [_real_soup]
 	for t: Callable in all:
@@ -233,6 +238,128 @@ func _scooping() -> void:
 	await until(func() -> bool: return not t._holding, 25.0)
 	await empty()
 	k.remove_item(plate.id)
+
+
+func evening(says: Dictionary) -> Stand.Evening:
+	var e := Stand.Evening.new()
+	e.says = says
+	k.add_child(e)
+	return e
+
+
+func served(kind := "bowl") -> Item:
+	var it: Item = k.items.filter(func(o: Item) -> bool: return o.kind == kind and Ware.eaten(o) == 0.0)[0]
+	if kind == "bowl":
+		fill(it)
+	put(it, Vector3(0.3, 1.003, 0.47))
+	return it
+
+
+## its wish to the counter first, then to the fire; and coins when it has eaten
+func _slip_and_coins() -> void:
+	var e := evening({face = "salty", eats = "all", coins = 4, line = ""})
+	var n := g.call_one()
+	var t: Traveler = g.who[n]
+	check("comes to the counter first", await until(func() -> bool: return t.state == "ordering", 40.0), t.state)
+	var there := e.slip_place(n)
+	check("stands before the place for its slip", absf(t.spot.x - there.origin.x) < 0.05 and absf(t.spot.z - Traveler.BEFORE) < 0.05, t.spot)
+	check("with the paper in its hand", t._sheet == e.paper_of(n) and e.paper_of(n).global_position.distance_to(t.global_transform * t.puppet.joint("hand_R")) < 0.25)
+	check("lays it down", await until(func() -> bool: return e.laid == ([n] as Array[int]), 3.0), e.laid)
+	check("there", e.paper_of(n).global_position.distance_to(there.origin) < 0.004)
+	var far := (t.global_transform * t.puppet.joint("hand_R")).distance_to(there.origin)
+	check("its hand was there too", far < 0.20, far)
+	check("then it sits down", await until(func() -> bool: return t.state == "waiting", 25.0) and t.sitting >= 1.0, t.state)
+	var b := served()
+	check("comes for its bowl", await until(func() -> bool: return t._holding, 20.0), t.state)
+	check("asks once how it tastes, and shows it", await until(func() -> bool: return t.face.shown == "salty", 9.0) and e.asked == 1, [t.face.shown, e.asked])
+	check("eats all of it", await until(func() -> bool: return t.state == "returning", 60.0) and soup.dish[b.id].amount < 0.05, [t.state, soup.dish[b.id]])
+	check("puts the bowl next to its slip", await until(func() -> bool: return not t._holding, 20.0) and absf(b.global_position.x - there.origin.x) < 0.3, b.global_position)
+	check("pays", await until(func() -> bool: return e.paid == ([n] as Array[int]), 5.0), [t.state, e.paid])
+	far = (t.global_transform * t.puppet.joint("hand_R")).distance_to(e.coins_place(n))
+	check("out of its hand", far < 0.20, far)
+	check("and goes", await until(func() -> bool: return t.state == "leaving", 4.0), t.state)
+	await empty()
+	# bread: nothing to bring back, but it still pays
+	var it := served("loaf_1")
+	t = guest()
+	await until(func() -> bool: return t._holding, 20.0)
+	check("comes back only to pay for its bread", await until(func() -> bool: return e.paid.size() == 2, 60.0) and absf(t.spot.z - Traveler.BEFORE) < 0.05, [t.state, t.spot])
+	check("nothing in its hands", not t._holding and not is_instance_valid(it))
+	await empty()
+	# no coins: no gesture either
+	e.says = {face = "bland", eats = "half", coins = 0, line = ""}
+	served("bowl")
+	t = guest()
+	check("half eaten and not paid", await until(func() -> bool: return t.state == "leaving", 80.0) and e.paid.size() == 2, [t.state, e.paid])
+	await empty()
+	e.free()
+
+
+## spits it out, leaves half of it, eats it up, or eats it up and hops
+func _how_much() -> void:
+	var e := evening({})
+	var spat := [0]
+	for how: String in ["spits", "half", "all", "bounce"]:
+		e.says = {face = {spits = "burnt", half = "sour", all = "pleased", bounce = "delighted"}[how], eats = how, coins = 0, line = ""}
+		var b := served()
+		var t := guest()
+		t.spits.connect(func() -> void: spat[0] += 1)
+		await until(func() -> bool: return t.state == "tasting", 20.0)
+		var faces: Array[String] = []
+		var highest := 0.0
+		var began := Engine.get_process_frames()
+		while t.state != "leaving" or t.sitting == 0.0 and t._jump >= 0.0 or t.state == "leaving" and not t.walking():
+			await get_tree().process_frame
+			highest = maxf(highest, minf(t._up, 1.0))
+			if t.face.shown and (faces.is_empty() or faces[-1] != t.face.shown):
+				faces.append(t.face.shown)
+			if Engine.get_process_frames() - began > 6000:
+				break
+		var left: float = soup.dish[b.id].amount
+		print("    %s: %s, %.2f left of 0.80, %.0f s" % [how, faces, left, (Engine.get_process_frames() - began) / 60.0])
+		check(how + ": first why, then how much", faces == ({spits = ["burnt"], half = ["sour"], all = ["pleased"], bounce = ["delighted"]}[how] as Array), faces)
+		check(how + ": so much is left", {spits = left > 0.4 and left < 0.6, half = left > 0.15 and left < 0.45}.get(how, left < 0.05), left)
+		check(how + ": spits once or not at all", spat[0] == 1, spat)
+		check(how + ": hops or doesn't", (highest > 0.10) == (how == "bounce"), highest)
+		await empty()
+	# half a bread comes back
+	e.says = {face = "bland", eats = "half", coins = 0, line = ""}
+	var it := served("loaf_2")
+	var t2 := guest()
+	check("half a bread lies on the counter again", await until(func() -> bool: return t2.state == "leaving", 80.0) and is_instance_valid(it) and it.global_position.y > 0.99 and Ware.eaten(it) > 0.3 and Ware.eaten(it) < 0.7, [t2.state, Ware.eaten(it)])
+	await empty()
+	e.free()
+
+
+## nods off when it takes long; food wakes it
+func _asleep() -> void:
+	var t := guest()
+	t.waited = Traveler.LATE + 1.0
+	check("falls asleep", await until(func() -> bool: return t.asleep, 20.0), t.state)
+	check("shows it", t.face.shown == "asleep" and t.state == "waiting", [t.face.shown, t.state])
+	await wait(6.0)
+	check("goes on sleeping", t.asleep and t.face.shown == "asleep")
+	var was := g.pack()
+	check("a friend who comes now sees it asleep soon", was.who[0][13] > Traveler.LATE)
+	served()
+	check("wakes up for food", await until(func() -> bool: return not t.asleep and t.face.shown == "", 3.0), [t.asleep, t.face.shown])
+	check("and gets it", await until(func() -> bool: return t._holding, 20.0), t.state)
+	await empty()
+	# from a cook's hand
+	var flat := k.flat
+	k.flat = null
+	t = guest()
+	t.waited = Traveler.LATE + 1.0
+	await until(func() -> bool: return t.asleep, 20.0)
+	var b := bowl(3)
+	fill(b)
+	var h := hold(b)
+	h.aim = Transform3D(Basis(), t.global_transform * Vector3(0, 1.0, -1.0)) * h.grip
+	check("wakes up when a cook comes with a bowl", await until(func() -> bool: return not t.asleep and t.face.shown == "", 3.0), [t.asleep, t.face.shown])
+	h.aim = Transform3D(Basis(), t.global_transform * Vector3(0, 1.0, -0.25)) * h.grip
+	check("and takes it", await until(func() -> bool: return t._holding, 3.0), t.state)
+	k.flat = flat
+	await empty()
 
 
 func tea(at: Vector3) -> Item:
@@ -759,7 +886,7 @@ func _ways() -> void:
 		check("a seat has room to stand before it", Paths.open(Vector2(s.stand.x, s.stand.z)), s.stand)
 		check("and a height one can sit on", s.high > 0.36 and s.high < 0.52, s.high)
 	for i in 5:
-		ends.append(Vector3(-1.3 + 0.65 * i, 0, Guests.COUNTER_Z))
+		ends.append(Vector3(-1.3 + 0.65 * i, 0, Traveler.BEFORE))
 	ends.append(Paths.way_in()[-1])
 	var worst := 1.0
 	for a: Vector3 in ends:
