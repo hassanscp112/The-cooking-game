@@ -13,11 +13,12 @@ func _ready() -> void:
 	OnTable.ladle(k)
 	OnTable.soup(k)
 	l = k.get_node("Liquids")
+	l.stew.steams = false                                    # these tests count every drop
 	await wait(0.2)
 	l.brews[thing("ladle").id].parts.clear()                # it comes full out of the big pot
 	l.brews[thing("ladle").id].bits.clear()
 	l.brews[thing("ladle").id]._sum = -1.0
-	var all := [_hollows, _colours, _melting, _soaking, _brimful, _slopping, _whirling, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
+	var all := [_hollows, _colours, _melting, _soaking, _brimful, _slopping, _whirling, _foods, _boiling_away, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -522,6 +523,60 @@ func _fresh() -> void:
 	check("golden, not green or grey", b.colour().r > b.colour().g and b.colour().g > b.colour().b * 1.5, b.colour())
 	check("one still sees through it a little", b.cloud() > clear + 0.05 and b.cloud() < 0.5, b.cloud())
 	check("and there is only as much more as came out of the carrot", absf(b.amount() - was - b.parts.carrot) < 0.1, b.amount() - was)
+
+
+## every food the larder knows gives the soup its own colour, and nothing in the pot is unknown to the larder
+func _foods() -> void:
+	for kind: String in Brew.KINDS:
+		check("%s has a taste" % kind, Larder.has(kind) or kind == "food")
+	var seen := {}
+	for kind: String in ["carrot", "onion", "potato", "beetroot", "tomato", "pumpkin", "spinach", "peas", "lentils", "mushroom", "walnut", "chicken", "rice"]:
+		var b := Brew.new({water = 3000.0}, 100.0)
+		b.add({kind: 100.0}, 100.0)                      # about 400 grams of it
+		b.enrich(100.0 * Liquids.RICH * float(Brew.KINDS[kind].get("rich", 1.0)))
+		seen[kind] = b.colour()
+	check("beetroot is red", seen.beetroot.r > seen.beetroot.g * 2.5, seen.beetroot)
+	check("tomato too, but warmer", seen.tomato.r > seen.tomato.g * 1.8 and seen.tomato.b < seen.beetroot.b, seen.tomato)
+	check("spinach is green", seen.spinach.g > seen.spinach.r * 1.2 and seen.spinach.g > seen.spinach.b * 2.0, seen.spinach)
+	check("rice stays pale", seen.rice.b > 0.45, seen.rice)
+	for a: String in seen:
+		for b: String in seen:
+			if a < b:
+				var d := Vector3(seen[a].r - seen[b].r, seen[a].g - seen[b].g, seen[a].b - seen[b].b).length()
+				check("%s and %s look different" % [a, b], d > 0.05, d)
+
+
+func _boiling_away() -> void:
+	var pot := thing("pot")
+	l.stew.steams = true
+	l.brews[pot.id] = Brew.new({"water": 2000.0, "broth": 1000.0, "carrot": 40.0, "~salt": 24.0}, 100.0)
+	var b: Brew = l.brews[pot.id]
+	var thin := b.thick()
+	var gold := b.colour()
+	var salt := b.strong("~salt")
+	await wait(0.3)
+	for i in 60:
+		l._cook(1.0)
+	var lost := 3040.0 - b.amount()
+	check("a minute on full fire takes a good cup of water", lost > 120.0 and lost < 400.0, lost)
+	check("nothing dissolved goes with it", absf(float(b.melted["~salt"]) - 24.0) < 0.01 and b.strong("~salt") > salt * 1.05, b.melted)
+	check("nor any carrot", absf(float(b.parts.carrot) - 40.0) < 0.01)
+	for i in 1200:
+		l._cook(1.0)
+	check("in the end only the good of it is left", b.amount() > 200.0 and b.amount() < 500.0 and b.thick() > thin * 3.0, b.parts)
+	check("and it is darker", b.colour().get_luminance() < gold.get_luminance() * 0.8, [gold, b.colour()])
+	l.fill(pot, {water = 2000.0}, 20.0)
+	await wait(0.2)
+	check("water makes it mild again", b.strong("~salt") < 12.0, b.strong("~salt"))
+	b.heat = 100.0
+	l.brews[pot.id].add({spinach = 60.0}, 100.0)
+	for i in 20:
+		l._cook(1.0)
+	check("spinach is still green after twenty seconds", b.parts.spinach > 40.0, b.parts)
+	for i in 160:
+		l._cook(1.0)
+	check("but not after three minutes", b.parts.get("spinach", 0.0) < 10.0 and b.parts.old_green > 45.0, b.parts)
+	l.stew.steams = false
 
 
 func _eating() -> void:

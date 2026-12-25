@@ -20,6 +20,7 @@ const COLD := 11.0
 const HURRY := 3.4               # so many times faster it runs out where somebody only wants to be rid of it
 const REFILL := 700.0            # millilitres a second that come into a jug nobody uses
 const WAVE := 0.15               # seconds a wave takes to go over the rim
+const SIMMERS := 0.4             # with this much fire under it a pot just gets to boiling. Less only keeps it warm
 const WET := 30.0                # less than this in a vessel is not worth swimming in
 
 var kitchen: Kitchen
@@ -30,6 +31,7 @@ var streams := {}                # id -> Stream
 var drops := Drops.new()
 var steam := Steam.new()
 var slop := Slop.new()
+var stew := Stew.new(self)
 var bits := Bits.new()
 var embers: Embers
 var sounds := LiquidSounds.new()
@@ -67,6 +69,7 @@ var _over_there := {}            # vessel id -> where the last one went over: th
 var _slopped := {}               # way -> the direction: what went there in this bundle went over the rim of a vessel that stands upright
 var _puffs := []                 # [place, seconds left, strength]: something fell on hot coals
 var _hissed := 0.0
+var _rolls := {}                 # vessel id -> how hard the fire makes it boil, 0..1: it dies down quickly when the pot is taken off
 var _turned := {}                # [vessel, from, to] -> millilitres that became something else, the others don't know yet
 var _quiet := {}                 # way -> true: what went there in this bundle did not fall, it was dipped out
 var _stood := {}                 # jug id -> seconds it has been standing on the table by itself
@@ -685,7 +688,7 @@ func _vessel(v: Item, dt: float, hot: Array) -> void:
 	if moved:
 		top.place(v, h, stands, dt)
 	var f := top.flow
-	var boil := smoothstep(84.0, 99.0, b.heat) * (1.0 if ml > 200.0 else 0.0) if f else 0.0
+	var boil := boils(v) if f and ml > 200.0 else 0.0
 	if boil > 0.01:
 		sounds.keep("simmer", v.id, top.global_position, 0.25 + 0.5 * boil, 0.92 + 0.12 * boil)
 		sounds.keep("roll", v.id, top.global_position, 0.55 * boil * boil, 0.95)
@@ -784,14 +787,29 @@ func seat(v: Item, at: Vector3) -> Vector3:
 	return Embers.AT if v.kind == "pot" and near else at
 
 
-func _warm(v: Item, b: Brew, dt: float) -> void:
-	if b.amount() < 1.0 or v.card.has("pool"):
-		return
+## how hot it is under a vessel, 0..1: over the coals or whatever else there is that warms
+func fire_under(v: Item) -> float:
 	var fire := embers.under(v)
 	for f in _fires:
 		fire = maxf(fire, f.heat_under(v))
-	if fire > 0.0:
-		b.heat = move_toward(b.heat, 100.0, dt * fire * 3.2 * clampf(4000.0 / maxf(b.amount(), 400.0), 0.6, 4.0))
+	return fire
+
+
+## how hard it boils, 0..1: hot enough, and fire under it
+func boils(v: Item) -> float:
+	return smoothstep(84.0, 99.0, brews[v.id].heat) * float(_rolls.get(v.id, 0.0)) if brews.has(v.id) else 0.0
+
+
+func _warm(v: Item, b: Brew, dt: float) -> void:
+	if b.amount() < 1.0 or v.card.has("pool"):
+		return
+	var fire := fire_under(v)
+	_rolls[v.id] = move_toward(float(_rolls.get(v.id, fire)), smoothstep(SIMMERS * 0.7, 1.0, fire) * 0.85 + 0.15 if fire >= SIMMERS * 0.7 else 0.0, dt * 0.7)
+	var goal := lerpf(20.0, 100.0, pow(clampf(fire / SIMMERS, 0.0, 1.0), 0.4)) if fire > 0.0 else 20.0
+	if fire > 0.0 and b.heat < goal:
+		b.heat = move_toward(b.heat, goal, dt * maxf(fire, 0.2) * 3.2 * clampf(4000.0 / maxf(b.amount(), 400.0), 0.6, 4.0))
+	elif fire > 0.0:                                         # hung higher: it calms down to what the fire can keep
+		b.heat += (goal - b.heat) * dt * 0.03
 	else:
 		b.heat += (20.0 - b.heat) * dt * (0.0016 if b.amount() > 1500.0 else 0.006)
 
@@ -1505,22 +1523,7 @@ func _float(o: Item, v: Item, dt: float) -> void:
 
 ## food in hot soup gives its colour away, bit by bit. Only the host works it out
 func _cook(dt: float) -> void:
-	for id: int in _swims:
-		var o := kitchen.thing(id)
-		if o == null or _swims[id] < 0:
-			continue
-		var b: Brew = brews[_swims[id]]
-		if b.heat < 55.0 or b.amount() < WET:
-			continue
-		var kind: String = o.kind if Brew.KINDS.has(o.kind) else ("bread" if o.kind.begins_with("loaf") else "food")
-		var most := o.mass * JUICE
-		var had: float = _given.get(id, 0.0) * most
-		var secs := 75.0 * clampf(o.thin() / 0.03, 0.3, 1.3) if o is Food else 75.0      # thin slices are done sooner
-		var ml := minf(most - had, most * dt / secs * smoothstep(55.0, 100.0, b.heat))
-		if ml > 0.001:
-			_hear_juice(_swims[id], id, kind, ml)
-			if kitchen.linked() and multiplayer.get_peers():
-				_hear_juice.rpc(_swims[id], id, kind, ml)
+	stew.step(dt)
 
 
 ## the juice alone doesn't say how well done it is: Morsels does, where there is one
@@ -1546,9 +1549,12 @@ func _hear_juice(vessel: int, id: int, kind: String, ml: float) -> void:
 	var o := kitchen.thing(id)
 	if not brews.has(vessel) or o == null:
 		return
-	_given[id] = minf(float(_given.get(id, 0.0)) + ml / (o.mass * JUICE), 1.0)
 	brews[vessel].add({kind: ml}, brews[vessel].heat)
-	brews[vessel].enrich(ml * RICH)
+	if kind == "starch":                                     # it is falling to pieces
+		_given[id] = minf(float(_given.get(id, 1.0)) + ml / (o.mass * float(Stew.MUSH.get(Stew.name_of(o), 100.0))), 2.0)
+		return
+	_given[id] = minf(float(_given.get(id, 0.0)) + ml / (o.mass * JUICE), 1.0)
+	brews[vessel].enrich(ml * RICH * float(Brew.KINDS[kind].get("rich", 1.0)))
 	_show_done(id)
 	if flows.has(vessel):
 		# a cloud of its colour around it, as strong as its juice really is
