@@ -146,6 +146,11 @@ func other() -> Hand:
 	return cook.hands[1 - lead]
 
 
+## this hand works, though it is empty and its fingers are loose: friends have to see it there, while an idle one swings along with their picture of you
+func busy(h: Hand) -> bool:
+	return state == WORK and h.held == null and h.mood == "rest" and (h == hand() or _l_does == "work")
+
+
 ## what the other hand has for itself: not the second handle of what you hold with both
 func second() -> Item:
 	return other().held if other().held != hand().held else null
