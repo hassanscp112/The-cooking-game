@@ -1,28 +1,34 @@
 class_name Kitten
 extends Node3D
-## The kitten's body: its clips, the face in the dark, where it looks and how it gets somewhere. It stands on its own zero and looks to -Z.
+## The body of a cat: its clips, the face in the dark, where it looks and how it gets somewhere. It stands on its own zero and looks to -Z.
 ## Tell it where to go and how to sit; the steps in between (get up, turn round, walk, sit down) it finds by itself.
-## Why it goes there is decided in part `Cat` (cat.gd).
+## Why it goes there is decided by others: part `Cat` (cat.gd) for the kitten on the counter, `Cats` (cats/cats.gd) for those round the camp.
 
-const MODEL := "res://assets/cat/kitten.glb"
-const SIZE := 1.18               # a little larger than life, or its face would be lost in a small picture
+## The three bodies. size: a little larger than life, or its face would be lost in a small picture. walk, run: metres a second at which the paws
+## don't slide, before the size. face: how far forward, how wide, how round and how high it lies in the model. head: its middle, and how big it is.
+## belly: how thick, how long, how high its middle. back: from the head to the tail. fur: metres from those bones to the skin
+const BREEDS := {
+	kitten = {size = 1.18, walk = 0.12, run = 0.40, face = [0.1163, 0.050, 0.0, 0.1338], head = Vector3(0, 0.1315, -0.085), round = 0.045,
+		belly = [0.056, 0.17, 0.088], back = ["neck", "spine_3", "spine_2", "spine_1", "pelvis"], fur = 0.034, turns = 5.5, hops = 1.25},
+	cat = {size = 1.18, walk = 0.274, run = 0.70, rises = "stretch", face = [0.2596, 0.054, 0.0, 0.2750], head = Vector3(0, 0.279, -0.222), round = 0.050,
+		belly = [0.064, 0.33, 0.185], back = ["neck", "spine_2", "spine_1", "pelvis"], fur = 0.040, turns = 4.2, hops = 1.0},
+	peg = {size = 1.18, walk = 0.31, run = 0.70, face = [0.2340, 0.060, 0.0, 0.2799], head = Vector3(0, 0.282, -0.198), round = 0.050,
+		belly = [0.064, 0.32, 0.190], back = ["neck", "spine_3", "spine_2", "spine_1", "pelvis"], fur = 0.040, turns = 4.2, hops = 1.0},
+}
 const LOOPS := ["idle", "walk", "run", "sit", "loaf", "sleep", "crouch"]
 const DOWN := {sit = "idle", loaf = "idle", crouch = "idle", sleep = "loaf"}                # the pose each one is reached from
 const INTO := {sit = "sit_down", loaf = "lie_down", sleep = "curl_up", crouch = ""}         # with which clip,
 const OUT_OF := {sit = "stand_up", loaf = "get_up", sleep = "wake", crouch = ""}            # and back again
-const WALK := 0.12 * SIZE        # metres a second at which the paws don't slide
-const RUN := 0.40 * SIZE
-const FACE := [0.1163, 0.050, 0.0, 0.1338]       # how far forward, how wide, how round and how high its face lies in the model
-const ROUND := 0.045 * SIZE      # its head is as big as this
-const TURNS := 5.5               # radians a second
-const HOPS := 1.25               # a leap: the speed of the clip,
-const LEAVES := 0.22             # when its paws leave the table,
+const LEAVES := 0.24             # in a leap: when its paws leave the ground, as a part of the clip,
 const LANDS := 0.80              # and when they are down again
 
+var breed: Dictionary
+var size := 1.0
+var round_ := 0.05               # its head is as big as this
 var player: AnimationPlayer
 var bones: Skeleton3D
 var skin: MeshInstance3D
-var face := KittenFace.new(FACE[1], FACE[2])
+var face: KittenFace
 var gaze := KittenGaze.new()
 var pose := "idle"               # what it does now
 var wanted := "idle"             # and what it should do in the end
@@ -30,25 +36,34 @@ var path := PackedVector2Array() # x, z: still to go
 var hurry := 1.0                 # 1 walks, 2 and more runs
 var way := 0.0                   # its yaw
 var facing := 0.0                # the yaw it wants in the end
-var ground := func(_p: Vector2) -> float: return 0.0          # how high the table is there
+var ground := func(_p: Vector2) -> float: return 0.0          # how high the table is there, or the ground
+var every := 1                   # a thrifty one moves its joints in every such frame only; 0: not at all, nobody looks
+var extra := ""                  # a clip it does once when it is there, before it does what is wanted: headbutt, stare
+var _thrifty := false
+var _frames := 0
+var _owed := 0.0                 # so many seconds behind its joints are because of that
 var _next := ""                  # the pose at the end of the clip that runs
 var _left := 0.0                 # and how much longer that takes
 var _high := 0.0
-var _hop := []                   # from where to where in the world, how high, and how far it is with it: 0 to 1
+var _hop := []                   # from where to where in the world, how high, how far it is with it (0 to 1), and how fast
 
 
-func _init() -> void:
-	var b: Node3D = (load(MODEL) as PackedScene).instantiate()
-	b.scale = Vector3.ONE * SIZE
+func _init(body := "kitten", paint := "kitten") -> void:
+	breed = BREEDS[body]
+	size = breed.size
+	round_ = breed.round * size
+	face = KittenFace.new(breed.face[1], breed.face[2])
+	var b: Node3D = (load("res://assets/cat/%s.glb" % body) as PackedScene).instantiate()
+	b.scale = Vector3.ONE * size
 	add_child(b)
 	player = b.find_children("*", "AnimationPlayer", true, false)[0]
 	bones = b.find_children("*", "Skeleton3D", true, false)[0]
 	skin = b.find_children("*", "MeshInstance3D", true, false)[0]
-	for c: String in LOOPS:
+	for c: String in LOOPS.filter(func(l: String) -> bool: return player.has_animation(l)):
 		player.get_animation(c).loop_mode = Animation.LOOP_LINEAR
 	var m := ShaderMaterial.new()
-	m.shader = preload("res://travelers/traveler.gdshader")
-	m.set_shader_parameter("paint", load("res://assets/cat/kitten.png"))
+	m.shader = preload("res://cat/cat.gdshader")
+	m.set_shader_parameter("paint", load("res://assets/cat/%s.png" % paint))
 	skin.material_override = m
 	bones.add_child(gaze)
 	var on := BoneAttachment3D.new()
@@ -56,7 +71,7 @@ func _init() -> void:
 	bones.add_child(on)
 	on.add_child(face)
 	var rest := bones.get_bone_global_rest(bones.find_bone("head"))
-	face.transform = rest.affine_inverse() * Transform3D(Basis(Vector3.UP, PI), Vector3(0, FACE[3], -FACE[0]))
+	face.transform = rest.affine_inverse() * Transform3D(Basis(Vector3.UP, PI), Vector3(0, breed.face[3], -breed.face[0]))
 	play("idle", 0.0)
 
 
@@ -66,6 +81,17 @@ func play(clip: String, blend := 0.2, speed := 1.0) -> void:
 	player.speed_scale = speed
 
 
+## its joints wait for `every`: for a cat that is mostly far away
+func thrifty() -> void:
+	_thrifty = true
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	bones.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+
+
+func knows(clip: String) -> bool:
+	return player.has_animation(clip)
+
+
 # ------------------------------------------------------------ what one can tell it
 
 func go(along: PackedVector2Array, then: String, look: float, speed := 1.0) -> void:
@@ -73,17 +99,19 @@ func go(along: PackedVector2Array, then: String, look: float, speed := 1.0) -> v
 	wanted = then
 	facing = look
 	hurry = speed
+	extra = ""
 
 
-## over what stands in between, in one leap
-func hop(to: Vector2, high: float, then: String, look: float) -> void:
+## over what stands in between, in one leap. `haste`: so much faster than usual
+func hop(to: Vector2, high: float, then: String, look: float, haste := 1.0) -> void:
 	path = PackedVector2Array()
 	wanted = then
 	facing = look
+	extra = ""
 	_left = 0.0
 	pose = "idle"
-	_hop = [position, Vector3(to.x, ground.call(to), to.y), high, 0.0]
-	play("pounce", 0.08, HOPS)
+	_hop = [position, Vector3(to.x, ground.call(to), to.y), high, 0.0, breed.hops * haste]
+	play("pounce", 0.08, breed.hops * haste)
 
 
 func be(what: String) -> void:
@@ -98,6 +126,7 @@ func put(at: Vector2, look: float, what: String) -> void:
 	facing = look
 	wanted = what
 	pose = what
+	extra = ""
 	_left = 0.0
 	_high = ground.call(at)
 	position = Vector3(at.x, _high, at.y)
@@ -119,7 +148,7 @@ func goal() -> Vector2:
 
 
 func settled() -> bool:
-	return not walking() and pose == wanted and _left <= 0.0
+	return not walking() and pose == wanted and _left <= 0.0 and extra == ""
 
 
 ## the dark where a face would be, in the world
@@ -129,21 +158,21 @@ func mouth() -> Vector3:
 
 ## a place on its back, in the world. 0: behind the head, 1: where the tail begins
 func back(t: float) -> Transform3D:
-	var names := ["neck", "spine_3", "spine_2", "spine_1", "pelvis"]
+	var names: Array = breed.back
 	var k := clampf(t, 0.0, 1.0) * (names.size() - 1.001)
 	var a := _joint(names[int(k)])
 	var b := _joint(names[int(k) + 1])
 	var along := (a - b).normalized()                          # towards the head
 	var up := global_basis.y
 	up = (up - along * up.dot(along)).normalized()
-	return Transform3D(Basis(up.cross(-along), up, -along).orthonormalized(), a.lerp(b, k - int(k)) + up * 0.034 * SIZE)
+	return Transform3D(Basis(up.cross(-along), up, -along).orthonormalized(), a.lerp(b, k - int(k)) + up * float(breed.fur) * size)
 
 
 ## the middle of its head in the world, behind the dark. Its -Z is where it looks
 func head() -> Transform3D:
 	var h := bones.find_bone("head")
 	var g := bones.global_transform * bones.get_bone_global_pose(h) * bones.get_bone_global_rest(h).affine_inverse()
-	return Transform3D(g.basis.orthonormalized(), g * Vector3(0, 0.1315, -0.085))
+	return Transform3D(g.basis.orthonormalized(), g * (breed.head as Vector3))
 
 
 func _joint(n: String) -> Vector3:
@@ -153,6 +182,13 @@ func _joint(n: String) -> Vector3:
 # ------------------------------------------------------------ how it does it
 
 func _process(dt: float) -> void:
+	if _thrifty:
+		_frames += 1
+		_owed += dt
+		if every > 0 and _frames % every == 0:
+			player.advance(_owed)
+			bones.advance(minf(_owed, 0.1))
+			_owed = 0.0
 	if _hop:
 		_leap(dt)
 		rotation.y = way
@@ -164,14 +200,19 @@ func _process(dt: float) -> void:
 		pose = _next
 		play(pose, 0.15)
 	if path.is_empty() and absf(angle_difference(way, facing)) < 0.05:
-		if pose != wanted:
-			_towards(wanted)
+		if extra and pose == "idle":
+			play(extra, 0.15)
+			_next = "idle"
+			_left = player.get_animation(extra).length
+			extra = ""
+		elif pose != wanted or extra:
+			_towards("idle" if extra else wanted)
 		elif pose == "idle":
 			play("idle")
 	elif pose != "idle":
 		_towards("idle")
 	elif path.is_empty():                                    # round on the spot
-		way = rotate_toward(way, facing, TURNS * 0.55 * dt)
+		way = rotate_toward(way, facing, breed.turns * 0.55 * dt)
 		play("walk", 0.15, 1.7)
 	else:
 		_step(dt)
@@ -189,6 +230,8 @@ func _towards(to: String) -> void:
 	else:
 		_next = DOWN[pose]
 		clip = OUT_OF[pose]
+		if pose == "loaf" and hurry < 1.5 and breed.has("rises"):      # it has time: a long stretch
+			clip = breed.rises
 	if clip == "":
 		pose = _next
 		play(pose, 0.2)
@@ -197,12 +240,12 @@ func _towards(to: String) -> void:
 	_left = player.get_animation(clip).length
 
 
-## the clip crouches, flies from LEAVES to LANDS (seconds of it) and lands
+## the clip crouches, flies from LEAVES to LANDS (parts of it) and lands
 func _leap(dt: float) -> void:
 	var a: Vector3 = _hop[0]
 	var b: Vector3 = _hop[1]
-	way = rotate_toward(way, atan2(a.x - b.x, a.z - b.z), TURNS * 2.5 * dt)
-	_hop[3] += dt * HOPS
+	way = rotate_toward(way, atan2(a.x - b.x, a.z - b.z), breed.turns * 2.5 * dt)
+	_hop[3] += dt * _hop[4] / player.get_animation("pounce").length
 	var t := clampf(inverse_lerp(LEAVES, LANDS, _hop[3]), 0.0, 1.0)
 	position = a.lerp(b, t) + Vector3.UP * 4.0 * _hop[2] * t * (1.0 - t)
 	if _hop[3] >= 1.0:
@@ -213,7 +256,7 @@ func _leap(dt: float) -> void:
 
 func _step(dt: float) -> void:
 	var runs := hurry >= 1.8
-	var speed := RUN * hurry / 1.8 if runs else WALK * hurry
+	var speed: float = size * (breed.run * hurry / 1.8 if runs else breed.walk * hurry)
 	var to := path[0] - at()
 	while to.length() < 0.012:
 		path.remove_at(0)
@@ -222,7 +265,7 @@ func _step(dt: float) -> void:
 		to = path[0] - at()
 	var goal := atan2(-to.x, -to.y)
 	var off := absf(angle_difference(way, goal))
-	way = rotate_toward(way, goal, TURNS * dt * (0.55 + off))
+	way = rotate_toward(way, goal, breed.turns * dt * (0.55 + off))
 	var on := speed * dt * clampf(1.25 - off * 0.9, 0.0, 1.0)           # first round, then on
 	var p := at() + to.limit_length(on)
 	_high = lerpf(_high, ground.call(p), 1.0 - exp(-14.0 * dt))

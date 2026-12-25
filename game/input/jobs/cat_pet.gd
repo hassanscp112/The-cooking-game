@@ -1,10 +1,10 @@
 extends HandJob
-## An empty hand on the kitten: press and stroke it. If it looks at you, you pat its head, or else its back down to the tail.
+## An empty hand on a cat: press and stroke it. If it looks at you, you pat its head, or else its back down to the tail.
 ## Never into the dark. A click is one stroke.
 
 const HAND := 0.030              # from its fur to the middle of the palm
 
-var _cat: Cat
+var _cat: CatSoul
 var _t := 0.0
 var _at := 0.0                   # 0 behind the head, 1 at the tail
 var _way := 0.0
@@ -19,7 +19,7 @@ func title() -> String:
 func fits_place(held: Item, hit: Dictionary) -> bool:
 	if held or hit.is_empty() or not hit.collider is KittenBody or not f._near(hit.position):
 		return false
-	_cat = f.cook.kitchen.get_node("Cat")
+	_cat = hit.collider.soul
 	return true
 
 
@@ -83,7 +83,7 @@ func _pat(dt: float, drag: Vector2) -> Transform3D:
 	var z := (f.cook.facing().z + Vector3.UP * 0.35 + right * 0.25)      # the arm comes from there
 	z = (z - y * z.dot(y)).normalized()
 	var x := y.cross(z)
-	var lift := Kitten.ROUND + HAND * 0.8 + 0.07 * smoothstep(0.3, 0.0, _t)
+	var lift := _cat.kit.round_ + HAND * 0.8 + 0.07 * smoothstep(0.3, 0.0, _t)
 	_cat.kit.gaze.nod = 0.05 * sin(_at)
 	return Transform3D(Basis(x, y, z), c.origin + y * lift + z * (0.010 + 0.010 * cos(_at)) + x * (_side + 0.008 * sin(_at)))
 
@@ -96,12 +96,17 @@ func near() -> float:
 	return 0.55
 
 
+## to one on the ground you go down on your knees
+func low() -> float:
+	return 0.30 if _cat.kit.position.y < 0.7 else 0.0
+
+
 func end(_moved: float, _seconds: float) -> void:
 	f.hand().push = 0.0
 
 
 func busy() -> bool:
-	if _t < 0.85:
+	if _t < 0.85 + low() * 2.6:                              # down to the ground takes a moment longer
 		return true
 	f.hand().mood = "rest"
 	return false

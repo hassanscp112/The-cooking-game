@@ -1,5 +1,5 @@
 class_name CatPaths
-extends RefCounted
+extends CatGrid
 ## Where on the counter a kitten fits, and how it gets there between everything that stands around.
 ## It asks the solid shapes, so it knows every station, crate and bowl without a list, also those that are built later.
 
@@ -14,8 +14,6 @@ const HIGHEST := 0.42                            # and so high: over a pot, not 
 const STEP := 1.8                                # a detour as long as this is better than a step onto something
 
 var space: PhysicsDirectSpaceState3D
-var grid := AStarGrid2D.new()
-var _wide := Vector2i(int(HALF.x / CELL) * 2 + 1, int(HALF.y / CELL) * 2 + 1)
 var _turn := 0
 var _high := _box(Vector3(0.082, TALL - LOW, 0.082))
 var _flat := _box(Vector3(0.082, LOW - 0.012, 0.082))
@@ -25,11 +23,8 @@ var _above := _box(Vector3(0.16, 0.30, 0.16))
 
 func _init(world: World3D) -> void:
 	space = world.direct_space_state
-	grid.region = Rect2i(Vector2i.ZERO, _wide)
-	grid.cell_size = Vector2(CELL, CELL)
-	grid.offset = -Vector2(_wide - Vector2i.ONE) * 0.5 * CELL
-	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	grid.update()
+	var many := Vector2i(int(HALF.x / CELL) * 2 + 1, int(HALF.y / CELL) * 2 + 1)
+	lay(-Vector2(many - Vector2i.ONE) * 0.5 * CELL, many, CELL)
 
 
 func _box(size: Vector3) -> PhysicsShapeQueryParameters3D:
@@ -79,10 +74,6 @@ func _see(c: Vector2i) -> void:
 		grid.set_point_weight_scale(c, STEP if _hits(_flat, p, 0.012, LOW) else 1.0)
 
 
-func cell(p: Vector2) -> Vector2i:
-	return Vector2i(((p - grid.offset) / CELL).round()).clamp(Vector2i.ZERO, _wide - Vector2i.ONE)
-
-
 ## nothing stands or lies here, not even a spoon. `less`: it may be this much tighter
 func roomy(p: Vector2, less := 0.0) -> bool:
 	(_round.shape as CylinderShape3D).radius = SITS - less
@@ -128,43 +119,6 @@ func hidden(p: Vector2, eyes: Vector3) -> bool:
 	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, Vector3(p.x, Kitchen.TOP + 0.13, p.y), 1 | Item.LAYER)).is_empty()
 
 
-## the way there, without corners. Empty: there is none. `near`: then as near as one gets
-func way(from: Vector2, to: Vector2, near := false) -> PackedVector2Array:
-	var a := cell(from)
-	var b := cell(to)
-	if a == b:
-		return PackedVector2Array([to])
-	var shut := grid.is_point_solid(a)                       # something was put down right on it: it still gets out
-	grid.set_point_solid(a, false)
-	var p := grid.get_point_path(a, b, near)
-	grid.set_point_solid(a, shut)
-	if p.size() < 2:
-		return PackedVector2Array()
-	p[0] = from
-	if cell(p[p.size() - 1]) == b:
-		p[p.size() - 1] = to
-	var short := PackedVector2Array([p[0]])                  # straight on wherever nothing is in between
-	var k := 0
-	while k < p.size() - 1:
-		var far := k + 1
-		var round_ := 0.0                                    # how much the way is so far, corner by corner
-		for j in range(k + 1, p.size()):
-			round_ += _much(p[j - 1], p[j])
-			if j > k + 1 and _much(p[k], p[j]) <= round_ * 1.03:
-				far = j
-		short.append(p[far])
-		k = far
-	var soft := PackedVector2Array()
-	for i in range(1, short.size()):
-		if i < short.size() - 1:
-			var most := CELL * 0.8
-			soft.append(short[i] + (short[i - 1] - short[i]).limit_length(most))
-			soft.append(short[i] + (short[i + 1] - short[i]).limit_length(most))
-		else:
-			soft.append(short[i])
-	return soft
-
-
 ## there is no way from here to `to`: the nearest free place to hop to over whatever stands around, and in y how high it has to jump. INF: none.
 ## It must be one from where it can walk on. `any`: or else simply the nearest
 func hop(from: Vector2, to: Vector2, any := false) -> Vector3:
@@ -208,18 +162,6 @@ func _jump(a: Vector2, b: Vector2) -> float:
 		if hit and p.distance_to(a) > 0.09:                  # out of a bowl that was put down on it, it just climbs
 			high = maxf(high, (hit.position.y - Kitchen.TOP + 0.02) / (4.0 * t * (1.0 - t)))
 	return high if high <= HIGHEST else INF
-
-
-## how long the straight way is, counting more what it has to step over. INF: something stands there
-func _much(a: Vector2, b: Vector2) -> float:
-	var n := maxi(1, ceili(a.distance_to(b) / (CELL * 0.5)))
-	var sum := 0.0
-	for i in range(1, n + 1):
-		var c := cell(a.lerp(b, float(i) / n))
-		if i < n and grid.is_point_solid(c):
-			return INF
-		sum += grid.get_point_weight_scale(c)
-	return sum / n * a.distance_to(b)
 
 
 ## is the way still open?
