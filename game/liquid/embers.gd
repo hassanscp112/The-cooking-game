@@ -18,21 +18,20 @@ func _ready() -> void:
 	iron.shader = preload("res://look/world.gdshader")
 	iron.set_shader_parameter("paint", preload("res://liquid/art/iron.png"))
 	iron.set_shader_parameter("tint", Color(0.34, 0.31, 0.30))
-	var pan := MeshInstance3D.new()
-	pan.mesh = _lathe([Vector2(0.0, 0.012), Vector2(0.13, 0.012), Vector2(0.185, 0.020), Vector2(WIDE, 0.044), Vector2(WIDE + 0.006, 0.043), Vector2(0.190, 0.012), Vector2(0.13, 0.004), Vector2(0.0, 0.004)], 24)
-	pan.material_override = iron
-	add_child(pan)
+	var all := SurfaceTool.new()                             # pan, lugs and feet are drawn in one go
+	all.append_from(_lathe([Vector2(0.0, 0.012), Vector2(0.13, 0.012), Vector2(0.185, 0.020), Vector2(WIDE, 0.044), Vector2(WIDE + 0.006, 0.043), Vector2(0.190, 0.012), Vector2(0.13, 0.004), Vector2(0.0, 0.004)], 24), 0, Transform3D())
+	all.index()                                              # the boxes are numbered, so it has to be too, or it is left out
 	for i in 3:                                              # three lugs carry the pot, three feet the pan
 		var a := TAU * i / 3.0 + 0.5
 		var d := Vector3(cos(a), 0, sin(a))
 		for part in [[Vector3(0.026, TALL - 0.006, 0.030), d * 0.118 + Vector3.UP * (TALL * 0.5 + 0.004)], [Vector3(0.024, 0.014, 0.024), d * 0.165 + Vector3.UP * 0.006]]:
-			var m := MeshInstance3D.new()
 			var b := BoxMesh.new()
 			b.size = part[0]
-			m.mesh = b
-			m.material_override = iron
-			m.transform = Transform3D(Basis(Vector3.UP, -a), part[1])
-			add_child(m)
+			all.append_from(b, 0, Transform3D(Basis(Vector3.UP, -a), part[1]))
+	var pan := MeshInstance3D.new()
+	pan.mesh = all.commit()
+	pan.material_override = iron
+	add_child(pan)
 	_bed.shader = preload("res://liquid/coals.gdshader")
 	_bed.set_shader_parameter("ash", preload("res://liquid/art/coals.png"))
 	var bed := MeshInstance3D.new()

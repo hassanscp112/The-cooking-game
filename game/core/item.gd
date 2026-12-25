@@ -149,6 +149,7 @@ func set_boss(who: int) -> void:
 
 func hold_changed() -> void:
 	quiet = 0.0
+	kitchen.shades.back(self)
 	if holders.is_empty() or not mine():
 		empty_out()
 	settle()
