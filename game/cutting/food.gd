@@ -16,6 +16,11 @@ var colour_out := Color.WHITE
 var traits := {}
 var steady := Vector3.INF        # while it is cut: where the blade is. The left hand keeps to the other side
 var steady_way := Vector3.LEFT   # which way is away from the blade, in the world
+var dice: Dice                    # chopped smaller, I am many chips: this is how they lie, see Mincer
+var ops := PackedVector4Array()   # every chop that made them
+var ops_shown := 0                # and how many of these can be seen by now
+var scattered := 0.0              # 0: the chips lie together .. 1: each on its own
+var stays_scattered := false
 var _paint: ShaderMaterial
 var _smooth: Array[CollisionShape3D] = []
 var _hull: CollisionShape3D       # a piece has edges: flat faces to lie on
@@ -176,6 +181,13 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	skin.mesh = mesh if mesh else l.to_mesh(at)
 	if _paint == null:
 		_paint = Foods.look(kind)
+	if dice or ops:
+		dice = null
+		ops.clear()
+		ops_shown = 0
+		scattered = 0.0
+		stays_scattered = false
+		_paint.shader = Foods.LOOK
 	_paint.set_shader_parameter("middle", at)
 	skin.material_override = _paint
 	skin.transform = Transform3D(form, Vector3.ZERO)
@@ -199,6 +211,7 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 			add_child(c)
 		elif not is_whole and c.get_parent():
 			remove_child(c)
+	_core = Vector3.INF
 	mass = maxf(0.002, l.volume * density)
 	_measure(_pts)
 	card = Cards.all[kind] if is_whole else _piece_card()
@@ -209,6 +222,99 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		center_of_mass = heart()
 	angular_damp = _calm()
 	quiet = 0.0
+
+
+# ------------------------------------------------------------ chopped smaller
+
+## how my chips lie from now on. `arrays`: their mesh, if it is a new one. `jump`: they tumble, instead of only parting
+func show_dice(d: Dice, arrays: Array, jump: bool) -> void:
+	if dice == null:
+		_paint.shader = Foods.DICED
+		_paint.set_shader_parameter("grown", form.inverse())
+		skin.transform = Transform3D()
+	dice = d
+	if arrays:
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Dice.FORMAT)
+		skin.mesh = m
+	var core := heart()
+	skin.mesh.custom_aabb = AABB(core - Vector3.ONE * 0.075, Vector3.ONE * 0.15)
+	_paint.set_shader_parameter("heart", d.hearts())
+	_paint.set_shader_parameter("rows", float(d.lead.size()))
+	var to := d.places(d.lead)
+	var from := d.places(d.was)
+	_paint.set_shader_parameter("to_p", to[0])
+	_paint.set_shader_parameter("to_q", to[1])
+	_paint.set_shader_parameter("from_p", from[0])
+	_paint.set_shader_parameter("from_q", from[1])
+	_paint.set_shader_parameter("core", core)
+	_paint.set_shader_parameter("hop", 0.014 if jump else 0.0)
+	_paint.set_shader_parameter("way_there", 0.0)
+
+
+func chips_go(t: float) -> void:
+	_paint.set_shader_parameter("way_there", t)
+
+
+## Each chip goes its own way, at most `far` from my middle and inside `wall`: x and z of its middle in the world, how wide, how
+## much they bob. `step`: how much of the way in this frame. Say it every frame while something moves
+func scatter(far: float, wall := Vector4(0, 0, 9, 0), step := 1.0) -> void:
+	if dice == null:
+		return
+	scattered = minf(1.0, scattered + step)
+	_paint.set_shader_parameter("far", far)
+	_paint.set_shader_parameter("wall", wall)
+	_paint.set_shader_parameter("apart", smoothstep(0.0, 1.0, scattered))
+
+
+func gather(step := 1.0) -> void:
+	scattered = maxf(0.0, scattered - step)
+	if dice:
+		_paint.set_shader_parameter("apart", smoothstep(0.0, 1.0, scattered))
+
+
+## The chips tumble into a low heap: that is my body now. `up`: which way is up, in my own space
+func mound(up: Vector3, wide: float) -> void:
+	var r := Dice.reach(lump.volume, wide)
+	var high := lump.volume / (PI * r * r * 0.42)
+	var low := INF
+	for q in _pts:
+		low = minf(low, q.dot(up))
+	var c := heart()
+	c -= up * (c.dot(up) - low)
+	var x := up.cross(Vector3.RIGHT if absf(up.x) < 0.7 else Vector3.BACK).normalized()
+	var z := x.cross(up)
+	_pts = PackedVector3Array()
+	for k in 8:
+		var a := TAU * k / 8.0
+		var out := x * cos(a) + z * sin(a)
+		_pts.append(c + out * r * 0.95)
+		_pts.append(c + out * r * 0.55 + up * high)
+	var h := ConvexPolygonShape3D.new()
+	h.points = _pts
+	h.margin = 0.0008
+	_hull.shape = h
+	_half = Vector3(r * 0.95, high * 0.5, r * 0.95)
+	_turn = Basis(x, up, x.cross(up))
+	_wide = r * 0.95
+	_thin = minf(_thin, high)
+	_core = c + up * high * 0.42
+	card = _piece_card()
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = _core
+	quiet = 0.0
+
+
+var _core := Vector3.INF          # the middle of the heap
+
+
+func is_heap() -> bool:
+	return _core != Vector3.INF
+
+
+## The player aims at me. A heap has to be lit as a whole, see Cuts.glow()
+func light(on: bool) -> void:
+	_paint.set_shader_parameter("lit", 1.0 if on else 0.0)
 
 
 ## the box around it that fits best among a few that are square to a cut face or to the vegetable
@@ -328,7 +434,7 @@ func round_part() -> float:
 
 ## the middle of its weight, in its own space
 func heart() -> Vector3:
-	return form * (lump.middle - mid)
+	return _core if ops and _core != Vector3.INF else form * (lump.middle - mid)
 
 
 ## from the world into the whole vegetable, as it grew: whatever pressed it since then is taken back
