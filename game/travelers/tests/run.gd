@@ -280,7 +280,7 @@ func _long_pieces() -> void:
 	k.add_child(grill)
 	k.parts.append(grill)
 	var dish := Stand.add(k, "dish", Vector3(0.3, 1.003, 0.47))
-	for it: Item in [dish, bowl(4)]:
+	for it: Item in [dish, bowl(3)]:
 		put(it, Vector3(0.3, 1.003, 0.47))
 		var one := Stand.add(k, "long_one", Vector3(0.3, 1.04, 0.47)) as Stand.SomeLongOne
 		var number := one.id
@@ -329,12 +329,12 @@ func _of_another_part() -> void:
 	k.add_child(rolls)
 	k.parts.append(rolls)
 	var dish := Stand.add(k, "dish", Vector3(0.3, 1.003, 0.47))
-	check("an empty plate is nothing to eat", g.food_in(dish).is_empty() and g.food_in(bowl(4)).is_empty(), [g.food_in(dish), g.food_in(bowl(4))])
+	check("an empty plate is nothing to eat", g.food_in(dish).is_empty() and g.food_in(bowl(3)).is_empty(), [g.food_in(dish), g.food_in(bowl(3))])
 	var t := guest()
 	await until(func() -> bool: return t.state == "waiting", 20.0)
 	await wait(1.5)
 	check("nobody takes an empty plate", t.state == "waiting" and dish.holders.is_empty() and not t._holding, t.state)
-	for it: Item in [dish, bowl(4)]:
+	for it: Item in [dish, bowl(3)]:
 		if it != dish:
 			put(it, Vector3(0.3, 1.003, 0.47))
 			t = guest()
