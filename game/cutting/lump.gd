@@ -217,6 +217,21 @@ static func _loops(next: Dictionary) -> Array[PackedVector3Array]:
 	return out
 
 
+## A clove out of its paper: the long dry neck stayed behind, only a short point is left above `high`
+func peeled(high: float) -> Lump:
+	var l := Lump.new()
+	l.p = p.duplicate()
+	l.n = n.duplicate()
+	l.uv = uv
+	l.t = t
+	for i in p.size():
+		if p[i].y > high:
+			l.p[i].y = high + (p[i].y - high) * 0.28
+			l.n[i] = Vector3(n[i].x, n[i].y / 0.28, n[i].z).normalized()
+	l.weigh()
+	return l
+
+
 ## What does not hang together any more after a cut, biggest first: a strip out of the middle of a hollow pepper is two strips.
 ## A stalk has a skin of its own, but it stays with what it grows on, and so does a room inside. Crumbs too small to see are gone
 func islands() -> Array[Lump]:
