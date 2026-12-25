@@ -95,7 +95,7 @@ func _ready() -> void:
 	_look.set_shader_parameter("grain", preload("res://roast/lamb_grain.png"))
 	_look.set_shader_parameter("fire_at", Clearing.FIRE + Vector3(0, 0.35, 0))
 	joint.roast = self
-	joint.setup("lamb_leg", kitchen.new_id(), Transform3D(), kitchen)
+	joint.setup("hung_leg", kitchen.new_id(), Transform3D(), kitchen)
 	kitchen.add_item(joint)
 	joint.skin.material_override = _look
 	joint.settle()

@@ -2,7 +2,7 @@ extends Node
 ## Plays by itself from a small script and takes pictures, so every change can be looked at.
 ##   godot res://tests/play.tscn -- OUT_DIR "start; on onion; click; shot a"
 ## Fingers: phone (show the buttons), touch K X Y, slide K X Y S, lift_finger K
-## Commands: start, title, wait S, on NAME [S] [x y z] (look at a thing), to X Y Z [S] (look at a place), down, up, click,
+## Commands: dish NAME, start, title, wait S, on NAME [S] [x y z] (look at a thing), to X Y Z [S] (look at a place), down, up, click,
 ##           drag X Y S (movement while a job runs), circle TURNS S, yaw A, pitch A, walk X Y S, sprint 0/1, hop, friend [S], where WORD, go X Z (stand there),
 ##           fill THING WHAT GRAMS [X Z], shot NAME, cam X Y Z TX TY TZ FOV, mycam, say, only KIND.., bring KIND.., season NAME GRAMS, faces WORD
 
@@ -69,7 +69,7 @@ func _report() -> void:
 
 
 func thing(n: String) -> Item:
-	if n.is_valid_int():                                     # its number
+	if n.is_valid_int():                                      # by its number: that is the same for all players
 		return main.kitchen.thing(int(n))
 	var k := int(n.get_slice("#", 1)) if "#" in n else 0
 	for it in main.kitchen.items:
@@ -101,6 +101,8 @@ func _do(c: String) -> void:
 			print("WHO ", " ".join(main.kitchen.items.map(func(i: Item) -> String: return "%s:%d:%.1f" % [i.kind, i.boss % 1000, minf(i.quiet, 9.9)])))
 		"bench":
 			await _bench()
+		"whose":                                            # who in the kitchen is drawn from here, the most first: draws, triangles, name
+			_whose()
 		"draws":                                            # draws NAME: how much there is to draw from here
 			await _draws(w[1])
 		"pace":                                             # pace NAME: what a frame has cost since the last one, only true without a picture
@@ -117,6 +119,11 @@ func _do(c: String) -> void:
 				_paces.clear()
 				_pace_at = Time.get_ticks_usec()
 			_paces.append(0.0)
+		"part":                                             # part TITLE 0|1: this station is put away, or brought, as when a traveler leaves it
+			if w[2] == "0":
+				main.kitchen.drop_part(w[1])
+			else:
+				main.kitchen.bring_part(w[1])
 		"hide":                                             # hide NODE: a part of the kitchen, or every thing of a kind; again shows it
 			for n in main.kitchen.get_children():
 				if n is Node3D and (n.name == w[1] or n is Item and n.kind == w[1]):
@@ -247,14 +254,14 @@ func _do(c: String) -> void:
 		"batch":
 			var b: Batch = main.kitchen.get_node("Bakery").batch(thing("trough"))
 			print("BATCH one %.2f off %.2f middle %.3v flour %.0f water %.0f high %.3f" % [b.one, b.off, b.middle(), b.flour(), b.water(), b.highest()])
-		"fill" when "=" not in c:                                             # fill trough flour 500 [x z]: it falls in there
+		"heap":                                             # heap trough flour 500 [x z]: it falls in there
 			var v := thing(w[1])
 			var at := v.global_transform * Vector3(float(w[4]) if w.size() > 5 else 0.0, 0.05, float(w[5]) if w.size() > 5 else 0.0)
 			main.kitchen.get_node("Bakery").pour_in(v, {w[2]: float(w[3])}, 20.0, at)
 		"doughs":                                           # what is in every dough
 			for it in main.kitchen.items:
 				if it is Dough:
-					print("DOUGH %d at %.2v g %.0f r %.3f tall %.3f kneaded %.2f tense %.2f puff %.2f wet %.2f floury %.2f cover %d mix %s loose %s" % [it.id, it.global_position, it.grams(), it.radius, it.tall, it.kneaded, it.tense, it.puff, it.wet(), it.floury, it.cover, it.mix, it.loose])
+					print("DOUGH %d at %.2v g %.0f r %.3f tall %.3f kneaded %.2f tense %.2f puff %.2f wet %.2f floury %.2f cover %d whirl %.1f fists %.3f mix %s loose %s" % [it.id, it.global_position, it.grams(), it.radius, it.tall, it.kneaded, it.tense, it.puff, it.wet(), it.floury, it.cover, it.whirl, it._fists, it.mix, it.loose])
 		"go":
 			var me := main.kitchen.my_cook()
 			me.place = Vector2(float(w[1]), float(w[2]))
@@ -349,6 +356,17 @@ func _do(c: String) -> void:
 					main.kitchen.remove_item(it.id)
 		"bare":                                             # nothing but the picture: no dot, no words
 			main.hud.visible = false
+		"eater":                                            # eater AROUND UP FAR: looks at what the first traveler has in its hands, 0 0 is straight from the front
+			for t: Traveler in main.kitchen.get_node("Guests").who.values():
+				var at := t.bowl.global_position + Vector3.UP * 0.06 if is_instance_valid(t.bowl) else t.global_position + Vector3.UP * 1.2
+				var way := t.global_basis.orthonormalized() * Basis(Vector3.UP, deg_to_rad(float(w[1]))) * Basis(Vector3.RIGHT, -deg_to_rad(float(w[2]))) * Vector3.BACK
+				main.title_cam.fov = 40
+				main.set_process(false)
+				main.title_cam.make_current()
+				main.view.use_camera(main.title_cam)
+				main.title_cam.look_at_from_position(at + way * float(w[3]), at)
+				print("EATER %s has %s, %.2f gone, face %s" % [t.state, t.bowl.kind if is_instance_valid(t.bowl) else "nothing", Ware.eaten(t.bowl) if is_instance_valid(t.bowl) else 0.0, t.face.shown])
+				break
 		"mycam":
 			main.set_process(true)
 			main.kitchen.my_cook().camera.make_current()
@@ -386,6 +404,9 @@ func _do(c: String) -> void:
 				sp.angle = float(w[2])
 		"roll":                                             # roll WHICH red|chicken|empty [S]: this roll of shawarma is new, and has turned over the fire for S seconds
 			main.kitchen.get_node("Shawarma").fresh_roll(int(w[1]), ["red", "chicken"].find(w[2]), float(w[3]) if w.size() > 3 else 61.0)
+		"aside":                                            # aside 1|0: the lying roll of shawarma makes room for a whole animal, or goes back on the spit
+			var sha: Shawarma = main.kitchen.get_node("Shawarma")
+			print("ASIDE ", sha.put_away(Transform3D(Basis(Vector3.UP, deg_to_rad(127.0)), Vector3(-6.15, 0.93, 4.85))) if w[1] == "1" else sha.put_back())
 		"panful":                                           # panful WHICH GRAMS [chicken]: so much shaved meat lies in the pan of this roll already
 			var full: Shawarma.Seat = main.kitchen.get_node("Shawarma").seats[int(w[1])]
 			for i in 400:
@@ -405,16 +426,16 @@ func _do(c: String) -> void:
 						var lo := fmod((k + i * 37) * 0.618034 + 0.3, 1.0)
 						much.add(PackedFloat32Array([Shawarma._breaks_at(lo), 0.020 + 0.012 * fmod(lo * 5.0, 1.0), 0.6, 0.55 + 0.45 * fmod(lo * 9.0, 1.0), float(w.size() > 6), 0.12 * fmod(lo * 3.0, 1.0), 0.0, lo]), 0, 0)
 				sw.fill(sw._handful(main.kitchen.new_id(), br.global_transform, Shavings.pack_strips(much.strips)), br)
-			print("STUFFED %d with %.0f g, %d pieces, %.3f high, all %s" % [br.id, Bundle.grams_in(br), sw._bundles[br.id].pile.strips.size(), sw.high_in(br), br.full()])
+			print("STUFFED %d with %.0f g, %d pieces, %.3f high, all %s" % [br.id, WrapFilling.grams_in(br), sw._bundles[br.id].pile.strips.size(), sw.high_in(br), br.full()])
 		"shaved":                                           # shaved: both rolls of shawarma, their pans and all handfuls in one line each
 			for st: Shawarma.Seat in main.kitchen.get_node("Shawarma").seats:
-				print("SHAVED %d slices %d cuts %d grams %d pan %d pieces %d angle %.2f" % [st.number, st.roll.kinds.size(), st.roll.cuts, st.roll.grams(), st.pile.grams, st.pile.strips.size(), st.angle()])
+				print("SHAVED %d slices %d cuts %d grams %d pan %d pieces %d angle %.2f lies %.2f %.2f" % [st.number, st.roll.kinds.size(), st.roll.cuts, st.roll.grams(), st.pile.grams, st.pile.strips.size(), st.angle(), st.load_.global_position.x, st.load_.global_position.y])
 			for it in main.kitchen.items:
 				if it is Shavings:
 					print("HANDFUL %d grams %d pieces %d at %.2f %.2f %.2f" % [it.id, it.grams(), it.pile.strips.size(), it.global_position.x, it.global_position.y, it.global_position.z])
 				if it is Flatbread and it.filling:
-					var bu: Bundle = main.kitchen.get_node("Shawarma")._bundles.get(it.id)
-					print("WRAP %d grams %d pieces %d shut %.2f high %.3f" % [it.id, Bundle.grams_in(it), bu.pile.strips.size() if bu else -1, it.roll.w, it.roll.z])
+					var bu: WrapFilling = main.kitchen.get_node("Shawarma")._bundles.get(it.id)
+					print("WRAP %d grams %d pieces %d shut %.2f high %.3f topped %d with %d" % [it.id, WrapFilling.grams_in(it), bu.pile.strips.size() if bu else -1, it.roll.w, it.roll.z, bu._bits.size() if bu else 0, it.filling.size()])
 		"coals":                                            # coals settled|full|empty: the manqal as after ten minutes, or filled but cold
 			var co: Coals = main.kitchen.get_node("Manqal").coals
 			if w[1] == "empty":
@@ -460,6 +481,11 @@ func _do(c: String) -> void:
 			var wr: Wraps = main.kitchen.get_node("Manqal").wraps
 			for id: int in wr.shuts:
 				print("WRAP %d shut %.2f of %.2f, room %.3f x %.3f, in it %s" % [id, wr.shuts[id].now, wr.shuts[id].goal, wr.shuts[id].size.x, wr.shuts[id].size.y, wr.fills[id].things().map(func(x: Item) -> String: return x.kind) if wr.fills.has(id) else []])
+		"meat":                                             # meat [WHEN]: one line with all there is of the kebab, to compare players. WHEN: at this second of the clock
+			while w.size() > 1 and Time.get_unix_time_from_system() < float(w[1]):
+				await get_tree().process_frame
+			print("AT %.1f %s holds %s and %s" % [fmod(Time.get_unix_time_from_system(), 1000.0), f.job, f.hand().held, f.other().held])
+			print("MEAT ", JSON.stringify(_meat()))
 		"heaps":                                            # every heap of mince, and what is in the basin
 			for it in main.kitchen.items:
 				if it is Mince or it is Basin:
@@ -553,6 +579,24 @@ func _do(c: String) -> void:
 			fl.high = DolmaStation._rim(thing("wide_pot"))
 			ds._turned_over(fl)
 			ds._opens(fl, float(w[-1]), 7, 0.5)
+		"spent":                                            # spent [NODE...]: what these parts of the kitchen, or all, take a frame, in thousandths of a second
+			for n in w.slice(1) if w.size() > 1 else main.kitchen.parts.map(func(p: Node) -> String: return p.name):
+				var node: Node = main.kitchen.get_node(n)
+				if not node.has_method("_process"):
+					continue
+				var all := []
+				for i in 240:
+					await get_tree().process_frame
+					var at := Time.get_ticks_usec()
+					node._process(0.0)
+					all.append((Time.get_ticks_usec() - at) / 1000.0)
+				all.sort()
+				print("SPENT %.3f middle %s worst %.3f" % [all[120], n, all[-1]])
+		"liq":                                              # liq VESSEL: what runs in it and how it looks
+			var bq := main.kitchen.get_node("Liquids") as Liquids
+			var bb: Brew = bq.brews.get(thing(w[1]).id)
+			var bf: Flow = bq.flows.get(thing(w[1]).id)
+			print("SAY liq ", bb.parts if bb else {}, " colour ", bb.colour() if bb else Color(), " cloud ", bb.cloud() if bb else 0.0, " shown ", bf.shown if bf else Color(), " busy ", bf.busy if bf else 0.0, " turn ", bf.turn if bf else 0.0, " spoon ", bf.spoon if bf else Vector4())
 		"rice":                                             # rice VESSEL GRAMS [drunk g] [done] [starch] [loose] [crust]: so much of it lies in there
 			var g := Grains.at(main.kitchen)
 			var n := func(i: int, or_: float) -> float: return float(w[i]) if w.size() > i else or_
@@ -594,6 +638,15 @@ func _do(c: String) -> void:
 				up.global_position = thing(w[1]).global_position + Vector3(0, 0.14, 0)
 		"fast":                                             # fast X: time runs X times as fast
 			Engine.time_scale = float(w[1])
+		"till":                                             # till packed|gripped|helped|turned|free: waits until rolls lie in the wide pot, or until the pot under the tray is that far; 30 s at most
+			var dl := DolmaStation.at(main.kitchen)
+			var until := Time.get_ticks_msec() + 30000
+			while Time.get_ticks_msec() < until:
+				var pf: PotFlip = dl.flips.values()[0] if dl.flips else null
+				if w[1] == "packed" and dl.packs.values().any(func(q: Pack) -> bool: return not q.empty()) or w[1] == "free" and pf == null \
+						or pf and (w[1] == "gripped" and pf.who != 0 or w[1] == "helped" and pf.helper != 0 or w[1] == "turned" and pf.turned):
+					break
+				await get_tree().process_frame
 		"door":                                             # looks at the grip of the clay stove's iron door
 			await _look(func() -> Vector3: return DolmaStation.at(main.kitchen).handle(), 0.3)
 		"meals":                                            # all rice and dolma there is, for comparing two players
@@ -884,7 +937,9 @@ func _do(c: String) -> void:
 			o.traits.back = {line = PackedVector3Array([Vector3(0, 0.05, -0.1), Vector3(0, 0.05, 0.1)]), deep = 0.02, opens = w[2]}
 		"becomes":                                           # becomes NAME: and now it does
 			print("TURN ", main.kitchen.get_node("Cuts").turn_into(thing(w[1]), thing(w[1]).traits.back.opens))
-		"movie", "draw":                                            # from here on every frame is drawn: for --write-movie
+		"draw":                                             # from here to the next shot every frame is drawn: water that is stirred needs that
+			RenderingServer.render_loop_enabled = true
+		"movie":                                            # from here on every frame is drawn: for --write-movie
 			RenderingServer.render_loop_enabled = true
 			print("FILM from picture ", Engine.get_process_frames())
 		"clear":                                            # the counter as in the real game: no loose vegetables
@@ -956,6 +1011,45 @@ func _bench() -> void:
 	await _draws("bench")
 
 
+func _whose() -> void:
+	var cam: Camera3D = main.view.view.get_camera_3d()
+	var planes := cam.get_frustum()
+	var out := {}
+	for n: Node in main.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if not g.is_visible_in_tree() or g.get_viewport() != main.view.view:
+			continue
+		var box := g.global_transform * g.get_aabb()
+		var gone: bool = g.visibility_range_end > 0.0 and cam.global_position.distance_to(box.get_center()) > g.visibility_range_end
+		for pl: Plane in planes:
+			gone = gone or pl.is_point_over(box.get_support(-pl.normal))
+		if gone:
+			continue
+		var m: Mesh = g.mesh if g is MeshInstance3D else g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else null
+		var times: int = 1 if not g is MultiMeshInstance3D else g.multimesh.visible_instance_count if g.multimesh.visible_instance_count >= 0 else g.multimesh.instance_count
+		if m == null or times == 0:
+			continue
+		var tris := 0
+		for i in m.get_surface_count():
+			tris += (m.surface_get_array_index_len(i) if m is ArrayMesh and m.surface_get_array_index_len(i) > 0 else m.surface_get_array_len(i) if m is ArrayMesh else (m.get_mesh_arrays()[Mesh.ARRAY_INDEX].size() if m is PrimitiveMesh else 0)) / 3 * times
+		var top: Node = g
+		while top.get_parent() and top.get_parent() != main and top.get_parent() != main.kitchen and top.get_parent() != main.view.view:
+			top = top.get_parent()
+		var who: String = "item %s" % top.kind if top is Item else String(top.name)
+		var l: Array = out.get_or_add(who, [0, 0])
+		l[0] += m.get_surface_count()
+		l[1] += tris
+	var names := out.keys()
+	names.sort_custom(func(x: String, y: String) -> bool: return out[x][0] > out[y][0])
+	var all := [0, 0]
+	for x: String in names:
+		all[0] += out[x][0]
+		all[1] += out[x][1]
+	print("WHOSE all ", all)
+	for x: String in names.slice(0, 45):
+		print("WHOSE %4d %7d %s" % [out[x][0], out[x][1], x])
+
+
 ## how much there is to draw from here
 func _draws(from: String) -> void:
 	RenderingServer.render_loop_enabled = true
@@ -1005,6 +1099,41 @@ func _look(at: Callable, secs: float) -> void:
 		var e := smoothstep(0.0, 1.0, minf(1.0, t / secs))
 		c.yaw = lerp_angle(yaw, c.yaw, e)
 		c.pitch = lerpf(pitch, c.pitch, e)
+
+
+## all there is of the kebab in numbers
+func _meat() -> Dictionary:
+	var mq: Manqal = main.kitchen.get_node("Manqal")
+	var sums := func(m: Meat) -> Dictionary:
+		var shape := 0.0
+		for i in m.a.size():
+			shape += m.a[i] * 1e4 * (i % 17)
+		var brown := 0.0
+		for b in m.brown:
+			brown += b / m.brown.size()
+		var done := 0.0
+		for b in m.done:
+			done += b / m.done.size()
+		return {grams = m.grams(), shape = shape, brown = brown, done = done, squeezed = m.squeezes, salt = m.mix.parts.get("~salt", 0.0)}
+	var out := {}
+	for it in main.kitchen.items:
+		if it is Skewer:
+			out["skewer %d" % it.id] = sums.call(it.meat) if not it.meat.bare() else {}
+			out["skewer %d" % it.id].merge({slot = mq.slot_of(it.id), pieces = (it as Skewer).pieces.things().size()})
+		elif it is Kebab:
+			out["kebab %d" % it.id] = sums.call(it.meat)
+			out["kebab %d" % it.id].dust = mq.dusting.on.get(it.id, [0, 0.0])[1]
+			out["kebab %d" % it.id].inside = it.inside.id if it.inside else -1
+		elif it is Mince or it is Basin:
+			out["%s %d" % [it.kind, it.id]] = {grams = it.mix.grams(), mixed = it.mix.mixed, worked = it.mix.worked, fine = it.mix.fine, high = it.mound.peak() * 100.0, wide = it.mound.reach() * 100.0}
+		elif Wraps.is_bread(it) and mq.wraps.shuts.has(it.id):
+			var fill := mq.wraps.fill_of(it)
+			out["bread %d" % it.id] = {shut = mq.wraps.shuts[it.id].goal, holds = fill.things().size() if fill else 0, x = it.global_position.x, z = it.global_position.z}
+	var hot := 0.0
+	for x in mq.coals.hot:
+		hot += x / mq.coals.hot.size()
+	out.coals = {hot = hot}
+	return out
 
 
 ## a bread over a skewer that nobody sees, for a while

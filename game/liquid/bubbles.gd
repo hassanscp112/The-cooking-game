@@ -62,8 +62,7 @@ func frame(top: Surface, flow: Flow, hot: float, c: Color, thick: float, dt: flo
 		if (i + _beat) % 4 == 0:
 			b[4] = flow.at(b[0])
 		b[0] += b[4] * dt
-		if (b[0] as Vector2).length() > 0.955:
-			b[0] = (b[0] as Vector2).normalized() * 0.955
+		b[0] = (b[0] as Vector2).limit_length(0.975 - b[3])      # not through the wall
 		if b[1] > b[2]:
 			burst.call(b[0], b[3])
 		else:

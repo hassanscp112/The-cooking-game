@@ -2,22 +2,22 @@
 # Two players at the rice and dolma table, twice. First one rolls two rows of vine leaves and packs them into the pot while the other scoops and
 # washes rice and opens the stove; a third player comes. Then one turns a full pot over while the other holds the far side, both fill a plate from the same tray at the same moment,
 # and a third one comes again. All of them have to have the same food in the same places.
-#   tests/dolma_two.sh            (needs `godot` on the path; about 70 seconds)
+#   tests/dolma_two.sh            (needs `godot` on the path; about 80 seconds)
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
-play() { timeout 80 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
+play() { timeout 100 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 ROW="on roll_board .3; wait .1; click; wait 1.7"
 play "start; off cloth_lid; pour wide_pot sour_red 1100 20; until 2; wait 1; tgo -0.085 -0.72; $ROW; $ROW; $ROW; wait .8; $ROW; $ROW; $ROW; wait .6; see; tgo -1.16 -0.62; on wide_pot .3 0 .05 0; wait .2; down; drag .16 0 .3; drag 0 .16 .3; drag -.16 0 .3; drag 0 -.16 .3; drag .16 0 .3; drag 0 .16 .3; drag -.16 0 .3; drag 0 -.16 .3; wait .6; up; wait .5; until 3; wait 7; meals; wait 1" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; wait 1; tgo -0.45 -0.75; on scoop .3; click; wait .8; on rice_sack .3 0 .24 0; click; wait 1.4; on wash_bowl .3; click; wait 2.8; on rice_sack .3 0 .24 0; click; wait 1.4; on wash_bowl .3; click; wait 2.8; tto -0.36 .88 -0.30; click; wait .9; see; tgo -1.16 -0.75; door; wait .2; see; down; drag 0 -.25 .5; up; wait .3; until 3; wait 7; meals; wait 1" b &
+play "wait 1; join 127.0.0.1; until 2; wait 1; tgo -0.45 -0.75; on scoop .3; click; wait .8; on rice_sack .3 0 .24 0; click; wait 1.4; on wash_bowl .3; click; wait 2.8; on rice_sack .3 0 .24 0; click; wait 1.4; on wash_bowl .3; click; wait 2.8; tto -0.36 .88 -0.30; click; wait .9; see; till packed; wait 1.5; tgo -1.16 -0.75; door; wait .2; see; down; drag 0 -.25 .5; up; wait .3; until 3; wait 7; meals; wait 1" b &
 sleep 0.5
-play "wait 21; join 127.0.0.1; until 3; wait 7; meals; wait 1" c &
+play "wait 24; join 127.0.0.1; until 3; wait 7; meals; wait 1" c &
 wait
 grep -hE "SCRIPT ERROR|rpc" "$T"/?; grep -H "^SEE" "$T"/?
 for n in a b c; do mv "$T/$n" "$T/${n}1"; done
-play "start; off cloth_lid; pack 34 0.2 1; rest 30; until 2; wait 1; tgo 0.95 -0.75; on big_tray .4; wait .2; click; wait 1; tgo -1.16 -0.62; on wide_pot .4 0 .05 0; wait .2; click; wait 1.1; on wide_pot .3 0 .1 0; wait .2; down; wait 1.6; drag 0 -.45 .6; wait .3; up; wait 1; on wide_pot .3 0 .05 0; wait .3; down; drag 0 -.6 2.2; up; wait 1; see; tgo 0.95 -0.80; to -0.69 .72 -2.87 .3; click; wait 1; see; tgo 0.65 -0.72; on plate#3 .3; click; wait .9; tgo -1.0 -0.68; on big_tray .3 0 .05 0; wait .3; click; wait 2; until 3; wait 5; meals; wait 1" a &
+play "start; off cloth_lid; pack 34 0.2 1; rest 30; until 2; wait 1; tgo 0.95 -0.75; on big_tray .4; wait .2; click; wait 1; tgo -1.16 -0.62; on wide_pot .4 0 .05 0; wait .2; click; wait 1.1; on wide_pot .3 0 .1 0; wait .2; down; till helped; wait .4; drag 0 -.45 .6; till turned; wait .3; up; wait 1; on wide_pot .3 0 .05 0; wait .3; down; drag 0 -.6 2.2; up; wait 1; see; tgo 0.95 -0.80; to -0.69 .72 -2.87 .3; click; wait 1; see; tgo 0.65 -0.72; on plate#3 .3; click; wait .9; tgo -1.0 -0.68; on big_tray .3 0 .05 0; wait 2; click; wait 2; until 3; wait 5; meals; wait 1" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; wait 1; tgo -1.16 0.80; on wide_pot .3 0 .05 0; wait 4.6; see; down; wait .8; see; wait 7.4; up; wait .2; tgo 0.60 -0.72; on plate#2 .3; click; wait .9; tgo -1.45 -0.60; wait .5; on big_tray .3 0 .05 0; wait .3; see; click; wait 2; until 3; wait 5; meals; wait 1" b &
+play "wait 1; join 127.0.0.1; until 2; wait 1; tgo -1.16 0.80; on wide_pot .3 0 .05 0; till gripped; wait .2; see; down; wait .8; see; till turned; till free; wait .3; up; wait 5; tgo 0.60 -0.72; on plate#2 .3; click; wait .9; tgo -1.45 -0.60; wait .5; on big_tray .3 0 .05 0; wait .3; see; click; wait 2; until 3; wait 5; meals; wait 1" b &
 sleep 0.5
 play "wait 22; join 127.0.0.1; until 3; wait 5; meals; wait 1" c &
 wait

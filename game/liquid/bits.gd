@@ -656,27 +656,10 @@ func adopt(o: Item, home: int, falls := false, at := Vector3.ZERO, speed := Vect
 		b.thing = o
 		b.seed_ = o.id * 1.7
 		things[o.id] = b
-		var box := o.skin.mesh.get_aabb()
-		b.mid = box.get_center()
-		var half := box.size * 0.5
-		var turn := Basis()
-		if o.has_method("box"):                              # a cut piece knows its own best box
-			half = o.call("box")[0]
-			turn = o.call("box")[1]
-		var thin := half.min_axis_index()
-		b.flat = half[thin]
-		b.size = maxf((half.x + half.y + half.z - half[thin]) * 0.5, 0.004)
-		var longest := maxf(half.x, maxf(half.y, half.z))
-		b.long = longest
-		b.little = longest < 0.057 and (longest < 0.04 or b.flat < 0.02)        # an onion or a big slice of meat can also be fished out by hand
-		b.ride = -b.flat * 0.65
-		b.down = b.flat * 2.0 + 0.030
+		_measure(b, o)
 		b.lean = o.global_basis.orthonormalized()
-		var way := (b.lean * turn.orthonormalized())[thin]       # its thin side, up or down, whichever is nearer
-		b.stand = Basis(Quaternion(way, Vector3.UP * (1.0 if way.y >= 0.0 else -1.0))) * b.lean if absf(way.y) < 0.9999 else b.lean
-		var most := 0.10 + 0.25 * smoothstep(0.4, 0.9, b.flat / b.size)      # a slice lies flat, a cube any way it likes
-		b.stand = (Basis.from_euler(Vector3(_rng.randf_range(-most, most), 0, _rng.randf_range(-most, most))) * b.stand).orthonormalized()
 		b.place = o.global_transform * b.mid
+		_settle(b, o)
 	else:
 		_in[b.home].erase(b)
 		_flying.erase(b)
@@ -697,6 +680,42 @@ func adopt(o: Item, home: int, falls := false, at := Vector3.ZERO, speed := Vect
 		_put(b)
 	elif liquids.tops.has(home):
 		_splash_in(b, liquids.tops[home], speed)
+
+
+## how big it is
+func _measure(b: Bit, o: Item) -> void:
+	var box := o.skin.mesh.get_aabb()
+	b.mid = box.get_center()
+	var half := box.size * 0.5
+	if o.has_method("box"):                                  # a cut piece knows its own best box
+		half = o.call("box")[0]
+	b.flat = half[half.min_axis_index()]
+	b.size = maxf((half.x + half.y + half.z - b.flat) * 0.5, 0.004)
+	b.long = maxf(half.x, maxf(half.y, half.z))
+	b.little = b.long < 0.057 and (b.long < 0.04 or b.flat < 0.02)        # an onion or a big slice of meat can also be fished out by hand
+	b.ride = o.call("rides") if o.has_method("rides") else -b.flat * 0.65
+	b.down = b.flat * 2.0 + 0.030
+
+
+## and how it will lie: its thin side up or down, whichever is nearer
+func _settle(b: Bit, o: Item) -> void:
+	var turn: Basis = o.call("box")[1] if o.has_method("box") else Basis()
+	var half: Vector3 = o.call("box")[0] if o.has_method("box") else o.skin.mesh.get_aabb().size * 0.5
+	var way := (b.lean * turn.orthonormalized())[half.min_axis_index()]
+	b.stand = Basis(Quaternion(way, Vector3.UP * (1.0 if way.y >= 0.0 else -1.0))) * b.lean if absf(way.y) < 0.9999 else b.lean
+	var most := 0.10 + 0.25 * smoothstep(0.4, 0.9, b.flat / b.size)      # a slice lies flat, a cube any way it likes
+	b.stand = (Basis.from_euler(Vector3(_rng.randf_range(-most, most), 0, _rng.randf_range(-most, most))) * b.stand).orthonormalized()
+
+
+## it has just lost a half: the rest of it swims on
+func refit(o: Item) -> void:
+	var b: Bit = things.get(o.id)
+	if b == null:
+		return
+	_measure(b, o)
+	_settle(b, o)
+	var pot := liquids.kitchen.thing(b.home) as Item
+	o.by_spoon = b.little or pot == null or Hollow.of(pot).brim.x < 0.1
 
 
 ## it is in: from here it goes on as it came

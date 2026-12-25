@@ -7,6 +7,8 @@ extends "res://tests/play.gd"
 ##   done X BROWN           every open carp is cooked and browned so far
 ##   eat SHARE              so much of every open carp is eaten
 ##   put KIND X Y Z         a new thing
+##   iron N AT KIND..       iron N has this on it and lies on the manqal at place AT, -1 not
+##   held N                 iron N is in the right hand
 ##   rings                  how the three rings are
 ##   season N               turmeric, salt and tamarind on it
 ##   haste X                the fire works so many times faster
@@ -89,6 +91,8 @@ func _do(c: String) -> void:
 				_sea()._warm(0.25)
 				for id: int in _sea().threads.on:
 					_sea().threads._cook(main.kitchen.thing(id), _sea().threads.on[id], 0.25)
+		"held":                                                  # held N: iron N is in the right hand
+			main.kitchen.grab(main.kitchen.my_cook().hands[0], main.kitchen.thing(Threads.FIRST + int(w[1])), Transform3D(Basis(), Vector3(0, 0.02, 0.06)))
 		"iron":
 			var s := main.kitchen.thing(Threads.FIRST + int(w[1])) as ThinSkewer
 			var mq: Manqal = main.kitchen.get_node("Manqal")

@@ -8,6 +8,9 @@ extends Node
 ## judge FACE EATS COINS [minds]   somebody takes orders and says how the food is: judge salty half 3 (eats: spits, half, all, bounce)
 ## gifts YAW KIND ID ...   they stand in a row, each with that bundle from evening/worth.gd on its back
 ## fish [DONE BROWN]   a grilled carp on the big tray by the fire, when game/seafood/ is here
+## brings ID       somebody comes with that bundle from evening/worth.gd on its back
+## scene NAME / cut   from here to there it is drawn: for films made with --write-movie
+## near X Z FAR    waits until the first one is that near to it
 ## why             says what the travelers think of the big tray
 ## orders          the game's own slips, judging and coins
 ## late            whoever waits falls asleep now
@@ -30,8 +33,15 @@ var running := false
 var dish := {}
 
 
+class NoDrops:
+	func drop(_at: Vector3, _v: Vector3, _size: float, _c: Color) -> void: pass
+	func splash(_at: Vector3, _c: Color, _strong: float, _wide := 0.0, _small := 1.0) -> void: pass
+
+
 class StandInSoup extends Node:                     # until the real soup is here
 	var dish := {}
+	var brews := {}
+	var drops := NoDrops.new()
 	func taste(b: Item) -> Dictionary: return dish.get(b.id, {}) if dish.get(b.id, {}).get("amount", 0.0) > 0.03 else {}
 	func drink(b: Item, part: float) -> void:
 		if dish.has(b.id): dish[b.id].amount = maxf(0.0, dish[b.id].amount - part)
@@ -209,6 +219,19 @@ func _do(c: String) -> void:
 					t.lean = Vector3(0.40, 0, 0)
 					t.state = "bringing"
 					x += 0.95
+		"brings":                                       # brings ID: somebody comes with that bundle from evening/worth.gd on its back
+			main.kitchen.get_node("Evening").gifts.bring(0, w[1])
+			g.call_one(w[1])
+		"scene":                                        # scene NAME / cut: for a film with --write-movie; what lies between two scenes isn't drawn
+			RenderingServer.render_loop_enabled = true
+			print("SCENE %s %d" % [w[1], Engine.get_process_frames()])
+		"near":                                         # near X Z FAR: waits until the first one is that near
+			while first() and Vector2(first().global_position.x - float(w[1]), first().global_position.z - float(w[2])).length() > float(w[3]):
+				await get_tree().process_frame
+		"cut":
+			print("CUT %d" % Engine.get_process_frames())
+			await get_tree().process_frame
+			RenderingServer.render_loop_enabled = false
 		"fish":                                         # fish [DONE BROWN]: a grilled carp lies on the big tray (game/seafood/)
 			(load("res://travelers/tests/things.gd") as GDScript).grilled(main.kitchen, float(w[1]) if w.size() > 1 else 1.0, float(w[2]) if w.size() > 2 else 0.5)
 		"why":                                          # why does nobody come to the big tray?

@@ -75,6 +75,11 @@ func _ready() -> void:
 	RenderingServer.multimesh_set_physics_interpolated(pieces.multimesh.get_rid(), false)
 
 
+## Deep in a pot or in a basket nobody misses their shadows, and a weak phone draws only half as much
+func no_shade() -> void:
+	pieces.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func count(n: int) -> void:
 	pieces.multimesh.visible_instance_count = n
 

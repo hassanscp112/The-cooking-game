@@ -10,13 +10,18 @@ var cups: VegView                # vegetables and ribs, once there are any
 var _born: Array[float] = []
 var _from: Array[Vector3] = []
 var _wait := 0.0
+var _deep := false
 var _small := false              # a portion on a plate, seen from near
 
 
-func _init(p: Pack) -> void:
+## `deep`: in a pot, not on a tray
+func _init(p: Pack, deep := false) -> void:
 	pack = p
+	_deep = deep
 	_small = not p.walls.is_empty()
 	rolls = WrapsView.new(16 if _small else 120, not _small)
+	if deep:
+		rolls.no_shade()
 	add_child(rolls)
 	_box()
 
@@ -60,6 +65,16 @@ var _rim := 0.0
 var _go: Array[float] = []
 
 
+## where the steam comes out of it
+func level() -> float:
+	if _level < 0.0:
+		_level = maxf(pack.level(), 0.0)
+	return _level
+
+
+var _level := -1.0
+
+
 func frame(dt: float, near: bool) -> void:
 	if _free >= 0.0:
 		_free += dt
@@ -89,6 +104,7 @@ func frame(dt: float, near: bool) -> void:
 		return
 	_wait = 0.6
 	pack.changed = false
+	_level = -1.0
 	draw()
 
 
@@ -106,6 +122,8 @@ func draw() -> void:
 			t = _path(_was[i], t, _go[i] if i < _go.size() else 0.0)
 		if cups == null and not w.rolled():
 			cups = VegView.new(16 if _small else 60, true)
+			if _deep:
+				cups.no_shade()
 			add_child(cups)
 			_box()
 		if w.fill and not dyed:

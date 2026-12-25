@@ -12,7 +12,7 @@ play barrow "go -5.95 7.1; to -6.35 .44 7.8 .5; $tap; wait 1; forest a; $round; 
 play saw "beside 39502 .5 .6 .4; $tap; trunk 0 1 .4; finger 1 .5 .5; wait .1; $pull; $pull; $pull; lift_finger 1; wait .5; forest a" &
 play axe "beside 39500 -.1 .8 .4; $tap; go -5.5 5.7; to -6.4 .3 5.2 .3; $tap; wait .5; to -6.2 .64 6.4 .3; finger 1 .5 .5; wait .7; lift_finger 1; wait 1; forest a" &
 wait
-play basket "beside 39510 .7 .5 .5; $tap; find mint 0; finger 1 .5 .5; wait 1.2; lift_finger 1; wait 1; forest a; go -.6 -.9; to -.68 .93 -.16 .4; $round; forest b; to -.68 .93 -.16 .4; $tap; wait 2; forest c; go 0 8; yaw 0; pitch -1; wait .3; $round; forest d; $tap; forest e" &
+play basket "beside 39510 .7 .5 .5; $tap; find mint 0; finger 1 .5 .5; wait 1.2; lift_finger 1; wait 1; forest a; go -.6 -.9; to -.55 1.0 .42 .4; $round; forest b; to -.55 1.0 .42 .4; $tap; wait 2; forest c; go 0 8; yaw 0; pitch -1; wait .3; $round; forest d; $tap; forest e" &
 play truffle "beside 39510 .7 .5 .5; $tap; find truffle 0; finger 1 .5 .5; slide 1 .56 .5 .3; slide 1 .44 .5 .4; slide 1 .56 .5 .3; slide 1 .44 .5 .4; slide 1 .56 .5 .3; lift_finger 1; wait .6; finger 1 .5 .5; wait 1.5; lift_finger 1; wait 1; forest a" &
 wait
 grep -h "SCRIPT ERROR" -A3 "$T"/*.txt | head

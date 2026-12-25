@@ -173,7 +173,7 @@ func _bake_one(b: Flatbread, pans: Node, hot: Dictionary, dt: float) -> void:
 	b.show_baking()
 	var set_ := minf(o.mean(o.done, 0), o.mean(o.done, 1))
 	if lies and not b.mix.is_empty():
-		b.blows = smoothstep(0.52, 0.80, set_) * smoothstep(0.40, 0.65, below) * smoothstep(0.011, 0.006, b.thick)
+		b.blows = smoothstep(0.46, 0.68, set_) * smoothstep(0.40, 0.65, below) * smoothstep(0.011, 0.006, b.thick)
 		b._awake = maxf(b._awake, 0.5)
 	elif b.blows > 0.0:
 		b.blows = 0.0
@@ -315,9 +315,11 @@ func eats(it: Item) -> Dictionary:
 		m.done = maxf(m.done, 1.0)
 		m.brown = maxf(m.brown, 0.3)
 	var bites := [m]
+	var is_ := ["wrap" if b.shut() else "bread", "iron"]
 	for e in b.filling:
 		bites.append_array(e.get("bites", []))
-	return {what = "wrap" if b.shut() else "bread", how = "iron", bites = bites}
+		is_ = e.get("dish", is_)                             # a filling may say what the bread becomes with it: [what, how], see cooking/dish.gd
+	return {what = is_[0], how = is_[1], bites = bites}
 
 
 func pack() -> int:

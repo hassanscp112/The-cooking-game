@@ -202,6 +202,27 @@ func _ball() -> void:
 	k.release(f.hand())
 	k.vanish(p)
 	await wait(0.4)
+	# every ball lies there turned another way: the hand comes from its own side all the same, and the idle one hangs beside you
+	var bent := 0.0
+	var sunk := 9.0
+	for i in 4:
+		await look(func() -> Vector3: return basin.global_position + Vector3.UP * 0.05)
+		await click()
+		await wait(1.0)
+		if not hold() is Patty:
+			break
+		var h := f.hand()
+		var arm := k.my_cook().shoulder(1.0) - h.shown.origin
+		var z := h.shown.basis.z
+		bent = maxf(bent, absf(angle_difference(atan2(arm.x, arm.z), atan2(z.x, z.z))))
+		sunk = minf(sunk, k.table_gap(Vector2(f.other().shown.origin.x, f.other().shown.origin.z)))
+		p = hold() as Patty
+		k.release(f.hand())
+		k.vanish(p)
+		await wait(0.4)
+	check("four balls, and the wrist is never twisted", bent < 0.7, bent)
+	check("the idle hand is not in the stump", sunk > 0.0, sunk)
+	basin.fill_with(Manqal.first_mix().take(1200.0))
 	f.grip = true
 	await look(func() -> Vector3: return basin.global_position + Vector3.UP * 0.05)
 	await wait(1.2)
