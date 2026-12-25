@@ -1,7 +1,7 @@
 class_name BigLadle
 extends Item
 ## The long ladle in the big pot. It has a weight of its own: hands pull at it, the soup holds it back, and once the soup turns it takes the ladle along.
-## One cook gets it going slowly, friends at the same shaft get it going fast. Let go, and it rides on with the soup, leaning on the rim.
+## One cook gets it going slowly, friends at the same shaft get it going fast. Let go, and it leans on the rim and sways in the soup, which turns on alone.
 ##
 ## Everybody works this out alone from who pulls where. That is all that is told; whoever has pulled longest also says how it really stands.
 
@@ -49,11 +49,11 @@ func stand_in(v: BigPot) -> void:
 
 
 func calm() -> void:
-	p = Vector2(0.10, -0.24)
 	u = Vector2.ZERO
 	var c := Places.GROUND.big_pot.cook - Places.GROUND.big_pot.at as Vector2
 	_over = c.normalized().rotated(-0.3)
 	lean = _over
+	p = _over * -0.17
 	held = 0.0
 	pulls.clear()
 	if pot:
@@ -211,8 +211,7 @@ func _move(h: float, f: Flow, wide: float) -> void:
 	var thick := f.thick if f else 0.0
 	var with := f.at(p / wide, false, 0.3) * wide if f else Vector2.ZERO
 	a -= (u - with) * SOUP * (1.0 + thick)
-	if pulls.is_empty():
-		a -= u * 0.8                                         # the shaft rubs on the rim
+	a += ((_over * -0.17 - p) * 14.0 - u * 1.5) * (1.0 - held)      # let go: it sinks down across from where it leans, and the soup only sways it. The shaft never swings round into a face
 	u += a * h
 	p += u * h
 	var out := p.normalized()
