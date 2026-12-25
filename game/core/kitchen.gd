@@ -414,7 +414,7 @@ func take_table(spot: String) -> void:
 
 ## at the table or beside a pot, where one stops and works
 func by_work(p: Vector2, near: float) -> bool:
-	return table_gap(p) < near or blocks.any(func(b: Vector3) -> bool: return p.distance_to(Vector2(b.x, b.y)) < b.z + near)
+	return table_gap(p) < near or blocks.any(func(b: Vector3) -> bool: return p.distance_to(Vector2(b.x, b.y)) < b.z + near - 0.12)      # they are bigger than what stands there, see pantry.gd
 
 
 ## what feet stand on: the ground, or a log if they are up there already

@@ -42,7 +42,7 @@ func _before(mouth: Vector3) -> Vector3:
 			var box: AABB = c.shape.get_debug_mesh().get_aabb()
 			far = maxf(far, (t * box.get_support((t.basis.inverse() * way).normalized())).dot(way))
 	far += 0.0 if it.kind in Stable.LIKES else Stable.CAREFUL
-	return from + way * clampf(to.length() - far, 0.10 - (b * h.use.origin).dot(way), LONG + h.grip.origin.length())      # your hand is no nearer to you with a long pan
+	return from + way * clampf(to.length() - far, 0.28 - (b * h.use.origin).dot(way), LONG + h.grip.origin.length())      # your hand is no nearer to you with a long pan
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:
@@ -58,7 +58,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	if f.hand().held == null:                                # taken out of the hand
 		return Transform3D(f.hand().aim.basis, _spot)
 	_spot = _spot.lerp(_before(_horse.mouth()), 1.0 - exp(-6.0 * dt))        # its head comes and goes
-	return Transform3D(f._turned(_spot, false), _spot)       # turned along the arm, so the wrist stays straight
+	return Transform3D(f._turned(_horse.mouth(), false), _spot)       # turned along the arm as if it reached all the way: close to you that would swing about
 
 
 func work_at() -> Vector3:
