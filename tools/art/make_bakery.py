@@ -261,6 +261,7 @@ def dumpling():
     a = z * 26
     v[:, 0], v[:, 1] = v[:, 0] * np.cos(a) - v[:, 1] * np.sin(a), v[:, 0] * np.sin(a) + v[:, 1] * np.cos(a)
     v[:, 1] -= v[:, 1].min()
+    v *= 1.35                                                                           # as big as a walnut, or nobody sees it in the pot
 
     def paint(p, n):
         return np.broadcast_to(hexc('#c9b083'), p.shape).copy()

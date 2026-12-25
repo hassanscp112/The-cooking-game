@@ -19,6 +19,11 @@ var cards := {
 	flatbread = {bakes = true, own = "res://dough/flatbread.gd", model = "", mass = 0.095, sound = "soft", carry = Vector3(18, 0, 0), eaten = {how = "bite", from = Vector3(0, 0, -0.171), to = Vector3(0, 0, 0.171)},
 		solid = [{box = Vector3(0, -0.0033, 0), half = Vector3(0.125, 0.0043, 0.160), base = -0.0065}], grips = [{edge = Vector2(0.124, 0.159), y = -0.0033}]},
 	ribbons = {own = "res://dough/ribbons.gd", model = "", mass = 0.3, sound = "soft", fixed = true, solid = [{can = 0.0, to_y = 0.02, r = 0.05}], grips = [{rim = 0.05, y = 0.02}]},
+	shaped_dough = {own = "res://dough/shaped_dough.gd", model = "", mass = 0.1, sound = "soft", goes_in = true, solid = [{box = Vector3(0, 0.01, 0), half = Vector3(0.04, 0.01, 0.01), base = 0.0}], grips = [{ball = Vector3(0, 0.02, 0), r = 0.02}]},
+	bread_stick = {own = "res://dough/bread_stick.gd", model = "Stick", file = FILE, paint = PAINT, mass = 0.09, sound = "wood", solid = [{bar = Vector3(0, 0, 0.120), to = Vector3(0, 0, -0.562), r = 0.0085}],
+		grips = [{bar = Vector3(0, 0, 0.112), to = Vector3(0, 0, 0.020), r = 0.0088, back = Vector3(0.35, 1, 0), diag = 30.0, any = true}], carry = Vector3(20, 0, 0)},
+	dumpling = {model = "Dumpling", file = FILE, paint = PAINT, own = "res://dough/dumpling.gd", mass = 0.014, sound = "soft", food = true, goes_in = true, small = true, palm = 14.0, solid = [{bar = Vector3(0, 0.012, -0.0075), to = Vector3(0, 0.012, 0.0075), r = 0.012}],
+		grips = [{ball = Vector3(0, 0.012, 0), r = 0.018}], eaten = {how = "bite", sound = "grab", loud = 0.3}},
 	flour_bin = {own = "res://dough/bin.gd", model = "", mass = 30.0, sound = "soft", fixed = true, grains = {flour = 3450.0}, refills = true,
 		solid = [{wall = [[0.118, 0.060], [0.131, 0.150], [0.133, 0.186]], thick = 0.004, floor = 0.010}, {box = Vector3(0, 0.080, 0), half = Vector3(0.140, 0.080, 0.215)}],
 		heap = [[0.090, 0.012], [0.118, 0.080], [0.131, 0.186]], grips = [{rim = 0.133, y = 0.18}]},
@@ -32,3 +37,13 @@ const JUG := [[0.055, 0.012], [0.078, 0.060], [0.086, 0.105], [0.075, 0.140], [0
 const JUG_SOLID := [{wall = [[0.044, 0.165], [0.040, 0.200], [0.042, 0.264]], thick = 0.008, floor = 0.160}, {can = 0.0, to_y = 0.03, r = 0.066}, {can = 0.03, to_y = 0.16, r = 0.088},
 	{bar = Vector3(0.124, 0.122, 0), to = Vector3(0.153, 0.174, 0), r = 0.009}, {bar = Vector3(0.154, 0.178, 0), to = Vector3(0.144, 0.235, 0), r = 0.009}]
 const JUG_GRIPS := [{bar = Vector3(0.151, 0.166, 0), to = Vector3(0.151, 0.218, 0), r = 0.010, back = Vector3(1, 0, 0), diag = 8.0, mug = true}]
+
+var foods := {
+	dumpling = {axis = 2, hard = 0.002, skins = 0, snap = 1.0, glide = 1.0, saw = false, opens = 0.06, falls = 0.6, out = Color(0.86, 0.80, 0.66), juice = 0.05, density = 1190.0, spray = 0.0, sound = "soft", paint = PAINT},
+}
+var shapes := {
+	dumpling = {spine = [Vector3(0, 0.012, 0.0055), Vector3(0, 0.012, 0.010), Vector3(0, 0.012, 0.012), Vector3(0, 0.012, 0.012), Vector3(0, 0.012, 0.0116), Vector3(0, 0.012, 0.0119), Vector3(0, 0.012, 0.0124), Vector3(0, 0.012, 0.0105), Vector3(0, 0.012, 0.0055)], from = -0.019, to = 0.020},
+}
+var drinks := {
+	dumpling = {colour = Color(0.86, 0.80, 0.66), tint = 0.4, thick = 0.9, fat = 0.0, cloud = 0.6},      # its flour makes the soup a little creamy
+}

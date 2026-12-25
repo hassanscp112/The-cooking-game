@@ -17,6 +17,7 @@ var _tell := {}                  # dough id -> seconds until the host's shape co
 var dust: FlourDust              # the flour on the board
 var breads: Breads
 var slices: NoodleCuts
+var sticks: Sticks
 var pot: Pantry.Crate            # the leaven pot: point at it and you mean the old dough in it
 
 
@@ -46,11 +47,14 @@ func _ready() -> void:
 	slices = NoodleCuts.new()
 	add_child(slices)
 	slices.set_up(self)
+	sticks = Sticks.new()
+	add_child(sticks)
+	sticks.set_up(self, PIN + plan.size() + 1, on(0.63, 0.275))
 
 
 ## what is in a bread, for whoever judges it, see cooking/dish.gd
 func eats(it: Item) -> Dictionary:
-	return breads.eats(it)
+	return sticks.eats(it) if it is BreadStick else breads.eats(it)
 
 
 ## the leaven pot stands fast. What is taken out of it comes up again
@@ -258,7 +262,7 @@ static func _numbers(w: Array, many: int) -> bool:
 
 ## for a friend who comes later
 func pack() -> Dictionary:
-	var out := {dust = dust.pack(), breads = breads.pack(), leaven = pot.ids[0] if kitchen.thing(pot.ids[0]) and kitchen.thing(pot.ids[0]).shelved else 0}
+	var out := {dust = dust.pack(), breads = breads.pack(), sticks = sticks.pack(), leaven = pot.ids[0] if kitchen.thing(pot.ids[0]) and kitchen.thing(pot.ids[0]).shelved else 0}
 	for id: int in batches:
 		out[id] = batches[id].pack()
 	return out
@@ -267,6 +271,7 @@ func pack() -> Dictionary:
 func unpack(w: Dictionary) -> void:
 	dust.unpack(w.dust)
 	breads.unpack(w.get("breads", 0))
+	sticks.unpack(w.get("sticks", 0))
 	pot.gone[0] = 0.0
 	if w.leaven:
 		_old(w.leaven)
@@ -280,7 +285,9 @@ func unpack(w: Dictionary) -> void:
 ## everything from the start. Only the host is asked
 func tidy() -> void:
 	for it: Item in kitchen.items.duplicate():
-		if it is Dough and it.id != PIN + 1 and it.holders.is_empty() and not it.shelved:
+		if (it is Dough and it.id != PIN + 1 or it is ShapedDough) and it.holders.is_empty() and not it.shelved:
+			kitchen.vanish(it)
+		elif it is BreadStick and it.holders.is_empty() and not it.id in sticks.jar.ids:
 			kitchen.vanish(it)
 		elif it is Cloth:
 			cover(it, null)
@@ -594,6 +601,40 @@ func _part(d: Dough, how: String, w: Array, id: int) -> Dough:
 func _hear_part(id: int, how: String, w: Array, new_id: int) -> void:
 	if kitchen.thing(id) is Dough and kitchen.thing(new_id) == null and _numbers(w, {cut = 4, tear = 6}.get(how, -1)):
 		_part(kitchen.thing(id), how, w, new_id)
+
+
+## A dumpling is pinched off the dough that somebody holds, and falls from here. Null: that was the last of it, and it isn't dough any more
+func pinch(d: Item, at: Transform3D, speed: Vector3) -> Dumpling:
+	var id := kitchen.new_id()
+	var o := _pinch(d, id, at)
+	o.set_boss(kitchen.me())
+	o.fly(speed, Vector3(randf_range(-9, 9), randf_range(-4, 4), randf_range(-9, 9)))
+	if _friends():
+		_hear_pinch.rpc(d.id, id, at)
+	if d.call("grams") < Dumpling.GRAMS * 0.6:
+		kitchen.vanish(d)
+	return o
+
+
+func _pinch(d: Item, id: int, at: Transform3D) -> Dumpling:
+	var all: float = d.call("grams")
+	var share := minf(Dumpling.GRAMS / maxf(all, 0.1), 1.0)
+	if all < Dumpling.GRAMS * 1.6:                           # the rest of it goes along
+		share = 1.0
+	var o := kitchen.make(Dumpling.KIND, id, at) as Dumpling
+	o.made_of(d, share)
+	if Morsels.at(kitchen) and kitchen.host():
+		Morsels.at(kitchen).tell(o, {mix = Dough.known(o.mix)})
+	d.call("less", share)
+	Sfx.play("dough_pull", at.origin, 0.35, randf_range(1.25, 1.5))
+	return o
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_pinch(id: int, new_id: int, at: Transform3D) -> void:
+	var d := kitchen.thing(id)
+	if (d is Dough or d is ShapedDough) and kitchen.thing(new_id) == null and at.is_finite():
+		_pinch(d, new_id, at).set_boss(multiplayer.get_remote_sender_id())
 
 
 ## What touches a dough while it is kneaded becomes part of it. Only the host decides that

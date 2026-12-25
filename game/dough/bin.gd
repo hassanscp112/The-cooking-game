@@ -11,7 +11,6 @@ static var _net: ArrayMesh
 var _mat := ShaderMaterial.new()
 var _view: HeapView
 var _flour := MeshInstance3D.new()
-var _aimed := false
 
 
 func _dress() -> void:
@@ -29,10 +28,12 @@ func _dress() -> void:
 	skin.add_child(_flour)
 
 
+## somebody points at it. Only its own shader knows its shape, so nothing else may be drawn over it
+func light(on: bool) -> void:
+	_mat.set_shader_parameter("aimed", 1.0 if on else 0.0)
+
+
 func _process(_dt: float) -> void:
-	if (skin.material_overlay != null) != _aimed:
-		_aimed = not _aimed
-		_mat.set_shader_parameter("aimed", 1.0 if _aimed else 0.0)
 	var g := Grains.at(kitchen)
 	var v: HeapView = g.views.get(id) if g else null
 	if v == _view or v == null:

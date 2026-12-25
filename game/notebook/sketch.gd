@@ -41,6 +41,7 @@ const FOODS := {
 	peas = ["beads", Color(0.48, 0.60, 0.22), Color(0.66, 0.76, 0.38)], bulgur = ["grains", Color(0.78, 0.60, 0.32), Color(0.88, 0.74, 0.46)],
 	chickpeas = ["beads", Color(0.86, 0.70, 0.40), Color(0.95, 0.84, 0.58)], flour = ["heap", Color(0.95, 0.92, 0.84), Color(0.99, 0.97, 0.92)],
 	bread = ["slice", Color(0.72, 0.46, 0.22), Color(0.92, 0.78, 0.52)], flatbread = ["round", Color(0.90, 0.74, 0.47), Color(0.64, 0.40, 0.20)],
+	dumpling = ["round", Color(0.90, 0.83, 0.68), Color(0.98, 0.94, 0.84)],
 	dough = ["lump", Color(0.93, 0.84, 0.66), Color(0.98, 0.93, 0.80)], noodles = ["nest", Color(0.93, 0.80, 0.50), Color(0.98, 0.90, 0.68)],
 	walnut = ["nut", Color(0.62, 0.43, 0.25), Color(0.80, 0.62, 0.40)], sesame = ["grains", Color(0.92, 0.84, 0.62), Color(0.98, 0.93, 0.78)],
 	cream = ["poured", Color(0.96, 0.92, 0.80), Color.WHITE], yogurt = ["poured", Color(0.95, 0.94, 0.88), Color.WHITE], tahini = ["poured", Color(0.86, 0.73, 0.50), Color(0.95, 0.86, 0.68)],

@@ -2,7 +2,7 @@ extends "res://tests/hands_sheet.gd"
 ## The motions of the dough, looked at and measured like every tool (see hands_sheet.gd). Most of them are done with empty hands.
 ##   godot res://dough/tests/hands.tscn -- OUT_DIR|check [knead pull mix roll cut join cover bread_turn bread_carry ...]
 
-const ALL := ["knead", "pull", "mix", "roll", "cut", "join", "cover", "bread_turn", "bread_carry", "sheet_carry", "stretch", "chop", "toss"]
+const ALL := ["knead", "pull", "mix", "roll", "cut", "join", "cover", "bread_turn", "bread_carry", "sheet_carry", "stretch", "chop", "toss", "rope", "ball", "wind", "twirl", "stand", "spin", "pinch"]
 
 
 func _ready() -> void:
@@ -122,6 +122,48 @@ func _motion(what: String) -> void:
 				on = s
 				spot = s.global_transform * s.shapes_middle()
 				secs = 1.2
+		"rope", "ball":
+			on.global_position = Vector3(3.7, 0.89, -0.9)
+			on = k.get_node("Bakery").sticks.rope(spot, 110.0, 0.24 if what == "rope" else 0.07, 90)
+			spot = on.global_position
+			move = "fro" if what == "rope" else "round"
+		"wind", "twirl", "stand", "spin":
+			on.global_position = Vector3(3.7, 0.89, -0.9)
+			var st: Sticks = k.get_node("Bakery").sticks
+			var b := k.thing(st.jar.ids[0]) as BreadStick
+			f.look_to(b.global_position)
+			f._start_take(b)
+			await _wait(1.4)
+			if what == "wind":
+				on = st.rope(spot, 110.0, 0.42, 90)
+				spot += Vector3(0, 0.0, 0.17)
+				move = "side"
+				secs = 0.5
+			else:
+				st.wound(b, 110.0, 0.42)
+				c.place = Vector2(0.12, 3.05)
+				spot = Clearing.FIRE + Vector3.UP * 0.28
+				move = "side"
+				if what != "twirl":
+					spot = st.place_by_fire(Vector3(-0.45, 0, 3.5)).origin
+					c.yaw = PI
+					spot.y = 0.0
+				if what == "spin":
+					k.release(f.hand())
+					st.plant(b, st.place_by_fire(spot))
+					await _wait(0.6)
+					spot = b.global_transform * Vector3(0, 0, -0.10) - Vector3.UP * 0.02
+				elif what == "stand":
+					secs = 0.3
+		"pinch":
+			on.global_position = Vector3(3.7, 0.89, -0.9)
+			var pot := _thing("pot")
+			c.place = Vector2(-0.05, -1.1)
+			spot = pot.global_position + Vector3.UP * 0.08
+			(k.get_node("Liquids") as Liquids).brews[pot.id] = Brew.new({broth = 2300.0}, 96.0)
+			f._start_take(k.get_node("Bakery").sticks.rope(Vector3(-0.33, 1.02, -0.52), 200.0, 0.075))
+			await _wait(1.2)
+			secs = 1.7
 		"stretch":
 			_thing("dough").global_position = Vector3(3.7, 0.89, -0.8)
 			f._start_take(sheet(k, spot, 230.0, 0.10))
@@ -133,7 +175,7 @@ func _motion(what: String) -> void:
 			_thing("dough").global_position = Vector3(3.7, 0.89, -0.8)
 			spot = on.global_position
 			press = false
-	c.yaw = c.table_yaw()
+	c.yaw = PI if what in ["twirl", "stand", "spin"] else c.table_yaw()
 	c.lean_to = Vector3.INF
 	await _wait(0.5)
 	for i in 24:

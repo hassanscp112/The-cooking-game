@@ -4,6 +4,7 @@ extends HandJob
 
 const MOUSE := 0.50              # metres for a movement as high as the picture
 const SIDE := 0.70               # further out than this share of the way to its edge you hold its side
+const DoughRoll := preload("res://input/jobs/dough_roll.gd")
 const LEAST := 0.016             # thinner than this it is a sheet and nothing to pull at
 
 var _d: Dough
@@ -36,7 +37,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if held or hit.is_empty() or not hit.collider is Dough or _bakery() == null:
 		return null
 	var d: Dough = hit.collider
-	if not d.lies() or d.taken() or d.tall < LEAST or d.amount() < 60e-6:
+	if not d.lies() or d.taken() or d.tall < LEAST or d.amount() < 60e-6 or DoughRoll.small(d):      # a small one is rolled between the hands
 		return null
 	var q := d.global_transform.affine_inverse() * (hit.position as Vector3)
 	var p := Vector2(q.x, q.z)
