@@ -30,6 +30,8 @@ var _last_v := Vector3.ZERO
 var _goal := Transform3D()       # where the boss says it is
 var _goal_v := Vector3.ZERO
 var _goal_age := 9.0
+var _drawn_at := Transform3D()   # in your own hand: where, and in which frame, see stay()
+var _drawn_in := -9
 
 
 func setup(k: String, number: int, at: Transform3D, in_kitchen: Kitchen) -> void:
@@ -323,9 +325,18 @@ func drawn() -> Transform3D:
 	return global_transform if physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF else get_global_transform_interpolated()
 
 
+## The physics hands back where a held thing was one step ago. Whoever asks where it is means where it was drawn: a job that turns it on from there
+## would otherwise go to and fro between two places
+func stay() -> void:
+	if _drawn_in == Engine.get_process_frames() - 1:
+		global_transform = _drawn_at
+
+
 ## one drawn frame in your own hand
 func follow(dt: float) -> void:
 	global_transform = wanted().orthonormalized()
+	_drawn_at = global_transform
+	_drawn_in = Engine.get_process_frames()
 	if cargo:
 		if not piled:
 			_tip_out(dt)

@@ -479,7 +479,12 @@ func rim_of(o: Item) -> float:
 # ---------------------------------------------------------------- every frame
 
 func _process(dt: float) -> void:
-	if flat and my_cook():
+	var me := my_cook()
+	if me:
+		for h in me.hands:
+			if h.held:
+				h.held.stay()
+	if flat and me:
 		flat.look_round(dt)
 	for c in cooks.values():
 		c.frame(dt)
