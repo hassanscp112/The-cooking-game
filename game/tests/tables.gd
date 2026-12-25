@@ -73,6 +73,8 @@ func _walking_round() -> void:
 		for i in 24:
 			var a := TAU * i / 24
 			var from := t.at + Vector2(cos(a), sin(a)) * 1.9
+			if Clearing.room_for(from).distance_to(from) > 0.03:      # nobody comes from there: water or thicket
+				continue
 			var p := from
 			for s in 60:
 				p = k.room_for(p, p + (t.at - p).limit_length(0.05))
