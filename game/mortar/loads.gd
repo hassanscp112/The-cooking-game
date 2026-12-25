@@ -167,7 +167,7 @@ func _put(id: int, kind: String, got: Dictionary) -> void:
 	for g: Array in got.pieces:
 		if not Crush.has(g[0]) or n >= 14:
 			break
-		var o := crumbs.make(g[0], Crumbs.SHAPES[clampi(g[1], 0, Crumbs.HEAP - 1)], Vector2(g[3], g[4]), g[5])
+		var o := crumbs.make(g[0], Crumbs.SHAPES[g[1] if int(g[1]) in range(Crumbs.SHAPES.size()) and int(g[1]) != Crumbs.HEAP else 0], Vector2(g[3], g[4]), g[5])
 		o.step = g[2]
 		o.flat = g[6]
 		var a := n * 2.39996

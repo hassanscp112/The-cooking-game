@@ -639,6 +639,7 @@ func _sure(n: int) -> Traveler:
 func _done(n: int, x: float, all_eaten: bool, stays: bool) -> void:
 	if not who.has(n):
 		return
+	who[n].say_it()
 	if who[n].state in ["settling", "eating"]:   # it is a little behind here, for a friend who came late: only its face
 		who[n]._show(Moods.last(who[n]))
 	if _meals.get(n, {}).has("tray"):                        # the tray stays, only its place is free again

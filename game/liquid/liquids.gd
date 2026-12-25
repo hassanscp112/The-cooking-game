@@ -11,6 +11,7 @@ const START := {pot = [{water = 6400.0}, 86.0],              # every meal on the
 const LOOK := {pot = Vector3(0.23, 0.085, 0.035), cauldron = Vector3(0.055, 0.045, 0.04), bowl = Vector3(0.16, 0.10, 0.06), jug = Vector3(0.045, 0.095, 0.060), ladle = Vector3(0.10, 0.06, 0.03), bucket = Vector3(0.25, 0.115, 0.048)}
 const MOST := {ladle = 230.0, bowl = 300.0, jug = 330.0, pot = 900.0, cauldron = 1200.0, bucket = 1100.0}      # millilitres a second
 const TELL := 0.1
+const NAP := 0.25
 const JUICE := 260.0             # millilitres of colour in a kilo of food
 const RICH := 25.0               # so much water becomes golden broth with every millilitre of that
 const POOL := -3                 # where water comes from: the stream behind the cart
@@ -68,6 +69,9 @@ var _runs_off := {}              # vessel id -> seconds in which it still runs o
 var _in_pot := {}                # vessel id -> the pot it is being dipped into
 var _wet_with := {}              # and what: its colour
 var _gush := {}                  # vessel id -> seconds in which it is only being emptied, see hurry
+var _tapped := 0.0                # seconds since somebody looked whether a jug wants filling up
+var _tapping := false
+var _naps := {}                  # vessel id -> [seconds, and what it was like when it was laid to rest], see _rests_there
 var _over := {}                  # vessel id -> [seconds left, millilitres a second, where to, speed]: a wave on its way over the rim
 var _over_there := {}            # vessel id -> where the last one went over: there it drips
 var _slopped := {}               # way -> the direction: what went there in this bundle went over the rim of a vessel that stands upright
@@ -163,7 +167,7 @@ func _forget(id: int) -> void:
 	for m: Dictionary in [tops, flows, streams, _bubbles, crusts]:
 		if m.has(id) and is_instance_valid(m[id]):           # the crust sits on the vessel and goes with it
 			m[id].queue_free()
-	for m: Dictionary in [brews, tops, flows, streams, _bubbles, _rate, _dipped, _spoon, _calm, _loose, _drip, _under, _runs_off, _wet_with, _in_pot, _was_wet, _gush, _stood, _own, _owed, _over, _over_there, _last_colour, _last_tint, _fell_at, fell, _rolls, crusts]:
+	for m: Dictionary in [brews, tops, flows, streams, _bubbles, _rate, _dipped, _spoon, _calm, _loose, _drip, _under, _runs_off, _wet_with, _in_pot, _was_wet, _gush, _stood, _own, _owed, _over, _over_there, _last_colour, _last_tint, _fell_at, fell, _rolls, crusts, _naps]:
 		m.erase(id)
 	slop.forget(id)
 	iron.forget(id)
@@ -686,20 +690,24 @@ func _process(dt: float) -> void:
 	var hot := []
 	iron.frame(dt, hot)
 	for v in _vessels:
-		_vessel(v, dt, hot)
+		var slept := _rests_there(v, dt, hot)
+		if slept >= 0.0:
+			var n := hot.size()
+			_vessel(v, dt, hot, slept)
+			_lay_down(v, hot.slice(n))
 	_hissed += dt
 	for id: int in streams:
 		streams[id].frame(dt)
 	bits.frame(dt)
 	drops.frame(dt)
-	hot = _smoke + hot
-	_smoke = []
 	for p: Array in _puffs.duplicate():
 		p[3] -= dt
 		if p[3] <= 0.0:
 			_puffs.erase(p)
 		else:
 			hot.append([p[0], p[1], p[2] * minf(1.0, p[3] * 0.7), 5])
+	hot = _smoke + hot
+	_smoke = []
 	steam.frame(hot, dt)
 	embers.frame(dt)
 	sounds.frame(dt)
@@ -707,6 +715,42 @@ func _process(dt: float) -> void:
 	if _tell >= TELL:
 		_tell = 0.0
 		_tell_moves()
+
+
+## Fifty jugs, cups and pots stand on the tables, and a phone has other things to do: one that is left alone, with nothing going on
+## in it, is only looked at a few times a second. Says how long it has slept when it is its turn, -1 when it isn't
+func _rests_there(v: Item, dt: float, hot: Array) -> float:
+	var b: Brew = brews[v.id]
+	if b.amount() < 0.5 and not (tops.has(v.id) or streams.has(v.id) or crusts.has(v.id)):      # empty since it was put there
+		return -1.0
+	var nap: Array = _naps.get(v.id, [])
+	if nap.is_empty():
+		return 0.0
+	var top: Surface = tops[v.id]
+	if nap[0] < NAP and v.holders.is_empty() and b.heat == nap[3] and b.amount() == nap[2] and v.global_transform == nap[1] and b.colour() == nap[4] and not top.called and not (top.flow and top.flow.called):
+		nap[0] += dt
+		hot.append_array(nap[5])
+		return -1.0
+	_naps.erase(v.id)
+	return minf(nap[0], NAP)
+
+
+func _lay_down(v: Item, steams: Array) -> void:
+	var top: Surface = tops.get(v.id)
+	if top == null or not top.visible or not v.holders.is_empty() or v.card.has("dips") or v.card.has("pool") or not top.still(_pause(top, false) < 0.5) or bits.any_in(v.id):
+		return
+	for m: Dictionary in [_drip, _rate, _over, _under, _dipped, _gush, _runs_off, _calm]:
+		if m.has(v.id):
+			return
+	if stew.stuck.get(v.id, 0.0) > 0.02 or _bubbles.has(v.id) and _bubbles[v.id].multimesh.visible_instance_count > 0:
+		return
+	var b: Brew = brews[v.id]
+	if _taken(v, Hollow.of(v), b.amount()) > 0.0:            # noodles, rolls: somebody may lift them out bit by bit
+		return
+	top.called = false
+	if top.flow:
+		top.flow.called = false
+	_naps[v.id] = [_rng.randf() * NAP * 0.3, v.global_transform, b.amount(), b.heat, b.colour(), steams]
 
 
 ## a cloud of steam where water met something very hot
@@ -778,10 +822,10 @@ func top_of(v: Item) -> Surface:
 
 ## The sums (heat, what runs over) are done every frame. The picture is only worked out as often as somebody can see it:
 ## every frame where one stirs or pours, half as often where it only simmers, less from afar, and not at all behind your back.
-func _vessel(v: Item, dt: float, hot: Array) -> void:
+func _vessel(v: Item, dt: float, hot: Array, slept := 0.0) -> void:
 	var b: Brew = brews[v.id]
 	var h := Hollow.of(v)
-	_warm(v, b, dt)
+	_warm(v, b, dt + slept)
 	var ml := b.amount()
 	if ml < 0.5 and not streams.has(v.id):
 		if tops.has(v.id):
@@ -809,6 +853,8 @@ func _vessel(v: Item, dt: float, hot: Array) -> void:
 	var moved := not top.rests(v, stands)
 	if moved:
 		top.place(v, h, stands, dt)
+	else:
+		top.light(dt + slept)
 	var f := top.flow
 	var boil := boils(v) if f and ml > 200.0 else 0.0
 	if f and HotIron.dry_part(b) < ml * 0.1:                 # hot oil only bubbles round what fries in it
@@ -829,7 +875,7 @@ func _vessel(v: Item, dt: float, hot: Array) -> void:
 	if f:
 		_bottom(v, b, h, stands, boil, dt)
 	var wild := moved or f != null and f.wild > 0.10
-	var owed: float = float(_owed.get(v.id, v.id * 0.007)) + dt
+	var owed: float = float(_owed.get(v.id, v.id * 0.007)) + dt + slept
 	if owed < _pause(top, wild) - 0.002:
 		_owed[v.id] = minf(owed, 5.0)
 		return
@@ -1359,6 +1405,8 @@ func _dip(l: Item, dt: float) -> void:
 	var v: Item = null
 	var top: Surface = null
 	for o in _vessels:
+		if absf(o.global_position.x - p.x) > 0.6 or absf(o.global_position.z - p.z) > 0.6:
+			continue
 		if o != l and not o.card.has("dips") and tops.has(o.id) and tops[o.id].visible and Hollow.of(o).brim.x > Hollow.of(l).brim.x:      # it doesn't fit into a jug it only passes
 			var d := Vector2(p.x - o.global_position.x, p.z - o.global_position.z).length()
 			if d < Hollow.of(o).brim.x and p.y > o.global_position.y - 0.01 and p.y - (0.045 if _scrapes(l, o) else 0.018) < tops[o.id].high:
@@ -1544,6 +1592,12 @@ func _gulp(pot: Item, v: Item, ml: float, lip: Vector3) -> void:
 
 ## A jug on the table fills up again by itself while nobody uses it. One that somebody filled with something else stays as it is
 func _refill(dt: float) -> void:
+	_tapped += dt
+	if not _tapping and _tapped < NAP:                       # all are full: a look now and then will do
+		return
+	dt = _tapped
+	_tapped = 0.0
+	_tapping = false
 	for id: int in _own:
 		var v := kitchen.thing(id)
 		if v == null:
@@ -1560,6 +1614,7 @@ func _refill(dt: float) -> void:
 			due[k] = minf(float(_own[id][k]) - float(b.parts.get(k, 0.0)), REFILL * dt)
 		if b.amount() - own > 30.0 or b.pieces() > 0 or bits.of_things(id) or Brew.amount_of(due) < 0.01:
 			continue
+		_tapping = true
 		_arrive(id, due, 18.0)
 		_send(POOL, id, due, 18.0)
 

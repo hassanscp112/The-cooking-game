@@ -38,7 +38,7 @@ func _do(c: String) -> void:
 				out += "%d:%.1f:%.1f" % [id, b.amount(), b.heat]
 				for p in keys:
 					out += ":%s=%.1f" % [p, b.everything()[p]]
-				if b.amount() > 5000.0:                          # how well done every piece is, 0..100, as it is drawn
+				if b.amount() > 2000.0:                          # how well done every piece is, 0..100, as it is drawn
 					for o in main.kitchen.items:
 						if o is Food and l._given.has(o.id):
 							out += ":%s%d=%.1f" % [o.kind, o.id, 100.0 * float(Morsels.at(main.kitchen).of(o).done) if Morsels.at(main.kitchen) and not o._paint.get_shader_parameter("cooked") is float else 100.0 * o._paint.get_shader_parameter("cooked")]
@@ -149,9 +149,10 @@ func _do(c: String) -> void:
 			var it := thing(w[1])
 			it.global_position = Vector3(float(w[2]), Kitchen.TOP + 0.004 + (float(w[4]) if w.size() > 4 else 0.0), float(w[3]))
 			it.reset_physics_interpolation()
-		"drop":                                             # drop KIND#N PIECES: cut into so many, one after the other into the pot
+		"drop":                                             # drop KIND#N PIECES [VESSEL]: cut into so many, one after the other into the pot
+			var pot := thing(w[3] if w.size() > 3 else "pot")
 			var f: Food = thing(w[1])
-			f.global_position = thing("pot").global_position + Vector3.UP * 0.6      # scraps on the ground would be gone
+			f.global_position = pot.global_position + Vector3.UP * 0.6      # scraps on the ground would be gone
 			f.settle()
 			var axis := Vector3.UP if Foods.ALL[f.kind].axis == 1 else Vector3.BACK
 			var s: Vector2 = f.lump.along(axis)
@@ -164,10 +165,10 @@ func _do(c: String) -> void:
 					heap.append(pc)
 					if main.kitchen.linked() and main.kitchen.multiplayer.get_peers():
 						cuts._hear_cut.rpc(f.id, f.cuts, axis, d, pc.id, true)
-			var pot := thing("pot")
+			var up := maxf(Kitchen.TOP, pot.global_position.y) + 0.5
 			for i in heap.size():
 				for t in 12:                                     # up first, then across: on the friends' tables it must not go through the pot's wall
-					heap[i].global_position = Vector3(heap[i].global_position.x, Kitchen.TOP + 0.5, heap[i].global_position.z)
+					heap[i].global_position = Vector3(heap[i].global_position.x, up, heap[i].global_position.z)
 					heap[i].linear_velocity = Vector3.ZERO
 					await get_tree().physics_frame
 				heap[i].global_position = pot.global_position + Vector3(0.05 * cos(i * 2.4), 0.34, 0.05 * sin(i * 2.4))

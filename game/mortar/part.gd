@@ -37,6 +37,18 @@ var cards := {
 	lemon_jug = _jug("lemon_juice", 240.0, 45.0),
 	tahini_jug = _jug("tahini", 270.0, 24.0),
 	yogurt_jug = _jug("yogurt", 270.0, 32.0),
+	# what is left of an aubergine when its burnt skin is pulled off, see input/jobs/mortar_peel.gd
+	aubergine_flesh = {model = "Aubergine_Flesh", file = "res://mortar/art/aubergine_flesh.glb", mass = 0.30, sound = "wet", solid = [{bar = Vector3(0.0026, 0.0325, -0.044), to = Vector3(0, 0.0325, -0.016), r = 0.0305}, {bar = Vector3(0.0008, 0.0275, 0.008), to = Vector3(0.0030, 0.0235, 0.028), r = 0.0225}, {bar = Vector3(0.0045, 0.0200, 0.038), to = Vector3(0.0070, 0.0190, 0.060), r = 0.0165}],
+		grips = [{bar = Vector3(0.0018, 0.0260, 0.006), to = Vector3(0.0055, 0.0205, 0.042), r = 0.0225}, {ball = Vector3(0.0012, 0.0325, -0.030), r = 0.0305}], food = true, goes_in = true, palm = 14.0},
+}
+
+var foods := {
+	aubergine_flesh = {axis = 2, hard = 0.002, skins = 0, snap = 1.0, glide = 1.2, saw = false, opens = 0.04, falls = 0.4, out = Color(0.56, 0.44, 0.24), juice = 0.45, density = 820.0, spray = 0.0, sound = "wet", gloss = 0.35,
+		paint = "res://mortar/art/aubergine_flesh.png", done = Color(0.98, 0.97, 0.90), pale = 0.1, tint = Color(0.92, 0.84, 0.62), lift = 0.95},
+}
+
+var shapes := {
+	aubergine_flesh = {from = -0.0870, to = 0.0776, volume = 3.177e-04, spine = [Vector3(0.0051, 0.0311, 0.0088), Vector3(0.0036, 0.0311, 0.0226), Vector3(0.0023, 0.0311, 0.0290), Vector3(0.0013, 0.0311, 0.0321), Vector3(0.0006, 0.0311, 0.0332), Vector3(0.0001, 0.0310, 0.0336), Vector3(0.0000, 0.0300, 0.0326), Vector3(0.0002, 0.0289, 0.0314), Vector3(0.0007, 0.0270, 0.0294), Vector3(0.0015, 0.0250, 0.0274), Vector3(0.0025, 0.0229, 0.0251), Vector3(0.0038, 0.0208, 0.0229), Vector3(0.0053, 0.0188, 0.0208), Vector3(0.0070, 0.0170, 0.0188), Vector3(0.0088, 0.0174, 0.0160), Vector3(0.0107, 0.0189, 0.0088)]},
 }
 
 ## what flows out of the jugs, and what crushed spices do to a soup. Everything else about them stands in cooking/larder.gd
@@ -48,10 +60,10 @@ var drinks := {
 	cumin = {colour = Color(0.55, 0.40, 0.20), tint = 10.0, thick = 0.3, fat = 0.0, cloud = 0.8},
 	coriander_seed = {colour = Color(0.68, 0.55, 0.34), tint = 8.0, thick = 0.3, fat = 0.0, cloud = 0.7},
 	sesame = {colour = Color(0.80, 0.68, 0.47), tint = 6.0, thick = 0.6, fat = 0.6, cloud = 0.9},
-	saffron = {colour = Color(0.95, 0.60, 0.06), tint = 900.0, thick = 0.0, fat = 0.0, cloud = 0.3},
 	sumac = {colour = Color(0.52, 0.12, 0.13), tint = 14.0, thick = 0.2, fat = 0.0, cloud = 0.6},
 	cardamom = {colour = Color(0.58, 0.56, 0.36), tint = 6.0, thick = 0.1, fat = 0.0, cloud = 0.6},
 	dried_lime = {colour = Color(0.30, 0.20, 0.11), tint = 16.0, thick = 0.1, fat = 0.0, cloud = 0.6},
+	bulgur = {colour = Color(0.74, 0.56, 0.32), tint = 6.0, thick = 2.6, fat = 0.0, cloud = 0.8},
 	chickpeas = {colour = Color(0.86, 0.74, 0.48), tint = 9.0, thick = 3.0, fat = 0.1, cloud = 1.0},
 }
 

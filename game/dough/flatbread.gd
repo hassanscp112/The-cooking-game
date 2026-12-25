@@ -5,6 +5,9 @@ extends Item
 ## the side that looks up. Wrapped, the filling lies on y = 0 along Z.
 ##
 ##   wrap(length, width, thickness, shut)   round something this large. shut: 0 lies open, 0.5 both sides stand up, 1 closed, one side over the other
+##   roll_up(u, open, tuck)                 rolled for good round what lies in it, 0 to 1: its lower end (+Z) is folded in at `tuck`, the side at -X comes
+##                                          over the food, then all of it goes once round towards +X. It stays open at -Z, `open` metres from its middle
+##   food_at(), lies_at(z)                  how what lies in it has turned with it, and where its floor is now
 ##   hang(a, b, r)                          over the line from a to b, in its own space, that is r thick: a cloth over a skewer
 ##   flat()                                 neither: it lies, or hangs from the hand
 ##   soak(place, grams, color)              fat or sauce runs into it, at a place in the world. Every device calls it by itself
@@ -30,6 +33,8 @@ const TURNS := 0.42              # seconds, all the way over
 var how := "flat"                # flat, wrap, hang
 var roll := Vector4(0.2, 0.04, 0.03, 0.0)        # length, width, thickness, shut: what it should be
 var shown := Vector4(0.2, 0.04, 0.03, 0.0)       # and as you see it now
+var tube := Vector3(0.0, 0.10, 0.09)             # rolled up: how far, where its open end is, where its lower end is tucked in
+var tube_shown := Vector3(0.0, 0.10, 0.09)
 var eaten := 0.0
 var grams := 95.0
 var filling: Array[Dictionary] = []      # {place = Vector3 on the flat bread, length, width, thick, turn, grams, bites = [what Morsel.bite() gives], own = your bytes, by = "your name"}
@@ -62,6 +67,7 @@ var _stain_tex: ImageTexture
 var _ways := Vector4(1, 0, 0, 0)
 var _late := Vector4(1, 0, 0, 0)
 var _shut_late := 0.0
+var _tube_late := 0.0
 var _pinch := 0.0                        # a fist closes it at its lower end, however open it is above
 var _line := Transform3D()
 var _over := Vector2(0.02, 0.1)
@@ -76,6 +82,8 @@ var _body := ""                  # which simple shape it has now
 var _stained := 0.0              # which side was up when the first stain ran in
 var _goes_over := false          # nobody holds its edge any more: it turns by itself
 var _ends := Vector2(0.13, 0.13)
+var taut := 0.0                  # 1: two hands hold it stretched between them, it hardly hangs. Whoever lets it go or takes it anew: 0
+var _taut := 0.0
 var _asked := 0.0                # seconds since somebody hung it over something
 
 
@@ -107,6 +115,28 @@ func wrap(length: float, width: float, thickness: float, shut: float) -> void:
 	_fit()
 
 
+func roll_up(u: float, open: float, tuck: float) -> void:
+	tube = Vector3(clampf(u, 0.0, 1.0), clampf(open, 0.04, half.y), clampf(tuck, 0.03, half.y))
+	if tube_shown.x <= 0.0:
+		tube_shown = Vector3(0.0, tube.y, tube.z)
+	_awake = 1.0
+	_fit()
+
+
+## it goes round once while it is rolled, and lies on more layers afterwards
+func food_at() -> Transform3D:
+	if tube_shown.x <= 0.0 or _ways.y < 0.5:
+		return Transform3D.IDENTITY
+	var on := clampf((tube_shown.x - 0.46) / 0.54, 0.0, 1.0)
+	var mid := Vector3(0, minf(shown.y, shown.z) * 0.5, 0)
+	return Transform3D(Basis(Vector3.BACK, -TAU * on), mid + Vector3(0, thick * 0.74 * on, 0)) * Transform3D(Basis(), -mid)
+
+
+## what lies at this length on its floor, `z`, is there now, in its own space
+func lies_at(z: float) -> Transform3D:
+	return food_at() * Transform3D(Basis(), Vector3(0, 0, z)) if tube_shown.x > 0.0 and _ways.y > 0.5 else over_it(Vector3(0, 0, z))
+
+
 func hang(a: Vector3, b: Vector3, r: float) -> void:
 	how = "hang"
 	_asked = 0.0
@@ -124,6 +154,7 @@ func flat() -> void:
 	if how != "flat":
 		how = "flat"
 		roll.w = 0.0
+		tube.x = 0.0
 		_awake = 1.0
 		_fit()
 
@@ -138,7 +169,7 @@ func cling(cushion: float, to_wall: float, round_ := 0.0, opens := 0.0, turn := 
 
 
 func shut() -> bool:
-	return how == "wrap" and roll.w > 0.8
+	return how == "wrap" and maxf(roll.w, tube.x) > 0.8
 
 
 func soak(place: Vector3, much: float, color: Color) -> void:
@@ -199,6 +230,8 @@ func eaten_to(share: float) -> void:
 
 ## where it is bitten off now: so far along its own Z, metres
 func edge() -> float:
+	if tube.x > 0.8:
+		return lerpf(-tube.y - 0.016, tube.z + 0.006, eaten)
 	return lerpf(-half.y - 0.01, half.y + 0.01, eaten)
 
 
@@ -259,6 +292,64 @@ func _wrapped(q: Vector2, shut_: float) -> Vector3:
 	return Vector3(-p.x if left > 0.0 else p.x, p.y, q.y)
 
 
+static func around(s: float, f: float, r: float, most: float) -> Vector3:
+	var p := Vector2(minf(s, f), 0.0)
+	s = maxf(s - f, 0.0)
+	var a := minf(s / r, clampf(most, 0.0, PI))
+	p += r * Vector2(sin(a), 1.0 - cos(a))
+	s -= a * r
+	if a > 3.1415:
+		var l := minf(s, 2.0 * f)
+		p.x -= l
+		s -= l
+		var t := minf(s / r, clampf(most - PI, 0.0, PI))
+		p -= r * Vector2(sin(t), 1.0 - cos(t))
+		a += t
+		s -= t * r
+	p += Vector2(cos(a), sin(a)) * s
+	return Vector3(p.x, p.y, a)
+
+
+func _rolled(q: Vector2, u: float) -> Vector3:
+	var folds := smoothstep(0.0, 0.24, u)
+	var near := smoothstep(0.16, 0.54, u)
+	var on := clampf((u - 0.46) / 0.54, 0.0, 1.0)
+	var t := minf(shown.y, shown.z)
+	var r := t * 0.5
+	var f := shown.y * 0.5 - r
+	var all := 4.0 * f + TAU * r
+	var n := q / maxf(q.length(), 1e-5)
+	var m := minf(pow(pow(absf(q.x) / half.x, 2.5) + pow(absf(q.y) / half.y, 2.5), 0.4), 1.0)
+	var sq := n * m / maxf(maxf(absf(n.x), absf(n.y)), 1e-4)
+	var x := lerpf(q.x, sq.x * half.x, 0.45 * near)
+	var z := q.y
+	var deep := 0.0
+	var d := thick * 0.74
+	var over_ := d * x / all
+	if z < 0.0:
+		z = lerpf(z, sq.y * tube_shown.y, near)
+		over_ += 0.007 * on * smoothstep(0.55, 1.0, -sq.y) * (0.6 + 0.4 * sin(x * 60.0))
+	else:
+		var rr := r + over_ * near
+		var s := z - (tube_shown.z - r)
+		if s > 0.0:
+			var b := minf(s / rr, PI * folds)
+			var left := s - b * rr
+			z = tube_shown.z - r + rr * sin(b) + left * cos(b)
+			deep = rr * (1.0 - cos(b)) + left * sin(b)
+			deep = lerpf(deep, minf(deep, rr - 0.0035), near)
+			z -= near * 0.0045 * smoothstep(0.55, 1.0, deep / rr) * (1.0 + 0.55 * sin(x * 115.0))
+	var a := all * on - x
+	var at: Vector3
+	if a >= 0.0:
+		at = around(fposmod(a, all) if on > 0.0 else a, f, r, 6.3 if on > 0.0 else 6.3 * near)
+		at.x = -at.x
+	else:
+		at = around(-a, f, r, 3.1 * smoothstep(0.80, 1.0, on))
+	var p := Vector2(at.x, at.y) + Vector2(sin(at.z) * (-1.0 if a >= 0.0 else 1.0), -cos(at.z)) * (over_ - deep)
+	return Vector3(p.x, p.y + d * on, z)
+
+
 func _hung(q: Vector2) -> Vector3:
 	var p := path(absf(q.x), 0.0, _over.x + thick, 1.0, 0.0, 1.42)
 	var far := maxf(absf(q.y) - _over.y, 0.0)
@@ -316,7 +407,12 @@ func _goes(q: Vector2, m: float) -> Vector3:
 	var p := _turning(q) if turning > 0.0 else Vector3(q.x, 0, q.y)
 	p = w.x * (_bend(p) if bent != Vector2.ZERO else p)
 	if w.y > 0.001:
-		p += w.y * _wrapped(q, lerpf(shown.w, _shut_late, m))
+		var u := lerpf(tube_shown.x, _tube_late, m)
+		var k := smoothstep(0.0, 0.10, u)
+		if k > 0.0:
+			p += w.y * k * _rolled(q, u)
+		if k < 1.0:
+			p += w.y * (1.0 - k) * _wrapped(q, lerpf(shown.w, _shut_late, m))
 	if w.z > 0.001:
 		p += w.z * _hung(q)
 	if w.w > 0.001:
@@ -333,6 +429,7 @@ func _down() -> Vector3:
 func hold_changed() -> void:
 	super()
 	_was = Vector3.INF
+	taut = 0.0
 	if holders and how != "wrap":
 		var p := holders[0].grip * Hand.PALM
 		_held = Vector4(p.x, p.z, 0.16, 0)
@@ -370,12 +467,18 @@ func _process(dt: float) -> void:
 	_late = _late.lerp(_ways, 1.0 - exp(-dt * 15.0))
 	shown = shown.lerp(roll, soon)
 	_shut_late = lerpf(_shut_late, shown.w, 1.0 - exp(-dt * 13.0))
+	tube_shown = tube_shown.lerp(tube, 1.0 - exp(-dt * 24.0))
+	if absf(tube_shown.x - tube.x) < 0.0008:
+		tube_shown.x = tube.x
+	_tube_late = lerpf(_tube_late, tube_shown.x, 1.0 - exp(-dt * 20.0))
 	_pinch = lerpf(_pinch, float(holders.size() > 0 and how == "wrap"), 1.0 - exp(-dt * 13.0))
 	_mat.set_shader_parameter("pinch", _pinch)
 	_mat.set_shader_parameter("ways", _ways)
 	_mat.set_shader_parameter("ways_late", _late)
 	_mat.set_shader_parameter("roll", shown)
 	_mat.set_shader_parameter("shut_late", _shut_late)
+	_mat.set_shader_parameter("tube", Vector4(tube_shown.x, tube_shown.y, tube_shown.z, 0.0))
+	_mat.set_shader_parameter("tube_late", _tube_late)
 	if _ways.z > 0.001:
 		_mat.set_shader_parameter("line", _line)
 		_mat.set_shader_parameter("over", _over)
@@ -396,7 +499,11 @@ func _swing(dt: float) -> void:
 	_was_v = _was_v.lerp(v, 0.5)
 	_bounce_v += (-_bounce * 190.0 - _bounce_v * 9.0 + push * 30.0) * minf(dt, 0.03)
 	_bounce = clampf(_bounce + _bounce_v * minf(dt, 0.03), -0.45, 0.8)
-	_held.z = 0.165 / (1.0 + _bounce)
+	_taut = lerpf(_taut, taut, 1.0 - exp(-dt * 12.0))
+	_held.z = 0.165 / (1.0 + _bounce) + 0.75 * _taut * _taut
+	var p := holders[0].grip * Hand.PALM                     # the fingers may move along its edge
+	_held.x = p.x
+	_held.y = p.z
 
 
 func _light_up() -> void:
@@ -416,7 +523,7 @@ func _light_up() -> void:
 # ---------------------------------------------------------------- its simple shape, for hands and tables
 
 func _fit() -> void:
-	var now := "roll %d %d" % [roundi(roll.z * 200.0), roundi(roll.x * 50.0)] if how == "wrap" and roll.w > 0.45 else "flat"
+	var now := "roll %d %d %d" % [roundi(roll.z * 200.0), roundi(roll.x * 50.0), int(tube.x > 0.8) * roundi((tube.y + tube.z) * 100.0)] if how == "wrap" and maxf(roll.w, tube.x) > 0.45 else "flat"
 	if now == _body:
 		return
 	_body = now
@@ -431,6 +538,8 @@ func _fit() -> void:
 		var r := maxf(roll.y, roll.z) * 0.5 + thick
 		var y := roll.z * 0.5
 		card.solid = [{box = Vector3(0, y, 0), half = Vector3(roll.y * 0.5 + thick, roll.z * 0.5 + thick, half.y * 0.9), base = -thick}]
+		if tube.x > 0.8:
+			card.solid = [{box = Vector3(0, y + thick * 0.7, (tube.z - tube.y) * 0.5), half = Vector3(roll.y * 0.5 + thick * 1.3, roll.z * 0.5 + thick * 1.3, (tube.y + tube.z) * 0.5), base = -thick * 0.74}]
 		card.grips = [{bar = Vector3(0, y, 0.10), to = Vector3(0, y, -0.02), r = r, back = Vector3(0, 1, 0.0), diag = 60.0, any = true}]
 	if now != "flat":
 		ShapeMath.add_bodies(card.solid, self)
@@ -725,12 +834,12 @@ static func blisters(which: int) -> ImageTexture:
 # ---------------------------------------------------------------- for a friend who comes late
 
 func pack() -> PackedByteArray:
-	return var_to_bytes([how if how == "wrap" else "flat", roll, eaten, grams, filling, stains, _stained, as_dough() if mix else {}, baking.pack() if baking else PackedByteArray(), turned, baked_in]).compress(FileAccess.COMPRESSION_ZSTD)
+	return var_to_bytes([how if how == "wrap" else "flat", roll, eaten, grams, filling, stains, _stained, as_dough() if mix else {}, baking.pack() if baking else PackedByteArray(), turned, baked_in, tube]).compress(FileAccess.COMPRESSION_ZSTD)
 
 
 func unpack(data: PackedByteArray) -> void:
 	var a: Variant = bytes_to_var(data.decompress(1 << 19, FileAccess.COMPRESSION_ZSTD))
-	if not a is Array or a.size() != 11:
+	if not a is Array or a.size() != 12:
 		return
 	grams = a[3]
 	turned = a[9]
@@ -757,4 +866,7 @@ func unpack(data: PackedByteArray) -> void:
 	if a[0] == "wrap":
 		var r: Vector4 = a[1]
 		self.wrap(r.x, r.y, r.z, r.w)
+		var t: Vector3 = a[11]
+		if t.x > 0.0:
+			roll_up(t.x, t.y, t.z)
 	eaten_to(a[2])

@@ -13,3 +13,13 @@
 | leather_wrinkled | wrinkled skins (pepper, sumac, dried lime) |
 | ground_gravelly-earth-grey | broken faces, powder, crumbs |
 | bark_pale-rough | ribbed skins (cumin, cardamom, chili) |
+
+`aubergine_flesh.png` is made by `tools/art/aubergine_flesh.py`, from the same kind of scans, all CC0:
+
+| Scan | Used for |
+|---|---|
+| wood_beam-rough, wood_grey-raw | the soft strings |
+| food_flour-close | lumps between them, the cut face |
+| leather_wrinkled | where the smoke went in deeper |
+| ground_burned | crumbs of burnt skin |
+| leather_cracked | the cut face |

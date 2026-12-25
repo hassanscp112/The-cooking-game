@@ -16,6 +16,7 @@ uniform bool profile = false;           // the inside is a picture of the middle
 uniform float leaf = 9.0;               // green stalk from here on
 uniform float dots = 128.0;             // how wide the picture of the inside is
 uniform float juice = 0.3;
+uniform float seedy = 0.0;              // a pomegranate: five rooms full of seeds this big, metres. A cut looks right whichever way it goes
 uniform float tall = 1.28;              // profile: how many times larger it is than its picture says
 uniform bool peeled = false;            // out of its paper, like a clove of garlic: its own skin is below right on the picture, five times round
 
@@ -41,6 +42,7 @@ uniform vec3 box_half = vec3(1.0);
 uniform float shrink = 1.0;             // its water has gone: so much smaller
 uniform vec4 coat : source_color = vec4(0.0);      // a sauce that sticks to it, and how much
 uniform float wet = 0.0;
+uniform float gloss = 0.0;              // how much its skin shines, dry
 uniform vec4 dust = vec4(0.0);          // sumac, pepper: its colour, a: how thick it lies on whatever looks up
 uniform vec3 warmth = vec3(0.40, 0.205, 0.085);                                // light in the shade. The night's own is blue, and blue fat looks like tin
 // a cut that is being made: everything above the blade's edge gives way to its side
@@ -84,6 +86,7 @@ uniform vec4 from_p[ROWS];              // and where it comes from
 uniform vec4 from_q[ROWS];
 uniform float way_there = 1.0;          // 0: still there .. 1: all have arrived
 uniform float hop = 0.0;                // how high they jump on the way
+uniform float rain = 0.0;               // seconds since the first knock, if they fall out of something, see Knocking. 0: they don't
 uniform mat3 grown = mat3(1.0);         // back from the shape it was pressed into to the one it grew in
 uniform vec3 core = vec3(0.0);          // the middle of all chips
 uniform float apart = 0.0;              // 0: they lie together .. 1: each has gone its own way
@@ -105,6 +108,17 @@ void chip(inout vec3 v, inout vec3 n, mat4 model, int r) {
 	mat3 m = mat3(normalize(model[0].xyz), normalize(model[1].xyz), normalize(model[2].xyz));
 	vec3 off = m * (at - core);                             // from here on as it is in the world
 	off.y += hop * 4.0 * t * (1.0 - t) * (0.6 + 0.8 * k);
+	if (rain > 0.0) {                                       // four knocks, and each time a quarter of them comes down
+		float s = (rain - 0.17 * float(r % 4) - 0.10 * k) / 0.17;
+		float down = clamp(s, 0.0, 1.0);
+		float up = clamp((s - 1.0) * 0.9, 0.0, 1.0);        // and jumps once more
+		vec3 a = m * (from_p[r].xyz - core);
+		vec3 z = m * (to_p[r].xyz - core);
+		off = mix(a, z, vec3(down, down * down, down));
+		off.y += 0.022 * up * (1.0 - up) * (0.5 + 1.5 * k);
+		q = normalize(mix(from_q[r], to_q[r] * (dot(from_q[r], to_q[r]) < 0.0 ? -1.0 : 1.0), down));
+		v = mix(heart[r].xyz, v, step(0.0, s));             // until then nobody sees it
+	}
 	if (apart > 0.0) {
 		float a = float(r) * 2.3999632 + k * 0.8 + wall.w * sin(TIME * 0.23 + k * 40.0) * 0.35;
 		float w = sqrt((float(r) + 0.5) / rows) * far * (0.85 + 0.3 * fract(k * 7.3));
@@ -197,6 +211,45 @@ vec3 egg_inside(vec3 p) {
 }
 #endif
 
+// Red seeds packed in five rooms with thin pale walls. r: from the spine, 1 is the skin; end: 0 in the middle .. 1 at both ends
+vec3 seeds_inside(vec3 p, vec2 r, float end) {
+	vec3 spot = floor(p * 1150.0);
+	p = spot / 1150.0;
+	float speck = fract(sin(dot(spot, vec3(12.99, 78.23, 37.72))) * 43758.55);
+	vec3 pith = mix(vec3(0.56, 0.45, 0.24), vec3(0.74, 0.62, 0.38), 0.35 + 0.4 * speck);
+	float s = length(vec2(length(r), end * end * 0.92));
+	float w = atan(r.y, r.x) - 0.3 + 0.05 * sin(p.z * 70.0) + 0.05 * sin(length(r) * 9.0);
+	float rib = abs(fract(w * 0.7957747 + 0.5) - 0.5) * 1.2566371 * length(r);       // how far from the nearest of the five
+	float room = min(min(rib - 0.036, 0.90 - s), length(r) - 0.13);
+	vec3 q = p / seedy;
+	vec3 base = floor(q);
+	float a = 9.0;
+	float b = 9.0;
+	vec3 to = vec3(0.0);
+	float which = 0.0;
+	for (int i = 0; i < 27; i++) {
+		vec3 c = base + vec3(float(i % 3), float((i / 3) % 3), float(i / 9)) - 1.0;
+		vec3 h = fract(sin(vec3(dot(c, vec3(127.1, 311.7, 74.7)), dot(c, vec3(269.5, 183.3, 246.1)), dot(c, vec3(113.5, 271.9, 124.6)))) * 43758.55);
+		vec3 d = c + 0.5 + (h - 0.5) * 0.62 - q;
+		float l = dot(d, d);
+		if (l < a) {
+			b = a;
+			a = l;
+			to = d;
+			which = h.x;
+		} else if (l < b) {
+			b = l;
+		}
+	}
+	float rim = (sqrt(b) - sqrt(a)) * 0.5;
+	vec3 red = mix(vec3(0.20, 0.006, 0.014), vec3(0.52, 0.026, 0.036), smoothstep(0.02, 0.20, rim) * (0.60 + 0.40 * which));
+	red = mix(red, vec3(0.74, 0.12, 0.11), smoothstep(0.12, 0.28, rim) * 0.7);
+	red = mix(red, vec3(0.80, 0.42, 0.34), step(length(to - vec3(0.10, -0.12, 0.05)), 0.17) * 0.75);
+	red = mix(red, vec3(0.07, 0.001, 0.006), 1.0 - smoothstep(0.015, 0.060, rim));
+	vec3 c = mix(pith, red, smoothstep(0.0, 0.022, room));
+	return mix(c, vec3(0.22, 0.014, 0.012), smoothstep(0.955, 0.975, max(length(r), s * 0.97)));
+}
+
 vec3 inside(vec3 p) {
 #ifdef YOLK
 	return egg_inside(p);
@@ -207,6 +260,9 @@ vec3 inside(vec3 p) {
 	int i = int(min(t, 14.0));
 	vec3 s = mix(spine[i], spine[i + 1], t - float(i));
 	vec2 r = (q - s.xy) / (s.z * wide);
+	if (seedy > 0.0) {
+		return seeds_inside(p, r, abs(t / 7.5 - 1.0));
+	}
 	vec2 at;
 	if (profile) {
 		at = vec2(length(r), clamp((0.062 - p.y / tall) / 0.064, 0.0, 1.0)) * 0.98 + 0.01;
@@ -239,7 +295,7 @@ void fragment() {
 #endif
 	} else {
 		c = PAINT(peeled ? vec2(0.512 + 0.476 * fract(UV.x * 5.0), 0.512 + 0.948 * UV.y) : UV).rgb;
-		shine = max(shine, peeled ? 0.35 : 0.0);
+		shine = max(shine, peeled ? 0.35 : gloss);
 	}
 #endif
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));

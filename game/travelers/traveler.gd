@@ -1326,6 +1326,7 @@ func _begging(s: int) -> Transform3D:
 func taste(what: String, way := "", eats_ := "all", minds_ := false) -> void:
 	var run := new_run()
 	state = "tasting"
+	_said = false
 	minds = minds_
 	why = what
 	eats = eats_
@@ -1445,6 +1446,7 @@ func _drink(run: int, tip: float, part: float) -> bool:
 
 
 func _react(what: String, run: int) -> void:
+	_said = true
 	_show(what)
 	thinks.emit(what)
 	if not await Moods.react(self, what, run): return
@@ -1470,8 +1472,19 @@ func _fan(s := 0) -> Transform3D:
 			h + puppet.neck * Vector3(0.30 + 0.025 * w, -0.13, -0.20 - 0.03 * w))      # from the side, the face stays free
 
 
+var _said := true                # what it tasted last
+
+## The next thing comes before it has shown what it thinks: for a friend whose game is a little behind. Then at least the face, now
+func say_it() -> void:
+	if not _said:
+		_said = true
+		_show(why)
+		thinks.emit(why)
+
+
 ## back to its seat with the bowl, to eat the rest in peace
 func settle_down() -> void:
+	say_it()
 	var run := new_run()
 	state = "settling"
 	see(null)
@@ -1484,6 +1497,7 @@ func settle_down() -> void:
 
 
 func eat_up() -> void:
+	say_it()
 	var run := new_run()
 	state = "eating"
 	see(fire)

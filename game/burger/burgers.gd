@@ -99,6 +99,9 @@ func eaten_from(thing: Item, share: float) -> void:
 		if o is Patty:
 			own.paint(o.paint_)
 			continue
+		if o.has_method("bitten"):                           # it knows itself what its inside looks like
+			o.bitten(own if share > 0.0 else null)
+			continue
 		if melts.has(o.id):
 			own.seen(melts[o.id].transform).paint(melts[o.id].paint_)
 		if not o.skin.has_meta("whole"):

@@ -1,7 +1,8 @@
 extends "res://tests/pan_play.gd"
 ## Like pan_play.tscn, with a few words more for burgers:
 ##   fire (the manqal burns, the plate is hot), ball X Z [GRAMS] [HIGH MM] [DONE BROWN] (falls on the plate, seen from its middle; already so flat),
-##   pile X Z KIND KIND .. (a pile on the counter; KIND@DX,DZ in millimetres out of the middle; patty:110:0.9:0.6 grams, done, brown),
+##   pile X Z KIND KIND .. (a pile on the counter; KIND@DX,DZ in millimetres out of the middle; patty:110:0.9:0.6 grams, done, brown;
+##   baked: the lower half of a bun out of the oven, and the second time its upper half),
 ##   burgers (one line per piece of meat, pile and slice of cheese, to compare tables), put KIND X Z [HIGH] (a thing lies there on the plate), give KIND (one lies on the counter before you)
 
 
@@ -103,10 +104,20 @@ func _do(line: String) -> void:
 		"pile":
 			var at := Vector3(float(w[1]), Kitchen.TOP + 0.012, float(w[2]))
 			var base: Item = null
+			var lid: Item = null
 			for i in range(3, w.size()):
 				var how := w[i].split("@")
 				var what := how[0].split(":")
-				var it := _slice(what[0], at + Vector3.UP * 0.2) if what[0] in ["cheese_block", "onion", "beetroot", "potato"] and what.size() < 2 else k.make(what[0], k.new_id(), Transform3D(Basis(Vector3.UP, randf() * TAU), at + Vector3.UP * (0.0 if base == null else 0.2)))
+				var it: Item = lid
+				if what[0] == "baked" and lid == null:
+					var two: Array[Item] = load("res://tests/burger.gd").halves(k, at)
+					it = two[0]
+					lid = two[1]
+				elif what[0] == "baked":
+					it.shelve(false)
+					lid = null
+				else:
+					it = _slice(what[0], at + Vector3.UP * 0.2) if what[0] in ["cheese_block", "onion", "beetroot", "potato"] and what.size() < 2 else k.make(what[0], k.new_id(), Transform3D(Basis(Vector3.UP, randf() * TAU), at + Vector3.UP * (0.0 if base == null else 0.2)))
 				it.set_boss(k.me())
 				if it is Patty:
 					_cooked(it, what)

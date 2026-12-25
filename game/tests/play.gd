@@ -4,6 +4,7 @@ extends Node
 ## Fingers: phone (show the buttons), touch K X Y, slide K X Y S, lift_finger K
 ## Commands: dish NAME, start, title, wait S, on NAME [S] [x y z] (look at a thing), to X Y Z [S] (look at a place), down, up, click,
 ##           drag X Y S (movement while a job runs), circle TURNS S, yaw A, pitch A, walk X Y S, sprint 0/1, hop, friend [S], where WORD, go X Z (stand there),
+##           costs (what every part adds to the picture), casts (who throws a shade into the lamp), whose, draws NAME,
 ##           fill THING WHAT GRAMS [X Z], shot NAME, cam X Y Z TX TY TZ FOV, mycam, say, only KIND.., bring KIND.., season NAME GRAMS, faces WORD
 
 var main: Main
@@ -104,6 +105,15 @@ func _do(c: String) -> void:
 			await _bench()
 		"whose":                                            # who in the kitchen is drawn from here, the most first: draws, triangles, name
 			_whose()
+		"costs":                                            # what every part really adds to a picture from here: draws and triangles, its shade included. Slow
+			await _costs()
+		"casts":                                            # who throws a shade into the lamp over the counter: how far off, how high, triangles
+			for g: GeometryInstance3D in main.find_children("*", "GeometryInstance3D", true, false):
+				if g.is_visible_in_tree() and g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and g.layers and g is MeshInstance3D and g.mesh and g.get_viewport() == main.view.view:
+					var box := g.global_transform * g.get_aabb()
+					var mid := box.get_center()
+					if mid.distance_to(main.place.night.key.global_position) < 5.2 + box.size.length() * 0.5:
+						print("CASTS %.2f far %.3f high %d parts %s" % [Vector2(mid.x, mid.z).length(), box.size.y, g.mesh.get_surface_count(), String(main.get_path_to(g))])
 		"draws":                                            # draws NAME: how much there is to draw from here
 			await _draws(w[1])
 		"pace":                                             # pace NAME: what a frame has cost since the last one, only true without a picture
@@ -491,7 +501,7 @@ func _do(c: String) -> void:
 		"wraps":                                            # what lies in every bread, and how far it is closed
 			var wr: Wraps = main.kitchen.get_node("Manqal").wraps
 			for id: int in wr.shuts:
-				print("WRAP %d shut %.2f of %.2f, room %.3f x %.3f, in it %s" % [id, wr.shuts[id].now, wr.shuts[id].goal, wr.shuts[id].size.x, wr.shuts[id].size.y, wr.fills[id].things().map(func(x: Item) -> String: return x.kind) if wr.fills.has(id) else []])
+				print("WRAP %d rolled %.2f shut %.2f of %.2f, room %.3f x %.3f, in it %s" % [id, wr.shuts[id].tube, wr.shuts[id].now, wr.shuts[id].goal, wr.shuts[id].size.x, wr.shuts[id].size.y, wr.fills[id].things().map(func(x: Item) -> String: return x.kind) if wr.fills.has(id) else []])
 		"meat":                                             # meat [WHEN]: one line with all there is of the kebab, to compare players. WHEN: at this second of the clock
 			while w.size() > 1 and Time.get_unix_time_from_system() < float(w[1]):
 				await get_tree().process_frame
@@ -779,10 +789,11 @@ func _do(c: String) -> void:
 		"burn":                                             # burn S: the fire is that much later
 			for i in int(float(w[1]) * 4.0):
 				main.kitchen.get_node("Fire").camp.burn(0.25)
-		"bread":                                            # bread ID wrap L W T SHUT | bread ID flat | bread ID eaten SHARE | bread ID soak X Y Z G
+		"bread":                                            # bread ID wrap L W T SHUT | bread ID roll U OPEN TUCK | bread ID flat | bread ID eaten SHARE | bread ID soak X Y Z G
 			var b := thing(w[1]) as Flatbread
 			match w[2]:
 				"wrap": b.wrap(float(w[3]), float(w[4]), float(w[5]), float(w[6]))
+				"roll": b.roll_up(float(w[3]), float(w[4]), float(w[5]))
 				"flat": b.flat()
 				"hang": _hang_up(b)
 				"fill": b.put_in({place = Vector3(float(w[3]), 0.0, float(w[4])), length = float(w[5]), width = float(w[6]), thick = float(w[7]), turn = 0.0, grams = 90.0, bites = [], own = PackedByteArray(), by = "play"})
@@ -839,7 +850,7 @@ func _do(c: String) -> void:
 				Morsels.at(main.kitchen).tell(o, {done = float(w[3]), mix = Dough.known(o.mix)})
 		"wound":                                            # wound NAME GRAMS LONG [PUFF]: a stick with dough round it
 			main.kitchen.get_node("Bakery").sticks.wound(thing(w[1]), float(w[2]), float(w[3]), float(w[4]) if w.size() > 4 else 0.0)
-		"baked":                                            # baked SECONDS: every bread on a stick was that long over a good fire, turned all the time
+		"stickbread":                                       # stickbread SECONDS: every bread on a stick was that long over a good fire, turned all the time
 			for b in main.kitchen.items:
 				if b is BreadStick and not b.bare():
 					for i in int(float(w[1]) * 5.0):
@@ -868,7 +879,7 @@ func _do(c: String) -> void:
 				pc.freeze = true
 				var b := Basis(Quaternion(n, Vector3.UP))
 				pc.global_transform = Transform3D(b, Vector3(float(w[6]), 1.035 - pc.lump.along(n).x + pc.mid.dot(n), float(w[7])))
-		"cube":                                             # cube NAME STEP X Z: cut all over into cubes of that size, laid out in rows there
+		"cube":                                             # cube NAME STEP X Z [N]: cut all over into cubes of that size, laid out in rows there. With N only so many, close together
 			var kn := main.kitchen.get_node("Cuts")
 			var bits: Array[Food] = [thing(w[1])]
 			for n: Vector3 in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
@@ -883,8 +894,11 @@ func _do(c: String) -> void:
 								cutted = true
 					if not cutted:
 						break
+			while w.size() > 5 and bits.size() > int(w[5]):
+				main.kitchen.vanish(bits.pop_back())
+			var apart := 0.045 if w.size() < 6 else float(w[2]) * 1.35
 			for i in bits.size():
-				var p := Vector2(float(w[3]) + (i % 5) * 0.045, float(w[4]) + int(i / 5.0) * 0.045)
+				var p := Vector2(float(w[3]) + (i % 5) * apart, float(w[4]) + int(i / 5.0) * apart)
 				var low := 0.0
 				for q in bits[i]._pts:
 					low = minf(low, q.y)
@@ -1096,6 +1110,9 @@ func _whose() -> void:
 		while top.get_parent() and top.get_parent() != main and top.get_parent() != main.kitchen and top.get_parent() != main.view.view:
 			top = top.get_parent()
 		var who: String = "item %s" % top.kind if top is Item else String(top.name)
+		if OS.has_environment("DEEP") and not top is Item and not who.begins_with("@Node3D"):      # every single one of them
+			var mt: Material = g.material_override if g.material_override else m.surface_get_material(0)
+			who = "%s/%s mat %s vis %s" % [top.name, top.get_path_to(g), mt.get_instance_id() % 100000 if mt else 0, g.cast_shadow]
 		var l: Array = out.get_or_add(who, [0, 0])
 		l[0] += m.get_surface_count()
 		l[1] += tris
@@ -1106,8 +1123,48 @@ func _whose() -> void:
 		all[0] += out[x][0]
 		all[1] += out[x][1]
 	print("WHOSE all ", all)
-	for x: String in names.slice(0, 60):
+	for x: String in names.slice(0, 400):
 		print("WHOSE %4d %7d %s" % [out[x][0], out[x][1], x])
+
+
+## hides one after another and asks the renderer what is missing then
+func _costs() -> void:
+	RenderingServer.render_loop_enabled = true
+	var r: RID = main.view.view.get_viewport_rid()
+	var ask := func() -> Array:
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		var n := []
+		for t in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
+			n.append(RenderingServer.viewport_get_render_info(r, t, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
+			n.append(RenderingServer.viewport_get_render_info(r, t, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
+		return n
+	main.get_tree().paused = true
+	var groups := {}
+	for g: Node in main.kitchen.get_children() + main.view.view.get_children() + main.find_children("*", "Clearing", true, false):
+		if g is Clearing:
+			for x in g.get_children():
+				if x is GeometryInstance3D and x.visible:
+					var what: Mesh = x.multimesh.mesh if x is MultiMeshInstance3D and x.multimesh else x.mesh if x is MeshInstance3D else null
+					var called := String(x.name) if not String(x.name).begins_with("@") else "a sort of %d triangles" % (what.get_faces().size() / 3) if what else String(x.name)
+					(groups.get_or_add("camp: " + called, []) as Array).append(x)
+		elif g is Node3D and not g is Camera3D and g.visible and g != main.kitchen and g.find_children("*", "Clearing", true, false).is_empty():
+			(groups.get_or_add("item " + g.kind if g is Item else String(g.name), []) as Array).append(g)
+	var full: Array = await ask.call()
+	print("COSTS all ", full)
+	var out := []
+	for k: String in groups:
+		for n: Node3D in groups[k]:
+			n.visible = false
+		var now: Array = await ask.call()
+		for n: Node3D in groups[k]:
+			n.visible = true
+		if now != full:
+			out.append([full[0] - now[0] + full[2] - now[2], full[1] - now[1], full[3] - now[3], k, groups[k].size()])
+	out.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for o: Array in out:
+		print("COSTS %4d draws %7d triangles %6d in the shade  %s (%d)" % o)
+	main.get_tree().paused = false
 
 
 ## how much there is to draw from here
@@ -1193,7 +1250,7 @@ func _meat() -> Dictionary:
 			out["%s %d" % [it.kind, it.id]] = {grams = it.mix.grams(), mixed = it.mix.mixed, worked = it.mix.worked, fine = it.mix.fine, high = it.mound.peak() * 100.0, wide = it.mound.reach() * 100.0}
 		elif Wraps.is_bread(it) and mq.wraps.shuts.has(it.id):
 			var fill := mq.wraps.fill_of(it)
-			out["bread %d" % it.id] = {shut = mq.wraps.shuts[it.id].goal, holds = fill.things().size() if fill else 0, x = it.global_position.x, z = it.global_position.z}
+			out["bread %d" % it.id] = {shut = mq.wraps.shuts[it.id].goal, rolled = mq.wraps.shuts[it.id].tube_goal, open = mq.wraps.shuts[it.id].open, holds = fill.things().size() if fill else 0, x = it.global_position.x, z = it.global_position.z}
 	var hot := 0.0
 	for x in mq.coals.hot:
 		hot += x / mq.coals.hot.size()

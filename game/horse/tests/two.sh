@@ -28,7 +28,14 @@ for name in "bc":
     ts = [t for t, m in both if m == "theirs"]
     ts = [t for t in ts if t > min(t for t, m in b if m == "theirs") + 6 or name == "b"]
     gap = lambda t, m: ((a[t, m][1][0] - b[t, m][1][0]) ** 2 + (a[t, m][1][1] - b[t, m][1][1]) ** 2) ** .5
-    lost = max((gap(t, "theirs") - gap(t, "1") for t in ts if (t, "1") in a and (t, "1") in b), default=0)      # who comes in just then sees the traveler a little later, and the horse with them
+    # Who comes in just then sees the traveler some seconds later, and the horse with them: so look where the host's horse was when its traveler stood at the same place.
+    way = [t for t, m in a if m == "theirs" and a[t, m][0] == "coming" and (t, "1") in a]
+    off = lambda t, u, m: ((a[u, m][1][0] - b[t, m][1][0]) ** 2 + (a[u, m][1][1] - b[t, m][1][1]) ** 2) ** .5
+    lost = 0
+    for t in ts:
+        if b[t, "theirs"][0] == "coming" and (t, "1") in b:
+            u = min(way, key=lambda u: off(t, u, "1"))
+            if off(t, u, "1") < 1: lost = max(lost, off(t, u, "theirs") - off(t, u, "1"))
     far = sorted(gap(t, "theirs") for t in ts if b[t, "theirs"][2] == a[t, "theirs"][2])
     end = [b[max(t for t, m in both if m == "ours"), "ours"][2], a[max(t for t, m in both if m == "ours"), "ours"][2]]
     ok = far and far[len(far) // 2] < .2 and lost < 1 and end[0] == end[1] and "dun" in story(b, "theirs", 2)

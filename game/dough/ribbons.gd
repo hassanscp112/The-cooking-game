@@ -387,7 +387,7 @@ func _physics_process(_dt: float) -> void:                  # it lies there; not
 
 
 func shapes_middle() -> Vector3:
-	return card.solid[0].box if card.solid else Vector3.ZERO
+	return card.solid[0].get("box", super.shapes_middle()) if card.solid else Vector3.ZERO
 
 
 func wide() -> float:

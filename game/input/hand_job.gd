@@ -76,7 +76,8 @@ func help() -> Item:
 
 
 ## or where the job wants the left hand itself, in the world, for work that takes two: a place, or null. Its mood is the job's business then.
-## [place, seconds]: it is there after so many seconds, for a hand that must not lag behind
+## [place, seconds]: it is there after so many seconds, for a hand that must not lag behind. [place, seconds, true] in the frame in which it lets go
+## and has to travel to another place
 func left(_dt: float) -> Variant:
 	return null
 

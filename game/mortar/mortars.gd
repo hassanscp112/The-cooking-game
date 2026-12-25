@@ -24,9 +24,10 @@ const PLACES := [
 	["deep_bowl", Vector2(-0.100, -0.235), 0.0], ["deep_bowl", Vector2(0.075, -0.245), 1.0], ["deep_bowl", Vector2(0.250, -0.235), 2.0], ["deep_bowl", Vector2(0.425, -0.245), 3.0], ["deep_bowl", Vector2(0.600, -0.235), 4.0],
 	["lemon_jug", Vector2(0.625, -0.090), -0.5], ["tahini_jug", Vector2(0.625, 0.030), -0.6], ["yogurt_jug", Vector2(0.625, 0.150), -0.7], ["oil_cruet", Vector2(0.625, 0.275), -0.8],
 	["stone_pestle", Vector2(-0.225, 0.17), 1.05],           # for a second cook: two may crush in one mortar
+	["deep_bowl", Vector2(0.185, -0.075), 5.0],
 ]
 const HOLDS := {6: "pepper", 7: "cumin", 8: "coriander", 9: "sesame", 10: "saffron", 11: "sumac", 12: "chili", 13: "cardamom", 14: "salt", 15: "lime",
-	16: "garlic", 17: "chickpea", 18: "chickpea_raw", 19: "leaf", 20: "walnut"}
+	16: "garlic", 17: "chickpea", 18: "chickpea_raw", 19: "leaf", 20: "walnut", 26: "bulgur"}
 
 
 ## a bowl that never runs out
@@ -44,6 +45,8 @@ var kitchen: Kitchen
 var crumbs := Crumbs.new()
 var rows := MortarRows.new()
 var loads: Loads
+var cinders := Cinders.new()                                 # what lies in the raked embers
+var peeling := Peeling.new()                                 # what is just coming out of its burnt skin
 var beds := {}                                               # number of a vessel -> its Mash
 var stocks := {}                                             # number of a bowl -> its Stock
 var _rng := RandomNumberGenerator.new()
@@ -61,13 +64,15 @@ func _ready() -> void:
 	crumbs.lands = _lands
 	loads = Loads.new(self)
 	add_child(loads)
+	cinders.kitchen = kitchen
+	add_child(cinders)
+	peeling.kitchen = kitchen
+	add_child(peeling)
 	kitchen.child_entered_tree.connect(_comes)
 	for it in kitchen.items:
 		_comes(it)
 	lay()
 
-
-const LAMP := Vector2(-0.655, -0.36)                          # the hook with the lantern, at the back edge
 
 func _spot(t: Table, p: Vector2) -> Vector2:
 	return t.out(-p)
@@ -77,8 +82,6 @@ func _spot(t: Table, p: Vector2) -> Vector2:
 ## puts everything on its table
 func lay() -> void:
 	var t := kitchen.bring_table(SPOT)
-	if not has_node("Lamp") and not ResourceLoader.exists("res://stations/part.gd"):      # the stump brings a lantern of its own
-		_hang_lamp(t)
 	for n in PLACES.size():
 		if kitchen.thing(FIRST + n):
 			continue
@@ -96,50 +99,6 @@ func lay() -> void:
 			"flat_plate":
 				at.origin.y += 0.0145 * (n - 4)
 		kitchen.make(p[0], FIRST + n, at)
-
-
-## one of the cart's lanterns on an iron hook: under the trees one couldn't tell pepper from cumin
-func _hang_lamp(t: Table) -> void:
-	var n := Node3D.new()
-	n.name = "Lamp"
-	var q := _spot(t, LAMP)
-	n.transform = Transform3D(Basis(Vector3.UP, t.turn + PI + 0.35), Vector3(q.x, t.top, q.y))
-	add_child(n)
-	var hook := Paint.part("res://mortar/art/mortar.glb", "Hook")
-	hook.material_override = Paint.mat("res://mortar/art/mortar.png")
-	n.add_child(hook)
-	var end := Vector3(0, 0.478, 0.126)
-	for p: Array in [["Lanterns", Paint.mat(Cards.KIT_PAINT)], ["Lantern_Glow", Paint.mat(Cards.KIT_PAINT, 1.6, Color(1.0, 0.70, 0.34))]]:
-		var m := MeshInstance3D.new()
-		m.mesh = _one_of(p[0], Vector3(-0.78, 2.412, 0.63))
-		m.material_override = p[1]
-		m.position = end
-		n.add_child(m)
-	var l := OmniLight3D.new()
-	l.light_color = Color("ffc084")
-	l.light_energy = 0.60
-	l.omni_range = 2.7
-	l.omni_attenuation = 0.9
-	l.position = end + Vector3(0.04, 0.0, 0.10)
-	n.add_child(l)
-
-
-## the cart's two lanterns are one model: this is the one that hangs from there
-static func _one_of(part: String, at: Vector3) -> ArrayMesh:
-	var a := Paint.part("res://assets/cart/cart.glb", part).mesh.surface_get_arrays(0)
-	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	var ix := PackedInt32Array()
-	var all: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-	for t in range(0, all.size(), 3):
-		if p[all[t]].x * at.x > 0.0 and p[all[t]].z * at.z > 0.0:
-			ix.append_array([all[t], all[t + 1], all[t + 2]])
-	for i in p.size():
-		p[i] -= at
-	a[Mesh.ARRAY_VERTEX] = p
-	a[Mesh.ARRAY_INDEX] = ix
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	return m
 
 
 ## a new thing in the kitchen: is it one of ours?
@@ -396,6 +355,10 @@ func _lands(g: Crumbs.Crumb) -> void:
 			g.b = inv.basis * g.b
 			g.to = null
 			m.take_in(g, p, inv.basis * g.v)
+			var q := Vector2(g.p.x, g.p.z)
+			if g.home == m and (not _loose(m.vessel).is_empty() or m.heap(q) > 0.0):      # it lies on the salad, it doesn't fall through it
+				var top := _pile(q, m.vessel) + m.heap(q)
+				g.low = top * _rng.randf_range(0.8, 1.04) + 0.003 if top > 0.0 else 0.0
 		return
 	var it := g.to as Item
 	if it:                                                   # a pot, a bowl: it floats for a while, or is gone in there
@@ -477,43 +440,97 @@ var _sore := {}                                               # number of a food
 ## cut vegetables, meat, a whole clove from the board: under the pestle they burst into lumps, and those get crushed like all the rest
 func _on_food(v: Item, p: Vector2, force: float) -> void:
 	for o in kitchen.riders(v):
-		if not o.card.get("food", false) or not Crush.has(Crush.of_item(o.kind)):
+		if not _crushable(o):
 			continue
 		var q := v.global_transform.affine_inverse() * o.global_position
 		var big := o.wide() if o is Food else 0.03
 		if Vector2(q.x, q.z).distance_to(p) > Mash.FOOT + minf(big, 0.03):
 			continue
 		var g := o.mass * 1000.0
-		_sore[o.id] = float(_sore.get(o.id, 0.0)) + force / (0.45 + g / 22.0)
+		_sore[o.id] = float(_sore.get(o.id, 0.0)) + force / (0.45 + g / 22.0) * float(Crush.line(Crush.of_item(o.kind)).get("tender", 1.0))
 		if _sore[o.id] < 1.0:
 			if o.mine():
 				o.linear_velocity += Vector3(_rng.randfn() * 0.1, 0.35, _rng.randfn() * 0.1)
 			continue
-		_sore.erase(o.id)
-		var all := Morsels.at(kitchen)
-		var was: Dictionary = all.bite(o) if all else {done = 0.0, tastes = {}, soaked = {}}
-		var seed_ := _rng.randi() & 0xffff
-		var at := Vector3(q.x, clampf(q.y, 0.03, 0.09), q.z)
-		var said := [v.id, o.id, Crush.of_item(o.kind), g, at, was.done, was.tastes, was.soaked, seed_]
-		_burst.callv(said)
-		if _friends():
-			_hear_burst.rpc.callv(said)
+		_falls_apart(o, v, Vector3(q.x, clampf(q.y, 0.03, 0.09), q.z), 0)
+
+
+## a whole pomegranate, bones, peel and stones only hop
+func _crushable(o: Item) -> bool:
+	if not o.card.get("food", false) or not Crush.has(Crush.of_item(o.kind)):
+		return false
+	var food := o as Food
+	return food == null or food.seeds or not (food.traits.has("knock") or food.traits.get("never", false) or food.traits.get("husk", false))
+
+
+## Whoever sees to this food says it: from now on it is lumps under the pestle, or `loose` single leaves and seeds
+func _falls_apart(o: Item, v: Item, at: Vector3, loose: int) -> void:
+	_sore.erase(o.id)
+	var all := Morsels.at(kitchen)
+	var was: Dictionary = all.bite(o) if all else {done = 0.0, tastes = {}, soaked = {}}
+	var said := [v.id, o.id, Crush.of_item(o.kind), o.mass * 1000.0, at, was.done, was.tastes, was.soaked, loose, _rng.randi() & 0xffff]
+	_burst.callv(said)
+	if _friends():
+		_hear_burst.rpc.callv(said)
+
+
+## Chopped herbs and the seeds of a pomegranate that were put into a bowl or on a plate don't stay one heap: they lie all over the food
+func _scatter() -> void:
+	for id: int in beds:
+		var v := kitchen.thing(id)
+		if v == null or v.global_basis.y.y < 0.9:
+			continue
+		for o in kitchen.riders(v):
+			var food := o as Food
+			if food == null or not food.bunch() or not (food.seeds or food.dice) or not o.mine() or o.linear_velocity.length() > 0.12 or not Crush.scatters(Crush.of_item(o.kind)) \
+					or kitchen.vessel_at(o.global_position, o) != v:                # plates in a stack: only the upper one
+				continue
+			var many := food.dice.chips.size() if food.dice else roundi(o.mass * 1000.0 / float(Crush.KINDS[Crush.of_item(o.kind)].one))
+			_falls_apart(o, v, v.global_transform.affine_inverse() * o.global_position, clampi(many, 8, 46))
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
-func _hear_burst(v: int, id: int, kind: String, grams: float, at: Vector3, done: float, tastes: Dictionary, soaked: Dictionary, seed_: int) -> void:
+func _hear_burst(v: int, id: int, kind: String, grams: float, at: Vector3, done: float, tastes: Dictionary, soaked: Dictionary, loose: int, seed_: int) -> void:
 	if beds.has(v) and kitchen.thing(id) and kitchen.thing(id).card.get("food", false) and Crush.has(kind) and at.is_finite() and grams > 0.0 and grams < 3000.0:
-		_burst(v, id, kind, grams, at, done, tastes, soaked, seed_)
+		_burst(v, id, kind, grams, at, done, tastes, soaked, clampi(loose, 0, 60), seed_)
 
 
-func _burst(v: int, id: int, kind: String, grams: float, at: Vector3, done: float, tastes: Dictionary, soaked: Dictionary, seed_: int) -> void:
+func _burst(v: int, id: int, kind: String, grams: float, at: Vector3, done: float, tastes: Dictionary, soaked: Dictionary, loose: int, seed_: int) -> void:
+	var shell := kitchen.thing(id).kind == "walnut"
 	kitchen.remove_item(id)
-	beds[v].burst(kind, grams, at, done, seed_)
+	if shell:
+		_crack(v, grams, at, seed_)
+		return
+	if loose:
+		beds[v].scatter(kind, grams, at, done, loose, seed_)
+	else:
+		beds[v].burst(kind, grams, at, done, seed_)
 	beds[v].season(tastes)
 	for k: String in soaked:
-		if Brew.KINDS.has(k) and not Crush.KINDS.has(k):
-			beds[v].wets[k] = float(beds[v].wets.get(k, 0.0)) + float(soaked[k])
-	Sfx.play("paste", kitchen.thing(v).global_transform * at, 0.6)
+		if Brew.KINDS.has(k):
+			var to: Dictionary = beds[v].fine if k in Crush.PASTES else beds[v].wets
+			to[k] = float(to.get(k, 0.0)) + float(soaked[k])
+	_softly("toss" if loose else "paste", kitchen.thing(v).global_transform * at, 0.2 if loose else 0.6, 0.05)
+
+
+## A walnut in its shell: both halves of the nut stay, and the shell hops out over the rim
+func _crack(v: int, grams: float, at: Vector3, seed_: int) -> void:
+	beds[v].burst("walnut", grams * 0.45, at, 1.0, seed_, "nut", 2)
+	_rng.seed = seed_
+	var here := kitchen.thing(v).global_transform
+	var turn := _rng.randf() * TAU
+	for k in 5:
+		var g := crumbs.make("walnut", "shell", Vector2(0.0125, 0.0100) * _rng.randf_range(0.8, 1.15), 0.0)
+		g.colour = Color("6e4028").darkened(_rng.randf() * 0.25)
+		g.inside = Color("c09a68")
+		g.lasts = 6.0 + _rng.randf()
+		g.b = Basis.from_euler(Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU)
+		g.spin = Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * 9.0
+		crumbs.paint(g)
+		var a := turn + TAU * (k + _rng.randf_range(-0.3, 0.3)) / 5.0
+		var high: float = beds[v]._brim + 0.012
+		crumbs.fly(g, here * Vector3(at.x + cos(a) * 0.012, maxf(at.y, high), at.z + sin(a) * 0.012), Vector3(cos(a), 0, sin(a)) * _rng.randf_range(0.42, 0.62) + Vector3.UP * _rng.randf_range(1.3, 1.8), null)
+	Sfx.play("pestle_crack", here * at, 0.45, 0.8)
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
@@ -555,7 +572,11 @@ func _draw(v: Item, from: Vector2, to: Vector2, how: int, force: float) -> void:
 		SPREAD:
 			m.spread(from, to, 0.62)
 		FOLD:
-			m.fold(from, to, 7)
+			var crunch: float = m.fold(from, to, 7).crack
+			if crunch > 0.9:
+				_softly("crust", v.global_transform * Vector3(to.x, 0.05, to.y), 0.30, 0.09)
+			elif crunch > 0.1:
+				_softly("crust", v.global_transform * Vector3(to.x, 0.05, to.y), 0.10, 0.12)
 			_toss(v, m, from, to)
 		_:
 			var heard := m.rub(from, to, force, 7)
@@ -604,21 +625,23 @@ func _toss(v: Item, m: Mash, from: Vector2, to: Vector2) -> void:
 	var way := (to - from).normalized()
 	var far := from.distance_to(to)
 	var some := 0
-	for o: Item in _loose(v):
+	for o: Variant in _loose(v):
 		if not is_instance_valid(o) or o.is_queued_for_deletion() or kitchen.thing(o.id) != o:
 			continue
-		var p := inv * o.global_position
+		var p: Vector3 = inv * o.global_position
 		var q := Vector2(p.x, p.z)
 		if q.distance_to(Geometry2D.get_closest_point_to_segment(q, from, to)) > Mash.SPOON + minf(o.wide() * 0.5, 0.02):
 			continue
 		some += 1
 		if o.mine() and not o.freeze and o.linear_velocity.y < 0.25:
-			var back := -q / m.reach                          # never over the rim
-			var go := Vector2(way.x * 0.22 + back.x * 0.30, way.y * 0.22 + back.y * 0.30)
+			var up := _rng.randf_range(0.45, 0.85) * lerpf(1.0, 0.6, smoothstep(0.5, 0.9, p.y / m._brim))
+			var air := up / 4.9                               # seconds until it is back at this height: by then it is over the middle again, never over the rim
+			var go := ((q + way * 0.22 * air).limit_length(m.reach * 0.5) - q) / air
+			go = go.limit_length(0.55)
 			o.sleeping = false
 			o.quiet = 0.0
 			o._clack = _rng.randf_range(0.3, 1.2)            # most of them land without a sound: a dozen at once are a din
-			o.linear_velocity = v.global_basis * Vector3(go.x, _rng.randf_range(0.45, 0.85), go.y)
+			o.linear_velocity = v.global_basis * Vector3(go.x, up, go.y)
 			o.angular_velocity = Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * 7.0
 		_dress(o, m, far)
 	if some:
@@ -631,9 +654,9 @@ func _toss(v: Item, m: Mash, from: Vector2, to: Vector2) -> void:
 func _pile(q: Vector2, v: Item) -> float:
 	var top := 0.0
 	var inv := v.global_transform.affine_inverse()
-	for o: Item in _loose(v):
+	for o: Variant in _loose(v):
 		if is_instance_valid(o) and not o.is_queued_for_deletion() and o.linear_velocity.length_squared() < 0.06:      # not what is just flying up
-			var p := inv * o.global_position
+			var p: Vector3 = inv * o.global_position
 			if Vector2(p.x, p.z).distance_to(q) < o.wide() * 0.55:
 				top = maxf(top, p.y + (o.thin() * 0.5 if o is Food else 0.01))
 	return maxf(0.0, top - beds[v.id].floor_at(q.x, q.y))
@@ -657,7 +680,7 @@ func _dress(o: Item, m: Mash, far: float) -> void:
 	var wet: Dictionary = (got.wets as Dictionary).duplicate()
 	var dry := {}
 	for k: String in got.mix:
-		if k in ["tahini", "yogurt"]:
+		if k in Crush.PASTES:
 			wet[k] = float(got.mix[k])
 		else:
 			dry[k] = float(got.mix[k]) + float(got.raw.get(k, 0.0))
@@ -669,6 +692,103 @@ func _dress(o: Item, m: Mash, far: float) -> void:
 	if all and kitchen.host():
 		all.soak(o, wet)
 		all.season(o, Loads.tastes_of(dry))
+
+
+# ---------------------------------------------------------------- bread
+
+const BITS := 3.4                                             # grams of one torn piece
+
+## Over this vessel this bread is torn to pieces: over a salad, or an empty bowl. Into a paste or a sauce it is dipped instead
+func tears(b: Item, v: Item) -> bool:
+	var m := bed(v)
+	if m == null or v.holders or b == null or not (b.kind == "flatbread" or Crush.of_item(b.kind) == "bread") or not b.cargo.is_empty():
+		return false
+	if b is Flatbread and (not b.filling.is_empty() or b.how == "wrap"):
+		return false
+	var loose := _loose(v).size()
+	if m.volume() > 25.0 or loose < 3 and Mash._sum(m.over) >= 4.0:
+		return false
+	return loose >= 3 or v.kind != "flat_plate"
+
+
+static func whole(b: Item) -> float:
+	return b.grams if b is Flatbread else float(b.card.mass) * 1000.0
+
+
+## where it is torn right now, and which way it goes on from there, in the world
+static func torn_at(b: Item) -> Transform3D:
+	if b is Flatbread:
+		return b.drawn() * (b as Flatbread).over_it(Vector3(0, 0, minf(b.edge() + 0.010, b.half.y)))
+	var s := Ware.shape(b)
+	var z: Vector3 = (s.to - s.from).normalized()
+	return b.drawn() * Transform3D(Basis((s.up as Vector3).cross(z), s.up, z), (s.from as Vector3).lerp(s.to, Ware.eaten(b)))
+
+
+## Two hands take it at both ends
+func stretch(b: Item) -> void:
+	_hear_stretch(b.id)
+	if _friends():
+		_hear_stretch.rpc(b.id)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_stretch(id: int) -> void:
+	var b := kitchen.thing(id) as Flatbread
+	if b and b.holders:
+		b.taut = 1.0
+
+
+## The player at this PC tore some of it off: so much of it is gone now
+func tear(b: Item, v: Item, share: float) -> void:
+	var said := [b.id, v.id, clampf(share, Ware.eaten(b), 1.0), torn_at(b).origin, _rng.randi() & 0xffff]
+	_tear.callv(said)
+	worked(v)
+	if _friends():
+		_hear_tear.rpc.callv(said)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_tear(id: int, v: int, share: float, from: Vector3, seed_: int) -> void:
+	var b := kitchen.thing(id)
+	if b and beds.has(v) and from.is_finite() and tears(b, kitchen.thing(v)):
+		_tear(id, v, clampf(share, 0.0, 1.0), from, seed_)
+
+
+func _tear(id: int, v: int, share: float, from: Vector3, seed_: int) -> void:
+	var b := kitchen.thing(id)
+	var m: Mash = beds[v]
+	var kind := "flatbread" if b is Flatbread else "bread"
+	var grams := whole(b) * (share - Ware.eaten(b))
+	if grams <= 0.01:
+		return
+	var crisp := 0.0
+	var done := 1.0
+	if b is Flatbread and b.baking:
+		var sum: Vector3 = b.baking.sum_up()
+		crisp = smoothstep(0.36, 0.58, sum.y)              # one out of the pile, not toasted, has 0.33
+		done = sum.x
+	m.bread(kind, grams, done, crisp)
+	_rng.seed = seed_
+	var here := kitchen.thing(v)
+	var n := clampi(roundi(grams / BITS), 1, 12)
+	var c: Dictionary = Crush.KINDS[kind]
+	for k in n:
+		var g := crumbs.make(kind, c.shape, (c.size as Vector2) * _rng.randf_range(0.82, 1.18), grams / n)
+		g.colour = (c.colour as Color).darkened(_rng.randf() * 0.30).lerp(c.inside, _rng.randf() * 0.25)
+		g.b = Basis.from_euler(Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU)
+		g.spin = Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * 6.0
+		crumbs.paint(g)
+		var a := _rng.randf() * TAU
+		var at := here.global_transform * (Vector3(cos(a), 0, sin(a)) * m.reach * 0.55 * sqrt(_rng.randf()) + Vector3.UP * 0.03)
+		var off := from + Vector3(_rng.randfn(), _rng.randf(), _rng.randfn()) * 0.014
+		crumbs.fly(g, off, toward(off, at), m)
+	b.mass = maxf(0.01, whole(b) * (1.0 - share) * 0.001)
+	Ware.bite_off(b, share)
+	Sfx.play("dough_tear", from, 0.35, 1.25)
+	if crisp > 0.2:
+		Sfx.play("crust", from, 0.45 * crisp, 1.15)
+	if share > 0.985:
+		kitchen.remove_item(id)
 
 
 ## The player at this PC dips a piece of food in here
@@ -700,7 +820,7 @@ func _dip(o: Item, v: Item, at: Vector2) -> void:
 		var wet: Dictionary = (got.wets as Dictionary).duplicate()
 		var dry := {}
 		for k: String in got.mix:
-			if k in ["tahini", "yogurt"]:
+			if k in Crush.PASTES:
 				wet[k] = float(got.mix[k])
 			else:
 				dry[k] = float(got.mix[k])
@@ -856,15 +976,21 @@ var _look := 0.0
 func _tend(v: Item, m: Mash) -> void:
 	if m.grains.is_empty():
 		return
+	m.heap_up()
 	if _loose(v).is_empty():
 		for g in m.grains:
-			if g.low > 0.0:
-				g.low = 0.0
+			var high := m.heap(Vector2(g.p.x, g.p.z))
+			if g.low > high + 0.003:
+				g.low = high * _rng.randf()
 				g.still = 0
 	else:
 		for g in m.grains:                                   # the food it lay on has moved away: down with it
-			if g.low > 0.0 and g.low > _pile(Vector2(g.p.x, g.p.z), v) * 1.05 + 0.003:
+			if g.low == 0.0:
+				continue
+			var high := _pile(Vector2(g.p.x, g.p.z), v) + m.heap(Vector2(g.p.x, g.p.z))
+			if g.low > high * 1.05 + 0.003 or high == 0.0:
 				g.low = 0.0
+				g.still = 0
 		m.among(Vector2.ZERO, m.reach, _pile.bind(v), false)
 
 
@@ -893,10 +1019,48 @@ func _runs_over(v: Item, m: Mash, seed_: int) -> void:
 		crumbs.fly(g, v.global_transform * (way * m.reach * 1.05 + Vector3.UP * (m._brim + 0.01)), way * 0.35 + Vector3.UP * 0.5, null)
 
 
+## a vessel that is gone took its mash along
+func _only_whats_there() -> void:
+	for id: int in beds.keys():
+		if not is_instance_valid(beds[id]):
+			beds.erase(id)
+
+
+var _swims := {}                                              # number of a food that floats -> how high the sauce stood when it came to rest
+
+## Cucumber in yogurt, anything in a deep sauce: it floats, most of it below and a little above
+func _physics_process(dt: float) -> void:
+	_only_whats_there()
+	for id: int in beds:
+		var m: Mash = beds[id]
+		if m.runs() < 0.36 or m.volume() < 30.0:
+			continue
+		var v := m.vessel
+		if not v.holders.is_empty() or v.inside or v.global_basis.y.y < 0.95:
+			continue
+		var inv := v.global_transform.affine_inverse()
+		for o: Variant in _loose(v):
+			if not is_instance_valid(o) or o.is_queued_for_deletion() or not o.mine() or o.freeze or not o.holders.is_empty():
+				continue
+			var p: Vector3 = inv * (o.global_transform * (o.heart() if o is Food else Vector3.ZERO))
+			var top := m.top_at(p.x, p.z)
+			if o.sleeping and absf(top - float(_swims.get(o.id, -1.0))) < 0.0012:
+				continue
+			_swims[o.id] = top
+			var half := maxf(o.thin() * 0.5 if o is Food else 0.012, 0.004)
+			var lift := clampf((top - p.y + half) / (half * 2.0), 0.0, 1.0) * 1.22
+			if lift <= 0.0 or top - m.floor_at(p.x, p.z) < 0.004:
+				continue
+			o.sleeping = false
+			o.linear_velocity += Vector3.UP * 9.8 * lift * dt
+			o.linear_velocity *= 1.0 - minf(0.5, 7.0 * dt)
+			o.angular_velocity *= 1.0 - minf(0.5, 5.0 * dt)
+
+
 func _process(dt: float) -> void:
 	_now += dt
 	_sing(dt)
-	for m: Dictionary in [_coat, _dressed, _sore, _in]:
+	for m: Dictionary in [_coat, _dressed, _sore, _in, _swims]:
 		for id: int in m.keys():
 			if kitchen.thing(id) == null:
 				m.erase(id)
@@ -910,6 +1074,8 @@ func _process(dt: float) -> void:
 	for id: int in stocks:
 		_run(stocks[id], dt)
 	_look += dt
+	if fmod(_look, 0.1) < dt:
+		_scatter()
 	if _look > 0.4:
 		_look = 0.0
 		for id: int in beds:
@@ -974,6 +1140,8 @@ func pack() -> Dictionary:
 		if not beds[id].empty():
 			out[id] = beds[id].pack()
 	out.loads = loads.pack()
+	out.cinders = cinders.pack()
+	out.peeling = peeling.pack()
 	out.coats = {}
 	for it in kitchen.items:
 		if PestleCoat.ENDS.has(it.kind) and it.skin.has_node("PestleCoat"):
@@ -983,6 +1151,8 @@ func pack() -> Dictionary:
 
 func unpack(w: Dictionary) -> void:
 	loads.unpack(w.get("loads", {}))
+	cinders.unpack(w.get("cinders", []))
+	peeling.unpack(w.get("peeling", {}))
 	for id: int in w.get("coats", {}):
 		if kitchen.thing(id) and PestleCoat.ENDS.has(kitchen.thing(id).kind):
 			PestleCoat.of(kitchen.thing(id)).unpack(w.coats[id])
@@ -1006,5 +1176,7 @@ func _wipe() -> void:
 		if it.skin.has_node("PestleCoat"):
 			PestleCoat.of(it).rinse()
 	loads.wipe()
+	cinders.wipe()
+	peeling.wipe()
 	for m: Dictionary in [_coat, _dressed, _sore, _in]:
 		m.clear()

@@ -174,22 +174,31 @@ static func bite_off(it: Item, share: float) -> void:
 	var out := ArrayMesh.new()
 	for k in whole.get_surface_count():
 		var a := whole.surface_get_arrays(k)
-		var points: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-		var normals: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
-		var uvs: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
-		for i in points.size():
-			var p := points[i] - from
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] else PackedInt32Array(range((a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()))
+		var was: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var was_n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var was_uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var goes := PackedFloat32Array()                     # how far each corner is pushed back, 0: it is still there
+		goes.resize(was.size())
+		for i in was.size():
+			var p := was[i] - from
 			var deep := long * share + 0.014 * absf(sin(p.dot(side) * 58.0 + share * 9.0)) - 0.007         # the marks of teeth
-			var t := p.dot(along)
-			if t < deep:
-				points[i] += along * (deep - t)
-				normals[i] = -along
-				if inside != null:
-					uvs[i] = (inside as Vector2) + (uvs[i] - (inside as Vector2)) * 0.02
+			goes[i] = maxf(0.0, deep - p.dot(along))
+		var points := PackedVector3Array()
+		var normals := PackedVector3Array()
+		var uvs := PackedVector2Array()
+		for t in range(0, ix.size(), 3):                     # every triangle by itself: its corners are all inside, or it keeps its own piece of the picture
+			var gone := goes[ix[t]] > 0.0 and goes[ix[t + 1]] > 0.0 and goes[ix[t + 2]] > 0.0
+			for j in 3:
+				var i := ix[t + j]
+				points.append(was[i] + along * goes[i])
+				normals.append(-along if gone else was_n[i])
+				uvs.append((inside as Vector2) + (was_uv[i] - (inside as Vector2)) * 0.002 if gone and inside != null else was_uv[i])
+		a = []
+		a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = points
 		a[Mesh.ARRAY_NORMAL] = normals
 		a[Mesh.ARRAY_TEX_UV] = uvs
-		a[Mesh.ARRAY_TANGENT] = null
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		out.surface_set_material(k, whole.surface_get_material(k))
 	it.skin.mesh = out

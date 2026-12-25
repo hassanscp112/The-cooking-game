@@ -43,6 +43,9 @@ func _top(t: Table, seen: TriangleMesh) -> void:
 	var space := t.get_world_3d().direct_space_state
 	var worst := Vector2.ZERO
 	var where := Vector2.ZERO
+	var full: Array[RID] = []                                # crates stand on the pantry's steps, they are not the steps
+	for c in t.get_tree().root.find_children("Crate*", "CollisionObject3D", true, false):
+		full.append((c as CollisionObject3D).get_rid())
 	for ix in 25:
 		for iz in 13:
 			var q := Vector2(lerpf(-0.71, 0.71, ix / 24.0), lerpf(-0.35, 0.35, iz / 12.0))
@@ -55,7 +58,9 @@ func _top(t: Table, seen: TriangleMesh) -> void:
 			if t.nearest(t.out(q)).distance_to(t.out(q)) > 0.001:
 				continue
 			var p := t.out(q)
-			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, want + 0.06, p.y), Vector3(p.x, want - 0.2, p.y), 1))
+			var ray := PhysicsRayQueryParameters3D.create(Vector3(p.x, want + 0.06, p.y), Vector3(p.x, want - 0.2, p.y), 1)
+			ray.exclude = full
+			var hit := space.intersect_ray(ray)
 			var look := seen.intersect_ray(Vector3(q.x, want + 0.06, q.y), Vector3.DOWN)
 			var off := Vector2(absf(hit.position.y - want) if hit else 1.0, absf(look.position.y - want) if look else 1.0)
 			if maxf(off.x, off.y) > maxf(worst.x, worst.y):

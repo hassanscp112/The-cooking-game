@@ -25,6 +25,7 @@ const FOODS := {
 	chili = ["pod", Color(0.74, 0.12, 0.08), LEAF], pepper = ["bow", Color(0.76, 0.24, 0.12), Color(0.90, 0.44, 0.26)],
 	spinach = ["leaf", Color(0.27, 0.42, 0.17), Color(0.45, 0.58, 0.28)], parsley = ["sprig", Color(0.32, 0.47, 0.18), Color(0.45, 0.60, 0.26)],
 	lemon = ["half", Color(0.90, 0.77, 0.22), Color(0.96, 0.90, 0.56)], aubergine = ["coin", Color(0.34, 0.18, 0.32), Color(0.86, 0.80, 0.62)],
+	aubergine_flesh = ["lump", Color(0.66, 0.55, 0.34), Color(0.84, 0.76, 0.54)],
 	zucchini = ["coin", Color(0.40, 0.52, 0.22), Color(0.86, 0.86, 0.60)], cucumber = ["coin", Color(0.32, 0.48, 0.20), Color(0.82, 0.88, 0.62)],
 	vine_leaf = ["leaf", Color(0.40, 0.46, 0.18), Color(0.58, 0.62, 0.32)], pomegranate = ["beads", Color(0.70, 0.10, 0.16), Color(0.88, 0.34, 0.34)],
 	chanterelle = ["trumpet", Color(0.90, 0.62, 0.18), Color(0.96, 0.76, 0.38)], penny_bun = ["mushroom", Color(0.50, 0.30, 0.16), Color(0.90, 0.82, 0.64)],

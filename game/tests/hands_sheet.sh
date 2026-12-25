@@ -1,6 +1,6 @@
 #!/bin/bash
 # Pictures of every tool in the hand, put together on sheets with their names. Look at each one large before you show a new tool to anybody.
-#   tests/hands_sheet.sh OUT_DIR                     every tool there is, about a minute
+#   tests/hands_sheet.sh OUT_DIR                     every tool there is, some minutes
 #   tests/hands_sheet.sh OUT_DIR "fan skewer"        only these. More groups in quotes run at the same time
 #   tests/hands_sheet.sh check ["fan skewer" ...]    no pictures, but every frame is measured; ends with an error when an arm goes through a table,
 #                                                    a wrist is twisted or a hand jumps
@@ -17,9 +17,9 @@ n=0
 for k in "$@"; do
 	n=$((n + 1))
 	if [ "$out" = check ]; then
-		timeout 280 godot --headless --fixed-fps 60 res://tests/hands_sheet.tscn -- check $k > "$logs/$n" 2>&1 &
+		timeout 900 godot --headless --fixed-fps 60 res://tests/hands_sheet.tscn -- check $k > "$logs/$n" 2>&1 &
 	else
-		timeout 280 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 60 --disable-vsync res://tests/hands_sheet.tscn -- "$out" $k > "$logs/$n" 2>&1 &
+		timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 60 --disable-vsync res://tests/hands_sheet.tscn -- "$out" $k > "$logs/$n" 2>&1 &
 	fi
 done
 wait

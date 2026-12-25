@@ -57,6 +57,17 @@ func to_mesh(at: Vector3) -> ArrayMesh:
 	return m
 
 
+## one more closed body in the same place. Call weigh() when all are in
+func join(o: Lump) -> void:
+	var from := p.size()
+	p.append_array(o.p)
+	n.append_array(o.n)
+	uv.append_array(o.uv)
+	faces = maxi(faces, o.faces)
+	for k in o.t:
+		t.append(k + from)
+
+
 ## the number of a cut as it stands in uv.y. Nobody cuts 31 slices off one thing and still knows how brown the first cut was
 static func face_of(cut_: int) -> int:
 	return (cut_ - 1) % (FACES - 1) + 1 if cut_ > 0 else 0
@@ -294,12 +305,7 @@ func islands() -> Array[Lump]:
 	for i in own.size():
 		var l := own[i]
 		for g in with[i]:
-			var from := l.p.size()
-			l.p.append_array(guests[g].p)
-			l.n.append_array(guests[g].n)
-			l.uv.append_array(guests[g].uv)
-			for k in guests[g].t:
-				l.t.append(k + from)
+			l.join(guests[g])
 		if with[i]:
 			l.weigh()
 		if l.volume > CRUMB:

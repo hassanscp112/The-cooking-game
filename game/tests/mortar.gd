@@ -9,7 +9,7 @@ var mo: Mortars
 func tests() -> Array[Callable]:
 	mo = k.get_node("Mortars")
 	seed(7)
-	return [_there, _nothing_sinks, _nothing_is_lost, _pepper, _hummus, _seizes, _garlic_sauce, _falafel, _too_long, _full, _salad, _by_hand, _a_pinch, _with_the_spoon, _tipping, _eaten, _dirty_tools, _packed, _both_tell]
+	return [_there, _nothing_sinks, _nothing_is_lost, _pepper, _hummus, _seizes, _garlic_sauce, _falafel, _too_long, _full, _salad, _by_hand, _a_pinch, _with_the_spoon, _tipping, _eaten, _dirty_tools, _packed, _both_tell, _scattered, _nuts, _embers, _peeled, _strings, _bread, _loaf, _groats]
 
 
 func bed(it: Item) -> Mash:
@@ -481,3 +481,196 @@ func _both_tell() -> void:
 	mo._hear_all(thing(M).id, w)
 	check("afterwards the news count", not m.empty())
 	wipe()
+
+
+## a new one of this kind, in the air over a vessel
+func over(kind: String, v: Item, high := 0.10) -> Item:
+	return k.make(kind, k.new_id(), Transform3D(Basis(Vector3.UP, 0.6), v.global_position + Vector3.UP * high))
+
+
+func some(v: Item, kind: String) -> Array:
+	return bed(v).grains.filter(func(g: Crumbs.Crumb) -> bool: return g.kind == kind)
+
+
+## one that lay in the embers until it was black outside and soft inside
+func burnt(at: Transform3D) -> Food:
+	var o := k.make("aubergine", k.new_id(), at) as Food
+	var a := mo.cinders.sear(o)
+	for i in 6:
+		a.brown[i] = 1.02 + 0.03 * i
+		a.wet[i] = 0.0
+	o.set_brown(a.brown)
+	Morsels.at(k).tell(o, {done = 1.1, brown = 1.05, black = 1.0, how = "coals"})
+	return o
+
+
+func _scattered() -> void:
+	var v := thing("mixing_bowl")
+	var o := over("parsley", v, 0.5) as Food
+	o.freeze = true
+	var mincer: Mincer = k.get_node("Cuts").mincer
+	for n in 260:
+		var side := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+		mincer.chop([o] as Array[Food], side, o.global_transform * o.heart() + side * randf_range(-0.03, 0.03))
+	mincer.finish()
+	mincer._stir([o] as Array[Food], 2.15, true)
+	mincer.finish()
+	var g := o.mass * 1000.0
+	o.freeze = false
+	o.global_position = v.global_position + Vector3.UP * 0.12
+	var id := o.id
+	await wait(2.5)
+	check("chopped parsley lies all over the bowl, not as one heap", k.thing(id) == null and some(v, "parsley").size() >= 8 and absf(grams(v) - g) < 0.5, "%d leaves, %.1f of %.1f g" % [some(v, "parsley").size(), grams(v), g])
+	wipe()
+
+
+func _nuts() -> void:
+	var v := thing(M)
+	var o := over("walnut", v)
+	var g := o.mass * 1000.0
+	var id := o.id
+	await wait(1.2)
+	for n in 14:
+		if k.thing(id):
+			var q := v.global_transform.affine_inverse() * o.global_position
+			mo.strike(v, Vector2(q.x, q.z), 0.9)
+			await wait(0.3)
+	await wait(1.0)
+	check("a walnut cracks, and its shell is not in the food", k.thing(id) == null and absf(grams(v) - g * 0.45) < 0.2, "%.1f of %.1f g" % [grams(v), g])
+	wipe()
+
+
+func _embers() -> void:
+	var o := k.make("aubergine", k.new_id(), Transform3D(Basis(), Vector3(0.6, 1.4, 0.0))) as Food
+	await wait(0.2)
+	mo.cinders.lay(o, mo.cinders.place_for(o, Fire.PATCH, 0.4))
+	await wait(14.0)
+	var a := mo.cinders.sear(o)
+	var most: float = Array(a.brown).max()
+	var least: float = Array(a.brown).min()
+	check("in the embers it burns below, not above", mo.cinders.lying.has(o.id) and most > 0.5 and least < most * 0.6, "%.2f and %.2f, done %.2f" % [most, least, Morsels.at(k).of(o).done])
+	check("one side is not enough to peel it", not mo.peeling.can(o))
+	k.vanish(o)
+	await wait(0.6)
+	check("gone, and the embers forget it", mo.cinders.lying.is_empty(), mo.cinders.lying)
+
+
+func _peeled() -> void:
+	var t := k.bring_table(Mortars.SPOT)
+	var q := mo._spot(t, Vector2(-0.24, -0.04))
+	var o := burnt(Transform3D(Basis(Vector3.UP, 0.6), Vector3(q.x, t.top + 0.02, q.y)))
+	await wait(0.4)
+	check("black and soft, it can be peeled", mo.peeling.can(o))
+	await hold(o, Vector3.UP * 0.03)
+	var s := Places.stand(Mortars.SPOT)
+	await stand(s.x, s.y, Vector3(q.x, t.top, q.y))
+	await wait(0.3)
+	await click()
+	await wait(4.6)
+	check("one click, and all its skin is off", o.kind == "aubergine_flesh" and f.hand().held == o, o.kind)
+	var m := Morsels.at(k).of(o)
+	check("soft, and nothing burnt on it", m.done > 0.85 and m.black < 0.05, "done %.2f black %.2f" % [m.done, m.black])
+	k.release(f.hand())
+	await wait(0.2)
+	k.vanish(o)
+
+
+func _strings() -> void:
+	var v := thing(M)
+	var o := over("aubergine_flesh", v)
+	Morsels.at(k).tell(o, {done = 1.0})
+	await wait(1.2)
+	await pound(10, 0.1)
+	var strings := bed(v)._strings()
+	check("a few hits, and it is all silky strings", not is_instance_valid(o) and strings > 0.7 and bed(v).soft() > 250.0, "%.2f, %.0f g" % [strings, bed(v).soft()])
+	pour(v, "tahini", 50.0)
+	pour(v, "lemon_juice", 12.0)
+	await grind(26)
+	await pound(12, 0.05)
+	await grind(16)
+	check("with tahini it gets smooth", bed(v)._strings() < strings * 0.6, "%.2f then %.2f" % [strings, bed(v)._strings()])
+	var d := Dish.of(k, v)
+	check("a cold dish, done and smoky", d.what == "cold" and d.raw < 0.1 and d.taste.smoky > 0.5, [d.raw, d.taste])
+	wipe()
+
+
+func _bread() -> void:
+	var v := thing("mixing_bowl")
+	var bits: Array[Item] = []
+	for n in 5:
+		var a := TAU * n / 5.0
+		bits.append(k.make("mushroom", k.new_id(), Transform3D(Basis(Vector3.UP, a), v.global_position + Vector3(cos(a) * 0.05, 0.05 + 0.03 * n, sin(a) * 0.05))))
+	await wait(1.4)
+	var t := k.bring_table(Mortars.SPOT)
+	var q := mo._spot(t, Vector2(-0.24, -0.04))
+	var b := k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(q.x, t.top + 0.02, q.y))) as Flatbread
+	b.baking = Baking.new(true)
+	for n in 2:
+		b.baking.ground[n].fill(0.42)
+		b.baking.spot[n].fill(0.90)
+	var id := b.id
+	await wait(0.5)
+	check("into hummus it is dipped, over a salad it is torn", mo.tears(b, v) and not mo.tears(b, thing("flat_plate", 1)))
+	await hold(b)
+	await at_mine(v, Vector3(0, 0.03, 0))
+	await click()
+	await wait(3.2)
+	var all := some(v, "flatbread").size()
+	check("one click tears all of a flat bread", k.thing(id) == null and all > 20 and absf(grams(v) - 95.0) < 2.0, "%d pieces, %.0f g" % [all, grams(v)])
+	check("toasted it is crisp", bed(v).crisp > 0.7, bed(v).crisp)
+	await grind(5, Mortars.FOLD, v)
+	var more := some(v, "flatbread").size()
+	check("tossed, some of it cracks", more > all + 3 and absf(grams(v) - 95.0) < 2.0, "%d then %d" % [all, more])
+	pour(v, "lemon_juice", 14.0)
+	pour(v, "oil", 14.0)
+	await grind(8, Mortars.FOLD, v)
+	var soaked := some(v, "flatbread").size()
+	await grind(5, Mortars.FOLD, v)
+	check("and in the dressing it gets soft", some(v, "flatbread").size() - soaked <= 2, "%d then %d" % [soaked, some(v, "flatbread").size()])
+	var w := bed(v).pack()
+	var n_ := bed(v).grains.size()
+	bed(v).wipe()
+	bed(v).unpack(w)
+	check("a late friend finds the same bread", bed(v).grains.size() == n_ and bed(v).crisp > 0.7, bed(v).grains.size())
+	check("the larder knows it as bread, baked", bed(v).bites().any(func(e: Dictionary) -> bool: return e.kind == "flatbread" and e.done > 0.9))
+	for o in bits:
+		k.vanish(o)
+	wipe()
+
+
+func _loaf() -> void:
+	var v := thing("mixing_bowl")
+	var t := k.bring_table(Mortars.SPOT)
+	var q := mo._spot(t, Vector2(-0.24, -0.04))
+	var b := k.make("loaf_1", k.new_id(), Transform3D(Basis(), Vector3(q.x, t.top + 0.02, q.y)))
+	await wait(0.5)
+	await hold(b, Vector3.UP * 0.04)
+	await at_mine(v, Vector3(0, 0.03, 0))
+	await click()
+	await wait(2.6)
+	check("of a loaf one click tears a handful", f.hand().held == b and absf(grams(v) - 95.0) < 6.0 and absf(b.mass - 0.355) < 0.01, "%.0f g, left %.3f kg" % [grams(v), b.mass])
+	k.release(f.hand())
+	await wait(0.2)
+	k.vanish(b)
+	wipe()
+
+
+func _groats() -> void:
+	var bowl := thing("deep_bowl", 5)
+	check("a bowl of soaked bulgur stands there", mo.stocks.has(bowl.id) and mo.stocks[bowl.id].kind == "bulgur")
+	var v := thing("mixing_bowl")
+	await hold(bowl, Vector3.UP * 0.02)
+	await at_mine(v, Vector3(0, 0.03, 0))
+	f.grip = true
+	await wait(0.5)
+	for i in 20:
+		f.drag += Vector2(0, 0.02)
+		await get_tree().process_frame
+	await wait(1.4)
+	f.grip = false
+	await wait(1.2)
+	check("poured, it lies in the salad bowl", grams(v) > 12.0 and some(v, "bulgur").size() > 10, "%.0f g" % grams(v))
+	check("soft already", Dish.of(k, v).get("raw", 1.0) < 0.1, Dish.of(k, v).get("raw"))
+	k.release(f.hand())
+	wipe()
+	mo.lay()

@@ -463,8 +463,11 @@ func _from_afar() -> void:
 	await wait(1.6)
 	check("from the cart the low table is one shape", not pot.skin.visible and not tray.skin.visible, [pot.skin.visible, tray.skin.visible])
 	pot.global_position.y += 0.05
-	await wait(0.1)
-	check("whatever moves is itself again", pot.skin.visible and tray.skin.visible)
+	var both := false                                        # what stands still may be one shape again a moment later
+	for i in 8:
+		await get_tree().process_frame
+		both = both or pot.skin.visible and tray.skin.visible
+	check("whatever moves is itself again", both and pot.skin.visible, [both, pot.skin.visible, tray.skin.visible])
 	await wait(2.0)
 	check("until it stands still", not pot.skin.visible)
 	await stand(1.4, 2.8, pot.global_position)

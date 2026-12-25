@@ -9,7 +9,9 @@ extends MeshInstance3D
 
 const DOTS := 48                                             # dots of the colour picture across
 const CALM := 12                                             # so many frames without moving, and a piece sleeps
-const MOST := 130                                            # single pieces in one vessel
+const TUFT := 17
+const CLUSTER := 16                                          # see Crumbs.SHAPES
+const MOST := 170                                            # single pieces in one vessel
 const FOOT := 0.0305                                         # the pestle's foot, half as wide
 
 var N := 27                                                  # columns across, more on a plate: there one sees every mark of the spoon
@@ -25,6 +27,7 @@ var split := 0.0                                             # 1: oil and garlic
 var mill := 0.0                                              # how fine the soft mass is, 0 coarse .. 1 powder or cream
 var worked := 0.0                                            # how long it has been worked, for herbs that turn bitter
 var cooked := {}                                             # kind -> how done it was when it came in, if that isn't what Crush.DONE says
+var crisp := 0.0                                             # the bread in here: 0 soft .. 1 it cracks
 var tastes := {}                                             # what came in dissolved in a liquid or lay on a piece of food, see Flavour
 var changes := 0
 var tilt := 0.0
@@ -199,8 +202,16 @@ func runs() -> float:
 
 ## 1: herbs that were pounded for too long, dark and bitter
 func bruised() -> float:
-	var g := float(fine.get("leaf", 0.0))
+	var g := _greens()
 	return smoothstep(9.0, 30.0, worked) * clampf(g / maxf(_sum(fine), 0.01) * 2.0, 0.0, 1.0) if g > 0.2 else 0.0
+
+
+func _greens() -> float:
+	var g := 0.0
+	for k: String in fine:
+		if Crush.KINDS[k].has("green"):
+			g += float(fine[k])
+	return g
 
 
 ## what somebody eats of it, one entry for every kind, see cooking/dish.gd
@@ -227,7 +238,7 @@ func bites() -> Array:
 		out[0].tastes = tastes.duplicate()
 		var b := bruised()
 		if b > 0.0:
-			out[0].tastes.bitter = float(out[0].tastes.get("bitter", 0.0)) + b * float(fine.leaf) * 0.30
+			out[0].tastes.bitter = float(out[0].tastes.get("bitter", 0.0)) + b * _greens() * 0.30
 		out[0].soaked = wets.duplicate()
 		_more(out[0].soaked, over)
 	return out
@@ -599,23 +610,92 @@ func take_in(g: Crumbs.Crumb, p: Vector3, v: Vector3) -> void:
 
 
 ## a piece of food burst under the pestle: so many grams of it, in lumps
-func burst(kind: String, grams: float, at: Vector3, done: float, seed_: int) -> void:
+func burst(kind: String, grams: float, at: Vector3, done: float, seed_: int, shape := "lump", many := 0) -> void:
 	changes += 1
 	_rng.seed = seed_
 	var c: Dictionary = Crush.KINDS[kind]
 	var had := float(parts().get(kind, 0.0))
 	cooked[kind] = lerpf(float(cooked.get(kind, done)), done, grams / maxf(had + grams, 0.01))
-	var n := clampi(ceili(grams / float(c.one)), 1, 14)
+	if c.has("pulp"):                                         # so soft that most of it is a mass at once, all strings
+		_pulp(kind, grams * float(c.pulp), at)
+		grams *= 1.0 - float(c.pulp)
+		if grams < 0.01:
+			return
+	var n := many if many else clampi(ceili(grams / float(c.one)), 1, 14)
 	var each := grams / n
 	var big := clampf(pow(each / float(c.one), 1.0 / 3.0), 0.5, 1.5)
 	for k in n:
-		var g := crumbs.make(kind, "lump", (c.size as Vector2) * big * _rng.randf_range(0.85, 1.12), each)
+		var g := crumbs.make(kind, shape, (c.size as Vector2) * big * _rng.randf_range(0.85, 1.12), each)
 		var a := k * 2.39996
 		var d := 0.020 * sqrt((k + 0.3) / n)
 		g.b = Basis.from_euler(Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU)
 		g.flat = 0.8
 		take_in(g, at + Vector3(cos(a) * d, 0.004 * (k % 3), sin(a) * d), Vector3(cos(a) * 0.25, _rng.randf_range(0.1, 0.4), sin(a) * 0.25))
 	crumbs_wet(kind)
+
+
+func _pulp(kind: String, grams: float, at: Vector3) -> void:
+	var c: Dictionary = Crush.KINDS[kind]
+	var was := _sum(fine)
+	_more(fine, {kind: grams})
+	mill = lerpf(mill, 0.05, clampf(grams / maxf(was + grams, 0.001), 0.0, 1.0))
+	var ml := grams * Crush.room(kind)
+	for k in 9:
+		var q := Vector2(at.x, at.z).limit_length(reach * 0.4) + Vector2.from_angle(k * 2.39996) * 0.030 * sqrt((k + 0.2) / 9.0)
+		lay(q.x, q.y, ml / 9.0, (c.colour as Color).lerp(c.inside, _rng.randf()), 0.018)
+	for k in 16:                                             # light and dark strings lie in it
+		var q := Vector2(at.x, at.z).limit_length(reach * 0.4) + Vector2.from_angle(_rng.randf() * TAU) * 0.034 * sqrt(_rng.randf())
+		var a := _rng.randf() * TAU
+		var tone: Color = (c.inside as Color).lightened(0.30) if k % 3 else (c.colour as Color).darkened(0.35)
+		for i in 9:
+			_paint(q.x, q.y, 0.0032, tone, 0.55 * sin(PI * (i + 0.6) / 9.6))
+			q += Vector2.from_angle(a) * 0.0036
+			a += _rng.randfn() * 0.22 + 0.06
+
+
+## A heap of chopped herbs or of seeds came to rest here: `n` single ones lie all about, wherever it is their place to lie
+func scatter(kind: String, grams: float, at: Vector3, done: float, n: int, seed_: int) -> void:
+	changes += 1
+	_rng.seed = seed_
+	var c: Dictionary = Crush.KINDS[kind]
+	var had := float(parts().get(kind, 0.0))
+	cooked[kind] = lerpf(float(cooked.get(kind, done)), done, grams / maxf(had + grams, 0.01))
+	var there := 0
+	for g in grains:
+		there += int(g.kind == kind)
+	n = clampi(n, 1, clampi(MOST - 12 - grains.size(), 1, maxi(8, 72 - there)))      # a whole meadow in one bowl: fewer, larger ones
+	var each := grams / n
+	var one := float(c.one)
+	var single := n                                          # a whole bunch of herbs, finely chopped: some leaves, and the rest in fives
+	if c.has("green") and each > one * 1.2 and n > 6:
+		@warning_ignore("integer_division")
+		single = mini(12, n / 4)
+	var wide := minf(reach * 0.62, 0.012 * sqrt(n) + 0.01)
+	for k in n:
+		@warning_ignore("integer_division")
+		var alone := (k + 1) * single / n > k * single / n    # spread evenly among them
+		if single < n:
+			each = one if alone else (grams - one * single) / (n - single)
+		var big := clampf(pow(each / (one if alone else one * 5.0), 1.0 / 3.0), 0.75, 1.3)
+		var size := c.size as Vector2 if alone else Vector2(1.95, 1.80) * float(c.size.x)
+		var g := crumbs.make(kind, c.shape if alone else "tuft", size * big * _rng.randf_range(0.75, 1.15), each)
+		var a := k * 2.39996 + _rng.randf()
+		var d := wide * sqrt((k + _rng.randf()) / n)
+		var q := Vector2(at.x, at.z).limit_length(maxf(0.0, reach * 0.9 - wide)) + Vector2.from_angle(a) * d
+		g.b = Basis.from_euler(Vector3(_rng.randfn() * 0.5, _rng.randf() * TAU, _rng.randfn() * 0.5))
+		g.colour = (c.colour as Color).lerp(c.inside, _rng.randf() * 0.8)
+		g.step = 1 if c.has("green") else 0
+		if float(c.water) > 0.77:
+			g.wet = 1.0 if c.has("loose") else 0.5
+		crumbs.paint(g)
+		take_in(g, Vector3(q.x, maxf(at.y, top_at(q.x, q.y)) + 0.004 + 0.010 * _rng.randf(), q.y), Vector3(cos(a), 0.0, sin(a)) * _rng.randf_range(0.0, 0.12) + Vector3.UP * _rng.randf_range(0.05, 0.3))
+	if single < n:
+		heap_up()
+		for g in grains:
+			if g.shape == TUFT or g.kind == kind:
+				g.low = heap(Vector2(g.p.x, g.p.z)) * sqrt(_rng.randf())
+				g.still = 0
+				g.tired = 0.0
 
 
 func crumbs_wet(kind: String) -> void:
@@ -990,7 +1070,7 @@ func pour_on(x: float, z: float, what: String, ml: float) -> void:
 	if ml <= 0.0:
 		return
 	changes += 1
-	if Crush.has(what):
+	if what in Crush.PASTES:
 		var g := ml * float(Crush.KINDS[what].dense)
 		mill = lerpf(mill, 1.0, clampf(g / maxf(_sum(fine) + g, 0.01), 0.0, 1.0))
 		_more(fine, {what: g})
@@ -1166,6 +1246,7 @@ func fold(from: Vector2, to: Vector2, seed_: int) -> Dictionary:
 		smear(from, to, SPOON * 1.5, 0.75, 0.05 + minf(far * 2.5, 0.10))
 		_calm_down(far)
 		heard["soft" if wetness() > 0.24 else "dust"] += 0.3
+	var breads: Array[Crumbs.Crumb] = []
 	for g in grains:
 		var q := Vector2(g.p.x, g.p.z)
 		var on := Geometry2D.get_closest_point_to_segment(q, from, to)
@@ -1174,8 +1255,38 @@ func fold(from: Vector2, to: Vector2, seed_: int) -> Dictionary:
 			g.still = 0
 			g.tired = 0.0
 			g.looked = 0
+			if (Crush.KINDS[g.kind] as Dictionary).has("cracks"):
+				breads.append(g)
 			g.v += Vector3(way.x / far * 0.30, 0.10 + 0.15 * _rng.randf(), way.y / far * 0.30) * minf(1.0, far * 60.0)
+	if breads:
+		_crunch(breads, far, heard)
 	return heard
+
+
+## So much bread came in here, and this crisp it is: 0 soft .. 1 it cracks
+func bread(kind: String, grams: float, done: float, crisp_: float) -> void:
+	changes += 1
+	var had := float(parts().get(kind, 0.0))
+	cooked[kind] = lerpf(float(cooked.get(kind, done)), done, grams / maxf(had + grams, 0.01))
+	crisp = lerpf(crisp, crisp_, grams / maxf(float(parts().get("flatbread", 0.0)) + float(parts().get("bread", 0.0)) + grams, 0.01))
+
+
+## Tossed bread: it drinks the dressing it is pulled through, and as long as it is crisp it cracks, once
+func _crunch(breads: Array[Crumbs.Crumb], far: float, heard: Dictionary) -> void:
+	var liquid := _sum(wets) + _sum(over)
+	for g in breads:
+		if liquid > 1.0 and g.wet < 1.0:
+			g.wet = minf(1.0, g.wet + far * 1.6 * smoothstep(1.0, 14.0, liquid))
+			crumbs.paint(g)
+		var hard := crisp * (1.0 - smoothstep(0.25, 0.8, g.wet))
+		if hard < 0.1 or g.step > 0:
+			continue
+		g.hurt += far * 12.0 * hard * _rng.randf()
+		heard.crack += 0.15 * hard
+		if g.hurt >= 1.0:
+			g.hurt = 0.0
+			heard.crack += 1.0
+			_break(g)
 
 
 ## work mends a sauce that has parted, slowly
@@ -1238,6 +1349,7 @@ func wipe() -> void:
 	mill = 0.0
 	worked = 0.0
 	cooked.clear()
+	crisp = 0.0
 	tastes.clear()
 	h.fill(0.0)
 	_has_dye = false
@@ -1289,14 +1401,41 @@ func _exit_tree() -> void:
 
 ## Leaves and seeds lie among the food in a salad, not all below it. `pile`: (place) -> how high the food stands there over the floor
 func among(at: Vector2, r: float, pile: Callable, again := true) -> void:
+	heap_up()
 	for g in grains:
 		var q := Vector2(g.p.x, g.p.z)
 		if q.distance_to(at) < r and (again or g.low == 0.0):
-			g.low = float(pile.call(q)) * _rng.randf_range(0.25, 1.05)
+			var high := float(pile.call(q)) + heap(q)
+			if g.shape == CLUSTER:                           # wet grains stick to everything
+				g.low = high * _rng.randf_range(0.8, 1.04) + 0.003 if high > 0.0 else 0.0
+			else:
+				g.low = high * _rng.randf_range(0.6 if g.size.x > 0.015 or g.shape == TUFT else 0.25, 1.05)      # nothing below it: 0, and it slides down the wall. Big pieces don't get lost below
 			if again:                                        # tossed: it goes everywhere
-				g.v += Vector3(_rng.randf_range(-0.5, 0.5), 0.25, _rng.randf_range(-0.5, 0.5))
+				var far := 0.2 if g.shape == CLUSTER or g.shape == TUFT else 0.5
+				g.v += Vector3(_rng.randf_range(-far, far), 0.25, _rng.randf_range(-far, far))
 			g.still = 0
 			g.tired = 0.0
+
+
+var _heap := 0.0                                             # so high is the heap of chopped herbs in the middle
+var _heap_r := 0.05
+
+
+## Chopped herbs are mostly air: a bunch or two are a green hill, not a thin layer. Reckons how big it is now
+func heap_up() -> void:
+	var grams := 0.0
+	var n := 0
+	for g in grains:
+		if g.shape == TUFT:
+			grams += g.grams
+			n += 1
+	_heap_r = minf(reach * 0.74, 0.012 * sqrt(n) + 0.012)
+	_heap = 0.0 if vessel.kind == "stone_mortar" else grams * 3.4e-6 * 2.0 / (PI * _heap_r * _heap_r)
+
+
+## how high it is here
+func heap(q: Vector2) -> float:
+	return _heap * maxf(0.0, 1.0 - q.length_squared() / (_heap_r * _heap_r))
 
 
 ## more than it can hold: this much stands over its rim, millilitres
@@ -1389,6 +1528,7 @@ func _show() -> void:
 			_mat.set_shader_parameter("wet", smoothstep(0.16, 0.42, w))
 			_mat.set_shader_parameter("runny", smoothstep(0.5, 0.85, runs()))
 			_mat.set_shader_parameter("speck", _speck())
+			_mat.set_shader_parameter("strings", _strings())
 			if over:
 				var b := Brew.new(over)
 				var oily := float(over.get("oil", 0.0)) / maxf(_sum(over), 0.001)       # green gold, and one sees the food through it
@@ -1409,6 +1549,15 @@ func _speck() -> float:
 	for k: String in fine:
 		s += float(fine[k]) * float(Crush.KINDS[k].get("speck", 0.0))
 	return s / maxf(_sum(fine), 0.001)
+
+
+## how much of it is still long soft strings: they are pounded and rubbed away in the end
+func _strings() -> float:
+	var s := 0.0
+	for k: String in fine:
+		if (Crush.KINDS[k] as Dictionary).has("pulp"):
+			s += float(fine[k])
+	return smoothstep(0.1, 0.6, s / maxf(_sum(fine), 0.001)) * (1.0 - smoothstep(0.30, 0.95, mill))
 
 
 func _oil_of() -> float:
@@ -1447,7 +1596,7 @@ func pack() -> Dictionary:
 		var q := o.b.get_rotation_quaternion()
 		for f in [q.x, q.y, q.z, q.w]:
 			g.put_half(f)
-	return {fine = fine.duplicate(), raw = raw.duplicate(), wets = wets.duplicate(), over = over.duplicate(), split = split, mill = mill, worked = worked, cooked = cooked.duplicate(), tastes = tastes.duplicate(), h = b.compress(FileAccess.COMPRESSION_ZSTD), pool = o_.compress(FileAccess.COMPRESSION_ZSTD) if over else o_,
+	return {fine = fine.duplicate(), raw = raw.duplicate(), wets = wets.duplicate(), over = over.duplicate(), split = split, mill = mill, worked = worked, cooked = cooked.duplicate(), crisp = crisp, tastes = tastes.duplicate(), h = b.compress(FileAccess.COMPRESSION_ZSTD), pool = o_.compress(FileAccess.COMPRESSION_ZSTD) if over else o_,
 		dye = img.get_data().compress(FileAccess.COMPRESSION_ZSTD), kinds = kinds, grains = g.data_array}
 
 
@@ -1464,6 +1613,7 @@ func unpack(w: Dictionary) -> void:
 	mill = w.mill
 	worked = w.worked
 	cooked = w.cooked
+	crisp = w.get("crisp", 0.0)
 	tastes = w.tastes
 	var b := (w.h as PackedByteArray).decompress(_spots.size() * 2, FileAccess.COMPRESSION_ZSTD)
 	if b.size() == _spots.size() * 2:

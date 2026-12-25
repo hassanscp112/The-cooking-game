@@ -3,6 +3,8 @@ extends "res://tests/moving.gd"
 ## (the hands and the walking come from tests/moving.gd)
 
 
+const TOGETHER := [["animal_bench", "animal_cart"], ["animal_cart", "animal_bench"]]      # nobody walks between these, the shafts of the cart lean at the bench
+
 func tests() -> Array[Callable]:
 	for spot: String in Table.SPOTS:
 		k.bring_table(spot)
@@ -23,7 +25,7 @@ func _there() -> void:
 		check("a place on it goes there and back", t.mine(p).distance_to(q) < 0.0001 and k.table_at(p) == t and is_equal_approx(k.top_at(p), t.top), t.spot)
 	for a: Table in k.tables:
 		for b: Table in k.tables:
-			if a != b and a.spot and b.spot and minf(a.half.x, b.half.x) > 0.2 and minf(a.half.y, b.half.y) > 0.16 and not Places.side_by_side(a.spot, b.spot):
+			if a != b and a.spot and b.spot and minf(a.half.x, b.half.x) > 0.2 and minf(a.half.y, b.half.y) > 0.16 and not Places.side_by_side(a.spot, b.spot) and not [a.spot, b.spot] in TOGETHER:
 				var near := INF
 				for i in 21:
 					for j in 11:

@@ -11,6 +11,7 @@ varying flat vec3 inner;
 varying flat vec2 tile;
 varying flat float wet;
 varying float broken;
+varying float ink;
 
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 
@@ -23,6 +24,7 @@ void vertex() {
 	float k = floor(COLOR.a * 8.0);
 	tile = vec2(mod(k, 4.0), floor(k / 4.0));
 	broken = UV2.x;
+	ink = UV2.y;
 }
 
 void fragment() {
@@ -31,6 +33,8 @@ void fragment() {
 	float g = texture(skins, (which + clamp(UV, 0.03, 0.97)) * vec2(0.25, 0.5)).r;
 	vec3 n = normalize(n_);
 	vec3 c = mix(skin * (0.35 + 0.75 * g), inner * (0.55 + 0.60 * g), b);
+	c *= 1.0 - 0.74 * step(0.5, ink);                          // flat things bring their own dark edge
+	c *= 1.0 - 1.1 * ink * step(ink, 0.45);                   // leaves below other leaves
 	c *= 0.74 + 0.32 * smoothstep(-0.5, 0.9, n.y);             // it lies among others: less light from below
 	vec3 v = normalize(CAMERA_POSITION_WORLD - at);
 	float face = dot(n, v);

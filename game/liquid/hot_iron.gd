@@ -13,6 +13,7 @@ var _hot := {}                   # vessel id -> how hot its bottom was a moment 
 var _wet := {}                   # and how much there was in it that is not oil
 var _burst := {}                 # seconds left
 var _foods := {}                 # vessel id -> [how much lies there 0..1, how much of that still sizzles, how much is black, grams that are brown, grams that are black]
+var _warm := []                  # those whose bottom is hot, looked up now and then
 var _look := 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -54,13 +55,17 @@ func frame(dt: float, hot: Array) -> void:
 	var again := _look <= 0.0
 	if again:
 		_look = 0.25
-	for v in l._vessels:
-		if v.card.has("pool") or v.card.has("dips"):
+		_warm.clear()
+	for one: Variant in l._vessels if again else _warm.duplicate():
+		var v: Item = one if is_instance_valid(one) else null
+		if v == null or not l.brews.has(v.id) or v.card.has("pool") or v.card.has("dips"):
 			continue
 		var was: float = _hot.get(v.id, 0.0)
 		var iron := all.iron_of(v)
 		if iron <= 0.0 and was <= 0.0 and not _burst.has(v.id):
 			continue
+		if again:
+			_warm.append(v)
 		var b: Brew = l.brews[v.id]
 		var wet := dry_part(b)
 		var had: float = _wet.get(v.id, wet)

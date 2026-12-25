@@ -62,3 +62,7 @@ for k, t in enumerate((31.1, 30.4, 7.7)):
     shot("spice_%d" % k, SUGAR, 700, t, .38, -33, .6, .05)
 for k, t in enumerate((1.6, 1.98, 5.74)):
     shot("peas_%d" % k, PEAS, 140, onset(PEAS, 140, t - .05, t + .2), .30, -30, .6)
+STRETCH, APPLE = "rope_leather/536187_leather-creak-stretching.ogg", "knife_cut-soft/807394_food-slicing-a-fruit.ogg"
+loop("peeling", STRETCH, 160, 6.15, 8.55, .5, -33)               # burnt skin that lets go
+for k, t in enumerate((6.12, 9.00, 11.02)):
+    shot("peel_%d" % k, APPLE, 160, t, .42, -31, .6, .02)

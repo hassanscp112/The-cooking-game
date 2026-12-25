@@ -56,10 +56,13 @@ func linked() -> bool:
 ##   shades()                who in it throws a shade on the ground: Vector4(x, y, z of the feet, how tall), see day/day.gd
 const PARTS := {"Tripod": "res://tripod/tripod.gd", "Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd", "Guests": "res://travelers/guests.gd", "Pantry": "res://pantry/pantry.gd", "Slate": "res://pantry/slate.gd"}
 var parts: Array[Node] = []
+var shades := Shades.new()
 var blocks: Array[Vector3] = []                      # round places nobody walks through: x, z, radius
 
 
 func _ready() -> void:
+	shades.kitchen = self
+	add_child(shades)
 	_lay_table()
 	for p: String in PARTS:
 		bring_part(p)
@@ -88,6 +91,7 @@ func bring_part(title: String) -> Node:
 	add_child(n)
 	_bringing = ""
 	parts.append(n)
+	shades.station(n)
 	_who.clear()
 	_brought[title] = {items = by_id.values().filter(func(it: Item) -> bool: return had.items.get(it.id) != it), blocks = blocks.filter(func(b: Vector3) -> bool: return b not in had.blocks),
 		tables = tables.filter(func(t: Table) -> bool: return not _uses.has(t.spot) and t not in had.tables)}
@@ -266,6 +270,7 @@ func remove_item(id: int) -> void:
 	_lists.clear()
 	by_id.erase(id)
 	_still.erase(id)
+	shades.forget(id)
 	it.queue_free()
 
 
@@ -474,7 +479,12 @@ func rim_of(o: Item) -> float:
 # ---------------------------------------------------------------- every frame
 
 func _process(dt: float) -> void:
-	if flat and my_cook():
+	var me := my_cook()
+	if me:
+		for h in me.hands:
+			if h.held:
+				h.held.stay()
+	if flat and me:
 		flat.look_round(dt)
 	for c in cooks.values():
 		c.frame(dt)

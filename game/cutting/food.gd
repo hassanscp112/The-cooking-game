@@ -35,6 +35,7 @@ var _still_until := 0            # see keep_still(), milliseconds
 var _alone_until := 0            # see leave_alone(), milliseconds
 var _pinned := false
 var _marked := false
+var seeds := false                # I am only what was in it: many small bodies side by side, see Knocking
 var _grown := false               # no knife has been through me: only asked for what can be smashed
 
 
@@ -93,9 +94,9 @@ func _ready() -> void:
 	angular_damp = _calm()
 
 
-## a long thing or a piece rolls a little and then lies still
+## a long thing or a piece rolls a little and then lies still. A round slice never gets as far as the edge of the table
 func _calm() -> float:
-	return 2.0 if lump != Foods.whole(kind) else 3.5 if traits.axis == 2 else 0.9
+	return (6.0 if lump.volume < Heap.BIT else 2.0) if lump != Foods.whole(kind) else 3.5 if traits.axis == 2 else 0.9
 
 
 ## Nothing pushes it for a moment: a food lies still while somebody cuts it. Say it again every frame
@@ -228,6 +229,7 @@ func whole() -> void:
 func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	lump = l
 	mid = at
+	seeds = false
 	skin.mesh = mesh if mesh else l.to_mesh(at)
 	if _paint == null:
 		_paint = Foods.look(kind)
@@ -276,6 +278,16 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		center_of_mass = heart()
 	angular_damp = _calm()
 	quiet = 0.0
+
+
+## I am many small bodies that only lie beside each other: every one is a chip of its own from the start
+func bunch() -> bool:
+	return seeds or traits.get("leaves", false)
+
+
+## how much more room they take in a heap than they are big
+func bulky() -> float:
+	return Dice.SEEDS if seeds else Dice.BULKY if bunch() else 1.0
 
 
 ## The flat of a knife can smash me: a whole bulb of garlic, or a whole clove. See Cuts.smash()
@@ -334,9 +346,8 @@ func gather(step := 1.0) -> void:
 
 ## The chips tumble into a low heap: that is my body now. `up`: which way is up, in my own space
 func mound(up: Vector3, wide: float) -> void:
-	var bunch: bool = traits.get("leaves", false)
-	var r := Dice.reach(lump.volume, wide, bunch)
-	var high := lump.volume * (Dice.BULKY if bunch else 1.0) / (PI * r * r * 0.42)
+	var r := Dice.reach(lump.volume, wide, bulky())
+	var high := lump.volume * bulky() / (PI * r * r * 0.42)
 	var low := INF
 	for q in _pts:
 		low = minf(low, q.dot(up))
@@ -468,6 +479,17 @@ func thin() -> float:
 ## the box around it that fits best: [half its size, how it is turned]
 func box() -> Array:
 	return [_half, _turn]
+
+
+## how far under the top of a soup my middle swims, see Bits. Chips lie side by side there: each has to look out by itself, not only
+## the heap they were
+func rides() -> float:
+	if dice == null or dice.wide.is_empty():
+		return -_half[_half.min_axis_index()] * 0.65
+	var sum := 0.0
+	for w in dice.wide:
+		sum += w
+	return -sum / dice.wide.size() * 0.20
 
 
 func set_wet(yes: bool) -> void:

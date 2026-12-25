@@ -23,7 +23,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var it := hit.collider as Item
 	var v := it if it and it.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
 	var m := _part().bed(v)
-	if m == null or v.holders or m.runs() < Loads.DRY or m.volume() + Mash._sum(m.over) < 4.0:
+	if m == null or v.holders or _part().tears(held, v) or m.runs() < Loads.DRY or m.volume() + Mash._sum(m.over) < 4.0:
 		return null
 	var q := v.global_transform.affine_inverse() * (hit.position as Vector3)
 	_v = v

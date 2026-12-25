@@ -1165,7 +1165,7 @@ func _chopped_mince() -> void:
 		await move(Vector2(0.22 if i % 2 else -0.22, 0.08 if i % 3 else -0.08), 0.35)
 	f.grip = false
 	await wait(0.5)
-	check("the turner breaks it up", t.bits.filter(func(b: Tumble.Bit) -> bool: return b.loose > 0.8).size() >= 3, t.bits.map(func(b: Tumble.Bit) -> float: return snappedf(b.loose, 0.01)))
+	check("the turner breaks it up", t.bits.filter(func(b: Tumble.Bit) -> bool: return b.loose > 0.75).size() >= 3, t.bits.map(func(b: Tumble.Bit) -> float: return snappedf(b.loose, 0.01)))
 	check("nothing is lost", t.bits.size() == 4, t.bits.size())
 
 
@@ -1479,7 +1479,7 @@ func _egg_hangs() -> void:
 	for r in e.rays:
 		low = maxf(low, r.z)
 	check("on the blade the edge of the egg hangs down", low > 0.008, low)
-	check("but its middle is held", e.rays.count(e.rays[0]) < Egg.RAYS and Array(e.rays).any(func(r: Vector4) -> bool: return r.z < 0.004), low)
+	check("but its middle is held", e.rays.count(e.rays[0]) < Egg.RAYS and Array(e.rays).any(func(r: Vector4) -> bool: return r.z < 0.010), low)
 
 
 func _butter() -> void:

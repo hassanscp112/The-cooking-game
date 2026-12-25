@@ -246,7 +246,7 @@ func _crumbles() -> void:
 	check("the soup is thick from it", l.brews[v.id].thick() > thin + 0.08, [thin, l.brews[v.id].thick()])
 	var after: float = Dish.of(k, v).taste.sweet
 	check("as sweet as before", absf(after - sweet) < 0.12 * sweet, [sweet, after])
-	check("a carrot stays a carrot", k.thing(keeps.id) != null and keeps.afloat)
+	check("a carrot stays a carrot", k.thing(keeps.id) != null and keeps.afloat, [k.thing(keeps.id), is_instance_valid(keeps) and keeps.afloat, is_instance_valid(keeps) and keeps.inside])
 	l.stew.steams = steams
 
 
@@ -268,6 +268,9 @@ func _fish() -> void:
 			steaks.append(pc)
 	print("     steaks: ", steaks.map(func(o: Food) -> String: return "%d g" % (o.mass * 1000.0)))
 	check("a carp is cut across like a sausage", steaks.size() >= 6, steaks.size())
+	for o: Food in [f, steaks[0]] + steaks.slice(4):              # they would lie across the pot
+		if is_instance_valid(o):
+			k.vanish(o)
 	steaks = steaks.slice(1, 4)
 	for o in steaks:
 		put_in(o, v)

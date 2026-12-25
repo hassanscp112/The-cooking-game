@@ -63,6 +63,7 @@ const GIFTS := [
 	{id = "flour", price = 60, look = "Flour", parts = ["Bakery"], makes = ["bread"], foods = ["flour"], at = "flour", say = "Flour. Do not sneeze."},
 	{id = "board", price = 12, look = "Crate", things = [["board", 0.05, 0.20, 90], ["knife", -0.32, 0.30, 180]], at = "board", say = "Another board and a knife, for a friend."},
 	{id = "sack_4", price = 8, look = "Sack", foods = ["tomato", "beetroot", "chili", "pepper"], at = "pantry", say = "Everything red I could find."},
+	{id = "sack_7", price = 9, look = "Sack", foods = ["cucumber", "aubergine", "dill", "pomegranate"], at = "pantry", say = "Cucumbers, and a purple one. Knock on the red ones, they rattle."},
 	{id = "tannour", price = 70, look = "Oven", parts = ["Tannour"], makes = ["bread"], at = "tannour", after = "flour", say = "A clay oven. Bread sticks to its wall. So did I."},
 	{id = "saj", price = 75, look = "Saj", parts = ["Saj"], makes = ["bread"], at = "saj", after = "flour", say = "A bread iron. I wore it as a hat."},
 	{id = "rice", price = 75, look = "Rice", parts = ["Dolma"], makes = ["rice", "dolma"], at = "rice", say = "Rice, and the widest pot I ever carried."},

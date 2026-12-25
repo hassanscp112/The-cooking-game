@@ -47,6 +47,7 @@ var stains: Stains                        # what juicy ones leave on the board
 var mincer: Mincer                        # chops slices smaller
 var sheets: Sheets                        # big thin ones off the long knife, for shawarma
 var boning: Boning                        # takes the bone out of a leg
+var knocking: Knocking                    # knocks the seeds out of a pomegranate
 var flakes: Flakes                        # and dry paper that flies when a bulb of garlic bursts
 var _retold := false                      # what happened before I came: it is done again without any noise
 var last := 0                             # when a cut of mine went through, milliseconds
@@ -111,6 +112,11 @@ func _ready() -> void:
 	boning.kitchen = kitchen
 	boning.cuts = self
 	add_child(boning)
+	knocking = Knocking.new()
+	knocking.name = "Knocking"
+	knocking.kitchen = kitchen
+	knocking.cuts = self
+	add_child(knocking)
 	flakes = Flakes.new()
 	flakes.name = "Flakes"
 	flakes.kitchen = kitchen
@@ -258,7 +264,7 @@ func turn_into(food: Food, kind: String) -> bool:
 
 
 func _turn(food: Food, kind: String) -> bool:
-	if food == null or food.kind == kind or food.cuts > 0 or food.root != food.id or food.traits.get("back", {}).get("opens", "") != kind:
+	if food == null or food.kind == kind or food.cuts > 0 or food.root != food.id or food.traits.get("back", {}).get("opens", food.traits.get("peels", "")) != kind:
 		return false
 	if slits.has(food.id):
 		_shut(food.id)
@@ -1029,6 +1035,8 @@ func unpack(story: Array) -> void:
 		elif s[7] == "bone":
 			if boning.can(food):
 				boning.apart(food, s[1], 1)
+		elif s[7] == "knock":
+			knocking.apart(food, s[1][0], 1)
 		elif s[7] == "off":
 			_story.append(s)
 			if food.on_body:
@@ -1047,6 +1055,7 @@ func unpack(story: Array) -> void:
 
 func _whole_again() -> void:
 	stains.clean()
+	knocking.forget()
 	for id in slits.keys():
 		_shut(id)
 	_story.clear()
