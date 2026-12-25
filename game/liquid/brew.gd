@@ -21,6 +21,8 @@ static var KINDS := {
 	walnut = {colour = Color(0.27, 0.15, 0.07), tint = 20.0, thick = 0.4, fat = 1.5, cloud = 0.8},
 	mushroom = {colour = Color(0.52, 0.36, 0.17), tint = 8.0, thick = 0.5, fat = 0.1, cloud = 0.9},
 	meat = {colour = Color(0.64, 0.38, 0.12), tint = 3.0, thick = 0.4, fat = 5.0, cloud = 0.7},
+	oil = {colour = Color(0.80, 0.62, 0.16), tint = 1.2, thick = 0.25, fat = 1.0, cloud = 0.10},
+	honey = {colour = Color(0.72, 0.40, 0.08), tint = 2.0, thick = 1.0, fat = 0.0, cloud = 0.35},
 	food = {colour = Color(0.55, 0.38, 0.18), tint = 14.0, thick = 0.4, fat = 0.2, cloud = 0.8},
 }
 
@@ -30,6 +32,7 @@ static func _static_init() -> void:
 
 var parts := {}                  # kind -> millilitres
 var bits := {}                   # "#carrot" and so on -> how many pieces of it (Bits)
+var melted := {}                 # "~salt", "~sweet": grams of whatever has dissolved in it. Takes no room, has no colour
 var heat := 20.0                 # degrees
 var _sum := -1.0
 var _colour := Color.BLACK
@@ -43,9 +46,14 @@ func _init(what := {}, degrees := 20.0) -> void:
 	heat = degrees
 
 
-## liquid and pieces, the way it travels
+## liquid, pieces and what is dissolved, the way it travels
 func everything() -> Dictionary:
-	return parts.merged(bits)
+	return parts.merged(bits).merged(melted)
+
+
+## grams in a litre: the same salt is stronger in less soup
+func strong(what: String) -> float:
+	return float(melted.get(what, 0.0)) * 1000.0 / maxf(amount(), 1.0)
 
 
 func pieces() -> int:
@@ -122,6 +130,8 @@ func take(ml: float) -> Dictionary:
 	var share := minf(1.0, ml / all)
 	for k: String in parts:
 		out[k] = float(parts[k]) * share
+	for k: String in melted:
+		out[k] = float(melted[k]) * share
 	add(out, heat, -1.0)
 	return out
 
@@ -139,6 +149,10 @@ func add(what: Dictionary, degrees: float, sign_ := 1.0) -> void:
 			bits[k] = maxi(0, int(bits.get(k, 0)) + int(what[k]) * int(sign_))
 			if bits[k] == 0:
 				bits.erase(k)
+		elif k.begins_with("~"):
+			melted[k] = maxf(0.0, float(melted.get(k, 0.0)) + float(what[k]) * sign_)
+			if melted[k] < 0.0005:
+				melted.erase(k)
 	if sign_ > 0.0 and had + more > 0.0:
 		heat = (heat * had + degrees * more) / (had + more)
 	_sum = -1.0
@@ -146,13 +160,21 @@ func add(what: Dictionary, degrees: float, sign_ := 1.0) -> void:
 
 ## water that food cooks in becomes broth
 func enrich(ml: float) -> void:
-	var some := minf(ml, float(parts.get("water", 0.0)))
-	if some > 0.0:
-		parts.water = float(parts.water) - some
-		if parts.water < 0.01:
-			parts.erase("water")
-		parts.broth = float(parts.get("broth", 0.0)) + some
-		_sum = -1.0
+	turn("water", "broth", ml)
+
+
+## one liquid becomes another (or "": steam), as much of it as there is. Gives back how much that was
+func turn(from: String, to: String, ml: float) -> float:
+	var some := minf(ml, float(parts.get(from, 0.0)))
+	if some <= 0.0 or from == to:
+		return 0.0
+	parts[from] = float(parts[from]) - some
+	if parts[from] < 0.01:
+		parts.erase(from)
+	if to:
+		parts[to] = float(parts.get(to, 0.0)) + some
+	_sum = -1.0
+	return some
 
 
 ## how strongly it colours what it falls into: water hardly, beetroot a lot
@@ -170,6 +192,6 @@ func empty() -> bool:
 static func amount_of(what: Dictionary) -> float:
 	var s := 0.0
 	for k: String in what:
-		if not k.begins_with("#"):
+		if KINDS.has(k):
 			s += float(what[k])
 	return s

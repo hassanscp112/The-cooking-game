@@ -14,7 +14,7 @@ static var _net: ArrayMesh
 var mat := ShaderMaterial.new()
 var busy := false                # something is in the air
 var floor_y := func(_p: Vector3) -> float: return Kitchen.TOP
-var _knots := []                 # [place, speed, ml a second, lip half width, age, new]
+var _knots := []                 # [place, speed, ml a second, lip half width, age, new, the first of its own piece]
 var _wait := 0.0
 
 
@@ -53,6 +53,9 @@ func _init() -> void:
 ## the soup leaves the lip here, this fast, this much
 func pour(lip: Vector3, out: Vector3, rate: float, half: float, across: Vector3, dt: float) -> void:
 	mat.set_shader_parameter("across", across)
+	if _lip_was != Vector3.INF and lip.distance_to(_lip_was) > 0.05:      # it runs over somewhere else now
+		_lip_was = Vector3.INF
+	var apart := _lip_was == Vector3.INF
 	_wait += dt
 	var n := 0
 	while _wait >= BEAT:
@@ -61,7 +64,8 @@ func pour(lip: Vector3, out: Vector3, rate: float, half: float, across: Vector3,
 	for i in n:                                              # more than one in a slow frame: spread them out
 		var ago := BEAT * (n - 1 - i) + _wait
 		var from := lip.lerp(_lip_was if _lip_was != Vector3.INF else lip, clampf(ago / maxf(dt, 0.001), 0.0, 1.0))
-		_knots.append([from + out * ago + Vector3.DOWN * 4.9 * ago * ago, out + Vector3.DOWN * 9.8 * ago, rate, half, ago, true])
+		_knots.append([from + out * ago + Vector3.DOWN * 4.9 * ago * ago, out + Vector3.DOWN * 9.8 * ago, rate, half, ago, true, apart])
+		apart = false
 	_lip_was = lip
 	_lip = lip
 	_open = true
@@ -91,7 +95,7 @@ func frame(dt: float) -> void:
 		var back: float = clampf((y - k[0].y) / maxf(-k[1].y, 0.1), 0.0, 0.05)
 		landed.emit(Vector3(k[0].x, y, k[0].z) - Vector3(k[1].x, 0, k[1].z) * back, k[1], float(k[2]) * BEAT)
 		var deep := minf(1.0, 0.005 / maxf(y - k[0].y, 0.0001))      # just under the top and no further: a bowl is thin, and a slow phone takes long steps
-		_under = [(k[0] as Vector3) - (k[1] as Vector3) * back * (1.0 - deep), k[1], k[2], k[3], k[4]]
+		_under = [(k[0] as Vector3) - (k[1] as Vector3) * back * (1.0 - deep), k[1], k[2], k[3], k[4], false, false]
 		_knots.pop_front()
 	busy = _knots.size() > 0
 	visible = busy
@@ -111,15 +115,29 @@ func _draw(open: bool) -> void:
 	if _under:
 		line.push_front(_under)
 	if open:
-		line.push_back([_lip, line[-1][1], line[-1][2], line[-1][3], 0.0])
+		line.push_back([_lip, line[-1][1], line[-1][2], line[-1][3], 0.0, false, false])
 	var a := PackedVector4Array()
 	var b := PackedVector4Array()
 	var m := line.size()
+	var ends := PackedInt32Array()                           # after which knot a piece ends. It is one sleeve, thin as a thread between two pieces
+	for i in range(1, m):
+		if line[i][6]:
+			ends.append(i - 1)
 	for i in KNOTS:
 		var f := (m - 1.0) * i / (KNOTS - 1.0) if m > 1 else 0.0
 		var k: Array = line[mini(int(f), m - 1)]
 		var o: Array = line[mini(int(f) + 1, m - 1)]
 		var t := f - int(f)
+		var end := 1.0                                       # round at both ends
+		if _under.is_empty():
+			end = minf(end, f / 2.5)
+		if not open:
+			end = minf(end, (m - 1.0 - f) / 2.5)
+		for e in ends:
+			end = minf(end, (e - f if f <= e else maxf(f - e - 1.0, 0.0)) / 2.5)
+			if int(f) == e:
+				t = roundf(t)
+		end = sqrt(maxf(end, 0.0))
 		var p: Vector3 = (k[0] as Vector3).lerp(o[0], t)
 		var age: float = lerpf(k[4], o[4], t)
 		var rate: float = lerpf(k[2], o[2], t)
@@ -131,11 +149,6 @@ func _draw(open: bool) -> void:
 		if float(k[3]) > r:
 			half = maxf(half, r * 0.72)
 		var depth := clampf(r * r / half, 0.0009, half)
-		var end := 1.0
-		if i == 0 and _under.is_empty() or i == KNOTS - 1 and not open:
-			end = 0.0                                        # closed at both ends
-		elif i == 1 and _under.is_empty() or i == KNOTS - 2 and not open:
-			end = 0.7
 		a.append(Vector4(p.x, p.y, p.z, maxf(half * end, 0.0001)))
 		b.append(Vector4(maxf(depth * end, 0.0001), fmod(Time.get_ticks_msec() * 0.001, 500.0) - age, rate, 0))
 	mat.set_shader_parameter("knots", a)

@@ -12,9 +12,12 @@ uniform float cloud = 0.5;
 uniform vec3 pot = vec3(0.42, 0.2, 0.1);  // the vessel's own colour, seen through thin soup
 uniform float depth = 0.1;              // metres down to the bottom, for clear water
 uniform float wide = 0.1;               // metres from the middle to the wall
+uniform float lip = 0.3;                // how much wall is left above it, in those: nothing may stand higher than that at the edge
+uniform float flare = 0.0;              // how fast the vessel gets wider there
 uniform float staves = 0.0;             // a wooden vessel: so many boards round it
 uniform vec2 boards = vec2(1.0, 0.0);   // and which way the ones in its bottom lie
 uniform float turn = 0.0;
+uniform vec3 crest = vec3(1.0, 0.0, 0.0);  // a wave at the wall: where, and how high. 1 is the rim, more goes over
 uniform vec4 spoon = vec4(9.0, 9.0, 0.0, 0.0);
 uniform vec4 eddies[8];
 uniform vec4 wells[5];                  // x, y, strength, size
@@ -24,15 +27,22 @@ uniform int eye_count = 0;
 uniform float alive = 0.0;              // small waves
 uniform float thick = 0.2;
 uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
-uniform float shine = 1.0;
+uniform float shine = 1.0;               // how much of the lantern or the fire is mirrored in it
+uniform float warmth = 0.0;              // what the camp fire gives it. No lamp does that, see look/evening.gdshaderinc
 #include "res://liquid/wet.gdshaderinc"
 varying vec2 p;
 varying vec3 at;
 varying vec3 up;
 
+float wave(vec2 q) {
+	float l = length(q);
+	return crest.z * smoothstep(0.1, 1.0, dot(q, crest.xy) / max(l, 0.001)) * smoothstep(0.35, 0.95, l);
+}
+
 float high(vec2 q) {
 	float r2 = dot(q, q);
-	float h = clamp(turn * turn * 0.0085, 0.0, 0.32) * (r2 - 0.45);
+	float whirl = clamp(turn * turn * 0.0085, 0.0, 0.32);
+	float h = whirl * (r2 - 0.45) - max(whirl * 0.55 - lip * 0.7, 0.0);      // in a full pot the edge stays under the rim and only the middle goes down
 	vec2 s = q - spoon.xy;
 	float sp = length(spoon.zw);
 	float near = exp(-dot(s, s) / 0.045);
@@ -53,6 +63,7 @@ float high(vec2 q) {
 			h += rings[i].w * exp(-rings[i].z * 2.6) * sin(d * 21.0) * exp(-d * d * 26.0);
 		}
 	}
+	h += min(wave(q), 1.0) * min(lip, 0.16);
 	h += alive * 0.012 * (sin(q.x * 11.0 + TIME * 3.1) * sin(q.y * 9.0 - TIME * 2.6) + 0.5 * sin(q.x * 19.0 - q.y * 7.0 + TIME * 5.3));
 	return h;
 }
@@ -64,7 +75,12 @@ void vertex() {
 	const float STEP_ = 0.03;
 	vec2 g = vec2(high(p + vec2(STEP_, 0.0)) - h, high(p + vec2(0.0, STEP_)) - h) / STEP_;
 	g -= p * edge * 0.9 * (1.0 - thick * 0.5);                 // it creeps up the wall a little
-	VERTEX.y = h + edge * 0.018;
+	h = min(h, mix(0.5, lip, smoothstep(0.55, 0.93, length(p))));
+	VERTEX.y = h + edge * min(0.018, lip * 0.3);
+	VERTEX.xz *= 1.0 + clamp(h, -0.4, 0.4) * flare;             // up the wall there is more room, down there is less
+	float over = max(wave(p) - 1.0, 0.0) * step(lip, 0.45);
+	VERTEX.xz *= 1.0 + over * 0.34 * edge;                      // over the rim, and hanging down outside
+	VERTEX.y += over * mix(0.10, -0.02, smoothstep(0.95, 1.0, length(p)));
 	up = vec3(-g.x, 1.0, -g.y);
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = normalize(vec3(-g.x, 1.0, -g.y));
@@ -106,6 +122,7 @@ void fragment() {
 	n = normalize(n);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - at);
 	float clear = 1.0 - smoothstep(0.12, 0.42, cloud);
+	float stain = 0.0;                                          // clear but coloured: young broth, tea
 	if (clear > 0.01) {                                         // clear water: you look through it at the wall and the bottom, bent and wobbling
 		vec3 t = refract(-v, normalize(n * vec3(1.6, 1.0, 1.6)), 0.75);
 		vec2 q = p * wide;
@@ -122,11 +139,20 @@ void fragment() {
 		under *= 1.0 + (1.0 - step(0.5, staves)) * (0.75 - 0.45 * smoothstep(0.62, 0.95, turned) * (1.0 - side));
 		under *= mix(0.80, 1.05, side) * (1.0 - 0.35 * smoothstep(0.75, 1.0, length(h) / wide) * (1.0 - side));
 		float wink = textureLod(dye, h / wide * 0.5 + 0.5, 0.0).a * moving_colour;       // light that the waves gather on the bottom
-		under *= 1.0 + 1.4 * smoothstep(0.54, 0.66, wink);
+		float strong = max(c.r, max(c.g, c.b));
+		stain = smoothstep(0.09, 0.24, strong - min(c.r, min(c.g, c.b)));
+		under *= 1.0 + mix(1.4, 0.5, stain) * smoothstep(0.54, 0.66, wink);
 		vec3 gone = exp(-(way + depth * 0.5) * vec3(4.2, 2.6, 3.0));
 		// a clay pot is red: without some blue-green of its own, and more of it the deeper it is, water in there looks like soup
-		vec3 through = mix(under * gone, vec3(dot(under, vec3(0.30, 0.55, 0.15))) * vec3(0.62, 1.12, 1.16) * gone, 0.72);
-		col = mix(col, through + vec3(0.085, 0.165, 0.170) * (1.0 - gone * 0.55), clear);
+		vec3 through = mix(under * gone, vec3(dot(under, vec3(0.30, 0.55, 0.15))) * vec3(0.58, 1.04, 1.34) * gone, 0.66);
+		through += vec3(0.060, 0.150, 0.235) * (1.0 - gone * 0.55);
+		// that blue-green and a golden broth would make olive: what has a colour of its own is a stained glass instead, darker the deeper it is
+		// dark yellow looks green, so a golden one is kept light and a little redder. Tea must not be: it would look like juice
+		float yellow = smoothstep(0.30, 0.65, c.g * c.g / max(c.r * c.r, 0.001));
+		vec3 glass = clamp(c.rgb * c.rgb / mix(0.80, strong * strong, yellow), vec3(0.05), vec3(1.0));
+		vec3 lit = mix(under, vec3(dot(under, vec3(0.45, 0.45, 0.10))) * 1.6, mix(0.75, 0.60, yellow)) * mix(vec3(1.15, 1.20, 1.0), vec3(1.10, 0.98, 0.80), yellow)
+			* pow(glass, vec3(clamp(way * 11.0, 0.25, 1.3))) + col * vec3(0.62, 0.58, 0.48) * (1.0 - exp(-way * 9.0));
+		col = mix(col, mix(through, lit, stain), clear);
 	}
 	vec4 m = mirror(n, v, 1.0);
 	float sky = 0.0;
@@ -143,12 +169,12 @@ void fragment() {
 		lit += 0.40 * smoothstep(0.88, 0.94, r) * (1.0 - smoothstep(0.96, 1.0, r)) * smoothstep(0.25, 0.95, dot(p / max(r, 0.01), normalize(side * -0.6 + away)));
 		m.x = mix(m.x, lit, clear);
 		// the evening sky lies on the far half of it, with a wobbling edge
-		sky = clear * (0.25 + 0.75 * smoothstep(-0.05, 0.05, dot(p, normalize(away - side * 0.5)) - 0.30 + wave.x * 3.0 + wave.y * 2.0));
+		sky = clear * (1.0 - 0.75 * stain) * (0.25 + 0.75 * smoothstep(-0.05, 0.05, dot(p, normalize(away - side * 0.5)) - 0.30 + wave.x * 3.0 + wave.y * 2.0));
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = clamp(col * mix(vec3(0.90, 0.86, 0.84), vec3(1.0), clear), 0.0, 1.0);   // room for the light on it: too bright, and red turns yellow, yellow green
 	float sheen = m.y * m.y;                                    // one broad soft light that lies over the whole top, and a little hard one in its middle
-	EMISSION = mix(vec3(1.0, 0.68, 0.44), lamp, clear) * shine * (m.x * (mix(0.08, 0.60, clear) + 0.34 * m.z) + sheen * mix(0.16, 0.03, clear) * (0.30 + 1.3 * m.z) + m.z * 0.10) + sky * vec3(0.034, 0.082, 0.096) + col * 0.05;
+	EMISSION = mix(vec3(1.0, 0.68, 0.44), lamp, clear) * shine * (m.x * (mix(0.08, 0.60, clear) + 0.34 * m.z) + sheen * mix(0.16, 0.03, clear) * (0.30 + 1.3 * m.z) + m.z * 0.10) + sky * vec3(0.034, 0.082, 0.096) + col * vec3(1.0, 0.92, 0.80) * (0.05 + 0.04 * (1.0 - shine) + warmth);
 }
 
 void light() {
@@ -156,5 +182,6 @@ void light() {
 	// light goes into soup and comes out again: no hard dark side
 	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * clamp(d * 0.75 + 0.25, 0.0, 1.0) / PI;
 	vec3 h = normalize(LIGHT + VIEW);
-	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * pow(max(dot(NORMAL, h), 0.0), 60.0) * vec3(0.13, 0.12, 0.15);
+	float moon = LIGHT_IS_DIRECTIONAL ? 1.0 : 0.0;             // as wide as the lantern's its blue light would make a bowl of soup grey
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * pow(max(dot(NORMAL, h), 0.0), mix(60.0, 500.0, moon)) * vec3(0.13, 0.12, 0.15);
 }
