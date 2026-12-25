@@ -9,7 +9,7 @@ var loaves: Loaves
 
 func tests() -> Array[Callable]:
 	loaves = bakery.loaves
-	return [_shapes_a_loaf, _draws_out, _settles, _slants, _leaf, _one_along, _slits_never_meet, _slits_close, _on_the_peel, _more_on_the_peel, _bakes, _opens, _slices]
+	return [_shapes_a_loaf, _draws_out, _settles, _slants, _leaf, _one_along, _slits_never_meet, _slits_close, _on_the_peel, _more_on_the_peel, _bakes, _by_the_fire, _opens, _slices]
 
 
 func clear() -> void:
@@ -401,6 +401,33 @@ func _bakes() -> void:
 				line += ", when done brown %.2f burnt %.2f" % [b.sum_up().x, b.sum_up().y]
 		check("%s: bread after %.0f s, done %.0f s, golden %.0f s" % [how[0], firm, done, golden], it is Loaf and done > 8.0 and done < 60.0 and absf(golden - done) < 14.0, line)
 		clear()
+
+
+## near the flames a side gets dark, but it isn't coal before the bread is done; forgotten it is
+func _by_the_fire() -> void:
+	clear()
+	hot_oven()
+	await stand()
+	var o := oven()
+	var s: ShapedDough = buns(80.0, 0.0, [Vector2.ZERO])[0]
+	s.shelve(true)
+	s.global_position = o.spot(Vector3(3.723, 1.021, 2.469), s.flat_round())
+	var place := o.room.to_local(s.global_position)
+	var it: Item = s
+	var t := 0.0
+	var then := Vector2.ZERO
+	var most := 0.0
+	while t < 60.0 and it.baking.heart < 1.5:
+		await wait(0.5)
+		t += 0.5
+		if not is_instance_valid(it) or it.is_queued_for_deletion() or k.thing(it.id) == null:
+			it = k.of("loaf").back()
+		if then == Vector2.ZERO and it.baking.heart >= 1.0:
+			then = it.baking.sum_up()
+			most = Array(it.baking.brown).max()
+	check("near the fire it is dark on one side when it is done, not coal", then.x > 0.3 and most > 0.55 and then.y < 0.05, [place, then, most])
+	check("left there it burns", it.baking.sum_up().y > 0.12, [t, it.baking.sum_up()])
+	clear()
 
 
 func bread(grams: float, long: float, much := 1.0, degrees := 0.0) -> Loaf:

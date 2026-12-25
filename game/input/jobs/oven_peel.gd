@@ -114,7 +114,8 @@ func _aimed(p: Peel, o: Oven, hit: Dictionary) -> Item:
 	if d == null and o.inside(at):                             # anywhere near it is near enough in there
 		var near := 0.10
 		for it in o.lying():
-			var gap := Vector2(at.x - it.global_position.x, at.z - it.global_position.z).length() - Peel.room_of(it)
+			var q := Geometry3D.get_closest_point_to_segment(it.global_position + Vector3.UP * 0.03, f.cook.head, at)     # one looks just over it
+			var gap := minf(Vector2(at.x - it.global_position.x, at.z - it.global_position.z).length(), q.distance_to(it.global_position + Vector3.UP * 0.03)) - Peel.room_of(it)
 			if gap < near:
 				near = gap
 				d = it
