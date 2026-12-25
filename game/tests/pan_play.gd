@@ -8,6 +8,20 @@ func _fry() -> Frying:
 	return main.kitchen.get_node("Frying")
 
 
+func _mix(g: float, holds: float) -> void:
+	var k := main.kitchen
+	var m := k.get_node_or_null("Mortars")
+	if m == null:
+		m = load("res://tests/pan_mix.gd").new()
+		m.name = "Mortars"
+		k.add_child(m)
+	m.holds = holds
+	for o in k.items:
+		if o.kind == "bowl":
+			m.left[o.id] = g
+			break
+
+
 func _do(line: String) -> void:
 	var w := line.split(" ", false)
 	if w.is_empty():
@@ -34,6 +48,20 @@ func _do(line: String) -> void:
 		"egg":                                               # egg X Z [broken]: one falls into the pan there, seen from its middle
 			var pan := InPan.pan(k)
 			_fry()._open_now(-1, pan.id, k.new_id(), pan.global_position + Vector3(float(w[1]), 0.09, float(w[2])), float(w[1]) * 40.0, w.size() > 3, k.me())
+		"mix":                                               # mix GRAMS [HOLDS]: one of the bowls is full of falafel mix
+			_mix(float(w[1]), float(w[2]) if w.size() > 2 else 0.9)
+		"load":                                              # load N: so many are in the falafel maker
+			_mix(1.0, 0.9)
+			var m: Mould = k.items.filter(func(o: Item) -> bool: return o is Mould)[0]
+			m.heap_up(k.get_node("Mortars")._what(100.0), int(w[1]))
+		"falafel":                                           # falafel N [HOLDS]: so many lie in the pan
+			_mix(1.0, float(w[2]) if w.size() > 2 else 0.9)
+			for i in int(w[1]):
+				var a := i * 2.4
+				var p := InPan.pan(k).global_position + Vector3(cos(a), 0, sin(a)) * 0.092 * sqrt((i + 0.3) / float(w[1])) + Vector3.UP * 0.05
+				var o := k.make("falafel", k.new_id(), Transform3D(Basis(Vector3.UP, a), p)) as Falafel
+				o.made_of(k.get_node("Mortars")._what(25.0), 25.0)
+				o.fly(Vector3.DOWN * 0.2, Vector3.ZERO)
 		"batter":                                            # batter ML: beaten eggs are poured into the pan
 			k.get_node("Liquids").fill(InPan.pan(k), {egg_white = float(w[1]) * 0.67, egg_yolk = float(w[1]) * 0.33}, 18.0)
 		"fried":                                             # fried SECONDS: the eggs have been there so much longer
@@ -56,6 +84,8 @@ func _do(line: String) -> void:
 			k.get_node("Liquids").fill(InPan.pan(k), {water = float(w[1])}, 20.0)
 		"sliced":                                            # cut WHAT THICK HALVES
 			InPan.fill(k, InPan.cut(k, InPan.whole(k, w[1])[0], float(w[2]) * 0.001, int(w[3])))
+		"turned":
+			turn_all()
 		"brown":
 			for i in int(float(w[1]) / 0.12):
 				for id: int in _fry().irons:
@@ -75,3 +105,11 @@ func _do(line: String) -> void:
 			await super._do("up")
 		_:
 			await super._do(line)
+
+
+## every piece in the pan is turned upside down at once
+func turn_all() -> void:
+	for id: int in _fry().pans:
+		var t: Tumble = _fry().pans[id]
+		for b in t.bits.duplicate():
+			t.turn_over(b, Vector3.RIGHT)

@@ -68,6 +68,11 @@ func box() -> Array:
 	return [BIG * size(), Transform3D()]
 
 
+## its line in the larder
+func larder() -> String:
+	return "egg_white"
+
+
 func mix() -> Dictionary:
 	return {egg_white = white, egg_yolk = yolk}
 

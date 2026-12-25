@@ -25,7 +25,7 @@ func _dress() -> void:
 
 
 ## so much of this has come into it
-func fill(what: Dictionary, n: int) -> void:
+func heap_up(what: Dictionary, n: int) -> void:
 	if what.is_empty():
 		return
 	mix = blend(mix, what, float(count), float(n)) if count > 0 else what.duplicate(true)
@@ -77,4 +77,4 @@ func unpack(data: PackedByteArray) -> void:
 	var w: Variant = bytes_to_var(data)
 	if w is Array and w.size() == 2 and w[0] is int and w[1] is Dictionary:
 		count = 0
-		fill(w[1], w[0])
+		heap_up(w[1], w[0])

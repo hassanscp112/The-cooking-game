@@ -31,6 +31,10 @@ func title() -> String:
 	return "crack"
 
 
+func motion() -> String:
+	return "down"
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if not held is EggShell or hit.is_empty() or _frying() == null:
 		return null

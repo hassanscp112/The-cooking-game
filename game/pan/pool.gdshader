@@ -59,7 +59,7 @@ void fragment() {
 	for (int i = 0; i < fizzes; i++) {
 		vec2 d = p - fizz[i].xy;
 		float far = length(d) - fizz[i].z;
-		float strong = fizz[i].w * (1.0 - smoothstep(0.0, 0.006 + 0.012 * fizz[i].w, far));
+		float strong = fizz[i].w * (1.0 - smoothstep(0.0, 0.006 + 0.012 * fizz[i].w + 0.010 * smoothstep(0.002, 0.012, deep), far));
 		foam = max(foam, strong);
 	}
 	if (foam > 0.02) {
@@ -76,10 +76,10 @@ void fragment() {
 	vec4 m = mirror(n, v, 1.0);
 	float rim = smoothstep(0.0, 0.0005, deep) * (1.0 - smoothstep(0.0005, 0.0016, deep));      // it stands up a little at its edge
 	vec3 c = tint * tint * (0.6 + 0.4 * tint);
-	c = mix(c * vec3(1.10, 0.89, 1.0), c, water);              // on dark iron a pure yellow turns olive
+	c = mix(c * mix(vec3(1.10, 0.89, 1.0), vec3(1.16, 1.02, 0.95), smoothstep(0.003, 0.012, deep)), c, water);              // on dark iron a pure yellow turns olive, but a finger deep it is gold
 	float much = 1.0 - exp(-deep * mix(48.0, 300.0, cloud * water + cloud * 0.4));
 	vec3 col = c * mix(1.25, 0.85, much);
-	col = mix(col, c * 0.55 + vec3(0.42, 0.31, 0.16), clamp(foam * 0.45 + shine * 0.45, 0.0, 1.0));
+	col = mix(col, c * 0.45 + mix(vec3(0.42, 0.31, 0.16), vec3(0.62, 0.50, 0.28), shine), clamp(foam * 0.45 + shine * 0.50, 0.0, 1.0));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = clamp(col, 0.0, 1.0);
 	// one lantern in it, one line where it stands up at the edge, and the streaks

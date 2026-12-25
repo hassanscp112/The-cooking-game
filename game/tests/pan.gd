@@ -26,7 +26,8 @@ func _ready() -> void:
 	var only := OS.get_cmdline_user_args()
 	for c: Callable in [_falls_in, _flick, _hard, _one_big, _shake, _click_takes_it, _tips_out, _by_finger, _costs, _fries, _too_full, _sticks, _oil_stands, _pours, _told,
 			_turner_turns, _turner_pushes, _turner_lifts,
-			_egg_cracks, _egg_sets, _egg_cold, _egg_turned, _egg_slides_out, _eggs_share, _egg_scrambled, _egg_beaten, _egg_dropped, _egg_nest]:
+			_egg_cracks, _egg_sets, _egg_cold, _egg_turned, _egg_slides_out, _eggs_share, _egg_scrambled, _egg_beaten, _egg_dropped, _egg_nest,
+			_falafel_shaped, _falafel_fries, _falafel_falls_apart, _falafel_cut]:
 		if only and String(c.get_method()) not in only:
 			continue
 		await _fresh()
@@ -852,3 +853,128 @@ func _egg_nest() -> void:
 	await wait(2.2)
 	var n := k.items.filter(func(o: Item) -> bool: return o is EggShell).size()
 	check("laid back, it is gone into the heap", n == 1, n)
+
+
+# ---------------------------------------------------------------- falafel
+
+func mix_in_bowl(grams: float, holds := 0.9) -> Item:
+	var m: Node = load("res://tests/pan_mix.gd").new()
+	m.name = "Mortars"
+	m.holds = holds
+	k.add_child(m)
+	var b := thing("bowl")
+	m.left[b.id] = grams
+	return b
+
+
+func all_of(kind: String) -> Array:
+	return k.items.filter(func(o: Item) -> bool: return o.kind == kind and not o.is_queued_for_deletion())
+
+
+func look_there(p: Vector3) -> void:
+	for n in 20:
+		f.look_to(p)
+		await get_tree().process_frame
+
+
+func fall_in(n: int, holds := 0.9) -> void:
+	if k.get_node_or_null("Mortars") == null:
+		mix_in_bowl(0.0, holds)
+	for i in n:
+		var a := i * 2.4
+		var o := k.make("falafel", k.new_id(), Transform3D(Basis(Vector3.UP, a), pan.global_position + Vector3(cos(a), 0, sin(a)) * 0.09 * sqrt((i + 0.3) / n) + Vector3.UP * 0.05)) as Falafel
+		o.made_of(k.get_node("Mortars")._what(25.0), 25.0)
+		o.fly(Vector3.DOWN * 0.2, Vector3.ZERO)
+	await wait(0.5)
+
+
+func _falafel_shaped() -> void:
+	await hot(0.6, 330.0)
+	var bowl := mix_in_bowl(260.0)
+	var mould := thing("falafel_mould") as Mould
+	await take(mould)
+	check("the falafel maker is in the hand", f.hand().held == mould)
+	await look_there(bowl.global_position + Vector3.UP * 0.03)
+	check("over the mix it wants to go in", f.job == "press", f.job)
+	f.grip = true
+	await wait(0.30)
+	f.grip = false
+	await wait(0.5)
+	check("a short press brings one", mould.count == 1, mould.count)
+	await look_there(bowl.global_position + Vector3.UP * 0.03)
+	f.grip = true
+	await wait(1.4)
+	f.grip = false
+	await wait(0.5)
+	check("a longer one fills it", mould.count == Mould.FULL, mould.count)
+	check("so much is gone from the bowl", absf(k.get_node("Mortars").left[bowl.id] - 110.0) < 0.1, k.get_node("Mortars").left[bowl.id])
+	await look_there(pan.global_position + Vector3(0.06, 0.02, -0.04))
+	check("over the pan it wants to let go", f.job == "drop", f.job)
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	await wait(0.6)
+	check("a click lets one go", mould.count == 5 and all_of("falafel").size() == 1, "%d in it, %d out" % [mould.count, all_of("falafel").size()])
+	await look_there(pan.global_position + Vector3(0.06, 0.02, 0.04))
+	f.grip = true
+	await wait(0.2)
+	await move(Vector2(0.36, 0.0), 0.8)
+	await move(Vector2(0.0, 0.18), 0.4)
+	await move(Vector2(-0.36, 0.0), 0.8)
+	await wait(0.2)
+	f.grip = false
+	await wait(0.8)
+	check("held and moved, the others follow", mould.count <= 1, mould.count)
+	check("all in the pan", t.bits.size() == Mould.FULL - mould.count, "%d of %d" % [t.bits.size(), Mould.FULL - mould.count])
+	var least := 1.0
+	for a in t.bits.size():
+		for b in a:
+			least = minf(least, t.bits[a].at.origin.distance_to(t.bits[b].at.origin))
+	check("side by side, not in one heap", least > 0.030, least)
+	check("they are what the mix was", str((all_of("falafel")[0] as Falafel).mix).contains("chickpeas"), (all_of("falafel")[0] as Falafel).mix)
+
+
+func _falafel_fries() -> void:
+	await hot(0.62, 450.0)
+	await fall_in(6)
+	check("six lie in the oil", t.bits.size() == 6, t.bits.size())
+	check("fresh ones sink", t.bits[0].light < 1.0, t.bits[0].light)
+	await fry_on(15.0)
+	await flick(0.24, 0.16)
+	await wait(1.0)
+	await fry_on(15.0)
+	await wait(0.6)
+	var s: Array = t.bits.map(func(b: Tumble.Bit) -> Skillet.Sear: return fry.sears[b.id])
+	check("after half a minute they are done", s.all(func(x: Skillet.Sear) -> bool: return x.done > 0.8 and x.done < 1.5), s.map(func(x: Skillet.Sear) -> float: return snappedf(x.done, 0.01)))
+	check("and golden to brown", s.all(func(x: Skillet.Sear) -> bool: return x.average() > 0.2 and x.average() < 0.75), s.map(func(x: Skillet.Sear) -> float: return snappedf(x.average(), 0.01)))
+	check("now they come up", t.bits[0].light > 1.1, t.bits[0].light)
+	var w: Dictionary = fry.eats(pan)
+	check("whoever judges them knows the mix", w.bites.size() == 6 and w.bites[0].mix.has("chickpeas") and w.bites[0].done > 0.7, str(w.bites[0]).left(220))
+	check("all six are still in the pan", t.bits.size() == 6, t.bits.size())
+
+
+func _falafel_falls_apart() -> void:
+	await hot(0.62, 330.0)
+	await fall_in(3, 0.1)
+	await wait(4.0)
+	check("a mix that doesn't hold falls apart in the oil", all_of("falafel").is_empty(), all_of("falafel").size())
+	check("into crumbs, all in the pan", all_of("falafel_crumb").size() == 18 and t.bits.size() == 18, "%d, %d in the pan" % [all_of("falafel_crumb").size(), t.bits.size()])
+	var g := 0.0
+	for c: Item in all_of("falafel_crumb"):
+		g += c.mass * 1000.0
+	check("nothing got lost", absf(g - 75.0) < 8.0, g)
+	await fry_on(8.0)
+	check("one can eat them", fry.eats(pan).bites[0].mix.has("chickpeas"))
+
+
+func _falafel_cut() -> void:
+	await fall_in(1)
+	var o := all_of("falafel")[0] as Falafel
+	fry._free(t, o.id)
+	var cuts: Node = k.get_node("Cuts")
+	var id := k.new_id()
+	var half: Falafel = cuts._split(o, Vector3.RIGHT, 0.0, id, true, k.me())
+	check("a knife goes through", half is Falafel, half)
+	if half:
+		check("both halves know what they are made of", half.mix == o.mix and half.tone == o.tone)
+		check("and each is half as heavy", absf(half.mass - o.mass) < 0.002 and absf(half.mass + o.mass - 0.025) < 0.004, [half.mass, o.mass])

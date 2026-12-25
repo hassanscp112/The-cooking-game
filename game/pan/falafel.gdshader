@@ -39,7 +39,7 @@ void vertex() {
 	way = NORMAL;
 	vec3 out_ = normalize(place - vec3(0.0, 0.009, 0.0) + 1e-5);      // every point of a cut edge moves the same way on both sides
 	bump = lumps(place);
-	VERTEX += out_ * (bump * mix(0.0010, 0.0020, ragged) + 0.0011 * cooked - 0.0008 * over);
+	VERTEX += out_ * (bump * mix(0.0013, 0.0022, ragged) + 0.0011 * cooked - 0.0008 * over);
 	if (gape != 0.0) {
 		float up = max(dot(place, edge.xyz) - edge.w, 0.0);
 		VERTEX += blade.xyz * min(up * gape, gape_most);
@@ -58,9 +58,11 @@ void fragment() {
 	vec3 n = normalize(way);
 	float fine = crumbs(vec2(2.0, 206.0), place, n);
 	float rough = crumbs(vec2(54.0, 206.0), place.yzx, n.yzx);
-	vec3 c = colour * (0.55 + 0.75 * fine);
-	c = mix(c, colour * vec3(1.35, 1.18, 0.95), step(0.80, fine) * 0.55);              // bits of chickpea
-	c = mix(c, colour * vec3(0.36, 0.55, 0.30), (1.0 - step(0.20, rough)) * 0.65);     // and of green leaves
+	vec3 raw = mix(colour, vec3(dot(colour, vec3(0.3, 0.6, 0.1))), 0.12);
+	vec3 c = raw * (0.74 + 0.44 * fine);
+	c = mix(c, colour * vec3(1.30, 1.18, 1.05), step(0.80, fine) * 0.50);              // bits of chickpea
+	c = mix(c, colour * vec3(0.36, 0.55, 0.30), (1.0 - step(0.16, rough)) * 0.50);     // and of green leaves
+	c *= 0.90 + 0.16 * clamp(bump, -1.0, 1.0);
 	float shine = wet;
 	if (cut) {
 		c *= mix(0.92, 1.16, cooked);                         // done it is light and loose, raw it is a paste
@@ -81,6 +83,7 @@ void fragment() {
 			float grain = clamp(rough * 0.75 + 0.22 * bump + 0.12, 0.0, 1.0);          // the ridges first
 			c = browned(c * vec3(1.05, 0.95, 0.80), b, grain);
 			c *= mix(1.0, 0.62 + 0.62 * smoothstep(0.15, 0.65, rough), smoothstep(0.1, 0.4, b));      // crackled: dark in the cracks
+			c += vec3(0.020, 0.016, 0.013) * smoothstep(0.35, 0.8, rough) * smoothstep(0.85, 1.1, b);  // and even coal has a face
 			shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, wet) * 0.5 * rough);
 		}
 	}

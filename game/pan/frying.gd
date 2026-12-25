@@ -18,6 +18,7 @@ var sears := {}                  # number of a piece -> Skillet.Sear
 var tossing := {}                # number of the pan -> who is tossing it
 var sounds := PanSounds.new()
 var shards := Shards.new()
+var falafels := Falafels.new()
 var _steam := Steam.new()
 var _smoke := Steam.new()
 var _tell := 0.0
@@ -56,10 +57,15 @@ func _ready() -> void:
 	add_child(sounds)
 	shards.kitchen = kitchen
 	add_child(shards)
+	falafels.kitchen = kitchen
+	falafels.fry = self
+	falafels.name = "Falafels"
+	add_child(falafels)
 	kitchen.cooks_changed.connect(func() -> void: _greet = 1.2)
 	if kitchen.items.all(func(o: Item) -> bool: return o.kind != PAN):
 		var n: int = kitchen.new_id() if kitchen.by_id.has(kitchen.items.size()) else kitchen.items.size()
 		kitchen.make(PAN, n, Transform3D(Basis(Vector3.UP, PI + 0.10), PanCoals.AT + Vector3.UP * (PanCoals.TALL + 0.001)))
+	_bring("falafel_mould", Transform3D(Basis(Vector3.UP, 0.9), Vector3(0.655, Kitchen.TOP + 0.001, -0.600)))
 	_bring("pan_turner", Transform3D(Basis(Vector3.UP, PI - 0.06) * Basis(Vector3.RIGHT, deg_to_rad(25.5)), Vector3(0.575, Kitchen.TOP + 0.015, -0.455)))
 	_store("egg", "Nest", Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.630, Kitchen.TOP, -0.070)), [Transform3D(Basis.from_euler(Vector3(0.10, 0.8, 0.0)), Vector3(0.0, 0.066, 0.004))], Vector3(0.080, 0.022, 0.080))
 	_look()
@@ -196,7 +202,7 @@ func tidy() -> void:
 	for s in stores:
 		s.tidy()
 	for it in kitchen.items.duplicate():
-		if it is Egg:
+		if it is Egg or it is Curd or it is Falafel:
 			kitchen.vanish(it)
 	_empty()
 	if kitchen.linked() and multiplayer.get_peers():
@@ -412,6 +418,7 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 	t.guided = pan.mine()
 	t.blades = _in_here(pan)
 	_run_eggs(pan, iron_, was, dt)
+	falafels.look_after(pan, iron_, dt)
 	t.frame(pan.drawn(), dt)
 	for b in t.bits:
 		kitchen.thing(b.id).global_transform = t.place(b).orthonormalized()
@@ -1156,7 +1163,7 @@ func _report() -> void:
 			var s: Skillet.Sear = sears.get(b.id)
 			if o == null or s == null:
 				continue
-			var drinks := 0.0 if o is Egg or o is Curd else all.thirst(o, 0.5) * greedy
+			var drinks := 0.0 if o is Egg or o is Curd and o.kind == "curd" else all.thirst(o, 0.5) * greedy
 			if drinks > 0.05 and i.fat() > 1.0 and i.pool.depth(0, 0) >= 0.0:
 				all.soak(o, soups.soak(pan, minf(drinks, i.fat() * 0.2)))
 			var now := s.done + s.average() * 3.0 + s.black()
@@ -1166,6 +1173,9 @@ func _report() -> void:
 			var what := {done = s.done, brown = s.average(), black = s.black(), how = "pan", dry = clampf((s.done - 1.0) * 0.9, 0.0, 1.0), heat = lerpf(20.0, 95.0, minf(s.done * 1.5, 1.0))}
 			if o is Egg or o is Curd:
 				what.mix = o.mix()
+			elif o is Falafel:
+				what.mix = o.mix
+				what.fine = o.fine
 			all.tell(o, what)
 
 

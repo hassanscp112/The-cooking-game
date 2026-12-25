@@ -21,6 +21,19 @@ var cards := {
 		grips = [{edge = Vector2(0.050, 0.050), y = 0.005}], eaten = {how = "bite", sound = "grab", loud = 0.3}},
 	curd = {model = "Egg", file = FILE, paint = PAINT, own = "res://pan/curd.gd", mass = 0.008, sound = "soft", goes_in = true, small = true, solid = [{ball = Vector3.ZERO, r = 0.0095}],
 		grips = [{ball = Vector3.ZERO, r = 0.014}], palm = 14.0, eaten = {how = "bite", sound = "grab", loud = 0.3}},
+	falafel_mould = {model = "Mould", file = FILE, paint = PAINT, own = "res://pan/mould.gd", mass = 0.25, sound = "iron", solid = [{can = 0.0, to_y = 0.020, r = 0.0265}, {bar = Vector3(0, 0.03, 0), to = Vector3(0, 0.120, 0), r = 0.0125}],
+		grips = [{bar = Vector3(0, 0.074, 0), to = Vector3(0, 0.116, 0), r = 0.0125, back = Vector3(-0.2, 0, 1), diag = 0.0}], points = 0.05},
+	falafel = {model = "Falafel", file = FILE, paint = PAINT, own = "res://pan/falafel.gd", mass = 0.025, sound = "soft", food = true, goes_in = true, palm = 14.0, solid = [{egg = Vector3(0, 0.0098, 0), half = Vector3(0.0222, 0.0099, 0.0222)}],
+		grips = [{ball = Vector3(0, 0.010, 0), r = 0.018}], eaten = {how = "bite", sound = "grab", loud = 0.4}},
+	falafel_crumb = {model = "Falafel", file = FILE, paint = PAINT, own = "res://pan/crumb.gd", mass = 0.004, sound = "soft", food = true, goes_in = true, small = true, solid = [{ball = Vector3.ZERO, r = 0.0075}],
+		grips = [{ball = Vector3.ZERO, r = 0.014}], palm = 14.0, eaten = {how = "bite", sound = "grab", loud = 0.3}},
+}
+var foods := {
+	falafel = {axis = 1, hard = 0.003, skins = 1, snap = 0.7, glide = 1.0, saw = false, opens = 0.10, falls = 0.7, out = Color(0.55, 0.52, 0.30), juice = 0.05, density = 1000.0, spray = 0.0, sound = "soft", paint = PAINT},
+}
+var shapes := {
+	falafel = {spine = [Vector3(0, 0, 0.011), Vector3(0, 0, 0.018), Vector3(0, 0, 0.0195), Vector3(0, 0, 0.021), Vector3(0, 0, 0.0215), Vector3(0, 0, 0.022), Vector3(0, 0, 0.022), Vector3(0, 0, 0.022),
+		Vector3(0, 0, 0.0215), Vector3(0, 0, 0.021), Vector3(0, 0, 0.0205), Vector3(0, 0, 0.0195), Vector3(0, 0, 0.018), Vector3(0, 0, 0.016), Vector3(0, 0, 0.012), Vector3(0, 0, 0.004)], from = 0.0, to = 0.0199},
 }
 var drinks := {
 	egg_white = {colour = Color(0.82, 0.76, 0.56), tint = 0.35, thick = 0.55, fat = 0.1, cloud = 0.35},

@@ -44,7 +44,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	if f.working():
 		return v
-	var mixed := not _frying().mix_in(v).is_empty()
+	var mixed := not _frying().falafels.mix_in(v).is_empty()
 	if mixed and held.count < Mould.FULL:
 		_state = SCOOPS
 	elif held.count > 0 and not mixed:
@@ -82,13 +82,12 @@ func work_at() -> Vector3:
 
 
 func _pose(p: Vector3, high: float, tip := 0.0) -> Transform3D:
-	var y := (Vector3.UP + f.cook.facing() * tip).normalized()
-	var x := -f.cook.facing().z.cross(Vector3.UP)
-	return Transform3D(_level(y, x), Vector3(_v.global_position.x + p.x, high, _v.global_position.z + p.z))
+	var y := (Vector3.UP + f.cook.facing().z * tip).normalized()
+	return Transform3D(_level(y), Vector3(_v.global_position.x + p.x, high, _v.global_position.z + p.z))
 
 
 ## the lever is on the side of your thumb
-func _level(y: Vector3, _x: Vector3) -> Basis:
+func _level(y: Vector3) -> Basis:
 	var z := f.cook.facing().z
 	var x := y.cross(z).normalized()
 	return Basis(x, y, x.cross(y))
@@ -135,13 +134,13 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 
 
 func _scoop(it: Mould, dt: float) -> Transform3D:
-	var top := _frying().mix_top(_v, _at)
+	var top := _frying().falafels.top(_v, _at)
 	var deep := maxf(_bottom() + 0.004, top - 0.022)
 	var in_ := not _over and _t < 2.5
 	_down = move_toward(_down, 1.0 if in_ else 0.0, dt / 0.16)
 	if in_ and _t > 0.16 + EACH * _got and it.count < Mould.FULL:
 		_got += 1
-		if _frying().load_mould(it, _v, Vector2(_at.x, _at.z), _got == 1):
+		if _frying().falafels.load_up(it, _v, _at, _got == 1):
 			Sfx.buzz(12)
 		else:
 			_got = 99
@@ -158,7 +157,7 @@ func _drop(it: Mould, dt: float) -> Transform3D:
 			_push = -1.0
 			_next = 0.05
 			_last = _at
-			_frying().let_go(it, _v, Vector3(_v.global_position.x + _at.x, _over_it() - 0.020, _v.global_position.z + _at.z))
+			_frying().falafels.let_go(it, Vector3(_v.global_position.x + _at.x, _over_it() - 0.020, _v.global_position.z + _at.z))
 			Sfx.buzz(16)
 	elif not _over and _next <= 0.0 and it.count > 0 and (_last == Vector3.INF or _last.distance_to(_at) > APART):
 		_push = 0.0

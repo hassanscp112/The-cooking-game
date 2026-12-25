@@ -136,8 +136,10 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 			continue
 		var deep := pool.depth(l.x, l.z) if on or b.swims else 0.0
 		var foot := l.y - t.ground(Vector2(l.x, l.z).length()).x - b.tall
+		if deep > 0.003 and hot > 0.35:                      # what fries hard stands in its own foam, and that is hot oil too
+			deep += 0.0045 * smoothstep(0.35, 0.6, hot)
 		var under := clampf((deep - foot) / maxf(b.tall * 2.0, 0.002), 0.0, 1.0)      # what part of it lies in the oil
-		var kind := "egg_white" if o is Curd else o.kind
+		var kind: String = o.larder() if o is Curd else o.kind
 		var line := Larder.line(kind)
 		for i in 6:
 			s.heats[i] = hot * (0.10 if on else 0.02)
