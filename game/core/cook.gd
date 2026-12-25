@@ -111,11 +111,16 @@ func gaze() -> Basis:
 	return Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 
 
+const STEEP := 0.90               # looking down further than this you bend your back, and the shoulders stay behind. Or you would see where your sleeves end
+
+
 ## your own arms come in from further out, or they would cover the table; friends have the shoulders of their figure
 func shoulder(side: float) -> Vector3:
 	if runner:
 		return runner.shoulder(side)
-	return head + facing() * (Vector3(side * 0.24, -0.33, 0.05) if local else Vector3(side * 0.17, -0.31, 0.02))
+	if not local:
+		return head + facing() * Vector3(side * 0.17, -0.31, 0.02)
+	return head + facing() * Basis(Vector3.RIGHT, minf(0.0, pitch + STEEP)) * Vector3(side * 0.24, -0.33, 0.05)
 
 
 ## the direction that faces the table from here
@@ -134,7 +139,8 @@ func rest_place(n: int, ready := 0.0) -> Transform3D:
 		return global_frame() * (burden as Transform3D)
 	var side := 1.0 if n == 0 else -1.0
 	var f := facing()
-	var hang := Transform3D(f * Basis(Vector3.RIGHT, -0.9) * Basis(Vector3.BACK, -side * 1.2), head + f * Vector3(side * 0.27, -0.72, -0.06))
+	# beside your feet and not under your head: bent over a table, the hand would hang in it
+	var hang := Transform3D(f * Basis(Vector3.RIGHT, -0.9) * Basis(Vector3.BACK, -side * 1.2), Vector3(place.x, head.y, place.y) + f * Vector3(side * 0.27, -0.72, -0.06))
 	if ready <= 0.0:
 		return hang
 	var v := f * Basis(Vector3.RIGHT, pitch * 0.75)

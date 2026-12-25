@@ -349,6 +349,17 @@ func _do(c: String) -> void:
 					main.kitchen.remove_item(it.id)
 		"bare":                                             # nothing but the picture: no dot, no words
 			main.hud.visible = false
+		"eater":                                            # eater AROUND UP FAR: looks at what the first traveler has in its hands, 0 0 is straight from the front
+			for t: Traveler in main.kitchen.get_node("Guests").who.values():
+				var at := t.bowl.global_position + Vector3.UP * 0.06 if is_instance_valid(t.bowl) else t.global_position + Vector3.UP * 1.2
+				var way := t.global_basis.orthonormalized() * Basis(Vector3.UP, deg_to_rad(float(w[1]))) * Basis(Vector3.RIGHT, -deg_to_rad(float(w[2]))) * Vector3.BACK
+				main.title_cam.fov = 40
+				main.set_process(false)
+				main.title_cam.make_current()
+				main.view.use_camera(main.title_cam)
+				main.title_cam.look_at_from_position(at + way * float(w[3]), at)
+				print("EATER %s has %s, %.2f gone, face %s" % [t.state, t.bowl.kind if is_instance_valid(t.bowl) else "nothing", Ware.eaten(t.bowl) if is_instance_valid(t.bowl) else 0.0, t.face.shown])
+				break
 		"mycam":
 			main.set_process(true)
 			main.kitchen.my_cook().camera.make_current()
@@ -460,6 +471,11 @@ func _do(c: String) -> void:
 			var wr: Wraps = main.kitchen.get_node("Manqal").wraps
 			for id: int in wr.shuts:
 				print("WRAP %d shut %.2f of %.2f, room %.3f x %.3f, in it %s" % [id, wr.shuts[id].now, wr.shuts[id].goal, wr.shuts[id].size.x, wr.shuts[id].size.y, wr.fills[id].things().map(func(x: Item) -> String: return x.kind) if wr.fills.has(id) else []])
+		"meat":                                             # meat [WHEN]: one line with all there is of the kebab, to compare players. WHEN: at this second of the clock
+			while w.size() > 1 and Time.get_unix_time_from_system() < float(w[1]):
+				await get_tree().process_frame
+			print("AT %.1f %s holds %s and %s" % [fmod(Time.get_unix_time_from_system(), 1000.0), f.job, f.hand().held, f.other().held])
+			print("MEAT ", JSON.stringify(_meat()))
 		"heaps":                                            # every heap of mince, and what is in the basin
 			for it in main.kitchen.items:
 				if it is Mince or it is Basin:
@@ -1041,3 +1057,38 @@ func _hang_up(b: Flatbread) -> void:
 		b.hang(Vector3(0, 0, -0.1), Vector3(0, 0, 0.1), 0.014)
 		await get_tree().process_frame
 	b.freeze = false
+
+
+## all there is of the kebab in numbers
+func _meat() -> Dictionary:
+	var mq: Manqal = main.kitchen.get_node("Manqal")
+	var sums := func(m: Meat) -> Dictionary:
+		var shape := 0.0
+		for i in m.a.size():
+			shape += m.a[i] * 1e4 * (i % 17)
+		var brown := 0.0
+		for b in m.brown:
+			brown += b / m.brown.size()
+		var done := 0.0
+		for b in m.done:
+			done += b / m.done.size()
+		return {grams = m.grams(), shape = shape, brown = brown, done = done, squeezed = m.squeezes, salt = m.mix.parts.get("~salt", 0.0)}
+	var out := {}
+	for it in main.kitchen.items:
+		if it is Skewer:
+			out["skewer %d" % it.id] = sums.call(it.meat) if not it.meat.bare() else {}
+			out["skewer %d" % it.id].merge({slot = mq.slot_of(it.id), pieces = (it as Skewer).pieces.things().size()})
+		elif it is Kebab:
+			out["kebab %d" % it.id] = sums.call(it.meat)
+			out["kebab %d" % it.id].dust = mq.dusting.on.get(it.id, [0, 0.0])[1]
+			out["kebab %d" % it.id].inside = it.inside.id if it.inside else -1
+		elif it is Mince or it is Basin:
+			out["%s %d" % [it.kind, it.id]] = {grams = it.mix.grams(), mixed = it.mix.mixed, worked = it.mix.worked, fine = it.mix.fine, high = it.mound.peak() * 100.0, wide = it.mound.reach() * 100.0}
+		elif Wraps.is_bread(it) and mq.wraps.shuts.has(it.id):
+			var fill := mq.wraps.fill_of(it)
+			out["bread %d" % it.id] = {shut = mq.wraps.shuts[it.id].goal, holds = fill.things().size() if fill else 0, x = it.global_position.x, z = it.global_position.z}
+	var hot := 0.0
+	for x in mq.coals.hot:
+		hot += x / mq.coals.hot.size()
+	out.coals = {hot = hot}
+	return out
