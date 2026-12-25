@@ -386,6 +386,9 @@ func _do(c: String) -> void:
 				sp.angle = float(w[2])
 		"roll":                                             # roll WHICH red|chicken|empty [S]: this roll of shawarma is new, and has turned over the fire for S seconds
 			main.kitchen.get_node("Shawarma").fresh_roll(int(w[1]), ["red", "chicken"].find(w[2]), float(w[3]) if w.size() > 3 else 61.0)
+		"aside":                                            # aside 1|0: the lying roll of shawarma makes room for a whole animal, or goes back on the spit
+			var sha: Shawarma = main.kitchen.get_node("Shawarma")
+			print("ASIDE ", sha.put_away(Transform3D(Basis(Vector3.UP, deg_to_rad(127.0)), Vector3(-6.15, 0.93, 4.85))) if w[1] == "1" else sha.put_back())
 		"panful":                                           # panful WHICH GRAMS [chicken]: so much shaved meat lies in the pan of this roll already
 			var full: Shawarma.Seat = main.kitchen.get_node("Shawarma").seats[int(w[1])]
 			for i in 400:
@@ -408,7 +411,7 @@ func _do(c: String) -> void:
 			print("STUFFED %d with %.0f g, %d pieces, %.3f high, all %s" % [br.id, WrapFilling.grams_in(br), sw._bundles[br.id].pile.strips.size(), sw.high_in(br), br.full()])
 		"shaved":                                           # shaved: both rolls of shawarma, their pans and all handfuls in one line each
 			for st: Shawarma.Seat in main.kitchen.get_node("Shawarma").seats:
-				print("SHAVED %d slices %d cuts %d grams %d pan %d pieces %d angle %.2f" % [st.number, st.roll.kinds.size(), st.roll.cuts, st.roll.grams(), st.pile.grams, st.pile.strips.size(), st.angle()])
+				print("SHAVED %d slices %d cuts %d grams %d pan %d pieces %d angle %.2f lies %.2f %.2f" % [st.number, st.roll.kinds.size(), st.roll.cuts, st.roll.grams(), st.pile.grams, st.pile.strips.size(), st.angle(), st.load_.global_position.x, st.load_.global_position.y])
 			for it in main.kitchen.items:
 				if it is Shavings:
 					print("HANDFUL %d grams %d pieces %d at %.2f %.2f %.2f" % [it.id, it.grams(), it.pile.strips.size(), it.global_position.x, it.global_position.y, it.global_position.z])

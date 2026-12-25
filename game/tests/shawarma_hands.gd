@@ -54,6 +54,8 @@ func _ready() -> void:
 			main.kitchen.release(main.kitchen.flat.hand())
 			main.kitchen.vanish(got)
 		await _say_all("wait 0.4")
+	await _say_all("aside 1; go -5.62 4.46; wait 1.2; to -6.15 0.95 4.85 0.4; wait 0.4")
+	await _motion("the roll goes back on its bar", "down; wait 0.12; up; wait 0.1; *; wait 1.0")
 	if check:
 		print("HANDS CHECKED: %d faults" % _faults)
 	get_tree().quit(mini(_faults, 100))

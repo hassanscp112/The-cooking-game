@@ -62,6 +62,16 @@ class Seat:
 	var heap := Strips.new(230)                 # the newest ones: what lies under them nobody sees
 	var rises := PackedFloat32Array()
 	var owed := 0.0                          # fat that has not dripped yet, grams
+	var load_ := Load.new()                  # the roll as the spit knows it
+	var aside := Node3D.new()                # the frame it has while something else is on the bar
+	var away := false                        # it lies there, and nobody shaves it
+	var moves := 0                           # how often it went there or came back. Who has heard of fewer of them believes the other one
+	var from_ := Transform3D()               # it is on its way from here
+	var way_ := 1.0                          # and so far: 1 it is there
+
+	## the roll sits on its bar
+	func turns() -> bool:
+		return on.load_ == load_
 
 	func angle() -> float:
 		return roll.turned_
@@ -86,6 +96,7 @@ class Seat:
 
 
 ## the roll as the spit knows it
+## (`Seat.on` is what turns it)
 class Load:
 	extends Node3D
 	var roll: Roll
@@ -196,10 +207,10 @@ func _knife(i: int, by: Turner, rest: Transform3D) -> void:
 
 func _seat(on: Turner) -> Seat:
 	var s := Seat.new()
-	var l := Load.new()
-	l.roll = s.roll
-	l.add_child(s.roll)
-	on.put_on(l)
+	s.load_.roll = s.roll
+	s.load_.add_child(s.roll)
+	on.put_on(s.load_)
+	add_child(s.aside)
 	s.on = on
 	s.frame = on.frame
 	s.number = seats.size()
@@ -294,7 +305,7 @@ func _say_press(seat: int, id: int, n: int) -> void:
 func _press(seat: int, id: int, n: int) -> void:
 	var stack := kitchen.thing(id) as Slices
 	var s := seats[seat]
-	if stack == null:
+	if stack == null or s.away:
 		return
 	for k in stack.take(mini(n, Roll.SLICES - s.roll.kinds.size())):
 		s.roll.press(k, 1)
@@ -340,12 +351,132 @@ func laid(it: Item, h: Hand) -> void:
 	kitchen.release(h)
 
 
-## the roll that this body belongs to, or null
+## the roll that this body belongs to and that turns on its bar, or null
 func seat_of(o: Object) -> Seat:
+	var s := _owner(o)
+	return s if s and not s.away and s.turns() else null
+
+
+func _owner(o: Object) -> Seat:
 	for s in seats:
 		if s.body == o:
 			return s
 	return null
+
+
+# ------------------------------------------------------------ making room for a whole animal
+
+## Something else goes on the long spit: the roll lies down at this place, along its x, as high as a full roll's middle. There it neither cooks nor
+## is it shaved. Whoever calls it, one device or all of them: friends hear of it, and twice is as good as once. False: there is no roll on the spit
+func put_away(at: Transform3D) -> bool:
+	var s := _lying()
+	if s == null:
+		return false
+	if s.away:
+		return true
+	at = at.orthonormalized()
+	at.origin -= at.basis.y * (Roll.WIDE - _lowest(s))                    # a thin one lies lower
+	if _friends():
+		_say_place.rpc(s.number, true, at, s.moves + 1)
+	_place(s, true, at, s.moves + 1)
+	return true
+
+
+## it goes back on its bar. False: something else is still on it, or the roll is there already
+func put_back() -> bool:
+	var s := _lying()
+	if s == null or not s.away or not s.on.is_free():
+		return false
+	_place(s, false, Transform3D(), s.moves + 1)
+	if _friends():
+		_say_place.rpc(s.number, false, Transform3D(), s.moves)
+	return true
+
+
+## does the roll lie beside the spit?
+func is_away() -> bool:
+	var s := _lying()
+	return s != null and s.away
+
+
+## the roll that lies beside the spit, if this is its body
+func resting(o: Object) -> Seat:
+	var s := _owner(o)
+	return s if s and s.away else null
+
+
+func _lying() -> Seat:
+	for s in seats:
+		if s.on is Spit:
+			return s
+	return null
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _say_place(n: int, away: bool, at: Transform3D, moves: int) -> void:
+	if n < 0 or n >= seats.size() or not at.is_finite() or moves <= seats[n].moves:
+		return
+	_place(seats[n], away, at.orthonormalized(), moves)
+
+
+func _place(s: Seat, away: bool, at: Transform3D, moves: int, soft := true) -> void:
+	s.moves = moves
+	s.from_ = s.load_.global_transform
+	for who: int in _ribbons:                                             # what hangs on a blade falls before the roll goes
+		var r: Ribbon = _ribbons[who]
+		if r.seat == s.number and r.long > 0.0:
+			_break(s, r)
+	if away:
+		if s.turns():
+			s.on.take_off()
+		if s.load_.get_parent() == null:
+			s.aside.add_child(s.load_)
+		s.aside.global_transform = Transform3D(Basis(at.basis.y.cross(at.basis.x), at.basis.y, at.basis.x), at.origin)
+		s.load_.transform = Transform3D(Basis(Vector3.BACK, s.roll.turned_), Vector3.ZERO)
+		s.frame = s.aside
+	else:
+		s.frame = s.on.frame
+		_hang(s)
+	s.away = away
+	s.body.reparent(s.frame, false)
+	s.way_ = 0.0 if soft else 1.0
+	if soft:
+		s.load_.global_transform = s.from_
+		Sfx.play("soft", s.from_.origin, 0.6, 0.6)
+
+
+## back on the bar, as soon as that is free
+func _hang(s: Seat) -> void:
+	if not s.on.is_free():
+		return
+	if s.load_.get_parent():
+		s.load_.get_parent().remove_child(s.load_)
+	s.on.put_on(s.load_)
+
+
+## from its middle to where it lies on
+func _lowest(s: Seat) -> float:
+	var most := Roll.LEAST
+	for i in 9:
+		most = maxf(most, s.roll.touch(s.roll.long() * i / 8.0, -PI * 0.5 - s.roll.turned_))
+	return most
+
+
+## lifted over and laid down, not switched
+func _moves(s: Seat, dt: float) -> void:
+	if not s.away and not s.turns() and s.on.is_free():                   # a friend's sheep still was on it
+		s.from_ = s.load_.global_transform
+		s.way_ = 0.0
+		_hang(s)
+	if s.way_ >= 1.0:
+		return
+	s.way_ = minf(1.0, s.way_ + dt / 0.65)
+	var to := s.frame.global_transform * Transform3D(Basis(Vector3.BACK, s.roll.turned_), Vector3.ZERO)
+	var k := smoothstep(0.0, 1.0, s.way_)
+	var now := Transform3D(Basis(s.from_.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), k)), s.from_.origin.lerp(to.origin, k) + Vector3.UP * 0.12 * sin(PI * k))
+	s.load_.global_transform = to if s.way_ >= 1.0 else now
+	if s.way_ >= 1.0:
+		Sfx.play("wood", to.origin, 0.5, 0.7)
 
 
 # ------------------------------------------------------------ every frame
@@ -353,6 +484,8 @@ func seat_of(o: Object) -> Seat:
 func _process(dt: float) -> void:
 	if not here:
 		return
+	for s in seats:
+		_moves(s, dt)
 	_t = minf(_t + dt, STEP)
 	while _t >= STEP / Roll.SECTORS:
 		_t -= STEP / Roll.SECTORS
@@ -382,6 +515,8 @@ func _rises(s: Seat) -> void:
 
 
 func _cook(s: Seat) -> void:
+	if s.away:
+		s.rises.fill(0.0)
 	var drops := s.roll.cook(STEP, s.rises, s.fire.rotated(-s.angle()))
 	s.roll.paint.set_shader_parameter("hot", s.roll.hot)
 	s.roll.paint.set_shader_parameter("to_fire", s.frame.global_basis * Vector3(s.fire.x, s.fire.y, 0.0))
@@ -431,6 +566,8 @@ func _say_shave(n: int, steps: PackedFloat32Array) -> void:
 
 func _shave(n: int, steps: PackedFloat32Array, who: int) -> void:
 	var s := seats[n]
+	if s.away:
+		return
 	var r: Ribbon = _ribbons.get(who)
 	if r == null or r.seat != n:
 		r = Ribbon.new()
@@ -796,7 +933,15 @@ func _calm(s: Seat) -> bool:
 
 ## who comes late asks for the rolls by itself: with them the kitchen would not fit into one message
 func pack() -> Array:
-	return [here, _lies]
+	return [here, _lies, seats.map(func(s: Seat) -> Array: return [s.away, _lies_at(s), s.moves])]
+
+
+## the place that was said for it
+func _lies_at(s: Seat) -> Transform3D:
+	if not s.away:
+		return Transform3D()
+	var f := s.aside.global_transform
+	return Transform3D(Basis(f.basis.z, f.basis.y, -f.basis.x), f.origin)
 
 
 func unpack(w: Array) -> void:
@@ -805,6 +950,11 @@ func unpack(w: Array) -> void:
 	for id: int in _lies:
 		if kitchen.thing(id):
 			kitchen.thing(id).shelve(true)
+	for i in mini(seats.size(), w[2].size()):
+		var at: Array = w[2][i]
+		if at[2] >= seats[i].moves and at[0] != seats[i].away:
+			_place(seats[i], at[0], at[1], at[2], false)
+		seats[i].moves = maxi(seats[i].moves, at[2])
 	if _friends():
 		for s in seats:
 			_ask.rpc_id(1, s.number)
@@ -817,6 +967,10 @@ func tidy() -> void:
 		if it is Slices and not it.shelved and it.holders.is_empty():
 			kitchen.vanish(it, true)
 	for s in seats:
+		if s.away:
+			_place(s, false, Transform3D(), s.moves + 1, false)
+			if _friends():
+				_say_place.rpc(s.number, false, Transform3D(), s.moves)
 		s.pile.clear()
 		_show_pile(s)
 		fresh_roll(s.number, 1 if s.stands() else 0, 61.0)

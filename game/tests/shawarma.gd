@@ -7,7 +7,7 @@ const TOWER := Vector2(4.20, 5.22)
 
 
 func tests() -> Array[Callable]:
-	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _toppings, _pressing, _turning, _tower, _by_finger, _friends_get_it, _what_it_costs]
+	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _toppings, _pressing, _turning, _tower, _making_room, _by_finger, _friends_get_it, _what_it_costs]
 
 
 ## the hand turns round a handle by itself: what counts is how it is drawn
@@ -460,6 +460,66 @@ func _tower() -> void:
 	await wait(1.5)
 	check("from top to bottom it shaves", had - s.roll.grams() > 30.0 and s.pile.grams > 15.0, [had - s.roll.grams(), s.pile.grams])
 	check("and no hand is torn off there", _gap < 0.03, _gap)
+
+
+## a whole animal wants the spit
+func _making_room() -> void:
+	var w := part()
+	var s := w.seats[0]
+	var on := s.on
+	full(0, 61.0)
+	await wait(0.2)
+	var brown: float = skin(s.roll)[0]
+	var at := Transform3D(Basis(Vector3.UP, deg_to_rad(127.0)), Vector3(-6.15, 0.93, 4.85))       # the animals' bench
+	check("the roll makes room", w.put_away(at) and on.is_free() and w.is_away(), on.load_)
+	check("said twice it is the same", w.put_away(at) and s.moves == 1, s.moves)
+	await get_tree().process_frame
+	check("it is lifted over, not switched", s.load_.global_position.distance_to(on.frame.global_position) < 0.3, s.load_.global_position)
+	var sheep := Node3D.new()
+	on.put_on(sheep)
+	on.speed = 1.0
+	await wait(1.0)
+	var a := s.load_.global_transform
+	check("it lies on the bench", Vector2(a.origin.x + 6.15, a.origin.z - 4.85).length() < 0.02 and absf(absf(a.basis.z.dot(at.basis.x)) - 1.0) < 0.001, a.origin)
+	check("on it, not in it or over it", absf(a.origin.y - w._lowest(s) - 0.785) < 0.004, a.origin.y - w._lowest(s))
+	await wait(3.0)
+	check("there it neither turns nor cooks", s.load_.global_basis.is_equal_approx(a.basis) and absf(skin(s.roll)[0] - brown) < 0.003, [brown, skin(s.roll)[0]])
+	check("nobody can shave it", w.seat_of(s.body) == null and w.resting(s.body) == s)
+	check("nor put it back while something else hangs there", not w.put_back() and w.is_away())
+	await stand(-5.62, 4.46, a.origin)
+	f.look_to(a.origin + Vector3.UP * 0.10)
+	await wait(0.4)
+	check("and a hand has nothing to do with it", f.job != "lift", f.job)
+	on.take_off()
+	sheep.free()
+	await wait(0.3)
+	check("with the spit free it can be lifted", f.job == "lift", f.job)
+	await click()
+	await wait(1.5)
+	check("a press, and it is back on its bar", on.load_ == s.load_ and not w.is_away() and s.load_.transform.is_equal_approx(Transform3D()), [on.load_, s.load_.transform])
+	check("it can be shaved again", w.seat_of(s.body) == s and s.body.get_parent() == on.frame)
+	# a friend put it back while a sheep still hung there on this device
+	w.put_away(at)
+	sheep = Node3D.new()
+	on.put_on(sheep)
+	w._say_place(0, false, Transform3D(), s.moves + 1)
+	await wait(0.3)
+	check("it waits until the bar is free here too", on.load_ == sheep and is_instance_valid(s.load_) and s.load_.is_inside_tree())
+	on.take_off()
+	sheep.free()
+	await wait(1.0)
+	check("and then it goes on", on.load_ == s.load_ and s.load_.transform.is_equal_approx(Transform3D()), on.load_)
+	w._say_place(0, true, at, s.moves)
+	check("old news change nothing", not w.is_away())
+	# who comes late
+	w.put_away(at)
+	var told := w.pack()
+	w.put_back()
+	told[2][0][2] = s.moves + 1
+	w.unpack(told)
+	check("who comes late finds it on the bench", w.is_away() and s.load_.global_position.distance_to(a.origin) < 0.02, s.load_.global_position)
+	w.tidy()
+	check("starting over it is on the spit", on.load_ == s.load_ and not w.is_away())
 
 
 # ------------------------------------------------------------ with a finger
