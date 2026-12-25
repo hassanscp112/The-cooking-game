@@ -5,6 +5,7 @@ extends "res://tests/play.gd"
 ## stir TURNS SECONDS (while a job runs), brews (what is in everything), heat KIND DEGREES, put KIND#N X Z (set a thing down there),
 ## drop KIND#N PIECES (cut it and throw it in),
 ## mix KIND#N LIQUID ML (it is in there at once, as a cloud), swirl KIND#N SECONDS (stirs without a hand),
+## season KIND#N ~salt GRAMS, soak KIND#N ML (rice drinks so much),
 ## tilt KIND#N DEGREES SECONDS (hold it in the air and tip it)
 
 
@@ -63,6 +64,10 @@ func _do(c: String) -> void:
 			l.brews[v.id].add(one.parts, 60.0)
 			for i in 6:
 				l.flows[v.id].drop(Vector2.from_angle(i * 1.1) * 0.35, 0.22, one.colour(), 0.85)
+		"season":                                           # season KIND#N WHAT MUCH: grams of ~salt, or millilitres of something that flows
+			l.season(thing(w[1]), {w[2]: float(w[3])})
+		"soak":                                             # soak KIND#N ML: so much of it is drunk. Only on the host
+			print("SOAKED ", l.soak(thing(w[1]), float(w[2])))
 		"swirl":
 			var v := thing(w[1])
 			var t := 0.0

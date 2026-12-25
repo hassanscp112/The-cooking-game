@@ -10,7 +10,7 @@ func tests() -> Array[Callable]:
 
 
 func _there() -> void:
-	check("asked twice it is one table", k.bring_table("back_right") == k.tables[1] and k.tables.size() == 1 + Table.SPOTS.size())
+	check("asked twice it is one table", k.bring_table("back_right") == k.bring_table("back_right") and k.tables.size() == 1 + Table.SPOTS.size())
 	check("the counter is what it was", k.top_at(Vector2(0.3, 0.2)) == Kitchen.TOP and k.table_gap(Vector2(1.72 + 0.3, 0.74 + 0.4)) - 0.5 < 0.0001)
 	for t in k.tables:
 		var p := t.out(Vector2(0.3, -0.2))
