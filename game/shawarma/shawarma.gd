@@ -150,7 +150,7 @@ func _ready() -> void:
 ## a cart that has no shawarma any more: spit and tower may stay
 func _exit_tree() -> void:
 	for s in seats:
-		if is_instance_valid(s.on) and s.turns():
+		if is_instance_valid(s.on) and s.on.is_inside_tree() and s.turns():      # it may have gone first, with the roll on it
 			s.on.take_off()
 		for n: Node in [s.load_, s.body, s.pan]:
 			if is_instance_valid(n):
