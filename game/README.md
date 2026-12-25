@@ -65,7 +65,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 36000 | kebab |
 | 37000 | pan and eggs |
 | 38000 to 38799 | rice and dolma |
-| 38800 | seafood |
+| 38800 | seafood (the narrow irons from 38830) |
 | 39000 | dough |
 | 39600 to 39799 | cruets, bowls and jars of the pantry |
 | 39850 | oven |
@@ -93,6 +93,7 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 0.64 to 0.81 | -0.1 to 0.1 | the bowl of walnuts, behind the manqal, beside the jug |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
 | 0.70 to 1.50 | -0.72 to -0.25 | the manqal. The four big crates stand in the pantry |
+| 1.55 to 1.66 | -0.14 to -0.02 | the clay jar with four narrow irons for shrimps and chunks |
 | -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
 | -0.85 to 0.80 | 0.38 to 0.72 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their slips and coins |
 

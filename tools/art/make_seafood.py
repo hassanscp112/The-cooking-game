@@ -107,7 +107,7 @@ def paint_ring(p, n):
     return mix(c, c * .5, step(4, -1, p[:, 1]))
 
 
-finish('Ring', v, t, (384, 256, 128, 256), paint_ring, None, 2., 1.1)
+finish('Ring', v, t[:, ::-1], (384, 256, 128, 256), paint_ring, None, 2., 1.1)
 
 # ------------------------------------------------------------ the basket: oval, a thick rim, two ears of rope on its short sides
 W, D, H = 26., 20., 25.
@@ -603,13 +603,13 @@ def shrimp_ring(p):
 
 def raw_shrimp(p, n):
     s, k = shrimp_ring(p)
-    c = np.array([.47, .47, .44]) * (.72 + .5 * soft(p, 1.1))[:, None]
-    c = mix(c, [.30, .33, .33], step(.35, .05, k) * .75)
-    c = mix(c, [.60, .47, .38], step(.52, .72, fine(p, 1.7)) * .45)
+    c = np.array([.70, .71, .66]) * (.72 + .5 * soft(p, 1.1))[:, None]
+    c = mix(c, [.40, .45, .46], step(.35, .05, k) * .75)
+    c = mix(c, [.78, .62, .52], step(.52, .72, fine(p, 1.7)) * .45)
     vein = step(.28, .10, np.abs(p[:, 0])) * step(.2, .6, n[:, 1])
-    c = mix(c, [.20, .20, .19], vein * .6 * step(.9, .7, s))
+    c = mix(c, [.26, .27, .26], vein * .6 * step(.9, .7, s))
     c = mix(c, [.78, .70, .64], step(.02, .0, s))                                                      # the cut end
-    return mix(c, np.array([.42, .30, .26]) * (.7 + .5 * fine(p, 2.))[:, None], step(.99, 1.02, (p[:, 2] + L / 2) / L))
+    return mix(c, np.array([.60, .44, .36]) * (.7 + .5 * fine(p, 2.))[:, None], step(.99, 1.02, (p[:, 2] + L / 2) / L))
 
 
 def done_shrimp(p, n):
@@ -622,16 +622,99 @@ def done_shrimp(p, n):
     return mix(c, np.array([.80, .24, .09]) * (.7 + .5 * fine(p, 2.))[:, None], step(.97, 1.02, (p[:, 2] + L / 2) / L))
 
 
+def cut_shrimp(n=128):
+    """what a cut through it shows: glassy grey meat, a paler rim, the dark line in its back"""
+    y, x = np.mgrid[0:n, 0:n] / (n - 1.) * 2 - 1
+    r = np.hypot(x, y)
+    q = np.stack([x.ravel() * 3, y.ravel() * 3, np.zeros(n * n)], -1)
+    c = np.array([.60, .60, .55]) * (.8 + .35 * soft(q, 1.3))[:, None]
+    c = mix(c, [.74, .71, .64], step(.70, .95, r.ravel()) * .8)
+    return mix(c, [.20, .19, .18], step(.16, .08, np.hypot(x, y + .72).ravel()) * .8).reshape(n, n, 3)
+
+
+# its own model and picture, laid out as every food's is: above left the skin, below left the inside; and above right the same skin done
 v, t = mesh(shrimp, (-2.6, -2, -5), (2.6, 2, 8), .16, 230)
-keep = sheet.copy()
-finish('Shrimp', v, t, (512, 256, 128, 128), done_shrimp, shrimp, .8, 1.1)
-done_one = sheet[256:384, 512:640].copy()
-last, g_ = total, glb
+keep, last, g_ = sheet.copy(), total, glb
 glb = type('', (), dict(add=lambda *a: None))()
-finish('(the same, raw)', v, t, (512, 256, 128, 128), raw_shrimp, shrimp, .8, 1.1)
-sheet[256:384, 640:768] = sheet[256:384, 512:640]
-sheet[256:384, 512:640] = done_one
-glb, total = g_, last
+own = np.zeros((256, 256, 3))
+for x_, paint_ in ((0, raw_shrimp), (128, done_shrimp)):
+    finish('Shrimp', v, t, (512, 256, 128, 128), paint_, shrimp, .8, 1.1)
+    own[:128, x_:x_ + 128] = sheet[256:384, 512:640]
+own[128:, :128] = cut_shrimp()
+own[128:, 128:] = [.60, .60, .55]
+sheet[:], glb, total = keep, g_, last
+p_, n_, uv_, idx_ = made['Shrimp']
+alone = Glb()
+alone.add('Shrimp', p_, n_, (uv_ * SHEET - [512, 256]) / 256, idx_, alone.material('Shrimp'))
+alone.save(os.path.join(OUT, 'shrimp.glb'))
+picture(os.path.join(OUT, 'shrimp.png'), own)
+slices = [p_[np.abs(p_[:, 2] - z) < .006] for z in np.linspace(-L / 200, .065, 16)]
+print('   spine = [%s]' % ', '.join('Vector3(0, %.4f, %.4f)' % ((q[:, 1].max() + q[:, 1].min()) / 2, (q[:, 1].max() - q[:, 1].min()) / 2) if len(q) else '?' for q in slices))
+
+# ------------------------------------------------------------ a narrow iron for shrimps and pieces, and the clay jar four of them stand in
+# As the wide one of the kebab: zero is where its handle begins, the tip looks to -z
+blade = [(0, 46, 0), (0, 43.5, 0), (0, 20, 0), (0, 0, 0), (0, -9.4, 0)]
+b_, bt = tubes([(blade, [.06, .36, .40, .42, .40], 4, False)])
+b_[:, [0, 2]] = np.stack([(b_[:, 0] + b_[:, 2]), (b_[:, 0] - b_[:, 2]) * .36], -1)[:, [0, 1]] * .95     # flat, its broad side up
+eye = [(1.25 * np.sin(a), -10.5 - 1.25 * np.cos(a) * -1, 0) for a in np.linspace(0, 2 * np.pi, 9, endpoint=False)]
+e_, et = tubes([(eye, .24, 4, True)])
+v = np.concatenate([b_, e_])[:, [0, 2, 1]] * [1, 1, -1]
+t = np.concatenate([bt, et + len(b_)])
+
+
+def looks_out(v, t, axis):
+    """turns every corner order so that the faces look away from what `axis` gives as the middle of a place"""
+    c = v[t].mean(1)
+    n = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+    bad = np.einsum('ij,ij->i', n, c - axis(c)) < 0
+    t = t.copy()
+    t[bad] = t[bad][:, ::-1]
+    return t
+
+
+def skewer_middle(c):
+    m = c * [0, 0, 1]
+    q = c - [0, 0, 10.5]
+    r = np.hypot(q[:, 0], q[:, 2])[:, None]
+    ring = np.array([0, 0, 10.5]) + q * [1, 0, 1] / np.maximum(r, 1e-6) * 1.25
+    return np.where(c[:, 2:] > 9.41, ring, m)
+
+
+t = looks_out(v, t, skewer_middle)
+
+
+def paint_skewer(p, n):
+    c = old_iron.on(p, n, 9) * (.62 + .5 * fine(p, 1.3))[:, None]
+    c = mix(c, rust.on(p, n, 9), step(.60, .80, soft(p, .5)) * .6)
+    c = mix(c, c * .38, step(-4, -12, p[:, 2]) * step(-44, -36, p[:, 2]) * .75)                        # black where it lies over the coals
+    return mix(c, c * 1.6, step(-1, 3, p[:, 2]) * .5)                                                  # bright where hands take it
+
+
+finish('Thin_Skewer', v, t, (512, 256, 32, 128), paint_skewer, None, 2., 1.2)
+
+CLAY = S('clay_fired-pot', .8, .9)
+
+
+def jar(p):
+    r = np.hypot(p[..., 0], p[..., 2])
+    y = p[..., 1]
+    k = 4.6 + 1.25 * np.sin(np.pi * np.clip(y / 13.5, 0, 1)) ** .8 - .5 * step(10, 15, y) + .12 * np.sin(y * 1.7)
+    out = smax(r - k, np.abs(y - 7.5) - 7.5, .6)
+    out = smin(out, np.hypot(r - 4.55, y - 14.6) - .62, .3)
+    return smax(out, -smax(r - (k - .9), 11.2 - y, .4), .3)                                            # sand up to there
+
+
+def paint_jar(p, n):
+    r = np.hypot(p[:, 0], p[:, 2])
+    c = CLAY.on(p, n, 15) * (.75 + .4 * soft(p, .35))[:, None]
+    c = mix(c, c * .55, step(.45, .8, np.sin(p[:, 1] * 3.1 + .4 * np.sin(np.arctan2(p[:, 0], p[:, 2]) * 3))) * step(5.5, 7, p[:, 1]) * step(10.5, 9, p[:, 1]))
+    c = mix(c, c * .5, step(2.5, 0, p[:, 1]))
+    sand = np.array([.60, .47, .30]) * (.65 + .6 * fine(p, 4.))[:, None]
+    return mix(c, sand, step(3.9, 3.6, r) * step(12.4, 11.6, p[:, 1]))
+
+
+v, t = mesh(jar, (-7, -1, -7), (7, 16.5, 7), .34, 420)
+finish('Skewer_Jar', v, t, (544, 256, 224, 128), paint_jar, jar, 3., 1.05)
 
 picture(os.path.join(OUT, 'gear.png'), sheet)
 glb.save(os.path.join(OUT, 'gear.glb'))

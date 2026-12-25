@@ -86,6 +86,43 @@ func _do(c: String) -> void:
 		"secs":
 			for i in int(float(w[1]) * 4.0):
 				_sea()._warm(0.25)
+				for id: int in _sea().threads.on:
+					_sea().threads._cook(main.kitchen.thing(id), _sea().threads.on[id], 0.25)
+		"iron":
+			var s := main.kitchen.thing(Threads.FIRST + int(w[1])) as ThinSkewer
+			var mq: Manqal = main.kitchen.get_node("Manqal")
+			for k in w.slice(3):
+				var o := main.kitchen.make(k.get_slice("/", 0), main.kitchen.new_id(), Transform3D(Basis(), Vector3(0, 1.3, -0.3))) as Food
+				if "/" in k:                                         # a chunk out of its middle: so many mm along each axis, the longest first
+					var l := o.lump
+					var ax := o.box()[1] as Basis
+					var half := o.box()[0] as Vector3
+					var order := [0, 1, 2]
+					order.sort_custom(func(i: int, j: int) -> bool: return half[i] > half[j])
+					for i in k.get_slice_count("/") - 1:
+						var way: Vector3 = ax[order[i]]
+						var h := float(k.get_slice("/", i + 1)) * 0.0005
+						var mid: float = way.dot(o.heart())
+						l = l.cut(way, mid + h).get("under", l)
+						l = l.cut(way, mid - h).get("over", l)
+					o.reshape(l, l.middle)
+				_sea().threads._push(s.id, o.id, true)
+			if int(w[2]) >= 0:
+				mq._lay(s.id, int(w[2]), 0.0)
+				mq._hold_skewers(0.0)
+				s.reset_physics_interpolation()
+		"job":
+			var f := main.kitchen.flat
+			var h := f.hand().held
+			print("JOB '%s' held %s over %s hit %s" % [f.job, h.kind if h else "-", f.over.kind if f.over else "-", f._hit.get("collider")])
+			for id: int in _sea().threads.on:
+				for b: Threads.Bit in _sea().threads.on[id]:
+					var o := main.kitchen.thing(b.id)
+					print("  IRON %d %s at %.3f half %.3f done %.2f brown %.2f %s heats %s" % [id, o.kind, b.at, b.half, b.sear.done, b.sear.average(), b.sear.brown, b.sear.heats])
+			if h is ThinSkewer:
+				for o in main.kitchen.items:
+					if o is Food and o.global_position.distance_to(f._hit.get("position", Vector3.ZERO)) < 0.2:
+						print("  NEAR %s takes %s near %s box %s thin %.4f" % [o.kind, _sea().threads.takes(h, o), f._near(o.global_position), o.box()[0], o.thin()])
 		"fish":
 			for it in main.kitchen.items:
 				if it is Carp and it.opened():
