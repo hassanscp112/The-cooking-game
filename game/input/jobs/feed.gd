@@ -35,6 +35,8 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	if not _said and _t > 0.35 and (home.reaches(_horse, it) or _t > 1.3):
 		_said = true
 		home.offer(_horse, it)
+	if f.hand().held == null:                                # taken out of the hand
+		return Transform3D(f.hand().aim.basis, _spot)
 	return Transform3D(f._turned(_spot, false), _spot)       # turned along the arm, so the wrist stays straight
 
 

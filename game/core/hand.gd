@@ -68,6 +68,10 @@ var _cold := true                # it has just come from somewhere else
 var _things: Array = []          # what stands near it: [x, z, how wide, how high]
 var _look := 0.0
 var _tie := Transform3D()
+var _went := 0.0                 # so far it has gone round what it holds, radians, see _beside_it
+var _sort := -1                  # 0 it can't, 1 it can to the opposite side, 2 anywhere round it, 3 any way at all: a small round thing
+var _roll := Quaternion()        # the same for a small round thing
+var _over_it := false            # and whether that is held from above or lies on the palm
 var _gave: Item                  # what a friend has just let go of: if it flies, that was a throw
 var _gave_t := 0.0
 
@@ -105,6 +109,9 @@ func hold(it: Item, g: Transform3D, fast := 0.0) -> void:
 	_settle = catch_in
 	catch_in = CATCH
 	_ways[1] = Quaternion()
+	_went = 0.0
+	_roll = Quaternion()
+	_sort = -1
 	reach_to = null
 	fingers.speed = 20.0
 	_take_bar(g)
@@ -247,6 +254,72 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 	return _so
 
 
+## A hand under a piece of food or at the rim of a bowl. A job turns the thing as it shall lie, and doesn't ask where the arm comes from: if the
+## wrist would point away from you, the hand goes round the thing until it doesn't. Round something long only to the other side of it.
+const FREE := 0.75               # radians it may point past the shoulder before it does
+
+func _beside_it(dt: float, at: Transform3D) -> Transform3D:
+	var plain := at * grip
+	if _sort < 0:
+		_sort = _how_round()
+	var up := at.basis.y if held.card.grips[0].has("rim") else Vector3.UP      # a tipped bowl is still held at its rim
+	var c := at * held.shapes_middle()
+	if _sort == 3:
+		return _round_it(dt, plain, c)
+	if _sort > 0 and held.holders.size() == 1 and up.y > 0.8:
+		var z := plain.basis.z - up * plain.basis.z.dot(up)
+		var to := cook.shoulder(side) - c
+		to -= up * to.dot(up)
+		if z.length() > 0.3 and to.length() > 0.05:
+			var off := atan2(up.dot(z.cross(to)), z.dot(to))
+			var go := off - clampf(off, -FREE, FREE)
+			if _sort == 1:
+				go = PI if absf(off) > (1.75 if absf(_went) < 1.5 else 1.40) else 0.0
+			if absf(go) > 0.0 or absf(_went) > 0.001:
+				_went += clampf(wrapf(go - _went, -PI, PI) * (1.0 - exp(-dt * 12.0)), -11.0 * dt, 11.0 * dt)
+	if absf(_went) < 0.001:
+		return plain
+	var r := Basis(up, _went)
+	return Transform3D(r * plain.basis, c + r * (plain.origin - c))
+
+
+## A small round thing turns in the hand whichever way it likes: the hand stays over it or under it
+func _round_it(dt: float, plain: Transform3D, c: Vector3) -> Transform3D:
+	var arm := cook.shoulder(side) - c
+	var one := {ball = Vector3.ZERO, r = 0.02}
+	var over := Grips._place(one, side, Vector3.ZERO, arm).basis
+	var under := Grips.under({grips = [one]}, side, Vector3.ZERO, arm).basis
+	var b := plain.basis.orthonormalized()
+	var to_over := (over * b.inverse()).get_rotation_quaternion()
+	var to_under := (under * b.inverse()).get_rotation_quaternion()
+	to_over = -to_over if to_over.w < 0.0 else to_over               # the short way round, at most half a turn
+	to_under = -to_under if to_under.w < 0.0 else to_under
+	var nearer := to_under.get_angle() - to_over.get_angle()
+	_over_it = nearer > (-0.5 if _over_it else 0.5)
+	var way := to_over if _over_it else to_under
+	var far := way.get_angle()
+	var goal := Quaternion().slerp(way, maxf(0.0, far - FREE) / far) if far > FREE else Quaternion()
+	var gap := _roll.angle_to(goal)
+	if gap > 0.001:
+		_roll = _roll.slerp(goal, minf(1.0 - exp(-dt * 12.0), 11.0 * dt / gap)).normalized()
+	if _roll.get_angle() < 0.001:
+		return plain
+	return Transform3D(Basis(_roll) * plain.basis, c + _roll * (plain.origin - c))
+
+
+func _how_round() -> int:
+	if held.card.has("two") or held.skin == null or held.skin.mesh == null:
+		return 0
+	if held.card.grips[0].has("rim"):
+		return 2
+	var s: Vector3 = held.skin.mesh.get_aabb().size
+	var long := [s.x, s.y, s.z]                                # seen from above, as it lies now
+	if held.card.grips[0].has("ball") and float(held.card.grips[0].r) < 0.05 and long.max() < long.min() * 1.7:
+		return 3
+	long.remove_at((held.global_basis.inverse() * Vector3.UP).abs().max_axis_index())
+	return 2 if minf(long[0], long[1]) > maxf(long[0], long[1]) * 0.6 else 1
+
+
 ## Turned from one to the other by this share. Half a turn has two ways round: it stays with the one it began, also when the goal moves meanwhile
 func _part_way(which: int, from: Basis, to: Basis, k: float) -> Basis:
 	var way := (to * from.inverse()).get_rotation_quaternion()
@@ -323,7 +396,12 @@ func show_frame(dt: float, local: bool) -> void:
 			_gave = null
 	var goal := aim
 	if held:
-		goal = held.drawn() * (grip if _bar.is_empty() or steers else _fist(dt, held.drawn()))
+		if steers:
+			goal = held.drawn() * grip
+		elif _bar.is_empty():
+			goal = _beside_it(dt, held.drawn())
+		else:
+			goal = held.drawn() * _fist(dt, held.drawn())
 	elif is_instance_valid(tied):
 		goal = _tie
 		reach_to = tied
@@ -496,7 +574,26 @@ func _price(wr: Vector3, d: Vector3, s: Vector3, by_itself: Vector3, table: Tabl
 			var deep := minf(held.round_part() + THICK * 0.8 - Vector2(p.x, p.z).length(), float(brim[1]) + THICK * 0.8 - p.y)
 			if deep > 0.0 and p.y > -THICK * 0.8:
 				cost += 0.2 + pow(minf(deep, p.y + THICK * 0.8) / 0.05, 2.0)
-	return cost + _under(e.lerp(s, 0.4), table)
+	return cost + _under(e.lerp(s, 0.4), table) + (_in_sight(wr, e, s) if cook.local and not steers else 0.0)
+
+
+## what your own arm hides from you when the elbow is here: it costs when it is more than a sleeve must, and when the elbow stands over the hand
+func _in_sight(wr: Vector3, e: Vector3, s: Vector3) -> float:
+	var eye := cook.gaze().inverse()
+	var was := Vector3.INF
+	var hides := 0.0
+	var hand := eye * (wr - cook.head)
+	for p: Vector3 in [wr, wr.lerp(e, 0.5), e, e.lerp(s, 0.33), e.lerp(s, 0.67)]:
+		var q := eye * (p - cook.head)
+		if q.z > -0.09:
+			break
+		var on := Vector3(q.x / -q.z, q.y / -q.z, THICK * 2.0 / -q.z)
+		if was != Vector3.INF and absf(on.x) < 1.05 and absf(on.y) < 0.65:
+			hides += Vector2(on.x - was.x, on.y - was.y).length() * (on.z + was.z) * 0.5
+		was = on
+	var elbow_ := eye * (e - cook.head)
+	var over := elbow_.y / maxf(0.12, -elbow_.z) - hand.y / maxf(0.12, -hand.z)
+	return 2.2 * maxf(0.0, hides - 0.24) + 3.0 * pow(maxf(0.0, over + 0.05), 2.0)
 
 
 ## how deep this place of the sleeve would be in a table, or in what stands there
