@@ -3,8 +3,6 @@ extends Item
 ## What the knife leaves of a pizza: a half of it, a slice, or whatever shape somebody cuts. It is a thing like any other: it can be taken by
 ## its crust, laid on a plate, given to somebody, or cut again. While it is hot its tip hangs down.
 
-const CARD := {own = "res://pizza/slice.gd", mass = 0.1, sound = "soft", goes_in = true, palm = 14.0, solid = [{box = Vector3(0, 0.007, 0), half = Vector3(0.05, 0.006, 0.05)}], grips = [{ball = Vector3(0, 0.009, 0), r = 0.010}]}
-
 ## what all slices of one pizza have in common
 class Whole:
 	extends RefCounted
@@ -17,6 +15,8 @@ class Whole:
 	var hot := 1.0                       # how hot it was when it was first cut, 0 to 1
 	var since := 0.0                     # and when that was, seconds
 	var lines := []                      # the cuts, on the pizza: which way they went, radians, and how far beside the middle
+	var start := {}                      # the whole pizza before the first cut, for friends who come later, see Pizzas.pack()
+	var cuts := []                       # and every cut since: [what was cut, which way, how far beside the middle, the two that came of it]
 
 	func warm() -> float:
 		return hot * exp(-(Time.get_ticks_msec() * 0.001 - since) / 70.0)
@@ -28,10 +28,12 @@ var crust := Vector3.ZERO                # where fingers take it: the middle of 
 var out := Vector3.BACK                  # and from there away from its tip
 var _mats: Array[ShaderMaterial] = []
 var sag := 0.0                           # so far it hangs down, a metre away from its crust
+var clings := 0                          # so many strands of cheese still hold it back, see CheeseStrings
+var _heavy := 0.1
 
 
 func _dress() -> void:
-	card = CARD
+	card = Cards.all[kind]
 	skin = MeshInstance3D.new()
 	add_child(skin)
 	if piece:
@@ -73,8 +75,9 @@ func _be() -> void:
 		_wide = maxf(_wide, q.length())
 		far = maxf(far, Vector3(q.x, 0, q.y).dot(out))
 	crust = out * (far - 0.016) + Vector3.UP * 0.011
-	mass = maxf(0.02, grams() * 0.001)
-	card = CARD.duplicate()
+	_heavy = maxf(0.02, grams() * 0.001)
+	mass = _heavy
+	card = card.duplicate()
 	card.mass = mass
 	card.solid = [{box = crust, half = Vector3(minf(0.04, _wide * 0.6), 0.010, 0.014), turn = Basis(Vector3.UP.cross(out), Vector3.UP, out)}, {box = Vector3(0, 0.006, 0), half = Vector3(_wide * 0.5, 0.005, _wide * 0.5)}]
 	card.grips = [{ball = crust, r = 0.010}]
@@ -103,6 +106,9 @@ func use_grip(side: float, _was: Transform3D, _arm: Vector3) -> Transform3D:
 func _process(dt: float) -> void:
 	if whole == null:
 		return
+	var pull := _heavy + (minf(22.0, 2.0 * clings) if holders else 0.0)      # the hand has to pull it off slowly
+	if absf(mass - pull) > 0.001:
+		mass = pull if pull > mass else maxf(pull, mass - dt * 45.0)
 	var want := 0.0
 	if holders:
 		want = 0.35 + 1.05 * smoothstep(0.1, 0.8, whole.warm())
@@ -126,7 +132,10 @@ func grams() -> float:
 func bites() -> Array:
 	var all := {}
 	var base: Dictionary = whole.crust.duplicate(true)
-	base.grams = whole.grams * piece.area / whole.area
+	var part := piece.area / whole.area
+	base.grams = whole.grams * part
+	for t: String in base.tastes:
+		base.tastes[t] *= part
 	base.soaked = {tomato_sauce = piece.sauce} if piece.sauce > 0.1 else {}
 	for th: Array in piece.things:
 		var b: Dictionary = th[4]

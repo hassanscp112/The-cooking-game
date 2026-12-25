@@ -257,6 +257,8 @@ static func edible(o: Item) -> bool:
 # ---------------------------------------------------------------- what falls on it
 
 func _physics_process(dt: float) -> void:
+	if _late:
+		_catch_up()
 	_look -= 1
 	if _look <= 0:
 		_look = 12
@@ -598,8 +600,10 @@ func _part(id: int, dir: Vector2, d: float, a: int, b: int, who: int) -> bool:
 		piece = o.piece
 	elif o is Dough and all.has(id):
 		whole = _whole(all[id])
+		whole.start = {dough = o.pack(), state = (all[id] as Pizza).state(), laid = PizzaPiece.take_along(all[id])}
 		get_ready(o)
 		piece = _soon[2]
+		whole.area = piece.area
 		_soon = [-1, 0, null]
 	else:
 		return false
@@ -607,6 +611,7 @@ func _part(id: int, dir: Vector2, d: float, a: int, b: int, who: int) -> bool:
 	if two.is_empty():
 		return false
 	whole.lines.append(Vector2(dir.orthogonal().angle(), d))
+	whole.cuts.append([id, dir, d, a, b])
 	var where := o.global_transform
 	var mid := piece.middle if o is PizzaSlice else Vector2.ZERO
 	if o is Dough:
@@ -667,13 +672,87 @@ func _heat(dt: float) -> void:
 			p.bake(dt * (_oven.haste if _oven else 1.0), func(at_: Vector3, facing: Vector3) -> float: return Heat.at(kitchen, at_, facing))
 
 
+# ---------------------------------------------------------------- to be eaten
+
+## for the Dish: a whole baked pizza, or a slice of one
+func eats(o: Item) -> Dictionary:
+	if o is PizzaSlice and o.whole:
+		return {what = "pizza", how = "oven", bites = o.bites(), heat = o.heat()}
+	if o is Dough and all.has(o.id) and (all[o.id] as Pizza).baked():
+		return {what = "pizza", how = "oven", bites = (all[o.id] as Pizza).bites(), heat = 20.0 + 72.0 * (all[o.id] as Pizza).warm}
+	return {}
+
+
 # ---------------------------------------------------------------- friends who come later, and starting over
 
 func pack() -> Dictionary:
-	var out := {tubs = tubs.map(func(t: Tub) -> int: return t.id), pizzas = {}}
+	var out := {tubs = tubs.map(func(t: Tub) -> int: return t.id), pizzas = {}, wholes = []}
 	for id: int in all:
-		out.pizzas[id] = (all[id] as Pizza).pack()
+		out.pizzas[id] = small((all[id] as Pizza).state())
+	var seen := []
+	for o in kitchen.items:                                      # what is cut already is sent as it was before, and every cut after it
+		if o is PizzaSlice and o.whole and not o.whole in seen:
+			var w: PizzaSlice.Whole = o.whole
+			seen.append(w)
+			var start := w.start.duplicate()
+			start.laid = w.start.laid.map(func(th: Array) -> Array: return th.slice(0, 10) + [null])
+			out.wholes.append(small({id = w.id, start = start, cuts = w.cuts, warm = w.warm()}))
 	return out
+
+
+## as few bytes as it can be: how many there were, and then those
+static func small(what: Variant) -> PackedByteArray:
+	var b := var_to_bytes(what)
+	var out := PackedByteArray()
+	out.resize(4)
+	out.encode_u32(0, b.size())
+	return out + b.compress(FileAccess.COMPRESSION_ZSTD)
+
+
+static func large(b: PackedByteArray) -> Variant:
+	if b.size() < 5 or b.decode_u32(0) > 8000000:
+		return null
+	return bytes_to_var(b.slice(4).decompress(b.decode_u32(0), FileAccess.COMPRESSION_ZSTD))
+
+
+## the slices of a pizza that was cut before I came: it is made once more, and cut the same way
+func _again(w: Dictionary) -> void:
+	var d := Dough.new()
+	d.setup("dough", w.id, Transform3D(), kitchen)
+	d.freeze = true
+	d.collision_layer = 0
+	d.collision_mask = 0
+	d.visible = false
+	add_child(d)
+	d.unpack(w.start.dough)
+	var p := Pizza.new(d)
+	d.add_child(p)
+	p.become(w.start.state)
+	var piece := PizzaPiece.of(p, w.start.laid)
+	while not piece.work():
+		pass
+	var whole := _whole(p)
+	whole.hot = w.warm
+	whole.area = piece.area
+	whole.start = w.start
+	whole.cuts = w.cuts
+	var there := {w.id: piece}
+	for c: Array in w.cuts:
+		if not there.has(c[0]):
+			continue
+		var two: Array = (there[c[0]] as PizzaPiece).split(c[1], c[2])
+		if two:
+			there.erase(c[0])
+			there[c[3]] = two[0]
+			there[c[4]] = two[1]
+			whole.lines.append(Vector2((c[1] as Vector2).orthogonal().angle(), c[2]))
+	for id: int in there:
+		var s := kitchen.thing(id) as PizzaSlice
+		if s:
+			s.whole = whole
+			s.piece = there[id]
+			s._be()
+	d.queue_free()
 
 
 func unpack(w: Dictionary) -> void:
@@ -686,14 +765,29 @@ func unpack(w: Dictionary) -> void:
 		var it := kitchen.thing(tubs[i].id)
 		if it:
 			it.shelve(true)
-	_late = w.get("pizzas", {})
+	_late.clear()
+	for id: int in w.get("pizzas", {}):
+		_late[id] = large(w.pizzas[id])
+	for b: PackedByteArray in w.get("wholes", []):
+		var was: Variant = large(b)
+		if was is Dictionary:
+			_again(was)
 
 
-var _late := {}                          # pizzas a friend told me about whose things are not all laid out yet
+var _late := {}                          # pizzas a friend told me about: their dough and what lies on it is laid out a moment later
+
+
+func _catch_up() -> void:
+	for id: int in _late:
+		var d := kitchen.thing(id) as Dough
+		if d and _late[id] is Dictionary:
+			at(d).become(_late[id])
+	_late.clear()
 
 
 func tidy() -> void:
 	strings.clear()
+	_soon = [-1, 0, null]
 	for o in kitchen.items.duplicate():
 		if o is PizzaSlice:
 			kitchen.vanish(o)

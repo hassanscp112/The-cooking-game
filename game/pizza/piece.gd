@@ -24,13 +24,14 @@ var _todo: Array[Callable] = []
 
 
 ## A whole pizza, as it is now. This takes a moment, so it is done bit by bit while the knife is on its way: call work() until it says true
-static func of(p: Pizza) -> PizzaPiece:
+## `there`: what lay on it, see take_along(), if the things themselves are gone
+static func of(p: Pizza, there := []) -> PizzaPiece:
 	if p._stale:
 		p._shape()
 		p._lift_again()
 	var o := PizzaPiece.new()
 	var see := Sight.new(p)
-	o._todo = [o._take_body.bind(p, see), o._take_underside, o._take_laid.bind(p, see)]
+	o._todo = [o._take_body.bind(p, see), o._take_underside, o._take_laid.bind(p, see, there if there else take_along(p))]
 	for kind: String in p.strewn:
 		o._todo.append(o._take_strewn.bind(p, see, kind))
 	for s in Pizza.SPOKES:
@@ -156,50 +157,63 @@ func _take_underside() -> void:
 		body.side(mid, from + s, from + s + 1, Vector3.DOWN)
 
 
-func _take_laid(p: Pizza, see: Sight) -> void:
+## Everything that lies on it, without the things: [kind, is it a food, its skin (v, n, uv, t), where its middle is, how done it was, what it is to
+## eat, seat, highest point, spot, how brown and molten it was there, its paint if it is no food]
+static func take_along(p: Pizza) -> Array:
+	var out := []
 	var all := Morsels.at(p.dough.kitchen)
 	for id: int in p.laid:
 		var l: Array = p.laid[id]
 		var o: Item = l[0]
 		if not is_instance_valid(o) or o.skin.mesh == null:
 			continue
-		var look := p._look_of(o)
+		var src: Array = o.skin.mesh.surface_get_arrays(0)
+		var b := all.bite(o).duplicate(true) if all else {kind = o.kind, grams = o.mass * 1000.0, size = o.wide() * 2.0, done = 0.0, brown = 0.0, black = 0.0, dry = 0.0, gave = 0.0, fine = 0.0, how = "", tastes = {}, soaked = {}, mix = {}, heat = 20.0}
+		out.append([o.kind, o is Food, [src[Mesh.ARRAY_VERTEX], src[Mesh.ARRAY_NORMAL], src[Mesh.ARRAY_TEX_UV], src[Mesh.ARRAY_INDEX]], (o as Food).mid if o is Food else Vector3.ZERO, p._done(o), b, l[1], l[2], l[3], l[4], null if o is Food else o.skin.material_override])
+	return out
+
+
+static func _paint_of(kind: String, food: bool) -> Material:
+	if food:
+		return Foods.look(kind)
+	var card: Dictionary = Cards.all.get(kind, {})
+	return Paint.mat(card.get("paint", Cards.FOOD_PAINT if card.get("food", false) else Cards.KIT_PAINT), 0.0, card.get("tint", Color.WHITE))
+
+
+func _take_laid(p: Pizza, see: Sight, there: Array) -> void:
+	for th: Array in there:
+		var paint: Material = th[10] if th[10] else _paint_of(th[0], th[1])
+		var look := p._look_like(paint, th[0] if th[1] else "")
 		if look == "":
-			look = "own|%d" % id
-			p.looks[look] = o.skin.material_override
+			look = "own|" + str(th[0])
+			p.looks[look] = paint
 		else:
 			p.looks[look] = (p._heaps[look][0] as MeshInstance3D).material_override
-		var spot: Vector2 = l[3]
+		var spot: Vector2 = th[8]
 		var s := see.at(spot)
-		var was: Vector2 = l[4]
+		var was: Vector2 = th[9]
 		was = Vector2(int(was.x * 80.0), int(was.y * 80.0)) / 80.0
 		var molten := maxf(0.0, s.y - was.y) / maxf(0.05, 1.0 - was.y)
-		var top: float = clampf(l[2] / Pizza.TALL, 0.0, 1.0) * 60.0
+		var top: float = clampf(th[7] / Pizza.TALL, 0.0, 1.0) * 60.0
 		var shift := (p._lifts(spot) * 1000.0 * smoothstep(0.0, 1.0, s.z) + maxf(0.0, see.stands(_uv(spot), s.y) + 1.6 - top)) * 0.001
 		var small := 0.10 * molten
-		var seat := Transform3D(Basis.from_scale(Vector3(1.0 - small, 1.0, 1.0 - small)), Vector3(spot.x * small, shift, spot.y * small)) * (l[1] as Transform3D)
-		var src: Array = o.skin.mesh.surface_get_arrays(0)
+		var seat := Transform3D(Basis.from_scale(Vector3(1.0 - small, 1.0, 1.0 - small)), Vector3(spot.x * small, shift, spot.y * small)) * (th[6] as Transform3D)
+		var src: Array = th[2]
 		var q := Patch.new()
-		q.v = seat * (src[Mesh.ARRAY_VERTEX] as PackedVector3Array)
-		q.n = Transform3D((l[1] as Transform3D).basis, Vector3.ZERO) * (src[Mesh.ARRAY_NORMAL] as PackedVector3Array)
-		q.uv = src[Mesh.ARRAY_TEX_UV]
-		q.t = src[Mesh.ARRAY_INDEX]
+		q.v = seat * (src[0] as PackedVector3Array)
+		q.n = Transform3D((th[6] as Transform3D).basis, Vector3.ZERO) * (src[1] as PackedVector3Array)
+		q.uv = src[2]
+		q.t = src[3]
 		q.uv2.resize(q.v.size())
 		q.uv2.fill(_uv(spot) + 2.0 * Vector2(int(was.x * 80.0 + 0.5), int(was.y * 80.0 + 0.5)))
 		q.col.resize(q.v.size())
-		q.col.fill(Color(clampf(shift / HIGH, 0.0, 1.0), top / 60.0, clampf(p._done(o), 0.0, 1.0), 1.0))
-		if o is Food:
-			q.own = Transform3D(Basis(), (o as Food).mid) * (src[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		q.col.fill(Color(clampf(shift / HIGH, 0.0, 1.0), top / 60.0, clampf(th[4], 0.0, 1.0), 1.0))
+		if th[1]:
+			q.own = Transform3D(Basis(), th[3]) * (src[0] as PackedVector3Array)
 		var far := 0.0
 		for c in q.v:
 			far = maxf(far, Vector2(c.x, c.z).distance_squared_to(spot))
-		things.append([look, q, spot, sqrt(far) + 0.0002, _bite(p, all, o, s, was), 1.0])
-
-
-## what this piece is for whoever eats it: as it was put on, and what the oven has made of it since
-func _bite(p: Pizza, all: Morsels, o: Item, s: Vector3, was: Vector2) -> Dictionary:
-	var b := all.bite(o).duplicate(true) if all else {kind = o.kind, grams = o.mass * 1000.0, size = o.wide() * 2.0, done = 0.0, brown = 0.0, black = 0.0, dry = 0.0, gave = 0.0, fine = 0.0, how = "", tastes = {}, soaked = {}, mix = {}, heat = 20.0}
-	return p.baked_bite(b, s, was)
+		things.append([look, q, spot, sqrt(far) + 0.0002, p.baked_bite(th[5], s, was), 1.0])
 
 
 func _take_strewn(p: Pizza, see: Sight, kind: String) -> void:
@@ -215,11 +229,11 @@ func _take_strewn(p: Pizza, see: Sight, kind: String) -> void:
 		if shred:
 			uvs = uvs.duplicate()
 			uvs.fill(Vector2(int(Strewn.KINDS.size() - 1) * 8.0 + 4.0, 104.0) / Strewn.PICTURE)
-		var one := {kind = Strewn.eaten_as(kind), grams = s.ml / s.n * Strewn.HEAVY, size = float(k.r) * 2.0, done = 0.0, brown = 0.0, black = 0.0, dry = 0.0, gave = 0.0, fine = 0.0, how = "", tastes = {}, soaked = {}, mix = {}, heat = 20.0}
+		var one := Pizza.strewn_bite(kind, s.ml / s.n)
 		for i: int in s.n:
-			var tr: Transform3D = s.heap.get_instance_transform(i)
-			var note: Color = s.heap.get_instance_custom_data(i)
-			var c: Color = s.heap.get_instance_color(i)
+			var tr: Transform3D = s.seats[i]
+			var note: Color = s.notes[i]
+			var c: Color = s.late[i]
 			var uv := Vector2(note.r, note.g)
 			var spot := (uv - Vector2(0.5, 0.5)) * Pizza.WIDE
 			var is_ := see.at(spot)

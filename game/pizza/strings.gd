@@ -31,6 +31,7 @@ func _ready() -> void:
 	top_level = true
 	mesh = _mesh
 	_mat.shader = preload("res://pizza/strings.gdshader")
+	_mat.render_priority = 102
 	material_override = _mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 6, 40))
@@ -98,6 +99,7 @@ func _process(dt: float) -> void:
 	var from := eye.global_position
 	var any := false
 	var left: Array[Strand] = []
+	var holds := {}
 	for s in _all:
 		var a := kitchen.thing(s.a) as PizzaSlice
 		var b := kitchen.thing(s.b) as PizzaSlice
@@ -118,6 +120,9 @@ func _process(dt: float) -> void:
 		else:
 			s.gone += dt
 		left.append(s)
+		if s.gone < 0.0:
+			for o: PizzaSlice in [a, b]:
+				holds[o] = holds.get(o, 0) + 1
 		if long < 0.0055:
 			continue
 		if not any:
@@ -128,6 +133,15 @@ func _process(dt: float) -> void:
 		_mesh.surface_end()
 	visible = any
 	_all = left
+	for o: Variant in _held:
+		if is_instance_valid(o):
+			o.clings = 0
+	_held = holds.keys()
+	for o: PizzaSlice in holds:
+		o.clings = holds[o]
+
+
+var _held := []
 
 
 func _draw(s: Strand, a: Vector3, b: Vector3, long: float, eye: Vector3) -> void:

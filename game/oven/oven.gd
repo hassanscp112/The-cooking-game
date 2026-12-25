@@ -38,7 +38,8 @@ func _ready() -> void:
 			night = n.night
 	_clay.shader = preload("res://oven/clay.gdshader")
 	_clay.set_shader_parameter("paint", preload("res://oven/clay.png"))
-	night.lit(_clay)
+	if night:
+		night.lit(_clay)
 	_put("Dome", _clay)
 	for part in [["Wagon", ["wood", "burned", "mud"], Color(1.0, 0.80, 0.62)], ["Wagon_Ends", ["log_end", "burned", "mud"], Color.WHITE], ["Logs", ["bark", "burned", "bark"], Color(0.8, 0.5, 0.35)]]:
 		var m := ShaderMaterial.new()
@@ -50,7 +51,8 @@ func _ready() -> void:
 			m.set_shader_parameter("fire_at", to_global(room.position + Vector3(-0.1, 0.25, 0.25)))
 			m.set_shader_parameter("fire_light", Vector3(1.0, 0.42, 0.14) * 3.0)
 		else:
-			night.lit(m)
+			if night:
+				night.lit(m)
 		_put(part[0], m)
 	var bed := ShaderMaterial.new()
 	bed.shader = preload("res://look/ember.gdshader")

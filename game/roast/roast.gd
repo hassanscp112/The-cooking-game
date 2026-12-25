@@ -66,10 +66,12 @@ func _ready() -> void:
 	var string := _scan(["", "", ""])
 	var iron := Tripod.iron()
 	for m: ShaderMaterial in [_pole_look, _cord_look, stone, string, iron]:
-		night.lit(m)
+		if night:
+			night.lit(m)
 	_put("Pole", _pole_look, self)
 	var end := _put("Pole_End", _scan(["log_end", "burned", "moss"]), self)
-	night.lit(end.material_override)
+	if night:
+		night.lit(end.material_override)
 	end.visible = true
 	_put("Heap", stone, self).position.y = 0.0
 	_put("Pan", iron, self).position = Vector3(0, 0.02, 0)
@@ -85,7 +87,8 @@ func _ready() -> void:
 	_green.shader = preload("res://look/scan.gdshader")
 	for t in ["tile_a", "tile_b", "tile_c"]:
 		_green.set_shader_parameter(t, preload("res://assets/scans/moss.png"))
-	night.lit(_green)
+	if night:
+		night.lit(_green)
 	_put("Herbs", _green, meat).layers = 1
 	_look.shader = preload("res://roast/roast.gdshader")
 	_look.set_shader_parameter("paint", preload("res://roast/lamb.png"))

@@ -527,7 +527,7 @@ func _heap_of(kind: String) -> Dictionary:
 		n.multimesh = mm
 		n.material_override = m
 		add_child(n)
-		strewn[kind] = {ml = 0.0, n = 0, heap = mm, ways = PackedVector3Array()}
+		strewn[kind] = {ml = 0.0, n = 0, heap = mm, ways = PackedVector3Array(), seats = [], notes = PackedColorArray(), late = PackedColorArray()}
 	return strewn[kind]
 
 
@@ -561,9 +561,10 @@ func strew(p: Vector2, ml: float, turn: float, kind := "melting_cheese") -> void
 			var high := maxf(up, (top(p - Vector2(r, 0)) + top(p + Vector2(r, 0)) + top(p - Vector2(0, r)) + top(p + Vector2(0, r))) * 0.25)
 			t = Transform3D((Basis(Quaternion(Vector3.UP, way.normalized())) * Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, a * 0.35) * Basis(Vector3.BACK, c * 0.35)).scaled(Vector3.ONE * size), Vector3(p.x, high - 0.0004, p.y))
 			note.a = clampf((high - _raw_at(p)) / TALL, 0.0, 1.0)
-		s.heap.set_instance_transform(s.n, t)
-		s.heap.set_instance_custom_data(s.n, note)
-		s.heap.set_instance_color(s.n, Color(0.0, is_.x / 1.25, 0.0, 0.0) if late else Color.WHITE)
+		s.seats.append(t)
+		s.notes.append(note)
+		s.late.append(Color(0.0, is_.x / 1.25, 0.0, 0.0) if late else Color.WHITE)
+		_draw_one(s, s.n)
 		s.n += 1
 		s.heap.visible_instance_count = s.n
 	# where it will lie once it has run: a strand over about three fingers
@@ -584,6 +585,12 @@ func strew(p: Vector2, ml: float, turn: float, kind := "melting_cheese") -> void
 				_cover[j * 4 + 2] = maxi(_cover[j * 4 + 2], _lowb[j]))
 	_new.cover = true
 	_stale = true
+
+
+func _draw_one(s: Dictionary, i: int) -> void:
+	s.heap.set_instance_transform(i, s.seats[i])
+	s.heap.set_instance_custom_data(i, s.notes[i])
+	s.heap.set_instance_color(i, s.late[i])
 
 
 ## Long things that fall on each other lie down side by side, more or less: never one straight across another
@@ -619,10 +626,11 @@ func _soften_late(dt: float, heat: float, by_place: PackedFloat32Array = []) -> 
 		var was: float = o[2]
 		o[2] = minf(1.0, was + maxf(0.0, h - 0.10) * 0.085 * dt)
 		if o[1] >= 0:
-			var mm: MultiMesh = strewn[o[0]].heap
-			var c := mm.get_instance_color(o[1])
+			var s: Dictionary = strewn[o[0]]
+			var c: Color = s.late[o[1]]
 			c.r = o[2]
-			mm.set_instance_color(o[1], c)
+			s.late[o[1]] = c
+			s.heap.set_instance_color(o[1], c)
 		if was < 0.22 and o[2] >= 0.22 and o[4] > 0.0:
 			_runs(o[3], Strewn.KINDS[o[0]], o[4])
 		if o[2] < 1.0:
@@ -741,6 +749,8 @@ func lay(o: Item, seat: Transform3D, hops := true) -> void:
 	o.afloat = true
 	o.settle()
 	o.skin.visible = true
+	if _done_with:
+		_hold(o)
 	_hops[o.id] = [dough.global_transform.affine_inverse() * o.global_transform if hops else seat, seat, 0.0 if hops else 1.0]
 	_calm = 0.0
 
@@ -755,6 +765,7 @@ func lift(id: int) -> void:
 	_join.erase(id)
 	if is_instance_valid(o):
 		o.skin.visible = true
+		o.by_spoon = false
 		if o.afloat and o.inside == dough:
 			o.afloat = false
 			o.inside = null
@@ -780,11 +791,12 @@ func _all_over() -> void:
 	for kind: String in strewn:                                  # what lay on the piece that is gone falls down
 		var s: Dictionary = strewn[kind]
 		for i: int in s.n:
-			var t: Transform3D = s.heap.get_instance_transform(i)
+			var t: Transform3D = s.seats[i]
 			var p := Vector2(t.origin.x, t.origin.z)
 			var to := maxf(top(p) - float(Strewn.KINDS[kind].high), _raw_at(p) + minf(sauce[_dot(p)], MOST) * 0.001) + (0.0022 if Strewn.KINDS[kind].part == "" else 0.0)
 			if t.origin.y > to + 0.0015:
 				t.origin.y = to
+				s.seats[i] = t
 				s.heap.set_instance_transform(i, t)
 
 
@@ -848,10 +860,15 @@ func _join_up() -> void:
 
 ## which heap it belongs to; makes one if it is the first of its kind. "": none
 func _look_of(o: Item) -> String:
-	var from := (Foods.look(o.kind) if o is Food else o.skin.material_override) as ShaderMaterial
-	if from == null or not o is Food and from.shader != preload("res://look/world.gdshader"):
+	return _look_like(Foods.look(o.kind) if o is Food else o.skin.material_override, o.kind if o is Food else "")
+
+
+## `food`: its kind, "" for a thing that can't be cut
+func _look_like(paint: Material, food: String) -> String:
+	var from := paint as ShaderMaterial
+	if from == null or not food and from.shader != preload("res://look/world.gdshader"):
 		return ""
-	var key := o.kind if o is Food else "%s|%s" % [(from.get_shader_parameter("paint") as Texture2D).get_rid(), from.get_shader_parameter("tint")]
+	var key := food if food else "%s|%s" % [(from.get_shader_parameter("paint") as Texture2D).get_rid(), from.get_shader_parameter("tint")]
 	if not _heaps.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://pizza/topping.gdshader")
@@ -859,7 +876,7 @@ func _look_of(o: Item) -> String:
 			var v: Variant = from.get_shader_parameter(u.name)
 			if v != null:
 				m.set_shader_parameter(u.name, v)
-		m.set_shader_parameter("plain", not o is Food)
+		m.set_shader_parameter("plain", food == "")
 		_share(m)
 		var n := MeshInstance3D.new()
 		n.material_override = m
@@ -933,6 +950,28 @@ func crust_bite() -> Dictionary:
 			brown = tan, black = black, dry = clampf(tan * 0.5, 0.0, 1.0), gave = 0.0, fine = 0.0, how = "oven" if up > 0.1 else "", tastes = {salt = dough.mass * 10.0}, soaked = {}, mix = {}, heat = 20.0 + 72.0 * warm}
 
 
+## all of it, for the Dish
+func bites() -> Array:
+	var out := [crust_bite()]
+	out[0].soaked = {tomato_sauce = sauce_ml()} if sauce_ml() > 0.1 else {}
+	var all := Morsels.at(dough.kitchen)
+	for id: int in laid:
+		if all and is_instance_valid(laid[id][0]):
+			var s := state_at(laid[id][3])
+			out.append(baked_bite(all.bite(laid[id][0]), Vector3(s.x / 1.25, s.y, 0.0), laid[id][4]))
+	var s := Vector2.ZERO
+	for k in melt.size():
+		s += Vector2(brown[k], melt[k]) / melt.size()
+	for kind: String in strewn:
+		if strewn[kind].ml > 0.0:
+			out.append(baked_bite(strewn_bite(kind, strewn[kind].ml), Vector3(s.x / 1.25, s.y, 0.0), Vector2.ZERO))
+	return out
+
+
+static func strewn_bite(kind: String, ml: float) -> Dictionary:
+	return {kind = Strewn.eaten_as(kind), grams = ml * Strewn.HEAVY, size = float(Strewn.KINDS[kind].r) * 2.0, done = 0.0, brown = 0.0, black = 0.0, dry = 0.0, gave = 0.0, fine = 0.0, how = "", tastes = {}, soaked = {}, mix = {}, heat = 20.0}
+
+
 func _done(o: Item) -> float:
 	var m := Morsels.at(dough.kitchen)
 	return m.of(o).done if m else 0.0
@@ -966,6 +1005,8 @@ func bake(dt: float, heat: Callable) -> void:
 	if _own:
 		_soften_late(dt, 0.0, heats)
 	_new.state = true
+	if not _done_with and baked():
+		_becomes_one()
 
 
 ## the dough has got another risen shape: the pieces go up differently too
@@ -982,14 +1023,35 @@ func _lift_again() -> void:
 		var s: Dictionary = strewn[kind]
 		if Strewn.KINDS[kind].part != "":
 			for i: int in s.n:
-				var c: Color = s.heap.get_instance_custom_data(i)
+				var c: Color = s.notes[i]
 				c.b = _lifts(Vector2(c.r - 0.5, c.g - 0.5) * WIDE) / LIFT
+				s.notes[i] = c
 				s.heap.set_instance_custom_data(i, c)
 
 
 ## it bakes, or did: nothing can be taken off it any more
 func baked() -> bool:
 	return melt[0] > 0.25
+
+
+var _done_with := false
+
+
+## The cheese holds everything now: a hand that points at a mushroom means the pizza, and carries it flat from below
+func _becomes_one() -> void:
+	_done_with = true
+	for id: int in laid:
+		_hold(laid[id][0])
+	var c := dough.card.duplicate()
+	c.palm = 14.0
+	c.grips = [{ball = Vector3(0, 0.010, 0), r = 0.010}]
+	dough.card = c
+
+
+static func _hold(o: Variant) -> void:
+	if is_instance_valid(o):
+		o.by_spoon = true
+		o.settle()
 
 
 var stamp := 0                           # another number whenever something on it has changed
@@ -1027,5 +1089,52 @@ func _show() -> void:
 
 # ---------------------------------------------------------------- for friends who come later
 
-func pack() -> Array:
-	return []
+const KEPT := ["brown", "wet", "melt", "rise", "sauce", "_cover", "_hue", "_high", "_low", "_lowb", "warm", "_own"]
+
+
+## all there is to know about it, besides its dough and the things on it
+func state() -> Dictionary:
+	var out := {rng = _rng.state, laid = {}, strewn = {}}
+	for k: String in KEPT:
+		out[k] = get(k)
+	for id: int in laid:
+		var l: Array = laid[id]
+		out.laid[id] = [l[1], l[2], l[3], l[4]]
+	for kind: String in strewn:
+		var s: Dictionary = strewn[kind]
+		out.strewn[kind] = [s.ml, s.n, s.ways, s.seats, s.notes, s.late]
+	return out
+
+
+## `w` comes from another PC's state(). Everything that lies on it has to be there already
+func become(w: Dictionary) -> void:
+	for id: int in w.laid:
+		var o := dough.kitchen.thing(id)
+		if o:
+			lay(o, w.laid[id][0], false)
+			laid[id] = [o] + (w.laid[id] as Array)
+	for kind: String in w.strewn:
+		if Strewn.KINDS.has(kind):
+			var s := _heap_of(kind)
+			var l: Array = w.strewn[kind]
+			s.ml = l[0]
+			s.n = mini(l[1], Strewn.KINDS[kind].most)
+			s.ways = l[2]
+			s.seats = l[3]
+			s.notes = l[4]
+			s.late = l[5]
+			for i: int in s.n:
+				_draw_one(s, i)
+			s.heap.visible_instance_count = s.n
+	for k: String in KEPT:
+		if typeof(w[k]) == typeof(get(k)) and (not w[k] is PackedFloat32Array and not w[k] is PackedByteArray or w[k].size() == get(k).size()):
+			set(k, w[k])
+	_rng.state = w.rng
+	_stale = false
+	_shape()
+	_lift_again()
+	if baked():
+		_becomes_one()
+	for what: String in ["cover", "hue", "state"]:
+		_new[what] = true
+	_show()
