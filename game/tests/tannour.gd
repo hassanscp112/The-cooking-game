@@ -127,6 +127,16 @@ func _by_itself() -> void:
 	await wait(2.2)
 	var b := t.cushion.bread
 	check("a click takes one bread's worth of a big lump", b != null and absf(b.grams - 290.0) < 40.0, b.grams if b else 0.0)
+	var bite := d.global_transform * (Vector3(-1, 0, 0) * (d.radius - 0.012))
+	for i in 48:                                                 # where it is gone, the edge is nearest
+		var w := Vector2.from_angle(i * TAU / 48)
+		if d.edge_at(w) < d.radius * 0.8:
+			bite = d.global_transform * Vector3(w.x * (d.radius - 0.012), 0.0, w.y * (d.radius - 0.012))
+	var there := {collider = k, position = bite}
+	var old: Flatbread = t.cushion.bread
+	t.cushion.bread = null
+	check("where a bite is gone one still means the lump", f.jobs.filter(func(j: HandJob) -> bool: return j.get_script().resource_path.ends_with("tannour_take.gd"))[0].fits(t.cushion, there) == d, bite)
+	t.cushion.bread = old
 	check("the rest stays there", is_instance_valid(d) and d.grams() > 700.0, d.grams() if is_instance_valid(d) else 0.0)
 	check("stretched as well as by hand", b and b.half.x > 0.125 and b.half.x < 0.18 and b.thick < 0.0055, [b.half, b.thick] if b else [])
 	await go(COOK.x, COOK.y, wall(-0.4))

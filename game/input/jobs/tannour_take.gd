@@ -53,10 +53,26 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var c := held as TannourCushion
 	if c == null or c.bread or hit.is_empty() or _tannour() == null or _bakery() == null:
 		return null
-	var d := hit.collider as Dough
+	var on := _good(hit.collider as Item)
+	if on == null and hit.collider != _tannour():             # a bite was taken out of the lump there, or one looks just beside it
+		var near := 0.03
+		for d: Dough in f.cook.kitchen.every(Dough):
+			var way: Vector3 = d.global_transform.affine_inverse() * hit.position
+			if absf(way.y) > 0.08 or Vector2(way.x, way.z).length() > 0.25:
+				continue
+			var gap := Vector2(way.x, way.z).length() - d.radius
+			if gap < near and _good(d):
+				near = gap
+				on = d
+	return on
+
+
+## that can be stretched: a dough lying there, or a sheet that isn't baked yet
+func _good(it: Item) -> Item:
+	var d := it as Dough
 	if d and d.lies() and not d.taken() and d.bend.is_empty() and d.pull.is_empty() and d.carrier == null:
 		return d
-	var b := hit.collider as Flatbread
+	var b := it as Flatbread
 	if b and b.mix and b.how == "flat" and b.holders.is_empty() and b.inside == null and not b.shelved and b.filling.is_empty() and b.baking and b.baking.mean(b.baking.done, 1) < 0.15:
 		return b
 	return null
