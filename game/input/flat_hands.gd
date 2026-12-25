@@ -419,12 +419,12 @@ func _see() -> void:
 		v = it if it.is_vessel() else cook.kitchen.vessel_at(p, held)
 	if v and v != held:
 		var wide := v.round_part()
-		if cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers"):
+		if held.card.get("covers", "") == v.kind:             # a teapot goes onto its kettle, even full
+			job = "cover"
+		elif cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers"):
 			job = "pour"
 		elif held.kind == "ladle" and wide > 0.1:
 			job = "stir"
-		elif held.card.get("covers", "") == v.kind:
-			job = "cover"
 		elif held.card.has("goes_in") and minf(held.wide(), held.round_part()) < wide * 0.85:
 			job = "drop"
 		if job != "":
@@ -1004,7 +1004,7 @@ func _find_place() -> void:
 	q.motion = Vector3.DOWN * 0.40
 	_place_ok = false
 	var ways := []                                            # how it may lie: a long ladle finds room sooner if it may turn
-	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" else [0.0]):
+	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" or it.card.has("spout") else [0.0]):
 		var b := Basis(Vector3.UP, turn) * _turned(_spot, true)
 		ways.append([b, -_reaches(b, Vector3.DOWN), Vector2(-t.x + _reaches(b, Vector3.LEFT), -t.y + _reaches(b, Vector3.FORWARD)),      # all of it on the table
 			Vector2(t.x - _reaches(b, Vector3.RIGHT), t.y - _reaches(b, Vector3.BACK))])

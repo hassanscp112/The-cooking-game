@@ -9,8 +9,8 @@ extends Node3D
 const FIRST := 35000                                 # its things have fixed numbers, the same for everybody
 const AT := Vector3(-1.52, Kitchen.TOP, 0.075)       # the tray
 const COALS := Vector3(-1.52, Kitchen.TOP, -0.29)    # the trough
-const HOT := Vector2(-0.087, 0.0)                    # its hot end, under the kettle; seen from its middle
-const MILD := Vector2(0.084, 0.0)                    # and the gentle end, where only the small pot has room
+const HOT := Vector2(0.087, 0.0)                    # its hot end, under the kettle; seen from its middle
+const MILD := Vector2(-0.084, 0.0)                   # and the gentle end on your side, where only the small pot has room
 const HIGH := 0.0665                                 # top of its bars
 const RING := 0.106
 const FILE := "res://tea/art/tea.glb"
@@ -59,13 +59,13 @@ const SEAT := 0.1375                                 # how high the small pot si
 func _trough() -> void:
 	var n := Paint.part(FILE, "Trough")
 	n.material_override = Paint.mat("res://tea/art/tea.png")
-	n.position = COALS
+	n.transform = Transform3D(Basis(Vector3.UP, PI), COALS)
 	add_child(n)
 	_coals.shader = preload("res://liquid/coals.gdshader")
 	_coals.set_shader_parameter("ash", preload("res://liquid/art/coals.png"))
 	var c := Paint.part(FILE, "Coals")
 	c.material_override = _coals
-	c.position = COALS
+	c.transform = Transform3D(Basis(Vector3.UP, PI), COALS)
 	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(c)
 	_light.light_color = Color("ff6a24")
@@ -138,13 +138,13 @@ func _look_round() -> void:
 func heat_under(v: Item) -> float:
 	var p := v.global_position - COALS
 	if p.y > HIGH - 0.01 and p.y < HIGH + 0.03 and absf(p.x) < 0.17 and absf(p.z) < 0.09:
-		return lerpf(1.0, 0.42, smoothstep(-0.03, 0.06, p.x))
+		return lerpf(1.0, 0.42, smoothstep(0.03, -0.06, p.x))
 	return 0.0
 
 
 ## it stands on the bars, not half beside them; and the small pot on the kettle
 func seat(v: Item, at: Vector3) -> Vector3:
 	if v.kind in ["kettle", "quri"] and absf(at.x - COALS.x) < 0.22 and absf(at.z - COALS.z) < 0.16 and at.y > Kitchen.TOP + 0.02:
-		var spot := HOT if v.kind == "kettle" or at.x < COALS.x else MILD
+		var spot := HOT if v.kind == "kettle" or at.x > COALS.x else MILD
 		return COALS + Vector3(spot.x, HIGH + 0.001, spot.y)
 	return at
