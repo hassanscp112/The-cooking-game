@@ -327,6 +327,8 @@ func _do(c: String) -> void:
 			var mq: Manqal = main.kitchen.get_node("Manqal")
 			for i in int(w[1]):
 				var sk: Skewer = main.kitchen.thing(Manqal.FIRST + Manqal.SKEWER + i)
+				if sk.shelved:
+					mq._lay(sk.id, i, 0.0)
 				if sk.meat.bare() or w.size() < 3:
 					sk.meat.made(Manqal.first_mix().take(Skewer.FULL), Skewer.FULL)
 			if w.size() > 2:
@@ -336,6 +338,7 @@ func _do(c: String) -> void:
 						for o: Dictionary in mq.slots:
 							o.roll = o.goal
 						mq._hold_skewers(0.0)
+						mq.irons.seat()
 					mq.coals.step(0.1)
 					mq.coals.step(0.15)
 					mq._cook(0.25)
@@ -364,12 +367,14 @@ func _do(c: String) -> void:
 					x.fill(0.0)
 		"grill":                                            # grill S TURN: the coals and the meat are S seconds further, turned every TURN seconds
 			var mq: Manqal = main.kitchen.get_node("Manqal")
+			mq.irons.seat()
 			for n in int(float(w[1]) * 4.0):
 				if w.size() > 2 and n % int(float(w[2]) * 4.0) == int(float(w[2]) * 4.0) - 1:
 					mq.turn(255, 1.0)
 					for o: Dictionary in mq.slots:
 						o.roll = o.goal
 					mq._hold_skewers(0.0)
+					mq.irons.seat()
 				mq.coals.step(0.1)
 				mq.coals.step(0.15)
 				mq._cook(0.25)
@@ -392,6 +397,10 @@ func _do(c: String) -> void:
 			pl.mix.fine = pl.mound.mean()[1]
 			pl.mix.mixed = 0.5
 			pl.redraw()
+		"wraps":                                            # what lies in every bread, and how far it is closed
+			var wr: Wraps = main.kitchen.get_node("Manqal").wraps
+			for id: int in wr.shuts:
+				print("WRAP %d shut %.2f of %.2f, room %.3f x %.3f, in it %s" % [id, wr.shuts[id].now, wr.shuts[id].goal, wr.shuts[id].size.x, wr.shuts[id].size.y, wr.fills[id].things().map(func(x: Item) -> String: return x.kind) if wr.fills.has(id) else []])
 		"heaps":                                            # every heap of mince, and what is in the basin
 			for it in main.kitchen.items:
 				if it is Mince or it is Basin:
@@ -513,6 +522,43 @@ func _do(c: String) -> void:
 				pc.freeze = true
 				var b := Basis(Quaternion(n, Vector3.UP))
 				pc.global_transform = Transform3D(b, Vector3(float(w[6]), 1.035 - pc.lump.along(n).x + pc.mid.dot(n), float(w[7])))
+		"cube":                                             # cube NAME STEP X Z: cut all over into cubes of that size, laid out in rows there
+			var kn := main.kitchen.get_node("Cuts")
+			var bits: Array[Food] = [thing(w[1])]
+			for n: Vector3 in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
+				for i in 60:
+					var cutted := false
+					for fo: Food in bits.duplicate():
+						var r: Vector2 = fo.lump.along(n)
+						if r.y - r.x > float(w[2]) * 1.5:
+							var pc: Food = kn._split(fo, n, r.x + float(w[2]), main.kitchen.new_id(), true, 1)
+							if pc:
+								bits.append(pc)
+								cutted = true
+					if not cutted:
+						break
+			for i in bits.size():
+				var p := Vector2(float(w[3]) + (i % 5) * 0.045, float(w[4]) + int(i / 5.0) * 0.045)
+				var low := 0.0
+				for q in bits[i]._pts:
+					low = minf(low, q.y)
+				bits[i].global_transform = Transform3D(Basis(), Vector3(p.x, main.kitchen.top_at(p) - low + 0.001, p.y))
+				bits[i].reset_physics_interpolation()
+			print("cube: %d pieces" % bits.size())
+		"spear":                                            # spear N KIND KIND ...: loose pieces of these foods, one of each in turn, on to skewer N until it is full
+			var sk: Skewer = main.kitchen.thing(Manqal.FIRST + Manqal.SKEWER + int(w[1]))
+			if sk.shelved:
+				main.kitchen.get_node("Manqal")._lay(sk.id, int(w[1]), 0.0)
+			var none := 0
+			for i in 60:
+				var kind: String = w[2 + i % (w.size() - 2)]
+				none += 1
+				for it in main.kitchen.items:
+					if it.kind == kind and it is Food and it.inside == null and it.carrier == null and not it.shelved and it.holders.is_empty() and main.kitchen.get_node("Manqal").irons.thread(sk, it):
+						none = 0
+						break
+				if none > w.size():
+					break
 		"give":                                             # give KIND X Z [YAW]: a new one lies down there
 			var at := Vector2(float(w[2]), float(w[3]))
 			var g := main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[4]) if w.size() > 4 else 0.0)), Vector3(at.x, main.kitchen.top_at(at) + 0.036, at.y)))

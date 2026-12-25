@@ -4,7 +4,9 @@ extends "res://tests/moving.gd"
 
 
 func tests() -> Array[Callable]:
-	return [_browning, _camp_heat, _soft_meat, _chopping, _onion, _kneading, _holding, _squashing, _grilling, _falling_off, _lighting, _laying_turning, _coal_and_fan, _friends_get_it]
+	var tables: Array[Callable] = [_grill_times, _spearing_times]       # only printed when they are asked for
+	var all: Array[Callable] = [_browning, _camp_heat, _soft_meat, _chopping, _onion, _kneading, _holding, _squashing, _grilling, _falling_off, _lighting, _laying_turning, _coal_and_fan, _friends_get_it, _spearing, _roasting, _pulling, _in_a_bread, _grabbing]
+	return all + tables if OS.get_cmdline_user_args() else all
 
 
 ## seconds until a place is this brown
@@ -159,12 +161,14 @@ func _squashing() -> void:
 ## lets the coals and the meat go on for `secs`, turned over every `turns` seconds (0: never), fanned every `fans` seconds
 func grill(secs: float, turns := 8.0, fans := 0.0) -> void:
 	var m := part()
+	m.irons.seat()
 	for n in int(secs * 4.0):
 		if turns > 0.0 and n % int(turns * 4.0) == int(turns * 4.0) - 1:
 			m.turn(255, 1.0)
 			for o: Dictionary in m.slots:
 				o.roll = o.goal
 			m._hold_skewers(0.0)
+			m.irons.seat()
 		if fans > 0.0 and n % int(fans * 4.0) == 0:
 			for x in [-0.25, 0.0, 0.25]:
 				m.blow(x, 0.6)
@@ -179,6 +183,8 @@ func full(n: int, mix: Mix = null) -> Array:
 	for i in n:
 		var s: Skewer = k.thing(Manqal.FIRST + Manqal.SKEWER + i)
 		s.meat.made((mix if mix else Manqal.first_mix()).copy().take(300.0), 300.0)
+		if part().slot_of(s.id) < 0:
+			part()._lay(s.id, i, 0.0)
 		out.append(s)
 	return out
 
@@ -355,7 +361,7 @@ func _laying_turning() -> void:
 	var over := 0
 	for i in 8:
 		over += int(absf(angle_difference(m.slots[i].goal, was[i])) > 2.0)
-	check("one swipe turns them over", over >= 7, over)
+	check("one swipe turns them all over", over == m.slots.filter(func(x: Dictionary) -> bool: return x.id >= 0).size() and over >= 5, over)
 	check("nobody took one", f.hand().held == null)
 	var g: float = m.slots[2].goal
 	await stand(1.0, -1.12, m.place_of(2).origin + Vector3(0, 0, -0.05))
@@ -443,6 +449,320 @@ func _friends_get_it() -> void:
 	print("cost: cooking 8 skewers %.2f ms (4 a second), a coal step %.2f ms (10 a second)" % [(u - t) / 40000.0, (Time.get_ticks_usec() - u) / 100000.0])
 
 
+# ------------------------------------------------------------ pieces on the iron
+
+## a food cut all over into cubes this big. They lie in rows round this place of the block, the smallest ones left out
+func cubes(kind: String, step: float, at: Vector2, most := 99) -> Array[Food]:
+	var b := part().butcher
+	var bits: Array[Food] = [k.make(kind, k.new_id(), b.place(at))]
+	var cuts := k.get_node("Cuts")
+	for n: Vector3 in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
+		var more := true
+		while more:
+			more = false
+			for it: Food in bits.duplicate():
+				var r := it.lump.along(n)
+				if r.y - r.x > step * 1.5:
+					var o: Food = cuts._split(it, n, r.x + step, k.new_id(), true, 1)
+					if o:
+						bits.append(o)
+						more = true
+	bits.sort_custom(func(x: Food, y: Food) -> bool: return x.volume() > y.volume())
+	while bits.size() > most:
+		k.vanish(bits.pop_back())
+	for i in bits.size():
+		var low := 0.0
+		for q in bits[i]._pts:
+			low = minf(low, q.y)
+		bits[i].global_transform = b.place(at + Vector2((i % 4 - 1.5) * 0.045, int(i / 4.0) * 0.045)) * Transform3D(Basis(), Vector3(0, 0.001 - low, 0))
+		bits[i].reset_physics_interpolation()
+	return bits
+
+
+## a skewer in the hand, held on the first of eight cubes: they go on one after the other
+func _spearing() -> void:
+	var irons := part().irons
+	var bowl := thing("basin")
+	k.vanish(bowl) if bowl else null
+	var bits := cubes("lamb", 0.036, Vector2(-0.02, 0.05), 8)
+	await wait(0.3)
+	var lying := bits.filter(func(b: Food) -> bool: return b.global_position.y > 0.8).size()
+	check("eight cubes lie on the block", lying == 8, lying)
+	var sk := k.thing(Manqal.FIRST + Manqal.SKEWER + 7) as Skewer
+	check("three skewers wait on the rack over the block", sk.shelved and part().slots.filter(func(o: Dictionary) -> bool: return o.id < 0).size() == 3)
+	await at_block()
+	f.look_to(sk.global_transform * Vector3(0, 0, -0.1))
+	await click()
+	await wait(0.8)
+	sk = f.hand().held as Skewer
+	check("one is taken off the rack", sk != null)
+	f.look_to(bits[0].global_position)
+	await wait(0.15)
+	check("a cube says spear", f.job == "spear", f.job)
+	f.grip = true
+	var t := 0.0
+	while sk.pieces.all.size() < 8 and t < 8.0:
+		await wait(0.1)
+		t += 0.1
+	f.grip = false
+	await wait(0.6)
+	print("speared %d cubes in %.1f s, %.0f mm of the iron" % [sk.pieces.all.size(), t, (sk.end() - Meat.START) * 1000.0])
+	check("holding the button puts them all on", sk.pieces.all.size() == 8 and t < 5.0, [sk.pieces.all.size(), t])
+	var far := 0.0
+	var order: Array[float] = []
+	for it: Food in sk.pieces.things():
+		var p := sk.to_local(it.global_transform * it.heart())
+		far = maxf(far, Vector2(p.x, p.y).length())
+		order.append(-p.z)
+	var row := order.duplicate()
+	row.sort()
+	check("each sits right on the iron, one behind the other", far < 0.004 and row == order, [far, order])
+	check("none sits past the tip", order[-1] < Skewer.TIP, order)
+	check("no meat goes on over them", sk.room() == 0.0)
+	# late friend: the same pieces in the same places
+	var b := Skewer.new()
+	b.meat.free()
+	b.meat = Meat.new()
+	b.pieces.unpack(bytes_to_var(sk.pack())[1])
+	check("a late friend hears of all eight", b.pieces.all.size() == 8 and b.pieces.all[3].seat.is_equal_approx(sk.pieces.all[3].seat))
+	b.meat.free()
+	b.free()
+	# a long thing never sits across: that would make a plus sign
+	var c: Food = k.make("chili", k.new_id(), part().butcher.place(Vector2(-0.1, 0.0), 90.0))
+	var o := k.thing(Manqal.FIRST + Manqal.SKEWER) as Skewer
+	var seat := irons.seat_on(o, c)
+	check("a chili goes on lengthwise", seat and absf((seat[0].basis * Vector3(0, 0, 1)).z) > 0.9, seat)
+	k.vanish(c)
+	# full
+	var many := 0
+	for i in 6:
+		var m: Food = k.make("tomato", k.new_id(), part().butcher.place(Vector2(-0.1, 0.0)))
+		many += int(irons.thread(o, m))
+	check("four or five tomatoes fill an iron", many in [4, 5], many)
+
+
+## over good coals, turned every 8 seconds
+func _roasting() -> void:
+	var m := part()
+	m.coals.settled()
+	var ms := Morsels.at(k)
+	var sk := k.thing(Manqal.FIRST + Manqal.SKEWER + 3) as Skewer
+	var two := k.thing(Manqal.FIRST + Manqal.SKEWER + 4) as Skewer
+	for it in cubes("lamb", 0.036, Vector2.ZERO, 6):
+		m.irons.thread(sk, it)
+	for i in 3:
+		m.irons.thread(two, k.make("tomato", k.new_id(), m.butcher.place(Vector2.ZERO)) as Food)
+	await wait(0.3)
+	var it := sk.pieces.things()[2]
+	var t := two.pieces.things()[1]
+	grill(75.0)
+	print("lamb after 75 s: done %.2f %s, tomato %.2f %s" % [ms.of(it).done, m.irons.sear(it).brown, ms.of(t).done, m.irons.sear(t).brown])
+	check("a cube of lamb is done after about as long as a kebab", ms.of(it).done > 0.85 and ms.of(it).done < 1.2, ms.of(it).done)
+	check("it is brown on both sides and not burnt", m.irons.sear(it).brown[1] > 0.35 and m.irons.sear(it).brown[4] > 0.35 and ms.of(it).black < 0.1, m.irons.sear(it).brown)
+	check("a tomato has burst by then", m.irons.sear(t).popped, ms.of(t).done)
+	check("and is hot", ms.of(t).heat(ms.now) > 60.0, ms.of(t).heat(ms.now))
+	var w: Array = bytes_to_var(var_to_bytes(m.irons.pack()))
+	check("a late friend hears how brown each one is", w[0].size() >= 9 and w[1].size() == w[0].size() * 12, [w[0].size(), w[1].size()])
+	grill(100.0)
+	await wait(0.6)
+	check("far too long, and the tomatoes slide off", two.pieces.empty(), two.pieces.all.size())
+	check("lamb stays on", sk.pieces.all.size() == 6, sk.pieces.all.size())
+	check("but it is black", ms.of(it).black > 0.3, [ms.of(it).black, m.irons.sear(it).brown])
+	var low := t.global_position.y if is_instance_valid(t) else 0.0
+	check("a tomato that fell lies in the coals", low < m.global_position.y + 0.2, low)
+
+
+## in one long pull: the hand is held down and goes this way, seen by the player
+func pull(way: Vector2, secs := 0.7) -> void:
+	f.grip = true
+	await wait(0.55)
+	for n in int(secs * 60.0):
+		f.drag += way / (secs * 60.0)
+		await get_tree().process_frame
+	f.grip = false
+	await wait(0.7)
+
+
+## a skewer with done meat, in the hand
+func done_one(i := 3) -> Skewer:
+	part().coals.settled()
+	full(5)
+	grill(50.0)
+	var s := k.thing(Manqal.FIRST + Manqal.SKEWER + i) as Skewer
+	await stand(1.0, -1.12, part().place_of(i) * Vector3(0, 0, -0.1))
+	await click()
+	await wait(0.8)
+	return f.hand().held as Skewer
+
+
+## A skewer in the hand over a plate or the board: the meat stays there, the iron comes out
+func _pulling() -> void:
+	var w := part().wraps
+	var bowl := thing("bowl", 1)
+	k.vanish(bowl)
+	var plate: Item = k.make("plate", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.002, -0.60)))
+	var sk := await done_one()
+	check("a skewer with done meat is in the hand", sk != null and sk.meat.judge().done > 0.7)
+	if sk == null:
+		return
+	var g := sk.meat.grams()
+	var done: float = sk.meat.judge().done
+	await stand(0.0, -1.15, plate.global_position)
+	check("over a plate it says pull", f.job == "pull", f.job)
+	await pull(Vector2(0.55, 0))
+	var kebab := thing("kebab") as Kebab
+	check("the meat lies on the plate without its iron", kebab != null and sk.bare() and f.hand().held == sk)
+	if kebab == null:
+		return
+	check("all of it, as done as it was", absf(kebab.meat.grams() - g) < 0.5 and absf(kebab.meat.judge().done - done) < 0.05, [kebab.meat.grams(), g, kebab.meat.judge().done, done])
+	var p := kebab.global_position - plate.global_position
+	check("in the middle of it", Vector2(p.x, p.z).length() < 0.05 and p.y > 0.0 and p.y < 0.06, p)
+	var e := w.eats(kebab)
+	check("whoever eats it learns what it is", e.what == "kebab" and e.bites.size() > 0 and e.bites[0].heat > 35.0, e)
+	# late friend
+	var b := Kebab.new()
+	b.kind = "kebab"
+	b._dress()
+	b.unpack(kebab.pack())
+	check("a late friend sees the same meat", absf(b.meat.grams() - g) < 0.5 and absf(b.long - kebab.long) < 0.001, [b.meat.grams(), b.long])
+	b.free()
+	# raw
+	sk.meat.made(Manqal.first_mix().copy().take(300.0), 300.0)
+	await stand(0.0, -1.15, thing("board").global_position)
+	check("raw meat isn't pulled off on the board", f.job != "pull", f.job)
+
+
+func _in_a_bread() -> void:
+	if not Cards.all.has("flatbread"):
+		print("(no flatbread in this kitchen: left out)")
+		return
+	var m := part()
+	var w := m.wraps
+	var ms := Morsels.at(k)
+	k.vanish(thing("bowl", 1))
+	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.004, -0.58)))
+	var sk := await done_one()
+	if sk == null:
+		check("a skewer in the hand", false)
+		return
+	await stand(0.0, -1.15, bread.global_position)
+	check("over a bread it says pull", f.job == "pull", f.job)
+	await pull(Vector2(0.55, 0))
+	check("the kebab lies in the bread", w.fill_of(bread) != null and w.fill_of(bread).things().size() == 1 and sk.bare())
+	var kebab := thing("kebab") as Kebab
+	if kebab == null:
+		return
+	check("the bread lies half open", w.shut_of(bread) > 0.2 and w.shut_of(bread) < 0.6, w.shut_of(bread))
+	k.vanish(sk)
+	await wait(0.3)
+	# sumac, and an onion over it
+	var onion := cubes("onion", 0.022, Vector2.ZERO, 8)
+	for i in onion.size():
+		onion[i].global_transform = Transform3D(Basis(), bread.global_position + Vector3((i % 2) * 0.03 - 0.015, 0.05, -0.08 + int(i / 2.0) * 0.045))
+		onion[i].reset_physics_interpolation()
+	await wait(0.5)
+	var at := onion[0].global_transform * onion[0].heart()
+	check("onion takes sumac", m.strewn(onion[0], "sumac", 0.0, at) and m.strewn(onion[0], "sumac", 0.6, at))
+	await wait(0.4)
+	check("it tastes of it and shows it", ms.of(onion[0]).tastes.get("sour", 0.0) > 0.0 and m.dusting.on.has(onion[0].id), [ms.of(onion[0]).tastes, m.dusting.on])
+	check("so do the pieces close by", m.dusting.on.size() >= 2, m.dusting.on.size())
+	await stand(0.0, -1.15, bread.global_position)
+	check("an empty hand on it says fold", f.job == "fold", f.job)
+	f.grip = true
+	await wait(0.1)
+	for n in 40:
+		f.drag += Vector2(0, -0.5 / 40.0)
+		await get_tree().process_frame
+	await wait(0.3)
+	f.grip = false
+	await wait(0.6)
+	var fill := w.fill_of(bread)
+	check("it is folded shut round the meat and the onion", w.folded(bread) and fill.things().size() >= 8, [w.shut_of(bread), fill.things().size()])
+	var high := 0.0
+	var off := 0.0
+	for e in fill.all:
+		var box := Wraps.Pile._flat(e.it, e.seat)
+		high = maxf(high, box.end.y)
+		off = maxf(off, absf(box.get_center().z))
+	check("nothing towers over the bread or sticks out of it", high < 0.09 and off < 0.14, [high, off])
+	await wait(0.2)
+	await click()
+	await wait(0.8)
+	check("a click takes the bread", f.hand().held == bread, f.hand().held)
+	await stand(-0.6, -1.3, Vector3(-0.6, 1.0, -0.4))
+	await wait(0.3)
+	var seat := bread.global_transform.affine_inverse() * kebab.global_transform
+	check("everything in it goes along", kebab.inside == bread and seat.origin.length() < 0.10, seat.origin)
+	check("it stays shut", w.folded(bread), w.shut_of(bread))
+	var d := Dish.of(k, bread)
+	check("it is judged as one dish, with its onion", d.get("what", "") == "kebab" and d.kinds.has("onion") and d.right > 0.5, d)
+	# late friend
+	var had: Dictionary = bytes_to_var(var_to_bytes(w.pack()))
+	check("a late friend hears what lies in it", had.size() == 1 and had[bread.id][1] == 1.0)
+	# eaten
+	w.eaten_from(bread, 0.5)
+	var left: Vector2 = kebab.meat.paint.get_shader_parameter("bitten")
+	var span := kebab.meat.span()
+	check("half eaten, half of the meat is gone", absf((minf(left.y, span.y) - maxf(left.x, span.x)) / kebab.long - 0.5) < 0.15, [left, span])
+	var many := k.items.size()
+	k.vanish(bread)
+	await wait(0.3)
+	check("and when it is eaten nothing is left behind", not is_instance_valid(kebab) and k.items.size() <= many - 9, [many, k.items.size()])
+
+
+func _grabbing() -> void:
+	if not Cards.all.has("flatbread"):
+		return
+	var m := part()
+	var w := m.wraps
+	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(0.2, Kitchen.TOP + 0.004, -0.62)))
+	m.coals.settled()
+	full(5)
+	grill(50.0)
+	await take(bread)
+	check("the bread is in the hand", f.hand().held == bread)
+	var s := k.thing(Manqal.FIRST + Manqal.SKEWER + 3) as Skewer
+	await stand(1.0, -1.12, m.place_of(3) * Vector3(0, 0, -0.1))
+	check("over a skewer it says grab", f.job == "grab", f.job)
+	await pull(Vector2(0, 0.55))
+	await wait(0.5)
+	check("the meat is in the bread and the iron lies bare in its notch", s.bare() and m.slot_of(s.id) == 3 and w.fill_of(bread) != null and w.fill_of(bread).things().size() == 1, [s.bare(), m.slot_of(s.id)])
+	check("the bread is still in the hand", f.hand().held == bread)
+	check("the left hand has let go", f.other().held == null)
+	check("the iron is where it was", s.global_position.distance_to(m.place_of(3).origin) < 0.03, s.global_position)
+
+
+func _spearing_times() -> void:
+	var m := part()
+	m.coals.settled()
+	var irons := m.irons
+	var on := []
+	var n := 2
+	for w in [["tomato", 0.0], ["lamb", 0.036], ["tail_fat", 0.030], ["onion", 0.034], ["chili", 0.0], ["tomato", 0.033]]:
+		var sk: Skewer = k.thing(Manqal.FIRST + Manqal.SKEWER + n)
+		m._lay(sk.id, n, 0.0)
+		n += 1
+		var its: Array[Food] = []
+		if w[1] > 0.0:
+			its = cubes(w[0], w[1], Vector2.ZERO, 5)
+		else:
+			for i in 3:
+				its.append(k.make(w[0], k.new_id(), m.butcher.place(Vector2.ZERO)))
+		for it in its:
+			irons.thread(sk, it)
+		on.append(sk)
+	var ms := Morsels.at(k)
+	await wait(0.2)
+	for i in 6:
+		grill(15.0, 7.5)
+		for sk: Skewer in on:
+			var row := []
+			for it in sk.pieces.things().slice(0, 2):
+				var a := irons.sear(it)
+				row.append("%.2f [%s]" % [ms.of(it).done, " ".join(Array(a.brown).map(func(x: float) -> String: return "%.1f" % x))])
+			print("%3d s " % (i * 15 + 15), sk.pieces.things()[0].kind if sk.pieces.things() else "-", "  ", "  ".join(row.slice(0, 3)))
+
+
 # ------------------------------------------------------------ making the meat
 
 func mince_of(what: Dictionary) -> Mince:
@@ -491,7 +811,7 @@ func _chopping() -> void:
 	print("chopped in %.1f s: %s fine %.2f mixed %.2f, left over %d" % [secs, m.parts, m.fine, m.mixed, k.items.filter(func(o: Item) -> bool: return o is Food and b.choppable(o)).size()])
 	for o in k.items:
 		if o is Food and b.choppable(o):
-			print("  left: %s %.0f cm3 at %s" % [o.kind, o.volume() * 1e6, (b.place(Vector2.ZERO).affine_inverse() * o.global_position).snappedf(0.001)])
+			print("  left: %s %.1f cm3 at %s" % [o.kind, o.volume() * 1e6, (b.place(Vector2.ZERO).affine_inverse() * o.global_position).snappedf(0.001)])
 	check("both are in it", m.parts.get("lamb", 0.0) > 600.0 and m.parts.get("tail_fat", 0.0) > 280.0, m.parts)
 	check("nothing fell off the block", not k.items.any(func(o: Item) -> bool: return o is Food and o.kind in ["lamb", "tail_fat"] and o.cuts > 0 and o.global_position.y < 0.7))
 	check("and it is fine by now, but the fat still lies beside the lamb", m.fine > 0.4 and m.mixed > 0.2 and m.mixed < 0.9, [m.fine, m.mixed])

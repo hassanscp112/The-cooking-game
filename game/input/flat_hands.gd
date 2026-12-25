@@ -298,14 +298,16 @@ func _light(it: Item) -> void:
 		return
 	if is_instance_valid(_lit):
 		_lit.skin.material_overlay = null
-		if _lit is Food:
-			_lit.light(false)
+		if _lit.has_method("light"):
+			_lit.call("light", false)
 	_lit = it
 	if it is Food:                                          # food lights up by itself: its chips are where only its own shader knows
 		if it.ops.is_empty():
 			it.light(true)
 		return
-	if it and not it.card.has("hangs"):                      # a big pot right before your eyes would only look green
+	if it and it.has_method("light"):
+		it.call("light", true)
+	elif it and not it.card.has("hangs"):                    # a big pot right before your eyes would only look green
 		it.skin.material_overlay = Paint.aimed(it.skin)
 
 
