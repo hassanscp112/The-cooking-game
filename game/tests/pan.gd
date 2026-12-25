@@ -562,7 +562,7 @@ func _told() -> void:
 	InPan.dinner(k, 0.0)
 	await wait(3.0)
 	var w: Dictionary = fry.pack()
-	check("a friend who comes later gets the iron, the browning and the places", w.irons.size() == 1 and w.sears.size() == t.bits.size() and w.lies[pan.id].size() == t.bits.size() * 23)
+	check("a friend who comes later gets the iron, the browning and the places", w.irons.has(pan.id) and w.sears.size() == t.bits.size() and w.lies[pan.id].size() == t.bits.size() * 23)
 	fry.unpack(w)
 	await wait(0.5)
 	check("and it is the same", absf(iron().heat - w.irons[pan.id][0]) < 0.1 and t.bits.size() * 23 == w.lies[pan.id].size())
