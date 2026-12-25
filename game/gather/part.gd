@@ -2,6 +2,7 @@ extends RefCounted
 ## What the forest gives: mushrooms, herbs, walnuts, truffles, and the basket to bring them home in. See gather.gd
 var title := "Gather"
 var node := "res://gather/gather.gd"
+var sounds := "res://gather/sound/"
 
 const G := "res://gather/gather.glb"
 const SHAPES := preload("res://gather/shapes.gd")

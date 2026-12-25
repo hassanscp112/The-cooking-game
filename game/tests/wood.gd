@@ -29,7 +29,7 @@ func _ready() -> void:
 
 
 func _tests() -> Array[Callable]:
-	return [_shapes, _packed, _take_axe, _hook, _strike, _again_and_again, _gather, _stack, _unstack, _spill, _put_axe, _late_friend]
+	return [_shapes, _packed, _take_axe, _hook, _strike, _again_and_again, _gather, _stack, _unstack, _spill, _put_axe, _late_friend, _sounds]
 
 
 func wait(s: float) -> void:
@@ -264,3 +264,20 @@ func _late_friend() -> void:
 	k.tidy()
 	await wait(0.3)
 	check("starting over leaves no wood on the ground", w.pieces().is_empty(), w.pieces().size())
+
+
+## a name without a recording is simply not heard, so nobody would notice
+func _sounds() -> void:
+	var name_ := RegEx.create_from_string("Sfx\\.(?:play|hold)\\((.*)")
+	var word := RegEx.create_from_string("(?<!has\\()\"([a-z_]+)\"")
+	var missing := []
+	for dir in ["res://wood/", "res://fire/", "res://gather/", "res://input/jobs/"]:
+		for file in ResourceLoader.list_directory(dir):
+			if not file.ends_with(".gd") or dir.ends_with("jobs/") and not file.get_slice("_", 0) in ["wood", "gather", "ember"]:
+				continue
+			for m in name_.search_all(FileAccess.get_file_as_string(dir + file)):
+				var said := m.get_string(1).get_slice(", ", 1 if m.get_string().contains("hold(") else 0)
+				for one in word.search_all(said):
+					if not Sfx._kept.has(one.get_string(1)):
+						missing.append(one.get_string(1))
+	check("every sound of the forest has a recording", missing.is_empty(), missing)

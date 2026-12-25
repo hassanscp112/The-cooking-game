@@ -433,6 +433,8 @@ func _process(dt: float) -> void:
 		var went := (w - _was).dot(-at.basis.z)
 		rolled += went
 		_squeak += absf(went)
+		if absf(went) > 0.002:
+			Sfx.hold("barrow%d" % id, "barrow_roll", w, clampf(absf(went) / maxf(dt, 0.001) * 0.11, 0.05, 0.45))
 		if _squeak > TYRE * TAU:                               # once in every turn
 			_squeak = 0.0
 			Sfx.play("barrow_squeak", w, 0.35, randf_range(0.94, 1.06))

@@ -380,7 +380,7 @@ func _still(p: int, i: int) -> bool:
 func _do_dig(_who: int, p: int, i: int, d: int) -> void:
 	if d == day and _still(p, i):
 		patches[p].dig(i)
-		Sfx.play("scrape", patches[p].plants[i].origin, 0.7, randf_range(0.9, 1.15))
+		Sfx.play("dig", patches[p].plants[i].origin, 0.7, randf_range(0.9, 1.15))
 
 
 ## somebody shoves the walnut tree, for the `n`th time today
