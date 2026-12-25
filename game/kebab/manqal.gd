@@ -95,7 +95,7 @@ func _bring() -> void:
 	kitchen.make("basin", FIRST + BASIN, butcher.place(Butcher.BASIN))
 	kitchen.make("water_bowl", FIRST + WATER, butcher.place(Vector2(-0.215, -0.225), 40.0))
 	kitchen.make("sumac_bowl", FIRST + SUMAC, t.call(0.42, -0.655, 25))
-	kitchen.make("knife", FIRST + KNIFE, butcher.place(Vector2(0.09, -0.235), 0.0, 0.014) * Transform3D(Basis(Vector3.UP, 1.42) * Basis(Vector3.BACK, PI / 2), Vector3.ZERO))
+	kitchen.make("knife", FIRST + KNIFE, butcher.place(Vector2(0.09, -0.235), 0.0, 0.014) * Transform3D(Basis(Vector3.UP, 1.42) * Basis(Vector3.BACK, PI / 2), Vector3.ZERO)).set_meta("elsewhere", true)      # not on the rest beside the board, see tools/rest.gd
 	for i in PLACES:
 		kitchen.make("skewer", FIRST + SKEWER + i, place_of(i))
 		_put_away(i)
