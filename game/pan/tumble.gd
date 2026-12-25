@@ -54,6 +54,7 @@ var wall: Array = []             # the inside of the pan: [radius, height] from 
 var brim := Vector2.ZERO
 var plain := 0.098               # so far from the middle its floor is flat
 var bits: Array[Bit] = []
+var jerk := 0.0                 # how hard the hand stops the pan just now, metres a second squared: on a slow screen the pictures don't show it
 var oil := 1.0                   # 1: it slides, 0: it nearly sticks
 var feel := 1.0                  # how much of the pan's own movement the food feels. Less while somebody walks around with it
 var kind := 1.0                  # how much the throw is helped
@@ -226,12 +227,14 @@ func frame(pan: Transform3D, dt: float) -> void:
 		spin = Vector3.ZERO
 		return
 	var push := (v1 - speed).length() / dt * feel
+	var pull := maxf((speed - v1).dot(pan.basis.y) / dt * feel, jerk)
+	jerk = 0.0
 	for b in bits:
 		var fast := b.wet or b.stuck > GLUED and (b.glued or b.rests or b.air < 0.02 and b.calm > 0.1)
 		if fast and not b.glued:
 			b.hold = b.seat if b.rests else now.affine_inverse() * b.at
 		b.glued = fast
-		if fast and guided and not b.wet and (speed - v1).dot(pan.basis.y) / dt * feel > lerpf(RIPS.x, RIPS.y, b.stuck):
+		if fast and guided and not b.wet and pull > lerpf(RIPS.x, RIPS.y, b.stuck):
 			rip(b)
 	if not awake and blades.any(func(k: Array) -> bool: return (k[1] as Vector3).length() > 0.02):
 		wake()
@@ -423,6 +426,7 @@ func _edges(b: Bit, t: Transform3D, inv: Transform3D) -> void:
 
 
 const BLADE := Vector2(0.040, 0.046)     # half the size of a turner's blade
+const SHOVES := 0.65             # metres a second: faster than this it goes over a piece instead of flinging it over the rim
 
 ## the turner comes along: it gets under the edge of a piece and pushes it ahead
 func _shove(b: Bit, at: Transform3D, v: Vector3, dt: float) -> void:
@@ -437,6 +441,7 @@ func _shove(b: Bit, at: Transform3D, v: Vector3, dt: float) -> void:
 	if absf(l.x) > hx or absf(l.z) > hz or l.y > 0.030 + b.tall or fast < 0.02:
 		return
 	way /= fast
+	fast = minf(fast, SHOVES)
 	var w := at.basis.inverse() * way
 	var out_x := (hx - l.x * signf(w.x)) / absf(w.x) if absf(w.x) > 0.05 else INF
 	var out_z := (hz - l.z * signf(w.z)) / absf(w.z) if absf(w.z) > 0.05 else INF
