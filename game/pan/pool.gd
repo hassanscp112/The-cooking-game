@@ -73,7 +73,8 @@ static func _net(t: Tumble) -> ArrayMesh:
 	m[Mesh.ARRAY_INDEX] = i
 	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m)
-	out.custom_aabb = AABB(Vector3(-0.17, -0.02, -0.17), Vector3(0.34, 0.12, 0.34))
+	var far := t.brim.x + 0.02
+	out.custom_aabb = AABB(Vector3(-far, -0.02, -far), Vector3(far * 2.0, 0.12, far * 2.0))
 	return out
 
 

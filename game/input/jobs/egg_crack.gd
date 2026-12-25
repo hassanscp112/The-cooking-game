@@ -48,7 +48,7 @@ func _aim(v: Item, p: Vector3) -> void:
 	var from := f.cook.camera.project_ray_origin(f.at)
 	var n := f.cook.camera.project_ray_normal(f.at)
 	var y := v.global_position.y + 0.015
-	if v.kind == Frying.PAN and n.y < -0.05:
+	if Frying.fries(v) and n.y < -0.05:
 		p = from + n * ((y - from.y) / n.y)
 	_want = Vector3(p.x - v.global_position.x, 0, p.z - v.global_position.z).limit_length(maxf(0.0, v.round_part() - 0.078))
 
