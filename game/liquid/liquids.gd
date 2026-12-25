@@ -1026,6 +1026,8 @@ func _goes_to(lip: Vector3, speed: Vector3, from: Item) -> int:
 func _dribble(v: Item, b: Brew, lip: Vector3, rate: float, dt: float) -> void:
 	var left: float = _drip.get(v.id, 0.4)
 	left -= dt
+	if v.card.has("spout") and left > 0.4:                   # a spout that was pouring and comes up again keeps its last drops
+		left = 0.0
 	if rate > 0.0:
 		left = maxf(left, 0.3)
 	if left <= 0.0:
@@ -1033,7 +1035,7 @@ func _dribble(v: Item, b: Brew, lip: Vector3, rate: float, dt: float) -> void:
 		return
 	_drip[v.id] = left
 	if _rng.randf() < dt * (4.0 + 9.0 * left):
-		drops.drop(lip, Vector3(0, -0.05, 0), _rng.randf_range(0.0032, 0.0050), _looks(v))
+		drops.drop(lip, Vector3(0, -0.05, 0), _rng.randf_range(0.0032, 0.0050), _looks(v) if b.thin().is_equal_approx(b.colour()) else b.thin())
 		if _mine(v) and rate > 0.0:
 			var u := under(lip, v)
 			var to: int = u.item.id if u.has("item") else -1

@@ -275,6 +275,8 @@ func frame(dt: float) -> void:
 					_start_take(want)
 	_match_grip()
 	_left_hand(dt)
+	if not is_instance_valid(over):                          # used up while it was worked on
+		over = null
 	_light(over if hover and not working() and state != TAKING and over != hand().held and over != other().held else null)
 	_after_work()
 
