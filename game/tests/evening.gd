@@ -14,6 +14,7 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	k = main.kitchen
+	OnTable.before()
 	main.start()
 	l = k.get_node("Liquids")
 	guests = k.get_node("Guests")
