@@ -10,12 +10,7 @@ const SIDE_LEAST := 450.0                 # grams: with less in it nobody dips
 const SIDE_REST := 7.0                    # seconds a cook must have left it alone
 const NEW_DISH := 3                       # extra, the first time somebody loves a dish
 
-## travelers a day and at the fire at once, for one, two, three and four cooks
-const A_DAY := [6, 8, 10, 12]
-const AT_ONCE := [2, 3, 4, 5]
-## share of the day's travelers who come between these hours; in the morning it is quiet
-const COME := [[9.5, 16.0, 0.34], [16.0, 21.4, 0.66]]
-const FIRST_DAY := 7.6                    # but on the very first day somebody comes soon, so that there is something to do
+## how many come, and when: travelers/crowd.gd
 
 ## from which day on a slip may hold so many wishes at once
 const TWO_FROM := 4
@@ -126,6 +121,3 @@ static func dishes() -> Dictionary:
 
 static var _dishes := {}
 
-
-static func cooks(n: int, table: Array) -> int:
-	return table[clampi(n, 1, table.size()) - 1]

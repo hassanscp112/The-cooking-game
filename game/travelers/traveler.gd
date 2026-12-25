@@ -24,7 +24,7 @@ const COUNTER := 1.0                       # height of the table
 const LIVELY := 1.75                       # how much faster than a figure's own pace they all walk,
 const TEMPO := 1.5                         # and how much quicker they do everything else than it is written below. Hassan: "fast and funky"
 const STIR := 0.62                         # seconds for one turn with a spoon
-const LATE := 75.0                         # who waits so long for its food nods off, seconds. The sleeper needs less
+const LATE := 120.0                        # who waits so long for its food nods off, seconds. The sleeper needs less
 const FORWARD := 0.34                      # as far as it bends to take something
 const BEFORE := 1.10                       # so far in front of the counter it stands (z)
 

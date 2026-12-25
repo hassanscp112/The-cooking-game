@@ -74,6 +74,7 @@ func _ready() -> void:
 	for i in 20:
 		await get_tree().process_frame
 	RenderingServer.render_loop_enabled = OS.has_feature("movie")
+	g.next_kids = []
 	running = true
 	if a.size() > 3:
 		await _do(a[3])

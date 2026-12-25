@@ -32,6 +32,7 @@ var figure := Callable(Figure, "build")                  # kind -> its body
 var next_kind := ""                                      # who comes next; empty: somebody who isn't here yet
 var next_kids: Variant = null                            # and with whom: a list of kinds; null: whoever
 var coming := false                                      # travelers come by themselves
+var crowd := Crowd.new(self)                             # and when: with orders on, Evening asks it
 var _next := 1
 var _wait := 6.0
 var _fire_wait := 20.0
@@ -112,7 +113,7 @@ func _may_bring() -> int:
 
 func _free_beside(seat: int, along: float) -> bool:
 	var s := Paths.small_seat(seats[seat], along)
-	return Paths.fits_on(s) and not who.values().any(func(t: Traveler) -> bool: return t is Little and t.state not in ["leaving", "away"] and (t.seat_spot.on as Vector3).distance_to(s.on) < 0.42)
+	return Paths.fits_on(s) and not _cook_on(s.on) and not who.values().any(func(t: Traveler) -> bool: return t is Little and t.state not in ["leaving", "away"] and (t.seat_spot.on as Vector3).distance_to(s.on) < 0.42)
 
 
 ## not the same twice at one fire, as long as there are enough different ones
@@ -124,9 +125,14 @@ func _somebody(strong := false) -> String:
 
 func free_seat() -> int:
 	for i in seats.size():
-		if not who.values().any(func(t: Traveler) -> bool: return t.seat_no == i and t.state not in ["leaving", "away"]):      # the way out is long
+		if not who.values().any(func(t: Traveler) -> bool: return t.seat_no == i and t.state not in ["leaving", "away"]) and not _cook_on(seats[i].at - Paths.dir_of(seats[i]) * Body.BEHIND):      # the way out is long
 			return i
 	return -1
+
+
+## a cook sits there, see yum/
+func _cook_on(place: Vector3) -> bool:
+	return kitchen.who("cook_near").any(func(p: Node) -> bool: return p.cook_near(place, 0.42))
 
 
 func _process(dt: float) -> void:
@@ -749,7 +755,7 @@ func _done(n: int, x: float, all_eaten: bool, stays: int) -> void:
 			kitchen.remove_item(o.id)
 	var place := Vector3(x, Traveler.COUNTER + 0.002 + (Ware.below(b) if b else 0.0), PUT_Z)
 	t.bring_back(Traveler.before(place), place)
-	while is_instance_valid(t) and (t._holding or t.state == "giving"):      # a child lets go of it first and then climbs down
+	while is_instance_valid(t) and (t._holding or t.state == "giving"):      # a child lets go first and then climbs down
 		await get_tree().process_frame
 	if not is_instance_valid(t) or t.state != "gave":        # somebody took it out of its hands
 		return

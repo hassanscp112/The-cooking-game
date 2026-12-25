@@ -15,6 +15,7 @@ func tests() -> Array[Callable]:
 	l = k.get_node("Liquids")
 	e._luck.seed = 5
 	e.on = true
+	g.crowd.on = false
 	Saved.dir = "user://test_%d/" % OS.get_process_id()      # nobody's own cart
 	return [_hours, _a_visit, _stays_for_tea, _two_slips, _ten, _into_the_rail, _a_child, _a_family, _the_side_pot, _side_is_bad, _side_comes_between, _side_for_a_family, _pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _comes_back, _a_day, _the_lantern, _clean_up]
 
@@ -80,10 +81,16 @@ func sits(n: int) -> bool:
 
 
 func _hours() -> void:
-	for n in range(1, 5):
-		var h := Evening.hours_for(3, n)
-		check("%d cooks: %d travelers a day" % [n, Worth.A_DAY[n - 1]], h.size() == Worth.A_DAY[n - 1] and h[0] >= 9.5 and h[-1] <= 21.4, h)
-	check("on the first day somebody comes soon", Evening.hours_for(1, 1)[0] < 8.0)
+	check("the very first one comes alone", Crowd.wanted(1, "morning", 1, 0) == 1)
+	for part: String in Day.PARTS:
+		var last := 0
+		for d in [1, 3, 6, 10, 30]:
+			var n := Crowd.wanted(d, part, 1, 6)
+			check("%s, day %d: never fewer than before" % [part, d], n >= last and n >= Crowd.LEAST and n <= Crowd.MOST, n)
+			last = n
+	for n in range(2, 5):
+		check("%d cooks have more to do" % n, Crowd.wanted(2, "day", n, 5) > Crowd.wanted(2, "day", n - 1, 5))
+	check("more and more with every meal", Crowd.wanted(1, "day", 1, 12) > Crowd.wanted(1, "day", 1, 1))
 
 
 func _a_visit() -> void:
@@ -533,7 +540,7 @@ func _comes_back() -> void:
 	e.last = {}
 
 
-## the clock alone brings them
+## they come by themselves, as many as keep a cook busy
 func _a_day() -> void:
 	fresh()
 	var day: Day = k.get_node("Day")
@@ -541,23 +548,18 @@ func _a_day() -> void:
 	g.coming = true
 	await wait(0.2)
 	check("the evening takes over", not g.coming and e.open)
-	var most := 0
-	var came := {}
-	var before := g.who.keys()                               # they sat there for the menu
-	var h := 7.2
-	while h < 22.0:
-		h += 0.02
-		day.set_to(h, 1)
-		await get_tree().process_frame
-		most = maxi(most, g.who.size())
-		for m: int in g.who:
-			if m not in before:
-				came[m] = g.who[m].kind
-		if g.who.size() >= 2 and int(h * 50) % 40 == 0:
-			for m: int in g.who.keys():
-				g._on_gone(m)
-	check("six came, two at most at once", came.size() == 6 and most == 2, [came, most])
+	fresh()
+	g.crowd.on = true
+	e.today.meals = 0
+	check("the first one comes alone", await until(func() -> bool: return g.who.size() == 1, 20.0) and not await until(func() -> bool: return g.who.size() > 1, 15.0), g.who.size())
+	e.today.meals = 1
+	var many := Crowd.wanted(1, "morning", 1, 1)
+	check("then as many as a cook needs", await until(func() -> bool: return g.crowd.hungry() >= many, 40.0), [g.crowd.hungry(), many])
+	await wait(12.0)
+	check("and not one more, as long as nobody gets anything", g.crowd.hungry() <= many + 1, [g.crowd.hungry(), many])
+	g.crowd.on = false
 	e.open = false
+	fresh()
 
 
 ## one ends the day oneself
@@ -567,8 +569,7 @@ func _the_lantern() -> void:
 	var day: Day = k.get_node("Day")
 	day.running = true
 	day.set_to(13.0, 2)
-	e._due_for = [2, 1]
-	e._due = PackedFloat32Array([19.9, 21.0])
+	g.crowd.on = false
 	var n := await come("nest", {want = {heat = Worth.WARM}})
 	await until(sits.bind(n), 60.0)
 	day.set_to(13.0, 2)
@@ -593,10 +594,12 @@ func _the_lantern() -> void:
 	f.grip = false
 	check("held, it goes out", e.dark and not e.burns())
 	await wait(0.8)
+	g.crowd.on = true
 	check("both are out", Night.lamp(0, 20.0) == 0.0 and Night.lamp(1, 20.0) == 0.0, Night.out)
 	check("the morning comes in a few seconds", await until(func() -> bool: return Day.number == 3, 8.0), [Day.hour, Day.number])
 	check("the coins are in the jar", e.coins == had + 4, e.coins)
 	check("nobody else came in the night", g.who.size() == 1 and g.who.has(n), g.who.keys())
+	g.crowd.on = false
 	check("whoever was still hungry sleeps on the log", await until(func() -> bool: return g.who[n].asleep, 15.0))
 	day.set_to(12.0, 3)
 	await wait(0.2)
