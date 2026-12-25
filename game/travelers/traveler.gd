@@ -49,6 +49,7 @@ var minds := false                         # and it isn't for one of its kind: a
 var pat := 0.0                             # a hand that pats or knocks, so far off, metres
 var waited := 0.0                          # for its food, since it sat down
 var asleep := false
+var sipped := 0                            # how many of the sips, bites or handfuls after the first one are down
 var laid := false                          # its slip lies on the counter
 var _slept := false
 var _sheet: Node3D                         # the slip, as long as it has it in its hand
@@ -617,6 +618,7 @@ func _there() -> Transform3D:
 
 
 func _about(it: Item, way := "") -> void:
+	sipped = 0
 	bowl = it
 	_turn = Basis()
 	ware = Ware.of(it, way)
@@ -1501,6 +1503,8 @@ func eat_up() -> void:
 			finished.emit("half")
 			return
 		left -= ware.sips[i]
+		if i < sipped:                                                 # a friend who came later: that is down already
+			continue
 		if how == "scoop" and not _heap and Ware.holds(bowl) and bowl.cargo.all(func(o: Item) -> bool: return not is_instance_valid(o) or not o.skin.visible):
 			break                                                       # one onion in a bowl is gone after a bite
 		if not await _idle(_luck.randf_range(ware.pause.x, ware.pause.y) * (0.5 if brisk else 1.0), run): return
@@ -1508,6 +1512,7 @@ func eat_up() -> void:
 			hands[0].go(_at_glass, 0.5)
 			if not await rest(0.5, run): return
 		if not await _eat(i, run): return
+		sipped = i + 1
 		if glass:
 			hands[0].go(on_knee.bind(0), 0.7)
 		see(fire)
