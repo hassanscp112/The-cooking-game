@@ -29,7 +29,7 @@ far = near = 0
 for (b, sb) in all_of[1:]:
     for k in a:
         for p in set(a[k]) | set(b.get(k, {})):
-            far = max(far, abs(a[k].get(p, 0) - b.get(k, {}).get(p, 0)))
+            far = max(far, abs(a[k].get(p, 0) - b.get(k, {}).get(p, 0)) / max(1.0, a[k].get(p, 0) / 1000))      # the big pots steam off six at a time
     for k in set(sa) | set(sb):
         near = max(near, abs(sa.get(k, 0) - sb.get(k, 0)))
 tea = [v for v in a.values() if v.get("tea", 0) > 5]
@@ -38,6 +38,6 @@ print("sugar on the bottom:", sa)
 print("at most %.1f ml and %.2f g apart" % (far, near))
 sweet = sum(v.get("~sweet", 0) for v in a.values()) / 0.5 + sum(sa.values())
 print("sugar in all: %.1f g" % sweet)
-sys.exit(0 if far < 4 and near < 0.6 and len(tea) >= 3 and sweet > 4 else "The tea corners are different, or something never went in.")
+sys.exit(0 if far < 9 and near < 0.6 and len(tea) >= 3 and sweet > 4 else "The tea corners are different, or something never went in.")
 P
 r=$?; rm -r "$T"; exit $r

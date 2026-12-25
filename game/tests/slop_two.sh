@@ -3,7 +3,7 @@
 # the same.      tests/slop_two.sh      (about 25 seconds, needs the port for itself)
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
-END=$(($(date +%s) + 20))
+END=$(($(date +%s) + 24))
 play() { timeout 45 godot --headless --max-fps 60 res://tests/soup_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; ladle; season pot water 2800; season bowl#1 broth 740; until 2; soup $END; wait 1" a &
 sleep 1
@@ -18,7 +18,7 @@ def soup(f):
     return {v.split(":")[0]: dict(x.split("=") for x in v.split(":")[3:]) for v in l[0].split()[1:]}
 a, b = [soup(f) for f in sys.argv[1:]]
 far = max(abs(float(a[k].get(p, 0)) - float(b[k].get(p, 0))) for k in a for p in set(a[k]) | set(b[k]))
-pot = max((float(v.get("water", 0)) for v in a.values()))
+pot = float(a["1"].get("water", 0)) + float(a["1"].get("broth", 0))
 bowl = sorted(float(v.get("broth", 0)) for v in a.values())
 print("pot %.0f of 9200, vessels with broth %s, at most %.1f apart" % (pot, bowl[-3:], far))
 sys.exit(0 if far < 12 and 6900 < pot < 8900 and any(530 < x < 700 for x in bowl) else "Nothing spilled, too much did, or the two are different.")
