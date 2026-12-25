@@ -382,6 +382,11 @@ def wild_green(have):
     return out
 
 
+def drifts(q):
+    """what floats moves a little to and fro, neighbours nearly together (look/leaf.gdshader): never 0, that means it lies on land"""
+    return .2 + .7 * float(at.N1.fbm(at.lift(np.array([q]), 71.), .10, 2)[0])
+
+
 def wild_litter(high):
     """fallen leaves out there, in the squares of the ground, and some that float on the pond"""
     g = np.random.default_rng(34)
@@ -406,13 +411,14 @@ def wild_litter(high):
         w = (.085 if k < 6 else .12) * (.8 + .5 * g.random())
         c = np.array([q[i][0], y[i] + .016 + .012 * g.random(), q[i][1]])
         v = [c - x * w - z * w, c + x * w - z * w, c + x * w + z * w, c - x * w + z * w]
-        parts.setdefault('%d_%d' % tuple(np.floor(q[i] / 16.).astype(int) + 9), Shape()).mesh(v, [[0, 1, 2], [0, 2, 3]], uv(FALLEN[k], [0, 1, 1, 0], [1, 1, 0, 0]), np.tile([.62 + .38 * g.random(), 0, 0, 0], (4, 1)))
+        parts.setdefault('%d_%d' % tuple(np.floor(q[i] / 16.).astype(int) + 9), Shape()).mesh(v, [[0, 1, 2], [0, 2, 3]], uv(FALLEN[k], [0, 1, 1, 0], [1, 1, 0, 0]), np.tile([.62 + .38 * g.random(), 0, drifts(q[i]) if wet[i] else 0, 0], (4, 1)))
     return parts
 
 
-REEDS = (256, 320)                                                   # the pond's own picture: two bunches of reeds, below them four lily pads
+REEDS = (256, 352)                                                   # the pond's own picture: two bunches of reeds, below them four lily pads, and three petals and the yellow middle of a water lily
 REED = [(0, 0, 128, 256), (128, 0, 256, 256)]
 PAD = [(64 * k, 256, 64 * k + 64, 320) for k in range(4)]
+PETAL = [(32 * k, 320, 32 * k + 32, 352) for k in range(4)]
 
 
 def reed_sheet(src, path):
@@ -480,11 +486,43 @@ def reed_sheet(src, path):
         im = Image.new('RGBA', (n, n))
         im.paste(Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)).convert('RGBA'), (0, 0), m)
         put(im, box)
+    for k, box in enumerate(PETAL):                                  # its base below, its tip above; the skin of a real leaf, bleached
+        n = 32 * K
+        y, x = np.mgrid[:n, :n] / (n - 1.)
+        t = 1 - y
+        half = .46 * np.sin(np.pi * np.clip(t * .80 + .16, 0, 1)) ** .8 * (t < .985)
+        skin = np.asarray(leaf.crop((leaf.width // 2 - 40 + 9 * k, leaf.height // 2 - 60, leaf.width // 2 + 24 + 9 * k, leaf.height // 2 + 60)).convert('L').resize((n, n), Image.LANCZOS), float)
+        skin = ndimage.uniform_filter(skin, (n * 3 // 4, 3))                    # only streaks along it, no veins across
+        skin = 1 + (skin / skin.mean() - 1) * .45
+        fold = 1 - .22 * np.abs(x - .5) / np.maximum(half, .05)
+        rose = (np.clip((t - .30) / .7, 0, 1) ** 1.3 * (.45, .62, .30, 0)[k])[..., None]
+        c = np.array([246, 238, 222.]) * (1 - rose) + np.array([222, 128, 142.]) * rose
+        if k == 3:
+            c = np.array([236, 176, 52.]) * (.72 + .40 * t)[..., None]
+        c = c * (skin * fold * (.66 + .34 * np.clip(t * 2.2, 0, 1)))[..., None]
+        put(Image.fromarray(np.dstack([np.clip(c, 0, 255), (np.abs(x - .5) < half) * 255.]).astype(np.uint8), 'RGBA'), box)
     a = np.asarray(out).copy()
     on = a[..., 3] > 0
     i = ndimage.distance_transform_edt(~on, return_distances=False, return_indices=True)
     a[..., :3] = a[..., :3][tuple(i)]
     Image.fromarray(a, 'RGBA').save(path, optimize=True)
+
+
+def lily(shape, c, r, turn, g, u, drift):
+    """a water lily, open: twelve petals outside, eight steeper ones inside and a yellow middle. Never few petals: four or five in the wrong place look like a sign"""
+    up = np.array([0, 1., 0])
+    for many, long, wide, rise, base, kinds, light in ((12, 1., .40, .42, .10, (0, 1), .86), (8, .74, .36, .95, .06, (0, 2), 1.), (7, .26, .16, 1.0, .02, (3,), 1.)):
+        for i in range(many):
+            a = turn + (i + .5 * (many == 8)) / many * 6.283 + g.normal() * .06
+            out, side = np.array([np.cos(a), 0, np.sin(a)]), np.array([-np.sin(a), 0, np.cos(a)])
+            lean = rise + g.normal() * .07
+            way = out * np.cos(lean) + up * np.sin(lean)
+            o = c + out * base * r + up * .004
+            tip = o + way * long * r * (.92 + .16 * g.random())
+            w = side * wide * r / 2
+            v = [o - w * 1.0, o + w * 1.0, tip + w * 1.0, tip - w * 1.0]
+            shade = .74 * light * (.88 + .12 * g.random())
+            shape.mesh(v, [[0, 1, 2], [0, 2, 3]], u(PETAL[kinds[i % len(kinds)]], [0, 1, 1, 0], [1, 1, 0, 0]), [[shade * .8, 0, drift, 0]] * 2 + [[shade, 0, drift, 0]] * 2)
 
 
 def pond_plants():
@@ -528,8 +566,16 @@ def pond_plants():
             a, k = g.random() * 6.28, int(g.integers(4))
             e, f = np.array([np.cos(a), 0, np.sin(a)]) * r, np.array([-np.sin(a), 0, np.cos(a)]) * r
             c = np.array([q[i][0], at.POND_LEVEL + .012, q[i][1]])
-            parts.setdefault('%d_%d' % tuple(np.floor(q[i] / 16.).astype(int) + 9), Shape()).mesh([c - e - f, c + e - f, c + e + f, c - e + f], [[0, 1, 2], [0, 2, 3]], u(PAD[k], [0, 1, 1, 0], [1, 1, 0, 0]), np.tile([.75 + .25 * g.random(), 0, 0, 0], (4, 1)))
-    print('%d bunches of reeds, %d lily pads' % (len(spots), len(pads)))
+            parts.setdefault('%d_%d' % tuple(np.floor(q[i] / 16.).astype(int) + 9), Shape()).mesh([c - e - f, c + e - f, c + e + f, c - e + f], [[0, 1, 2], [0, 2, 3]], u(PAD[k], [0, 1, 1, 0], [1, 1, 0, 0]), np.tile([.75 + .25 * g.random(), 0, drifts(q[i]), 0], (4, 1)))
+    h = np.random.default_rng(61)                                    # dice of their own: the pads stay where they are
+    blooms = []
+    for o, r in pads:                                                # a flower beside every sixth pad or so, never two close together
+        a = h.random() * 6.28
+        c, w = o + np.array([np.cos(a), np.sin(a)]) * (r + .07), .125 + .035 * h.random()
+        if h.random() < .55 and at.pond([c])[0] < -.7 and all(np.hypot(*(c - b)) > 1.1 for b in blooms) and all(np.hypot(*(c - p)) > s + .05 for p, s in pads):
+            blooms.append(c)
+            lily(parts.setdefault('%d_%d' % tuple(np.floor(c / 16.).astype(int) + 9), Shape()), np.array([c[0], at.POND_LEVEL + .010, c[1]]), w, h.random() * 6.28, h, u, drifts(o))
+    print('%d bunches of reeds, %d lily pads, %d water lilies' % (len(spots), len(pads), len(blooms)))
     return parts
 
 
