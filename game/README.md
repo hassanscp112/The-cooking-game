@@ -34,7 +34,7 @@ Together: one player presses Start cooking. The others pick that kitchen from th
 - `core/stride.gd` how a cook gets around: speed, slide, jump, bumping, how much the hands feel of it. All numbers stand at the top. The view itself never shakes.
 - `input/jobs/` one file per hand motion that is more than pour, stir or knead (see `input/hand_job.gd`). Bigger pieces of the kitchen (soup, cuts) are nodes of their own, see `PARTS` in `core/kitchen.gd`.
 - `core/item.gd` a held thing is exactly where the hand is and pushes nothing. What lies in a held vessel travels along as its cargo and slides out over the lip when it is tipped far enough.
-- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes.
+- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes. A food with a `back` in `foods.gd` opens when the knife is meant for its back (`Cuts.along_back`, asked by both jobs); while it opens say `food.leave_alone()` every frame, then `Cuts.turn_into(food, kind)` makes it the other food for everybody.
 - `pantry/` what never runs out: `pantry.gd` the crates (the host says when a new one comes up), `slate.gd` the slate with a line for every different meal served. New crates and chalk pictures come out of a `part.gd`, like everything else.
 - `cooking/` the rules all food shares, whoever cooks it. `larder.gd` one line per ingredient (tastes, cooking time, fat), `flavour.gd` how it tastes together, `browning.gd` and `heat.gd` fire, `morsels.gd` what each piece has been through (done, browned, salted), `dish.gd` the one summary of a bowl, plate, skewer or glass for whoever judges it.
 - `core/plugs.gd` how a new piece of the kitchen (tea, a grill ...) comes in without changing shared files: a folder of its own with a `part.gd` that names its node, cards, foods and liquids. Its hand motions are files in `input/jobs/` called after it.
@@ -43,6 +43,7 @@ Together: one player presses Start cooking. The others pick that kitchen from th
 - `core/dough.gd` dough that keeps its shape and its amount.
 - `core/net.gd` finding and joining: the same Wi-Fi and the internet at once. `core/doors.gd` makes one network of both, `core/far.gd` is Epic's service. `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
+- `day/` the clock, and who is heard in the forest (see Day and night below).
 - `ui/` start sign, small moving pictures for pour, stir and knead, menu, speed check. `sound/`, `world/` as named.
 
 Content rule for everything: no magic, no cross shapes (not even by accident), nothing haram (pork, alcohol, gambling, religious signs). Look at each new part for it before it goes in.
@@ -59,6 +60,9 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | -1.1 to -0.7 | all | bread basket, dough |
 | -0.6 to -0.2 | -0.75 to -0.2 | the board and the knife |
 | -0.2 to 0.2 | -0.45 to 0 | coals with the pot |
+| 0.10 to 0.24 | -0.57 to -0.44 | the salt cellar |
+| -0.13 to -0.08 | -0.70 to -0.44 | the tasting spoon |
+| -0.03 to 0.46 | -0.72 to -0.58 | the ladle |
 | 0.3 to 0.7 | -0.1 to 0.3 | two jugs |
 | 0.3 to 0.7 | -0.5 to -0.2 | two bowls |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
@@ -74,7 +78,7 @@ The spots stand in `core/table.gd`. Behind the counter the cook stands between t
 |---|---|---|
 | back_right | -1.40, -2.28 | rice and dolma (being built) |
 | back_left | 2.40, -2.24 | mortar and cold food (being built) |
-| end_left | 3.02, -0.10, turned across | free |
+| end_left | 3.02, -0.10, turned across | the pantry rack: small crates, jars and spice bowls |
 
 Never use `Kitchen.TOP` and `Kitchen.TABLE` for a place that may be on another table: ask `kitchen.top_at(p)`, `table_at(p)` (its `mine()`, `out()`, `nearest()`, `gap()`), `table_gap(p)`.
 Its model is made by `../tools/table/make.py`.
@@ -84,10 +88,12 @@ Its model is made by `../tools/table/make.py`.
     godot --headless --fixed-fps 60 res://tests/run.tscn -- _pouring _fingers     # only some of them
     CookingHands.exe -- practice 300                         # a finished build plays by itself for 300 seconds, then closes
     godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger
-    godot --headless --fixed-fps 60 res://tests/pantry.tscn  # the crates, starting over, friends who come late
+    godot --headless --fixed-fps 60 res://tests/pantry.tscn  # the crates, new ingredients in a running game, tasting, starting over, friends who come late
     godot --headless --fixed-fps 60 res://tests/tables.tscn  # the tables beside the cart: putting down, walking round, cutting
     godot --headless --fixed-fps 60 res://tests/taste.tscn   # salt, tastes, cooking times, what a piece remembers, the summary of a dish
     godot --headless --fixed-fps 60 res://tests/evening.tscn # five meals from plain water to a traveler's bowl and onto the slate
+    godot --headless --fixed-fps 60 res://tests/day.tscn     # the clock, the light of all hours, who is heard, is the sun's picture still right
+    tests/day_two.sh                                         # two players have the same hour
     tests/fun_two.sh                                         # two players throw to each other, shove and jump
     godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh
     godot --headless --fixed-fps 60 res://travelers/tests/run.tscn              # the travelers and how friends see a cook move: 267 checks. `-- _legs _faces` only these
@@ -117,7 +123,7 @@ Content rule for the place: no magic, no statues, no cross shapes, not even by a
 
 The road's stones come from `tools/art/place/paving.py`, the stream and the pool behind the cart from `water.py` there. `world/water.gd` is the water in the game (group "water"): `water_at(place)` says how high it stands, `touched(place, strength)` draws rings. `Clearing.camp().water.dip` is the flat stone where a cook kneels. What falls into the water floats, its solid skin lies 3 cm under the surface. The stream's sound is a cut of a CC0 recording, see `assets/place/SOURCES.md`.
 
-The light follows `Night.EVENING` (0 is Hassan's first picture, 1 the second). What stands still gets the sky and the fire from `look/evening.gdshaderinc`, not from lamps; `EVENING_LIGHT` in `clearing.gd` says how light the forest is. The trees are cut into seven slices, so only those in view are drawn.
+What stands still gets the sky, the sun and the fire from `look/evening.gdshaderinc`, not from lamps. The trees are cut into seven slices, so only those in view are drawn.
 
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a" plain     # the grey version, with grey figures for size
     godot res://tests/plan.tscn -- OUT.png 18.2 3.2 plain                    # seen from above
@@ -130,5 +136,16 @@ The light follows `Night.EVENING` (0 is Hassan's first picture, 1 the second). W
 - Sounds: `python3 tools/sound/tripod.py RECORDINGS`, sources in `tripod/sound/SOURCES.md`.
 - `tests/pot_two.sh`: two players see the same swing (run it alone). In tests, `OnTable.ladle(kitchen)` lays the ladle on the table first.
 
+### Day and night
+A day lasts 20 minutes: morning 4, day 6, evening 7, night 3 (`PARTS` in `day/day.gd`). The host's clock counts, friends follow it.
+- Ask `Day.hour`, `Day.number`, `Day.part()`. Signals of the node "Day": `began(part)`, `dawned(number)`. `to_morning()` lets the night fly by, `set_to(hour)` puts the clock there. Nothing in the kitchen waits for it. In tests it stands still at 7.2.
+- For looking at it: the host holds T and the hours fly. That is not part of the game and can go (`SPIN`).
+- What each hour looks like: `TABLE` in `look/hours.gd`, one row for an hour, everything in between is mixed. `look/night.gd` hands it to the sky, the mist, the lamps and all materials.
+- The shade of trees, leaves and the cart comes from 16 pictures of the place as the sun sees it (`assets/place/sun.png`). **After every change of `place.glb`, `leaves.png` or `cart.glb`** take them again, about 20 seconds: `godot res://tests/bake_sun.tscn` and then `godot --headless --import`. `tests/day.tscn` complains when that was forgotten. Its way over the camp is in `look/sun.gd`; the moon takes the same way.
+- Cooks and travelers throw a shade on the ground from the sun and the fire (`past_people` in `look/evening.gdshaderinc`, filled in by `day/day.gd`).
+- `day/voices.gd` says who is heard in the forest at which hour.
+- Two traps of this renderer: colours go to the screen as they are written, only `FOG` is still put through the screen's curve, so `air_to()` takes it out first. And depth runs from 1 (near) to -1 (far) in `POSITION.z`.
+- On a phone the light beams switch themselves off when the picture stays under 27 a second for some seconds.
+
 ## Sounds
-None yet. Only cuts of real CC0 recordings may go in, each with its recording, author, link and licence in a list. Nothing made by code or by AI. The first sounds were made by code and are out; their script is in `../archive/sounds-made-by-code/`.
+In `assets/sound/`, cut by `tools/sound/cut.py`; the sources are listed there. Only cuts of real CC0 recordings may go in, each with its recording, author, link and licence in a list. Nothing made by code or by AI. The first sounds were made by code and are out; their script is in `../archive/sounds-made-by-code/`.

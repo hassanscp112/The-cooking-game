@@ -28,15 +28,17 @@ var _next := 1
 var _wait := 6.0
 var _meals := {}                                         # number -> {bowl: whatever it got, how: it eats that, face, back: where the bowl goes at the end}
 var _asked := {}                                         # number -> true while its hands are out
+var _left := {}                                          # what somebody brought back half full, until a cook has had it in hand. The host's
 
 
 func _boss() -> bool:
 	return kitchen.host()
 
 
-## orders, judging and coins (game/evening/). Without it nobody orders or pays, and taste.gd says how it tastes
+## orders, judging and coins (game/evening/), when it is on. Without it nobody orders or pays, and taste.gd says how it tastes
 func _evening() -> Node:
-	return kitchen.get_node_or_null("Evening")
+	var e := kitchen.get_node_or_null("Evening")
+	return e if e and e.on else null
 
 
 func _all(what: Callable, args: Array) -> void:
@@ -80,6 +82,10 @@ func _process(dt: float) -> void:
 		if _wait <= 0.0:
 			_wait = randf_range(14.0, 30.0)
 			call_one()
+	for id: int in _left.keys():
+		var it := kitchen.thing(id)
+		if it == null or it.holders:
+			_left.erase(id)
 	for n: int in who.keys():
 		var t: Traveler = who[n]
 		if t.state == "waiting" and not _meals.has(n):
@@ -151,9 +157,7 @@ func _served(n: int) -> Item:
 	for it in kitchen.items:
 		if it.holders.is_empty() and it.inside == null and it.carrier == null and it.quiet > 0.35 and Ware.can(it):
 			var p := it.global_position
-			if _evening() and not _evening().meant_for(n, it):
-				continue
-			if p.y > 0.9 and p.z > 0.20 and absf(p.x) < 1.35 and it.global_basis.y.y > 0.9 and _for(who[n], it) and not _in_store(it):
+			if p.y > 0.9 and p.z > 0.20 and absf(p.x) < 1.35 and it.global_basis.y.y > 0.9 and _for(who[n], it) and not _in_store(it) and not _left.has(it.id) and (_evening() == null or _evening().meant_for(n, it)):
 				return it
 	return null
 
@@ -346,6 +350,8 @@ func _on_finished(what: String, n: int) -> void:
 		var it := kitchen.thing(_meals.get(n, {}).get("bowl", -1))
 		if it:
 			t.had.append(it.kind)
+			if what != "empty":
+				_left[it.id] = true
 		_all(_done, [n, _free_place(n), what == "empty", what == "empty" and _more_for(t)])
 	else:
 		_all(_settle, [n, t.sitting > 0.5, free_seat() < 0])
@@ -443,7 +449,7 @@ func _done(n: int, x: float, all_eaten: bool, stays: bool) -> void:
 	t.bring_back(Traveler.before(place), place)
 	while is_instance_valid(t) and t._holding:
 		await get_tree().process_frame
-	if not is_instance_valid(t) or t.state != "free":        # somebody took it out of its hands
+	if not is_instance_valid(t) or t.state != "gave":        # somebody took it out of its hands
 		return
 	if is_instance_valid(b) and b.holders.is_empty():
 		_ours_again(b)
@@ -453,14 +459,14 @@ func _done(n: int, x: float, all_eaten: bool, stays: bool) -> void:
 
 func _what_now(t: Traveler, stays: bool) -> void:
 	await get_tree().create_timer(0.35).timeout
-	if not is_instance_valid(t) or t.state not in ["free", "done"]:
+	if not is_instance_valid(t) or t.state not in ["gave", "done"]:
 		return
 	var e := _evening()
 	if e and e.coins_in(t.number) > 0:
 		t.pay(e.coins_place.bind(t.number))
 		while is_instance_valid(t) and t.state == "paying":
 			await get_tree().process_frame
-		if not is_instance_valid(t) or t.state != "free":
+		if not is_instance_valid(t) or t.state != "paid":
 			return
 	if stays:
 		t.stays = STAYS
@@ -515,7 +521,7 @@ func unpack(w: Dictionary) -> void:
 	for id: int in w.bitten:
 		_bitten.call_deferred(id, w.bitten[id])
 	for g: Array in w.who:
-		if g[2] in ["free", "leaving", "away"]:                 # its back is all there is left to see
+		if g[2] in ["leaving", "away"]:                 # its back is all there is left to see
 			continue
 		var t := _new(g[0], g[1], g[9])
 		t.had.assign(g[10])
@@ -552,5 +558,5 @@ func _go_on(n: int, g: Array) -> void:
 		"settling": t.settle_down()
 		"eating", "done": t.eat_up()
 		"staying": t.stay()
-		"paying": _what_now(t, t.stays > 0.0)
+		"gave", "paying", "paid": _what_now(t, t.stays > 0.0)
 		"returning", "giving": _done(n, meal.get("back", 0.0), false, t.stays > 0.0)

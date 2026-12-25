@@ -6,11 +6,13 @@ extends Node
 ## soup HEAT [..]  a bowl on the counter: heat, salt, burnt          food        a bowl with an onion and a walnut
 ## thing KIND [X Z] glass, tray, plate, skewer or something real like loaf_1, on the counter       tray [N]  a cook brings N glasses over
 ## judge FACE EATS COINS   somebody takes orders and says how the food is: judge salty half 3 (eats: spits, half, all, bounce)
+## orders          the game's own slips, judging and coins
 ## late            whoever waits falls asleep now
 ## bring           the cook carries the bowl over                   say FACE    only the face
 ## who NAME        the next ones look like this        seat / counter   one more, already on its seat, or two steps from the counter
 ## row X Z GAP YAW NAME ...   these stand side by side   arc R FROM TO NAME ...   or round the fire     each FACE FACE ...   and one after the other says this
 ## visor           the first one's loose visor falls shut
+## hour H          the clock is put there
 ## quiet           no fire, no wind: for listening to the rest (record with --write-movie OUT.avi)
 ## grey HIGH BROAD  the next ones are plain figures of this size, 1 1 is the first traveler's
 ## self / follow DX DY DZ HIGH FOV   a camera at the first traveler, turned with it, or going along
@@ -186,11 +188,18 @@ func _do(c: String) -> void:
 				await _carry_over(tray, t)
 		"judge":
 			var e := main.kitchen.get_node_or_null("Evening")
+			if e and not e is Stand.Till:
+				main.kitchen.parts.erase(e)
+				e.name = "Real_Evening"
+				e.free()
+				e = null
 			if e == null:
-				e = Stand.Evening.new()
+				e = Stand.Till.new()
 				main.kitchen.add_child(e)
-			if e is Stand.Evening:
+			if e is Stand.Till:
 				e.says = {face = w[1], eats = w[2], coins = int(w[3]), line = ""}
+		"orders":                                       # the real thing: slips, judging and coins of game/evening/
+			main.kitchen.get_node("Evening").on = true
 		"late":                                         # they have waited long enough to fall asleep
 			for t: Traveler in g.who.values():
 				t.waited = 999.0
@@ -212,6 +221,7 @@ func _do(c: String) -> void:
 			main.title_cam.look_at_from_position(Vector3(float(w[1]), float(w[2]), float(w[3])), Vector3(float(w[4]), float(w[5]), float(w[6])))
 		"bright":                                       # to judge movement, not the look
 			var e: Environment = (main.world.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
+			main.world.find_children("*", "WorldEnvironment", true, false)[0].get_parent().clear_air()
 			e.ambient_light_energy = 3.0
 			e.ambient_light_color = Color.WHITE
 			e.fog_enabled = false
@@ -233,6 +243,9 @@ func _do(c: String) -> void:
 			main.view.use_camera(me.camera)
 		"look":
 			main.view.choose(int(w[1]), false)
+		"hour":                                             # the clock is put there
+			main.kitchen.get_node("Day").set_to(float(w[1]))
+			await get_tree().create_timer(0.3).timeout
 		"shot":
 			_keep("%s/%s.png" % [out, w[1]])
 		"cost":

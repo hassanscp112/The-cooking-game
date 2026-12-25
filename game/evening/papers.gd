@@ -1,0 +1,227 @@
+class_name Papers
+extends Node3D
+## The slips on the counter, and the one you are reading: it comes before your eyes when you look at a slip or at whoever wrote it.
+
+const MODEL := "res://evening/art/evening.glb"
+const DOTS := Vector2i(256, 180)
+const STAYS := 4.5                                           # seconds a new answer shows itself
+const AWAY := 1.5                                            # and a slip that is done with flies in the wind
+
+var kitchen: Kitchen
+var evening: Evening
+var card := Paper.new()
+var reading := -1                                            # whose slip is before your eyes
+var hidden := false                                          # the menu is open, or somebody measures
+var _slips := {}                                             # traveler -> {node, tex, mat, line, part}
+var _news := {}                                              # traveler -> seconds its answer still shows itself
+var _in := 0.0                                               # how far the card has come in
+var _tilt := 0.0
+var _last := -1
+var _t := 0.0
+var _brush: SubViewport
+var _queue: Array[int] = []
+var _busy := false
+
+
+func _ready() -> void:
+	card.visible = false
+	var over := kitchen.view.get_parent() if kitchen.view else null
+	if over:                                                 # over the picture and under the menus, at full size like all words
+		over.add_child.call_deferred(card)
+		over.move_child.call_deferred(card, kitchen.view.get_index() + 1)
+	tree_exiting.connect(func() -> void:
+		if is_instance_valid(card):
+			card.queue_free())
+
+
+## a slip like a little roof, blank until the ink is on it. The traveler can hold it before it lies there
+func paper(n: int) -> MeshInstance3D:
+	if _slips.has(n) and is_instance_valid(_slips[n].node):
+		return _slips[n].node
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://look/world.gdshader")
+	m.set_shader_parameter("paint", preload("res://evening/art/paper.png"))
+	var front := Paint.part(MODEL, "Written")
+	front.material_override = m
+	var back := Paint.part(MODEL, "Blank")
+	back.material_override = Paint.mat("res://evening/art/paper.png", 0.0, Color(0.93, 0.90, 0.86))
+	front.add_child(back)
+	add_child(front)
+	front.visible = false
+	_slips[n] = {node = front, mat = m, away = 0.0}
+	_write(n)
+	return front
+
+
+func lay(n: int, at: Transform3D) -> void:
+	var p := paper(n)
+	if p.get_parent() != self:
+		p.reparent(self)
+	p.global_transform = at
+	p.visible = true
+	Sfx.play("paper", at.origin, 0.6)
+
+
+func has(n: int) -> bool:
+	return _slips.has(n) and _slips[n].node.visible and _slips[n].away == 0.0
+
+
+func at(n: int) -> Vector3:
+	return _slips[n].node.global_position
+
+
+## their answer: it shows itself for a moment, wherever you look
+func answer(n: int) -> void:
+	_news[n] = STAYS
+	_slips.get(n, {}).part = 0.0
+	if _slips.has(n):
+		_write(n)
+		Sfx.play("pencil", at(n), 0.5)
+
+
+func take_away(n: int) -> void:
+	_news.erase(n)
+	if _slips.has(n) and _slips[n].away == 0.0:
+		if _slips[n].node.visible:
+			_slips[n].away = 0.001
+			Sfx.play("paper", at(n), 0.35, 1.2)
+		else:
+			_forget(n)
+
+
+func _forget(n: int) -> void:
+	_slips[n].node.queue_free()
+	_slips.erase(n)
+
+
+func clear() -> void:
+	for n: int in _slips.keys():
+		_forget(n)
+	_news.clear()
+	_queue.clear()
+
+
+# ------------------------------------------------------------ ink on the little ones
+
+func _write(n: int) -> void:
+	if n not in _queue and DisplayServer.get_name() != "headless":
+		_queue.append(n)
+		_next()
+
+
+## one after the other: the picture is drawn once, copied, and then costs nothing any more
+func _next() -> void:
+	if _busy or _queue.is_empty() or not is_inside_tree():
+		return
+	_busy = true
+	if _brush == null:
+		_brush = SubViewport.new()
+		_brush.size = DOTS
+		_brush.disable_3d = true
+		_brush.add_child(Paper.new())
+		add_child(_brush)
+	var n: int = _queue.pop_front()
+	var s: Dictionary = evening.slips.get(n, {})
+	if s and _slips.has(n):
+		(_brush.get_child(0) as Paper).put(s.by, s.say, s.get("line", ""))
+		_brush.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		if not is_inside_tree():
+			return
+		var img := _brush.get_texture().get_image()
+		if img and _slips.has(n):
+			img.convert(Image.FORMAT_RGB8)
+			img.generate_mipmaps()
+			_slips[n].mat.set_shader_parameter("paint", ImageTexture.create_from_image(img))
+	_busy = false
+	_next()
+
+
+# ------------------------------------------------------------ what you read
+
+func _process(dt: float) -> void:
+	_t += dt
+	for n: int in _slips.keys():                             # the wind takes what nobody needs any more
+		var s: Dictionary = _slips[n]
+		if s.has("part"):
+			s.part = minf(1.0, s.part + dt / 1.3)
+		if s.away == 0.0:
+			continue
+		s.away += dt / AWAY
+		var p: Node3D = s.node
+		var w := smoothstep(0.0, 0.4, s.away)
+		p.global_position += Vector3(1.5 + 0.8 * sin(_t * 5.0), 0.75 * (0.55 - s.away) + 0.4 * sin(_t * 8.0) * w, 1.1) * w * dt
+		p.rotate(Vector3(0.6, 1.0, 0.4).normalized(), w * dt * 5.0)
+		p.scale = Vector3.ONE * (1.0 - smoothstep(0.85, 1.0, s.away) * 0.98)
+		if s.away >= 1.0:
+			_forget(n)
+	for n: int in _news.keys():
+		_news[n] -= dt
+		if _news[n] <= 0.0:
+			_news.erase(n)
+	reading = _look()
+	_show(dt)
+
+
+## whose slip you look at, by the slip itself or by its traveler; else the newest answer; else nobody's
+func _look() -> int:
+	var c := kitchen.my_cook()
+	if c == null or hidden:
+		return -1
+	var f := kitchen.flat
+	var a := c.camera.global_position
+	var d := -c.camera.global_basis.z
+	if f and f.by_finger and f.grip:
+		a = c.camera.project_ray_origin(f.at)
+		d = c.camera.project_ray_normal(f.at)
+	var best := -1
+	var least := 1.0
+	for n: int in evening.slips:
+		if has(n):
+			var o := at(n) + Vector3.UP * 0.05 - a
+			var far := o.dot(d)
+			if far > 0.2 and far < 3.2:
+				var off := (o - d * far).length() / (0.085 + far * 0.018)
+				if off < least:
+					least = off
+					best = n
+	if best >= 0:
+		return best
+	least = 0.34
+	for n: int in evening.slips:
+		var t := evening.traveler(n)
+		if t == null or not has(n):
+			continue
+		var high := 1.15 if t.sitting > 0.5 else 1.65
+		var p := Geometry3D.get_closest_points_between_segments(a, a + d * 9.0, t.global_position + Vector3.UP * 0.4, t.global_position + Vector3.UP * high)
+		var off := p[0].distance_to(p[1])
+		if off < least:
+			least = off
+			best = n
+	if best < 0:
+		for n: int in _news:
+			if best < 0 or _news[n] > _news[best]:
+				best = n
+	return best
+
+
+func _show(dt: float) -> void:
+	if reading >= 0 and _last != reading and _in < 0.25:
+		_last = reading
+		_tilt = randf_range(-0.035, 0.035)
+	var want := 1.0 if reading >= 0 and reading == _last else 0.0
+	_in = move_toward(_in, want, dt / (0.16 if want > 0.0 else 0.11))
+	card.visible = _in > 0.0 and card.is_inside_tree()
+	if not card.visible:
+		return
+	var s: Dictionary = evening.slips.get(_last, {})
+	if s:
+		card.put(s.by, s.say, s.get("line", ""), _slips.get(_last, {}).get("part", 1.0))
+	var room := card.get_viewport_rect().size
+	var k := minf(room.y * 0.32 / Paper.SIZE.y, room.x * 0.44 / Paper.SIZE.x)
+	card.size = Paper.SIZE * k
+	card.pivot_offset = card.size * 0.5
+	var e := 1.0 - pow(1.0 - _in, 3.0)
+	card.rotation = _tilt + (1.0 - e) * 0.10
+	card.position = Vector2((room.x - card.size.x) * 0.5, lerpf(-card.size.y * 1.15, room.y * 0.025, e))

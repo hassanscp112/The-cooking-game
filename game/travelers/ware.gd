@@ -149,7 +149,7 @@ static func bite_off(it: Item, share: float) -> void:
 	var long := along.length()
 	along /= long
 	var side: Vector3 = (to_skin.basis * along.cross(s.up)).normalized()
-	var inside: Variant = of(it).inside
+	var inside: Variant = of(it, "bite").inside
 	var out := ArrayMesh.new()
 	for k in whole.get_surface_count():
 		var a := whole.surface_get_arrays(k)

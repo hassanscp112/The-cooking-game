@@ -70,8 +70,9 @@ class Skewer extends Thing:
 
 
 ## stands in for game/evening/: every traveler lays a slip at its own place, and is judged as told
-class Evening extends Node3D:
+class Till extends Node3D:
 	var says := {face = "pleased", eats = "all", coins = 4, line = ""}
+	var on := true
 	var laid: Array[int] = []
 	var paid: Array[int] = []
 	var asked := 0
@@ -79,6 +80,9 @@ class Evening extends Node3D:
 
 	func _init() -> void:
 		name = "Evening"
+
+	func pack() -> Dictionary:
+		return {}
 
 	func meant_for(_n: int, _it: Item) -> bool:
 		return true

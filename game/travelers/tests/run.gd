@@ -153,6 +153,7 @@ func empty() -> void:
 	g.who.clear()
 	g._meals.clear()
 	g._asked.clear()
+	g._left.clear()
 	await wait(0.3)
 
 
@@ -240,8 +241,8 @@ func _scooping() -> void:
 	k.remove_item(plate.id)
 
 
-func evening(says: Dictionary) -> Stand.Evening:
-	var e := Stand.Evening.new()
+func evening(says: Dictionary) -> Stand.Till:
+	var e := Stand.Till.new()
 	e.says = says
 	k.add_child(e)
 	return e
@@ -321,6 +322,9 @@ func _how_much() -> void:
 		check(how + ": so much is left", {spits = left > 0.4 and left < 0.6, half = left > 0.15 and left < 0.45}.get(how, left < 0.05), left)
 		check(how + ": spits once or not at all", spat[0] == 1, spat)
 		check(how + ": hops or doesn't", (highest > 0.10) == (how == "bounce"), highest)
+		var next := guest()
+		await wait(1.5)
+		check(how + ": nobody else takes what is left", next.state == "waiting", next.state)
 		await empty()
 	# half a bread comes back
 	e.says = {face = "bland", eats = "half", coins = 0, line = ""}
@@ -714,6 +718,7 @@ func _sizes() -> void:
 		t.queue_free()
 		g.who.clear()
 		g._meals.clear()
+		g._left.clear()
 		k.tidy()
 		await wait(0.3)
 	g.figure = Figure.build
@@ -746,6 +751,7 @@ func _faces() -> void:
 		t.queue_free()
 		g.who.clear()
 		g._meals.clear()
+		g._left.clear()
 		k.tidy()
 		await wait(0.3)
 

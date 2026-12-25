@@ -688,13 +688,18 @@ func _take_seat(run: int) -> void:
 
 func _order(points: Array, slip: Callable, sheet: Callable, run: int) -> bool:
 	_slip = slip
-	var there := before((slip.call() as Transform3D).origin)
+	var there := before((slip.call() as Transform3D).origin)      # a guess: the host is still thinking about it
 	see(func() -> Variant: return cook.call() if left_to_go() < 5.5 and cook.is_valid() else null)
 	walk(points + Paths.way(points[-1] if points else spot, there), 0.0)
-	if not await _until(func() -> bool: return left_to_go() < 3.4, run): return false
+	if not await _until(func() -> bool: return left_to_go() < 4.2, run): return false
+	var now := before((slip.call() as Transform3D).origin)
+	if now.distance_to(there) > 0.1:
+		walk(Paths.way(spot, now), 0.0)
+		there = now
 	hands[0].go(_in_bag, 0.45)
 	if not await rest(0.50, run): return false
 	_sheet = sheet.call()
+	_sheet.visible = true
 	_sheet_way.jump(_sheet_in_bag)
 	_sheet_way.go(_reading, 0.55)
 	hands[0].jump(_at_sheet)
@@ -702,7 +707,7 @@ func _order(points: Array, slip: Callable, sheet: Callable, run: int) -> bool:
 	_hear("rustle", _sheet_way.now.origin, 0.8)
 	see(func() -> Variant: return _sheet.global_position if is_instance_valid(_sheet) else null)      # reads it once more
 	if not await _arrived(run): return false
-	var now := before((slip.call() as Transform3D).origin)
+	now = before((slip.call() as Transform3D).origin)
 	if now.distance_to(there) > 0.1:                                 # somebody else has laid his there meanwhile
 		walk([now], 0.0)
 		if not await _arrived(run): return false
@@ -792,7 +797,7 @@ func pay(at: Callable) -> void:
 	lean = Vector3.ZERO
 	see(cook if cook.is_valid() else null)
 	hands_free(0.6)
-	state = "free"
+	state = "paid"
 
 
 func _over(at: Callable) -> Transform3D:
@@ -1214,7 +1219,7 @@ func bring_back(from: Vector3, place: Vector3) -> void:
 	_let_go()
 	lean = Vector3.ZERO
 	hands_free(0.6)
-	state = "free"
+	state = "gave"
 
 
 ## a cook takes the empty bowl out of its hands
@@ -1223,7 +1228,7 @@ func relieved() -> void:
 	_let_go()
 	lean = Vector3.ZERO
 	hands_free(0.6)
-	state = "free"
+	state = "gave"
 
 
 ## has it at once, without the reaching

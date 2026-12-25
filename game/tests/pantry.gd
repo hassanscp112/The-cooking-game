@@ -7,7 +7,7 @@ var pantry: Pantry
 
 func tests() -> Array[Callable]:
 	pantry = k.get_node("Pantry")
-	return [_taking, _putting_back, _on_the_ground, _many, _starting_over, _eaten]
+	return [_pictures, _taking, _putting_back, _on_the_ground, _many, _starting_over, _eaten, _coming, _faces, _spoon]
 
 
 func crate(kind: String) -> Pantry.Crate:
@@ -138,6 +138,7 @@ func _eaten() -> void:
 	check("a friend who comes late has the same things", want == got, [want.size(), got.size(), _less(want, got), _less(got, want)])
 	check("among them half a carrot whose rest is eaten", other.thing(a) and other.thing(b) and other.thing(root) == null)
 	check("cut the same", other.thing(b) and absf((other.thing(b) as Food).volume() - (k.thing(b) as Food).volume()) < 1e-9)
+	k.view.use_camera(k.my_cook().camera)
 	other.queue_free()
 	await wait(0.2)
 	check("the beef too", is_instance_valid(it))
@@ -153,3 +154,101 @@ func _list(kk: Kitchen) -> Array:
 
 func _less(a: Array, b: Array) -> Array:
 	return a.filter(func(x: String) -> bool: return x not in b)
+
+
+## No little picture on the slate may hold a cross: a dot with arms of the same length to all four sides and nothing in the corners
+func _pictures() -> void:
+	var bad := []
+	var all := Plugs.lines("chalk")
+	for kind: String in all:
+		var p: Array = all[kind].picture
+		check("seven rows of seven: " + kind, p.size() == 7 and p.all(func(r: String) -> bool: return r.length() == 7))
+		var on := func(x: int, y: int) -> bool: return y >= 0 and y < p.size() and x >= 0 and x < p[y].length() and p[y][x] == "#"
+		for y in p.size():
+			for x in 7:
+				if on.call(x, y) and on.call(x - 1, y) and on.call(x + 1, y) and on.call(x, y - 1) and on.call(x, y + 1) \
+						and not on.call(x - 1, y - 1) and not on.call(x + 1, y - 1) and not on.call(x - 1, y + 1) and not on.call(x + 1, y + 1):
+					bad.append([kind, x, y])
+	check("no picture holds a cross", bad.is_empty(), bad)
+
+
+func _coming() -> void:
+	var before := pantry._here.duplicate()
+	check("in a test version everything is there", before.size() == Pantry.lines().size(), before)
+	pantry.only(["carrot", "salt"])
+	await wait(0.3)
+	check("only two of them", pantry.has("carrot") and pantry.has("salt") and not pantry.has("onion") and pantry.crates.size() == 1 and thing("oil_cruet") == null and thing("salt_cellar") != null)
+	check("the crate that went took its onions along", k.items.all(func(i: Item) -> bool: return i.kind != "onion" or not i.shelved))
+	pantry.bring("onion")
+	pantry.bring(["oil", "potato"])
+	await wait(1.2)
+	check("three more come in a running game", pantry.has("onion") and crate("onion") and full() and thing("oil_cruet") and crate("potato"), pantry._here)
+	pantry.bring("onion")
+	check("twice is once", pantry.crates.size() == 3, pantry.crates.size())
+	pantry.bring("no such food")
+	check("what nobody has made is left out", pantry.crates.size() == 3 and not pantry.has("no such food"))
+	var it: Item = await from_crate("potato") if crate("potato").global_position.x < 1.6 else crate("potato").gives(Vector3.ZERO)
+	check("one can be taken out of the new crate", it and it.kind == "potato", it)
+	var w: Dictionary = bytes_to_var(var_to_bytes(k.whole()))
+	var other := Kitchen.new()
+	other.view = k.view
+	add_child(other)
+	other.become(w)
+	var his: Pantry = other.get_node("Pantry")
+	check("a friend who comes late has the same ones", his._here == pantry._here and _list(k) == _list(other), [his._here, _less(_list(k), _list(other)), _less(_list(other), _list(k))])
+	k.view.use_camera(k.my_cook().camera)
+	other.queue_free()
+	pantry.only(before)
+	await wait(1.0)
+	check("and everything is back", full() and pantry._here == before)
+
+
+func _faces() -> void:
+	var fine := {bad = "", raw = 0.0, over = 0.0, burnt = 0.0, muddy = 0.0, word = "good", kinds = {a = 1, b = 1, c = 1}}
+	var ask := func(change: Dictionary) -> String: return Tasting.face_for(fine.merged(change, true))
+	check("a good soup of three things is a joy", ask.call({}) == "delighted")
+	check("raw meat is not", ask.call({bad = "raw"}) == "disgusted")
+	check("nor far too much salt", ask.call({bad = "salt"}) == "salty")
+	check("a hard carrot", ask.call({raw = 0.6}) == "hard")
+	for word: String in ["bland", "salty", "sour", "bitter", "spicy", "sweet", "fatty", "smoky", "muddy", "good"]:
+		check("a face for " + word, ask.call({word = word}) in Face.FACES, ask.call({word = word}))
+
+
+## with real clicks: dip in, see the face, salt it, see another one
+func _spoon() -> void:
+	var soups: Liquids = k.get_node("Liquids")
+	var tasting := Tasting.at(k)
+	var spoon := thing("tasting_spoon")
+	var pot := thing("pot")
+	await _taste(spoon, pot)
+	check("plain water needs salt", _says(spoon) == "bland", _says(spoon))
+	check("it comes up close to the eyes", k.my_cook().head.distance_to(spoon.global_transform * Tasting.HOLLOW) < 0.22, k.my_cook().head.distance_to(spoon.global_transform * Tasting.HOLLOW))
+	await wait(3.0)
+	check("then it is an ordinary spoon again", not tasting.looking(spoon) and f.hand().held == spoon and not tasting._spoons[spoon.id].mesh.visible)
+	soups.season(pot, {"~salt": soups.brews[pot.id].amount() * 0.05})
+	await _taste(spoon, pot)
+	check("far too much salt is salty", _says(spoon) == "salty", _says(spoon))
+	await click()
+	await wait(0.6)
+	check("another click puts an end to it", not tasting.looking(spoon) and f.hand().held == spoon)
+	var full_: float = soups.brews[pot.id].amount()
+	await stand(-0.35, -1.10, Vector3(-0.105, 0.95, -0.62))
+	await click()
+	await wait(1.0)
+	check("and it can be laid down", f.hand().held == null and spoon.global_position.y > 0.9, spoon.global_position)
+	check("tasting takes nothing worth talking about", absf(full_ - soups.brews[pot.id].amount()) < 5.0)
+
+
+func _says(spoon: Item) -> String:
+	return Tasting.at(k)._spoons.get(spoon.id, {word = "nothing"}).word
+
+
+func _taste(spoon: Item, pot: Item) -> void:
+	await stand(0.0, -1.10, spoon.global_position)
+	if f.hand().held != spoon:
+		await click()
+		await wait(0.7)
+	await stand(0.0, -1.10, pot.global_position + Vector3(0, 0.12, 0))
+	check("over the pot it wants to taste", f.job == "taste", f.job)
+	await click()
+	await wait(2.6)
