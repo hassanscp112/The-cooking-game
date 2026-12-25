@@ -23,7 +23,7 @@ func _do(c: String) -> void:
 		"catat":
 			cat.kit.put(Vector2(float(w[1]), float(w[2])), float(w[3]), w[4])
 		"meet":                                             # it looks at you
-			cat._look(func() -> Variant: return main.kitchen.my_cook().head, 9.0)
+			cat._look([main.kitchen.my_cook().get_instance_id(), "head"], 9.0)
 		"catsay":
 			print("CAT at %.2f %.2f pose %s wants %s way %.2f path %d face %s fond %d in the way %s busy %.1f" % [cat.kit.position.x, cat.kit.position.z, cat.kit.pose, cat.kit.wanted, cat.kit.way, cat.kit.path.size(), cat.kit.face.shown, cat.fond, cat._in_the_way(), cat._busy])
 		"still":

@@ -9,7 +9,8 @@ extends Node3D
 
 const LIKES := ["meat", "lamb", "kebab", "mince", "chicken", "liver", "fish", "carp", "trout", "shrimp", "cream", "cheese"]       # in the name of a thing
 const HATES := ["onion", "garlic", "lemon", "chili", "salt"]
-const FITS := 0.047              # half as wide as what goes through the mouth of the jug
+const FITS := 0.047              # half as wide as what goes in to it,
+const LONG := 0.085              # and half as long
 const SMELLS := 1.1              # metres: so near it notices what somebody holds
 const TAKES := 0.10              # and so near it takes it
 const SIDE := 0.44               # so far beside you it sits,
@@ -31,7 +32,7 @@ var _shy := 0.0                  # something has been in its place for so long
 var _look_again := 0.0
 var _busy := 0.0                 # somebody is with it: it stays
 # everybody's part
-var _at := Callable()            # what it looks at
+var _sees := [0, ""]              # what it looks at: the number of an object and which part of it, or [place, "spot"]
 var _until := 0.0
 var _mood := ""
 var _mood_t := 0.0
@@ -42,6 +43,7 @@ var _tasty: Item
 var _smelt := 0.0                # for so long
 var _asks := 0.0                 # until it mews again
 var _bites := 0.0
+var _lean := 0.0                 # into the hand that pets it
 var _alone := 0.0                # seconds since its cook was at the counter
 var _luck := RandomNumberGenerator.new()
 var _t := 0.0
@@ -261,13 +263,13 @@ func _feel(dt: float) -> void:
 	var awake := kit.pose != "sleep" and kit.wanted != "sleep"
 	if _until <= 0.0 and _held_out <= 0.0:
 		_until = _luck.randf_range(2.2, 6.5)
-		_at = _something()
+		_sees = _something()
 	var g := kit.gaze
-	g.at = _at.call() if _at.is_valid() else null
+	g.at = _seen()
 	g.how = 0.0 if not awake else 0.25 if kit.walking() else 0.75 if kit.pose == "loaf" else 1.0
 	g.nod = 0.10 * sin(_t * 21.0) if _chew > 0.0 else 0.0
-	g.tilt = 0.0 if _mood != "begs" or _mood_t <= 0.0 else 0.30 * sin(_t * 0.9)
-	kit.face.say(_mood if _mood_t > 0.0 else "asleep" if not awake else "drowsy" if kit.pose == "loaf" and _until > 1.0 and not _at.is_valid() else "looks")
+	g.tilt = 0.0 if _mood_t <= 0.0 else 0.30 * sin(_t * 0.9) if _mood == "begs" else _lean if _mood == "happy" else 0.0
+	kit.face.say(_mood if _mood_t > 0.0 else "asleep" if not awake else "drowsy" if kit.pose == "loaf" and _until > 1.0 and g.at == null else "looks")
 	if _purr > 0.0:
 		Sfx.hold("cat", "purr", kit.position + Vector3.UP * 0.08, 0.55 * minf(1.0, _purr), 0.7)
 
@@ -301,15 +303,13 @@ func _smell(dt: float) -> void:
 				_tasty = h.held
 			elif _awful(h.held) and d < 0.27 and kit.pose != "sleep" and _mood != "snubs":
 				feel("snubs", 1.6)
-				var away := kit.mouth() + (kit.mouth() - h.held.global_position).normalized() * 0.5
-				_look(func() -> Variant: return away, 1.6)
+				_look([kit.mouth() + (kit.mouth() - h.held.global_position).normalized() * 0.5, "spot"], 1.6)
 	_smelt = _smelt + dt if _tasty else 0.0
 	if _tasty:
 		if _smelt > 0.9 and kit.settled() and kit.pose in ["sleep", "loaf"] and _leads():
 			_tell(_say_be, ["sit"])
 			_bored = 0.0
-		var it := _tasty
-		_look(func() -> Variant: return it.global_position if is_instance_valid(it) else null, 0.4)
+		_look([_tasty.get_instance_id(), "thing"], 0.4)
 		if kit.pose != "sleep" and _mood_t < 0.2:
 			feel("hunts" if least > 0.55 else "begs", 0.6)
 		if _asks <= 0.0 and least < 0.8 and kit.pose != "sleep":
@@ -317,27 +317,38 @@ func _smell(dt: float) -> void:
 			_hear("mew", kit.mouth(), 0.5)
 
 
-func _look(what: Callable, secs: float) -> void:
-	_at = what
+func _look(what: Array, secs: float) -> void:
+	_sees = what
 	_until = secs
 
 
+## where that is now, or null: things and travelers come and go
+func _seen() -> Variant:
+	if _sees[1] == "spot":
+		return _sees[0]
+	if _sees[1] == "" or not is_instance_id_valid(_sees[0]):
+		return null
+	var o := instance_from_id(_sees[0])
+	match _sees[1]:
+		"head": return (o as Cook).head
+		"hand": return (o as Cook).hands[0].shown.origin
+		"thing": return (o as Node3D).global_position
+	return (o as Node3D).global_position + Vector3.UP * 1.3      # a traveler
+
+
 ## mostly up at a cook; or at a hand, at what lies there, at a traveler, at the fire, at nothing
-func _something() -> Callable:
-	var many: Array[Callable] = []
+func _something() -> Array:
+	var many := [[0, ""], [0, ""], [Clearing.FIRE + Vector3.UP * 0.7, "spot"]]
 	var c := friend()
 	if c and c.head.distance_to(kit.position) < 3.0:
 		for i in 5:
-			many.append(func() -> Variant: return c.head if is_instance_valid(c) else null)
+			many.append([c.get_instance_id(), "head"])
 		for i in 2:
-			many.append(func() -> Variant: return c.hands[0].shown.origin if is_instance_valid(c) else null)
+			many.append([c.get_instance_id(), "hand"])
 	var g := kitchen.get_node_or_null("Guests")
 	if g:
 		for t: Node3D in g.who.values():
-			many.append(func() -> Variant: return t.global_position + Vector3.UP * 1.3 if is_instance_valid(t) else null)
-	many.append(func() -> Variant: return Clearing.FIRE + Vector3.UP * 0.7)
-	for i in 2:
-		many.append(Callable())
+			many.append([t.get_instance_id(), "traveler"])
 	return many.pick_random()
 
 
@@ -349,7 +360,7 @@ func _greet(dt: float) -> void:
 	elif _alone > 0.0 and absf(c.place.x - kit.position.x) < 1.3 and _gap(c) < 0.8:
 		if _alone > 14.0 and kit.pose != "sleep":
 			feel("happy", 2.0)
-			_look(func() -> Variant: return c.head if is_instance_valid(c) else null, 3.0)
+			_look([c.get_instance_id(), "head"], 3.0)
 			_hear("trill", kit.mouth(), 0.55, 1.15)
 		_alone = 0.0
 
@@ -369,7 +380,9 @@ func _stroked(who: int) -> void:
 	_purr = 7.0
 	var c: Cook = kitchen.cooks.get(who)
 	if c:
-		_look(func() -> Variant: return c.head if is_instance_valid(c) else null, 3.0)
+		var by := kit.to_local(c.hands[0].shown.origin).x        # its right is +X
+		_lean = -0.22 * signf(by) if kit.pose != "sleep" else 0.0
+		_look([c.get_instance_id(), "head"], 3.0)
 	if _leads():
 		_busy = 3.0
 		_bored = 0.0
@@ -384,7 +397,7 @@ func _stroked(who: int) -> void:
 func tempt(it: Item) -> void:
 	_held_out = 0.3
 	feel("begs", 0.6)
-	_look(func() -> Variant: return it.global_position if is_instance_valid(it) else null, 0.5)
+	_look([it.get_instance_id(), "thing"], 0.5)
 	if _leads():
 		_busy = 1.0
 
@@ -393,11 +406,20 @@ func reaches(it: Item) -> bool:
 	return it.global_position.distance_to(kit.mouth()) < TAKES + 0.6 * it.wide()
 
 
-## what is too big for the mouth of the jug knocks against it. Cut it smaller
+## a slice goes in edge first, a whole piece of beef doesn't
+func fits(it: Item) -> bool:
+	if it is Food:
+		var h := [it._half.x, it._half.y, it._half.z]
+		h.sort()
+		return h[1] < FITS and h[2] < LONG
+	return it.wide() < FITS
+
+
+## what is too big only knocks against it. Cut it smaller
 func offer(it: Item) -> bool:
-	var fits := it.wide() < FITS
-	_tell(_eaten if fits else _too_big, [it.id, kitchen.me()])
-	return fits
+	var small := fits(it)
+	_tell(_eaten if small else _too_big, [it.id, kitchen.me()])
+	return small
 
 
 ## only who has a thing may give it away

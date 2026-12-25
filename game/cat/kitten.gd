@@ -14,6 +14,7 @@ const INTO := {sit = "sit_down", loaf = "lie_down", sleep = "curl_up", crouch = 
 const OUT_OF := {sit = "stand_up", loaf = "get_up", sleep = "wake", crouch = ""}            # and back again
 const WALK := 0.12 * SIZE        # metres a second at which the paws don't slide
 const RUN := 0.40 * SIZE
+const ROUND := 0.050 * SIZE      # its head is as big as this
 const TURNS := 5.5               # radians a second
 
 var player: AnimationPlayer
@@ -117,6 +118,13 @@ func back(t: float) -> Transform3D:
 	var up := global_basis.y
 	up = (up - along * up.dot(along)).normalized()
 	return Transform3D(Basis(up.cross(-along), up, -along).orthonormalized(), a.lerp(b, k - int(k)) + up * 0.034 * SIZE)
+
+
+## the middle of its head in the world, behind the dark. Its -Z is where it looks
+func head() -> Transform3D:
+	var h := bones.find_bone("head")
+	var g := bones.global_transform * bones.get_bone_global_pose(h) * bones.get_bone_global_rest(h).affine_inverse()
+	return Transform3D(g.basis.orthonormalized(), g * Vector3(0, 0.1315, -0.085))
 
 
 func _joint(n: String) -> Vector3:

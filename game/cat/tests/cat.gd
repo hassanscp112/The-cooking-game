@@ -58,7 +58,7 @@ func _sits_beside_you() -> void:
 	check("sits on the counter beside the cook", on_counter() and beside(0.0) < 0.75 and cat.kit.position.z < 0.0, cat.kit.position)
 	check("on a free place", cat.ways.roomy(cat.kit.at(), 0.02))
 	await wait(1.5)
-	cat._look(func() -> Variant: return c.head, 9.0)
+	cat._look([c.get_instance_id(), "head"], 9.0)
 	await wait(1.0)
 	var see := -(cat.kit.face.global_basis.z)
 	var to := (c.head - cat.kit.mouth()).normalized()
@@ -83,16 +83,16 @@ func _out_of_the_way() -> void:
 	await stand(0.1, -1.10, Vector3(0.1, 1, -0.3))
 	await wait(6.0)
 	var here := cat.kit.position
-	await take(thing("lid"))
-	check("a lid in the hand", f.hand().held and f.hand().held.kind == "lid")
+	var bowl := thing("bowl", 1)
+	await take(bowl)
+	check("a bowl in the hand", f.hand().held == bowl)
 	await stand(here.x, -1.10, here)
 	var was := places()
 	await click()
 	await wait(1.6)
-	var lid := thing("lid")
-	check("what you put down lies where you wanted it", Vector2(lid.global_position.x - here.x, lid.global_position.z - here.z).length() < 0.12 and lid.holders.is_empty(), lid.global_position - here)
+	check("what you put down lies where you wanted it", Vector2(bowl.global_position.x - here.x, bowl.global_position.z - here.z).length() < 0.12 and bowl.holders.is_empty(), bowl.global_position - here)
 	await wait(1.4)
-	check("and the kitten has made room", cat.kit.position.distance_to(lid.global_position) > lid.wide() and cat.ways.roomy(cat.kit.at(), 0.03), cat.kit.position - lid.global_position)
+	check("and the kitten has made room", cat.kit.position.distance_to(bowl.global_position) > bowl.wide() and cat.ways.roomy(cat.kit.at(), 0.03), cat.kit.position - bowl.global_position)
 	check("without pushing anything", moved(was) < 0.004, moved(was))
 
 
@@ -139,7 +139,7 @@ func _bit() -> Food:
 	var cuts := k.get_node("Cuts")
 	var n := Vector3(0, 0, 1)
 	var id := k.new_id()
-	return cuts._split(whole, n, whole.span(n).y - 0.02, id, true, 1)
+	return cuts._split(whole, n, whole.lump.along(n).y - 0.02, id, false, 1)
 
 
 func _fed() -> void:
@@ -152,14 +152,11 @@ func _fed() -> void:
 	check("a slice of beef in the hand", f.hand().held == bit, bit.wide())
 	check("it begs", cat.kit.face.shown in ["begs", "hunts"], cat.kit.face.shown)
 	var id := bit.id
-	var fits := bit.wide() < Cat.FITS
+	check("that it can eat", cat.fits(bit) and not cat.fits(thing("meat")), [bit._half, (thing("meat") as Food)._half])
 	await _to_the_cat()
 	check("beef on it means: feed", f.job == "feed", f.job)
 	await click()
 	await wait(2.2)
-	if not fits:
-		check("a whole slice is too big", k.thing(id) != null)
-		return
 	check("it is gone, into the dark", k.thing(id) == null and f.hand().held == null)
 	check("it eats", cat.kit.face.shown in ["eats", "happy"], cat.kit.face.shown)
 

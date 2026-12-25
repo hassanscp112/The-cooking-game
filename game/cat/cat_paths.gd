@@ -3,11 +3,11 @@ extends RefCounted
 ## Where on the counter a kitten fits, and how it gets there between everything that stands around.
 ## It asks the solid shapes, so it knows every station, crate and bowl without a list, also those that are built later.
 
-const CELL := 0.07
-const HALF := Vector2(1.61, 0.665)               # so far out its feet may stand
+const CELL := 0.06                              # so fine that the narrow way between the board and the edge counts
+const HALF := Vector2(1.62, 0.665)               # so far out its feet may stand
 const LOW := 0.055                               # it steps over a spoon and walks across a board
 const TALL := 0.27
-const AT_ONCE := 14                              # places looked at in one physics step: the whole counter in about a second
+const AT_ONCE := 18                              # places looked at in one physics step: the whole counter in about a second
 const SITS := 0.125                              # round place it needs to sit or lie in
 const STEP := 5.0                                # a detour as long as this is better than a step onto something
 
