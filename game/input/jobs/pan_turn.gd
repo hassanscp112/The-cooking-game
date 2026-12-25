@@ -8,16 +8,20 @@ const HOLDS := 0.34              # held still so long: it is to be lifted
 const SLIDES := 0.13             # seconds until the blade is under it
 const TURNS := 0.34
 const MOST := 12                 # pieces on the blade
+const WIDE := 0.032              # wider than this it goes over alone, smaller ones go by the bladeful
 
 enum { DOWN, PUSH, FLIP, LIFT, LAY }
 
 var _pan: Item                   # the pan, or whatever something is laid down in or on
 var _state := DOWN
 var _t := 0.0
+var _high := 0.0                 # so far above the iron the blade goes under it
 var _at := Vector3.ZERO          # under the middle of the blade, in the pan's own space
 var _want := Vector3.ZERO
 var _from := Vector3.ZERO
 var _under := PackedInt32Array()
+var _from_seat: Array[Transform3D] = []      # where they lay when the blade got under them, seen from it
+var _to_seat: Array[Transform3D] = []        # and where they lie on it
 var _roll := 0.0
 var _up := 0.0
 var _moved := 0.0
@@ -130,6 +134,7 @@ func begin(on: Item, at: Vector3) -> void:
 	_did = false
 	_roll = 0.0
 	_up = 0.0
+	_high = 0.0
 	_under = []
 	if not f.hand().held.cargo.is_empty():
 		_state = LAY
@@ -197,16 +202,30 @@ func _go_under(what: int) -> void:
 	_state = what
 	_t = 0.0
 	var first := some[0]
+	if first.flat < WIDE:                                      # a crumb on an egg: you mean the egg
+		for b in some:
+			if b.flat >= WIDE and _apart(t, b, first) < b.flat * 0.85 and b.at.origin.y < first.at.origin.y:
+				first = b
+				break
 	var l := t.now.affine_inverse() * first.at.origin
+	_high = maxf(0.0, l.y - first.tall - t.ground(Vector2(l.x, l.z).length()).x - 0.002) if first.under else 0.0      # it lies on another one: between the two
 	_want = Vector3(l.x, 0, l.z).limit_length(_room())
 	_from = _at
 	_side = -1.0 if l.dot(_pan.global_basis.inverse() * f.cook.facing().x) > 0.0 else 1.0      # it turns towards the middle
 	_under = [first.id]
-	if first.flat < 0.032:
+	if first.flat < WIDE:
 		for b in t.around(first.at.origin, 0.026 if what == FLIP else 0.040):
-			if b != first and b.flat < 0.032 and _under.size() < MOST:
+			if b != first and b.flat < WIDE and _under.size() < MOST:
+				_under.append(b.id)
+	else:                                                      # what lies on it comes along
+		for b in t.around(first.at.origin, 0.0):
+			if b != first and b.under and b.flat < WIDE and b.at.origin.y > first.at.origin.y and _apart(t, b, first) < first.flat * 0.85 and _under.size() < MOST:
 				_under.append(b.id)
 	_frying().under(_pan, _under)
+
+
+static func _apart(t: Tumble, a: Tumble.Bit, b: Tumble.Bit) -> float:
+	return ((t.now.affine_inverse().basis * (a.at.origin - b.at.origin)) * Vector3(1, 0, 1)).length()
 
 
 ## it comes from your side, low, and is under it
@@ -214,7 +233,7 @@ func _slide_in(s: float) -> Transform3D:
 	var back := _pan.global_basis.inverse() * _back()
 	var start := _want + Vector3(back.x, 0, back.z) * 0.055
 	_at = _from.lerp(start, minf(1.0, s * 2.0)) if s < 0.5 else start.lerp(_want, s * 2.0 - 1.0)
-	return _pose(_at, 0.018 * (1.0 - minf(1.0, s * 2.2)), 0.0)
+	return _pose(_at, _high + 0.018 * (1.0 - minf(1.0, s * 2.2)), 0.0)
 
 
 func _flip() -> Transform3D:
@@ -229,7 +248,7 @@ func _flip() -> Transform3D:
 	_up = 0.060 * smoothstep(0.0, 0.30, s) + 0.02 * smoothstep(0.4, 1.0, s)
 	if s >= 1.0:
 		_over = true
-	return _pose(_at - (_pan.global_basis.inverse() * f.cook.facing().x) * _side * 0.03 * smoothstep(0.1, 0.5, s), _up, _roll)
+	return _pose(_at - (_pan.global_basis.inverse() * f.cook.facing().x) * _side * 0.03 * smoothstep(0.1, 0.5, s), _high + _up, _roll)
 
 
 func _lift() -> Transform3D:
@@ -239,9 +258,11 @@ func _lift() -> Transform3D:
 		_did = true
 		var t: Tumble = _frying().pans[_pan.id]
 		var it := f.hand().held
-		var blade := _pose(_at, 0.0, 0.0)
+		var blade := _pose(_at, _high, 0.0)
 		var ids := PackedInt32Array()
 		var seats: Array[Transform3D] = []
+		_from_seat = []
+		var sinks := 0.0                                       # the first one settles on the blade, and the others with it
 		for id in _under:
 			var b := t.find(id)
 			if b:
@@ -249,17 +270,32 @@ func _lift() -> Transform3D:
 				var half := b.tall
 				var mid := blade.affine_inverse() * b.at.origin
 				# nothing hangs in the air or in the iron of the blade, and small ones stay on it
-				var keep := Vector3(clampf(mid.x, -0.030, 0.030) if b.flat < 0.032 else mid.x * 0.4, maxf(mid.y, 0.003 + half), clampf(mid.z, -0.036, 0.030) if b.flat < 0.032 else mid.z * 0.4)
-				s.origin += keep - mid
+				var keep := Vector3(clampf(mid.x, -0.030, 0.030) if b.flat < WIDE else mid.x * 0.4, maxf(mid.y - sinks, 0.003 + half) if ids else 0.003 + half, clampf(mid.z, -0.036, 0.030) if b.flat < WIDE else mid.z * 0.4)
+				if ids.is_empty():
+					sinks = maxf(0.0, mid.y - keep.y)
+				_from_seat.append(s)
+				# what stood on its edge lies down on the blade
+				var lies := Basis()
+				var thin := (blade.basis.inverse() * b.at.basis)[b.half.min_axis_index()].normalized()
+				if b.half[b.half.min_axis_index()] < b.flat * 0.7 and absf(thin.y) < 0.85:
+					lies = Basis(Quaternion(thin, Vector3.UP * (1.0 if thin.y >= 0.0 else -1.0)))
+					keep.y = 0.003 + b.half[b.half.min_axis_index()]
+				s = Transform3D(lies, keep) * Transform3D(Basis(), -mid) * s
 				ids.append(id)
 				seats.append(s)
+		_to_seat = seats
 		_frying().lift(_pan, it, ids, seats)
 		Sfx.buzz(10)
+	var on := f.hand().held.cargo
+	if on.size() == _to_seat.size():                           # they don't jump there
+		var k := smoothstep(0.0, 0.16, _t - SLIDES * 1.5)
+		for i in on.size():
+			on[i].seat = _from_seat[i].interpolate_with(_to_seat[i], k)
 	var s2 := smoothstep(0.0, 0.30, _t - SLIDES * 1.5)
 	_up = 0.10 * s2
 	if s2 >= 1.0:
 		_over = true
-	return _pose(_at, _up, 0.0)
+	return _pose(_at, _high + _up, 0.0)
 
 
 # ---------------------------------------------------------------- laying it down

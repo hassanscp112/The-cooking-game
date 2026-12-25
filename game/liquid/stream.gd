@@ -5,15 +5,18 @@ extends MeshInstance3D
 
 signal landed(at: Vector3, speed: Vector3, ml: float)
 
-const KNOTS := 28
+const KNOTS := 36
 const SIDES := 8
 const BEAT := 1.0 / 60.0         # a knot this often
 const FAT := 1.35                # a little more than life
+const SLOW := 0.13               # so much slower than water honey falls
+const COILS := 19                # that many of the knots lie in folds where it comes down
 static var _net: ArrayMesh
 
 var mat := ShaderMaterial.new()
 var busy := false                # something is in the air
 var floor_y := func(_p: Vector3) -> float: return Kitchen.TOP
+var folds := 0.0                 # 1: honey. It comes down slowly and lays itself in rings
 var _knots := []                 # [place, speed, ml a second, lip half width, age, new, the first of its own piece]
 var _wait := 0.0
 
@@ -64,7 +67,7 @@ func pour(lip: Vector3, out: Vector3, rate: float, half: float, across: Vector3,
 	for i in n:                                              # more than one in a slow frame: spread them out
 		var ago := BEAT * (n - 1 - i) + _wait
 		var from := lip.lerp(_lip_was if _lip_was != Vector3.INF else lip, clampf(ago / maxf(dt, 0.001), 0.0, 1.0))
-		_knots.append([from + out * ago + Vector3.DOWN * 4.9 * ago * ago, out + Vector3.DOWN * 9.8 * ago, rate, half, ago, true, apart])
+		_knots.append([from + out * ago + Vector3.DOWN * 0.5 * _pull() * ago * ago, out * lerpf(1.0, 0.25, folds) + Vector3.DOWN * _pull() * ago, rate, half, ago, true, apart])
 		apart = false
 	_lip_was = lip
 	_lip = lip
@@ -76,6 +79,10 @@ var _lip_was := Vector3.INF
 var _open := false
 
 
+func _pull() -> float:
+	return 9.8 * lerpf(1.0, SLOW, folds)
+
+
 func frame(dt: float) -> void:
 	if not _open:
 		_lip_was = Vector3.INF
@@ -84,7 +91,7 @@ func frame(dt: float) -> void:
 		if k[5]:                                             # only just left the lip, already where it belongs
 			k[5] = false
 			continue
-		k[1] += Vector3.DOWN * 9.8 * dt
+		k[1] += Vector3.DOWN * _pull() * dt
 		k[0] += k[1] * dt
 		k[4] += dt
 	while _knots.size() > 0:
@@ -123,8 +130,10 @@ func _draw(open: bool) -> void:
 	for i in range(1, m):
 		if line[i][6]:
 			ends.append(i - 1)
+	var coils := COILS if folds > 0.3 and _under else 0
+	var round_ := fmod(Time.get_ticks_msec() * 0.001 * 9.0, TAU)
 	for i in KNOTS:
-		var f := (m - 1.0) * i / (KNOTS - 1.0) if m > 1 else 0.0
+		var f := (m - 1.0) * maxf(i - coils, 0.0) / (KNOTS - 1.0 - coils) if m > 1 else 0.0
 		var k: Array = line[mini(int(f), m - 1)]
 		var o: Array = line[mini(int(f) + 1, m - 1)]
 		var t := f - int(f)
@@ -145,10 +154,21 @@ func _draw(open: bool) -> void:
 		# as much soup passes everywhere: faster means thinner. A wide lip gives a sheet, which pulls itself together to a rope
 		# and swings a little wider and narrower on the way
 		var r := sqrt(rate * 1e-6 / maxf(v, 0.25) / PI) * FAT
-		var half: float = maxf(r, r + (float(k[3]) - r) * exp(-age * 10.0) * cos(age * 21.0))
+		var half: float = maxf(r, r + (float(k[3]) - r) * exp(-age * 10.0) * lerpf(cos(age * 21.0), 1.0, folds))
 		if float(k[3]) > r:
 			half = maxf(half, r * 0.72)
 		var depth := clampf(r * r / half, 0.0009, half)
+		if folds > 0.3:
+			half = lerpf(half, maxf(r, half * 0.4), folds)
+			depth = lerpf(depth, half, folds)
+			if coils:                                        # the string goes round and round just over the place where it lands
+				var c := float(coils - i)
+				var up := p.y - (_under[0] as Vector3).y if c <= 0.0 else 0.0
+				var ring := 0.0150 * folds * smoothstep(0.07, 0.0, up) * (1.0 if c <= 0.0 else 0.85 + 0.6 * c / coils)
+				var a_ := round_ - up * 38.0 - maxf(c, 0.0) * 0.62
+				p += Vector3(cos(a_), 0.0, sin(a_)) * ring + Vector3.UP * (0.015 * folds * (1.0 - maxf(c, 0.0) / coils) * smoothstep(0.05, 0.0, up))
+				if c > 0.0:
+					end *= 1.0 - 0.55 * c / coils                  # and sinks in
 		a.append(Vector4(p.x, p.y, p.z, maxf(half * end, 0.0001)))
 		b.append(Vector4(maxf(depth * end, 0.0001), fmod(Time.get_ticks_msec() * 0.001, 500.0) - age, rate, 0))
 	mat.set_shader_parameter("knots", a)

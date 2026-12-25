@@ -157,11 +157,29 @@ func _full() -> void:
 		t.pop("penny_bun" if t.things.any(func(e: Dictionary) -> bool: return e.kind == "penny_bun") else "")
 
 
+## places on the cook's side of the counter, the ones with most room first
+func bare_table() -> Array:
+	var all := []
+	for i in 29:
+		for z: float in [-0.60, -0.50, -0.40]:
+			var p := Vector3(-1.40 + i * 0.10, Kitchen.TOP, z)
+			var room := 1.5 - absf(p.x)
+			for it in k.items:
+				if absf(it.global_position.y - Kitchen.TOP) < 0.3:
+					room = minf(room, Vector2(it.global_position.x - p.x, it.global_position.z - p.z).length() - it.wide())
+			all.append([room, p])
+	all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	return all.map(func(a: Array) -> Vector3: return a[1])
+
+
 func _tip() -> void:
 	var t := mine()
 	var kinds := t.things.map(func(e: Dictionary) -> String: return e.kind)
-	k.my_cook().place = Vector2(0.50, -1.2)
-	await look(Vector3(0.50, Kitchen.TOP, -0.56))
+	for p: Vector3 in bare_table().slice(0, 12):             # coals or a slate may stand there
+		k.my_cook().place = Vector2(p.x, -1.2)
+		await look(p)
+		if f.job == "pour":
+			break
 	check("over the table it can be tipped out", f.job == "pour", [f.job, f.over])
 	var before := k.items.size()
 	await press()
@@ -190,7 +208,7 @@ func _put_in() -> void:
 	check("one of them in the hand", f.hand().held != null, f.hand().held)
 	if f.hand().held == null:
 		return
-	k.my_cook().place = Vector2(0.45, -3.4)
+	k.my_cook().place = Vector2(0.1, -2.0)
 	k.my_cook().pitch = -1.3
 	await wait(1.0)
 	check("it can go back into the basket on your arm", f.job == "put", [f.job, f.over])
@@ -243,8 +261,8 @@ func _ground() -> void:
 	await wait(0.7)
 	await calm()
 	check("with things in it, its handle puts it on your arm", mine() == t, [f.job, f.over, f.hand().held])
-	k.my_cook().place = Vector2(2.6, -2.4)
-	await look(Vector3(3.1, 0, -3.0) if Clearing.water_at(Vector2(3.1, -3.0)) < Clearing.high(Vector2(3.1, -3.0)) else Vector3(3.3, 0, -2.0))
+	k.my_cook().place = Vector2(0, 7.6)
+	await look(Vector3(0, 0, 8.3))
 	check("the ground takes it", f.job == "put", [f.job, f.over, f._hit.get("position")])
 	await press()
 	await wait(0.8)
@@ -263,6 +281,14 @@ func _swap() -> void:
 	await wait(0.7)
 	await calm()
 	check("the other one on your arm", mine() == u)
+	k.my_cook().place = Vector2(-2.5, 8)
+	var takes := []
+	for deep: float in [-1.0, -1.15, -1.3]:                  # it hangs before your eyes then, and still you mean the ground
+		k.my_cook().pitch = deep
+		await wait(0.5)
+		if f.job == "take":
+			takes.append([deep, f.over])
+	check("looking down past an empty basket on your arm never takes hold of it", u.things.size() > 0 or takes.is_empty(), takes)
 	await stand(t.global_position, 0.8, Vector2(0.3, 1))
 	await look(t.global_transform * Vector3(0, Trug.HANDLE - 0.01, 0))
 	await press()

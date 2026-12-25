@@ -14,9 +14,27 @@ const SHAPES := {
 	peas = Vector4(0.0046, 0.0044, 0.0046, 0.1),
 	lump = Vector4(0.0100, 0.0068, 0.0084, 1.0),
 	flour = Vector4(0.0060, 0.0012, 0.0050, 1.0),
+	egg_white = Vector4(0.0200, 0.0006, 0.0036, 1.0),
+	egg_yolk = Vector4(0.0180, 0.0006, 0.0030, 1.0),
+	cream = Vector4(0.0050, 0.0009, 0.0036, 1.0),
+	burnt = Vector4(0.0052, 0.0007, 0.0036, 1.0),
+	beef = Vector4(0.0100, 0.0013, 0.0015, 0.8),
+	lamb = Vector4(0.0100, 0.0013, 0.0015, 0.8),
+	chicken = Vector4(0.0100, 0.0014, 0.0018, 0.8),
+	carp = Vector4(0.0078, 0.0018, 0.0052, 0.8),
+	tomato = Vector4(0.0070, 0.0010, 0.0050, 1.0),
+	onion = Vector4(0.0090, 0.0010, 0.0026, 0.8),
+	potato = Vector4(0.0058, 0.0044, 0.0050, 1.0),
+	pumpkin = Vector4(0.0056, 0.0040, 0.0048, 1.0),
 }
 ## what they look like in there, where that is not the colour of a dry heap: [raw, done]
 const COLOURS := {
+	carrot = [Color(0.94, 0.60, 0.24), Color(0.95, 0.66, 0.32)],
+	beef = [Color(0.62, 0.36, 0.24), Color(0.62, 0.43, 0.28)],
+	lamb = [Color(0.64, 0.40, 0.27), Color(0.64, 0.46, 0.31)],
+	tomato = [Color(0.88, 0.30, 0.14), Color(0.88, 0.38, 0.18)],
+	beetroot = [Color(0.62, 0.12, 0.24), Color(0.64, 0.18, 0.28)],
+	egg_yolk = [Color(0.95, 0.76, 0.32), Color(0.97, 0.87, 0.55)],
 	lentils = [Color(0.88, 0.60, 0.30), Color(0.92, 0.76, 0.42)],
 	lump = [Color(0.95, 0.92, 0.82), Color(0.95, 0.89, 0.72)],
 	peas = [Color(0.42, 0.62, 0.20), Color(0.52, 0.68, 0.24)],
@@ -25,11 +43,16 @@ const COLOURS := {
 	dill = [Color(0.40, 0.66, 0.20), Color(0.38, 0.45, 0.13)],
 	mint = [Color(0.34, 0.63, 0.26), Color(0.34, 0.40, 0.13)],
 }
+## how much one of these is bent
+const BENDS := {egg_white = 1.2, egg_yolk = 1.2, beef = 0.30, lamb = 0.30, chicken = 0.25, onion = 0.45, tomato = 0.35, burnt = 0.35, cream = 0.45, carp = 0.2}
+## and these lie on top of the soup by themselves
+const LIGHT := ["cream", "egg_white", "egg_yolk", "burnt", "carp"]
 const HERB := Vector4(0.0040, 0.0007, 0.0024, 0.8)
 const CRUMB := Vector4(0.0040, 0.0030, 0.0034, 0.8)
 const SWELLS := 0.22             # so much longer, wider and higher it is when it is done
 
 static var _bean: ArrayMesh
+static var _string: ArrayMesh    # with more joints
 
 var mat := ShaderMaterial.new()
 var _roll := 0.0
@@ -41,7 +64,8 @@ var _room := 0
 ## `side`: how many dots of the soup's picture each of its corners has for them, 0: there is no picture
 func _init(side: int, dots: int) -> void:
 	if _bean == null:
-		_bean = _make()
+		_bean = _make([-0.55, 0.55])
+		_string = _make([-0.86, -0.62, -0.36, -0.12, 0.12, 0.36, 0.62, 0.86])
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
@@ -92,17 +116,22 @@ static func corner(dots: int) -> int:
 
 
 ## a bean, one long and one thick in each direction from its middle
-static func _make() -> ArrayMesh:
+static func _make(joints: Array) -> ArrayMesh:
 	var v := PackedVector3Array([Vector3.LEFT])
 	var t := PackedInt32Array()
-	for x: float in [-0.55, 0.55]:
+	for x: float in joints:
 		for s in 5:
-			var a := TAU * s / 5.0 + (0.6 if x > 0.0 else 0.0)
-			v.append(Vector3(x, cos(a) * 0.92, sin(a) * 0.92))
+			var a := TAU * s / 5.0 + (0.6 if x > 0.0 and joints.size() == 2 else 0.0)
+			var wide := 0.92 if joints.size() == 2 else 1.0 - 0.45 * x * x
+			v.append(Vector3(x, cos(a) * wide, sin(a) * wide))
 	v.append(Vector3.RIGHT)
+	var end := v.size() - 1
 	for s in 5:
 		var n := (s + 1) % 5
-		t.append_array([0, 1 + s, 1 + n, 1 + s, 6 + s, 1 + n, 1 + n, 6 + s, 6 + n, 11, 6 + n, 6 + s])
+		t.append_array([0, 1 + s, 1 + n, end, end - 5 + n, end - 5 + s])
+		for j in joints.size() - 1:
+			var o := 1 + j * 5
+			t.append_array([o + s, o + 5 + s, o + n, o + n, o + 5 + s, o + 5 + n])
 	var n := PackedVector3Array()
 	for p in v:
 		n.append(p.normalized())
@@ -130,12 +159,16 @@ func show_brew(b: Brew, wide: float, f: Flow, boil: float, dt: float) -> void:
 	if not visible:
 		_shown = 0.0
 		return
-	var hold := smoothstep(0.10, 0.40, part) * 0.7 + smoothstep(0.35, 0.9, b.thick()) * 0.8       # thick soup carries them, and where there are many some lie on top
+	var light := 0.0
+	for food: String in LIGHT:
+		light += b.grams_of(food) * 0.9 / maxf(b.swim_ml(), 0.1)
+	var hold := light * 0.85 + smoothstep(0.10, 0.40, part) * 0.7 + smoothstep(0.35, 0.9, b.thick()) * 0.8       # thick soup carries them, and where there are many some lie on top
 	var stir := f.wild * 1.6 if f else 0.0
 	_up = lerpf(_up, clampf(maxf(hold, 0.28) + stir + boil * 1.4, 0.0, 1.0), 1.0 - exp(-dt * (2.5 if stir + boil > 0.3 else 0.35)))
 	_roll += dt * (0.02 * minf(1.0, f.busy * 4.0) + 0.05 * minf(stir, 1.5) + 0.22 * boil * (1.0 - 0.6 * minf(b.thick(), 1.0)) if f else 0.0)
 	var kinds := PackedVector4Array()
 	var shapes := PackedVector4Array()
+	var bends := Vector4.ZERO
 	var n := 0.0
 	var room := PI * wide * wide
 	var foods := b.swimmers()
@@ -144,11 +177,13 @@ func show_brew(b: Brew, wide: float, f: Flow, boil: float, dt: float) -> void:
 		var ml := Brew.room_of("%" + food, b.grams_of(food)) + b.water_in(food)
 		var s := shape_of(food, b.done_of(food))
 		var one := 4.2 * s.x * s.y * s.z * 1e6
-		var covers := minf(1.7 * pow(ml / all, 0.75), 0.9) * room / (PI * s.x * s.z)
+		var covers := minf((4.5 if food in LIGHT else 1.7) * pow(ml / all, 0.75), 0.9) * room / (PI * s.x * s.z)
 		n += minf(covers, ml / one)                          # no more of them than there are
 		var c := colour_of(food, b.done_of(food))
 		kinds.append(Vector4(c.r, c.g, c.b, n))
+		bends[shapes.size()] = BENDS.get(food, 0.0)
 		shapes.append(s)
+	multimesh.mesh = _string if bends != Vector4.ZERO else _bean
 	for i in kinds.size():
 		kinds[i].w /= maxf(n, 0.001)
 	while kinds.size() < PER:
@@ -159,6 +194,7 @@ func show_brew(b: Brew, wide: float, f: Flow, boil: float, dt: float) -> void:
 	multimesh.visible_instance_count = clampi(roundi(_shown), 1 if n > 0.5 else 0, _room)
 	mat.set_shader_parameter("kinds", kinds)
 	mat.set_shader_parameter("shapes", shapes)
+	mat.set_shader_parameter("bends", bends)
 	mat.set_shader_parameter("up", _up)
 	mat.set_shader_parameter("roll", _roll)
 

@@ -8,20 +8,6 @@ func _fry() -> Frying:
 	return main.kitchen.get_node("Frying")
 
 
-func _mix(g: float, holds: float) -> void:
-	var k := main.kitchen
-	var m := k.get_node_or_null("Mortars")
-	if m == null:
-		m = load("res://tests/pan_mix.gd").new()
-		m.name = "Mortars"
-		k.add_child(m)
-	m.holds = holds
-	for o in k.items:
-		if o.kind == "bowl":
-			m.left[o.id] = g
-			break
-
-
 func _do(line: String) -> void:
 	var w := line.split(" ", false)
 	if w.is_empty():
@@ -74,19 +60,17 @@ func _do(line: String) -> void:
 				await get_tree().process_frame
 		"state":                                             # state NAME: everything about the pan that has to be alike at every table
 			_state(w[1])
-		"mix":                                               # mix GRAMS [HOLDS]: one of the bowls is full of falafel mix
-			_mix(float(w[1]), float(w[2]) if w.size() > 2 else 0.9)
+		"mix":                                               # mix GRAMS: a bowl of falafel mix stands next to the pan
+			PanMix.bowl(k, float(w[1]))
 		"load":                                              # load N: so many are in the falafel maker
-			_mix(1.0, 0.9)
 			var m: Mould = k.items.filter(func(o: Item) -> bool: return o is Mould)[0]
-			m.heap_up(k.get_node("Mortars")._what(100.0), int(w[1]))
+			m.heap_up(PanMix.handful(100.0), int(w[1]))
 		"falafel":                                           # falafel N [HOLDS]: so many lie in the pan
-			_mix(1.0, float(w[2]) if w.size() > 2 else 0.9)
 			for i in int(w[1]):
 				var a := i * 2.4
 				var p := InPan.pan(k).global_position + Vector3(cos(a), 0, sin(a)) * 0.092 * sqrt((i + 0.3) / float(w[1])) + Vector3.UP * 0.05
 				var o := k.make("falafel", k.new_id(), Transform3D(Basis(Vector3.UP, a), p)) as Falafel
-				o.made_of(k.get_node("Mortars")._what(25.0), 25.0)
+				o.made_of(PanMix.handful(25.0, float(w[2]) if w.size() > 2 else 0.9), 25.0)
 				o.fly(Vector3.DOWN * 0.2, Vector3.ZERO)
 		"batter":                                            # batter ML: beaten eggs are poured into the pan
 			k.get_node("Liquids").fill(InPan.pan(k), {egg_white = float(w[1]) * 0.67, egg_yolk = float(w[1]) * 0.33}, 18.0)

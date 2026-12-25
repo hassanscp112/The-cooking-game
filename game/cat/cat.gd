@@ -169,16 +169,16 @@ func _in_the_way() -> bool:
 ## from where it would hide this thing from a cook who stands here: a line from the thing towards the eyes, as the cook stands and not as it bends.
 ## Nothing for what is far away
 func _veil(cook: Vector2, it: Item) -> PackedVector2Array:
-	if it.holders or it.inside or not it.is_visible_in_tree():      # what lies in a bowl counts with its bowl
-		return PackedVector2Array()
 	var p := it.global_position
-	var top := (it.skin.global_transform * it.skin.get_aabb()).end.y * 0.7 + p.y * 0.3      # where one looks to take it
-	var low := HIGH + Kitchen.TOP - top
-	if absf(p.y - Kitchen.TOP) > 0.3 or low < 0.0 or EYES < top + low + 0.05:
-		return PackedVector2Array()
 	var a := Vector2(p.x, p.z)
 	var to := cook - a
-	if to.length() > 1.4:
+	if absf(p.y - Kitchen.TOP) > 0.3 or to.length_squared() > 1.96:       # first what costs nothing: there are hundreds of things
+		return PackedVector2Array()
+	if it.holders or it.inside or not it.is_visible_in_tree():      # what lies in a bowl counts with its bowl
+		return PackedVector2Array()
+	var top := (it.skin.global_transform * it.skin.get_aabb()).end.y * 0.7 + p.y * 0.3      # where one looks to take it
+	var low := HIGH + Kitchen.TOP - top
+	if low < 0.0 or EYES < top + low + 0.05:
 		return PackedVector2Array()
 	return PackedVector2Array([a, a + to * (low / (EYES - top))])
 

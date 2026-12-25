@@ -474,6 +474,7 @@ func becomes(was: Dictionary) -> void:
 	kneaded = was.kneaded
 	floury = was.floury
 	mass = 0.001 * grams
+	card.eaten = {how = "bite", from = Vector3(0, 0, -half.y), to = Vector3(0, 0, half.y)}
 	baking = Baking.new()
 	_edge_cells()
 	skin.mesh = make_net(_rim)

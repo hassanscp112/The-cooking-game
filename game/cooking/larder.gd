@@ -14,30 +14,31 @@ class_name Larder
 ## fills   how filling 100 g are: 0 water, 1 vegetables, 2 meat and bread, 3 lentils and rice
 ## soaks   how many millilitres of soup or oil 100 g can take up
 ## gives   what part of its taste goes into the soup by the time it is done
+## falls   boiled longer than this (see Morsel.done: 1 is just right, 2 the end) it falls to pieces when somebody stirs, see Stew. 0: never
 ## fresh   good to eat without any cooking, on a plate; in a hot soup it still counts as raw
 ## flows   it is poured: one gram of it is one millilitre in a Brew. Of everything else the soup only holds the juice
 ##
 ## Never in here: pork, alcohol, vinegar, cloves, nutmeg, anything from the sea but fish with scales and shrimp.
 
-const PLAIN := {tastes = {}, raw = {}, over = {}, secs = 0.0, lasts = 2.5, fat = 0.0, wet = 0.0, risky = false, fills = 1.0, soaks = 0.0, gives = 0.6, fresh = false, flows = false}
+const PLAIN := {tastes = {}, raw = {}, over = {}, secs = 0.0, lasts = 2.5, fat = 0.0, wet = 0.0, risky = false, fills = 1.0, soaks = 0.0, gives = 0.6, falls = 0.0, fresh = false, flows = false}
 
 const ALL := {
 	# ---- cut with the knife
-	carrot = {tastes = {sweet = 4.0}, secs = 45.0, wet = 60.0, fresh = true},
-	onion = {tastes = {sweet = 4.0, savoury = 3.0}, raw = {spicy = 4.0, savoury = 2.0}, secs = 40.0, lasts = 2.0, wet = 70.0, gives = 0.8, fresh = true},
+	carrot = {tastes = {sweet = 4.0}, falls = 1.75, secs = 45.0, wet = 60.0, fresh = true},
+	onion = {tastes = {sweet = 4.0, savoury = 3.0}, raw = {spicy = 4.0, savoury = 2.0}, falls = 1.45, secs = 40.0, lasts = 2.0, wet = 70.0, gives = 0.8, fresh = true},
 	mushroom = {tastes = {savoury = 5.0}, secs = 30.0, lasts = 3.0, wet = 80.0, soaks = 10.0, fresh = true},
-	potato = {tastes = {sweet = 0.5}, secs = 60.0, lasts = 1.8, wet = 40.0, fills = 2.0, soaks = 25.0, gives = 0.3},
-	beetroot = {tastes = {sweet = 4.0, savoury = 1.0}, secs = 70.0, lasts = 3.0, wet = 60.0},
-	tomato = {tastes = {sour = 3.5, sweet = 2.0, savoury = 2.0}, secs = 30.0, lasts = 1.8, wet = 85.0, gives = 0.9, fresh = true},
-	pumpkin = {tastes = {sweet = 5.0}, secs = 50.0, lasts = 1.6, wet = 60.0, gives = 0.8},
+	potato = {tastes = {sweet = 0.5}, falls = 1.35, secs = 60.0, lasts = 1.8, wet = 40.0, fills = 2.0, soaks = 25.0, gives = 0.3},
+	beetroot = {tastes = {sweet = 4.0, savoury = 1.0}, falls = 1.8, secs = 70.0, lasts = 3.0, wet = 60.0},
+	tomato = {tastes = {sour = 3.5, sweet = 2.0, savoury = 2.0}, falls = 1.15, secs = 30.0, lasts = 1.8, wet = 85.0, gives = 0.9, fresh = true},
+	pumpkin = {tastes = {sweet = 5.0}, falls = 1.3, secs = 50.0, lasts = 1.6, wet = 60.0, gives = 0.8},
 	garlic = {tastes = {savoury = 14.0, sweet = 3.0}, raw = {spicy = 14.0, savoury = 8.0}, secs = 20.0, lasts = 3.0, wet = 40.0, gives = 0.9, fresh = true},
 	chili = {tastes = {spicy = 36.0, sweet = 1.0}, secs = 20.0, lasts = 4.0, wet = 60.0, gives = 0.9, fresh = true},
 	pepper = {tastes = {sweet = 4.0, savoury = 1.0}, secs = 35.0, wet = 75.0, fresh = true},
 	spinach = {tastes = {savoury = 1.5, fragrant = 1.0}, over = {bitter = 4.0}, secs = 10.0, lasts = 4.0, wet = 80.0, gives = 0.7, fresh = true},
 	parsley = {tastes = {fragrant = 10.0}, over = {bitter = 1.0}, secs = 6.0, lasts = 3.0, wet = 60.0, gives = 0.9, fresh = true},
 	lemon = {tastes = {sour = 16.0, fragrant = 2.0}, over = {sour = 14.0, bitter = 4.0}, secs = 20.0, lasts = 4.0, wet = 60.0, gives = 1.0, fresh = true},
-	aubergine = {tastes = {savoury = 1.5}, raw = {bitter = 3.0}, secs = 40.0, wet = 70.0, soaks = 45.0},
-	zucchini = {tastes = {sweet = 1.5}, secs = 25.0, lasts = 2.0, wet = 85.0, soaks = 10.0},
+	aubergine = {tastes = {savoury = 1.5}, raw = {bitter = 3.0}, falls = 1.4, secs = 40.0, wet = 70.0, soaks = 45.0},
+	zucchini = {tastes = {sweet = 1.5}, falls = 1.4, secs = 25.0, lasts = 2.0, wet = 85.0, soaks = 10.0},
 	cucumber = {tastes = {fragrant = 1.0}, secs = 25.0, wet = 90.0, fresh = true},
 	sujuk = {tastes = {savoury = 9.0, salt = 2.2, spicy = 3.5, fragrant = 3.0}, secs = 70.0, lasts = 3.0, fat = 30.0, wet = 45.0, fills = 2.2, fresh = true},
 	black_olives = {tastes = {salt = 2.4, savoury = 4.0, bitter = 1.5, fragrant = 1.0}, secs = 40.0, lasts = 6.0, fat = 14.0, wet = 60.0, fresh = true},
@@ -59,16 +60,19 @@ const ALL := {
 	wild_garlic = {tastes = {savoury = 6.0, fragrant = 6.0}, over = {savoury = 1.0, bitter = 1.0}, secs = 8.0, lasts = 3.0, wet = 70.0, gives = 0.9, fresh = true},
 	sorrel = {tastes = {sour = 10.0, fragrant = 2.0}, secs = 8.0, lasts = 4.0, wet = 80.0, gives = 0.9, fresh = true},
 	# ---- meat, fish, egg
-	beef = {tastes = {savoury = 7.0}, raw = {savoury = 2.0}, secs = 90.0, lasts = 3.0, fat = 12.0, wet = 45.0, risky = true, fills = 2.0},
-	lamb = {tastes = {savoury = 8.0, fragrant = 1.0}, raw = {savoury = 2.0}, secs = 80.0, lasts = 3.0, fat = 16.0, wet = 45.0, risky = true, fills = 2.0},
+	beef = {tastes = {savoury = 7.0}, raw = {savoury = 2.0}, falls = 1.6, secs = 90.0, lasts = 3.0, fat = 12.0, wet = 45.0, risky = true, fills = 2.0},
+	marinated_beef = {tastes = {savoury = 7.0, sour = 1.5, salt = 0.9, spicy = 1.0, fragrant = 3.0}, raw = {savoury = 2.0, sour = 2.0, salt = 0.9, spicy = 1.0, fragrant = 3.0}, falls = 1.6, secs = 90.0, lasts = 3.0, fat = 14.0, wet = 45.0, risky = true, fills = 2.0},      # in yogurt, salt and spices, for the shawarma
+	lamb = {tastes = {savoury = 8.0, fragrant = 1.0}, raw = {savoury = 2.0}, falls = 1.6, secs = 80.0, lasts = 3.0, fat = 16.0, wet = 45.0, risky = true, fills = 2.0},
 	lamb_ribs = {tastes = {savoury = 9.0, fragrant = 1.0}, raw = {savoury = 2.0}, secs = 100.0, lasts = 5.0, fat = 22.0, wet = 35.0, risky = true, fills = 2.0},
 	patty = {tastes = {savoury = 7.5, fragrant = 0.5}, raw = {savoury = 2.0}, secs = 62.0, lasts = 2.6, fat = 21.0, wet = 45.0, risky = true, fills = 2.0},      # minced beef and a little fat of the tail
 	tail_fat = {tastes = {savoury = 2.0, fragrant = 1.0}, secs = 40.0, lasts = 6.0, fat = 85.0, wet = 8.0, fills = 1.5},
-	chicken = {tastes = {savoury = 6.0}, raw = {savoury = 1.0}, secs = 70.0, lasts = 1.8, fat = 7.0, wet = 55.0, risky = true, fills = 2.0},
+	chicken = {tastes = {savoury = 6.0}, raw = {savoury = 1.0}, falls = 1.6, secs = 70.0, lasts = 1.8, fat = 7.0, wet = 55.0, risky = true, fills = 2.0},
+	marinated_chicken = {tastes = {savoury = 6.0, sour = 1.5, salt = 0.9, spicy = 1.0, fragrant = 3.0}, raw = {savoury = 1.0, sour = 2.0, salt = 0.9, spicy = 1.0, fragrant = 3.0}, falls = 1.6, secs = 70.0, lasts = 1.8, fat = 9.0, wet = 55.0, risky = true, fills = 2.0},
 	bone = {tastes = {savoury = 16.0}, secs = 105.0, lasts = 99.0, fat = 18.0, wet = 5.0, fills = 0.0, gives = 1.0},
-	carp = {tastes = {savoury = 5.0}, raw = {savoury = 1.0}, secs = 25.0, lasts = 1.4, fat = 6.0, wet = 65.0, risky = true, fills = 1.8, gives = 0.4},
+	carp = {tastes = {savoury = 5.0}, raw = {savoury = 1.0}, falls = 1.05, secs = 25.0, lasts = 1.4, fat = 6.0, wet = 65.0, risky = true, fills = 1.8, gives = 0.4},
 	shrimp = {tastes = {savoury = 6.0, sweet = 2.0, salt = 0.4}, raw = {savoury = 1.0}, secs = 15.0, lasts = 1.5, fat = 1.0, wet = 60.0, risky = true, fills = 1.6},
 	egg_white = {tastes = {savoury = 1.0, salt = 0.2}, secs = 12.0, lasts = 3.0, wet = 80.0, risky = true, fills = 1.5, gives = 0.1},
+	soft_egg = {tastes = {savoury = 2.0, salt = 0.13}, secs = 15.0, lasts = 4.0, fat = 9.3, wet = 68.0, risky = true, fills = 1.7, gives = 0.15},      # opened into hot soup
 	egg_yolk = {tastes = {savoury = 4.0}, secs = 18.0, lasts = 3.0, fat = 28.0, wet = 45.0, risky = true, fills = 2.0, gives = 0.3},
 	# ---- cheese: a white salty one, and one that runs
 	cheese = {tastes = {salt = 2.5, savoury = 1.5}, fat = 20.0, wet = 50.0, fills = 2.0, lasts = 99.0, fresh = true},
@@ -137,7 +141,7 @@ const ALL := {
 }
 
 ## what is called differently somewhere in the game
-const SAME := {meat = "beef", marinated_beef = "beef", marinated_chicken = "chicken", loaf_1 = "bread", loaf_2 = "bread", bun_top = "bread", bun_bottom = "bread", cheese_block = "melting_cheese", beet = "beetroot", green = "parsley", falafel_crumb = "falafel", carp_open = "carp", bunni = "carp", small_fish = "carp",
+const SAME := {meat = "beef", chicken_bone = "bone", loaf_1 = "bread", loaf_2 = "bread", bun_top = "bread", bun_bottom = "bread", cheese_block = "melting_cheese", beet = "beetroot", green = "parsley", falafel_crumb = "falafel", carp_open = "carp", bunni = "carp", small_fish = "carp",
 	lamb_neck = "lamb", lamb_shoulder = "lamb", lamb_shoulder_b = "lamb", lamb_saddle = "lamb", lamb_leg = "lamb", lamb_leg_b = "lamb", lamb_ribs_b = "lamb_ribs", lamb_tail = "tail_fat"}
 
 static var _lines := {}

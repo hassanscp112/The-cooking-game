@@ -488,7 +488,7 @@ func done(d: Dough) -> void:
 	_tell[d.id] = 0.3
 
 
-const NEEDS := {roll = 8, edge = 2, by = 1, let = 2, bit = 3, out = 3, off = 0}
+const NEEDS := {roll = 8, edge = 2, by = 1, let = 2, bit = 3, out = 3, off = 0, whirl = 2}
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
@@ -524,6 +524,12 @@ func _do(d: Dough, what: String, w: Array, far := false) -> void:
 			d.pull_to(Vector3(w[0], w[1], w[2]), far)
 		"off":
 			d.let_bit()
+		"whirl":
+			d.whirl = clampf(w[0], -1.0, 1.0) * 12.0
+			if w[1] > 0.0:
+				d.on_fists(minf(w[1], 0.06))
+			else:
+				d.off_fists()
 
 
 ## what still lies loose around it in the trough sticks to a dough

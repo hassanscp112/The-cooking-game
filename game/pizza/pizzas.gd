@@ -8,7 +8,7 @@ extends Node3D
 const FLIES := 90                        # shreds in the air at once
 const TELL := 0.1
 const TRUTH := 3.0
-const CROCK := 39800                    # its number and that of its ladle, the same for everybody
+const CROCK := 39810                    # its number and that of its ladle, the same for everybody
 
 var kitchen: Kitchen
 var all := {}                            # number of the dough -> Pizza
@@ -73,7 +73,7 @@ func _set_table() -> void:
 	if kitchen.host():
 		for one in tubs:
 			_stock(one, _next_number(), false)
-	if kitchen.by_id.has(CROCK) or kitchen.by_id.has(CROCK + 1):
+	if kitchen.by_id.has(CROCK) or kitchen.by_id.has(CROCK + 1):           # a friend told us already
 		return
 	kitchen.make("sauce_crock", CROCK, spot.call(-0.22, 0.0, 0.3))
 	var lies := Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0)

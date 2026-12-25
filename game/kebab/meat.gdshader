@@ -71,10 +71,12 @@ void fragment() {
 	c = mix(c, mix(raw, done * vec3(0.92, 0.80, 0.68), smoothstep(0.30, 0.42, s.a)), smoothstep(0.35, 0.65, inside));
 	float there = 0.0;
 	if (dust.a > 0.0) {
-		vec2 crumb = floor(g * vec2(1.0, 0.45) * 128.0);
+		vec2 crumb = floor(g * vec2(1.0, 0.45) * 90.0);
 		float one = fract(sin(dot(crumb, vec2(12.989, 78.233))) * 43758.55);
-		there = step(one * 0.8 + 0.3 * high, dust.a * 1.12 * smoothstep(-0.45, 0.55, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y));
-		c = mix(c, dust.rgb * (0.65 + 0.6 * fract(one * 7.7)), there * 0.92);
+		float patch_ = 0.75 + 0.5 * sin(at.x * 41.0 + 1.7 * sin(at.y * 12.566)) * sin(at.y * 18.85 + at.x * 13.0);      // nobody strews evenly
+		float much = 0.50 * (1.0 - exp(-2.2 * dust.a)) * patch_;           // however much: the brown meat still looks through
+		there = step(one * 0.8 + 0.25 * high, much * smoothstep(-0.45, 0.55, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y));
+		c = mix(c, dust.rgb * (0.50 + 0.6 * fract(one * 7.7)), there * 0.85);
 	}
 	ALBEDO = c * mix(1.14, 0.70, deep_);
 	float shine = (1.0 - there) * max(glaze(brown, 0.0), max(s.b, 0.35 * (1.0 - cooked)));

@@ -320,7 +320,7 @@ func _physics_process(_dt: float) -> void:
 			continue
 		var t: Tumble = pans[id]
 		var inv := pan.global_transform.affine_inverse()
-		for o in kitchen.items:
+		for o: Item in kitchen.free_ones():
 			if not o.card.get("food", false) or o.freeze or o.inside or o.carrier or o.holders or o.afloat or o is Dough or o.card.has("bakes") or o.card.has("bulk"):
 				continue
 			var p := inv * o.global_position
@@ -684,24 +684,24 @@ func toss(pan: Item, on: bool) -> void:
 var _blades := {}                # number of the turner -> [where its blade was, how fast it goes]
 
 func _find_blades(dt: float) -> void:
-	for it in kitchen.items:
-		if it.kind == "pan_turner":
-			var at := it.drawn()
-			var was: Array = _blades.get(it.id, [at, Vector3.ZERO])
-			var v: Vector3 = (at.origin - (was[0] as Transform3D).origin) / maxf(dt, 0.001)
-			_blades[it.id] = [at, v if v.length() < 4.0 and it.holders else Vector3.ZERO]
+	for it: Item in kitchen.of("pan_turner"):
+		var at := it.drawn()
+		var was: Array = _blades.get(it.id, [at, Vector3.ZERO])
+		var v: Vector3 = (at.origin - (was[0] as Transform3D).origin) / maxf(dt, 0.001)
+		_blades[it.id] = [at, v if v.length() < 4.0 and it.holders else Vector3.ZERO]
 
 
-## those that touch the iron of this pan
+## those that are down on the iron of this pan. A finger above the food they only wait to see what is meant
 func _in_here(pan: Item) -> Array:
 	var out := []
 	var inv := pan.drawn().affine_inverse()
-	var brim: Vector2 = pans[pan.id].brim
+	var t: Tumble = pans[pan.id]
 	for id: int in _blades:
 		var it := kitchen.thing(id)
 		if it and it.holders and it.cargo.is_empty() and it.train.is_empty():
 			var l: Vector3 = inv * (_blades[id][0] as Transform3D).origin
-			if l.y < 0.010 + brim.y * 0.5 and l.y > -0.02 and Vector2(l.x, l.z).length() < brim.x:      # over a flat plate it has to be really down
+			var r := Vector2(l.x, l.z).length()
+			if r < t.brim.x and l.y > -0.02 and l.y - maxf(t.ground(r).x, t.ground(minf(r + 0.03, t.brim.x - 0.011)).x * 0.8) < 0.014:
 				out.append(_blades[id])
 	return out
 
@@ -943,7 +943,7 @@ func open_egg(shell: EggShell, v: Item, at: Vector3, broken: bool) -> void:
 		_hear_open.rpc(shell.id, v.id, id, at, yaw, broken)
 	if id < 0:
 		var soups := kitchen.get_node_or_null("Liquids") as Liquids
-		if soups:
+		if soups and (broken or not soups.egg_in(v, at)):           # into hot soup: it stays an egg
 			soups.fill(v, {egg_white = Egg.WHITE, egg_yolk = Egg.YOLK}, 18.0)
 	kitchen.vanish(shell)
 
@@ -1294,16 +1294,17 @@ var _soot := {}                  # number of the pan -> how much it still smokes
 func _find_lids(dt: float) -> void:
 	var was := lids.duplicate()
 	lids.clear()
-	for it in kitchen.items:
-		if it.holders or it.inside or it.afloat or it.carrier and not pans.has(it.carrier.id):
+	for id: int in pans:
+		var pan := kitchen.thing(id)
+		if pan == null or not pan.card.has("lid"):
 			continue
-		for id: int in pans:
-			var pan := kitchen.thing(id)
-			if pan and pan.card.get("lid", "") == it.kind:
-				var l := pan.drawn().affine_inverse() * it.drawn().origin
-				var high: float = (pans[id] as Tumble).brim.y
-				if Vector2(l.x, l.z).length() < 0.045 and l.y > high - 0.02 and l.y < high + 0.03:
-					lids[id] = it.id
+		for it: Item in kitchen.of(pan.card.lid):
+			if it.holders or it.inside or it.afloat or it.carrier and not pans.has(it.carrier.id):
+				continue
+			var l := pan.drawn().affine_inverse() * it.drawn().origin
+			var high: float = (pans[id] as Tumble).brim.y
+			if Vector2(l.x, l.z).length() < 0.045 and l.y > high - 0.02 and l.y < high + 0.03:
+				lids[id] = it.id
 	for id: int in pans:
 		var i: Skillet = irons[id]
 		i.steam = move_toward(i.steam, 1.0 if lids.has(id) else 0.0, dt * (1.6 if lids.has(id) else 3.0))

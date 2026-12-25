@@ -506,7 +506,7 @@ func _see() -> void:
 				_with = n
 				over = on
 				job = j.title()
-				_spot = _hit.position if _hit else on.global_position
+				_spot = _hit.position if _hit else on.global_position if on else cook.head + cook.facing() * Vector3(0, -0.4, -1.0)
 				return
 	if one_free():                                           # your other hand still has something, and the free one can do this
 		for j in jobs:
@@ -717,7 +717,7 @@ func _flying() -> void:
 	if state != FREE and state != CARRY or cook._sits > 0.0:
 		return
 	for it in cook.kitchen.items:
-		if not it.holders.is_empty() or it.inside or it.carrier or it == _threw and _threw_t < 0.45:
+		if it.shelved or it.sleeping or not it.holders.is_empty() or it.inside or it.carrier or it == _threw and _threw_t < 0.45:
 			continue
 		var v := it.pace()
 		if Vector2(v.x, v.z).length() < 1.8:

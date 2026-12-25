@@ -92,7 +92,7 @@ func _grips() -> void:
 		for side in [1.0, -1.0]:
 			for near in [Vector3(0.1, 0.05, 0), Vector3(-0.1, 0.05, 0.02), Vector3(0, 0.05, 0.1), Vector3(0, 0.02, -0.1)]:
 				var g := it.grip_for(side, near, Vector3(0.1 * side, 0.4, -0.5))
-				var far := ShapeMath.distance(it.shapes(), g.origin)
+				var far := minf(ShapeMath.distance(it.shapes(), g.origin), ShapeMath.distance(it.card.grips.filter(func(b: Dictionary) -> bool: return b.has("bar")), g.origin))      # a sheep's legs are no bodies
 				check("%s: the palm lies on it" % it.kind, far > -0.004 and far < 0.09, far)
 				check("%s: a hand is not mirrored" % it.kind, absf(g.basis.determinant() - 1.0) < 0.01)
 
@@ -220,7 +220,10 @@ func _tidy() -> void:
 	for it in k.items:
 		check("%s stands in its place" % it.kind, it.global_position.distance_to(it.home.origin) < 0.10, it.global_position - it.home.origin)
 	var all := k.whole()
-	check("the whole table fits in one message", Net.small(all).size() < 24000, [var_to_bytes(all).size(), Net.small(all).size()])
+	if Net.small(all).size() >= 30000:                        # Doors sends it in slices; so big a table is still there within a second
+		for part: Variant in all:
+			print("     %s: %d" % [part, var_to_bytes(all[part]).size()])
+	check("the whole table fits in one message", Net.small(all).size() < 30000, [var_to_bytes(all).size(), Net.small(all).size()])
 	check("and comes out of it as it was", var_to_bytes(Net.large(Net.small(all))) == var_to_bytes(all))
 
 
@@ -264,6 +267,23 @@ func click() -> void:
 		await get_tree().process_frame
 	k.flat.grip = false
 	await wait(0.5)
+
+
+## the emptiest place on the counter, not further than this from the cook's edge
+func free_spot(most_z := 0.36) -> Vector3:
+	var best := Vector3.ZERO
+	var most := -1.0
+	for i in 27:
+		for j in 12:
+			var p := Vector2(-1.17 + i * 0.09, -0.62 + j * 0.09)
+			var room := 9.0
+			for o in k.items:
+				if o.global_position.y > Kitchen.TOP - 0.1 and o.holders.is_empty() and o.skin.mesh:
+					room = minf(room, Vector2(o.global_position.x, o.global_position.z).distance_to(p) - o.wide())
+			if p.y <= most_z and room > most:
+				most = room
+				best = Vector3(p.x, Kitchen.TOP, p.y)
+	return best
 
 
 func held() -> Item:

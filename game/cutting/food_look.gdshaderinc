@@ -13,6 +13,9 @@ uniform float juice = 0.3;
 uniform float tall = 1.28;              // profile: how many times larger it is than its picture says
 uniform bool peeled = false;            // out of its paper, like a clove of garlic: its own skin is below right on the picture, five times round
 
+uniform vec4 bone_from = vec4(0.0);     // a bone runs through it from here, w: its radius, 0: there is none. In a cut it is always one round spot
+uniform vec3 bone_to = vec3(0.0);
+
 uniform vec3 middle = vec3(0.0);        // this piece's own zero point in the whole food
 uniform float cooked = 0.0;             // 0 raw .. 1 done
 uniform vec3 done_tint : source_color = vec3(0.86, 0.72, 0.46);
@@ -41,6 +44,12 @@ uniform float gape = 0.0;               // metres for every metre above the edge
 uniform float gape_most = 0.004;
 uniform float limp = 0.0;               // a thin sheet folds over to the blade's side while it is cut: radians for every metre above the edge
 uniform float hang = 0.0;               // it hangs over something with its middle: how much it bends, one over metres. Less than 0: its ends stand up
+// one half of a leg whose bone is taken out: it rolls to its side behind the blade
+uniform float rolls = 0.0;              // how far at most, radians
+uniform float roll_at = 0.0;            // where along Z the blade is; it goes towards -Z
+uniform vec3 roll_on = vec3(0.0);       // the bone runs through here
+uniform vec3 roll_way = vec3(0.0, 0.0, 1.0);        // and that way
+uniform vec2 roll_far = vec2(0.05, 0.07);           // how far to the side, and how long behind the blade it takes
 uniform vec4 across = vec4(0.0);        // w: where that middle is, along edge.xyz
 
 uniform float lit = 0.0;                // what you aim at catches light
@@ -132,6 +141,13 @@ void vertex() {
 		vec2 n = vec2(dot(NORMAL, edge.xyz), dot(NORMAL, blade.xyz));
 		NORMAL += edge.xyz * (n.x * cos(a) - n.y * sin(a) - n.x) + blade.xyz * (n.x * sin(a) + n.y * cos(a) - n.y);
 	}
+	if (rolls != 0.0) {
+		float t = smoothstep(0.0, 1.0, (place.z - roll_at) / roll_far.y);
+		float a = rolls * t;
+		vec3 v = place - roll_on;
+		VERTEX += v * (cos(a) - 1.0) + cross(roll_way, v) * sin(a) + roll_way * dot(roll_way, v) * (1.0 - cos(a)) - vec3(sign(rolls) * roll_far.x * t, 0.0, 0.0);
+		NORMAL = NORMAL * cos(a) + cross(roll_way, NORMAL) * sin(a) + roll_way * dot(roll_way, NORMAL) * (1.0 - cos(a));
+	}
 	if (hang != 0.0) {
 		float up = dot(place, edge.xyz) - across.w;
 		float a = up * hang;
@@ -211,6 +227,13 @@ void fragment() {
 #endif
 	c = mix(c, mix(c * done_tint, done * (UV.x < -0.5 ? 1.1 : 1.0), browns), much);
 	c = mix(c, mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * over_lift, over_pale) * over_tint, over);
+	if (bone_from.w > 0.0 && UV.x < -0.5) {
+		vec3 run = bone_to - bone_from.xyz;
+		float off = length(place - bone_from.xyz - run * clamp(dot(place - bone_from.xyz, run) / dot(run, run), 0.0, 1.0)) / bone_from.w;
+		vec3 hard = mix(vec3(0.21, 0.075, 0.035), vec3(0.62, 0.50, 0.30), smoothstep(0.42, 0.60, off));       // marrow, and the pale ring around it
+		c = mix(mix(hard, hard * 0.55, smoothstep(0.84, 0.98, off)), c, step(1.0, off));
+		shine = mix(0.3, shine, step(1.0, off));
+	}
 	if (seared) {
 		vec3 q = normalize(way) * sides;                      // seen from its box
 		vec3 much = q * q;
@@ -259,8 +282,8 @@ void fragment() {
 		vec3 crumb = floor(place * 900.0);
 		float much = dust.a * smoothstep(-0.45, 0.55, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 		float one = fract(sin(dot(crumb, vec3(12.989, 78.233, 37.719))) * 43758.55);
-		float heap = 0.5 + 0.5 * sin(place.x * 410.0 + 2.0 * sin(place.z * 370.0)) * sin(place.y * 390.0 + place.z * 330.0);
-		float there = step(one * 0.75 + heap * 0.35, much * 1.12);
+		float mound_ = 0.5 + 0.5 * sin(place.x * 410.0 + 2.0 * sin(place.z * 370.0)) * sin(place.y * 390.0 + place.z * 330.0);
+		float there = step(one * 0.75 + mound_ * 0.35, much * 1.12);
 		c = mix(c, dust.rgb * (0.65 + 0.6 * fract(one * 7.7)), there * 0.92);
 		shine *= 1.0 - 0.8 * there;
 	}

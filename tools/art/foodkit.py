@@ -102,11 +102,12 @@ class Body:
         self.extra = np.concatenate([getattr(self, 'extra', np.zeros((0, 2))), np.stack([uv[0] + (uv[2] - uv[0]) * o.u, uv[1] + (uv[3] - uv[1]) * o.w], -1)])
         self.v, self.n = np.concatenate([self.v, o.v]), np.concatenate([self.n, o.n])
 
-    def cut_ends(self):
+    def cut_ends(self, ends=(0, 1)):
         """both ends flat and open, as the butcher's knife left them: uv.x -1 shows what is inside"""
         k = round(1 / self.u[1])
         last = len(self.v) - (k + 1)
-        for mid, ring, way in ((0, k + 1, -1), (last, last - (k + 1), 1)):
+        for e in ends:
+            mid, way = ((0, -1), (last, 1))[e]
             hub = (self.t >= mid) & (self.t < mid + k + 1)
             mine = hub.any(1)
             fan = self.t[mine]

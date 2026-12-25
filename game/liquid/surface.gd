@@ -244,16 +244,18 @@ func show_brew(b: Brew, dt: float) -> void:
 	_both("spoon_b", flow.spoon_b)
 	_both("eddies", flow.eddies)
 	_both("wells", flow.wells)
-	_float_eyes(b.fat() * (1.0 - oily), dt)              # no eyes of fat in fat
+	var film := smoothstep(0.0, 0.0006, b.grease() * 1e-6 / (PI * wide * wide)) * (1.0 - oily)      # so thick the oil would lie on it, metres
+	mat.set_shader_parameter("golden", film)
+	_float_eyes(maxf(b.fat() * (1.0 - oily), film), film, dt)              # no eyes of fat in fat
 
 
 ## golden eyes of fat: they drift with the soup, run together, and a hard stir breaks them up again
-func _float_eyes(fat: float, dt: float) -> void:
+func _float_eyes(fat: float, film: float, dt: float) -> void:
 	var want := int(clampf(fat, 0.0, 1.0) * EYES)
 	while _eyes.size() < want:
 		var a := _rng.randf() * TAU
 		var r := sqrt(_rng.randf()) * 0.9
-		_eyes.append(Vector4(cos(a) * r, sin(a) * r, 0.005, _rng.randf_range(0.025, 0.07)))
+		_eyes.append(Vector4(cos(a) * r, sin(a) * r, 0.005, _rng.randf_range(0.025, 0.07) * (1.0 + 1.5 * film)))
 	if _eyes.size() > want:
 		_eyes.resize(want)
 	_drift.resize(EYES)
@@ -273,8 +275,8 @@ func _float_eyes(fat: float, dt: float) -> void:
 			var d := p - Vector2(o.x, o.y)
 			var l := d.length()
 			if l < (e.z + o.z) * 0.92 and l > 0.001:
-				if flow.busy < 0.15 and o.z < 0.12 and e.z < 0.05:
-					_eyes[j].w = minf(sqrt(o.w * o.w + e.w * e.w), 0.10)
+				if flow.busy < 0.15 and o.z < 0.12 + 0.06 * film and e.z < 0.05:
+					_eyes[j].w = minf(sqrt(o.w * o.w + e.w * e.w), 0.10 + 0.09 * film)
 					var a := _rng.randf() * TAU
 					p = Vector2(cos(a), sin(a)) * _rng.randf_range(0.2, 0.9)
 					e.z = 0.004

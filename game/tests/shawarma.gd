@@ -7,7 +7,7 @@ const TOWER := Vector2(4.20, 5.22)
 
 
 func tests() -> Array[Callable]:
-	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _toppings, _pressing, _turning, _tower, _making_room, _by_finger, _friends_get_it, _what_it_costs]
+	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _toppings, _pressing, _turning, _tower, _making_room, _by_finger, _friends_get_it, _what_it_costs, _come_and_go]
 
 
 ## the hand turns round a handle by itself: what counts is how it is drawn
@@ -238,7 +238,7 @@ func _into_a_bread() -> void:
 	await wait(0.4)
 	check("one more press doesn't throw it away", f.hand().held == b, f.hand().held)
 	var d := Dish.of(k, b)
-	check("whoever eats it tastes meat and bread", d.get("bad", "?") == "" and d.has("grams") and d.grams > WrapFilling.grams_in(b) + 60.0, d)
+	check("whoever eats it tastes meat and bread", d.get("what") == "shawarma" and d.get("bad", "?") == "" and d.has("grams") and d.grams > WrapFilling.grams_in(b) + 60.0, d)
 	check("no hand is torn off the bread", _gap < 0.03, _gap)
 	b.holders[0].cook.kitchen.release(f.hand())
 	k.vanish(b)
@@ -345,7 +345,7 @@ func _toppings() -> void:
 	check("a line of amba lies on it", there.call("sauce").size() >= 12, there.call("sauce").size())
 	check("and is gone from the spoon", spoon.ml < had - 5.0 and absf(had - spoon.ml - w.topping.grams_of(b, "sauce")) < 1.5, [had, spoon.ml, w.topping.grams_of(b, "sauce")])
 	var d := Dish.of(k, b)
-	check("whoever eats it finds pickles and tastes the amba", d.get("bad", "?") == "" and d.kinds.has("pickles") and Morsels.at(k).of(b).tastes.get("sour", 0.0) > 0.5, [d.get("kinds"), Morsels.at(k).of(b).tastes])
+	check("whoever eats it finds pickles and tastes the amba", d.get("what") == "shawarma" and d.get("bad", "?") == "" and d.kinds.has("pickles") and Morsels.at(k).of(b).tastes.get("sour", 0.0) > 0.5, [d.get("kinds"), Morsels.at(k).of(b).tastes])
 	check("a friend who comes late gets it all", b.pack().size() < 6000, b.pack().size())
 	var late: Flatbread = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-1.2, Kitchen.TOP + 0.10, 0.5)))
 	late.unpack(b.pack())
@@ -594,3 +594,45 @@ func _what_it_costs() -> void:
 		r._process(0.016)
 	print("cost: cooking one part %.3f ms, a bit of a cut %.3f ms, showing it %.3f ms" % [a, b, (Time.get_ticks_usec() - t) / 60000.0])
 	check("cheap enough", a < 1.0 and b < 1.0)
+
+
+## a cart that buys it later, or never
+func _come_and_go() -> void:
+	for h in c.hands:
+		if h.held:
+			k.release(h)
+	for it in k.items.duplicate():                               # what earlier tests have left
+		if it.kind in ["shavings", "slices", "long_knife"]:
+			k.vanish(it, true)
+	var count := func() -> Array: return [k.items.size(), k.blocks.size(), k.tables.size(), k.parts.size()]
+	k.drop_part("Shawarma")
+	await wait(0.3)
+	var spit := k.get_node("Spit") as Spit
+	check("without it the spit is bare", spit.is_free() and spit.axle.get_child_count() == 1 and not spit.find_children("*", "Roll", true, false), spit.axle.get_children())
+	k.drop_part("Spit")
+	k.drop_part("Tower")
+	await wait(0.2)
+	var was: Array = count.call()
+	for i in 2:
+		for p: String in Worth.gift("shawarma").parts:
+			k.bring_part(p)
+		await wait(0.4)
+		var w := part()
+		check("spit, tower and both rolls come", w.seats.size() == 2 and w.seats.all(func(s: Shawarma.Seat) -> bool: return s.turns() and s.roll.kinds.size() == Roll.SLICES), w.seats.size())
+		check("with four stacks of slices and two knives", k.items.filter(func(it: Item) -> bool: return it.kind == "slices").size() == 4 and k.items.filter(func(it: Item) -> bool: return it.kind == "long_knife" and w.is_mine(it)).size() == 2)
+		for p: String in ["Shawarma", "Tower", "Spit"] if i else ["Spit", "Tower", "Shawarma"]:
+			k.drop_part(p)
+		await wait(0.2)
+		check("and go without a trace", count.call() == was, [was, count.call()])
+	k.bring_part("Spit")                                         # a sheep hangs there already when somebody brings the shawarma
+	spit = k.get_node("Spit")
+	var sheep := Node3D.new()
+	spit.put_on(sheep)
+	k.bring_part("Tower")
+	k.bring_part("Shawarma")
+	await wait(0.4)
+	check("its roll waits for the bar", spit.load_ == sheep and part().seats.size() == 2 and part().seats[1].turns() and not part().seats[0].load_.is_visible_in_tree())
+	spit.take_off()
+	sheep.free()
+	await wait(1.0)
+	check("and takes it", part().seats[0].turns() and part().seats[0].load_.is_visible_in_tree())
