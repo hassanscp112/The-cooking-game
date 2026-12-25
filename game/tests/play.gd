@@ -68,6 +68,8 @@ func _report() -> void:
 
 
 func thing(n: String) -> Item:
+	if n.is_valid_int():                                     # its number
+		return main.kitchen.thing(int(n))
 	var k := int(n.get_slice("#", 1)) if "#" in n else 0
 	for it in main.kitchen.items:
 		if it.kind == n.get_slice("#", 0):
