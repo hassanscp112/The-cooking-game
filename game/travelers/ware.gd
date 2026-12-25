@@ -18,9 +18,10 @@ class_name Ware
 ##   bite        from, to: the two ends, the first bite is at `from`. Left out: the ends of its longest side.
 ##               inside: a place in its picture (UV) with the colour of its inside. A thing with a function eaten_to(share) does its own biting
 ##   scoop       high, wide: how high the food lies, and how wide the plate is.   lump: the colour of what the fingers bring up. Pieces that
-##               lie on it are taken one by one. A heap, or rolls that aren't things of their own, are the business of the part of the
+##               lie on it are taken one by one, but a piece with eaten_to(share), like a kebab, stays there and gets smaller: its part's
+##               eaten_from(plate, share) shares it out, handful(plate) is the bit in the fingers. A heap, or rolls that aren't things of their own, are the business of the part of the
 ##               kitchen they belong to. It may have  eats(thing), see cooking/dish.gd: {} means nobody takes an empty plate;
-##               eaten_from(thing, share): 0 all is there, 1 all is gone;  mouthful(thing) -> Node3D: what the fingers bring up,
+##               eaten_from(thing, share): 0 all is there, 1 all is gone;  handful(thing) -> Node3D: what the fingers bring up,
 ##               its middle at zero, or null for a small lump. All three also for a bowl with nothing wet in it
 
 const WAYS := {
@@ -132,6 +133,11 @@ static func eaten(it: Item) -> float:
 ## a bowl, a glass: what is in it gets eaten, never the thing itself, and it can be filled again
 static func holds(it: Item) -> bool:
 	return of(it).how == "sip"
+
+
+## nothing in it that the fingers take whole: it is empty, a heap, or things that get smaller by themselves, like a kebab
+static func no_pieces(it: Item) -> bool:
+	return it.cargo.all(func(o: Item) -> bool: return not is_instance_valid(o) or o.has_method("eaten_to"))
 
 
 ## A heap on a plate gets smaller. What it looks like then is the thing's own to know, eaten_to(share), or that of the part of the

@@ -65,8 +65,10 @@ func step(dt: float) -> void:
 			if all:
 				_drink(o, home, all, dt)
 	_heaps()
-	for v: Variant in l._vessels:                              # what is thrown away in this very moment still stands in the list
-		var b: Brew = l.brews.get(v.id) if is_instance_valid(v) else null
+	for v in l._vessels:
+		if not is_instance_valid(v):                       # taken away since they were counted
+			continue
+		var b: Brew = l.brews.get(v.id)
 		if b and b.amount() >= 1.0 and not v.card.has("pool"):
 			_swell(v, b, dt)
 			_split(v, b, dt)

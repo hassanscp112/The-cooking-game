@@ -107,6 +107,14 @@ func keep_still() -> void:
 		settle()
 
 
+func _own_freeze() -> bool:
+	return _pinned
+
+
+func _dozes() -> bool:
+	return not _pinned and get_script() == Food
+
+
 ## Pressed flat along `own`, a direction in my own space: `much` times as high, and as much wider. Friends have to hear of it: ask Cuts.press()
 func press(own: Vector3, much: float) -> void:
 	var low := _lowest()
@@ -177,8 +185,8 @@ func settle() -> void:
 func _physics_process(dt: float) -> void:
 	if _pinned and Time.get_ticks_msec() > _still_until:
 		_pinned = false
-		settle()
 		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+		settle()
 	super._physics_process(dt)
 	if inside and inside.piled:                              # the others know where it sits: it needs no messages
 		quiet = 1.0

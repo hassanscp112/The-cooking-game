@@ -84,6 +84,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var on := _start + f.cook.facing() * Vector3(_off.x, 0, _off.y)
 	var going := _t > 0.22 and not (_done and _t > 0.7)
 	_press = move_toward(_press, (0.72 + 0.28 * sin(_t * 7.0)) if going else 0.0, dt * 6.0)
+	f.hand().mood = "squeeze"
 	f.hand().push = _press
 	if going and _press > 0.45:
 		_due += dt * A_SECOND * _fast * _press
@@ -117,6 +118,7 @@ static func cut_face(it: Food) -> Vector3:
 func end(_moved: float, _seconds: float) -> void:
 	_done = true
 	f.hand().push = 0.0
+	f.hand().mood = "rest"
 
 
 func busy() -> bool:

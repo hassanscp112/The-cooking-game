@@ -179,7 +179,7 @@ func _handful(on: Item) -> float:
 ## what is under this place: {y, item: a thing or null, gone: it sinks in there and isn't seen any more}
 func _under(p: Vector3, but: Item) -> Dictionary:
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
-	var q := PhysicsRayQueryParameters3D.create(p, p + Vector3.DOWN * 2.5, 1 | Item.LAYER)
+	var q := PhysicsRayQueryParameters3D.create(p, p + Vector3.DOWN * 2.5, 1 | Item.LAYER | Item.CARRIED)      # also on what another hand holds
 	q.exclude = [but.get_rid()]
 	var hit := kitchen.get_world_3d().direct_space_state.intersect_ray(q)
 	var it: Item = hit.collider as Item if hit else null

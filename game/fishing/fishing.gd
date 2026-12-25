@@ -458,7 +458,7 @@ func _on_bowl(o: Item) -> bool:
 ## the host looks into the bowl: what lies in there is crumbs a moment later
 func _feed() -> void:
 	for o in kitchen.items:
-		if o != bowl and o.holders.is_empty() and o.inside == null and not o.shelved and is_food(o) and not o is Dough and o.quiet > 0.05 and _on_bowl(o):
+		if not o.shelved and o.position.distance_squared_to(bowl.global_position) < 0.25 and o != bowl and o.holders.is_empty() and o.inside == null and not o.shelved and is_food(o) and not o is Dough and o.quiet > 0.05 and _on_bowl(o):
 			tell("bait", [bowl.id, sort_of(kitchen, o), BaitBowl.MOST, colour_of(o)])
 			kitchen.vanish(o, true)
 			return

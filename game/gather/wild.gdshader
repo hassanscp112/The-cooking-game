@@ -8,6 +8,7 @@ uniform sampler2D paint : source_color, filter_nearest_mipmap_anisotropic, repea
 uniform float sway = 0.05;                 // for every metre of height
 uniform float lift = 1.0;                  // so much brighter than its picture: what one is meant to find
 uniform float leafy = 1.0;                 // 1: the sun shines through it
+uniform float bark_from = 2.0;             // from here on to the right its picture is bark: no light comes through that
 uniform float open = -1.0;                 // dry earth over a truffle: so many of its nine clods are scraped away. The corner colour says where a clod's middle is, and which it is
 uniform vec4 hand = vec4(0.0, -9.0, 0.0, 0.0);      // where it is, and how much it stirs, 0 to 1
 varying vec3 at;
@@ -51,8 +52,9 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = c;
 	float nl = clamp(dot(n, sun_to) * 0.85 + 0.15, 0.0, 1.0);
-	float through = leafy * (0.45 + 0.55 * pow(max(dot(normalize(at - CAMERA_POSITION_WORLD), sun_to), 0.0), 2.0));
+	float thin = leafy * step(UV.x, bark_from);
+	float through = thin * (0.45 + 0.55 * pow(max(dot(normalize(at - CAMERA_POSITION_WORLD), sun_to), 0.0), 2.0));
 	vec3 sunny = sun_light * max(vec3(nl), through * vec3(1.0, 1.05, 0.55)) * sun_sees(at);
-	EMISSION = c * (from_sky(normalize(n + vec3(0.0, 0.5, 0.0))) + sunny + from_fire(at, n, 1.0, 0.6 * leafy));
+	EMISSION = c * (from_sky(normalize(n + vec3(0.0, 0.5, 0.0))) + sunny + from_fire(at, n, 1.0, 0.6 * thin));
 	FOG = air_to(at, CAMERA_POSITION_WORLD);
 }

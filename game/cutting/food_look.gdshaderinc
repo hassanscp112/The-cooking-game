@@ -10,8 +10,8 @@ uniform bool profile = false;           // the inside is a picture of the middle
 uniform float leaf = 9.0;               // green stalk from here on
 uniform float dots = 128.0;             // how wide the picture of the inside is
 uniform float juice = 0.3;
-uniform bool peeled = false;            // out of its paper, like a clove of garlic: its own skin is below right on the picture, five times round
 uniform float tall = 1.28;              // profile: how many times larger it is than its picture says
+uniform bool peeled = false;            // out of its paper, like a clove of garlic: its own skin is below right on the picture, five times round
 
 uniform vec4 bone_from = vec4(0.0);     // a bone runs through it from here, w: its radius, 0: there is none. In a cut it is always one round spot
 uniform vec3 bone_to = vec3(0.0);
@@ -44,19 +44,22 @@ uniform float gape = 0.0;               // metres for every metre above the edge
 uniform float gape_most = 0.004;
 uniform float limp = 0.0;               // a thin sheet folds over to the blade's side while it is cut: radians for every metre above the edge
 uniform float hang = 0.0;               // it hangs over something with its middle: how much it bends, one over metres. Less than 0: its ends stand up
+uniform vec4 across = vec4(0.0);        // w: where that middle is, along edge.xyz
 // one half of a leg whose bone is taken out: it rolls to its side behind the blade
 uniform float rolls = 0.0;              // how far at most, radians
 uniform float roll_at = 0.0;            // where along Z the blade is; it goes towards -Z
 uniform vec3 roll_on = vec3(0.0);       // the bone runs through here
 uniform vec3 roll_way = vec3(0.0, 0.0, 1.0);        // and that way
 uniform vec2 roll_far = vec2(0.05, 0.07);           // how far to the side, and how long behind the blade it takes
-uniform vec4 across = vec4(0.0);        // w: where that middle is, along edge.xyz
 
 uniform float lit = 0.0;                // what you aim at catches light
 uniform vec4 mark = vec4(0.0);          // where the next cut will go: normal, and where along it
 
 varying vec3 place;
 varying vec3 way;
+#ifdef CRUST
+#include "res://animals/crust.gdshaderinc"
+#endif
 
 #ifdef DICED
 // Chopped smaller: many chips in one mesh, see Dice. UV2.x is the row a chip belongs to, CUSTOM0 where it was in the slice
@@ -216,7 +219,13 @@ void fragment() {
 		shine = max(shine, peeled ? 0.35 : 0.0);
 	}
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
-	c = mix(c, mix(c * done_tint, done * (UV.x < -0.5 ? 1.1 : 1.0), browns), cooked);
+	float much = cooked;
+#ifdef CRUST
+	vec4 roast = crust_at(place, UV.x > -0.5);              // a part of an animal is done from its skin inwards
+	much = max(much, smoothstep(-0.012, 0.010, roast.b - roast.a) * smoothstep(0.0, 0.006, roast.b));
+	c = mix(c, c * vec3(1.05, 0.80, 0.72) + vec3(0.035, 0.012, 0.010), (1.0 - much) * smoothstep(-0.032, -0.004, roast.b - roast.a) * smoothstep(0.004, 0.02, roast.b));      // still pink
+#endif
+	c = mix(c, mix(c * done_tint, done * (UV.x < -0.5 ? 1.1 : 1.0), browns), much);
 	c = mix(c, mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * over_lift, over_pale) * over_tint, over);
 	if (bone_from.w > 0.0 && UV.x < -0.5) {
 		vec3 run = bone_to - bone_from.xyz;
@@ -248,13 +257,33 @@ void fragment() {
 		c += vec3(0.050, 0.043, 0.038) * smoothstep(0.90, 1.10, b) * (1.0 - smoothstep(0.0, 0.40, abs(blotch))) * (0.3 + 1.4 * grain);     // coal is grey where it cracks
 		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, wet) * 0.8);
 	}
+#ifdef CRUST
+	float crisp = 0.0;
+	if (roast.b > 0.0) {
+		vec3 spot = floor(place * 480.0) / 480.0;
+		vec3 w = spot * vec3(210.0, 260.0, 190.0) + 2.6 * sin(spot.zxy * vec3(71.0, 58.0, 83.0)) + 1.3 * sin(spot.yzx * vec3(233.0, 197.0, 251.0));
+		float blotch = 0.10 * (sin(w.x) + sin(w.y + 1.0) + sin(w.z + 2.0)) + 0.5 * (0.42 - dot(c, vec3(0.3, 0.5, 0.2)));      // lean meat first, then the fat
+		vec3 m = spot * 31.0 + 1.7 * sin(spot.zxy * 47.0);
+		float patch = sin(m.x) * sin(m.y + 0.7) + 0.6 * sin(m.z * 1.7 + m.x);                // and here it ran down in more fat than there
+		float grain = fract(sin(dot(spot, vec3(6235.2, 37550.4, 18105.6))) * 43758.55) * 0.45 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.55;
+		float b = roast.r * (1.0 - smoothstep(0.0005, 0.0045, roast.a));
+		float skin = UV.x < -0.5 ? 0.0 : smoothstep(0.10, 0.40, b);
+		b += (blotch * 0.7 + 0.07 * patch) * smoothstep(0.03, 0.40, b);
+		c = browned(c, b, grain);
+		c += vec3(0.050, 0.043, 0.038) * smoothstep(0.92, 1.12, b) * (1.0 - smoothstep(0.0, 0.40, abs(blotch))) * (0.3 + 1.4 * grain);
+		vec3 rough = cos(w) * vec3(0.8, 1.0, 0.9);                                          // blistered skin: each blister has its own small light
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(rough, 0.0)).xyz * 0.20 * skin);
+		crisp = skin * (1.0 - smoothstep(0.75, 1.0, b)) * (0.55 + 0.45 * grain);
+		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, roast.g * 0.4) * (UV.x < -0.5 ? 0.4 : 1.0));
+	}
+#endif
 	c = mix(c, coat.rgb * (0.7 + 0.6 * dot(c, vec3(0.3, 0.5, 0.2))), coat.a);
 	if (dust.a > 0.0) {
 		vec3 crumb = floor(place * 900.0);
 		float much = dust.a * smoothstep(-0.45, 0.55, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 		float one = fract(sin(dot(crumb, vec3(12.989, 78.233, 37.719))) * 43758.55);
-		float heap = 0.5 + 0.5 * sin(place.x * 410.0 + 2.0 * sin(place.z * 370.0)) * sin(place.y * 390.0 + place.z * 330.0);
-		float there = step(one * 0.75 + heap * 0.35, much * 1.12);
+		float mound_ = 0.5 + 0.5 * sin(place.x * 410.0 + 2.0 * sin(place.z * 370.0)) * sin(place.y * 390.0 + place.z * 330.0);
+		float there = step(one * 0.75 + mound_ * 0.35, much * 1.12);
 		c = mix(c, dust.rgb * (0.65 + 0.6 * fract(one * 7.7)), there * 0.92);
 		shine *= 1.0 - 0.8 * there;
 	}
@@ -269,7 +298,14 @@ void fragment() {
 	}
 	EMISSION = (c * vec3(1.0, 0.88, 0.70) + 0.03) * 0.34 * lit;
 	ALBEDO = c * (1.0 - 0.18 * wet);
+#ifdef CRUST
+	EMISSION += c * vec3(2.6, 0.85, 0.22) * fire * smoothstep(0.1, 0.9, -(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);       // the embers light it from below
+#endif
 	SPECULAR = 0.5 * shine * (1.0 - 0.7 * browns);           // meat: a broad white shine on a slab makes it look pale pink like ham, and that must never be in here
 	ROUGHNESS = 0.42;
+#ifdef CRUST
+	SPECULAR = max(SPECULAR, crisp);                         // crisp skin that drips with fat may shine as much as it likes
+	ROUGHNESS = mix(0.42, 0.30, crisp);
+#endif
 	IRRADIANCE = vec4(warmth, 1.0);
 }

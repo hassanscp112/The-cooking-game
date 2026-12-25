@@ -2,7 +2,7 @@ extends "res://tests/menu.gd"
 ## Checks the dish notebook without a screen: every drawing, the book on the cart, the page that comes flying, turning and naming.
 ##   godot --headless --fixed-fps 60 res://tests/book.tscn
 
-const WHAT := ["soup", "tea", "bread", "noodles", "rice", "dolma", "kebab", "fried", "masgouf", "roast", "pizza", "cold"]
+const WHAT := ["soup", "tea", "bread", "noodles", "rice", "dolma", "kebab", "fried", "masgouf", "roast", "pizza", "cold", "burger", "shawarma", "wrap", "carp"]
 var some: Object
 
 

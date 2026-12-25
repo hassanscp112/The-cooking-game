@@ -97,6 +97,8 @@ func begin(_on: Item, _at: Vector3) -> void:
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
+	if _seat.away:                                                                # somebody lifted it off the spit
+		return f.hand().held.global_transform
 	var see := f.cook.camera.global_basis
 	var away := _seat.along()                                                   # off the meat
 	var go := Vector2(see.x.dot(away), -see.y.dot(away))

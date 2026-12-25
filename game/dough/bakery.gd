@@ -16,6 +16,7 @@ var _rolls := {}                 # pin id -> where it was, for its turning
 var _tell := {}                  # dough id -> seconds until the host's shape counts
 var dust: FlourDust              # the flour on the board
 var breads: Breads
+var slices: NoodleCuts
 var pot: Pantry.Crate            # the leaven pot: point at it and you mean the old dough in it
 
 
@@ -42,6 +43,9 @@ func _ready() -> void:
 	breads = Breads.new()
 	add_child(breads)
 	breads.set_up(self, PIN + plan.size())
+	slices = NoodleCuts.new()
+	add_child(slices)
+	slices.set_up(self)
 
 
 ## what is in a bread, for whoever judges it, see cooking/dish.gd
@@ -488,7 +492,7 @@ func done(d: Dough) -> void:
 	_tell[d.id] = 0.3
 
 
-const NEEDS := {roll = 8, edge = 2, by = 1, let = 2, bit = 3, out = 3, off = 0}
+const NEEDS := {roll = 8, edge = 2, by = 1, let = 2, bit = 3, out = 3, off = 0, whirl = 2}
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
@@ -524,6 +528,12 @@ func _do(d: Dough, what: String, w: Array, far := false) -> void:
 			d.pull_to(Vector3(w[0], w[1], w[2]), far)
 		"off":
 			d.let_bit()
+		"whirl":
+			d.whirl = clampf(w[0], -1.0, 1.0) * 12.0
+			if w[1] > 0.0:
+				d.on_fists(minf(w[1], 0.06))
+			else:
+				d.off_fists()
 
 
 ## what still lies loose around it in the trough sticks to a dough

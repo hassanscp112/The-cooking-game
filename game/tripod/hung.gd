@@ -60,6 +60,8 @@ func hear(_at: Transform3D, _v: Vector3) -> void:
 
 func _physics_process(_dt: float) -> void:
 	quiet = 9.0                                          # nothing to tell about its place
+	if (Engine.get_physics_frames() + id) % 4:
+		return
 	var now := {}
 	for o in kitchen.riders(self):
 		if o.inside or o.holders or o.kind == "ladle":

@@ -310,7 +310,7 @@ func _process(dt: float) -> void:
 					Sfx.play("nut", p, 0.9, randf_range(1.0, 1.2))
 					if c.peer == g.kitchen.me():
 						Sfx.buzz(20)
-		if g.let_go_into(self, a, p, was):
+		if g.falls_into(self, a, p, was):
 			continue
 		if a.y <= to.y:
 			if a.v > 2.0:

@@ -283,7 +283,7 @@ func _at_bowl() -> Variant:
 # ------------------------------------------------------------ the bowl in its hands
 
 func _move_bowl(dt: float) -> void:
-	_elbows = move_toward(_elbows, 1.0 if _bare else 0.0, dt * 3.5)
+	_elbows = move_toward(_elbows, 1.0 if _bare else 0.85 if how == "scoop" and _holding else 0.0, dt * 3.5)
 	for s in 2:                                                      # out to the sides on the way to the hood, or the arms go through the cape
 		var k: float = Puppet.SIGN[s]
 		puppet.elbow[s] = Vector3(k * 0.40, -0.90, 0.35).lerp(Vector3(k * 1.05, -0.60, -0.15), smoothstep(0.0, 1.0, _elbows))
@@ -470,7 +470,7 @@ func _on_food(s: int) -> Transform3D:
 
 func _to_plate(turn: float) -> Transform3D:
 	var c := cos(turn) * float(ware.wide) * 0.35
-	return _bowl_way.now * grip(0, Vector3(0.030 + c, float(ware.high) + 0.085, 0.060 + sin(turn) * float(ware.wide) * 0.25), Vector3(-0.22, -0.95, -0.42), Vector3(-0.35, -0.30, 1.0))
+	return _bowl_way.now * grip(0, Vector3(0.102 + c, float(ware.high) + 0.030, 0.045 + sin(turn) * float(ware.wide) * 0.25), Vector3(-0.90, -0.36, -0.25), Vector3(-0.20, -0.75, 0.60))      # from the side: no wrist can come from straight above a plate in its lap
 
 
 func _fingers_in() -> Transform3D:
@@ -497,18 +497,18 @@ func _move_bits() -> void:
 
 ## the next ones it takes: from the top of the heap. The same on every device
 func _pick(share: float) -> void:
-	var there := bowl.cargo.filter(func(o: Item) -> bool: return is_instance_valid(o) and o.skin.visible)
+	var there := bowl.cargo.filter(func(o: Item) -> bool: return is_instance_valid(o) and o.skin.visible and not o.has_method("eaten_to"))      # what gets smaller by itself is eaten bit by bit
 	there.sort_custom(func(a: Item, b: Item) -> bool: return a.seat.origin.y > b.seat.origin.y + 0.004 or (absf(a.seat.origin.y - b.seat.origin.y) <= 0.004 and a.id < b.id))
 	_bits.assign(there.slice(0, clampi(ceili(there.size() * share), 1, 6)))
 	if _bits.is_empty() and (_heap or not Ware.holds(bowl)):
-		_lump = _mouthful()
+		_lump = _handful()
 		_lump.top_level = true
 		add_child(_lump)
 
 
-func _mouthful() -> Node3D:
+func _handful() -> Node3D:
 	for p in bowl.kitchen.parts:
-		var some: Node3D = p.mouthful(bowl) if p.has_method("mouthful") else null
+		var some: Node3D = p.handful(bowl) if p.has_method("handful") else null
 		if some:
 			return some
 	return _lump_of(ware.lump)
@@ -1336,7 +1336,7 @@ func taste(what: String, way := "", eats_ := "all", minds_ := false) -> void:
 			hands[s].go(_on_it.bind(s), 0.6)
 	_keep_close(0.75, Vector3(0, 0.05, 0))
 	if not await rest(0.85, run): return
-	_heap = bowl.cargo.is_empty()
+	_heap = Ware.no_pieces(bowl)
 	reaching = false
 	lean = Vector3(0.14, 0, 0)                                       # smells it
 	see(null)
@@ -1663,7 +1663,7 @@ func skip_to(where: Vector3, facing: float, sits: bool, face_: String, has: Item
 	face.say(face_)
 	if has:
 		_about(has, way)
-		_heap = has.cargo.is_empty()
+		_heap = Ware.no_pieces(has)
 		_holding = true
 		close = Vector2(0.42, 0.42)
 		if _saucer:

@@ -506,7 +506,7 @@ func _see() -> void:
 				_with = n
 				over = on
 				job = j.title()
-				_spot = _hit.position if _hit else on.global_position
+				_spot = _hit.position if _hit else on.global_position if on else cook.head + cook.facing() * Vector3(0, -0.4, -1.0)
 				return
 	if one_free():                                           # your other hand still has something, and the free one can do this
 		for j in jobs:
@@ -555,7 +555,7 @@ func _see() -> void:
 			return
 	job = "put"
 	var t := cook.kitchen.table_at(Vector2(p.x, p.z))
-	if it == null and p.y < t.top - 0.1:                     # the side of the cart or the ground: the nearest edge of the table
+	if it == null and p.y < t.top - 0.1 and cook.kitchen.home_for(held, _hit) == null:      # the side of the cart or the ground: the nearest edge of the table
 		var q := t.nearest(Vector2(p.x, p.z))
 		if q.distance_to(Vector2(p.x, p.z)) > 0.35:
 			_spot = Vector3.INF
@@ -717,7 +717,7 @@ func _flying() -> void:
 	if state != FREE and state != CARRY or cook._sits > 0.0:
 		return
 	for it in cook.kitchen.items:
-		if not it.holders.is_empty() or it.inside or it.carrier or it == _threw and _threw_t < 0.45:
+		if it.shelved or it.sleeping or not it.holders.is_empty() or it.inside or it.carrier or it == _threw and _threw_t < 0.45:
 			continue
 		var v := it.pace()
 		if Vector2(v.x, v.z).length() < 1.8:
@@ -1532,6 +1532,7 @@ func _left_hand(dt: float) -> void:
 	var f := cook.global_frame()
 	for h: Hand in cook.hands:
 		h.wide = move_toward(h.wide, _job.elbows() if state == WORK else 0.0, dt * 5.0)
+		h.sure = state == WORK and _job.sure()
 	if o.held and o.held == hand().held:
 		_l.set_to(f.affine_inverse() * o.aim)
 		_l_does = "hold"

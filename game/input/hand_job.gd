@@ -63,6 +63,8 @@ func glass() -> String:
 ## Does what it works on light up while you look at it? No, if it is something else that you take hold of
 func lights() -> bool:
 	return true
+
+
 ## true: it takes you to it by itself, so it may be further away than your arm is long
 func walks() -> bool:
 	return false
@@ -103,6 +105,11 @@ func near() -> float:
 ## how far the elbows go out to the side, 0 to 1: for both hands over something small that one wants to see
 func elbows() -> float:
 	return 0.0
+
+
+## both hands keep their hold now, as they have it: in a stroke they don't turn round on the handle, even where that would be easier
+func sure() -> bool:
+	return false
 
 
 ## Seconds the hand takes to follow what frame() says. 0: it is there at once, for a job that eases its own movement, like the jerk
