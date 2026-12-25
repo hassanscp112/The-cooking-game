@@ -136,7 +136,8 @@ func _trickle(it: Item, what: Dictionary, dt: float) -> void:
 	var out := it.global_basis.y
 	out = Vector3(out.x, 0, out.z).normalized() * 0.10
 	var land := _under(lip + out * 0.12, it)
-	g = minf(g, float(what.left)) if "left" in what else g * _handful(land.item)      # a bunch of mint is soon gone as it is
+	var into := _washed(land.item)
+	g = minf(g, float(what.left)) if "left" in what else g * _handful(into)      # a bunch of mint is soon gone as it is
 	var grain: String = what.get("grain", "crystal")
 	var look: Array = LOOKS[grain]
 	var n: float = float(_due.get(it.id, _rng.randf())) + g * look[1]
@@ -162,7 +163,7 @@ func _trickle(it: Item, what: Dictionary, dt: float) -> void:
 	for kind: String in mix:
 		all += float(mix[kind])
 	for kind: String in mix:
-		var on: Item = land.item
+		var on := into
 		if on == null:
 			continue
 		var k := "%d %s" % [on.id, kind]
@@ -170,6 +171,11 @@ func _trickle(it: Item, what: Dictionary, dt: float) -> void:
 			_bag[k] = [on.id, kind, 0.0, Vector3.ZERO]
 		_bag[k][2] += g * float(mix[kind]) / maxf(all, 0.001)
 		_bag[k][3] = Vector3(lip.x + out.x * 0.12, land.y, lip.z + out.z * 0.12)
+
+
+## what falls on a piece that swims in the soup is washed off it at once: the soup gets it, or a big bone would keep the salt of the whole pot
+func _washed(on: Item) -> Item:
+	return on.inside if on and on.afloat and on.inside and not on.inside.card.has("pool") else on
 
 
 func _handful(on: Item) -> float:
