@@ -350,10 +350,13 @@ for i in range(5):                                                              
 for i in range(3):                                                               # the board in front leans over the wheel
     y = i * .088
     board(car, (-.252 - i * .012, deck(.24) + .062 + y, .235 - .035 * i), (.252 + i * .012, deck(.24) + .062 + y, .235 - .035 * i), .084, .018, (0, .37, 1), part=((i * .29) % .6, (i * .29) % .6 + .36), shade=r.uniform(.9, 1.05))
-for e in (1, -1):                                                                # low sides that lean out, and the posts that hold them
-    board(car, (e * .272, deck(.24) + .062, .27), (e * .312, deck(.96) + .062, .97), .100, .018, (e, .30, 0), part=(.1, .5))
-    board(car, (e * .262, deck(.34) - .03, .34), (e * .300, deck(.34) + .125, .335), .040, .016, (e, .25, 0), part=(.6, .9), shade=.85)
-    board(car, (e * .292, deck(.88) - .03, .88), (e * .330, deck(.88) + .125, .885), .040, .016, (e, .25, 0), part=(.6, .9), shade=.85)
+for e in (1, -1):                                                                # low sides that lean out, and flat posts outside that hold them: same lean, no higher than the side
+    p0, p1 = np.array([e * .272, deck(.24) + .062, .27]), np.array([e * .312, deck(.96) + .062, .97])
+    board(car, p0, p1, .100, .018, (e, -.30, 0), part=(.1, .5))
+    up_, out_ = np.array([.2874 * e, .9578, 0]), np.array([.9578 * e, -.2874, 0])
+    for t_ in (.10, .86):
+        q = p0 + (p1 - p0) * t_ + out_ * .0165
+        board(car, q - up_ * .098, q + up_ * .047, .040, .016, (e, -.30, 0), part=(.6, .9), shade=.85)
 car.put(glb, 'Barrow')
 
 # its wheel: three planks side by side cut round, with an iron tyre. No spokes. Zero is its middle, it turns round X

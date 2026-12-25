@@ -524,6 +524,7 @@ T = 256
 WICKER, BRAID, CONE, FROND, MOSS, EARTH, WOOD = (0, 0, 256, 72), (0, 72, 256, 96), (0, 96, 64, 160), (0, 160, 64, 256), (64, 96, 160, 192), (160, 96, 256, 192), (64, 192, 256, 224)
 TH = 384                                                                               # its height
 HAZEL, BARK = (0, 256, 128, 384), (128, 256, 256, 288)
+FALLEN = (128, 288, 192, 384)                                                         # a yellow walnut leaf on its way down
 thing = glb.material('Things')
 
 
@@ -602,6 +603,8 @@ def things_picture():
     lay(FROND, np.rot90(size(lf[:, :S // 2], 96, 64), 1))
     c[HAZEL[1]:HAZEL[3], HAZEL[0]:HAZEL[2]], hole[HAZEL[1]:HAZEL[3], HAZEL[0]:HAZEL[2]] = hazel_twig()
     b = flat('bark_dark-smooth')
+    lf = leaf_picture(('#4a3210', '#80601c', '#a88430', '#c4a752'), ('#8a7440', '#ab935a', '#c4b07a'), crinkle=.7)[:, :S // 2]
+    lay(FALLEN, size(lf, 64, 96))
     lay(BARK, size(ramp(.12 + .7 * b, '#1a110a', '#3b291a', '#5c4530', '#7c6349'), 128, 32))
     q = flat('moss_ground')
     n = 96 * 4
@@ -797,6 +800,17 @@ def sumac():
     b.put('Sumac_Bush')
 
 
+def fallen():
+    """one leaflet of the walnut tree, folded along its rib and curled at the tip. It comes down aslant and spins, zero in its middle"""
+    b = Tris()
+    W = [.10, .62, 1., .92, .60, .04]
+    P = [[(q * W[i] * .026, .010 * abs(q) * W[i] + .016 * (i / 5) ** 3, .055 - .115 * i / 5) for q in (-1, 0, 1)] for i in range(6)]
+    c_, s_ = math.cos(.75), math.sin(.75)
+    P = [[(1.3 * (x * c_ - y * s_), 1.3 * (x * s_ + y * c_), 1.3 * z) for x, y, z in q] for q in P]
+    b.grid(P, FALLEN, [[((q * W[i] * .98 + 1) / 2, 1 - i / 5) for q in (-1, 0, 1)] for i in range(6)])
+    b.put('Leaf')
+
+
 def hazel():
     """an old hazel: many rods out of one root, bowing outwards, each keeping to its own side, and the kind of rod one breaks off it"""
     r = np.random.default_rng(12)
@@ -839,7 +853,7 @@ for f in (chanterelle, penny_bun, oyster_mushroom, truffle, mint, thyme, wild_ga
     if not ONLY or f.__name__ in ONLY:
         f()
 things_picture()
-for f in (basket, hook, mound, clods, sumac, hazel):
+for f in (basket, hook, mound, clods, sumac, hazel, fallen):
     f()
 glb.save(os.path.join(OUT, 'gather.glb'))
 with open(os.path.join(OUT, 'shapes.gd'), 'w') as f:

@@ -19,12 +19,13 @@ const GROWS := {
 	oyster_mushroom = {many = [1, 1], apart = 0.0, size = [0.95, 1.30], tilt = 0.10, sink = 0.0, high = 0.0},
 	truffle = {many = [1, 1], apart = 0.0, size = [0.95, 1.15], tilt = 0.0, sink = 0.026, high = 0.034},
 	sumac = {many = [6, 6], apart = 0.0, size = [0.92, 1.12], tilt = 0.0, sink = 0.0, high = 0.05},
-	walnut = {many = [2, 3], apart = 0.11, size = [1.0, 1.0], tilt = 0.8, sink = 0.004, high = 0.016},
+	walnut = {many = [2, 3], apart = 0.11, size = [1.25, 1.40], tilt = 0.8, sink = 0.004, high = 0.016},
 }
 const SHARE := 0.7               # so many of the good spots are taken each morning
 const RARE := {truffle = 0.3, walnut = 0.35}
 const CLODS := 9                 # so much dry earth lies on a truffle
 const NUTS := 8                  # so many fall when somebody shoves the tree
+const LEAVES := 22               # and so many yellow leaves with them
 const SHAKES := 3                # and so often there are any left up there
 const SEEN := 15.0               # metres from its edge
 
@@ -217,14 +218,17 @@ func shake(from: Vector2, at_once := false) -> void:
 	if shakes.size() > SHAKES:
 		return
 	var trunk := Gather.trunk(at)
+	var foot := Vector2(trunk.x, trunk.y)
+	if not at_once:
+		_leaves(foot, trunk.z, from)
 	for k in NUTS:
 		var p := from + Vector2.from_angle(r.randf() * TAU) * sqrt(r.randf()) * 0.60
 		if k % 2:
-			p = at + Vector2.from_angle(r.randf() * TAU) * r.randf_range(trunk.z + 0.5, trunk.z + 2.6)
+			p = foot + (from - foot).normalized().rotated(r.randf_range(-1.1, 1.1)) * (trunk.z + r.randf_range(0.5, 1.8))      # on your side of the tree
 		if p.distance_to(Vector2(trunk.x, trunk.y)) < trunk.z + 0.15:
 			p = Vector2(trunk.x, trunk.y) + (p - Vector2(trunk.x, trunk.y)).normalized() * (trunk.z + 0.15)
 		var b := Basis.from_euler(Vector3(r.randf_range(-1, 1), r.randf() * TAU, r.randf_range(-1, 1)))
-		plants.append(Transform3D(b, _ground(p, 0.0)))
+		plants.append(Transform3D(b.scaled(Vector3.ONE * lerpf(GROWS.walnut.size[0], GROWS.walnut.size[1], r.randf())), _ground(p, 0.0)))
 		there.append(1 if at_once else 0)
 		open.append(0)
 		var side := Vector2.from_angle(r.randf() * TAU) * r.randf() * 0.5      # drawn for a late friend too, or the next nuts would lie elsewhere
@@ -233,6 +237,41 @@ func shake(from: Vector2, at_once := false) -> void:
 		if not at_once:
 			_air.append({i = plants.size() - 1, t = -late, from = _ground(p, 0.0) + Vector3(side.x, up, side.y), v = 0.0, y = 0.0, n = null, bonk = false})
 	draw()
+
+
+## yellow leaves come down with the nuts, slower, all round whoever shoved. Only to look at: they sink into the others on the ground
+func _leaves(foot: Vector2, thick: float, from: Vector2) -> void:
+	var c := CPUParticles3D.new()
+	c.mesh = Gather.wild("Leaf", "").mesh
+	var m: ShaderMaterial = Gather.wild("Leaf", "").mat.duplicate()
+	m.set_shader_parameter("lift", 1.7)                       # small things in the air are half ink outline
+	m.set_shader_parameter("sway", 0.0)
+	c.material_override = m
+	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	c.one_shot = true
+	c.explosiveness = 0.55
+	c.amount = LEAVES
+	c.lifetime = 5.0
+	c.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	c.emission_box_extents = Vector3(1.6, 0.7, 1.6)
+	c.direction = Vector3.DOWN
+	c.spread = 40.0
+	c.initial_velocity_min = 0.7
+	c.initial_velocity_max = 1.3
+	c.gravity = Vector3(0.10, -0.25, 0.05)
+	c.particle_flag_rotate_y = true
+	c.angular_velocity_min = -160.0
+	c.angular_velocity_max = 160.0
+	c.tangential_accel_min = -0.35
+	c.tangential_accel_max = 0.35
+	c.scale_amount_min = 1.5                                  # as big as the maple leaves that lie about
+	c.scale_amount_max = 2.3
+	c.visibility_range_end = SEEN
+	add_child(c)
+	var p := foot + (from - foot).normalized() * (thick + 1.0)
+	c.global_position = _ground(p, 4.2)
+	c.emitting = true
+	c.finished.connect(c.queue_free)
 
 
 func _process(dt: float) -> void:

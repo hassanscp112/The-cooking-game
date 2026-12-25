@@ -39,6 +39,7 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 	await get_tree().create_timer(0.3).timeout
 	RenderingServer.render_loop_enabled = false            # only draw when a picture is taken
+	main.mouse.set_process(false)                          # nobody sits at the keys: `walk` and `sprint` are meant
 	for c in a[1].split(";"):
 		await _do(c.strip_edges())
 	get_tree().quit()
@@ -252,6 +253,13 @@ func _do(c: String) -> void:
 			f.walk = Vector2(float(w[1]), float(w[2]))
 			await get_tree().create_timer(float(w[3])).timeout
 			f.walk = Vector2.ZERO
+		"round":                                            # round RADIANS S: walks ahead and turns by so much a second
+			f.walk = Vector2(0, -1)
+			for i in int(float(w[2]) * 60.0):
+				main.kitchen.my_cook().yaw += float(w[1]) / 60.0
+				await get_tree().process_frame
+			if w.size() < 4:
+				f.walk = Vector2.ZERO
 		"cam":
 			main.title_cam.fov = float(w[7])
 			main.set_process(false)

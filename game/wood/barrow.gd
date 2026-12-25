@@ -412,7 +412,8 @@ func _sway(fast: float, much: float, dt: float) -> void:
 		lean = lerpf(lean, goal, 1.0 - exp(-(13.0 if gone_over < 0.45 else 7.0) * dt))
 		_lean_v = 0.0
 		return
-	var pull := clampf(-_spin * fast * lerpf(0.010, 0.034, much), -1.0, 1.0)
+	var run := lerpf(0.92, 1.28, smoothstep(4.0, 5.2, fast))    # walking it never goes over, running round a corner with a full one it does
+	var pull := clampf(-_spin * fast * lerpf(0.010, 0.034, much) * run, -1.0, 1.0)
 	var soft := lerpf(12.0, 7.6, much)
 	_lean_v += ((pull - lean) * soft * soft - _lean_v * soft * 0.75) * dt
 	lean = clampf(lean + _lean_v * dt, -1.2, 1.2)
