@@ -89,6 +89,8 @@ func _pointer(on: bool) -> void:
 func _process(_dt: float) -> void:
 	if title.on:
 		title.still = hud.board.open() or title.flying()
+		if hud.board.called and not hud.board.open() and not _busy and not title.flying() and not title.turning():      # a friend asks
+			hud.board.show_page("called", title.cam)
 
 
 func _unhandled_input(e: InputEvent) -> void:

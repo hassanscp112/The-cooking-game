@@ -11,6 +11,9 @@ extends "res://tests/play.gd"
 ##   guest KIND S           looks at that traveler
 ##   asks KIND [I]          that one asks for the dish on page I again, or for nothing special
 ##   loved I                one more: somebody loved dish I
+##   pals NAME ...          these friends are online on a pretended Steam (nothing: no Steam)         called NAME [WHERE]    that one asks for you
+##   found NAME:COOKS ...  these kitchens are found
+##   cart                   says whether there is a cart to go on with
 ##   hint WAY               the small moving picture for that movement (down, side, out, fro, round)
 ##   film                   first of all, with --write-movie FILE.avi --fixed-fps 30
 ##   seen                   what is on the screen, in words                 come          as if a friend were here (for pictures only)
@@ -20,6 +23,7 @@ var _at := Vector2(0.5, 0.2)
 
 func _prepare() -> void:
 	main.lively = true
+	main.hasty = true
 	Settings.keep = false
 
 
@@ -48,6 +52,21 @@ func _do(c: String) -> void:
 			e.global_position = e.position
 			Input.parse_input_event(e)
 			await get_tree().process_frame
+		"pals":
+			var p: Node = load("res://tests/pals_stand_in.gd").new()
+			p.there = w.size() > 1
+			p.say(Array(w.slice(1)).map(func(n: String) -> String: return n.replace("_", " ")))
+			Net.pals = p
+		"cart":                                             # is there one to go on with?
+			print("CART ", Saved.there(), " ", Saved.about())
+		"found":
+			Net.search(false)
+			var l := {}
+			for k in w.slice(1):
+				l["steam:" + k.get_slice(":", 0)] = {name = k.get_slice(":", 0).replace("_", " "), cooks = int(k.get_slice(":", 1))}
+			main.hud.kitchens(l)
+		"called":
+			Net.invited.emit(w[1].replace("_", " "), w[2] if w.size() > 2 else "steam:1")
 		"tap":
 			_finger(0, Vector2(float(w[1]), float(w[2])), 1)
 			await get_tree().create_timer(0.08).timeout

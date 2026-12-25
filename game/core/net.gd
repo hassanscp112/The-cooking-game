@@ -9,6 +9,8 @@ signal joined(whole: Dictionary)
 signal failed(why: String)
 signal lost
 signal found_changed
+signal invited(title: String, where: String)      # TEMP
+var pals: Node = preload("res://tests/pals_stand_in.gd").new()      # TEMP
 signal code_changed                  # `code` or `reaching` is different now
 
 const PORT := 47800

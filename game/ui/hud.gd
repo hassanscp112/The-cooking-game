@@ -5,6 +5,7 @@ extends Control
 ## What can be in the world is in the world: the start is title.gd.
 
 signal go(where: String)
+signal follow(where: String)
 signal leave
 signal check
 signal turn_back
@@ -41,6 +42,7 @@ var _aim_new := false
 var _way := ""
 var _aim_busy := false
 var _toast_t := 0.0
+var _toast_light := false
 var _note_t := 0.0
 var _jump_t := 0.0
 var _menu_t := 0.0
@@ -49,6 +51,9 @@ var _stick_t := 0.0
 var _safe := Rect2()             # without the holes and round corners of a phone
 var _away: Array[Node3D] = []    # not drawn while the slate is up
 var _hinted := {}                # movement -> seconds its picture was up: at some point enough is enough
+var _call := Control.new()       # a friend asks for you, while you cook
+var _call_t := 0.0
+var _call_at := Rect2()
 var _met := {}                   # friend -> seconds since they came: their name stays a moment
 
 
@@ -71,7 +76,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	for c: Control in [_names, _aim, _glass, front]:
+	for c: Control in [_names, _aim, _glass, front, _call]:
 		c.set_anchors_preset(PRESET_FULL_RECT)
 		c.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(c)
@@ -79,6 +84,8 @@ func _ready() -> void:
 	_glass.draw.connect(_draw_glass)
 	_names.draw.connect(_draw_names)
 	front.draw.connect(_draw_front)
+	_call.draw.connect(_draw_call)
+	_call.visible = false
 	for l: Array in [[_toast, 32], [_note, 28], [_speed, 24]]:
 		_words(l[0], l[1])
 		add_child(l[0])
@@ -92,6 +99,7 @@ func _ready() -> void:
 	board.view = view
 	add_child(board)
 	board.go.connect(func(w: String) -> void: go.emit(w))
+	board.follow.connect(func(w: String) -> void: follow.emit(w))
 	board.leave.connect(func() -> void: leave.emit())
 	board.tidy.connect(func() -> void: tidy.emit())
 	board.start_check.connect(func() -> void: check.emit())
@@ -173,6 +181,8 @@ func note(t: String) -> void:
 func knocking(on: bool) -> void:
 	if on and board.page == "join":
 		board.show_page("knock", view.view.get_camera_3d(), false)
+	elif on and board.page in ["", "called"] and not _on:    # straight there, without the list
+		board.show_page("knock", view.view.get_camera_3d())
 	elif not on and board.page == "knock":
 		board.show_page("join", view.view.get_camera_3d())
 
@@ -186,7 +196,7 @@ func cooking(on: bool) -> void:
 		note("")
 	if not on:
 		_met.clear()
-		if board.page not in ["join", "settings", "knock"]:
+		if board.page not in ["join", "settings", "knock", "called"]:
 			board.put_away()
 	_turned()
 
@@ -247,12 +257,12 @@ func friends(now: Dictionary) -> void:
 		if not _met.has(who):
 			_met[who] = 0.0
 			if _on:
-				toast("%s is here" % now[who], 3.0)
+				toast("%s is here" % now[who], 3.0, true)
 	for who: int in _met.keys():
 		if not now.has(who):
 			_met.erase(who)
 			if _on:
-				toast("Somebody left" if now.is_empty() and Net.online else "A friend left", 3.0)
+				toast("Somebody left" if now.is_empty() and Net.online else "A friend left", 3.0, true)
 	board.company_changed()
 
 
@@ -281,6 +291,48 @@ func _draw_names() -> void:
 		_names.draw_string(FONT, p, o.title, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(Cook.COLORS[o.seat % 4].lightened(0.45), a))
 
 
+# ------------------------------------------------------------ a friend asks for you
+
+## While you cook it is only a line at the top, and the slate has "Go to ..." then. At the start the slate comes up with it
+func called(title_: String, where: String) -> void:
+	board.called = {title = title_, where = where, since = Time.get_ticks_msec()}
+	_call_t = 8.0
+	_call.queue_redraw()
+	Board.hear("page", 0.6)
+
+
+func _calling(dt: float) -> void:
+	var c := board.called
+	if c and Time.get_ticks_msec() - c.since > 180000 and board.page != "called":      # they have started without you
+		board.called = {}
+	if board.called.is_empty() or board.page in ["called", "pause"]:      # it stands on the slate
+		_call_t = 0.0
+	elif not board.open():
+		_call_t = maxf(_call_t - dt, 0.0)
+	_call.visible = _call_t > 0.0 and not board.open() and _on
+	_call.modulate.a = clampf(_call_t * 2.0, 0.0, 1.0)
+
+
+func _draw_call() -> void:
+	if board.called.is_empty():
+		return
+	var t := Board._short(str(board.called.title), 320.0) + " invites you"
+	var w := FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x
+	var key := 0.0 if touch or not _on else 74.0             # what one presses to get to the slate
+	var x := roundf((size.x - w - 50.0 - key) * 0.5)
+	var y := _safe.position.y + 96.0
+	_call_at = Rect2(x - 16.0, y - 32.0, w + key + 82.0, 64.0)
+	_inked_on(_call, "letter", Vector2(x + 16.0, y), 3.0)
+	_call.draw_string_outline(FONT, Vector2(x + 50.0, y + 10.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, 10, INK)
+	_call.draw_string(FONT, Vector2(x + 50.0, y + 10.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, CHALK)
+	if key:
+		var r := Rect2(x + w + 72.0, y - 15.0, 52.0, 30.0)
+		_call.draw_rect(r.grow(2.0), INK)
+		_call.draw_rect(r, CHALK)
+		_call.draw_rect(r.grow(-3.0), Color(0.20, 0.17, 0.15))
+		_call.draw_string(FONT, Vector2(r.position.x, y + 8.0), "Esc", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 22, CHALK)
+
+
 # ------------------------------------------------------------ a phone's buttons
 
 func stick_wide() -> float:
@@ -307,6 +359,8 @@ func jump_at() -> Vector2:
 
 
 func button_at(p: Vector2) -> String:
+	if _call.visible and _call_at.has_point(p):              # to the slate, where one can say yes
+		return "menu"
 	return "menu" if _glass.visible and p.distance_to(_menu_at()) < MENU * Settings.button() + 20.0 else ""
 
 
@@ -435,8 +489,10 @@ func _inked_on(on: Control, what: String, at: Vector2, dot: float) -> void:
 
 # ------------------------------------------------------------ messages
 
-func toast(t: String, seconds := 3.5) -> void:
+## `light`: the slate tells it better, so it isn't written across it
+func toast(t: String, seconds := 3.5, light := false) -> void:
 	_toast.text = t
+	_toast_light = light
 	_toast_t = seconds
 
 
@@ -452,9 +508,10 @@ func _process(dt: float) -> void:
 		if _stick_to == Vector2.ZERO:
 			_stick_t = maxf(_stick_t - dt * 2.0, 0.0)
 		_glass.queue_redraw()
+	_calling(dt)
 	if _toast_t > 0.0:
 		_toast_t -= dt
-		_toast.modulate.a = clampf(_toast_t * 2.0, 0, 1)
+		_toast.modulate.a = clampf(_toast_t * 2.0, 0, 1) if not (_toast_light and board.open()) else 0.0
 	if _note_t > 0.0:
 		_note_t -= dt
 		_note.modulate.a = clampf(_note_t, 0, 1)
