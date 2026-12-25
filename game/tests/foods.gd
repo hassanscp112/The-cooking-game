@@ -348,7 +348,7 @@ func _knocked_empty() -> void:
 	check("a swipe takes the seeds up", p in f.hand().held.cargo and other in f.hand().held.cargo, f.hand().held.cargo.map(func(o: Item) -> String: return o.kind))
 	check("and leaves the empty peels lying", f.hand().held.cargo.size() == 2 and all.all(func(o: Food) -> bool: return o.seeds or o.carrier == null and o.global_position.y > Kitchen.TOP), f.hand().held.cargo.size())
 	await click(thing("pot").global_position + Vector3.UP * 0.1)
-	await wait(1.6)
+	await wait(2.6)                                          # and they stop bobbing
 	check("a click tips the seeds into the pot", p.inside == thing("pot") and other.inside == thing("pot"), p.inside)
 	var soup := k.get_node("Liquids") as Liquids
 	var deep := [p, other].map(func(o: Food) -> float: return soup.top_at(thing("pot"), o.global_transform * o.heart()).y - (o.global_transform * o.heart()).y)
