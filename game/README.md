@@ -17,6 +17,8 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Sweep pieces up | knife or empty hand: press beside or on the pieces and swipe over them. A click takes the ones close by | swipe over them, or tap |
 | Tip them in | aim at the pot and click, or go on over the pot without letting go. The same with the whole cutting board | tap the pot |
 | Lay them down | aim at the table and click | tap there |
+| Use both hands | with something in one hand take a second thing: the other hand does it. Right button or Q changes which hand you move. Pot in one hand and glass in the other: hold and pour, the glass comes under the stream by itself | the same; the button with the two hands changes them |
+| Give it to a traveler | aim at the traveler with the food in your hand and click | tap the traveler |
 | Drag and drop | hold, move, let go | the same |
 | Run | WASD | stick, lower left |
 | Sprint | Shift | push the stick out over its ring |
@@ -48,11 +50,6 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `core/stride.gd` how a cook gets around: speed, slide, jump, bumping, how much the hands feel of it. All numbers stand at the top. The view itself never shakes.
 - `input/jobs/` one file per hand motion that is more than pour, stir or knead (see `input/hand_job.gd`). Bigger pieces of the kitchen (soup, cuts) are nodes of their own, see `PARTS` in `core/kitchen.gd`.
 - `core/item.gd` a held thing is exactly where the hand is and pushes nothing. What lies in a held vessel travels along as its cargo and slides out over the lip when it is tipped far enough.
-- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes. A food with a `back` in `foods.gd` opens when the knife is meant for its back (`Cuts.along_back`, asked by both jobs); while it opens say `food.leave_alone()` every frame, then `Cuts.turn_into(food, kind)` makes it the other food for everybody.
-- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes.
-- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes. `part.gd` has the newer foods and what each does under the knife (`foods.gd` explains every word); garlic is smacked with the flat of the blade (`input/jobs/smash.gd`, `flakes.gd` is the paper that flies).
-- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes. A food with a `back` in `foods.gd` opens when the knife is meant for its back (`Cuts.along_back`, asked by both jobs); while it opens say `food.leave_alone()` every frame, then `Cuts.turn_into(food, kind)` makes it the other food for everybody. `part.gd` has the newer foods and what each does under the knife (`foods.gd` explains every word); garlic is smacked with the flat of the blade (`input/jobs/smash.gd`, `flakes.gd` is the paper that flies).
-- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes. `part.gd` has the newer foods and what each does under the knife (`foods.gd` explains every word); garlic is smacked with the flat of the blade (`input/jobs/smash.gd`, `flakes.gd` is the paper that flies). A bunch of leaves (`leaves`) never lies there in slices: what is cut off falls into a loose heap at once (`Mincer.fall_apart`), every leaf and stem a chip of its own. A food with a `back` in `foods.gd` opens when the knife is meant for its back (`Cuts.along_back`, asked by both jobs); while it opens say `food.leave_alone()` every frame, then `Cuts.turn_into(food, kind)` makes it the other food for everybody.
 - `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes. `part.gd` has the newer foods and what each does under the knife (`foods.gd` explains every word); garlic is smacked with the flat of the blade (`input/jobs/smash.gd`, `flakes.gd` is the paper that flies). A bunch of leaves (`leaves`) never lies there in slices: what is cut off falls into a loose heap at once (`Mincer.fall_apart`), every leaf and stem a chip of its own. A leg with `off_bone` in `foods.gd` is opened along its bone (`input/jobs/bone_out.gd`, `boning.gd` rolls the halves apart in the shader and then makes two pieces and a bone of them for everybody); what is marked `never` is bone, the blade only knocks on it. A food with a `back` in `foods.gd` opens when the knife is meant for its back (`Cuts.along_back`, asked by both jobs); while it opens say `food.leave_alone()` every frame, then `Cuts.turn_into(food, kind)` makes it the other food for everybody.
 - `spit/`, `tower/` what turns meat before embers. `turner.gd` is the same for both: a bar, a wheel to push, one load at a time (`put_on`, `take_off`), embers that ask nobody. A load is any Node3D; `heavy()`, `wide()` and `turned()` if it wants to say so.
 - `shawarma/` one roll of slices, one knife, one code for the lying and the standing one; a `Seat` says where a roll is. `roll.gd` is its shape and how brown every place is, `strips.gd` and `pile.gd` what was shaved off, `slices.gd` the stacks, `shavings.gd` a handful. `wrap_filling.gd` draws the meat in a flatbread, `topping.gd` puts pickles, onion and sauce on it (jobs `shawarma_fill`, `_strew`, `_sauce`). `put_away(at)` lays the lying roll beside the spit when something else goes on it, `put_back()` or an empty hand brings it back. An entry in a bread with `dish = [what, how]` says what the bread is called with it.
@@ -62,20 +59,17 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `core/plugs.gd` how a new piece of the kitchen (tea, a grill ...) comes in without changing shared files: a folder of its own with a `part.gd` that names its node, cards, foods and liquids. Its hand motions are files in `input/jobs/` called after it.
 - Things can come and go at any time: `Kitchen.make`, `Kitchen.vanish`. Never keep an Item, keep its number and ask `kitchen.thing(id)`. Scraps and whatever came out of a crate are gone when they lie on the ground, everything else hops home.
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
-- `dough/` flour, dough, bread and noodles: `dough.gd` is dough that keeps its shape and its amount, `bakery.gd` its tools, `input/jobs/knead.gd` and `roll_out.gd` the hands.
 - `mortar/` crushing, spices, pastes, salads. `crush.gd` one line per thing that can be crushed; `crumbs.gd` every loose piece, drawn in one go; `mash.gd` what lies in a mortar, bowl or plate: its pieces, and a small height map of what is soft already, so that a pestle or a spoon really pushes it; `mortars.gd` the station: who hits what, the bowls that never run out, what friends are told (hits and circles, and now and then the whole truth by whoever worked last); `loads.gd` a pinch, a spoonful, powder on food; `coat.gd` what sticks to pestle and spoon; `served.gd` plates a traveler can eat from; `rows.gd` draws all its bowls and jugs in one go. Other parts ask `Mortars.mix_of(vessel)` and `take(vessel, grams)`. Its things have the numbers 300 to 325. New sounds: `../tools/sound/mortar.py`.
 - `dough/` flour, dough, bread and noodles, all on the table `end_left`. `dough.gd` is dough that keeps its shape and its amount, `batch.gd` flour and water in the wooden trough until they are dough, `bakery.gd` the tools, the leaven pot and what friends are told, `bin.gd` the heap of flour that never ends, `dust.gd` flour on the board, `cloth.gd` the cloth over a resting dough. `flatbread.gd` is a baked flatbread that hangs, bends and wraps things (what others may call stands at its top), `breads.gd` the pile of them on the counter. The hands: `input/jobs/knead.gd`, `roll_out.gd` and `dough_*.gd`.
 - `fishing/` the pond: rods, hoods, fish that are alive, the old carp in its helmet (see Fishing below).
 - `stations/` the bodies and lanterns of the four side stations: `stations.gd`, and what the parts that work there may count on in its `README.md`.
 - `cat/` the camp's kitten, always on the counter beside whoever petted or fed it last. `cat.gd` decides (only the host) and feels (every device for itself), `kitten.gd` is its body and how it gets from one pose to the next, `cat_paths.gd` where on the counter it can sit and walk. New meat or fish: a word of its name in `LIKES`. It never has a living face: where one would be it is black with white lines, like in the travelers' hoods (`assets/cat/faces.png`, drawn by `../tools/cats/faces.py`).
 - `tea/` Iraqi tea: `tea.gd` the coals, the leaves, the sugar and the teapot that boils over, `glass_look.gd` the tea in one glass (strong at the bottom, weak on top, foam from a high pour, mint leaves that swim in it). Hands: `input/jobs/tea_pour.gd`, `input/row.gd` goes from glass to glass.
-- `tea/` Iraqi tea: `tea.gd` the coals, the leaves, the sugar and the teapot that boils over, `glass_look.gd` the tea in one glass (strong at the bottom, weak on top, foam from a high pour). Hands: `input/jobs/tea_pour.gd`, `input/row.gd` goes from glass to glass.
 - `burger/` smash burgers and piles of anything on anything, see `burger/README.md`.
 - `pan/` frying: the pan that is tossed by hand, oil, eggs, falafel, chopped fillings, butter, fire and the lid against it. It has a README of its own. Any iron plate fries when its card says `fries` (the burger's does).
 - `grains/` everything loose that one scoops and never places: rice, lentils, flour, a filling. `mass.gd` is the heap in one vessel, a height map that slides, spills and is stirred; `lot.gd` what has been through it (water drunk, done, washed, loose, crust), `grain.gd` one line per kind, `heap_view.gd` how it looks, `rain.gd` the falling stream, `cooking.gd` drinking, steaming, browning, burning. Only what was poured, scooped or stirred goes to friends. A card gets rice with `grains = {rice = 4500.0}`; `refills = true` never runs out. Hands: `input/jobs/grain_*.gd`.
 - `dolma/` the clay stove, the wide pot and all that is stuffed. `wrap.gd` is one stuffed thing (leaf, onion shell, vegetable, or a rib): how full, how tight, how done; `board.gd` the row on the board, `rolls.gd` the ones in a hand, `pack.gd` how they lie in the pot, ring by ring, and whether they stand or roll apart, `flip.gd` turning pot and tray over, `cooking.gd` sauce, steam, bursting and burning. All rolls of one pot are drawn in one go (`wraps_view.gd`, `veg_view.gd`), none of them is an Item. Hands: `input/jobs/dolma_*.gd`. An empty-handed job that may go on while the other hand holds something says so with `spare()`, see `input/hand_job.gd`.
 - `strew/` whatever is dry and trickles: salt, sugar, leaves, spices. What a card or a part must say for it is written at the top of `strew.gd`.
-- `stations/` the bodies and lanterns of the four side stations: `stations.gd`, and what the parts that work there may count on in its `README.md`.
 - `pizza/` everything that lies on a dough, the shelf behind the bakers' table, slices: `pizza/README.md`. `oven/` the clay oven and its peel.
 - `core/net.gd` finding and joining: the same Wi-Fi and the internet at once. `core/doors.gd` makes one network of both, `core/far.gd` is Epic's service. `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
 - `fire/` every wood fire. `hearth.gd` is one fire: which pieces lie in it, how they burn, `flame` and `embers` from 0 to 1. The one rule: thin wood gives high flames and is soon gone, thick wood burns long and leaves many embers; it never goes out and never falls under 0.3. `fire.gd` is the kitchen's piece for all of them: `Fire.light(self, "oven", place)` makes another one (`wide` 1.5 under a big pot), `heat_under(vessel)` and `on_patch(place)` are for the embers raked out beside the camp fire, `gift(from)` is a traveler's present of wood.
@@ -98,30 +92,25 @@ Every thing has a number, the same for everybody. What stands there from the sta
 
 | Numbers | Whose |
 |---|---|
-| 0 to 6999 | what lies on the counter at the start |
-| 300 to 325 | mortar and cold food |
-| 0 to 6999 | what lies on the counter at the start (6001 the cleaver, 6002 the long knife) |
-| 0 to 6899 | what lies on the counter at the start |
+| 0 to 6899 | what lies on the counter at the start (300 to 325 mortar and cold food, 6001 the cleaver, 6002 the long knife) |
 | 6900 to 6909 | fishing |
 | 7000 to 34999 | new things, 7000 for each of the four players |
 | 35000 | tea |
 | 35500 to 35999 | shawarma, and the wheels of the spit and the tower |
 | 36000 | kebab |
 | 36100 | the iron plate and the smashing iron |
-| 37000 | pan and eggs |
 | 37000 to 37999 | frying pan: eggs from 37000, butter from 37200, turner 37997, falafel maker 37998, pan 37999 |
 | 38000 to 38799 | rice and dolma |
-| 38800 | seafood (the narrow irons from 38830) |
-| 38800 | seafood |
+| 38800 to 38899 | seafood (the narrow irons from 38830) |
 | 38900 to 38919 | noodles: the long sticks, the big bowls, the spring onions |
 | 39000 | dough |
-| 39500 to 39520 | axe, rake, both saws, the baskets, the wheelbarrow |
-| 39600 to 39799 | cruets, bowls and jars of the pantry |
-| 39800 | crock and ladle of the pizza shelf |
-| 39500 to 39599 | axe, saws, barrow, baskets of the forest |
+| 39300 to 39399 | whole animals and their parts |
+| 39500 to 39599 | axe, rake, both saws, the baskets, the wheelbarrow |
 | 39600 to 39699 | the coin jar, bundles by the road and what comes out of them |
 | 39700 to 39799 | cruets, bowls, jars and sacks of the pantry |
-| 39850 | oven |
+| 39801, 39802 | the big pot and its ladle |
+| 39810, 39811 | crock and ladle of the pizza shelf |
+| 39850 | the oven's peel |
 | 40000 and up | what never runs out in its crate |
 
 ### Who stands where on the counter
@@ -146,18 +135,13 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 0.26 to 0.33 | -0.56 to -0.49 | the falafel maker, standing on its cup |
 | 0.25 to 0.36 | -0.68 to -0.57 | the pot of clarified butter |
 | -0.06 to 0.12 | -0.7 to -0.5 | a bowl, in front of the pot |
-| 0.64 to 0.81 | -0.07 to 0.11 | the bowl of walnuts, beside the jugs |
 | 0.64 to 0.81 | -0.1 to 0.1 | the bowl of walnuts, behind the manqal, beside the jug |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
-| 0.70 to 1.50 | -0.72 to -0.25 | the manqal. The four big crates stand in the pantry |
 | 0.70 to 1.50 | -0.72 to -0.25 | the manqal, and over its left half the iron plate for burgers. The four big crates stand in the pantry |
-| 0.37 to 0.47 | -0.70 to -0.61 | the bowl of sumac |
 | 1.55 to 1.66 | -0.14 to -0.02 | the clay jar with four narrow irons for shrimps and chunks |
 | 1.44 to 1.68 | 0.05 to 0.56 | the two big bowls for noodles |
 | 1.40 to 1.52 | -0.13 to -0.01 | the dish of spring onions, between the big bowls and the jar with the irons |
 | 1.32 to 1.41 | 0.00 to 0.42 | the long sticks for noodles, beside the big bowls |
-| 0.70 to 1.50 | -0.72 to -0.25 | the manqal, and over its left half the iron plate for burgers. The four big crates stand in the pantry |
-| 0.37 to 0.47 | -0.70 to -0.61 | the bowl of sumac |
 | 1.50 to 1.60 | -0.63 to -0.53 | the bowl of sumac, between the manqal and the end of the table |
 | 0.36 to 0.44 | -0.70 to -0.63 | the long sticks for noodles, beside the ladle |
 | -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
@@ -221,7 +205,6 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/soup.tscn    # everything liquid: colours, boiling away, sticking, grains, eggs, cream, frying in a dry pot. `-- _cream_splits` only this
     tests/soup_two.sh                                        # three players at one pot, one comes late; tests/stew_two.sh: eggs, split cream, pieces that fall apart; tests/slop_two.sh: spilling
     tests/taste_two.sh                                       # one tastes, both see the pictures in the steam; new ingredients come for both
-    godot --headless --fixed-fps 60 res://stations/tests/run.tscn   # the bodies of the side stations: heights, solid shapes, feet, lanterns, cost
     godot --headless --fixed-fps 60 res://tests/mortar.tscn  # crushing at 60, 30 and 18 pictures a second, pastes, sauces that split, salads, sprinkling; `-- _salad` only some
     tests/mortar_two.sh                                      # three players at one mortar with two pestles, one comes late
     godot res://tests/mortar_play.tscn -- OUT_DIR "start; stand; mortar chickpea 60; wait 1; pound 20; into stone_mortar; shot a"   # as play.tscn, with words for the mortar (top of its file)
@@ -242,7 +225,6 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://evening/tests/cart.tscn    # one day at the cart; also rules, save and gifts, see evening/README.md
     evening/tests/friends.sh                                 # four cooks at one cart: coins, a bundle, a new page, the lantern
     godot --headless --fixed-fps 60 res://dough/tests/flour.tscn # flour, water, mixing, salt and herbs, leaven, cloth, dividing, pulling a piece off
-    godot --headless --fixed-fps 60 res://dough/tests/bread.tscn # the flatbread: hanging, wrapping, eating, what lies in it
     godot --headless --fixed-fps 60 res://dough/tests/bread.tscn # the flatbread: hanging, wrapping, eating, what lies in it, whirling the sheet, baking, turning, burning
     dough/tests/two.sh                                       # two players on one dough
     godot --headless --fixed-fps 60 res://tests/wood.tscn    # splitting, armfuls, stacks
