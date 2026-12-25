@@ -74,10 +74,13 @@ PART = {
         PIECES={
             'knead': ('dough_knead/612769', 5, .55, -29, dict(low=90, high=5000)),
             'roll': ('dough_knead/241813', 4, .50, -30, dict(low=150, high=5500)),
+            'dough_mix': ('pot_stir-thick/485484', 5, .42, -31, dict(low=90, high=4000)),
+            'dough_pull': ('pot_stir-thick/575332', 4, .30, -33, dict(low=120, high=3500)),
         },
         HITS={
             'fold': ('dough_knead/323769', 4, .40, -27, dict(gap=.04, long=True, low=90)),
             'flop': ('dough_knead/172489', 4, .30, -26, dict(high=4500)),
+            'dough_tear': ('steps_earth/207142', 3, .28, -28, dict(gap=.04, high=4500, long=True)),
         }),
 }
 if ONLY:
