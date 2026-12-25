@@ -646,12 +646,27 @@ func _see() -> void:
 			over = it
 			job = "take"
 			return
-	job = "put"
 	var t := cook.kitchen.table_at(Vector2(p.x, p.z))
+	if it and not it.is_vessel() and not it is Food and p.y > t.top + 0.06 and it.card.grips.any(func(g: Dictionary) -> bool: return g.has("bar")):
+		var past := _behind(it)                              # nobody puts a pot onto the handle of a ladle: you mean what lies behind it
+		if past:
+			p = past.position
+			_spot = p
+			t = cook.kitchen.table_at(Vector2(p.x, p.z))
+			if past.collider is Item and _see_vessel(held, past.collider, p):
+				return
+	job = "put"
 	if p.y < t.top - 0.1 and cook.kitchen.home_for(held, _hit) == null:      # the side of the cart, or close before it: the nearest edge of the table. Else the ground, right there
 		var q := t.nearest(Vector2(p.x, p.z))
 		if q.distance_to(Vector2(p.x, p.z)) < 0.35:
 			_spot = Vector3(q.x, t.top, q.y)
+
+
+## what is under the point when this one isn't there. Nothing if that is out of reach
+func _behind(it: Item) -> Dictionary:
+	var a := cook.camera.project_ray_origin(at)
+	var hit := _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, a + cook.camera.project_ray_normal(at) * 3.0, SEE, _own() + [it.get_rid()]))
+	return hit if hit and _near(hit.position) else {}
 
 
 ## does it belong into or onto the vessel that is under the pointer?
