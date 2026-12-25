@@ -42,6 +42,7 @@ Together: one player presses Start cooking. The others, on the same Wi-Fi, pick 
 - `core/dough.gd` dough that keeps its shape and its amount.
 - `core/net.gd` finding and joining on the same Wi-Fi. Can be replaced by an online service without touching the kitchen.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
+- `day/` the clock, and who is heard in the forest (see Day and night below).
 - `ui/` start sign, small moving pictures for pour, stir and knead, menu, speed check. `sound/`, `world/` as named.
 
 Content rule for everything: no magic, no cross shapes (not even by accident), nothing haram (pork, alcohol, gambling, religious signs). Look at each new part for it before it goes in.
@@ -71,6 +72,8 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
     godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger
     godot --headless --fixed-fps 60 res://tests/pantry.tscn  # the crates, starting over, friends who come late
     godot --headless --fixed-fps 60 res://tests/evening.tscn # five meals from plain water to a traveler's bowl and onto the slate
+    godot --headless --fixed-fps 60 res://tests/day.tscn     # the clock, the light of all hours, who is heard, is the sun's picture still right
+    tests/day_two.sh                                         # two players have the same hour
     tests/fun_two.sh                                         # two players throw to each other, shove and jump
     godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh
     tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late
@@ -97,7 +100,7 @@ Content rule for the place: no magic, no statues, no cross shapes, not even by a
 
 The road's stones come from `tools/art/place/paving.py`, the stream and the pool behind the cart from `water.py` there. `world/water.gd` is the water in the game (group "water"): `water_at(place)` says how high it stands, `touched(place, strength)` draws rings. `Clearing.camp().water.dip` is the flat stone where a cook kneels. What falls into the water floats, its solid skin lies 3 cm under the surface. The stream's sound is a cut of a CC0 recording, see `assets/place/SOURCES.md`.
 
-The light follows `Night.EVENING` (0 is Hassan's first picture, 1 the second). What stands still gets the sky and the fire from `look/evening.gdshaderinc`, not from lamps; `EVENING_LIGHT` in `clearing.gd` says how light the forest is. The trees are cut into seven slices, so only those in view are drawn.
+What stands still gets the sky, the sun and the fire from `look/evening.gdshaderinc`, not from lamps. The trees are cut into seven slices, so only those in view are drawn.
 
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a" plain     # the grey version, with grey figures for size
     godot res://tests/plan.tscn -- OUT.png 18.2 3.2 plain                    # seen from above
@@ -110,5 +113,16 @@ The light follows `Night.EVENING` (0 is Hassan's first picture, 1 the second). W
 - Sounds: `python3 tools/sound/tripod.py RECORDINGS`, sources in `tripod/sound/SOURCES.md`.
 - `tests/pot_two.sh`: two players see the same swing (run it alone). In tests, `OnTable.ladle(kitchen)` lays the ladle on the table first.
 
+### Day and night
+A day lasts 20 minutes: morning 4, day 6, evening 7, night 3 (`PARTS` in `day/day.gd`). The host's clock counts, friends follow it.
+- Ask `Day.hour`, `Day.number`, `Day.part()`. Signals of the node "Day": `began(part)`, `dawned(number)`. `to_morning()` lets the night fly by, `set_to(hour)` puts the clock there. Nothing in the kitchen waits for it. In tests it stands still at 7.2.
+- For looking at it: the host holds T and the hours fly. That is not part of the game and can go (`SPIN`).
+- What each hour looks like: `TABLE` in `look/hours.gd`, one row for an hour, everything in between is mixed. `look/night.gd` hands it to the sky, the mist, the lamps and all materials.
+- The shade of trees, leaves and the cart comes from 16 pictures of the place as the sun sees it (`assets/place/sun.png`). **After every change of `place.glb`, `leaves.png` or `cart.glb`** take them again, about 20 seconds: `godot res://tests/bake_sun.tscn` and then `godot --headless --import`. `tests/day.tscn` complains when that was forgotten. Its way over the camp is in `look/sun.gd`; the moon takes the same way.
+- Cooks and travelers throw a shade on the ground from the sun and the fire (`past_people` in `look/evening.gdshaderinc`, filled in by `day/day.gd`).
+- `day/voices.gd` says who is heard in the forest at which hour.
+- Two traps of this renderer: colours go to the screen as they are written, only `FOG` is still put through the screen's curve, so `air_to()` takes it out first. And depth runs from 1 (near) to -1 (far) in `POSITION.z`.
+- On a phone the light beams switch themselves off when the picture stays under 27 a second for some seconds.
+
 ## Sounds
-None yet. Only cuts of real CC0 recordings may go in, each with its recording, author, link and licence in a list. Nothing made by code or by AI. The first sounds were made by code and are out; their script is in `../archive/sounds-made-by-code/`.
+In `assets/sound/`, cut by `tools/sound/cut.py`; the sources are listed there. Only cuts of real CC0 recordings may go in, each with its recording, author, link and licence in a list. Nothing made by code or by AI. The first sounds were made by code and are out; their script is in `../archive/sounds-made-by-code/`.

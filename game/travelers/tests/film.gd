@@ -199,7 +199,7 @@ func _do(c: String) -> void:
 			main.title_cam.look_at_from_position(Vector3(float(w[1]), float(w[2]), float(w[3])), Vector3(float(w[4]), float(w[5]), float(w[6])))
 		"bright":                                       # to judge movement, not the look
 			var e: Environment = (main.world.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
-			main.world.find_children("*", "WorldEnvironment", true, false)[0].get_parent().set_process(false)      # or it puts the hour back
+			main.world.find_children("*", "WorldEnvironment", true, false)[0].get_parent().clear_air()
 			e.ambient_light_energy = 3.0
 			e.ambient_light_color = Color.WHITE
 			e.fog_enabled = false

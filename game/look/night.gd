@@ -188,6 +188,16 @@ func show_hour() -> void:
 	high.look_at_from_position(to * 5.0, Vector3.ZERO, Vector3.UP)
 
 
+## noon for good and no mist at all, for a look from high above
+func clear_air() -> void:
+	set_process(false)
+	Day.hour = 13.0
+	show_hour()
+	_air.fog_enabled = false
+	for m in _lit:
+		m.set_shader_parameter("haze", Vector4(900.0, 1000.0, 1.0, 0.0))
+
+
 func _dress(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("sky_up", now.up)
 	m.set_shader_parameter("sky_down", now.down)
