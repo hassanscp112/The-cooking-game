@@ -1,6 +1,6 @@
 extends "res://tests/pan_play.gd"
 ## Like pan_play.tscn, with a few words more for burgers:
-##   fire (the plate is hot by now), ball X Z [GRAMS] [HIGH MM] [DONE BROWN] (falls on the plate, seen from its middle; already so flat),
+##   by TABLE (stands before it), fire (the plate is hot by now), ball X Z [GRAMS] [HIGH MM] [DONE BROWN] (falls on the plate, seen from its middle; already so flat),
 ##   pile X Z KIND KIND .. (a pile on the counter; KIND@DX,DZ in millimetres out of the middle; patty:110:0.9:0.6 grams, done, brown;
 ##   baked: the lower half of a bun out of the oven, and the second time its upper half),
 ##   burgers (one line per piece of meat, pile and slice of cheese, to compare tables), put KIND X Z [HIGH] (a thing lies there on the plate), give KIND (one lies on the counter before you)
@@ -70,6 +70,11 @@ func _do(line: String) -> void:
 			for h in me.hands:
 				var c: Camera3D = main.get_viewport().get_camera_3d() if main.get_viewport().get_camera_3d() else me.camera
 				print("ARM ", h.side, " ", h.mood, " held ", h.held, " hand ", c.global_transform.affine_inverse() * h.shown.origin, " px ", c.unproject_position(h.shown.origin), " elbow ", c.unproject_position(h.elbow), " shoulder ", c.global_transform.affine_inverse() * me.shoulder(h.side), " pitch ", me.pitch)
+		"by":                                                # by block: before this table, see core/places.gd
+			var me := k.my_cook()
+			me.place = Places.stand(w[1])
+			me.yaw = me.table_yaw()
+			k.flat.look = Vector2.ZERO
 		"fire":
 			_fry().irons[_plate().id].heat = 0.86
 		"ball":
