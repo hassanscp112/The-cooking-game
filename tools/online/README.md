@@ -63,8 +63,10 @@ Signing is the same as before. `fit.py` changes one place in the add-on, which d
 
     tests/far_two.sh           # three players on a pretended internet that is late, shuffles and loses packets
 
+    tests/epic_real.sh         # three players over Epic's real service; needs the keys. Also `sleep`: one freezes and comes back
     tests/steam_two.sh         # three players on a pretended Steam (tests/steam_stand_in.gd): together, cut, wrong
 
 Steam itself can't be tried on one PC: two copies are the same account. It takes two PCs with two accounts that are friends.
 
-Two copies on one computer are the same guest for Epic and can't join each other with the code. Use two devices.
+Two copies on one computer are the same guest for Epic and can't join each other with the code. Use two devices, or give each
+copy a home folder of its own as tests/epic_real.sh does.
