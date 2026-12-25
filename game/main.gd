@@ -330,7 +330,7 @@ func _hints() -> void:
 		what = {FlatHands.POUR: "pour", FlatHands.STIR: "stir"}.get(f.state, f._job.title() if f._job else "")
 	elif f.state == FlatHands.FREE or f.state == FlatHands.CARRY:
 		what = "sure" if f.job == "throw" and f.sure else f.job
-	var way: String = {"pour": "down", "stir": "round", "knead": "out"}.get(what, "")
+	var way: String = {"pour": "down", "stir": "round"}.get(what, "")
 	if way == "" and f._job and f._job.title() == what:
 		way = f._job.motion()
 	hud.aim(what, not f.done.has(what), f.working(), way)
