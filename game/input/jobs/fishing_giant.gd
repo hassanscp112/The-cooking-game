@@ -194,7 +194,7 @@ func _tug(dt: float, drag: Vector2) -> Transform3D:
 		_over = true
 		return f.hand().aim
 	var out := -_flat(_g.global_basis.z).normalized()
-	_step(_flat(_bow(0.0)) + out * (0.40 + 0.14 * _pull), dt)
+	_step(_flat(_bow(0.0)) + out * (0.40 + 0.14 * _pull) + _across() * _shoulder_to_shoulder(), dt)
 	_pull = clampf(_pull + maxf(drag.y, drag.length() * 0.45) / FAR * (1.25 - 0.55 * _pull) - SLIPS * _pull * dt * 2.0, 0.0, 1.12)
 	_said -= dt
 	if _said <= 0.0:
@@ -205,6 +205,15 @@ func _tug(dt: float, drag: Vector2) -> Transform3D:
 	if _g.pulled() >= 1.0 and _g.leads(c.peer):
 		_plop(out)
 	return _hold_bow(1.0)
+
+
+## friends who pull too stand beside you: metres to that side of the fish
+func _shoulder_to_shoulder() -> float:
+	var row := _g.pulling.keys().filter(func(who: int) -> bool: return who == f.cook.peer or _g.pulling[who] > 0.0 and f.cook.kitchen.cooks.has(who))
+	if row.size() < 2 or not f.cook.peer in row:
+		return 0.0
+	row.sort()
+	return (row.find(f.cook.peer) - (row.size() - 1) * 0.5) * 0.46
 
 
 ## a place on the bow of its kettle, so far from its middle to its back
@@ -251,11 +260,11 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.55 if _what == HUG else 0.62 if _what == PULL else FishingRod.upright(f, work_at())
+	return 0.24 if _what == HUG else 0.62 if _what == PULL else FishingRod.upright(f, work_at())
 
 
 func low() -> float:
-	return 0.30 if _what == HUG else 0.12 if _what == PULL else 0.0
+	return 0.40 if _what == HUG else 0.12 if _what == PULL else 0.0
 
 
 ## a short click on the kettle only takes it

@@ -154,8 +154,9 @@ func ends_changed(e: GiantEnd) -> void:
 		_roll = (up * _face).signed_angle_to(global_basis.x, z)
 	if on:
 		_trails = global_transform * _spot(1 if ends[0].holders else 0).origin
+	var was := afloat
 	afloat = on
-	if not on:
+	if was and not on:
 		set_boss(e.boss)
 		stuck = 0.0
 		reset_physics_interpolation()

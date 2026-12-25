@@ -56,6 +56,7 @@ var _turn := 0.0                 # seconds until the fish thinks of another way 
 var _run := Vector3.ZERO
 var _tug := 0.0
 var _creak := 0.0
+var _hung := 0.0                 # seconds a tired fish has been right below the tip
 var _hit := 0.0                  # seconds until the fish can slap somebody again
 var _down := Vector3.ZERO        # where the fish on the line goes down
 var _into: Item
@@ -293,6 +294,7 @@ func on_hook(i: int) -> void:
 	fish_v = Vector3.ZERO
 	_turn = 0.0
 	_goes_to = fish_at
+	_hung = 0.0
 	line.long = line.at[0].distance_to(fish_at) - 0.3
 	fishing.touch(float_at, 1.0)
 	Sfx.play("dive", float_at, 0.55)
@@ -423,6 +425,9 @@ func drop_all() -> void:
 const PUSH := [3.2, 4.6, 5.4, 6.4, 6.0, 7.0]
 const TOW := [11.0, 8.6, 7.4, 4.2, 6.2, 3.9]
 const UPWARD := 0.7                                          # so fast the tip has to go up for the last pull, metres a second
+const FARTHEST := 11.0                                       # metres of line
+const HANGS := 1.3                                           # seconds a tired one has to hang there and come no nearer, then it comes out without a strong pull too
+const SLIPPY := [1.0, 1.0, 1.0, 0.7, 0.9, 0.6]               # how easily the cord slips off its head
 const LASTS := [3.0, 7.0, 13.0, 30.0, 19.0, 42.0]
 
 
@@ -449,7 +454,8 @@ func _fight(dt: float, p: Vector3) -> void:
 			fishing.touch(fish_at, 0.8)
 			Sfx.play("swirl", fish_at, 0.6)
 	var strong := 0.15 + 0.85 * fresh
-	fish_v += (_run * PUSH[size] * strong - out * pull * (1.0 + 0.8 * help) * TOW[size] - fish_v * 2.6) * dt
+	var run := _run - out * maxf(0.0, _run.dot(out)) * smoothstep(FARTHEST - 4.0, FARTHEST, far)      # with so much line behind it, it only goes round you
+	fish_v += (run * PUSH[size] * strong - out * pull * (1.0 + 0.8 * help) * TOW[size] - fish_v * 2.6) * dt
 	var on := fish_at + fish_v * dt
 	if fishing.water_at(on) == -INF:
 		fish_v = -out * 0.6 if fishing.water_at(fish_at - out * 0.1) > -INF else Vector3.ZERO
@@ -473,13 +479,18 @@ func _fight(dt: float, p: Vector3) -> void:
 	var against := clampf(-(p - _hand()).dot(side) * signf(_run.dot(side)) * 0.8, 0.0, 1.0)
 	fresh = maxf(0.0, fresh - dt * (0.10 + 0.75 * pull + 0.55 * against * minf(1.0, pull * 3.0)) * (1.0 + 1.2 * help) / LASTS[size])
 	var hold := 0.52 + 0.45 * (1.0 - fresh) + 0.20 * help
-	slip = clampf(slip + (dt * (pull - hold) * (0.35 + fresh) * 1.5 if pull > hold else -dt * 0.55), 0.0, 1.0)
+	slip = clampf(slip + (dt * (pull - hold) * (0.35 + fresh) * 1.5 * SLIPPY[size] if pull > hold else -dt * 0.55), 0.0, 1.0)
 	line.led = true
 	line.end = fish_at
 	if slip >= 1.0:
 		fishing.tell("lose", [id])
-	elif fresh < 0.30 and level > -INF and p.y - level > line.long + 0.10 and Vector2(to.x, to.z).length() < 1.6 and pulled and (size == 0 or _tip_v.y > UPWARD):
-		_lift(size)
+	elif fresh < 0.30 and level > -INF and pulled:
+		var flat := Vector2(to.x, to.z).length()
+		_hung = _hung + dt if pull > 0.6 and flat < 2.6 and fish_v.length() < 0.5 else 0.0
+		if p.y - level > line.long + 0.10 and flat < 1.6 and (size == 0 or _tip_v.y > UPWARD) or _hung > HANGS:
+			_lift(size)
+	else:
+		_hung = 0.0
 
 
 func _hand() -> Vector3:

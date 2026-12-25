@@ -6,6 +6,7 @@ extends "res://travelers/tests/film.gd"
 ##   hold SEAT KIND                          has this in its right hand
 ##   beside SEAT DX DY DZ HIGH FOV           a camera that goes along with it but does not turn with it
 ##   bow SEAT METRES                         bends over the table, up to 0.36
+##   crouch SEAT METRES                      its head is so much lower, for something on the ground
 ##   spent                                   what each friend's body costs
 ##   gap                                     waits until nobody has anywhere to go
 
@@ -19,6 +20,7 @@ class Friend extends Cook:
 	var up := 0.0
 	var aside := Vector2.ZERO
 	var bow := 0.0
+	var deep := 0.0
 	var apart := 0.0               # the farthest a hand was from what it holds,
 	var arm := 0.0                 # and the longest such an arm had to be
 	var spent := 0                 # what the body cost, in all
@@ -64,7 +66,7 @@ class Friend extends Cook:
 		if _told >= 0.04:
 			_told = 0.0
 			var f := Basis(Vector3.UP, y + aside.x)
-			var n := {head = Vector3(p.x, TALL + h - bow * 0.12, p.y) + f * Vector3(0, 0, -bow), yaw = y + aside.x, pitch = aside.y - 0.1, air = h - under, aim = [], squeeze = [0.0, 0.0], push = [0.0, 0.0], mood = [0, 0]}
+			var n := {head = Vector3(p.x, TALL + h - bow * 0.12 - deep, p.y) + f * Vector3(0, 0, -bow), yaw = y + aside.x, pitch = aside.y - 0.1, air = h - under, aim = [], squeeze = [0.0, 0.0], push = [0.0, 0.0], mood = [0, 0]}
 			for i in 2:
 				var s := 1.0 if i == 0 else -1.0
 				n.aim.append(Transform3D(f * Basis(Vector3.RIGHT, -0.9) * Basis(Vector3.BACK, -s * 1.2), n.head + f * Vector3(s * 0.27, -0.72, -0.06)))
@@ -112,6 +114,8 @@ func _do(c: String) -> void:
 				friends[int(w[1])].way.append(Vector2(float(w[i]), float(w[i + 1])))
 		"fast":
 			friends[int(w[1])].top = float(w[2])
+		"crouch":
+			friends[int(w[1])].deep = float(w[2])
 		"hop":
 			friends[int(w[1])].up = sqrt(2.0 * Stride.FALL * Stride.JUMP)
 		"shove":

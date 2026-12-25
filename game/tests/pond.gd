@@ -46,6 +46,8 @@ func _do(c: String) -> void:
 			var one: Catch = main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(), at))
 			one.fishing = part
 			one.set_boss(main.kitchen.me())
+			if one is Giant:
+				one.make_ends([main.kitchen.new_id(), main.kitchen.new_id()])
 			if w[0] == "have":
 				f._start_take(one)
 		"near":
@@ -64,6 +66,9 @@ func _do(c: String) -> void:
 				t += get_process_delta_time()
 			var mate: Cook = part.rods.filter(func(r: FishingRod) -> bool: return r.state == FishingRod.FISH)[0].holders[0].cook
 			var me := main.kitchen.my_cook()
+			for r in part.rods:                                  # behind the last one in the row
+				if r.state == FishingRod.FISH and r.crew:
+					mate = main.kitchen.cooks[r.crew[-1]]
 			var back := mate.facing() * Vector3(0, 0, 1.1)
 			me.place = part.onto_jetty(mate.place + Vector2(back.x, back.z))
 			f.look_to(mate.head + Vector3.DOWN * 0.5)
@@ -98,6 +103,8 @@ func _do(c: String) -> void:
 			r._tip_v = Vector3.UP * 5.0
 			r._lift(part.shoal.size_of(r.number))
 			f.grip = false
+		"tire":                                             # what is on the line has hardly any strength left
+			part.rods[nr].fresh = 0.31
 		"catch":                                            # catch S: wait with empty hands until something flies into them
 			var me := main.kitchen.my_cook()
 			var t := 0.0
@@ -197,6 +204,45 @@ func _do(c: String) -> void:
 			var r := part.rods[nr]
 			r.fish_at = r.line.end
 			part.tell("lift", [r.id, main.kitchen.new_id(), int(w[1]), r.line.at[FishLine.N - 1], Vector3.ZERO])
+		"giant":                                            # giant X Z YAW LIFE: it lies on the grass there. giant: where it is, who has it
+			if w.size() > 4:
+				var ground := main.kitchen.floor_at(Vector2(float(w[1]), float(w[2])), -INF)
+				var g: Giant = main.kitchen.make("catch_giant", main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, float(w[3])) * Basis(Vector3.BACK, PI / 2), Vector3(float(w[1]), ground + 0.12, float(w[2]))))
+				g.fishing = part
+				g.set_boss(main.kitchen.me())
+				g.make_ends([main.kitchen.new_id(), main.kitchen.new_id()])
+				g.life = float(w[4])
+			for g in main.kitchen.items:
+				if g is Giant:
+					print("GIANT at %.2v head %.2v tail %.2v life %.2f boss %d held %s lying %s pulled %.2f stuck %.2f job %s" % [g.global_position, g.ends[0].global_position, g.ends[1].global_position, g.life, g.boss, g.ends.map(func(e: GiantEnd) -> int: return e.cook().peer if e.cook() else 0), g.lying.keys(), g.pulled(), g.stuck, f.job])
+		"beside_giant":                                     # beside_giant ALONG FAR UP [FOV]: the camera stands beside it, across from that place of it, and looks at it
+			for g in main.kitchen.items:
+				if g is Giant:
+					var z := Vector3(g.global_basis.z.x, 0, g.global_basis.z.z).normalized()
+					var p := g.global_transform * Vector3(0, 0, float(w[1]))
+					var from := p + Vector3(-z.z, 0, z.x) * float(w[2]) + Vector3.UP * float(w[3])
+					p.y += 0.35
+					await super._do("cam %f %f %f %f %f %f %s" % [from.x, from.y, from.z, p.x, p.y, p.z, w[4] if w.size() > 4 else "50"])
+					break
+		"lively":                                           # for pictures: the giant never gets tired here, and throws nobody off
+			get_tree().process_frame.connect(func() -> void:
+				for g in main.kitchen.items:
+					if g is Giant:
+						g.life = 0.6
+						g._next = 5.0)
+		"see_giant":                                        # see_giant ALONG [FAR SIDE]: stand beside this place of it, metres along it, and look there
+			for g in main.kitchen.items:
+				if g is Giant:
+					var me := main.kitchen.my_cook()
+					var z := Vector2(g.global_basis.z.x, g.global_basis.z.z).normalized()
+					var p := g.global_transform * Vector3(0, 0, float(w[1]))
+					var far := float(w[2]) if w.size() > 2 else 0.9
+					me.place = Vector2(p.x, p.z) + Vector2(-z.y, z.x) * far * (float(w[3]) if w.size() > 3 else 1.0)
+					await _do("wait 0.15")
+					f.look_to(p)
+					break
+			await _do("wait 0.4")
+			print("JOB ", f.job, " ", f.job and f._job.title())
 		"bench":                                            # what a frame of the fishing costs here, in thousandths of a second
 			var time := func(what: String, n: int, go: Callable) -> void:
 				var t0 := Time.get_ticks_usec()
@@ -270,7 +316,9 @@ func _do(c: String) -> void:
 				await get_tree().process_frame
 				var dt := get_process_delta_time()
 				t += dt
-				if w.size() > 2 and r.fresh < 0.30 and r.fish_at.distance_to(r.tip()) > 2.3:
+				if fmod(t, 4.0) < dt:
+					print("FIGHT %.0f fresh %.2f slip %.2f pull %.2f help %.2f long %.2f far %.2f flat %.2f high %.2f me %.1v fish %.2v tip %.2v under it %.1f" % [t, r.fresh, r.slip, r.pull, r.help, r.line.long, r.fish_at.distance_to(r.tip()), Vector2(r.fish_at.x - r.tip().x, r.fish_at.z - r.tip().z).length(), r.tip().y - part.level, main.kitchen.my_cook().place, r.fish_at, r.tip(), part.water_at(r.tip())])
+				if w.size() > 2 and r.fresh < 0.30 and Vector2(r.fish_at.x - r.tip().x, r.fish_at.z - r.tip().z).length() > 1.4:
 					f.grip = true                              # only holding on: it comes in by itself
 					continue
 				if w.size() > 2 and r.fresh < 0.30:      # land S hard: the last pull is a strong one
