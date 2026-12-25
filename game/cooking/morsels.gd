@@ -145,6 +145,11 @@ func grams(it: Item) -> float:
 	return it.mass * 1000.0
 
 
+## how hot the bottom of a pot without soup is, 0 to 1
+func iron_of(v: Item) -> float:
+	return _iron.get(v.id, 0.0)
+
+
 func thickness(it: Item) -> float:
 	var t: float = it.call("thin") if it.has_method("thin") else 0.03
 	return t * (1.0 - 0.7 * of(it).fine)
@@ -228,7 +233,7 @@ func _dry_pots(soups: Liquids, dt: float) -> Dictionary:
 		for it in kitchen.items:
 			if it.card.get("food", false) and it.holders.is_empty() and (it.afloat and it.inside == v or not it.afloat and (it.inside == null or it.inside == v) and kitchen._lies_in(v, it)):
 				var l := Larder.line(it.kind)
-				roast(it, _iron[v.id] * (0.66 + 0.10 * calm + 0.03 * oil), dt, "pan", 0.0, 0.25 if l.tastes.get("sweet", 0.0) >= 3.0 else 0.0)
+				roast(it, _iron[v.id] * (0.62 + 0.09 * calm + 0.03 * oil), dt, "pan", 0.0, 0.25 if l.tastes.get("sweet", 0.0) >= 3.0 else 0.0)
 	return out
 
 

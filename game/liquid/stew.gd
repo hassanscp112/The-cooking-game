@@ -30,8 +30,24 @@ const WETS := 0.022              # flour: what part of it a still soup wets in a
 const STIRS := 1.6
 const CLUMPS := 0.17             # and what part of the rest becomes lumps in a hot one
 
+## cream
+const SOUR := 1.1                # sourer than this (units in 100 g, see Flavour) and it splits
+const LONG := 60.0               # and after so many seconds of boiling hard
+const SPLITS := 5.0              # seconds until most of it has
+const MILK := 0.10               # a little of it stays milky
+## eggs
+const SETS := 62.0               # degrees: hotter than this a raw one sets
+const RIBBONS := 1.0             # seconds until what is stirred in has become ribbons
+## what falls to pieces when it is stirred and has cooked longer than this (see Morsel.done: 1 is just right), and into what
+const FALLS := {tomato = 1.15, carp = 1.05, pumpkin = 1.30, onion = 1.45, potato = 1.35, zucchini = 1.4, aubergine = 1.4, carrot = 1.75, beetroot = 1.8, meat = 1.6, lamb = 1.6, chicken = 1.6}
+const CRUMBS := {meat = "beef"}
+const LEAST := 7.0               # grams: a piece this small does not fall in two, it crumbles
+const MANY := 24.0               # with more pieces than this in one soup bigger ones crumble, too: a phone has to draw all of them
+
 var stuck := {}                  # vessel id -> how much sits on the bottom, 0..1. It belongs to the pot: the good top can be poured away
 var _still := {}                 # vessel id -> seconds since somebody stirred
+var _hard := {}                  # vessel id -> seconds that cream in it has boiled hard
+var _next := {}                  # vessel id -> seconds until the next piece in it can fall apart
 var _told := {}                  # what the others know of `stuck`
 var l: Liquids
 var steams := true               # tests that count every millilitre turn it off
@@ -55,20 +71,23 @@ func step(dt: float) -> void:
 		var b: Brew = l.brews.get(v.id)
 		if b and b.amount() >= 1.0 and not v.card.has("pool"):
 			_swell(v, b, dt)
+			_split(v, b, dt)
+			_eggs(v, b, dt)
+			_fall_apart(v, b, all, dt)
 			_fade(v, b, dt)
 			_steam(v, b, dt)
 			_stick(v, b, dt)
 
 
 static func name_of(o: Item) -> String:
-	return "bread" if o.kind.begins_with("loaf") else o.kind
+	return "bread" if o.kind.begins_with("loaf") else "egg_white" if o.kind == "soft_egg" else o.kind
 
 
 ## its juice, bit by bit until it is done; from then on it falls apart
 func _give(o: Item, home: int, all: Morsels, dt: float) -> void:
 	var b: Brew = l.brews[home]
 	var strong := Larder.boils(b.heat)
-	if strong <= 0.0:
+	if strong <= 0.0 or o is SoftEgg:                          # an egg keeps its own
 		return
 	var food := name_of(o)
 	var had: float = l._given.get(o.id, 0.0)
@@ -179,6 +198,8 @@ func _swell(v: Item, b: Brew, dt: float) -> void:
 	var f: Flow = l.flows.get(v.id)
 	var wild := f.wild if f else 0.3
 	for food in b.swimmers():
+		if food in ["cream", "burnt"]:
+			continue
 		var g := b.grams_of(food)
 		var key := "%" + food
 		if food == "flour":
@@ -209,8 +230,75 @@ func _swell(v: Item, b: Brew, dt: float) -> void:
 		if done < 1.0:
 			if Brew.KINDS.has(food):
 				l.turn(v, "water", food, g * JUICE * minf(more, 1.0 - done))
-		elif done > 1.05 and food != "lump":
+		elif done > 1.05 and not food in ["lump", "egg_white", "egg_yolk"]:
 			l.turn(v, key, food if Brew.KINDS.has(food) else "mush", g * (1.0 - exp(-dt * hot / BREAKS / float(line.lasts) * 1.5)))
+
+
+## Sour or boiled too hard, cream falls into white flakes and thin whey
+func _split(v: Item, b: Brew, dt: float) -> void:
+	var cream: float = b.parts.get("cream", 0.0)
+	var wet := maxf(b.liquid(), 1.0)
+	if cream < wet * 0.01 or b.liquid() - cream < wet * 0.1:      # a jug of cream, or a soup without any
+		_hard.erase(v.id)
+		return
+	_hard[v.id] = maxf(0.0, float(_hard.get(v.id, 0.0)) + (dt if l.boils(v) > 0.7 else -dt * 0.5))
+	var sour := (float(b.melted.get("~sour", 0.0)) + float(b.parts.get("lemon", 0.0)) * Larder.grams_in("lemon") * float(Larder.line("lemon").tastes.sour) / 100.0) * 100.0 / wet
+	var how := smoothstep(SOUR, SOUR * 1.6, sour) * smoothstep(30.0, 65.0, b.heat) + smoothstep(LONG, LONG * 1.3, _hard[v.id])
+	if how <= 0.0:
+		return
+	var left := MILK * (cream + b.grams_of("cream") * 2.0)
+	var some := (cream - left) * (1.0 - exp(-dt * minf(how, 1.0) / SPLITS))
+	if some > 0.0:
+		l.turn(v, "cream", "%cream", some * 0.5)
+		l.turn(v, "cream", "water", some * 0.5)
+
+
+## A raw egg in hot soup sets at once. What was stirred in becomes ribbons; one that nobody touched stays whole, see SoftEgg
+func _eggs(v: Item, b: Brew, dt: float) -> void:
+	if b.heat < SETS:
+		return
+	for k: String in ["egg_white", "egg_yolk"]:
+		if b.parts.has(k):
+			l.turn(v, k, "%" + k, maxf(float(b.parts[k]) * (1.0 - exp(-dt / RIBBONS)), 0.4))
+	var f: Flow = l.flows.get(v.id)
+	if f and f.wild > 0.22:
+		for id in l.bits.of_things(v.id):
+			var e := l.kitchen.thing(id) as SoftEgg
+			if e and e.runs():
+				l.crumble(e, v, {"%egg_white": Egg.WHITE, "%egg_yolk": Egg.YOLK, "%egg_white.d": Egg.WHITE * e.done, "%egg_yolk.d": Egg.YOLK * e.done})
+				return
+
+
+## What has cooked far too long holds together only as long as nobody stirs. Then it falls in two, and in two again, and what is
+## small enough becomes crumbs that swim round and thicken the soup in the end
+func _fall_apart(v: Item, b: Brew, all: Morsels, dt: float) -> void:
+	_next[v.id] = float(_next.get(v.id, 0.0)) - dt
+	var f: Flow = l.flows.get(v.id)
+	if all == null or f == null or _next[v.id] > 0.0 or f.wild < 0.18 or b.heat < 40.0:
+		return
+	var some := l.bits.of_things(v.id)
+	for id in some:
+		var o := l.kitchen.thing(id) as Food
+		if o == null or not FALLS.has(o.kind) or all.of(o).done < float(FALLS[o.kind]) or l._rng.randf() > 0.35 + f.wild:
+			continue
+		_next[v.id] = 0.6 / clampf(f.wild * 2.0, 0.6, 2.0)
+		if all.grams(o) > LEAST * maxf(1.0, pow(some.size() / MANY, 3.0)) and l.halve(o, v):
+			return
+		var m := all.of(o)
+		var g := all.grams(o)
+		var kind: String = "%" + str(CRUMBS.get(o.kind, o.kind))
+		var what := {kind: g * 0.75, kind + ".d": g * 0.75 * m.done, "mush": g * 0.25 * (1.0 if MUSH.has(o.kind) else 0.4)}
+		Flavour.add(what, _melted(m.tastes))
+		Flavour.add(what, m.soaked)
+		l.crumble(o, v, what)
+		return
+
+
+static func _melted(tastes: Dictionary) -> Dictionary:
+	var out := {}
+	for t: String in tastes:
+		out["~" + t] = tastes[t]
+	return out
 
 
 func _fade(v: Item, b: Brew, dt: float) -> void:
@@ -250,7 +338,7 @@ func _stick(v: Item, b: Brew, dt: float) -> void:
 	if moved:
 		var off := minf(had, dt * 0.16 * clampf(f.wild * 3.0, 0.4, 1.5))
 		now -= off
-		var black := off * smoothstep(BLACK - 0.1, BLACK + 0.2, had)
+		var black := off * smoothstep(BLACK, BLACK + 0.25, had)
 		if black > 0.0:
 			_flakes(v, b, black)
 	else:
@@ -259,7 +347,7 @@ func _stick(v: Item, b: Brew, dt: float) -> void:
 			var risk := smoothstep(STICKS.x, STICKS.y, b.thick()) * smoothstep(BITES.x, BITES.y, fire)
 			now = minf(1.0, had + dt * risk / CATCHES)
 		if had > BLACK + 0.2 and fire > 0.15 and float(b.parts.get("burnt", 0.0)) < b.amount() * 0.03:      # it can be tasted before anybody scrapes
-			_flakes(v, b, dt * 0.004 * had)
+			_flakes(v, b, dt * 0.004 * had, 0.0)
 	if now != had or now > 0.0:
 		stuck[v.id] = now
 	if absf(now - float(_told.get(v.id, 0.0))) > (0.02 if now > 0.0 else 0.0):
@@ -268,6 +356,7 @@ func _stick(v: Item, b: Brew, dt: float) -> void:
 			l._hear_stuck.rpc(v.id, now)
 
 
-func _flakes(v: Item, b: Brew, part: float) -> void:
+func _flakes(v: Item, b: Brew, part: float, big := 0.45) -> void:
 	var r: float = Hollow.of(v).wall[0][0]
-	l.fill(v, {burnt = part * FLAKES * PI * r * r * 1.3}, b.heat)
+	var g := part * FLAKES * PI * r * r * 1.3
+	l.fill(v, {"burnt": g * (1.0 - big), "%burnt": g * big, "%burnt.d": g * big} if big > 0.0 else {"burnt": g}, b.heat)

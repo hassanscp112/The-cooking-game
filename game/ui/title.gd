@@ -122,13 +122,16 @@ func _fill() -> void:
 		what[k] = {"#carrot": 9, "#potato": 5, "#meat": 4, "#green": 12}[k]
 	_own = Brew.new(what, 88.0)
 	soup.brews[pot.id] = _own
+	soup.really[pot.id] = _kept
 
 
 func _unfill() -> void:
 	var soup := _soup()
 	var pot := _pot()
-	if _own and soup and pot and soup.brews.get(pot.id) == _own:
-		soup.brews[pot.id] = _kept
+	if _own and soup and pot:
+		if soup.brews.get(pot.id) == _own:
+			soup.brews[pot.id] = _kept
+		soup.really.erase(pot.id)
 	_own = null
 	_kept = null
 

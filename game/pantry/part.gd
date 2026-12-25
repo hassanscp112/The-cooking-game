@@ -50,7 +50,7 @@ var foods := {
 
 ## what flows out of the cruet and the pot, see liquid/brew.gd
 var drinks := {
-	honey = {colour = Color(0.80, 0.48, 0.10), tint = 2.0, thick = 0.75, fat = 0.0, cloud = 0.25},
+	honey = {colour = Color(0.92, 0.75, 0.28), thin = Color(0.95, 0.76, 0.24), tint = 2.0, thick = 0.75, fat = 0.0, cloud = 0.25},
 }
 
 ## made by tools/art/soup_foods_2.py: where the middle of each runs, and how wide it is there
