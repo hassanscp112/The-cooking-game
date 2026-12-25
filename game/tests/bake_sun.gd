@@ -12,8 +12,9 @@ uniform bool holes = false;
 uniform mat4 back;                       // out of the squeezed world into the real one
 varying float near;
 varying vec3 at;
+varying flat float flat_down;             // the paving and fallen leaves: they throw no shade on themselves
 const float THIN = 0.47;
-void vertex() { at = (back * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; near = (into * MODEL_MATRIX * vec4(VERTEX, 1.0)).z; }
+void vertex() { at = (back * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; near = (into * MODEL_MATRIX * vec4(VERTEX, 1.0)).z; flat_down = UV2.y; }
 float rnd(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float spots(vec3 p) {
 	vec3 i = floor(p);
@@ -24,7 +25,7 @@ float spots(vec3 p) {
 	return mix(mix(m.x, m.y, f.x), mix(m.z, m.w, f.x), f.z);
 }
 void fragment() {
-	if (holes && (textureLod(leaf, UV, 0.0).a < 0.42 || spots(at * 1.5) < THIN)) { discard; }      // a crown is thinner than its cards: light falls through in spots
+	if (flat_down > 1.5 || holes && (textureLod(leaf, UV, 0.0).a < 0.42 || spots(at * 1.5) < THIN)) { discard; }      // a crown is thinner than its cards: light falls through in spots
 	ALBEDO = vec3(clamp(near, 1.0 / 255.0, 1.0));                          // this renderer writes colours down as they are
 }"
 
@@ -56,9 +57,9 @@ func _ready() -> void:
 	for n: GeometryInstance3D in place.find_children("*", "GeometryInstance3D", true, false):
 		var was := n.material_override as ShaderMaterial
 		var kind: String = was.shader.resource_path.get_file() if was else ""
-		if kind in ["scan.gdshader", "world.gdshader"] and n.name != "Lantern_Glow" and not String(n.name).begins_with("Paving"):
+		if kind in ["land.gdshader", "world.gdshader"] and n.name != "Lantern_Glow":
 			n.material_override = hard
-		elif kind == "leaf.gdshader" and not String(n.name).begins_with("Litter"):
+		elif kind == "leaf.gdshader":
 			n.material_override = leafy
 		else:
 			n.visible = false                                # the ground, water and flames throw no shade

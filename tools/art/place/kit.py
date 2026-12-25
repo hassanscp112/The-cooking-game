@@ -36,19 +36,23 @@ class Shape:
     def count(self):
         return sum(len(x) for x in self.v) // 3
 
-    def put(self, glb, name, mat):
-        """corners that are the same are stored once; the game makes every face flat by itself"""
-        v, u, c = (np.concatenate(x) for x in (self.v, self.u, self.c))
-        n = np.cross(v[1::3] - v[0::3], v[2::3] - v[0::3])
-        keep = np.repeat(np.linalg.norm(n, axis=1) > 1e-8, 3)
-        v, u, c, n = v[keep], u[keep], c[keep], np.repeat(n, 3, 0)[keep]
-        key = np.concatenate([np.round(v * 2000), np.round(u * 1000), np.round(np.clip(c, 0, 1) * 60)], 1).astype(np.int64)
-        _, first, back = np.unique(key, axis=0, return_index=True, return_inverse=True)
-        back = back.reshape(-1)
-        smooth = np.zeros((len(first), 3))
-        np.add.at(smooth, back, n)
-        glb.add(name, v[first], unit(smooth), u[first], back.reshape(-1, 3), mat, colours=c[first])
-        print('%-14s %6d triangles %6d corners' % (name, len(v) // 3, len(first)))
+    def put(self, glb, name, mat, wears=None):
+        """wears: what the whole shape is made of, see join.wears"""
+        store(glb, name, mat, *(np.concatenate(x) for x in (self.v, self.u, self.c)), None if wears is None else np.tile(np.asarray(wears, float), (3 * self.count(), 1)))
+
+
+def store(glb, name, mat, v, u, c, w=None):
+    """corners that are the same are stored once; the game makes every face flat by itself"""
+    n = np.cross(v[1::3] - v[0::3], v[2::3] - v[0::3])
+    keep = np.repeat(np.linalg.norm(n, axis=1) > 1e-8, 3)
+    v, u, c, n = v[keep], u[keep], c[keep], np.repeat(n, 3, 0)[keep]
+    key = np.concatenate([np.round(v * 2000), np.round(u * 1000), np.round(np.clip(c, 0, 1) * 60)] + ([] if w is None else [w[keep]]), 1).astype(np.int64)
+    _, first, back = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    back = back.reshape(-1)
+    smooth = np.zeros((len(first), 3))
+    np.add.at(smooth, back, n)
+    glb.add(name, v[first], unit(smooth), u[first], back.reshape(-1, 3), mat, colours=c[first], uv2=None if w is None else w[keep][first])
+    print('%-14s %6d triangles %6d corners' % (name, len(v) // 3, len(first)))
 
 
 def curve(points, gap):

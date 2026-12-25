@@ -9,6 +9,7 @@ import numpy as np
 
 import camp
 import ground
+import join
 import layout as at
 import leaves
 import paving
@@ -16,6 +17,7 @@ import pond_map
 import trees
 import water
 import wild
+from join import ROAD, WORN, wears
 from kit import Glb, Shape, curve, mat4
 
 SCANS, OUT = sys.argv[1:3]                                    # and --leaves: cut the leaves out of the scans again
@@ -27,11 +29,20 @@ if not os.path.exists(os.path.join(OUT, 'leaves.png')) or '--leaves' in sys.argv
     leaves.sheet(SCANS, os.path.join(OUT, 'leaves.png'))
 if not os.path.exists(os.path.join(OUT, 'reeds.png')) or '--leaves' in sys.argv:
     leaves.reed_sheet(SCANS, os.path.join(OUT, 'reeds.png'))
+join.sheet(os.path.join(OUT, '..', 'scans'), os.path.join(OUT, 'tiles.png'))
+earth = join.Joined('Ground', 24, 6)                         # in squares, so that what is behind one's back is not drawn. Bigger squares: fewer draws, more triangles
+land = join.Joined('Land', 16, 12)                           # seen as far as the mist lets pass
+near = join.Joined('Near', 16, 12)                           # small things, only seen from nearby
+low = join.Joined('Low', 16, 12)                             # what grows low and the fallen leaves out in the forest
+BARK, PALE, STONE = wears('bark', 'moss', 'moss'), wears('pale', 'moss', 'moss'), wears('stone', 'moss', 'moss')
 
 # ------------------------------------------------------------ ground and its height map
 parts, high, bed = ground.ground()
 for n, s in parts.items():
-    s.put(g, 'Ground_' + n, mat['Ground'])
+    v = np.concatenate(s.v)[:, [0, 2]]
+    fine = (v.min(0) + .8 >= ground.MAP[:2]).all() and (v.max(0) - .8 <= np.add(ground.MAP[:2], ground.MAP[2])).all()
+    earth.add(s, [0 if fine else 1, 0])                      # which of the two maps says what lies there
+earth.put(g, mat['Ground'])
 ground.ground_map(high).save(os.path.join(OUT, 'map.png'), optimize=True)
 ground.wet_map().save(os.path.join(OUT, 'wet.png'), optimize=True)
 ground.wide_map().save(os.path.join(OUT, 'map_wide.png'), optimize=True)
@@ -50,7 +61,7 @@ for k in used:
         seed, fine = trees.KINDS[k]
         s, tw, cr = trees.tree(seed, fine)
     twigs[k], creep[k], wide[k] = tw, cr, .98 if k == 'Oak' else .52
-    s.put(g, 'Tree_' + k, mat['Bark'])
+    s.put(g, 'Tree_' + k, mat['Bark'], BARK)
     leaves.boughs(tw, 50 + len(twigs), 2 if k == 'Oak' else trees.KINDS[k][1]).put(g, 'Leaves_' + k, mat['Leaves'])
 stand = []
 for i, t in enumerate(at.TREES):
@@ -70,7 +81,7 @@ for i, t in enumerate(at.TREES):
     if not t['kind'].startswith(('Far', 'Wild')) and np.hypot(t['at'][0], t['at'][1] - 6) < 15:
         k = t['kind']
         trees.roots(under, t['at'], 0. if k == 'Oak' else t['turn'], t['size'], wide[k], creep[k], lambda q: high(q), 900 + i, at.seen, lambda q: np.minimum(at.brim(q)[0], at.station(q) - .84))
-under.put(g, 'Roots', mat['Bark'])
+land.add(under, BARK)
 out_there = {}
 for i, t in enumerate(at.TREES):                                       # and shorter ones for every other tree one can walk up to
     k = t['kind']
@@ -80,45 +91,53 @@ for i, t in enumerate(at.TREES):                                       # and sho
     pale = 'Pale_' if k.startswith('Wild') and np.hypot(t['at'][0] - at.L['pale_trees'][0], t['at'][1] - at.L['pale_trees'][1]) < at.L['pale_trees'][2] else ''
     trees.roots(out_there.setdefault(pale + wild.square(t['at']), Shape()), t['at'], t['turn'], t['size'], wide[like], creep[like][:7 if k == 'Walnut' else 5], lambda q: high(q), 1900 + i, lambda p: np.zeros(len(p)), lambda q: np.minimum(at.brim(q)[0], at.pond(q) + .3), k != 'Walnut', 9)
 for n, s in out_there.items():
-    s.put(g, 'Roots_' + n, mat['Bark'])
+    near.add(s, PALE if n.startswith('Pale') else BARK)
 
 # ------------------------------------------------------------ the old road and the stream
 for k, s in enumerate(paving.road()):
-    s.put(g, 'Paving_%d' % k, mat['Stone'])
+    land.add(s, wears('stone', 'mud', 'moss', ROAD))
 water.skin().put(g, 'Water', mat['Water'])
-water.stones().put(g, 'Water_Stones', mat['Stone'])
+land.add(water.stones(), wears('stone', 'mud', 'moss', WORN))
 wild.pond_skin().put(g, 'Pond', mat['Water'])
-wild.jetty().put(g, 'Jetty', mat['Bark'])
+wild.jetty().put(g, 'Jetty', mat['Bark'], wears('wood', 'bark', 'moss'))
 for n, s in wild.cliff().items():
-    s.put(g, 'Cliff_' + n, mat['Stone'])
+    land.add(s, STONE)
 storm, cut = Shape(), Shape()
 storm_bars = wild.windfall(storm, cut)
 wild.stumps(storm, cut)
-storm.put(g, 'Windfall', mat['Bark']), cut.put(g, 'Windfall_Ends', mat['Ends'])
+land.add(storm, BARK), land.add(cut, wears('log_end', 'burned', 'moss'))
+hull, glow = wild.lantern()
 gates = []
 for k in range(len(at.L['gates'])):
     s, leaf, where = wild.gate(k)
-    s.put(g, 'Gate_' + where['name'], mat['Bark'])
+    land.add(s, BARK)
     for side, l in zip('LR', leaf):
-        l.put(g, 'Gate_%s_%s' % (where['name'], side), mat['Bark'])
+        l.put(g, 'Gate_%s_%s' % (where['name'], side), mat['Bark'], BARK)
+    for x, y, z in where['lamps']:
+        s = Shape()
+        s.take(hull, mat4(x, y, z))
+        land.add(s, wears('iron', 'burned', 'moss'))
     gates.append(where)
-hull, glow = wild.lantern()
-hull.put(g, 'Lamp', mat['Bark']), glow.put(g, 'Lamp_Glow', mat['Bark'])
+glow.put(g, 'Lamp_Glow', mat['Bark'])
 for n, s in wild.stones().items():
-    s.put(g, 'Stones_' + n, mat['Stone'])
+    near.add(s, STONE)
+land.put(g, mat['Bark']), near.put(g, mat['Bark'])
 
 # ------------------------------------------------------------ what grows low and what has fallen
 grown = leaves.green_places()
 grown += leaves.wild_green(grown)
-for what in ('Fern', 'Bush'):
-    for k in range(3):
-        getattr(leaves, what.lower())(80 + k).put(g, '%s_%d' % (what, k), mat['Leaves'])
+plants = {(what, k): getattr(leaves, what.lower())(80 + k) for what in ('Fern', 'Bush') for k in range(3)}
 for i, (what, x, z, size, turn) in enumerate(grown):
-    kind = '%s_%d' % (what, i % 3)
-    g.again('%s_AT_%d' % (kind, i), kind, mat4(x, float(high([[x, z]])[0]) - .02, z, turn, size))
-leaves.litter(high).put(g, 'Litter', mat['Leaves'])
+    s = Shape()
+    s.take(plants[what, i % 3], mat4(x, float(high([[x, z]])[0]) - .02, z, turn, size))
+    low.add(s, [0, 0])
+def lying(s):                                                 # fallen leaves do not sway, and throw no shade
+    s.c = [c * [1, 0, 1, 1] for c in s.c]
+    return s
+lying(leaves.litter(high)).put(g, 'Litter', mat['Leaves'], [0, ROAD])
 for n, s in leaves.wild_litter(high).items():
-    s.put(g, 'Litter_' + n, mat['Leaves'])
+    low.add(lying(s), [0, ROAD])
+low.put(g, mat['Leaves'])
 for n, s in leaves.pond_plants().items():
     s.put(g, 'Reeds_' + n, mat['Leaves'])
 
@@ -126,13 +145,13 @@ for n, s in leaves.pond_plants().items():
 bark, ends, sat, burn, burn_ends = (Shape() for _ in range(5))
 camp.fire_wood(burn, burn_ends), camp.seats(sat, ends)
 pile = camp.firewood(bark, ends)
-burn.put(g, 'Fire_Wood', mat['Bark']), burn_ends.put(g, 'Fire_Wood_Ends', mat['Ends'])      # on their own: fire/ takes them away and puts in what really burns
-sat.put(g, 'Seats', mat['Bark'])
+END = wears('log_end', 'burned', 'moss')
+burn.put(g, 'Fire_Wood', mat['Bark'], wears('bark', 'burned', 'moss')), burn_ends.put(g, 'Fire_Wood_Ends', mat['Ends'], END)      # on their own: fire/ takes them away and puts in what really burns
 down, thick = camp.fallen(bark, ends)
-bark.put(g, 'Logs', mat['Bark']), ends.put(g, 'Log_Ends', mat['Ends'])
-camp.fire_stones().put(g, 'Fire_Stones', mat['Stone'])
-camp.ember_stones().put(g, 'Fire_Stones_Embers', mat['Stone'])
-camp.rocks().put(g, 'Rocks', mat['Stone'])
+logs = join.Joined('Logs', 0, 0)                              # the camp: logs, seats, the ring of stones, rocks. fire/fire.gd takes the pile of wood out of it
+for s, w in ((bark, wears('bark', 'burned', 'moss')), (ends, END), (sat, wears('bark', 'wood', 'moss')), (camp.fire_stones(), wears('stone', 'burned', 'moss')), (camp.ember_stones(), wears('stone', 'burned', 'moss')), (camp.rocks(), STONE)):
+    logs.add(s, w)
+logs.put(g, mat['Bark'])
 g.save(os.path.join(OUT, 'place.glb'))
 
 # ------------------------------------------------------------ what the game has to know
