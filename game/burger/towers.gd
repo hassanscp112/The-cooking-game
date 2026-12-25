@@ -27,7 +27,7 @@ func _friends() -> bool:
 
 ## food that one can put on a pile
 func can_lie(o: Item) -> bool:
-	return o != null and (o.card.get("food", false) or o.card.has("eaten")) and not o.is_vessel() and not o.card.has("bulk") and not o is Dough and o.wide() < 0.17 and not (o is Egg and o.wet)
+	return o != null and (o.card.get("food", false) or o.card.has("eaten")) and not o.is_vessel() and not o.card.has("bulk") and not o is Dough and o.wide() < 0.17 and not (o.card.get("any_way", false) and o.mass > 0.5) and not (o is Egg and o.wet)
 
 
 ## something flat enough to begin a pile on

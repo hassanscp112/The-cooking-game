@@ -40,6 +40,7 @@ class Bit:
 	var under := false                  # it lies on others, not on the iron
 	var goal := Transform3D()           # where a friend says it lies in the pan
 	var glides := 0.0                   # seconds in which it still slides there
+	var ends := 1                       # and with this side down
 	var stuck := 0.0                    # how fast it sticks to the iron, 0 to 1
 	var glued := false                  # so fast that it goes wherever the pan goes
 	var hold := Transform3D()           # and where that is, in the pan
@@ -253,6 +254,7 @@ func frame(pan: Transform3D, dt: float) -> void:
 				var s := minf(1.0, dt / b.glides)
 				b.glides -= dt
 				b.seat = b.seat.interpolate_with(b.goal, s)
+				b.side = b.ends
 			b.at = pan * b.seat
 		return
 	var n := clampi(roundi(dt / STEP), 1, 6)

@@ -215,9 +215,9 @@ func lay(to: Transform3D, on_hook: bool) -> void:
 
 
 ## Somebody tips it out: its rim is here, and so far over
-func tip_at(at: Transform3D) -> void:
+func tip_at(at: Transform3D, still := 0.35) -> void:
 	_held_at = at
-	_held_t = 0.35
+	_held_t = still
 
 
 ## where an idle left hand waits while this hangs on its arm, seen from the head

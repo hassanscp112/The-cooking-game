@@ -4,6 +4,7 @@ extends RefCounted
 
 var title := "Animals"
 var node := "res://animals/animals.gd"
+var gift := {id = "sheep", price = 130, look = "Spit", parts = ["Spit", "Animals"], makes = ["roast"], stands = Vector3(-6.15, 0.0, 4.85), say = "A whole sheep. It is heavy, bring your other hand too."}
 
 ## the animal and what its meat is called in the kitchen. `holds`: which part carries which others; when it comes off, they do too
 const SPECIES := {
@@ -31,11 +32,13 @@ func _read(s: String, about: Dictionary) -> void:
 		var paint: String = DIR + p.paint
 		var grams: float = p.volume * 1050.0
 		all += grams
-		cards[k] = {model = p.model, file = DIR + s + ".glb", paint = paint, own = DIR + "limb.gd", mass = snappedf(grams, 0.01), sound = about.sound, food = true, goes_in = true,
+		cards[k] = {model = p.model, file = DIR + s + ".glb", paint = paint, own = DIR + "limb.gd", mass = snappedf(grams, 0.01), sound = about.sound, food = true, goes_in = true, any_way = true,
 			solid = _solid(p), grips = _grips(p)}
 		foods[k] = {axis = int(p.axis), hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = Color(0.62, 0.38, 0.26), juice = 0.55, density = 1050.0, spray = 0.0,
 			sound = "meat", browns = 1.0, dark = Color(0.27, 0.125, 0.06), light = Color(0.66, 0.47, 0.29), paint = paint, joint = {at = _v(p.joint), out = _v(p.out)}, net = p}
-		if int(p.axis) == 1:                                     # a side of ribs hangs along the whole backbone: wherever one chops it, it comes off there
+		if int(p.axis) == 1:                                     # it is laid down on its hollow side
+			cards[k].lay = Vector3(0, 0, 90.0 if p.out[0] > 0.0 else -90.0)
+			# a side of ribs hangs along the whole backbone: wherever one chops it, it comes off there
 			foods[k].joint.near = 0.16
 		if p.has("bone"):
 			foods[k].bone = [_v(p.bone[0]), _v(p.bone[1])]
@@ -47,7 +50,7 @@ func _read(s: String, about: Dictionary) -> void:
 		plan.append({kind = k, name = p.name, at = Transform3D(Basis(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]), Vector3(b[6], b[7], b[8])).orthonormalized(), _v(p.at)),
 			holds = about.holds.get(p.name, []).map(func(n: String) -> int: return names.find(n))})
 	cards[s] = {model = s.capitalize() + "_Cords", file = DIR + s + ".glb", paint = "res://assets/scans/rope.png", own = DIR + "animal.gd", mass = snappedf(all, 0.1), sound = about.sound, two = true, plan = plan, meat = about.meat,
-		solid = [{box = Vector3(0, -0.02, -0.02), half = Vector3(0.115, 0.10, 0.44)}],
+		solid = [{box = Vector3(0, -0.03, -0.02), half = Vector3(0.10, 0.115, 0.40)}],
 		grips = _by_the_legs(file.parts, plan), spot = Vector3(0.0, -0.45, -0.74)}
 
 

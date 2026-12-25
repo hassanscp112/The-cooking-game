@@ -515,7 +515,7 @@ func _bun() -> void:
 	check("buns lie in the pantry", bun != null)
 	if bun == null:
 		return
-	await stand(-3.3, -1.35)
+	await stand(-2.70, bun.global_position.z + 0.10)          # beside the wagon's shafts, on a pile of empty crates
 	await look(func() -> Vector3: return bun.global_position + Vector3.UP * 0.02)
 	await click()
 	await wait(1.0)

@@ -582,7 +582,9 @@ func _from_boss(pan_id: int) -> bool:
 	return pan != null and pans.has(pan_id) and (pan.boss == multiplayer.get_remote_sender_id() or multiplayer.get_remote_sender_id() == 1)
 
 
-## where every piece lies: number, place in the pan, turn, how brown it is on its six sides and how well done
+const EACH := 24                 # bytes for one piece
+
+## where every piece lies: number, place in the pan, turn, how brown it is on its six sides and how well done, and which side is down
 func _how_it_lies(pan_id: int) -> PackedByteArray:
 	var t: Tumble = pans[pan_id]
 	var s := StreamPeerBuffer.new()
@@ -597,16 +599,19 @@ func _how_it_lies(pan_id: int) -> PackedByteArray:
 		for i in 6:
 			s.put_u8(roundi(clampf(r.brown[i], 0.0, 1.0) * 255.0))
 		s.put_u8(roundi(clampf(r.done * 0.5, 0.0, 1.0) * 255.0))
+		s.put_u8(b.side)
 	return s.data_array
 
 
 @rpc("any_peer", "reliable", "call_remote", 6)
 func _hear_lies(pan_id: int, data: PackedByteArray) -> void:
-	if _from_boss(pan_id) and data.size() % 23 == 0:
+	if _from_boss(pan_id) and data.size() % EACH == 0:
 		_lay(pan_id, data)
 
 
 func _lay(pan_id: int, data: PackedByteArray) -> bool:
+	if data.size() % EACH:                                 # saved by an older game: then it falls in by itself
+		return true
 	var pan := kitchen.thing(pan_id)
 	var t: Tumble = pans[pan_id]
 	var s := StreamPeerBuffer.new()
@@ -621,6 +626,7 @@ func _lay(pan_id: int, data: PackedByteArray) -> bool:
 		var seen := PackedFloat32Array()
 		for i in 7:
 			seen.append(s.get_u8() / 255.0)
+		var side := mini(s.get_u8(), 5)
 		var o := kitchen.thing(id)
 		if o == null:
 			whole = false
@@ -636,7 +642,8 @@ func _lay(pan_id: int, data: PackedByteArray) -> bool:
 			b.at = t.now * seat
 		b.goal = seat                                      # it slides there, nobody sees a jump
 		b.glides = 0.35
-		b.side = Tumble._side_down(b, seat.basis, Vector3.UP)
+		b.side = side
+		b.ends = side
 		var r: Skillet.Sear = sears.get(id)
 		if r:                                              # brown never goes back
 			for i in 6:
