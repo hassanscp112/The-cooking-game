@@ -54,7 +54,7 @@ static func along(way: Array, p: Vector3) -> float:
 func come(t: Traveler, from: Variant = null) -> void:
 	stage = "coming"
 	_his = Paths.way_in()
-	_own = [_his[0] + (_his[0] - _his[1] as Vector3).normalized() * BEHIND]
+	_own = [_his[0] + (_his[0] - _his[1] as Vector3).normalized() * (BEHIND - 0.8)]      # a horse needs longer to get going, and the rope must last
 	for p: Vector3 in _his:
 		if p.distance_to(_place.origin) < FULL:
 			break
