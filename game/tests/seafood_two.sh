@@ -6,11 +6,11 @@ cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { timeout 60 godot --headless --max-fps 60 res://tests/seafood_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 MADE="both 7001 carp_open 0 1.4 0.4; both 7002 carp_open 2.058 0.68 3.926; both 7003 lemon -0.2 1.05 0.3; both 7011 shrimp -0.5 1.05 0.2; both 7012 shrimp -0.6 1.05 0.2; both 7013 shrimp -0.7 1.05 0.2; both 7014 onion -0.3 1.05 0.1"
-play "start; until 2; wait 1; $MADE; wait 1; ring 1 7001 0.9 0.3; go 1.56 3.52; on herb_brush .3 0 0 .06; wait .2; click; wait 1; on tamarind_bowl .3 0 .03 0; wait .2; click; wait 1; to 2.02 .66 3.86 .3; wait .2; down; wait .3; drag .3 .1 .8; drag -.3 .1 .8; wait .3; up; wait 6; sea one; until 3; wait 5; sea two; wait 1" a &
+play "start; until 2; wait 1; $MADE; wait 4; ring 1 7001 0.9 0.3; go 1.56 3.52; on herb_brush .3 0 0 .06; wait .2; click; wait 1; on tamarind_bowl .3 0 .03 0; wait .2; click; wait 1; to 2.02 .66 3.86 .3; wait .2; down; wait .3; drag .3 .1 .8; drag -.3 .1 .8; wait .3; up; wait 6; sea one; until 3; wait 5; sea two; wait 1" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; wait .5; $MADE; wait 3; tendto 1 .85 -2.0; push 0 7011 7012 7013; onion 7002 12; lemon 7003 7002; bites 7002 8 1.6 .8 3.9; wait 6; sea one; until 3; wait 5; sea two; wait .5" b &
+play "wait 1; join 127.0.0.1; until 2; wait .5; $MADE; wait 3; tendto 1 .85 -2.0; push 0 7011 7012 7013; onion 7002 12; lemon 7003 7002; bites 7002 8 1.6 .8 3.9; wait 9; sea one; until 3; wait 5; sea two; wait .5" b &
 sleep 0.5
-play "wait 14.5; join 127.0.0.1; until 3; wait 5; sea two; wait .5" c &
+play "wait 17.5; join 127.0.0.1; until 3; wait 5; sea two; wait .5" c &
 wait
 grep -hE "SCRIPT ERROR|rpc|ERROR: .*number" "$T"/?
 python3 - "$T/a" "$T/b" "$T/c" <<'P'

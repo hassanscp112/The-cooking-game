@@ -59,6 +59,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `tools/` the three knives and their rest: `rest.gd` says which one is right for which food (`right_for`), a click on the food or on the rest changes them. The kitchen knife (`input/jobs/cut.gd`, and `chop.gd` for a pile that gets smaller and smaller: `cutting/mincer.gd`), the cleaver for limbs and big bones (`cleave.gd`; a limb is a food with `on_body`, `joint` and `bone`), the long knife for big boneless meat (`slice_meat.gd`; raw sheets flip on to a stack for the spit, `cutting/sheets.gd`).
 - `pantry/` what never runs out: `pantry.gd` the crates (the host says when a new one comes up), `slate.gd` the slate with a line for every different meal served. New crates and chalk pictures come out of a `part.gd`, like everything else.
 - `cooking/` the rules all food shares, whoever cooks it. `larder.gd` one line per ingredient (tastes, cooking time, fat), `flavour.gd` how it tastes together, `browning.gd` and `heat.gd` fire, `morsels.gd` what each piece has been through (done, browned, salted), `dish.gd` the one summary of a bowl, plate, skewer or glass for whoever judges it.
+- `kebab/` the manqal, the butcher's block behind it, soft meat round an iron, pieces on an iron, and whatever lies in a bread. How it hangs together and what others may use: its `README.md`.
 - `core/plugs.gd` how a new piece of the kitchen (tea, a grill ...) comes in without changing shared files: a folder of its own with a `part.gd` that names its node, cards, foods and liquids. Its hand motions are files in `input/jobs/` called after it.
 - Things can come and go at any time: `Kitchen.make`, `Kitchen.vanish`. Never keep an Item, keep its number and ask `kitchen.thing(id)`. Scraps and whatever came out of a crate are gone when they lie on the ground, everything else hops home.
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
@@ -145,7 +146,7 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 1.44 to 1.68 | 0.05 to 0.56 | the two big bowls for noodles |
 | 1.40 to 1.52 | -0.13 to -0.01 | the dish of spring onions, between the big bowls and the jar with the irons |
 | 1.32 to 1.41 | 0.00 to 0.42 | the long sticks for noodles, beside the big bowls |
-| 1.50 to 1.60 | -0.63 to -0.53 | the bowl of sumac, between the manqal and the end of the table |
+| 0.13 to 0.23 | -0.71 to -0.60 | the bowl of sumac, between the bowl and the clarified butter. Not at the end of the table: there the roof post hides it |
 | 0.36 to 0.44 | -0.70 to -0.63 | the long sticks for noodles, beside the ladle |
 | -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
 | 1.26 at the start | -0.03 | the kitten. It has no place of its own: it sits wherever it is free, hides nothing and makes room, so don't plan round it |
@@ -195,6 +196,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     tests/hands_sheet.sh check                               # every tool in the hand, every frame: no arm in a table, no twisted wrist, no jump. `check "fan rod"` only these
     tests/hands_sheet.sh OUT_DIR "fan rod"                   # the same as pictures: from the cook's eyes and from both sides. Also "walk fan" and "left fan"
     godot res://tests/fist.tscn -- OUT.png                   # the fist round every thickness, both hands
+    godot --headless --fixed-fps 60 res://tests/kebab.tscn   # chopping, kneading, squeezing on, coals, turning, pieces, bread, a traveler who eats it. `-- _kneading _squashing` only some
+    tests/kebab_two.sh                                       # three players at one manqal, one comes late: all have the same meat, coals and bread at the end
     godot --headless --fixed-fps 60 res://tests/burger.tscn  # smashing, frying, melting, piles that sway and fall, buns, what travelers say
     tests/burger_two.sh                                      # three players: one smashes, one carries and shakes a pile, one comes late
     tests/day_two.sh                                         # two players have the same hour

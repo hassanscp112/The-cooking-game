@@ -393,7 +393,7 @@ func _do(c: String) -> void:
 			for i in int(w[1]):
 				var sk: Skewer = main.kitchen.thing(Manqal.FIRST + Manqal.SKEWER + i)
 				if sk.shelved:
-					mq._lay(sk.id, i, 0.0)
+					mq._lay(sk.id, (i + 4) % 8 if mq.covered >> i & 1 else i, 0.0)      # beside the plate, not under it
 				if sk.meat.bare() or w.size() < 3:
 					sk.meat.made(Manqal.first_mix().take(Skewer.FULL), Skewer.FULL)
 			if w.size() > 2:
@@ -894,7 +894,8 @@ func _do(c: String) -> void:
 		"spear":                                            # spear N KIND KIND ...: loose pieces of these foods, one of each in turn, on to skewer N until it is full
 			var sk: Skewer = main.kitchen.thing(Manqal.FIRST + Manqal.SKEWER + int(w[1]))
 			if sk.shelved:
-				main.kitchen.get_node("Manqal")._lay(sk.id, int(w[1]), 0.0)
+				var mn: Manqal = main.kitchen.get_node("Manqal")
+				mn._lay(sk.id, (int(w[1]) + 4) % 8 if mn.covered >> int(w[1]) & 1 else int(w[1]), 0.0)
 			var none := 0
 			for i in 60:
 				var kind: String = w[2 + i % (w.size() - 2)]
