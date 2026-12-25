@@ -1,7 +1,7 @@
 class_name Night
 extends Node3D
 ## The light of the whole place, hour by hour: the sky, the mist, the sun or the moon, the lanterns and what the camp fire throws around.
-## The hour comes from world/day.gd, the colours for it from look/hours.gd, the shade of the leaves from look/sun.gd.
+## The hour comes from day/day.gd, the colours for it from look/hours.gd, the shade of the leaves from look/sun.gd.
 ## The place only says where its lanterns and its fire are, and hands over the materials that are lit here (`lit`) or burn (`burns`).
 
 const FIRE_HEIGHT := 0.6
@@ -9,6 +9,7 @@ const EVERY := 0.1                                           # the hours move sl
 const LIGHT_UP := [18.45, 18.62]                             # when each lantern is lit at dusk, and when it goes out in the morning
 const PUT_OUT := [6.35, 6.22]
 
+static var people := PackedVector4Array()                    # who throws a shade: feet on the ground (x, y, z) and how tall. day/day.gd keeps it
 var lanterns: Array = []                                     # where flames hang, the first one lights the table
 var fire_at := Vector3.ZERO                                  # on the ground, in the middle of the camp fire
 var key := SpotLight3D.new()
@@ -26,6 +27,7 @@ var _beams := MeshInstance3D.new()
 var _map: Texture2D = load("res://assets/place/sun.png")
 var _seen: Image                                             # the same, for asking here
 var _wait := 0.0
+var _slow := 0.0                                             # seconds this phone has been too slow
 var _out := 1.0                                              # how much sun there is where the eye is
 
 
@@ -163,7 +165,7 @@ func show_hour() -> void:
 	_sky.set_shader_parameter("turned", h / 24.0 * TAU)
 	_sky.set_shader_parameter("drift", (Day.number * 24.0 + h) * 0.021)
 	var beams: Vector3 = now.sun * now.beams * 0.11 * free * free
-	_beams.visible = beams.length() > 0.004
+	_beams.visible = beams.length() > 0.004 and _slow < 6.0
 	_shafts.set_shader_parameter("sun_a", now.maps[0])
 	_shafts.set_shader_parameter("sun_b", now.maps[1])
 	_shafts.set_shader_parameter("sun_cells", now.cells)
@@ -186,6 +188,16 @@ func show_hour() -> void:
 	high.look_at_from_position(to * 5.0, Vector3.ZERO, Vector3.UP)
 
 
+## noon for good and no mist at all, for a look from high above
+func clear_air() -> void:
+	set_process(false)
+	Day.hour = 13.0
+	show_hour()
+	_air.fog_enabled = false
+	for m in _lit:
+		m.set_shader_parameter("haze", Vector4(900.0, 1000.0, 1.0, 0.0))
+
+
 func _dress(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("sky_up", now.up)
 	m.set_shader_parameter("sky_down", now.down)
@@ -206,13 +218,19 @@ func _process(dt: float) -> void:
 	if _wait <= 0.0:
 		_wait = EVERY
 		show_hour()
+	if _beams.visible and OS.has_feature("mobile"):          # the beams are the first thing a weak phone does without
+		_slow = maxf(_slow + (dt if dt > 1.0 / 27.0 else -dt), 0.0)
 	# the fire is never still: two slow swings and a nervous one
 	var t := Time.get_ticks_msec() * 0.001
 	var f := 0.90 + 0.06 * sin(t * 2.1) + 0.04 * sin(t * 5.3 + 1.0) + 0.05 * sin(t * 11.0 + 3.0 * sin(t * 1.7))
 	f *= now.fire
 	fire.light_energy = 2.2 * f
+	var all := people.duplicate()
+	all.resize(12)
 	for m in _lit:
 		m.set_shader_parameter("fire_light", Vector3(1.0, 0.50, 0.21) * 6.5 * f)
+		m.set_shader_parameter("people", all)
+		m.set_shader_parameter("people_n", mini(people.size(), 12))
 	# whoever steps out of the shade gets the sun on the hands
 	var eye := get_viewport().get_camera_3d()
 	if eye:

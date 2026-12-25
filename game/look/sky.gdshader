@@ -70,7 +70,7 @@ void fragment() {
 		float plains = smoothstep(0.24, 0.17, textureLod(grit, d * 3.1 + vec2(0.31, 0.12), 2.0).g);
 		vec3 face = disc * mix(1.0, 0.62 * mix(1.0, 0.66, floor(plains * 2.0 + 0.5) * 0.5) * (1.0 - 0.25 * r * r), moon);
 		col += disc * (0.16 * exp(-r * 0.75) + 0.05 * exp(-r * 0.22)) * mix(1.0, 0.55, moon);
-		col = mix(col, face, round_);
+		col = mix(col, max(col, face), round_);                  // while it is still under the horizon it is no dark ball
 	}
 	col = mix(col, lit, thick * 0.88);
 	ALBEDO = col;

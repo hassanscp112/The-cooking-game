@@ -14,6 +14,8 @@ uniform vec4 sun_cells = vec4(0.0);
 uniform float sun_mix = 0.0;
 uniform vec3 air = vec3(0.05, 0.09, 0.10);                   // far things turn into this
 uniform vec3 air_glow = vec3(0.0);                           // and into this towards the sun
+uniform vec4 people[12];                                     // whoever stands or sits about: the place on the ground, and how tall
+uniform int people_n = 0;
 uniform vec4 haze = vec4(6.0, 34.0, 0.8, 0.0);               // where it begins, where it is all there, how it grows, and the mist on the ground
 
 const vec3 WARM = vec3(1.0, 1.14, 1.42);                     // further off the light is less red than the flames themselves
@@ -55,6 +57,34 @@ float sun_sees(vec3 at) {
 
 vec3 from_sun(vec3 at, vec3 face) {
 	return sun_light * (clamp(dot(face, sun_to) * 0.85 + 0.15, 0.0, 1.0) * sun_sees(at));
+}
+
+/// how much of a light comes past somebody: `to` leads to it, and it is `most` of that away
+float _past(vec3 at, vec3 to, float most, vec4 who) {
+	vec2 p = at.xz - who.xz;
+	float t = clamp(-dot(p, to.xz) / max(dot(to.xz, to.xz), 1e-4), 0.0, most);
+	float up = (at.y + to.y * t - who.y) / who.w;            // how high up on the body the light goes by
+	float wide = who.w * mix(0.17, 0.10, smoothstep(0.62, 0.92, up));      // a cloak below, a hood on top
+	float d = length(p + to.xz * t);
+	float soft = 0.03 + 0.05 * min(t * length(to), 3.0);
+	return 1.0 - (1.0 - smoothstep(wide - soft, wide + soft, d)) * smoothstep(1.04, 0.98, up);
+}
+
+/// what the people about leave of the light at this place: of the sky (x), the sun (y) and the camp fire (z)
+vec3 past_people(vec3 at) {
+	vec3 left = vec3(1.0);
+	for (int i = 0; i < people_n; i++) {
+		vec4 who = people[i];
+		vec3 off = at - who.xyz;
+		float near = smoothstep(49.0, 25.0, dot(off, off));
+		if (near <= 0.0) {
+			continue;
+		}
+		left.x *= 1.0 - 0.55 * smoothstep(0.62, 0.10, length(off.xz)) * smoothstep(0.9, 0.0, abs(off.y));
+		left.y *= mix(1.0, _past(at, sun_to, 9.0, who), near);
+		left.z *= mix(1.0, _past(at, fire_at - at, 0.98, who), 0.75 * near);        // it is a wide fire, some of it always gets round
+	}
+	return left;
 }
 
 /// the air between the eye and a place: its colour, and how much of it there is. For FOG, the only colour this renderer still puts through the screen's curve

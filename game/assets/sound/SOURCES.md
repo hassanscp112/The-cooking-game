@@ -8,6 +8,15 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | bite_0.ogg | from 1.38 s, 0.36 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
 | bite_1.ogg | from 2.20 s, 0.32 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
 | bite_2.ogg | from 3.72 s, 0.30 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
+| bird_0.ogg | from 0.36 s, 1.19 s long | 723913 | Forest birds - ambient seamless loop | Magnesus | https://freesound.org/people/Magnesus/sounds/723913/ | CC0 1.0 |
+| bird_1.ogg | from 2.82 s, 1.38 s long | 723913 | Forest birds - ambient seamless loop | Magnesus | https://freesound.org/people/Magnesus/sounds/723913/ | CC0 1.0 |
+| bird_2.ogg | from 5.75 s, 0.95 s long | 723913 | Forest birds - ambient seamless loop | Magnesus | https://freesound.org/people/Magnesus/sounds/723913/ | CC0 1.0 |
+| bird_3.ogg | from 6.75 s, 1.20 s long | 723913 | Forest birds - ambient seamless loop | Magnesus | https://freesound.org/people/Magnesus/sounds/723913/ | CC0 1.0 |
+| bird_4.ogg | from 14.50 s, 1.15 s long | 723913 | Forest birds - ambient seamless loop | Magnesus | https://freesound.org/people/Magnesus/sounds/723913/ | CC0 1.0 |
+| bird_5.ogg | from 15.70 s, 1.25 s long | 723913 | Forest birds - ambient seamless loop | Magnesus | https://freesound.org/people/Magnesus/sounds/723913/ | CC0 1.0 |
+| bird_6.ogg | from 19.35 s, 1.95 s long | 723913 | Forest birds - ambient seamless loop | Magnesus | https://freesound.org/people/Magnesus/sounds/723913/ | CC0 1.0 |
+| bird_7.ogg | from 24.25 s, 2.05 s long | 723913 | Forest birds - ambient seamless loop | Magnesus | https://freesound.org/people/Magnesus/sounds/723913/ | CC0 1.0 |
+| birds.ogg | from 3.2 s, 34.0 s long, goes round | 456766 | Birds Ambience Atmosphere early morning field slight breeze.wav | WavJunction.com | https://freesound.org/people/WavJunction.com/sounds/456766/ | CC0 1.0 |
 | boil_water.ogg | from 1.1 s, 7.0 s long, goes round | 456382 | Boiling Pot of Water | monsterthing | https://freesound.org/people/monsterthing/sounds/456382/ | CC0 1.0 |
 | boot_0.ogg | from 0.43 s, 0.18 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
 | boot_1.ogg | from 0.84 s, 0.19 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
@@ -34,6 +43,7 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | creak_0.ogg | from 1.94 s, 0.69 s long | 502507 | Creaking Wood 4 Steps | Rudmer_Rotteveel | https://freesound.org/people/Rudmer_Rotteveel/sounds/502507/ | CC0 1.0 |
 | creak_1.ogg | from 0.38 s, 0.41 s long | 502507 | Creaking Wood 4 Steps | Rudmer_Rotteveel | https://freesound.org/people/Rudmer_Rotteveel/sounds/502507/ | CC0 1.0 |
 | creak_2.ogg | from 3.02 s, 0.90 s long | 502507 | Creaking Wood 4 Steps | Rudmer_Rotteveel | https://freesound.org/people/Rudmer_Rotteveel/sounds/502507/ | CC0 1.0 |
+| crickets.ogg | from 29.8 s, 26.0 s long, goes round | 522298 | Crickets At Night - Clean sound | Defelozedd94 | https://freesound.org/people/Defelozedd94/sounds/522298/ | CC0 1.0 |
 | crust_0.ogg | from 8.02 s, 0.44 s long | 495813 | bread crunch.wav | mealwyrm | https://freesound.org/people/mealwyrm/sounds/495813/ | CC0 1.0 |
 | crust_1.ogg | from 6.79 s, 0.11 s long | 495813 | bread crunch.wav | mealwyrm | https://freesound.org/people/mealwyrm/sounds/495813/ | CC0 1.0 |
 | crust_2.ogg | from 9.67 s, 0.35 s long | 495813 | bread crunch.wav | mealwyrm | https://freesound.org/people/mealwyrm/sounds/495813/ | CC0 1.0 |
@@ -81,9 +91,13 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | nut_0.ogg | from 3.33 s, 0.12 s long | 628997 | Marbles_Hitting each other.wav | KaleidacousticsAudio | https://freesound.org/people/KaleidacousticsAudio/sounds/628997/ | CC0 1.0 |
 | nut_1.ogg | from 23.09 s, 0.12 s long | 628997 | Marbles_Hitting each other.wav | KaleidacousticsAudio | https://freesound.org/people/KaleidacousticsAudio/sounds/628997/ | CC0 1.0 |
 | nut_2.ogg | from 1.44 s, 0.12 s long | 628997 | Marbles_Hitting each other.wav | KaleidacousticsAudio | https://freesound.org/people/KaleidacousticsAudio/sounds/628997/ | CC0 1.0 |
+| owl_0.ogg | from 0.12 s, 4.26 s long | 465697 | Owl Hoot | Breviceps | https://freesound.org/people/Breviceps/sounds/465697/ | CC0 1.0 |
+| owl_1.ogg | from 2.08 s, 2.30 s long | 465697 | Owl Hoot | Breviceps | https://freesound.org/people/Breviceps/sounds/465697/ | CC0 1.0 |
 | plop_0.ogg | from 0.10 s, 0.37 s long | 829677 | Landing in Water | AardsReal | https://freesound.org/people/AardsReal/sounds/829677/ | CC0 1.0 |
 | puff_0.ogg | from 0.74 s, 0.67 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
 | puff_1.ogg | from 36.19 s, 0.70 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
+| raven_0.ogg | from 0.33 s, 1.62 s long | 275466 | raven call.ogg | adharca | https://freesound.org/people/adharca/sounds/275466/ | CC0 1.0 |
+| raven_1.ogg | from 6.28 s, 0.92 s long | 275466 | raven call.ogg | adharca | https://freesound.org/people/adharca/sounds/275466/ | CC0 1.0 |
 | rustle_0.ogg | from 3.98 s, 0.47 s long | 732161 | Clothing Movement | LewisEmmott5 | https://freesound.org/people/LewisEmmott5/sounds/732161/ | CC0 1.0 |
 | rustle_1.ogg | from 5.05 s, 0.50 s long | 732161 | Clothing Movement | LewisEmmott5 | https://freesound.org/people/LewisEmmott5/sounds/732161/ | CC0 1.0 |
 | rustle_2.ogg | from 6.25 s, 0.50 s long | 732161 | Clothing Movement | LewisEmmott5 | https://freesound.org/people/LewisEmmott5/sounds/732161/ | CC0 1.0 |

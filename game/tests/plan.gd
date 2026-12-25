@@ -9,7 +9,7 @@ func _ready() -> void:
 	var place := Clearing.new()
 	add_child(place)
 	var env: Environment = (place.night.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
-	env.fog_enabled = false
+	place.night.clear_air()
 	env.ambient_light_energy = 1.7
 	env.background_color = Color("0e1416")
 	var cam := Camera3D.new()

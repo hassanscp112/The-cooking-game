@@ -1,11 +1,11 @@
 class_name Hours
 ## What the light is like at every hour of the day. look/night.gd asks for the hour it is and gets the colours in between.
-## Change a number here and the whole forest follows. Look at all of them at once with tests/hours.sh.
+## Change a number here and the whole forest follows. Look at them with `hour H` in tests/play.tscn.
 
 const SUN_UP := 6.1                                          # over the edge of the world; the trees let it in half an hour later
 const SUN_DOWN := 19.3
 const MOON_UP := 20.0
-const MOON_DOWN := 5.4
+const MOON_DOWN := 5.0
 
 ## air: the mist far things turn into. top: the sky overhead. cloud: how light clouds are
 ## up, down: what the sky gives a face that looks up, and what comes back from the ground
@@ -21,11 +21,11 @@ const TABLE := [
 		near = "97a5ae", near_power = 0.62, key = "ffbd88", key_power = 0.74, fire = 0.84, lamps = 1.0, stars = 0.12, mist = 0.62, far = 27.0},
 	{at = 7.0, air = "6d7a83", top = "6d8496", cloud = "b59f94", up = [0.66, 0.72, 0.72], down = [0.33, 0.29, 0.25], sun = [2.3, 1.42, 0.80], glow = [0.34, 0.185, 0.085], beams = 1.15,
 		near = "bdb8b0", near_power = 0.72, key = "ffd9b8", key_power = 0.62, fire = 0.62, lamps = 0.0, stars = 0.0, mist = 0.55, far = 30.0},
-	{at = 9.0, air = "7d8880", top = "8ba0a5", cloud = "c3c5bd", up = [0.86, 0.95, 0.88], down = [0.42, 0.37, 0.28], sun = [2.5, 2.00, 1.35], glow = [0.17, 0.135, 0.075], beams = 0.75,
+	{at = 9.0, air = "848f86", top = "8ba0a5", cloud = "c3c5bd", up = [0.86, 0.95, 0.88], down = [0.42, 0.37, 0.28], sun = [2.5, 2.00, 1.35], glow = [0.17, 0.135, 0.075], beams = 0.75,
 		near = "c6cbc0", near_power = 0.84, key = "fff0d8", key_power = 0.56, fire = 0.46, lamps = 0.0, stars = 0.0, mist = 0.22, far = 36.0},
-	{at = 12.5, air = "7c8878", top = "97abb0", cloud = "ced1c8", up = [0.96, 1.05, 0.93], down = [0.48, 0.43, 0.31], sun = [2.35, 2.05, 1.48], glow = [0.08, 0.075, 0.045], beams = 0.50,
+	{at = 12.5, air = "89957f", top = "97abb0", cloud = "ced1c8", up = [0.96, 1.05, 0.93], down = [0.48, 0.43, 0.31], sun = [2.12, 1.87, 1.38], glow = [0.08, 0.075, 0.045], beams = 0.50,
 		near = "cdd1c2", near_power = 0.90, key = "fff4e0", key_power = 0.55, fire = 0.42, lamps = 0.0, stars = 0.0, mist = 0.0, far = 40.0},
-	{at = 15.5, air = "80866c", top = "95a7a8", cloud = "d0cbb8", up = [0.90, 0.96, 0.82], down = [0.47, 0.41, 0.28], sun = [2.7, 2.05, 1.25], glow = [0.15, 0.115, 0.050], beams = 0.60,
+	{at = 15.5, air = "8a8f73", top = "95a7a8", cloud = "d0cbb8", up = [0.90, 0.96, 0.82], down = [0.47, 0.41, 0.28], sun = [2.5, 1.92, 1.19], glow = [0.15, 0.115, 0.050], beams = 0.60,
 		near = "cdcab4", near_power = 0.86, key = "ffeccc", key_power = 0.56, fire = 0.45, lamps = 0.0, stars = 0.0, mist = 0.0, far = 38.0},
 	{at = 17.6, air = "7c6b4c", top = "8c9191", cloud = "d6ad83", up = [0.72, 0.70, 0.58], down = [0.42, 0.33, 0.21], sun = [3.1, 1.75, 0.72], glow = [0.33, 0.170, 0.050], beams = 1.05,
 		near = "c9b594", near_power = 0.76, key = "ffd0a0", key_power = 0.60, fire = 0.58, lamps = 0.0, stars = 0.0, mist = 0.06, far = 35.0},
@@ -57,12 +57,15 @@ static func at(hour: float) -> Dictionary:
 	var out := {}
 	for k: String in a:
 		out[k] = lerp(a[k], b[k], f)
+	# nothing shines from under the ground, and sun and moon change places while neither can be seen
+	out.sun *= smoothstep(0.0, 0.15, Sun.to(way(hour)).y)
+	out.glow *= smoothstep(0.0, 0.5, minf(absf(hour - MOON_DOWN), absf(hour - MOON_UP)))
 	return out
 
 
 static func day(hour: float) -> bool:
 	hour = fposmod(hour, 24.0)
-	return hour > (SUN_UP + MOON_DOWN) * 0.5 and hour < (SUN_DOWN + MOON_UP) * 0.5
+	return hour > MOON_DOWN and hour < MOON_UP
 
 
 ## how far the sun, or at night the moon, has come on its way over the camp: 0 it rises, 1 it is gone (look/sun.gd)
@@ -73,7 +76,7 @@ static func way(hour: float) -> float:
 	return clampf(fposmod(hour - MOON_UP + 1.0, 24.0) - 1.0, 0.0, 24.0 - MOON_UP + MOON_DOWN) / (24.0 - MOON_UP + MOON_DOWN)
 
 
-## clouds pass before the sun: 1 it is free, 0.45 it is behind one. The same for everybody, for it only asks the hour
+## clouds pass before the sun: 1 it is free, 0.65 it is behind one. The same for everybody, for it only asks the hour
 static func unclouded(hour: float) -> float:
 	var c := sin(hour * 7.3) + sin(hour * 11.9 + 1.7) + 0.7 * sin(hour * 23.0 + 0.4)
-	return lerpf(0.45, 1.0, smoothstep(-1.5, 0.1, c))
+	return lerpf(0.65, 1.0, smoothstep(-1.5, 0.1, c))
