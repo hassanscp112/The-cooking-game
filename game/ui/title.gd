@@ -50,6 +50,7 @@ var _from := Transform3D()
 var _to: Camera3D
 var _there := Callable()
 var _watch: Array[Traveler] = []
+var _sat := []                           # everybody who sits there: [seat, kind]
 var _mood_t := 0.0
 var _said := ""
 var _rng := RandomNumberGenerator.new()
@@ -132,13 +133,26 @@ func _unfill() -> void:
 	_kept = null
 
 
-## somebody is always there already. They stay when you start to cook, and are the first who want something
+## who sat where when one stopped cooking: seat -> kind
+func _from_before() -> Dictionary:
+	var out := {}
+	var w := Saved.read()
+	if w.get("game", "") == Saved.game():
+		for g: Array in w.get("whole", {}).get("parts", {}).get("Guests", {}).get("who", []):
+			if g[5] and g[2] not in ["free", "leaving", "away"]:
+				out[g[1]] = g[9]
+	return out
+
+
+## Somebody is always there already: whoever sat there when one stopped, or two who are only passing
 func _seat() -> void:
 	var g: Guests = kitchen.get_node_or_null("Guests")
 	_watch.clear()
+	_sat.clear()
 	if g == null:
 		return
-	for s: int in SEATS:
+	var before := _from_before()
+	for s: int in SEATS.keys() + before.keys().filter(func(b: int) -> bool: return b not in SEATS and b >= 0 and b < g.seats.size()):
 		var there: Traveler = null
 		for t: Traveler in g.who.values():
 			if t.seat_no == s:
@@ -148,11 +162,15 @@ func _seat() -> void:
 		if there == null:
 			var n := g._next
 			g._next += 1
-			var kinds: Array = SEATS[s].filter(func(k: String) -> bool: return not g.who.values().any(func(t: Traveler) -> bool: return t.kind == k))
-			there = g._new(n, s, kinds.pick_random() if kinds else SEATS[s][0])
+			var kinds: Array = SEATS.get(s, []).filter(func(k: String) -> bool: return k not in before.values() and not g.who.values().any(func(t: Traveler) -> bool: return t.kind == k))
+			there = g._new(n, s, before[s] if before.has(s) else kinds.pick_random() if kinds else SEATS[s][0])
 			there.skip_to(there.seat_spot.at, there.seat_spot.face, true, "waiting")
 			there.state = "waiting"
 		if there.state != "waiting":
+			continue
+		_sat.append([s, there.kind])
+		if s not in SEATS:
+			there.wait_here()
 			continue
 		there.new_run()                                      # from now on we say where it looks
 		there.lean = Vector3.ZERO
@@ -161,6 +179,22 @@ func _seat() -> void:
 		there.face.say("waiting")
 		_watch.append(there)
 	_said = ""
+
+
+## One cooks: the evening lays its own table, with its own travelers. Whoever is not one of them gets up, nods and goes down the road
+func _see_off() -> void:
+	var g: Guests = kitchen.get_node_or_null("Guests")
+	if _sat.is_empty() or g == null or g.coming:
+		return
+	for s: Array in _sat:
+		if g.who.values().any(func(t: Traveler) -> bool: return t.seat_no == s[0]):
+			continue
+		var n := g._next
+		g._next += 1
+		var t := g._new(n, s[0], s[1])
+		t.skip_to(t.seat_spot.at, t.seat_spot.face, true, "delighted")
+		t.leave(Paths.way_out())
+	_sat.clear()
 
 
 # ------------------------------------------------------------ the letters
@@ -289,6 +323,12 @@ func word_at(at: Vector2) -> String:
 			if d < near:
 				near = d
 				best = words[l.word]
+	if best == "":                                           # between two letters, and between two words that belong together
+		for i in _letters.size() - 1:
+			var a := _letters[i]
+			var b := _letters[i + 1]
+			if a.word == b.word and Geometry2D.get_closest_point_to_segment(p, a.p, b.p).distance_to(p) < a.tall * 0.5:
+				return words[a.word]
 	return best
 
 
@@ -335,6 +375,8 @@ func _process(dt: float) -> void:
 				Sfx.play("drip", top.global_position, 0.7, 0.7)
 				top.ring(Vector2.ZERO, 0.05)
 	_swim(dt)
+	if _flying > 0.0:
+		_see_off()
 	_react(dt)
 	Sfx.hold("fire", "fire", Clearing.FIRE + Vector3(0, 0.3, 0), 0.8, 2.6)
 	Sfx.hold("wind", "wind", cam.global_position + Vector3(0, 1.5, 0), 0.8)
@@ -448,6 +490,9 @@ func _make_room(w: float) -> void:
 
 func _react(dt: float) -> void:
 	_mood_t += dt
+	for i in range(_watch.size() - 1, -1, -1):
+		if not is_instance_valid(_watch[i]):
+			_watch.remove_at(i)
 	var say := over if not still else ""
 	if say != _said:
 		_said = say
@@ -457,8 +502,6 @@ func _react(dt: float) -> void:
 			_watch[i].shrug = Vector2(0.05, 0.05) if say in ["COOK", "GO ON", "NEW CART"] else Vector2.ZERO
 	for i in _watch.size():
 		var t := _watch[i]
-		if not is_instance_valid(t):
-			continue
 		var other := _watch[1 - i] if _watch.size() == 2 else null
 		match _said:
 			"COOK", "GO ON":                                 # food!

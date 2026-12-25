@@ -9,6 +9,8 @@ var _at := Vector2.ZERO
 
 
 func _ready() -> void:
+	Saved.dir = "user://menu-test/"                         # not the cart of whoever plays on this device
+	_no_carts()
 	_kept()
 	_marks()
 	main.lively = true
@@ -19,6 +21,7 @@ func _ready() -> void:
 	await _pause()
 	await _heard()
 	await _join()
+	_no_carts()
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
 
@@ -179,7 +182,9 @@ func _start() -> void:
 	check("up from the pot", t.flying() and main.cooking)
 	await wait(1.6)
 	check("and into the cook's eyes", not t.on and main.view.view.get_camera_3d() == main.kitchen.my_cook().camera)
-	check("the real soup is back in the pot", soup.brews[_pot()] == real)
+	check("the menu's soup is out of the pot", soup.brews[_pot()].parts.keys() == real.parts.keys() and absf(soup.brews[_pot()].amount() - real.amount()) < 60.0, [soup.brews[_pot()].parts, real.parts])
+	var g: Guests = main.kitchen.get_node("Guests")
+	check("the two who only passed by go", g.who.size() == 2 and g.who.values().all(func(w: Traveler) -> bool: return w.state == "leaving"), g.who.values().map(func(w: Traveler) -> String: return w.state))
 
 
 func _pause() -> void:
@@ -212,17 +217,60 @@ func _pause() -> void:
 	check("cooking again", main.cooking and not main.title.on)
 
 
+func _no_carts() -> void:
+	for d: String in [Saved.dir + Saved.ASIDE + "/", Saved.dir]:
+		if DirAccess.dir_exists_absolute(d):
+			for f: String in DirAccess.get_files_at(d):
+				DirAccess.remove_absolute(d + f)
+			DirAccess.remove_absolute(d)
+
+
 ## a cart from before: go on with it, or begin a new one
 func _carts() -> void:
-	var dir := Saved.dir
-	Saved.dir = "user://menu-test/"
-	for f: String in DirAccess.get_files_at(Saved.dir):
-		DirAccess.remove_absolute(Saved.dir + f)
 	var t := main.title
+	var g: Guests = main.kitchen.get_node("Guests")
+	var soup: Liquids = main.kitchen.get_node("Liquids")
+	check("leaving wrote it down", Saved.there())
 	await _mouse(Vector2(5, 5))
 	await _mouse(_word("COOK"))
-	check("no cart from before: nothing to choose", not Saved.there())
+	await _button(true)
+	await _button(false)
+	await wait(1.2)
+	await _mouse(_word("GO ON"))
+	await _button(true)
+	await _button(false)
+	await wait(2.2)
+	check("go on: cooking", main.cooking and not t.on)
+	check("and the menu's soup was not written down", not soup.brews[_pot()].parts.has("#carrot"), soup.brews[_pot()].parts)
+	for w: Traveler in g.who.values():                       # two sit down, and one stops
+		w.queue_free()
+	g.who.clear()
+	for s: Array in [[0, "wanderer"], [4, "door"]]:
+		var w := g._new(g._next, s[0], s[1])
+		g._next += 1
+		w.skip_to(w.seat_spot.at, w.seat_spot.face, true, "waiting")
+		w.wait_here()
+	await main.leave()
+	await wait(0.5)
+	check("the same ones sit there at the menu, and one more who only passes by", _who(g) == {0: "wanderer", 1: _who(g).get(1), 4: "door"}, _who(g))
+	await wait(1.0)
+	await _mouse(Vector2(5, 5))
+	await _mouse(_word("COOK"))
+	await _button(true)
+	await _button(false)
+	await wait(1.2)
+	await _mouse(_word("GO ON"))
+	await _button(true)
+	await _button(false)
+	await wait(0.6)
+	check("going on with them: they stay where they are", _who(g) == {0: "wanderer", 4: "door"}, _who(g))
+	await wait(1.6)
+	await main.leave()
+	await wait(1.2)
+	_no_carts()
 	Saved.write({game = "", cart = {day = 4, coins = 23}, whole = {}})
+	await _mouse(Vector2(5, 5))
+	await _mouse(_word("COOK"))
 	await _button(true)
 	await _button(false)
 	await wait(1.2)
@@ -253,11 +301,21 @@ func _carts() -> void:
 	check("the old one is laid aside, not thrown away", DirAccess.get_files_at(Saved.dir + Saved.ASIDE).size() > 0)
 	main.leave()
 	await wait(1.0)
-	for d: String in [Saved.dir + Saved.ASIDE + "/", Saved.dir]:
-		for f: String in DirAccess.get_files_at(d):
-			DirAccess.remove_absolute(d + f)
-		DirAccess.remove_absolute(d)
-	Saved.dir = dir
+	_no_carts()
+
+
+## who sits by the fire: seat -> kind
+func _who(g: Guests) -> Dictionary:
+	var out := {}
+	for t: Traveler in g.who.values():
+		if t.state != "leaving":
+			out[t.seat_no] = t.kind
+	var keys := out.keys()
+	keys.sort()
+	var sorted := {}
+	for k: int in keys:
+		sorted[k] = out[k]
+	return sorted
 
 
 func _heard() -> void:
