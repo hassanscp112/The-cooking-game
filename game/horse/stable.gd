@@ -264,7 +264,7 @@ func offer(h: Horse, it: Item) -> void:
 
 ## what flies past its nose
 func _caught() -> void:
-	for it in kitchen.items:
+	for it in kitchen.moving_ones():
 		if it.kind in LIKES and it.holders.is_empty() and it.inside == null and it.mine() and it.quiet < 0.1 and it.linear_velocity.length_squared() > 2.0:
 			for h: Horse in _minds:
 				if it.global_position.distance_to(h.mouth()) < 0.34:

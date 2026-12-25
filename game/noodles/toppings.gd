@@ -287,8 +287,8 @@ func _process(dt: float) -> void:
 
 ## the noodles go down under what lies on them, so that none sticks out through a slice
 func _press() -> void:
-	for b in kitchen.items:
-		if not b is NoodleBundle or b.on == 0:
+	for b: NoodleBundle in kitchen.every(NoodleBundle):
+		if b.on == 0:
 			continue
 		var m := PackedFloat32Array()
 		var n := 0
@@ -330,8 +330,8 @@ func _lands(o: Item, v: Item) -> void:
 func _physics_process(_dt: float) -> void:
 	if Engine.get_physics_frames() % 2:
 		return
-	for b in kitchen.items:
-		if not b is NoodleBundle or b.on == 0:
+	for b: NoodleBundle in kitchen.every(NoodleBundle):
+		if b.on == 0:
 			continue
 		var v := kitchen.thing(b.on)
 		if not takes(v):

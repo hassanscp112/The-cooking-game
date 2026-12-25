@@ -55,7 +55,7 @@ func frame(c: Cook, way: Vector2, sprint: bool, dt: float) -> void:
 	if dt <= 0.0:
 		return
 	var k := c.kitchen
-	var speed := SPRINT if sprint and way.y < 0.3 else AT_WORK if k.by_work(c.place, 0.45) else RUN
+	var speed := (SPRINT if sprint and way.y < 0.3 else AT_WORK if k.by_work(c.place, 0.45) else RUN) * Clearing.pace(c.place)      # water and logs slow you down
 	var f := c.facing() * Vector3(way.x, 0, way.y)
 	var want := Vector2(f.x, f.z).limit_length(1.0) * speed
 	var was := Vector3(v.x, up, v.y)
@@ -73,7 +73,7 @@ func _go(c: Cook, dt: float) -> void:
 	if v.length() < 0.01:
 		v = Vector2.ZERO
 	var on := c.place + v * dt
-	var to := _friends(c, c.kitchen.room_for(c.place, on, feet), dt)
+	var to := _friends(c, c.kitchen.way_for(c.place, on, feet), dt)
 	to = on + (to - on).limit_length(9.0 * dt)                # off a log you slip, you don't jump
 	var real := (to - c.place) / dt
 	c.place = to
@@ -110,11 +110,11 @@ func _friends(c: Cook, to: Vector2, dt: float) -> Vector2:
 			if far < p.z and far > 0.01:
 				to = to.lerp(Vector2(p.x, p.y) + d / far * p.z, 1.0 - exp(-18.0 * dt))
 				v += d / far * maxf(0.0, -v.dot(d / far))
-	return c.kitchen.room_for(c.place, to, feet)
+	return c.kitchen.way_for(c.place, to, feet)
 
 
 func _rise(c: Cook, dt: float) -> void:
-	var floor_y := c.kitchen.floor_at(c.place, feet)
+	var floor_y := c.kitchen.ground_for(c.place, feet)
 	_jump = maxf(0.0, _jump - dt)
 	_ledge = 0.1 if standing else maxf(0.0, _ledge - dt)
 	if _jump > 0.0 and _ledge > 0.0:

@@ -94,7 +94,7 @@ func grow(number_of_day: int) -> void:
 	var cushions: Array[Transform3D] = []
 	for s: Vector3 in some:
 		var mid := Vector2(s.x, s.y)
-		if Clearing.water_at(mid) > Clearing.high(mid) - 0.01:   # not in the stream
+		if Clearing.water_at(mid) > Clearing.high(mid) - 0.01 or not fixed and not Places.bare(mid, 0.30):   # not in the stream, not under a table
 			continue
 		if not fixed:
 			mid += Vector2.from_angle(r.randf() * TAU) * r.randf() * minf(s.z, 0.20)

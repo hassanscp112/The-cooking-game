@@ -827,10 +827,10 @@ func _mark(y: float, what: String) -> void:
 
 func _page_controls() -> void:
 	var touch := Hud.by_touch()
-	_big = Vector2(620, 470)
+	_big = Vector2(620, 586)
 	var y := _head("Controls")
-	var all := [["tap", "Take, put,\nthrow"], ["hold", "Cut, stir,\npour"], ["drag", "Look"], ["stick", "Walk"], ["push", "Run"], ["arrow", "Jump"]] if touch \
-			else [["click", "Take, put,\nthrow"], ["hold", "Cut, stir,\npour"], ["wheel", "Turn the\nknife"], ["keys", "Walk"], ["shift", "Run"], ["space", "Jump"]]
+	var all := [["tap", "Take,\nput down"], ["fling", "Throw"], ["hold", "Cut, stir,\npour"], ["drag", "Look"], ["stick", "Walk"], ["push", "Run"], ["arrow", "Jump"]] if touch \
+			else [["click", "Take,\nput down"], ["right", "Throw"], ["hold", "Cut, stir,\npour"], ["wheel", "Turn the\nknife"], ["other", "Other\nhand"], ["keys", "Walk"], ["shift", "Run"], ["space", "Jump"]]
 	for i in all.size():
 		var c := Control.new()
 		c.material = Chalk.mat()
@@ -847,6 +847,15 @@ func _draw_control(on: Control, what: String, word: String, touch: bool) -> void
 	match what:
 		"click":
 			Marks.draw(on, "mouse", m, 5.0, c)
+		"right":
+			Marks.draw(on, "mouse_right", m, 5.0, c)
+		"other":
+			_key(on, m, "Q", 30)
+		"fling":
+			on.draw_arc(m, 32, 0, TAU, 28, Color(c, 0.8), 3.0)
+			for i in 4:
+				on.draw_circle(m + Vector2(-0.46 + i * 0.22, 0.26 - sin((i + 0.4) * 0.62) * 0.52) * 32.0, 1.8 + 0.6 * i, c)
+			on.draw_circle(m + Vector2(13, -6), 5.5, Color(0.90, 0.50, 0.20))
 		"hold":
 			Marks.draw(on, "finger" if touch else "mouse", m + Vector2(-6, 0), 5.0 if touch else 4.0, c)
 			for i in 9:                                      # round and round

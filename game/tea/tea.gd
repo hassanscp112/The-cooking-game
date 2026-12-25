@@ -126,8 +126,8 @@ func _process(dt: float) -> void:
 	for id: int in lids:
 		_boils(kitchen.thing(id), dt)
 		_lid(kitchen.thing(id), dt)
-	for v in kitchen.items:
-		if v.kind == "kettle" and liquids.brews.has(v.id) and liquids.brews[v.id].amount() > 100.0:
+	for v: Item in kitchen.of("kettle"):
+		if liquids.brews.has(v.id) and liquids.brews[v.id].amount() > 100.0:
 			var sings := smoothstep(88.0, 99.0, liquids.brews[v.id].heat)
 			if sings > 0.0:
 				Sfx.hold("kettle %d" % v.id, "kettle", v.global_position + Vector3.UP * 0.07, 0.10 + 0.45 * sings, 1.0)
@@ -168,8 +168,8 @@ func _lid(q: Item, dt: float) -> void:
 	if q == null:
 		return
 	var goal := 0.0
-	for it in kitchen.items:
-		if it.holders.is_empty() or it == q or it.kind == "glass" or not (it.card.has("dry") or it.is_vessel()):
+	for it in kitchen.in_hands():
+		if it == q or it.kind == "glass" or not (it.card.has("dry") or it.is_vessel()):
 			continue
 		var mouth: Vector3 = it.global_transform * (it.card.spout as Vector3) if it.card.has("spout") else it.global_position
 		var d := mouth - q.global_position

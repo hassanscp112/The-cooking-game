@@ -81,8 +81,10 @@ func one_of_many() -> bool:
 func _physics_process(dt: float) -> void:
 	_lost = 0.0
 	super(dt)
-	if mine() and holders.is_empty() and global_position.y < -2.0:
-		kitchen.vanish(self)
+	if mine() and holders.is_empty() and global_position.y < Clearing.high(Vector2(global_position.x, global_position.z)) - 0.15:      # pressed through the ground by the others: up again
+		linear_velocity = Vector3.ZERO
+		angular_velocity = Vector3.ZERO
+		global_position.y = Clearing.high(Vector2(global_position.x, global_position.z)) + 0.20
 
 
 # ---------------------------------------------------------------- on the block

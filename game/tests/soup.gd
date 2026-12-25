@@ -1124,11 +1124,10 @@ func _empty_it(v: Item) -> void:
 	check("at the ground the %s can be emptied" % v.kind, k.flat.job == "empty", k.flat.job)
 	var had := ml(v)
 	await click()
-	await wait(1.8 if v is Bucket else 0.5)
+	await wait(1.8)
 	check("a short click spills nothing (%s)" % v.kind, ml(v) > had * 0.98 - 1.0, [had, ml(v)])
-	if v is Bucket:
-		check("it only puts the bucket down", held() == null and v.global_position.y < 0.2, v.global_position)
-		await pick(v, Vector3(0, 0.1, 0))
+	check("it only puts the %s down" % v.kind, held() == null and v.global_position.y < 0.2, v.global_position)
+	await pick(v, Vector3(0, 0.1 if v is Bucket else 0.03, 0))
 	await look_at_place(func() -> Vector3: return Vector3(3.2, Clearing.high(Vector2(3.2, 1.45)), 1.45))
 	k.flat.grip = true
 	var t := 0.0

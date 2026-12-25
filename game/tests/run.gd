@@ -187,7 +187,10 @@ func _falls_off() -> void:
 	await wait(1.2)
 	check("what misses the table falls", o.global_position.y < 0.5, o.global_position)
 	await wait(2.6)
-	check("and comes back by itself", o.global_position.y > 0.95, o.global_position)
+	check("and lies there for whoever picks it up", o.global_position.y > -0.1 and o.global_position.y < 0.5, o.global_position)
+	o._lost = o.stays() - 0.3
+	await wait(1.6)
+	check("forgotten, it comes back by itself", o.global_position.y > 0.95, o.global_position)
 
 
 func _hand_over() -> void:
@@ -420,9 +423,12 @@ func _putting_down() -> void:
 			if held():
 				k.flat.done.erase("x")                           # no room there, or it fits into something: also fine
 			for o: Item in before:
+				if o.holders:                                      # you clicked right on it: the other hand took it
+					continue
 				check("putting the %s down moves no %s" % [kind, o.kind], o.global_position.distance_to(before[o]) < 0.012, o.global_position - before[o])
 			if held() == null:
-				check("the %s lies on the table" % kind, it.global_position.y > 0.99 and it.global_position.y < 1.3, it.global_position)
+				var on := it.global_position.y > 0.99 and it.global_position.y < 1.3
+				check("the %s lies on the table, or if that is full on the ground before you" % kind, on or it.global_position.y < 0.1 and it.laid and kind in ["board", "basket"], it.global_position)
 		if held():
 			await put(0.0, -0.6)
 			await put(-0.9, -0.5)

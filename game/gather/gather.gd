@@ -239,9 +239,7 @@ func grow(number: int) -> void:
 
 func trugs() -> Array[Trug]:
 	var out: Array[Trug] = []
-	for it in kitchen.items:
-		if it is Trug:
-			out.append(it)
+	out.assign(kitchen.every(Trug))
 	return out
 
 
