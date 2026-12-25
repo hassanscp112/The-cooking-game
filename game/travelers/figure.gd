@@ -3,10 +3,10 @@ class_name Figure
 ## Any skeleton with the bones Puppet knows walks, sits, eats and reacts, whatever its measures. Cloth that hangs: see clothes.gd.
 
 const KINDS := {
-	"wanderer": {file = "wanderer", face = SLIM, face_wide = 0.168, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
+	"wanderer": {file = "wanderer", carries = false, face = SLIM, face_wide = 0.168, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
 	"lantern": {file = "lantern", face = SLIM, face_wide = 0.16, arms = 0.11, back = 0.15, skirt = 0.17, thigh = 0.1, lap = 0.105, bottom = 0.095, pace = 0.8, stoop = 0.14},
-	"sleeper": {file = "sleeper", face = SLIM, face_wide = 0.176, arms = 0.12, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1, pace = 0.74, tired = 1.5},
-	"door": {file = "door", face = SLIM, face_wide = 0.176, arms = 0.13, back = 0.165, skirt = 0.19, thigh = 0.12, lap = 0.17, bottom = 0.1},
+	"sleeper": {file = "sleeper", sleepy = 0.35, face = SLIM, face_wide = 0.176, arms = 0.12, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1, pace = 0.74, tired = 1.5},
+	"door": {file = "door", carries = false, face = SLIM, face_wide = 0.176, arms = 0.13, back = 0.165, skirt = 0.19, thigh = 0.12, lap = 0.17, bottom = 0.1},
 	"nest": {file = "nest", face = SLIM, face_wide = 0.178, arms = 0.13, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1, pace = 0.72, tired = 0.4},
 	# the players themselves, seats 0 to 3, without arms (tools/travelers/hooded/cooks.py). They never come as guests: see travelers()
 	"cook_0": {file = "cook_0", cook = true, face = SLIM, face_wide = 0.172, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
@@ -31,6 +31,8 @@ const USUAL := {
 	bottom = 0.115,                # hips' joint above what it sits on
 	belly = 0.0,                   # holds a bowl so much further away from its chest
 	arms = 0.20,                   # hanging arms: how far they stand off, so that they don't go through a cape
+	sleepy = 1.0,                  # nods off after so many times Traveler.LATE
+	carries = true,                # has room on its back for something big
 	stoop = 0.0,                   # too tall for the cart's roof: bends its knees so much under it
 	lap = 0.140,                   # wrists above the knee joints when its hands rest there
 	back = 0.185,                  # how far the cloak stays off the middle of the body,

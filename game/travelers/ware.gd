@@ -123,8 +123,15 @@ static func eaten(it: Item) -> float:
 	return it.get_meta("eaten", 0.0)
 
 
+## a bowl, a glass: what is in it gets eaten, never the thing itself, and it can be filled again
+static func holds(it: Item) -> bool:
+	return of(it).how == "sip"
+
+
 ## a heap on a plate gets smaller. What it looks like then is the thing's own to know: eaten_to(share)
 static func less(it: Item, share: float) -> void:
+	if holds(it):
+		return
 	it.set_meta("eaten", share)
 	if it.has_method("eaten_to"):
 		it.call("eaten_to", share)
@@ -134,7 +141,7 @@ static func less(it: Item, share: float) -> void:
 ## and it looks the same on every device
 static func bite_off(it: Item, share: float) -> void:
 	less(it, share)
-	if it.has_method("eaten_to") or of(it).how == "scoop":
+	if it.has_method("eaten_to") or of(it).how != "bite":
 		return
 	if not it.has_meta("whole"):
 		it.set_meta("whole", it.skin.mesh)
@@ -149,7 +156,7 @@ static func bite_off(it: Item, share: float) -> void:
 	var long := along.length()
 	along /= long
 	var side: Vector3 = (to_skin.basis * along.cross(s.up)).normalized()
-	var inside: Variant = of(it).inside
+	var inside: Variant = of(it, "bite").inside
 	var out := ArrayMesh.new()
 	for k in whole.get_surface_count():
 		var a := whole.surface_get_arrays(k)

@@ -69,8 +69,98 @@ class Skewer extends Thing:
 		skin.mesh = Things.stick(0.24, 0.017, 0.017, Color(0.36, 0.20, 0.11))
 
 
+## stands in for game/evening/: every traveler lays a slip at its own place, and is judged as told
+class Till extends Node3D:
+	var says := {face = "pleased", eats = "all", coins = 4, line = ""}
+	var on := true
+	var laid: Array[int] = []
+	var paid: Array[int] = []
+	var asked := 0
+	var _papers := {}
+
+	func _init() -> void:
+		name = "Evening"
+
+	func pack() -> Dictionary:
+		return {}
+
+	func meant_for(_n: int, _it: Item) -> bool:
+		return true
+
+	func judge(_n: int, _it: Item) -> Dictionary:
+		asked += 1
+		return says
+
+	func slip_place(n: int) -> Transform3D:
+		return Transform3D(Basis(Vector3.UP, 0.12 * sin(n * 2.0)), Vector3(-0.75 + 0.35 * (n % 5), 1.001, 0.62))
+
+	func paper_of(n: int) -> MeshInstance3D:
+		if not _papers.has(n):
+			var m := MeshInstance3D.new()
+			m.mesh = Things.sheet(0.15, 0.11, Color(0.80, 0.72, 0.55))
+			add_child(m)
+			_papers[n] = m
+		return _papers[n]
+
+	func lay_slip(n: int) -> void:
+		laid.append(n)
+		paper_of(n).global_transform = slip_place(n)
+
+	func coins_place(n: int) -> Vector3:
+		return slip_place(n) * Vector3(0.12, 0.0, 0.0)
+
+	func coins_in(_n: int) -> int:
+		return says.coins
+
+	var size := Vector3(0.66, 0.80, 0.46)
+	var _bundles := {}
+	var down: Array[String] = []
+
+	func bundle(gift: String) -> Node3D:
+		if not _bundles.has(gift):
+			var m := MeshInstance3D.new()
+			var b := BoxMesh.new()
+			b.size = size
+			m.mesh = b
+			m.position.y = size.y * 0.5
+			var paint := StandardMaterial3D.new()
+			paint.albedo_color = Color(0.34, 0.27, 0.19)
+			m.material_override = paint
+			var n := Node3D.new()
+			n.add_child(m)
+			n.visible = false
+			add_child(n)
+			_bundles[gift] = n
+		return _bundles[gift]
+
+	func bundle_place(_gift: String) -> Transform3D:
+		var p := Vector2(-2.5, 8.7)
+		return Transform3D(Basis(Vector3.UP, 0.3), Vector3(p.x, Clearing.high(p), p.y))
+
+	func lay_bundle(gift: String) -> void:
+		down.append(gift)
+		_bundles[gift].global_transform = bundle_place(gift)
+
+	func lay_coins(n: int) -> void:
+		paid.append(n)
+		for i: int in says.coins:
+			var m := MeshInstance3D.new()
+			m.mesh = Things.turned([[0.0, 0.0], [0.010, 0.0], [0.010, 0.002], [0.0, 0.002]], Color(0.75, 0.52, 0.22))
+			add_child(m)
+			m.global_position = coins_place(n) + Vector3(0.012 * cos(i * 2.4), 0.0021 * i, 0.012 * sin(i * 2.4))
+
+
 static func add(k: Kitchen, kind: String, at: Vector3) -> Item:
 	var it: Item = {glass = Glass, tray = Tray, plate = Plate, skewer = Skewer}[kind].new()
 	it.setup(kind, k.new_id(), Transform3D(Basis(), at), k)
 	k.add_item(it)
 	return it
+
+
+## the camp fire of game/fire/, as long as that isn't here
+class LowFire extends Node:
+	var camp := {flame = 1.0}
+	var gifts := []
+
+	func gift(from: Vector3) -> void:
+		gifts.append(from)

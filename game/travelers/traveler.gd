@@ -8,14 +8,23 @@ signal took(bowl: Item)
 signal sip(part: float)                    # drinks this share of a full bowl
 signal swallowed(bits: Array)              # these pieces are gone into the dark
 signal thinks(face: String)
-signal finished(face: String)              # done with the bowl
+signal finished(what: String)              # has tasted it and says so with this face; later "empty", or "half" when it leaves the rest
+signal spits                               # and this is where it goes
+signal puffs(smoke: bool)                  # out of the hood: smoke, or steam
+signal lays                                # its slip of paper lies on the counter
+signal pays                                # its coins do
+signal unloads                              # what it brought on its back stands on the ground
+signal feeds(from: Vector3)                  # throws a stick on the fire, out of its hand there
 signal gone
 
 const COUNTER := 1.0                       # height of the table
 const LIVELY := 1.75                       # how much faster than a figure's own pace they all walk,
 const TEMPO := 1.5                         # and how much quicker they do everything else than it is written below. Hassan: "fast and funky"
 const STIR := 0.62                         # seconds for one turn with a spoon
+const LATE := 75.0                         # who waits so long for its food nods off, seconds. The sleeper needs less
+const BEFORE := 1.10                       # so far in front of the counter it stands (z)
 
+var number := 0                            # the same for all players
 var kind := ""                             # which figure, see figure.gd
 var belly := 0.0
 var _lips := Vector3(0, 0.035, -0.135)      # from the head's joint
@@ -31,6 +40,24 @@ var state := "away"
 var had: Array[String] = []                # what it has eaten already. The host's to know
 var stays := 0.0                           # sits on for so many seconds, though it has eaten
 var brisk := false                         # somebody else is waiting for a place by the fire
+var eats := "all"                          # spits, half, all or bounce: what it does with its food. Comes with the taste
+var why := ""                              # and the face of the first bite
+var minds := false                         # and it isn't for one of its kind: a small bowl, an egg
+var pat := 0.0                             # a hand that pats or knocks, so far off, metres
+var waited := 0.0                          # for its food, since it sat down
+var asleep := false
+var laid := false                          # its slip lies on the counter
+var _slept := false
+var _sheet: Node3D                         # the slip, as long as it has it in its hand
+var _sheet_way := Way.new()
+var _slip := Callable()                    # where it goes
+var gift := ""                              # what that is, for Guests
+var load_ := {}                             # something big on its back: {node, place: Callable -> where it goes}. See carry()
+var _load_way := Way.new()
+var _load_box := AABB()
+var _load_turn := Basis()
+var _ropes: Array[MeshInstance3D] = []
+var _stick: Node3D                         # for the fire, in its right hand
 var _bowl_way := Way.new()
 var _plate := Way.new()                    # the saucer in its left hand, if there is one
 var _spoon_way := Way.new()
@@ -55,7 +82,8 @@ var _visor_speed := 0.0
 var _moved: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 
 
-func _init(number := 1) -> void:
+func _init(number_ := 1) -> void:
+	number = number_
 	process_priority = -1                                    # before the soup, or the soup in its bowl comes one picture late
 	_luck.seed = number * 7919
 
@@ -89,7 +117,7 @@ func dress(figure: Skeleton3D, kind_: String) -> void:
 		_lips = face.position - Vector3(0, 0.49 * float(Figure.of(kind, "face_wide")), 0)
 	face.lights.connect(func(c: Color, much: float) -> void: Figure.shine(figure, c, much))
 	before_hands = _move_bowl
-	for w: Way in [hands[0], hands[1], _bowl_way, _plate, _spoon_way]:
+	for w: Way in [hands[0], hands[1], _bowl_way, _plate, _spoon_way, _sheet_way, _load_way]:
 		w.quick = TEMPO
 	_pitch_of_it = clampf(1.0 + (0.80 - puppet.tall_leg) * 0.7, 0.85, 1.2)
 	stepped.connect(func(s: int, hard: float) -> void: _hear("boot", puppet.foot[s].origin, 1.1 * hard))
@@ -99,6 +127,8 @@ func dress(figure: Skeleton3D, kind_: String) -> void:
 
 func _process(dt: float) -> void:
 	if visible and puppet:
+		if state == "waiting":
+			waited += dt
 		_armour(dt)
 		frame(dt)
 		_rustle(dt)
@@ -198,8 +228,12 @@ func _show(what: String) -> void:
 
 func new_run() -> int:
 	_run += 1
+	_slept = asleep
+	asleep = false
 	_fallen = false
 	_bare = false
+	if is_instance_valid(_stick):                                    # drops it, there is something better to do
+		_stick.queue_free()
 	return _run
 
 
@@ -243,6 +277,13 @@ func _move_bowl(dt: float) -> void:
 	for s in 2:                                                      # out to the sides on the way to the hood, or the arms go through the cape
 		var k: float = Puppet.SIGN[s]
 		puppet.elbow[s] = Vector3(k * 0.40, -0.90, 0.35).lerp(Vector3(k * 1.05, -0.60, -0.15), smoothstep(0.0, 1.0, _elbows))
+	if is_instance_valid(_sheet):
+		_sheet.global_transform = global_transform * _sheet_way.frame(dt)
+	if load_ and is_instance_valid(load_.node):
+		load_.node.global_transform = global_transform * _load_way.frame(dt)
+		_pull_ropes()
+	if is_instance_valid(_stick):
+		_stick.global_transform = global_transform * _in_fist()
 	if not _holding:
 		return
 	_tip.follow(_tip_to, dt)
@@ -443,7 +484,7 @@ func _pick(share: float) -> void:
 	var there := bowl.cargo.filter(func(o: Item) -> bool: return is_instance_valid(o) and o.skin.visible)
 	there.sort_custom(func(a: Item, b: Item) -> bool: return a.seat.origin.y > b.seat.origin.y + 0.004 or (absf(a.seat.origin.y - b.seat.origin.y) <= 0.004 and a.id < b.id))
 	_bits.assign(there.slice(0, clampi(ceili(there.size() * share), 1, 6)))
-	if _bits.is_empty():
+	if _bits.is_empty() and not Ware.holds(bowl):
 		_lump = MeshInstance3D.new()
 		_lump.mesh = _bit_mesh()
 		_lump.material_override = _bit_paint()
@@ -619,11 +660,24 @@ func belongs_on(number: int, seat_: Dictionary) -> void:
 	log_under = seat_spot.get("log", {})
 
 
-## out of the forest, along these points, and down on its seat
-func arrive(points: Array) -> void:
+## where it stands for something at this place on the counter
+static func before(p: Vector3) -> Vector3:
+	return Vector3(clampf(p.x, -1.3, 1.3), 0, BEFORE)
+
+
+## out of the forest, along these points, and down on its seat. With a `slip` it goes to the counter first and lays its wish there:
+## slip() gives the place, sheet() the paper itself
+func arrive(points: Array, slip := Callable(), sheet := Callable()) -> void:
 	var run := new_run()
 	state = "coming"
 	visible = true
+	if load_:
+		if not await _deliver(points, run): return
+		points = []
+		state = "coming"
+	if slip.is_valid():
+		if not await _order(points, slip, sheet, run): return
+		points = []
 	see(func() -> Variant: return cook.call() if left_to_go() < 5.5 and cook.is_valid() else null)
 	walk(points + Paths.way(points[-1] if points else spot, seat_spot.stand) + [seat_spot.at], seat_spot.face)
 	if not await _arrived(run): return
@@ -652,6 +706,293 @@ func _take_seat(run: int) -> void:
 		_pass_time(run)
 
 
+# ------------------------------------------------------------ something big, tied up with rope
+
+## It has this on its back when it comes. `node`: its zero is the ground under its middle. `place()`: where it is to stand, in the world
+func carry(node: Node3D, place: Callable) -> void:
+	load_ = {node = node, place = place}
+	node.visible = true
+	_load_box = _box_of(node)
+	_load_turn = Basis(Vector3.UP, PI * 0.5) if _load_box.size.x < _load_box.size.z else Basis()      # its flat side against the back
+	_load_way.jump(_on_back)
+	for s in 2:
+		hands[s].jump(_on_strap.bind(s))
+	close = Vector2(0.9, 0.9)
+	for i in 4:
+		var r := MeshInstance3D.new()
+		r.mesh = _rope()
+		r.top_level = true
+		add_child(r)
+		_ropes.append(r)
+
+
+static func _box_of(node: Node3D) -> AABB:
+	var out := AABB()
+	for m: MeshInstance3D in ([node] if node is MeshInstance3D else []) + node.find_children("*", "MeshInstance3D", true, false):
+		var t := Transform3D()
+		var n: Node3D = m
+		while n != node:
+			t = n.transform * t
+			n = n.get_parent()
+		var b := t * m.mesh.get_aabb()
+		out = b if out.size == Vector3.ZERO else out.merge(b)
+	return out
+
+
+static var _rope_mesh: Mesh
+
+static func _rope() -> Mesh:
+	if _rope_mesh == null:
+		var c := CylinderMesh.new()
+		c.top_radius = 0.011
+		c.bottom_radius = 0.011
+		c.height = 1.0
+		c.radial_segments = 5
+		c.rings = 0
+		c.cap_top = false
+		c.cap_bottom = false
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.36, 0.27, 0.16)
+		m.roughness = 1.0
+		m.metallic_specular = 0.0
+		c.material = m
+		_rope_mesh = c
+	return _rope_mesh
+
+
+## half as wide and as tall as it is when it hangs on the back
+func _load_size() -> Vector3:
+	return (_load_turn * _load_box.size).abs()
+
+
+func _on_back() -> Transform3D:
+	var c := puppet.joint("chest")
+	var turn: Basis = puppet.turn[puppet.at.chest]
+	var size := _load_size()
+	var mid := _load_turn * _load_box.get_center()
+	var low := maxf(-0.06 - size.y * 0.5, 0.34 - c.y)                        # not on the ground, whatever its height
+	var hang_ := Vector3(-mid.x, low - (mid.y - size.y * 0.5), float(Figure.of(kind, "back")) + 0.05 + size.z * 0.5 - mid.z)
+	return Transform3D(turn, c) * Transform3D(_load_turn, hang_)
+
+
+func _on_strap(s: int) -> Transform3D:
+	var k: float = Puppet.SIGN[s]
+	var turn: Basis = puppet.turn[puppet.at.chest]
+	return grip(s, puppet.joint("chest") + turn * Vector3(k * 0.135, -0.055, -0.195), turn * Vector3(-k * 0.25, 0.95, 0.10), turn * Vector3(-k * 0.55, 0.0, 0.85))
+
+
+## one rope over each shoulder: from the hand up, and down to what hangs there
+func _pull_ropes() -> void:
+	var turn: Basis = puppet.turn[puppet.at.chest]
+	var c := puppet.joint("chest")
+	var size := _load_size()
+	var node := global_transform.affine_inverse() * (load_.node as Node3D).global_transform
+	for s in 2:
+		var k: float = Puppet.SIGN[s]
+		var over := c + turn * Vector3(k * 0.125, 0.115, 0.03)
+		var fist: Vector3 = hands[s].now.origin + turn * Vector3(-k * 0.03, 0.06, 0.02)
+		var knot := node * (_load_turn.inverse() * (_load_turn * _load_box.get_center() + Vector3(k * minf(size.x * 0.3, 0.16), size.y * 0.30, -size.z * 0.5)))
+		_span(_ropes[s * 2], fist, over)
+		_span(_ropes[s * 2 + 1], over, knot)
+
+
+func _span(r: MeshInstance3D, a: Vector3, b: Vector3) -> void:
+	var y := b - a
+	var x := y.cross(Vector3(0.31, 0.22, 0.93)).normalized()
+	r.global_transform = global_transform * Transform3D(Basis(x, y, x.cross(y).normalized()), (a + b) * 0.5)
+
+
+## with all that on its back down the road, sets it down, and then it is a guest like everybody else
+func _deliver(points: Array, run: int) -> bool:
+	state = "bringing"
+	var quick := pace
+	pace *= 0.86
+	lean = Vector3(0.40, 0, 0)
+	var there := func() -> Vector3: return (load_.place.call() as Transform3D).origin
+	see(func() -> Variant: return there.call() if left_to_go() < 6.0 else null)
+	var from: Vector3 = points[-1] if points else spot
+	var p: Vector3 = there.call()
+	var stand := Paths.beside(p, _load_size().z * 0.5 + 0.46, from)
+	walk(points + Paths.way(from, stand), yaw_to(stand - p))                  # its back to the place
+	if not await _arrived(run):
+		pace = quick
+		return false
+	pace = quick
+	see(null)
+	tilt = Vector3(-0.1, 0.5, 0)                                             # over its shoulder: is there room?
+	if not await rest(0.45, run): return false
+	tilt = Vector3(-0.2, 0, 0)
+	shift = Vector3(0, -0.16, 0.05)                                          # down in the knees,
+	lean = Vector3(0.22, 0, 0)
+	if not await rest(0.40, run): return false
+	_load_way.go(_to_ground, 0.55, Vector3(0, 0.03, 0.05))                       # and off its back
+	if not await rest(0.56, run): return false
+	(load_.node as Node3D).global_transform = load_.place.call()
+	load_ = {}
+	for r in _ropes:
+		r.queue_free()
+	_ropes.clear()
+	unloads.emit()
+	close = Vector2(0.2, 0.2)
+	shift = Vector3.ZERO
+	lean = Vector3(-0.22, 0, 0)                                              # oh, that back
+	tilt = Vector3(0.25, 0, 0)
+	shrug = Vector2(0.04, 0.04)
+	for s in 2:
+		hands[s].go(_on_hip.bind(s), 0.5)
+	_hear("leather", puppet.joint("hips"), 0.8)
+	if not await rest(0.95, run): return false
+	shrug = Vector2.ZERO
+	lean = Vector3.ZERO
+	tilt = Vector3.ZERO
+	hands_free(0.5)
+	return true
+
+
+func _to_ground() -> Transform3D:
+	return global_transform.affine_inverse() * (load_.place.call() as Transform3D)
+
+
+## both hands in the small of its back
+func _on_hip(s: int) -> Transform3D:
+	var k: float = Puppet.SIGN[s]
+	var h := puppet.joint("hips")
+	return grip(s, h + Vector3(k * 0.20, 0.10, 0.04), Vector3(-k * 0.55, -0.25, 0.75), Vector3(-k * 0.8, 0, -0.5))
+
+
+# ------------------------------------------------------------ its wish on a slip of paper, and coins
+
+func _order(points: Array, slip: Callable, sheet: Callable, run: int) -> bool:
+	_slip = slip
+	var there := before((slip.call() as Transform3D).origin)      # a guess: the host is still thinking about it
+	see(func() -> Variant: return cook.call() if left_to_go() < 5.5 and cook.is_valid() else null)
+	walk(points + Paths.way(points[-1] if points else spot, there), 0.0)
+	if not await _until(func() -> bool: return left_to_go() < 4.2, run): return false
+	var now := before((slip.call() as Transform3D).origin)
+	if now.distance_to(there) > 0.1:
+		walk(Paths.way(spot, now), 0.0)
+		there = now
+	hands[0].go(_in_bag, 0.45)
+	if not await rest(0.50, run): return false
+	_sheet = sheet.call()
+	_sheet.visible = true
+	_sheet_way.jump(_sheet_in_bag)
+	_sheet_way.go(_reading, 0.55)
+	hands[0].jump(_at_sheet)
+	close = Vector2(0.65, close.y)
+	_hear("rustle", _sheet_way.now.origin, 0.8)
+	see(func() -> Variant: return _sheet.global_position if is_instance_valid(_sheet) else null)      # reads it once more
+	if not await _arrived(run): return false
+	now = before((slip.call() as Transform3D).origin)
+	if now.distance_to(there) > 0.1:                                 # somebody else has laid his there meanwhile
+		walk([now], 0.0)
+		if not await _arrived(run): return false
+	state = "ordering"
+	if not await Moods.knocks(self, run): return false
+	lean = Vector3(0.20, 0, 0)
+	reaching = true
+	_sheet_way.go(_sheet_down, 0.50, Vector3(0, 0.04, 0))
+	if not await rest(0.55, run): return false
+	_sheet = null
+	laid = true
+	lays.emit()
+	see(cook if cook.is_valid() else null)
+	close = Vector2(0.10, close.y)
+	hands[0].go(_on_sheet.bind(0.030), 0.12)                             # and a pat on it
+	if not await rest(0.16, run): return false
+	hands[0].go(_on_sheet.bind(-0.004), 0.10)
+	if not await rest(0.28, run): return false
+	reaching = false
+	lean = Vector3.ZERO
+	tilt = Vector3(-0.28, 0, 0)
+	hands_free(0.5)
+	if not await rest(0.30, run): return false
+	tilt = Vector3.ZERO
+	state = "coming"
+	return true
+
+
+## the slip as it will lie, seen from where it stands before the counter
+func _flat_sheet() -> Transform3D:
+	return Transform3D(Basis(), before((_slip.call() as Transform3D).origin)).affine_inverse() * (_slip.call() as Transform3D)
+
+
+func _sheet_down() -> Transform3D:
+	return global_transform.affine_inverse() * (_slip.call() as Transform3D)
+
+
+## upright before its chest, the writing to itself
+func _reading() -> Transform3D:
+	var c := puppet.joint("chest")
+	return Transform3D(Basis(Vector3.RIGHT, 0.95) * _flat_sheet().basis, Vector3(c.x + 0.05, c.y - 0.06, c.z - 0.34 - belly))
+
+
+func _sheet_in_bag() -> Transform3D:
+	return Transform3D(Basis(Vector3.RIGHT, 0.95) * _flat_sheet().basis, _in_bag().origin + Vector3(0, -0.05, -0.08))
+
+
+## the hand at the edge that is nearest to it, thumb on top. It goes along with the paper
+func _at_sheet() -> Transform3D:
+	var flat := _flat_sheet().basis
+	return _sheet_way.now * Transform3D(flat.inverse(), Vector3.ZERO) * grip(0, Vector3(0.030, 0.022, 0.150), Vector3(-0.22, -0.16, -1.0), Vector3(-0.35, -1, 0.1))
+
+
+func _on_sheet(high: float) -> Transform3D:
+	return global_transform.affine_inverse() * Transform3D(Basis(Vector3.UP, yaw), (_slip.call() as Transform3D).origin) * grip(0, Vector3(0.030, 0.030 + high, 0.100), Vector3(-0.22, -0.16, -1.0), Vector3(-0.35, -1, 0.1))
+
+
+## in the bag at its belt, under the cloak
+func _in_bag(_s := 0) -> Transform3D:
+	var h := puppet.joint("hips")
+	return grip(0, h + Vector3(0.165, 0.10, -0.03), Vector3(-0.15, -1.0, -0.25), Vector3(-1, 0, 0.1))
+
+
+## up behind its shoulder, where its door is
+func _at_door() -> Transform3D:
+	var c := puppet.joint("chest")
+	return grip(1, c + puppet.turn[puppet.at.chest] * Vector3(-0.205, 0.40, 0.06 + pat), Vector3(0.25, 1.0, 0.25), Vector3(0.3, 0, -1))
+
+
+## flat on top of the nest on its hood
+func _on_nest() -> Transform3D:
+	var turn: Basis = puppet.turn[puppet.at.head]
+	return grip(0, puppet.joint("head") + turn * Vector3(0.13, 0.375 + pat, -0.06), turn * Vector3(-1.0, 0.10, 0.1), turn * Vector3(-0.15, -1, 0))
+
+
+## coins beside what it ate from. `at` gives the place. Whoever ate on the log comes to the counter for it
+func pay(at: Callable) -> void:
+	var run := new_run()
+	state = "paying"
+	var there := before(at.call())
+	if spot.distance_to(there) > 0.25:
+		if sitting > 0.0 and not await _get_up(run): return
+		walk(_to(there), 0.0)
+		if not await _arrived(run): return
+	see(at)
+	hands[0].go(_in_bag, 0.42)
+	if not await rest(0.46, run): return
+	_hear("leather", puppet.joint("hips"), 0.5)
+	close = Vector2(1.0, 0.35)
+	if not await rest(0.14, run): return
+	lean = Vector3(0.18, 0, 0)
+	reaching = true
+	hands[0].go(_over.bind(at), 0.45, Vector3(0, 0.05, 0))
+	if not await rest(0.48, run): return
+	close = Vector2(0.0, 0.35)
+	if not await rest(0.07, run): return
+	pays.emit()
+	if not await rest(0.25, run): return
+	reaching = false
+	lean = Vector3.ZERO
+	see(cook if cook.is_valid() else null)
+	hands_free(0.6)
+	state = "paid"
+
+
+func _over(at: Callable) -> Transform3D:
+	return global_transform.affine_inverse() * Transform3D(Basis(Vector3.UP, yaw), at.call()) * grip(0, Vector3(0.020, 0.075, 0.085), Vector3(-0.15, -0.25, -1.0), Vector3(-0.2, -1, 0.1))
+
+
 ## from where it stands, or first away from the log it sat on
 func _to(there: Vector3) -> Array:
 	if spot.distance_to(seat_spot.at) < 0.3:
@@ -673,6 +1014,9 @@ func _get_up(run: int) -> bool:
 func _pass_time(run: int) -> void:
 	while await rest(_luck.randf_range(1.2, 2.6), run):
 		breath = 1.0
+		if waited > float(Figure.of(kind, "sleepy")) * LATE and not stays:
+			await _doze(run)
+			return
 		match _luck.randi_range(0, 4):
 			0, 1:                                                       # warms its hands
 				see(fire)
@@ -701,6 +1045,124 @@ func _pass_time(run: int) -> void:
 				tilt = Vector3.ZERO
 
 
+## the fire is low, and here lies a stick. `made`: what it looks like, long along its y
+func stoke(made: Node3D) -> void:
+	var run := new_run()
+	breath = 1.0
+	shrug = Vector2.ZERO
+	see(fire)
+	lean = Vector3(0.10, 0, 0)
+	if not await rest(0.9, run):
+		made.queue_free()
+		return
+	see(func() -> Variant: return global_transform * _on_ground().origin)      # over there
+	lean = Vector3(0.16, -0.10, -0.42)
+	hands[1].go(on_knee.bind(1), 0.5)
+	hands[0].go(_on_ground, 0.55, Vector3(0.10, 0, 0))
+	close = Vector2(0.05, 0.35)
+	if not await rest(0.62, run):
+		made.queue_free()
+		return
+	close = Vector2(0.85, 0.35)
+	_stick = made
+	add_child(_stick)
+	_stick.top_level = true
+	_hear("rustle", hands[0].now.origin, 0.7)
+	if not await rest(0.12, run): return
+	see(fire)
+	lean = Vector3(0.10, 0.18, 0)
+	hands[0].go(_swing_back, 0.55, Vector3(0.06, 0, 0))
+	if not await rest(0.70, run): return
+	lean = Vector3(0.26, -0.12, 0)
+	hands[0].go(_swing_out, 0.24)
+	if not await rest(0.20, run): return
+	close = Vector2(0.0, 0.35)
+	var from := _stick.global_position
+	_stick.queue_free()
+	_stick = null
+	_hear("rustle", hands[0].now.origin, 0.8)
+	feeds.emit(from)
+	if not await rest(0.45, run): return
+	lean = Vector3(-0.06, 0, 0)                                          # and there it flares up
+	hands_free(0.8)
+	if not await rest(1.0, run): return
+	lean = Vector3.ZERO
+	_pass_time(run)
+
+
+func _on_ground() -> Transform3D:
+	var h := puppet.joint("hips")
+	return grip(0, Vector3(h.x + 0.37, 0.33, h.z - 0.14), Vector3(0.15, -1, -0.25), Vector3(-0.2, -0.3, 1))
+
+
+func _swing_back() -> Transform3D:
+	var h := puppet.joint("hips")
+	return grip(0, h + Vector3(0.36, 0.10, 0.02), Vector3(0.1, -0.7, -0.7), Vector3(-1, 0, 0))
+
+
+func _swing_out() -> Transform3D:
+	var c := puppet.joint("chest")
+	return grip(0, Vector3(c.x + 0.16, c.y - 0.06, c.z - 0.50), Vector3(0, 0.35, -1), Vector3(-1, 0, 0))
+
+
+## across the palm, most of it on the thumb's side
+func _in_fist() -> Transform3D:
+	return hands[0].now * Transform3D(puppet.wrist(0, Vector3(0, 0, -1), Vector3(-1, 0, 0)).inverse(), Vector3.ZERO) * Transform3D(Basis(), Vector3(-0.034, 0.10, -0.075))
+
+
+## sound asleep by the fire, until there is something to eat
+func _doze(run: int) -> void:
+	see(null)
+	lean = Vector3(0.05, 0, 0.04)
+	tilt = Vector3(-0.30, 0, 0.10)
+	hands_free(1.0)
+	if not await rest(1.6, run): return
+	tilt = Vector3(0.05, 0, 0)                                           # no, no, it is awake
+	lean = Vector3.ZERO
+	if not await rest(1.0, run): return
+	tilt = Vector3(-0.46, 0.05, 0.16)
+	lean = Vector3(0.10, 0, 0.07)
+	shrug = Vector2(-0.02, -0.02)
+	if not await rest(1.1, run): return
+	asleep = true
+	face.say("asleep")
+	breath = 0.0
+	var deep := 0
+	while run == _run:
+		_hear("snore", puppet.joint("head"), 0.8)
+		tilt.x = -0.38                                                       # in,
+		shrug = Vector2(0.020, 0.020)
+		if not await rest(2.0, run): return
+		tilt.x = -0.48                                                       # and out
+		shrug = Vector2(-0.018, -0.018)
+		if not await rest(2.6, run): return
+		deep += 1
+		if deep % 4 == 0:                                                    # tips over a little, and comes back
+			lean.z = 0.22
+			tilt.z = 0.30
+			if not await rest(1.4, run): return
+			lean.z = -0.05
+			tilt.z = -0.10
+			if not await rest(0.8, run): return
+			lean.z = 0.07
+			tilt.z = 0.16
+
+
+## food! At once wide awake
+func _startle(run: int) -> bool:
+	_dark()
+	_hear("rustle", puppet.joint("chest"), 1.2)
+	breath = 1.0
+	lean = Vector3(-0.12, 0, 0)
+	tilt = Vector3(0.20, 0, 0)
+	shrug = Vector2(0.08, 0.08)
+	if not await rest(0.32, run): return false
+	lean = Vector3.ZERO
+	tilt = Vector3.ZERO
+	shrug = Vector2.ZERO
+	return await rest(0.20, run)
+
+
 func _to_fire(s: int) -> Transform3D:
 	var k: float = Puppet.SIGN[s]
 	var c := puppet.joint("chest")
@@ -716,6 +1178,7 @@ func fetch(it: Item, from: Vector3) -> void:
 	lean = Vector3.ZERO
 	tilt = Vector3.ZERO
 	see(func() -> Variant: return it.global_position if is_instance_valid(it) else null)
+	if _slept and not await _startle(run): return
 	if sitting > 0.0 and not await _get_up(run): return
 	walk(_to(from), 0.0)
 	if not await _arrived(run): return
@@ -730,7 +1193,9 @@ func fetch(it: Item, from: Vector3) -> void:
 func accept(it: Item) -> void:
 	new_run()
 	state = "taking"
+	_dark()
 	breath = 1.0
+	shrug = Vector2.ZERO
 	tilt = Vector3.ZERO
 	lean = Vector3(0.12, 0, 0)
 	_reach_for(it, 0.42)
@@ -741,9 +1206,11 @@ func accept(it: Item) -> void:
 ## puts its hands out when a cook comes near with a bowl
 func invite(on: bool) -> void:
 	if on:
-		new_run()
+		var run := new_run()
 		see(cook if cook.is_valid() else null)
+		if _slept and not await _startle(run): return
 		tilt = Vector3.ZERO
+		breath = 1.0
 		lean = Vector3(0.14, 0, 0)
 		close = Vector2(0.12, 0.12)
 		for s in 2:
@@ -761,9 +1228,12 @@ func _begging(s: int) -> Transform3D:
 
 
 ## the first taste: smells it, lifts it into the dark, and for a moment nothing happens at all
-func taste(what: String, way := "") -> void:
+func taste(what: String, way := "", eats_ := "all", minds_ := false) -> void:
 	var run := new_run()
 	state = "tasting"
+	minds = minds_
+	why = what
+	eats = eats_
 	lean = Vector3.ZERO
 	if way and way != how and bowl:
 		_about(bowl, way)
@@ -777,6 +1247,7 @@ func taste(what: String, way := "") -> void:
 	tilt = Vector3(-0.38, 0, 0.0)
 	if not await rest(0.75, run): return
 	lean = Vector3.ZERO
+	if not await Moods.peers(self, run): return
 	if is_instance_valid(_spoon) and not await _stir(run): return
 	if not await _eat(-1, run): return
 	see(null)
@@ -880,81 +1351,20 @@ func _drink(run: int, tip: float, part: float) -> bool:
 func _react(what: String, run: int) -> void:
 	_show(what)
 	thinks.emit(what)
-	match what:
-		"delighted":
-			shrug = Vector2(0.05, 0.05)
-			tilt = Vector3(0.22, 0, 0)
-			if not await rest(0.32, run): return
-			see(cook if cook.is_valid() else null)
-			tilt = Vector3(0.05, 0, 0)
-			for i in 8:                                                 # bounces from one leg to the other
-				var k := 1.0 if i % 2 else -1.0
-				lean = Vector3(-0.02, 0, 0.21 * k)
-				tilt.z = -0.34 * k
-				shift = Vector3(0.050 * k, -0.075 if sitting == 0.0 else 0.0, 0)
-				shrug = Vector2(0.055, 0.0) if k > 0 else Vector2(0.0, 0.055)
-				if not await rest(0.20, run): return
-				shift.y = 0.012 if sitting == 0.0 else 0.0
-				if not await rest(0.20, run): return
-		"unsure":
-			lean = Vector3(-0.05, 0, 0.05)
-			tilt = Vector3(0.04, 0.0, 0.34)
-			if not await rest(1.1, run): return
-			tilt = Vector3(-0.26, 0, -0.26)                                # down to the bowl
-			if not await rest(1.0, run): return
-			see(cook if cook.is_valid() else null)
-			tilt = Vector3(0, 0, 0.12)
-			shrug = Vector2(0.055, 0.055)
-			if not await rest(0.6, run): return
-		"disgusted":
-			lean = Vector3(-0.24, 0, 0)
-			shift = Vector3(0, 0, 0.05)
-			tilt = Vector3(0.14, 0.42, 0.1)                                # turns away, but never so far that its face can't be read
-			shrug = Vector2(0.06, 0.06)
-			_push_away(0.22)
-			if not await rest(0.45, run): return
-			for i in 5:
-				lean.y = 0.09 if i % 2 else -0.09
-				if not await rest(0.085, run): return
-			lean.y = 0.0
-			if not await rest(0.7, run): return
-			tilt = Vector3(-0.20, 0.05, 0.20)
-			if not await rest(0.8, run): return
-		"hot":
-			lean = Vector3(-0.16, 0, 0)
-			tilt = Vector3(0.34, 0, 0)
-			shrug = Vector2(0.06, 0.06)
-			_push_away(0.20)
-			if how == "sip":
-				hands[1].go(_under_saucer if is_instance_valid(_saucer) else _under_bowl.bind(1), 0.15)
-			hands[0].go(_fan, 0.28, Vector3(0, 0.05, -0.05))
-			close = Vector2(0.0, 0.5)
-			for i in 6:
-				if sitting == 0.0:
-					shuffle(i % 2)
-				tilt = Vector3(0.22, 0.22 if i % 2 else -0.22, 0)
-				if not await rest(0.32, run): return
-			hands[0].go(_on_it.bind(0), 0.5)
-			close = Vector2(0.42, 0.42)
-		"salty":
-			shrug = Vector2(0.085, 0.085)
-			lean = Vector3(0.10, 0, 0)
-			tilt = Vector3(-0.12, 0, 0)
-			if not await rest(0.35, run): return
-			for i in 9:
-				tilt = Vector3(-0.05, (0.30 - 0.026 * i) * (1.0 if i % 2 else -1.0), 0.05)
-				if not await rest(0.10, run): return
-			tilt = Vector3(0.10, 0, 0.12)
-			if not await rest(0.6, run): return
-	lean = Vector3.ZERO
-	shift = Vector3.ZERO
-	shrug = Vector2.ZERO
-	tilt = Vector3.ZERO
+	if not await Moods.react(self, what, run): return
+	if minds and not await Moods.minds(self, run): return
+	if eats == "spits" and not await Moods.spit(self, run): return
 	see(cook if cook.is_valid() else null)
 	_keep_close(0.6)
 	if not await rest(0.6, run): return
 	state = "tasted"
 	finished.emit(what)
+
+
+## its hand at the hood where a jaw would be
+func _at_jaw(s := 0) -> Transform3D:
+	var h := puppet.joint("head")
+	return Transform3D(puppet.wrist(s, Vector3(-0.40, 0.90, -0.10), Vector3(-1.0, 0, 0.25)), h + puppet.neck * Vector3(0.200, -0.135, -0.105))
 
 
 func _fan(s := 0) -> Transform3D:
@@ -989,7 +1399,16 @@ func eat_up() -> void:
 		_keep_close(0.8, Vector3(0, 0.03, 0), true)
 		hands[1].go(_beside_saucer, 0.8)
 		hands[0].go(on_knee.bind(0), 0.9, Vector3.ZERO, 0.3)
+	var left: float = 1.0 - ware.first
 	for i: int in ware.sips.size():
+		if eats == "half" and left < 0.60:
+			state = "done"
+			if not await Moods.ends(self, eats, why, run): return
+			finished.emit("half")
+			return
+		left -= ware.sips[i]
+		if how == "scoop" and Ware.holds(bowl) and bowl.cargo.all(func(o: Item) -> bool: return not is_instance_valid(o) or not o.skin.visible):
+			break                                                       # one onion in a bowl is gone after a bite
 		if not await _idle(_luck.randf_range(ware.pause.x, ware.pause.y) * (0.5 if brisk else 1.0), run): return
 		if glass:
 			hands[0].go(_at_glass, 0.5)
@@ -999,6 +1418,8 @@ func eat_up() -> void:
 			hands[0].go(on_knee.bind(0), 0.7)
 		see(fire)
 	state = "done"
+	if not await Moods.ends(self, eats, why, run): return
+	if eats == "bounce" and not await Moods.drops_off(self, run): return
 	finished.emit("empty")
 
 
@@ -1058,7 +1479,7 @@ func bring_back(from: Vector3, place: Vector3) -> void:
 	_let_go()
 	lean = Vector3.ZERO
 	hands_free(0.6)
-	state = "free"
+	state = "gave"
 
 
 ## a cook takes the empty bowl out of its hands
@@ -1067,7 +1488,7 @@ func relieved() -> void:
 	_let_go()
 	lean = Vector3.ZERO
 	hands_free(0.6)
-	state = "free"
+	state = "gave"
 
 
 ## has it at once, without the reaching
@@ -1085,6 +1506,7 @@ func leave(way: Array) -> void:
 	state = "leaving"
 	breath = 1.0
 	lean = Vector3.ZERO
+	if eats == "bounce" and why and sitting == 0.0 and not await Moods.hop(self, run): return
 	if sitting > 0.0 and not await _get_up(run): return
 	see(cook if cook.is_valid() else null)
 	tilt = Vector3(-0.30, 0, 0)                                      # a nod to the cook
@@ -1155,6 +1577,7 @@ func skip_to(where: Vector3, facing: float, sits: bool, face_: String, has: Item
 func stay() -> void:
 	var run := new_run()
 	state = "staying"
+	waited = 0.0
 	_dark()
 	see(null)
 	walk(Paths.way(spot, seat_spot.stand) + [seat_spot.at], seat_spot.face)

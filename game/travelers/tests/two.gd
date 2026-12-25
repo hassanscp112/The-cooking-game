@@ -1,5 +1,6 @@
 extends Node
-## One of the players in the check two.sh: OUT_FILE host | friend SECONDS_LATER
+## One of the players in the check two.sh: OUT_FILE host | orders | friend SECONDS_LATER
+## orders: the host as well, but they lay down slips and pay, and are of the kinds that do something of their own
 ## Everyone writes down where the travelers are, what they do and which face they show, four times a second.
 
 const QUICK := 3.0
@@ -9,6 +10,7 @@ var g: Guests
 var served: Array[int] = []
 var book: FileAccess
 var next := 0
+var _kinds := []
 
 
 func _ready() -> void:
@@ -25,16 +27,19 @@ func _ready() -> void:
 		g.kitchen = main.kitchen
 		main.kitchen.add_child(g)
 		main.kitchen.parts.append(g)
-	if a[1] == "host":
+	if "orders" in a:                                        # the real game has it on for everybody, see main.gd
+		main.kitchen.get_node("Evening").on = true
+		_kinds = ["door", "lantern", "sleeper"]
+	if a[1] in ["host", "orders"]:
 		main.start()
 		while main.kitchen.cooks.size() < 2:
 			await get_tree().process_frame
-		g.call_one()
+		_call()
 		await get_tree().create_timer(3.0).timeout
-		g.call_one()
+		_call()
 		await _serve(0, 0.5)
-		await _serve(1, 1.0)
-		g.call_one()
+		await _serve(1, 0.55 if _kinds else 1.0)
+		_call()
 		await _bread()
 		while g.who:
 			await get_tree().process_frame
@@ -50,6 +55,11 @@ func _ready() -> void:
 	get_tree().quit()
 
 
+func _call() -> void:
+	g.next_kind = _kinds[(g._next - 1) % 3] if _kinds else ""
+	g.call_one()
+
+
 func _serve(i: int, heat: float) -> void:
 	while g.who.is_empty() or not g.who.values().any(func(t: Traveler) -> bool: return t.state == "waiting"):
 		await get_tree().process_frame
@@ -63,7 +73,7 @@ func _serve(i: int, heat: float) -> void:
 	b.reset_physics_interpolation()
 	var soup: Node = main.kitchen.get_node("Liquids")
 	var room := Hollow.of(b).room
-	soup.brews[b.id] = Brew.new({"broth": room * 0.6, "onion": room * 0.15}, 20.0 + 80.0 * heat)
+	soup.brews[b.id] = Brew.new({"broth": room * 0.44, "onion": room * 0.12, "carrot": room * 0.1, "beef": room * 0.1, "~salt": room * 0.0068} if _kinds else {"broth": room * 0.6, "onion": room * 0.15}, 20.0 + 80.0 * heat)
 	soup._changed = true                                     # so the friends hear of it
 
 
@@ -87,6 +97,16 @@ func _process(_dt: float) -> void:
 		var t: Traveler = g.who[n]
 		var b := t.bowl.global_position if t._holding and is_instance_valid(t.bowl) else Vector3.ZERO
 		book.store_line("%d %d %s %.3f %.3f %.3f %.3f %.3f %s" % [now, n, t.state, t.spot.x, t.spot.z, b.x, b.y, b.z, t.face.shown if t.face.shown else "-"])
+	var e: Node = main.kitchen.get_node_or_null("Evening")
+	if e:
+		for n: int in e.slips:
+			if e.papers.has(n):
+				var p: Vector3 = e.paper_of(n).global_position
+				book.store_line("%d slip%d - %.3f %.3f %.3f %.3f 0 %s" % [now, n, p.x, p.y, p.z, e.slips[n].spot, (e.slips[n].line as String).replace(" ", "_") if e.slips[n].line else "-"])
+		var heaps := 0
+		for h: int in e.purse.heaps:
+			heaps += e.purse.heaps[h][1]
+		book.store_line("%d coins - 0 0 0 %d 0 -" % [now, heaps + e.coins])
 	for it in main.kitchen.items:
 		if it.kind == "loaf_1":
 			book.store_line("%d loaf%d - %.3f %.3f %.3f %.3f 0 -" % [now, it.id, it.global_position.x, it.global_position.y, it.global_position.z, 1.0 - Ware.eaten(it)])

@@ -204,16 +204,5 @@ What stands still gets the sky, the sun and the fire from `look/evening.gdshader
 - Sounds: `python3 tools/sound/tripod.py RECORDINGS`, sources in `tripod/sound/SOURCES.md`.
 - `tests/pot_two.sh`: two players see the same swing (run it alone). In tests, `OnTable.ladle(kitchen)` lays the ladle on the table first.
 
-### Day and night
-A day lasts 20 minutes: morning 4, day 6, evening 7, night 3 (`PARTS` in `day/day.gd`). The host's clock counts, friends follow it.
-- Ask `Day.hour`, `Day.number`, `Day.part()`. Signals of the node "Day": `began(part)`, `dawned(number)`. `to_morning()` lets the night fly by, `set_to(hour)` puts the clock there. Nothing in the kitchen waits for it. In tests it stands still at 7.2.
-- For looking at it: the host holds T and the hours fly. That is not part of the game and can go (`SPIN`).
-- What each hour looks like: `TABLE` in `look/hours.gd`, one row for an hour, everything in between is mixed. `look/night.gd` hands it to the sky, the mist, the lamps and all materials.
-- The shade of trees, leaves and the cart comes from 16 pictures of the place as the sun sees it (`assets/place/sun.png`). **After every change of `place.glb`, `leaves.png` or `cart.glb`** take them again, about 20 seconds: `godot res://tests/bake_sun.tscn` and then `godot --headless --import`. `tests/day.tscn` complains when that was forgotten. Its way over the camp is in `look/sun.gd`; the moon takes the same way.
-- Cooks and travelers throw a shade on the ground from the sun and the fire (`past_people` in `look/evening.gdshaderinc`, filled in by `day/day.gd`).
-- `day/voices.gd` says who is heard in the forest at which hour.
-- Two traps of this renderer: colours go to the screen as they are written, only `FOG` is still put through the screen's curve, so `air_to()` takes it out first. And depth runs from 1 (near) to -1 (far) in `POSITION.z`.
-- On a phone the light beams switch themselves off when the picture stays under 27 a second for some seconds.
-
 ## Sounds
-In `assets/sound/`, cut by `tools/sound/cut.py`; the sources are listed there. Only cuts of real CC0 recordings may go in, each with its recording, author, link and licence in a list. Nothing made by code or by AI. The first sounds were made by code and are out; their script is in `../archive/sounds-made-by-code/`.
+None yet. Only cuts of real CC0 recordings may go in, each with its recording, author, link and licence in a list. Nothing made by code or by AI. The first sounds were made by code and are out; their script is in `../archive/sounds-made-by-code/`.
