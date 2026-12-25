@@ -64,6 +64,11 @@ func _do(line: String) -> void:
 			print("SEE FILM ", w[1], " ", Engine.get_process_frames())
 			_peeking = w[1] == "1"
 			RenderingServer.render_loop_enabled = _peeking
+		"arms":
+			var me: Cook = main.kitchen.my_cook()
+			for h in me.hands:
+				var c: Camera3D = main.get_viewport().get_camera_3d() if main.get_viewport().get_camera_3d() else me.camera
+				print("ARM ", h.side, " ", h.mood, " held ", h.held, " hand ", c.global_transform.affine_inverse() * h.shown.origin, " px ", c.unproject_position(h.shown.origin), " elbow ", c.unproject_position(h.elbow), " shoulder ", c.global_transform.affine_inverse() * me.shoulder(h.side), " pitch ", me.pitch)
 		"fire":
 			k.get_node("Manqal").add_coal(1.2, 1.0, -0.18)
 			_fry().irons[_plate().id].heat = 0.86
