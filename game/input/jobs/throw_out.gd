@@ -44,9 +44,12 @@ func work_at() -> Vector3:
 	return _spot + Vector3.UP * 0.30 + f.cook.facing() * Vector3(0.0 if two else -0.12, 0, 0)
 
 
-## the bucket belongs on the ground: a short click puts it down, full as it is
+## a short click puts it down there, full as it is
 func end(moved: float, seconds: float) -> void:
-	if not f.hand().held is Bucket or seconds > 0.25 or moved > 0.05:
+	if seconds > 0.25 or moved > 0.05:
+		return
+	if not f.hand().held is Bucket:
+		f.lay_at = _spot
 		return
 	for j in f.jobs:
 		if j.title() == "put":

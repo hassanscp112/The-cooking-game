@@ -20,6 +20,7 @@ const JUMP := 1200.0             # degrees a second that one frame turns the han
 
 var check := false
 var bare := false                   # look at the wrists of empty hands too, while they do something
+const OPEN := {barrow = Vector2(-3.0, 8.0)}      # longer than the way behind the counter: looked at where there is room to turn round with it
 var trace := false
 var _home: Variant = null         # where it was before it was taken
 var _now := ""                    # what is being looked at
@@ -204,7 +205,8 @@ func _lay_ready(k: String) -> void:
 func _sheet(k: String) -> void:
 	if NEEDS.has(k):
 		await _lay_ready(k)
-	await _stand(Vector2(0.0, -1.12), PI, -0.62)
+	var here: Vector2 = OPEN.get(k, Vector2(0.0, -1.12))
+	await _stand(here, PI, -0.62)
 	_begin(k + " carried")
 	if not await _hold(k):
 		print("HANDS %s could not be taken" % k)
@@ -219,9 +221,9 @@ func _sheet(k: String) -> void:
 		for i in 100:
 			c.pitch = -0.62 + 0.75 * sin(i * 0.063)
 			c.yaw = PI + 1.3 * sin(i * 0.063)
-			c.place = Vector2(0.9 * sin(i * 0.063), -1.12 - 0.35 * sin(i * 0.063))
+			c.place = here + Vector2(0.9, -0.35) * sin(i * 0.063)
 			await get_tree().process_frame
-		await _stand(Vector2(0.0, -1.12), PI, -0.62)
+		await _stand(here, PI, -0.62)
 	else:
 		await HandShots.take(main, out.path_join("%s.png" % k))
 		_say(k, "carry")

@@ -3,7 +3,7 @@ extends "res://tests/wood.gd"
 
 
 func _tests() -> Array[Callable]:
-	return [_sticks, _saw, _saw_by_hand, _long_saw, _barrow, _barrow_load, _barrow_ways, _barrow_over, _barrow_friend, _morning, _late]
+	return [_sticks, _saw, _saw_by_hand, _long_saw, _barrow, _barrow_load, _barrow_ways, _barrow_calm, _barrow_wrists, _barrow_friend, _morning, _late]
 
 
 func drop_all() -> void:
@@ -224,14 +224,19 @@ func _barrow() -> void:
 	var from := wheel(b)
 	f.walk = Vector2(0, -1)
 	var worst := 0.0
+	var far := 0.0
+	var turned := b.rolled
+	var last := from
 	for i in 60:
 		await get_tree().process_frame
 		var w := wheel(b)
+		far += w.distance_to(last)
+		last = w
 		worst = maxf(worst, absf(w.y - Clearing.high(Vector2(w.x, w.z))))
 	f.walk = Vector2.ZERO
 	check("it rolls before you", wheel(b).distance_to(from) > 2.0 and wheel(b).x > c.place.x + 1.5, [from, wheel(b), c.place])
 	check("on the ground, or just over it", worst < 0.25, worst)
-	check("its wheel turned as far", absf(b.rolled - wheel(b).distance_to(from)) < 0.5, [b.rolled, wheel(b).distance_to(from)])
+	check("its wheel turned as far", absf(b.rolled - turned - far) < 0.5, [b.rolled - turned, far, wheel(b).distance_to(from)])
 	await wait(0.4)
 	await press()
 	await calm()
@@ -276,7 +281,7 @@ func _barrow_load() -> void:
 	var out := 0
 	for i in 6:
 		var p := Transform3D(Basis(), Barrow.HANDS) * b.place(i)
-		out += int(absf(p.origin.x) > 0.24 or p.origin.z < 0.2 or p.origin.z > 1.0 or p.origin.y > 0.75)
+		out += int(absf(p.origin.x) > 0.20 or p.origin.z < 0.40 or p.origin.z > 0.83 or p.origin.y > 0.80)
 	check("and lie in it", out == 0, range(6).map(func(i: int) -> Vector3: return Barrow.HANDS + b.place(i).origin))
 	await look(b.top())
 	check("wood can be taken out again", f.job == "take" and f.over == b.knob, [f.job, f.over])
@@ -307,7 +312,7 @@ func _barrow_ways() -> void:
 	var bad := 0
 	var stuck := 0
 	for i in 14:
-		c.place = [Vector2(0, 7.0), Vector2(-5, 3.0), Vector2(5.0, 6.0), Vector2(19, -5), Vector2(-3, -5)][i % 5]
+		c.place = [Vector2(0, 7.0), Vector2(-8.5, 8.8), Vector2(2.6, 1.4), Vector2(19, -5), Vector2(-3, -5)][i % 5]
 		c.yaw = randf_range(-PI, PI)
 		await wait(0.3)
 		f.walk = Vector2(randf_range(-0.4, 0.4), -1)
@@ -329,46 +334,82 @@ func _barrow_ways() -> void:
 	await wait(0.3)
 
 
-func _barrow_over() -> void:
+## full, at a run, sharp turns, roots and all: it goes where you look and nothing falls out
+func _barrow_calm() -> void:
 	var b := bw()
-	while b.parts.size() < 6:
+	while b.takes(Timber.whole(800 + b.parts.size(), 0.095, 0.32)):
 		b.add(Timber.whole(800 + b.parts.size(), 0.095, 0.32))
+	var much := b.parts.size()
+	check("ten round logs fit", much >= 10, much)
+	check("they stay under your eyes", (b.top() - wheel(b)).y < 1.05, b.top() - wheel(b))
 	await wait(0.2)
 	await to_barrow()
 	var c := k.my_cook()
-	c.place = Vector2(-1.0, 9.6)
-	c.yaw = PI * 0.5
-	await wait(0.6)
-	f.walk = Vector2(0, -1)
-	for i in 100:
-		c.yaw += 0.006
-		await get_tree().process_frame
-	check("a run with wide turns goes well", b.parts.size() == 6, [b.parts.size(), b.lean])
-	c.place = Vector2(-1.0, 9.6)
-	c.yaw = PI * 0.5
-	await wait(1.0)
-	for i in 40:
-		c.yaw -= 0.05
-		await get_tree().process_frame
-	check("a plain run round a corner is safe", b.parts.size() == 6, [b.parts.size(), b.lean])
 	c.place = Vector2(3.0, 9.6)
 	c.yaw = PI * 0.5
-	f.walk = Vector2.ZERO
+	await wait(0.6)
+	c.yaw = PI * 0.5 + 0.8                                    # a quick look aside: it comes along at once, and stops there
+	var past := 0.0
+	var late := 0
+	for i in 40:
+		await get_tree().process_frame
+		past = maxf(past, wrapf(b.dir - c.yaw, -PI, PI))
+		late += int(absf(wrapf(b.dir - c.yaw, -PI, PI)) > 0.05)
+	check("it is round with you in a quarter of a second", late < 18, late)
+	check("and doesn't swing on", past < 0.01, past)
+	c.place = Vector2(-1.0, 9.6)
+	c.yaw = PI * 0.5
 	await wait(0.6)
 	f.walk = Vector2(0, -1)
 	f.sprint = true
-	await wait(0.6)
 	var most := 0.0
-	for i in 45:
-		c.yaw += 0.075
+	var jerk := 0.0
+	var hop := 0.0
+	var lean := b.lean
+	for i in 120:
+		c.yaw += 0.075 * (1.0 if i % 60 < 30 else -1.0)
 		await get_tree().process_frame
 		most = maxf(most, absf(b.lean))
+		jerk = maxf(jerk, absf(b.lean - lean))
+		lean = b.lean
+		var w2 := wheel(b)
+		hop = maxf(hop, absf(w2.y - Clearing.high(Vector2(w2.x, w2.z))))
 	f.walk = Vector2.ZERO
 	f.sprint = false
-	check("a sharp one at full speed throws it over", b.parts.is_empty() and most > Barrow.OVER, [b.parts.size(), most])
-	await wait(1.6)
-	check("then it stands up again in your hands", f.hand().held == b and absf(b.lean) < 0.1, [f.hand().held, b.lean])
-	check("the logs lie on the ground", w.pieces().filter(func(p: WoodPiece) -> bool: return p.shape.log >= 700 and p.global_position.y < 0.7).size() >= 6, w.pieces().size())
+	check("the sharpest turns at full speed leave it level", most <= Barrow.LEANS + 0.001 and jerk < 0.01, [most, jerk])
+	check("its wheel stays on the ground", hop < 0.06, hop)
+	check("nothing falls out", b.parts.size() == much and f.hand().held == b, b.parts.size())
+	await press()
+	await calm()
+	await wait(0.4)
+	while not b.parts.is_empty():
+		b.take_last()
+
+
+## however one looks round with it, also with its wheel against the counter: no wrist is bent like a broken one
+func _barrow_wrists() -> void:
+	var b := bw()
+	var c := k.my_cook()
+	await to_barrow()
+	var bad := 0
+	var box := 0
+	var long := {}
+	for from in [Vector2(0.5, 1.9), Vector2(-1.5, 2.4), Vector2(-2.5, 6.0)]:
+		c.place = from
+		c.yaw = 0.0
+		f.walk = Vector2(0, -1)
+		await wait(0.5)
+		for i in 160:
+			c.yaw = 1.3 * sin(i * 0.063)
+			await get_tree().process_frame
+			for h in c.hands:
+				long[h] = long.get(h, 0) + 1 if rad_to_deg(h.shown.basis.z.angle_to(c.facing() * h._go)) > 70.0 else 0
+				bad += int(long[h] > 18)
+			var at := c.place + Vector2(-sin(b.dir), -cos(b.dir)) * Barrow.BOX
+			box += int(k.room_for(at, at, c.stride.feet).distance_to(at) > 0.14)
+	f.walk = Vector2.ZERO
+	check("no wrist is bent far", bad == 0, bad)
+	check("its box hardly ever goes through things", box < 48, box)
 	await press()
 	await calm()
 	await wait(0.4)

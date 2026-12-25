@@ -1,7 +1,7 @@
 class_name MouseInput
 extends Node
 ## Mouse and keys, as in any first-person game: the mouse looks, the left button is the hand, WASD walks, Shift sprints, Space jumps.
-## The right button, or Q: the other hand leads.
+## The right button, or G: throw it. Q: the other hand leads. E does what the left button does.
 ## While a job runs, the mouse moves the hand instead of the head.
 
 const TURN := 0.0021             # radians for one step of the mouse
@@ -19,9 +19,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			flat.look += e.relative * TURN * Settings.turn()
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_SPACE:
 		flat.hop = true
-	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT or e is InputEventKey and e.physical_keycode == KEY_Q and not e.echo:
+	elif e is InputEventKey and e.physical_keycode == KEY_Q and not e.echo:
 		flat.swap = flat.swap or e.pressed
-	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT or e is InputEventKey and e.physical_keycode == KEY_G and not e.echo:
+		flat.hurl = e.pressed
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT or e is InputEventKey and e.physical_keycode == KEY_E and not e.echo:
 		flat.grip = e.pressed
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		flat.turn += 0.13 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -0.13
@@ -42,4 +44,5 @@ func _process(_dt: float) -> void:
 func forget() -> void:
 	if flat:
 		flat.grip = false
+		flat.hurl = false
 		flat.walk = Vector2.ZERO

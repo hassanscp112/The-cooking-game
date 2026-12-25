@@ -15,7 +15,7 @@ func tests() -> Array[Callable]:
 	e._luck.seed = 5
 	e.on = true
 	Saved.dir = "user://test_%d/" % OS.get_process_id()      # nobody's own cart
-	return [_hours, _a_visit, _stays_for_tea, _two_slips, _pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _comes_back, _a_day, _the_lantern, _clean_up]
+	return [_hours, _a_visit, _stays_for_tea, _two_slips, _a_child, _pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _comes_back, _a_day, _the_lantern, _clean_up]
 
 
 func fresh() -> void:
@@ -148,6 +148,52 @@ func _two_slips() -> void:
 	soup(far, {water = 100.0, _heat = 15.0})
 	check("so the other one takes it", await until(func() -> bool: return g._meals.has(a), 5.0), g._meals)
 	check("cold: half the coins, or none", await until(func() -> bool: return e.slips.get(a, {}).has("verdict"), 30.0) and e.coins_in(a) < 5, e.slips.get(a))
+
+
+## Somebody small came along: what it wants hangs on what the big one gets. (The figures of the children are the travelers' thing: here a
+## grown-up one has a child's slip)
+func _a_child() -> void:
+	fresh()
+	e.pages.clear()
+	check("there is room for a child, one for one cook", e.may_bring() == 1, e.may_bring())
+	var big := await come("wanderer", {want = {heat = Worth.WARM}})
+	var small := await come("lantern")
+	e._luck.seed = 1
+	var tries := 0
+	while e.slips[small].by != "kid_spoon" or not e.slips[small].want.has("same") or e.slips[small].draws == "":
+		e.slips.erase(small)
+		e.recent.clear()
+		var c := e.can()
+		c.merge({parent = big, big = e.slips[big]})
+		var w := Wishes.pick("kid_spoon", c, e._luck)
+		w.merge({by = "kid_spoon", spot = 1, line = "", page_asked = "", draws = w.get("draws", "")}, true)
+		e.slips[small] = w
+		tries += 1
+		if tries > 200:
+			break
+	check("it has drawn the big one and itself", e.slips[small].draws == "same" and e.slips[small].say == "" and e.slips[small].want == {same = big}, [tries, e.slips[small]])
+	e.slips[small].spot = e._free_spot()
+	check("both wait", await until(func() -> bool: return sits(big) and sits(small), 70.0), e.slips)
+	var parcel: Array = bytes_to_var(var_to_bytes(e.pack())).slips.filter(func(s: Array) -> bool: return s[0] == small)
+	check("a late friend gets the drawing", parcel[0][16] == "same", parcel)
+	check("before the big one has eaten, whatever is right for that one", e._means(e.slips[small]).want == {heat = Worth.WARM}, e._means(e.slips[small]))
+	var a := bowl_at(2, Evening.SPOTS[e.slips[big].spot], 0.42)
+	soup(a)
+	check("the big one eats first", await until(func() -> bool: return e.slips[big].has("got"), 30.0) and e.slips[big].got.kinds.has("carrot"), e.slips[big])
+	check("now it wants that very soup", e._means(e.slips[small]).want.get("like", {}) == e.slips[big].got and e._means(e.slips[small]).no != "")
+	var b := bowl_at(3, Evening.SPOTS[e.slips[small].spot], 0.42)
+	soup(b)
+	check("and gets it", await until(func() -> bool: return e.slips[small].has("verdict"), 30.0) and e.slips[small].verdict.asked and e.slips[small].verdict.good and e.slips[small].verdict.line in Kids.SAME + Kids.HOT, e.slips[small])
+	check("for three coins, the big one pays five and three for the new dish", e.coins_in(small) == 3 and e.coins_in(big) == 8, [e.coins_in(small), e.coins_in(big)])
+	check("it says so on its slip", await until(func() -> bool: return _seen_said(small), 20.0) and e.answer_of(small) != "")
+	e.lay_coins(small)
+	e._next_wish(small, true)
+	check("if it stays for more, that is in words, and the drawing is gone", e.slips[small].say in Kids.AFTER.values() and e.slips[small].draws == "", e.slips[small])
+	for i in 9:
+		e.slips[900 + i] = {spot = i, say = "", by = "nest"}
+	check("no room, no children", e.may_bring() == 0)
+	for i in 9:
+		e.slips.erase(900 + i)
 
 
 func _pushing() -> void:

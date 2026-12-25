@@ -83,12 +83,12 @@ var chalk := {
 	pomegranate = {picture = ["....#.#", "....##.", "..###..", ".#####.", "#######", "######.", ".####.."], colour = Color(0.72, 0.22, 0.22), order = 1.6},
 }
 
-## a small market of its own at the end of the table for salads and the mortar, in the plan of that table: x along it, z towards the cart
+## a small market of its own at the outer end of the table for salads and the mortar, two low crates in front of two high ones, see `by` in pantry/pantry.gd
 var crates := {
-	cucumber = {at = Vector3(3.47, -2.92, -12.6), under = 5},
-	aubergine = {at = Vector3(3.755, -2.857, -12.6), under = 5},
-	pomegranate = {at = Vector3(4.040, -2.793, -12.6), under = 5},
-	dill = {at = Vector3(4.325, -2.730, -12.6), under = 5},
+	cucumber = {by = "back_left", at = Vector3(0.95, -0.14, 0), under = 3},
+	aubergine = {by = "back_left", at = Vector3(0.95, 0.16, 0), under = 5},
+	pomegranate = {by = "back_left", at = Vector3(1.24, 0.16, 0), under = 5},
+	dill = {by = "back_left", at = Vector3(1.24, -0.14, 0), under = 3},
 }
 
 ## made by tools/art/knife_foods.py and salad_foods.py: where the middle of each runs, and how wide it is there

@@ -45,6 +45,9 @@ var _toast_t := 0.0
 var _toast_light := false
 var _note_t := 0.0
 var _jump_t := 0.0
+var _throw_t := 0.0
+var _full := false               # something is in your hands
+var _told := {}                  # what the two buttons do with it: seconds each of them was up
 var _menu_t := 0.0
 var _stick_to := Vector2.ZERO
 var _stick_t := 0.0
@@ -358,6 +361,61 @@ func jump_at() -> Vector2:
 	return Vector2(_safe.position.x + r + 60.0 if Settings.now.left else _safe.end.x - r - 60.0, size.y - r - 60.0)
 
 
+## over the one that jumps
+func throw_at() -> Vector2:
+	return jump_at() + Vector2(0, -jump_wide() * 2.45)
+
+
+func can_throw() -> bool:
+	return _full
+
+
+func thrown() -> void:
+	_throw_t = 0.15
+	_glass.queue_redraw()
+
+
+## what is in your hands: with something in them there are two things to do with it, and nobody guesses the second one. A small picture of
+## the button and a word, until you have done each once
+func hands(full: bool, done: Dictionary) -> void:
+	if full != _full:
+		_full = full
+		_glass.queue_redraw()
+	var now := []
+	if full:
+		for w: Array in [["put", "Put down"], ["hurl", "Throw"]]:
+			if not done.has(w[0]) and float(_told.get(w[0], 0.0)) < 40.0:
+				now.append(w)
+	if now != _tell:
+		_tell = now
+		_aim.queue_redraw()
+
+
+var _tell := []
+
+
+func _draw_tell() -> void:
+	if _tell.is_empty() or _aim_busy:
+		return
+	var y := size.y - 34.0
+	for i in range(_tell.size() - 1, -1, -1):
+		var what: String = _tell[i][0]
+		var word: String = _tell[i][1]
+		var w := FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+		var x := _safe.end.x - 40.0 - w
+		if touch:                                            # there the button itself says it, and a finger puts it down where it taps
+			if what == "hurl":
+				var b := throw_at()
+				x = b.x - jump_wide() - 16.0 - w if not Settings.now.left else b.x + jump_wide() + 16.0
+				_aim.draw_string_outline(FONT, Vector2(x, b.y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 10, INK)
+				_aim.draw_string(FONT, Vector2(x, b.y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, CHALK)
+			continue
+		_aim.draw_string_outline(FONT, Vector2(x, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 10, INK)
+		_aim.draw_string(FONT, Vector2(x, y + 9.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, CHALK)
+		_inked_on(_aim, "mouse" if what == "put" else "mouse_right", Vector2(x - 28.0, y), 3.0)
+		y -= 48.0
+
+
 func button_at(p: Vector2) -> String:
 	if _call.visible and _call_at.has_point(p):              # to the slate, where one can say yes
 		return "menu"
@@ -393,6 +451,14 @@ func _draw_glass() -> void:
 	var b := 0.95 if _jump_t > 0.0 else 0.45
 	_ring(j, w, b)
 	_glass.draw_colored_polygon(PackedVector2Array([j + Vector2(0, -0.44) * w, j + Vector2(0.44, 0.24) * w, j + Vector2(-0.44, 0.24) * w]), Color(CHALK, b))
+	if _full:                                                # something flies off in an arc
+		var t := throw_at()
+		var d := 0.95 if _throw_t > 0.0 else 0.45
+		_ring(t, w, d)
+		for i in 4:
+			var at := t + Vector2(-0.46 + i * 0.22, 0.26 - sin((i + 0.4) * 0.62) * 0.52) * w
+			_glass.draw_circle(at, (0.055 + 0.018 * i) * w, Color(CHALK, d))
+		_glass.draw_circle(t + Vector2(0.42, -0.20) * w, 0.17 * w, Color(CARROT, d))
 	var m := _menu_at()
 	var k := Settings.button()
 	_ring(m, MENU * k, 0.45 if _menu_t <= 0.0 else 0.95)
@@ -420,6 +486,7 @@ func aim(what: String, fresh: bool, busy := false, way := "") -> void:
 
 
 func _draw_aim() -> void:
+	_draw_tell()
 	if not touch and not _aim_busy:
 		var c := (size * 0.5).round()
 		var r := 4.0 if _aim_what in ["", "offer", "put", "throw"] else 6.0
@@ -502,6 +569,12 @@ func speed(t: String) -> void:
 
 
 func _process(dt: float) -> void:
+	if _throw_t > 0.0:
+		_throw_t -= dt
+		_glass.queue_redraw()
+	if _aim.visible:
+		for w: Array in _tell:
+			_told[w[0]] = float(_told.get(w[0], 0.0)) + dt
 	if _jump_t > 0.0 or _menu_t > 0.0 or (_stick_t > 0.0 and _stick_to == Vector2.ZERO):
 		_jump_t -= dt
 		_menu_t -= dt

@@ -4,6 +4,7 @@ class_name Judge
 ##
 ## A dish is what Dish.of() in cooking/dish.gd says about it. What is missing there counts as fine.
 ## A wish is a line of wishes.gd. `who` is the traveler's kind: what it likes counts too, nobody tells the cooks.
+## Children have the same two questions, but their own tastes, their own words and half the price: kids.gd.
 
 ## what they like, besides what they ask for. `loves`: a dish like that is always what they wanted. `minds`: for them this isn't delicious
 const TASTES := {
@@ -79,42 +80,52 @@ static func judge(dish: Dictionary, wish: Dictionary, who := "") -> Dictionary:
 	var out := {asked = false, good = false, face = "unsure", eats = "half", coins = 0, line = "", why = ""}
 	if dish.is_empty():
 		return out
+	var kid := Kids.is_one(who)
+	var bad: Dictionary = Kids.BAD if kid else BAD
 	if dish.get("bad", ""):
 		out.why = dish.bad
 		out.eats = "spits"
 		out.face = LOOKS.get(dish.bad, "disgusted")
-		out.line = _pick(BAD.get(dish.bad, BAD.raw), dish)
+		out.line = _pick(bad.get(dish.bad, bad.raw), dish)
 		return out
 	var miss := misses(dish, wish.get("want", {}))
-	var likes: Dictionary = TASTES.get(who, {})
+	var likes: Dictionary = {loves = Kids.LOVES} if kid else TASTES.get(who, {})
 	var loved: bool = miss != "" and likes.has("loves") and misses(dish, likes.loves) == ""
 	var wrong := fault(dish, wish.get("want", {}))
 	var minded: bool = wrong == "" and likes.has("minds") and misses(dish, likes.minds) == ""
-	if minded:
+	if kid and wrong in Kids.FINE:
+		wrong = ""
+	var no_kid := Kids.minds(who, dish) if kid and wrong in ["", "spicy", "bitter"] else {}      # also when they asked for it: "the same as the big one" may bite
+	if minded or no_kid:
 		wrong = "minds"
 	out.asked = miss == "" or loved
 	out.good = wrong == ""
 	var full := Worth.price(dish.get("what", ""))
+	if kid:
+		full = Kids.pays(full)
 	if out.asked and out.good:
 		out.coins = full
 		out.eats = "bounce"
 		out.face = "delighted"
 		var like: Dictionary = wish.get("want", {}).get("like", {})
-		out.line = _pick(LOVED if loved else YES if like.is_empty() else RICHER if Meal.richer(dish, like) else AGAIN, dish)
+		if kid:
+			out.line = _pick(Kids.LOVED if loved else Kids.YES if like.is_empty() else Kids.SAME, dish)
+		else:
+			out.line = _pick(LOVED if loved else YES if like.is_empty() else RICHER if Meal.richer(dish, like) else AGAIN, dish)
 		if dish.get("heat", 50.0) > Worth.HOT:
 			out.face = "hot"
-			out.line = _pick(HOT, dish)
+			out.line = _pick(Kids.HOT if kid else HOT, dish)
 	elif out.asked or out.good:
 		out.coins = ceili(full * 0.5)
 		out.eats = "all"
 		out.face = "pleased"
 	if wrong:                                                # what is wrong with it says more than what they wanted
 		out.why = wrong
-		out.face = LOOKS.get(wrong, "unsure")
-		out.line = likes.say if minded and likes.has("say") else _pick(BAD[wrong], dish)
+		out.face = no_kid.get("face", LOOKS.get(wrong, "unsure"))
+		out.line = likes.say if minded and likes.has("say") else _pick(no_kid.get("say", bad[wrong]), dish)
 	elif not out.asked:
 		out.why = miss
-		out.line = wish.no if wish.has("no") else _said(miss, dish, wish.get("want", {}))
+		out.line = wish.no if wish.has("no") else _said(miss, dish, wish.get("want", {}), kid)
 	return out
 
 
@@ -232,9 +243,9 @@ static func shade(c: Color) -> String:
 	return "green" if h < 170.0 else "blue"
 
 
-static func _said(miss: String, d: Dictionary, want: Dictionary) -> String:
+static func _said(miss: String, d: Dictionary, want: Dictionary, kid := false) -> String:
 	var what := miss.get_slice(":", 0)
-	var line := _pick(NO.get(what, NO.how), d)
+	var line := _pick(Kids.NO.get(what, Kids.NO.any) if kid else NO.get(what, NO.how), d)
 	if not "%s" in line:
 		return line
 	match what:

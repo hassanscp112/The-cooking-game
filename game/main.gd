@@ -386,6 +386,7 @@ func _hints() -> void:
 	if way == "" and f._job and f._job.title() == what:
 		way = f._job.motion()
 	hud.aim(what, not f.done.has(what), f.working(), way)
+	hud.hands(f.hand().held != null and f.state != FlatHands.TAKING, f.done)
 
 
 # ------------------------------------------------------------ measuring

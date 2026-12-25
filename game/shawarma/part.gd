@@ -12,7 +12,7 @@ var dishes := {shawarma = {coins = 9, word = "shawarma", names = ["Turn", "Wrap"
 	turning = {say = "I watched it turn for an hour. Now I want some.", want = {what = ["shawarma"]}},
 	feathers = {say = "The one with feathers. Without the feathers.", want = {what = ["shawarma"], has = ["chicken"]}, no = "This one never had feathers."},
 }}}
-var gift := {id = "shawarma", price = 95, look = "Spit", say = "It has to stand up straight. I had to, too.", stands = Vector3(4.90, 0.0, 5.40), makes = ["shawarma"], parts = ["Spit", "Tower", "Shawarma"], foods = ["marinated_beef", "marinated_chicken"], after = "flour"}
+var gift := {id = "shawarma", price = 95, look = "Spit", say = "It has to stand up straight. I had to, too.", stands = Vector3(Places.GROUND.tower.at.x, 0.0, Places.GROUND.tower.at.y), makes = ["shawarma"], parts = ["Spit", "Tower", "Shawarma"], foods = ["marinated_beef", "marinated_chicken"], after = "flour"}
 
 const FILE := "res://shawarma/shawarma.glb"
 const PAINT := "res://shawarma/shawarma.png"

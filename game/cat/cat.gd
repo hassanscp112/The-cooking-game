@@ -66,8 +66,8 @@ func _decide(dt: float) -> void:
 	if again:
 		_shy = _shy + 0.2 if _in_the_way() else 0.0
 	if _shy > 0.15 and _busy <= 0.0:
-		_shy = 0.0
 		_move(true)
+		_shy = 0.0 if kit.walking() else -1.6                # nowhere to go on a full table: it stays, and doesn't search all of it again at once
 		return
 	var c := friend()
 	if c == null or _busy > 0.0:

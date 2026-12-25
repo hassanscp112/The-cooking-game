@@ -10,6 +10,7 @@ var parts: Array[Timber] = []
 var places: Array[Vector3] = []   # see Packer
 var _meshes: Array[Mesh] = []
 var _box := CollisionShape3D.new()
+var _alone := 0.0                 # seconds since anybody had it
 var _late := 0                    # how many are still in the air on their way here
 
 
@@ -89,6 +90,16 @@ func one_of_many() -> bool:
 func _physics_process(dt: float) -> void:
 	_lost = 0.0
 	super(dt)
+	if holders or inside or shelved or parts.is_empty() or not mine():
+		_alone = 0.0
+		return
+	_alone += dt                                             # thrown, or put down on a table: it holds together only as long as it flies
+	if _alone > 0.12 and (get_contact_count() > 0 or linear_velocity.length() < 0.3):
+		_alone = -2.0
+		var ids := PackedInt32Array()
+		for i in parts.size():
+			ids.append(kitchen.new_id())
+		kitchen.get_node("Woods").act("spill", [id, global_transform, ids])
 
 
 ## the arms go under it from the front
