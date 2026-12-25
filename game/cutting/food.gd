@@ -171,8 +171,28 @@ func _follow_body() -> void:
 	global_transform = (on_body.drawn() * on_at).orthonormalized()
 
 
+var _flies := false              # it falls or rolls, and a friend's computer moves it
+
+## What a friend drops goes through everything here until it lies: their computer already knows what it bounces off. Here it would be a
+## thing nobody can stop, and a handful of slices on their way into a pot threw the ladle out of it and shook the pot
+func hear(at: Transform3D, v: Vector3) -> void:
+	super.hear(at, v)
+	if v.length_squared() > 0.09 and not mine():
+		_fly(true)
+
+
+func _fly(yes: bool) -> void:
+	if _flies != yes:
+		_flies = yes
+		settle()
+
+
 func settle() -> void:
 	super.settle()
+	if _flies and mine():
+		_flies = false
+	if _flies and collision_layer == LAYER:
+		collision_layer = 0
 	if on_body:                                              # drawn where the animal is, every frame, and nothing pushes it
 		shelved = true
 		freeze = true
@@ -189,6 +209,8 @@ func _physics_process(dt: float) -> void:
 		freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 		settle()
 	super._physics_process(dt)
+	if _flies and (_goal_v.length_squared() < 0.04 or _goal_age > 0.3) and global_position.distance_squared_to(_goal.origin) < 1e-5:      # it lies, here too
+		_fly(false)
 	if inside and inside.piled:                              # the others know where it sits: it needs no messages
 		quiet = 1.0
 
