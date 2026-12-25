@@ -401,7 +401,10 @@ func _do(c: String) -> void:
 			var what := {}
 			for i in range(3, w.size() - 1, 2):
 				what[w[i]] = float(w[i + 1])
-			main.kitchen.get_node("Liquids").brews[thing(w[1]).id] = Brew.new(what, float(w[2]))
+			var li: Liquids = main.kitchen.get_node("Liquids")
+			li.brews[thing(w[1]).id] = Brew.new(what, float(w[2]))
+			if li.flows.has(thing(w[1]).id):                          # and it looks like that at once
+				li.flows[thing(w[1]).id].begin(li.brews[thing(w[1]).id].colour())
 		"tea":                                              # what is steeping, and what is in every vessel of the tea corner
 			var l: Liquids = main.kitchen.get_node("Liquids")
 			var t: Node = main.kitchen.get_node("Tea")

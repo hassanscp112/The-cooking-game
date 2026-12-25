@@ -22,6 +22,31 @@ var cards := {
 	sorrel = {model = "Sorrel", file = G, mass = 0.025, sound = "soft", solid = [{box = Vector3(0, 0.022, -0.068), half = Vector3(0.050, 0.018, 0.066)}, {bar = Vector3(0, 0.014, 0.066), to = Vector3(0, 0.014, 0.0), r = 0.009}], grips = [{bar = Vector3(0, 0.015, 0.064), to = Vector3(0, 0.016, 0.030), r = 0.009, back = Vector3(0, 1, 0), diag = 60.0}], food = true, goes_in = true, palm = 14.0},
 }
 
+## how they are drawn on the slate, seven by seven dots, see pantry/slate.gd
+var chalk := {
+	chanterelle = {picture = ["#..#..#", "#######", ".#####.", "..###..", "..##...", "..##...", "..#...."], colour = Color(0.90, 0.66, 0.26), order = 3.1},
+	penny_bun = {picture = ["..###..", ".#####.", "#######", "#######", "..###..", ".#####.", ".#####."], colour = Color(0.70, 0.46, 0.26), order = 3.2},
+	oyster_mushroom = {picture = [".####..", "######.", "#####..", "...####", ".######", "..####.", "......."], colour = Color(0.72, 0.68, 0.60), order = 3.3},
+	truffle = {picture = ["..##...", ".#####.", "###.###", "#.####.", "####.##", ".##.##.", "..###.."], colour = Color(0.52, 0.42, 0.34), order = 3.4},
+	wild_garlic = {picture = ["#.....#", "##...##", "##.#.##", ".##.##.", ".#####.", "..###..", "...#..."], colour = Color(0.52, 0.70, 0.36), order = 4.5},
+	sorrel = {picture = ["...#...", "..###..", "..###..", ".#####.", ".#####.", "##.#.##", "...#..."], colour = Color(0.66, 0.70, 0.32), order = 4.6},
+	mint = {picture = ["...#...", "..#.#..", ".##.##.", ".##.##.", ".##.##.", "..#.#..", "...#..."], colour = Color(0.46, 0.68, 0.48), order = 4.7},
+	thyme = {picture = ["...#...", "..##...", "...##..", "..##...", "...##..", "..##...", "...#..."], colour = Color(0.60, 0.64, 0.44), order = 4.8},
+	sumac = {picture = ["...#...", "..##...", "..###..", ".##.#..", ".#.###.", ".#####.", "...#..."], colour = Color(0.72, 0.26, 0.22), order = 4.9},
+}
+## and how they colour a soup, see liquid/brew.gd
+var drinks := {
+	chanterelle = {colour = Color(0.80, 0.55, 0.15), tint = 7.0, thick = 0.4, fat = 0.1, cloud = 0.7},
+	penny_bun = {colour = Color(0.45, 0.29, 0.13), tint = 9.0, thick = 0.5, fat = 0.1, cloud = 0.9},
+	oyster_mushroom = {colour = Color(0.58, 0.46, 0.30), tint = 6.0, thick = 0.5, fat = 0.1, cloud = 0.8},
+	truffle = {colour = Color(0.48, 0.32, 0.17), tint = 7.0, thick = 0.3, fat = 0.3, cloud = 0.7},
+	wild_garlic = {colour = Color(0.60, 0.58, 0.20), tint = 6.0, thick = 0.3, fat = 0.0, cloud = 0.5},
+	sorrel = {colour = Color(0.60, 0.55, 0.17), tint = 8.0, thick = 0.8, fat = 0.0, cloud = 0.7},
+	mint = {colour = Color(0.62, 0.58, 0.24), tint = 4.0, thick = 0.1, fat = 0.0, cloud = 0.3},
+	thyme = {colour = Color(0.52, 0.45, 0.18), tint = 4.0, thick = 0.1, fat = 0.0, cloud = 0.3},
+	sumac = {colour = Color(0.70, 0.26, 0.14), tint = 9.0, thick = 0.2, fat = 0.0, cloud = 0.5},
+}
+
 const DARK := Color(0.20, 0.11, 0.05)
 var foods := {
 	chanterelle = {axis = 1, hard = 0.0, skins = 0, snap = 1.0, glide = 1.2, saw = false, opens = 0.05, falls = 0.8, out = Color(0.80, 0.58, 0.22), juice = 0.10, density = 700.0, spray = 0.0, sound = "soft", browns = 0.45, dark = Color(0.36, 0.17, 0.05), light = Color(0.86, 0.56, 0.18), dots = 96.0, paint = "res://gather/chanterelle.png"},
