@@ -106,13 +106,13 @@ func _manqal() -> void:
 			await _say_all("wait 0.3")
 			var job := main.kitchen.flat.job
 			if job != ("turn" if how == "take" else how):
-				print("FAULT %s at %s: it says %s" % [how, s, job])
+				print("FAULT %s at %s: it says %s %s, in the hands %s %s" % [how, s, job, main.kitchen.flat.over, main.kitchen.flat.hand().held, main.kitchen.flat.other().held])
 				_faults += 1
 			await _motion("%s-%s" % [how, s], DONE[how][2])
 			var it := main.kitchen.flat.hand().held
 			if it is Skewer:
 				main.kitchen._unhold(main.kitchen.me(), 0)
-				m._lay(it.id, m.free_slot(0.0, true), 0.0)
+				m._lay(it.id, m.free_slot(0.0), 0.0)
 			await _away()
 			await _say_all("wait 0.2")
 	m.stand_at(home * lower)

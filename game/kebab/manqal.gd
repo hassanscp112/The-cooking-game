@@ -34,7 +34,6 @@ enum { BASIN, SKEWER = 1, FAN = 9, CHARCOAL = 10, BRAND = 11, WATER = 12, KNIFE 
 var kitchen: Kitchen
 var coals := Coals.new(2, BED)
 var slots := []                  # PLACES of {id, roll, goal, wait, again}: who lies there and how far it is turned round
-var covered := 0                 # a bit for every place that something lies over: no skewer with meat goes there
 var board: KebabBoard
 var butcher := Butcher.new()     # the block behind you, where the meat is made
 var irons := Irons.new()         # tomatoes, onions and lumps of meat on the skewers
@@ -288,10 +287,10 @@ func slot_of(id: int) -> int:
 
 
 ## the empty place nearest to this one, or -1
-func free_slot(x: float, meat := false) -> int:
+func free_slot(x: float) -> int:
 	var best := -1
 	for i in PLACES:
-		if slots[i].id < 0 and not (meat and covered >> i & 1) and (best < 0 or absf(slot_x(i) - x) < absf(slot_x(best) - x)):
+		if slots[i].id < 0 and (best < 0 or absf(slot_x(i) - x) < absf(slot_x(best) - x)):
 			best = i
 	return best
 
@@ -315,9 +314,8 @@ func _lay(id: int, slot: int, roll: float) -> void:
 	var it := kitchen.thing(id)
 	if it == null:
 		return
-	var meat: bool = it is Skewer and not it.bare()
-	if slots[slot].id >= 0 and slots[slot].id != id or meat and covered >> slot & 1:
-		slot = free_slot(slot_x(slot), meat)
+	if slots[slot].id >= 0 and slots[slot].id != id:
+		slot = free_slot(slot_x(slot))
 	if slot < 0:
 		return
 	var was := slot_of(id)

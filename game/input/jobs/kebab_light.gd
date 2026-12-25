@@ -23,6 +23,10 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return held if _m.spot(hit) != Vector3.INF else null
 
 
+func before(it: Item) -> bool:
+	return _m != null and _m.slot_of(it.id) >= 0
+
+
 func begin(_on: Item, at: Vector3) -> void:
 	var p := _m.to_local(at)
 	_p = Vector2(clampf(p.x, -FAR, FAR), clampf(p.z, -0.12, 0.12))

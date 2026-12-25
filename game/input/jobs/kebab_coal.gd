@@ -26,6 +26,10 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return held if _m.spot(hit) != Vector3.INF else null
 
 
+func before(it: Item) -> bool:
+	return _m != null and _m.slot_of(it.id) >= 0
+
+
 func begin(_on: Item, at: Vector3) -> void:
 	_x = clampf(_m.to_local(at).x, -FAR, FAR)
 	_from = _x
