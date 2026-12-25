@@ -114,7 +114,7 @@ func _look_round() -> void:
 		if Hollow.of(it):
 			_vessels.append(it)
 			if not brews.has(it.id):
-				brews[it.id] = Brew.new()
+				brews[it.id] = Brew.new.callv(it.card.get("starts", []))
 	for id: int in brews.keys():
 		if kitchen.thing(id) == null:
 			_forget(id)

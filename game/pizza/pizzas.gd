@@ -55,11 +55,11 @@ func _ready() -> void:
 	_air.material_override = m
 	_air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_air)
-	_set_table(m)
+	_set_table()
 
 
 ## its own table beside the cart: room for a dough, the crock with the sauce and the tub with the cheese
-func _set_table(cheese: Material) -> void:
+func _set_table() -> void:
 	var t := kitchen.bring_table("end_left")
 	var spot := func(x: float, z: float, turn: float) -> Transform3D:
 		var p := t.out(Vector2(x, z))
@@ -75,26 +75,12 @@ func _set_table(cheese: Material) -> void:
 	var skin := Paint.part("res://pizza/pizza.glb", "Tub")
 	skin.material_override = Paint.mat("res://pizza/pots.png")
 	c.add_child(skin)
-	var r := RandomNumberGenerator.new()
-	r.seed = 9
 	var heap := MeshInstance3D.new()
-	heap.mesh = Shreds.many(range(120).map(func(i: int) -> Transform3D:
-		var q := sqrt((i + 0.5) / 120.0) * 0.118
-		return Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.6, 0.6), r.randf() * TAU, r.randf_range(-0.6, 0.6))).scaled(Vector3.ONE * 1.25), Vector3(cos(i * 2.4) * q, 0.080 - q * q * 1.6 + r.randf_range(-0.004, 0.004), sin(i * 2.4) * q))))
-	heap.material_override = cheese
+	heap.mesh = Shreds.heap(0.118, 0.034, 34, 7)
+	heap.material_override = Paint.mat("res://pizza/strewn.png")
+	heap.position.y = 0.054
 	heap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	c.add_child(heap)
-	var under := MeshInstance3D.new()                          # no hole shows between the shreds
-	var disc := CylinderMesh.new()
-	disc.top_radius = 0.05
-	disc.bottom_radius = 0.118
-	disc.height = 0.03
-	disc.radial_segments = 14
-	disc.rings = 1
-	under.mesh = disc
-	under.material_override = cheese
-	under.position.y = 0.055
-	c.add_child(under)
 	var s := CylinderShape3D.new()
 	s.radius = 0.135
 	s.height = 0.085
@@ -117,7 +103,7 @@ func _next_number() -> int:
 
 
 func _handful_place() -> Transform3D:
-	return tub.global_transform * Transform3D(Basis(), Vector3(0, 0.070, 0))
+	return tub.global_transform * Transform3D(Basis(), Vector3(0, 0.082, 0))
 
 
 func _stock(id: int, rises: bool) -> void:
@@ -220,7 +206,7 @@ func _physics_process(dt: float) -> void:
 
 
 func _touch_down(o: Item) -> void:
-	var c := o.global_transform * (o.lump.middle - o.mid if o is Food else o.shapes_middle())
+	var c: Vector3 = o.global_transform * (Vector3.ZERO if o is Food else o.shapes_middle())
 	for d in _flat:
 		if not is_instance_valid(d) or d.holders or d.carrier:
 			continue

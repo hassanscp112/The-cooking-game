@@ -9,5 +9,5 @@ var cards := {
 	melting_cheese = {own = "res://pizza/handful.gd", mass = 0.06, sound = "soft", food = true, goes_in = true, palm = 14.0, solid = [{egg = Vector3(0, 0.016, 0), half = Vector3(0.036, 0.018, 0.036)}], grips = [{ball = Vector3(0, 0.014, 0), r = 0.030}]},
 }
 var drinks := {
-	tomato_sauce = {colour = Color(0.68, 0.115, 0.040), tint = 7.0, thick = 0.75, fat = 0.25, cloud = 1.0},
+	tomato_sauce = {colour = Color(0.80, 0.21, 0.07), tint = 7.0, thick = 0.75, fat = 0.25, cloud = 1.0},
 }

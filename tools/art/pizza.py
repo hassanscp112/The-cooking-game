@@ -65,7 +65,7 @@ from scans import Scan                                        # noqa: E402
 from sdfkit import Glb, Noise, picture                       # noqa: E402
 
 W = 256
-glaze = Scan(os.path.join(SCANS, 'glaze_worn-pot'), .55, .95, (1.02, .97, .90), 256)
+clay = Scan(os.path.join(SCANS, 'mortar_plaster-broken'), .5, .8, (1, 1, 1), 256)
 wood = Scan(os.path.join(SCANS, 'wood_oiled-worn-table'), .8, .95, (1.05, .95, .82), 256)
 N = Noise(3)
 # radius and height, from the middle of the bottom outside, up, over the rim and down inside
@@ -114,17 +114,56 @@ def paint(prof, run, scan, warm, img, x0):
     edge = np.exp(-((y - prof[top, 1]) / .006) ** 2)
     c = c * shade[:, None, None] * (1 + .25 * edge[:, None, None])
     if warm:                                                  # brown glaze that has run down over raw clay
-        run_ = .040 + .018 * np.sin(u * 2 * np.pi * 3 + 1) + .012 * np.sin(u * 2 * np.pi * 8)
-        raw = (~inside)[:, None] & (y[:, None] < run_[None])
         g = (c @ [.3, .59, .11])[..., None]
-        c = np.where(raw[..., None], g * [1.35, .92, .62], g * [.95, .52, .27] * 1.1)
+        g = g / g.mean() * shade[:, None, None] ** .5
+        run_ = .040 + .014 * np.sin(u * 2 * np.pi * 3 + 1) + .009 * np.sin(u * 2 * np.pi * 7 + 2)
+        glazed = np.clip((y[:, None] - run_[None]) / .003, 0, 1) if True else 0
+        glazed = np.where(inside[:, None], 1, glazed)[..., None]
+        drip = np.exp(-((y[:, None] - run_[None] - .004) / .004) ** 2) * ~inside[:, None]
+        raw = g ** 1.2 * [.58, .31, .18]
+        smooth = (.6 + .4 * g) * [.36, .165, .062] * (1 - .35 * drip[..., None]) * (1 + .55 * edge[:, None, None])
+        c = raw * (1 - glazed) + smooth * glazed
     img[:, x0:x0 + W // 2] = c
 
 
 glb = Glb()
 mat = glb.material('pots')
 img = np.zeros((W, W, 3))
-paint(*turned(CROCK, 22, True, 'Crock', glb, mat), glaze, True, img, 0)
+paint(*turned(CROCK, 22, True, 'Crock', glb, mat), clay, True, img, 0)
 paint(*turned(TUB, 22, False, 'Tub', glb, mat), wood, False, img, W // 2)
 glb.save(os.path.join(OUT, 'pizza.glb'))
 picture(os.path.join(OUT, 'pots.png'), img)
+
+
+# ---------------------------------------------------------------- a heap of grated cheese, drawn strand over strand (240 mm)
+def strewn(size=256, mm=240.0, many=5200, seed=5):
+    r = np.random.default_rng(seed)
+    out = np.zeros((size, size, 3)) + np.array([.50, .36, .17]) * .55
+    y, x = np.mgrid[0:size, 0:size] * mm / size
+    grain_ = Scan(os.path.join(SCANS, 'food_cheese-cut'), .9, .6, (1, 1, 1), 256).at(x / 64, y / 64) @ [.3, .59, .11]
+    grain_ = grain_ / grain_.mean()
+    for i in range(many):
+        c, a, l, w, bend = r.uniform(0, mm, 2), r.normal(.6, .5), r.uniform(7, 14), r.uniform(1.5, 2.1), r.uniform(-.030, .030)
+        k0 = ((c / mm * size).astype(int)[::-1, None] + np.arange(-20, 21)) % size
+        k0 = np.ix_(k0[0], k0[1])
+        dx, dy = (x[k0] - c[0] + mm / 2) % mm - mm / 2, (y[k0] - c[1] + mm / 2) % mm - mm / 2
+        s, t = dx * np.cos(a) + dy * np.sin(a), -dx * np.sin(a) + dy * np.cos(a)
+        t = t - bend * s * s
+        over = np.maximum(np.abs(s) - l, 0)
+        d = np.hypot(over, t) / w
+        on = d < 1
+        nx, ny = -np.sin(a) * t / w, np.cos(a) * t / w                      # light from the upper left
+        lit = .80 + .20 * np.sqrt(np.clip(1 - d * d, 0, 1)) + .16 * (-nx * .6 - ny * .8)
+        up = .42 + .58 * (i / many) ** .8                                   # the lowest lie in the dark
+        warm = r.uniform(0, 1)
+        col = np.array([.93, .80, .52]) * (1 - warm) + np.array([.95, .86, .64]) * warm
+        near = (d >= 1) & (d < 1.5)
+        part = out[k0]
+        part[near] *= .80
+        part[on] = (col * (lit * up * (.75 + .25 * grain_[k0]))[..., None])[on]
+        out[k0] = part
+    out[:8, :8] = [.95, .84, .59]                                           # the real strands are painted with this corner
+    return out
+
+
+picture(os.path.join(OUT, 'strewn.png'), strewn())
