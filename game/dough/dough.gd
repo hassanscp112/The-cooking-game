@@ -66,6 +66,9 @@ var _wet := 0.6                  # wet(), remembered
 var _draws := 0.0                # rolled out, so much of its width it is still going to take back
 var _age := 0.0
 var bend := {}                   # an edge that is being laid over: way (to that edge, from the middle), far (how far out it was), by (how far it came back), lies 0..1
+var plies := 1.0                 # a thin floured sheet that was folded keeps its layers: so many lie on each other
+var ply_way := Vector2(0, 1)     # and this way it was folded: the long strips one can cut from it run along here
+var glued := 0.0                 # 1 there was no flour between them, they stick together
 var _gh := PackedFloat32Array()  # the shape as a grid: height, how much of a square is dough, and its picture
 var _gw := PackedFloat32Array()
 var _gu := PackedVector2Array()
@@ -108,6 +111,7 @@ func _shape() -> void:
 	_skin.resize(N)
 	bend = {}
 	kneaded = 0.0
+	_press_plies()
 	for r in RINGS + 1:
 		for s in (1 if r == 0 else SPOKES):
 			var q := float(r) / RINGS
@@ -612,6 +616,7 @@ func roll(a: Vector2, b: Vector2, low: float, m: Vector2, r: float) -> bool:
 	presses += 1
 	_touched = Engine.get_physics_frames()
 	_spring = 0.0
+	_press_plies()
 	var along := (b - a).normalized()
 	var long := (b - a).length()
 	var n := Vector2(-along.y, along.x)
@@ -691,6 +696,35 @@ func roll(a: Vector2, b: Vector2, low: float, m: Vector2, r: float) -> bool:
 	return true
 
 
+# ------------------------------------------------------------ a folded sheet
+
+const LEAF := 0.0095             # metres: a dough no higher than this is a sheet, and keeps its layers when it is folded
+const MOST_PLIES := 9.0          # more than that and it is a lump again
+
+## how thick one layer of it is, metres
+func ply() -> float:
+	return amount() / maxf(_ground_area(), 1e-6) / plies
+
+
+## the table under it, square metres
+func _ground_area() -> float:
+	var t := 0.0
+	for a in _areas():
+		t += a
+	return t
+
+
+## it is one dough again: somebody rolled it, or pushed something into it
+func _press_plies() -> void:
+	plies = 1.0
+	glued = 0.0
+
+
+## could a knife cut noodles from it?
+func folded() -> bool:
+	return plies > 1.4 and lies() and not taken() and bend.is_empty() and pull.is_empty()
+
+
 # ------------------------------------------------------------ laying an edge over
 
 ## how far out the dough reaches this way
@@ -714,7 +748,7 @@ func take_edge(way: Vector2) -> void:
 	_read_grid()
 	_net_over(Vector2.ZERO, 0.0)
 	_read_grid()
-	bend = {way = way.normalized(), far = far_out(way.normalized()), by = 0.0, lies = 0.0, held = true}
+	bend = {way = way.normalized(), far = far_out(way.normalized()), by = 0.0, lies = 0.0, held = true, sheet = plies > 1.01 or tall < LEAF and radius > 0.05}
 	Sfx.play("fold", global_position, 0.55)
 
 
@@ -741,7 +775,8 @@ func let_edge() -> void:
 ## turned a little on the spot, once it lies flat again: nobody kneads it twice the same way. Radians
 func spin(by: float) -> void:
 	new = false
-	_spin = by
+	if not bend.get("sheet", false):                         # a sheet is folded the same way again: that makes a long strip
+		_spin = by
 
 
 var _spin := 0.0
@@ -839,6 +874,7 @@ func _turn(by: float) -> void:
 		var px := x[i]
 		x[i] = px * c + z[i] * s
 		z[i] = z[i] * c - px * s
+	ply_way = Vector2(ply_way.x * c + ply_way.y * s, ply_way.y * c - ply_way.x * s)
 	_were.clear()
 	_dirty = true
 
@@ -911,6 +947,8 @@ func _lay_flat() -> void:
 	var w: Vector2 = bend.way
 	var fold: float = bend.far - bend.by * 0.5
 	var by: float = bend.by
+	var sheet: bool = bend.get("sheet", false)
+	var ground := _ground_area()
 	_were.clear()
 	if by < 0.006:
 		bend = {}
@@ -935,11 +973,19 @@ func _lay_flat() -> void:
 			_mark(o.x, o.y, 0.006, 0.55)
 	_worn = 2.0
 	_spring = 1.0
+	if sheet:                                                # a thin one only lies double: it keeps its corners and its layers
+		_spring = 0.0
+		glued = maxf(glued, smoothstep(0.30, 0.05, floury))
+		plies *= clampf(ground / maxf(_ground_area(), 1e-6), 1.0, 2.2)
+		ply_way = w
+		if plies > MOST_PLIES:
+			_press_plies()
+			_spring = 1.0
 	_back = Vector3(_spot.x - global_position.x, 0, _spot.z - global_position.z).limit_length(0.05) if _spot.distance_to(global_position) < 0.25 else Vector3.ZERO
 	_stay_on_table()
 	_new_body()
 	_dirty = true
-	_calm = 90
+	_calm = 90 if plies < 1.01 else 0
 
 
 ## A new, even net over the shape as it was read into the grid. With w: what lies further out than `fold` that way comes back over the rest.
@@ -1578,10 +1624,27 @@ func _part_with(other: Dough, share: float, mid2: Vector2, far2: PackedFloat32Ar
 		for kind: String in list[0]:
 			list[1][kind] = float(list[0][kind]) * share
 			list[0][kind] = float(list[0][kind]) * (1.0 - share)
-	for what: String in ["kneaded", "floury", "tense", "puff", "_wet", "_draws"]:
+	for what: String in ["kneaded", "floury", "tense", "puff", "_wet", "_draws", "plies", "ply_way", "glued"]:
 		other.set(what, get(what))
 	other._lay_in(self, mid2, far2, all * share)
 	_lay_in(self, mid, far, all * (1.0 - share))
+
+
+## The knife has sliced noodles off it: what lies on the side n points to is gone, `share` of it all. False: nothing worth keeping is left
+func crop_off(at: Vector2, n: Vector2, share: float) -> bool:
+	if share > 0.94:
+		return false
+	_read_grid()
+	var here := _half_of(_rim(), at, -n)
+	if here.size() < 3:
+		return false
+	var all := amount()
+	for list: Dictionary in [mix, loose]:
+		for kind: String in list:
+			list[kind] = float(list[kind]) * (1.0 - share)
+	var mid := _middle_of(here)
+	_lay_in(self, mid, _rays(here, mid), all * (1.0 - share))
+	return true
 
 
 ## a new net over a part of the shape in `from`'s grid
@@ -1606,7 +1669,7 @@ func _lay_in(from: Dough, mid: Vector2, far: PackedFloat32Array, ml: float) -> v
 	_swap = 1.0
 	_worn = 0.6
 	_spring = 0.0
-	_calm = 70
+	_calm = 70 if plies < 1.01 else 0
 	_mat.set_shader_parameter("swap", 0.0)
 	mass = clampf(grams() * 0.001, 0.05, 3.0)
 	global_transform = Transform3D(from.global_basis, from.global_position + from.global_basis * Vector3(mid.x, 0, mid.y))
@@ -1648,6 +1711,7 @@ func bit_at() -> Vector3:
 ## Another dough lies on it or beside it and is kneaded in: it is a bump on this one now, and the next pushes spread it
 func swallow(other: Dough) -> void:
 	new = false
+	_press_plies()
 	var inv := global_transform.affine_inverse() * other.global_transform
 	var more := other.amount()
 	var all := amount() + more
@@ -1817,6 +1881,7 @@ func _draw() -> void:
 	_mat.set_shader_parameter("wet", clampf(runny() + float(loose.get("water", 0.0)) / 60.0, 0.0, 1.0))
 	_mat.set_shader_parameter("dry", dry() * (1.0 - 0.5 * kneaded))
 	_mat.set_shader_parameter("puff", puff)
+	_mat.set_shader_parameter("plies", plies)
 
 
 ## finger marks live on the dough's own skin, so they travel and stretch with it
@@ -1903,7 +1968,7 @@ func pack() -> PackedByteArray:
 	b.put_u8(_calm)
 	for k: float in [kneaded, floury, tense, puff, _draws]:
 		b.put_half(k)
-	b.put_var([mix, loose])
+	b.put_var([mix, loose, plies, ply_way, glued])
 	var u := PackedFloat32Array()
 	var w := PackedFloat32Array()
 	u.resize(N)
@@ -1967,9 +2032,12 @@ func unpack(data: PackedByteArray) -> void:
 	puff = b.get_half()
 	_draws = b.get_half()
 	var m2: Variant = b.get_var()
-	if m2 is Array and m2.size() == 2 and m2[0] is Dictionary and m2[1] is Dictionary:
+	if m2 is Array and m2.size() == 5 and m2[0] is Dictionary and m2[1] is Dictionary and m2[2] is float and m2[3] is Vector2 and m2[4] is float:
 		mix = m2[0]
 		loose = m2[1]
+		plies = clampf(m2[2], 1.0, MOST_PLIES)
+		ply_way = m2[3].normalized() if m2[3].length() > 0.1 else Vector2(0, 1)
+		glued = clampf(m2[4], 0.0, 1.0)
 	_wet = wet()
 	mass = clampf(grams() * 0.001, 0.05, 3.0)
 	bend = {}
