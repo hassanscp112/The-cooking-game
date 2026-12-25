@@ -750,7 +750,7 @@ func _in_hand(dt: float) -> Transform3D:
 	_over_table = Glide.ease_to(_over_table.x, _over_table.y, above, 0.25, dt)
 	_lift = Glide.ease_to(_lift.x, _lift.y, under, 0.30, dt)
 	for o in cook.kitchen.items:                              # nor in the side of the big pot
-		if o.card.has("hangs"):
+		if o.card.has("hangs") and o.card.solid[0].has("wall"):
 			var q := p - b * _middle(it) - o.global_position
 			var by := 1.0 - smoothstep(0.02, 0.24, Vector2(q.x, q.z).length() - o.round_part() - it.round_part())
 			p.y = lerpf(p.y, maxf(p.y, cook.kitchen.rim_of(o) + 0.065 + (b * _middle(it)).y), by)

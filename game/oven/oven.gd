@@ -4,8 +4,6 @@ extends Node3D
 
 const MODEL := "res://oven/oven.glb"
 const FLOOR := 1.02                  # the same numbers as in tools/art/oven.py
-const AT := Vector2(3.35, 1.55)
-const YAW := -63.0
 const BLAZE := Vector3(-0.24, 0.11, -0.02)
 const AROUND := 24
 const RINGS := 6
@@ -32,9 +30,8 @@ var _due := 0.0
 
 
 func _ready() -> void:
-	position = Vector3(AT.x, Clearing.high(AT), AT.y)
+	transform = Places.at("oven")
 	room.position.y = FLOOR
-	rotation.y = deg_to_rad(YAW)
 	add_child(room)
 	var night: Night = null
 	for n in kitchen.get_parent().get_children():

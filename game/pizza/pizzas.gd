@@ -70,7 +70,7 @@ func _set_table() -> void:
 	c.kind = "melting_cheese"
 	c.collision_layer = 1
 	c.collision_mask = 0
-	c.transform = spot.call(0.53, -0.16, 0.7)
+	c.transform = spot.call(-0.55, -0.17, 0.7)
 	add_child(c)
 	var skin := Paint.part("res://pizza/pizza.glb", "Tub")
 	skin.material_override = Paint.mat("res://pizza/pots.png")
@@ -92,7 +92,7 @@ func _set_table() -> void:
 	if kitchen.host():
 		_stock(_next_number(), false)
 	if not kitchen.items.any(func(i: Item) -> bool: return i.kind == "sauce_crock"):
-		kitchen.make("sauce_crock", kitchen.new_id() if kitchen.by_id.has(39800) else 39800, spot.call(0.53, 0.15, 0.3))
+		kitchen.make("sauce_crock", kitchen.new_id() if kitchen.by_id.has(39800) else 39800, spot.call(-0.55, 0.14, 0.3))
 
 
 # ---------------------------------------------------------------- the tub
