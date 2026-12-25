@@ -48,7 +48,6 @@ var drinks := {
 	cumin = {colour = Color(0.55, 0.40, 0.20), tint = 10.0, thick = 0.3, fat = 0.0, cloud = 0.8},
 	coriander_seed = {colour = Color(0.68, 0.55, 0.34), tint = 8.0, thick = 0.3, fat = 0.0, cloud = 0.7},
 	sesame = {colour = Color(0.80, 0.68, 0.47), tint = 6.0, thick = 0.6, fat = 0.6, cloud = 0.9},
-	saffron = {colour = Color(0.95, 0.60, 0.06), tint = 900.0, thick = 0.0, fat = 0.0, cloud = 0.3},
 	sumac = {colour = Color(0.52, 0.12, 0.13), tint = 14.0, thick = 0.2, fat = 0.0, cloud = 0.6},
 	cardamom = {colour = Color(0.58, 0.56, 0.36), tint = 6.0, thick = 0.1, fat = 0.0, cloud = 0.6},
 	dried_lime = {colour = Color(0.30, 0.20, 0.11), tint = 16.0, thick = 0.1, fat = 0.0, cloud = 0.6},
