@@ -17,6 +17,10 @@ func title() -> String:
 	return "pour"
 
 
+func motion() -> String:
+	return "down"
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	var part := f.cook.kitchen.get_node_or_null("Mortars") as Mortars
 	if held == null or hit.is_empty() or part == null or not part.stocks.has(held.id):

@@ -63,18 +63,26 @@ def world(q):
     return at.road.point(q[:, 0], q[:, 1])
 
 
+GATES = sorted(float(at.road.at([g['near']])[0][0]) for g in at.L['gates'])
+LONG = 13.                                      # so long is one piece of the road that gets drawn or not
+
+
 def road():
-    """(near stones, far stones): the ones in the fog have no sides"""
+    """the road in pieces: the camp's, and as many as it takes to both gates and a little further"""
     out = []
     lost = at.N3
-    for part, (s0, s1, gap) in enumerate([(MID - 13, MID + 15, .47), (MID - 24, MID - 12.6, .72), (MID + 14.6, MID + 27, .72)]):
+    parts = [(MID - 13, MID + 15, .47)]
+    for a, b in ((GATES[0] - 12, MID - 12.6), (MID + 14.6, GATES[1] + 12)):
+        n = int(np.ceil((b - a) / LONG))
+        parts += [(a + (b - a) * k / n - .3 * (k > 0), a + (b - a) * (k + 1) / n + .3 * (k < n - 1), .50) for k in range(n)]
+    for part, (s0, s1, gap) in enumerate(parts):
         s = Shape()
         g = np.random.default_rng(40 + part)
         P, Q = [], []
         for q, m in cells(s0, s1, gap, 60 + part):
             hole = lost.fbm(np.array([[m[0] * .8 + 9, 3., m[1] * .8 + 20]]), .8, 2)[0]
             edge = step(at.HALF - .55, at.HALF + .25, abs(m[1]))
-            if g.random() < .015 + .60 * edge ** 2 + .95 * step(.68, .75, hole):
+            if g.random() < .015 + .60 * edge ** 2 + .95 * step(.68, .75, hole - .05 * (part > 0)):
                 continue
             c = q.mean(0)
             q = c + (q - c) * (1 - np.minimum(.030 / np.maximum(np.linalg.norm(q - c, axis=1), .1), .4))[:, None]
@@ -97,23 +105,15 @@ def road():
             shade = np.clip(.66 + .30 * g.random() + .08 * (1 - wheel), 0, 1)
             moss = np.clip(step(.52, .66, green[i]) * .55 + .45 * edge * (g.random() < .6), 0, 1) * wheel
             mud = .42 * (g.random() < .16) + .30 * edge * (g.random() < .5)
-            if part == 0:
-                slab(s, top, top - [0, .085, 0], .035, 700 + i, shade, mud, moss, ss)
-            else:
-                if facing(top) < 0:
-                    top, w, ss = top[::-1], w[::-1], ss[::-1]
-                k = np.arange(1, n - 1)
-                s.mesh(top, np.stack([0 * k, k, k + 1], 1), w / 2, np.stack([np.full(n, shade * .95), np.full(n, mud), np.full(n, moss), ss], 1))
-        if part == 0:
-            kerb(s, s0, s1)
+            slab(s, top, top - [0, .085, 0], .035, 700 + i + 1000 * part, shade, mud, moss, ss)
+        kerb(s, s0, s1, 91 + part)
         out.append(s)
-    out[1].take(out[2])
-    return out[:2]
+    return out
 
 
-def kerb(s, s0, s1):
+def kerb(s, s0, s1, seed=91):
     """standing stones along both edges; the far side's are higher, so the road has a rim in the picture. None where carts and feet leave the road"""
-    g = np.random.default_rng(91)
+    g = np.random.default_rng(seed)
     for side in (-1, 1):
         far = side == at.FAR
         x = s0 + .5

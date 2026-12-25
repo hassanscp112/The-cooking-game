@@ -32,6 +32,10 @@ func title() -> String:
 	return "spread" if _v and _v.kind == "flat_plate" else "mix"
 
 
+func motion() -> String:
+	return "round"
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held == null or held.kind != "mixing_spoon" or hit.is_empty() or _part() == null:
 		return null

@@ -21,6 +21,10 @@ func title() -> String:
 	return "tip" if _on else "empty"
 
 
+func motion() -> String:
+	return "down"
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held == null or hit.is_empty() or _part() == null:
 		return null

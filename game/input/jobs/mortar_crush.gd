@@ -40,6 +40,10 @@ func title() -> String:
 	return "crush"
 
 
+func motion() -> String:
+	return "round"
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held == null or held.kind != "stone_pestle" or hit.is_empty() or _part() == null:
 		return null
