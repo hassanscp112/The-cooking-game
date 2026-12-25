@@ -869,7 +869,7 @@ func mix_in_bowl(grams: float, holds := 0.9) -> Item:
 	m.name = "Mortars"
 	m.holds = holds
 	k.add_child(m)
-	var b := thing("bowl")
+	var b: Item = k.items.filter(func(o: Item) -> bool: return o.kind == "bowl" and o.global_position.z < -0.5)[0]
 	m.left[b.id] = grams
 	return b
 

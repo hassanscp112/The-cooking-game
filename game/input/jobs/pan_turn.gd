@@ -35,6 +35,10 @@ func title() -> String:
 	return "lay" if f.hand().held and not f.hand().held.cargo.is_empty() else "turn"
 
 
+func motion() -> String:
+	return "" if f.hand().held and not f.hand().held.cargo.is_empty() else "fro"
+
+
 func pace() -> float:
 	return 0.05 if _state != DOWN else 0.09
 
