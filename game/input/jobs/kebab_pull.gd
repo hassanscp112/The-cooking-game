@@ -125,6 +125,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 				_on.global_transform = Transform3D(Basis(a), _turn_from.origin)
 			if _t > LAYS:
 				_state = HOLD
+				f._l.turn_to()                                       # the left hand comes down the last bit
 				_t = 0.0
 				Sfx.play("soft", _on.global_position, 0.5, 0.9)
 				if Wraps.is_bread(_on):
