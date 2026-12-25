@@ -40,6 +40,7 @@ const GROUND := {
 	horse = {at = Vector2(-6.00, 1.75), turn = -75.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(-4.30, 1.68)},
 	chopping = {at = Vector2(-6.20, 6.40), turn = 0.0, round = 0.36, cook = Vector2(-5.45, 6.10)},
 	gifts = {at = Vector2(-3.30, 7.00), turn = 12.0, half = Vector2(1.15, 0.50), cook = Vector2(-3.10, 6.10)},
+	low_table = {at = Vector2(2.12, 3.62), turn = 78.5, half = Vector2(0.640, 0.250), low = true, cook = Vector2(1.56, 3.52)},      # the fish's sauces and its big tray: behind whoever stands at the iron rings. Knee high, nothing hides behind it
 	guest_horse = {at = Vector2(4.60, 7.80), turn = 60.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(3.30, 6.70)},
 }
 

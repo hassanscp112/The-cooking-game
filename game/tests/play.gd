@@ -309,6 +309,14 @@ func _do(c: String) -> void:
 			main.title_cam.make_current()
 			main.view.use_camera(main.title_cam)
 			main.title_cam.look_at_from_position(at + way * float(w[3]), at)
+		"new":                                              # new KIND X Y Z DEGREES [lay]: puts a new thing there, lying as it lies on a table
+			var lay: Vector3 = Cards.all[w[1]].get("lay", Vector3.ZERO)
+			var it := main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[5]))) * Basis.from_euler(lay * PI / 180.0), Vector3(float(w[2]), float(w[3]), float(w[4]))))
+			it.reset_physics_interpolation()
+		"away":                                             # away KIND: takes all of these off the table
+			for it in main.kitchen.items.duplicate():
+				if it.kind == w[1]:
+					main.kitchen.remove_item(it.id)
 		"bare":                                             # nothing but the picture: no dot, no words
 			main.hud.visible = false
 		"mycam":
@@ -539,6 +547,9 @@ func _do(c: String) -> void:
 				"eaten": b.eaten_to(float(w[3]))
 				"soak": b.soak(b.global_position + Vector3(float(w[3]), float(w[4]), float(w[5])), float(w[6]), Color(0.42, 0.10, 0.03))
 				"make": print("BREAD ", main.kitchen.make("flatbread", main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, float(w[6]) if w.size() > 6 else 0.0), Vector3(float(w[3]), float(w[4]), float(w[5])))).id)
+		"burn":                                             # burn S: the fire is that much later
+			for i in int(float(w[1]) * 4.0):
+				main.kitchen.get_node("Fire").camp.burn(0.25)
 		"open":                                             # open NAME DX DY DZ D X Z: cut it there and lay the piece down at X Z, its cut face up
 			var fd: Food = thing(w[1])
 			var cu := main.kitchen.get_node("Cuts")

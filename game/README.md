@@ -75,7 +75,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 36000 | kebab |
 | 37000 | pan and eggs |
 | 38000 to 38799 | rice and dolma |
-| 38800 | seafood |
+| 38800 | seafood (the narrow irons from 38830) |
 | 39000 | dough |
 | 39600 to 39799 | cruets, bowls and jars of the pantry |
 | 39850 | oven |
@@ -100,9 +100,10 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 0.3 to 0.7 | -0.1 to 0.3 | two jugs |
 | 0.22 to 0.62 | -0.52 to -0.10 | coals with the frying pan, its handle towards you |
 | -0.06 to 0.12 | -0.7 to -0.5 | a bowl, in front of the pot |
-| 0.64 to 0.81 | -0.4 to -0.2 | the bowl of walnuts, between pan and crates |
+| 0.64 to 0.81 | -0.07 to 0.11 | the bowl of walnuts, beside the jugs |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
 | 0.70 to 1.50 | -0.72 to -0.25 | the manqal. The four big crates stand in the pantry |
+| 1.55 to 1.66 | -0.14 to -0.02 | the clay jar with four narrow irons for shrimps and chunks |
 | -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
 | 0.56 at the start | -0.60 | the kitten. It has no place of its own: it sits wherever it is free, hides nothing and makes room, so don't plan round it |
 | -0.85 to 0.80 | 0.38 to 0.72 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their slips and coins |
@@ -219,5 +220,16 @@ What stands still gets the sky, the sun and the fire from `look/evening.gdshader
 - Sounds: `python3 tools/sound/tripod.py RECORDINGS`, sources in `tripod/sound/SOURCES.md`.
 - `tests/pot_two.sh`: two players see the same swing (run it alone). In tests, `OnTable.ladle(kitchen)` lays the ladle on the table first.
 
+### Day and night
+A day lasts 20 minutes: morning 4, day 6, evening 7, night 3 (`PARTS` in `day/day.gd`). The host's clock counts, friends follow it.
+- Ask `Day.hour`, `Day.number`, `Day.part()`. Signals of the node "Day": `began(part)`, `dawned(number)`. `to_morning()` lets the night fly by, `set_to(hour)` puts the clock there. Nothing in the kitchen waits for it. In tests it stands still at 7.2.
+- For looking at it: the host holds T and the hours fly. That is not part of the game and can go (`SPIN`).
+- What each hour looks like: `TABLE` in `look/hours.gd`, one row for an hour, everything in between is mixed. `look/night.gd` hands it to the sky, the mist, the lamps and all materials.
+- The shade of trees, leaves and the cart comes from 16 pictures of the place as the sun sees it (`assets/place/sun.png`). **After every change of `place.glb`, `leaves.png` or `cart.glb`** take them again, about 20 seconds: `godot res://tests/bake_sun.tscn` and then `godot --headless --import`. `tests/day.tscn` complains when that was forgotten. Its way over the camp is in `look/sun.gd`; the moon takes the same way.
+- Cooks and travelers throw a shade on the ground from the sun and the fire (`past_people` in `look/evening.gdshaderinc`, filled in by `day/day.gd`).
+- `day/voices.gd` says who is heard in the forest at which hour.
+- Two traps of this renderer: colours go to the screen as they are written, only `FOG` is still put through the screen's curve, so `air_to()` takes it out first. And depth runs from 1 (near) to -1 (far) in `POSITION.z`.
+- On a phone the light beams switch themselves off when the picture stays under 27 a second for some seconds.
+
 ## Sounds
-None yet. Only cuts of real CC0 recordings may go in, each with its recording, author, link and licence in a list. Nothing made by code or by AI. The first sounds were made by code and are out; their script is in `../archive/sounds-made-by-code/`.
+In `assets/sound/`, cut by `tools/sound/cut.py`; the sources are listed there. Only cuts of real CC0 recordings may go in, each with its recording, author, link and licence in a list. Nothing made by code or by AI. The first sounds were made by code and are out; their script is in `../archive/sounds-made-by-code/`.

@@ -163,6 +163,10 @@ func cut(dir: Vector3, d: float) -> Dictionary:
 				next[from].append(to)
 			else:
 				next[from] = [to]
+	if next.is_empty():                                     # the blade goes through the gap between two parts that don't touch
+		a.weigh()
+		b.weigh()
+		return {over = a, under = b, loops = []}
 	var loops := _loops(next)
 	if loops.is_empty():
 		return {}

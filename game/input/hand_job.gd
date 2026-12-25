@@ -110,3 +110,8 @@ func busy() -> bool:
 ## Asked when it is over: a click that meant "take this" gives it back here, and the empty hand takes it
 func grabs() -> Item:
 	return null
+
+
+## Under a finger the hand goes where the finger is, a mouse only moves it along: the place on this plane the finger points at, or null
+func under_finger(plane: Plane) -> Variant:
+	return plane.intersects_ray(f.cook.camera.project_ray_origin(f.at), f.cook.camera.project_ray_normal(f.at)) if f.by_finger else null

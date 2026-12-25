@@ -98,6 +98,8 @@ const ALL := {
 	sugar = {tastes = {sweet = 50.0}, fills = 0.5, gives = 1.0},
 	black_pepper = {tastes = {spicy = 90.0, fragrant = 40.0}, fills = 0.0, gives = 1.0},
 	turmeric = {tastes = {bitter = 20.0, fragrant = 60.0}, fills = 0.0, gives = 1.0},
+	onion_sumac = {tastes = {sour = 6.0, spicy = 2.5, savoury = 2.0, fragrant = 5.0}, wet = 80.0, fills = 0.6, gives = 0.6, fresh = true},      # raw rings rubbed with sumac
+	pickles = {tastes = {salt = 1.8, sour = 9.0, spicy = 1.0}, wet = 90.0, fills = 0.5, gives = 0.6, fresh = true},      # turnip and cucumber out of salt water, pink from beetroot
 	sumac = {tastes = {sour = 60.0, fragrant = 20.0}, fills = 0.0, gives = 1.0},
 	cumin = {tastes = {fragrant = 130.0, bitter = 15.0}, fills = 0.0, gives = 1.0},
 	coriander_seed = {tastes = {fragrant = 90.0}, fills = 0.0, gives = 1.0},
@@ -115,7 +117,7 @@ const ALL := {
 }
 
 ## what is called differently somewhere in the game
-const SAME := {meat = "beef", loaf_1 = "bread", loaf_2 = "bread", beet = "beetroot", green = "parsley"}
+const SAME := {meat = "beef", loaf_1 = "bread", loaf_2 = "bread", beet = "beetroot", green = "parsley", carp_open = "carp", bunni = "carp", small_fish = "carp"}
 
 static var _lines := {}
 
