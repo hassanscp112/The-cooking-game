@@ -1091,7 +1091,8 @@ func clear_cooks() -> void:
 
 
 func _gone(who: int) -> void:
-	drop_cook(who)
+	if who != me():                                          # your own old line, after a cut: you are back already, `become` makes you a new cook
+		drop_cook(who)
 
 
 func drop_cook(who: int) -> void:
