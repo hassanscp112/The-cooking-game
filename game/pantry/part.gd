@@ -61,12 +61,6 @@ var shapes := {
 	pumpkin = {from = 0.0000, to = 0.0691, volume = 8.962e-04, spine = [Vector3(0.0000, 0.0000, 0.0500), Vector3(0.0000, 0.0000, 0.0572), Vector3(0.0000, 0.0000, 0.0642), Vector3(0.0000, 0.0000, 0.0673), Vector3(0.0000, 0.0000, 0.0703), Vector3(0.0000, 0.0000, 0.0721), Vector3(0.0000, 0.0000, 0.0728), Vector3(0.0000, 0.0000, 0.0735), Vector3(0.0000, 0.0000, 0.0731), Vector3(0.0000, 0.0000, 0.0724), Vector3(0.0000, 0.0000, 0.0716), Vector3(0.0000, 0.0000, 0.0691), Vector3(0.0000, 0.0000, 0.0666), Vector3(0.0000, 0.0000, 0.0627), Vector3(0.0000, 0.0000, 0.0575), Vector3(0.0000, 0.0000, 0.0405)]},
 }
 
-## what flows out of the cruet and the honey pot, see brew.gd
-var drinks := {
-	oil = {colour = Color(0.93, 0.72, 0.20), tint = 0.8, thick = 0.12, fat = 1.0, cloud = 0.12},
-	honey = {colour = Color(0.80, 0.48, 0.10), tint = 2.0, thick = 0.75, fat = 0.0, cloud = 0.25},
-}
-
 ## rack: Vector2(column from the left, step from the front)
 var crates := {
 	salt = {thing = "salt_cellar", at = Vector3(0.17, -0.505, 0)},

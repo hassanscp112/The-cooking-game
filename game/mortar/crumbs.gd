@@ -7,7 +7,7 @@ extends Node3D
 const SHAPES := ["ball", "pea", "seed", "pod", "clove", "half", "shard", "lump", "flake", "shell", "leaf", "nut", "heap", "speck"]
 const HEAP := 12                                             # this one is round, not long
 const MANY := 260                                            # of one shape, everywhere together
-const MANY_SPECKS := 700
+const MANY_SPECKS := 1000
 const NONE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 
 
@@ -40,7 +40,7 @@ class Grain:
 	var to: Object                                           # in the air: the vessel it is meant for
 	var secs := 0.0
 	var dust := false                                        # only for the eye, it weighs nothing
-	var low := 0.0                                           # a speck in the air: so high is what it falls on, in the world
+	var low := 0.0                                           # a speck in the air: so high is what it falls on, in the world. In a vessel: so high it lies among the food
 
 	func r() -> float:
 		return (size.x + size.y * 2.0) / 3.0 * (0.55 + 0.45 * flat)

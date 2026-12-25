@@ -13,6 +13,7 @@ class_name Crush
 ## dense   grams in a millilitre once it is crushed
 ## one     grams that one of them stands for: small seeds are shown a little too big and too few
 ## grind   how well it gives in to rubbing instead of pounding (1 as well as the others)
+## dyes    crushed it colours everything around it, so many times as strongly as its weight
 ## speck   dark bits of its skin stay in the powder, 0..1
 ## spills  another kind that falls out of it when it opens: [kind, how many]
 
@@ -23,7 +24,7 @@ static var KINDS := {
 	sesame = {shape = "seed", size = Vector2(0.0024, 0.0012), skin = 0, colour = Color("dcc48d"), inside = Color("c9a878"), hard = 0.5, into = [], hop = 0.3, water = 0.03, oil = 0.50, dense = 0.80, one = 0.16},
 	sumac = {shape = "ball", size = Vector2(0.0028, 0.0025), skin = 1, colour = Color("84262a"), inside = Color("8f2a28"), hard = 0.5, into = [["shard", 2, 0.66]], hop = 0.5, water = 0.10, oil = 0.02, dense = 0.40, one = 0.12, speck = 0.35},
 	salt = {shape = "shard", size = Vector2(0.0026, 0.0024), skin = 0, colour = Color("e4e0d6"), inside = Color("eeebe4"), hard = 0.5, into = [], hop = 0.5, water = 0.0, oil = 0.0, dense = 1.10, one = 0.20},
-	saffron = {shape = "seed", size = Vector2(0.0085, 0.0005), skin = 2, colour = Color("a3230f"), inside = Color("d4641c"), hard = 0.4, into = [], hop = 0.0, water = 0.08, oil = 0.0, dense = 0.30, one = 0.02},
+	saffron = {shape = "seed", size = Vector2(0.0085, 0.0005), skin = 2, colour = Color("a3230f"), inside = Color("d4641c"), hard = 0.4, into = [], hop = 0.0, water = 0.08, oil = 0.0, dense = 0.30, one = 0.02, dyes = 60.0},
 	cardamom = {shape = "seed", size = Vector2(0.0092, 0.0042), skin = 2, colour = Color("8a9659"), inside = Color("b9b483"), hard = 1.0, into = [["flake", 2, 0.75], ["flake", 2, 0.5]], hop = 0.6, water = 0.08, oil = 0.05, dense = 0.40, one = 0.22, spills = ["cardamom_seed", 5]},
 	cardamom_seed = {shape = "shard", size = Vector2(0.0019, 0.0017), skin = 1, colour = Color("33241a"), inside = Color("6d5a45"), hard = 0.5, into = [], hop = 0.8, water = 0.08, oil = 0.05, dense = 0.50, one = 0.05},
 	chili = {shape = "pod", size = Vector2(0.0200, 0.0052), skin = 1, colour = Color("8a1c10"), inside = Color("b8431c"), hard = 0.7, into = [["flake", 4, 0.34], ["flake", 2, 0.62]], hop = 0.3, water = 0.08, oil = 0.05, dense = 0.38, one = 0.55},
@@ -32,7 +33,7 @@ static var KINDS := {
 	chickpea_raw = {shape = "pea", size = Vector2(0.0073, 0.0068), skin = 0, colour = Color("dcc286"), inside = Color("e2ca8c"), hard = 1.2, into = [["half", 2, 0.95], ["shard", 3, 0.62], ["shard", 2, 0.6]], hop = 0.7, water = 0.22, oil = 0.05, dense = 0.90, one = 1.5},
 	garlic = {shape = "clove", size = Vector2(0.0125, 0.0066), skin = 0, colour = Color("e6dcc0"), inside = Color("eee8d2"), hard = 0.8, into = [["lump", 3, 0.66], ["lump", 2, 0.62]], hop = 0.0, flat = 0.38, water = 0.58, oil = 0.0, dense = 1.0, one = 3.0},
 	walnut = {shape = "nut", size = Vector2(0.0120, 0.0075), skin = 1, colour = Color("a87a43"), inside = Color("dcc391"), hard = 0.8, into = [["shard", 3, 0.62], ["shard", 3, 0.6]], hop = 0.4, water = 0.04, oil = 0.42, dense = 0.75, one = 2.0},
-	leaf = {shape = "leaf", size = Vector2(0.0125, 0.0080), skin = 4, colour = Color("6f9e40"), inside = Color("4c7a2a"), hard = 1.0, into = [["leaf", 2, 0.66], ["leaf", 2, 0.6]], hop = 0.0, water = 0.72, oil = 0.0, dense = 0.90, one = 0.35, grind = 1.8},
+	leaf = {shape = "leaf", size = Vector2(0.0125, 0.0080), skin = 4, colour = Color("6f9e40"), inside = Color("4c7a2a"), hard = 1.0, into = [["leaf", 2, 0.66], ["leaf", 2, 0.6]], hop = 0.0, dyes = 2.6, water = 0.72, oil = 0.0, dense = 0.90, one = 0.35, grind = 1.8},
 	# ---- pastes that are poured in: never whole
 	tahini = {shape = "lump", size = Vector2(0.006, 0.004), skin = 7, colour = Color("cdb283"), inside = Color("cdb283"), hard = 0.1, into = [], hop = 0.0, water = 0.02, oil = 0.56, dense = 1.0, one = 1.0},
 	yogurt = {shape = "lump", size = Vector2(0.006, 0.004), skin = 7, colour = Color("eeeadd"), inside = Color("eeeadd"), hard = 0.1, into = [], hop = 0.0, water = 0.62, oil = 0.04, dense = 1.0, one = 1.0},

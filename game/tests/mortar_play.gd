@@ -6,6 +6,10 @@ extends "res://tests/play.gd"
 ##   pound N, grind TURNS     hits and circles without a hand
 ##   stand, at X Z [S]        at my table; look at a place on it
 ##   lump VESSEL ML           some of what is in the mortar falls into another vessel
+##   chop KIND TIMES VESSEL   one of it, cut again and again by itself, falls into a vessel
+##   liquid VESSEL WHAT ML    poured in from above
+##   dish VESSEL              what the judges would read about it
+##   sauce VESSEL TURNS       the spoon turns in it without a hand
 ##   cost                     what the busy scripts take
 
 
@@ -36,6 +40,55 @@ func _do(c: String) -> void:
 			var t := main.kitchen.bring_table(Mortars.SPOT)
 			var q := t.out(Vector2(float(w[1]), float(w[2])))
 			await super._do("to %f %f %f %s" % [q.x, t.top, q.y, w[3] if w.size() > 3 else "0.35"])
+		"chop":
+			var v := thing(w[3])
+			var k := main.kitchen
+			var at := v.global_position + Vector3.UP * 0.5
+			var o := k.make(w[1], k.new_id(), Transform3D(Basis(), at)) as Food
+			o.freeze = true
+			var all: Array[Food] = [o]
+			seed(5)
+			for n in int(w[2]):                              # always the biggest one
+				all.sort_custom(func(a: Food, b: Food) -> bool: return a.volume() > b.volume())
+				var half: Array = all[0].box()
+				var i := (half[0] as Vector3).max_axis_index()
+				var side: Vector3 = all[0].global_basis * (half[1] as Basis)[i]
+				var pc: Food = k.get_node("Cuts").part(all[0], side, all[0].global_transform * all[0].heart() + side * randf_range(-0.002, 0.002))
+				if pc:
+					pc.freeze = true
+					all.append(pc)
+			for n in all.size():
+				var a := n * 2.4
+				all[n].freeze = false
+				all[n].global_position = v.global_position + Vector3(cos(a) * 0.035, 0.10 + 0.022 * n, sin(a) * 0.035)
+				all[n].linear_velocity = Vector3.ZERO
+			print("CHOPPED ", all.size())
+		"liquid":
+			part().pour_in(thing(w[1]), {w[2]: float(w[3])}, 18.0, thing(w[1]).global_position + Vector3(0.02, 0.05, 0.0))
+		"drip":                                              # drip VESSEL WHAT ML TIMES: a little, work it in, a little ...
+			for n in int(w[4]):
+				await _do("liquid %s %s %s" % [w[1], w[2], w[3]])
+				await _do("grind 1.5")
+		"dish":
+			var d := Dish.of(main.kitchen, thing(w[1]))
+			for n: String in ["colour", "parts"]:
+				d.erase(n)
+			print("DISH ", d)
+		"mix":
+			print("MIX ", part().mix_of(thing(w[1])))
+		"sauce":
+			var v := thing(w[1])
+			var m := part().bed(v)
+			var r := m.reach * 0.42
+			var was := Vector2(r, 0)
+			var many := int(float(w[2]) * 24)
+			for n in many:
+				var to := Vector2.from_angle(TAU * n / 24.0) * r * (0.45 + 0.55 * absf(sin(n * 0.11)))
+				part().draw(v, was, to, Mortars.FOLD)
+				was = to
+				if n % 2 == 0:
+					await get_tree().process_frame
+			print("SAUCE wet %.2f runs %.2f seized %.2f whipped %.2f split %.2f" % [m.wetness(), m.runs(), m.seized(), m.whipped(), m.split])
 		"heights":                                           # across the middle, millimetres
 			var m := part().bed(thing(w[1]))
 			var t := ""

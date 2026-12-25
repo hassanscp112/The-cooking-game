@@ -82,6 +82,9 @@ func _init(v: Item, c: Crumbs) -> void:
 			_spots.append(i)
 		else:
 			_outside.append(i)
+	_holds = 0.0
+	for i in _spots:
+		_holds += maxf(0.0, _brim - 0.010 - ground[i]) * cell * cell * 1e6
 	for i in N * N:
 		if _in[i] == 0 and _at(i).length() < reach + cell * 1.6:
 			var best := -1
@@ -360,9 +363,33 @@ func press(x: float, z: float, low: float, r: float, ahead := Vector2.ZERO) -> f
 	if gone > 0.0 and sum > 0.0:
 		for q in range(0, ring.size(), 2):
 			h[int(ring[q])] += gone * ring[q + 1] / sum
+	if gone > 0.0:
+		_comb()
 	_dirty = _dirty or gone > 0.0
 	_run = maxi(_run, _spots.size() * 2)
 	return gone * cell * cell * 1e6
+
+
+var _edge := PackedInt32Array()                              # neighbours along the wall: this one, that one, this one ...
+
+## what was pushed up the wall stands in an even line there, not in teeth
+func _comb() -> void:
+	if _edge.is_empty():
+		var rim := {}
+		for i in _spots:
+			if _at(i).length() > reach - cell * 1.7:
+				rim[i] = true
+		for i: int in rim:
+			for j: int in [i + 1, i + N - 1, i + N, i + N + 1]:
+				if rim.has(j):
+					_edge.append_array([i, j])
+	for n in 2:
+		for q in range(0, _edge.size(), 2):
+			var i := _edge[q]
+			var j := _edge[q + 1]
+			var d := clampf((ground[i] + h[i] - ground[j] - h[j]) * 0.22, -h[j] * 0.5, h[i] * 0.5)
+			h[i] -= d
+			h[j] += d
 
 
 ## how steep it can stand, and how fast it gives way
@@ -515,9 +542,37 @@ func take_in(g: Crumbs.Grain, p: Vector3, v: Vector3) -> void:
 	g.home = self
 	g.p = p
 	g.v = v
+	g.low = 0.0
 	g.still = 0
 	g.looked = 0
 	grains.append(g)
+
+
+## a piece of food burst under the pestle: so many grams of it, in lumps
+func burst(kind: String, grams: float, at: Vector3, done: float, seed_: int) -> void:
+	changes += 1
+	_rng.seed = seed_
+	var c: Dictionary = Crush.KINDS[kind]
+	var had := float(parts().get(kind, 0.0))
+	cooked[kind] = lerpf(float(cooked.get(kind, done)), done, grams / maxf(had + grams, 0.01))
+	var n := clampi(ceili(grams / float(c.one)), 1, 14)
+	var each := grams / n
+	var big := clampf(pow(each / float(c.one), 1.0 / 3.0), 0.5, 1.5)
+	for k in n:
+		var g := crumbs.make(kind, "lump", (c.size as Vector2) * big * _rng.randf_range(0.85, 1.12), each)
+		var a := k * 2.39996
+		var d := 0.020 * sqrt((k + 0.3) / n)
+		g.b = Basis.from_euler(Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU)
+		g.flat = 0.8
+		take_in(g, at + Vector3(cos(a) * d, 0.004 * (k % 3), sin(a) * d), Vector3(cos(a) * 0.25, _rng.randf_range(0.1, 0.4), sin(a) * 0.25))
+	crumbs_wet(kind)
+
+
+func crumbs_wet(kind: String) -> void:
+	for g in grains:
+		if g.kind == kind and float(Crush.KINDS[kind].water) > 0.4:
+			g.wet = maxf(g.wet, 0.5)
+			crumbs.paint(g)
 
 
 func wake(x: float, z: float, r: float) -> void:
@@ -559,7 +614,7 @@ func _roll(dt: float) -> void:
 		var ny := 1.0 / sqrt(1.0 + m * m)
 		var c := clampi(roundi((p.x + reach) / cell), 0, N - 1) + clampi(roundi((p.z + reach) / cell), 0, N - 1) * N
 		var bed := h[c]
-		var in_ := (lerpf(_floor[i], _floor[i + 1], t - i) + bed - minf(bed, r * 0.35) - p.y) * ny + r * 0.86
+		var in_ := (lerpf(_floor[i], _floor[i + 1], t - i) + bed - minf(bed, r * 0.35) + g.low - p.y) * ny + r * 0.86
 		if in_ > 0.0:
 			touch = true
 			up = Vector3(-p.x / maxf(d, 0.0001) * m, 1.0, -p.z / maxf(d, 0.0001) * m) * ny
@@ -755,6 +810,8 @@ func _to_fine(g: Crumbs.Grain) -> void:
 	mill = lerpf(mill, 0.12, clampf(g.grams / maxf(was + g.grams, 0.001), 0.0, 1.0))
 	var c := g.colour.lerp(g.inside, 0.5)
 	var ml := g.grams * Crush.room(g.kind)
+	if (Crush.KINDS[g.kind] as Dictionary).has("dyes"):
+		_tone(g.colour, g.grams / maxf(was + g.grams, 0.01) * float(Crush.KINDS[g.kind].dyes))
 	lay(g.p.x, g.p.z, ml * 0.5, c)
 	for k in 2:                                              # it sprays apart, it doesn't lie there as a dot
 		var a := _rng.randf() * TAU
@@ -1124,6 +1181,23 @@ func _exit_tree() -> void:
 
 
 # ---------------------------------------------------------------- how it looks
+
+## Leaves and seeds lie among the food in a salad, not all below it. `pile`: (place) -> how high the food stands there over the floor
+func among(at: Vector2, r: float, pile: Callable, again := true) -> void:
+	for g in grains:
+		var q := Vector2(g.p.x, g.p.z)
+		if q.distance_to(at) < r and (again or g.low == 0.0):
+			g.low = float(pile.call(q)) * _rng.randf_range(0.25, 1.05)
+			g.still = 0
+
+
+## more than it can hold: this much stands over its rim, millilitres
+func too_much() -> float:
+	return maxf(0.0, volume() - _holds)
+
+
+var _holds := 1000.0
+
 
 func _dress(w: Hollow) -> void:
 	if not _nets.has(N):

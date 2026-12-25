@@ -84,7 +84,7 @@ void fragment() {
 	vec4 up = vec4(f1.r, f2.r, f3.r, f4.r) - (a.r + b.r + c1.r + d.r) * 0.25;
 	up = mix(min(up, vec4(0.0)), up, smoothstep(vec4(0.5), vec4(2.0), vec4(f1.g, f2.g, f3.g, f4.g)));       // the bare wall doesn't count
 	float deep_ = dot(up, vec4(0.25)) * 0.001 / (w * 2.0 * reach);
-	c *= clamp(1.0 - 1.5 * deep_ - 0.25 * low, 0.42, 1.22);    // hollows are darker, ridges lighter
+	c *= clamp(1.0 - 1.15 * deep_ - 0.25 * low, 0.52, 1.20);    // hollows are darker, ridges lighter
 	c *= 1.0 - speck * step(skin(p * 1.7 + 0.37, vec2(1.0, 1.0)), 0.77);
 	float o = smoothstep(0.0002, 0.0009, pool);                  // the edge of a pool, and what is below it shows through
 	vec3 deep = film * mix(1.0, 0.62, smoothstep(0.001, 0.009, pool));

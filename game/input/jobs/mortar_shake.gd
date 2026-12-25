@@ -1,10 +1,11 @@
 extends HandJob
-## A little bowl of spices over the mortar, or over any other vessel. A click lets a few fall, keep pressing and they trickle,
+## A little bowl of spices over the mortar, over any other vessel or over food. A click lets a few fall, keep pressing and they trickle,
 ## pull down and they pour.
 
 const LEAN := 0.80               # it leans so far by itself while you press
 
 var _on: Item
+var _spot := Vector3.ZERO        # on a piece of food: the place you meant
 var _tip := 0.0
 var _pull := 0.0
 var _shown := Vector2.ZERO
@@ -22,6 +23,9 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	var it := hit.collider as Item
 	var v := it if it and it.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
+	if it and it != held and it.card.get("food", false) and not it.is_vessel() and (v == null or not part.beds.has(v.id)):
+		_spot = hit.position
+		return it
 	if v == null or v == held or part.stocks.has(v.id) or v.round_part() < 0.06:
 		return null
 	return v
@@ -54,6 +58,8 @@ func _over(tip: float) -> Transform3D:
 	var w: Array = it.card.solid[0].wall[-1]
 	var b := Basis(Vector3.UP.cross(to).normalized(), tip) * level
 	var lip := b * (level.inverse() * to * float(w[0]) + Vector3.UP * float(w[1]))
+	if not _on.is_vessel():
+		return Transform3D(b, Vector3(_spot.x, maxf(_spot.y, _on.global_position.y) + 0.09, _spot.z) - lip)
 	var there := _on.global_position - to * minf(0.03, _on.round_part() * 0.4)
 	if _on.card.has("hangs"):
 		there += see * Vector3(0.05, 0, 0.13)
@@ -62,7 +68,7 @@ func _over(tip: float) -> Transform3D:
 
 
 func work_at() -> Vector3:
-	return _on.global_position + Vector3.UP * minf(0.10, f.cook.kitchen.rim_of(_on) - _on.global_position.y)
+	return _on.global_position + Vector3.UP * minf(0.10, f.cook.kitchen.rim_of(_on) - _on.global_position.y) if _on.is_vessel() else _spot
 
 
 func near() -> float:

@@ -243,7 +243,7 @@ func _fall(id: int, v: Item, at: Vector3) -> void:
 
 ## a lump of soft mass that can fly through the air and lands in a Mash
 func as_lump(what: Dictionary) -> Crumbs.Grain:
-	if float(what.ml) <= 0.02:
+	if float(what.get("ml", 0.0)) <= 0.02:
 		return null
 	var most := "salt"
 	var all := 0.0
@@ -365,7 +365,7 @@ func rain(mix: Dictionary, colour: Color, mill: float, from: Vector3, at: Vector
 		crumbs.paint(g)
 		crumbs.fly(g, from + Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * 0.004, part.toward(from, on.at), null)
 		g.low = on.at.y
-		g.to = o if o and o.card.get("food", false) else null
+		g.to = o if o and (o.card.get("food", false) or o.is_vessel() and not part.beds.has(o.id)) else null
 	for id: int in hit:
 		var o := kitchen.thing(id)
 		var some := {}
@@ -404,10 +404,134 @@ func below(p: Vector3) -> Dictionary:
 		if m:
 			var l := v.global_transform.affine_inverse() * p
 			return {at = v.global_transform * Vector3(l.x, m.top_at(l.x, l.z), l.z), item = v}
-		return {at = Vector3(p.x, kitchen.rim_of(v) - 0.03, p.z), item = v}
+		return {at = Vector3(p.x, maxf(surface(v), kitchen.rim_of(v) - 0.12) if surface(v) > -INF else kitchen.rim_of(v) - 0.03, p.z), item = v}
 	if hit.is_empty():
 		return {at = p + Vector3.DOWN * 0.5}
 	return {at = hit.position, item = o} if o else {at = hit.position}
+
+
+## how high the soup stands in there, in the world. -INF: there is none
+func surface(v: Item) -> float:
+	var l := kitchen.get_node_or_null("Liquids") as Liquids
+	return l.tops[v.id].high if l and l.brews.has(v.id) and l.brews[v.id].amount() > 3.0 and l.tops.has(v.id) and l.tops[v.id].visible else -INF
+
+
+var _afloat := []                                             # [grain, vessel, seconds left]
+
+## It lies on the soup, drifts about with it, and after a while it is gone: it has gone soft or sunk
+func swims(g: Crumbs.Grain, v: Item) -> void:
+	crumbs.flying.erase(g)
+	if surface(v) == -INF or g.mix or g.size.y > 0.0045 or _afloat.size() > 160:         # heavy: it goes under at once
+		crumbs.drop(g)
+		return
+	g.p = v.global_transform.affine_inverse() * g.p
+	g.v = Vector3(-g.p.z, 0, g.p.x) * _rng.randf_range(0.10, 0.35) + Vector3(_rng.randfn(), 0, _rng.randfn()) * 0.004
+	g.to = null
+	_afloat.append([g, v, _rng.randf_range(5.0, 10.0), g.size])
+
+
+func _drift(dt: float) -> void:
+	for a: Array in _afloat.duplicate():
+		var g: Crumbs.Grain = a[0]
+		var v: Item = a[1] if is_instance_valid(a[1]) else null
+		a[2] -= dt
+		var top := surface(v) if v and kitchen.thing(v.id) == v else -INF
+		if a[2] <= 0.0 or top == -INF or v.global_basis.y.y < 0.95:
+			crumbs.drop(g)
+			_afloat.erase(a)
+			continue
+		g.v += Vector3(-g.p.z, 0, g.p.x) * dt * 0.05
+		g.v *= 1.0 - minf(1.0, dt * 0.5)
+		g.p += g.v * dt
+		var far := Vector2(g.p.x, g.p.z).length()
+		var most := v.round_part() * 0.84
+		if far > most:
+			g.p.x *= most / far
+			g.p.z *= most / far
+		g.size = (a[3] as Vector2) * smoothstep(0.0, 2.0, a[2])
+		var at := v.global_transform * g.p
+		at.y = top + g.size.y * 0.3
+		var b := g.b
+		crumbs.place(g, Transform3D(Basis(), at - g.p))
+		g.b = b
+
+
+## Something soft or powdery from a bowl sticks to a piece of food that was turned over in it
+func cling(o: Item, colour: Color, ml: float, wet: bool) -> void:
+	for k in clampi(int(ml * 9.0), 2, 6):
+		var on := _skin_of(o)
+		var g := crumbs.make("pepper", "speck", Vector2.ONE * (_rng.randf_range(0.0024, 0.0042) if wet else _rng.randf_range(0.0010, 0.0019)), 0.0)
+		if wet:
+			g.size.y *= 0.40
+		g.skin = 7 if wet else 6
+		g.wet = 0.6 if wet else 0.0
+		g.colour = colour.lightened(_rng.randf() * 0.12)
+		crumbs.paint(g)
+		g.b = _upright(on[1]) * Basis(Vector3.UP, _rng.randf() * TAU)
+		g.p = on[0] + on[1] * g.size.y * 0.3
+		_stick(g, o)
+
+
+## a good dab of paste on it, near this place in its own space
+func dab(o: Item, p: Vector3, down: Vector3, got: Dictionary) -> void:
+	var on := _skin_of(o, p + down * 0.02)
+	var r := pow(float(got.ml) * 1e-6 * 0.24, 1.0 / 3.0)
+	for k in 6:
+		var g := crumbs.make("pepper", "speck", Vector2(r * _rng.randf_range(0.6, 0.95), r * _rng.randf_range(0.30, 0.50)), 0.0)
+		g.skin = 7
+		g.wet = 0.6
+		g.colour = (got.colour as Color).lightened(_rng.randf() * 0.06)
+		crumbs.paint(g)
+		g.b = _upright(on[1])
+		var a := k * 2.4
+		g.p = on[0] + g.b * Vector3(cos(a), 0, sin(a)) * r * (0.80 if k else 0.0)
+		_stick(g, o)
+
+
+static func _upright(n: Vector3) -> Basis:
+	return Basis(Quaternion(Vector3.UP, n)) if n.y > -0.98 else Basis(Vector3.RIGHT, PI)
+
+
+var _faces := {}                                              # number of a thing -> [its mesh, its corners, three for each face]
+
+## A place on its outside and which way that looks, in its own space. Anywhere, or the one that is nearest to `to`
+func _skin_of(o: Item, to := Vector3.INF) -> Array:
+	var mesh := o.skin.mesh
+	if not _faces.has(o.id) or _faces[o.id][0] != mesh:
+		_faces[o.id] = [mesh, mesh.get_faces() if mesh else PackedVector3Array()]
+	var f: PackedVector3Array = _faces[o.id][1]
+	if f.size() < 3:
+		return [Vector3.ZERO, Vector3.UP]
+	var many := f.size() / 3
+	var best := 0
+	var good := -INF
+	for k in 6 if to == Vector3.INF else mini(many, 400):
+		var i := (_rng.randi() % many if to == Vector3.INF or many > 400 else k) * 3
+		var is_ := (f[i + 1] - f[i]).cross(f[i + 2] - f[i]).length()      # big faces come up more often
+		if to != Vector3.INF:
+			is_ = -(o.skin.transform * ((f[i] + f[i + 1] + f[i + 2]) / 3.0)).distance_squared_to(to)
+		if is_ > good:
+			good = is_
+			best = i
+	var u := _rng.randf()
+	var w := _rng.randf()
+	if u + w > 1.0:
+		u = 1.0 - u
+		w = 1.0 - w
+	var p := f[best] + (f[best + 1] - f[best]) * u + (f[best + 2] - f[best]) * w
+	var n := (f[best + 2] - f[best]).cross(f[best + 1] - f[best])
+	return [o.skin.transform * p, (o.skin.transform.basis * n).normalized() if n.length_squared() > 0.0 else Vector3.UP]
+
+
+func _stick(g: Crumbs.Grain, o: Item) -> void:
+	if not specks.has(o.id):
+		specks[o.id] = []
+	var all: Array = specks[o.id]
+	if all.size() >= SPECKS:                                 # enough to see it: the oldest makes room
+		crumbs.drop(all.pop_front())
+	g.to = null
+	all.append(g)
+	crumbs.place(g, o.drawn())
 
 
 ## a speck has come down
@@ -417,17 +541,13 @@ func lands(g: Crumbs.Grain) -> void:
 	if o == null:
 		crumbs.drop(g)
 		return
-	if not specks.has(o.id):
-		specks[o.id] = []
-	var all: Array = specks[o.id]
-	if all.size() >= SPECKS:                                 # enough to see it: the oldest makes room
-		crumbs.drop(all.pop_front())
+	if o.is_vessel():
+		swims(g, o)
+		return
 	var at := o.drawn()
 	g.p = at.affine_inverse() * Vector3(g.p.x, g.low, g.p.z)
 	g.b = at.basis.inverse() * g.b
-	g.to = null
-	all.append(g)
-	crumbs.place(g, at)
+	_stick(g, o)
 
 
 # ---------------------------------------------------------------- every frame
@@ -437,6 +557,7 @@ static func _sum(d: Dictionary) -> float:
 
 
 func _process(dt: float) -> void:
+	_drift(dt)
 	for id: int in loads.keys():
 		var it := kitchen.thing(id)
 		if it == null:
@@ -463,6 +584,7 @@ func _process(dt: float) -> void:
 				crumbs.drop(g)
 			specks.erase(id)
 			_was.erase(id)
+			_faces.erase(id)
 			continue
 		var at := it.drawn()
 		if _was.get(id) != at:
@@ -496,3 +618,6 @@ func wipe() -> void:
 			crumbs.drop(g)
 	specks.clear()
 	_was.clear()
+	for a: Array in _afloat:
+		crumbs.drop(a[0])
+	_afloat.clear()
