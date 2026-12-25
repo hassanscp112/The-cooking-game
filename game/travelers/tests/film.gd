@@ -7,6 +7,8 @@ extends Node
 ## thing KIND [X Z] glass, tray, plate, skewer or something real like loaf_1, on the counter       tray [N]  a cook brings N glasses over
 ## judge FACE EATS COINS [minds]   somebody takes orders and says how the food is: judge salty half 3 (eats: spits, half, all, bounce)
 ## gifts YAW KIND ID ...   they stand in a row, each with that bundle from evening/worth.gd on its back
+## fish [DONE BROWN]   a grilled carp on the big tray by the fire, when game/seafood/ is here
+## why             says what the travelers think of the big tray
 ## orders          the game's own slips, judging and coins
 ## late            whoever waits falls asleep now
 ## bring [KIND LEFT]  the cook holds the bowl out to it, or a glass, loaf_1, ..., in the right hand (0) or the left (1)                   say FACE    only the face
@@ -207,6 +209,14 @@ func _do(c: String) -> void:
 					t.lean = Vector3(0.40, 0, 0)
 					t.state = "bringing"
 					x += 0.95
+		"fish":                                         # fish [DONE BROWN]: a grilled carp lies on the big tray (game/seafood/)
+			(load("res://travelers/tests/things.gd") as GDScript).grilled(main.kitchen, float(w[1]) if w.size() > 1 else 1.0, float(w[2]) if w.size() > 2 else 0.5)
+		"why":                                          # why does nobody come to the big tray?
+			for it in main.kitchen.items:
+				if Feast.is_for(it):
+					var f: Variant = Feast.food(main.kitchen, it)
+					print("TRAY at %s quiet %.1f held %s up %.2f food %s left %s raw %s alone %.1f place %s" % [it.global_position, it.quiet, it.holders.size(), it.global_basis.y.y, f, f.left() if f else -1.0,
+							Dish.of(main.kitchen, it).get("raw", "?"), g._clock - float(g._alone.get(it.id, g._clock)), Feast.place(main.kitchen, it, [])])
 		"gifts":                                        # gifts YAW KIND LOOK_ID ...: the real bundles of game/evening/, one on each back
 			var e := main.kitchen.get_node("Evening")
 			e.set_process(false)
@@ -324,15 +334,15 @@ func _carry_over(it: Item, t: Traveler, left := 0) -> void:
 
 
 ## a stand-in for the orders, in place of the real ones
-func _till() -> Stand.Till:
+func _till() -> Stand.SomeTill:
 	var e := main.kitchen.get_node_or_null("Evening")
-	if e and not e is Stand.Till:
+	if e and not e is Stand.SomeTill:
 		main.kitchen.parts.erase(e)
 		e.name = "Real_Evening"
 		e.free()
 		e = null
 	if e == null:
-		e = Stand.Till.new()
+		e = Stand.SomeTill.new()
 		main.kitchen.add_child(e)
 	return e
 

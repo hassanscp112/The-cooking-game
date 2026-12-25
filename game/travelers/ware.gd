@@ -5,6 +5,8 @@ class_name Ware
 ##   eaten = {how = "scoop"}      from a plate that stays in the left hand or on its lap: the right hand brings it up in small bits
 ##   eaten = {how = "sip"}        drunk: a bowl, a glass. A bowl that holds only pieces and nothing wet is scooped by itself
 ##
+##   eaten = {how = "share"}      a big tray that stays where it stands: up to four gather round it and eat with their fingers, see feast.gd
+##
 ## All other values are optional, the ones below are used instead. Sizes in metres from the thing's own zero point, shares of a full one:
 ##
 ## first, sips   how much the first taste takes, and all the others
@@ -25,6 +27,7 @@ const WAYS := {
 	"sip": {high = 0.0735, wide = 0.084, first = 0.34, tip = 0.5, sips = [0.24, 0.22, 0.20], tips = [0.65, 0.65, 1.15], pause = Vector2(1.2, 2.2), sound = "slurp", loud = 0.6},
 	"bite": {first = 0.18, sips = [0.18, 0.18, 0.18, 0.14, 0.14], pause = Vector2(0.7, 1.4), sound = "bite", loud = 0.8, inside = null},
 	"scoop": {high = 0.030, wide = 0.080, first = 0.16, sips = [0.17, 0.17, 0.17, 0.17, 0.16], pause = Vector2(0.5, 1.2), sound = "grab", loud = 0.35, lump = Color(0.80, 0.70, 0.52)},
+	"share": {pause = Vector2(0.4, 1.3), lump = Color(0.90, 0.80, 0.62)},
 }
 ## things whose cards don't say it
 const KINDS := {

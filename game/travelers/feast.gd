@@ -1,0 +1,255 @@
+class_name Feast
+## One big dish for several: a fish on a tray. It stays where it stands, up to four gather round it, kneel down at a low table and pull it
+## apart with their fingers. A tray like that says `eaten = {how = "share"}` on its card. What lies on it belongs to another part of the
+## kitchen, which has
+##   fish_on(tray) -> the food (a Node3D), or null. The food itself has next_bite(from) -> Vector2, a place on it, (-1, -1) if nothing is
+##                    left; flat_spot(place) -> Vector3 in its own space; flake_colour(place); left(), 1 whole to 0 only bones
+##   bite(food, place, wide)    called by the host for every handful; that part tells the others by itself
+##
+## The host decides who comes and where to (guests.gd), every device plays it.
+
+const MOST := 4
+const HANDFULS := 6                        # after the first one
+const FROM_EDGE := 0.33                    # the middle of whoever kneels there, from the edge of the table
+const APART := 0.50
+const LOW := 0.80                          # a table lower than that is knelt at
+const ALONE := 2.5                         # so long nobody's hand has been near it: the cook has finished with it, seconds
+const NEAR := 0.42
+const WIDE := 0.040                        # a handful of fish, metres from its middle
+
+enum {STOPPED, HAD, NOTHING}
+
+
+static func is_for(it: Item) -> bool:
+	return it.card.get("eaten", {}).get("how", "") == "share"
+
+
+static func part(kitchen: Kitchen) -> Node:
+	for p in kitchen.parts:
+		if p.has_method("fish_on"):
+			return p
+	return null
+
+
+static func food(kitchen: Kitchen, tray: Item) -> Node3D:
+	var p := part(kitchen)
+	return p.fish_on(tray) if p and is_instance_valid(tray) else null
+
+
+## it stands there, there is something on it, and most of that isn't raw: a cook also carries a raw fish on a tray
+static func ready(kitchen: Kitchen, tray: Item) -> bool:
+	if tray.holders or tray.inside or tray.quiet < 0.35 or tray.global_basis.y.y < 0.95:
+		return false
+	var f := food(kitchen, tray)
+	return f != null and f.left() > 0.06 and float(Dish.of(kitchen, tray).get("raw", 0.0)) < 0.5
+
+
+static func hands_at(kitchen: Kitchen, tray: Item) -> bool:
+	for c: Cook in kitchen.cooks.values():
+		for h in c.hands:
+			if h.global_position.distance_to(tray.global_position) < NEAR:
+				return true
+	return false
+
+
+## The best free place round it: {at, yaw, edge: how far the table is before it, low: it kneels}. {}: there is none. `taken`: where others are
+static func place(kitchen: Kitchen, tray: Item, taken: Array) -> Dictionary:
+	var c := Vector2(tray.global_position.x, tray.global_position.z)
+	var t := kitchen.table_at(c)
+	var q := t.mine(c)
+	var fire := Vector2(Clearing.FIRE.x, Clearing.FIRE.z)
+	var best := {}
+	var least := INF
+	for n: Vector2 in [Vector2(0, 1), Vector2(0, -1), Vector2(1, 0), Vector2(-1, 0)]:
+		var across := Vector2(n.y, n.x).abs()
+		var out := t.half.dot(n.abs()) + FROM_EDGE
+		var wide := t.half.dot(across) - 0.08
+		for i in range(-4, 5):
+			var p := t.out(n * out + across * clampf(q.dot(across) + i * 0.17, -wide, wide))
+			var far := p.distance_to(c)
+			if p.distance_to(fire) < t.at.distance_to(fire):                             # there the cook looks after the next fish
+				far += 0.30
+			if far >= least or p.distance_to(c) > 1.0 or not Paths.open(p, FROM_EDGE - 0.06):
+				continue
+			if taken.any(func(o: Vector2) -> bool: return o.distance_to(p) < APART):
+				continue
+			if kitchen.cooks.values().any(func(k: Cook) -> bool: return Vector2(k.head.x, k.head.z).distance_to(p) < APART):
+				continue
+			least = far
+			var ahead := (t.out(t.mine(p) - n) - p).normalized() + (c - p).normalized()        # half to the table, half to the food
+			best = {at = Vector3(p.x, 0, p.y), yaw = Body.yaw_to(Vector3(ahead.x, 0, ahead.y)), edge = FROM_EDGE, low = t.top < LOW}
+	return best
+
+
+# ------------------------------------------------------------ what a traveler does there
+
+static func come(t: Traveler, tray: Item, at: Dictionary, what: Callable) -> void:
+	var run := t.new_run()
+	t.state = "gathering"
+	t.feast = {tray = tray, food = what, edge = at.edge, low = at.low}
+	t.breath = 1.0
+	t.lean = Vector3.ZERO
+	t.tilt = Vector3.ZERO
+	t.shrug = Vector2.ZERO
+	t.see(t._at_bowl)
+	if t._slept and not await t._startle(run): return
+	if t.is_down() and not await t._get_up(run): return
+	t.walk(t._to(at.at), at.yaw)
+	if not await t._arrived(run): return
+	if not await _down(t, run): return
+	t.state = "gathered"
+	t.gathered.emit()
+
+
+static func _down(t: Traveler, run: int) -> bool:
+	if t.feast.low and t.kneeling < 1.0:
+		t.kneel()
+		t.lean = Vector3(0.10, 0, 0)
+		if not await t.rest(0.35, run): return false
+		t.hands[1].go(rests.bind(t, 1), 0.7, Vector3(0, 0.05, 0))
+		t.hands[0].go(t.on_thigh.bind(0), 0.9)
+		if not await t._until(func() -> bool: return t.kneeling >= 1.0, run): return false
+	else:
+		t.hands[1].go(rests.bind(t, 1), 0.5, Vector3(0, 0.05, 0))
+	t.lean = Vector3.ZERO
+	return await t.rest(0.25, run)
+
+
+## at once, for a friend who comes later
+static func there(t: Traveler, tray: Item, at: Dictionary, what: Callable) -> void:
+	t.new_run()
+	t.feast = {tray = tray, food = what, edge = at.edge, low = at.low}
+	t.how = "share"
+	t.ware = Ware.of(tray)
+	t.stand_at(at.at, at.yaw)
+	t.kneeling = 1.0 if at.low else 0.0
+	for s in 2:
+		t.hands[s].jump(rests.bind(t, s))
+
+
+## the first handful, and what it thinks of it
+static func tastes(t: Traveler, what: String, eats: String, minds: bool) -> void:
+	var run := t.new_run()
+	t.why = what
+	t.eats = eats
+	t.minds = minds
+	t.how = "share"
+	t.ware = Ware.of(t.feast.tray)
+	if not await _down(t, run): return                                    # the news was quicker than its knees
+	t.state = "sharing"
+	t.see(t._at_bowl)
+	t.lean = Vector3(0.16, 0, 0)                                              # smells it
+	t.tilt = Vector3(-0.20, 0, 0)
+	if not await t.rest(0.70, run): return
+	t.lean = Vector3.ZERO
+	t.tilt = Vector3.ZERO
+	if await _handful(t, run) == STOPPED: return
+	t.see(null)
+	if not await t.rest(0.45, run): return
+	t._show(what)
+	t.thinks.emit(what)
+	if not await Moods.react(t, what, run): return
+	if minds and not await Moods.minds(t, run): return
+	if eats == "spits":
+		if not await Moods.spit(t, run): return
+		t.state = "done"
+		t.finished.emit(what)
+		return
+	await goes_on(t)
+
+
+static func goes_on(t: Traveler) -> void:
+	var run := t.new_run()
+	t.state = "sharing"
+	for i in HANDFULS:
+		if t.eats == "half" and i == HANDFULS / 2:
+			t.state = "done"
+			if not await Moods.ends(t, "half", t.why, run): return
+			t.finished.emit("half")
+			return
+		t.see([t._at_bowl, t.cook, t.fire][t._luck.randi() % 3])                # at the food, at the cook, into the fire
+		if not await t.rest(t._luck.randf_range(t.ware.pause.x, t.ware.pause.y) * (0.6 if t.eats == "bounce" else 1.0), run): return
+		var got: int = await _handful(t, run)
+		if got == STOPPED:
+			return
+		if got == NOTHING:
+			break
+		if i == 1:
+			t._dark()
+	t.state = "done"
+	if not await Moods.ends(t, t.eats, t.why, run): return
+	t.finished.emit("empty")
+
+
+## Reaches over, pulls a piece off, and up into the hood with it
+static func _handful(t: Traveler, run: int) -> int:
+	var f: Node3D = t.feast.food.call()
+	if f == null or f.left() < 0.03:
+		return NOTHING
+	var mine := t.global_transform * Vector3(0.08, _top(t), -t.feast.edge - 0.12)      # everybody eats from their own side, as one should
+	var p: Vector2 = f.next_bite(mine)
+	if p.x <= -1.0:
+		return NOTHING
+	var there := f.global_transform * (f.flat_spot(p) as Vector3)
+	t.see(there)
+	t.reaching = true
+	t.close = Vector2(0.10, t.close.y)
+	t.hands[0].go(_at.bind(t, there, 0.0), 0.42, Vector3(0, 0.07, 0))
+	if not await t.rest(0.44, run): return STOPPED
+	t.close = Vector2(0.72, t.close.y)
+	if not await t.rest(0.12, run): return STOPPED
+	t.tilt = Vector3(0, 0, 0.06)
+	for k: float in [0.022, 0.006, 0.030]:                                       # it doesn't come off at once
+		t.hands[0].go(_at.bind(t, there, k), 0.09)
+		if not await t.rest(0.10, run): return STOPPED
+	t._lump = t._lump_of(f.flake_colour(p) if is_instance_valid(f) else t.ware.lump)
+	t._lump.scale = Vector3(1.5, 0.9, 1.2)
+	t._lump.top_level = true
+	t.add_child(t._lump)
+	t.pulls.emit(p)
+	t.reaching = false
+	t._bare = true
+	t.hands[0].go(t._fingers_in, 0.45, Vector3(0.02, 0, -0.04))
+	t.tilt = Vector3(-0.10, 0, 0)
+	if not await t.rest(0.46, run): return STOPPED
+	t._bits_gone(true)
+	if not await t.rest(0.10, run): return STOPPED
+	t.hands[0].go(rests.bind(t, 0), 0.45)
+	t._bare = false
+	return HAD if await t._chew(4, run) else STOPPED
+
+
+## gets up again, its place is free. Then it pays, or stays, or goes: see _what_now in guests.gd
+static func ends(t: Traveler) -> void:
+	var run := t.new_run()
+	t._bits_gone(false)
+	t.reaching = false
+	t.state = "rising"
+	t.see(null)
+	t.lean = Vector3.ZERO
+	t.tilt = Vector3.ZERO
+	if t.is_down() and not await t._get_up(run): return
+	t.feast = {}
+	t.hands_free(0.5)
+	t.state = "gave"
+
+
+static func _top(t: Traveler) -> float:
+	var tray: Item = t.feast.tray
+	return (tray.global_position.y if is_instance_valid(tray) else t.global_position.y + 0.62) - t.global_position.y
+
+
+## the right hand over the food, fingertips on it. `up`: so much higher, and nearer to itself
+static func _at(t: Traveler, there: Vector3, up: float) -> Transform3D:
+	var p := t.global_transform.affine_inverse() * there
+	return t.grip(0, p + Vector3(0.030, 0.085 + up, 0.060 + up), Vector3(-0.22, -0.95, -0.42), Vector3(-0.35, -0.30, 1.0))
+
+
+## between two handfuls: the left hand on the edge of the table, the right one on its thigh, or on the edge too if it stands
+static func rests(t: Traveler, s: int) -> Transform3D:
+	if t.feast.is_empty():
+		return t.hang(s)
+	if s == 0 and t.feast.low:
+		return t.on_thigh(0)
+	var k: float = Puppet.SIGN[s]
+	return t.grip(s, Vector3(k * 0.20, _top(t) + 0.030, -t.feast.edge + 0.055), Vector3(-k * 0.30, -0.10, -1.0), Vector3(-k * 0.1, -1.0, 0.1))
