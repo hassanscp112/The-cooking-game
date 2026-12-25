@@ -5,9 +5,9 @@
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { timeout 75 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "start; opens carrot#1 meat; opens carrot#2 meat; until 2; wait 1.5; becomes carrot#2; wait .1; on knife#0 .3; click; wait .8; on carrot#0 .3 0 .02 -.09; wait .4; down; wait .3; drag -.62 0 2.4; drag .2 0 .5; drag -.2 0 .5; drag .2 0 .5; drag -.2 0 .5; drag .2 0 .5; drag -.2 0 .5; up; wait .8; to -.30 1.034 -.46 .3; wait .5; click; wait 1.6; on pot .4; wait .4; click; wait 1; on onion#1 .3 0 .03 0; wait .3; down; wait .3; drag -.12 0 1.2; up; wait .4; to .1 1 -.6 .4; until 3; wait 5; foods; wait 4" a &
+play "start; opens carrot#1 meat; opens carrot#2 meat; until 2; wait 1.5; becomes carrot#2; wait .1; on knife#0 .3; click; wait .8; on carrot#0 .3 0 .02 -.09; wait .4; down; wait .3; drag -.62 0 2.4; drag .2 0 .5; drag -.2 0 .5; drag .2 0 .5; drag -.2 0 .5; drag .2 0 .5; drag -.2 0 .5; up; wait .8; to -.30 1.034 -.46 .3; wait .5; click; wait 1.6; on pot .4; wait .4; click; wait 1; on onion#1 .3 0 .03 0; wait .3; down; wait .3; drag .12 0 1.2; up; wait .4; to .1 1 -.6 .4; until 3; wait 5; foods; wait 4" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; opens carrot#1 meat; opens carrot#2 meat; wait 2.5; becomes carrot#1; go -.6 1.05; wait 16; on onion#4 .3; wait .3; see; click; wait 1.2; see; until 3; wait 5; foods; wait 3" b &
+play "wait 1; join 127.0.0.1; until 2; opens carrot#1 meat; opens carrot#2 meat; wait 2.5; becomes carrot#1; go -.6 1.05; wait 16; on onion#6 .3; wait .3; see; click; wait 1.2; see; until 3; wait 5; foods; wait 3" b &
 sleep 0.5
 play "wait 19; join 127.0.0.1; until 3; wait 1; on mushroom#0 .3 0 .05 0; click; wait .8; to .1 1 .3 .4; click; wait 2.4; foods; wait 1" c &
 wait

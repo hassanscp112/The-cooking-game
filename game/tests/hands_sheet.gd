@@ -7,6 +7,7 @@ extends "res://tests/play.gd"
 ##   ... walk                                                      while you run with it, and while you set it down for a traveler
 ##   godot res://tests/hands_sheet.tscn -- check ...                no pictures, but every frame is looked at: how far the wrist bends, whether an
 ##                                                                 arm goes through a table, whether the hand jumps. The game ends with the number of faults
+##   ... trace                                                     with `check`: also where the hand is whenever a wrist bends too far
 ## tests/hands_sheet.sh puts them together on sheets, with their names.
 
 const TRY := 1.05                # metres it stands away from what it tries
@@ -16,10 +17,12 @@ const DEEP := 0.012              # metres of a sleeve that may touch a table
 const JUMP := 1200.0             # degrees a second that one frame turns the hand further than the frames beside it
 
 var check := false
+var trace := false
 var _home: Variant = null         # where it was before it was taken
 var _now := ""                    # what is being looked at
 var _worst := {}                  # hand -> [wrist, deep, jump]
 var _before := {}
+var _item_was := {}
 var _faults := 0
 
 
@@ -34,12 +37,19 @@ func _process(dt: float) -> void:
 		if _before.has(h):
 			var fast := rad_to_deg(q.angle_to(_before[h])) / maxf(dt, 0.001)
 			w[2] = maxf(w[2], w[4] - maxf(w[5], fast))
+			if trace and fast > JUMP:
+				var i: Basis = c.facing().inverse() * h.held.drawn().basis if h.held else Basis()
+				print("TRACE %s %s: turns %.0f deg/s, what it holds %.0f, state %d %s at %.2f of %.2f, on it for %.2f s, regrip %.2f" % [_now, h.name, fast, rad_to_deg(i.get_rotation_quaternion().angle_to(_item_was.get(h, i.get_rotation_quaternion()))) / maxf(dt, 0.001), main.kitchen.flat.state if main.kitchen.flat else -1, main.kitchen.flat.job if main.kitchen.flat else "", main.kitchen.flat._t if main.kitchen.flat else 0.0, main.kitchen.flat._long if main.kitchen.flat else 0.0, h._t, h._grab])
+			if h.held:
+				_item_was[h] = (c.facing().inverse() * h.held.drawn().basis).get_rotation_quaternion()
 			w[5] = w[4]
 			w[4] = fast
 		_before[h] = q
 		w[1] = maxf(w[1], HandShots.sunk(h, main.kitchen))
 		var bend := rad_to_deg(h.shown.basis.z.angle_to(c.facing() * h._go)) if h.held else 0.0
 		w[3] = w[3] + dt if bend > BENDS else 0.0
+		if trace and bend > BENDS:
+			print("TRACE %s %s: %.0f deg, hand %.2v from the head, held at %.2v, forearm %.2v" % [_now, h.name, bend, c.facing().inverse() * (h.shown.origin - c.head), h.held.drawn().affine_inverse() * h.shown.origin, h._go])
 		if w[3] > 0.3 or bend <= BENDS:                             # it may on the way from one hold to another, that takes 0.28 s
 			w[0] = maxf(w[0], bend)
 
@@ -152,6 +162,8 @@ func _ready() -> void:
 	kinds.erase("left")
 	var walk := "walk" in kinds
 	kinds.erase("walk")
+	trace = "trace" in kinds
+	kinds.erase("trace")
 	print("TOOLS ", " ".join(Cards.all.keys().filter(func(k: String) -> bool: return not Cards.all[k].get("food", false) and Cards.all[k].has("grips") and not Cards.all[k].has("hangs"))))
 	var every := kinds == ["all"]
 	if kinds.is_empty() or every:
