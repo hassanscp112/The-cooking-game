@@ -40,6 +40,7 @@ class Stock:
 
 var kitchen: Kitchen
 var crumbs := Crumbs.new()
+var loads: Loads
 var beds := {}                                               # number of a vessel -> its Mash
 var stocks := {}                                             # number of a bowl -> its Stock
 var _rng := RandomNumberGenerator.new()
@@ -53,6 +54,8 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(crumbs)
 	crumbs.lands = _lands
+	loads = Loads.new(self)
+	add_child(loads)
 	kitchen.child_entered_tree.connect(_comes)
 	for it in kitchen.items:
 		_comes(it)
@@ -294,9 +297,19 @@ func _way(from: Vector3, to: Item, out: Vector3) -> Vector3:
 	return Vector3(goal.x - from.x, 0, goal.z - from.z) / t
 
 
+## from here straight into there
+func toward(from: Vector3, at: Vector3) -> Vector3:
+	var t := sqrt(2.0 * maxf(0.015, from.y - at.y) / 9.8)
+	return Vector3(at.x - from.x, 0, at.z - from.z) / t
+
+
 # ---------------------------------------------------------------- things in the air
 
 func _lands(g: Crumbs.Grain) -> void:
+	if g.dust:
+		if g.p.y <= g.low:
+			loads.lands(g)
+		return
 	if g.to and not is_instance_valid(g.to):
 		g.to = null
 	var m := g.to as Mash
@@ -397,6 +410,11 @@ func _hear_rub(id: int, way: PackedVector2Array) -> void:
 
 # ---------------------------------------------------------------- every frame
 
+## I did something in this vessel: all of it is told as soon as I pause
+func worked(v: Item) -> void:
+	_worked[v.id] = [0.0, _since(v)]
+
+
 func _friends() -> bool:
 	return kitchen.linked() and not multiplayer.get_peers().is_empty()
 
@@ -457,10 +475,12 @@ func pack() -> Dictionary:
 	for id: int in beds:
 		if not beds[id].empty():
 			out[id] = beds[id].pack()
+	out.loads = loads.pack()
 	return out
 
 
 func unpack(w: Dictionary) -> void:
+	loads.unpack(w.get("loads", {}))
 	for id: int in beds:
 		beds[id].wipe()
 		if w.has(id):

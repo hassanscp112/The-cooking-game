@@ -427,7 +427,8 @@ func take_in(g: Crumbs.Grain, p: Vector3, v: Vector3) -> void:
 		for k: String in g.mix:
 			ml += float(g.mix[k]) * Crush.room(k)
 		var was := _sum(fine)
-		mill = lerpf(mill, 1.0 - 0.4 * g.hurt, clampf(g.grams / maxf(was, 0.01), 0.0, 1.0))
+		mill = lerpf(mill, g.mill, clampf(g.grams / maxf(was, 0.01), 0.0, 1.0))
+		split = lerpf(split, g.split, clampf(g.grams / maxf(was, 0.01), 0.0, 1.0))
 		lay(p.x, p.z, ml, g.colour, g.r() * 1.2)
 		crumbs.drop(g)
 		return
@@ -487,7 +488,7 @@ func _roll(dt: float) -> void:
 		if in_ > 0.0:
 			touch = true
 			up = Vector3(-p.x / maxf(d, 0.0001) * m, 1.0, -p.z / maxf(d, 0.0001) * m) * ny
-			p += up * minf(in_, 0.008)
+			p += up * minf(in_, 0.008 + g.v.length() * dt)        # never less than it fell: at 30 pictures a second it would sink through
 			var into := g.v.dot(up)
 			if into < 0.0:
 				g.v -= up * into * (1.12 if into < -0.25 else 1.0)

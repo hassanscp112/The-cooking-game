@@ -4,9 +4,10 @@ extends Node3D
 ## How they roll about in a vessel is in mash.gd; in the air they fly on their own here.
 ## All of one shape are one picture for the graphics card, in all vessels together. Only those that moved are written anew.
 
-const SHAPES := ["ball", "pea", "seed", "pod", "clove", "half", "shard", "lump", "flake", "shell", "leaf", "nut", "heap"]
-const HEAP := 12                                             # the last of them: round, not long
+const SHAPES := ["ball", "pea", "seed", "pod", "clove", "half", "shard", "lump", "flake", "shell", "leaf", "nut", "heap", "speck"]
+const HEAP := 12                                             # this one is round, not long
 const MANY := 260                                            # of one shape, everywhere together
+const MANY_SPECKS := 700
 const NONE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 
 
@@ -27,6 +28,7 @@ class Grain:
 	var lumps := {}                                          # what lies whole in it
 	var wets := {}                                           # and what liquid goes with it, millilitres
 	var split := 0.0
+	var mill := 1.0                                          # and how fine it is
 	var colour := Color.WHITE
 	var inside := Color.WHITE
 	var skin := 0
@@ -38,6 +40,7 @@ class Grain:
 	var to: Object                                           # in the air: the vessel it is meant for
 	var secs := 0.0
 	var dust := false                                        # only for the eye, it weighs nothing
+	var low := 0.0                                           # a speck in the air: so high is what it falls on, in the world
 
 	func r() -> float:
 		return (size.x + size.y * 2.0) / 3.0 * (0.55 + 0.45 * flat)
@@ -60,7 +63,7 @@ func _init() -> void:
 		mm.use_colors = true
 		mm.use_custom_data = true
 		mm.mesh = call("_" + s)
-		mm.instance_count = MANY
+		mm.instance_count = MANY_SPECKS if s == "speck" else MANY
 		mm.visible_instance_count = 0
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = mm
@@ -99,7 +102,7 @@ func make(kind: String, shape: String, size: Vector2, grams: float) -> Grain:
 
 func _show(g: Grain) -> void:
 	var rows: Array = _rows[g.shape]
-	if rows.size() >= MANY:
+	if rows.size() >= _mm[g.shape].instance_count:
 		return
 	g.row = rows.size()
 	rows.append(g)
@@ -257,6 +260,25 @@ static func _heap() -> ArrayMesh:
 			var b := 1 + i * 12 + (j + 1) % 12
 			ix.append_array([a, a + 12, b, b, a + 12, b + 12] if i % 2 else [a, a + 12, b + 12, a, b + 12, b])
 	return _smooth(p, uv, u2, ix)
+
+
+## a grain of powder, four sides are enough
+static func _speck() -> ArrayMesh:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var c := [Vector3(0, 1, 0), Vector3(-0.9, -0.5, -0.6), Vector3(0.9, -0.5, -0.5), Vector3(0.1, -0.5, 1.0)]
+	for f: Array in [[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]]:
+		var p := [c[f[0]], c[f[1]], c[f[2]]]
+		var n: Vector3 = (p[2] - p[0]).cross(p[1] - p[0]).normalized()
+		if n.dot(p[0] + p[1] + p[2]) < 0.0:
+			n = -n
+			p = [p[0], p[2], p[1]]
+		for q: Vector3 in p:
+			s.set_normal(n)
+			s.set_uv(Vector2(q.x, q.z) * 0.4 + Vector2(0.5, 0.5))
+			s.set_uv2(Vector2.ZERO)
+			s.add_vertex(q)
+	return s.commit()
 
 
 static func _ball() -> ArrayMesh:
