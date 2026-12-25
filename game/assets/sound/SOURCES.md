@@ -5,6 +5,9 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 
 | Sound | Cut | Recording | Title | Author | Link | Licence |
 |---|---|---|---|---|---|---|
+| bite_0.ogg | from 1.38 s, 0.36 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
+| bite_1.ogg | from 2.20 s, 0.32 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
+| bite_2.ogg | from 3.72 s, 0.30 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
 | boil_water.ogg | from 1.1 s, 7.0 s long, goes round | 456382 | Boiling Pot of Water | monsterthing | https://freesound.org/people/monsterthing/sounds/456382/ | CC0 1.0 |
 | boot_0.ogg | from 0.43 s, 0.18 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
 | boot_1.ogg | from 0.84 s, 0.19 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
@@ -12,9 +15,19 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | boot_3.ogg | from 1.79 s, 0.19 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
 | boot_4.ogg | from 2.38 s, 0.19 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
 | boot_5.ogg | from 4.04 s, 0.18 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
+| chew_0.ogg | from 4.42 s, 0.28 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
+| chew_1.ogg | from 5.16 s, 0.22 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
+| chew_2.ogg | from 5.76 s, 0.22 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
+| chew_3.ogg | from 6.50 s, 0.26 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
+| chew_4.ogg | from 7.10 s, 0.24 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
 | clay_0.ogg | from 26.31 s, 0.30 s long | 420440 | Plates Set Down.wav | davjanus | https://freesound.org/people/davjanus/sounds/420440/ | CC0 1.0 |
 | clay_1.ogg | from 24.54 s, 0.30 s long | 420440 | Plates Set Down.wav | davjanus | https://freesound.org/people/davjanus/sounds/420440/ | CC0 1.0 |
 | clay_2.ogg | from 35.38 s, 0.30 s long | 420440 | Plates Set Down.wav | davjanus | https://freesound.org/people/davjanus/sounds/420440/ | CC0 1.0 |
+| clink_0.ogg | from 0.23 s, 0.27 s long | 665189 | Spoon Stirring Glass.WAV | Solar01 | https://freesound.org/people/Solar01/sounds/665189/ | CC0 1.0 |
+| clink_1.ogg | from 1.16 s, 0.27 s long | 665189 | Spoon Stirring Glass.WAV | Solar01 | https://freesound.org/people/Solar01/sounds/665189/ | CC0 1.0 |
+| clink_2.ogg | from 3.33 s, 0.27 s long | 665189 | Spoon Stirring Glass.WAV | Solar01 | https://freesound.org/people/Solar01/sounds/665189/ | CC0 1.0 |
+| clink_3.ogg | from 5.45 s, 0.25 s long | 665189 | Spoon Stirring Glass.WAV | Solar01 | https://freesound.org/people/Solar01/sounds/665189/ | CC0 1.0 |
+| clink_4.ogg | from 6.37 s, 0.25 s long | 665189 | Spoon Stirring Glass.WAV | Solar01 | https://freesound.org/people/Solar01/sounds/665189/ | CC0 1.0 |
 | copper_0.ogg | from 3.96 s, 0.32 s long | 553850 | pot clatter.wav | skysonglark | https://freesound.org/people/skysonglark/sounds/553850/ | CC0 1.0 |
 | copper_1.ogg | from 8.94 s, 0.35 s long | 553850 | pot clatter.wav | skysonglark | https://freesound.org/people/skysonglark/sounds/553850/ | CC0 1.0 |
 | copper_2.ogg | from 9.29 s, 0.37 s long | 553850 | pot clatter.wav | skysonglark | https://freesound.org/people/skysonglark/sounds/553850/ | CC0 1.0 |
@@ -86,6 +99,8 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | snap_0.ogg | from 2.83 s, 0.18 s long | 174941 | Snapping Carrot.wav | ABouch | https://freesound.org/people/ABouch/sounds/174941/ | CC0 1.0 |
 | snap_1.ogg | from 1.60 s, 0.15 s long | 174941 | Snapping Carrot.wav | ABouch | https://freesound.org/people/ABouch/sounds/174941/ | CC0 1.0 |
 | snap_2.ogg | from 0.12 s, 0.14 s long | 174941 | Snapping Carrot.wav | ABouch | https://freesound.org/people/ABouch/sounds/174941/ | CC0 1.0 |
+| snore_0.ogg | from 1.15 s, 1.60 s long | 180148 | snoring.wav | justinstroud | https://freesound.org/people/justinstroud/sounds/180148/ | CC0 1.0 |
+| snore_1.ogg | from 11.15 s, 1.60 s long | 180148 | snoring.wav | justinstroud | https://freesound.org/people/justinstroud/sounds/180148/ | CC0 1.0 |
 | soft_0.ogg | from 3.50 s, 0.30 s long | 382642 | Bag Of Flour Dropped On Counter Top.wav | bbrocer | https://freesound.org/people/bbrocer/sounds/382642/ | CC0 1.0 |
 | soft_1.ogg | from 5.29 s, 0.30 s long | 382642 | Bag Of Flour Dropped On Counter Top.wav | bbrocer | https://freesound.org/people/bbrocer/sounds/382642/ | CC0 1.0 |
 | soft_2.ogg | from 0.25 s, 0.27 s long | 382642 | Bag Of Flour Dropped On Counter Top.wav | bbrocer | https://freesound.org/people/bbrocer/sounds/382642/ | CC0 1.0 |
