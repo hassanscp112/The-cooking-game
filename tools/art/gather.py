@@ -470,7 +470,8 @@ def thyme():
     pic = mix(pic, ramp(r.random((H * 3, W * 3)) * .4 + .4, '#6e4a78', '#a77fae', '#d3b4d2'), dots[..., None])
     pic = size(pic, W, H)
 
-    def twig(into, base, way, L, seed, k=5, n=9):
+    def twig(into, base, way, L, seed, k=6, n=11):
+        """whorls of three small leaves, each turned against the one below, on a thread of a stalk"""
         way = np.asarray(way, float) / np.linalg.norm(way)
         side = np.cross(way, [.2, .3, .93])
         side /= np.linalg.norm(side)
@@ -478,26 +479,29 @@ def thyme():
         rings, ws = [], []
         for i in range(n):
             t = i / (n - 1)
-            thick = [.0030, .0052][i % 2] * (1 - .30 * t) * (.30 if t < .22 else 1) + (.0010 if i == n - 2 else 0)
-            p = np.asarray(base) + way * L * t + side * L * .10 * math.sin(t * 2.6 + seed)
-            a = turn(k) + seed + i * .7
-            rings.append((p, side, up, thick * (1 + .35 * np.sin(a * 2 + i * 1.7)) if 0 < i < n - 1 else np.full(k, .0002)))
+            leafy = i % 2 == 0 and t > .2
+            p = np.asarray(base) + way * L * (t + (.035 if leafy else 0)) + side * L * .10 * math.sin(t * 2.6 + seed)
+            a = turn(k) + seed + (i // 2) * 1.05
+            r_ = np.full(k, .0015 * (1 - .3 * t))
+            if leafy:
+                r_ = (.0088 if k > 3 else .0098) * (1 - .45 * t) * (np.where(np.arange(k) % 2, .30, 1.) if k > 3 else 1.)
+            rings.append((p, side, up, r_ * np.ones(k) if 0 < i < n - 1 else np.full(k, .0002)))
             ws.append(t)
         b = Body(rings, k)
         b.w = np.repeat(ws, k + 1)
         into.add(b, LEAF)
 
     b = Many()
-    for i in range(8):
-        a = (i - 3.5) * .115
-        twig(b, (a * .02, .006 + .0045 * (i * 3 % 4), .050), (a, .05 + .03 * (i % 3), -1), .095 + .012 * math.sin(i * 2.3), i * 1.3)
+    for i in range(7):
+        a = (i - 3) * .15
+        twig(b, (a * .02, .007 + .0045 * (i * 3 % 4), .050), (a, .05 + .04 * (i % 3), -1), .098 + .014 * math.sin(i * 2.3), i * 1.3)
     thread(b, (0, .012, .036), .0056, SPOT_BOX)
     b.spot = STRAW()
     w = Many()
     for i in range(13):
         a, q = i * 2.4, math.sqrt((i + .5) / 13)
         d = np.array([math.cos(a) * q * 1.1, 1, math.sin(a) * q * 1.1])
-        twig(w, (math.cos(a) * q * .030, -.010, math.sin(a) * q * .030), d, .068 - .014 * q, i * 1.1, 3, 7)
+        twig(w, (math.cos(a) * q * .030, -.010, math.sin(a) * q * .030), d, .072 - .014 * q, i * 1.1, 3, 9)
     herb('Thyme', b, w, pic, ('#3a2818', '#6b4c30', '#92704a'), ('#3f5a2e', '#6d8650', '#97a878'))
 
 
@@ -509,6 +513,7 @@ thing = glb.material('Things')
 
 def things_picture():
     c = np.zeros((T, T, 3))
+    hole = np.ones((T, T))
 
     def lay(box, q):
         c[box[1]:box[3], box[0]:box[2]] = np.clip(q, 0, 1)
@@ -543,12 +548,22 @@ def things_picture():
     lay(CONE, size(q, 64, 64))
     lf = leaf_picture(('#4a120c', '#94281a', '#cf5324', '#e98f3c'), ('#7a3020', '#b0603a', '#cc8a56'), crinkle=.5)
     lay(FROND, np.rot90(size(lf[:, :S // 2], 96, 64), 1))
-    lay(MOSS, size(grade(read(folder('moss_ground')), .95, .92, (.86, 1.0, .60)), 96, 96))
+    q = flat('moss_ground')
+    n = 96 * 4
+    m = size(q[..., None].repeat(3, -1), n, n)[..., 0]
+    clump = ndimage.gaussian_filter(np.random.default_rng(5).random((n, n)), 7, mode='wrap')
+    clump = (clump - clump.mean()) / clump.std()
+    lay(MOSS, size(ramp(.12 + .52 * m + .15 * clump, '#2e3a16', '#5f6d2a', '#93a046', '#c4c86c'), 96, 96))
+    y, x = np.mgrid[:96, :96] / 95. * 2 - 1                                                # its edge is ragged: tufts, not a line
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    rag = .80 + .07 * np.sin(a * 5 + 1) + .05 * np.sin(a * 11 + 2) + .10 * (size(clump[..., None].repeat(3, -1) * .25 + .5, 96, 96)[..., 0] - .5) * 2
+    tuft = np.random.default_rng(9).random((96, 96)) * .16
+    hole[MOSS[1]:MOSS[3], MOSS[0]:MOSS[2]] = r < rag + tuft - .06
     e = flat('ground_earth-stony')
     lay(EARTH, size(ramp(.18 + .75 * e, '#4a3420', '#87653f', '#b8925f', '#d8b98a'), 96, 96))
     b = flat('bark_dark-smooth')
     lay(WOOD, size(ramp(.10 + .7 * b, '#1f140d', '#4a3222', '#775539', '#a07a54'), 192, 32))
-    picture(os.path.join(OUT, 'gather.png'), c)
+    Image.fromarray((np.dstack([c, hole]) * 255).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'gather.png'))
 
 
 class Tris:
@@ -637,7 +652,7 @@ def basket():
 def hook():
     """a bent twig, driven into the post"""
     b = Tris()
-    b.tube([(0, .004, -.02), (0, .0, .03), (0, -.002, .075), (0, .010, .105), (0, .040, .120), (0, .055, .121)], [.0125, .0120, .0115, .0110, .0095, .0002], 6, WOOD, 3.)
+    b.tube([(0, .010, -.02), (0, .004, .06), (.002, .0, .15), (0, -.002, .225), (0, .012, .262), (0, .046, .278), (.002, .062, .279)], [.0165, .0150, .0135, .0125, .0115, .0100, .0002], 6, WOOD, 3.)
     b.put('Hook')
 
 
@@ -646,18 +661,18 @@ def mound():
     b = Tris()
     K = 14
     a = np.arange(K + 1) / K * 2 * math.pi
-    rows = [(0, .030), (.055, .028), (.105, .017), (.150, .002), (.175, -.030)]
-    P = [[(r * (1 + (.16 * math.sin(3 * t + 1) + .10 * math.sin(5 * t + 2)) * (r / .175)) * math.cos(t), y + (.005 * math.sin(4 * t + r * 40) if r else 0), r * (1 + (.16 * math.sin(3 * t + 1) + .10 * math.sin(5 * t + 2)) * (r / .175)) * math.sin(t)) for t in a] for r, y in rows]
-    b.grid(P, MOSS, [[(.5 + .46 * r / .175 * math.cos(t), .5 + .46 * r / .175 * math.sin(t)) for t in a] for r, _ in rows], flip=True)
+    rows = [(0, .030), (.045, .029), (.090, .021), (.135, .008), (.180, -.006)]
+    P = [[(r * math.cos(t), y + (.006 * math.sin(3 * t + r * 40) + .003 * math.sin(5 * t + 1) if r else 0), r * math.sin(t)) for t in a] for r, y in rows]
+    b.grid(P, MOSS, [[(.5 + .5 * r / .180 * math.cos(t), .5 + .5 * r / .180 * math.sin(t)) for t in a] for r, _ in rows])
     b.put('Mound')
 
 
 def clods():
-    """Dry earth that a truffle has lifted: broken into seven clods with dark cracks between them. The colour of each says where its middle is,
+    """Dry earth that a truffle has lifted: broken into nine clods with dark cracks between them. The colour of each says where its middle is,
     so that they can be scraped away one after the other"""
     from scipy.spatial import Voronoi
     r = np.random.default_rng(12)
-    seeds = [(.012, -.006)] + [(.082 * math.cos(q * 2 * math.pi / 6 + .5 + .25 * math.sin(q * 4)), .082 * math.sin(q * 2 * math.pi / 6 + .5 + .25 * math.sin(q * 4))) for q in range(6)]
+    seeds = [(.020, -.012), (-.040, .030), (.052, .058), (.092, -.026), (.018, -.082), (-.066, -.048), (-.020, .098), (-.108, .034), (.104, .040)]
     far = [(.30 * math.cos(q * 2 * math.pi / 9), .30 * math.sin(q * 2 * math.pi / 9)) for q in range(9)]
     vor = Voronoi(np.array(seeds + far))
     b = Tris()
@@ -674,7 +689,7 @@ def clods():
         P = [[(m[0], high(m) + .007, m[1])] * K, [(m[0] + (p[0] - m[0]) * .75, high(p) + .006, m[1] + (p[1] - m[1]) * .75) for p in ring], [(p[0], high(p) - .001, p[1]) for p in ring],
              [(m[0] + (p[0] - m[0]) * .8, high(p) - .030, m[1] + (p[1] - m[1]) * .8) for p in ring]]
         uv = [[(.5 + x / .34, .5 + z / .34) for x, _, z in row] for row in P]
-        b.grid(P, EARTH, uv, flip=True, colour=(.5 + m[0] / .3, .5 + m[1] / .3, r.uniform(), 1))
+        b.grid(P, EARTH, uv, colour=(.5 + m[0] / .3, .5 + m[1] / .3, r.uniform(), 1))
     b.put('Clods', True)
 
 
@@ -704,12 +719,11 @@ def sumac():
             o = at(s)
             on = (at(min(s + .05, 1.05)) - at(s - .02))
             on /= np.linalg.norm(on)
-            q = on * (.80 if i < 12 else 1) + side * w * (.62 if i < 12 else 0) + np.array([0, -.10, 0])
-            l_ = L * .30 * (1 - .35 * abs(s - .5) * 2)
-            across = np.cross(q, [0, 1, 0])
-            across /= np.linalg.norm(across)
-            m = o + q * l_ * .5 + [0, .010, 0]
-            b.grid([[o, m - across * l_ * .19], [m + across * l_ * .19, o + q * l_]], FROND, [[(.5, 0), (.02, .5)], [(.98, .5), (.5, 1)]])
+            q = on * (.62 if i < 12 else 1) + side * w * (.60 if i < 12 else 0) + np.array([0, -.52, 0])         # they hang, so one sees them from the side too
+            l_ = L * .34 * (1 - .35 * abs(s - .5) * 2)
+            across = on
+            m = o + q * l_ * .5 + side * w * .008
+            b.grid([[o, m - across * l_ * .20], [m + across * l_ * .20, o + q * l_]], FROND, [[(.5, 0), (.02, .5)], [(.98, .5), (.5, 1)]])
         b.grid([[p, at(.5) + side * .004, at(1.0)], [p, at(.5) - side * .004, at(1.0)]], WOOD, [[(0, 0), (.3, 0), (.6, 0)], [(0, .2), (.3, .2), (.6, .2)]])
 
     for i in range(6):
@@ -718,12 +732,13 @@ def sumac():
         high = [1.18, .92, 1.36, 1.05, .80, 1.26][i]
         spread = [.10, .52, .26, .46, .62, .40][i]
         pts = [out * .03 + [0, -.05, 0], out * spread * .30 + [0, high * .38, 0], out * spread * .72 + [0, high * .74, 0], out * spread + [0, high, 0]]
-        b.tube(pts, [.020, .016, .013, .010], 5, WOOD, 1.2)
+        b.tube(pts, [.017, .013, .010, .007], 5, WOOD, 1.2)
         tip = pts[-1]
         CONES.append(tip + [0, .020, 0])
-        for j in range(5):
-            q = a + j * 2 * math.pi / 5 + .4 * i
-            frond(tip + [0, -.05 - .035 * j, 0], (math.cos(q), .42, math.sin(q)), .34 + .06 * r.random())
+        for j in range(7):
+            q = a + j * 2.4 + .4 * i
+            low = pts[2] + (tip - pts[2]) * (1 - .13 * j)
+            frond(low + [0, -.03, 0], (math.cos(q), .50 - .05 * j, math.sin(q)), .36 + .07 * r.random())
     b.put('Sumac_Bush')
 
 

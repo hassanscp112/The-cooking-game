@@ -3,7 +3,7 @@ extends Acts
 ## All wood fires of the kitchen, the patch of raked embers beside the camp fire, and the rake.
 ##
 ## For other parts:
-##   Fire.light(kitchen, "oven", node, place)    a small fire that belongs to `node` and moves with it; gives back its Hearth
+##   Fire.light(kitchen, "oven", node, place)    a small fire that belongs to `node` and moves with it; gives back its Hearth. A fifth value 1.5: broad enough for a big pot
 ##   Fire.patch                                  how much the raked patch glows, 0..1
 ##   heat_under(vessel), heat_at(place, facing)  what the patch gives to what stands on it
 
@@ -28,11 +28,12 @@ var _shown := 0.75
 var _loose := 0.0
 
 
-static func light(in_kitchen: Kitchen, title: String, on: Node3D, at := Transform3D()) -> Hearth:
+static func light(in_kitchen: Kitchen, title: String, on: Node3D, at := Transform3D(), wide := 1.0) -> Hearth:
 	var f := in_kitchen.get_node("Fire") as Fire
 	var h := Hearth.new()
 	h.title = title
 	h.small = true
+	h.wide = wide
 	h.number = f.hearths.size()
 	h.name = "Hearth_" + title
 	h.transform = at
@@ -154,7 +155,7 @@ func meant(p: Vector3) -> Hearth:
 		if not is_instance_valid(h) or not h.is_visible_in_tree():
 			continue
 		var d := h.global_transform.affine_inverse() * p
-		if Vector2(d.x, d.z).length() < (0.24 if h.small else 0.80) and d.y > -0.1 and d.y < (0.30 if h.small else 0.80):
+		if Vector2(d.x, d.z).length() < (0.24 * h.wide if h.small else 0.80) and d.y > -0.1 and d.y < (0.30 if h.small else 0.80):
 			return h
 	return null
 

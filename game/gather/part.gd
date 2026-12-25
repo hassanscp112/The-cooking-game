@@ -1,6 +1,7 @@
 extends RefCounted
 ## What the forest gives: mushrooms, herbs, walnuts, truffles, and the basket to bring them home in. See gather.gd
 var title := "Gather"
+var node := "res://gather/gather.gd"
 
 const G := "res://gather/gather.glb"
 const SHAPES := preload("res://gather/shapes.gd")
@@ -16,6 +17,11 @@ var cards := {
 	thyme = {model = "Thyme", file = G, mass = 0.02, sound = "soft", solid = [{box = Vector3(0, 0.017, -0.020), half = Vector3(0.036, 0.016, 0.050)}, {bar = Vector3(0, 0.014, 0.060), to = Vector3(0, 0.014, 0.020), r = 0.009}], grips = [{bar = Vector3(0, 0.015, 0.058), to = Vector3(0, 0.016, 0.030), r = 0.010, back = Vector3(0, 1, 0), diag = 60.0}], food = true, goes_in = true, palm = 14.0,
 		dry = "thyme", grain = "leaf", pinch = 2.0, dust = Color(0.36, 0.47, 0.26)},
 	wild_garlic = {model = "Wild_Garlic", file = G, mass = 0.025, sound = "soft", solid = [{box = Vector3(0, 0.024, -0.050), half = Vector3(0.034, 0.020, 0.060)}, {bar = Vector3(0, 0.014, 0.070), to = Vector3(0, 0.014, 0.010), r = 0.009}], grips = [{bar = Vector3(0, 0.015, 0.068), to = Vector3(0, 0.016, 0.034), r = 0.010, back = Vector3(0, 1, 0), diag = 60.0}], food = true, goes_in = true, palm = 14.0},
+	sumac = {own = "res://gather/forest_thing.gd", model = "Sumac", file = G, mass = 0.02, sound = "soft", solid = [{bar = Vector3(0, 0.020, 0), to = Vector3(0, 0.100, 0), r = 0.020}], grips = [{bar = Vector3(0, 0.022, 0), to = Vector3(0, 0.080, 0), r = 0.020, diag = 20.0, any = true}], food = true, goes_in = true, palm = 14.0, lay = Vector3(0, 0, 78),
+		dry = "sumac", grain = "powder", pinch = 2.0, dust = Color(0.52, 0.11, 0.12)},
+	# the arm goes through it along Z
+	trug = {own = "res://gather/trug.gd", model = "Trug", file = G, mass = 0.8, sound = "wicker", solid = [{box = Vector3(0, 0.070, 0), half = Vector3(0.125, 0.070, 0.175)}, {bar = Vector3(-0.142, 0.16, 0), to = Vector3(-0.115, 0.28, 0), r = 0.012}, {bar = Vector3(0.142, 0.16, 0), to = Vector3(0.115, 0.28, 0), r = 0.012}, {bar = Vector3(-0.10, 0.32, 0), to = Vector3(0, 0.372, 0), r = 0.012}, {bar = Vector3(0.10, 0.32, 0), to = Vector3(0, 0.372, 0), r = 0.012}],
+		grips = [{bar = Vector3(0.036, 0.371, 0), to = Vector3(-0.036, 0.371, 0), r = 0.009, back = Vector3(0, 1, 0), diag = 0.0, any = true}]},
 	sorrel = {model = "Sorrel", file = G, mass = 0.025, sound = "soft", solid = [{box = Vector3(0, 0.022, -0.068), half = Vector3(0.050, 0.018, 0.066)}, {bar = Vector3(0, 0.014, 0.066), to = Vector3(0, 0.014, 0.0), r = 0.009}], grips = [{bar = Vector3(0, 0.015, 0.064), to = Vector3(0, 0.016, 0.030), r = 0.009, back = Vector3(0, 1, 0), diag = 60.0}], food = true, goes_in = true, palm = 14.0},
 }
 

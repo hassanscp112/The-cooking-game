@@ -10,6 +10,7 @@ extends Node3D
 ##   heat_at(place, facing)        only for small ones; the camp fire is in cooking/heat.gd
 ##
 ## A small one for an oven: Fire.light(self, "oven", place): pieces lie side by side and point inwards (-Z), it moves with its parent.
+## `wide` 1 fits an oven; 1.5 is broad enough for a big pot: the wood stays as big as it is, there is only room for more and longer pieces.
 
 const LOW := 0.30
 const MANY := 10                             # pieces it has room for
@@ -34,6 +35,7 @@ class Burning:
 
 var title := "camp"
 var small := false
+var wide := 1.0                              # only a small one: so much broader and deeper
 var number := 0
 var flame := 1.0
 var embers := 1.0
@@ -64,9 +66,13 @@ static func camp() -> Hearth:
 # ---------------------------------------------------------------- wood
 
 func takes(t: Timber) -> bool:
-	if wood.size() >= (4 if small else MANY):
+	if wood.size() >= room():
 		return false
-	return not small or t.half <= 0.17 and t.slim() <= 0.10
+	return not small or t.half <= minf(0.17 * wide, 0.21) and t.slim() <= 0.10 * minf(wide, 1.25)
+
+
+func room() -> int:
+	return (4 if wide < 1.3 else 6) if small else MANY
 
 
 ## how long a piece burns, how bright, and what it leaves
@@ -123,10 +129,11 @@ func _seat(t: Timber, slot: int) -> Transform3D:
 	var r := t.wide() * 0.5
 	var spin := Basis(Vector3.UP, t.log * 2.4 + slot)
 	if small:
-		var x := [-0.06, 0.05, 0.0, -0.115][slot] as float
-		var lean := 0.10 + 0.12 * int(slot > 1)
+		var x: float = [-0.06, 0.05, 0.0, -0.115, 0.115, 0.055][slot] * wide
+		var up2 := int(slot > 1 and (slot < 3 or wide < 1.3) or slot == 5)      # which of them lie on top
+		var lean := 0.10 + 0.12 * up2
 		var d := Vector3(0.10 * sin(slot * 2.1), sin(lean), -cos(lean)).normalized()
-		return Transform3D(Basis(Quaternion(Vector3.UP, d)) * spin, Vector3(x, r + 0.02 + 0.07 * int(slot > 1), 0.02) + Vector3.UP * d.y * t.half)
+		return Transform3D(Basis(Quaternion(Vector3.UP, d)) * spin, Vector3(x, r + 0.02 + 0.07 * up2, 0.02) + Vector3.UP * d.y * t.half)
 	var up := slot / 5
 	var a := deg_to_rad(-22.0 + 72.0 * [0, 2, 4, 1, 3][slot % 5] + 22.0 * up) + 0.10 * sin(t.log * 1.7 + slot)
 	var lean := (0.50 if up == 0 else 0.82) + 0.05 * sin(slot * 2.7)
@@ -219,7 +226,7 @@ func start() -> void:
 	wood.clear()
 	flame = 1.0
 	embers = 1.0
-	for i in (3 if small else 6):
+	for i in ((3 if wide < 1.3 else 5) if small else 6):
 		var t := Timber.whole(300 + i, 0.075 if small else 0.088, 0.29 if small else 0.32)
 		for n in 2:
 			var side := t.best_split()
@@ -314,7 +321,7 @@ func _strew() -> void:
 	for i in COALS:
 		var f := sqrt((i + 0.5) / COALS)
 		var a := i * 2.39996
-		var p := Vector3(cos(a) * f * 0.115, 0, sin(a) * f * 0.17) if small else Vector3(cos(a), 0, sin(a)) * f * 0.41
+		var p := Vector3(cos(a) * f * 0.115 * wide, 0, sin(a) * f * 0.17 * minf(wide, 1.35)) if small else Vector3(cos(a), 0, sin(a)) * f * 0.41
 		p += Vector3(g.randf_range(-0.012, 0.012), 0, g.randf_range(-0.012, 0.012))
 		p.y = (0.012 + 0.030 * (1.0 - f)) if small else 0.045 + 0.055 * (1.0 - f * f)
 		_spots.append(p)
@@ -406,7 +413,7 @@ func _process(dt: float) -> void:
 func _set_flames() -> void:
 	var mm := _flames.multimesh
 	var f := _shown.x
-	var size := 0.42 if small else 1.0
+	var size := Vector3(0.42 * wide, 0.42 * pow(wide, 0.6), 1.0) if small else Vector3.ONE        # broader, but not as much higher: it licks along what stands over it
 	mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3(lerpf(0.46, 0.84, f), lerpf(0.20, 0.52, f), 1.0) * size), Vector3(0, 0.04, -0.05 if small else 0.0)))
 	mm.set_instance_custom_data(0, Color(clampf(0.25 + f, 0, 1), 0.13, 0, 0))
 	for k in 5:                                               # one on each place where wood burns, licking up its sides
@@ -423,8 +430,8 @@ func _set_flames() -> void:
 					mid = Vector3(p.x, p.y, p.z - 0.05)
 		_card[k + 1] = lerpf(_card[k + 1], hot, 0.10)
 		hot = _card[k + 1]
-		var wide := lerpf(0.10, 0.60, minf(hot, 1.0))
-		mm.set_instance_transform(k + 1, Transform3D(Basis.from_scale(Vector3(wide, maxf(0.02, hot * (0.50 + 0.10 * sin(k * 2.3))), 1.0) * size), mid + Vector3.UP * 0.05))
+		var across := lerpf(0.10, 0.60, minf(hot, 1.0))
+		mm.set_instance_transform(k + 1, Transform3D(Basis.from_scale(Vector3(across, maxf(0.02, hot * (0.50 + 0.10 * sin(k * 2.3))), 1.0) * size), mid + Vector3.UP * 0.05))
 		mm.set_instance_custom_data(k + 1, Color(clampf(hot, 0, 1) if hot > 0.05 else 0.0, 0.31 * k + 0.2, 0, 0))
 
 
@@ -444,7 +451,7 @@ func _set_coals() -> void:
 ## heat of a small one, by the rules of cooking/heat.gd
 func heat_at(where: Vector3, facing := Vector3.ZERO) -> float:
 	var d := global_transform.affine_inverse() * where
-	var far := Vector2(d.x, d.z).length()
+	var far := Vector2(d.x, d.z).length() / wide
 	if far > 0.8 or d.y > 0.9 or d.y < -0.1:
 		return 0.0
 	var see := 1.0

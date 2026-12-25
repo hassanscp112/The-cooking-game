@@ -9,8 +9,7 @@ const AXE := 39900                           # numbers of the tools, the same fo
 const LEAST := 0.095                         # what is thicker than this stays on the block for the next stroke, metres
 const TALL := 0.332                          # the block's top over the ground
 const ROUND := 0.262
-## x, z, turned by degrees. The camp may say otherwise, see spot()
-const SPOTS := {block = [-6.2, 6.4, 0], rounds = [-6.55, 5.25, 78], stack = [-6.55, 8.0, 18]}
+const ROUNDS := Vector3(-0.35, -1.15, 78)     # the round logs lie so far from the block: x, z, turned by degrees
 
 var block := StaticBody3D.new()
 var block_top := Transform3D()               # the middle of its top, in the world
@@ -20,8 +19,12 @@ var _air: Array[Dictionary] = []             # wood that flies from hand to stac
 var _ready_split := {}                       # what the next stroke will do, worked out while the axe is still coming down
 
 
+## x, z, turned by degrees: the plan of the camp kitchen says it, see core/places.gd
 static func spot(what: String) -> Array:
-	return Clearing.camp().get("wood", {}).get(what, SPOTS[what])
+	var g: Dictionary = Places.GROUND["split_wood" if what == "stack" else "chopping"]
+	if what == "rounds":
+		return [g.at.x + ROUNDS.x, g.at.y + ROUNDS.y, ROUNDS.z]
+	return [g.at.x, g.at.y, g.turn + (90.0 if what == "stack" else 0.0)]      # a stack is wide along Z, the plan's room along X
 
 
 func _ready() -> void:
@@ -51,7 +54,7 @@ func _ready() -> void:
 		var k := WoodStack.new()
 		k.what = what
 		k.number = stacks.size()
-		k.wide = 0.62 if what == "rounds" else 1.0
+		k.wide = 0.62 if what == "rounds" else 0.90
 		k.most = 9 if what == "rounds" else 44
 		k.kitchen = kitchen
 		k.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(p[2])), Vector3(p[0], Clearing.high(Vector2(p[0], p[1])) + 0.01, p[1]))

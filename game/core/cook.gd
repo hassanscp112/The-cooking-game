@@ -24,6 +24,7 @@ var _bend := Vector3.ZERO
 var _bend_v := Vector3.ZERO
 var stride := Stride.new()       # your own way of getting around
 var air := 0.0                   # how high the feet are off the ground
+var burden: Variant              # something hangs on the left arm: where an idle left hand waits then, seen from the head. See gather/trug.gd
 var runner: Node                 # a friend's whole body, if there is one: travelers/runner.gd
 var _walked := 0.0
 var _was_at := Vector2.ZERO
@@ -126,6 +127,8 @@ func table_yaw() -> float:
 
 ## where an idle hand waits: ready in front of you, or hanging down
 func rest_place(n: int, ready := 0.0) -> Transform3D:
+	if n == 1 and burden != null:
+		return global_frame() * (burden as Transform3D)
 	var side := 1.0 if n == 0 else -1.0
 	var f := facing()
 	var hang := Transform3D(f * Basis(Vector3.RIGHT, -0.9) * Basis(Vector3.BACK, -side * 1.2), head + f * Vector3(side * 0.27, -0.72, -0.06))

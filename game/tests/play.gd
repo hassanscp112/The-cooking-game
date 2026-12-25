@@ -252,6 +252,17 @@ func _do(c: String) -> void:
 					print("SWING ", (it.lean * Hung.LONG).snapped(Vector2.ONE * 0.001), " fast ", snappedf(it.speed.length() * Hung.LONG, 0.01), " in it ", main.kitchen.riders(it).map(func(o: Item) -> String: return "%s %s" % [o.kind, (o.global_position - it.global_position).snapped(Vector3.ONE * 0.01)]))
 		"make":                                             # make KIND X Y Z [DEGREES]: one more thing
 			main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[5]) if w.size() > 5 else 0.0)), Vector3(float(w[2]), float(w[3]), float(w[4]))))
+		"find":                                             # find KIND [NUMBER] [S]: goes to what grows in the forest and looks at it
+			var ga: Gather = main.kitchen.get_node("Gather")
+			for wp in ga.patches:
+				if wp.kind == w[1]:
+					var n := int(w[2]) if w.size() > 2 else 0
+					var pl := wp.middle(n)
+					var me := main.kitchen.my_cook()
+					var from := (Vector2(0.5, 3.0) - Vector2(pl.x, pl.z)).normalized() * 0.95
+					me.place = main.kitchen.room_for(me.place, Vector2(pl.x, pl.z) + from)
+					await _look(func() -> Vector3: return pl, float(w[3]) if w.size() > 3 else 0.5)
+					break
 		"skin":                                             # skin PART MODEL PICTURE X Y Z [DEGREES] [TILT]: only a shape to look at
 			var sk := Paint.part("res://" + w[2], w[1])
 			sk.material_override = Paint.mat("res://" + w[3])
