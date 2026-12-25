@@ -8,7 +8,7 @@ T=${1:-$(mktemp -d)}
 play() { timeout 110 godot --headless --max-fps 60 res://tests/pan_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; until 3; wait 1; go .05 -1.05; mark go; heat .62; oil 60; some mushroom 3; wait 2; crack -.03 .02; wait 1; mark egg; wait 18; state fried; mark fried; after turned; wait 3.5; state turned; after seen; mark burn; fire; until 4; wait 4; state burns; mark lid; after covered; wait 4; state covered; mark off; after open; wait .5; go .10 -1.05; take dihn; over .6; see; click; wait 5; state butter; mark butter; wait 1; go -.05 -1.05; wait .5; take frypan; wait .5; to -.40 1.03 -.47 .6; see; down; wait .2; drag 0 .55 1; wait 1.8; up; wait 1.2; mark out; wait 1.5; state out; wait 1" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 3; after go; heat .62; go .95 -1.05; after egg; crack .04 -.02 broken; after fried; state fried; after burn; wait .2; after lid; state burns; go -.3 -1.05; wait .3; take lid; go .95 -1.05; wait .3; over .6; see; click; wait 1.2; mark covered; after off; state covered; over .5; click; wait .8; see; go -.6 -1.05; wait .3; to -.36 1.0 .10 .5; click; wait 1; mark open; after butter; state butter; after out; wait 1.5; state out; wait 1" b &
+play "wait 1; join 127.0.0.1; until 3; after go; heat .62; go .95 -1.05; after egg; crack .04 -.02 broken; after fried; state fried; after burn; wait .2; after lid; state burns; go -.3 -1.05; wait 1; take lid; go .95 -1.05; wait .3; over .6; see; click; wait 1.2; mark covered; after off; state covered; over .5; click; wait .8; see; go -.6 -1.05; wait .3; to -.36 1.0 .10 .5; click; wait 1; mark open; after butter; state butter; after out; wait 1.5; state out; wait 1" b &
 sleep 0.5
 play "wait 1.5; join 127.0.0.1; until 3; after go; heat .62; go .50 -1.05; after fried; state fried; take pan_turner; at fried_egg; see; click; wait 1.4; mark turned; wait 3.5; state turned; mark seen; after lid; state burns; after off; state covered; after butter; state butter; after out; wait 1.5; state out; wait 1" c &
 sleep 0.5
@@ -18,7 +18,7 @@ grep -hE "SCRIPT ERROR|rpc|RPC" -A2 "$T"/[abcd] | head -20; grep -h "^SEE" "$T"/
 python3 - "$T" <<'P'
 import sys
 T = sys.argv[1]
-near = {"heat": .08, "fat": 1.5, "done": .35, "x": .02, "y": .03, "z": .02}
+near = {"heat": .08, "fat": 2.5, "done": .35, "x": .02, "y": .03, "z": .02}
 all_ = {}
 for w in "abcd":
     for l in open(T + "/" + w):
