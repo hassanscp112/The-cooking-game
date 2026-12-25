@@ -733,8 +733,18 @@ func _do(c: String) -> void:
 								b.add_child(m)
 								m.transform = b.over_it(Vector3(q.x, 0.001, q.y))
 				"eaten": b.eaten_to(float(w[3]))
+				"turn": main.kitchen.get_node("Bakery").breads.tell_turn(b, Vector2(float(w[3]), float(w[4])), 0.0, 1)
 				"soak": b.soak(b.global_position + Vector3(float(w[3]), float(w[4]), float(w[5])), float(w[6]), Color(0.42, 0.10, 0.03))
 				"make": print("BREAD ", main.kitchen.make("flatbread", main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, float(w[6]) if w.size() > 6 else 0.0), Vector3(float(w[3]), float(w[4]), float(w[5])))).id)
+		"iron":                                             # iron HEAT: the plate on the manqal is this hot now
+			var plate: Item = main.kitchen.items.filter(func(i): return i.kind == "iron_plate")[0]
+			main.kitchen.get_node("Frying").irons[plate.id].heat = float(w[1])
+			print("PLATE ", plate.id, " ", plate.global_position)
+		"sheet":                                            # sheet X Y Z GRAMS RADIUS [HERB GRAMS]: a dough rolled out this wide
+			print("SHEET ", sheet(main.kitchen, Vector3(float(w[1]), float(w[2]), float(w[3])), float(w[4]), float(w[5]), {w[6]: float(w[7])} if w.size() > 6 else {}).id)
+		"baked":                                            # what is known about every bread
+			for b in main.kitchen.items.filter(func(i): return i is Flatbread and not i.shelved):
+				print("BREAD ", b.id, " ", b.global_position, " ", b.how, " blow ", snappedf(b.blow, 0.01), " turned ", b.turned, " turning ", b.turning, " ", b.baking.sum_up() if b.baking else "ready", " up ", b.global_basis.y, " thick ", snappedf(b.thick, 0.0001), " floor ", main.kitchen.floor_under(b) if main.kitchen.has_method("floor_under") else _below(b), " ", main.kitchen.get_node("Bakery").eats(b) if b.baking else "")
 		"open":                                             # open NAME DX DY DZ D X Z: cut it there and lay the piece down at X Z, its cut face up
 			var fd: Food = thing(w[1])
 			var cu := main.kitchen.get_node("Cuts")
@@ -995,6 +1005,32 @@ func _look(at: Callable, secs: float) -> void:
 
 
 ## a bread over a skewer that nobody sees, for a while
+static func sheet(k: Kitchen, at: Vector3, g: float, r: float, more := {}) -> Dough:
+	var d := k.make("dough", k.new_id(), Transform3D(Basis(), at)) as Dough
+	d.new = false
+	d.mix = {flour = g * 0.61, water = g * 0.38, "~salt" = g * 0.01}
+	d.mix.merge(more)
+	d.kneaded = 0.85
+	d.floury = 0.5
+	for i in Dough.N:
+		d.x[i] *= r / Dough.ROUND
+		d.z[i] *= r / Dough.ROUND
+		d.h[i] = 0.004 if i > Dough.N - 1 - Dough.SPOKES else 0.006
+	d._weigh(d.grams() / Dough.DENSE * 1e-6)
+	d._wet = d.wet()
+	d._new_body()
+	d._specks()
+	d._dirty = true
+	return d
+
+
+func _below(b: Item) -> float:
+	var q := PhysicsRayQueryParameters3D.create(b.global_position + Vector3.UP * 0.05, b.global_position + Vector3.DOWN * 0.1)
+	q.exclude = [b.get_rid()]
+	var h := b.get_world_3d().direct_space_state.intersect_ray(q)
+	return h.position.y if h else 0.0
+
+
 func _hang_up(b: Flatbread) -> void:
 	b.freeze = true
 	var there := b.global_transform
