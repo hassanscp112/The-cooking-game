@@ -124,6 +124,7 @@ var heart := PackedVector3Array()         # middle of each row, where it was in 
 var wide := PackedFloat32Array()      # and how far its chips reach from there, see arrays()
 var middle := Vector3.ZERO                # of the whole
 var volume := 0.0
+var hollow := false                       # a chop may leave more than two chips of one, see islands()
 var flat := {}                            # after loosen(): {up, reach, high, low}
 
 
@@ -189,6 +190,7 @@ func twin() -> Dice:
 	d.middle = middle
 	d.volume = volume
 	d.flat = flat
+	d.hollow = hollow
 	return d
 
 
@@ -234,6 +236,9 @@ func chop(n: Vector3, d: float) -> int:
 		if two.is_empty() or two[0].volume < least * 0.5 or two[1].volume < least * 0.5:
 			continue
 		made += 1
+		if hollow:
+			_one_by_one(i, two, n, rng)
+			continue
 		var side := _nudge(s, two[0], n * GAP * rng.randf_range(0.7, 1.5), rng)
 		s = _nudge(s, two[1], -n * GAP * rng.randf_range(0.7, 1.5), rng)
 		var r := row[i]
@@ -255,6 +260,67 @@ func chop(n: Vector3, d: float) -> int:
 		seats[i] = s
 		seats.append(side)
 	return made
+
+
+## the same for what has a room inside: each half can be several chips now
+func _one_by_one(i: int, two: Array[Chip], n: Vector3, rng: RandomNumberGenerator) -> void:
+	var s := seats[i]
+	var r := row[i]
+	var first := s_lead(i, r)
+	var old := lead[r]
+	var mine := true
+	for k: int in [1, 0]:
+		for c in islands(two[k]):
+			var to := _nudge(s, c, n * GAP * rng.randf_range(0.7, 1.5) * (1.0 if k == 0 else -1.0), rng)
+			if mine:
+				mine = false
+				chips[i] = c
+				seats[i] = to
+				if first:
+					lead[r] = to
+					heart[r] = c.middle
+				continue
+			chips.append(c)
+			seats.append(to)
+			if lead.size() < ROWS:
+				row.append(lead.size())
+				lead.append(to)
+				was.append(old)
+				heart.append(c.middle)
+			else:
+				row.append(r)
+
+
+## the parts of a chip that don't touch each other any more
+static func islands(c: Chip) -> Array[Chip]:
+	var at := {}                                             # place -> the first face there
+	var up := PackedInt32Array()
+	up.resize(c.f.size())
+	var from := 0
+	for k in c.f.size():
+		up[k] = k
+		for i in range(from, from + c.f[k]):
+			var a := Lump._root(up, at.get_or_add(c.p[i], k))
+			var b := Lump._root(up, k)
+			if a != b:
+				up[maxi(a, b)] = mini(a, b)
+		from += c.f[k]
+	var all := {}
+	from = 0
+	for k in c.f.size():
+		var r := Lump._root(up, k)
+		if not all.has(r):
+			all[r] = Chip.new()
+		all[r].face(c.p.slice(from, from + c.f[k]), c.n.slice(from, from + c.f[k]), c.uv.slice(from, from + c.f[k]))
+		from += c.f[k]
+	if all.size() < 2:
+		return [c]
+	var out: Array[Chip] = []
+	for r: int in all:
+		all[r].done()
+		if all[r].volume > LEAST * 0.3:
+			out.append(all[r])
+	return out if out else [c] as Array[Chip]
 
 
 static func _nudge(s: Transform3D, c: Chip, by: Vector3, rng: RandomNumberGenerator) -> Transform3D:
@@ -611,25 +677,36 @@ static func _thinnest(c: Chip) -> Array:
 
 # ---------------------------------------------------------------- to be drawn
 
-const FORMAT := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+const FORMAT := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 
-## the arrays of its mesh: every chip as it lies towards its row, where it was in the slice, and the number of its row
-func arrays() -> Array:
+## the arrays of its mesh: every chip as it lies towards its row, where it was in the slice, and the number of its row.
+## And for a pan, where every chip goes its own way: the middle of the chip, and its number
+## `most`: draws no more chips than this, each a little bigger instead, for where a great many of them lie on top of each other
+func arrays(most := 0) -> Array:
 	var p := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var who := PackedVector2Array()
 	var place := PackedVector3Array()
+	var single := PackedVector4Array()
 	var back: Array[Transform3D] = []
 	for t in lead:
 		back.append(t.affine_inverse())
-	wide.clear()
-	wide.resize(lead.size())
-	for i in chips.size():
+	var reach_ := PackedFloat32Array()
+	reach_.resize(lead.size())
+	var all := chips.size()
+	var some := mini(all, most) if most else all
+	var grown := pow(float(all) / some, 1.0 / 3.0)
+	for j in some:
+		var i := j * all / some
 		var c := chips[i]
+		var tri := c.tri_p
+		if grown > 1.0:
+			tri = Transform3D(Basis.from_scale(Vector3.ONE * grown), c.middle * (1.0 - grown)) * tri
 		var off := back[row[i]] * seats[i]
-		wide[row[i]] = maxf(wide[row[i]], (off * c.middle).distance_to(heart[row[i]]) + c.far)
-		p.append_array(off * c.tri_p)
+		var mid := off * c.middle
+		reach_[row[i]] = maxf(reach_[row[i]], mid.distance_to(heart[row[i]]) + c.far)
+		p.append_array(off * tri)
 		n.append_array(Transform3D(off.basis, Vector3.ZERO) * c.tri_n)
 		uv.append_array(c.tri_uv)
 		place.append_array(c.tri_p)
@@ -637,6 +714,12 @@ func arrays() -> Array:
 		w.resize(c.tri_p.size())
 		w.fill(Vector2(row[i], 0.0))
 		who.append_array(w)
+		var s := PackedVector4Array()
+		s.resize(c.tri_p.size())
+		s.fill(Vector4(mid.x, mid.y, mid.z, j))
+		single.append_array(s)
+	if some == all:                                           # the light one is made beside the game, while this is in use
+		wide = reach_
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = p
@@ -644,6 +727,7 @@ func arrays() -> Array:
 	a[Mesh.ARRAY_TEX_UV] = uv
 	a[Mesh.ARRAY_TEX_UV2] = who
 	a[Mesh.ARRAY_CUSTOM0] = place.to_byte_array().to_float32_array()
+	a[Mesh.ARRAY_CUSTOM1] = single.to_byte_array().to_float32_array()
 	return a
 
 

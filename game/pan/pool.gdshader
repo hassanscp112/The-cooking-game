@@ -9,9 +9,11 @@ uniform float hot = 0.0;
 uniform float water = 0.0;               // 1: it is water or juice, and that boils in big bubbles
 uniform vec4 fizz[20];                   // x, z, radius, strength
 uniform int fizzes = 0;
+uniform float specks = 0.0;              // burnt crumbs that drift in it, 0 to 1
 uniform vec4 ring = vec4(0.0, 0.0, 9.0, 0.0);
 #include "res://liquid/wet.gdshaderinc"
-varying float deep;
+uniform vec2 wall[8];                    // the inside of the pan from the middle out: how far, how high
+varying float high;
 varying vec3 at;
 varying vec2 p;
 
@@ -32,18 +34,29 @@ vec2 bubbles(vec2 q, float cell, float fast) {
 	return vec2(in_it, in_it * (smoothstep(r - 0.26, r - 0.06, d) * 0.9 + (1.0 - smoothstep(0.03, 0.13, length(f - off + vec2(0.10, 0.12))))));
 }
 
+/// how high the hammered iron is there: the same line as in pool.gd, but for every dot, so that the oil's edge is round
+float ground(vec2 q) {
+	float r = length(q);
+	float y = wall[0].y;
+	for (int i = 1; i < 8; i++) {
+		y = mix(y, mix(wall[i - 1].y, wall[i].y, clamp((r - wall[i - 1].x) / max(wall[i].x - wall[i - 1].x, 0.0001), 0.0, 1.0)), step(wall[i - 1].x, r));
+	}
+	return y + 0.00035 * (sin(q.x * 95.0 + 1.3) * sin(q.y * 88.0) + 0.6 * sin(q.x * 53.0 - q.y * 61.0));
+}
+
 void vertex() {
 	p = VERTEX.xz;
 	float y = level.y - level.x * p.x - level.z * p.y;
 	float d = length(p - ring.xy) - ring.z * 0.16;
 	y += ring.w * 0.0016 * exp(-ring.z * 4.0) * sin(d * 260.0) * exp(-d * d * 1800.0);
-	deep = y - VERTEX.y;
-	VERTEX.y = max(y, VERTEX.y - 0.0004);
+	high = y;
+	VERTEX.y = max(y, VERTEX.y - 0.0030);
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = normalize(vec3(level.x, 1.0, level.z));
 }
 
 void fragment() {
+	float deep = high - ground(p);
 	if (deep <= 0.0) {
 		discard;
 	}
@@ -59,7 +72,7 @@ void fragment() {
 	for (int i = 0; i < fizzes; i++) {
 		vec2 d = p - fizz[i].xy;
 		float far = length(d) - fizz[i].z;
-		float strong = fizz[i].w * (1.0 - smoothstep(0.0, 0.006 + 0.012 * fizz[i].w, far));
+		float strong = fizz[i].w * (1.0 - smoothstep(0.0, 0.006 + 0.012 * fizz[i].w + 0.010 * smoothstep(0.002, 0.012, deep), far));
 		foam = max(foam, strong);
 	}
 	if (foam > 0.02) {
@@ -76,10 +89,19 @@ void fragment() {
 	vec4 m = mirror(n, v, 1.0);
 	float rim = smoothstep(0.0, 0.0005, deep) * (1.0 - smoothstep(0.0005, 0.0016, deep));      // it stands up a little at its edge
 	vec3 c = tint * tint * (0.6 + 0.4 * tint);
-	c = mix(c * vec3(1.10, 0.89, 1.0), c, water);              // on dark iron a pure yellow turns olive
+	c = mix(c * mix(vec3(1.10, 0.89, 1.0), vec3(1.16, 1.02, 0.95), smoothstep(0.003, 0.012, deep)), c, water);              // on dark iron a pure yellow turns olive, but a finger deep it is gold
 	float much = 1.0 - exp(-deep * mix(48.0, 300.0, cloud * water + cloud * 0.4));
 	vec3 col = c * mix(1.25, 0.85, much);
-	col = mix(col, c * 0.55 + vec3(0.42, 0.31, 0.16), clamp(foam * 0.45 + shine * 0.45, 0.0, 1.0));
+	col = mix(col, c * 0.45 + mix(vec3(0.46, 0.35, 0.19), vec3(0.82, 0.70, 0.46), shine), clamp(foam * 0.50 + shine * 0.55, 0.0, 1.0));
+	if (specks > 0.01) {                    // black crumbs: they lie a little deeper and drift slowly
+		vec2 w = p + vec2(sin(p.y * 40.0 + TIME * 0.30), cos(p.x * 36.0 - TIME * 0.24)) * 0.0035;
+		vec2 cell = floor(w / 0.0105);
+		vec2 at_ = (cell + 0.5 + (vec2(speck(cell + 1.7), speck(cell + 5.3)) - 0.5) * 0.7) * 0.0105;
+		vec2 off = (w - at_) * vec2(1.0, 0.7 + 0.8 * speck(cell + 2.9));
+		float crumb = step(speck(cell + 8.1), specks * 0.75) * step(length(off), 0.0010 + 0.0013 * speck(cell));
+		col = mix(col, vec3(0.055, 0.030, 0.018), crumb);
+		foam = max(foam, crumb * 1.6);
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = clamp(col, 0.0, 1.0);
 	// one lantern in it, one line where it stands up at the edge, and the streaks

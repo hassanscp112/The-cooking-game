@@ -180,21 +180,17 @@ func _tip() -> void:
 func _put_in() -> void:
 	var t := mine()
 	await wait(0.3)
-	var it: Item
-	for i in k.items:
-		if i.kind == "mint":
-			it = i
-	if it == null:
-		check("a bunch of mint to take", false)
-		return
-	await look(it.drawn() * (it.skin.mesh.get_aabb().get_center()))
-	await press()
-	await wait(0.7)
-	await calm()
+	for it: Item in k.items.filter(func(i: Item) -> bool: return i.kind == "mint"):       # one of them may lie under the others
+		await look(it.drawn() * (it.skin.mesh.get_aabb().get_center()))
+		await press()
+		await wait(0.7)
+		await calm()
+		if f.hand().held:
+			break
 	check("one of them in the hand", f.hand().held != null, f.hand().held)
 	if f.hand().held == null:
 		return
-	k.my_cook().place = Vector2(0.45, -2.2)
+	k.my_cook().place = Vector2(0.45, -3.4)
 	k.my_cook().pitch = -1.3
 	await wait(1.0)
 	check("it can go back into the basket on your arm", f.job == "put", [f.job, f.over])

@@ -78,7 +78,7 @@ func _over(tip: float, place := Vector3.INF) -> Transform3D:
 	var lip := b * (level.inverse() * to * brim.x + Vector3.UP * brim.y)
 	if place != Vector3.INF:
 		return Transform3D(b, place - lip)
-	var there := _on.global_position - to * minf(0.045, _on.round_part() * 0.4)
+	var there := _on.global_position + (_aim if _aim != Vector3.INF else -to * minf(0.045, _on.round_part() * 0.4))
 	there.y = f.cook.kitchen.rim_of(_on) + 0.045 + 0.09 * smoothstep(0.3, 1.2, tip)
 	var l := _g.lot(_on)
 	if l and not l.empty():

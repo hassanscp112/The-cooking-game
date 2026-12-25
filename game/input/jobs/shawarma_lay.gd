@@ -1,0 +1,57 @@
+extends HandJob
+## What belongs to the spit goes back there: point at its stones, or at the stumps, and press. The long knife lies on the wall in front, the raw
+## slices on their stump. With the knife in your hand any of the other things there means the same: first the knife goes back.
+
+var _w: Shawarma
+var _to := Transform3D()
+var _t := 0.0
+var _busy := false
+
+
+func title() -> String:
+	return "put"
+
+
+func fits(held: Item, hit: Dictionary) -> Item:
+	if held == null or hit.is_empty():
+		_busy = false
+		return null
+	if _busy:
+		return held
+	_w = f.cook.kitchen.get_node_or_null("Shawarma")
+	if _w == null or not (_w.is_mine(held) or held is Slices) or not _w.beside(hit.collider) or _w.seat_of(hit.collider):
+		return null
+	return held
+
+
+func begin(on: Item, at: Vector3) -> void:
+	if _busy:
+		return
+	_busy = true
+	_t = 0.0
+	_to = _w.home_of(on, at)
+
+
+func frame(dt: float, _drag: Vector2) -> Transform3D:
+	_t += dt
+	return Transform3D(_to.basis, _to.origin + Vector3.UP * (0.004 + 0.10 * smoothstep(0.30, 0.0, _t)))
+
+
+## the press may be over sooner than the hand is there
+func hover(dt: float) -> Variant:
+	if not _busy:
+		return null
+	var t := frame(dt, Vector2.ZERO)
+	var it := f.hand().held
+	if _t > 1.2 or it.global_position.distance_to(t.origin) < 0.015 and _t > 0.25:
+		_busy = false
+		_w.laid.call_deferred(it, f.hand())
+	return t
+
+
+func work_at() -> Vector3:
+	return _to.origin + Vector3.UP * 0.1
+
+
+func near() -> float:
+	return 0.8
