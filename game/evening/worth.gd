@@ -58,7 +58,7 @@ const GIFTS := [
 	{id = "cushions", price = 6, look = "Crate", cozy = true, at = "logs", say = "Cushions. The log is hard."},
 	{id = "manqal", price = 45, look = "Manqal", parts = ["Manqal"], makes = ["kebab"], foods = ["lamb", "tail_fat"], at = "manqal", say = "A manqal, for kebab. You need to fan it."},
 	{id = "pan", price = 45, look = "Pan", parts = ["Frying"], makes = ["fried"], foods = ["egg"], at = "pan", say = "A pan, and eggs. None of them hatched."},
-	{id = "sack_3", price = 8, look = "Sack", foods = ["red_lentils", "rice", "peas", "turmeric"], at = "pantry", say = "Lentils, rice, peas. I counted them on the way."},
+	{id = "sack_3", price = 8, look = "Sack", foods = ["lentils", "rice", "peas", "turmeric"], at = "pantry", say = "Lentils, rice, peas. I counted them on the way."},
 	{id = "lanterns", price = 10, look = "Crate", cozy = true, at = "lanterns", say = "Two lanterns. The third one is mine."},
 	{id = "flour", price = 60, look = "Flour", parts = ["Bakery"], makes = ["bread"], foods = ["flour"], at = "flour", say = "Flour. Do not sneeze."},
 	{id = "board", price = 12, look = "Crate", things = [["board", 0.05, 0.20, 90], ["knife", -0.32, 0.30, 180]], at = "board", say = "Another board and a knife, for a friend."},
