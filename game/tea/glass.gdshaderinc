@@ -58,6 +58,7 @@ vec3 through(vec3 p, vec3 d, vec3 behind) {
 	}
 	way = clamp(way, 0.0, 0.10);
 	const int STEPS = 6;
+	vec2 turned = vec2(cos(swirl), sin(swirl));
 	float ds = way / float(STEPS);
 	vec3 gone = vec3(0.0);
 	vec3 seen = behind;
@@ -73,9 +74,9 @@ vec3 through(vec3 p, vec3 d, vec3 behind) {
 		}
 		if (done < 0.5) {
 			// threads: strong tea sinking into weak, sugar melting. They turn with the tea
-			float an = atan(q.z, q.x) + swirl;
-			vec4 l = layer_at(q.y + (textureLod(grit, vec2(an * 0.32, q.y * 9.0 - TIME * 0.012 + seed), 0.0).g - 0.5) * (0.010 + 0.022 * churn));
-			float thread = textureLod(grit, vec2(an * 0.48 + q.y * 5.0, q.y * 15.0 + seed * 3.0 - TIME * 0.02), 0.0).b - 0.5;
+			vec2 t = vec2(q.x * turned.x - q.z * turned.y, q.x * turned.y + q.z * turned.x);      // not by the angle: that made spokes when one looked in from above
+			vec4 l = layer_at(q.y + (textureLod(grit, vec2(t.x * 15.0 + t.y * 4.0, t.y * 11.0 + q.y * 9.0 - TIME * 0.012 + seed), 0.0).g - 0.5) * (0.010 + 0.022 * churn));
+			float thread = textureLod(grit, vec2(t.x * 22.0 + q.y * 5.0, t.y * 22.0 + q.y * 13.0 + seed * 3.0 - TIME * 0.02), 0.0).b - 0.5;
 			float uneven = l.w;
 			gone += (SWALLOWS * l.x + vec3(105.0, 160.0, 300.0) * l.y) * ds * max(1.0 + thread * 1.5 * uneven, 0.05);
 			glints += thread * l.z * ds * 40.0;

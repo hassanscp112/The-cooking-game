@@ -15,7 +15,7 @@ func _ready() -> void:
 	t = k.get_node("Tea")
 	await wait(0.3)
 	var only := OS.get_cmdline_user_args()
-	for f: Callable in [_steeping, _too_strong, _on_the_kettle, _boils_over, _wet_coals, _strewing, _on_food, _the_lid, _long_pour, _sugar_melts, _the_kettle_takes_the_pot, _in_the_hand, _the_tray, _what_it_is, _a_guest, _back_again]:
+	for f: Callable in [_steeping, _too_strong, _on_the_kettle, _boils_over, _wet_coals, _strewing, _on_food, _the_lid, _long_pour, _sugar_melts, _the_kettle_takes_the_pot, _in_the_hand, _a_cook_drinks, _the_tray, _what_it_is, _a_guest, _back_again, _in_a_bundle]:
 		if only and String(f.get_method()) not in only:
 			continue
 		await f.call()
@@ -292,6 +292,47 @@ func _in_the_hand() -> void:
 	k.flat = flat
 
 
+## a cook takes a glass, looks up from the table and drinks it
+func _a_cook_drinks() -> void:
+	var g := glass(2)
+	var c := k.my_cook()
+	var f: FlatHands = k.flat
+	fill(g, {tea = 55.0, water = 30.0}, 80.0)
+	brew(g).melted = {"~sweet": 3.0}
+	c.place = Vector2(-1.2, 1.9)
+	c.yaw = PI
+	c.pitch = 0.0
+	k._hold(k.me(), 0, g.id, g.easy_grip(1.0, Vector3(0, 0.07, 0), Vector3(0, 0, 1)))
+	await wait(0.8)
+	var job: HandJob = load("res://input/jobs/tea_drink.gd").new()
+	job.f = f
+	check("nothing in reach: the hand would drink", job.fits(g, {}) == g)
+	check("over the table it would not", job.fits(g, {position = c.head + c.gaze() * Vector3(0, -0.2, -0.6)}) == null)
+	f.grip = true
+	await wait(2.2)
+	check("that is what it does", f.job == "drink", f.job)
+	var some := brew(g).amount()
+	check("sip by sip", some < 75.0 and some > 15.0, some)
+	var rim := g.global_transform * Vector3(0, 0.0975, 0)
+	check("the glass is at the mouth", rim.distance_to(c.head) < 0.19, rim.distance_to(c.head))
+	check("the saucer stays on the left hand", g.skin.global_position.distance_to(c.hands[1].global_position) < 0.10 and g.skin.global_position.distance_to(g.global_position) > 0.08, g.skin.global_position - g.global_position)
+	var steps := {}
+	for i in 420:
+		await get_tree().process_frame
+		steps[snappedf(brew(g).amount(), 0.1)] = true
+	check("until it is empty", brew(g).amount() < 0.5, brew(g).amount())
+	check("only in sips, nothing runs out beside them", steps.size() <= 7, steps.keys())
+	f.grip = false
+	await wait(0.8)
+	check("then it is in the hand again as before", rim.distance_to(g.global_position) > 0.2 and g.skin.global_position.distance_to(g.global_position) < 0.002, g.global_position)
+	check("empty, there is nothing to drink", job.fits(g, {}) == null)
+	var drink: Script = load("res://input/jobs/tea_drink.gd")
+	var d := {what = "tea", strength = 0.7, harsh = 0.0, strange = 0.0, taste = {sweet = 1.4}}
+	var faces := [drink.face_for(d), drink.face_for(d.merged({harsh = 0.6}, true)), drink.face_for(d.merged({strength = 0.1}, true)), drink.face_for(d.merged({what = "soup"}, true)), drink.face_for(d.merged({taste = {}}, true))]
+	check("the face says how it was", faces == ["delighted", "bitter", "bland", "unsure", "pleased"], faces)
+	k._unhold(k.me(), 0)
+
+
 ## held over the glass by the right hand and tipped so far for a while
 func _tipped(it: Item, far: float, up: float, over: Item) -> void:
 	var h := k.my_cook().hands[0]
@@ -386,3 +427,35 @@ func _back_again() -> void:
 	k.tidy()
 	await wait(0.3)
 	check("starting over clears it all", t.sugar.is_empty() and t.steeps.is_empty() and brew(thing("kettle")).amount() > 1700.0, [t.sugar, t.steeps])
+	t._take(thing("quri").id, "tea_leaves", 6.0)
+	t._take(glass(0).id, "sugar", 6.0)
+	var kept: Dictionary = bytes_to_var(var_to_bytes(t.pack()))
+	k.tidy()
+	t.unpack(kept)
+	check("the leaves and the sugar can be kept for another evening", t.steeps.get(thing("quri").id, {}).has("tea_leaves") and t.sugar.get(glass(0).id, 0.0) > 5.0, kept)
+
+
+## it comes in a bundle on a traveler's back, and a cart can be without it
+func _in_a_bundle() -> void:
+	if not k.has_method("drop_part"):
+		return
+	fill(thing("quri"), {tea = 200.0, water = 100.0}, 95.0)
+	fill(glass(1), {tea = 60.0}, 80.0)
+	t._take(glass(1).id, "sugar", 6.0)
+	t._take(thing("quri").id, "tea_leaves", 6.0)
+	k._hold(k.me(), 0, glass(1).id, Transform3D())
+	await wait(0.4)
+	k.drop_part("Tea")
+	await wait(0.6)
+	check("it is gone, all of it", thing("quri") == null and k.get_node_or_null("Tea") == null and k.items.all(func(i: Item) -> bool: return i.id < Tea.FIRST or i.id > Tea.FIRST + 20))
+	check("also out of the hand", not held())
+	k.bring_part("Tea")
+	await wait(0.6)
+	t = k.get_node("Tea")
+	check("and there again: a full kettle, an empty pot, six glasses", brew(thing("kettle")).amount() > 1700.0 and brew(thing("quri")).amount() < 1.0 and range(6).all(func(i: int) -> bool: return glass(i) != null and brew(glass(i)).amount() < 0.5))
+	check("no sugar and no leaves of before", t.sugar.is_empty() and t.steeps.is_empty(), [t.sugar, t.steeps])
+	fill(thing("quri"), {water = 380.0}, 93.0)
+	t._take(thing("quri").id, "tea_leaves", 11.0)
+	steep(60, 93)
+	check("and it makes tea", part(thing("quri"), "tea") > 0.6, part(thing("quri"), "tea"))
+	check("each glass is looked after once", t.glasses.size() == 6, t.glasses.size())
