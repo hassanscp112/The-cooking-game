@@ -33,21 +33,38 @@ def tube(p, pts, k=2.):
 
 
 class Sheep:
+    """It lies the way a quzi lies on its rice: narrow and deep, all four legs folded under the body, the fat tail hanging down behind. Nothing may
+    stretch out behind it, no groove may run along its back and its neck ends flat: from its ends the first sheep looked like somebody lying there."""
     name = 'sheep'
     # along the body: z, half its width, how far up, how far down, height of its middle
-    BODY = [(-38.5, 2.4, 2.8, 3.2, -.6), (-37, 4.6, 5.0, 6.4, -1.4), (-34, 7.0, 7.0, 10.0, -2.2), (-29, 9.6, 8.2, 12.6, -2.6), (-20, 11.8, 8.8, 14.0, -2.6), (-10, 12.6, 9.0, 13.4, -2.3),
-            (0, 12.2, 8.8, 11.4, -1.6), (8, 10.4, 8.2, 8.8, -.6), (16, 9.4, 7.8, 7.4, .2), (24, 10.2, 8.0, 7.6, .4), (31, 9.6, 7.6, 7.4, .3), (37, 6.2, 5.4, 5.6, .4), (40, 3.0, 3.0, 3.0, .6)]
-    NECK = [(0, .8, -32, 6.0), (0, 1.6, -39, 4.7), (0, 2.0, -43.5, 4.2), (0, 2.0, -45.0, 3.8)]
-    LEG = [(6.2, -.6, 30, 8.0), (7.4, -2.4, 38, 7.3), (8.0, -3.8, 46, 5.4), (7.0, -3.4, 52, 3.5), (5.6, -2.4, 58, 2.5), (4.4, -1.6, 65, 2.1)]
-    HOCK = (4.2, -1.4, 66.5, 2.75)
-    BLADE = ((9.7, -1.6, -20.5), (4.3, 8.4, 9.2))
-    ARM = [(10.4, -6.0, -25, 5.2), (9.6, -8.6, -33, 4.3), (7.8, -7.4, -41, 2.9), (6.0, -5.4, -48, 2.2), (4.6, -3.6, -56, 1.9)]
-    KNEE = (4.5, -3.4, -57.5, 2.45)
-    CORDS = [(-53.0, [(5.1, -4.3, 2.0), (-5.1, -4.3, 2.0)]), (61.0, [(5.1, -2.05, 2.35), (-5.1, -2.05, 2.35)])]      # where the shanks are tied to the bar: along it, and what lies in the loop there
+    BODY = [(-39.5, 2.6, 3.0, 3.4, .6), (-37, 4.6, 4.8, 6.4, .2), (-33, 6.6, 6.6, 9.6, -.4), (-28, 8.2, 7.8, 12.4, -1.0), (-20, 9.3, 8.6, 13.6, -1.4), (-10, 9.8, 9.0, 13.2, -1.4),
+            (0, 9.7, 8.9, 11.6, -1.0), (8, 9.2, 8.5, 9.6, -.5), (16, 8.9, 8.2, 8.6, -.1), (24, 8.8, 8.0, 8.2, 0), (31, 7.8, 7.0, 7.6, -.3), (36, 5.4, 4.8, 5.8, -.8), (38.5, 2.6, 2.6, 3.2, -1.0)]
+    NECK = [(0, 1.0, -31, 6.2), (0, 1.8, -38, 4.9), (0, 2.0, -44, 4.3), (0, 2.0, -52, 4.2)]
+    NECK_END = -46.5                                         # cut straight, with the round bone in its middle
+    LEG = [(5.2, -1.0, 31, 5.6), (6.9, -3.8, 24, 5.3), (8.7, -7.2, 16, 4.3), (9.7, -9.8, 9, 2.9), (9.3, -11.6, 1, 2.0), (8.6, -12.6, -6, 1.6)]
+    HOCK = (8.4, -12.8, -7.5, 2.15)
+    BLADE = ((7.9, .2, -20.5), (3.4, 7.6, 6.6))
+    ARM = [(8.7, -4.8, -22, 4.3), (8.9, -9.0, -25, 3.5), (8.0, -11.8, -31, 2.4), (6.8, -13.0, -38, 1.8), (6.2, -13.4, -43, 1.5)]
+    KNEE = (6.1, -13.5, -44.5, 2.05)
+    CORDS = [(-43.0, [(0, 2.0, 4.6)]), (46.5, [])]           # what keeps it from sliding along the bar: a cord round the neck and one round the bar behind the tail. Along it, and what lies in the loop there
     CUTS = dict(neck=-35.5, ribs=6.0, saddle=25.0)           # where one part ends and the next begins
     WALL = 2.6                                               # how thick the ribs are
-    RIBS = 7
+    RIBS = 9
     PAD = True
+
+    def along(s, p):
+        """the joints between neck, ribs, loin and legs lie at a slant to the backbone as well: a joint square to it would make a cross"""
+        return p[..., 2] + .5 * (np.abs(p[..., 0]) - 3)
+
+    def rib(s, p):
+        """1 on a rib, -1 between two of them. They leave the backbone at a slant, never square to it, and run down and a little back"""
+        y = p[..., 1]
+        return np.cos((p[..., 2] - .62 * (9.5 - np.abs(p[..., 0])) * step(3, 8, y) + .30 * y - .012 * (y - 6) ** 2 + 3) * 2 * np.pi / (41. / s.RIBS))
+
+    def knob(s, p):
+        """the backbone stands out in knobs, one after the other from the neck to the tail"""
+        z = p[..., 2]
+        return .5 + .5 * np.cos(z * 2 * np.pi / 3.9 + .5 * np.sin(z * .37))
 
     def body(s, p):
         z = p[..., 2]
@@ -57,49 +74,48 @@ class Sheep:
         w, u, d, m = np.moveaxis(s.line(np.clip(z, s.BODY[0][0], s.BODY[-1][0])), -1, 0)
         x, y = p[..., 0], p[..., 1] - m
         h = np.where(y > 0, u, d)
-        w = w * (1 - .16 * step(2, 13, -y))                  # a keel: narrower down at the breast
+        w = w * (1 - .34 * step(2, 13, -y)) * (1 - .16 * step(3, 9, y))      # a keel: narrower down at the breast, and a roof above
         kx, ky = x / w, y / h
         k0 = np.sqrt(kx ** 2 + ky ** 2) + 1e-9
         k1 = np.sqrt((x / w ** 2) ** 2 + (y / h ** 2) ** 2) + 1e-9
         f = k0 * (k0 - 1) / k1
         f = np.maximum(f, np.maximum(s.BODY[0][0] - z, z - s.BODY[-1][0]))
-        back = step(1.5, 5, y) * step(-40, -30, z) * step(38, 30, z)
-        f = f + back * (.75 * np.exp(-(x / 1.3) ** 2) - .35 * np.exp(-((np.abs(x) - 4.2) / 2.2) ** 2))       # the furrow along the back, a muscle on both sides of it
-        side = step(5.5, 1, y) * step(-12.5, -8, y) * step(-37, -31, z) * step(5, 0, z)
-        f = f + side * .22 * np.cos((z + .32 * y + 2) * 2 * np.pi / (39. / s.RIBS))
-        return f
+        back = step(1.5, 5, y) * step(-41, -36, z) * step(37, 32, z)
+        f = f - back * (.55 + .75 * s.knob(p)) * np.exp(-(x / 1.15) ** 2) + back * .45 * np.exp(-((np.abs(x) - 2.6) / 1.0) ** 2)      # the backbone, and beside it where the long muscles begin
+        side = step(8.8, 6, y) * step(-13, -9, y) * step(-36, -31, z) * step(7, 3, z)
+        return f - side * .60 * s.rib(p)
 
     def leg(s, p):
-        d = tube(p, s.LEG, 3.5)
-        d = smin(d, ellipsoid(p, (7.6, 1.2, 35), (6.2, 6.6, 9.5)), 3)
-        d = smin(d, ellipsoid(p, (6.0, -4.6, 34), (5.2, 5.2, 9.0)), 3)
-        q = p - V(7.6, -1, 40)                               # the furrows between the big muscles
-        a = np.arctan2(q[..., 1], q[..., 0])
-        for a0, deep in ((.15, .55), (2.25, .40), (-1.75, .50)):
-            g = (a - a0 - .035 * q[..., 2] + np.pi) % (2 * np.pi) - np.pi
-            d = d + deep * np.exp(-(g / .22) ** 2) * step(26, 34, p[..., 2]) * step(52, 44, p[..., 2])
-        return smin(d, smin(ellipsoid(p, V(*s.HOCK[:3]) + V(.9, .5, 0), (1.7, 1.9, 2.0)), ellipsoid(p, V(*s.HOCK[:3]) - V(.9, .4, -.4), (1.6, 1.9, 1.9)), .7), 1.2)
+        d = tube(p, s.LEG, 3.)
+        d = smin(d, ellipsoid(p, (5.2, 1.6, 27), (4.2, 5.2, 9.5)), 3)
+        d = smin(d, ellipsoid(p, (7.8, -6.2, 21), (3.4, 4.8, 7.0)), 2.5)
+        q = p - V(8.0, -2, 26)                               # the furrows between the big muscles, they run down to the shank
+        a = np.arctan2(q[..., 1], q[..., 2])
+        r = np.hypot(q[..., 1], q[..., 2])
+        for a0, deep in ((2.55, .55), (-2.70, .60), (1.50, .45), (-1.75, .45)):
+            g = (a - a0 - .03 * r + np.pi) % (2 * np.pi) - np.pi
+            d = d + deep * np.exp(-(g * r / 1.1) ** 2) * step(1.5, 4.5, r) * step(15, 10, r)
+        return smin(d, smin(ellipsoid(p, V(*s.HOCK[:3]) + V(.6, .3, 0), (1.35, 1.5, 1.6)), ellipsoid(p, V(*s.HOCK[:3]) - V(.6, .3, .2), (1.25, 1.4, 1.5)), .6), .9)
 
     def arm(s, p):
-        d = smin(ellipsoid(p, *s.BLADE), tube(p, s.ARM, 2.5), 3)
-        d = d + .40 * np.exp(-((p[..., 2] + 21.5 - .35 * (p[..., 1] + 1)) / 1.1) ** 2) * step(8, 5, p[..., 1]) * step(-8, -3, p[..., 1])         # the ridge of the blade bone
-        return smin(d, smin(ellipsoid(p, V(*s.KNEE[:3]) + V(.7, .4, 0), (1.5, 1.7, 1.8)), ellipsoid(p, V(*s.KNEE[:3]) - V(.8, .3, .3), (1.4, 1.6, 1.7)), .6), 1.)
+        d = smin(ellipsoid(p, *s.BLADE), tube(p, s.ARM, 2.5), 2.5)
+        d = d - .55 * np.exp(-((p[..., 2] + 20.5 - .45 * (p[..., 1] + 1)) / .9) ** 2) * step(7, 5, p[..., 1]) * step(-7, -3, p[..., 1])         # the ridge of the blade bone
+        return smin(d, smin(ellipsoid(p, V(*s.KNEE[:3]) + V(.5, .3, 0), (1.3, 1.45, 1.55)), ellipsoid(p, V(*s.KNEE[:3]) - V(.6, .2, .2), (1.2, 1.35, 1.45)), .6), .9)
 
     def tail(s, p):
-        # the broad fat tail of an Iraqi sheep: one shield, thick in the middle, its tip curls to one side
-        z = p[..., 2]
-        t = np.clip((z - 27) / 27, 0, 1)
-        w = np.interp(t, [0, .15, .4, .62, .82, .94, 1], [4.0, 7.4, 9.6, 9.0, 6.0, 3.0, 1.2])
-        h = np.interp(t, [0, .15, .45, .75, 1], [2.2, 3.6, 4.2, 3.4, 1.4])
-        x = p[..., 0] - 2.2 * step(.70, 1., t)
-        y = p[..., 1] - (7.2 + 1.2 * np.sin(t * 2.6) - 2.2 * step(.6, 1, t)) + .018 * x ** 2
-        k0 = np.sqrt((x / w) ** 2 + (y / h) ** 2) + 1e-9
-        k1 = np.sqrt((x / w ** 2) ** 2 + (y / h ** 2) ** 2) + 1e-9
+        # the fat tail of an Iraqi sheep: a flat shield that hangs down behind, its thin tip curls to one side
+        y, z = p[..., 1], p[..., 2]
+        t = np.clip((7.5 - y) / 17, 0, 1)
+        w = np.interp(t, [0, .10, .35, .60, .80, .93, 1], [4.6, 6.4, 7.6, 7.0, 4.8, 2.4, 1.0])
+        h = np.interp(t, [0, .15, .45, .75, 1], [2.2, 3.0, 3.2, 2.5, 1.1])
+        x = p[..., 0] - 2.4 * step(.66, 1., t)
+        c = z - (35.2 + 3.9 * np.sin(np.clip(t * 1.5, 0, 1) * np.pi / 2)) + .040 * x ** 2
+        k0 = np.sqrt((x / w) ** 2 + (c / h) ** 2) + 1e-9
+        k1 = np.sqrt((x / w ** 2) ** 2 + (c / h ** 2) ** 2) + 1e-9
         d = k0 * (k0 - 1) / k1
-        d = d + .16 * np.cos(x * 1.15 + .5 * np.sin(z * .3)) * step(0, 2, y) * step(1, .7, np.abs(x) / w)
-        d = smax(d, np.maximum(27 - z, z - 53), 1.5)
-        tip = cone(p, (2.2, 6.3, 51), (4.6, 5.6, 53.6), 1.5, .8)
-        return smin(d, tip, 1.5)
+        d = d + .14 * np.sin(y * 1.5 + .22 * x ** 2 * .3) * step(0, 1.5, c)      # soft folds across
+        d = smax(d, np.maximum(y - 7.5, -9.3 - y), 1.2)
+        return smin(d, cone(p, (2.3, -8.0, 39.0), (4.6, -10.6, 39.4), 1.3, .6), 1.4)
 
     # -------------------------------------------------------- what it looks like
     def fat(s, part, p, n):
@@ -107,27 +123,44 @@ class Sheep:
         x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
         if part == 'tail':
             return np.full(len(p), 3.), np.zeros(len(p))
-        f = -.55 + 1.15 * step(-3, 5, y) + .30 * step(22, 32, z) * step(-6, 2, y)
         bone = np.zeros(len(p))
+        f = np.full(len(p), .15)
+        if part in ('ribs', 'saddle', 'neck'):
+            up = step(3.5, 6.5, y)
+            q = p / 100
+            sway, much = (N2.fbm(q, 11., 3) - .5) * 5, np.clip(.35 + (N1.fbm(q + 9, 9., 3) - .5) * 5, 0, 1.15)      # never two straight stripes
+            f = f + .5 * up * np.exp(-((x + sway - 6.0) / 1.5) ** 2) - (.20 + .26 * much) * up * np.exp(-((x + sway - 3.8) / (1.4 + .9 * much)) ** 2) - 1.0 * step(5, 7, y) * np.exp(-(x / .9) ** 2) * (1 - s.knob(p)) ** 2 * step(-34, -31, z)      # streaks of the long muscle on both sides of the backbone, and dark between its knobs
+        if part == 'saddle':
+            f = f - .55 * step(-2, -7, y)                    # the flank is thin and red
         if part == 'leg':
-            f = f - .5 * step(44, 54, z) + .25 * step(4, 8, x) * step(48, 40, z)
-            bone = step(59.5, 61.5, z + .5 * np.sin(np.arctan2(p[:, 1] + 1.5, p[:, 0] - 4.4) * 3))
+            f = f + .25 * step(-5, 1, y) - 1.0 * step(18, 8, z) - .75 * step(.35, .95, np.sin(np.arctan2(y + 2, z - 25) * 3 + .9 + (N2.fbm(p / 100, 9., 3) - .5) * 5)) * step(1, 6, np.hypot(y + 2, z - 25))
+            bone = step(-3.6, -5.2, z + .5 * np.sin(np.arctan2(p[:, 1] + 12.4, x - 8.7) * 3))
         if part == 'shoulder':
-            f = f + .15 - .4 * step(-32, -42, z)
-            bone = step(-51.0, -53.0, z + .5 * np.sin(np.arctan2(p[:, 1] + 3.8, p[:, 0] - 4.6) * 3))
+            f = f + .25 * step(0, 5, y) - .9 * step(-24, -30, z) - .8 * np.exp(-((z + 24.6 - .45 * (y + 1)) / 1.6) ** 2) * step(-6, -2, y)
+            bone = np.maximum(step(-40.6, -42.0, z + .5 * np.sin(np.arctan2(p[:, 1] + 13.3, x - 6.3) * 3)), .8 * np.exp(-((z + 20.5 - .45 * (y + 1)) / .7) ** 2) * step(6, 4, y) * step(-5, -2, y))
         if part == 'ribs':
-            f = f + .22 * np.cos((z + .32 * y + 2) * 2 * np.pi / (39. / s.RIBS)) * step(3, -2, y)          # the meat lies between the ribs
-            within = step(.1, .5, -(n[:, 0] * np.sign(p[:, 0]) * x / 12 + n[:, 1] * (y + 2) / 12) / np.maximum(np.hypot(x, y + 2) / 12, .05))
-            f = f * (1 - within) + within * (.02 + .75 * np.cos((z + .32 * y + 2) * 2 * np.pi / (39. / s.RIBS)))      # and from within one sees every rib
+            k = s.rib(p)
+            low = step(8.6, 6.2, y)
+            low = low * (1 - step(3.6, 1.8, x) * step(5, 6.5, y))      # they fade out before they reach the backbone
+            f = f + low * (1.0 * k - .16)                    # every rib pale, the meat between them dark
+            within = step(.1, .5, -(n[:, 0] * np.sign(p[:, 0]) * x / 10 + n[:, 1] * (y + 2) / 12) / np.maximum(np.hypot(x / 10, (y + 2) / 12), .05))
+            f = f * (1 - within) + within * (.02 + .75 * k)  # and from within one sees them too
+            bone = bone * (1 - within)
         return f, bone
 
+    def raw(s, part, p, n):
+        """where the butcher cut it: 1 there, and how far that is from the bone in units of the whole cut"""
+        if part != 'neck':
+            return None
+        return step(-.55, -.85, n[:, 2]) * step(s.NECK_END + 1., s.NECK_END + .35, p[:, 2]), np.hypot(p[:, 0], p[:, 1] - 2.6)
+
     PLAN = dict(
-        neck=dict(at=(0, .2, -35.5), z=(0, 0, -1), lo=(-9, -14, -51), hi=(9, 9, -34), tris=260, joint=(0, 0, -35.5), out=(0, 0, -1), bone=[(0, 1, -36), (0, 2, -47)]),
-        shoulder=dict(at=(9.4, -2.5, -14), z=(-3.2, -2.6, -40), lo=(1, -16, -62), hi=(17, 10, -8), tris=440, joint=(7.4, -2, -21), out=(1, 0, 0), bone=[(9.6, -6, -26), (4.6, -3.6, -58)]),
-        ribs=dict(at=(6, -3, -14.75), z=(0, 0, 1), lo=(-1, -19, -37), hi=(15, 9, 8), tris=520, axis=1, wide=(.17, 1.), joint=(1.5, 4.5, -14.75), out=(1, 0, 0)),
-        saddle=dict(at=(0, 0, 6), z=(0, 0, 1), lo=(-13, -13, 4), hi=(13, 11, 27), tris=300, wide=(1.1, .9), joint=(0, 0, 6), out=(0, 0, 1), bone=[(0, 3.4, 6.5), (0, 3.4, 24.5)]),
-        leg=dict(at=(6.2, -1.0, 25), z=(-1.7, -.6, 41), lo=(-1, -14, 24), hi=(18, 11, 71), tris=520, joint=(5.2, 0, 25), out=(.05, 0, 1), bone=[(6.2, -1, 26), (4.4, -1.6, 66)]),
-        tail=dict(at=(0, 7.4, 27), z=(.5, -.3, 27), lo=(-12, 0, 25), hi=(13, 14, 57), tris=300, joint=(0, 7, 28), out=(0, .25, 1)),
+        neck=dict(at=(0, .4, -35.5), z=(0, .0, -1), lo=(-9, -14, -48), hi=(9, 10, -32), tris=300, joint=(0, 0, -35.5), out=(0, 0, -1), bone=[(0, 2, -36), (0, 2.4, -45)]),
+        shoulder=dict(at=(7.6, -.2, -15), z=(-.6, -13.2, -30), lo=(1, -18, -49), hi=(16, 11, -10), tris=460, joint=(6.8, -1, -20.5), out=(1, 0, 0), bone=[(8.4, -5.5, -22), (6.2, -13.3, -43)]),
+        ribs=dict(at=(5, -3, -14.75), z=(0, 0, 1), lo=(-1, -18, -41), hi=(13, 11, 9), tris=640, axis=1, wide=(.20, 1.), joint=(1.5, 5.0, -14.75), out=(1, 0, 0)),
+        saddle=dict(at=(0, 0, 6), z=(0, 0, 1), lo=(-13, -13, 0), hi=(13, 11, 28), tris=340, wide=(1.05, .95), joint=(0, 0, 6), out=(0, 0, 1), bone=[(0, 4.4, 6.5), (0, 4.2, 24.5)]),
+        leg=dict(at=(6.4, .4, 36), z=(2.4, -12.4, -43), lo=(-1, -17, -11), hi=(16, 11, 40), tris=600, joint=(5.2, 0, 25), out=(.2, 0, 1), bone=[(6.6, -.6, 30), (8.6, -12.5, -6)]),
+        tail=dict(at=(0, 7.0, 36.5), z=(0, -17, 3.4), lo=(-10, -13, 31), hi=(10, 9, 45), tris=280, joint=(0, 4, 36), out=(0, .1, 1)),
     )
 
     def room(s, part, p):
@@ -139,48 +172,46 @@ class Sheep:
     # -------------------------------------------------------- who gets what
     def parts(s):
         c = s.CUTS
-        near = lambda p: p * [1, 1, 1]
         hull = s.body
 
         def rump(p):
-            return smax(hull(p), c['saddle'] - p[..., 2], .7)
+            return np.maximum(smax(hull(p), c['saddle'] - s.along(p), .25), -p[..., 0])
 
         def pad(p):
-            return smax(s.tail(p), -(smin(hull(p), np.minimum(s.leg(p), s.leg(mirrored(p))), 2.) + 1.2), .3)
+            return smax(s.tail(p), -(smin(hull(p), np.minimum(s.leg(p), s.leg(mirrored(p))), 2.) + 1.0), .3)
+
+        def limb(p):                                         # the leg where it lies along the flank: it doesn't reach into the body
+            return smax(s.leg(p), -(hull(p) + 1.2), .4)
 
         def leg(p):
-            d = smin(rump(p), s.leg(p), 3.0)
-            d = smax(d, c['saddle'] - p[..., 2], .7)
-            d = smax(d, -p[..., 0] + .02, .7)
-            return smax(d, -(s.tail(p) - .01), .3) if s.PAD else d
+            behind = np.maximum(smax(s.leg(p), c['saddle'] - s.along(p), .25), -p[..., 0])
+            d = smin(np.minimum(rump(p), behind), limb(p), .8)
+            return smax(d, -(s.tail(p) - .01), .3)
 
         def shoulder(p):
             return smax(s.arm(p), -(hull(p) + 1.4), .3)
 
         def neck(p):
-            d = smin(hull(p), tube(p, s.NECK, 3.), 3.)
-            d = smax(d, p[..., 2] - c['neck'], .7)
-            return smax(d, -np.minimum(s.arm(p), s.arm(mirrored(p))) , .3)
+            d = smin(hull(p), tube(p, s.NECK, 3.), 2.5)
+            d = smax(smax(d, s.along(p) - c['neck'], .25), s.NECK_END - p[..., 2], .25)
+            return smax(d, -np.minimum(s.arm(p), s.arm(mirrored(p))), .3)
 
         def saddle(p):
-            d = smax(hull(p), np.maximum(c['ribs'] - p[..., 2], p[..., 2] - c['saddle']), .7)
-            return smax(d, -s.tail(p), .3) if s.PAD else d
+            d = smax(hull(p), np.maximum(c['ribs'] - s.along(p), s.along(p) - c['saddle']), .25)
+            return smax(d, -np.minimum(limb(p), limb(mirrored(p))), .3)
 
         def ribs(p):
-            d = smax(hull(p), np.maximum(c['neck'] - p[..., 2], p[..., 2] - c['ribs']), .7)
-            d = smax(d, -p[..., 0] + .02, .7)
+            d = smax(hull(p), np.maximum(c['neck'] - s.along(p), s.along(p) - c['ribs']), .25)
+            d = np.maximum(d, -p[..., 0])
             d = smax(d, -(hull(p) + s.wall(p)), .5)
-            return smax(d, -shoulder(p), .3)
-        out = dict(neck=(neck, False), shoulder=(shoulder, True), ribs=(ribs, True), saddle=(saddle, False), leg=(leg, True))
-        if s.PAD:
-            out['tail'] = (pad, False)
-        return out
+            return smax(d, -np.minimum(shoulder(p), limb(p)), .3)
+        return dict(neck=(neck, False), shoulder=(shoulder, True), ribs=(ribs, True), saddle=(saddle, False), leg=(leg, True), tail=(pad, False))
 
     def whole(s, p):
         """all of it in one piece, for a quick look"""
         q = np.where(p[..., :1] < 0, mirrored(p), p)         # both sides are the same but for the tail
-        d = smin(s.body(q), tube(q, s.NECK, 3.), 3.)
-        d = np.minimum(smin(d, s.leg(q), 3.), s.arm(q))
+        d = smax(smin(s.body(q), tube(q, s.NECK, 3.), 2.5), s.NECK_END - p[..., 2], .25)
+        d = np.minimum(np.minimum(d, s.leg(q)), s.arm(q))
         return np.minimum(d, s.tail(p)) if s.PAD else d
 
 
@@ -197,7 +228,8 @@ def grain_of(name, k):
 
 
 class Skin:
-    """what the outside of a dressed animal looks like at every place of its body: rosy meat under a thin white skin of fat, bone where a leg ends"""
+    """what the outside of a dressed animal looks like at every place of its body: dark red meat under a cream white skin of fat, bone where a leg ends.
+    White and dark red side by side, hardly anything in between: fat that lets the meat shine through looks pink, and a pink animal is a pig"""
     def __init__(s):
         s.fibre, s.veins, s.fold = grain_of('wood_oiled-dark', 9), grain_of('leather_cracked', 14), grain_of('leather_wrinkled', 20)
 
@@ -212,15 +244,27 @@ class Skin:
         """fat: how much of it there is, about -1 to 1. bone: 1 where it is bare"""
         g, v, w = s.tri(s.fibre, p, n, 16), s.tri(s.veins, p, n, 14), s.tri(s.fold, p, n, 13)
         q = p / 100
-        flesh = mix(hexc('#7c3a30'), hexc('#a9604d'), L3(step(-1.7, 1.7, g * .8 + (N1.fbm(q, 22.) - .5) * 4)))
-        f = fat + (N2.fbm(q + 3, 13., 4) - .5) * 2.7 + (N1.fbm(q + 5, 45., 3) - .5) * 1.1 + .09 * np.tanh(v)
-        sheet, thin = step(.02, .62, f), step(-.70, .10, f) * .50
-        tallow = mix(hexc('#cfae88'), hexc('#f0dfc0'), L3(step(-1.6, 1.6, v * .7 + w * .5)))
+        flesh = mix(hexc('#74352b'), hexc('#a05a48'), L3(step(-1.7, 1.7, g * .8 + (N1.fbm(q, 22.) - .5) * 4)))
+        f = fat + (N2.fbm(q + 3, 9., 3) - .5) * 1.9 + .20 * np.tanh(g * 1.2) + .05 * np.tanh(v)      # wide fields with frayed edges, no small spots: those look like stains
+        sheet, thin = step(-.62, -.20, f), step(-1.5, -.6, f + .7 * np.tanh(g * 1.4)) * .30      # and where it thins out it lies in streaks along the meat
+        tallow = mix(hexc('#d9ccb2'), hexc('#fbf5e6'), L3(step(-1.6, 1.6, v * .7 + w * .5)))
         c = mix(flesh, tallow, L3(np.maximum(sheet, thin)))
         ivory = mix(hexc('#b39a75'), hexc('#e3d3b0'), L3(step(-1.5, 1.5, w * .6 + v * .5)))
         c = mix(c, ivory, L3(bone))
         c = c * (1 - .35 * L3(np.exp(-((bone - .5) / .3) ** 2) * (bone > .02) * (bone < .98)))
         return c * L3(.52 + .48 * dark)
+
+
+def coat(a, sk, name, p, n, dark):
+    c = sk(p, n, dark, *a.fat(name, p, n))
+    cut = a.raw(name, p, n)
+    if cut is None:
+        return c
+    on, d = cut
+    w = sk.tri(sk.veins, p, n, 14)
+    m = mix(hexc('#7e3a30'), hexc('#a85c4a'), L3(step(-1.7, 1.7, w)))
+    m = mix(m, hexc('#efe4cb'), L3(step(2.9, 3.5, d + .25 * np.tanh(w))))      # a rim of fat all round
+    return mix(c, bone_in(m, d, 1.15), L3(on)) 
 
 
 def disc(n=256, k=1.06):
@@ -339,6 +383,12 @@ def build(a, glb, mat, sk, only=None):
         q = plan[name]
         B, o = frame(q['z']), V(*q['at'])
         v, t = closed(f, q['lo'], q['hi'], q.get('cell', .5), q['tris'])
+        # both halves end on the very same plane, and so does every joint: no dark gap down its back
+        if two:
+            v[np.abs(v[:, 0]) < .28, 0] = 0
+        for h in a.CUTS.values():
+            off = a.along(v) - h
+            v[:, 2] -= np.where(np.abs(off) < .28, off, 0)
         n = normals_of(f, v)
         others = [(i, g) for i, (m, sd, g) in enumerate(every) if not (m == name and sd == 1)]
         # triangles that look at a neighbour are cut flesh
@@ -371,8 +421,7 @@ def build(a, glb, mat, sk, only=None):
         whole = a.whole
         def paint(x):
             q_, k = x['p'], x['n'] / np.maximum(np.linalg.norm(x['n'], axis=-1, keepdims=True), 1e-9)
-            c = sk(q_, k, x['o'], *a.fat(name, q_, k))
-            return c
+            return coat(a, sk, name, q_, k, x['o'])
         on = U[:, 0] > -.5
         occ = np.ones(len(P))
         occ[on] = occlusion(whole, P[on], N[on], 2.4)
@@ -543,11 +592,19 @@ if __name__ == '__main__' and len(sys.argv) > 3 and sys.argv[3] == 'look':
     s = Sheep()
     lo, hi = (-22, -20, -60), (22, 20, 70)
     out = sys.argv[4]
-    look(s.whole, (1, .25, .0), out + '_side.png', lo, hi)
-    look(s.whole, (1, .02, 0), out + '_x.png', lo, hi)
-    look(lambda p: s.whole(p[..., [2, 1, 0]] * [-1, 1, 1]), (0, 1, .02), out + '_top.png', (-60, -20, -22), (70, 20, 22))
-    look(s.whole, (.7, .5, .7), out + '_rear.png', lo, hi)
-    look(s.whole, (.6, .4, -.8), out + '_front.png', lo, hi)
+    sk, fs = Skin(), s.parts()
+
+    def paint(p, n):
+        q = [(name, sd, (f if sd > 0 else (lambda p, f=f: f(mirrored(p))))(p)) for name, (f, two) in fs.items() for sd in ((1, -1) if two else (1,))]
+        who = np.array([g for _, _, g in q]).argmin(0)
+        o, c = occlusion(s.whole, p, n, 2.4), np.zeros(p.shape)
+        for i, (name, _, _) in enumerate(q):
+            m = who == i
+            if m.any():
+                c[m] = coat(s, sk, name, p[m], n[m], o[m])
+        return c
+    for name, at in dict(side=(1, .25, .0), top=(.02, 1, 0), rear=(.45, .75, .8), behind=(0, .5, 1), front=(.45, .7, -.8), ahead=(0, .6, -1), under=(.6, -.7, -.3)).items():
+        look(s.whole, at, out + '_' + name + '.png', lo, hi, paint)
     sys.exit()
 
 if __name__ == '__main__':
