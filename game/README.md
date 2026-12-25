@@ -23,6 +23,9 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Catch | an empty hand does it by itself | the same |
 | Feed or stroke a horse | hold a carrot or bread out to its mouth; with an empty hand hold and move over it | the same |
 | Shove a friend | aim at them with an empty hand and click | tap them |
+| Fish | take a rod, stand on the jetty, look at the water: hold, pull back, flick forward. When the float goes under, hold and pull. Let go when the rod creaks and the fish runs | the same with a finger; a finger that only wanders looks around |
+| With a fish on the line | aim at the bucket or the ground and click | tap there |
+| Pull a hood off | at a table, empty hand: hold on the hood and pull. A click only takes the fish | the same |
 | Pet the kitten | aim at it with an empty hand, click or hold and move | tap it, or hold and move |
 | Feed the kitten | hold a small piece of meat, fish or cheese, aim at it and click | tap it |
 | Menu | Esc | three lines, or the phone's back |
@@ -52,6 +55,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `dough/` flour, dough, bread and noodles: `dough.gd` is dough that keeps its shape and its amount, `bakery.gd` its tools, `input/jobs/knead.gd` and `roll_out.gd` the hands.
 - `mortar/` crushing, spices, pastes, salads. `crush.gd` one line per thing that can be crushed; `crumbs.gd` every loose piece, drawn in one go; `mash.gd` what lies in a mortar, bowl or plate: its pieces, and a small height map of what is soft already, so that a pestle or a spoon really pushes it; `mortars.gd` the station: who hits what, the bowls that never run out, what friends are told (hits and circles, and now and then the whole truth by whoever worked last); `loads.gd` a pinch, a spoonful, powder on food; `coat.gd` what sticks to pestle and spoon; `served.gd` plates a traveler can eat from; `rows.gd` draws all its bowls and jugs in one go. Other parts ask `Mortars.mix_of(vessel)` and `take(vessel, grams)`. Its things have the numbers 300 to 325. New sounds: `../tools/sound/mortar.py`.
 - `dough/` flour, dough, bread and noodles, all on the table `end_left`. `dough.gd` is dough that keeps its shape and its amount, `batch.gd` flour and water in the wooden trough until they are dough, `bakery.gd` the tools, the leaven pot and what friends are told, `bin.gd` the heap of flour that never ends, `dust.gd` flour on the board, `cloth.gd` the cloth over a resting dough. `flatbread.gd` is a baked flatbread that hangs, bends and wraps things (what others may call stands at its top), `breads.gd` the pile of them on the counter. The hands: `input/jobs/knead.gd`, `roll_out.gd` and `dough_*.gd`.
+- `fishing/` the pond: rods, hoods, fish that are alive, the old carp in its helmet (see Fishing below).
 - `cat/` the camp's kitten, always on the counter beside whoever petted or fed it last. `cat.gd` decides (only the host) and feels (every device for itself), `kitten.gd` is its body and how it gets from one pose to the next, `cat_paths.gd` where on the counter it can sit and walk. New meat or fish: a word of its name in `LIKES`. It never has a living face: where one would be it is black with white lines, like in the travelers' hoods (`assets/cat/faces.png`, drawn by `../tools/cats/faces.py`).
 - `tea/` Iraqi tea: `tea.gd` the coals, the leaves, the sugar and the teapot that boils over, `glass_look.gd` the tea in one glass (strong at the bottom, weak on top, foam from a high pour). Hands: `input/jobs/tea_pour.gd`, `input/row.gd` goes from glass to glass.
 - `strew/` whatever is dry and trickles: salt, sugar, leaves, spices. What a card or a part must say for it is written at the top of `strew.gd`.
@@ -78,6 +82,8 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 0 to 6999 | what lies on the counter at the start |
 | 300 to 325 | mortar and cold food |
 | 0 to 6999 | what lies on the counter at the start (6001 the cleaver, 6002 the long knife) |
+| 0 to 6899 | what lies on the counter at the start |
+| 6900 to 6909 | fishing |
 | 7000 to 34999 | new things, 7000 for each of the four players |
 | 35000 | tea |
 | 35500 to 35999 | shawarma, and the wheels of the spit and the tower |
@@ -194,6 +200,10 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     dough/tests/two_flour.sh                                 # two players mix, cut, cover and take leaven
     godot --headless --fixed-fps 60 res://tests/shawarma.tscn    # the roll, shaving, pressing, a handful, the tower, also by finger
     tests/shawarma_two.sh                                    # three players shave, take a handful, one comes late
+    godot --headless --fixed-fps 60 res://fishing/tests/run.tscn # casting, bites, the bucket, the hood, the old carp alone, bait, a new rod, also by finger
+    tests/pond_two.sh                                        # three players at the pond, one comes late (run it alone)
+    PARTS="old alone slap fling" tests/pond_friends.sh       # two cooks and the old carp, one cook alone with it, a slap, a big fish flung to a friend
+    godot res://tests/tackle.tscn -- OUT_DIR                 # hoods, fish, float, bowl and helmet close up
     godot --headless --fixed-fps 60 res://horse/tests/run.tscn   # our horse, what it eats, travelers who bring one
     horse/tests/two.sh                                       # three players see the same horses
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
@@ -258,6 +268,15 @@ A part of its own in `bigpot/`: a copper pot on a ring of stones with its own fi
 - Shapes and pictures: `python3 tools/art/bigpot.py SCANS game/bigpot` from the repo root. `HOLDS`, the inside line, must be the same as `holds` in `part.gd`. The first ring of the wall in `solid` starts below the floor's edge on purpose, or bowls find a gap there.
 - It adds 9 draws, 7,000 to 8,000 triangles and 1 MB of pictures.
 - Tests: `tests/bigpot.tscn`, `tests/bigpot_two.sh`. Films: `tests/bigpot_play.tscn`, its words stand at its top. With puppets as friends (`mate`, `pulls`) one can film from outside.
+### Fishing
+No fish ever shows a face. In the water it is a shadow with a tail (`shoal.gd`). It pushes its head into a little felt hood that hangs on the line where others have a hook, and the hood stays on until a cook pulls it off at a table: head and front come off with it, and what is left is a food of the seafood part.
+- `fishing.gd` the pond and everything one player tells the others: `tell(what, [...])` runs the same step on every device. `rod.gd` the rod, from the throw to the fish in the air; `line.gd` its line; `catch.gd` a fish out of the water; `bait_bowl.gd`, `hazel_stick.gd`, `used_hood.gd`. The hands are `input/jobs/fishing_*.gd`. Things that stand there have the numbers 6900 to 6909.
+- What bites comes from bait, hour and quiet, never from a draw: `LIKES`, `HOURS`, `SORTS` in `fishing.gd`. Any food in the bowl on the stump is bait. Food somebody has cooked well brings the old carp, and only two cooks get that one out: the second holds the first one round the waist.
+- How hard and how long each fish fights: `PUSH`, `TOW`, `LASTS` in `rod.gd`.
+- More rods: a `hazel_stick` (`kitchen.make`) in an empty fork, and three times round it with the cord. While nothing in the group "hazel" grows in the forest, all four rods are there from the start.
+- Who gives the pond: `water_at`, `touched` and the group "water" of `world/`, the jetty from `Clearing.camp()`. Rods, line, trunk and fish call `Mirror.shows`.
+- `HandJob.glass()`: what a finger does with a thing in the hand, "hand" (work at once), "look", or "pull". `HandJob.walks()`: a job that takes you there by itself.
+- Shapes and picture: `python3 tools/art/fishing.py SCANS game/fishing/art` from the repo root; the fish themselves are the seafood part's. Sounds: `python3 tools/sound/fishing.py RECORDINGS`, sources in `fishing/sound/SOURCES.md`.
 
 ### Day and night
 A day lasts 20 minutes: morning 4, day 6, evening 7, night 3 (`PARTS` in `day/day.gd`). The host's clock counts, friends follow it.

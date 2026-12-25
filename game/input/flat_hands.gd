@@ -365,7 +365,7 @@ func _turn(dt: float) -> void:
 	hop = false
 	if working() and walk.length() > 0.5 and _t > 0.15:        # you walk away: nothing holds you
 		_off = true
-	c.stride.frame(c, walk if not working() else Vector2.ZERO, sprint, dt)
+	c.stride.frame(c, walk if not working() and c._sits <= 0.0 else Vector2.ZERO, sprint, dt)
 
 
 ## The head is still bending down or straightening up while you only aim: what you look at stays in the middle.
@@ -499,7 +499,7 @@ func _see() -> void:
 	for n: int in ([lead, 1 - lead] if second() else [lead]):
 		for j in jobs:
 			var on := j.fits(cook.hands[n].held, _hit)
-			if on and _near(on.global_position) or on == null and j.fits_place(cook.hands[n].held, _hit):
+			if on and (j.walks() or _near(on.global_position)) or on == null and j.fits_place(cook.hands[n].held, _hit):
 				if tool and on != it:                              # right on a handle that stands in the pot: you mean the ladle, not the soup
 					break
 				_job = j
@@ -714,7 +714,7 @@ func _shove() -> void:
 
 ## something flies by: an empty hand catches it. With both hands full it hits you
 func _flying() -> void:
-	if state != FREE and state != CARRY:
+	if state != FREE and state != CARRY or cook._sits > 0.0:
 		return
 	for it in cook.kitchen.items:
 		if not it.holders.is_empty() or it.inside or it.carrier or it == _threw and _threw_t < 0.45:
@@ -723,7 +723,7 @@ func _flying() -> void:
 		if Vector2(v.x, v.z).length() < 1.8:
 			continue
 		var d := it.global_position - cook.head
-		if state == FREE or one_free() and not it.card.has("two"):
+		if (state == FREE or one_free() and not it.card.has("two")) and it.mass < 5.0:      # nobody catches the old carp, it only hits you
 			d += Vector3.UP * 0.30 + cook.facing().z * 0.30
 			if d.length() < CATCH and v.x * d.x + v.z * d.z < 0.0:
 				if state == CARRY:

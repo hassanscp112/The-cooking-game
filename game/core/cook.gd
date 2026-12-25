@@ -152,8 +152,13 @@ func _settle(dt: float) -> void:
 		var d := Vector3(lean_to.x - stand.x, 0, lean_to.z - stand.z)
 		var far := clampf(d.length() - lean_near, minf(0.0, 0.5 - lean_near), LEAN)      # or a step back from something tall
 		want = d.normalized() * far + Vector3.DOWN * (maxf(absf(far) * 0.12, stand.y - lean_to.y - KNEEL) + lean_low)
+	var quick := 0.70
+	if _sits > 0.0:
+		_sits -= dt
+		want = Vector3.DOWN * 0.78
+		quick = 0.24
 	for i in 3:
-		var e := Glide.ease_to(_bend[i], _bend_v[i], want[i], 0.70, dt)
+		var e := Glide.ease_to(_bend[i], _bend_v[i], want[i], quick, dt)
 		_bend[i] = e.x
 		_bend_v[i] = e.y
 	head = stand + _bend
@@ -170,6 +175,14 @@ func _sit() -> void:
 	air = 0.0
 	_bend = Vector3.ZERO
 	_bend_v = Vector3.ZERO
+## pulled too hard, and what you pulled at came loose: you sit on your backside for a moment
+func sit(secs: float) -> void:
+	_sits = secs
+	Sfx.play("step", Vector3(place.x, 0.1, place.y), 1.4, 0.7)
+	Sfx.buzz(60)
+
+
+var _sits := 0.0                 # seconds
 
 
 ## somebody pushed: metres a second
@@ -227,6 +240,7 @@ func _follow_news(dt: float) -> void:
 	if news.is_empty():
 		return
 	news_age += dt
+	_sits = maxf(0.0, _sits - dt)
 	var t := 1.0 - exp(-20.0 * dt)                            # as quickly as the things in the hands, or the arms would hang behind
 	head = head.lerp(news.head, t)
 	air = lerpf(air, news.air, t)

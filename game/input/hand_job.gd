@@ -63,6 +63,9 @@ func glass() -> String:
 ## Does what it works on light up while you look at it? No, if it is something else that you take hold of
 func lights() -> bool:
 	return true
+## true: it takes you to it by itself, so it may be further away than your arm is long
+func walks() -> bool:
+	return false
 
 
 ## what the left hand holds still while this runs: a thing, or null
