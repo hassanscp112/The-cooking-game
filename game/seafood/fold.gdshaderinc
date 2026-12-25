@@ -48,6 +48,9 @@ void unfold(inout vec3 p, inout vec3 n, vec4 how, float slit, float flat_, float
 		}
 		q.y = max(q.y, 0.0012);                                               // and all of them lie flat on the board
 	}
+	if (!tail && up < 0.001) {
+		q.x -= s * 0.0006 * go;                                               // the two halves overlap a hair where they meet, or light dots show through
+	}
 	vec2 m = vec2(n.x * s, n.y);
 	n = normalize(vec3(s * (m.x * co + m.y * si), m.y * co - m.x * si, n.z));
 	curled(q, n, curl * go);

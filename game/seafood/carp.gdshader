@@ -98,7 +98,9 @@ void fragment() {
 	} else {
 		c = mix(c, mix(c, vec3(light), 0.45) * vec3(0.92, 0.78, 0.58), smoothstep(0.1, 0.8, done) * 0.9);
 	}
-	float streak = chance(vec2(floor(dot_.y * 64.0), floor(dot_.x * 9.0)));
+	float hair = floor(dot_.y * 85.0);                                  // the hairs of the brush, each with more or less on it
+	float run = dot_.x * 7.0 + chance(vec2(hair, 1.0)) * 9.0;
+	float streak = mix(chance(vec2(hair, floor(run))), chance(vec2(hair, floor(run) + 1.0)), smoothstep(0.0, 1.0, fract(run)));
 	c = mix(c, c * vec3(1.02, 0.62, 0.10) + vec3(0.03, 0.012, 0.0), s.r * (0.55 + 0.4 * m.b));
 	c = mix(c, vec3(0.105, 0.026, 0.008) * (0.55 + 0.9 * m.b), clamp(s.g * (0.62 + 0.45 * streak), 0.0, 0.93));
 	c = browned(c, now, clamp(m.b * 0.75 + m.g * 0.45 - m.r * 0.25, 0.0, 1.0));
