@@ -92,7 +92,7 @@ func _grips() -> void:
 		for side in [1.0, -1.0]:
 			for near in [Vector3(0.1, 0.05, 0), Vector3(-0.1, 0.05, 0.02), Vector3(0, 0.05, 0.1), Vector3(0, 0.02, -0.1)]:
 				var g := it.grip_for(side, near, Vector3(0.1 * side, 0.4, -0.5))
-				var far := ShapeMath.distance(it.shapes(), g.origin)
+				var far := minf(ShapeMath.distance(it.shapes(), g.origin), ShapeMath.distance(it.card.grips.filter(func(b: Dictionary) -> bool: return b.has("bar")), g.origin))      # a sheep's legs are no bodies
 				check("%s: the palm lies on it" % it.kind, far > -0.004 and far < 0.09, far)
 				check("%s: a hand is not mirrored" % it.kind, absf(g.basis.determinant() - 1.0) < 0.01)
 

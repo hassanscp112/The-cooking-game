@@ -275,7 +275,7 @@ func _physics_process(dt: float) -> void:
 		quiet = 0.0
 		return
 	quiet = quiet + dt if linear_velocity.length_squared() < 0.0004 and angular_velocity.length_squared() < 0.01 else 0.0
-	if global_position.y < 0.6:                              # fell off the cart: hop back after a moment
+	if global_position.y < 0.6 and global_position.distance_squared_to(home.origin) > 0.09:      # fell off the cart: hop back after a moment
 		_lost += dt
 		if _lost > 2.2:
 			_lost = 0.0

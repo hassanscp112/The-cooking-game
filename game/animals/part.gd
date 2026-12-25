@@ -104,4 +104,7 @@ static func _grips(p: Dictionary) -> Array:
 	if end - float(p.ends[0]) > 0.35 and int(p.axis) == 2:
 		return [{bar = Vector3(s[14][0], s[14][1], end - 0.035), to = Vector3(s[11][0], s[11][1], end - 0.135), r = maxf(s[13][2], 0.02), back = Vector3(0, 1, 0), diag = 10.0}]
 	var mid := Vector3(s[8][0], s[8][1], lerpf(p.ends[0], end, 0.5)) if int(p.axis) == 2 else Vector3(s[8][0], lerpf(p.ends[0], end, 0.5), s[8][1])
-	return [{ball = mid, r = clampf(s[8][2] * minf(p.wide[0], p.wide[1]), 0.03, 0.075)}]
+	var r := clampf(s[8][2] * minf(p.wide[0], p.wide[1]), 0.03, 0.075)
+	if int(p.axis) == 1:                                       # a slab: at its upper edge, for in its middle no hand gets round it
+		mid.y = end - r * 0.5
+	return [{ball = mid, r = r}]
