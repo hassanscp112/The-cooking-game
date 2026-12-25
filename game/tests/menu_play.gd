@@ -92,7 +92,10 @@ func _do(c: String) -> void:
 			top.layer = 50
 			var hand := Control.new()
 			hand.draw.connect(func() -> void:
-				if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
+				if main.hud.touch:
+					for k in _fingers:
+						hand.draw_circle(_fingers[k] * hand.get_viewport_rect().size, 26.0, Color(1, 1, 1, 0.35))
+				elif Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
 					main.hud._inked_on(hand, "finger", _at * hand.get_viewport_rect().size + Vector2(1.5, 13), 3.0))
 			top.add_child(hand)
 			add_child(top)
@@ -129,3 +132,9 @@ func _go(to: Vector2, secs: float) -> void:
 		e.relative = (p - _at) * room
 		_at = p
 		Input.parse_input_event(e)
+
+
+func _finger(k: int, p: Vector2, what: int) -> void:
+	super(k, p, what)
+	if what < 0:
+		_fingers.erase(k)
