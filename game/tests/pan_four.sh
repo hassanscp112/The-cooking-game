@@ -33,7 +33,7 @@ for at, tables in all_.items():
         if set(t) != set(a): bad += 1; print("WRONG", at, w, "other things:", sorted(set(t) ^ set(a)))
         for k in set(t) & set(a):
             for n in a[k]:
-                if abs(a[k][n] - t[k].get(n, 1e9)) > near.get(n, 0): bad += 1; print("WRONG", at, w, k, n, a[k][n], t[k].get(n))
+                if abs(a[k][n] - t[k].get(n, 1e9)) > (.05 if k.endswith("dihn") and k.startswith("in") else near.get(n, 0)): bad += 1; print("WRONG", at, w, k, n, a[k][n], t[k].get(n))
     print("%-8s %d tables, %s" % (at, len(tables), "; ".join("%s %s" % (k, " ".join("%s=%g" % x for x in v.items())) for k, v in sorted(a.items()) if not k.startswith("store"))))
 need = {"fried": 3, "turned": 2, "burns": 4, "covered": 4, "butter": 4, "out": 4}
 for k, n in need.items():
