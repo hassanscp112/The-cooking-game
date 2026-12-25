@@ -61,7 +61,7 @@ void vertex() {
 	if (tip <= 0.0) {
 		half_ = max(half_, 0.52 / px);                      // never thinner than one of them
 	}
-	half_ *= step(n + 0.5, drawn) * step(gap, mid);
+	half_ *= step(n + 0.5, drawn) * step(gap, mid) * step(-5.0, q.w);
 	across = UV.x;
 	shade = mix(clamp(0.62 + 0.38 * dot(o, to_eye) + 0.10 * o.y, 0.0, 1.0), 1.0, own);
 	run = t;

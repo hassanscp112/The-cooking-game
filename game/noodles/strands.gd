@@ -7,9 +7,11 @@ const G := 12                    # strings
 const N := 17                    # points on each: an odd number, so that there is a middle
 const PULLED := 8                # strings while it is between two hands: they have to be moved one by one
 const MOST := 72                 # noodles drawn; more than that nobody can count
-const CUTS := 34                 # pieces each is drawn with
+const CUTS := [60, 34, 20]       # pieces each is drawn with: near your eyes, on the table, far away and for its shadow
+const NEAR := 0.62               # metres from your eyes
+const FAR := 1.6
 
-static var _net: ArrayMesh
+static var _nets: Array[ArrayMesh] = []
 
 var p := PackedVector3Array()
 var v := PackedVector3Array()
@@ -41,9 +43,10 @@ func _init() -> void:
 	_data.resize(G * N * 4)
 	for i in G * 6:
 		_rand.append(fmod(sin(i * 12.9898 + 4.1) * 43758.5453, 1.0))
-	if _net == null:
-		_net = _weave()
-	mesh = _net
+	if _nets.is_empty():
+		for cuts: int in CUTS:
+			_nets.append(_weave(cuts))
+	mesh = _nets[1]
 	mat.shader = preload("res://noodles/strand.gdshader")
 	mat.render_priority = 104                                # after the ink
 	_tex = ImageTexture.create_from_image(Image.create_empty(N, G, false, Image.FORMAT_RGBAF))
@@ -56,7 +59,7 @@ func _init() -> void:
 	shade.set_shader_parameter("guides", _tex)
 	shade.set_shader_parameter("points", N)
 	_dark = MeshInstance3D.new()
-	_dark.mesh = _net
+	_dark.mesh = _nets[2]
 	_dark.material_override = shade
 	_dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_dark.visible = false
@@ -67,7 +70,7 @@ func _init() -> void:
 
 
 ## 72 ribbons without a place of their own: which string, which noodle, how far along, which side
-static func _weave() -> ArrayMesh:
+static func _weave(cuts: int) -> ArrayMesh:
 	var s := SurfaceTool.new()
 	s.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var r := RandomNumberGenerator.new()
@@ -78,17 +81,24 @@ static func _weave() -> ArrayMesh:
 		var o := Vector3(cos(a) * far, r.randf_range(-1, 1) * 0.8, sin(a) * far) * 0.5 + Vector3.ONE * 0.5
 		s.set_color(Color(o.x, o.y, o.z, (n * 0.618034 + 0.13) - floorf(n * 0.618034 + 0.13)))
 		s.set_uv2(Vector2(n % G, n))
-		for i in CUTS + 1:
+		for i in cuts + 1:
 			for side: float in [-1.0, 1.0]:
-				s.set_uv(Vector2(side, float(i) / CUTS))
+				s.set_uv(Vector2(side, float(i) / cuts))
 				s.set_normal(Vector3.UP)
 				s.add_vertex(Vector3(side * 0.01, 0, i * 0.01))
 	for n in MOST:
-		for i in CUTS:
-			var k := (n * (CUTS + 1) + i) * 2
+		for i in cuts:
+			var k := (n * (cuts + 1) + i) * 2
 			for j: int in [k, k + 1, k + 2, k + 1, k + 3, k + 2]:
 				s.add_index(j)
 	return s.commit()
+
+
+func _process(_dt: float) -> void:
+	var eye := get_viewport().get_camera_3d()
+	if eye:
+		var far := (global_transform * custom_aabb.get_center()).distance_to(eye.global_position)
+		mesh = _nets[0 if far < NEAR else 1 if far < FAR else 2]
 
 
 func rand(k: int) -> float:

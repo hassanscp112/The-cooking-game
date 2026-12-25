@@ -46,6 +46,7 @@ const ALL := {
 	penny_bun = {tastes = {savoury = 11.0, fragrant = 1.0}, secs = 35.0, lasts = 3.0, wet = 70.0, gives = 0.8},
 	oyster_mushroom = {tastes = {savoury = 6.0}, secs = 20.0, lasts = 3.0, wet = 65.0},
 	truffle = {tastes = {savoury = 12.0, fragrant = 14.0}, secs = 30.0, lasts = 3.0, wet = 50.0, gives = 0.8, fresh = true},
+	scallion = {tastes = {savoury = 2.0, fragrant = 5.0, spicy = 1.5}, secs = 6.0, lasts = 3.0, wet = 70.0, gives = 0.9, fresh = true},
 	mint = {tastes = {fragrant = 14.0}, over = {fragrant = 2.0, bitter = 2.0}, secs = 6.0, lasts = 3.0, wet = 60.0, gives = 0.9, fresh = true},
 	dill = {tastes = {fragrant = 12.0}, over = {fragrant = 2.0}, secs = 6.0, lasts = 3.0, wet = 60.0, gives = 0.9, fresh = true},
 	thyme = {tastes = {fragrant = 18.0, bitter = 1.0}, secs = 30.0, lasts = 8.0, wet = 30.0, gives = 0.9},

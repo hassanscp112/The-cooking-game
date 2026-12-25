@@ -155,38 +155,45 @@ func place_for(v: Item, it: Item, p: Vector2, yaw: float, half: Vector3) -> Tran
 	p = p.limit_length(maxf(0.0, room))
 	var x := Vector2(cos(yaw), -sin(yaw))                    # across, seen from above: x and z
 	var z := Vector2(sin(yaw), cos(yaw))
-	# what is under it: a plane through it, as a stiff thing would find it
-	var sum := 0.0
-	var mx := 0.0
-	var mz := 0.0
-	var qx := 0.0
-	var qz := 0.0
-	var n := 0
-	var spots := []
+	# a stiff thing on a hill: of all ways to lie on what is there, the one with its middle the lowest
+	var spots := PackedVector3Array()
 	for i in 5:
 		for k in 5:
-			var u := Vector2(i - 2, k - 2) * 0.46
-			if u.length() > 1.0:
+			var u := Vector2(i - 2, k - 2) * 0.5
+			if u.length() > 1.05:
 				continue
 			var s := Vector2(u.x * half.x, u.y * half.z)
-			var y := top(v, p + x * s.x + z * s.y, it.id)
-			spots.append(Vector3(s.x, y, s.y))
-			sum += y
-			mx += s.x * y
-			mz += s.y * y
-			qx += s.x * s.x
-			qz += s.y * s.y
-			n += 1
-	var mean := sum / n
-	var slope := Vector2(mx / maxf(qx, 1e-9), mz / maxf(qz, 1e-9)).limit_length(0.62)
-	var most := -INF
-	for s: Vector3 in spots:
-		most = maxf(most, s.y - mean - slope.x * s.x - slope.y * s.z)
+			spots.append(Vector3(s.x, top(v, p + x * s.x + z * s.y, it.id), s.y))
+	var slope := Vector2.ZERO
+	var y := _rests(spots, slope)
+	var by_ := 0.32
+	while by_ > 0.02:
+		var best := slope
+		for w: Vector2 in [Vector2(by_, 0), Vector2(-by_, 0), Vector2(0, by_), Vector2(0, -by_), Vector2(by_, by_), Vector2(-by_, by_), Vector2(by_, -by_), Vector2(-by_, -by_)]:
+			var to := (slope + w).limit_length(STEEP)
+			var is_ := _rests(spots, to)
+			if is_ < y - 0.00005:
+				y = is_
+				best = to
+		if best == slope:
+			by_ *= 0.5
+		slope = best
 	var bx := Vector3(x.x, slope.x, x.y).normalized()
 	var bz := Vector3(z.x, slope.y, z.y).normalized()
 	var by := bz.cross(bx).normalized()
 	bx = by.cross(bz).normalized()
-	return Transform3D(Basis(bx, by, bz), Vector3(p.x, mean + minf(most, 0.012) - SINK, p.y) + by * half.y)
+	return Transform3D(Basis(bx, by, bz), Vector3(p.x, y - SINK, p.y) + by * half.y)
+
+
+const STEEP := 0.75
+
+
+## how high its middle stands if it is so steep and touches what is under it
+static func _rests(spots: PackedVector3Array, slope: Vector2) -> float:
+	var y := -INF
+	for s in spots:
+		y = maxf(y, s.y - slope.x * s.x - slope.y * s.z)
+	return y
 
 
 # ---------------------------------------------------------------- laying it down, the same for everybody
@@ -269,6 +276,38 @@ func _process(dt: float) -> void:
 			if l.t >= 1.0:
 				_lands(o, v)
 		o.global_transform = (at * to).orthonormalized()
+	_press()
+
+
+## the noodles go down under what lies on them, so that none sticks out through a slice
+func _press() -> void:
+	for b in kitchen.items:
+		if not b is NoodleBundle or b.on == 0:
+			continue
+		var m := PackedFloat32Array()
+		var n := 0
+		for id: int in laid:
+			var l: Laid = laid[id]
+			if l.v != b.on or l.t < 0.8 or n >= MOST:
+				continue
+			var t := l.at
+			t.origin.y += _up(l, kitchen.thing(l.v))
+			t.basis = t.basis * Basis.from_scale(l.half)
+			t = t.affine_inverse()
+			for c: Vector3 in [t.basis.x, t.basis.y, t.basis.z, t.origin]:
+				m.append_array([c.x, c.y, c.z, 0.0])
+			m[-1] = 1.0
+			n += 1
+		if m == b.pressed:
+			continue
+		b.pressed = m
+		b.strands.shape("lids", n)
+		m = m.duplicate()
+		m.resize(MOST * 16)
+		b.strands.shape("lid", m)
+
+
+const MOST := 8                  # as many as strand.gdshaderinc has room for
 
 
 func _lands(o: Item, v: Item) -> void:

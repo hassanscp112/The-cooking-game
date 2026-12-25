@@ -16,7 +16,7 @@ void vertex() {
 	float up = max(p.y - floor_ - thick * 0.5, 0.0);
 	vec2 w = vec2(-d.z, d.x);
 	w = length(w) > 1e-5 ? normalize(w) : vec2(1.0, 0.0);
-	float half_ = (thick * 0.5 * body(t, COLOR.a) + 0.004 + up * 0.10) * step(n + 0.5, drawn);
+	float half_ = (thick * 0.5 * body(t, COLOR.a) + 0.004 + up * 0.10) * step(n + 0.5, drawn) * step(-5.0, q.w);
 	across = UV.x;
 	dark = 0.55 * exp(-up * 9.0) / (1.0 + 0.10 * drawn);
 	VERTEX = vec3(p.x + w.x * UV.x * half_ - up * 0.10, floor_ + 0.0014, p.z + w.y * UV.x * half_);

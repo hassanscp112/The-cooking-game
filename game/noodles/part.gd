@@ -15,6 +15,9 @@ var cards := {
 	noodle_bowl = {model = "Noodle_Bowl", file = "res://noodles/bowl.glb", paint = "res://noodles/bowl.png", mass = 0.7, sound = "clay",
 		solid = [{wall = [[0.036, 0.012], [0.050, 0.0155], [0.072, 0.028], [0.0885, 0.049], [0.0975, 0.0765]], thick = 0.006, floor = 0.0125}],
 		grips = [{rim = 0.1015, y = 0.052}], eaten = {how = "sip", high = 0.0775, wide = 0.1015}},
+	# chopped spring onions, to strew: see garnish.gd
+	scallions = {model = "Scallions", file = "res://noodles/scallions.glb", paint = "res://noodles/scallions.png", mass = 0.2, sound = "clay", solid = [{can = 0.0, to_y = 0.043, r = 0.048}],
+		grips = [{rim = 0.051, y = 0.028}], dry = "scallion", grain = "leaf", pinch = 5.0, dust = Color(0.42, 0.60, 0.24)},
 	# egg out of the pan's nest, boiled: see boiled_egg.gd
 	boiled_egg = {own = "res://noodles/boiled_egg.gd", model = "Boiled_Egg", file = "res://noodles/boiled_egg.glb", mass = 0.093, sound = "soft", food = true, goes_in = true, palm = 14.0,
 		solid = [{bar = Vector3(0, 0, -0.0095), to = Vector3(0, 0, 0.0095), r = 0.0255}], grips = [{ball = Vector3.ZERO, r = 0.0265}], eaten = {how = "bite", sound = "grab", loud = 0.3}},

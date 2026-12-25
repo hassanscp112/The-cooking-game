@@ -375,6 +375,7 @@ func _lie_in(v: Item, dt: float) -> void:
 		_t = 0.0 if _how else 9.0
 		_how = "in"
 		strands.widen(count)
+		_wall_of(h, float(first.wall[-1][0]) if first.has("wall") else 0.1, low)
 		strands.shadow_on(-INF)
 		_level = -INF
 	strands.global_transform = at_
@@ -407,7 +408,7 @@ func _lie_in(v: Item, dt: float) -> void:
 	_level = level
 	_was_high = high
 	_up = lerpf(_up, up, 1.0 - exp(-2.0 * dt)) if _t > 0.5 else up
-	var wide := Vector2(h.at(low + 0.012) if h else float(first.wall[0][0]), h.at(minf(high + _up, h.brim.y)) if h else float(first.wall[-1][0])) * 0.93
+	var wide := Vector2(h.at(low + 0.004 + _up) * 0.76 if h else float(first.wall[0][0]) * 0.93, (h.at(minf(high + _up, h.brim.y)) if h else float(first.wall[-1][0])) * 0.93)
 	strands.long = long
 	_dome = Vector3(low + 0.003 + _up, high + _up, wide.y)
 	strands.lie(dt, wide, low + 0.003 + _up, high + _up, _turn, lerpf(2.0, 11.0, smoothstep(0.05, 0.9, _t)), 0.0045 * boil + 0.004 * _shaken * sin(_shaken * 9.0), _now_s * (1.0 + 4.0 * _shaken))
@@ -416,6 +417,21 @@ func _lie_in(v: Item, dt: float) -> void:
 	var m: ShaderMaterial = _body.material_override
 	m.set_shader_parameter("dome", _dome * Vector3(1, 1, 0.97))
 	m.set_shader_parameter("turn", _turn)
+
+
+## what they lie in: the noodles rest on its wall
+func _wall_of(h: Hollow, wide: float, low: float) -> void:
+	var w := PackedVector2Array()
+	if h:
+		for q in h.wall:
+			if w.size() < 8 and (w.is_empty() or q[0] > w[-1].x + 0.0004):      # a wall that leans in again bears nothing
+				w.append(Vector2(q[0], maxf(q[1], low)))
+	else:
+		w = PackedVector2Array([Vector2(0.0, low), Vector2(wide, low)])
+	strands.shape("least", low)
+	strands.shape("walls", w.size())
+	w.resize(8)
+	strands.shape("wall", w)
 
 
 ## how high they stand in their bowl, so far from its middle
@@ -429,6 +445,7 @@ func nudge(heavy: float) -> void:
 
 
 var _shaken := 0.0
+var pressed := PackedFloat32Array()          # what lies on them, see Toppings
 var _dome := Vector3(0.012, 0.05, 0.08)      # lowest, highest, how wide
 var _level := -INF
 var _up := 0.0
@@ -499,6 +516,9 @@ func _look() -> void:
 	strands.shape("spread", 0.017 if nested else 0.014 if _how == "sticks" else _rope())
 	strands.shape("pinch", Vector3.ZERO if nested or _how == "sticks" else Vector3(1, 0, 1) if _how == "hands" else Vector3.ONE)
 	strands.shape("loose", 1.0 if nested or _how == "sticks" else 0.0)
+	if _how != "in":
+		strands.shape("least", 0.001 if _how == "lies" else -999.0)
+		strands.shape("walls", 0)
 	strands.shape("bulge", _bulge())
 	strands.shape("tip", clampf(thick() / long, 0.0, 1.0) if count == 1 else 0.0)
 	strands.shape("uneven", 0.10 * smoothstep(0.006, 0.02, thick()))

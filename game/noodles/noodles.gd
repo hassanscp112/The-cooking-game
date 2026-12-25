@@ -8,9 +8,11 @@ var _floured: Array[Floured] = []
 var _next := 0
 var _steam := Steam.new()
 var _flakes := Flakes.new()
+var garnish := Garnish.new()
 var _in_water := {}              # number of a raw egg -> seconds it has been in hot water
 var _look_at := 0.0
 const STICKS := 38900            # their number, and the bowls' behind it: see Numbers in README.md
+const SCALLIONS := Vector2(1.57, -0.11)
 const BOWLS := [Vector3(1.56, 0.16, 0.4), Vector3(1.55, 0.44, 2.1)]      # x, z, turned
 var toppings := Toppings.new()
 
@@ -33,13 +35,31 @@ func _ready() -> void:
 	add_child(_steam)
 	_flakes.kitchen = kitchen
 	add_child(_flakes)
+	garnish.kitchen = kitchen
+	garnish.noodles = self
+	add_child(garnish)
+	kitchen.make("scallions", STICKS + 3, Transform3D(Basis(Vector3.UP, 0.7), Vector3(SCALLIONS.x, Kitchen.TOP + 0.002, SCALLIONS.y)))
 
 
 func _process(dt: float) -> void:
 	var hot := []
+	var soups := kitchen.get_node_or_null("Liquids") as Liquids
 	for it in kitchen.items:                                 # what comes out of hot water steams
-		if it is NoodleBundle and it.out < 9.0 and it.on and it._how == "sticks":
-			hot.append([it.global_position + Vector3.DOWN * 0.07, 0.055, 1.0 - it.out / 9.0])
+		if not it is NoodleBundle or not it.on:
+			continue
+		if it._how == "in" and it.out > 14.0 and soups and toppings.takes(kitchen.thing(it.on)) and soups.brews.has(it.on):      # hot broth over them
+			var warm := smoothstep(50.0, 88.0, soups.brews[it.on].heat) * smoothstep(40.0, 160.0, soups.brews[it.on].amount())
+			if warm > 0.0:
+				hot.append([it.global_position + Vector3.UP * 0.05, 0.105, 1.1 * warm])
+			continue
+		if it.out > 14.0:
+			continue
+		if it._how == "sticks":
+			hot.append([it.global_position + Vector3.DOWN * 0.03, 0.105, 1.7 * (1.0 - it.out / 14.0)])
+			hot.append([it.global_position + Vector3.DOWN * 0.15, 0.105, 1.2 * (1.0 - it.out / 14.0)])
+		elif it._how == "in" and toppings.takes(kitchen.thing(it.on)):
+			hot.append([it.global_position + Vector3.UP * 0.05, 0.105, 1.1 * (1.0 - it.out / 14.0)])
+	garnish.catch_up()
 	_steam.visible = not hot.is_empty()
 	if hot:
 		_steam.frame(hot, dt)
@@ -157,6 +177,7 @@ static func make(k: Kitchen, place: Transform3D, what := {}) -> NoodleBundle:
 ##   lay    [number, place]                             it lies there by itself
 ##   egg    [number, place]                             a raw egg has set in hot water: this one comes instead of it
 ##   peel   [number, 0..1]                              so much of its shell is off
+##   strewn [the bowl, what, grams, x, z, seed]         spring onions and the like lie on it now, see garnish.gd
 ##   top    [number of any food, the bowl, place in it]  it lies on the noodles now, see toppings.gd
 func say(what: String, with: Array) -> void:
 	_do(what, with, kitchen.me())
@@ -164,7 +185,7 @@ func say(what: String, with: Array) -> void:
 		_hear.rpc(what, with)
 
 
-const NEEDS := {make = 3, pull = 3, again = 1, up = 2, give = 1, fold = 3, hold = 3, into = 2, lift = 4, lay = 2, top = 3, egg = 2, peel = 2}
+const NEEDS := {make = 3, pull = 3, again = 1, up = 2, give = 1, fold = 3, hold = 3, into = 2, lift = 4, lay = 2, top = 3, egg = 2, peel = 2, strewn = 6}
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
@@ -178,6 +199,11 @@ func bundle(id: int) -> NoodleBundle:
 
 
 func _do(what: String, w: Array, who: int) -> void:
+	if what == "strewn":
+		var v := kitchen.thing(w[0])
+		if v and w[1] is String and Garnish.shows(w[1]) and w[2] is float and w[3] is float and w[4] is float and w[5] is int and in_it(v):
+			garnish.add(v, w[1], clampf(w[2], 0.0, 20.0), Vector2(w[3], w[4]), w[5])
+		return
 	if what in ["egg", "peel"]:
 		_egg(what, w, who)
 		return
@@ -347,6 +373,17 @@ func displaces(v: Item) -> Vector2:
 	return Vector2(b.room() * 0.9, h.level(minf(b.room() / 0.5, h.room), 0.0)) if h else Vector2.ZERO
 
 
+## somebody strews something over noodles, see strew/strew.gd. Salt and the like melt, and go their usual way
+func strewn(on: Item, what: String, grams: float, place: Vector3) -> bool:
+	var v := on.inside if on.afloat and on.inside else on
+	if not Garnish.shows(what) or not toppings.takes(v):
+		return false
+	if grams > 0.0:
+		var p := v.global_transform.affine_inverse() * place
+		say("strewn", [v.id, what, grams, p.x, p.z, randi() % 1000000])
+	return true
+
+
 # ---------------------------------------------------------------- for whoever judges it, see cooking/dish.gd
 
 func eats(thing: Item) -> Dictionary:
@@ -363,6 +400,7 @@ func eats(thing: Item) -> Dictionary:
 		return out
 	for o in toppings.on(thing):
 		bites.append(all.bite(o))
+	bites.append_array(garnish.bites(thing, all.now))
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
 	if soups:
 		for id in soups.bits.of_things(thing.id):
@@ -381,8 +419,9 @@ func tidy() -> void:
 
 
 func pack() -> Dictionary:
-	return {tops = toppings.pack()}
+	return {tops = toppings.pack(), strewn = garnish.pack()}
 
 
 func unpack(w: Dictionary) -> void:
 	toppings.unpack(w.get("tops", []))
+	garnish.unpack(w.get("strewn", {}))

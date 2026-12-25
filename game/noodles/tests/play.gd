@@ -96,6 +96,23 @@ func _do(c: String) -> void:
 						h.global_transform = Transform3D(Basis(Vector3.UP, 0.4 * k), Vector3(float(w[1]) - 0.03 + 0.07 * k, main.kitchen.top_at(Vector2(float(w[1]), float(w[2]))) + bx[0].y + 0.001, float(w[2]))) * (bx[1] as Transform3D)
 						h.linear_velocity = Vector3.ZERO
 						h.reset_physics_interpolation()
+		"known":                                            # no little moving pictures: the player knows it all
+			for j in main.kitchen.flat.jobs:
+				main.kitchen.flat.done[j.title()] = true
+			for k: StringName in [&"take", &"put", &"pour", &"stir", &"throw"]:
+				main.kitchen.flat.done[k] = true
+		"glide":                                            # glide S X Y Z LX LY LZ FOV: the camera goes there slowly, after `cam`
+			var eye := main.title_cam
+			var from := eye.global_transform
+			var wide := eye.fov
+			var to := Transform3D(Basis(), Vector3(float(w[2]), float(w[3]), float(w[4]))).looking_at(Vector3(float(w[5]), float(w[6]), float(w[7])))
+			var t := 0.0
+			while t < float(w[1]):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+				var k := smoothstep(0.0, 1.0, t / float(w[1]))
+				eye.global_transform = from.interpolate_with(to, k)
+				eye.fov = lerpf(wide, float(w[8]), k)
 		"tops":
 			var t := Noodles.at(main.kitchen).toppings
 			for id: int in t.laid:
