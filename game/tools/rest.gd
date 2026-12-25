@@ -28,6 +28,8 @@ const BIG := 450.0e-6                        # cubic metres: a part with a bone 
 const HALF := 330.0e-6                       # and it splits everything down to here, a pumpkin too
 const COME := 0.10                           # let go this close to its place, a tool finds the last bit by itself
 
+static var gave := -100000                    # when my knife last emptied itself into a pot, milliseconds
+
 var kitchen: Kitchen
 var body: StaticBody3D
 var _next := -1                              # the tool the hand takes as soon as the other one lies here
@@ -72,6 +74,11 @@ static func right_for(food: Food) -> String:
 	if food.traits.get("sheets", false) and food.volume() > BIG and not food.on_body:
 		return "long_knife"
 	return "cleaver" if food.on_body and not food.on_body is RoastHook or food.traits.has("bone") and food.volume() > BIG else "knife"
+
+
+## Is the rest itself meant, or a tool on it? Then nobody means the food that lies right beside it
+static func meant(hit: Dictionary) -> bool:
+	return hit.size() > 0 and (hit.collider is Item and hit.collider.shelved and belongs(hit.collider) or hit.collider.get_parent() is ToolRest)
 
 
 ## The long knife that lies at the spit and the butcher's second knife are others: they belong there. Below 7000 is the counter's own

@@ -3,6 +3,7 @@ extends HandJob
 ## on the food shows where it will go through.
 ## Press, and it chops there. Keep pressing, and it goes on chopping in a steady beat while your movement slides it along:
 ## slowly for thin slices, fast for thick ones. Where nothing is left to cut it just waits. The wheel or a second finger turns it.
+## Still pressing, push away along the blade, or on past the end: the knife turns flat, takes the slices with it and comes along, see sweep.gd.
 ##
 ## This only says where the knife is. That something falls apart is the business of Cuts, which watches the edge.
 
@@ -15,6 +16,12 @@ const DRAW := 0.040              # sawing: this far to and fro
 const SMALL := 30.0e-6           # cubic metres: loose bits of other food up to this size are chopped along with it
 const NEAR := 0.07               # this close beside a food the knife still means the food
 const BACK := 0.03               # metres you go back over your slices before they are chopped smaller
+const BOARD := 0.30              # and on a cutting board, where there is nothing else to mean
+const AHEAD := Vector3(-0.50, 0, -1.0)      # how the knife lies in the hand if nothing speaks against it: away from you, a little inwards
+const PUSH := 0.045              # metres along the blade in one go: you want to go away from here with your slices
+const PAST := 0.130              # or so far on past the end of the food
+const STRAIGHT := 0.20           # radians a long food may lie off before it is turned round for you
+const STAY := 0.24               # seconds you press on food that doesn't lie on a board before it is cut right there: a click takes it
 const TURN := 2.0                # the wheel's steps are small; four of them are a right angle
 
 # the hand that swings it. The cleaver has numbers of its own, see cleave.gd
@@ -56,14 +63,31 @@ var _under: Array[Food] = []     # what this chop goes through
 var _aside: Array[Food] = []     # what only lies in the way of the blade
 var _pressed := false
 var _back := 0.0
+var _push := 0.0                 # how far you have just moved along the blade, and how far across: older movement fades
+var _slide := 0.0
+var _past := 0.0
+var _round := 0.0                # the food turns by this much, together with the knife, before the first chop
+var _round_t := 9.0
+var _since := 0                  # how many cuts there were when you pressed
+var _off := false                # it lies on no board: a click only means "give me that"
 
 
 func title() -> String:
-	return "cut"
+	return "away" if _shows_way() else "cut"
 
 
 func motion() -> String:
-	return "side"
+	return "up" if _shows_way() else "side"
+
+
+## There are slices enough, and you have never pushed any away: the little moving picture shows it
+func _shows_way() -> bool:
+	return _pressed and blade() == "knife" and not f.done.has("sweep") and _cuts() != null and _cuts().made - _since > 6
+
+
+## Knife in one hand, and you click on the next vegetable somewhere on the table: your other hand takes it
+func click_takes() -> bool:
+	return _off
 
 
 func _cuts() -> Node:
@@ -92,8 +116,10 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if hit.is_empty():
 		return null
 	var food := hit.collider as Food
+	if food == null and ToolRest.meant(hit):
+		return null
 	if food == null:                                        # just beside it counts too: nobody loses the knife over a near miss
-		food = beside(hit.position, NEAR)
+		food = beside(hit.position, _room(hit))
 		if food and _cuts().heap.bit(food):                  # but beside loose pieces the knife sweeps them up
 			return null
 	if food and (_cuts().heap.slice(food) or _cuts().heap.whole(food) and _cuts().heap.bit(food)):      # sweep.gd decides about these: a swipe or a chop
@@ -104,6 +130,12 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	_aim = hit.position
 	return food
+
+
+## how far beside a food the knife still means it. With something in the other hand the board is also a place to put that down
+func _room(hit: Dictionary) -> float:
+	var it := hit.collider as Item
+	return NEAR if it == null or it.kind != "board" else BOARD if f.second() == null else NEAR * 0.5
 
 
 ## the nearest loose food around a place, or null
@@ -135,14 +167,59 @@ func _choose(food: Food) -> void:
 		return
 	_root = food.root
 	_to_turn = 0.0
-	var ahead := (f.cook.facing() * Vector3(-0.78, 0, -1.0)).normalized()
+	var ahead := (f.cook.facing() * AHEAD).normalized()
 	_blade = ahead
 	var long := food.long_way()
 	if long.length() > 1.3:
 		var b := long.normalized().cross(Vector3.UP)
 		var off := ahead.signed_angle_to(b, Vector3.UP)
-		off = wrapf(off, -0.95, PI - 0.95)                       # a blade cuts the same both ways round
-		_blade = ahead.rotated(Vector3.UP, minf(off, 1.35))
+		off = wrapf(off, -0.80, PI - 0.80)                       # a blade cuts the same both ways round
+		_blade = ahead.rotated(Vector3.UP, minf(off, 1.50))
+
+
+## A carrot that points at you is turned across the board first, your left hand on it. So going to the side always means the next slice, and
+## pushing away always means that you are done, however it lay there. Only if it lies there alone, and is still whole or almost
+func _lay_across(food: Food) -> void:
+	_round = 0.0
+	_round_t = 9.0
+	if blade() != "knife" or food.on_body or food.long_way().length() < 1.3 or food.volume() > 900.0e-6:
+		return
+	var ahead := (f.cook.facing() * AHEAD).normalized()
+	var off := ahead.signed_angle_to(_blade, Vector3.UP)
+	if off < STRAIGHT:
+		return
+	var c := food.global_transform * food.heart()
+	for it in f.cook.kitchen.items:
+		if it != food and it.holders.is_empty() and it.inside == null and it.kind != "board" and absf(it.global_position.y - c.y) < 0.10 \
+				and _flat(it.global_position - c).length() < food.reach() + minf(it.wide(), 0.12):
+			return
+	_round = -off if off < PI / 2 - 0.25 else PI - 0.50 - off
+	_round_t = 0.0
+
+
+func _round_long() -> float:
+	return 0.0 if _round == 0.0 else 0.16 + 0.12 * absf(_round)
+
+
+## one frame of it. False: it lies as it should
+func _turning(dt: float) -> bool:
+	var long := _round_long()
+	if _round_t >= long:
+		return false
+	if not _food.mine():                                        # a friend's machine still has it
+		_late += dt
+		return _late < 0.35
+	if _round_t == 0.0:
+		Sfx.play("slide", _at, 0.25, 1.1)
+	var was := smoothstep(0.0, long, _round_t)
+	_round_t = minf(long, _round_t + dt)
+	var b := Basis(Vector3.UP, _round * (smoothstep(0.0, long, _round_t) - was))
+	var c := _food.global_transform * _food.heart()
+	_food.global_transform = Transform3D(b * _food.global_basis, c + b * (_food.global_position - c)).orthonormalized()
+	_blade = b * _blade
+	_at = c + b * (_at - c)
+	_want = c + b * (_want - c)
+	return true
 
 
 ## the place under the pointer, but always somewhere in the food where a slice comes off
@@ -289,21 +366,33 @@ func begin(on: Item, at: Vector3) -> void:
 	_aim = at
 	_pressed = true
 	_way = 0.0
+	_push = 0.0
+	_slide = 0.0
+	_past = 0.0
 	if _state == OVER:
 		_choose(on as Food)
 		if not _owes:
 			_find_place(on as Food)
 			_high = maxf(_high if f.hand().held and _here() else 0.0, _top + hop)
 		_beat = maxf(_beat, beat)
+		_lay_across(_food)
 	f.cook.kitchen.claim(_food)
 	_owes = true
 	_late = 0.0
 	_dull = Vector3.INF
+	_since = _cuts().made
+	f.done.erase("away")
+	_off = blade() == "knife" and f.one_free() and _food.root == _food.id and _food.cuts == 0 and not _food.on_body and not _cuts().on_board(_food)
+	if _off:
+		_beat = beat - STAY
 
 
 func help() -> Item:
 	if not is_instance_valid(_food) or _food.holders or _food.wide() < 0.024:
 		return null
+	if _round_t < _round_long():                              # it is being turned: with the whole hand
+		_food.steady = Vector3.INF
+		return _food
 	var n := _blade.cross(Vector3.UP)
 	if _at.dot(n) - _food.span(n).x < 0.045:                  # no room for fingers beside the blade
 		_food.steady = Vector3.INF
@@ -319,7 +408,15 @@ func work_at() -> Vector3:
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_turn(f.turn, dt)
-	var over := _over_slices(f.cook.facing() * Vector3(drag.x, 0, drag.y) * (FINGER if f.by_finger else MOUSE))
+	var go := f.cook.facing() * Vector3(drag.x, 0, drag.y) * (FINGER if f.by_finger else MOUSE)
+	var first := _leaving(go, dt, PUSH, 1.2)
+	if first:
+		_state = OVER
+		_owes = false
+		_pressed = false
+		_food.steady = Vector3.INF
+		return _away_with(first, dt)
+	var over := _over_slices(go)
 	if over:                                                     # all of it is in slices, and you come back over them: smaller, then
 		_state = OVER
 		_owes = false
@@ -328,12 +425,56 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		var chop := f.jobs.filter(func(j: HandJob) -> bool: return j.has_method("go_on"))[0] as HandJob
 		chop.go_on(self, over)
 		return chop.frame(dt, drag)
-	_want += f.cook.facing() * Vector3(drag.x, 0, drag.y) * (FINGER if f.by_finger else MOUSE)
+	_want += go
 	_want = _at + _flat(_want - _at).limit_length(0.07)          # it never runs far behind
 	if not is_instance_valid(_food) or _food.on_body == null:      # what turns on the spit lies on no table
 		_want = f.cook.kitchen.table_at(Vector2(_at.x, _at.z)).keep(_want)
 	_run(dt)
 	return _pose()
+
+
+## You push away along the blade, or on past the end of the food: you have had enough and want your slices somewhere else. The nearest
+## of them, or null. To and fro and slanting ways don't count, and never while the blade is down in something
+func _leaving(go: Vector3, dt: float, much: float, straight: float, ends := true) -> Food:
+	var n := _blade.cross(Vector3.UP)
+	var fade := exp(-dt / 0.18)
+	_push = _push * fade + go.dot(_blade)
+	_slide = _slide * fade + go.dot(n)
+	if _state == FALL or not _pressed or not is_instance_valid(_food) or _food.on_body or blade() != "knife":
+		return null
+	var span := _food.span(n)
+	var s := _at.dot(n)
+	var out := 1.0 if s > span.y - 0.004 else -1.0 if s < span.x + 0.004 else 0.0
+	_past = maxf(0.0, _past + go.dot(n) * out) if ends and out != 0.0 else 0.0
+	var away := signf(_blade.dot(f.cook.facing() * Vector3.FORWARD)) * _push
+	if not (away > much and away > straight * absf(_slide) or -away > much and -away > 2.5 * absf(_slide)) and not (_past > PAST and (_cuts().heap.stub(_food) or _cuts().heap.bit(_food)) and _nothing_there(n * out)):
+		return null
+	var best: Food = null
+	var least := 0.22
+	var h: Heap = _cuts().heap
+	for it in f.cook.kitchen.items:
+		if it is Food and h.loose(it) and absf(it.global_position.y - _floor) < 0.06:
+			var d: float = _flat(it.global_position - _at).length()
+			if d < least and f.cook.kitchen.vessel_at(it.global_position, it) == null:
+				least = d
+				best = it
+	return best
+
+
+## no other vegetable follows in this direction
+func _nothing_there(way: Vector3) -> bool:
+	for it in f.cook.kitchen.items:
+		if it is Food and it != _food and it.holders.is_empty() and it.inside == null and not _cuts().heap.bit(it) and absf(it.global_position.y - _floor) < 0.12:
+			var d := _flat(it.global_position - _at)
+			if d.length() < 0.30 and d.normalized().dot(way) > 0.75:
+				return false
+	return true
+
+
+func _away_with(first: Food, dt: float) -> Transform3D:
+	var sweep := f.jobs.filter(func(j: HandJob) -> bool: return j.has_method("pot_that_way"))[0] as HandJob
+	sweep.go_on(self, first)
+	return sweep.frame(dt, Vector2.ZERO)
 
 
 ## the slice that is chopped on if this movement goes back over them, or null. As long as much of the food is left you have to
@@ -369,6 +510,9 @@ func _run(dt: float) -> void:
 		_state = OVER
 		return
 	_food.keep_still()
+	if _state == OVER and _turning(dt):
+		_reach(_top + hop, dt)
+		return
 	match _state:
 		OVER:
 			_glide(dt, 1.0)
@@ -520,7 +664,9 @@ func _knock() -> void:
 
 
 ## let go: a chop that has begun, or one that is still owed, comes to its end by itself, see hover()
-func end(_moved: float, _seconds: float) -> void:
+func end(_moved: float, seconds: float) -> void:
 	_pressed = false
+	if _off and seconds < STAY:
+		_owes = false
 	if is_instance_valid(_food):
 		_food.steady = Vector3.INF

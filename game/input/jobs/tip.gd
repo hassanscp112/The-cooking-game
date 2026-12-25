@@ -18,6 +18,7 @@ var _order: Array[Item] = []     # a hand: who falls first
 var _all := 1.0
 var _blade := Vector3.FORWARD
 var _rng := RandomNumberGenerator.new()
+var whole := false               # it goes on to the end, however long you have been pressing
 
 
 func _heap() -> Heap:
@@ -108,6 +109,7 @@ func begin(on: Item, at: Vector3) -> void:
 	_v = on if on != f.hand().held else null
 	_spot = _aim if _v == null else at
 	_t = 0.0
+	whole = false
 	_done = false
 	_lean = 0.0
 	_slid = 0.0
@@ -176,6 +178,8 @@ func _off_the_blade(it: Item, dt: float) -> void:
 		if t > 0.0 and o.seat.origin.y < edge + 0.006:
 			o.global_transform = (it.global_transform * o.seat).orthonormalized()
 			_heap().drop(o, _fall(o, Vector3.DOWN * 0.3), _v)
+			if _v:
+				ToolRest.gave = Time.get_ticks_msec()
 	if it.cargo.is_empty():
 		_done = true
 
@@ -215,5 +219,5 @@ func busy() -> bool:
 
 ## a long press stops where you let go
 func end(_moved: float, seconds: float) -> void:
-	if seconds > 0.45:
+	if seconds > 0.45 and not whole:
 		_done = true
