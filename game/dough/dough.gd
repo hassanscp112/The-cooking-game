@@ -959,11 +959,11 @@ func _physics_process(dt: float) -> void:
 				_even(0.10 * _spring)
 				_spring *= 0.95
 			_dirty = true
-		if _calm == 0 and tall > pow(amount(), 0.3333) * 0.8:      # a tower can't stand
-			_calm = 20
-		elif _calm == 0:
+		if _calm == 0:
 			_recentre()
 			_new_body()
+			if tall > pow(amount(), 0.3333) * 0.8:           # a tower can't stand
+				_calm = 20
 
 
 func _process(dt: float) -> void:
