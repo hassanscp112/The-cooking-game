@@ -230,7 +230,10 @@ func _do(c: String) -> void:
 		"swap":                                             # the other hand leads
 			f.swap = true
 			await get_tree().process_frame
-		"hands":                                            # what is in the right and the left one, who leads, and what pressing would do
+		"hands":                                            # hands NAME (left): the hand of this moment, from the cook's eyes and from both sides. Without a name:
+			if w.size() > 1:                                  # what is in the right and the left one, who leads, and what pressing would do
+				await HandShots.take(main, out.path_join(w[1] + ".png"), ["eyes", "left", "right"], int(w.size() > 2))
+				return
 			print("HANDS right %s left %s leads %s job %s over %s" % (main.kitchen.my_cook().hands.map(func(h: Hand) -> String: return h.held.kind if h.held else "-")
 				+ [["right", "left"][f.lead], f.job, f.over.kind if f.over else "-"]))
 		"lift_finger":
@@ -312,8 +315,6 @@ func _do(c: String) -> void:
 			main.set_process(true)
 			main.kitchen.my_cook().camera.make_current()
 			main.view.use_camera(main.kitchen.my_cook().camera)
-		"hands":                                            # hands NAME (left): the hand of this moment, from the cook's eyes and from both sides
-			await HandShots.take(main, out.path_join(w[1] + ".png"), ["eyes", "left", "right"], int(w.size() > 2))
 		"shot":
 			RenderingServer.render_loop_enabled = true
 			for i in 2:
