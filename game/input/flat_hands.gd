@@ -292,7 +292,7 @@ func _turn(dt: float) -> void:
 	hop = false
 	if working() and walk.length() > 0.5 and _t > 0.15:        # you walk away: nothing holds you
 		_off = true
-	c.stride.frame(c, walk if not working() else Vector2.ZERO, sprint, dt)
+	c.stride.frame(c, walk if not working() and c._sits <= 0.0 else Vector2.ZERO, sprint, dt)
 
 
 ## The head is still bending down or straightening up while you only aim: what you look at stays in the middle.

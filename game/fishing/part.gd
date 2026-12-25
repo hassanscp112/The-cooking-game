@@ -11,8 +11,16 @@ var cards := {
 		solid = [{bar = Vector3(0, 0, 0.40), to = Vector3(0, 0, -1.0), r = 0.014}, {bar = Vector3(0, 0, -1.0), to = Vector3(0, 0, -2.0), r = 0.008}],
 		grips = [{bar = Vector3(0, 0, 0.03), to = Vector3(0, 0, -0.03), r = 0.0165, back = Vector3(1.0, 0.35, 0), diag = 30.0},
 			{bar = Vector3(0, 0, 0.35), to = Vector3(0, 0, 0.29), r = 0.0175, back = Vector3(1.0, 0.2, 0), diag = 24.0}]},
-	catch_small = _fish("Fish_Small", 0.12, 0.14), catch_middle = _fish("Fish_Middle", 0.9, 0.28), catch_big = _fish("Fish_Big", 2.6, 0.42),
+	bait_bowl = {model = "Bait_Bowl", file = TACKLE, own = "res://fishing/bait_bowl.gd", mass = 0.4, sound = "wood", solid = [{wall = [[0.046, 0.013], [0.074, 0.033], [0.086, 0.054]], thick = 0.006, floor = 0.012}], grips = [{rim = 0.090, y = 0.040}]},
+	used_hood = _hood("Hood_Shut", 0.42, 0.05, "soft"), used_helmet = _hood("Helmet", 1.0, 2.0, "iron"),
+	catch_small = _fish("Fish_Small", 0.12, 0.14), catch_middle = _fish("Fish_Middle", 0.9, 0.28), catch_big = _fish("Fish_Big", 2.6, 0.42), catch_old = _fish("Fish_Big", 9.0, 1.05),
 }
+
+
+static func _hood(model: String, small: float, kg: float, sound: String) -> Dictionary:
+	return {model = model, file = TACKLE, own = "res://fishing/used_hood.gd", small = small, mass = kg, sound = sound,
+		solid = [{bar = Vector3(0, 0, -0.14) * small, to = Vector3(0, 0, 0.05) * small, r = (0.075 if model == "Hood_Shut" else 0.125) * small}],
+		grips = [{bar = Vector3(0, 0, -0.10) * small, to = Vector3(0, 0, 0.02) * small, r = 0.032, back = Vector3(0, 1, 0), diag = 40.0, any = true}]}
 
 
 static func _fish(model: String, kg: float, long: float) -> Dictionary:
@@ -28,4 +36,7 @@ static func _fish(model: String, kg: float, long: float) -> Dictionary:
 		out.grips = [{bar = Vector3(0, 0, h * 0.62), to = Vector3(0, 0, h * 0.40), r = r * 0.7, back = Vector3(0, 0.3, 1), diag = 70.0}, {bar = Vector3(0, 0, -h * 0.50), to = Vector3(0, 0, -h * 0.75), r = r, back = Vector3(0, 0.3, 1), diag = 70.0}]
 		out.two = true
 		out.carry = Vector3.ZERO
+	if long > 1.0:                                           # the old one: the same body, two and a half times as long and not quite so high
+		out.stretch = Vector3(2.1, 2.1, 2.5)
+		out.high = 0.02
 	return out

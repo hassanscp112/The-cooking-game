@@ -4,7 +4,8 @@ extends Item
 ## when a cook pulls the hood off, the front comes off with it.
 ## It hangs and flaps on the line, slips out of hands, and hops back to the water if one lets it lie on the jetty.
 
-const FIT := {catch_small = Vector3(0.32, 0.27, 0.42), catch_middle = Vector3(0.62, 0.57, 0.72), catch_big = Vector3.ONE}      # the hood on each
+const FIT := {catch_small = Vector3(0.32, 0.27, 0.42), catch_middle = Vector3(0.62, 0.57, 0.72), catch_big = Vector3.ONE, catch_old = Vector3.ONE}      # the hood on each
+const FOODS := {catch_small = "small_fish", catch_middle = "bunni", catch_big = "carp", catch_old = "carp"}      # what is left without it: the seafood part's
 const HOODS := [Color("a0523c"), Color("8a8f4c"), Color("a98a4c"), Color("5d6f7a")]
 static var _felts := {}
 
@@ -28,7 +29,7 @@ var _held_for := 0.0
 var _hop := 0.6                  # seconds until it hops again
 var _ground := 0.0               # seconds nobody came for it
 
-const SLIPS := {catch_small = INF, catch_middle = 5.0, catch_big = 4.0}      # seconds two mittens can hold it while it is lively
+const SLIPS := {catch_small = INF, catch_middle = 5.0, catch_big = 4.0, catch_old = 3.0}      # seconds two mittens can hold it while it is lively
 
 
 ## felt, not wet skin
@@ -47,12 +48,15 @@ func _dress() -> void:
 	super()
 	long = card.long
 	fit = FIT[kind]
+	var much: Vector3 = card.get("stretch", Vector3.ONE)
+	skin.scale = much
 	_m.shader = preload("res://fishing/fish.gdshader")
 	_m.set_shader_parameter("paint", load(card.paint))
-	_m.set_shader_parameter("body_long", long)
+	_m.set_shader_parameter("body_long", long / much.z)
+	_m.set_shader_parameter("tint", Color(0.72, 0.70, 0.60) if kind == "catch_old" else Color.WHITE)
 	skin.material_override = _m
-	hood = Paint.part("res://fishing/art/tackle.glb", "Hood_Shut")
-	_hm = felt(HOODS[id % HOODS.size()]).duplicate()
+	hood = Paint.part("res://fishing/art/tackle.glb", "Helmet" if kind == "catch_old" else "Hood_Shut")
+	_hm = felt(Color.WHITE if kind == "catch_old" else HOODS[id % HOODS.size()]).duplicate()
 	_hm.set_shader_parameter("along", -long * 0.5 / fit.z)
 	_hm.set_shader_parameter("body_long", long / fit.z)
 	hood.material_override = _hm
@@ -64,7 +68,24 @@ func _dress() -> void:
 
 ## where the line is tied, in the fish's own space
 func loop() -> Vector3:
-	return hood.transform * FishingRod.LOOP
+	return hood.transform * (Vector3(0.010, -0.004, -0.285) if kind == "catch_old" else FishingRod.LOOP)
+
+
+## there is something for the kitchen under this hood
+func opens() -> bool:
+	return Foods.has(FOODS[kind])
+
+
+## a cook pulls at its hood, 0..1: it gets longer and longer
+func tug(much: float, at: Vector3) -> void:
+	var t := Transform3D(Basis.from_scale(fit * Vector3(1.0 - 0.18 * much, 1.0 - 0.18 * much, 1.0 + 0.45 * much)), Vector3(0, 0, -long * 0.5 - 0.02 * much))
+	hood.transform = t
+	if much > 0.0:
+		_burst = maxf(_burst, 0.12)
+	held_down = at if much >= 0.0 else Vector3.INF
+
+
+var held_down := Vector3.INF     # a hand lies on it
 
 
 func _process(dt: float) -> void:
@@ -82,9 +103,10 @@ func _process(dt: float) -> void:
 	var want := _side * sin(_beat * 0.5) * 2.6 / maxf(long, 0.2) * wild + sin(_beat * 0.2) * 0.25
 	_curl.y += ((want - _curl.x) * 260.0 - _curl.y * 14.0) * h
 	_curl.x += _curl.y * h
-	_m.set_shader_parameter("curl", _curl.x)
+	var much: Vector3 = skin.scale
+	_m.set_shader_parameter("curl", _curl.x * much.z)
 	_m.set_shader_parameter("beat", _beat)
-	_m.set_shader_parameter("swim", long * (0.03 + 0.10 * wild))
+	_m.set_shader_parameter("swim", long * (0.03 + 0.10 * wild) / much.x)
 	if hooded:
 		_hm.set_shader_parameter("curl", _curl.x * fit.z)
 		_hm.set_shader_parameter("beat", _beat)
@@ -164,7 +186,7 @@ func _physics_process(dt: float) -> void:
 		life = maxf(0.0, life - dt * 0.010)
 		if _held_for > float(SLIPS[kind]) * (0.7 + 0.6 * fposmod(id * 0.37, 1.0)) / maxf(life, 0.1) and life > 0.35 and holders[0].cook == kitchen.my_cook():
 			_slip()
-	elif not freeze:
+	elif not freeze and held_down == Vector3.INF:
 		_loose(dt)
 
 
@@ -210,7 +232,7 @@ func _loose(dt: float) -> void:
 	_hop = randf_range(0.45, 1.0) / maxf(life, 0.3)
 	if life < 0.06:
 		return
-	life = maxf(0.0, life - (0.035 if p.y > 0.8 else 0.012))
+	life = maxf(0.0, life - (0.06 if p.y > 0.8 else 0.012))
 	var way := fishing.to_water(p) if p.y < 0.6 else Vector3.ZERO
 	var far := 1.0 if way != Vector3.ZERO else 0.35
 	if way == Vector3.ZERO:
@@ -249,7 +271,7 @@ func _stand(_dt: float) -> void:
 	var room: float = maxf(0.0, float(first.wall[0][0]) - fit.x * 0.052)
 	var a := place * 2.39996 + 0.7
 	var r := room * sqrt(fposmod(place * 0.38 + 0.25, 1.0))
-	var foot := Vector3(cos(a) * r, float(first.floor) + 0.20 * fit.z * 0.42, sin(a) * r)
+	var foot := Vector3(cos(a) * r, maxf(float(first.floor) + 0.20 * fit.z * 0.42, float(first.wall[-1][1]) + 0.09 + 0.03 * sin(a * 3.0) - long), sin(a) * r)
 	var lean := Vector3(cos(a), 0, sin(a)) * (0.10 + 0.28 * r / maxf(room, 0.01)) + Vector3(sin(_beat * 0.31), 0, cos(_beat * 0.23)) * 0.05
 	var up := (Vector3.UP + lean).normalized()
 	var b := FishingRod._upright(up) * Basis(Vector3.UP, a + sin(_beat * 0.1) * 0.3) * Basis(Vector3.RIGHT, -PI / 2)      # its tail, +Z, is up

@@ -280,6 +280,19 @@ for i in range(7):
     h.skin([c + [0, -.004, 0] + np.stack([np.cos(e) * .008, 0 * e, np.sin(e) * .007], 1), c + [0, .003, 0] + np.stack([np.cos(e) * .006, 0 * e, np.sin(e) * .007], 1), np.tile(c + [0, .006, 0], (5, 1))], 'crumbs')
 h.write('Bait')
 
+# ------------------------------------------------------------ the sunken trunk: it lies along z, its thick end under water, y = 0 is the surface
+o = Loft()
+line = np.array([[.10, -.62, 1.9], [.04, -.40, 1.3], [0, -.16, .6], [-.03, .10, -.1], [.02, .36, -.8], [.05, .58, -1.45], [.03, .72, -1.95]])
+branch(o, line, [.235, .225, .205, .195, .180, .165, .150], 9)
+tip, ax = line[-1], (line[-1] - line[-2]) / np.linalg.norm(line[-1] - line[-2])      # splintered where it broke, never a flat cut
+for b, l in ((.3, .30), (1.7, .16), (2.9, .24), (4.1, .10), (5.3, .20)):
+    q = np.cross(ax, [0, 1, 0]); q /= np.linalg.norm(q); w = np.cross(ax, q)
+    e = tip + (q * np.cos(b) + w * np.sin(b)) * .095
+    o.tube([e - ax * .10, e + ax * l * .5, e + ax * l], [.055, .038, .004], 'bark', 4)
+branch(o, [[.02, .20, -.45], [.26, .42, -.62], [.42, .70, -.60], [.46, .84, -.66]], [.060, .050, .036, .010], 6)      # two stumps of branches, on one side each, at different heights
+branch(o, [[.02, .50, -1.25], [-.16, .66, -1.42], [-.22, .78, -1.40]], [.045, .036, .008], 5)
+o.write('Trunk')
+
 # ------------------------------------------------------------ the old carp's helmet: a plain old iron pot of a helmet, dented and rusty. One slit to look out of,
 # nothing on it that goes along: a slit and a ridge would make a sign that doesn't belong here
 H = [(.150, .150, .222, .000, .02), (.128, .128, .200, .000, .02), (.085, .112, .184, .000, 0, 0, .010), (.040, .112, .185, 0, 0, 0, .018), (-.010, .114, .187, 0, 0, 0, .020), (-.060, .113, .184, 0, 0, .002, .024), (-.110, .108, .174, 0, 0, .004, .028),

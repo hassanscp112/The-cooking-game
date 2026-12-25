@@ -30,6 +30,7 @@ var slip := 0.0                  # at 1 the hood comes off its head
 var pull := 0.0                  # 0..1 how hard the line pulls
 var catch: Catch                 # what hangs on it
 var help := 0.0                  # 0..1 a friend pulls along
+var helper: Cook                 # and who that is
 var up_for := 0.0                # seconds a fish has been hanging there
 
 var _bend := Vector3.ZERO        # how far the tip is off the straight line, in the world
@@ -46,6 +47,7 @@ var _lean := Vector2.ZERO        # and how it leans
 var _turn := 0.0                 # seconds until the fish thinks of another way to go
 var _run := Vector3.ZERO
 var _tug := 0.0
+var _hit := 0.0                  # seconds until the fish can slap somebody again
 var _down := Vector3.ZERO        # where the fish on the line goes down
 var _into: Item
 
@@ -69,6 +71,12 @@ func _piece(what: String) -> MeshInstance3D:
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(n)
 	return n
+
+
+## everybody's own hood, so nobody mixes up the floats
+func colour(c: Color) -> void:
+	tint = c
+	hood.material_override = Catch.felt(c)
 
 
 ## the right hand carries it, the left one holds its end down by your belly
@@ -155,6 +163,8 @@ func cast(to: Vector3) -> void:
 
 
 func on_cast(from: Vector3, to: Vector3) -> void:
+	if bait == "" and fishing.bowl:
+		bait = fishing.bowl.pinch()
 	_from = from
 	_way = 0.42 + _from.distance_to(to) * 0.055
 	_throw = (to - _from) / _way + Vector3.UP * 4.9 * _way
@@ -260,8 +270,21 @@ func on_back() -> void:
 	line.push(Vector3.UP * 2.5)
 
 
+## when it suddenly comes loose, whoever pulled hard sits down
+func _tumble(least: float) -> void:
+	var hard := pull > least or helper != null
+	for c: Cook in [holders[0].cook if holders else null, helper]:
+		if c and c.local and hard:
+			c.sit(1.5)
+			var out := c.place - Vector2(fish_at.x, fish_at.z)
+			c.stride.v += out.normalized() * 1.6
+	helper = null
+	help = 0.0
+
+
 ## the hood slips off its head
 func on_lose() -> void:
+	_tumble(0.75 if fishing.shoal.size_of(number) >= 2 else 2.0)
 	Sfx.play("plop", fish_at, 1.0, 0.7)
 	fishing.touch(fish_at, 1.0)
 	state = AIR
@@ -309,7 +332,7 @@ func _fight(dt: float, p: Vector3) -> void:
 			fishing.touch(fish_at, 0.8)
 			Sfx.play("splash", fish_at, 0.35, randf_range(0.9, 1.2))
 	var strong := 0.15 + 0.85 * fresh
-	fish_v += (_run * PUSH[size] * strong - out * pull * TOW[size] - fish_v * 2.6) * dt
+	fish_v += (_run * PUSH[size] * strong - out * pull * (1.0 + 0.8 * help) * TOW[size] - fish_v * 2.6) * dt
 	var on := fish_at + fish_v * dt
 	if fishing.water_at(on) == -INF:
 		fish_v = -out * 0.6 if fishing.water_at(fish_at - out * 0.1) > -INF else Vector3.ZERO
@@ -320,9 +343,16 @@ func _fight(dt: float, p: Vector3) -> void:
 		fish_at.y = level - 0.12 * fresh - 0.02
 	# leaning the rod against the side it swims to tires it more than pulling straight
 	var side := out.cross(Vector3.UP)
+	if size == 3:                                            # the old one is too strong for one cook: it pulls you along, until a friend holds on to you
+		var alone := 1.0 - smoothstep(0.1, 0.5, help)
+		fresh = maxf(fresh, 0.42 * alone)
+		var me := holders[0].cook
+		var on_land := me.place + Vector2(out.x, out.z) * pull * alone * dt * 1.1
+		if fishing.water_at(Vector3(on_land.x, 0, on_land.y)) == -INF or fishing.on_jetty(on_land):
+			me.place = on_land
 	var against := clampf(-(p - _hand()).dot(side) * signf(_run.dot(side)) * 0.8, 0.0, 1.0)
-	fresh = maxf(0.0, fresh - dt * (0.10 + 0.75 * pull + 0.55 * against * minf(1.0, pull * 3.0)) / LASTS[size])
-	var hold := 0.52 + 0.45 * (1.0 - fresh)
+	fresh = maxf(0.0, fresh - dt * (0.10 + 0.75 * pull + 0.55 * against * minf(1.0, pull * 3.0)) * (1.0 + 1.2 * help) / LASTS[size])
+	var hold := 0.52 + 0.45 * (1.0 - fresh) + 0.20 * help
 	slip = clampf(slip + (dt * (pull - hold) * (0.35 + fresh) * 1.5 if pull > hold else -dt * 0.55), 0.0, 1.0)
 	line.led = true
 	line.end = fish_at
@@ -341,7 +371,7 @@ func _lift(size: int) -> void:
 	var v := Vector3.ZERO
 	var c := holders[0].cook
 	var back := c.head - fish_at
-	if _tip_v.y > 3.4 and size > 0:
+	if _tip_v.y > 3.4 and size > 0 or size == 3:            # the old one never hangs on a line
 		var flat := Vector3(back.x, 0, back.z)
 		var to := flat + flat.normalized() * randf_range(1.6, 2.6)
 		var t := 1.05
@@ -350,6 +380,10 @@ func _lift(size: int) -> void:
 
 
 func on_lift(c: Catch, v: Vector3) -> void:
+	if c.kind == "catch_old":
+		_tumble(0.0)
+	helper = null
+	help = 0.0
 	Sfx.play("splash", fish_at, 1.0)
 	fishing.touch(fish_at, 1.0)
 	_way = 0.0
@@ -394,6 +428,17 @@ func _carry_fish(dt: float) -> void:
 	line.led = false
 	line.long = move_toward(line.long, NEAR, dt * 1.4)
 	catch.wriggle(line, dt)
+	_hit = maxf(0.0, _hit - dt)
+	var v := line.speed()
+	if mine() and _hit <= 0.0 and Vector2(v.x, v.z).length() > 2.2:      # who stands in its way gets a wet one
+		for o: Cook in kitchen.cooks.values():
+			var at := catch.global_position
+			if holders and o != holders[0].cook and Vector2(at.x, at.z).distance_to(o.place) < 0.42 and at.y < o.head.y + 0.25 and at.y > o.head.y - 1.4:
+				_hit = 0.8
+				kitchen.shove(o, Vector2(v.x, v.z).limit_length(4.0))
+				fishing.tell("slap", [catch.id])
+				line.push(-v * 1.3)
+				break
 
 
 ## the fish goes there: into this bucket, or just on the ground

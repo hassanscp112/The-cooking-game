@@ -4,14 +4,31 @@ extends Node3D
 ## The host thinks for the fish. Whoever holds a rod decides what happens on its line, because only they feel it without a delay.
 
 const RODS := 4
+const GROUPS := ["bread", "dough", "green", "meat", "cooked", "other"]
+## how much each fish likes it: small, bunni, carp, the old one. An empty hood is better than nothing for the small ones
+const LIKES := {
+	"": [1.0, 0.30, 0.12, 0.0],
+	"bread": [1.7, 0.6, 0.6, 0.0],
+	"dough": [0.8, 0.5, 1.8, 0.0],
+	"green": [0.4, 1.8, 0.4, 0.0],
+	"meat": [0.5, 0.4, 1.7, 0.0],
+	"cooked": [0.5, 0.6, 0.7, 1.8],
+	"other": [0.8, 0.8, 0.6, 0.0],
+}
+const SORTS := {bread = ["bread", "flatbread", "loaf", "samoon", "rice", "noodles", "bulgur", "flour"], dough = ["dough", "minced", "mince"], meat = ["meat", "beef", "lamb", "chicken", "tail_fat", "lamb_ribs"],
+	green = ["parsley", "spinach", "mint", "dill", "thyme", "wild_garlic", "sorrel", "mushroom", "chanterelle", "penny_bun", "oyster_mushroom", "truffle", "vine_leaf", "berry", "blackberry", "raspberry", "blueberry", "walnut"]}
+const HOURS := {morning = 1.25, day = 0.85, evening = 1.25, night = 0.9}      # they bite best at dawn and at dusk
 const FIRST := 6900              # numbers of the rods: below everybody's own ones, above what lies on the table
 
 var kitchen: Kitchen
 var rods: Array[FishingRod] = []
 var shoal: Shoal
+var bowl: BaitBowl
+var trunk := Vector2.ZERO        # where the old one lives
 var level := -INF
 var _waters: Array[Node] = []
 var _middle := Vector2.ZERO
+var _look := 0.0
 var _next := 0.0                 # seconds until the friends hear about the fish again
 var _was := {}                   # cook -> how high they were over the ground, and seconds until their noise counts again
 
@@ -27,11 +44,17 @@ func _ready() -> void:
 		line.append(Vector2(p[0], p[1]))
 	shoal = Shoal.new()
 	shoal.fishing = self
+	var j := _jetty()
+	trunk = j.to + j.way * 4.9 - j.side * 2.7
 	shoal.live_in(line)
 	add_child(shoal)
+	_stand()
+	bowl = kitchen.make("bait_bowl", FIRST + 8, _beside(0.95, 1.10).translated(Vector3(0, 0.397, 0)))
+	bowl.shelve(true)
 	for i in RODS:
 		var r: FishingRod = kitchen.make("rod", FIRST + i, _stands(i))
 		r.fishing = self
+		r.colour(Catch.HOODS[i])
 		r.shelve(true)
 		rods.append(r)
 	var b := Bucket.new()                                    # one that belongs to the pond
@@ -39,24 +62,55 @@ func _ready() -> void:
 	kitchen.add_item(b)
 
 
-## they lean at the foot of the jetty, side by side
-func _stands(i: int) -> Transform3D:
+## where the jetty begins and ends, which way it goes, and what is to its right
+func _jetty() -> Dictionary:
 	var j: Dictionary = Clearing.camp().jetty
 	var a := Vector2(j.from[0], j.from[1])
-	var way := (Vector2(j.to[0], j.to[1]) - a).normalized()
-	var side := Vector2(-way.y, way.x)
-	var p := a - way * 0.55 + side * (float(j.width) * 0.5 + 0.30 + i * 0.16)
-	var b := Basis(Vector3.UP, atan2(-way.x, -way.y)) * Basis(Vector3.BACK, 0.05 * (i - 1.5)) * Basis(Vector3.RIGHT, 1.32)
-	return Transform3D(b, Vector3(p.x, kitchen.floor_at(p, -INF) + 0.42, p.y))
+	var b := Vector2(j.to[0], j.to[1])
+	var way := (b - a).normalized()
+	return {from = a, to = b, way = way, side = Vector2(-way.y, way.x), half = float(j.width) * 0.5}
+
+
+func on_jetty(p: Vector2) -> bool:
+	var j := _jetty()
+	var d: Vector2 = p - j.from
+	return d.dot(j.way) > -0.1 and d.dot(j.way) < j.from.distance_to(j.to) - 0.25 and absf(d.dot(j.side)) < j.half
 
 
 ## a place on the ground at the jetty's foot: so far back from it and so far to its right
 func _beside(back: float, right: float) -> Transform3D:
-	var j: Dictionary = Clearing.camp().jetty
-	var a := Vector2(j.from[0], j.from[1])
-	var way := (Vector2(j.to[0], j.to[1]) - a).normalized()
-	var p := a - way * back + Vector2(-way.y, way.x) * right
-	return Transform3D(Basis(Vector3.UP, atan2(-way.x, -way.y)), Vector3(p.x, kitchen.floor_at(p, -INF) + 0.004, p.y))
+	var j := _jetty()
+	var p: Vector2 = j.from - j.way * back + j.side * right
+	return Transform3D(Basis(Vector3.UP, atan2(-j.way.x, -j.way.y)), Vector3(p.x, kitchen.floor_at(p, -INF) + 0.004, p.y))
+
+
+## they lean at the foot of the jetty, side by side, each in its forked branch
+func _stands(i: int) -> Transform3D:
+	var t := _beside(0.45, 1.72 + i * 0.30)
+	return Transform3D(t.basis * Basis(Vector3.BACK, 0.05 * (i - 1.5)) * Basis(Vector3.RIGHT, 1.32), t.origin + Vector3.UP * 0.42)
+
+
+## Forks, stump and trunk are one mesh: they never move
+func _stand() -> void:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var put := func(what: String, at: Transform3D) -> void:
+		var n := Paint.part("res://fishing/art/tackle.glb", what)
+		s.append_from(n.mesh, 0, at)
+		n.free()
+	for i in RODS:
+		var t := _stands(i)
+		var g := _beside(0.45, 1.72 + i * 0.30)
+		var foot := g * Vector3(0, 0, -0.045)
+		put.call("Fork", Transform3D(g.basis * Basis(Vector3.UP, [0.2, -0.3, 0.1, -0.15][i]).scaled(Vector3.ONE * [1.0, 0.95, 1.04, 0.97][i]), foot))
+	put.call("Stump", _beside(0.95, 1.10))
+	var j := _jetty()
+	put.call("Trunk", Transform3D(Basis(Vector3.UP, atan2(-j.way.x, -j.way.y) + 1.15), Vector3(trunk.x, level, trunk.y)))
+	var m := MeshInstance3D.new()
+	m.mesh = s.commit()
+	m.material_override = Paint.mat("res://fishing/art/tackle.png")
+	m.name = "Stand"
+	add_child(m)
 
 
 func rod(id: int) -> FishingRod:
@@ -122,7 +176,7 @@ func _hear(what: String, a: Array) -> void:
 		_step(what, a)
 
 
-const FREE := []                 # steps anybody may tell about a thing that isn't theirs
+const FREE := ["unhood", "hold_on", "slap", "bait"]      # steps anybody may tell about a thing that isn't theirs
 
 
 func _step(what: String, a: Array) -> void:
@@ -176,6 +230,45 @@ func _step(what: String, a: Array) -> void:
 		"swam":
 			if c:
 				_swam(c)
+		"bait":
+			if a[1] in GROUPS:
+				bowl.put(a[1], a[2], a[3])
+				Sfx.play("soft", bowl.global_position, 0.6)
+				Sfx.play("wood", bowl.global_position, 0.3, 1.2)
+		"tugs":
+			if c and not (a[2] == kitchen.me()):
+				c.tug(a[1], c.global_position)
+		"unhood":
+			if c:
+				_unhood(c, a[1], a[2])
+		"slap":
+			if c:
+				c._burst = 0.7
+				c.life = minf(1.0, c.life + 0.05)
+		"hold_on":
+			r.helper = kitchen.cooks.get(a[1])
+			if r.helper == null:
+				r.help = 0.0
+
+
+## Plop: the front comes off with the hood, and a clean fish is left for the knife. `ids`: numbers for that, and one for the hood
+func _unhood(c: Catch, ids: Array, v: Vector3) -> void:
+	var at := c.global_transform
+	var who := c.boss
+	var many := ids.size() - 1
+	for i in many:
+		var t := at.translated_local(Vector3(0, 0, (i - (many - 1) * 0.5) * 0.30)) if many > 1 else at
+		var n := kitchen.make(Catch.FOODS[c.kind], ids[i], t)
+		n.set_boss(who)
+		n.home = Transform3D(Basis(), Vector3(-0.3 + 0.25 * i, Kitchen.TOP + 0.1, 0.1))
+	var h := kitchen.make("used_helmet" if c.kind == "catch_old" else "used_hood", ids[-1], c.global_transform * Transform3D(Basis(), Vector3(0, 0, -c.long * 0.5 - 0.05)))
+	h.set_boss(who)
+	if h.mine():
+		h.fly(v, Vector3(4, 7, -5))
+	var p := c.global_position
+	kitchen.remove_item(c.id)
+	Sfx.play("plop", p, 1.2, 0.7)
+	Sfx.play("squish", p, 0.6, 1.2)
 
 
 func _lift(r: FishingRod, id: int, size: int, at: Vector3, v: Vector3) -> void:
@@ -207,6 +300,25 @@ func _hear_rod(b: PackedByteArray) -> void:
 			r.hear_news(b)
 
 
+## a friend pulls along with whoever holds this rod
+func pull_along(r: FishingRod, much: float) -> void:
+	if r.mine():
+		r.help = much
+	elif Time.get_ticks_msec() - _pulled > 70 and kitchen.linked():
+		_pulled = Time.get_ticks_msec()
+		_hear_pull.rpc_id(r.boss, r.id, much)
+
+
+var _pulled := 0
+
+
+@rpc("any_peer", "unreliable_ordered", "call_remote", 5)
+func _hear_pull(id: int, much: float) -> void:
+	var r := rod(id)
+	if r and r.mine() and r.helper and r.helper.peer == multiplayer.get_remote_sender_id():
+		r.help = clampf(much, 0.0, 1.0)
+
+
 @rpc("authority", "unreliable_ordered", "call_remote", 5)
 func _hear_shoal(b: PackedByteArray) -> void:
 	if shoal:
@@ -215,9 +327,45 @@ func _hear_shoal(b: PackedByteArray) -> void:
 
 # ---------------------------------------------------------------- fish and rods
 
-## how much a fish of this size likes what is in the hood, about 0 to 1.5
-func likes(_size: int, _bait: String) -> float:
-	return 1.0
+## how much a fish of this size likes what is in the hood now, 0 to about 2
+func likes(size: int, bait: String) -> float:
+	var day := kitchen.get_node_or_null("Day")
+	return LIKES[bait][size] * (HOURS.get(day.call("part"), 1.0) if day else 1.0)
+
+
+## what sort of bait it is. Food somebody has cooked well is a sort of its own, whatever it was
+static func sort_of(kitchen_: Kitchen, it: Item) -> String:
+	var done := 0.0
+	var m := kitchen_.get_node_or_null("Morsels")
+	if m:
+		done = m.call("of", it).done
+	else:
+		done = kitchen_.get_node("Liquids")._given.get(it.id, 0.0)
+	if done > 0.85 and done < 1.5:
+		return "cooked"
+	for g: String in SORTS:
+		if it.kind in SORTS[g]:
+			return g
+	return "other"
+
+
+static func is_food(it: Item) -> bool:
+	return it is Food or it is Dough or it.card.get("food", false)
+
+
+func colour_of(it: Item) -> Color:
+	if it is Dough:
+		return Color("e6d3ae")
+	return (Foods.ALL[it.kind].out as Color).lightened(0.25) if Foods.ALL.has(it.kind) else it.card.get("tint", Color("d8b27c"))
+
+
+## the host looks into the bowl: what lies in there is crumbs a moment later
+func _feed() -> void:
+	for o in kitchen.items:
+		if o != bowl and o.holders.is_empty() and o.inside == null and not o.shelved and is_food(o) and not o is Dough and o.quiet > 0.05 and kitchen._lies_in(bowl, o):
+			tell("bait", [bowl.id, sort_of(kitchen, o), BaitBowl.MOST, colour_of(o)])
+			kitchen.vanish(o, true)
+			return
 
 
 func _process(dt: float) -> void:
@@ -229,6 +377,10 @@ func _process(dt: float) -> void:
 		return
 	if kitchen.host():
 		_noise(dt)
+		_look -= dt
+		if _look <= 0.0:
+			_look = 0.4
+			_feed()
 		shoal.think(minf(dt, 0.05))
 		_next -= dt
 		if _next <= 0.0 and kitchen.linked() and multiplayer.get_peers():

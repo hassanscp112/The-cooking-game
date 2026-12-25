@@ -5,11 +5,11 @@ extends MultiMeshInstance3D
 ## and the big ones only live far out.
 
 enum { ROAM, COME, ROUND, NOSE, BITE, HOOKED, FLEE, GONE }
-const SIZES := ["catch_small", "catch_middle", "catch_big"]
+const SIZES := ["catch_small", "catch_middle", "catch_big", "catch_old"]
 const LONG := [0.17, 0.32, 0.50, 1.15]                       # a shadow looks a little bigger than its fish
 const FAST := [0.42, 0.36, 0.28, 0.20]
 const PATIENCE := [0.95, 1.25, 1.6, 2.4]                     # seconds one has to pull
-const MANY := 8
+const MANY := 9                  # the last one is the old carp, and there is only one
 
 class Swimmer:
 	var size := 0
@@ -61,7 +61,7 @@ func live_in(outline: PackedVector2Array) -> void:
 	custom_aabb = AABB(Vector3(_box.position.x, fishing.level - 0.2, _box.position.y), Vector3(_box.size.x, 0.4, _box.size.y))
 	for i in MANY:
 		var s := Swimmer.new()
-		s.size = [0, 0, 0, 1, 1, 1, 2, 2][i]
+		s.size = [0, 0, 0, 1, 1, 1, 2, 2, 3][i]
 		s.at = _spot(s.size)
 		s.goal = _spot(s.size)
 		s.way = randf() * TAU
@@ -75,6 +75,8 @@ func size_of(i: int) -> int:
 
 ## somewhere in the pond: the small ones by the shore, the big ones out in the middle
 func _spot(size: int) -> Vector2:
+	if size == 3:                                            # never far from its trunk
+		return fishing.trunk + Vector2.from_angle(randf() * TAU) * randf_range(0.9, 2.2)
 	var best := _box.get_center()
 	for turn in 24:
 		var p := _box.position + Vector2(randf(), randf()) * _box.size
@@ -114,7 +116,7 @@ func _call_one(r: FishingRod, dt: float) -> void:
 	var best: Swimmer
 	var near := 4.0 + r.lonely * 0.7                         # the smell spreads
 	for s in fish:
-		if s.mode != ROAM or s.shy > 0.0:
+		if s.mode != ROAM or s.shy > 0.0 or fishing.likes(s.size, r.bait) < 0.1:
 			continue
 		var d := s.at.distance_to(Vector2(r.float_at.x, r.float_at.z)) / maxf(fishing.likes(s.size, r.bait), 0.05)
 		if d < near:
@@ -181,7 +183,7 @@ func _live(s: Swimmer, i: int, dt: float) -> void:
 				s.mode = ROAM
 				s.goal = _spot(s.size)
 		GONE:
-			if s.t > 25.0:                                      # another one swims in
+			if s.t > (25.0 if s.size < 3 else 240.0):                                      # another one swims in
 				s.at = _spot(s.size)
 				s.mode = ROAM
 				s.t = 0.0

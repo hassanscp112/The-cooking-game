@@ -143,12 +143,27 @@ func _settle(dt: float) -> void:
 		var d := Vector3(lean_to.x - stand.x, 0, lean_to.z - stand.z)
 		var far := clampf(d.length() - lean_near, 0.0, LEAN)
 		want = d.normalized() * far + Vector3.DOWN * (maxf(far * 0.12, stand.y - lean_to.y - KNEEL) + lean_low)
+	var quick := 0.70
+	if _sits > 0.0:
+		_sits -= dt
+		want = Vector3.DOWN * 0.78
+		quick = 0.24
 	for i in 3:
-		var e := Glide.ease_to(_bend[i], _bend_v[i], want[i], 0.70, dt)
+		var e := Glide.ease_to(_bend[i], _bend_v[i], want[i], quick, dt)
 		_bend[i] = e.x
 		_bend_v[i] = e.y
 	head = stand + _bend
 	air = maxf(0.0, stride.feet - kitchen.floor_at(place, stride.feet)) if not stride.standing else 0.0
+
+
+## pulled too hard, and what you pulled at came loose: you sit on your backside for a moment
+func sit(secs: float) -> void:
+	_sits = secs
+	Sfx.play("step", Vector3(place.x, 0.1, place.y), 1.4, 0.7)
+	Sfx.buzz(60)
+
+
+var _sits := 0.0                 # seconds
 
 
 ## somebody pushed: metres a second
