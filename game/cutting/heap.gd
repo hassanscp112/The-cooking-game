@@ -132,7 +132,7 @@ func _pile(base: Item) -> Pile:
 
 ## Onto the pile with it. False: there is no more room, or it isn't mine to take
 func add(base: Item, o: Food) -> bool:
-	if o == base or not loose(o) or base.cargo.size() >= MOST:
+	if o == base or not (loose(o) or stub(o)) or base.cargo.size() >= MOST:
 		return false
 	var p := _pile(base)
 	var room: float = ROOM.get(base.kind, HAND)
