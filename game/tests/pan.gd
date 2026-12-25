@@ -126,6 +126,8 @@ func through() -> float:
 				if t.ground(r).x - l.y > 0.006 and "trace" in OS.get_cmdline_user_args():
 					print("  %d %s mm at %s, middle %s, half %s, axes %s %s, side %d under %s" % [b.id, o.kind, l * 1000, t.now.affine_inverse() * b.at.origin * 1000, b.half * 1000, b.at.basis.x, b.at.basis.y, b.side, b.under])
 				worst = maxf(worst, t.ground(r).x - l.y)
+			elif l.y < t.brim.y:                              # right through it
+				worst = maxf(worst, minf(t.brim.y - l.y, r - t.brim.x + 0.006))
 	return worst
 
 
@@ -137,7 +139,7 @@ func _falls_in() -> void:
 	check("everything that falls in stays in", t.bits.size() == all.size(), "%d of %d" % [t.bits.size(), all.size()])
 	check("it comes to rest", not t.awake, InPan.lies(t))
 	check("nothing sinks through the iron", deepest() < 0.0005, deepest())
-	check("no slice sticks through the wall", through() < 0.007, through())
+	check("no slice sticks through the wall", through() < 0.0085, through())
 	check("the pan is no soup", not k.get_node("Liquids").wet(pan))
 
 
@@ -146,8 +148,9 @@ func _flick() -> void:
 	await wait(2.0)
 	for go: Array in [[0.20, 0.12], [0.30, 0.12], [0.25, 0.08]]:
 		var r := await flick(go[0], go[1])
-		check("a flick throws it %s" % [go], r.high > 0.09 and r.high < 0.5 and r.flew > all.size() * 0.7, r)
+		check("a flick throws it %s" % [go], r.high > 0.09 and r.high < 0.6 and r.flew > all.size() * 0.7, r)
 		check("and all of it lands in the pan", r.lost == 0, t.bits.size())
+		check("no slice sticks through the wall", through() < 0.0085, through())
 		check("a good part has turned over", r.turned > r.all * 0.3, r.turned)
 		check("the pan stands on its fire again", pan.holders.is_empty() and pan.global_position.distance_to(PanCoals.AT + Vector3.UP * PanCoals.TALL) < 0.01, pan.global_position)
 

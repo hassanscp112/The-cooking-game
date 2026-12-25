@@ -299,7 +299,7 @@ func _edges(b: Bit, t: Transform3D, inv: Transform3D) -> void:
 	arm = arm.lerp(bs.x * b.half.x * signf(x) + bs.y * b.half.y * signf(y) + bs.z * b.half.z * signf(z), 0.5)      # half slices have corners
 	var e := l + arm
 	var r := sqrt(e.x * e.x + e.z * e.z)
-	if r > brim.x + 0.002:
+	if r > brim.x and e.y > brim.y - 0.002:                   # over the rim: it may
 		return
 	var deepest := ground(r).x - e.y
 	if deepest <= 0.0005:
