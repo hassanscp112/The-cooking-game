@@ -12,8 +12,12 @@ var flow: Flow                   # null: too small or too rarely seen to have it
 var mat := ShaderMaterial.new()
 var wide := 0.1                  # metres to the wall, where the top is now
 var high := 0.0                  # height of the top, world
+var lip := 0.3                   # wall left above it, in `wide`
 var rings: Array[Vector4] = []
 var slosh := Vector2.ZERO        # how much it leans, metres per metre
+var crest := Vector2.RIGHT       # where a wave stands at the wall
+var lift := 0.0                  # 1: it reaches the rim, more: it goes over
+var _burst := 1.0                # a wave on its way over: 0 it begins, 1 it is gone
 var alive := 0.0
 var boil := 0.0
 var _swing := Vector2.ZERO
@@ -89,6 +93,26 @@ func ring(p: Vector2, strength: float) -> void:
 	_next = (_next + 1) % RINGS
 
 
+## a wave goes over the rim there
+func throw_over(way: Vector2) -> void:
+	crest = way.normalized()
+	_burst = 0.0
+
+
+## the wave a wild ladle pushes along the wall
+func _surge(dt: float) -> void:
+	var want := 0.0
+	if flow and flow.spoon.x < 5.0:
+		want = 0.8 * smoothstep(3.6, 6.0, absf(flow.turn))
+	lift = lerpf(minf(lift, 1.0), want, 1.0 - exp(-dt * 7.0))
+	if _burst < 1.0:
+		_burst += dt / 0.34
+		lift = maxf(lift, 1.75 * sin(PI * clampf(_burst, 0.0, 1.0)))
+	elif want > 0.0:
+		crest = crest.slerp(Slop.ahead(flow), 1.0 - exp(-dt * 25.0)).normalized()
+	mat.set_shader_parameter("crest", Vector3(crest.x, crest.y, lift))
+
+
 ## where a world place lies on this top, 1 is the wall
 func spot(p: Vector3) -> Vector2:
 	var q := (p - global_position) / maxf(wide, 0.01)
@@ -121,9 +145,16 @@ func place(it: Item, hollow: Hollow, ml: float, dt: float) -> void:
 	_last_v = _last_v.lerp(v, 0.5)
 	wide = maxf(maxf(t.z, t.w), 0.002)
 	visible = t.z > 0.002                                    # out of sight in a jug's belly
+	var spare := clampf((hollow.lip(tip) - level) / wide, 0.03, 0.6)
 	var stiff := 9.8 / maxf(wide, 0.03) * 1.6
 	_swing += (Vector2(-push.x, -push.z) * 0.9 - slosh * stiff - _swing * 3.2) * minf(dt, 0.033)
-	slosh = (slosh + _swing * minf(dt, 0.033)).limit_length(0.32)
+	slosh = (slosh + _swing * minf(dt, 0.033)).limit_length(minf(0.32, spare))      # never over the rim
+	lip = maxf(spare - slosh.length(), 0.0)
+	mat.set_shader_parameter("lip", lip)
+	var to_fire := Vector2(middle.x - Clearing.FIRE.x, middle.z - Clearing.FIRE.z).length()
+	mat.set_shader_parameter("shine", lerpf(0.15, 1.0, maxf(smoothstep(4.0, 1.4, Vector2(middle.x, middle.z).length()), smoothstep(3.4, 1.0, to_fire))))
+	mat.set_shader_parameter("warmth", 0.34 * Clearing.fire_power() / (1.0 + to_fire * to_fire * 0.16) * smoothstep(9.0, 4.0, to_fire))
+	mat.set_shader_parameter("flare", clampf((hollow.at(minf(t.y + 0.02, hollow.brim.y)) - hollow.at(maxf(t.y - 0.02, hollow.bottom))) / 0.04, -1.0, 1.5) if tip < 0.1 else 0.0)
 	var along := it.global_basis * low
 	along.y = 0.0
 	along = along.normalized() if along.length() > 0.01 else Vector3.RIGHT
@@ -162,6 +193,8 @@ func show_brew(b: Brew, dt: float) -> void:
 				rings[i].w = 0.0
 			any = true
 	mat.set_shader_parameter("rings", rings)
+	if lift > 0.001 or _burst < 1.0 or flow and flow.spoon.x < 5.0:
+		_surge(dt)
 	if flow == null:
 		return
 	mat.set_shader_parameter("moving_colour", 1.0 if flow.fine else 0.0)
@@ -225,7 +258,8 @@ func _float_eyes(fat: float, dt: float) -> void:
 func high_at(q: Vector2, f: Flow) -> float:
 	if f == null:
 		return 0.0
-	var h := clampf(f.turn * f.turn * 0.0085, 0.0, 0.32) * (q.length_squared() - 0.45)
+	var whirl := clampf(f.turn * f.turn * 0.0085, 0.0, 0.32)
+	var h := whirl * (q.length_squared() - 0.45) - maxf(whirl * 0.55 - lip * 0.7, 0.0)
 	for i in Flow.WELLS - 1:
 		var w := f.wells[i]
 		if w.z > 0.02:

@@ -15,7 +15,7 @@ const SMELLS := 1.1              # metres: so near it notices what somebody hold
 const TAKES := 0.10              # and so near it takes it
 const SIDE := 0.44               # so far beside you it sits,
 const FRONT := 0.28              # and never closer in front of you, where you work
-const FAR := 0.95                # further away than this, and it comes after you
+const FAR := 0.75                # further away than this, and it comes after you
 const NEAR_EDGE := 0.56          # its favourite line along your side of the counter
 const START := Vector2(0.56, -0.60)
 const HIGH := 0.19               # so high up it hides what is behind it
@@ -166,15 +166,18 @@ func _in_the_way() -> bool:
 
 ## from where it would hide this thing from this cook: a line from the thing towards the eyes. Nothing for what is far away
 func _veil(c: Cook, it: Item) -> PackedVector2Array:
+	if it.holders or it.inside or not it.is_visible_in_tree():      # what lies in a bowl counts with its bowl
+		return PackedVector2Array()
 	var p := it.global_position
-	var up := c.head.y - p.y
-	if it.holders or absf(p.y - Kitchen.TOP) > 0.3 or up < HIGH + 0.05:
+	var top := (it.skin.global_transform * it.skin.get_aabb()).end.y * 0.7 + p.y * 0.3      # where one looks to take it
+	var low := HIGH + Kitchen.TOP - top
+	if absf(p.y - Kitchen.TOP) > 0.3 or low < 0.0 or c.head.y < top + low + 0.05:
 		return PackedVector2Array()
 	var a := Vector2(p.x, p.z)
 	var to := Vector2(c.head.x, c.head.z) - a
 	if to.length() > 1.4:
 		return PackedVector2Array()
-	return PackedVector2Array([a, a + to * (HIGH / up)])
+	return PackedVector2Array([a, a + to * (low / (c.head.y - top))])
 
 
 ## does it sit between this cook and something one can take?
@@ -199,21 +202,24 @@ func _move(quick: bool) -> void:
 		for h in o.hands:
 			if h.held and h.held.global_position.y < Kitchen.TOP + 0.4:
 				hands.append(Vector2(h.held.global_position.x, h.held.global_position.z))
+	var seen: Array[Vector2] = []
 	var veiled := {}                                         # cells of the counter: how many things it would hide there
 	for it in kitchen.items:
 		var v := _veil(c, it)
-		if v.is_empty():
+		if v.is_empty() or seen.any(func(a: Vector2) -> bool: return a.distance_to(v[0]) < 0.08):      # a heap is one thing
 			continue
+		seen.append(v[0])
 		var mine_too := {}
 		for i in 5:
 			var a := v[0].lerp(v[1], i / 4.0)
-			for ox: float in [-0.07, 0.0, 0.07]:
-				for oz: float in [-0.07, 0.0, 0.07]:
+			for ox: float in [-0.05, 0.0, 0.05]:
+				for oz: float in [-0.05, 0.0, 0.05]:
 					mine_too[ways.cell(a + Vector2(ox, oz))] = true
 		for cell: Vector2i in mine_too:
 			veiled[cell] = veiled.get(cell, 0) + 1
 	var cost := func(p: Vector2) -> float:
-		var much := absf(absf(p.x - x) - SIDE) + 0.7 * absf(p.y - mine * NEAR_EDGE) + 0.35 * p.distance_to(from)
+		var off := absf(p.x - x) - SIDE
+		var much := maxf(off * 2.0, -off) + 0.7 * absf(p.y - mine * NEAR_EDGE) + 0.35 * p.distance_to(from)
 		if absf(p.x - x) < FRONT:                               # where you work
 			much += 1.2
 		if p.y > 0.13 and p.x > -0.92 and p.x < 0.72:         # where the travelers take their bowls

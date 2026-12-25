@@ -1,5 +1,6 @@
 """Cuts the game's sounds out of real CC0 recordings. Nothing is made here: only cut, faded, low rumble taken off and brought to one loudness.
    python cut.py RECORDINGS_DIR OUT_DIR [SHEET.png]
+   python cut.py RECORDINGS_DIR game/dough/sound [SHEET.png] part=dough      only the sounds of one part of the game, see PART
 RECORDINGS_DIR is cc0/recordings in the project files, with its SOURCES.md. Writes OUT_DIR/SOURCES.md with where every sound comes from."""
 import os
 import re
@@ -10,6 +11,8 @@ import numpy as np
 from scipy.signal import butter, sosfilt, sosfiltfilt
 
 SR = 44100
+ONLY = next((a[5:] for a in sys.argv if a.startswith('part=')), '')
+sys.argv = [a for a in sys.argv if not a.startswith('part=')]
 SRC, OUT = sys.argv[1:3]
 
 # name: (recording, how many, longest s, loudness, extra)          one take each, picked by the machine
@@ -37,6 +40,9 @@ HITS = {
     'knife_crisp': ('knife_chop/125521', 4, .28, -25, dict(gap=.04)),
     'knife_crack': ('vegetable_snap/574752', 4, .16, -25, dict(gap=.03)),
     'knife_soft': ('knife_cut-soft/163275', 4, .32, -28, dict(gap=.04, long=True)),
+    'knife_dense': ('knife_cut-soft/807394', 4, .34, -26, dict(gap=.04, long=True)),
+    'knife_wet': ('knife_cut-soft/87508', 4, .34, -28, dict(gap=.04, long=True)),
+    'knife_leaf': ('knife_chop/572434', 4, .26, -27, dict(gap=.04)),
     'creak': ('wood_creak/502507', 3, .90, -30, dict(gap=.05, long=True)),
 }
 # name: (recording, how many pieces, length s, loudness, extra)     steady stuff: the evenest stretches, soft at both ends
@@ -56,18 +62,38 @@ PLACES = {
     'mew': ('cat/196251', [(.42, 1.03), (1.48, 2.07), (2.77, 3.38), (4.77, 5.50), (7.12, 7.72)], -29, dict(low=320, start=.02)),
     'trill': ('cat/200336', [(.04, .72), (3.42, 4.18), (5.12, 5.84), (6.05, 6.66), (9.84, 10.26)], -29, dict(low=180, start=.02)),
     'nibble': ('cat/723851', [(.28, .50), (.655, .79), (1.085, 1.28)], -29, dict(low=150)),
+    'bird': ('forest_birds/723913', [(.36, 1.55), (2.82, 4.20), (5.75, 6.70), (6.75, 7.95), (14.5, 15.65), (15.70, 16.95), (19.35, 21.30), (24.25, 26.30)], -27, dict(low=1300, start=.05)),
+    'raven': ('forest_birds/275466', [(.33, 1.95), (6.28, 7.20)], -30, dict(low=550, high=4500, start=.06)),
+    'owl': ('forest_night/465697', [(.12, 4.38), (2.08, 4.38)], -32, dict(low=350, high=4000, start=.05)),
 }
-# name: (recording, length s, loudness, extra)                      goes round without a seam
+# name: (recording, length s, loudness, extra)                      goes round without a seam   to: use only what comes before, s
 LOOPS = {
     'fire': ('fire_campfire/370938', 14.0, -27, {}),
     'wind': ('forest_wind/531016', 24.0, -36, dict(high=2500)),
     'boil_water': ('liquid_boil/456382', 7.0, -28, {}),
     'purr': ('cat/260881', 9.0, -30, dict(low=45, high=6000)),
+    'birds': ('forest_birds/456766', 34.0, -40, dict(low=1300, high=6500, to=48.0)),
+    'crickets': ('forest_night/522298', 26.0, -42, dict(low=1500)),
 }
 # finished cuts from Scrapshift's kitchen that fit
 KIT = dict(boil='ur2c_boil', pour='ur2c_pour', splash='ur2c_splash', ladle_0='ur2c_ladle_0', ladle_1='ur2c_ladle_1',
            chop_0='ur2c_chop_0', chop_1='ur2c_chop_1', chop_2='ur2c_chop_2', cut_0='ur2b_cut_0', cut_1='ur2b_cut_1', cut_2='ur2b_cut_2',
            hiss_0='ur2d_hiss_0', hiss_1='ur2d_hiss_1', salt_0='ur2d_salt_0', salt_1='ur2d_salt_1', scrape='ur2d_scrape', splat='ur2d_splat')
+
+# sounds that belong to one part of the game and live in its folder: the same tables again
+PART = {
+    'dough': dict(
+        PIECES={
+            'knead': ('dough_knead/612769', 5, .55, -29, dict(low=90, high=5000)),
+            'roll': ('dough_knead/241813', 4, .50, -30, dict(low=150, high=5500)),
+        },
+        HITS={
+            'fold': ('dough_knead/323769', 4, .40, -27, dict(gap=.04, long=True, low=90)),
+            'flop': ('dough_knead/172489', 4, .30, -26, dict(high=4500)),
+        }),
+}
+if ONLY:
+    HITS, PIECES, PLACES, LOOPS, KIT = (PART[ONLY].get(k, {}) for k in ('HITS', 'PIECES', 'PLACES', 'LOOPS', 'KIT'))
 
 
 def find(key):
@@ -234,7 +260,7 @@ for name, (key, where, want, e) in PLACES.items():
         used[nme] = (key, 'from %.2f s, %.2f s long' % (a, b - a))
     print('%-8s' % name, 'lasting note', [round(line(np.pad(made['%s_%d' % (name, i)], 4096)), 1) for i in range(len(where))])
 for name, (key, length, want, e) in LOOPS.items():
-    x = filt(load(find(key)), e)
+    x = filt(load(find(key), e.get('to')), e)
     over = min(1.5, length * .18)
     n, o = int(length * SR), int(over * SR)
     v, w = env(x, .05)
@@ -278,12 +304,14 @@ o = ['# Sounds: where every one comes from', '', 'Only real recordings, all CC0 
 for n in sorted(used):
     c = rows[used[n][0]]
     o.append('| %s.ogg | %s | %s | %s | %s | %s | %s |' % (n, used[n][1], c[4], c[5], c[6], c[7], c[8]))
-o += ['', '## Finished cuts taken over from Scrapshift\'s kitchen', '', '| Sound | There | Made from |', '|---|---|---|']
+if KIT:
+    o += ['', '## Finished cuts taken over from Scrapshift\'s kitchen', '', '| Sound | There | Made from |', '|---|---|---|']
 ids = set()
 for n, src in sorted(KIT.items()):
     o.append('| %s.ogg | %s | %s |' % (n, src, kf[src]))
     ids |= set(re.findall(r'\d+', kf[src]))
-o += ['', '| Recording | Title | Author | Link | Licence |', '|---|---|---|---|---|']
+if KIT:
+    o += ['', '| Recording | Title | Author | Link | Licence |', '|---|---|---|---|---|']
 for i in sorted(ids, key=int):
     c = kr[i]
     o.append('| %s | %s | %s | %s | %s |' % (c[1], c[2], c[3], c[4], c[5]))

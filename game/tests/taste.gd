@@ -5,7 +5,7 @@ extends "res://tests/moving.gd"
 
 
 func tests() -> Array[Callable]:
-	return [_larder, _salt, _soups, _others, _times, _in_the_pot, _cut_in_two, _bowl, _plate, _late]
+	return [_larder, _salt, _soups, _others, _times, _in_the_pot, _dry_pot, _cut_in_two, _bowl, _plate, _late]
 
 
 ## a soup out of the kitchen's own numbers: `water` millilitres, {kind: grams} all cooked to `done`, and what is strewn in, in grams
@@ -202,6 +202,36 @@ func _in_the_pot() -> void:
 	check("it cooks as fast as its line says", absf(m.done - before - want) < want * 0.25, [m.done - before, want])
 	check("it knows that it came out of a pot, and it is hot", m.how == "pot" and m.heat(all.now) > 60.0, [m.how, m.heat(all.now)])
 	check("some of its taste is in the soup now", m.gave > 0.0 and absf(m.gave - 0.6 * m.done) < 0.02, [m.gave, m.done])
+
+
+## no soup in it: the pot is a pan. With water it stops browning
+func _dry_pot() -> void:
+	var all := Morsels.at(k)
+	var liquids: Liquids = k.get_node("Liquids")
+	var b: Brew = liquids.brews[pot().id]
+	var had := b.amount()
+	for o in k.items:
+		if o.inside == pot():
+			k.vanish(o)
+	liquids.soak(pot(), had)
+	var onion := thing("onion", 1)
+	await put_in(onion, pot())
+	check("without soup it lies on the bottom", not onion.afloat and k._lies_in(pot(), onion), [onion.afloat, onion.global_position])
+	all._iron[pot().id] = Morsels.HOTTEST
+	all._stirred[pot().id] = all.now + 99.0
+	await wait(18.0)
+	var m := all.of(onion)
+	check("golden after a quarter of a minute, if somebody stirs", m.brown > 0.30 and m.brown < 0.60 and m.how == "pan", [m.brown, m.how])
+	check("and nothing is burnt", m.black == 0.0)
+	var d := Dish.of(k, onion)
+	check("it tastes a little of the roast", d.taste.savoury > 0.0 and d.how == "pan", d.how)
+	var brown := m.brown
+	liquids.fill(pot(), {water = 1500.0}, 60.0)
+	await wait(4.0)
+	check("then water: it swims", onion.afloat, onion.global_position)
+	check("and doesn't get browner", absf(all.of(onion).brown - brown) < 0.08, [brown, all.of(onion).brown])
+	check("the iron is no hotter than the soup", all._iron[pot().id] <= 0.30, all._iron[pot().id])
+	k.vanish(onion)
 
 
 func _cut_in_two() -> void:
