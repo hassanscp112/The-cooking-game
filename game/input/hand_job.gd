@@ -33,6 +33,11 @@ func help() -> Item:
 	return null
 
 
+## where the left hand is while this runs, in the world, or null: it helps with help(), or rests
+func left() -> Variant:
+	return null
+
+
 func begin(_on: Item, _at: Vector3) -> void:
 	pass
 

@@ -257,6 +257,8 @@ func _loose(dt: float) -> void:
 			return
 	_ground += dt
 	_hop -= dt
+	if kind == "catch_old" and _ground < 5.0:                # it has to get its breath back too
+		return
 	if _hop > 0.0 or linear_velocity.length() > 0.6:
 		return
 	_hop = randf_range(0.45, 1.0) / maxf(life, 0.3)

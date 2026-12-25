@@ -75,6 +75,8 @@ func _do(c: String) -> void:
 				t += get_process_delta_time()
 				f.grip = true
 				f.drag.y += get_process_delta_time() * 0.3
+				if fmod(t, 3.0) < 0.017:
+					print("HOLDS state %d hand %.2v waist %.2v from %.2v" % [f.state, f.hand().aim.origin, mate.head, me.head])
 			f.grip = false
 			print("HELD %.1f, sits %.1f" % [t, me._sits])
 		"lift":                                             # lift: what is on the line is tired and right here, and the last pull is a strong one
@@ -102,6 +104,12 @@ func _do(c: String) -> void:
 						f.look_to(o.global_position)
 			await _do("wait 0.5")
 			print("CAUGHT %s after %.1f" % [me.hands[0].held, t])
+		"step":                                             # step WHAT S: until this has happened, S seconds at most
+			var t := 0.0
+			_last = ""
+			while _last != w[1] and t < float(w[2]):
+				await get_tree().process_frame
+				t += get_process_delta_time()
 		"port":                                             # the host writes down which port it got, so several tests can run at once
 			FileAccess.open(out.path_join("port"), FileAccess.WRITE).store_string(str(Net.port))
 		"meet":                                             # and a friend waits for that and joins
@@ -188,6 +196,10 @@ func _do(c: String) -> void:
 
 
 ## every step of the fishing, as this player hears it
+var _last := ""
+
+
 func _said(what: String, a: Array) -> void:
+	_last = what
 	if not what in ["tug", "nose"]:
 		print("STEP %.1f %s %s" % [Time.get_ticks_msec() / 1000.0, what, a])

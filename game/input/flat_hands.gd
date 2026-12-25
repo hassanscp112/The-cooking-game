@@ -526,7 +526,7 @@ func _shove() -> void:
 
 ## something flies by: an empty hand catches it, a full one lets it hit you
 func _flying() -> void:
-	if state != FREE and state != CARRY:
+	if state != FREE and state != CARRY or cook._sits > 0.0:
 		return
 	for it in cook.kitchen.items:
 		if not it.holders.is_empty() or it.inside or it.carrier or it == _threw and _threw_t < 0.45:
@@ -535,7 +535,7 @@ func _flying() -> void:
 		if Vector2(v.x, v.z).length() < 1.8:
 			continue
 		var d := it.global_position - cook.head
-		if state == FREE:
+		if state == FREE and it.mass < 5.0:                    # nobody catches the old carp, it only hits you
 			d += Vector3.UP * 0.30 + cook.facing().z * 0.30
 			if d.length() < CATCH and v.x * d.x + v.z * d.z < 0.0:
 				over = it
@@ -1196,6 +1196,11 @@ func _left_hand(dt: float) -> void:
 		o.reach_to = help
 		o.mood = "steady"
 		goal = help.global_transform * o.grip
+	elif state == WORK and _job.left() != null:
+		does = "job"
+		goal = _job.left()
+		o.reach_to = null
+		o.mood = "steady"
 	else:
 		o.reach_to = null
 		o.mood = "rest"

@@ -85,6 +85,13 @@ func beside_jetty(p: Vector3) -> Vector3:
 	return p + Vector3(go.x, 0, go.y)
 
 
+## the nearest place on the planks
+func onto_jetty(p: Vector2) -> Vector2:
+	var j := _jetty()
+	var d: Vector2 = p - j.from
+	return j.from + j.way * clampf(d.dot(j.way), 0.0, j.from.distance_to(j.to) - 0.25) + j.side * clampf(d.dot(j.side), -j.half + 0.12, j.half - 0.12)
+
+
 func landwards(p: Vector2) -> Vector3:
 	var d: Vector2 = (_jetty().from - p).normalized()
 	return Vector3(d.x, 0, d.y)

@@ -212,6 +212,7 @@ func _follow_news(dt: float) -> void:
 	if news.is_empty():
 		return
 	news_age += dt
+	_sits = maxf(0.0, _sits - dt)
 	var t := 1.0 - exp(-20.0 * dt)                            # as quickly as the things in the hands, or the arms would hang behind
 	head = head.lerp(news.head, t)
 	air = lerpf(air, news.air, t)

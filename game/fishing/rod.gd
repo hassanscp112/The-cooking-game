@@ -274,8 +274,10 @@ func on_back() -> void:
 func _tumble(least: float) -> void:
 	var hard := pull > least or helper != null
 	for c: Cook in [holders[0].cook if holders else null, helper]:
-		if c and c.local and hard:
-			c.sit(1.5)
+		if c == null or not hard:
+			continue
+		c.sit(1.5)
+		if c.local:
 			var out := c.place - Vector2(fish_at.x, fish_at.z)
 			c.stride.v += out.normalized() * 1.6
 	helper = null

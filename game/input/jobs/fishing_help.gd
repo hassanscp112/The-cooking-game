@@ -50,12 +50,16 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		return c.rest_place(0, 0.0)
 	var to := Vector2(rod.fish_at.x, rod.fish_at.z) - _mate.place      # right behind them, and leaning back
 	var stand := _mate.place - to.normalized() * (0.66 + 0.10 * _pull)
+	if rod.fishing.on_jetty(_mate.place):
+		stand = rod.fishing.onto_jetty(stand)
 	c.place = c.place.lerp(c.kitchen.room_for(c.place, stand, c.stride.feet), 1.0 - exp(-9.0 * dt))
 	rod.fishing.pull_along(rod, _pull)
-	var left := c.hands[1]
-	left.aim = _waist(-1.0)
-	left.mood = "steady"
+	f.hand().mood = "steady"
 	return _waist(1.0)
+
+
+func left() -> Variant:
+	return _waist(-1.0) if _there() else null
 
 
 ## a hand on their side, fingers forward
@@ -78,5 +82,6 @@ func near() -> float:
 
 func end(_moved: float, _seconds: float) -> void:
 	_on = false
+	f.hand().mood = "rest"
 	if is_instance_valid(rod):
 		rod.fishing.tell("hold_on", [rod.id, 0])
