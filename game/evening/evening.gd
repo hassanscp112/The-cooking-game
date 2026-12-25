@@ -15,6 +15,7 @@ const SLIP_Z := 0.62
 const BESIDE := 0.34                                              # a bowl this near to a slip is meant for whoever wrote it
 const JAR := Vector3(-0.97, Kitchen.TOP, 0.59)
 const AFTER := {tea = "And now a glass of tea.", food = "And now something to eat."}
+const OFTEN := 120.0                                              # seconds from one save to the next
 const NOT_BY_THEMSELVES := ["free", "leaving", "away"]
 
 var kitchen: Kitchen
@@ -31,10 +32,14 @@ var _due := PackedFloat32Array()                                  # the hours at
 var _due_for := [-1, 0]                                           # day and cooks this was made for
 var _seen := {}                                                   # travelers whose words we listen to
 var _luck := RandomNumberGenerator.new()
+var _fresh := {}                                                  # the kitchen as it was before anybody cooked in it
+var _save_in := OFTEN
+var _clock := [Day.FIRST, 1]                                      # the start of the game has its own hour, and is quicker than we are
 
 
 func _ready() -> void:
 	_luck.randomize()
+	_remember_fresh.call_deferred()
 	papers.kitchen = kitchen
 	papers.evening = self
 	add_child(papers)
@@ -61,12 +66,23 @@ func _all(what: Callable, args: Array) -> void:
 		what.rpc.callv(args)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	var g := guests()
 	if g == null:
 		return
+	if open and kitchen.cooks.is_empty():                     # everybody went away: back to the start of the game
+		stop()
+	elif open:
+		_clock = [Day.hour, Day.number]
 	if kitchen.host():
-		_arrivals(g)
+		if g.coming:                                         # from now on the clock says who comes
+			g.coming = false
+			begin()
+		if open:
+			_arrivals(g)
+			_save_in -= dt
+			if _save_in <= 0.0:
+				save()
 		for n: int in g.who if on else {}:
 			if not slips.has(n):
 				_wishes(n, g.who[n].kind)
@@ -115,12 +131,6 @@ static func hours_for(day: int, cooks: int) -> PackedFloat32Array:
 
 
 func _arrivals(g: Guests) -> void:
-	if g.coming:                                             # from now on the clock says who comes
-		g.coming = false
-		open = true
-		on = true
-	if not open:
-		return
 	if _due_for != [Day.number, kitchen.cooks.size()]:
 		_due_for = [Day.number, kitchen.cooks.size()]
 		_due = PackedFloat32Array()
@@ -392,6 +402,96 @@ func _on_dawn(_number: int) -> void:
 	if kitchen.host() and purse.heaps:
 		_in_with(PackedInt32Array(purse.heaps.keys()))
 	today = {meals = 0, coins = 0}
+	save.call_deferred()
+
+
+# ------------------------------------------------------------ the save
+
+func _remember_fresh() -> void:
+	_fresh = kitchen.whole()
+
+
+## The real game begins, on the host: with the cart as it was left, or with a new one
+func begin() -> void:
+	open = true
+	on = true
+	_due_for = [-1, 0]
+	_save_in = OFTEN
+	var w := Saved.read()
+	if w.get("game", "") == Saved.game() and w.get("whole", {}):
+		_become(w.whole)
+	else:
+		_become(_fresh)
+		_send_home()
+	var c: Dictionary = w.get("cart", {})
+	coins = c.get("coins", 0) + (0 if purse.heaps else c.get("lying", 0))
+	today = c.get("today", {meals = 0, coins = 0}).duplicate()
+	last = c.get("last", "")
+	recent.assign(c.get("recent", []))
+	purse.tell(coins)
+	var day := kitchen.get_node_or_null("Day")
+	if day:
+		day.set_to(c.get("hour", Day.FIRST), c.get("day", 1))
+		day.running = true
+	_clock = [Day.hour, Day.number]
+	for p in kitchen.parts:                                  # what a piece of the kitchen wants to remember by itself
+		if p != self and p.has_method("kept") and c.get("parts", {}).has(str(p.name)):
+			p.kept(c.parts[str(p.name)])
+
+
+## things in a hand were in the hand of somebody who isn't here now
+func _become(whole: Dictionary) -> void:
+	var w := whole.duplicate()
+	var held := {}
+	for h: Array in w.get("holds", []):
+		held[h[2]] = true
+	w.cooks = []
+	w.holds = []
+	w.items = w.items.map(func(i: Array) -> Array:
+		return [i[0], i[5], 1, i[3], i[4], i[5]] if held.has(i[0]) else [i[0], i[1], i[2] if i[2] == Guests.NOBODY else 1, i[3], i[4], i[5]])
+	kitchen.become(w)
+
+
+func _send_home() -> void:
+	var g := guests()
+	if g:
+		g.tidy()
+		for n: int in g.who.keys():
+			g._on_gone(n)
+	for n: int in _seen.keys():
+		_over(n)
+	slips.clear()
+
+
+func to_keep() -> Dictionary:
+	var c := {day = _clock[1], hour = _clock[0], coins = coins, today = today.duplicate(), last = last, recent = Array(recent), parts = {}}
+	for id: int in purse.heaps:                              # with another version of the game the table is a new one: these are in the jar then
+		c.lying = c.get("lying", 0) + purse.heaps[id][1]
+	for p in kitchen.parts:
+		if p != self and p.has_method("keep"):
+			c.parts[str(p.name)] = p.keep()
+	return c
+
+
+## only the real game, and only the cook whose cart it is
+func save() -> void:
+	_save_in = OFTEN
+	if open and kitchen.host():
+		Saved.write({game = Saved.game(), cart = to_keep(), whole = kitchen.whole()})
+
+
+func stop() -> void:
+	save()
+	open = false
+	on = false
+	_send_home()
+	purse.clear()
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_GO_BACK_REQUEST:
+			save()
 
 
 # ------------------------------------------------------------ for the kitchen
@@ -406,6 +506,8 @@ func pack() -> Dictionary:
 
 
 func unpack(w: Dictionary) -> void:
+	if not kitchen.host():                                   # somebody else's cart
+		open = false
 	papers.clear()
 	purse.clear()
 	slips.clear()
