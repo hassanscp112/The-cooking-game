@@ -1,18 +1,23 @@
 extends Node
-## Friends in one kitchen. For this test they find each other on the same Wi-Fi.
-## Everything else in the game only sees Godot's own multiplayer, so a service such as Epic's,
-## for playing with friends far away, can replace this file later without touching the kitchen.
+## Friends in one kitchen. It has two doors, open at the same time (core/doors.gd):
+##   - the same Wi-Fi: friends see the kitchen in a list, or type its short number. Works without internet.
+##   - the internet (core/far.gd): opens by itself a few seconds later and gives the kitchen a code of six digits.
+##     Without the online add-on, its keys or a connection, this door stays shut and everything else goes on.
+## Everything else in the game only sees Godot's own multiplayer, with the host as number 1.
 
 signal joined(whole: Dictionary)
 signal failed(why: String)
 signal lost
 signal found_changed
+signal code_changed                  # `code` or `reaching` is different now
 
 const PORT := 47800
 const SHOUT := 47790
 const TRIES := 4
 const MOST := 4
-const VERSION := "hands-2"
+const VERSION := "hands-3"
+const DIGITS := 6                    # a number this long is a code for the internet, shorter ones are Wi-Fi numbers
+const PATIENCE := 15.0               # seconds until a friend far away counts as not answering
 
 var kitchen: Kitchen
 var hosting := false
@@ -21,6 +26,9 @@ var port := 0
 var address := ""
 var found := {}                  # "ip:port" -> {name, cooks, seen}
 var searching := false
+var code := ""                   # six digits to read out to friends far away; also known to friends who are in
+var reaching := false            # the internet door is being opened for the first time
+var far: Node
 var _ear: PacketPeerUDP
 var _mouth: PacketPeerUDP
 var _tick := 0.0
@@ -28,6 +36,12 @@ var _sweep := 0
 var _again := 0                  # attempts to come back after a cut
 var _wait := 0.0
 var _awake := 0
+var _house := 0                  # goes up whenever a kitchen is opened, left or knocked at, so late answers are ignored
+var _doors: Doors
+var _far_door: MultiplayerPeer
+var _far_who := ""               # the device to call again after a cut
+var _knock := 0.0                # time left for a friend far away to answer
+var _spare := ""                 # a Wi-Fi friend can come back through the internet with this code
 
 
 func _ready() -> void:
@@ -36,7 +50,18 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(_on_cut)
 	multiplayer.peer_connected.connect(func(who: int) -> void:
 		if hosting:                                          # notice within seconds when a friend's phone sleeps
-			(multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(who).set_timeout(0, 2500, 6000))
+			var way := _doors.way(who) as ENetMultiplayerPeer
+			if way:
+				way.get_peer(who).set_timeout(0, 2500, 6000))
+	far = _make_far()
+	add_child(far)
+	far.sign_down.connect(_sign_again)
+
+
+## tests put a pretended internet here
+func _make_far() -> Node:
+	var other := OS.get_environment("COOKING_FAR") if OS.has_feature("editor") else ""
+	return load(other).new() if other else Far.new()
 
 
 func my_name() -> String:
@@ -65,15 +90,21 @@ func _own() -> Array[String]:
 
 func open() -> bool:
 	shut()
+	_doors = Doors.hosting()
 	for i in TRIES:
 		var p := ENetMultiplayerPeer.new()
 		if p.create_server(PORT + i, MOST - 1, 6) == OK:
-			multiplayer.multiplayer_peer = p
+			_doors.open(p, false)
 			port = PORT + i
-			hosting = true
 			break
-	if not hosting:
+	if _doors.doors.is_empty() and not far.can():
 		return false
+	hosting = true
+	multiplayer.multiplayer_peer = _doors
+	if far.can():
+		_open_far(_house)
+	if _doors.doors.is_empty():
+		return true
 	for i in TRIES:
 		_ear = PacketPeerUDP.new()
 		if _ear.bind(SHOUT + i) == OK:
@@ -82,7 +113,72 @@ func open() -> bool:
 	return true
 
 
+## the internet door: opens while the cooking goes on, and is tried again as long as the kitchen is open
+func _open_far(house: int) -> void:
+	var pause := 10.0
+	reaching = true
+	code_changed.emit()
+	while house == _house:
+		if _far_door == null or not _doors.has(_far_door) or _far_door.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
+			if _far_door:
+				_doors.shut(_far_door)
+			_far_door = null
+			var p: MultiplayerPeer = await far.open(my_name())
+			if house != _house:
+				if p:
+					p.close()
+				return
+			if p:
+				_far_door = p
+				_doors.open(p, true)
+		if _far_door:
+			var c: String = await far.put_sign(_last_code, VERSION)
+			if house != _house:
+				return
+			if c:
+				_last_code = c
+				_know_code(c)
+				return
+		_know_code("")
+		await get_tree().create_timer(pause).timeout
+		pause = minf(pause * 2.0, 60.0)
+
+
+var _last_code := ""                 # the same kitchen keeps its code after a cut
+
+
+func _know_code(c: String) -> void:
+	reaching = false
+	code = c
+	code_changed.emit()
+	if hosting and multiplayer.get_peers():
+		_hear_code.rpc(c)
+
+
+@rpc("authority", "reliable")
+func _hear_code(c: String) -> void:
+	code = c
+	if c:
+		_spare = c
+	code_changed.emit()
+
+
+func _sign_again() -> void:
+	if hosting:
+		code = ""
+		_open_far(_house)
+
+
 func shut() -> void:
+	_house += 1
+	_knock = 0.0
+	if hosting:
+		far.take_sign()
+	_far_door = null
+	if code or reaching:
+		code = ""
+		reaching = false
+		code_changed.emit()
 	if _ear:
 		_ear.close()
 		_ear = null
@@ -116,6 +212,10 @@ func _process(dt: float) -> void:
 	_awake = now
 	_answer()
 	_look(dt)
+	if _knock > 0.0:
+		_knock -= dt
+		if _knock <= 0.0:
+			_on_failed()
 	if _wait > 0.0:
 		_wait -= dt
 		if _wait <= 0.0:
@@ -166,26 +266,76 @@ func _look(dt: float) -> void:
 
 # ------------------------------------------------------------ going to a friend
 
-## `where` is "ip:port", a whole address, or only the friend's number
+## `where` is a code of six digits, a kitchen from the list ("ip:port"), a whole address, or only the short Wi-Fi number
 func join(where: String) -> void:
-	where = where.strip_edges()
-	if where.is_valid_int() and _own():
-		where = ".".join(_own()[0].split(".").slice(0, 3)) + "." + where
-	if not ":" in where:
-		where += ":%d" % PORT
-	address = where
+	where = where.replace(" ", "").replace("-", "")
+	_far_who = ""
+	_spare = ""
+	if where.is_valid_int() and where.length() == DIGITS:
+		address = where
+	else:
+		if where.is_valid_int() and _own():
+			where = ".".join(_own()[0].split(".").slice(0, 3)) + "." + where
+		if not ":" in where:
+			where += ":%d" % PORT
+		address = where
 	_again = 0
 	_connect()
 
 
+## stops knocking
+func cancel() -> void:
+	_again = 0
+	_wait = 0.0
+	shut()
+
+
 func _connect() -> void:
 	shut()
+	if not ":" in address:
+		_connect_far(address)
+		return
 	var p := ENetMultiplayerPeer.new()
 	if p.create_client(address.get_slice(":", 0), int(address.get_slice(":", 1)), 6) != OK:
 		_on_failed()
 		return
 	multiplayer.multiplayer_peer = p
 	p.get_peer(1).set_timeout(0, 2500, 6000)
+
+
+func _connect_far(digits: String) -> void:
+	var house := _house
+	if not far.can():
+		_on_failed("This copy can't play online yet.")
+		return
+	_knock = PATIENCE if _again == 0 else PATIENCE / 2.0
+	if _again == 3:                                          # doesn't answer: is the sign still up?
+		_far_who = ""
+	if _far_who == "":
+		var it: Dictionary = await far.find(digits, my_name())
+		if house != _house:
+			return
+		if it.has("why"):
+			_on_failed(it.why)
+			return
+		if it.version != VERSION:
+			_again = 99
+			_on_failed("Both need the same version of the game.")
+			return
+		_far_who = it.who
+	elif not await far.sign_in(my_name()):
+		if house == _house:
+			_on_failed(Far.NO_NET)
+		return
+	if house != _house:
+		return
+	var p: MultiplayerPeer = far.call_up(_far_who)
+	if p == null:
+		_on_failed()
+		return
+	_doors = Doors.new()
+	_doors.open(p, true)
+	multiplayer.multiplayer_peer = _doors
 
 
 func _on_door() -> void:
@@ -198,7 +348,7 @@ func _enter(version: String, who_name: String) -> void:
 	if not hosting or kitchen.cooks.has(who):
 		return
 	if version != VERSION:
-		_no.rpc_id(who, "Both devices need the same version of the game.")
+		_no.rpc_id(who, "Both need the same version of the game.")
 		return
 	var seat := kitchen.free_seat()
 	if seat < 0:
@@ -206,6 +356,7 @@ func _enter(version: String, who_name: String) -> void:
 		return
 	kitchen.add_cook(who, seat, who_name.substr(0, 24))
 	_come_in.rpc_id(who, kitchen.whole())
+	_hear_code.rpc_id(who, code)
 	for p in multiplayer.get_peers():
 		if p != who:
 			_one_more.rpc_id(p, who, seat, who_name.substr(0, 24))
@@ -221,6 +372,7 @@ func _no(why: String) -> void:
 @rpc("authority", "reliable")
 func _come_in(whole: Dictionary) -> void:
 	online = true
+	_knock = 0.0
 	_again = 0
 	joined.emit(whole)
 
@@ -231,12 +383,18 @@ func _one_more(who: int, seat: int, title: String) -> void:
 		kitchen.add_cook(who, seat, title)
 
 
-func _on_failed() -> void:
+func _on_failed(why := "") -> void:
+	if why == "":
+		why = "Nobody answered. Same Wi-Fi?" if ":" in address else "Nobody answered. Try again."
 	if _again > 0 and _again < 8:
-		_wait = 1.5
-	else:
 		shut()
-		failed.emit("The kitchen is gone." if _again > 0 else "Nobody answered. Are both on the same Wi-Fi?")
+		_wait = 1.5
+		if _again == 4 and _spare and address != _spare and far.can():      # left the Wi-Fi: come back through the internet
+			address = _spare
+	else:
+		var back := _again > 0 and _again < 99
+		shut()
+		failed.emit("The kitchen is gone." if back else why)
 
 
 ## a call, a locked screen, a weak signal: keep trying to come back for a while
@@ -255,6 +413,7 @@ func _knock_again() -> void:
 func give_up() -> void:
 	_again = 99
 	_wait = 0.0
+	_last_code = ""
 	if hosting and multiplayer.get_peers():
 		_bye.rpc()
 		await get_tree().create_timer(0.2).timeout            # let it leave the house

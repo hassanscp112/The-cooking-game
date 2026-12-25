@@ -116,10 +116,12 @@ func shoulder(side: float) -> Vector3:
 
 ## the direction that faces the table from here
 func table_yaw() -> float:
-	var g := place.abs() - Kitchen.TABLE
+	var t := kitchen.table_at(place)
+	var q := t.mine(place)
+	var g := q.abs() - t.half
 	if g.y > g.x:
-		return PI if place.y < 0.0 else 0.0
-	return PI / 2 if place.x > 0.0 else -PI / 2
+		return t.turn + (PI if q.y < 0.0 else 0.0)
+	return t.turn + (PI / 2 if q.x > 0.0 else -PI / 2)
 
 
 ## where an idle hand waits: ready in front of you, or hanging down
