@@ -69,7 +69,7 @@ func _give(o: Item, home: int, all: Morsels, dt: float) -> void:
 		var most := o.mass * Liquids.JUICE
 		_tell(home, o.id, food if Brew.KINDS.has(food) else "food", minf(1.0 - had, dt / secs * strong) * most)
 	elif MUSH.has(food) and done > had:
-		_tell(home, o.id, "starch", (minf(done, 2.0) - had) * o.mass * float(MUSH[food]))
+		_tell(home, o.id, "mush", (minf(done, 2.0) - had) * o.mass * float(MUSH[food]))
 
 
 func _tell(home: int, id: int, kind: String, ml: float) -> void:

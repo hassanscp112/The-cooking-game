@@ -87,6 +87,16 @@ func seat_for(it: Item, at: Vector3) -> Vector3:
 	return at
 
 
+## a piece of the kitchen may know exactly where this belongs when it is put down here: an onion goes back into the onions. Or null
+func home_for(it: Item, hit: Dictionary) -> Variant:
+	for p in parts:
+		if p.has_method("home_for"):
+			var at: Variant = p.home_for(it, hit)
+			if at != null:
+				return at
+	return null
+
+
 func _lay_table() -> void:
 	var t := func(px: float, pz: float, turn := 0.0, py := 0.0) -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
@@ -95,7 +105,7 @@ func _lay_table() -> void:
 		["board", t.call(-0.40, -0.47, 90)], ["dough", t.call(-0.96, -0.36)],
 		["pot", t.call(0.0, -0.22, 0, Embers.TALL)], ["jug", t.call(0.40, 0.06, 200)], ["jug", t.call(0.58, 0.16, 160)], ["lid", t.call(-0.36, 0.14)],
 		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.40, TOP + 0.052, -0.64))],
-		["bowl", t.call(0.38, -0.42)], ["bowl", t.call(0.60, -0.28)],
+		["bowl", t.call(0.725, -0.30)], ["bowl", t.call(0.03, -0.60)],
 		["basket", t.call(-0.92, 0.16)], ["loaf_1", t.call(-1.00, 0.14, 20, 0.02)], ["loaf_2", t.call(-0.82, 0.18, 80, 0.02)],
 		["knife", Transform3D(Basis(Vector3.UP, PI + 0.16) * Basis(Vector3.BACK, PI / 2), Vector3(-0.72, TOP + 0.016, -0.52))],
 		["carrot", t.call(-0.42, -0.46, 82, 0.034)], ["carrot", t.call(-0.64, 0.02, -74)], ["carrot", t.call(-0.62, 0.12, -80)],
@@ -103,11 +113,11 @@ func _lay_table() -> void:
 		["mushroom", t.call(-0.40, -0.18, 0)], ["mushroom", t.call(-0.32, -0.13, 130)], ["mushroom", t.call(-0.43, -0.09, 230)],
 		["meat", t.call(-0.78, -0.17, 70)],
 	]
-	var bowls := [["bowl", t.call(0.84, 0.36, 30)], ["bowl", t.call(1.05, 0.41, 80)], ["bowl", t.call(1.26, 0.36, 10)]]
+	var bowls := [["bowl", t.call(0.84, 0.54, 30)], ["bowl", t.call(1.05, 0.58, 80)], ["bowl", t.call(1.26, 0.54, 10)]]
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
-		plan.append(["walnut", t.call(0.38 + cos(a) * r, -0.42 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
+		plan.append(["walnut", t.call(0.725 + cos(a) * r, -0.30 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
 	for p in plan + bowls:
 		_laid.append([p[0], items.size(), p[1]])
 		make(p[0], items.size(), p[1])
@@ -115,7 +125,10 @@ func _lay_table() -> void:
 
 ## a whole new thing. Everybody has to do this with the same number
 func make(k: String, id: int, at: Transform3D) -> Item:
-	var it: Item = Dough.new() if k == "dough" else Food.new() if Foods.has(k) else Item.new()
+	if by_id.has(id):                                        # two pieces of the kitchen count from the same number, see "Numbers" in the README
+		push_error("%d is a %s already, now it is a %s, too" % [id, by_id[id].kind, k])
+	var own: String = Cards.all.get(k, {}).get("own", "")
+	var it: Item = load(own).new() if own else Food.new() if Foods.has(k) else Item.new()
 	it.setup(k, id, at, self)
 	add_item(it)
 	return it
@@ -267,7 +280,7 @@ func by_work(p: Vector2, near: float) -> bool:
 
 ## what feet stand on: the ground, or a log if they are up there already
 func floor_at(p: Vector2, feet: float) -> float:
-	return maxf(Clearing.high(p), Clearing.log_top(p, feet))
+	return maxf(Clearing.bed(p), Clearing.log_top(p, feet))
 
 
 ## where a cook ends up who wants to go there. `feet`: how high they are
@@ -342,10 +355,10 @@ func _physics_process(dt: float) -> void:
 		for h in c.hands:
 			if h.held and h.held.kind == "ladle":
 				_stir(h.held, dt)
-			elif h.held == null and h.mood == "press" and h.push > 0.05 and Engine.get_physics_frames() % 2 == 0:
+			elif h.held == null and h.mood == "press" and h.push > 0.05 and (Engine.get_physics_frames() + h.number) % 3 == 0:      # two hands take turns
 				for it in items:
 					if it is Dough and it.holders.is_empty() and it.inside == null and it.global_position.distance_to(h.aim.origin) < 0.30:
-						it.feel(h.press_points())
+						it.feel(h.press_points(), h.number)
 	_send += dt
 	if _send >= SEND:
 		_send = 0.0
@@ -778,8 +791,6 @@ func _hear_knock(id: int, other: String, loud: float) -> void:
 
 func press(d: Dough, points: Array) -> void:
 	d.press(points)
-	if d.presses % 5 == 1:
-		Sfx.play("squish", d.global_position, 0.35)
 	if linked() and multiplayer.get_peers():
 		_hear_press.rpc(d.id, points)
 
@@ -797,7 +808,7 @@ func _hear_press(id: int, points: Array) -> void:
 	if not (thing(id) is Dough) or points.size() > 12:
 		return
 	for p in points:
-		if not (p is Array) or p.size() != 4 or not is_finite(p[0] + p[1] + p[2] + p[3]) or p[3] < 0.004 or p[3] > 0.08:
+		if not (p is Array) or p.size() != 6 or not is_finite(p[0] + p[1] + p[2] + p[3] + p[4] + p[5]) or p[3] < 0.004 or p[3] > 0.08:
 			return
 	(thing(id) as Dough).press(points)
 

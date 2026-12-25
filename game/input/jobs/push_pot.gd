@@ -10,6 +10,10 @@ func title() -> String:
 	return "push"
 
 
+func motion() -> String:
+	return "side"
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	return hit.collider if held == null and hit and hit.collider is Hung else null
 

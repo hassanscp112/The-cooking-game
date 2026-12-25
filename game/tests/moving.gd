@@ -160,7 +160,7 @@ func _walking_off() -> void:
 	await stand(d.global_position.x, -1.10, d.global_position)
 	f.grip = true
 	await wait(0.5)
-	check("kneads", f.state == FlatHands.KNEAD, f.state)
+	check("kneads", f.state == FlatHands.WORK and f.job == "knead", [f.state, f.job])
 	var at := c.place
 	f.walk = Vector2(1, 0)
 	await wait(0.4)
@@ -171,7 +171,9 @@ func _walking_off() -> void:
 
 func _with_a_bowl() -> void:
 	var b := thing("bowl")
-	await take(b)
+	await stand(b.global_position.x - 0.1, 1.05, b.global_position + Vector3(0, 0.05, 0))          # from the travelers' side: the manqal stands on the other
+	await click()
+	await wait(0.6)
 	check("has the bowl", f.hand().held == b)
 	var full := b.cargo.size()
 	c.yaw = PI / 2

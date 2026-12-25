@@ -17,7 +17,7 @@ def tree(seed, fine=2, wide=.52, high=11.5, roots=6, limbs=5, lean=.5, first=3.3
     s = Shape()
     g = np.random.default_rng(seed)
     ph = g.random(6) * 6.28
-    sides = (9, 13, 24)[fine]
+    sides = (7, 12, 22)[fine]
     hs = np.array([(-.3, .1, .8, 2.6, 5.5, high), (-.3, -.02, .2, .55, 1.2, 2.6, 4.6, 7.4, high), (-.3, -.05, .07, .18, .32, .5, .75, 1.1, 1.7, 2.5, 3.4, 4.4, 5.6, 7.2, 9.2, high)][fine])
     way = g.random() * 6.28
     d0 = np.array([np.cos(way), 0, np.sin(way)])
@@ -38,6 +38,7 @@ def tree(seed, fine=2, wide=.52, high=11.5, roots=6, limbs=5, lean=.5, first=3.3
         r = wide * (1 - .74 * t ** 1.1) + wide * .32 * np.exp(-h / 1.0)
         ridge = sum(k * np.maximum(0, np.cos(an - a)) ** 7 for a, k in zip(ra, rs))
         r = r * (1 + ridge * (.42 * np.exp(-h / .38) + .17 * np.exp(-h / 2.2)))
+        r = r * (1 - .60 * step(.60, 1., t))
         r = r * (1 + .05 * np.sin(an * 5 + h * .5 + ph[2]) + .035 * np.sin(an * 9 - h * .8 + ph[3]))
         rad[i] = r
 
@@ -63,7 +64,7 @@ def tree(seed, fine=2, wide=.52, high=11.5, roots=6, limbs=5, lean=.5, first=3.3
         p = np.array(p)
         r = r0 * (1 - .8 * np.linspace(0, 1, n) ** .85)
         dark = 1 - .45 * step(4., 8.5, p[:, 1].mean())
-        tube(s, p, r, ((4, 6, 8), (3, 4, 5))[min(depth, 1)][fine], TILE,
+        tube(s, p, r, ((3, 5, 7), (3, 4, 4))[min(depth, 1)][fine], TILE,
              lambda w, t, a: np.stack([dark * (.62 + .38 * (np.sin(a) > -.3)), .5 * step(.6, .1, t) * (g.random() < .7), 0 * t, 1 + 0 * t], 1), .08, k, close=True)
         if depth == 0 and fine:
             last = 0
@@ -84,18 +85,24 @@ def tree(seed, fine=2, wide=.52, high=11.5, roots=6, limbs=5, lean=.5, first=3.3
         r = np.interp(h, hs, rad.mean(1))
         d = unit([np.cos(a), .38 + .22 * g.random(), np.sin(a)])
         limb(core(h) + d * r * .55, d, (reach[0] + (reach[1] - reach[0]) * g.random()) * (1.25 if reach_to is not None and k == 0 else 1), wide * (.40 - .035 * k), 0, seed * 31 + k)
+    for m in range(6):                                                  # the top: seen from across the pond no tree ends in a bare pole
+        h = 6.6 + (high - 6.5) * m / 5
+        a = way + 2.4 * m + 1.
+        d = unit([np.cos(a), .55 - .05 * m, np.sin(a)])
+        twigs.append((core(h) + d * [.5, .2, .5] * (1.3 - .2 * m), d, 1.30 - .13 * m))
+    twigs.append((core(high - .1), unit([np.cos(way + 1), .9, np.sin(way + 1)]), .85))
     return s, twigs, creep
 
 
-def roots(s, at, turn, size, wide, creep, high, seed, seen, dry):
+def roots(s, at, turn, size, wide, creep, high, seed, seen, dry, lite=False, sides=6):
     """the roots of one tree that stands in the world: they crawl over this very ground, in and out of it, and their tips go under"""
     g = np.random.default_rng(seed)
     for a, k, far, bend in creep:
         a2 = a + turn                                                                # the trunk's angles run from +x to -z, as its turn does
         out, side = np.array([np.cos(a2), -np.sin(a2)]), np.array([np.sin(a2), np.cos(a2)])
-        n = 8
+        n = 5 if lite else 8
         w = wide * size
-        L = far * (.75 + .5 * k) * (w / .52) ** .5 * 1.35
+        L = far * (.75 + .5 * k) * (w / .52) ** .5 * (.95 if lite else 1.35)
         u = np.linspace(0, 1, n)[:, None]
         way = lambda L: np.asarray(at) + out * (w * .75 + L * u) + side * (bend * L * .6 * u ** 1.6 + .13 * L * np.sin(u * 7 + a) * u * (1.2 - u))
         for _ in range(12):                                                         # none reaches out over the water: it ends in the bank
@@ -111,7 +118,7 @@ def roots(s, at, turn, size, wide, creep, high, seed, seen, dry):
         def bark(v, t, _):
             up = v[:, 1] - np.interp(t, u[:, 0], y - r)
             return np.stack([.42 + .58 * step(.05, .22, up), np.clip(1.05 - .45 * t, 0, 1) * step(.10, .24, up), 0 * t, np.interp(t, u[:, 0], see)], 1)
-        tube(s, p, r[:, None], 6, TILE, bark, .13, int(g.integers(1e6)), close=True)
+        tube(s, p, r[:, None], 5 if lite else sides, TILE, bark, .13 if sides < 8 else .07, int(g.integers(1e6)), close=True)
 
 
 KINDS = {'Near_0': (3, 2), 'Near_1': (11, 2), 'Near_2': (24, 2), 'Mid_0': (3, 1), 'Mid_1': (11, 1), 'Mid_2': (24, 1), 'Far_0': (3, 0), 'Far_1': (11, 0), 'Far_2': (24, 0)}

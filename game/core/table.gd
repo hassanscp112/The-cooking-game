@@ -1,15 +1,10 @@
 class_name Table
 extends Node3D
-## A place to work at. The cart's counter is the first one; more stand beside the cart, in SPOTS.
+## A place to work at. The cart's counter is the first one; more stand round the cart, see places.gd.
 ## A piece of the kitchen that needs room calls `kitchen.bring_table("back_right")` on every player's PC, also in a running game.
 ## Asked twice, it is still one table. Everything that lies on it is an Item like any other, so a late friend gets it anyway.
 
-## where a table may stand: middle (x, z), turned by, what works there
-const SPOTS := {
-	back_right = [Vector2(-1.40, -2.28), 0.05],              # rice and dolma. You turn round from the counter and stand at it
-	back_left = [Vector2(2.40, -2.24), -0.06],               # mortar and cold food
-	end_left = [Vector2(3.02, -0.10), PI / 2 - 0.04],        # the pantry rack
-}
+const SPOTS := Places.TABLES     # where a table may stand: middle (x, z), turned by
 const HALF := Vector2(0.72, 0.36)
 const HIGH := 0.88
 
@@ -18,6 +13,8 @@ var at := Vector2.ZERO
 var half := HALF
 var top := HIGH
 var turn := 0.0                  # round Y
+var more := Vector2.ZERO         # its shelves stand out so much further than its top: towards its -z, towards its +z
+var tall := 0.0                  # and so much higher
 
 
 static func cart() -> Table:
@@ -70,15 +67,25 @@ func out(q: Vector2) -> Vector2:
 	return at + q.rotated(-turn)
 
 
+## its corners, by its own middle and sides
+func low() -> Vector2:
+	return -half - Vector2(0, more.x)
+
+
+func high() -> Vector2:
+	return half + Vector2(0, more.y)
+
+
 ## how far away its edge is, 0 on it
 func gap(p: Vector2) -> float:
-	return (mine(p).abs() - half).max(Vector2.ZERO).length()
+	var q := mine(p)
+	return (q - q.clamp(low(), high())).length()
 
 
 ## the nearest place on it, this far from its edge
 func nearest(p: Vector2, inside := 0.0) -> Vector2:
-	var h := (half - Vector2(inside, inside)).max(Vector2.ZERO)
-	return out(mine(p).clamp(-h, h))
+	var i := Vector2(minf(inside, half.x), minf(inside, half.y))
+	return out(mine(p).clamp(low() + i, high() - i))
 
 
 ## the same for a place in the world; it keeps its height
@@ -88,13 +95,16 @@ func keep(p: Vector3, inside := 0.0) -> Vector3:
 
 
 ## where feet end up that wanted to go here: outside, sliding along it
-func room_for(p: Vector2, more: float) -> Vector2:
+func room_for(p: Vector2, feet: float) -> Vector2:
 	var q := mine(p)
-	var h := half + Vector2(more, more)
-	if absf(q.x) >= h.x or absf(q.y) >= h.y:
+	var a := low() - Vector2(feet, feet)
+	var b := high() + Vector2(feet, feet)
+	if q.x <= a.x or q.y <= a.y or q.x >= b.x or q.y >= b.y:
 		return p
-	if h.x - absf(q.x) < h.y - absf(q.y):
-		q.x = h.x * signf(q.x)
+	var x := a.x if q.x - a.x < b.x - q.x else b.x
+	var y := a.y if q.y - a.y < b.y - q.y else b.y
+	if absf(x - q.x) < absf(y - q.y):
+		q.x = x
 	else:
-		q.y = h.y * signf(q.y)
+		q.y = y
 	return out(q)

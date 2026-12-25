@@ -6,26 +6,47 @@ extends Node
 
 const STUFF := ["wood", "clay", "copper", "iron", "stone", "soft", "nut", "wicker", "lid"]
 const DIR := "res://assets/sound/"
+const AROUND := ["fire", "wind", "stream"]      # what the forest does by itself: a volume of its own
 const LIFT := 8.0                # the files are quieter than the game wants them at arm's length
 var on := true
 var _players: Array[AudioStreamPlayer3D] = []
 var _next := 0
 var _kept := {}                  # name -> its takes
+var _learned := {}
 var _last := {}
 var _going := {}                 # key -> {p, want, now, fresh}
 var _world: Node
 
 
 func _ready() -> void:
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(AudioServer.bus_count - 1, "Around")
+	Settings.hear(func(_what: String) -> void:
+		AudioServer.set_bus_volume_db(0, Settings.loud(Settings.now.sound))
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Around"), Settings.loud(Settings.now.forest)))
 	for i in 14:
 		_players.append(_player())
-	for f in ResourceLoader.list_directory(DIR):              # all of them now, so that none makes the picture stop later
+	_keep(DIR)                                               # all of them now, so that none makes the picture stop later
+	for part in Plugs.all():
+		if part.get("sounds"):
+			_keep(part.sounds)
+
+
+## the sounds in one more folder, later
+func learn(dir: String) -> void:
+	if not _learned.has(dir):
+		_keep(dir)
+
+
+func _keep(dir: String) -> void:
+	_learned[dir] = true
+	for f in ResourceLoader.list_directory(dir):
 		if f.ends_with(".ogg"):
 			var cut := f.get_basename().rsplit("_", true, 1)
 			var what := cut[0] if cut.size() == 2 and cut[1].is_valid_int() else f.get_basename()
 			if not _kept.has(what):
 				_kept[what] = []
-			_kept[what].append(load(DIR + f))
+			_kept[what].append(load(dir + f))
 
 
 func _player() -> AudioStreamPlayer3D:
@@ -86,6 +107,8 @@ func hold(key: String, what: String, at: Vector3, loud := 1.0, reach := 1.6) -> 
 		p.unit_size = reach
 		p.max_distance = reach * 14.0
 		p.stream = s
+		if what in AROUND:
+			p.bus = "Around"
 		p.volume_db = -60.0
 		_world.add_child(p)
 		p.position = at

@@ -11,11 +11,16 @@ var out := ""
 
 
 var _trace: FileAccess
+var _film := false
+var _frames := 0
 var _mark := "-"
 
 
 func _process(dt: float) -> void:
 	_report()
+	if _film:
+		get_viewport().get_texture().get_image().save_jpg(out.path_join("f%05d.jpg" % _frames), 0.92)
+		_frames += 1
 	if _trace == null or main.kitchen.my_cook() == null:
 		return
 	var c := main.kitchen.my_cook()
@@ -35,12 +40,18 @@ func _ready() -> void:
 	out = a[0]
 	main = Main.new()
 	main.name = "Main"
+	_prepare()
 	get_tree().root.add_child.call_deferred(main)
 	await get_tree().create_timer(0.3).timeout
 	RenderingServer.render_loop_enabled = false            # only draw when a picture is taken
 	for c in a[1].split(";"):
 		await _do(c.strip_edges())
 	get_tree().quit()
+
+
+## before it goes into the tree
+func _prepare() -> void:
+	pass
 
 
 var _watch := false
@@ -79,7 +90,7 @@ func _do(c: String) -> void:
 			var t := ""
 			for it in main.kitchen.items:
 				t += "%s " % it.global_position.snappedf(0.01)
-			var d: Dough = main.kitchen.items[1]
+			var d: Dough = thing("dough")
 			var hs := 0.0
 			for k in Dough.N:
 				hs += d.h[k] * (k % 17)
@@ -128,6 +139,19 @@ func _do(c: String) -> void:
 			main.kitchen.bring_table(w[1])
 		"meal":                                              # meal KIND KIND...: as if somebody got it, for the slate
 			main.kitchen.get_node("Slate")._add(PackedStringArray(w.slice(1)))
+		"hour":                                             # hour H: the clock is put there
+			main.kitchen.get_node("Day").set_to(float(w[1]))
+			await get_tree().create_timer(0.25).timeout
+		"gate":                                             # gate East|West 0..1: how far it stands open
+			for g in main.find_children("Way_" + w[1], "", true, false):
+				if g is Gate:
+					g.open = float(w[2])
+		"clock":                                             # the clock goes; clock now: what it says
+			main.kitchen.get_node("Day").running = true
+			if w.size() > 1:
+				print("CLOCK %.4f %d" % [Day.hour, Day.number])
+		"morning":
+			main.kitchen.get_node("Day").to_morning()
 		"wait":
 			await get_tree().create_timer(float(w[1])).timeout
 		"on":
@@ -205,6 +229,10 @@ func _do(c: String) -> void:
 			for o: Cook in main.kitchen.cooks.values():
 				t += " | %s %.2f %.2f air %.2f %s" % ["me" if o.local else "friend", o.place.x, o.place.y, o.air, o.hands[0].held.kind if o.hands[0].held else "-"]
 			print(t, " job ", f.job)
+		"things":                                           # everything on the tables, and where
+			for o in main.kitchen.items:
+				if not o.shelved:
+					print("THING %d %s %s" % [o.id, o.kind, o.global_position.snappedf(0.01)])
 		"sprint":
 			f.sprint = w[1] == "1"
 		"hop":
@@ -238,6 +266,45 @@ func _do(c: String) -> void:
 				await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(out.path_join(w[1] + ".png"))
 			RenderingServer.render_loop_enabled = false
+		"kebab":                                            # kebab N [S]: N skewers with meat, S seconds on the coals
+			var mq: Manqal = main.kitchen.get_node("Manqal")
+			for i in int(w[1]):
+				var sk: Skewer = main.kitchen.thing(Manqal.FIRST + Manqal.SKEWER + i)
+				if sk.meat.bare() or w.size() < 3:
+					sk.meat.made(Manqal.first_mix().take(Skewer.FULL), Skewer.FULL)
+			if w.size() > 2:
+				for n in int(float(w[2]) * 4.0):
+					if n % 32 == 31:
+						mq.turn(255, 1.0)
+						for o: Dictionary in mq.slots:
+							o.roll = o.goal
+						mq._hold_skewers(0.0)
+					mq.coals.step(0.1)
+					mq.coals.step(0.15)
+					mq._cook(0.25)
+		"coals":                                            # coals settled|full|empty: the manqal as after ten minutes, or filled but cold
+			var co: Coals = main.kitchen.get_node("Manqal").coals
+			if w[1] == "empty":
+				co.empty()
+			else:
+				co.settled()
+			if w[1] == "full":
+				for x in [co.hot, co.ash, co.wild]:
+					x.fill(0.0)
+		"grill":                                            # grill S TURN: the coals and the meat are S seconds further, turned every TURN seconds
+			var mq: Manqal = main.kitchen.get_node("Manqal")
+			for n in int(float(w[1]) * 4.0):
+				if w.size() > 2 and n % int(float(w[2]) * 4.0) == int(float(w[2]) * 4.0) - 1:
+					mq.turn(255, 1.0)
+					for o: Dictionary in mq.slots:
+						o.roll = o.goal
+					mq._hold_skewers(0.0)
+				mq.coals.step(0.1)
+				mq.coals.step(0.15)
+				mq._cook(0.25)
+		"film":                                             # film 1, film 0: every frame from here to there as jpg (run with --fixed-fps 24)
+			_film = w[1] == "1"
+			RenderingServer.render_loop_enabled = _film
 		"trace":                                            # trace FILE: writes down every frame from here on (hand, left hand, view), for tests/smooth.py
 			_trace = FileAccess.open(out.path_join(w[1]), FileAccess.WRITE)
 		"mark":
@@ -292,6 +359,19 @@ func _do(c: String) -> void:
 			var tasting := Tasting.at(main.kitchen)
 			print("FACES %s spoon %s hoods %s pantry %s" % [w[1], tasting._spoons.values().map(func(x: Dictionary) -> String: return x.word + ":" + "+".join(x.pictures) if x.left > 0.0 else "-"),
 				tasting._hoods.values().map(func(x: Dictionary) -> String: return x.face.shown if x.face.shown else "-"), ",".join((main.kitchen.get_node("Pantry") as Pantry)._here)])
+		"brew":                                             # brew NAME DEGREES KIND ML KIND ML ...: this is in it now
+			var what := {}
+			for i in range(3, w.size() - 1, 2):
+				what[w[i]] = float(w[i + 1])
+			main.kitchen.get_node("Liquids").brews[thing(w[1]).id] = Brew.new(what, float(w[2]))
+		"tea":                                              # what is steeping, and what is in every vessel of the tea corner
+			var l: Liquids = main.kitchen.get_node("Liquids")
+			var t: Node = main.kitchen.get_node("Tea")
+			print("TEA steeps ", t.steeps, " sugar ", t.sugar)
+			for it in main.kitchen.items:
+				if it.kind in ["quri", "kettle", "glass"] and l.brews[it.id].amount() > 0.5:
+					var b: Brew = l.brews[it.id]
+					print("   %s %.1f degrees %s %s" % [it.kind, b.heat, b.parts, b.melted])
 		"watch":
 			_watch = not _watch
 		"pieces":                                           # how every piece of a food lies: place, size, how far it has tipped over
@@ -300,11 +380,12 @@ func _do(c: String) -> void:
 					var ax: Vector3 = it.global_basis * (Vector3.UP if it.traits.axis == 1 else Vector3.BACK)
 					print("PIECE %d at %s size %.1f x %.1f x %.1f mm tipped %.0f" % [it.id, it.global_position.snappedf(0.001), it._half.x * 2000, it._half.y * 2000, it._half.z * 2000, rad_to_deg(asin(clampf(absf(ax.y), 0, 1)))])
 		"foods":                                            # one line per piece of food, to compare tables
+			main.kitchen.get_node("Cuts").mincer.finish()
 			for it in main.kitchen.items:
 				if it is Food:
 					var on: Item = null if it.afloat else it.inside if it.inside else it.carrier
 					var pot := main.kitchen.vessel_at(it.global_position, it) if on == null else null
-					print("FOOD %d %s cuts %d corners %d mm3 %d at %.3f %.3f %.3f on %d in %d" % [it.id, it.kind, it.cuts, it.lump.p.size(), roundi(it.volume() * 1e9), it.global_position.x, it.global_position.y, it.global_position.z, on.id if on else -1, pot.id if pot else -1])
+					print("FOOD %d %s cuts %d corners %d mm3 %d at %.3f %.3f %.3f on %d in %d chips %d %d" % [it.id, it.kind, it.cuts, it.lump.p.size(), roundi(it.volume() * 1e9), it.global_position.x, it.global_position.y, it.global_position.z, on.id if on else -1, pot.id if pot else -1, it.dice.chips.size() if it.dice else 1, roundi(it.dice.hearts().size() + 1e4 * it.dice.lead.reduce(func(sum: float, t: Transform3D) -> float: return sum + absf(t.origin.x) + absf(t.origin.z), 0.0)) if it.dice else 0])
 		"opens":                                            # opens NAME KIND: from now on it can become that, as a carp can become an opened one
 			var o: Food = thing(w[1])
 			o.traits = o.traits.duplicate()
@@ -333,7 +414,7 @@ func _do(c: String) -> void:
 ## what the busy pieces of script cost, in thousandths of a second. A slow phone needs about 6 to 10 times as long
 func _bench() -> void:
 	var k := main.kitchen
-	var d: Dough = k.items[1]
+	var d: Dough = thing("dough")
 	var c := k.my_cook()
 	var h := c.hands[0]
 	h.aim = Transform3D(Basis(Vector3.UP, PI), d.global_position + Vector3(0, 0.045, 0))

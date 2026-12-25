@@ -4,6 +4,7 @@ extends RefCounted
 ## Colour, thickness and fat follow from the mix. A new liquid is one more line in KINDS.
 ##
 ## colour  what it looks like on its own, sRGB
+## thin    and in a thin stream, if that is different
 ## tint    how strongly it colours the rest (beetroot colours a whole pot, water nothing)
 ## thick   0 water ... 1 porridge
 ## fat     golden eyes on the surface
@@ -52,7 +53,7 @@ static var KINDS := {
 	lentils = {colour = Color(0.88, 0.70, 0.14), tint = 9.0, thick = 3.0, fat = 0.0, cloud = 1.0, rich = 0.1},
 	rice = {colour = Color(0.96, 0.93, 0.82), tint = 4.0, thick = 2.0, fat = 0.0, cloud = 0.9, rich = 0.1},
 	flour = {colour = Color(0.93, 0.86, 0.70), tint = 5.0, thick = 7.0, fat = 0.0, cloud = 1.0, rich = 0.0},
-	starch = {colour = Color(0.88, 0.78, 0.55), tint = 3.0, thick = 5.0, fat = 0.0, cloud = 1.0},     # out of what has cooked to pieces: thickens, tastes of nothing
+	mush = {colour = Color(0.88, 0.78, 0.55), tint = 3.0, thick = 5.0, fat = 0.0, cloud = 1.0},     # out of what has cooked to pieces: thickens, tastes of nothing
 	bread = {colour = Color(0.72, 0.52, 0.28), tint = 12.0, thick = 6.0, fat = 0.0, cloud = 1.0, rich = 0.0},
 	walnut = {colour = Color(0.27, 0.15, 0.07), tint = 20.0, thick = 0.4, fat = 1.5, cloud = 0.8, rich = 0.4},
 	turmeric = {colour = Color(0.94, 0.78, 0.00), tint = 600.0, thick = 0.0, fat = 0.0, cloud = 0.8},
@@ -71,6 +72,7 @@ var melted := {}                 # "~salt", "~sweet": grams of whatever has diss
 var heat := 20.0                 # degrees
 var _sum := -1.0
 var _colour := Color.BLACK
+var _thin := Color.BLACK
 var _thick := 0.0
 var _fat := 0.0
 var _cloud := 0.0
@@ -108,6 +110,12 @@ func colour() -> Color:
 	return _colour
 
 
+## the same in a thin stream, where light comes through: strong tea is nearly black in the pot and golden brown on its way down
+func thin() -> Color:
+	_know()
+	return _thin
+
+
 func thick() -> float:
 	_know()
 	return _thick
@@ -130,6 +138,7 @@ func _know() -> void:
 	var w := 0.0
 	var veil := 0.0
 	var c := Vector3.ZERO
+	var c2 := Vector3.ZERO
 	_thick = 0.0
 	_fat = 0.0
 	_cloud = 0.0
@@ -142,6 +151,8 @@ func _know() -> void:
 		var col: Color = card.colour
 		# colours mix like paint, not like light: red and cream give a warm pink, never grey
 		c += Vector3(log(col.r + 0.02), log(col.g + 0.02), log(col.b + 0.02)) * t
+		col = card.get("thin", col)
+		c2 += Vector3(log(col.r + 0.02), log(col.g + 0.02), log(col.b + 0.02)) * t
 		_thick += ml * float(card.thick)
 		_fat += ml * float(card.fat)
 		var dims := t if k != "water" else ml * 0.5             # water has no colour of its own, but it lets one see further down
@@ -149,6 +160,8 @@ func _know() -> void:
 		_cloud += dims * float(card.cloud)
 	if w > 0.0:
 		c /= w
+		c2 /= w
+		_thin = Color(exp(c2.x) - 0.02, exp(c2.y) - 0.02, exp(c2.z) - 0.02)
 		_cloud /= veil
 		_colour = Color(exp(c.x) - 0.02, exp(c.y) - 0.02, exp(c.z) - 0.02)
 	if _sum > 0.0:
