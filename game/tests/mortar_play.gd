@@ -62,6 +62,9 @@ func _do(c: String) -> void:
 		"bed":
 			var m := part().bed(thing(w[1] if w.size() > 1 else "stone_mortar"))
 			print("BED %s pieces %d fine %s raw %s wets %s over %s wet %.2f mill %.2f all fine %.2f volume %.1f ml colour %s" % [m.vessel.kind, m.grains.size(), m.fine, m.raw, m.wets, m.over, m.wetness(), m.mill, m.fineness(), m.volume(), m.colour().to_html(false)])
+		"film":                                              # every picture is drawn from here on, for --write-movie
+			RenderingServer.render_loop_enabled = true
+			print("FILM from picture ", Engine.get_process_frames())
 		"stand":                                             # stand [X]: at my table, so far to the right of its middle
 			var t := main.kitchen.bring_table(Mortars.SPOT)
 			var q := t.out(-Vector2(float(w[1]) if w.size() > 1 else 0.0, t.half.y + 0.40))

@@ -68,6 +68,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | Numbers | Whose |
 |---|---|
 | 0 to 6999 | what lies on the counter at the start |
+| 300 to 325 | mortar and cold food |
 | 7000 to 34999 | new things, 7000 for each of the four players |
 | 35000 | tea |
 | 36000 | kebab |
