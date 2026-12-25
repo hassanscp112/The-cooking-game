@@ -14,7 +14,7 @@ const MOST := 26                 # pieces
 const ROWS: Array[float] = [0.43, 0.78]           # the wood lies along it in two rows, one behind the other: how far from the wheel
 const BED := 0.52                # how wide it is
 const SEAT := Vector3(0, 0.375, 0.80)
-const OVER := 0.58               # radians: further than this it goes over
+const OVER := 0.53               # radians: further than this it goes over
 const ROOTS := 1.7               # so far from a tree there are roots under the leaves
 
 var number := 0                  # as a pile of wood it goes by the number of the thing, see Woods.pile
