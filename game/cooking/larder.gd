@@ -144,7 +144,7 @@ const ALL := {
 }
 
 ## what is called differently somewhere in the game. Parts add theirs: `var same := {veal_leg = "beef"}` in their part.gd
-static var SAME := {meat = "beef", chicken_bone = "bone", loaf_1 = "bread", loaf_2 = "bread", loaf = "bread", bun_top = "bread", bun_bottom = "bread", cheese_block = "melting_cheese", beet = "beetroot", green = "parsley", falafel_crumb = "falafel", carp_open = "carp", bunni = "carp", small_fish = "carp"}
+static var SAME := {meat = "beef", chicken_bone = "bone", loaf_1 = "bread", loaf_2 = "bread", loaf = "bread", bun_top = "bread", bun_bottom = "bread", cheese_block = "melting_cheese", beet = "beetroot", green = "parsley", falafel_crumb = "falafel", carp_open = "carp", bunni = "carp", small_fish = "carp", shabbout = "carp"}
 
 static var _lines := {}
 

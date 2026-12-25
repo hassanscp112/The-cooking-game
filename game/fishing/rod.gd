@@ -31,8 +31,9 @@ var fresh := 1.0                 # how much strength the fish has left
 var slip := 0.0                  # at 1 the hood comes off its head
 var pull := 0.0                  # 0..1 how hard the line pulls
 var catch: Catch                 # what hangs on it
-var help := 0.0                  # 0..1 a friend pulls along
-var helper: Cook                 # and who that is
+var help := 0.0                  # 0..1 how much friends pull along
+var crew: Array[int] = []        # who they are: each holds on to the one before, round the waist, the first to whoever has the rod
+var pulls := {}                  # how hard each of them pulls, 0..1. Only whoever has the rod is told
 var pulled := true               # a cook is pulling at it right now, it doesn't only come back up by itself
 var up_for := 0.0                # seconds a fish has been hanging there
 
@@ -55,6 +56,7 @@ var _turn := 0.0                 # seconds until the fish thinks of another way 
 var _run := Vector3.ZERO
 var _tug := 0.0
 var _creak := 0.0
+var _hung := 0.0                 # seconds a tired fish has been right below the tip
 var _hit := 0.0                  # seconds until the fish can slap somebody again
 var _down := Vector3.ZERO        # where the fish on the line goes down
 var _into: Item
@@ -287,11 +289,12 @@ func on_hook(i: int) -> void:
 	bite = 0.0
 	fresh = 1.0
 	slip = 0.0
-	help = 0.0
+	_all_go()
 	fish_at = float_at + Vector3.DOWN * 0.12
 	fish_v = Vector3.ZERO
 	_turn = 0.0
 	_goes_to = fish_at
+	_hung = 0.0
 	line.long = line.at[0].distance_to(fish_at) - 0.3
 	fishing.touch(float_at, 1.0)
 	Sfx.play("dive", float_at, 0.55)
@@ -316,23 +319,88 @@ func on_back() -> void:
 	line.push(Vector3.UP * 2.5)
 
 
-## when it suddenly comes loose, whoever pulled hard sits down
-func _tumble(least: float) -> void:
-	var hard := pull > least or helper != null
-	for c: Cook in [holders[0].cook if holders else null, helper]:
-		if c == null or not hard:
-			continue
-		c.sit(1.5)
-		if c.local:
-			var out := c.place - Vector2(fish_at.x, fish_at.z)
-			c.stride.v += out.normalized() * 1.6
-	helper = null
+## The little fish on it is gone, and something very big has the line
+func on_snatch(i: int) -> void:
+	number = i
+	fresh = 1.0
+	slip = 0.0
+	pull = 1.0
+	_turn = 0.0
+	line.long += 0.6
+	for n in 3:
+		fishing.touch(fish_at + Vector3(randf_range(-0.7, 0.7), 0, randf_range(-0.7, 0.7)), 1.0)
+	Sfx.play("dive", fish_at, 1.5, 0.55)
+	Sfx.play("splash", fish_at, 1.2, 0.6)
+	if held_by_me():
+		Sfx.buzz(90)
+
+
+# ---------------------------------------------------------------- friends who pull along
+
+## who stands before this one: the friend they hold on to. A new one goes to the end of the row
+func mate_of(who: int) -> Cook:
+	var i := crew.find(who)
+	if i < 0:
+		i = crew.size()
+	return kitchen.cooks.get(crew[i - 1]) if i > 0 else holders[0].cook if holders else null
+
+
+## only on the device of whoever holds the rod
+func line_up(who: int, on: bool) -> void:
+	var row := crew.duplicate()
+	row.erase(who)
+	pulls.erase(who)
+	if on and state == FISH and holders and holders[0].cook.peer != who:
+		row.append(who)
+	if row != crew:
+		fishing.tell("crew", [id, row])
+
+
+func on_crew(row: Array) -> void:
+	crew.assign(row)
+
+
+func _all_go() -> void:
+	crew.clear()
+	pulls.clear()
 	help = 0.0
+
+
+## how much help it has. The giant wants everybody who is there, but not quite so hard from each
+func _helped() -> void:
+	for who in crew:
+		if not kitchen.cooks.has(who):
+			line_up(who, false)
+			return
+	var want := 1.0 + (0.7 * maxf(0.0, kitchen.cooks.size() - 2.0) if fishing.shoal.size_of(number) == Shoal.GIANT else 0.0)
+	help = clampf(crew.reduce(func(sum: float, who: int) -> float: return sum + float(pulls.get(who, 0.0)), 0.0) / want, 0.0, 1.0)
+
+
+## when it suddenly comes loose, whoever pulled hard sits down, one after the other
+func _tumble(least: float) -> void:
+	var hard := pull > least or not crew.is_empty()
+	var row: Array = [holders[0].cook if holders else null]
+	for who in crew:
+		row.append(kitchen.cooks.get(who))
+	for i in row.size():
+		if row[i] and hard:
+			_falls(row[i], Vector2(fish_at.x, fish_at.z), i * 0.11)
+	_all_go()
+
+
+func _falls(c: Cook, from: Vector2, after: float) -> void:
+	if after > 0.0:
+		await get_tree().create_timer(after).timeout
+		if not is_instance_valid(c):
+			return
+	c.sit(1.5)
+	if c.local:
+		c.stride.v += (c.place - from).normalized() * 1.6
 
 
 ## the hood slips off its head
 func on_lose() -> void:
-	_tumble(0.75 if fishing.shoal.size_of(number) >= 2 else 2.0)
+	_tumble(0.75 if fishing.shoal.size_of(number) >= 2 else 2.0)      # the little ones are nothing to fall over
 	Sfx.play("plop", fish_at, 1.0, 0.7)
 	fishing.touch(fish_at, 1.0)
 	state = AIR
@@ -353,15 +421,20 @@ func drop_all() -> void:
 		fishing.tell("back", [id, false])
 
 
-const PUSH := [3.2, 4.6, 5.4, 6.4]                           # small, middle, big, the old carp
-const TOW := [11.0, 8.6, 7.4, 4.2]
+# small, bunni, carp, the old carp, shabbout, the giant
+const PUSH := [3.2, 4.6, 5.4, 6.4, 6.0, 7.0]
+const TOW := [11.0, 8.6, 7.4, 4.2, 6.2, 3.9]
 const UPWARD := 0.7                                          # so fast the tip has to go up for the last pull, metres a second
-const LASTS := [3.0, 7.0, 13.0, 30.0]
+const FARTHEST := 11.0                                       # metres of line
+const HANGS := 1.3                                           # seconds a tired one has to hang there and come no nearer, then it comes out without a strong pull too
+const SLIPPY := [1.0, 1.0, 1.0, 0.7, 0.9, 0.6]               # how easily the cord slips off its head
+const LASTS := [3.0, 7.0, 13.0, 30.0, 19.0, 42.0]
 
 
 func _fight(dt: float, p: Vector3) -> void:
 	var size := fishing.shoal.size_of(number)
 	var level := fishing.water_at(fish_at)
+	_helped()
 	var to := fish_at - p
 	var far := to.length()
 	var strain := far - line.long
@@ -381,7 +454,8 @@ func _fight(dt: float, p: Vector3) -> void:
 			fishing.touch(fish_at, 0.8)
 			Sfx.play("swirl", fish_at, 0.6)
 	var strong := 0.15 + 0.85 * fresh
-	fish_v += (_run * PUSH[size] * strong - out * pull * (1.0 + 0.8 * help) * TOW[size] - fish_v * 2.6) * dt
+	var run := _run - out * maxf(0.0, _run.dot(out)) * smoothstep(FARTHEST - 4.0, FARTHEST, far)      # with so much line behind it, it only goes round you
+	fish_v += (run * PUSH[size] * strong - out * pull * (1.0 + 0.8 * help) * TOW[size] - fish_v * 2.6) * dt
 	var on := fish_at + fish_v * dt
 	if fishing.water_at(on) == -INF:
 		fish_v = -out * 0.6 if fishing.water_at(fish_at - out * 0.1) > -INF else Vector3.ZERO
@@ -392,23 +466,31 @@ func _fight(dt: float, p: Vector3) -> void:
 		fish_at.y = level - 0.12 * fresh - 0.02
 	# leaning the rod against the side it swims to tires it more than pulling straight
 	var side := out.cross(Vector3.UP)
-	if size == 3:                                            # the old one is too strong for one cook: it pulls you along, until a friend holds on to you
+	if size in [Shoal.OLD, Shoal.GIANT]:                     # too strong for one cook while there are friends: it pulls you along until they hold on to you. Alone in the forest it only takes long
 		var alone := 1.0 - smoothstep(0.1, 0.5, help)
-		fresh = maxf(fresh, 0.42 * alone)
+		if kitchen.cooks.size() > 1:
+			fresh = maxf(fresh, 0.42 * alone)
+		else:
+			alone = 0.5 * fresh
 		var me := holders[0].cook
-		var on_land := me.place + Vector2(out.x, out.z) * pull * alone * dt * 1.1
-		if fishing.water_at(Vector3(on_land.x, 0, on_land.y)) == -INF or fishing.on_jetty(on_land):
+		var on_land := me.place + Vector2(out.x, out.z) * pull * maxf(alone, 0.3 * fresh if size == Shoal.GIANT else 0.0) * dt * 1.1
+		if fishing.water_at(Vector3(on_land.x, 0, on_land.y)) == -INF:      # not off the planks, and who stands in the water has their feet in the mud
 			me.place = on_land
 	var against := clampf(-(p - _hand()).dot(side) * signf(_run.dot(side)) * 0.8, 0.0, 1.0)
 	fresh = maxf(0.0, fresh - dt * (0.10 + 0.75 * pull + 0.55 * against * minf(1.0, pull * 3.0)) * (1.0 + 1.2 * help) / LASTS[size])
 	var hold := 0.52 + 0.45 * (1.0 - fresh) + 0.20 * help
-	slip = clampf(slip + (dt * (pull - hold) * (0.35 + fresh) * 1.5 if pull > hold else -dt * 0.55), 0.0, 1.0)
+	slip = clampf(slip + (dt * (pull - hold) * (0.35 + fresh) * 1.5 * SLIPPY[size] if pull > hold else -dt * 0.55), 0.0, 1.0)
 	line.led = true
 	line.end = fish_at
 	if slip >= 1.0:
 		fishing.tell("lose", [id])
-	elif fresh < 0.30 and level > -INF and p.y - level > line.long + 0.10 and Vector2(to.x, to.z).length() < 1.6 and pulled and (size == 0 or _tip_v.y > UPWARD):
-		_lift(size)
+	elif fresh < 0.30 and level > -INF and pulled:
+		var flat := Vector2(to.x, to.z).length()
+		_hung = _hung + dt if pull > 0.6 and flat < 2.6 and fish_v.length() < 0.5 else 0.0
+		if p.y - level > line.long + 0.10 and flat < 1.6 and (size == 0 or _tip_v.y > UPWARD) or _hung > HANGS:
+			_lift(size)
+	else:
+		_hung = 0.0
 
 
 func _hand() -> Vector3:
@@ -421,23 +503,34 @@ func _lift(size: int) -> void:
 	var c := holders[0].cook
 	var from := fishing.beside_jetty(fish_at)
 	var back := c.head - from
-	if _tip_v.y > 3.4 and size > 0 or size == 3:            # the old one never hangs on a line
+	var ids := []
+	if size == Shoal.GIANT:                                  # over everybody's heads, off the jetty, onto the grass
+		var to := fishing.landing(from, c.place) - from
+		var t := 1.25
+		v = Vector3(to.x, 0.5 + 4.9 * t * t, to.z) / t
+		for n in 2:
+			ids.append(kitchen.new_id())
+	elif _tip_v.y > 3.4 and size > 0 or size == Shoal.OLD:   # the old one never hangs on a line
 		var flat := Vector3(back.x, 0, back.z)
 		var to := flat + flat.normalized() * randf_range(1.6, 2.6)
 		if fishing.water_at(from + to) > -INF:               # behind you is water too: along the jetty, to the land
 			to = flat + fishing.landwards(c.place) * randf_range(1.8, 2.8)
 		var t := 1.05
 		v = Vector3(to.x, back.y + 1.0 + 4.9 * t * t, to.z) / t
-	fishing.tell("lift", [id, kitchen.new_id(), size, from, v])
+	fishing.tell("lift", [id, kitchen.new_id(), size, from, v, ids])
 
 
 func on_lift(c: Catch, v: Vector3) -> void:
-	if c.kind == "catch_old":
+	if c.kind in ["catch_old", "catch_giant"]:
 		_tumble(0.0)
-	helper = null
-	help = 0.0
+	_all_go()
 	Sfx.play("dive", fish_at, 0.9)
 	fishing.touch(fish_at, 1.0)
+	if c is Giant:
+		Sfx.play("splash", fish_at, 1.5, 0.55)
+		Sfx.play("dive", fish_at, 1.4, 0.6)
+		for n in 5:
+			fishing.touch(fish_at + Vector3(randf_range(-0.8, 0.8), 0, randf_range(-0.8, 0.8)), 1.0)
 	_way = 0.0
 	pull = 0.0
 	up_for = 0.0
@@ -474,7 +567,7 @@ func _carry_fish(dt: float) -> void:
 			var c := catch
 			_way = 0.0
 			fishing.tell("loose", [id, Vector3.DOWN * 0.4])
-			if is_instance_valid(_into) and fishing.takes_fish(_into):
+			if is_instance_valid(_into) and fishing.takes_fish(_into, c):
 				fishing.put_in(c, _into)
 		return
 	line.led = false

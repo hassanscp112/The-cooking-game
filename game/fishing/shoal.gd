@@ -4,12 +4,21 @@ extends MultiMeshInstance3D
 ## What bites is never a lucky draw: a fish comes for the bait it likes, sooner if you are quiet and give the line a little tug,
 ## and the big ones only live far out.
 
-enum { ROAM, COME, ROUND, NOSE, BITE, HOOKED, FLEE, GONE }
-const SIZES := ["catch_small", "catch_middle", "catch_big", "catch_old"]
-const LONG := [0.17, 0.32, 0.50, 1.15]                       # a shadow looks a little bigger than its fish
-const FAST := [0.42, 0.36, 0.28, 0.20]
-const PATIENCE := [0.95, 1.25, 1.6, 2.4]                     # seconds one has to pull
-const MANY := 9                  # the last one is the old carp, and there is only one
+enum { ROAM, COME, ROUND, NOSE, BITE, HOOKED, FLEE, GONE, CHASE }
+# one column for each size: small, bunni, carp, the old carp, shabbout, the giant. The number of a size is sent, so new ones go to the end
+const SIZES := ["catch_small", "catch_middle", "catch_big", "catch_old", "catch_grand", "catch_giant"]
+const LONG := [0.17, 0.32, 0.50, 1.15, 0.80, 2.10]           # a shadow looks a little bigger than its fish
+const FAST := [0.42, 0.36, 0.28, 0.20, 0.33, 0.30]
+const PATIENCE := [0.95, 1.25, 1.6, 2.4, 1.7, 3.0]           # seconds one has to pull
+const KNOCKS := [3, 2, 1, 1, 1, 1]                           # so often it nudges the hood first
+const DARK := [0.62, 0.58, 0.55, 0.60, 0.56, 0.62]
+const AWAY := [25.0, 25.0, 25.0, 240.0, 45.0, 300.0]         # seconds until another one swims in
+const LIVE := [0, 0, 0, 1, 1, 1, 2, 2, 3, 4, 4, 5]           # who is in there. There is only one old carp, and one giant
+const OLD := 3
+const GRAND := 4
+const GIANT := 5
+const MANY := 12
+const SMELLS := 9.0              # metres: from so far the giant comes for a little fish that struggles on a line
 
 class Swimmer:
 	var size := 0
@@ -61,7 +70,7 @@ func live_in(outline: PackedVector2Array) -> void:
 	custom_aabb = AABB(Vector3(_box.position.x, fishing.level - 0.2, _box.position.y), Vector3(_box.size.x, 0.4, _box.size.y))
 	for i in MANY:
 		var s := Swimmer.new()
-		s.size = [0, 0, 0, 1, 1, 1, 2, 2, 3][i]
+		s.size = LIVE[i]
 		s.at = _spot(s.size)
 		s.goal = _spot(s.size)
 		s.way = randf() * TAU
@@ -75,7 +84,7 @@ func size_of(i: int) -> int:
 
 ## somewhere in the pond: the small ones by the shore, the big ones out in the middle
 func _spot(size: int) -> Vector2:
-	if size == 3:                                            # never far from its trunk
+	if size == OLD:                                          # never far from its trunk
 		return fishing.trunk + Vector2.from_angle(randf() * TAU) * randf_range(0.9, 2.2)
 	var best := _box.get_center()
 	for turn in 24:
@@ -86,7 +95,7 @@ func _spot(size: int) -> Vector2:
 		if d < 0.8:
 			continue
 		best = p
-		if [d < 4.5, d > 1.5 and d < 8.0, d > 4.0, d > 6.0][size]:
+		if [d < 4.5, d > 1.5 and d < 8.0, d > 4.0, d > 6.0, d > 4.5, d > 6.0][size]:
 			break
 	return best
 
@@ -104,6 +113,7 @@ func think(dt: float) -> void:
 	for r in fishing.rods:
 		if r.state == FishingRod.WATER and not fish.any(func(s: Swimmer) -> bool: return s.rod == r.id):
 			_call_one(r, dt)
+	_snatch()
 	for i in fish.size():
 		_live(fish[i], i, dt)
 
@@ -132,7 +142,7 @@ func _live(s: Swimmer, i: int, dt: float) -> void:
 	s.t += dt
 	s.shy = maxf(0.0, s.shy - dt)
 	var r := fishing.rod(s.rod)
-	if s.rod >= 0 and (r == null or r.state != FishingRod.WATER and s.mode != HOOKED):
+	if s.rod >= 0 and (r == null or r.state != FishingRod.WATER and s.mode != HOOKED and s.mode != CHASE):
 		_leave(s, s.mode >= NOSE)
 	var to := Vector2(r.float_at.x, r.float_at.z) if r and s.mode != HOOKED else Vector2.ZERO
 	var like := fishing.likes(s.size, r.bait) if r else 1.0
@@ -156,7 +166,7 @@ func _live(s: Swimmer, i: int, dt: float) -> void:
 			if s.t > 2.6 / like:
 				s.mode = NOSE
 				s.t = 0.0
-				s.n = [3, 2, 1, 1][s.size]
+				s.n = KNOCKS[s.size]
 		NOSE:                                                # nose to the hood, a knock, back a little, again
 			var d := s.at.distance_to(to)
 			_swim(s, to, 0.5 if s.t > 0.55 else -0.22, 7.0, dt)
@@ -167,7 +177,7 @@ func _live(s: Swimmer, i: int, dt: float) -> void:
 					s.mode = BITE
 					fishing.say(r, "bite", i, PATIENCE[s.size])
 				else:
-					fishing.say(r, "nose", i, 0.55 + 0.25 * s.size)
+					fishing.say(r, "nose", i, 0.55 + 0.25 * minf(long * 2.6, 4.0))
 		BITE:
 			s.at = s.at.lerp(to, 1.0 - exp(-9.0 * dt))
 			_swim(s, s.at + Vector2(-sin(s.way), -cos(s.way)), 0.25, 1.0, dt)
@@ -177,13 +187,22 @@ func _live(s: Swimmer, i: int, dt: float) -> void:
 		HOOKED:
 			if r == null or r.number != i or r.state == FishingRod.AIR:
 				_leave(s, true)
+		CHASE:                                               # a big shadow comes, and the little fish on your line is not alone
+			if r == null or r.state != FishingRod.FISH or size_of(r.number) > 1 or s.t > 6.0:
+				_leave(s, false)
+				s.shy = 60.0
+				return
+			var prey := Vector2(r.fish_at.x, r.fish_at.z)
+			_swim(s, prey, 2.5, 5.0, dt)
+			if s.at.distance_to(prey) < 0.75:
+				fishing.tell("snatch", [r.id, i])
 		FLEE:
 			_swim(s, s.goal, 2.3 if s.t < 0.9 else 0.8, 5.0, dt)
 			if s.t > 2.2:
 				s.mode = ROAM
 				s.goal = _spot(s.size)
 		GONE:
-			if s.t > (25.0 if s.size < 3 else 240.0):                                      # another one swims in
+			if s.t > AWAY[s.size]:                                # another one swims in
 				s.at = _spot(s.size)
 				s.mode = ROAM
 				s.t = 0.0
@@ -191,7 +210,7 @@ func _live(s: Swimmer, i: int, dt: float) -> void:
 
 
 func _dark(s: Swimmer) -> float:
-	return 0.0 if s.mode == GONE else [0.62, 0.58, 0.55, 0.60][s.size] * (1.25 if s.mode in [ROUND, NOSE, BITE] else 1.0)
+	return 0.0 if s.mode == GONE else DARK[s.size] * (1.25 if s.mode in [ROUND, NOSE, BITE, CHASE] else 1.0)
 
 
 func _leave(s: Swimmer, scared: bool) -> void:
@@ -203,6 +222,26 @@ func _leave(s: Swimmer, scared: bool) -> void:
 	s.goal = _spot(s.size)
 	if scared:
 		s.goal = from + Vector2(-sin(s.way), -cos(s.way)).rotated(randf_range(1.8, 4.4)) * 4.0
+
+
+## A little fish struggles on somebody's line, and the giant hears it. Not every time: it looks once, and then it leaves you alone for a while
+func _snatch() -> void:
+	for s in fish:
+		if s.size != GIANT or s.mode != ROAM or s.shy > 0.0:
+			continue
+		for r in fishing.rods:
+			if r.state != FishingRod.FISH or size_of(r.number) > 1 or s.at.distance_to(Vector2(r.fish_at.x, r.fish_at.z)) > SMELLS:
+				continue
+			if randf() < greed:
+				s.mode = CHASE
+				s.rod = r.id
+				s.t = 0.0
+			else:
+				s.shy = 40.0
+			break
+
+
+var greed := 0.4                 # how often it comes
 
 
 ## noise: a splash, a jump into the water, somebody running on the jetty

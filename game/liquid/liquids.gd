@@ -1736,6 +1736,9 @@ func _who_swims() -> void:
 					near.append_array(loose[Vector2i(kx, kz)])
 		for o in near:
 			var p := o.global_position
+			if p.y > top.high and o is Food and not _slipping.has(o.id) and Vector2(p.x - mid.x, p.z - mid.y).length() < v.round_part():      # it must not end up dry on the ladle that stands in there
+				_slipping[o.id] = true
+				_apart(o, true)
 			if p.y > top.high + 0.10 or absf(p.x - v.global_position.x) > r or absf(p.z - v.global_position.z) > r \
 					or p.y > top.high + 0.004 and not _stands_in(o, top.high, v.wide() * 2.0) or not kitchen._lies_in(v, o):
 				continue
@@ -1753,6 +1756,15 @@ func _who_swims() -> void:
 			kitchen.thing(id).gravity_scale = 1.0
 			_apart(kitchen.thing(id), false)
 	_bobs = now
+	for id: int in _slipping.keys():
+		var o := kitchen.thing(id)
+		if o == null or not o.afloat and (o.holders or o.sleeping):      # it went somewhere else
+			_slipping.erase(id)
+			if o:
+				_apart(o, false)
+
+
+var _slipping := {}                                       # food on its way down into a pot
 
 
 ## a big steak that came to rest leaning on the wall, its lower end in the soup, slides in as well. A whole carp is too long for that

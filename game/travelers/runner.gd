@@ -30,6 +30,7 @@ var _squash := Soft.new(0.0, 2.9, 0.42)                   # shorter and wider, o
 var _bob := Soft.new(Vector2.ZERO, 2.3, 0.48)             # the head lags behind and nods
 var _spin := Soft.new(0.0, 2.2, 0.35)                     # the shoulders after a throw
 var _down := 0.0                           # 1: it sits on the ground, its legs straight out, see Cook.sit
+var _deep := 0.0                           # metres its head is lower than bending over a table brings it: it goes down on its haunches for what lies on the ground
 var _new := true
 var _nods := 0.0                           # 1: it chews
 
@@ -67,7 +68,7 @@ func follow(dt: float) -> void:
 	sitting = 0.0
 	log_under = {}
 	_down = move_toward(_down, 1.0 if cook._sits > 0.0 else 0.0, dt * (5.0 if cook._sits > 0.0 else 2.6))
-	_soles = cook.head.y - EYES + 0.05 + 0.80 * _down
+	_soles = cook.head.y - EYES + 0.05 + 0.80 * _down + _deep
 	var high := _ground(Vector3(cook.head.x, 0, cook.head.z))
 	var was_air := air
 	# read off its head, which never jumps from one height to another; what it tells about being in the air only settles small doubts
@@ -75,7 +76,8 @@ func follow(dt: float) -> void:
 	air = maxf(0.0, over_it) if cook.air > 0.02 or over_it > 0.12 else 0.0
 	# bending over the table takes the head forward and a little down: the feet stay where they are
 	_over = lerpf(_over, clampf(-over_it / 0.12, 0.0, BENDS), 1.0 - exp(-12.0 * dt))
-	var at := Vector3(cook.head.x, 0, cook.head.z) - dir(cook.yaw) * _over
+	_deep = lerpf(_deep, clampf(-over_it - 0.12, 0.0, 1.05) if _down == 0.0 and cook.air <= 0.02 else 0.0, 1.0 - exp(-10.0 * dt))
+	var at := Vector3(cook.head.x, 0, cook.head.z) - dir(cook.yaw) * (_over + _crouch().z)
 	if _new or at.distance_to(feet) > 1.6:
 		if _new:
 			sitting = 0.0                                                  # out of the wheelbarrow
@@ -264,6 +266,8 @@ func frame(dt: float) -> void:
 	var turn := all * Basis.from_euler(Vector3(-0.06 * run, 0.14 * cos(ph) * beat, 0.11 * sin(ph - 0.4) * sways))
 	if air <= 0.03:
 		hip.y = clampf(_highest(hip, turn), minf(hip.y, rest_hip.y * lerpf(0.84, 0.62, _skid)), hip.y)      # a foot that is left behind comes off the ground
+	var low := _crouch()
+	hip += Vector3(0, -low.x, 0.30 * low.x)
 	if _down > 0.0:
 		hip = hip.lerp(Vector3(rest_hip.x, 0.17, rest_hip.z), _down)
 		turn = Basis(Vector3.RIGHT, 0.30 * _down) * turn
@@ -272,7 +276,7 @@ func frame(dt: float) -> void:
 	# back: the shoulders turn against the hips, and stay with the eyes
 	var twist := clampf(angle_difference(yaw, _gaze.x), -1.2, 1.2)
 	var throws: float = _spin.follow(0.0, dt)
-	var b: Vector3 = _back.follow(Vector3(-(0.03 + 0.08 * run + 0.09 * flat_out + 2.0 * _over) + 0.18 * _skid, twist * 0.55 - 0.20 * cos(ph) * beat + throws, -0.5 * knock.x - 0.09 * sin(ph) * sways), dt)
+	var b: Vector3 = _back.follow(Vector3(-(0.03 + 0.08 * run + 0.09 * flat_out + 2.0 * _over) - low.y + 0.18 * _skid, twist * 0.55 - 0.20 * cos(ph) * beat + throws, -0.5 * knock.x - 0.09 * sin(ph) * sways), dt)
 	puppet.back = b + Vector3(0.016 * sin(_t * 1.9) * (1.0 - run), 0, 0.02 * sin(_t * 0.9) * (1.0 - run))
 	puppet.shrug = [0.03 * flat_out + 0.05 * flying, 0.03 * flat_out + 0.05 * flying]
 
@@ -300,6 +304,17 @@ func _sit_down() -> void:
 		var to := Transform3D(Basis(Vector3.UP, -Puppet.SIGN[s] * 0.25) * Basis(Vector3.RIGHT, 1.15), Vector3(Puppet.SIGN[s] * 0.20, 0.09, -0.70 * legs))
 		var f: Transform3D = puppet.foot[s]
 		puppet.foot[s] = Transform3D(Basis(f.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), _down)), f.origin.lerp(to.origin, _down) + Vector3.UP * 0.12 * sin(PI * _down))
+
+
+## how it gets its head so low: metres the hips go down, radians the back bends for the rest, and metres the head is then before the feet
+func _crouch() -> Vector3:
+	if _deep < 0.002:
+		return Vector3.ZERO
+	var hip: float = puppet.rest[puppet.at.hips].y
+	var sinks := minf(_deep * 0.80, hip - 0.28)
+	var tall := EYES - hip
+	var bends := acos(clampf(1.0 - (_deep - sinks) / tall, 0.15, 1.0))
+	return Vector3(sinks, bends, maxf(0.0, tall * sin(bends) - 0.30 * sinks))
 
 
 func _carry_over() -> float:
@@ -405,6 +420,8 @@ func _arm(n: int, dt: float) -> void:
 	var a := _t * 13.0 + n * PI
 	d = d.lerp(Vector3(k * 0.62, sin(a), -cos(a)), round_and_round)
 	var chest := puppet.turn[puppet.at.chest]
+	if _deep > 0.05:                                                       # down on its haunches they hang before its knees
+		chest = Basis(chest.get_rotation_quaternion().slerp(Quaternion(Vector3.RIGHT, 0.45), smoothstep(0.05, 0.4, _deep)))
 	var out := (basis * chest * d).normalized()
 	var root := shoulder(k)
 	var bent := lerpf(lerpf(0.96, 0.86, goes), 0.70 - 0.05 * ahead, pumps)

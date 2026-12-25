@@ -11,6 +11,11 @@ var _jumps := 0.0                # the longest step in one frame
 var _in := {}                    # cat -> seconds a part of its body was inside something
 
 
+## the meat on the counter, where it lay in 0.11: this is about cats, not about the pantry
+func old_table() -> bool:
+	return true
+
+
 func tests() -> Array[Callable]:
 	all = k.get_node("Cats")
 	return [_there, _lies_free, _petted, _begs, _fed, _crumb, _aside, _up_and_down, _plays, _lives, _late_friend]

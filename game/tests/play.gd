@@ -51,6 +51,8 @@ func _ready() -> void:
 	main = Main.new()
 	main.name = "Main"
 	_prepare()
+	if OS.has_environment("OLD_TABLE"):                    # the counter as it was up to 0.11: for scripts that are about something else than places
+		OnTable.before()
 	get_tree().root.add_child.call_deferred(main)
 	await get_tree().create_timer(0.3).timeout
 	RenderingServer.render_loop_enabled = false            # only draw when a picture is taken
@@ -111,6 +113,8 @@ func _do(c: String) -> void:
 	match w[0]:
 		"start":
 			main.start()
+			if OS.has_environment("OLD_TABLE"):
+				OnTable.loose(main.kitchen)
 		"sum":                                              # one line per device, to compare tables
 			var t := ""
 			for it in main.kitchen.items:
