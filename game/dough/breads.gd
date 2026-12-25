@@ -5,6 +5,7 @@ extends Node
 
 static var PILE := Places.on_counter("breads")      # long side along the counter, beside the bread basket and near everything that goes into a bread
 const LIES := 5                  # breads in the pile that nobody can take, only the one on top
+const TOP := Transform3D(Basis(Vector3(0.995004, 0, -0.099833), Vector3.UP, Vector3(0.099833, 0, 0.995004)), Vector3(0.004, LIES * 0.0098 + 0.012, 0.003))      # there lies the one that can be taken
 const AGAIN := 1.2               # seconds until the next one lies on top
 const BEAT := 0.2                # seconds between two sums about baking
 const FLAT := 0.018              # no thicker than this, and a dough on hot iron becomes a bread
@@ -32,7 +33,7 @@ func set_up(in_bakery: Bakery, first: int) -> void:
 	pile.collision_layer = 1
 	pile.collision_mask = 0
 	pile.transform = PILE
-	pile.places.append(PILE * Transform3D(Basis(Vector3.UP, 0.10), Vector3(0.004, LIES * 0.0098 + 0.012, 0.003)))
+	pile.places.append(PILE * TOP)
 	pile.ids.append(first)
 	pile.gone.append(0.0)
 	pile.add_child(_below())
@@ -49,6 +50,12 @@ func set_up(in_bakery: Bakery, first: int) -> void:
 	m.shader = preload("res://pan/smoke.gdshader")
 	m.set_shader_parameter("lamp", Color(0.50, 0.53, 0.58))
 	add_child(_smoke)
+
+
+## the pile lies there from now on
+func lies_at(to: Transform3D) -> void:
+	pile.global_transform = to
+	pile.places[0] = to * TOP
 
 
 ## the ones beneath: one still net, so that the whole pile costs one draw

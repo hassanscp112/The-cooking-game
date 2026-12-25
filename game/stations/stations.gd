@@ -163,6 +163,12 @@ func _ready() -> void:
 		add_child(m)
 
 
+## a cook has moved one of them, or a lamp: the light round it and what lies on the ground belong there, see moves/
+func station_moved(_station: String, _by: Transform3D) -> void:
+	_lamps.clear()
+	_look_round()
+
+
 func _process(dt: float) -> void:
 	_wait -= dt
 	if _wait > 0.0:

@@ -22,6 +22,8 @@ const SLIDES := 0.215            # so far the door goes up
 var _bed := ShaderMaterial.new()
 var _light := OmniLight3D.new()
 var _door: MeshInstance3D
+var _stands: Node3D              # the stove, and the step for the tray
+var _step: Node3D
 var _t := 0.0
 var packs := {}                  # vessel id -> Pack: what is packed in the pot, and the cake on the tray
 var flips := {}                  # pot id -> PotFlip: the tray lies on it, or it lies on the tray
@@ -38,6 +40,17 @@ func _ready() -> void:
 	_build_stove()
 	_build_bench()
 	_lay()
+
+
+## what of this station goes along when a cook moves it, see moves/
+func station_takes(station: String) -> Array:
+	return [_stands, _step] if station == "rice" else []
+
+
+func station_moved(station: String, _by: Transform3D) -> void:
+	if station == "rice":
+		STOVE = stove.at
+		BENCH = bench.at
 
 
 func _small_table(at: Vector2, half: float, top: float, turn: float) -> Table:
@@ -86,6 +99,7 @@ func _build_stove() -> void:
 	var at := Transform3D(Basis(Vector3.UP, stove.turn), Vector3(STOVE.x, 0, STOVE.y))
 	var root := Node3D.new()
 	root.name = "Stove"
+	_stands = root
 	root.transform = at
 	add_child(root)
 	var body := Paint.part("res://dolma/kit.glb", "Stove")
@@ -129,6 +143,7 @@ func _build_bench() -> void:
 	var m := Node3D.new() if ResourceLoader.exists("res://stations/part.gd") else Paint.part("res://dolma/kit.glb", "Stump")      # the clay body has a step for the tray
 	if m is MeshInstance3D:
 		m.material_override = Paint.mat("res://dolma/kit.png")
+	_step = m
 	m.transform = Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, 0, BENCH.y))
 	add_child(m)
 	var solid := StaticBody3D.new()

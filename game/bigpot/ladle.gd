@@ -55,7 +55,8 @@ func stand_in(v: BigPot) -> void:
 
 func calm() -> void:
 	u = Vector2.ZERO
-	var c := Places.GROUND.big_pot.cook - Places.GROUND.big_pot.at as Vector2
+	var g := Places.ground("big_pot")
+	var c := g.cook - g.at as Vector2
 	_over = c.normalized().rotated(-0.36 - ASIDE)
 	_rest = _over
 	lean = _over

@@ -13,7 +13,7 @@ func title() -> String:
 
 
 ## how the player moves while pressing, for the little moving picture: "down", "up", "side" (to the right), "left", "out" (to both sides), "fro" (away and back), "round",
-## or "" if nothing has to be shown
+## "hold" (stay on it), "wheel" (turn it, with a finger the second one), or "" if nothing has to be shown
 func motion() -> String:
 	return ""
 
