@@ -18,6 +18,7 @@ var cards := {
 	cloth = {own = "res://dough/cloth.gd", model = "", mass = 0.12, sound = "soft", solid = [{can = 0.0, to_y = 0.02, r = 0.08}], grips = [{rim = 0.03, y = 0.034}]},
 	flatbread = {bakes = true, own = "res://dough/flatbread.gd", model = "", mass = 0.095, sound = "soft", carry = Vector3(18, 0, 0), eaten = {how = "bite", from = Vector3(0, 0, -0.171), to = Vector3(0, 0, 0.171)},
 		solid = [{box = Vector3(0, -0.0033, 0), half = Vector3(0.125, 0.0043, 0.160), base = -0.0065}], grips = [{edge = Vector2(0.124, 0.159), y = -0.0033}]},
+	strips = {own = "res://dough/strips.gd", model = "", mass = 0.3, sound = "soft", fixed = true, solid = [{can = 0.0, to_y = 0.02, r = 0.05}], grips = [{rim = 0.05, y = 0.02}]},
 	flour_bin = {own = "res://dough/bin.gd", model = "", mass = 30.0, sound = "soft", fixed = true, grains = {flour = 3450.0}, refills = true,
 		solid = [{wall = [[0.118, 0.060], [0.131, 0.150], [0.133, 0.186]], thick = 0.004, floor = 0.010}, {box = Vector3(0, 0.080, 0), half = Vector3(0.140, 0.080, 0.215)}],
 		heap = [[0.090, 0.012], [0.118, 0.080], [0.131, 0.186]], grips = [{rim = 0.133, y = 0.18}]},
