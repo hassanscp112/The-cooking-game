@@ -4,6 +4,7 @@ render_mode diffuse_lambert_wrap, specular_schlick_ggx, cull_disabled, skip_vert
 #include "res://cooking/browning.gdshaderinc"
 
 uniform sampler2D leaf : source_color, filter_nearest, repeat_disable;
+uniform float lit = 0.0;
 
 varying flat vec4 state;
 varying flat float mine;
@@ -39,7 +40,7 @@ void fragment() {
 	vec3 done = leafy * vec3(0.92, 0.72, 0.60) + vec3(0.012, 0.004, 0.0);
 	leafy = mix(leafy, done, state.r);
 	leafy = mix(leafy, leafy * vec3(1.15, 0.62, 0.42) + vec3(0.02, 0.0, 0.0), state.a * 0.45);
-	ALBEDO = browned(leafy, state.g, spot);
+	ALBEDO = browned(leafy, state.g, spot) * (1.0 + 0.35 * lit);
 	ROUGHNESS = mix(0.75, 0.32, state.a);
 	SPECULAR = mix(0.2, 0.6, state.a);
 	if (dot(NORMAL, VIEW) < 0.0) {

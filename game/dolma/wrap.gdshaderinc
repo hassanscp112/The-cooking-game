@@ -5,11 +5,11 @@
 // a number of its own; w how far it is laid down, 0 still in the hand .. 1 lying
 // COLOR (of the instance): r cooked, g burnt, b burst, a shiny with sauce
 
-const float LONG = 0.135;         // from the stalk to the tip, metres
-const float WIDE = 0.140;
-const float HALF = 0.042;         // the finished roll is twice as long
-const float SKIN = 0.0014;        // one layer more in the roll
-const float FILLS_AT = 0.036;     // where the filling lies, from the stalk
+const float LONG = 0.165;         // from the stalk to the tip, metres
+const float WIDE = 0.172;
+const float HALF = 0.053;         // the finished roll is twice as long
+const float SKIN = 0.0016;        // one layer more in the roll
+const float FILLS_AT = 0.045;     // where the filling lies, from the stalk
 
 float girth(float fat, float s) {
 	float r = max(fat * 0.05, 0.0035);

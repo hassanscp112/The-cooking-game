@@ -3,11 +3,11 @@ extends Node3D
 ## Rice and dolma: the table behind the cart with everything on it, and the clay stove beside it. See core/plugs.gd
 
 const FIRST := 38000             # numbers nobody else gives away
-const STOVE := Vector2(-2.46, -2.16)
 const SEAT := 0.664              # the pot stands so high on it
-const BENCH := Vector2(-0.33, -2.33)
 const BENCH_TOP := 0.72
 
+var STOVE: Vector2                # beside the table and turned with it: the clay counter grows out of it, see game/stations/
+var BENCH: Vector2
 var kitchen: Kitchen
 var table: Table
 var stove: Table                 # a pot stands on it, so it counts as a small table
@@ -21,8 +21,10 @@ var _t := 0.0
 
 func _ready() -> void:
 	table = kitchen.bring_table("back_right")
-	stove = _small_table(STOVE, 0.16, SEAT, 0.22)
-	bench = _small_table(BENCH, 0.24, BENCH_TOP, 0.05)
+	STOVE = table.out(Vector2(-1.16, 0.06))
+	BENCH = table.out(Vector2(1.02, -0.03))
+	stove = _small_table(STOVE, 0.16, SEAT, table.turn)
+	bench = _small_table(BENCH, 0.24, BENCH_TOP, table.turn)
 	_build_stove()
 	_build_bench()
 	_lay()
@@ -109,8 +111,9 @@ func _build_stove() -> void:
 
 
 func _build_bench() -> void:
-	var m := Paint.part("res://dolma/kit.glb", "Stump")
-	m.material_override = Paint.mat("res://dolma/kit.png")
+	var m := Node3D.new() if ResourceLoader.exists("res://stations/part.gd") else Paint.part("res://dolma/kit.glb", "Stump")      # the clay body has a step for the tray
+	if m is MeshInstance3D:
+		m.material_override = Paint.mat("res://dolma/kit.png")
 	m.transform = Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, 0, BENCH.y))
 	add_child(m)
 	var solid := StaticBody3D.new()
@@ -142,6 +145,77 @@ func seat(v: Item, at: Vector3) -> Vector3:
 	if v.card.solid[0].has("wall") and v.round_part() > 0.10 and Vector2(at.x - STOVE.x, at.z - STOVE.y).length() < 0.16 + v.round_part() and kitchen.table_at(Vector2(at.x, at.z)) == stove:
 		return Vector3(STOVE.x, SEAT, STOVE.y)
 	return at
+
+
+## the filling that is nearest to this board: a bowl somebody mixed something in, or plain rice if there is nothing better
+func filling_for(board: Item) -> Item:
+	var g := Grains.at(kitchen)
+	var best: Item = null
+	var least := INF
+	for it in kitchen.items:
+		if g == null or not it.is_vessel() or it.holders or it.card.get("refills", false) or g.ml(it) < 20.0 or g.lot(it).heat > 60.0:
+			continue
+		var d := Vector2(it.global_position.x - board.global_position.x, it.global_position.z - board.global_position.z).length()
+		if d > 1.1:
+			continue
+		d += 0.0 if g.lot(it).parts.size() > 1 else 2.0
+		if d < least:
+			least = d
+			best = it
+	return best
+
+
+## the dish with the leaves
+func leaves_for(board: Item) -> Item:
+	var best: Item = null
+	var least := 1.3
+	for it in kitchen.items:
+		if it.kind == "leaf_dish" and it.holders.is_empty():
+			var d := it.global_position.distance_to(board.global_position)
+			if d < least:
+				least = d
+				best = it
+	return best
+
+
+# ---------------------------------------------------------------- the same for everybody
+
+## something happens to a thing of this station: here at once, and with every friend
+func tell(it: Item, what: String, a: Array) -> void:
+	it.call("does", what, a, kitchen.me())
+	if kitchen.linked() and not multiplayer.get_peers().is_empty():
+		_hear.rpc(it.id, what, a)
+
+
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _hear(id: int, what: String, a: Array) -> void:
+	var it := kitchen.thing(id)
+	if it and it.has_method("does"):
+		it.call("does", what, a, multiplayer.get_remote_sender_id())
+
+
+## Kitchen asks the host: everything back to the start
+func tidy() -> void:
+	_clear()
+	if kitchen.linked() and not multiplayer.get_peers().is_empty():
+		_hear_tidy.rpc()
+
+
+@rpc("authority", "reliable", "call_remote", 6)
+func _hear_tidy() -> void:
+	_clear()
+
+
+func _clear() -> void:
+	for it: Item in kitchen.items.duplicate():
+		if it is RollBoard:
+			it.clear()
+		elif it is Rolls:
+			kitchen.remove_item(it.id)
+
+
+static func at(k: Kitchen) -> DolmaStation:
+	return k.get_node_or_null("Dolma") as DolmaStation
 
 
 func _process(dt: float) -> void:

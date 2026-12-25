@@ -24,7 +24,8 @@ const TABLES := {
 ## what stands on the ground: at (x, z), turned by degrees, and how much room it takes: "round" is a radius, "half" the half sizes of a box before
 ## it is turned, moved by "off". "cook" is where one stands to work at it
 const GROUND := {
-	stove = {at = Vector2(-2.56, -2.74), turn = 0.0, round = 0.32, cook = Vector2(-2.50, -2.06)},
+	stove = {at = Vector2(-2.556, -2.682), turn = 0.0, round = 0.32, cook = Vector2(-2.50, -2.06)},
+	tray_step = {at = Vector2(-0.383, -2.881), turn = 0.0, round = 0.25, cook = Vector2(-0.46, -2.12)},      # the big tray, at the other end of the rice table
 	tannour = {at = Vector2(3.46, 0.86), turn = 0.0, round = 0.38, cook = Vector2(2.72, 0.80)},
 	oven = {at = Vector2(3.88, 2.38), turn = -63.0, half = Vector2(0.73, 1.12), off = Vector2(0.0, -0.43), cook = Vector2(2.78, 2.94)},
 	split_wood = {at = Vector2(4.42, 3.42), turn = 27.0, half = Vector2(0.45, 0.26), cook = Vector2(3.95, 4.10)},

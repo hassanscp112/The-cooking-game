@@ -10,6 +10,7 @@ uniform vec3 col1 : source_color = vec3(0.56, 0.17, 0.12);
 uniform vec3 col2 : source_color = vec3(0.2, 0.36, 0.09);
 uniform vec3 col3 : source_color = vec3(0.83, 0.76, 0.64);
 uniform vec2 dye = vec2(0.0);
+uniform float lit = 0.0;
 
 varying flat vec2 off;
 
@@ -39,5 +40,5 @@ void fragment() {
 	c *= mix(0.35, 1.12, g.r);
 	c = mix(c, c * vec3(1.02, 0.66, 0.10), clamp(dye.x * (0.55 + 0.9 * own), 0.0, 1.0));
 	c = mix(c, c * vec3(0.66, 0.20, 0.085) + vec3(0.045, 0.0, 0.0), clamp(dye.y * (0.7 + 0.6 * own), 0.0, 1.0));
-	ALBEDO = c;
+	ALBEDO = c * (1.0 + 0.35 * lit);
 }
