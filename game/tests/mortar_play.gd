@@ -4,6 +4,8 @@ extends "res://tests/play.gd"
 ##   bed [VESSEL]             what is in there, as numbers
 ##   into CAM                 a camera right over a vessel: into VESSEL [HEIGHT] [DISTANCE]
 ##   pound N, grind TURNS     hits and circles without a hand
+##   stand, at X Z [S]        at my table; look at a place on it
+##   lump VESSEL ML           some of what is in the mortar falls into another vessel
 ##   cost                     what the busy scripts take
 
 
@@ -25,6 +27,15 @@ func _do(c: String) -> void:
 		"bed":
 			var m := part().bed(thing(w[1] if w.size() > 1 else "stone_mortar"))
 			print("BED %s pieces %d fine %s raw %s wet %.2f mill %.2f all fine %.2f volume %.1f ml" % [m.vessel.kind, m.grains.size(), m.fine, m.raw, m.wetness(), m.mill, m.fineness(), m.volume()])
+		"stand":                                             # at my table
+			var t := main.kitchen.bring_table(Mortars.SPOT)
+			var q := t.out(Vector2(0, t.half.y + 0.40))
+			await super._do("go %f %f" % [q.x, q.y])
+			await _do("at 0 0.1")
+		"at":                                                # at X Z [S]: look at a place on my table
+			var t := main.kitchen.bring_table(Mortars.SPOT)
+			var q := t.out(Vector2(float(w[1]), float(w[2])))
+			await super._do("to %f %f %f %s" % [q.x, t.top, q.y, w[3] if w.size() > 3 else "0.35"])
 		"heights":                                           # across the middle, millimetres
 			var m := part().bed(thing(w[1]))
 			var t := ""
