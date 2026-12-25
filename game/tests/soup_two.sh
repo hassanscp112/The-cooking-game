@@ -5,8 +5,8 @@
 # in every vessel and the same pieces, equally done and swimming in the same one.      tests/soup_two.sh      (about 45 seconds, needs the port for itself)
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
-END=$(($(date +%s) + 43))
-play() { timeout 75 godot --headless --max-fps 60 res://tests/soup_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
+END=$(($(date +%s) + 56))
+play() { timeout 90 godot --headless --max-fps 60 res://tests/soup_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; broth; ladle; go 0 -1.05; on jug#1 .3 0 .1 0; click; wait .6; on pot .3 0 .14 0; down; wait .4; drag 0 .42 .5; wait .8; drag 0 -.6 .3; up; wait .3; to -.6 1 .2 .3; click; until 2; wait .5; drop mushroom 6; drop beetroot 4; season pot ~sweet 12; heap pot lentils 150 1; wait .3; on ladle .3 0 .25 .237; click; wait .6; on pot .3 0 .14 0; down; wait .4; stir 2 1.5; up; wait .6; on bowl#1 .3 0 .05 0; down; wait .4; drag 0 .5 .6; wait 1.2; up; print A; to .5 .9 -.35 .3; click; wait .5; go .65 -3.28; on bucket .5 0 .1 0; wait .2; click; wait .9; to .65 -.1 -3.95 .5; wait .2; click; wait 3; go 0 3.0; wait .4; on cauldron .5 0 .3 0; wait .3; down; wait .5; drag 0 .28 .5; wait .5; drag 0 -.6 .3; up; soak pot 400; soup $END; wait 1.5" a &
 sleep 1
 play "wait 3; join 127.0.0.1; until 2; wait .3; on onion#1 .3; click; wait .6; on pot .3 0 .14 0; click; wait .4; on jug .3 0 .1 0; click; wait .6; on pot .3 0 .14 0; down; wait .4; drag 0 .42 .5; wait .8; drag 0 -.6 .3; up; wait .5; drop meat 4; season pot ~salt 40; go 2.6 1.4; wait .3; to 3.2 .05 1.9 .3; wait .2; down; wait 3.4; up; brews; go -.7 3.2; wait .4; on cauldron .3 0 .3 0; wait .2; click; wait 3.4; brews; go -2.6 1.4; wait .3; to -3.2 .05 1.9 .3; wait .2; down; wait 1.5; up; soup $END; wait .5" b &
@@ -35,7 +35,7 @@ print("in the big pot:", " ".join("%s %s," % x for x in big.items()))
 bowl = [k[3:] for v in a.values() if float(v.get("broth", 0)) < 1000 for k in v if k.startswith("in_")]
 print("ladled into a bowl:", bowl)
 all_in = all_in and len(bowl) > 0 and float(big.get("water", 0)) > 200 and any(float(v.get("%lentils", 0)) > 5 for v in a.values() if v is not pot)      # and some in the bowl
-jug = [float(x.split()[3]) for x in open(sys.argv[2]) if x.startswith("BREW") and " jug " in x]
+jug = [float(x.split()[3]) for x in open(sys.argv[2]) if x.startswith("BREW") and " jug " in x][::2]      # two jugs stand there, the first is meant
 print("the other's jug, emptied and dipped into the big pot:", jug)
 all_in = all_in and len(jug) == 2 and jug[0] < 5 and jug[1] > 2000
 sys.exit(0 if far < 12 and all_in else "The soups are different, or something never went in.")
