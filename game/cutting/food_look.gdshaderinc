@@ -2,6 +2,12 @@
 #include "res://cooking/browning.gdshaderinc"
 
 uniform sampler2D paint : source_color, filter_nearest, repeat_disable;     // upper half: skin. Below left: the inside
+#ifdef CRUST
+uniform vec4 sheet = vec4(0.0, 0.0, 1.0, 1.0);          // an animal has one picture for all its parts: where on it this one's is
+#define PAINT(uv) texture(paint, sheet.xy + (uv) * sheet.zw)
+#else
+#define PAINT(uv) texture(paint, uv)
+#endif
 uniform vec3 spine[16];                 // the middle of the food and its width, from one end to the other
 uniform vec2 ends = vec2(0.0, 1.0);
 uniform vec2 wide = vec2(1.0);          // not round: wider this way, flatter that way
@@ -258,20 +264,20 @@ vec3 inside(vec3 p) {
 		r *= 1.0 + 0.035 * sin(along * 200.0) + 0.02 * sin(along * 480.0 + 1.0);       // nothing grows perfectly straight
 		at = clamp(r / 1.06 * 0.5 + 0.5, 0.01, 0.99) * dots;
 	}
-	return texture(paint, (at + vec2(0.0, 128.0)) / 256.0).rgb;
+	return PAINT((at + vec2(0.0, 128.0)) / 256.0).rgb;
 }
 
 void fragment() {
 	vec3 c;
 	float shine = wet;
 	if (UV.x < -0.5) {
-		c = lies && place.z > leaf ? texture(paint, vec2(0.62, 0.62)).rgb * 1.3 : inside(place);
+		c = lies && place.z > leaf ? PAINT(vec2(0.62, 0.62)).rgb * 1.3 : inside(place);
 		shine = max(shine, juice);
 #ifdef YOLK
 		shine = max(shine, yolk_soft(place) * 0.45);
 #endif
 	} else {
-		c = texture(paint, peeled ? vec2(0.512 + 0.476 * fract(UV.x * 5.0), 0.512 + 0.948 * UV.y) : UV).rgb;
+		c = PAINT(peeled ? vec2(0.512 + 0.476 * fract(UV.x * 5.0), 0.512 + 0.948 * UV.y) : UV).rgb;
 		shine = max(shine, peeled ? 0.35 : gloss);
 	}
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));

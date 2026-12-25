@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 T=${KEEP:-$(mktemp -d)}; mkdir -p "$T"
 play() { timeout 100 godot --headless --max-fps 60 res://tests/spit_try.tscn -- "$T" "$1" 2>&1 | while IFS= read -r l; do echo "$(( ($(date +%s%N) - T0) / 1000000 )) $l"; done > "$T/$2"; }
 T0=$(date +%s%N)
-play "start; until 2; wait 2; fast 6; go -5.52 4.35; on lamb_saddle .4; wait .3; click; wait 1.3; go -5.13 5.16; to -4.45 .8 4.65 .4; wait .3; click; wait 1.2; now hung; spit 1.2; until 3; wait 5; now first; limbs; wait 4; spit 0; wait 1; on lamb_saddle .4; wait .3; job; click; wait 1.2; go -5.52 4.35; to -6.15 .76 4.85 .4; wait .3; click; wait 1.2; now off; wait 4; now last; limbs; wait 3" a &
+play "start; until 2; wait 2; fast 6; go -6.32 3.20; on lamb_saddle .4; wait .3; click; wait 1.3; go -5.13 5.16; to -4.45 .8 4.65 .4; wait .3; click; wait 1.2; now hung; spit 1.2; until 3; wait 5; now first; limbs; wait 4; spit 0; wait 1; on lamb_saddle .4; wait .3; job; click; wait 1.2; go -5.52 4.35; to -6.15 .76 4.85 .4; wait .3; click; wait 1.2; now off; wait 4; now last; limbs; wait 3" a &
 sleep 0.5
 play "fast 6; wait 1; join 127.0.0.1; until 2; go -5.62 4.46; wait 1; go -5.9 5.6; wait 10; go -5.62 4.46; at_slit; wait .3; job; click; wait 1; go -5.13 5.16; on lamb_ribs .4; wait .3; job; click; wait 2; now cut; go -5.9 5.6; limbs; until 3; wait 5; now first; limbs; wait 13.5; now last; limbs; wait 2" b &
 sleep 0.5

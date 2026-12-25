@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://n4v3ovt0qrpe"
-path="res://.godot/imported/sheep_ribs.png-8351abf754a71235e907156e52e08129.ctex"
+uid="uid://21qsvcom1qbv"
+path="res://.godot/imported/duck.png-34c30ce5edb28a31228c6e8ade48fe68.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://animals/sheep_ribs.png"
-dest_files=["res://.godot/imported/sheep_ribs.png-8351abf754a71235e907156e52e08129.ctex"]
+source_file="res://animals/duck.png"
+dest_files=["res://.godot/imported/duck.png-34c30ce5edb28a31228c6e8ade48fe68.ctex"]
 
 [params]
 

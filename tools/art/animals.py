@@ -1,6 +1,8 @@
 """Whole animals for the turning spit: one distance function for the body, shared out among its parts as a butcher would. Every part is a
 closed skin of its own and becomes an ordinary food when it comes off.
     python3 tools/art/animals.py SCANS_DIR game/animals [sheep ...]
+    python3 tools/art/animals.py SCANS_DIR x look OUT_PREFIX [sheep]        quick pictures from seven sides
+The bodies themselves are in animal_shapes.py.
 Centimetres while modelling: Y up is the back, -Z the neck, zero is where the spit's bar goes through. No animal has a head.
 The ribs of a side are odd in number, a leg has one round bone: in no cut there may be a cross."""
 import json
@@ -8,211 +10,11 @@ import os
 import sys
 
 import numpy as np
-from scipy import interpolate, ndimage
+from scipy import ndimage
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from sdfkit import Glb, Noise, bake, cone, ellipsoid, hexc, normals_of, occlusion, picture, smax, smin, step, unwrap  # noqa
-
-L3 = lambda q: np.asarray(q)[..., None]
-mix = lambda a, b, t: np.asarray(a, float) * (1 - t) + np.asarray(b, float) * t
-V = lambda *a: np.array(a, float)
-N1, N2 = Noise(5), Noise(17)
-
-
-def mirrored(p):
-    return p * [-1, 1, 1]
-
-
-def tube(p, pts, k=2.):
-    """a limb: round cones one after the other, (x, y, z, radius)"""
-    d = None
-    for a, b in zip(pts[:-1], pts[1:]):
-        c = cone(p, a[:3], b[:3], a[3], b[3])
-        d = c if d is None else smin(d, c, k)
-    return d
-
-
-class Sheep:
-    """It lies the way a quzi lies on its rice: narrow and deep, all four legs folded under the body, the fat tail hanging down behind. Nothing may
-    stretch out behind it, no groove may run along its back and its neck ends flat: from its ends the first sheep looked like somebody lying there."""
-    name = 'sheep'
-    # along the body: z, half its width, how far up, how far down, height of its middle
-    BODY = [(-39.5, 2.6, 3.0, 3.4, .6), (-37, 4.6, 4.8, 6.4, .2), (-33, 6.6, 6.6, 9.6, -.4), (-28, 8.2, 7.8, 12.4, -1.0), (-20, 9.3, 8.6, 13.6, -1.4), (-10, 9.8, 9.0, 13.2, -1.4),
-            (0, 9.7, 8.9, 11.6, -1.0), (8, 9.2, 8.5, 9.6, -.5), (16, 8.9, 8.2, 8.6, -.1), (24, 8.8, 8.0, 8.2, 0), (31, 7.8, 7.0, 7.6, -.3), (36, 5.4, 4.8, 5.8, -.8), (38.5, 2.6, 2.6, 3.2, -1.0)]
-    NECK = [(0, 1.0, -31, 6.2), (0, 1.8, -38, 4.9), (0, 2.0, -44, 4.3), (0, 2.0, -52, 4.2)]
-    NECK_END = -46.5                                         # cut straight, with the round bone in its middle
-    LEG = [(5.2, -1.0, 31, 5.6), (6.9, -3.8, 24, 5.3), (8.7, -7.2, 16, 4.3), (9.7, -9.8, 9, 2.9), (9.3, -11.6, 1, 2.0), (8.6, -12.6, -6, 1.6)]
-    HOCK = (8.4, -12.8, -7.5, 2.15)
-    BLADE = ((7.9, .2, -20.5), (3.4, 7.6, 6.6))
-    ARM = [(8.7, -4.8, -22, 4.3), (8.9, -9.0, -25, 3.5), (8.0, -11.8, -31, 2.4), (6.8, -13.0, -38, 1.8), (6.2, -13.4, -43, 1.5)]
-    KNEE = (6.1, -13.5, -44.5, 2.05)
-    CORDS = [(-43.0, [(0, 2.0, 4.6)]), (46.5, [])]           # what keeps it from sliding along the bar: a cord round the neck and one round the bar behind the tail. Along it, and what lies in the loop there
-    CUTS = dict(neck=-35.5, ribs=6.0, saddle=25.0)           # where one part ends and the next begins
-    WALL = 2.6                                               # how thick the ribs are
-    RIBS = 9
-    PAD = True
-
-    def along(s, p):
-        """the joints between neck, ribs, loin and legs lie at a slant to the backbone as well: a joint square to it would make a cross"""
-        return p[..., 2] + .5 * (np.abs(p[..., 0]) - 3)
-
-    def rib(s, p):
-        """1 on a rib, -1 between two of them. They leave the backbone at a slant, never square to it, and run down and a little back"""
-        y = p[..., 1]
-        return np.cos((p[..., 2] - .62 * (9.5 - np.abs(p[..., 0])) * step(3, 8, y) + .30 * y - .012 * (y - 6) ** 2 + 3) * 2 * np.pi / (41. / s.RIBS))
-
-    def knob(s, p):
-        """the backbone stands out in knobs, one after the other from the neck to the tail"""
-        z = p[..., 2]
-        return .5 + .5 * np.cos(z * 2 * np.pi / 3.9 + .5 * np.sin(z * .37))
-
-    def body(s, p):
-        z = p[..., 2]
-        if not hasattr(s, 'line'):
-            t = np.array(s.BODY, float)
-            s.line = interpolate.PchipInterpolator(t[:, 0], t[:, 1:])
-        w, u, d, m = np.moveaxis(s.line(np.clip(z, s.BODY[0][0], s.BODY[-1][0])), -1, 0)
-        x, y = p[..., 0], p[..., 1] - m
-        h = np.where(y > 0, u, d)
-        w = w * (1 - .34 * step(2, 13, -y)) * (1 - .16 * step(3, 9, y))      # a keel: narrower down at the breast, and a roof above
-        kx, ky = x / w, y / h
-        k0 = np.sqrt(kx ** 2 + ky ** 2) + 1e-9
-        k1 = np.sqrt((x / w ** 2) ** 2 + (y / h ** 2) ** 2) + 1e-9
-        f = k0 * (k0 - 1) / k1
-        f = np.maximum(f, np.maximum(s.BODY[0][0] - z, z - s.BODY[-1][0]))
-        back = step(1.5, 5, y) * step(-41, -36, z) * step(37, 32, z)
-        f = f - back * (.55 + .75 * s.knob(p)) * np.exp(-(x / 1.15) ** 2) + back * .45 * np.exp(-((np.abs(x) - 2.6) / 1.0) ** 2)      # the backbone, and beside it where the long muscles begin
-        side = step(8.8, 6, y) * step(-13, -9, y) * step(-36, -31, z) * step(7, 3, z)
-        return f - side * .60 * s.rib(p)
-
-    def leg(s, p):
-        d = tube(p, s.LEG, 3.)
-        d = smin(d, ellipsoid(p, (5.2, 1.6, 27), (4.2, 5.2, 9.5)), 3)
-        d = smin(d, ellipsoid(p, (7.8, -6.2, 21), (3.4, 4.8, 7.0)), 2.5)
-        q = p - V(8.0, -2, 26)                               # the furrows between the big muscles, they run down to the shank
-        a = np.arctan2(q[..., 1], q[..., 2])
-        r = np.hypot(q[..., 1], q[..., 2])
-        for a0, deep in ((2.55, .55), (-2.70, .60), (1.50, .45), (-1.75, .45)):
-            g = (a - a0 - .03 * r + np.pi) % (2 * np.pi) - np.pi
-            d = d + deep * np.exp(-(g * r / 1.1) ** 2) * step(1.5, 4.5, r) * step(15, 10, r)
-        return smin(d, smin(ellipsoid(p, V(*s.HOCK[:3]) + V(.6, .3, 0), (1.35, 1.5, 1.6)), ellipsoid(p, V(*s.HOCK[:3]) - V(.6, .3, .2), (1.25, 1.4, 1.5)), .6), .9)
-
-    def arm(s, p):
-        d = smin(ellipsoid(p, *s.BLADE), tube(p, s.ARM, 2.5), 2.5)
-        d = d - .55 * np.exp(-((p[..., 2] + 20.5 - .45 * (p[..., 1] + 1)) / .9) ** 2) * step(7, 5, p[..., 1]) * step(-7, -3, p[..., 1])         # the ridge of the blade bone
-        return smin(d, smin(ellipsoid(p, V(*s.KNEE[:3]) + V(.5, .3, 0), (1.3, 1.45, 1.55)), ellipsoid(p, V(*s.KNEE[:3]) - V(.6, .2, .2), (1.2, 1.35, 1.45)), .6), .9)
-
-    def tail(s, p):
-        # the fat tail of an Iraqi sheep: a flat shield that hangs down behind, its thin tip curls to one side
-        y, z = p[..., 1], p[..., 2]
-        t = np.clip((7.5 - y) / 17, 0, 1)
-        w = np.interp(t, [0, .10, .35, .60, .80, .93, 1], [4.6, 6.4, 7.6, 7.0, 4.8, 2.4, 1.0])
-        h = np.interp(t, [0, .15, .45, .75, 1], [2.2, 3.0, 3.2, 2.5, 1.1])
-        x = p[..., 0] - 2.4 * step(.66, 1., t)
-        c = z - (35.2 + 3.9 * np.sin(np.clip(t * 1.5, 0, 1) * np.pi / 2)) + .040 * x ** 2
-        k0 = np.sqrt((x / w) ** 2 + (c / h) ** 2) + 1e-9
-        k1 = np.sqrt((x / w ** 2) ** 2 + (c / h ** 2) ** 2) + 1e-9
-        d = k0 * (k0 - 1) / k1
-        d = d + .14 * np.sin(y * 1.5 + .22 * x ** 2 * .3) * step(0, 1.5, c)      # soft folds across
-        d = smax(d, np.maximum(y - 7.5, -9.3 - y), 1.2)
-        return smin(d, cone(p, (2.3, -8.0, 39.0), (4.6, -10.6, 39.4), 1.3, .6), 1.4)
-
-    # -------------------------------------------------------- what it looks like
-    def fat(s, part, p, n):
-        """how much fat lies there, and where the bare bone is"""
-        x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
-        if part == 'tail':
-            return np.full(len(p), 3.), np.zeros(len(p))
-        bone = np.zeros(len(p))
-        f = np.full(len(p), .15)
-        if part in ('ribs', 'saddle', 'neck'):
-            up = step(3.5, 6.5, y)
-            q = p / 100
-            sway, much = (N2.fbm(q, 11., 3) - .5) * 5, np.clip(.35 + (N1.fbm(q + 9, 9., 3) - .5) * 5, 0, 1.15)      # never two straight stripes
-            f = f + .5 * up * np.exp(-((x + sway - 6.0) / 1.5) ** 2) - (.20 + .26 * much) * up * np.exp(-((x + sway - 3.8) / (1.4 + .9 * much)) ** 2) - 1.0 * step(5, 7, y) * np.exp(-(x / .9) ** 2) * (1 - s.knob(p)) ** 2 * step(-34, -31, z)      # streaks of the long muscle on both sides of the backbone, and dark between its knobs
-        if part == 'saddle':
-            f = f - .55 * step(-2, -7, y)                    # the flank is thin and red
-        if part == 'leg':
-            f = f + .25 * step(-5, 1, y) - 1.0 * step(18, 8, z) - .75 * step(.35, .95, np.sin(np.arctan2(y + 2, z - 25) * 3 + .9 + (N2.fbm(p / 100, 9., 3) - .5) * 5)) * step(1, 6, np.hypot(y + 2, z - 25))
-            bone = step(-3.6, -5.2, z + .5 * np.sin(np.arctan2(p[:, 1] + 12.4, x - 8.7) * 3))
-        if part == 'shoulder':
-            f = f + .25 * step(0, 5, y) - .9 * step(-24, -30, z) - .8 * np.exp(-((z + 24.6 - .45 * (y + 1)) / 1.6) ** 2) * step(-6, -2, y)
-            bone = np.maximum(step(-40.6, -42.0, z + .5 * np.sin(np.arctan2(p[:, 1] + 13.3, x - 6.3) * 3)), .8 * np.exp(-((z + 20.5 - .45 * (y + 1)) / .7) ** 2) * step(6, 4, y) * step(-5, -2, y))
-        if part == 'ribs':
-            k = s.rib(p)
-            low = step(8.6, 6.2, y)
-            low = low * (1 - step(3.6, 1.8, x) * step(5, 6.5, y))      # they fade out before they reach the backbone
-            f = f + low * (1.0 * k - .16)                    # every rib pale, the meat between them dark
-            within = step(.1, .5, -(n[:, 0] * np.sign(p[:, 0]) * x / 10 + n[:, 1] * (y + 2) / 12) / np.maximum(np.hypot(x / 10, (y + 2) / 12), .05))
-            f = f * (1 - within) + within * (.02 + .75 * k)  # and from within one sees them too
-            bone = bone * (1 - within)
-        return f, bone
-
-    def raw(s, part, p, n):
-        """where the butcher cut it: 1 there, and how far that is from the bone in units of the whole cut"""
-        if part != 'neck':
-            return None
-        return step(-.55, -.85, n[:, 2]) * step(s.NECK_END + 1., s.NECK_END + .35, p[:, 2]), np.hypot(p[:, 0], p[:, 1] - 2.6)
-
-    PLAN = dict(
-        neck=dict(at=(0, .4, -35.5), z=(0, .0, -1), lo=(-9, -14, -48), hi=(9, 10, -32), tris=300, joint=(0, 0, -35.5), out=(0, 0, -1), bone=[(0, 2, -36), (0, 2.4, -45)]),
-        shoulder=dict(at=(7.6, -.2, -15), z=(-.6, -13.2, -30), lo=(1, -18, -49), hi=(16, 11, -10), tris=460, joint=(6.8, -1, -20.5), out=(1, 0, 0), bone=[(8.4, -5.5, -22), (6.2, -13.3, -43)]),
-        ribs=dict(at=(5, -3, -14.75), z=(0, 0, 1), lo=(-1, -18, -41), hi=(13, 11, 9), tris=640, axis=1, wide=(.20, 1.), joint=(1.5, 5.0, -14.75), out=(1, 0, 0)),
-        saddle=dict(at=(0, 0, 6), z=(0, 0, 1), lo=(-13, -13, 0), hi=(13, 11, 28), tris=340, wide=(1.05, .95), joint=(0, 0, 6), out=(0, 0, 1), bone=[(0, 4.4, 6.5), (0, 4.2, 24.5)]),
-        leg=dict(at=(6.4, .4, 36), z=(2.4, -12.4, -43), lo=(-1, -17, -11), hi=(16, 11, 40), tris=600, joint=(5.2, 0, 25), out=(.2, 0, 1), bone=[(6.6, -.6, 30), (8.6, -12.5, -6)]),
-        tail=dict(at=(0, 7.0, 36.5), z=(0, -17, 3.4), lo=(-10, -13, 31), hi=(10, 9, 45), tris=280, joint=(0, 4, 36), out=(0, .1, 1)),
-    )
-
-    def room(s, part, p):
-        return (np.abs(s.body(p) + s.wall(p)) < .5) & (part == 'ribs')
-
-    def wall(s, p):
-        return s.WALL + 2.2 * step(2, 6.5, p[..., 1])        # thick beside the backbone
-
-    # -------------------------------------------------------- who gets what
-    def parts(s):
-        c = s.CUTS
-        hull = s.body
-
-        def rump(p):
-            return np.maximum(smax(hull(p), c['saddle'] - s.along(p), .25), -p[..., 0])
-
-        def pad(p):
-            return smax(s.tail(p), -(smin(hull(p), np.minimum(s.leg(p), s.leg(mirrored(p))), 2.) + 1.0), .3)
-
-        def limb(p):                                         # the leg where it lies along the flank: it doesn't reach into the body
-            return smax(s.leg(p), -(hull(p) + 1.2), .4)
-
-        def leg(p):
-            behind = np.maximum(smax(s.leg(p), c['saddle'] - s.along(p), .25), -p[..., 0])
-            d = smin(np.minimum(rump(p), behind), limb(p), .8)
-            return smax(d, -(s.tail(p) - .01), .3)
-
-        def shoulder(p):
-            return smax(s.arm(p), -(hull(p) + 1.4), .3)
-
-        def neck(p):
-            d = smin(hull(p), tube(p, s.NECK, 3.), 2.5)
-            d = smax(smax(d, s.along(p) - c['neck'], .25), s.NECK_END - p[..., 2], .25)
-            return smax(d, -np.minimum(s.arm(p), s.arm(mirrored(p))), .3)
-
-        def saddle(p):
-            d = smax(hull(p), np.maximum(c['ribs'] - s.along(p), s.along(p) - c['saddle']), .25)
-            return smax(d, -np.minimum(limb(p), limb(mirrored(p))), .3)
-
-        def ribs(p):
-            d = smax(hull(p), np.maximum(c['neck'] - s.along(p), s.along(p) - c['ribs']), .25)
-            d = np.maximum(d, -p[..., 0])
-            d = smax(d, -(hull(p) + s.wall(p)), .5)
-            return smax(d, -np.minimum(shoulder(p), limb(p)), .3)
-        return dict(neck=(neck, False), shoulder=(shoulder, True), ribs=(ribs, True), saddle=(saddle, False), leg=(leg, True), tail=(pad, False))
-
-    def whole(s, p):
-        """all of it in one piece, for a quick look"""
-        q = np.where(p[..., :1] < 0, mirrored(p), p)         # both sides are the same but for the tail
-        d = smax(smin(s.body(q), tube(q, s.NECK, 3.), 2.5), s.NECK_END - p[..., 2], .25)
-        d = np.minimum(np.minimum(d, s.leg(q)), s.arm(q))
-        return np.minimum(d, s.tail(p)) if s.PAD else d
+from sdfkit import Glb, bake, hexc, normals_of, occlusion, picture, step, unwrap  # noqa
+from animal_shapes import ALL, Sized, L3, N1, N2, V, mirrored, mix  # noqa
 
 
 # ------------------------------------------------------------ pictures
@@ -240,23 +42,26 @@ class Skin:
         w = w / w.sum(-1, keepdims=True)
         return at(p[:, 2], p[:, 1]) * w[:, 0] + at(p[:, 2] + 300, p[:, 0] + 90) * w[:, 1] + at(p[:, 0] + 500, p[:, 1] + 40) * w[:, 2]
 
-    def __call__(s, p, n, dark, fat, bone):
+    def __call__(s, a, p, n, dark, fat, bone):
         """fat: how much of it there is, about -1 to 1. bone: 1 where it is bare"""
         g, v, w = s.tri(s.fibre, p, n, 16), s.tri(s.veins, p, n, 14), s.tri(s.fold, p, n, 13)
         q = p / 100
-        flesh = mix(hexc('#74352b'), hexc('#a05a48'), L3(step(-1.7, 1.7, g * .8 + (N1.fbm(q, 22.) - .5) * 4)))
+        flesh = mix(hexc(a.FLESH[0]), hexc(a.FLESH[1]), L3(step(-1.7, 1.7, g * .8 + (N1.fbm(q, 22.) - .5) * 4)))
         f = fat + (N2.fbm(q + 3, 9., 3) - .5) * 1.9 + .20 * np.tanh(g * 1.2) + .05 * np.tanh(v)      # wide fields with frayed edges, no small spots: those look like stains
         sheet, thin = step(-.62, -.20, f), step(-1.5, -.6, f + .7 * np.tanh(g * 1.4)) * .30      # and where it thins out it lies in streaks along the meat
-        tallow = mix(hexc('#d9ccb2'), hexc('#fbf5e6'), L3(step(-1.6, 1.6, v * .7 + w * .5)))
+        tallow = mix(hexc(a.TALLOW[0]), hexc(a.TALLOW[1]), L3(step(-1.6, 1.6, v * .7 + w * .5)))
         c = mix(flesh, tallow, L3(np.maximum(sheet, thin)))
-        ivory = mix(hexc('#b39a75'), hexc('#e3d3b0'), L3(step(-1.5, 1.5, w * .6 + v * .5)))
+        ivory = mix(hexc(a.BARE[0]), hexc(a.BARE[1]), L3(step(-1.5, 1.5, w * .6 + v * .5)))
         c = mix(c, ivory, L3(bone))
         c = c * (1 - .35 * L3(np.exp(-((bone - .5) / .3) ** 2) * (bone > .02) * (bone < .98)))
         return c * L3(.52 + .48 * dark)
 
 
 def coat(a, sk, name, p, n, dark):
-    c = sk(p, n, dark, *a.fat(name, p, n))
+    c = sk(a, p, n, dark, *a.fat(name, p, n))
+    tie = a.cord(name, p)
+    if tie is not None:
+        c = mix(c, mix(hexc('#5d4426'), hexc('#b8925c'), L3(tie[1])) * L3(.6 + .4 * dark), L3(tie[0]))
     cut = a.raw(name, p, n)
     if cut is None:
         return c
@@ -272,11 +77,11 @@ def disc(n=256, k=1.06):
     return x, y, np.hypot(x, y)
 
 
-def flesh_in(sk, X, Y, scale=230, lift=0.):
+def flesh_in(sk, X, Y, scale=230, lift=0., red=('#8a4037', '#bb6c5a')):
     at = lambda q, a, b: ndimage.map_coordinates(q, [b % 1024, a % 1024], order=1, mode='grid-wrap')
     v = at(sk.veins, 300 + X * scale, 420 + Y * scale)
     g = at(sk.fold, 90 + X * scale, 700 + Y * scale)
-    c = mix(hexc('#8a4037'), hexc('#bb6c5a'), L3(step(-1.7, 1.7, g * .7 + v * .35 + lift)))
+    c = mix(hexc(red[0]), hexc(red[1]), L3(step(-1.7, 1.7, g * .7 + v * .35 + lift)))
     fat = mix(hexc('#c99f78'), hexc('#ead3aa'), L3(step(-1.5, 1.5, v)))
     return c, fat, v
 
@@ -291,7 +96,13 @@ def bone_in(c, d, r):
 
 def inside(kind, sk, info):
     X, Y, s = disc()
-    c, fat, v = flesh_in(sk, X, Y)
+    bird = kind in BIRDS and 'bird' in info
+    c, fat, v = flesh_in(sk, X, Y, red=('#c08a68', '#dcb089') if bird else ('#8a4037', '#bb6c5a'))
+    if bird:                                                 # pale, long fibres, one round bone, its yellow skin all round
+        c = mix(c, fat, L3(step(1.2, 2.4, v + .5 * np.sin(X * 5 + 3 * np.sin(Y * 3))) * .5))
+        c = mix(c, hexc('#ecd08a'), L3(step(.90, .97, s + .02 * v)))
+        x, y, r = dict(breast=(0, -.56, .13), leg=(.02, .05, .17), wing=(0, .04, .20))[kind]
+        return bone_in(c, np.hypot(X - x, Y - y), r)
     if kind == 'tail':
         c = mix(fat, hexc('#d8b98c'), L3(step(.4, 1.8, np.abs(v)) * .5))
         return mix(c, hexc('#b98a63'), L3(step(.93, 1.0, s) * .5))
@@ -313,10 +124,11 @@ def inside(kind, sk, info):
         t = ((X - x0) * d[0] + (Y - y0) * d[1]) / long
         o = -(X - x0) * d[1] + (Y - y0) * d[0] - bend * np.sin(np.clip(t, 0, 1) * np.pi) + .018 * np.sin(t * 17)
         return np.exp(-(o / w) ** 2) * step(-.02, .10, t) * step(1.02, .90, t)
-    lines = dict(leg=[(-.12, .12, -.62, .74, .10), (.34, .02, .92, .20, -.12), (-.06, -.28, -.36, -.92, .12)],
-                 shoulder=[(-.24, .10, -.86, .34, .10), (.18, .02, .84, -.34, .12), (.02, .30, .20, .94, -.08)],
-                 neck=[(-.30, .10, -.90, .22, .12), (.30, .12, .88, .34, -.12), (.02, -.24, .06, -.92, .06)],
-                 saddle=[(-.26, .22, -.92, .06, -.20), (.26, .22, .92, .06, .20), (.0, .58, .02, .98, .02)])[kind]
+    # never more than two of them, and never one straight across from the other: three round a bone are a cross with a lost arm
+    lines = dict(leg=[(-.12, .12, -.62, .74, .10), (.12, -.26, .80, -.52, .14)],
+                 shoulder=[(-.24, .10, -.86, .34, .10), (.10, -.16, .50, -.80, .12)],
+                 neck=[(-.26, .20, -.72, .66, .10), (.24, -.02, .84, -.40, .14)],
+                 saddle=[(-.24, .26, -.92, -.04, -.20), (.20, .44, .62, .80, .10)])[kind]
     m = np.maximum.reduce([seam(*q) for q in lines])
     c = mix(c, fat, L3(np.clip(m * 1.1, 0, 1) * (.75 + .25 * np.tanh(v))))
     c = mix(c, fat, L3(step(1.9, 2.9, v) * .4))
@@ -369,18 +181,26 @@ def frame(z, up=(0, 1, 0)):
     return np.stack([x, np.cross(z, x), z], 1)               # its columns are the part's own axes
 
 
-def build(a, glb, mat, sk, only=None):
+# One picture for the whole animal, and where on it each part has its own: twice as high as wide, the skin above, below at the left the inside.
+# The free quarter beside the inside of a large one holds a small one
+SHEETS = dict(shoulder=(0, 0, 256), ribs=(256, 0, 256), saddle=(512, 0, 256), leg=(768, 0, 256), neck=(128, 256, 128), tail=(384, 256, 128))
+BIRDS = dict(breast=(0, 0, 256), leg=(128, 256, 128), wing=(256, 0, 128))
+
+
+def build(a, glb, mat, sk):
     fs = a.parts()
     plan = a.PLAN
     done = {'kind': a.name, 'parts': []}
+    low, high = np.full(3, 1e9), np.full(3, -1e9)            # of all of it
+    sheets = BIRDS if 'breast' in fs else SHEETS
+    sheet = np.zeros((512, max(x + w for x, _, w in sheets.values()), 3))
     every = []                                               # (name, side, function in the body's space)
     for name, (f, two) in fs.items():
         for side in ((1, -1) if two else (1,)):
             every.append((name, side, f if side > 0 else (lambda p, f=f: f(mirrored(p)))))
     for name, (f, two) in fs.items():
-        if only and name not in only:
-            continue
         q = plan[name]
+        sx, sy, sw = sheets[name]
         B, o = frame(q['z']), V(*q['at'])
         v, t = closed(f, q['lo'], q['hi'], q.get('cell', .5), q['tris'])
         # both halves end on the very same plane, and so does every joint: no dark gap down its back
@@ -389,6 +209,8 @@ def build(a, glb, mat, sk, only=None):
         for h in a.CUTS.values():
             off = a.along(v) - h
             v[:, 2] -= np.where(np.abs(off) < .28, off, 0)
+        for sd in ((1, -1) if two else (1,)):
+            low, high = np.minimum(low, (v * [sd, 1, 1]).min(0)), np.maximum(high, (v * [sd, 1, 1]).max(0))
         n = normals_of(f, v)
         others = [(i, g) for i, (m, sd, g) in enumerate(every) if not (m == name and sd == 1)]
         # triangles that look at a neighbour are cut flesh
@@ -399,8 +221,8 @@ def build(a, glb, mat, sk, only=None):
         up_ *= np.sign(np.einsum('ij,ij->i', up_, n[t[:, 0]]))[:, None]
         up_ /= np.maximum(np.linalg.norm(up_, axis=1, keepdims=True), 1e-9)
         cut = (gap.min(0) < .30) & (np.einsum('ij,ij->i', way, up_) < -.45)
-        cut |= (a.whole(mid) < -1.9) & ~a.room(name, mid)     # deep in the body, but not the wall of its empty chest
-        m, idx, uv = unwrap(v, t[~cut], 4, 256)
+        cut |= (a.whole(mid) < -1.9 * min(1, a.SEAM / 2.4)) & ~a.room(name, mid)     # deep in the body, but not the wall of its empty chest
+        m, idx, uv = unwrap(v, t[~cut], 4 if sw > 200 else 3, sw)
         P, N = v[m], n[m]
         U = np.stack([uv[:, 0], uv[:, 1] * .5], -1)
         if cut.any():
@@ -424,10 +246,10 @@ def build(a, glb, mat, sk, only=None):
             return coat(a, sk, name, q_, k, x['o'])
         on = U[:, 0] > -.5
         occ = np.ones(len(P))
-        occ[on] = occlusion(whole, P[on], N[on], 2.4)
+        occ[on] = occlusion(whole, P[on], N[on], a.SEAM)
         if name == 'ribs':                                   # the empty chest is no black hole
-            occ = np.maximum(occ, .62)
-        skin = bake((256, 256), uv, idx[(U[idx][:, :, 0] > -.5).all(1)], dict(p=P, n=N, o=occ), paint)
+            occ = np.maximum(occ, a.ROOM)
+        skin = bake((sw, sw), uv, idx[(U[idx][:, :, 0] > -.5).all(1)], dict(p=P, n=N, o=occ), paint)
         # its own space, metres
         own = lambda p: (p - o) @ B
         P1, N1_ = np.round(own(P) / 100, 6), N @ B
@@ -435,7 +257,7 @@ def build(a, glb, mat, sk, only=None):
         ax = q.get('axis', 2)
         lo, hi = P1[:, ax].min(), P1[:, ax].max()
         other = [k for k in range(3) if k != ax]
-        spine, g0 = [], np.stack(np.meshgrid(np.linspace(-.2, .2, 81), np.linspace(-.25, .25, 101), indexing='ij'), -1)
+        spine, g0 = [], np.stack(np.meshgrid(*[np.linspace(P1[:, i].min() - .002, P1[:, i].max() + .002, 91) for i in other], indexing='ij'), -1)
         for h in np.linspace(lo, hi, 16):
             h = np.clip(h, lo + (hi - lo) * .03, hi - (hi - lo) * .03)
             c3 = np.zeros(g0.shape[:2] + (3,))
@@ -451,11 +273,11 @@ def build(a, glb, mat, sk, only=None):
             spine[:, 2] = spine[:, 2].max()
             spine[:, 0] = ndimage.gaussian_filter1d(spine[:, 0], 1.0, mode='nearest')
         info = dict(thick=spine[:, 2].max() * 100 * q.get('wide', (1, 1))[0], long=spine[:, 2].max() * 100, ribs=a.RIBS, span=.93)
+        if sheets is BIRDS:
+            info['bird'] = True
         inner = inside(name, sk, info)
-        sheet = np.zeros((512, 256, 3))
-        sheet[:256] = skin
-        sheet[256:, :128] = np.asarray(ndimage.zoom(inner, (1, .5, 1), order=1))
-        picture(os.path.join(OUT, '%s_%s.png' % (a.name, name)), sheet)
+        sheet[sy:sy + sw, sx:sx + sw] = skin
+        sheet[sy + sw:sy + 2 * sw, sx:sx + sw // 2] = np.asarray(ndimage.zoom(inner, (sw / 256, sw / 512, 1), order=1))
         # where it browns
         cells = net(P1, N1_, idx, spine, (lo, hi), ax, q.get('wide', (1, 1)), lambda p: p * 100 @ B.T + o, others)
         for side in ((1, -1) if two else (1,)):
@@ -470,20 +292,21 @@ def build(a, glb, mat, sk, only=None):
             vol = np.einsum('ij,ij->i', z[:, 0], np.cross(z[:, 1], z[:, 2])).sum() / 6
             flip = lambda w: [round(float(w[0] * side), 4), round(float(w[1]), 4), round(float(w[2]), 4)]
             sp = spine * [side, 1, 1]
-            order = [i for i, (m_, sd, _) in enumerate(every)]
-            seen = [every[i][:2] for i in cells[2]] if False else None
             cover = [-1 if i < 0 else next(j for j, (m_, sd, _) in enumerate(every) if m_ == every[i][0] and sd == (every[i][1] * side if fs[every[i][0]][1] else 1)) for i in cells[2]]
             ang = [((AROUND // 2 - 1 - i) % AROUND) if side < 0 else i for i in range(AROUND)]       # in the mirror the places run the other way round
             pick = [j * AROUND + ang[i] for j in range(ALONG) for i in range(AROUND)]
-            joint, out = own(V(*q['joint'])) / 100, V(*q['out']) @ B
-            d = dict(name=me, model='%s_%s' % (a.name.title(), me), paint='%s_%s.png' % (a.name, name), axis=ax, wide=list(map(float, q.get('wide', (1, 1)))),
+            d = dict(name=me, model='%s_%s' % (a.name.title(), me), sheet=[round(k, 5) for k in (sx / sheet.shape[1], sy / 512, sw / sheet.shape[1], sw / 256)], axis=ax, wide=list(map(float, q.get('wide', (1, 1)))),
                      ends=[round(float(lo), 4), round(float(hi), 4)], volume=float('%.4g' % vol), spine=np.round(sp, 4).tolist(),
-                     at=np.round(o2 / 100, 4).tolist(), basis=np.round(B2.T.reshape(-1), 5).tolist(), joint=flip(joint), out=flip(out),
+                     at=np.round(o2 / 100, 4).tolist(), basis=np.round(B2.T.reshape(-1), 5).tolist(), 
                      spot=np.round(cells[0][pick] * [side, 1, 1], 4).tolist(), face=np.round(cells[1][pick] * [side, 1, 1], 3).tolist(), cover=[cover[k] for k in pick])
+            if 'joint' in q:                                 # the body of a bird has none: everything else hangs on it
+                d['joint'], d['out'] = flip(own(V(*q['joint'])) / 100), flip(V(*q['out']) @ B)
             if 'bone' in q:
                 d['bone'] = [flip(own(V(*w)) / 100) for w in q['bone']]
             done['parts'].append(d)
             print('%-11s %4d triangles, %4d points, %5.0f cm3, %s to %s' % (me, len(t2), len(v2), vol * 1e6, (v2.min(0) * 100).round(1), (v2.max(0) * 100).round(1)))
+    picture(os.path.join(OUT, a.name + '.png'), sheet)
+    done['lo'], done['hi'] = np.round(low / 100, 4).tolist(), np.round(high / 100, 4).tolist()
     with open(os.path.join(OUT, a.name + '.json'), 'w') as f:
         json.dump(done, f, separators=(',', ':'))
     print(a.name, 'weighs %.1f kg' % sum(p['volume'] * 1050 for p in done['parts']))
@@ -589,30 +412,30 @@ def look(f, at, path, lo, hi, paint=None, w=640, h=300, wide=70.):
 
 
 if __name__ == '__main__' and len(sys.argv) > 3 and sys.argv[3] == 'look':
-    s = Sheep()
-    lo, hi = (-22, -20, -60), (22, 20, 70)
+    s = Sized(ALL[sys.argv[5] if len(sys.argv) > 5 else 'sheep']())
+    far = 26. if hasattr(s.a, 'BREAST') else 78.
+    lo, hi = (-far * .3, -far * .28, -far * .86), (far * .3, far * .28, far)
     out = sys.argv[4]
     sk, fs = Skin(), s.parts()
 
     def paint(p, n):
         q = [(name, sd, (f if sd > 0 else (lambda p, f=f: f(mirrored(p))))(p)) for name, (f, two) in fs.items() for sd in ((1, -1) if two else (1,))]
         who = np.array([g for _, _, g in q]).argmin(0)
-        o, c = occlusion(s.whole, p, n, 2.4), np.zeros(p.shape)
+        o, c = occlusion(s.whole, p, n, s.SEAM), np.zeros(p.shape)
         for i, (name, _, _) in enumerate(q):
             m = who == i
             if m.any():
                 c[m] = coat(s, sk, name, p[m], n[m], o[m])
         return c
     for name, at in dict(side=(1, .25, .0), top=(.02, 1, 0), rear=(.45, .75, .8), behind=(0, .5, 1), front=(.45, .7, -.8), ahead=(0, .6, -1), under=(.6, -.7, -.3)).items():
-        look(s.whole, at, out + '_' + name + '.png', lo, hi, paint)
+        look(s.whole, at, out + '_' + name + '.png', lo, hi, paint, wide=far)
     sys.exit()
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     skin = Skin()
-    for a in (Sheep(),):
-        if len(sys.argv) > 3 and a.name not in sys.argv[3:]:
-            continue
+    for a in (sys.argv[3:] or ALL):
+        a = Sized(ALL[a]())
         glb = Glb()
         build(a, glb, glb.material('Animal'), skin)
         cords(a, glb, glb.material('Cords'))

@@ -1,14 +1,15 @@
 class_name Animals
 extends Node3D
-## Whole animals. A raw one lies on the bench beside the spit. Both hands carry it: on to the spit, where it turns with the bar and roasts from the skin
-## inwards, or to a table. Raw or roasted, the cleaver takes it apart, and every part is a food like any other from then on.
+## Whole animals. The raw ones lie on their cart. One carries one to the spit, where it turns with the bar and roasts from the skin inwards, or to the bench
+## or a table. As many hang side by side as the bar has room for. Raw or roasted, the cleaver takes them apart, and every part is a food like any other then.
 ##
-## Who does what: animal.gd is what the parts hang on, limb.gd a part, crust.gd what the fire did to it, bench.gd the bench. Which animals there are
-## stands in part.gd. The spit belongs to spit/, the cutting to cutting/. Every device cooks for itself, the host's crust counts.
+## Who does what: animal.gd is what the parts hang on, limb.gd a part, crust.gd what the fire did to it, bench.gd the bench, cart.gd the cart and what lies
+## where on it. Which animals there are stands in part.gd. The spit belongs to spit/, the cutting to cutting/. Every device cooks for itself, the host's crust counts.
 
-const FIRST := 39300                         # numbers of the first animal and its parts. Those that come later get new ones from the host
+const FIRST := 39300                         # numbers of the first animal and its parts, ten for each place on the cart. Those that come later get new ones from the host
 const CLEAVER := FIRST + 90                  # the one in the slit of the bench
-const SOON := 25.0                           # seconds until another one is brought when the last is gone
+const SOON := 25.0                           # seconds until another one is brought where one was taken
+const MOST := 12                             # so many there may be at once
 const STEP := 0.12                           # each part looks at the fire this often, one after the other
 const TELL := 0.25
 const JUDGE := 0.5
@@ -16,6 +17,7 @@ const TURN := Basis(Vector3.UP, PI)
 
 var kitchen: Kitchen
 var bench: AnimalBench
+var cart: AnimalCart
 var all: Array[Animal] = []
 var _mount: Mount                            # what hangs on the spit
 var _next := 0                               # whose turn it is to be cooked
@@ -24,22 +26,24 @@ var _now := 0.0
 var _tell := 0.0
 var _told := 0
 var _judge := 0.0
-var _gone := 0.0
+var _gone: Array[float] = []                 # how long each place on the cart has been empty
+var _looks := 0.0
 var _drip := 0.0
 var _hands := -1.0                           # when the free hand has caught something
+var _bar := StaticBody3D.new()               # thicker than the bar, so that one can mean it with an animal in hand. Only a look can find it, and only then
 var _loose: Array[Limb] = []                 # what came off: none of it falls from the bench
 
 
-## the animal as the spit knows it
+## the animals on the bar as the spit knows them
 class Mount:
 	extends Node3D
-	var animal: Animal
+	var animals: Array[Animal] = []
 
 	func heavy() -> float:
-		return animal.kilos()
+		return animals.reduce(func(g: float, a: Animal) -> float: return g + a.kilos(), 0.0)
 
 	func wide() -> float:
-		return 0.20
+		return animals.reduce(func(w: float, a: Animal) -> float: return maxf(w, a.card.wide), 0.0)
 
 	func turned(_a: float, _dt: float) -> void:
 		pass
@@ -55,29 +59,46 @@ static func plan(kind: String) -> Array:
 
 func _ready() -> void:
 	bench = AnimalBench.make()
-	add_child(bench)
-	kitchen.tables.append(bench)
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://look/scan.gdshader")
-	for i in 3:
-		m.set_shader_parameter("tile_" + "abc"[i], load("res://assets/scans/%s.png" % ["wood", "log_end", "bark"][i]))
-	for n in kitchen.get_parent().get_children():
-		if n is Clearing and n.night:
-			n.night.lit(m)
-	var look := Paint.part("res://animals/bench.glb", "Bench")
-	look.material_override = m
-	look.layers = 2
-	bench.add_child(look)
-	for x: float in [-0.42, 0.0, 0.42]:
-		var p := bench.to_global(Vector3(x, 0, 0))
-		kitchen.blocks.append(Vector3(p.x, p.z, 0.25))
+	cart = AnimalCart.make()
+	const SCANS := "res://assets/scans/%s.png"
+	_stands(bench, "Bench", [SCANS % "wood", SCANS % "log_end", SCANS % "bark"], [-0.42, 0.0, 0.42], 0.25)
+	_stands(cart, "Cart", [SCANS % "wood", "res://animals/straw.png", SCANS % "log_end"], [-0.50, 0.0, 0.50], 0.50)
 	var cuts := kitchen.get_node_or_null("Cuts")
 	if cuts:
 		cuts.off_body.connect(_came_off)
 	kitchen.child_entered_tree.connect(_new_piece)
+	var thick := CollisionShape3D.new()
+	thick.shape = BoxShape3D.new()
+	thick.shape.size = Vector3(2.0, 0.34, 0.30)
+	_bar.add_child(thick)
+	_bar.collision_layer = 0
+	_bar.collision_mask = 0
+	add_child(_bar)
 	if Cards.all.has("cleaver"):
 		kitchen.make("cleaver", CLEAVER, bench.slit()).shelve(true)
-	_bring("sheep", range(FIRST, FIRST + 10), _on_bench())
+	for i in AnimalCart.SLOTS.size():
+		_gone.append(0.0)
+		_bring(AnimalCart.SLOTS[i][0], range(FIRST + i * 10, FIRST + i * 10 + 10), cart.slot(i))
+
+
+## a table of mine and its look
+func _stands(t: Table, name_: String, tiles: Array, blocks: Array, r: float) -> void:
+	add_child(t)
+	kitchen.tables.append(t)
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://look/scan.gdshader")
+	for i in 3:
+		m.set_shader_parameter("tile_" + "abc"[i], load(tiles[i]))
+	for n in kitchen.get_parent().get_children():
+		if n is Clearing and n.night:
+			n.night.lit(m)
+	var look := Paint.part("res://animals/%s.glb" % name_.to_lower(), name_)
+	look.material_override = m
+	look.layers = 2
+	t.add_child(look)
+	for x: float in blocks:
+		var p := t.to_global(Vector3(x, 0, 0))
+		kitchen.blocks.append(Vector3(p.x, p.z, r))
 
 
 func _exit_tree() -> void:
@@ -118,11 +139,12 @@ func _hang(a: Animal, i: int, l: Limb) -> void:
 	l.process_priority = 0
 
 
-func _on_bench() -> Transform3D:
-	return bench.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, AnimalBench.TOP + 0.135, 0.0))
+func _on_bench(it: Item) -> Transform3D:
+	return bench.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, AnimalBench.TOP + float(it.card.low) - 0.018, 0.0))
 
 
-func _new_one(kind: String) -> void:
+func _new_one(slot: int) -> void:
+	var kind: String = AnimalCart.SLOTS[slot][0]
 	var ids := []
 	for i in plan(kind).size() + 1:
 		ids.append(kitchen.new_id())
@@ -130,15 +152,15 @@ func _new_one(kind: String) -> void:
 	for i: int in ids:
 		kitchen.by_id.erase(i)
 	if _friends():
-		_say_new.rpc(kind, ids)
-	_say_new(kind, ids)
+		_say_new.rpc(slot, ids)
+	_say_new(slot, ids)
 
 
 @rpc("authority", "reliable", "call_remote", 4)
-func _say_new(kind: String, ids: Array) -> void:
+func _say_new(slot: int, ids: Array) -> void:
 	if ids.any(func(i: int) -> bool: return kitchen.thing(i) != null):
 		return
-	var a := _bring(kind, ids, _on_bench())
+	var a := _bring(AnimalCart.SLOTS[slot][0], ids, cart.slot(slot))
 	Sfx.play("soft", a.global_position, 0.7, 0.6)
 
 
@@ -152,10 +174,14 @@ func home_for(it: Item, hit: Dictionary) -> Variant:
 		return null
 	var c: Object = hit.collider
 	var s := spit()
-	if s and s.here and (c == s.stones or c == s.wheel or _near_bar(hit.position)):
-		return _over_bar(it) if s.is_free() or s.load_ != _mount else null
-	if c is Node and bench.is_ancestor_of(c) and _bench_free(it):
-		return _on_bench()
+	if s and s.here and (c == _bar or c == s.stones or c == s.wheel or _near_bar(hit.position)):
+		var x := room_at(it, s.to_local(hit.position).x)
+		return _over_bar(it, x) if x < 9.0 else null
+	if c is Node and bench.is_ancestor_of(c) and it.card.has("two") and _is_free(bench, it):
+		return _on_bench(it)
+	if c is Node and cart.is_ancestor_of(c) or c is Limb and c.on_body in all and cart.gap(Vector2(hit.position.x, hit.position.z)) <= 0.0:
+		var i := free_slot(it, hit.position)
+		return cart.slot(i) if i >= 0 else null
 	return null
 
 
@@ -164,42 +190,107 @@ func _near_bar(p: Vector3) -> bool:
 	return absf(q.x) < 1.2 and absf(q.z) < 0.62 and q.y > 0.1
 
 
-func _bench_free(but: Item) -> bool:
+func _is_free(t: Table, but: Item) -> bool:
 	for a in all:
-		if a != but and not a.holders and bench.gap(Vector2(a.global_position.x, a.global_position.z)) <= 0.0:
+		if a != but and not a.holders and a.seat_on == null and a.global_position.y < t.top + 0.5 and t.gap(Vector2(a.global_position.x, a.global_position.z)) <= 0.0:
 			return false
 	return true
 
 
+## the nearest place on the cart where one of its kind is missing, or -1
+func free_slot(it: Item, p: Vector3) -> int:
+	var best := -1
+	var near := 9.0
+	for i in AnimalCart.SLOTS.size():
+		if AnimalCart.SLOTS[i][0] != it.kind or not _slot_free(i, it):
+			continue
+		var d := cart.slot(i).origin.distance_to(p)
+		if d < near:
+			near = d
+			best = i
+	return best
+
+
+func _slot_free(i: int, but: Item = null) -> bool:
+	var p := cart.slot(i).origin
+	return not all.any(func(a: Variant) -> bool: return is_instance_valid(a) and a != but and a.holders.is_empty() and a.seat_on == null and a.global_position.distance_to(p) < 0.12)
+
+
+## Where along the bar it would hang, as near as can be to where one points. The others move over if there is room for all. 9: there is none
+func room_at(it: Item, x: float) -> float:
+	return squeezed(it, x).get(it.id, 9.0)
+
+
+## number of each animal on the bar -> where along it, with this one among them. A large one wants to hang in the middle. {}: they don't fit
+func squeezed(it: Item, x: float) -> Dictionary:
+	var s := spit()
+	var line := [[0.0 if it.card.has("two") else x, it]]
+	if s.load_ == _mount and _mount:
+		for a in turning():
+			if a != it:
+				line.append([a.slide, a])
+	elif not s.is_free() and kitchen.get_node_or_null("Shawarma") == null:
+		return {}
+	line.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var gap := func(i: int) -> float: return line[i][1].card.long + line[i + 1][1].card.long + 0.012
+	for i in line.size() - 1:
+		line[i + 1][0] = maxf(line[i + 1][0], line[i][0] + gap.call(i))
+	var last := line.size() - 1
+	line[last][0] = minf(line[last][0], Spit.FREE - line[last][1].card.long)
+	for i in range(last - 1, -1, -1):
+		line[i][0] = minf(line[i][0], line[i + 1][0] - gap.call(i))
+	line[0][0] = maxf(line[0][0], line[0][1].card.long - Spit.FREE)
+	for i in last:
+		if line[i + 1][0] < line[i][0] + gap.call(i) - 0.0001:
+			if i + 1 == last and line[last][0] >= Spit.FREE - line[last][1].card.long - 0.0001:
+				return {}
+			line[i + 1][0] = line[i][0] + gap.call(i)
+	if line[last][0] > Spit.FREE - line[last][1].card.long + 0.0001:
+		return {}
+	var out := {}
+	for l: Array in line:
+		out[l[1].id] = l[0]
+	return out
+
+
 ## with the bar through it, its back up, its neck towards the wheel or away from it, as it is held
-func _over_bar(it: Item) -> Transform3D:
+func _over_bar(it: Item, x := 0.0) -> Transform3D:
 	var s := spit()
 	var b := (s.global_basis * Basis(Vector3.UP, PI * 0.5)).orthonormalized()
 	if it.global_basis.z.dot(b.z) < 0.0:
 		b = b * TURN
-	return Transform3D(b, s.to_global(Vector3(0, Spit.HIGH, 0)))
+	return Transform3D(b, s.to_global(Vector3(x, _bar_for(it), 0)))
+
+
+## so high the bar is with this one on it
+func _bar_for(it: Item) -> float:
+	return maxf(spit().high if _mount and spit().load_ == _mount else Spit.LOW, Spit.HIGH if float(it.card.wide) > 0.17 else Spit.LOW)
 
 
 ## a hand has let go of it here
 func put_down(a: Animal) -> void:
 	var s := spit()
 	var to := a.global_transform
-	if s and (s.is_free() or s.load_ != _mount) and to.origin.distance_to(s.to_global(Vector3(0, Spit.HIGH, 0))) < 0.05:
-		var back := to.basis.z.dot((s.global_basis * Basis(Vector3.UP, PI * 0.5)).z) < 0.0
-		if _friends():
-			_say_on.rpc(a.id, s.angle, back)
-		_put_on(a, s.angle, back)
-	elif to.origin.distance_to(_on_bench().origin) < 0.08:
+	if s:
+		var q := s.to_local(to.origin)
+		if absf(q.y - _bar_for(a)) < 0.05 and absf(q.z) < 0.05 and absf(q.x) < Spit.FREE and (s.is_free() or s.load_ != _mount or absf(room_at(a, q.x) - q.x) < 0.03):
+			var back := to.basis.z.dot((s.global_basis * Basis(Vector3.UP, PI * 0.5)).z) < 0.0
+			var where := squeezed(a, q.x)
+			if _friends():
+				_say_on.rpc(a.id, s.angle, back, where)
+			_put_on(a, s.angle, back, where)
+			return
+	if to.origin.distance_to(_on_bench(a).origin) < 0.08 or AnimalCart.SLOTS.size() > range(AnimalCart.SLOTS.size()).filter(func(i: int) -> bool: return to.origin.distance_to(cart.slot(i).origin) >= 0.05).size():
 		if _friends():
 			_say_lies.rpc(a.id)
 		_say_lies(a.id)
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
-func _say_on(id: int, angle: float, back: bool) -> void:
+func _say_on(id: int, angle: float, back: bool, where: Dictionary) -> void:
 	var a := kitchen.thing(id) as Animal
-	if a and is_finite(angle):
-		_put_on(a, angle, back)
+	if a and is_finite(angle) and where.has(id) and where.values().all(func(x: Variant) -> bool: return x is float and absf(x) < Spit.FREE):
+		_put_on(a, angle, back, where)
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
@@ -209,18 +300,24 @@ func _say_lies(id: int) -> void:
 		a.shelve(true)
 
 
-func _put_on(a: Animal, angle: float, back: bool) -> void:
+func _put_on(a: Animal, angle: float, back: bool, where: Dictionary) -> void:
 	var s := spit()
-	if s == null or _mount and s.load_ == _mount:
+	if s == null or a.seat_on:
 		return
-	if not s.is_free() and not _clear():
-		return
-	_mount = Mount.new()
-	_mount.animal = a
+	if s.load_ != _mount or _mount == null:
+		if not s.is_free() and not _clear():
+			return
+		_mount = Mount.new()
 	var seat := Node3D.new()
-	seat.basis = Basis(Vector3.BACK, -angle) * (TURN if back else Basis())
 	_mount.add_child(seat)
-	s.put_on(_mount)
+	_mount.animals.append(a)
+	for b in turning():                                         # the axle's own Z runs along the bar, as the spit's X does
+		b.slide = where.get(b.id, b.slide)
+	seat.transform = Transform3D(Basis(Vector3.BACK, -angle) * (TURN if back else Basis()), Vector3(0, 0, a.slide))
+	if s.load_ == _mount:
+		s._loaded()                                             # it may have to hang higher now
+	else:
+		s.put_on(_mount)
 	a.seat_on = seat
 	a.skin.visible = true
 	a.settle()
@@ -239,22 +336,38 @@ func taken(a: Animal) -> void:
 	a.skin.visible = false
 	if a.seat_on == null:
 		return
+	var seat := a.seat_on
 	a.seat_on = null
 	a.fire = 0.0
-	var s := spit()
-	if s and _mount and s.load_ == _mount:
-		s.take_off()
 	if _mount:
+		_mount.animals.erase(a)
+	if is_instance_valid(seat):
+		seat.queue_free()
+	var s := spit()
+	if _mount and _mount.animals.is_empty():
+		if s and s.load_ == _mount:
+			s.take_off()
 		_mount.queue_free()
-	_mount = null
+		_mount = null
+	elif s and _mount and s.load_ == _mount:
+		s._loaded()
 	for l in a.limbs:
 		if is_instance_valid(l):
 			l.set_fire(0.0)
 	a.settle()
 
 
+## all that hang on the bar
+func turning() -> Array[Animal]:
+	if _mount == null:
+		return [] as Array[Animal]
+	return _mount.animals.filter(func(a: Variant) -> bool: return is_instance_valid(a))
+
+
+## the first of them, or null
 func on_spit() -> Animal:
-	return _mount.animal if _mount and is_instance_valid(_mount.animal) else null
+	var t := turning()
+	return t[0] if t else null
 
 
 # ------------------------------------------------------------ over the fire
@@ -285,9 +398,14 @@ func _keep(l: Limb) -> void:
 
 func _process(dt: float) -> void:
 	_now += dt
-	var a := on_spit()
-	if a:
-		_roast(a, dt)
+	if _mount:
+		for a in turning():                                     # who has to make room slides along the bar
+			a.seat_on.position.z = move_toward(a.seat_on.position.z, a.slide, dt * 0.9)
+		_roast(dt)
+	_looks -= dt
+	if _looks < 0.0:
+		_looks = 0.2
+		_fold()
 	var tool := kitchen.thing(CLEAVER)
 	if tool and tool.holders.is_empty() and not tool.shelved and tool.carrier == null and tool.global_position.distance_to(bench.slit().origin) < 0.02:
 		tool.global_transform = bench.slit()
@@ -295,36 +413,61 @@ func _process(dt: float) -> void:
 	if not kitchen.host():
 		return
 	all = all.filter(func(x: Variant) -> bool: return is_instance_valid(x) and not x.is_queued_for_deletion())
-	_gone = 0.0 if all else _gone + dt
-	if _gone > SOON and _bench_free(null) and not kitchen.items.any(func(it: Item) -> bool: return it.holders.is_empty() and bench.gap(Vector2(it.global_position.x, it.global_position.z)) <= 0.0 and it.global_position.y < bench.top + 0.4):
-		_gone = 0.0
-		_new_one("sheep")
+	for i in _gone.size():
+		_gone[i] = _gone[i] + dt if _slot_free(i) else 0.0
+		if _gone[i] > SOON and all.size() < MOST and not _something_lies_at(cart.slot(i).origin):
+			_gone[i] = 0.0
+			_new_one(i)
+
+
+func _something_lies_at(p: Vector3) -> bool:
+	return kitchen.items.any(func(it: Item) -> bool: return it.holders.is_empty() and it.global_position.distance_squared_to(p) < 0.04)
+
+
+## Raw ones that only lie there are drawn in one go. Whoever has the blade in hand sees their parts, and so does everybody once something was cut
+func _fold() -> void:
+	var blade := false
+	var one := false
+	for h in kitchen.my_cook().hands if kitchen.my_cook() else []:
+		blade = blade or h.held != null and h.held.kind in ["cleaver", "knife"]
+		one = one or h.held is Animal
+	_bar.collision_layer = Item.CARRIED if one and spit() and spit().here else 0
+	if one and spit():
+		_bar.global_transform = Transform3D(spit().global_basis.orthonormalized(), spit().to_global(Vector3(0, spit().high + 0.02, 0)))
+	for a: Variant in all:
+		if is_instance_valid(a):
+			a.fold(not blade and a.seat_on == null and a.is_new())
 
 
 ## one part after the other
-func _roast(a: Animal, dt: float) -> void:
+func _roast(dt: float) -> void:
 	var s := spit()
-	if s == null or a.limbs.is_empty():
+	var parts := []                                             # [animal, which of its parts]
+	for a in turning():
+		for i in a.limbs.size():
+			if is_instance_valid(a.limbs[i]) and a.limbs[i].on_body == a:
+				parts.append([a, a.limbs[i]])
+	if s == null or parts.is_empty():
 		return
-	_next = (_next + 1) % a.limbs.size()
-	var l: Limb = a.limbs[_next] if is_instance_valid(a.limbs[_next]) else null
-	if l and l.on_body == a:
-		var secs: float = _now - _cooked.get(l.id, _now)
-		if secs >= STEP or not _cooked.has(l.id):
-			_cooked[l.id] = _now
-			_cook(a, l, s, minf(secs, 1.0))
+	_next = (_next + 1) % parts.size()
+	var a: Animal = parts[_next][0]
+	var l: Limb = parts[_next][1]
+	var secs: float = _now - _cooked.get(l.id, _now)
+	if secs >= STEP or not _cooked.has(l.id):
+		_cooked[l.id] = _now
+		_cook(a, l, s, minf(secs, 1.0))
 	if kitchen.host():
 		_tell += dt
 		if _tell > TELL and _friends():
 			_tell = 0.0
-			_told = (_told + 1) % a.limbs.size()
-			var o: Limb = a.limbs[_told] if is_instance_valid(a.limbs[_told]) else null
-			if o and o.crust.touched:
+			_told = (_told + 1) % parts.size()
+			var o: Limb = parts[_told][1]
+			if o.crust.touched:
 				_say_crust.rpc(o.id, o.crust.pack())
 		_judge += dt
-		if _judge > JUDGE / a.limbs.size():
+		if _judge > JUDGE / parts.size():
 			_judge = 0.0
-			if l and l.on_body == a and l.crust.touched:
+			if l.crust.touched:
 				_say_done(l)
 
 
@@ -480,7 +623,7 @@ func pack() -> Dictionary:
 			var ids := []
 			for l in a.limbs:
 				ids.append(l.id if is_instance_valid(l) and l.on_body == a else -1)
-			out.animals.append([a.kind, a.id, ids, a.shelved, a.seat_on != null, spit().angle if a.seat_on else 0.0, a.seat_on.transform.basis if a.seat_on else Basis()])
+			out.animals.append([a.kind, a.id, ids, a.shelved, Transform3D(a.seat_on.basis, Vector3(0, 0, a.slide)) if a.seat_on else null])
 	var seen: Array[RoastCrust] = []
 	for it in kitchen.items:
 		if it is Limb and it.crust.touched:
@@ -509,10 +652,10 @@ func unpack(w: Dictionary) -> void:
 				_hang(a, i, l)
 		all.append(a)
 		a.shelve(n[3])
-		if n[4]:
-			_put_on(a, 0.0, false)
+		if n[4] != null:
+			_put_on(a, 0.0, false, {a.id: n[4].origin.z})
 			if a.seat_on:
-				a.seat_on.basis = n[6]
+				a.seat_on.transform = n[4]
 	for n: Array in w.crusts:
 		var c := RoastCrust.new()
 		c.unpack(n[0])
@@ -523,13 +666,25 @@ func unpack(w: Dictionary) -> void:
 				l.had = l.by_crust()[0]
 
 
-## starting over: a whole raw one lies on the bench. Only the host is asked
+## starting over: raw ones lie on the cart, each in its place. Only the host is asked
 func tidy() -> void:
-	if all.size() == 1 and all[0].shelved and all[0].left_on() == all[0].plan.size() and not all[0].limbs.any(func(l: Limb) -> bool: return l.crust.touched):
-		return
 	for it in kitchen.items.duplicate():
-		if it is Limb or it is Animal:
+		if it is Limb and it.on_body == null:
 			kitchen.vanish(it)
+	var seen := []
+	for a: Variant in all.duplicate():
+		if not is_instance_valid(a) or a.is_queued_for_deletion():
+			continue
+		var i := range(AnimalCart.SLOTS.size()).filter(func(n: int) -> bool: return not n in seen and a.kind == AnimalCart.SLOTS[n][0] and a.global_position.distance_to(cart.slot(n).origin) < 0.02)
+		if i and a.shelved and a.is_new():
+			seen.append(i[0])
+			continue
+		for l: Variant in a.limbs:
+			if is_instance_valid(l) and l.on_body == a:
+				kitchen.vanish(l)
+		kitchen.vanish(a)
 	_loose.clear()
-	_gone = 0.0
-	_new_one("sheep")
+	for i in AnimalCart.SLOTS.size():
+		if not i in seen:
+			_gone[i] = 0.0
+			_new_one(i)

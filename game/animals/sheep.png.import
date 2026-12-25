@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c4qgdw21giro"
-path="res://.godot/imported/sheep_tail.png-e8681f910d46116736ada49f75b0b3e3.ctex"
+uid="uid://xf0bhh7v4olp"
+path="res://.godot/imported/sheep.png-bd6c8ae881d625b7e9a29780a9e58cff.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://animals/sheep_tail.png"
-dest_files=["res://.godot/imported/sheep_tail.png-e8681f910d46116736ada49f75b0b3e3.ctex"]
+source_file="res://animals/sheep.png"
+dest_files=["res://.godot/imported/sheep.png-bd6c8ae881d625b7e9a29780a9e58cff.ctex"]
 
 [params]
 

@@ -1,20 +1,31 @@
 extends RefCounted
-## Whole animals: raw on the bench beside the spit, roasted on it, taken apart before or after. See core/plugs.gd and animals/README.md.
+## Whole animals: raw on their cart, roasted on the spit, taken apart before or after. See core/plugs.gd and animals/README.md.
 ## Everything here is worked out from one file for each animal, made by tools/art/animals.py. Another animal: one more line in SPECIES.
 
 var title := "Animals"
 var node := "res://animals/animals.gd"
-var gift := {id = "sheep", price = 130, look = "Spit", parts = ["Spit", "Animals"], makes = ["roast"], stands = Vector3(-6.15, 0.0, 4.85), say = "A whole sheep. It is heavy, bring your other hand too."}
+## it was a sheep alone once, so that is what saved games call it
+var gift := {id = "sheep", price = 130, look = "Spit", parts = ["Spit", "Animals"], makes = ["roast"], stands = Vector3(-7.30, 0.5, 3.45), say = "All of them at once. The cart was easier than the dog."}
 
-## the animal and what its meat is called in the kitchen. `holds`: which part carries which others; when it comes off, they do too
+## the animal, what its meat is called in the kitchen, and what it tastes like there (cooking/larder.gd; a part that is something else says so).
+## `holds`: which part carries which others; when it comes off, they do too. `dark`, `light`: what its dark and light places turn into when it is done.
+## `shade`: the light on it away from the lanterns. The usual warm shade would make pale fat orange or pink
+const RED := {dark = Color(0.27, 0.125, 0.06), light = Color(0.66, 0.47, 0.29), out = Color(0.62, 0.38, 0.26), shade = Vector3(0.33, 0.29, 0.225)}
+const BIRD := {dark = Color(0.44, 0.23, 0.09), light = Color(0.86, 0.68, 0.42), out = Color(0.86, 0.74, 0.46), shade = Vector3(0.36, 0.28, 0.18)}
+const FOUR_LEGS := {ribs = ["shoulder"], ribs_b = ["shoulder_b"], saddle = ["leg", "leg_b", "tail"]}
 const SPECIES := {
-	sheep = {meat = "lamb", sound = "soft", holds = {ribs = ["shoulder"], ribs_b = ["shoulder_b"], saddle = ["leg", "leg_b", "tail"]}},
+	sheep = {meat = "lamb", tastes = {all = "lamb", ribs = "lamb_ribs", tail = "tail_fat"}, holds = FOUR_LEGS, look = RED},
+	goat = {meat = "goat", tastes = {all = "lamb", ribs = "lamb_ribs"}, holds = FOUR_LEGS, look = RED},
+	calf = {meat = "veal", tastes = {all = "beef"}, holds = FOUR_LEGS, look = RED},
+	hen = {meat = "chicken", tastes = {all = "chicken"}, holds = {}, look = BIRD},
+	duck = {meat = "duck", tastes = {all = "chicken"}, holds = {}, look = BIRD},
 }
 const DIR := "res://animals/"
 
 var cards := {}
 var foods := {}
 var shapes := {}
+var same := {}                                               # for the larder: this is only another word for that
 
 
 func _init() -> void:
@@ -26,16 +37,21 @@ func _read(s: String, about: Dictionary) -> void:
 	var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + s + ".json"))
 	var plan := []
 	var all := 0.0
+	var paint: String = DIR + s + ".png"
+	var look: Dictionary = about.look
 	var names: Array = file.parts.map(func(p: Dictionary) -> String: return p.name)
 	for p: Dictionary in file.parts:
 		var k: String = about.meat + "_" + p.name
-		var paint: String = DIR + p.paint
 		var grams: float = p.volume * 1050.0
 		all += grams
-		cards[k] = {model = p.model, file = DIR + s + ".glb", paint = paint, own = DIR + "limb.gd", mass = snappedf(grams, 0.01), sound = about.sound, food = true, goes_in = true, any_way = true,
+		cards[k] = {model = p.model, file = DIR + s + ".glb", paint = paint, own = DIR + "limb.gd", mass = snappedf(grams, 0.01), sound = "soft", food = true, goes_in = true, any_way = true,
 			solid = _solid(p), grips = _grips(p)}
-		foods[k] = {axis = int(p.axis), hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = Color(0.62, 0.38, 0.26), juice = 0.55, density = 1050.0, spray = 0.0,
-			sound = "meat", browns = 1.0, dark = Color(0.27, 0.125, 0.06), light = Color(0.66, 0.47, 0.29), paint = paint, joint = {at = _v(p.joint), out = _v(p.out)}, net = p}
+		foods[k] = {axis = int(p.axis), hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = look.out, juice = 0.55, density = 1050.0, spray = 0.0,
+			sound = "meat", browns = 1.0, dark = look.dark, light = look.light, paint = paint, net = p, shade = look.shade,
+			sheet = Vector4(p.sheet[0], p.sheet[1], p.sheet[2], p.sheet[3])}
+		same[k] = about.tastes.get(p.name.trim_suffix("_b"), about.tastes.all)
+		if p.has("joint"):
+			foods[k].joint = {at = _v(p.joint), out = _v(p.out)}
 		if int(p.axis) == 1:                                     # it is laid down on its hollow side
 			cards[k].lay = Vector3(0, 0, 90.0 if p.out[0] > 0.0 else -90.0)
 			# a side of ribs hangs along the whole backbone: wherever one chops it, it comes off there
@@ -49,9 +65,21 @@ func _read(s: String, about: Dictionary) -> void:
 		var b: Array = p.basis
 		plan.append({kind = k, name = p.name, at = Transform3D(Basis(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]), Vector3(b[6], b[7], b[8])).orthonormalized(), _v(p.at)),
 			holds = about.holds.get(p.name, []).map(func(n: String) -> int: return names.find(n))})
-	cards[s] = {model = s.capitalize() + "_Cords", file = DIR + s + ".glb", paint = "res://assets/scans/rope.png", own = DIR + "animal.gd", mass = snappedf(all, 0.1), sound = about.sound, two = true, plan = plan, meat = about.meat,
-		solid = [{box = Vector3(0, -0.03, -0.02), half = Vector3(0.10, 0.115, 0.40)}],
-		grips = _by_the_legs(file.parts, plan), spot = Vector3(0.0, -0.45, -0.74)}
+	var lo := _v(file.lo)
+	var hi := _v(file.hi)
+	var four := names.has("saddle")
+	cards[s] = {model = s.capitalize() + "_Cords", file = DIR + s + ".glb", paint = "res://assets/scans/rope.png", own = DIR + "animal.gd", mass = snappedf(all, 0.1), sound = "soft", plan = plan, meat = about.meat,
+		solid = [{box = (lo + hi) * 0.5, half = (hi - lo) * 0.5 * Vector3(0.74, 0.93, 0.90)}],
+		low = -lo.y, wide = maxf(-lo.y, hi.y) + 0.045, long = maxf(-lo.z, hi.z), coat = paint}      # so far down and so far to its sides it reaches from the bar, and so far along it
+	if four:
+		cards[s].two = true
+		cards[s].grips = _by_the_legs(file.parts, plan)
+		cards[s].spot = Vector3(0.0, -0.45 - lo.y * -0.3, -0.74)
+	else:                                                        # a bird by its two shanks, they are tied together
+		var end: Vector3 = plan[1].at * Vector3(0, 0, 0)
+		var s15: Array = file.parts[1].spine[14]
+		end = plan[1].at * Vector3(s15[0], s15[1], file.parts[1].ends[1])
+		cards[s].grips = [{bar = Vector3(0, end.y, hi.z - 0.002), to = Vector3(0, end.y, hi.z - 0.046), r = 0.018, back = Vector3(0, 1, 0), diag = 10.0}]
 
 
 ## a whole one is carried by its legs, one hand in front and one behind: where a shank is thin enough for a fist
@@ -100,13 +128,16 @@ static func _solid(p: Dictionary) -> Array:
 	return out
 
 
-## a long one by its shank, the others from above
+## a long one by its shank, a drumstick and a wing by their thin end, the others from above
 static func _grips(p: Dictionary) -> Array:
 	var s: Array = p.spine
 	var end: float = p.ends[1]
-	if end - float(p.ends[0]) > 0.35 and int(p.axis) == 2:
+	var long := end - float(p.ends[0])
+	if long > 0.33 and int(p.axis) == 2:
 		return [{bar = Vector3(s[14][0], s[14][1], end - 0.035), to = Vector3(s[11][0], s[11][1], end - 0.135), r = maxf(s[13][2], 0.02), back = Vector3(0, 1, 0), diag = 10.0}]
+	if long < 0.20 and p.name.trim_suffix("_b") == "leg":
+		return [{bar = Vector3(s[15][0], s[15][1], end - 0.002), to = Vector3(s[12][0], s[12][1], end - 0.045), r = 0.013, back = Vector3(0, 1, 0), diag = 10.0}]
 	if int(p.axis) == 1:                                       # a side of ribs by its backbone
 		return [{bar = Vector3(s[14][0], end - 0.030, -0.075), to = Vector3(s[14][0], end - 0.030, 0.075), r = 0.028}]
 	var mid := Vector3(s[8][0], s[8][1], lerpf(p.ends[0], end, 0.5))
-	return [{ball = mid, r = clampf(s[8][2] * minf(p.wide[0], p.wide[1]), 0.03, 0.075)}]
+	return [{ball = mid, r = clampf(s[8][2] * minf(p.wide[0], p.wide[1]), 0.013, 0.105)}]
