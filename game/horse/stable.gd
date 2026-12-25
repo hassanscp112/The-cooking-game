@@ -7,7 +7,9 @@ extends Node3D
 const LIKES := ["carrot", "beetroot", "loaf_1", "loaf_2", "walnut", "parsley"]
 const HATES := ["onion", "meat", "chicken", "mushroom", "garlic", "chili", "dough"]
 const SMELLS := 2.3                               # so near its mouth it notices what somebody holds
-const TAKES := 0.24                               # and so near it can eat it
+const BITES := 0.09                               # and with its end so near it can eat it
+const HEAD := 0.42                                # nobody's own head is nearer to its head
+const CAREFUL := 0.11                             # so far it stays away from what it only smells
 const LONELY := 26.0                              # seconds with nobody near until it falls asleep
 const NOTICES := 3.1                              # who is that near keeps it awake
 const SHARE := 0.34                               # so many travelers bring a horse, as long as its place is free
@@ -67,6 +69,15 @@ func stays(h: Horse) -> void:
 		var p := h.position + Basis(Vector3.UP, h.yaw) * Vector3(0, 0, z)
 		_minds[h].blocks.append(Vector3(p.x, p.z, 0.46))
 	kitchen.blocks.append_array(_minds[h].blocks)
+
+
+## nor puts their own head into its hood, wherever it looks: x, z and how far one keeps away, see core/stride.gd
+func people() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for h: Horse in _minds:
+		var p := h.global_transform * h.bones.carried("head", Vector3(0, 1.45, -1.06))
+		out.append(Vector3(p.x, p.z, HEAD))
+	return out
 
 
 func goes(h: Horse) -> void:
@@ -207,7 +218,7 @@ func _treat(mouth: Vector3) -> Item:
 
 func _nose(h: Horse, m: Mind) -> Variant:
 	if m.smell and is_instance_valid(m.smell) and (m.held_out > 0.0 or m.smell.global_position.distance_to(h.mouth()) < 0.75):
-		return m.smell.global_position
+		return near_end(m.smell, h.mouth()) if m.smell.kind in LIKES else _short_of(h, near_end(m.smell, h.mouth()))
 	return null
 
 
@@ -224,7 +235,26 @@ func tempt(h: Horse, it: Item) -> void:
 
 
 func reaches(h: Horse, it: Item) -> bool:
-	return it.global_position.distance_to(h.mouth()) < TAKES + 0.5 * it.wide()
+	return near_end(it, h.mouth()).distance_to(h.mouth()) < BITES
+
+
+## the place on a thing that is nearest to there: a nose goes to the end of a ladle, not through it to its middle
+static func near_end(it: Item, to: Vector3) -> Vector3:
+	var best := it.global_position
+	for c in it.get_children():
+		if c is CollisionShape3D:
+			var t := it.global_transform * (c.transform as Transform3D)
+			var box: AABB = c.shape.get_debug_mesh().get_aabb()
+			var p := t * (t.affine_inverse() * to).clamp(box.position, box.end)
+			if p.distance_squared_to(to) < best.distance_squared_to(to):
+				best = p
+	return best
+
+
+## what it doesn't eat it only smells: it keeps its hood off it
+func _short_of(h: Horse, p: Vector3) -> Vector3:
+	var out := h.global_basis * Vector3(0, 0, 1)
+	return p + out * CAREFUL
 
 
 func offer(h: Horse, it: Item) -> void:

@@ -103,6 +103,13 @@ func _friends(c: Cook, to: Vector2, dt: float) -> Vector2:
 			v += away * closing * 1.1
 		elif closing > 0.0:
 			v += away * closing * minf(1.0, dt * 12.0)
+	for part: Node in c.kitchen.who("people"):                 # nobody walks through a traveler either, or into a horse's hood: you go round them
+		for p: Vector3 in part.people():
+			var d := to - Vector2(p.x, p.y)
+			var far := d.length()
+			if far < p.z and far > 0.01:
+				to = to.lerp(Vector2(p.x, p.y) + d / far * p.z, 1.0 - exp(-18.0 * dt))
+				v += d / far * maxf(0.0, -v.dot(d / far))
 	return c.kitchen.way_for(c.place, to, feet)
 
 
