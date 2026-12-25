@@ -1,6 +1,7 @@
 extends "res://tests/pan_play.gd"
 ## Like pan_play.tscn, with a few words more for stations that are carried (moves/):
 ##   sta NAME (goes to a station and looks at a side where a hand can lift it), lift NAME (and lifts it), before NAME X Z DEGREES (stands there, looking that way),
+##   piece NAME, take NAME (the same for a fire, the tray, ... on the cart's table), look X Z (looks there on the table),
 ##   set (puts down what is carried; says why not), places WORD (where every station is with all that stands on it, to compare tables)
 
 
@@ -37,9 +38,21 @@ func _do(c: String) -> void:
 				var h := Moves.at(k).haul(s)
 				if h.holders:
 					print("FITS ", s, " at ", h.on_ground(h.global_transform).origin.snappedf(0.01), " cook ", h.cook().place.snappedf(0.01), " yaw ", roundi(rad_to_deg(h.cook().yaw)), " '", h.fits, "'")
+		"piece":
+			await _side_of(w[1])
+		"take":
+			await _side_of(w[1])
+			k.flat.grip = true
+			await get_tree().create_timer(0.7).timeout
+			k.flat.grip = false
+			await get_tree().create_timer(0.5).timeout
+			print("LIFTED ", w[1], " ", Moves.at(k).cart.haul(w[1]).holders.size())
+		"look":
+			k.flat.look_to(Vector3(float(w[1]), Kitchen.TOP + 0.04, float(w[2])))
+			await get_tree().create_timer(1.0).timeout
 		"set":
-			for s: String in Moves.ALL:
-				var h := Moves.at(k).haul(s)
+			for s: String in Moves.ALL.keys() + OnCart.ALL:
+				var h: Haul = Moves.at(k).haul(s) if Moves.ALL.has(s) else Moves.at(k).cart.haul(s)
 				if h.holders and h.holders[0].cook == k.my_cook():
 					print("SET ", s, " at ", h.on_ground(h.global_transform).origin.snappedf(0.01), " '", h.fits, "'")
 			await super("click")
@@ -49,6 +62,29 @@ func _do(c: String) -> void:
 			_places(w[1])
 		_:
 			await super(c)
+
+
+func _side_of(s: String) -> void:
+	var k := main.kitchen
+	var l := Moves.at(k).cart.line(s)
+	var at: Transform3D = l.at
+	var me := k.my_cook()
+	me.place = Vector2(clampf(at.origin.x, -1.3, 1.3), -1.12)
+	me.yaw = me.table_yaw()
+	var all := OnCart.outline(l)
+	if not l.has("round"):
+		for i in 4:
+			all.insert(0, (OnCart.outline(l)[i] + OnCart.outline(l)[(i + 1) % 4]) * 0.5)
+	for ring in all:
+		for h: float in [0.6, 0.9, 0.3]:
+			for back: float in [0.0, 0.012, 0.03]:
+				var p := at * Vector3(ring.x, 0, ring.y).move_toward(Vector3.ZERO, back)
+				k.flat.look_to(Vector3(p.x, at.origin.y + l.high * h, p.z))
+				for n in 3:
+					await get_tree().process_frame
+				if k.flat.job == "lift" and Moves.at(k).cart.of(k.flat._hit.collider) == s:
+					return
+	print("NO SIDE ", s)
 
 
 func _side(s: String) -> void:
@@ -93,6 +129,19 @@ func _places(word: String) -> void:
 		for it in m.haul(s).cargo + m.haul(s).train if m.up.has(s) else m.loose(s):
 			var p := inv * it.global_position
 			print("ON %s %d %s %.4f %.4f %.4f" % [s, it.id, it.kind, p.x, p.y, p.z])
+	var cart := m.cart
+	for s: String in OnCart.ALL:
+		if not cart.here(s):
+			continue
+		var h := cart.haul(s)
+		var t: Transform3D = cart.up[s].now if cart.up.has(s) else cart.line(s).at
+		print("STATION %s %.4f %.4f %.4f %.4f %d" % [s, t.origin.x, t.origin.y, t.origin.z, t.basis.get_euler().y, h.holders.size()])
+		for it in h.cargo + h.train if cart.up.has(s) else cart.loose(s):
+			var p := t.affine_inverse() * it.global_position
+			print("ON %s %d %s %.4f %.4f %.4f" % [s, it.id, it.kind, p.x, p.y, p.z])
+	for it in k.items:                                        # and the small things that make room
+		if absf(it.global_position.x) < 1.8 and absf(it.global_position.z) < 0.8 and it.global_position.y > 0.9 and it.holders.is_empty() and not it is Haul:
+			print("ON table %d %s %.4f %.4f %.4f" % [it.id, it.kind, it.global_position.x, it.global_position.y, it.global_position.z])
 	var sum := Vector3.ZERO
 	for b in k.blocks:
 		sum += b

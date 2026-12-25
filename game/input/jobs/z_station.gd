@@ -40,7 +40,7 @@ func fits_place(held: Item, hit: Dictionary) -> bool:
 	if piece:
 		_station = ""
 		_haul = m.cart.haul(piece)
-		return _haul.holders.is_empty() and not f._friend(FlatHands.ARM)
+		return _haul.holders.is_empty() and not m.cart.slides(piece) and not f._friend(FlatHands.ARM)
 	_haul = null
 	_station = m.which(Vector2(p.x, p.z), Moves.NEAR if p.y > 0.06 else 0.01)      # also the ground under it
 	if _station == "" or f._friend(FlatHands.ARM):
@@ -87,6 +87,8 @@ func begin(_on: Item, at: Vector3) -> void:
 			if _haul._mark:
 				_haul._mark.no()
 			Sfx.play("wood_knock", _haul.global_position + Vector3.UP * 0.5, 0.35, 1.3)
+		else:
+			_t = -_haul.goes_down()
 	elif _station:
 		_haul = Moves.at(f.cook.kitchen).haul(_station)
 
@@ -109,7 +111,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	var h := f.hand()
 	if h.held is Haul:
 		if not _over:
-			_haul.letting = minf(1.0, _t / 0.16)
+			_haul.letting = clampf(_t / 0.16, 0.0, 1.0)
 			if _t >= 0.16:
 				_over = true
 				Moves.at(f.cook.kitchen).set_down(_haul)

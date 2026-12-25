@@ -150,6 +150,15 @@ func _build() -> void:
 
 
 ## a cook has moved the low table, see moves/
+## the jar with the narrow irons can be moved on the cart's table (moves/on_cart.gd). It is as wide as they lean out of it
+func counter_pieces() -> Dictionary:
+	return {irons = {at = threads.jar.global_transform, round = 0.088, high = 0.150, body = threads.jar}} if threads.jar else {}
+
+
+func counter_piece_at(_piece: String, to: Transform3D) -> void:
+	threads.jar.global_transform = to
+
+
 func station_moved(station: String, _by: Transform3D) -> void:
 	if station == "low":
 		still.middle = Vector3(table.at.x, table.top, table.at.y)

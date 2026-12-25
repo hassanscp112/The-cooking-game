@@ -12,7 +12,7 @@ extends Node
 ##   counter_moved(name, by: Transform3D)        a piece was set down somewhere else, for whoever remembers places in the world
 
 const FIRST := 39950                         # the numbers of what the hands hold, in the order of ALL: only add at the end
-const ALL := ["pot", "pot_2", "pan", "burgers", "tea", "rest", "tray", "eggs"]
+const ALL := ["pot", "pot_2", "pan", "burgers", "tea", "rest", "tray", "eggs", "breads", "irons"]
 const TABLE := Rect2(-1.70, -0.757, 3.40, 1.147)      # x and z. Before it lie the bowls that are served, the coins and the slips
 const HEAVY := 1.3                           # kilograms: pots, pans and boards don't make room, everything lighter does
 const EVERY := 0.05                          # so fine is it looked for a free place, metres
@@ -112,6 +112,8 @@ func lift(piece: String) -> Lifted:
 			u.homes[it] = inv * it.home
 		if it.shelved and on(l, u.base, it.global_position):
 			u.shelved[it] = inv * it.global_transform
+		elif it.shelved and on(l, u.base, it.home.origin):   # I came into the game while a friend carried it
+			u.shelved[it] = inv * it.home
 	for p: Array in kitchen._laid:
 		if on(l, u.base, p[2].origin):
 			u.laid[p[1]] = inv * p[2]
@@ -133,7 +135,7 @@ func loose(piece: String) -> Array[Item]:
 	var out: Array[Item] = []
 	var l := line(piece)
 	for it in kitchen.items:
-		if it.holders.is_empty() and it.inside == null and not it.shelved and not it is Haul and on(l, l.at, it.global_position):
+		if it.holders.is_empty() and it.inside == null and it.carrier == null and not it.shelved and not it is Haul and on(l, l.at, it.global_position):
 			out.append(it)
 	return out
 
@@ -190,35 +192,45 @@ func put(piece: String, to: Transform3D, stood := {}) -> void:
 func set_down(h: Shift) -> void:
 	var to := h.on_ground(h.global_transform)
 	h.lands(to)
-	var l := line(h.station)
+	var moved := _room(h.station, to)
+	_at_home(moved)
+	if kitchen.linked() and multiplayer.get_peers():
+		_say_down.rpc(h.station, to.origin.x, to.origin.z, to.basis.get_euler().y, moved)
+
+
+## number of a thing -> where it belongs now
+func _room(piece: String, to: Transform3D) -> Dictionary:
+	var l := line(piece)
 	var taken: Array[Vector3] = []
 	var moved := {}
-	var all := in_the_way(h.station, to).filter(func(it: Item) -> bool: return it.mass <= HEAVY and not it.shelved)
+	var all := in_the_way(piece, to).filter(func(it: Item) -> bool: return it.mass <= HEAVY and not it.shelved)
+	for it: Item in all.duplicate():                         # a glass stands on its tray: that one goes, with all the glasses
+		for o in kitchen.items:
+			if not o in all and not o is Haul and not o.shelved and o.holders.is_empty() and o.inside == null and o.mass <= HEAVY and o.global_position.y <= it.global_position.y + 0.001 \
+					and o.global_position.distance_squared_to(it.global_position) < 0.16 and it in kitchen.riders(o):
+				all.append(o)
 	for it in all:
 		var with := kitchen.riders(it)                       # what stands on a tray stays on it
 		if all.any(func(o: Item) -> bool: return o != it and it in kitchen.riders(o)):
 			continue
-		var free := free_place(it, it.global_transform, h.station, to, taken, with)
+		var free := free_place(it, it.global_transform, piece, to, taken, with)
 		if free == Vector3.INF:
 			continue
 		taken.append(Vector3(free.x, free.z, it.wide()))
 		var by := Transform3D(Basis(), free - it.global_position)
 		for o: Item in [it] + with:
-			o.set_boss(kitchen.me())
-			if kitchen.linked() and multiplayer.get_peers():
-				kitchen._say_boss.rpc(o.id, kitchen.me())
+			kitchen._claimed.erase(o.id)
+			kitchen.claim(o)
 			_aside.append([o, o.global_transform, by * o.global_transform, 0.0])
 			if o.home.origin.distance_to(o.global_position) < 0.10:
 				moved[o.id] = by * o.home
 	for it in kitchen.items:                                 # what is somewhere else right now, but would come back to here
-		if not moved.has(it.id) and not up[h.station].homes.has(it) and not it is Haul and it.home.origin.y < Kitchen.TOP + 0.2 and on(l, to, it.home.origin):
-			var free := free_place(it, it.home, h.station, to, taken, [])
+		if not moved.has(it.id) and not (up.has(piece) and up[piece].homes.has(it)) and not it is Haul and it.home.origin.y < Kitchen.TOP + 0.2 and on(l, to, it.home.origin):
+			var free := free_place(it, it.home, piece, to, taken, [])
 			if free != Vector3.INF:
 				taken.append(Vector3(free.x, free.z, it.wide()))
 				moved[it.id] = Transform3D(it.home.basis, free)
-	_at_home(moved)
-	if kitchen.linked() and multiplayer.get_peers():
-		_say_down.rpc(h.station, to.origin.x, to.origin.z, to.basis.get_euler().y, moved)
+	return moved
 
 
 @rpc("any_peer", "reliable")
@@ -229,6 +241,125 @@ func _say_down(piece: String, x: float, z: float, turn: float, moved: Dictionary
 	if h.holders and h.holders[0].cook.peer == multiplayer.get_remote_sender_id():
 		h.lands(_flat(piece, Vector2(x, z), turn))
 		_at_home(moved)
+
+
+# ---------------------------------------------------------------- two change places
+# The table is full. What is set down where another piece stands sends that one to where it came from itself.
+
+const SLIDES := 0.34                         # seconds
+var _slides := {}                            # piece -> [from, to, how far 0..1, Item -> its place on it, how high it goes]
+
+
+## what stands there, if the middle is over it
+func other_at(piece: String, to: Transform3D) -> String:
+	var l := line(piece)
+	var off: Vector2 = l.get("off", Vector2.ZERO)
+	var mid := to * Vector3(off.x, 0, off.y)
+	for o: String in ALL:
+		if o != piece and here(o) and not up.has(o) and gap(line(o), line(o).at, mid) < 0.02:
+			return o
+	return ""
+
+
+## [where this one would stand, where the other one], or [] if they don't fit
+func change(piece: String, to: Transform3D, other: String) -> Array:
+	if not up.has(piece) or up.has(other):
+		return []
+	var l := line(other)
+	var away: Vector2 = (l.get("off", Vector2.ZERO) as Vector2)
+	var mid: Vector3 = l.at * Vector3(away.x, 0, away.y)
+	away = line(piece).get("off", Vector2.ZERO)
+	mid -= to.basis * Vector3(away.x, 0, away.y)
+	mid.y = to.origin.y
+	var base: Transform3D = up[piece].base
+	for a: Vector2 in _tries(0.05, 6):
+		var one := Transform3D(to.basis, mid + Vector3(a.x, 0, a.y))
+		if may_stand(piece, one, other) != "":
+			continue
+		var hull := _on_table(piece, one)
+		for b: Vector2 in _tries(0.04, 6) + _tries(0.08, 8).slice(1):
+			var two := Transform3D((l.at as Transform3D).basis, Vector3(base.origin.x + b.x, (l.at as Transform3D).origin.y, base.origin.z + b.y))
+			if Geometry2D.intersect_polygons(hull, _on_table(other, two)).is_empty() and may_stand(other, two, piece) == "" and in_the_way(other, two, 0.006, piece).is_empty():
+				return [one, two]
+		return []
+	return []
+
+
+static func _tries(far: float, many: int) -> Array:
+	return [Vector2.ZERO] + range(many).map(func(i: int) -> Vector2: return Vector2.from_angle(TAU * i / many) * far)
+
+
+func _on_table(piece: String, at: Transform3D) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in outline(line(piece)):
+		var q := at * Vector3(p.x, 0, p.y)
+		out.append(Vector2(q.x, q.z))
+	return out
+
+
+## the other one goes there, for everybody
+func send(piece: String, to: Transform3D) -> void:
+	_slide(piece, to)
+	if kitchen.linked() and multiplayer.get_peers():
+		_say_slide.rpc(piece, to.origin.x, to.origin.z, to.basis.get_euler().y)
+
+
+@rpc("any_peer", "reliable")
+func _say_slide(piece: String, x: float, z: float, turn: float) -> void:
+	if piece in ALL and is_finite(x + z + turn) and TABLE.grow(0.1).has_point(Vector2(x, z)) and here(piece) and kitchen.cooks.has(multiplayer.get_remote_sender_id()):
+		_slide(piece, _flat(piece, Vector2(x, z), turn))
+
+
+func slides(piece: String) -> bool:
+	return _slides.has(piece)
+
+
+func _slide(piece: String, to: Transform3D) -> void:
+	if haul(piece).holders:
+		return
+	if _slides.has(piece):
+		_there(piece)
+	var from: Transform3D = line(piece).at
+	var inv := from.affine_inverse()
+	var stood := {}
+	for it in loose(piece):
+		stood[it] = inv * it.global_transform
+	var high := 0.012
+	for i in range(1, 6):
+		if _touches(piece, from.interpolate_with(to, i / 6.0), 1, 0.02).any(func(b: Object) -> bool: return not up.has(of(b))):
+			high = 0.24
+	lift(piece)
+	_slides[piece] = [from, to, 0.0, stood, high]
+	Sfx.play("wood_knock", from.origin, 0.5, 0.8)
+
+
+func _go_on(dt: float) -> void:
+	for piece: String in _slides.keys():
+		var s: Array = _slides[piece]
+		s[2] += dt / SLIDES
+		if s[2] >= 1.0:
+			_there(piece)
+			continue
+		var t := smoothstep(0.0, 1.0, s[2])
+		var now: Transform3D = (s[0] as Transform3D).interpolate_with(s[1], t)
+		now.origin.y += s[4] * smoothstep(0.25, 0.5, t) * (1.0 - smoothstep(0.75, 1.0, t))      # out from under the other one first
+		pose(piece, now)
+		for it: Item in s[3]:
+			if is_instance_valid(it) and it.holders.is_empty() and it.inside == null:
+				it.freeze = true
+				it.global_transform = now * s[3][it]
+				it._goal = it.global_transform
+				it.reset_physics_interpolation()
+
+
+func _there(piece: String) -> void:
+	var s: Array = _slides[piece]
+	_slides.erase(piece)
+	put(piece, s[1], s[3])
+	for it: Variant in s[3]:
+		if is_instance_valid(it):
+			it.settle()
+	Sfx.play("wood_knock", (s[1] as Transform3D).origin, 0.8, 0.6)
 
 
 func _flat(piece: String, p: Vector2, turn: float) -> Transform3D:
@@ -258,6 +389,7 @@ func _at_home(moved: Dictionary) -> void:
 
 ## things make room: over whatever is between, not through it
 func _process(dt: float) -> void:
+	_go_on(dt)
 	for a: Array in _aside.duplicate():
 		var it: Item = a[0] if is_instance_valid(a[0]) else null
 		if it == null or it.holders or it.inside or not it.mine():
@@ -278,7 +410,7 @@ func _process(dt: float) -> void:
 # ---------------------------------------------------------------- where it may stand
 
 ## "" or why not. `to`: on the table
-func may_stand(piece: String, to: Transform3D) -> String:
+func may_stand(piece: String, to: Transform3D, without := "") -> String:
 	var l := line(piece)
 	for was: Transform3D in [first(piece), up[piece].base if up.has(piece) else l.at]:
 		if to.is_equal_approx(was) and (was == first(piece) and _nobody_else(piece, to) or up.has(piece)):
@@ -287,10 +419,10 @@ func may_stand(piece: String, to: Transform3D) -> String:
 		var p := to * Vector3(c.x, 0, c.y)
 		if not TABLE.has_point(Vector2(p.x, p.z)):
 			return "that is not on the table"
-	var hits := _touches(piece, to, 1, 0.004)
+	var hits := _touches(piece, to, 1, 0.004, without)
 	if hits:
 		return "something fast is there: %s" % (hits[0] as Node).get_path()
-	for it in in_the_way(piece, to):
+	for it in in_the_way(piece, to, 0.006, without):
 		if it.mass > HEAVY or it.shelved or it.card.has("fixed"):
 			return "there is the %s" % it.kind
 	return ""
@@ -302,18 +434,24 @@ func _nobody_else(piece: String, to: Transform3D) -> bool:
 
 
 ## what lies where it will stand and doesn't belong to it
-func in_the_way(piece: String, to: Transform3D, less := 0.006) -> Array[Item]:
+func in_the_way(piece: String, to: Transform3D, less := 0.006, without := "") -> Array[Item]:
 	var out: Array[Item] = []
 	var h := haul(piece)
 	var its: Array[Item] = h.cargo if h.holders else loose(piece)
 	var shelved: Dictionary = up[piece].shelved if up.has(piece) else {}
-	for b in _touches(piece, to, Item.LAYER, less):
+	for b in _touches(piece, to, Item.LAYER, less, without):
 		var it := b as Item
 		while it and it.inside:
 			it = it.inside
 		if it and not it in out and not it in its and not it is Haul and it.holders.is_empty() and not shelved.has(it) and not (it.shelved and on(line(piece), line(piece).at, it.global_position)):
 			out.append(it)
 	return out
+
+
+## the tools in the rest, the bread on its pile
+func _shelved(piece: String) -> Array[Item]:
+	var l := line(piece)
+	return kitchen.items.filter(func(it: Item) -> bool: return it.shelved and not it is Haul and on(l, l.at, it.global_position))
 
 
 func _takes(l: Dictionary) -> Array:
@@ -324,7 +462,7 @@ func _takes(l: Dictionary) -> Array:
 
 
 ## Everything solid over the place it would take, and in the way of what stands on it: a pan reaches out over its coals
-func _touches(piece: String, to: Transform3D, layer: int, less: float) -> Array:
+func _touches(piece: String, to: Transform3D, layer: int, less: float, without := "") -> Array:
 	var l := line(piece)
 	var q := PhysicsShapeQueryParameters3D.new()
 	var high := 0.12
@@ -348,6 +486,14 @@ func _touches(piece: String, to: Transform3D, layer: int, less: float) -> Array:
 			own.append(n.get_rid())
 	for it in its:
 		own.append(it.get_rid())
+	if without:                                              # as if that one weren't there
+		var w := line(without)
+		own.append((w.body as StaticBody3D).get_rid())
+		for n in _takes(w):
+			if n is CollisionObject3D:
+				own.append(n.get_rid())
+		for it in haul(without).cargo + loose(without) + _shelved(without):
+			own.append(it.get_rid())
 	q.exclude = own
 	var space := kitchen.get_world_3d().direct_space_state
 	var out := space.intersect_shape(q, 24).map(func(d: Dictionary) -> Object: return d.collider)
@@ -416,7 +562,7 @@ func pack() -> Dictionary:
 	for piece: String in ALL:
 		var l := line(piece)
 		if l:
-			var t: Transform3D = up[piece].base if up.has(piece) else l.at
+			var t: Transform3D = _slides[piece][1] if _slides.has(piece) else up[piece].base if up.has(piece) else l.at
 			var f := first(piece)
 			if t.origin.distance_to(f.origin) > 0.0005 or t.basis.x.distance_to(f.basis.x) > 0.0005:
 				out.pieces[piece] = [snappedf(t.origin.x, 0.0001), snappedf(t.origin.z, 0.0001), t.basis.get_euler().y]
@@ -427,6 +573,8 @@ func unpack(w: Dictionary) -> void:
 	for piece: String in ALL:
 		if not here(piece):
 			continue
+		if _slides.has(piece):
+			_there(piece)
 		if up.has(piece):
 			for h: Hand in haul(piece).holders.duplicate():
 				kitchen._unhold(h.cook.peer, h.number)

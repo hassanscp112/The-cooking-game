@@ -200,6 +200,8 @@ func lift(station: String) -> Lifted:
 			u.homes[it] = inv * it.home
 		if it.shelved and _on_it(station, it.global_position):
 			u.shelved[it] = inv * it.global_transform
+		elif it.shelved and _on_it(station, it.home.origin): # I came into the game while a friend carried it
+			u.shelved[it] = inv * it.home
 	for p: Array in kitchen._laid:
 		if _on_it(station, p[2].origin):
 			u.laid[p[1]] = inv * p[2]
@@ -238,7 +240,7 @@ func _on_it(station: String, p: Vector3) -> bool:
 func loose(station: String) -> Array[Item]:
 	var out: Array[Item] = []
 	for it in kitchen.items:
-		if it.holders.is_empty() and it.inside == null and not it.shelved and not it is Haul and _on_it(station, it.global_position):
+		if it.holders.is_empty() and it.inside == null and it.carrier == null and not it.shelved and not it is Haul and _on_it(station, it.global_position):
 			out.append(it)
 	return out
 

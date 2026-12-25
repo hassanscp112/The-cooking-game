@@ -6,7 +6,7 @@ var o: OnCart
 
 func tests() -> Array[Callable]:
 	o = Moves.at(k).cart
-	return [_there, _by_hand, _every, _makes_room, _not_there, _far_away, _packed]
+	return [_there, _by_hand, _every, _makes_room, _not_there, _nearest, _change, _glasses, _far_away, _packed]
 
 
 func _there() -> void:
@@ -112,10 +112,11 @@ func _by_hand() -> void:
 		await look_at_table(p)
 		await wait(0.5)
 		print("   looks at ", p, " it is at ", h.global_position.snappedf(0.01), " fits '", h.fits, "'")
-		if h.fits == "" and h.global_position.distance_to(base.origin) > 0.10:
+		if h.fits == "" and h.on_ground(h.global_transform).origin.distance_to(base.origin) > 0.10:
 			break
 	check("somewhere else it fits", h.fits == "", h.fits)
-	var there := Vector2(h.global_position.x, h.global_position.z)
+	var on := h.on_ground(h.global_transform).origin
+	var there := Vector2(on.x, on.z)
 	await click()
 	await wait(0.8)
 	var now: Transform3D = o.line("pan").at
@@ -206,6 +207,101 @@ func _not_there() -> void:
 		o.lift(l[0])
 		check("%s doesn't fit %s" % [l[0], l[2]], o.may_stand(l[0], to) != "", o.may_stand(l[0], to))
 		o.put(l[0], o.up[l[0]].base)
+
+
+## where something fast is, the nearest free place is taken instead, and there it really stands free
+func _nearest() -> void:
+	for l: Array in [["eggs", Vector2(0.97, 0.10)], ["irons", Vector2(1.0, -0.47)], ["tray", Vector2(-1.35, 0.42)]]:
+		var piece: String = l[0]
+		await side_of(piece)
+		await hold(0.7)
+		await wait(0.4)
+		var h := o.haul(piece)
+		c.place.x = clampf(l[1].x, -1.3, 1.3)
+		await look_at_table(l[1] - h._apart)
+		await wait(1.0)
+		var took := Time.get_ticks_usec()
+		h._ask(h._below(h.global_transform))
+		while h._next >= 0:
+			h._try(1)
+		var to := h.on_ground(h.global_transform)
+		print("   ", piece, " is at ", h.global_position.snappedf(0.01), " goes to ", to.origin.snappedf(0.01), " '", h.fits, "', the whole search took ms ", (Time.get_ticks_usec() - took) / 1000.0)
+		check("%s: there is a place" % piece, h.fits == "", h.fits)
+		await click()
+		await wait(1.0)
+		var at: Transform3D = o.line(piece).at
+		check("  there it stands", h.holders.is_empty() and at.origin.distance_to(to.origin) < 0.01, [at.origin, to.origin])
+		check("  and nothing is in it", o._touches(piece, at, 1, 0.01).is_empty() and o.in_the_way(piece, at, 0.02).is_empty(), [o._touches(piece, at, 1, 0.01), o.in_the_way(piece, at, 0.02)])
+		if h.holders:
+			k.release(c.hands[1])
+			k.release(c.hands[0])
+	o.unpack({})
+
+
+## the tea tray makes room with all its glasses on it
+func _glasses() -> void:
+	var tray := k.thing(35000)
+	var with := k.riders(tray)
+	var seats := with.map(func(o: Item) -> Vector3: return tray.global_transform.affine_inverse() * o.global_position)
+	print("   on the tray ", with)
+	await side_of("tray")
+	await hold(0.7)
+	await wait(0.4)
+	var h := o.haul("tray")
+	c.place.x = -1.3
+	await look_at_table(Vector2(-1.35, 0.42) - h._apart)
+	await wait(1.0)
+	var to := h.on_ground(h.global_transform)
+	print("   in the way ", o.in_the_way("tray", to).map(func(i: Item) -> Array: return [i.kind, i.id, i.global_position.snappedf(0.01), i.mass]))
+	await click()
+	await wait(1.0)
+	check("the tray stands there", h.holders.is_empty(), h.fits)
+	check("the tea tray has made room", o.in_the_way("tray", o.line("tray").at, 0.02).is_empty(), o.in_the_way("tray", o.line("tray").at, 0.02))
+	for i in with.size():
+		var p: Vector3 = tray.global_transform.affine_inverse() * with[i].global_position
+		check("%s is still on it" % with[i].kind, p.distance_to(seats[i]) < 0.02, [p, seats[i], tray.global_position])
+	o.unpack({})
+
+
+## set down on another one they change places, with all that is on them
+func _change() -> void:
+	for l: Array in [["pan", "pot"], ["pot_2", "pan"], ["irons", "eggs"], ["burgers", "pot"]]:
+		o.unpack({})
+		await wait(0.4)
+		var piece: String = l[0]
+		var two: String = l[1]
+		var were := about(piece)
+		var others := about(two)
+		var from: Transform3D = o.line(piece).at
+		var there: Transform3D = o.line(two).at
+		await side_of(piece)
+		await hold(0.7)
+		await wait(0.4)
+		var h := o.haul(piece)
+		c.place.x = clampf(there.origin.x, -1.3, 1.3)
+		await look_at_table(Vector2(there.origin.x, there.origin.z) - h._apart)
+		await wait(0.8)
+		h._known.clear()
+		var took := Time.get_ticks_usec()
+		h._ask(h._below(h.global_transform))
+		print("   ", piece, " over ", two, ": '", h.fits, "' changes with '", h.other, "' ms ", (Time.get_ticks_usec() - took) / 1000.0)
+		if piece == "burgers":
+			check("too big for the other's place: they don't change", h.other == "", h.other)
+		else:
+			check("%s and %s would change places" % l, h.other == two and h.fits == "", [h.other, h.fits])
+		var goes := h.other
+		await click()
+		await wait(1.2)
+		if goes:
+			check("  this one stands about there", h.holders.is_empty() and o.line(piece).at.origin.distance_to(there.origin) < 0.13, [o.line(piece).at.origin, there.origin])
+			check("  the other one where this was", o.line(two).at.origin.distance_to(from.origin) < 0.13, [o.line(two).at.origin, from.origin])
+			check("  with all that was on it", off_by(two, others)[0] < 0.012 and off_by(piece, were)[0] < 0.012, [off_by(two, others), off_by(piece, were)])
+			check("  neither is in anything", o._touches(piece, o.line(piece).at, 1, 0.006).is_empty() and o._touches(two, o.line(two).at, 1, 0.006).is_empty() and o.in_the_way(two, o.line(two).at, 0.02).is_empty(), [o._touches(piece, o.line(piece).at, 1, 0.006), o._touches(two, o.line(two).at, 1, 0.006), o.in_the_way(two, o.line(two).at, 0.02)])
+			check("  and nothing is left up", o.up.is_empty() and o._slides.is_empty(), o.up.keys())
+		if h.holders:
+			k.release(c.hands[1])
+			k.release(c.hands[0])
+	o.unpack({})
 
 
 ## whoever walks away with it hasn't got it any more: it stands on the table

@@ -179,6 +179,11 @@ func unload() -> void:
 	super()
 
 
+## the press that sets it down: how long to wait until it goes down
+func goes_down() -> float:
+	return 0.0
+
+
 ## it is set down for good. Whoever carries it says so before they let go
 func lands(to: Transform3D) -> void:
 	_down = to
