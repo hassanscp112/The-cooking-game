@@ -10,7 +10,7 @@ func tests() -> Array[Callable]:
 	l = k.get_node("Liquids")
 	pot = k.thing(BigPotPlace.POT)
 	ladle = k.thing(BigPotPlace.LADLE)
-	return [_place, _starts_slowly, _both_ways, _a_straight_pull, _hands_and_shaft, _lets_go, _dipping, _filling, _friends, _late, _with_a_finger, _alone]
+	return [_place, _starts_slowly, _both_ways, _a_straight_pull, _hands_and_shaft, _lets_go, _dipping, _filling, _friends, _late, _with_a_finger, _alone, _comes_and_goes]
 
 
 ## only when asked for: how fast everything gets
@@ -316,6 +316,30 @@ func _alone() -> void:
 	k.tidy()
 	await wait(0.5)
 	check("tidying up leaves pot and ladle in their place", pot.global_transform.is_equal_approx(at) and ladle.inside == pot and ladle.global_position.distance_to(pot.global_position) < 0.7, ladle.global_position - pot.global_position)
+
+
+## a cart that hasn't bought it: it isn't there, and it can come in a running game. The kitchen learns that with the travelers' gifts
+func _comes_and_goes() -> void:
+	if not k.has_method("drop_part"):
+		return
+	await at_pot()
+	f.grip = true
+	await circles(1.0, 1.0)
+	var had := k.items.size()
+	k.call("drop_part", "BigPot")
+	await wait(0.5)
+	f.grip = false
+	await wait(0.5)
+	check("taken away, nothing of it stays", not k.has_node("BigPot") and k.thing(BigPotPlace.POT) == null and k.items.size() == had - 2 and f.state == FlatHands.FREE, [k.items.size(), had, f.state])
+	k.call("bring_part", "BigPot")
+	await wait(0.5)
+	pot = k.thing(BigPotPlace.POT)
+	ladle = k.thing(BigPotPlace.LADLE)
+	await at_pot()
+	f.grip = true
+	await wait(0.5)
+	await circles(1.0, 3.0)
+	check("brought again it is as new", ladle.pulls.size() == 1 and absf(turning()) > 0.6 and absf(brew().amount() - 26000.0) < 1.0 and (k.get_node("BigPot") as BigPotPlace).heat_under(pot) > 0.3, [turning(), brew().amount()])
 
 
 func _probe() -> void:

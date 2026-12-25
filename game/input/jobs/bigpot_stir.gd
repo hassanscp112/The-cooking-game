@@ -10,6 +10,7 @@ var _v := Vector2.ZERO           # how fast the player moves, picture heights a 
 var _was := Vector2.ZERO
 var _bend := 0.0                 # how fast that turns, radians a second
 var _t := 0.0
+var _mid := Vector3.ZERO
 
 
 func title() -> String:
@@ -41,6 +42,8 @@ func begin(on: Item, _at: Vector3) -> void:
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
+	if not is_instance_valid(_on):                           # the whole pot is gone, as when a new cart begins
+		return f.hand().aim
 	_v = _v.lerp(drag / maxf(dt, 0.001), 1.0 - exp(-12.0 * dt))
 	var fast := _v.length()
 	if fast > 0.06 and _was.length() > 0.06:
@@ -67,6 +70,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 
 func left(_dt: float) -> Variant:
 	var o := f.other()
+	if not is_instance_valid(_on):
+		return null
 	var there := _on.hand_at(f.cook, -1.0)
 	o.grip = _on.hand_on(-1.0)
 	o.reach_to = _on
@@ -77,7 +82,9 @@ func left(_dt: float) -> Variant:
 
 func work_at() -> Vector3:
 	var see := f.cook.facing()
-	return _on.pot.global_position + Vector3.UP * 0.74 + (see.z * 0.10 + see.x * 0.05)      # the pot and both hands
+	if is_instance_valid(_on):
+		_mid = _on.pot.global_position
+	return _mid + Vector3.UP * 0.74 + (see.z * 0.10 + see.x * 0.05)      # the pot and both hands
 
 
 func near() -> float:
@@ -85,7 +92,8 @@ func near() -> float:
 
 
 func end(_moved: float, _seconds: float) -> void:
-	_on.let_go()
+	if is_instance_valid(_on):
+		_on.let_go()
 	for h in f.cook.hands:
 		h.reach_to = null
 		h.mood = "rest"

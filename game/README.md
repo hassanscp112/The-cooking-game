@@ -111,6 +111,8 @@ Its model is made by `../tools/table/make.py`.
     tests/day_two.sh                                         # two players have the same hour
     tests/fun_two.sh                                         # two players throw to each other, shove and jump
     tests/taste_two.sh                                       # one tastes, the other sees the face in their hood; new ingredients come for both
+    godot --headless --fixed-fps 60 res://tests/bigpot.tscn  # the big pot: stirring with both hands, by finger, with friends, filling bowls from it
+    tests/bigpot_two.sh                                      # two players at one ladle
     godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh
     godot --headless --fixed-fps 60 res://travelers/tests/run.tscn              # the travelers and how friends see a cook move: 267 checks. `-- _legs _faces` only these
     godot --headless --fixed-fps 60 res://travelers/tests/run.tscn -- _real_soup    # 10 more with the real soup, always alone
@@ -164,6 +166,15 @@ What stands still gets the sky, the sun and the fire from `look/evening.gdshader
 - Shapes and pictures: `python3 tools/art/tripod.py SCANS game/tripod` from the repo root. It prints how far from the middle the poles pass; that number must be `PASS` in `tripod.gd`, and its pole angles `TURN` must be the same in both files.
 - Sounds: `python3 tools/sound/tripod.py RECORDINGS`, sources in `tripod/sound/SOURCES.md`.
 - `tests/pot_two.sh`: two players see the same swing (run it alone). In tests, `OnTable.ladle(kitchen)` lays the ladle on the table first.
+
+### The big pot
+A part of its own in `bigpot/`: a copper pot on a ring of stones with its own fire, too heavy to lift, and a ladle as long as a cook, stirred with both hands. It holds 26 litres of water at the start and is bought as a gift (`gift` in `part.gd`). It can come and go in a running game.
+- How it feels: aim at it, hold and go round, by mouse or finger. The water is heavy: it takes a few rounds to get going, then it carries the ladle along. Up to four cooks take the ladle together, and it goes faster. Let go, the ladle leans aside by itself so that bowls get at the soup. A bowl, bucket or small ladle fills with one click.
+- `bigpot.gd` the place and its fire, `pot.gd` the pot, `ladle.gd` how the ladle moves, sounds and who pulls it, `input/jobs/bigpot_stir.gd` the cook's hands. Every cook sends only their own pull; the one who has pulled longest says where the ladle is.
+- Words on a card that came with it, free for any other vessel: `more` how much of its looks a vessel really holds, `dots` how fine the soup's moving picture is, `heavy_soup` how slowly the soup starts to turn and comes to rest. For a ladle: `dips` it works in the soup without being carried, `deep` the pitch of its stirring sound.
+- Shapes and pictures: `python3 tools/art/bigpot.py SCANS game/bigpot` from the repo root. `HOLDS`, the inside line, must be the same as `holds` in `part.gd`. The first ring of the wall in `solid` starts below the floor's edge on purpose, or bowls find a gap there.
+- It adds 9 draws, 7,000 to 8,000 triangles and 1 MB of pictures.
+- Tests: `tests/bigpot.tscn`, `tests/bigpot_two.sh`. Films: `tests/bigpot_play.tscn`, its words stand at its top. With puppets as friends (`mate`, `pulls`) one can film from outside.
 
 ### Day and night
 A day lasts 20 minutes: morning 4, day 6, evening 7, night 3 (`PARTS` in `day/day.gd`). The host's clock counts, friends follow it.
