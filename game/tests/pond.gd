@@ -65,20 +65,25 @@ func _do(c: String) -> void:
 			var mate: Cook = part.rods.filter(func(r: FishingRod) -> bool: return r.state == FishingRod.FISH)[0].holders[0].cook
 			var me := main.kitchen.my_cook()
 			var back := mate.facing() * Vector3(0, 0, 1.1)
-			me.place = mate.place + Vector2(back.x, back.z)
+			me.place = part.onto_jetty(mate.place + Vector2(back.x, back.z))
 			f.look_to(mate.head + Vector3.DOWN * 0.5)
 			await _do("wait 0.3")
 			print("JOB ", f.job)
 			t = 0.0
+			var low := INF
+			var far := 0.0
 			while t < float(w[1]) and part.rods.any(func(r: FishingRod) -> bool: return r.state == FishingRod.FISH):
 				await get_tree().process_frame
 				t += get_process_delta_time()
+				low = minf(low, me.stride.feet)
+				far = maxf(far, me.place.distance_to(mate.place))
 				f.grip = true
 				f.drag.y += get_process_delta_time() * 0.3
 				if fmod(t, 3.0) < 0.017:
 					print("HOLDS state %d hand %.2v waist %.2v from %.2v" % [f.state, f.hand().aim.origin, mate.head, me.head])
 			f.grip = false
 			print("HELD %.1f, sits %.1f" % [t, me._sits])
+			print("HELD ON lowest feet %.2f, farthest %.2f" % [low, far])
 		"lift":                                             # lift: what is on the line is tired and right here, and the last pull is a strong one
 			var r := part.rods[nr]
 			while r.state != FishingRod.FISH:
@@ -129,11 +134,12 @@ func _do(c: String) -> void:
 		"roll":                                             # for a film (--write-movie --fixed-fps 30): from here on every picture is drawn, and never faster than the clock
 			RenderingServer.render_loop_enabled = true
 			main.hud.visible = w.size() < 2                    # roll clean: without the writing
+			var each := 33333 * (int(w[2]) if w.size() > 2 else 1)   # roll clean 3: three times as slow, the friends then play with "fast 0.333"
 			var n := [0, Time.get_ticks_usec()]
 			print("ROLL frame %d" % Engine.get_process_frames())
 			get_tree().process_frame.connect(func() -> void:
 				n[0] += 1
-				var ahead: int = n[1] + n[0] * 33333 - Time.get_ticks_usec()
+				var ahead: int = n[1] + n[0] * each - Time.get_ticks_usec()
 				if ahead > 0:
 					OS.delay_usec(ahead)
 				elif ahead < -200000:

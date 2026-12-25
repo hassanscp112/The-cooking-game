@@ -102,7 +102,18 @@ func beside_jetty(p: Vector3) -> Vector3:
 func onto_jetty(p: Vector2) -> Vector2:
 	var j := _jetty()
 	var d: Vector2 = p - j.from
-	return j.from + j.way * clampf(d.dot(j.way), 0.0, j.from.distance_to(j.to) - 0.25) + j.side * clampf(d.dot(j.side), -j.half + 0.12, j.half - 0.12)
+	return j.from + j.way * clampf(d.dot(j.way), 0.0, j.from.distance_to(j.to) - 0.36) + j.side * clampf(d.dot(j.side), -j.half + 0.22, j.half - 0.22)
+
+
+## a place on the planks that far from a friend: where it was wanted, or else along the planks towards the land
+func behind_on_jetty(friend: Vector2, want: Vector2, far: float) -> Vector2:
+	var p := onto_jetty(want)
+	if p.distance_to(friend) >= far - 0.02:
+		return p
+	var j := _jetty()
+	var d := p - friend
+	var off: float = d.dot(j.side)
+	return onto_jetty(friend + j.side * off - j.way * sqrt(maxf(far * far - off * off, 0.0)))
 
 
 func landwards(p: Vector2) -> Vector3:
@@ -113,7 +124,7 @@ func landwards(p: Vector2) -> Vector3:
 func on_jetty(p: Vector2) -> bool:
 	var j := _jetty()
 	var d: Vector2 = p - j.from
-	return d.dot(j.way) > -0.1 and d.dot(j.way) < j.from.distance_to(j.to) - 0.25 and absf(d.dot(j.side)) < j.half
+	return d.dot(j.way) > -0.1 and d.dot(j.way) < j.from.distance_to(j.to) + 0.05 and absf(d.dot(j.side)) < j.half
 
 
 ## a place on the ground at the jetty's foot: so far back from it and so far to its right

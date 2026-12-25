@@ -17,5 +17,5 @@ play fling a "start; port; until 2; bait dough; rod 0; jetty 0.4; wait .3; cast;
 play fling b "wait 1; meet; until 2; wait 2; jetty 2.4; look 0 0.5; wait .3; catch 25; pond" &
 wait
 grep -hE "SCRIPT ERROR|rpc|res://.*gd:[0-9]" "$T"/*/* | sort | uniq -c | sort -rn | head -12
-for f in "$T"/*/[ab]; do echo "== ${f#$T/}"; grep -E "^(CAUGHT|POND|BITE|LAND|JOB|COOK|HELD|HARD|STEP)" "$f" | sed 's/ f[0-9]:.*//'; done
+for f in "$T"/*/[ab]; do echo "== ${f#$T/}"; grep -E "^(CAUGHT|HELD ON|POND|BITE|LAND|JOB|COOK|HELD|HARD|STEP)" "$f" | sed 's/ f[0-9]:.*//'; done
 echo "$T"
