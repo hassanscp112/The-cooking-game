@@ -55,10 +55,12 @@ const ALL := {
 	sorrel = {tastes = {sour = 10.0, fragrant = 2.0}, secs = 8.0, lasts = 4.0, wet = 80.0, gives = 0.9, fresh = true},
 	# ---- meat, fish, egg
 	beef = {tastes = {savoury = 7.0}, raw = {savoury = 2.0}, secs = 90.0, lasts = 3.0, fat = 12.0, wet = 45.0, risky = true, fills = 2.0},
+	marinated_beef = {tastes = {savoury = 7.0, sour = 1.5, salt = 0.9, spicy = 1.0, fragrant = 3.0}, raw = {savoury = 2.0, sour = 2.0, salt = 0.9, spicy = 1.0, fragrant = 3.0}, secs = 90.0, lasts = 3.0, fat = 14.0, wet = 45.0, risky = true, fills = 2.0},      # in yogurt, salt and spices, for the shawarma
 	lamb = {tastes = {savoury = 8.0, fragrant = 1.0}, raw = {savoury = 2.0}, secs = 80.0, lasts = 3.0, fat = 16.0, wet = 45.0, risky = true, fills = 2.0},
 	lamb_ribs = {tastes = {savoury = 9.0, fragrant = 1.0}, raw = {savoury = 2.0}, secs = 100.0, lasts = 5.0, fat = 22.0, wet = 35.0, risky = true, fills = 2.0},
 	tail_fat = {tastes = {savoury = 2.0, fragrant = 1.0}, secs = 40.0, lasts = 6.0, fat = 85.0, wet = 8.0, fills = 1.5},
 	chicken = {tastes = {savoury = 6.0}, raw = {savoury = 1.0}, secs = 70.0, lasts = 1.8, fat = 7.0, wet = 55.0, risky = true, fills = 2.0},
+	marinated_chicken = {tastes = {savoury = 6.0, sour = 1.5, salt = 0.9, spicy = 1.0, fragrant = 3.0}, raw = {savoury = 1.0, sour = 2.0, salt = 0.9, spicy = 1.0, fragrant = 3.0}, secs = 70.0, lasts = 1.8, fat = 9.0, wet = 55.0, risky = true, fills = 2.0},
 	bone = {tastes = {savoury = 16.0}, secs = 105.0, lasts = 99.0, fat = 18.0, wet = 5.0, fills = 0.0, gives = 1.0},
 	carp = {tastes = {savoury = 5.0}, raw = {savoury = 1.0}, soft = 1.0, secs = 25.0, lasts = 1.4, fat = 6.0, wet = 65.0, risky = true, fills = 1.8, gives = 0.4},
 	shrimp = {tastes = {savoury = 6.0, sweet = 2.0, salt = 0.4}, raw = {savoury = 1.0}, secs = 15.0, lasts = 1.5, fat = 1.0, wet = 60.0, risky = true, fills = 1.6},
