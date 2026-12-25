@@ -178,7 +178,7 @@ func _arm(d: Dictionary, h: Transform3D, hint: Vector3) -> Basis:
 		return h.basis
 	hint = hint.normalized().lerp(-a, minf(over * 0.5, 0.25))
 	_reach(d.reach, h.origin, hint)
-	for i in 5:
+	for i in 6:
 		a = h.basis * (d.along as Vector3)
 		var f := (place[d.hand] - place[d.elbow]).normalized()
 		over = a.angle_to(f) - BENDS
@@ -189,6 +189,8 @@ func _arm(d: Dictionary, h: Transform3D, hint: Vector3) -> Basis:
 			about = h.basis * (d.curl as Vector3)
 		var tips := h.origin + a * FINGERS
 		h.basis = Basis(about.normalized(), over) * h.basis
+		if i == 5:                                                 # it can't be had without moving the fingertips
+			break
 		h.origin = tips - h.basis * (d.along as Vector3) * FINGERS
 		_reach(d.reach, h.origin, hint)
 	return h.basis
