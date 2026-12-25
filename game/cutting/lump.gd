@@ -6,7 +6,8 @@ extends RefCounted
 ##
 ## Cutting is exact and the same on every device: a friend gets the plane of the cut and makes the same two pieces.
 
-const INSIDE := -1.0                      # uv.x of a cut face
+const INSIDE := -1.0                      # uv.x of a cut face. Its uv.y is the number of that cut, 1 to FACES - 1, so that a fire can brown one and not the other
+const FACES := 32
 const STALK := Rect2(0.51, 0.51, 0.22, 0.22)      # where the green of the stalks is on every sheet
 const CRUMB := 0.12e-6                    # cubic metres
 
@@ -16,6 +17,7 @@ var uv := PackedVector2Array()
 var t := PackedInt32Array()
 var volume := 0.0                         # cubic metres
 var middle := Vector3.ZERO                # centre of its weight
+var faces := 0                            # so many cuts it has been through
 var _outer := PackedVector3Array()        # see hull()
 
 
@@ -61,8 +63,14 @@ func join(o: Lump) -> void:
 	p.append_array(o.p)
 	n.append_array(o.n)
 	uv.append_array(o.uv)
+	faces = maxi(faces, o.faces)
 	for k in o.t:
 		t.append(k + from)
+
+
+## the number of a cut as it stands in uv.y. Nobody cuts 31 slices off one thing and still knows how brown the first cut was
+static func face_of(cut_: int) -> int:
+	return (cut_ - 1) % (FACES - 1) + 1 if cut_ > 0 else 0
 
 
 func weigh() -> void:
@@ -182,6 +190,8 @@ func cut(dir: Vector3, d: float) -> Dictionary:
 		return {}
 	var x := dir.cross(Vector3.UP if absf(dir.y) < 0.8 else Vector3.RIGHT).normalized()
 	var y := dir.cross(x)
+	a.faces = faces + 1
+	b.faces = faces + 1
 	a._close(loops, x, y, -dir, false)
 	b._close(loops, x, y, dir, true)
 	a.weigh()
@@ -234,6 +244,7 @@ static func _loops(next: Dictionary) -> Array[PackedVector3Array]:
 ## A clove out of its paper: the long dry neck stayed behind, only a short point is left above `high`
 func peeled(high: float) -> Lump:
 	var l := Lump.new()
+	l.faces = faces
 	l.p = p.duplicate()
 	l.n = n.duplicate()
 	l.uv = uv
@@ -314,6 +325,7 @@ static func _root(up: PackedInt32Array, i: int) -> int:
 ## a body of its own from these triangles
 func _some(those: PackedInt32Array) -> Lump:
 	var l := Lump.new()
+	l.faces = faces
 	var to := {}
 	for i in those:
 		if not to.has(i):
@@ -386,7 +398,7 @@ func _splinter(ring: PackedVector3Array, out: Vector3, swap: bool) -> void:
 	for q in ring:
 		p.append(q)
 		n.append(out)
-		uv.append(Vector2(INSIDE, 0))
+		uv.append(Vector2(INSIDE, face_of(faces)))
 	for i in range(1, ring.size() - 1):
 		t.append_array([from, from + (i + 1 if swap else i), from + (i if swap else i + 1)])
 
@@ -400,7 +412,7 @@ func _lid(ring: PackedVector3Array, q: PackedVector2Array, way: float, out: Vect
 		c3 += ring[i]
 		p.append(ring[i])
 		n.append(out)
-		uv.append(Vector2(INSIDE, 0))
+		uv.append(Vector2(INSIDE, face_of(faces)))
 	c /= ring.size()
 	c3 /= ring.size()
 	var star := true
@@ -416,7 +428,7 @@ func _lid(ring: PackedVector3Array, q: PackedVector2Array, way: float, out: Vect
 	if tri.is_empty():                                      # a fan around the middle
 		p.append(c3)
 		n.append(out)
-		uv.append(Vector2(INSIDE, 0))
+		uv.append(Vector2(INSIDE, face_of(faces)))
 		for i in q.size():
 			tri.append(q.size())
 			tri.append(i)

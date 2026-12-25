@@ -136,14 +136,16 @@ func _stand(lean: Vector2) -> void:
 	for k in 7:
 		var had := 0.0
 		var wet := 0.0
+		var lowest := INF
 		for i in _at.size():
 			var p := _at[i]
 			var d := h - lean.x * p.x - lean.y * p.z - p.y
+			lowest = minf(lowest, h - d)
 			if d > 0.0:
 				had += d * _area[i]
 				wet += _area[i]
-		if wet <= 0.0:                                         # below all of it
-			h += 0.002
+		if wet <= 0.0:                                         # below all of it: it would stay there, nobody sees any fat in a pan carried about
+			h = lowest + 0.002
 			continue
 		var more := (goal - had) / wet
 		h += clampf(more, -0.02, 0.02)

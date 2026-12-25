@@ -158,7 +158,7 @@ func _brushing() -> void:
 	var t: Vector3 = thing("fish_tray").global_position
 	var it := fish(t + Vector3(0, 0.03, 0))
 	await wait(0.8)
-	var brush := thing("herb_brush")
+	var brush := k.thing(Sauces.FIRST + 4)                  # the roast has one as well
 	var bowl := thing("tamarind_bowl")
 	var cook: Vector2 = Places.GROUND.low_table.cook
 	await stand(cook.x, cook.y, brush.global_position)
@@ -405,7 +405,7 @@ func _by_finger() -> void:
 	# the brush follows the finger
 	it = fish(thing("fish_tray").global_position + Vector3(0, 0.03, 0))
 	await wait(0.8)
-	var brush := thing("herb_brush")
+	var brush := k.thing(Sauces.FIRST + 4)                  # the roast has one as well
 	var cook: Vector2 = Places.GROUND.low_table.cook
 	await stand(cook.x, cook.y, brush.global_position.lerp(it.global_position, 0.4))
 	await tap(brush.global_transform * Vector3(0, 0, 0.06))

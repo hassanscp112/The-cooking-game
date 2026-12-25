@@ -283,7 +283,8 @@ void fragment() {
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
 	float much = cooked;
 #ifdef CRUST
-	vec4 roast = crust_at(place, UV.x > -0.5);              // a part of an animal is done from its skin inwards
+	float glazed;
+	vec4 roast = crust_at(place, UV.x > -0.5, glazed);              // a part of an animal is done from its skin inwards
 	much = max(much, smoothstep(-0.012, 0.010, roast.b - roast.a) * smoothstep(0.0, 0.006, roast.b));
 	c = mix(c, c * vec3(1.05, 0.80, 0.72) + vec3(0.035, 0.012, 0.010), (1.0 - much) * smoothstep(-0.032, -0.004, roast.b - roast.a) * smoothstep(0.004, 0.02, roast.b));      // still pink
 #endif
@@ -329,6 +330,9 @@ void fragment() {
 		float patch = sin(m.x) * sin(m.y + 0.7) + 0.6 * sin(m.z * 1.7 + m.x);                // and here it ran down in more fat than there
 		float grain = fract(sin(dot(spot, vec3(6235.2, 37550.4, 18105.6))) * 43758.55) * 0.45 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.55;
 		float b = roast.r * (1.0 - smoothstep(0.0005, 0.0045, roast.a));
+		if (UV.x < -0.5) {
+			b = max(b, cuts[int(clamp(UV.y + 0.5, 0.0, 31.0))]);
+		}
 		float skin = UV.x < -0.5 ? 0.0 : smoothstep(0.10, 0.40, b);
 		b += (blotch * 0.7 + 0.07 * patch) * smoothstep(0.03, 0.40, b);
 		c = browned(c, b, grain);
@@ -337,6 +341,19 @@ void fragment() {
 		NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(rough, 0.0)).xyz * 0.20 * skin);
 		crisp = skin * (1.0 - smoothstep(0.75, 1.0, b)) * (0.55 + 0.45 * grain);
 		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, roast.g * 0.4) * (UV.x < -0.5 ? 0.4 : 1.0));
+	}
+#endif
+#ifdef CRUST
+	if (glazed > 0.0 && UV.x > -0.5) {                       // honey, sauce: it darkens with the skin under it, and lies thick here and thin there
+		vec4 what = texelFetch(crust, ivec2(0, 8), 0);
+		vec3 q = floor(place * 480.0) / 480.0;
+		float run = 0.5 + 0.5 * sin(q.x * 190.0 + 2.0 * sin(q.z * 90.0)) * sin(q.z * 170.0 + 1.7 * sin(q.x * 110.0));
+		float thick_ = glazed * (0.62 + 0.38 * run);
+		vec3 own_ = what.rgb * what.rgb;
+		float dark = 1.0 - 0.80 * smoothstep(0.2, 0.95, roast.r);
+		c = mix(c, own_ * (0.55 + 1.1 * dot(c, vec3(0.3, 0.5, 0.2))) * dark, thick_ * mix(0.80, 0.55, what.a));
+		shine = max(shine, thick_ * (0.45 + 0.55 * what.a) * (1.0 - smoothstep(0.9, 1.15, roast.r)));
+		crisp = max(crisp, thick_ * what.a * (1.0 - smoothstep(0.9, 1.15, roast.r)));
 	}
 #endif
 	c = mix(c, coat.rgb * (0.7 + 0.6 * dot(c, vec3(0.3, 0.5, 0.2))), coat.a);

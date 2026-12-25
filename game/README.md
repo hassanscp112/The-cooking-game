@@ -109,6 +109,8 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 38800 to 38899 | seafood (the narrow irons from 38830) |
 | 38900 to 38919 | noodles: the long sticks, the big bowls, the spring onions |
 | 39000 to 39012 | dough (sticks for bread from 39010) |
+| 39000 | dough |
+| 39280 to 39289 | the roast on its cord |
 | 39300 to 39399 | whole animals and their parts |
 | 39500 to 39599 | axe, rake, both saws, the baskets, the wheelbarrow |
 | 39600 to 39699 | the coin jar, bundles by the road and what comes out of them |

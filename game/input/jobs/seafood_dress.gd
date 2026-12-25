@@ -160,13 +160,22 @@ func _pose(it: SauceTool, on: Vector3, n: Vector3, off: float) -> Transform3D:
 	return Transform3D(b, on + n * off - b * Vector3(it.card.tip))
 
 
-func _dip(it: SauceTool) -> Transform3D:
+## how high the sauce stands in the bowl
+func _level() -> float:
 	var l := f.cook.kitchen.get_node("Liquids") as Liquids
-	var top: float = l.tops[_bowl.id].high if l.tops.has(_bowl.id) else _bowl.global_position.y + 0.04
+	return l.tops[_bowl.id].high if l.tops.has(_bowl.id) else _bowl.global_position.y + 0.04
+
+
+func _dips() -> Dips:
+	return _sea().sauces.dips
+
+
+func _dip(it: SauceTool) -> Transform3D:
+	var top := _level()
 	var in_ := smoothstep(0.10, 0.26, _t) * (1.0 - smoothstep(0.42, DIP, _t))
 	if _t > 0.34 and not _wet:
 		_wet = true
-		_sea().sauces.dip(it, _bowl)
+		_dips().dip(it, _bowl)
 	var see := f.cook.facing()
 	var round_ := Vector3(cos(_t * 13.0), 0, sin(_t * 13.0)) * 0.012 * in_
 	var on := Vector3(_bowl.global_position.x, top, _bowl.global_position.z) + round_
