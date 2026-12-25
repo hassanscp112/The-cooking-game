@@ -21,6 +21,8 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Throw what you hold | aim far away and click; the dot grows when it will land in a pot or a friend's hands | tap there |
 | Catch | an empty hand does it by itself | the same |
 | Shove a friend | aim at them with an empty hand and click | tap them |
+| Pet the kitten | aim at it with an empty hand, click or hold and move | tap it, or hold and move |
+| Feed the kitten | hold a small piece of meat, fish or cheese, aim at it and click | tap it |
 | Menu | Esc | three lines |
 
 The hand finds its own way: it reaches, closes and places by itself, and the player only drives one simple motion at a time. The first controls, where the mouse moved the hand directly, were too hard. They are kept in `../archive/hands-v1/`.
@@ -41,6 +43,7 @@ Together: one player presses Start cooking. The others pick that kitchen from th
 - Things can come and go at any time: `Kitchen.make`, `Kitchen.vanish`. Never keep an Item, keep its number and ask `kitchen.thing(id)`. Scraps and whatever came out of a crate are gone when they lie on the ground, everything else hops home.
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
 - `core/dough.gd` dough that keeps its shape and its amount.
+- `cat/` the camp's kitten, always on the counter beside whoever petted or fed it last. `cat.gd` decides (only the host) and feels (every device for itself), `kitten.gd` is its body and how it gets from one pose to the next, `cat_paths.gd` where on the counter it can sit and walk. New meat or fish: a word of its name in `LIKES`. It never has a living face: where one would be it is black with white lines, like in the travelers' hoods (`assets/cat/faces.png`, drawn by `../tools/cats/faces.py`).
 - `core/net.gd` finding and joining: the same Wi-Fi and the internet at once. `core/doors.gd` makes one network of both, `core/far.gd` is Epic's service. `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
 - `ui/` start sign, small moving pictures for pour, stir and knead, menu, speed check. `sound/`, `world/` as named.
@@ -64,6 +67,7 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
 | 0.83 to 1.6 | -0.63 to 0.05 | the four crates. When the manqal comes it takes x 0.70 to 1.50, z -0.72 to -0.25, and they stand behind it, z -0.15 to 0.55 |
 | -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
+| 0.56 at the start | -0.60 | the kitten. It has no place of its own: it sits wherever it is free, hides nothing and makes room, so don't plan round it |
 | -0.85 to 0.80 | 0.38 to 0.72 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their slips and coins |
 
 ### Who stands where round the cart
@@ -100,6 +104,8 @@ Its model is made by `../tools/table/make.py`.
     godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh
     tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late
     tests/far_two.sh                                         # three players, over a pretended bad internet and Wi-Fi at once
+    godot --headless --fixed-fps 60 res://cat/tests/cat.tscn # the kitten: comes along, makes room, is petted and fed, naps
+    cat/tests/cat_two.sh                                     # three players see the same kitten, one comes late
     tests/two.sh                                             # two players, then compares their tables
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
 
@@ -111,6 +117,9 @@ Android needs `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER` and `_PASSWORD`. Al
 
 ## Pictures and models
 Everything in `assets/` is made by the scripts in `tools/art/`. The tiles in `assets/scans` come from CC0 photo scans through `scans.py`; their sources are in `assets/scans/SOURCES.md`. The cart comes from `art/cart/`. Fonts: Grenze Gotisch and Alegreya Sans, both under the SIL Open Font License 1.1.
+
+### The kitten
+`CATS=FOLDER python3 tools/cats/bare.py SCANS game/assets/cat black` makes `kitten.glb` and `kitten.png` from the kitten of Hassan's Scrapshift, whose original files stay out of this public repository (project files, `cats/from-scrapshift/1_tiny_kitten`). Its fur, bones and clips are as they were, only the screen is gone. The other words instead of `black`, and the heads of `tools/cats/kitten.py` (a jug, a loaf), are ideas that were not taken; the loaf is Hassan's second choice. Its sounds: `assets/sound/SOURCES.md`.
 
 ### The roadside camp
 Where the fire, the logs, the road and the trees stand is written in `tools/art/place/layout.json`, in metres: the cart in the middle, its long side along x, the road at +z. Change a number and run

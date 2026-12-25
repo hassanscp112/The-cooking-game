@@ -53,6 +53,13 @@ func _do(c: String) -> void:
 			cat._look([main.kitchen.my_cook().get_instance_id(), "head"], 9.0)
 		"catsay":
 			print("CAT at %.2f %.2f pose %s wants %s way %.2f path %d face %s fond %d in the way %s busy %.1f" % [cat.kit.position.x, cat.kit.position.z, cat.kit.pose, cat.kit.wanted, cat.kit.way, cat.kit.path.size(), cat.kit.face.shown, cat.fond, cat._in_the_way(), cat._busy])
+		"cost":                                             # what choosing a place costs
+			for i in 3:
+				var t := Time.get_ticks_usec()
+				cat._covers(cat.friend())
+				var u := Time.get_ticks_usec()
+				cat._move(false)
+				print("CAT covers %.2f ms, move %.2f ms" % [(u - t) / 1000.0, (Time.get_ticks_usec() - u) / 1000.0])
 		"noaim":
 			main.hud._aim.modulate.a = 0.0
 		"still":

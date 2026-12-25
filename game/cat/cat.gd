@@ -17,7 +17,8 @@ const SIDE := 0.44               # so far beside you it sits,
 const FRONT := 0.28              # and never closer in front of you, where you work
 const FAR := 0.95                # further away than this, and it comes after you
 const NEAR_EDGE := 0.56          # its favourite line along your side of the counter
-const START := Vector2(0.30, -0.60)
+const START := Vector2(0.56, -0.60)
+const HIGH := 0.19               # so high up it hides what is behind it
 
 var kitchen: Kitchen
 var kit := Kitten.new()
@@ -29,6 +30,7 @@ var _bored := 0.0                # seconds since it last did something
 var _patience := 18.0
 var _behind := 0.0               # you have been too far away for so long
 var _shy := 0.0                  # something has been in its place for so long
+var _hides := 0.0                # it has sat between you and something for so long
 var _look_again := 0.0
 var _busy := 0.0                 # somebody is with it: it stays
 # everybody's part
@@ -115,6 +117,12 @@ func _decide(dt: float) -> void:
 		return
 	var there := _beside(c)
 	_behind = _behind + dt if absf(there - kit.position.x) > FAR else 0.0
+	if again:
+		_hides = _hides + 0.2 if kit.pose != "sleep" and c.stride.v.length() < 0.3 and _covers(c) else 0.0
+	if _hides > 1.5:
+		_hides = -6.0                                        # not again and again
+		_move(false)
+		return
 	if _behind > (1.8 if kit.pose == "sleep" else 0.5) and c.stride.v.length() < 1.0:
 		_behind = 0.0
 		_move(false)
@@ -156,6 +164,28 @@ func _in_the_way() -> bool:
 	return false
 
 
+## from where it would hide this thing from this cook: a line from the thing towards the eyes. Nothing for what is far away
+func _veil(c: Cook, it: Item) -> PackedVector2Array:
+	var p := it.global_position
+	var up := c.head.y - p.y
+	if it.holders or absf(p.y - Kitchen.TOP) > 0.3 or up < HIGH + 0.05:
+		return PackedVector2Array()
+	var a := Vector2(p.x, p.z)
+	var to := Vector2(c.head.x, c.head.z) - a
+	if to.length() > 1.4:
+		return PackedVector2Array()
+	return PackedVector2Array([a, a + to * (HIGH / up)])
+
+
+## does it sit between this cook and something one can take?
+func _covers(c: Cook) -> bool:
+	for it in kitchen.items:
+		var v := _veil(c, it)
+		if v and Geometry2D.get_closest_point_to_segment(kit.at(), v[0], v[1]).distance_to(kit.at()) < 0.08:
+			return true
+	return false
+
+
 ## to the best free place near its friend. `quick`: away from here, now
 func _move(quick: bool) -> void:
 	var c := friend()
@@ -169,12 +199,26 @@ func _move(quick: bool) -> void:
 		for h in o.hands:
 			if h.held and h.held.global_position.y < Kitchen.TOP + 0.4:
 				hands.append(Vector2(h.held.global_position.x, h.held.global_position.z))
+	var veiled := {}                                         # cells of the counter: how many things it would hide there
+	for it in kitchen.items:
+		var v := _veil(c, it)
+		if v.is_empty():
+			continue
+		var mine_too := {}
+		for i in 5:
+			var a := v[0].lerp(v[1], i / 4.0)
+			for ox: float in [-0.07, 0.0, 0.07]:
+				for oz: float in [-0.07, 0.0, 0.07]:
+					mine_too[ways.cell(a + Vector2(ox, oz))] = true
+		for cell: Vector2i in mine_too:
+			veiled[cell] = veiled.get(cell, 0) + 1
 	var cost := func(p: Vector2) -> float:
 		var much := absf(absf(p.x - x) - SIDE) + 0.7 * absf(p.y - mine * NEAR_EDGE) + 0.35 * p.distance_to(from)
 		if absf(p.x - x) < FRONT:                               # where you work
 			much += 1.2
 		if p.y > 0.13 and p.x > -0.92 and p.x < 0.72:         # where the travelers take their bowls
 			much += 2.0
+		much += minf(0.5 * veiled.get(ways.cell(p), 0), 1.0)
 		for q in hands:
 			much += maxf(0.0, 0.34 - p.distance_to(q)) * 6.0
 		return INF if quick and p.distance_to(from) < 0.12 else much
