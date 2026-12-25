@@ -71,6 +71,25 @@ func _jetty() -> Dictionary:
 	return {from = a, to = b, way = way, side = Vector2(-way.y, way.x), half = float(j.width) * 0.5}
 
 
+## out from under the planks, by the shortest way
+func beside_jetty(p: Vector3) -> Vector3:
+	var j := _jetty()
+	var d: Vector2 = Vector2(p.x, p.z) - j.from
+	var along := d.dot(j.way)
+	var off := d.dot(j.side)
+	var wide: float = j.half + 0.25
+	var left: float = j.from.distance_to(j.to) + 0.15 - along
+	if along < 0.0 or left < 0.0 or absf(off) > wide:
+		return p
+	var go: Vector2 = j.way * left if left < wide - absf(off) else j.side * (signf(off + 0.001) * wide - off)
+	return p + Vector3(go.x, 0, go.y)
+
+
+func landwards(p: Vector2) -> Vector3:
+	var d: Vector2 = (_jetty().from - p).normalized()
+	return Vector3(d.x, 0, d.y)
+
+
 func on_jetty(p: Vector2) -> bool:
 	var j := _jetty()
 	var d: Vector2 = p - j.from
@@ -176,10 +195,13 @@ func _hear(what: String, a: Array) -> void:
 		_step(what, a)
 
 
+signal step(what: String, a: Array)      # after each of them; for the tests, and for whoever wants to know what was caught
+
 const FREE := ["unhood", "hold_on", "slap", "bait"]      # steps anybody may tell about a thing that isn't theirs
 
 
 func _step(what: String, a: Array) -> void:
+	step.emit(what, a)
 	var r := rod(a[0])
 	var c := kitchen.thing(a[0]) as Catch
 	match what:
@@ -281,6 +303,7 @@ func _lift(r: FishingRod, id: int, size: int, at: Vector3, v: Vector3) -> void:
 	c.wear(r.id - FIRST)
 	r.on_lift(c, v)
 	if v != Vector3.ZERO and c.mine():
+		c.flung = 0.55
 		c.fly(v, Vector3(randf_range(-9, 9), randf_range(-4, 4), randf_range(-9, 9)))
 	if kitchen.host() and i >= 0:
 		var s := shoal.fish[i]

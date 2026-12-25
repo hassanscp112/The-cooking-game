@@ -101,6 +101,7 @@ func tug(much: float, at: Vector3) -> void:
 				collision_mask = 0
 
 
+var flung := 0.0                 # seconds: it comes out of the water in a high arc, past the edge of the jetty and not against it
 var held_down := Vector3.INF     # a hand lies on it
 
 
@@ -200,6 +201,14 @@ func _free() -> void:
 func _physics_process(dt: float) -> void:
 	_lost = 0.0
 	super(dt)
+	if flung > 0.0:
+		flung -= dt
+		collision_layer = 0
+		collision_mask = 0
+		if flung <= 0.0 or holders:
+			flung = 0.0
+			settle()
+		return
 	if not mine() or fishing == null or pail:
 		return
 	if holders:
@@ -228,7 +237,7 @@ func _slip() -> void:
 func _loose(dt: float) -> void:
 	var p := global_position
 	var level := fishing.water_at(p)
-	if level > -INF and p.y < level + 0.07:                  # home again
+	if level > -INF and p.y < level + 0.07 and linear_velocity.y < 0.3:      # home again
 		fishing.swam_off(self)
 		return
 	var ground := kitchen.floor_at(Vector2(p.x, p.z), -INF)

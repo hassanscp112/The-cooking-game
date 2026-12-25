@@ -1,9 +1,11 @@
 extends "res://tests/play.gd"
 ## Fishing in the pond. The same small script as play.gd, and:
-##   rod (take the first rod), cast [HARD], put KIND X Y Z (a live fish there), have KIND (one in your hands), tails (where every fish is), fish S (wait until one bites, S seconds at most), land S (pull and let go until it hangs in the air), report
+##   rod [N] (take this rod; the next commands mean it), near SIZE (the host puts a fish of that size close to the float), bait SORT,
+##   hold (the friend grabs whoever fights and pulls for a while), pond (one line for comparing players), cast [HARD], put KIND X Y Z (a live fish there), have KIND (one in your hands), tails (where every fish is), fish S (wait until one bites, S seconds at most), land S (pull and let go until it hangs in the air), report
 
 
 var FROM := Vector2(Clearing.camp().jetty.from[0], Clearing.camp().jetty.from[1])
+var nr := 0
 var TO := Vector2(Clearing.camp().jetty.to[0], Clearing.camp().jetty.to[1])
 
 
@@ -13,11 +15,14 @@ func _do(c: String) -> void:
 		return
 	var f := main.kitchen.flat
 	var part: Fishing = main.kitchen.get_node("Fishing")
+	if not part.step.is_connected(_said):
+		part.step.connect(_said)
 	match w[0]:
 		"fast":                                             # fast X: time runs so many times as fast
 			Engine.time_scale = float(w[1])
 		"rod":                                              # into the hands, from wherever it is
-			var r := part.rods[0]
+			nr = int(w[1]) if w.size() > 1 else 0
+			var r := part.rods[nr]
 			main.kitchen.my_cook().place = Vector2(r.global_position.x + 0.7, r.global_position.z)
 			f.look_to(r.global_position)
 			await _do("wait 0.2")
@@ -27,7 +32,7 @@ func _do(c: String) -> void:
 		"jetty":                                            # jetty BACK: stand on its end, so far back from it, and look out
 			var way := (TO - FROM).normalized()
 			var me := main.kitchen.my_cook()
-			me.place = TO - way * float(w[1])
+			me.place = TO - way * float(w[1]) + Vector2(-way.y, way.x) * (float(w[2]) if w.size() > 2 else 0.0)
 			me.yaw = atan2(-way.x, -way.y)
 			me.pitch = -0.24
 		"cast":
@@ -43,6 +48,101 @@ func _do(c: String) -> void:
 			one.set_boss(main.kitchen.me())
 			if w[0] == "have":
 				f._start_take(one)
+		"near":
+			var r := part.rods[nr]
+			for s in part.shoal.fish:
+				if s.size == int(w[1]) and s.mode == Shoal.ROAM:
+					s.at = Vector2(r.float_at.x - 1.0, r.float_at.z - 0.8)
+					s.shy = 0.0
+					break
+		"bait":
+			part.tell("bait", [part.bowl.id, w[1], BaitBowl.MOST, Color.WHITE])
+		"hold":                                             # hold S: round the waist of whoever fights, and pull, S seconds at most
+			var t := 0.0
+			while t < 20.0 and not part.rods.any(func(r: FishingRod) -> bool: return r.state == FishingRod.FISH):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+			var mate: Cook = part.rods.filter(func(r: FishingRod) -> bool: return r.state == FishingRod.FISH)[0].holders[0].cook
+			var me := main.kitchen.my_cook()
+			var back := mate.facing() * Vector3(0, 0, 1.1)
+			me.place = mate.place + Vector2(back.x, back.z)
+			f.look_to(mate.head + Vector3.DOWN * 0.5)
+			await _do("wait 0.3")
+			print("JOB ", f.job)
+			t = 0.0
+			while t < float(w[1]) and part.rods.any(func(r: FishingRod) -> bool: return r.state == FishingRod.FISH):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+				f.grip = true
+				f.drag.y += get_process_delta_time() * 0.3
+			f.grip = false
+			print("HELD %.1f, sits %.1f" % [t, me._sits])
+		"lift":                                             # lift: what is on the line is tired and right here, and the last pull is a strong one
+			var r := part.rods[nr]
+			while r.state != FishingRod.FISH:
+				f.grip = true
+				f.drag.y += 0.02
+				await get_tree().process_frame
+			await _do("wait 0.3")
+			var to := (r.fish_at - r.tip()) * Vector3(1, 0, 1)
+			r.fish_at = r.tip() + to.normalized() * 1.0
+			r.fish_at.y = part.level - 0.05
+			r.fresh = 0.0
+			r._tip_v = Vector3.UP * 5.0
+			r._lift(part.shoal.size_of(r.number))
+			f.grip = false
+		"catch":                                            # catch S: wait with empty hands until something flies into them
+			var me := main.kitchen.my_cook()
+			var t := 0.0
+			while t < float(w[1]) and me.hands[0].held == null:
+				await get_tree().process_frame
+				t += get_process_delta_time()
+				for o in main.kitchen.items:
+					if o is Catch and o.pace().length() > 1.0:
+						f.look_to(o.global_position)
+			await _do("wait 0.5")
+			print("CAUGHT %s after %.1f" % [me.hands[0].held, t])
+		"port":                                             # the host writes down which port it got, so several tests can run at once
+			FileAccess.open(out.path_join("port"), FileAccess.WRITE).store_string(str(Net.port))
+		"meet":                                             # and a friend waits for that and joins
+			while not FileAccess.file_exists(out.path_join("port")):
+				await get_tree().create_timer(0.2).timeout
+			await _do("wait 0.3")
+			await super._do("join 127.0.0.1:" + FileAccess.get_file_as_string(out.path_join("port")))
+		"slap":                                             # swing what you hold from one side to the other, friend in front
+			await _do("down")
+			print("JOB ", f.job)
+			await _do("drag -0.3 0 0.4")
+			await _do("drag 0.7 0 0.14")
+			await _do("wait 0.2")
+			await _do("up")
+		"beside":                                           # beside D: in front of the first friend, so far away, face to face
+			for o: Cook in main.kitchen.cooks.values():
+				if not o.local:
+					var me := main.kitchen.my_cook()
+					var b := o.facing() * Vector3(0, 0, -float(w[1]))
+					me.place = o.place + Vector2(b.x, b.z)
+					f.look_to(o.head + Vector3.DOWN * 0.3)
+					break
+		"cook":                                             # where the cooks are
+			for o: Cook in main.kitchen.cooks.values():
+				print("COOK %d %s %.2f,%.2f head %.2f sits %.1f" % [o.peer, "me" if o.local else "friend", o.place.x, o.place.y, o.head.y, o._sits])
+		"untill":                                           # until this second of the clock
+			while Time.get_unix_time_from_system() < float(w[1]):
+				await get_tree().process_frame
+		"pond":
+			var out := "POND"
+			for r in part.rods:
+				out += " rod%d:%d:%d:%s:%.1f,%.1f" % [r.id - Fishing.FIRST, r.state, r.boss, r.bait, r.line.at[11].x, r.line.at[11].z]
+			var cs := []
+			for o in main.kitchen.items:
+				if o is Catch:
+					cs.append(" %s#%d:%s:%d:%.1f,%.1f,%.1f" % [o.kind, o.id, o.pail.id if o.pail else "-", o.hue, o.global_position.x, o.global_position.y, o.global_position.z])
+			cs.sort()
+			out += "".join(cs) + " bowl:%s:%d" % [part.bowl.group, part.bowl.left]
+			for s in part.shoal.fish:
+				out += " f%d:%.1f,%.1f" % [s.mode, s.at.x, s.at.y]
+			print(out)
 		"tame":                                             # they are tired
 			for o in main.kitchen.items:
 				if o is Catch:
@@ -53,25 +153,41 @@ func _do(c: String) -> void:
 					print("TAIL %s at %.2v life %.2f held %d pail %s" % [o.kind, o.global_position, o.life, o.holders.size(), o.pail])
 		"fish":
 			var t := 0.0
-			while t < float(w[1]) and part.rods[0].bite <= 0.0:
+			while t < float(w[1]) and part.rods[nr].bite <= 0.0:
 				await get_tree().process_frame
 				t += get_process_delta_time()
 			print("BITE after %.1f" % t)
 		"land":
-			var r := part.rods[0]
+			var r := part.rods[nr]
 			var t := 0.0
 			while t < float(w[1]) and r.state == FishingRod.FISH:
 				await get_tree().process_frame
 				var dt := get_process_delta_time()
 				t += dt
+				if w.size() > 2 and r.fresh < 0.30 and r.fish_at.distance_to(r.tip()) > 2.3:
+					f.grip = true                              # only holding on: it comes in by itself
+					continue
+				if w.size() > 2 and r.fresh < 0.30:      # land S hard: the last pull is a strong one
+					f.grip = true
+					await _do("drag 0 -0.30 0.3")
+					await _do("drag 0 0.55 0.12")
+					await _do("wait 0.25")
+					print("HARD ", r.state)
+					continue
 				f.grip = fmod(t, 1.7) < 1.15 and r.slip < 0.6
 				if f.grip:
 					f.drag.y += dt * 0.7
 			f.grip = false
 			print("LAND after %.1f state %d fresh %.2f" % [t, r.state, r.fresh])
 		"report":
-			var r := part.rods[0]
+			var r := part.rods[nr]
 			print("ROD state %d long %.2f tip %.2v float %.2v bite %.2f fish %d fresh %.2f slip %.2f pull %.2f job %s flat %d" % [r.state, r.line.long, r.line.at[0], r.float_at, r.bite, r.number, r.fresh, r.slip, r.pull, f.job, f.state])
 			print("SHOAL ", part.shoal.fish.map(func(s: Shoal.Swimmer) -> String: return "%d:%d(%.1f %.1f)" % [s.size, s.mode, s.at.x, s.at.y]))
 		_:
 			await super(c)
+
+
+## every step of the fishing, as this player hears it
+func _said(what: String, a: Array) -> void:
+	if not what in ["tug", "nose"]:
+		print("STEP %.1f %s %s" % [Time.get_ticks_msec() / 1000.0, what, a])

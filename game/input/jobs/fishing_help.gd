@@ -28,6 +28,10 @@ func fits(held: Item, _hit: Dictionary) -> Item:
 	return null
 
 
+func walks() -> bool:
+	return true
+
+
 func begin(_what: Item, _at: Vector3) -> void:
 	_on = true
 	_pull = 0.25

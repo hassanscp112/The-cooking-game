@@ -23,6 +23,11 @@ func hover(_dt: float) -> Variant:
 	return null
 
 
+## true: it takes you to it by itself, so it may be further away than your arm is long
+func walks() -> bool:
+	return false
+
+
 ## what the left hand holds still while this runs: a thing, or null
 func help() -> Item:
 	return null

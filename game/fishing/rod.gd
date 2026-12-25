@@ -307,6 +307,7 @@ func drop_all() -> void:
 
 const PUSH := [3.2, 4.6, 5.4, 6.4]                           # small, middle, big, the old carp
 const TOW := [11.0, 8.6, 7.4, 4.2]
+const UPWARD := 0.7                                          # so fast the tip has to go up for the last pull, metres a second
 const LASTS := [3.0, 7.0, 13.0, 30.0]
 
 
@@ -358,7 +359,7 @@ func _fight(dt: float, p: Vector3) -> void:
 	line.end = fish_at
 	if slip >= 1.0:
 		fishing.tell("lose", [id])
-	elif fresh < 0.30 and level > -INF and p.y - level > line.long + 0.10 and Vector2(to.x, to.z).length() < 1.6:
+	elif fresh < 0.30 and level > -INF and p.y - level > line.long + 0.10 and Vector2(to.x, to.z).length() < 1.6 and (size == 0 or _tip_v.y > UPWARD):
 		_lift(size)
 
 
@@ -370,13 +371,16 @@ func _hand() -> Vector3:
 func _lift(size: int) -> void:
 	var v := Vector3.ZERO
 	var c := holders[0].cook
-	var back := c.head - fish_at
+	var from := fishing.beside_jetty(fish_at)
+	var back := c.head - from
 	if _tip_v.y > 3.4 and size > 0 or size == 3:            # the old one never hangs on a line
 		var flat := Vector3(back.x, 0, back.z)
 		var to := flat + flat.normalized() * randf_range(1.6, 2.6)
+		if fishing.water_at(from + to) > -INF:               # behind you is water too: along the jetty, to the land
+			to = flat + fishing.landwards(c.place) * randf_range(1.8, 2.8)
 		var t := 1.05
 		v = Vector3(to.x, back.y + 1.0 + 4.9 * t * t, to.z) / t
-	fishing.tell("lift", [id, kitchen.new_id(), size, fish_at, v])
+	fishing.tell("lift", [id, kitchen.new_id(), size, from, v])
 
 
 func on_lift(c: Catch, v: Vector3) -> void:
@@ -584,6 +588,7 @@ func pack() -> PackedByteArray:
 	b.encode_half(8, line.long)
 	b.encode_u16(10, catch.id if state == UP and is_instance_valid(catch) else 65535)
 	b.encode_u8(12, number + 1)
+	b.encode_u8(13, Fishing.GROUPS.find(bait) + 1)
 	return b
 
 
@@ -596,6 +601,7 @@ func unpack(b: PackedByteArray) -> void:
 	line.long = b.decode_half(8)
 	_long_to = line.long
 	number = b.decode_u8(12) - 1
+	bait = Fishing.GROUPS[b.decode_u8(13) - 1] if b.decode_u8(13) > 0 else ""
 	if state == UP:
 		catch = kitchen.thing(b.decode_u16(10)) as Catch
 		if catch:

@@ -174,8 +174,8 @@ func _in_pots(dt: float) -> void:
 	if soups == null:
 		return
 	for it in kitchen.items:
-		if not it.afloat or it.inside == null or not soups.brews.has(it.inside.id):
-			continue
+		if not it.afloat or it.inside == null or not soups.brews.has(it.inside.id) or not it.card.get("food", false):
+			continue                                         # a live fish in a bucket is no food yet
 		var b: Brew = soups.brews[it.inside.id]
 		var hot := Larder.boils(b.heat)
 		if hot <= 0.0 and b.heat < Morsel.AIR + 5.0:
