@@ -14,7 +14,7 @@ python3 - "$T/a" "$T/b" <<'P'
 import re, sys
 def says(f): return {m[1]: (m[2], m[3], m[4]) for m in re.finditer(r"FACES (\w+) spoon \[(.*?)\] hoods \[(.*?)\] pantry (.*)", open(f).read())}
 a, b = says(sys.argv[1]), says(sys.argv[2])
-ok = "bland" in a["plain"][0] and "salty" in a["salted"][0] and "bland" in b["plain"][1] and "salty" in b["salted"][1]
+ok = "bland:food+salt" in a["plain"][0] and "salty:sea" in a["salted"][0] and "food+salt" in b["plain"][0] and "sea" in b["salted"][0] and "bland" in b["plain"][1] and "salty" in b["salted"][1]
 ok = ok and a["after"][2] == b["after"][2] and "oil" in b["after"][2] and "onion" not in b["after"][2]
 print("fine" if ok else "They do not see the same.")
 sys.exit(0 if ok else 1)

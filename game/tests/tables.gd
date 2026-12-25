@@ -10,8 +10,9 @@ func tests() -> Array[Callable]:
 
 
 func _there() -> void:
-	var big := k.tables.filter(func(t: Table) -> bool: return t.spot != "")
-	check("asked twice it is one table", k.bring_table("back_right") in k.tables and big.size() == Table.SPOTS.size())
+	check("asked twice it is one table", k.bring_table("back_right") == k.bring_table("back_right"))
+	for spot: String in Table.SPOTS:
+		check("no spot has two", k.tables.filter(func(t: Table) -> bool: return t.spot == spot).size() <= 1, spot)
 	check("the counter is what it was", k.top_at(Vector2(0.3, 0.2)) == Kitchen.TOP and k.table_gap(Vector2(1.72 + 0.3, 0.74 + 0.4)) - 0.5 < 0.0001)
 	for t in k.tables:
 		var q := Vector2(0.3, -0.2) if t.half.x > 0.3 else Vector2(0.1, -0.1)      # a stove is a small one
@@ -40,7 +41,7 @@ func _putting() -> void:
 	for spot: String in ["back_left", "end_left"]:          # what stands on the third one would be in the way
 		var t := k.bring_table(spot)
 		for kind: String in ["onion", "bowl", "pot"]:
-			var it := thing(kind)
+			var it := thing(kind, 1 if kind == "bowl" else 0)          # the first bowl stands behind the manqal
 			await take(it)
 			var to: Vector3 = await at_table(t, Vector2(-0.2, 0.05))
 			await wait(0.4)
@@ -57,7 +58,7 @@ func _putting() -> void:
 ## the far corner: all of it has to be on the table, also when the table stands across
 func _turned_table() -> void:
 	var t := k.bring_table("end_left")
-	var it := thing("bowl")
+	var it := thing("bowl", 1)
 	await take(it)
 	await at_table(t, Vector2(0.71, 0.33))
 	await wait(0.4)

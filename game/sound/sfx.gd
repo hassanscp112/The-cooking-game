@@ -26,16 +26,19 @@ func _ready() -> void:
 		AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Around"), Settings.loud(Settings.now.forest)))
 	for i in 14:
 		_players.append(_player())
-	learn(DIR)
+	_keep(DIR)                                               # all of them now, so that none makes the picture stop later
 	for part in Plugs.all():
 		if part.get("sounds"):
-			learn(part.sounds)
+			_keep(part.sounds)
 
 
-## the sounds in one more folder, for a piece of the kitchen that brings its own. All of them now, so that none makes the picture stop later
+## the sounds in one more folder, later
 func learn(dir: String) -> void:
-	if _learned.has(dir):
-		return
+	if not _learned.has(dir):
+		_keep(dir)
+
+
+func _keep(dir: String) -> void:
 	_learned[dir] = true
 	for f in ResourceLoader.list_directory(dir):
 		if f.ends_with(".ogg"):

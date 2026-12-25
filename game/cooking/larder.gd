@@ -81,6 +81,9 @@ const ALL := {
 	# ---- poured
 	water = {fills = 0.0, wet = 100.0, gives = 1.0, flows = true},
 	broth = {tastes = {savoury = 0.7}, fat = 0.6, fills = 0.2, wet = 99.0, gives = 1.0, flows = true},
+	glaze = {tastes = {savoury = 3.5}, fat = 3.0, fills = 1.0, wet = 96.0, gives = 1.0, flows = true},      # broth that boiled down to a fifth, see liquid/stew.gd
+	mush = {fills = 1.5, gives = 1.0, flows = true},       # what has cooked to pieces thickens the soup. Its taste is counted where it came from
+	old_green = {tastes = {savoury = 1.5, bitter = 4.0}, wet = 80.0, gives = 0.7},       # spinach and herbs that boiled too long
 	cream = {tastes = {sweet = 1.0}, fat = 26.0, fills = 1.5, wet = 65.0, gives = 1.0, flows = true},
 	yogurt = {tastes = {sour = 4.0}, fat = 5.0, fills = 1.2, wet = 85.0, gives = 1.0, flows = true},
 	oil = {tastes = {fragrant = 0.5}, fat = 100.0, fills = 1.0, gives = 1.0, flows = true},
@@ -89,6 +92,10 @@ const ALL := {
 	tamarind = {tastes = {sour = 26.0, sweet = 10.0}, fills = 0.5, gives = 1.0, flows = true},
 	tomato_paste = {tastes = {savoury = 9.0, sour = 8.0, sweet = 6.0}, fills = 0.6, gives = 1.0, flows = true},
 	pomegranate_molasses = {tastes = {sour = 26.0, sweet = 22.0}, fills = 0.6, gives = 1.0, flows = true},
+	amba = {tastes = {salt = 2.5, sour = 14.0, spicy = 4.0, fragrant = 6.0}, fills = 0.4, gives = 1.0, flows = true},      # sour mango with turmeric
+	masgouf_sauce = {tastes = {salt = 0.8, savoury = 5.0, sour = 4.0, sweet = 3.0, fragrant = 1.0}, fat = 6.0, fills = 0.5, gives = 1.0, flows = true},
+	sour_red = {tastes = {salt = 0.9, sour = 6.0, sweet = 3.0, savoury = 3.0}, fat = 0.3, fills = 0.3, wet = 85.0, gives = 1.0, flows = true},      # tomato, pomegranate molasses, lemon
+	starch = {fills = 0.3, wet = 99.0, gives = 1.0, flows = true},                                                      # what washes off rice
 	# ---- sprinkled. So little of it is used that it needs no cooking
 	salt = {tastes = {salt = 100.0}, fills = 0.0, gives = 1.0},
 	sugar = {tastes = {sweet = 50.0}, fills = 0.5, gives = 1.0},

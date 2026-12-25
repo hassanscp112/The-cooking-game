@@ -28,11 +28,11 @@ func _init() -> void:
 		_at.append(Vector3.INF)
 
 
-## hot: [[place, wide, strength], ...]
+## hot: [[place, wide, strength], ...], and a 1 behind that: it is smoke
 func frame(hot: Array, dt: float) -> void:
 	var n := 0
 	for h in hot:
-		var cards := 9 if h[1] > 0.1 else 4
+		var cards := (6 if h.size() > 3 else 9) if h[1] > 0.1 or h.size() > 3 else 4
 		for k in cards:
 			if n >= CARDS:
 				break
@@ -40,7 +40,7 @@ func frame(hot: Array, dt: float) -> void:
 				_at[n] = h[0]
 			_at[n] = _at[n].lerp(h[0], 1.0 - exp(-dt * (2.0 + 3.0 * fmod(n * 0.618, 1.0))))      # it stays behind when the pot is moved
 			_mm.set_instance_transform(n, Transform3D(Basis(), _at[n]))
-			_mm.set_instance_custom_data(n, Color(fmod(n * 0.618034, 1.0), h[2], h[1], 0))
+			_mm.set_instance_custom_data(n, Color(fmod(n * 0.618034, 1.0), h[2], h[1], h[3] if h.size() > 3 else 0.0))
 			n += 1
 	for i in range(n, CARDS):
 		_at[i] = Vector3.INF

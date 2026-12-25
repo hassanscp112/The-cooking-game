@@ -62,7 +62,7 @@ func redraw() -> void:
 			var y := h * (1.0 - pow(q, 2.6)) * (1.0 + 0.10 * sin(t * 4.0 + q * 5.0) * q) + 0.007 * sin(t * 2.0 + 0.7) * q * (1.0 - q) * 4.0
 			var p := Vector3(cos(t) * r * q * wob, 0.0, sin(t) * r * q * wob)
 			p.y = maxf(_floor(0.0) + y, _floor(r * q * wob) + 0.0015 - (0.004 if i == rows else 0.0))
-			st.set_uv(Vector2(p.x, p.z) / 0.105)
+			st.set_uv(Vector2(p.x, p.z) / 0.140)
 			st.add_vertex(p)
 	for i in rows:
 		for k in around:

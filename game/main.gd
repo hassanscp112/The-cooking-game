@@ -24,7 +24,7 @@ func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	lively = lively or get_tree().current_scene == self
 	Settings.keep = lively
-	Pantry.not_yet = ["spoon"] if lively else []             # it needs a new way to show the taste: Hassan doesn't want a face in it
+	Pantry.not_yet = []                                     # what is being built and must not stand in the real game yet
 	add_child(view)
 	view.view.add_child(world)
 	var place := Clearing.new()

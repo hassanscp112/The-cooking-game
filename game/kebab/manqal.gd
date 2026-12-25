@@ -7,7 +7,7 @@ extends Node3D
 ## arrive() puts it into a running game, `here` says whether it stands there. Zero is on the counter under its middle, -Z is the cook's side.
 
 const FIRST := 36000             # numbers nobody else gives away: under those of the crates, over those of the four seats
-const HANDFUL := 165.0           # grams
+const HANDFUL := 185.0           # grams
 const AT := Vector3(1.02, Kitchen.TOP, -0.485)
 const PLACES := 8
 const APART := 0.090
@@ -72,11 +72,11 @@ func place_of(i: int, roll := 0.0) -> Transform3D:
 func _bring() -> void:
 	var t := func(x: float, z: float, turn := 0.0, y := 0.0) -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(x, Kitchen.TOP + 0.002 + y, z))
-	var basin: Basin = kitchen.make("basin", FIRST + BASIN, t.call(0.40, -0.40))
+	var basin: Basin = kitchen.make("basin", FIRST + BASIN, t.call(1.05, 0.08))
 	basin.mix = first_mix()
 	basin.redraw()
 	for it in kitchen.items:                                 # TODO its real place
-		if it.kind in ["bowl", "walnut"] and it.home.origin.z < -0.1:
+		if it.kind in ["bowl", "walnut"] and it.home.origin.z < -0.1 and it.home.origin.x > 0.2:
 			it.home.origin += Vector3(0.0, 0.0, 0.30)
 			it.global_transform = it.home
 	for i in PLACES:

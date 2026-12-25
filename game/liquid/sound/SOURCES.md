@@ -17,5 +17,9 @@ Everything here is cut from real recordings under CC0 1.0 by tools/sound/soup.py
 | spill_0 | 210427 | Water Splash 2 | qubodup | https://freesound.org/people/qubodup/sounds/210427/ | CC0 1.0 |
 | roll | 453680 | waterfall wide reservoir water treatment plant close splashy movement1.flac | kyles | https://freesound.org/people/kyles/sounds/453680/ | CC0 1.0 |
 | roll | 683097 | bubble bursting | florianreichelt | https://freesound.org/people/florianreichelt/sounds/683097/ | CC0 1.0 |
+| glop | 560945 | bubbling ground beef.wav | cognito perceptu | https://freesound.org/people/cognito%20perceptu/sounds/560945/ | CC0 1.0 |
+| crackle | 197997 | 080101-004 lamb chops sizzling.wav | martian | https://freesound.org/people/martian/sounds/197997/ | CC0 1.0 |
+| mush | 485484 | Squishing.wav | christo13 | https://freesound.org/people/christo13/sounds/485484/ | CC0 1.0 |
+| scrape | 341280 | metal soft scrape.wav | taure | https://freesound.org/people/taure/sounds/341280/ | CC0 1.0 |
 
 `roll` is the finished cut ur2c_boil from the Scrapshift starter kit, made there from the two recordings above.

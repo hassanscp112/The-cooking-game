@@ -61,6 +61,12 @@ func near() -> float:
 	return 0.5
 
 
+## Seconds the hand takes to follow what frame() says. 0: it is there at once, for a job that eases its own movement, like the jerk
+## that throws the food in a pan
+func pace() -> float:
+	return 0.28
+
+
 ## how far you go down on your knees for it, metres: for work close to the ground
 func low() -> float:
 	return 0.0

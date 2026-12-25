@@ -6,6 +6,7 @@ extends "res://tests/play.gd"
 ## drop KIND#N PIECES (cut it and throw it in),
 ## mix KIND#N LIQUID ML (it is in there at once, as a cloud), swirl KIND#N SECONDS (stirs without a hand),
 ## season KIND#N ~salt GRAMS, soak KIND#N ML (rice drinks so much),
+## meal WATER FOOD=GRAMS ... (the pot holds a soup of this, all of it done),
 ## tilt KIND#N DEGREES SECONDS (hold it in the air and tip it)
 
 
@@ -24,7 +25,7 @@ func _do(c: String) -> void:
 		"brews":
 			for id: int in l.brews:
 				var b: Brew = l.brews[id]
-				print("BREW %d %s %.1f ml of %.0f, %.1f deg, thick %.2f, %s" % [id, main.kitchen.items[id].kind, b.amount(), Hollow.of(main.kitchen.items[id]).room, b.heat, b.thick(), b.everything()])
+				print("BREW %d %s %.1f ml of %.0f, %.1f deg, thick %.2f, %s" % [id, main.kitchen.thing(id).kind, b.amount(), Hollow.of(main.kitchen.thing(id)).room, b.heat, b.thick(), b.everything()])
 		"soup":                                             # soup [WHEN]: one line, to compare players. WHEN: at this second of the clock
 			while w.size() > 1 and Time.get_unix_time_from_system() < float(w[1]):
 				await get_tree().process_frame
@@ -68,6 +69,22 @@ func _do(c: String) -> void:
 			l.season(thing(w[1]), {w[2]: float(w[3])})
 		"soak":                                             # soak KIND#N ML: so much of it is drunk. Only on the host
 			print("SOAKED ", l.soak(thing(w[1]), float(w[2])))
+		"meal":                                             # meal WATER FOOD=GRAMS ...: the pot holds a soup of this, all of it done
+			var pot := thing("pot")
+			var b := Brew.new({water = float(w[1])}, 100.0)
+			for one in w.slice(2):
+				var part := one.split("=")
+				if part[0].begins_with("~"):
+					b.add({part[0]: float(part[1])}, 100.0)
+				else:
+					var ml := float(part[1]) * (1.0 if Larder.line(part[0]).flows else Liquids.JUICE / 1000.0)
+					b.add({part[0]: ml}, 100.0)
+					b.enrich(ml * Liquids.RICH * float(Brew.KINDS[part[0]].get("rich", 0.0 if Larder.line(part[0]).flows else 1.0)))
+			l.brews[pot.id] = b
+			l.flows[pot.id].begin(b.colour())
+			print("MEAL %s: %.0f ml, thick %.2f, cloud %.2f, fat %.2f, #%s" % [" ".join(w.slice(2)), b.amount(), b.thick(), b.cloud(), b.fat(), b.colour().to_html(false)])
+		"stuck":                                            # stuck KIND#N 0..1: so much sits on the bottom
+			l.stew.stuck[thing(w[1]).id] = float(w[2])
 		"swirl":
 			var v := thing(w[1])
 			var t := 0.0

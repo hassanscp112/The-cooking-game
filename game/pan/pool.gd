@@ -1,0 +1,157 @@
+class_name PanPool
+extends MeshInstance3D
+## What stands in the pan: a film of oil as thin as paper, or a finger of it. It lies level in the world, so it runs to the low side
+## when the pan is tipped, swings back, and leaves the higher spots of the hammered iron dry when there is only little of it.
+
+const RINGS := 11
+const SPOKES := 30
+const FIZZ := 20                 # so many pieces of food can bubble in it at once
+static var _nets := {}
+
+var ml := 0.0
+var up := Vector3.UP             # its own idea of up, in the pan's space: it swings
+var high := 0.0                  # how high it stands over the pan's middle
+var mat := ShaderMaterial.new()
+var _v := Vector2.ZERO
+var _t: Tumble
+var _at := PackedVector3Array()  # places all over the inside of the pan
+var _area := PackedFloat32Array()     # and how much of it each stands for, square metres
+var _was := Vector4(-1, 0, 0, 0)
+var _fizz := PackedVector4Array()
+var _ring := Vector4(0, 0, 9, 0)
+
+
+func _init(t: Tumble) -> void:
+	_t = t
+	if not _nets.has(t.brim):
+		_nets[t.brim] = _net(t)
+	mesh = _nets[t.brim]
+	mat.shader = preload("res://pan/pool.gdshader")
+	mat.render_priority = 100                                  # steam and splashes come after it
+	material_override = mat
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	top_level = true
+	visible = false
+	_fizz.resize(FIZZ)
+	var from := 0.0
+	for k in 8:
+		var to := (t.brim.x - 0.001) * (k + 1.0) / 8.0
+		var r := sqrt((from * from + to * to) * 0.5)
+		for s in 12:
+			var a := TAU * (s + 0.5 * (k % 2)) / 12.0
+			_at.append(_floor(t, cos(a) * r, sin(a) * r))
+			_area.append(PI * (to * to - from * from) / 12.0)
+		from = to
+
+
+## hammered iron is never quite flat
+static func _floor(t: Tumble, x: float, z: float) -> Vector3:
+	return Vector3(x, t.ground(sqrt(x * x + z * z)).x + 0.00035 * (sin(x * 95.0 + 1.3) * sin(z * 88.0) + 0.6 * sin(x * 53.0 - z * 61.0)), z)
+
+
+static func _net(t: Tumble) -> ArrayMesh:
+	var v := PackedVector3Array([_floor(t, 0, 0)])
+	var i := PackedInt32Array()
+	for k in RINGS:
+		var r := (t.brim.x - 0.001) * pow((k + 1.0) / RINGS, 0.8)
+		for s in SPOKES:
+			var a := TAU * (s + 0.5 * (k % 2)) / SPOKES
+			v.append(_floor(t, cos(a) * r, sin(a) * r))
+	for s in SPOKES:
+		i.append_array([0, 1 + s, 1 + (s + 1) % SPOKES])
+	for k in RINGS - 1:
+		for s in SPOKES:
+			var a := 1 + k * SPOKES + s
+			var b := 1 + k * SPOKES + (s + 1) % SPOKES
+			var c := a + SPOKES
+			var d := b + SPOKES
+			i.append_array([a, c, b, b, c, d] if k % 2 == 0 else [a, c, d, a, d, b])
+	var m := []
+	m.resize(Mesh.ARRAY_MAX)
+	m[Mesh.ARRAY_VERTEX] = v
+	m[Mesh.ARRAY_INDEX] = i
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m)
+	out.custom_aabb = AABB(Vector3(-0.17, -0.02, -0.17), Vector3(0.34, 0.12, 0.34))
+	return out
+
+
+## how deep it is there, metres; the place is one in the pan
+func depth(x: float, z: float) -> float:
+	if ml < 0.5:
+		return 0.0
+	return maxf(0.0, high - (up.x * x + up.z * z) / up.y - _t.ground(sqrt(x * x + z * z)).x)
+
+
+## how high its top is at a place in the world
+func top(p: Vector3) -> float:
+	var l := _t.now.affine_inverse() * p
+	return (_t.now * Vector3(l.x, high - (up.x * l.x + up.z * l.z) / up.y, l.z)).y
+
+
+func ring(p: Vector3, strong: float) -> void:
+	var l := _t.now.affine_inverse() * p
+	_ring = Vector4(l.x, l.z, 0.0, strong)
+
+
+## `push`: how the pan is being moved, metres a second squared, in the world
+func frame(pan: Transform3D, now_ml: float, push: Vector3, dt: float) -> void:
+	ml = now_ml
+	visible = ml >= 0.5
+	_ring.z += dt
+	if not visible:
+		return
+	var want := (Vector3.UP * 9.8 + push.limit_length(14.0)) * pan.basis
+	want = want.normalized() if want.y > 1.0 else Vector3(want.x, 1.0, want.z).normalized()
+	var goal := Vector2(want.x, want.z) / want.y
+	var now := Vector2(up.x, up.z) / up.y
+	var slow := 1.0 - 0.6 * (1.0 - smoothstep(4.0, 60.0, ml))      # a film creeps, a finger of it swings
+	for k in 2:
+		_v += ((goal - now) * 210.0 * slow - _v * 11.0) * dt * 0.5
+		now += _v * dt * 0.5
+	now = now.limit_length(1.6)
+	up = Vector3(now.x, 1.0, now.y).normalized()
+	var is_ := Vector4(ml, now.x, now.y, 0)
+	if absf(ml - _was.x) > 0.2 or absf(now.x - _was.y) > 0.0004 or absf(now.y - _was.z) > 0.0004:
+		_was = is_
+		_stand(now)
+	global_transform = pan
+	mat.set_shader_parameter("level", Vector3(now.x, high, now.y))
+	mat.set_shader_parameter("ring", _ring)
+
+
+## how high it has to stand so that all of it finds room
+func _stand(lean: Vector2) -> void:
+	var goal := ml * 1e-6
+	var h := high
+	for k in 7:
+		var had := 0.0
+		var wet := 0.0
+		for i in _at.size():
+			var p := _at[i]
+			var d := h - lean.x * p.x - lean.y * p.z - p.y
+			if d > 0.0:
+				had += d * _area[i]
+				wet += _area[i]
+		if wet <= 0.0:                                         # below all of it
+			h += 0.002
+			continue
+		var more := (goal - had) / wet
+		h += clampf(more, -0.02, 0.02)
+		if absf(more) < 0.00002:
+			break
+	high = h
+
+
+## colour, how much one sees through it, how hot (0 still, 1 shimmers) and what bubbles: [x, z, radius, how strongly], in the pan
+func look(c: Color, cloud: float, hot: float, fizz: Array[Vector4], water: float) -> void:
+	mat.set_shader_parameter("tint", c)
+	mat.set_shader_parameter("cloud", cloud)
+	mat.set_shader_parameter("hot", hot)
+	mat.set_shader_parameter("water", water)
+	var n := mini(fizz.size(), FIZZ)
+	for i in n:
+		_fizz[i] = fizz[i]
+	mat.set_shader_parameter("fizz", _fizz)
+	mat.set_shader_parameter("fizzes", n)
