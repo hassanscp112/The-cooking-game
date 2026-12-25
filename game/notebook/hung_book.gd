@@ -29,6 +29,9 @@ class Touch extends StaticBody3D:
 		Hud.me.show_book()
 	func aimed(on: bool) -> void:
 		book.skin.material_overlay = Paint.aimed(book.skin) if on else null
+		var from := Notebook.source(book.kitchen)
+		if on and from and from.pages:                       # so that it is there when it opens
+			Sketch.ahead(from.pages[Notebook.start(from.pages)].dish)
 
 
 var kitchen: Kitchen
@@ -41,6 +44,7 @@ var _twist_v := 0.0
 var _call := 0.0
 var _keys := {}                  # the dishes that were in it a moment ago
 var _here := 0.0                 # seconds since somebody cooks here
+var _wait: Array[Dictionary] = []    # pages somebody is still drawing
 var _sheets: Array[Dictionary] = []
 
 
@@ -128,7 +132,8 @@ func _changed(from: Object) -> void:
 	if more.size() != 1 or _here < 1.0:
 		return
 	Notebook.fresh[more[0].key] = true
-	_send(more[0])
+	Sketch.ahead(more[0].dish)
+	_wait.append(more[0])
 
 
 # ------------------------------------------------------------ a new page
@@ -208,6 +213,8 @@ func swinging() -> bool:
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	_here = _here + dt if kitchen.my_cook() else 0.0
+	if _wait and Sketch.ahead(_wait[0].dish):
+		_send(_wait.pop_front())
 	for s in _sheets:
 		_fly(s, dt)
 	_sheets = _sheets.filter(func(s: Dictionary) -> bool: return s.t < 1.0)

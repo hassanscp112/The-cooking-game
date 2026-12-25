@@ -2,6 +2,7 @@ class_name Sketch
 ## What the cooks draw into their notebook: a dish, made from what was really in it. Its own colour, its own pieces, in ink and a little
 ## watercolour, dot by dot. The same dish always gives the same drawing.
 ##   Sketch.of(dish)        the dish, W x H dots             (dish: see cooking/dish.gd, but `what`, `colour` and `kinds` are enough)
+##   Sketch.ahead(dish)     draws it beside the game, for later
 ##   Sketch.food("carrot")  one food, FOOD x FOOD dots, for the list beside it
 ## A new food only needs a line in FOODS. Without one it is a lump in the colour the knife knows it by.
 ## Nothing here may look like a cross: no two lines go across each other. tests/book.gd looks at every one.
@@ -56,17 +57,41 @@ const FOODS := {
 const FLAT := ["poured", "heap", "grains"]         # these aren't pieces: they are in it as streaks and specks
 
 static var _kept := {}
+static var _busy := {}                             # what is being drawn beside the game: which dish -> [number of the task, the picture in a box]
 
 
 static func forget() -> void:
+	for k: String in _busy:
+		WorkerThreadPool.wait_for_task_completion(_busy[k][0])
+	_busy.clear()
 	_kept.clear()
 
 
+static func _which(d: Dictionary) -> String:
+	return "%s %s" % [Meal.key(d), (d.get("colour", CLAY) as Color).to_html(false)]
+
+
 static func of(d: Dictionary) -> ImageTexture:
-	var k := "%s %s" % [Meal.key(d), (d.get("colour", CLAY) as Color).to_html(false)]
+	var k := _which(d)
+	if _busy.has(k):
+		WorkerThreadPool.wait_for_task_completion(_busy[k][0])
+		_kept[k] = ImageTexture.create_from_image(_busy[k][1][0])
+		_busy.erase(k)
 	if not _kept.has(k):
 		_kept[k] = ImageTexture.create_from_image(draw(d))
 	return _kept[k]
+
+
+## draws it beside the game, so that no phone stops for it. True as soon as of() has it at once; ask again until then
+static func ahead(d: Dictionary) -> bool:
+	var k := _which(d)
+	if _kept.has(k):
+		return true
+	if not _busy.has(k):
+		var box := [null]
+		var mine := d.duplicate(true)
+		_busy[k] = [WorkerThreadPool.add_task(func() -> void: box[0] = draw(mine), false, "sketch"), box]
+	return WorkerThreadPool.is_task_completed(_busy[k][0])
 
 
 static func food(kind: String) -> ImageTexture:
@@ -170,9 +195,50 @@ class Page:
 			all.append(at + (Vector2.from_angle(lerpf(from, to, i / 12.0)) * r).rotated(turn))
 		ink(all)
 
+	## where the pen has been, in rows with an empty dot at either end
+	func _pen() -> PackedByteArray:
+		var wide := w + 2
+		var pen := PackedByteArray()
+		pen.resize(wide * (h + 2))
+		for y in h:
+			for x in w:
+				var i := y * w + x
+				var on := line[i] > 0
+				if not on:
+					var a := area[i]
+					on = (x + 1 < w and area[i + 1] != a or y + 1 < h and area[i + w] != a) and rng.randf() > 0.03      # it skips here and there
+				if on:
+					pen[(y + 1) * wide + x + 1] = 1
+		# where two lines happen to go across each other, one of them stops: nothing in here looks like a cross, however small
+		for i in range(wide + 1, pen.size() - wide - 1):
+			if pen[i] == 0:
+				continue
+			var straight := pen[i - 1] + pen[i + 1] + pen[i - wide] + pen[i + wide]
+			var slanting := pen[i - wide - 1] + pen[i - wide + 1] + pen[i + wide - 1] + pen[i + wide + 1]
+			if straight == 4 and slanting == 0:
+				_stop(pen, i, [1, -1, wide, -wide])
+			elif straight == 0 and slanting == 4:
+				_stop(pen, i, [wide + 1, wide - 1, -wide + 1, -wide - 1])
+		return pen
+
+	## the shortest of the four arms goes away
+	func _stop(pen: PackedByteArray, i: int, ways: Array) -> void:
+		var least := 9
+		var way := 0
+		for d: int in ways:
+			var long := 0
+			while long < 4 and pen[i + d * (long + 1)] == 1:
+				long += 1
+			if long < least:
+				least = long
+				way = d
+		for k in least:
+			pen[i + way * (k + 1)] = 0
+
 	## the colour sits a little beside the lines, thicker at its edges, as watercolour does
 	func picture(beside := 1) -> Image:
 		var out := Image.create(w, h, false, Image.FORMAT_RGBA8)
+		var pen := _pen()
 		for y in h:
 			for x in w:
 				var i := y * w + x
@@ -185,12 +251,7 @@ class Page:
 					c = Color(c.r * grain, c.g * grain, c.b * grain, 0.92 if edge else 0.84)
 					if edge:
 						c = c.darkened(0.06)
-				var inked := line[i] > 0
-				if not inked:
-					var a := area[i]
-					inked = x + 1 < w and area[i + 1] != a or y + 1 < h and area[i + w] != a
-					inked = inked and rng.randf() > 0.03              # the pen skips here and there
-				if inked:
+				if pen[(y + 1) * (w + 2) + x + 1]:
 					c = INK
 					c.a = 0.95
 				out.set_pixel(x, y, c)
@@ -223,7 +284,7 @@ static func _piece(p: Page, kind: String, at: Vector2, r: float, turn := 0.0) ->
 				return Vector2(v.x / r, (v.y - r * 0.25) / (r * 1.05)).length() <= 1.0 and v.y < r * 0.28, c)
 		"trumpet":
 			var s := way.rotated(PI / 2)
-			p.shape([at - way * r - s * r * 0.85, at - way * r * 0.35 - s * r * 0.60, at + way * r * 0.35 - s * r * 0.72, at + way * r - s * r * 0.80, at + way * r * 0.72 - s * r * 0.15, at + way * r * 0.44 + s * r * 0.30, at + way * r * 0.36 + s * r, at - way * r * 0.36 + s * r, at - way * r * 0.44 + s * r * 0.30, at - way * r * 0.72 - s * r * 0.15], c)
+			p.shape([at - way * r - s * r * 0.85, at - way * r * 0.35 - s * r * 0.60, at + way * r * 0.35 - s * r * 0.72, at + way * r - s * r * 0.80, at + way * r * 0.86 - s * r * 0.05, at + way * r * 0.55 + s * r * 0.50, at + way * r * 0.30 + s * r, at - way * r * 0.30 + s * r, at - way * r * 0.55 + s * r * 0.50, at - way * r * 0.86 - s * r * 0.05], c)
 			p.ink([at - way * r * 0.35 - s * r * 0.1, at - way * r * 0.12 + s * r * 0.45])
 			p.ink([at + way * r * 0.42 - s * r * 0.2, at + way * r * 0.18 + s * r * 0.45])
 		"dice":

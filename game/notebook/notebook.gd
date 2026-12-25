@@ -35,8 +35,10 @@ var _sheet: MeshInstance3D
 var _heaps: Array[MeshInstance3D] = []
 var _ribbon: MeshInstance3D
 var _press := Vector2.INF
+var _whole := false                      # the pen was only just taken
 var _corner := [0.0, 0.0]                # how far the corners are lifted
 var _pointer := Vector2.INF
+var _pushed := {}                        # a stick: way -> it is out that way
 
 
 static func source(k: Kitchen) -> Object:
@@ -79,12 +81,7 @@ func _init(k: Kitchen) -> void:
 	add_child(_name)
 	_pen()
 	_build()
-	var keys := pages().map(func(p: Dictionary) -> String: return p.key)
-	at = maxi(0, keys.find(last))
-	for i in keys.size():
-		if fresh.has(keys[i]):
-			at = i
-			break
+	at = start(pages())
 	if _from:
 		_from.pages_changed.connect(_changed)
 	mouse_exited.connect(func() -> void: _pointer = Vector2.INF)
@@ -95,6 +92,17 @@ func _exit_tree() -> void:
 	_put_down()
 	if is_instance_valid(thing):
 		thing.queue_free()
+
+
+## the page it opens at: a dish nobody has read yet, else where one stopped
+static func start(all: Array) -> int:
+	for i in all.size():
+		if fresh.has(all[i].key):
+			return i
+	for i in all.size():
+		if all[i].key == last:
+			return i
+	return maxi(all.size() - 1, 0)
 
 
 func pages() -> Array:
@@ -186,7 +194,7 @@ func _lay() -> void:
 	_stack(at / all)
 	for k: int in [at + 1, at - 1]:                          # drawn before one wants to see it
 		if k >= 0 and k < pages().size():
-			Sketch.of.call_deferred(pages()[k].dish)
+			Sketch.ahead(pages()[k].dish)
 
 
 func _changed() -> void:
@@ -223,7 +231,12 @@ func _pen() -> void:
 	_name.focus_exited.connect(_put_down)
 	_name.editing_toggled.connect(func(on: bool) -> void:
 		_name.queue_redraw()
+		_whole = on
 		if on:                                               # what one writes takes the place of the old name
+			_name.select_all.call_deferred())
+	_name.gui_input.connect(func(e: InputEvent) -> void:     # the click that took the pen has put it between two letters
+		if _whole and e is InputEventMouseButton and not e.pressed:
+			_whole = false
 			_name.select_all.call_deferred())
 	_name.mouse_entered.connect(func() -> void:
 		if not Hud.by_touch():
@@ -295,9 +308,16 @@ func _input(e: InputEvent) -> void:
 	if writing() or e is InputEventMouse:
 		return
 	for k: Array in [["ui_right", 1], ["ui_left", -1]]:
-		if e.is_action_pressed(k[0], true):
+		if not e.is_action(k[0]):
+			continue
+		if e is InputEventJoypadMotion:                      # a stick speaks all the time: one push is one page
+			var on := e.is_action_pressed(k[0])
+			if on and not _pushed.get(k[1], false):
+				turn(k[1])
+			_pushed[k[1]] = on
+		elif e.is_action_pressed(k[0], true):
 			turn(k[1])
-			get_viewport().set_input_as_handled()
+		get_viewport().set_input_as_handled()
 
 
 # ------------------------------------------------------------ what is on the pages

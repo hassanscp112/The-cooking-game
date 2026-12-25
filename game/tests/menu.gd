@@ -205,10 +205,59 @@ func _pause() -> void:
 	main.leave()
 	await wait(1.0)
 	check("leaving goes back to the pot", main.title.on and not main.cooking and main.title._own != null)
+	await _carts()
 	main.start()
 	check("nothing jumps: it flies again", main.title.flying())
 	await wait(1.6)
 	check("cooking again", main.cooking and not main.title.on)
+
+
+## a cart from before: go on with it, or begin a new one
+func _carts() -> void:
+	var dir := Saved.dir
+	Saved.dir = "user://menu-test/"
+	for f: String in DirAccess.get_files_at(Saved.dir):
+		DirAccess.remove_absolute(Saved.dir + f)
+	var t := main.title
+	await _mouse(Vector2(5, 5))
+	await _mouse(_word("COOK"))
+	check("no cart from before: nothing to choose", not Saved.there())
+	Saved.write({game = "", cart = {day = 4, coins = 23}, whole = {}})
+	await _button(true)
+	await _button(false)
+	await wait(1.2)
+	check("COOK: go on, or a new cart", t.words == (["GO ON", "NEW CART", "BACK"] as Array[String]) and t.on and not t.flying(), t.words)
+	check("day and coins in chalk on the pot", main.hud._cart == {day = 4, coins = 23}, main.hud._cart)
+	await _key("cancel")
+	await wait(1.2)
+	check("Esc: the first words again", t.words.has("COOK") and main.hud._cart.is_empty(), t.words)
+	await _mouse(_word("COOK"))
+	await _button(true)
+	await _button(false)
+	await wait(1.2)
+	await _mouse(_word("BACK"))
+	await _button(true)
+	await _button(false)
+	await wait(1.2)
+	check("BACK does the same", t.words.has("COOK"), t.words)
+	await _mouse(Vector2(5, 5))
+	await _mouse(_word("COOK"))
+	await _button(true)
+	await _button(false)
+	await wait(1.2)
+	await _mouse(_word("NEW CART"))
+	await _button(true)
+	await _button(false)
+	await wait(2.4)
+	check("a new cart: cooking", main.cooking and not t.on)
+	check("the old one is laid aside, not thrown away", DirAccess.get_files_at(Saved.dir + Saved.ASIDE).size() > 0)
+	main.leave()
+	await wait(1.0)
+	for d: String in [Saved.dir + Saved.ASIDE + "/", Saved.dir]:
+		for f: String in DirAccess.get_files_at(d):
+			DirAccess.remove_absolute(d + f)
+		DirAccess.remove_absolute(d)
+	Saved.dir = dir
 
 
 func _heard() -> void:
