@@ -12,11 +12,13 @@ const TURN := 0.46                       # seconds for one sheet
 const LONG := 24                         # letters in a name
 const FLAT := 0.34                       # a sheet that stands up doesn't come so near that it hides everything
 const COLUMNS := 22
+const STEP := 9.0                        # dots from one carrot to the next, when there was more of it
 const HOODS := ["wanderer", "lantern", "sleeper", "door", "nest", "other"]
 const RED := Color(0.55, 0.16, 0.11)
 
 static var last := ""                    # the dish it was open at
 static var fresh := {}                   # keys of dishes nobody here has looked at yet
+static var open_at := ""                 # the dish it hangs open at on the cart, because somebody asks for it again
 static var stand_in: Object              # tests bring pages of their own
 
 var kitchen: Kitchen
@@ -94,8 +96,31 @@ func _exit_tree() -> void:
 		thing.queue_free()
 
 
-## the page it opens at: a dish nobody has read yet, else where one stopped
+static func page_of(k: Kitchen, key: String) -> Dictionary:
+	var from := source(k)
+	for p: Dictionary in from.pages if from else []:
+		if p.key == key:
+			return p
+	return {}
+
+
+## the dishes that somebody asks for again and hasn't got yet: [[key, who asks], ...], see page_asked in evening/evening.gd
+static func asked(k: Kitchen) -> Array:
+	var out := []
+	var e: Node = k.get_node_or_null("Evening")
+	var slips: Dictionary = e.slips if e else {}
+	for n: int in slips:
+		var key: String = slips[n].get("page_asked", "")
+		if key and slips[n].get("line", "") == "" and page_of(k, key) and not out.any(func(w: Array) -> bool: return w[0] == key):
+			out.append([key, slips[n].get("by", "other")])
+	return out
+
+
+## the page it opens at: the dish it hangs open at, one nobody has read yet, else where one stopped
 static func start(all: Array) -> int:
+	for i in all.size():
+		if all[i].key == open_at:
+			return i
 	for i in all.size():
 		if fresh.has(all[i].key):
 			return i
@@ -327,9 +352,13 @@ func _page(n: int) -> Dictionary:
 	return all[n] if n >= 0 and n < all.size() else {}
 
 
-## how the list of what went in is laid out: [height of a line, size of a dot, how many]
-static func _list(foods: PackedStringArray) -> Array:
-	return [33.0, 2.0, mini(foods.size(), 10)] if foods.size() > 7 else [minf(48.0, 336.0 / maxi(foods.size(), 1)), 3.0, foods.size()]
+## how the list of what went in is laid out: [height of a line, size of a dot, how many, where the words begin]
+static func _list(foods: Array) -> Array:
+	var out := [33.0, 2.0, mini(foods.size(), 10)] if foods.size() > 7 else [minf(48.0, 336.0 / maxi(foods.size(), 1)), 3.0, foods.size()]
+	var most := 1
+	for f: Array in foods:
+		most = maxi(most, f[1])
+	return out + [30.0 + Sketch.FOOD * out[1] + (most - 1) * STEP * out[1] + 14.0]
 
 
 func _paint_page(on: Control, side: int, n: int, open: bool) -> void:
@@ -344,10 +373,11 @@ func _paint_page(on: Control, side: int, n: int, open: bool) -> void:
 		elif pages().is_empty():
 			on.draw_texture_rect(Sketch.empty(), place, false, Color(1, 1, 1, 0.45))
 	elif p:
-		var foods := Sketch.list(p.dish)
+		var foods := Meal.rough(p.dish)
 		var l := _list(foods)
 		for i: int in l[2]:
-			on.draw_texture_rect(Sketch.food(foods[i]), Rect2((Vector2(54, 128 + i * l[0]) - Vector2(7.5, 7.5) * l[1]).round(), Vector2(15, 15) * l[1]), false)
+			for k: int in foods[i][1]:
+				on.draw_texture_rect(Sketch.food(foods[i][0]), Rect2(Vector2(30 + k * STEP * l[1], 128 + i * l[0] - 7.5 * l[1]).round(), Vector2(15, 15) * l[1]), false)
 	if open:
 		_draw_corner(on, side)
 
@@ -363,10 +393,14 @@ func _write_page(on: Control, side: int, n: int, open: bool) -> void:
 			var big := _big_enough(p.name)
 			on.draw_string(Chalk.FONT, Vector2(30, 34 + 28 + big * 0.32), p.name, HORIZONTAL_ALIGNMENT_LEFT, -1, big, ink)
 			Marks.line(on, Vector2(30, 84), Vector2(PAGE.x - 20, 84), Color(ink, 0.45), 3.0, 4)
-		var foods := Sketch.list(p.dish)
+		var foods := Meal.rough(p.dish)
 		var l := _list(foods)
 		for i: int in l[2]:
-			on.draw_string(Chalk.FONT, Vector2(88, 137 + i * l[0]), Sketch.word(foods[i]), HORIZONTAL_ALIGNMENT_LEFT, PAGE.x - 104, 24 if l[1] < 3.0 else 28, ink)
+			var word := Sketch.word(foods[i][0])
+			var big := 24 if l[1] < 3.0 else 28
+			while big > 14 and Chalk.FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x > PAGE.x - l[3] - 16.0:
+				big -= 1
+			on.draw_string(Chalk.FONT, Vector2(l[3], 128 + big * 0.32 + i * l[0]), word, HORIZONTAL_ALIGNMENT_LEFT, -1, big, ink)
 	elif pages().is_empty():
 		on.draw_multiline_string(Chalk.FONT, Vector2(40, 200), "Cook something\nthey love", HORIZONTAL_ALIGNMENT_CENTER, PAGE.x - 80, 30, -1, Color(ink, 0.7))
 

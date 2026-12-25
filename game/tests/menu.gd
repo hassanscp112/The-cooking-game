@@ -89,6 +89,15 @@ func _word(w: String) -> Vector2:
 	return main.title_cam.unproject_position(p / n) / Vector2(main.view.view.size) * Vector2(get_window().size)
 
 
+## a click on a word after which other words come up
+func _choose(w: String) -> void:
+	await _mouse(Vector2(5, 5))
+	await _mouse(_word(w))
+	await _button(true)
+	await _button(false)
+	await wait(1.2)
+
+
 func _pot() -> int:
 	return main.kitchen.items.filter(func(i: Item) -> bool: return i.kind == "cauldron")[0].id
 
@@ -175,7 +184,17 @@ func _start() -> void:
 	await _key("cancel")
 	check("one step back, and the slate is gone", not main.hud.board.open())
 	await wait(0.5)
-	await _mouse(_word("COOK"))
+	await _choose("COOK")
+	check("a new cart: an empty one or a full one", t.words == (["EMPTY CART", "FULL CART", "BACK"] as Array[String]) and t.on, t.words)
+	for w: String in t.words:
+		await _mouse(_word(w))
+		await _mouse(_word(w) + Vector2(1, 0))
+		check("pointing at " + w, t.over == w, t.over)
+	await _key("cancel")
+	await wait(1.2)
+	check("Esc: the first words again", t.words.has("COOK"), t.words)
+	await _choose("COOK")
+	await _mouse(_word("FULL CART"))
 	await _button(true)
 	await _button(false)
 	await wait(0.6)
@@ -293,11 +312,15 @@ func _carts() -> void:
 	await _button(true)
 	await _button(false)
 	await wait(1.2)
-	await _mouse(_word("NEW CART"))
-	await _button(true)
-	await _button(false)
-	await wait(2.4)
+	await _choose("NEW CART")
+	check("which one", t.words.has("EMPTY CART") and main.hud._cart.is_empty() and Saved.there(), t.words)
+	await _choose("BACK")
+	check("back to the cart one has, nothing has happened to it", t.words.has("GO ON") and main.hud._cart == {day = 4, coins = 23} and Saved.old().is_empty(), t.words)
+	await _choose("NEW CART")
+	await _choose("EMPTY CART")
+	await wait(1.2)
 	check("a new cart: cooking", main.cooking and not t.on)
+	check("from the first morning on, nothing is there yet", not main.kitchen.get_node("Evening").gifts.everything)
 	check("the old one is laid aside, not thrown away", Saved.old().size() == 1 and Saved.old()[0].coins == 23, Saved.old())
 	await main.leave()
 	await wait(1.2)
