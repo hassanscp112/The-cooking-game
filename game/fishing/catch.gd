@@ -56,14 +56,24 @@ func _dress() -> void:
 	_m.set_shader_parameter("tint", Color(0.72, 0.70, 0.60) if kind == "catch_old" else Color.WHITE)
 	skin.material_override = _m
 	hood = Paint.part("res://fishing/art/tackle.glb", "Helmet" if kind == "catch_old" else "Hood_Shut")
-	_hm = felt(Color.WHITE if kind == "catch_old" else HOODS[id % HOODS.size()]).duplicate()
+	_hm = felt(Color.WHITE).duplicate()
 	_hm.set_shader_parameter("along", -long * 0.5 / fit.z)
 	_hm.set_shader_parameter("body_long", long / fit.z)
 	hood.material_override = _hm
 	hood.transform = Transform3D(Basis.from_scale(fit), Vector3(0, 0, -long * 0.5))
+	wear(id % HOODS.size())
 	add_child(hood)
 	for m in [skin, hood]:
 		m.extra_cull_margin = 0.2
+
+
+## whose hood it is in
+func wear(which: int) -> void:
+	hue = which
+	_hm.set_shader_parameter("tint", Color.WHITE if kind == "catch_old" else HOODS[which])
+
+
+var hue := 0
 
 
 ## where the line is tied, in the fish's own space
@@ -78,11 +88,17 @@ func opens() -> bool:
 
 ## a cook pulls at its hood, 0..1: it gets longer and longer
 func tug(much: float, at: Vector3) -> void:
-	var t := Transform3D(Basis.from_scale(fit * Vector3(1.0 - 0.18 * much, 1.0 - 0.18 * much, 1.0 + 0.45 * much)), Vector3(0, 0, -long * 0.5 - 0.02 * much))
+	var t := Transform3D(Basis.from_scale(fit * Vector3(1.0 - 0.18 * maxf(much, 0.0), 1.0 - 0.18 * maxf(much, 0.0), 1.0 + 0.45 * maxf(much, 0.0))), Vector3(0, 0, -long * 0.5 - 0.02 * maxf(much, 0.0)))
 	hood.transform = t
-	if much > 0.0:
-		_burst = maxf(_burst, 0.12)
-	held_down = at if much >= 0.0 else Vector3.INF
+	var down := at if much >= 0.0 else Vector3.INF
+	if (down == Vector3.INF) != (held_down == Vector3.INF):
+		held_down = down
+		if mine():
+			settle()
+			if down != Vector3.INF:                             # and it bumps into nothing while it is turned about
+				freeze = true
+				collision_layer = CARRIED
+				collision_mask = 0
 
 
 var held_down := Vector3.INF     # a hand lies on it
@@ -98,7 +114,7 @@ func _process(dt: float) -> void:
 		_calm = _burst + randf_range(0.5, 1.8) / maxf(life, 0.2)
 		_side = -_side
 	_burst = maxf(0.0, _burst - h)
-	var wild := smoothstep(0.0, 0.15, _burst) * life
+	var wild := smoothstep(0.0, 0.15, _burst) * life * (1.0 if held_down == Vector3.INF else 0.12)      # a hand lies on it: it only trembles
 	_beat += h * lerpf(3.0, 34.0, wild)
 	var want := _side * sin(_beat * 0.5) * 2.6 / maxf(long, 0.2) * wild + sin(_beat * 0.2) * 0.25
 	_curl.y += ((want - _curl.x) * 260.0 - _curl.y * 14.0) * h
@@ -130,6 +146,11 @@ func hang(at: Vector3, up: Vector3, dt: float) -> void:
 
 
 # ---------------------------------------------------------------- in hands and on land
+
+## while one hand pulls at the hood, the other one holds it by its tail
+func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform) -> Transform3D:
+	return super(side, near, arm, at) if held_down == Vector3.INF else Grips._place(card.grips[0], side, Vector3(0, 0, long * 0.27), arm)
+
 
 ## it wriggles in the hand that holds it
 func follow(dt: float) -> void:
@@ -288,12 +309,14 @@ func pack() -> PackedByteArray:
 	out.resize(8)
 	out.encode_u16(0, pail.id if pail else 65535)
 	out.encode_u8(2, place)
+	out.encode_u8(3, hue)
 	out.encode_float(4, life)
 	return out
 
 
 func unpack(data: PackedByteArray) -> void:
 	life = data.decode_float(4)
+	wear(data.decode_u8(3) % HOODS.size())
 	fishing = kitchen.get_node("Fishing")
 	var v := kitchen.thing(data.decode_u16(0))
 	if v:

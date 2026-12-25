@@ -10,8 +10,25 @@ func _dress() -> void:
 	if card.model == "Helmet":
 		skin.material_override = Paint.mat("res://fishing/art/tackle.png")
 	else:
-		skin.material_override = Catch.felt(Catch.HOODS[id % Catch.HOODS.size()])
+		wear(id % Catch.HOODS.size())
 		skin.scale = Vector3.ONE * float(card.get("small", 1.0))
+
+
+func wear(which: int) -> void:
+	hue = which
+	if card.model != "Helmet":
+		skin.material_override = Catch.felt(Catch.HOODS[which])
+
+
+var hue := 0
+
+
+func pack() -> PackedByteArray:
+	return PackedByteArray([hue])
+
+
+func unpack(b: PackedByteArray) -> void:
+	wear(b[0] % Catch.HOODS.size())
 
 
 ## on the ground it is gone for good after a while; on the table it may lie as a pot cloth

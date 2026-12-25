@@ -258,11 +258,13 @@ func _unhood(c: Catch, ids: Array, v: Vector3) -> void:
 	var many := ids.size() - 1
 	for i in many:
 		var t := at.translated_local(Vector3(0, 0, (i - (many - 1) * 0.5) * 0.30)) if many > 1 else at
+		t = t * Transform3D(Basis(Vector3.BACK, 1.35), Vector3.ZERO)      # it lies down on its side
 		var n := kitchen.make(Catch.FOODS[c.kind], ids[i], t)
 		n.set_boss(who)
 		n.home = Transform3D(Basis(), Vector3(-0.3 + 0.25 * i, Kitchen.TOP + 0.1, 0.1))
 	var h := kitchen.make("used_helmet" if c.kind == "catch_old" else "used_hood", ids[-1], c.global_transform * Transform3D(Basis(), Vector3(0, 0, -c.long * 0.5 - 0.05)))
 	h.set_boss(who)
+	(h as UsedHood).wear(c.hue)
 	if h.mine():
 		h.fly(v, Vector3(4, 7, -5))
 	var p := c.global_position
@@ -276,6 +278,7 @@ func _lift(r: FishingRod, id: int, size: int, at: Vector3, v: Vector3) -> void:
 	var c: Catch = kitchen.make(Shoal.SIZES[size], id, Transform3D(Basis(), at))
 	c.fishing = self
 	c.set_boss(r.boss)
+	c.wear(r.id - FIRST)
 	r.on_lift(c, v)
 	if v != Vector3.ZERO and c.mine():
 		c.fly(v, Vector3(randf_range(-9, 9), randf_range(-4, 4), randf_range(-9, 9)))
@@ -359,10 +362,15 @@ func colour_of(it: Item) -> Color:
 	return (Foods.ALL[it.kind].out as Color).lightened(0.25) if Foods.ALL.has(it.kind) else it.card.get("tint", Color("d8b27c"))
 
 
+func _on_bowl(o: Item) -> bool:
+	var d := o.global_transform * o.shapes_middle() - bowl.global_position
+	return Vector2(d.x, d.z).length() < 0.12 and d.y > -0.02 and d.y < 0.22
+
+
 ## the host looks into the bowl: what lies in there is crumbs a moment later
 func _feed() -> void:
 	for o in kitchen.items:
-		if o != bowl and o.holders.is_empty() and o.inside == null and not o.shelved and is_food(o) and not o is Dough and o.quiet > 0.05 and kitchen._lies_in(bowl, o):
+		if o != bowl and o.holders.is_empty() and o.inside == null and not o.shelved and is_food(o) and not o is Dough and o.quiet > 0.05 and _on_bowl(o):
 			tell("bait", [bowl.id, sort_of(kitchen, o), BaitBowl.MOST, colour_of(o)])
 			kitchen.vanish(o, true)
 			return

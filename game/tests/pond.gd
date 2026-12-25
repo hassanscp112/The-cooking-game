@@ -43,6 +43,10 @@ func _do(c: String) -> void:
 			one.set_boss(main.kitchen.me())
 			if w[0] == "have":
 				f._start_take(one)
+		"tame":                                             # they are tired
+			for o in main.kitchen.items:
+				if o is Catch:
+					o.life = 0.0
 		"tails":
 			for o in main.kitchen.items:
 				if o is Catch:
