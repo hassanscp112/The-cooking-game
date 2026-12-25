@@ -42,12 +42,12 @@ func _process(dt: float) -> void:
 
 
 ## one bunch flies from here and lands `down` metres lower. `stays`: seconds it lies there afterwards
-func fling(from: Vector3, v: Vector3, down: float, c: Color, stays := 0.0, size := 1.0) -> float:
+func fling(from: Vector3, v: Vector3, down: float, c: Color, stays := 0.0, size := 1.0, soft := 0.0) -> float:
 	var t := (v.y + sqrt(maxf(0.0, v.y * v.y + 19.6 * maxf(down, 0.0)))) / 9.8
 	var box := AABB(from, Vector3.ZERO).expand(from + Vector3(v.x, 0, v.z) * t + Vector3.DOWN * down).grow(0.08)      # no bigger than it has to be: only a few lamps shine on one thing
 	custom_aabb = box if _fresh else custom_aabb.merge(box)
 	_fresh = false
-	multimesh.set_instance_transform(_next, Transform3D(Basis(v, Vector3(_now, t, _rng.randf()), Vector3(stays, size, 0.0)), from))
+	multimesh.set_instance_transform(_next, Transform3D(Basis(v, Vector3(_now, t, _rng.randf()), Vector3(stays, size, soft)), from))
 	multimesh.set_instance_color(_next, c)
 	_next = (_next + 1) % MOST
 	_left = maxf(_left, t + stays + 0.6)
@@ -58,11 +58,11 @@ func fling(from: Vector3, v: Vector3, down: float, c: Color, stays := 0.0, size 
 
 
 ## so many millilitres of it, as a cloud `wide` metres wide
-func pour(ml: float, from: Vector3, v: Vector3, wide: Vector3, down: float, colours: Array, stays := 0.0) -> void:
+func pour(ml: float, from: Vector3, v: Vector3, wide: Vector3, down: float, colours: Array, stays := 0.0, powder := false) -> void:
 	var n := ml / A_BUNCH
 	var many := int(n) + int(_rng.randf() < n - int(n))
-	many = mini(many, 26)
+	many = mini(many, 26) if not powder else mini(ceili(many * 0.5), 12)
 	for i in many:
 		var p := from + Vector3(_rng.randfn(0, wide.x), _rng.randfn(0, wide.y), _rng.randfn(0, wide.z))
 		var q := v + Vector3(_rng.randfn(0, 0.03), _rng.randfn(0, 0.03), _rng.randfn(0, 0.03))
-		fling(p, q, down + p.y - from.y, colours[_rng.randi() % colours.size()], stays * _rng.randf_range(0.6, 1.2), _rng.randf_range(0.9, 1.15))
+		fling(p, q, down + p.y - from.y, colours[_rng.randi() % colours.size()], stays * _rng.randf_range(0.6, 1.2), _rng.randf_range(0.9, 1.15) * (2.6 if powder else 1.0), 1.0 if powder else 0.0)

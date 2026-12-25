@@ -93,6 +93,7 @@ const ALL := {
 	honey = {tastes = {sweet = 45.0, fragrant = 3.0}, fills = 1.0, gives = 1.0, flows = true},
 	tamarind = {tastes = {sour = 26.0, sweet = 10.0}, fills = 0.5, gives = 1.0, flows = true},
 	tomato_paste = {tastes = {savoury = 9.0, sour = 8.0, sweet = 6.0}, fills = 0.6, gives = 1.0, flows = true},
+	saffron_water = {tastes = {fragrant = 8.0, bitter = 0.4}, fills = 0.0, wet = 100.0, gives = 1.0, flows = true},
 	pomegranate_molasses = {tastes = {sour = 26.0, sweet = 22.0}, fills = 0.6, gives = 1.0, flows = true},
 	amba = {tastes = {salt = 2.5, sour = 14.0, spicy = 4.0, fragrant = 6.0}, fills = 0.4, gives = 1.0, flows = true},      # sour mango with turmeric
 	masgouf_sauce = {tastes = {salt = 0.8, savoury = 5.0, sour = 4.0, sweet = 3.0, fragrant = 1.0}, fat = 6.0, fills = 0.5, gives = 1.0, flows = true},

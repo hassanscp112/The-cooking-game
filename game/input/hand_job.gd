@@ -39,6 +39,11 @@ func either() -> bool:
 	return false
 
 
+## work for an empty hand: may it go on while the other hand has this? It is passed over to the left one then
+func spare(_held: Item) -> bool:
+	return false
+
+
 ## a short click on `over` doesn't do any work: the free hand takes that thing instead
 func click_takes() -> bool:
 	return false
@@ -47,6 +52,11 @@ func click_takes() -> bool:
 ## The thing in your hand waits here while the player only aims (in the world), or null: it waits low in the picture as always
 func hover(_dt: float) -> Variant:
 	return null
+
+
+## Does what it works on light up while you look at it? No, if it is something else that you take hold of
+func lights() -> bool:
+	return true
 
 
 ## what the left hand holds still while this runs: a thing, or null
