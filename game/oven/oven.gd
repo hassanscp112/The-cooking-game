@@ -30,6 +30,7 @@ const PEEL := 39850                  # its number
 
 func _ready() -> void:
 	transform = Places.at("oven")
+	Stations.bring_post(kitchen)
 	room.position.y = FLOOR
 	add_child(room)
 	var night: Night = null

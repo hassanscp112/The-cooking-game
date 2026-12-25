@@ -51,7 +51,6 @@ func _ready() -> void:
 ## its own table beside the cart: room for a dough, the crock with the sauce and the tub with the cheese
 func _set_table() -> void:
 	var t := kitchen.bring_table("end_left")
-	_hang_lamp(t)
 	var spot := func(x: float, z: float, turn: float) -> Transform3D:
 		var p := t.out(Vector2(x, z))
 		return Transform3D(Basis(Vector3.UP, t.turn + turn), Vector3(p.x, t.top + 0.001, p.y))
@@ -116,50 +115,6 @@ func _set_board(where: Transform3D) -> void:
 		n.material_override = Paint.mat(a[1])
 		n.transform = where
 		add_child(n)
-
-
-## one of the cart's lanterns on an iron hook at the back of the table: over there it is dark in the evening
-func _hang_lamp(t: Table) -> void:
-	var n := Node3D.new()
-	n.name = "Lamp"
-	var q := t.out(Vector2(0.50, 0.33))
-	n.transform = Transform3D(Basis(Vector3.UP, t.turn + PI + 0.25), Vector3(q.x, t.top, q.y))
-	add_child(n)
-	var hook := Paint.part("res://pizza/pizza.glb", "Hook")
-	hook.material_override = Paint.mat("res://pizza/pots.png")
-	n.add_child(hook)
-	var end := Vector3(0, 0.478, 0.126)
-	for p: Array in [["Lanterns", Paint.mat(Cards.KIT_PAINT)], ["Lantern_Glow", Paint.mat(Cards.KIT_PAINT, 1.6, Color(1.0, 0.70, 0.34))]]:
-		var m := MeshInstance3D.new()
-		m.mesh = _one_of(p[0], Vector3(-0.78, 2.412, 0.63))
-		m.material_override = p[1]
-		m.position = end
-		n.add_child(m)
-	var l := OmniLight3D.new()
-	l.light_color = Color("ffc084")
-	l.light_energy = 0.55
-	l.omni_range = 2.2
-	l.omni_attenuation = 0.9
-	l.position = end + Vector3(0.04, 0.0, 0.10)
-	n.add_child(l)
-
-
-## the cart's two lanterns are one model: this is the one that hangs from there
-static func _one_of(part: String, at_: Vector3) -> ArrayMesh:
-	var a := Paint.part("res://assets/cart/cart.glb", part).mesh.surface_get_arrays(0)
-	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	var ix := PackedInt32Array()
-	var every: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-	for t in range(0, every.size(), 3):
-		if p[every[t]].x * at_.x > 0.0 and p[every[t]].z * at_.z > 0.0:
-			ix.append_array([every[t], every[t + 1], every[t + 2]])
-	for i in p.size():
-		p[i] -= at_
-	a[Mesh.ARRAY_VERTEX] = p
-	a[Mesh.ARRAY_INDEX] = ix
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	return m
 
 
 # ---------------------------------------------------------------- the tub

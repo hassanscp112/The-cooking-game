@@ -4,10 +4,10 @@ extends MeshInstance3D
 ## sag, and tear one after the other. Only to look at: everybody's PC works them out from where the slices are.
 
 const COLD := 0.12                       # cheese that has cooled down so far only breaks
-const TEARS := [0.06, 0.26]              # metres, the first and the last
-const EVERY := 0.0085                    # metres from one to the next
+const TEARS := [0.10, 0.40]              # metres, the first and the last
+const EVERY := 0.0070                    # metres from one to the next
 const STEPS := 9
-const BACK := 0.22                       # seconds until a torn one has drawn back
+const BACK := 0.30                       # seconds until a torn one has drawn back
 
 var kitchen: Kitchen
 var _all: Array[Strand] = []
@@ -68,14 +68,14 @@ func between(a: PizzaSlice, b: PizzaSlice) -> void:
 		var uv := PizzaPiece._uv(p)
 		var cover := see.covers(uv)
 		var mm := see.cheese(uv, cover, see.at(p).y)
-		if mm < 0.9:
+		if mm < 0.7:
 			continue
 		var s := Strand.new()
 		s.a = a.id
 		s.b = b.id
 		s.p = Vector3(p.x, a.piece.high_at(p) - 0.0009, p.y)
-		s.r = clampf(mm, 0.9, 3.2) * 0.001 * r.randf_range(0.45, 1.15)
-		s.tears = lerpf(TEARS[0], TEARS[1], r.randf() * r.randf()) * clampf(mm / 2.2, 0.5, 1.2)
+		s.r = clampf(mm, 0.9, 3.2) * 0.001 * r.randf_range(0.60, 1.45)
+		s.tears = lerpf(TEARS[0], TEARS[1], pow(r.randf(), 1.5)) * clampf(mm / 2.2, 0.5, 1.2)
 		s.white = cover.w
 		s.lean = r.randf_range(-1.0, 1.0)
 		_all.append(s)
@@ -145,7 +145,7 @@ var _held := []
 
 
 func _draw(s: Strand, a: Vector3, b: Vector3, long: float, eye: Vector3) -> void:
-	var thin := sqrt(clampf(0.007 / long, 0.02, 1.0))             # the longer, the thinner: it stays as much cheese
+	var thin := sqrt(clampf(0.012 / long, 0.02, 1.0))             # the longer, the thinner: it stays as much cheese
 	var hangs := 0.16 * long * (1.0 - 0.75 * clampf(long / s.tears, 0.0, 1.0))
 	if s.gone < 0.0:
 		var line := PackedVector3Array()

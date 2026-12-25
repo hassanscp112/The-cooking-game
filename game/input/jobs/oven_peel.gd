@@ -82,6 +82,8 @@ func _aimed(p: Peel, o: Oven, hit: Dictionary) -> Item:
 			return p
 		return null
 	var d := hit.collider as Dough
+	if hit.collider is Item and hit.collider.inside is Dough:  # a mushroom on it means the pizza
+		d = hit.collider.inside
 	if d == null and o.inside(at):                             # anywhere near it is near enough in there
 		for it in f.cook.kitchen.items:
 			if it is Dough and it.shelved and it.inside == null and o.inside(it.global_position) and Vector2(at.x - it.global_position.x, at.z - it.global_position.z).length() < it.radius + 0.10:

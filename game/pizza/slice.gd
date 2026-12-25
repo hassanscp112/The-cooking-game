@@ -106,7 +106,7 @@ func use_grip(side: float, _was: Transform3D, _arm: Vector3) -> Transform3D:
 func _process(dt: float) -> void:
 	if whole == null:
 		return
-	var pull := _heavy + (minf(22.0, 2.0 * clings) if holders else 0.0)      # the hand has to pull it off slowly
+	var pull := _heavy + (minf(34.0, 2.5 * clings) if holders else 0.0)      # the hand has to pull it off slowly
 	if absf(mass - pull) > 0.001:
 		mass = pull if pull > mass else maxf(pull, mass - dt * 45.0)
 	var want := 0.0
