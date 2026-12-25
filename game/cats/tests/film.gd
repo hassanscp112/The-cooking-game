@@ -24,6 +24,12 @@ func _from_cat(n: String, around: float, up: float, far: float, high: float) -> 
 	main.title_cam.look_at_from_position(at + way * far, at)
 
 
+## a friend who is already there sees it there, too
+@rpc("authority", "reliable")
+func _placed(n: String, w: Array) -> void:
+	(main.kitchen.get_node("Cats") as Cats).cat(n).unpack(w)
+
+
 func _do(c: String) -> void:
 	var w := c.split(" ", false)
 	var all: Cats = main.kitchen.get_node("Cats") if main and not w.is_empty() else null
@@ -46,6 +52,8 @@ func _do(c: String) -> void:
 			_along = []
 		"place":
 			all.cat(w[1]).starts(Vector2(float(w[2]), float(w[3])), float(w[4]), w[5], w.size() > 6)
+			if main.kitchen.linked() and multiplayer.get_peers():
+				_placed.rpc(w[1], all.cat(w[1]).pack())
 		"walk_to":
 			all.cat(w[1])._walk(Vector2(float(w[2]), float(w[3])), w[5], 0.0, float(w[4]))
 		"does":
