@@ -9,11 +9,11 @@ const ALONG := 8
 const PLACES := AROUND * ALONG
 const DEEPEST := 0.12                        # metres, the most that is told and painted
 const SLOW := 0.27                           # so much slower than a slice of meat its skin browns: there is a whole animal behind it that keeps it cool
-const IN := 0.0008                           # metres a second the heat goes in, at full heat
+const IN := 0.00056                          # metres a second the heat goes in, at full heat
 const TIRES := 14.0                          # and slower the deeper it is
 const BASTED := 0.55                         # golden so far, then its own fat runs over it and it takes its time
 const SPREADS := 0.85                        # so much of the heat of a place its neighbours get as well
-const AIR := 0.10                            # the hot air round it: of the heat below, so much reaches every side
+const AIR := 0.14                            # the hot air round it: of the heat below, so much reaches every side
 
 static var haste := 1.0                      # for tests: the fire works so many times faster
 

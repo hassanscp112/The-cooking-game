@@ -47,6 +47,24 @@ func _do(c: String) -> void:
 		"at_slit":
 			var q: Vector3 = an().bench.slit() * Vector3(0, 0, -0.05 if w.size() > 1 else 0.05)
 			await super("to %f %f %f 0.4" % [q.x, q.y, q.z])
+		"wheel":                                             # wheel S: looks at the front of the wheel
+			var q: Vector3 = an().spit().wheel.global_position + Vector3.UP * 0.08
+			await super("to %f %f %f %s" % [q.x, q.y, q.z, w[1]])
+		"sorbit":                                            # sorbit DIST HIGH FOV FROM TO S [LOOK]: softly round what turns on the spit
+			var t := 0.0
+			while t < float(w[6]):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+				var a := lerpf(float(w[4]), float(w[5]), smoothstep(0.0, 1.0, minf(1.0, t / float(w[6]))))
+				await _do("scam %f %f %f 0 %s 0 %s" % [sin(a) * float(w[1]), float(w[2]), cos(a) * float(w[1]), w[7] if w.size() > 7 else "0.78", w[3]])
+		"bto", "sto":                                        # bto X Y Z S: looks at a place in the bench's own space, sto: in the spit's
+			var q: Vector3 = (an().bench if w[0] == "bto" else an().spit()).to_global(Vector3(float(w[1]), float(w[2]), float(w[3])))
+			await super("to %f %f %f %s" % [q.x, q.y, q.z, w[4]])
+		"off":                                               # off KIND: it is taken off the body
+			for it in main.kitchen.items:
+				if it.kind == w[1] and it.on_body:
+					main.kitchen.get_node("Cuts").take_off(it)
+					break
 		"net":                                               # net KIND: how brown every place of its crust is, a row for each step along it
 			for it in main.kitchen.items:
 				if it.kind == w[1]:

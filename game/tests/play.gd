@@ -45,6 +45,7 @@ func _ready() -> void:
 	await get_tree().create_timer(0.3).timeout
 	RenderingServer.render_loop_enabled = false            # only draw when a picture is taken
 	main.mouse.set_process(false)                          # nobody sits at the keys: `walk` and `sprint` are meant
+	Net.lost.connect(func() -> void: print("LINE CUT at %.1f s" % (Time.get_ticks_msec() / 1000.0)))
 	for c in a[1].split(";"):
 		await _do(c.strip_edges())
 	get_tree().quit()
@@ -161,6 +162,10 @@ func _do(c: String) -> void:
 		"until":                                            # until COOKS: wait for that many cooks
 			while main.kitchen.cooks.size() != int(w[1]):
 				await get_tree().process_frame
+		"meet":                                             # meet NAME COOKS: goes on when so many players have come to this word, for scripts on one machine
+			FileAccess.open(out.path_join("meet_%s_%d" % [w[1], multiplayer.get_unique_id()]), FileAccess.WRITE).close()
+			while Array(DirAccess.get_files_at(out)).filter(func(n: String) -> bool: return n.begins_with("meet_%s_" % w[1])).size() < int(w[2]):
+				await get_tree().create_timer(0.05).timeout
 		"cut":                                              # the network goes away, as when a phone sleeps
 			OS.delay_msec(int(float(w[1]) * 1000.0))
 		"touch":                                                # x z strength: rings on the water
@@ -1091,7 +1096,7 @@ func _whose() -> void:
 		all[0] += out[x][0]
 		all[1] += out[x][1]
 	print("WHOSE all ", all)
-	for x: String in names.slice(0, 45):
+	for x: String in names.slice(0, 60):
 		print("WHOSE %4d %7d %s" % [out[x][0], out[x][1], x])
 
 
@@ -1140,6 +1145,11 @@ func _look(at: Callable, secs: float) -> void:
 	while t < secs:
 		await get_tree().process_frame
 		t += get_process_delta_time()
+		if not is_instance_valid(c) or not is_instance_valid(f):       # the connection broke meanwhile: look again as the new cook
+			while main.kitchen.my_cook() == null or main.kitchen.flat == null:
+				await get_tree().process_frame
+			await _look(at, secs)
+			return
 		f.look_to(at.call())
 		var e := smoothstep(0.0, 1.0, minf(1.0, t / secs))
 		c.yaw = lerp_angle(yaw, c.yaw, e)

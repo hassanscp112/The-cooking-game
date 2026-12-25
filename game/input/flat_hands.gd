@@ -343,7 +343,7 @@ func _turn(dt: float) -> void:
 		c.yaw -= look.x
 		c.pitch = clampf(c.pitch - look.y, -1.35, 1.2)
 		var far := state in [TAKING, OUT, PUTTING] and not by_finger and walk == Vector2.ZERO and job != "throw"      # under a finger the picture must not slide away
-		c.lean_near = 0.95
+		c.lean_near = 0.55 if state == PUTTING and hand().held and hand().held.card.has("two") else 0.95      # both arms round something long: you bend over with it
 		c.lean_low = 0.0
 		var away := Vector2(_after.x - c.place.x, _after.z - c.place.y).length() > 1.5
 		if look.length() > 0.004 or walk != Vector2.ZERO or away:       # you stay bent over the pot until you look away
@@ -1354,7 +1354,7 @@ func _find_place() -> void:
 	q.motion = Vector3.DOWN * 0.40
 	_place_ok = false
 	var ways := []                                            # how it may lie: a long ladle finds room sooner if it may turn
-	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" or it.card.has("spout") or it.card.get("turns", false) else [0.0]):
+	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" or it.card.has("spout") or it.card.get("turns", false) or it.card.get("any_way", false) else [0.0]):
 		var b := Basis(Vector3.UP, turn) * _turned(_spot, true)
 		ways.append([b, -_reaches(b, Vector3.DOWN), low + Vector2(_reaches(b, -way.x), _reaches(b, -way.z)),      # all of it on the table
 			high - Vector2(_reaches(b, way.x), _reaches(b, way.z))])
@@ -1532,6 +1532,7 @@ func _left_hand(dt: float) -> void:
 	var f := cook.global_frame()
 	for h: Hand in cook.hands:
 		h.wide = move_toward(h.wide, _job.elbows() if state == WORK else 0.0, dt * 5.0)
+		h.sure = state == WORK and _job.sure()
 	if o.held and o.held == hand().held:
 		_l.set_to(f.affine_inverse() * o.aim)
 		_l_does = "hold"

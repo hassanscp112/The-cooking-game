@@ -6,7 +6,7 @@ extends HandJob
 const EDGE := Vector3(0, -0.150, 0.012)      # the middle of the edge, in the axe's own space
 const LIFT := 0.44                           # seconds until it is all the way up
 const DOWN := 0.135                          # and down again
-const HIGH := 1.72                           # how far it goes round behind you, radians
+const HIGH := 1.25                           # how far it goes up round the shoulders, radians: the hands stay in front of the eyes
 const CLICK := 0.66                          # how high a short click lifts it, 0..1
 const FAR := 0.90                            # how far from the wood one stands
 const SNAP := 0.017                          # this near to the middle is the middle
@@ -45,6 +45,15 @@ func near() -> float:
 
 func glass() -> String:
 	return "look" if _idle else "hand"
+
+
+## out to the sides while the axe is up, or the sleeves hang in front of the log
+func elbows() -> float:
+	return 1.0 if sure() else 0.0
+
+
+func sure() -> bool:
+	return _state != REST
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -122,7 +131,7 @@ func _pose(high: float, up: float) -> Transform3D:
 	var c := f.cook
 	var sh := Vector3(c.place.x, c.head.y - 0.20, c.place.y) + _way * 0.10
 	var grip := t * Vector3(0, 0, 0.55)
-	var cock := Basis(right, 0.55 * smoothstep(0.1, 1.0, up / HIGH))               # the wrists lay it back too
+	var cock := Basis(right, 1.02 * smoothstep(0.1, 1.0, up / HIGH))               # and the wrists lay it back behind the head
 	t = Transform3D(cock * t.basis, grip + cock * (t.origin - grip))
 	var r := Basis(right, up)
 	var pull := 1.0 - 0.22 * smoothstep(0.0, 1.0, up / HIGH)

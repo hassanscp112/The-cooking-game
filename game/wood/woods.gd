@@ -14,7 +14,7 @@ const TRUNKS := [[19.5, -3.4, 50.0], [21.3, -13.0, 50.0], [24.9, 0.5, 20.0]]    
 const LEAST := 0.095                         # what is thicker than this stays on the block for the next stroke, metres
 const TALL := 0.332                          # the block's top over the ground
 const ROUND := 0.262
-const ROUNDS := Vector3(-0.35, -1.15, 78)     # the round logs lie so far from the block: x, z, turned by degrees
+const ROUNDS := Vector3(-1.05, -0.50, 125)    # the round logs lie so far from the block: x, z, turned by degrees
 
 var block := StaticBody3D.new()
 var block_top := Transform3D()               # the middle of its top, in the world
