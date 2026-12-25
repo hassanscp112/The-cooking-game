@@ -53,11 +53,11 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.36
+	return 0.22
 
 
 func low() -> float:
-	return 0.14
+	return 0.24
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
@@ -67,7 +67,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
 	var see := f.cook.facing()
 	var by := _d.global_basis.inverse() * (see * Vector3(drag.x, 0, drag.y)) * MOUSE
-	_want = (_want + Vector2(by.x, by.z)).limit_length(_d.radius - (0.022 if it.kind == "ladle" else 0.0))
+	_want += Vector2(by.x, by.z)                              # it leaves the rim clean, unless you pour there
+	_want = _want.limit_length(_pizzas().edge(_d, _want) - (0.050 if it.kind == "ladle" and _down > 0.0 else 0.012))
 	_at = _at.lerp(_want, 1.0 - exp(-18.0 * dt))
 	var full := f.cook.kitchen.ask("pours", it)
 	if full and _down < 0.05:

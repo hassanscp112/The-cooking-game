@@ -2,7 +2,7 @@ class_name Handful
 extends Item
 ## A handful of torn cheese. It is one thing with so many millilitres in it, and gets smaller while you strew it.
 
-const FULL := 58.0
+const FULL := 62.0
 const STEPS := 8                 # sizes it is drawn in
 
 var left := FULL

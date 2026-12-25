@@ -204,7 +204,12 @@ func under(p: Vector3, more := 0.0) -> Dough:
 
 
 func _edge(d: Dough, q: Vector3) -> float:
-	return (all[d.id] as Pizza).far(atan2(q.z, q.x)) if all.has(d.id) else d.radius
+	return edge(d, Vector2(q.x, q.z))
+
+
+## how far out its edge is that way, metres
+func edge(d: Dough, way: Vector2) -> float:
+	return (all[d.id] as Pizza).far(way.angle()) if all.has(d.id) else d.edge_at(way.normalized()) if way.length() > 0.001 else d.radius
 
 
 func at(d: Dough) -> Pizza:
@@ -320,7 +325,7 @@ func _crumble(o: Handful, d: Dough, p: Vector2) -> void:
 		var ml := minf(o.left, randf_range(0.45, 0.95))
 		o.left -= ml
 		var to := p + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * 0.042
-		throw(d, o.global_position, to.limit_length(at(d).far(to.angle()) - 0.006), ml)
+		throw(d, o.global_position, to.limit_length(at(d).far(to.angle()) - 0.021), ml)
 	kitchen.vanish(o)
 
 

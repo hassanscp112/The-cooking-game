@@ -70,11 +70,11 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.34
+	return 0.20
 
 
 func low() -> float:
-	return 0.16
+	return 0.26
 
 
 func _pose() -> Transform3D:
@@ -105,7 +105,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var see := f.cook.facing()
 	_want += see * Vector3(drag.x, 0, drag.y) * MOUSE
 	var mid := _d.global_position                              # it stays over the dough
-	var off := Vector2(_want.x - mid.x, _want.z - mid.z).limit_length(_d.radius - 0.012)
+	var off := Vector2(_want.x - mid.x, _want.z - mid.z).limit_length(_d.radius - 0.030)
 	_want = Vector3(mid.x + off.x, _want.y, mid.z + off.y)
 	var was := _at
 	_at = _at.lerp(_want, 1.0 - exp(-16.0 * dt))
@@ -127,7 +127,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 ## how many fall in a second: some always, more when you shake and move
 func _rate(it: Item) -> float:
 	var speed := minf(1.0, Vector2(_v.x, _v.z).length() / 0.55)
-	return lerpf(30.0, 120.0, speed) if it is Handful else lerpf(5.0, 24.0, speed)
+	return lerpf(26.0, 85.0, speed) if it is Handful else lerpf(3.0, 9.0, speed) + it.cargo.size() * 0.16
 
 
 func _pinch(it: Item) -> int:
@@ -141,7 +141,7 @@ func _spot() -> Vector2:
 	var q := _d.global_transform.affine_inverse() * p
 	var a := randf() * TAU
 	var to := Vector2(q.x, q.z) + Vector2(cos(a), sin(a)) * sqrt(randf()) * (0.020 + 0.045 * minf(1.0, speed))
-	return to.limit_length(_d.radius - 0.010)
+	return to.limit_length(_pizzas().edge(_d, to) - 0.021)
 
 
 func _let_one_go(it: Item) -> void:

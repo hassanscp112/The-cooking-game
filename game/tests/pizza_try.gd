@@ -25,6 +25,49 @@ func d() -> Dough:
 	return null
 
 
+func _bits(kind: String, thick: float, long: float, n: int, right: bool) -> Array:
+	var whole := Foods.whole(kind)
+	var axis := Vector3.RIGHT if right else Vector3.BACK if Foods.ALL[kind].axis == 2 else Vector3.UP
+	var span := whole.along(axis)
+	var out := []
+	while n > 0:
+		var at := _r.randf_range(span.x + 0.012, span.y - 0.012 - thick * 0.001)
+		var two := whole.cut(axis, at)
+		var slice: Dictionary = two.over.cut(axis, at + thick * 0.001) if two else {}
+		if slice.is_empty():
+			continue
+		var bits := [slice.under]
+		while bits and n > 0:
+			var b: Lump = bits.pop_back()
+			var side := axis.cross(Vector3(0.31, 0.8, 0.52)).normalized().rotated(axis, _r.randfn(0, 0.12))
+			var up := axis.cross(side)
+			var la := b.along(side)
+			var lb := b.along(up)
+			var dir := side if la.y - la.x > lb.y - lb.x else up
+			var l := la if dir == side else lb
+			if l.y - l.x > long * 0.001:
+				var h := b.cut(dir, lerpf(l.x, l.y, _r.randf_range(0.42, 0.58)))
+				if h:
+					bits.append_array([h.over, h.under])
+					bits.shuffle()
+					continue
+			if _r.randf() < 0.3 and bits.size() > 2:
+				continue
+			n -= 1
+			out.append(b)
+	return out
+
+
+func _food(kind: String, b: Lump, p: Vector3, right: bool) -> Food:
+	var it := Food.new()
+	it.lump = b
+	it.root = -5
+	var flat := Vector3(0, 0, PI / 2) if right else Vector3(PI / 2, 0, 0) if Foods.ALL[kind].axis == 2 else Vector3.ZERO
+	it.setup(kind, main.kitchen.new_id(), Transform3D(Basis.from_euler(Vector3(_r.randfn(0, 0.3), _r.randf() * TAU, _r.randfn(0, 0.3)) + flat), p), main.kitchen)
+	main.kitchen.add_item(it)
+	return it
+
+
 func _do(c: String) -> void:
 	var w := c.split(" ", false)
 	var k: Kitchen = main.kitchen
@@ -61,49 +104,75 @@ func _do(c: String) -> void:
 				left -= ml
 				z.strew(_place(0.032), ml, _r.randf() * TAU)
 		"scatter":                                          # scatter KIND THICK LONG N: slices, cut on until no bit is longer than LONG
-			var whole := Foods.whole(w[1])
-			var axis := Vector3.BACK if Foods.ALL[w[1]].axis == 2 else Vector3.UP
-			if w.size() > 5:
-				axis = Vector3.RIGHT
-			var span := whole.along(axis)
-			var n := int(w[4])
-			while n > 0:
-				var at := _r.randf_range(span.x + 0.012, span.y - 0.012 - float(w[2]) * 0.001)
-				var two := whole.cut(axis, at)
-				var slice: Dictionary = two.over.cut(axis, at + float(w[2]) * 0.001) if two else {}
-				if slice.is_empty():
-					continue
-				var bits := [slice.under]
-				while bits and n > 0:
-					var b: Lump = bits.pop_back()
-					var side := axis.cross(Vector3(0.31, 0.8, 0.52)).normalized().rotated(axis, _r.randfn(0, 0.12))
-					var up := axis.cross(side)
-					var la := b.along(side)
-					var lb := b.along(up)
-					var dir := side if la.y - la.x > lb.y - lb.x else up
-					var l := la if dir == side else lb
-					if l.y - l.x > float(w[3]) * 0.001:
-						var h := b.cut(dir, lerpf(l.x, l.y, _r.randf_range(0.42, 0.58)))
-						if h:
-							bits.append_array([h.over, h.under])
-							bits.shuffle()
-							continue
-					if _r.randf() < 0.3 and bits.size() > 2:
-						continue
-					n -= 1
-					var it := Food.new()
-					it.lump = b
-					it.root = -5
-					var p := _place(0.038)
-					it.setup(w[1], k.new_id(), Transform3D(Basis.from_euler(Vector3(_r.randfn(0, 0.5), _r.randf() * TAU, _r.randfn(0, 0.5)) + (Vector3(PI / 2, 0, 0) if axis == Vector3.BACK else Vector3(0, 0, PI / 2) if axis == Vector3.RIGHT else Vector3.ZERO)), z.dough.global_position + Vector3(p.x, 0.05, p.y)), k)
-					k.add_item(it)
-					z.lay(it, z.rest(it), false)
+			for b: Lump in _bits(w[1], float(w[2]), float(w[3]), int(w[4]), w.size() > 5):
+				var p := _place(0.038)
+				var it := _food(w[1], b, z.dough.global_position + Vector3(p.x, 0.05, p.y), w.size() > 5)
+				z.lay(it, z.rest(it), false)
+		"bits":                                             # bits KIND THICK LONG N X Z WIDE: they lie there on the table
+			var i := 0
+			for b: Lump in _bits(w[1], float(w[2]), float(w[3]), int(w[4]), false):
+				var q := Vector2(float(w[5]), float(w[6])) + Vector2.from_angle(i * 2.4) * sqrt((i + 0.5) / int(w[4])) * float(w[7])
+				i += 1
+				_food(w[1], b, Vector3(q.x, k.top_at(q) + 0.012, q.y), false)
 		"heat":
 			var secs := float(w[1])
 			var hot := float(w[2])
 			while secs > 0.0:
 				z.bake(0.2, func(p: Vector3, _f: Vector3) -> float: return hot * (0.85 + 0.15 * sin(p.x * 14.0)))
 				secs -= 0.2
+		"spiral":                                           # spiral TURNS S R0 R1: circles that get wider, metres
+			var f := main.kitchen.flat
+			var t := 0.0
+			var was := Vector2(float(w[3]), 0)
+			while t < float(w[2]):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+				var e := minf(1.0, t / float(w[2]))
+				var to := Vector2.from_angle(e * TAU * float(w[1])) * lerpf(float(w[3]), float(w[4]), e)
+				f.drag += (to - was) / 0.55
+				was = to
+		"slide_to":                                         # slide_to DX DZ S: the hand goes so many metres on the table, softly
+			var t := 0.0
+			var was := 0.0
+			while t < float(w[3]):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+				var e := smoothstep(0.0, 1.0, minf(1.0, t / float(w[3])))
+				main.kitchen.flat.drag += Vector2(float(w[1]), float(w[2])) * (e - was) / 0.55
+				was = e
+		"known":                                            # no more pictures about how to move
+			for n in ["take", "pour", "stir", "knead", "spread", "scatter", "put"]:
+				main.kitchen.flat.done[n] = true
+		"tub":
+			await _look(func() -> Vector3: return (main.kitchen.get_node("Pizzas") as Pizzas).tub.global_position + Vector3.UP * 0.07, 0.35)
+		"inside":                                           # inside X Z TURN: it lies on the oven's floor there
+			var o: Oven = main.kitchen.get_node("Oven")
+			var dd := d()
+			dd.freeze = true
+			dd.global_transform = o.room.global_transform * Transform3D(Basis(Vector3.UP, float(w[3])), Vector3(float(w[1]), 0.003, float(w[2])))
+			dd.reset_physics_interpolation()
+			o.pizza.visible = false
+			o.peel.visible = false
+		"swivel":                                           # swivel RADIANS S
+			var t := 0.0
+			var from := d().rotation.y
+			while t < float(w[2]):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+				d().rotation.y = from + float(w[1]) * smoothstep(0.0, 1.0, minf(1.0, t / float(w[2])))
+		"back":                                             # back X Z: and on the table again
+			var q := Vector2(float(w[1]), float(w[2]))
+			d().global_transform = Transform3D(Basis(Vector3.UP, 0.6), Vector3(q.x, k.top_at(q) + 0.002, q.y))
+			d().reset_physics_interpolation()
+			d().freeze = false
+		"orbit":                                            # orbit DIST HIGH FOV FROM TO S: round the pizza, softly
+			var t := 0.0
+			while t < float(w[6]):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+				var a := lerpf(float(w[4]), float(w[5]), smoothstep(0.0, 1.0, minf(1.0, t / float(w[6]))))
+				var p := d().global_position
+				await super("cam %f %f %f %f %f %f %s" % [p.x + cos(a) * float(w[1]), p.y + float(w[2]), p.z + sin(a) * float(w[1]), p.x, p.y + 0.012, p.z, w[3]])
 		"near":                                             # near NAME: puts it here on the table: near ladle X Z TURN
 			var it := thing(w[1])
 			var q := Vector2(float(w[2]), float(w[3]))
@@ -111,6 +180,20 @@ func _do(c: String) -> void:
 			it.reset_physics_interpolation()
 		"tell":
 			print("MARK pieces %d cheese %.1f sauce %.1f held %s job %s" % [z.laid.size(), z.cheese, z.sauce_ml(), main.kitchen.flat.hand().held.kind if main.kitchen.flat.hand().held else "-", main.kitchen.flat.job])
+		"strays":                                           # which shreds lie over the edge, and how high
+			for i in z.shreds:
+				var o: Vector3 = z._shred.get_instance_transform(i).origin
+				var over := Vector2(o.x, o.z).length() - z.far(Vector2(o.x, o.z).angle())
+				if over > -0.015 or o.y > 0.03:
+					print("MARK stray %d at %s over by %.3f" % [i, o, over])
+			var lo := INF
+			var hi := 0.0
+			for q in 72:
+				var way := Vector2.from_angle(TAU * q / 72)
+				var off := z.far(way.angle()) - d().edge_at(way)
+				lo = minf(lo, off)
+				hi = maxf(hi, off)
+			print("MARK outline differs ", lo, " to ", hi, " dough turned ", d().global_rotation, " pizza ", z.transform)
 		"time":
 			var t := Time.get_ticks_usec()
 			z._shape()

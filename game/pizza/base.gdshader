@@ -43,7 +43,7 @@ void fragment() {
 	vec4 lump = texture(paint, wrap * 1.75);
 	vec3 raw = mix(lump.rgb, vec3(dot(lump.rgb, vec3(0.333))) * vec3(1.13, 1.0, 0.78), 0.35 * kneaded);
 	raw = mix(raw, vec3(0.80, 0.755, 0.66), flour * smoothstep(0.50, 0.72, lump.a) * 0.70);
-	vec3 bread = vec3(0.80, 0.55, 0.27) * (0.80 + 0.40 * g.g);
+	vec3 bread = vec3(0.80, 0.59, 0.33) * (0.80 + 0.40 * g.g);
 	vec3 col = mix(raw, bread, smoothstep(0.05, 0.8, s.b));
 	float leopard = texture(spots, wrap * 3.3 + 0.37).g;
 	float b = brown * (0.42 + 0.25 * rim + 0.35 * ball) + leopard * smoothstep(0.12, 0.55, brown) * (0.20 + 0.32 * rim) * (0.7 + 0.6 * ball);
@@ -54,7 +54,7 @@ void fragment() {
 
 	// sauce
 	float red = smoothstep(0.16, 0.42, sauce + (fine - 0.5) * 0.34);
-	vec3 juice = texture(hue, UV).rgb * (0.66 + 0.68 * g.b) * mix(vec3(1.0), vec3(0.70, 0.52, 0.42), melt);
+	vec3 juice = texture(hue, UV).rgb * (0.50 + 0.62 * g.b) * mix(vec3(1.0), vec3(0.70, 0.52, 0.42), melt);
 	juice = browned(juice, max(0.0, brown - 0.35) * (0.6 + 0.8 * fine), g.b);
 	col = mix(col, juice, red);
 

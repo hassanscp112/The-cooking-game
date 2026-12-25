@@ -369,7 +369,7 @@ func on(p: Vector2, inside := 0.0) -> bool:
 func top(p: Vector2) -> float:
 	var a := fposmod(atan2(p.y, p.x), TAU)
 	var i := _dot(p)
-	return _raw(int(a / TAU * SPOKES) % SPOKES, p.length()) + sauce[i] * 0.001 + _high[i]
+	return _raw(int(a / TAU * SPOKES) % SPOKES, p.length()) + minf(sauce[i], MOST) * 0.001 + _high[i]
 
 
 func pour(p: Vector2, ml: float, colour: Color) -> void:
@@ -385,8 +385,15 @@ func pour(p: Vector2, ml: float, colour: Color) -> void:
 		_hue[i * 3] = int(lerpf(_hue[i * 3], colour.r8, t))
 		_hue[i * 3 + 1] = int(lerpf(_hue[i * 3 + 1], colour.g8, t))
 		_hue[i * 3 + 2] = int(lerpf(_hue[i * 3 + 2], colour.b8, t)))
-	_run(p, 0.05)
+	_flows = 0.5
+	_flow_at = p
 	_new.hue = true
+	_put_sauce(p, r + CELL)
+
+
+var _flows := 0.0                        # seconds it still runs, after the last was poured on
+var _flow_at := Vector2.ZERO
+var _flow_t := 0.0
 
 
 ## millilitres of sauce on it
@@ -399,7 +406,7 @@ func sauce_ml() -> float:
 
 ## and how much a dough of this size keeps. The rest runs over its edge
 func room() -> float:
-	return PI * dough.radius * dough.radius * 1000.0 * 3.2
+	return PI * dough.radius * dough.radius * 1000.0 * 4.6
 
 
 ## every dot within r of a place: what(number, 1 in the middle to 0 at the rim)
@@ -414,28 +421,29 @@ func _blot(p: Vector2, r: float, what: Callable) -> void:
 				what.call(x + MAP * y, k)
 
 
-## thick sauce runs to where it is thinner, and what would go over the edge stays on it
+## thick sauce runs to where it is thinner, and what would go over the edge stays on it. `r`: so far around this place
 func _run(p: Vector2, r: float) -> void:
 	var c := (p / WIDE + Vector2(0.5, 0.5)) * MAP
-	var n := int(r / CELL)
-	var x0 := clampi(int(c.x) - n, 1, MAP - 2)
-	var x1 := clampi(int(c.x) + n, 1, MAP - 2)
-	for turn in 3:
-		for y in range(clampi(int(c.y) - n, 1, MAP - 2), clampi(int(c.y) + n, 1, MAP - 2) + 1):
-			for x in range(x0, x1 + 1):
-				var i := x + MAP * y
-				var s := sauce[i]
-				if s <= 1.1:
-					continue
-				for j: int in [i - 1, i + 1, i - MAP, i + MAP]:
-					var d := sauce[i] - sauce[j]
-					if d > 0.35 and on(Vector2((j % MAP + 0.5) / MAP - 0.5, (j / MAP + 0.5) / MAP - 0.5) * WIDE, 0.006):
-						var go := (d - 0.35) * 0.20
-						sauce[i] -= go
-						sauce[j] += go
+	var n := r / CELL
+	var odd := randi() % 2
+	for y in range(maxi(1, int(c.y - n)), mini(MAP - 2, int(c.y + n)) + 1):
+		var side := n * n - (y + 0.5 - c.y) * (y + 0.5 - c.y)
+		if side <= 0.0:
+			continue
+		var row := MAP * y
+		for x in range(maxi(1, int(c.x - sqrt(side))), mini(MAP - 2, int(c.x + sqrt(side))) + 1):
+			var i := x + row
+			if sauce[i] <= 1.1:
+				continue
+			for j: int in ([i - 1, i + 1, i - MAP, i + MAP] if (x + y) % 2 == odd else [i - 1 - MAP, i + 1 - MAP, i - 1 + MAP, i + 1 + MAP]):
+				var d := sauce[i] - sauce[j]
+				if d > 0.35 and on(Vector2((j % MAP + 0.5) / MAP - 0.5, (j / MAP + 0.5) / MAP - 0.5) * WIDE, 0.006):
+					var go := (d - 0.35) * 0.22
+					sauce[i] -= go
+					sauce[j] += go
+					if sauce[j] < 0.6:
 						for q in 3:
-							if sauce[j] < 0.6:
-								_hue[j * 3 + q] = _hue[i * 3 + q]
+							_hue[j * 3 + q] = _hue[i * 3 + q]
 	_put_sauce(p, r + CELL * 2.0)
 
 
@@ -471,13 +479,18 @@ func spread(from: Vector2, to: Vector2, r := 0.026) -> void:
 			if not on(go, 0.004):
 				continue
 			var j := _dot(go)
-			sauce[i] -= take[i]
-			sauce[j] += take[i]
-			if sauce[j] < 0.9 + take[i]:
+			var some := minf(take[i], 7.0 - sauce[j])          # no wall of sauce in front of the ladle: the rest stays under it
+			if some <= 0.0:
+				continue
+			sauce[i] -= some
+			sauce[j] += some
+			if sauce[j] < 0.9 + some:
 				for q in 3:
 					_hue[j * 3 + q] = _hue[i * 3 + q]
 		_soften(p, r + 0.012)
 	_put_sauce((from + to) * 0.5, r + far_ * 0.5 + 0.02)
+	_flows = maxf(_flows, 0.12)
+	_flow_at = to
 	_new.hue = true
 
 
@@ -531,12 +544,13 @@ func rest(o: Item) -> Transform3D:
 	var p := Vector2(c.x, c.z)
 	# which of its sides comes to lie up: the one that nearly is, but a flat thing falls over
 	var thin := half.min_axis_index()
+	var flat := half[thin] < 0.6 * minf(half[(thin + 1) % 3], half[(thin + 2) % 3])
 	var best := thin
 	var most := -1.0
 	for i in 3:
 		var up := absf((here.basis * _axis(turn, i)).normalized().y)
 		if half[i] < half[thin] * 1.5:
-			up += 0.55
+			up += 1.0 if flat else 0.55
 		if up > most:
 			most = up
 			best = i
@@ -559,8 +573,8 @@ func rest(o: Item) -> Transform3D:
 	var d1 := top(p - f1 * h1)
 	var u2 := top(p + f2 * h2)
 	var d2 := top(p - f2 * h2)
-	var s1 := clampf((u1 - d1) / (2.0 * h1), -0.75, 0.75)
-	var s2 := clampf((u2 - d2) / (2.0 * h2), -0.75, 0.75)
+	var s1 := clampf((u1 - d1) / (2.0 * h1), -0.42, 0.42)
+	var s2 := clampf((u2 - d2) / (2.0 * h2), -0.42, 0.42)
 	var up := Vector3(-s1 * f1.x - s2 * f2.x, 1.0, -s1 * f1.y - s2 * f2.y).normalized()
 	var mean := (u1 + d1 + u2 + d2) * 0.25
 	var over := maxf(0.0, maxf(t0 - mean, maxf(absf(u1 + d1) * 0.5 - mean, (u2 + d2) * 0.5 - mean)))
@@ -667,6 +681,13 @@ func _process(dt: float) -> void:
 		if h[2] >= 1.0:
 			_hops.erase(id)
 			_join[id] = true
+	if _flows > 0.0:
+		_flows -= dt
+		_flow_t += dt
+		if _flow_t > 0.035:
+			_flow_t = 0.0
+			_run(_flow_at, minf(0.16, 0.035 + sqrt(sauce_ml() / 9000.0)))
+			_new.hue = true
 	_calm += dt
 	if _join and (_calm > 0.35 or _join.size() > 14):
 		_join_up()

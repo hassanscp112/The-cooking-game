@@ -4,6 +4,7 @@ extends "res://tests/play.gd"
 
 
 var _reel := ""
+var _reel_was := ""
 var _n := 0
 
 
@@ -58,8 +59,10 @@ func _do(c: String) -> void:
 		"film_on":                                          # every frame from here on is a picture; start with --fixed-fps
 			DirAccess.make_dir_recursive_absolute(out.path_join(w[1]))
 			RenderingServer.render_loop_enabled = true
+			if _reel_was != w[1]:                                  # the same name again: it goes on
+				_n = 0
 			_reel = w[1]
-			_n = 0
+			_reel_was = w[1]
 		"film_off":
 			_reel = ""
 			RenderingServer.render_loop_enabled = false
