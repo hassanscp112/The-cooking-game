@@ -140,4 +140,4 @@ static func _grips(p: Dictionary) -> Array:
 	if int(p.axis) == 1:                                       # a side of ribs by its backbone
 		return [{bar = Vector3(s[14][0], end - 0.030, -0.075), to = Vector3(s[14][0], end - 0.030, 0.075), r = 0.028}]
 	var mid := Vector3(s[8][0], s[8][1], lerpf(p.ends[0], end, 0.5))
-	return [{ball = mid, r = clampf(s[8][2] * minf(p.wide[0], p.wide[1]), 0.013, 0.075)}]
+	return [{ball = mid, r = clampf(s[8][2] * minf(p.wide[0], p.wide[1]), 0.013, 0.105)}]

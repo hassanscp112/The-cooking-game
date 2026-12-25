@@ -8,6 +8,16 @@ func an() -> Animals:
 	return main.kitchen.get_node("Animals")
 
 
+## every part that turns over the embers gets this much of them at once
+func _fire(secs: float) -> void:
+	for a in an().turning():
+		a._process(0.0)
+		for l in a.limbs:
+			if is_instance_valid(l) and l.on_body == a:
+				l._follow_body()
+				an()._cook(a, l, an().spit(), secs)
+
+
 func _do(c: String) -> void:
 	var w := c.split(" ", false)
 	match w[0] if w else "":
@@ -27,12 +37,7 @@ func _do(c: String) -> void:
 			for k in int(float(w[1]) / step):
 				s.angle = fposmod(s.angle + float(w[2]) * step, TAU)
 				s.axle.basis = Basis(Vector3.BACK, s.angle)
-				for a in an().turning():
-					a._process(0.0)
-					for l in a.limbs:
-						if is_instance_valid(l) and l.on_body == a:
-							l._follow_body()
-							an()._cook(a, l, s, step)
+				_fire(step)
 			for a in an().turning():
 				for l in a.limbs:
 					if is_instance_valid(l) and l.on_body == a:
@@ -58,13 +63,24 @@ func _do(c: String) -> void:
 		"wheel":                                             # wheel S: looks at the front of the wheel
 			var q: Vector3 = an().spit().wheel.global_position + Vector3.UP * 0.08
 			await super("to %f %f %f %s" % [q.x, q.y, q.z, w[1]])
-		"sorbit":                                            # sorbit DIST HIGH FOV FROM TO S [LOOK]: softly round what turns on the spit
+		"sorbit":                                            # sorbit DIST HIGH FOV FROM TO S [LOOK] [FAST]: softly round what turns on the spit
 			var t := 0.0
 			while t < float(w[6]):
 				await get_tree().process_frame
 				t += get_process_delta_time()
 				var a := lerpf(float(w[4]), float(w[5]), smoothstep(0.0, 1.0, minf(1.0, t / float(w[6]))))
+				if w.size() > 8:
+					_fire(get_process_delta_time() * float(w[8]))
 				await _do("scam %f %f %f 0 %s 0 %s" % [sin(a) * float(w[1]), float(w[2]), cos(a) * float(w[1]), w[7] if w.size() > 7 else "0.78", w[3]])
+		"corbit":                                            # corbit DIST HIGH FOV FROM TO S: the same round the cart where they lie
+			var t := 0.0
+			while t < float(w[6]):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+				var a := lerpf(float(w[4]), float(w[5]), smoothstep(0.0, 1.0, minf(1.0, t / float(w[6]))))
+				var p: Vector3 = an().cart.to_global(Vector3(sin(a) * float(w[1]), float(w[2]), cos(a) * float(w[1])))
+				var q: Vector3 = an().cart.to_global(Vector3(0, 0.45, 0))
+				await super("cam %f %f %f %f %f %f %s" % [p.x, p.y, p.z, q.x, q.y, q.z, w[3]])
 		"bto", "sto":                                        # bto X Y Z S: looks at a place in the bench's own space, sto: in the spit's
 			var q: Vector3 = (an().bench if w[0] == "bto" else an().spit()).to_global(Vector3(float(w[1]), float(w[2]), float(w[3])))
 			await super("to %f %f %f %s" % [q.x, q.y, q.z, w[4]])
