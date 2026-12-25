@@ -89,6 +89,7 @@ const ALL := {
 	tamarind = {tastes = {sour = 26.0, sweet = 10.0}, fills = 0.5, gives = 1.0, flows = true},
 	tomato_paste = {tastes = {savoury = 9.0, sour = 8.0, sweet = 6.0}, fills = 0.6, gives = 1.0, flows = true},
 	sour_red = {tastes = {sour = 4.5, sweet = 2.5, savoury = 1.5, salt = 0.7}, fat = 0.8, fills = 0.3, wet = 92.0, gives = 1.0, flows = true},      # tomato, pomegranate molasses, lemon: what dolma cooks in
+	saffron_water = {tastes = {fragrant = 8.0, bitter = 0.4}, fills = 0.0, wet = 100.0, gives = 1.0, flows = true},
 	starch = {fills = 0.1, wet = 98.0, gives = 1.0, flows = true},                                                                          # milky water off the rice
 	pomegranate_molasses = {tastes = {sour = 26.0, sweet = 22.0}, fills = 0.6, gives = 1.0, flows = true},
 	# ---- sprinkled. So little of it is used that it needs no cooking

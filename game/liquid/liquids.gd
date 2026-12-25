@@ -869,6 +869,9 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	if o:
 		edge[1] += o[3]
 	var lip: Vector3 = edge[0]
+	var meets := _goes_to(lip, edge[1], v) if tip > 0.35 else -1
+	if meets >= 0:                                           # whoever takes it over wants to know where, see _taker
+		_fell_at[meets] = lip
 	if rate < 9.0:
 		if rate > 0.0 or _drip.has(v.id):
 			_dribble(v, b, lip, rate, dt)

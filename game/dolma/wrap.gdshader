@@ -50,9 +50,9 @@ void fragment() {
 		}
 	}
 	vec3 leafy = c.rgb * mix(0.90, 1.12, mine);
-	vec3 done = mix(leafy * vec3(0.86, 0.80, 0.58) + vec3(0.012, 0.006, 0.0), leafy * vec3(1.05, 0.82, 0.50), shell);
+	vec3 done = mix(leafy * vec3(0.86, 0.80, 0.58) + vec3(0.012, 0.006, 0.0), leafy * vec3(0.93, 0.85, 0.64), shell);
 	leafy = mix(leafy, done, state.r);
-	leafy = mix(leafy, leafy * vec3(1.15, 0.62, 0.42) + vec3(0.02, 0.0, 0.0), state.a * mix(0.45, 0.65, shell));     // onions drink the red
+	leafy = mix(leafy, leafy * mix(vec3(1.15, 0.62, 0.42), vec3(1.10, 0.58, 0.48), shell) + vec3(0.02, 0.0, 0.0), state.a * mix(0.45, 0.62, shell));     // onions drink the red
 	ALBEDO = browned(leafy, state.g, spot) * (1.0 + 0.35 * lit);
 	ROUGHNESS = mix(0.75, 0.32, state.a);
 	SPECULAR = mix(0.2, 0.6, state.a);

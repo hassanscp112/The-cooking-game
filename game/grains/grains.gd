@@ -608,6 +608,46 @@ func _lands(id: int, h: Dictionary, where: Vector2, wide: float) -> void:
 	_arrive(id, h, where, wide)
 
 
+# ---------------------------------------------------------------- something is poured over it
+
+## Liquids ask: cooked rice that no water stands on drinks by itself what is poured over it, and shows where that was
+func takes(it: Item) -> bool:
+	var l := lot(it)
+	if l == null or l.empty() or l.done < 0.55 or l.thirst() <= 0.0 or it.kind == "":
+		return false
+	var b: Brew = _soup.brews.get(it.id) if _soup else null
+	return (b == null or b.amount() < 12.0) and l.drunk < l.thirst() * 1.25
+
+
+func pour_in(it: Item, what: Dictionary, degrees: float, place: Vector3) -> void:
+	var l := lot(it)
+	var p := it.global_transform.affine_inverse() * place
+	var ml := Brew.amount_of(what)
+	l.heat = lerpf(l.heat, degrees, clampf(ml / maxf(l.grams() + l.drunk, 1.0), 0.0, 1.0))
+	l.done = l.done if l.done > 1.0 else minf(1.0, l.done + ml / l.thirst() * 0.3)
+	for k: String in what:
+		var much: float = what[k]
+		if k.begins_with("~"):
+			l.parts[k] = l.parts.get(k, 0.0) + much
+			continue
+		if not Brew.KINDS.has(k):
+			continue
+		if float(Larder.line(k).fat) > 50.0:
+			l.oil += much
+			continue
+		l.drunk += much
+		var dyes: Array = DYES.get(k, [])
+		if dyes:
+			l.parts[dyes[0]] = l.parts.get(dyes[0], 0.0) + much * float(dyes[1])
+			l.heap.stain(Vector2(p.x, p.z), maxf(0.022, l.heap.cell * 1.1), (dyes[2] as Color) * minf(much * 0.20, 1.0))
+	_fresh[it.id] = 0.0
+	_dirty[it.id] = true
+
+
+## liquids that leave their colour: [what is in them, grams of it in a millilitre, colour as in Mass]
+const DYES := {saffron_water = ["saffron", 0.008, Color(1.0, 0, 0, 0)], sour_red = ["tomato_paste", 0.05, Color(0, 0.6, 0.1, 0)]}
+
+
 # ---------------------------------------------------------------- eating
 
 var _meals := {}                 # vessel id -> millilitres that were there when somebody began to eat
