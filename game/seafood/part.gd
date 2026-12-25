@@ -39,12 +39,12 @@ var cards := {
 	sauce_pot = {model = "Sauce_Pot", file = GEAR, paint = SHEET, mass = 1.1, sound = "clay", filled = [{masgouf_sauce = 760.0}, 62.0], refills = true, look = Vector3(0.36, 0.22, 0.14),
 		holds = [[0.004, 0.011], [0.060, 0.013], [0.071, 0.018], [0.082, 0.036], [0.0815, 0.066], [0.0725, 0.086]],
 		solid = [{wall = [[0.074, 0.012], [0.082, 0.036], [0.0815, 0.066], [0.0745, 0.094]], thick = 0.010, floor = 0.011}], grips = [{rim = 0.086, y = 0.080}]},
-	# wets: from there on it gets wet, along itself. dips: millilitres it takes, coat: millimetres it leaves, wide: half of its stroke
-	herb_brush = {model = "Brush", file = GEAR, paint = SHEET, own = TOOL, mass = 0.10, sound = "soft", wets = -0.026, loads = 34.0, coat = 0.42, wide = 0.026, tip = Vector3(0, -0.010, -0.128),
+	# wets: from there on it gets wet, along itself. soaks: millilitres it takes, coat: millimetres it leaves, wide: half of its stroke
+	herb_brush = {model = "Brush", file = GEAR, paint = SHEET, own = TOOL, mass = 0.10, sound = "soft", wets = -0.026, soaks = 34.0, coat = 0.42, wide = 0.026, tip = Vector3(0, -0.010, -0.128),
 		lay = Vector3(0, 0, 0), rests = 0.027,
 		solid = [{bar = Vector3(0, 0, -0.115), to = Vector3(0, 0, -0.040), r = 0.026}, {bar = Vector3(0, 0, -0.03), to = Vector3(0, 0, 0.115), r = 0.010}],
 		grips = [{bar = Vector3(0, 0, 0.030), to = Vector3(0, 0, 0.095), r = 0.0105, back = Vector3(0.6, 0.8, 0), diag = -16.0}], carry = Vector3(28, 0, 0), points = 0.2},
-	sauce_spoon = {model = "Sauce_Spoon", file = GEAR, paint = SHEET, own = TOOL, mass = 0.09, sound = "wood", wets = -0.052, scoops = true, loads = 80.0, coat = 1.8, wide = 0.030, tip = Vector3(0, -0.011, -0.095),
+	sauce_spoon = {model = "Sauce_Spoon", file = GEAR, paint = SHEET, own = TOOL, mass = 0.09, sound = "wood", wets = -0.052, scoops = true, soaks = 80.0, coat = 1.8, wide = 0.030, tip = Vector3(0, -0.011, -0.095),
 		rests = 0.012,
 		solid = [{box = Vector3(0, -0.002, -0.095), half = Vector3(0.030, 0.008, 0.044)}, {bar = Vector3(0, 0.002, -0.045), to = Vector3(0, 0.017, 0.140), r = 0.0075}],
 		grips = [{bar = Vector3(0, 0.010, 0.050), to = Vector3(0, 0.015, 0.115), r = 0.0085, back = Vector3(0.6, 0.8, 0), diag = -16.0}], carry = Vector3(24, 0, 0), points = 0.2},
@@ -73,7 +73,7 @@ var foods := {
 
 ## the carp wait in a reed basket in the pool, before the stone where water is fetched: tail up, their front down in the cold water
 var crates := {
-	carp = {at = Vector3(1.03, -3.99, -14.0), floor = -0.165, own = "res://seafood/basket.gd", places = [[0.010, 0.114, -0.072, 4.0, 84.0, 90.0], [-0.012, 0.126, 0.078, -3.0, -100.0, 90.0]]},
+	carp = {at = Vector3(1.03, -3.99, -14.0), floor = -0.165, own = "res://seafood/basket.gd", places = [[0.010, 0.114, -0.072, 4.0, 84.0, 90.0], [-0.014, 0.128, 0.070, -3.0, -96.0, 90.0]]},
 	shrimp = {at = Vector3(0.10, -3.93, 12.0), floor = -0.13, own = "res://seafood/shrimp_basket.gd", places = [[-0.082, 0.078, -0.046, 0.0, 30.0, 90.0], [0.004, 0.080, -0.054, 0.0, 160.0, 90.0], [0.088, 0.078, -0.038, 0.0, 265.0, 90.0], [-0.078, 0.079, 0.046, 0.0, 75.0, 90.0], [0.006, 0.081, 0.032, 0.0, 200.0, 90.0], [0.086, 0.079, 0.050, 0.0, 320.0, 90.0]]},
 }
 

@@ -20,6 +20,7 @@ var held: Item
 var grip := Transform3D()        # this hand's place in the held thing's space
 var use := Transform3D()         # the grip it is shifting to, or has
 var mood := "rest"               # what empty fingers do, one of MOODS
+var _soft := []                  # how the fingers lay before they squeezed
 var steers := false              # a real hand moves this one (a VR controller): then it doesn't turn round a handle by itself
 var push := 0.0                  # 0..1 how firmly it leans on something
 var wide := 0.0                  # 0..1 how far the elbow goes out to the side: over something one wants to see while both hands are on it
@@ -338,6 +339,16 @@ func show_frame(dt: float, local: bool) -> void:
 	global_transform = shown
 	if held == null:
 		_empty_fingers()
+		_soft.clear()
+	elif mood == "squeeze" and push > 0.0:                      # something soft in it, half a lemon: it closes right over that
+		if _soft.is_empty():
+			_soft = fingers.want.duplicate()
+		fingers.speed = 16.0
+		fingers.pose(0.20 + push * 0.30, 0.34 + push * 0.24, 0.36 + push * 0.24, 0.38 + push * 0.24, 0.42 + push * 0.24)
+	elif _soft:
+		for i in 15:
+			fingers.want[i] = _soft[i]
+		_soft.clear()
 	fingers.update(dt)
 	_elbow_room(dt)
 	_arm()

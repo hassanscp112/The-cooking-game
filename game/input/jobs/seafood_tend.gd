@@ -75,10 +75,6 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 
 
 func left(_dt: float) -> Variant:
-	var o := f.other()
-	o.reach_to = null
-	o.mood = "press"
-	o.push = 0.0
 	return _stand.rim_hold(f, -1.0)
 
 
