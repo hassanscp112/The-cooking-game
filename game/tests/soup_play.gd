@@ -60,6 +60,21 @@ func _do(c: String) -> void:
 			for o in main.kitchen.items:
 				if o.kind == w[1]:
 					Morsels.at(main.kitchen).tell(o, {done = float(w[2])})
+		"lies":                                             # where every piece of food lies in the pot, and how far the wall is there
+			var pot := thing("pot")
+			var h := Hollow.of(pot)
+			for o in main.kitchen.items:
+				if o is Food and o.global_position.distance_to(pot.global_position) < 0.35 and o.lump:
+					var far := 0.0
+					var out := -9.0
+					var at := Vector3.ZERO
+					for v: Vector3 in o.lump.hull(o.mid):
+						var p: Vector3 = pot.global_transform.affine_inverse() * (o.global_transform * (o.form * v))
+						var d := Vector2(p.x, p.z).length() - h.at(p.y)
+						if d > out:
+							out = d
+							at = p
+					print("LIES %s inside %s afloat %s: %.1f mm through the wall at height %.1f mm" % [o, o.inside, o.afloat, out * 1000.0, at.y * 1000.0])
 		"broth":                                            # the pot on the cart is full of finished soup, as the older scripts expect
 			OnTable.soup(main.kitchen)
 		"cook":                                             # cook SECONDS: so much later, at once
