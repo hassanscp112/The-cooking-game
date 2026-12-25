@@ -470,7 +470,7 @@ func _loosen(i: int) -> void:
 	v.skin.queue_free()
 	var it := _bundle(i, at)
 	it.shelve(true)
-	Sfx.play("cut", at.origin + Vector3.UP * 0.3, 0.8)
+	Sfx.play("rope", at.origin + Vector3.UP * 0.3, 0.8)
 	var r: Node3D = v.rope                                   # it falls round the bundle and lies there for a while
 	var t := r.create_tween()
 	t.tween_property(r, "scale", Vector3(1.22, 0.05, 1.22), 0.30).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)

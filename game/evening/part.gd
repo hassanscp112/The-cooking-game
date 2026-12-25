@@ -2,6 +2,7 @@ extends RefCounted
 ## One day at the cart: slips with wishes, coins, the clay jar, what travelers bring, the notebook, the save. See README.md here
 var title := "Evening"
 var node := "res://evening/evening.gd"
+var sounds := "res://evening/sound/"
 
 const MODEL := "res://evening/art/evening.glb"
 var cards := {
