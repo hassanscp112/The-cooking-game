@@ -18,6 +18,7 @@ var dust: FlourDust              # the flour on the board
 var breads: Breads
 var slices: NoodleCuts
 var sticks: Sticks
+var loaves: Loaves
 var pot: Pantry.Crate            # the leaven pot: point at it and you mean the old dough in it
 
 
@@ -50,11 +51,14 @@ func _ready() -> void:
 	sticks = Sticks.new()
 	add_child(sticks)
 	sticks.set_up(self, PIN + plan.size() + 1, on(0.63, 0.275))
+	loaves = Loaves.new()
+	add_child(loaves)
+	loaves.set_up(self)
 
 
 ## what is in a bread, for whoever judges it, see cooking/dish.gd
 func eats(it: Item) -> Dictionary:
-	return sticks.eats(it) if it is BreadStick else breads.eats(it)
+	return sticks.eats(it) if it is BreadStick else loaves.eats(it) if it is Loaf else breads.eats(it)
 
 
 ## the leaven pot stands fast. What is taken out of it comes up again

@@ -8,11 +8,14 @@ extends Item
 const RINGS := 64
 const SPOKES := 12
 const THINNEST := 0.0070         # metres, half as thick: nobody rolls it thinner
-const MOST := 260.0              # grams: more than that is no piece for the flat of the hand
+const MOST := 260.0              # grams: more than that is no piece for the flat of the hand,
+const LOAF := 480.0              # unless it is kneaded well: then both hands make a loaf of it
 const LEAST := 12.0
 const ROLLS := 0.10              # after so many metres under the hand it is round
 const AROUND := 8                # places round a stick where one knows how brown it is
 const ALONG := 5
+const SETTLES := 7.0             # seconds until it has sunk down as far as it does
+const SLITS := 7                 # so many cuts are enough for a loaf
 
 var long := 0.09                 # metres from end to end
 var round_ := 0.0                # 0 as it lay there .. 1 rolled round
@@ -28,17 +31,21 @@ var cover := 0.0                 # a cloth lies over it
 var worked := false              # hands are on it: they move it, nothing else does
 var wound := 0.0                 # metres of it that are on a stick by now
 var on: Item                     # and that stick
-var _half := Vector2(0.024, 0.024)
-var _cap := 0.045
-var _belly := 0.5
+var sharp := 0.5                 # 0.5 its ends are round, 1 they are pulled to points
+var sat := 0.0                   # how far it has settled since hands were on it, 0..1
+var slits := PackedVector4Array()            # cut with a knife, from and to: along it and across it, each -1..1
+var opened := 0.0                # and how far these gape, 0..1
+var baking := Crusting.new()
+var form := LoafForm.new()       # what comes out of all these numbers
 var _mat := ShaderMaterial.new()
 var _age := 0.0
 var _sag := 0.0
-var _goes := Vector3(-1, 0, 0)   # what a friend told: how long, how round, how far turned
+var _goes := PackedFloat32Array()            # what a friend told, on its way, see GOES
 var _box := BoxShape3D.new()
 var _box_at := CollisionShape3D.new()
 static var _net: ArrayMesh
 
+const GOES: Array[String] = ["long", "round_", "turned", "sharp", "sat"]      # what hands change while they roll it
 
 static func net() -> ArrayMesh:
 	if _net:
@@ -89,16 +96,6 @@ func _dress() -> void:
 
 # ---------------------------------------------------------------- its shape
 
-## Rolled round and this long: x half as thick as it is in its middle, y so much of each end is rounded. `ml` in cubic metres
-static func measure(ml: float, l: float) -> Vector2:
-	var fat := sqrt(ml / (PI * l * 0.7))
-	var c := l * 0.5
-	for i in 5:
-		c = lerpf(l * 0.5, minf(1.7 * fat, l * 0.5), smoothstep(1.9, 5.5, l / (2.0 * fat)))
-		fat = sqrt(ml / (PI * maxf(l - c * 2.0 / 3.0, 0.001)))
-	return Vector2(fat, c)
-
-
 ## as long as this it is a ball
 func ball() -> float:
 	return 2.0 * pow(amount() * 0.75 / PI, 1.0 / 3.0)
@@ -121,63 +118,93 @@ func amount() -> float:
 
 
 func fit() -> void:
-	var m := measure(amount(), long)
-	_half = Vector2(first.x, first.y).lerp(Vector2(m.x, m.x), round_)
-	_belly = lerpf(first.z, 0.5, round_)
-	_cap = lerpf(long * 0.5, m.y, round_)
-	_mat.set_shader_parameter("long_", long)
-	_mat.set_shader_parameter("half_", _half)
-	_mat.set_shader_parameter("low", _belly)
-	_mat.set_shader_parameter("cap", _cap)
-	_mat.set_shader_parameter("turned", turned)
+	form.out_of(amount(), long, sharp, sat * round_, baking.rise, spring())
+	if round_ < 1.0:                                         # it still is the lump it was, in part
+		form.half = Vector2(first.x, first.y).lerp(form.half, round_)
+		form.low = lerpf(first.z, form.low, round_)
+		form.cap = lerpf(form.long * 0.5, form.cap, round_)
+	form.tell(_mat)
+	_mat.set_shader_parameter("rolled", turned)
+	_mat.set_shader_parameter("slit_wide", gapes())
 	body()
 
 
-## half as thick as it is so far from its middle, 0..1 of what it is there. The same sum as in the shader
-func shape(s: float) -> float:
-	var d := clampf((absf(s) - (long * 0.5 - _cap)) / _cap, 0.0, 1.0)
-	return sqrt(maxf(1.0 - d * d, 0.0))
+## how much the oven can lift it: what the leaven made, and a skin that was cut gives way more easily
+func spring() -> float:
+	return puff * (1.0 if slits else 0.74) * (0.55 + 0.45 * kneaded)
+
+
+## metres, half as wide as its slits are
+func gapes() -> float:
+	return 0.0010 + form.half.x * (0.022 * opened + 0.115 * baking.rise * (0.35 + 0.65 * puff))
 
 
 func tall() -> float:
-	return _half.y * 2.0
+	return form.half.y * 2.0
 
 
 func fat() -> float:
-	return _half.y
+	return form.half.y
 
 
 ## how high it stands there, metres, in its own space
 func height(x: float, z: float) -> float:
-	var f := shape(x)
-	var w := absf(z) / maxf(_half.x * f, 1e-5)
-	return 0.0 if w >= 1.0 else 2.0 * _half.y * f * lerpf(_belly, 1.0, sqrt(1.0 - w * w))
+	return form.height(x, z)
 
 
 ## how far it reaches from its middle this way, seen from above
 func edge(u: Vector2) -> float:
-	var a := 0.0
-	var b := long * 0.5
-	for i in 12:
-		var m := (a + b) * 0.5
-		if absf(u.x * m) < long * 0.5 and absf(u.y * m) < _half.x * shape(u.x * m):
-			a = m
-		else:
-			b = m
-	return maxf(a, 0.004)
+	return form.edge(u)
+
+
+## so much room it takes in an oven or on a peel, metres from its middle
+func flat_round() -> float:
+	return maxf(form.long * 0.5, form.half.x)
 
 
 func look() -> void:
 	_mat.set_shader_parameter("kneaded", kneaded)
-	_mat.set_shader_parameter("flour", clampf(0.25 + 0.3 * floury + float(loose.get("flour", 0.0)) / 12.0, 0.0, 1.0))
+	_mat.set_shader_parameter("flour", flour_on(floury, loose))
 	_mat.set_shader_parameter("puff", puff)
 	_mat.set_shader_parameter("wet", smoothstep(0.70, 1.0, float(mix.get("water", 0.0)) / maxf(float(mix.get("flour", 0.0)), 1.0)))
+	_mat.set_shader_parameter("slits", slits_of(slits))
+	_mat.set_shader_parameter("many", slits.size())
+	baking.show(_mat)
 	Dough.show_specks(_mat, mix, loose, grams())
 	mass = clampf(grams() * 0.001, 0.02, 1.0)
 
 
+## `n` clean cuts, as a baker makes them. slant: side by side, all the same way. leaf: short ones on both sides, like the veins of a leaf. long: one along it.
+## Never do two of them meet
+static func score(way: String, n: int) -> PackedVector4Array:
+	var out := PackedVector4Array()
+	if way == "long":
+		out.append(Vector4(-0.68, 0.0, 0.68, 0.0))
+	for i in (n if way != "long" else 0):
+		var x := ((i + 0.5) / n * 2.0 - 1.0) * 0.72
+		if way == "slant":
+			out.append(Vector4(x - 0.17, 0.60, x + 0.17, -0.60))
+		else:
+			var side := 1.0 if i % 2 == 0 else -1.0
+			out.append(Vector4(x - 0.06, 0.16 * side, x + 0.16, 0.74 * side))
+	return out
+
+
+static func flour_on(floury_: float, loose_: Dictionary) -> float:
+	return clampf(0.25 + 0.3 * floury_ + float(loose_.get("flour", 0.0)) / 12.0, 0.0, 1.0)
+
+
+## as the shader wants them, always eight
+static func slits_of(all: PackedVector4Array) -> PackedVector4Array:
+	var out := all.duplicate()
+	out.resize(8)
+	return out
+
+
 ## what a hand finds, and what it lies on
 func body() -> void:
+	var _half := form.half
+	var long := form.long
 	var h := Vector3(long * 0.48, _half.y * 0.96, _half.x * 0.86)
 	if h.is_equal_approx(_box.size * 0.5):
 		return
@@ -194,12 +221,17 @@ func body() -> void:
 
 
 func shapes_middle() -> Vector3:
-	return Vector3(0, _half.y, 0)
+	return Vector3(0, form.half.y, 0)
 
 
 ## on the table, where hands can work on it
 func lies() -> bool:
 	return holders.is_empty() and inside == null and not afloat and not shelved and skin.visible and global_basis.y.y > 0.8
+
+
+## hands can still make something else of it
+func soft() -> bool:
+	return baking.raw()
 
 
 # ---------------------------------------------------------------- from a dough, and back
@@ -226,16 +258,18 @@ func take(d: Dough, along: Vector2) -> Transform3D:
 
 
 func pack() -> PackedByteArray:
-	return var_to_bytes([mix, loose, kneaded, floury, tense, puff, long, round_, first, turned])
+	return var_to_bytes([mix, loose, kneaded, floury, tense, puff, long, round_, first, turned, sharp, sat, opened, slits, baking.pack()])
 
 
 func unpack(data: PackedByteArray) -> void:
 	var a: Variant = bytes_to_var(data)
-	if not a is Array or a.size() != 10 or not a[0] is Dictionary or not a[1] is Dictionary or not a[8] is Vector3 or not (a[8] as Vector3).is_finite():
+	if not a is Array or a.size() != 15 or not a[0] is Dictionary or not a[1] is Dictionary or not a[8] is Vector3 or not (a[8] as Vector3).is_finite():
 		return
-	for i: int in [2, 3, 4, 5, 6, 7, 9]:
+	for i: int in [2, 3, 4, 5, 6, 7, 9, 10, 11, 12]:
 		if not a[i] is float or not is_finite(a[i]):
 			return
+	if not a[13] is PackedVector4Array or a[13].size() > SLITS:
+		return
 	mix = a[0]
 	loose = a[1]
 	kneaded = clampf(a[2], 0.0, 1.0)
@@ -246,6 +280,11 @@ func unpack(data: PackedByteArray) -> void:
 	round_ = clampf(a[7], 0.0, 1.0)
 	first = a[8]
 	turned = a[9]
+	sharp = clampf(a[10], 0.5, 1.0)
+	sat = clampf(a[11], 0.0, 1.0)
+	opened = clampf(a[12], 0.0, 1.0)
+	slits = a[13]
+	baking.unpack(a[14])
 	look()
 	fit()
 
@@ -277,17 +316,21 @@ func work(on_: bool) -> void:
 	settle()
 
 
+## what hands have made of it so far
+func now() -> PackedFloat32Array:
+	return PackedFloat32Array([long, round_, turned, sharp, sat])
+
+
 ## what a friend's hands make of it, a moment later here
-func goes_to(l: float, r: float, t: float) -> void:
-	_goes = Vector3(l, r, t)
+func goes_to(w: PackedFloat32Array) -> void:
+	_goes = w
 
 
 func arrive() -> void:
-	if _goes.x > 0.0:
-		long = _goes.x
-		round_ = _goes.y
-		turned = _goes.z
-		_goes.x = -1.0
+	if _goes:
+		for i in GOES.size():
+			set(GOES[i], _goes[i])
+		_goes.clear()
 		fit()
 
 
@@ -305,7 +348,7 @@ func hold_changed() -> void:
 func _process(dt: float) -> void:
 	if skin.scale.x > 1.0:
 		skin.scale = Vector3.ONE * maxf(1.0, lerpf(1.0, skin.scale.x, exp(-10.0 * dt)) - 0.0002)
-	var want := smoothstep(0.12, 0.20, long) if holders else 0.0
+	var want := smoothstep(0.12, 0.20, long) * smoothstep(0.032, 0.018, form.half.y) * (1.0 - baking.skin) if holders else 0.0      # a rope hangs down, a loaf does not
 	if absf(want - _sag) > 0.002 or want > 0.0:
 		_sag = lerpf(_sag, want, 1.0 - exp(-9.0 * dt))
 		if absf(want - _sag) < 0.003:
@@ -315,13 +358,12 @@ func _process(dt: float) -> void:
 		_mat.set_shader_parameter("down", (global_basis.inverse() * Vector3.DOWN).normalized())
 	if on:
 		_follow_stick()
-	if _goes.x > 0.0:
+	if _goes:
 		var k := 1.0 - exp(-12.0 * dt)
-		long = lerpf(long, _goes.x, k)
-		round_ = lerpf(round_, _goes.y, k)
-		turned = lerpf(turned, _goes.z, k)
-		if absf(long - _goes.x) < 0.0004 and absf(round_ - _goes.y) < 0.004:
-			_goes.x = -1.0
+		for i in GOES.size():
+			set(GOES[i], lerpf(get(GOES[i]), _goes[i], k))
+		if absf(long - _goes[0]) < 0.0004 and absf(round_ - _goes[1]) < 0.004:
+			arrive()
 		fit()
 
 
@@ -331,8 +373,14 @@ func _physics_process(dt: float) -> void:
 	if _age < 0.3 or shelved:
 		return
 	tense *= exp(-_age / 26.0)
+	if holders.is_empty() and not worked and wound == 0.0 and round_ > 0.0 and (sat < 1.0 or slits and opened < 1.0):
+		sat = minf(1.0, sat + _age / SETTLES)
+		if slits:
+			opened = minf(1.0, opened + _age / 2.0)
+		if long < 0.25:
+			fit()
 	var old := float(mix.get("leaven", 0.0)) / maxf(grams(), 1.0)
-	if old > 0.004 and puff < 1.0 and holders.is_empty() and not worked and wound == 0.0:       # the same as in a Dough
+	if old > 0.004 and puff < 1.0 and baking.raw() and holders.is_empty() and not worked and wound == 0.0:       # the same as in a Dough
 		var warm := Heat.at(kitchen, global_position + Vector3.UP * 0.05)
 		var was := puff
 		puff = minf(1.0, puff + _age / Dough.RISES * lerpf(0.4, 1.0, smoothstep(0.01, 0.10, old)) * (1.0 + 2.5 * smoothstep(0.05, 0.35, warm)) * (1.4 if cover > 0.5 else 1.0))
@@ -342,6 +390,26 @@ func _physics_process(dt: float) -> void:
 			fit()
 			_mat.set_shader_parameter("puff", puff)
 	_age = 0.0
+
+
+## It was in the heat for so long. Gives back whether anything came of it
+func bake(dt: float, sweet: float, steam: float) -> bool:
+	var was := baking.rise
+	if not baking.step(kitchen, drawn(), form, dt, sweet, steam):
+		return false
+	show_baking()
+	if baking.rise != was:
+		fit()
+	return true
+
+
+func show_baking() -> void:
+	baking.show(_mat)
+
+
+## all that the bread has to know to look just like it
+func for_loaf() -> Dictionary:
+	return {form = form.pack(), slits = slits, wide = gapes(), rolled = turned, kneaded = kneaded, floury = floury, puff = puff, mix = mix, loose = loose}
 
 
 # ---------------------------------------------------------------- round a stick
@@ -364,7 +432,7 @@ func unwinds() -> void:
 
 ## what the stick has to know to look just like it
 func for_stick(coil: Vector4, begins: Vector2) -> Dictionary:
-	return {mix = mix, kneaded = kneaded, floury = floury, puff = puff, long = long, half = _half.y, cap = _cap, turned = turned, coil = coil, begins = begins, crook = _mat.get_shader_parameter("crook")}
+	return {mix = mix, kneaded = kneaded, floury = floury, puff = puff, long = long, half = form.half.y, cap = form.cap, turned = turned, coil = coil, begins = begins, crook = _mat.get_shader_parameter("crook")}
 
 
 func _follow_stick() -> void:

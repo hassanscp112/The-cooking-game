@@ -24,6 +24,8 @@ var cards := {
 		grips = [{bar = Vector3(0, 0, 0.112), to = Vector3(0, 0, 0.020), r = 0.0088, back = Vector3(0.35, 1, 0), diag = 30.0, any = true}], carry = Vector3(20, 0, 0)},
 	dumpling = {model = "Dumpling", file = FILE, paint = PAINT, own = "res://dough/dumpling.gd", mass = 0.014, sound = "soft", food = true, goes_in = true, small = true, palm = 14.0, solid = [{bar = Vector3(0, 0.012, -0.0075), to = Vector3(0, 0.012, 0.0075), r = 0.012}],
 		grips = [{ball = Vector3(0, 0.012, 0), r = 0.018}], eaten = {how = "bite", sound = "grab", loud = 0.3}},
+	loaf = {own = "res://dough/loaf.gd", model = "", mass = 0.1, sound = "soft", food = true, goes_in = true, solid = [{box = Vector3(0, 0.03, 0), half = Vector3(0.06, 0.03, 0.045)}], grips = [{ball = Vector3(0, 0.03, 0), r = 0.04}],
+		eaten = {how = "bite", sound = "crust", loud = 0.6}},
 	flour_bin = {own = "res://dough/bin.gd", model = "", mass = 30.0, sound = "soft", fixed = true, grains = {flour = 3450.0}, refills = true,
 		solid = [{wall = [[0.118, 0.060], [0.131, 0.150], [0.133, 0.186]], thick = 0.004, floor = 0.010}, {box = Vector3(0, 0.080, 0), half = Vector3(0.140, 0.080, 0.215)}],
 		heap = [[0.090, 0.012], [0.118, 0.080], [0.131, 0.186]], grips = [{rim = 0.133, y = 0.18}]},
@@ -39,9 +41,11 @@ const JUG_SOLID := [{wall = [[0.044, 0.165], [0.040, 0.200], [0.042, 0.264]], th
 const JUG_GRIPS := [{bar = Vector3(0.151, 0.166, 0), to = Vector3(0.151, 0.218, 0), r = 0.010, back = Vector3(1, 0, 0), diag = 8.0, mug = true}]
 
 var foods := {
+	loaf = {axis = 2, hard = 0.008, skins = 1, snap = 1.0, glide = 0.26, saw = true, opens = 0.06, falls = 0.6, out = Color(0.80, 0.66, 0.42), juice = 0.0, density = 300.0, spray = 0.0, sound = "soft", paint = PAINT, grows = "res://dough/loaf.gd"},
 	dumpling = {axis = 2, hard = 0.002, skins = 0, snap = 1.0, glide = 1.0, saw = false, opens = 0.06, falls = 0.6, out = Color(0.86, 0.80, 0.66), juice = 0.05, density = 1190.0, spray = 0.0, sound = "soft", paint = PAINT},
 }
 var shapes := {
+	loaf = {spine = [Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04), Vector3(0, 0.03, 0.04)], from = -0.08, to = 0.08},
 	dumpling = {spine = [Vector3(0, 0.012, 0.0055), Vector3(0, 0.012, 0.010), Vector3(0, 0.012, 0.012), Vector3(0, 0.012, 0.012), Vector3(0, 0.012, 0.0116), Vector3(0, 0.012, 0.0119), Vector3(0, 0.012, 0.0124), Vector3(0, 0.012, 0.0105), Vector3(0, 0.012, 0.0055)], from = -0.019, to = 0.020},
 }
 var drinks := {

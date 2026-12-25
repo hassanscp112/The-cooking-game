@@ -822,6 +822,15 @@ func _do(c: String) -> void:
 			b._dirty = true
 		"rope":                                             # rope X Y Z GRAMS LONG [TURNED BY DEGREES]: dough rolled out this long already
 			main.kitchen.get_node("Bakery").sticks.rope(Vector3(float(w[1]), float(w[2]), float(w[3])), float(w[4]), float(w[5]), float(w[6]) if w.size() > 6 else 0.0)
+		"halve":                                            # halve NAME NX NY NZ [OFF] [GAP]: a flat cut through it, that way, so far from its middle, and the new piece so far away
+			var whole_ := thing(w[1]) as Food
+			var side_ := Vector3(float(w[2]), float(w[3]), float(w[4])).normalized()
+			var new_: Food = main.kitchen.get_node("Cuts").part(whole_, side_, whole_.global_transform * whole_.heart() + side_ * (float(w[5]) if w.size() > 5 else 0.0))
+			if new_ and w.size() > 6:
+				new_.global_position += side_ * float(w[6]) * signf(side_.dot(new_.global_position - whole_.global_position))
+		"loaf":                                             # loaf X Y Z GRAMS LONG PUFF DONE BROWN [DEGREES] [SHARP]: bread, or dough on its way to it
+			main.kitchen.get_node("Bakery").loaves.ready_made(Vector3(float(w[1]), float(w[2]), float(w[3])), float(w[4]), float(w[5]), float(w[6]), float(w[7]), float(w[8]), float(w[9]) if w.size() > 9 else 0.0, {sharp = float(w[10]) if w.size() > 10 else 0.5,
+				slits = PackedVector4Array() if w.size() < 12 else ShapedDough.score(w[11], int(w[12])), opened = 1.0})
 		"dumplings":                                        # dumplings NAME MANY DONE: so many of them swim in it
 			var v := thing(w[1])
 			for n in int(w[2]):

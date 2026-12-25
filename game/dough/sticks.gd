@@ -150,14 +150,14 @@ func _boss_of(id: int) -> void:
 ## how it is now, about ten times a second
 func say(s: ShapedDough, over := false) -> void:
 	if bakery._friends():
-		_hear_now.rpc(s.id, s.long, s.round_, s.turned, over)
+		_hear_now.rpc(s.id, s.now(), over)
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
-func _hear_now(id: int, l: float, r: float, t: float, over: bool) -> void:
+func _hear_now(id: int, w: PackedFloat32Array, over: bool) -> void:
 	var s := kitchen.thing(id) as ShapedDough
-	if s and is_finite(l) and is_finite(r) and is_finite(t):
-		s.goes_to(clampf(l, 0.01, 0.7), clampf(r, 0.0, 1.0), t)
+	if s and w.size() == ShapedDough.GOES.size() and not Array(w).any(func(x: float) -> bool: return not is_finite(x)):
+		s.goes_to(PackedFloat32Array([clampf(w[0], 0.01, 0.7), clampf(w[1], 0.0, 1.0), w[2], clampf(w[3], 0.5, 1.0), clampf(w[4], 0.0, 1.0)]))
 		s.work(not over)
 
 
@@ -229,7 +229,7 @@ func told() -> Dictionary:
 
 ## can this rope go round this stick?
 func winds(stick: BreadStick, s: ShapedDough) -> bool:
-	return stick.bare() and s.on == null and s.lies() and s.long > 0.15 and s.fat() < 0.0145 and s.round_ > 0.7 \
+	return stick.bare() and s.on == null and s.lies() and s.soft() and s.slits.is_empty() and s.long > 0.15 and s.fat() < 0.0145 and s.round_ > 0.7 \
 			and float(BreadStick.way_round(s.long, s.fat(), 1.0)[2]) < BreadStick.ROOM
 
 
