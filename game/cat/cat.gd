@@ -18,6 +18,7 @@ const FRONT := 0.28              # and never closer in front of you, where you w
 const FAR := 0.75                # further away than this, and it comes after you
 const NEAR_EDGE := 0.56          # its favourite line along your side of the counter
 const START := Vector2(0.56, -0.60)
+const EYES := Cook.TALL          # over the ground
 const HIGH := 0.19               # so high up it hides what is behind it
 
 var kitchen: Kitchen
@@ -120,7 +121,7 @@ func _decide(dt: float) -> void:
 	if again:
 		_hides = _hides + 0.2 if kit.pose != "sleep" and c.stride.v.length() < 0.3 and _covers(c) else 0.0
 	if _hides > 1.5:
-		_hides = -6.0                                        # not again and again
+		_hides = -12.0                                       # not again and again
 		_move(false)
 		return
 	if _behind > (1.8 if kit.pose == "sleep" else 0.5) and c.stride.v.length() < 1.0:
@@ -164,27 +165,28 @@ func _in_the_way() -> bool:
 	return false
 
 
-## from where it would hide this thing from this cook: a line from the thing towards the eyes. Nothing for what is far away
+## from where it would hide this thing from this cook: a line from the thing towards the eyes, as the cook stands and not as it bends.
+## Nothing for what is far away
 func _veil(c: Cook, it: Item) -> PackedVector2Array:
 	if it.holders or it.inside or not it.is_visible_in_tree():      # what lies in a bowl counts with its bowl
 		return PackedVector2Array()
 	var p := it.global_position
 	var top := (it.skin.global_transform * it.skin.get_aabb()).end.y * 0.7 + p.y * 0.3      # where one looks to take it
 	var low := HIGH + Kitchen.TOP - top
-	if absf(p.y - Kitchen.TOP) > 0.3 or low < 0.0 or c.head.y < top + low + 0.05:
+	if absf(p.y - Kitchen.TOP) > 0.3 or low < 0.0 or EYES < top + low + 0.05:
 		return PackedVector2Array()
 	var a := Vector2(p.x, p.z)
-	var to := Vector2(c.head.x, c.head.z) - a
+	var to := c.place - a
 	if to.length() > 1.4:
 		return PackedVector2Array()
-	return PackedVector2Array([a, a + to * (low / (c.head.y - top))])
+	return PackedVector2Array([a, a + to * (low / (EYES - top))])
 
 
 ## does it sit between this cook and something one can take?
 func _covers(c: Cook) -> bool:
 	for it in kitchen.items:
 		var v := _veil(c, it)
-		if v and Geometry2D.get_closest_point_to_segment(kit.at(), v[0], v[1]).distance_to(kit.at()) < 0.08:
+		if v and Geometry2D.get_closest_point_to_segment(kit.at(), v[0], v[1]).distance_to(kit.at()) < 0.07:
 			return true
 	return false
 
@@ -202,21 +204,26 @@ func _move(quick: bool) -> void:
 		for h in o.hands:
 			if h.held and h.held.global_position.y < Kitchen.TOP + 0.4:
 				hands.append(Vector2(h.held.global_position.x, h.held.global_position.z))
-	var seen: Array[Vector2] = []
+	var heaps: Array[Vector2] = []                           # what lies close together counts as one thing
+	var marked := {}
 	var veiled := {}                                         # cells of the counter: how many things it would hide there
 	for it in kitchen.items:
 		var v := _veil(c, it)
-		if v.is_empty() or seen.any(func(a: Vector2) -> bool: return a.distance_to(v[0]) < 0.08):      # a heap is one thing
+		if v.is_empty():
 			continue
-		seen.append(v[0])
-		var mine_too := {}
+		var heap := heaps.find_custom(func(a: Vector2) -> bool: return a.distance_to(v[0]) < 0.08)
+		if heap < 0:
+			heap = heaps.size()
+			heaps.append(v[0])
 		for i in 5:
 			var a := v[0].lerp(v[1], i / 4.0)
-			for ox: float in [-0.05, 0.0, 0.05]:
-				for oz: float in [-0.05, 0.0, 0.05]:
-					mine_too[ways.cell(a + Vector2(ox, oz))] = true
-		for cell: Vector2i in mine_too:
-			veiled[cell] = veiled.get(cell, 0) + 1
+			for ox: float in [-0.07, 0.0, 0.07]:
+				for oz: float in [-0.07, 0.0, 0.07]:
+					var cell := ways.cell(a + Vector2(ox, oz))
+					var mark := Vector3i(cell.x, cell.y, heap)
+					if not marked.has(mark):
+						marked[mark] = true
+						veiled[cell] = veiled.get(cell, 0) + 1
 	var cost := func(p: Vector2) -> float:
 		var off := absf(p.x - x) - SIDE
 		var much := maxf(off * 2.0, -off) + 0.7 * absf(p.y - mine * NEAR_EDGE) + 0.35 * p.distance_to(from)
@@ -232,7 +239,7 @@ func _move(quick: bool) -> void:
 	if to == Vector2.INF:
 		return
 	var far := to.distance_to(from)
-	if not quick and far < 0.2:
+	if not quick and (far < 0.2 or cost.call(to) > cost.call(from) - 0.25):      # not worth getting up for
 		return
 	_go_to(to, "sit", 2.3 if quick else 3.0 if far > 1.0 else 2.0 if far > 0.45 else 1.5)
 

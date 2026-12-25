@@ -60,6 +60,14 @@ func _do(c: String) -> void:
 				var u := Time.get_ticks_usec()
 				cat._move(false)
 				print("CAT covers %.2f ms, move %.2f ms" % [(u - t) / 1000.0, (Time.get_ticks_usec() - u) / 1000.0])
+		"stroll":                                           # stroll X S: you go along the counter to X, also in a window, where the keys say stand still
+			var me := main.kitchen.my_cook()
+			var t := create_tween().set_trans(Tween.TRANS_SINE)
+			t.tween_method(func(x: float) -> void:
+				me.place.x = x
+				me.stride.v = Vector2(1.1 * signf(float(w[1]) - x), 0), me.place.x, float(w[1]), float(w[2]))
+			await t.finished
+			me.stride.v = Vector2.ZERO
 		"noaim":
 			main.hud._aim.modulate.a = 0.0
 		"still":

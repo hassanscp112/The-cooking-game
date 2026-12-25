@@ -9,7 +9,7 @@ const LOW := 0.055                               # it steps over a spoon and wal
 const TALL := 0.27
 const AT_ONCE := 18                              # places looked at in one physics step: the whole counter in about a second
 const SITS := 0.125                              # round place it needs to sit or lie in
-const STEP := 5.0                                # a detour as long as this is better than a step onto something
+const STEP := 1.8                                # a detour as long as this is better than a step onto something
 
 var space: PhysicsDirectSpaceState3D
 var grid := AStarGrid2D.new()
@@ -129,10 +129,11 @@ func way(from: Vector2, to: Vector2) -> PackedVector2Array:
 	var k := 0
 	while k < p.size() - 1:
 		var far := k + 1
-		for j in range(p.size() - 1, k + 1, -1):
-			if _straight(p[k], p[j]):
+		var round_ := 0.0                                    # how much the way is so far, corner by corner
+		for j in range(k + 1, p.size()):
+			round_ += _much(p[j - 1], p[j])
+			if j > k + 1 and _much(p[k], p[j]) <= round_ * 1.03:
 				far = j
-				break
 		short.append(p[far])
 		k = far
 	var soft := PackedVector2Array()
@@ -146,13 +147,16 @@ func way(from: Vector2, to: Vector2) -> PackedVector2Array:
 	return soft
 
 
-func _straight(a: Vector2, b: Vector2) -> bool:
-	var n := ceili(a.distance_to(b) / (CELL * 0.5))
-	for i in range(1, n):
+## how long the straight way is, counting more what it has to step over. INF: something stands there
+func _much(a: Vector2, b: Vector2) -> float:
+	var n := maxi(1, ceili(a.distance_to(b) / (CELL * 0.5)))
+	var sum := 0.0
+	for i in range(1, n + 1):
 		var c := cell(a.lerp(b, float(i) / n))
-		if grid.is_point_solid(c) or grid.get_point_weight_scale(c) > 1.0:
-			return false
-	return true
+		if i < n and grid.is_point_solid(c):
+			return INF
+		sum += grid.get_point_weight_scale(c)
+	return sum / n * a.distance_to(b)
 
 
 ## is the way still open?
