@@ -94,6 +94,33 @@ func take(much: float) -> Array[PackedFloat32Array]:
 	return out
 
 
+## the same, but round this place
+func take_near(much: float, at: Vector2) -> Array[PackedFloat32Array]:
+	var order := range(strips.size())
+	var far := func(i: int) -> float: return Vector2(places[i].origin.x - at.x, places[i].origin.z - at.y).length() - places[i].origin.y * 1.5
+	order.sort_custom(func(a: int, b: int) -> bool: return far.call(a) < far.call(b))
+	var gone := {}
+	var out: Array[PackedFloat32Array] = []
+	var got := 0.0
+	for i: int in order:
+		if got >= much:
+			break
+		gone[i] = true
+		got += Strips.grams(strips[i])
+		out.append(strips[i])
+	var left: Array[PackedFloat32Array] = []
+	var where: Array[Transform3D] = []
+	for i in strips.size():
+		if not gone.has(i):
+			left.append(strips[i])
+			where.append(places[i])
+	strips = left
+	places = where
+	grams = maxf(0.0, grams - got)
+	_lower()
+	return out
+
+
 func clear() -> void:
 	strips.clear()
 	places.clear()

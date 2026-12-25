@@ -51,6 +51,7 @@ class Seat:
 	var body := StaticBody3D.new()           # for whoever points at the meat
 	var shape := CylinderShape3D.new()
 	var pan: Node3D
+	var pan_body := StaticBody3D.new()       # for whoever points into the pan
 	var pile := StripPile.new(PAN)
 	var heap := Strips.new(230)                 # the newest ones: what lies under them nobody sees
 	var rises := PackedFloat32Array()
@@ -127,8 +128,7 @@ func _begin() -> void:
 		_knife(0, spit, Transform3D(Basis(Vector3.UP, PI * 0.5 + 0.06) * Basis(Vector3.BACK, PI * 0.5), Vector3(-0.62, 0.375, 0.300)))
 		if spit.is_free():
 			var s := _seat(spit)
-			s.pan = _put_pan(spit, Transform3D(Basis(), Vector3(0, 0.352, 0.292)))
-			s.pan.add_child(s.heap)
+			_put_pan(s, Vector3(0, 0.352, 0.292))
 	if tower:
 		_knife(1, tower, Transform3D(Basis(), Tower.KNIFE))
 		var s := _seat(tower)
@@ -137,8 +137,7 @@ func _begin() -> void:
 		s.from = deg_to_rad(112.0)
 		s.to = deg_to_rad(248.0)
 		s.fire = Vector2(1, 0)
-		s.pan = _put_pan(tower, Transform3D(Basis(), Tower.PAN))
-		s.pan.add_child(s.heap)
+		_put_pan(s, Tower.PAN)
 	for s in seats:
 		fresh_roll(s.number, 1 if s.stands() else 0, 61.0)
 	for i in STUMPS.size():
@@ -203,12 +202,16 @@ func _seat(on: Turner) -> Seat:
 	return s
 
 
-func _put_pan(on: Node3D, at: Transform3D) -> Node3D:
-	var p := Paint.part("res://shawarma/shawarma.glb", "Pan")
-	p.material_override = Paint.mat("res://shawarma/shawarma.png")
-	p.transform = at
-	on.add_child(p)
-	return p
+func _put_pan(s: Seat, at: Vector3) -> void:
+	s.pan = Paint.part("res://shawarma/shawarma.glb", "Pan")
+	(s.pan as MeshInstance3D).material_override = Paint.mat("res://shawarma/shawarma.png")
+	s.pan.position = at
+	s.on.add_child(s.pan)
+	s.pan.add_child(s.heap)
+	ShapeMath.add_bodies([{box = Vector3(0, 0.014, 0), half = Vector3(PAN.x + 0.012, 0.016, PAN.y + 0.012)}], s.pan_body)
+	s.pan_body.collision_layer = 1
+	s.pan_body.collision_mask = 0
+	s.pan.add_child(s.pan_body)
 
 
 func _friends() -> bool:
@@ -546,6 +549,94 @@ func _land(s: Seat, f: Dictionary, now: Transform3D) -> void:
 	Sfx.play("soft", now.origin, randf_range(0.05, 0.12), randf_range(1.2, 1.6))
 
 
+# ------------------------------------------------------------ a handful
+
+func pan_of(o: Object) -> Seat:
+	for s in seats:
+		if s.pan_body == o:
+			return s
+	return null
+
+
+## a place in the pan near this one where there is a lot
+func best_in(s: Seat, at: Vector3) -> Vector3:
+	var p := s.pan.to_local(at)
+	var best := Vector2(clampf(p.x, -PAN.x + 0.05, PAN.x - 0.05), 0.0)
+	var most := -INF
+	for t in s.pile.places:
+		var worth := t.origin.y - absf(t.origin.x - p.x) * 0.5
+		if worth > most:
+			most = worth
+			best = Vector2(t.origin.x, t.origin.z)
+	return s.pan.to_global(Vector3(best.x, s.pile.top(best.x, best.y), clampf(best.y, -0.03, 0.03)))
+
+
+## Takes the strips round this place out of the pan. The thing it gives back lies there, for the hand to take
+func handful(s: Seat, at: Vector3) -> Shavings:
+	var p := s.pan.to_local(at)
+	var got := s.pile.take_near(Shavings.HANDFUL, Vector2(p.x, p.z))
+	if got.is_empty():
+		return null
+	_show_pile(s)
+	var id := kitchen.new_id()
+	var place := Transform3D(Basis(Vector3.UP, randf() * TAU), at + Vector3.DOWN * 0.012)
+	var b := Shavings.pack_strips(got)
+	if _friends():
+		_say_handful.rpc(s.number, id, place, s.pile.pack(), b)
+	return _handful(id, place, b)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _say_handful(n: int, id: int, place: Transform3D, rest: PackedByteArray, b: PackedByteArray) -> void:
+	if n < 0 or n >= seats.size() or kitchen.thing(id):
+		return
+	seats[n].pile.unpack(rest)
+	_show_pile(seats[n])
+	_handful(id, place, b).set_boss(multiplayer.get_remote_sender_id())
+
+
+func _handful(id: int, place: Transform3D, b: PackedByteArray) -> Shavings:
+	var it: Shavings = kitchen.make("shavings", id, place)
+	it.heap(Shavings.read_strips(b))
+	it.heat.set_heat(68.0, _now())
+	Sfx.play("squish", place.origin, 0.35, randf_range(1.1, 1.3))
+	return it
+
+
+func _now() -> float:
+	var m := Morsels.at(kitchen)
+	return m.now if m else 0.0
+
+
+## one heap comes on to another one
+func join(from: Shavings, to: Shavings) -> void:
+	if not is_instance_valid(from) or not is_instance_valid(to):
+		return
+	if _friends():
+		_say_join.rpc(to.id, from.pack())
+	_join(to, from.pack())
+	kitchen.vanish(from)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _say_join(id: int, b: PackedByteArray) -> void:
+	if kitchen.thing(id) is Shavings:
+		_join(kitchen.thing(id), b)
+
+
+func _join(to: Shavings, b: PackedByteArray) -> void:
+	to.heap(Shavings.read_strips(b))
+	Sfx.play("soft", to.global_position, 0.3, randf_range(0.9, 1.1))
+
+
+## what it is to whoever eats it, see cooking/dish.gd
+func eats(thing: Item) -> Dictionary:
+	if not thing is Shavings:
+		return {}
+	var now := _now()
+	return {what = "shawarma", how = "coals", bites = (thing as Shavings).bites(now), heat = (thing as Shavings).heat.heat(now)}
+
+
 # ------------------------------------------------------------ friends
 
 ## The host says how one part of a roll after the other is getting on. Only while both have seen the same cuts, or a cut would close again.
@@ -612,6 +703,7 @@ func tidy() -> void:
 
 
 func _show_pile(s: Seat) -> void:
+	_settling = _settling.filter(func(w: Dictionary) -> bool: return w.seat != s.number)
 	var n := s.pile.strips.size()
 	for i in range(maxi(0, n - s.heap.room()), n):
 		s.heap.put(i % s.heap.room(), s.pile.places[i], s.pile.strips[i])
