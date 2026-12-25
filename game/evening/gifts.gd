@@ -62,7 +62,8 @@ func next_one() -> String:
 	for g: Dictionary in Worth.gifts():
 		if g.id in owned or slots.any(func(s: Dictionary) -> bool: return s.get("id", "") == g.id) or everything and big(g):
 			continue
-		if there(g) and (not g.has("after") or g.after in owned or everything or not there(Worth.gift(g.after))):
+		var after: Variant = g.get("after", [])
+		if there(g) and (everything or (after if after is Array else [after]).all(func(a: String) -> bool: return a in owned or not there(Worth.gift(a)))):
 			return g.id
 	return ""
 

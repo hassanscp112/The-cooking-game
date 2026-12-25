@@ -48,7 +48,7 @@ const MILD := [0.0, 0.9]                  # grams of salt in 100
 ##   foods   sacks: what lies in the crates from then on (pantry/pantry.gd)
 ##   things  [kind, x, z, degrees] on the counter       cozy    only nice to look at, see cozy.gd
 ##   at      where it is set up: see PLACES in gifts.gd
-##   after   not before that one
+##   after   not before that one, or those
 const GIFTS := [
 	{id = "sack_1", price = 5, look = "Sack", foods = ["black_pepper", "garlic", "potato", "oil"], at = "pantry", say = "Garlic, pepper, potatoes, oil. My eyes are still wet."},
 	{id = "tea", price = 20, look = "Kettle", parts = ["Tea"], makes = ["tea"], at = "tea", say = "A kettle and glasses. Too quiet for me alone."},
@@ -56,17 +56,17 @@ const GIFTS := [
 	{id = "mortar", price = 30, look = "Mortar", parts = ["Mortars"], makes = ["cold"], at = "mortar", say = "A mortar. It is heavier than I am."},
 	{id = "sack_2", price = 6, look = "Sack", foods = ["spinach", "parsley", "lemon"], at = "pantry", say = "Something green, and lemons. I ate one like an apple."},
 	{id = "cushions", price = 6, look = "Crate", cozy = true, at = "logs", say = "Cushions. The log is hard."},
-	{id = "manqal", price = 45, look = "Manqal", parts = ["Manqal"], makes = ["kebab"], at = "manqal", say = "A manqal, for kebab. You need to fan it."},
+	{id = "manqal", price = 45, look = "Manqal", parts = ["Manqal"], makes = ["kebab"], foods = ["lamb", "tail_fat"], at = "manqal", say = "A manqal, for kebab. You need to fan it."},
 	{id = "pan", price = 45, look = "Pan", parts = ["Frying"], makes = ["fried"], foods = ["egg"], at = "pan", say = "A pan, and eggs. None of them hatched."},
 	{id = "sack_3", price = 8, look = "Sack", foods = ["red_lentils", "rice", "peas", "turmeric"], at = "pantry", say = "Lentils, rice, peas. I counted them on the way."},
 	{id = "lanterns", price = 10, look = "Crate", cozy = true, at = "lanterns", say = "Two lanterns. The third one is mine."},
-	{id = "flour", price = 60, look = "Flour", parts = ["Bakery"], makes = ["bread", "noodles"], foods = ["flour"], at = "flour", say = "Flour. Do not sneeze."},
+	{id = "flour", price = 60, look = "Flour", parts = ["Bakery"], makes = ["bread"], foods = ["flour"], at = "flour", say = "Flour. Do not sneeze."},
 	{id = "board", price = 12, look = "Crate", things = [["board", 0.05, 0.20, 90], ["knife", -0.32, 0.30, 180]], at = "board", say = "Another board and a knife, for a friend."},
 	{id = "sack_4", price = 8, look = "Sack", foods = ["tomato", "beetroot", "chili"], at = "pantry", say = "Everything red I could find."},
 	{id = "saj", price = 75, look = "Saj", parts = ["Saj"], makes = ["bread"], at = "saj", after = "flour", say = "A bread iron. I wore it as a hat."},
 	{id = "rice", price = 75, look = "Rice", parts = ["Dolma"], makes = ["rice", "dolma"], at = "rice", say = "Rice, and the widest pot I ever carried."},
 	{id = "cloths", price = 8, look = "Crate", cozy = true, at = "cloth", say = "A cloth for your cart. It was my curtain."},
-	{id = "masgouf", price = 90, look = "Masgouf", parts = ["Seafood"], makes = ["masgouf"], at = "masgouf", say = "Stakes and a tray, for a whole big fish."},
+	{id = "masgouf", price = 90, look = "Masgouf", parts = ["Seafood"], makes = ["masgouf"], foods = ["carp", "shrimp"], at = "masgouf", say = "An iron ring and a tray, for a whole big fish."},
 	{id = "sack_5", price = 10, look = "Sack", foods = ["chicken", "bone", "egg"], at = "pantry", say = "Chicken, bones, eggs. In which order?"},
 	{id = "roast", price = 100, look = "Spit", parts = ["Roast"], makes = ["roast"], at = "roast", say = "A spit. You turn it, and then you turn it."},
 	{id = "mittens", price = 8, look = "Crate", cozy = true, at = "mittens", say = "Mittens, a colour for each of you. I only have one hand left."},
