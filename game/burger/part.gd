@@ -43,7 +43,7 @@ var shapes := {
 }
 ## in the pantry: whole buns, and a block of cheese to cut slices from
 var crates := {
-	bun_bottom = {rack = Vector2(2, 2), places = [[-0.060, 0.052, -0.008, 0, 24, 4], [0.062, 0.053, 0.010, 0, 150, -4]],
+	bun_bottom = {rack = Vector2(4.0, 2), places = [[-0.060, 0.052, -0.008, 0, 24, 4], [0.062, 0.053, 0.010, 0, 150, -4]],
 		heap = {like = "bun_top", many = [[2, 1, 0.012, 0.122, 0.0]], turn = 180.0, tip = 8.0, high = 0.050}},
-	cheese_block = {rack = Vector2(2.82, 2), bare = true},
+	cheese_block = {rack = Vector2(2.73, 2), bare = true},
 }
