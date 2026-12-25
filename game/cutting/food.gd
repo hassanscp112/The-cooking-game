@@ -156,6 +156,11 @@ func unmark() -> void:
 		_paint.set_shader_parameter("mark", Vector4())
 
 
+## the other half when I am cut, before it has its shape. A food with a memory of its own gives it on here
+func sprout() -> Food:
+	return Food.new()
+
+
 ## as it grew
 func whole() -> void:
 	cuts = 0

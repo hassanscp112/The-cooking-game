@@ -20,7 +20,7 @@ func _ready() -> void:
 	heap = k.get_node("Cuts").heap
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
-	for t: Callable in [_chop_sweep_tip, _click_does_it, _in_one_go, _empty_hand, _whole_board, _beef, _walking_off, _lay_down, _along_the_back, _by_finger]:
+	for t: Callable in [_chop_sweep_tip, _click_does_it, _in_one_go, _empty_hand, _whole_board, _beef, _walking_off, _lay_down, _along_the_back, _by_finger, _squashed]:
 		if only and String(t.get_method()) not in only:
 			continue
 		await t.call()
@@ -356,3 +356,47 @@ func _along_the_back() -> void:
 	await wait(0.2)
 	c = k.thing(id)
 	check("a fresh table has the old one again", c.kind == "carrot" and c.cuts == 0 and c.lump == Foods.whole("carrot") and slices(id).is_empty(), c.kind)
+
+
+## pressed flat, broken without a knife, cooked too long, and what juice does to the board
+func _squashed() -> void:
+	var cuts := k.get_node("Cuts")
+	var c := k.make("beetroot", k.new_id(), Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-0.40, 1.036, -0.46))) as Food
+	c.home = c.global_transform
+	await wait(0.6)
+	var low := c._lowest()
+	var high := c.top() - low
+	var had := c.volume()
+	cuts.press(c, Vector3.DOWN, 0.5)
+	await wait(0.3)
+	check("pressed to half it is half as high, as heavy as before and lies where it lay", absf((c.top() - c._lowest()) / high - 0.5) < 0.02 and absf(c._lowest() - low) < 0.004 and is_equal_approx(c.volume(), had) and absf(c.form.determinant() - 1.0) < 0.001, [c.top() - c._lowest(), high])
+	var at := c.global_transform * c.heart() + Vector3(0.012, 0, 0)
+	var piece: Food = cuts.part(c, Vector3.RIGHT, at)
+	check("broken without a knife", piece != null and c.cuts == 1 and piece.root == c.id and absf(piece.volume() + c.volume() - had) < had * 0.001)
+	check("exactly there, although it is squashed", absf(piece.span(Vector3.RIGHT).x - at.x) < 0.0006 and absf(c.span(Vector3.RIGHT).y - at.x) < 0.0006, [piece.span(Vector3.RIGHT).x - at.x, c.span(Vector3.RIGHT).y - at.x])
+	check("the piece is just as flat", piece.form == c.form and piece.top() - piece._lowest() < high * 0.56)
+	var p: ShaderMaterial = c.skin.material_override
+	c.set_cooked(0.6)
+	var half := [p.get_shader_parameter("cooked"), p.get_shader_parameter("over")]
+	c.set_cooked(1.7)
+	check("cooked goes from raw over done to overdone", is_equal_approx(half[0], 0.6) and half[1] == 0.0 and p.get_shader_parameter("cooked") == 1.0 and is_equal_approx(p.get_shader_parameter("over"), 0.7))
+	check("nothing has touched the board yet", cuts.stains._on.is_empty())
+	k.vanish(c)
+	k.vanish(piece)
+	var b := k.make("beetroot", k.new_id(), Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-0.40, 1.036, -0.46))) as Food
+	b.home = b.global_transform
+	await wait(0.4)
+	await click(thing("knife").global_position)
+	await wait(0.8)
+	await look(b.global_transform * Vector3(0, 0.03, -0.03))
+	f.grip = true
+	await wait(0.3)
+	await swipe(-0.2, 2.0)
+	f.grip = false
+	await wait(0.5)
+	var n := slices(b.id).size()
+	var red: Array = cuts.stains._on.get(thing("board").id, [null, []])[1]
+	check("a cut beetroot leaves its red on the board", n >= 2 and red.size() == n * 2 and red.all(func(m: Array) -> bool: return absf(m[0].origin.x) < 0.155 and absf(m[0].origin.z) < 0.23), [n, red.size()])
+	k.tidy()
+	await wait(0.2)
+	check("a tidied board is clean, and nothing stays flat", cuts.stains._on.values().all(func(o: Array) -> bool: return o[1].is_empty()))

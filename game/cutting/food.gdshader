@@ -10,6 +10,7 @@ uniform vec2 wide = vec2(1.0);          // not round: wider this way, flatter th
 uniform bool lies = false;              // the spine runs along Z, not up
 uniform bool profile = false;           // the inside is a picture of the middle, by distance from the axis and height
 uniform float leaf = 9.0;               // green stalk from here on
+uniform float dots = 128.0;             // how wide the picture of the inside is
 uniform float juice = 0.3;
 
 uniform vec3 middle = vec3(0.0);        // this piece's own zero point in the whole food
@@ -21,6 +22,7 @@ uniform vec3 done_light : source_color = vec3(0.80, 0.66, 0.50);
 uniform float over = 0.0;               // 0: just done .. 1: cooked far too long
 uniform vec3 over_tint : source_color = vec3(0.97, 0.95, 0.90);
 uniform float over_pale = 0.45;         // how much of its colour is gone by then
+uniform float over_lift = 1.12;         // and how light the rest is
 uniform float wet = 0.0;
 uniform vec3 warmth = vec3(0.40, 0.205, 0.085);                                // light in the shade. The night's own is blue, and blue fat looks like tin
 // a cut that is being made: everything above the blade's edge gives way to its side
@@ -53,10 +55,10 @@ vec3 inside(vec3 p) {
 	vec2 at;
 	if (profile) {
 		at = vec2(length(r), clamp((0.062 - p.y / 1.28) / 0.064, 0.0, 1.0)) * 0.98 + 0.01;
-		at *= 96.0;
+		at *= dots;
 	} else {
 		r *= 1.0 + 0.035 * sin(along * 200.0) + 0.02 * sin(along * 480.0 + 1.0);       // nothing grows perfectly straight
-		at = clamp(r / 1.06 * 0.5 + 0.5, 0.01, 0.99) * (lies && leaf < 1.0 ? 96.0 : 128.0);
+		at = clamp(r / 1.06 * 0.5 + 0.5, 0.01, 0.99) * dots;
 	}
 	return texture(paint, (at + vec2(0.0, 128.0)) / 256.0).rgb;
 }
@@ -72,7 +74,7 @@ void fragment() {
 	}
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
 	c = mix(c, mix(c * done_tint, done * (UV.x < -0.5 ? 1.1 : 1.0), browns), cooked);
-	c = mix(c, mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * 1.12, over_pale) * over_tint, over);
+	c = mix(c, mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * over_lift, over_pale) * over_tint, over);
 	if (dot(mark.xyz, mark.xyz) > 0.1) {
 		float off = dot(place, mark.xyz) - mark.w;
 		float line = 1.0 - smoothstep(0.75, 1.35, abs(off) / max(fwidth(off), 0.0002));      // a dot or two of the picture wide, near or far

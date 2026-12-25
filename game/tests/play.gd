@@ -261,9 +261,18 @@ func _do(c: String) -> void:
 				pc.freeze = true
 				var b := Basis(Quaternion(n, Vector3.UP))
 				pc.global_transform = Transform3D(b, Vector3(float(w[6]), 1.035 - pc.lump.along(n).x + pc.mid.dot(n), float(w[7])))
-		"done":                                             # done NAME 0..1: how well cooked it is
-			main.kitchen.get_node("Liquids")._given[thing(w[1]).id] = float(w[2])
-			thing(w[1]).set_cooked(float(w[2]))
+		"give":                                             # give KIND X Z [YAW]: a new one lies down there
+			var at := Vector2(float(w[2]), float(w[3]))
+			var g := main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[4]) if w.size() > 4 else 0.0)), Vector3(at.x, main.kitchen.top_at(at) + 0.036, at.y)))
+			g.home = g.global_transform
+		"gone":                                             # gone NAME: away with it
+			main.kitchen.vanish(thing(w[1]))
+		"done":                                             # done NAME 0..2: how well cooked it is and all that was cut off it
+			var root: int = thing(w[1]).root
+			for it in main.kitchen.items:
+				if it is Food and it.root == root:
+					main.kitchen.get_node("Liquids")._given[it.id] = minf(float(w[2]), 1.0)
+					it.set_cooked(float(w[2]))
 		"watch":
 			_watch = not _watch
 		"pieces":                                           # how every piece of a food lies: place, size, how far it has tipped over
@@ -286,7 +295,7 @@ func _do(c: String) -> void:
 		"film":                                             # from here on every frame is drawn: for --write-movie
 			RenderingServer.render_loop_enabled = true
 		"cutting":                                          # where the knife is in its work
-			var j: HandJob = f._job
+			var j: HandJob = f._job if f._job and "_top" in f._job else null
 			var cuts := main.kitchen.get_node("Cuts")
 			var e: Array = cuts.edge_of(f.hand().held) if f.hand().held else [Vector3.ZERO]
 			print("CUT state ", j._state if j else -1, " high ", snappedf(j._high, .0001) if j else 0, " top ", snappedf(j._top, .0001) if j else 0, " floor ", snappedf(j._floor, .0001) if j else 0,

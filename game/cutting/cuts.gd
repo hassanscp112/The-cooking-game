@@ -37,6 +37,7 @@ class Slit:
 
 var kitchen: Kitchen
 var heap: Heap                            # many pieces carried at once
+var stains: Stains                        # what juicy ones leave on the board
 var last := 0                             # when a cut of mine went through, milliseconds
 var made := 0                             # and how many
 var slits := {}                           # number of the food -> Slit, only for my own knives
@@ -78,6 +79,10 @@ func _ready() -> void:
 	heap.name = "Heap"
 	heap.kitchen = kitchen
 	add_child(heap)
+	stains = Stains.new()
+	stains.name = "Stains"
+	stains.kitchen = kitchen
+	add_child(stains)
 
 
 func _process(_dt: float) -> void:
@@ -436,19 +441,25 @@ func _hear(s: Slit, heel: Vector3, tip: Vector3) -> void:
 	s.heel = heel
 	s.place = at
 	s.quiet -= get_process_delta_time()
-	match String(s.food.traits.sound):
+	var t := s.food.traits
+	match String(t.sound):
 		"onion":
 			if int(s.deep * 3.0) > int(s.heard * 3.0) or s.heard == 0.0:
 				Sfx.play("knife_crisp", at, 0.45, 0.95 + s.deep * 0.2)
-		"carrot":
+		"carrot", "hard":
+			var deep: bool = t.sound == "hard"
 			if s.heard == 0.0:
-				Sfx.play("cut", at, 0.35)
-			if s.deep >= float(s.food.traits.snap) and s.heard < float(s.food.traits.snap):
-				Sfx.play("knife_crack", at, 0.55)
-				Sfx.buzz(9)
+				Sfx.play("knife_dense" if deep else "cut", at, 0.5 if deep else 0.35, 0.82 if deep else 1.0)
+			if s.deep >= float(t.snap) and s.heard < float(t.snap):
+				Sfx.play("knife_crack", at, 0.55, 0.78 if deep else 1.0)
+				Sfx.buzz(14 if deep else 9)
 		"soft":
 			if s.heard == 0.0:
 				Sfx.play("knife_soft", at, 0.6)
+		"dense":
+			if s.heard == 0.0:
+				Sfx.play("knife_dense", at, 0.6)
+				Sfx.buzz(5)
 		"meat":
 			s.drawn += along + maxf(0.0, s.deep - s.heard) * 0.05
 			if s.drawn > 0.012 and s.quiet <= 0.0:
@@ -460,7 +471,7 @@ func _hear(s: Slit, heel: Vector3, tip: Vector3) -> void:
 
 
 func _knock(food: Food, at: Vector3) -> void:
-	Sfx.play("chop", at, {carrot = 0.55, onion = 0.5}.get(food.traits.sound, 0.3))
+	Sfx.play("chop", at, {carrot = 0.55, onion = 0.5, hard = 0.6, dense = 0.45}.get(food.traits.sound, 0.3))
 
 
 func _shut(id: int) -> void:
@@ -506,6 +517,7 @@ func _finish(s: Slit) -> void:
 	if kitchen.flat and absf(on) > 0.5:
 		over = on > 0.0
 	var id := kitchen.new_id()
+	_stain(food, s.dir, s.d, over)
 	var piece := _split(food, s.dir, s.d, id, over, kitchen.me(), s.parts, s.skins[0].mesh, s.skins[1].mesh)
 	if kitchen.linked() and kitchen.multiplayer.get_peers():
 		_hear_cut.rpc(food.id, food.cuts, s.dir, s.d, id, over)
@@ -517,6 +529,12 @@ func _finish(s: Slit) -> void:
 	made += 1
 	_spray(food, s.place)
 	through.emit(food, piece)
+
+
+## the board remembers it
+func _stain(food: Food, dir: Vector3, d: float, over: bool) -> void:
+	if food.traits.has("stain") and food.inside == null:
+		stains.mark(food, dir, d, food.side_from_whole(-dir if over else dir))
 
 
 ## a little juice from what is juicy
@@ -567,7 +585,7 @@ func _split(food: Food, dir: Vector3, d: float, id: int, over: bool, who: int, p
 	var go: Lump = parts.under if over else parts.over
 	var was := food.mid
 	var at := food.global_transform
-	var piece := Food.new()
+	var piece := food.sprout()
 	piece.lump = go
 	piece.form = food.form
 	piece.root = food.root
@@ -595,6 +613,7 @@ func _hear_cut(id: int, count: int, dir: Vector3, d: float, new_id: int, over: b
 		return
 	if slits.has(id):
 		_shut(id)
+	_stain(food, dir, d, over)
 	if _split(food, dir, d, new_id, over, who) == null:
 		_differ()
 		return
@@ -681,6 +700,7 @@ func unpack(story: Array) -> void:
 
 
 func _whole_again() -> void:
+	stains.clean()
 	for id in slits.keys():
 		_shut(id)
 	_story.clear()
