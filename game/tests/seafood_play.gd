@@ -157,6 +157,26 @@ func _do(c: String) -> void:
 			for t in ["herb_brush"]:
 				all[t] = [(thing(t) as SauceTool).ml / 34.0]
 			print("SEA %s %s" % [w[1], JSON.stringify(all)])
+		"draws":
+			var ours: Array[Node3D] = [_sea()]
+			for it in main.kitchen.items:
+				if it is Carp or it is Shrimp or (it.id >= 38800 and it.id < 39000):
+					ours.append(it)
+			RenderingServer.render_loop_enabled = true
+			for on in [true, false]:
+				for n in ours:
+					n.visible = on
+				await get_tree().create_timer(0.3).timeout
+				for i in 3:
+					await RenderingServer.frame_post_draw
+				var r: RID = main.view.view.get_viewport_rid()
+				var line := "with   " if on else "without"
+				for type in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
+					line += "  %d draws %d triangles" % [RenderingServer.viewport_get_render_info(r, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(r, type, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)]
+				print("DRAWN ", line)
+			for n in ours:
+				n.visible = true
+			RenderingServer.render_loop_enabled = false
 		"job":
 			var f := main.kitchen.flat
 			var h := f.hand().held
