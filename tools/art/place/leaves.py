@@ -336,6 +336,201 @@ def litter(high):
     return s
 
 
+# ------------------------------------------------------------ the wider forest and the pond
+def _free(q):
+    """how far these places are from everything that has to stay clear, in metres (below 0: not here)"""
+    x, z, r = at.L['wood_place']
+    d = np.min([at.trail(q) - .30, at.pond(q) - .25, at.brim(q)[0] - .42, np.abs(at.road.at(q)[1]) - at.HALF - .45, np.abs(at.track.at(q)[1]) - at.TRACK_HALF - .7,
+                np.hypot(q[:, 0] - x, q[:, 1] - z) - r - .6, at.outside(q) - .5], 0)
+    d = np.minimum(d, np.min([np.hypot(q[:, 0] - x, q[:, 1] - z) - w * .6 for x, z, w in at.L['clear']], 0))
+    d = np.minimum(d, at.beside(at.L['bank'][0], at.L['bank'][-1], q) - 2.6)
+    d = np.minimum(d, at.beside(*at.JETTY, q) - 1.6)
+    for w in at.L['windfall'] + [at.L['fallen'], at.L['sunken']]:
+        d = np.minimum(d, at.beside(w['from'], w['to'], q) - w['thick'] * .62)
+    for x, z, w, _ in at.L['stumps']:
+        d = np.minimum(d, np.hypot(q[:, 0] - x, q[:, 1] - z) - w * .75)
+    for p in at.L['gather']:                                         # what one picks must be seen: only a few ferns between it
+        if p['kind'] in ('thyme', 'truffle', 'sumac'):
+            d = np.minimum(d, np.hypot(q[:, 0] - p['at'][0], q[:, 1] - p['at'][1]) - p['r'] * .85)
+    return d
+
+
+def wild_green(have):
+    """ferns and bushes in the whole land: in groups at the feet of trees, below the rock wall, in the hollow, along the stream"""
+    g = np.random.default_rng(22)
+    q = g.random((42000, 2)) * [96, 72] + [-58, -36]
+    q = q[(at.bounds(q) < 1.6) & (np.hypot(q[:, 0], q[:, 1] - 6) > 15)]
+    free = _free(q)
+    q, free = q[free > 0], free[free > 0]
+    trunk, group, lim = at.near_trunk(q), at.N2.fbm(at.lift(q, 9.), .40, 2), at.bounds(q)
+    x, z, r = at.L['pale_trees']
+    dip = step(r, r * .5, np.hypot(q[:, 0] - x, q[:, 1] - z))
+    want = .85 * step(.52, .62, group) + .8 * step(2.4, 1.35, trunk) + .75 * step(-2.6, -.6, lim) + .45 * dip + .6 * step(2.2, .8, at.brim(q)[0]) + .5 * step(1.3, .2, at.trail(q)) * step(.46, .56, group)
+    want = np.clip(want, .03, 1) * (trunk > 1.12) * step(0., .5, free)
+    out, near = [], {}
+    for x, z, s in [(x, z, s) for _, x, z, s, _ in have]:
+        near.setdefault((int(x // 2), int(z // 2)), []).append((x, z, s))
+    for i in np.flatnonzero(g.random(len(q)) < want * .5):
+        size = .75 + .65 * g.random() ** 1.3
+        c = (int(q[i][0] // 2), int(q[i][1] // 2))
+        if any(np.hypot(q[i][0] - x, q[i][1] - z) < .56 * (size + s) for a in (-1, 0, 1) for b in (-1, 0, 1) for x, z, s in near.get((c[0] + a, c[1] + b), ())):
+            continue
+        near.setdefault(c, []).append((q[i][0], q[i][1], size))
+        out.append(('Fern' if g.random() < .52 + .35 * dip[i] else 'Bush', q[i][0], q[i][1], size, g.random() * 6.28))
+    return out
+
+
+def wild_litter(high):
+    """fallen leaves out there, in the squares of the ground, and some that float on the pond"""
+    g = np.random.default_rng(34)
+    q = g.random((60000, 2)) * [96, 72] + [-58, -36]
+    q = q[(at.bounds(q) < .4) & (np.maximum(np.abs(q[:, 0]), np.abs(q[:, 1] - 5.5)) > 11.6)]
+    p, group = at.pond(q), at.N1.fbm(at.lift(q, 11.), .6, 3)
+    want = .045 + .20 * step(.50, .64, group) + .10 * step(3.2, 1.5, at.near_trunk(q))
+    want = np.where(p < .1, .10 * step(-7., -.5, p) * step(.48, .58, group) * (p < -.35), want) * (at.brim(q)[0] > .06) * (at.near_trunk(q) > 1.05) * (at.beside(*at.JETTY, q) > 1.)
+    q = q[g.random(len(q)) < want]
+    wet = at.pond(q) < 0
+    y = np.where(wet, at.POND_LEVEL - .008, high(q))
+    e = .12
+    nx, nz = (high(q + [e, 0]) - high(q - [e, 0])) / (2 * e) * ~wet, (high(q + [0, e]) - high(q - [0, e])) / (2 * e) * ~wet
+    parts = {}
+    for i in range(len(q)):
+        n = .10 * (not wet[i])
+        up = unit([-nx[i] + g.normal() * n, 1, -nz[i] + g.normal() * n])
+        a = g.random() * 6.28
+        x = unit(np.cross(up, [np.cos(a), 0, np.sin(a)]))
+        z = np.cross(x, up)
+        k = int(g.integers(0, 6)) if g.random() < .5 else int(g.integers(6, 14))
+        w = (.085 if k < 6 else .12) * (.8 + .5 * g.random())
+        c = np.array([q[i][0], y[i] + .016 + .012 * g.random(), q[i][1]])
+        v = [c - x * w - z * w, c + x * w - z * w, c + x * w + z * w, c - x * w + z * w]
+        parts.setdefault('%d_%d' % tuple(np.floor(q[i] / 16.).astype(int) + 9), Shape()).mesh(v, [[0, 1, 2], [0, 2, 3]], uv(FALLEN[k], [0, 1, 1, 0], [1, 1, 0, 0]), np.tile([.62 + .38 * g.random(), 0, 0, 0], (4, 1)))
+    return parts
+
+
+REEDS = (256, 320)                                                   # the pond's own picture: two bunches of reeds, below them four lily pads
+REED = [(0, 0, 128, 256), (128, 0, 256, 256)]
+PAD = [(64 * k, 256, 64 * k + 64, 320) for k in range(4)]
+
+
+def reed_sheet(src, path):
+    from PIL import ImageDraw
+    g = np.random.default_rng(6)
+    straw = Image.open(os.path.join(src, 'reed_thatch', 'colour.jpg')).convert('RGB').resize((768, 768), Image.LANCZOS)
+    leaf = max(cut(src, 'leaves_ivy'), key=lambda m: m.width * m.height)
+    K = 4
+    out = Image.new('RGBA', REEDS)
+
+    def put(im, box):
+        w, h = box[2] - box[0], box[3] - box[1]
+        a = np.asarray(im, float)
+        q = np.concatenate([a[..., :3] * a[..., 3:] / 255, a[..., 3:]], -1).reshape(h, im.height // h, w, im.width // w, 4).mean((1, 3))
+        hard = q[..., 3] > 92
+        rgb = np.clip(q[..., :3] / np.maximum(q[..., 3:], 1) * 255, 0, 255) * hard[..., None]
+        out.paste(Image.fromarray(np.dstack([rgb, hard * 255]).astype(np.uint8), 'RGBA'), box[:2])
+
+    for which, box in enumerate(REED):
+        W, H = 128 * K, 256 * K
+        im = Image.new('RGBA', (W, H))
+        todo = [(g.random(), k) for k in range(19)]
+        for old, k in sorted(todo, reverse=True):                    # the dry ones stand behind
+            x0 = W * (.5 + .34 * (k / 18 * 2 - 1) + .03 * g.normal())
+            lean = (x0 / W - .5) * .55 + g.normal() * .13
+            tall = H * (.50 + .47 * g.random()) * (1 - .25 * abs(x0 / W - .5))
+            wide = K * (3.0 + 2.2 * g.random())
+            t = np.linspace(0, 1, 14)
+            cx, cy = x0 + W * lean * t ** 1.8, H - tall * (t - .10 * abs(lean) * t ** 3)
+            w = wide * np.clip(1.15 * (1 - t ** 2.6), 0, 1) * (.75 + .25 * np.minimum(t * 5, 1))
+            m = Image.new('L', (W, H))
+            ImageDraw.Draw(m).polygon([(a, b) for a, b in zip(cx - w, cy)] + [(a, b) for a, b in zip((cx + w)[::-1], cy[::-1])], fill=255)
+            x, y = int(g.integers(0, 768 - 200)), int(g.integers(0, 60))
+            fill = straw.crop((x, y, x + 200, y + 700)).resize((W, H), Image.LANCZOS).convert('RGBA')
+            green = old < .62
+            fill = tone(fill, .8, (.62 + .30 * g.random()), (.98, 1.10, .58) if green else (1.45, 1.18, .74))
+            dark = np.asarray(fill, float)
+            dark[..., :3] *= (.45 + .55 * np.clip((H - np.mgrid[:H, :W][0]) / (H * .45), 0, 1))[..., None]
+            dark[..., :3] *= np.where((np.mgrid[:H, :W][1] - np.interp(np.arange(H), cy[::-1], cx[::-1])[:, None]) > 0, .78, 1.12)[..., None]      # folded along its middle
+            im.paste(Image.fromarray(np.clip(dark, 0, 255).astype(np.uint8), 'RGBA'), (0, 0), m)
+            if old > .80:                                            # its brown head
+                d = ImageDraw.Draw(im)
+                a, b = np.interp(.80, t, cx), np.interp(.80, t, cy)
+                r = K * 3.4
+                d.rounded_rectangle([a - r, b - K * 15, a + r, b + K * 13], int(r), fill=(70, 45, 28, 255))
+                d.rounded_rectangle([a - r * .9, b - K * 14, a - r * .1, b + K * 11], int(r * .4), fill=(98, 65, 40, 255))
+        put(im, box)
+    for k, box in enumerate(PAD):
+        n = 64 * K
+        m = Image.new('L', (n, n))
+        a = np.linspace(.20, 6.283 - .20, 40)
+        r = n * .46 * (1 + .03 * np.sin(a * 5 + k))
+        turn = k * 1.4
+        ImageDraw.Draw(m).polygon([(n / 2, n / 2)] + [(n / 2 + np.cos(b + turn) * c, n / 2 + np.sin(b + turn) * c) for b, c in zip(a, r)], fill=255)
+        s = leaf.width // 4
+        skin = leaf.crop((leaf.width // 2 - s, leaf.height // 2 - s, leaf.width // 2 + s, leaf.height // 2 + s)).convert('RGB').resize((n, n), Image.LANCZOS)
+        c = np.asarray(skin, float)
+        c = c.mean((0, 1)) + (c - c.mean((0, 1))) * .8
+        y, x = np.mgrid[:n, :n] - n / 2
+        b, c0 = np.arctan2(y, x) - turn, np.hypot(x, y) / (n * .46)
+        vein = np.abs(np.sin(b * 6.5)) * np.maximum(c0, .1) * 6
+        c = c * (.72 + .34 * np.clip(1.3 - vein, 0, 1))[..., None] * (1 - .35 * np.clip((c0 - .84) / .16, 0, 1))[..., None]
+        old = (0, .5, 0, 1)[k]
+        c = c * np.array([.70 + .45 * old, .80 + .02 * old, .52])
+        im = Image.new('RGBA', (n, n))
+        im.paste(Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)).convert('RGBA'), (0, 0), m)
+        put(im, box)
+    a = np.asarray(out).copy()
+    on = a[..., 3] > 0
+    i = ndimage.distance_transform_edt(~on, return_distances=False, return_indices=True)
+    a[..., :3] = a[..., :3][tuple(i)]
+    Image.fromarray(a, 'RGBA').save(path, optimize=True)
+
+
+def pond_plants():
+    """reeds in belts round the pond's ends and lily pads before them, never where one fishes or where the stream comes in"""
+    g = np.random.default_rng(29)
+    u = lambda box, a, b: np.stack([(box[0] + .5 + (box[2] - box[0] - 1) * np.asarray(a, float)) / REEDS[0], (box[1] + .5 + (box[3] - box[1] - 1) * np.asarray(b, float)) / REEDS[1]], -1)
+    parts, spots, pads = {}, [], []
+    q = g.random((30000, 2)) * [37, 28] + [-53, -19]
+    x, z, w = at.L['islet']
+    isle = np.hypot(q[:, 0] - x, q[:, 1] - z) - w * .92
+    p = at.pond(q)
+    fish = np.minimum(at.beside(at.L['bank'][0], at.L['bank'][-1], q) - 3.4, at.beside(*at.JETTY, q) - 4.2)
+    mouth = np.hypot(*(q - at.stream.point(at._mouth)).T) - 2.2
+    sunk = at.beside(at.L['sunken']['from'], at.L['sunken']['to'], q) - .7
+    ok = np.min([fish, mouth, sunk], 0) > 0
+    belt = at.N2.fbm(at.lift(q, 17.), .22, 2)
+    edge = np.minimum(np.abs(p + .45), np.where(p < -3, np.abs(isle - .15), 9.))
+    round_ = np.arctan2(q[:, 1] - z, q[:, 0] - x)
+    tuft = np.minimum(np.abs(np.angle(np.exp(1j * (round_ - .5)))) - .75, np.abs(np.angle(np.exp(1j * (round_ + 2.5)))) - .5) < 0          # two tufts at the island, not a fence round it
+    for i in np.flatnonzero(ok & (edge < .75) & np.where(p < -3, tuft, belt > .49) & (g.random(len(q)) < .5)):
+        if all(np.hypot(*(q[i] - o)) > .50 for o in spots) and at.bounds([q[i]])[0] < 3 and len(spots) < 190:
+            spots.append(q[i])
+    for c in spots:
+        y = min(float(at.height([c], feet=False)[0]), at.POND_LEVEL + .1) - .05
+        s = parts.setdefault('%d_%d' % tuple(np.floor(c / 16.).astype(int) + 9), Shape())
+        turn = g.random() * 6.28
+        for k in range(2):                                           # two bunches one behind the other, a little turned, so they never cross
+            a = turn + (k - .5) * .7 + g.normal() * .12
+            side, back = np.array([np.cos(a), 0, np.sin(a)]), np.array([-np.sin(turn), 0, np.cos(turn)])
+            o = np.array([c[0], y, c[1]]) + back * (k - .5) * .42
+            wide, tall = .82 + .25 * g.random(), at.POND_LEVEL - y + .95 + .55 * g.random()
+            lean = back * (k - .5) * .5 * tall * .35 + side * g.normal() * .08
+            v = [o - side * wide / 2, o + side * wide / 2, o + side * wide / 2 + [0, tall, 0] + lean, o - side * wide / 2 + [0, tall, 0] + lean]
+            dull = .72 + .28 * g.random()
+            s.mesh(v, [[0, 1, 2], [0, 2, 3]], u(REED[int(g.integers(2))], [0, 1, 1, 0] if g.random() < .5 else [1, 0, 0, 1], [1, 1, 0, 0]), np.array([[.55 * dull, 0, 0, 0]] * 2 + [[dull, 1, 0, 0]] * 2))
+    group = at.N1.fbm(at.lift(q, 23.), .35, 2)
+    for i in np.flatnonzero((fish > 3.2) & (mouth > 1.5) & (sunk > .2) & (p < -.8) & (p > -4.6) & (isle > .4) & (group > .50) & (g.random(len(q)) < .5)):
+        r = .17 + .13 * g.random()
+        if all(np.hypot(*(q[i] - o)) > r + b + .02 for o, b in pads) and len(pads) < 120:
+            pads.append((q[i], r))
+            a, k = g.random() * 6.28, int(g.integers(4))
+            e, f = np.array([np.cos(a), 0, np.sin(a)]) * r, np.array([-np.sin(a), 0, np.cos(a)]) * r
+            c = np.array([q[i][0], at.POND_LEVEL + .012, q[i][1]])
+            parts.setdefault('%d_%d' % tuple(np.floor(q[i] / 16.).astype(int) + 9), Shape()).mesh([c - e - f, c + e - f, c + e + f, c - e + f], [[0, 1, 2], [0, 2, 3]], u(PAD[k], [0, 1, 1, 0], [1, 1, 0, 0]), np.tile([.75 + .25 * g.random(), 0, 0, 0], (4, 1)))
+    print('%d bunches of reeds, %d lily pads' % (len(spots), len(pads)))
+    return parts
+
+
 if __name__ == '__main__':
     import sys
     sheet(sys.argv[1], sys.argv[2])

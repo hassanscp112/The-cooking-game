@@ -14,6 +14,7 @@ N1, N2, N3 = Noise(2), Noise(17), Noise(33)
 FIRE = np.array([L['fire'][0], 0., L['fire'][1]])
 FLAME = FIRE + [0, .55, 0]
 RING = L['fire_ring']
+EMBERS = np.array([L['embers'][0], 0., L['embers'][1]])         # raked out of the ring: here the kettle stands
 ROAD = curve(L['road'], .2)
 TRACK = curve(L['cart_track'], .2)
 HALF, TRACK_HALF = L['road_half'], L['track_half']
@@ -265,6 +266,7 @@ def wide_forest(old):
 
 SOUTH = np.sign(road.at(np.array([[0., 30.]]))[1][0])
 TREES = wide_forest(off_the_water(forest()))
+TREES.append(dict(at=[L['islet'][0] - .5, L['islet'][1] - .3], size=.62, turn=.8, kind='Wild_1', solid=.4))      # one small tree on the island
 _t = np.array([t['at'] for t in TREES])
 _ts = np.array([1.9 * t['size'] / OAK[2] if t['kind'] in ('Oak', 'Walnut') else t['size'] for t in TREES])
 _trunk = cKDTree(_t)

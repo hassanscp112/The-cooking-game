@@ -8,6 +8,7 @@ uniform sampler2D tile_a : source_color, filter_nearest_mipmap_anisotropic, repe
 uniform sampler2D tile_b : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;      // leaves
 uniform sampler2D tile_c : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;      // moss
 uniform sampler2D tile_d : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;      // the road's mud
+uniform sampler2D tile_e : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;      // the stony paths out in the forest
 uniform sampler2D map : filter_linear, repeat_disable;
 uniform sampler2D wet : filter_linear, repeat_disable, hint_default_black;                    // 0 dry, 1 under water
 uniform vec3 mist : source_color = vec3(0.27, 0.38, 0.42);                // what still water shows of the evening
@@ -25,10 +26,16 @@ void fragment() {
 	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
 	const vec3 GREY = vec3(0.3, 0.59, 0.11);
 	vec4 m = texture(map, (at.xz - map_at.xy) / map_at.zw);
-	vec3 a = texture(tile_a, UV).rgb;
-	vec3 b = texture(tile_b, UV).rgb;
-	vec3 c = texture(tile_c, UV).rgb;
-	vec3 d = texture(tile_d, UV).rgb;
+	// too steep for leaves to lie on: bare stony earth and moss, seen from the side so nothing gets drawn long
+	float steep = step(face.y, 0.70);
+	vec2 uv = mix(UV, vec2(abs(face.x) > abs(face.z) ? at.z : at.x, -at.y) * 0.5, steep);
+	m.g *= 1.0 - steep;
+	m.b = max(m.b, steep * 0.52);
+	vec3 a = texture(tile_a, uv).rgb;
+	a = mix(a, texture(tile_e, uv).rgb, step(0.5, smoothstep(10.0, 16.0, distance(at.xz, fire_at.xz)) - (sqrt(dot(a, GREY)) - 0.38) * 1.2));      // where nobody cooks the trodden earth is paler and full of small stones
+	vec3 b = texture(tile_b, uv).rgb;
+	vec3 c = texture(tile_c, uv).rgb;
+	vec3 d = texture(tile_d, uv).rgb;
 	float bite = (sqrt(dot(a, GREY)) - 0.38) * ragged;      // the dots of one tile bite into its neighbour
 	vec3 col = mix(a, d, step(0.5, m.r - bite * step(0.01, m.r)));
 	col = mix(col, b, step(0.5, m.g - bite * step(0.01, m.g)));
