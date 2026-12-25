@@ -33,6 +33,7 @@ var drops := Drops.new()
 var steam := Steam.new()
 var slop := Slop.new()
 var stew := Stew.new(self)
+var iron := HotIron.new(self)
 var bits := Bits.new()
 var embers: Embers
 var sounds := LiquidSounds.new()
@@ -151,6 +152,7 @@ func _forget(id: int) -> void:
 	for m: Dictionary in [brews, tops, flows, streams, _bubbles, _rate, _dipped, _spoon, _calm, _loose, _drip, _under, _runs_off, _wet_with, _in_pot, _was_wet, _gush, _stood, _own, _owed, _over, _over_there, _last_colour, _last_tint, _fell_at, _rolls, fell, crusts]:
 		m.erase(id)
 	slop.forget(id)
+	iron.forget(id)
 	for l: int in _dipped.keys():
 		if _dipped[l] == id:
 			_dipped.erase(l)
@@ -187,6 +189,7 @@ func _fill() -> void:
 	drops.dry()
 	bits.clear()
 	stew.stuck.clear()
+	iron.clear()
 	for id: int in crusts:
 		crusts[id].clean()
 
@@ -613,6 +616,7 @@ func _process(dt: float) -> void:
 	if kitchen.host():
 		_refill(dt)
 	var hot := []
+	iron.frame(dt, hot)
 	for v in _vessels:
 		_vessel(v, dt, hot)
 	_hissed += dt
@@ -723,6 +727,10 @@ func _vessel(v: Item, dt: float, hot: Array) -> void:
 		top.place(v, h, stands, dt)
 	var f := top.flow
 	var boil := boils(v) if f and ml > 200.0 else 0.0
+	if f and HotIron.dry_part(b) < ml * 0.1:                 # hot oil only bubbles round what fries in it
+		boil = iron.in_oil(v)
+	elif f:
+		boil = maxf(boil, iron.wild(v))
 	if boil > 0.01:
 		var slow := smoothstep(0.35, 0.8, b.thick())         # thick soup plops
 		sounds.keep("simmer", v.id, top.global_position, (0.25 + 0.5 * boil) * (1.0 - 0.8 * slow), 0.92 + 0.12 * boil)

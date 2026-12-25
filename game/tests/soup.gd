@@ -18,7 +18,7 @@ func _ready() -> void:
 	l.brews[thing("ladle").id].parts.clear()                # it comes full out of the big pot
 	l.brews[thing("ladle").id].bits.clear()
 	l.brews[thing("ladle").id]._sum = -1.0
-	var all := [_hollows, _colours, _melting, _soaking, _brimful, _slopping, _whirling, _foods, _boiling_away, _sticking, _more_or_less_fire, _grains_swim, _lumps, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
+	var all := [_hollows, _colours, _melting, _soaking, _brimful, _slopping, _whirling, _foods, _boiling_away, _sticking, _more_or_less_fire, _grains_swim, _lumps, _dry_pot, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -767,6 +767,38 @@ func _lumps() -> void:
 	check("without stirring there are lumps, and it is thinner", out[1][0] > 35.0 and out[1][1] < out[0][1] - 0.05, out)
 	check("whoever eats it notices", out[1][2] > out[0][2] + 0.15, out)
 	f.wild = 0.0
+
+
+func _dry_pot() -> void:
+	var pot := thing("pot")
+	var all := Morsels.at(k)
+	l.brews[pot.id] = Brew.new({"oil": 20.0}, 20.0)
+	await wait(14.0)
+	check("an empty pot over the coals gets hot", all.iron_of(pot) > 0.55, all.iron_of(pot))
+	var onion := thing("onion")
+	onion.global_position = pot.global_position + Vector3(0, 0.05, 0)
+	onion.reset_physics_interpolation()
+	await wait(9.0)
+	var m := all.of(onion)
+	check("an onion in it gets brown, not black", m.brown > 0.25 and m.brown < 0.95, m.brown)
+	l.fill(pot, {"water": 8.0}, 18.0)
+	await wait(2.0)
+	check("a sip of water is gone at once", l.brews[pot.id].parts.get("water", 0.0) < 0.5, l.brews[pot.id].parts)
+	l.fill(pot, {"water": 1200.0}, 18.0)
+	await wait(0.1)
+	var b: Brew = l.brews[pot.id]
+	check("a jug of it boils up", l.iron.wild(pot) > 0.5 and b.heat > 25.0, [l.iron.wild(pot), b.heat])
+	check("and takes the brown along", b.parts.get("glaze", 0.0) > 2.0, b.parts)
+	await wait(3.5)
+	check("then it is a soup like any other", l.iron.wild(pot) == 0.0 and onion.afloat, [l.iron.wild(pot), onion.afloat])
+	k.tidy()
+	await wait(0.2)
+	l.brews[pot.id] = Brew.new({}, 20.0)
+	all._iron.clear()
+	await wait(0.5)
+	l.fill(pot, {"water": 600.0}, 18.0)
+	await wait(0.1)
+	check("in a cool pot nothing hisses", l.iron.wild(pot) == 0.0, l.iron._burst)
 
 
 func _eating() -> void:

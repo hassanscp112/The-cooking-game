@@ -2,7 +2,7 @@ class_name Steam
 extends MultiMeshInstance3D
 ## All steam of the kitchen in one go. Every hot vessel gets its share of the cards.
 
-const CARDS := 22
+const CARDS := 34
 var _mm := MultiMesh.new()
 var _at: Array[Vector3] = []
 
