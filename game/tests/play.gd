@@ -502,24 +502,7 @@ func _do(c: String) -> void:
 			main.kitchen.get_node("Frying").irons[plate.id].heat = float(w[1])
 			print("PLATE ", plate.id, " ", plate.global_position)
 		"sheet":                                            # sheet X Y Z GRAMS RADIUS [HERB GRAMS]: a dough rolled out this wide
-			var d := main.kitchen.make("dough", main.kitchen.new_id(), Transform3D(Basis(), Vector3(float(w[1]), float(w[2]), float(w[3])))) as Dough
-			var g := float(w[4])
-			d.new = false
-			d.mix = {flour = g * 0.61, water = g * 0.38, salt = g * 0.01}
-			if w.size() > 6:
-				d.mix[w[6]] = float(w[7])
-			d.kneaded = 0.85
-			d.floury = 0.5
-			for i in Dough.N:
-				d.x[i] *= float(w[5]) / Dough.ROUND
-				d.z[i] *= float(w[5]) / Dough.ROUND
-				d.h[i] = 0.004 if i > Dough.N - 1 - Dough.SPOKES else 0.006
-			d._weigh(g / Dough.DENSE * 1e-6)
-			d._wet = d.wet()
-			d._new_body()
-			d._specks()
-			d._dirty = true
-			print("SHEET ", d.id)
+			print("SHEET ", sheet(main.kitchen, Vector3(float(w[1]), float(w[2]), float(w[3])), float(w[4]), float(w[5]), {w[6]: float(w[7])} if w.size() > 6 else {}).id)
 		"baked":                                            # what is known about every bread
 			for b in main.kitchen.items.filter(func(i): return i is Flatbread and not i.shelved):
 				print("BREAD ", b.id, " ", b.global_position, " ", b.how, " blow ", snappedf(b.blow, 0.01), " turned ", b.turned, " turning ", b.turning, " ", b.baking.sum_up() if b.baking else "ready", " up ", b.global_basis.y, " thick ", snappedf(b.thick, 0.0001), " floor ", main.kitchen.floor_under(b) if main.kitchen.has_method("floor_under") else _below(b), " ", main.kitchen.get_node("Bakery").eats(b) if b.baking else "")
@@ -766,6 +749,25 @@ func _look(at: Callable, secs: float) -> void:
 
 
 ## a bread over a skewer that nobody sees, for a while
+static func sheet(k: Kitchen, at: Vector3, g: float, r: float, more := {}) -> Dough:
+	var d := k.make("dough", k.new_id(), Transform3D(Basis(), at)) as Dough
+	d.new = false
+	d.mix = {flour = g * 0.61, water = g * 0.38, "~salt" = g * 0.01}
+	d.mix.merge(more)
+	d.kneaded = 0.85
+	d.floury = 0.5
+	for i in Dough.N:
+		d.x[i] *= r / Dough.ROUND
+		d.z[i] *= r / Dough.ROUND
+		d.h[i] = 0.004 if i > Dough.N - 1 - Dough.SPOKES else 0.006
+	d._weigh(d.grams() / Dough.DENSE * 1e-6)
+	d._wet = d.wet()
+	d._new_body()
+	d._specks()
+	d._dirty = true
+	return d
+
+
 func _below(b: Item) -> float:
 	var q := PhysicsRayQueryParameters3D.create(b.global_position + Vector3.UP * 0.05, b.global_position + Vector3.DOWN * 0.1)
 	q.exclude = [b.get_rid()]
