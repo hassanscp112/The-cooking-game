@@ -482,7 +482,7 @@ func _scatter() -> void:
 			continue
 		for o in kitchen.riders(v):
 			var food := o as Food
-			if food == null or not food.bunch() or not (food.seeds or food.dice) or not o.mine() or o.quiet < 0.08 or not Crush.scatters(Crush.of_item(o.kind)) \
+			if food == null or not food.bunch() or not (food.seeds or food.dice) or not o.mine() or o.linear_velocity.length() > 0.12 or not Crush.scatters(Crush.of_item(o.kind)) \
 					or kitchen.vessel_at(o.global_position, o) != v:                # plates in a stack: only the upper one
 				continue
 			var many := food.dice.chips.size() if food.dice else roundi(o.mass * 1000.0 / float(Crush.KINDS[Crush.of_item(o.kind)].one))

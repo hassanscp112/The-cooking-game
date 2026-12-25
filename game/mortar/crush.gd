@@ -56,7 +56,7 @@ static var KINDS := {
 	# out of its burnt skin: it falls into silky strings, and those into a cream
 	aubergine_flesh = {shape = "strand", size = Vector2(0.0300, 0.0036), skin = 7, colour = Color("cdb788"), inside = Color("c8b282"), hard = 0.5, tender = 6.0, into = [["strand", 2, 0.72], ["strand", 2, 0.7]], hop = 0.0, flat = 0.6, water = 0.78, oil = 0.0, dense = 1.0, one = 2.4, pulp = 1.0, grind = 1.5},
 	# only its seeds: they pop, and everything gets red
-	pomegranate = {shape = "ball", size = Vector2(0.0052, 0.0043), skin = 0, colour = Color("6e0c18"), inside = Color("a81e2a"), hard = 0.5, into = [["lump", 1, 0.7]], hop = 0.5, dyes = 3.0, water = 0.80, oil = 0.0, dense = 1.0, one = 0.9, speck = 0.25, loose = true},
+	pomegranate = {shape = "ball", size = Vector2(0.0064, 0.0052), skin = 0, colour = Color("8c0f18"), inside = Color("b02430"), hard = 0.5, into = [["lump", 1, 0.7]], hop = 0.5, dyes = 3.0, water = 0.80, oil = 0.0, dense = 1.0, one = 0.9, speck = 0.25, loose = true},
 	# wheat groats, soaked until they are soft
 	bulgur = {shape = "cluster", size = Vector2(0.0086, 0.0054), skin = 3, colour = Color("d2a257"), inside = Color("e0bd7c"), hard = 0.4, into = [], hop = 0.1, water = 0.50, oil = 0.01, dense = 1.0, one = 0.9},
 	# torn by hand. A crisp piece cracks when the salad is tossed

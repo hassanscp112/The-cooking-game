@@ -113,8 +113,8 @@ func _do(c: String) -> void:
 			var b := thing(w[1]) as Flatbread
 			b.baking = Baking.new(true)
 			for k in 2:
-				b.baking.ground[k].fill(0.40)
-				b.baking.spot[k].fill(0.86)
+				b.baking.ground[k].fill(0.36)
+				b.baking.spot[k].fill(0.66)
 			b.show_baking()
 		"burnt":                                             # burnt NAME: black all round and soft inside
 			var o := thing(w[1]) as Food
