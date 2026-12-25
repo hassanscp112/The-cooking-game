@@ -15,6 +15,7 @@ const STANDS := [["sauce_pot", 0.535, 0.125, 0.5], ["tamarind_bowl", 0.547, -0.1
 
 var kitchen: Kitchen
 var sea: Seafood
+var dips := Dips.new()
 var _tell := 0.0
 var _strokes := []                       # what my friends don't know yet
 var _tastes := {}                        # number of a fish -> Flavour amounts to be told
@@ -22,6 +23,9 @@ var _lumps := {}                         # number of a vessel -> the lumps that 
 
 
 func _ready() -> void:
+	dips.name = "Dips"
+	dips.kitchen = kitchen
+	add_child(dips)
 	for n in STANDS.size():
 		if kitchen.thing(FIRST + n) == null and Cards.all.has(STANDS[n][0]):
 			kitchen.make(STANDS[n][0], FIRST + n, _stand(n))
@@ -42,63 +46,6 @@ func _liquids() -> Liquids:
 
 func _friends() -> bool:
 	return kitchen.linked() and not multiplayer.get_peers().is_empty()
-
-
-# ------------------------------------------------------------ dipping
-
-## what the tool would get out of this vessel
-func _look_into(tool: SauceTool, v: Item) -> Dictionary:
-	var l := _liquids()
-	if l == null or not l.wet(v):
-		return {}
-	var b: Brew = l.brews[v.id]
-	var some := minf(tool.holds(), b.amount())
-	var share := some / maxf(b.amount(), 0.001)
-	var what := {}
-	var pulpy := 0.0
-	for k: String in b.parts:
-		what[k] = float(b.parts[k]) * share
-		pulpy += float(Brew.KINDS[k].get("pulp", 0.0)) * what[k] / maxf(some, 0.001)
-	for k: String in b.melted:
-		what[k] = float(b.melted[k]) * share
-	return {what = what, ml = some, hue = b.colour(), pulp = clampf(pulpy, 0.0, 1.0), heat = b.heat}
-
-
-## in it goes and comes out full. Everybody sees that, and the host takes it out of the vessel
-func dip(tool: SauceTool, v: Item) -> void:
-	var g := _look_into(tool, v)
-	if g.is_empty():
-		return
-	_dipped(tool.id, v.id, g.what, g.ml, g.hue, g.pulp, g.heat)
-	if _friends():
-		_say_dipped.rpc(tool.id, v.id, g.what, g.ml, g.hue, g.pulp, g.heat)
-
-
-func _dipped(tool: int, v: int, what: Dictionary, ml: float, hue: Color, pulp: float, heat: float) -> void:
-	var t := kitchen.thing(tool) as SauceTool
-	var from := kitchen.thing(v)
-	if t == null or from == null:
-		return
-	var more := maxf(0.0, ml - t.ml)
-	t.take(what, ml, hue, pulp, heat)
-	Sfx.play("drip", from.global_position, 0.5, 0.8)
-	var l := _liquids()
-	if l:
-		if l.tops.has(v):
-			var top: Surface = l.tops[v]
-			top.ring(top.spot(t.global_position).limit_length(0.5), 0.05)
-		if kitchen.host():
-			l.soak(from, more)
-
-
-@rpc("any_peer", "reliable", "call_remote", 4)
-func _say_dipped(tool: int, v: int, what: Dictionary, ml: float, hue: Color, pulp: float, heat: float) -> void:
-	if not kitchen.cooks.has(multiplayer.get_remote_sender_id()) or not is_finite(ml + pulp + heat) or what.size() > 40:
-		return
-	for k: Variant in what:
-		if not k is String or not (what[k] is float) or not is_finite(what[k]) or what[k] < 0.0 or what[k] > 200.0 or not (Brew.KINDS.has(k) or k.begins_with("~")):
-			return
-	_dipped(tool, v, what, clampf(ml, 0.0, 100.0), hue, clampf(pulp, 0.0, 1.0), heat)
 
 
 # ------------------------------------------------------------ putting it on
@@ -172,20 +119,11 @@ func takes_pour(from: Item, place: Vector3, ml: float, hue: Color) -> bool:
 	var c := under(place)
 	if c == null:
 		return false
-	var l := _liquids()
-	var b: Brew = l.brews.get(from.id)
 	var q := c.flat_place(place)
-	var what := {}
-	var pulpy := 0.0
-	var body := 0.0
-	if b and b.amount() > 0.1:
-		for k: String in b.parts:
-			var s := float(b.parts[k]) / b.amount()
-			what[k] = s * ml
-			pulpy += s * float(Brew.KINDS[k].get("pulp", 0.0))
-			body += s * float(Brew.KINDS[k].get("thick", 0.0))
-		for k: String in b.melted:
-			what[k] = float(b.melted[k]) / b.amount() * ml
+	var p := Dips.poured(_liquids().brews.get(from.id), ml)
+	var what: Dictionary = p.what
+	var pulpy: float = p.pulp
+	var body: float = p.body
 	var stays := ml * smoothstep(0.12, 0.55, body) * (1.0 - smoothstep(90.0, 220.0, c.coated().much()))
 	if stays > 0.05:
 		c.coated().pour(q, stays, hue, pulpy)

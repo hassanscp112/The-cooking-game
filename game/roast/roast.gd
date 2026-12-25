@@ -23,6 +23,7 @@ const DRAG := 0.022
 const BESIDE := 0.87                         # the pan stands at least so far from the middle of the fire: it has to stay outside of its stones
 const HOOK := 39280                          # numbers, see README.md in game/
 const PAN := 39281
+const BRUSH := 39283
 const LEG := 39282                           # the first raw leg on the peg. Later ones get new numbers from the host
 const SOON := 25.0                           # seconds until another one hangs there
 const MOST := 5                              # so many legs there may be about
@@ -30,7 +31,10 @@ const LEAST := 0.18                          # kilos: what is lighter is no roas
 const STEP := 0.12
 const TELL := 0.25
 const JUDGE := 0.5
-const SPEED := 1.5                           # it is thinner than a whole animal, and the fire is close
+const SPEED := 1.15                          # it is thinner than a whole animal, and the fire is close: brown after some two and a half minutes
+const INWARDS := 0.45                        # and close to it the skin is dark before the middle is warm. That is what the pole is for
+const LINE := [Vector3(-1.276, -0.05, -0.802), Vector3(-1.068, 0.727, -0.664), Vector3(-0.79, 1.199, -0.514), Vector3(-0.46, 1.526, -0.287), Vector3(0.076, 1.66, 0.048)]      # the pole itself
+const STONE := Vector3(0.17, 0.098, -0.32)   # the flat one the brush lies on, seen from the pole's foot
 const FALLS := 0.42                          # seconds from the knife into the pan
 const EVEN := 0.45                           # so much of the heat goes up and down in it: its foot must not be coal when its top is golden
 
@@ -48,6 +52,12 @@ var _cord: MeshInstance3D
 var _loop: MeshInstance3D
 var _peg_loop: MeshInstance3D
 var _seat: Node3D                            # what a bird hangs on
+var brush: SauceTool
+var dips := Dips.new()
+var grip := StaticBody3D.new()               # the pole, for a look with an empty hand
+var _stones := Node3D.new()                  # they lie where they lie, the pole turns between them
+var _strokes := []                           # what my friends don't know yet
+var _tastes := {}                            # number of a limb -> flavours to be told
 var _easy := StaticBody3D.new()              # thicker than the hook, so that one can mean it with a leg in hand. Only a look can find it, and only then
 var _pole_look := ShaderMaterial.new()
 var _cord_look := ShaderMaterial.new()
@@ -73,6 +83,7 @@ var _say := 0
 var _judge := 0.0
 var _fat := 0.0
 var _looks := 0.0
+var _stroke_t := 0.0
 var _pan_was := Vector3.INF
 var _care: LimbCare
 var _rng := RandomNumberGenerator.new()
@@ -102,6 +113,10 @@ func _ready() -> void:
 	_tumble = Tumble.new(pan.card.solid[0].wall, pan.card.solid[0].floor)
 	_pool = PanPool.new(_tumble)
 	add_child(_pool)
+	brush = kitchen.make("herb_brush", BRUSH, Transform3D()) as SauceTool
+	dips.name = "Dips"
+	dips.kitchen = kitchen
+	add_child(dips)
 	_care = LimbCare.new(kitchen)
 	kitchen.child_entered_tree.connect(func(n: Node) -> void:
 		if _alone():
@@ -113,6 +128,9 @@ func _ready() -> void:
 	pan.global_transform = pan_home()
 	pan.home = pan.global_transform
 	pan.shelve(true)
+	brush.global_transform = _brush_home()
+	brush.home = brush.global_transform
+	brush.shelve(true)
 	_say_raw(LEG)
 
 
@@ -141,10 +159,9 @@ func _build() -> void:
 	_cord_look.shader = preload("res://roast/cord.gdshader")
 	_cord_look.set_shader_parameter("tile_a", preload("res://tripod/rope.png"))
 	var string := _lit(_scan(["", "", ""]))
-	var stones := Node3D.new()                               # they lie where they lie, the pole turns between them
-	stones.rotation.y = _base + START
-	add_child(stones)
-	_put("Heap", _lit(_scan(["stone", "mud", "moss"])), stones).position = -FOOT
+	_stones.rotation.y = _base + START
+	add_child(_stones)
+	_put("Heap", _lit(_scan(["stone", "mud", "moss"])), _stones).position = -FOOT
 	add_child(_pole)
 	_put("Pole", _lit(_pole_look), _pole).position = -FOOT
 	_end = _put("Pole_End", _lit(_scan(["log_end", "burned", "moss"])), _pole)
@@ -163,6 +180,18 @@ func _build() -> void:
 	_easy.collision_layer = 0
 	_easy.collision_mask = 0
 	add_child(_easy)
+	for k in LINE.size() - 1:
+		var a: Vector3 = LINE[k] - FOOT
+		var b: Vector3 = LINE[k + 1] - FOOT
+		var g := CollisionShape3D.new()
+		g.shape = CapsuleShape3D.new()
+		g.shape.radius = 0.05
+		g.shape.height = a.distance_to(b) + 0.08
+		g.transform = Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) * 0.5)
+		grip.add_child(g)
+	grip.collision_layer = 0
+	grip.collision_mask = 0
+	_pole.add_child(grip)
 
 
 func _lit(m: ShaderMaterial) -> ShaderMaterial:
@@ -261,6 +290,18 @@ func pan_home() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, atan2(out.x, out.y) - 0.35), Vector3(p.x, Clearing.high(Vector2(p.x, p.z)) + 0.004, p.z))
 
 
+func _brush_home() -> Transform3D:
+	return _stones.global_transform * Transform3D(Basis(Vector3.UP, 2.05), STONE + Vector3.UP * float(brush.card.rests))
+
+
+## a place on the pole, s from 0 at its foot to 1 at its tip, in the world
+func along(s: float) -> Vector3:
+	var f := clampf(s, 0.0, 1.0) * (LINE.size() - 1)
+	var i := mini(int(f), LINE.size() - 2)
+	var p: Vector3 = LINE[i].cubic_interpolate(LINE[i + 1], LINE[maxi(0, i - 1)], LINE[mini(LINE.size() - 1, i + 2)], f - i) - FOOT
+	return _pole.global_transform * (p + _bend() * pow(Vector2(p.x, p.z).length() / 1.45, 2.0))
+
+
 ## it belongs here when somebody who carries it points there
 func home_for(it: Item, hit: Dictionary) -> Variant:
 	if hit.is_empty():
@@ -269,6 +310,9 @@ func home_for(it: Item, hit: Dictionary) -> Variant:
 	if it == pan:
 		var to := pan_home()
 		return to if Vector2(p.x - to.origin.x, p.z - to.origin.z).length() < 0.34 and p.y < to.origin.y + 0.45 else null
+	if it == brush:
+		var lies := _brush_home()
+		return lies if p.distance_to(lies.origin) < 0.24 else null
 	if not hangable(it):
 		return null
 	if hung == null and (hit.collider == _easy or hit.collider == hook):
@@ -401,6 +445,13 @@ func let_go(speed: float) -> void:
 	_tell_turn(true)
 
 
+## a brush lies on it: it goes on turning under it, but not for long
+func slows(dt: float) -> void:
+	if absf(spin) > 0.9:
+		spin *= exp(-2.2 * dt)
+		_tell_turn(false)
+
+
 ## A knife is at work on it: nothing swings or turns. Say it again every frame. Gives back whether it hangs still by now
 func still(dt: float) -> bool:
 	_held = 0.1
@@ -475,6 +526,11 @@ func _process(dt: float) -> void:
 		_roast(dt)
 	_wet_pan(dt)
 	_keep_pan()
+	_stroke_t += dt
+	if _stroke_t > 0.1:
+		_stroke_t = 0.0
+		if _strokes or _tastes:
+			_tell_strokes()
 	_looks -= dt
 	if _looks < 0.0:
 		_looks = 0.2
@@ -563,9 +619,12 @@ func _ease(dt: float) -> void:
 ## with a leg in my hand the hook is easy to find
 func _look_about() -> void:
 	var one := false
+	var free := true
 	for h in kitchen.my_cook().hands if kitchen.my_cook() else []:
 		one = one or h.held != null and hangable(h.held)
+		free = free and h.held == null
 	_easy.collision_layer = Item.CARRIED if one and hung == null else 0
+	grip.collision_layer = Item.CARRIED if free else 0
 
 
 # ------------------------------------------------------------ over the fire
@@ -623,7 +682,7 @@ func _cook(l: Limb, secs: float) -> void:
 	for j in RoastCrust.ALONG:
 		heats[j] = lerpf(heats[j], mean, EVEN)
 	var whole := l.on_body as Animal
-	l.crust.cook(n, secs, heats, down, func(i: int) -> bool: return whole == null or not is_instance_valid(whole.limbs[i]) or whole.limbs[i].on_body != whole)
+	l.crust.cook(n, secs, heats, down, func(i: int) -> bool: return whole == null or not is_instance_valid(whole.limbs[i]) or whole.limbs[i].on_body != whole, INWARDS)
 	l.crust.show()
 	l.sear(secs * RoastCrust.haste, at_, Heat.camp)
 	l.set_fire(l.crust.hot * 0.6)
@@ -649,6 +708,116 @@ func _drip() -> void:
 	liquids.drops.drop(p, Vector3.ZERO, 0.0016 + 0.0010 * ml, Color(0.86, 0.62, 0.26))
 	if kitchen.host() and under(p):
 		liquids.fill(pan, {dihn = ml}, 90.0)
+
+
+# ------------------------------------------------------------ brushed and poured over
+
+## Which part of what hangs there is at this place, and where on it: [Limb, the place in the whole part], or []
+func skin_at(p: Vector3, near := 0.03) -> Array:
+	var best := near
+	var out := []
+	for l in parts():
+		var q := (l.global_transform * Transform3D(Basis(), -(l.form * l.mid)) * Transform3D(l.form, Vector3.ZERO)).affine_inverse() * p
+		var d := l.net.off(q)
+		if d < best:
+			best = d
+			out = [l, q]
+	return out
+
+
+## one stroke of the brush, in the space of the whole part
+func baste(tool: SauceTool, l: Limb, from: Vector3, to: Vector3) -> void:
+	var r: float = tool.card.wide
+	var ml := minf(tool.ml, float(tool.card.coat) * 2.0 * r * maxf(from.distance_to(to), 0.004) * 1000.0)
+	_basted(tool, l, from, to, ml)
+	if _friends():
+		_strokes.append([tool.id, l.id, from, to, ml])
+
+
+func _basted(tool: SauceTool, l: Limb, from: Vector3, to: Vector3, ml: float) -> void:
+	if ml <= 0.0:
+		return
+	var hue := tool.hue
+	var what := tool.give(ml)
+	_wets(l, [from.lerp(to, 0.25), from.lerp(to, 0.75)], float(tool.card.wide), what, ml, hue)
+	if tool.mine():
+		Flavour.add(_tastes.get_or_add(l.id, {}), Flavour.of_liquid(what))
+
+
+## Gives back how much of it stays on the meat, 0 to 1: honey nearly all, soup next to nothing
+func _wets(l: Limb, spots: Array, r: float, what: Dictionary, ml: float, hue: Color) -> float:
+	var body := 0.0
+	var sugary := 0.0
+	var all := 0.001
+	for k: String in what:
+		if not k.begins_with("~"):
+			var kind: Dictionary = Brew.KINDS.get(k, {})
+			all += what[k]
+			body += what[k] * smoothstep(0.2, 0.7, float(kind.get("thick", 0.0))) * (1.0 - float(kind.get("fat", 0.0)))
+			var t: Dictionary = Larder.line(k).get("tastes", {})
+			sugary += what[k] * clampf(float(t.get("sweet", 0.0)) / 25.0, 0.0, 1.0)
+	for p: Vector3 in spots:
+		l.crust.moisten(l.net, p, r, ml / spots.size(), hue, body / all, sugary / all)
+	l.crust.show()
+	return body / all
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _say_strokes(all: Array) -> void:
+	if not kitchen.cooks.has(multiplayer.get_remote_sender_id()) or all.size() > 60:
+		return
+	for s: Variant in all:
+		if not (s is Array and s.size() == 5 and s[0] is int and s[1] is int and s[2] is Vector3 and s[3] is Vector3 and s[4] is float) or not (s[2].is_finite() and s[3].is_finite() and is_finite(s[4])):
+			return
+		var t := kitchen.thing(s[0]) as SauceTool
+		var l := kitchen.thing(s[1]) as Limb
+		if t and l:
+			_basted(t, l, s[2], s[3], clampf(s[4], 0.0, 60.0))
+
+
+func _tell_strokes() -> void:
+	if _strokes and _friends():
+		_say_strokes.rpc(_strokes.slice(0, 60))
+	_strokes = _strokes.slice(60)
+	var m := Morsels.at(kitchen)
+	for id: int in _tastes:
+		if m and kitchen.thing(id):
+			m.season(kitchen.thing(id), _tastes[id])
+	_tastes.clear()
+
+
+## Something is poured out over the roast, see Liquids._land: it runs down over the skin, some stays, the rest drips into the pan.
+## Every PC works out the stream by itself, so nobody has to be told
+func takes_pour(from: Item, place: Vector3, ml: float, hue: Color) -> bool:
+	if hung == null or hook.global_position.distance_squared_to(place) > 1.0:
+		return false
+	var on := skin_at(place)
+	if on.is_empty():
+		return false
+	var l: Limb = on[0]
+	var what: Dictionary = Dips.poured((kitchen.get_node("Liquids") as Liquids).brews.get(from.id), ml).what
+	var t := l.global_transform * Transform3D(l.form, Vector3.ZERO)
+	var down := (t.basis.inverse() * Vector3.DOWN).normalized()
+	var spots := []
+	for k in 4:
+		spots.append((on[1] as Vector3) + down * 0.055 * k)
+	var stays := _wets(l, spots, 0.03, what, ml * 0.5, hue) * 0.5
+	if kitchen.host():
+		var left := {}
+		for k: String in what:
+			left[k] = what[k] * (1.0 - stays)
+			what[k] *= 0.10 + 0.90 * stays
+		Flavour.add(_tastes.get_or_add(l.id, {}), Flavour.of_liquid(what))
+		var liquids := kitchen.get_node("Liquids") as Liquids
+		if under(place):
+			var wet_ := {}
+			var dry := {}
+			for k: String in left:
+				(dry if k.begins_with("~") else wet_)[k] = left[k]
+			liquids.fill(pan, wet_, 40.0)
+			if dry:
+				liquids.season(pan, dry)
+	return true
 
 
 ## does the pan stand under this place?

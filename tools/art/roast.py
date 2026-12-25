@@ -73,14 +73,16 @@ def pole():
     return p, cut
 
 
-def lump(part, at, size, seed, dark=.55):
-    """a stone: a block with its corners knocked off"""
+def lump(part, at, size, seed, dark=.55, flat=None):
+    """a stone: a block with its corners knocked off. `flat`: and nothing of it higher than this"""
     from scipy.spatial import ConvexHull
     g = np.random.default_rng(seed)
     q = g.normal(size=(15, 3))
     q = q / np.linalg.norm(q, axis=1, keepdims=True) * g.uniform(.80, 1.05, (15, 1)) * size
     a = g.uniform(0, 6.28)
     q = q @ np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]]) + at
+    if flat:
+        q[:, 1] = np.minimum(q[:, 1], flat)
     h = ConvexHull(q)
     T = q[h.simplices]
     m = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
@@ -93,6 +95,9 @@ def lump(part, at, size, seed, dark=.55):
     part.flat(T, uv, C)
 
 
+STONE, STONE_TOP = V(.17, 0, -.32), .098              # a flat one beside them, seen from the foot of the pole: the brush lies on it
+
+
 def heap():
     p = Part()
     g = np.random.default_rng(8)
@@ -102,6 +107,7 @@ def heap():
         lump(p, FOOT + V(math.cos(a) * .165, s * .50, math.sin(a) * .165), V(s * 1.15, s * .85, s), 20 + k)
     for k, a in enumerate((.5, 2.7, 4.6)):
         lump(p, FOOT + V(math.cos(a) * .095, .195, math.sin(a) * .095), V(.080, .062, .070), 40 + k, .8)
+    lump(p, FOOT + STONE + V(0, .035, 0), V(.185, .10, .135), 52, .8, STONE_TOP)
     return p
 
 

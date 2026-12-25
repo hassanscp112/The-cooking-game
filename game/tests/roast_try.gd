@@ -54,6 +54,16 @@ func _do(c: String) -> void:
 				l.crust.deep.fill(float(w[2]))
 				l.crust.touched = true
 				l.crust.show()
+		"pole":                                             # pole [S] [ALONG]: looks at the pole
+			await _look(func() -> Vector3: return r.along(float(w[2]) if w.size() > 2 else 0.5), float(w[1]) if w.size() > 1 else 0.3)
+		"brushed":                                          # brushed WHAT [ML]: the brush in the hand is full of it
+			var t := k.my_cook().hands[0].held as SauceTool
+			if t:
+				var b := Brew.new()
+				b.parts = {w[1]: 100.0}
+				t.take({w[1]: 34.0}, 34.0, b.colour(), 0.0, 20.0)
+		"fat":                                              # fat ML: so much lies in the pan
+			(k.get_node("Liquids") as Liquids).fill(r.pan, {dihn = float(w[1])}, 90.0)
 		"swing":
 			r.push(float(w[1]) - r._to_swing)
 		"oven":                                             # oven HOT BURNS
