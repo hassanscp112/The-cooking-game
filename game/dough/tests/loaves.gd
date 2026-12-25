@@ -9,7 +9,7 @@ var loaves: Loaves
 
 func tests() -> Array[Callable]:
 	loaves = bakery.loaves
-	return [_shapes_a_loaf, _draws_out, _settles, _slants, _leaf, _one_along, _slits_never_meet, _slits_close, _on_the_peel, _more_on_the_peel, _bakes, _by_the_fire, _a_lump, _opens, _slices, _eaten, _toasts, _late, _cost]
+	return [_shapes_a_loaf, _draws_out, _settles, _slants, _leaf, _one_along, _slits_never_meet, _slits_close, _on_the_peel, _more_on_the_peel, _bakes, _by_the_fire, _a_lump, _opens, _slices, _by_finger, _eaten, _toasts, _late, _cost]
 
 
 func clear() -> void:
@@ -635,3 +635,53 @@ func _cost() -> void:
 	var l := k.of("loaf")[0] as Loaf
 	check("few triangles", l.skin.mesh.get_faces().size() / 3 < 1300 and ShapedDough.net().get_faces().size() / 3 < 1800, [l.skin.mesh.get_faces().size() / 3, ShapedDough.net().get_faces().size() / 3])
 	clear()
+
+
+func _by_finger() -> void:
+	clear()
+	await stand()
+	main.hud.touch = true
+	var s := piece(420.0, 0.24, 90.0)
+	await knife()
+	var mid := s.global_transform * Vector3(0, s.form.half.y * 2.0, 0)
+	await look(mid)
+	var eye := func(p: Vector3) -> Vector2: return k.my_cook().camera.unproject_position(p) / Vector2(main.view.view.size)
+	for x: float in [-0.05, 0.0, 0.05]:
+		await look(mid)
+		await _finger(eye.call(mid + k.my_cook().facing().x * x + k.my_cook().facing().z * -0.02), 26, func(_n: int) -> Vector2: return Vector2(0.05, 0.12) / 26.0)
+		await wait(0.3)
+	check("a finger cuts slits", s.slits.size() == 3 and apart(s) > 0.010, s.slits)
+	clear()
+	var b := bread(110.0, 0.0)
+	await wait(0.3)
+	var v := k.my_cook().facing()
+	var side := b.global_position + v.z * (1.0 - b.beside(b.global_position + v.z * 1.0) - 0.006) + Vector3.UP * b.build.half.y * 0.6
+	await look(b.global_position + Vector3.UP * 0.02)
+	await _finger(eye.call(side), 200, func(n: int) -> Vector2: return Vector2((1.0 if n % 40 < 20 else -1.0) * 0.18 / 20.0, 0))
+	await wait(0.8)
+	check("and opens a bun", k.of("loaf").size() == 2, [k.of("loaf").size(), f.job])
+	main.hud.touch = false
+	clear()
+
+
+## one finger goes down there, moves for so many pictures, and is lifted
+func _finger(at: Vector2, many: int, by: Callable) -> void:
+	var size := Vector2(get_window().size)
+	var e := InputEventScreenTouch.new()
+	e.position = at * size
+	e.pressed = true
+	Input.parse_input_event(e)
+	await wait(0.4)
+	var p := at
+	for n in many:
+		var b: Vector2 = by.call(n)
+		var m := InputEventScreenDrag.new()
+		m.relative = b * size.y
+		p += Vector2(b.x * size.y / size.x, b.y)
+		m.position = p * size
+		Input.parse_input_event(m)
+		await get_tree().process_frame
+	e = InputEventScreenTouch.new()
+	e.position = p * size
+	Input.parse_input_event(e)
+	await wait(0.8)
