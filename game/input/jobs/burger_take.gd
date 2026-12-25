@@ -3,7 +3,7 @@ extends HandJob
 ## and everything that lies on it comes along. Hold a moment, and a finished one comes apart the same way. A bun with nothing in it just opens.
 
 const HOLDS := 0.40
-const LIDS := ["bun_top", "loaf_1", "loaf_2"]
+const LIDS := ["bun_top", "loaf_1", "loaf_2", "loaf"]
 
 var _want: Item
 var _all: Item

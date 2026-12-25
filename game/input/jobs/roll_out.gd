@@ -22,26 +22,34 @@ func motion() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
+	if held and held.kind == "pin" and hit and hit.collider is ShapedDough and hit.collider.lies() and hit.collider.on == null:
+		return hit.collider
 	if held and held.kind == "pin" and hit and hit.collider is Dough and hit.collider.lies() and not hit.collider.taken():
 		return hit.collider
 	return null
 
 
 func _pose(up: float) -> Transform3D:
+	return _pose_at(_d.global_position.y + up)
+
+
+func _pose_at(y: float) -> Transform3D:
 	var line := f.hand().use.origin - f.other().use.origin          # the right hand holds the right end, whichever that is
 	var b := Basis(Vector3.UP, f.cook.yaw + _way + (0.0 if line.x > 0.0 else PI))
-	return Transform3D(b, Vector3(_at.x, _d.global_position.y + THICK + up, _at.y))
+	return Transform3D(b, Vector3(_at.x, y + THICK, _at.y))
 
 
 func hover(_dt: float) -> Variant:
 	_d = f.over as Dough
 	_at = Vector2(f._spot.x, f._spot.z)
 	_way = 0.0
+	if f.over is ShapedDough:
+		return Transform3D(_pose_at(f.over.global_position.y).basis, Vector3(_at.x, f.over.global_position.y + THICK + f.over.tall() + 0.035, _at.y))
 	return _pose(_d.tall + 0.035)
 
 
 func begin(on: Item, at: Vector3) -> void:
-	_d = on
+	_d = (f.cook.kitchen.get_node("Bakery") as Bakery).sticks.flat(on) if on is ShapedDough else on as Dough      # a ball or a rope: from here on it is a sheet again
 	_at = Vector2(at.x, at.z)
 	_way = 0.0
 	_went = Vector2.ZERO

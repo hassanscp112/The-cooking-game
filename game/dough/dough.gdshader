@@ -128,4 +128,5 @@ void fragment() {
 	ROUGHNESS = mix(0.55, 0.20, wet);
 	SPECULAR = 0.12 + 0.18 * kneaded + 0.35 * wet;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(mx, 0.0, my, 0.0)).xyz * 2.2 - (VIEW_MATRIX * MODEL_MATRIX * vec4(lx, 0.0, ly, 0.0)).xyz * (0.25 + 1.5 * rough));
+	ALBEDO *= rounded((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 }
