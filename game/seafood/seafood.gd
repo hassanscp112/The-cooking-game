@@ -158,11 +158,55 @@ func strewn(on: Item, what: String, grams: float, place: Vector3) -> bool:
 			strew(c, "salt", place, grams * 1.1, 0.036)
 		"turmeric":
 			strew(c, "turmeric", place, grams * 4.5, 0.045)
+		"lemon":
+			pass                                              # it only gets wet, see _squeeze
 		_:
 			strew(c, "herbs", place, grams * 1.2, 0.040)
 	if Morsels.at(kitchen):
 		Morsels.at(kitchen).season(c, Flavour.of(what, grams))
 	return true
+
+
+# ------------------------------------------------------------ a lemon
+
+const JUICE := 0.42                         # grams in a millilitre of lemon
+var _squeezed := {}                         # number of a piece of lemon -> grams that are out of it
+
+
+## how much is left in it, grams
+func juice(l: Food) -> float:
+	return l.volume() * 1e6 * JUICE - float(_squeezed.get(l.id, 0.0))
+
+
+## so much runs out of it over there; seen by everybody, tasted once
+func squeeze(l: Food, on: Item, at: Vector3, grams: float) -> void:
+	grams = minf(grams, juice(l))
+	_squeeze(l, at, grams)
+	if _friends():
+		_say_squeeze.rpc(l.id, at, grams)
+	var s := kitchen.get_node_or_null("Strew") as Strew
+	if s:
+		s._lands(on, "lemon", grams, at)
+
+
+func _squeeze(l: Food, at: Vector3, grams: float) -> void:
+	_squeezed[l.id] = float(_squeezed.get(l.id, 0.0)) + grams
+	l.skin.scale = Vector3.ONE * lerpf(1.0, 0.86, clampf(_squeezed[l.id] / maxf(l.volume() * 1e6 * JUICE, 0.1), 0.0, 1.0))
+	var c := sauces.under(at)
+	if c:
+		c.moisten(c.flat_place(at), 0.045)
+	var pots := kitchen.get_node_or_null("Liquids") as Liquids
+	if pots:
+		var from := l.global_transform * l.heart()
+		for i in clampi(ceili(grams * 5.0), 1, 6):
+			pots.drops.drop(from + (at - from).normalized() * 0.022 + Vector3(randfn(0, 0.007), 0, randfn(0, 0.007)), Vector3((at.x - from.x) * 2.0 + randfn(0, 0.04), randf_range(-0.5, -0.1), (at.z - from.z) * 2.0 + randfn(0, 0.04)), randf_range(0.0022, 0.0038), Color(0.93, 0.87, 0.58))
+
+
+@rpc("any_peer", "unreliable", "call_remote", 1)
+func _say_squeeze(id: int, at: Vector3, grams: float) -> void:
+	var l := kitchen.thing(id) as Food
+	if l and l.kind == "lemon" and at.is_finite() and is_finite(grams):
+		_squeeze(l, at, clampf(grams, 0.0, 3.0))
 
 
 ## those pieces I draw myself where they lie, so the falling ones needn't stay
