@@ -50,3 +50,19 @@ static func stick(long: float, r: float, r2: float, c: Color) -> ArrayMesh:
 	var out := st.commit()
 	out.surface_set_material(0, _paint(c))
 	return out
+
+
+## a slip of paper, long along X, a bit crooked, with a few lines on it
+static func sheet(long: float, deep: float, c: Color) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for part in [[c, 0.0, [[-0.5, -0.5, 0.5, 0.5]]], [Color(0.18, 0.13, 0.10), 0.0006, [[-0.38, -0.30, 0.30, -0.24], [-0.38, -0.08, 0.36, -0.02], [-0.38, 0.14, 0.10, 0.20]]]]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for q: Array in part[2]:
+			for v in [[0, 1], [2, 1], [2, 3], [0, 1], [2, 3], [0, 3]]:
+				st.set_uv(Vector2.ZERO)
+				st.set_normal(Vector3.UP)
+				st.add_vertex(Vector3(q[v[0]] * long, part[1], q[v[1]] * deep))
+		st.commit(out)
+		out.surface_set_material(out.get_surface_count() - 1, _paint(part[0]))
+	return out

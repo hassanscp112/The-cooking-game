@@ -42,6 +42,64 @@ const STEAMING := [62.0, 200.0]
 const LUKEWARM := [38.0, 60.0]
 const MILD := [0.0, 0.9]                  # grams of salt in 100
 
+## What travelers bring, one after the other; two are always waiting by the road. What isn't in the game yet is left out.
+##   id      its word in the save: never change one that is out there
+##   look    its bundle (tools/art/gifts.py)            say     what is on the note, by hand
+##   parts   the pieces of the kitchen it is, by title  makes   what one can cook with it, as in cooking/dish.gd
+##   foods   sacks: what lies in the crates from then on (pantry/pantry.gd)
+##   things  [kind, x, z, degrees] on the counter       cozy    only nice to look at, see cozy.gd
+##   at      where it is set up: see PLACES in gifts.gd
+##   after   not before that one
+const GIFTS := [
+	{id = "sack_1", price = 5, look = "Sack", foods = ["black_pepper", "garlic", "potato", "oil"], at = "pantry", say = "Garlic, pepper, potatoes, oil. My eyes are still wet."},
+	{id = "tea", price = 20, look = "Kettle", parts = ["Tea"], makes = ["tea"], at = "tea", say = "A kettle and glasses. Too quiet for me alone."},
+	{id = "bowls", price = 5, look = "Crate", things = [["bowl", 0.86, 0.22, 40], ["bowl", 1.06, 0.24, 100], ["bowl", 1.26, 0.22, 200]], at = "bowls", say = "Three more bowls. One of them wobbles."},
+	{id = "mortar", price = 30, look = "Mortar", parts = ["Mortars"], makes = ["cold"], at = "mortar", say = "A mortar. It is heavier than I am."},
+	{id = "sack_2", price = 6, look = "Sack", foods = ["spinach", "parsley", "lemon"], at = "pantry", say = "Something green, and lemons. I ate one like an apple."},
+	{id = "cushions", price = 6, look = "Crate", cozy = true, at = "logs", say = "Cushions. The log is hard."},
+	{id = "manqal", price = 45, look = "Manqal", parts = ["Manqal"], makes = ["kebab"], at = "manqal", say = "A manqal, for kebab. You need to fan it."},
+	{id = "pan", price = 45, look = "Pan", parts = ["Frying"], makes = ["fried"], foods = ["egg"], at = "pan", say = "A pan, and eggs. None of them hatched."},
+	{id = "sack_3", price = 8, look = "Sack", foods = ["red_lentils", "rice", "peas", "turmeric"], at = "pantry", say = "Lentils, rice, peas. I counted them on the way."},
+	{id = "lanterns", price = 10, look = "Crate", cozy = true, at = "lanterns", say = "Two lanterns. The third one is mine."},
+	{id = "flour", price = 60, look = "Flour", parts = ["Bakery"], makes = ["bread", "noodles"], foods = ["flour"], at = "flour", say = "Flour. Do not sneeze."},
+	{id = "board", price = 12, look = "Crate", things = [["board", 0.05, 0.20, 90], ["knife", -0.32, 0.30, 180]], at = "board", say = "Another board and a knife, for a friend."},
+	{id = "sack_4", price = 8, look = "Sack", foods = ["tomato", "beetroot", "chili"], at = "pantry", say = "Everything red I could find."},
+	{id = "saj", price = 75, look = "Saj", parts = ["Saj"], makes = ["bread"], at = "saj", after = "flour", say = "A bread iron. I wore it as a hat."},
+	{id = "rice", price = 75, look = "Rice", parts = ["Dolma"], makes = ["rice", "dolma"], at = "rice", say = "Rice, and the widest pot I ever carried."},
+	{id = "cloths", price = 8, look = "Crate", cozy = true, at = "cloth", say = "A cloth for your cart. It was my curtain."},
+	{id = "masgouf", price = 90, look = "Masgouf", parts = ["Seafood"], makes = ["masgouf"], at = "masgouf", say = "Stakes and a tray, for a whole big fish."},
+	{id = "sack_5", price = 10, look = "Sack", foods = ["chicken", "bone", "egg"], at = "pantry", say = "Chicken, bones, eggs. In which order?"},
+	{id = "roast", price = 100, look = "Spit", parts = ["Roast"], makes = ["roast"], at = "roast", say = "A spit. You turn it, and then you turn it."},
+	{id = "mittens", price = 8, look = "Crate", cozy = true, at = "mittens", say = "Mittens, a colour for each of you. I only have one hand left."},
+	{id = "sack_6", price = 10, look = "Sack", foods = ["pumpkin", "honey", "flour"], at = "pantry", say = "A pumpkin and honey. The bees know where I live."},
+	{id = "oven", price = 140, look = "Oven", parts = ["Oven", "Pizzas"], makes = ["pizza", "bread"], at = "oven", after = "flour", say = "An oven. My back wants to talk to you."},
+]
+
+
+static func gift(id: String) -> Dictionary:
+	for g: Dictionary in gifts():
+		if g.id == id:
+			return g
+	return {}
+
+
+## these, and what other folders bring by themselves: `var gift := {id = "saw", price = 10, look = "Crate", ...}` in their part.gd
+static func gifts() -> Array:
+	if _gifts.is_empty():
+		_gifts = GIFTS.duplicate()
+		for p in Plugs.all():
+			var g: Variant = p.get("gift")
+			if g is Dictionary and g.has("id") and g.has("price"):
+				var more: Dictionary = g.merged({parts = [p.title], look = "Crate", say = ""})
+				var i := 0
+				while i < _gifts.size() and _gifts[i].price <= more.price:
+					i += 1
+				_gifts.insert(i, more)
+	return _gifts
+
+
+static var _gifts := []
+
 
 static func price(what: String) -> int:
 	return PRICE.get(what, USUAL)
