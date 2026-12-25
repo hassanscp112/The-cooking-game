@@ -169,6 +169,8 @@ func _physics_process(dt: float) -> void:
 	_step += dt
 	if _step >= STEP:
 		_in_pots(_step)
+		if kitchen.host() and kitchen.has_node("Liquids"):
+			Crumble.step(self, kitchen.get_node("Liquids"), _step)
 		_step = 0.0
 	if not kitchen.host():
 		_new.clear()

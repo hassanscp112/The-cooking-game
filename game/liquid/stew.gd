@@ -49,7 +49,7 @@ func step(dt: float) -> void:
 
 
 static func name_of(o: Item) -> String:
-	return "bread" if o.kind.begins_with("loaf") else o.kind
+	return o.kind if Brew.KINDS.has(o.kind) else String(Larder.SAME.get(o.kind, o.kind))
 
 
 ## its juice, bit by bit until it is done; from then on it falls apart

@@ -205,6 +205,12 @@ func fill(vessel: Item, what: Dictionary, degrees: float) -> void:
 	_send(HAND, vessel.id, what, degrees)
 
 
+## a piece that broke off something that swims in there: it swims already, without a splash. Only the host calls it
+func swims_too(o: Item, home: int) -> void:
+	_go(o.id, home)
+	_send(HAND, home, {_name(o.id): 1}, brews[home].heat)
+
+
 ## the same for salt, sugar and spice, which are as warm as what they fall into
 func season(vessel: Item, what: Dictionary) -> void:
 	if brews.has(vessel.id):
