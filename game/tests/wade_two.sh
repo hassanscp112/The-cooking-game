@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { timeout 100 ${GODOT:-godot} --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "start; until 2; go 0.9 -4.6; meet in 2; wait 1; where pool; meet pool 2; meet go 2; wait 2.6; where past; meet past 2; go -26 0; meet pond 2; wait 1; where pond; meet pond_ 2; go -1.6 9.7; wait .5; go -1.6 8.48; meet log 2; wait 1; where log; meet log_ 2; go -0.64 1.15; on onion .3; wait .2; click; wait .6; where has; go -17.2 5.0; wait .6; to -23 0.6 5.0 .3; wait .2; where throw; click; wait 1.2; things; print thrown; wait 3; things; print later; meet end 2" a &
+play "start; until 2; go 0.9 -4.6; meet in 2; wait 1; where pool; meet pool 2; meet go 2; wait 2.6; where past; meet past 2; go -26 0; meet pond 2; wait 1; where pond; meet pond_ 2; go -1.6 9.7; wait .5; go -1.6 8.48; meet log 2; wait 1; where log; meet log_ 2; go -0.64 1.15; on onion .3; wait .2; click; wait .6; where has; go -17.0 -2.0; wait .6; to -25 0.6 -3.0 .3; wait .2; where throw; click; wait 1.2; things; print thrown; wait 4.5; things; print later; meet end 2" a &
 sleep 1.5
 play "wait 1; join 127.0.0.1; until 2; go 1.9 -6.4; to 0.2 1.4 -2.9 .3; meet in 2; wait 1; where pool; meet pool 2; meet go 2; walk 0 -1 1.7; wait .9; where past; meet past 2; go -33.6 -3.4; meet pond 2; wait 1; where pond; meet pond_ 2; go -16.9 1.4; meet log 2; wait 1; where log; meet log_ 2; meet end 2" b &
 wait
