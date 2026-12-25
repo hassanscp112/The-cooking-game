@@ -105,6 +105,13 @@ func _do(line: String) -> void:
 				s += get_process_delta_time()
 		"held":                                              # held X Y Z: how it is turned in the hand, to try it out
 			k.flat.hand().held.card["carry"] = Vector3(float(w[1]), float(w[2]), float(w[3]))
+		"fire":
+			_fry().blaze.light(InPan.pan(k), true)
+		"lid":                                               # it lies on the pan
+			var lid: Item = k.items.filter(func(x: Item) -> bool: return x.kind == "lid")[0]
+			lid.global_transform = Transform3D(Basis(), InPan.pan(k).global_position + Vector3(0, 0.052, 0))
+			lid.reset_physics_interpolation()
+			lid.fly(Vector3.ZERO, Vector3.ZERO)
 		"turned":
 			turn_all()
 		"brown":

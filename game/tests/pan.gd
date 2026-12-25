@@ -29,7 +29,8 @@ func _ready() -> void:
 			_egg_cracks, _egg_sets, _egg_cold, _egg_turned, _egg_slides_out, _eggs_share, _egg_scrambled, _egg_beaten, _egg_dropped, _egg_nest,
 			_falafel_shaped, _falafel_fries, _falafel_falls_apart, _falafel_cut,
 			_chopped_spreads, _chopped_golden, _chopped_mince, _chopped_out,
-			_makhlama, _makhlama_turned, _makhlama_scrambled]:
+			_makhlama, _makhlama_turned, _makhlama_scrambled,
+			_catches_fire, _lid_puts_it_out, _water_on_it, _lid_cooks, _spits]:
 		if only and String(c.get_method()) not in only:
 			continue
 		await _fresh()
@@ -1163,3 +1164,103 @@ func _makhlama_scrambled() -> void:
 	f.grip = false
 	await wait(0.6)
 	check("stirred in, it is scrambled egg with the filling loose in it", eggs().is_empty() and _bound() == 0 and t.bits.size() >= all + 5, [eggs().size(), _bound(), t.bits.size(), all])
+
+
+# ---------------------------------------------------------------- fire, lid and water
+
+func _lid_on() -> Item:
+	var lid := thing("lid")
+	lid.set_boss(k.me())
+	lid.global_transform = Transform3D(Basis(), pan.global_position + Vector3(0.004, 0.056, 0.0))
+	lid.reset_physics_interpolation()
+	lid.fly(Vector3.ZERO, Vector3.ZERO)
+	await wait(0.5)
+	return lid
+
+
+func _catches_fire() -> void:
+	var i: Skillet = fry.irons[pan.id]
+	await hot(0.2, 25.0)
+	var secs := 0.0
+	var smoked := -1.0
+	Engine.time_scale = 8.0
+	while secs < 150.0 and not fry.blaze.on(pan.id):
+		await get_tree().process_frame
+		secs += get_process_delta_time()
+		if smoked < 0.0 and i.smoke > 0.3:
+			smoked = secs
+	Engine.time_scale = 1.0
+	check("oil that is forgotten on the fire catches fire", secs > 25.0 and secs < 120.0, "after %.0f s, heat %.2f" % [secs, i.heat])
+	check("long before that it smokes", smoked > 0.0 and smoked < secs - 10.0, "%.0f s" % smoked)
+	InPan.fill(k, InPan.cut(k, InPan.whole(k, "meat")[0], 0.020).slice(1, 3))
+	await wait(1.4)
+	await fry_on(11.0)
+	check("what lies in it turns black", fry.sears[t.bits[0].id].black() > 0.4, fry.sears[t.bits[0].id].average())
+	secs = 0.0
+	Engine.time_scale = 8.0
+	while secs < 60.0 and fry.blaze.on(pan.id):
+		await get_tree().process_frame
+		secs += get_process_delta_time()
+	Engine.time_scale = 1.0
+	check("it goes out by itself when the oil is burnt up", secs > 5.0 and secs < 40.0 and i.fat() < 1.0, "%.0f s, %.1f ml" % [secs, i.fat()])
+
+
+func _lid_puts_it_out() -> void:
+	await hot(0.9, 40.0)
+	fry.blaze.light(pan, true)
+	await wait(0.8)
+	check("it burns", fry.blaze.on(pan.id) and fry.blaze.burns[pan.id] > 0.5, fry.blaze.burns)
+	var lid := thing("lid")
+	k.my_cook().place = Vector2(-0.45, -1.05)
+	await wait(0.3)
+	await take(lid)
+	k.my_cook().place = Vector2(0.30, -1.05)
+	await wait(0.3)
+	await look()
+	check("with the lid in the hand one covers the pan", f.job == "cover", f.job)
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	await wait(1.6)
+	check("it lies on it", fry.lids.get(pan.id, -1) == lid.id, lid.global_position - pan.global_position)
+	check("and the fire is out", not fry.blaze.on(pan.id))
+	check("most of the oil is still there", fry.irons[pan.id].fat() > 30.0, fry.irons[pan.id].fat())
+	await look()
+	check("nobody can toss it with the lid on", f.job != "toss", f.job)
+
+
+func _water_on_it() -> void:
+	await hot(0.9, 40.0)
+	fry.blaze.light(pan, true)
+	await wait(0.5)
+	k.get_node("Liquids").fill(pan, {water = 60.0}, 20.0)
+	await wait(0.3)
+	check("water makes one huge flame", fry.blaze.huge.has(pan.id))
+	check("and the hood of the cook smokes", fry.blaze.singed.get(k.me(), 0.0) > 55.0, fry.blaze.singed)
+	await wait(2.4)
+	check("then it is out and the pan is empty", not fry.blaze.on(pan.id) and fry.irons[pan.id].fat() < 1.0, fry.irons[pan.id].fat())
+
+
+func _lid_cooks() -> void:
+	await hot(0.6)
+	var e := egg_in(0, 0)
+	await wait(0.5)
+	await _lid_on()
+	check("the lid lies on the pan", fry.lids.has(pan.id))
+	await wait(0.5)
+	var firm := e.firm
+	await fry_on(12.0)
+	check("under the lid the yolk gets firm from above", e.firm - firm > 0.25, e.firm - firm)
+
+
+func _spits() -> void:
+	await hot(0.7, 20.0)
+	var drops: Drops = k.get_node("Liquids").drops
+	k.get_node("Liquids").fill(pan, {water = 12.0}, 20.0)
+	var most := 0
+	for n in 60:
+		most = maxi(most, drops._drops.size())
+		await get_tree().process_frame
+	check("water in hot oil spits", most > 0, most)
+	await wait(6.0)
+	check("until it has boiled away", fry.irons[pan.id].water() < 1.0, fry.irons[pan.id].water())

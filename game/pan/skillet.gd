@@ -33,9 +33,11 @@ var full := 0.0                  # how loud it fries, 0 to 1
 var wetness := 0.0               # and how wet that is
 var smoke := 0.0                 # 0 to 1: the fat is too hot, or something burns
 var crusts: Array[Vector4] = []  # what stayed on the iron: x, z, how wide, how black
+var specks := 0.0                # burnt crumbs in the fat, 0 to 1. They stay until it is poured out
 var pool: PanPool
 var fizz: Array[Vector4] = []
 var steam := 0.0                 # 1: a lid lies on it and the steam cooks from above
+var flames := 0.0                # the oil burns, 0 to 1, see PanBlaze
 
 
 ## How brown a piece is, on each of the six sides of its box: +x +y +z -x -y -z
@@ -98,11 +100,13 @@ func warm(to: float, dt: float) -> void:
 	heat += (goal - heat) * (1.0 - exp(-dt * (WARMS if goal > heat else COOLS) / slow))
 	var wet := water()
 	if wet > 0.05 and heat > BOILS - 0.03:                   # what boils away takes heat with it
-		var gone := minf(wet, (heat - BOILS + 0.03) * 46.0 * minf(1.0, wet / 5.0) * dt)
+		var gone := minf(wet, (heat - BOILS + 0.03) * 46.0 * minf(1.0, wet / 5.0) * dt * (1.0 - 0.8 * steam))
 		heat = maxf(BOILS - 0.03, heat - gone * DROPS / slow * 2.0)
 		var own := minf(gone, juice)
 		juice -= own
 		_steamed += gone - own
+	if ml < 1.0:
+		specks = 0.0
 	if fat() > 0.5:
 		greased = 1.0
 	elif t.bits:
@@ -141,7 +145,7 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 		var on := b.air < 0.05 or b.rests
 		var l := inv * b.at.origin
 		if o is Egg:
-			_fry_egg(b, o, s, l, on, 0.52 if drowned and hot > BOILS - 0.05 else hot, dt)
+			_fry_egg(b, o, s, l, on, 1.0 if flames > 0.1 and steam < 0.5 else 0.52 if drowned and hot > BOILS - 0.05 else hot, dt)
 			changed.call(b.id, s)
 			continue
 		var deep := pool.depth(l.x, l.z) if on or b.swims else 0.0
@@ -168,10 +172,14 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 			for i in 6:
 				if s.heats[i] > hot * 0.4:
 					s.wet[i] = 1.0
+		if flames > 0.05 and steam < 0.5:                    # it lies in the fire
+			for i in 6:
+				s.heats[i] = maxf(s.heats[i], 0.75 + 0.25 * flames)
+				s.wet[i] = minf(s.wet[i], 0.2)
 		# done all through
 		var was := s.done
 		var strong := hot * QUICK * (0.0 if not on and under <= 0.0 else lerpf(lerpf(0.35, 0.65, b.loose) if b.under else 0.80, 1.35, under))
-		strong *= smoothstep(0.12, 0.30, hot)
+		strong = maxf(strong, hot * QUICK * 0.55 * steam) * smoothstep(0.12, 0.30, hot)      # under a lid also what lies on top gets done
 		if line.secs > 0.0:
 			s.done = Larder.cook(kind, s.done, pow(o.lump.volume / chips.chips.size(), 1.0 / 3.0) if chips else _thick(b), strong, dt)
 		# its water comes out, and boils away at once if the pan is hot enough
@@ -192,6 +200,8 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 			greased = minf(1.0, greased + dt * 0.25)
 		var more := Browning.step(s.brown, s.wet, s.heats, dt * float(QUICK_TO_BURN.get(kind, 1.0)) * lerpf(1.0, 1.15, loose))
 		_stick(b, s, line, on, hot, under, dt)
+		if oily > 1.0 and s.brown[b.side] > 0.9 and (on or under > 0.0):      # what is black crumbles
+			specks = minf(1.0, specks + dt * 0.010)
 		if more > 0.0 or s.done != was:
 			changed.call(b.id, s)
 		# what one sees and hears of it
@@ -287,6 +297,8 @@ func scrape(l: Vector3, wide: float, much: float) -> float:
 	for i in range(crusts.size() - 1, -1, -1):
 		if Vector2(crusts[i].x - l.x, crusts[i].y - l.z).length() < wide + crusts[i].z:
 			got += minf(much, crusts[i].z)
+			if fat() > 1.0:
+				specks = minf(1.0, specks + much * 14.0 * smoothstep(0.4, 0.9, crusts[i].w))
 			crusts[i].z -= much
 			if crusts[i].z < 0.004:
 				crusts.remove_at(i)

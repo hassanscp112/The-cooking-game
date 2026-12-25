@@ -146,7 +146,8 @@ func _stand(lean: Vector2) -> void:
 
 
 ## colour, how much one sees through it, how hot (0 still, 1 shimmers) and what bubbles: [x, z, radius, how strongly], in the pan
-func look(c: Color, cloud: float, hot: float, fizz: Array[Vector4], water: float) -> void:
+func look(c: Color, cloud: float, hot: float, fizz: Array[Vector4], water: float, specks := 0.0) -> void:
+	mat.set_shader_parameter("specks", specks)
 	mat.set_shader_parameter("tint", c)
 	mat.set_shader_parameter("cloud", cloud)
 	mat.set_shader_parameter("hot", hot)

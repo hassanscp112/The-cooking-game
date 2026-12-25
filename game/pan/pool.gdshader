@@ -9,6 +9,7 @@ uniform float hot = 0.0;
 uniform float water = 0.0;               // 1: it is water or juice, and that boils in big bubbles
 uniform vec4 fizz[20];                   // x, z, radius, strength
 uniform int fizzes = 0;
+uniform float specks = 0.0;              // burnt crumbs that drift in it, 0 to 1
 uniform vec4 ring = vec4(0.0, 0.0, 9.0, 0.0);
 #include "res://liquid/wet.gdshaderinc"
 varying float deep;
@@ -80,6 +81,15 @@ void fragment() {
 	float much = 1.0 - exp(-deep * mix(48.0, 300.0, cloud * water + cloud * 0.4));
 	vec3 col = c * mix(1.25, 0.85, much);
 	col = mix(col, c * 0.45 + mix(vec3(0.46, 0.35, 0.19), vec3(0.82, 0.70, 0.46), shine), clamp(foam * 0.50 + shine * 0.55, 0.0, 1.0));
+	if (specks > 0.01) {                    // black crumbs: they lie a little deeper and drift slowly
+		vec2 w = p + vec2(sin(p.y * 40.0 + TIME * 0.30), cos(p.x * 36.0 - TIME * 0.24)) * 0.0035;
+		vec2 cell = floor(w / 0.0105);
+		vec2 at_ = (cell + 0.5 + (vec2(speck(cell + 1.7), speck(cell + 5.3)) - 0.5) * 0.7) * 0.0105;
+		vec2 off = (w - at_) * vec2(1.0, 0.7 + 0.8 * speck(cell + 2.9));
+		float crumb = step(speck(cell + 8.1), specks * 0.75) * step(length(off), 0.0010 + 0.0013 * speck(cell));
+		col = mix(col, vec3(0.055, 0.030, 0.018), crumb);
+		foam = max(foam, crumb * 1.6);
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = clamp(col, 0.0, 1.0);
 	// one lantern in it, one line where it stands up at the edge, and the streaks

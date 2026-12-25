@@ -46,7 +46,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var it := hit.collider as Item
 	var v: Item = it if it and it.is_vessel() else k.vessel_at(hit.position, held)
 	if held.cargo.is_empty():
-		if v == null or not Frying.fries(v) or not _frying().pans.has(v.id):
+		if v == null or not Frying.fries(v) or not _frying().pans.has(v.id) or not _frying().open(v):
 			return null
 		if not working_on(v):
 			_aim(v, hit.position)
