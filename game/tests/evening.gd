@@ -76,7 +76,7 @@ func _start_over() -> void:
 	await _dip_it(pot)
 	check("only water is in it", l.brews[pot.id].parts.get("water", 0.0) > l.brews[pot.id].amount() - 20.0 and ml(pot) > 4000.0, l.brews[pot.id].parts)
 	await stand(0.1)
-	await point(home + Vector3(0.16, 0.02, 0.12))             # only about there: it finds the coals by itself
+	await point(home + Vector3(0.14, 0.0, 0.04))             # only about there: it finds the coals by itself
 	await click()
 	await wait(1.5)
 	var off := Vector2(pot.global_position.x - home.x, pot.global_position.z - home.z).length()

@@ -44,7 +44,10 @@ func _thrown_down() -> void:
 	check("dropped beside its place it slides in", home("cleaver"), it.global_position)
 	await click(it.global_position)
 	await wait(0.6)
-	await click(Vector3(0.24, Kitchen.TOP, -0.62))
+	var here := Vector3(0.24, Kitchen.TOP, -0.62)
+	for o: Item in k.items.filter(func(o: Item) -> bool: return o != it and o.global_position.distance_to(here) < 0.28):
+		k.vanish(o)                                          # sumac, oil and salt stand there: the other hand would take one, or there is no room
+	await click(here)
 	await wait(0.8)
 	check("laid on the table it stays there", f.hand().held == null and it.holders.is_empty() and not it.shelved and it.global_position.x > 0.0, it.global_position)
 	await click(tool("knife").global_position)
