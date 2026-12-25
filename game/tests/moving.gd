@@ -36,6 +36,8 @@ func _ready() -> void:
 	main.start()
 	f = k.flat
 	c = k.my_cook()
+	if (get_script() as Script).resource_path == "res://tests/moving.gd":
+		OnTable.loose(k)
 	await wait(0.5)
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in tests():

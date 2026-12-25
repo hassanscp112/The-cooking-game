@@ -17,6 +17,7 @@ func _enter_tree() -> void:
 
 func tests() -> Array[Callable]:
 	all = k.get_node("Cats")
+	OnTable.loose(k)
 	return [_there, _lies_free, _petted, _begs, _fed, _crumb, _aside, _up_and_down, _plays, _lives, _late_friend]
 
 
