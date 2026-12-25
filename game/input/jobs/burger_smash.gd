@@ -211,7 +211,9 @@ func left(_dt: float) -> Variant:
 	if on == null:
 		return null
 	var t := h.aim if h.aim else _pose() * h.grip
-	return [t * Transform3D(Basis(Vector3.UP, -2.0 * TURN), Vector3(0.0, 0.030, -0.030)) * Transform3D(Basis(), Vector3(0, 0, 0.030)), 0.10]
+	# it comes from the cook's left, whichever way round the right fist holds the handle
+	var b := f.cook.facing() * Basis(Vector3.UP, -TURN)
+	return [Transform3D(b, t * Vector3(0, 0, -0.030) + Vector3.UP * 0.030) * Transform3D(Basis(), Vector3(0, 0, 0.030)), 0.10]
 
 
 func end(_m: float, _s: float) -> void:

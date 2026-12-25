@@ -42,7 +42,7 @@ func _slice(kind: String, at: Vector3) -> Item:
 
 func _cooked(p: Patty, what: PackedStringArray) -> void:
 	var g := float(what[1]) if what.size() > 1 else 100.0
-	p.made_of(Mix.new({beef = g * 0.9, tail_fat = g * 0.1}, 1.0, 0.6))
+	(main.kitchen.get_node("Burger") as Burgers)._mixed(p, Mix.new({beef = g * 0.9, tail_fat = g * 0.1, "~salt" = g * 0.012}, 1.0, 0.6))
 	p.high = 0.0095
 	p.rag = 1.0
 	p.lace = 0.012
@@ -51,6 +51,7 @@ func _cooked(p: Patty, what: PackedStringArray) -> void:
 	p.heats = Vector2.ONE * 1.3
 	p.warm = 1.0
 	p.look(float(what[2]) if what.size() > 2 else 1.0, PackedFloat32Array([b * 0.7, b, b * 0.7, b * 0.7, b, b * 0.7]))
+	Morsels.at(main.kitchen).tell(p, {done = float(what[2]) if what.size() > 2 else 1.0, brown = b, how = "pan", heat = 82.0})
 
 
 func _do(line: String) -> void:
