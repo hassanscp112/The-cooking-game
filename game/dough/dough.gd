@@ -1754,8 +1754,13 @@ func _mark(px: float, pz: float, r: float, deep: float) -> void:
 
 ## what else is in it is seen in it: the two there is most of
 func _specks() -> void:
+	show_specks(_mat, mix, loose, grams())
+
+
+## herbs and seeds in it, for the shaders of dough and bread
+static func show_specks(m: ShaderMaterial, in_it: Dictionary, on_it: Dictionary, all: float) -> void:
 	var best := [["", 0.0], ["", 0.0]]
-	for list: Dictionary in [mix, loose]:
+	for list: Dictionary in [in_it, on_it]:
 		for kind: String in list:
 			if kind in ["flour", "water", "leaven", "sugar"] or kind[0] == "~":
 				continue
@@ -1764,11 +1769,11 @@ func _specks() -> void:
 				best = [[kind, g], best[0]]
 			elif g > best[1][1]:
 				best[1] = [kind, g]
-	var all := maxf(grams(), 1.0)
+	all = maxf(all, 1.0)
 	for i in 2:
 		var c: Color = Bakery.tint_of(best[i][0]) if best[i][0] else Color.BLACK
-		_mat.set_shader_parameter("speck_%d" % i, Vector4(c.r, c.g, c.b, minf(sqrt(best[i][1] / all * 1.4), 0.6)))
-		_mat.set_shader_parameter("coarse_%d" % i, 27.0 if Foods.ALL.has(best[i][0]) else 46.0)      # chopped, or ground
+		m.set_shader_parameter("speck_%d" % i, Vector4(c.r, c.g, c.b, minf(sqrt(best[i][1] / all * 1.4), 0.6)))
+		m.set_shader_parameter("coarse_%d" % i, 27.0 if Foods.ALL.has(best[i][0]) else 46.0)      # chopped, or ground
 
 
 var _marks_new := false
