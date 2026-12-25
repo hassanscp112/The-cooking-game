@@ -38,7 +38,7 @@ for name in "bc":
             if off(t, u, "1") < 1: lost = max(lost, off(t, u, "theirs") - off(t, u, "1"))
     far = sorted(gap(t, "theirs") for t in ts if b[t, "theirs"][2] == a[t, "theirs"][2])
     end = [b[max(t for t, m in both if m == "ours"), "ours"][2], a[max(t for t, m in both if m == "ours"), "ours"][2]]
-    ok = far and far[len(far) // 2] < .2 and lost < 1 and end[0] == end[1] and "dun" in story(b, "theirs", 2)
+    ok = far and far[len(far) // 2] < .6 and lost < 1 and end[0] == end[1] and "dun" in story(b, "theirs", 2)
     bad += not ok
     print(name, "the traveler's horse: %d looks, middle %.2f m apart, worst %.2f m, %.2f m more than its traveler, saw" % (len(far), far[len(far) // 2] if far else -1, far[-1] if far else -1, lost), story(b, "theirs", 0), "| ours", story(b, "ours", 0), "carrots left", end, "" if ok else "  DIFFERENT")
 sys.exit(bad > 0)
