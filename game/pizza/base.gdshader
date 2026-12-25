@@ -62,6 +62,7 @@ void fragment() {
 	float white = smoothstep(0.02, 0.42, cheese);
 	float thick = smoothstep(0.3, 2.2, cheese);
 	vec3 milk = mix(vec3(0.86, 0.56, 0.20), vec3(0.88, 0.74, 0.47), thick) * (0.90 + 0.20 * g.a);
+	milk = mix(milk, vec3(0.94, 0.86, 0.69) * (0.88 + 0.22 * g.a), smoothstep(0.1, 0.8, c.a) * smoothstep(0.2, 1.4, cheese));           // mozzarella stays white
 	float freckle = smoothstep(0.50, 0.95, p.b * 0.55 + leopard * 0.75);
 	milk = browned(milk, min(brown * (0.20 + 0.80 * freckle), max(0.60, brown - 0.25)), g.a);
 	col = mix(col, mix(milk, milk * col * 1.6, 0.45 * (1.0 - thick)), white);

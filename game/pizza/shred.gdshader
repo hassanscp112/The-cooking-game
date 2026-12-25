@@ -18,7 +18,8 @@ void vertex() {
 	if (!loose) {
 		vec2 spot = (INSTANCE_CUSTOM.xy - 0.5) * 0.42;
 		vec4 s = baked_at(vec2(atan(spot.y, spot.x) / TAU, length(spot) / round_));
-		float soft = smoothstep(0.05 + 0.15 * own, 0.45 + 0.15 * own, s.g);
+		float melt = COLOR.a > 0.5 ? s.g : COLOR.r;                    // strewn on a baked one it melts for itself
+		float soft = smoothstep(0.05 + 0.15 * own, 0.45 + 0.15 * own, melt);
 		gone = soft;
 		// down to the dough and flat; the way down in its own space
 		vec3 down = inverse(mat3(MODEL_MATRIX)) * vec3(0.0, 1.0, 0.0);

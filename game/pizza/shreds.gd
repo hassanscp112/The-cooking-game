@@ -39,7 +39,8 @@ static func one() -> ArrayMesh:
 
 
 ## A heap: a mound with the strands painted on it (strewn.png, 240 mm wide), and real ones lying on it and over its edge
-static func heap(wide: float, high: float, many: int, seed_ := 4) -> ArrayMesh:
+## `piece`: of what, if it isn't cheese. `shade`: where the picture has the dark between them
+static func heap(wide: float, high: float, many: int, seed_ := 4, piece: ArrayMesh = null, shade := Vector2.ZERO) -> ArrayMesh:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed_
 	var n := FastNoiseLite.new()
@@ -81,17 +82,20 @@ static func heap(wide: float, high: float, many: int, seed_ := 4) -> ArrayMesh:
 	var uv := PackedVector2Array()
 	for i in p.size():
 		nn[i] = nn[i].normalized()
-		uv.append(Vector2(p[i].x, p[i].z) / 0.250 + Vector2(0.5, 0.5))
-	var src := one().surface_get_arrays(0)
+		uv.append(Vector2(p[i].x, p[i].z) / 0.250 + Vector2(0.5, 0.5) if piece == null else shade)
+	var src := (piece if piece else one()).surface_get_arrays(0)
 	for i in many:
 		var a := i * 2.4 + r.randf() * 0.5
 		var q := Vector2(cos(a), sin(a)) * wide * sqrt((i + 0.5) / many) * 0.98
 		var w := Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.35, 0.35), r.randfn(0.6, 0.6), r.randf_range(-0.30, 0.30))).scaled(Vector3.ONE * r.randf_range(0.85, 1.25)), Vector3(q.x, up.call(q) + 0.0005, q.y))
+		if piece:                                                # they lie on its slope, a little across each other
+			var slope := Vector3(up.call(q - Vector2(0.004, 0)) - up.call(q + Vector2(0.004, 0)), 0.008, up.call(q - Vector2(0, 0.004)) - up.call(q + Vector2(0, 0.004))).normalized()
+			w = Transform3D(Basis(Quaternion(Vector3.UP, slope)) * Basis.from_euler(Vector3(r.randfn(0, 0.30), r.randf() * TAU, r.randfn(0, 0.30))).scaled(Vector3.ONE * r.randf_range(0.9, 1.1)), Vector3(q.x, up.call(q) - 0.0008, q.y))
 		var base := p.size()
 		p.append_array(w * (src[Mesh.ARRAY_VERTEX] as PackedVector3Array))
 		nn.append_array(Transform3D(w.basis.orthonormalized(), Vector3.ZERO) * (src[Mesh.ARRAY_NORMAL] as PackedVector3Array))
 		for k: Vector2 in src[Mesh.ARRAY_TEX_UV]:
-			uv.append(LIGHT + k * 0.05)
+			uv.append(LIGHT + k * 0.05 if piece == null else k)
 		for k: int in src[Mesh.ARRAY_INDEX]:
 			t.append(k + base)
 	var out := []

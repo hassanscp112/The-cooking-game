@@ -103,6 +103,12 @@ func _do(c: String) -> void:
 				var ml := _r.randf_range(0.3, 0.8)
 				left -= ml
 				z.strew(_place(0.032), ml, _r.randf() * TAU)
+		"strewn":                                           # strewn KIND ML
+			var some := float(w[2])
+			while some > 0.0:
+				var ml := _r.randf_range(Strewn.KINDS[w[1]].ml[0], Strewn.KINDS[w[1]].ml[1])
+				some -= ml
+				z.strew(_place(0.036), ml, _r.randf() * TAU, w[1])
 		"scatter":                                          # scatter KIND THICK LONG N: slices, cut on until no bit is longer than LONG
 			for b: Lump in _bits(w[1], float(w[2]), float(w[3]), int(w[4]), w.size() > 5):
 				var p := _place(0.038)
@@ -148,7 +154,7 @@ func _do(c: String) -> void:
 			var spot := Vector3(float(w[1]), float(w[2]), float(w[3]))
 			await _look(func() -> Vector3: return room.to_global(spot), float(w[4]) if w.size() > 4 else 0.35)
 		"tub":
-			await _look(func() -> Vector3: return (main.kitchen.get_node("Pizzas") as Pizzas).tub.global_position + Vector3.UP * 0.07, 0.35)
+			await _look(func() -> Vector3: return pizzas().tubs[int(w[1]) if w.size() > 1 else 0].global_position + Vector3.UP * (0.07 if w.size() < 2 else 0.045), 0.35)
 		"inside":                                           # inside X Z TURN: it lies on the oven's floor there
 			var o: Oven = main.kitchen.get_node("Oven")
 			var dd := d()
@@ -181,17 +187,18 @@ func _do(c: String) -> void:
 			it.global_transform = Transform3D(Basis(Vector3.UP, float(w[4])) * it.home.basis, Vector3(q.x, k.top_at(q) + it.home.origin.y - Kitchen.TOP, q.y))
 			it.reset_physics_interpolation()
 		"tell":
-			print("MARK pieces %d cheese %.1f sauce %.1f held %s job %s" % [z.laid.size(), z.cheese, z.sauce_ml(), main.kitchen.flat.hand().held.kind if main.kitchen.flat.hand().held else "-", main.kitchen.flat.job])
+			print("MARK pieces %d cheese %.1f sauce %.1f held %s job %s" % [z.laid.size(), z.amount("melting_cheese"), z.sauce_ml(), main.kitchen.flat.hand().held.kind if main.kitchen.flat.hand().held else "-", main.kitchen.flat.job])
 		"brew":                                             # what is in it: brew KIND
 			var l := main.kitchen.get_node("Liquids") as Liquids
 			var b: Brew = l.brews.get(thing(w[1]).id)
 			print("MARK brew %s %s" % [w[1], b.parts if b else null])
 		"strays":                                           # which shreds lie over the edge, and how high
-			for i in z.shreds:
-				var o: Vector3 = z._shred.get_instance_transform(i).origin
-				var over := Vector2(o.x, o.z).length() - z.far(Vector2(o.x, o.z).angle())
-				if over > -0.015 or o.y > 0.03:
-					print("MARK stray %d at %s over by %.3f" % [i, o, over])
+			for kind: String in z.strewn:
+				for i: int in z.strewn[kind].n:
+					var o: Vector3 = z.strewn[kind].heap.get_instance_transform(i).origin
+					var over := Vector2(o.x, o.z).length() - z.far(Vector2(o.x, o.z).angle())
+					if over > -0.015 or o.y > 0.03:
+						print("MARK stray %s %d at %s over by %.3f" % [kind, i, o, over])
 			var lo := INF
 			var hi := 0.0
 			for q in 72:

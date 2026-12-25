@@ -11,12 +11,12 @@ const TRUTH := 3.0
 
 var kitchen: Kitchen
 var all := {}                            # number of the dough -> Pizza
-var tub: Tub
+var tubs: Array[Tub] = []
 var _flat: Array[Dough] = []
 var _look := 0
-var _air := MultiMeshInstance3D.new()
-var _falls := []                         # [dough's number, from, to (on the dough), seconds, how long, millilitres, turn]
-var _say := {}                           # number of the dough -> what I strewed, for the others
+var _air := {}                           # what is strewn -> the MultiMesh of what falls through the air
+var _falls := []                         # [dough's number, from, to (on the dough), seconds, how long, millilitres, turn, what]
+var _say := {}                           # [number of the dough, what] -> where I strewed, for the others
 var _strokes := {}                       # and where I spread
 var _tell := 0.0
 var _bake := 0.0
@@ -24,38 +24,24 @@ var _truth := 0.0
 var _oven: Node
 
 
-## the wooden tub with torn cheese. It never runs out: whatever part of it you point at, there is a handful for you
+## the wooden tub with torn cheese, or one of the little bowls. It never runs out: whatever part of it you point at, there is a handful for you
 class Tub:
 	extends Pantry.Crate
 	var id := -1
 	var wait := 0.0
+	var wide := 0.14
+	var up := 0.082                      # so high lies the handful in it
 
 	func gives(_p: Vector3) -> Item:
 		return kitchen.thing(id)
 
 	func over(p: Vector3) -> bool:
 		var q := global_transform.affine_inverse() * p
-		return Vector2(q.x, q.z).length() < 0.14 and q.y > 0.0 and q.y < 0.24
+		return Vector2(q.x, q.z).length() < wide and q.y > 0.0 and q.y < 0.24
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://pizza/shred.gdshader")
-	m.set_shader_parameter("grain", preload("res://pizza/grain.png"))
-	m.set_shader_parameter("loose", true)
-	m.render_priority = 102
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_custom_data = true
-	mm.mesh = Shreds.one()
-	mm.instance_count = FLIES
-	mm.visible_instance_count = 0
-	mm.custom_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 6, 40))
-	_air.multimesh = mm
-	_air.material_override = m
-	_air.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_air)
 	_set_table()
 
 
@@ -66,16 +52,9 @@ func _set_table() -> void:
 	var spot := func(x: float, z: float, turn: float) -> Transform3D:
 		var p := t.out(Vector2(x, z))
 		return Transform3D(Basis(Vector3.UP, t.turn + turn), Vector3(p.x, t.top + 0.001, p.y))
-	var c := Tub.new()
-	c.name = "Tub"
-	c.kitchen = kitchen
-	c.kind = "melting_cheese"
-	c.collision_layer = 1
-	c.collision_mask = 0
-	c.transform = spot.call(-0.55, -0.17, 0.7)
-	add_child(c)
 	var skin := Paint.part("res://pizza/pizza.glb", "Tub")
 	skin.material_override = Paint.mat("res://pizza/pots.png")
+	var c := _tub("melting_cheese", spot.call(-0.55, -0.17, 0.7), 0.135, 0.085, 0.082)
 	c.add_child(skin)
 	var heap := MeshInstance3D.new()
 	heap.mesh = Shreds.heap(0.118, 0.034, 34, 7)
@@ -83,25 +62,64 @@ func _set_table() -> void:
 	heap.position.y = 0.054
 	heap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	c.add_child(heap)
-	var s := CylinderShape3D.new()
-	s.radius = 0.135
-	s.height = 0.085
-	var b := CollisionShape3D.new()
-	b.shape = s
-	b.position.y = 0.0425
-	c.add_child(b)
-	tub = c
+	_set_board(spot.call(0.02, 0.265, 0.0))
 	if kitchen.host():
-		_stock(_next_number(), false)
+		for one in tubs:
+			_stock(one, _next_number(), false)
 	if not kitchen.items.any(func(i: Item) -> bool: return i.kind == "sauce_crock"):
 		kitchen.make("sauce_crock", kitchen.new_id() if kitchen.by_id.has(39800) else 39800, spot.call(-0.55, 0.14, 0.3))
+
+
+func _tub(kind: String, where: Transform3D, wide: float, tall: float, up: float) -> Tub:
+	var c := Tub.new()
+	c.name = "Tub_" + kind
+	c.kitchen = kitchen
+	c.kind = kind
+	c.wide = wide + 0.005
+	c.up = up
+	c.collision_layer = 1
+	c.collision_mask = 0
+	c.transform = where
+	add_child(c)
+	var s := CylinderShape3D.new()
+	s.radius = wide
+	s.height = tall
+	var b := CollisionShape3D.new()
+	b.shape = s
+	b.position.y = tall * 0.5
+	c.add_child(b)
+	tubs.append(c)
+	return c
+
+
+## the board at the back of the table with five little bowls. All that is drawn of it are two things: what is wood, and what is glazed
+func _set_board(where: Transform3D) -> void:
+	const BOWL := 0.47                                        # the crock, made smaller
+	var wood := SurfaceTool.new()
+	var clay := SurfaceTool.new()
+	wood.append_from(Paint.part("res://pizza/toppings.glb", "Board").mesh, 0, Transform3D())
+	var x := -0.28
+	for kind: String in Strewn.KINDS:
+		if Strewn.KINDS[kind].part == "":
+			continue
+		var at_ := Transform3D(Basis(Vector3.UP, x * 7.0), Vector3(x, 0.028, 0.0))
+		clay.append_from(Paint.part("res://pizza/pizza.glb", "Crock").mesh, 0, at_ * Transform3D(Basis().scaled(Vector3.ONE * BOWL), Vector3.ZERO))
+		wood.append_from(Shreds.heap(0.054, 0.016, Strewn.KINDS[kind].heap, 5, Strewn.shape(kind), Strewn.shade(kind)), 0, at_ * Transform3D(Basis(), Vector3(0, 0.041, 0)))
+		_tub(kind, where * at_, 0.064, 0.054, 0.052)
+		x += 0.14
+	for a: Array in [[wood, Strewn.PAINT], [clay, "res://pizza/pots.png"]]:
+		var n := MeshInstance3D.new()
+		n.mesh = a[0].commit()
+		n.material_override = Paint.mat(a[1])
+		n.transform = where
+		add_child(n)
 
 
 ## one of the cart's lanterns on an iron hook at the back of the table: over there it is dark in the evening
 func _hang_lamp(t: Table) -> void:
 	var n := Node3D.new()
 	n.name = "Lamp"
-	var q := t.out(Vector2(0.10, 0.36))
+	var q := t.out(Vector2(0.50, 0.33))
 	n.transform = Transform3D(Basis(Vector3.UP, t.turn + PI + 0.25), Vector3(q.x, t.top, q.y))
 	add_child(n)
 	var hook := Paint.part("res://pizza/pizza.glb", "Hook")
@@ -148,41 +166,49 @@ func _next_number() -> int:
 	return p._number() if p else kitchen.new_id()
 
 
-func _handful_place() -> Transform3D:
-	return tub.global_transform * Transform3D(Basis(), Vector3(0, 0.082, 0))
+## the tub this belongs to: itself, or the handful that lies in it
+func tub_of(c: Object) -> Tub:
+	for t in tubs:
+		if c == t or c is Handful and (c as Handful).id == t.id:
+			return t
+	return null
 
 
-func _stock(id: int, rises: bool) -> void:
+func _stock(t: Tub, id: int, rises: bool) -> void:
 	if kitchen.thing(id):
 		return
-	var it := kitchen.make("melting_cheese", id, _handful_place())
+	var it := kitchen.make(t.kind, id, t.global_transform * Transform3D(Basis(), Vector3(0, t.up, 0)))
 	it.shelve(true)
-	tub.id = id
+	t.id = id
 	if rises:
 		it.skin.position.y = -0.03
 		it.create_tween().tween_property(it.skin, "position", Vector3.ZERO, 0.3)
 
 
 @rpc("authority", "reliable", "call_remote", 4)
-func _say_stock(id: int) -> void:
-	_stock(id, true)
+func _say_stock(which: int, id: int) -> void:
+	if which >= 0 and which < tubs.size():
+		_stock(tubs[which], id, true)
 
 
 func _keep_stocked(dt: float) -> void:
-	var it := kitchen.thing(tub.id)
-	if it and it.shelved:
-		tub.wait = 0.0
-	else:
-		tub.wait += dt
-		if tub.wait > 0.35:
-			tub.wait = 0.0
+	for i in tubs.size():
+		var t := tubs[i]
+		var it := kitchen.thing(t.id)
+		if it and it.shelved:
+			t.wait = 0.0
+			continue
+		t.wait += dt
+		if t.wait > 0.35:
+			t.wait = 0.0
 			var id := _next_number()
-			_stock(id, true)
+			_stock(t, id, true)
 			if _friends():
-				_say_stock.rpc(id)
-	if Engine.get_physics_frames() % 20 == 0:                  # laid back into the tub
+				_say_stock.rpc(i, id)
+	if Engine.get_physics_frames() % 20 == 0:                  # laid back where it belongs
 		for o in kitchen.items:
-			if o is Handful and not o.shelved and o.holders.is_empty() and o.inside == null and o.carrier == null and o.quiet > 0.2 and tub.over(o.global_position):
+			if o is Handful and not o.shelved and o.holders.is_empty() and o.inside == null and o.carrier == null and o.quiet > 0.2 \
+					and tubs.any(func(t: Tub) -> bool: return t.kind == o.kind and t.over(o.global_position)):
 				kitchen.vanish(o, true)
 				break
 
@@ -302,36 +328,76 @@ func _say_lay(id: int, piece: int, seat: Transform3D) -> void:
 	at(d).lay(o, seat.orthonormalized())
 
 
-# ---------------------------------------------------------------- cheese
+# ---------------------------------------------------------------- strewing
 
-## A shred leaves the hand here and lands there (a place on the dough)
-func throw(d: Dough, from: Vector3, to: Vector2, ml: float) -> void:
-	_fall(d.id, from, to, ml, randf() * TAU)
+## A piece leaves the hand here and lands there (a place on the dough)
+func throw(d: Dough, from: Vector3, to: Vector2, ml: float, kind := "melting_cheese") -> void:
+	_fall(d.id, from, to, ml, randf() * TAU, kind)
 	if _friends():
-		_say.get_or_add(d.id, []).append_array([from.x, from.y, from.z, to.x, to.y, ml])
+		_say.get_or_add([d.id, kind], []).append_array([from.x, from.y, from.z, to.x, to.y, ml])
 
 
-func _fall(id: int, from: Vector3, to: Vector2, ml: float, turn: float) -> void:
+func _fall(id: int, from: Vector3, to: Vector2, ml: float, turn: float, kind: String) -> void:
 	var d := kitchen.thing(id) as Dough
 	if d == null:
 		return
 	var high := maxf(0.02, from.y - d.global_position.y)
-	_falls.append([id, from, to, 0.0, sqrt(2.0 * high / 9.8), ml, turn])
+	_falls.append([id, from, to, 0.0, sqrt(2.0 * high / 9.8), ml, turn, kind])
 
 
 ## put down in one lump: it lies there in a heap
 func _crumble(o: Handful, d: Dough, p: Vector2) -> void:
+	var m: Array = Strewn.KINDS[o.kind].ml
 	while o.left > 0.0:
-		var ml := minf(o.left, randf_range(0.45, 0.95))
+		var ml := minf(o.left, randf_range(m[0], m[1]))
 		o.left -= ml
 		var to := p + Vector2.from_angle(randf() * TAU) * sqrt(randf()) * 0.042
-		throw(d, o.global_position, to.limit_length(at(d).far(to.angle()) - 0.021), ml)
+		throw(d, o.global_position, to.limit_length(at(d).far(to.angle()) - 0.021), ml, o.kind)
 	kitchen.vanish(o)
 
 
+## how much is left in my hand, and of what, for the others
+func say_handful(h: Handful) -> void:
+	if _friends():
+		_say_handful.rpc(h.id, Strewn.names().find(h.kind), h.left)
+
+
+@rpc("any_peer", "reliable", "call_remote", 5)
+func _say_handful(id: int, which: int, left: float) -> void:
+	var h := kitchen.thing(id) as Handful
+	if h and which >= 0 and which < Strewn.KINDS.size() and is_finite(left) and h.boss == multiplayer.get_remote_sender_id():
+		h.become(Strewn.names()[which], left)
+
+
+func _flying(kind: String) -> MultiMesh:
+	if not _air.has(kind):
+		var m := ShaderMaterial.new()
+		if Strewn.KINDS[kind].part == "":
+			m.shader = preload("res://pizza/shred.gdshader")
+			m.render_priority = 102
+		else:
+			m.shader = preload("res://pizza/strewn.gdshader")
+			m.set_shader_parameter("paint", preload("res://pizza/toppings.png"))
+		m.set_shader_parameter("grain", preload("res://pizza/grain.png"))
+		m.set_shader_parameter("spots", preload("res://pizza/spots.png"))
+		m.set_shader_parameter("loose", true)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = Strewn.shape(kind)
+		mm.instance_count = FLIES
+		mm.custom_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 6, 40))
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		n.material_override = m
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(n)
+		_air[kind] = n
+	return _air[kind].multimesh
+
+
 func _process(dt: float) -> void:
-	var mm := _air.multimesh
-	var n := 0
+	var many := {}
 	var still := []
 	for f: Array in _falls:
 		var d := kitchen.thing(f[0]) as Dough
@@ -339,26 +405,31 @@ func _process(dt: float) -> void:
 			continue
 		f[3] += dt
 		var t: float = f[3] / f[4]
+		var kind: String = f[7]
 		if t >= 1.0:
-			at(d).strew(f[2], f[5], f[6])
-			_heard_cheese(d.global_position)
+			at(d).strew(f[2], f[5], f[6], kind)
+			_heard_one(d.global_position, Strewn.KINDS[kind].get("hears", -1.0))
 			continue
 		still.append(f)
+		var n: int = many.get(kind, 0)
 		if n < FLIES:
 			var end := d.global_transform * Vector3(f[2].x, 0.012, f[2].y)
 			var p: Vector3 = (f[1] as Vector3).lerp(end, t)
 			p.y = lerpf(f[1].y, end.y, t * t)
-			mm.set_instance_transform(n, Transform3D(Basis.from_euler(Vector3(f[3] * 9.0 + f[6], f[6], f[3] * 7.0)), p))
-			mm.set_instance_custom_data(n, Color(0, 0, 0, fposmod(f[6], 1.0)))
-			n += 1
+			var mm := _flying(kind)
+			mm.set_instance_transform(n, Transform3D(Basis.from_euler(Vector3(f[3] * 9.0 + f[6], f[6], f[3] * 7.0)).scaled(Vector3.ONE * Strewn.size_of(kind, f[5])), p))
+			mm.set_instance_custom_data(n, Color(f[2].x, f[2].y, 0, fposmod(f[6], 1.0)))
+			many[kind] = n + 1
 	_falls = still
-	mm.visible_instance_count = n
+	for kind: String in _air:
+		_air[kind].multimesh.visible_instance_count = many.get(kind, 0)
+		_air[kind].visible = many.has(kind)
 	_tell += dt
 	if _tell > TELL:
 		_tell = 0.0
 		if _friends():
-			for id: int in _say:
-				_say_strewn.rpc(id, PackedFloat32Array(_say[id]))
+			for k: Array in _say:
+				_say_strewn.rpc(k[0], Strewn.names().find(k[1]), PackedFloat32Array(_say[k]))
 			for id: int in _strokes:
 				_say_spread.rpc(id, PackedFloat32Array(_strokes[id]))
 		_say.clear()
@@ -368,20 +439,21 @@ func _process(dt: float) -> void:
 var _heard := 0.0
 
 
-func _heard_cheese(p: Vector3) -> void:
+## `pitch`: under 0 soft as cheese, 0 nothing to hear
+func _heard_one(p: Vector3, pitch: float) -> void:
 	var now := Time.get_ticks_msec() * 0.001
-	if now - _heard > 0.055:
+	if now - _heard > 0.055 and pitch != 0.0:
 		_heard = now
-		Sfx.play("soft", p, 0.10, randf_range(1.5, 1.9))
+		Sfx.play("soft", p, 0.10 if pitch < 0.0 else 0.18, randf_range(1.5, 1.9) if pitch < 0.0 else pitch * randf_range(0.9, 1.15))
 
 
 @rpc("any_peer", "reliable", "call_remote", 5)
-func _say_strewn(id: int, what: PackedFloat32Array) -> void:
-	if what.size() > 6 * 200 or not kitchen.cooks.has(multiplayer.get_remote_sender_id()):
+func _say_strewn(id: int, which: int, what: PackedFloat32Array) -> void:
+	if which < 0 or which >= Strewn.KINDS.size() or what.size() > 6 * 200 or not kitchen.cooks.has(multiplayer.get_remote_sender_id()):
 		return
 	for i in range(0, what.size() - 5, 6):
 		if is_finite(what[i] + what[i + 1] + what[i + 2] + what[i + 3] + what[i + 4]) and what[i + 5] > 0.0 and what[i + 5] < 5.0:
-			_fall(id, Vector3(what[i], what[i + 1], what[i + 2]), Vector2(what[i + 3], what[i + 4]).limit_length(0.2), what[i + 5], randf() * TAU)
+			_fall(id, Vector3(what[i], what[i + 1], what[i + 2]), Vector2(what[i + 3], what[i + 4]).limit_length(0.2), what[i + 5], randf() * TAU, Strewn.names()[which])
 
 
 # ---------------------------------------------------------------- sauce
@@ -438,7 +510,7 @@ func _heat(dt: float) -> void:
 # ---------------------------------------------------------------- friends who come later, and starting over
 
 func pack() -> Dictionary:
-	var out := {tub = tub.id, pizzas = {}}
+	var out := {tubs = tubs.map(func(t: Tub) -> int: return t.id), pizzas = {}}
 	for id: int in all:
 		out.pizzas[id] = (all[id] as Pizza).pack()
 	return out
@@ -448,10 +520,12 @@ func unpack(w: Dictionary) -> void:
 	for p: Pizza in all.values():
 		p.leave()
 	all.clear()
-	tub.id = int(w.get("tub", -1))
-	var it := kitchen.thing(tub.id)
-	if it:
-		it.shelve(true)
+	var ids: Array = w.get("tubs", [])
+	for i in mini(ids.size(), tubs.size()):
+		tubs[i].id = int(ids[i])
+		var it := kitchen.thing(tubs[i].id)
+		if it:
+			it.shelve(true)
 	_late = w.get("pizzas", {})
 
 

@@ -1,5 +1,5 @@
 extends HandJob
-## Back into the tub with what is left of a handful of cheese, and out again with a full one.
+## Back into the tub with what is left of a handful, and out again with a full one. Out of another tub: what was left goes back where it belongs.
 
 const SECS := 0.55
 
@@ -17,9 +17,9 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	var c := hit.collider as Node
 	var p := f.cook.kitchen.get_node_or_null("Pizzas") as Pizzas
-	if p == null or c != p.tub and not (c is Handful and (c as Handful).id == p.tub.id):
+	_tub = p.tub_of(c) if p else null
+	if _tub == null:
 		return null
-	_tub = p.tub
 	return f.cook.kitchen.thing(_tub.id)
 
 
@@ -37,8 +37,8 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	_t += dt / SECS
 	var h := f.hand().held as Handful
 	if h and was < 0.5 and _t >= 0.5:
-		h.left = Handful.FULL
-		h.show_left()
+		h.become(_tub.kind, INF)
+		(f.cook.kitchen.get_node("Pizzas") as Pizzas).say_handful(h)
 		Sfx.play("soft", h.global_position, 0.4, 0.9)
 		Sfx.buzz(8)
 	var p := _tub.global_position + Vector3.UP * (0.085 + 0.11 * absf(cos(PI * clampf(_t, 0.0, 1.0))))

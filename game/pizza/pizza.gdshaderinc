@@ -1,7 +1,7 @@
 // What dough, cheese and everything that lies on a pizza have to agree on: where it has risen, how far it is baked, how high the sauce
 // and the molten cheese stand, and the light of the oven.
 #include "res://cooking/browning.gdshaderinc"
-uniform sampler2D cover : filter_linear, repeat_disable;             // seen from above. r sauce, g cheese as it lies once it has run, b what lies on it, a wet
+uniform sampler2D cover : filter_linear, repeat_disable;             // seen from above. r sauce, g cheese as it lies once it has run, b what lies on it, a how much of the cheese is mozzarella
 uniform sampler2D state : filter_linear, repeat_enable;              // round the pizza (x) and outwards (y): r brown / 1.25, g how far the cheese is, b how far the dough has risen
 uniform sampler2D grain : filter_nearest_mipmap, repeat_enable;      // r dough, g crust, b tomato, a cheese
 uniform sampler2D spots : filter_linear_mipmap, repeat_enable;       // r wide clouds, g blisters, b fine clouds, a lace

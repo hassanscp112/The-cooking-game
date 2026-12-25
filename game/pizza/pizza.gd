@@ -20,7 +20,6 @@ const SPOKES := 72
 const EDGE := 0.027              # so wide is the rim that puffs up, metres
 const AROUND := 24               # places that bake: round it, and outwards
 const OUT := 6
-const SHREDS := 420
 const LIFT := 0.040              # these two are the full 1.0 of a vertex colour, as in topping.gdshader
 const TALL := 0.060
 
@@ -31,8 +30,8 @@ var melt := PackedFloat32Array()         # how far cheese and sauce are, 0 to 1
 var rise := PackedFloat32Array()         # how far the dough has risen
 var sauce := PackedFloat32Array()        # millimetres for every dot of the map
 var laid := {}                           # number of a piece -> [its thing, Transform3D on the dough, highest point over the dough]
-var cheese := 0.0                        # millilitres strewn on it
-var shreds := 0
+var strewn := {}                         # what was strewn, see strewn.gd -> {ml, n, heap}: how much, how many are drawn, and their MultiMesh
+var warm := 0.0                          # how hot it still is once it has left the oven, 0 to 1
 var burns := 0.0                         # how much of the oven's fire shines on it
 var blaze := Vector3.ZERO
 
@@ -48,9 +47,10 @@ var _mats: Array[ShaderMaterial] = []
 var _look := ShaderMaterial.new()
 var _mesh := ArrayMesh.new()
 var _skin := MeshInstance3D.new()
-var _shred := MultiMesh.new()
-var _strewn := MultiMeshInstance3D.new()
 var _heaps := {}                         # one drawn thing for each kind of food: [MeshInstance3D, arrays]
+var _low := PackedFloat32Array()         # the same for what is strewn alone
+var _lowb := PackedByteArray()           # and what it covers
+var _own := []                           # strewn when it was baked already, so it melts for itself: [what, which, how far, where, millilitres]
 var _hops := {}                          # number -> [from, to, seconds]
 var _join := {}                          # pieces that lie still but are still drawn by themselves
 var _calm := 0.0
@@ -78,6 +78,8 @@ func _ready() -> void:
 	wet.fill(0.55)
 	sauce.resize(MAP * MAP)
 	_high.resize(MAP * MAP)
+	_low.resize(MAP * MAP)
+	_lowb.resize(MAP * MAP)
 	_cover.resize(MAP * MAP * 4)
 	_hue.resize(MAP * MAP * 3)
 	for i in MAP * MAP:
@@ -99,19 +101,6 @@ func _ready() -> void:
 	_skin.material_override = _look
 	add_child(_skin)
 	_shape()
-	_shred.transform_format = MultiMesh.TRANSFORM_3D
-	_shred.use_custom_data = true
-	_shred.mesh = Shreds.one()
-	_shred.instance_count = SHREDS
-	_shred.visible_instance_count = 0
-	_shred.custom_aabb = AABB(Vector3(-0.2, -0.02, -0.2), Vector3(0.4, 0.1, 0.4))
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://pizza/shred.gdshader")
-	m.render_priority = 102                                 # after the ink
-	_share(m)
-	_strewn.multimesh = _shred
-	_strewn.material_override = m
-	add_child(_strewn)
 	dough.skin.visible = false
 	_show()
 
@@ -187,6 +176,10 @@ func _raw(s: int, r: float) -> float:
 		if r <= nr[k]:
 			return lerpf(_nh[s][k - 1], _nh[s][k], (r - nr[k - 1]) / (nr[k] - nr[k - 1]))
 	return _nh[s][nr.size() - 1]
+
+
+func _raw_at(p: Vector2) -> float:
+	return _raw(int(fposmod(atan2(p.y, p.x), TAU) / TAU * SPOKES) % SPOKES, p.length())
 
 
 func _think_of_bubbles() -> void:
@@ -503,27 +496,147 @@ func _soften(p: Vector2, r: float) -> void:
 				sauce[i] = lerpf(was[i], mean, 0.22))
 
 
-# ---------------------------------------------------------------- cheese
+# ---------------------------------------------------------------- what is strewn: cheese, olives, corn ...
 
-## one shred has landed
-func strew(p: Vector2, ml: float, turn: float) -> void:
-	cheese += ml
+func amount(kind: String) -> float:
+	return strewn[kind].ml if strewn.has(kind) else 0.0
+
+
+func _heap_of(kind: String) -> Dictionary:
+	if not strewn.has(kind):
+		var k: Dictionary = Strewn.KINDS[kind]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.use_colors = true
+		mm.mesh = Strewn.shape(kind)
+		mm.instance_count = k.most
+		mm.visible_instance_count = 0
+		mm.custom_aabb = AABB(Vector3(-0.2, -0.02, -0.2), Vector3(0.4, 0.1, 0.4))
+		var m := ShaderMaterial.new()
+		if k.part == "":
+			m.shader = preload("res://pizza/shred.gdshader")
+			m.render_priority = 102                             # after the ink
+		else:
+			m.shader = preload("res://pizza/strewn.gdshader")
+			m.set_shader_parameter("paint", preload("res://pizza/toppings.png"))
+			m.set_shader_parameter("soft", k.soft)
+		_share(m)
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		n.material_override = m
+		add_child(n)
+		strewn[kind] = {ml = 0.0, n = 0, heap = mm, ways = PackedVector3Array()}
+	return strewn[kind]
+
+
+## one piece has landed
+func strew(p: Vector2, ml: float, turn: float, kind := "melting_cheese") -> void:
+	var k: Dictionary = Strewn.KINDS[kind]
+	var s := _heap_of(kind)
+	s.ml += ml
+	if k.has("long") and s.n < k.most:
+		turn = _beside(s.ways, p, turn, k.long)
+		s.ways.append(Vector3(p.x, p.y, turn))
 	var up := top(p)
-	if shreds < SHREDS:
-		var b := Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, _rng.randf_range(-0.5, 0.5)) * Basis(Vector3.BACK, _rng.randf_range(-0.4, 0.4))
-		var size := pow(ml / 0.5, 0.333)
-		_shred.set_instance_transform(shreds, Transform3D(b.scaled(Vector3.ONE * size), Vector3(p.x, up + 0.0022, p.y)))
-		_shred.set_instance_custom_data(shreds, Color(p.x / WIDE + 0.5, p.y / WIDE + 0.5, _lifts(p) / LIFT, _rng.randf()))
-		shreds += 1
-		_shred.visible_instance_count = shreds
-	# where it will lie once it has run: over about three fingers
-	var r := 0.019
-	_blot(p, r, func(i: int, k: float) -> void:
-		_cover[i * 4 + 1] = mini(255, _cover[i * 4 + 1] + int(ml * 2.0 * k / (PI * r * r * 1e6) * 1000.0 / MOST * 255.0 + _rng.randf())))
+	var own := _rng.randf()
+	var a := _rng.randf_range(-0.5, 0.5)
+	var c := _rng.randf_range(-0.4, 0.4)
+	var is_ := state_at(p)
+	var late := is_.y > 0.15
+	if late:
+		_own.append([kind, s.n if s.n < k.most else -1, 0.0, p, ml * float(k.melts)])
+	if s.n < k.most:
+		var size := Strewn.size_of(kind, ml)
+		var t := Transform3D()
+		var note := Color(p.x / WIDE + 0.5, p.y / WIDE + 0.5, _lifts(p) / LIFT, own)
+		if k.part == "":
+			t = Transform3D((Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, a) * Basis(Vector3.BACK, c)).scaled(Vector3.ONE * pow(ml / 0.5, 0.333)), Vector3(p.x, up + 0.0022, p.y))
+		else:                                                    # it lies on what is under it, never quite even
+			var r: float = k.r * size
+			var way := Vector3(top(p - Vector2(r, 0)) - top(p + Vector2(r, 0)), 2.0 * r, top(p - Vector2(0, r)) - top(p + Vector2(0, r)))
+			way.x = clampf(way.x, -r, r)
+			way.z = clampf(way.z, -r, r)
+			var high := maxf(up, (top(p - Vector2(r, 0)) + top(p + Vector2(r, 0)) + top(p - Vector2(0, r)) + top(p + Vector2(0, r))) * 0.25)
+			t = Transform3D((Basis(Quaternion(Vector3.UP, way.normalized())) * Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, a * 0.35) * Basis(Vector3.BACK, c * 0.35)).scaled(Vector3.ONE * size), Vector3(p.x, high - 0.0004, p.y))
+			note.a = clampf((high - _raw_at(p)) / TALL, 0.0, 1.0)
+		s.heap.set_instance_transform(s.n, t)
+		s.heap.set_instance_custom_data(s.n, note)
+		s.heap.set_instance_color(s.n, Color(0.0, is_.x / 1.25, 0.0, 0.0) if late else Color.WHITE)
+		s.n += 1
+		s.heap.visible_instance_count = s.n
+	# where it will lie once it has run: a strand over about three fingers
+	if k.melts > 0.0 and not late:
+		_runs(p, k, ml * float(k.melts))
 	var i := _dot(p)
-	_high[i] = minf(_high[i] + 0.0012, 0.03)
+	if k.part == "":
+		_high[i] = minf(_high[i] + k.high, 0.03)
+		_low[i] = minf(_low[i] + k.high, 0.03)
+	else:
+		var h := minf(up - _raw_at(p) - minf(sauce[i], MOST) * 0.001 + float(k.high), 0.03)
+		var low := minf(_low[i] + float(k.high), 0.03)
+		_blot(p, float(k.r) + CELL, func(j: int, f: float) -> void:
+			_high[j] = maxf(_high[j], h * minf(1.0, 0.4 + f))
+			_low[j] = maxf(_low[j], low * minf(1.0, 0.4 + f))
+			if k.melts == 0.0:
+				_lowb[j] = maxi(_lowb[j], int(clampf(f * 1.6, 0.0, 1.0) * (110.0 if k.soft.x > 0.0 else 190.0)))
+				_cover[j * 4 + 2] = maxi(_cover[j * 4 + 2], _lowb[j]))
 	_new.cover = true
 	_stale = true
+
+
+## Long things that fall on each other lie down side by side, more or less: never one straight across another
+func _beside(ways: PackedVector3Array, p: Vector2, turn: float, long: float) -> float:
+	for i in range(ways.size() - 1, -1, -1):
+		var o := ways[i]
+		if absf(o.x - p.x) < long and absf(o.y - p.y) < long:
+			var off := fposmod(turn - o.z, PI)                     # 0 to PI, PI / 2 is straight across
+			if off > 0.5 and off < PI - 0.5:
+				return o.z + _rng.randf_range(-0.45, 0.45) + (PI if _rng.randf() < 0.5 else 0.0)
+	return turn
+
+
+## where cheese will be once it has run
+func _runs(p: Vector2, k: Dictionary, ml: float) -> void:
+	var r: float = k.r
+	var much := ml * 2.0 / (PI * r * r * 1e6) * 1000.0 / MOST * 255.0
+	var white := 255.0 if k.part != "" else 0.0                  # mozzarella
+	_blot(p, r, func(i: int, f: float) -> void:
+		var was: float = _cover[i * 4 + 1]
+		var more := much * f
+		if more > 0.0:
+			_cover[i * 4 + 3] = int(lerpf(_cover[i * 4 + 3], white, more / (was + more)))
+		_cover[i * 4 + 1] = mini(255, int(was + more + _rng.randf())))
+	_new.cover = true
+
+
+## what was strewn on a hot pizza gets soft by and by
+func _soften_late(dt: float, heat: float, by_place: PackedFloat32Array = []) -> void:
+	var left := []
+	for o: Array in _own:
+		var h := by_place[_place_of(o[3])] if by_place else heat
+		var was: float = o[2]
+		o[2] = minf(1.0, was + maxf(0.0, h - 0.10) * 0.085 * dt)
+		if o[1] >= 0:
+			var mm: MultiMesh = strewn[o[0]].heap
+			var c := mm.get_instance_color(o[1])
+			c.r = o[2]
+			mm.set_instance_color(o[1], c)
+		if was < 0.22 and o[2] >= 0.22 and o[4] > 0.0:
+			_runs(o[3], Strewn.KINDS[o[0]], o[4])
+		if o[2] < 1.0:
+			left.append(o)
+	_own = left
+
+
+func _place_of(p: Vector2) -> int:
+	return mini(int(p.length() / far(p.angle()) * OUT), OUT - 1) * AROUND + int(fposmod(p.angle(), TAU) / TAU * AROUND) % AROUND
+
+
+## how brown it is there, and how molten
+func state_at(p: Vector2) -> Vector2:
+	var k := _place_of(p)
+	return Vector2(brown[k], melt[k])
 
 
 # ---------------------------------------------------------------- pieces
@@ -603,7 +716,7 @@ func lay(o: Item, seat: Transform3D, hops := true) -> void:
 	var tall := absf(b.x.y) * half.x + absf(b.y.y) * half.y + absf(b.z.y) * half.z
 	var s := int(fposmod(atan2(spot.y, spot.x), TAU) / TAU * SPOKES) % SPOKES
 	var ground := _raw(s, spot.length())
-	laid[o.id] = [o, seat, c.y + tall - ground, spot]
+	laid[o.id] = [o, seat, c.y + tall - ground, spot, laid[o.id][4] if laid.has(o.id) else state_at(spot)]
 	# what it covers
 	var inv := b.orthonormalized().inverse()
 	var big := half.length()
@@ -655,15 +768,24 @@ func _all_over() -> void:
 		(_heaps[k][0] as Node).queue_free()
 	_heaps.clear()
 	_join.clear()
-	_high.fill(0.0)
+	_high = _low.duplicate()
 	for i in MAP * MAP:
-		_cover[i * 4 + 2] = 0
+		_cover[i * 4 + 2] = _lowb[i]
 	for id: int in laid.keys():
 		var o: Item = laid[id][0]
 		if is_instance_valid(o) and not o.is_queued_for_deletion():
 			lay(o, laid[id][1], false)
 		else:
 			laid.erase(id)
+	for kind: String in strewn:                                  # what lay on the piece that is gone falls down
+		var s: Dictionary = strewn[kind]
+		for i: int in s.n:
+			var t: Transform3D = s.heap.get_instance_transform(i)
+			var p := Vector2(t.origin.x, t.origin.z)
+			var to := maxf(top(p) - float(Strewn.KINDS[kind].high), _raw_at(p) + minf(sauce[_dot(p)], MOST) * 0.001) + (0.0022 if Strewn.KINDS[kind].part == "" else 0.0)
+			if t.origin.y > to + 0.0015:
+				t.origin.y = to
+				s.heap.set_instance_transform(i, t)
 
 
 func _process(dt: float) -> void:
@@ -688,6 +810,10 @@ func _process(dt: float) -> void:
 			_flow_t = 0.0
 			_run(_flow_at, minf(0.16, 0.035 + sqrt(sauce_ml() / 9000.0)))
 			_new.hue = true
+	if warm > 0.0 and burns < 0.02:
+		warm = maxf(0.0, warm * exp(-dt / 45.0) - 0.0002 * dt)
+		if _own and warm > 0.10:
+			_soften_late(dt, warm)
 	_calm += dt
 	if _join and (_calm > 0.35 or _join.size() > 14):
 		_join_up()
@@ -762,7 +888,8 @@ func _add_mesh(a: Array, o: Item, l: Array) -> void:
 	a[Mesh.ARRAY_TEX_UV].append_array(src[Mesh.ARRAY_TEX_UV])
 	var uv2 := PackedVector2Array()
 	uv2.resize(p.size())
-	uv2.fill(spot / WIDE + Vector2(0.5, 0.5))
+	var was: Vector2 = l[4]                                      # how brown and molten it was there when this was laid on it, see topping.gdshader
+	uv2.fill(spot / WIDE + Vector2(0.5, 0.5) + 2.0 * Vector2(int(was.x * 80.0), int(was.y * 80.0)))
 	a[Mesh.ARRAY_TEX_UV2].append_array(uv2)
 	var c := PackedColorArray()
 	c.resize(p.size())
@@ -803,6 +930,12 @@ func bake(dt: float, heat: Callable) -> void:
 			rise[k] = minf(1.0, rise[k] + h * 0.13 * dt * (1.0 - smoothstep(0.35, 0.6, brown[k])))
 			melt[k] = minf(1.0, melt[k] + maxf(0.0, h - 0.10) * 0.085 * dt)
 	Browning.step(brown, wet, heats, dt * 0.75)
+	var all := 0.0
+	for h in heats:
+		all += h
+	warm = maxf(warm, minf(1.0, all / heats.size()))
+	if _own:
+		_soften_late(dt, 0.0, heats)
 	_new.state = true
 
 
@@ -816,6 +949,13 @@ func _lift_again() -> void:
 			_join[id] = true
 	if _join:
 		_join_up()
+	for kind: String in strewn:
+		var s: Dictionary = strewn[kind]
+		if Strewn.KINDS[kind].part != "":
+			for i: int in s.n:
+				var c: Color = s.heap.get_instance_custom_data(i)
+				c.b = _lifts(Vector2(c.r - 0.5, c.g - 0.5) * WIDE) / LIFT
+				s.heap.set_instance_custom_data(i, c)
 
 
 ## it bakes, or did: nothing can be taken off it any more

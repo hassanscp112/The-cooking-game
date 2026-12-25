@@ -39,6 +39,10 @@ const ALL := {
 	aubergine = {tastes = {savoury = 1.5}, raw = {bitter = 3.0}, secs = 40.0, wet = 70.0, soaks = 45.0},
 	zucchini = {tastes = {sweet = 1.5}, secs = 25.0, lasts = 2.0, wet = 85.0, soaks = 10.0},
 	cucumber = {tastes = {fragrant = 1.0}, secs = 25.0, wet = 90.0, fresh = true},
+	black_olives = {tastes = {salt = 2.4, savoury = 4.0, bitter = 1.5, fragrant = 1.0}, secs = 40.0, lasts = 6.0, fat = 14.0, wet = 60.0, fresh = true},
+	green_olives = {tastes = {salt = 2.8, sour = 2.0, bitter = 2.0, savoury = 2.0}, secs = 40.0, lasts = 6.0, fat = 12.0, wet = 65.0, fresh = true},
+	corn = {tastes = {sweet = 6.0}, secs = 20.0, lasts = 4.0, wet = 65.0, fills = 1.8, gives = 0.3, fresh = true},
+	basil = {tastes = {fragrant = 16.0, sweet = 1.0}, over = {fragrant = 4.0, bitter = 1.5}, secs = 6.0, lasts = 3.0, wet = 70.0, gives = 0.9, fresh = true},
 	vine_leaf = {tastes = {sour = 3.0, fragrant = 1.0, salt = 1.5}, secs = 60.0, lasts = 3.0, wet = 40.0},
 	pomegranate = {tastes = {sour = 5.0, sweet = 6.0}, wet = 60.0, fresh = true},
 	# ---- out of the forest
@@ -92,6 +96,7 @@ const ALL := {
 	pomegranate_molasses = {tastes = {sour = 26.0, sweet = 22.0}, fills = 0.6, gives = 1.0, flows = true},
 	# ---- cheese: a white salty one, and one that runs
 	cheese = {tastes = {salt = 2.5, savoury = 1.5}, fat = 20.0, wet = 50.0, fills = 2.0, lasts = 99.0, fresh = true},
+	mozzarella = {tastes = {salt = 0.6, savoury = 0.8, sweet = 0.4}, fat = 18.0, wet = 60.0, fills = 2.0, lasts = 99.0, fresh = true},
 	melting_cheese = {tastes = {salt = 1.2, savoury = 1.2}, fat = 25.0, wet = 45.0, fills = 2.0, lasts = 99.0, fresh = true},
 	# ---- sprinkled. So little of it is used that it needs no cooking
 	salt = {tastes = {salt = 100.0}, fills = 0.0, gives = 1.0},

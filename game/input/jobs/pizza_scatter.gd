@@ -131,33 +131,34 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 ## how many fall in a second: some always, more when you shake and move
 func _rate(it: Item) -> float:
 	var speed := minf(1.0, Vector2(_v.x, _v.z).length() / 0.55)
-	return lerpf(26.0, 85.0, speed) if it is Handful else lerpf(3.0, 9.0, speed) + it.cargo.size() * 0.16
+	return lerpf(Strewn.KINDS[it.kind].rate[0], Strewn.KINDS[it.kind].rate[1], speed) if it is Handful else lerpf(3.0, 9.0, speed) + it.cargo.size() * 0.16
 
 
 func _pinch(it: Item) -> int:
-	return 12 if it is Handful else 1
+	return Strewn.KINDS[it.kind].pinch if it is Handful else 1
 
 
 ## where the next one lands: under the hand, further about the faster it goes
-func _spot() -> Vector2:
+func _spot(wide := 0.020) -> Vector2:
 	var speed := Vector2(_v.x, _v.z).length()
 	var p := _at + _v * 0.05
 	var q := _d.global_transform.affine_inverse() * p
 	var a := randf() * TAU
-	var to := Vector2(q.x, q.z) + Vector2(cos(a), sin(a)) * sqrt(randf()) * (0.020 + 0.045 * minf(1.0, speed))
+	var to := Vector2(q.x, q.z) + Vector2(cos(a), sin(a)) * sqrt(randf()) * (wide + 0.045 * minf(1.0, speed))
 	return to.limit_length(_pizzas().edge(_d, to) - 0.021)
 
 
 func _let_one_go(it: Item) -> void:
 	if it is Handful:
 		var h := it as Handful
-		var ml := minf(h.left, randf_range(0.40, 0.85))
+		var ml := minf(h.left, randf_range(Strewn.KINDS[it.kind].ml[0], Strewn.KINDS[it.kind].ml[1]))
 		h.left -= ml
-		h.show_left()
-		_pizzas().throw(_d, it.global_transform * Vector3(randf_range(-0.02, 0.02), 0.008, randf_range(-0.02, 0.02)), _spot(), ml)
+		_pizzas().throw(_d, it.global_transform * Vector3(randf_range(-0.02, 0.02), 0.008, randf_range(-0.02, 0.02)), _spot(Strewn.KINDS[it.kind].wide), ml, it.kind)
 		if _fell % 7 == 0:
 			Sfx.buzz(5)
-		if h.left <= 0.05:
+		if h.show_left():
+			_pizzas().say_handful(h)
+		if h.left <= 0.005:
 			var k := f.cook.kitchen
 			k.release(f.hand())
 			k.vanish(it)

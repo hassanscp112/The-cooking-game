@@ -28,13 +28,15 @@ varying float high;                     // how far up on the piece, 0..1
 
 void vertex() {
 	place = CUSTOM0.xyz;
-	vec2 spot = (UV2 - 0.5) * 0.42;
+	vec2 before = floor(UV2 * 0.5) / 80.0;                             // brown and melt of the place when this was laid there
+	vec2 uv2 = UV2 - floor(UV2 * 0.5) * 2.0;
+	vec2 spot = (uv2 - 0.5) * 0.42;
 	vec4 s = baked_at(vec2(atan(spot.y, spot.x) / TAU, length(spot) / round_));
-	now = vec3(s.r * 1.25, s.g, COLOR.b);
+	now = vec3(max(0.0, s.r * 1.25 - before.x * 1.15 - step(0.01, before.x) * 0.05), max(0.0, s.g - before.y) / max(0.05, 1.0 - before.y), COLOR.b);
 	float top = COLOR.g * 60.0;                                       // millimetres from the dough to its highest point
 	high = clamp(VERTEX.y * 1000.0 / max(top, 1.0), 0.0, 1.0);
-	VERTEX.xz = mix(VERTEX.xz, spot, 0.10 * s.g);                      // it shrinks a little
-	float molten = stands(UV2, s.g);
+	VERTEX.xz = mix(VERTEX.xz, spot, 0.10 * now.y);                      // it shrinks a little
+	float molten = stands(uv2, s.g);
 	VERTEX.y += (COLOR.r * 40.0 * smoothstep(0.0, 1.0, s.b) + max(0.0, molten + 1.6 - top)) * 0.001;
 	float d = distance(VERTEX.xz, held_at.xz);
 	VERTEX.y -= sag * d * d;
