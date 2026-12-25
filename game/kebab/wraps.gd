@@ -8,7 +8,7 @@ extends Node
 ## all of that is) is closed up the same way.
 
 const OPEN := 0.36               # so far a bread falls open again when it lies there with food in it
-const HELD := 0.62               # and so far a hand closes it: one still sees the meat
+const HELD := 0.50               # and so far a hand closes it: one still sees the meat (the shawarma thread measured it)
 const EATS := 0.90               # and so far a traveler
 const LONG := 0.171              # half as long as a bread is
 const FAT := Color(0.62, 0.36, 0.13)
@@ -286,7 +286,7 @@ func _handle(b: Item, filled: bool, size: Vector2) -> void:
 		var thick := clampf(maxf(size.x, size.y) * 0.5 + 0.004, 0.020, 0.036)
 		if not c.has("bare_grips"):
 			c.bare_grips = c.grips
-			c.carry = Vector3(40, 0, 0)
+			c.carry = Vector3(48, 0, 30)                         # turned to you, so that you see what is in it
 		if c.grips.is_empty() or c.grips[0].get("wrap", 0.0) != thick:
 			if not c.grips.is_empty() and not c.grips[0].has("wrap"):
 				c.bare_grips = c.grips                         # the bread has just thought of new ones for its own shape

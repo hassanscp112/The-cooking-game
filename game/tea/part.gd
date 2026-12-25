@@ -14,6 +14,10 @@ var drinks := {
 	stewed = {colour = Color(0.27, 0.14, 0.06), thin = Color(0.62, 0.45, 0.25), tint = 2.0, thick = 0.02, fat = 0.0, cloud = 0.45},
 }
 
+## what somebody may ask for when there is mint in the camp, see evening/worth.gd
+var dishes := {tea = {coins = 3, word = "tea", names = ["Glass", "Hour", "Leaf"], wishes = {
+	mint = {say = "Tea, with something green swimming in it.", want = {what = ["tea"], has = ["mint"]}, foods = ["mint"]}}}}
+
 ## spout     where a pot lets it out, in its own space. It runs from there and nowhere else, as long as its lid is on or it isn't tipped the other way
 ## mouth     how wide the hole in the spout is, half
 ## most      so much runs out at most, millilitres a second

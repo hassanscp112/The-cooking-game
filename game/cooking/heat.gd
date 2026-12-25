@@ -11,9 +11,8 @@ const FAR := 1.55                # and here one only feels it
 ## Without it (zero) the heat comes from everywhere, as for a pot
 static func at(kitchen: Kitchen, place: Vector3, facing := Vector3.ZERO) -> float:
 	var sum := camp(place, facing)
-	for p in kitchen.parts:
-		if p.has_method("heat_at"):
-			sum += p.heat_at(place, facing)
+	for p: Node in kitchen.who("heat_at"):
+		sum += p.heat_at(place, facing)
 	return clampf(sum, 0.0, 1.0)
 
 

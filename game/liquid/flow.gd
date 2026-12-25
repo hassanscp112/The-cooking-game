@@ -43,6 +43,7 @@ var _start := 2                  # both pictures begin with one colour
 var _rng := RandomNumberGenerator.new()
 var _said := Color.TRANSPARENT
 var _tired := 0.0
+var _drawn := -1
 var _rolled := 0.0
 var _swam := false
 
@@ -234,8 +235,9 @@ func frame(dt: float) -> void:
 	if not fine:
 		return
 	_wait += dt
-	if _wait < STEP * 0.98:
+	if _wait < STEP * 0.98 or Engine.get_frames_drawn() == _drawn:      # with the game's window put away nothing is drawn: a new soup would stay black for ever
 		return
+	_drawn = Engine.get_frames_drawn()
 	_pace = minf(_wait, 0.07)
 	_wait = 0.0
 	var news := _start > 0 or swarm != null and swarm.visible != _swam or not _drops.is_empty() or absf(goal.r - _said.r) + absf(goal.g - _said.g) + absf(goal.b - _said.b) > 0.004

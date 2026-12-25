@@ -5,10 +5,10 @@ extends "res://tests/play.gd"
 ## stir TURNS SECONDS (while a job runs), brews (what is in everything), heat KIND DEGREES, put KIND#N X Z (set a thing down there),
 ## drop KIND#N PIECES (cut it and throw it in),
 ## mix KIND#N LIQUID ML (it is in there at once, as a cloud), swirl KIND#N SECONDS (stirs without a hand),
+## boil SECONDS (so much later at once),
 ## fresh KIND#N (its colour is what is in it, at once), known WORD.. (no hint for this motion),
 ## season KIND#N ~salt GRAMS, soak KIND#N ML (rice drinks so much),
-## meal WATER FOOD=GRAMS ... (the pot holds a soup of this, all of it done),
-## tilt KIND#N DEGREES SECONDS (hold it in the air and tip it)
+## meal WATER FOOD=GRAMS ... (the pot holds a soup of this, all of it done)
 
 
 func _ready() -> void:
@@ -51,6 +51,30 @@ func _do(c: String) -> void:
 			var t: Surface = l.tops.get(thing(w[1]).id)
 			if t:
 				print("INFO flow ", t.flow != null, " fine ", t.flow.fine if t.flow else false, " ", ["plain", "cloud", "deep", "depth", "wide", "pot", "moving_colour"].map(func(n: String) -> String: return "%s=%s" % [n, t.mat.get_shader_parameter(n)]), " seen ", t.visible, " same ", t.material_override == t.mat)
+		"egg":                                              # egg KIND#N X Z: one is opened over it there, seen from its middle
+			var v: Item = thing(w[1])
+			var at := v.global_position + Vector3(float(w[2]), 0.10, float(w[3]))
+			if not l.egg_in(v, at):
+				l.fill(v, {egg_white = Egg.WHITE, egg_yolk = Egg.YOLK}, 18.0)
+		"gone_on":                                          # gone_on KIND 1.6: every piece of this kind has cooked so far
+			for o in main.kitchen.items:
+				if o.kind == w[1]:
+					Morsels.at(main.kitchen).tell(o, {done = float(w[2])})
+		"lies":                                             # where every piece of food lies in the pot, and how far the wall is there
+			var pot := thing("pot")
+			var h := Hollow.of(pot)
+			for o in main.kitchen.items:
+				if o is Food and o.global_position.distance_to(pot.global_position) < 0.35 and o.lump:
+					var far := 0.0
+					var out := -9.0
+					var at := Vector3.ZERO
+					for v: Vector3 in o.lump.hull(o.mid):
+						var p: Vector3 = pot.global_transform.affine_inverse() * (o.global_transform * (o.form * v))
+						var d := Vector2(p.x, p.z).length() - h.at(p.y)
+						if d > out:
+							out = d
+							at = p
+					print("LIES %s inside %s afloat %s: %.1f mm through the wall at height %.1f mm" % [o, o.inside, o.afloat, out * 1000.0, at.y * 1000.0])
 		"broth":                                            # the pot on the cart is full of finished soup, as the older scripts expect
 			OnTable.soup(main.kitchen)
 		"cook":                                             # cook SECONDS: so much later, at once
@@ -95,6 +119,15 @@ func _do(c: String) -> void:
 			l.brews[pot.id] = b
 			l.flows[pot.id].begin(b.colour())
 			print("MEAL %s: %.0f ml, thick %.2f, cloud %.2f, fat %.2f, #%s" % [" ".join(w.slice(2)), b.amount(), b.thick(), b.cloud(), b.fat(), b.colour().to_html(false)])
+		"boil":                                             # boil SECONDS: so much later at once, with everything that swims in there getting on
+			var all := Morsels.at(main.kitchen)
+			for i in int(w[1]):
+				l._cook(1.0)
+				for n in 4:
+					all.now += 0.25
+					all._in_pots(0.25)
+				if i % 4 == 3:
+					await get_tree().physics_frame
 		"stuck":                                            # stuck KIND#N 0..1: so much sits on the bottom
 			l.stew.stuck[thing(w[1]).id] = float(w[2])
 		"swirl":
@@ -118,6 +151,8 @@ func _do(c: String) -> void:
 			it.reset_physics_interpolation()
 		"drop":                                             # drop KIND#N PIECES: cut into so many, one after the other into the pot
 			var f: Food = thing(w[1])
+			f.global_position = thing("pot").global_position + Vector3.UP * 0.6      # scraps on the ground would be gone
+			f.settle()
 			var axis := Vector3.UP if Foods.ALL[f.kind].axis == 1 else Vector3.BACK
 			var s: Vector2 = f.lump.along(axis)
 			var heap: Array[Food] = [f]

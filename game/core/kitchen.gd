@@ -88,8 +88,9 @@ func bring_part(title: String) -> Node:
 	add_child(n)
 	_bringing = ""
 	parts.append(n)
+	_who.clear()
 	_brought[title] = {items = by_id.values().filter(func(it: Item) -> bool: return had.items.get(it.id) != it), blocks = blocks.filter(func(b: Vector3) -> bool: return b not in had.blocks),
-		tables = tables.filter(func(t: Table) -> bool: return t.spot == "" and t not in had.tables)}
+		tables = tables.filter(func(t: Table) -> bool: return not _uses.has(t.spot) and t not in had.tables)}
 	return n
 
 
@@ -110,13 +111,16 @@ func drop_part(title: String) -> void:
 			remove_item(it.id)
 	for b: Vector3 in its.blocks:
 		blocks.erase(b)
-	for t: Table in its.tables:                          # a stove or a bench of its own, which isn't one of Table.SPOTS
+	for t: Table in its.tables:                          # a stove, a bench or a shelf of its own: nobody asked bring_table() for it
 		tables.erase(t)
 		t.queue_free()
 	parts.erase(n)
+	_who.clear()
 	remove_child(n)
 	n.queue_free()
 	_brought.erase(title)
+	if has_node("Liquids"):
+		(get_node("Liquids") as Liquids).look_again()
 	for spot: String in _uses.keys():
 		if title in _uses[spot]:
 			_uses[spot].erase(title)
@@ -242,6 +246,7 @@ func _vanish(id: int, down: bool) -> void:
 func add_item(it: Item) -> void:
 	add_child(it)
 	items.append(it)
+	_lists.clear()
 	by_id[it.id] = it
 	_still[it.id] = false
 
@@ -258,6 +263,7 @@ func remove_item(id: int) -> void:
 	if it.inside:
 		it.inside.cargo.erase(it)
 	items.erase(it)
+	_lists.clear()
 	by_id.erase(id)
 	_still.erase(id)
 	it.queue_free()
@@ -266,6 +272,48 @@ func remove_item(id: int) -> void:
 ## the thing with this number, or null
 func thing(id: int) -> Item:
 	return by_id.get(id)
+
+
+## All things of a kind, or all that are made by a script: every(NoodleBundle). Whoever looks for something in every picture asks here,
+## for there are hundreds of things. Not to be changed: it is the same list for everybody until something comes or goes
+func of(kind: String) -> Array:
+	if not _lists.has(kind):
+		_lists[kind] = items.filter(func(it: Item) -> bool: return it.kind == kind)
+	return _lists[kind]
+
+
+func every(made_by: Script) -> Array:
+	if not _lists.has(made_by):
+		_lists[made_by] = items.filter(func(it: Item) -> bool: return is_instance_of(it, made_by))
+	return _lists[made_by]
+
+
+## what the physics moves here: nobody holds it, and it lies in no crate. Gathered once in every step of the physics
+func free_ones() -> Array[Item]:
+	var now := Engine.get_physics_frames()
+	if now != _loose_at or _loose_n != items.size():
+		_loose_at = now
+		_loose_n = items.size()
+		_loose = items.filter(func(it: Item) -> bool: return not it.freeze and not it.inside)
+	return _loose
+
+
+## the parts of the kitchen that can do this, by the name of what they are asked
+func who(can: StringName) -> Array:
+	if parts.size() != _askers:
+		_askers = parts.size()
+		_who.clear()
+	if not _who.has(can):
+		_who[can] = parts.filter(func(p: Node) -> bool: return p.has_method(can))
+	return _who[can]
+
+
+var _lists := {}
+var _loose: Array[Item] = []
+var _loose_at := -1
+var _loose_n := -1
+var _who := {}
+var _askers := 0
 
 
 ## A number nobody else takes: every seat has its own seven thousand, so nobody waits for the host. None is given twice as long as
@@ -385,8 +433,12 @@ func riders(it: Item) -> Array[Item]:
 	var out: Array[Item] = []
 	if not it.card.solid[0].has("wall") and not it.card.has("tray"):
 		return out
+	var first: Dictionary = it.card.solid[0]
+	var far: float = float(first.wall[-1][0]) + float(first.wall[-1][1]) + 0.06 if first.has("wall") else (it.card.tray as Vector3).length() + 0.07
+	var at := it.global_position
+	far *= far
 	for o in items:
-		if o != it and o.holders.is_empty() and (o.inside == null or o.inside == it) and not o.afloat and _lies_in(it, o):
+		if o.position.distance_squared_to(at) < far and o != it and o.holders.is_empty() and (o.inside == null or o.inside == it) and not o.afloat and _lies_in(it, o):
 			out.append(o)
 	return out
 
@@ -959,7 +1011,7 @@ func toss(h: Hand, v: Vector3, spin: Vector3) -> void:
 
 ## everything a late friend needs to see the same table
 func whole() -> Dictionary:
-	var out := {cooks = [], items = [], holds = [], rides = [], parts = {}, tables = tables.slice(1).map(func(t: Table) -> String: return t.spot).filter(func(s: String) -> bool: return s != "")}
+	var out := {cooks = [], items = [], holds = [], rides = [], parts = {}, tables = tables.slice(1).map(func(t: Table) -> String: return t.spot).filter(func(s: String) -> bool: return Table.SPOTS.has(s))}
 	out.titles = parts.map(func(p: Node) -> String: return str(p.name))
 	for p in parts:
 		if p.has_method("pack"):
@@ -981,7 +1033,7 @@ func become(w: Dictionary) -> void:
 	if w.has("titles"):
 		only_parts(w.titles)
 	for t in tables.slice(1):
-		if t.spot and t.spot not in w.get("tables", []):
+		if Table.SPOTS.has(t.spot) and t.spot not in w.get("tables", []):      # any other belongs to its station
 			take_table(t.spot)
 	for spot: String in w.get("tables", []):
 		bring_table(spot)

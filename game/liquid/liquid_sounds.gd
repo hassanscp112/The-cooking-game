@@ -5,6 +5,7 @@ extends Node3D
 
 const DIR := "res://liquid/sound/"
 const SHOTS := {drip = 5, plop = 3, spill = 1, dip = 2}
+const ELSEWHERE := {fry = "res://pan/sound/fry.ogg"}
 var _loops := {}                 # "pour 6" -> [player, loudness wanted, seconds since it was asked for]
 var _shots: Array[AudioStreamPlayer3D] = []
 var _next := 0
@@ -28,7 +29,7 @@ func _player() -> AudioStreamPlayer3D:
 
 func _sound(what: String, again: bool) -> AudioStream:
 	if not _kept.has(what):
-		var s: AudioStreamOggVorbis = load(DIR + what + ".ogg")
+		var s: AudioStreamOggVorbis = load(ELSEWHERE.get(what, DIR + what + ".ogg"))
 		s.loop = again
 		_kept[what] = s
 	return _kept[what]

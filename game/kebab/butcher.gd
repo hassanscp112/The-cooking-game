@@ -239,7 +239,7 @@ func _knead(b: int, at: Vector2, way: Vector2, aside: Vector2) -> void:
 		basin.mound.press(at - aside, way, 0.62)
 	_work(basin, 0.055)
 	basin.redraw()
-	Sfx.play("squish", basin.global_position, 0.45, randf_range(0.8, 1.05))
+	Sfx.play("mash", basin.global_position, 0.45, randf_range(0.8, 1.0))
 
 
 ## it becomes this much more even, and stickier

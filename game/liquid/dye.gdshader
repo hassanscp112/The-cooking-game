@@ -112,6 +112,7 @@ vec4 sharp(vec2 uv) {                                      // a copy that keeps 
 void fragment() {
 	vec2 p = here / max(1.0, length(here));                 // beyond the wall: the colour at the wall
 	vec4 c = sharp(p * 0.5 + 0.5);
+	c = mix(c, textureLod(before, p * 0.5 + 0.5 + cell * 0.5, 0.0) * 0.5 + textureLod(before, p * 0.5 + 0.5 - cell * 0.5, 0.0) * 0.5, 0.045);      // a sharp copy of a copy grows a pattern of little squares
 	float g = textureLod(grit, UV * 1.7 + shift, 0.0).g;
 	c = mix(c, vec4(goal, 0.5), fill);
 	c.rgb += (goal - c.rgb) * blend;

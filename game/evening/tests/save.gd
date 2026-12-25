@@ -43,7 +43,8 @@ func _go_on() -> void:
 	var pot := thing("pot")
 	l.brews[pot.id].add({carrot = 700.0, onion = 300.0}, 70.0)
 	var knife := thing("knife")
-	knife.global_position = Vector3(0.9, 1.02, -0.2)
+	knife.shelve(false)                                      # out of its rest
+	knife.global_position = Vector3(0.30, 1.02, 0.02)
 	var held := thing("onion")
 	await take(held)
 	check("something is in the hand", f.hand().held != null)
@@ -66,7 +67,7 @@ func _go_on() -> void:
 	check("the notebook", e.pages.size() == 1 and e.pages[0].name == "Old Coat", e.pages)
 	check("the day and the hour", Day.number == 4 and absf(Day.hour - 17.0) < 0.5, [Day.number, Day.hour])
 	check("the soup in the pot", absf(l.brews[thing("pot").id].parts.get("carrot", 0.0) - soup_was.carrot) < 20.0, [l.brews[thing("pot").id].parts, soup_was])
-	check("the knife where it lay", thing("knife").global_position.distance_to(Vector3(0.9, 1.02, -0.2)) < 0.2, thing("knife").global_position)
+	check("the knife where it lay", thing("knife").global_position.distance_to(Vector3(0.30, 1.02, 0.02)) < 0.2, thing("knife").global_position)
 	check("the sleeper, still waiting", g.who.size() == 1 and g.who.values()[0].kind == "sleeper" and g.who.values()[0].state == "waiting", g.who.values().map(func(x: Traveler) -> Array: return [x.kind, x.state]))
 	var m: int = g.who.keys()[0]
 	check("with its slip", e.papers.has(m) and e.slips[m].say == "Soft, please.", e.slips)

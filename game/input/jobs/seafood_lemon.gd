@@ -3,7 +3,7 @@ extends HandJob
 ## stops; move and the juice goes along. It works where one can strew (strew/strew.gd), so the taste goes the same ways. A whole lemon has to be cut first.
 
 const HIGH := 0.15
-const A_SECOND := 5.5            # grams
+const A_SECOND := 5.5            # grams. Over a whole pot of soup twice that, as with salt
 
 var _on: Item
 var _start := Vector3.ZERO
@@ -13,6 +13,7 @@ var _room := 0.0
 var _t := 0.0
 var _press := 0.0
 var _due := 0.0
+var _fast := 1.0
 var _done := false
 
 
@@ -53,6 +54,8 @@ func begin(on: Item, at: Vector3) -> void:
 	_done = false
 	_start = at
 	_room = 0.20
+	var soups := f.cook.kitchen.get_node_or_null("Liquids") as Liquids
+	_fast = 2.0 if soups and soups.brews.has(on.id) and soups.brews[on.id].amount() > 1500.0 else 1.0
 	if on.is_vessel() and Hollow.of(on):
 		_start = Vector3(on.global_position.x, on.global_transform.origin.y + Hollow.of(on).brim.y, on.global_position.z)
 		_room = maxf(0.0, Hollow.of(on).brim.x - 0.03)
@@ -81,9 +84,10 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var on := _start + f.cook.facing() * Vector3(_off.x, 0, _off.y)
 	var going := _t > 0.22 and not (_done and _t > 0.7)
 	_press = move_toward(_press, (0.72 + 0.28 * sin(_t * 7.0)) if going else 0.0, dt * 6.0)
+	f.hand().mood = "squeeze"
 	f.hand().push = _press
 	if going and _press > 0.45:
-		_due += dt * A_SECOND * _press
+		_due += dt * A_SECOND * _fast * _press
 		if _due > 0.45:
 			_sea().squeeze(it, _on, on, _due)
 			_due = 0.0
@@ -114,6 +118,7 @@ static func cut_face(it: Food) -> Vector3:
 func end(_moved: float, _seconds: float) -> void:
 	_done = true
 	f.hand().push = 0.0
+	f.hand().mood = "rest"
 
 
 func busy() -> bool:

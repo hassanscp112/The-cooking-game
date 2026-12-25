@@ -1,6 +1,9 @@
 extends HandJob
 ## A skewer in your hand over the manqal: press, and it drops into the notch you point at. Hold and move to choose another one.
 
+const MOUSE := 0.9               # metres for a movement as wide as the picture is high
+const FINGER := 0.76             # under a finger the hand keeps up with it
+
 var _m: Manqal
 var _x := 0.0
 var _slot := -1
@@ -33,7 +36,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
 	if not _down:
 		var right := f.cook.camera.global_basis.x.dot(_m.global_basis.x)
-		_x = clampf(_x + drag.x * right * 0.9, -Manqal.HALF.x, Manqal.HALF.x)
+		_x = clampf(_x + drag.x * right * (FINGER if f.by_finger else MOUSE), -Manqal.HALF.x, Manqal.HALF.x)
 		var s := _m.free_slot(_x, _meat())
 		if s >= 0 and s != _slot:
 			_slot = s

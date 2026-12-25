@@ -39,7 +39,7 @@ func circles(a_second: float, secs: float, size := 0.115, each := Callable()) ->
 
 ## it is in the hand, wherever it was
 func hold(it: Item) -> void:
-	k.grab(f.hand(), it, it.global_transform.affine_inverse() * f.hand().aim)
+	k.grab(f.hand(), it, it.easy_grip(1.0, Vector3(0, 0.05, 0), Vector3.BACK))
 	f._go(FlatHands.CARRY)
 	await wait(0.6)
 
