@@ -26,6 +26,7 @@ FPS = 30
 
 bpy.ops.wm.open_mainfile(filepath=os.path.join(CATS, WHAT['file']))
 scene = bpy.context.scene
+scene.render.fps = FPS                                  # one of the two files runs at 24, and its clips would come out slower
 body, rig = bpy.data.objects[WHAT['body']], bpy.data.objects[WHAT['rig']]
 me = body.data
 rig.animation_data_create()

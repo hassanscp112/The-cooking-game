@@ -6,14 +6,14 @@ extends Node3D
 
 ## The three bodies. size: a little larger than life, or its face would be lost in a small picture. walk, run: metres a second at which the paws
 ## don't slide, before the size. face: how far forward, how wide, how round and how high it lies in the model. head: its middle, and how big it is.
-## belly: how thick, how long, how high its middle and how high that is when it lies. back: from the head to the tail. fur: metres from those bones to the skin
+## belly: how thick, how long, how high its middle. back: from the head to the tail. fur: metres from those bones to the skin
 const BREEDS := {
 	kitten = {size = 1.18, walk = 0.12, run = 0.40, face = [0.1163, 0.050, 0.0, 0.1338], head = Vector3(0, 0.1315, -0.085), round = 0.045,
-		belly = [0.056, 0.17, 0.088, 0.052], back = ["neck", "spine_3", "spine_2", "spine_1", "pelvis"], fur = 0.034, turns = 5.5, hops = 1.25},
-	cat = {size = 1.18, walk = 0.274, run = 0.70, face = [0.2596, 0.054, 0.0, 0.2750], head = Vector3(0, 0.279, -0.222), round = 0.050,
-		belly = [0.064, 0.33, 0.185, 0.075], back = ["neck", "spine_2", "spine_1", "pelvis"], fur = 0.040, turns = 4.2, hops = 1.0},
+		belly = [0.056, 0.17, 0.088], back = ["neck", "spine_3", "spine_2", "spine_1", "pelvis"], fur = 0.034, turns = 5.5, hops = 1.25},
+	cat = {size = 1.18, walk = 0.274, run = 0.70, rises = "stretch", face = [0.2596, 0.054, 0.0, 0.2750], head = Vector3(0, 0.279, -0.222), round = 0.050,
+		belly = [0.064, 0.33, 0.185], back = ["neck", "spine_2", "spine_1", "pelvis"], fur = 0.040, turns = 4.2, hops = 1.0},
 	peg = {size = 1.18, walk = 0.31, run = 0.70, face = [0.2340, 0.060, 0.0, 0.2799], head = Vector3(0, 0.282, -0.198), round = 0.050,
-		belly = [0.064, 0.32, 0.190, 0.080], back = ["neck", "spine_3", "spine_2", "spine_1", "pelvis"], fur = 0.040, turns = 4.2, hops = 1.0},
+		belly = [0.064, 0.32, 0.190], back = ["neck", "spine_3", "spine_2", "spine_1", "pelvis"], fur = 0.040, turns = 4.2, hops = 1.0},
 }
 const LOOPS := ["idle", "walk", "run", "sit", "loaf", "sleep", "crouch"]
 const DOWN := {sit = "idle", loaf = "idle", crouch = "idle", sleep = "loaf"}                # the pose each one is reached from
@@ -37,13 +37,15 @@ var hurry := 1.0                 # 1 walks, 2 and more runs
 var way := 0.0                   # its yaw
 var facing := 0.0                # the yaw it wants in the end
 var ground := func(_p: Vector2) -> float: return 0.0          # how high the table is there, or the ground
-var every := 1                   # it moves its joints in every such frame only: far away nobody sees the difference
+var every := 1                   # a thrifty one moves its joints in every such frame only; 0: not at all, nobody looks
+var extra := ""                  # a clip it does once when it is there, before it does what is wanted: headbutt, stare
+var _thrifty := false
 var _frames := 0
-var _owed := 0.0                 # so many seconds behind it is because of that
+var _owed := 0.0                 # so many seconds behind its joints are because of that
 var _next := ""                  # the pose at the end of the clip that runs
 var _left := 0.0                 # and how much longer that takes
 var _high := 0.0
-var _hop := []                   # from where to where in the world, how high, and how far it is with it: 0 to 1
+var _hop := []                   # from where to where in the world, how high, how far it is with it (0 to 1), and how fast
 
 
 func _init(body := "kitten", paint := "kitten") -> void:
@@ -79,6 +81,17 @@ func play(clip: String, blend := 0.2, speed := 1.0) -> void:
 	player.speed_scale = speed
 
 
+## its joints wait for `every`: for a cat that is mostly far away
+func thrifty() -> void:
+	_thrifty = true
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	bones.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+
+
+func knows(clip: String) -> bool:
+	return player.has_animation(clip)
+
+
 # ------------------------------------------------------------ what one can tell it
 
 func go(along: PackedVector2Array, then: String, look: float, speed := 1.0) -> void:
@@ -86,17 +99,19 @@ func go(along: PackedVector2Array, then: String, look: float, speed := 1.0) -> v
 	wanted = then
 	facing = look
 	hurry = speed
+	extra = ""
 
 
-## over what stands in between, in one leap
-func hop(to: Vector2, high: float, then: String, look: float) -> void:
+## over what stands in between, in one leap. `haste`: so much faster than usual
+func hop(to: Vector2, high: float, then: String, look: float, haste := 1.0) -> void:
 	path = PackedVector2Array()
 	wanted = then
 	facing = look
+	extra = ""
 	_left = 0.0
 	pose = "idle"
-	_hop = [position, Vector3(to.x, ground.call(to), to.y), high, 0.0]
-	play("pounce", 0.08, breed.hops)
+	_hop = [position, Vector3(to.x, ground.call(to), to.y), high, 0.0, breed.hops * haste]
+	play("pounce", 0.08, breed.hops * haste)
 
 
 func be(what: String) -> void:
@@ -111,6 +126,7 @@ func put(at: Vector2, look: float, what: String) -> void:
 	facing = look
 	wanted = what
 	pose = what
+	extra = ""
 	_left = 0.0
 	_high = ground.call(at)
 	position = Vector3(at.x, _high, at.y)
@@ -132,7 +148,7 @@ func goal() -> Vector2:
 
 
 func settled() -> bool:
-	return not walking() and pose == wanted and _left <= 0.0
+	return not walking() and pose == wanted and _left <= 0.0 and extra == ""
 
 
 ## the dark where a face would be, in the world
@@ -166,11 +182,12 @@ func _joint(n: String) -> Vector3:
 # ------------------------------------------------------------ how it does it
 
 func _process(dt: float) -> void:
-	if player.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
+	if _thrifty:
 		_frames += 1
 		_owed += dt
-		if _frames % maxi(1, every) == 0:
+		if every > 0 and _frames % every == 0:
 			player.advance(_owed)
+			bones.advance(minf(_owed, 0.1))
 			_owed = 0.0
 	if _hop:
 		_leap(dt)
@@ -183,8 +200,13 @@ func _process(dt: float) -> void:
 		pose = _next
 		play(pose, 0.15)
 	if path.is_empty() and absf(angle_difference(way, facing)) < 0.05:
-		if pose != wanted:
-			_towards(wanted)
+		if extra and pose == "idle":
+			play(extra, 0.15)
+			_next = "idle"
+			_left = player.get_animation(extra).length
+			extra = ""
+		elif pose != wanted or extra:
+			_towards("idle" if extra else wanted)
 		elif pose == "idle":
 			play("idle")
 	elif pose != "idle":
@@ -208,6 +230,8 @@ func _towards(to: String) -> void:
 	else:
 		_next = DOWN[pose]
 		clip = OUT_OF[pose]
+		if pose == "loaf" and hurry < 1.5 and breed.has("rises"):      # it has time: a long stretch
+			clip = breed.rises
 	if clip == "":
 		pose = _next
 		play(pose, 0.2)
@@ -221,7 +245,7 @@ func _leap(dt: float) -> void:
 	var a: Vector3 = _hop[0]
 	var b: Vector3 = _hop[1]
 	way = rotate_toward(way, atan2(a.x - b.x, a.z - b.z), breed.turns * 2.5 * dt)
-	_hop[3] += dt * breed.hops / player.get_animation("pounce").length
+	_hop[3] += dt * _hop[4] / player.get_animation("pounce").length
 	var t := clampf(inverse_lerp(LEAVES, LANDS, _hop[3]), 0.0, 1.0)
 	position = a.lerp(b, t) + Vector3.UP * 4.0 * _hop[2] * t * (1.0 - t)
 	if _hop[3] >= 1.0:

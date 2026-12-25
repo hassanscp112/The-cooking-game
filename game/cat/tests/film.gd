@@ -1,6 +1,6 @@
 extends "res://tests/play.gd"
 ## tests/play.gd with a few words more for the kitten:   godot res://cat/tests/film.tscn -- OUT_DIR "start; oncat; click; shot a"
-## oncat [S] (look at it), catcam AROUND UP FAR [HIGH] (from its own front, degrees and metres), cat POSE, catat X Z YAW POSE, catsay, meet (it looks at you), still 1/0 (it decides nothing),
+## oncat [S] (look at it), catcam AROUND UP FAR [HIGH] (from its own front, degrees and metres), cat POSE, catat X Z YAW POSE, catsay, eyes (it looks at you), still 1/0 (it decides nothing),
 ## ride AROUND UP FAR (the camera goes with it), send X Z SPEED (it walks there), meat (a slice of beef in your hand), noaim
 
 var _ride := []
@@ -49,7 +49,7 @@ func _do(c: String) -> void:
 			cat._bored = -99.0
 		"catat":
 			cat.kit.put(Vector2(float(w[1]), float(w[2])), float(w[3]), w[4])
-		"meet":                                             # it looks at you
+		"eyes":                                             # it looks at you
 			cat._look([main.kitchen.my_cook().get_instance_id(), "head"], 9.0)
 		"catsay":
 			print("CAT at %.2f %.2f pose %s wants %s way %.2f path %d face %s fond %d in the way %s busy %.1f" % [cat.kit.position.x, cat.kit.position.z, cat.kit.pose, cat.kit.wanted, cat.kit.way, cat.kit.path.size(), cat.kit.face.shown, cat.fond, cat._in_the_way(), cat._busy])

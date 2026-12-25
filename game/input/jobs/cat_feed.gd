@@ -1,7 +1,7 @@
 extends HandJob
-## Holds something out to the kitten. What fits goes into the dark and is gone, at what is too big it only nibbles: cut it smaller.
+## Holds something out to a cat. What fits goes into the dark and is gone, at what is too big it only nibbles: cut it smaller.
 
-var _cat: Cat
+var _cat: CatSoul
 var _t := 0.0
 var _said := false
 var _taken := false
@@ -14,7 +14,7 @@ func title() -> String:
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held == null or hit.is_empty() or not hit.collider is KittenBody:
 		return null
-	_cat = f.cook.kitchen.get_node("Cat")
+	_cat = hit.collider.soul
 	return held if _cat.tasty(held) else null
 
 
@@ -30,7 +30,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	var m := _cat.kit.face.global_transform
 	var out := (m.basis.z * Vector3(1, 0.3, 1)).normalized()
 	var spot := m.origin + out * (it.wide() * 0.8 + 0.025)
-	spot.y = maxf(spot.y, Kitchen.TOP + 0.05)
+	spot.y = maxf(spot.y, maxf(_cat.table, _cat.kit.position.y + 0.04))
 	if not _said:
 		_cat.tempt(it)
 		if _t > 0.4 and (_cat.reaches(it) or _t > 1.4):
@@ -45,6 +45,11 @@ func work_at() -> Vector3:
 
 func near() -> float:
 	return 0.55
+
+
+## to one on the ground you go down on your knees
+func low() -> float:
+	return 0.30 if _cat.kit.position.y < 0.7 else 0.0
 
 
 ## a click is enough: it stays out there until the kitten has made up its mind
