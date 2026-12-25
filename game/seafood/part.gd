@@ -71,7 +71,7 @@ var foods := {
 		browns = 1.0, dark = Color(0.56, 0.42, 0.29), light = Color(0.93, 0.85, 0.71), leaf = 0.035, paint = "res://seafood/art/fish_small.png"},
 }
 
-## the carp wait in a reed basket in the pool, right of the stone where water is fetched: tail up, their front down in the cold water
+## the carp wait in a reed basket in the pool, before the stone where water is fetched: tail up, their front down in the cold water
 var crates := {
 	carp = {at = Vector3(1.03, -3.99, -14.0), floor = -0.27, own = "res://seafood/basket.gd", places = [[-0.085, 0.165, 0.010, -66.0, 14.0, 0.0], [0.075, 0.150, -0.035, -60.0, -78.0, 0.0]]},
 	shrimp = {at = Vector3(0.10, -3.93, 12.0), floor = -0.20, own = "res://seafood/shrimp_basket.gd", places = [[-0.060, 0.118, -0.030, 0.0, 30.0, 90.0], [0.020, 0.121, -0.052, 0.0, 160.0, 90.0], [0.075, 0.117, -0.010, 0.0, 265.0, 90.0], [-0.010, 0.123, 0.012, 0.0, 75.0, 90.0], [-0.065, 0.117, 0.045, 0.0, 200.0, 90.0], [0.050, 0.120, 0.050, 0.0, 320.0, 90.0]]},

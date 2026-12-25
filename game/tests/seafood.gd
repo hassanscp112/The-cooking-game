@@ -4,7 +4,7 @@ extends "res://tests/moving.gd"
 
 
 func tests() -> Array[Callable]:
-	return [_opening, _in_the_ring, _fire, _forgotten, _brushing, _on_embers, _lemon, _onion, _eating, _threading, _grilling, _stripping, _late_friend, _starting_over]
+	return [_opening, _in_the_ring, _fire, _forgotten, _brushing, _on_embers, _lemon, _onion, _eating, _threading, _grilling, _stripping, _from_afar, _by_finger, _late_friend, _starting_over]
 
 
 func sea() -> Seafood:
@@ -362,6 +362,114 @@ func _stripping() -> void:
 
 
 # ------------------------------------------------------------ together
+
+## a tap
+func tap(p: Vector3) -> void:
+	var g := _on_glass(p)
+	_finger(0, g, 1)
+	await wait(0.08)
+	_finger(0, g, -1)
+
+
+## a finger on this place that goes `by` over the glass, 1 = as high as the picture
+func stroke(p: Vector3, by: Vector2, secs: float) -> void:
+	var g := _on_glass(p)
+	_finger(0, g, 1)
+	await wait(0.35)
+	await _drag(0, g, g + by * main.view.size.y, secs)
+	await wait(0.1)
+	_finger(0, g, -1)
+
+
+func _by_finger() -> void:
+	main.hud.touch = true
+	main.hud.cooking(true)
+	var s := sea().stands[1]
+	var it := fish(Vector3(0.0, 1.3, -0.3))
+	sea().put_on(it, s, Seafood.STAND, 0.0)
+	var out := s.out()
+	var foot := s.foot(s.far, 0.0) * Vector3(0, Seafood.TALL, 0)
+	await stand(foot.x + out.x * 0.75, foot.z + out.z * 0.75, foot)
+	await stroke(foot, Vector2(0.4, 0.0), 0.6)
+	await wait(0.6)
+	check("a finger turns the ring", absf(s.turn) > 1.0 and s.fish == it, [s.turn, s.fish])
+	await tap(s.shown() * Vector3(0, Seafood.TALL, 0))
+	await wait(1.0)
+	check("a tap takes the fish out", f.hand().held == it, f.hand().held)
+	await tap(s.shown() * Vector3(0, Seafood.TALL, 0))
+	await wait(1.6)
+	check("a tap on the ring puts it back", s.fish == it, [s.fish, f.hand().held])
+	k.vanish(it)
+	k.release(f.hand())
+	# the brush follows the finger
+	it = fish(thing("fish_tray").global_position + Vector3(0, 0.03, 0))
+	await wait(0.8)
+	var brush := thing("herb_brush")
+	var cook: Vector2 = Places.GROUND.low_table.cook
+	await stand(cook.x, cook.y, brush.global_position.lerp(it.global_position, 0.4))
+	await tap(brush.global_transform * Vector3(0, 0, 0.06))
+	await wait(0.9)
+	check("a tap takes the brush", f.hand().held == brush, f.hand().held)
+	await tap(thing("tamarind_bowl").global_position + Vector3.UP * 0.03)
+	await wait(1.1)
+	check("a tap dips it", (brush as SauceTool).ml > 10.0, (brush as SauceTool).ml)
+	await aim(it.at(0.45, 0.5))
+	var from := it.at(0.25, 0.5)
+	var to := it.at(0.70, 0.5)
+	var a := _on_glass(from)
+	var b := _on_glass(to)
+	_finger(0, a, 1)
+	await wait(0.35)
+	check("it brushes", f.job == "brush", f.job)
+	await _drag(0, a, b, 1.0)
+	await wait(0.35)
+	var wet := brush.global_transform * (brush.card.tip as Vector3)
+	var off := _on_glass(wet).distance_to(b) / main.view.size.y      # not `to`: the head has come closer meanwhile
+	check("and is where the finger is", off < 0.04, off)
+	_finger(0, b, -1)
+	await wait(0.4)
+	k.release(f.hand())
+	k.go_home(brush)
+	k.vanish(it)
+	# shrimps
+	var i := iron()
+	var cr: Vector3 = Pantry.lines().shrimp.stands.origin
+	await stand(1.0, -1.15, Threads.JAR)
+	await tap(Threads.JAR + Vector3.UP * 0.11)
+	await wait(0.9)
+	i = f.hand().held as ThinSkewer
+	check("a tap takes an iron out of the jar", i != null, f.hand().held)
+	if i:
+		await stand(0.45, -3.2, cr + Vector3.UP * 0.05)
+		await stroke(cr + Vector3.UP * 0.06, Vector2.ZERO, 2.0)
+		await wait(0.6)
+		var n: int = sea().threads.on.get(i.id, []).size()
+		check("a finger held over the shrimps fills it", n >= 4, n)
+		sea().threads._empty()
+		k.release(f.hand())
+		k.go_home(i)
+	main.touch.forget()
+	main.touch.used = false
+	main.hud.touch = false
+	main.hud.cooking(true)
+	f.by_finger = false
+
+
+func _from_afar() -> void:
+	var pot := thing("sauce_pot")
+	var tray := thing("fish_tray")
+	await stand(0.0, -1.2, Vector3(0, 1, 4))
+	await wait(1.6)
+	check("from the cart the low table is one shape", not pot.skin.visible and not tray.skin.visible, [pot.skin.visible, tray.skin.visible])
+	pot.global_position.y += 0.05
+	await wait(0.1)
+	check("whatever moves is itself again", pot.skin.visible and tray.skin.visible)
+	await wait(2.0)
+	check("until it stands still", not pot.skin.visible)
+	await stand(1.4, 2.8, pot.global_position)
+	await wait(0.2)
+	check("from close by, too", pot.skin.visible and tray.skin.visible)
+
 
 func _late_friend() -> void:
 	var it := grilled(2, 0.9, 60.0, 0.4)

@@ -137,6 +137,11 @@ func _build() -> void:
 	add_child(sauces)
 	add_child(garnish)
 	add_child(threads)
+	var still := Still.new()
+	still.kitchen = kitchen
+	still.paint = Paint.mat(SHEET)
+	still.middle = Vector3(table.at.x, table.top, table.at.y)
+	add_child(still)
 
 
 ## sauce out of a ladle, see liquid/liquids.gd

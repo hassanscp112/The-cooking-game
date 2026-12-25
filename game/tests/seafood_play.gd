@@ -174,9 +174,40 @@ func _do(c: String) -> void:
 				for type in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
 					line += "  %d draws %d triangles" % [RenderingServer.viewport_get_render_info(r, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(r, type, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)]
 				print("DRAWN ", line)
+			var names := {}
 			for n in ours:
 				n.visible = true
+			for n in ours:
+				var from := String(n.name) if n is Item else ""
+				for g: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
+					if g.is_visible_in_tree() and (g.get_viewport().get_camera_3d() == null or g.get_viewport().get_camera_3d().is_position_in_frustum(g.global_position)):
+						var key := (from if from else String(g.get_parent().name)) + "/" + String(g.name)
+						names[key] = names.get(key, 0) + (g.mesh.get_surface_count() if g is MeshInstance3D and g.mesh else 1)
+			print("OURS ", names)
 			RenderingServer.render_loop_enabled = false
+		"who":
+			var cam: Camera3D = main.view.view.get_camera_3d()
+			var far := {}
+			var rest := {}
+			for g: GeometryInstance3D in main.find_children("*", "GeometryInstance3D", true, false):
+				if not g.is_visible_in_tree():
+					continue
+				var box := g.global_transform * g.get_aabb()
+				var d := cam.global_position.distance_to(box.get_center())
+				if g.visibility_range_end > 0.0 and d > g.visibility_range_end or d < g.visibility_range_begin or not cam.get_frustum().all(func(f: Plane) -> bool: return not f.is_point_over(box.get_support(-f.normal))):
+					continue
+				var many: int = g.mesh.get_surface_count() if g is MeshInstance3D and g.mesh else 1
+				var up: Node = g
+				while up and not up is Item and up.get_parent() != main and up.get_parent() != main.kitchen:
+					up = up.get_parent()
+				if up is Item:
+					var key := ("far " if d > 3.0 else "near ") + ("own" if g.material_override == null or g.material_override.resource_path or not Paint._kept.values().has(g.material_override) else String(Paint._kept.find_key(g.material_override)))
+					far[key] = far.get(key, 0) + many
+				else:
+					var key := String(up.name) if up else "?"
+					rest[key] = rest.get(key, 0) + many
+			print("ITEMS ", far)
+			print("REST ", rest)
 		"job":
 			var f := main.kitchen.flat
 			var h := f.hand().held

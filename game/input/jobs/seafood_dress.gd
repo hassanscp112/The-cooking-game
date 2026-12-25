@@ -12,6 +12,7 @@ var _was_turn := 0.0
 var _at := Vector2.ZERO          # metres in the open fish
 var _want := Vector2.ZERO
 var _last := Vector2.ZERO
+var _went := 0.0                 # so far the pointer has moved
 var _lean := Vector3.ZERO        # the tool trails behind its way
 var _down := 0.0
 var _t := 0.0
@@ -59,6 +60,7 @@ func begin(on: Item, at: Vector3) -> void:
 	_wet = false
 	_over = false
 	_lean = Vector3.ZERO
+	_went = 0.0
 	_stand = null
 	if on == _bowl:
 		return
@@ -125,7 +127,9 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var ex := (cam.x - n * cam.x.dot(n)).normalized()
 	var ey := (cam.y - n * cam.y.dot(n)).normalized()
 	var by := g.basis.inverse() * (ex * drag.x - ey * drag.y) * MOUSE
-	_want = _inside(_want + Vector2(by.x, by.z))
+	_went += drag.length()
+	var under: Variant = under_finger(Plane(n, g * _fish.flat_spot(_at))) if _went > 0.02 else null
+	_want = _inside(_fish.flat_place(under) if under else _want + Vector2(by.x, by.z))
 	var before := _at
 	_at = _at.lerp(_want, 1.0 - exp(-20.0 * dt))
 	_down = smoothstep(0.10 if _stand == null else 0.24, 0.24 if _stand == null else 0.42, _t)
