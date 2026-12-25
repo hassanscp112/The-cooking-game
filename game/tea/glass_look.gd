@@ -28,6 +28,7 @@ var _seed := 0.0
 func _ready() -> void:
 	layers.resize(LAYERS)
 	_seed = fmod(item.id * 0.618034, 1.0)
+	item.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # it lies flat, one wouldn't see it
 	item.skin.name = "saucer"                                # a traveler keeps it in the left hand while the glass goes up, see travelers/
 	_shell = Paint.part("res://tea/art/tea.glb", "Glass")
 	_shell.name = "glass"
@@ -52,6 +53,23 @@ func _ready() -> void:
 	var b: Brew = liquids.brews.get(item.id) if liquids else null
 	if b:
 		_fresh(b)
+
+
+## what a picture of many of them at once needs, see tea.gd
+func mesh_of(what: String) -> Mesh:
+	return _body.mesh if what == "Tea" else _shell.mesh
+
+
+func paint_of(what: String) -> Material:
+	return _look if what == "Tea" else _glass
+
+
+func has_tea() -> bool:
+	return _body.visible
+
+
+func amount() -> float:
+	return _ml
 
 
 ## as if it had stood there for a while: all the same from the bottom to the top

@@ -39,6 +39,8 @@ var _froth := {}                                     # small pot -> how far foam
 var _foam := {}                                      # small pot -> that foam
 var _spits := 0.0
 var _turn := 0.0
+var _near := true
+var _afar: Array[MultiMeshInstance3D] = []           # saucers, glasses, tea: all of the tray at once, for somebody who is far away
 
 
 func _ready() -> void:
@@ -113,6 +115,7 @@ func _process(dt: float) -> void:
 		glasses[id].liquids = liquids
 		glasses[id].sugar = sugar.get(id, 0.0)
 		glasses[id].frame(dt)
+	_from_afar()
 	_sits_on()
 	for id: int in lids:
 		_boils(kitchen.thing(id), dt)
@@ -257,6 +260,73 @@ static func _skin() -> ArrayMesh:
 				st.set_normal(Vector3(cos(a), 0.5, sin(a)).normalized())
 				st.add_vertex(Vector3(cos(a) * p[1], p[0], sin(a) * p[1]))
 	return st.commit()
+
+
+const AFAR := 3.2                                    # metres: from there on a glass is a few pixels wide
+
+## Six glasses are eighteen pictures to draw. From afar they are drawn all at once, in three, and all of them look like the fullest one
+func _from_afar() -> void:
+	var eye := get_viewport().get_camera_3d()
+	if eye == null:
+		return
+	var some: Array[GlassLook] = []
+	for id: int in glasses:
+		var g: GlassLook = glasses[id]
+		var far := g.item.holders.is_empty() and eye.global_position.distance_squared_to(g.item.global_position) > AFAR * AFAR and _on_tray(g.item)
+		g.visible = not far
+		g.item.skin.visible = not far
+		if far:
+			some.append(g)
+	var near := eye.global_position.distance_squared_to(COALS) < AFAR * AFAR
+	if near != _near:                                        # the shadows of the little bowls can't be seen from there either
+		_near = near
+		var small: Array[MeshInstance3D] = []
+		for it in kitchen.items:
+			if it.id >= FIRST + 12 and it.id < FIRST + 20:
+				small.append(it.skin)
+		for n in small:
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _afar.is_empty():
+		if some.is_empty():
+			return
+		for what: String in ["Glass_Saucer", "Glass", "Tea"]:
+			var n := MultiMeshInstance3D.new()
+			n.multimesh = MultiMesh.new()
+			n.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			n.multimesh.mesh = some[0].item.skin.mesh if what == "Glass_Saucer" else some[0].mesh_of(what)
+			n.multimesh.instance_count = 24
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			n.custom_aabb = AABB(Vector3(-40, -2, -40), Vector3(80, 6, 80))
+			add_child(n)
+			_afar.append(n)
+	var full: GlassLook = null
+	var teas := 0
+	for i in mini(some.size(), 24):
+		var at := some[i].item.drawn()
+		_afar[0].multimesh.set_instance_transform(i, at)
+		_afar[1].multimesh.set_instance_transform(i, at)
+		if some[i].has_tea():
+			_afar[2].multimesh.set_instance_transform(teas, at)
+			teas += 1
+			if full == null or some[i].amount() > full.amount():
+				full = some[i]
+	var many := [mini(some.size(), 24), mini(some.size(), 24), teas]
+	for i in 3:
+		_afar[i].visible = many[i] > 0
+		_afar[i].multimesh.visible_instance_count = many[i]
+	if some:
+		_afar[0].material_override = some[0].item.skin.material_override
+		_afar[1].material_override = (full if full else some[0]).paint_of("Glass")
+	if full:
+		_afar[2].material_override = full.paint_of("Tea")
+
+
+func _on_tray(it: Item) -> bool:
+	for o in kitchen.items:
+		if o.card.has("tray") and Vector2(o.global_position.x - it.global_position.x, o.global_position.z - it.global_position.z).length() < 0.16 and absf(o.global_position.y - it.global_position.y) < 0.05:
+			return true
+	return false
 
 
 ## new glasses on the table, or gone ones?
