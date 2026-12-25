@@ -425,6 +425,11 @@ func _do(c: String) -> void:
 			fl.high = DolmaStation._rim(thing("wide_pot"))
 			ds._turned_over(fl)
 			ds._opens(fl, float(w[-1]), 7, 0.5)
+		"liq":                                              # liq VESSEL: what runs in it and how it looks
+			var bq := main.kitchen.get_node("Liquids") as Liquids
+			var bb: Brew = bq.brews.get(thing(w[1]).id)
+			var bf: Flow = bq.flows.get(thing(w[1]).id)
+			print("SAY liq ", bb.parts if bb else {}, " colour ", bb.colour() if bb else Color(), " cloud ", bb.cloud() if bb else 0.0, " shown ", bf.shown if bf else Color(), " busy ", bf.busy if bf else 0.0, " turn ", bf.turn if bf else 0.0, " spoon ", bf.spoon if bf else Vector4())
 		"rice":                                             # rice VESSEL GRAMS [drunk g] [done] [starch] [loose] [crust]: so much of it lies in there
 			var g := Grains.at(main.kitchen)
 			var n := func(i: int, or_: float) -> float: return float(w[i]) if w.size() > i else or_

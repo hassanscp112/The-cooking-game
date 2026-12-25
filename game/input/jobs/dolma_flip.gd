@@ -153,7 +153,10 @@ func left(_dt: float) -> Variant:
 
 
 func work_at() -> Vector3:
-	return _on.global_position + Vector3.UP * (0.10 if _what == LIFT else 0.14)
+	var p: PotFlip = _d.flips.get(_on.id)
+	if p and p.turned:                                       # your eyes stay with what comes out from under it
+		return f.cook.kitchen.thing(p.tray).global_position + Vector3.UP * 0.05
+	return _on.global_position + Vector3.UP * 0.14
 
 
 func near() -> float:
