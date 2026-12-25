@@ -305,6 +305,8 @@ func riders(it: Item) -> Array[Item]:
 
 func _lies_in(it: Item, o: Item) -> bool:
 	var p := it.global_transform.affine_inverse() * (o.global_position + o.global_basis.y * 0.01)
+	if o.kind == it.kind and p.y < 0.012:                     # plates in a stack: the lower one doesn't lie in the upper one
+		return false
 	var first: Dictionary = it.card.solid[0]
 	if first.has("wall"):
 		var w: Array = first.wall[-1]

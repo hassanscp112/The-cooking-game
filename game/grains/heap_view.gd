@@ -257,7 +257,7 @@ static func _disc() -> ArrayMesh:
 
 
 ## one grain of rice, half as big again as life, along x; `more`: a small bunch of them
-static func grain(sides: int, more := 1, seed_ := 3) -> ArrayMesh:
+static func grain(sides: int, more := 1, seed_ := 3, wide := 0.0042) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
@@ -265,7 +265,7 @@ static func grain(sides: int, more := 1, seed_ := 3) -> ArrayMesh:
 	sides = mini(sides, 4)
 	for n in more:
 		var b := Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)) if more > 1 else Basis()
-		var at := Vector3(rng.randfn(0, 0.0042), rng.randfn(0, 0.0042), rng.randfn(0, 0.0042)) if more > 1 else Vector3.ZERO
+		var at := Vector3(rng.randfn(0, wide), rng.randfn(0, wide), rng.randfn(0, wide)) if more > 1 else Vector3.ZERO
 		var line := [[-0.0050, 0.0], [-0.0034, 0.0013], [0.0034, 0.0013], [0.0050, 0.0]]
 		for i in 3:
 			for s in sides:

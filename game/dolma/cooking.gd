@@ -34,7 +34,6 @@ static func step(p: Pack, v: Item, soup: Liquids, fire: float, lid: bool, weight
 		return
 	var level := v_level(v, soup, sauce)
 	var red := clampf(float(b.parts.get("sour_red", 0.0)) / maxf(sauce, 1.0) * 2.0, 0.0, 1.0) if b else 0.0
-	var salty := float(b.parts.get("~salt", 0.0)) / maxf(sauce, 1.0) if b else 0.0
 	var thirsty := 0.0
 	var wants := PackedFloat32Array()
 	wants.resize(p.what.size())
@@ -60,11 +59,16 @@ static func step(p: Pack, v: Item, soup: Liquids, fire: float, lid: bool, weight
 		_opens(w, p, weight, dt)
 	if thirsty > 0.0 and sauce > 0.5:
 		var f := minf(1.0, sauce / thirsty)
+		var each := {}                                       # one millilitre of it
+		for from: Dictionary in [b.parts, b.melted]:
+			for k: String in from:
+				if k.begins_with("~") or Brew.KINDS.has(k):
+					each[k] = float(from[k]) / sauce
 		if soup.kitchen.host():
 			soup.soak(v, thirsty * f)
 		for i in p.what.size():
-			p.what[i].drunk += wants[i] * f
-			p.what[i].salt += wants[i] * f * salty
+			if wants[i] > 0.0:
+				p.what[i].drink(wants[i] * f, each)
 	if sauce > 1.0 and b.heat > 97.0 and fire > 0.0 and soup.kitchen.host():
 		GrainCooking._boils_away(soup, v, (1.1 if lid else 7.0) * minf(fire, 1.0) * dt)
 	# the bottom layer browns once it is dry down there, and burns: that is the top of the cake later

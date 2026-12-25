@@ -179,7 +179,7 @@ func _forget(id: int) -> void:
 		if is_instance_valid(views[id]):
 			views[id].queue_free()
 		views.erase(id)
-	for m: Dictionary in [_was_up, _fresh, _dirty, _still, _mixes, _beds, _held_in, _bedded, _swirls, _aims]:
+	for m: Dictionary in [_was_up, _fresh, _dirty, _still, _mixes, _beds, _held_in, _bedded, _swirls, _aims, _meals]:
 		m.erase(id)
 	_falling = _falling.filter(func(f: Array) -> bool: return f[1] != id)
 
@@ -285,7 +285,11 @@ func _arrive(id: int, h: Dictionary, where: Vector2, wide: float) -> void:
 		if p != self and p.has_method("pour_in") and p.takes(it):
 			p.pour_in(it, h.parts, h.get("heat", 20.0), it.global_transform * Vector3(where.x, float(inside(it)[0][1]), where.y))
 			return
-	_lot_of(it).put(h, where, wide)
+	var l := _lot_of(it)
+	if l.empty() and float(h.ml) > 2.0:                      # a new meal on it
+		it.remove_meta("eaten")
+		_meals.erase(id)
+	l.put(h, where, wide)
 	_fresh[id] = 0.0
 	_dirty[id] = true
 
@@ -602,6 +606,89 @@ func _hear_fall(much: float, u: Dictionary, t: float) -> void:
 
 func _lands(id: int, h: Dictionary, where: Vector2, wide: float) -> void:
 	_arrive(id, h, where, wide)
+
+
+# ---------------------------------------------------------------- eating
+
+var _meals := {}                 # vessel id -> millilitres that were there when somebody began to eat
+
+
+## Dish asks. Rolls that lie there too speak for all of it, see DolmaStation.eats
+func eats(it: Item) -> Dictionary:
+	if it.card.get("refills", false) or lot(it) == null or lot(it).empty() or kitchen.ask("speaks_for", it):
+		return {}
+	var l := lot(it)
+	var said := {how = "pot", bites = bites(it), loose = l.loose, starch = l.starch, golden = l.mean()[1].a}
+	for o in kitchen.riders(it):                             # meat on rice
+		for p in kitchen.parts:
+			var own: Dictionary = p.eats(o) if p.has_method("eats") else {}
+			said.bites.append_array(own.get("bites", []))
+	var all := Morsels.at(kitchen)
+	if all:
+		for o in kitchen.riders(it):
+			if o.card.get("food", false):
+				said.bites.append(all.bite(o))
+	var b: Brew = _soup.brews.get(it.id) if _soup else null
+	if b and not b.empty():
+		said.brew = b
+	said.what = "soup" if b and b.amount() > (l.grams() + l.drunk) * 0.5 else "rice"
+	return said
+
+
+## what lies loose in there as one bite, see Morsel.bite. None if there is nothing
+func bites(it: Item) -> Array:
+	var l := lot(it)
+	if l == null or l.empty():
+		return []
+	var mix := {}
+	var tastes := {}
+	for k: String in l.parts:
+		if k.begins_with("~"):
+			tastes[k.substr(1)] = l.parts[k]
+		else:
+			mix[k] = l.parts[k]
+	if l.oil > 0.0:
+		mix.dihn = l.oil * 0.92
+	var brown: float = maxf(l.mean()[1].a, l.crust * 0.25)
+	return [{kind = l.kind(), grams = Lot.weigh(mix), size = 0.007, done = l.done, brown = brown, black = smoothstep(Browning.DARK, Browning.COAL, l.crust) * 0.6, dry = 1.0 - smoothstep(0.55, 0.9, l.drunk / maxf(l.thirst(), 0.1)) if l.thirst() > 0.0 else 0.0,
+			gave = 0.0, fine = 0.0, how = "pot" if l.done > 0.05 else "", tastes = tastes, soaked = {water = l.drunk}, mix = mix, heat = l.heat}]
+
+
+## Somebody eats from it: 0 all is there, 1 all is gone. Called on every device
+func eaten_from(it: Item, share: float) -> void:
+	var l := lot(it)
+	if l == null or l.empty():
+		return
+	if not _meals.has(it.id):
+		_meals[it.id] = l.heap.ml
+	var goes := l.heap.ml - float(_meals[it.id]) * (1.0 - clampf(share, 0.0, 1.0))
+	if share > 0.97:
+		l.clear()
+	elif goes > 0.0:
+		var r := l.heap.rim.x
+		l.take(goes, Vector2(0.12 * r * sin(share * 21.0), r * (share * 1.3 - 0.75)), r * 0.6)      # from one side to the other
+	_fresh[it.id] = 0.0
+	_dirty[it.id] = true
+
+
+## what fingers bring up from there: a few grains that stick together
+func handful(it: Item) -> Node3D:
+	var l := lot(it)
+	if l == null or l.empty() or kitchen.ask("speaks_for", it):
+		return null
+	if _pinch == null:
+		_pinch = HeapView.grain(4, 46, 8, 0.0062)
+	var m := MeshInstance3D.new()
+	m.mesh = _pinch
+	var c := StandardMaterial3D.new()
+	var look := l.mean()
+	c.albedo_color = colours({parts = l.parts, share = look[0], tint = look[1], done = l.done})[4].linear_to_srgb()
+	c.roughness = 0.8
+	m.material_override = c
+	return m
+
+
+static var _pinch: ArrayMesh
 
 
 ## what something falls into that starts here and flies this way: {y, item (or none), x, z}

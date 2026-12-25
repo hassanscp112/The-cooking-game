@@ -326,7 +326,6 @@ func _do(c: String) -> void:
 				r.seed = float(i % 2) + fmod(i * 0.377, 0.97)
 				r.tight = float(w[2]) if w.size() > 2 else 0.2
 				r.fill = Lot.handful({rice = 17.0, lamb = 17.0, onion = 5.0, parsley = 1.0, dill = 0.6, tomato_paste = 1.6, "~salt" = 0.36})
-				r.salt = 0.36
 				if w.size() > 3:                             # pack N tight cooked
 					r.skin = float(w[3])
 					r.done = float(w[3])
@@ -409,6 +408,28 @@ func _do(c: String) -> void:
 			(main.kitchen.get_node("Liquids") as Liquids).fill(thing(w[1]), {w[2]: float(w[3])}, float(w[4]))
 		"fire":                                             # fire 0..1: the clay stove's door
 			DolmaStation.at(main.kitchen).goal = float(w[1])
+		"dish":                                             # dish THING: what somebody who eats it would say
+			var di := Dish.of(main.kitchen, thing(w[1]))
+			var short := func(d: Dictionary) -> String: return ", ".join(d.keys().filter(func(k: String) -> bool: return d[k] >= 0.03).map(func(k: String) -> String: return "%s %.2f" % [k, d[k]]))
+			if di:
+				print("SAY dish ", w[1], ": ", di.what, " ", di.word, " bad '", di.bad, "' ", roundi(di.grams), " g, ", roundi(di.heat), " deg, raw ", snappedf(di.raw, 0.01), " right ", snappedf(di.right, 0.01), " over ", snappedf(di.over, 0.01), " burnt ", snappedf(di.burnt, 0.01), " dry ", snappedf(di.dry, 0.01), " fills ", snappedf(di.fills, 0.01), " biggest ", snappedf(di.biggest, 0.1))
+				print("SAY   tastes ", short.call(di.taste), "; of ", short.call(di.kinds))
+			else:
+				print("SAY dish ", w[1], ": nothing to eat")
+		"eaten":                                            # eaten THING SHARE: so much of it is gone. What fingers bring up from it hangs over it
+			for old in get_tree().get_nodes_in_group("fingers"):
+				old.queue_free()
+			var up: Node3D
+			for part in main.kitchen.parts:
+				if up == null and part.has_method("handful"):
+					up = part.handful(thing(w[1]))
+			for part in main.kitchen.parts:
+				if part.has_method("eaten_from"):
+					part.eaten_from(thing(w[1]), float(w[2]))
+			if up:
+				up.add_to_group("fingers")
+				add_child(up)
+				up.global_position = thing(w[1]).global_position + Vector3(0, 0.14, 0)
 		"fast":                                             # fast X: time runs X times as fast
 			Engine.time_scale = float(w[1])
 		"lot":                                              # lot VESSEL: what the rice in it is like

@@ -377,6 +377,7 @@ func _serve(v: Item, to: Item, whose: PackedFloat32Array, yaw: float) -> void:
 	var q := pack_of(to)
 	if q.empty():
 		to.remove_meta("eaten")                              # a new meal on it
+		_meals.erase(to.id)
 		q.heat = p.heat
 		q.crust = p.crust
 	q.serve_up(out, yaw)
@@ -458,6 +459,71 @@ func _spilling(dt: float) -> void:
 		if to and float(Grains.inside(to)[-1][0]) < 0.07:
 			to = null
 		tell_pot(v, "spill", [to.id if to else -1, randi() % 100000, maxi(1, ceili(packs[id].what.size() * 0.16))])
+
+
+# ---------------------------------------------------------------- eating
+
+var _meals := {}                 # vessel id -> how many pieces there were when somebody began to eat
+
+
+## Dish asks: every roll is a bite, with everything that is round it, in it and soaked up by it. Loose rice beside them counts too
+func eats(v: Item) -> Dictionary:
+	var p: Pack = packs.get(v.id)
+	if p == null or p.empty():
+		return {}
+	var bites := p.what.map(func(w: Wrap) -> Dictionary: return w.bite(p.heat))
+	var g := Grains.at(kitchen)
+	if g:
+		bites.append_array(g.bites(v))
+	return {what = "dolma", how = "pot", bites = bites, brew = _soup().brews.get(v.id) if _soup() else null}
+
+
+## Grains ask: rolls lie on it, so what I say about it goes for the rice beside them too
+func speaks_for(v: Item) -> bool:
+	return packs.has(v.id) and not packs[v.id].empty()
+
+
+## Somebody eats from it: 0 all is there, 1 all is gone. Called on every device
+func eaten_from(v: Item, share: float) -> void:
+	var p: Pack = packs.get(v.id)
+	if p == null:
+		return
+	if not _meals.has(v.id):
+		_meals[v.id] = p.what.size()
+	var left := ceili(int(_meals[v.id]) * (1.0 - clampf(share, 0.0, 1.0)) - 0.001)
+	if left >= p.what.size():
+		return
+	while p.what.size() > left:                              # from the top
+		p.what.pop_back()
+		p.at.pop_back()
+	p.heights()
+	p.changed = true
+	if p.empty():
+		_forget(v.id)
+		return
+	_bedding(v)
+
+
+## what fingers bring up from there: the next piece as it is
+func handful(v: Item) -> Node3D:
+	var p: Pack = packs.get(v.id)
+	if p == null or p.empty():
+		return null
+	var w: Wrap = p.what.back()
+	var box := AABB(Vector3.ONE * -0.1, Vector3.ONE * 0.2)
+	if w.rolled():
+		var s := WrapsView.new(1, true)
+		s.dress(w.fill)
+		s.put(0, Transform3D(Basis(), Vector3(0, -w.girth(), Wrap.LONG * w.scale())), w, 1.0 + w.tight)
+		s.count(1)
+		s.room(box)
+		return s
+	var c := VegView.new(1, true)
+	c.dress(w.fill)
+	c.put(0, Transform3D(), w)
+	c.count(1)
+	c.room(box)
+	return c
 
 
 # ---------------------------------------------------------------- cooking
@@ -712,6 +778,7 @@ func _clear() -> void:
 
 func _forget(id: int) -> void:
 	packs.erase(id)
+	_meals.erase(id)
 	if _views.has(id) and is_instance_valid(_views[id]):
 		_views[id].queue_free()
 	_views.erase(id)

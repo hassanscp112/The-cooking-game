@@ -437,12 +437,12 @@ func cooked() -> Array:
 	for i in what.size():
 		for k: String in COOKED:
 			b.append(clampi(roundi(float(what[i].get(k)) * 100.0), 0, 255))
-		g.append_array([what[i].drunk, what[i].salt, at[i].origin.y])
+		g.append_array([what[i].drunk, at[i].origin.y])
 	return [b, g]
 
 
 func cook_as(b: PackedByteArray, g: PackedFloat32Array) -> void:
-	if b.size() != what.size() * COOKED.size() or g.size() != 5 + what.size() * 3:
+	if b.size() != what.size() * COOKED.size() or g.size() != 5 + what.size() * 2:
 		return
 	for x in g:
 		if not is_finite(x):
@@ -455,9 +455,11 @@ func cook_as(b: PackedByteArray, g: PackedFloat32Array) -> void:
 	for i in what.size():
 		for k in COOKED.size():
 			what[i].set(COOKED[k], b[i * COOKED.size() + k] / 100.0)
-		what[i].drunk = g[5 + i * 3]
-		what[i].salt = g[6 + i * 3]
-		at[i].origin.y = clampf(g[7 + i * 3], 0.0, 0.5)
+		var more := g[5 + i * 2] / maxf(what[i].drunk, 0.01)
+		for k: String in what[i].soaked:
+			what[i].soaked[k] *= more
+		what[i].drunk = g[5 + i * 2]
+		at[i].origin.y = clampf(g[6 + i * 2], 0.0, 0.5)
 	_grown = _thick()
 	heights()
 	changed = true

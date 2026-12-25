@@ -160,7 +160,6 @@ func does(what: String, a: Array, who: int) -> void:
 				var l := Lot.look_of(parts)
 				w.fill = {parts = parts, ml = minf(w.ml() + a[2], 160.0), share = l[0], tint = l[1]}
 				_dye(w.fill)
-				w.salt = parts.get("~salt", 0.0)
 		"roll":                                              # [how far]
 			if a.size() == 1 and a[0] is float and is_finite(a[0]):
 				goal = clampf(a[0], 0.0, 1.4)

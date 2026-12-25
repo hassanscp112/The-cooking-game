@@ -10,13 +10,13 @@ var skin := 0.0                  # how far the leaf is: 0 raw, 1 soft, 2 falls a
 var done := 0.0                  # the rice in it
 var meat := 0.0                  # and the meat
 var drunk := 0.0                 # grams of sauce it drank
-var salt := 0.0                  # grams that came with it
+var soaked := {}                 # what that was: {sour_red = 9, water = 2, ~salt = 0.1 ...}
 var sauce := 0.0                 # how much it shines
 var black := 0.0                 # see Browning
 var burst := 0.0                 # 0 whole .. 1 open
 var open := 0.0                  # a vegetable: 1 when its inside is out
 
-const KEEP := ["tight", "seed", "skin", "done", "meat", "drunk", "salt", "sauce", "black", "burst", "open"]
+const KEEP := ["tight", "seed", "skin", "done", "meat", "drunk", "sauce", "black", "burst", "open"]
 const CUPS := ["zucchini", "aubergine", "pepper", "tomato"]                       # they stand, are cut open and get a cap
 const SHELL := 0.74              # an onion's shell is so much smaller than a vine leaf
 ## [half as long, half as thick] in metres, and how many millilitres go in
@@ -102,19 +102,50 @@ func rice() -> float:
 
 
 func grams() -> float:
-	return Lot.weigh(fill.get("parts", {})) + drunk + (5.0 if rolled() else 40.0 if kind == "rib" else 30.0)
+	return Lot.weigh(fill.get("parts", {})) + drunk + float(hull()[1])
+
+
+## the leaf, shell or vegetable round it, or the whole rib: what it is called in the larder, and its grams
+func hull() -> Array:
+	return ["vine_leaf" if kind == "leaf" else "lamb_ribs" if kind == "rib" else kind, 5.0 if kind == "leaf" else 9.0 if kind == "onion" else 40.0 if kind == "rib" else 34.0]
+
+
+## it drinks: `ml` of what stands in the pot, `what` is one millilitre of that
+func drink(ml: float, of_what: Dictionary) -> void:
+	drunk += ml
+	for k: String in of_what:
+		soaked[k] = float(soaked.get(k, 0.0)) + float(of_what[k]) * ml
+
+
+## everything for whoever eats it, see Morsel.bite
+func bite(heat: float) -> Dictionary:
+	var h := hull()
+	var mix := {h[0]: h[1]}
+	var tastes := {}
+	var parts: Dictionary = fill.get("parts", {})
+	for k: String in parts:
+		if k.begins_with("~"):
+			tastes[k.substr(1)] = parts[k]
+		else:
+			mix[k] = float(mix.get(k, 0.0)) + float(parts[k])
+	var far := minf(skin, meat)
+	if rice() > 0.0:
+		far = minf(far, done)
+	return {kind = h[0], grams = Lot.weigh(mix), size = minf(girth() * 2.0, 0.035), done = far, brown = minf(black, Browning.DARK) * 0.6, black = 0.8 * smoothstep(Browning.DARK - 0.1, Browning.COAL, black),
+			dry = 1.0 - clampf(drunk / maxf(rice() * 0.9, 0.1), 0.0, 1.0) if rice() > 0.0 else 0.0, gave = 0.0, fine = 0.0, how = "pot", tastes = tastes, soaked = soaked, mix = mix, heat = heat}
 
 
 func pack() -> Array:
-	return [kind, fill.get("parts", {}), fill.get("ml", 0.0), PackedFloat32Array(KEEP.map(func(k: String) -> float: return get(k)))]
+	return [kind, fill.get("parts", {}), fill.get("ml", 0.0), PackedFloat32Array(KEEP.map(func(k: String) -> float: return get(k))), soaked]
 
 
 static func from(w: Array) -> Wrap:
-	if w.size() != 4 or not w[0] is String or not w[1] is Dictionary or not w[3] is PackedFloat32Array or w[3].size() != KEEP.size() or not (w[2] is float) or not is_finite(w[2]):
+	if w.size() != 5 or not w[0] is String or not w[1] is Dictionary or not w[4] is Dictionary or not w[3] is PackedFloat32Array or w[3].size() != KEEP.size() or not (w[2] is float) or not is_finite(w[2]):
 		return null
-	for k: Variant in w[1]:
-		if not (k is String or k is StringName) or not w[1][k] is float or not is_finite(w[1][k]):
-			return null
+	for d: Dictionary in [w[1], w[4]]:
+		for k: Variant in d:
+			if not (k is String or k is StringName) or not d[k] is float or not is_finite(d[k]):
+				return null
 	if w[0] != "leaf" and w[0] != "onion" and not BODY.has(w[0]):
 		return null
 	var o := Wrap.new()
@@ -122,6 +153,7 @@ static func from(w: Array) -> Wrap:
 	if w[1]:
 		var l := Lot.look_of(w[1])
 		o.fill = {parts = w[1].duplicate(), ml = clampf(w[2], 0.0, 200.0), share = l[0], tint = l[1]}
+	o.soaked = w[4].duplicate()
 	for i in KEEP.size():
 		if not is_finite(w[3][i]):
 			return null
