@@ -24,6 +24,7 @@ class Step:
 	var file := ""
 	var way := 0
 	var part := ""               # only needed when the cart has this piece, "": always
+	var spare := false           # it may come to this, but nobody waits for it: carried away from the lantern
 
 
 var air: Environment             # the air of the camp: fog is part of the paint
@@ -157,12 +158,16 @@ func add_rest() -> void:
 				owner_of["res://" + d] = str(p.get("title"))
 	var some: Array[Step] = []
 	for f in shaders():
-		for way: int in Paints.USED.get(f.trim_prefix("res://"), Paints.ANY):
+		var ways: Array = Paints.USED.get(f.trim_prefix("res://"), Paints.ANY)
+		var more := ways.filter(func(w: int) -> bool: return w & KEY and not ways.has(w & ~KEY)).map(func(w: int) -> int: return w & ~KEY)
+		for way: int in ways + more:
 			var s := Step.new()
 			s.file = f
 			s.way = way
+			s.spare = way in more
 			s.part = owner_of.get("res://" + f.get_slice("/", 2) + "/", "")
 			some.append(s)
+	some.sort_custom(func(a: Step, b: Step) -> bool: return b.spare and not a.spare)
 	for f: String in EXTRA:
 		for way in Paints.ANY:
 			var s := Step.new()
@@ -174,7 +179,7 @@ func add_rest() -> void:
 
 
 func _needs(s: Step) -> bool:
-	return s.part == "" or kitchen == null or kitchen.has_node(s.part)
+	return not s.spare and (s.part == "" or kitchen == null or kitchen.has_node(s.part))
 
 
 ## how many this cart still waits for

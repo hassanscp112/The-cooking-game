@@ -42,16 +42,19 @@ func _drawn() -> void:
 	var now := Time.get_ticks_usec()
 	var root := OS.get_user_data_dir() + "/shader_cache"
 	var fresh := {}
+	var names := ""
 	for a in DirAccess.get_directories_at(root):
 		for b in DirAccess.get_directories_at(root + "/" + a):
 			for f in DirAccess.get_files_at(root + "/" + a + "/" + b):
-				if not _files.has(f):
-					_files[f] = true
+				var long := FileAccess.get_size(root + "/" + a + "/" + b + "/" + f)      # an entry grows with every program it gets
+				if _files.get(a + f, 28) != long:
+					_files[a + f] = long
+					names += " " + f.left(8)
 					fresh[a] = int(fresh.get(a, 0)) + 1
 	if fresh:
 		for k: String in fresh:
 			late += fresh[k]
-		print("%7.0f ms  %-40s %s" % [(now - _t) / 1000.0, _doing, fresh])
+		print("%7.0f ms  %-40s %s%s" % [(now - _t) / 1000.0, _doing, fresh, names])
 	elif now - _t > 1000.0 * maxf(60.0, 1.9 * _usual):       # stood still, and no new program: a variant of one, those are not kept
 		print("%7.0f ms  %-40s nothing new, usual %.0f" % [(now - _t) / 1000.0, _doing, _usual])
 	_usual = lerpf(_usual, minf((now - _t) / 1000.0, 1.5 * _usual + 5.0), 0.05)

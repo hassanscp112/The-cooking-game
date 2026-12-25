@@ -99,7 +99,7 @@ var prepare := false             # paint everything once before it opens, althou
 var hasty := false               # don't, although it is the real game: for pictures of the menus
 var warm := Warm.new()
 var _cover: ColorRect
-var _bar := ColorRect.new()
+var _bar: ColorRect
 
 
 func warming() -> bool:
@@ -123,9 +123,8 @@ func _cover_up() -> void:
 	cook.size = cook.texture.get_size() / get_window().get_screen_transform().get_scale()
 	cook.position = ((_cover.get_viewport_rect().size - cook.size) * 0.5).floor()
 	_cover.add_child(cook)
+	_bar = ColorRect.new()
 	_bar.color = Color(0.86, 0.45, 0.13)
-	if _bar.get_parent():
-		_bar.get_parent().remove_child(_bar)
 	_bar.size = Vector2.ZERO
 	_cover.add_child(_bar)
 

@@ -206,7 +206,8 @@ func show_hour() -> void:
 	key.light_energy = now.key_power * (1.0 - 0.75 * out * (1.0 - smoothstep(4.6, 6.0, h) * (1.0 - smoothstep(17.5, 18.5, h))))
 	for i in _hung.size():
 		_hung[i].light_energy = (0.5 if i else 0.28) * lamp(i, h)
-		_hung[i].visible = _hung[i].light_energy > 0.01
+		if _hung[i].light_energy < 0.01:                      # never hidden: without it every paint would have to be prepared once more, see core/warm.gd
+			_hung[i].light_energy = 0.0
 	for f: Array in _burns:
 		f[0].set_shader_parameter(f[1], f[2] * (lamp(f[3], h) if f[3] >= 0 else clampf((now.fire - 0.42) / 0.44, 0.0, 1.0) * Clearing.fire_glow()))
 	var warm: Vector3 = now.light
