@@ -5,7 +5,7 @@ extends "res://tests/moving.gd"
 
 
 func tests() -> Array[Callable]:
-	return [_larder, _salt, _soups, _others, _times, _in_the_pot, _crumbles, _fish, _dry_pot, _cut_in_two, _bowl, _plate, _late]
+	return [_larder, _salt, _soups, _others, _times, _in_the_pot, _crumbles, _fish, _bones, _dry_pot, _cut_in_two, _bowl, _plate, _late]
 
 
 ## a soup out of the kitchen's own numbers: `water` millilitres, {kind: grams} all cooked to `done`, and what is strewn in, in grams
@@ -305,6 +305,46 @@ func _fish() -> void:
 	check("stirred for long it falls into flakes", l.brews[v.id].grams_of("carp") > 30.0 or l.brews[v.id].thick() > 0.3, [left.size(), l.brews[v.id].everything()])
 	check("and they still taste of fish", Dish.of(k, v).taste.savoury > before * 0.7 and Dish.of(k, v).kinds.has("carp"), [before, Dish.of(k, v).taste, Dish.of(k, v).kinds])
 	for i: Item in left:
+		k.vanish(i)
+	l.stew.steams = steams
+
+
+## a marrow bone and a chicken leg make water into broth: brown, strong and a little fat. The bone never falls apart
+func _bones() -> void:
+	var v := pot()
+	var l: Liquids = k.get_node("Liquids")
+	var all := Morsels.at(k)
+	var steams := l.stew.steams
+	l.stew.steams = false
+	l.brews[v.id] = Brew.new({water = 2500.0}, 99.0)
+	var there: Array[Food] = []
+	for kind: String in ["bone", "bone", "chicken", "chicken_bone"]:
+		var f: Food = k.make(kind, k.new_id(), Transform3D(Basis(), Vector3(0.0, 1.7, 0.0)))
+		there.append(f)
+		put_in(f, v)
+		await wait(0.7)
+	await wait(1.0)
+	check("bones and the leg swim in the pot", there.all(func(o: Food) -> bool: return o.afloat and o.inside == v), there.map(func(o: Food) -> Array: return [o.kind, o.global_position, o.afloat]))
+	check("the leg is raw", Dish.of(k, v).bad == "raw", Dish.of(k, v))
+	var secs := 0
+	while secs < 400 and (all.of(there[0]).done < 1.0 or all.of(there[2]).done < 1.0):
+		secs += 1
+		l.brews[v.id].heat = 99.0
+		for i in 4:
+			l.flows[v.id].wild = 0.5
+			l.stew.step(0.25)
+			all.now += 0.25
+			all._in_pots(0.25)
+		if secs % 5 == 0:
+			await get_tree().physics_frame
+	var d := Dish.of(k, v)
+	print("     broth after %d s: %s, colour %s, %s" % [secs, d.taste, d.colour.to_html(false), l.brews[v.id].everything()])
+	check("a broth takes its time, but not for ever", secs > 60 and secs <= 200, secs)
+	var alone := Flavour.feel(Flavour.of_liquid(l.brews[v.id].parts), l.brews[v.id].amount())
+	check("the liquid alone is strong and a little fat", alone.savoury > 1.0 and alone.fatty > 0.15, alone)
+	check("nobody gets ill from it", d.bad == "", d.bad)
+	check("the bones are whole", there.all(func(o: Food) -> bool: return is_instance_valid(o) and o.inside == v))
+	for i: Item in there:
 		k.vanish(i)
 	l.stew.steams = steams
 
