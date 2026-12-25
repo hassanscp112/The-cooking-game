@@ -1,0 +1,415 @@
+extends "res://tests/moving.gd"
+## Shawarma, lying over the coals and standing before them:   godot --headless --fixed-fps 60 res://tests/shawarma.tscn [-- _shaving ...]
+## (the hands and the walking come from tests/moving.gd)
+
+const SPIT := Vector2(-5.13, 5.16)           # where a cook stands
+const TOWER := Vector2(4.20, 5.22)
+
+
+func tests() -> Array[Callable]:
+	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _pressing, _turning, _tower, _by_finger, _friends_get_it, _what_it_costs]
+
+
+## the hand turns round a handle by itself: what counts is how it is drawn
+func _process(_dt: float) -> void:
+	var h := f.hand() if c else null
+	if h and h.held:
+		_gap = maxf(_gap, h.shown.origin.distance_to(h.held.global_transform * (h.grip if h._bar.is_empty() else h._so).origin))
+
+
+func part() -> Shawarma:
+	return k.get_node("Shawarma")
+
+
+func full(mix: int, secs: float) -> Roll:
+	part().fresh_roll(0, mix, secs)
+	return part().seats[0].roll
+
+
+## of its whole outside: [brown, share that is burnt, how deep it is done]
+func skin(r: Roll) -> Array:
+	var b := 0.0
+	var burnt := 0.0
+	var deep := 0.0
+	var n := 0
+	for c in Roll.SECTORS:
+		for i in r.brown[c].size():
+			if (i % Roll.RINGS) * Roll.GAP < r.long():
+				b += r.brown[c][i]
+				burnt += float(r.brown[c][i] > 1.0)
+				deep += r.into[c][i]
+				n += 1
+	return [b / n, burnt / n, deep / n]
+
+
+func drag(by: Vector2, secs: float) -> void:
+	var t := 0.0
+	while t < secs:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		f.drag += by * get_process_delta_time() / secs
+
+
+## points at a place on the meat, seen from where one stands
+func at_meat(s: Shawarma.Seat, along: float) -> Vector3:
+	var a := (s.from + s.to) * 0.5
+	return s.point(along, a, s.roll.touch(along, a - s.angle()))
+
+
+# ------------------------------------------------------------ the roll
+
+func _a_roll() -> void:
+	var r := full(0, 0.0)
+	var red := r.kinds.count(Roll.RED)
+	check("a full one is heavy", r.kinds.size() == Roll.SLICES and r.grams() > 25000.0 and r.grams() < 60000.0, r.grams())
+	check("red meat with some tail fat", red > Roll.SLICES * 0.6 and r.kinds.count(Roll.FAT) > 4 and r.kinds.count(Roll.CHICKEN) == 0, r.kinds)
+	check("nothing more goes on", r.press(Roll.RED, 4) == 0 and r.kinds.size() == Roll.SLICES)
+	check("raw at first", skin(r)[0] < 0.05, skin(r))
+	r = full(0, 61.0)
+	var s := skin(r)
+	check("a minute with turning browns it", s[0] > 0.45 and s[0] < 0.95 and s[1] < 0.15, s)
+	r = full(1, 61.0)
+	check("chicken too", r.kinds.count(Roll.CHICKEN) > Roll.SLICES * 0.6 and skin(r)[0] > 0.45, skin(r))
+	r = full(0, 0.0)
+	var seat := part().seats[0]
+	for i in 400:
+		for c in Roll.SECTORS:
+			r.cook(0.25, seat.rises, seat.fire)
+	s = skin(r)
+	check("who doesn't turn it burns one side", s[1] > 0.10 and s[0] < 0.8, s)
+	r = full(-1, 0.0)
+	check("and it can be empty", r.kinds.is_empty() and r.grams() == 0.0)
+
+
+func _cutting_it() -> void:
+	var r := full(0, 61.0)
+	var had := r.grams()
+	var d := r.touch(0.4, 1.0) - 0.008
+	var got := r.cut(0.2, 0.6, 1.0, d, d)
+	check("a cut takes some off", got.grams() > 40.0, got.grams())
+	check("the roll loses what the knife gets", absf(had - r.grams() - got.grams()) < maxf(2.0, got.grams() * 0.12), [had - r.grams(), got.grams()])
+	check("mostly the brown outside", got.brown > 0.35 and got.raw < 0.3, [got.brown, got.raw])
+	check("the same place again gives nothing", r.cut(0.2, 0.6, 1.0, d, d).volume < got.volume * 0.02)
+	var deep := r.cut(0.2, 0.6, 1.0, d - 0.03, d - 0.03)
+	check("too deep is raw meat", deep.raw > 0.4, deep.raw)
+	var one := Roll.new()
+	one.unpack(bytes_to_var(var_to_bytes(r.pack())))
+	check("a friend who comes late gets the cut roll", absf(one.touch(0.4, 1.0) - r.touch(0.4, 1.0)) < 0.001 and absf(one.grams() - r.grams()) < 30.0, [one.grams(), r.grams()])
+	one.free()
+
+
+## Hassan: "mostly smaller (shorter) with some bigger ones"
+func _short_ones() -> void:
+	var short := 0
+	var big := 0
+	for i in 1000:
+		var l := Shawarma._breaks_at((i + 0.5) / 1000.0)
+		short += int(l < 0.053)
+		big += int(l > 0.10)
+	check("mostly short pieces with some big ones", short > 650 and big > 30 and big < 120, [short, big])
+
+
+# ------------------------------------------------------------ with the mouse
+
+func take_knife(nth: int, at: Vector2) -> Item:
+	var it := k.thing(Shawarma.FIRST + nth)
+	await stand(at.x, at.y, it.global_position)
+	f.look_to(it.global_transform * Vector3(0, 0, 0.05))
+	await wait(0.15)
+	await click()
+	await wait(0.7)
+	check("one click takes the long knife", f.hand().held == it, f.hand().held)
+	return it
+
+
+func _shaving() -> void:
+	var w := part()
+	var s := w.seats[0]
+	full(0, 61.0)
+	await take_knife(0, SPIT)
+	f.look_to(at_meat(s, 0.4))
+	await wait(0.5)
+	check("the knife knows what it is for", f.job == "shave", f.job)
+	var had := s.roll.grams()
+	f.grip = true
+	await wait(0.1)
+	for i in 3:
+		await drag(Vector2(0.45, 0), 0.7)
+		await drag(Vector2(-0.45, 0), 0.4)
+	f.grip = false
+	await wait(1.5)
+	var lost := had - s.roll.grams()
+	check("drawing it along the meat shaves", lost > 30.0, lost)
+	check("and what comes off lies in the pan", s.pile.grams > lost * 0.75 and s.pile.grams < lost * 1.2, [s.pile.grams, lost])
+	var short := 0
+	for one in s.pile.strips:
+		short += int(one[Strips.LONG] < 0.055)
+	check("in many pieces, most of them short", s.pile.strips.size() > 8 and short > s.pile.strips.size() * 0.6, [s.pile.strips.size(), short])
+	check("no hand is torn off", _gap < 0.03, _gap)
+	f.look_to(s.on.stones.global_position if s.on.stones is Node3D else s.on.global_position)
+	await wait(0.4)
+	await click()
+	await wait(0.8)
+
+
+func _handful_of_it() -> void:
+	var w := part()
+	var s := w.seats[0]
+	if s.pile.grams < 260.0:
+		var i := 0
+		while s.pile.grams < 400.0:
+			i += 1
+			var lo := fmod(i * 0.618, 1.0)
+			s.pile.add(PackedFloat32Array([0.03 + 0.03 * lo, 0.028, 0.6, 0.7, 0.0, 0.1, 0.05, lo]), lerpf(-0.2, 0.2, lo), lerpf(-0.03, 0.03, fmod(lo * 7.0, 1.0)))
+		w._show_pile(s)
+	var had := s.pile.grams
+	await stand(SPIT.x, SPIT.y, s.pan.global_position)
+	await wait(0.3)
+	check("an empty hand wants to go in", f.job == "take" or f.job == "grab", f.job)
+	f.grip = true
+	await wait(0.9)
+	f.grip = false
+	await wait(0.4)
+	var it := f.hand().held as Shavings
+	check("and takes a handful out", it != null, f.hand().held)
+	if it == null:
+		return
+	check("it weighs what the pan lost", absf(had - s.pile.grams - it.grams()) < 1.0 and it.grams() > 60.0 and it.grams() < 200.0, [had - s.pile.grams, it.grams()])
+	var d := Dish.of(k, it)
+	check("it can be eaten", not d.is_empty() and d.what == "shawarma" and d.bad == "", d)
+	var more := w.handful(s, s.pan.global_position)
+	var both := it.grams() + more.grams()
+	w.join(more, it)
+	await wait(0.1)
+	check("two handfuls make one heap", absf(it.grams() - both) < 1.0 and not is_instance_valid(more), it.grams())
+	var one: Shavings = k.make("shavings", k.new_id(), Transform3D(Basis(), Vector3(0, 1.2, 0.3)))
+	one.unpack(bytes_to_var(var_to_bytes(it.pack())))
+	check("a friend sees the same heap", absf(one.grams() - it.grams()) < 1.0 and one.pile.strips.size() == it.pile.strips.size(), one.grams())
+	k.vanish(one)
+
+
+## so much shaved meat lies in this pan
+func fill_pan(s: Shawarma.Seat, grams: float) -> void:
+	for i in 200:
+		if s.pile.grams < grams:
+			var lo := fmod(i * 0.618, 1.0)
+			s.pile.add(PackedFloat32Array([Shawarma._breaks_at(lo), 0.028, 0.6, 0.7, 0.0, 0.1, 0.05, lo]), lerpf(-0.2, 0.2, lo), lerpf(-0.03, 0.03, fmod(lo * 7.0, 1.0)))
+	part()._show_pile(s)
+
+
+func a_bread(at: Vector3) -> Flatbread:
+	return k.make("flatbread", k.new_id(), Transform3D(Basis(Vector3.UP, 1.2), at))
+
+
+func _into_a_bread() -> void:
+	var w := part()
+	var s := w.seats[0]
+	for h in c.hands:
+		if h.held:
+			k.vanish(h.held)
+	await wait(0.3)
+	fill_pan(s, 400.0)
+	_gap = 0.0
+	await stand(-1.10, -1.15, Vector3(-1.115, Kitchen.TOP + 0.05, -0.46))
+	await wait(0.2)
+	await click()
+	await wait(0.8)
+	var b := f.hand().held as Flatbread
+	check("a bread comes along from the pile", b != null, f.hand().held)
+	if b == null:
+		return
+	await stand(SPIT.x, SPIT.y, s.pan.global_position)
+	await wait(0.4)
+	check("with a bread in the hand the pan means: fill it", f.job == "fill", f.job)
+	var had := s.pile.grams
+	await click()
+	await wait(1.6)
+	var into := Bundle.grams_in(b)
+	check("the other hand has put a handful into it", into > 60.0 and f.other().held == null and f.hand().held == b, [into, f.other().held])
+	check("just what the pan lost", absf(had - s.pile.grams - into) < 1.0, [had - s.pile.grams, into])
+	var bu: Bundle = w._bundles.get(b.id)
+	check("one sees it there", bu != null and bu._drawn.many == bu.pile.strips.size() and bu.pile.strips.size() > 8, bu.pile.strips.size() if bu else -1)
+	check("it is bent up round the meat, and still open", b.how == "wrap" and b.roll.w > 0.4 and b.roll.w < 0.9, [b.how, b.roll])
+	await click()
+	await wait(1.6)
+	check("a second handful goes in too", Bundle.grams_in(b) > into + 50.0 and Bundle.grams_in(b) <= Bundle.MOST, Bundle.grams_in(b))
+	check("then it is full", not w.room_in(b, Shavings.HANDFUL) and f.job == "full", f.job)
+	await click()
+	await wait(0.4)
+	check("one more press doesn't throw it away", f.hand().held == b, f.hand().held)
+	var d := Dish.of(k, b)
+	check("whoever eats it tastes meat and bread", d.get("bad", "?") == "" and d.has("grams") and d.grams > Bundle.grams_in(b) + 60.0, d)
+	check("no hand is torn off the bread", _gap < 0.03, _gap)
+	b.holders[0].cook.kitchen.release(f.hand())
+	k.vanish(b)
+	var lies := a_bread(Vector3(-0.40, Kitchen.TOP + 0.04, 0.50))
+	await wait(0.6)
+	var one := w.handful(s, s.pan.global_position)
+	k.grab(f.hand(), one, one.easy_grip(1.0, Vector3.ZERO, Vector3.BACK))
+	await stand(-0.40, 1.35, lies.global_position)
+	await wait(0.5)
+	check("a handful can go on to a bread that lies there", f.job == "fill" and f.over == lies, [f.job, f.over])
+	var g := one.grams()
+	await click()
+	await wait(1.2)
+	check("and there it is", absf(Bundle.grams_in(lies) - g) < 1.0 and f.hand().held == null, [Bundle.grams_in(lies), g, f.hand().held])
+	f.look_to(lies.global_position + Vector3.UP * 0.01)
+	await wait(0.4)
+	check("a bare hand folds it", f.job == "fold", f.job)
+	f.grip = true
+	await wait(0.1)
+	await drag(Vector2(0, -0.6), 0.8)
+	f.grip = false
+	await wait(0.8)
+	check("shut all round", lies.shut() and lies.roll.w > 0.95, lies.roll)
+	bu = w._bundles.get(lies.id)
+	var out := 0
+	for i in bu._drawn.many:
+		var p := bu._drawn.multimesh.get_instance_transform(i).origin
+		out += int(absf(p.x) > lies.shown.y * 0.5 or p.y > lies.shown.z + 0.004 or p.y < -0.002)
+	check("no meat looks out at its sides", out == 0, out)
+	lies.eaten_to(0.5)
+	await wait(0.2)
+	check("half eaten, half the meat is gone", bu._drawn.many < bu.pile.strips.size() * 0.75 and bu._drawn.many > bu.pile.strips.size() * 0.25, [bu._drawn.many, bu.pile.strips.size()])
+	k.vanish(lies)
+	await wait(0.2)
+	_gap = 0.0                                               # the handful came into the hand by itself, from far away
+
+
+func _pressing() -> void:
+	var w := part()
+	var s := w.seats[0]
+	full(0, 0.0)
+	w.fresh_roll(0, -1, 0.0)
+	var red: Slices = k.thing(w._lies[0])
+	await stand(SPIT.x, SPIT.y, red.global_position)
+	f.look_to(red.global_position + Vector3.UP * 0.08)
+	await wait(0.2)
+	await click()
+	await wait(0.9)
+	check("both hands take a stack of slices", f.hand().held == red and f.other().held == red, [f.hand().held, f.other().held])
+	var had := red.kinds.size()
+	f.look_to(s.point(0.05, (s.from + s.to) * 0.5, 0.03))
+	await wait(0.6)
+	check("it can go on to the bare sheesh", f.job == "press", f.job)
+	f.grip = true
+	await wait(0.2)
+	for i in 3:
+		await drag(Vector2(0.25, 0), 0.35)
+		await drag(Vector2(-0.25, 0), 0.30)
+	await wait(1.5)
+	f.grip = false
+	await wait(0.4)
+	var on := s.roll.kinds.size()
+	check("pushing presses slices on", on >= 8, on)
+	check("and they are gone from the stack", red.kinds.size() + on == had if is_instance_valid(red) else on == had, [had, on])
+
+
+func _turning() -> void:
+	var on := part().seats[0].on
+	full(0, 0.0)
+	on.speed = 0.0
+	var was := on.angle
+	for i in 30:
+		on.shove(1.0, 1.0 / 60)
+		await get_tree().process_frame
+	await wait(1.0)
+	check("a push turns it, meat and all", absf(on.angle - was) > 0.2 and is_equal_approx(part().seats[0].angle(), on.angle), [was, on.angle])
+
+
+func _tower() -> void:
+	var w := part()
+	var s := w.seats[1]
+	check("the other one stands upright", s.stands() and absf(s.along().y) > 0.99, s.along())
+	check("with chicken", s.roll.kinds.count(Roll.CHICKEN) > Roll.SLICES / 2, s.roll.kinds.count(Roll.CHICKEN))
+	w.fresh_roll(1, 1, 61.0)
+	s.pile.clear()
+	w._show_pile(s)
+	await take_knife(1, TOWER)
+	f.look_to(at_meat(s, 0.5))
+	await wait(0.5)
+	check("the knife fits the tower too", f.job == "shave", f.job)
+	var had := s.roll.grams()
+	f.grip = true
+	await wait(0.1)
+	for i in 3:
+		await drag(Vector2(0, 0.4), 0.7)
+		await drag(Vector2(0, -0.4), 0.4)
+	f.grip = false
+	await wait(1.5)
+	check("from top to bottom it shaves", had - s.roll.grams() > 30.0 and s.pile.grams > 15.0, [had - s.roll.grams(), s.pile.grams])
+	check("and no hand is torn off there", _gap < 0.03, _gap)
+
+
+# ------------------------------------------------------------ with a finger
+
+func _by_finger() -> void:
+	main.hud.touch = true
+	main.hud.cooking(true)
+	var w := part()
+	var s := w.seats[0]
+	full(0, 61.0)
+	var it := k.thing(Shawarma.FIRST)
+	if not it.shelved:
+		k.go_home(it)
+	await stand(SPIT.x, SPIT.y, it.global_position)
+	var p := _on_glass(it.global_transform * Vector3(0, 0, 0.05))
+	_finger(0, p, 1)
+	await wait(0.08)
+	_finger(0, p, -1)
+	await wait(0.8)
+	check("a tap takes the long knife", f.hand().held == it, f.hand().held)
+	f.look_to(at_meat(s, 0.4))
+	await wait(0.3)
+	var had := s.roll.grams()
+	p = _on_glass(at_meat(s, 0.4))
+	_finger(0, p, 1)
+	await wait(0.35)
+	for i in 3:
+		await _drag(0, p, p + Vector2(main.view.size.y * 0.35, 0), 0.7)
+		await _drag(0, p + Vector2(main.view.size.y * 0.35, 0), p, 0.4)
+	_finger(0, p, -1)
+	await wait(1.2)
+	check("a finger along the meat shaves", had - s.roll.grams() > 30.0, had - s.roll.grams())
+	main.hud.touch = false
+
+
+# ------------------------------------------------------------ friends, and the phone
+
+func _friends_get_it() -> void:
+	var w := part()
+	full(0, 61.0)
+	var s := w.seats[0]
+	var r := s.roll
+	r.cut(0.1, 0.5, 2.0, 0.13, 0.13)
+	var roll := r.pack()
+	var pile := s.pile.pack()
+	print("told: a roll %d bytes, its pan with %d g %d, a part of the roll %d, what everybody gets at the door %d" % [roll.size(), s.pile.grams, pile.size(), r.pack_sector(0).size(), var_to_bytes(w.pack()).size()])
+	check("not too much to tell", r.pack_sector(0).size() < 1100 and roll.size() < 8000 and var_to_bytes(w.pack()).size() < 300, roll.size())
+	var brown: float = skin(r)[0]
+	var grams := r.grams()
+	r.clear()
+	w._say_roll(0, roll)
+	w._say_pile(0, pile)
+	check("who comes late sees the same", absf(skin(r)[0] - brown) < 0.02 and absf(r.grams() - grams) < 40.0, [brown, skin(r)[0], grams, r.grams()])
+
+
+func _what_it_costs() -> void:
+	var w := part()
+	var r := full(0, 30.0)
+	var t := Time.get_ticks_usec()
+	for i in 160:
+		r.cook(0.25, w.seats[0].rises, w.seats[0].fire)
+	var a := (Time.get_ticks_usec() - t) / 160000.0
+	t = Time.get_ticks_usec()
+	for i in 200:
+		var d := 0.140 - i * 0.0004
+		r.cut(0.003 * i, 0.003 * i + 0.006, 1.0, d, d)
+	var b := (Time.get_ticks_usec() - t) / 200000.0
+	t = Time.get_ticks_usec()
+	for i in 60:
+		r._new_shape = true
+		r._new_skin = true
+		r._process(0.016)
+	print("cost: cooking one part %.3f ms, a bit of a cut %.3f ms, showing it %.3f ms" % [a, b, (Time.get_ticks_usec() - t) / 60000.0])
+	check("cheap enough", a < 1.0 and b < 1.0)

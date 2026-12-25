@@ -8,6 +8,7 @@ extends RefCounted
 ## yellow (saffron, turmeric), red (tomato), wet, brown (from the hot floor). They travel with what slides and blend.
 
 const N := 22                    # columns from side to side
+const GROUND := 0.006            # so thick is the layer that turns golden on a hot floor
 const LEAST := 0.0004            # metres: less than this is nothing
 
 var wall := []                   # inside of the vessel [radius, height] from its floor to its rim
@@ -23,8 +24,10 @@ var ran := {}                    # what went over the lip in the last run(): {ml
 var awake := 0.0                 # seconds it still has to be looked at
 var changed := true              # the picture is old
 var plain := true                # the same everywhere: nothing to blend
+var skin := false                # it was turned over: the brown is only on top, and a scoop takes it away with it
 var shut := false                # nothing gets over the rim: a lid is on it, or somebody else decides
 var _odd := false
+var _turn := 0
 var _inside := PackedByteArray()
 var _px := PackedFloat32Array()
 
@@ -45,7 +48,7 @@ func _init(walls: Array) -> void:
 	for i in N * N:
 		var r := Vector2(_px[i % N], _px[i / N]).length()
 		_inside[i] = int(r < rim.x)
-		low[i] = floor_at(r) if r < rim.x else rim.y        # also where the vessel is wider lower down
+		low[i] = floor_at(minf(r, rim.x - cell * 0.40)) if r < rim.x else rim.y        # also where the vessel is wider lower down
 		h[i] = low[i]
 		share[i] = Color(1, 0, 0, 0)
 		tint[i] = Color(0, 0, 0, 0)
@@ -135,6 +138,20 @@ func add(more: float, at: Vector2, wide: float, what := Color(1, 0, 0, 0), colou
 	awake = maxf(awake, 1.2)
 
 
+## something wet and colourful runs over it there
+func stain(at: Vector2, wide: float, colour: Color) -> void:
+	plain = false
+	changed = true
+	for v in N:
+		for u in N:
+			var i := v * N + u
+			if _inside[i] == 0 or h[i] - low[i] < LEAST:
+				continue
+			var d := Vector2(_px[u], _px[v]).distance_to(at) / wide
+			if d < 1.0:
+				tint[i] = (tint[i] + colour * ((1.0 - d * d) * (1.0 - d * d))).clamp()
+
+
 func _wipe(what: Color, colour: Color) -> void:
 	plain = true
 	share.fill(what)
@@ -144,7 +161,7 @@ func _wipe(what: Color, colour: Color) -> void:
 ## so much of it is taken out here. Returns what came along: {ml, share, tint}
 func dig(want: float, at: Vector2, wide: float) -> Dictionary:
 	want = minf(want, ml)
-	var out := {ml = 0.0, share = Color(0, 0, 0, 0), tint = Color(0, 0, 0, 0)}
+	var out := {ml = 0.0, share = Color(0, 0, 0, 0), tint = Color(0, 0, 0, 0), ground = 0.0}
 	if want <= 0.0:
 		out.share = Color(1, 0, 0, 0)
 		return out
@@ -165,13 +182,22 @@ func dig(want: float, at: Vector2, wide: float) -> Dictionary:
 			for s: Array in some:
 				var i: int = s[0]
 				var q := minf(h[i] - low[i], s[1] / all * due / per)
+				var had := h[i] - low[i]
 				h[i] -= q
 				out.ml += q * per
 				out.share += share[i] * q * per
-				out.tint += tint[i] * q * per
+				var c := tint[i]
+				if skin and c.a > 0.0:                               # a golden sheet comes off, white rice is under it
+					var off := minf(1.0, q / 0.005)
+					plain = false
+					tint[i].a = c.a * (1.0 - off)
+					c.a = c.a * off * minf(0.005 / maxf(q, 0.0005), 1.0)
+				out.tint += c * q * per
+				out.ground += (maxf(0.0, GROUND - had + q) - maxf(0.0, GROUND - had)) * per
 		if out.ml > want * 0.98:
 			break
 		r *= 1.7
+	out.ground /= maxf(out.ml, 0.001)
 	if out.ml > 0.0:
 		out.share /= out.ml
 		out.tint /= out.ml
@@ -212,15 +238,24 @@ func run(up: Vector3, dt: float) -> bool:
 	var gone_share := Color(0, 0, 0, 0)
 	var gone_tint := Color(0, 0, 0, 0)
 	var moved := 0.0
-	_odd = not _odd
+	_turn = (_turn + 1) % 4
+	_odd = _turn % 2 == 0
+	var cross := _turn >= 2
+	if cross:
+		lim *= 1.414
 	var uy := up.y
 	for k in N * N:
 		var i := N * N - 1 - k if _odd else k
 		var x := i % N
-		for way in 2:
+		for way in 2:                                        # to its neighbours, and every other time across: a heap is round, not square
 			var j: int
 			var side: float
-			if way == 0:
+			if cross:
+				if i >= N * (N - 1) or (x == N - 1 if way == 0 else x == 0):
+					continue
+				j = i + N + (1 if way == 0 else -1)
+				side = sz + (sx if way == 0 else -sx)
+			elif way == 0:
 				if x == N - 1:
 					continue
 				j = i + 1
@@ -281,8 +316,45 @@ func run(up: Vector3, dt: float) -> bool:
 	return moved > 0.0
 
 
+## Turned over out of another vessel: what lay there stands here now, upside down, as one block. `brown`: how its floor was, the top now
+func mold(from: Mass, turn: Basis, much: float, brown: float) -> void:
+	clear()
+	var deep := 0.0
+	var n := 0
+	for i in N * N:
+		if from.h[i] - from.low[i] > LEAST:
+			deep += from.h[i] - from.low[i]
+			n += 1
+	deep /= maxi(n, 1)
+	var all := 0.0
+	for i in N * N:
+		if _inside[i] == 0:
+			continue
+		var q := turn.inverse() * Vector3(_px[i % N], 0, _px[i / N])
+		var r := Vector2(q.x, q.z).length()
+		if r > from.rim.x + cell * 0.35:
+			continue
+		var edge := clampf((from.rim.x + cell * 0.35 - r) / cell, 0.0, 1.0)
+		var k := q * minf(1.0, (from.rim.x - from.cell) / maxf(r, 0.001))
+		var d := lerpf(from.deep_at(k.x, k.z), deep, 0.75) * edge
+		h[i] = low[i] + d
+		var j := clampi(roundi(k.z / from.cell + (N - 1) * 0.5), 0, N - 1) * N + clampi(roundi(k.x / from.cell + (N - 1) * 0.5), 0, N - 1)
+		share[i] = from.share[j]
+		tint[i] = from.tint[j]
+		tint[i].a = maxf(tint[i].a, brown)
+		all += d
+	plain = false
+	skin = true
+	ml = all * _per()
+	if ml > 0.5:
+		swell(much)
+	awake = 0.0
+	changed = true
+
+
 func clear() -> void:
 	ml = 0.0
+	skin = false
 	for i in N * N:
 		h[i] = low[i]
 	changed = true

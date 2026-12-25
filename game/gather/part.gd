@@ -42,9 +42,7 @@ var drinks := {
 	truffle = {colour = Color(0.48, 0.32, 0.17), tint = 7.0, thick = 0.3, fat = 0.3, cloud = 0.7},
 	wild_garlic = {colour = Color(0.60, 0.58, 0.20), tint = 6.0, thick = 0.3, fat = 0.0, cloud = 0.5},
 	sorrel = {colour = Color(0.60, 0.55, 0.17), tint = 8.0, thick = 0.8, fat = 0.0, cloud = 0.7},
-	mint = {colour = Color(0.62, 0.58, 0.24), tint = 4.0, thick = 0.1, fat = 0.0, cloud = 0.3},
 	thyme = {colour = Color(0.52, 0.45, 0.18), tint = 4.0, thick = 0.1, fat = 0.0, cloud = 0.3},
-	sumac = {colour = Color(0.70, 0.26, 0.14), tint = 9.0, thick = 0.2, fat = 0.0, cloud = 0.5},
 }
 
 const DARK := Color(0.20, 0.11, 0.05)
