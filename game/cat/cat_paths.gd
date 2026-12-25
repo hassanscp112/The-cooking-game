@@ -114,9 +114,18 @@ func best(cost: Callable, more: Callable, tries := 400) -> Vector2:
 	return found
 
 
-## does something stand between these eyes and a kitten that sits here?
-func hidden(p: Vector2, eyes: Vector3) -> bool:
-	return not space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, Vector3(p.x, Kitchen.TOP + 0.13, p.y), 1 | Item.LAYER)).is_empty()
+const SHOWN := [Vector2(0, 0.21), Vector2(-0.055, 0.17), Vector2(0.055, 0.17), Vector2(0, 0.12), Vector2(0, 0.07)]      # its head, both its cheeks, its chest and its paws: to the side and up
+const LIES := [Vector2(-0.07, 0.11), Vector2(0, 0.12), Vector2(0.07, 0.11), Vector2(-0.07, 0.04), Vector2(0.07, 0.04)]          # and when it lies
+
+
+## how much of a kitten that sits here these eyes don't see, because something stands before it: 0 to 1
+func hidden(p: Vector2, eyes: Vector3, lying := false) -> float:
+	var side := (p - Vector2(eyes.x, eyes.z)).normalized().orthogonal()
+	var n := 0
+	for s: Vector2 in LIES if lying else SHOWN:
+		var q := p + side * s.x
+		n += int(not space.intersect_ray(PhysicsRayQueryParameters3D.create(eyes, Vector3(q.x, Kitchen.TOP + s.y, q.y), 1 | Item.LAYER)).is_empty())
+	return n / 5.0
 
 
 ## there is no way from here to `to`: the nearest free place to hop to over whatever stands around, and in y how high it has to jump. INF: none.

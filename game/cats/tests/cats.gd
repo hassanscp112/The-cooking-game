@@ -9,16 +9,17 @@ var _was := {}
 var _plans := {}
 var _jumps := 0.0                # the longest step in one frame
 var _in := {}                    # cat -> seconds a part of its body was inside something
+var _where := {}                 # and in what
 
 
-func _enter_tree() -> void:
-	OnTable.before()                                         # these checks were written for the cart's table as it was
+## the meat on the counter, where it lay in 0.11: this is about cats, not about the pantry
+func old_table() -> bool:
+	return true
 
 
 func tests() -> Array[Callable]:
 	all = k.get_node("Cats")
-	OnTable.loose(k)
-	return [_there, _lies_free, _petted, _begs, _fed, _crumb, _aside, _up_and_down, _plays, _lives, _late_friend]
+	return [_there, _lies_free, _petted, _begs, _fed, _crumb, _aside, _up_and_down, _plays, _plays_by_logs, _lives, _late_friend]
 
 
 func _process(dt: float) -> void:
@@ -36,9 +37,10 @@ func _process(dt: float) -> void:
 		if not c.aloft and c.kit._hop.is_empty() and all.ways.grid.is_point_solid(all.ways.cell(p)) and all.ways._built(p) or Clearing.water_at(p) > -INF:
 			_wrong[c.name] = _wrong.get(c.name, 0.0) + dt
 
-
-		if Engine.get_process_frames() % 15 == 0 and _stuck_in(c):
+		var where := _stuck_in(c) if Engine.get_process_frames() % 15 == 0 else ""
+		if where:
 			_in[c.name] = _in.get(c.name, 0.0) + dt * 15.0
+			_where[where] = _where.get(where, 0.0) + dt * 15.0
 
 
 ## does a part of its back or its head lie inside a log, a trunk or a station? Only while it rests
@@ -243,6 +245,37 @@ func _plays() -> void:
 	check("one leaps at the other", leaps >= 2 and all._play.is_empty(), leaps)
 
 
+## the two play right beside a log: neither leaps into it, and neither ends up half in it
+func _plays_by_logs() -> void:
+	await wait(3.0)
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 11
+	var a := cat("Ash")
+	var b := cat("Saffron")
+	for n: String in ["Smoke", "Pepper", "Sesame", "Cumin"]:
+		hold(cat(n), Vector2(-6.0 + 0.8 * n.length(), 9.0), 0.0)
+	var bad := []
+	var tried := 0
+	for i in 200:
+		var l: Dictionary = Clearing.camp().bars[i % 4]
+		var p := Vector2(l.a[0], l.a[2]).lerp(Vector2(l.b[0], l.b[2]), roundf(luck.randf())) + Vector2.from_angle(luck.randf() * TAU) * luck.randf_range(0.28, 0.5)
+		var q := p + Vector2.from_angle(luck.randf() * TAU) * 0.6
+		if tried == 24 or not all.ways.clear(p) or not all.ways.clear(q):
+			continue
+		tried += 1
+		hold(b, p, luck.randf() * TAU)
+		hold(a, q, luck.randf() * TAU)
+		a.plan = "play"
+		b.plan = "play"
+		all._play = {hunter = a, prey = b, left = 1, step = "leaps", t = 0.0}
+		await wait(4.0)
+		for x: CampCat in [a, b]:
+			var why := _stuck_in(x)
+			if why or not x.kit.walking() and not all.ways.clear(x.kit.at()):
+				bad.append(why if why else "%s at %s" % [x.name, x.kit.at()])
+	check("they play beside the logs, not in them", tried == 24 and bad.is_empty(), [tried, bad])
+
+
 ## some minutes of their life: MINUTES=10 before the command for more
 func _lives() -> void:
 	for c_ in all.cats:
@@ -252,6 +285,7 @@ func _lives() -> void:
 	_far = {}
 	_wrong = {}
 	_in = {}
+	_where = {}
 	_plans = {}
 	_jumps = 0.0
 	await stand(0.0, -1.10, Vector3(0, 1, 0.3))
@@ -268,7 +302,7 @@ func _lives() -> void:
 	print("    seconds of each: ", _plans)
 	check("they get about", _far.values().all(func(m: float) -> bool: return m > 1.5), _far)
 	check("never through a station, never in the water", _wrong.values().all(func(s: float) -> bool: return s < 1.0), _wrong)
-	check("no part of one lies inside something", _in.values().all(func(s: float) -> bool: return s < 5.0), _in)
+	check("no part of one lies inside something", _in.values().all(func(s: float) -> bool: return s < 5.0), _where)
 	check("without jumping about", _jumps < 0.05, _jumps)
 	check("and do different things", _plans.size() >= 5, _plans.keys())
 

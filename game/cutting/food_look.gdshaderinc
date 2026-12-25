@@ -393,6 +393,11 @@ void fragment() {
 		float line = 1.0 - smoothstep(0.75, 1.35, abs(off) / max(fwidth(off), 0.0002));      // a dot or two of the picture wide, near or far
 		c = mix(c, vec3(1.0, 0.90, 0.68), line * 0.8);
 	}
+#ifndef LOAF
+#ifndef CRUST
+	c *= 1.0 - 0.28 * smoothstep(0.45, 0.80, dot(c, vec3(0.3, 0.5, 0.2)));      // pale insides held up to a lantern must not turn to neon yellow
+#endif
+#endif
 	EMISSION = (c * vec3(1.0, 0.88, 0.70) + 0.03) * 0.34 * lit;
 	ALBEDO = c * (1.0 - 0.18 * wet);
 #ifdef CRUST

@@ -822,7 +822,7 @@ func _ask_boss(id: int) -> void:
 	if not host() or not cooks.has(who) or thing(id) == null:
 		return
 	var it := thing(id)
-	if it.holders.is_empty() and it.inside == null:
+	if it.holders.is_empty() and it.inside == null and it.carrier == null:      # not what rides on somebody's knife
 		it.set_boss(who)
 	_say_boss.rpc(id, it.boss)
 

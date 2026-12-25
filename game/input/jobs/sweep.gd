@@ -54,6 +54,9 @@ var _first := true               # it hasn't got any yet: it may be further to t
 var _ahead_of := Vector3.ZERO    # where you have moved on to while it was still gathering
 var _pace := Vector3.ZERO        # which way you move and how fast, metres a second
 var _pushed := false             # it began with a push away from the food
+var _from := Vector3.ZERO        # there
+var _sent := Vector3.ZERO        # and that way, all of it added up
+var _waits := 0.0
 var _nub: Food                   # the last end of what was cut: nobody wants to fetch that on its own
 var _slicer: HandJob             # cut.gd: it knows what I was cutting last
 
@@ -132,7 +135,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		pot = hit.collider as Item
 		if pot == null or not pot.is_vessel():
 			pot = f.cook.kitchen.vessel_at(hit.position, held)
-		if pot and pot != held and pot.round_part() > 0.05 and pot.holders.is_empty() and f._near(pot.global_position):
+		if pot and pot != held and Heap.pot(pot) and pot.holders.is_empty() and f._near(pot.global_position):
 			_on = _for_pot(pot)
 			if _on:
 				_into = pot
@@ -261,6 +264,9 @@ func go_on(from: HandJob, first: Food) -> void:
 	f._job = self
 	begin(first, at)
 	_pushed = true
+	_waits = 0.0
+	_from = at
+	_sent = from._sent
 	_blade = from._blade if from._blade.dot(_ahead()) > 0.3 else _ahead()
 	_start_fetching()
 
@@ -309,6 +315,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	_moved += drag.length()
 	var go := f.cook.facing() * Vector3(drag.x, 0, drag.y) * (FINGER if f.by_finger else MOUSE)
 	_pace = _pace.lerp(go / maxf(dt, 0.001), 1.0 - exp(-dt * 12.0))
+	if _pushed:
+		_sent += go
 	if _fetch:                                                 # it is busy: it comes after you when it has them
 		_ahead_of = (_ahead_of + go).limit_length(0.7)
 	else:
@@ -373,6 +381,13 @@ func _sweep(dt: float) -> Transform3D:
 		_go_and_fetch(heap)
 		if not _fetch and _into and heap.loaded(it):
 			return _tip_into(_into)
+	elif _pushed and not _fetch and heap.loaded(it) and _pace.length() < 0.05 and _t > 0.5:      # pushed, and you wait with the button down: it goes on by itself
+		_waits += tick
+		if _waits > 0.25:
+			_pushed = false
+			var there := _sent_to()
+			if there:
+				return _tip_into(there)
 	elif not _fetch and _ahead_of != Vector3.ZERO:             # after you
 		var some := _ahead_of.limit_length(maxf(1.5 * dt, _ahead_of.length() * (1.0 - exp(-9.0 * dt))))
 		_ahead_of -= some
@@ -384,7 +399,7 @@ func _sweep(dt: float) -> Transform3D:
 	var step := (_want - _at) * (1.0 - exp(-20.0 * dt))
 	_at += Vector3(step.x, 0, step.z).limit_length(1.6 * dt)
 	var v := k.vessel_at(Vector3(_at.x, k.top_at(Vector2(_at.x, _at.z)) + 0.3, _at.z), it)
-	if v and heap.loaded(it) and _tip:                        # on over the pot without letting go: in with it
+	if v and Heap.pot(v) and heap.loaded(it) and _tip:                        # on over the pot without letting go: in with it
 		_dwell += dt
 		if _dwell > 0.10:
 			return _tip_into(v)
@@ -562,9 +577,17 @@ func busy() -> bool:
 func end(_m: float, seconds: float) -> void:
 	if _state == DECIDE:                                       # a click on the slices: up with them
 		_state = SWEEP
+	if _pushed and _t < 1.2 and _knife() and _into == null:    # one push and let go: off to the pot with all of it
+		var there := _sent_to()
+		if there and _fetch:
+			_into = there
+		elif there and _heap().loaded(f.hand().held):
+			_tip_into(there)
+			return
+	_pushed = false
 	if _fetch:
-		if _knife() and _into == null and _ahead_of.length() > (0.02 if _pushed else 0.08):      # pushed towards a pot and let go before it had them all: it brings them there
-			_into = pot_that_way(_at, _ahead_of, _ahead_of.length() + (PUSHED if _pushed else FLING))
+		if _knife() and _into == null and _ahead_of.length() > 0.08:      # pushed towards a pot and let go before it had them all: it brings them there
+			_into = pot_that_way(_at, _ahead_of, _ahead_of.length() + FLING)
 		return
 	var it := f.hand().held
 	if seconds < 0.30 and _moved < 0.05:
@@ -576,12 +599,31 @@ func end(_m: float, seconds: float) -> void:
 		else:
 			_start_fetching()
 	elif it and _heap().loaded(it) and _pace.length() > 0.15:   # let go on the way to a pot: it still gets there
-		var v := pot_that_way(_at, _pace, PUSHED if _pushed else FLING)
+		var v := pot_that_way(_at, _pace, FLING)
 		if v:
 			_tip_into(v)
 			return
 	if it and _knife() and _heap().loaded(it) and _trail(Vector3(_at.x, _high, _at.z), FETCH, 0.0):      # a swipe that missed some: it brings the rest by itself
 		_start_fetching()
+
+
+## the pot a push was meant for, seen from where it began. Only roughly that way is enough, and the one you used last comes first
+func _sent_to() -> Item:
+	var best: Item = null
+	var least := INF
+	var way := Vector2(_sent.x, _sent.z)
+	if way.length() < 0.02:
+		return null
+	for v in f.cook.kitchen.items:
+		if Heap.pot(v) and v.holders.is_empty() and v.inside == null and f._near(v.global_position):
+			var d := Vector2(v.global_position.x - _from.x, v.global_position.z - _from.z)
+			var off := absf(d.angle_to(way))
+			if d.length() - v.round_part() < PUSHED and off < 1.1:
+				var cost := d.length() * (1.0 + off) * (0.6 if _heap().just_used(v) else 1.0)
+				if cost < least:
+					least = cost
+					best = v
+	return best
 
 
 ## the pot you are moving to, no further off than this, or null
@@ -590,7 +632,7 @@ func pot_that_way(from: Vector3, way: Vector3, far: float) -> Item:
 	var least := INF
 	var go := Vector2(way.x, way.z).normalized()
 	for v in f.cook.kitchen.items:
-		if v.is_vessel() and v.round_part() > 0.05 and v.holders.is_empty() and v.inside == null and f._near(v.global_position):
+		if Heap.pot(v) and v.holders.is_empty() and v.inside == null and f._near(v.global_position):
 			var d := Vector2(v.global_position.x - from.x, v.global_position.z - from.z)
 			var off := absf(d.angle_to(go))
 			if d.length() - v.round_part() < far and off < 0.6 + atan(v.round_part() / maxf(d.length(), 0.01)):

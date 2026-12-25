@@ -34,11 +34,27 @@ class Pile:
 
 var kitchen: Kitchen
 var piles := {}                            # number of the base -> Pile, only mine
+var last_pot: Item                         # where I tipped the last ones, and when: the next ones most likely belong there too
+var last_at := -1000000
 var _hops := {}                            # number of a piece -> [from, to, seconds]
 var _new := {}                             # number of the base -> pieces the others have not heard of
 var _greet := 0.0
 var _gone := []                            # what fell out in this frame
 var _rng := RandomNumberGenerator.new()
+
+
+## wide enough for pieces, and open: no kettle, no bottle, no pot with its lid on
+static func pot(v: Item) -> bool:
+	return v.is_vessel() and v.round_part() > 0.06 and not v.has_meta("shut")
+
+
+func used(v: Item) -> void:
+	last_pot = v
+	last_at = Time.get_ticks_msec()
+
+
+func just_used(v: Item) -> bool:
+	return is_instance_valid(last_pot) and v == last_pot and Time.get_ticks_msec() - last_at < 180000
 
 
 # ---------------------------------------------------------------- what can lie in a pile
@@ -337,6 +353,8 @@ func _hear_pile(base_id: int, ids: PackedInt32Array, seats: Array[Transform3D]) 
 		if o.inside:
 			o.inside.cargo.erase(o)
 			o.inside = null
+		if kitchen.host() and o.boss != who:                     # I gave it to somebody a moment ago, and that is still on its way to them: this comes after it
+			kitchen._say_boss.rpc(o.id, who)
 		o.set_boss(who)
 		o.ride(base)
 		_hops[o.id] = [o.seat, seats[i], 0.0]

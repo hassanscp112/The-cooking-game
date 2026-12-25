@@ -163,12 +163,12 @@ func _meal(name_: String, what: Dictionary, pour := "", new := true) -> void:
 		check("and serves it", held() == null and bowl.global_position.z > 0.20 and ml(bowl) > 80.0, [held(), bowl.global_position, ml(bowl)])
 	var t := 0.0
 	var states := []
-	while guests.who.has(n) and t < 150.0:
-		if states.is_empty() or states[-1][0] != guests.who[n].state:
+	while t < 150.0 and not (ml(bowl) < 5.0 and bowl.holders.is_empty() and bowl.global_position.y > 0.9 and bowl.global_position.z < 0.7 and bowl.quiet > 1.0 and t > 5.0):      # there are many now, and another one may be quicker
+		if guests.who.has(n) and (states.is_empty() or states[-1][0] != guests.who[n].state):
 			states.append([guests.who[n].state, t])
 		await wait(0.5)
 		t += 0.5
-	check("it comes, eats and goes", not guests.who.has(n), [t, states])
+	check("somebody comes and eats it up", t < 150.0, [t, states])
 	check("the slate has one bowl more", slate.meals.reduce(func(s: int, m: Array) -> int: return s + int(m[1]), 0) == before + 1 and slate.meals.size() == lines, slate.meals)
 	check("the bowl is back, and empty", bowl.global_position.y > 0.9 and ml(bowl) < 5.0 and k.riders(bowl).is_empty(), [bowl.global_position, ml(bowl), k.riders(bowl)])
 
