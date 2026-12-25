@@ -127,7 +127,7 @@ func _petted() -> void:
 	f.grip = true
 	for i in 90:
 		await get_tree().process_frame
-		near = minf(near, minf(c.hands[0].shown.origin.distance_to(cat.kit.back(0.3).origin), c.hands[0].shown.origin.distance_to(cat.kit.head().origin) - Kitten.ROUND))
+		near = minf(near, minf(c.hands[0].shown.origin.distance_to(cat.kit.back(0.3).origin), c.hands[0].shown.origin.distance_to(cat.kit.head().origin) - cat.kit.round_))
 	check("the hand reaches its fur", near < 0.06, near)
 	check("it likes that", cat.kit.face.shown == "happy" and cat._purr > 0.0 and cat.fond == k.me(), cat.kit.face.shown)
 	f.grip = false

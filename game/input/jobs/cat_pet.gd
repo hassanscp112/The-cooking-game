@@ -83,7 +83,7 @@ func _pat(dt: float, drag: Vector2) -> Transform3D:
 	var z := (f.cook.facing().z + Vector3.UP * 0.35 + right * 0.25)      # the arm comes from there
 	z = (z - y * z.dot(y)).normalized()
 	var x := y.cross(z)
-	var lift := Kitten.ROUND + HAND * 0.8 + 0.07 * smoothstep(0.3, 0.0, _t)
+	var lift := _cat.kit.round_ + HAND * 0.8 + 0.07 * smoothstep(0.3, 0.0, _t)
 	_cat.kit.gaze.nod = 0.05 * sin(_at)
 	return Transform3D(Basis(x, y, z), c.origin + y * lift + z * (0.010 + 0.010 * cos(_at)) + x * (_side + 0.008 * sin(_at)))
 
