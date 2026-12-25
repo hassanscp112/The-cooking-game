@@ -28,6 +28,12 @@ func help() -> Item:
 	return null
 
 
+## Where the left hand is while this runs, if it does something of its own: {at = its place in the world, mood = one of Hand.MOODS, push = 0..1,
+## within = seconds until it is there}. Empty: it helps to hold still what help() says, or rests
+func left() -> Dictionary:
+	return {}
+
+
 func begin(_on: Item, _at: Vector3) -> void:
 	pass
 
@@ -47,6 +53,11 @@ func work_at() -> Vector3:
 ## how near your head comes to it, metres. More, and you see all of a long pour
 func near() -> float:
 	return 0.5
+
+
+## how far your head goes down to it at least, metres: to see a stream or a cut from the side
+func low() -> float:
+	return 0.0
 
 
 ## let go. `moved`: how far the player moved in all; a short press without movement is a click

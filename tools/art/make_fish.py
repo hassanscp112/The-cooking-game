@@ -171,23 +171,14 @@ def fins(s, f, half=None, only=None):
     up = high * (1 - .62 * q ** .7) * np.array([.72, 1.0, .97, 1.03, .92, 1.05, .8])
     t = r + np.stack([0 * q, up, .30 * up + .010 * k], -1)
     fin(s, r, t, (1, 0, 0), .0016 * k + .0004, 0, side(-1))
-    # anal fin
-    q = np.linspace(0, 1, 5)
-    ts = .77 + .12 * q
-    r = np.stack([0 * q, f['low'](ts) + (.0010 if half is None else -.0022) * k, place(f, ts)], -1)      # cut open, none of it may show inside
-    t = r + np.stack([0 * q, -.030 * k * (1 - .55 * q), .022 * k * (1 - .2 * q)], -1)
-    fin(s, r, t, (1, 0, 0), .0014 * k + .0003, 0, side(-1))
-    # behind the cut and under the belly, a pair each, lying back against the body
-    for t0, v0, ln in ((.045, .20, .052), (.40, .06, .040)):
-        for sd in (-1, 1):
-            q = np.linspace(0, 1, 5)
-            ts = t0 + .040 * q
-            vv = v0 + .035 * q
-            ang = np.arccos(vv * 2 - 1)
-            x = f['wide'](ts) * np.sin(ang) ** .80 * (1 + .10 * np.cos(ang))
-            r = np.stack([sd * (x - .0004), f['low'](ts) + f['high'](ts) * vv, place(f, ts)], -1)
-            t = r + np.stack([sd * (.013 * k * np.ones(5)), -.012 * k * (1.2 - q), ln * k * (.72 + .28 * np.sin(q * 3.1))], -1)
-            fin(s, r, t, (sd * .92, -.35, -.20), .0013 * k + .0003, 0, side(sd))
+    # the small one under its tail; whoever opens it has cut that off
+    if half is None:
+        q = np.linspace(0, 1, 5)
+        ts = .77 + .12 * q
+        r = np.stack([0 * q, f['low'](ts) + .0010 * k, place(f, ts)], -1)
+        t = r + np.stack([0 * q, -.030 * k * (1 - .55 * q), .022 * k * (1 - .2 * q)], -1)
+        fin(s, r, t, (1, 0, 0), .0014 * k + .0003, 0, side(-1))
+    # The pairs behind the cut and under the belly are cut off too, and must stay off: lying at both sides of it they looked like eyes
 
 
 SKIN = lambda t, v: np.stack([(np.asarray(t) * (S - 3) + 1.5) / S, ((1 - np.asarray(v)) * (S / 2 - 4) + 2) / S], -1)

@@ -37,7 +37,11 @@ func begin(on: Item, _at: Vector3) -> void:
 
 
 func work_at() -> Vector3:
-	return _stand.foot(_stand.shown_far, 0.0) * Vector3(0, 0.34, 0)
+	return _stand.foot(_stand.shown_far, _stand.shown_lean) * Vector3(0, 0.33, 0)
+
+
+func low() -> float:
+	return 0.72
 
 
 func near() -> float:
@@ -63,17 +67,24 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			Sfx.buzz(15)
 			_stand.turn = 0.0 if _stand.turn > 1.0 else PI
 		_sea().tend(_stand, _far, _stand.turn, smoothstep(0.16, 0.40, _t))
-	# the hand lies over its upper edge and pulls it back, the fingers on its inside
+	h.squeeze = 0.35
+	return _hold(1.0)
+
+
+## a hand over its upper edge that pulls it back, the thumb on its inside
+func _hold(side: float) -> Transform3D:
 	var g := _stand.foot(_stand.shown_far, _stand.shown_lean)
-	var along := clampf((g.affine_inverse() * f.cook.shoulder(1.0)).x, -0.07, 0.07)
-	var top := g * Vector3(along, Seafood.TALL + 0.145, -0.02)
+	var right := signf((g.basis.inverse() * f.cook.facing().x).x)          # which way along the fish is your right
+	var top := g * Vector3(right * side * 0.095, Seafood.TALL + 0.115, -0.024)
 	var z := (g.basis.y * 0.75 + g.basis.z * 0.65).normalized()             # from the fingers to the wrist
 	var y := (g.basis.y * 0.65 - g.basis.z * 0.75).normalized()             # the back of the hand
-	var arm := f._arm(top, 1.0).normalized()
-	z = (z + arm * 0.8).normalized()
+	z = (z + f._arm(top, side).normalized() * 0.8).normalized()
 	y = (y - z * y.dot(z)).normalized()
-	h.squeeze = 0.35
 	return Transform3D(Basis(y.cross(z), y, z), top + y * 0.022 + z * 0.045)
+
+
+func left() -> Dictionary:
+	return {at = _hold(-1.0), mood = "press", push = 0.0, within = maxf(0.05, 0.30 - _t)}
 
 
 func end(moved: float, seconds: float) -> void:

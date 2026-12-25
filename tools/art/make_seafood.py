@@ -63,8 +63,8 @@ def bent(p, pts, r):
 
 # ------------------------------------------------------------ two stakes, side by side. x along the fish, y up (they lean with the fish), z away from the fire
 bark, peeled, burnt = S('bark_dark-smooth', .8, 1.15), S('wood_grey-raw', .9, 1.25, (1.16, .98, .74)), S('ground_burned', .3, .55)
-A = [(-7.0, -12, .5), (-6.8, 6, .1), (-6.3, 20, -.15), (-6.4, 28.5, 0), (-6.4, 33, 0)]
-B = [(6.3, -12, -.3), (6.8, 8, .2), (6.3, 21, .1), (6.5, 28.5, 0), (6.5, 33, 0)]
+A = [(-7.0, -12, .5), (-6.8, 6, .1), (-6.4, 17, -.1), (-6.4, 23.5, 0), (-6.4, 27.6, 0)]
+B = [(6.2, -12, -.3), (6.8, 8, .2), (6.3, 17, .1), (6.4, 23.5, 0), (6.4, 27.6, 0)]
 R = [1.35, 1.22, .98, .72, .10]
 
 
@@ -76,14 +76,14 @@ def paint_stakes(p, n):
     y = p[:, 1] + 1.8 * np.sin(np.arctan2(p[:, 2], np.abs(p[:, 0]) - 6.5) * 2 + p[:, 0]) + 2 * (soft(p, .25) - .5)
     a = np.arctan2(p[:, 2], np.abs(p[:, 0]) - 6.5)
     u = np.stack([a / 6.28 * .5, p[:, 1] / 22], 1)
-    c = mix(bark.at(u[:, 0], u[:, 1]), peeled.at(u[:, 0] * .8 + .3, u[:, 1] * .8), step(17., 17.6, y))
-    c = mix(c, c * [.50, .44, .40], step(1., .2, np.abs(y - 17.2)) * .7)                                  # the edge where the bark was cut
-    near_fire = step(.3, -.8, n[:, 2]) * step(29, 8, p[:, 1]) * step(.35, .62, fine(p, .8) + .10)
+    c = mix(bark.at(u[:, 0], u[:, 1]), peeled.at(u[:, 0] * .8 + .3, u[:, 1] * .8), step(14., 14.6, y))
+    c = mix(c, c * [.50, .44, .40], step(1., .2, np.abs(y - 14.2)) * .7)                                  # the edge where the bark was cut
+    near_fire = step(.3, -.8, n[:, 2]) * step(25, 6, p[:, 1]) * step(.35, .62, fine(p, .8) + .10)
     c = mix(c, burnt.on(p, n, 14), near_fire * .85)
     return mix(c, c * .55, step(4, -1, p[:, 1]))                                                          # earth
 
 
-v, t = mesh(stakes, (-11, -13, -2.5), (11, 36, 2.5), .32, 230)
+v, t = mesh(stakes, (-11, -13, -2.5), (11, 29, 2.5), .32, 220)
 finish('Stakes', v, t, (384, 256, 128, 256), paint_stakes, stakes, 2., 1.05)
 
 # ------------------------------------------------------------ the basket: oval, a thick rim, two ears of rope on its short sides

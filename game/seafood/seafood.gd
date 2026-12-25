@@ -16,9 +16,10 @@ const NEAR := 0.80                           # how close to the middle of the fi
 const FAR := 1.22
 const STAND := 1.05
 const TALL := 0.36                           # how high the middle of the fish is, along the stakes
+const BACK := 0.095                          # and so far behind the middle of its length: the stakes sit in its thick front half
 const LEAN := 0.16                           # it leans back a little, radians
 const PEEK := 1.02                           # and so far when somebody looks how brown it is
-const IN := 0.013                            # so deep the stakes are in the meat
+const IN := 0.021                            # so deep the stakes are in the meat
 const GEAR := "res://seafood/art/gear.glb"
 const SHEET := "res://seafood/art/gear.png"
 const BASKET := Vector3(1.50, -0.27, -3.86)  # in the pool, right of the stone where water is fetched
@@ -59,7 +60,7 @@ class Stand:
 	func place(r: float, about: float, lean: float) -> Transform3D:
 		var f := foot(r, lean)
 		var b := Basis(f.basis.y, -f.basis.z, -f.basis.x).rotated(-f.basis.z, about)
-		return Transform3D(b, f * Vector3(0, TALL + 0.24 * absf(sin(about)), IN) + b.z * 0.045)            # its weight is in front of its middle
+		return Transform3D(b, f * Vector3(0, TALL + 0.24 * absf(sin(about)), IN) + b.z * BACK)
 
 	func stakes() -> Transform3D:
 		return foot(shown_far, shown_lean)
