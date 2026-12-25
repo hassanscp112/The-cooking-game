@@ -286,7 +286,7 @@ func _handle(b: Item, filled: bool, size: Vector2) -> void:
 		var thick := clampf(maxf(size.x, size.y) * 0.5 + 0.004, 0.020, 0.036)
 		if not c.has("bare_grips"):
 			c.bare_grips = c.grips
-			c.carry = Vector3(40, 0, 0)
+			c.carry = Vector3(48, 0, 30)                         # turned to you, so that you see what is in it
 		if c.grips.is_empty() or c.grips[0].get("wrap", 0.0) != thick:
 			if not c.grips.is_empty() and not c.grips[0].has("wrap"):
 				c.bare_grips = c.grips                         # the bread has just thought of new ones for its own shape

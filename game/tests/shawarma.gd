@@ -7,7 +7,7 @@ const TOWER := Vector2(4.20, 5.22)
 
 
 func tests() -> Array[Callable]:
-	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _pressing, _turning, _tower, _by_finger, _friends_get_it, _what_it_costs]
+	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _toppings, _pressing, _turning, _tower, _by_finger, _friends_get_it, _what_it_costs]
 
 
 ## the hand turns round a handle by itself: what counts is how it is drawn
@@ -224,21 +224,21 @@ func _into_a_bread() -> void:
 	var had := s.pile.grams
 	await click()
 	await wait(1.6)
-	var into := Bundle.grams_in(b)
+	var into := WrapFilling.grams_in(b)
 	check("the other hand has put a handful into it", into > 60.0 and f.other().held == null and f.hand().held == b, [into, f.other().held])
 	check("just what the pan lost", absf(had - s.pile.grams - into) < 1.0, [had - s.pile.grams, into])
-	var bu: Bundle = w._bundles.get(b.id)
+	var bu: WrapFilling = w._bundles.get(b.id)
 	check("one sees it there", bu != null and bu._drawn.many == bu.pile.strips.size() and bu.pile.strips.size() > 8, bu.pile.strips.size() if bu else -1)
 	check("it is bent up round the meat, and still open", b.how == "wrap" and b.roll.w > 0.4 and b.roll.w < 0.9, [b.how, b.roll])
 	await click()
 	await wait(1.6)
-	check("a second handful goes in too", Bundle.grams_in(b) > into + 50.0 and Bundle.grams_in(b) <= Bundle.MOST, Bundle.grams_in(b))
+	check("a second handful goes in too", WrapFilling.grams_in(b) > into + 50.0 and WrapFilling.grams_in(b) <= WrapFilling.MOST, WrapFilling.grams_in(b))
 	check("then it is full", not w.room_in(b, Shavings.HANDFUL) and f.job == "full", f.job)
 	await click()
 	await wait(0.4)
 	check("one more press doesn't throw it away", f.hand().held == b, f.hand().held)
 	var d := Dish.of(k, b)
-	check("whoever eats it tastes meat and bread", d.get("bad", "?") == "" and d.has("grams") and d.grams > Bundle.grams_in(b) + 60.0, d)
+	check("whoever eats it tastes meat and bread", d.get("bad", "?") == "" and d.has("grams") and d.grams > WrapFilling.grams_in(b) + 60.0, d)
 	check("no hand is torn off the bread", _gap < 0.03, _gap)
 	b.holders[0].cook.kitchen.release(f.hand())
 	k.vanish(b)
@@ -252,7 +252,7 @@ func _into_a_bread() -> void:
 	var g := one.grams()
 	await click()
 	await wait(1.2)
-	check("and there it is", absf(Bundle.grams_in(lies) - g) < 1.0 and f.hand().held == null, [Bundle.grams_in(lies), g, f.hand().held])
+	check("and there it is", absf(WrapFilling.grams_in(lies) - g) < 1.0 and f.hand().held == null, [WrapFilling.grams_in(lies), g, f.hand().held])
 	f.look_to(lies.global_position + Vector3.UP * 0.01)
 	await wait(0.4)
 	check("a bare hand folds it", f.job == "fold", f.job)
@@ -274,6 +274,127 @@ func _into_a_bread() -> void:
 	k.vanish(lies)
 	await wait(0.2)
 	_gap = 0.0                                               # the handful came into the hand by itself, from far away
+
+
+## pickles out of their bowl and amba off the spoon, on the open bread in the other hand and on one that lies
+func _toppings() -> void:
+	var w := part()
+	for h in c.hands:
+		if h.held:
+			k.vanish(h.held)
+	fill_pan(w.seats[0], 400.0)
+	var pickles: Item = null
+	var amba: Item = null
+	var spoon: SauceTool = null
+	for it in k.items:
+		pickles = it if it.kind == "pickle_bowl" else pickles
+		amba = it if it.kind == "amba_bowl" else amba
+		spoon = it if it.kind == "sauce_spoon" else spoon
+	check("pickles, amba and the spoon stand on the low table", pickles != null and amba != null and spoon != null)
+	if pickles == null or amba == null or spoon == null:
+		return
+	var cook: Vector2 = Places.GROUND.low_table.cook
+	var b := a_bread(Vector3(-0.40, Kitchen.TOP + 0.04, 0.50))
+	w.fill(w.handful(w.seats[0], w.seats[0].pan.global_position), b)
+	await stand(-0.40, 1.35, b.global_position)
+	k.grab(f.other(), b, b.easy_grip(f.other().side, Vector3.ZERO, Vector3.BACK))
+	await stand(cook.x, cook.y, pickles.global_position)
+	await wait(0.4)
+	if f.hand().held == b:
+		check("the free hand can have the pickles", f.job == "take" and f.over == pickles, [f.job, f.over])
+	await click()
+	await wait(0.8)
+	check("bread in one hand, pickles in the other", f.hand().held == pickles and f.other().held == b, [f.hand().held, f.other().held])
+	f.look_to(Vector3(2.35, 0.62, 3.95))
+	await wait(0.3)
+	f.grip = true
+	await wait(1.4)
+	check("keep pressing, and they are strewn on it", f.job == "strew", f.job)
+	await drag(Vector2(0.08, 0), 0.4)
+	await wait(0.6)
+	f.grip = false
+	await wait(0.8)
+	var bu := w.bundle_of(b)
+	var there := func(what: String) -> Array: return bu._bits.filter(func(x: Array) -> bool: return x[8] == what)
+	var grams := w.topping.grams_of(b, "pickles")
+	check("they lie on the meat", there.call("pickles").size() >= 6 and grams > 5.0, [there.call("pickles").size(), grams])
+	check("the bread knows them", w.topping._drafts.is_empty() and b.filling.size() >= 2 and b.filling.size() < 12 and there.call("pickles").all(func(x: Array) -> bool: return not x[7]), b.filling.size())
+	check("still both in the hands", f.hand().held == pickles and f.other().held == b)
+	var free := f.hand()
+	k.release(free)
+	pickles.global_transform = pickles.home
+	await wait(0.2)
+	k.grab(free, spoon, spoon.easy_grip(free.side, Vector3.ZERO, Vector3.BACK))
+	f.look_to(amba.global_position + Vector3.UP * 0.02)
+	await wait(0.6)
+	check("the spoon can be dipped with a bread in the other hand", f.job == "dip", f.job)
+	await click()
+	await wait(1.0)
+	check("there is amba on it", spoon.ml > 20.0 and spoon.of.has("amba"), [spoon.ml, spoon.of])
+	var had := spoon.ml
+	f.look_to(Vector3(2.35, 0.62, 3.95))
+	await wait(0.3)
+	f.grip = true
+	await wait(1.0)
+	await drag(Vector2(0.20, 0), 0.4)
+	await drag(Vector2(-0.35, 0.02), 0.6)
+	await drag(Vector2(0.30, 0.0), 0.6)
+	check("over the bread it is a stroke", f.job == "brush", f.job)
+	f.grip = false
+	await wait(0.8)
+	check("a line of amba lies on it", there.call("sauce").size() >= 12, there.call("sauce").size())
+	check("and is gone from the spoon", spoon.ml < had - 5.0 and absf(had - spoon.ml - w.topping.grams_of(b, "sauce")) < 1.5, [had, spoon.ml, w.topping.grams_of(b, "sauce")])
+	var d := Dish.of(k, b)
+	check("whoever eats it finds pickles and tastes the amba", d.get("bad", "?") == "" and d.kinds.has("pickles") and Morsels.at(k).of(b).tastes.get("sour", 0.0) > 0.5, [d.get("kinds"), Morsels.at(k).of(b).tastes])
+	check("a friend who comes late gets it all", b.pack().size() < 6000, b.pack().size())
+	var late: Flatbread = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-1.2, Kitchen.TOP + 0.10, 0.5)))
+	late.unpack(b.pack())
+	await wait(0.2)
+	check("piece by piece", w.bundle_of(late)._bits.size() == bu._bits.size() and w.bundle_of(late).pile.strips.size() == bu.pile.strips.size(), [w.bundle_of(late)._bits.size(), bu._bits.size()])
+	k.vanish(late)
+	k.release(free)
+	spoon.global_transform = spoon.home
+	k.vanish(b)
+	await wait(0.2)
+	var lies := a_bread(Vector3(-0.40, Kitchen.TOP + 0.04, 0.50))
+	w.fill(w.handful(w.seats[0], w.seats[0].pan.global_position), lies)
+	k.grab(f.hand(), pickles, pickles.easy_grip(f.hand().side, Vector3.ZERO, Vector3.BACK))
+	await stand(-0.40, 1.35, lies.global_position)
+	await wait(0.5)
+	check("a bread that lies there can have them, too", f.job == "strew", f.job)
+	f.grip = true
+	await wait(1.4)
+	f.grip = false
+	await wait(0.8)
+	bu = w.bundle_of(lies)
+	check("there they are", bu._bits.size() >= 4, bu._bits.size())
+	k.release(f.hand())
+	pickles.global_transform = pickles.home
+	f.look_to(lies.global_position + Vector3.UP * 0.01)
+	await wait(0.4)
+	f.grip = true
+	await wait(0.1)
+	await drag(Vector2(0, -0.6), 0.8)
+	f.grip = false
+	await wait(0.8)
+	check("and it is folded shut round them", lies.shut(), lies.roll)
+	var out := 0
+	for which: String in bu._draws:
+		var mm: MultiMesh = bu._drawn_by(which)
+		for i in mm.visible_instance_count:
+			var p := mm.get_instance_transform(i).origin
+			out += int(absf(p.x) > lies.shown.y * 0.5 or p.y > lies.shown.z + 0.004 or p.y < -0.002)
+	check("nothing looks out at its sides", out == 0, out)
+	check("shut, nothing can be strewn into it any more", not w.topping.strewn(lies, "pickles", 0.0, lies.global_position))
+	lies.eaten_to(0.6)
+	await wait(0.2)
+	var seen := 0
+	for which: String in bu._draws:
+		seen += bu._drawn_by(which).visible_instance_count
+	check("bitten off, they are gone with the bite", seen < bu._bits.size(), [seen, bu._bits.size()])
+	k.vanish(lies)
+	await wait(0.2)
+	_gap = 0.0
 
 
 func _pressing() -> void:

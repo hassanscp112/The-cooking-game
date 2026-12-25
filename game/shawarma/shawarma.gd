@@ -21,7 +21,8 @@ const STUMPS := [["Spit", Vector3(1.02, 0, 0.66), 0.4], ["Spit", Vector3(1.47, 0
 var kitchen: Kitchen
 var here := true
 var seats: Array[Seat] = []
-var _bundles := {}                       # number of a flatbread -> Bundle: the meat in it
+var topping := Topping.new()
+var _bundles := {}                       # number of a flatbread -> WrapFilling: the meat in it
 const FAT := Color(0.55, 0.28, 0.10)      # what runs out of it into the bread
 var _t := 0.0
 var _clock := 0
@@ -36,6 +37,7 @@ var _taken := [0.0, 0.0, 0.0, 0.0]
 var _beside := {}                            # what stands round the spit and the tower -> that one: point there to put something back
 var _next := STACKS
 var _less := {}                              # and the same for its pan
+var _rests: Array[Transform3D] = []          # where the long knives lie: at the spit, at the tower
 var _odd := {}                               # seat -> seconds it has not been like the host's
 var _ribbons := {}                           # who shaves -> Ribbon
 
@@ -122,6 +124,10 @@ func _ready() -> void:
 	_fly.top_level = true
 	_fly.custom_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 6, 40))
 	add_child(_fly)
+	topping.name = "Topping"
+	topping.kitchen = kitchen
+	topping.shawarma = self
+	add_child(topping)
 	kitchen.child_entered_tree.connect(_new_thing)
 	for it in kitchen.items:
 		_new_thing(it)
@@ -184,7 +190,8 @@ func fresh_roll(n: int, mix: int, seconds: float) -> void:
 
 
 func _knife(i: int, by: Turner, rest: Transform3D) -> void:
-	kitchen.make("long_knife", FIRST + i, by.global_transform * rest).shelve(true)
+	_rests.append(by.global_transform * rest)
+	kitchen.make("long_knife", FIRST + i, _rests[-1]).shelve(true)
 
 
 func _seat(on: Turner) -> Seat:
@@ -306,10 +313,13 @@ func is_mine(it: Item) -> bool:
 	return it.kind == "long_knife" and it.id >= FIRST and it.id < FIRST + 100
 
 
-## where a thing of mine belongs, for somebody who points there
-func home_of(it: Item, at: Vector3) -> Transform3D:
+## Where a thing of mine belongs, for somebody who points there. Either knife may lie at the spit and at the tower, but only one at each. Null: nowhere here
+func home_of(it: Item, at: Vector3) -> Variant:
 	if not it is Slices:
-		return it.home
+		for r in _rests:
+			if r.origin.distance_to(at) < 1.9 and not kitchen.items.any(func(o: Item) -> bool: return o != it and is_mine(o) and o.holders.is_empty() and o.global_position.distance_to(r.origin) < 0.12):
+				return r
+		return null
 	var kinds := (it as Slices).kinds
 	var best := 0
 	for i in STUMPS.size():
@@ -326,6 +336,7 @@ func laid(it: Item, h: Hand) -> void:
 		kitchen.vanish(it, true)
 		return
 	Sfx.play("iron", it.global_position, 0.3)
+	it.home = it.global_transform
 	kitchen.release(h)
 
 
@@ -661,12 +672,12 @@ func _join(to: Shavings, b: PackedByteArray) -> void:
 # ------------------------------------------------------------ into a bread
 
 func room_in(b: Flatbread, grams: float) -> bool:
-	return b.roll.w < 0.9 and b.eaten <= 0.0 and Bundle.grams_in(b) + grams <= Bundle.MOST
+	return b.roll.w < 0.9 and b.eaten <= 0.0 and WrapFilling.grams_in(b) + grams <= WrapFilling.MOST
 
 
 ## how high the meat lies in it
 func high_in(b: Flatbread) -> float:
-	return (_bundles[b.id] as Bundle).high() if _bundles.has(b.id) and is_instance_valid(_bundles[b.id]) else 0.0
+	return (_bundles[b.id] as WrapFilling).high() if _bundles.has(b.id) and is_instance_valid(_bundles[b.id]) else 0.0
 
 
 ## a handful goes into a bread. The one who does it says so, the bread tells everybody
@@ -675,7 +686,7 @@ func fill(from: Shavings, b: Flatbread) -> void:
 		return
 	var was := high_in(b)
 	from.skin.visible = false
-	b.put_in({place = Vector3(0, was, 0), length = Bundle.HALF.x * 2.0, width = Bundle.HALF.y * 2.0, thick = snappedf(Bundle.thick(from.grams()), 0.001),
+	b.put_in({place = Vector3(0, was, 0), length = WrapFilling.HALF.x * 2.0, width = WrapFilling.HALF.y * 2.0, thick = snappedf(WrapFilling.thick(from.grams()), 0.001),
 			turn = 0.0, grams = snappedf(from.grams(), 0.1), bites = from.bites(_now()), own = from.pack(), by = "shawarma", what = "shawarma"})
 	kitchen.vanish(from)
 
@@ -687,18 +698,32 @@ func _new_thing(n: Node) -> void:
 			_in_bread(n)
 
 
-## something lies in this bread now, or it was emptied. For everybody
-func _in_bread(b: Flatbread) -> void:
-	var one: Bundle = _bundles[b.id] if _bundles.has(b.id) and is_instance_valid(_bundles[b.id]) else null
-	if one == null:
-		if Bundle.grams_in(b) <= 0.0:
-			return
-		one = Bundle.new(b)
+## what is drawn in this bread
+func bundle_of(b: Flatbread) -> WrapFilling:
+	if not (_bundles.has(b.id) and is_instance_valid(_bundles[b.id])):
+		var one := WrapFilling.new(b)
 		b.skin.add_child(one)
 		_bundles[b.id] = one
+	return _bundles[b.id]
+
+
+## salt and pieces out of a bowl on to what is in a bread, see strew/strew.gd
+func strewn(on: Item, what: String, grams: float, place: Vector3) -> bool:
+	return topping.strewn(on, what, grams, place)
+
+
+## those pieces are drawn here where they lie, so the falling ones needn't stay
+func keeps(on: Item, what: String) -> bool:
+	return topping.is_piece(what) and topping.bread_of(on) != null
+
+
+## something lies in this bread now, or it was emptied. For everybody
+func _in_bread(b: Flatbread) -> void:
+	if not (_bundles.has(b.id) and is_instance_valid(_bundles[b.id])) and not b.filling.any(func(e: Dictionary) -> bool: return e.get("by", "") == "shawarma"):
+		return
+	var one := bundle_of(b)
 	var had := one.pile.strips.size()
 	one.look()
-	b.card.palm = 14.0                                       # full of meat it lies in the open hand, and you see into it
 	if one.pile.strips.size() > had:
 		Sfx.play("soft", b.global_position, 0.35, randf_range(0.9, 1.1))
 		for i in 3:

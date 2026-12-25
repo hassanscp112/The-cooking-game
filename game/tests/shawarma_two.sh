@@ -1,17 +1,17 @@
 #!/bin/bash
 # Three players at the shawarma. One shaves the lying roll and presses slices on it, the second shaves the tower and takes a handful out of its pan,
-# and the first fills a flatbread. The third comes late. Then all three have to have the same rolls, the same meat in the pans, the same handful and
+# and the first fills a flatbread and strews pickles on it. The third comes late. Then all three have to have the same rolls, the same meat in the pans, the same handful and
 # the same bread.
-#   tests/shawarma_two.sh            (needs `godot` on the path; about 50 seconds)
+#   tests/shawarma_two.sh            (needs `godot` on the path; about 60 seconds)
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { timeout 75 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 SHAVE="drag .5 0 .8; drag -.5 0 .3; drag .5 .04 .8; drag -.5 0 .3; drag .5 0 .8"
-play "start; go -5.13 5.16; until 2; wait 3; spit .5; on 35500 .4 0 0 .05; wait .2; click; wait .8; to -4.45 .75 4.65 .4; wait .2; down; wait .2; $SHAVE; up; wait 1; to -4.45 .75 4.65 .4; down; wait .2; $SHAVE; up; wait 1; to -4.80 .3 4.72 .4; wait .2; click; wait 1.2; go -1.10 -1.15; on flatbread .4; wait .2; click; wait .8; go -5.13 5.16; to -4.70 .36 4.88 .4; wait .4; click; wait 1.6; until 3; wait 9; shaved; wait 5" a &
+play "start; go -5.13 5.16; until 2; wait 3; spit .5; on 35500 .4 0 0 .05; wait .2; click; wait .8; to -4.45 .75 4.65 .4; wait .2; down; wait .2; $SHAVE; up; wait 1; to -4.45 .75 4.65 .4; down; wait .2; $SHAVE; up; wait 1; to -4.80 .3 4.72 .4; wait .2; click; wait 1.2; go -1.10 -1.15; on flatbread .4; wait .2; click; wait .8; go -5.13 5.16; to -4.70 .36 4.88 .4; wait .4; click; wait 1.6; go 1.52 3.40; on pickle_bowl .4; wait .3; click; wait .8; to 2.3 .62 3.9 .3; wait .2; down; wait 2.2; up; wait .6; until 3; wait 9; shaved; wait 5" a &
 sleep 0.5
 play "wait 1; join 127.0.0.1; until 2; wait 1; go 4.20 5.22; wait 2; on 35501 .4 0 0 .05; wait .2; click; wait .8; to 4.72 1.28 5.36 .4; wait .2; down; wait .2; drag 0 .55 .9; drag .04 -.55 .3; drag 0 .55 .9; drag -.08 -.55 .3; drag 0 .55 .9; up; wait .8; to 4.85 .42 4.95 .4; wait .2; click; wait 1.2; to 4.62 .38 5.33 .4; wait .3; click; wait 1; to 4.85 1.1 4.85 .4; until 3; wait 9; shaved; wait 4" b &
 sleep 0.5
-play "wait 26; join 127.0.0.1; until 3; wait 9; shaved; wait 3" c &
+play "wait 32; join 127.0.0.1; until 3; wait 9; shaved; wait 3" c &
 wait
 grep -hE "SCRIPT ERROR|rpc|push_error|already, now" "$T"/?
 python3 - "$T/a" "$T/b" "$T/c" <<'P'
@@ -25,7 +25,7 @@ def table(f):
         elif l.startswith("HANDFUL"):
             hands[int(w[1])] = (int(w[3]), int(w[5]), [float(x) for x in w[7:10]])
         elif l.startswith("WRAP"):
-            hands[int(w[1])] = (int(w[3]), int(w[5]), [float(w[7]), float(w[9]), 0.0])
+            hands[int(w[1])] = (int(w[3]), int(w[5]), [float(w[7]), float(w[9]), int(w[11]) + int(w[13])])
     if not rolls: sys.exit("no rolls from " + f + "\n" + open(f).read()[-1500:])
     return rolls, hands
 t = [table(f) for f in sys.argv[1:]]
@@ -42,6 +42,8 @@ for n, (rolls, hands) in zip("abc", t):
         if hands[i][0] != t[0][1][i][0] or max(abs(p - q) for p, q in zip(hands[i][2], t[0][1][i][2])) > .04:
             bad += 1; print("handful", i, "is different at", n)
 r = t[0][0]
+if not any(h[2][2] > 5 for h in t[0][1].values()):
+    bad += 1; print("there should be pickles on the bread")
 if r[0]["pieces"] < 8 or r[1]["pieces"] < 4 or len(t[0][1]) < 2:
     bad += 1; print("there should be shaved meat in both pans, one handful and one bread")
 sys.exit("The three are different." if bad else 0)
