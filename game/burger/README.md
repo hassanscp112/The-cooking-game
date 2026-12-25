@@ -5,7 +5,8 @@ A ball of minced meat out of the kebab's basin, pressed flat on hot iron, cheese
 | File | What |
 |---|---|
 | `part.gd` | cards, foods, crates, what travelers wish for and pay, the plate as a gift |
-| `burgers.gd` | the plate over the left half of the manqal and the smashing iron, balls of meat, buns in their crate, what a pile is to whoever eats it |
+| `griddle.gd` | the burgers' own fire on the cart: a drum of coals as under the pan (`PanCoals`), the plate stands on it, the smashing iron on its ledge |
+| `burgers.gd` | the plate and the smashing iron, balls of meat, buns in their crate, what a pile is to whoever eats it |
 | `patty.gd`, `patty.gdshader` | one piece of meat: high as a ball or flat with a torn edge (`rag`) and a thin crisp one (`lace`), always the same amount of meat |
 | `melt.gd` | a slice of cheese once it is warm: lies down on whatever is under it and hangs over the edge |
 | `tower.gd`, `towers.gd` | piles: the sums, and who put what where. Any food lies on any other that is flat enough |
@@ -18,7 +19,8 @@ A ball of minced meat out of the kebab's basin, pressed flat on hot iron, cheese
 - **Cheese that melts**: any slice of a food named in `MELTS` in `burgers.gd`, once it lies on hot meat or on other melted cheese. It goes soft by the warmth of what is under it.
 - **A thing for a pan or a pile** says how big it is with `in_pan_box()`, and how it looks when it is cooked with `look(done, brown)`.
 - **Bite something with an inside**: `Bite` in `bite.gd`, `inside` on the card says how high the crumb is.
-- The plate covers places 0 to 3 of the manqal (`Manqal.covered`): no skewer with meat goes there. It comes and goes with the manqal.
+- **Move it**: `Burgers.stand_at(transform)`, zero on the counter under the middle of the plate, -z towards the cook. Fire, light, plate, smashing iron and what fries on the plate come along; call it on every device, as often as you like. Its first place is `Griddle.PLACE`. It takes x -0.37 to 0.23 and z -0.25 to 0.23 round that, its top is 0.13 high. Its coals always glow, like those of pot and pan.
+- **Another fire of this kind**: extend `PanCoals` as `griddle.gd` does. A pan that is moved with its fire: tell `Frying.carried(pan)`, or its food slides.
 
 ## Playing together
 Whoever holds a thing moves it. Everybody is told who put what where, how flat the meat is and what fell off; how a pile sways and how cheese runs, every device works out alone. A friend who comes late gets the piles, the meat and how soft each slice is.
