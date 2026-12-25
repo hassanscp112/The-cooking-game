@@ -167,20 +167,26 @@ func _round(s: float, thick: float) -> Transform3D:
 	return Transform3D(b, _pose() * Vector3(0, 0, -s) - b * Vector3(0.0, -0.0165 - thick, -0.040))
 
 
-func left() -> Dictionary:
+func left(_dt: float) -> Variant:
 	var sk := f.hand().held as Skewer
 	if sk == null:
-		return {}
+		return null
+	var o := f.other()
+	o.mood = "squeeze"
+	o.reach_to = null
 	match _state:
 		DOWN, TAKES:
 			var p := _bowl.global_position + Vector3(0, 0.060, 0)
 			var b := f.cook.facing() * Basis(Vector3.UP, -0.5) * Basis(Vector3.RIGHT, -0.95)
-			return {at = Transform3D(b, p + b * Vector3(0, 0.02, 0.05)), mood = "squeeze", push = 0.0 if _state == DOWN else 0.6, within = REACH_IN - _t if _state == DOWN else 0.0}
+			o.push = 0.0 if _state == DOWN else 0.6
+			return [Transform3D(b, p + b * Vector3(0, 0.02, 0.05)), REACH_IN - _t if _state == DOWN else 0.0]
 		UP:
-			return {at = _round(_s, 0.030), mood = "squeeze", push = 0.1, within = BRINGS - _t}
+			o.push = 0.1
+			return [_round(_s, 0.030), BRINGS - _t]
 	var t := sk.meat.thick(_s)
 	var open := (1.0 - _hard) * 0.010
-	return {at = _round(_s, t.y + open - _hard * 0.003), mood = "squeeze", push = _hard * 0.9, within = maxf(0.0, 0.10 - _t)}
+	o.push = _hard * 0.9
+	return [_round(_s, t.y + open - _hard * 0.003), 0.10 - _t]
 
 
 func _show_ball(on: bool) -> void:

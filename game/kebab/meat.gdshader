@@ -6,7 +6,7 @@ render_mode diffuse_lambert, specular_schlick_ggx, cull_back;
 #include "mince.gdshaderinc"
 #include "../cooking/browning.gdshaderinc"
 uniform sampler2D shape : filter_nearest, repeat_disable;       // r: from the middle, metres. g: how far the ring hangs down
-uniform sampler2D skin : filter_linear, repeat_disable;         // r: browning / 1.25, g: wet, b: fat on it
+uniform sampler2D skin : filter_linear, repeat_enable;          // r: browning / 1.25, g: wet, b: fat on it, a: done / 2; fewer dots than the shape
 uniform float start = 0.05;              // where the first ring is
 uniform float gap = 0.0053;               // from ring to ring
 uniform int rings = 66;
@@ -47,14 +47,19 @@ void fragment() {
 	vec3 done;
 	float high;
 	mince(g, 0.5 + 0.5 * sin(at.x * 23.0) * sin(at.y * 12.566 + at.x * 9.0), raw, done, high);
-	vec4 s = texture(skin, vec2(at.x, fract(at.y)));
+	vec4 s = texture(skin, vec2(clamp(at.x, 0.024, 0.976), at.y + 0.0625));
 	float brown = s.r * 1.25;
 	float cooked = clamp((1.0 - s.g) * 1.3, 0.0, 1.0);
-	vec3 c = mix(raw, browned(done, brown, mix(0.5, high, 0.8)), smoothstep(0.0, 1.0, cooked));
+	brown = max(0.0, brown + (0.12 - 0.30 * deep_) * smoothstep(0.05, 0.5, brown));      // the ridges first
+	float dry = smoothstep(0.62, 0.95, s.a) * (1.0 - s.b);
+	done = mix(done, vec3(dot(done, vec3(0.34))) * vec3(1.05, 0.92, 0.80), dry * 0.7);         // left too long it gets grey
+	vec3 c = browned(done, brown, mix(0.5, high, 0.8));
+	c *= 1.0 + 0.55 * smoothstep(0.20, 0.45, brown) * (1.0 - smoothstep(0.70, 0.95, brown));       // fat on it catches the light of the coals
+	c = mix(raw, c, smoothstep(0.0, 1.0, cooked));
 	ALBEDO = c * mix(1.18, 0.56, deep_);
 	float shine = max(glaze(brown, 0.0), max(s.b, 0.35 * (1.0 - cooked)));
 	SPECULAR = 0.42 * shine;
-	ROUGHNESS = 0.40;
+	ROUGHNESS = mix(0.40, 0.24, s.b * cooked);
 	// the strands catch the light one by one
 	float e = 1.0 / 128.0;
 	float hx = textureLod(grains, g + vec2(e, 0.0), 0.0).r - high;

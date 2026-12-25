@@ -15,15 +15,23 @@ const GOOD := 8.4e-4             # the cross-section a closed hand leaves, squar
 const FLAT := 1.75               # and how much wider than high
 const HAND := 0.040              # half as wide as the hand that squeezes
 const LONG := GAP * (RINGS - 1)
+const HAND_LEAVES := GOOD * DENSE    # grams in a metre of it
+const CR := 22                   # for cooking it has fewer rings, three of the fine ones each,
+const CK := 8                    # and eight sides: 2 is the upper face, 6 the lower one
 
 var a := PackedFloat32Array()    # meat in every ring: its cross-section, square metres
 var flat := PackedFloat32Array() # how much wider than high, 1 is round
 var firm := PackedFloat32Array() # 0 only stuck on .. 1 pressed on to the iron
 var dent := PackedFloat32Array() # how deep a finger went in, metres, for every place
 var hang := PackedFloat32Array() # how far the ring hangs down
-var brown := PackedFloat32Array()# for every place, see cooking/browning.gd
+var brown := PackedFloat32Array()# for every place of the cooking grid, see cooking/browning.gd
 var wet := PackedFloat32Array()
 var fat := PackedFloat32Array()  # molten fat on the outside
+var done := PackedFloat32Array() # for every cooking ring: 0 raw, 1 done, 2 dry
+var still := 0.0                 # seconds on the fire since it was last turned
+var sagged := Vector3.DOWN       # which way the meat hangs, in the skewer's own space
+var hot := 0.0                   # how much heat it got just now: it hisses and smokes
+var black := 0.0                 # how much of it burns black
 var mix := Mix.new()
 var squeezes := 0                # friends compare this
 
@@ -40,13 +48,15 @@ static var _net: ArrayMesh
 func _init() -> void:
 	for x in [a, flat, firm, hang]:
 		x.resize(RINGS)
-	for x in [dent, brown, wet, fat]:
-		x.resize(RINGS * SPOKES)
+	dent.resize(RINGS * SPOKES)
+	for x in [brown, wet, fat]:
+		x.resize(CR * CK)
+	done.resize(CR)
 	flat.fill(1.0)
 	wet.fill(1.0)
 	_shape = Image.create_empty(RINGS, SPOKES, false, Image.FORMAT_RGF)
 	_shape_tex = ImageTexture.create_from_image(_shape)
-	_skin = Image.create_empty(RINGS, SPOKES, false, Image.FORMAT_RGBA8)
+	_skin = Image.create_empty(CR, CK, false, Image.FORMAT_RGBA8)
 	_skin_tex = ImageTexture.create_from_image(_skin)
 	if _net == null:
 		_net = _make_net()
@@ -183,8 +193,11 @@ func put(m: Mix, s: float) -> void:
 		for k in SPOKES:
 			var o := i * SPOKES + k
 			dent[o] = lerpf(dent[o], _lumpy(i, k) * 0.0022, part)
-			brown[o] *= 1.0 - part
-			wet[o] = lerpf(wet[o], 1.0, part)
+		done[i / 3] *= 1.0 - part * 0.33
+		for k in CK:                                          # raw meat over it
+			var o := i / 3 * CK + k
+			brown[o] *= 1.0 - part * 0.33
+			wet[o] = lerpf(wet[o], 1.0, part * 0.33)
 	visible = had + g > 1.0
 	_new_shape = true
 	_new_skin = true
@@ -195,8 +208,10 @@ static func _lumpy(i: int, k: int) -> float:
 
 
 func clear() -> void:
-	for x in [a, firm, hang, dent, brown, fat]:
+	for x in [a, firm, hang, dent, brown, fat, done]:
 		x.fill(0.0)
+	still = 0.0
+	hot = 0.0
 	flat.fill(1.0)
 	wet.fill(1.0)
 	mix = Mix.new()
@@ -243,8 +258,6 @@ func squeeze(s: float, hard: float, went: float) -> void:
 		a[to] += flow
 		firm[to] = lerpf(firm[to], firm[from], part)
 		flat[to] = lerpf(flat[to], flat[from], part)
-		for k in SPOKES:
-			brown[to * SPOKES + k] = lerpf(brown[to * SPOKES + k], brown[from * SPOKES + k], part)
 	var rub := hard * (0.05 + minf(absf(went) * 14.0, 0.25))                             # sliding wipes old dents away
 	for i in range(r0, r1 + 1):
 		var on := smoothstep(HAND * 1.3, HAND * 0.8, absf(START + GAP * i - s))
@@ -304,6 +317,171 @@ func mark(s: float, side: float) -> void:
 	_new_shape = true
 
 
+# ------------------------------------------------------------ over the fire
+
+const COOKS := 0.066             # how fast the inside gets done
+const JUICY := 0.62              # juice and fat keep the outside cooler than dry food
+const FALLS := 0.024             # metres it may hang down before it lets go
+
+static var _face := PackedVector2Array()      # which way the eight sides look
+
+
+## `below`: the heat that reaches each cooking ring, 0..1. `fire`: the way to the fire in the skewer's own space.
+## Gives back how much fat drips off, in grams for each ring, or nothing
+func cook(dt: float, below: PackedFloat32Array, fire: Vector3) -> PackedFloat32Array:
+	if _face.is_empty():
+		for k in CK:
+			var t := TAU * k / CK
+			_face.append(Vector2(cos(t) / FLAT, sin(t)).normalized())
+	var seen := PackedFloat32Array()
+	var mean := 0.0
+	for k in CK:
+		seen.append(clampf((_face[k].x * fire.x + _face[k].y * fire.y) * 0.70 + 0.40, 0.04, 1.0))
+		mean += seen[k] / CK
+	var heats := PackedFloat32Array()
+	heats.resize(CR * CK)
+	var drops := PackedFloat32Array()
+	var most := 0.0
+	var rich := mix.fat()
+	for r in CR:
+		var area := (a[r * 3] + a[r * 3 + 1] + a[r * 3 + 2]) / 3.0 / GOOD
+		if area < 0.08 or below[r] <= 0.02:
+			continue
+		var h := below[r]
+		most = maxf(most, h)
+		done[r] = minf(2.0, done[r] + dt * COOKS * h * mean / pow(maxf(area, 0.3), 1.15) * (1.0 if done[r] < 1.0 else 0.42 * lerpf(1.7, 0.7, smoothstep(0.08, 0.28, rich))))
+		h *= clampf(1.28 - 0.28 * area, 0.80, 1.22)                    # thin meat burns sooner
+		for k in CK:
+			heats[r * CK + k] = h * seen[k]
+		# fat melts, runs down and drips
+		var melts := smoothstep(0.12, 0.45, done[r]) * (1.0 - smoothstep(1.1, 2.0, done[r])) * rich * area * h
+		for k in CK:
+			var o := r * CK + k
+			fat[o] = clampf(fat[o] + dt * (melts * 1.1 - fat[o] * 0.10), 0.0, 1.0)
+		if melts > 0.03:
+			if drops.is_empty():
+				drops.resize(CR)
+			drops[r] = melts * dt * 0.28
+	hot = most
+	if most > 0.05:
+		still += dt
+		Browning.step(brown, wet, heats, dt * JUICY)
+		_new_skin = true
+		_new_shape = true
+	_sag(dt, most, fire)
+	return drops
+
+
+## Raw meat that is never turned lets go of the iron: only what is firm on both faces holds by itself
+func _sag(dt: float, heat: float, down: Vector3) -> void:
+	var worst := 0.0
+	for h in hang:
+		worst = maxf(worst, h)
+	if sagged.dot(down) < 0.5:                                             # turned over: it settles back, and may start again
+		for i in RINGS:
+			hang[i] *= exp(-dt * 6.0)
+		_new_shape = _new_shape or worst > 0.0001
+		if worst < 0.0012:
+			sagged = down
+		return
+	if heat <= 0.05:
+		return
+	var up := 2 if down.y < 0.0 else 6
+	for i in RINGS:
+		if a[i] < GOOD * 0.05:
+			continue
+		var r := i / 3
+		var crust := minf(1.0 - wet[r * CK + up], 1.0 - wet[r * CK + (up + 4) % CK])
+		var pull := a[i] / GOOD * (0.35 + still / 12.0) - firm[i] * mix.sticky() * 1.5 - crust * 3.0 - maxf(0.0, done[r] - 0.55) * 3.0
+		if pull > 0.0:
+			hang[i] += minf(pull, 1.2) * 0.015 * dt
+	for i in range(1, RINGS - 1):                                          # it hangs together
+		hang[i] = lerpf(hang[i], (hang[i - 1] + hang[i + 1]) * 0.5, 0.25) if a[i] > GOOD * 0.05 else 0.0
+
+
+## the piece that lets go now, as its first and last ring, or (-1, -1)
+func loose() -> Vector2i:
+	var at := -1
+	for i in RINGS:
+		if hang[i] > FALLS and (at < 0 or hang[i] > hang[at]):
+			at = i
+	if at < 0:
+		return Vector2i(-1, -1)
+	var lo := at
+	var hi := at
+	while lo > 0 and a[lo - 1] > GOOD * 0.05 and hang[lo - 1] > FALLS * 0.45:
+		lo -= 1
+	while hi < RINGS - 1 and a[hi + 1] > GOOD * 0.05 and hang[hi + 1] > FALLS * 0.45:
+		hi += 1
+	return Vector2i(lo, hi)
+
+
+## these rings are gone; gives back a meat of its own with what was in them
+func break_off(lo: int, hi: int) -> Meat:
+	var o := Meat.new()
+	var g := 0.0
+	for i in range(maxi(lo, 0), mini(hi, RINGS - 1) + 1):
+		g += a[i] * GAP * DENSE
+		o.a[i] = a[i]
+		o.flat[i] = flat[i]
+		o.hang[i] = hang[i]
+		for k in SPOKES:
+			o.dent[i * SPOKES + k] = dent[i * SPOKES + k]
+		a[i] = 0.0
+		hang[i] = 0.0
+		firm[i] = 0.0
+	o.sagged = sagged
+	o.brown = brown.duplicate()
+	o.wet = wet.duplicate()
+	o.fat = fat.duplicate()
+	o.done = done.duplicate()
+	o.mix = mix.copy()
+	mix.take(g)
+	o.mix.paint(o.paint)
+	o.visible = true
+	visible = not bare()
+	_new_shape = true
+	_new_skin = true
+	return o
+
+
+## the whole of it in a few numbers: done and brown on average, how much is raw, dry, burnt
+func judge() -> Dictionary:
+	var w := 0.0
+	var out := {done = 0.0, raw = 0.0, dry = 0.0, brown = 0.0, burnt = 0.0, golden = 0.0}
+	for r in CR:
+		var area := a[r * 3] + a[r * 3 + 1] + a[r * 3 + 2]
+		if area < GOOD * 0.2:
+			continue
+		w += area
+		out.done += area * done[r]
+		out.raw += area * float(done[r] < 0.65)
+		out.dry += area * smoothstep(1.25, 1.8, done[r])
+		for k in CK:
+			var b := brown[r * CK + k]
+			out.brown += area * b / CK
+			out.golden += area / CK * float(b >= Browning.GOLDEN and b < Browning.DARK + 0.07)
+			out.burnt += area / CK * float(b >= Browning.DARK + 0.07)
+	for k: String in out:
+		out[k] /= maxf(w, 1e-9)
+	return out
+
+
+## a kebab as a good hand leaves it, `g` grams, for tests and pictures
+func made(m: Mix, g := 300.0) -> void:
+	clear()
+	put(m, 0.09)
+	var n := int(g / HAND_LEAVES / GAP)
+	for i in RINGS:
+		var e := smoothstep(0.0, 3.0, float(i)) * smoothstep(0.0, 3.0, float(n - i)) if i < n else 0.0
+		a[i] = GOOD * e
+		flat[i] = FLAT
+		firm[i] = 1.0
+		for k in SPOKES:
+			dent[i * SPOKES + k] = 0.0021 * sin(i * GAP * TAU / 0.0235 + sin(i * 0.31) * 0.7 + (0.9 if k > 5 else 0.0)) * e * (0.75 + 0.25 * sin(i * 0.9 + k))
+	_new_shape = true
+
+
 # ------------------------------------------------------------ as it is seen
 
 func _process(_dt: float) -> void:
@@ -311,6 +489,8 @@ func _process(_dt: float) -> void:
 
 
 func show_now() -> void:
+	if _new_shape:
+		paint.set_shader_parameter("down", sagged)
 	if _new_shape:
 		_new_shape = false
 		_draw_shape()
@@ -331,7 +511,8 @@ func _draw_shape() -> void:
 	var data := PackedFloat32Array()
 	data.resize(RINGS * SPOKES * 2)
 	for i in RINGS:
-		var area := a[i]
+		var d := done[i / 3]
+		var area := a[i] * (1.0 - 0.20 * smoothstep(0.1, 1.0, d) - 0.16 * smoothstep(1.0, 2.0, d))     # it shrinks
 		if area < GOOD * 0.03:
 			for k in SPOKES:
 				data[(k * RINGS + i) * 2] = 0.0012
@@ -351,23 +532,26 @@ func _draw_shape() -> void:
 
 func _draw_skin() -> void:
 	var data := PackedByteArray()
-	data.resize(RINGS * SPOKES * 4)
-	for i in RINGS:
-		for k in SPOKES:
-			var o := (k * RINGS + i) * 4
-			var p := i * SPOKES + k
+	data.resize(CR * CK * 4)
+	black = 0.0
+	for i in CR:
+		var through := smoothstep(0.30, 0.85, done[i])                # done from below, its upper side changes colour too
+		for k in CK:
+			var o := (k * CR + i) * 4
+			var p := i * CK + k
 			data[o] = int(clampf(brown[p] / 1.25, 0.0, 1.0) * 255.0)
-			data[o + 1] = int(clampf(wet[p], 0.0, 1.0) * 255.0)
+			black += float(brown[p] > 0.92) / (CR * CK)
+			data[o + 1] = int(clampf(minf(wet[p], 1.0 - through), 0.0, 1.0) * 255.0)
 			data[o + 2] = int(clampf(fat[p], 0.0, 1.0) * 255.0)
-			data[o + 3] = 255
-	_skin.set_data(RINGS, SPOKES, false, Image.FORMAT_RGBA8, data)
+			data[o + 3] = int(clampf(done[i] * 0.5, 0.0, 1.0) * 255.0)
+	_skin.set_data(CR, CK, false, Image.FORMAT_RGBA8, data)
 	_skin_tex.update(_skin)
 
 
 # ------------------------------------------------------------ for friends
 
 func pack() -> Dictionary:
-	return {} if bare() else {a = a, flat = flat, firm = firm, dent = _small(dent, 0.009), hang = hang, brown = _small(brown, 1.25), wet = _small(wet, 1.0), fat = _small(fat, 1.0), mix = mix.pack(), n = squeezes}
+	return {} if bare() else {a = a, flat = flat, firm = firm, dent = _small(dent, 0.009), hang = hang, brown = _small(brown, 1.25), wet = _small(wet, 1.0), fat = _small(fat, 1.0), done = _small(done, 2.0), still = still, sagged = sagged, mix = mix.pack(), n = squeezes}
 
 
 func unpack(w: Dictionary) -> void:
@@ -382,10 +566,31 @@ func unpack(w: Dictionary) -> void:
 	_big(w.brown, brown, 1.25)
 	_big(w.wet, wet, 1.0)
 	_big(w.fat, fat, 1.0)
+	_big(w.done, done, 2.0)
+	still = w.still
+	sagged = w.sagged
 	mix = Mix.from(w.mix)
 	mix.paint(paint)
 	squeezes = w.n
 	visible = true
+	_new_shape = true
+	_new_skin = true
+
+
+## only what the fire did to it: the host tells this now and then
+func pack_fire() -> Array:
+	return [_small(brown, 1.25), _small(wet, 1.0), _small(done, 2.0), _small(hang, 0.05), still, sagged]
+
+
+func unpack_fire(w: Array) -> void:
+	if w.size() != 6 or w[0].size() != CR * CK or w[1].size() != CR * CK or w[2].size() != CR or w[3].size() != RINGS:
+		return
+	_big(w[0], brown, 1.25)
+	_big(w[1], wet, 1.0)
+	_big(w[2], done, 2.0)
+	_big(w[3], hang, 0.05)
+	still = w[4]
+	sagged = w[5]
 	_new_shape = true
 	_new_skin = true
 

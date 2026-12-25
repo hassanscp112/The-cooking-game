@@ -6,6 +6,11 @@ const LONG := 0.46               # the iron
 const FULL := 310.0              # grams of meat it holds
 
 var meat := Meat.new()
+var owed := PackedFloat32Array() # fat that has run together but not dripped yet, for every cooking ring
+
+
+func _init() -> void:
+	owed.resize(Meat.CR)
 
 
 func _dress() -> void:
