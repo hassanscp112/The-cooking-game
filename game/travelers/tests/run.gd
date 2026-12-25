@@ -261,9 +261,9 @@ func _scooping() -> void:
 
 
 ## What travelers ask of the parts of the kitchen is asked with so many words. A part that uses the same word for something else stops
-## a traveler in the middle of a meal. It was `handful` first, until two parts had a `handful` with other arguments
+## a traveler in the middle of a meal. Two parts once had a `handful` with other arguments
 func _same_words() -> void:
-	for word: Array in [["eats", 1], ["eaten_from", 2], ["fish_on", 1], ["mouthful", 1]]:
+	for word: Array in [["eats", 1], ["eaten_from", 2], ["fish_on", 1], ["handful", 1]]:
 		var other := k.parts.filter(func(p: Node) -> bool: return p.has_method(word[0]) and p.get_method_argument_count(word[0]) != word[1])
 		check(word[0] + " means the same to all", other.is_empty(), other)
 

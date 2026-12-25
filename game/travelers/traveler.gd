@@ -501,15 +501,14 @@ func _pick(share: float) -> void:
 	there.sort_custom(func(a: Item, b: Item) -> bool: return a.seat.origin.y > b.seat.origin.y + 0.004 or (absf(a.seat.origin.y - b.seat.origin.y) <= 0.004 and a.id < b.id))
 	_bits.assign(there.slice(0, clampi(ceili(there.size() * share), 1, 6)))
 	if _bits.is_empty() and (_heap or not Ware.holds(bowl)):
-		_lump = _mouthful()
+		_lump = _handful()
 		_lump.top_level = true
 		add_child(_lump)
 
 
-func _mouthful() -> Node3D:
+func _handful() -> Node3D:
 	for p in bowl.kitchen.parts:
-		var word := "mouthful" if p.has_method("mouthful") else "handful"             # its old name. With two arguments that is the hand that reaches into the meat
-		var some: Node3D = p.call(word, bowl) if p.has_method(word) and p.get_method_argument_count(word) == 1 else null
+		var some: Node3D = p.handful(bowl) if p.has_method("handful") else null
 		if some:
 			return some
 	return _lump_of(ware.lump)

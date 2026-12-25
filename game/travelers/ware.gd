@@ -19,7 +19,7 @@ class_name Ware
 ##               inside: a place in its picture (UV) with the colour of its inside. A thing with a function eaten_to(share) does its own biting
 ##   scoop       high, wide: how high the food lies, and how wide the plate is.   lump: the colour of what the fingers bring up. Pieces that
 ##               lie on it are taken one by one, but a piece with eaten_to(share), like a kebab, stays there and gets smaller: its part's
-##               eaten_from(plate, share) shares it out, mouthful(plate) is the bit in the fingers. A heap, or rolls that aren't things of their own, are the business of the part of the
+##               eaten_from(plate, share) shares it out, handful(plate) is the bit in the fingers. A heap, or rolls that aren't things of their own, are the business of the part of the
 ##               kitchen they belong to. It may have  eats(thing), see cooking/dish.gd: {} means nobody takes an empty plate;
 ##               eaten_from(thing, share): 0 all is there, 1 all is gone;  handful(thing) -> Node3D: what the fingers bring up,
 ##               its middle at zero, or null for a small lump. All three also for a bowl with nothing wet in it
