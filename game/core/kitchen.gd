@@ -89,7 +89,7 @@ func bring_part(title: String) -> Node:
 	_bringing = ""
 	parts.append(n)
 	_brought[title] = {items = by_id.values().filter(func(it: Item) -> bool: return had.items.get(it.id) != it), blocks = blocks.filter(func(b: Vector3) -> bool: return b not in had.blocks),
-		tables = tables.filter(func(t: Table) -> bool: return t.spot == "" and t not in had.tables)}
+		tables = tables.filter(func(t: Table) -> bool: return not _uses.has(t.spot) and t not in had.tables)}
 	return n
 
 
@@ -110,13 +110,15 @@ func drop_part(title: String) -> void:
 			remove_item(it.id)
 	for b: Vector3 in its.blocks:
 		blocks.erase(b)
-	for t: Table in its.tables:                          # a stove or a bench of its own, which isn't one of Table.SPOTS
+	for t: Table in its.tables:                          # a stove, a bench or a shelf of its own: nobody asked bring_table() for it
 		tables.erase(t)
 		t.queue_free()
 	parts.erase(n)
 	remove_child(n)
 	n.queue_free()
 	_brought.erase(title)
+	if has_node("Liquids"):
+		(get_node("Liquids") as Liquids).look_again()
 	for spot: String in _uses.keys():
 		if title in _uses[spot]:
 			_uses[spot].erase(title)
@@ -959,7 +961,7 @@ func toss(h: Hand, v: Vector3, spin: Vector3) -> void:
 
 ## everything a late friend needs to see the same table
 func whole() -> Dictionary:
-	var out := {cooks = [], items = [], holds = [], rides = [], parts = {}, tables = tables.slice(1).map(func(t: Table) -> String: return t.spot).filter(func(s: String) -> bool: return s != "")}
+	var out := {cooks = [], items = [], holds = [], rides = [], parts = {}, tables = tables.slice(1).map(func(t: Table) -> String: return t.spot).filter(func(s: String) -> bool: return Table.SPOTS.has(s))}
 	out.titles = parts.map(func(p: Node) -> String: return str(p.name))
 	for p in parts:
 		if p.has_method("pack"):
@@ -981,7 +983,7 @@ func become(w: Dictionary) -> void:
 	if w.has("titles"):
 		only_parts(w.titles)
 	for t in tables.slice(1):
-		if t.spot and t.spot not in w.get("tables", []):
+		if Table.SPOTS.has(t.spot) and t.spot not in w.get("tables", []):      # any other belongs to its station
 			take_table(t.spot)
 	for spot: String in w.get("tables", []):
 		bring_table(spot)

@@ -235,7 +235,7 @@ func _the_notebook() -> void:
 	e.rename(page.key, "   ")
 	check("but not none", e.pages[0].name == "Red Sunset")
 	check("travelers may ask for it", e.can().book.size() == 1 and e.can().book[0].name == "Red Sunset", e.can().book)
-	e.pages.append({key = "tea:coals:nothing", name = "No Tea", dish = {what = "pizza"}, by = "nest", day = 1})
+	e.pages.append({key = "tea:coals:nothing", name = "No Tea", dish = {what = "a stone"}, by = "nest", day = 1})
 	check("but not for what can't be cooked here", e.can().book.size() == 1, e.can().book)
 	var w := Wishes.pick("nest", e.can(), e._luck)
 	for i in 400:
