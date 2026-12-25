@@ -30,11 +30,6 @@ static func on(place: String) -> Table:
 	t.turn = line[1]
 	if line.size() > 2:
 		t.half = line[2]
-	if line.size() > 3:
-		var by := on(line[3])
-		t.at = by.out(line[0])
-		t.turn += by.turn
-		by.free()
 	t.name = "Table_" + place
 	return t
 

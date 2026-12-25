@@ -118,8 +118,7 @@ func _soft_meat() -> void:
 
 ## in front of the butcher's block, the back to the cart
 func at_block() -> void:
-	var t := part().butcher.table
-	var p := t.out(Vector2(0.0, 0.62))
+	var p := part().butcher.out(Vector2(0.0, 0.62))
 	await stand(p.x, p.y, part().butcher.place(Vector2.ZERO).origin)
 
 
@@ -448,7 +447,7 @@ func _friends_get_it() -> void:
 
 func mince_of(what: Dictionary) -> Mince:
 	var b := part().butcher
-	var p: Mince = k.make("mince", k.new_id(), b.place(Vector2(-0.05, 0.08)))
+	var p: Mince = k.make("mince", k.new_id(), b.place(Vector2(-0.15, 0.05)))
 	p.shelve(true)
 	for kind: String in what:
 		p.add(Mix.of(kind, what[kind]), Vector2(0.02, 0.0))
@@ -465,18 +464,18 @@ func _chopping() -> void:
 		check("a crate has %s" % kind, it != null)
 		var cu := k.get_node("Cuts")
 		var other: Food = cu._split(it, Vector3.BACK, 0.0, k.new_id(), true, 1)
-		var at := b.place(Vector2(-0.07, 0.12 if kind == "lamb" else 0.0))
+		var at := b.place(Vector2(-0.15, 0.15 if kind == "lamb" else 0.02))
 		for o: Food in [it, other]:
 			o.shelve(false)
 			o.inside = null
-			o.global_transform = at.translated(Vector3(0.05 * (1 if o == it else -1), 0.045, 0))
+			o.global_transform = at.translated(Vector3(0.045 * (1 if o == it else -1), 0.045, 0))
 			o.linear_velocity = Vector3.ZERO
 			o.reset_physics_interpolation()
 	await wait(0.6)
 	await pick(knife)
 	check("has the knife of the block", f.hand().held == knife)
 	await at_block()
-	f.look_to(b.place(Vector2(-0.07, 0.10)).origin)
+	f.look_to(b.place(Vector2(-0.15, 0.12)).origin)
 	await wait(0.4)
 	check("the block says chop", f.job == "chop", f.job)
 	f.grip = true

@@ -10,7 +10,7 @@ const FINGER := 0.60
 const WALKS := 0.034             # and it walks across the meat and back by itself, so that nothing is missed
 const RISES := 0.40              # radians the knife opens before it comes down
 const ABOUT := 0.065             # so far beside a piece still means it
-const EDGE := 0.16               # further right on the block one puts the knife down
+const BACK := -0.12              # further back on the block one puts the knife down
 const HALF := 0.115              # half of the edge
 
 var _at := Vector3.ZERO          # on the block, under the middle of the edge
@@ -54,7 +54,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		if b.choppable(hit.collider) and _small(hit.collider):
 			on = hit.collider
 	elif b.on_block(p) or hit.collider is Item and b.on_block(hit.collider.global_position):
-		if b.table.mine(Vector2(p.x, p.z)).x > EDGE:
+		if b.mine(Vector2(p.x, p.z)).y < BACK:
 			return null
 		on = b.pile_at(p, 0.015)
 		var near := ABOUT

@@ -77,9 +77,9 @@ func place_of(i: int, roll := 0.0) -> Transform3D:
 func _bring() -> void:
 	var t := func(x: float, z: float, turn := 0.0, y := 0.0) -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(x, Kitchen.TOP + 0.002 + y, z))
-	kitchen.make("basin", FIRST + BASIN, butcher.place(Vector2(0.155, -0.165)))
-	kitchen.make("water_bowl", FIRST + WATER, butcher.place(Vector2(-0.205, -0.215), 40.0))
-	kitchen.make("knife", FIRST + KNIFE, butcher.place(Vector2(0.235, 0.17), 0.0, 0.014) * Transform3D(Basis(Vector3.UP, 0.12) * Basis(Vector3.BACK, PI / 2), Vector3.ZERO))
+	kitchen.make("basin", FIRST + BASIN, butcher.place(Butcher.BASIN))
+	kitchen.make("water_bowl", FIRST + WATER, butcher.place(Vector2(-0.215, -0.225), 40.0))
+	kitchen.make("knife", FIRST + KNIFE, butcher.place(Vector2(0.09, -0.235), 0.0, 0.014) * Transform3D(Basis(Vector3.UP, 1.42) * Basis(Vector3.BACK, PI / 2), Vector3.ZERO))
 	for i in PLACES:
 		kitchen.make("skewer", FIRST + SKEWER + i, place_of(i))
 		_lay(FIRST + SKEWER + i, i, 0.0)

@@ -7,6 +7,7 @@ extends Node3D
 ## the basin by itself is the host's business. Its place and size: "block" in core/places.gd
 
 const SHELF := 0.94                       # two crates stand on it
+const BASIN := Vector2(0.150, 0.130)      # at your right, close to you; left of it is room to chop
 const LAMP := Vector3(-0.285, 1.286, -0.43)      # in the block's own space, see LAMP in tools/art/kebab_block.py
 const BITE := 75.0e-6                     # cubic metres: a piece up to this size falls to crumbs under one chop
 const BIT := 16.0e-6                      # and so small it belongs to the heap it lies in
@@ -14,6 +15,7 @@ const REACH := 0.10                       # so far beside a heap what is chopped
 
 var kitchen: Kitchen
 var table: Table
+var turn := 0.0                           # you stand at a table's own -z; in here +z is your side, as in the model
 var _flame := MeshInstance3D.new()
 var _light := OmniLight3D.new()
 var _look := 0.0
@@ -23,7 +25,8 @@ var _turn := Basis()
 func _ready() -> void:
 	top_level = true
 	table = kitchen.bring_table("block")
-	global_transform = table.global_transform
+	turn = table.turn + PI
+	global_transform = table.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 	var m := Paint.part("res://kebab/block.glb", "Block")
 	m.material_override = Paint.mat("res://kebab/block.png")
 	add_child(m)
@@ -57,8 +60,16 @@ func _ready() -> void:
 
 ## a place on the block, seen from its middle: x to the right of who stands at it with their back to the cart, -y away from them
 func place(q: Vector2, turned := 0.0, up := 0.0) -> Transform3D:
-	var p := table.out(q)
-	return Transform3D(Basis(Vector3.UP, table.turn + deg_to_rad(turned)), Vector3(p.x, table.top + 0.002 + up, p.y))
+	var p := out(q)
+	return Transform3D(Basis(Vector3.UP, turn + deg_to_rad(turned)), Vector3(p.x, table.top + 0.002 + up, p.y))
+
+
+func out(q: Vector2) -> Vector2:
+	return table.out(-q)
+
+
+func mine(p: Vector2) -> Vector2:
+	return -table.mine(p)
 
 
 func on_block(p: Vector3) -> bool:
@@ -98,8 +109,9 @@ func chop(at: Vector3, way: Vector2, eats: PackedInt32Array) -> void:
 			return
 		id = kitchen.new_id()
 		var o := kitchen.thing(eats[0]).global_position.lerp(at, 0.5)
-		var q := table.nearest(Vector2(o.x, o.z), 0.155)
-		from = Transform3D(Basis(Vector3.UP, table.turn), Vector3(q.x, table.top + 0.0005, q.y))
+		var q := mine(Vector2(o.x, o.z))                # the whole heap has to find room beside the basin
+		q = out(q.clamp(Vector2(-0.175, -0.05), Vector2(-0.125, 0.16)))
+		from = Transform3D(Basis(Vector3.UP, turn), Vector3(q.x, table.top + 0.0005, q.y))
 	var l := from.affine_inverse() * at
 	var w := from.basis.inverse() * Vector3(way.x, 0, way.y)
 	var a := [id, from, Vector2(l.x, l.z), Vector2(w.x, w.z).normalized(), eats]

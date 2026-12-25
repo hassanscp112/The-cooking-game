@@ -48,7 +48,7 @@ var crates := {
 
 static func _shelf(x: float, turn: float) -> Vector3:
 	var t := Table.on("block")
-	var p := t.out(Vector2(x, -0.485))
-	var at := Vector3(p.x, p.y, rad_to_deg(t.turn) + turn)
+	var p := t.out(Vector2(-x, 0.485))                         # you stand at its -z
+	var at := Vector3(p.x, p.y, rad_to_deg(t.turn) + 180.0 + turn)
 	t.free()
 	return at
