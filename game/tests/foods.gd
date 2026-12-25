@@ -114,7 +114,7 @@ func _litres(all: Array) -> float:
 
 ## a bunch doesn't become slices: what is cut off falls into a loose heap of strips, which holding on makes finer and finer
 func _leaves_fall_apart() -> void:
-	for kind: String in ["spinach", "parsley"]:
+	for kind: String in ["spinach", "parsley", "dill"]:
 		var b := _bunch(kind)
 		await wait(0.4)
 		var much := b.volume()

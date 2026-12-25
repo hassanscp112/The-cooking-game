@@ -62,7 +62,7 @@ class Chip:
 		for q in p:
 			far = maxf(far, q.distance_squared_to(middle))
 		far = sqrt(far)
-		if volume < (LEAF_TINY if leaf else TINY):
+		if volume < (LEAF_TINY if leaf else TINY) and not (leaf and f.size() > 5 and far > 0.005):      # a bit of a feather is light and wide all the same
 			_dot()
 		else:
 			_all_faces()
@@ -450,6 +450,8 @@ static func cut(c: Chip, n: Vector3, d: float) -> Array[Chip]:
 				_lid(b if k else a, PackedVector3Array([l.p[l.t[i]], l.p[l.t[i + 1]], l.p[l.t[i + 2]]]), n if k else -n)
 	for q: Chip in [a, b]:
 		_tidy(q)
+		if q.f.is_empty():                                   # only the very tip of a thread: nothing comes off
+			return []
 		q.done()
 	return [a, b]
 

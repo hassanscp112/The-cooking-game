@@ -23,6 +23,7 @@ class_name Foods
 ##           With a radius every cut through it shows the bone as one round spot; without, the picture of the inside has to
 ## off_bone  {meat: the model of the meat alone, with the room the bone leaves in it; bone: the food that comes out; at: how that one lies in the
 ##           whole}. The kitchen knife runs along the bone, and the meat rolls open to both sides. The cut is x = 0. See Boning
+## scrap     a bunch: when this part of it is left, the rest falls apart as well
 ## never     true: no blade goes through, it only knocks on it
 ## husk      true: nobody eats it. A swipe leaves it lying and pushes it aside, a click on it takes it
 ## hollow    true: it has a room inside, so a cut can leave more than two pieces. See Cuts._part_ways

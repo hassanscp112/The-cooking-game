@@ -87,7 +87,7 @@ func shake(foods: Array[Food]) -> void:
 ## A bunch of leaves is cut: what came off falls in a loose heap. So does the rest, once it is hardly anything
 func fall_apart(food: Food, piece: Food) -> void:
 	_stir([piece], 2.15, true)
-	if food.volume() < SCRAP * Foods.whole(food.kind).volume:
+	if food.volume() < float(food.traits.get("scrap", SCRAP)) * Foods.whole(food.kind).volume:
 		_stir([food], 2.15, true)
 
 

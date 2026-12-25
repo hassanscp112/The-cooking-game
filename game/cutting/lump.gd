@@ -346,6 +346,7 @@ func _close(loops: Array[PackedVector3Array], x: Vector3, y: Vector3, out: Vecto
 		if absf(area[i]) > absf(area[big]):
 			big = i
 	var way := signf(area[big])
+	var used := {}
 	for i in loops.size():
 		if area[i] * way <= 0.0:
 			continue
@@ -353,6 +354,7 @@ func _close(loops: Array[PackedVector3Array], x: Vector3, y: Vector3, out: Vecto
 		var q := flat[i].duplicate()
 		for h in loops.size():                              # holes are joined to the outline by a cut to the nearest point
 			if area[h] * way < 0.0 and Geometry2D.is_point_in_polygon(flat[h][0], flat[i]):
+				used[h] = true
 				var bi := 0
 				var bj := 0
 				var near := INF
@@ -373,6 +375,20 @@ func _close(loops: Array[PackedVector3Array], x: Vector3, y: Vector3, out: Vecto
 				ring = ring2
 				q = q2
 		_lid(ring, q, way, out, back)
+	for h in loops.size():                                  # a corner was only just touched: so thin that it looks like a hole, but there is nothing around it
+		if area[h] * way <= 0.0 and not used.has(h):
+			_splinter(loops[h], out, (way > 0.0) != back)
+
+
+## a lid far too thin to be seen, but without it the skin would be open there
+func _splinter(ring: PackedVector3Array, out: Vector3, swap: bool) -> void:
+	var from := p.size()
+	for q in ring:
+		p.append(q)
+		n.append(out)
+		uv.append(Vector2(INSIDE, 0))
+	for i in range(1, ring.size() - 1):
+		t.append_array([from, from + (i + 1 if swap else i), from + (i if swap else i + 1)])
 
 
 func _lid(ring: PackedVector3Array, q: PackedVector2Array, way: float, out: Vector3, back: bool) -> void:
