@@ -49,7 +49,7 @@ func near() -> float:
 	return 0.5
 
 
-## how far your head goes down to it at least, metres: to see a stream or a cut from the side
+## how far you go down on your knees for it, metres: for work close to the ground
 func low() -> float:
 	return 0.0
 

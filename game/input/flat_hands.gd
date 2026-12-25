@@ -289,6 +289,8 @@ func _turn(dt: float) -> void:
 			c.lean_near = _after_near
 			c.lean_low = _after_low
 			c.lean_to = _after
+		else:
+			c.lean_low = 0.0
 	if hop and not working():
 		c.stride.jump()
 	hop = false

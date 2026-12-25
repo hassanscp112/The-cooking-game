@@ -18,7 +18,7 @@ var yaw := PI                    # 0 looks to -Z
 var pitch := -0.62
 var lean_to := Vector3.INF       # what you bend over, if anything
 var lean_near := 0.5             # and how near to it your head goes
-var lean_low := 0.0              # and how far down at least
+var lean_low := 0.0              # and how far you go down on your knees for it, besides
 var head := Vector3.ZERO
 var _bend := Vector3.ZERO
 var _bend_v := Vector3.ZERO
@@ -141,8 +141,8 @@ func _settle(dt: float) -> void:
 	var want := Vector3.ZERO
 	if lean_to != Vector3.INF:
 		var d := Vector3(lean_to.x - stand.x, 0, lean_to.z - stand.z)
-		var far := clampf(d.length() - lean_near, -0.30 if lean_low > 0.0 else 0.0, LEAN)      # and a step back from something tall
-		want = d.normalized() * far + Vector3.DOWN * maxf(maxf(absf(far) * 0.12, lean_low), stand.y - lean_to.y - KNEEL)
+		var far := clampf(d.length() - lean_near, minf(0.0, 0.5 - lean_near), LEAN)      # or a step back from something tall
+		want = d.normalized() * far + Vector3.DOWN * (maxf(absf(far) * 0.12, stand.y - lean_to.y - KNEEL) + lean_low)
 	for i in 3:
 		var e := Glide.ease_to(_bend[i], _bend_v[i], want[i], 0.70, dt)
 		_bend[i] = e.x

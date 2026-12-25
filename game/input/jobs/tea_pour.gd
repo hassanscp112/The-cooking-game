@@ -175,7 +175,7 @@ func near() -> float:
 
 
 func low() -> float:
-	return 0.26
+	return 0.23
 
 
 func end(_moved: float, _seconds: float) -> void:
