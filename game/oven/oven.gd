@@ -93,7 +93,7 @@ func _ready() -> void:
 	_light.omni_range = 1.5
 	_light.omni_attenuation = 1.2
 	_light.light_cull_mask = 1
-	_light.position = Vector3(-0.05, 0.24, 0.26)
+	_light.position = Vector3(0.0, 0.58, 1.02)
 	room.add_child(_light)
 	kitchen.blocks.append(Vector3(position.x, position.z, 0.85))
 	_make_solid()

@@ -41,7 +41,7 @@ func _do(c: String) -> void:
 			for a in an().turning():
 				for l in a.limbs:
 					if is_instance_valid(l) and l.on_body == a:
-						an()._say_done(l)
+						l.judged()
 			await _do("ask")
 		"tidy":
 			main.kitchen.tidy()
