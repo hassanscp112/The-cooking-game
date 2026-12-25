@@ -56,6 +56,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `tea/` Iraqi tea: `tea.gd` the coals, the leaves, the sugar and the teapot that boils over, `glass_look.gd` the tea in one glass (strong at the bottom, weak on top, foam from a high pour). Hands: `input/jobs/tea_pour.gd`, `input/row.gd` goes from glass to glass.
 - `strew/` whatever is dry and trickles: salt, sugar, leaves, spices. What a card or a part must say for it is written at the top of `strew.gd`.
 - `stations/` the bodies and lanterns of the four side stations: `stations.gd`, and what the parts that work there may count on in its `README.md`.
+- `pizza/` everything that lies on a dough, the shelf behind the bakers' table, slices: `pizza/README.md`. `oven/` the clay oven and its peel.
 - `core/net.gd` finding and joining: the same Wi-Fi and the internet at once. `core/doors.gd` makes one network of both, `core/far.gd` is Epic's service. `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
 - `horse/` our horse and the ones that travelers bring, see `../tools/horse/README.md`.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
@@ -86,6 +87,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 38800 | seafood (the narrow irons from 38830) |
 | 39000 | dough |
 | 39600 to 39799 | cruets, bowls and jars of the pantry |
+| 39800 | crock and ladle of the pizza shelf |
 | 39850 | oven |
 | 39900 | axe, rake, wood |
 | 40000 and up | what never runs out in its crate |
@@ -176,6 +178,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://cat/tests/cat.tscn # the kitten: comes along, makes room, is petted and fed, naps
     cat/tests/cat_two.sh                                     # three players see the same kitten, one comes late
     tests/two.sh                                             # two players, then compares their tables
+    godot --headless --fixed-fps 60 res://tests/pizza.tscn  # a pizza from the first sauce to the last slice
+    tests/pizza_two.sh                                       # three players at one pizza
     godot --headless --fixed-fps 60 res://dough/tests/run.tscn   # kneading, rolling, folding, also by finger, and what it costs
     godot --headless --fixed-fps 60 res://evening/tests/cart.tscn    # one day at the cart; also rules, save and gifts, see evening/README.md
     evening/tests/friends.sh                                 # four cooks at one cart: coins, a bundle, a new page, the lantern

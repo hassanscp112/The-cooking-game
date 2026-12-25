@@ -75,7 +75,7 @@ class Seat:
 		return frame.global_basis.z
 
 	func stands() -> bool:
-		return on is Tower
+		return on is ShawarmaTower
 
 	## the other way round: [s, a, d]
 	func where(p: Vector3) -> Vector3:
@@ -131,21 +131,21 @@ func _ready() -> void:
 ## spit and tower have to stand first
 func _begin() -> void:
 	var spit := kitchen.get_node_or_null("Spit") as Spit
-	var tower := kitchen.get_node_or_null("Tower") as Tower
+	var tower := kitchen.get_node_or_null("Tower") as ShawarmaTower
 	if spit:
 		_knife(0, spit, Transform3D(Basis(Vector3.UP, PI * 0.5 + 0.06) * Basis(Vector3.BACK, PI * 0.5), Vector3(-0.62, 0.375, 0.300)))
 		if spit.is_free():
 			var s := _seat(spit)
 			_put_pan(s, Vector3(0, 0.352, 0.292))
 	if tower:
-		_knife(1, tower, Transform3D(Basis(), Tower.KNIFE))
+		_knife(1, tower, Transform3D(Basis(), ShawarmaTower.KNIFE))
 		var s := _seat(tower)
 		s.way = -1.0
 		s.tip = -1.0
 		s.from = deg_to_rad(112.0)
 		s.to = deg_to_rad(248.0)
 		s.fire = Vector2(1, 0)
-		_put_pan(s, Tower.PAN)
+		_put_pan(s, ShawarmaTower.PAN)
 	for s in seats:
 		fresh_roll(s.number, 1 if s.stands() else 0, 61.0)
 	for i in STUMPS.size():

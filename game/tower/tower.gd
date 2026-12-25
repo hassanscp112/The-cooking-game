@@ -1,4 +1,4 @@
-class_name Tower
+class_name ShawarmaTower
 extends Turner
 ## The shawarma tower: the bar stands upright on a slab of a trunk, and the coals lean in a clay hearth behind the meat. You push the slab's rim along
 ## like a potter's wheel. What may stand on it and how to turn it: spit/turner.gd.

@@ -39,6 +39,11 @@ const ALL := {
 	aubergine = {tastes = {savoury = 1.5}, raw = {bitter = 3.0}, secs = 40.0, wet = 70.0, soaks = 45.0},
 	zucchini = {tastes = {sweet = 1.5}, secs = 25.0, lasts = 2.0, wet = 85.0, soaks = 10.0},
 	cucumber = {tastes = {fragrant = 1.0}, secs = 25.0, wet = 90.0, fresh = true},
+	sujuk = {tastes = {savoury = 9.0, salt = 2.2, spicy = 3.5, fragrant = 3.0}, secs = 70.0, lasts = 3.0, fat = 30.0, wet = 45.0, fills = 2.2, fresh = true},
+	black_olives = {tastes = {salt = 2.4, savoury = 4.0, bitter = 1.5, fragrant = 1.0}, secs = 40.0, lasts = 6.0, fat = 14.0, wet = 60.0, fresh = true},
+	green_olives = {tastes = {salt = 2.8, sour = 2.0, bitter = 2.0, savoury = 2.0}, secs = 40.0, lasts = 6.0, fat = 12.0, wet = 65.0, fresh = true},
+	corn = {tastes = {sweet = 6.0}, secs = 20.0, lasts = 4.0, wet = 65.0, fills = 1.8, gives = 0.3, fresh = true},
+	basil = {tastes = {fragrant = 16.0, sweet = 1.0}, over = {fragrant = 4.0, bitter = 1.5}, secs = 6.0, lasts = 3.0, wet = 70.0, gives = 0.9, fresh = true},
 	vine_leaf = {tastes = {sour = 3.0, fragrant = 1.0, salt = 1.5}, secs = 60.0, lasts = 3.0, wet = 40.0},
 	pomegranate = {tastes = {sour = 5.0, sweet = 6.0}, wet = 60.0, fresh = true},
 	falafel = {tastes = {savoury = 2.5, fragrant = 1.0}, raw = {bitter = 1.0}, secs = 38.0, lasts = 2.5, fat = 3.0, wet = 45.0, fills = 3.0, soaks = 14.0},      # what it was mixed from counts, see Falafel.mix
@@ -66,6 +71,7 @@ const ALL := {
 	egg_yolk = {tastes = {savoury = 4.0}, secs = 18.0, lasts = 3.0, fat = 28.0, wet = 45.0, risky = true, fills = 2.0, gives = 0.3},
 	# ---- cheese: a white salty one, and one that runs
 	cheese = {tastes = {salt = 2.5, savoury = 1.5}, fat = 20.0, wet = 50.0, fills = 2.0, lasts = 99.0, fresh = true},
+	mozzarella = {tastes = {salt = 0.6, savoury = 0.8, sweet = 0.4}, fat = 18.0, wet = 60.0, fills = 2.0, lasts = 99.0, fresh = true},
 	melting_cheese = {tastes = {salt = 1.2, savoury = 1.2}, fat = 25.0, wet = 45.0, fills = 2.0, lasts = 99.0, fresh = true},
 	# ---- out of sacks
 	lentils = {tastes = {savoury = 2.5, sweet = 0.5}, secs = 60.0, lasts = 1.5, fills = 3.0, soaks = 180.0, gives = 0.6},
@@ -92,13 +98,12 @@ const ALL := {
 	dihn = {tastes = {savoury = 1.0, fragrant = 1.5}, fat = 100.0, fills = 1.0, gives = 1.0, flows = true},
 	honey = {tastes = {sweet = 45.0, fragrant = 3.0}, fills = 1.0, gives = 1.0, flows = true},
 	tamarind = {tastes = {sour = 26.0, sweet = 10.0}, fills = 0.5, gives = 1.0, flows = true},
+	tomato_sauce = {tastes = {sour = 3.0, sweet = 2.5, savoury = 3.0, salt = 0.6}, wet = 85.0, gives = 1.0, flows = true},
 	tomato_paste = {tastes = {savoury = 9.0, sour = 8.0, sweet = 6.0}, fills = 0.6, gives = 1.0, flows = true},
 	saffron_water = {tastes = {fragrant = 8.0, bitter = 0.4}, fills = 0.0, wet = 100.0, gives = 1.0, flows = true},
 	pomegranate_molasses = {tastes = {sour = 26.0, sweet = 22.0}, fills = 0.6, gives = 1.0, flows = true},
 	amba = {tastes = {salt = 2.5, sour = 14.0, spicy = 4.0, fragrant = 6.0}, fills = 0.4, gives = 1.0, flows = true},      # sour mango with turmeric
 	masgouf_sauce = {tastes = {salt = 0.8, savoury = 5.0, sour = 4.0, sweet = 3.0, fragrant = 1.0}, fat = 6.0, fills = 0.5, gives = 1.0, flows = true},
-	sour_red = {tastes = {salt = 0.9, sour = 6.0, sweet = 3.0, savoury = 3.0}, fat = 0.3, fills = 0.3, wet = 85.0, gives = 1.0, flows = true},      # tomato, pomegranate molasses, lemon
-	starch = {fills = 0.3, wet = 99.0, gives = 1.0, flows = true},                                                      # what washes off rice
 	# ---- sprinkled. So little of it is used that it needs no cooking
 	salt = {tastes = {salt = 100.0}, fills = 0.0, gives = 1.0},
 	sugar = {tastes = {sweet = 50.0}, fills = 0.5, gives = 1.0},

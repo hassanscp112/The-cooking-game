@@ -576,7 +576,7 @@ func _see_vessel(held: Item, it: Item, p: Vector3) -> bool:
 	var wide := v.round_part()
 	if held.card.get("covers", "") == v.kind or v.card.get("lid", "") == held.kind:      # a teapot goes onto its kettle, even full
 		job = "cover"
-	elif cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers"):
+	elif cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers") and (held.card.has("tray") or held.card.solid[0].has("wall")):
 		job = "pour"
 	elif held.kind == "ladle" and wide > 0.1:
 		job = "stir"
@@ -1055,7 +1055,7 @@ func _in_hand(dt: float, h: Hand) -> Transform3D:
 	k.over = Glide.ease_to(k.over.x, k.over.y, above, 0.25, dt)
 	k.lift = Glide.ease_to(k.lift.x, k.lift.y, under, 0.30, dt)
 	for o in cook.kitchen.items:                              # nor in the side of the big pot
-		if o.card.has("hangs"):
+		if o.card.has("hangs") and o.card.solid[0].has("wall"):
 			var q := p - b * _middle(it, h) - o.global_position
 			var by := 1.0 - smoothstep(0.02, 0.24, Vector2(q.x, q.z).length() - o.round_part() - it.round_part())
 			p.y = lerpf(p.y, maxf(p.y, cook.kitchen.rim_of(o) + 0.065 + (b * _middle(it, h)).y), by)
