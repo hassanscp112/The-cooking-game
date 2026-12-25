@@ -50,6 +50,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if held or hit.is_empty() or _bakery() == null:
 		return null
 	var it := hit.collider as Item
+	if it == null or it.shelved or it.kind == "board":
+		it = _bakery().sticks.under(hit)
 	if it is ShapedDough:
 		return it if it.lies() and it.on == null and it.global_position.y > 0.6 else null
 	return it if it is Dough and small(it) else null

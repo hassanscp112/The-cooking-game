@@ -14,7 +14,7 @@ func tests() -> Array[Callable]:
 
 
 func clear() -> void:
-	for id: int in [39001, 39002, 39008]:
+	for id: int in [39001, 39002, 39008].filter(func(n: int) -> bool: return k.thing(n) != null):
 		k.thing(id).global_position = Vector3(6, 0.1, -3)
 	for it: Item in k.items.duplicate():
 		if it is ShapedDough or it is Dumpling or it is BreadStick and not it.shelved or it is Dough and it.id != Bakery.PIN + 1:
@@ -46,6 +46,7 @@ func _rolls_long() -> void:
 	await wait(0.3)
 	await look(s.global_transform * s.shapes_middle())
 	check("an empty hand over a small piece rolls", f.job == "roll", f.job)
+	check("it lights up by itself, without its bare net standing in the air", s.skin.material_overlay == null and s._mat.get_shader_parameter("aimed") > 0.5)
 	f.grip = true
 	await wait(0.2)
 	var jump := 0.0
@@ -128,6 +129,8 @@ func _takes_stick() -> BreadStick:
 
 func _winds() -> void:
 	clear()
+	if k.of("trough"):
+		k.remove_item(k.of("trough")[0].id)               # it hides the rope's left end
 	await stand()
 	var s := bakery.sticks.rope(HERE, 110.0, 0.45, 90)
 	var number := s.id
@@ -138,6 +141,10 @@ func _winds() -> void:
 		return
 	await look(s.global_transform * Vector3(0.19, 0.01, 0))
 	check("over a rope it winds", f.job == "wind", f.job)
+	var here := f._job.motion() as String
+	await look(s.global_transform * Vector3(-0.19, 0.01, 0))
+	check("the little picture shows the way along the rope, from either end", [here, f._job.motion()] in [["side", "left"], ["left", "side"]], [here, f._job.motion()])
+	await look(s.global_transform * Vector3(0.19, 0.01, 0))
 	f.grip = true
 	await wait(0.4)
 	var most := 0.0

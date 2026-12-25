@@ -34,7 +34,6 @@ var _belly := 0.5
 var _mat := ShaderMaterial.new()
 var _age := 0.0
 var _sag := 0.0
-var _aimed := false
 var _goes := Vector3(-1, 0, 0)   # what a friend told: how long, how round, how far turned
 var _box := BoxShape3D.new()
 var _box_at := CollisionShape3D.new()
@@ -292,6 +291,11 @@ func arrive() -> void:
 		fit()
 
 
+## somebody points at it. Its net is only bent into a dough by its own shader, so nothing else may be drawn over it
+func light(on: bool) -> void:
+	_mat.set_shader_parameter("aimed", 1.0 if on else 0.0)
+
+
 func hold_changed() -> void:
 	super()
 	if holders:
@@ -301,9 +305,6 @@ func hold_changed() -> void:
 func _process(dt: float) -> void:
 	if skin.scale.x > 1.0:
 		skin.scale = Vector3.ONE * maxf(1.0, lerpf(1.0, skin.scale.x, exp(-10.0 * dt)) - 0.0002)
-	if (skin.material_overlay != null) != _aimed:
-		_aimed = not _aimed
-		_mat.set_shader_parameter("aimed", 1.0 if _aimed else 0.0)
 	var want := smoothstep(0.12, 0.20, long) if holders else 0.0
 	if absf(want - _sag) > 0.002 or want > 0.0:
 		_sag = lerpf(_sag, want, 1.0 - exp(-9.0 * dt))

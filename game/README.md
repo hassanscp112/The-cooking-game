@@ -13,6 +13,8 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Roll out | take the pin, hold it over the dough and move to and fro | the same |
 | Whirl a sheet | a thin sheet of dough in the hand, look up from the table, hold and go round: on two fists it gets wide and thin | the finger on the sheet, go round |
 | Cut noodles | fold a thin sheet over once or more often; with the knife over it hold and move to and fro: slowly they get thin, fast they get wide. Then with empty hands hold the strips and move until they are loose | the same |
+| Bread on a stick | roll a small dough into a rope with empty hands, take a stick out of the jar, hold it over the rope and move: it winds on. By the camp fire hold and move to and fro: that turns it, up and down brings it nearer. A click by the fire puts the stick into the ground | the same |
+| Dumplings | hold a dough over a pot with soup in it and press: a bit goes in each time, as long as you press | the same |
 | Bake bread | lay a thin sheet on the hot iron plate; with an empty hand hold its edge and push away to turn it over; click takes it off | the same |
 | Chop | knife in the hand: aim at the food, hold, and move along it. Slow is thin, fast is thick. A click is one cut, the wheel turns the knife | hold on the food and move; a second finger turns the knife |
 | Sweep pieces up | knife or empty hand: press beside or on the pieces and swipe over them. A click takes the ones close by | swipe over them, or tap |
@@ -61,7 +63,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - Things can come and go at any time: `Kitchen.make`, `Kitchen.vanish`. Never keep an Item, keep its number and ask `kitchen.thing(id)`. Scraps and whatever came out of a crate are gone when they lie on the ground, everything else hops home.
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
 - `mortar/` crushing, spices, pastes, salads. `crush.gd` one line per thing that can be crushed; `crumbs.gd` every loose piece, drawn in one go; `mash.gd` what lies in a mortar, bowl or plate: its pieces, and a small height map of what is soft already, so that a pestle or a spoon really pushes it; `mortars.gd` the station: who hits what, the bowls that never run out, what friends are told (hits and circles, and now and then the whole truth by whoever worked last); `loads.gd` a pinch, a spoonful, powder on food; `coat.gd` what sticks to pestle and spoon; `served.gd` plates a traveler can eat from; `rows.gd` draws all its bowls and jugs in one go. Other parts ask `Mortars.mix_of(vessel)` and `take(vessel, grams)`. Its things have the numbers 300 to 325. New sounds: `../tools/sound/mortar.py`.
-- `dough/` flour, dough, bread and noodles, all on the table `end_left`. `dough.gd` is dough that keeps its shape and its amount, `batch.gd` flour and water in the wooden trough until they are dough, `bakery.gd` the tools, the leaven pot and what friends are told, `bin.gd` the heap of flour that never ends, `dust.gd` flour on the board, `cloth.gd` the cloth over a resting dough. `flatbread.gd` is a baked flatbread that hangs, bends and wraps things (what others may call stands at its top), `breads.gd` the pile of them on the counter, `baking.gd` what happens to a sheet on hot iron. A thin sheet that is folded keeps its layers (`plies`); `noodle_cuts.gd` lets the knife slice it, `ribbons.gd` are the strips as they still lie folded, and shaken up they are a bundle of `noodles/`. The hands: `input/jobs/knead.gd`, `roll_out.gd` and `dough_*.gd`.
+- `dough/` flour, dough, bread and noodles, all on the table `end_left`. `dough.gd` is dough that keeps its shape and its amount, `batch.gd` flour and water in the wooden trough until they are dough, `bakery.gd` the tools, the leaven pot and what friends are told, `bin.gd` the heap of flour that never ends, `dust.gd` flour on the board, `cloth.gd` the cloth over a resting dough. `flatbread.gd` is a baked flatbread that hangs, bends and wraps things (what others may call stands at its top), `breads.gd` the pile of them on the counter, `baking.gd` what happens to a sheet on hot iron. A thin sheet that is folded keeps its layers (`plies`); `noodle_cuts.gd` lets the knife slice it, `ribbons.gd` are the strips as they still lie folded, and shaken up they are a bundle of `noodles/`. A small dough rolled with empty hands is a `shaped_dough.gd` (a round net of its own: rope, ball, flat again); `sticks.gd` winds it on a `bread_stick.gd`, bakes it over the camp fire and plants it there. `dumpling.gd` is a bit pinched off into a soup. The hands: `input/jobs/knead.gd`, `roll_out.gd` and `dough_*.gd`.
 - `fishing/` the pond: rods, hoods, fish that are alive, the old carp in its helmet (see Fishing below).
 - `stations/` the bodies and lanterns of the four side stations: `stations.gd`, and what the parts that work there may count on in its `README.md`.
 - `cat/` the camp's kitten, always on the counter beside whoever petted or fed it last. `cat.gd` decides (only the host) and feels (every device for itself), `kitten.gd` is its body and how it gets from one pose to the next, `cat_paths.gd` where on the counter it can sit and walk. New meat or fish: a word of its name in `LIKES`. It never has a living face: where one would be it is black with white lines, like in the travelers' hoods (`assets/cat/faces.png`, drawn by `../tools/cats/faces.py`).
@@ -104,7 +106,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 38000 to 38799 | rice and dolma |
 | 38800 to 38899 | seafood (the narrow irons from 38830) |
 | 38900 to 38919 | noodles: the long sticks, the big bowls, the spring onions |
-| 39000 | dough |
+| 39000 to 39012 | dough (sticks for bread from 39010) |
 | 39300 to 39399 | whole animals and their parts |
 | 39500 to 39599 | axe, rake, both saws, the baskets, the wheelbarrow |
 | 39600 to 39699 | the coin jar, bundles by the road and what comes out of them |
@@ -229,6 +231,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://dough/tests/bread.tscn # the flatbread: hanging, wrapping, eating, what lies in it, whirling the sheet, baking, turning, burning
     godot --headless --fixed-fps 60 res://dough/tests/noodles.tscn # the folded sheet and its layers, slicing it, shaking the strips up, by finger
     dough/tests/two_noodles.sh                               # three players slice one sheet and shake the strips up
+    godot --headless --fixed-fps 60 res://dough/tests/sticks.tscn # the rope, winding it, browning, planting, eating; dumplings pinched off and boiled
+    dough/tests/two_sticks.sh                                # three players: one bakes on a stick, one pinches dumplings and turns the stick, one comes late
     dough/tests/two.sh                                       # two players on one dough
     godot --headless --fixed-fps 60 res://tests/wood.tscn    # splitting, armfuls, stacks
     godot --headless --fixed-fps 60 res://tests/fire.tscn    # how wood burns, embers, the rake, what a friend sees

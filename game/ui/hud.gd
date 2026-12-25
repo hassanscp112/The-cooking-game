@@ -406,11 +406,12 @@ func _draw_aim() -> void:
 				for i in 2:
 					dots.append(Vector2(s * (74 + i * 13), 0))
 				tips.append([Vector2(s * 124, 0), Vector2(s, 0)])
-		"side":
-			way = Vector2(lerpf(-46, 46, smoothstep(0.1, 0.8, t)), 0)
+		"side", "left":
+			var m := -1.0 if _way == "left" else 1.0
+			way = Vector2(m * lerpf(-46, 46, smoothstep(0.1, 0.8, t)), 0)
 			for i in 7:
-				dots.append(Vector2(-58 + i * 13, 44))
-			tips.append([Vector2(64, 44), Vector2.RIGHT])
+				dots.append(Vector2(m * (-58 + i * 13), 44))
+			tips.append([Vector2(m * 64, 44), Vector2(m, 0)])
 	for d: Vector2 in dots:
 		var q := (at + d).round()
 		_aim.draw_rect(Rect2(q - Vector2(5, 5), Vector2(10, 10)), Color(INK, 0.8))

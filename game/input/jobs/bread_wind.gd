@@ -36,23 +36,32 @@ func title() -> String:
 	return "wind"
 
 
+## along the rope, from the end where the stick lies
 func motion() -> String:
-	return "side"
+	if not is_instance_valid(_s):
+		return "side"
+	var go := f.cook.facing().inverse() * (_s.global_basis * Vector3(-_begins, 0, 0))
+	if absf(go.z) > absf(go.x) * 1.2:
+		return "up" if go.z < 0.0 else "down"
+	return "side" if go.x > 0.0 else "left"
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if not held is BreadStick or hit.is_empty() or not hit.collider is ShapedDough or _sticks() == null:
+	if not held is BreadStick or _sticks() == null:
 		return null
-	var s: ShapedDough = hit.collider
-	return s if _sticks().winds(held, s) else null
+	var s := _sticks().under(hit)
+	return s if s and _sticks().winds(held, s) else null
 
 
 ## everything that stays the same while it is wound, from the end where the stick is laid on
 func _lay_on(b: BreadStick, s: ShapedDough, at: Vector3) -> void:
 	_b = b
-	_s = s
 	var near := (s.global_transform.affine_inverse() * at).x
-	_begins = 1.0 if near > 0.0 else -1.0
+	if absf(near) > s.long * 0.2:
+		_begins = signf(near)
+	elif s != _s:                                            # aimed at its middle: from the left, and it doesn't change its mind there
+		_begins = -1.0 if s.global_basis.x.dot(f.cook.facing() * Vector3.RIGHT) > 0.0 else 1.0
+	_s = s
 	var r := s.fat()
 	var go := Vector3(-_begins, 0, 0)                        # that way it rolls
 	var w := BreadStick.way_round(s.long, r, 1.0)

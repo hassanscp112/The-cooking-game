@@ -218,7 +218,10 @@ func told() -> Dictionary:
 			out["dough %d" % it.id] = [snappedf(it.long, 0.001), snappedf(it.round_, 0.01), snappedf(it.grams(), 0.1), snappedf(it.global_position.x, 0.01), snappedf(it.global_position.z, 0.01)]
 		elif it is BreadStick and not it.bare():
 			var sum: Vector2 = it.sum_up()
-			out["stick %d" % it.id] = [snappedf(it.grams(), 0.1), snappedf(float(it.dough.long), 0.001), snappedf(it.done, 0.01), snappedf(sum.x, 0.01), snappedf(sum.y, 0.01), 1 if it.stands else 0, snappedf(it.hot, 0.01)]
+			out["stick %d" % it.id] = [snappedf(it.grams(), 0.1), snappedf(float(it.dough.long), 0.001), snappedf(it.done, 0.01), snappedf(sum.x, 0.01), snappedf(sum.y, 0.01), 1 if it.stands else 0, snappedf(it.hot, 0.01), snappedf(it.spin, 0.01)]
+	var all := kitchen.of("dumpling")
+	if all:
+		out["dumplings"] = [all.size(), snappedf(all.reduce(func(sum: float, o: Dumpling) -> float: return sum + float(o.mix.get("flour", 0.0)), 0.0), 0.1), all.filter(func(o: Dumpling) -> bool: return not o.sinks()).size(), snappedf(all.reduce(func(sum: float, o: Dumpling) -> float: return sum + o.much, 0.0) / all.size(), 0.01)]
 	return out
 
 
@@ -228,6 +231,30 @@ func told() -> Dictionary:
 func winds(stick: BreadStick, s: ShapedDough) -> bool:
 	return stick.bare() and s.on == null and s.lies() and s.long > 0.15 and s.fat() < 0.0145 and s.round_ > 0.7 \
 			and float(BreadStick.way_round(s.long, s.fat(), 1.0)[2]) < BreadStick.ROOM
+
+
+## The thin rope that the pointer is on, or just beside: nobody has to hit a finger's breadth exactly
+func under(hit: Dictionary) -> ShapedDough:
+	if hit.is_empty():
+		return null
+	if hit.collider is ShapedDough:
+		return hit.collider
+	if hit.collider is Item and not (hit.collider as Item).shelved and (hit.collider as Item).kind != "board":
+		return null
+	var best: ShapedDough = null
+	var far := 0.035
+	for it in kitchen.of("shaped_dough"):
+		var s := it as ShapedDough
+		if s.on or not s.lies() or absf(s.global_position.y - hit.position.y) > 0.05:
+			continue
+		var p := s.global_transform.affine_inverse() * (hit.position as Vector3)
+		p.x -= clampf(p.x, -s.long * 0.5, s.long * 0.5)
+		p.z -= clampf(p.z, -s.fat(), s.fat())
+		var d := Vector2(p.x, p.z).length()
+		if d < far:
+			far = d
+			best = s
+	return best
 
 
 ## `how`: the numbers of the coil, see ShapedDough.winds. `much`: metres of rope that are on it by now

@@ -32,7 +32,6 @@ var _nets: Array[ArrayMesh] = []
 var _parts: Array[MeshInstance3D] = []
 var _mat := ShaderMaterial.new()
 var _lies := Strands.new()       # knows how noodles lie in a nest. Never in the picture
-var _aimed := false
 var _moves := false
 
 
@@ -364,11 +363,13 @@ func melt() -> void:
 	t.tween_callback(left.queue_free)
 
 
+## somebody points at it. Only its own shader knows its shape, so nothing else may be drawn over it
+func light(on: bool) -> void:
+	_mat.set_shader_parameter("aimed", 1.0 if on else 0.0)
+
+
 func _process(dt: float) -> void:
 	idle += dt
-	if (skin.material_overlay != null) != _aimed:
-		_aimed = not _aimed
-		_mat.set_shader_parameter("aimed", 1.0 if _aimed else 0.0)
 	if not _moves:
 		return
 	_moves = false
