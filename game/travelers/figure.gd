@@ -3,22 +3,29 @@ class_name Figure
 ## Any skeleton with the bones Puppet knows walks, sits, eats and reacts, whatever its measures. Cloth that hangs: see clothes.gd.
 
 const KINDS := {
-	"wanderer": {file = "wanderer", carries = false, face = SLIM, face_wide = 0.168, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
-	"lantern": {file = "lantern", behind = 0.115, face = SLIM, face_wide = 0.16, arms = 0.11, back = 0.15, skirt = 0.17, thigh = 0.1, lap = 0.105, bottom = 0.095, pace = 0.8, stoop = 0.14},
-	"sleeper": {file = "sleeper", behind = 0.2, sleepy = 0.35, face = SLIM, face_wide = 0.176, arms = 0.12, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1, pace = 0.74, tired = 1.5},
+	"wanderer": {file = "wanderer", kid = "kid_spoon", carries = false, face = SLIM, face_wide = 0.168, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
+	"lantern": {file = "lantern", kid = "kid_light", behind = 0.115, face = SLIM, face_wide = 0.16, arms = 0.11, back = 0.15, skirt = 0.17, thigh = 0.1, lap = 0.105, bottom = 0.095, pace = 0.8, stoop = 0.14},
+	"sleeper": {file = "sleeper", kid = "kid_pillow", behind = 0.2, sleepy = 0.35, face = SLIM, face_wide = 0.176, arms = 0.12, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1, pace = 0.74, tired = 1.5},
 	"door": {file = "door", carries = false, face = SLIM, face_wide = 0.176, arms = 0.13, back = 0.165, skirt = 0.19, thigh = 0.12, lap = 0.17, bottom = 0.1},
-	"nest": {file = "nest", behind = 0.21, face = SLIM, face_wide = 0.178, arms = 0.13, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1, pace = 0.72, tired = 0.4},
+	"nest": {file = "nest", kid = "kid_egg", behind = 0.21, face = SLIM, face_wide = 0.178, arms = 0.13, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1, pace = 0.72, tired = 0.4},
 	# the players themselves, seats 0 to 3, without arms (tools/travelers/hooded/cooks.py). They never come as guests: see travelers()
 	"cook_0": {file = "cook_0", cook = true, face = SLIM, face_wide = 0.172, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
 	"cook_1": {file = "cook_1", cook = true, face = SLIM, face_wide = 0.172, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
 	"cook_2": {file = "cook_2", cook = true, face = SLIM, face_wide = 0.172, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
 	"cook_3": {file = "cook_3", cook = true, face = SLIM, face_wide = 0.172, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
 	# no hood, they bring their own place for the face: tools/travelers/faceless/
-	"knight": {file = "knight", behind = 0.128, faces = "faces_knight", pace = 0.62, tired = 0.6, belly = 0.03, arms = 0.16, back = 0.18, skirt = 0.20, thigh = 0.125, lap = 0.125, bottom = 0.105},
-	"squire": {file = "squire", behind = 0.145, pace = 1.0, belly = 0.05, arms = 0.17, back = 0.18, skirt = 0.20, thigh = 0.11, lap = 0.11, bottom = 0.10, visor = 0.0, visor_falls = -1.3},
-	"soldier": {file = "soldier", tired = 0.9, arms = 0.13, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.12, bottom = 0.10, carries = false},
-	"beekeeper": {file = "beekeeper", behind = 0.14, arms = 0.16, back = 0.18, skirt = 0.21, thigh = 0.125, lap = 0.145, bottom = 0.105},
+	"knight": {file = "knight", kid = "kid_pot", behind = 0.128, faces = "faces_knight", pace = 0.62, tired = 0.6, belly = 0.03, arms = 0.16, back = 0.18, skirt = 0.20, thigh = 0.125, lap = 0.125, bottom = 0.105},
+	"squire": {file = "squire", kid = "kid_pot", behind = 0.145, pace = 1.0, belly = 0.05, arms = 0.17, back = 0.18, skirt = 0.20, thigh = 0.11, lap = 0.11, bottom = 0.10, visor = 0.0, visor_falls = -1.3},
+	"soldier": {file = "soldier", kid = "kid_pot", tired = 0.9, arms = 0.13, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.12, bottom = 0.10, carries = false},
+	"beekeeper": {file = "beekeeper", kid = "kid_bee", behind = 0.14, arms = 0.16, back = 0.18, skirt = 0.21, thigh = 0.125, lap = 0.145, bottom = 0.105},
 	"hatter": {file = "hatter", behind = 0.18, tired = 0.5, belly = 0.05, arms = 0.17, back = 0.19, skirt = 0.23, thigh = 0.13, lap = 0.165, bottom = 0.105},
+	# the travelers' children: they only come along with a grown-up, see little.gd (tools/travelers/hooded/kids.py)
+	"kid_egg": {file = "kid_egg", child = true, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.095, -0.097)), face_wide = 0.150, arms = 0.13, back = 0.109, skirt = 0.121, thigh = 0.072, lap = 0.075, bottom = 0.063},
+	"kid_spoon": {file = "kid_spoon", child = true, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.106, -0.108)), face_wide = 0.166, arms = 0.13, back = 0.122, skirt = 0.134, thigh = 0.080, lap = 0.083, bottom = 0.070},
+	"kid_bee": {file = "kid_bee", child = true, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.102, -0.104)), face_wide = 0.161, arms = 0.13, back = 0.118, skirt = 0.130, thigh = 0.077, lap = 0.081, bottom = 0.068},
+	"kid_pot": {file = "kid_pot", child = true, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.109, -0.111)), face_wide = 0.170, arms = 0.13, back = 0.125, skirt = 0.139, thigh = 0.083, lap = 0.086, bottom = 0.073},
+	"kid_pillow": {file = "kid_pillow", child = true, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.101, -0.102)), face_wide = 0.158, arms = 0.13, back = 0.116, skirt = 0.128, thigh = 0.076, lap = 0.079, bottom = 0.067},
+	"kid_light": {file = "kid_light", child = true, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.111, -0.113)), face_wide = 0.173, arms = 0.13, back = 0.127, skirt = 0.141, thigh = 0.084, lap = 0.087, bottom = 0.074},
 }
 const SLIM := Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.110, -0.112))      # the face in a hood of the usual size (tailor.py)
 ## what a kind may say about itself, and what counts when it says nothing (metres)
@@ -41,6 +48,8 @@ const USUAL := {
 	thigh = 0.150,                 # and of the thighs
 	helm = 0.10,                   # a helmet is lifted so high for drinking, a hand's width,
 	visor = 0.9,                   # and a visor opened so far, radians
+	child = false,                 # a small one, who never comes alone
+	kid = "",                      # what its child looks like. Empty: any of them
 	visor_falls = 0.0,             # a loose visor is always open, but now and then it falls shut: to here
 }
 
@@ -52,9 +61,13 @@ static func of(kind: String, what: String) -> Variant:
 	return (KINDS.get(kind, {}) as Dictionary).get(what, USUAL.get(what))
 
 
-## everyone who can come along the road
+## every grown-up who can come along the road
 static func travelers() -> Array:
-	return KINDS.keys().filter(func(k: String) -> bool: return not KINDS[k].get("cook", false))
+	return KINDS.keys().filter(func(k: String) -> bool: return not KINDS[k].get("cook", false) and not KINDS[k].get("child", false))
+
+
+static func kids() -> Array:
+	return KINDS.keys().filter(func(k: String) -> bool: return KINDS[k].get("child", false))
 
 
 ## when the game closes

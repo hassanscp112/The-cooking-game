@@ -139,7 +139,7 @@ func _do(c: String) -> void:
 			for i in w.size() - 5:
 				var k := g._next
 				g._next += 1
-				g._all(g._come, [k, i % g.seats.size(), w[i + 5]])
+				g._all(g._come, [k, i % g.seats.size(), w[i + 5], ""])
 				await get_tree().process_frame
 				var t: Traveler = g.who[k]
 				t.new_run()
