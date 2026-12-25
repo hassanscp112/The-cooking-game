@@ -81,12 +81,15 @@ class Stand:
 		return turn + wrapf(t - turn, -PI, PI)
 
 	## A hand round the rim of the ring, for the left (-1) or the right (1) side of a body. When a side of the ring has gone past the
-	## body, the hand takes the other one
+	## body, the hand takes the other one. An arm that would have to reach through the fish holds the ring at its top instead
 	func rim_hold(f: FlatHands, side: float) -> Transform3D:
 		var g := shown()
-		var across := f.cook.facing().inverse() * g.basis.x
-		var rim := g * Vector3(signf(across.x) * side * RIM, TALL - 0.02, 0.012)
-		return f.cook.hands[0 if side > 0.0 else 1].clasp(rim, g.basis.y, 0.011)
+		var mid := Vector3(0, TALL - 0.02, 0.012)
+		var s := signf((f.cook.facing().inverse() * g.basis.x).x) * side
+		var arm := (g.affine_inverse() * f.cook.shoulder(side) - mid - Vector3(s * RIM, 0, 0)).normalized()
+		var up := deg_to_rad(68.0) * smoothstep(0.80, 0.50, absf(arm.z)) * smoothstep(0.05, 0.35, -s * arm.x)
+		var on := Vector3(s * cos(up), sin(up), 0)
+		return f.cook.hands[0 if side > 0.0 else 1].clasp(g * (mid + on * RIM), g.basis * Vector3(-s * on.y, absf(on.x), 0), 0.011)
 
 
 func _ready() -> void:
