@@ -1,7 +1,8 @@
 extends HandJob
 ## Kneading the meat in the basin with both hands: aim at the meat with empty hands and keep pressing. The hands lean into it, let go, and lean
 ## into the next place by themselves; your movement leads them. Lumps of fat and onion melt into the meat, and at last it is smooth and sticky.
-## A short press takes the basin up instead.
+## A short press takes a handful out of it, rolled to a ball, for whoever of the other foods wants one: `handful(basin, where)` in a part of the
+## kitchen. Without one it takes the basin up. By its rim you take the basin always.
 
 const BEAT := 0.44               # seconds from one push to the next
 const MOUSE := 0.50
@@ -16,6 +17,7 @@ var _n := 0
 var _sunk := true
 var _left := Transform3D()
 var _go := Vector2.UP
+var _began := Vector3.ZERO
 
 
 func _butcher() -> Butcher:
@@ -36,6 +38,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 
 func begin(on: Item, at: Vector3) -> void:
 	_b = on
+	_began = at
 	var q := at - _b.global_position
 	_c = Vector2(q.x, q.z).limit_length(0.05)
 	_want = _c
@@ -121,7 +124,14 @@ func end(moved: float, seconds: float) -> void:
 
 
 func grabs() -> Item:
-	return _b if _take and is_instance_valid(_b) and _b.holders.is_empty() else null
+	if not _take or not is_instance_valid(_b) or not _b.holders.is_empty():
+		return null
+	for p in f.cook.kitchen.parts:
+		if p.has_method("handful"):
+			var some: Item = p.handful(_b, _began)
+			if some:
+				return some
+	return _b
 
 
 func motion() -> String:

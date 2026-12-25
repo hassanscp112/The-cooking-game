@@ -180,7 +180,7 @@ func _press(dt: float) -> void:
 			_burgers().smack(_p, 0.25 * _force, 0.02)
 	_y = _p.high - 0.0004
 	_roll = lerpf(_roll, 0.012 * sin(_t * 31.0) * _force, 1.0 - exp(-dt * 12.0))
-	_tell(false)
+	_tell(false, dt)
 
 
 func _give(high: float, hard: float) -> void:
@@ -190,10 +190,12 @@ func _give(high: float, hard: float) -> void:
 	_burgers().shape(_p, high, _rag, _lace)
 
 
-func _tell(now: bool) -> void:
-	_told += 1.0
-	if now:
+## the friends hear it about fifteen times a second
+func _tell(now: bool, dt := 0.0) -> void:
+	_told += dt
+	if now or _told > 0.066:
 		_told = 0.0
+		_burgers().tell(_p, false)
 
 
 ## both hands on it: the left lies on the right
@@ -215,6 +217,8 @@ func left(_dt: float) -> Variant:
 func end(_m: float, _s: float) -> void:
 	_state = UP
 	_v = 0.0
+	if _met and is_instance_valid(_p):
+		_burgers().tell(_p, true)
 
 
 func busy() -> bool:

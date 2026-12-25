@@ -123,6 +123,18 @@ func _do(line: String) -> void:
 			await get_tree().create_timer(0.3).timeout
 			if b.melts.has(one.id):
 				b.melts[one.id].much = 0.7
+		"cheeseon":                                          # cheeseon NAME [DX DZ]: a cold slice lies on it, so far out of the middle (mm)
+			var on := thing(w[1])
+			var one := _slice("cheese_block", on.global_position + Vector3.UP * 0.1)
+			if on is Patty:
+				on.warm = 1.0
+			var t := (k.get_node("Burger") as Burgers).towers
+			t.put(on, t.arrange(on, [one] as Array[Item], Vector2(float(w[2]), float(w[3])) * 0.001 if w.size() > 3 else Vector2.ZERO))
+		"soft":                                              # soft PATTY MUCH: the cheese on it is just so soft and stays so
+			var on := thing(w[1]) as Patty
+			on.warm = 0.0
+			for l: Tower.Layer in (k.get_node("Burger") as Burgers).towers.all[on.id].layers:
+				(k.get_node("Burger") as Burgers).melts[l.id].much = float(w[2])
 		"away":                                              # away X Z R: nothing lies there any more
 			for it in k.items.duplicate():
 				if Vector2(it.global_position.x - float(w[1]), it.global_position.z - float(w[2])).length() < float(w[3]):

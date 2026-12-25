@@ -2,21 +2,31 @@ class_name Melt
 extends MeshInstance3D
 ## What a slice of cheese looks like once it is warm. It takes the place of the slice's own skin; the slice stays the same thing.
 
-const WIDE := 18                 # so many squares along each side
-static var _net: ArrayMesh
+const FAR := [6, 1, 4, 3]        # so many rays go to each of its sides; rows of corners on what lies flat, on what hangs down, round its edge
+const NEAR := [22, 3, 13, 11]    # as fine as this right before the eyes: from face to face it may not turn so far that the ink draws a line there
+const FLAT := 0.3                # see net()
+static var _nets := {}
 
 var much := 0.0                  # 0 cold .. 1 hanging down in drops
 var on := 0.055                  # how far the thing under it reaches
 var off := Vector2.ZERO
+var mid := Vector2.ZERO          # the middle of that, in the pile it belongs to
+var rag := 0.0                   # how torn the edge of the patty under it is, its number, and how the pile is turned to it
+var rag_seed := 0.0
+var rag_way := Basis()
 var drop := 0.012
+var wraps := 0.0                 # so thick is the cheese between that and this slice
+var thick := 0.006
 var brown := 0.0
 var cuts := 0
 var paint_ := ShaderMaterial.new()
+var _mine := Transform3D()
+var _half := 0.045
 
 
 ## `up`: the side of the slice that is up, in its own space
 func dress(o: Food, up: Vector3) -> void:
-	mesh = net()
+	mesh = net(FAR)
 	paint_.shader = preload("res://burger/melt.gdshader")
 	paint_.set_shader_parameter("paint", load(o.traits.paint))
 	paint_.set_shader_parameter("seed", fposmod(o.id * 0.6180339, 1.0) * 6.283)
@@ -37,47 +47,93 @@ func turn(o: Food, up: Vector3) -> void:
 	var x: Vector3 = b[i]
 	transform = Transform3D(Basis(x, u, x.cross(u)), box[1].origin - u * h[a])
 	paint_.set_shader_parameter("half_", Vector2(h[i], h[3 - a - i]))
-	paint_.set_shader_parameter("thick", h[a] * 2.0)
+	_mine = transform
+	_half = maxf(h[i], h[3 - a - i])
+	thick = h[a] * 2.0
+	paint_.set_shader_parameter("thick", thick)
+
+
+## `c`: where the middle of what carries it is. A slice laid far off the middle sags back towards it as it goes soft, instead of running
+## out over half the table
+func lie(c: Vector2, turned: Basis) -> void:
+	var b := rag_way * turned * _mine.basis
+	paint_.set_shader_parameter("rag_way", Vector4(b.x.x, b.x.z, b.z.x, b.z.z))
+	var sags := (c - c.limit_length(maxf(0.010, on + 0.028 - 1.33 * _half))) * smoothstep(0.1, 0.7, much)
+	off = c - sags
+	transform = _mine.translated_local(Vector3(sags.x, 0, sags.y))
+
+
+## so thick it is now, where it lies: as fat() in the shader
+func tall() -> float:
+	return thick * lerpf(1.0, 0.62, smoothstep(0.05, 0.8, much))
 
 
 func show_it() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var far := cam.global_position.distance_to(global_position) if cam else 9.0
+	if far < 0.8 or far > 1.0:
+		mesh = net(NEAR if far < 0.8 else FAR)
 	paint_.set_shader_parameter("melt", much)
 	paint_.set_shader_parameter("reach", on)
+	paint_.set_shader_parameter("rag", rag)
+	paint_.set_shader_parameter("rag_seed", rag_seed)
 	paint_.set_shader_parameter("off", off)
 	paint_.set_shader_parameter("drop", drop)
+	paint_.set_shader_parameter("wraps", wraps)
 	paint_.set_shader_parameter("brown", brown)
 
 
-## a flat box of squares. UV: where on the slice, UV2.x: 0 its underside, 1 its top
-static func net() -> ArrayMesh:
-	if _net:
-		return _net
+## Not squares but rays, from over the middle of what it lies on out to its edge: so every row of corners runs along the bend and none across it,
+## and it hangs down without a kink. UV: where the ray meets the edge of the slice, -1..1 as 0..1. UV2.x: how far along the ray, up to FLAT it
+## lies, beyond it hangs. UV2.y: 0 its top, 1 its underside, in between how far round its edge
+static func net(fine: Array) -> ArrayMesh:
+	if _nets.has(fine):
+		return _nets[fine]
+	var rays: int = fine[0]
+	var lies: int = fine[1]
+	var hangs: int = fine[2]
+	var rolls: int = fine[3]
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
 	var idx := PackedInt32Array()
-	var w := WIDE + 1
-	for s in 2:
-		for z in w:
-			for x in w:
-				# closer together near the edge, where it bends
-				var p := Vector2(x, z) / WIDE * 2.0 - Vector2.ONE
-				p = Vector2(sin(p.x * PI * 0.5), sin(p.y * PI * 0.5)).lerp(p, 0.55)
-				v.append(Vector3(p.x * 0.045, s * 0.006, p.y * 0.045))
-				n.append(Vector3.UP * (s * 2 - 1))
-				uv.append(p * 0.5 + Vector2.ONE * 0.5)
-				uv2.append(Vector2(s, 0))
-	var all := w * w
-	for z in WIDE:
-		for x in WIDE:
-			var k := z * w + x
-			idx.append_array([k, k + w, k + 1, k + 1, k + w, k + w + 1])
-			k += all
-			idx.append_array([k, k + 1, k + w, k + 1, k + w + 1, k + w])
-	for i in WIDE:
-		for e: Array in [[i, i + 1], [WIDE * w + i + 1, WIDE * w + i], [(i + 1) * w, i * w], [i * w + WIDE, (i + 1) * w + WIDE]]:
-			idx.append_array([e[0], e[1], e[0] + all, e[1], e[1] + all, e[0] + all])
+	var ends := PackedVector2Array()                           # once round the edge, closer together at the corners
+	for side in 4:
+		for i in rays:
+			var x := lerpf(-cos(PI * i / rays), i * 2.0 / rays - 1.0, 0.5)
+			ends.append([Vector2(x, -1), Vector2(1, x), Vector2(-x, 1), Vector2(-1, -x)][side])
+	var many := ends.size()
+	var row := func(along: float, round_: float) -> int:       # one place on every ray
+		var from := v.size()
+		for e in ends:
+			var up := cos(round_ * PI)
+			v.append(Vector3(e.x * along * 0.045, 0.003 + 0.003 * up, e.y * along * 0.045))
+			n.append(Vector3(0, 1, 0) * signf(up) if absf(up) > 0.99 else Vector3(e.x, up, e.y).normalized())
+			uv.append(e * 0.5 + Vector2.ONE * 0.5)
+			uv2.append(Vector2(along, round_))
+		return from
+	var rows := PackedInt32Array()                             # over the top to the edge, round it and back underneath
+	for k in lies:
+		rows.append(row.call(FLAT * k / lies, 0.0))
+	for k in hangs + 1:
+		rows.append(row.call(FLAT + (1.0 - FLAT) * k / hangs, 0.0))
+	for k in rolls:
+		rows.append(row.call(1.0, (k + 1.0) / (rolls + 1.0)))
+	for k in range(hangs, -1, -2):
+		rows.append(row.call(FLAT + (1.0 - FLAT) * k / hangs, 1.0))
+	rows.append(row.call(0.0, 1.0))
+	for k in rows.size() - 1:
+		var a := rows[k]
+		var b := rows[k + 1]
+		for i in many:
+			var j := (i + 1) % many
+			if k > 0:
+				idx.append_array([a + j, a + i, b + i])
+			if k < rows.size() - 2:
+				idx.append_array([a + j, b + i, b + j])
+			if k == 0:
+				idx.append_array([a + i, b + i, b + j])
 	var m := []
 	m.resize(Mesh.ARRAY_MAX)
 	m[Mesh.ARRAY_VERTEX] = v
@@ -85,6 +141,7 @@ static func net() -> ArrayMesh:
 	m[Mesh.ARRAY_TEX_UV] = uv
 	m[Mesh.ARRAY_TEX_UV2] = uv2
 	m[Mesh.ARRAY_INDEX] = idx
-	_net = ArrayMesh.new()
-	_net.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m)
-	return _net
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m)
+	_nets[fine] = made
+	return made

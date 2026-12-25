@@ -11,7 +11,8 @@ enum { PLATE, SMASHER }
 var kitchen: Kitchen
 var plate: Item
 var towers := Towers.new()
-var _last := {}                  # number of a patty -> when we last told how it is pressed
+var _lids := {}                  # a bun in its crate -> [the upper half one sees on it, seconds since it was taken]
+var _balls := {}                 # a ball that waits in the basin for the hand -> seconds
 
 
 func _ready() -> void:
@@ -27,6 +28,7 @@ func _bring() -> void:
 		return
 	plate = kitchen.make("iron_plate", FIRST + PLATE, m.global_transform * Transform3D(Basis(), OVER))
 	plate.shelve(true)
+	m.covered |= 0b1111                                       # no skewer with meat goes under it
 	kitchen.make("smasher", FIRST + SMASHER, plate.global_transform * Transform3D(Basis(Vector3.UP, 0.7), Vector3(-0.098, 0.0056, 0.098)))      # it waits at the edge of the plate, where one sees it
 
 
@@ -40,6 +42,19 @@ func frying() -> Frying:
 
 func _friends() -> bool:
 	return kitchen.linked() and not multiplayer.get_peers().is_empty()
+
+
+## what a guest eats of it, see cooking/dish.gd: a pile is one dish, whatever is in it
+func eats(thing: Item) -> Dictionary:
+	var all := Morsels.at(kitchen)
+	if all == null or not towers.all.has(thing.id):
+		return {}
+	var bites := [all.bite(thing)]
+	for l: Tower.Layer in towers.all[thing.id].layers:
+		if kitchen.thing(l.id):
+			bites.append(all.bite(kitchen.thing(l.id)))
+	var fried: bool = bites.any(func(b: Dictionary) -> bool: return b.how == "pan")
+	return {what = "burger" if fried else "bread", how = "pan" if fried else "none", bites = bites}
 
 
 ## the pan a patty lies in and its place there: [Item, Tumble.Bit], or []
@@ -57,6 +72,8 @@ func _process(dt: float) -> void:
 			var at := lies(it)
 			it.fries(smoothstep(0.35, 0.7, frying().irons[at[0].id].heat) if at and (at[1].air < 0.05 or at[1].rests) else 0.0, dt)
 	_melting(dt)
+	_buns(dt)
+	_wait(dt)
 	_puffs(dt)
 
 
@@ -64,6 +81,7 @@ func _process(dt: float) -> void:
 
 const MELTS := ["cheese_block"]
 var melts := {}                  # number of a slice -> Melt
+var _soft := {}                  # how soft they were when we joined
 
 
 ## a slice that lies on something hot goes soft
@@ -83,19 +101,37 @@ func _melting(dt: float) -> void:
 				continue
 			if m == null:
 				m = Melt.new()
+				m.much = _soft.get(l.id, 0.0)
+				_soft.erase(l.id)
 				m.dress(o, l.turn.transposed() * Vector3.UP)
 				o.skin.visible = false
 				melts[l.id] = m
 			if hot > 0.05 and m.much < 1.0:
 				m.much = minf(1.0, m.much + dt * 0.17 * hot * (1.0 if m.much < 0.75 else 0.35))
-			# what it hangs over
-			var foot := t.foot if j < 0 else Vector2(t.layers[j].half.x, t.layers[j].half.z)
-			var at := Vector2.ZERO if j < 0 else t.layers[j].at
-			m.on = minf(foot.x, foot.y) * 1.04
-			var c := m.transform.basis.inverse() * (l.turn.transposed() * Vector3(at.x - l.at.x, 0, at.y - l.at.y))
-			m.off = Vector2(c.x, c.z)
-			m.drop = (under as Patty).high if under is Patty else 0.02
-			m.drop += 0.012 if j >= 0 and l.y > 0.03 else 0.0
+			# what it hangs over. A slice on a melted slice follows that one all the way down
+			var other: Melt = melts.get(under.id) if under else null
+			if other and other.much > 0.05:
+				m.on = other.on
+				m.mid = other.mid
+				m.wraps = other.wraps + other.tall()
+				m.drop = other.drop + other.tall()
+				m.rag = other.rag
+				m.rag_seed = other.rag_seed
+				m.rag_way = other.rag_way
+			else:
+				m.rag = 0.0
+				if under is Patty:                                   # a smashed patty's edge goes in and out, and the cheese with it
+					m.rag = (under as Patty).rag
+					m.rag_seed = (under as Patty).paint_.get_shader_parameter("seed")
+					m.rag_way = Basis() if j < 0 else t.layers[j].turn.transposed()
+				var foot := t.foot if j < 0 else Vector2(t.layers[j].half.x, t.layers[j].half.z)
+				m.on = (under as Patty).broad * 1.025 if under is Patty else minf(foot.x, foot.y) * 1.04
+				m.mid = Vector2.ZERO if j < 0 else t.layers[j].at
+				m.wraps = 0.0
+				m.drop = (under as Patty).high if under is Patty else 0.02
+				m.drop += 0.012 if j >= 0 and l.y > 0.03 else 0.0
+			var c := m.transform.basis.inverse() * (l.turn.transposed() * Vector3(m.mid.x - l.at.x, 0, m.mid.y - l.at.y))
+			m.lie(Vector2(c.x, c.z), l.turn)
 			m.show_it()
 	for id: int in melts.keys():
 		var o := kitchen.thing(id) as Food
@@ -104,6 +140,169 @@ func _melting(dt: float) -> void:
 				melts[id].queue_free()
 				o.skin.visible = true
 			melts.erase(id)
+
+
+func pack() -> Dictionary:
+	var out := {}
+	for id: int in melts:
+		out[id] = melts[id].much
+	return {soft = out}
+
+
+func unpack(w: Dictionary) -> void:
+	_soft = w.get("soft", {})
+
+
+# ---------------------------------------------------------------- balls of meat
+
+const BALL := 110.0              # grams: so much a hand takes out of the basin
+const MORE := 45.0               # and so much with every further reach
+const BIG := 270.0
+
+
+## A click on the meat in the basin with an empty hand: a handful of it, rolled round, and the hand takes it. Null: there is too little.
+## Asked by input/jobs/kebab_knead.gd
+func handful(b: Basin, at: Vector3) -> Item:
+	var all := b.mix.grams()
+	if all < 35.0:
+		return null
+	var g := all if all < BALL * 1.4 else BALL
+	var id := kitchen.new_id()
+	var p := b.to_local(at)
+	p.y = b.mound.top(Vector2(p.x, p.z))
+	_roll(b.id, id, p, g, kitchen.me())
+	if _friends():
+		_say_roll.rpc(b.id, id, p, g)
+	return kitchen.thing(id)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _say_roll(b: int, id: int, p: Vector3, g: float) -> void:
+	if p.is_finite() and p.length() < 0.3 and is_finite(g) and kitchen.thing(id) == null:
+		_roll(b, id, p, clampf(g, 10.0, BIG), multiplayer.get_remote_sender_id())
+
+
+func _roll(from: int, id: int, p: Vector3, g: float, who: int) -> void:
+	var b := kitchen.thing(from) as Basin
+	if b == null:
+		return
+	var m := b.take(g)
+	var ball := kitchen.make("patty", id, Transform3D(Basis(Vector3.UP, id * 1.7), b.global_transform * p)) as Patty
+	ball.made_of(m)
+	ball.global_position.y -= ball.high * 0.45
+	ball.set_boss(who)
+	ball.shelve(true)                                         # it waits there for the hand
+	_balls[id] = 0.0
+	Sfx.play("squish", ball.global_position, 0.6, 0.95)
+
+
+func _wait(dt: float) -> void:
+	for id: int in _balls.keys():
+		var p := kitchen.thing(id)
+		_balls[id] += dt
+		if p == null or not p.shelved:
+			_balls.erase(id)
+		elif _balls[id] > 1.6:                               # the hand has gone somewhere else
+			p.shelve(false)
+			_balls.erase(id)
+
+
+## can this ball take some more?
+func grows(p: Item) -> bool:
+	return p is Patty and p.done < 0.10 and p.grams() < BIG - 10.0
+
+
+func more(p: Patty, b: Basin) -> void:
+	_more(p.id, b.id)
+	if _friends():
+		_say_more.rpc(p.id, b.id)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _say_more(p: int, b: int) -> void:
+	_more(p, b)
+
+
+func _more(id: int, from: int) -> void:
+	var p := kitchen.thing(id) as Patty
+	var b := kitchen.thing(from) as Basin
+	if p == null or b == null or b.mix.grams() < 1.0:
+		return
+	var m := p.mix
+	m.add(b.take(minf(MORE, BIG - p.grams())))
+	p.rag = 0.0
+	p.lace = 0.0
+	p.made_of(m)
+	Sfx.play("squish", p.global_position, 0.6, 1.05)
+
+
+# ---------------------------------------------------------------- buns
+
+## A bun lies whole in its crate. Whoever takes it out has both halves in the hand, one on the other
+func _buns(dt: float) -> void:
+	for it in kitchen.items:
+		if it.kind == "bun_bottom" and it.shelved and not _lids.has(it.id):
+			var m := MeshInstance3D.new()
+			m.mesh = Foods.whole("bun_top").to_mesh(Vector3.ZERO)
+			m.material_override = Foods.look("bun_top")
+			m.position.y = CLOSED
+			it.skin.add_child(m)
+			_lids[it.id] = [m, -1.0]
+	for id: int in _lids.keys():
+		var it := kitchen.thing(id)
+		var l: Array = _lids[id]
+		if it == null:
+			_lids.erase(id)
+			continue
+		if it.shelved:
+			continue
+		if l[1] < 0.0:
+			l[1] = 0.0
+			if it.mine():
+				var lid := kitchen.new_id()
+				_close(id, lid)
+				if _friends():
+					_say_close.rpc(id, lid)
+				continue
+		l[1] += dt
+		if towers.all.has(id) or l[1] > 1.0:
+			l[0].queue_free()
+			_lids.erase(id)
+	if kitchen.host() and Engine.get_process_frames() % 15 == 0:
+		_lid_back()
+
+
+const CLOSED := 0.0205           # so high over the lower half the upper one lies
+
+
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _say_close(id: int, lid: int) -> void:
+	_close(id, lid)
+
+
+func _close(id: int, lid: int) -> void:
+	var it := kitchen.thing(id)
+	if it == null or it.kind != "bun_bottom" or kitchen.thing(lid):
+		return
+	var top := kitchen.make("bun_top", lid, it.global_transform * Transform3D(Basis(), Vector3.UP * CLOSED))
+	top.set_boss(it.boss)
+	towers._put_now(id, PackedInt32Array([lid]), PackedVector2Array([Vector2.ZERO]), [Basis()] as Array[Basis], true)
+	if _lids.has(id):
+		_lids[id][0].queue_free()
+		_lids.erase(id)
+
+
+## a lid that was laid back into the crate of the buns: the crate only knows lower halves
+func _lid_back() -> void:
+	var store := kitchen.get_node_or_null("Pantry") as Pantry
+	if store == null:
+		return
+	for c in store.crates:
+		if c.kind == "bun_bottom":
+			for it in kitchen.items:
+				if it is Food and it.kind == "bun_top" and it.holders.is_empty() and it.inside == null and it.cuts == 0 and it.quiet > 0.3 and c.over(it.global_position):
+					kitchen.vanish(it, true)
+					return
 
 
 # ---------------------------------------------------------------- pressing
@@ -137,6 +336,44 @@ func shape(p: Patty, high: float, rag: float, lace: float) -> void:
 ## iron on meat with a bang. `hard`: 0 to 1. `lost`: how much juice was pressed out of it
 func smack(p: Patty, hard: float, lost := 0.0) -> void:
 	_smack_now(p, hard, lost)
+	if _friends():
+		_say_smack.rpc(p.id, hard, lost)
+
+
+@rpc("any_peer", "unreliable", "call_remote", 7)
+func _say_smack(id: int, hard: float, lost: float) -> void:
+	var p := kitchen.thing(id) as Patty
+	if p and is_finite(hard) and is_finite(lost):
+		_smack_now(p, clampf(hard, 0.0, 1.0), clampf(lost, 0.0, 0.3))
+
+
+## Tells the friends how it is pressed now. Meat only ever gets flatter, so it doesn't matter which of these comes first. `at_last`: this one must arrive
+func tell(p: Patty, at_last: bool) -> void:
+	if not _friends():
+		return
+	if at_last:
+		_say_last.rpc(p.id, p.high, p.rag, p.lace, p.lost)
+	else:
+		_say_shape.rpc(p.id, p.high, p.rag, p.lace, p.lost)
+
+
+@rpc("any_peer", "unreliable", "call_remote", 7)
+func _say_shape(id: int, high: float, rag: float, lace: float, lost: float) -> void:
+	_hear_shape(id, high, rag, lace, lost)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _say_last(id: int, high: float, rag: float, lace: float, lost: float) -> void:
+	_hear_shape(id, high, rag, lace, lost)
+
+
+func _hear_shape(id: int, high: float, rag: float, lace: float, lost: float) -> void:
+	var p := kitchen.thing(id) as Patty
+	if p == null or not [high, rag, lace, lost].all(is_finite):
+		return
+	p.lost = maxf(p.lost, clampf(lost, 0.0, 1.0))
+	shape(p, clampf(high, Patty.THIN, p.high), maxf(p.rag, clampf(rag, 0.0, 1.0)), maxf(p.lace, clampf(lace, 0.0, 0.03)))
+	p.show_it()
 
 
 func _smack_now(p: Patty, hard: float, lost: float) -> void:
