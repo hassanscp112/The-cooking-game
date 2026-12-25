@@ -144,10 +144,11 @@ func _for(t: Traveler, it: Item) -> bool:
 
 ## a bowl with something in it, a glass, a bread that stands on the fire's side of the counter
 func _served(n: int) -> Item:
+	var evening := kitchen.get_node_or_null("Evening")
 	for it in kitchen.items:
 		if it.holders.is_empty() and it.inside == null and it.carrier == null and it.quiet > 0.35 and Ware.can(it):
 			var p := it.global_position
-			if p.y > 0.9 and p.z > 0.20 and absf(p.x) < 1.35 and it.global_basis.y.y > 0.9 and _for(who[n], it) and not _in_store(it):
+			if p.y > 0.9 and p.z > 0.20 and absf(p.x) < 1.35 and it.global_basis.y.y > 0.9 and _for(who[n], it) and not _in_store(it) and (evening == null or evening.meant_for(n, it)):
 				return it
 	return null
 
@@ -267,7 +268,10 @@ func _on_took(it: Item, n: int) -> void:
 	it.fill(full)
 	if _boss():
 		var dish := food_in(it)
-		var face := Taste.face_for(dish)
+		var evening := kitchen.get_node_or_null("Evening")
+		var verdict: Dictionary = evening.judge(n, it) if evening else {}
+		var face: String = verdict.face if verdict else Taste.face_for(dish)
+		_meals[n].eats = verdict.eats if verdict else "all" if Taste.eats_up(face) else "spits"
 		served.emit(dish)
 		var how: String = Ware.of(it).how
 		if how == "sip" and it.cargo and _wet_in(it).get("amount", 0.0) < 0.05:
@@ -306,7 +310,7 @@ func _on_finished(face: String, n: int) -> void:
 	if not _boss():
 		return
 	var t: Traveler = who[n]
-	if face == "empty" or not Taste.eats_up(face):
+	if face == "empty" or _meals.get(n, {}).get("eats", "all") not in ["all", "bounce"]:
 		var it := kitchen.thing(_meals.get(n, {}).get("bowl", -1))
 		if it:
 			t.had.append(it.kind)

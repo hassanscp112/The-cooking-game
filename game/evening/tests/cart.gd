@@ -13,7 +13,8 @@ func tests() -> Array[Callable]:
 	g = k.get_node("Guests")
 	l = k.get_node("Liquids")
 	e._luck.seed = 5
-	return [_hours, _a_visit, _two_slips, _pushing, _bowl_taken_back, _a_late_friend, _a_day]
+	e.on = true
+	return [_hours, _a_visit, _stays_for_tea, _two_slips, _pushing, _bowl_taken_back, _a_late_friend, _a_day]
 
 
 func fresh() -> void:
@@ -91,13 +92,32 @@ func _a_visit() -> void:
 	check("it has said something", await until(func() -> bool: return _seen_said(n), 20.0), e.slips.get(n))
 	check("that is what it wanted, and good", e.slips[n].verdict.asked and e.slips[n].verdict.good, e.slips[n].verdict)
 	check("it pays five", e.coins_in(n) == 5, e.coins_in(n))
-	check("the coins lie there afterwards", await until(func() -> bool: return e.purse.heaps.has(n), 90.0), [t.state if is_instance_valid(t) else "gone"])
-	var p: Vector3 = e.purse.heaps[n][0]
+	check("the coins lie there afterwards", await until(func() -> bool: return e.purse.heaps.has(n * 10), 90.0), [t.state if is_instance_valid(t) else "gone"])
+	var p: Vector3 = e.purse.heaps[n * 10][0]
 	check("beside its empty bowl", Vector2(p.x - b.global_position.x, p.z - b.global_position.z).length() < 0.32 and Vector2(p.x - b.global_position.x, p.z - b.global_position.z).length() > 0.11, [p, b.global_position])
 	check("the jar is still empty", e.coins == 0)
 	check("the traveler goes and the slip with it", await until(func() -> bool: return not e.slips.has(n) and not e.papers._slips.has(n), 60.0), e.slips)
-	check("but the coins wait", e.purse.heaps.has(n) and e.purse.heaps[n][1] == 5)
+	check("but the coins wait", e.purse.heaps.has(n * 10) and e.purse.heaps[n * 10][1] == 5)
 	check("one meal today", e.today.meals == 1, e.today)
+
+
+## who stays for one more thing has a new wish on its slip, and pays for that by itself
+func _stays_for_tea() -> void:
+	fresh()
+	var n := await come("lantern", {say = "Something hot.", want = {heat = Worth.WARM}})
+	var t: Traveler = g.who[n]
+	await until(func() -> bool: return e.papers.has(n), 60.0)
+	t.had.append("glass")                                    # it has had its tea already: so it stays for something to eat
+	e._verdict(n, "Good.", 3, "delighted", "bounce")
+	e.slips[n].verdict = {}
+	e.lay_coins(n)
+	check("the first coins lie there", e.purse.heaps.has(n * 10) and e.purse.heaps[n * 10][1] == 3, e.purse.heaps)
+	await wait(0.2)
+	check("then there is a new wish on the same slip", e.slips[n].say == Evening.AFTER.food and e.slips[n].line == "" and not e.slips[n].has("verdict"), e.slips[n])
+	var b := bowl_at(2, Evening.SPOTS[e.slips[n].spot], 0.42)
+	soup(b)
+	check("whatever is good counts as asked for", await until(func() -> bool: return e.slips[n].has("verdict"), 30.0) and e.slips[n].verdict.asked, e.slips[n])
+	check("and there are two heaps in the end", await until(func() -> bool: return e.purse.heaps.has(n * 10 + 1), 90.0) and e.purse.heaps.has(n * 10), e.purse.heaps)
 
 
 func _seen_said(n: int) -> bool:
@@ -125,12 +145,10 @@ func _pushing() -> void:
 	fresh()
 	e._taken.clear()
 	e.today.coins = 0
-	e.purse.lay(901, Vector3(-0.15, Kitchen.TOP, 0.47), 5)
-	e.purse.lay(902, Vector3(-0.55, Kitchen.TOP, 0.49), 8)
-	e.purse.lay(903, Vector3(1.20, Kitchen.TOP, 0.47), 3)
-	for id in [901, 902, 903]:
-		e.slips[id] = {pays = e.purse.heaps[id][1], spot = 0, verdict = {}}
-	var p: Vector3 = e.purse.heaps[901][0]
+	e.purse.lay(9010, Vector3(-0.15, Kitchen.TOP, 0.47), 5)
+	e.purse.lay(9020, Vector3(-0.55, Kitchen.TOP, 0.49), 8)
+	e.purse.lay(9030, Vector3(1.20, Kitchen.TOP, 0.47), 3)
+	var p: Vector3 = e.purse.heaps[9010][0]
 	await stand(-0.55, -1.05, p)
 	await wait(0.2)
 	f.look_to(p)
@@ -138,9 +156,9 @@ func _pushing() -> void:
 	check("the hand means the coins", f.job == "coins", [f.job, f._hit.get("position")])
 	await click()
 	await wait(0.7)
-	check("one click pushes them", not e.purse.heaps.has(901), e.purse.heaps)
-	check("and what lies on the way to the jar", not e.purse.heaps.has(902), e.purse.heaps)
-	check("but not what lies on the other side", e.purse.heaps.has(903), e.purse.heaps)
+	check("one click pushes them", not e.purse.heaps.has(9010), e.purse.heaps)
+	check("and what lies on the way to the jar", not e.purse.heaps.has(9020), e.purse.heaps)
+	check("but not what lies on the other side", e.purse.heaps.has(9030), e.purse.heaps)
 	check("thirteen in the jar", e.coins == 13 and e.today.coins == 13, [e.coins, e.today])
 	await wait(1.5)
 	check("the tag says so when all are in", e.purse.shown == 13 and e.purse._way.is_empty(), e.purse.shown)

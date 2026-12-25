@@ -14,9 +14,11 @@ const SPOTS := [-0.05, 0.30, -0.40, 0.65, -0.75]                  # where slips 
 const SLIP_Z := 0.62
 const BESIDE := 0.34                                              # a bowl this near to a slip is meant for whoever wrote it
 const JAR := Vector3(-0.97, Kitchen.TOP, 0.59)
+const AFTER := {tea = "And now a glass of tea.", food = "And now something to eat."}
 const NOT_BY_THEMSELVES := ["free", "leaving", "away"]
 
 var kitchen: Kitchen
+var on := false                                                   # wishes, judging, pay. Off in other parts' tests: there everybody eats anything
 var open := false                                                 # travelers come by the clock. Only in the real game
 var slips := {}                                                   # traveler -> {say, by, spot, line}, and on the host also id, want, no, verdict
 var coins := 0                                                    # in the jar
@@ -65,7 +67,7 @@ func _process(_dt: float) -> void:
 		return
 	if kitchen.host():
 		_arrivals(g)
-		for n: int in g.who:
+		for n: int in g.who if on else {}:
 			if not slips.has(n):
 				_wishes(n, g.who[n].kind)
 	for n: int in g.who:
@@ -74,13 +76,16 @@ func _process(_dt: float) -> void:
 			_seen[n] = {slip = false, coins = false}
 			t.thinks.connect(func(_f: String) -> void: _says(n))
 		var s: Dictionary = _seen[n]
-		if g._meals.get(n, {}).has("back"):                  # where its bowl goes in the end
-			s.back = g._meals[n].back
+		if g._meals.has(n):                                  # where its bowl goes in the end. Bread leaves nothing: then beside the slip
+			if g._meals[n].has("back"):
+				s.back = g._meals[n].back
+			elif t.state in ["taking", "at_counter"]:
+				s.erase("back")
 		if t.state == "waiting" and slips.has(n):
 			if not s.slip:
 				lay_slip(n)
-			elif kitchen.host() and slips[n].has("verdict") and not t._holding:      # somebody took the bowl away again: it still waits
-				_all(_once_more, [n])
+			elif kitchen.host() and slips[n].has("verdict") and not t._holding:
+				_next_wish(n, s.coins)
 		if t.state in NOT_BY_THEMSELVES and not s.coins:
 			lay_coins(n)
 	for n: int in _seen.keys():
@@ -113,6 +118,7 @@ func _arrivals(g: Guests) -> void:
 	if g.coming:                                             # from now on the clock says who comes
 		g.coming = false
 		open = true
+		on = true
 	if not open:
 		return
 	if _due_for != [Day.number, kitchen.cooks.size()]:
@@ -211,6 +217,8 @@ func lay_slip(n: int) -> void:
 
 ## may this traveler take that bowl? The one beside its own slip, or one that stands beside nobody's
 func meant_for(n: int, bowl: Item) -> bool:
+	if not on:
+		return true
 	var best := -1
 	var least := BESIDE
 	for m: int in slips:
@@ -223,8 +231,10 @@ func meant_for(n: int, bowl: Item) -> bool:
 	return best < 0 or best == n
 
 
-## it has the bowl, or whatever it is: once, on the host
+## It has the bowl, or whatever it is: once, on the host. Empty: nobody judges here, look at the food yourself
 func judge(n: int, bowl: Item) -> Dictionary:
+	if not on:
+		return {}
 	if not slips.has(n):
 		_wishes(n, traveler(n).kind if traveler(n) else "")
 	var s: Dictionary = slips[n]
@@ -248,15 +258,39 @@ func _verdict(n: int, line: String, pays: int, face: String, eats: String) -> vo
 	today.meals += 1
 
 
+## It waits again after an answer. Either somebody took the bowl out of its hands: the old wish still stands. Or it has eaten and paid
+## and stays for one more thing: then that is on its slip now
+func _next_wish(n: int, has_paid: bool) -> void:
+	var s: Dictionary = slips[n]
+	var say: String = s.say
+	if has_paid:
+		var t := traveler(n)
+		var tea: bool = "tea" in can().makes and not (t and "glass" in t.had)
+		s.want = {what = ["tea"]} if tea else {}
+		s.erase("no")
+		say = AFTER.tea if tea else AFTER.food
+	s.erase("verdict")
+	_all(_once_more, [n, say, int(s.get("dish", 0)) + int(has_paid)])
+
+
 @rpc("authority", "reliable")
-func _once_more(n: int) -> void:
-	if slips.has(n):
-		for k in ["verdict", "pays", "face", "eats"]:
-			slips[n].erase(k)
-		slips[n].line = ""
-		if _seen.has(n):
-			_seen[n].erase("said")
-		papers._write(n)
+func _once_more(n: int, say: String, dish: int) -> void:
+	if not slips.has(n):
+		return
+	if _seen.has(n):
+		if dish != slips[n].get("dish", 0) and not _seen[n].coins:      # this device is a little behind: first the coins of the last one
+			lay_coins(n)
+		_seen[n].erase("said")
+		_seen[n].coins = false
+	for k in ["pays", "face", "eats"]:
+		slips[n].erase(k)
+	slips[n].merge({line = "", say = say, dish = dish}, true)
+	papers._write(n)
+
+
+## every dish has its own coins
+func heap_of(n: int) -> int:
+	return n * 10 + int(slips.get(n, {}).get("dish", 0))
 
 
 ## the face shows it first, then the line writes itself
@@ -296,8 +330,8 @@ func lay_coins(n: int) -> void:
 	if not _seen.has(n) or _seen[n].coins:
 		return
 	_seen[n].coins = true
-	if coins_in(n) > 0 and not _taken.has(n):
-		purse.lay(n, coins_place(n), coins_in(n))
+	if coins_in(n) > 0 and not _taken.has(heap_of(n)):
+		purse.lay(heap_of(n), coins_place(n), coins_in(n))
 
 
 var _taken := {}                                                  # heaps that are in the jar already, though some device hasn't seen them yet
@@ -324,7 +358,8 @@ func _in_with(ids: PackedInt32Array) -> void:
 	var good := PackedInt32Array()
 	var n := 0
 	for id in ids:
-		var worth: int = purse.heaps[id][1] if purse.heaps.has(id) else coins_in(id) if slips.get(id, {}).has("verdict") and not _seen.get(id, {}).get("coins", true) else 0
+		var n_ := id / 10                                    # a friend may see coins that this device hasn't come to yet
+		var worth: int = purse.heaps[id][1] if purse.heaps.has(id) else coins_in(n_) if slips.has(n_) and heap_of(n_) == id and not _seen.get(n_, {}).get("coins", true) else 0
 		if worth > 0 and not _taken.has(id):
 			good.append(id)
 			n += worth
@@ -366,7 +401,7 @@ func pack() -> Dictionary:
 	for n: int in slips:
 		var s: Dictionary = slips[n]
 		var here: Dictionary = _seen.get(n, {})
-		out.append([n, s.say, s.by, s.spot, s.get("line", ""), s.get("pays", 0), s.get("face", ""), s.get("eats", ""), here.get("slip", false), here.has("said"), here.get("coins", false)])
+		out.append([n, s.say, s.by, s.spot, s.get("line", ""), s.get("pays", 0), s.get("face", ""), s.get("eats", ""), here.get("slip", false), here.has("said"), here.get("coins", false), s.get("dish", 0), here.get("back", INF)])
 	return {slips = out, heaps = purse.heaps.duplicate(true), coins = coins, today = today.duplicate(), taken = _taken.keys()}
 
 
@@ -379,14 +414,15 @@ func unpack(w: Dictionary) -> void:
 	for id: int in w.taken:
 		_taken[id] = true
 	coins = w.coins
-	today = w.today
 	purse.tell(coins)
 	for id: int in w.heaps:
 		purse.lay(id, w.heaps[id][0], w.heaps[id][1])
 	for s: Array in w.slips:
 		_slip(s[0], s[1], s[2], s[3])
+		slips[s[0]].dish = s[11]
 		if s[7]:
 			_verdict(s[0], s[4], s[5], s[6], s[7])
+	today = w.today                                          # the answers above have been counted already
 	_after.call_deferred(w.slips)                            # the travelers are there after all pieces are unpacked
 
 
@@ -399,6 +435,8 @@ func _after(list: Array) -> void:
 			continue
 		if not _seen.has(n):
 			_seen[n] = {slip = false, coins = s[10]}
+			if s[12] != INF:
+				_seen[n].back = s[12]
 			t.thinks.connect(func(_f: String) -> void: _says(n))
 		if s[8]:
 			lay_slip(n)

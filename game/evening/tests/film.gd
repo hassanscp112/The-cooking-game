@@ -18,6 +18,7 @@ func _ready() -> void:
 	main.start()
 	e = k.get_node("Evening")
 	g = k.get_node("Guests")
+	e.on = true
 	k.get_node("Day").set_to(18.2, 1)
 	await wait(0.5)
 	var who := ["wanderer", "lantern", "sleeper", "door", "nest"]
