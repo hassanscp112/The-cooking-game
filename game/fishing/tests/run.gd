@@ -392,6 +392,7 @@ func _hoods() -> void:
 	if not it.opens():
 		print("      the seafood part is not here: no hood comes off")
 		return
+	it.life = 0.05                                           # it has hopped about enough, so it lies still
 	c.place = Vector2(0.0, -1.2)
 	await wait(1.2)
 	await look_at(it.global_transform * Vector3(0, 0, -it.long * 0.35))
@@ -403,7 +404,7 @@ func _hoods() -> void:
 		await wait(0.2)
 	f.grip = false
 	await wait(1.0)
-	check("a clean fish is left", told("unhood") == 1 and k.items.any(func(o: Item) -> bool: return o.kind == Catch.FOODS[it.kind] if is_instance_valid(it) else o.kind == "bunni"), steps.map(func(s: Array) -> String: return s[0]))
+	check("a clean fish is left", told("unhood") == 1 and k.items.any(func(o: Item) -> bool: return o.kind == "bunni"), steps.map(func(s: Array) -> String: return s[0]))
 
 
 ## a friend who comes late: everything as it is, out of the bytes

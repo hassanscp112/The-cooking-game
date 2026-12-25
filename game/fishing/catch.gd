@@ -4,7 +4,7 @@ extends Item
 ## when a cook pulls the hood off, the front comes off with it.
 ## It hangs and flaps on the line, slips out of hands, and hops back to the water if one lets it lie on the jetty.
 
-const FIT := {catch_small = Vector3(0.32, 0.27, 0.42), catch_middle = Vector3(0.62, 0.57, 0.72), catch_big = Vector3.ONE, catch_old = Vector3.ONE}      # the hood on each
+const FIT := {catch_small = Vector3(0.32, 0.25, 0.42), catch_middle = Vector3(0.62, 0.52, 0.72), catch_big = Vector3.ONE, catch_old = Vector3.ONE}      # the hood on each
 const FOODS := {catch_small = "small_fish", catch_middle = "bunni", catch_big = "carp", catch_old = "carp"}      # what is left without it: the seafood part's
 const HOODS := [Color("a0523c"), Color("8a8f4c"), Color("a98a4c"), Color("5d6f7a")]
 static var _felts := {}
