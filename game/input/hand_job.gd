@@ -24,6 +24,12 @@ func fits(_held: Item, _hit: Dictionary) -> Item:
 	return null
 
 
+## Under a finger: true if only a tap starts it, or a finger that rests there. Then dragging over it still looks around,
+## for everything that would fit nearly everywhere, such as putting down what you carry
+func by_tap() -> bool:
+	return false
+
+
 ## The thing in your hand waits here while the player only aims (in the world), or null: it waits low in the picture as always
 func hover(_dt: float) -> Variant:
 	return null

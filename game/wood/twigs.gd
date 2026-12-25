@@ -5,7 +5,7 @@ extends Node3D
 
 const EACH := 4                    # in one place
 const SHAPES := 5                  # different ones
-const SEE := 21.0                  # farther off they are smaller than a dot of the picture
+const SEE := 14.0                  # farther off they are thinner than half a dot of the picture
 const SHOWN := 26                  # of each shape at once
 const FIRST := 4000                # numbers of their shapes, see Timber.log
 
@@ -136,7 +136,7 @@ func _process(dt: float) -> void:
 	n.resize(SHAPES)
 	for i in at.size():
 		var k := i % SHAPES
-		if there[i] and n[k] < SHOWN and absf(at[i].origin.x - from.x) < SEE and absf(at[i].origin.z - from.z) < SEE:
+		if there[i] and n[k] < SHOWN and Vector2(at[i].origin.x - from.x, at[i].origin.z - from.z).length_squared() < SEE * SEE:
 			_mm[k].set_instance_transform(n[k], at[i])
 			n[k] += 1
 	for k in SHAPES:

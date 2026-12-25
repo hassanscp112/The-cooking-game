@@ -296,7 +296,7 @@ func _keep_looking() -> void:
 	var g := -c.gaze().z
 	if by.length() < 0.00001 or g.y > -0.15:
 		return
-	var low: bool = not _hit.is_empty() and _hit.position.y < 0.5         # on your way down to the ground
+	var low: bool = not _hit.is_empty() and _hit.position.y - Clearing.high(Vector2(_hit.position.x, _hit.position.z)) < 0.5     # on your way down to the ground
 	var far: float = ((_hit.position.y if low else c.kitchen.top_at(c.place)) - (c.head.y - by.y)) / g.y
 	if far > 0.0 and far < 2.5:
 		var d := g * far - by

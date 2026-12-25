@@ -20,12 +20,16 @@ func title() -> String:
 	return "put"
 
 
+func by_tap() -> bool:
+	return true
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if hit.is_empty() or not (held is Armful or held is WoodTool) or not f._near(hit.position):
 		return null
 	var w := _woods()
 	var o: Object = hit.collider
-	var ground: bool = not o is Item and hit.normal.y > 0.7 and hit.position.y < 0.6
+	var ground: bool = not o is Item and hit.normal.y > 0.7 and hit.position.y - Clearing.high(Vector2(hit.position.x, hit.position.z)) < 0.3
 	_where = ""
 	if held is Armful:
 		if held.parts.is_empty():

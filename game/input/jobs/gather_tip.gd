@@ -15,6 +15,10 @@ func title() -> String:
 	return "pour"
 
 
+func by_tap() -> bool:
+	return true
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held or hit.is_empty() or hit.collider is Item or hit.collider is Pantry.Crate:
 		return null

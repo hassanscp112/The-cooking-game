@@ -32,6 +32,10 @@ func _woods() -> Woods:
 	return f.cook.kitchen.get_node_or_null("Woods")
 
 
+func by_tap() -> bool:
+	return _what != TAKE
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held is Barrow:
 		_b = held

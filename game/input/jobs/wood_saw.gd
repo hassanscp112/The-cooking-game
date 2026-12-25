@@ -39,6 +39,10 @@ func motion() -> String:
 	return "" if _idle else "fro"
 
 
+func by_tap() -> bool:
+	return _idle
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	_idle = false
 	if held == null or not BITE.has(held.kind):
