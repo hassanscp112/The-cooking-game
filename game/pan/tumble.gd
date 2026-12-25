@@ -50,6 +50,7 @@ class Bit:
 
 var wall: Array = []             # the inside of the pan: [radius, height] from the bottom to the rim
 var brim := Vector2.ZERO
+var plain := 0.098               # so far from the middle its floor is flat
 var bits: Array[Bit] = []
 var oil := 1.0                   # 1: it slides, 0: it nearly sticks
 var feel := 1.0                  # how much of the pan's own movement the food feels. Less while somebody walks around with it
@@ -78,6 +79,7 @@ var _rng := RandomNumberGenerator.new()
 func _init(inside: Array, floor_y: float) -> void:
 	wall = [[0.0, floor_y]] + inside
 	brim = Vector2(inside[-1][0], inside[-1][1])
+	plain = inside[0][0]
 
 
 # ---------------------------------------------------------------- the pan's inside
