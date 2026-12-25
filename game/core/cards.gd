@@ -23,6 +23,7 @@ class_name Cards
 ## filled    what is in a vessel when the evening starts, [liquids, degrees]. most: so many millilitres run out of it in a second at most
 ## heavy     where its weight is, if not in its middle: a ladle that leans on a rim must not tip over it by its long handle
 ## hangs     it can't be taken, only touched
+## gentle    a bowl one eats from: what lies in it hardly cooks on, so many times slower than in a pot
 ## reach     a long tool that is held at its end: this share of the way from its zero to the hand is in the middle of your view
 ## dips      a ladle: what moves in a soup with it is stirred, and it comes up full. It is no vessel one could put something in
 ## more      a vessel holds this much of what it looks. look: its own colour, seen through thin soup

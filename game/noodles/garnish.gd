@@ -119,6 +119,18 @@ func _level(v: Item) -> float:
 	return soups.tops[v.id].high - v.drawn().origin.y if soups and soups.wet(v) and soups.tops.has(v.id) else -INF
 
 
+## so much of it stays, the rest is eaten. Everybody keeps the same ones
+func less(v: Item, keep: float) -> void:
+	if beds.has(v.id):
+		var b: Bed = beds[v.id]
+		b.bits.resize(roundi(b.bits.size() * keep))
+		for kind: String in b.grams:
+			b.grams[kind] *= keep
+		for t: Array in b.told:
+			t[1] *= keep
+		b.crest = -1.0
+
+
 func clear(id: int) -> void:
 	if beds.has(id):
 		beds[id].rings.queue_free()

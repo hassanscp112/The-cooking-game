@@ -147,9 +147,11 @@ func _pose(side: float) -> Transform3D:
 	p.y += _y - DOWN * _hard * swing
 	p -= back * 0.07 * _hard * sin(clampf(_whip / WHIPS, 0.0, 1.0) * TAU)      # out, and back in: like a skipping rope
 	var out := smoothstep(0.3, 0.9, _sep)                    # far apart the arms come in from the side
-	var y := (Vector3.UP + back * 0.45).normalized()
+	var y := (Vector3.UP + back * 0.12).normalized()
 	var x := (across + back * side * 0.30 * out).normalized()
 	x = (x - y * x.dot(y)).normalized()
+	var arm := f._arm(p, side)                               # the fist looks along its arm, so that neither wrist nor elbow has to bend
+	x = x.rotated(y, x.cross(y).signed_angle_to(arm - y * arm.dot(y), y) * 0.85)
 	var b := Basis(x, y, x.cross(y))
 	return Transform3D(b, p - b * NoodleBundle.HAND)
 

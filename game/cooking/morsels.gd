@@ -188,7 +188,7 @@ func _in_pots(dt: float) -> void:
 		if not it.afloat or it.inside == null or not soups.brews.has(it.inside.id) or dry.has(it.inside.id) or it.inside.card.has("pool"):      # a frying pan tells by itself
 			continue
 		var b: Brew = soups.brews[it.inside.id]
-		var hot := Larder.boils(b.heat)
+		var hot := Larder.boils(b.heat) * float(it.inside.card.get("gentle", 1.0))
 		if hot <= 0.0 and b.heat < Morsel.AIR + 5.0:
 			continue
 		var m := _own(it)

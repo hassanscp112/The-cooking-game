@@ -198,6 +198,7 @@ static func make(k: Kitchen, place: Transform3D, what := {}) -> NoodleBundle:
 ##   egg    [number, place]                             a raw egg has set in hot water: this one comes instead of it
 ##   peel   [number, 0..1]                              so much of its shell is off
 ##   strewn [the bowl, what, grams, x, z, seed]         spring onions and the like lie on it now, see garnish.gd
+##   sip    [the bowl, 0..1]                           somebody has eaten of it, so much of what was in it is still there
 ##   top    [number of any food, the bowl, place in it]  it lies on the noodles now, see toppings.gd
 func say(what: String, with: Array) -> void:
 	_do(what, with, kitchen.me())
@@ -205,7 +206,7 @@ func say(what: String, with: Array) -> void:
 		_hear.rpc(what, with)
 
 
-const NEEDS := {make = 3, pull = 3, again = 1, up = 2, give = 1, fold = 3, hold = 3, into = 2, lift = 4, lay = 2, top = 3, egg = 2, peel = 2, strewn = 6}
+const NEEDS := {make = 3, pull = 3, again = 1, up = 2, give = 1, fold = 3, hold = 3, into = 2, lift = 4, lay = 2, top = 3, egg = 2, peel = 2, strewn = 6, sip = 2}
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
@@ -223,6 +224,10 @@ func _do(what: String, w: Array, who: int) -> void:
 		var v := kitchen.thing(w[0])
 		if v and w[1] is String and Garnish.shows(w[1]) and w[2] is float and w[3] is float and w[4] is float and w[5] is int and in_it(v):
 			garnish.add(v, w[1], clampf(w[2], 0.0, 20.0), Vector2(w[3], w[4]), w[5])
+		return
+	if what == "sip":
+		if who == 1 and kitchen.thing(w[0]) and w[1] is float:
+			_less(kitchen.thing(w[0]), clampf(w[1], 0.0, 1.0))
 		return
 	if what in ["egg", "peel"]:
 		_egg(what, w, who)
@@ -431,9 +436,52 @@ func eats(thing: Item) -> Dictionary:
 	return out
 
 
+const REST := 0.04               # nobody fishes for the last bit
+var _gone := {}                  # number of a bowl -> how much of it is eaten, 0 to 1. Only for the host
+
+## a traveler has drunk so much of a full bowl, see liquid/liquids.gd: noodles and what lies on them go the same way. Only the host is asked
+func drunk(v: Item, part: float) -> void:
+	if in_it(v) == null:
+		_gone.erase(v.id)
+	elif Ware.eaten(v) == 0.0:                               # with its fingers: eaten_from() has done it
+		var was: float = _gone.get(v.id, 0.0)
+		_gone[v.id] = was + part
+		say("sip", [v.id, maxf(0.0, 1.0 - was - part) / maxf(1.0 - was, 0.001) if was + part < 1.0 - REST else 0.0])
+
+
+## nothing wet is in the bowl, and it is eaten with the fingers: see travelers/ware.gd. On every device
+func eaten_from(v: Item, share: float) -> void:
+	var b := in_it(v)
+	if b and share > 0.0:
+		_less(v, maxf(0.0, 1.0 - share) / maxf(1.0 - b.eaten, 0.001) if share < 1.0 - REST else 0.0)
+		b.eaten = share
+
+
+## so much of what is in this bowl stays: noodles, herbs, and of the things on top the lowest ones
+func _less(v: Item, keep: float) -> void:
+	var b := in_it(v)
+	if b == null:
+		return
+	garnish.less(v, keep)
+	b.count = maxi(1, roundi(b.count * keep))
+	b.grams = maxf(1.0, b.grams * keep)
+	b.salt *= keep
+	b.strands.visible = keep > 0.0
+	if not kitchen.host():
+		return
+	var tops := toppings.on(v)
+	tops.sort_custom(func(p: Item, q: Item) -> bool: return toppings.laid[p.id].at.origin.y < toppings.laid[q.id].at.origin.y)
+	for o: Item in tops.slice(roundi(tops.size() * keep)):
+		kitchen.vanish(o)
+	if keep == 0.0:
+		_gone.erase(v.id)
+		kitchen.vanish(b)
+
+
 ## everything starts afresh. What lay on the noodles is loose then, and the pantry clears it away
 func tidy() -> void:
 	_gave.clear()
+	_gone.clear()
 	_in_water.clear()
 	for b in kitchen.items.duplicate():
 		if b is NoodleBundle:
