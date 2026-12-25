@@ -268,7 +268,7 @@ func _empty() -> void:
 
 ## the box around a thing: [half its size, where and how it lies in the thing]
 static func box_of(o: Item) -> Array:
-	if o is Egg or o is Curd or o is ButterLump:
+	if o.has_method("in_pan_box"):                          # it knows by itself: an egg, curd, butter, a patty
 		return o.in_pan_box()
 	if o is Food:
 		var b: Array = o.box()
@@ -696,12 +696,12 @@ func _find_blades(dt: float) -> void:
 func _in_here(pan: Item) -> Array:
 	var out := []
 	var inv := pan.drawn().affine_inverse()
-	var wide: float = pans[pan.id].brim.x
+	var brim: Vector2 = pans[pan.id].brim
 	for id: int in _blades:
 		var it := kitchen.thing(id)
 		if it and it.holders and it.cargo.is_empty() and it.train.is_empty():
 			var l: Vector3 = inv * (_blades[id][0] as Transform3D).origin
-			if l.y < 0.034 and l.y > -0.02 and Vector2(l.x, l.z).length() < wide:
+			if l.y < 0.010 + brim.y * 0.5 and l.y > -0.02 and Vector2(l.x, l.z).length() < brim.x:      # over a flat plate it has to be really down
 				out.append(_blades[id])
 	return out
 
@@ -1421,7 +1421,7 @@ func _show(id: int, s: Skillet.Sear) -> void:
 	if o is Food:
 		o.set_cooked(s.done)
 		o.set_brown(s.brown)
-	elif o is Curd:
+	elif o.has_method("look"):
 		o.look(s.done, s.brown)
 
 

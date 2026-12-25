@@ -6,6 +6,9 @@ extends "res://tests/moving.gd"
 func tests() -> Array[Callable]:
 	for spot: String in Table.SPOTS:
 		k.bring_table(spot)
+	for it: Item in k.items.duplicate():                     # the baker's things would be in the way at end_left
+		if k.table_at(Vector2(it.global_position.x, it.global_position.z)).spot == "end_left" and not it.card.has("fixed"):
+			k.vanish(it)
 	return [_there, _putting, _turned_table, _walking_round, _lifting_over, _cutting, _a_late_friend]
 
 
@@ -20,7 +23,7 @@ func _there() -> void:
 		check("a place on it goes there and back", t.mine(p).distance_to(q) < 0.0001 and k.table_at(p) == t and is_equal_approx(k.top_at(p), t.top), t.spot)
 	for a: Table in k.tables:
 		for b: Table in k.tables:
-			if a != b and minf(a.half.x, b.half.x) > 0.3 and not Places.side_by_side(a.spot, b.spot):
+			if a != b and a.spot and b.spot and minf(a.half.x, b.half.x) > 0.2 and not Places.side_by_side(a.spot, b.spot):
 				var near := INF
 				for i in 21:
 					for j in 11:

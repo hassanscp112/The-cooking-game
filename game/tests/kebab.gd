@@ -4,6 +4,11 @@ extends "res://tests/moving.gd"
 
 
 func tests() -> Array[Callable]:
+	var burgers := k.get_node_or_null("Burger") as Burgers       # its plate lies over half of the manqal, and it takes balls out of the basin: not here
+	if burgers:
+		k.vanish(burgers.plate)
+		k.parts.erase(burgers)
+		burgers.free()
 	var tables: Array[Callable] = [_grill_times, _spearing_times]       # only printed when they are asked for
 	var all: Array[Callable] = [_browning, _camp_heat, _soft_meat, _chopping, _onion, _kneading, _holding, _squashing, _grilling, _falling_off, _lighting, _laying_turning, _coal_and_fan, _friends_get_it, _spearing, _roasting, _pulling, _in_a_bread, _grabbing]
 	return all + tables if OS.get_cmdline_user_args() else all

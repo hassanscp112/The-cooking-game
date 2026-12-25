@@ -174,7 +174,10 @@ void fragment() {
 		float b = dot(much, mix(brown_from, brown_to, step(vec3(0.0), q)));
 #ifdef IN_PAN
 		b = mix(b, dot(brown_from + brown_to, vec3(1.0 / 6.0)), 0.4 * apart) * mix(1.0, luck, apart);
-#endif
+		vec3 spot = floor(place * 260.0);                     // a chip browns in specks, and first on its ridges
+		float blotch = 1.0;
+		float grain = fract(sin(dot(spot, vec3(12.99, 78.23, 37.72))) * 43758.55) * 0.55 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.45;
+#else
 		vec3 spot = floor(place * 480.0) / 480.0;             // it browns in blotches and specks, a cube on its edges first, a skin blackens in blisters
 		vec3 w = spot * vec3(330.0, 350.0, 310.0) + 1.7 * sin(spot.zxy * vec3(210.0, 190.0, 230.0));
 		float blotch = 0.18 * (sin(w.x) + sin(w.y + 1.0) + sin(w.z + 2.0));
@@ -183,6 +186,7 @@ void fragment() {
 		b += (blotch * (UV.x < -0.5 ? 0.45 : 0.75) + 0.22 * rim) * smoothstep(0.03, 0.40, b);
 		float grain = fract(sin(dot(spot, vec3(6235.2, 37550.4, 18105.6))) * 43758.55);
 		grain = grain * 0.45 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.55;
+#endif
 		c = browned(c, b, grain);
 		c += vec3(0.050, 0.043, 0.038) * smoothstep(0.90, 1.10, b) * (1.0 - smoothstep(0.0, 0.40, abs(blotch))) * (0.3 + 1.4 * grain);     // coal is grey where it cracks
 		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, wet) * 0.8);

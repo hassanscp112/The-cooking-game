@@ -103,6 +103,11 @@ func _top(on: Item) -> float:
 	return kitchen.rim_of(on) - on.global_position.y if on.is_vessel() else (on as Dough).tall
 
 
+## Laid over something it is there at once and falls into place: nobody has thrown it, so nobody catches it
+func pace() -> Vector3:
+	return Vector3.ZERO if over else super()
+
+
 ## what it covers carries it: nothing bumps into it, but a hand can point at it
 func settle() -> void:
 	super()

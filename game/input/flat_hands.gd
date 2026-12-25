@@ -262,7 +262,7 @@ func frame(dt: float) -> void:
 				_job.end(_moved, _t)
 				if _moved > 0.1:
 					done[name] = true
-				if click and _could_take(over):                  # only a click: you want that one in your other hand
+				if click and is_instance_valid(over) and _could_take(over):                  # only a click: you want that one in your other hand
 					_meet = null
 					_take_too(over)
 					_after_work()
@@ -523,7 +523,7 @@ func _see() -> void:
 		if it and it.card.has("bulk"):                         # a heap of nuts goes with its bowl
 			var full := cook.kitchen.vessel_at(it.global_position, it)
 			it = full if full else it
-		if it and not it.card.has("fixed") and _near(it.global_position):
+		if it and not it.card.has("hangs") and not it.card.has("fixed") and _near(it.global_position):
 			over = it
 			_spot = _hit.position
 			job = "take"
@@ -1526,6 +1526,8 @@ func _left_hand(dt: float) -> void:
 	elif state == WORK:
 		help = _job.help()
 	var f := cook.global_frame()
+	for h: Hand in cook.hands:
+		h.wide = move_toward(h.wide, _job.elbows() if state == WORK else 0.0, dt * 5.0)
 	if o.held and o.held == hand().held:
 		_l.set_to(f.affine_inverse() * o.aim)
 		_l_does = "hold"

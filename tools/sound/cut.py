@@ -120,6 +120,13 @@ PART = {
         PLACES={
             'garlic': ('paper/164806', [(2.405, 2.74), (4.155, 4.42), (5.78, 6.08), (12.555, 12.88)], -25, dict(low=160, start=.002)),
         }),
+    'burger': dict(
+        HITS={
+            'smash': ('food_squish/151184', 3, .45, -23, dict(gap=.04, long=True, low=80)),
+        },
+        PLACES={                                                 # meat pressed on hot iron: up at once, and slowly down again
+            'sear': ('frying/197997', [(40.18, 42.10), (35.75, 37.70), (33.10, 35.00)], -22, dict(low=220, start=.05)),
+        }),
 }
 if ONLY:
     HITS, PIECES, PLACES, LOOPS, KIT = (PART[ONLY].get(k, {}) for k in ('HITS', 'PIECES', 'PLACES', 'LOOPS', 'KIT'))

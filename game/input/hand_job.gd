@@ -97,6 +97,11 @@ func near() -> float:
 	return 0.5
 
 
+## how far the elbows go out to the side, 0 to 1: for both hands over something small that one wants to see
+func elbows() -> float:
+	return 0.0
+
+
 ## Seconds the hand takes to follow what frame() says. 0: it is there at once, for a job that eases its own movement, like the jerk
 ## that throws the food in a pan
 func pace() -> float:

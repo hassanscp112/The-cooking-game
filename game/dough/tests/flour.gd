@@ -463,7 +463,7 @@ func _busy() -> void:
 	time.call("dust", 40, func() -> void: bakery._dust(Vector2(0.0, 0.1), 0.2))
 	time.call("bakery", 60, func() -> void: bakery._process(0.016))
 	time.call("dough", 60, func() -> void: dough()._process(0.016))
-	await wait(1.5)
+	await wait(4.0)
 	time.call("cloth, lying", 60, func() -> void: cloth._process(0.016))
 	print("COST ", out)
 	check("stirring is quick enough for the phone", out.stir < 2.0, out.stir)
