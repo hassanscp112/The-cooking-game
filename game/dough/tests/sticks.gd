@@ -2,8 +2,8 @@ extends "res://dough/tests/run.gd"
 ## Small dough under the flat of the hands, bread on a stick over the camp fire, dumplings in the soup.
 ##   godot --headless --fixed-fps 60 res://dough/tests/sticks.tscn [-- names]         -- _heats: how long baking takes in different places
 
-const HERE := Vector3(3.36, 0.89, -0.42)
-const POT := Vector3(3.30, 0.89, -0.40)
+static var HERE := Places.on_table("end_left", 0.00, -0.12)
+static var POT := Places.on_table("end_left", -0.03, -0.18)
 
 
 func tests() -> Array[Callable]:
@@ -306,7 +306,7 @@ func ready_pot(grams := 150.0) -> Array:
 	var soups := k.get_node("Liquids") as Liquids
 	soups.brews[pot.id] = Brew.new({broth = 2300.0}, 96.0)
 	var s := small(grams)
-	s.global_position = Vector3(3.2, 0.89, -0.80)
+	s.global_position = Places.on_table("end_left", 0.37, -0.29)
 	await wait(0.4)
 	f._start_take(s)
 	await wait(1.0)
@@ -434,7 +434,7 @@ func _late() -> void:
 	b.spin_to(2.0)
 	for i in b.brown.size():
 		b.brown[i] = 0.01 * i
-	var o: BreadStick = k.make("bread_stick", k.new_id(), Transform3D(Basis(), Vector3(3.4, 1.4, -0.4)))
+	var o: BreadStick = k.make("bread_stick", k.new_id(), Transform3D(Basis(), Places.on_table("end_left", -0.02, -0.08, 1.4)))
 	o.unpack(b.pack())
 	check("a late friend sees the same bread", not o.bare() and absf(o.grams() - b.grams()) < 0.01 and Array(o.brown).max() > 0.2 and absf(o.spin - b.spin) < 0.001, [o.grams(), b.grams(), o.spin])
 	var size := b.pack().size()

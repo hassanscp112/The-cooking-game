@@ -3,7 +3,7 @@ extends Node
 ## Everything about flat breads that is more than one bread: the pile on the counter, what friends are told, and what is in one when it is eaten.
 ## A child of the Bakery, which owns the numbers and what a late friend is sent.
 
-const PILE := Transform3D(Basis(Vector3.UP, PI * 0.5 + 0.12), Vector3(-1.115, Kitchen.TOP, -0.46))      # long side along the counter, where the dough used to lie
+static var PILE := Places.on_counter("breads")      # long side along the counter, beside the bread basket and near everything that goes into a bread
 const LIES := 5                  # breads in the pile that nobody can take, only the one on top
 const AGAIN := 1.2               # seconds until the next one lies on top
 const BEAT := 0.2                # seconds between two sums about baking

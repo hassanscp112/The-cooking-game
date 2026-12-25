@@ -43,7 +43,7 @@ func _do(c: String) -> void:
 			await _look(func() -> Vector3: return room.to_global(Vector3(float(w[1]), float(w[2]), float(w[3]))), float(w[4]) if w.size() > 4 else 0.35)
 		"peel":                                             # it is in the hand
 			var p := thing("peel") as Peel
-			main.kitchen.my_cook().place = Vector2(2.72, 0.1)
+			main.kitchen.my_cook().place = Places.stand("end_left") + Vector2(0, 0.52)
 			p.lean()
 			await get_tree().create_timer(0.2).timeout
 			main.kitchen.flat._start_take(p)
