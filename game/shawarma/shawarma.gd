@@ -40,6 +40,8 @@ var _less := {}                              # and the same for its pan
 var _rests: Array[Transform3D] = []          # where the long knives lie: at the spit, at the tower
 var _odd := {}                               # seat -> seconds it has not been like the host's
 var _ribbons := {}                           # who shaves -> Ribbon
+var _theirs: Array[Node] = []                # what of mine stands at the spit and at the tower, and goes with me
+var _blocks: Array[Vector3] = []
 
 
 ## where a roll is
@@ -145,15 +147,30 @@ func _ready() -> void:
 	_begin.call_deferred()
 
 
+## a cart that has no shawarma any more: spit and tower may stay
+func _exit_tree() -> void:
+	for s in seats:
+		if is_instance_valid(s.on) and s.turns():
+			s.on.take_off()
+		for n: Node in [s.load_, s.body, s.pan]:
+			if is_instance_valid(n):
+				n.queue_free()
+	for n in _theirs:
+		if is_instance_valid(n):
+			n.queue_free()
+	for b in _blocks:
+		kitchen.blocks.erase(b)
+
+
 ## spit and tower have to stand first
 func _begin() -> void:
+	if not is_inside_tree():
+		return
 	var spit := kitchen.get_node_or_null("Spit") as Spit
 	var tower := kitchen.get_node_or_null("Tower") as ShawarmaTower
 	if spit:
 		_knife(0, spit, Transform3D(Basis(Vector3.UP, PI * 0.5 + 0.06) * Basis(Vector3.BACK, PI * 0.5), Vector3(-0.62, 0.375, 0.300)))
-		if spit.is_free():
-			var s := _seat(spit)
-			_put_pan(s, Vector3(0, 0.352, 0.292))
+		_put_pan(_seat(spit), Vector3(0, 0.352, 0.292))
 	if tower:
 		_knife(1, tower, Transform3D(Basis(), ShawarmaTower.KNIFE))
 		var s := _seat(tower)
@@ -176,8 +193,10 @@ func _begin() -> void:
 		b.collision_mask = 0
 		b.transform = m.transform
 		at.add_child(b)
+		_theirs.append_array([m, b])
 		_beside[b] = at
-		kitchen.blocks.append(Vector3(m.global_position.x, m.global_position.z, 0.30))
+		_blocks.append(Vector3(m.global_position.x, m.global_position.z, 0.30))
+		kitchen.blocks.append(_blocks[-1])
 		_lay(i, FIRST + STACKS + i, false)
 	for t: Turner in [spit, tower]:
 		if t:
@@ -209,8 +228,12 @@ func _seat(on: Turner) -> Seat:
 	var s := Seat.new()
 	s.load_.roll = s.roll
 	s.load_.add_child(s.roll)
-	on.put_on(s.load_)
 	add_child(s.aside)
+	if on.is_free():
+		on.put_on(s.load_)
+	else:                                                                  # it comes when the bar is free
+		s.aside.visible = false
+		s.aside.add_child(s.load_)
 	s.on = on
 	s.frame = on.frame
 	s.number = seats.size()
@@ -452,6 +475,7 @@ func _hang(s: Seat) -> void:
 	if s.load_.get_parent():
 		s.load_.get_parent().remove_child(s.load_)
 	s.on.put_on(s.load_)
+	s.aside.visible = true
 
 
 ## from its middle to where it lies on
@@ -824,7 +848,7 @@ func fill(from: Shavings, b: Flatbread) -> void:
 	var was := high_in(b)
 	from.skin.visible = false
 	b.put_in({place = Vector3(0, was, 0), length = WrapFilling.HALF.x * 2.0, width = WrapFilling.HALF.y * 2.0, thick = snappedf(WrapFilling.thick(from.grams()), 0.001),
-			turn = 0.0, grams = snappedf(from.grams(), 0.1), bites = from.bites(_now()), own = from.pack(), by = "shawarma", what = "shawarma"})
+			turn = 0.0, grams = snappedf(from.grams(), 0.1), bites = from.bites(_now()), own = from.pack(), by = "shawarma", what = "shawarma", dish = ["shawarma", "coals"]})
 	kitchen.vanish(from)
 
 
