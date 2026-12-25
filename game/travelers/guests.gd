@@ -10,7 +10,6 @@ signal tasted(guest: int, face: String)
 signal served(dish: Dictionary)                          # a traveler has just got this bowl. Only on the host
 
 const NOBODY := 0
-const HAND_OVER := 0.62                                  # a bowl this near to a traveler's hands is meant for it
 const SEE_IT := 1.7
 const LOW := 0.36                                         # flames so low that somebody by the fire throws a stick on it,
 const BY_GATE := 5.4                                     # metres: the leaves swing out towards those who come
@@ -34,6 +33,8 @@ var _gates := []
 var _gate_at := {}                                       # Gate -> the ground in its middle
 var _ajar := {}                                          # Gate -> how far it has come, evenly
 var _meals := {}                                         # number -> {bowl: whatever it got, how: it eats that, face, back: where the bowl goes at the end}
+var _still := {}                                         # what a cook holds out: thing -> [where, how full, since when]
+var _clock := 0.0
 var _asked := {}                                         # number -> true while its hands are out
 var _left := {}                                          # what somebody brought back half full, until a cook has had it in hand. The host's
 
@@ -93,15 +94,16 @@ func _process(dt: float) -> void:
 			_wait = randf_range(14.0, 30.0)
 			call_one()
 	_mind_fire(dt)
+	_clock += dt
 	for id: int in _left.keys():
 		var it := kitchen.thing(id)
 		if it == null or it.holders:
 			_left.erase(id)
 	for n: int in who.keys():
 		var t: Traveler = who[n]
+		if _open_to(t) and _hand_over(n):
+			continue
 		if t.state == "waiting" and not _meals.has(n):
-			if _hand_over(n):
-				continue
 			var b := _served(n)
 			if b:
 				_meals[n] = {bowl = b.id}
@@ -235,35 +237,60 @@ func _in_store(it: Item) -> bool:
 	return Ware.of(it).how == "bite" and kitchen.items.any(func(o: Item) -> bool: return o != it and o.card.solid[0].has("wall") and kitchen._lies_in(o, it))
 
 
-## a cook comes over with a bowl, or with a tray full of glasses
+## Would this one take that thing out of a cook's hand now? Anything that can be eaten, or a tray with something for it on it.
+## The same on every device
+func wants(t: Traveler, it: Item) -> bool:
+	return _open_to(t) and _of(it).any(func(o: Item) -> bool: return _for(t, o))
+
+
+## and where: there it closes both hands round it, and then the cook's hand is empty. In the world; it moves with the traveler
+func wants_at(t: Traveler, _it: Item = null) -> Vector3:
+	return t.wants_at()
+
+
+func _open_to(t: Traveler) -> bool:
+	return not _meals.has(t.number) and (t.state == "waiting" or t.state == "coming" and (t.laid or _evening() == null) and t.visible)
+
+
+func _of(it: Item) -> Array:
+	return it.cargo + it.train if it.card.has("tray") else [it]
+
+
+## a cook comes over with something in one hand, or with a tray full of glasses. It is taken when it is held still, not when it is
+## only carried past or somebody still pours into it
 func _hand_over(n: int) -> bool:
 	var t: Traveler = who[n]
-	var out := t.global_transform * Vector3(0, 0.0, -0.40 + (0.36 if t.sitting > 0.5 else 0.0))
-	out.y = t.global_position.y + t.puppet.joint("chest").y - 0.1
+	var out := t.wants_at()
+	var best: Item = null
 	for it in kitchen.items:
-		if it.holders.is_empty():
-			continue
-		var best: Item = null
-		for o: Item in it.cargo + it.train if it.card.has("tray") else [it]:
-			if _for(t, o) and (best == null or o.global_position.distance_to(out) < best.global_position.distance_to(out)):
-				best = o
-		if best == null:
-			continue
-		var d := best.global_position.distance_to(out)
-		if d < SEE_IT and not _asked.has(n):
-			_asked[n] = true
-			_all(_invite, [n, true])
-		if d < HAND_OVER and best.global_basis.y.y > 0.85 or d < HAND_OVER and Ware.of(best).how == "bite":
+		if it.holders:
+			for o: Item in _of(it):
+				var far := o.global_position.distance_to(out)
+				if far < SEE_IT and (best == null or far < best.global_position.distance_to(out)) and _for(t, o):
+					best = o
+	if best == null:
+		if _asked.has(n):
 			_asked.erase(n)
-			_meals[n] = {bowl = best.id}
-			_all(_accept, [n, best.id])
-			return true
-		if d < SEE_IT:
-			return true
-	if _asked.has(n):
+			_all(_invite, [n, false])
+		return false
+	if t.state == "waiting" and not _asked.has(n):
+		_asked[n] = true
+		_all(_invite, [n, true])
+	if t.reaches(best.global_position) and (best.global_basis.y.y > 0.85 or Ware.of(best).how == "bite") and _held_still(best):
 		_asked.erase(n)
-		_all(_invite, [n, false])
-	return false
+		_still.erase(best.id)
+		_meals[n] = {bowl = best.id}
+		_all(_accept, [n, best.id])
+	return true
+
+
+func _held_still(it: Item) -> bool:
+	var much: float = food_in(it).get("amount", 0.0)
+	var was: Array = _still.get(it.id, [Vector3.INF, 0.0, 0.0])
+	if it.global_position.distance_to(was[0]) > 0.05 or absf(much - was[1]) > 0.004:
+		_still[it.id] = [it.global_position, much, _clock]
+		return false
+	return _clock - was[2] > 0.15
 
 
 # ------------------------------------------------------------ what everybody plays

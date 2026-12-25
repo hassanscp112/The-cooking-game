@@ -37,7 +37,7 @@ func begin(_on: Item, _at: Vector3) -> void:
 	_low = 0.0
 	_out = false
 	_from = ((f.cook.head - _lamp) * Vector3(1, 0, 1)).normalized()
-	Sfx.play("iron", _lamp, 0.4, 1.3)
+	Sfx.play("lamp", _lamp, 0.5)
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:

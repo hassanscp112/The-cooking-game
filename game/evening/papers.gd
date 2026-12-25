@@ -58,7 +58,7 @@ func lay(n: int, at: Transform3D) -> void:
 		p.reparent(self)
 	p.global_transform = at
 	p.visible = true
-	Sfx.play("paper", at.origin, 0.6)
+	Sfx.play("page", at.origin, 0.6)
 
 
 func has(n: int) -> bool:
@@ -75,7 +75,7 @@ func answer(n: int) -> void:
 	_slips.get(n, {}).part = 0.0
 	if _slips.has(n):
 		_write(n)
-		Sfx.play("pencil", at(n), 0.5)
+		Sfx.play("nib", at(n), 0.5)
 
 
 func take_away(n: int) -> void:
@@ -83,7 +83,7 @@ func take_away(n: int) -> void:
 	if _slips.has(n) and _slips[n].away == 0.0:
 		if _slips[n].node.visible:
 			_slips[n].away = 0.001
-			Sfx.play("paper", at(n), 0.35, 1.2)
+			Sfx.play("page", at(n), 0.35, 1.2)
 		else:
 			_forget(n)
 

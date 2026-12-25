@@ -521,11 +521,17 @@ func _over(n: int) -> void:
 
 ## a new morning: what lay about is in the jar, and the slate is clean
 func _on_dawn(_number: int) -> void:
-	if kitchen.host() and purse.heaps:
-		_in_with(PackedInt32Array(purse.heaps.keys()))
+	if kitchen.host():                                       # a friend's clock is a moment early or late: it hears of it from here
+		if purse.heaps:
+			_in_with(PackedInt32Array(purse.heaps.keys()))
+		_all(_new_day, [])
+		save.call_deferred()
+
+
+@rpc("authority", "reliable")
+func _new_day() -> void:
 	today = {meals = 0, coins = 0}
 	_chalk(true)
-	save.call_deferred()
 
 
 ## the slate on the counter is for today only

@@ -28,6 +28,7 @@ var _wave := 0.0
 var _hold := 0.0                                             # how long the jar has been tipped
 var _some := 0.0                                             # coins on their way that nobody has been told of yet
 var _say_in := 0.0
+var _ask_in := 0.0                                           # not in every frame
 var _asked := 0                                              # coins the host hasn't answered yet
 
 static var _shapes := {}
@@ -190,6 +191,7 @@ func lay(id: String) -> void:
 
 func _process(dt: float) -> void:
 	_wave += dt
+	_ask_in -= dt
 	for i in slots.size():
 		if slots[i].is_empty():
 			continue
@@ -470,7 +472,7 @@ func _loosen(i: int) -> void:
 	v.skin.queue_free()
 	var it := _bundle(i, at)
 	it.shelve(true)
-	Sfx.play("cut", at.origin + Vector3.UP * 0.3, 0.8)
+	Sfx.play("rope", at.origin + Vector3.UP * 0.3, 0.8)
 	var r: Node3D = v.rope                                   # it falls round the bundle and lies there for a while
 	var t := r.create_tween()
 	t.tween_property(r, "scale", Vector3(1.22, 0.05, 1.22), 0.30).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
@@ -511,9 +513,24 @@ func _carried(i: int) -> void:
 		return
 	if it.mine() and not it.shelved and it.quiet > 0.15 and it.carrier == null and it.inside == null:
 		it.shelve(true)
-	if kitchen.host() and (it.shelved or it.quiet > 0.1):
-		var p := place(slots[i].id).origin
-		if Vector2(p.x - it.global_position.x, p.z - it.global_position.z).length() < THERE:
+	if it.mine() and (it.shelved or it.quiet > 0.1) and _by_flag(i, it, THERE):      # only whoever put it down knows that it lies still
+		if kitchen.host():
+			_all(_set_up, [i, place(slots[i].id), _numbers(slots[i].id)])
+		elif kitchen.linked() and _ask_in <= 0.0:
+			_ask_in = 0.5
+			_ask_set_up.rpc_id(1, i)
+
+
+func _by_flag(i: int, it: Item, far: float) -> bool:
+	var p := place(slots[i].id).origin
+	return Vector2(p.x - it.global_position.x, p.z - it.global_position.z).length() < far
+
+
+@rpc("any_peer", "reliable")
+func _ask_set_up(i: int) -> void:
+	if kitchen.host() and kitchen.cooks.has(multiplayer.get_remote_sender_id()) and i >= 0 and i < slots.size() and slots[i].get("how", "") == "loose":
+		var it := kitchen.thing(FIRST + i)
+		if it and it.holders.is_empty() and _by_flag(i, it, THERE + 0.3):
 			_all(_set_up, [i, place(slots[i].id), _numbers(slots[i].id)])
 
 
