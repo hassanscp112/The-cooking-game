@@ -22,7 +22,7 @@ need() { grep -qE "$2" "$T/$1" || bad "$1" "should say: $2"; }
 
 case $1 in
 together)
-	play "start; untilplays 76561190000000003; invite 76561190000000003; friends i; until 3; wait 1; go 2.45 -.75; on dough .4 0 .03 0; down; wait .5; drag .1 .05 .4; drag -.1 0 .3; up; wait .5; go 0 -1.05; on bowl#0 .3 .078 .07 0; click; wait .4; to .1 1 .25 .4; click; meet put 3; wait 2; sum; net e; meet end 3; wait 1" a 1 &
+	play "start; untilplays 76561190000000003; invite 76561190000000003; friends i; until 3; wait 1; go 3.87 0.15; on dough .4 0 .03 0; down; wait .5; drag .1 .05 .4; drag -.1 0 .3; up; wait .5; go 0 -1.05; on bowl#0 .3 .078 .07 0; click; wait .4; to .1 1 .25 .4; click; meet put 3; wait 2; sum; net e; meet end 3; wait 1" a 1 &
 	play "wait 2; joinfound Pal 1; until 3; wait 9; on bowl#0 .3 .078 .07 0; click; wait .4; to .3 1 .45 .3; click; wait .4; to 0 1 .6; meet put 3; wait 2; sum; net e; meet end 3" b 2 &
 	play "start; sayyes; until 3; meet put 3; wait 2; sum; net e; meet end 3" c 3 &
 	wait
