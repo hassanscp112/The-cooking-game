@@ -9,7 +9,8 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Take a thing | aim the dot at it and click. The crates never run out | tap it |
 | Put it down, drop it in, cover with it | aim and click | tap the place |
 | Pour, stir | aim at the vessel, hold and move | hold on the vessel and move |
-| Knead | aim at the dough with an empty hand, hold and move | hold on the dough and move |
+| Knead | aim at the dough with an empty hand, hold, push away and pull back: the edge comes along and is folded over | the same on the dough |
+| Roll out | take the pin, hold it over the dough and move to and fro | the same |
 | Chop | knife in the hand: aim at the food, hold, and move along it. Slow is thin, fast is thick. A click is one cut, the wheel turns the knife | hold on the food and move; a second finger turns the knife |
 | Sweep pieces up | knife or empty hand: press beside or on the pieces and swipe over them. A click takes the ones close by | swipe over them, or tap |
 | Tip them in | aim at the pot and click, or go on over the pot without letting go. The same with the whole cutting board | tap the pot |
@@ -39,7 +40,7 @@ Together: one player presses Start cooking. The others, on the same Wi-Fi, pick 
 - `core/plugs.gd` how a new piece of the kitchen (tea, a grill ...) comes in without changing shared files: a folder of its own with a `part.gd` that names its node, cards, foods and liquids. Its hand motions are files in `input/jobs/` called after it.
 - Things can come and go at any time: `Kitchen.make`, `Kitchen.vanish`. Never keep an Item, keep its number and ask `kitchen.thing(id)`. Scraps and whatever came out of a crate are gone when they lie on the ground, everything else hops home.
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
-- `core/dough.gd` dough that keeps its shape and its amount.
+- `dough/` flour, dough, bread and noodles: `dough.gd` is dough that keeps its shape and its amount, `bakery.gd` its tools, `input/jobs/knead.gd` and `roll_out.gd` the hands.
 - `core/net.gd` finding and joining on the same Wi-Fi. Can be replaced by an online service without touching the kitchen.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
 - `ui/` start sign, small moving pictures for pour, stir and knead, menu, speed check. `sound/`, `world/` as named.
@@ -55,7 +56,7 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 |---|---|---|
 | -1.70 to -1.32 | below 0.25 | tea (being built) |
 | -1.46 to -1.14 | 0.29 to 0.55 | the slate |
-| -1.1 to -0.7 | all | bread basket, dough |
+| -1.1 to -0.7 | all | bread basket, dough and its rolling pin |
 | -0.6 to -0.2 | -0.75 to -0.2 | the board and the knife |
 | -0.2 to 0.2 | -0.45 to 0 | coals with the pot |
 | 0.3 to 0.7 | -0.1 to 0.3 | two jugs |
@@ -75,6 +76,8 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
     godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh
     tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late
     tests/two.sh                                             # two players, then compares their tables
+    godot --headless --fixed-fps 60 res://dough/tests/run.tscn   # kneading, rolling, folding, also by finger, and what it costs
+    dough/tests/two.sh                                       # two players on one dough
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
 
 ## Build

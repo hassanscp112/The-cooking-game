@@ -9,6 +9,7 @@ class_name Plugs
 ##   var foods := {lemon = {...}}            how they take the knife, see foods.gd
 ##   var shapes := {lemon = {...}}           made by tools/art/make_food.py together with the model
 ##   var drinks := {tea = {...}}             new liquids, see brew.gd
+##   var sounds := "res://tea/sound/"        its own recordings, cut by tools/sound/cut.py ... part=tea, see sfx.gd
 ##
 ## Motions of the hand are files in input/jobs/, they are found by themselves too: call them after your part, tea_pour.gd
 

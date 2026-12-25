@@ -416,15 +416,23 @@ func _kneading() -> void:
 	await look(d, Vector3(0, 0.03, 0))
 	k.flat.grip = true
 	await wait(0.5)
-	check("holding the button leans on the dough", k.flat.state == FlatHands.KNEAD and d.presses > 0, d.presses)
-	for i in 6:
-		await drag(Vector2(0.12, 0.1 if i % 2 else -0.1), 0.25)
-		await drag(Vector2(-0.12, 0.0), 0.25)
+	check("holding the button leans on the dough", k.flat.state == FlatHands.WORK and k.flat.job == "knead" and d.presses > 0, d.presses)
+	for i in 6:                                            # small circles only press it flat
+		await drag(Vector2(0.02, 0.02 if i % 2 else -0.02), 0.25)
+		await drag(Vector2(-0.02, 0.0), 0.25)
+	var now := (d.far_out(Vector2.RIGHT) + d.far_out(Vector2.LEFT)) * 0.5
+	check("leaning on it makes it wider", now > wide * 1.02, now / wide)
+	check("nothing was folded yet", d.kneaded == 0.0, d.kneaded)
+	for i in 5:                                            # out and back: pushed away and folded over
+		await drag(Vector2(0.0, -0.26), 0.35)
+		await drag(Vector2(0.0, 0.24), 0.4)
+		await wait(0.35)
+	check("out and back folds it over", d.kneaded > 0.2, d.kneaded)
 	k.flat.grip = false
-	await wait(1.5)
-	check("kneading makes it wider", d.radius > wide * 1.04, d.radius / wide)
+	await wait(1.8)
+	check("it draws itself up into a round lump again", d.radius < 0.13 and d.tall > 0.035, [d.radius, d.tall])
 	check("and loses nothing", absf(d.amount() / amount - 1.0) < 0.002)
-	check("the dough stays on its board", d.global_position.distance_to(d.home.origin) < 0.02)
+	check("the dough stays where it was", d.global_position.distance_to(d.home.origin) < 0.09, d.global_position.distance_to(d.home.origin))
 	await pick(d, Vector3(0, 0.02, 0))
 	await put(0.1, -0.6)
 	await wait(0.4)                                         # the ladle lies there in these checks, so the dough goes further, beside it

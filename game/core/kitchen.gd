@@ -114,7 +114,8 @@ func _lay_table() -> void:
 
 ## a whole new thing. Everybody has to do this with the same number
 func make(k: String, id: int, at: Transform3D) -> Item:
-	var it: Item = Dough.new() if k == "dough" else Food.new() if Foods.has(k) else Item.new()
+	var own: String = Cards.all.get(k, {}).get("own", "")
+	var it: Item = load(own).new() if own else Food.new() if Foods.has(k) else Item.new()
 	it.setup(k, id, at, self)
 	add_item(it)
 	return it
@@ -317,10 +318,10 @@ func _physics_process(dt: float) -> void:
 		for h in c.hands:
 			if h.held and h.held.kind == "ladle":
 				_stir(h.held, dt)
-			elif h.held == null and h.mood == "press" and h.push > 0.05 and Engine.get_physics_frames() % 2 == 0:
+			elif h.held == null and h.mood == "press" and h.push > 0.05 and (Engine.get_physics_frames() + h.number) % 3 == 0:      # two hands take turns
 				for it in items:
 					if it is Dough and it.holders.is_empty() and it.inside == null and it.global_position.distance_to(h.aim.origin) < 0.30:
-						it.feel(h.press_points())
+						it.feel(h.press_points(), h.number)
 	_send += dt
 	if _send >= SEND:
 		_send = 0.0
@@ -753,8 +754,6 @@ func _hear_knock(id: int, other: String, loud: float) -> void:
 
 func press(d: Dough, points: Array) -> void:
 	d.press(points)
-	if d.presses % 5 == 1:
-		Sfx.play("squish", d.global_position, 0.35)
 	if linked() and multiplayer.get_peers():
 		_hear_press.rpc(d.id, points)
 
@@ -772,7 +771,7 @@ func _hear_press(id: int, points: Array) -> void:
 	if not (thing(id) is Dough) or points.size() > 12:
 		return
 	for p in points:
-		if not (p is Array) or p.size() != 4 or not is_finite(p[0] + p[1] + p[2] + p[3]) or p[3] < 0.004 or p[3] > 0.08:
+		if not (p is Array) or p.size() != 6 or not is_finite(p[0] + p[1] + p[2] + p[3] + p[4] + p[5]) or p[3] < 0.004 or p[3] > 0.08:
 			return
 	(thing(id) as Dough).press(points)
 
