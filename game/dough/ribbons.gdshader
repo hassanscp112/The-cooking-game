@@ -10,6 +10,7 @@ uniform float kneaded = 1.0;
 uniform float flour = 0.4;
 uniform float loose[128];               // 0 folded .. 1 in the nest, for every strip
 uniform float aimed = 0.0;
+uniform float stays = 1.0;               // they melt into the bundle that has just taken over
 uniform vec3 colour : source_color = vec3(0.84, 0.76, 0.58);
 
 varying vec4 which;
@@ -54,7 +55,7 @@ void fragment() {
 	c *= 1.0 - mix(0.34, 0.55, free_) * (1.0 - side) * line * smoothstep(1.0, 2.2, px);
 	ALBEDO = c;
 	EMISSION = c * (0.07 * free_ + vec3(1.0, 0.88, 0.70) * 0.11 * aimed);
-	ALPHA = 1.0;
+	ALPHA = stays;
 }
 
 void light() {

@@ -137,6 +137,7 @@ func bundle(s: Ribbons) -> Item:
 	var b := Noodles.make(kitchen, s.global_transform, s.what())
 	if bakery._friends():
 		_hear_bundled.rpc(s.id)
+	s.melt()
 	kitchen._vanish(s.id, false)
 	return b
 
@@ -144,4 +145,5 @@ func bundle(s: Ribbons) -> Item:
 @rpc("authority", "reliable", "call_remote", 4)
 func _hear_bundled(id: int) -> void:
 	if kitchen.thing(id) is Ribbons:
+		(kitchen.thing(id) as Ribbons).melt()
 		kitchen._vanish(id, false)

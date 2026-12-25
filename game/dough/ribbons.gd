@@ -348,6 +348,22 @@ func ready_to_go() -> bool:
 	return true
 
 
+## The bundle is there now. The picture of the strips stays a moment longer and melts into it, so nobody sees one become the other
+func melt() -> void:
+	var left := Node3D.new()
+	get_parent().add_child(left)
+	left.global_transform = global_transform
+	for m in _parts:
+		remove_child(m)
+		left.add_child(m)
+	_parts.clear()
+	var mat := _mat
+	var t := left.create_tween()
+	t.tween_interval(0.06)
+	t.tween_method(func(k: float) -> void: mat.set_shader_parameter("stays", k), 1.0, 0.0, 0.40)
+	t.tween_callback(left.queue_free)
+
+
 func _process(dt: float) -> void:
 	idle += dt
 	if (skin.material_overlay != null) != _aimed:
