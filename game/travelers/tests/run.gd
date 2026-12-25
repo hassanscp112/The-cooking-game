@@ -182,7 +182,7 @@ func _biting() -> void:
 				last = Ware.eaten(it)
 		check(kind + ": stays in its hand", apart < 0.22, apart)
 		check(kind + ": only gets less", not back and last > 0.8, last)
-		check(kind + ": is gone when it is eaten", await until(func() -> bool: return k.thing(id) == null, 5.0) and not t._holding, t.state)
+		check(kind + ": is gone when it is eaten", await until(func() -> bool: return k.thing(id) == null, 20.0) and not t._holding, t.state)          # some take a nap first
 		check(kind + ": and off it goes, there is nothing to bring back", await until(func() -> bool: return t.state == "leaving", 5.0), t.state)
 		await empty()
 	# a loaf in the bread basket isn't served, and nobody eats the board
