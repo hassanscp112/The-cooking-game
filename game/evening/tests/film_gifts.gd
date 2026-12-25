@@ -17,15 +17,15 @@ func story() -> void:
 	y.bring(0, id)
 	var m := g.call_one(id)
 	var t: Traveler = g.who[m]
-	Engine.time_scale = 5.0
 	while t.global_position.distance_to(Gifts.spot(0).origin) > 4.6:
 		await wait(0.2)
-	Engine.time_scale = 1.0
-	await see("1_back", Vector2(-1.6, 5.4), t.global_position + Vector3(0, 0.9, 0), 0.05)
-	Engine.time_scale = 4.0
+	await see("1_back", Vector2(t.global_position.x - 1.6, t.global_position.z - 1.4), t.global_position + Vector3(0, 0.9, 0), 0.05)
+	while t.shift.y > -0.1:
+		await wait(0.1)
+	await see("1_down", Vector2(Gifts.spot(0).origin.x - 1.9, Gifts.spot(0).origin.z - 1.3), Gifts.spot(0).origin + Vector3(0, 0.6, 0), 0.05)
 	while y.slots[0].how != "waits":
-		await wait(0.2)
-	Engine.time_scale = 1.0
+		await wait(0.1)
+	await wait(0.6)
 	var p := Gifts.spot(0).origin
 	await see("2_two", Vector2(-1.7, 5.6), p + Vector3(-0.5, 0.3, 0))
 	await see("3_note", Vector2(p.x + 0.3, p.z - 1.3), y.middle(0), 1.2)

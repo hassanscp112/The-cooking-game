@@ -16,7 +16,6 @@ const FIRST_DAY := 7.6                    # but on the very first day somebody c
 ## from which day on a slip may hold so many wishes at once
 const TWO_FROM := 4
 const THREE_FROM := 9
-const NOD_OFF := 240.0                    # seconds somebody sits there hungry before the head sinks
 
 ## salt in grams for 100 g of food, as agreed for all food (cooking/)
 const SALT := {bland = 0.4, right = 0.6, much = 1.2, too_much = 1.6}
@@ -102,7 +101,21 @@ static var _gifts := []
 
 
 static func price(what: String) -> int:
-	return PRICE.get(what, USUAL)
+	return PRICE.get(what, dishes().get(what, {}).get("coins", USUAL))
+
+
+## What other folders can cook that isn't in here, in their part.gd. `what` is the word their eats() gives:
+##   var dishes := {burger = {coins = 8, word = "a burger", names = ["Stack", "Bun"], wishes = {
+##       smash = {say = "Something flat that was round before."}, high = {say = "...", want = {what = ["burger"], least = 4}, from = 3}}}}
+## `names`: the second half of the names the notebook thinks of. `wishes`: as in wishes.gd; without `want` any of these will do
+static func dishes() -> Dictionary:
+	if _dishes.is_empty():
+		_dishes = {"": {}}                                   # asked once
+		_dishes.merge(Plugs.lines("dishes"))
+	return _dishes
+
+
+static var _dishes := {}
 
 
 static func cooks(n: int, table: Array) -> int:

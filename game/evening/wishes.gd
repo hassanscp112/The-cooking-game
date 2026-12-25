@@ -105,6 +105,24 @@ const BITS := {
 const ORDER := ["much", "body", "colour", "taste", "heat", "size", "salt", "food"]      # how one says it
 
 
+## these, and those that other folders bring with their dishes, see Worth.dishes()
+static func all() -> Dictionary:
+	if _all.is_empty():
+		_all = ALL.duplicate()
+		var more := Worth.dishes()
+		for what: String in more:
+			for id: String in more[what].get("wishes", {}):
+				_all["%s_%s" % [what, id]] = more[what].wishes[id].merged({want = {what = [what]}, makes = [what]})
+	return _all
+
+
+static var _all := {}
+
+
+static func word(what: String) -> String:
+	return WORDS.get(what, Worth.dishes().get(what, {}).get("word", "it"))
+
+
 ## A wish for somebody who has just come. `can`: {makes, foods, day, book: [[key, name]], last: what the door had, recent: ids nobody
 ## should say again so soon}. What comes back travels over the network and into the save: {id, say, want}
 static func pick(who: String, can: Dictionary, r: RandomNumberGenerator) -> Dictionary:
@@ -119,8 +137,9 @@ static func pick(who: String, can: Dictionary, r: RandomNumberGenerator) -> Dict
 		return _together(many, can, r)
 	var from := []
 	var heavy := []
-	for id: String in ALL:
-		var w: Dictionary = ALL[id]
+	var every := all()
+	for id: String in every:
+		var w: Dictionary = every[id]
 		if not fits(w, who, can):
 			continue
 		var weight := 4.0 if who in w.get("by", []) else 1.0
@@ -133,10 +152,10 @@ static func pick(who: String, can: Dictionary, r: RandomNumberGenerator) -> Dict
 		from.append(id)
 		heavy.append(weight)
 	var id: String = from[r.rand_weighted(PackedFloat32Array(heavy))]
-	var out := {id = id, say = ALL[id].say, want = ALL[id].want}
-	if ALL[id].has("no"):
-		out.no = ALL[id].no
-	if ALL[id].get("book", false):
+	var out := {id = id, say = every[id].say, want = every[id].want}
+	if every[id].has("no"):
+		out.no = every[id].no
+	if every[id].get("book", false):
 		var page: Array = can.book[r.randi() % can.book.size()]
 		out.say = out.say % page[1]
 		out.want = {same = page[0]}

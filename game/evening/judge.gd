@@ -239,7 +239,7 @@ static func _said(miss: String, d: Dictionary, want: Dictionary) -> String:
 		"colour":
 			var c: Variant = _find(want, "colour")
 			return line % (c[0] if c is Array else c)
-	return line % Wishes.WORDS.get(_find(want, "what")[0], "it")
+	return line % Wishes.word(_find(want, "what")[0])
 
 
 ## a wish may keep it inside "any"

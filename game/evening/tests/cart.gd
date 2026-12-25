@@ -15,7 +15,7 @@ func tests() -> Array[Callable]:
 	e._luck.seed = 5
 	e.on = true
 	Saved.dir = "user://test_%d/" % OS.get_process_id()      # nobody's own cart
-	return [_hours, _a_visit, _stays_for_tea, _two_slips, _pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _a_day, _clean_up]
+	return [_hours, _a_visit, _stays_for_tea, _two_slips, _pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _a_day, _the_lantern, _clean_up]
 
 
 func fresh() -> void:
@@ -280,6 +280,55 @@ func _a_day() -> void:
 			for m: int in g.who.keys():
 				g._on_gone(m)
 	check("six came, two at most at once", came.size() == 6 and most == 2, [came, most])
+	e.open = false
+
+
+## one ends the day oneself
+func _the_lantern() -> void:
+	fresh()
+	e.open = true
+	var day: Day = k.get_node("Day")
+	day.running = true
+	day.set_to(13.0, 2)
+	e._due_for = [2, 1]
+	e._due = PackedFloat32Array([19.9, 21.0])
+	var n := await come("nest", {want = {heat = Worth.WARM}})
+	await until(sits.bind(n), 60.0)
+	day.set_to(13.0, 2)
+	var lamp: Vector3 = Clearing.LANTERNS[1]
+	k.tidy()
+	await stand(lamp.x - 0.1, lamp.z - 0.75, lamp)
+	await wait(0.3)
+	check("by day there is nothing to put out", f.job != "lantern", f.job)
+	day.set_to(19.5, 2)
+	await wait(0.3)
+	check("in the evening the hand means the lantern", f.job == "lantern", [f.job, f._hit])
+	f.grip = true
+	await wait(0.7)
+	check("the flame gets smaller", Night.lamp(1, Day.hour) < 0.95 and not e.dark, Night.lamp(1, Day.hour))
+	f.grip = false
+	await wait(0.5)
+	check("let go too soon and it burns on", Night.out == 0.0 and not e.dark and Day.number == 2 and Day.hour < 20.0, Day.hour)
+	e.purse.lay(970, Vector3(0.3, 1.0, 0.47), 4)
+	var had := e.coins
+	f.grip = true
+	await wait(1.6)
+	f.grip = false
+	check("held, it goes out", e.dark and not e.burns())
+	await wait(0.8)
+	check("both are out", Night.lamp(0, 20.0) == 0.0 and Night.lamp(1, 20.0) == 0.0, Night.out)
+	check("the morning comes in a few seconds", await until(func() -> bool: return Day.number == 3, 8.0), [Day.hour, Day.number])
+	check("the coins are in the jar", e.coins == had + 4, e.coins)
+	check("nobody else came in the night", g.who.size() == 1 and g.who.has(n), g.who.keys())
+	check("whoever was still hungry sleeps on the log", await until(func() -> bool: return g.who[n].asleep, 15.0))
+	day.set_to(12.0, 3)
+	await wait(0.2)
+	day.set_to(19.0, 3)
+	await wait(0.2)
+	check("next evening they burn again", e.burns() and Night.out == 0.0, [e.dark, Night.out])
+	var b := bowl_at(2, Evening.SPOTS[e.slips[n].spot], 0.42)
+	soup(b)
+	check("a meal wakes it up", await until(func() -> bool: return not g.who[n].asleep and g._meals.has(n), 10.0))
 	e.open = false
 
 
