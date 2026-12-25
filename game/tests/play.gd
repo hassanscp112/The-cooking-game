@@ -35,12 +35,18 @@ func _ready() -> void:
 	out = a[0]
 	main = Main.new()
 	main.name = "Main"
+	_prepare()
 	get_tree().root.add_child.call_deferred(main)
 	await get_tree().create_timer(0.3).timeout
 	RenderingServer.render_loop_enabled = false            # only draw when a picture is taken
 	for c in a[1].split(";"):
 		await _do(c.strip_edges())
 	get_tree().quit()
+
+
+## before it goes into the tree
+func _prepare() -> void:
+	pass
 
 
 var _watch := false

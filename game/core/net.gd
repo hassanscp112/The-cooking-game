@@ -65,6 +65,9 @@ func _make_far() -> Node:
 
 
 func my_name() -> String:
+	Settings.begin()
+	if Settings.now.name != "":
+		return Settings.now.name
 	var n := OS.get_model_name()
 	if n == "" or n == "GenericDevice":
 		n = OS.get_environment("COMPUTERNAME") if OS.get_environment("COMPUTERNAME") else OS.get_environment("HOSTNAME")

@@ -47,6 +47,7 @@ func _ready() -> void:
 		cost = f.get_value("picture", "cost", cost)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
+	Settings.hear(func(_what: String) -> void: material.set_shader_parameter("exposure", Settings.light()))
 
 
 func _fit() -> void:

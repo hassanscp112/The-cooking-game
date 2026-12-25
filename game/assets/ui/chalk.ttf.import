@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bp1ornck183l2"
-path="res://.godot/imported/title.ttf-fdd4463c0c52a8bd245e3b0163626294.fontdata"
+uid="uid://dbsexari4qyqm"
+path="res://.godot/imported/chalk.ttf-1f704267f716edd9b0a8ebeb27880fc1.fontdata"
 
 [deps]
 
-source_file="res://assets/ui/title.ttf"
-dest_files=["res://.godot/imported/title.ttf-fdd4463c0c52a8bd245e3b0163626294.fontdata"]
+source_file="res://assets/ui/chalk.ttf"
+dest_files=["res://.godot/imported/chalk.ttf-1f704267f716edd9b0a8ebeb27880fc1.fontdata"]
 
 [params]
 
