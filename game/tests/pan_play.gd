@@ -54,6 +54,19 @@ func _do(line: String) -> void:
 			_fry().open_egg(shell, pan, pan.global_position + Vector3(float(w[1]), 0.09, float(w[2])), w.size() > 3)
 		"some":                                              # some KIND N: whole ones, which every table knows, fall into the pan
 			InPan.fill(k, InPan.whole(k, w[1]).slice(0, int(w[2])))
+		"draws":                                             # draws NAME: what the picture costs right now, without its shadows and with them
+			RenderingServer.render_loop_enabled = true
+			for i in 4:
+				await RenderingServer.frame_post_draw
+			var r: RID = main.view.view.get_viewport_rid()
+			var n := func(shade: bool, what: int) -> int: return RenderingServer.viewport_get_render_info(r, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW if shade else RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, what)
+			print("DRAWS %-10s %3d draws %6d triangles, shadows %3d and %6d" % [w[1], n.call(false, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), n.call(false, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME), n.call(true, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), n.call(true, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)])
+			RenderingServer.render_loop_enabled = false
+		"gone":                                              # gone: without the frying pan, to compare
+			_fry().visible = false
+			for o in k.items:
+				if o.id >= PanStore.FIRST and o.id <= PanStore.LAST:
+					o.visible = false
 		"mark":                                              # mark NAME: the others may go on
 			FileAccess.open(OS.get_cmdline_user_args()[0] + "/mark_" + w[1], FileAccess.WRITE).store_string("x")
 		"after":                                             # after NAME: waits until somebody has said it

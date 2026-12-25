@@ -245,6 +245,7 @@ func _exit_tree() -> void:
 	for id: int in pans:
 		for b: Tumble.Bit in pans[id].bits.duplicate():
 			_free(pans[id], b.id)
+	chips.forget()
 
 
 @rpc("authority", "reliable", "call_remote", 6)

@@ -615,7 +615,8 @@ const FORMAT := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT |
 
 ## the arrays of its mesh: every chip as it lies towards its row, where it was in the slice, and the number of its row.
 ## And for a pan, where every chip goes its own way: the middle of the chip, and its number
-func arrays() -> Array:
+## `most`: draws no more chips than this, each a little bigger instead, for where a great many of them lie on top of each other
+func arrays(most := 0) -> Array:
 	var p := PackedVector3Array()
 	var n := PackedVector3Array()
 	var uv := PackedVector2Array()
@@ -625,14 +626,21 @@ func arrays() -> Array:
 	var back: Array[Transform3D] = []
 	for t in lead:
 		back.append(t.affine_inverse())
-	wide.clear()
-	wide.resize(lead.size())
-	for i in chips.size():
+	var reach_ := PackedFloat32Array()
+	reach_.resize(lead.size())
+	var all := chips.size()
+	var some := mini(all, most) if most else all
+	var grown := pow(float(all) / some, 1.0 / 3.0)
+	for j in some:
+		var i := j * all / some
 		var c := chips[i]
+		var tri := c.tri_p
+		if grown > 1.0:
+			tri = Transform3D(Basis.from_scale(Vector3.ONE * grown), c.middle * (1.0 - grown)) * tri
 		var off := back[row[i]] * seats[i]
 		var mid := off * c.middle
-		wide[row[i]] = maxf(wide[row[i]], mid.distance_to(heart[row[i]]) + c.far)
-		p.append_array(off * c.tri_p)
+		reach_[row[i]] = maxf(reach_[row[i]], mid.distance_to(heart[row[i]]) + c.far)
+		p.append_array(off * tri)
 		n.append_array(Transform3D(off.basis, Vector3.ZERO) * c.tri_n)
 		uv.append_array(c.tri_uv)
 		place.append_array(c.tri_p)
@@ -642,8 +650,10 @@ func arrays() -> Array:
 		who.append_array(w)
 		var s := PackedVector4Array()
 		s.resize(c.tri_p.size())
-		s.fill(Vector4(mid.x, mid.y, mid.z, i))
+		s.fill(Vector4(mid.x, mid.y, mid.z, j))
 		single.append_array(s)
+	if some == all:                                           # the light one is made beside the game, while this is in use
+		wide = reach_
 	var a := []
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = p
