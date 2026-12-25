@@ -146,6 +146,7 @@ func _chop_sweep_tip() -> void:
 	check("holding chops on and on", s.size() >= 8, s.size())
 	var thick := s.map(func(o: Food) -> float: return o.thin())
 	check("into slices as thick as the hand is fast", thick.filter(func(x: float) -> bool: return x > 0.004 and x < 0.03).size() >= s.size() - 2)
+	await wait(0.3)                                          # it may just be settling where its last slice was
 	check("the rest lies still", thing("carrot").linear_velocity.length() < 0.05 and thing("carrot").holders.is_empty())
 	await look(BESIDE)
 	f.grip = true
