@@ -26,6 +26,11 @@ func bare() -> bool:
 	return meat.bare() and pieces.empty()
 
 
+## do pieces of food go on it the way Irons does it? The narrow iron for shrimps has a way of its own
+func spears() -> bool:
+	return true
+
+
 ## how far along the iron it is taken: the next piece goes on from there
 func end() -> float:
 	var s := Meat.START if meat.bare() else meat.span().y + 0.012

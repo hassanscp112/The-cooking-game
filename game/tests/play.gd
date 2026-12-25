@@ -337,6 +337,14 @@ func _do(c: String) -> void:
 			main.title_cam.make_current()
 			main.view.use_camera(main.title_cam)
 			main.title_cam.look_at_from_position(at + way * float(w[3]), at)
+		"new":                                              # new KIND X Y Z DEGREES [lay]: puts a new thing there, lying as it lies on a table
+			var lay: Vector3 = Cards.all[w[1]].get("lay", Vector3.ZERO)
+			var it := main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[5]))) * Basis.from_euler(lay * PI / 180.0), Vector3(float(w[2]), float(w[3]), float(w[4]))))
+			it.reset_physics_interpolation()
+		"away":                                             # away KIND: takes all of these off the table
+			for it in main.kitchen.items.duplicate():
+				if it.kind == w[1]:
+					main.kitchen.remove_item(it.id)
 		"bare":                                             # nothing but the picture: no dot, no words
 			main.hud.visible = false
 		"mycam":

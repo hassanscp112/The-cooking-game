@@ -88,14 +88,14 @@ func roast(it: Item, heat: float, dt: float, how: String, wet := 0.0, sugar := 0
 	_look(it, m)
 
 
-## numbers of your own: done, brown, black, dry, fine, how, mix, heat (degrees)
+## numbers of your own: done, brown, black, dry, gave, fine, how, mix, heat (degrees)
 func tell(it: Item, what: Dictionary) -> void:
 	var m := _own(it)
 	for k: String in what:
 		if k == "heat":
 			m.set_heat(what.heat, now)
 		else:
-			if k in ["fine", "how", "mix"] and m.get(k) != what[k]:
+			if k in ["fine", "how", "mix", "gave"] and m.get(k) != what[k]:
 				_new[it.id] = true
 			m.set(k, what[k])
 	_look(it, m)
