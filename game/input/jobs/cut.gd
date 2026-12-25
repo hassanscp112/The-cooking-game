@@ -18,8 +18,10 @@ const PUSH := 0.85               # at most this fast through food
 const RISE := 1.05
 const PULL := 0.024              # a hand can't change its speed faster than this: metres a frame, so that the arm keeps up at any frame rate
 const SLICE := 0.003             # the thinnest slice it makes
+const DRAW := 0.040              # sawing: this far to and fro
 const SMALL := 30.0e-6           # cubic metres: loose bits of other food up to this size are chopped along with it
 const NEAR := 0.05               # this close beside a food the knife still means the food
+const BACK := 0.03               # metres you go back over your slices before they are chopped smaller
 const TURN := 2.0                # the wheel's steps are small; four of them are a right angle
 
 var _food: Food                  # what I cut
@@ -37,6 +39,7 @@ var _floor := 1.0                # what it lies on
 var _bite_top := 1.0
 var _stroke := 0.0               # sawing: how far the knife is pushed forward
 var _saw := 0.0
+var _draw := DRAW                # and how far at most
 var _beat := 9.0                 # seconds since the last chop began
 var _owes := false               # pressed, and the chop for it hasn't come yet
 var _late := 0.0
@@ -44,11 +47,11 @@ var _wait := 0.0
 var _made := 0                   # how many cuts there were when this chop began
 var _dull := Vector3.INF         # a chop here cut nothing: no use trying again on the spot
 var _last := 0.0
-var _dice := false               # it began on a slice: then slices are what is cut
 var _way := 0.0                  # which way the player goes along the food: 1 or -1, 0 before the first movement
 var _under: Array[Food] = []     # what this chop goes through
 var _aside: Array[Food] = []     # what only lies in the way of the blade
 var _pressed := false
+var _back := 0.0
 
 
 func title() -> String:
@@ -78,6 +81,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if food and _cuts().heap.slice(food):                    # sweep.gd decides about these: a swipe or a chop
 		return null
 	if food == null or food.holders or food.inside or f.cook.kitchen.vessel_at(food.global_position, food):
+		return null
+	if _cuts().along_back(food, hit.position):              # that opens it: another job
 		return null
 	_aim = hit.position
 	return food
@@ -127,7 +132,7 @@ func _place(food: Food, p: Vector3) -> void:
 	var n := _blade.cross(Vector3.UP)
 	var span := food.span(n)
 	var least := 0.0025 if food.beside(p) < 0.004 else minf(0.008, (span.y - span.x) * 0.3)      # missed the end: a slice you can see, not a shaving
-	var c := food.global_transform * (food.lump.middle - food.mid)
+	var c := food.global_transform * food.heart()
 	_at = n * clampf(p.dot(n), span.x + least, span.y - least) + _blade * c.dot(_blade)
 
 
@@ -135,7 +140,7 @@ func _place(food: Food, p: Vector3) -> void:
 func _find_place(food: Food) -> void:
 	_place(food, _aim)
 	_feel(food)
-	var c := food.global_transform * (food.lump.middle - food.mid)
+	var c := food.global_transform * food.heart()
 	var n := _blade.cross(Vector3.UP)
 	for k in 6:
 		if _top > _floor + 0.003:
@@ -182,9 +187,9 @@ func _prey() -> Array[Food]:
 			break
 		var a := Vector3(_at.x, _floor + y, _at.z)
 		for food: Food in _cuts()._under(a - _blade * long * 0.62, a + _blade * long * 0.38):
-			if food in out or food in _aside or food.holders or food.inside or food.volume() < Food.LEAST:
+			if food in out or food in _aside or food.holders or food.inside or food.left_alone() or food.volume() < Food.LEAST:
 				continue
-			if not _dice and food != _food and _cuts().heap.slice(food):      # going back a little must not make crumbs of the slices
+			if food != _food and _cuts().heap.slice(food):      # going back a little must not make crumbs of the slices
 				continue
 			if food.root != _root and food.volume() > SMALL and food.beside(_at) > 0.004:
 				_aside.append(food)
@@ -253,7 +258,6 @@ func begin(on: Item, at: Vector3) -> void:
 	_aim = at
 	_pressed = true
 	_way = 0.0
-	_dice = _cuts().heap.slice(on as Food)
 	if _state == OVER:
 		_choose(on as Food)
 		if not _owes:
@@ -284,11 +288,44 @@ func work_at() -> Vector3:
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_turn(f.turn, dt)
+	var over := _over_slices(f.cook.facing() * Vector3(drag.x, 0, drag.y) * (FINGER if f.by_finger else MOUSE))
+	if over:                                                     # all of it is in slices, and you come back over them: smaller, then
+		_state = OVER
+		_owes = false
+		_pressed = false
+		_food.steady = Vector3.INF
+		var chop := f.jobs.filter(func(j: HandJob) -> bool: return j.has_method("go_on"))[0] as HandJob
+		chop.go_on(self, over)
+		return chop.frame(dt, drag)
 	_want += f.cook.facing() * Vector3(drag.x, 0, drag.y) * (FINGER if f.by_finger else MOUSE)
 	_want = _at + _flat(_want - _at).limit_length(0.07)          # it never runs far behind
 	_want = f.cook.kitchen.table_at(Vector2(_at.x, _at.z)).keep(_want)
 	_run(dt)
 	return _pose()
+
+
+## the slice that is chopped on if this movement goes back over them, or null. As long as much of the food is left you have to
+## go back further: nobody shall lose their slices by a shaky hand
+func _over_slices(go: Vector3) -> Food:
+	if not _pressed or not is_instance_valid(_food) or not _cuts().heap.slice(_food):
+		_back = 0.0
+		return null
+	var n := _blade.cross(Vector3.UP)
+	var near: Food = null
+	var least := INF
+	for it in f.cook.kitchen.items:                           # the nearest slice of it tells where they are
+		if it is Food and it != _food and it.root == _root and _cuts().heap.loose(it) and absf(it.global_position.y - _floor) < 0.05:
+			var d: float = _flat(it.global_position - _at).length()
+			if d < least:
+				least = d
+				near = it
+	if near == null or least > 0.12:
+		_back = 0.0
+		return null
+	var c := _food.global_transform * _food.heart()
+	_back = maxf(0.0, _back + go.dot(n) * signf((near.global_position - c).dot(n)))
+	var span := _food.span(n)
+	return near if _state != FALL and _back > (BACK if span.y - span.x < 0.035 else BACK * 2.0) else null
 
 
 ## one frame of the beat: over the food, down through it, up again
@@ -359,6 +396,11 @@ func _start(prey: Array[Food]) -> void:
 	_v = 0.0
 	_bite_top = _top
 	_made = _cuts().made
+	_draw = DRAW
+	if prey:                                                     # wider than the blade is long: longer strokes, until it has been everywhere
+		var e: Array = _cuts().edge_of(f.hand().held)
+		var wide := prey[0].span(_blade)
+		_draw = clampf((wide.y - wide.x - (e[1] as Vector3).distance_to(e[0])) * 0.5 + 0.01, DRAW, 0.075)
 	_cuts().new_stroke()
 	_under = prey
 	for food in prey:
@@ -374,7 +416,7 @@ func _start(prey: Array[Food]) -> void:
 ## sideways after the player. Along the blade it stays over the middle of the food, so nobody has to aim that way
 func _glide(dt: float, much: float) -> void:
 	var to := _want
-	var c := _food.global_transform * (_food.lump.middle - _food.mid)
+	var c := _food.global_transform * _food.heart()
 	var off := (to - c).dot(_blade)
 	if absf(off) < 0.09:
 		to += _blade * (clampf(off, -0.025, 0.025) - off)
@@ -403,7 +445,7 @@ func _sink(dt: float) -> void:
 		var hurry := 1.0 + 0.5 * tall
 		_saw += dt
 		var was := _stroke
-		_stroke = 0.040 * tall * sin(_saw * TAU / 0.34)
+		_stroke = _draw * tall * sin(_saw * TAU / 0.34)
 		speed = 0.10 + (1.0 - tall) * 0.5 + absf(_stroke - was) / maxf(dt, 0.001) * 0.30 * hurry
 	elif deep >= float(t.snap):                                 # it cracks
 		speed = PUSH

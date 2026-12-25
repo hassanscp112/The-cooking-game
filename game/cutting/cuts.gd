@@ -11,8 +11,12 @@ const TOUCH := 0.003                      # this close to the bottom is through:
 
 const GIVE := 0.75                        # how fast older slices make room, metres a second
 
+const BESIDE_BACK := 0.05                 # aiming past the back, next to the food, still means the back
+const ALONG := 0.82                       # a real hand holds the blade along the back up to 35 degrees off (its cosine)
+
 signal through(food: Food, piece: Food)   # a cut has just gone through
 signal bites(food: Food)                  # the edge has just gone in
+signal turned(food: Food)                 # it has just become another food, see turn_into()
 
 ## a cut on its way
 class Slit:
@@ -33,12 +37,17 @@ class Slit:
 
 var kitchen: Kitchen
 var heap: Heap                            # many pieces carried at once
+var stains: Stains                        # what juicy ones leave on the board
+var mincer: Mincer                        # chops slices smaller
 var last := 0                             # when a cut of mine went through, milliseconds
 var made := 0                             # and how many
 var slits := {}                           # number of the food -> Slit, only for my own knives
 var _edges := {}                          # the edge of every kind of knife
 var _was := {}                            # where a knife was a frame ago
 var _story: Array = []                    # every cut since the table was laid, for friends who come later: [what, side, where, new number, which half stays, whole one, kind]
+                                          # and what became another food: [what, no side, 0, what, true, what, new kind, old kind]
+                                          # and what was chopped smaller: [what, all its chops, 0, what, true, whole one, kind, "chops"]
+                                          # and what was pressed flat: [what, which way in its own space, how much, what, true, whole one, kind, "press"]
 var _numbers := {}                        # the new numbers in it
 var _skid := {}                           # foods this knife can't cut until it is lifted
 
@@ -72,6 +81,15 @@ func _ready() -> void:
 	heap.name = "Heap"
 	heap.kitchen = kitchen
 	add_child(heap)
+	stains = Stains.new()
+	stains.name = "Stains"
+	stains.kitchen = kitchen
+	add_child(stains)
+	mincer = Mincer.new()
+	mincer.name = "Mincer"
+	mincer.kitchen = kitchen
+	mincer.cuts = self
+	add_child(mincer)
 
 
 func _process(_dt: float) -> void:
@@ -81,6 +99,12 @@ func _process(_dt: float) -> void:
 			var food := kitchen.thing(id) as Food
 			if food:
 				food.unmark()
+	for id in _glows.keys():
+		if Engine.get_process_frames() - int(_glows[id]) > 1:
+			_glows.erase(id)
+			var food := kitchen.thing(id) as Food
+			if food:
+				food.light(false)
 	for t in _tasks.duplicate():
 		if WorkerThreadPool.is_task_completed(t):
 			WorkerThreadPool.wait_for_task_completion(t)
@@ -119,23 +143,170 @@ func _touch(knife: Item) -> void:
 	for s in range(1, steps + 1):
 		var t := was.interpolate_with(now, float(s) / steps)
 		for food in _under(t * (e[0] as Vector3), t * (e[1] as Vector3)):
+			if kitchen.flat == null and along_back(food, (heel + tip) * 0.5, tip - heel):
+				continue
 			if not slits.has(food.id) and not _skid.has(food.id) and (kitchen.flat == null or food in _meant_for):
 				_bite(food, now, heel, tip)
 
 
 ## the blade will come down here in a moment: `n` is its side and `at` any place in the cut, in the world
 func mark(food: Food, n: Vector3, at: Vector3) -> void:
-	var dir := (n * food.global_basis).normalized()
+	var dir := food.side_into_whole(n)
 	_marks[food.id] = Engine.get_process_frames()
+	if food.dice:                                            # its chips are no longer where they grew
+		dir = (n * food.global_basis).normalized()
+		food.mark(dir, dir.dot(food.global_transform.affine_inverse() * at))
+		return
 	food.mark(dir, dir.dot(food.into_whole(at)))
+
+
+## these are what the player means, all together. Say it again every frame
+func glow(foods: Array[Food]) -> void:
+	for food in foods:
+		if not _glows.has(food.id):
+			food.light(true)
+		_glows[food.id] = Engine.get_process_frames()
+
+
+var _glows := {}
+
+
+## Some foods open along their back, a whole fish for one. Does a knife at this place mean that, and not a cut across?
+## With mouse or finger the place decides: a strip along the back (`back` in Foods). A real hand holds the blade as well:
+## then `blade` is the way of its edge and `place` the middle of it, and it has to lie along the back.
+## Whoever wants to open the food asks this, and the cutting asks the same: so it is always one or the other
+func along_back(food: Food, place: Vector3, blade := Vector3.ZERO) -> bool:
+	var back: Dictionary = food.traits.get("back", {})
+	if back.is_empty() or food.cuts > 0 or food.root != food.id or food.holders or food.inside or food.afloat:
+		return false
+	var deep: float = back.deep
+	if blade != Vector3.ZERO:
+		var line: PackedVector3Array = back.line
+		var way := food.global_basis * (line[-1] - line[0])
+		if absf(way.normalized().dot(blade.normalized())) < ALONG:
+			return false
+		for k in 7:
+			if _off_back(food, back, place + blade * (k / 6.0 - 0.5), deep) <= deep:
+				return true
+		return false
+	var off := _off_back(food, back, place, BESIDE_BACK)
+	var yes := off <= deep * (1.25 if _opens == food.id else 1.0)      # at the border the knife must not swing to and fro
+	if yes:
+		_opens = food.id
+	elif _opens == food.id:
+		_opens = -1
+	return yes
+
+
+var _opens := -1                          # the food whose back the pointer is at
+
+
+## How far a place lies below the back, metres, seen from the side: how thick the food is there doesn't matter.
+## 0 on the back and up to `over` beyond it, INF where there is no back
+func _off_back(food: Food, back: Dictionary, place: Vector3, over: float) -> float:
+	var p := food.into_whole(place)
+	var line: PackedVector3Array = back.line
+	for k in line.size() - 1:
+		var a := line[k]
+		var b := line[k + 1]
+		if p.z >= minf(a.z, b.z) and p.z <= maxf(a.z, b.z) and a.z != b.z:
+			var off := lerpf(a.y, b.y, (p.z - a.z) / (b.z - a.z)) - p.y
+			return INF if off < -over else maxf(off, 0.0)
+	return INF
+
+
+## A whole food becomes another one for good, a carp an opened carp. It keeps its number and its place. Everybody sees it,
+## friends who come later too. Only what Foods says it can become
+func turn_into(food: Food, kind: String) -> bool:
+	if not _turn(food, kind):
+		return false
+	if kitchen.linked() and kitchen.multiplayer.get_peers():
+		_hear_turn.rpc(food.id, kind)
+	return true
+
+
+func _turn(food: Food, kind: String) -> bool:
+	if food == null or food.kind == kind or food.cuts > 0 or food.root != food.id or food.traits.get("back", {}).get("opens", "") != kind:
+		return false
+	if slits.has(food.id):
+		_shut(food.id)
+	_story.append([food.id, Vector3.ZERO, 0.0, food.id, true, food.id, kind, food.kind])
+	food.turn_into(kind)
+	turned.emit(food)
+	return true
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_turn(id: int, kind: String) -> void:
+	var food := kitchen.thing(id) as Food
+	if not kitchen.cooks.has(multiplayer.get_remote_sender_id()) or food and food.kind == kind:
+		return
+	if not _turn(food, kind):
+		_differ()
+
+
+## Pressed flat, by the side of a knife or by a pestle. `way`: which way it is pressed, in the world. `much`: how high it is
+## afterwards, 1 as before, 0.5 half. It gets as much wider, and stays so. Every piece of it that is cut off later is just as flat.
+## Whoever moves the food calls it, everybody sees it
+func press(food: Food, way: Vector3, much: float) -> void:
+	if food.ops:
+		return
+	var own := (way * food.global_basis).normalized()
+	_press(food, own, much)
+	if kitchen.linked() and kitchen.multiplayer.get_peers():
+		_hear_pressing.rpc(food.id, food.cuts, own, much)
+
+
+func _press(food: Food, own: Vector3, much: float) -> void:
+	_story.append([food.id, own, much, food.id, true, food.root, food.kind, "press"])
+	if slits.has(food.id):
+		_shut(food.id)
+	food.press(own, much)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_pressing(id: int, count: int, own: Vector3, much: float) -> void:
+	var food := kitchen.thing(id) as Food
+	if not own.is_finite() or not is_finite(much) or not kitchen.cooks.has(multiplayer.get_remote_sender_id()):
+		return
+	if food == null or food.cuts != count:
+		_differ()
+		return
+	_press(food, own.normalized(), clampf(much, 0.15, 1.0))
+
+
+## Cuts a food without a knife: under a pestle, or because it falls apart. `side` and `at`: a flat cut through there, in the world.
+## Whoever moves the food calls it, everybody sees it, friends who come later too. Gives back the new piece, or null if there
+## is nothing to cut there. The bigger half stays the same thing
+func part(food: Food, side: Vector3, at: Vector3) -> Food:
+	if food.volume() < Food.LEAST or food.ops:
+		return null
+	var dir := food.side_into_whole(side)
+	var d := dir.dot(food.into_whole(at))
+	var ready := _ready_cut(food, dir, d)
+	if ready:
+		dir = ready.dir
+		d = ready.d
+	var parts := ready.parts if ready else food.lump.cut(dir, d)
+	if parts.is_empty() or parts.over.volume < 2e-8 or parts.under.volume < 2e-8:
+		return null
+	if slits.has(food.id):
+		_shut(food.id)
+	var over: bool = parts.over.volume >= parts.under.volume
+	var id := kitchen.new_id()
+	var piece := _split(food, dir, d, id, over, kitchen.me(), parts)
+	if kitchen.linked() and kitchen.multiplayer.get_peers():
+		_hear_cut.rpc(food.id, food.cuts, dir, d, id, over)
+	through.emit(food, piece)
+	return piece
 
 
 ## The knife is on its way down and will go through here. The sums for that are done meanwhile, on another core,
 ## so that a slow phone does not stop for them when the blade arrives
 func prepare(food: Food, n: Vector3, at: Vector3) -> void:
-	if slits.has(food.id) or food.holders:
+	if slits.has(food.id) or food.holders or food.ops:
 		return
-	var dir := (n * food.global_basis).normalized()
+	var dir := food.side_into_whole(n)
 	var r := Ready.new()
 	r.lump = food.lump
 	r.dir = dir
@@ -214,10 +385,13 @@ func _under(heel: Vector3, tip: Vector3) -> Array[Food]:
 ## the edge goes into a food: work out both halves now, show them as one piece that opens behind the blade
 func _bite(food: Food, knife: Transform3D, heel: Vector3, tip: Vector3) -> void:
 	_skid[food.id] = true
-	if food.holders or food.volume() < (Food.LEAST if _count() < MOST else 4.0e-6):
+	if food.holders or food.left_alone() or food.volume() < (Food.LEAST if _count() < MOST else 4.0e-6):
 		return
-	var inv := food.global_transform.affine_inverse().basis
-	var dir := (inv * knife.basis.x).normalized()
+	var slicing := food in _meant_for and food.ops.is_empty() and _count() < MOST      # the last stub of a food gives real slices too
+	if mincer.small(food) and not slicing:
+		mincer.chop([food], knife.basis.x, (heel + tip) * 0.5)
+		return
+	var dir := food.side_into_whole(knife.basis.x)
 	var d := dir.dot(food.into_whole((heel + tip) * 0.5))
 	var span := food.lump.along(dir)
 	if d - span.x < THIN or span.y - d < THIN:
@@ -242,7 +416,7 @@ func _bite(food: Food, knife: Transform3D, heel: Vector3, tip: Vector3) -> void:
 		var l: Lump = parts.under if k else parts.over
 		var m := MeshInstance3D.new()
 		m.mesh = l.to_mesh(l.middle)
-		m.position = l.middle - food.mid
+		m.transform = Transform3D(food.form, food.form * (l.middle - food.mid))
 		var p: ShaderMaterial = food.skin.material_override.duplicate()
 		p.set_shader_parameter("middle", l.middle)
 		var way := -dir if k else dir
@@ -259,7 +433,7 @@ func _bite(food: Food, knife: Transform3D, heel: Vector3, tip: Vector3) -> void:
 	for it in kitchen.items:
 		if it is Food or it.holders:
 			but.append(it.get_rid())
-	var from := food.global_transform * (food.lump.middle - food.mid)
+	var from := food.global_transform * food.heart()
 	var under := food.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 0.3, 1 | Item.LAYER, but))
 	if under:
 		s.ground = under.position.y
@@ -278,7 +452,7 @@ func _deeper(s: Slit, heel: Vector3, tip: Vector3) -> void:
 	var a := s.food.into_whole(heel)
 	var b := s.food.into_whole(tip)
 	var up := s.dir.cross(b - a).normalized()
-	if up.dot(s.food.global_transform.basis.inverse() * Vector3.UP) < 0.0:
+	if up.dot(s.food.into_whole(heel + Vector3.UP) - a) < 0.0:
 		up = -up
 	var at := up.dot(a)
 	var lo := INF
@@ -305,19 +479,25 @@ func _hear(s: Slit, heel: Vector3, tip: Vector3) -> void:
 	s.heel = heel
 	s.place = at
 	s.quiet -= get_process_delta_time()
-	match String(s.food.traits.sound):
+	var t := s.food.traits
+	match String(t.sound):
 		"onion":
 			if int(s.deep * 3.0) > int(s.heard * 3.0) or s.heard == 0.0:
 				Sfx.play("knife_crisp", at, 0.45, 0.95 + s.deep * 0.2)
-		"carrot":
+		"carrot", "hard":
+			var deep: bool = t.sound == "hard"
 			if s.heard == 0.0:
-				Sfx.play("cut", at, 0.35)
-			if s.deep >= float(s.food.traits.snap) and s.heard < float(s.food.traits.snap):
-				Sfx.play("knife_crack", at, 0.55)
-				Sfx.buzz(9)
+				Sfx.play("knife_dense" if deep else "cut", at, 0.5 if deep else 0.35, 0.82 if deep else 1.0)
+			if s.deep >= float(t.snap) and s.heard < float(t.snap):
+				Sfx.play("knife_crack", at, 0.55, 0.78 if deep else 1.0)
+				Sfx.buzz(14 if deep else 9)
 		"soft":
 			if s.heard == 0.0:
 				Sfx.play("knife_soft", at, 0.6)
+		"dense":
+			if s.heard == 0.0:
+				Sfx.play("knife_dense", at, 0.6)
+				Sfx.buzz(5)
 		"meat":
 			s.drawn += along + maxf(0.0, s.deep - s.heard) * 0.05
 			if s.drawn > 0.012 and s.quiet <= 0.0:
@@ -329,7 +509,7 @@ func _hear(s: Slit, heel: Vector3, tip: Vector3) -> void:
 
 
 func _knock(food: Food, at: Vector3) -> void:
-	Sfx.play("chop", at, {carrot = 0.55, onion = 0.5}.get(food.traits.sound, 0.3))
+	Sfx.play("chop", at, {carrot = 0.55, onion = 0.5, hard = 0.6, dense = 0.45}.get(food.traits.sound, 0.3))
 
 
 func _shut(id: int) -> void:
@@ -371,10 +551,11 @@ func _finish(s: Slit) -> void:
 	var food := s.food
 	_forget_slit(s)
 	var over: bool = s.parts.over.volume >= s.parts.under.volume      # the bigger half stays the same thing
-	var on := (food.global_basis * s.dir).dot(_meant_on)
+	var on := food.side_from_whole(s.dir).dot(_meant_on)
 	if kitchen.flat and absf(on) > 0.5:
 		over = on > 0.0
 	var id := kitchen.new_id()
+	_stain(food, s.dir, s.d, over)
 	var piece := _split(food, s.dir, s.d, id, over, kitchen.me(), s.parts, s.skins[0].mesh, s.skins[1].mesh)
 	if kitchen.linked() and kitchen.multiplayer.get_peers():
 		_hear_cut.rpc(food.id, food.cuts, s.dir, s.d, id, over)
@@ -388,6 +569,12 @@ func _finish(s: Slit) -> void:
 	through.emit(food, piece)
 
 
+## the board remembers it
+func _stain(food: Food, dir: Vector3, d: float, over: bool) -> void:
+	if food.traits.has("stain") and food.inside == null:
+		stains.mark(food, dir, d, food.side_from_whole(-dir if over else dir))
+
+
 ## a little juice from what is juicy
 func _spray(food: Food, at: Vector3) -> void:
 	var soup := kitchen.get_node_or_null("Liquids")
@@ -397,7 +584,7 @@ func _spray(food: Food, at: Vector3) -> void:
 
 ## The slice tips over, away from the blade, and shows its inside. What was cut before makes room for it
 func _fall(food: Food, piece: Food, dir: Vector3) -> void:
-	var out := food.global_basis * dir
+	var out := food.side_from_whole(dir)
 	out.y = 0.0
 	if out.length() < 0.3:                                  # cut flat: the upper half just lies there
 		return
@@ -405,7 +592,7 @@ func _fall(food: Food, piece: Food, dir: Vector3) -> void:
 	var span := piece.lump.along(dir)
 	var thick := span.y - span.x
 	var tall := 0.0
-	var c := piece.global_transform * (piece.lump.middle - piece.mid)
+	var c := piece.global_transform * piece.heart()
 	tall = (piece.top() - c.y) * 2.0
 	for o in kitchen.items:
 		if o is Food and o != food and o != piece and o.holders.is_empty() and o.inside == null and o.mine():
@@ -436,16 +623,17 @@ func _split(food: Food, dir: Vector3, d: float, id: int, over: bool, who: int, p
 	var go: Lump = parts.under if over else parts.over
 	var was := food.mid
 	var at := food.global_transform
-	var piece := Food.new()
+	var piece := food.sprout()
 	piece.lump = go
+	piece.form = food.form
 	piece.root = food.root
-	piece.setup(food.kind, id, at * Transform3D(Basis(), go.middle - was), kitchen)
+	piece.setup(food.kind, id, at * Transform3D(Basis(), food.form * (go.middle - was)), kitchen)
 	kitchen.add_item(piece)
 	piece.set_boss(who)
 	piece.reset_physics_interpolation()
 	food.cuts += 1
 	food.reshape(stay, stay.middle, mesh_over if over else mesh_under)
-	food.global_transform = at * Transform3D(Basis(), stay.middle - was)
+	food.global_transform = at * Transform3D(Basis(), food.form * (stay.middle - was))
 	food.hear(food.global_transform, Vector3.ZERO)
 	food.reset_physics_interpolation()
 	food.sleeping = false
@@ -463,10 +651,20 @@ func _hear_cut(id: int, count: int, dir: Vector3, d: float, new_id: int, over: b
 		return
 	if slits.has(id):
 		_shut(id)
+	_stain(food, dir, d, over)
 	if _split(food, dir, d, new_id, over, who) == null:
 		_differ()
 		return
 	_knock(food, food.global_position)
+
+
+## all chops of one food are one line of the story, and always its last: what is chopped small is never cut in two any more
+func remember_chops(food: Food) -> void:
+	for i in range(_story.size() - 1, -1, -1):
+		if _story[i].size() == 8 and _story[i][7] == "chops" and _story[i][0] == food.id:
+			_story[i][1] = food.ops
+			return
+	_story.append([food.id, food.ops, 0.0, food.id, true, food.root, food.kind, "chops"])
 
 
 ## the newest line of the story, see _story. A new piece finds in it what it was cut from
@@ -529,22 +727,42 @@ func _alive() -> PackedInt32Array:
 func unpack(story: Array) -> void:
 	_whole_again()
 	for s in story:
-		if s is Array and s.size() == 7 and kitchen.thing(s[5]) == null and Foods.has(s[6]):       # it is eaten, but not all of its pieces are
+		if not s is Array or s.size() < 7 or not Foods.has(s[6]):
+			continue
+		if kitchen.thing(s[5]) == null:                       # it is eaten, but not all of its pieces are
 			kitchen.make(s[6], s[5], Transform3D(Basis(), Vector3(0, Kitchen.TOP + 0.3, 0)))
-		if s is Array and s.size() == 7 and kitchen.thing(s[0]) is Food:
-			_split(kitchen.thing(s[0]), s[1], s[2], s[3], s[4], 1)
+		var food := kitchen.thing(s[0]) as Food
+		if food == null:
+			continue
+		if s.size() == 7:
+			_split(food, s[1], s[2], s[3], s[4], 1)
+		elif s[7] == "press":
+			_press(food, s[1], s[2])
+		elif s[7] == "chops":
+			for op: Vector4 in s[1]:
+				mincer._add(food, op)
+		elif Foods.has(s[7]):
+			_story.append(s)
+			food.born = s[7]
+			if food.kind != s[6]:
+				food.turn_into(s[6])
+				turned.emit(food)
 
 
 func _whole_again() -> void:
+	stains.clean()
 	for id in slits.keys():
 		_shut(id)
 	_story.clear()
 	_numbers.clear()
+	mincer.forget()
 	for it in kitchen.items.duplicate():
 		if it is Food:
 			if it.root != it.id:
 				kitchen.remove_item(it.id)
-			elif it.cuts > 0:
+			elif it.kind != it.born:
+				it.turn_into(it.born)
+			elif it.cuts > 0 or it.form != Basis() or it.ops:
 				it.whole()
 
 

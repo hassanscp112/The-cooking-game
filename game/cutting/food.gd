@@ -7,13 +7,20 @@ const LEAST := 0.35e-6           # cubic metres: smaller than this is not cut an
 
 var lump: Lump
 var mid := Vector3.ZERO          # my zero point, seen in the whole vegetable
+var form := Basis()              # how I was pressed: from the shape I grew in to the one I have now, see Cuts.press()
 var cuts := 0                    # how often I was cut: friends compare this
 var root := -1                   # the number of the vegetable I came from
+var born := ""                   # what I was before I became another food, see turn_into()
 var density := 1000.0
 var colour_out := Color.WHITE
 var traits := {}
 var steady := Vector3.INF        # while it is cut: where the blade is. The left hand keeps to the other side
 var steady_way := Vector3.LEFT   # which way is away from the blade, in the world
+var dice: Dice                    # chopped smaller, I am many chips: this is how they lie, see Mincer
+var ops := PackedVector4Array()   # every chop that made them
+var ops_shown := 0                # and how many of these can be seen by now
+var scattered := 0.0              # 0: the chips lie together .. 1: each on its own
+var stays_scattered := false
 var _paint: ShaderMaterial
 var _smooth: Array[CollisionShape3D] = []
 var _hull: CollisionShape3D       # a piece has edges: flat faces to lie on
@@ -22,6 +29,7 @@ var _half := Vector3.ONE * 0.02  # half size of the box around it
 var _turn := Basis()             # how that box lies in it
 var _thin := 0.02
 var _still_until := 0            # see keep_still(), milliseconds
+var _alone_until := 0            # see leave_alone(), milliseconds
 var _pinned := false
 var _marked := false
 
@@ -34,21 +42,47 @@ func _exit_tree() -> void:
 
 
 func _dress() -> void:
-	traits = Foods.ALL[kind]
-	density = traits.density
-	colour_out = traits.out
-	card = Cards.all[kind]
+	born = kind
 	skin = MeshInstance3D.new()
 	add_child(skin)
-	ShapeMath.add_bodies(card.solid, self)                  # a whole one rolls on a smooth simple shape
-	for c in get_children():
-		if c is CollisionShape3D:
-			_smooth.append(c)
+	_be()
 	_hull = CollisionShape3D.new()
 	if lump == null:
 		whole()
 	else:
 		reshape(lump, lump.middle)
+
+
+## what my kind says about me
+func _be() -> void:
+	traits = Foods.ALL[kind]
+	density = traits.density
+	colour_out = traits.out
+	card = Cards.all[kind]
+	var had := get_children()
+	ShapeMath.add_bodies(card.solid, self)                  # a whole one rolls on a smooth simple shape
+	for c in get_children():
+		if c is CollisionShape3D and not c in had:
+			_smooth.append(c)
+
+
+## I am another food from now on, a carp that was opened. Same number, same place, whole and uncut.
+## Friends have to hear of it: ask Cuts.turn_into()
+func turn_into(k: String) -> void:
+	var was := _paint
+	kind = k
+	for c in _smooth:
+		if c.get_parent():
+			remove_child(c)
+		c.queue_free()
+	_smooth.clear()
+	_be()
+	_paint = null
+	skin.visible = true
+	whole()
+	for n: String in ["cooked", "over", "wet"]:
+		if was and was.get_shader_parameter(n) != null:
+			_paint.set_shader_parameter(n, was.get_shader_parameter(n))
 
 
 func _ready() -> void:
@@ -67,6 +101,36 @@ func keep_still() -> void:
 		_pinned = true
 		freeze_mode = RigidBody3D.FREEZE_MODE_STATIC            # its middle moves when it is cut: that must not push the slice
 		settle()
+
+
+## Pressed flat along `own`, a direction in my own space: `much` times as high, and as much wider. Friends have to hear of it: ask Cuts.press()
+func press(own: Vector3, much: float) -> void:
+	var low := _lowest()
+	var side := 1.0 / sqrt(much)
+	var flat := Basis(Vector3(side, 0, 0), Vector3(0, side, 0), Vector3(0, 0, side))
+	for k in 3:
+		flat[k] += own * (own[k] * (much - side))
+	form = flat * form
+	reshape(lump, mid)
+	if mine() and holders.is_empty():                        # its underside stays where it was
+		global_position.y += low - _lowest()
+		reset_physics_interpolation()
+
+
+func _lowest() -> float:
+	var y := INF
+	for q in _pts:
+		y = minf(y, (global_transform * q).y)
+	return y
+
+
+## No knife goes through it for a moment, on this table: its shape is changing. Say it again every frame
+func leave_alone() -> void:
+	_alone_until = Time.get_ticks_msec() + 200
+
+
+func left_alone() -> bool:
+	return Time.get_ticks_msec() < _alone_until
 
 
 func settle() -> void:
@@ -97,10 +161,16 @@ func unmark() -> void:
 		_paint.set_shader_parameter("mark", Vector4())
 
 
+## the other half when I am cut, before it has its shape. A food with a memory of its own gives it on here
+func sprout() -> Food:
+	return Food.new()
+
+
 ## as it grew
 func whole() -> void:
 	cuts = 0
 	root = id
+	form = Basis()
 	reshape(Foods.whole(kind), Vector3.ZERO)
 
 
@@ -111,10 +181,21 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	skin.mesh = mesh if mesh else l.to_mesh(at)
 	if _paint == null:
 		_paint = Foods.look(kind)
+	if dice or ops:
+		dice = null
+		ops.clear()
+		ops_shown = 0
+		scattered = 0.0
+		stays_scattered = false
+		_paint.shader = Foods.LOOK
 	_paint.set_shader_parameter("middle", at)
 	skin.material_override = _paint
-	var is_whole := l == Foods.whole(kind)
+	skin.transform = Transform3D(form, Vector3.ZERO)
+	var is_whole := l == Foods.whole(kind) and form == Basis()
 	_pts = l.hull(at)
+	if form != Basis():
+		for i in _pts.size():
+			_pts[i] = form * _pts[i]
 	if is_whole:
 		if _hull.get_parent():
 			remove_child(_hull)
@@ -130,6 +211,7 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 			add_child(c)
 		elif not is_whole and c.get_parent():
 			remove_child(c)
+	_core = Vector3.INF
 	mass = maxf(0.002, l.volume * density)
 	_measure(_pts)
 	card = Cards.all[kind] if is_whole else _piece_card()
@@ -137,9 +219,102 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_AUTO
 	else:
 		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-		center_of_mass = l.middle - at
+		center_of_mass = heart()
 	angular_damp = _calm()
 	quiet = 0.0
+
+
+# ------------------------------------------------------------ chopped smaller
+
+## how my chips lie from now on. `arrays`: their mesh, if it is a new one. `jump`: they tumble, instead of only parting
+func show_dice(d: Dice, arrays: Array, jump: bool) -> void:
+	if dice == null:
+		_paint.shader = Foods.DICED
+		_paint.set_shader_parameter("grown", form.inverse())
+		skin.transform = Transform3D()
+	dice = d
+	if arrays:
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Dice.FORMAT)
+		skin.mesh = m
+	var core := heart()
+	skin.mesh.custom_aabb = AABB(core - Vector3.ONE * 0.075, Vector3.ONE * 0.15)
+	_paint.set_shader_parameter("heart", d.hearts())
+	_paint.set_shader_parameter("rows", float(d.lead.size()))
+	var to := d.places(d.lead)
+	var from := d.places(d.was)
+	_paint.set_shader_parameter("to_p", to[0])
+	_paint.set_shader_parameter("to_q", to[1])
+	_paint.set_shader_parameter("from_p", from[0])
+	_paint.set_shader_parameter("from_q", from[1])
+	_paint.set_shader_parameter("core", core)
+	_paint.set_shader_parameter("hop", 0.014 if jump else 0.0)
+	_paint.set_shader_parameter("way_there", 0.0)
+
+
+func chips_go(t: float) -> void:
+	_paint.set_shader_parameter("way_there", t)
+
+
+## Each chip goes its own way, at most `far` from my middle and inside `wall`: x and z of its middle in the world, how wide, how
+## much they bob. `step`: how much of the way in this frame. Say it every frame while something moves
+func scatter(far: float, wall := Vector4(0, 0, 9, 0), step := 1.0) -> void:
+	if dice == null:
+		return
+	scattered = minf(1.0, scattered + step)
+	_paint.set_shader_parameter("far", far)
+	_paint.set_shader_parameter("wall", wall)
+	_paint.set_shader_parameter("apart", smoothstep(0.0, 1.0, scattered))
+
+
+func gather(step := 1.0) -> void:
+	scattered = maxf(0.0, scattered - step)
+	if dice:
+		_paint.set_shader_parameter("apart", smoothstep(0.0, 1.0, scattered))
+
+
+## The chips tumble into a low heap: that is my body now. `up`: which way is up, in my own space
+func mound(up: Vector3, wide: float) -> void:
+	var r := Dice.reach(lump.volume, wide)
+	var high := lump.volume / (PI * r * r * 0.42)
+	var low := INF
+	for q in _pts:
+		low = minf(low, q.dot(up))
+	var c := heart()
+	c -= up * (c.dot(up) - low)
+	var x := up.cross(Vector3.RIGHT if absf(up.x) < 0.7 else Vector3.BACK).normalized()
+	var z := x.cross(up)
+	_pts = PackedVector3Array()
+	for k in 8:
+		var a := TAU * k / 8.0
+		var out := x * cos(a) + z * sin(a)
+		_pts.append(c + out * r * 0.95)
+		_pts.append(c + out * r * 0.55 + up * high)
+	var h := ConvexPolygonShape3D.new()
+	h.points = _pts
+	h.margin = 0.0008
+	_hull.shape = h
+	_half = Vector3(r * 0.95, high * 0.5, r * 0.95)
+	_turn = Basis(x, up, x.cross(up))
+	_wide = r * 0.95
+	_thin = minf(_thin, high)
+	_core = c + up * high * 0.42
+	card = _piece_card()
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = _core
+	quiet = 0.0
+
+
+var _core := Vector3.INF          # the middle of the heap
+
+
+func is_heap() -> bool:
+	return _core != Vector3.INF
+
+
+## The player aims at me. A heap has to be lit as a whole, see Cuts.glow()
+func light(on: bool) -> void:
+	_paint.set_shader_parameter("lit", 1.0 if on else 0.0)
 
 
 ## the box around it that fits best among a few that are square to a cut face or to the vegetable
@@ -175,7 +350,7 @@ func _measure(pts: PackedVector3Array) -> void:
 ## fingers and the pointer need only a simple picture of a piece
 func _piece_card() -> Dictionary:
 	var c: Dictionary = Cards.all[kind]
-	var at := lump.middle - mid
+	var at := heart()
 	return {model = c.model, mass = mass, sound = c.sound, food = true, goes_in = true, palm = 14.0,
 		solid = [{box = at, half = _half * 0.94, turn = _turn}], grips = [{ball = at, r = clampf(minf(_wide * 0.8, _half.length() * 0.62), 0.006, 0.045)}]}
 
@@ -192,7 +367,7 @@ func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform)
 	var away := Vector3(steady_way.x, 0, steady_way.z).normalized()
 	var pts := _pts
 	var far := 0.0
-	var c := global_transform * (lump.middle - mid)
+	var c := global_transform * heart()
 	for q in pts:
 		far = maxf(far, (global_transform * q - steady).dot(away))
 	var gap := clampf(far * 0.55, 0.045, 0.085)                 # from the blade to the fingertips
@@ -237,8 +412,18 @@ func set_wet(yes: bool) -> void:
 	_paint.set_shader_parameter("wet", 1.0 if yes else 0.0)
 
 
+## 0 raw, 1 done, 2 cooked far too long
 func set_cooked(much: float) -> void:
 	_paint.set_shader_parameter("cooked", clampf(much, 0.0, 1.0))
+	_paint.set_shader_parameter("over", clampf(much - 1.0, 0.0, 1.0))
+
+
+## how brown it is on each side of its box: +x +y +z -x -y -z, numbers as in cooking/browning.gd
+func set_brown(b: PackedFloat32Array) -> void:
+	_paint.set_shader_parameter("seared", true)
+	_paint.set_shader_parameter("sides", _turn)
+	_paint.set_shader_parameter("brown_to", Vector3(b[0], b[1], b[2]))
+	_paint.set_shader_parameter("brown_from", Vector3(b[3], b[4], b[5]))
 
 
 func round_part() -> float:
@@ -247,9 +432,23 @@ func round_part() -> float:
 
 # ------------------------------------------------------------ places
 
-## from the world into the whole vegetable
+## the middle of its weight, in its own space
+func heart() -> Vector3:
+	return _core if ops and _core != Vector3.INF else form * (lump.middle - mid)
+
+
+## from the world into the whole vegetable, as it grew: whatever pressed it since then is taken back
 func into_whole(w: Vector3) -> Vector3:
-	return global_transform.affine_inverse() * w + mid
+	return form.inverse() * (global_transform.affine_inverse() * w) + mid
+
+
+## the side of a flat cut, from the world into the whole vegetable, and back out again
+func side_into_whole(n: Vector3) -> Vector3:
+	return ((n * global_basis) * form).normalized()
+
+
+func side_from_whole(n: Vector3) -> Vector3:
+	return (global_basis * (n * form.inverse())).normalized()
 
 
 ## no point of it is further from its middle

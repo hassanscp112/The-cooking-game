@@ -84,7 +84,7 @@ func _pile(base: Item) -> Pile:
 	p.high.resize(WIDE * WIDE)
 	if base is Food:                                          # in the hollow of a hand, around the first piece
 		var lo := INF
-		var c: Vector3 = base.lump.middle - base.mid
+		var c: Vector3 = base.heart()
 		for q in base._pts:
 			lo = minf(lo, q.y)
 		p.frame = Transform3D(Basis(), Vector3(c.x, lo, c.z))
@@ -114,6 +114,8 @@ func add(base: Item, o: Food) -> bool:
 		return false
 	p.full += o.volume()
 	o.set_boss(kitchen.me())
+	if o.ops and Mincer.last_of(o) < 2:                       # swept up, its chips don't stay in order
+		kitchen.get_node("Cuts").mincer.loosen([o] as Array[Food], 1.1)
 	var from := base.global_transform.affine_inverse() * o.global_transform
 	base.cargo.append(o)
 	o.inside = base
