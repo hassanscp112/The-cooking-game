@@ -42,6 +42,7 @@ var _shape: Image
 var _shape_tex: ImageTexture
 var _skin: Image
 var _skin_tex: ImageTexture
+var _shaped := 0.0               # done and hanging when its shape was drawn last
 var _new_shape := true
 var _new_skin := true
 var _end := 9.0                  # the tip is bitten off from here
@@ -372,8 +373,13 @@ func cook(dt: float, below: PackedFloat32Array, fire: Vector3) -> PackedFloat32A
 		still += dt
 		Browning.step(brown, wet, heats, dt * JUICY)
 		_new_skin = true
-		_new_shape = true
 	_sag(dt, most, fire)
+	var now := 0.0                                                          # it shrinks and sags too slowly for a new shape every time
+	for i in CR:
+		now += done[i] + hang[i * 3 + 1] * 300.0
+	if absf(now - _shaped) > 0.015 * CR:
+		_shaped = now
+		_new_shape = true
 	return drops
 
 
@@ -392,12 +398,13 @@ func _sag(dt: float, heat: float, down: Vector3) -> void:
 	if heat <= 0.05:
 		return
 	var up := 2 if down.y < 0.0 else 6
+	var grip := mix.sticky() * 1.5                                         # asked once: it counts everything that is in the meat
 	for i in RINGS:
 		if a[i] < GOOD * 0.05:
 			continue
 		var r := i / 3
 		var crust := minf(1.0 - wet[r * CK + up], 1.0 - wet[r * CK + (up + 4) % CK])
-		var pull := a[i] / GOOD * (0.35 + still / 12.0) - firm[i] * mix.sticky() * 1.5 - crust * 3.0 - maxf(0.0, done[r] - 0.55) * 3.0
+		var pull := a[i] / GOOD * (0.35 + still / 12.0) - firm[i] * grip - crust * 3.0 - maxf(0.0, done[r] - 0.55) * 3.0
 		if pull > 0.0:
 			hang[i] += minf(pull, 1.2) * 0.015 * dt
 	for i in range(1, RINGS - 1):                                          # it hangs together

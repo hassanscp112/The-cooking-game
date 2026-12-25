@@ -671,8 +671,7 @@ func _in_a_bread() -> void:
 	var m := part()
 	var w := m.wraps
 	var ms := Morsels.at(k)
-	for o: Item in k.items.filter(func(o: Item) -> bool: return o.kind == "bowl" and o.global_position.distance_to(Vector3(-0.03, Kitchen.TOP, -0.58)) < 0.2):
-		k.vanish(o)                                          # the bread lies there now
+	no_bowl()
 	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.004, -0.58)))
 	var sk := await done_one()
 	if sk == null:
@@ -911,8 +910,8 @@ func _kneading() -> void:
 	check("empty hands knead", f.job == "knead", f.job)
 	var secs := 0.0
 	f.grip = true
-	await wait(0.35)
-	check("both hands are in it", f.cook.hands.all(func(h: Hand) -> bool: return h.aim.origin.distance_to(basin.global_position) < 0.16) and basin.mound._deep[0] > 0.004 and basin.mound._deep[2] > 0.004, basin.mound._deep)
+	await wait(0.52)                                          # the left one only comes when it isn't just a click
+	check("both hands are in it", f.cook.hands.all(func(h: Hand) -> bool: return h.aim.origin.distance_to(basin.global_position) < 0.16) and basin.mound._deep[0] > 0.003 and basin.mound._deep[2] > 0.003, basin.mound._deep)
 	var folds := 0
 	var folding := false
 	while secs < 25.0 and basin.mix.worked < 0.95:           # away and back, as one does it

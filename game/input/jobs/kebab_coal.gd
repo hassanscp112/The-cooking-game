@@ -44,7 +44,6 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			_m.tip(_x, z * 0.5, kg)
 			for i in 3:
 				_m.coals.speck(2, Vector3(_x + randf_range(-0.05, 0.05), 0.28, z * 0.4 - 0.02), Vector3(randf_range(-0.2, 0.2), -0.4, randf_range(-0.1, 0.7)), 1.0, randf_range(0.030, 0.044))
-			Sfx.play("coal", _m.to_global(Vector3(_x, 0.1, 0)), randf_range(0.25, 0.45), randf_range(0.9, 1.15))
 	# it stands on your right and tips over to the left, so you see the lumps roll out
 	var side := f.cook.facing().x
 	var b := Basis(f.cook.facing().z, 1.75 * smoothstep(0.0, 1.0, _tip) + 0.05 * sin(_t * 23.0) * _tip) * f.cook.facing()

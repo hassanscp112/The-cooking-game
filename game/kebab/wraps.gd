@@ -8,7 +8,7 @@ extends Node
 ## all of that is) is closed up the same way.
 
 const OPEN := 0.36               # so far a bread falls open again when it lies there with food in it
-const HELD := 0.62               # and so far a hand closes it: one still sees the meat
+const HELD := 0.50               # and so far a hand closes it: one still sees the meat (the shawarma thread measured it)
 const EATS := 0.90               # and so far a traveler
 const LONG := 0.171              # half as long as a bread is
 const FAT := Color(0.62, 0.36, 0.13)
