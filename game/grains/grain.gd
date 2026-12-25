@@ -20,7 +20,7 @@ const ALL := {
 	# ---- what a soup makes by itself: egg that was stirred into it, cream that has split, black flakes off the bottom, crumbs of what has cooked too long
 	egg_white = {what = 3, dense = 0.90, raw = Color(0.94, 0.88, 0.70), done = Color(0.97, 0.94, 0.85), look = 0, size = 1.0, drinks = 0.0},
 	egg_yolk = {what = 3, dense = 0.90, raw = Color(0.94, 0.62, 0.14), done = Color(0.96, 0.76, 0.32), look = 0, size = 1.0, drinks = 0.0},
-	cream = {what = 3, dense = 0.90, raw = Color(0.97, 0.94, 0.86), done = Color(0.97, 0.94, 0.86), look = 0, size = 1.0, drinks = 0.0},
+	cream = {what = 3, dense = 0.90, raw = Color(0.90, 0.89, 0.83), done = Color(0.90, 0.89, 0.83), look = 0, size = 1.0, drinks = 0.0},
 	burnt = {what = 3, dense = 0.60, raw = Color(0.07, 0.05, 0.04), done = Color(0.07, 0.05, 0.04), look = 0, size = 1.0, drinks = 0.0},
 	potato = {what = 3, dense = 0.90, raw = Color(0.90, 0.83, 0.60), done = Color(0.93, 0.86, 0.64), look = 1, size = 1.0, drinks = 0.0},
 	pumpkin = {what = 3, dense = 0.90, raw = Color(0.92, 0.56, 0.14), done = Color(0.92, 0.58, 0.16), look = 1, size = 1.0, drinks = 0.0},

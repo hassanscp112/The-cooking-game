@@ -164,8 +164,8 @@ func _draw(open: bool) -> void:
 			if coils:                                        # the string goes round and round just over the place where it lands
 				var c := float(coils - i)
 				var up := p.y - (_under[0] as Vector3).y if c <= 0.0 else 0.0
-				var ring := 0.0150 * folds * smoothstep(0.05, 0.0, up) * (1.0 if c <= 0.0 else 0.85 + 0.6 * c / coils)
-				var a_ := round_ - up * 60.0 - maxf(c, 0.0) * 0.62
+				var ring := 0.0150 * folds * smoothstep(0.07, 0.0, up) * (1.0 if c <= 0.0 else 0.85 + 0.6 * c / coils)
+				var a_ := round_ - up * 38.0 - maxf(c, 0.0) * 0.62
 				p += Vector3(cos(a_), 0.0, sin(a_)) * ring + Vector3.UP * (0.015 * folds * (1.0 - maxf(c, 0.0) / coils) * smoothstep(0.05, 0.0, up))
 				if c > 0.0:
 					end *= 1.0 - 0.55 * c / coils                  # and sinks in

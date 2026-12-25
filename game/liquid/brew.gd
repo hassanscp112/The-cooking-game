@@ -19,7 +19,7 @@ static var KINDS := {
 	cream = {colour = Color(0.97, 0.88, 0.70), tint = 4.0, thick = 0.40, fat = 0.0, cloud = 1.0},
 	beet = {colour = Color(0.62, 0.05, 0.20), tint = 5.0, thick = 0.25, fat = 0.1, cloud = 0.7},
 	oil = {colour = Color(0.80, 0.62, 0.16), tint = 1.2, thick = 0.25, fat = 1.0, cloud = 0.10},
-	honey = {colour = Color(0.92, 0.75, 0.28), thin = Color(0.95, 0.76, 0.24), tint = 2.0, thick = 0.75, fat = 0.0, cloud = 0.25},
+	honey = {colour = Color(0.92, 0.75, 0.28), thin = Color(0.74, 0.68, 0.22), tint = 2.0, thick = 0.75, fat = 0.0, cloud = 0.25},
 	# ---- what food gives away while it cooks. A millilitre of it is the colour of 4 grams, see Liquids.JUICE
 	carrot = {colour = Color(0.88, 0.42, 0.06), tint = 12.0, thick = 0.3, fat = 0.5, cloud = 0.8},
 	onion = {colour = Color(0.74, 0.50, 0.17), tint = 9.0, thick = 0.3, fat = 0.0, cloud = 0.6},
