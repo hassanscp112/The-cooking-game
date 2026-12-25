@@ -254,7 +254,7 @@ func _sweep(dt: float) -> Transform3D:
 	var k := f.cook.kitchen
 	var it := f.hand().held
 	var heap := _heap()
-	_spent += dt
+	_spent += minf(dt, 0.1)                                   # one long stutter must not make it give up on the last slice
 	if _fetch:
 		_go_and_fetch(heap)
 	_was = _at
