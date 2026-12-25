@@ -169,7 +169,234 @@ def aubergine():
     write('Aubergine', b, size(c, S, S // 2), size(k, 128, 128), (-.0790 * small, .0718 * small, [q * small for q in spine]))
 
 
+# ------------------------------------------------------------ pomegranate: lying, with a crown of five teeth. Three bodies in one place: the whole fruit, whose cut
+# is a picture; its empty rind with five ribs; and its seeds, each a closed body. The game changes from the first to the other two when somebody knocks on it
+class Shell:
+    """grids of places, closed round their width; each has its own part of the sheet"""
+    def __init__(self):
+        self.v, self.n, self.w, self.t = np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 2)), np.zeros((0, 3), int)
+
+    def uv(self):
+        return self.w
+
+    def grid(self, P, spot, inwards=False):
+        """P: rows of places round the width; first and last row are one place each. spot: left top right bottom on the sheet"""
+        m, k = P.shape[:2]
+        run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=-1).mean(1))])
+        run /= run[-1]
+        Q = np.concatenate([P, P[:, :1]], 1)
+        N = np.zeros_like(P)
+        t = []
+        for i in range(m - 1):
+            for j in range(k):
+                q = P[i, j], P[i, (j + 1) % k], P[i + 1, (j + 1) % k], P[i + 1, j]
+                g = np.cross(q[2] - q[0], q[1] - q[3])
+                for a, b in ((i, j), (i, (j + 1) % k), (i + 1, (j + 1) % k), (i + 1, j)):
+                    N[a, b] += g
+                a, b, c, d = i * (k + 1) + j, i * (k + 1) + j + 1, (i + 1) * (k + 1) + j + 1, (i + 1) * (k + 1) + j
+                if i > 0:
+                    t.append((a, b, c))
+                if i < m - 2:
+                    t.append((a, c, d))
+        N[0], N[-1] = N[0].sum(0), N[-1].sum(0)
+        t = np.array(t)
+        v = Q.reshape(-1, 3)
+        q = v[t]
+        out = np.einsum('ij,ij->i', q[:, 0] - v.mean(0), np.cross(q[:, 1] - v.mean(0), q[:, 2] - v.mean(0))).sum() > 0
+        if out == inwards:
+            t = t[:, ::-1]
+        g = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+        N = np.concatenate([N, N[:, :1]], 1).reshape(-1, 3)
+        N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+        if np.einsum('ij,ij->i', g, N[t[:, 0]]).sum() < 0:
+            N = -N
+        x0, y0, x1, y1 = spot
+        w = np.stack(np.broadcast_arrays(x0 + (x1 - x0) * np.arange(k + 1) / k, (y0 + (y1 - y0) * run)[:, None]), -1).reshape(-1, 2)
+        self.t = np.concatenate([self.t, t + len(self.v)])
+        self.v, self.n, self.w = np.concatenate([self.v, v]), np.concatenate([self.n, N]), np.concatenate([self.w, w])
+        return run
+
+
+WALLS = lambda a: np.abs(way(a, .3 + np.round((a - .3) / (2 * np.pi / 5)) * 2 * np.pi / 5)) / (np.pi / 5)      # 0 on one of the five walls .. 1 between two
+
+
+def spread(n, seed, box, ok, rounds=60):
+    """so many places, all about as far from each other"""
+    r = np.random.default_rng(seed)
+    pool = r.uniform(*box, (60000, len(box[0])))
+    pool = pool[ok(pool)]
+    p = pool[:n].copy()
+    for _ in range(rounds):
+        near = np.argmin(((pool[:, None] - p[None]) ** 2).sum(-1), 1)
+        for i in range(n):
+            if (near == i).any():
+                p[i] = pool[near == i].mean(0)
+    return p
+
+
+def pomegranate():
+    K = 20
+    R0 = .0385
+    a = turn(K)
+    # from its bottom to the crown, down inside the crown, and closed there
+    prof = [(-.0362, 0), (-.0364, .0050), (-.0345, .0140), (-.0285, .0245), (-.0190, .0328), (-.0070, .0378), (.0060, .0385), (.0180, .0345), (.0275, .0262), (.0335, .0168),
+            (.0365, .0112), (.0410, .0098), (.0470, .0118), (.0528, .0152), (.0520, .0128), (.0450, .0086), (.0405, .0060), (.0402, 0)]
+    OUTER = 10                                                                    # rows of the body itself, the rest is the crown
+    five = lambda w: .5 + .5 * np.cos(5 * (w - .3))
+    P = []
+    for i, (z, r) in enumerate(prof):
+        body = i < OUTER
+        rr = r * (1 + (.018 * np.cos(5 * (a - .3) + np.pi) + .010 * np.sin(2 * a + z * 40)) * (1 if body else 0))
+        zz = np.full(K, z)
+        if i in (13, 14):                                                         # five teeth, none like the other
+            tooth = five(a) ** .8 * (1 + .22 * np.sin(a * 2 + 1))
+            zz = zz - .0085 * (1 - tooth)
+            rr = rr * (.90 + .14 * tooth)
+        P.append(np.stack([np.cos(a) * rr, np.sin(a) * rr, zz], -1))
+    P = np.array(P)
+    lean = lambda z: np.array([.0022 * np.sin(z * 34 + .5), .0014 * np.sin(z * 40)])
+    P[..., 0] += .0022 * np.sin(P[..., 2] * 34 + .5)
+    P[..., 1] += .0014 * np.sin(P[..., 2] * 40)
+    low = P[..., 1].min()
+    P[..., 1] -= low
+    whole = Shell()
+    SKIN = (.5 / S, 1.5 / S, 1 - .5 / S, .5 - 1.5 / S)
+    run = whole.grid(P, SKIN)
+    Rz = lambda z: np.interp(z, [q[0] for q in prof[:OUTER + 1]], [q[1] for q in prof[:OUTER + 1]])
+    L0, L1 = -.0364, .0365
+    spine = [np.append(lean(z) - [0, low], max(Rz(np.clip(z, -.0350, .0345)), .0125)) for z in np.linspace(L0, L1, 16)]
+
+    # the rind: the same outside, and a room with five ribs that reach in from the wall
+    KI = 30
+    ai = turn(KI)
+    rind = Shell()
+    rind.grid(P, SKIN)
+    I = []
+    zs = [-.0322, -.0320, -.0285, -.0215, -.0110, .0015, .0130, .0215, .0270, .0292, .0294]
+    for i, z in enumerate(zs):
+        r = (Rz(z) - .0042) * (0 if i in (0, 10) else .55 if i in (1, 9) else 1)
+        rib = np.clip(1 - WALLS(ai) / .34, 0, 1) ** .8
+        r = r * (1 - .52 * rib) * (1 + .02 * np.sin(ai * 7 + z * 200))
+        q = np.stack([np.cos(ai) * r, np.sin(ai) * r, np.full(KI, z)], -1)
+        q[:, :2] += lean(z) - [0, low]
+        I.append(q)
+    rind.grid(np.array(I), (.508, .508, .992, .992), True)
+
+    # the seeds: packed between the walls, their thin ends towards the wall they grew on
+    def free(p):
+        w, r = np.arctan2(p[:, 1], p[:, 0]), np.hypot(p[:, 0], p[:, 1])
+        side = np.sin(np.clip(WALLS(w), 0, 1) * np.pi / 5) * r
+        most = np.interp(p[:, 2], [-.030, .0265], [1, 1]) * (Rz(p[:, 2]) - .0082)
+        return (r < most) & (side > .0036) & (r > .0085) & (p[:, 2] > -.0280) & (p[:, 2] < .0245)
+    at_ = spread(92, 4, ([-R0, -R0, -.030], [R0, R0, .027]), free)
+    seeds = Shell()
+    r = np.random.default_rng(3)
+    for q in at_:
+        d = np.append(q[:2], .35 * q[2])
+        d /= np.linalg.norm(d)
+        d += r.normal(size=3) * .22
+        d /= np.linalg.norm(d)
+        x = np.cross(d, [0, 0, 1.0])
+        x /= np.linalg.norm(x)
+        y = np.cross(d, x)
+        big = r.uniform(.90, 1.10)
+        c = np.append(q[:2] + lean(q[2]) - [0, low], q[2])
+        G = []
+        w = turn(5) + r.uniform(0, 6)
+        for t, wide in ((-.0064, 0), (-.0036, .0039), (.0018, .0049), (.0058, 0)):
+            rr = wide * big * (1 + .10 * np.cos(2 * w + 1))
+            G.append(c + d * t * big + np.outer(np.cos(w) * rr, x) + np.outer(np.sin(w) * rr, y))
+        seeds.grid(np.array(G), (.762, .762, .988, .988))           # not where the stalks have their colour: those are no bodies of their own
+
+    # skin: a photo of a real one; darker and dry towards the crown
+    on = lum(raw('food_pomegranate-skin')) > .10
+    on[:480, :140] = False
+    on = ndimage.binary_erosion(on, iterations=8).astype(float)
+    c = quilt(read(folder('food_pomegranate-skin')), (.02, .02, .98, .98), 512, 256, 96, 5, on)
+    T, A = around()
+    Z = np.interp(T, run, [q[0] for q in prof])
+    in_crown = step(run[OUTER - 1], run[OUTER], T)
+    g = lum(c)
+    g = (g - g.mean()) / g.std()
+    c = c * [.92, .80, .74]
+    c = mix(c, hexc('#8a4a22') * L3(.85 + .14 * g), L3(step(.020, .036, Z + .004 * g + .003 * np.sin(A * 5)) * .55 * (T < run[OUTER])))
+    dry = mix(hexc('#4c2a17'), hexc('#a0683a'), L3(step(-1.8, 1.8, g + .8 * np.sin(A * 15 + g))))
+    c = mix(c, dry, L3(in_crown * .80))
+    c = mix(c, hexc('#2e1a10'), L3(step(run[14], run[16], T) * .85))
+    c = mix(c, hexc('#7a5a34'), L3(step(run[2], 0, T) * .7))
+    skin = size(c, S, S // 2)
+
+    # the cut: red seeds in five rooms, thin pale walls, a pale rind
+    n = 512
+    X, Y, s, w = raster(1.06, n)
+    v = at(fine('food_flour-close', 14), 60 + X * 190, 300 + Y * 190)
+    v = (v - v.mean()) / v.std()
+    pith = mix(hexc('#c9b98a'), hexc('#ece0b6'), L3(step(-2.0, 1.8, v)))
+    wall = WALLS(w + .05 * np.sin(s * 9))
+    near_wall = np.sin(np.clip(wall, 0, 1) * np.pi / 5) * s
+    room = (s < .875 + .012 * np.sin(w * 11)) & (near_wall > .030 + .014 * np.sin(s * 12 + 1)) & (s > .13)
+    pts = spread(74, 8, ([-1, -1], [1, 1]), lambda p: (np.hypot(p[:, 0], p[:, 1]) < .80) & (np.hypot(p[:, 0], p[:, 1]) > .20) &
+                 (np.sin(np.clip(WALLS(np.arctan2(p[:, 1], p[:, 0]) + .05 * np.sin(np.hypot(p[:, 0], p[:, 1]) * 9)), 0, 1) * np.pi / 5) * np.hypot(p[:, 0], p[:, 1]) > .085))
+    wx, wy = X + .012 * np.sin(Y * 31), Y + .012 * np.sin(X * 29)
+    d = np.sqrt((wx[..., None] - pts[:, 0]) ** 2 + (wy[..., None] - pts[:, 1]) ** 2)
+    two = np.partition(d, 1, axis=-1)[..., :2]
+    who = d.argmin(-1)
+    rim = (two[..., 1] - two[..., 0]) / 2                                         # 0 where two seeds touch
+    luck = r.uniform(size=74)[who]
+    e = two[..., 0]
+    seed_ = mix(hexc('#7d0c18'), hexc('#b81c28'), L3(step(0, .055, rim) * (.55 + .45 * luck)))
+    seed_ = mix(seed_, hexc('#d5404a'), L3(step(.030, .070, rim) * .55))
+    turn_ = np.arctan2(pts[who, 1], pts[who, 0])
+    qx = (wx - pts[who, 0]) * np.cos(turn_) + (wy - pts[who, 1]) * np.sin(turn_)
+    qy = -(wx - pts[who, 0]) * np.sin(turn_) + (wy - pts[who, 1]) * np.cos(turn_)
+    seed_ = mix(seed_, hexc('#e3a592'), L3(step(1.25, .75, np.hypot(qx / .042, qy / .024)) * .62))      # the hard pip in each
+    seed_ = mix(seed_, hexc('#f0b7ae'), L3(step(1.1, .6, np.hypot((qx + .028) / .016, (qy + .030) / .014)) * .7))
+    seed_ = mix(seed_, hexc('#4a0710'), L3(step(.016, .002, rim) * .75))
+    k = np.where(room[..., None] & (e < .125)[..., None], seed_, mix(pith, hexc('#d9a58e'), L3(step(.17, .12, e) * room * .7)))
+    k = mix(k, hexc('#d8c48c'), L3(step(.885, .915, s)))
+    k = mix(k, hexc('#8c1f1c'), L3(step(.950, .975, s)))
+    cut = size(k, 128, 128)
+
+    def seed_skin(sheet):
+        m = 60
+        yy, xx = np.meshgrid(np.linspace(0, 1, m), np.linspace(0, 1, m, endpoint=False), indexing='ij')
+        q = mix(hexc('#8f0f1c'), hexc('#c02331'), L3(step(.1, .8, yy + .16 * np.cos(xx * 2 * np.pi * 2))))
+        q = mix(q, hexc('#dd8c80'), L3(step(.22, .02, yy) * .8))                      # where it was grown on
+        q = mix(q, hexc('#ee9a96'), L3(step(.13, .04, np.hypot(way(xx * 2 * np.pi, 1.3) / 5.0, (yy - .62) * .8)) * .8))
+        q = mix(q, hexc('#5c0812'), L3(step(.80, 1.0, yy) * .6))
+        sheet[194:194 + m, 194:194 + m] = q
+        return sheet
+
+    # the empty rind: its cut is pale all through, its room has a small hollow for every seed that was in it
+    kr = mix(pith, hexc('#d8c48c'), L3(step(.885, .915, s) * .6))
+    kr = mix(kr, hexc('#8c1f1c'), L3(step(.950, .975, s)))
+
+    def inner(sheet):
+        m = 124
+        yy, xx = np.meshgrid(np.linspace(0, 1, m), np.linspace(0, 1, m, endpoint=False), indexing='ij')
+        f = at(fine('leather_wrinkled', 12), xx * 512, yy * 330)
+        q = mix(hexc('#c4b17c'), hexc('#ebdfb4'), L3(step(.75, 1.25, f)))
+        gx, gy = xx * 25, yy * 13
+        row = np.floor(gy)
+        cx = np.floor(gx + .5 * (row % 2))
+        ux, uy = gx + .5 * (row % 2) - cx - .5, gy - row - .5
+        dent = np.hypot(ux, uy)
+        there = step(.10, .30, WALLS(xx * 2 * np.pi)) * step(.0, .12, yy) * step(1.0, .9, yy)
+        q = mix(q, hexc('#a98a52'), L3(step(.50, .36, dent) * there * .55))
+        q = mix(q, hexc('#b0523f'), L3(step(.16, .05, dent) * there * .65))
+        q = mix(q, hexc('#c98f72'), L3(step(.35, .05, WALLS(xx * 2 * np.pi)) * .18))
+        sheet[130:130 + m, 130:130 + m] = q * L3(.86 + .14 * step(0, .3, yy) * step(1, .7, yy))
+        return sheet
+    whole.touch = seed_skin
+    rind.touch = inner
+    write('Pomegranate', whole, skin, cut, (L0, L1, spine))
+    write('Pomegranate_Rind', rind, skin, size(kr, 128, 128), (L0, L1, spine))
+    write('Pomegranate_Seeds', seeds, skin, cut, (L0, L1, spine))
+    os.remove(os.path.join(OUT, 'pomegranate_seeds.png'))                         # they are on the sheet of the whole one
+
+
 cucumber()
 aubergine()
+pomegranate()
 glb.save(os.path.join(OUT, 'salad.glb'))
 print('\n'.join(notes))

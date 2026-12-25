@@ -28,13 +28,14 @@ class Work:
 	var ops: PackedVector4Array
 	var hollow := false
 	var leaves := false
+	var bulky := 1.0
 	var arrays := []
 	var made := 0
 	var task := -1
 
 	func work() -> void:
 		var first := dice == null
-		dice = Dice.from_lump(lump, form, mid, leaves) if first else dice.twin()
+		dice = Dice.from_lump(lump, form, mid, leaves, bulky) if first else dice.twin()
 		dice.hollow = hollow or leaves
 		for o in ops:
 			var v := Vector3(o.x, o.y, o.z)
@@ -147,7 +148,8 @@ func _start(food: Food) -> void:
 	w.mid = food.mid
 	w.ops = food.ops.slice(food.ops_shown)
 	w.hollow = food.traits.get("hollow", false)
-	w.leaves = food.traits.get("leaves", false)
+	w.leaves = food.bunch()
+	w.bulky = food.bulky()
 	food.ops_shown = food.ops.size()
 	w.task = WorkerThreadPool.add_task(w.work, true, "chop")
 	_works[food.id] = w
@@ -178,8 +180,11 @@ func _show(id: int, w: Work) -> void:
 	if food == null or food.lump != w.lump or food.ops.is_empty():      # it is gone, or whole again
 		return
 	var tumble := Vector3(w.ops[-1].x, w.ops[-1].y, w.ops[-1].z).length() > SHAKE
+	if cuts.knocking.raining(food):                             # they come out of their rind first
+		cuts.knocking.above(food, w.dice)
+	else:
+		_moving[id] = [0.0, FALL if tumble else PART]
 	food.show_dice(w.dice, w.arrays, tumble)
-	_moving[id] = [0.0, FALL if tumble else PART]
 	if food.ops.size() > food.ops_shown:
 		_start(food)
 	if kitchen.host() and Morsels.at(kitchen):

@@ -3,7 +3,7 @@ extends "res://tests/tools.gd"
 
 
 func _all() -> Array:
-	return [_burst_and_crush, _held_it_cuts, _swept_up_whole, _crush_by_finger, _leaves_fall_apart, _leaves_by_finger, _off_the_bone, _bone_by_finger, _nothing_flies, _only_knocks]
+	return [_burst_and_crush, _held_it_cuts, _swept_up_whole, _crush_by_finger, _leaves_fall_apart, _leaves_by_finger, _off_the_bone, _bone_by_finger, _nothing_flies, _only_knocks, _knocked_empty, _every_piece]
 
 
 func _garlic() -> Food:
@@ -303,3 +303,88 @@ func _only_knocks() -> void:
 	await wait(0.4)
 	check("it comes down as far as the bone and no further", absf(low) < 0.002 and cut._top > bone.top() - 0.015, [low, cut._top - bone.top()])
 	check("and the bone stays whole", bone.cuts == 0 and k.get_node("Cuts").made == made and _all_of(bone.id).size() == 1)
+
+
+## a pomegranate: one cut, one click on each half, and its seeds lie there
+func _knocked_empty() -> void:
+	_room()
+	var p := k.make("pomegranate", k.new_id(), Transform3D(Basis(Vector3.UP, 1.2), Vector3(-0.40, Kitchen.TOP + 0.045, -0.47))) as Food
+	await wait(0.4)
+	await click(tool("knife").global_position)
+	await wait(0.8)
+	await click(p.global_transform * p.heart())
+	await wait(1.3)
+	var all := _all_of(p.id)
+	check("a click cuts it in two", all.size() == 2 and p.cuts == 1, all.size())
+	var knocking: Knocking = k.get_node("Cuts").knocking
+	check("both can be knocked on now", all.all(func(o: Food) -> bool: return knocking.can(o)))
+	var weight := p.volume()
+	await click(p.global_transform * p.heart())
+	await wait(0.2)
+	check("its other hand picks it up", knocking.time(p) > 0.0 and f.job == "smash", [knocking.time(p), f.job])
+	await wait(1.7)
+	all = _all_of(p.id)
+	var rind: Food = all.filter(func(o: Food) -> bool: return o.kind == "pomegranate_rind")[0] if all.size() == 3 else null
+	check("a heap of seeds and an empty rind", p.seeds and p.dice != null and p.dice.chips.size() >= 30 and rind != null, [all.size(), p.dice.chips.size() if p.dice else 0])
+	check("every seed is one, none was cut", p.dice.chips.all(func(c: Dice.Chip) -> bool: return Array(c.uv).all(func(u: Vector2) -> bool: return u.x > 0.0)))
+	check("nothing was added", p.volume() + rind.volume() < weight, [p.volume(), rind.volume(), weight])
+	check("the heap lies low on the board", p.top() - p.low() < 0.03 and p.low() < Kitchen.TOP + 0.035, [p.top() - p.low(), p.low() - Kitchen.TOP])
+	check("the rind lies beside it, not in it", Vector2(rind.global_position.x - p.global_position.x, rind.global_position.z - p.global_position.z).length() > 0.09 and rind.linear_velocity.length() < 0.05, rind.global_position - p.global_position)
+	check("the knife waits again", f.state == FlatHands.CARRY and not (f._job and f._job.busy()), f.state)
+	check("nothing more comes out of a rind", not knocking.can(rind))
+	var other: Food = all.filter(func(o: Food) -> bool: return o != p and o != rind)[0]
+	await click(other.global_transform * other.heart())
+	await wait(1.9)
+	all = _all_of(p.id)
+	check("the other half too", all.size() == 4 and other.seeds, all.size())
+	var from := (p if p.global_position.x < other.global_position.x else other).global_position
+	await look(Vector3(from.x - 0.09, Kitchen.TOP + 0.022, from.z))
+	f.grip = true
+	await wait(0.2)
+	await swipe(-0.45, 0.7)
+	f.grip = false
+	await wait(0.5)
+	check("a swipe takes the seeds up", p in f.hand().held.cargo and other in f.hand().held.cargo, f.hand().held.cargo.map(func(o: Item) -> String: return o.kind))
+	check("and leaves the empty peels lying", f.hand().held.cargo.size() == 2 and all.all(func(o: Food) -> bool: return o.seeds or o.carrier == null and o.global_position.y > Kitchen.TOP), f.hand().held.cargo.size())
+	await click(thing("pot").global_position + Vector3.UP * 0.1)
+	await wait(1.6)
+	check("a click tips the seeds into the pot", p.inside == thing("pot") and other.inside == thing("pot"), p.inside)
+	await click(rind.global_transform * rind.heart())
+	await wait(1.4)
+	check("a click on a peel takes it up", rind in f.hand().held.cargo, f.hand().held.cargo.size())
+
+
+## held instead of clicked it is sliced, and what is sliced can still be knocked on. Whatever the cuts were, no seed gets lost or comes twice
+func _every_piece() -> void:
+	_room()
+	var cuts: Node = k.get_node("Cuts")
+	var whole: int = Foods.body("pomegranate", "Pomegranate_Seeds").islands().size()
+	for turn: float in [0.0, 0.6, 1.57, 2.4]:
+		var p := k.make("pomegranate", k.new_id(), Transform3D(Basis(Vector3.UP, turn), Vector3(-0.40, Kitchen.TOP + 0.045, -0.47))) as Food
+		await wait(0.2)
+		check("a whole one keeps its seeds", not cuts.knocking.can(p))
+		cuts.part(p, Vector3(1, 0.2, 0.1).normalized(), p.global_transform * p.heart() + Vector3(0.012, 0, 0))
+		cuts.part(p, Vector3(0.1, 0.3, 1).normalized(), p.global_transform * p.heart())
+		var sum := 0
+		for o: Food in _all_of(p.id):
+			var sides := Knocking.open_sides(o.lump)
+			sum += Knocking.seeds_in("pomegranate", sides).islands().size()
+			var r := Knocking.rind_in("pomegranate", sides)
+			check("the rind is a closed body, smaller than the piece", r.volume > 1e-6 and r.volume < o.volume(), [r.volume, o.volume()])
+			check("knocking on it works", cuts.knocking.open(o, Vector3.RIGHT, Vector3.BACK))
+		check("all seeds are there", sum == whole, "%d of %d" % [sum, whole])
+		await wait(1.6)
+		for o: Food in _all_of(p.id):
+			k.vanish(o)
+	_room()
+	var q := k.make("pomegranate", k.new_id(), Transform3D(Basis(Vector3.UP, 1.2), Vector3(-0.40, Kitchen.TOP + 0.045, -0.47))) as Food
+	await wait(0.4)
+	await click(tool("knife").global_position)
+	await wait(0.8)
+	await look(q.global_transform * q.heart() + Vector3(0.03, 0.02, 0))
+	f.grip = true
+	await wait(0.3)
+	await swipe(0.25, 2.4)
+	f.grip = false
+	await wait(0.6)
+	check("held, it is sliced", _all_of(q.id).size() > 3 and not _all_of(q.id).any(func(o: Food) -> bool: return o.seeds), _all_of(q.id).size())
