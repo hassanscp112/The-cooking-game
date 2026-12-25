@@ -34,7 +34,7 @@ static var ALL := {
 }
 
 static func _static_init() -> void:
-	ALL.merge(Plugs.lines("foods"))
+	Plugs.add_to(ALL, "foods")
 
 
 const LOOK := preload("res://cutting/food.gdshader")

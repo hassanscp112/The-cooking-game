@@ -607,7 +607,8 @@ func _a_player() -> void:
 			k.flat.walk = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1))
 			await wait(rng.randf_range(0.2, 0.8))
 			k.flat.walk = Vector2.ZERO
-		var it: Item = k.items[rng.randi() % k.items.size()]
+		var all := k.items.filter(func(x: Item) -> bool: return not x.kind.begins_with("big"))      # not the big pot over there: nothing there can fall off the cart
+		var it: Item = all[rng.randi() % all.size()]
 		if rng.randf() < 0.7:
 			await look(it, Vector3(0, 0.03, 0), rng.randf_range(0.08, 0.3))
 		else:
@@ -621,7 +622,7 @@ func _a_player() -> void:
 		for o in k.items:
 			if not o.global_position.is_finite():
 				check("everything stays somewhere", false, o.kind)
-			elif o.global_position.y < k.top_at(Vector2(o.global_position.x, o.global_position.z)) - 0.1 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and not o.shelved and not o is Bucket and not o is Trug and o.home.origin.y > 0.6:      # the axe belongs down there, and one may put a basket down
+			elif o.global_position.y < k.top_at(Vector2(o.global_position.x, o.global_position.z)) - 0.1 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and not o.shelved and not o is Bucket and not o is Trug and o.home.origin.y > 0.6:
 				low += 1
 				fell[o.kind + str(o.id)] = o.global_position
 	check("clicking around for a while knocks next to nothing off the cart", low < 12, [low, fell])

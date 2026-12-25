@@ -13,6 +13,7 @@ static var _grid: AStarGrid2D
 static var _circles: Array[Vector3] = []         # x, z, radius
 static var _bars := []                           # [from, to, radius]
 static var _more: Array[Vector3] = []            # from the kitchen
+static var _tables: Array[Table] = []            # and its tables, those on this side of the cart
 
 
 ## the seats as a traveler needs them: at (where its feet are when it sits), stand (before the log), face, high (above its feet)
@@ -34,6 +35,20 @@ static func height(p: Vector3) -> float:
 ## in through the East gate, down the road and up to the camp; and on along the road, out through the West gate
 static func way_in() -> Array:
 	return _road("East") + _path_in()
+
+
+## what is left of it for somebody who is already on it. Nothing if it isn't on the road any more
+static func rest_of_way_in(from: Vector3) -> Array:
+	var road := way_in()
+	var p := Vector2(from.x, from.z)
+	var best := 1.5
+	var next := road.size()
+	for i in road.size() - 1:
+		var far := Geometry2D.get_closest_point_to_segment(p, Vector2(road[i].x, road[i].z), Vector2(road[i + 1].x, road[i + 1].z)).distance_to(p)
+		if far < best:
+			best = far
+			next = i + 1
+	return [] if p.distance_to(Vector2(road[-1].x, road[-1].z)) < 1.0 else road.slice(next)
 
 
 static func way_out() -> Array:
@@ -84,9 +99,10 @@ static func _near(line: Array, p: Vector2) -> int:
 
 
 ## what the kitchen puts in the way (x, z, radius), when a new station is there
-static func avoid(blocks: Array[Vector3]) -> void:
-	if blocks != _more:
+static func avoid(blocks: Array[Vector3], tables: Array[Table] = []) -> void:
+	if blocks != _more or tables.size() != _tables.size():
 		_more = blocks.duplicate()
+		_tables = tables.duplicate()
 		_circles.clear()
 		_bars.clear()
 		_grid = null
@@ -121,6 +137,11 @@ static func _read() -> void:
 		var y := Vector2(b.b[0], b.b[2])
 		if all.has_point(x) or all.has_point(y):
 			_bars.append([x, y, float(b.r)])
+	for t in _tables:
+		if t.spot and is_instance_valid(t) and all.has_point(t.at):
+			var r := minf(t.half.x, t.half.y)
+			var long := t.half - Vector2(r, r)
+			_bars.append([t.out(-long), t.out(long), r])
 
 
 static func _net() -> AStarGrid2D:

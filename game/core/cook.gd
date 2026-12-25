@@ -216,6 +216,13 @@ func after(dt: float) -> void:
 		Sfx.play("step", Vector3(place.x, 0.05, place.y), 0.8 if local else 1.0)
 
 
+## what a friend drinks from is close before their own eyes. Seen from outside that is deep in the hood, so it is drawn at its edge.
+## `palm` where the hand has it; how far it has to come out
+func out_of_hood(palm: Vector3) -> Vector3:
+	var p := facing().inverse() * (palm - head)
+	return facing() * Vector3(0, 0, -0.07) * smoothstep(0.24, 0.17, Vector2(p.x, p.y + 0.08).length()) * smoothstep(-0.30, -0.20, p.z)
+
+
 func _follow_news(dt: float) -> void:
 	if news.is_empty():
 		return
