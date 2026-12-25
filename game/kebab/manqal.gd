@@ -173,6 +173,11 @@ func eaten_from(thing: Item, share: float) -> void:
 	wraps.eaten_from(thing, share)
 
 
+## what a traveler's fingers take off a plate, see travelers/ware.gd
+func handful(plate: Item) -> Node3D:
+	return wraps.handful(plate)
+
+
 ## is this point of the world over the trough or at the grips? Gives its place in here, or INF
 func spot(hit: Dictionary) -> Vector3:
 	if not here or hit.is_empty():

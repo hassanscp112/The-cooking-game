@@ -44,6 +44,7 @@ var _skin: Image
 var _skin_tex: ImageTexture
 var _new_shape := true
 var _new_skin := true
+var _end := 9.0                  # the tip is bitten off from here
 static var _net: ArrayMesh
 
 
@@ -474,9 +475,20 @@ func judge() -> Dictionary:
 ## `share` of it is gone, eaten from the tip or from the other end
 func bitten(share: float, from_tip := true) -> void:
 	var s := span()
+	_end = lerpf(s.y, s.x, share) if from_tip else s.y
 	var cut := lerpf(s.y, s.x, share) if from_tip else lerpf(s.x, s.y, share)
 	paint.set_shader_parameter("bitten", Vector2(-9.0, 9.0) if share <= 0.0 else Vector2(-9.0, cut) if from_tip else Vector2(cut, 9.0))
 	visible = share < 0.999 and not bare()
+
+
+## how far it still reaches towards its tip
+func end() -> float:
+	return minf(_end, span().y)
+
+
+## all of it but this stretch is gone: a bit between somebody's fingers
+func only(from: float, to: float) -> void:
+	paint.set_shader_parameter("bitten", Vector2(from, to))
 
 
 func heat(now: float) -> float:

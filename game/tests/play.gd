@@ -349,6 +349,17 @@ func _do(c: String) -> void:
 					main.kitchen.remove_item(it.id)
 		"bare":                                             # nothing but the picture: no dot, no words
 			main.hud.visible = false
+		"eater":                                            # eater AROUND UP FAR: looks at what the first traveler has in its hands, 0 0 is straight from the front
+			for t: Traveler in main.kitchen.get_node("Guests").who.values():
+				var at := t.bowl.global_position + Vector3.UP * 0.06 if is_instance_valid(t.bowl) else t.global_position + Vector3.UP * 1.2
+				var way := t.global_basis.orthonormalized() * Basis(Vector3.UP, deg_to_rad(float(w[1]))) * Basis(Vector3.RIGHT, -deg_to_rad(float(w[2]))) * Vector3.BACK
+				main.title_cam.fov = 40
+				main.set_process(false)
+				main.title_cam.make_current()
+				main.view.use_camera(main.title_cam)
+				main.title_cam.look_at_from_position(at + way * float(w[3]), at)
+				print("EATER %s has %s, %.2f gone, face %s" % [t.state, t.bowl.kind if is_instance_valid(t.bowl) else "nothing", Ware.eaten(t.bowl) if is_instance_valid(t.bowl) else 0.0, t.face.shown])
+				break
 		"mycam":
 			main.set_process(true)
 			main.kitchen.my_cook().camera.make_current()
