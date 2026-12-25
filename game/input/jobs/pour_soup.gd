@@ -83,6 +83,7 @@ func _over(tip: float, place := Vector3.INF) -> Transform3D:
 	var it := f.hand().held
 	var see := f.cook.facing()
 	var h := Hollow.of(it)
+	var brim := h.brim if h else Vector2(it.round_part(), it.card.solid[0].wall[-1][1] if it.card.solid[0].has("wall") else 0.05)      # wood holds rice, but no soup
 	var level: Basis
 	var to: Vector3                                          # which way it runs out
 	if it.kind == "ladle":                                   # rolled over its side, towards you: the stream falls in front of it
@@ -105,7 +106,7 @@ func _over(tip: float, place := Vector3.INF) -> Transform3D:
 		level = Basis(Vector3.UP, 0.32) * level
 	to = to.normalized()
 	var b := Basis(Vector3.UP.cross(to).normalized(), tip) * level
-	var lip := b * (level.inverse() * to * h.brim.x + Vector3.UP * h.brim.y)
+	var lip := b * (level.inverse() * to * brim.x + Vector3.UP * brim.y)
 	if place != Vector3.INF:
 		return Transform3D(b, place - lip)
 	var there := _on.global_position + (_aim - to * 0.05 if _aim != Vector3.INF else -to * minf(0.045, _on.round_part() * 0.5))
