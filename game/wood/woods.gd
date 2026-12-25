@@ -5,7 +5,7 @@ extends Acts
 ## Playing together: whoever strikes decides, and tells the others "this piece, this line, these two new numbers, this is where they go".
 ## Everybody splits their own copy the same way. A stack or an armful is a list of shapes; only its changes are told.
 
-const AXE := 39900                           # numbers of the tools, the same for everybody; nobody else gives these away
+const AXE := 39500                           # numbers of the tools, the same for everybody; nobody else gives these away
 const LEAST := 0.095                         # what is thicker than this stays on the block for the next stroke, metres
 const TALL := 0.332                          # the block's top over the ground
 const ROUND := 0.262

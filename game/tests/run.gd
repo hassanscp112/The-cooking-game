@@ -601,6 +601,7 @@ func _a_player() -> void:
 	rng.seed = 4                                             # with 3 they pour out the bowl of nuts beside the cart, which is their right
 	await stand(0.0)
 	var low := 0
+	var fell := {}
 	for turn in 60:
 		if rng.randf() < 0.15:
 			k.flat.walk = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1))
@@ -621,9 +622,10 @@ func _a_player() -> void:
 		for o in k.items:
 			if not o.global_position.is_finite():
 				check("everything stays somewhere", false, o.kind)
-			elif o.global_position.y < 0.6 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and o.home.origin.y > 0.6:      # the bucket and the axe belong down there
+			elif o.global_position.y < 0.6 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and o.home.origin.y > 0.6 and not o is Trug:      # the bucket and the axe belong down there, and one may put a basket down
 				low += 1
-	check("clicking around for a while knocks next to nothing off the cart", low < 12, low)
+				fell[o.kind + str(o.id)] = o.global_position
+	check("clicking around for a while knocks next to nothing off the cart", low < 12, [low, fell])
 	for h in k.my_cook().hands:
 		check("no hand is stuck in a job", k.flat.state in [FlatHands.FREE, FlatHands.CARRY], k.flat.state)
 	if held():

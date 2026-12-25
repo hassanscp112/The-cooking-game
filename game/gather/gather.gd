@@ -8,8 +8,8 @@ extends Acts
 const FILE := "res://gather/gather.glb"
 const PAINT := "res://gather/gather.png"
 const SHAPES := preload("res://gather/shapes.gd")
-const TRUGS := [39910, 39911]                # their numbers, the same for everybody; nobody else gives these away
-const HOOKS := [[Vector3(1.575, 1.42, -0.63), 90.0], [Vector3(-1.575, 1.42, -0.63), -90.0]]      # outside on the two posts on the cooks' side
+const TRUGS := [39510, 39511]                # their numbers, the same for everybody; nobody else gives these away
+const HOOKS := [[Vector3(1.575, 1.42, -0.63), 90.0], [Vector3(1.575, 1.42, 0.63), 90.0]]      # outside on the two posts at the end where no tea is made
 const PEG := 0.232                           # so far out on its hook a basket hangs
 const REACH := 0.17                          # a plant counts as aimed at when it is this near to the line of sight, metres
 
@@ -21,6 +21,11 @@ const HERE := [
 ]
 const NAMES := {"dip": "chanterelle", "garlic": "wild_garlic"}       # what the map calls it
 const TRUNK := {at = Vector2(-10.9, 7.9), spots = [Vector3(-9.6, 9.0, 0), Vector3(-9.95, 8.6, 0), Vector3(-10.3, 8.25, 0), Vector3(-10.7, 7.9, 0), Vector3(-11.05, 7.5, 0), Vector3(-11.4, 7.1, 0)]}      # the big fallen trunk beside the camp
+
+const LIFT := {"Wild_Mint": 0.85, "Wild_Wild_Garlic": 0.85, "Wild_Sorrel": 0.60, "Sumac_Bush": 0.85, "Clods": 0.62, "Mound": 0.50}
+
+## on the trunks the storm has blown over
+const STORM := {at = Vector2(24.4, -6.0), spots = [Vector3(21.9, -7.9, 0), Vector3(22.9, -7.3, 0), Vector3(25.8, -5.3, 0), Vector3(26.9, -6.0, 0), Vector3(23.0, -3.7, 0), Vector3(24.6, -2.6, 0), Vector3(26.8, -2.6, 0)]}
 
 static var _models := {}
 
@@ -64,7 +69,9 @@ static func wild(part: String, kind: String) -> Dictionary:
 		var s := ShaderMaterial.new()
 		s.shader = load("res://gather/wild.gdshader")
 		s.set_shader_parameter("paint", load(Foods.ALL[kind].paint if kind else PAINT))
-		s.set_shader_parameter("sway", 0.0 if part == "Mound" else 0.02 if kind == "" else 0.06)
+		s.set_shader_parameter("sway", 0.0 if part in ["Mound", "Clods"] else 0.02 if kind == "" else 0.06)
+		s.set_shader_parameter("leafy", 0.0 if part == "Clods" else 0.4 if part == "Mound" else 1.0)
+		s.set_shader_parameter("lift", LIFT.get(part, 1.0))
 		_models[part] = {mesh = shape(part), mat = s, mid = Vector3(0, 0.055, 0)}
 	return _models[part]
 
@@ -100,7 +107,7 @@ func _ready() -> void:
 		t._t = 9.0
 	for g: Dictionary in Clearing.camp().get("gather", HERE):
 		var kind: String = NAMES.get(g.kind, g.kind)
-		if not WildPatch.GROWS.has(kind) or kind in ["truffle", "walnut"]:
+		if not WildPatch.GROWS.has(kind):
 			continue
 		var spots: Array[Vector3] = []
 		if g.has("spots"):
@@ -111,10 +118,37 @@ func _ready() -> void:
 				var p := Vector2(g.at[0], g.at[1]) + Vector2.from_angle(i * 2.39996) * sqrt((i + 0.5) / 9.0) * float(g.r)
 				spots.append(Vector3(p.x, p.y, 0.1))
 		_patch(kind, Vector2(g.at[0], g.at[1]), float(g.r) + 0.3, spots)
-	var trunk: Array[Vector3] = []
-	trunk.assign(TRUNK.spots)
-	_patch("oyster_mushroom", TRUNK.at, 1.8, trunk)
+	var on_it: Array[Vector3] = []
+	on_it.assign(TRUNK.spots)
+	_patch("oyster_mushroom", TRUNK.at, 1.8, on_it)
+	if Clearing.camp().bars.size() > 12:                     # and where the storm has blown trees down
+		var blown: Array[Vector3] = []
+		blown.assign(STORM.spots)
+		_patch("oyster_mushroom", STORM.at, 4.0, blown)
 	_new_day.call_deferred()
+
+
+## the tree that stands nearest to this place: x, z, how thick
+static func trunk(p: Vector2) -> Vector3:
+	var best := Vector3(p.x, p.y, 0.5)
+	var near := 6.0
+	for r: Array in Clearing.camp().circles:
+		var d := p.distance_to(Vector2(r[0], r[1]))
+		if r[2] > 0.5 and d < near:
+			near = d
+			best = Vector3(r[0], r[1], r[2])
+	return best
+
+
+static func of(n: Node) -> Gather:
+	return n.get_parent() as Gather
+
+
+## this material is lit like the forest from now on, hour by hour
+func light(m: ShaderMaterial) -> void:
+	for n in kitchen.get_parent().get_children():
+		if n is Clearing:
+			n.night.lit(m)
 
 
 func _hook(h: Array) -> void:
@@ -172,6 +206,10 @@ func _new_day() -> void:
 	var d := kitchen.get_node_or_null("Day")
 	if d and d.has_signal("dawned") and not d.dawned.is_connected(dawned):
 		d.dawned.connect(dawned)
+	for k: String in _models:
+		var m: Material = _models[k].mat
+		if m is ShaderMaterial and m.shader.resource_path.ends_with("wild.gdshader"):
+			light(m)
 	grow(day)
 
 
@@ -242,6 +280,13 @@ func plant_near(at: Vector3, round_: float, feet: Vector2) -> Array:
 	return best
 
 
+## a place to put your hand, no thing
+func point_at(p: Vector3) -> void:
+	aimed = [-1, -1]
+	knob.skin.visible = false
+	knob.global_position = p
+
+
 ## shows the plant you aim at as something to take
 func show_knob(p: int, i: int) -> void:
 	if aimed == [p, i] and knob.skin.visible:
@@ -251,8 +296,12 @@ func show_knob(p: int, i: int) -> void:
 	knob.global_transform = w.plants[i]
 	knob.skin.mesh = w.look().mesh
 	knob.skin.material_override = w.look().mat
+	if w.closed(i):
+		knob.skin.mesh = wild("Clods", "").mesh
+		knob.skin.material_override = wild("Clods", "").mat
+		knob.global_transform = w._clods[i].global_transform
 	knob.skin.scale = Vector3.ONE * 1.004
-	knob.skin.visible = true
+	knob.skin.visible = not w.closed(i) or w.open[i] == 0
 
 
 # ---------------------------------------------------------------- your hand at a plant: only you see that
@@ -318,9 +367,53 @@ func _still(p: int, i: int) -> bool:
 	return p >= 0 and p < patches.size() and i >= 0 and i < patches[p].there.size() and patches[p].there[i] == 1
 
 
+## one clod of dry earth away
+func _do_dig(_who: int, p: int, i: int, d: int) -> void:
+	if d == day and _still(p, i):
+		patches[p].dig(i)
+		Sfx.play("scrape", patches[p].plants[i].origin, 0.7, randf_range(0.9, 1.15))
+
+
+## somebody shoves the walnut tree, for the `n`th time today
+func _may_shake(_who: int, p: int, _from: Vector2, n: int, d: int) -> bool:
+	return d == day and p >= 0 and p < patches.size() and n == patches[p].shakes.size()
+
+
+func _do_shake(who: int, p: int, from: Vector2, n: int, d: int) -> void:
+	if not _may_shake(who, p, from, n, d):
+		return
+	patches[p].shake(from)
+	var t := Gather.trunk(patches[p].at)
+	Sfx.play("tree_thud", Vector3(t.x, 1.4, t.y), 0.9)
+	Sfx.play("leaves_shake", Vector3(t.x, 4.0, t.y), 0.8)
+
+
+## a nut on its way down: does it fall into somebody's basket? The host decides
+func catches(w: WildPatch, a: Dictionary, p: Vector3, was: float) -> bool:
+	if not kitchen.host():
+		return false
+	for t in trugs():
+		var rim := t.global_transform * Vector3(0, Trug.BRIM, 0)
+		if was > rim.y and a.y <= rim.y and Vector2(p.x - rim.x, p.z - rim.z).length() < 0.28 and t.room(w.kind):
+			act("caught", [w.number, a.i, t.id, day])
+			return true
+	return false
+
+
+func _do_caught(_who: int, p: int, i: int, id: int, d: int) -> void:
+	if d != day or p >= patches.size() or i >= patches[p].there.size():
+		return
+	patches[p].caught(i)
+	var t := kitchen.thing(id) as Trug
+	if t:
+		var e := t.add(patches[p].kind)
+		t.landed(e)
+		Sfx.play("into_trug", t.global_position, 0.8, 1.1)
+
+
 ## out of the ground, into a basket
 func _may_pick(_who: int, p: int, i: int, id: int, _d: int) -> bool:
-	return _still(p, i) and kitchen.thing(id) is Trug
+	return _still(p, i) and not patches[p].closed(i) and kitchen.thing(id) is Trug
 
 
 func _do_pick(who: int, p: int, i: int, id: int, d: int) -> void:
@@ -345,7 +438,7 @@ func _out(who: int, p: int, i: int) -> void:
 
 ## and one into the bare hand
 func _may_pluck(_who: int, p: int, i: int, _new: int, _d: int) -> bool:
-	return _still(p, i)
+	return _still(p, i) and not patches[p].closed(i)
 
 
 func _do_pluck(who: int, p: int, i: int, new: int, d: int) -> void:
@@ -502,14 +595,56 @@ func _exit_tree() -> void:
 
 # ---------------------------------------------------------------- friends who come later
 
+# ---------------------------------------------------------------- strewing the leaves of a bunch, see strew/strew.gd
+
+## what hangs on a bunch, in grams, and how it falls
+const LEAVES := {
+	mint = {dry = "mint", grain = "leaf", pinch = 4.0, dust = Color(0.20, 0.42, 0.14), grams = 14.0},
+	thyme = {dry = "thyme", grain = "leaf", pinch = 2.0, dust = Color(0.36, 0.47, 0.26), grams = 9.0},
+	sumac = {dry = "sumac", grain = "powder", pinch = 2.0, dust = Color(0.52, 0.11, 0.12), grams = 10.0},
+}
+
+
+func strews(it: Item) -> Dictionary:
+	if not LEAVES.has(it.kind) or it is Food and it.cuts > 0:
+		return {}
+	var l: Dictionary = LEAVES[it.kind].duplicate()
+	l.left = float(it.get_meta("leaves", l.grams))
+	return l
+
+
+func strewed(it: Item, grams: float) -> void:
+	if not LEAVES.has(it.kind):
+		return
+	var all: float = LEAVES[it.kind].grams
+	var was: float = it.get_meta("leaves", all)
+	it.set_meta("leaves", was - grams)
+	if was - grams <= 0.001:
+		kitchen.vanish.call_deferred(it)
+	elif ceili(was / all * 6.0) != ceili((was - grams) / all * 6.0):
+		act("thin", [it.id, was - grams])
+
+
+## a bunch has only so many leaves left: it gets thinner
+func _do_thin(_who: int, id: int, left: float) -> void:
+	var it := kitchen.thing(id)
+	if it and LEAVES.has(it.kind):
+		it.set_meta("leaves", left)
+		var s := lerpf(0.45, 1.0, clampf(left / LEAVES[it.kind].grams, 0.0, 1.0))
+		it.skin.scale = Vector3(s, s, 1) if it.kind != "sumac" else Vector3(s, 1, s)
+
+
 func pack() -> Dictionary:
-	return {day = day, there = patches.map(func(p: WildPatch) -> PackedByteArray: return p.there)}
+	return {day = day, all = patches.map(func(p: WildPatch) -> Array: return [p.there, p.open, p.shakes])}
 
 
 func unpack(w: Dictionary) -> void:
 	grow(int(w.day))
-	for i in mini(patches.size(), w.there.size()):
-		var t: PackedByteArray = w.there[i]
+	for i in mini(patches.size(), w.all.size()):
+		for from: Vector2 in w.all[i][2]:
+			patches[i].shake(from, true)
+		var t: PackedByteArray = w.all[i][0]
 		if t.size() == patches[i].there.size():
 			patches[i].there = t.duplicate()
+			patches[i].open = (w.all[i][1] as PackedByteArray).duplicate()
 			patches[i].draw()

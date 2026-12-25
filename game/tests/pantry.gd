@@ -57,12 +57,12 @@ func _putting_back() -> void:
 func _on_the_ground() -> void:
 	var it: Item = await from_crate("carrot")
 	var id := it.id
-	await stand(-3.0, 1.9, Vector3(-4.5, 0.0, 1.9))
+	await stand(-1.0, 1.9, Vector3(-1.6, 0.0, 3.2))
 	await click()
 	await wait(4.5)
 	check("what falls on the ground is gone, there are more", k.thing(id) == null)
 	var old := thing("carrot", 0) as Food
-	old.global_position = Vector3(-3.0, 0.3, 2.2)
+	old.global_position = Vector3(-1.6, 0.3, 2.2)
 	old.sleeping = false
 	await wait(3.5)
 	check("what lay on the table from the start comes home", is_instance_valid(old) and old.global_position.y > 0.9)

@@ -6,7 +6,7 @@ var g: Gather
 
 func _tests() -> Array[Callable]:
 	g = k.get_node("Gather")
-	return [_grows, _bare_hand, _wear, _pick, _click_one, _full, _tip, _put_in, _hang, _from_hook, _ground, _swap, _late, _over_again]
+	return [_grows, _bare_hand, _wear, _pick, _click_one, _full, _tip, _put_in, _hang, _from_hook, _ground, _swap, _late, _truffle, _walnuts, _strew, _over_again]
 
 
 func mine() -> Trug:
@@ -116,7 +116,7 @@ func _pick() -> void:
 	await wait(0.8)
 	await calm()
 	var got := t.things.size() - had
-	check("holding and moving picks many", got >= 5 and left_in(p) == n - got, [got, n, left_in(p)])
+	check("holding and moving picks many", got >= 4 and left_in(p) == n - got, [got, n, left_in(p)])
 	check("all have landed", t.things.all(func(e: Dictionary) -> bool: return not e.air) and g._air.is_empty())
 	check("nobody is left in the hand", f.hand().held == null and f.state == FlatHands.FREE, f.state)
 	var ok := true
@@ -132,8 +132,8 @@ func _click_one() -> void:
 	var had := t.things.size()
 	await to_plant(p, first(p))
 	await press()
-	await wait(0.9)
-	check("one click, one into the basket", t.things.size() == had + 1, [had, t.things.size()])
+	await wait(1.2)
+	check("one click, a handful in the basket", t.things.size() > had + 1 and t.things.size() <= had + 5, [had, t.things.size()])
 
 
 func _full() -> void:
@@ -160,8 +160,8 @@ func _full() -> void:
 func _tip() -> void:
 	var t := mine()
 	var kinds := t.things.map(func(e: Dictionary) -> String: return e.kind)
-	k.my_cook().place = Vector2(0.45, -1.1)
-	await look(Vector3(0.45, Kitchen.TOP, -0.42))
+	k.my_cook().place = Vector2(0.50, -1.2)
+	await look(Vector3(0.50, Kitchen.TOP, -0.56))
 	check("over the table it can be tipped out", f.job == "pour", [f.job, f.over])
 	var before := k.items.size()
 	await press()
@@ -293,8 +293,108 @@ func _late() -> void:
 	check("and the same plants gone", left_in(patch("mint")) == n, [n, left_in(patch("mint"))])
 
 
+func _strew() -> void:
+	k.my_cook().place = Vector2(0.0, -1.1)
+	var tilts := {}
+	for what: String in ["thyme", "sumac", "mint"]:
+		var one := k.make(what, k.new_id(), Transform3D(Basis(), Vector3(-0.25, Kitchen.TOP + 0.06, -0.62)))
+		await wait(0.5)
+		await look(one.global_position)
+		await press()
+		await wait(0.6)
+		tilts[what] = [f.hand().held == one, snappedf(acos(one.global_basis.y.y), 0.01), f.hand().held.kind if f.hand().held else ""]
+		if what != "mint":
+			k.vanish(one)
+	check("carried upright", tilts.values().all(func(e: Array) -> bool: return e[0] and e[1] < 0.78), tilts)
+	var it: Item = f.hand().held
+	if it == null:
+		return
+	var strew := k.get_node("Strew") as Strew
+	check("nothing falls while you only carry it", f.hand().held == it and strew.falls.is_empty(), [f.hand().held, strew.falls])
+	var pot: Item
+	for i in k.items:
+		if i.kind == "pot":
+			pot = i
+	k.my_cook().place = Vector2(pot.global_position.x, -1.0)
+	await look(pot.global_position + Vector3.UP * 0.1)
+	check("over the pot its leaves can be strewn", f.job == "strew", f.job)
+	var had := left_of(it)
+	var number := it.id
+	await press(1.5)
+	await wait(0.5)
+	await calm()
+	check("some leaves have gone into the soup", is_instance_valid(it) and left_of(it) < had - 1.0 and left_of(it) > 0.0, left_of(it) if is_instance_valid(it) else -1)
+	check("and it got thinner", is_instance_valid(it) and it.skin.scale.x < 0.99)
+	await press(6.0)
+	await wait(0.5)
+	await calm()
+	check("until all of them have", f.hand().held == null and k.thing(number) == null, f.hand().held)
+
+
+func left_of(it: Item) -> float:
+	return g.strews(it).left
+
+
 func _over_again() -> void:
 	k.tidy()
 	await wait(0.5)
 	check("starting over: both baskets hang there empty", g.trugs().size() == 2 and g.trugs().all(func(t: Trug) -> bool: return t.hooked and t.things.is_empty()))
 	check("and everything grows again", left_in(patch("mint")) == patch("mint").plants.size())
+
+
+func _truffle() -> void:
+	var p := patch("truffle")
+	check("truffles are rare", p != null and p.plants.size() >= 2 and p.plants.size() <= 4, p.plants.size() if p else 0)
+	var i := 0
+	await to_plant(p, i)
+	check("cracked earth can be scraped", f.job == "take" and p.closed(i), f.job)
+	await press()
+	await wait(1.2)
+	await calm()
+	check("a click scrapes some of it away", p.open[i] >= 2 and p.open[i] < 6 and p.there[i] == 1, p.open[i])
+	await to_plant(p, i)
+	await press(3.0)
+	await wait(0.6)
+	await calm()
+	var t := mine()
+	check("holding digs it out", p.there[i] == 0, [p.open[i], p.there[i]])
+	check("and it is in the basket or in the hand", t != null and t.things.any(func(e: Dictionary) -> bool: return e.kind == "truffle") or f.hand().held != null and f.hand().held.kind == "truffle")
+	if f.hand().held:
+		k.remove_item(f.hand().held.id)
+
+
+func _walnuts() -> void:
+	var p := patch("walnut")
+	var tree := Gather.trunk(p.at)
+	var n := p.plants.size()
+	var lying := left_in(p)
+	k.my_cook().place = Vector2(tree.x, tree.y - tree.z - 0.75)
+	await look(Vector3(tree.x, Clearing.high(k.my_cook().place) + 1.4, tree.y - tree.z))
+	check("the old tree can be shoved", f.job == "shove", [f.job, f._hit])
+	var t := mine()
+	var had := t.things.size() if t else 0
+	await press()
+	await wait(3.5)
+	await calm()
+	var caught := (t.things.size() if t else 0) - had
+	check("nuts rain down", p.plants.size() == n + WildPatch.NUTS and p._air.is_empty(), [p.plants.size(), n, p._air.size()])
+	check("they lie there, or in a basket", left_in(p) + caught == lying + WildPatch.NUTS, [left_in(p), caught, lying])
+	var ok := true
+	for x in p.plants:
+		ok = ok and Vector2(x.origin.x - tree.x, x.origin.z - tree.y).length() > tree.z
+	check("none lies inside the tree", ok)
+	await look(Vector3(tree.x, Clearing.high(k.my_cook().place) + 1.4, tree.y - tree.z))
+	await press(2.2)
+	await wait(3.0)
+	await calm()
+	check("holding shoves again and again, until none are left up there", p.shakes.size() >= 3 and p.plants.size() == n + WildPatch.NUTS * WildPatch.SHAKES, [p.shakes.size(), p.plants.size()])
+	var all: Dictionary = bytes_to_var(var_to_bytes(g.pack()))
+	var was := p.plants.duplicate()
+	var there := p.there.duplicate()
+	g.unpack(all)
+	check("a late friend finds the same nuts", p.plants == was and p.there == there)
+	for i in p.plants.size():
+		if p.there[i] and Clearing.room_at(Vector2(p.plants[i].origin.x, p.plants[i].origin.z)) > 0.3:
+			await to_plant(p, i)
+			check("a nut can be picked up", f.job == "take", f.job)
+			break

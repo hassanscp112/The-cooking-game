@@ -252,6 +252,17 @@ def leaf(L, prof, fold=.25, thick=.0009, curl=0., twist=0.):
     for i in range(1, len(prof) - 1):
         lift[i, 0::2, 1] += 0
     b.w = np.repeat([min(max(s, 0), 1) for s, _ in prof], 5)
+    if prof[0][0] > prof[1][0]:                                                         # two lobes that reach back past the stalk
+        z = -(prof[0][0] + .012) * L
+        for c in (1, 3):                                                                # level with what follows: a knife finds no fold in it
+            ys = []
+            for e in (0, 2):
+                q, u, v = lift[1, e], lift[2, e] - lift[1, e], lift[2, c] - lift[1, e]
+                m = np.cross(u, v)
+                ys.append(q[1] - (m[0] * (0 - q[0]) + m[2] * (z - q[2])) / m[1])
+            lift[1, c] = [0, np.mean(ys), z]
+        lift[0] = [0, (lift[1, 1, 1] + lift[1, 3, 1]) / 2, -prof[0][0] * L]
+        b.w.reshape(len(prof), 5)[1, 1::2] = prof[0][0] + .012
     return b
 
 
@@ -263,6 +274,9 @@ def sheet(L, prof, fold=.25, curl=0.):
         P.append([(-w * L, y, -s * L), (0, y - fold * w * L, -s * L), (w * L, y, -s * L)])
         U.append([(.5, s), (.25, s), (0., s)])
     P, U = np.array(P), np.array(U)
+    if prof[0][0] > prof[1][0]:
+        P[1, 1, 2] = -(prof[0][0] + .012) * L
+        U[1, 1, 1] = prof[0][0] + .012
     t = []
     for i in range(len(P) - 1):
         for j in range(2):
@@ -553,7 +567,7 @@ def things_picture():
     m = size(q[..., None].repeat(3, -1), n, n)[..., 0]
     clump = ndimage.gaussian_filter(np.random.default_rng(5).random((n, n)), 7, mode='wrap')
     clump = (clump - clump.mean()) / clump.std()
-    lay(MOSS, size(ramp(.12 + .52 * m + .15 * clump, '#2e3a16', '#5f6d2a', '#93a046', '#c4c86c'), 96, 96))
+    lay(MOSS, size(ramp(.12 + .52 * m + .15 * clump, '#2c3514', '#565f27', '#858a3e', '#b3ae5e'), 96, 96))
     y, x = np.mgrid[:96, :96] / 95. * 2 - 1                                                # its edge is ragged: tufts, not a line
     r, a = np.hypot(x, y), np.arctan2(y, x)
     rag = .80 + .07 * np.sin(a * 5 + 1) + .05 * np.sin(a * 11 + 2) + .10 * (size(clump[..., None].repeat(3, -1) * .25 + .5, 96, 96)[..., 0] - .5) * 2
@@ -689,7 +703,7 @@ def clods():
         P = [[(m[0], high(m) + .007, m[1])] * K, [(m[0] + (p[0] - m[0]) * .75, high(p) + .006, m[1] + (p[1] - m[1]) * .75) for p in ring], [(p[0], high(p) - .001, p[1]) for p in ring],
              [(m[0] + (p[0] - m[0]) * .8, high(p) - .030, m[1] + (p[1] - m[1]) * .8) for p in ring]]
         uv = [[(.5 + x / .34, .5 + z / .34) for x, _, z in row] for row in P]
-        b.grid(P, EARTH, uv, colour=(.5 + m[0] / .3, .5 + m[1] / .3, r.uniform(), 1))
+        b.grid(P, EARTH, uv, colour=(.5 + m[0] / .3, .5 + m[1] / .3, (8 - i + .5) / 9, 1))
     b.put('Clods', True)
 
 
