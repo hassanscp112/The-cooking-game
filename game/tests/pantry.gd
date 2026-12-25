@@ -66,12 +66,19 @@ func _on_the_ground() -> void:
 	var id := it.id
 	await stand(-1.0, 1.9, Vector3(-1.6, 0.0, 3.2))
 	await click()
-	await wait(4.5)
-	check("what falls on the ground is gone, there are more", k.thing(id) == null)
+	await wait(1.5)
+	check("put down on the ground it lies there", k.thing(id) == it and it.global_position.y < 0.6 and it.laid, it.global_position)
+	it.laid = false
+	it._lost = it.stays() - 0.3
+	it.sleeping = false
+	await wait(1.6)
+	check("what only fell there and nobody wants is gone, there are more", k.thing(id) == null)
 	var old := thing("carrot", 0) as Food
 	old.global_position = Vector3(-1.6, 0.3, 2.2)
 	old.sleeping = false
-	await wait(3.5)
+	await wait(1.0)
+	old._lost = old.stays() - 0.3
+	await wait(1.6)
 	check("what lay on the table from the start comes home", is_instance_valid(old) and old.global_position.y > 0.9)
 
 
