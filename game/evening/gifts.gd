@@ -261,6 +261,9 @@ func _bowl_and_sign(i: int) -> void:
 	mat.set_shader_parameter("paint", tex)
 	board.material_override = mat
 	post.add_child(board)
+	for m: GeometryInstance3D in [bowl, post, board]:        # from the cart one sees a bundle, and not what it costs
+		m.visibility_range_end = 11.0
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_shown[i].merge({bowl = bowl, post = post, img = img, tex = tex}, true)
 
 

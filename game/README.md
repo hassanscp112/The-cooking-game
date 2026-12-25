@@ -48,6 +48,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `day/` the clock, and who is heard in the forest (see Day and night below).
 - `ui/` everything one reads or presses. The start is a place in the world: `title.gd` lets the words swim in the big pot (the real soup, in a brew of its own), rolled out of dough by `letters.gd`, while two travelers watch what you point at; choosing COOK flies into the cook's eyes. All menus are one slate held up in two mittens, `board.gd`: a page is one short function there, a line on it is `chalk.gd`. `menu.gd` brings mouse, finger, keys and controller to both. `hud.gd` is what lies on the glass while cooking: the dot, a small moving picture until you have done a movement once (`HandJob.motion()` says which), friends' names, a phone's buttons. `marks.gd` holds all small pictures as dots, `settings.gd` what a player has set (`Settings.hear` tells whoever wants to know). Nothing is explained in sentences. The first menu is kept in `../archive/first-menu/`.
 - `notebook/` the dishes somebody loved. `hung_book.gd` is the closed book on the column at the cooks' right and the page that flies to it, `notebook.gd` the open one in both hands (a page of the slate, `board.gd`), `sketch.gd` draws every dish from what was really in it: a new food is one line in its `FOODS`. The pages themselves belong to the evening (`pages`, `rename`, `pages_changed`).
+- `evening/` one day at the cart: slips, judging, coins, what travelers bring, the end of the day, the save. It has a README of its own.
 - `sound/`, `world/` as named.
 
 Content rule for everything: no magic, no cross shapes (not even by accident), nothing haram (pork, alcohol, gambling, religious signs). Look at each new part for it before it goes in.
@@ -120,6 +121,8 @@ Its model is made by `../tools/table/make.py`.
     tests/far_two.sh                                         # three players, over a pretended bad internet and Wi-Fi at once
     tests/two.sh                                             # two players, then compares their tables
     godot --headless --fixed-fps 60 res://dough/tests/run.tscn   # kneading, rolling, folding, also by finger, and what it costs
+    godot --headless --fixed-fps 60 res://evening/tests/cart.tscn    # one day at the cart; also rules, save and gifts, see evening/README.md
+    evening/tests/friends.sh                                 # four cooks at one cart: coins, a bundle, a new page, the lantern
     dough/tests/two.sh                                       # two players on one dough
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
     godot res://tests/menu_play.tscn -- OUT_DIR "word JOIN; press; release; wait 1; shot a"   # the same with the start and the menus

@@ -10,7 +10,10 @@ const KINDS := ["wanderer", "lantern", "sleeper", "door", "nest"]
 const DIR := "res://evening/art/"
 ## each hand is another size on the page
 const FIRM := {lantern = 0.030, sleeper = 0.050, door = 0.030, nest = 0.044}      # and some press too lightly to be read in the evening
-const TIGHT := {wanderer = 0.14, lantern = 0.36, sleeper = 0.46, door = 0.34, nest = 0.14, other = 0.22}       # how near one line is to the next
+const TIGHT := {wanderer = 0.14, lantern = 0.66, sleeper = 0.58, door = 0.38, nest = 0.26, other = 0.22}       # how near one line is to the next
+const TALL := {wanderer = 0.62, lantern = 1.01, sleeper = 0.69, door = 0.65, nest = 0.58, other = 0.75}       # how far its letters really go up
+const DEEP := {wanderer = 0.30, lantern = 0.42, sleeper = 0.50, door = 0.34, nest = 0.38, other = 0.30}       # and down
+const LOW := 173.0                                           # nothing is written below this
 const BIG := {wanderer = 1.0, lantern = 1.12, sleeper = 1.3, door = 1.22, nest = 0.92, other = 0.98}
 
 static var _hands := {}                                      # kept, or their letters are gone before they are drawn
@@ -55,10 +58,15 @@ func _letters(words: String, room: Vector2, most: float) -> float:
 	var k: float = most * BIG[by]
 	while k > 9.0:
 		var t := _lines(f, words, room.x * 4.0, k * 4.0)
-		if t.get_size().y - t.line_spacing <= room.y * 4.0 and _widest(f, words, int(k * 4.0)) <= room.x * 4.0:
+		if _high(t, k * 4.0) <= room.y * 4.0 and _widest(f, words, int(k * 4.0)) <= room.x * 4.0:
 			break
 		k -= 1.0
 	return k
+
+
+## from the top of the first line's tall letters to the bottom of the last line's
+func _high(t: TextParagraph, k: float) -> float:
+	return (TALL[by] + DEEP[by]) * k + (t.get_line_count() - 1) * (t.get_line_size(0).y + t.line_spacing)
 
 
 func _lines(f: Font, words: String, wide: float, k: float) -> TextParagraph:
@@ -85,18 +93,20 @@ func _draw() -> void:
 	draw_texture_rect_region(_hoods, pic, Rect2(i * side, 0, side, side), INK)
 	var f := hand_of(by)
 	if _fit.is_empty():
-		_fit.say = _letters(say, Vector2(228, 100), 44.0)
-		_fit.line = _letters(line, Vector2(168, 54), 30.0) if line else 10.0
-	_words(f, say, Vector2(14, 9 - 26 * TIGHT[by] * 0.3) * s, 228 * s, _fit.say * s, INK, -1)
+		_fit.say = _letters(say, Vector2(228, 82 if line else 100), 44.0)
+		_fit.under = clampf(14.0 + _high(_lines(f, say, 228 * 4.0, _fit.say * 4.0), _fit.say * 4.0) / 4.0 + 7.0, 72.0, 113.0)      # a short wish leaves more room for the answer
+		_fit.line = _letters(line, Vector2(168, LOW - _fit.under - 8.0), 36.0) if line else 10.0
+	_words(f, say, Vector2(14, 13) * s, 228 * s, _fit.say * s, INK, -1)
 	if line and written > 0.0:
 		var w := minf(1.0, written * 6.0)
-		draw_line(Vector2(16, 119) * s, Vector2(16 + 150 * w, 117.5) * s, Color(LATER, 0.75), 1.6 * s, true)
-		_words(f, line, Vector2(16, 121) * s, 168 * s, _fit.line * s, LATER, int(ceil(line.length() * clampf(written, 0.0, 1.0))))
+		draw_line(Vector2(16, _fit.under) * s, Vector2(16 + 150 * w, _fit.under - 1.5) * s, Color(LATER, 0.75), 1.6 * s, true)
+		_words(f, line, Vector2(16, _fit.under + 8.0) * s, 168 * s, _fit.line * s, LATER, int(ceil(line.length() * clampf(written, 0.0, 1.0))))
 
 
 func _words(f: Font, words: String, at: Vector2, wide: float, k: float, c: Color, upto: int) -> void:
 	var n := int(k)
 	var t := _lines(f, words, wide, k)
+	at.y -= f.get_ascent(n) - TALL[by] * k                   # so that the tall letters begin right there
 	var firm := int(round(k * FIRM.get(by, 0.0)))
 	if upto < 0 or upto >= words.length():
 		if firm > 0:

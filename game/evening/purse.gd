@@ -35,6 +35,7 @@ var _last_at := Vector3.ZERO
 func _ready() -> void:
 	var cord := Paint.part(MODEL, "Rope")
 	cord.material_override = Paint.mat("res://assets/scans/wood.png", 0.0, Color(1.25, 1.10, 0.80))
+	cord.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	jar.skin.add_child(cord)
 	var tag := Paint.part(MODEL, "Tag")
 	var mat := ShaderMaterial.new()
@@ -44,6 +45,7 @@ func _ready() -> void:
 	_tex = ImageTexture.create_from_image(_img)
 	mat.set_shader_parameter("paint", _tex)
 	tag.material_override = mat
+	tag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	jar.skin.add_child(tag)
 	_tag = tag
 	var mm := MultiMesh.new()
