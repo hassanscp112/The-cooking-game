@@ -312,7 +312,7 @@ func _barrow_ways() -> void:
 	var bad := 0
 	var stuck := 0
 	for i in 14:
-		c.place = [Vector2(0, 7.0), Vector2(-8.5, 8.8), Vector2(2.6, 1.4), Vector2(19, -5), Vector2(-3, -5)][i % 5]
+		c.place = [Vector2(0, 7.0), Vector2(-8.5, 8.8), Vector2(0.9, -2.6), Vector2(19, -5), Vector2(-3, -5)][i % 5]
 		c.yaw = randf_range(-PI, PI)
 		await wait(0.3)
 		f.walk = Vector2(randf_range(-0.4, 0.4), -1)
