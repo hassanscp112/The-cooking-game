@@ -27,6 +27,8 @@ uniform float low = 0.0;                // it has just come out of the crumbs in
 
 uniform vec4 line = vec4(0.0);          // where a knife waits or goes in: square to it, how far out, 1 + how deep
 
+uniform float aimed = 0.0;               // 1 a hand points at it
+
 varying vec2 anew;
 varying vec2 lies;
 
@@ -93,12 +95,13 @@ void fragment() {
 		c *= 1.0 - 0.42 * puff * smoothstep(0.66, 0.84, b) + 0.10 * puff * smoothstep(0.45, 0.62, b);
 	}
 	float split = dry * smoothstep(0.55, 1.0, COLOR.a) * smoothstep(0.50, 0.30, texture(paint, UV * 1.7).a);
-	c *= 1.0 - 0.60 * split;
+	c = mix(c, c * vec3(0.62, 0.50, 0.38), 0.75 * split);
 	c *= 1.0 - 0.16 * wet;
 	if (line.w > 0.5) {
 		c *= 1.0 - (0.45 + 0.4 * (line.w - 1.0)) * smoothstep(0.0016 + 0.002 * (line.w - 1.0), 0.0006, abs(dot(lies, line.xy) - line.z));
 	}
 	ALBEDO = c;
+	EMISSION = c * vec3(1.0, 0.88, 0.70) * 0.11 * aimed;
 	ROUGHNESS = mix(0.55, 0.20, wet);
 	SPECULAR = 0.12 + 0.18 * kneaded + 0.35 * wet;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(mx, 0.0, my, 0.0)).xyz * 2.2 - (VIEW_MATRIX * MODEL_MATRIX * vec4(lx, 0.0, ly, 0.0)).xyz * (0.25 + 1.5 * rough));

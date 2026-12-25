@@ -1231,7 +1231,28 @@ func _physics_process(dt: float) -> void:
 				_calm = 20
 
 
+## The light on what you aim at is laid over a thing a second time. Over a skin that its own shader moves that shows as blotches, so this one
+## lights up by itself
+func _light_up() -> void:
+	var o := skin.material_overlay
+	if o == _nothing or o == null and not _aimed:
+		return
+	_aimed = o != null
+	if o:
+		if _nothing == null:
+			_nothing = ShaderMaterial.new()
+			_nothing.shader = Shader.new()
+			_nothing.shader.code = "shader_type spatial; render_mode unshaded, blend_add, depth_draw_never; void vertex() { VERTEX = vec3(0.0); }"
+		skin.material_overlay = _nothing
+	_mat.set_shader_parameter("aimed", 1.0 if _aimed else 0.0)
+
+
+static var _nothing: ShaderMaterial
+var _aimed := false
+
+
 func _process(dt: float) -> void:
+	_light_up()
 	if _lined > 0:
 		_lined -= 1
 		if _lined == 0:
