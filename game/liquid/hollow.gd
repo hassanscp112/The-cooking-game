@@ -30,9 +30,9 @@ static func of(it: Item) -> Hollow:
 		var first: Dictionary = it.card.solid[0]
 		if it.card.has("bare"):                        # spices: nobody pours soup into those
 			pass
-		elif it.card.has("holds") or first.has("wall") and not it.card.sound in ["wood", "wicker"] or it.kind == "ladle":
+		elif it.card.has("holds") or first.has("wall") and not it.card.sound in ["wood", "wicker"] or it.card.has("dips"):
 			h = Hollow.new()
-			h.more = MORE.get(it.kind, 1.0)
+			h.more = MORE.get(it.kind, it.card.get("more", 1.0))
 			h.spout = it.card.get("spout", Vector3.INF)
 			h.lidded = it.card.get("lidded", false)
 			h.fit = FIT.get(it.kind, 0.97)
