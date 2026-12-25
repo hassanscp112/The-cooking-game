@@ -117,7 +117,10 @@ func _look_round() -> void:
 		if Hollow.of(it):
 			_vessels.append(it)
 			if not brews.has(it.id):
-				brews[it.id] = Brew.new()
+				var s: Array = it.card.get("filled", [{}, 20.0])
+				brews[it.id] = Brew.new(s[0], s[1])
+				if it.card.has("filled"):
+					_own[it.id] = s[0]
 	for id: int in brews.keys():
 		if kitchen.thing(id) == null:
 			_forget(id)
@@ -156,9 +159,9 @@ func _fill() -> void:
 	for v in _vessels:
 		seen[v.kind] = int(seen.get(v.kind, 0)) + 1
 		var k := v.kind if seen[v.kind] == 1 else "%s_%d" % [v.kind, seen[v.kind]]
-		var s: Array = START.get(k, [{}, 20.0])
+		var s: Array = START.get(k, v.card.get("filled", [{}, 20.0]))
 		brews[v.id] = Brew.new(s[0], s[1])
-		if v.kind == "jug":
+		if v.kind == "jug" or v.card.has("filled"):
 			_own[v.id] = s[0]
 		if flows.has(v.id):
 			flows[v.id].begin(brews[v.id].colour())
@@ -205,6 +208,14 @@ func soak(vessel: Item, ml: float) -> Dictionary:
 	var what := b.take(ml)
 	_send(vessel.id, GONE, what, b.heat)
 	return what
+
+
+## so much of one liquid in there boils away. Only the host is asked, everybody sees it
+func steam_off(vessel: Item, what: String, ml: float) -> void:
+	if kitchen.host() and brews.has(vessel.id) and brews[vessel.id].parts.has(what):
+		var gone := {what: minf(ml, brews[vessel.id].parts[what])}
+		brews[vessel.id].add(gone, brews[vessel.id].heat, -1.0)
+		_send(vessel.id, GONE, gone, brews[vessel.id].heat)
 
 
 ## so much of one liquid in there becomes another: water becomes tea, tea becomes stewed. Only the host is asked, everybody sees it
@@ -615,6 +626,9 @@ func top_of(v: Item) -> Surface:
 func _vessel(v: Item, dt: float, hot: Array) -> void:
 	var b: Brew = brews[v.id]
 	var h := Hollow.of(v)
+	if v.card.has("pool"):                                   # a frying pan: only a film in it, and whoever owns it heats and draws it
+		_overflow(v, b, h, dt)
+		return
 	_warm(v, b, dt)
 	var ml := b.amount()
 	if ml < 0.5 and not streams.has(v.id):
@@ -755,7 +769,7 @@ func _warm(v: Item, b: Brew, dt: float) -> void:
 func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	var tip := v.global_basis.y.angle_to(Vector3.UP)
 	var rate := 0.0
-	var most: float = MOST.get(v.kind, 300.0)
+	var most: float = MOST.get(v.kind, v.card.get("most", 300.0))
 	var haste := 1.0
 	if _gush.has(v.id):
 		haste = HURRY

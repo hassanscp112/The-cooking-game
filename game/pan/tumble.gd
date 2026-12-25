@@ -16,6 +16,8 @@ const SLIP := 0.30               # friction on hot iron with a little fat
 const DRY := 0.62                # and without
 const SOFT := 0.86               # corners are round: a box reaches less far than its corners would
 const FULL := 44                 # more than this, and it does fall over the rim
+const GLUED := 0.25              # sticks more than this: it doesn't slide any more
+const RIPS := Vector2(24.0, 70.0)     # metres a second squared that tear it off, when it sticks a little and when it sticks fast
 const CELL := 0.045              # neighbours are looked for this far apart
 
 class Bit:
@@ -38,6 +40,11 @@ class Bit:
 	var under := false                  # it lies on others, not on the iron
 	var goal := Transform3D()           # where a friend says it lies in the pan
 	var glides := 0.0                   # seconds in which it still slides there
+	var stuck := 0.0                    # how fast it sticks to the iron, 0 to 1
+	var glued := false                  # so fast that it goes wherever the pan goes
+	var hold := Transform3D()           # and where that is, in the pan
+	var swims := false                  # the oil carries it
+	var light := 1.12                   # how well: under 1 it sinks
 
 var wall: Array = []             # the inside of the pan: [radius, height] from the bottom to the rim
 var brim := Vector2.ZERO
@@ -53,6 +60,8 @@ var awake := false
 var landed: Array[Bit] = []      # since the last frame: came down hard enough to be heard
 var flown: Array[Bit] = []       # and these have just left the iron upwards
 var out: Array[Bit] = []         # over the rim and below it: no longer mine
+var torn: Array[Bit] = []        # and these were stuck and have just been torn off
+var pool: PanPool                # what stands in the pan, if somebody looks after that
 var home := Vector3.ZERO         # where the pan will be when things come down
 var _quiet := 0.0                # seconds since the pan moved or something came down
 var _idle := 0.0                 # seconds since the pan moved
@@ -178,12 +187,21 @@ func middle() -> Vector3:
 	return sum / n if n else now.origin
 
 
+## it comes off the iron, and leaves something of itself there
+func rip(b: Bit) -> void:
+	b.stuck = 0.0
+	b.glued = false
+	torn.append(b)
+	wake()
+
+
 # ---------------------------------------------------------------- every frame
 
 func frame(pan: Transform3D, dt: float) -> void:
 	landed.clear()
 	flown.clear()
 	out.clear()
+	torn.clear()
 	if _fresh:
 		_fresh = false
 		now = pan
@@ -200,6 +218,13 @@ func frame(pan: Transform3D, dt: float) -> void:
 		spin = Vector3.ZERO
 		return
 	var push := (v1 - speed).length() / dt * feel
+	for b in bits:
+		var fast := b.stuck > GLUED and (b.glued or b.rests or b.air < 0.02 and b.calm > 0.1)
+		if fast and not b.glued:
+			b.hold = b.seat if b.rests else now.affine_inverse() * b.at
+		b.glued = fast
+		if fast and guided and (speed - v1).dot(pan.basis.y) / dt * feel > lerpf(RIPS.x, RIPS.y, b.stuck):
+			rip(b)
 	if not awake and (push > 1.6 or w1.length() * feel > 0.35 or pan.basis.y.angle_to(Vector3.UP) > 0.10 and (w1 - spin).length() > 0.02):
 		wake()
 	if not awake:
@@ -256,7 +281,17 @@ func _step(t: Transform3D, pv: Vector3, pw: Vector3, dt: float, crowd: float) ->
 	var up := t.basis.y
 	var mu := lerpf(DRY, SLIP, oil)
 	for b in bits:
+		if b.glued:
+			b.at = t * b.hold
+			b.v = pv + pw.cross(b.at.origin - t.origin)
+			b.w = pw
+			b.air = 0.0
+			b.under = false
+			continue
 		b.v.y -= G * dt
+		b.swims = false
+		if pool and pool.ml > 25.0 and b.air < 0.5:
+			_float(b, inv, pv, pw, dt)
 		var p := b.at.origin + b.v * dt
 		var turn := b.w.length()
 		var bs := b.at.basis
@@ -297,15 +332,46 @@ func _step(t: Transform3D, pv: Vector3, pw: Vector3, dt: float, crowd: float) ->
 		b.at = Transform3D(bs, p)
 	if crowd > 0.0:
 		for b in bits:
-			if b.flat > 0.017 and b.air < 0.06:
+			if b.flat > 0.017 and b.air < 0.06 and not b.glued:
 				_edges(b, t, inv)
 		_crowd(up, crowd)
+		for b in bits:
+			if b.glued:                                       # whatever pushes it, it stays
+				b.at = t * b.hold
+				b.v = pv + pw.cross(b.at.origin - t.origin)
+				b.w = pw
 	for b in bits:
 		if b.air > LEFT and b.air - dt <= LEFT:               # it has just left the iron
 			var fast := (b.v - pv * Vector3(1, 0, 1)).dot(Vector3.UP)
 			if guided and fast > 0.55 and b.v.y > pv.y - 0.05:
 				_aim(b)
 				flown.append(b)
+
+
+## deep oil carries it, and holds it back
+func _float(b: Bit, inv: Transform3D, pv: Vector3, pw: Vector3, dt: float) -> void:
+	var l := inv * b.at.origin
+	var r := sqrt(l.x * l.x + l.z * l.z)
+	if r > brim.x:
+		return
+	var deep := pool.depth(l.x, l.z)
+	if deep < 0.004:
+		return
+	var tall := maxf(_tall(b, now.basis.y), 0.002)
+	var under := clampf((ground(r).x + deep - (l.y - tall)) / (tall * 2.0), 0.0, 1.0)
+	if under <= 0.0:
+		return
+	b.swims = deep > tall * 1.3 and under > 0.3
+	b.v.y += G * b.light * under * dt
+	var with := pv + pw.cross(b.at.origin - now.origin)
+	b.v += (with - b.v) * (1.0 - exp(-dt * 5.0 * under))
+	b.w += (pw - b.w) * (1.0 - exp(-dt * 7.0 * under))
+	if b.swims:
+		if b.air > 0.1 and b.v.y - with.y < -0.2:             # a splash
+			b.flew = b.air
+			landed.append(b)
+		b.air = minf(b.air, 0.02)
+		b.under = false
 
 
 ## A slice is wide: its edges must not stick through the wall of the pan either. They push it up and inwards, and turn it

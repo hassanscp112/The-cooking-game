@@ -174,7 +174,7 @@ func _in_pots(dt: float) -> void:
 	if soups == null:
 		return
 	for it in kitchen.items:
-		if not it.afloat or it.inside == null or not soups.brews.has(it.inside.id):
+		if not it.afloat or it.inside == null or not soups.brews.has(it.inside.id) or it.inside.card.has("pool"):      # a frying pan tells by itself
 			continue
 		var b: Brew = soups.brews[it.inside.id]
 		var hot := Larder.boils(b.heat)

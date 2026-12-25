@@ -1,24 +1,24 @@
 class_name Frying
 extends Node3D
-## The frying pan: what lies in it (Tumble moves it), how hot the iron is, and how the food browns, side by side.
+## The frying pan: Tumble moves what lies in it, Skillet knows the iron, the fat and what they do to the food, PanPool shows the oil.
+## Here they come together: what goes in and out, what one sees and hears, and what the others are told.
 ##
 ## Playing together: whoever has the pan decides. Everybody works out alone how the food slides and flies, from the pan they see.
 ## Only three things are told: what went in or out, how a throw left the pan, and how everything lies when it has come to rest.
 
 const PAN := "frypan"
-const HOTTEST := 0.86            # the iron on a full fire, see cooking/heat.gd
-const WARMS := 0.055             # a second
-const COOLS := 0.012
 const BEAT := 0.12               # seconds between two sums about browning
 
 var kitchen: Kitchen
 var coals := PanCoals.new()
 var pans := {}                   # number of the pan -> Tumble
-var heat := {}                   # number of the pan -> how hot the iron is, 0 to 1
-var sears := {}                  # number of a piece -> Sear
+var irons := {}                  # number of the pan -> Skillet
+var sears := {}                  # number of a piece -> Skillet.Sear
 var tossing := {}                # number of the pan -> who is tossing it
 var sounds := PanSounds.new()
 var _steam := Steam.new()
+var _smoke := Steam.new()
+var _tell := 0.0
 var _told := {}                  # number of the pan -> its food had come to rest, and all know how it lies
 var _beat := 0.0
 var _greet := 0.0
@@ -26,17 +26,8 @@ var _hiss := {}                  # number of the pan -> how loud it sizzles, and
 var _rng := RandomNumberGenerator.new()
 
 static var _iron: ShaderMaterial
-var _raw := Sear.new()
+var _raw := Skillet.Sear.new()
 var _thud := 0.0
-
-
-## How brown a piece is, on each of the six sides of its box: +x +y +z -x -y -z
-class Sear:
-	var brown := PackedFloat32Array([0, 0, 0, 0, 0, 0])
-	var wet := PackedFloat32Array([1, 1, 1, 1, 1, 1])
-	var heats := PackedFloat32Array([0, 0, 0, 0, 0, 0])
-	var done := 0.0                        # 0 raw, 1 done, 2 too much
-	var shown := -1.0
 
 
 static func iron() -> ShaderMaterial:
@@ -52,6 +43,9 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(coals)
 	add_child(_steam)
+	var m: ShaderMaterial = _smoke.material_override
+	m.set_shader_parameter("lamp", Color(0.42, 0.50, 0.62))
+	add_child(_smoke)
 	add_child(sounds)
 	kitchen.cooks_changed.connect(func() -> void: _greet = 1.2)
 	if kitchen.items.all(func(o: Item) -> bool: return o.kind != PAN):
@@ -64,14 +58,17 @@ func _ready() -> void:
 func _look() -> void:
 	for it in kitchen.items:
 		if it.kind == PAN and not pans.has(it.id):
-			var first: Dictionary = it.card.solid[0]
-			pans[it.id] = Tumble.new(first.wall, first.floor)
-			heat[it.id] = 0.0
+			var i := Skillet.new(it)
+			irons[it.id] = i
+			pans[it.id] = i.t
+			i.t.pool = i.pool
+			add_child(i.pool)
 			_hiss[it.id] = Vector2.ZERO
 			it.skin.material_override = iron().duplicate()
 	for id: int in pans.keys():
 		if kitchen.thing(id) == null:
-			for m: Dictionary in [pans, heat, _hiss, _told, tossing]:
+			irons[id].pool.queue_free()
+			for m: Dictionary in [pans, irons, _hiss, _told, tossing]:
 				m.erase(id)
 
 
@@ -87,7 +84,19 @@ func heat_at(place: Vector3, facing := Vector3.ZERO) -> float:
 
 ## pressing over a bowl tips it out
 func pours(held: Item) -> bool:
-	return pans.has(held.id) and not pans[held.id].bits.is_empty()
+	return pans.has(held.id) and (not pans[held.id].bits.is_empty() or irons[held.id].fat() + irons[held.id].water() > 3.0)
+
+
+## what is in the pan as food, see cooking/dish.gd. The oil that stays in the pan is not eaten
+func eats(thing: Item) -> Dictionary:
+	var all := Morsels.at(kitchen)
+	if all == null or not pans.has(thing.id) or pans[thing.id].bits.is_empty():
+		return {}
+	var bites := []
+	for b: Tumble.Bit in pans[thing.id].bits:
+		if kitchen.thing(b.id):
+			bites.append(all.bite(kitchen.thing(b.id)))
+	return {what = "fried", how = "pan", bites = bites}
 
 
 func seat(v: Item, at: Vector3) -> Vector3:
@@ -103,8 +112,10 @@ func in_pan(id: int) -> int:
 
 
 func pack() -> Dictionary:
-	var out := {heat = heat.duplicate(), lies = {}, sears = {}}
+	var out := {irons = {}, lies = {}, sears = {}}
 	for id: int in pans:
+		var i: Skillet = irons[id]
+		out.irons[id] = [i.heat, i.juice, i.greased, i.crusts]
 		out.lies[id] = _how_it_lies(id)
 	for id: int in sears:
 		out.sears[id] = [sears[id].brown, sears[id].wet, sears[id].done]
@@ -113,14 +124,20 @@ func pack() -> Dictionary:
 
 func unpack(w: Dictionary) -> void:
 	_look()
-	heat.merge(w.heat, true)
+	for id: int in w.irons:
+		if irons.has(id):
+			var i: Skillet = irons[id]
+			i.heat = w.irons[id][0]
+			i.juice = w.irons[id][1]
+			i.greased = w.irons[id][2]
+			i.crusts.assign(w.irons[id][3])
 	for id: int in w.sears:
-		var s := Sear.new()
+		var s := Skillet.Sear.new()
 		s.brown = w.sears[id][0]
 		s.wet = w.sears[id][1]
 		s.done = w.sears[id][2]
 		sears[id] = s
-	_late = w.lies
+	_late = w.lies.duplicate()
 	_greet = 0.0
 
 
@@ -138,6 +155,9 @@ func _empty() -> void:
 	for id: int in pans:
 		for b: Tumble.Bit in pans[id].bits.duplicate():
 			_free(pans[id], b.id)
+		irons[id].juice = 0.0
+		irons[id].greased = 0.40
+		irons[id].crusts.clear()
 	sears.clear()
 
 
@@ -162,7 +182,11 @@ func _take_in(pan: Item, o: Item, v: Vector3, w: Vector3) -> void:
 	o.by_spoon = true                                      # hot: a hand means the pan, not what is in it
 	o.settle()
 	if not sears.has(o.id):
-		sears[o.id] = Sear.new()
+		sears[o.id] = Skillet.Sear.new()
+		var m := Morsels.at(kitchen)
+		if m and m.all.has(o.id):                            # it has been in a pot or on a skewer before
+			sears[o.id].done = m.all[o.id].done
+			sears[o.id].brown.fill(m.all[o.id].brown)
 	_told[pan.id] = false
 
 
@@ -277,23 +301,38 @@ func _process(dt: float) -> void:
 		if _greet <= 0.0:
 			_told.clear()
 	var hot := []
+	var smoky := []
 	_beat += dt
 	var beat := 0.0
 	if _beat > BEAT:
 		beat = _beat
 		_beat = 0.0
+	_tell += dt
+	var tell := _tell > 0.5
+	if tell:
+		_tell = 0.0
 	for id: int in pans:
 		var pan := kitchen.thing(id)
 		if pan:
-			_pan(pan, dt, beat, hot)
+			_pan(pan, dt, beat, hot, smoky)
+	if tell and kitchen.host():
+		_report()
 	_steam.frame(hot, dt)
+	_smoke.frame(smoky, dt)
 	sounds.frame(dt)
 
 
-func _pan(pan: Item, dt: float, beat: float, hot: Array) -> void:
-	var t: Tumble = pans[pan.id]
-	var h := Heat.at(kitchen, pan.global_position + Vector3.UP * 0.004, -pan.global_basis.y)
-	heat[pan.id] = move_toward(heat[pan.id], h * HOTTEST, dt * (WARMS if h * HOTTEST > heat[pan.id] else COOLS))
+func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
+	var iron_: Skillet = irons[pan.id]
+	var t := iron_.t
+	var soups := kitchen.get_node_or_null("Liquids") as Liquids
+	iron_.brew = soups.brews.get(pan.id) if soups else null
+	iron_.warm(Heat.at(kitchen, pan.global_position + Vector3.UP * 0.004, -pan.global_basis.y), dt)
+	if iron_.brew:
+		iron_.brew.heat = iron_.degrees() if iron_.water() < 2.0 else minf(iron_.degrees(), 100.0)
+		if tossing.has(pan.id) or t.awake and pan.holders and pan.drawn().basis.y.y > 0.93:      # a toss keeps the oil in the pan
+			soups.calm(pan, 0.12)
+	var was := t.speed
 	for i in range(t.bits.size() - 1, -1, -1):               # taken away, eaten, or cut by somebody
 		var o := kitchen.thing(t.bits[i].id)
 		if o == null or o.inside != pan or not o.afloat:
@@ -304,6 +343,8 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array) -> void:
 			t.drop(t.bits[i].id)
 	if t.bits.is_empty() and not t.awake:
 		t.frame(pan.drawn(), dt)
+		_wet_iron(pan, iron_, was, dt)
+		_smokes(pan, iron_, dt, smoky)
 		return
 	t.feel = 1.0 if tossing.has(pan.id) or pan.holders.is_empty() or pan.drawn().basis.y.y < 0.90 else 0.0
 	if not tossing.has(pan.id):
@@ -326,9 +367,14 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array) -> void:
 	else:
 		for b in t.out:                                      # the one who has the pan will say so. Until then it goes on falling
 			t.bits.append(b)
-	_sizzle(pan, t, dt, hot)
+	for b in t.torn:
+		iron_.tear(b, sears.get(b.id, _raw))
+		sounds.shot("spit", pan.global_position, 0.35, _rng.randf_range(0.9, 1.1))
 	if beat > 0.0:
-		_fry(pan, t, beat)
+		iron_.cook(beat, sears, kitchen, _show)
+	_wet_iron(pan, iron_, was, dt)
+	_sizzle(pan, iron_, dt, hot)
+	_smokes(pan, iron_, dt, smoky)
 
 
 # ---------------------------------------------------------------- telling the others
@@ -383,7 +429,7 @@ func _how_it_lies(pan_id: int) -> PackedByteArray:
 		var q := l.basis.orthonormalized().get_rotation_quaternion()
 		for f in [l.origin.x, l.origin.y, l.origin.z, q.x, q.y, q.z, q.w]:
 			s.put_half(f)
-		var r: Sear = sears.get(b.id, _raw)
+		var r: Skillet.Sear = sears.get(b.id, _raw)
 		for i in 6:
 			s.put_u8(roundi(clampf(r.brown[i], 0.0, 1.0) * 255.0))
 		s.put_u8(roundi(clampf(r.done * 0.5, 0.0, 1.0) * 255.0))
@@ -427,7 +473,7 @@ func _lay(pan_id: int, data: PackedByteArray) -> bool:
 		b.goal = seat                                      # it slides there, nobody sees a jump
 		b.glides = 0.35
 		b.side = Tumble._side_down(b, seat.basis, Vector3.UP)
-		var r: Sear = sears.get(id)
+		var r: Skillet.Sear = sears.get(id)
 		if r:                                              # brown never goes back
 			for i in 6:
 				r.brown[i] = maxf(r.brown[i], seen[i])
@@ -470,26 +516,71 @@ func toss(pan: Item, on: bool) -> void:
 
 # ---------------------------------------------------------------- hot iron
 
-func _fry(pan: Item, t: Tumble, dt: float) -> void:
-	var hot: float = heat[pan.id]
-	for b in t.bits:
-		var s: Sear = sears.get(b.id)
-		if s == null:
-			s = Sear.new()
-			sears[b.id] = s
-		var on := b.air < 0.05 or b.rests
-		for i in 6:
-			s.heats[i] = hot * (0.10 if on else 0.0)
-		if on:
-			s.heats[b.side] = hot * (0.42 if b.under else 1.0)
-		var was := s.done
-		s.done = minf(2.0, s.done + dt * hot * (0.034 if on else 0.0) * clampf(0.012 / maxf(minf(b.half.x, minf(b.half.y, b.half.z)), 0.003), 0.4, 1.6))
-		var more := Browning.step(s.brown, s.wet, s.heats, dt)
-		if more > 0.0 or s.done - was > 0.0:
-			_show(b.id, s)
+## the film of fat, the oil that stands in it, and what has burnt on
+func _wet_iron(pan: Item, i: Skillet, was: Vector3, dt: float) -> void:
+	var b := i.brew
+	var ml := (b.amount() if b else 0.0) + i.juice
+	i.pool.frame(pan.drawn(), ml, (i.t.speed - was) / maxf(dt, 0.001) * (1.0 if tossing.has(pan.id) else 0.25), dt)
+	if i.pool.visible:
+		var wet := i.water() / maxf(ml, 0.01)
+		var c := b.colour() if b and b.amount() > 0.5 else JUICE
+		if b and i.juice > 0.0:
+			c = c.lerp(JUICE, i.juice / ml * 0.8)
+		i.pool.look(c, lerpf(0.10, 0.45, wet), smoothstep(0.45, 0.75, i.heat) * (1.0 - wet), i.fizz, wet)
+	var m: ShaderMaterial = pan.skin.material_override
+	m.set_shader_parameter("fat", 0.25 + 0.75 * i.greased)
+	var spots := PackedVector4Array(i.crusts)
+	spots.resize(Skillet.CRUSTS)
+	m.set_shader_parameter("crusts", spots)
 
 
-func _show(id: int, s: Sear) -> void:
+const JUICE := Color(0.66, 0.50, 0.30)
+
+
+## oil that is too hot, and what burns
+func _smokes(pan: Item, i: Skillet, dt: float, smoky: Array) -> void:
+	var much := smoothstep(Skillet.SMOKES, 0.92, i.heat) * (0.9 if i.fat() > 0.5 else 0.35 * i.greased)
+	for b in i.t.bits:
+		var s: Skillet.Sear = sears.get(b.id)
+		if s and (b.rests or b.air < 0.05) and i.heat > 0.5:
+			much = maxf(much, smoothstep(0.80, 1.05, s.brown[b.side]) * 0.8)
+	i.smoke = lerpf(i.smoke, much, 1.0 - exp(-dt * 1.6))
+	if i.smoke > 0.04:
+		smoky.append([pan.drawn().origin + Vector3.UP * 0.03, 0.12, i.smoke])
+
+
+## what the food has become, for whoever eats it. The host, twice a second
+func _report() -> void:
+	var all := Morsels.at(kitchen)
+	var soups := kitchen.get_node_or_null("Liquids") as Liquids
+	for id: int in pans:
+		var i: Skillet = irons[id]
+		var pan := kitchen.thing(id)
+		var off := i.steamed()
+		if soups and off > 0.0 and i.brew:
+			for k: String in i.brew.parts.keys():
+				if k not in Skillet.FAT:
+					soups.steam_off(pan, k, off)
+					break
+		if all == null:
+			continue
+		var greedy := 1.0 + 2.0 * (1.0 - smoothstep(0.35, 0.6, i.heat))      # in oil that is not hot enough it only gets greasy
+		for b in i.t.bits:
+			var o := kitchen.thing(b.id)
+			var s: Skillet.Sear = sears.get(b.id)
+			if o == null or s == null:
+				continue
+			var drinks := all.thirst(o, 0.5) * greedy
+			if drinks > 0.05 and i.fat() > 1.0 and i.pool.depth(0, 0) >= 0.0:
+				all.soak(o, soups.soak(pan, minf(drinks, i.fat() * 0.2)))
+			var now := s.done + s.average() * 3.0 + s.black()
+			if absf(now - s.told) < 0.02:
+				continue
+			s.told = now
+			all.tell(o, {done = s.done, brown = s.average(), black = s.black(), how = "pan", dry = clampf((s.done - 1.0) * 0.9, 0.0, 1.0), heat = lerpf(20.0, 95.0, minf(s.done * 1.5, 1.0))})
+
+
+func _show(id: int, s: Skillet.Sear) -> void:
 	var sum := s.done
 	for b in s.brown:
 		sum += b * 3.0
@@ -503,18 +594,19 @@ func _show(id: int, s: Sear) -> void:
 
 
 ## how loud it is, what spits and how it steams
-func _sizzle(pan: Item, t: Tumble, dt: float, hot: Array) -> void:
-	var h: float = heat[pan.id]
+func _sizzle(pan: Item, i: Skillet, dt: float, hot: Array) -> void:
+	var t := i.t
+	var h: float = i.heat
 	var on := 0.0
 	var wet := 0.0
 	for b in t.bits:
 		if (b.air < 0.05 or b.rests) and not b.under:
-			var s: Sear = sears.get(b.id)
+			var s: Skillet.Sear = sears.get(b.id)
 			on += b.flat * b.flat
-			wet += b.flat * b.flat * (0.35 + 0.65 * (s.wet[b.side] if s else 1.0))
+			wet += b.flat * b.flat * (0.30 + 0.70 * clampf(1.15 - (s.done if s else 0.0) * 0.8, 0.0, 1.0))
 	var full := clampf(on / 0.0065, 0.0, 1.0)
 	var now: Vector2 = _hiss[pan.id]
-	var strong := smoothstep(0.25, 0.75, h)
+	var strong := smoothstep(0.27, 0.66, h) * (0.55 if i.water() > maxf(4.0, i.fat() * 0.5) else 1.0)
 	now.x = lerpf(now.x, sqrt(full) * strong * (0.55 + 0.45 * clampf(wet / maxf(on, 0.0001), 0.0, 1.0)), 1.0 - exp(-dt * 14.0))
 	var bang := 0.0
 	for b in t.landed:

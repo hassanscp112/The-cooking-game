@@ -1,6 +1,6 @@
 extends "res://tests/play.gd"
 ## Like play.tscn, with a few words more for the frying pan:
-##   dinner [HOW MUCH] (cut food falls into the pan), beef, heat H (how hot the iron is at once), brown SECONDS (as if it had fried that long),
+##   dinner [HOW MUCH] (cut food falls into the pan), beef, heat H (how hot the iron is at once), oil ML, water ML, sliced WHAT MM HALVES, brown SECONDS (as if it had fried that long),
 ##   over [S] (look at the pan), flick FAR S (heights of the picture, seconds)
 
 
@@ -31,13 +31,26 @@ func _do(line: String) -> void:
 			for it in k.items:
 				if it.kind in ["mushroom", "onion", "carrot"] and it.id < Pantry.FIRST:
 					print("AT %d %s %.3f %.3f %.3f in %d" % [it.id, it.kind, it.global_position.x, it.global_position.y, it.global_position.z, it.inside.id if it.inside else -1])
+		"iron":
+			for id: int in _fry().irons:
+				var i: Skillet = _fry().irons[id]
+				print("IRON heat %.2f fire %.2f fat %.1f water %.1f juice %.1f greased %.2f high %.4f smoke %.2f crusts %d | %s" % [i.heat, i.fire, i.fat(), i.water(), i.juice, i.greased, i.pool.high, i.smoke, i.crusts.size(),
+						" ".join(i.t.bits.map(func(b: Tumble.Bit) -> String: return "%s d%.2f b%.2f/%.2f s%.1f%s" % [k.thing(b.id).kind, _fry().sears[b.id].done, _fry().sears[b.id].brown[b.side], _fry().sears[b.id].average(), b.stuck, "~" if b.swims else ""]))])
 		"heat":
-			for id: int in _fry().heat:
-				_fry().heat[id] = float(w[1])
+			for id: int in _fry().irons:
+				_fry().irons[id].heat = float(w[1])
+		"oil":
+			k.get_node("Liquids").fill(InPan.pan(k), {oil = float(w[1])}, 20.0)
+		"water":
+			k.get_node("Liquids").fill(InPan.pan(k), {water = float(w[1])}, 20.0)
+		"sliced":                                            # cut WHAT THICK HALVES
+			InPan.fill(k, InPan.cut(k, InPan.whole(k, w[1])[0], float(w[2]) * 0.001, int(w[3])))
 		"brown":
 			for i in int(float(w[1]) / 0.12):
-				for id: int in _fry().pans:
-					_fry()._fry(k.thing(id), _fry().pans[id], 0.12)
+				for id: int in _fry().irons:
+					var iron: Skillet = _fry().irons[id]
+					iron.warm(iron.fire, 0.12)
+					iron.cook(0.12, _fry().sears, k, _fry()._show)
 		"over":
 			var s := 0.0
 			while s < (float(w[1]) if w.size() > 1 else 0.5):
