@@ -3,6 +3,7 @@ extends "res://tests/play.gd"
 ##   stand N FAR DEGREES    an open, flat, seasoned carp stands on stakes N (0, 1, 2)
 ##   carp X Y Z             an open flat carp lies there
 ##   coat KIND [TOOL]      every open carp has this sauce on it
+##   lay [N]                an open carp lies on the embers, or the one from ring N
 ##   rings                  how the three rings are
 ##   season N               turmeric, salt and tamarind on it
 ##   haste X                the fire works so many times faster
@@ -40,6 +41,15 @@ func _do(c: String) -> void:
 							it.coated().stroke(last, p, float(tool.coat) * 2.0 * float(tool.wide) * last.distance_to(p) * 1000.0 * 0.85, k.colour, k.get("pulp", 0.0), tool.wide, 0.0 if tool.has("scoops") else 1.0)
 							last = p
 					it.changed = true
+		"lay":                                                   # an open carp lies on the embers, or the one from ring N
+			var it: Carp
+			if w.size() > 1:
+				it = _sea().stands[int(w[1])].fish
+				_sea().stands[int(w[1])].fish = null
+			else:
+				it = main.kitchen.make("carp_open", main.kitchen.new_id(), Transform3D(Basis(), Vector3(0, 1.3, 0))) as Carp
+				it.pressed = 1.0
+			_sea().lay_on(it, PI * 0.5)
 		"rings":
 			for s in _sea().stands:
 				print("RING far %.2f turn %.2f peek %.2f fish %s job %s" % [s.far, s.turn, s.peek, s.id, main.kitchen.my_cook().hands[0].mood])

@@ -137,6 +137,25 @@ func catches(from: Item, place: Vector3, ml: float, hue: Color) -> bool:
 	return sauces.catches(from, place, ml, hue)
 
 
+## Salt or powder falls on a fish, see strew/strew.gd: it stays where it fell. With 0 grams the question is only whether it may
+func strewn(on: Item, what: String, grams: float, place: Vector3) -> bool:
+	var c := on as Carp
+	if c == null or not c.opened():
+		return false
+	if grams <= 0.0:
+		return true
+	match what:
+		"salt":
+			strew(c, "salt", place, grams * 1.1, 0.036)
+		"turmeric":
+			strew(c, "turmeric", place, grams * 4.5, 0.045)
+		_:
+			strew(c, "herbs", place, grams * 1.2, 0.040)
+	if Morsels.at(kitchen):
+		Morsels.at(kitchen).season(c, Flavour.of(what, grams))
+	return true
+
+
 static func _mesh(part: String) -> Mesh:
 	var m := Paint.part(GEAR, part)
 	var out := m.mesh
@@ -193,6 +212,8 @@ func _process(dt: float) -> void:
 		_drip(stands[i], dt, smoking)
 		if stands[i].fish or stands[i].peek > 0.0 or stands[i].shown_lean != LEAN:
 			_rings.multimesh.set_instance_transform(i, stands[i].shown())
+	_keep_lying()
+	_sizzle(dt, smoking)
 	fat.frame(dt, smoking)
 	_t += dt
 	if _t >= TICK:
@@ -222,6 +243,29 @@ func _drip(s: Stand, dt: float, smoking: Array) -> void:
 			var side := randf_range(-1.0, 1.0)                   # from its tail, or from the lower edge of its sides
 			var p := c.at(1.0 - 0.45 * side * side, 0.5 + 0.5 * side)
 			fat.drip(p, Clearing.high(Vector2(p.x, p.z)), Vector2(p.x - Clearing.FIRE.x, p.z - Clearing.FIRE.z).length() < Fat.HOT)
+
+
+var _crack := 0.0                            # seconds until the skin crackles again
+
+## One hears how it goes: a fish at the fire simmers, one on the embers fries, and its skin crackles once it gets crisp
+func _sizzle(dt: float, smoking: Array) -> void:
+	for it in kitchen.items:
+		var c := it as Carp
+		if c == null or not c.opened() or c.hot < 0.04 or c.root != c.id:
+			continue
+		var done := c.how_done()
+		if c == lying:
+			var skin := c.mean(c.brown[Carp.SKIN])
+			Sfx.hold("fry %d" % c.id, "fish_fry", c.global_position, 0.25 + 0.75 * smoothstep(0.05, 0.4, c.hot), 1.5)
+			var burnt := smoothstep(0.75, 1.0, skin)
+			smoking.append([c.at(0.2, 0.92), 0.05, 0.25 + 0.9 * burnt])
+			smoking.append([c.at(0.8, 0.10), 0.05, 0.20 + 0.7 * burnt])
+			_crack -= dt * (0.4 + 1.6 * smoothstep(0.15, 0.5, skin))
+			if _crack <= 0.0:
+				_crack = randf_range(0.35, 1.3)
+				Sfx.play("fish_crisp", c.global_position, randf_range(0.25, 0.75), randf_range(0.9, 1.25))
+		else:
+			Sfx.hold("fry %d" % c.id, "fish_sizzle", c.global_position, 0.55 * smoothstep(0.10, 0.5, c.hot) * smoothstep(0.10, 0.6, done), 1.0)
 
 
 func _friends() -> bool:
@@ -335,6 +379,60 @@ func _on_later(n: int, id: int, far: float, turn: float) -> void:
 			_put_on(c, stands[n], far, turn)
 			return
 		await get_tree().process_frame
+
+
+# ------------------------------------------------------------ on the embers
+
+var lying: Carp                              # the fish on the raked embers, skin down, or null
+var _lies := -1
+var _lies_turn := 0.0
+
+
+static func on_embers(turn: float) -> Transform3D:
+	var p := Fire.PATCH
+	p.y = Clearing.high(Vector2(p.x, p.z)) + 0.046
+	return Transform3D(Basis(Vector3.UP, turn), p)
+
+
+func lay_on(c: Carp, turn: float) -> void:
+	_lay_on(c, turn)
+	if _friends():
+		_say_lies.rpc(c.id, turn)
+
+
+func _lay_on(c: Carp, turn: float) -> void:
+	lying = c
+	_lies = c.id
+	_lies_turn = turn
+	c.shelve(true)
+	c.global_transform = on_embers(turn)
+	c.reset_physics_interpolation()
+	Sfx.play("fish_crisp", c.global_position, 0.9)
+	fat.puff(c.global_position + Vector3.UP * 0.02, 0.16, 0.9, 1.4)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _say_lies(id: int, turn: float) -> void:
+	if _carp(id) == null or not is_finite(turn):
+		return
+	for i in 40:                                             # the news that it was let go of may come a moment later
+		var c := _carp(id)
+		if c == null:
+			return
+		if c.holders.is_empty():
+			_lay_on(c, turn)
+			return
+		await get_tree().process_frame
+
+
+func _keep_lying() -> void:
+	if lying == null:
+		return
+	if not is_instance_valid(lying) or lying.holders or not lying.shelved:
+		lying = null
+		_lies = -1
+		return
+	lying.global_transform = on_embers(_lies_turn)
 
 
 ## closer, farther, or turned round
@@ -457,9 +555,10 @@ func _say_fish(id: int, data: PackedByteArray) -> void:
 
 # ------------------------------------------------------------ seasoning
 
-## a brush or a spoon goes over it: a soft wet sound, and a hiss if it is hot
+## a brush or a spoon goes over it
 func hear_stroke(p: Vector3, wet: bool) -> void:
 	Sfx.play("fish_brush", p, 0.35 if wet else 0.18, randf_range(0.92, 1.12))
+
 
 func strew(c: Carp, what: String, at: Vector3, much: float, r: float) -> void:
 	c.strew(what, at, much, r)
@@ -476,7 +575,7 @@ func _say_strew(id: int, what: String, at: Vector3, much: float, r: float) -> vo
 # ------------------------------------------------------------ friends who come later, and starting over
 
 func pack() -> Array:
-	return stands.map(func(s: Stand) -> Array: return [s.id if s.fish else -1, s.far, s.turn])
+	return stands.map(func(s: Stand) -> Array: return [s.id if s.fish else -1, s.far, s.turn]) + [[_lies if lying else -1, 0.0, _lies_turn]]
 
 
 func unpack(w: Array) -> void:
@@ -485,9 +584,15 @@ func unpack(w: Array) -> void:
 		stands[n].id = -1
 		if int(w[n][0]) >= 0:
 			_on_later(n, int(w[n][0]), float(w[n][1]), float(w[n][2]))
+	if w.size() > stands.size() and int(w[-1][0]) >= 0:
+		_say_lies(int(w[-1][0]), float(w[-1][2]))
 
 
 func tidy() -> void:
+	if lying and is_instance_valid(lying):
+		lying.shelve(false)
+	lying = null
+	_lies = -1
 	for s in stands:
 		if s.fish and is_instance_valid(s.fish):
 			s.fish.shelve(false)
