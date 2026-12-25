@@ -9,6 +9,7 @@ extends "res://tests/play.gd"
 ##   board PAGE             that page of the slate                          set NAME VALUE     a setting
 ##   pages N                N dishes in the notebook, before `saved` they are in the save            book    take it down
 ##   guest KIND S           looks at that traveler
+##   asks KIND I            that one asks for the dish on page I again
 ##   loved I                one more: somebody loved dish I
 ##   hint WAY               the small moving picture for that movement (down, side, out, fro, round)
 ##   film                   first of all, with --write-movie FILE.avi --fixed-fps 30
@@ -140,6 +141,13 @@ func _do(c: String) -> void:
 		"guest":                                            # guest KIND S: looks at that one
 			var at: Array = main.kitchen.get_node("Guests").who.values().filter(func(t: Traveler) -> bool: return t.kind == w[1])
 			await _look(func() -> Vector3: return at[0].global_position + Vector3(0, 0.7, 0), float(w[2]))
+		"asks":
+			var e: Evening = main.kitchen.get_node("Evening")
+			for n: int in e.guests().who:
+				if e.guests().who[n].kind == w[1] and e.slips.has(n):
+					var p: Dictionary = e.pages[int(w[2])]
+					e.slips[n].merge({say = Wishes.ALL.book.say % p.name, want = {same = p.key}, page_asked = p.key}, true)
+					e.papers._write(n)
 		"loved":
 			var e: Evening = main.kitchen.get_node("Evening")
 			var p: Dictionary = load("res://tests/book_pages.gd").new(int(w[1]) + 1).pages[-1]

@@ -121,6 +121,19 @@ static func list(d: Dictionary) -> PackedStringArray:
 	return out
 
 
+## the same with how much of it there was: [[food, 1 a bit, 2 some, 3 a lot], ...]
+static func rough(d: Dictionary) -> Array:
+	var out := []
+	for f: Array in Meal.rough(d):
+		var k: String = "egg" if f[0] in ["egg_white", "egg_yolk"] else f[0]
+		var at := out.find_custom(func(o: Array) -> bool: return o[0] == k)
+		if at < 0:
+			out.append([k, f[1]])
+		else:
+			out[at][1] = maxi(out[at][1], f[1])
+	return out
+
+
 ## what one writes beside it
 static func word(kind: String) -> String:
 	return str(Larder.SAME.get(kind, kind)).replace("_", " ")
