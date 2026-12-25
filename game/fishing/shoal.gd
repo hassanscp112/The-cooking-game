@@ -114,7 +114,7 @@ func _call_one(r: FishingRod, dt: float) -> void:
 	if r.lonely < 1.2:
 		return
 	var best: Swimmer
-	var near := 4.0 + r.lonely * 0.7                         # the smell spreads
+	var near := 4.5 + r.lonely * 1.1                         # the smell spreads
 	for s in fish:
 		if s.mode != ROAM or s.shy > 0.0 or fishing.likes(s.size, r.bait) < 0.1:
 			continue
@@ -144,7 +144,7 @@ func _live(s: Swimmer, i: int, dt: float) -> void:
 				s.t = 0.0
 			_swim(s, s.goal, FAST[s.size] * (0.75 + 0.35 * sin(s.beat * 0.05)), 1.4, dt)
 		COME:
-			_swim(s, to, FAST[s.size] * 1.9, 2.4, dt)
+			_swim(s, to, FAST[s.size] + 0.42, 2.4, dt)
 			if s.at.distance_to(to) < 0.95:
 				s.mode = ROUND
 				s.t = 0.0

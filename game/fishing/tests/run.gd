@@ -23,7 +23,7 @@ func _ready() -> void:
 	pond.step.connect(func(what: String, a: Array) -> void: steps.append([what, a]))
 	await wait(0.8)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return a != "-v")
-	for t: Callable in [_stands, _casts, _bites, _too_late, _too_hard, _into_the_bucket, _to_the_ground, _slaps, _by_finger, _old_one_alone, _bait, _out_of_a_stick, _hoods, _late]:
+	for t: Callable in [_stands, _casts, _bites, _too_late, _too_hard, _into_the_bucket, _to_the_ground, _slaps, _by_finger, _old_one_alone, _bait, _out_of_a_stick, _hoods, _late, _waiting]:
 		if only and String(t.get_method()) not in only:
 			continue
 		print("-- ", t.get_method())
@@ -420,6 +420,52 @@ func _late() -> void:
 
 
 # ------------------------------------------------------------ fingers
+
+## how long one waits for a bite, quietly, two rods side by side, 40 times each bait
+func _waiting() -> void:
+	pond.set_process(false)
+	var sum := []
+	for bait: String in ["", "bread", "green", "dough", "cooked"]:
+		var waits := []
+		var who := [0, 0, 0, 0]
+		for many: int in [1, 2]:
+			var mine := pond.rods.slice(0, many)
+			for turn in 20:
+				for s in pond.shoal.fish:                          # wherever they are by now
+					s.at = pond.shoal._spot(s.size)
+					s.goal = pond.shoal._spot(s.size)
+					s.mode = Shoal.ROAM
+					s.shy = 0.0
+					s.rod = -1
+				var got := {}
+				for r in mine:
+					r.set_physics_process(false)
+					r.set_process(false)
+					r.state = FishingRod.WATER
+					r.bait = bait
+					r.lonely = 0.0
+					r.float_at = Vector3(-26.4, -0.5, -3.3 - 0.9 * r.id + 0.9 * Fishing.FIRST)
+					pond.shoal.scare(Vector2(r.float_at.x, r.float_at.z), 0.9)
+				var t := 0.0
+				while t < 120.0 and got.size() < many:
+					t += 0.05
+					pond.shoal.think(0.05)
+					for s in pond.shoal.fish:
+						if s.mode == Shoal.BITE and s.rod >= 0 and not got.has(s.rod):
+							got[s.rod] = t
+							who[s.size] += 1
+							pond.shoal._leave(s, true)
+				for r in mine:
+					waits.append(got.get(r.id, 120.0))
+					r.state = FishingRod.AIR
+					r.set_physics_process(true)
+					r.set_process(true)
+				await get_tree().process_frame
+		waits.sort()
+		sum.append("%s: half %.0f s, nine of ten %.0f s, most %.0f s, who %s" % [bait, waits[waits.size() / 2], waits[waits.size() * 9 / 10], waits[-1], who])
+		check("with %s in the hood nobody waits for ages" % (bait if bait else "nothing"), waits[waits.size() / 2] < (18.0 if bait else 22.0) and waits[waits.size() * 9 / 10] < 34.0, sum[-1])
+	pond.set_process(true)
+
 
 func _finger(i: int, p: Vector2, down: int) -> void:
 	var e := InputEventScreenTouch.new()
