@@ -10,6 +10,7 @@ var n := 0
 
 
 func _ready() -> void:
+	RenderingServer.render_loop_enabled = false
 	out = OS.get_cmdline_user_args()[0]
 	get_window().size = Vector2i(1280, 720)
 	get_tree().root.add_child.call_deferred(main)
@@ -70,9 +71,13 @@ func see(what: String, from: Vector2, at: Vector3, secs := 0.8) -> void:
 	await shot(what)
 
 
+## nothing is drawn between two pictures: that alone makes it ten times as quick
 func shot(what: String) -> void:
-	await RenderingServer.frame_post_draw
+	RenderingServer.render_loop_enabled = true
+	for i in 3:
+		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, what])
+	RenderingServer.render_loop_enabled = false
 	n += 1
 
 

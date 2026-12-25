@@ -297,7 +297,7 @@ def quads(name, faces, mat):
 
 
 w, y0, y1, z = 8.5, 14., 26., .7
-quads('Sign', [([(w, y1, z * s), (-w, y1, z * s), (-w, y0, z * s), (w, y0, z * s)][::-s], [(0 if s < 0 else 1, 0), (1 if s < 0 else 0, 0), (1 if s < 0 else 0, 1), (0 if s < 0 else 1, 1)][::-s]) for s in (-1, 1)], 0)
+quads('Sign', [([(w, y1, z * s), (-w, y1, z * s), (-w, y0, z * s), (w, y0, z * s)][::s], [(0 if s < 0 else 1, 0), (1 if s < 0 else 0, 0), (1 if s < 0 else 0, 1), (0 if s < 0 else 1, 1)][::s]) for s in (-1, 1)], 0)
 ed = [(.02, .1), (.98, .1), (.98, .3), (.02, .3)]
 E = lambda q: on_strip(np.array(q, float), 'sign').tolist()
 side = [([(-w, y1, -z), (-w, y1, z), (w, y1, z), (w, y1, -z)], E(ed)), ([(-w, y0, z), (-w, y0, -z), (w, y0, -z), (w, y0, z)], E(ed)),
