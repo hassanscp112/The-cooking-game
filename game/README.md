@@ -123,8 +123,8 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 0.70 to 1.50 | -0.72 to -0.25 | the manqal. The four big crates stand in the pantry |
 | 1.55 to 1.66 | -0.14 to -0.02 | the clay jar with four narrow irons for shrimps and chunks |
 | 1.44 to 1.68 | 0.05 to 0.56 | the two big bowls for noodles |
-| 1.50 to 1.64 | -0.18 to -0.04 | the dish of spring onions, beside the big bowls |
-| 0.36 to 0.44 | -0.70 to -0.63 | the long sticks for noodles, beside the ladle |
+| 1.40 to 1.52 | -0.13 to -0.01 | the dish of spring onions, between the big bowls and the jar with the irons |
+| 1.32 to 1.41 | 0.00 to 0.42 | the long sticks for noodles, beside the big bowls |
 | -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
 | 1.26 at the start | -0.03 | the kitten. It has no place of its own: it sits wherever it is free, hides nothing and makes room, so don't plan round it |
 | -0.85 to 0.80 | 0.38 to 0.72 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their slips and coins |
@@ -164,6 +164,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/evening.tscn # (in three parts at once: -- _first, -- _poured, -- _fresh) five meals from plain water to a traveler's bowl and onto the slate
     godot --headless --fixed-fps 60 res://tests/day.tscn     # the clock, the light of all hours, who is heard, is the sun's picture still right
     godot --headless --fixed-fps 60 res://tests/tea.tscn     # tea: steeping, strewing, the long pour, a glass in the other hand, a traveler who drinks it
+    godot --headless --fixed-fps 60 res://noodles/tests/run.tscn   # ramen: pulling, boiling, lifting, toppings, the egg, a traveler eats it. Names behind -- run only those (`_egg _toppings`)
+    noodles/tests/two.sh                                     # three players make one bowl of ramen, one comes late
     tests/tea_two.sh                                         # three players at one tea corner, one comes late
     tests/hands_sheet.sh check                               # every tool in the hand, every frame: no arm in a table, no twisted wrist, no jump. `check "fan rod"` only these
     tests/hands_sheet.sh OUT_DIR "fan rod"                   # the same as pictures: from the cook's eyes and from both sides. Also "walk fan" and "left fan"

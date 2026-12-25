@@ -147,9 +147,11 @@ func _pose(side: float) -> Transform3D:
 	p.y += _y - DOWN * _hard * swing
 	p -= back * 0.07 * _hard * sin(clampf(_whip / WHIPS, 0.0, 1.0) * TAU)      # out, and back in: like a skipping rope
 	var out := smoothstep(0.3, 0.9, _sep)                    # far apart the arms come in from the side
-	var y := (Vector3.UP + back * 0.45).normalized()
+	var y := (Vector3.UP + back * 0.12).normalized()
 	var x := (across + back * side * 0.30 * out).normalized()
 	x = (x - y * x.dot(y)).normalized()
+	var arm := f._arm(p, side)                               # the fist looks along its arm, so that neither wrist nor elbow has to bend
+	x = x.rotated(y, x.cross(y).signed_angle_to(arm - y * arm.dot(y), y) * 0.85)
 	var b := Basis(x, y, x.cross(y))
 	return Transform3D(b, p - b * NoodleBundle.HAND)
 
@@ -230,7 +232,7 @@ func _start() -> void:
 	var d := _d as Dough
 	var salt: float = d.mix.get("~salt", 0.0)
 	f._bare = true                                           # the lump is gone from the hand, and the work goes on
-	n.say("pull", [id, d.id, [1, 0.17, d.amount() * 1.15e6, salt, clampf(d.floury * 0.5 + 0.15, 0.0, 1.0), 1.0, 0.0, 0.0, k.me(), 0, NoodleBundle.ROLLED]])
+	n.say("pull", [id, d.id, [1, 0.17, d.grams(), salt, clampf(d.floury * 0.5 + 0.15, 0.0, 1.0), 1.0, 0.0, 0.0, k.me(), 0, NoodleBundle.ROLLED]])
 	_b = k.thing(id)
 	f.over = _b
 	_d = null

@@ -185,7 +185,7 @@ class SomeRolls extends Node:
 			if share > 0.99:
 				on[thing.id] = 0
 
-	func handful(thing: Item) -> Node3D:
+	func mouthful(thing: Item) -> Node3D:
 		if not on.has(thing.id):
 			return null
 		fetched += 1

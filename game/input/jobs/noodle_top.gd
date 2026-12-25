@@ -33,7 +33,7 @@ func _heap() -> Heap:
 
 ## the bowl with noodles you point at, also when you point at what lies in it already
 static func bowl_at(k: Kitchen, held: Item, hit: Dictionary) -> Item:
-	if hit.is_empty():
+	if hit.is_empty() or Noodles.at(k) == null:              # the cart may not have this station yet
 		return null
 	var it := hit.collider as Item
 	var v: Item = it if it and it.is_vessel() else it.inside if it and it.afloat else k.vessel_at(hit.position, held)
