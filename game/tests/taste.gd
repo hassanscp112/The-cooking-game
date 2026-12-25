@@ -5,7 +5,7 @@ extends "res://tests/moving.gd"
 
 
 func tests() -> Array[Callable]:
-	return [_larder, _salt, _soups, _others, _times, _in_the_pot, _crumbles, _dry_pot, _cut_in_two, _bowl, _plate, _late]
+	return [_larder, _salt, _soups, _others, _times, _in_the_pot, _crumbles, _fish, _bones, _dry_pot, _cut_in_two, _bowl, _plate, _late]
 
 
 ## a soup out of the kitchen's own numbers: `water` millilitres, {kind: grams} all cooked to `done`, and what is strewn in, in grams
@@ -204,7 +204,6 @@ func _in_the_pot() -> void:
 	check("some of its taste is in the soup now", m.gave > 0.0 and absf(m.gave - 0.6 * m.done) < 0.02, [m.gave, m.done])
 
 
-## no soup in it: the pot is a pan. With water it stops browning
 ## a pumpkin that boils for long and is stirred is a cream soup in the end, and none of its taste is lost on the way
 func _crumbles() -> void:
 	var v := pot()
@@ -251,6 +250,106 @@ func _crumbles() -> void:
 	l.stew.steams = steams
 
 
+## a carp cut across, into the soup: raw it makes ill, half a minute later it is right, and far too long and stirred it falls into flakes
+func _fish() -> void:
+	var v := pot()
+	var l: Liquids = k.get_node("Liquids")
+	var all := Morsels.at(k)
+	var cuts := k.get_node("Cuts")
+	var steams := l.stew.steams
+	l.stew.steams = false
+	l.brews[v.id] = Brew.new({"water": 3000.0, "~salt": 24.0}, 99.0)
+	var f: Food = k.make("carp", k.new_id(), Transform3D(Basis(), Vector3(0.0, 1.7, 0.0)))
+	var long := f.lump.along(Vector3.BACK)
+	var steaks: Array[Food] = []
+	for i in range(1, 9):                                         # the tail end goes to the cat
+		var pc: Food = cuts._split(f, Vector3.BACK, lerpf(long.x, long.y, i / 9.0), k.new_id(), true, k.me())
+		if pc:
+			steaks.append(pc)
+	print("     steaks: ", steaks.map(func(o: Food) -> String: return "%d g" % (o.mass * 1000.0)))
+	check("a carp is cut across like a sausage", steaks.size() >= 6, steaks.size())
+	steaks = steaks.slice(1, 4)
+	for o in steaks:
+		put_in(o, v)
+		await wait(0.8)
+	await wait(1.5)
+	check("the steaks swim in the pot", steaks.all(func(o: Food) -> bool: return is_instance_valid(o) and o.afloat and o.inside == v), steaks.map(func(o: Food) -> Array: return [o.global_position, o.afloat, o.inside]))
+	var whole: Food = k.make("carp", k.new_id(), Transform3D(Basis(Vector3.RIGHT, 1.2), v.global_position + Vector3(0.0, 0.35, 0.02)))
+	await wait(1.5)
+	check("a whole one is too long for the pot", not whole.afloat, whole.global_position)
+	k.vanish(whole)
+	await wait(0.2)
+	check("raw fish makes ill", Dish.of(k, v).bad == "raw", Dish.of(k, v))
+	var cook := func(secs: int, wild: float) -> void:
+		for s in secs:
+			l.brews[v.id].heat = 99.0
+			for i in 4:
+				l.flows[v.id].wild = wild
+				l.stew.step(0.25)
+				all.now += 0.25
+				all._in_pots(0.25)
+			if s % 5 == 0:
+				await get_tree().physics_frame
+	var secs := 0
+	while secs < 200 and Dish.of(k, v).bad == "raw":
+		await cook.call(2, 0.0)
+		secs += 2
+	var d := Dish.of(k, v)
+	print("     done after %d s: %s, done %s" % [secs, d.taste, steaks.map(func(o: Food) -> float: return snappedf(all.of(o).done, 0.01))])
+	check("fish is quick", secs > 8 and secs < 90, secs)
+	check("the soup tastes of it", d.taste.savoury > 0.8, d.taste)
+	check("nothing fell apart while nobody stirred", steaks.all(func(o: Food) -> bool: return is_instance_valid(o) and o.inside == v))
+	var before: float = d.taste.savoury
+	await cook.call(90, 0.6)
+	var left := k.items.filter(func(i: Item) -> bool: return i.kind == "carp" and i.inside == v)
+	check("stirred for long it falls into flakes", l.brews[v.id].grams_of("carp") > 30.0 or l.brews[v.id].thick() > 0.3, [left.size(), l.brews[v.id].everything()])
+	check("and they still taste of fish", Dish.of(k, v).taste.savoury > before * 0.7 and Dish.of(k, v).kinds.has("carp"), [before, Dish.of(k, v).taste, Dish.of(k, v).kinds])
+	for i: Item in left:
+		k.vanish(i)
+	l.stew.steams = steams
+
+
+## a marrow bone and a chicken leg make water into broth: brown, strong and a little fat. The bone never falls apart
+func _bones() -> void:
+	var v := pot()
+	var l: Liquids = k.get_node("Liquids")
+	var all := Morsels.at(k)
+	var steams := l.stew.steams
+	l.stew.steams = false
+	l.brews[v.id] = Brew.new({water = 2500.0}, 99.0)
+	var there: Array[Food] = []
+	for kind: String in ["bone", "bone", "chicken", "chicken_bone"]:
+		var f: Food = k.make(kind, k.new_id(), Transform3D(Basis(), Vector3(0.0, 1.7, 0.0)))
+		there.append(f)
+		put_in(f, v)
+		await wait(0.7)
+	await wait(1.0)
+	check("bones and the leg swim in the pot", there.all(func(o: Food) -> bool: return o.afloat and o.inside == v), there.map(func(o: Food) -> Array: return [o.kind, o.global_position, o.afloat]))
+	check("the leg is raw", Dish.of(k, v).bad == "raw", Dish.of(k, v))
+	var secs := 0
+	while secs < 400 and (all.of(there[0]).done < 1.0 or all.of(there[2]).done < 1.0):
+		secs += 1
+		l.brews[v.id].heat = 99.0
+		for i in 4:
+			l.flows[v.id].wild = 0.5
+			l.stew.step(0.25)
+			all.now += 0.25
+			all._in_pots(0.25)
+		if secs % 5 == 0:
+			await get_tree().physics_frame
+	var d := Dish.of(k, v)
+	print("     broth after %d s: %s, colour %s, %s" % [secs, d.taste, d.colour.to_html(false), l.brews[v.id].everything()])
+	check("a broth takes its time, but not for ever", secs > 60 and secs <= 200, secs)
+	var alone := Flavour.feel(Flavour.of_liquid(l.brews[v.id].parts), l.brews[v.id].amount())
+	check("the liquid alone is strong and a little fat", alone.savoury > 1.0 and alone.fatty > 0.15, alone)
+	check("nobody gets ill from it", d.bad == "", d.bad)
+	check("the bones are whole", there.all(func(o: Food) -> bool: return is_instance_valid(o) and o.inside == v))
+	for i: Item in there:
+		k.vanish(i)
+	l.stew.steams = steams
+
+
+## no soup in it: the pot is a pan. With water it stops browning
 func _dry_pot() -> void:
 	var all := Morsels.at(k)
 	var liquids: Liquids = k.get_node("Liquids")

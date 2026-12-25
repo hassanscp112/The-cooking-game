@@ -28,7 +28,7 @@ const MORNING := ["carrot", "onion", "mushroom", "meat", "salt", "spoon"]      #
 ##   var crates := {
 ##      potato = {rack = Vector2(0, 1)},                                a small crate on the rack: column 0 to 4, step 0 to 2. The heap makes itself
 ##      squid = {at = Vector3(3.0, -0.35, 4), floor = 1.0, places = [[...], ...], heap = {many = [...], turn = 8.0, tip = 3.0}},     anywhere else
-##      melon = {rack = Vector2(4, 2), bare = [[0.0, 0.0, 12.0]]},      it stands there without a crate, one for each x, z and turn
+##      melon = {rack = Vector2(4, 2), bare = [[0.0, 0.0, 12.0]]},      it stands there without a crate, one for each x, z and turn; or just true
 ##      oil = {thing = "oil_cruet", rack = Vector2(4.2, 0), turn = 30}, no food but one thing with a card, on the rack
 ##      salt = {thing = "salt_cellar", at = Vector3(0.1, -0.58, 0)},    or on the counter
 ##      peas = {thing = "pea_sack", tail = Vector3(-0.1, 0.2, 30), also = ["scoop"]}}     or on the low back of the wagon: x and z from its middle, turned.
@@ -225,7 +225,7 @@ func _new_crate(kind: String, l: Dictionary) -> void:
 	if l.has("own"):
 		b.call("build")
 	elif heap.is_empty():
-		heap = _own_heap(kind, b.half, l.get("bare", []))
+		heap = _own_heap(kind, b.half, l.bare if l.get("bare") is Array else [[0.0, 0.0, 0.0]] if l.has("bare") else [])
 		on_top = heap.top
 	if not l.has("rack") and not l.has("own") and not l.has("bare"):                                    # on the rack they are one piece with it
 		var m := MeshInstance3D.new()

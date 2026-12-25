@@ -1,6 +1,6 @@
 extends "res://tests/soup.gd"
 ## One meal after another, the way a player does it: from plain water, out of the crates, to a traveler, onto the slate.
-##   godot --headless --fixed-fps 60 res://tests/evening.tscn              or in three parts, side by side:  -- _first,  -- _poured,  -- _fresh
+##   godot --headless --fixed-fps 60 res://tests/evening.tscn              or in parts, side by side:  -- _first,  -- _beef,  -- _poured,  -- _beet,  -- _fresh
 
 const LADLE := Vector3(0.55, 1.0, -0.62)
 
@@ -29,10 +29,12 @@ func _ready() -> void:
 	if only.is_empty() or "_first" in only:
 		await _meal("carrots and mushrooms", {carrot = 2, mushroom = 2})
 		await _meal("the same again", {}, "", false)
+	if only.is_empty() or "_beef" in only:
 		await _meal("with beef", {meat = 1})
 	if only.is_empty() or "_poured" in only:
 		await _past_the_jug()
 		await _meal("and cream", {}, "cream")
+	if only.is_empty() or "_beet" in only:
 		await _meal("and beetroot", {beetroot = 1})
 	if only.is_empty() or "_fresh" in only:
 		await _start_over()
