@@ -1,8 +1,9 @@
 extends "res://tests/moving.gd"
 ## Is there always somebody to serve? A stand-in cook works through whole days, and the clock runs as in the real game:
-##   godot --headless --fixed-fps 30 res://travelers/tests/whole_day.tscn -- [DAY POT BOWLS HAND COOKS DAYS]
+##   godot --headless --fixed-fps 30 res://travelers/tests/whole_day.tscn -- [DAY POT BOWLS HAND COOKS DAYS SIDE]
 ## DAY: which one it begins with; POT: seconds until a pot of soup is ready; BOWLS: how many come out of it; HAND: seconds to fill one and set
-## it down; COOKS: so many work like that; DAYS: how many in a row
+## it down; COOKS: so many work like that; DAYS: how many in a row;
+## SIDE: so many litres of a good soup hang over the campfire each morning, for everybody to take a cup of (0: nothing in there)
 
 var e: Evening
 var g: Guests
@@ -25,7 +26,7 @@ func _ready() -> void:
 	Saved.dir = "user://test_%d/" % OS.get_process_id()
 	e.on = true
 	var a := Array(OS.get_cmdline_user_args()).map(func(s: String) -> float: return float(s))
-	var o := [1.0, 170.0, 6.0, 14.0, 1.0, 1.0]
+	var o := [1.0, 170.0, 6.0, 14.0, 1.0, 1.0, 0.0]
 	for i in a.size():
 		o[i] = a[i]
 	for i in range(1, int(o[4])):
@@ -58,6 +59,9 @@ func _one_day(day: Day, o: Array) -> void:
 	var worst := 0.0
 	var spent := Time.get_ticks_msec()
 	_gave.clear()
+	var cups := {}
+	if o[6] > 0.0:
+		_soup_for_all(o[6])
 	var frames := 0
 	while Day.number == nr:
 		await get_tree().process_frame
@@ -77,6 +81,8 @@ func _one_day(day: Day, o: Array) -> void:
 			came[n] = true
 			here += int(g.who[n].state != "leaving")
 			worst = maxf(worst, g.who[n].waited)
+			if e.slips.get(n, {}).has("side"):
+				cups[n] = e.slips[n].side
 		most = maxi(most, here)
 		walking = maxi(walking, g.who.size())
 		most_wait = maxi(most_wait, open.size())
@@ -99,8 +105,17 @@ func _one_day(day: Day, o: Array) -> void:
 	print("DAY %d  cooks %d  pot %d s of %d, %d s a bowl" % [nr, _pots.size(), o[1], o[2], o[3]])
 	print("   came %d, served %d, %d in the camp at most (%d with those on their way home), %d waiting for food at most, %d bowls out at most, %d coins" % [came.size(), _gave.size(), most, walking, most_wait, bowls, e.coins - before])
 	print("   nobody to serve: %d %% of the day, %d s at the longest.   %s" % [100.0 * sum.call(idle) / sum.call(all), longest, "  ".join(all.keys().map(func(p: String) -> String: return "%s %d %%" % [p, 100.0 * idle.get(p, 0.0) / all[p]]))])
+	if o[6] > 0.0:
+		var d := Dish.of(k, e.side.the_pot())
+		print("   from the pot over the campfire: %d had a cup, %d coins of all of them; %.1f litres are left, %s" % [cups.size(), cups.values().reduce(func(x: int, y: int) -> int: return x + y, 0), d.get("grams", 0.0) / 1000.0, str(SidePot.opinion(d)) if d else ""])
 	var w := _gave.values()
 	print("   they waited %d s, %d s at the longest.   A picture of the game costs %.1f ms of thinking" % [w.reduce(func(x: float, y: float) -> float: return x + y, 0.0) / maxf(1.0, w.size()), worst, float(Time.get_ticks_msec() - spent) / frames])
+
+
+func _soup_for_all(litres: float) -> void:
+	var pot := e.side.the_pot()
+	l.brews[pot.id] = Brew.new({water = 650.0 * litres, broth = 150.0 * litres, beetroot = 110.0 * litres, mushroom = 90.0 * litres}, 88.0)
+	l.brews[pot.id].melted["~salt"] = l.brews[pot.id].amount() * 0.0075
 
 
 ## who sits there and has nothing yet
