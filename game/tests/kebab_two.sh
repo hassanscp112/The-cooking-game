@@ -12,7 +12,7 @@ pull="" fold="" strew="" serve=""
 if [ $BREAD = 1 ]; then
 	pull="on 36002; wait .3; click; wait .9; go 0 -1.15; wait .3; on flatbread#1; wait .3; down; wait .5; drag .22 0 .35; wait .05; drag .25 0 .3; up; wait .6; to -.5 1.03 -.55; click; wait .8"
 	fold="on flatbread#1; wait .2; down; wait .1; drag 0 -.12 .3; wait .5; drag 0 -.4 .5; wait .3; up; wait .5"
-	strew="go .40 -1.15; on sumac_bowl; wait .3; click; wait .7; on kebab; wait .3; down; wait .6; drag .02 .04 .5; drag -.02 -.04 .5; up; wait .4; to .187 1 -.655; click; wait .8"
+	strew="go .40 -1.15; on sumac_bowl; wait .3; click; wait .7; on kebab; wait .3; down; wait .6; drag .02 .04 .5; drag -.02 -.04 .5; up; wait .4; to .178 1 -.655; click; wait .8"
 	serve="on flatbread#1; click; wait .9; go .3 -1.05; to .2 .92 .5; wait .3; click; wait 1"
 fi
 play "start; gone bowl#1; gone jug; coals settled; kebab 2 40; basin 900 0.4 0.5; mince 0 0.05 lamb 300 tail_fat 100; $([ $BREAD = 1 ] && echo "give flatbread -.05 -.58 20;") until 2; wait .5; go 1.02 -1.15; wait .2; $pull; go -.25 -1.15; wait 15; $fold; wait 4; go 1.05 -1.15; on fan; click; wait .8; to 1.15 1.10 -.50; wait .2; down; drag 0 -.15 .15; drag 0 .15 .15; drag 0 -.15 .15; drag 0 .15 .15; drag 0 -.15 .15; drag 0 .15 .15; up; meat; meat $END; wait 2" a &
