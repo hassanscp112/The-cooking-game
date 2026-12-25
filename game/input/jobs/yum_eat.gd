@@ -522,11 +522,14 @@ func end(_moved: float, seconds: float) -> void:
 	if _share:
 		_taken = _food()
 	elif f.hand().held and not _feeds():
+		if f._hit and not f._hit.collider is Item and f._near(f._hit.position):      # there, on the ground
+			f.lay_at = f._hit.position
+			return
 		f._see_far(f.hand().held)
 		if f.job == "throw":
 			f._throw()
 		elif f.job == "put":
-			f.lay_at = f._hit.position if f._hit and not f._hit.collider is Item and f._near(f._hit.position) else f._spot
+			f.lay_at = f._spot
 
 
 ## the bite that is on its way is still eaten
