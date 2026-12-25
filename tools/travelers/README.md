@@ -9,12 +9,14 @@ How the figures look: "Design several hooded figures" and "Design knights and ot
 ## In the game (`game/travelers/`)
 - `guests.gd` who comes, which bowl is for whom, and the messages between players. A piece of the kitchen, like the soup and the cuts.
 - `traveler.gd` what one of them does: arrive, order, fetch, accept, taste, settle down, eat up, give back, pay, leave. `moods.gd` how it shows what it thinks of the food, `puff.gd` smoke or steam out of the hood, `ware.gd` how things are held and eaten.
+- `crowd.gd` when the next one comes: a cook must never stand idle (Hassan, 2026-12-25: "customers are too little / they should be more and more"). It counts who wants something now (on the way, ordering, waiting) and calls the next one as soon as that is less than `wanted(day, part, cooks, meals)`. No clock, no penalty: a slow cook simply gets fewer. All numbers are at its top.
+- `little.gd` a child: a small Traveler that keeps to its parent. See "Families".
 - `body.gd` how it carries itself: walking without sliding feet, sitting, looking, holding. `puppet.gd` moves the bones, whatever the size.
 - `face.gd`, `face.gdshader` the face in the hood: thin white pixel lines, as in Hassan's first concept picture but "only white". The coloured round ones are in `archive/`. `taste.gd` is the only place that turns food into a face; its limits are a first guess.
 - `figure.gd`, `traveler.gdshader` the figures, one line each in `Figure.KINDS`: see "A new figure". `clothes.gd` moves what hangs: cloak, skirt, hood tip, bag.
 - Sounds: in `traveler.gd` under "what one hears of it". Cloth sounds by itself, as loud as it moves; the cuts (`boot rustle leather gulp slurp ember`) come from `tools/sound/cut.py`. Picked by picture and measured against fire and wind, **nobody has listened to them yet**.
 - `runner.gd` how friends see a cook: it reads the friend's head, view and hands and works out the rest (running, sprinting, jumping with the arms up, a wobble when shoved, a skid only when it stops dead out of a sprint). How much it tips, nods, sways and squashes is one number, `FUNK`: 1 was the first try, which Hassan found "a bit too much funky". `core/cook.gd` calls `wear`, `follow`, `shoulder`, `shoved`, and `core/hand.gd` calls `threw(hand)` and `caught(hand)`. A hand that holds or does something is never touched. It has no speeds of its own, so `core/stride.gd` can be tuned freely; only `FLAT_OUT` should be about the sprint's.
-- Fast and funny is Hassan's wish (2026-12-24: "i want it fast and funky like funny friend games"). How lively travelers are: `LIVELY` (pace) and `TEMPO` (pauses) at the top of `traveler.gd`. A visit takes about 58 seconds.
+- Fast and funny is Hassan's wish (2026-12-24: "i want it fast and funky like funny friend games"). How lively travelers are: `LIVELY` (pace) and `TEMPO` (pauses) at the top of `traveler.gd`. A visit takes about 85 seconds from the end of the map to the other, without the waiting.
 - `stand_in.gd` a plain grey figure to try movement on, in any size (`Guests.figure = StandIn.build.bind(high, broad)`).
 - `paths.gd` seats, the road in and out, and ways round the fire and the logs, all read from `Clearing.camp()`: nothing to change here when a log moves. `soft.gd`, `way.gd` following and moving in curves.
 
@@ -85,6 +87,16 @@ A thing says on its own card how it is eaten; nothing here has to be changed for
 - **Things in the way:** `kitchen.blocks` (x, z, radius) is read all the time, so a station that comes during the evening is walked round.
 
 Checks: `-- _slip_and_coins _how_much _asleep _gates _low_fire _something_big _habits _hand_to_hand _of_another_part`, and `tests/two.sh orders` for four players. To see it: `film.tscn` with `orders` (the real slips and coins), `judge FACE EATS COINS`, `late`, `low`, `gift 0.7 0.8 0.5`, `bring glass 1` (the cook's left hand holds it out), `loaded 2.4` (all who carry, in a row).
+
+## Families
+- Some travelers bring one or two children, never more than there are seats beside them (`Guests._children`, `FAMILY`, `TWO`; `Evening.may_bring()` says how many are allowed). Which child belongs to whom: `kid` in `Figure.KINDS`. For a test: `next_kids = ["kid_spoon"]`, or `[]` for nobody.
+- A child is a figure like all others with `child = true`, built by `hooded/kids.py` at about two thirds of the size; `top` is where its hood ends. It walks at its parent's hand, hangs from the counter to order and to fetch its food (`UP`, `OVER`), tastes there with its face to the cook, climbs on the log and lets its legs dangle.
+- Everyone in a family has a slip, a meal and coins of their own. Who has eaten rests on the log (`resting`) until all have, then they go home together.
+
+## A full camp
+- Seats are read from the camp. One whose owner is eating up counts as free (`free_seat`), and who comes too early waits at the counter (`Traveler._until_free`). A cook's place on a log is left alone (`cook_near`).
+- To save time, calm ones sitting farther than `CALM` metres from the camera move in every other picture, beyond `FAR` nobody throws a shade, and figures get simpler early (`lod_bias` in `figure.gd`). Ten of them at the fire: about 21,000 triangles and 18 draws more than none.
+- `tests/whole_day.tscn` plays a day with a stand-in cook and says how long nobody was there to serve. With ten seats and a pot of six bowls in 170 seconds: 24 meals on day 1, 29 on day 5, 59 for two cooks, 105 for four.
 
 ## Not decided or not there yet
 - Travelers walk through each other if two want the same spot.

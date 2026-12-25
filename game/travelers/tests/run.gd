@@ -1423,6 +1423,8 @@ func _a_family() -> void:
 ## somebody joins the cooks while a family is there
 func _a_family_and_a_friend() -> void:
 	for at in ["together", "ordering", "waiting", "eating", "resting"]:
+		for i in 3:                                                      # behind the counter: two of the table's bowls stand within a traveler's reach
+			put(bowl(i), Vector3(-0.4 + 0.4 * i, 1.003, -0.45))
 		var e := evening({face = "pleased", eats = "all", coins = 2, line = ""})
 		g.next_kind = "beekeeper"
 		g.next_kids = ["kid_bee"]
