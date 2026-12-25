@@ -390,7 +390,9 @@ func _laying_turning() -> void:
 	var g: float = m.slots[at + 1].goal
 	await at_manqal(m.place_of(at + 1) * Vector3(0, 0, 0.05))
 	f.grip = true
-	await wait(0.8)
+	await wait(0.6)
+	check("friends see this hand at work, though it is empty", f.busy(f.hand()) and not f.busy(f.other()))
+	await wait(0.2)
 	f.grip = false
 	await wait(0.4)
 	check("held still, only this one turns", absf(angle_difference(m.slots[at + 1].goal, g)) > 2.0 and f.hand().held == null)
