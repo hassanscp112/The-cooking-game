@@ -189,13 +189,15 @@ func _heap_up(s: Stock) -> void:
 	var tall := 0.020 if big else 0.011
 	var h := crumbs.make(s.kind, "heap", Vector2(r, tall), 0.0)
 	h.skin = 6
-	h.colour = (c.colour as Color).darkened(0.25)
+	h.colour = (c.colour as Color).darkened(0.04 if s.kind == "salt" else 0.12)
 	h.p = Vector3(0, 0.037 if big else 0.020, 0)
 	h.b = Basis(Vector3.UP, s.it.id * 1.7)
 	crumbs.paint(h)
 	s.lying.append(h)
 	var body: float = maxf(c.size.x, c.size.y)
 	var many := clampi(int(0.62 * r * r / (c.size.x * c.size.y)), 5, 30)
+	if s.kind == "salt":                                     # single white dots in the dark would look like little plus signs from afar
+		many = 0
 	_rng.seed = s.it.id
 	for k in many:
 		var g := crumbs.make(s.kind, c.shape, c.size * _rng.randf_range(0.9, 1.1), c.one)

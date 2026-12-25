@@ -10,6 +10,9 @@ extends "res://tests/play.gd"
 ##   liquid VESSEL WHAT ML    poured in from above
 ##   dish VESSEL              what the judges would read about it
 ##   sauce VESSEL TURNS       the spoon turns in it without a hand
+##   things                   what there is, with its numbers
+##   lay KIND X Z             one more of it on my table
+##   nth KIND                 the newest one of it, called KIND#it from now on
 ##   cost                     what the busy scripts take
 
 
@@ -17,7 +20,11 @@ func part() -> Mortars:
 	return main.kitchen.get_node("Mortars")
 
 
+var _nth := 0
+
+
 func _do(c: String) -> void:
+	c = c.replace("#it", "#%d" % _nth)
 	var w := c.split(" ", false)
 	match w[0] if w else "":
 		"mortar":
@@ -101,6 +108,20 @@ func _do(c: String) -> void:
 			var got := part().bed(thing("stone_mortar")).scoop(float(w[2]))
 			var v := thing(w[1])
 			part().crumbs.fly(part().loads.as_lump(got), v.global_position + Vector3(0, 0.15, 0), Vector3.ZERO, part().bed(v))
+		"lay":                                               # lay KIND X Z: one more of it on my table
+			var t := main.kitchen.bring_table(Mortars.SPOT)
+			var q := t.out(Vector2(float(w[2]), float(w[3])))
+			main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, 0.6), Vector3(q.x, t.top + 0.03, q.y)))
+			await _do("nth " + w[1])
+		"things":
+			var t := ""
+			for it in main.kitchen.items:
+				t += " %d:%s" % [it.id, it.kind]
+			print("THINGS", t)
+		"nth":                                               # nth KIND: the newest one of it, from now on called KIND#it
+			_nth = -1
+			for it in main.kitchen.items:
+				_nth += 1 if it.kind == w[1] else 0
 		"job":
 			var h_: Item = main.kitchen.flat.hand().held
 			if h_ == null and w.size() > 1:

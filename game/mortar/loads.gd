@@ -475,16 +475,17 @@ func cling(o: Item, colour: Color, ml: float, wet: bool) -> void:
 func dab(o: Item, p: Vector3, down: Vector3, got: Dictionary) -> void:
 	var on := _skin_of(o, p + down * 0.02)
 	var r := pow(float(got.ml) * 1e-6 * 0.24, 1.0 / 3.0)
-	for k in 6:
-		var g := crumbs.make("pepper", "speck", Vector2.ONE * r * _rng.randf_range(0.7, 1.1), 0.0)
-		g.flat = _rng.randf_range(0.35, 0.60)
-		g.skin = 7
-		g.wet = 0.6
+	for k in 4:
+		var g := crumbs.make("tahini", "lump", Vector2(1.15, 1.05) * r * (_rng.randf_range(0.70, 0.90) if k else 1.0), 0.0)
+		g.flat = _rng.randf_range(0.60, 0.85)
+		g.wet = 0.5
 		g.colour = (got.colour as Color).lightened(_rng.randf() * 0.06)
+		g.inside = g.colour
 		crumbs.paint(g)
-		g.b = _upright(on[1])
 		var a := k * 2.4
-		g.p = on[0] + g.b * Vector3(cos(a), 0, sin(a)) * r * (0.80 if k else 0.0)
+		var side := _upright(on[1]) * Vector3(cos(a), 0, sin(a)) * r * (0.50 if k else 0.0)
+		g.b = _upright(on[1]) * Basis(Vector3.UP, a)
+		g.p = on[0] + side - (on[1] as Vector3) * r * (0.40 if k else 0.10)
 		_stick(g, o)
 
 

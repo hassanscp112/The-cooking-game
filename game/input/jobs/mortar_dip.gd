@@ -37,18 +37,28 @@ func begin(on: Item, _p: Vector3) -> void:
 	_did = false
 
 
+## Long things go in with their thin end, the rest with an edge
 func _pose(deep: float) -> Transform3D:
 	var it := f.hand().held
 	var m := _part().bed(_v)
 	var top := maxf(m.top_at(_at.x, _at.y), 0.012)
-	var p := _v.global_transform * Vector3(_at.x, top, _at.y)
+	var p := _v.global_transform * Vector3(_at.x, top, _at.y) + Vector3.UP * lerpf(0.055, -0.006, deep)
 	var level := f._turned(p, false)
-	var b := Basis(f.cook.facing().x, 0.55) * level          # one edge first
-	var low := 0.03
 	if it is Food:
 		var half: Vector3 = it.box()[0]
-		low = minf(half.x, minf(half.y, half.z)) + 0.35 * maxf(half.x, maxf(half.y, half.z))
-	return Transform3D(b, p + Vector3.UP * (low + lerpf(0.055, -0.004, deep)))
+		var i := half.max_axis_index()
+		var next := maxf(half[(i + 1) % 3], half[(i + 2) % 3])
+		if half[i] > next * 1.4:
+			var end: Vector3 = (it.box()[1] as Basis)[i].normalized()
+			var by := end.dot(it.heart())
+			if by > 0.0 or by > -0.001 and (level * end).y > 0.0:      # away from the thick end; no thick end: the lower one
+				end = -end
+			var see := f.cook.facing()
+			var goal := (see.x * -0.35 - see.z * 0.45 + Vector3.DOWN * 0.82).normalized()
+			var b := Basis(Quaternion(level * end, goal)) * level
+			return Transform3D(b, p - b * (end * half[i]))
+		return Transform3D(Basis(f.cook.facing().x, 0.55) * level, p + Vector3.UP * (minf(half.x, minf(half.y, half.z)) + 0.35 * half[i]))
+	return Transform3D(Basis(f.cook.facing().x, 0.55) * level, p + Vector3.UP * 0.03)
 
 
 func hover(_dt: float) -> Variant:
