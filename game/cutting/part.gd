@@ -15,7 +15,7 @@ var cards := {
 
 ## how the knife goes through them, see foods.gd
 var foods := {
-	pepper = {axis = 2, hard = 0.009, skins = 1, snap = 1.0, glide = 1.0, saw = false, opens = 0.06, falls = 0.9, out = Color(0.62, 0.66, 0.26), juice = 0.45, density = 930.0, spray = 0.12, wet = Color(0.80, 0.86, 0.52), sound = "hollow",
+	pepper = {axis = 2, hard = 0.009, skins = 1, snap = 1.0, glide = 1.0, saw = false, opens = 0.06, falls = 0.9, out = Color(0.62, 0.66, 0.26), juice = 0.45, density = 930.0, spray = 0.12, wet = Color(0.80, 0.86, 0.52), sound = "hollow", hollow = true,
 		paint = "res://cutting/art/pepper.png", leaf = 0.0470, done = Color(0.86, 0.80, 0.50), pale = 0.35, tint = Color(0.98, 0.90, 0.62)},
 }
 

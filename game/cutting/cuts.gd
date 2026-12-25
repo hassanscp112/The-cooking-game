@@ -574,6 +574,8 @@ func _finish(s: Slit) -> void:
 		_came_off(food.on_body, food, piece)
 	else:
 		_fall(food, piece, s.dir if not over else -s.dir)
+	_part_ways(food)
+	_part_ways(piece)
 	_knock(food, s.place)
 	last = Time.get_ticks_msec()
 	made += 1
@@ -712,14 +714,7 @@ func _split(food: Food, dir: Vector3, d: float, id: int, over: bool, who: int, p
 	var go: Lump = parts.under if over else parts.over
 	var was := food.mid
 	var at := food.global_transform
-	var piece := food.sprout()
-	piece.lump = go
-	piece.form = food.form
-	piece.root = food.root
-	piece.setup(food.kind, id, at * Transform3D(Basis(), food.form * (go.middle - was)), kitchen)
-	kitchen.add_item(piece)
-	piece.set_boss(who)
-	piece.reset_physics_interpolation()
+	var piece := _sprout(food, go, id, who)
 	food.cuts += 1
 	food.reshape(stay, stay.middle, mesh_over if over else mesh_under)
 	food.global_transform = at * Transform3D(Basis(), food.form * (stay.middle - was))
@@ -728,6 +723,63 @@ func _split(food: Food, dir: Vector3, d: float, id: int, over: bool, who: int, p
 	food.reset_physics_interpolation()
 	food.sleeping = false
 	return piece
+
+
+## a new piece with this shape, right where it was in the food
+func _sprout(food: Food, l: Lump, id: int, who: int) -> Food:
+	var piece := food.sprout()
+	piece.lump = l
+	piece.form = food.form
+	piece.root = food.root
+	piece.setup(food.kind, id, food.global_transform * Transform3D(Basis(), food.form * (l.middle - food.mid)), kitchen)
+	kitchen.add_item(piece)
+	piece.set_boss(who)
+	piece.reset_physics_interpolation()
+	return piece
+
+
+## What has a room inside can fall in more than two pieces: a slice out of the middle is two strips. Whoever cut it says so
+func _part_ways(food: Food) -> void:
+	if not food.traits.get("hollow", false) or food.on_body:
+		return
+	var l := food.lump.islands()
+	if l.size() < 2:
+		return
+	var ids := PackedInt32Array()
+	for i in l.size() - 1:
+		ids.append(kitchen.new_id())
+	_apart(food, ids, kitchen.me(), l)
+	if kitchen.linked() and kitchen.multiplayer.get_peers():
+		_hear_apart.rpc(food.id, food.cuts, ids)
+
+
+func _apart(food: Food, ids: PackedInt32Array, who: int, l: Array[Lump] = []) -> bool:
+	if l.is_empty():
+		l = food.lump.islands()
+	if l.size() != ids.size() + 1:
+		return false
+	_story.append([food.id, ids, 0.0, ids[0], true, food.root, food.kind, "apart"])
+	for i in ids.size():
+		_numbers[ids[i]] = true
+		_story[-1][3] = ids[i]
+		_skid[_sprout(food, l[i + 1], ids[i], who).id] = true
+	var at := food.global_transform * Transform3D(Basis(), food.form * (l[0].middle - food.mid))
+	food.reshape(l[0], l[0].middle)
+	food.global_transform = at
+	food.hear(at, Vector3.ZERO)
+	food.reset_physics_interpolation()
+	food.sleeping = false
+	return true
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_apart(id: int, count: int, ids: PackedInt32Array) -> void:
+	var who := multiplayer.get_remote_sender_id()
+	var food := kitchen.thing(id) as Food
+	if not kitchen.cooks.has(who) or ids.is_empty() or ids.size() > 12:
+		return
+	if food == null or food.cuts != count or Array(ids).any(func(i: int) -> bool: return kitchen.thing(i) != null) or not _apart(food, ids, who):
+		_differ()
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
@@ -806,6 +858,9 @@ func pack() -> Array:
 	_numbers.clear()
 	for s: Array in _story:
 		_numbers[s[3]] = true
+		if s.size() == 8 and s[7] is String and s[7] == "apart":
+			for i: int in s[1]:
+				_numbers[i] = true
 	return _story.duplicate(true)
 
 
@@ -831,6 +886,8 @@ func unpack(story: Array) -> void:
 			_split(food, s[1], s[2], s[3], s[4], 1)
 		elif s[7] == "press":
 			_press(food, s[1], s[2])
+		elif s[7] == "apart":
+			_apart(food, s[1], 1)
 		elif s[7] == "off":
 			_story.append(s)
 			if food.on_body:

@@ -20,6 +20,7 @@ class_name Foods
 ##           deep: how far below it a pointer still means the back, metres; opens: the food it becomes}. See Cuts.along_back
 ## joint     a part of an animal: {at: the place in its own space where it meets the body, out: the way from there into the part}. See Cuts.take_off
 ## bone      [from, to], the line its bone runs along: a blade knocks on it, slows for a moment and goes through. Big ones are for the cleaver
+## hollow    true: it has a room inside, so a cut can leave more than two pieces. See Cuts._part_ways
 ## stain     the colour it leaves on the board
 ## leaf      from here on along the spine a cut shows the green of its stalk; dots: how wide its picture of the inside is
 ## paint     its picture, if it isn't assets/food/KIND.png

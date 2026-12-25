@@ -7,7 +7,7 @@ var _off := []
 
 
 func _all() -> Array:
-	return [_take_and_swap, _thrown_down, _wrong_tool, _whole_leg, _through_the_bone, _big_ones, _by_finger_too]
+	return [_take_and_swap, _thrown_down, _wrong_tool, _whole_leg, _through_the_bone, _big_ones, _by_finger_too, _hollow]
 
 
 func tool(kind: String) -> Item:
@@ -180,4 +180,44 @@ func _by_finger_too() -> void:
 	await wait(1.4)
 	check("a tap does the same", leg(1).on_body == null and leg(1).cuts == 0)
 	f.by_finger = false
+	_clear()
+
+
+## A frame cut out of the middle of a hollow pepper, and a stick out of the middle of that: two loose ends, not one thing with air between
+func _hollow() -> void:
+	var cuts: Node = k.get_node("Cuts")
+	var p := k.make("pepper", 6950, Transform3D(Basis(), Vector3(0.1, Kitchen.TOP + 0.01, -0.5))) as Food
+	var was := p.volume()
+	var ids: Array[int] = [p.id]
+	var cut := func(o: Food, n: Vector3, d: float) -> Food:
+		var id := k.new_id()
+		var piece: Food = cuts._split(o, n, d, id, true, k.me())
+		cuts._part_ways(o)
+		cuts._part_ways(piece)
+		return piece
+	cut.call(p, Vector3.RIGHT, -0.008)
+	var side: Food = cut.call(p, Vector3.LEFT, -0.010)                                 # p is a flat frame now
+	check("the stalk stays where it grows", p.volume() + side.volume() < was and cuts._story.all(func(s: Array) -> bool: return s.size() == 7), cuts._story.size())
+	cut.call(p, Vector3.BACK, -0.012)
+	cut.call(p, Vector3.FORWARD, -0.004)
+	var all := k.items.filter(func(it: Item) -> bool: return it is Food and it.root == 6950)
+	var bars := all.filter(func(o: Food) -> bool: return o.lump.along(Vector3.BACK).y - o.lump.along(Vector3.BACK).x < 0.017)
+	check("a stick out of the middle is two", bars.size() == 2 and bars.all(func(o: Food) -> bool: return o.lump.islands().size() == 1), bars.size())
+	check("and nothing is lost", absf(all.reduce(func(sum: float, o: Food) -> float: return sum + o.volume(), 0.0) / was - 1.0) < 0.004)
+	var before := {}
+	for o: Food in all:
+		before[o.id] = roundi(o.volume() * 1e9)
+	cuts.unpack(cuts.pack())
+	var same := k.items.filter(func(it: Item) -> bool: return it is Food and it.root == 6950)
+	check("a friend who comes now gets the same pieces", same.size() == all.size() and same.all(func(o: Food) -> bool: return before.get(o.id, 0) == roundi(o.volume() * 1e9)), "%d, %d" % [all.size(), same.size()])
+	_clear()
+	var q := k.make("pepper", 6951, Transform3D(Basis(), Vector3(0.1, Kitchen.TOP + 0.01, -0.5))) as Food
+	cut.call(q, Vector3.BACK, 0.0)
+	var ring: Food = cut.call(q, Vector3.FORWARD, -0.006)
+	var o: Food = q if q.volume() < ring.volume() else ring
+	for x: float in [-0.012, 0.0, 0.012]:
+		cuts.mincer.chop([o] as Array[Food], (o.global_basis * Vector3.RIGHT).normalized(), o.global_transform * Vector3(x, 0, 0))
+	cuts.mincer.finish()
+	check("sticks out of a ring come one by one", o.dice.chips.size() >= 6 and o.dice.chips.all(func(c: Dice.Chip) -> bool: return Dice.islands(c).size() == 1), o.dice.chips.size())
+	check("and weigh what the ring weighed", absf(o.dice.chips.reduce(func(sum: float, c: Dice.Chip) -> float: return sum + c.volume, 0.0) / o.volume() - 1.0) < 0.02)
 	_clear()
