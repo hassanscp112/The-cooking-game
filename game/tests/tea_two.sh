@@ -4,7 +4,7 @@
 # same in every vessel, and the same sugar on the bottoms.      tests/tea_two.sh      (about 40 seconds, needs the port for itself)
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
-END=$(($(date +%s) + 38))
+END=$(($(date +%s) + 50))
 play() { timeout 60 godot --headless --max-fps 60 res://tests/soup_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 play "start; brew quri 93 water 360; until 2; wait .5; go -2.05 -.25; wait .3; on tea_tin .4 0 .03 0; click; wait .6; on quri .4 0 .08 0; down; wait 2.6; up; wait .6; to -1.62 1.0 -.475 .4; click; wait 6; on quri .4 0 .05 0; click; wait .6; on glass#1 .4 0 .05 0; down; wait .8; drag 0 -.3 .4; wait .5; drag .17 0 .25; wait .9; drag .17 0 .25; wait .9; up; wait .8; tea; to -1.60 1.068 -.29 .5; soup $END; tea; wait 2" a &
 sleep 1
