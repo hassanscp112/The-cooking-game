@@ -40,6 +40,7 @@ class Crumb:
 	var rooms := PackedFloat32Array()                        # and how near each of them may come
 	var looked := 0
 	var row := -1
+	var at := Vector3.INF                                    # where it is drawn, in the world
 	var to: Object                                           # in the air: the vessel it is meant for
 	var secs := 0.0
 	var lasts := 2.5                                         # so many seconds after it left, it is gone, if nothing took it in
@@ -61,6 +62,9 @@ var flying: Array[Crumb] = []
 var _rows: Array = []                                        # shape -> who stands where in its picture
 var _mm: Array[MultiMesh] = []
 var _nodes: Array[MultiMeshInstance3D] = []
+var _boxes: Array[AABB] = []                                 # all of one shape lie in here: outside of the picture they aren't drawn at all
+var _loose: Array[bool] = []                                 # this box may be larger than it needs to be
+var _next := 0.0
 var lands: Callable                                          # (grain) called when one comes down, see mortars.gd
 
 
@@ -80,8 +84,9 @@ func _init() -> void:
 		n.multimesh = mm
 		n.material_override = m
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.custom_aabb = AABB(Vector3(-6, -1, -6), Vector3(12, 5, 12))
 		n.visible = false
+		_boxes.append(AABB())
+		_loose.append(false)
 		add_child(n)
 		_nodes.append(n)
 		_mm.append(mm)
@@ -116,6 +121,7 @@ func _show(g: Crumb) -> void:
 	if rows.size() >= _mm[g.shape].instance_count:
 		return
 	g.row = rows.size()
+	g.at = Vector3.INF
 	rows.append(g)
 	_mm[g.shape].set_instance_transform(g.row, NONE)
 	_mm[g.shape].visible_instance_count = rows.size()
@@ -147,6 +153,7 @@ func drop(g: Crumb) -> void:
 		paint(last)
 	_mm[g.shape].visible_instance_count = rows.size()
 	_nodes[g.shape].visible = not rows.is_empty()
+	_loose[g.shape] = true
 	g.row = -1
 
 
@@ -155,8 +162,37 @@ func full(shape: String) -> bool:
 
 
 func place(g: Crumb, at: Transform3D) -> void:
-	if g.row >= 0:
-		_mm[g.shape].set_instance_transform(g.row, at * Transform3D(Basis(g.b.x * (g.size.x if g.shape == HEAP else g.size.y), g.b.y * g.size.y * g.flat, g.b.z * g.size.x), g.p))
+	if g.row < 0:
+		return
+	_mm[g.shape].set_instance_transform(g.row, at * Transform3D(Basis(g.b.x * (g.size.x if g.shape == HEAP else g.size.y), g.b.y * g.size.y * g.flat, g.b.z * g.size.x), g.p))
+	g.at = at * g.p
+	if not _boxes[g.shape].encloses(_round(g)):
+		_boxes[g.shape] = _boxes[g.shape].merge(_round(g).grow(0.05)) if _boxes[g.shape].has_volume() else _round(g)
+		_nodes[g.shape].custom_aabb = _boxes[g.shape]
+	_loose[g.shape] = true
+
+
+static func _round(g: Crumb) -> AABB:
+	var r := g.size.x + g.size.y * 2.0 + 0.005
+	return AABB(g.at - Vector3.ONE * r, Vector3.ONE * r * 2.0)
+
+
+## now and then the box of a shape is drawn tight again round what there is
+func _tighten() -> void:
+	for s in SHAPES.size():
+		if not _loose[s]:
+			continue
+		_loose[s] = false
+		var box := AABB()
+		var long := 0.001
+		for g: Crumb in _rows[s]:
+			long = maxf(long, g.size.x)
+			if g.at != Vector3.INF:
+				box = box.merge(_round(g)) if box.has_volume() else _round(g)
+		_boxes[s] = box
+		_nodes[s].lod_bias = long                            # the bodies are 1 long, these are millimetres
+		if box.has_volume():
+			_nodes[s].custom_aabb = box
 
 
 ## out into the air, from a place in the world
@@ -172,6 +208,10 @@ func fly(g: Crumb, at: Vector3, v: Vector3, to: Object) -> void:
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
+	_next -= dt
+	if _next < 0.0:
+		_next = 1.0
+		_tighten()
 	for g: Crumb in flying.duplicate():
 		g.secs += dt
 		g.v.y -= 9.8 * dt
@@ -206,6 +246,30 @@ func _exit_tree() -> void:
 # uv: place on its tile of the picture. uv2.x 1: a broken face, painted in the colour of its inside
 
 static func _blob(rings: int, spokes: int, f: Callable, inner := Callable()) -> ArrayMesh:
+	return _with_far(_round_body(rings, spokes, f, inner), f, inner)
+
+
+## The same body twice more with fewer sides, for when it is only a pixel or two wide. The engine changes over by itself:
+## FAR is how large, in halves of its length, a mistake is that nobody sees any more once it is smaller than a pixel.
+const FAR := {0.7: [3, 4], 1.6: [2, 3]}
+
+static func _with_far(a: Array, f: Callable, inner := Callable()) -> ArrayMesh:
+	var lods := {}
+	for e: float in FAR:
+		var b := _round_body(FAR[e][0], FAR[e][1], f, inner)
+		var o: int = a[Mesh.ARRAY_VERTEX].size()
+		for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+			a[k].append_array(b[k])
+		var ix := PackedInt32Array()
+		for i: int in b[Mesh.ARRAY_INDEX]:
+			ix.append(i + o)
+		lods[e] = ix
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lods)
+	return m
+
+
+static func _round_body(rings: int, spokes: int, f: Callable, inner := Callable()) -> Array:
 	var p := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var u2 := PackedVector2Array()
@@ -230,7 +294,7 @@ static func _blob(rings: int, spokes: int, f: Callable, inner := Callable()) -> 
 
 
 ## one normal for every place, whatever the picture does there
-static func _smooth(p: PackedVector3Array, uv: PackedVector2Array, u2: PackedVector2Array, ix: PackedInt32Array) -> ArrayMesh:
+static func _smooth(p: PackedVector3Array, uv: PackedVector2Array, u2: PackedVector2Array, ix: PackedInt32Array) -> Array:
 	var sum := {}
 	for t in range(0, ix.size(), 3):
 		var n := (p[ix[t + 2]] - p[ix[t]]).cross(p[ix[t + 1]] - p[ix[t]])
@@ -247,6 +311,10 @@ static func _smooth(p: PackedVector3Array, uv: PackedVector2Array, u2: PackedVec
 	a[Mesh.ARRAY_TEX_UV] = uv
 	a[Mesh.ARRAY_TEX_UV2] = u2
 	a[Mesh.ARRAY_INDEX] = ix
+	return a
+
+
+static func _mesh(a: Array) -> ArrayMesh:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	return m
@@ -272,7 +340,7 @@ static func _heap() -> ArrayMesh:
 			var a := 1 + i * 12 + j
 			var b := 1 + i * 12 + (j + 1) % 12
 			ix.append_array([a, a + 12, b, b, a + 12, b + 12] if i % 2 else [a, a + 12, b + 12, a, b + 12, b])
-	return _smooth(p, uv, u2, ix)
+	return _mesh(_smooth(p, uv, u2, ix))
 
 
 ## a grain of powder, four sides are enough
@@ -403,7 +471,7 @@ static func _cluster() -> ArrayMesh:
 	var u2 := PackedVector2Array()
 	var ix := PackedInt32Array()
 	for w: Array in [[Vector3(-0.55, -0.35, -0.50), 0.4], [Vector3(0.60, -0.25, -0.30), 1.9], [Vector3(-0.05, 0.35, 0.02), 2.9], [Vector3(-0.50, -0.15, 0.52), 0.9], [Vector3(0.45, -0.05, 0.62), 2.3]]:
-		var one := _blob(2, 5, func(q: Vector3) -> Vector3: return q * Vector3(0.44, 0.40, 0.40)).surface_get_arrays(0)
+		var one := _round_body(2, 5, func(q: Vector3) -> Vector3: return q * Vector3(0.44, 0.40, 0.40))
 		var b := Basis(Vector3.UP, w[1])
 		var o := p.size()
 		for q: Vector3 in one[Mesh.ARRAY_VERTEX]:
@@ -412,7 +480,7 @@ static func _cluster() -> ArrayMesh:
 		u2.append_array(one[Mesh.ARRAY_TEX_UV2])
 		for i: int in one[Mesh.ARRAY_INDEX]:
 			ix.append(o + i)
-	return _smooth(p, uv, u2, ix)
+	return _with_far(_smooth(p, uv, u2, ix), func(q: Vector3) -> Vector3: return q * 0.85)
 
 
 ## Eight leaves of a finely chopped herb that lie on each other: a heap of them is a real heap. The lower ones are darker

@@ -9,7 +9,7 @@ var mo: Mortars
 func tests() -> Array[Callable]:
 	mo = k.get_node("Mortars")
 	seed(7)
-	return [_there, _nothing_sinks, _nothing_is_lost, _pepper, _hummus, _seizes, _garlic_sauce, _falafel, _too_long, _full, _salad, _by_hand, _a_pinch, _with_the_spoon, _tipping, _eaten, _dirty_tools, _packed, _both_tell, _scattered, _nuts, _embers, _peeled, _strings, _bread, _loaf, _groats]
+	return [_there, _nothing_sinks, _nothing_is_lost, _pepper, _hummus, _seizes, _garlic_sauce, _falafel, _too_long, _full, _salad, _by_hand, _a_pinch, _with_the_spoon, _tipping, _eaten, _dirty_tools, _packed, _both_tell, _scattered, _nuts, _embers, _peeled, _strings, _bread, _loaf, _groats, _in_their_boxes]
 
 
 func bed(it: Item) -> Mash:
@@ -138,6 +138,32 @@ func _nothing_sinks() -> void:
 		m.set_process(true)
 		check("at %d pictures a second no piece sinks into the stone" % fps, worst < 4 and m.grains.size() > 20, "for %d pictures, %d pieces" % [worst, m.grains.size()])
 	wipe()
+
+
+## What the graphics card leaves out when nobody looks there: every piece lies in the box of its shape, and the boxes are no larger than they must be
+func _in_their_boxes() -> void:
+	wipe()
+	drop(thing(M), "chickpea", 12)
+	drop(thing(M), "garlic", 5)
+	var out := 0
+	for n in 90:
+		await wait(1.0 / 60.0)
+		if n == 40:
+			bed(thing(M)).strike(0.0, 0.0, 1.0, 3)
+		for k in Crumbs.SHAPES.size():
+			for g: Crumbs.Crumb in mo.crumbs._rows[k]:
+				if g.at != Vector3.INF and not mo.crumbs._nodes[k].custom_aabb.grow(0.0001).has_point(g.at):
+					out += 1
+	check("no piece is ever outside of the box it is drawn in", out == 0, "%d times" % out)
+	wipe()
+	await wait(2.5)
+	var wide := 0.0
+	var far := 0
+	for k in Crumbs.SHAPES.size():
+		if mo.crumbs._rows[k].size():
+			wide = maxf(wide, mo.crumbs._nodes[k].custom_aabb.size.length())
+			far += 1
+	check("and a box is never larger than my table", far > 5 and wide < 1.9, "%.2f m, %d shapes" % [wide, far])
 
 
 func _nothing_is_lost() -> void:
