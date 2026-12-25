@@ -37,6 +37,7 @@ var _fly := []                               # [place, speed, kind (0 spark, 1 f
 var _rng := RandomNumberGenerator.new()
 var _clock := 0.0
 var _crackle := 0.0
+var _heard := {}                               # name of a sound -> when it was last heard
 
 
 func _init() -> void:
@@ -159,6 +160,15 @@ func tip(x: float, z: float, kg: float, glowing := 0.0) -> void:
 		hot[i] = lerpf(hot[i], glowing, part * 0.8)
 		ash[i] *= 1.0 - part
 	_show()
+	_once("coal", 0.22, Vector3(x, 0.1, z), _rng.randf_range(0.30, 0.50), _rng.randf_range(1.0, 1.25))
+
+
+## both come ten times a second, but a stroke of the fan is one sound, and lumps roll on
+func _once(what: String, gap: float, at: Vector3, loud: float, pitch: float) -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	if now - _heard.get(what, -1.0) > gap:
+		_heard[what] = now
+		Sfx.play(what, global_transform * at, loud, pitch)
 
 
 ## a flame is held to it, for `dt` seconds
@@ -174,6 +184,7 @@ func light(x: float, z: float, dt: float) -> void:
 
 ## one stroke of the fan over this place, 0..1
 func blow(x: float, hard: float) -> void:
+	_once("fan", 0.30, Vector3(x, 0.25, -0.1), clampf(0.16 + hard * 0.8, 0.0, 0.6), 0.90 + 0.35 * hard)
 	for i in N:
 		var p := middle(i)
 		wind[i] = minf(1.0, wind[i] + hard * exp(-pow((p.x - x) / 0.15, 2.0)))

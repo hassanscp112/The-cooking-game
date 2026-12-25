@@ -72,7 +72,7 @@ func work_at() -> Vector3:
 
 
 func help() -> Item:                                          # the other hand holds the rest
-	return _d if is_instance_valid(_d) and _got == null else null
+	return _d if is_instance_valid(_d) and _got == null and f._t > 0.15 else null
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:

@@ -3,6 +3,15 @@ extends RefCounted
 
 var title := "Noodles"
 var node := "res://noodles/noodles.gd"
+## a traveler brings the two bowls and the sticks, and these are the wishes: see evening/README.md
+var makes := ["noodles"]
+var gift := {id = "ramen", price = 65, look = "Crate", say = "Two big bowls and long sticks. I drank out of my hood until now.", stands = Vector3(1.555, 1.0, 0.30), makes = ["noodles"], after = "flour"}
+var dishes := {noodles = {wishes = {
+	ramen_egg = {say = "Long noodles, and half an egg on top. Or both halves.", want = {what = ["noodles"], has = ["egg"]}, foods = ["egg"]},
+	ramen_meat = {say = "Noodles under a warm blanket of meat.", want = {what = ["noodles"], has = ["meat"]}, foods = ["meat"], from = 2},
+	ramen_forest = {say = "Noodles and mushrooms. I will tell the forest.", want = {what = ["noodles"], has = ["mushroom"]}, foods = ["mushroom"], from = 2},
+	ramen_hill = {say = "Noodles with a hill on top. I want to dig.", want = {what = ["noodles"], least = 5}, from = 4},
+}}}
 var cards := {
 	# a bundle: its zero is where a hand holds it, and it hangs down from there
 	noodles = {own = "res://noodles/bundle.gd", mass = 0.15, sound = "soft", food = true, goes_in = true,
@@ -14,7 +23,7 @@ var cards := {
 	# wide and heavy, for a whole meal. Its wall as in tools/art/noodle_bowl.py
 	noodle_bowl = {model = "Noodle_Bowl", file = "res://noodles/bowl.glb", paint = "res://noodles/bowl.png", mass = 0.7, sound = "clay",
 		solid = [{wall = [[0.036, 0.012], [0.050, 0.0155], [0.072, 0.028], [0.0885, 0.049], [0.0975, 0.0765]], thick = 0.006, floor = 0.0125}],
-		grips = [{rim = 0.1015, y = 0.052}], eaten = {how = "sip", high = 0.0775, wide = 0.1015}},
+		grips = [{rim = 0.1015, y = 0.052}], gentle = 0.07, eaten = {how = "sip", high = 0.0775, wide = 0.1015, lump = Color(0.84, 0.70, 0.44)}},
 	# chopped spring onions, to strew: see garnish.gd
 	scallions = {model = "Scallions", file = "res://noodles/scallions.glb", paint = "res://noodles/scallions.png", mass = 0.2, sound = "clay", solid = [{can = 0.0, to_y = 0.043, r = 0.048}],
 		grips = [{rim = 0.051, y = 0.028}], dry = "scallion", grain = "leaf", pinch = 5.0, dust = Color(0.42, 0.60, 0.24)},

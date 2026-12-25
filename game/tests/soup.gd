@@ -18,7 +18,7 @@ func _ready() -> void:
 	l.brews[thing("ladle").id].parts.clear()                # it comes full out of the big pot
 	l.brews[thing("ladle").id].bits.clear()
 	l.brews[thing("ladle").id]._sum = -1.0
-	var all := [_hollows, _colours, _melting, _soaking, _brimful, _slopping, _whirling, _foods, _boiling_away, _sticking, _more_or_less_fire, _grains_swim, _lumps, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
+	var all := [_hollows, _colours, _melting, _soaking, _brimful, _slopping, _whirling, _foods, _boiling_away, _sticking, _more_or_less_fire, _grains_swim, _lumps, _dry_pot, _egg_in_soup, _cream_splits, _falls_apart, _honey_and_oil, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -206,6 +206,7 @@ func _whirling() -> void:
 	var bowl := thing("bowl", 1)
 	l.brews[bowl.id] = Brew.new({"broth": 740.0}, 60.0)
 	await stand(0.0)
+	aside()
 	await pick(bowl, Vector3(0, 0.04, 0))
 	check("a full bowl in the hand", held() == bowl and ml(bowl) > 735.0, [held(), ml(bowl)])
 	var c := k.my_cook()
@@ -291,7 +292,8 @@ func _ladle_to_bowl() -> void:
 func _jug_to_pot() -> void:
 	await stand(-0.2)
 	var pot := thing("pot")
-	var jug := thing("jug", 1)
+	var jug := thing("jug")
+	l.brews[jug.id] = Brew.new({beet = 3060.0}, 18.0)         # something one can see
 	var had := ml(pot)
 	var gold: Color = l.brews[pot.id].colour()
 	var before := all_of_it()
@@ -302,7 +304,7 @@ func _jug_to_pot() -> void:
 	await wait(0.4)
 	await drag(Vector2(0, 0.42), 0.5)
 	await wait(1.5)
-	check("beetroot runs into the pot", ml(pot) > had + 100.0, ml(pot) - had)
+	check("it runs into the pot", ml(pot) > had + 100.0, ml(pot) - had)
 	check("and all of it", absf(all_of_it() - before) < 1.0, all_of_it() - before)
 	check("the soup turns red", l.brews[pot.id].colour().g < gold.g * 0.9, l.brews[pot.id].colour())
 	await drag(Vector2(0, -0.6), 0.3)
@@ -451,6 +453,7 @@ func _own_pieces() -> void:
 	OnTable.ladle(k, 0.08)                                         # out of the way: let go of here it may fall across the bowl
 	await wait(0.4)
 	# carried, the pieces go along
+	aside()
 	await pick(bowl, Vector3(0, 0.04, 0))
 	check("the bowl is no heavier for the physics", bowl.cargo.is_empty(), bowl.cargo)
 	k.my_cook().place.x -= 0.4
@@ -675,7 +678,7 @@ func _sticking() -> void:
 	var good_part: Brew = Brew.new(l.brews[pot.id].take(600.0), 90.0)
 	check("the top can still be poured off", good_part.parts.get("burnt", 0.0) * 6.0 / 600.0 < 0.12, good_part.parts)
 	stir.call(12)
-	var share: float = l.brews[pot.id].parts.get("burnt", 0.0) * 6.0 / (l.brews[pot.id].amount() + l.brews[pot.id].parts.get("burnt", 0.0) * 5.0)
+	var share: float = Dish.of(k, pot).burnt
 	check("stirring it in spoils the soup", share > 0.25 and l.stew.stuck.get(pot.id, 0.0) < 0.1, [share, l.stew.stuck])
 	check("and it is darker", l.brews[pot.id].colour().get_luminance() < good_part.colour().get_luminance() * 0.8)
 	l.stew.stuck[pot.id] = 0.6
@@ -683,6 +686,7 @@ func _sticking() -> void:
 	l.stew.stuck.clear()
 	l.unpack(w)
 	check("who comes later finds the same bottom", absf(float(l.stew.stuck.get(pot.id, 0.0)) - 0.6) < 0.001)
+	l.stew.stuck.clear()
 	k.tidy()
 	await wait(0.2)
 	check("and it is clean again with the kitchen", l.stew.stuck.is_empty(), l.stew.stuck)
@@ -770,6 +774,168 @@ func _lumps() -> void:
 	f.wild = 0.0
 
 
+## `secs` of cooking, stirred this wildly
+func cook(pot: Item, secs: float, wild := 0.0) -> void:
+	for i in int(secs * 2.0):
+		l.top_of(pot).flow.wild = wild
+		l._cook(0.5)
+
+
+func _egg_in_soup() -> void:
+	var pot := thing("pot")
+	var all := Morsels.at(k)
+	var fry := k.get_node("Frying")
+	l.brews[pot.id] = Brew.new({"water": 1500.0, "broth": 900.0}, 98.0)
+	l.top_of(pot).flow.wild = 0.0
+	var shell := k.make("egg", k.new_id(), Transform3D(Basis(), pot.global_position + Vector3.UP * 0.3))
+	fry.open_egg(shell, pot, pot.global_position + Vector3.UP * 0.12, false)
+	await wait(0.6)
+	var e: SoftEgg
+	for it in k.items:
+		if it is SoftEgg:
+			e = it
+	check("an egg opened into hot soup stays an egg and swims", e != null and e.afloat and e.inside == pot)
+	check("raw as yet", e and all.of(e).done < 0.2 and Dish.of(k, pot).bad == "raw", Dish.of(k, pot))
+	for i in 60:
+		if e and all.of(e).done > 0.95:
+			break
+		await wait(0.5)
+	check("left alone it gets done", e and all.of(e).done > 0.95, all.of(e).done if e else 0.0)
+	cook(pot, 3.0, 0.6)
+	check("a set one can be stirred", is_instance_valid(e) and k.thing(e.id) == e and l.brews[pot.id].grams_of("egg_white") == 0.0)
+	check("and is good to eat", Dish.of(k, pot).bad == "" and Dish.of(k, pot).kinds.has("soft_egg"), Dish.of(k, pot))
+	l.top_of(pot).flow.wild = 0.0
+	check("a second one", l.egg_in(pot, pot.global_position + Vector3.UP * 0.12))
+	await wait(0.4)
+	cook(pot, 1.0, 0.6)
+	await wait(0.3)
+	var b: Brew = l.brews[pot.id]
+	check("stirred while it is raw it becomes ribbons", absf(b.grams_of("egg_white") - Egg.WHITE) < 1.5 and absf(b.grams_of("egg_yolk") - Egg.YOLK) < 1.5 and k.items.filter(func(o: Item) -> bool: return o is SoftEgg).size() == 1, b.loose)
+	l.brews[pot.id].heat = 30.0
+	check("in lukewarm soup it runs out", not l.egg_in(pot, pot.global_position + Vector3.UP * 0.12))
+	l.brews[pot.id] = Brew.new({"water": 1500.0, "egg_white": 36.0, "egg_yolk": 18.0}, 40.0)
+	cook(pot, 2.0, 0.5)
+	check("and mixes in", l.brews[pot.id].parts.get("egg_white", 0.0) > 35.0)
+	l.brews[pot.id].heat = 90.0
+	cook(pot, 6.0, 0.5)
+	check("until the soup gets hot", l.brews[pot.id].grams_of("egg_white") > 34.0 and not l.brews[pot.id].parts.has("egg_yolk"), l.brews[pot.id].everything())
+
+
+func _cream_splits() -> void:
+	var pot := thing("pot")
+	var soup := {"water": 1200.0, "broth": 900.0, "cream": 500.0}
+	l.brews[pot.id] = Brew.new(soup, 90.0)
+	cook(pot, 20.0)
+	check("cream in a gentle soup stays cream", l.brews[pot.id].grams_of("cream") == 0.0 and l.brews[pot.id].parts.cream > 499.0)
+	var had := ml(pot)
+	l.season(pot, {"~sour": 60.0})
+	cook(pot, 20.0)
+	var b: Brew = l.brews[pot.id]
+	check("lemon splits it into flakes", b.grams_of("cream") > 180.0 and b.parts.get("cream", 0.0) < 100.0, b.everything())
+	check("nothing gets lost by it", absf(ml(pot) - had) < had * 0.04, [had, ml(pot)])
+	l.brews[pot.id] = Brew.new({"water": 1200.0, "tomato": 60.0, "cream": 500.0}, 95.0)
+	cook(pot, 20.0)
+	check("tomatoes don't", l.brews[pot.id].grams_of("cream") == 0.0)
+	l.brews[pot.id] = Brew.new(soup, 99.0)
+	l._rolls[pot.id] = 1.0
+	for i in 2:
+		cook(pot, 40.0)
+		l.brews[pot.id].heat = 99.0
+		l._rolls[pot.id] = 1.0
+		check("boiling hard for long does it, too (%d)" % i, (l.brews[pot.id].grams_of("cream") > 5.0) == (i == 1), l.brews[pot.id].everything())
+
+
+func _falls_apart() -> void:
+	var pot := thing("pot")
+	var all := Morsels.at(k)
+	l.brews[pot.id] = Brew.new({"water": 1500.0, "broth": 1500.0}, 60.0)
+	var onion := thing("onion") as Food
+	onion.global_position = pot.global_position + Vector3(0, 0.10, 0)
+	onion.reset_physics_interpolation()
+	await wait(1.0)
+	check("an onion swims", onion.afloat)
+	var size := onion.volume()
+	var mass := onion.mass
+	var of_it := func() -> Array: return k.items.filter(func(o: Item) -> bool: return o is Food and o.kind == "onion" and o.afloat)
+	all.tell(onion, {done = 1.0})
+	cook(pot, 6.0, 0.7)
+	check("one that is just right holds together", of_it.call().size() == 1)
+	all.tell(onion, {done = 1.7})
+	cook(pot, 6.0, 0.0)
+	check("so does a soft one, if nobody stirs", of_it.call().size() == 1)
+	for i in 6:
+		cook(pot, 1.0, 0.7)
+		await wait(0.1)
+	var some: Array = of_it.call()
+	var sum := 0.0
+	for o: Item in some:
+		sum += o.volume()
+	check("stirred, it falls to pieces", some.size() > 2, some.size())
+	check("that are as much as before", absf(sum - size) < size * 0.03, [size, sum])
+	check("and are as soft", some.all(func(o: Item) -> bool: return all.of(o).done > 1.6 and l._given.has(o.id)))
+	for i in 140:
+		if of_it.call().is_empty():
+			break
+		cook(pot, 1.0, 0.8)
+		await wait(0.05)
+	check("in the end nothing but crumbs is left", of_it.call().is_empty(), of_it.call().size())
+	await wait(0.5)
+	var b: Brew = l.brews[pot.id]
+	check("they swim in the soup and thicken it", b.grams_of("onion") + float(b.parts.get("onion", 0.0)) > mass * 300.0 and b.parts.get("mush", 0.0) > 5.0, b.everything())
+	check("and count as onion", Dish.of(k, pot).kinds.get("onion", 0.0) > 0.08, Dish.of(k, pot).kinds)
+
+
+func _honey_and_oil() -> void:
+	check("honey folds, soup does not", Brew.new({"honey": 100.0}).folds() > 0.95 and Brew.new({"honey": 30.0, "water": 70.0}).folds() == 0.0 and Brew.new({"broth": 100.0}).folds() == 0.0)
+	check("oil is clear fat", Brew.new({"oil": 20.0, "broth": 500.0}).grease() == 20.0)
+	var s := Stream.new()
+	add_child(s)
+	var falls := []
+	for how: float in [0.0, 1.0]:
+		s.folds = how
+		s.floor_y = func(_p: Vector3) -> float: return 0.0
+		var t := 0.0
+		s.pour(Vector3(0, 0.3, 0), Vector3.ZERO, 40.0, 0.006, Vector3.RIGHT, 0.02)
+		while t < 3.0 and s._knots:
+			s.frame(1.0 / 60.0)
+			t += 1.0 / 60.0
+		falls.append(t)
+	s.queue_free()
+	check("honey takes its time to come down", falls[0] < 0.35 and falls[1] > falls[0] * 2.2 and falls[1] < 1.2, falls)
+
+
+func _dry_pot() -> void:
+	var pot := thing("pot")
+	var all := Morsels.at(k)
+	l.brews[pot.id] = Brew.new({"oil": 20.0}, 20.0)
+	await wait(14.0)
+	check("an empty pot over the coals gets hot", all.iron_of(pot) > 0.55, all.iron_of(pot))
+	var onion := thing("onion")
+	onion.global_position = pot.global_position + Vector3(0, 0.05, 0)
+	onion.reset_physics_interpolation()
+	await wait(9.0)
+	var m := all.of(onion)
+	check("an onion in it gets brown, not black", m.brown > 0.25 and m.brown < 0.95, m.brown)
+	l.fill(pot, {"water": 8.0}, 18.0)
+	await wait(2.0)
+	check("a sip of water is gone at once", l.brews[pot.id].parts.get("water", 0.0) < 0.5, l.brews[pot.id].parts)
+	l.fill(pot, {"water": 1200.0}, 18.0)
+	await wait(0.1)
+	var b: Brew = l.brews[pot.id]
+	check("a jug of it boils up", l.iron.wild(pot) > 0.5 and b.heat > 25.0, [l.iron.wild(pot), b.heat])
+	check("and takes the brown along", b.parts.get("glaze", 0.0) > 2.0, b.parts)
+	await wait(3.5)
+	check("then it is a soup like any other", l.iron.wild(pot) == 0.0 and onion.afloat, [l.iron.wild(pot), onion.afloat])
+	k.tidy()
+	await wait(0.2)
+	l.brews[pot.id] = Brew.new({}, 20.0)
+	all._iron.clear()
+	await wait(0.5)
+	l.fill(pot, {"water": 600.0}, 18.0)
+	await wait(0.1)
+	check("in a cool pot nothing hisses", l.iron.wild(pot) == 0.0, l.iron._burst)
+
+
 func _eating() -> void:
 	var bowl := thing("bowl", 1)
 	check("an empty bowl tastes of nothing", l.taste(bowl).is_empty())
@@ -792,7 +958,7 @@ func _the_bucket() -> void:
 	var home := b.global_position
 	check("the bucket stands on the ground by the water", absf(home.y - Clearing.high(Vector2(home.x, home.z))) < 0.02 and b.global_basis.y.y > 0.99, home)
 	check("and near it", l.water_at(Vector3(home.x - 0.5, 0, home.z - 0.7)) > -INF, home)
-	await stand(0.65, -3.0)
+	await stand(0.45, -2.30)
 	k.my_cook().yaw = 0.0
 	await pick(b, Vector3(0, 0.1, 0))
 	await wait(0.5)
@@ -879,6 +1045,7 @@ func _water_in_soup() -> void:
 
 ## a big gulp out of a pot, with what swims in there
 func _dipping_out() -> void:
+	thing("ladle").global_position += Vector3(0.55, 0.0, 0.95)       # out of the way of the bowl
 	var big := thing("cauldron")
 	var pot := thing("pot")
 	for way: Array in [["bowl", pot], ["bucket", big], ["jug", big], ["pot", big]]:
@@ -886,7 +1053,8 @@ func _dipping_out() -> void:
 		var from: Item = way[1]
 		await stand(0.0)
 		if v is Bucket:
-			await stand(0.65, -3.0)
+			await stand(0.45, -2.30)
+		aside()
 		await pick(v, {bowl = Vector3(0, 0.04, 0), bucket = Vector3(0, 0.1, 0), jug = Vector3(0, 0.1, 0), pot = Vector3(0.15, 0.1, 0)}[way[0]])
 		l.brews[v.id].take(99999.0)
 		l.brews[v.id].bits.clear()
@@ -984,8 +1152,17 @@ func _throwing_out() -> void:
 	await wait(0.6)
 	l.brews[bowl.id].add({"broth": 300.0, "#carrot": 2}, 70.0)
 	await stand(0.0)
+	aside()
 	await pick(bowl, Vector3(0, 0.04, 0))
 	await _empty_it(bowl)
+
+
+## the ladle lies over there, not across the bowl
+func aside() -> void:
+	var it := thing("ladle")
+	it.global_position = Vector3(-0.35, it.global_position.y, 0.56)
+	it.linear_velocity = Vector3.ZERO
+	it.reset_physics_interpolation()
 
 
 func taste_of(v: Item) -> Dictionary:

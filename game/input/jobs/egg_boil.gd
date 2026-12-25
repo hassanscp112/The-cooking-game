@@ -20,7 +20,7 @@ func title() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if not held is EggShell or held.cracked or hit.is_empty():
+	if not held is EggShell or held.cracked or hit.is_empty() or Noodles.at(f.cook.kitchen) == null:
 		return null
 	var k := f.cook.kitchen
 	var it := hit.collider as Item

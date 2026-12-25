@@ -250,6 +250,11 @@ func frame(dt: float) -> void:
 				_t = 9.0
 				Sfx.play("wicker", global_position, 0.5)
 		return
+	# an empty one on an arm is nothing to empty hands: they mean the ground or the hook behind it
+	var me := kitchen.my_cook()
+	var solid_ := CARRIED if things or me == null or me.hands.any(func(h: Hand) -> bool: return h.held != null) else 0
+	if collision_layer != solid_:
+		collision_layer = solid_
 	var goal := _hang(c, minf(dt, 0.05))
 	_tilted = move_toward(_tilted, 1.0 if _held_t > 0.0 else 0.0, dt * 5.0)
 	if _tilted > 0.0:

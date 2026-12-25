@@ -59,8 +59,10 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	h.mood = "press"
 	h.push = _deep
 	var top := _on.global_position + Vector3.UP * ((p.level() if p else 0.03) + 0.036 - 0.012 * _deep)
-	_r = Transform3D(see * Basis(Vector3.UP, 0.45) * Basis(Vector3.RIGHT, -0.12), top + see * Vector3(0.062, 0, 0.040))
-	_l = Transform3D(see * Basis(Vector3.UP, -0.45) * Basis(Vector3.RIGHT, -0.12), top + see * Vector3(-0.062, 0, 0.040))
+	# One hand behind the other, each turned its own way: side by side and alike,
+	# two pale gloves in a round pot look like a skull.
+	_r = Transform3D(see * Basis(Vector3.UP, 0.95) * Basis(Vector3.RIGHT, -0.12), top + see * Vector3(0.070, 0.012, 0.000))
+	_l = Transform3D(see * Basis(Vector3.UP, -0.30) * Basis(Vector3.RIGHT, -0.12), top + see * Vector3(-0.048, 0, 0.052))
 	return _r
 
 

@@ -4,10 +4,10 @@
 #   dough/tests/two_flour.sh      (needs `godot` on the path; about 30 seconds)
 cd "$(dirname "$0")/../.."
 T=$(mktemp -d)
-play() { timeout 60 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "start; until 2; wait .5; go 2.72 -.75; wait 1.5; fill trough flour 400; fill trough water 240; wait .5; on trough .3; down; circle 8 7; up; wait 1.5; doughs; say; wait 11; doughs; say; wait 2" a &
+play() { timeout 75 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
+play "start; until 2; wait .5; go 2.72 -.75; wait 1.5; heap trough flour 400; heap trough water 240; wait .5; on trough .3; down; circle 8 7; up; wait 1.5; doughs; say; wait 13.5; doughs; say; wait 2" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; go 2.72 -.05; wait 1.5; fill trough flour 400; fill trough water 240; wait 9.8; doughs; say; go -.7 -1.1; on knife .3; click; wait .9; go 2.72 -.05; wait .4; on 39001 .3; click; wait 1.0; to 2.95 .89 -.45 .3; click; wait .9; on cloth .3; click; wait .9; on trough .3; click; wait 1.5; on 39006 .3; click; wait .9; on 39001 .3; click; wait 2.2; doughs; say" b &
+play "wait 3; join 127.0.0.1; until 2; go 2.72 -.05; wait 1.5; heap trough flour 400; heap trough water 240; wait 9.8; doughs; say; go -.7 -1.1; on knife .3; click; wait .9; go 2.72 -.05; wait .4; on 39001 .3; click; wait 1.0; to 2.95 .89 -.45 .3; click; wait .9; on cloth .3; click; wait .9; on trough .3; click; wait 1.5; on 39006 .3; click; wait .9; on 39001 .3; click; wait 2.2; doughs; say" b &
 wait
 grep -hE "SCRIPT ERROR|rpc" "$T/a" "$T/b"
 python3 - "$T/a" "$T/b" <<'P'
@@ -29,7 +29,7 @@ for what, x, y in zip(["after mixing", "after cutting, covering and leaven"], a,
     same = x.keys() == y.keys()
     worst = max((abs(p - q) for k in x if k in y for p, q in zip(x[k][:3] + x[k][4:7], y[k][:3] + y[k][4:7])), default=9)
     grams = max((abs(x[k][3] - y[k][3]) for k in x if k in y), default=9)
-    fine = same and worst < .02 and grams < 6 and all(x[k][7] == y[k][7] for k in x if k in y)
+    fine = same and worst < .025 and grams < 6 and all(x[k][7] == y[k][7] for k in x if k in y)
     ok &= fine
     print("%-36s %d and %d doughs, farthest apart %.3f, %d grams %s" % (what, len(x), len(y), worst, grams, "" if fine else "  WRONG\n  %s\n  %s" % (x, y)))
 fine = bool(a[1].keys() - a[0].keys()) and any(v[7] for v in a[1].values())

@@ -87,7 +87,7 @@ func _do(c: String) -> void:
 		"egg":                                              # egg X Z DONE [SHELL]: a boiled one lies there
 			var id := main.kitchen.new_id()
 			Noodles.at(main.kitchen).say("egg", [id, Transform3D(Basis(Vector3.UP, 1.4), Vector3(float(w[1]), main.kitchen.top_at(Vector2(float(w[1]), float(w[2]))) + 0.03, float(w[2])))])
-			main.kitchen.thing(id).shell = float(w[4]) if w.size() > 4 else 0.0
+			Noodles.at(main.kitchen).say("peel", [id, 1.0 - (float(w[4]) if w.size() > 4 else 0.0)])
 			Morsels.at(main.kitchen).tell(main.kitchen.thing(id), {done = float(w[3]), how = "pot", mix = {egg_white = 60.0, egg_yolk = 33.0}})
 		"eggs":                                             # every egg there is, and how far it is
 			for it in main.kitchen.items:
@@ -123,6 +123,23 @@ func _do(c: String) -> void:
 				eye.fov = lerpf(wide, float(w[8]), k)
 		"follow":
 			_follow = not _follow
+		"ramen":                                            # ramen SECONDS: at that time (as in `date +%s`), all of it in one line, to compare players
+			while Time.get_unix_time_from_system() < float(w[1]):
+				await get_tree().process_frame
+			var said := {bundles = {}, tops = {}, strewn = {}, eggs = {}}
+			var nn := Noodles.at(main.kitchen)
+			for it in main.kitchen.items:
+				if it is NoodleBundle:
+					said.bundles[str(it.id)] = [it.count, snappedf(it.long, 0.01), snappedf(it.grams, 0.1), snappedf(it.cooked, 0.01), it.on, snappedf(it.global_position.x, 0.01), snappedf(it.global_position.z, 0.01)]
+				elif it is BoiledEgg:
+					said.eggs[str(it.id)] = [snappedf(it.shell, 0.01), snappedf(it.global_position.x, 0.01), snappedf(it.global_position.y, 0.01), snappedf(it.global_position.z, 0.01)]
+			for id: int in nn.toppings.laid:
+				var o: Vector3 = nn.toppings.laid[id].at.origin
+				var g := main.kitchen.thing(id).global_position
+				said.tops[str(id)] = [main.kitchen.thing(id).kind, nn.toppings.laid[id].v, snappedf(o.x, 0.001), snappedf(o.y, 0.001), snappedf(o.z, 0.001), snappedf(g.x, 0.01), snappedf(g.y, 0.01), snappedf(g.z, 0.01)]
+			for id: int in nn.garnish.beds:
+				said.strewn[str(id)] = nn.garnish.beds[id].bits.size()
+			print("RAMEN ", JSON.stringify(said))
 		"tops":
 			var t := Noodles.at(main.kitchen).toppings
 			for id: int in t.laid:

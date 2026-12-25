@@ -4,6 +4,8 @@ extends HandJob
 
 const RESTS := 0.75              # seconds until the same one turns again, so there and back is one turn
 const WAITS := 0.42
+const MOUSE := 1.15              # metres for a movement as wide as the picture is high
+const FINGER := 0.72             # under a finger the hand keeps up with it
 
 var _m: Manqal
 var _x := 0.0
@@ -22,8 +24,8 @@ func title() -> String:
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held:
 		return null
-	_m = f.cook.kitchen.get_node_or_null("Manqal")            # a cart that only has soup so far has none
-	if _m == null:
+	_m = f.cook.kitchen.get_node_or_null("Manqal")
+	if _m == null:                                           # an empty cart has none yet
 		return null
 	var p := _m.spot(hit)
 	if p == Vector3.INF or hit.collider is Item and not hit.collider is Skewer:
@@ -48,7 +50,7 @@ func begin(on: Item, _at: Vector3) -> void:
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
 	var right := f.cook.camera.global_basis.x.dot(_m.global_basis.x)
-	_want = clampf(_want + drag.x * right * 1.15, -0.40, 0.40)
+	_want = clampf(_want + drag.x * right * (FINGER if f.by_finger else MOUSE), -0.40, 0.40)
 	var was := _x
 	var e := Glide.ease_to(_x, _v, _want, 0.14, dt)
 	_x = e.x
