@@ -1019,10 +1019,18 @@ func _runs_over(v: Item, m: Mash, seed_: int) -> void:
 		crumbs.fly(g, v.global_transform * (way * m.reach * 1.05 + Vector3.UP * (m._brim + 0.01)), way * 0.35 + Vector3.UP * 0.5, null)
 
 
+## a vessel that is gone took its mash along
+func _only_whats_there() -> void:
+	for id: int in beds.keys():
+		if not is_instance_valid(beds[id]):
+			beds.erase(id)
+
+
 var _swims := {}                                              # number of a food that floats -> how high the sauce stood when it came to rest
 
 ## Cucumber in yogurt, anything in a deep sauce: it floats, most of it below and a little above
 func _physics_process(dt: float) -> void:
+	_only_whats_there()
 	for id: int in beds:
 		var m: Mash = beds[id]
 		if m.runs() < 0.36 or m.volume() < 30.0:
