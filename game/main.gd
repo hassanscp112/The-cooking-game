@@ -173,10 +173,7 @@ func go(where: String) -> void:
 ## never mind
 func turn_back() -> void:
 	hud.note("")
-	if Net.has_method("cancel"):
-		Net.call("cancel")
-	else:
-		Net.give_up()
+	Net.cancel()
 	Net.search(true)
 
 

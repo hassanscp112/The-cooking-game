@@ -164,7 +164,7 @@ func show_page(name_: String, cam: Camera3D, fresh := true) -> void:
 		p.set_shader_parameter("band", colour)
 		for h in _hands:
 			Paint.dress(h, p)
-		Sfx.play("wood", cam.global_position - cam.global_basis.z * 0.5, 0.7, 0.8)
+		Sfx.play("wood", cam.global_position - cam.global_basis.z * 0.5, 0.5, 0.8)
 	_write()
 	_place()
 	turned.emit()
@@ -524,12 +524,11 @@ func _draw_company(on: Control) -> void:
 			while t.length() > 2 and Chalk.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x > on.size.x / 4.0 - 8.0:
 				t = t.substr(0, t.length() - 1)
 			on.draw_string(Chalk.FONT, Vector2(x - 60, 74), t, HORIZONTAL_ALIGNMENT_CENTER, 120, 22, Color(Marks.CHALK, 0.9))
-	if not Net.hosting or there.size() >= 4:
+	if there.size() >= 4 or not (Net.hosting or Net.code):                      # friends who are in can read the code out too
 		return
-	var code: String = Net.get("code") if Net.get("code") else ""             # through the internet; without it the short one, for the same Wi-Fi
-	var big := 40 if code else 30
-	var n := code.substr(0, 3) + " " + code.substr(3) if code else Net.number()
-	if code == "" and Net.get("reaching"):
+	var big := 40 if Net.code else 30                                           # through the internet; without it the short one, for the same Wi-Fi
+	var n := Net.code.substr(0, 3) + " " + Net.code.substr(3) if Net.code else Net.number()
+	if Net.reaching and Net.code == "":
 		n = ". . . .".substr(0, 1 + (int(_t * 2.5) % 4) * 2)
 	if n == "":
 		return
