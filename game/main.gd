@@ -24,6 +24,9 @@ func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	lively = lively or get_tree().current_scene == self
 	Settings.keep = lively
+	Kitchen.loose = not lively
+	if not lively and Saved.dir == "user://":                # a test neither reads nor writes over somebody's cart
+		Saved.dir = "user://test_%d/" % OS.get_process_id()
 	Pantry.not_yet = []                                     # what is being built and must not stand in the real game yet
 	add_child(view)
 	view.view.add_child(world)
@@ -104,11 +107,10 @@ func _warm_up() -> void:
 		hands.append(h)
 	if kitchen.get_node_or_null("Guests"):                   # everybody who can come in through the forest or the network, once
 		for k: String in Figure.KINDS:
-			if k not in Guests.NOT_YET:
-				var f := Figure.build(k)
-				f.position = Vector3(hands.size() * 0.4 - 2.5, 0.1, 4.8)      # in the title picture
-				world.add_child(f)
-				hands.append(f)
+			var f := Figure.build(k)
+			f.position = Vector3(hands.size() * 0.4 - 2.5, 0.1, 4.8)      # in the title picture
+			world.add_child(f)
+			hands.append(f)
 	for i in 5:
 		await get_tree().process_frame
 	for h in hands:

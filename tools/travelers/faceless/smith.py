@@ -318,6 +318,10 @@ def refit(v, w, pos, S):
 
 def finish(name, parts, size={}, face=None):
     """parts -> NAME.glb and NAME.png. face: a sheet of (points rows x columns, picture coordinates 0..1) that carries the white lines"""
+    arm = [i for i, n in enumerate(T.names) if n.split('_')[0] in ('collar', 'arm', 'elbow', 'hand', 'finger', 'thumb')]
+    for q in parts:
+        if q.w[:, arm].sum() > .7 * q.w.sum():
+            q.apart = 'arm'
     pos, S = measure(**size)
     T.assemble(name, parts, pos, lambda v, w: refit(v, w, pos, S), face and [(refit(P.reshape(-1, 3), weights(P[..., 0].size, head=1.), pos, S).reshape(P.shape), uv) for P, uv in face])
 

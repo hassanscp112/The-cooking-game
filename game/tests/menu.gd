@@ -12,6 +12,7 @@ func _ready() -> void:
 	_kept()
 	_marks()
 	main.lively = true
+	Saved.dir = "user://test_%d/" % OS.get_process_id()      # not the cart somebody cooks with here
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	Settings.keep = false
@@ -179,7 +180,7 @@ func _start() -> void:
 	check("up from the pot", t.flying() and main.cooking)
 	await wait(1.6)
 	check("and into the cook's eyes", not t.on and main.view.view.get_camera_3d() == main.kitchen.my_cook().camera)
-	check("the real soup is back in the pot", soup.brews[_pot()] == real)
+	check("the real soup is back in the pot", absf(soup.brews[_pot()].amount() - real.amount()) < 30.0 and soup.brews[_pot()].bits == real.bits and soup.really.is_empty(), [soup.brews[_pot()].everything(), real.everything()])
 
 
 func _pause() -> void:

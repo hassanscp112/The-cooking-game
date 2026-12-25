@@ -42,6 +42,7 @@ const RIBBONS := 1.0             # seconds until what is stirred in has become r
 const FALLS := {tomato = 1.15, carp = 1.05, pumpkin = 1.30, onion = 1.45, potato = 1.35, zucchini = 1.4, aubergine = 1.4, carrot = 1.75, beetroot = 1.8, meat = 1.6, lamb = 1.6, chicken = 1.6}
 const CRUMBS := {meat = "beef"}
 const LEAST := 7.0               # grams: a piece this small does not fall in two, it crumbles
+const MANY := 24.0               # with more pieces than this in one soup bigger ones crumble, too: a phone has to draw all of them
 
 var stuck := {}                  # vessel id -> how much sits on the bottom, 0..1. It belongs to the pot: the good top can be poured away
 var _still := {}                 # vessel id -> seconds since somebody stirred
@@ -275,12 +276,13 @@ func _fall_apart(v: Item, b: Brew, all: Morsels, dt: float) -> void:
 	var f: Flow = l.flows.get(v.id)
 	if all == null or f == null or _next[v.id] > 0.0 or f.wild < 0.18 or b.heat < 40.0:
 		return
-	for id in l.bits.of_things(v.id):
+	var some := l.bits.of_things(v.id)
+	for id in some:
 		var o := l.kitchen.thing(id) as Food
 		if o == null or not FALLS.has(o.kind) or all.of(o).done < float(FALLS[o.kind]) or l._rng.randf() > 0.35 + f.wild:
 			continue
 		_next[v.id] = 0.6 / clampf(f.wild * 2.0, 0.6, 2.0)
-		if all.grams(o) > LEAST and l.halve(o, v):
+		if all.grams(o) > LEAST * maxf(1.0, pow(some.size() / MANY, 3.0)) and l.halve(o, v):
 			return
 		var m := all.of(o)
 		var g := all.grams(o)

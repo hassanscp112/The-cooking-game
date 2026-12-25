@@ -26,8 +26,13 @@ void vertex() {
 	vec3 d = cross(along, w);
 	float s = sin(UV.x);
 	float c = cos(UV.x);
-	vec3 q = knots[i].xyz + w * c * knots[i].w + d * s * shape[i].x;
-	n_ = normalize(w * c / max(knots[i].w, 1e-4) + d * s / max(shape[i].x, 1e-4));
+	// from high up a stream gets as thin as a thread: it never gets thinner than two pixels of the picture, or one wouldn't see it
+	float pixel = 2.0 * distance(CAMERA_POSITION_WORLD, knots[i].xyz) / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float least = min(pixel * 1.15, 0.007) * smoothstep(0.0002, 0.0012, knots[i].w);
+	float half_w = max(knots[i].w, least);
+	float half_d = max(shape[i].x, least);
+	vec3 q = knots[i].xyz + w * c * half_w + d * s * half_d;
+	n_ = normalize(w * c / max(half_w, 1e-4) + d * s / max(half_d, 1e-4));
 	at = q;
 	run = vec2(UV.x / 6.28318, shape[i].y);
 	VERTEX = q;                       // the node stands at the world's zero point

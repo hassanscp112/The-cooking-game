@@ -206,6 +206,7 @@ func _whirling() -> void:
 	var bowl := thing("bowl", 1)
 	l.brews[bowl.id] = Brew.new({"broth": 740.0}, 60.0)
 	await stand(0.0)
+	aside()
 	await pick(bowl, Vector3(0, 0.04, 0))
 	check("a full bowl in the hand", held() == bowl and ml(bowl) > 735.0, [held(), ml(bowl)])
 	var c := k.my_cook()
@@ -448,8 +449,10 @@ func _own_pieces() -> void:
 	check("where they lie in the soup", there.all(func(i: int) -> bool: return k.thing(i).global_position.distance_to(bowl.global_position) < 0.11), there.map(func(i: int) -> Vector3: return k.thing(i).global_position - bowl.global_position))
 	check("whoever eats it tastes carrot", l.taste(bowl).pieces.get("carrot", 0) == up.size() and l.taste(bowl).parts.has("carrot"), l.taste(bowl))
 	k.release(k.flat.hand())
+	OnTable.ladle(k)                                         # out of the way: let go of here it may fall across the bowl
 	await wait(0.4)
 	# carried, the pieces go along
+	aside()
 	await pick(bowl, Vector3(0, 0.04, 0))
 	check("the bowl is no heavier for the physics", bowl.cargo.is_empty(), bowl.cargo)
 	k.my_cook().place.x -= 0.4
@@ -1049,6 +1052,7 @@ func _dipping_out() -> void:
 		await stand(0.0)
 		if v is Bucket:
 			await stand(0.65, -3.0)
+		aside()
 		await pick(v, {bowl = Vector3(0, 0.04, 0), bucket = Vector3(0, 0.1, 0), jug = Vector3(0, 0.1, 0), pot = Vector3(0.15, 0.1, 0)}[way[0]])
 		l.brews[v.id].take(99999.0)
 		l.brews[v.id].bits.clear()
@@ -1146,8 +1150,17 @@ func _throwing_out() -> void:
 	await wait(0.6)
 	l.brews[bowl.id].add({"broth": 300.0, "#carrot": 2}, 70.0)
 	await stand(0.0)
+	aside()
 	await pick(bowl, Vector3(0, 0.04, 0))
 	await _empty_it(bowl)
+
+
+## the ladle lies over there, not across the bowl
+func aside() -> void:
+	var it := thing("ladle")
+	it.global_position = Vector3(-0.35, it.global_position.y, 0.56)
+	it.linear_velocity = Vector3.ZERO
+	it.reset_physics_interpolation()
 
 
 func taste_of(v: Item) -> Dictionary:
@@ -1162,7 +1175,7 @@ func _jugs_fill_up() -> void:
 	l.brews[jug.id].take(2500.0)
 	await wait(3.0)
 	check("in the hand a jug stays as it is", held() == jug and absf(ml(jug) - full + 2500.0) < 5.0, [full, ml(jug)])
-	await look_at_place(func() -> Vector3: return Vector3(-0.35, Kitchen.TOP, 0.1))
+	await look_at_place(func() -> Vector3: return Vector3(-0.1, Kitchen.TOP, 0.45))
 	await click()
 	await wait(9.0)
 	check("on the table it fills up again", held() == null and absf(ml(jug) - full) < 5.0 and l.brews[jug.id].parts.size() == 1, [held(), full, l.brews[jug.id].parts])

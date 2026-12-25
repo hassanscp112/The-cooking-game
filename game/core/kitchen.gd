@@ -53,6 +53,7 @@ func linked() -> bool:
 ##   pours(held) -> bool     true: pressing over another vessel pours, even with nothing solid in it
 ##   pack() / unpack(what)   for friends who come later; unpacked before the things are laid out, so it can make new things first
 ##   tidy()                  everything back to the start; only the host is asked, before the things go home
+##   shades()                who in it throws a shade on the ground: Vector4(x, y, z of the feet, how tall), see day/day.gd
 const PARTS := {"Tripod": "res://tripod/tripod.gd", "Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd", "Guests": "res://travelers/guests.gd", "Pantry": "res://pantry/pantry.gd", "Slate": "res://pantry/slate.gd"}
 var parts: Array[Node] = []
 var blocks: Array[Vector3] = []                      # round places nobody walks through: x, z, radius
@@ -87,6 +88,10 @@ func seat_for(it: Item, at: Vector3) -> Vector3:
 	return at
 
 
+## a carrot, onions and a few more beside the board, for trying things out. The real game keeps the counter clear: they come out of the pantry's crates
+static var loose := true
+
+
 ## a piece of the kitchen may know exactly where this belongs when it is put down here: an onion goes back into the onions. Or null
 func home_for(it: Item, hit: Dictionary) -> Variant:
 	for p in parts:
@@ -102,22 +107,25 @@ func _lay_table() -> void:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
 	# only things you can already do something with: the rest of the kitchen comes with its own step
 	var plan := [
-		["board", t.call(-0.40, -0.47, 90)], ["dough", t.call(-0.96, -0.36)],
+		["board", t.call(-0.40, -0.47, 90)], ["dough", t.call(-1.06, -0.36)],
 		["pot", t.call(0.0, -0.22, 0, Embers.TALL)], ["jug", t.call(0.40, 0.06, 200)], ["jug", t.call(0.58, 0.16, 160)], ["lid", t.call(-0.36, 0.14)],
 		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.40, TOP + 0.052, -0.64))],
 		["bowl", t.call(0.725, -0.30)], ["bowl", t.call(0.03, -0.60)],
 		["basket", t.call(-0.92, 0.16)], ["loaf_1", t.call(-1.00, 0.14, 20, 0.02)], ["loaf_2", t.call(-0.82, 0.18, 80, 0.02)],
 		["knife", Transform3D(Basis(Vector3.UP, PI + 0.16) * Basis(Vector3.BACK, PI / 2), Vector3(-0.72, TOP + 0.016, -0.52))],
-		["carrot", t.call(-0.42, -0.46, 82, 0.034)], ["carrot", t.call(-0.64, 0.02, -74)], ["carrot", t.call(-0.62, 0.12, -80)],
-		["onion", t.call(-0.62, -0.18, 40)], ["onion", t.call(-0.54, -0.12, 160)],
-		["mushroom", t.call(-0.40, -0.18, 0)], ["mushroom", t.call(-0.32, -0.13, 130)], ["mushroom", t.call(-0.43, -0.09, 230)],
-		["meat", t.call(-0.78, -0.17, 70)],
 	]
 	var bowls := [["bowl", t.call(0.84, 0.54, 30)], ["bowl", t.call(1.05, 0.58, 80)], ["bowl", t.call(1.26, 0.54, 10)]]
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
 		plan.append(["walnut", t.call(0.725 + cos(a) * r, -0.30 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
+	if loose:
+		plan += [
+			["carrot", t.call(-0.42, -0.46, 82, 0.034)], ["carrot", t.call(-0.64, 0.02, -74)], ["carrot", t.call(-0.62, 0.12, -80)],
+			["onion", t.call(-0.62, -0.18, 40)], ["onion", t.call(-0.54, -0.12, 160)],
+			["mushroom", t.call(-0.40, -0.18, 0)], ["mushroom", t.call(-0.32, -0.13, 130)], ["mushroom", t.call(-0.43, -0.09, 230)],
+			["meat", t.call(-0.78, -0.17, 70)],
+		]
 	for p in plan + bowls:
 		_laid.append([p[0], items.size(), p[1]])
 		make(p[0], items.size(), p[1])
@@ -896,7 +904,7 @@ func become(w: Dictionary) -> void:
 	for n in w.items:
 		there[n[0]] = true
 	for it in items.duplicate():
-		if not there.has(it.id):
+		if not there.has(it.id) and not it.card.has("hangs"):    # the pot on its chain belongs to the place
 			remove_item(it.id)
 	for n in w.items:
 		var it := thing(n[0])

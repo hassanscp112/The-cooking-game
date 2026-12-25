@@ -119,7 +119,7 @@ func _fries(v: Item, b: Brew, f: Array, heat: float, at: Vector3, wide: float, d
 	l.sounds.keep("fry", v.id, at, loud * lerpf(0.55, 0.9, oil), 0.94 + 0.08 * oil)
 	hot.append([at, wide, 0.55 * loud])
 	if f[2] > 0.05:
-		l._smoke.append([at, wide * 0.8, clampf(f[2] * 1.4, 0.0, 1.0) * heat, 1.0])
+		l._smoke.append([at, wide * 0.8, clampf(f[2] * 1.4, 0.0, 1.0) * heat, 6, 1.0])
 	if _rng.randf() < dt * loud * (2.0 + 9.0 * oil):         # it spits
 		var a := _rng.randf() * TAU
 		l.drops.drop(at + Vector3(cos(a), 0.4, sin(a)) * wide * 0.6 * _rng.randf(), Vector3(_rng.randfn(0, 0.07), _rng.randf_range(0.45, 0.95), _rng.randfn(0, 0.07)),
