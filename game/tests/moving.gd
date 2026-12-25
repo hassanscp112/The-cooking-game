@@ -305,7 +305,7 @@ func _with_a_bowl() -> void:
 	check("a sprint makes it lean, only a little", most > 0.03 and most < 0.16, most)
 	f.look_to(Vector3(12, 3, 1.9))
 	await wait(0.1)
-	check("a full bowl is not thrown", f.job == "offer", f.job)
+	check("a full bowl is not thrown", f.job in ["offer", "eat"], f.job)
 
 
 func _throwing() -> void:

@@ -38,6 +38,10 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Pile food up | hold any food over any other food and click. A click on a finished pile (a bun on top) takes all of it, holding takes it apart from the top | tap |
 | Feed or stroke a horse | hold a carrot or bread out to its mouth; with an empty hand hold and move over it | the same |
 | Shove a friend | aim at them with an empty hand and click | tap them |
+| Sit on a log | aim at a log and click, also with something in your hand; a step or a jump and you are up again | tap it |
+| Eat, drink | food, a full bowl or a plate in your hand: look up from the table and hold; bite after bite until you let go | hold |
+| Feed a friend | the same, aimed at their hood. You both have a drink: cheers | hold on them |
+| Eat from a friend's plate | empty hand: hold on the plate. A click takes the plate | the same |
 | Fish | take a rod, stand on the jetty, look at the water: hold, pull back, flick forward. When the float goes under, hold and pull. Let go when the rod creaks and the fish runs | the same with a finger; a finger that only wanders looks around |
 | With a fish on the line | aim at the bucket or the ground and click | tap there |
 | Pull a hood off | at a table, empty hand: hold on the hood and pull. A click only takes the fish | the same |
@@ -74,6 +78,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `stations/` the bodies and lanterns of the four side stations: `stations.gd`, and what the parts that work there may count on in its `README.md`.
 - `cat/` the camp's kitten, always on the counter beside whoever petted or fed it last, and what all cats share. `cat_soul.gd` is what every cat feels, sees and eats (every device for itself; new meat or fish: a word of its name in `LIKES`), `kitten.gd` the three bodies and how they get from one pose to the next, `cat.gd` where on the counter the kitten goes (only the host decides), `cat_paths.gd` where it fits. They never have a living face: where one would be it is black with white lines, like in the travelers' hoods (`assets/cat/faces.png`, drawn by `../tools/cats/faces.py`).
 - `cats/` the six cats that roam round the camp. `cats.gd` says who they are (`WHO`: body, fur, voice, what each one likes) and what they know together, `camp_cat.gd` what one does with its day (`_goes_warm`, `_goes_log`, `_goes_cook` ...: a new thing to do is one such function and a weight in `_something_else`), `cat_ways.gd` where on the ground they can walk and may sit. New stations need nothing for them: they ask the solid shapes, `kitchen.blocks` and `kitchen.tables`, and never sit where `Places` says a cook stands. However one rests, its body lies over its own place (`lies` in `Kitten.BREEDS`), and it turns until all of it has room there (`CatWays.fits`).
+- `yum/` cooks eat and sit on the logs. `yum.gd` says where on a log there is room (never on a traveler's own seat unless nothing else is near, never nearer than half a metre) and what everybody sees and hears of a bite; the host decides who sits. Others ask `cook_near(place, far)`. The motions are `input/jobs/yum_eat.gd` and `yum_bench.gd`, named so that they are asked last: any real work with the same thing goes first. How food is eaten is the travelers' own rule (`eaten` on a card, `travelers/ware.gd`): what they can eat, cooks can. A new food needs nothing for it, except `eaten_to(share)` if it has a shape of its own. Whoever sits: `Cook.on_log`; their body: `_perch` in `travelers/runner.gd`.
 - `tea/` Iraqi tea: `tea.gd` the coals, the leaves, the sugar and the teapot that boils over, `glass_look.gd` the tea in one glass (strong at the bottom, weak on top, foam from a high pour, mint leaves that swim in it). Hands: `input/jobs/tea_pour.gd`, `input/row.gd` goes from glass to glass.
 - `burger/` smash burgers and piles of anything on anything, see `burger/README.md`.
 - `pan/` frying: the pan that is tossed by hand, oil, eggs, falafel, chopped fillings, butter, fire and the lid against it. It has a README of its own. Any iron plate fries when its card says `fries` (the burger's does).
@@ -242,6 +247,9 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://cats/tests/cats.tscn # the cats round the camp: petted, fed, up on a log, out of your way; MINUTES=10 before it for a longer life
     godot --headless --fixed-fps 60 res://cats/tests/ways.tscn # a map of where they can walk, in letters
     cats/tests/cats_two.sh                                   # three players see the same six cats, one comes late
+    godot --headless --fixed-fps 60 res://tests/yum.tscn     # cooks eat and sit; names of single checks after --, _all_1 to _all_4 bite into every food there is
+    tests/yum_two.sh                                         # two eat side by side, a third comes late: all see the same
+    tests/hands_sheet.sh check "eat loaf_1 bowl"             # wrists and arms on the way to the mouth; pictures with a folder instead of check
     tests/two.sh                                             # two players, then compares their tables
     godot --headless --fixed-fps 60 res://tests/pizza.tscn  # a pizza from the first sauce to the last slice
     tests/pizza_two.sh                                       # three players at one pizza
