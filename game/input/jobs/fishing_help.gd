@@ -64,7 +64,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var stand := _mate.place + Vector2.from_angle(turn) * lerpf(now.length(), far, 1.0 - exp(-9.0 * dt))
 	if rod.fishing.on_jetty(_mate.place):
 		stand = rod.fishing.behind_on_jetty(_mate.place, stand, far)
-	c.place = c.place.lerp(c.kitchen.room_for(c.place, stand, c.stride.feet), 1.0 - exp(-18.0 * dt))
+	c.place = c.place.lerp(c.kitchen.way_for(c.place, stand, c.stride.feet), 1.0 - exp(-18.0 * dt))
 	c.stride.v = Vector2.ZERO                                         # they hold on, nobody is pushed off the planks
 	rod.fishing.pull_along(rod, _pull)
 	f.hand().mood = "steady"

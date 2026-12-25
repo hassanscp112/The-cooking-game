@@ -111,12 +111,30 @@ func landing(from: Vector3, cook: Vector2) -> Vector3:
 	var j := _jetty()
 	var back := (cook - Vector2(from.x, from.z)).normalized()
 	var p: Vector2 = j.from - j.way * 2.6 - j.side * 0.5 if on_jetty(cook) else cook + back * 2.4
+	if not on_jetty(cook) and water_at(Vector3(cook.x, 0, cook.y)) > -INF:      # they stand in the pond: on the nearest dry ground
+		p = shore(cook)
+		back = (p - cook).normalized()
 	for i in 6:                                              # not into the stand, a tree or the water
 		var q := kitchen.room_for(p, p)
 		if q.distance_to(p) < 0.05 and water_at(Vector3(p.x, 0, p.y)) == -INF:
 			break
 		p = (q if q.distance_to(p) > 0.05 else p) + (back if not on_jetty(cook) else -j.way) * 0.5
 	return Vector3(p.x, kitchen.floor_at(p, -INF) + 0.3, p.y)
+
+
+## the nearest dry ground with room for something big, not on the planks
+func shore(from: Vector2) -> Vector2:
+	for r in range(2, 40):
+		for k in 24:
+			var way := Vector2.from_angle(k * TAU / 24.0)
+			var p := from + way * r * 0.75
+			if not [p, p + way * 1.2, p + way.orthogonal() * 0.9, p - way.orthogonal() * 0.9].any(func(q: Vector2) -> bool: return not _dry(q)):
+				return p + way * 0.6
+	return _jetty().from - _jetty().way * 2.6
+
+
+func _dry(p: Vector2) -> bool:
+	return water_at(Vector3(p.x, 0, p.y)) == -INF and not on_jetty(p) and kitchen.room_for(p, p).distance_to(p) < 0.05
 
 
 func landwards(p: Vector2) -> Vector3:
@@ -581,7 +599,7 @@ func _process(dt: float) -> void:
 	shoal.show_all(dt)
 
 
-## somebody jumps on the jetty, or runs through the shallow water
+## somebody jumps on the jetty, runs along the water, or wades among them
 func _noise(dt: float) -> void:
 	for c: Cook in kitchen.cooks.values():
 		var w: Array = _was.get_or_add(c.peer, [0.0, 0.0, c.place])
@@ -591,6 +609,9 @@ func _noise(dt: float) -> void:
 		if w[1] <= 0.0 and (fell or fast > 4.6) and to_water(Vector3(c.place.x, 0, c.place.y), 1.7) != Vector3.ZERO:
 			w[1] = 0.6
 			shoal.scare(c.place, 6.0 if fell else 3.0)
+		elif w[1] <= 0.0 and fast > 0.4 and Clearing.wet(c.place, c.head.y - Cook.TALL) > 0.15:
+			w[1] = 0.6
+			shoal.scare(c.place, 2.4)
 		w[0] = c.air
 		w[2] = c.place
 

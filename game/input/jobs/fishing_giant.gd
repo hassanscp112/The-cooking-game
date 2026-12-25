@@ -118,7 +118,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 ## goes there by itself, round the fish and not through it
 func _step(to: Vector2, dt: float) -> float:
 	var c := f.cook
-	c.place = c.kitchen.room_for(c.place, c.place.move_toward(to, dt * 4.2), c.stride.feet)
+	c.place = c.kitchen.way_for(c.place, c.place.move_toward(to, dt * 4.2), c.stride.feet)
 	c.stride.v = Vector2.ZERO
 	return c.place.distance_to(to)
 

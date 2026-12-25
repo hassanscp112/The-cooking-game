@@ -40,6 +40,11 @@ func pace() -> Vector3:
 	return Vector3.ZERO
 
 
+## nobody throws two metres of fish: whoever tries only lets go of it
+func fly(_v: Vector3, _spin: Vector3) -> void:
+	pass
+
+
 func shapes_middle() -> Vector3:
 	return Vector3.ZERO
 
@@ -106,13 +111,13 @@ func follow(dt: float) -> void:
 		var gap := flat.length() - fish.LONG
 		if absf(gap) > 0.02:
 			var to := c.place + flat.normalized() * gap * (1.0 - exp(-7.0 * dt))
-			c.place = kitchen.room_for(c.place, to, c.stride.feet)
+			c.place = kitchen.way_for(c.place, to, c.stride.feet)
 			held_at = _place_of(c)
 	_was = c.place
 	fish.haul(dt)
 	if fish.stuck > 0.02:                                    # its other end hangs on a tree: no further
 		var back := fish.ends[1 - which].global_position - held_at
-		c.place = kitchen.room_for(c.place, c.place + Vector2(back.x, back.z).normalized() * minf(fish.stuck, 4.0 * dt), c.stride.feet)
+		c.place = kitchen.way_for(c.place, c.place + Vector2(back.x, back.z).normalized() * minf(fish.stuck, 4.0 * dt), c.stride.feet)
 		c.stride.v = Vector2.ZERO
 		_was = c.place
 	for h in c.hands:

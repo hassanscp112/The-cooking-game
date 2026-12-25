@@ -201,18 +201,18 @@ func haul(dt: float) -> void:
 		ends[i].global_transform = c * _spot(i)
 
 
-## The end nobody holds trails after the other one, over the ground
+## The end nobody holds trails after the other one, over the ground, over logs, and through water it swims
 func _drag(from: Vector3, was: Vector3, dt: float) -> Vector3:
 	var on := Vector2(was.x, was.z)
 	var by := Vector2(from.x, from.z)
 	var y := was.y
 	for i in 2:
-		var ground := maxf(kitchen.floor_at(on, -INF), fishing.water_at(Vector3(on.x, 0, on.y)) - THICK) + THICK
+		var ground := maxf(kitchen.ground_for(on, y), fishing.water_at(Vector3(on.x, 0, on.y)) - THICK) + THICK
 		y = ground if i > 0 else lerpf(was.y, ground, 1.0 - exp(-12.0 * dt))
 		var flat := sqrt(maxf(0.04, LONG * LONG - (from.y - y) * (from.y - y)))
 		var way := (on - by).normalized() if on.distance_to(by) > 0.05 else Vector2.DOWN
 		var to := by + way * flat
-		on = kitchen.room_for(to, to, y)
+		on = kitchen.way_for(on, to, y)
 		stuck = maxf(0.0, on.distance_to(by) - flat)
 	var went := Vector2(was.x - on.x, was.z - on.y).length()
 	_slides = lerpf(_slides, went / maxf(dt, 0.001), 1.0 - exp(-10.0 * dt))

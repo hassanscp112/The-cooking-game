@@ -23,7 +23,7 @@ func _ready() -> void:
 	pond.step.connect(func(what: String, a: Array) -> void: steps.append([what, a]))
 	await wait(0.8)
 	var only := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return a != "-v")
-	for t: Callable in [_stands, _casts, _bites, _too_late, _too_hard, _into_the_bucket, _to_the_ground, _slaps, _by_finger, _old_one_alone, _giant_alone, _on_the_grass, _dragged, _kettle, _giant_by_finger, _snatch, _bait, _out_of_a_stick, _hoods, _late, _waiting]:
+	for t: Callable in [_stands, _casts, _bites, _too_late, _too_hard, _into_the_bucket, _to_the_ground, _slaps, _by_finger, _old_one_alone, _giant_alone, _on_the_grass, _dragged, _wading, _kettle, _giant_by_finger, _snatch, _bait, _out_of_a_stick, _hoods, _late, _waiting]:
 		if only and String(t.get_method()) not in only:
 			continue
 		print("-- ", t.get_method())
@@ -435,6 +435,49 @@ func _dragged() -> void:
 	await click()
 	await wait(1.5)
 	check("and there it lies", not g.hauled() and g.global_position.y < Clearing.high(Vector2(g.global_position.x, g.global_position.z)) + 0.35, g.global_position)
+
+
+## cooks may walk through the pond now: the giant comes along, and what is pulled out from there still lands on dry ground
+func _wading() -> void:
+	var deep := Vector2(-22.0, 1.0)
+	c.place = deep
+	await wait(0.6)
+	check("a cook stands in the pond up to the waist", Clearing.wet(c.place, c.stride.feet) > 0.4 and c.place.distance_to(deep) < 0.3, [c.place, Clearing.wet(c.place, c.stride.feet)])
+	for from: Vector2 in [deep, Vector2(-30.0, -4.0), Vector2(-18.5, 1.2)]:
+		var p := pond.landing(Vector3(from.x - 1.5, -0.6, from.y), from)
+		check("from there it still comes down on dry ground", pond.water_at(p) == -INF and p.y > Clearing.high(Vector2(p.x, p.z)) + 0.1, [from, p])
+	var s: Shoal.Swimmer = pond.shoal.fish[0]
+	s.at = c.place + Vector2(0.8, 0.3)
+	s.mode = Shoal.ROAM
+	f.walk = Vector2(0, 1)
+	await wait(1.0)
+	f.walk = Vector2.ZERO
+	await wait(1.0)
+	check("and the fish keep away from one who wades", s.at.distance_to(c.place) > 1.6, s.at.distance_to(c.place))
+	var g: Giant = await lies(0.1, 0.45)
+	await click()
+	await wait(1.6)
+	check("one has its tail", c.hands[0].held is GiantEnd, c.hands[0].held)
+	c.place = Vector2(-20.0, 0.5)
+	for e in g.ends:
+		e._was = Vector2.INF
+	g._trails = Vector3(-18.6, 0.1, 0.2)
+	c.yaw = -PI * 0.5
+	f.walk = Vector2(0, 1)
+	await wait(1.6)
+	f.walk = Vector2.ZERO
+	await wait(0.4)
+	check("it is pulled through the water", c.place.x < -21.0 and Clearing.wet(c.place, c.stride.feet) > 0.4, c.place)
+	var kettle := g.ends[0].global_position
+	check("and swims behind, not under it", absf(kettle.y - pond.level) < 0.35, [kettle, pond.level])
+	check("as long as ever", absf(g.ends[0].global_position.distance_to(g.ends[1].global_position) - Giant.LONG) < 0.02, "")
+	f.hurl = true
+	await wait(0.5)
+	f.hurl = false
+	await wait(0.6)
+	check("the throwing button lets go of it, and nobody throws two metres of fish", c.hands[0].held == null and c.hands[1].held == null, c.hands[0].held)
+	await wait(2.0)
+	check("left in the water, it is gone", giant() == null, giant())
 
 
 func _kettle() -> void:

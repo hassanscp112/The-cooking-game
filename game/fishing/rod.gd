@@ -474,7 +474,7 @@ func _fight(dt: float, p: Vector3) -> void:
 			alone = 0.5 * fresh
 		var me := holders[0].cook
 		var on_land := me.place + Vector2(out.x, out.z) * pull * maxf(alone, 0.3 * fresh if size == Shoal.GIANT else 0.0) * dt * 1.1
-		if fishing.water_at(Vector3(on_land.x, 0, on_land.y)) == -INF or fishing.on_jetty(on_land):
+		if fishing.water_at(Vector3(on_land.x, 0, on_land.y)) == -INF:      # not off the planks, and who stands in the water has their feet in the mud
 			me.place = on_land
 	var against := clampf(-(p - _hand()).dot(side) * signf(_run.dot(side)) * 0.8, 0.0, 1.0)
 	fresh = maxf(0.0, fresh - dt * (0.10 + 0.75 * pull + 0.55 * against * minf(1.0, pull * 3.0)) * (1.0 + 1.2 * help) / LASTS[size])

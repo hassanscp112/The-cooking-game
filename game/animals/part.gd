@@ -82,6 +82,7 @@ func _read(s: String, about: Dictionary) -> void:
 		cards[s].whole = s.capitalize() + "_whole"
 		cards[s].coat = DIR + s + "_whole.png"
 		cards[s].flat = hi.x                                     # half as thick as that it is when it lies on its side
+		cards[s].lay = Vector3(0, 0, 90)                         # and so it is laid on the ground
 		cards[s].spot = Vector3(0.0, -0.46, -0.66)
 		cards[s].grips = [{bar = Vector3(0, 0, 0.30), to = Vector3(0, 0, 0.18), r = 0.075, back = Vector3(0, 0.3, 1), diag = 70.0}, {bar = Vector3(0, 0, -0.26), to = Vector3(0, 0, -0.38), r = 0.105, back = Vector3(0, 0.3, 1), diag = 70.0}]
 	elif four:
