@@ -193,6 +193,42 @@ func _do(c: String) -> void:
 			var r := part.rods[nr]
 			r.fish_at = r.line.end
 			part.tell("lift", [r.id, main.kitchen.new_id(), int(w[1]), r.line.at[FishLine.N - 1], Vector3.ZERO])
+		"bench":                                            # what a frame of the fishing costs here, in thousandths of a second
+			var time := func(what: String, n: int, go: Callable) -> void:
+				var t0 := Time.get_ticks_usec()
+				for i in n:
+					go.call()
+				print("BENCH %s %.3f ms" % [what, (Time.get_ticks_usec() - t0) / 1000.0 / n])
+			time.call("pond", 200, func() -> void: part._process(0.016))
+			time.call("four rods", 200, func() -> void:
+				for r in part.rods:
+					r._process(0.016))
+			for o in main.kitchen.items:
+				if o is Catch:
+					time.call(o.kind, 100, func() -> void: o._process(0.016))
+			time.call("kitchen", 100, func() -> void: main.kitchen._process(0.016))
+			time.call("hands", 100, func() -> void: main.kitchen.flat.frame(0.016))
+		"cost":                                             # what the graphics card draws of this view; cost bare: without everything of the fishing part
+			var own: Array[Node3D] = [part]
+			for o in main.kitchen.items:
+				if o.id >= Fishing.FIRST and o.id < Fishing.FIRST + 20 or o is Catch:
+					own.append(o)
+			for with: bool in [true, false]:
+				for n in own:
+					n.visible = with
+				RenderingServer.render_loop_enabled = true
+				for i in 4:
+					await RenderingServer.frame_post_draw
+				RenderingServer.render_loop_enabled = false
+				var v: RID = main.view.view.get_viewport_rid()
+				var i := func(what: int, k: int) -> int: return RenderingServer.viewport_get_render_info(v, what, k)
+				var seen := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE
+				var shade := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW
+				var n := RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME
+				var t := RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME
+				print("COST %s draws %d triangles %d, shadows %d and %d" % ["with fishing" if with else "without", i.call(seen, n), i.call(seen, t), i.call(shade, n), i.call(shade, t)])
+			for n in own:
+				n.visible = true
 		"dbg":
 			var r := part.rods[nr]
 			print("STEP DBG cook %.2v yaw %.2f rod %.2v tip %.2v fish %.2v over %.2v long %.2f up %.2f side %.2f" % [main.kitchen.my_cook().place, main.kitchen.my_cook().yaw, r.global_position, r.line.at[0], r.line.at[FishLine.N - 1], r.over, r.line.long, f._job._up if f._job and "_up" in f._job else -1.0, f._job._side if f._job and "_side" in f._job else -1.0])

@@ -6,7 +6,8 @@ The long side lies along z, the back is up, the tail at +z, the middle at zero. 
   Carp_Open                           what Carp_Fold is at the end: lying flat, for the knife to go on cutting
   Carp_Fold                           Fish_Big again, cut along the back: two halves with their insides.
                                       seafood/fold.gdshaderinc unfolds it; COLOR says how (r inner depth, g which half, b hinge height, a shade)
-Pictures: fish_*.png (upper half skin, below left a steak, below right fins), carp_inside.png and carp_map.png (r seams between flakes, g ribs, b grain).
+Pictures: fish_*.png (upper half skin, below left a steak, below right fins), carp_inside.png, carp_map.png (r seams between flakes, g ribs, b grain)
+and carp_high.png (how the meat puffs up over the fire, see relief()).
 
 Content rule: no head, no eye. Ribs slant like a feather. In a steak only the dark line is painted: with the pale one it would be a cross."""
 import os
@@ -58,12 +59,13 @@ RINGS = np.array([0, .035, .10, .18, .27, .36, .45, .54, .62, .70, .775, .845, .
 K = 8                                                      # places from back to belly, on one side
 
 
-def section(f, t):
+def section(f, t, vs=None):
     """one side of the outline at t, from the back (v 1) to the belly (v 0): v, x, y. Fuller above the middle, like a real one"""
-    a = np.linspace(0, np.pi, K + 1)
+    a = np.linspace(0, np.pi, K + 1) if vs is None else np.arccos(np.clip(np.asarray(vs) * 2 - 1, -1, 1))
     h, w, y0 = f['high'](t), f['wide'](t), f['low'](t)
     y = .5 + .5 * np.cos(a)
     x = np.sin(a) ** .80 * (1 + .10 * np.cos(a))
+    x = np.where((y > 1 - 1e-9) | (y < 1e-9), 0, x)                 # both sides meet exactly there
     return y, w * x, y0 + h * y
 
 
@@ -76,7 +78,7 @@ class Skin:
         self.v, self.n, self.uv, self.c, self.t = [], [], [], [], []
         self.k = 0
 
-    def grid(self, P, UV, C=None, flip=False, normal=None):
+    def grid(self, P, UV, C=None, flip=False, normal=None, one=False):
         """a sheet of places, P[i][j]"""
         P = np.asarray(P, float)
         a, b = P.shape[:2]
@@ -92,16 +94,17 @@ class Skin:
         i = np.arange(a * b).reshape(a, b) + self.k
         q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
         t = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
-        self.put(P.reshape(-1, 3), np.asarray(normal).reshape(-1, 3), np.asarray(UV, float).reshape(-1, 2), np.ones((a * b, 4)) if C is None else np.asarray(C, float).reshape(-1, 4), t, flip)
+        self.put(P.reshape(-1, 3), np.asarray(normal).reshape(-1, 3), np.asarray(UV, float).reshape(-1, 2), np.ones((a * b, 4)) if C is None else np.asarray(C, float).reshape(-1, 4), t, flip, one)
 
-    def put(self, v, n, uv, c, t, flip=False):
-        """wound so that the outside is where the normals look"""
+    def put(self, v, n, uv, c, t, flip=False, one=False):
+        """wound so that the outside is where the normals look; `one`: all of it the same way round, as most of it says"""
         v = np.asarray(v, float)
         q = v[np.asarray(t) - self.k]
         area = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
-        keep = np.linalg.norm(area, axis=1) > 1e-10
+        keep = np.linalg.norm(area, axis=1) > 1e-12
         t = np.asarray(t)[keep]
-        same = np.einsum('ij,ij->i', area[keep], np.asarray(n)[t - self.k].mean(1)) < 0
+        same = np.einsum('ij,ij->i', area[keep], np.asarray(n)[t - self.k].mean(1))
+        same = np.full(len(t), same.sum() < 0) if one else same < 0
         t[same] = t[same][:, ::-1]
         self.v.append(v), self.n.append(n), self.uv.append(uv), self.c.append(c), self.t.append(t)
         self.k += len(v)
@@ -142,7 +145,7 @@ def fin(s, root, tip, out, thick, part, half=None):
     nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9)
     U = np.array([UV[0][i] for i in loop])
     cc = np.array([C[0][i] for i in loop])
-    s.grid(np.stack([A, B]), np.stack([U, U]), np.stack([cc, cc]), normal=np.stack([nn, nn]))
+    s.grid(np.stack([A, B]), np.stack([U, U]), np.stack([cc, cc]), normal=np.stack([nn, nn]), one=True)
 
 
 def fins(s, f, half=None, only=None):
@@ -171,23 +174,14 @@ def fins(s, f, half=None, only=None):
     up = high * (1 - .62 * q ** .7) * np.array([.72, 1.0, .97, 1.03, .92, 1.05, .8])
     t = r + np.stack([0 * q, up, .30 * up + .010 * k], -1)
     fin(s, r, t, (1, 0, 0), .0016 * k + .0004, 0, side(-1))
-    # anal fin
-    q = np.linspace(0, 1, 5)
-    ts = .77 + .12 * q
-    r = np.stack([0 * q, f['low'](ts) + (.0010 if half is None else -.0022) * k, place(f, ts)], -1)      # cut open, none of it may show inside
-    t = r + np.stack([0 * q, -.030 * k * (1 - .55 * q), .022 * k * (1 - .2 * q)], -1)
-    fin(s, r, t, (1, 0, 0), .0014 * k + .0003, 0, side(-1))
-    # behind the cut and under the belly, a pair each, lying back against the body
-    for t0, v0, ln in ((.045, .20, .052), (.40, .06, .040)):
-        for sd in (-1, 1):
-            q = np.linspace(0, 1, 5)
-            ts = t0 + .040 * q
-            vv = v0 + .035 * q
-            ang = np.arccos(vv * 2 - 1)
-            x = f['wide'](ts) * np.sin(ang) ** .80 * (1 + .10 * np.cos(ang))
-            r = np.stack([sd * (x - .0004), f['low'](ts) + f['high'](ts) * vv, place(f, ts)], -1)
-            t = r + np.stack([sd * (.013 * k * np.ones(5)), -.012 * k * (1.2 - q), ln * k * (.72 + .28 * np.sin(q * 3.1))], -1)
-            fin(s, r, t, (sd * .92, -.35, -.20), .0013 * k + .0003, 0, side(sd))
+    # the small one under its tail; whoever opens it has cut that off
+    if half is None:
+        q = np.linspace(0, 1, 5)
+        ts = .77 + .12 * q
+        r = np.stack([0 * q, f['low'](ts) + .0010 * k, place(f, ts)], -1)
+        t = r + np.stack([0 * q, -.030 * k * (1 - .55 * q), .022 * k * (1 - .2 * q)], -1)
+        fin(s, r, t, (1, 0, 0), .0014 * k + .0003, 0, side(-1))
+    # The pairs behind the cut and under the belly are cut off too, and must stay off: lying at both sides of it they looked like eyes
 
 
 SKIN = lambda t, v: np.stack([(np.asarray(t) * (S - 3) + 1.5) / S, ((1 - np.asarray(v)) * (S / 2 - 4) + 2) / S], -1)
@@ -226,6 +220,8 @@ DEEP = .05                                                 # COLOR.r 1 = this de
 RISE = .10                                                 # COLOR.b 1 = this high
 CAVE = curve([(0, .60), (.35, .60), (.55, .50), (.68, .24), (.76, .0), (1, .0)])      # how far up the empty belly reaches
 WALL = .0075
+LONGWAYS = np.unique(np.concatenate([[0, .012, .03], np.linspace(.055, .945, 25), [.975, 1.0]]))      # the open fish is finer: its meat puffs up over the fire
+FINE = np.array([1, .985, .955, .91, .855, .795, .73, .665, .60, .53, .45, .36, .24, .12, 0])        # places of the inside, from the back to the belly
 
 
 def inner(f, t, v, x):
@@ -246,21 +242,29 @@ def fold():
         return np.stack(np.broadcast_arrays(np.asarray(depth) / DEEP, (sd + 1) / 2, np.asarray(low) / RISE, shade), -1)
     for sd in (-1, 1):
         O, I, V, D = [], [], [], []
-        for t in RINGS:
+        for t in LONGWAYS:
             v, x, y = section(f, t)
-            xi = inner(f, t, v, x)
             O.append(np.stack([sd * x, y, np.full(K + 1, place(f, t))], -1))
-            I.append(np.stack([sd * xi, y, np.full(K + 1, place(f, t))], -1))
-            V.append(v), D.append(xi)
-        O, I, V, D = map(np.array, (O, I, V, D))
-        T = np.repeat(RINGS[:, None], K + 1, 1)
-        low = f['low'](T)
-        c = mark(D, sd, low, 1.0)
+            V.append(v), D.append(inner(f, t, v, x))
+        O, V, D = map(np.array, (O, V, D))
+        T = np.repeat(LONGWAYS[:, None], K + 1, 1)
+        c = co = mark(D, sd, f['low'](T), 1.0)
         n = np.cross(np.gradient(O, axis=0), np.gradient(O, axis=1))
         n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-12)
         if n[4, K // 2, 0] * sd < 0:
             n = -n
         s.grid(O, SKIN(T, V), c, normal=n)
+        m = len(FINE)
+        V, D = [], []
+        for t in LONGWAYS:
+            v, x, y = section(f, t, FINE)
+            xi = inner(f, t, v, x)
+            I.append(np.stack([sd * xi, y, np.full(m, place(f, t))], -1))
+            V.append(v), D.append(xi)
+        I, V, D = map(np.array, (I, V, D))
+        T = np.repeat(LONGWAYS[:, None], m, 1)
+        low = f['low'](T)
+        c = mark(D, sd, low, 1.0)
         n = np.cross(np.gradient(I, axis=0), np.gradient(I, axis=1))
         n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-12)
         if n[4, K // 2, 0] * sd > 0:
@@ -268,10 +272,17 @@ def fold():
         deep = .55 + .45 * step(.030, .0, D)                        # shade in the hollow
         uv = np.stack([1 + (T * (S - 3) + 1.5) / S, ((.5 + sd * V * .5) * (S - 3) + 1.5) / S], -1)      # uv.x 1..2: the inside picture
         s.grid(I, uv, mark(D, sd, low, deep), normal=n)
-        a, b = O[0], I[0]                                          # the cut in front
-        s.grid(np.stack([a, b]), np.full((2, K + 1, 2), [-1., 0.]), np.stack([c[0], c[0]]), normal=np.tile([0., 0., -1.], (2, K + 1, 1)))
-        a, b = O[-1], I[-1]
-        s.grid(np.stack([a, b]), np.full((2, K + 1, 2), [-1., 0.]), np.stack([c[-1], c[-1]]), normal=np.tile([0., 0., 1.], (2, K + 1, 1)))
+        for e, way in ((0, -1.), (-1, 1.)):                         # the cut in front, and the root of the tail: from every corner of the skin to every corner of the inside
+            a, b, k, j = O[e], I[e], 0, 0
+            tri = []
+            while k < len(a) - 1 or j < m - 1:
+                if j == m - 1 or (k < len(a) - 1 and a[k + 1, 1] >= b[j + 1, 1]):
+                    tri.append((k, k + 1, len(a) + j))
+                    k += 1
+                else:
+                    tri.append((k, len(a) + j + 1, len(a) + j))
+                    j += 1
+            s.put(np.concatenate([a, b]), np.tile([0., 0., way], (len(a) + m, 1)), np.tile([-1., 0.], (len(a) + m, 1)), np.concatenate([co[e], c[e]]), np.array(tri) + s.k)
 
     def half(sd):
         def colours(a):
@@ -298,6 +309,8 @@ def unfold(v, n, c):
     rest = np.where(tail, .010, f['wide'](t) * .92)
     sink = np.where((up < -.002) & ~tail, .6 * rest, 0)
     q = np.stack([s * up, np.maximum(rest - d - sink, .0012), v[:, 2]], -1)
+    v = np.clip(up / 1.05 / f['high'](t), 0, 1)                    # where its head was cut off the meat draws back in the middle, and its shoulders are round
+    q[:, 2] += np.where(tail, 0, (.036 * (1 - v) ** 1.3 + .030 * v ** 5 + .006 * np.sin(s * v * 9)) * np.clip(1 - t / .30, 0, 1) ** 2)
     m = np.stack([s * n[:, 1], -n[:, 0] * s, n[:, 2]], -1)
     return q, m
 
@@ -444,6 +457,57 @@ def opened():
     return size(c, S, S), size(m, S, S)
 
 
+def relief():
+    """How the open fish stands up when it is grilled, the same places as opened(). r: the big puffs of meat, 1 = 32 mm.
+    g: flakes that lift, crust and blisters, 1 = 9 mm. b: where it browns and chars first"""
+    n = 512
+    f = FISH['Big']
+    r = np.random.default_rng(11)
+    Y, X = np.mgrid[:n, :n] / (n - 1)
+    side = np.where(Y < .5, -1., 1.)
+    v = np.abs(Y - .5) * 2
+    t = X
+    mm = t * (f['long'] - f['tail']) * 1000
+    hh = v * f['high'](t) * 1000
+    cave = np.maximum(CAVE(t), 0.)
+
+    def noise(size_mm, seed):                                      # soft lumps about this big on the real fish
+        q = np.random.default_rng(seed).normal(size=(n, n))
+        q = ndimage.gaussian_filter(q, (size_mm / 320 * n * .42, size_mm / 324 * n * .42), mode='nearest')
+        return q / q.std()
+    edge = np.sqrt(np.clip(1 - np.clip((v - .70) / .30, 0, 1) ** 2.2, 0, 1))
+    deep = step(.0, .20, cave)
+    rise = (1 - deep) * (.30 + .70 * step(.0, .30, v)) + deep * (.06 + .24 * step(.06, .34, v) + .70 * step(cave - .24, cave + .10, v))
+    front = np.sqrt(np.clip(1 - np.clip((.075 - t) / .075, 0, 1) ** 2, 0, 1))
+    amp = .12 + .80 * f['wide'](t) / .042
+    lumps = np.clip(1 + .20 * noise(46, 1) + .13 * noise(20, 2), .45, 1.45)
+    cracks = np.abs(noise(30, 7))                                   # it tears open along a few wandering lines
+    torn = step(.17, .02, cracks) * step(.3, .6, rise) * step(1., .86, v) * step(-.1, .7, noise(34, 9))
+    big = edge * rise * front * amp * lumps * (1 - .38 * torn)
+    # flakes: each lies on the next like a shingle and lifts at its free end, some more, some less
+    zig = 7.5 * np.sin(v * 2 * np.pi * 1.55 + .6) + 3.5 * np.sin(v * 2 * np.pi * 3.1)
+    along = (mm + zig + np.where(side > 0, 6.5, 0) + 1.6 * np.sin(hh * .13)) / 13.0
+    k = along % 1
+    which = (np.floor(along) * 7 + np.floor(hh / 17 + .5 * (np.floor(along) % 2)) * 13 + (side > 0) * 5).astype(int) % 97
+    lift = r.uniform(.25, 1., 97)[which]
+    flake = k ** 1.4 * step(1., .84, k) * ndimage.gaussian_filter(lift, 3) * step(.05, .45, rise)
+    blister = np.zeros((n, n))
+    want = np.clip(big, 0, 1) ** 1.6 + .5 * step(.80, .95, v)
+    cells = r.choice(n * n, 230, replace=False, p=(want / want.sum()).ravel())
+    for c in cells:
+        cy, cx = divmod(c, n)
+        rad = r.uniform(2.2, 7.5)
+        d = np.hypot((X - X[cy, cx]) * 324, (Y - Y[cy, cx]) * 2 * f['high'](X[cy, cx]) * 1000) / rad
+        blister = np.maximum(blister, np.sqrt(np.clip(1 - d ** 2, 0, 1)) * min(1., rad / 5.5))
+    crust = np.clip(.5 + .22 * noise(3.2, 3) + .16 * noise(1.6, 4), 0, 1)
+    small = np.clip(.36 * flake + .38 * blister + .30 * crust * (.35 + .65 * step(.0, .5, rise)), 0, 1)
+    ribs = opened()[1][..., 1]
+    small = np.maximum(small, .30 * np.clip(.7 + .35 * noise(14, 12), 0, 1.3) * np.asarray(Image.fromarray((ribs * 255).astype(np.uint8)).resize((n, n), Image.BILINEAR), float) / 255 * step(.55, .35, rise))
+    patch = step(.35, 1.25, noise(26, 5) + .55 * noise(11, 6))
+    first = .30 * step(.35, .95, big) + .40 * patch * step(.12, .4, rise) + .52 * blister + .22 * (crust - .5) + .40 * step(.84, .98, v) + .18 * step(.10, .0, t) - .30 * torn + .10 * flake
+    return size(np.stack([np.clip(big * .72, 0, 1), small, np.clip(first, 0, 1)], -1), S, S)
+
+
 def sheet(name):
     f = FISH[name]
     c = np.zeros((S, S, 3)) + hexc(f['side']) * .6
@@ -481,4 +545,5 @@ for name in FISH:
 a, m = opened()
 picture(os.path.join(OUT, 'carp_inside.png'), a)
 picture(os.path.join(OUT, 'carp_map.png'), m)
+picture(os.path.join(OUT, 'carp_high.png'), relief())
 glb.save(os.path.join(OUT, 'fish.glb'))

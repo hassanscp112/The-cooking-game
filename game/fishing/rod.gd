@@ -38,6 +38,8 @@ var up_for := 0.0                # seconds a fish has been hanging there
 
 var over := Vector3.INF          # the bucket the cook looks at: the fish waits right above it
 
+var _still := 0.0                # seconds it has stood where it is
+var _asleep := Transform3D()
 var _bend := Vector3.ZERO        # how far the tip is off the straight line, in the world
 var _bend_v := Vector3.ZERO
 var _stiff := Vector3.INF        # where the tip would be if it were an iron bar
@@ -77,6 +79,7 @@ func _dress() -> void:
 
 ## how far it is made
 func make(much: float) -> void:
+	_still = 0.0
 	wound = much
 	visible = wound >= 0.0
 	wrap.visible = own_made and wound > 0.0
@@ -136,6 +139,13 @@ func _process(dt: float) -> void:
 		hood.visible = false
 		return
 	line.visible = true
+	if state == AIR and holders.is_empty() and global_transform == _asleep:      # it leans in its stand and nothing swings any more
+		_still += dt
+		if _still > 2.5:
+			return
+	else:
+		_still = 0.0
+		_asleep = global_transform
 	var t := drawn()
 	var stiff := t * Vector3(0, 0, -LONG)
 	if _stiff == Vector3.INF or stiff.distance_to(_stiff) > 2.5:
