@@ -224,14 +224,19 @@ func _barrow() -> void:
 	var from := wheel(b)
 	f.walk = Vector2(0, -1)
 	var worst := 0.0
+	var far := 0.0
+	var turned := b.rolled
+	var last := from
 	for i in 60:
 		await get_tree().process_frame
 		var w := wheel(b)
+		far += w.distance_to(last)
+		last = w
 		worst = maxf(worst, absf(w.y - Clearing.high(Vector2(w.x, w.z))))
 	f.walk = Vector2.ZERO
 	check("it rolls before you", wheel(b).distance_to(from) > 2.0 and wheel(b).x > c.place.x + 1.5, [from, wheel(b), c.place])
 	check("on the ground, or just over it", worst < 0.25, worst)
-	check("its wheel turned as far", absf(b.rolled - wheel(b).distance_to(from)) < 0.5, [b.rolled, wheel(b).distance_to(from)])
+	check("its wheel turned as far", absf(b.rolled - turned - far) < 0.5, [b.rolled - turned, far, wheel(b).distance_to(from)])
 	await wait(0.4)
 	await press()
 	await calm()
@@ -307,7 +312,7 @@ func _barrow_ways() -> void:
 	var bad := 0
 	var stuck := 0
 	for i in 14:
-		c.place = [Vector2(0, 7.0), Vector2(-5, 3.0), Vector2(5.0, 6.0), Vector2(19, -5), Vector2(-3, -5)][i % 5]
+		c.place = [Vector2(0, 7.0), Vector2(-8.5, 8.8), Vector2(2.6, 1.4), Vector2(19, -5), Vector2(-3, -5)][i % 5]
 		c.yaw = randf_range(-PI, PI)
 		await wait(0.3)
 		f.walk = Vector2(randf_range(-0.4, 0.4), -1)

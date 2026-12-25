@@ -274,6 +274,7 @@ func _spill() -> void:
 
 ## the throwing button: it flies as one thing and falls apart where it lands
 func _thrown() -> void:
+	await stand(w.stacks[1].global_position, 0.95)
 	await look(w.stacks[1].global_position + Vector3.UP * 0.1)
 	await press()
 	await calm()
