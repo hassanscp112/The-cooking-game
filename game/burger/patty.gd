@@ -95,6 +95,7 @@ func reshape() -> void:
 	paint_.set_shader_parameter("lace", lace)
 	paint_.set_shader_parameter("tilt", tilt)
 	mix.paint(paint_)
+	set_meta("shape", {from = Vector3(0, high * 0.5, broad), to = Vector3(0, high * 0.5, -broad), up = Vector3.UP, half = broad})      # for travelers/ware.gd
 	var shape := get_child(0) as CollisionShape3D
 	if shape and shape.shape is CylinderShape3D:
 		if not shape.has_meta("own"):
@@ -170,6 +171,11 @@ func fries(now: float, dt := 0.0) -> void:
 	if absf(now - _was) > 0.05:
 		_was = now
 		paint_.set_shader_parameter("frying", now)
+
+
+## a guest eats it, see travelers/ware.gd
+func eaten_to(share: float) -> void:
+	(Bite.of(self, share) if share > 0.0 else Bite.new()).paint(paint_)
 
 
 func pack() -> PackedByteArray:

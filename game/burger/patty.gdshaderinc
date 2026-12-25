@@ -7,7 +7,6 @@ uniform float rag = 0.0;                 // how torn its edge is
 uniform float lace = 0.0;                // how far the crisp skirt reaches, metres
 uniform float seed = 0.0;
 uniform vec2 tilt = vec2(0.0);           // one side of it is thicker, metres a metre
-uniform float bitten = 0.0;              // 0 whole .. 1 gone
 
 float wild(float a) {
 	return 0.34 * sin(a * 2.0 + seed) + 0.40 * sin(a * 3.0 + seed * 1.7) + 0.36 * sin(a * 5.0 - seed * 2.3) + 0.34 * sin(a * 8.0 + seed * 3.1) + 0.32 * sin(a * 13.0 - seed * 1.1);

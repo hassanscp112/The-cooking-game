@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx, cull_back;
 #include "res://cooking/browning.gdshaderinc"
+#include "bite.gdshaderinc"
 uniform sampler2D paint : source_color, filter_nearest, repeat_enable;
 uniform vec2 half_ = vec2(0.045);        // half its size
 uniform float thick = 0.006;
@@ -123,6 +124,7 @@ void vertex() {
 		at += outw * h * pow(s, e);
 		n = normalize(up * sign(c) * pow(abs(c), 2.0 - e) + outw * pow(s, 2.0 - e));
 	}
+	bite(at, n);
 	VERTEX = at;
 	NORMAL = n;
 	place_ = vec3(place, 1.0 - UV2.y);

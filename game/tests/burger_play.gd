@@ -139,6 +139,8 @@ func _do(line: String) -> void:
 			for it in k.items.duplicate():
 				if Vector2(it.global_position.x - float(w[1]), it.global_position.z - float(w[2])).length() < float(w[3]):
 					k.vanish(it)
+		"bitten":                                            # bitten SHARE: a guest has eaten so much of the first pile (needs travelers/ware.gd)
+			load("res://travelers/ware.gd").bite_off(k.thing((k.get_node("Burger") as Burgers).towers.all.keys()[0]), float(w[1]))
 		"flip":
 			for b: Tumble.Bit in _fry().pans[_plate().id].bits:
 				_fry().pans[_plate().id].turn_over(b, Vector3.BACK)

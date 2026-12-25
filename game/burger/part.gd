@@ -16,9 +16,9 @@ var cards := {
 	patty = {own = "res://burger/patty.gd", mass = 0.1, sound = "flop", food = true, goes_in = true, palm = true, solid = [{can = 0.0, to_y = 0.05, r = 0.030}], grips = [{ball = Vector3(0, 0.028, 0), r = 0.028}],
 		eaten = {how = "bite", sound = "grab", loud = 0.3}},
 	bun_bottom = {model = "BunBottom", file = FOODS, food = true, goes_in = true, mass = 0.045, sound = "soft", solid = [{can = 0.0, to_y = 0.021, r = 0.056}], grips = [{edge = Vector2(0.058, 0.058), y = 0.010}], palm = true,
-		eaten = {how = "bite", sound = "grab", loud = 0.3}},
+		eaten = {how = "bite", sound = "grab", loud = 0.3, inside = Vector2(0.25, 0.75)}},
 	bun_top = {model = "BunTop", file = FOODS, food = true, goes_in = true, mass = 0.055, sound = "soft", solid = [{can = 0.0, to_y = 0.020, r = 0.057}, {can = 0.020, to_y = 0.037, r = 0.036}], grips = [{edge = Vector2(0.058, 0.058), y = 0.014}], palm = true,
-		eaten = {how = "bite", sound = "grab", loud = 0.3}},
+		eaten = {how = "bite", sound = "grab", loud = 0.3, inside = Vector2(0.25, 0.75)}},
 	cheese_block = {model = "Cheese", file = FOODS, food = true, goes_in = true, mass = 0.9, sound = "soft", solid = [{box = Vector3(0, 0.0448, 0), half = Vector3(0.0445, 0.0448, 0.0660)}], grips = [{ball = Vector3(0, 0.050, 0), r = 0.044}]},
 }
 var foods := {

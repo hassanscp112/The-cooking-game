@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx, cull_disabled;
 #include "patty.gdshaderinc"
+#include "bite.gdshaderinc"
 #include "res://kebab/mince.gdshaderinc"
 #include "res://cooking/browning.gdshaderinc"
 uniform vec2 heats = vec2(0.0);          // how far it is done from below and from above, 0..1 and over
@@ -30,7 +31,11 @@ float soft(vec2 q) {
 void vertex() {
 	skirt = UV2.x;
 	a_ = UV.x * 6.2831853;
-	VERTEX = patty(UV, UV2.x, NORMAL);
+	vec3 n;
+	vec3 at = patty(UV, UV2.x, n);
+	bite(at, n);
+	VERTEX = at;
+	NORMAL = n;
 	p = VERTEX;
 	way = NORMAL;
 }

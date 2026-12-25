@@ -57,6 +57,33 @@ func eats(thing: Item) -> Dictionary:
 	return {what = "burger" if fried else "bread", how = "pan" if fried else "none", bites = bites}
 
 
+## Somebody eats of a pile, on every device: every bite goes through all of it. See travelers/ware.gd
+func eaten_from(thing: Item, share: float) -> void:
+	var t: Tower = towers.all.get(thing.id)
+	if t == null:
+		return
+	var b := Bite.of(thing, share) if share > 0.0 else Bite.new()
+	for l in t.layers.duplicate():
+		var o := kitchen.thing(l.id)
+		if o == null:
+			continue
+		if share > 0.97:                                     # that was all of it
+			o.skin.visible = false
+			if kitchen.host():
+				kitchen.vanish(o)
+			continue
+		var own := b.seen(thing.drawn().affine_inverse() * o.global_transform) if share > 0.0 else b
+		if o is Patty:
+			own.paint(o.paint_)
+			continue
+		if melts.has(o.id):
+			own.seen(melts[o.id].transform).paint(melts[o.id].paint_)
+		if not o.skin.has_meta("whole"):
+			o.skin.set_meta("whole", o.skin.mesh)
+		var whole: Mesh = o.skin.get_meta("whole")
+		o.skin.mesh = own.seen(o.skin.transform).mesh(whole, o.kind in ["bun_top", "bun_bottom"]) if share > 0.0 else whole
+
+
 ## the pan a patty lies in and its place there: [Item, Tumble.Bit], or []
 func lies(p: Item) -> Array:
 	var fry := frying()

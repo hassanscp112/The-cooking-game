@@ -271,6 +271,8 @@ func _put_now(base: int, ids: PackedInt32Array, ats: PackedVector2Array, turns: 
 					if t.layers[k].fall <= 0.0:
 						t.layers[k].fall = l.fall
 						t.layers[k].speed = l.speed
+	if on.get_meta("eaten", 0.0) > 0.0:                        # we came late, and somebody has eaten of it
+		(get_parent() as Burgers).eaten_from(on, on.get_meta("eaten"))
 
 
 func _new(on: Item) -> Tower:
