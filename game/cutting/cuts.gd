@@ -5,6 +5,7 @@ extends Node
 ## Playing together: whoever holds the knife decides, and tells the others "this piece, this plane, this new number".
 ## Everybody cuts their own copy the same way. Each piece counts its cuts; when two counts differ, the host's table is sent again.
 
+const BLADES := ["knife", "cleaver", "long_knife"]
 const MOST := 120                         # more pieces than this and only big ones can still be cut
 const THIN := 0.0018                      # the thinnest slice, metres
 const TOUCH := 0.003                      # this close to the bottom is through: the physics shape of a food is a little smaller than its picture
@@ -17,6 +18,7 @@ const ALONG := 0.82                       # a real hand holds the blade along th
 signal through(food: Food, piece: Food)   # a cut has just gone through
 signal bites(food: Food)                  # the edge has just gone in
 signal turned(food: Food)                 # it has just become another food, see turn_into()
+signal off_body(body: Item, part: Food, piece: Food)      # something has come off an animal, on every device. `piece` is what came off; the whole part: both are the same
 
 ## a cut on its way
 class Slit:
@@ -47,6 +49,7 @@ var _was := {}                            # where a knife was a frame ago
 var _story: Array = []                    # every cut since the table was laid, for friends who come later: [what, side, where, new number, which half stays, whole one, kind]
                                           # and what became another food: [what, no side, 0, what, true, what, new kind, old kind]
                                           # and what was chopped smaller: [what, all its chops, 0, what, true, whole one, kind, "chops"]
+                                          # and what came off its animal whole: [what, no side, 0, what, true, whole one, kind, "off"]
                                           # and what was pressed flat: [what, which way in its own space, how much, what, true, whole one, kind, "press"]
 var _numbers := {}                        # the new numbers in it
 var _skid := {}                           # foods this knife can't cut until it is lifted
@@ -113,7 +116,7 @@ func _process(_dt: float) -> void:
 	var busy := {}
 	if c:
 		for h in c.hands:
-			if h.held and h.held.kind == "knife":
+			if h.held and h.held.kind in BLADES:
 				busy[h.held.id] = true
 				_touch(h.held)
 	for k in _was.keys():
@@ -554,6 +557,8 @@ func _finish(s: Slit) -> void:
 	var on := food.side_from_whole(s.dir).dot(_meant_on)
 	if kitchen.flat and absf(on) > 0.5:
 		over = on > 0.0
+	if food.on_body:                                        # what is nearer to the animal stays on it
+		over = _keeps_over(food, s.dir, s.d)
 	var id := kitchen.new_id()
 	_stain(food, s.dir, s.d, over)
 	var piece := _split(food, s.dir, s.d, id, over, kitchen.me(), s.parts, s.skins[0].mesh, s.skins[1].mesh)
@@ -561,12 +566,84 @@ func _finish(s: Slit) -> void:
 		_hear_cut.rpc(food.id, food.cuts, s.dir, s.d, id, over)
 	_skid[food.id] = true                                   # halves that roll against the blade are not cut a second time
 	_skid[piece.id] = true
-	_fall(food, piece, s.dir if not over else -s.dir)
+	if food.on_body:
+		_came_off(food.on_body, food, piece)
+	else:
+		_fall(food, piece, s.dir if not over else -s.dir)
 	_knock(food, s.place)
 	last = Time.get_ticks_msec()
 	made += 1
 	_spray(food, s.place)
 	through.emit(food, piece)
+
+
+# ---------------------------------------------------------------- from an animal
+
+## Where a part meets its animal is in Foods, `joint`: {at, out}, in the part's own space. Nothing said: where its zero point is
+func _keeps_over(food: Food, dir: Vector3, d: float) -> bool:
+	return dir.dot(food.traits.get("joint", {}).get("at", Vector3.ZERO)) > d
+
+
+## The whole part comes off, right in its joint. Whoever moves the blade calls it, everybody sees it, friends who come later too
+func take_off(food: Food) -> void:
+	if food.on_body == null:
+		return
+	kitchen.claim(food)
+	_take_off(food)
+	if kitchen.linked() and kitchen.multiplayer.get_peers():
+		_hear_off.rpc(food.id)
+	last = Time.get_ticks_msec()
+	made += 1
+
+
+func _take_off(food: Food) -> void:
+	if slits.has(food.id):
+		_shut(food.id)
+	var body := food.on_body
+	_story.append([food.id, Vector3.ZERO, 0.0, food.id, true, food.root, food.kind, "off"])
+	food.sit_on(null)
+	_came_off(body, food, food)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_off(id: int) -> void:
+	var food := kitchen.thing(id) as Food
+	if food and food.on_body and kitchen.cooks.has(multiplayer.get_remote_sender_id()):
+		_take_off(food)
+
+
+## Is this part off its animal? Whoever builds the animal for a friend who has just come asks this before it hangs the part on again
+func came_off(id: int) -> bool:
+	return _story.any(func(s: Array) -> bool: return s[0] == id and s.size() == 8 and s[7] is String and s[7] == "off")
+
+
+func _came_off(body: Item, part: Food, piece: Food) -> void:
+	piece.home = _on_board()
+	off_body.emit(body, part, piece)
+	if piece.mine():
+		_find_ground.call_deferred(piece)
+
+
+## Nobody took care of it: over a table it just drops, anywhere else it lands on the ground at the cook's feet, never in the fire
+func _find_ground(piece: Food) -> void:
+	if not is_instance_valid(piece) or not piece.mine() or piece.holders or piece.inside or piece.carrier or piece.shelved or piece.pace().length() > 0.3:
+		return
+	var p := piece.global_position
+	var c := kitchen.my_cook()
+	if c == null or kitchen.table_gap(Vector2(p.x, p.z)) <= 0.0:
+		return
+	var to := Vector3(c.place.x, p.y, c.place.y) - p
+	to.y = 0.0
+	var far := maxf(0.0, to.length() - 0.42)
+	piece.fly(to.normalized() * far / 0.45 + Vector3.UP * 1.6, Vector3.UP.cross(to.normalized()) * 1.5)
+
+
+## the place on the cutting board where a piece comes back to that fell off everything
+func _on_board() -> Transform3D:
+	for it in kitchen.items:
+		if it.kind == "board":
+			return Transform3D(Basis(), it.global_position + Vector3.UP * 0.06)
+	return Transform3D(Basis(), Vector3(-0.40, Kitchen.TOP + 0.06, -0.47))
 
 
 ## the board remembers it
@@ -634,6 +711,7 @@ func _split(food: Food, dir: Vector3, d: float, id: int, over: bool, who: int, p
 	food.cuts += 1
 	food.reshape(stay, stay.middle, mesh_over if over else mesh_under)
 	food.global_transform = at * Transform3D(Basis(), food.form * (stay.middle - was))
+	food.on_at = food.on_at * Transform3D(Basis(), food.form * (stay.middle - was))
 	food.hear(food.global_transform, Vector3.ZERO)
 	food.reset_physics_interpolation()
 	food.sleeping = false
@@ -652,9 +730,12 @@ func _hear_cut(id: int, count: int, dir: Vector3, d: float, new_id: int, over: b
 	if slits.has(id):
 		_shut(id)
 	_stain(food, dir, d, over)
-	if _split(food, dir, d, new_id, over, who) == null:
+	var piece := _split(food, dir, d, new_id, over, who)
+	if piece == null:
 		_differ()
 		return
+	if food.on_body:
+		_came_off(food.on_body, food, piece)
 	_knock(food, food.global_position)
 
 
@@ -738,6 +819,10 @@ func unpack(story: Array) -> void:
 			_split(food, s[1], s[2], s[3], s[4], 1)
 		elif s[7] == "press":
 			_press(food, s[1], s[2])
+		elif s[7] == "off":
+			_story.append(s)
+			if food.on_body:
+				food.sit_on(null)
 		elif s[7] == "chops":
 			for op: Vector4 in s[1]:
 				mincer._add(food, op)

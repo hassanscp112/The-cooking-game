@@ -17,6 +17,8 @@ const PLACES := {
 	cleaver = {x = -0.034, number = 6001, butt = 0.1045, on = [[-0.043, 0.0143], [-0.258, 0.0036]]},
 	knife = {x = 0.092, number = -1, butt = 0.088, on = [[-0.040, 0.0125], [-0.285, 0.0015]]},
 }
+const BIG := 450.0e-6                        # cubic metres: a part with a bone in it this big is work for the cleaver
+const HALF := 330.0e-6                       # and it splits everything down to here, a pumpkin too
 const COME := 0.10                           # let go this close to its place, a tool finds the last bit by itself
 
 var kitchen: Kitchen
@@ -36,6 +38,11 @@ static func home(kind: String) -> Transform3D:
 	var turn := Basis(Vector3.RIGHT, -tip) * side
 	var high: float = float(a[1]) - float(a[0]) * tan(tip)
 	return plank * Transform3D(turn, Vector3(p.x, high * cos(tip), BUTT + float(p.butt)))
+
+
+## which tool is for this food
+static func right_for(food: Food) -> String:
+	return "cleaver" if food.on_body or food.traits.has("bone") and food.volume() > BIG else "knife"
 
 
 static func belongs(it: Item) -> bool:
