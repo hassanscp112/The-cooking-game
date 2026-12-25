@@ -700,7 +700,7 @@ func pack() -> Dictionary:
 			bitten[it.id] = Ware.eaten(it)
 	for n: int in who:
 		var t: Traveler = who[n]
-		out.append([n, t.seat_no, t.state, t.spot, t.yaw, t.sitting > 0.5, t.face.shown, t._holding, _meals.get(n, {}), t.kind, t.had, t.stays, t.laid, t.waited, t.asleep, t.gift])
+		out.append([n, t.seat_no, t.state, t.spot, t.yaw, t.sitting > 0.5, t.face.shown, t._holding, _meals.get(n, {}), t.kind, t.had, t.stays, t.laid, t.waited, t.asleep, t.gift, t.sipped])
 	return {who = out, bitten = bitten}
 
 
@@ -734,6 +734,7 @@ func _go_on(n: int, g: Array) -> void:
 	t.skip_to(g[3], g[4], g[5], g[6], it if g[7] else null, meal.get("how", ""))
 	t.eats = meal.get("eats", "all")
 	t.why = meal.get("face", "")
+	t.sipped = g[16]
 	if meal.has("tray"):
 		it = kitchen.thing(meal.tray)
 		if it and g[2] in ["gathered", "sharing", "done"]:
