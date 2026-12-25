@@ -205,7 +205,7 @@ func _in_the_pot() -> void:
 
 
 ## no soup in it: the pot is a pan. With water it stops browning
-## a pumpkin that boils for long is a cream soup in the end, and none of its taste is lost on the way
+## a pumpkin that boils for long and is stirred is a cream soup in the end, and none of its taste is lost on the way
 func _crumbles() -> void:
 	var v := pot()
 	var l: Liquids = k.get_node("Liquids")
@@ -233,16 +233,16 @@ func _crumbles() -> void:
 	while secs < 900 and pieces.call():
 		secs += 1
 		l.brews[v.id].heat = 99.0
-		l.stew.step(1.0)
 		for i in 4:
+			l.flows[v.id].wild = 0.6                         # somebody stirs
+			l.stew.step(0.25)
 			all.now += 0.25
 			all._in_pots(0.25)
-			Crumble.step(all, l, 0.25)
 		most = maxi(most, pieces.call().size())
 		if secs % 5 == 0:
 			await get_tree().physics_frame
 	print("     a whole pumpkin is gone after %d seconds, at most %d pieces, thick %.2f to %.2f" % [secs, most, thin, l.brews[v.id].thick()])
-	check("it breaks into pieces, but not into too many", most > 4 and most <= Crumble.MANY, most)
+	check("it breaks into pieces, but not into too many", most > 4 and most <= int(Stew.MANY), most)
 	check("and they melt away", pieces.call().is_empty() and secs > 60 and secs < 420, [secs, pieces.call().size()])
 	check("the soup is thick from it", l.brews[v.id].thick() > thin + 0.08, [thin, l.brews[v.id].thick()])
 	var after: float = Dish.of(k, v).taste.sweet

@@ -23,7 +23,8 @@ func _ready() -> void:
 	await wait(0.3)
 	l.brews[thing("ladle").id] = Brew.new({}, 20.0)
 	check("the pot on the cart holds only water", l.brews[thing("pot").id].parts.keys() == ["water"] and l.brews[thing("pot").id].pieces() == 0, l.brews[thing("pot").id].everything())
-	var things := k.items.size()
+	var lie := func() -> int: return k.items.filter(func(o: Item) -> bool: return not o.afloat).size()      # what swims in the pot may fall to pieces
+	var things: int = lie.call()
 	var only := OS.get_cmdline_user_args()
 	if only.is_empty() or "_first" in only:
 		await _meal("carrots and mushrooms", {carrot = 2, mushroom = 2})
@@ -38,7 +39,7 @@ func _ready() -> void:
 		await _meal("a fresh one, onion and beef", {onion = 2, meat = 1})
 	check("the crates are still full", k.get_node("Pantry").crates.all(func(c: Pantry.Crate) -> bool: return c.ids.all(func(i: int) -> bool: return k.thing(i) != null and k.thing(i).shelved)))
 	check("%d bowls on the slate" % served, slate.meals.reduce(func(n: int, m: Array) -> int: return n + int(m[1]), 0) == served, slate.meals)
-	check("not many more things than at the start", k.items.size() <= things + 5, [things, k.items.size()])
+	check("not many more things than at the start", lie.call() <= things + 5, [things, lie.call()])
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
 

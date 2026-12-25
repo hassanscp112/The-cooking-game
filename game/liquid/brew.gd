@@ -19,7 +19,7 @@ static var KINDS := {
 	cream = {colour = Color(0.97, 0.88, 0.70), tint = 4.0, thick = 0.40, fat = 0.0, cloud = 1.0},
 	beet = {colour = Color(0.62, 0.05, 0.20), tint = 5.0, thick = 0.25, fat = 0.1, cloud = 0.7},
 	oil = {colour = Color(0.80, 0.62, 0.16), tint = 1.2, thick = 0.25, fat = 1.0, cloud = 0.10},
-	honey = {colour = Color(0.95, 0.70, 0.16), tint = 2.0, thick = 1.0, fat = 0.0, cloud = 0.35},
+	honey = {colour = Color(0.92, 0.75, 0.28), thin = Color(0.95, 0.76, 0.24), tint = 2.0, thick = 0.75, fat = 0.0, cloud = 0.25},
 	# ---- what food gives away while it cooks. A millilitre of it is the colour of 4 grams, see Liquids.JUICE
 	carrot = {colour = Color(0.88, 0.42, 0.06), tint = 12.0, thick = 0.3, fat = 0.5, cloud = 0.8},
 	onion = {colour = Color(0.74, 0.50, 0.17), tint = 9.0, thick = 0.3, fat = 0.0, cloud = 0.6},
@@ -61,6 +61,9 @@ static var KINDS := {
 	burnt = {colour = Color(0.05, 0.03, 0.02), tint = 40.0, thick = 0.4, fat = 0.0, cloud = 1.0},
 	food = {colour = Color(0.55, 0.38, 0.18), tint = 14.0, thick = 0.4, fat = 0.2, cloud = 0.8},
 }
+
+## these come down in a slow string that lays itself in folds
+const FOLDS := {honey = 1.0, tahini = 0.8, pomegranate_molasses = 0.7, date_syrup = 0.9, mush = 0.6}
 
 static func _static_init() -> void:
 	Plugs.add_to(KINDS, "drinks", true)               # whoever brings a liquid knows best how it looks
@@ -351,6 +354,19 @@ func tint() -> float:
 	for k: String in parts:
 		t += float(parts[k]) * float(KINDS[k].tint)
 	return t / maxf(amount(), 0.001)
+
+
+## 1: pure honey. Mixed with a little water it runs like anything else
+func folds() -> float:
+	var s := 0.0
+	for k: String in FOLDS:
+		s += float(parts.get(k, 0.0)) * float(FOLDS[k])
+	return smoothstep(0.55, 0.95, s / maxf(amount(), 0.01))
+
+
+## millilitres of clear fat that lie on top of it
+func grease() -> float:
+	return float(parts.get("oil", 0.0)) + float(parts.get("dihn", 0.0))
 
 
 func empty() -> bool:

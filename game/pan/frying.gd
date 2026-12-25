@@ -943,7 +943,7 @@ func open_egg(shell: EggShell, v: Item, at: Vector3, broken: bool) -> void:
 		_hear_open.rpc(shell.id, v.id, id, at, yaw, broken)
 	if id < 0:
 		var soups := kitchen.get_node_or_null("Liquids") as Liquids
-		if soups:
+		if soups and (broken or not soups.egg_in(v, at)):           # into hot soup: it stays an egg
 			soups.fill(v, {egg_white = Egg.WHITE, egg_yolk = Egg.YOLK}, 18.0)
 	kitchen.vanish(shell)
 
