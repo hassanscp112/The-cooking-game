@@ -56,7 +56,7 @@ static func at(k: Kitchen) -> Grains:
 ## the inside of a vessel, [radius, height] from its floor to its rim. Empty: nothing can lie in it
 static func inside(it: Item) -> Array:
 	var c := it.card
-	if c.has("heap"):
+	if c.get("heap") is Array:
 		return c.heap
 	if c.has("holds"):
 		var most := 0.0

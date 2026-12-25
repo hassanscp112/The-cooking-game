@@ -76,7 +76,7 @@ func _bring() -> void:
 	basin.mix = first_mix()
 	basin.redraw()
 	for it in kitchen.items:                                 # TODO its real place
-		if it.kind in ["bowl", "walnut"] and it.home.origin.z < -0.1:
+		if it.kind in ["bowl", "walnut"] and it.home.origin.z < -0.1 and it.home.origin.x > 0.2:
 			it.home.origin += Vector3(0.0, 0.0, 0.30)
 			it.global_transform = it.home
 	for i in PLACES:
