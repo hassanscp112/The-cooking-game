@@ -87,7 +87,7 @@ func _old_fire_out() -> void:
 	for n in kitchen.get_parent().get_children():
 		if n is Clearing:
 			for c in n.get_children():
-				if c is GeometryInstance3D and (String(c.name).begins_with("Fire_") and c.name != "Fire_Stones" or c.material_override is ShaderMaterial and c.material_override.shader.resource_path.get_file() in ["flame.gdshader", "spark.gdshader", "ember.gdshader"]):
+				if c is GeometryInstance3D and (String(c.name).begins_with("Fire_") and not String(c.name).begins_with("Fire_Stones") or c.material_override is ShaderMaterial and c.material_override.shader.resource_path.get_file() in ["flame.gdshader", "spark.gdshader", "ember.gdshader"]):
 					c.queue_free()
 			for what in ["Logs", "Log_Ends"]:                  # as long as its wood is part of a bigger shape
 				if n.has_node(what) and not n.has_node("Fire_Wood"):

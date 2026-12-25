@@ -26,17 +26,38 @@ func _ready() -> void:
 			clear = false
 			print("     path_in blocked at ", at)
 	_says(clear, "the way from the road to the fire is free")
-	# flood: where feet can get to from behind the counter, 20 cm at a time
-	var seen := {Vector2i(0, -7): true}
-	var open: Array = [Vector2i(0, -7)]
-	while not open.is_empty():
-		var k: Vector2i = open.pop_back()
-		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			var n := k + d
-			var q := Vector2(n) * 0.2
-			if not seen.has(n) and not kitchen.call(q) and Clearing.room_for(q).distance_to(q) < 0.03:
-				seen[n] = true
-				open.append(n)
+	# flood: where feet can get to from behind the counter, 20 cm at a time, and how long the way is
+	var seen := {Vector2i(0, -7): 0}
+	var shut := {}
+	var rows := [[Vector2i(0, -7)]]                          # by length: straight on is 5, across is 7
+	var at_row := 0
+	while at_row < rows.size():
+		for k: Vector2i in rows[at_row]:
+			if seen[k] < at_row:
+				continue
+			for x in range(-1, 2):
+				for y in range(-1, 2):
+					var n := k + Vector2i(x, y)
+					var long: int = at_row + (7 if x and y else 5)
+					if n == k or shut.has(n) or seen.get(n, 1 << 30) <= long:
+						continue
+					var q := Vector2(n) * 0.2
+					if not seen.has(n) and (kitchen.call(q) or Clearing.room_for(q).distance_to(q) > 0.03):
+						shut[n] = true
+						continue
+					seen[n] = long
+					while rows.size() <= long:
+						rows.append([])
+					rows[long].append(n)
+		at_row += 1
+	var way_to := func(q: Vector2, near: float) -> float:       # metres to walk from the counter until one is so near, INF if never
+		var best := INF
+		var wide := ceili(near / 0.2)
+		for x in range(-wide, wide + 1):
+			for y in range(-wide, wide + 1):
+				if Vector2(x, y).length() * 0.2 <= near + 0.1:
+					best = minf(best, seen.get(Vector2i((q / 0.2).round()) + Vector2i(x, y), INF))
+		return best * 0.04
 	var reach := func(q: Vector2) -> bool:
 		for x in range(-2, 3):
 			for y in range(-2, 3):
@@ -57,52 +78,100 @@ func _ready() -> void:
 		for x: float in [-0.3, 0.0, 0.3]:
 			under = under and Clearing.water_at(dip + Vector2(x, -z)) == float(c.water.level)
 	_says(under, "and has the pool's water before the knees, %.2f m below the stone" % (c.water.dip[1] - c.water.level))
+	for g: Dictionary in c.gather:
+		var d := INF
+		var lie := 0
+		for p: Array in g.spots:
+			var to: float = way_to.call(Vector2(p[0], p[1]), 0.9)
+			d = minf(d, to)
+			lie += 1 if to < INF else 0
+		_says(d < INF and lie == g.spots.size(), "%s: %.0f m to walk, %.0f s running, %d of %d spots within reach" % [g.kind, d, d / 3.9, lie, g.spots.size()])
+	var tip := Vector2(c.jetty.to[0], c.jetty.to[1])
+	_says(way_to.call(tip, 0.6) < INF, "the jetty's end: %.0f m to walk, %.0f s running" % [way_to.call(tip, 0.6), way_to.call(tip, 0.6) / 3.9])
+	for p: Array in c.bank:
+		_says(way_to.call(Vector2(p[0], p[1]), 0.2) < INF, "the bare bank at %.1f %.1f" % p)
+	for g: Dictionary in c.gates:
+		var d: float = way_to.call(Vector2(g.at[0], g.at[2]), 1.6)
+		_says(d < INF, "gate %s: %.0f m to walk, %.0f s running" % [g.name, d, d / 3.9])
+	var off := 0
+	for k: Vector2i in seen:
+		off += 1 if Clearing.room_at(Vector2(k) * 0.2) < -0.05 else 0
+	_says(off == 0, "nobody gets off the edge of the land")
 	var wet := 0
+	var to_the_knee := 0.0
 	# a drunk walk that pushes against everything
 	var r := RandomNumberGenerator.new()
 	r.seed = 5
 	var q := Vector2(0, -1.4)
+	var starts := [Vector2(0, -1.4), Vector2(-16, 1), Vector2(24, -8), Vector2(-9.6, -17.6), Vector2(-40, 20), Vector2(14, -28)]
 	var way := 0.0
 	var deep := -INF
 	var jump := 0.0
 	for i in 60000:
 		way += r.randfn(0.0, 0.35)
+		if i % 10000 == 0:
+			q = Clearing.room_for(starts[i / 10000])
 		var n := Clearing.room_for(q + Vector2.from_angle(way) * 0.06)
 		jump = maxf(jump, n.distance_to(q))
 		q = n
-		if Clearing.water_at(q) > -INF:
+		to_the_knee = maxf(to_the_knee, Clearing.high(q) - Clearing.bed(q))
+		if Vector2((q.x - c.water.pool[0]) / c.water.pool[2], (q.y - c.water.pool[1]) / c.water.pool[3]).length() < 1.0:
 			wet += 1
 			if wet < 6:
 				print("     wet at ", q)
 		for o: Array in c.circles:
-			deep = maxf(deep, o[2] - q.distance_to(Vector2(o[0], o[1])))
+			var into: float = o[2] - q.distance_to(Vector2(o[0], o[1]))
+			if into > maxf(deep, 0.0):
+				print('     in ', o, ' at ', q)
+			deep = maxf(deep, into)
 		for b: Dictionary in c.bars:
-			deep = maxf(deep, b.r - q.distance_to(Geometry2D.get_closest_point_to_segment(q, Vector2(b.a[0], b.a[2]), Vector2(b.b[0], b.b[2]))))
+			var into: float = b.r - q.distance_to(Geometry2D.get_closest_point_to_segment(q, Vector2(b.a[0], b.a[2]), Vector2(b.b[0], b.b[2])))
+			if into > maxf(deep, 0.0):
+				print('     in ', b, ' at ', q)
+			deep = maxf(deep, into)
 	_says(deep < 0.0, "3.6 km of pushing against everything: never inside something solid (nearest %.2f m)" % -deep)
-	_says(wet == 0, "never in the water (%d times)" % wet)
+	_says(wet == 0, "never in the pool (%d times)" % wet)
+	_says(to_the_knee < 0.45, "in stream and pond never deeper than %.2f m" % to_the_knee)
 	_says(jump < 0.35, "and never thrown about (largest step %.2f m)" % jump)
 	print("     gaps: cart to ring %.2f, ring to logs %.2f and %.2f, between the logs' far ends %.2f, far ends to the road %.2f" % _gaps(c))
-	# what a phone has to draw
+	# what a phone has to draw, on the clearest day. The whole picture may have 300 draws and 200000 triangles, food and guests need the rest
+	Day.hour = 12.0
 	var cam := Camera3D.new()
 	add_child(cam)
 	cam.fov = 60
 	cam.make_current()
-	for v: Array in [["cook", Vector3(0, 1.65, -1.25), Vector3(0, 1.1, 4)], ["picture", Vector3(-5.5, 1.65, 6.6), Vector3(1.6, 1, 4.4)], ["seat", Vector3(1.9, 1.25, 5.5), Vector3(-1, 1, 0.5)], ["road", Vector3(7.6, 1.9, 12.6), Vector3(2.5, 0.9, 7)]]:
+	for v: Array in [["cook", Vector3(0, 1.65, -1.25), Vector3(0, 1.1, 4)], ["picture", Vector3(-5.5, 1.65, 6.6), Vector3(1.6, 1, 4.4)], ["seat", Vector3(1.9, 1.25, 5.5), Vector3(-1, 1, 0.5)], ["road", Vector3(7.6, 1.9, 12.6), Vector3(2.5, 0.9, 7)],
+			["jetty", Vector3(-21, 1.4, -2.9), Vector3(-36, -0.5, -5)], ["jetty, back to the camp", Vector3(-20.8, 1.4, -2.9), Vector3(0, 0.8, 4)], ["windfall", Vector3(20, 2.8, -8), Vector3(28, 1.2, -5)], ["windfall, back", Vector3(27, 2.8, -6), Vector3(0, 1, 0)],
+			["dip", Vector3(-9.6, 1.7, -20), Vector3(-9, 0.8, 0)], ["fall", Vector3(8, 2.6, -20), Vector3(10.7, 1, -31)], ["gate West", Vector3(-36, 2, 19), Vector3(-41, 1.5, 23)], ["from gate West", Vector3(-40, 2, 22), Vector3(-10, 1, 8)], ["from gate East", Vector3(17, 2.8, 28.5), Vector3(3, 1, 5)]]:
 		cam.look_at_from_position(v[1], v[2])
 		for i in 3:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var vp := get_viewport().get_viewport_rid()
 		var tris := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+		var most := {}
 		for n: MultiMeshInstance3D in place.find_children("*", "MultiMeshInstance3D", true, false):      # the count above knows each crowd only as one
 			var box := n.global_transform * n.get_aabb()
-			var out := false
+			var d := cam.global_position.distance_to(box.get_center())
+			var out := n.visibility_range_end > 0.0 and (d < n.visibility_range_begin or d >= n.visibility_range_end)
 			for p in cam.get_frustum():
 				out = out or p.is_point_over(box.get_support(-p.normal))
 			if not out:
 				tris += (n.multimesh.instance_count - 1) * _count(n.multimesh.mesh)
+				var what := n.multimesh.mesh.resource_name.trim_suffix("_0").trim_suffix("_1").trim_suffix("_2")
+				most[what] = most.get(what, Vector2i()) + Vector2i(n.multimesh.instance_count * _count(n.multimesh.mesh), 1)
 		var draws := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
-		_says(tris < 150000 and draws < 150, "%s: %d triangles, %d draws" % [v[0], tris, draws])
+		_says(tris < 170000 and draws < 200, "%s: %d triangles, %d draws" % [v[0], tris, draws])
+		if "most" in OS.get_cmdline_user_args():
+			for n: MeshInstance3D in place.find_children("*", "MeshInstance3D", true, false):
+				var box := n.global_transform * n.get_aabb()
+				var out := n.visibility_range_end > 0.0 and cam.global_position.distance_to(box.get_center()) >= n.visibility_range_end or not n.is_visible_in_tree()
+				for p in cam.get_frustum():
+					out = out or p.is_point_over(box.get_support(-p.normal))
+				if not out:
+					var what := String(n.name).get_slice("_", 0)
+					most[what] = most.get(what, Vector2i()) + Vector2i(_count(n.mesh), 1)
+			print("       ", most)
 	print("%d bad" % bad)
 	get_tree().quit(1 if bad else 0)
 

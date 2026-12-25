@@ -268,7 +268,7 @@ func by_work(p: Vector2, near: float) -> bool:
 
 ## what feet stand on: the ground, or a log if they are up there already
 func floor_at(p: Vector2, feet: float) -> float:
-	return maxf(Clearing.high(p), Clearing.log_top(p, feet))
+	return maxf(Clearing.bed(p), Clearing.log_top(p, feet))
 
 
 ## where a cook ends up who wants to go there. `feet`: how high they are

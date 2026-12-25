@@ -553,7 +553,7 @@ def things_picture():
     m = size(q[..., None].repeat(3, -1), n, n)[..., 0]
     clump = ndimage.gaussian_filter(np.random.default_rng(5).random((n, n)), 7, mode='wrap')
     clump = (clump - clump.mean()) / clump.std()
-    lay(MOSS, size(ramp(.12 + .52 * m + .15 * clump, '#2e3a16', '#5f6d2a', '#93a046', '#c4c86c'), 96, 96))
+    lay(MOSS, size(ramp(.12 + .52 * m + .15 * clump, '#2c3514', '#565f27', '#858a3e', '#b3ae5e'), 96, 96))
     y, x = np.mgrid[:96, :96] / 95. * 2 - 1                                                # its edge is ragged: tufts, not a line
     r, a = np.hypot(x, y), np.arctan2(y, x)
     rag = .80 + .07 * np.sin(a * 5 + 1) + .05 * np.sin(a * 11 + 2) + .10 * (size(clump[..., None].repeat(3, -1) * .25 + .5, 96, 96)[..., 0] - .5) * 2
@@ -689,7 +689,7 @@ def clods():
         P = [[(m[0], high(m) + .007, m[1])] * K, [(m[0] + (p[0] - m[0]) * .75, high(p) + .006, m[1] + (p[1] - m[1]) * .75) for p in ring], [(p[0], high(p) - .001, p[1]) for p in ring],
              [(m[0] + (p[0] - m[0]) * .8, high(p) - .030, m[1] + (p[1] - m[1]) * .8) for p in ring]]
         uv = [[(.5 + x / .34, .5 + z / .34) for x, _, z in row] for row in P]
-        b.grid(P, EARTH, uv, colour=(.5 + m[0] / .3, .5 + m[1] / .3, r.uniform(), 1))
+        b.grid(P, EARTH, uv, colour=(.5 + m[0] / .3, .5 + m[1] / .3, (8 - i + .5) / 9, 1))
     b.put('Clods', True)
 
 
