@@ -620,7 +620,7 @@ func _a_player() -> void:
 		for o in k.items:
 			if not o.global_position.is_finite():
 				check("everything stays somewhere", false, o.kind)
-			elif o.global_position.y < 0.6 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and not o is Bucket:
+			elif o.global_position.y < 0.6 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and o.home.origin.y > 0.6:      # the bucket and the axe belong down there
 				low += 1
 	check("clicking around for a while knocks next to nothing off the cart", low < 12, low)
 	for h in k.my_cook().hands:

@@ -269,6 +269,27 @@ func _do(c: String) -> void:
 			for it in main.kitchen.items:
 				if it is Hung:
 					print("SWING ", (it.lean * Hung.LONG).snapped(Vector2.ONE * 0.001), " fast ", snappedf(it.speed.length() * Hung.LONG, 0.01), " in it ", main.kitchen.riders(it).map(func(o: Item) -> String: return "%s %s" % [o.kind, (o.global_position - it.global_position).snapped(Vector3.ONE * 0.01)]))
+		"make":                                             # make KIND X Y Z [DEGREES]: one more thing
+			main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[5]) if w.size() > 5 else 0.0)), Vector3(float(w[2]), float(w[3]), float(w[4]))))
+		"find":                                             # find KIND [NUMBER] [S]: goes to what grows in the forest and looks at it
+			var ga: Gather = main.kitchen.get_node("Gather")
+			for wp in ga.patches:
+				if wp.kind == w[1]:
+					var n := int(w[2]) if w.size() > 2 else 0
+					var pl := wp.middle(n)
+					var me := main.kitchen.my_cook()
+					var from := (Vector2(0.5, 3.0) - Vector2(pl.x, pl.z)).normalized() * 0.95
+					me.place = main.kitchen.room_for(me.place, Vector2(pl.x, pl.z) + from)
+					await _look(func() -> Vector3: return pl, float(w[3]) if w.size() > 3 else 0.5)
+					break
+		"skin":                                             # skin PART MODEL PICTURE X Y Z [DEGREES] [TILT]: only a shape to look at
+			var sk := Paint.part("res://" + w[2], w[1])
+			sk.material_override = Paint.mat("res://" + w[3])
+			main.add_child(sk)
+			sk.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[7]) if w.size() > 7 else 0.0)) * Basis(Vector3.RIGHT, deg_to_rad(float(w[8]) if w.size() > 8 else 0.0)), Vector3(float(w[4]), float(w[5]), float(w[6])))
+		"burn":                                             # burn S: the fire is that much later
+			for i in int(float(w[1]) * 4.0):
+				main.kitchen.get_node("Fire").camp.burn(0.25)
 		"open":                                             # open NAME DX DY DZ D X Z: cut it there and lay the piece down at X Z, its cut face up
 			var fd: Food = thing(w[1])
 			var cu := main.kitchen.get_node("Cuts")

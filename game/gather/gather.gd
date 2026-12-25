@@ -1,0 +1,515 @@
+class_name Gather
+extends Acts
+## Gathering in the forest: baskets, and the places where mushrooms, herbs, walnuts, sumac and truffles grow.
+##
+## Playing together: only small deeds travel ("number 4 of that patch into that basket"). What grows where, everybody works out from the day.
+## For others: card field `trug = true` lets a thing into the basket; `model(kind)` shows how it lies in there.
+
+const FILE := "res://gather/gather.glb"
+const PAINT := "res://gather/gather.png"
+const SHAPES := preload("res://gather/shapes.gd")
+const TRUGS := [39910, 39911]                # their numbers, the same for everybody; nobody else gives these away
+const HOOKS := [[Vector3(1.575, 1.42, -0.63), 90.0], [Vector3(-1.575, 1.42, -0.63), -90.0]]      # outside on the two posts on the cooks' side
+const PEG := 0.232                           # so far out on its hook a basket hangs
+const REACH := 0.17                          # a plant counts as aimed at when it is this near to the line of sight, metres
+
+## Until the bigger forest is there: a few of everything round the camp. The camp's own list wins, see camp.json, "gather"
+const HERE := [
+	{kind = "chanterelle", at = [5.1, 1.2], r = 0.9}, {kind = "penny_bun", at = [-7.3, 3.9], r = 0.5}, {kind = "mint", at = [1.0, -3.1], r = 0.6},
+	{kind = "sorrel", at = [-5.9, 0.4], r = 0.7}, {kind = "garlic", at = [-4.6, -2.0], r = 0.6}, {kind = "thyme", at = [5.2, 5.6], r = 0.6},
+	{kind = "sumac", at = [5.1, 9.2], r = 0.3, spots = [[5.3, 9.6, 0.5]]}, {kind = "mushroom", at = [-3.4, 8.6], r = 0.6},
+]
+const NAMES := {"dip": "chanterelle", "garlic": "wild_garlic"}       # what the map calls it
+const TRUNK := {at = Vector2(-10.9, 7.9), spots = [Vector3(-9.6, 9.0, 0), Vector3(-9.95, 8.6, 0), Vector3(-10.3, 8.25, 0), Vector3(-10.7, 7.9, 0), Vector3(-11.05, 7.5, 0), Vector3(-11.4, 7.1, 0)]}      # the big fallen trunk beside the camp
+
+static var _models := {}
+
+var patches: Array[WildPatch] = []
+var day := 1
+var hooks: Array[StaticBody3D] = []
+var knob := Item.new()                       # what a hand aims at in a patch: that plant, as a thing. It is in no list
+var aimed := [-1, -1]                        # which one that is
+var _air: Array[Dictionary] = []             # what flies into a basket, only for the eye
+var _pull: MeshInstance3D                    # the plant your hand is pulling at
+var _pulled := [-1, -1]
+var _hand_t := 0.0
+
+
+# ---------------------------------------------------------------- how things look
+
+## How a whole thing of this kind looks lying in a basket: mesh, mat, mid (its middle), r (as if it were round), long
+static func model(kind: String, grows := false) -> Dictionary:
+	if grows and Foods.has(kind):                            # in the shade under the trees it still catches the eye
+		var k := kind + "|grows"
+		if not _models.has(k):
+			_models[k] = model(kind).duplicate()
+			_models[k].mat = _models[k].mat.duplicate()
+			_models[k].mat.set_shader_parameter("warmth", Vector3(0.80, 0.56, 0.24))
+		return _models[k]
+	if not _models.has(kind):
+		var card: Dictionary = Cards.all[kind]
+		var it: Item = load(card.own).new() if card.has("own") else Food.new() if Foods.has(kind) else Item.new()
+		it.kind = kind
+		it._dress()
+		var b := it.skin.mesh.get_aabb()
+		var h := b.size * 0.5
+		_models[kind] = {mesh = it.skin.mesh, mat = it.skin.material_override, mid = b.get_center(), r = pow(h.x * h.y * h.z, 1.0 / 3.0) * 0.86, long = maxf(h.x, h.z) > h.y * 1.9}
+		it.free()
+	return _models[kind]
+
+
+## how it looks while it grows
+static func wild(part: String, kind: String) -> Dictionary:
+	if not _models.has(part):
+		var s := ShaderMaterial.new()
+		s.shader = load("res://gather/wild.gdshader")
+		s.set_shader_parameter("paint", load(Foods.ALL[kind].paint if kind else PAINT))
+		s.set_shader_parameter("sway", 0.0 if part == "Mound" else 0.02 if kind == "" else 0.06)
+		_models[part] = {mesh = shape(part), mat = s, mid = Vector3(0, 0.055, 0)}
+	return _models[part]
+
+
+static func shape(part: String) -> Mesh:
+	var m := Paint.part(FILE, part)
+	var out := m.mesh
+	m.free()
+	return out
+
+
+# ---------------------------------------------------------------- building it
+
+func _ready() -> void:
+	bring_sounds("res://gather/sound/")
+	knob.kitchen = kitchen
+	knob.kind = "find"
+	knob.card = {mass = 0.05, sound = "soft", solid = [{ball = Vector3.ZERO, r = 0.02}], grips = [{ball = Vector3.ZERO, r = 0.02}]}
+	knob.skin = MeshInstance3D.new()
+	knob.add_child(knob.skin)
+	knob.collision_layer = 0
+	knob.collision_mask = 0
+	knob.freeze = true
+	knob.shelved = true
+	knob.top_level = true
+	add_child(knob)
+	knob.skin.visible = false
+	for h: Array in HOOKS:
+		_hook(h)
+	for i in TRUGS.size():
+		var t := kitchen.make("trug", TRUGS[i], hung(i)) as Trug
+		t.lay(hung(i), true)
+		t._t = 9.0
+	for g: Dictionary in Clearing.camp().get("gather", HERE):
+		var kind: String = NAMES.get(g.kind, g.kind)
+		if not WildPatch.GROWS.has(kind) or kind in ["truffle", "walnut"]:
+			continue
+		var spots: Array[Vector3] = []
+		if g.has("spots"):
+			for s: Array in g.spots:
+				spots.append(Vector3(s[0], s[1], s[2]))
+		else:
+			for i in 9:
+				var p := Vector2(g.at[0], g.at[1]) + Vector2.from_angle(i * 2.39996) * sqrt((i + 0.5) / 9.0) * float(g.r)
+				spots.append(Vector3(p.x, p.y, 0.1))
+		_patch(kind, Vector2(g.at[0], g.at[1]), float(g.r) + 0.3, spots)
+	var trunk: Array[Vector3] = []
+	trunk.assign(TRUNK.spots)
+	_patch("oyster_mushroom", TRUNK.at, 1.8, trunk)
+	_new_day.call_deferred()
+
+
+func _hook(h: Array) -> void:
+	var b := StaticBody3D.new()
+	b.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(h[1])), h[0])
+	b.collision_layer = 1
+	b.collision_mask = 0
+	var skin := Paint.part(FILE, "Hook")
+	skin.material_override = Paint.mat(PAINT)
+	b.add_child(skin)
+	var c := CollisionShape3D.new()
+	var s := BoxShape3D.new()
+	s.size = Vector3(0.10, 0.14, 0.32)
+	c.shape = s
+	c.position = Vector3(0, 0.02, 0.15)
+	b.add_child(c)
+	add_child(b)
+	hooks.append(b)
+
+
+## how a basket hangs on hook number `i`
+func hung(i: int) -> Transform3D:
+	var at := Transform3D(Basis(Vector3.UP, deg_to_rad(HOOKS[i][1])), HOOKS[i][0])
+	return at * Transform3D(Basis(), Vector3(0, 0.021 - Trug.HANDLE, PEG))
+
+
+## the basket that hangs on this hook
+func on_hook(what: Object) -> Trug:
+	var i := hooks.find(what) if what is StaticBody3D else -1
+	if i >= 0:
+		for t in trugs():
+			if t.hooked and t._to.origin.distance_to(hung(i).origin) < 0.1:
+				return t
+	return null
+
+
+func free_hook(i: int) -> bool:
+	return on_hook(hooks[i]) == null
+
+
+func _patch(kind: String, at: Vector2, wide: float, spots: Array[Vector3]) -> void:
+	var p := WildPatch.new()
+	p.kind = kind
+	p.at = at
+	p.wide = wide
+	p.spots = spots
+	p.number = patches.size()
+	p.name = "%s_%d" % [kind, p.number]
+	add_child(p)
+	patches.append(p)
+
+
+## the day has its own part of the kitchen, once it is joined
+func _new_day() -> void:
+	var d := kitchen.get_node_or_null("Day")
+	if d and d.has_signal("dawned") and not d.dawned.is_connected(dawned):
+		d.dawned.connect(dawned)
+	grow(day)
+
+
+func dawned(number: int) -> void:
+	grow(number)
+
+
+func grow(number: int) -> void:
+	day = number
+	let_go_plant()
+	for p in patches:
+		p.grow(day)
+
+
+# ---------------------------------------------------------------- asking
+
+func trugs() -> Array[Trug]:
+	var out: Array[Trug] = []
+	for it in kitchen.items:
+		if it is Trug:
+			out.append(it)
+	return out
+
+
+## the basket on this cook's arm
+func trug_of(who: int) -> Trug:
+	for t in trugs():
+		if t.worn == who:
+			return t
+	return null
+
+
+## The plant you look at: [patch, number], or [-1, -1]. `far`: no further away than this
+func plant_at(from: Vector3, way: Vector3, far: float, feet: Vector2) -> Array:
+	var best := [-1, -1]
+	var near := REACH
+	for p in patches:
+		if feet.distance_to(p.at) > p.wide + 2.6:
+			continue
+		for i in p.plants.size():
+			if not p.there[i]:
+				continue
+			var m := p.middle(i)
+			var along := (m - from).dot(way)
+			if along < 0.1 or along > far + 0.35 or Vector2(m.x - feet.x, m.z - feet.y).length() > FlatHands.REACH:
+				continue
+			var d := (from + way * along).distance_to(m)
+			if d < near:
+				near = d
+				best = [p.number, i]
+	return best
+
+
+## and the next one round this place
+func plant_near(at: Vector3, round_: float, feet: Vector2) -> Array:
+	var best := [-1, -1]
+	var near := round_
+	for p in patches:
+		if Vector2(at.x, at.z).distance_to(p.at) > p.wide + round_:
+			continue
+		for i in p.plants.size():
+			if p.there[i]:
+				var m := p.stem(i)
+				var d := Vector2(m.x - at.x, m.z - at.z).length() + absf(m.y - at.y) * 0.6
+				if d < near and Vector2(m.x - feet.x, m.z - feet.y).length() < FlatHands.REACH:
+					near = d
+					best = [p.number, i]
+	return best
+
+
+## shows the plant you aim at as something to take
+func show_knob(p: int, i: int) -> void:
+	if aimed == [p, i] and knob.skin.visible:
+		return
+	aimed = [p, i]
+	var w := patches[p]
+	knob.global_transform = w.plants[i]
+	knob.skin.mesh = w.look().mesh
+	knob.skin.material_override = w.look().mat
+	knob.skin.scale = Vector3.ONE * 1.004
+	knob.skin.visible = true
+
+
+# ---------------------------------------------------------------- your hand at a plant: only you see that
+
+## it gives way to the hand: `much` 0..1, `to`: where the hand pulls it
+func pull(p: int, i: int, much: float, to: Vector3) -> void:
+	var w := patches[p]
+	if _pull == null:
+		_pull = MeshInstance3D.new()
+		_pull.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		_pull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_pull)
+	if _pulled != [p, i]:
+		let_go_plant()
+		_pulled = [p, i]
+		_pull.mesh = w.look().mesh
+		_pull.material_override = w.look().mat
+		_pull.visible = true
+		w.hide_one(i)
+	_pull.global_transform = bent(w.plants[i], w.stem(i), much, to)
+
+
+## bent and stretched towards a hand, while its foot stays in the ground
+static func bent(at: Transform3D, stem: Vector3, much: float, to: Vector3) -> Transform3D:
+	var up := stem - at.origin
+	if up.length() < 0.005:                                  # a shelf on a trunk: it comes away outwards
+		return Transform3D(at.basis, at.origin + (to - at.origin).limit_length(0.014) * much)
+	var want := to - at.origin
+	var way := up.normalized().slerp(want.normalized(), 0.55 * much) if want.length() > 0.02 else up.normalized()
+	var turn := Basis(Quaternion(up.normalized(), way))
+	var long := 1.0 + 0.20 * much
+	var slim := 1.0 - 0.07 * much
+	var axis := (turn * at.basis.y).normalized()
+	var b := turn * at.basis
+	for k in 3:                                              # longer along its stem, a little thinner across
+		var v: Vector3 = b[k]
+		b[k] = v * slim + axis * v.dot(axis) * (long - slim)
+	return Transform3D(b, at.origin)
+
+
+## let go without picking it: it springs back
+func let_go_plant() -> void:
+	if _pulled[0] >= 0:
+		var w := patches[_pulled[0]]
+		if _pulled[1] < w.plants.size() and w.there[_pulled[1]]:
+			w._mm.multimesh.set_instance_transform(_pulled[1], Transform3D(w.plants[_pulled[1]].basis, w.plants[_pulled[1]].origin - w.position))
+	_pulled = [-1, -1]
+	if _pull:
+		_pull.visible = false
+
+
+## herbs give way to the hand that goes through them
+func stir(at: Vector3) -> void:
+	_hand_t = 0.25
+	for k: String in ["Wild_Mint", "Wild_Thyme", "Wild_Wild_Garlic", "Wild_Sorrel"]:
+		if _models.has(k):
+			_models[k].mat.set_shader_parameter("hand", Vector4(at.x, at.y, at.z, 1.0))
+
+
+# ---------------------------------------------------------------- deeds
+
+func _still(p: int, i: int) -> bool:
+	return p >= 0 and p < patches.size() and i >= 0 and i < patches[p].there.size() and patches[p].there[i] == 1
+
+
+## out of the ground, into a basket
+func _may_pick(_who: int, p: int, i: int, id: int, _d: int) -> bool:
+	return _still(p, i) and kitchen.thing(id) is Trug
+
+
+func _do_pick(who: int, p: int, i: int, id: int, d: int) -> void:
+	if d != day or not _may_pick(who, p, i, id, d):
+		return
+	var w := patches[p]
+	var from: Transform3D = _pull.global_transform if who == kitchen.me() and _pulled == [p, i] else w.plants[i]
+	_out(who, p, i)
+	_throw(w.kind, from, kitchen.thing(id))
+
+
+func _out(who: int, p: int, i: int) -> void:
+	var w := patches[p]
+	w.take(i)
+	if who == kitchen.me():
+		knob.skin.visible = false
+		_pulled = [-1, -1]
+		if _pull:
+			_pull.visible = false
+	Sfx.play("pluck_leaf" if WildPatch.GROWS[w.kind].has("wild") else "pluck", w.stem(i), 0.8, randf_range(0.92, 1.1))
+
+
+## and one into the bare hand
+func _may_pluck(_who: int, p: int, i: int, _new: int, _d: int) -> bool:
+	return _still(p, i)
+
+
+func _do_pluck(who: int, p: int, i: int, new: int, d: int) -> void:
+	if d != day or not _still(p, i):
+		return
+	var at: Transform3D = _pull.global_transform if who == kitchen.me() and _pulled == [p, i] else patches[p].plants[i]
+	_out(who, p, i)
+	_real(who, patches[p].kind, PackedByteArray(), new, at)
+
+
+func _real(who: int, kind: String, data: PackedByteArray, new: int, at: Transform3D) -> Item:
+	var it := kitchen.make(kind, new, at.orthonormalized())
+	if not data.is_empty():
+		it.unpack(data)
+	it.home = Transform3D(Basis(), Vector3(0.2, Kitchen.TOP + 0.1, -0.5))
+	it.set_boss(who)
+	it.reset_physics_interpolation()
+	return it
+
+
+func _do_wear(who: int, id: int) -> void:
+	var t := kitchen.thing(id) as Trug
+	if t == null or trug_of(who):
+		return
+	t.wear(who)
+	Sfx.play("wicker", t.global_position, 0.6)
+
+
+func _may_wear(who: int, id: int) -> bool:
+	return kitchen.thing(id) is Trug and (kitchen.thing(id) as Trug).worn == 0 and trug_of(who) == null
+
+
+func _do_lay(_who: int, id: int, at: Transform3D, on_hook: bool) -> void:
+	var t := kitchen.thing(id) as Trug
+	if t:
+		t.lay(at, on_hook)
+
+
+## something from your hand goes in
+func _may_put_in(_who: int, id: int, thing: int) -> bool:
+	return kitchen.thing(id) is Trug and kitchen.thing(thing) != null and Trug.likes(kitchen.thing(thing), kitchen)
+
+
+func _do_put_in(who: int, id: int, thing: int) -> void:
+	if not _may_put_in(who, id, thing):
+		return
+	var it := kitchen.thing(thing)
+	_throw(it.kind, it.drawn(), kitchen.thing(id), it.pack() if it.card.get("trug", false) else PackedByteArray())
+	kitchen.remove_item(thing)
+
+
+## one out of it, into your hand; or tipped out: then it falls from `at`
+func _may_take_out(_who: int, id: int, kind: String, _data: PackedByteArray, _new: int, _at: Transform3D, _v: Vector3) -> bool:
+	var t := kitchen.thing(id) as Trug
+	return t != null and t.things.any(func(e: Dictionary) -> bool: return e.kind == kind)
+
+
+func _do_take_out(who: int, id: int, kind: String, data: PackedByteArray, new: int, at: Transform3D, v: Vector3) -> void:
+	var t := kitchen.thing(id) as Trug
+	if t == null:
+		return
+	t.pop(kind)
+	var it := _real(who, kind, data, new, at)
+	if v != Vector3.ZERO:
+		if who == kitchen.me():
+			it.fly(v, Vector3(randf_range(-4, 4), randf_range(-2, 2), randf_range(-4, 4)))
+		else:
+			t.tip_at(tipped(at.origin, t.global_basis.x if t._held_t > 0.0 else kitchen.cooks[who].facing().x if kitchen.cooks.has(who) else Vector3.RIGHT))
+		if t.things.size() % 2 == 0:
+			Sfx.play("tumble", at.origin, 0.5, randf_range(0.9, 1.15))
+
+
+## A basket tipped out over this place: its low side is just above it, `side`: to which side it is held
+static func tipped(over: Vector3, side: Vector3, much := 1.0) -> Transform3D:
+	side.y = 0.0
+	side = side.normalized()
+	var to := -side                                          # it empties over its long side
+	var up := (Vector3.UP * cos(1.95 * much) + to * sin(1.95 * much)).normalized()
+	var z := Vector3.UP.cross(side).normalized()
+	var x := up.cross(z).normalized()
+	var b := Basis(x, up, x.cross(up))
+	return Transform3D(b, over + side * 0.04 + Vector3.UP * 0.05 - b * Vector3(-0.150, 0.14, 0))
+
+
+## everything back, a fresh morning
+func tidy() -> void:
+	act("start", [])
+
+
+func _do_start(_who: int) -> void:
+	for i in TRUGS.size():
+		var t := kitchen.thing(TRUGS[i]) as Trug
+		if t:
+			t.things.clear()
+			t._dirty = true
+			t.lay(hung(i), true)
+	grow(day)
+
+
+# ---------------------------------------------------------------- flying into the basket, only for the eye
+
+func _throw(kind: String, from: Transform3D, to: Trug, data := PackedByteArray()) -> void:
+	var e := to.add(kind, data, true)
+	var n := MeshInstance3D.new()
+	n.mesh = model(kind).mesh
+	n.material_override = model(kind).mat
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(n)
+	n.global_transform = from
+	_air.append({n = n, from = from.orthonormalized(), to = to, e = e, t = 0.0, long = clampf(0.20 + from.origin.distance_to(to.global_position) * 0.14, 0.22, 0.40)})
+
+
+func _process(dt: float) -> void:
+	for c: Cook in kitchen.cooks.values():
+		var t := trug_of(c.peer)
+		c.burden = Trug.arm_place(c, t.tucked(c)) if t else null
+	for t in trugs():
+		t.frame(dt)
+		if t.worn and kitchen.host() and not kitchen.cooks.has(t.worn):      # its cook has left the game
+			var p := t.global_position
+			act("lay", [t.id, Transform3D(Basis(), Vector3(p.x, Clearing.high(Vector2(p.x, p.z)), p.z)), false])
+	for a in _air.duplicate():
+		a.t += dt
+		var s: float = minf(1.0, a.t / a.long)
+		var gone: bool = not is_instance_valid(a.to) or not a.to.has_place(a.e)
+		if not gone:
+			var goal: Transform3D = a.to.global_transform * a.to.place(a.e)
+			var g: Transform3D = a.from.interpolate_with(goal, smoothstep(0.0, 1.0, s))
+			g.origin.y += 0.20 * 4.0 * s * (1.0 - s)
+			var squash := 1.0 + 0.25 * sin(s * PI * 3.0) * (1.0 - s)         # it has just come loose
+			a.n.global_transform = Transform3D(g.basis.scaled(Vector3(2.0 - squash, squash, 2.0 - squash).lerp(Vector3.ONE, 0.35)), g.origin)
+		if s >= 1.0 or gone:
+			_air.erase(a)
+			a.n.queue_free()
+			if not gone:
+				a.to.landed(a.e)
+				Sfx.play("into_trug", a.to.global_position + Vector3.UP * 0.1, 0.5, randf_range(0.9, 1.15))
+	if _hand_t > 0.0:
+		_hand_t -= dt
+		for k: String in ["Wild_Mint", "Wild_Thyme", "Wild_Wild_Garlic", "Wild_Sorrel"]:
+			if _models.has(k):
+				var v: Vector4 = _models[k].mat.get_shader_parameter("hand")
+				v.w = clampf(_hand_t / 0.25, 0.0, 1.0)
+				_models[k].mat.set_shader_parameter("hand", v)
+	var f := kitchen.flat
+	if knob.skin.visible and (f == null or f.over != knob or f.working()):
+		knob.skin.visible = false
+
+
+func _exit_tree() -> void:
+	_models.clear()
+
+
+# ---------------------------------------------------------------- friends who come later
+
+func pack() -> Dictionary:
+	return {day = day, there = patches.map(func(p: WildPatch) -> PackedByteArray: return p.there)}
+
+
+func unpack(w: Dictionary) -> void:
+	grow(int(w.day))
+	for i in mini(patches.size(), w.there.size()):
+		var t: PackedByteArray = w.there[i]
+		if t.size() == patches[i].there.size():
+			patches[i].there = t.duplicate()
+			patches[i].draw()

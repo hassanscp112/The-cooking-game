@@ -1,0 +1,300 @@
+extends "res://tests/wood.gd"
+## Baskets, and everything that grows:   godot --headless --fixed-fps 60 res://tests/gather.tscn
+
+var g: Gather
+
+
+func _tests() -> Array[Callable]:
+	g = k.get_node("Gather")
+	return [_grows, _bare_hand, _wear, _pick, _click_one, _full, _tip, _put_in, _hang, _from_hook, _ground, _swap, _late, _over_again]
+
+
+func mine() -> Trug:
+	return g.trug_of(k.me())
+
+
+func patch(kind: String) -> WildPatch:
+	for p in g.patches:
+		if p.kind == kind:
+			return p
+	return null
+
+
+func left_in(p: WildPatch) -> int:
+	return p.there.count(1)
+
+
+func count(kind: String) -> int:
+	return k.items.filter(func(it: Item) -> bool: return it.kind == kind).size()
+
+
+func to_plant(p: WildPatch, n: int) -> void:
+	var m := p.middle(n)
+	var from := Vector2(m.x, m.z)
+	var best := from
+	for i in 12:                                             # from a side where one can stand
+		var q := k.room_for(from, from + Vector2.from_angle(i * TAU / 12.0) * 0.75)
+		if q.distance_to(from) < 1.0 and q.distance_to(from) > 0.5:
+			best = q
+			break
+	k.my_cook().place = best
+	await look(m)
+	await look(m)
+
+
+## the first one that still stands
+func first(p: WildPatch) -> int:
+	return p.there.find(1)
+
+
+func _grows() -> void:
+	var bad_ones := []
+	for p in g.patches:
+		if p.plants.is_empty():
+			bad_ones.append(p.name)
+		for t in p.plants:
+			var low := t.origin.y - Clearing.high(Vector2(t.origin.x, t.origin.z))
+			if p.kind not in ["sumac", "oyster_mushroom"] and (low < -0.05 or low > 0.08):
+				bad_ones.append([p.name, low])
+	check("everything grows, on the ground", g.patches.size() >= 9 and bad_ones.is_empty(), bad_ones)
+	var p := patch("chanterelle")
+	var was := p.plants.duplicate()
+	g.grow(2)
+	check("the next morning it stands elsewhere", p.plants != was)
+	g.grow(1)
+	check("and the same day is the same for everybody", p.plants == was)
+
+
+func _bare_hand() -> void:
+	var p := patch("chanterelle")
+	var n := left_in(p)
+	await to_plant(p, first(p))
+	check("a mushroom can be picked", f.job == "take" and f._job.get_script().resource_path.ends_with("gather_pick.gd"), f.job)
+	await press()
+	await wait(0.6)
+	await calm()
+	check("one click, one mushroom in the hand", f.hand().held != null and f.hand().held.kind == "chanterelle" and left_in(p) == n - 1, [f.hand().held, n, left_in(p)])
+	if f.hand().held:
+		check("it is real food", f.hand().held is Food)
+
+
+func _wear() -> void:
+	var t := k.thing(Gather.TRUGS[0]) as Trug
+	check("two baskets hang at the cart", g.trugs().size() == 2 and t.hooked and not g.free_hook(0) and not g.free_hook(1))
+	if f.hand().held:                                        # straight into the hanging basket
+		await stand(t.global_position, 0.75, Vector2(0.6, -1))
+		await look(t.global_position + Vector3.UP * 0.12)
+		check("what you hold goes into it", f.job == "put" and f._job.get_script().resource_path.ends_with("gather_basket.gd"), f.job)
+		await press()
+		await wait(0.6)
+		await calm()
+		check("and lies in it", t.things.size() == 1 and f.hand().held == null, [t.things.size(), f.hand().held])
+	await stand(t.global_position, 0.75, Vector2(0.6, -1))
+	await look(t.global_transform * Vector3(0, Trug.HANDLE - 0.01, 0))
+	await press()
+	await wait(0.7)
+	await calm()
+	if mine() == null:                                       # you took out what lay in it: hold its side
+		check("taken by its side", false, [f.job, f.over])
+		return
+	check("it hangs on your arm", mine() == t and f.hand().held == null and not t.hooked)
+	check("at the left side, not far", t.global_position.distance_to(k.my_cook().head) < 1.3, t.global_position.distance_to(k.my_cook().head))
+	check("its hook is free", g.free_hook(0))
+
+
+func _pick() -> void:
+	var p := patch("mint")
+	var t := mine()
+	var had := t.things.size()
+	var n := left_in(p)
+	await to_plant(p, first(p))
+	f.grip = true
+	for i in 200:                                            # there and back over the patch
+		f.drag = Vector2(0.007 if i % 100 < 50 else -0.007, 0.0)
+		await get_tree().process_frame
+	f.grip = false
+	await wait(0.8)
+	await calm()
+	var got := t.things.size() - had
+	check("holding and moving picks many", got >= 5 and left_in(p) == n - got, [got, n, left_in(p)])
+	check("all have landed", t.things.all(func(e: Dictionary) -> bool: return not e.air) and g._air.is_empty())
+	check("nobody is left in the hand", f.hand().held == null and f.state == FlatHands.FREE, f.state)
+	var ok := true
+	for e in t.things:
+		var at: Vector4 = e.at
+		ok = ok and Vector2(at.x / Trug.AX, at.z / Trug.AZ).length() < 1.05 and at.y < Trug.HIGHEST
+	check("they lie inside the basket", ok, t.things.map(func(e: Dictionary) -> Vector4: return e.at.snapped(Vector4.ONE * 0.01)))
+
+
+func _click_one() -> void:
+	var p := patch("sorrel")
+	var t := mine()
+	var had := t.things.size()
+	await to_plant(p, first(p))
+	await press()
+	await wait(0.9)
+	check("one click, one into the basket", t.things.size() == had + 1, [had, t.things.size()])
+
+
+func _full() -> void:
+	var t := mine()
+	var safe := 0
+	while t.room("penny_bun") and safe < 60:
+		t.add("penny_bun")
+		safe += 1
+	check("a basket holds a good deal, but not everything", t.things.size() > 12 and safe < 60, t.things.size())
+	var p := patch("penny_bun")
+	var n := left_in(p)
+	await to_plant(p, first(p))
+	await press(0.8)
+	await wait(0.6)
+	await calm()
+	check("a full one takes no more: the next is in your hand", left_in(p) == n - 1 and f.hand().held != null, [n, left_in(p), f.hand().held])
+	if f.hand().held:
+		k.remove_item(f.hand().held.id)
+		await wait(0.1)
+	while t.things.size() > 9:
+		t.pop("penny_bun" if t.things.any(func(e: Dictionary) -> bool: return e.kind == "penny_bun") else "")
+
+
+func _tip() -> void:
+	var t := mine()
+	var kinds := t.things.map(func(e: Dictionary) -> String: return e.kind)
+	k.my_cook().place = Vector2(0.45, -1.1)
+	await look(Vector3(0.45, Kitchen.TOP, -0.42))
+	check("over the table it can be tipped out", f.job == "pour", [f.job, f.over])
+	var before := k.items.size()
+	await press()
+	await wait(1.8)
+	await calm()
+	check("one click empties it", t.things.is_empty() and k.items.size() == before + kinds.size(), [t.things.size(), k.items.size() - before, kinds.size()])
+	check("it is on your arm again", mine() == t and f.state == FlatHands.FREE)
+	await wait(1.0)
+	var fell := []
+	for it in k.items.slice(before):
+		if it.global_position.y < Kitchen.TOP - 0.05:
+			fell.append([it.kind, it.global_position])
+	check("everything stays on the table", fell.is_empty(), fell)
+
+
+func _put_in() -> void:
+	var t := mine()
+	await wait(0.3)
+	var it: Item
+	for i in k.items:
+		if i.kind == "mint":
+			it = i
+	if it == null:
+		check("a bunch of mint to take", false)
+		return
+	await look(it.drawn() * (it.skin.mesh.get_aabb().get_center()))
+	await press()
+	await wait(0.7)
+	await calm()
+	check("one of them in the hand", f.hand().held != null, f.hand().held)
+	if f.hand().held == null:
+		return
+	k.my_cook().place = Vector2(0.45, -2.2)
+	k.my_cook().pitch = -1.3
+	await wait(1.0)
+	check("it can go back into the basket on your arm", f.job == "put", [f.job, f.over])
+	await press()
+	await wait(0.8)
+	check("and does", t.things.size() == 1 and f.hand().held == null, [t.things.size(), f.hand().held])
+	k.my_cook().pitch = -1.3
+	await wait(1.0)
+	await press()
+	await wait(0.7)
+	await calm()
+	check("and out again, by hand", t.things.is_empty() and f.hand().held != null, [t.things.size(), f.hand().held])
+	if f.hand().held:
+		k.remove_item(f.hand().held.id)
+
+
+func _hang() -> void:
+	var t := mine()
+	await stand(g.hooks[0].global_position, 0.9, Vector2(0.7, -1))
+	await look(g.hooks[0].to_global(Vector3(0, 0, 0.2)))
+	check("its hook takes it back", f.job == "put", [f.job, f.over])
+	await press()
+	await wait(0.8)
+	await calm()
+	check("it hangs there again", mine() == null and t.hooked and t.global_position.distance_to(g.hung(0).origin) < 0.01, t.global_position)
+
+
+func _from_hook() -> void:
+	var t := k.thing(Gather.TRUGS[0]) as Trug
+	t.things.clear()
+	for i in 5:
+		t.add("chanterelle")
+	await wait(0.1)
+	var c := t.at_ray(t.global_position + Vector3.UP, Vector3.DOWN)
+	await stand(t.global_position, 0.7, Vector2(0.5, -1))
+	await look(t.global_transform * t.place(c) * (Gather.model("chanterelle").mid as Vector3))
+	await press()
+	await wait(0.7)
+	await calm()
+	check("out of a hanging basket one takes things like out of a crate", f.hand().held != null and f.hand().held.kind == "chanterelle" and t.things.size() == 4, [f.hand().held, t.things.size()])
+	if f.hand().held:
+		k.remove_item(f.hand().held.id)
+
+
+func _ground() -> void:
+	var t := k.thing(Gather.TRUGS[0]) as Trug
+	await stand(t.global_position, 0.8, Vector2(0.6, -1))
+	await look(t.global_transform * Vector3(0, Trug.HANDLE - 0.01, 0))
+	await press()
+	await wait(0.7)
+	await calm()
+	check("with things in it, its handle puts it on your arm", mine() == t, [f.job, f.over, f.hand().held])
+	k.my_cook().place = Vector2(2.6, -2.4)
+	await look(Vector3(3.1, 0, -3.0) if Clearing.water_at(Vector2(3.1, -3.0)) < Clearing.high(Vector2(3.1, -3.0)) else Vector3(3.3, 0, -2.0))
+	check("the ground takes it", f.job == "put", [f.job, f.over, f._hit.get("position")])
+	await press()
+	await wait(0.8)
+	await calm()
+	var at := t.global_position
+	check("it stands on the ground", mine() == null and not t.hooked and absf(at.y - Clearing.high(Vector2(at.x, at.z))) < 0.05, [at, Clearing.high(Vector2(at.x, at.z))])
+	check("with all that was in it", t.things.size() == 4, t.things.size())
+
+
+func _swap() -> void:
+	var t := k.thing(Gather.TRUGS[0]) as Trug
+	var u := k.thing(Gather.TRUGS[1]) as Trug
+	await stand(u.global_position, 0.8, Vector2(-0.6, -1))
+	await look(u.global_position + Vector3.UP * 0.05)
+	await press()
+	await wait(0.7)
+	await calm()
+	check("the other one on your arm", mine() == u)
+	await stand(t.global_position, 0.8, Vector2(0.3, 1))
+	await look(t.global_transform * Vector3(0, Trug.HANDLE - 0.01, 0))
+	await press()
+	await wait(0.8)
+	await calm()
+	check("two baskets change places", mine() == t and u.worn == 0 and not u.hooked, [mine(), u.worn])
+
+
+func _late() -> void:
+	var t := mine()
+	if t == null:
+		check("a basket to look at", false)
+		return
+	var kinds := t.things.map(func(e: Dictionary) -> String: return e.kind)
+	var data := t.pack()
+	t.things.clear()
+	t.unpack(data)
+	check("late friends see the same in it", kinds == t.things.map(func(e: Dictionary) -> String: return e.kind) and mine() == t, kinds)
+	var all: Dictionary = bytes_to_var(var_to_bytes(g.pack()))
+	var n := left_in(patch("mint"))
+	g.grow(1)
+	check("(it grew again)", left_in(patch("mint")) != n)
+	g.unpack(all)
+	check("and the same plants gone", left_in(patch("mint")) == n, [n, left_in(patch("mint"))])
+
+
+func _over_again() -> void:
+	k.tidy()
+	await wait(0.5)
+	check("starting over: both baskets hang there empty", g.trugs().size() == 2 and g.trugs().all(func(t: Trug) -> bool: return t.hooked and t.things.is_empty()))
+	check("and everything grows again", left_in(patch("mint")) == patch("mint").plants.size())

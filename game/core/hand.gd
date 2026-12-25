@@ -23,6 +23,7 @@ var reach_to: Item               # the thing it is about to take, so the fingers
 var near := 0.0                  # 0..1 how nearly it is there: the fingers close with it
 var fingers: Fingers
 var shown := Transform3D()
+var elbow := Vector3.ZERO       # where its arm bends, in the world
 
 var _model: Node3D
 var _sk: Skeleton3D
@@ -195,6 +196,7 @@ func _arm() -> void:
 	_sk.set_bone_pose_rotation(_palm, back)
 	_sk.set_bone_pose_position(_palm, back * Vector3(0, 0, -0.024))
 	var e := w + d * FORE
+	elbow = shown * e
 	var up := (back * (s - e)).normalized()
 	var a2 := Vector3.BACK.angle_to(up)
 	if a2 > 2.2:
