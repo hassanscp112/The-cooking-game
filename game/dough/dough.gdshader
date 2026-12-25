@@ -20,11 +20,19 @@ uniform float swap = 0.0;               // how far its picture, laid on anew, ha
 
 uniform float low = 0.0;                // it has just come out of the crumbs in the trough: it rises through them
 
+uniform vec4 line = vec4(0.0);          // where a knife waits or goes in: square to it, how far out, 1 + how deep
+
 varying vec2 anew;
+varying vec2 lies;
 
 void vertex() {
 	anew = CUSTOM0.xy;
+	lies = VERTEX.xz;
 	VERTEX.y *= 1.0 - 0.25 * low;
+	if (line.w > 1.0) {                       // it gives way beside the blade
+		float s = (dot(VERTEX.xz, line.xy) - line.z) / 0.011;
+		VERTEX.y *= 1.0 - 0.75 * (line.w - 1.0) * exp(-s * s);
+	}
 	float d = distance(VERTEX.xz, held_at.xz);
 	VERTEX.y -= sag * d * d * hang;           // lifted by its edge, the rest hangs down
 }
@@ -53,6 +61,9 @@ void fragment() {
 	float split = dry * smoothstep(0.55, 1.0, COLOR.a) * smoothstep(0.50, 0.30, texture(paint, UV * 1.7).a);
 	c *= 1.0 - 0.60 * split;
 	c *= 1.0 - 0.16 * wet;
+	if (line.w > 0.5) {
+		c *= 1.0 - (0.45 + 0.4 * (line.w - 1.0)) * smoothstep(0.0016 + 0.002 * (line.w - 1.0), 0.0006, abs(dot(lies, line.xy) - line.z));
+	}
 	ALBEDO = c;
 	ROUGHNESS = mix(0.55, 0.20, wet);
 	SPECULAR = 0.12 + 0.18 * kneaded + 0.35 * wet;

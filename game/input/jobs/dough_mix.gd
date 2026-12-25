@@ -88,7 +88,12 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var down := smoothstep(0.0, 0.25, _t)
 	var ground := Batch.floor_at(there.length())
 	var top := _b.top_at(there.x, there.y)
-	var want := maxf(ground + 0.004, top - 0.034)             # so deep the fingertips go into it
+	var deep := lerpf(0.034, 0.014, smoothstep(0.4, 0.95, _b.one))      # so deep the fingertips go into it, less as it gets firm
+	var d := _bakery().dough_in(_on)
+	if d:                                                    # and round the finished lump they only stroke it
+		top = maxf(top, d.top_at(_on.global_transform * Vector3(there.x, 0, there.y)) - _on.global_position.y)
+		deep = 0.004
+	var want := maxf(ground + 0.004, top - deep)
 	var e := Glide.ease_to(_high, _high_v, want, 0.12, dt)
 	_high = e.x
 	_high_v = e.y

@@ -1175,6 +1175,10 @@ func _physics_process(dt: float) -> void:
 
 
 func _process(dt: float) -> void:
+	if _lined > 0:
+		_lined -= 1
+		if _lined == 0:
+			_mat.set_shader_parameter("line", Vector4.ZERO)
 	if _deep > 0.0:
 		_deep = maxf(0.0, _deep - dt * 1.5)
 		_mat.set_shader_parameter("low", _deep * _deep)
@@ -1192,6 +1196,16 @@ func _process(dt: float) -> void:
 		_dirty = true
 		if bend.lies >= 1.0:
 			_lay_flat()
+	if pull:
+		if pull.held:
+			if (pull.want as Vector3).distance_to(pull.by) > 0.0003:
+				pull.by = (pull.by as Vector3).lerp(pull.want, 1.0 - exp(-18.0 * dt))
+				_dirty = true
+		else:                                                # let go of: it creeps back
+			pull.by = (pull.by as Vector3) * exp(-9.0 * dt)
+			_dirty = true
+			if (pull.by as Vector3).length() < 0.0015:
+				pull = {}
 	if absf(_spin) > 0.001 and bend.is_empty():
 		var by := _spin * (1.0 - exp(-13.0 * dt))
 		_spin -= by
@@ -1231,6 +1245,251 @@ func _new_body() -> void:
 	card.solid = [{can = 0.0, to_y = tall, r = radius}]
 
 
+# ------------------------------------------------------------ dividing: a knife goes through it, or a hand pulls a bit off
+
+## how much of it lies there, 0..1
+func _share(there: Callable) -> float:
+	var a := 0.0
+	var all := 0.0
+	for i in N:
+		all += v[i]
+		if there.call(Vector2(x[i], z[i])):
+			a += v[i]
+	return a / all
+
+
+## the part of a shape on the side that n points to
+static func _half_of(shape: PackedVector2Array, at: Vector2, n: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for k in shape.size():
+		var p := shape[k]
+		var q := shape[(k + 1) % shape.size()]
+		var sp := (p - at).dot(n)
+		var sq := (q - at).dot(n)
+		if sp >= 0.0:
+			out.append(p)
+		if sp * sq < 0.0:
+			out.append(p.lerp(q, sp / (sp - sq)))
+	return out
+
+
+static func _middle_of(shape: PackedVector2Array) -> Vector2:
+	var c := Vector2.ZERO
+	var all := 0.0
+	for k in range(1, shape.size() - 1):
+		var a := (shape[k] - shape[0]).cross(shape[k + 1] - shape[0])
+		c += (shape[0] + shape[k] + shape[k + 1]) / 3.0 * a
+		all += a
+	return c / all if absf(all) > 1e-9 else shape[0]
+
+
+static func _rays(shape: PackedVector2Array, mid: Vector2) -> PackedFloat32Array:
+	var far := PackedFloat32Array()
+	for k in SPOKES * 2:
+		far.append(maxf(_exit(shape, mid, Vector2.from_angle(PI * k / SPOKES)), 0.004))
+	return far
+
+
+## Can it be cut there? At is a point of the line, n square to it, in its own space
+func can_cut(at: Vector2, n: Vector2) -> bool:
+	return bend.is_empty() and pull.is_empty() and absf(_share(func(p: Vector2) -> bool: return (p - at).dot(n) > 0.0) - 0.5) < 0.47
+
+
+## a fine line on it where a knife would go, and how deep the knife is in it already, 0..1. It is gone a moment after nobody asks for it
+func show_line(at: Vector2, n: Vector2, deep := 0.0) -> void:
+	_lined = 3
+	_mat.set_shader_parameter("line", Vector4(n.x, n.y, at.dot(n), 1.0 + deep))
+
+
+var _lined := 0
+
+
+## Straight through along that line. What lies on the side n points to is `other` from now on, a dough that has just been made
+func cut(at: Vector2, n: Vector2, other: Dough) -> void:
+	if bend:
+		_lay_flat()
+	pull = {}
+	var share := _share(func(p: Vector2) -> bool: return (p - at).dot(n) > 0.0)
+	var gap := minf(0.35 * h[0], 0.007)                      # its side bulges a little as soon as it is free
+	_read_grid()
+	var rim := _rim()
+	var there := _half_of(rim, at + n * gap, n)
+	var here := _half_of(rim, at - n * gap, -n)
+	if there.size() < 3 or here.size() < 3:
+		return
+	_part_with(other, share, _middle_of(there), _rays(there, _middle_of(there)), _middle_of(here), _rays(here, _middle_of(here)))
+
+
+## A bit is being pulled off: from `at`, a point of its own space, this wide
+func take_bit(at: Vector2, r: float) -> void:
+	if bend:
+		_lay_flat()
+	pull = {at = at, r = r, by = Vector3.ZERO, want = Vector3.ZERO, held = true}
+	_calm = 0
+
+
+func pull_to(by: Vector3, softly := false) -> void:
+	if pull:
+		pull.want = by.limit_length(0.4)
+		if not softly:
+			pull.by = pull.want
+		_dirty = true
+
+
+func let_bit() -> void:
+	if pull:
+		pull.held = false
+
+
+## how far a bit of this size comes before it tears off, metres. Worked dough stretches long, dry dough breaks
+func stretches(r: float) -> float:
+	return lerpf(0.090, 0.24, kneaded) * (1.0 - 0.55 * dry()) * clampf(r / 0.036, 0.6, 1.3)
+
+
+## and off it comes: `other`, a dough that has just been made, lies where the hand is
+func tear(other: Dough) -> void:
+	var at: Vector2 = pull.at
+	var r: float = pull.r
+	var by: Vector3 = pull.by
+	pull = {}
+	_read_grid()
+	var rim := _rim()
+	var out := at.normalized() if at.length() > 0.003 else Vector2(by.x, by.z).normalized()
+	var share := clampf(_share(func(p: Vector2) -> bool: return p.distance_squared_to(at) < r * r * 1.3), 0.03, 0.9)
+	var there := _rays(rim, at)
+	var mid := -out * r * 0.35
+	var here := _rays(rim, mid)
+	var c := at - mid
+	for k in SPOKES * 2:
+		var u := Vector2.from_angle(PI * k / SPOKES)
+		there[k] = minf(there[k], r * 1.14) + 0.022 * pow(maxf(0.0, -u.dot(out)), 12.0)       # the neck is left as a tip on both
+		var b := u.dot(c)
+		var off := c.length_squared() - b * b
+		if b > 0.0 and off < r * r:
+			here[k] = minf(here[k], maxf(b - sqrt(r * r - off), 0.012))
+	var soft := here.duplicate()
+	for k in SPOKES * 2:
+		soft[k] = here[k] * 0.5 + (here[(k + 1) % (SPOKES * 2)] + here[(k + SPOKES * 2 - 1) % (SPOKES * 2)]) * 0.25 \
+				+ 0.016 * pow(maxf(0.0, Vector2.from_angle(PI * k / SPOKES).dot(out)), 16.0)
+	_part_with(other, share, at, there, mid, soft)
+	other.global_position += global_basis * by
+	other._goal = other.global_transform
+	other.reset_physics_interpolation()
+	Sfx.play("dough_tear", other.global_position, 0.6)
+
+
+## Two doughs out of one: the middle of each and how far it reaches all around. The grid holds the shape they had together
+func _part_with(other: Dough, share: float, mid2: Vector2, far2: PackedFloat32Array, mid: Vector2, far: PackedFloat32Array) -> void:
+	var all := amount()
+	for list: Array in [[mix, other.mix], [loose, other.loose]]:
+		list[1].clear()
+		for kind: String in list[0]:
+			list[1][kind] = float(list[0][kind]) * share
+			list[0][kind] = float(list[0][kind]) * (1.0 - share)
+	for what: String in ["kneaded", "floury", "tense", "puff", "_wet", "_draws"]:
+		other.set(what, get(what))
+	other._lay_in(self, mid2, far2, all * share)
+	_lay_in(self, mid, far, all * (1.0 - share))
+
+
+## a new net over a part of the shape in `from`'s grid
+func _lay_in(from: Dough, mid: Vector2, far: PackedFloat32Array, ml: float) -> void:
+	var i := 0
+	for r in RINGS + 1:
+		for s in (1 if r == 0 else SPOKES):
+			var k := 2 * s + r % 2
+			var p := Vector2.from_angle(PI * k / SPOKES) * far[k % (SPOKES * 2)] * (float(r) / RINGS)
+			var l := mid + p * (0.93 if r == RINGS else 1.0)
+			h[i] = maxf(from._look(from._gh, l.x, l.y), 0.002)
+			_skin[i] = from._look_skin(l)
+			x[i] = p.x
+			z[i] = p.y
+			i += 1
+	_weigh(ml)
+	bend = {}
+	_were.clear()
+	_marks.fill(0)
+	_marks_new = true
+	_swap = 1.0
+	_worn = 0.6
+	_spring = 0.0
+	_calm = 70
+	_mat.set_shader_parameter("swap", 0.0)
+	mass = clampf(grams() * 0.001, 0.05, 3.0)
+	global_transform = Transform3D(from.global_basis, from.global_position + from.global_basis * Vector3(mid.x, 0, mid.y))
+	_goal = global_transform
+	reset_physics_interpolation()
+	_new_body()
+	_draw()
+
+
+## where a bit of dough is while some of it is being pulled off
+func _pulled(q: Vector3) -> Vector3:
+	var at: Vector2 = pull.at
+	var r: float = pull.r
+	var by: Vector3 = pull.by
+	var dx := q.x - at.x
+	var dz := q.z - at.y
+	var out := at.normalized()
+	var on := dx * out.x + dz * out.y                        # what lies further out than the bit comes along with it
+	var off := dz * out.x - dx * out.y
+	on = minf(on, 0.0)
+	var w := 1.0 - smoothstep(r * 0.55, r * 1.9, sqrt(on * on + off * off))
+	if w <= 0.0:
+		return q
+	var way := Vector2(by.x, by.z)
+	way = (way if way.length() > 0.01 else at).normalized()
+	var neck := clampf(by.length() / (r * 2.6), 0.0, 1.0) * 4.0 * w * (1.0 - w)       # it gets thin where it is stretched most
+	var c := (dx * -way.y + dz * way.x) * neck * 0.80
+	return Vector3(q.x + way.y * c + by.x * w, q.y * (1.0 - 0.62 * neck) + by.y * w, q.z - way.x * c + by.z * w)
+
+
+## and where the hand is that holds it, in its own space
+func bit_at() -> Vector3:
+	var at: Vector2 = pull.at
+	return Vector3(at.x, height(at.x, at.y) * 0.6, at.y) + (pull.by as Vector3)
+
+
+# ------------------------------------------------------------ two become one
+
+## Another dough lies on it or beside it and is kneaded in: it is a bump on this one now, and the next pushes spread it
+func swallow(other: Dough) -> void:
+	var inv := global_transform.affine_inverse() * other.global_transform
+	var more := other.amount()
+	var all := amount() + more
+	var add := PackedFloat32Array()
+	add.resize(N)
+	var ar := _areas()
+	var sum := 0.0
+	var back := inv.affine_inverse()
+	for i in N:
+		var q := back * Vector3(x[i], 0, z[i])
+		add[i] = other.height(q.x, q.z) * ar[i]
+		sum += add[i]
+	if sum < more * 0.25:                                    # it hangs over: its part goes where this one is nearest to it
+		sum = 0.0
+		for i in N:
+			var d := Vector2(x[i] - inv.origin.x, z[i] - inv.origin.z).length() / maxf(other.radius, 0.02)
+			add[i] = ar[i] * exp(-d * d)
+			sum += add[i]
+	var share := more / all
+	for i in N:
+		v[i] += add[i] * more / sum
+		h[i] = v[i] / ar[i]
+	for what: String in ["kneaded", "tense", "puff"]:
+		set(what, lerpf(get(what), other.get(what), share))
+	for kind: String in other.mix:
+		mix[kind] = float(mix.get(kind, 0.0)) + float(other.mix[kind])
+	strew(other.loose)
+	_wet = wet()
+	mass = clampf(grams() * 0.001, 0.05, 3.0)
+	_spring = 0.6
+	_worn = 2.0
+	_calm = 90
+	_new_body()
+	_dirty = true
+
+
 # ------------------------------------------------------------ drawing
 
 const LAST := RINGS * 2 + 2       # rings of the drawn skin: over the top, the round side, the foot, and back underneath
@@ -1256,7 +1515,7 @@ func _make_index() -> void:
 
 func _draw() -> void:
 	var over: bool = not bend.is_empty()
-	var all := over or not holders.is_empty() or _sag > 0.01      # its underside can be seen
+	var all := over or not holders.is_empty() or _sag > 0.01 or not pull.is_empty()      # its underside can be seen
 	var rings := LAST if all else RINGS + 2
 	var total := 1 + rings * SPOKES + (1 if all else 0)
 	var p := PackedVector3Array()
@@ -1328,6 +1587,9 @@ func _draw() -> void:
 		p[total - 1] = _bent(x[0], z[0], 0.0, h[0]) if over and x[0] * w.x + z[0] * w.y > fold else Vector3(x[0], 0.0, z[0])
 		uv[total - 1] = _skin[0] + UNDER
 		c[total - 1] = c[0]
+	if pull:
+		for i in total:
+			p[i] = _pulled(p[i])
 	n[0] = Vector3.UP
 	if all:
 		n[total - 1] = -(p[total - 2] - p[total - 1]).cross(p[total - 2 - SPOKES / 4] - p[total - 1]).normalized()

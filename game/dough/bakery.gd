@@ -89,7 +89,11 @@ func pour_in(v: Item, what: Dictionary, _degrees: float, place: Vector3) -> void
 	for kind: String in what:
 		if not kind[0] in "@#":                              # pieces of something have no business in here
 			clean["flour" if kind == "flour" else kind] = what[kind]
-	batch(v).put(clean, q.x, q.z, CUP)
+	var d := dough_in(v)
+	if d and Vector2(place.x - d.global_position.x, place.z - d.global_position.z).length() < d.radius:
+		d.strew(clean)
+	else:
+		batch(v).put(clean, q.x, q.z, CUP)
 
 
 ## the trough a dough lies in, or null
@@ -129,9 +133,13 @@ func stir(v: Item, at: Vector2, low: float, by: Vector2) -> void:
 
 func _stir(v: Item, w: Array) -> void:
 	var b := batch(v)
+	var d := dough_in(v)
+	if d:                                                    # the lump is there already: going round, it picks up the rest
+		_gather(d, 0.12)
+		d._work_in(0.05)
 	b.stir(w[0], w[1], w[2], Vector2(w[3], w[4]).limit_length(0.06))
 	_tell[v.id] = 1.2
-	if kitchen.host() and b.caught():
+	if kitchen.host() and d == null and b.caught():
 		_becomes_dough(v)
 
 
@@ -249,6 +257,7 @@ func _process(dt: float) -> void:
 ## something is done to a dough, here and at everybody's table
 ##   roll  [ax, az, bx, bz, low, move x, move z, thick]
 ##   edge  [way x, way z]      by  [metres]      let  [metres, and then turned by]
+##   bit   [x, z, wide]        out [x, y, z]     off  []       a bit of it is pulled at, so far, and let go of again
 func act(d: Dough, what: String, with: Array) -> void:
 	_do(d, what, with)
 	tell(d, what, with)
@@ -264,7 +273,7 @@ func done(d: Dough) -> void:
 	_tell[d.id] = 0.3
 
 
-const NEEDS := {roll = 8, edge = 2, by = 1, let = 2}
+const NEEDS := {roll = 8, edge = 2, by = 1, let = 2, bit = 3, out = 3, off = 0}
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
@@ -290,3 +299,92 @@ func _do(d: Dough, what: String, w: Array, far := false) -> void:
 			d.fold_to(w[0])
 			d.let_edge()
 			d.spin(w[1])
+			_gather(d, 0.5)
+			if kitchen.host():
+				_join.call_deferred(d)
+		"bit":
+			d.take_bit(Vector2(w[0], w[1]), clampf(w[2], 0.015, 0.06))
+		"out":
+			d.pull_to(Vector3(w[0], w[1], w[2]), far)
+		"off":
+			d.let_bit()
+
+
+## what still lies loose around it in the trough sticks to a dough
+func _gather(d: Dough, share: float) -> void:
+	var v := trough_under(d)
+	if v == null or not batches.has(v.id) or batches[v.id].empty():
+		return
+	var q := v.global_transform.affine_inverse() * d.global_position
+	d.strew(batches[v.id].sticks(q.x, q.z, d.radius + 0.035, share))
+
+
+# ---------------------------------------------------------------- one dough becomes two, or two one
+
+## A knife goes through: `at` is a point of the line, `n` square to it, in the dough's own space. Gives back what lies on the side n points to
+func cut(d: Dough, at: Vector2, n: Vector2) -> Dough:
+	if not d.can_cut(at, n):
+		return null
+	return _two(d, "cut", [snappedf(at.x, 0.0002), snappedf(at.y, 0.0002), n.x, n.y])
+
+
+## the bit that somebody is pulling at comes off: a dough of its own
+func tear(d: Dough) -> Dough:
+	return _two(d, "tear", [d.pull.at.x, d.pull.at.y, d.pull.r, d.pull.by.x, d.pull.by.y, d.pull.by.z]) if d.pull else null
+
+
+## A piece of a dough of about so many grams, from the side that lies nearest to `from` (in the world), as a dough of its own. For whoever needs only some
+func piece(d: Dough, grams: float, from: Vector3) -> Dough:
+	var r := clampf(sqrt(grams / Dough.DENSE * 1e-6 / (PI * maxf(d.tall, 0.004))), 0.012, d.radius * 0.6)
+	var q := d.global_transform.affine_inverse() * from
+	var way := Vector2(q.x, q.z).normalized()
+	act(d, "bit", [way.x * (d.edge_at(way) - r), way.y * (d.edge_at(way) - r), r])
+	return tear(d)
+
+
+func _two(d: Dough, how: String, w: Array) -> Dough:
+	var id := kitchen.new_id()
+	var other := _part(d, how, w, id)
+	kitchen.claim(other)
+	if _friends():
+		_hear_part.rpc(d.id, how, w, id)
+	done(d)
+	done(other)
+	return other
+
+
+func _part(d: Dough, how: String, w: Array, id: int) -> Dough:
+	var other: Dough = kitchen.make("dough", id, d.global_transform)
+	if how == "cut":
+		d.cut(Vector2(w[0], w[1]), Vector2(w[2], w[3]).normalized(), other)
+	else:
+		d.take_bit(Vector2(w[0], w[1]), clampf(w[2], 0.01, 0.06))
+		d.pull_to(Vector3(w[3], w[4], w[5]))
+		d.tear(other)
+	return other
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_part(id: int, how: String, w: Array, new_id: int) -> void:
+	if kitchen.thing(id) is Dough and kitchen.thing(new_id) == null and _numbers(w, {cut = 4, tear = 6}.get(how, -1)):
+		_part(kitchen.thing(id), how, w, new_id)
+
+
+## What touches a dough while it is kneaded becomes part of it. Only the host decides that
+func _join(d: Dough) -> void:
+	for it in kitchen.items:
+		if it is Dough and it != d and it.lies() and it.pull.is_empty() and it.bend.is_empty() \
+				and Vector2(it.global_position.x - d.global_position.x, it.global_position.z - d.global_position.z).length() < d.radius + it.radius * 0.45:
+			var big: Dough = d if d.amount() > it.amount() else it
+			var small: Dough = it if big == d else d
+			if _friends():
+				_say_join.rpc(big.id, small.id)
+			_say_join(big.id, small.id)
+			return
+
+
+@rpc("authority", "reliable", "call_remote", 4)
+func _say_join(big: int, small: int) -> void:
+	if kitchen.thing(big) is Dough and kitchen.thing(small) is Dough:
+		(kitchen.thing(big) as Dough).swallow(kitchen.thing(small))
+		kitchen._vanish(small, false)
