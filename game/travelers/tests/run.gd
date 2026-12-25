@@ -41,7 +41,7 @@ func _ready() -> void:
 		k.parts.erase(real_evening)
 		real_evening.name = "Real_Evening"
 		real_evening.free()
-	var all := [_a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _tea, _from_the_tray, _gates, _low_fire, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
+	var all := [_a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _tea, _from_the_tray, _gates, _low_fire, _something_big, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
 	if only == PackedStringArray(["_real_soup"]):
 		all = [_real_soup]
 	for t: Callable in all:
@@ -862,6 +862,42 @@ func _gates() -> void:
 	check("goes out through the other one", await until(func() -> bool: return west.open > 0.95, 60.0) and t.spot.distance_to(at.West) < 5.0, t.spot)
 	check("and is gone", await until(func() -> bool: return g.who.is_empty(), 20.0))
 	check("which shuts too", await until(func() -> bool: return west.open == 0.0, 5.0), west.open)
+
+
+## in through the gate with something big on its back, down by the road, and then to the counter like everybody else
+func _something_big() -> void:
+	var e := Stand.Till.new()
+	k.add_child(e)
+	var n: int = g.call_one("oven")
+	var t: Traveler = g.who[n]
+	check("somebody with room on its back", Figure.of(t.kind, "carries"), t.kind)
+	var b: Node3D = e.bundle("oven")
+	await wait(4.0)
+	check("has it on its back", t.state == "bringing" and b.visible and b.global_position.distance_to(t.global_position + Vector3(0, 0.6, 0)) < 0.9, [t.state, b.global_position, t.global_position])
+	var behind_it := -(b.global_transform * Vector3(0, 0.4, 0) - t.global_position).dot(Body.dir(t.yaw))
+	check("behind it, not in its belly", behind_it > 0.25, behind_it)
+	var lowest := INF
+	for x: float in [-0.33, 0.33]:
+		for z: float in [-0.23, 0.23]:
+			lowest = minf(lowest, (b.global_transform * Vector3(x, 0, z)).y - Paths.height(b.global_position))
+	check("off the ground", lowest > 0.10, lowest)
+	# a friend who comes now, or a game that is saved and opened again
+	var w := g.pack()
+	g.unpack(w)
+	t = g.who[n]
+	await wait(0.3)
+	check("still has it after that", t.state == "bringing" and t.gift == "oven" and b.global_position.distance_to(t.global_position) < 1.6, [t.state, t.gift])
+	check("sets it down", await until(func() -> bool: return e.down == ["oven"], 60.0), t.state)
+	check("where it belongs", b.global_position.distance_to(e.bundle_place("oven").origin) < 0.01, b.global_position)
+	check("nobody stands in it", t.spot.distance_to(e.bundle_place("oven").origin) > 0.4, t.spot.distance_to(e.bundle_place("oven").origin))
+	check("and then orders", await until(func() -> bool: return e.laid.has(n), 30.0) and t.gift == "", t.state)
+	check("and sits down", await until(func() -> bool: return t.state == "waiting", 30.0), t.state)
+	w = g.pack()
+	g.unpack(w)
+	await wait(0.3)
+	check("a friend who comes later sees it only once", g.who[n].load_.is_empty() and e.down == ["oven"], e.down)
+	k.remove_child(e)
+	e.free()
 
 
 ## the fire is low: one of those who wait throws a stick on it, once in a while

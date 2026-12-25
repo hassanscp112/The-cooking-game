@@ -195,6 +195,17 @@ func _do(c: String) -> void:
 			if w.size() > 3:
 				e.size = Vector3(float(w[1]), float(w[2]), float(w[3]))
 			g.call_one("bundle %d" % g._next)
+		"loaded":                                       # loaded YAW: all who carry something stand in a row with it on their backs
+			var e := _till()
+			var x := -2.6
+			for one in Figure.travelers():
+				if Figure.of(one, "carries"):
+					var t := g._new(900 + g.who.size(), 0, one)
+					t.stand_at(Vector3(x, 0, 2.0), float(w[1]))
+					t.carry(e.bundle(one), e.bundle_place.bind(one))
+					t.lean = Vector3(0.40, 0, 0)
+					t.state = "bringing"
+					x += 0.95
 		"orders":                                       # the real thing: slips, judging and coins of game/evening/
 			main.kitchen.get_node("Evening").on = true
 		"low":                                          # the wood in the camp fire is almost gone
