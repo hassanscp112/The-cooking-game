@@ -10,7 +10,7 @@ const DICED := preload("res://animals/limb_diced.gdshader")
 var crust: RoastCrust
 var net: RoastCrust.Spots
 var homing := 0.0                            # so many seconds more it is on its way through the air to
-var goes_to := Vector3.ZERO
+var _leap := []                              # [from, to, how far aside, seconds]
 var had := 0.0                               # so done it was when it came off. What it got since then it got all over, see set_cooked()
 
 
@@ -67,17 +67,28 @@ func pace() -> Vector3:
 	return Vector3.ZERO if on_body or homing > 0.0 else super.pace()
 
 
-## one step of a leap to somewhere that nothing on the way can spoil
+## A leap to somewhere, in an arc that nothing on the way can spoil. `aside`: so far it swings out at the half of it, not to fly past somebody's nose
+func leap(to: Vector3, secs: float, aside: Vector3) -> void:
+	homing = secs
+	_leap = [global_position, to, aside + Vector3.UP * 0.35, secs]
+
+
 func home_in(dt: float) -> void:
 	homing -= dt
-	if homing < 0.03 or not mine() or holders:
+	if homing <= 0.0 or not mine() or holders:
 		homing = 0.0
-		linear_velocity *= 0.1
+		linear_velocity = Vector3.DOWN * 0.3
 		settle()
 		return
 	freeze = false
 	collision_mask = 0
-	linear_velocity = (goes_to - global_position) / homing + Vector3.UP * 4.9 * homing
+	var u: float = 1.0 - homing / _leap[3]
+	linear_velocity = ((_leap[0] as Vector3).lerp(_leap[1], u) + _leap[2] * sin(u * PI) - global_position) / dt
+
+
+## where it is going to lie
+func goal() -> Vector3:
+	return _leap[1] if homing > 0.0 else global_position
 
 
 func set_fire(much: float) -> void:

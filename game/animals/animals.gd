@@ -426,9 +426,29 @@ func _hop(piece: Limb) -> void:
 	if not is_instance_valid(piece) or piece.holders:
 		return
 	piece.let_go()
-	piece.homing = 0.75
-	piece.goes_to = bench.to_global(Vector3(randf_range(-0.4, 0.4), AnimalBench.TOP + 0.08, randf_range(-0.08, 0.08)))
-	piece.fly(Vector3.UP * 3.0, Vector3(randf_range(-3, 3), randf_range(-3, 3), randf_range(-3, 3)))
+	var to := bench.to_global(Vector3(_free_end(piece), AnimalBench.TOP + 0.10, randf_range(-0.05, 0.05)))
+	var way := to - piece.global_position
+	var side := way.cross(Vector3.UP).normalized()                       # round the cook, on the side where there is nobody
+	var me := kitchen.my_cook().head - piece.global_position
+	piece.fly(Vector3.UP, Vector3(randf_range(-3, 3), randf_range(-3, 3), randf_range(-3, 3)))
+	piece.leap(to, 0.8, side * (0.55 if side.dot(me - way * 0.5) < 0.0 else -0.55))
+
+
+## where along the bench there is most room
+func _free_end(but: Item) -> float:
+	var best := 0.0
+	var most := -1.0
+	for x: float in [-0.42, 0.40, -0.21, 0.19, 0.0]:
+		var p := bench.to_global(Vector3(x, AnimalBench.TOP, 0))
+		var room := 0.6
+		for it in kitchen.items:
+			if it != but and not it.shelved and it.holders.is_empty():
+				var q: Vector3 = it.goal() if it is Limb else it.global_position
+				room = minf(room, q.distance_to(p))
+		if room > most + 0.02:
+			most = room
+			best = x
+	return best
 
 
 ## a piece that was cut from another has its own place in the crust, so it is as done as it is there
