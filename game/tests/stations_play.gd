@@ -22,11 +22,21 @@ func _do(c: String) -> void:
 		"before":                                            # before X Z DEGREES: walks there with whatever is held, 2 m a second
 			var me := k.my_cook()
 			var to := Vector2(float(w[1]), float(w[2]))
+			var left := 7.0
 			while me.place.distance_to(to) > 0.02:
+				left -= get_process_delta_time()
+				if left < 0.0:
+					print("STUCK at ", me.place, " on the way to ", to)
+					break
 				me.place = me.place.move_toward(to, get_process_delta_time() * 2.0)
 				me.yaw = rotate_toward(me.yaw, deg_to_rad(float(w[3])), get_process_delta_time() * 3.0)
 				await get_tree().process_frame
 			me.yaw = deg_to_rad(float(w[3]))
+		"fits":
+			for s: String in Moves.ALL:
+				var h := Moves.at(k).haul(s)
+				if h.holders:
+					print("FITS ", s, " at ", h.on_ground(h.global_transform).origin.snappedf(0.01), " cook ", h.cook().place.snappedf(0.01), " yaw ", roundi(rad_to_deg(h.cook().yaw)), " '", h.fits, "'")
 		"set":
 			for s: String in Moves.ALL:
 				var h := Moves.at(k).haul(s)
@@ -80,7 +90,7 @@ func _places(word: String) -> void:
 		var t := m.stands(s)
 		print("STATION %s %.4f %.4f %.4f %.4f %d" % [s, t.origin.x, t.origin.y, t.origin.z, t.basis.get_euler().y, m.haul(s).holders.size()])
 		var inv := t.affine_inverse()
-		for it in m.haul(s).cargo if m.up.has(s) else m.loose(s):
+		for it in m.haul(s).cargo + m.haul(s).train if m.up.has(s) else m.loose(s):
 			var p := inv * it.global_position
 			print("ON %s %d %s %.4f %.4f %.4f" % [s, it.id, it.kind, p.x, p.y, p.z])
 	var sum := Vector3.ZERO

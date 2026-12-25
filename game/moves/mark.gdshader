@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 // a line drawn with chalk: it has gaps where the ground is rough
 uniform vec4 colour : source_color = vec4(1.0);
+uniform float over = 0.09;
 
 float rnd(vec2 p) {
 	return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 43758.5453);
@@ -9,7 +10,7 @@ float rnd(vec2 p) {
 
 void vertex() {
 	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);           // over whatever leaves and pebbles lie there, not through feet and legs
-	POSITION = PROJECTION_MATRIX * vec4(v.xyz * (1.0 - 0.09 / length(v.xyz)), 1.0);
+	POSITION = PROJECTION_MATRIX * vec4(v.xyz * (1.0 - over / length(v.xyz)), 1.0);
 }
 
 void fragment() {

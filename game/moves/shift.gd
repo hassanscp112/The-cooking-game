@@ -4,9 +4,11 @@ extends Haul
 ## place of that piece. It goes where its cook looks, never off the table, and as high as needed over what stands there.
 
 const LOW := 0.035                           # so high it is over the wood where nothing is in its way,
-const OVER := 0.02                           # and over whatever is,
+const OVER := 0.045                          # and over whatever is, the hands under its rim too,
 const HIGHEST := 0.30                        # but nobody lifts a pot over their head
 const REACH := 1.30                          # so far from its cook it goes, metres: arms are only so long
+const RIM := 0.010                           # the fist closes so far under the upper edge
+const INTO := 0.006                          # and has so much of it inside
 const LEFT := 1.75                           # further away than this nobody carries it: it goes back down where it last fitted
 
 var cart: OnCart
@@ -56,16 +58,34 @@ func _hull() -> PackedVector2Array:
 	return OnCart.outline(cart.line(station))
 
 
-## A hand on each side of it, seen from its cook. A ray looks for the iron or the wood there
+func _line() -> Mark:
+	var m := Mark.new()
+	m.out = 0.022
+	m.wide = 0.026
+	m.over = 0.012                                       # the table is even: whatever stands on it hides the line
+	return m
+
+
+## A hand round its rim on each side, seen from its cook: of a long thing at the ends that look sideways. A ray looks for the iron or the wood there
 func grip_of(c: Cook, side: float) -> Transform3D:
 	_regrip = c.yaw
 	var l := cart.line(station)
 	var right := Basis(Vector3.UP, c.yaw).x * side
+	var out := right
+	var far := 0.0
+	if l.has("round"):
+		far = l.round
+	else:
+		var x := global_basis.x * signf(global_basis.x.dot(right))
+		var z := global_basis.z * signf(global_basis.z.dot(right))
+		var ends: bool = absf(x.dot(right)) * float(l.half.x) > absf(z.dot(right)) * float(l.half.y)
+		out = x if ends else z
+		far = l.half.x if ends else l.half.y
 	var off: Vector2 = l.get("off", Vector2.ZERO)
 	var mid := global_transform * Vector3(off.x, 0, off.y)
-	mid.y = global_position.y + float(l.high) * 0.6
-	var at: Vector3 = mid + right * (l.round if l.has("round") else maxf(l.half.x, l.half.y))
-	var q := PhysicsRayQueryParameters3D.create(mid + right * 0.6, mid, 1)
+	mid.y = global_position.y + maxf(float(l.high) - RIM, float(l.high) * 0.5)
+	var at := mid + out * far
+	var q := PhysicsRayQueryParameters3D.create(mid + out * 0.6, mid, 1)
 	for i in 6:
 		var hit := kitchen.get_world_3d().direct_space_state.intersect_ray(q)
 		if hit.is_empty():
@@ -74,8 +94,8 @@ func grip_of(c: Cook, side: float) -> Transform3D:
 			at = hit.position
 			break
 		q.exclude += [hit.rid]
-	at += right * 0.028
-	return global_transform.affine_inverse() * Grips.round_it(at, Basis(Vector3.UP, c.yaw).z, 0.020, (c.shoulder(side) + Vector3.UP * 0.06 - at).normalized(), side)
+	at -= out * INTO
+	return global_transform.affine_inverse() * Grips.round_it(at, out.cross(Vector3.UP) * side, 0.020, (c.shoulder(side) + out * 0.42 - at).normalized(), side)       # the arm comes from outside, not across the pan
 
 
 ## where on the table its cook looks
@@ -104,6 +124,7 @@ func follow(dt: float) -> void:
 	for p in _hull():
 		var q := turned * Vector3(p.x, 0, p.y)
 		box = box.expand(Vector2(q.x, q.z))
+	want = _round_sticks(want, turned)
 	want = want.clamp(OnCart.TABLE.position - box.position + Vector2.ONE * 0.002, OnCart.TABLE.end - box.end - Vector2.ONE * 0.002)
 	var step := (want - _to) * (1.0 - exp(-11.0 * dt))
 	_to += step.limit_length(2.4 * dt)
@@ -131,11 +152,41 @@ func follow(dt: float) -> void:
 		kitchen.release(c.hands[0])
 
 
+## a ladle leans out of its pot higher than anybody lifts: past it one goes at its side, not through its stick
+func _round_sticks(want: Vector2, turned: Basis) -> Vector2:
+	var l := cart.line(station)
+	var off: Vector2 = l.get("off", Vector2.ZERO)
+	var o := turned * Vector3(off.x, 0, off.y)
+	var low := global_position.y
+	var top := low + float(l.high) + 0.10
+	for it in kitchen.items:
+		if not it.card.get("dips") or it in cargo or it.global_position.distance_squared_to(global_position) > 1.0:
+			continue
+		for s: Dictionary in it.card.solid:
+			if not s.has("bar"):
+				continue
+			var a: Vector3 = it.global_transform * s.bar
+			var b: Vector3 = it.global_transform * s.to
+			if maxf(a.y, b.y) < low or minf(a.y, b.y) > top:
+				continue
+			var p := a.lerp(b, clampf((low - a.y) / (b.y - a.y), 0.0, 1.0)) if absf(b.y - a.y) > 0.01 else a
+			var q := a.lerp(b, clampf((top - a.y) / (b.y - a.y), 0.0, 1.0)) if absf(b.y - a.y) > 0.01 else b
+			var mid := want + Vector2(o.x, o.z)
+			var stick := Geometry2D.get_closest_point_to_segment(mid, Vector2(p.x, p.z), Vector2(q.x, q.z))
+			var d := mid - stick
+			d = d.normalized() if d.length() > 0.004 else Vector2(1, 0)
+			var wide: float = l.round if l.has("round") else absf(turned.x.x * d.x + turned.x.z * d.y) * float(l.half.x) + absf(turned.z.x * d.x + turned.z.z * d.y) * float(l.half.y)
+			var short: float = wide + float(s.r) + 0.015 - mid.distance_to(stick)
+			if short > 0.0:
+				want += d * short
+	return want
+
+
 ## so high it has to be there to go over everything
 func _over(turned: Basis) -> float:
 	var at := Transform3D(turned, Vector3(_to.x, _base.y, _to.y))
 	var top := 0.0
-	for b in cart._touches(station, at, 1 | LAYER, 0.0):
+	for b in cart._touches(station, at, 1 | LAYER, -0.05):
 		var it := b as Item
 		if it and (it in cargo or it is Haul):
 			continue

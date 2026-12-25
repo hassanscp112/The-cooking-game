@@ -6,11 +6,11 @@
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { timeout 150 godot --headless --max-fps 60 --audio-driver Dummy res://tests/stations_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "start; until 2; wait 3; meet begin 2; lift rice; before -3.2 -1.9 60; wait 1; meet air 2; places air; meet air2 2; set; wait .6; meet down 2; places down; meet down2 2; wait 3; meet flour 2; wait .6; places flour; meet flour2 2; lift manqal; before 0.6 1.75 200; wait .8; mark come; until 3; meet late 3; wait 2; places late; meet late2 3; set; wait .8; meet set 3; wait .5; places set; meet set2 3; meet stump 3; wait .6; places stump; meet stump2 3; until 2; wait 1.2; places gone; meet end 2" a &
+play "start; until 2; wait 3; meet begin 2; lift rice; before -3.4 -3.3 200; wait 1; meet air 2; places air; meet air2 2; set; wait .6; meet down 2; places down; meet down2 2; wait 3; meet flour 2; wait .6; places flour; meet flour2 2; lift manqal; before 0.6 1.75 200; wait .8; mark come; until 3; meet late 3; wait 2; places late; meet late2 3; set; wait .8; meet set 3; wait .5; places set; meet set2 3; meet stump 3; wait .6; places stump; meet stump2 3; until 2; wait 1.2; places gone; meet end 2" a &
 sleep 0.5
 play "wait 4.5; join 127.0.0.1; until 2; meet begin 2; meet air 2; wait .3; places air; meet air2 2; meet down 2; wait .5; places down; meet down2 2; lift flour; before 3.1 1.2 -90; wait .5; set; meet flour 2; wait .5; places flour; meet flour2 2; until 3; meet late 3; wait 2; places late; meet late2 3; meet set 3; wait .5; places set; meet set2 3; meet stump 3; wait .6; places stump; meet stump2 3; until 2; wait 1.2; places gone; meet end 2" b &
 sleep 0.5
-play "after come; join 127.0.0.1; until 3; meet late 3; wait 2; places late; meet late2 3; meet set 3; wait .5; places set; meet set2 3; lift mortar; before 3.3 -1.6 -60; wait .8; meet stump 3; wait .6; places stump; meet stump2 3; leave; wait .5" c &
+play "after come; join 127.0.0.1; until 3; meet late 3; wait 2; places late; meet late2 3; meet set 3; wait .5; places set; meet set2 3; lift mortar; before 3.0 -1.9 -30; wait .8; meet stump 3; wait .6; places stump; meet stump2 3; leave; wait .5" c &
 wait
 grep -hE "SCRIPT ERROR|rpc" "$T"/? | sort | uniq -c; grep -hE "^(LIFTED|SET|NO SIDE)" "$T"/?
 python3 - "$T/a" "$T/b" "$T/c" <<'P'
@@ -31,7 +31,7 @@ bad = 0
 def wrong(*a):
     global bad
     bad += 1
-    if bad < 40: print("WRONG", *a)
+    if bad < 12: print("WRONG", *a)
 SWIMS = ("bigladle",)      # it sways in its pot
 for k, n in (("air", 2), ("down", 2), ("flour", 2), ("late", 3), ("set", 3), ("stump", 3), ("gone", 2)):
     have = [x[k] for x in t if k in x]

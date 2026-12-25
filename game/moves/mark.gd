@@ -7,6 +7,9 @@ const GOOD := Color(0.86, 0.82, 0.70, 0.62)
 const BAD := Color(0.80, 0.17, 0.09, 0.72)
 
 var hull: PackedVector2Array
+var wide := WIDE
+var out := 0.06                              # so far round it
+var over := 0.09                             # it is seen through things as thick as this, metres: leaves, pebbles
 var _mat := ShaderMaterial.new()
 var _good := 1.0
 var _shake := 0.0
@@ -17,9 +20,10 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mat.shader = preload("res://moves/mark.gdshader")
 	_mat.render_priority = -10
+	_mat.set_shader_parameter("over", over)
 	material_override = _mat
-	var inner := Geometry2D.offset_polygon(hull, 0.06, Geometry2D.JOIN_ROUND)[0]
-	var outer := Geometry2D.offset_polygon(hull, 0.06 + WIDE, Geometry2D.JOIN_ROUND)[0]
+	var inner := Geometry2D.offset_polygon(hull, out, Geometry2D.JOIN_ROUND)[0]
+	var outer := Geometry2D.offset_polygon(hull, out + wide, Geometry2D.JOIN_ROUND)[0]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for ring: PackedVector2Array in [inner, outer]:

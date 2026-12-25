@@ -106,6 +106,7 @@ func settle() -> void:
 	if led and not _carried:
 		_carried = true
 		_said = false
+		_stood.clear()
 		letting = 0.0
 		_t = 0.0
 		_look = 0.0
@@ -115,7 +116,7 @@ func settle() -> void:
 			_goal = global_transform
 		_up()
 		if mine() and is_instance_valid(cook()) and cook().local:
-			_mark = Mark.new()
+			_mark = _line()
 			_mark.hull = _hull()
 			kitchen.add_child(_mark)
 		Sfx.play("wood_knock", global_position + Vector3.UP * 0.4, 0.6, 0.6)
@@ -148,6 +149,10 @@ func _is_at() -> Transform3D:
 	return moves.stands(station)
 
 
+func _line() -> Mark:
+	return Mark.new()
+
+
 func _hull() -> PackedVector2Array:
 	return moves.up[station].hull
 
@@ -162,8 +167,14 @@ func _set_now(to: Transform3D) -> void:
 
 ## Let go: what stood on it stands on it, wherever the station goes now
 func empty_out() -> void:
-	_stood.clear()
 	for o in cargo:
+		_stood[o] = o.seat
+	super()
+
+
+## the same with a friend's: when their cook leaves the game nobody else says where it all stands
+func unload() -> void:
+	for o in train:
 		_stood[o] = o.seat
 	super()
 
