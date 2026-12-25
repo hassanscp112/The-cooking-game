@@ -1,8 +1,8 @@
 extends HandJob
 ## Kneading the meat in the basin, the way dough is kneaded too: keep pressing and move away and back. Going out the knuckles of both hands sink into it
 ## and push it away from you, coming back the hands open, take the far edge along and lay it over; then it is turned a little. Lumps of fat and onion melt into the meat,
-## and at last it is smooth and sticky. A short press takes a handful out of it, rolled to a ball, for the burgers:
-## Burgers.take_ball(). In a kitchen without them it takes the basin up. By its rim you take the basin always.
+## and at last it is smooth and sticky. A short press takes a handful out of it, rolled to a ball, for whoever of the other foods wants one:
+## `take_ball(basin, where)` in a part of the kitchen. Without one it takes the basin up. By its rim you take the basin always.
 
 const MOUSE := 0.55              # metres for a movement as high as the picture
 const BACK := 0.012              # coming back by this much takes the edge along

@@ -83,7 +83,7 @@ func _over(tip: float, place := Vector3.INF) -> Transform3D:
 	var it := f.hand().held
 	var see := f.cook.facing()
 	var h := Hollow.of(it)
-	var brim := h.brim if h else Vector2(it.round_part(), it.card.solid[0].wall[-1][1] if it.card.solid[0].has("wall") else 0.05)      # wood holds rice, but no soup
+	var brim := h.brim if h else Vector2(it.round_part(), it.card.solid[0].wall[-1][1] if it.card.solid[0].has("wall") else 0.12)      # a sack holds no soup
 	var level: Basis
 	var to: Vector3                                          # which way it runs out
 	if it.kind == "ladle":                                   # rolled over its side, towards you: the stream falls in front of it

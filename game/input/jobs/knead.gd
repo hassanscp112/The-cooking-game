@@ -164,6 +164,8 @@ func _palms(dt: float, firm: float) -> Transform3D:
 
 
 func left(_dt: float) -> Variant:
+	if f._t < 0.15:                                          # it may be only a click, that takes the dough: the other hand waits and sees
+		return null
 	var o := f.other()
 	o.mood = f.hand().mood
 	o.push = f.hand().push

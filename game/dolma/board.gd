@@ -279,9 +279,9 @@ func _process(dt: float) -> void:
 		n += 1
 	view.count(n)
 	if cups:
-		for b: Array in _bits:                               # what comes out flies off the board, to the far side
+		for b: Array in _bits:                               # what comes out flies over the bowls and off the table
 			b[0] += dt
-			var q: Vector3 = b[1] + Vector3(0.10 * (fract_(b[1].x * 37.0) - 0.5), 0.75, -1.05) * float(b[0]) + Vector3.DOWN * 2.7 * float(b[0]) * float(b[0])
+			var q: Vector3 = b[1] + Vector3(0.10 * (fract_(b[1].x * 37.0) - 0.5), 1.6, -1.05) * float(b[0]) + Vector3.DOWN * 3.2 * float(b[0]) * float(b[0])
 			cups.thing(m, Transform3D(Basis(Vector3(0.3, 0.2, 1).normalized(), 1.4 + float(b[0]) * 14.0), q), "core", 0.0, b[2])
 			m += 1
 		_bits = _bits.filter(func(b: Array) -> bool: return b[0] < 0.62)

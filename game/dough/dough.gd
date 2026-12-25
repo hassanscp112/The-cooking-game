@@ -746,6 +746,91 @@ func spin(by: float) -> void:
 
 var _spin := 0.0
 
+# ------------------------------------------------------------ whirled on two fists
+
+const WIDENS := 0.0125           # so much wider with every radian
+var whirl := 0.0                 # radians a second
+var _whirled := 0.0              # how far round, not yet in the net itself
+var _fists := 0.0                # they are so far from its middle. 0: a hand has it by its edge
+
+
+func on_fists(apart: float) -> void:
+	new = false
+	_fists = apart
+
+
+func off_fists() -> void:
+	_fists = 0.0
+
+
+## no thinner than this: smooth, rested dough goes thin, rough dough would tear
+func thinnest() -> float:
+	return lerpf(0.0075, 0.0019, clampf(kneaded - 0.35 * tense, 0.0, 1.0))
+
+
+func _whirls(dt: float) -> void:
+	_whirled += whirl * dt
+	var go := absf(whirl) * dt
+	if go > 0.0:
+		var t := amount() / (PI * radius * radius)
+		var more := WIDENS * go * smoothstep(1.0, 1.5, t / thinnest()) * smoothstep(0.215, 0.19, radius)
+		if more > 0.00001:
+			for i in N:
+				x[i] *= 1.0 + more
+				z[i] *= 1.0 + more
+				h[i] /= (1.0 + more) * (1.0 + more)
+			radius *= 1.0 + more
+			tall /= (1.0 + more) * (1.0 + more)
+			_worn += more * 3.0
+			tense = minf(1.0, tense + more * 0.5)
+			_draws = maxf(_draws, tense * 0.10)
+			_dirty = true
+		if _whirled > 1.5 or _whirled < -1.5:
+			_rounder(0.16)
+			_turn(_whirled)
+			_whirled = 0.0
+			Sfx.play("whoosh", global_position, clampf(absf(whirl) * 0.03, 0.05, 0.30), 0.7 + absf(whirl) * 0.03)
+	whirl *= exp(-(1.1 if holders else 9.0) * dt)
+	if absf(whirl) < 0.2 and _fists == 0.0 or holders.is_empty():
+		_turn(_whirled)
+		_whirled = 0.0
+		whirl = 0.0
+		_new_body()
+	_mat.set_shader_parameter("whirl", Vector2(_whirled, smoothstep(0.5, 9.0, absf(whirl))))
+
+
+## what whirls becomes a circle
+func _rounder(k: float) -> void:
+	var o := N - SPOKES
+	var all := 0.0
+	var far := PackedFloat32Array()
+	for s in SPOKES:
+		far.append(maxf(sqrt(x[o + s] * x[o + s] + z[o + s] * z[o + s]), 0.01))
+		all += far[s] / SPOKES
+	for s in SPOKES:
+		var f := lerpf(1.0, all / far[s], k)
+		for r in RINGS:
+			var i := 1 + r * SPOKES + s
+			var q := lerpf(1.0, f, float(r + 1) / RINGS)
+			x[i] *= q
+			z[i] *= q
+	var ar := _areas()
+	for i in N:
+		h[i] = lerpf(v[i] / ar[i], h[i], 0.5)
+
+
+var _lies_on := 0.0              # 1: on the fists
+
+func _on_hands(dt: float) -> void:
+	var want := 1.0 if _fists > 0.0 else 0.0
+	_lies_on = move_toward(_lies_on, want, dt / 0.25)
+	var flies := smoothstep(0.5, 9.0, absf(whirl))
+	_mat.set_shader_parameter("hang", lerpf(soft(), lerpf(1.7, 0.3, flies), _lies_on))
+	_mat.set_shader_parameter("fists", 0.045 * _lies_on)
+	if holders:
+		var g: Vector3 = holders[0].grip.origin
+		_mat.set_shader_parameter("held_at", g.lerp(Vector3.ZERO, _lies_on))
+
 
 func _turn(by: float) -> void:
 	var c := cos(by)
@@ -1167,7 +1252,14 @@ func under_pin(a: Vector3, b: Vector3) -> float:
 
 ## held by its edge it hangs down: this is how far below the hand its lowest point is
 func hangs() -> float:
-	return HANG * pow(1.85 * radius, 2.0) * _sag
+	var bow := maxf(2.0 * soft() * _sag, 0.02)
+	var turn := minf(bow * 1.85 * radius, 1.42)
+	return (1.0 - cos(turn)) / bow + (1.85 * radius - turn / bow) * sin(turn)
+
+
+## how far it bends when it is lifted: a lump a little, a thin sheet like a cloth
+func soft() -> float:
+	return lerpf(HANG, 4.6, smoothstep(0.016, 0.005, tall))
 
 
 func wide() -> float:
@@ -1282,6 +1374,10 @@ func _process(dt: float) -> void:
 		_mat.set_shader_parameter("sag", _sag)
 		if holders:
 			_mat.set_shader_parameter("held_at", holders[0].grip.origin)
+	if holders or _lies_on > 0.0 or _sag > 0.01:
+		_on_hands(dt)
+	if whirl != 0.0 or _whirled != 0.0:
+		_whirls(dt)
 	if bend and bend.held and bend.has("want") and absf(bend.want - bend.by) > 0.0002:      # a friend's hand, told ten times a second
 		bend.by = lerpf(bend.by, bend.want, 1.0 - exp(-18.0 * dt))
 		_dirty = true

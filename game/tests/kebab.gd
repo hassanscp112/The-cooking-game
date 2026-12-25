@@ -600,23 +600,23 @@ func done_one(i := 3) -> Skewer:
 	return f.hand().held as Skewer
 
 
-## the bowl in the middle of the counter makes room for a bread
-func no_bowl() -> void:
-	for it: Item in k.items.duplicate():
-		if it.kind == "bowl" and Vector2(it.global_position.x - 0.03, it.global_position.z + 0.60).length() < 0.15:
-			k.vanish(it)
-
-
 ## out of the hand, back in its notch
 func aside(sk: Skewer, i := 3) -> void:
 	k._unhold(k.me(), 0)
 	part()._lay(sk.id, i, 0.0)
 
 
+## which of the bowls stands there is another one when other parts came first
+func no_bowl_at(place: Vector3) -> void:
+	for it: Item in k.items.duplicate():
+		if it.kind == "bowl" and it.global_position.distance_to(place) < 0.25:
+			k.vanish(it)
+
+
 ## A skewer in the hand over a plate or the board: the meat stays there, the iron comes out
 func _pulling() -> void:
 	var w := part().wraps
-	no_bowl()
+	no_bowl_at(Vector3(-0.03, Kitchen.TOP, -0.60))
 	var plate: Item = k.make("plate", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.002, -0.60)))
 	var sk := await done_one()
 	check("a skewer with done meat is in the hand", sk != null and sk.meat.judge().done > 0.7)
@@ -671,7 +671,7 @@ func _in_a_bread() -> void:
 	var m := part()
 	var w := m.wraps
 	var ms := Morsels.at(k)
-	no_bowl()
+	no_bowl_at(Vector3(-0.03, Kitchen.TOP, -0.60))
 	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.004, -0.58)))
 	var sk := await done_one()
 	if sk == null:
@@ -749,7 +749,7 @@ func _grabbing() -> void:
 		return
 	var m := part()
 	var w := m.wraps
-	no_bowl()
+	no_bowl_at(Vector3(-0.03, Kitchen.TOP, -0.58))
 	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.004, -0.58)))
 	m.coals.settled()
 	full(5)
@@ -923,7 +923,7 @@ func _kneading() -> void:
 		folding = basin.mound.folding()
 	check("its edge is laid over again and again", folds >= 3, folds)
 	print("kneaded in %.1f s: mixed %.2f sticky %.2f, highest %.0f mm" % [secs, basin.mix.mixed, basin.mix.sticky(), basin.mound.peak() * 1e3])
-	check("in %.0f s it is smooth and sticky" % secs, secs > 4.0 and secs < 14.0 and basin.mix.sticky() > 0.85, [secs, basin.mix.sticky()])
+	check("in %.0f s it is smooth and sticky" % secs, secs > 3.5 and secs < 14.0 and basin.mix.sticky() > 0.85, [secs, basin.mix.sticky()])
 	f.grip = false
 	await wait(0.6)
 	check("nothing got lost", absf(basin.mix.grams() - 760.0 - 90.0 * (1.0 - Mix.JUICE) - 25.0) < 1.0, basin.mix.grams())

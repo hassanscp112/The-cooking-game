@@ -42,6 +42,11 @@ func _ready() -> void:
 		RenderingServer.multimesh_set_physics_interpolated(m.multimesh.get_rid(), false)
 
 
+## see VegView
+func no_shade() -> void:
+	leaves.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func count(n: int) -> void:
 	leaves.multimesh.visible_instance_count = n
 	stuff.multimesh.visible_instance_count = n

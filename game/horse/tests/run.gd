@@ -96,6 +96,15 @@ func _visit(kind: String) -> void:
 	var h := s.visit.horse
 	var nums := Tests.Numbers.new(h)
 	var seen := {rope = 0.0, near = INF, lag = 0.0, wall = INF, parked = INF}
+	var gates := {}                                              # name -> [where, the gate, how far it stood open at the least while the horse was in it]
+	for d: Dictionary in Clearing.camp().gates:
+		gates[d.name] = [Vector2(d.at[0], d.at[2]), main.find_child("Way_" + d.name, true, false), INF]
+	var through := func() -> void:
+		for w: Array in gates.values():
+			for z: float in [-1.3, 0.0, 0.9]:                        # nose, middle, tail
+				var p := h.position + Basis(Vector3.UP, h.yaw) * Vector3(0, 0, z)
+				if Vector2(p.x, p.z).distance_to(w[0]) < 2.4:
+					w[2] = minf(w[2], w[1].open)
 	var secs := 0.0
 	var look := func() -> void:
 		nums.look()
@@ -109,6 +118,7 @@ func _visit(kind: String) -> void:
 				seen.wall = minf(seen.wall, Vector2(r[0], r[1]).distance_to(Vector2(p.x, p.z)) - r[2])
 	while s.visit and s.visit.stage == "coming" and secs < 40.0:
 		look.call()
+		through.call()
 		await get_tree().process_frame
 		secs += 1.0 / 60.0
 	seen.parked = h.position.distance_to(Places.at("guest_horse").origin)
@@ -123,6 +133,7 @@ func _visit(kind: String) -> void:
 	var out := 0.0
 	var took := -1.0
 	while s.visit and out < 60.0:
+		through.call()
 		if is_instance_valid(t):
 			look.call()
 		else:
@@ -134,6 +145,7 @@ func _visit(kind: String) -> void:
 		await get_tree().process_frame
 		out += 1.0 / 60.0
 	check("%s takes it along" % kind, s.visit == null and took > 0.0, "rope after %.1f s, gone after %.1f s" % [took, out])
+	check("both gates stand open while it goes through", gates.East[2] > 0.95 and gates.East[2] < INF and gates.West[2] > 0.95 and gates.West[2] < INF, [gates.East[2], gates.West[2]])
 	check("the place is free again", k.blocks.size() == blocks)
 	check("the rope is long enough", seen.rope < Visit.ROPE * 1.12, "%.2f m at most, horse %.1f m behind at most" % [seen.rope, seen.lag])
 	check("it walks into nobody", seen.near > 0.55, "%.2f m" % seen.near)
@@ -150,7 +162,10 @@ func _late_friend() -> void:
 	var told: Array = bytes_to_var(var_to_bytes(s.pack()))
 	s.unpack(told)
 	check("it comes from where it was", s.visit.horse.position.distance_to(was) < 0.05 and s.visit.stage == "coming" and s.visit.look == "grey")
-	await wait(12.0)
+	var secs := 0.0
+	while s.visit.stage == "coming" and secs < 40.0:
+		await get_tree().process_frame
+		secs += 1.0 / 60.0
 	check("and gets to its place", s.visit.stage == "here" and s.visit.horse.position.distance_to(Places.at("guest_horse").origin) < 0.12, s.visit.stage)
 	told = bytes_to_var(var_to_bytes(s.pack()))
 	s.unpack(told)

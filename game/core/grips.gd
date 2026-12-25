@@ -274,7 +274,7 @@ static func _place(g: Dictionary, s: float, near: Vector3, arm: Vector3) -> Tran
 		if s < 0:
 			back.x = -back.x
 		var y := (back - u * back.dot(u)).normalized()
-		var dg := deg_to_rad(float(g.diag))
+		var dg := deg_to_rad(float(g.get("diag", -16.0)))
 		var v := y.cross(u)
 		var x := -s * cos(dg) * u - sin(dg) * v
 		var z := -sin(dg) * u + s * cos(dg) * v

@@ -21,6 +21,7 @@ uniform float staves = 0.0;             // a wooden vessel: so many boards round
 uniform vec2 boards = vec2(1.0, 0.0);   // and which way the ones in its bottom lie
 uniform vec4 eyes[16];                  // x, y, size, 0: golden eyes of fat
 uniform int eye_count = 0;
+uniform float golden = 0.0;             // there is real oil on it, not only what broth has
 uniform float thick = 0.2;
 uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
 uniform float shine = 1.0;               // how much of the lantern or the fire is mirrored in it
@@ -94,7 +95,8 @@ void fragment() {
 		n.xz += d / s * in_it * 0.18;
 	}
 	col = mix(col, col * vec3(1.65, 1.45, 1.0) + vec3(0.060, 0.032, 0.002), gold * 0.45);
-	col = mix(col, col * 0.78, line);
+	col = mix(col, mix(col, vec3(0.80, 0.54, 0.040), 0.75) * 1.05, gold * golden * 0.9);
+	col = mix(col, col * (0.78 - 0.16 * golden), line);
 	float stiff = smoothstep(0.55, 0.72, thick);
 	if (stiff > 0.0) {
 		vec2 q = p * wide * 105.0 + 40.0;
@@ -120,7 +122,7 @@ void fragment() {
 		float gap = mix(abs(fract(dot(h, boards) / 0.046) - 0.5), abs(fract(atan(h.y * boards.x - h.x * boards.y, dot(h, boards)) / TAU * staves) - 0.5), side);
 		vec3 under = pot * mix(1.0, 1.0 - 0.65 * smoothstep(0.40, 0.48, gap), step(0.5, staves));
 		float turned = abs(fract(length(h) / 0.017) - 0.5) * 2.0;      // no boards: the rings from turning it
-		under *= 1.0 + (1.0 - step(0.5, staves)) * (0.75 - 0.45 * smoothstep(0.62, 0.95, turned) * (1.0 - side));
+		under *= 1.0 + (1.0 - step(0.5, staves)) * (0.75 - 0.45 * (1.0 - 0.8 * smoothstep(0.03, 0.08, depth)) * smoothstep(0.62, 0.95, turned) * (1.0 - side));
 		under *= mix(0.80, 1.05, side) * (1.0 - 0.35 * smoothstep(0.75, 1.0, length(h) / wide) * (1.0 - side));
 		if (bed > 0.0 && side < 0.5) {
 			under = bed_colour * (0.16 + 0.62 * texture(grains, h / 0.175).r);
@@ -131,7 +133,7 @@ void fragment() {
 		under *= 1.0 + mix(1.4, 0.5, stain) * smoothstep(0.54, 0.66, wink);
 		vec3 gone = exp(-(way + down * 0.5) * vec3(4.2, 2.6, 3.0) / whirls);      // a big pot would be a black hole
 		// a clay pot is red: without some blue-green of its own, and more of it the deeper it is, water in there looks like soup
-		vec3 through = mix(under * gone, vec3(dot(under, vec3(0.30, 0.55, 0.15))) * vec3(0.58, 1.04, 1.34) * gone, 0.66);
+		vec3 through = mix(under * gone, vec3(dot(under, vec3(0.30, 0.55, 0.15))) * vec3(0.58, 1.04, 1.34) * gone, bed > 0.0 && side < 0.5 ? 0.26 : 0.66);      // on white rice it needs less
 		through += vec3(0.060, 0.150, 0.235) * (1.0 - gone * 0.55);
 		// that blue-green and a golden broth would make olive: what has a colour of its own is a stained glass instead, darker the deeper it is
 		// dark yellow looks green, so a golden one is kept light and a little redder. Tea must not be: it would look like juice
