@@ -749,7 +749,7 @@ func _done(n: int, x: float, all_eaten: bool, stays: int) -> void:
 			kitchen.remove_item(o.id)
 	var place := Vector3(x, Traveler.COUNTER + 0.002 + (Ware.below(b) if b else 0.0), PUT_Z)
 	t.bring_back(Traveler.before(place), place)
-	while is_instance_valid(t) and t._holding:
+	while is_instance_valid(t) and (t._holding or t.state == "giving"):      # a child lets go of it first and then climbs down
 		await get_tree().process_frame
 	if not is_instance_valid(t) or t.state != "gave":        # somebody took it out of its hands
 		return

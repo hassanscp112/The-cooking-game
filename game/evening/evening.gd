@@ -13,8 +13,10 @@ signal judged(n: int, dish: Dictionary, verdict: Dictionary)      # only on the 
 signal paid(coins: int)                                           # they are in the jar; everywhere
 signal pages_changed                                              # a new page, a new name, or another cart; everywhere
 
-const SPOTS := [-0.05, 0.30, -0.40, 0.65, -0.75]                  # where slips stand on the counter, the best place first
-const SLIP_Z := 0.62
+const SPOTS := [-0.112, 0.232, -0.456, 0.576, -0.80, 0.06, -0.284, 0.404, -0.628, 0.748]      # where slips stand in the rail, the best place first; the second half only fills the gaps
+const SLIP_Z := 0.725                                             # the rail runs along the counter's front edge
+const RAIL := Vector3(-0.005, Kitchen.TOP, SLIP_Z - 0.047)
+const SERVE_Z := 0.58                                             # here one puts the bowls down, in front of the slips
 const BESIDE := 0.34                                              # a bowl this near to a slip is meant for whoever wrote it
 const JAR := Vector3(-0.97, Kitchen.TOP, 0.59)                     # where it stands at first, and comes back to when it falls
 const JAR_ID := 39600
@@ -55,6 +57,11 @@ func _ready() -> void:
 	papers.evening = self
 	papers.name = "Papers"
 	add_child(papers)
+	var rail := Paint.part(Papers.MODEL, "Rail")
+	rail.material_override = Paint.mat("res://evening/art/rail.png")
+	rail.position = RAIL
+	add_child(rail)
+	kitchen.strips.append(Rect2(RAIL.x - 0.89, RAIL.z - 0.018, 1.78, 0.09))
 	purse.kitchen = kitchen
 	purse.jar = kitchen.make("jar", JAR_ID, Transform3D(Basis(Vector3.UP, 0.30), JAR))      # its tag towards the middle, where the cooks are
 	purse.name = "Purse"
@@ -287,11 +294,10 @@ func _slip(n: int, say: String, by: String, spot: int, page_asked := "", draws :
 		Sketch.ahead(d)
 
 
-## its written side looks at the cooks, each a little askew
+## in the rail, its written side looks at the cooks, each a little askew
 func slip_place(n: int) -> Transform3D:
 	var i: int = slips.get(n, {}).get("spot", 0)
-	var askew := 0.16 * sin(n * 2.7 + i)
-	return Transform3D(Basis(Vector3.UP, askew + SPOTS[i] * 0.22), Vector3(SPOTS[i], Kitchen.TOP + 0.001, SLIP_Z))
+	return Transform3D(Basis(Vector3.BACK, 0.035 * sin(n * 2.7 + i)), Vector3(SPOTS[i], Kitchen.TOP + 0.008, SLIP_Z))
 
 
 func paper_of(n: int) -> MeshInstance3D:
@@ -323,16 +329,31 @@ func lay_slip(n: int) -> void:
 func meant_for(n: int, bowl: Item) -> bool:
 	if not on:
 		return true
+	var best := whose(bowl.global_position)
+	return best < 0 or best == n
+
+
+## whoever wrote the slip that this place is in front of, or -1. Not somebody who has eaten already
+func whose(at: Vector3) -> int:
 	var best := -1
 	var least := BESIDE
 	for m: int in slips:
-		if not _seen.get(m, {}).get("slip", false) or slips[m].has("verdict"):
+		if not _seen.get(m, {}).get("slip", false) or slips[m].has("eats"):
 			continue
-		var d := Vector2(bowl.global_position.x - SPOTS[slips[m].spot], bowl.global_position.z - SLIP_Z).length()
+		var d := Vector2(at.x - SPOTS[slips[m].spot], at.z - SERVE_Z).length()
 		if d < least:
 			least = d
 			best = m
-	return best < 0 or best == n
+	return best
+
+
+## a cook points at a slip with food in the hand: it goes before that slip. INF: this isn't food, or no slip
+func goes_to(it: Item) -> Vector3:
+	var n := papers.pointed() if on else -1
+	var g := guests()
+	if n < 0 or slips[n].has("eats") or g == null or not g._good(it):
+		return Vector3.INF
+	return Vector3(SPOTS[slips[n].spot], Kitchen.TOP, SERVE_Z - 0.08)
 
 
 ## It has the bowl, or whatever it is: once, on the host. Empty: nobody judges here, look at the food yourself
@@ -689,7 +710,7 @@ func begin() -> void:
 	on = true
 	dark = false
 	gifts.begin(c.get("gifts", {}), same)
-	coins = c.get("coins", 0) + (0 if purse.heaps else c.get("lying", 0))
+	coins = c.get("coins", 0) + (0 if purse.heaps else c.get("lying", 0)) + (0 if same else gifts.back)
 	today = c.get("today", {meals = 0, coins = 0}).duplicate()
 	_chalk()
 	recent.assign(c.get("recent", []))

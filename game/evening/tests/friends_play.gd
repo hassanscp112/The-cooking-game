@@ -110,6 +110,7 @@ func _do(c: String) -> void:
 			if w.size() > 2:
 				_evening().gifts.bring(_evening().gifts.room(), w[2])
 			g.next_kind = w[1]
+			g.next_kids = []
 			g.call_one(w[2] if w.size() > 2 else "")
 			g.next_kind = ""
 		"serve":
@@ -128,6 +129,7 @@ func _do(c: String) -> void:
 			var e := _evening()
 			var p: Dictionary = e.pages[-1]
 			e.guests().next_kind = w[1]
+			e.guests().next_kids = []
 			var n := e.guests().call_one()
 			e.guests().next_kind = ""
 			var spot := e._free_spot()
@@ -136,6 +138,7 @@ func _do(c: String) -> void:
 		"child":                                             # somebody comes with a child's slip: child KIND WISH, see Kids.ALL
 			var e := _evening()
 			e.guests().next_kind = "sleeper"
+			e.guests().next_kids = []
 			var n := e.guests().call_one()
 			e.guests().next_kind = ""
 			var wish: Dictionary = Kids.ALL[w[2]]

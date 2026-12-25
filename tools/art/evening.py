@@ -1,7 +1,7 @@
 """What the evening needs on the counter: the slips, the coins and the clay jar they go into.
    python3 tools/art/evening.py SCANS_DIR game/evening/art
-Metres, Y up. The jar stands on its zero; a coin lies on its zero, the spoon up; the slip stands on its zero like a little roof,
-the written side looks to -Z, where the cooks are.
+Metres, Y up. The jar stands on its zero; a coin lies on its zero, the spoon up; a slip leans over its zero in the
+groove of the rail, the written side looks to -Z, where the cooks are.
 Nothing here may look like a cross, and no coin has a head on it."""
 import math
 import os
@@ -155,7 +155,7 @@ save(np.vstack([coin, np.broadcast_to(cop.mean((0, 1)) * .72, (8, S, 3))]), 'coi
 # ---------------------------------------------------------------- shapes
 
 g = Glb()
-g.material('Coin'), g.material('Jar'), g.material('Written'), g.material('Paper'), g.material('Rope'), g.material('Tag')
+g.material('Coin'), g.material('Jar'), g.material('Written'), g.material('Paper'), g.material('Rope'), g.material('Tag'), g.material('Rail')
 
 
 def flat(name, tris, uv, mat):
@@ -260,29 +260,52 @@ quad(C[(1, 1, 0)], C[(1, -1, 0)], C[(1, -1, 1)], C[(1, 1, 1)], edge_)
 quad(C[(-1, 1, 1)], C[(-1, -1, 1)], C[(-1, -1, 0)], C[(-1, 1, 0)], edge_)
 flat('Tag', box, buv, 5)
 
-# the slip: folded once, stands by itself, a little warped
-wide, long_, lean = .090, .125, math.radians(64)
+# the slip: one sheet that leans in the rail, a little warped. Its top is over its zero, its foot 5 cm nearer to the cooks. 256 to 180, like paper.png
+wide, long_, lean = .076, .1069, math.radians(64)
 cols = 4
 front, fuv, rest, ruv = [], [], [], []
-def pt(i, j, side):
-    """i along the fold 0..cols, j 0 fold 1 foot"""
-    x_ = (i / cols * 2 - 1) * wide
-    bow = .006 * math.sin(i / cols * math.pi + .4) * j
-    return np.array([x_ * (1 - .02 * j * side), long_ * math.sin(lean) * (1 - j) + .0005, side * (long_ * math.cos(lean) * j + bow)])
+def pt(i, j):
+    """i along the top 0..cols, j 0 top 1 foot"""
+    bow = .004 * math.sin(i / cols * math.pi + .4) * (1 - j)               # the foot is straight, it stands in the groove
+    return np.array([(i / cols * 2 - 1) * wide, long_ * math.sin(lean) * (1 - j) + .0005, -long_ * math.cos(lean) * j - bow])
 for i in range(cols):
-    for side in (-1, 1):
-        a, b, c_, d_ = pt(i, 0, side), pt(i + 1, 0, side), pt(i, 1, side), pt(i + 1, 1, side)
-        # seen from the cooks (-Z) x runs to the left
-        u0, u1 = 1 - i / cols, 1 - (i + 1) / cols
-        out = [[a, b, d_], [a, d_, c_]] if side == 1 else [[b, a, c_], [b, c_, d_]]
-        out_uv = [[(u0, 0), (u1, 0), (u1, 1)], [(u0, 0), (u1, 1), (u0, 1)]] if side == 1 else [[(u1, 0), (u0, 0), (u0, 1)], [(u1, 0), (u0, 1), (u1, 1)]]
-        out = [[t_[0], t_[2], t_[1]] for t_ in out]
-        out_uv = [[t_[0], t_[2], t_[1]] for t_ in out_uv]
-        (front if side == -1 else rest).extend(out), (fuv if side == -1 else ruv).extend(out_uv)
-        inn = [[t_[0], t_[2], t_[1]] for t_ in out]
-        rest.extend(inn), ruv.extend([[t_[0], t_[2], t_[1]] for t_ in out_uv])
+    a, b, c_, d_ = pt(i, 0), pt(i + 1, 0), pt(i, 1), pt(i + 1, 1)
+    u0, u1 = 1 - i / cols, 1 - (i + 1) / cols                              # seen from the cooks (-Z) x runs to the left
+    front.extend([[b, d_, c_], [b, c_, a]]), fuv.extend([[(u1, 0), (u1, 1), (u0, 1)], [(u1, 0), (u0, 1), (u0, 0)]])
+rest = [[t_[0], t_[2], t_[1]] for t_ in front]
+ruv = [[t_[0], t_[2], t_[1]] for t_ in fuv]
 flat('Written', front, fuv, 2)
 flat('Blank', rest, ruv, 3)
+
+# the rail they stand in: one batten along the counter's front edge, with a saw cut in it. Its zero is the middle of the groove, on the counter
+half, cuts = .88, 6
+prof = [(-.015, .0), (-.0155, .013), (-.0115, .0185), (-.0030, .0190), (-.0012, .0085), (.0016, .0085), (.0030, .0215), (.0120, .0225), (.0170, .0180), (.0170, .0)]
+way = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.array(prof), axis=0).T))]) / .11
+rail, railuv = [], []
+def bar(i, k):
+    x_ = half * (i / cuts * 2 - 1)
+    z_, y_ = prof[k]
+    knife = .0011 * math.sin(i * 2.6 + k * 1.3) * (y_ > .012)              # a knife made it, no machine
+    return np.array([x_ + (.004 * math.sin(k * 2.1) if i in (0, cuts) else 0), y_ + knife, z_ + knife * .7])
+for i in range(cuts):
+    for k in range(len(prof) - 1):
+        a, b, c_, d_ = bar(i, k), bar(i + 1, k), bar(i, k + 1), bar(i + 1, k + 1)
+        rail.extend([[a, d_, b], [a, c_, d_]])
+        u0, u1 = i / cuts * 8, (i + 1) / cuts * 8
+        railuv.extend([[(u0, way[k]), (u1, way[k + 1]), (u1, way[k])], [(u0, way[k]), (u0, way[k + 1]), (u1, way[k + 1])]])
+for i, turn in ((0, 1), (cuts, 0)):                                        # its two ends, one half before the groove and one behind it
+    for part in ((0, 1, 2, 3, 4), (5, 6, 7, 8, 9)):
+        c3 = [bar(i, k) for k in part]
+        if part[0] == 0:
+            c3.append(np.array([c3[-1][0], 0, c3[-1][2]]))
+        else:
+            c3.insert(0, np.array([c3[0][0], 0, c3[0][2]]))
+        for k in range(1, len(c3) - 1):
+            t_ = [c3[0], c3[k], c3[k + 1]]
+            rail.append(t_ if turn else [t_[0], t_[2], t_[1]]), railuv.append([(.1, .1), (.3, .1), (.3, .3)])
+flat('Rail', rail, railuv, 6)
+wood = scans.small(scans.grade(scans.read(os.path.join(SCANS, 'wood_beam-rough'), (0, 0, 1, .25)), .62, 1.05, (1.06, .97, .86)), 256)
+save(wood[:64], 'rail.png')
 g.save(os.path.join(OUT, 'evening.glb'))
-for n_, m in zip(['Coin', 'Jar', 'Rope', 'Tag', 'Written', 'Blank'], g.j['meshes']):
+for n_, m in zip(['Coin', 'Jar', 'Rope', 'Tag', 'Written', 'Blank', 'Rail'], g.j['meshes']):
     print(m['name'], g.j['accessors'][m['primitives'][0]['indices']]['count'] // 3, 'triangles')
