@@ -49,6 +49,7 @@ var _touched := 0                # when it was last pressed
 var _swap := 1.0                       # 0..1 how far it has
 var _worn := 0.0                       # how much was done to the skin since
 var kneaded := 0.0               # 0 rough and shaggy .. 1 smooth and springy
+var floury := 0.0                # 0 its underside sticks .. 1 it lies on flour and slides
 var bend := {}                   # an edge that is being laid over: way (to that edge, from the middle), far (how far out it was), by (how far it came back), lies 0..1
 var _gh := PackedFloat32Array()  # the shape as a grid: height, how much of a square is dough, and its picture
 var _gw := PackedFloat32Array()
@@ -673,6 +674,13 @@ func _net_over(w: Vector2, fold: float) -> PackedVector2Array:
 			for k in SPOKES * 2:
 				soft[k] = far[k] * 0.4 + (far[(k + 1) % (SPOKES * 2)] + far[(k + SPOKES * 2 - 1) % (SPOKES * 2)]) * 0.3
 			far = soft.duplicate()
+		var all := 0.0
+		for q in soft:
+			all += q / soft.size()
+		var tower := pow(before / (PI * all * all * all) / 1.1, 0.3333)      # folded and folded again without a rest: it can't pile up endlessly
+		if tower > 1.0:
+			for k in SPOKES * 2:
+				soft[k] *= tower
 	var i := 0
 	for r in RINGS + 1:
 		for s in (1 if r == 0 else SPOKES):
@@ -951,7 +959,9 @@ func _physics_process(dt: float) -> void:
 				_even(0.10 * _spring)
 				_spring *= 0.95
 			_dirty = true
-		if _calm == 0:
+		if _calm == 0 and tall > pow(amount(), 0.3333) * 0.8:      # a tower can't stand
+			_calm = 20
+		elif _calm == 0:
 			_recentre()
 			_new_body()
 
