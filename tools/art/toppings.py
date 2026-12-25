@@ -153,7 +153,7 @@ def lump():
                 continue
             T.append(q)
             V.append([put(MOZZ, .5 + d[0] * .45, .5 + d[2] * .45) for d in tri])
-    add('Mozzarella', *flipped(T, V, lambda m: m - np.array([0, .005, 0])), crease=.72)
+    add('Mozzarella', *flipped(T, V, lambda m: m - np.array([0, .005, 0])), crease=.30)
 
 
 lump()

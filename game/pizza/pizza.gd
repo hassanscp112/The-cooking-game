@@ -686,9 +686,8 @@ func rest(o: Item) -> Transform3D:
 	var d1 := top(p - f1 * h1)
 	var u2 := top(p + f2 * h2)
 	var d2 := top(p - f2 * h2)
-	var s1 := clampf((u1 - d1) / (2.0 * h1), -0.42, 0.42)
-	var s2 := clampf((u2 - d2) / (2.0 * h2), -0.42, 0.42)
-	var up := Vector3(-s1 * f1.x - s2 * f2.x, 1.0, -s1 * f1.y - s2 * f2.y).normalized()
+	var lean := Vector2((u1 - d1) / (2.0 * h1), (u2 - d2) / (2.0 * h2)).limit_length(0.29)          # it is soft: it gives rather than stand on its edge
+	var up := Vector3(-lean.x * f1.x - lean.y * f2.x, 1.0, -lean.x * f1.y - lean.y * f2.y).normalized()
 	var mean := (u1 + d1 + u2 + d2) * 0.25
 	var over := maxf(0.0, maxf(t0 - mean, maxf(absf(u1 + d1) * 0.5 - mean, (u2 + d2) * 0.5 - mean)))
 	b = Basis(Quaternion(Vector3.UP, up)) * b

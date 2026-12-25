@@ -39,6 +39,7 @@ const ALL := {
 	aubergine = {tastes = {savoury = 1.5}, raw = {bitter = 3.0}, secs = 40.0, wet = 70.0, soaks = 45.0},
 	zucchini = {tastes = {sweet = 1.5}, secs = 25.0, lasts = 2.0, wet = 85.0, soaks = 10.0},
 	cucumber = {tastes = {fragrant = 1.0}, secs = 25.0, wet = 90.0, fresh = true},
+	sujuk = {tastes = {savoury = 9.0, salt = 2.2, spicy = 3.5, fragrant = 3.0}, secs = 70.0, lasts = 3.0, fat = 30.0, wet = 45.0, fills = 2.2, fresh = true},
 	black_olives = {tastes = {salt = 2.4, savoury = 4.0, bitter = 1.5, fragrant = 1.0}, secs = 40.0, lasts = 6.0, fat = 14.0, wet = 60.0, fresh = true},
 	green_olives = {tastes = {salt = 2.8, sour = 2.0, bitter = 2.0, savoury = 2.0}, secs = 40.0, lasts = 6.0, fat = 12.0, wet = 65.0, fresh = true},
 	corn = {tastes = {sweet = 6.0}, secs = 20.0, lasts = 4.0, wet = 65.0, fills = 1.8, gives = 0.3, fresh = true},

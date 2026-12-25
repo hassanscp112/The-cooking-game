@@ -47,8 +47,9 @@ static func in_hand(kind: String, step: int, steps: int) -> ArrayMesh:
 			_heaps[key] = Shreds.heap(0.040 * pow(part, 0.38), 0.030 * pow(part, 0.38), 5 + 4 * step, 4)
 		else:                                                    # so many as really are in it, but the lowest are left out
 			var ml: float = k.full * part
-			var many := mini(ceili(ml / ((k.ml[0] + k.ml[1]) * 0.5)), 34)
-			var wide := clampf(0.021 * pow(ml, 0.20), 0.014, 0.038)
+			var many := ceili(ml / ((k.ml[0] + k.ml[1]) * 0.5))
+			var wide := clampf(sqrt(many) * float(k.r) * 0.9, 0.013, 0.038)
+			many = mini(many, 34)
 			_heaps[key] = Shreds.heap(wide, wide * 0.55, many, 3 + step, shape(kind), shade(kind))
 	return _heaps[key]
 

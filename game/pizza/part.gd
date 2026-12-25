@@ -15,6 +15,19 @@ var cards := {
 	corn = HANDFUL,
 	basil = HANDFUL_LIGHT,
 	mozzarella = HANDFUL,
+	sujuk = {model = "Sujuk", file = "res://pizza/sujuk.glb", mass = 0.21, sound = "soft", solid = [{bar = Vector3(0.003, 0.0185, 0.084), to = Vector3(0.003, 0.0185, -0.084), r = 0.0182}],
+		grips = [{bar = Vector3(0.005, 0.0185, 0.05), to = Vector3(0.005, 0.0185, -0.05), r = 0.0182, back = Vector3(0, 1, 0), diag = 74.0, any = true}], food = true, goes_in = true, palm = 14.0},
+}
+## a dried beef sausage, to be sliced
+var foods := {
+	sujuk = {axis = 2, hard = 0.005, skins = 1, snap = 1.0, glide = 0.62, saw = false, opens = 0.05, falls = 0.9, out = Color(0.66, 0.20, 0.07), juice = 0.32, density = 1020.0, spray = 0.0, sound = "dense",
+		browns = 0.75, dark = Color(0.24, 0.085, 0.045), light = Color(0.74, 0.42, 0.22), paint = "res://pizza/sujuk.png"},
+}
+var shapes := {
+	sujuk = {from = -0.1024, to = 0.1024, volume = 2.048e-04, spine = [Vector3(0.0000, 0.0185, 0.0182), Vector3(0.0012, 0.0185, 0.0182), Vector3(0.0023, 0.0185, 0.0182), Vector3(0.0034, 0.0185, 0.0182), Vector3(0.0043, 0.0185, 0.0182), Vector3(0.0050, 0.0185, 0.0182), Vector3(0.0055, 0.0185, 0.0182), Vector3(0.0057, 0.0185, 0.0182), Vector3(0.0057, 0.0185, 0.0182), Vector3(0.0055, 0.0185, 0.0182), Vector3(0.0050, 0.0185, 0.0182), Vector3(0.0043, 0.0185, 0.0182), Vector3(0.0034, 0.0185, 0.0182), Vector3(0.0023, 0.0185, 0.0182), Vector3(0.0012, 0.0185, 0.0182), Vector3(0.0000, 0.0185, 0.0182)]},
+}
+var crates := {
+	sujuk = {rack = Vector2(2, 2)},
 }
 var drinks := {
 	tomato_sauce = {colour = Color(0.80, 0.21, 0.07), tint = 7.0, thick = 0.75, fat = 0.25, cloud = 1.0},

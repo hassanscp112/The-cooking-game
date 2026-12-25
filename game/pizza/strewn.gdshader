@@ -60,7 +60,8 @@ void fragment() {
 	float shine = 0.35 + 0.55 * cooked;
 	EMISSION = c * oven_light(at, face, TIME) + vec3(1.0, 0.66, 0.34) * oven_glint(at, face, CAMERA_POSITION_WORLD) * shine * 0.6;
 	ALBEDO = c * mix(1.0, 0.25, min(1.0, burns * 1.2)) * mix(0.70, 1.0, smoothstep(0.0, 0.4, high));
-	SPECULAR = 0.5 * shine * (1.0 - 0.8 * soft.x) * (1.0 - 0.6 * soft.y * (1.0 - gone));
-	ROUGHNESS = 0.38;
+	NORMAL = normalize(NORMAL + (vec3(speck, texture(spots, UV * 5.0 + own + 0.13).b, 0.5) - 0.5) * 0.5);          // wet, but never one flat mirror
+	SPECULAR = 0.26 * shine * (1.0 - 0.8 * soft.x) * (1.0 - 0.6 * soft.y * (1.0 - gone));
+	ROUGHNESS = 0.46;
 	IRRADIANCE = vec4(0.40, 0.25, 0.13, min(1.0, burns * 4.0));
 }
