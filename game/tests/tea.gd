@@ -378,7 +378,6 @@ func _a_guest() -> void:
 	check("drinks it up", brew(g).amount() < 8.0, brew(g).everything())
 	check("stirred the sugar in", t.sugar.get(g.id, 0.0) < 1.5, t.sugar)
 	check("and brings the glass back", absf(g.global_position.y - 1.012) < 0.03 and g.global_basis.y.y > 0.98, g.global_position)
-	guests.coming = true
 
 
 func _back_again() -> void:

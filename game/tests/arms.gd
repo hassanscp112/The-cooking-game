@@ -14,7 +14,7 @@ func _ready() -> void:
 	l = k.get_node("Liquids")
 	await wait(0.3)
 	var only := OS.get_cmdline_user_args()
-	for f: Callable in [_teapot_first, _glass_first, _swapping, _put_both, _left_works, _soup, _a_click_takes, _one_goes_over, _with_a_finger, _catching, _big_pot, _nothing_lost]:
+	for f: Callable in [_teapot_first, _glass_first, _swapping, _put_both, _left_works, _soup, _a_click_takes, _one_goes_over, _with_a_finger, _catching, _big_pot, _to_a_traveler, _nothing_lost]:
 		if only and String(f.get_method()) not in only:
 			continue
 		await f.call()
@@ -286,6 +286,54 @@ func _big_pot() -> void:
 	await put(0.0, -0.22)
 	await wait(0.6)
 	check("both hands let go", right() == null and left() == null)
+
+
+## somebody hungry sits by the fire: you go there with something, a click on them, and it goes from your hand into theirs
+func _to_a_traveler() -> void:
+	var g: Guests = k.get_node("Guests")
+	g.coming = false
+	var q := thing("quri")
+	for n in 3:
+		g.next_kind = ["door", "knight", "sleeper"][n]
+		var t: Traveler = g.who[g.call_one()]
+		t.new_run()
+		t.skip_to(t.spot, t.yaw, true, "")
+		t.wait_here()
+		await wait(0.6)
+		var c := k.my_cook()
+		var to := g.wants_at(t)
+		c.place = Vector2(to.x, to.z) + Vector2(-0.35 if n else 0.0, -0.95)
+		c.yaw = PI
+		await wait(0.4)
+		var it := thing("bowl", 1) if n == 1 else thing("glass", n)
+		fill(it, {"broth": 300.0, "#carrot": 4} if n == 1 else {tea = 60.0, water = 40.0, sugar = 6.0}, 70.0)
+		if n == 0:
+			fill(q, {tea = 200.0})
+			k.grab(k.my_cook().hands[0], q, q.easy_grip(1.0, Vector3(0, 0.05, 0), Vector3.BACK))
+			await wait(0.3)
+		var h := k.my_cook().hands[int(n != 2)]
+		k.grab(h, it, it.easy_grip(h.side, Vector3(0, 0.03, 0), Vector3.BACK))
+		await wait(0.5)
+		check("something for them in the hand", h.held == it and g.wants(t, it), [h.held, t.state])
+		await look_at_place(func() -> Vector3: return t.global_transform * t.puppet.joint("chest"))
+		check("pointing at them: give it", k.flat.job == "give", [k.flat.job, g.wants_at(t).snappedf(0.01), k.my_cook().place])
+		await click()
+		var s := 0.0
+		while h.held == it and s < 3.0:
+			await wait(0.05)
+			s += 0.05
+		check("a click, and they have it", h.held == null and t.bowl == it and s < 2.2, [s, h.held, t.bowl, t.state])
+		await wait(0.4)
+		if n == 0:
+			check("the teapot stays in the other hand", right() == q and k.flat.hand().held == q, right())
+		check("both hands are free for the next thing", k.flat.state in [FlatHands.FREE, FlatHands.CARRY], k.flat.state)
+		await wait(0.5)
+		t.queue_free()
+		g.who.erase(t.number)
+		if n == 0:
+			k.release(k.my_cook().hands[0])
+		k.tidy()
+		await wait(0.4)
 
 
 ## quick and without a plan: whatever one does, nothing hangs in the air afterwards

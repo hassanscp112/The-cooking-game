@@ -178,7 +178,9 @@ func frame(dt: float) -> void:
 	if h.held == null and state not in [FREE, TAKING] and not (state == WORK and _bare):      # a friend took it out of your hand
 		_let_go_left()
 		_go(FREE)
-	if state == FREE and h.held == null:                       # the hand that still has something leads, or else the right one
+	if state == FREE and h.held:                               # somebody put it into your hand
+		_go(CARRY)
+	elif state == FREE:                                        # the hand that still has something leads, or else the right one
 		if other().held:
 			_lead_with(1 - lead)
 			_go(CARRY)
@@ -455,6 +457,15 @@ func _see() -> void:
 		job = "swap"
 		return
 	var tool: bool = it != null and _could_take(it) and not it.is_vessel() and not it is Food and it.card.grips.any(func(g: Dictionary) -> bool: return g.has("bar"))
+	for j in jobs:                                           # first of all what either hand can do as it is
+		if j.either():
+			for n: int in ([lead, 1 - lead] if second() else [lead]):
+				if j.fits_place(cook.hands[n].held, _hit):
+					_job = j
+					_with = n
+					job = j.title()
+					_spot = _hit.position if _hit else cook.head + cook.facing() * Vector3(0, -0.4, -1.0)
+					return
 	for n: int in ([lead, 1 - lead] if second() else [lead]):
 		for j in jobs:
 			var on := j.fits(cook.hands[n].held, _hit)
@@ -1065,10 +1076,11 @@ func _place_hands(t: Transform3D) -> void:
 
 
 func _start_job() -> void:
-	if hand().number == 1 and other().held != hand().held:   # all work is done with the right hand
-		_pass()
-	if not (other().held and other().held == hand().held):
-		_lead_with(0)
+	if not _job.either():
+		if hand().number == 1 and other().held != hand().held:   # all work is done with the right hand
+			_pass()
+		if not (other().held and other().held == hand().held):
+			_lead_with(0)
 	_bare = hand().held == null
 	_job.begin(over, _spot)
 	_go(WORK)

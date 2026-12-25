@@ -25,6 +25,8 @@ func _ready() -> void:
 	lively = lively or get_tree().current_scene == self
 	Settings.keep = lively
 	Kitchen.loose = not lively
+	if not lively and Saved.dir == "user://":                # a test neither reads nor writes over somebody's cart
+		Saved.dir = "user://test_%d/" % OS.get_process_id()
 	Pantry.not_yet = []                                     # what is being built and must not stand in the real game yet
 	add_child(view)
 	view.view.add_child(world)

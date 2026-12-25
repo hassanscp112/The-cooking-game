@@ -34,6 +34,11 @@ func into(_held: Item, _v: Item, _ever: bool) -> bool:
 	return false
 
 
+## true if either hand can do it as it is. All other work is done with the right one: what the left holds is passed over first
+func either() -> bool:
+	return false
+
+
 ## a short click on `over` doesn't do any work: the free hand takes that thing instead
 func click_takes() -> bool:
 	return false
