@@ -180,6 +180,10 @@ func _do(c: String) -> void:
 			it.reset_physics_interpolation()
 		"tell":
 			print("MARK pieces %d cheese %.1f sauce %.1f held %s job %s" % [z.laid.size(), z.cheese, z.sauce_ml(), main.kitchen.flat.hand().held.kind if main.kitchen.flat.hand().held else "-", main.kitchen.flat.job])
+		"brew":                                             # what is in it: brew KIND
+			var l := main.kitchen.get_node("Liquids") as Liquids
+			var b: Brew = l.brews.get(thing(w[1]).id)
+			print("MARK brew %s %s" % [w[1], b.parts if b else null])
 		"strays":                                           # which shreds lie over the edge, and how high
 			for i in z.shreds:
 				var o: Vector3 = z._shred.get_instance_transform(i).origin

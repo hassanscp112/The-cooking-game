@@ -53,11 +53,11 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.22
+	return 0.41 if f.hand().held and f.hand().held.kind == "ladle" else 0.30          # its handle comes up towards you
 
 
 func low() -> float:
-	return 0.24
+	return 0.10
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
