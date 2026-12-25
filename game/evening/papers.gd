@@ -23,15 +23,13 @@ var _queue: Array[int] = []
 var _busy := false
 
 
-func _ready() -> void:
-	card.visible = false
-	var over := kitchen.view.get_parent() if kitchen.view else null
-	if over:                                                 # over the picture and under the menus, at full size like all words
-		over.add_child.call_deferred(card)
-		over.move_child.call_deferred(card, kitchen.view.get_index() + 1)
-	tree_exiting.connect(func() -> void:
-		if is_instance_valid(card):
-			card.queue_free())
+func _exit_tree() -> void:
+	if not is_instance_valid(card):
+		return
+	if card.get_parent() == null:
+		card.free()
+	elif card.is_inside_tree():                              # else the whole game closes, and whoever has it takes it along
+		card.queue_free()
 
 
 ## a slip like a little roof, blank until the ink is on it. The traveler can hold it before it lies there
@@ -212,6 +210,10 @@ func _show(dt: float) -> void:
 		_tilt = randf_range(-0.035, 0.035)
 	var want := 1.0 if reading >= 0 and reading == _last else 0.0
 	_in = move_toward(_in, want, dt / (0.16 if want > 0.0 else 0.11))
+	if _in > 0.0 and card.get_parent() == null and kitchen.view and kitchen.view.get_parent():
+		var over := kitchen.view.get_parent()                # over the picture and under the menus, at full size like all words
+		over.add_child(card)
+		over.move_child(card, kitchen.view.get_index() + 1)
 	card.visible = _in > 0.0 and card.is_inside_tree()
 	if not card.visible:
 		return
