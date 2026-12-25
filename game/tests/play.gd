@@ -572,6 +572,24 @@ func _do(c: String) -> void:
 			fl.high = DolmaStation._rim(thing("wide_pot"))
 			ds._turned_over(fl)
 			ds._opens(fl, float(w[-1]), 7, 0.5)
+		"spent":                                            # spent [NODE...]: what these parts of the kitchen, or all, take a frame, in thousandths of a second
+			for n in w.slice(1) if w.size() > 1 else main.kitchen.parts.map(func(p: Node) -> String: return p.name):
+				var node: Node = main.kitchen.get_node(n)
+				if not node.has_method("_process"):
+					continue
+				var all := []
+				for i in 240:
+					await get_tree().process_frame
+					var at := Time.get_ticks_usec()
+					node._process(0.0)
+					all.append((Time.get_ticks_usec() - at) / 1000.0)
+				all.sort()
+				print("SPENT %.3f middle %s worst %.3f" % [all[120], n, all[-1]])
+		"liq":                                              # liq VESSEL: what runs in it and how it looks
+			var bq := main.kitchen.get_node("Liquids") as Liquids
+			var bb: Brew = bq.brews.get(thing(w[1]).id)
+			var bf: Flow = bq.flows.get(thing(w[1]).id)
+			print("SAY liq ", bb.parts if bb else {}, " colour ", bb.colour() if bb else Color(), " cloud ", bb.cloud() if bb else 0.0, " shown ", bf.shown if bf else Color(), " busy ", bf.busy if bf else 0.0, " turn ", bf.turn if bf else 0.0, " spoon ", bf.spoon if bf else Vector4())
 		"rice":                                             # rice VESSEL GRAMS [drunk g] [done] [starch] [loose] [crust]: so much of it lies in there
 			var g := Grains.at(main.kitchen)
 			var n := func(i: int, or_: float) -> float: return float(w[i]) if w.size() > i else or_
@@ -613,6 +631,15 @@ func _do(c: String) -> void:
 				up.global_position = thing(w[1]).global_position + Vector3(0, 0.14, 0)
 		"fast":                                             # fast X: time runs X times as fast
 			Engine.time_scale = float(w[1])
+		"till":                                             # till packed|gripped|helped|turned|free: waits until rolls lie in the wide pot, or until the pot under the tray is that far; 30 s at most
+			var dl := DolmaStation.at(main.kitchen)
+			var until := Time.get_ticks_msec() + 30000
+			while Time.get_ticks_msec() < until:
+				var pf: PotFlip = dl.flips.values()[0] if dl.flips else null
+				if w[1] == "packed" and dl.packs.values().any(func(q: Pack) -> bool: return not q.empty()) or w[1] == "free" and pf == null \
+						or pf and (w[1] == "gripped" and pf.who != 0 or w[1] == "helped" and pf.helper != 0 or w[1] == "turned" and pf.turned):
+					break
+				await get_tree().process_frame
 		"door":                                             # looks at the grip of the clay stove's iron door
 			await _look(func() -> Vector3: return DolmaStation.at(main.kitchen).handle(), 0.3)
 		"meals":                                            # all rice and dolma there is, for comparing two players
