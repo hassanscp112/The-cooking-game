@@ -13,6 +13,7 @@ uniform float runny = 0.0;
 uniform float coarse = 0.0;
 uniform float greasy = 0.0;
 uniform float speck = 0.0;
+uniform float strings = 0.0;                                 // soft long strings in it, burnt aubergine
 uniform vec3 film : source_color = vec3(0.7, 0.5, 0.1);       // what lies on top of it, oil or lemon juice
 uniform float veil = 0.5;                                    // and how much it hides
 #include "res://liquid/wet.gdshaderinc"
@@ -76,10 +77,27 @@ void fragment() {
 	float crumbs = skin(p, vec2(2.0, 1.0));
 	float even = mix(0.12 + 0.88 * skin(p * 1.4, vec2(1.0, 1.0)), skin(p, vec2(3.0, 1.0)), wet);
 	float g = mix(even, crumbs, coarse * 0.85);
+	if (strings > 0.0) {                                         // bundles of them, each its own way, one over the other
+		float one = 0.0;
+		float top = 0.0;
+		for (int k = 0; k < 4; k++) {
+			float f = float(k);
+			vec2 q = p + 0.10 * sin(p.yx * vec2(7.3 - f, 6.1 + f) + f * 2.4);
+			float way = f * 0.9 + 0.7 * sin(p.x * 3.1 + f * 1.9) + 0.6 * cos(p.y * 2.6 - f);
+			vec2 u = vec2(q.x * cos(way) + q.y * sin(way), q.y * cos(way) - q.x * sin(way));
+			float here = sin(u.x * 8.0 + f * 1.7) * sin(u.y * 3.7 + f * 2.9 + 1.3 * sin(u.x * 3.0)) + 0.25 * even;
+			float s = skin(vec2(u.x * 1.15 + 0.06 * sin(u.y * 17.0), 0.5 + 0.2 * f), vec2(2.0, 0.0));
+			if (here > top) {
+				one = mix(one * 0.75, s, smoothstep(top, top + 0.30, here));
+				top = here;
+			}
+		}
+		g = mix(g, 0.30 + 0.62 * one + 0.18 * even, strings);
+	}
 	if (thick + pool * 2.0 < mix(0.00015, 0.0013, wet * (1.0 - 0.6 * runny)) + mix(0.0011, 0.0007, wet) * (1.0 - crumbs)) {      // thin places are only a scattering
 		discard;
 	}
-	float calm = wet * (1.0 - 0.75 * coarse);                    // a smooth paste is one colour, its shape is what one looks at
+	float calm = wet * (1.0 - 0.75 * max(coarse * (1.0 - strings), 0.8 * strings));                    // a smooth paste is one colour, its shape is what one looks at
 	vec3 c = texture(tint, on * 0.5 + 0.5).rgb * mix(0.30 + 0.80 * g, 0.74 + 0.26 * g, calm);
 	float w = 2.6 / across;                                      // what stands around it takes its light away
 	vec2 f1 = texture(tall, uv + vec2(w, w * 0.4)).rg;
@@ -98,14 +116,14 @@ void fragment() {
 	vec3 dx = dFdx(at);
 	vec3 dy = dFdy(at);
 	vec3 n = normalize(turn * normalize(slope));
-	float bump = (0.0016 * coarse + 0.0004) * g * (1.0 - o);
+	float bump = (0.0016 * mix(coarse, 0.9, strings) + 0.0004) * g * (1.0 - o);
 	vec3 r1 = cross(dy, n);
 	vec3 r2 = cross(n, dx);
 	float det = dot(dx, r1);
 	vec3 grad = sign(det) * (dFdx(bump) * r1 + dFdy(bump) * r2);
 	n = normalize(abs(det) * n - clamp(grad, vec3(-abs(det) * 0.7), vec3(abs(det) * 0.7)));
 	vec3 v = normalize(CAMERA_POSITION_WORLD - at);
-	float shine = mix(wet * (0.35 + 0.65 * max(runny, greasy)) * (1.0 - 0.6 * coarse), 1.0, o);
+	float shine = mix(wet * (0.35 + 0.65 * max(runny, greasy)) * (1.0 - 0.6 * coarse * (1.0 - strings)), 1.0, o);
 	vec4 m = mirror(n, v, shine);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = c * (1.0 - 0.16 * wet);

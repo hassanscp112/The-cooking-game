@@ -398,6 +398,7 @@ static func _shell() -> ArrayMesh:
 
 ## a string of soft food, or a sprig: long, thin, bent like an S
 static func _strand() -> ArrayMesh:
-	return _blob(7, 5, func(q: Vector3) -> Vector3:
-		var thin := 0.92 - 0.45 * q.z * q.z
-		return Vector3(q.x * thin + 1.5 * sin(q.z * 2.6 + 0.4), q.y * thin + 1.1 * cos(q.z * 2.1) - 0.6, q.z))
+	return _blob(8, 5, func(q: Vector3) -> Vector3:
+		var r := maxf(Vector2(q.x, q.y).length(), 0.001)
+		var w := (0.95 - 0.55 * pow(absf(q.z), 3.0)) * minf(1.0, r * 2.2)
+		return Vector3(q.x / r * w * 1.3 + 2.6 * sin(q.z * 2.9 + 0.4), q.y / r * w * 0.75 + 1.2 * cos(q.z * 2.4) - 0.7, q.z))

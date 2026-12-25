@@ -484,7 +484,7 @@ func _on_food(v: Item, p: Vector2, force: float) -> void:
 		if Vector2(q.x, q.z).distance_to(p) > Mash.FOOT + minf(big, 0.03):
 			continue
 		var g := o.mass * 1000.0
-		_sore[o.id] = float(_sore.get(o.id, 0.0)) + force / (0.45 + g / 22.0)
+		_sore[o.id] = float(_sore.get(o.id, 0.0)) + force / (0.45 + g / 22.0) * float(Crush.line(Crush.of_item(o.kind)).get("tender", 1.0))
 		if _sore[o.id] < 1.0:
 			if o.mine():
 				o.linear_velocity += Vector3(_rng.randfn() * 0.1, 0.35, _rng.randfn() * 0.1)

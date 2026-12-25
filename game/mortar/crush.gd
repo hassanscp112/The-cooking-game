@@ -6,6 +6,8 @@ class_name Crush
 ## skin    which tile of art/skins.png
 ## colour  outside, inside    what it looks like whole and broken
 ## hard    how many good hits it takes until it breaks
+## tender  a whole one gives in so many times faster: soft from the fire
+## pulp    so soft that this part of it is a mass at once, full of strings.
 ## into    what it breaks into, one entry for each step: [shape, how many, how big against its parent]. After the last one it is powder or paste
 ## hop     how far it jumps when it is hit
 ## flat    it is squashed first, down to this part of its height
@@ -51,7 +53,7 @@ static var KINDS := {
 	cucumber = {shape = "lump", size = Vector2(0.0090, 0.0066), skin = 0, colour = Color("3d5a22"), inside = Color("cbd39c"), hard = 0.7, into = [["lump", 2, 0.66], ["lump", 2, 0.6]], hop = 0.1, flat = 0.5, water = 0.88, oil = 0.0, dense = 1.0, one = 1.3},
 	aubergine = {shape = "lump", size = Vector2(0.0095, 0.0070), skin = 0, colour = Color("2c1a2a"), inside = Color("cfc497"), hard = 0.9, into = [["lump", 2, 0.66], ["lump", 2, 0.6]], hop = 0.0, flat = 0.5, water = 0.62, oil = 0.0, dense = 1.0, one = 1.3},
 	# out of its burnt skin: it falls into silky strings, and those into a cream
-	aubergine_flesh = {shape = "strand", size = Vector2(0.0240, 0.0048), skin = 7, colour = Color("a88f58"), inside = Color("b39c66"), hard = 0.5, into = [["strand", 2, 0.72], ["strand", 2, 0.7]], hop = 0.0, flat = 0.6, water = 0.78, oil = 0.0, dense = 1.0, one = 6.0, grind = 1.5},
+	aubergine_flesh = {shape = "strand", size = Vector2(0.0300, 0.0036), skin = 7, colour = Color("cdb788"), inside = Color("c8b282"), hard = 0.5, tender = 6.0, into = [["strand", 2, 0.72], ["strand", 2, 0.7]], hop = 0.0, flat = 0.6, water = 0.78, oil = 0.0, dense = 1.0, one = 2.4, pulp = 1.0, grind = 1.5},
 	# only its seeds: they pop, and everything gets red
 	pomegranate = {shape = "ball", size = Vector2(0.0052, 0.0043), skin = 0, colour = Color("6e0c18"), inside = Color("a81e2a"), hard = 0.5, into = [["lump", 1, 0.7]], hop = 0.5, dyes = 3.0, water = 0.80, oil = 0.0, dense = 1.0, one = 0.9, speck = 0.25, loose = true},
 	mushroom = {shape = "lump", size = Vector2(0.0090, 0.0065), skin = 0, colour = Color("9a7448"), inside = Color("c7ad84"), hard = 0.6, into = [["lump", 2, 0.66], ["lump", 2, 0.6]], hop = 0.0, flat = 0.5, water = 0.88, oil = 0.0, dense = 0.9, one = 1.0},
@@ -102,6 +104,10 @@ static func of_item(kind: String) -> String:
 
 
 ## A heap of loose small things: it lies about as single ones, not as one body
+static func line(kind: String) -> Dictionary:
+	return KINDS.get(kind, {})
+
+
 static func scatters(kind: String) -> bool:
 	return has(kind) and (KINDS[kind].has("green") or KINDS[kind].has("loose"))
 

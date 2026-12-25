@@ -613,6 +613,11 @@ func burst(kind: String, grams: float, at: Vector3, done: float, seed_: int, sha
 	var c: Dictionary = Crush.KINDS[kind]
 	var had := float(parts().get(kind, 0.0))
 	cooked[kind] = lerpf(float(cooked.get(kind, done)), done, grams / maxf(had + grams, 0.01))
+	if c.has("pulp"):                                         # so soft that most of it is a mass at once, all strings
+		_pulp(kind, grams * float(c.pulp), at)
+		grams *= 1.0 - float(c.pulp)
+		if grams < 0.01:
+			return
 	var n := many if many else clampi(ceili(grams / float(c.one)), 1, 14)
 	var each := grams / n
 	var big := clampf(pow(each / float(c.one), 1.0 / 3.0), 0.5, 1.5)
@@ -624,6 +629,25 @@ func burst(kind: String, grams: float, at: Vector3, done: float, seed_: int, sha
 		g.flat = 0.8
 		take_in(g, at + Vector3(cos(a) * d, 0.004 * (k % 3), sin(a) * d), Vector3(cos(a) * 0.25, _rng.randf_range(0.1, 0.4), sin(a) * 0.25))
 	crumbs_wet(kind)
+
+
+func _pulp(kind: String, grams: float, at: Vector3) -> void:
+	var c: Dictionary = Crush.KINDS[kind]
+	var was := _sum(fine)
+	_more(fine, {kind: grams})
+	mill = lerpf(mill, 0.05, clampf(grams / maxf(was + grams, 0.001), 0.0, 1.0))
+	var ml := grams * Crush.room(kind)
+	for k in 9:
+		var q := Vector2(at.x, at.z).limit_length(reach * 0.4) + Vector2.from_angle(k * 2.39996) * 0.030 * sqrt((k + 0.2) / 9.0)
+		lay(q.x, q.y, ml / 9.0, (c.colour as Color).lerp(c.inside, _rng.randf()), 0.018)
+	for k in 16:                                             # light and dark strings lie in it
+		var q := Vector2(at.x, at.z).limit_length(reach * 0.4) + Vector2.from_angle(_rng.randf() * TAU) * 0.034 * sqrt(_rng.randf())
+		var a := _rng.randf() * TAU
+		var tone: Color = (c.inside as Color).lightened(0.30) if k % 3 else (c.colour as Color).darkened(0.35)
+		for i in 9:
+			_paint(q.x, q.y, 0.0032, tone, 0.55 * sin(PI * (i + 0.6) / 9.6))
+			q += Vector2.from_angle(a) * 0.0036
+			a += _rng.randfn() * 0.22 + 0.06
 
 
 ## A heap of chopped herbs or of seeds came to rest here: `n` single ones lie all about, wherever it is their place to lie
@@ -1422,6 +1446,7 @@ func _show() -> void:
 			_mat.set_shader_parameter("wet", smoothstep(0.16, 0.42, w))
 			_mat.set_shader_parameter("runny", smoothstep(0.5, 0.85, runs()))
 			_mat.set_shader_parameter("speck", _speck())
+			_mat.set_shader_parameter("strings", _strings())
 			if over:
 				var b := Brew.new(over)
 				var oily := float(over.get("oil", 0.0)) / maxf(_sum(over), 0.001)       # green gold, and one sees the food through it
@@ -1442,6 +1467,15 @@ func _speck() -> float:
 	for k: String in fine:
 		s += float(fine[k]) * float(Crush.KINDS[k].get("speck", 0.0))
 	return s / maxf(_sum(fine), 0.001)
+
+
+## how much of it is still long soft strings: they are pounded and rubbed away in the end
+func _strings() -> float:
+	var s := 0.0
+	for k: String in fine:
+		if (Crush.KINDS[k] as Dictionary).has("pulp"):
+			s += float(fine[k])
+	return smoothstep(0.1, 0.6, s / maxf(_sum(fine), 0.001)) * (1.0 - smoothstep(0.30, 0.95, mill))
 
 
 func _oil_of() -> float:

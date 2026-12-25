@@ -63,7 +63,7 @@ var foods := {
 	cucumber = {axis = 2, hard = 0.007, skins = 1, snap = 0.80, glide = 0.95, saw = false, opens = 0.08, falls = 1.0, out = Color(0.72, 0.78, 0.40), juice = 0.62, density = 1000.0, spray = 0.20, wet = Color(0.86, 0.92, 0.62), sound = "hollow", leaf = 0.0905,
 		paint = "res://cutting/art/cucumber.png", done = Color(0.90, 0.88, 0.62), pale = 0.35, tint = Color(0.96, 0.93, 0.70)},
 	aubergine = {axis = 2, hard = 0.006, skins = 1, snap = 1.0, glide = 0.85, saw = false, opens = 0.06, falls = 0.8, out = Color(0.56, 0.44, 0.24), juice = 0.10, density = 950.0, spray = 0.0, sound = "soft", leaf = 0.0800,
-		paint = "res://cutting/art/aubergine.png", browns = 0.80, dark = Color(0.24, 0.13, 0.055), light = Color(0.74, 0.54, 0.27), pale = 0.30, tint = Color(0.90, 0.80, 0.56), lift = 0.95},
+		peels = "aubergine_flesh", paint = "res://cutting/art/aubergine.png", browns = 0.80, dark = Color(0.24, 0.13, 0.055), light = Color(0.74, 0.54, 0.27), pale = 0.30, tint = Color(0.90, 0.80, 0.56), lift = 0.95},
 	pomegranate = {axis = 2, hard = 0.010, skins = 1, snap = 0.80, glide = 0.70, saw = false, opens = 0.06, falls = 0.9, out = Color(0.62, 0.07, 0.12), juice = 0.62, density = 970.0, spray = 0.22, wet = Color(0.62, 0.05, 0.11), sound = "hollow",
 		paint = "res://cutting/art/pomegranate.png", gloss = 0.55, seedy = 0.0135, stain = Color(0.42, 0.03, 0.07), knock = {seeds = "Pomegranate_Seeds", rind = "pomegranate_rind"}, done = Color(0.82, 0.70, 0.66), pale = 0.40, tint = Color(0.92, 0.72, 0.62)},
 	pomegranate_rind = {axis = 2, hard = 0.0, skins = 0, snap = 1.0, glide = 0.0, saw = false, opens = 0.0, falls = 0.8, out = Color(0.60, 0.42, 0.20), juice = 0.05, density = 620.0, spray = 0.0, sound = "soft", never = true, husk = true,

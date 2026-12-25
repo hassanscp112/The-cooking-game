@@ -18,6 +18,7 @@ class_name Foods
 ## sound     how it sounds, see Cuts._hear
 ## back      only for what opens along its back (a whole fish): {line: the back from end to end, in the model, spine along Z and back up;
 ##           deep: how far below it a pointer still means the back, metres; opens: the food it becomes}. See Cuts.along_back
+## peels     the food that is left when its burnt skin is pulled off, see input/jobs/mortar_peel.gd
 ## joint     a part of an animal: {at: the place in its own space where it meets the body, out: the way from there into the part}. See Cuts.take_off
 ## bone      [from, to, radius], the line its bone runs along: a blade knocks on it, slows for a moment and goes through. Big ones are for the cleaver.
 ##           With a radius every cut through it shows the bone as one round spot; without, the picture of the inside has to
