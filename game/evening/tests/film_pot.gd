@@ -16,7 +16,7 @@ func story() -> void:
 	if "cart" in arg:
 		g.next_kind = "lantern"
 		g.call_one()
-		look(Vector2(0.10, -0.85), Clearing.FIRE + Vector3(-0.1, 0.95, 0.0))
+		look(Vector2(-0.36, -0.85), Clearing.FIRE + Vector3(-0.1, 0.95, 0.0))
 		await until(func() -> bool: return t.state == "helping")
 		await wait(0.6)
 		scene("cart")

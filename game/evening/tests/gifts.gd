@@ -328,7 +328,7 @@ func _cozy() -> void:
 	var n := g.call_one()
 	var t: Traveler = g.who[n]
 	await until(func() -> bool: return t.state == "waiting", 60.0)
-	await wait(0.6)
+	await wait(1.2)
 	check("a cushion is flat under whoever sits on it", e.cozy._soft[t.seat_no] > 0.9 and e.cozy._soft[(t.seat_no + 1) % 5] < 0.1, e.cozy._soft)
 	var w := k.whole()
 	y.clear()

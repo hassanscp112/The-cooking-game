@@ -183,8 +183,8 @@ func _ten() -> void:
 ## with a bowl of soup in the hand the slip it would go to comes up, and no bowl is ever put down on the rail
 func _into_the_rail() -> void:
 	fresh()
+	var d := await come("sleeper", {want = {heat = Worth.WARM}})      # not the second one: the bread basket stands there
 	var a := await come("lantern", {want = {heat = Worth.WARM}})
-	var d := await come("sleeper", {want = {heat = Worth.WARM}})
 	check("both wait", await until(func() -> bool: return sits(a) and sits(d), 70.0), e.slips)
 	var x: float = Evening.SPOTS[e.slips[d].spot]
 	for i in 3:                                              # nothing in the way
