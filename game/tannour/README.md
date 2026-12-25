@@ -23,7 +23,7 @@ A click does each of them by itself, at least as well as an ordinary try by hand
 - **Time**: done after 15 to 18 seconds, golden with brown blisters at 24 to 32, burnt at about 54. Slapped on with a will it lets go after 62 seconds, hardly touched
   after 6 (`HOLDS`). How brown: `GOLDEN` and `heat_at()`.
 - **Every device bakes for itself**, the host's crust counts and is told every `TELL` seconds. What falls is the host's word alone.
-- **Heat**: the embers feed themselves for now. `heat_at(place, facing)` tells anything how hot it is there, like the oven's.
+- **Heat**: real split wood on the shared fire (`Fire.light`), thrown in from above; it never goes out completely. `heat_at(place, facing)` tells anything how hot it is there, like the oven's.
 - **Places on the wall** are an angle (0 is the side away from the cook) and a height. `on_wall()` makes a place of it, `pointed()` finds the one somebody looks at,
   also past the near rim. No bread may lie over another (`APART`).
 - **Numbers**: 39855 cushion, 39856 hook.

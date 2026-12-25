@@ -36,8 +36,19 @@ There is no meter. The soot in the dome burns off as it gets hot, the embers in 
 - `heat_under(vessel)`: pots boil and dry pots brown, like on any other fire.
 - `inside(place)`, `free_spot(place, r)` (null when it is full), `lying()`: bread and pizza on its floor.
 - `Hearth.housed`: a fire inside something. It gives no heat through the walls; `means` says where one has to point to mean it, `mouth` where wood flies in.
+  `lick` moves and widens a small fire's flames so that they show below an arch.
+- `peeks(cook, hit, already)`: whoever stands still and looks into the mouth bends down (`LOOK`), see `_look_in()` in `input/flat_hands.gd`. Standing upright one saw only
+  the floor and no fire. Any part with something to look into may have it.
 - The rake works for every part that has `rakes(place)`, `can_pull()`, `way(s)`, `ride(at, across, much)` and `pull(much)`, see `input/jobs/ember_rake.gd`.
 - The door's number is 39851, the peel's 39850 (`game/README.md`, Numbers).
+
+- The host tells the heat, the ash and where the door is every three seconds (`_so_it_is`), so nobody stays wrong who missed something.
+
+## The sounds
+
+Cuts of real CC0 recordings in `sound/`, made by `tools/sound/cut.py` (part `oven`), sources in `sound/SOURCES.md`: the fire under the dome (quiet behind the door), the peel
+on the clay, the rake, the door, and the crust of a loaf that has just come out and crackles for `SINGS` seconds. Nobody has listened to them yet, they are only measured.
+A name without a file is silent and nothing says so: `tests/oven.tscn -- _sounds` looks for that in the oven, the tannour, the roast, the animals and the pizza.
 
 ## The model
 
@@ -49,5 +60,6 @@ No cross may come out of it: the door is one slab with one branch, no boards and
 
 - `tests/oven.tscn`: wood, rake, door, steam, pots, frying, bread behind the door, a late friend.
 - `tests/oven_two.sh`: three players at one oven. It needs the network port, so run it alone.
+- `tests/ovens_saved.sh`: stops in the middle of a pizza, a loaf, bread in the tannour, the roast and a sheep, and goes on in a new run of the game.
 - `tests/pizza.tscn`, `dough/tests/bread.tscn`: what bakes in it.
 - `tests/oven_try.tscn`: commands for pictures and films, at the top of `tests/oven_try.gd`.
