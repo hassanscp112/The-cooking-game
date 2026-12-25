@@ -56,8 +56,8 @@ var _light := OmniLight3D.new()
 var _block := Vector3.ZERO
 var _t := 0.0
 var _beat := 0.0
-var _steam := Steam.new()
-var _smoke := Steam.new()
+var _steam := Wisps.new()
+var _smoke := Wisps.new()
 
 
 static func at(k: Kitchen) -> Tannour:
