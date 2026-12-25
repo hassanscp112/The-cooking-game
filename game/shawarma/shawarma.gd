@@ -22,7 +22,7 @@ var kitchen: Kitchen
 var here := true
 var seats: Array[Seat] = []
 var topping := Topping.new()
-var _bundles := {}                       # number of a flatbread -> Bundle: the meat in it
+var _bundles := {}                       # number of a flatbread -> WrapFilling: the meat in it
 const FAT := Color(0.55, 0.28, 0.10)      # what runs out of it into the bread
 var _t := 0.0
 var _clock := 0
@@ -672,12 +672,12 @@ func _join(to: Shavings, b: PackedByteArray) -> void:
 # ------------------------------------------------------------ into a bread
 
 func room_in(b: Flatbread, grams: float) -> bool:
-	return b.roll.w < 0.9 and b.eaten <= 0.0 and Bundle.grams_in(b) + grams <= Bundle.MOST
+	return b.roll.w < 0.9 and b.eaten <= 0.0 and WrapFilling.grams_in(b) + grams <= WrapFilling.MOST
 
 
 ## how high the meat lies in it
 func high_in(b: Flatbread) -> float:
-	return (_bundles[b.id] as Bundle).high() if _bundles.has(b.id) and is_instance_valid(_bundles[b.id]) else 0.0
+	return (_bundles[b.id] as WrapFilling).high() if _bundles.has(b.id) and is_instance_valid(_bundles[b.id]) else 0.0
 
 
 ## a handful goes into a bread. The one who does it says so, the bread tells everybody
@@ -686,7 +686,7 @@ func fill(from: Shavings, b: Flatbread) -> void:
 		return
 	var was := high_in(b)
 	from.skin.visible = false
-	b.put_in({place = Vector3(0, was, 0), length = Bundle.HALF.x * 2.0, width = Bundle.HALF.y * 2.0, thick = snappedf(Bundle.thick(from.grams()), 0.001),
+	b.put_in({place = Vector3(0, was, 0), length = WrapFilling.HALF.x * 2.0, width = WrapFilling.HALF.y * 2.0, thick = snappedf(WrapFilling.thick(from.grams()), 0.001),
 			turn = 0.0, grams = snappedf(from.grams(), 0.1), bites = from.bites(_now()), own = from.pack(), by = "shawarma", what = "shawarma"})
 	kitchen.vanish(from)
 
@@ -699,9 +699,9 @@ func _new_thing(n: Node) -> void:
 
 
 ## what is drawn in this bread
-func bundle_of(b: Flatbread) -> Bundle:
+func bundle_of(b: Flatbread) -> WrapFilling:
 	if not (_bundles.has(b.id) and is_instance_valid(_bundles[b.id])):
-		var one := Bundle.new(b)
+		var one := WrapFilling.new(b)
 		b.skin.add_child(one)
 		_bundles[b.id] = one
 	return _bundles[b.id]

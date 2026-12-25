@@ -48,8 +48,9 @@ static func right_for(food: Food) -> String:
 
 
 ## The long knife that lies at the spit is another one: it belongs there
+## (the knife at the butcher's block has the meta "elsewhere")
 static func belongs(it: Item) -> bool:
-	return it != null and PLACES.has(it.kind) and (int(PLACES[it.kind].number) < 0 or it.id == int(PLACES[it.kind].number))
+	return it != null and PLACES.has(it.kind) and not it.has_meta("elsewhere") and (int(PLACES[it.kind].number) < 0 or it.id == int(PLACES[it.kind].number))
 
 
 func _ready() -> void:

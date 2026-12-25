@@ -1,4 +1,4 @@
-class_name Bundle
+class_name WrapFilling
 extends Node3D
 ## The shaved meat that lies in one flatbread, a long heap along the bread, and what was strewn and stroked on to it (shawarma/topping.gd).
 ## It bends with the bread, is pressed round when the bread closes, and what is bitten off is gone. A child of the bread's skin.

@@ -5,7 +5,7 @@ extends "res://tests/moving.gd"
 
 func tests() -> Array[Callable]:
 	var tables: Array[Callable] = [_grill_times, _spearing_times]       # only printed when they are asked for
-	var all: Array[Callable] = [_browning, _camp_heat, _soft_meat, _chopping, _onion, _kneading, _holding, _squashing, _grilling, _falling_off, _lighting, _laying_turning, _coal_and_fan, _friends_get_it, _spearing, _roasting, _pulling, _in_a_bread, _grabbing]
+	var all: Array[Callable] = [_browning, _camp_heat, _soft_meat, _chopping, _onion, _kneading, _holding, _squashing, _grilling, _falling_off, _lighting, _laying_turning, _coal_and_fan, _friends_get_it, _spearing, _roasting, _pulling, _grabbing, _in_a_bread]
 	return all + tables if OS.get_cmdline_user_args() else all
 
 
@@ -640,7 +640,8 @@ func _in_a_bread() -> void:
 	var m := part()
 	var w := m.wraps
 	var ms := Morsels.at(k)
-	k.vanish(thing("bowl", 1))
+	for o: Item in k.items.filter(func(o: Item) -> bool: return o.kind == "bowl" and o.global_position.distance_to(Vector3(-0.03, Kitchen.TOP, -0.58)) < 0.2):
+		k.vanish(o)                                          # the bread lies there now
 	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.004, -0.58)))
 	var sk := await done_one()
 	if sk == null:
