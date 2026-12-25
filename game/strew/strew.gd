@@ -18,16 +18,16 @@ extends Node3D
 ## What nobody wants goes into the soup (Liquids.season) or onto the food (Morsels.season). On the table it only lies there.
 ## Everybody sees the grains by himself, from how the thing is held. Only the one who holds it says where they went.
 
-const MANY := 170                # grains to be seen at once
+const MANY := 240                # grains to be seen at once
 const FROM := 0.80               # tipped so far, radians, the first ones slip
 const ALL := 1.12                # and from here on they run
 const TELL := 0.12               # seconds between two bundles
 const LIES := 7.0                # so long they are seen lying about
 ## size of one, how many a gram looks like, how much they tumble, how far they fly apart
 const LOOKS := {
-	crystal = [Vector3(0.0023, 0.0019, 0.0021), 22.0, 6.0, 0.055],
+	crystal = [Vector3(0.0024, 0.0020, 0.0022), 46.0, 6.0, 0.055],
 	powder = [Vector3(0.0019, 0.0014, 0.0019), 70.0, 2.0, 0.075],
-	leaf = [Vector3(0.0062, 0.0011, 0.0017), 16.0, 9.0, 0.085],
+	leaf = [Vector3(0.0062, 0.0011, 0.0017), 26.0, 9.0, 0.085],
 	pod = [Vector3(0.0072, 0.0042, 0.0044), 9.0, 8.0, 0.050],
 }
 
@@ -168,7 +168,7 @@ func _under(p: Vector3, but: Item) -> Dictionary:
 		var u := soups.under(p, but)
 		# the soup counts, unless something sticks out of it or lies over it
 		if u.has("item") and (it == null or it == u.item or hit.position.y < u.y + 0.004):
-			return {y = u.y, item = u.item, gone = u.has("surface")}
+			return {y = u.y, item = u.item, gone = u.has("surface") or Hollow.of(u.item).brim.x < 0.06}
 		if u.has("pool") and (hit.is_empty() or hit.position.y < u.y):
 			return {y = u.y, item = null, gone = true}
 	return {y = hit.position.y if hit else 0.0, item = it, gone = false}
@@ -188,12 +188,14 @@ func _lands(on: Item, what: String, grams: float, place: Vector3) -> void:
 		if p.has_method("strewn") and p.strewn(on, what, grams, place):
 			return
 	if on.is_vessel() and Hollow.of(on):
-		var soups := kitchen.get_node_or_null("Liquids")
-		if soups and soups.has_method("season"):
-			var tastes := {}
-			for t: String in Flavour.of(what, grams):
-				tastes["~" + t] = Flavour.of(what, grams)[t]
-			soups.season(on, tastes)
+		var soups := kitchen.get_node_or_null("Liquids") as Liquids
+		if soups:
+			var tastes := Flavour.of(what, grams)
+			var melts := {}
+			for t: String in tastes:
+				if tastes[t] > 0.0:
+					melts["~" + t] = tastes[t]
+			soups.season(on, melts)
 	elif on.card.get("food", false) and Morsels.at(kitchen):
 		Morsels.at(kitchen).season(on, Flavour.of(what, grams))
 

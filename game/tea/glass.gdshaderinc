@@ -67,8 +67,9 @@ vec3 through(vec3 p, vec3 d, vec3 behind) {
 		vec3 q = p + d * ds * (float(i) + 0.5);
 		if (done < 0.5 && q.y < heap_at(q.xz) && heap > 0.0004) {
 			done = 1.0;
-			float g = textureLod(grit, q.xz * 21.0 + vec2(q.y * 13.0, seed), 0.0).g;
-			seen = vec3(0.86, 0.80, 0.68) * (0.55 + 0.75 * g);
+			vec2 cell = floor(vec2(q.x + q.z, q.y * 1.6 - q.z) * 620.0);
+			float g = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5);
+			seen = vec3(0.86, 0.80, 0.68) * (0.78 + 0.36 * g);
 		}
 		if (done < 0.5) {
 			// threads: strong tea sinking into weak, sugar melting. They turn with the tea

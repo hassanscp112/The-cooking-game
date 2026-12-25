@@ -7,6 +7,8 @@ const TIPS := 13                 # tables for 0 to 120 degrees
 const FILLS := 16
 const MORE := {cauldron = 0.35}  # holds this much of what it looks: a jug of cream must still be seen in a pot that big
 
+const FIT := {pot = 0.86}        # filled to here when it is dipped in: a pot needs room for what goes in, and for stirring
+
 static var _kept := {}
 
 var wall := []                   # [radius, height] from the bottom to the rim
@@ -14,6 +16,7 @@ var bottom := 0.0
 var brim := Vector2.ZERO         # radius and height of the rim
 var room := 0.0                  # millilitres up to the rim
 var more := 1.0
+var fit := 0.97
 var neck := 0.0                  # a jug: only what stands in its neck can be seen
 var spout := Vector3.INF         # a teapot: the tip of its spout, where it runs out
 var lidded := false              # and its lid is on: it runs out nowhere else
@@ -30,6 +33,7 @@ static func of(it: Item) -> Hollow:
 			h.more = MORE.get(it.kind, 1.0)
 			h.spout = it.card.get("spout", Vector3.INF)
 			h.lidded = it.card.get("lidded", false)
+			h.fit = FIT.get(it.kind, 0.97)
 			h._build(it.card.holds if it.card.has("holds") else [[float(first.wall[0][0]), float(first.floor)]] + first.wall.slice(1))
 		_kept[it.kind] = h
 	return _kept[it.kind]

@@ -258,7 +258,9 @@ func _steep(dt: float) -> void:
 			if more <= 0.0:
 				continue
 			if what == "tea_leaves":
-				l[1] = float(l[1]) + liquids.turn(v, "water", "tea", more * ML) / ML
+				var ml := minf(more * ML, float(b.parts.get("water", 0.0)))
+				liquids.turn(v, "water", "tea", ml)
+				l[1] = float(l[1]) + ml / ML
 			else:
 				l[1] = float(l[1]) + more
 				_season(v, Flavour.of(what, more))
@@ -269,11 +271,11 @@ func _steep(dt: float) -> void:
 
 
 func _season(v: Item, tastes: Dictionary) -> void:
-	if liquids.has_method("season"):
-		var out := {}
-		for t: String in tastes:
+	var out := {}
+	for t: String in tastes:
+		if tastes[t] > 0.0:
 			out["~" + t] = tastes[t]
-		liquids.call("season", v, out)
+	liquids.season(v, out)
 
 
 ## sugar melts in hot tea: at once under a stream, slowly by itself

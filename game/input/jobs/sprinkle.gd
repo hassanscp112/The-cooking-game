@@ -81,9 +81,11 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		go = TIP * (0.72 if on_way else 1.0)                 # between two glasses it stops
 	_tip = Glide.ease_to(_tip.x, _tip.y, go, 0.15, dt)
 	var tip := _tip.x + SHAKE * sin(_t * 26.0) * smoothstep(0.7, TIP, _tip.x)
-	# tipped to the left and a little towards you, so that the hand doesn't hide where it falls
-	var to := (see * Vector3(-0.90, 0, 0.44)).normalized()
-	var level := Basis(Vector3.UP, f.cook.yaw)
+	# tipped to the left, away from the hand, so that one sees where it falls
+	var to := (see * Vector3(-0.97, 0, -0.24)).normalized()
+	var g: Vector3 = f.hand().grip.origin
+	var back := see * Vector3(0.94, 0, 0.34)
+	var level := Basis(Vector3.UP, atan2(back.x, back.z) - atan2(g.x, g.z)) if Vector2(g.x, g.z).length() > 0.01 else Basis(Vector3.UP, f.cook.yaw)
 	var b := Basis(Vector3.UP.cross(to).normalized(), tip) * level
 	var s: Dictionary = it.card.solid[0]
 	var r := float(s.wall[-1][0]) if s.has("wall") else float(s.r)
