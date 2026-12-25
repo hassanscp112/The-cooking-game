@@ -159,7 +159,7 @@ func _eat(k: String) -> void:
 		return
 	var it := f.hand().held
 	if it.card.solid[0].has("wall") and k != "flat_plate":
-		main.kitchen.get_node("Liquids").brews[it.id] = Brew.new({"water": it.card.get("holds", 200.0) * 0.6, "~salt": 1.5}, 55.0)
+		main.kitchen.get_node("Liquids").brews[it.id] = Brew.new({"water": 60.0 if k == "glass" else 150.0, "~salt": 1.5}, 55.0)
 	elif it.card.has("tray") or it.card.solid[0].has("wall"):
 		var on: Array[Item] = []
 		for i in 5:
