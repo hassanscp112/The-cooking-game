@@ -1,4 +1,4 @@
-class_name Rows
+class_name MortarRows
 extends Node3D
 ## Ten little bowls, five deep ones, three jugs: every shape is drawn in one go, wherever its things stand
 ## or are carried. The things themselves stay as they are, only their own picture is switched off.
@@ -13,7 +13,7 @@ var _rows := {}                                              # mesh -> Row
 
 
 func _init() -> void:
-	name = "Rows"
+	name = "MortarRows"
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	process_priority = 100                                   # after the hands: nothing trails behind them
 

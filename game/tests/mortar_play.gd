@@ -41,6 +41,12 @@ func part() -> Mortars:
 var _nth := 0
 
 
+## somebody who really looks away with the mouse straightens up again
+func _look(at: Callable, secs: float) -> void:
+	main.kitchen.flat._after = Vector3.INF
+	await super._look(at, secs)
+
+
 func _do(c: String) -> void:
 	c = c.replace("#it", "#%d" % _nth)
 	var w := c.split(" ", false)
@@ -137,7 +143,7 @@ func _do(c: String) -> void:
 			_loud.clear()
 		"coat":
 			for k_ in ["stone_pestle", "mixing_spoon"]:
-				var c_ := Coat.of(thing(k_))
+				var c_ := PestleCoat.of(thing(k_))
 				print("COAT ", k_, " ", c_.amount, " want ", c_._want, " tone ", c_._tone, " goal ", c_._goal)
 			print("COLOUR ", part().bed(thing("stone_mortar")).colour())
 		"busy":                                              # busy VESSEL / busy: from here to there, what the vessel takes in every picture

@@ -1,4 +1,4 @@
-class_name Coat
+class_name PestleCoat
 extends MeshInstance3D
 ## What sticks to a pestle or a spoon: the same skin as the tool's own end, and out of it the paste grows in lumps.
 ## Nothing of it is ever counted, it is only seen. It hangs on the tool's own skin.
@@ -14,11 +14,11 @@ var _idle := 0.0
 
 
 ## the coat of this tool, made when it first gets dirty
-static func of(it: Item) -> Coat:
-	var c := it.skin.get_node_or_null("Coat") as Coat
+static func of(it: Item) -> PestleCoat:
+	var c := it.skin.get_node_or_null("PestleCoat") as PestleCoat
 	if c == null and ENDS.has(it.kind):
-		c = Coat.new()
-		c.name = "Coat"
+		c = PestleCoat.new()
+		c.name = "PestleCoat"
 		c.mesh = _skin_of(it)
 		c.material_override = ShaderMaterial.new()
 		c.material_override.shader = preload("res://mortar/coat.gdshader")

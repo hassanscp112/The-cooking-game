@@ -11,7 +11,7 @@ const MANY_SPECKS := 1000
 const NONE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 
 
-class Grain:
+class Crumb:
 	var kind := ""
 	var shape := 0
 	var home: Mash                                           # the vessel it lies in, or null: it is in the air
@@ -36,7 +36,7 @@ class Grain:
 	var still := 0                                           # frames without moving: from CALM on it sleeps
 	var rest := Vector3.ZERO                                 # it hasn't got away from here for so many frames
 	var tired := 0.0                                         # seconds since something moved it, while it lies on something
-	var close: Array[Grain] = []                             # its neighbours
+	var close: Array[Crumb] = []                             # its neighbours
 	var rooms := PackedFloat32Array()                        # and how near each of them may come
 	var looked := 0
 	var row := -1
@@ -56,7 +56,7 @@ class Grain:
 		return (size.x + size.y * 2.0) / 3.0 * (0.55 + 0.45 * flat)
 
 
-var flying: Array[Grain] = []
+var flying: Array[Crumb] = []
 var _rows: Array = []                                        # shape -> who stands where in its picture
 var _mm: Array[MultiMesh] = []
 var _nodes: Array[MultiMeshInstance3D] = []
@@ -96,9 +96,9 @@ static func look() -> ShaderMaterial:
 
 # ---------------------------------------------------------------- coming and going
 
-func make(kind: String, shape: String, size: Vector2, grams: float) -> Grain:
+func make(kind: String, shape: String, size: Vector2, grams: float) -> Crumb:
 	var c: Dictionary = Crush.KINDS[kind]
-	var g := Grain.new()
+	var g := Crumb.new()
 	g.kind = kind
 	g.shape = SHAPES.find(shape)
 	g.size = size
@@ -110,7 +110,7 @@ func make(kind: String, shape: String, size: Vector2, grams: float) -> Grain:
 	return g
 
 
-func _show(g: Grain) -> void:
+func _show(g: Crumb) -> void:
 	var rows: Array = _rows[g.shape]
 	if rows.size() >= _mm[g.shape].instance_count:
 		return
@@ -122,7 +122,7 @@ func _show(g: Grain) -> void:
 	paint(g)
 
 
-func paint(g: Grain) -> void:
+func paint(g: Crumb) -> void:
 	if g.row < 0:
 		return
 	var c := g.colour
@@ -131,13 +131,13 @@ func paint(g: Grain) -> void:
 	_mm[g.shape].set_instance_custom_data(g.row, Color(g.inside.r, g.inside.g, g.inside.b, g.wet))
 
 
-func drop(g: Grain) -> void:
+func drop(g: Crumb) -> void:
 	flying.erase(g)
 	g.close.clear()
 	if g.row < 0:
 		return
 	var rows: Array = _rows[g.shape]
-	var last: Grain = rows.pop_back()
+	var last: Crumb = rows.pop_back()
 	if last != g:                                            # the last one moves into its place
 		var mm := _mm[g.shape]
 		mm.set_instance_transform(g.row, mm.get_instance_transform(last.row))
@@ -153,13 +153,13 @@ func full(shape: String) -> bool:
 	return _rows[SHAPES.find(shape)].size() >= MANY - 12
 
 
-func place(g: Grain, at: Transform3D) -> void:
+func place(g: Crumb, at: Transform3D) -> void:
 	if g.row >= 0:
 		_mm[g.shape].set_instance_transform(g.row, at * Transform3D(Basis(g.b.x * (g.size.x if g.shape == HEAP else g.size.y), g.b.y * g.size.y * g.flat, g.b.z * g.size.x), g.p))
 
 
 ## out into the air, from a place in the world
-func fly(g: Grain, at: Vector3, v: Vector3, to: Object) -> void:
+func fly(g: Crumb, at: Vector3, v: Vector3, to: Object) -> void:
 	g.home = null
 	g.p = at
 	g.v = v
@@ -171,7 +171,7 @@ func fly(g: Grain, at: Vector3, v: Vector3, to: Object) -> void:
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
-	for g: Grain in flying.duplicate():
+	for g: Crumb in flying.duplicate():
 		g.secs += dt
 		g.v.y -= 9.8 * dt
 		g.p += g.v * dt
@@ -185,7 +185,7 @@ func _process(dt: float) -> void:
 
 func clear() -> void:
 	for rows: Array in _rows:
-		for g: Grain in rows:
+		for g: Crumb in rows:
 			g.close.clear()
 			g.home = null
 			g.row = -1

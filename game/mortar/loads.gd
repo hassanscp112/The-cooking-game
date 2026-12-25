@@ -16,8 +16,8 @@ const DRY := 0.24                                            # drier than this i
 class Load:
 	var kind := ""                                           # of the thing that carries it
 	var what := {}                                           # {mix, raw, wets: kind -> grams or ml, colour, mill, split, wet, ml}
-	var lump: Crumbs.Grain                                   # what one sees of it
-	var pieces: Array[Crumbs.Grain] = []                     # whole ones on top
+	var lump: Crumbs.Crumb                                   # what one sees of it
+	var pieces: Array[Crumbs.Crumb] = []                     # whole ones on top
 	var full := 1.0                                          # ml at the start
 	var was := Transform3D()
 
@@ -98,11 +98,11 @@ func _new_pinch(id: int, at: Transform3D, got: Dictionary) -> void:
 func _out_of(v: Item, p: Vector2, ml: float, most: int, wide: float) -> Dictionary:
 	var m := part.bed(v)
 	var some := []
-	var near: Array[Crumbs.Grain] = []
+	var near: Array[Crumbs.Crumb] = []
 	for g in m.grains:
 		if Vector2(g.p.x, g.p.z).distance_to(p) < wide:
 			near.append(g)
-	near.sort_custom(func(a: Crumbs.Grain, b: Crumbs.Grain) -> bool: return a.p.y > b.p.y)
+	near.sort_custom(func(a: Crumbs.Crumb, b: Crumbs.Crumb) -> bool: return a.p.y > b.p.y)
 	var room := ml
 	for g in near:
 		var takes := g.grams * Crush.room(g.kind)
@@ -242,7 +242,7 @@ func _fall(id: int, v: Item, at: Vector3) -> void:
 
 
 ## a lump of soft mass that can fly through the air and lands in a Mash
-func as_lump(what: Dictionary) -> Crumbs.Grain:
+func as_lump(what: Dictionary) -> Crumbs.Crumb:
 	if float(what.get("ml", 0.0)) <= 0.02:
 		return null
 	var most := "salt"
@@ -267,7 +267,7 @@ func as_lump(what: Dictionary) -> Crumbs.Grain:
 
 
 ## Whatever falls into a soup dissolves in it, under the names the larder and the liquids know. Only whoever drops it calls this
-func into_soup(v: Item, what: Dictionary, pieces: Array[Crumbs.Grain] = []) -> void:
+func into_soup(v: Item, what: Dictionary, pieces: Array[Crumbs.Crumb] = []) -> void:
 	var l := kitchen.get_node_or_null("Liquids") as Liquids
 	if l == null or not l.brews.has(v.id):
 		return
@@ -419,7 +419,7 @@ func surface(v: Item) -> float:
 var _afloat := []                                             # [grain, vessel, seconds left]
 
 ## It lies on the soup, drifts about with it, and after a while it is gone: it has gone soft or sunk
-func swims(g: Crumbs.Grain, v: Item) -> void:
+func swims(g: Crumbs.Crumb, v: Item) -> void:
 	crumbs.flying.erase(g)
 	if surface(v) == -INF or g.mix or g.size.y > 0.0045 or _afloat.size() > 160:         # heavy: it goes under at once
 		crumbs.drop(g)
@@ -432,7 +432,7 @@ func swims(g: Crumbs.Grain, v: Item) -> void:
 
 func _drift(dt: float) -> void:
 	for a: Array in _afloat.duplicate():
-		var g: Crumbs.Grain = a[0]
+		var g: Crumbs.Crumb = a[0]
 		var v: Item = a[1] if is_instance_valid(a[1]) else null
 		a[2] -= dt
 		var top := surface(v) if v and kitchen.thing(v.id) == v else -INF
@@ -524,7 +524,7 @@ func _skin_of(o: Item, to := Vector3.INF) -> Array:
 	return [o.skin.transform * p, (o.skin.transform.basis * n).normalized() if n.length_squared() > 0.0 else Vector3.UP]
 
 
-func _stick(g: Crumbs.Grain, o: Item) -> void:
+func _stick(g: Crumbs.Crumb, o: Item) -> void:
 	if not specks.has(o.id):
 		specks[o.id] = []
 	var all: Array = specks[o.id]
@@ -536,7 +536,7 @@ func _stick(g: Crumbs.Grain, o: Item) -> void:
 
 
 ## a speck has come down
-func lands(g: Crumbs.Grain) -> void:
+func lands(g: Crumbs.Crumb) -> void:
 	crumbs.flying.erase(g)
 	var o := g.to as Item if is_instance_valid(g.to) else null
 	if o == null:
@@ -581,7 +581,7 @@ func _process(dt: float) -> void:
 	for id: int in specks.keys():
 		var it := kitchen.thing(id)
 		if it == null:
-			for g: Crumbs.Grain in specks[id]:
+			for g: Crumbs.Crumb in specks[id]:
 				crumbs.drop(g)
 			specks.erase(id)
 			_was.erase(id)
@@ -590,7 +590,7 @@ func _process(dt: float) -> void:
 		var at := it.drawn()
 		if _was.get(id) != at:
 			_was[id] = at
-			for g: Crumbs.Grain in specks[id]:
+			for g: Crumbs.Crumb in specks[id]:
 				crumbs.place(g, at)
 
 
@@ -599,7 +599,7 @@ func pack() -> Dictionary:
 	for id: int in loads:
 		var l: Load = loads[id]
 		var w := l.what.duplicate(true)
-		w.pieces = l.pieces.map(func(g: Crumbs.Grain) -> Array: return [g.kind, g.shape, g.step, g.size.x, g.size.y, g.grams, g.flat])
+		w.pieces = l.pieces.map(func(g: Crumbs.Crumb) -> Array: return [g.kind, g.shape, g.step, g.size.x, g.size.y, g.grams, g.flat])
 		out[id] = [l.kind, w]
 	return out
 
@@ -615,7 +615,7 @@ func wipe() -> void:
 	for id: int in loads.keys():
 		_empty(id)
 	for id: int in specks:
-		for g: Crumbs.Grain in specks[id]:
+		for g: Crumbs.Crumb in specks[id]:
 			crumbs.drop(g)
 	specks.clear()
 	_was.clear()

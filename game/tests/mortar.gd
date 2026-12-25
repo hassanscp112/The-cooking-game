@@ -114,7 +114,9 @@ func _there() -> void:
 
 ## However slow the phone is, no piece goes through the stone
 func _nothing_sinks() -> void:
-	for fps: int in [60, 30, 18]:
+	for q in 9:                                              # three times at each speed, never the same heap
+		var fps: int = [60, 30, 18][q % 3]
+		seed(q)
 		wipe()
 		mo.set_process(false)
 		mo.crumbs.set_process(false)
@@ -129,7 +131,7 @@ func _nothing_sinks() -> void:
 			m._process(1.0 / fps)
 			if n == fps * 2:
 				for i in 6:
-					m.strike(0.01 * i, 0.0, 0.9, i)
+					m.strike(0.01 * i, 0.0, 0.9, i + q * 10)
 			worst = maxi(worst, sunk(thing(M), since))
 		mo.set_process(true)
 		mo.crumbs.set_process(true)
@@ -433,7 +435,7 @@ func _dirty_tools() -> void:
 	pour(thing(M), "oil", 6.0)
 	await wait(1.0)
 	await pound(26, 0.05)
-	var c := Coat.of(thing("stone_pestle"))
+	var c := PestleCoat.of(thing("stone_pestle"))
 	await wait(0.6)
 	check("paste sticks to the pestle", c.amount > 0.4 and c.visible, c.amount)
 	c.rinse()

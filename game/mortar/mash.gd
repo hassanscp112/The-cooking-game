@@ -1,7 +1,7 @@
 class_name Mash
 extends MeshInstance3D
 ## What lies crushed, pounded or spread out in one vessel. Two things at once:
-## - single pieces (Crumbs.Grain) that roll about, crack and get smaller,
+## - single pieces (Crumbs.Crumb) that roll about, crack and get smaller,
 ## - and a soft mass of everything finer: a net of little columns over the vessel's floor. What is pressed away here has to go there,
 ##   so nothing ever gets lost. Dry it slides like sand, moist it keeps every mark, wet it runs level again.
 ## The colour lies in a small picture on top of it that is smeared along with every movement.
@@ -15,7 +15,7 @@ const FOOT := 0.0305                                         # the pestle's foot
 var N := 27                                                  # columns across, more on a plate: there one sees every mark of the spoon
 var vessel: Item
 var crumbs: Crumbs
-var grains: Array[Crumbs.Grain] = []
+var grains: Array[Crumbs.Crumb] = []
 var fine := {}                                               # kind -> grams in the soft mass
 var raw := {}                                                # kind -> grams that lie whole in it: more than one can show piece by piece
 var wets := {}                                               # what was poured in and worked in, liquid -> millilitres. The food brings its own on top of that
@@ -568,7 +568,7 @@ var _under_dot := PackedInt32Array()                         # dot of the colour
 # ---------------------------------------------------------------- single pieces
 
 ## a piece comes in, at this place
-func take_in(g: Crumbs.Grain, p: Vector3, v: Vector3) -> void:
+func take_in(g: Crumbs.Crumb, p: Vector3, v: Vector3) -> void:
 	changes += 1
 	if g.mix:                                                # soft already: it becomes part of the mass
 		_more(fine, g.mix)
@@ -637,11 +637,17 @@ var _lively := 0.0
 var _fat := PackedFloat32Array()                             # how big each of them is
 
 
+## so high the middle of a piece is at least, here
+func _stone(p: Vector3) -> float:
+	var t := minf(sqrt(p.x * p.x + p.z * p.z) / reach, 1.0) * 32.0
+	return lerpf(_floor[int(t)], _floor[int(t) + 1], t - int(t)) + 0.001
+
+
 func _roll(dt: float) -> void:
 	_beat += 1
 	var leaning := _down.y > -0.97
 	var at := vessel.drawn()
-	var gone: Array[Crumbs.Grain] = []
+	var gone: Array[Crumbs.Crumb] = []
 	if changes != _seen_:
 		_seen_ = changes
 		_lively = 1.5
@@ -719,9 +725,10 @@ func _roll(dt: float) -> void:
 				by = true
 				if apart.y > absf(apart.x) + absf(apart.z):
 					touch = true
-				if room - l > room * 0.12 and g.still < CALM - 5:
+				if room - l > room * 0.12 and g.still < CALM - 5 and (o.still < CALM or g.v.length_squared() > 0.02):
 					o.p -= push * 0.4
-					if o.still >= CALM and g.v.length_squared() > 0.02:
+					o.p.y = maxf(o.p.y, _stone(o.p))
+					if o.still >= CALM:
 						o.still = CALM - 5
 						o.tired = 0.6
 		if touch:
@@ -735,7 +742,10 @@ func _roll(dt: float) -> void:
 				g.b = (Basis(axis.normalized(), minf(g.v.length() * dt / r, 0.6)) * g.b).orthonormalized()
 		elif g.spin != Vector3.ZERO:
 			g.b = (Basis.from_euler(g.spin * dt) * g.b).orthonormalized()
+		if in_ > 0.0035 + r * 0.2:                           # pushed into the stone: out again at once
+			g.tired = minf(g.tired, 0.3)
 		p = g.p.lerp(p, 1.0 - 0.85 * smoothstep(0.3, 1.0, g.tired))        # a heap comes to rest, it doesn't tremble for ever
+		p.y = maxf(p.y, _stone(p))                           # whatever pushed it: never into the stone
 		if leaning or p.distance_squared_to(g.rest) > 0.0016 * 0.0016:      # in a heap they always tremble a little: it counts whether it gets away from its place
 			g.rest = p
 			g.still = 0
@@ -812,7 +822,7 @@ func strike(x: float, z: float, force: float, seed_: int) -> Dictionary:
 		smear(Vector2(x, z), Vector2(x, z), FOOT * 1.3, 0.0, 0.10)
 		_finer(force * 0.9)
 		heard.crack += _crush_raw(x, z, force)
-	for g: Crumbs.Grain in grains.duplicate():
+	for g: Crumbs.Crumb in grains.duplicate():
 		var dx := g.p.x - x
 		var dz := g.p.z - z
 		var d := sqrt(dx * dx + dz * dz)
@@ -833,7 +843,7 @@ func strike(x: float, z: float, force: float, seed_: int) -> Dictionary:
 	return heard
 
 
-func _hurt(g: Crumbs.Grain, much: float, heard: Dictionary) -> void:
+func _hurt(g: Crumbs.Crumb, much: float, heard: Dictionary) -> void:
 	var c: Dictionary = Crush.KINDS[g.kind]
 	g.hurt += much / float(c.hard) * (0.62 if g.step else 0.85)
 	if c.has("flat"):
@@ -849,7 +859,7 @@ func _hurt(g: Crumbs.Grain, much: float, heard: Dictionary) -> void:
 		_break(g)
 
 
-func _break(g: Crumbs.Grain) -> void:
+func _break(g: Crumbs.Crumb) -> void:
 	var c: Dictionary = Crush.KINDS[g.kind]
 	var into: Array = c.into
 	if g.step >= into.size() or crumbs.full(into[g.step][0]) or grains.size() > MOST - 4:
@@ -878,7 +888,7 @@ func _break(g: Crumbs.Grain) -> void:
 	_gone(g)
 
 
-func _beside_it(o: Crumbs.Grain, g: Crumbs.Grain) -> void:
+func _beside_it(o: Crumbs.Crumb, g: Crumbs.Crumb) -> void:
 	var a := _rng.randf() * TAU
 	var c: Dictionary = Crush.KINDS[o.kind]
 	o.b = Basis.from_euler(Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU) if o.shape != 5 else Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, _rng.randf_range(-0.7, 0.7))
@@ -889,13 +899,13 @@ func _beside_it(o: Crumbs.Grain, g: Crumbs.Grain) -> void:
 	grains.append(o)
 
 
-func _gone(g: Crumbs.Grain) -> void:
+func _gone(g: Crumbs.Crumb) -> void:
 	grains.erase(g)
 	g.leave()
 	crumbs.drop(g)
 
 
-func _to_fine(g: Crumbs.Grain) -> void:
+func _to_fine(g: Crumbs.Crumb) -> void:
 	var was := _sum(fine)
 	_more(fine, {g.kind: g.grams})
 	mill = lerpf(mill, 0.12, clampf(g.grams / maxf(was + g.grams, 0.001), 0.0, 1.0))
@@ -955,7 +965,7 @@ func rub(from: Vector2, to: Vector2, force: float, seed_: int) -> Dictionary:
 		heard["soft" if w > 0.24 else "dust"] += clampf(pushed * 0.5 + 0.1, 0.0, 1.0)
 		heard.crack += _crush_raw(to.x, to.y, far * 10.0 * force) * 0.5
 		heard.stone = 0.15 if w > 0.24 else 0.3
-	for g: Crumbs.Grain in grains.duplicate():
+	for g: Crumbs.Crumb in grains.duplicate():
 		var q := Vector2(g.p.x, g.p.z)
 		var on := Geometry2D.get_closest_point_to_segment(q, from, to)
 		var d := q.distance_to(on)
@@ -1217,7 +1227,7 @@ func scoop(ml: float, at := Vector2.INF) -> Dictionary:
 
 
 func wipe() -> void:
-	for g: Crumbs.Grain in grains.duplicate():
+	for g: Crumbs.Crumb in grains.duplicate():
 		_gone(g)
 	fine.clear()
 	raw.clear()
@@ -1347,7 +1357,7 @@ func _show() -> void:
 			var t := h[i]
 			var o := pool[i]
 			any = any or t + o > 0.0002
-			s[i * 3] = (ground[i] + t + o - 0.0006 + minf(t + o, 0.0012) * 0.5) * 1000.0
+			s[i * 3] = (ground[i] + t + o - 0.0006 + minf(t + o, 0.0012) * 1.2) * 1000.0      # a thin film still covers the stone, whose own faces are flat
 			s[i * 3 + 1] = t * 1000.0
 			s[i * 3 + 2] = o * 1000.0
 		for i in _outside:
@@ -1469,7 +1479,7 @@ func unpack(w: Dictionary) -> void:
 		img.convert(Image.FORMAT_RGBF)
 		_dye = img.get_data().to_float32_array()
 		_has_dye = true
-	for g: Crumbs.Grain in grains.duplicate():
+	for g: Crumbs.Crumb in grains.duplicate():
 		_gone(g)
 	var g := StreamPeerBuffer.new()
 	g.data_array = w.grains

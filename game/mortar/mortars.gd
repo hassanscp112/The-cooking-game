@@ -33,7 +33,7 @@ const HOLDS := {6: "pepper", 7: "cumin", 8: "coriander", 9: "sesame", 10: "saffr
 class Stock:
 	var it: Item
 	var kind := ""
-	var lying: Array[Crumbs.Grain] = []                      # the first one is the heap, the others lie on it
+	var lying: Array[Crumbs.Crumb] = []                      # the first one is the heap, the others lie on it
 	var full := 1.0
 	var due := 0.0                                           # grains that are about to fall
 	var quiet := 0.0
@@ -42,7 +42,7 @@ class Stock:
 
 var kitchen: Kitchen
 var crumbs := Crumbs.new()
-var rows := Rows.new()
+var rows := MortarRows.new()
 var loads: Loads
 var beds := {}                                               # number of a vessel -> its Mash
 var stocks := {}                                             # number of a bowl -> its Stock
@@ -380,7 +380,7 @@ func toward(from: Vector3, at: Vector3) -> Vector3:
 
 # ---------------------------------------------------------------- things in the air
 
-func _lands(g: Crumbs.Grain) -> void:
+func _lands(g: Crumbs.Crumb) -> void:
 	if g.dust:
 		if g.p.y <= g.low:
 			loads.lands(g)
@@ -412,7 +412,7 @@ func _lands(g: Crumbs.Grain) -> void:
 
 
 ## one rolls over the lip of a vessel that is tipped
-func _spill(m: Mash, g: Crumbs.Grain) -> void:
+func _spill(m: Mash, g: Crumbs.Crumb) -> void:
 	m.grains.erase(g)
 	g.leave()
 	var at := m.vessel.drawn()
@@ -461,7 +461,7 @@ func _dirty(v: Item, m: Mash, kind: String, p: Vector2, much: float) -> void:
 	if it == null or m.soft() < 1.0:
 		return
 	var goal := clampf(m.volume() / 25.0, 0.0, 1.0) * lerpf(0.30, 1.0, smoothstep(0.12, 0.30, m.wetness())) * (1.0 - 0.6 * smoothstep(0.7, 1.0, m.wetness()))
-	Coat.of(it).dirty(m.colour(), goal, much)
+	PestleCoat.of(it).dirty(m.colour(), goal, much)
 
 
 var _sore := {}                                               # number of a food -> how much it has been hit
@@ -862,9 +862,9 @@ func _rinse() -> void:
 	if l == null:
 		return
 	for it in kitchen.items:
-		if Coat.ENDS.has(it.kind) and it.skin.has_node("Coat") and Coat.of(it).is_dirty():
+		if PestleCoat.ENDS.has(it.kind) and it.skin.has_node("PestleCoat") and PestleCoat.of(it).is_dirty():
 			if l.water_at(it.global_position) > it.global_position.y:
-				Coat.of(it).rinse()
+				PestleCoat.of(it).rinse()
 
 
 ## More than fits runs over the rim, a lump at every hit
@@ -892,7 +892,7 @@ func _process(dt: float) -> void:
 		for id: int in m.keys():
 			if kitchen.thing(id) == null:
 				if m == stocks:
-					for g: Crumbs.Grain in m[id].lying:
+					for g: Crumbs.Crumb in m[id].lying:
 						crumbs.drop(g)
 				m.erase(id)
 	for id: int in stocks:
@@ -964,16 +964,16 @@ func pack() -> Dictionary:
 	out.loads = loads.pack()
 	out.coats = {}
 	for it in kitchen.items:
-		if Coat.ENDS.has(it.kind) and it.skin.has_node("Coat"):
-			out.coats[it.id] = Coat.of(it).pack()
+		if PestleCoat.ENDS.has(it.kind) and it.skin.has_node("PestleCoat"):
+			out.coats[it.id] = PestleCoat.of(it).pack()
 	return out
 
 
 func unpack(w: Dictionary) -> void:
 	loads.unpack(w.get("loads", {}))
 	for id: int in w.get("coats", {}):
-		if kitchen.thing(id) and Coat.ENDS.has(kitchen.thing(id).kind):
-			Coat.of(kitchen.thing(id)).unpack(w.coats[id])
+		if kitchen.thing(id) and PestleCoat.ENDS.has(kitchen.thing(id).kind):
+			PestleCoat.of(kitchen.thing(id)).unpack(w.coats[id])
 	for id: int in beds:
 		beds[id].wipe()
 		if w.has(id):
@@ -991,8 +991,8 @@ func _wipe() -> void:
 	for id: int in beds:
 		beds[id].wipe()
 	for it in kitchen.items:
-		if it.skin.has_node("Coat"):
-			Coat.of(it).rinse()
+		if it.skin.has_node("PestleCoat"):
+			PestleCoat.of(it).rinse()
 	loads.wipe()
 	for m: Dictionary in [_coat, _dressed, _sore, _in]:
 		m.clear()
