@@ -63,7 +63,7 @@ func _lay() -> void:
 		["veg_basket", on.call(0.565, 0.175)],
 		["pot_weight", on.call(-0.580, -0.205)],
 		["rib_dish", on.call(-0.580, -0.205, 0, 0.018)],
-		["roll_board", on.call(-0.085, -0.185)],
+		["roll_board", on.call(-0.085, -0.185, 180)],
 		["leaf_dish", on.call(0.395, -0.170)],
 		["sauce_jug", on.call(0.610, -0.180, 50)],
 		["saffron_cup", on.call(-0.385, -0.010)],
@@ -199,12 +199,12 @@ func filling_for(board: Item) -> Item:
 	return best
 
 
-## the dish with the leaves
-func leaves_for(board: Item) -> Item:
+## the dish with the leaves, or the basket
+func leaves_for(board: Item, kind := "leaf_dish") -> Item:
 	var best: Item = null
 	var least := 1.3
 	for it in kitchen.items:
-		if it.kind == "leaf_dish" and it.holders.is_empty():
+		if it.kind == kind and it.holders.is_empty():
 			var d := it.global_position.distance_to(board.global_position)
 			if d < least:
 				least = d

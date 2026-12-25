@@ -1,6 +1,7 @@
 extends HandJob
 ## What to do with leaves on the board: a swipe to the side lays filling along the row, slowly a thick finger of it, quickly a thin one.
 ## Pushing away from you rolls all of them up, as far as you push; further and they get firm. A short click does what comes next.
+## Vegetables are filled the same way; the push puts their caps on and presses the filling down.
 
 const FETCH := 0.30              # seconds into the bowl and out again
 const RATE := 185.0              # millilitres a second fall out of the hand
@@ -33,7 +34,7 @@ var _l := Transform3D()
 
 
 func title() -> String:
-	return "roll" if _next == ROLL else "fill"
+	return "fill" if _next != ROLL else "close" if _on and _on.group() == "cup" else "roll"
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -41,7 +42,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	_d = DolmaStation.at(f.cook.kitchen)
 	var b: RollBoard = hit.collider
-	if _d == null or b.holders or b.busy(f.cook.peer) or b.leaves() == 0 or b.global_basis.y.y < 0.95 or not f.cook.kitchen.riders(b).is_empty():
+	if _d == null or b.holders or b.busy(f.cook.peer) or b.leaves() == 0 or b.shut() > 0 or b.global_basis.y.y < 0.95 or not f.cook.kitchen.riders(b).is_empty():
 		return null
 	_bowl = _d.filling_for(b)
 	var q := b.global_transform.affine_inverse() * (hit.position as Vector3)
@@ -49,6 +50,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	_next = ROLL if b.filled() > 0 and (b.goal > 0.02 or b.filled() == b.leaves() or under and under.ml() > 0.0 or _bowl == null) else FILL
 	if _next == FILL and _bowl == null:
 		return null
+	_on = b
 	return b
 
 
@@ -103,7 +105,7 @@ func _fill(dt: float, drag: Vector2) -> Transform3D:
 	h.push = 0.55
 	if _has.is_empty():
 		var g := Grains.at(f.cook.kitchen)
-		_has = g.grab(_bowl, HAND, Vector2.ZERO, 0.055)
+		_has = g.grab(_bowl, HAND if _on.group() != "cup" else HAND * 1.35, Vector2.ZERO, 0.055)
 		if _has.is_empty():
 			_has = {ml = 0.0, parts = {}}
 		_left = _has.ml
@@ -116,7 +118,7 @@ func _fill(dt: float, drag: Vector2) -> Transform3D:
 	if _t > FETCH + 0.10:
 		_row.step(dt)
 	var go := _row.place()
-	var goal := Transform3D(see * Basis(Vector3.BACK, clampf(-_row.v * 0.3, -0.3, 0.3)) * Basis(Vector3.RIGHT, -0.55), _on.global_position + see.x * go + see.z * (RollBoard.STALK - 0.045 + 0.055) + Vector3.UP * (RollBoard.TOP + 0.092))
+	var goal := Transform3D(see * Basis(Vector3.BACK, clampf(-_row.v * 0.3, -0.3, 0.3)) * Basis(Vector3.RIGHT, -0.55), _on.global_position + see.x * go + (see.z * (RollBoard.STALK - 0.045 + 0.055) if _on.group() != "cup" else _on.global_basis.z * RollBoard.ROW + see.z * 0.055) + Vector3.UP * (RollBoard.TOP + 0.092 + _on.tall()))
 	var at := (h.aim.origin - _on.global_position).dot(see.x) * _side()
 	var slot := RollBoard.slot_at(at)
 	if absf(at - RollBoard.slot(slot).x) > RollBoard.STEP * 0.5 or absf(at - go * _side()) > 0.14 or _on.wraps[slot] == null:
@@ -125,7 +127,8 @@ func _fill(dt: float, drag: Vector2) -> Transform3D:
 		_give()
 		_slot = slot
 	if slot >= 0 and _left > 0.0 and _row.at > 0.01:
-		var out := minf(RATE * dt, _left)
+		var w: Wrap = _on.wraps[slot]
+		var out := minf(RATE * dt * (0.52 if w.kind == "onion" else 1.0 if w.rolled() else float(Wrap.BODY[w.kind][1]) / 32.0), _left)     # at a good pace a vegetable gets just full
 		_left -= out
 		_due += out
 		_on._shown[slot] = clampf((_on.wraps[slot].ml() + _due) / 90.0, 0.0, 1.0)
@@ -227,7 +230,7 @@ func end(moved: float, seconds: float) -> void:
 		FILL:
 			_auto = _row.let_go(click)
 			if click:
-				_row.fastest = CLICK
+				_row.fastest = CLICK if _on.group() != "cup" else 0.80
 			if not _auto:
 				_end_fill()
 		WAIT:

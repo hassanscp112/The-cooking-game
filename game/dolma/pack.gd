@@ -35,22 +35,7 @@ func empty() -> bool:
 
 ## how long and how thick a piece is: [half its length, half its thickness]
 static func size(w: Wrap) -> Vector2:
-	match w.kind:
-		"leaf":
-			return Vector2(Wrap.HALF, w.girth())
-		"rib":
-			return Vector2(0.050, 0.0135)
-		"onion":
-			return Vector2(0.040, 0.0205)
-		"zucchini":
-			return Vector2(0.052, 0.0225)
-		"aubergine":
-			return Vector2(0.050, 0.0255)
-		"pepper":
-			return Vector2(0.034, 0.0330)
-		"tomato":
-			return Vector2(0.030, 0.0310)
-	return Vector2(0.05, 0.015)
+	return w.size()
 
 
 # ---------------------------------------------------------------- where the next one goes
@@ -197,7 +182,7 @@ func grow(rim: float) -> void:
 		k = maxf(1.0, (rim - low) / maxf(high - low, 0.001))
 		pressed = minf(1.0, pressed + 0.05)
 		for w in what:
-			if w.ml() > 38.0:
+			if w.ml() > w.most() * 0.58:
 				w.burst = minf(1.0, w.burst + 0.06 * over)
 	_grown = now
 	for i in at.size():

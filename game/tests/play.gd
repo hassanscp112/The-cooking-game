@@ -337,6 +337,39 @@ func _do(c: String) -> void:
 				var q := t.basis.get_rotation_quaternion()
 				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w]), t.origin + Vector3.UP * 0.05])
 			print("SAY packed ", pk.what.size(), " high ", snappedf(pk.top(), 0.001), " level ", snappedf(pk.level(), 0.001), " firm ", snappedf(pk.firm(), 0.01), " ml ", roundi(pk.ml()))
+		"veg":                                              # veg STATE: a row of vegetables on the board: 0 shut, 1 open, 2 filled
+			var rb := thing("roll_board") as RollBoard
+			var ds := DolmaStation.at(main.kitchen)
+			for i in 5:
+				ds.tell(rb, "lay", [i, randf(), Transform3D(Basis(), Vector3(0, 0.3, 0)), Wrap.CUPS[(i * 3) % 4]])
+				if w[1] != "0":
+					ds.tell(rb, "core", [i])
+				if w[1] == "2":
+					var h := Lot.handful({rice = 17.0, lamb = 17.0, onion = 5.0, parsley = 1.0, dill = 0.6, tomato_paste = 1.6, "~salt" = 0.36})
+					ds.tell(rb, "fill", [i, h.parts, 60.0])
+		"stuffed":                                          # stuffed KIND N [cooked] [burnt] [ml]: so many of that kind lie in the wide pot too
+			var ds := DolmaStation.at(main.kitchen)
+			var pot := thing("wide_pot")
+			var pk := ds.pack_of(pot)
+			var near := Vector2(0, 0.13)
+			for i in int(w[2]):
+				var r := Wrap.new()
+				r.kind = w[1] if w[1] != "cup" else Wrap.CUPS[i % 4]
+				r.seed = Wrap.new_seed(r.kind)
+				r.tight = 0.2
+				r.open = 1.0 if r.cup() else 0.0
+				if r.kind != "rib":
+					r.fill = Lot.handful({rice = 17.0, lamb = 17.0, onion = 5.0, parsley = 1.0, dill = 0.6, tomato_paste = 1.6, "~salt" = 0.36})
+					r.fill.ml = (30.0 if r.kind == "onion" else 42.0 if r.kind == "leaf" else float(Wrap.BODY[r.kind][1])) if w.size() < 6 else float(w[5])
+				var far := float(w[3]) if w.size() > 3 else 0.0
+				for k: String in ["skin", "done", "meat", "sauce"]:
+					r.set(k, far)
+				r.black = float(w[4]) if w.size() > 4 else 0.0
+				var t := pk.place(r, near, fmod(r.seed * 7.31, 1.0))
+				near = Vector2(t.origin.x, t.origin.z).rotated(0.6)
+				var q := t.basis.get_rotation_quaternion()
+				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w]), t.origin + Vector3.UP * 0.05])
+			print("SAY packed ", pk.what.size(), " high ", snappedf(pk.top(), 0.001), " firm ", snappedf(pk.firm(), 0.01))
 		"cooked":                                           # what the pot has done to the rolls so far
 			for id: int in DolmaStation.at(main.kitchen).packs:
 				var pk: Pack = DolmaStation.at(main.kitchen).packs[id]

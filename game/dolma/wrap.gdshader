@@ -8,6 +8,7 @@ uniform float lit = 0.0;
 
 varying flat vec4 state;
 varying flat float mine;
+varying flat float shell;           // of a boiled onion
 varying float inner;
 varying float round_;            // how far round the roll, radians
 varying float along;
@@ -27,7 +28,8 @@ void vertex() {
 	vec3 nn = vec3(n.x, n.z, -n.y);
 	VERTEX = (MODELVIEW_MATRIX * vec4(at, 1.0)).xyz;
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(nn, 0.0)).xyz);
-	UV = vec2((UV.x + floor(INSTANCE_CUSTOM.z)) * 0.5, UV.y);
+	shell = step(1.99, INSTANCE_CUSTOM.z);
+	UV = vec2((UV.x + floor(INSTANCE_CUSTOM.z)) * 0.25, UV.y);
 	state = COLOR;
 }
 
@@ -36,7 +38,7 @@ void fragment() {
 	if (c.a < 0.5) {
 		discard;
 	}
-	float spot = fract(sin(dot(floor(UV * vec2(64.0, 32.0)), vec2(12.99, 78.23)) + mine * 40.0) * 43758.5);
+	float spot = fract(sin(dot(floor(UV * vec2(128.0, 32.0)), vec2(12.99, 78.23)) + mine * 40.0) * 43758.5);
 	if (state.b > 0.02) {                                  // torn open along its back: one sees what is in it
 		float px = floor(along * 26.0);
 		float rough = fract(sin(px * 12.99 + mine * 91.0) * 43758.5);
@@ -48,9 +50,9 @@ void fragment() {
 		}
 	}
 	vec3 leafy = c.rgb * mix(0.90, 1.12, mine);
-	vec3 done = leafy * vec3(0.86, 0.80, 0.58) + vec3(0.012, 0.006, 0.0);
+	vec3 done = mix(leafy * vec3(0.86, 0.80, 0.58) + vec3(0.012, 0.006, 0.0), leafy * vec3(1.05, 0.82, 0.50), shell);
 	leafy = mix(leafy, done, state.r);
-	leafy = mix(leafy, leafy * vec3(1.15, 0.62, 0.42) + vec3(0.02, 0.0, 0.0), state.a * 0.45);
+	leafy = mix(leafy, leafy * vec3(1.15, 0.62, 0.42) + vec3(0.02, 0.0, 0.0), state.a * mix(0.45, 0.65, shell));     // onions drink the red
 	ALBEDO = browned(leafy, state.g, spot) * (1.0 + 0.35 * lit);
 	ROUGHNESS = mix(0.75, 0.32, state.a);
 	SPECULAR = mix(0.2, 0.6, state.a);
