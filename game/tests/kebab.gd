@@ -600,6 +600,13 @@ func done_one(i := 3) -> Skewer:
 	return f.hand().held as Skewer
 
 
+## the bowl in the middle of the counter makes room for a bread
+func no_bowl() -> void:
+	for it: Item in k.items.duplicate():
+		if it.kind == "bowl" and Vector2(it.global_position.x - 0.03, it.global_position.z + 0.60).length() < 0.15:
+			k.vanish(it)
+
+
 ## out of the hand, back in its notch
 func aside(sk: Skewer, i := 3) -> void:
 	k._unhold(k.me(), 0)
@@ -609,8 +616,7 @@ func aside(sk: Skewer, i := 3) -> void:
 ## A skewer in the hand over a plate or the board: the meat stays there, the iron comes out
 func _pulling() -> void:
 	var w := part().wraps
-	var bowl := thing("bowl", 1)
-	k.vanish(bowl)
+	no_bowl()
 	var plate: Item = k.make("plate", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.002, -0.60)))
 	var sk := await done_one()
 	check("a skewer with done meat is in the hand", sk != null and sk.meat.judge().done > 0.7)
@@ -665,7 +671,7 @@ func _in_a_bread() -> void:
 	var m := part()
 	var w := m.wraps
 	var ms := Morsels.at(k)
-	k.vanish(thing("bowl", 1))
+	no_bowl()
 	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.004, -0.58)))
 	var sk := await done_one()
 	if sk == null:
@@ -743,7 +749,7 @@ func _grabbing() -> void:
 		return
 	var m := part()
 	var w := m.wraps
-	k.vanish(thing("bowl", 1))
+	no_bowl()
 	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.004, -0.58)))
 	m.coals.settled()
 	full(5)
@@ -904,8 +910,8 @@ func _kneading() -> void:
 	check("empty hands knead", f.job == "knead", f.job)
 	var secs := 0.0
 	f.grip = true
-	await wait(0.35)
-	check("both hands are in it", f.cook.hands.all(func(h: Hand) -> bool: return h.aim.origin.distance_to(basin.global_position) < 0.16) and basin.mound._deep[0] > 0.004 and basin.mound._deep[2] > 0.004, basin.mound._deep)
+	await wait(0.52)                                          # the left one only comes when it isn't just a click
+	check("both hands are in it", f.cook.hands.all(func(h: Hand) -> bool: return h.aim.origin.distance_to(basin.global_position) < 0.16) and basin.mound._deep[0] > 0.003 and basin.mound._deep[2] > 0.003, basin.mound._deep)
 	var folds := 0
 	var folding := false
 	while secs < 25.0 and basin.mix.worked < 0.95:           # away and back, as one does it

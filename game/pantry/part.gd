@@ -79,7 +79,7 @@ var crates := {
 	spinach = {rack = Vector2(4, 1)},
 	chicken = {rack = Vector2(0, 2)},
 	bone = {rack = Vector2(1, 2)},
-	pumpkin = {rack = Vector2(3.6, 2), bare = true},
+	pumpkin = {rack = Vector2(3.25, 2), bare = true},
 }
 
 ## seven dots by seven, nothing like a cross
