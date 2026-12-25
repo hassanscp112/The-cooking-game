@@ -97,6 +97,7 @@ Its model is made by `../tools/table/make.py`.
     godot --headless --fixed-fps 60 res://tests/taste.tscn   # salt, tastes, cooking times, what a piece remembers, the summary of a dish
     godot --headless --fixed-fps 60 res://tests/evening.tscn # five meals from plain water to a traveler's bowl and onto the slate
     tests/fun_two.sh                                         # two players throw to each other, shove and jump
+    tests/taste_two.sh                                       # one tastes, the other sees the face in their hood; new ingredients come for both
     godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh
     tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late
     tests/far_two.sh                                         # three players, over a pretended bad internet and Wi-Fi at once

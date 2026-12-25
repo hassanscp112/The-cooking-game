@@ -1315,6 +1315,7 @@ func _look_for_lost() -> void:
 
 ## what has fallen into a soup? Food swims from then on without any physics (Bits moves it, and a hundred pieces cost next to nothing)
 func _who_swims() -> void:
+	_look_round()                                            # a vessel may have been taken away since the last picture
 	for id: int in _swims.keys():                            # by number: cut pieces come and go
 		var o := kitchen.thing(id)
 		if o == null:                                        # not cut yet here, or gone for good
