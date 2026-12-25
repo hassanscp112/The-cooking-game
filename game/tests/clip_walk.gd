@@ -7,7 +7,7 @@ extends "res://tests/hands_sheet.gd"
 ## Ends with an error when something is inside for more than MOST of the time
 
 const LOADS := ["", "ladle", "knife", "bowl", "carrot", "pot", "axe", "rod", "peel", "skewer"]
-const MOST := 0.035             # a corner that brushes a crate for a moment is not worth a jump of the hand
+const MOST := 0.03              # a corner that brushes a crate for a moment is not worth a jump of the hand
 
 var _all := 0
 var _in := {}
