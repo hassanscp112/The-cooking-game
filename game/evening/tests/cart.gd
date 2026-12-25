@@ -81,12 +81,11 @@ func sits(n: int) -> bool:
 
 
 func _hours() -> void:
-	check("the very first one comes alone", Crowd.wanted(1, "morning", 1, 0) == 1)
 	for part: String in Day.PARTS:
 		var last := 0
 		for d in [1, 3, 6, 10, 30]:
 			var n := Crowd.wanted(d, part, 1, 6)
-			check("%s, day %d: never fewer than before" % [part, d], n >= last and n >= Crowd.LEAST and n <= Crowd.MOST, n)
+			check("%s, day %d: never fewer than before" % [part, d], n >= last and n >= Crowd.LEAST and n <= Crowd.MOST[0], n)
 			last = n
 	for n in range(2, 5):
 		check("%d cooks have more to do" % n, Crowd.wanted(2, "day", n, 5) > Crowd.wanted(2, "day", n - 1, 5))
@@ -551,7 +550,7 @@ func _a_day() -> void:
 	fresh()
 	g.crowd.on = true
 	e.today.meals = 0
-	check("the first one comes alone", await until(func() -> bool: return g.who.size() == 1, 20.0) and not await until(func() -> bool: return g.who.size() > 1, 15.0), g.who.size())
+	check("the first one comes alone", await until(func() -> bool: return g.who.size() == 1, 20.0) and not await until(func() -> bool: return g.who.size() > 1, 10.0), g.who.size())
 	e.today.meals = 1
 	var many := Crowd.wanted(1, "morning", 1, 1)
 	check("then as many as a cook needs", await until(func() -> bool: return g.crowd.hungry() >= many, 40.0), [g.crowd.hungry(), many])

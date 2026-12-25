@@ -95,6 +95,7 @@ static func build(kind: String) -> Skeleton3D:
 		n.owner = null
 		n.material_override = _material(kind)
 		n.extra_cull_margin = 0.6
+		n.lod_bias = 0.35                                    # simpler a little sooner than Godot would: on 360 lines nobody sees it
 	return sk
 
 

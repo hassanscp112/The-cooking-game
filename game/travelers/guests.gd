@@ -125,7 +125,7 @@ func _somebody(strong := false) -> String:
 
 func free_seat() -> int:
 	for i in seats.size():
-		if not who.values().any(func(t: Traveler) -> bool: return t.seat_no == i and t.state not in ["leaving", "away"]) and not _cook_on(seats[i].at - Paths.dir_of(seats[i]) * Body.BEHIND):      # the way out is long
+		if not who.values().any(func(t: Traveler) -> bool: return t.seat_no == i and not t.goes and t.state not in ["leaving", "away"]) and not _cook_on(seats[i].at - Paths.dir_of(seats[i]) * Body.BEHIND):      # the way out is long
 			return i
 	return -1
 
@@ -730,6 +730,7 @@ func _sure(n: int) -> Traveler:
 func _done(n: int, x: float, all_eaten: bool, stays: int) -> void:
 	if not who.has(n):
 		return
+	who[n].goes = stays == GOES                              # whoever sets off now finds its seat free
 	who[n].say_it()
 	if who[n].state in ["settling", "eating"]:   # it is a little behind here, for a friend who came late: only its face
 		who[n]._show(Moods.last(who[n]))

@@ -24,7 +24,9 @@ const COUNTER := 1.0                       # height of the table
 const LIVELY := 1.75                       # how much faster than a figure's own pace they all walk,
 const TEMPO := 1.5                         # and how much quicker they do everything else than it is written below. Hassan: "fast and funky"
 const STIR := 0.62                         # seconds for one turn with a spoon
-const LATE := 120.0                        # who waits so long for its food nods off, seconds. The sleeper needs less
+const LATE := 200.0                        # who waits so long for its food nods off, seconds. The sleeper needs less
+const FAR := 7.0                           # metres from the eyes: nobody sees any more whether it throws a shade,
+const CALM := 3.2                          # and whether somebody who only sits there moves in every picture or in every other one
 const FORWARD := 0.34                      # as far as it bends to take something
 const BEFORE := 1.10                       # so far in front of the counter it stands (z)
 
@@ -49,6 +51,7 @@ var hand := 1                              # a child goes at this hand of its pa
 var along := 1.0                           # and sits on this side of it along the log, see Paths.small_seat()
 var fed := false                           # has eaten. The host's to know
 var rests := false                         # and sits by the fire until its family has, too
+var goes := false                          # has eaten and only brings the bowl back and pays: its seat is free
 var sets_off := false                      # it goes, with all who belong to it
 var stays := 0.0                           # sits on for so many seconds, though it has eaten
 var brisk := false                         # somebody else is waiting for a place by the fire
@@ -92,6 +95,8 @@ var _run := 0
 var _luck := RandomNumberGenerator.new()
 var _pitch_of_it := 1.0                    # small ones sound lighter
 var _hush := 0.0
+var _since := 0.0                          # its last movement, seconds
+var _shaded := true
 var _bare := false                         # helmet and visor out of the way
 var _elbows := 0.0
 var _off := 0.0
@@ -148,9 +153,27 @@ func _process(dt: float) -> void:
 	if visible and puppet:
 		if state == "waiting":
 			waited += dt
-		_armour(dt)
-		frame(dt)
-		_rustle(dt)
+		_since += dt
+		if _spares():
+			return
+		_armour(_since)
+		frame(_since)
+		_rustle(_since)
+		_since = 0.0
+
+
+## ten of them at the fire are a lot of work for a weak phone
+func _spares() -> bool:
+	var eyes := get_viewport().get_camera_3d()
+	if eyes == null:
+		return false
+	var off := eyes.global_position.distance_squared_to(global_position)
+	if _shaded == (off > FAR * FAR):
+		_shaded = not _shaded
+		for m: MeshInstance3D in puppet.bones.find_children("*", "MeshInstance3D", true, false):
+			if m != face:
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _shaded else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return state in ["waiting", "resting"] and sitting >= 1.0 and not _holding and off > CALM * CALM and _since < 0.08 and (Engine.get_process_frames() + number) % 2 == 0
 
 
 # ------------------------------------------------------------ what one hears of it
