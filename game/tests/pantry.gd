@@ -23,7 +23,11 @@ func full() -> bool:
 
 func from_crate(kind: String) -> Item:
 	var b := crate(kind)
-	await stand(b.global_position.x - 0.1, -1.10, b.global_position + Vector3.UP * 0.08)
+	var t := k.table_at(Vector2(b.global_position.x, b.global_position.z))
+	var here := Vector2(b.global_position.x - 0.1, -1.10)
+	if t.spot:                                               # on the shelf wagon: where one works at it
+		here = t.out(Vector2(t.mine(Vector2(b.global_position.x, b.global_position.z)).x, -0.72))
+	await stand(here.x, here.y, b.global_position + Vector3.UP * 0.08)
 	await click()
 	await wait(0.6)
 	return f.hand().held
