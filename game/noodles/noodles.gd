@@ -6,7 +6,7 @@ var kitchen: Kitchen
 var _puffs: Array[FlourPuff] = []
 var _floured: Array[Floured] = []
 var _next := 0
-var _steam := Steam.new()
+var _steam := Wisps.new()
 var _flakes := Shells.new()
 var garnish := BowlGreens.new()
 var _in_water := {}              # number of a raw egg -> seconds it has been in hot water

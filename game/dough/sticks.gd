@@ -19,8 +19,8 @@ var jar: Pantry.Crate
 var winding := {}                # a stick's number -> {rope, much, coil, begins}
 var _beat := 0.0
 var _tell := {}                  # number -> seconds until friends hear what the host knows
-var _white := Steam.new()
-var _smoke := Steam.new()
+var _white := Wisps.new()
+var _smoke := Wisps.new()
 
 
 func set_up(in_bakery: Bakery, first: int, at: Transform3D) -> void:

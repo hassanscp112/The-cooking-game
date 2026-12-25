@@ -105,7 +105,7 @@ func _begin(food: Food) -> Open:
 		food.add_child(m)
 		o.parts.append(m)
 	var bone := MeshInstance3D.new()
-	bone.mesh = Foods.whole(food.traits.off_bone.bone).to_mesh(Vector3.ZERO)
+	bone.mesh = Foods.skin(food.traits.off_bone.bone)
 	bone.material_override = Foods.look(food.traits.off_bone.bone)
 	bone.material_override.set_shader_parameter("cooked", food._paint.get_shader_parameter("cooked"))
 	food.add_child(bone)

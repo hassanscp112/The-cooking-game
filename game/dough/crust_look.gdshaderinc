@@ -62,7 +62,17 @@ float brown_at(float s, float a) {
 	int j0 = min(int(j), 3);
 	float l0 = mix(crusts[j0 * 8 + i0], crusts[j0 * 8 + i1], fract(i));
 	float l1 = mix(crusts[j0 * 8 + 8 + i0], crusts[j0 * 8 + 8 + i1], fract(i));
-	return mix(l0, l1, j - float(j0));
+	float b = mix(l0, l1, j - float(j0));
+	float tip = smoothstep(0.80, 0.99, abs(s) / long_ * 2.0);                // all eight meet in the point of each end: there it is what they are together
+	if (tip > 0.0) {
+		int end = s > 0.0 ? 32 : 0;
+		float all_ = 0.0;
+		for (int k = 0; k < 8; k++) {
+			all_ += crusts[end + k];
+		}
+		b = mix(b, all_ * 0.125, tip);
+	}
+	return b;
 }
 
 // The nearest slit: x 0 outside .. 1 in it, y which side of it one is on, zw square to it, seen from above

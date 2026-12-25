@@ -93,7 +93,8 @@ func _do(c: String) -> void:
 		"oven":                                             # oven HOT BURNS
 			var o: Oven = main.kitchen.get_node("Oven")
 			o.hot = float(w[1])
-			o.burns = float(w[2])
+			o.hearth.flame = float(w[2])
+			o.hearth.embers = maxf(o.hearth.embers, 0.7)
 		"bake":                                             # bake TIMES: so many times faster
 			Oven.haste = float(w[1])
 		"ocam":                                             # ocam X Y Z TX TY TZ FOV: a view in the oven's own space
@@ -111,6 +112,7 @@ func _do(c: String) -> void:
 				_n = 0
 			_reel = w[1]
 			_reel_was = w[1]
+			print("MARK film %s from %d" % [w[1], Engine.get_process_frames()])      # with --write-movie: where its sound is
 		"film_off":
 			_reel = ""
 			RenderingServer.render_loop_enabled = false

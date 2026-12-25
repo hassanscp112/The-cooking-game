@@ -8,6 +8,7 @@ const FIRST := 35500                         # numbers nobody else gives away, s
 const STEP := 0.5                            # seconds until every place of a roll was cooked once
 const TELL := 0.6
 const FALLS := 6.5                           # the strips fall a little slower than real ones, so that you can see them
+const DROP := 6.0                            # grams of fat that run together before some of it falls: two or three drops a second from a roll in full heat
 const PAN := Vector2(0.318, 0.070)           # half of the pan's floor; the same numbers are in tools/art/shawarma.py
 const MOST := 7                              # pieces a ribbon falls into
 const FULL := 1500.0                         # grams a pan holds
@@ -28,7 +29,7 @@ var _t := 0.0
 var _clock := 0
 var _tell := 0.0
 var _told := 0
-var _smoke := Steam.new()
+var _smoke := Wisps.new()
 var _fly := Strips.new(72)                   # strips in the air, and the ribbons that still hang on a blade
 var _falling: Array[Dictionary] = []
 var _settling: Array[Dictionary] = []
@@ -547,8 +548,8 @@ func _cook(s: Seat) -> void:
 	if drops.is_empty():
 		return
 	s.owed += drops[0]
-	if s.owed > 0.7:
-		s.owed = randf_range(-0.3, 0.1)
+	if s.owed > DROP:
+		s.owed = randf_range(-0.5, 0.2) * DROP
 		s.on.drip(s.point(drops[1] * Roll.GAP, -PI * 0.5, Roll.WIDE * 0.96))
 
 

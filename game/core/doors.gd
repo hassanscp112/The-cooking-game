@@ -1,14 +1,17 @@
 class_name Doors
 extends MultiplayerPeerExtension
-## One kitchen with several ways in: the same Wi-Fi, and the internet. Godot sees a single network, so nothing else
+## One kitchen with several ways in: the same Wi-Fi, the internet, and Steam. Godot sees a single network, so nothing else
 ## in the game has to know which way a friend came. A friend who joins uses it too, with the internet door alone.
 ##
-## Internet doors (`far`) carry one more byte in front of every packet, because Epic's connections lack two things:
+## Internet doors (`far`, Epic's and Steam's) carry one more byte in front of every packet, because those lack three things:
 ##   - "newest wins" packets (unreliable_ordered): they are numbered here, and late ones are thrown away
 ##   - noticing quickly that somebody is gone: here everybody says a word each second
+##   - enough channels: the byte says the real one, and the packet travels on one of those the door has
 
 const QUIET := 8.0                 # seconds without a word until a friend counts as gone
 const WORD := 1.0
+const QUIET_AT_FIRST := 25.0        # whoever just came in builds the whole kitchen, and a weak phone stands still while it does
+const AT_FIRST := 20.0
 
 enum {PLAIN, NEWEST, STILL_HERE}
 
@@ -16,7 +19,9 @@ enum {PLAIN, NEWEST, STILL_HERE}
 class Door:
 	var peer: MultiplayerPeer
 	var far := false
+	var channels := 255                # how many this way in can keep apart
 	var who := {}                      # id -> time of the last word
+	var since := {}                    # id -> when they came
 	var count := {}                    # channel -> number of the last "newest wins" packet sent
 	var newest := {}                   # id << 8 | channel -> number of the newest one heard
 	var spoken := 0
@@ -37,10 +42,11 @@ static func hosting() -> Doors:
 	return d
 
 
-func open(peer: MultiplayerPeer, far: bool) -> void:
+func open(peer: MultiplayerPeer, far: bool, channels := 255) -> void:
 	var d := Door.new()
 	d.peer = peer
 	d.far = far
+	d.channels = channels
 	d.spoken = Time.get_ticks_msec()
 	peer.refuse_new_connections = _refuse
 	peer.peer_connected.connect(_came.bind(d))
@@ -56,6 +62,14 @@ func shut(peer: MultiplayerPeer) -> void:
 			peer.close()
 			for id: int in d.who.keys():
 				_went(id, d)
+
+
+## this friend is gone, whatever their line says: they are already back under another number
+func forget(id: int) -> void:
+	var d := _door(id)
+	if d:
+		d.peer.disconnect_peer(id, true)
+		_went(id, d)
 
 
 func has(peer: MultiplayerPeer) -> bool:
@@ -80,12 +94,14 @@ func _came(id: int, d: Door) -> void:
 		d.peer.disconnect_peer(id, true)
 		return
 	d.who[id] = Time.get_ticks_msec()
+	d.since[id] = d.who[id]
 	peer_connected.emit(id)
 
 
 func _went(id: int, d: Door) -> void:
 	if not d.who.erase(id):
 		return
+	d.since.erase(id)
 	for k: int in d.newest.keys():
 		if k >> 8 == id:
 			d.newest.erase(k)
@@ -111,7 +127,8 @@ func _poll() -> void:
 				if data.is_empty() or not d.who.has(from):
 					continue
 				d.who[from] = now
-				match data[0]:
+				channel = data[0] >> 2
+				match data[0] & 3:
 					PLAIN:
 						data = data.slice(1)
 					NEWEST:
@@ -149,7 +166,8 @@ func _watch(d: Door, now: int) -> void:
 	d.peer.set_target_peer(0)
 	d.peer.put_packet(PackedByteArray([STILL_HERE]))
 	for id: int in d.who.keys():
-		if now - int(d.who[id]) > QUIET * 1000.0:
+		var fresh: bool = d.who[id] - d.since[id] < AT_FIRST * 1000.0
+		if now - int(d.who[id]) > (QUIET_AT_FIRST if fresh else QUIET) * 1000.0:
 			if _host:
 				d.peer.disconnect_peer(id, true)
 				_went(id, d)
@@ -169,15 +187,15 @@ func _put_packet_script(data: PackedByteArray) -> Error:
 		var bytes := data
 		var mode := _mode
 		if d.far:
-			var head := PackedByteArray([PLAIN])
+			var head := PackedByteArray([PLAIN | _channel << 2])
 			if mode == MultiplayerPeer.TRANSFER_MODE_UNRELIABLE_ORDERED:
 				mode = MultiplayerPeer.TRANSFER_MODE_UNRELIABLE
 				var n: int = (d.count.get(_channel, 0) + 1) & 0xffff
 				d.count[_channel] = n
-				head = PackedByteArray([NEWEST, n & 255, n >> 8])
+				head = PackedByteArray([NEWEST | _channel << 2, n & 255, n >> 8])
 			head.append_array(data)
 			bytes = head
-		d.peer.transfer_channel = _channel
+		d.peer.transfer_channel = _channel % d.channels
 		d.peer.transfer_mode = mode
 		d.peer.set_target_peer(_target if _target >= 0 or d.who.has(-_target) else 0)
 		var e := d.peer.put_packet(bytes)
@@ -261,6 +279,7 @@ func _disconnect_peer(id: int, force: bool) -> void:
 		d.peer.disconnect_peer(id, force)
 		if force:
 			d.who.erase(id)
+			d.since.erase(id)
 
 
 func _close() -> void:

@@ -170,8 +170,12 @@ func meant(p: Vector3) -> Hearth:
 	for h in hearths:
 		if not is_instance_valid(h) or not h.is_visible_in_tree():
 			continue
+		if h.means.is_valid():
+			if h.means.call(p):
+				return h
+			continue
 		var d := h.global_transform.affine_inverse() * p
-		if Vector2(d.x, d.z).length() < (0.24 * h.wide if h.small else 0.80) and d.y > -0.1 and d.y < (0.30 if h.small else 0.80):
+		if Vector2(d.x, d.z).length() < ((0.24 + 0.08 * float(h.well > 0.0)) * h.wide if h.small else 0.80) and d.y > -0.1 and d.y < (maxf(0.30, h.well) if h.small else 0.80):
 			return h
 	return null
 
@@ -226,6 +230,20 @@ func way(s: float) -> Vector3:
 	return _ground(a) + Vector3.UP * lerpf(0.055, 0.03, s)
 
 
+# the rake asks every part of the kitchen that has these: rakes(place), way(0..1), can_pull(), ride(), pull(). The oven has them too
+
+func rakes(p: Vector3) -> bool:
+	return Vector2(p.x - PATCH.x, p.z - PATCH.z).length() < 0.42 or meant(p) == camp
+
+
+func can_pull() -> bool:
+	return true
+
+
+func pull(much: float) -> void:
+	act("pull", [much])
+
+
 ## one pull has arrived
 func _may_pull(_who: int, _much: float) -> bool:
 	return camp.embers > Hearth.LOW + 0.02 or patch < 0.5
@@ -255,7 +273,7 @@ func heat_at(place: Vector3, facing := Vector3.ZERO) -> float:
 	if y > -0.05 and y < 0.6:
 		sum = on_patch(place) * (1.0 - smoothstep(0.10, 0.55, y)) * (1.0 if facing == Vector3.ZERO else clampf(-facing.normalized().y * 0.8 + 0.25, 0.04, 1.0))
 	for h in hearths:
-		if is_instance_valid(h) and h.small:
+		if is_instance_valid(h) and h.small and not h.housed:
 			sum += h.heat_at(place, facing)
 	return sum
 

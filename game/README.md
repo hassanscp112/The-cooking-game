@@ -81,14 +81,14 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `dolma/` the clay stove, the wide pot and all that is stuffed. `wrap.gd` is one stuffed thing (leaf, onion shell, vegetable, or a rib): how full, how tight, how done; `board.gd` the row on the board, `rolls.gd` the ones in a hand, `pack.gd` how they lie in the pot, ring by ring, and whether they stand or roll apart, `flip.gd` turning pot and tray over, `cooking.gd` sauce, steam, bursting and burning. All rolls of one pot are drawn in one go (`wraps_view.gd`, `veg_view.gd`), none of them is an Item. Hands: `input/jobs/dolma_*.gd`. An empty-handed job that may go on while the other hand holds something says so with `spare()`, see `input/hand_job.gd`.
 - `strew/` whatever is dry and trickles: salt, sugar, leaves, spices. What a card or a part must say for it is written at the top of `strew.gd`.
 - `pizza/` everything that lies on a dough, the shelf behind the bakers' table, slices: `pizza/README.md`. `oven/` the clay oven and its peel.
-- `core/net.gd` finding and joining: the same Wi-Fi and the internet at once. `core/doors.gd` makes one network of both, `core/far.gd` is Epic's service. `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
+- `core/net.gd` finding and joining: the same Wi-Fi, the internet and Steam at once. `core/doors.gd` makes one network of them, `core/far.gd` is Epic's service, `core/pals.gd` Steam (PC only). `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
 - `fire/` every wood fire. `hearth.gd` is one fire: which pieces lie in it, how they burn, `flame` and `embers` from 0 to 1. The one rule: thin wood gives high flames and is soon gone, thick wood burns long and leaves many embers; it never goes out and never falls under 0.3. `fire.gd` is the kitchen's piece for all of them: `Fire.light(self, "oven", place)` makes another one (`wide` 1.5 under a big pot), `heat_under(vessel)` and `on_patch(place)` are for the embers raked out beside the camp fire, `gift(from)` is a traveler's present of wood.
 - `wood/` `timber.gd` is one piece of wood of any shape: it splits along any line and knows its weight and thickness. `woods.gd` the block, the axe, the stacks, trunks, saws and everything the network has to know about them; `barrow.gd` the wheelbarrow (`Cook.burden` slows whoever pushes, `Cook.sits` is somebody riding in it); `packer.gd` puts pieces side by side, never across. Hands: `input/jobs/wood_*.gd`, `ember_rake.gd`. Stacks nobody has touched send nothing to a friend who comes late.
 - `gather/` what grows in the forest and the basket. `gather.gd` lets it grow again every morning (`Day.dawned`), always at the checked places in `camp().gather`; `trug.gd` the basket on the left arm. Anything goes into it whose card says `trug = true`. `hazel.gd` the bush by the pond; it only gives rods when some part has a `hazel_stick`. Hands: `input/jobs/gather_*.gd`. A job says with `glass()` what a finger does that comes down while it could begin: "hand", "look" or "pull".
 - `horse/` our horse and the ones that travelers bring, see `../tools/horse/README.md`.
-- `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
+- `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `land.gdshader` and `ground.gdshader` are for the land, `scan.gdshader` for everything else that never moves (the camp fire is worked out inside them), `world.gdshader` for what moves.
 - `day/` the clock, and who is heard in the forest (see Day and night below).
-- `ui/` everything one reads or presses. The start is a place in the world: `title.gd` lets the words swim in the big pot (the real soup, in a brew of its own), rolled out of dough by `letters.gd`, while two travelers watch what you point at; choosing COOK flies into the cook's eyes. All menus are one slate held up in two mittens, `board.gd`: a page is one short function there, a line on it is `chalk.gd`. `menu.gd` brings mouse, finger, keys and controller to both. `hud.gd` is what lies on the glass while cooking: the dot, a small moving picture until you have done a movement once (`HandJob.motion()` says which), friends' names, a phone's buttons. `marks.gd` holds all small pictures as dots, `settings.gd` what a player has set (`Settings.hear` tells whoever wants to know). Nothing is explained in sentences. The first menu is kept in `../archive/first-menu/`.
+- `ui/` everything one reads or presses. The start is a place in the world: `title.gd` lets the words swim in the big pot (the real soup, in a brew of its own), rolled out of dough by `letters.gd`, while two travelers watch what you point at; choosing COOK flies into the cook's eyes. All menus are one slate held up in two mittens, `board.gd`: a page is one short function there, a line on it is `chalk.gd`. `menu.gd` brings mouse, finger, keys and controller to both. `hud.gd` is what lies on the glass while cooking: the dot, a small moving picture until you have done a movement once (`HandJob.motion()` says which), friends' names, a phone's buttons. `marks.gd` holds all small pictures as dots, `settings.gd` what a player has set (`Settings.hear` tells whoever wants to know). Nothing is explained in sentences. The first menu is kept in `../archive/first-menu/`. Friends on Steam (`Net.pals`): "Invite" on the pause slate, and when one of them asks for you a line at the top while you cook, "Go to ..." on the slate; `main.follow(where)` saves and shuts the own cart first.
 - `notebook/` the dishes somebody loved. `hung_book.gd` is the closed book on the column at the cooks' right and the page that flies to it. When a traveler asks for one of its dishes again (`page_asked` on a slip) it hangs open there, with one to three small pictures of everything that went in (`Meal.rough`); `notebook.gd` the open one in both hands (a page of the slate, `board.gd`), `sketch.gd` draws every dish from what was really in it: a new food is one line in its `FOODS`. The pages themselves belong to the evening (`pages`, `rename`, `pages_changed`).
 - `evening/` one day at the cart: slips, judging, coins, what travelers bring, the end of the day, the save. It has a README of its own.
 - `sound/`, `world/` as named.
@@ -114,7 +114,6 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 38800 to 38899 | seafood (the narrow irons from 38830) |
 | 38900 to 38919 | noodles: the long sticks, the big bowls, the spring onions |
 | 39000 to 39012 | dough (sticks for bread from 39010) |
-| 39000 | dough |
 | 39280 to 39289 | the roast on its cord |
 | 39300 to 39399 | whole animals and their parts |
 | 39500 to 39599 | axe, rake, both saws, the baskets, the wheelbarrow |
@@ -122,7 +121,8 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 39700 to 39799 | cruets, bowls, jars and sacks of the pantry |
 | 39801, 39802 | the big pot and its ladle |
 | 39810, 39811 | crock and ladle of the pizza shelf |
-| 39850 | the oven's peel |
+| 39850, 39851 | the oven's peel and its door |
+| 39855, 39856 | the tannour's cushion and hook |
 | 40000 and up | what never runs out in its crate |
 
 ### Who stands where on the counter
@@ -189,6 +189,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/book.tscn    # the notebook: every drawing (no crosses), the page that flies, turning, naming, by mouse, finger and stick
     tests/book_two.sh                                        # a traveler asks for a dish again: the book hangs open at it for both cooks
     godot --headless --fixed-fps 60 res://tests/menu.tscn    # the start, the slate, the settings, and that no small picture has a cross in it
+    tests/called_two.sh                                      # a friend asks somebody over who cooks at their own cart: they arrive, and that cart is saved
     godot --headless --fixed-fps 60 res://tests/pantry.tscn  # the crates, new ingredients in a running game, tasting, starting over, friends who come late
     godot --headless --fixed-fps 60 res://tests/taste.tscn   # salt, tastes, cooking times, what a piece remembers, the summary of a dish
     godot --headless --fixed-fps 60 res://tests/tables.tscn  # the tables beside the cart: putting down, walking round, cutting
@@ -232,6 +233,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     tests/tools_two.sh                                       # three players: a leg comes off, one changes tools, one comes late
     tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late
     tests/far_two.sh                                         # three players, over a pretended bad internet and Wi-Fi at once
+    tests/steam_two.sh                                       # three players, on a pretended Steam and Wi-Fi at once
     godot --headless --fixed-fps 60 res://cat/tests/cat.tscn # the kitten: comes along, makes room, is petted and fed, naps
     cat/tests/cat_two.sh                                     # three players see the same kitten, one comes late
     godot --headless --fixed-fps 60 res://cats/tests/cats.tscn # the cats round the camp: petted, fed, up on a log, out of your way; MINUTES=10 before it for a longer life
@@ -313,7 +315,10 @@ What stands still gets the sky, the sun and the fire from `look/evening.gdshader
 - `Clearing.high(xz)`: where things lie. `bed(xz)`: where feet stand, they wade. `water_at(xz)`: how high the water stands, `-INF` where it is dry. `camp().gather`: places with checked spots, `camp().pond`, `.jetty`, `.bank`, `.gates`, `.wood`, `.embers`.
 - `stations` in `layout.json` are the places round the cart for tables, stoves, oven and horses, with the same numbers as `core/places.gd`. The ground there is level, and roots, stones, ferns and standing water keep 0.9 m away. When a place moves in one file, move it in the other and build again.
 - The road's gates: `clearing.gates["East"].open` from 0 to 1, two leaves that swing out of the land (`world/gate.gd`). Behind them the road goes on round a bend (`road_on`), so somebody who leaves is out of sight before the road ends. To look at it: `gate East 1` in `tests/play.tscn`.
-- Everything is cut into squares and only drawn as far as the mist of the hour lets one see (`MIST`, `NEAR`, `MIDDLE` in `world/clearing.gd`). Trees come in three finenesses; all trees of one 12 m square have the same shape, so a phone draws them at once. `Clearing.all_near = true` before `Clearing.new()` shows everything (plans, the sun's pictures).
+- What a weak phone can draw is not many triangles but few things, so the land is joined (`tools/art/place/join.py`): `Ground` (24 m squares), `Land` (rock, road, big roots, fallen trunks, gate posts), `Near` and `Low` (small stones, roots, ferns, only seen from nearby; 16 m squares), and the camp itself as one piece, `Logs`. Each corner says in its second texture place which tiles it wears, all from one pile (`tiles.png`, `look/land.gdshader`). A new shape goes into one of them in `build.py` with `wears(first, second, third)`; only what moves or is taken away in the game stays on its own.
+- Trees (`world/trees.gd`): three shapes in three finenesses and the old oak are ten crowds of trunks and ten of leaves. Just before each picture they are filled with the trees the camera sees, each as fine as it is near (`ends`). A second camera needs its own `Trees`, as the pond's mirror has.
+- The place with the cart is at most 90 draws and 170,000 triangles, `tests/walk.tscn` complains above that; with the word `most` it says what they are. `tests/same.tscn` takes the same 19 pictures before and after a change that nobody should see, `tools/art/place/same.py` compares them.
+- Things are only drawn as far as the mist of the hour lets one see (`MIST` in `world/clearing.gd`). `Clearing.all_near = true` before `Clearing.new()` shows everything (plans, the sun's pictures).
 - The sun outside the 17 m of `sun.png` is worked out from `crowns.png`: shade is where a crown stands between a place and the sun.
 - A gate is upright poles without a bar, all fallen trunks lie the same way, reeds stand in two sheets one behind the other: see the content rule.
 - `static var FIRE` in `clearing.gd` reads `camp()`; tables that `camp()` fills must stand above it.

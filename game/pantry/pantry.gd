@@ -354,7 +354,7 @@ func _heap(kind: String, h: Dictionary) -> Node3D:
 	r.seed = hash(kind)
 	var all: Array[Transform3D] = []
 	kind = h.get("like", kind)                                # the heap may show another food than the one you take: halves of a bun lie there whole
-	var skin := Foods.whole(kind).to_mesh(Vector3.ZERO)
+	var skin := Foods.skin(kind)
 	var mid := skin.get_aabb().get_center() * Vector3(1, 0, 1)                  # a carrot's zero is not its middle
 	var lift: float = h.get("lift", 0.0)
 	for row: Array in h.many:
@@ -396,7 +396,7 @@ func _solid(b: Crate, high: float, bare: bool) -> void:
 ## A heap that makes itself, from how big one of them is: as many as go side by side, in as many layers as the crate is high,
 ## and one or two real ones on top. The long side lies along the crate
 static func _own_heap(kind: String, half: Vector3, bare: Array) -> Dictionary:
-	var box := Foods.whole(kind).to_mesh(Vector3.ZERO).get_aabb()
+	var box := Foods.skin(kind).get_aabb()
 	var s := box.size
 	var turned := s.z > s.x * 1.25
 	var long := s.z if turned else s.x

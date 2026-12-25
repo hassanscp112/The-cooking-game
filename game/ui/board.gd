@@ -6,6 +6,7 @@ extends Control
 
 signal start_check
 signal go(where: String)
+signal follow(where: String)     # a friend asked for you: away from here, and there
 signal leave
 signal take(file: String)        # an old cart
 signal turn_back                 # no longer to that friend
@@ -44,6 +45,11 @@ var _typed := ""                 # a friend's number
 var _said := ""
 var _big := Vector2(600, 560)
 var book: Notebook               # while it is open
+var called := {}                 # the friend who asks this player to come: {title, where}
+var _pals := []                  # friends one could call, in the order they were first seen: {id, name, playing, here, said}
+var _pals_from := 0
+var _look := 0.0
+var _offers := ""                # what the pause slate offers beside the usual
 static var me: Board
 
 
@@ -152,6 +158,10 @@ func show_page(name_: String, cam: Camera3D, fresh := true) -> void:
 	if name_ == "join" and page != "knock":
 		_said = ""
 		_found = {}
+	if name_ == "invite":
+		_pals = []
+		_pals_from = 0
+		_ask_pals()
 	if fresh:
 		_way.clear()
 	elif page != "":
@@ -211,6 +221,8 @@ func back() -> void:
 func _turn_back() -> void:
 	if page == "knock":
 		turn_back.emit()
+	elif page == "called":
+		called = {}
 	if _way.is_empty():
 		put_away()
 	else:
@@ -239,6 +251,10 @@ func _process(dt: float) -> void:
 		if _thing.get_parent():
 			_thing.get_parent().remove_child(_thing)
 		return
+	_look -= dt
+	if _look <= 0.0:
+		_look = 0.5
+		_look_again()
 	if _dots and int(_t * 2.5) % 4 != int((_t - dt) * 2.5) % 4:
 		_dots.text = "Looking " + ".".repeat(int(_t * 2.5) % 4)
 		_dots.queue_redraw()
@@ -298,10 +314,31 @@ func _write() -> void:
 		l.focus_neighbor_bottom = l.get_path_to(_lines[(i + 1) % _lines.size()])
 		l.focus_neighbor_left = NodePath(".")
 		l.focus_neighbor_right = NodePath(".")
-		if first == null and not (l is Chalk and l.picture == "back"):
+		if first == null and not (l is Chalk and l.picture == "back") and l.name != "Come":      # nobody goes away by pressing twice
 			first = l
 	if first and not Hud.by_touch() and book == null:
 		first.grab_focus()
+
+
+## the same page once more, because something on it is different. What was pointed at still is
+func _rewrite() -> void:
+	var at := ""
+	for l in _lines:
+		if l is Chalk and l.has_focus():
+			at = l.text if l.name.begins_with("@") else str(l.name)
+	_write()
+	for l in _lines:
+		if at and l is Chalk and at in [l.text, str(l.name)]:
+			l.grab_focus()
+
+
+## as much of a name as there is room for
+static func _short(t: String, wide: float, letters := 32) -> String:
+	if Chalk.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x <= wide:
+		return t
+	while t.length() > 1 and Chalk.FONT.get_string_size(t + "..", HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > wide:
+		t = t.substr(0, t.length() - 1)
+	return t.strip_edges() + ".."
 
 
 func _head(text: String) -> float:
@@ -459,14 +496,15 @@ func _rows(y: float) -> void:
 		_dots = _line(y, Chalk.new("words", "", "Looking"))
 		_dots.position.x += 48
 		_dots.modulate.a = 0.75
-		var w := _line(y + 44, Chalk.new("words", "", "on this Wi-Fi"))
+		var w := _line(y + 44, Chalk.new("words", "", "on Wi-Fi and Steam" if Net.pals.can() else "on this Wi-Fi"))
 		w.position.x += 48
 		w.letters = 24
 		w.modulate.a = 0.55
 		return
-	for k: String in _found:
+	var all := _found.keys().filter(func(k: String) -> bool: return int(_found[k].cooks) < Net.MOST)
+	for k: String in all + _found.keys().filter(func(k: String) -> bool: return k not in all):      # first where there is room
 		var f: Dictionary = _found[k]
-		var l := _press(y, "pot", str(f.name).substr(0, 18), func() -> void: go.emit(k), 56)
+		var l := _press(y, "pot", _short(str(f.name), 300.0), func() -> void: go.emit(k), 56)
 		var full := int(f.cooks)
 		var seats := Control.new()                           # four hoods: who is there, and who could still come
 		seats.material = Chalk.mat()
@@ -481,14 +519,14 @@ func _rows(y: float) -> void:
 
 
 func found(list: Dictionary) -> void:
-	if page != "join" or str(list) == str(_found):
+	if page != "join" or str(list) == str(_found) or _pressing():
 		return
 	var writes := _typed != ""
 	for l in _lines:
 		if l is LineEdit and l.has_focus() and (writes or Hud.by_touch()):      # don't take the pen out of somebody's hand
 			return
 	_found = list.duplicate(true)
-	_write()
+	_rewrite()
 
 
 func note(t: String) -> void:
@@ -519,7 +557,9 @@ func _page_carts() -> void:
 # -------- in the middle of cooking
 
 func _page_pause() -> void:
-	_big = Vector2(520, 522)
+	_offers = _offered()
+	var more := 54.0 * _offers.count("+")
+	_big = Vector2(520, 522 + more)
 	var y := PAD.y - 4
 	var who := Control.new()
 	who.material = Chalk.mat()
@@ -532,7 +572,21 @@ func _page_pause() -> void:
 	y += 140
 	_rule(y)
 	y += 10
+	if called:
+		var come := _press(y, "letter", _short("Go to " + str(called.title), 380.0), Callable())
+		come.name = "Come"
+		come.tint = Color(0.95, 0.78, 0.45)
+		var text := come.text
+		come.pressed.connect(func() -> void:
+			if come.text == text and _all_go(come):
+				return
+			_say_yes())
+		come.focus_exited.connect(func() -> void: come.text = text)
+		y += 54
 	_press(y, "pot", "Cook on", put_away)
+	if _can_call():
+		y += 54
+		_press(y, "free", "Invite", func() -> void: show_page("invite", _cam, false))
 	_press(y + 54, "broom", "Tidy the table", func() -> void:
 		put_away()
 		tidy.emit())
@@ -540,13 +594,20 @@ func _page_pause() -> void:
 	_press(y + 162, "ladle", "Settings", func() -> void: show_page("settings", _cam, false))
 	var out := _press(y + 216, "leave", "Leave", Callable())
 	out.pressed.connect(func() -> void:
-		if out.text == "Leave" and Net.hosting and kitchen and kitchen.cooks.size() > 1:      # the others would have to go too
-			out.text = "Really? All must go"
-			out.queue_redraw()
+		if out.text == "Leave" and _all_go(out):
 			return
 		put_away()
 		leave.emit())
 	out.focus_exited.connect(func() -> void: out.text = "Leave")
+
+
+## this is your kitchen and others are in it: they would have to go too, so it asks once
+func _all_go(l: Chalk) -> bool:
+	if not Net.hosting or kitchen == null or kitchen.cooks.size() < 2:
+		return false
+	l.text = "Really? All must go"
+	l.queue_redraw()
+	return true
 
 
 ## four hoods in their colours with the names under them, and how friends get in
@@ -584,6 +645,108 @@ func company_changed() -> void:
 	var w := _sheet.get_node_or_null("Who")
 	if w:
 		w.queue_redraw()
+
+
+# -------- calling a friend, and being called
+
+func _can_call() -> bool:
+	return cooking and Net.pals.can_invite() and kitchen != null and kitchen.cooks.size() < Net.MOST
+
+
+## changes when the pause slate has another line to offer than a moment ago
+func _offered() -> String:
+	return ("+" + str(called.where) if called else "") + ("+i" if _can_call() else "")
+
+
+func _look_again() -> void:
+	if _pressing():
+		return
+	match page:
+		"pause":
+			if _offers != _offered():
+				_rewrite()
+		"invite":
+			if not _can_call():                              # the last place is taken, or Steam is gone
+				_turn_back()
+			elif _ask_pals():
+				_rewrite()
+
+
+## not while somebody holds a line down: it would be another one when they let go
+func _pressing() -> bool:
+	return _lines.any(func(l: Control) -> bool: return l is Chalk and l._down)
+
+
+## Who is online. Nobody changes places while one looks at them, or one would call somebody else: new ones come below. True if it looks different
+func _ask_pals() -> bool:
+	var was := str(_pals)
+	var now := {}
+	for f: Dictionary in Net.pals.friends():
+		now[f.id] = f
+	for p: Dictionary in _pals:
+		if p.said and Time.get_ticks_msec() - p.since > 30000:      # one may ask again
+			p.said = ""
+		p.here = now.has(p.id)
+		if p.here:
+			p.name = str(now[p.id].name)
+			p.playing = bool(now[p.id].playing)
+			now.erase(p.id)
+	for f: Dictionary in now.values():
+		_pals.append({id = f.id, name = str(f.name), playing = bool(f.playing), here = true, said = "", since = 0})
+	return str(_pals) != was
+
+
+func _page_invite() -> void:
+	const ROWS := 6
+	var pages := ceili(_pals.size() / float(ROWS))
+	_big = Vector2(560, PAD.y * 2 + 74 + 56 * (clampi(_pals.size(), 2, ROWS) + (1 if pages > 1 else 0)))
+	var y := _head("Invite")
+	if _pals.is_empty():
+		var w := _line(y, Chalk.new("words", "", "Nobody is online"))
+		w.position.x += 48
+		w.modulate.a = 0.75
+	for p: Dictionary in _pals.slice(_pals_from, _pals_from + ROWS):
+		var l := _press(y, "hood", _short(p.name, 280.0), Callable(), 56)
+		l.name = "Pal%d" % _pals.find(p)
+		l.hint = p.said if p.said else ("gone" if not p.here else "playing" if p.playing else "")
+		if not p.here or p.said:
+			l.modulate.a = 0.6
+		l.pressed.connect(func() -> void:
+			if p.here and p.said != "invited":
+				p.said = "invited" if Net.pals.invite(p.id) else "not sent"
+				p.since = Time.get_ticks_msec()
+				l.hint = p.said
+				l.modulate.a = 0.6
+				l.queue_redraw())
+		y += 56
+	if pages > 1:
+		var l := _press(y, "", "More", func() -> void:
+			_pals_from = (_pals_from + ROWS) % (pages * ROWS)
+			_rewrite(), 56)
+		l.hint = "%d of %d" % [_pals_from / ROWS + 1, pages]
+
+
+## at the start: somebody asks for this player
+func _page_called() -> void:
+	_big = Vector2(460, 300)
+	var head := Control.new()
+	head.material = Chalk.mat()
+	head.mouse_filter = MOUSE_FILTER_IGNORE
+	head.size = Vector2(_big.x, 116)
+	var t := _short(str(called.get("title", "")), _big.x - 200.0, 34) + " invites you"
+	head.draw.connect(func() -> void:
+		Marks.draw(head, "letter", Vector2(_big.x * 0.5, 44), 4.0, Color(0.95, 0.78, 0.45))
+		head.draw_string(Chalk.FONT, Vector2(0, 104), t, HORIZONTAL_ALIGNMENT_CENTER, _big.x, 34, Marks.CHALK))
+	_sheet.add_child(head)
+	_press(142, "pot", "Go there", _say_yes)
+	_press(200, "back", "Not now", func() -> void: back())
+
+
+func _say_yes() -> void:
+	var where := str(called.get("where", ""))
+	called = {}
+	if where:
+		follow.emit(where)
 
 
 # -------- the notebook: not the slate, but held up the same way

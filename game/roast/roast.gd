@@ -84,6 +84,11 @@ var _tell := 0.0
 var _say := 0
 var _judge := 0.0
 var _fat := 0.0
+var _creak := 0.0
+var _spun := 0.0                             # which way it turned last
+var _loud := 0.0
+var _ask := 0.0
+var _hot := 0.0                              # the hottest of its parts that has a crust
 var _looks := 0.0
 var _stroke_t := 0.0
 var _pan_was := Vector3.INF
@@ -539,6 +544,7 @@ func _process(dt: float) -> void:
 		hung = null
 		_loop.visible = false
 	_move(dt)
+	_sounds(dt)
 	if hung and dt > 0.0:
 		_ease(dt)
 		_roast(dt)
@@ -572,6 +578,29 @@ func _bend() -> Vector3:
 ## how much hangs there, kilos
 func load_() -> float:
 	return hung.kilos() if hung is Animal else hung.mass if hung else 0.0
+
+
+## The cord creaks while it winds up, loudest where it stops and turns it back, and the skin sizzles
+func _sounds(dt: float) -> void:
+	if hung == null:
+		return
+	var tight := smoothstep(2.0, 16.0, absf(turn))
+	_creak += absf(spin) * dt * tight
+	var back := _spun != 0.0 and signf(spin) != _spun and tight > 0.15
+	if absf(spin) > 0.05 or back:
+		_spun = signf(spin)
+	if back or _creak > 5.0:
+		_creak = _rng.randf_range(-1.5, 0.5)
+		Sfx.play("rope", _end.global_position, (0.55 if back else 0.28) * tight, _rng.randf_range(0.85, 1.1))
+	_ask -= dt
+	if _ask < 0.0:
+		_ask = 0.3
+		_hot = 0.0
+		for l in parts():
+			_hot = maxf(_hot, l.crust.hot * smoothstep(0.02, 0.20, l.crust.brown_all()))
+	_loud = lerpf(_loud, _hot, 1.0 - exp(-2.0 * dt))
+	if _loud > 0.04:
+		Sfx.hold("roast", "sizzle", hook.global_position + Vector3.DOWN * 0.3, clampf(0.04 + _loud * 0.42, 0.0, 0.45))
 
 
 func _move(dt: float) -> void:
@@ -729,7 +758,12 @@ func _drip() -> void:
 	if liquids == null or p == Vector3.INF:
 		return
 	liquids.drops.drop(p, Vector3.ZERO, 0.0016 + 0.0010 * ml, Color(0.86, 0.62, 0.26))
-	if kitchen.host() and under(p):
+	var caught := under(p)
+	if caught:
+		Sfx.play("drip", pan.global_position, _rng.randf_range(0.14, 0.24), _rng.randf_range(0.75, 0.95))
+	else:                                                       # on the hot ground beside the fire
+		Sfx.play("hiss", Vector3(p.x, Clearing.high(Vector2(p.x, p.z)), p.z), _rng.randf_range(0.08, 0.16), _rng.randf_range(1.3, 1.6))
+	if kitchen.host() and caught:
 		liquids.fill(pan, {dihn = ml}, 90.0)
 
 

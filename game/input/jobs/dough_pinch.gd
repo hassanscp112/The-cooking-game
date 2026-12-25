@@ -161,7 +161,7 @@ func under(_dt: float) -> Variant:
 
 func _take_hold() -> void:
 	_bit = MeshInstance3D.new()
-	_bit.mesh = Foods.whole(Dumpling.KIND).to_mesh(Vector3.ZERO)
+	_bit.mesh = Foods.skin(Dumpling.KIND)
 	_seed += 1
 	_bit.material_override = Dumpling.skin_of(_seed)
 	var d := f.hand().held

@@ -1,21 +1,24 @@
 extends Node
-## Friends in one kitchen. It has two doors, open at the same time (core/doors.gd):
+## Friends in one kitchen. It has three doors, open at the same time (core/doors.gd):
 ##   - the same Wi-Fi: friends see the kitchen in a list, or type its short number. Works without internet.
 ##   - the internet (core/far.gd): opens by itself a few seconds later and gives the kitchen a code of six digits.
 ##     Without the online add-on, its keys or a connection, this door stays shut and everything else goes on.
+##   - Steam (core/pals.gd), on a PC where it is running: friends see the kitchen in the same list, or get an invitation.
 ## Everything else in the game only sees Godot's own multiplayer, with the host as number 1.
 
 signal joined(whole: Dictionary)
 signal failed(why: String)
 signal lost
 signal found_changed
+signal asked(where: String)          # said yes to an invitation in Steam: `join` this
+signal invited(title: String, where: String)
 signal code_changed                  # `code` or `reaching` is different now
 
 const PORT := 47800
 const SHOUT := 47790
 const TRIES := 4
 const MOST := 4
-const VERSION := "hands-7"
+const VERSION := "hands-8"
 const DIGITS := 6                    # a number this long is a code for the internet, shorter ones are Wi-Fi numbers
 const PATIENCE := 15.0               # seconds until a friend far away counts as not answering
 
@@ -24,21 +27,27 @@ var hosting := false
 var online := false              # connected to somebody else's kitchen
 var port := 0
 var address := ""
-var found := {}                  # "ip:port" -> {name, cooks, seen}
+var found := {}                  # "ip:port" or "steam:LOBBY" -> {name, cooks, seen}
 var searching := false
 var code := ""                   # six digits to read out to friends far away; also known to friends who are in
 var reaching := false            # the internet door is being opened for the first time
 var far: Node
+var pals: Pals
+var _near := {}                  # the ones on this Wi-Fi
 var _ear: PacketPeerUDP
 var _mouth: PacketPeerUDP
 var _tick := 0.0
 var _sweep := 0
 var _again := 0                  # attempts to come back after a cut
 var _wait := 0.0
+var _was := 0                    # this device's number in the friend's kitchen before the cut
 var _awake := 0
+var _settled := 0                # until then this device may stand still: it is building the friend's kitchen
 var _house := 0                  # goes up whenever a kitchen is opened, left or knocked at, so late answers are ignored
 var _doors: Doors
 var _far_door: MultiplayerPeer
+var _pals_door: MultiplayerPeer
+var _told := 0                   # how many cooks Steam friends see in the list
 var _far_who := ""               # the device to call again after a cut
 var _knock := 0.0                # time left for a friend far away to answer
 var _spare := ""                 # a Wi-Fi friend can come back through the internet with this code
@@ -56,6 +65,12 @@ func _ready() -> void:
 	far = _make_far()
 	add_child(far)
 	far.sign_down.connect(_sign_again)
+	pals = Pals.new()
+	add_child(pals)
+	pals.sign_down.connect(func() -> void: if hosting: _open_pals(_house))
+	pals.found_changed.connect(_gather)
+	pals.asked.connect(func(lobby: int) -> void: asked.emit(Pals.WAY + str(lobby)))
+	pals.invited.connect(func(title: String, lobby: int) -> void: invited.emit(title, Pals.WAY + str(lobby)))
 
 
 ## Whoever comes in builds the whole kitchen first, and a weak phone stands still for seconds while it does. Nobody hangs up on them then
@@ -76,6 +91,8 @@ func my_name() -> String:
 	Settings.begin()
 	if Settings.now.name != "":
 		return Settings.now.name
+	if pals and pals.title():
+		return pals.title().replace("|", " ").substr(0, 24)
 	var n := OS.get_model_name()
 	if n == "" or n == "GenericDevice":
 		n = OS.get_environment("COMPUTERNAME") if OS.get_environment("COMPUTERNAME") else OS.get_environment("HOSTNAME")
@@ -108,12 +125,14 @@ func open() -> bool:
 			_doors.open(p, false)
 			port = PORT + i
 			break
-	if _doors.doors.is_empty() and not far.can():
+	if _doors.doors.is_empty() and not far.can() and not pals.can():
 		return false
 	hosting = true
 	multiplayer.multiplayer_peer = _doors
 	if far.can():
 		_open_far(_house)
+	if pals.can():
+		_open_pals(_house)
 	if _doors.doors.is_empty():
 		return true
 	for i in TRIES:
@@ -155,6 +174,24 @@ func _open_far(house: int) -> void:
 		pause = minf(pause * 2.0, 60.0)
 
 
+## the door for friends on Steam, tried again in the same way
+func _open_pals(house: int) -> void:
+	var pause := 10.0
+	while house == _house:
+		if _pals_door == null or not _doors.has(_pals_door) or _pals_door.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
+			if _pals_door:
+				_doors.shut(_pals_door)
+			_pals_door = pals.open()
+			if _pals_door:
+				_doors.open(_pals_door, true, Pals.CHANNELS)
+		if _pals_door:
+			_told = 1
+			if await pals.put_sign(my_name(), VERSION):
+				return
+		await get_tree().create_timer(pause).timeout
+		pause = minf(pause * 2.0, 60.0)
+
+
 var _last_code := ""                 # the same kitchen keeps its code after a cut
 
 
@@ -186,6 +223,8 @@ func shut() -> void:
 	if hosting:
 		far.take_sign()
 	_far_door = null
+	pals.leave()
+	_pals_door = null
 	if code or reaching:
 		code = ""
 		reaching = false
@@ -204,6 +243,7 @@ func shut() -> void:
 
 func search(on: bool) -> void:
 	searching = on
+	pals.search(on)
 	if on and _mouth == null:
 		_mouth = PacketPeerUDP.new()
 		_mouth.bind(0)
@@ -213,16 +253,20 @@ func search(on: bool) -> void:
 	elif not on and _mouth:
 		_mouth.close()
 		_mouth = null
+		_near.clear()
 		found.clear()
 
 
 func _process(dt: float) -> void:
 	var now := Time.get_ticks_msec()
-	if online and _awake > 0 and now - _awake > 4000:         # the phone slept: don't wait to find out, go back in
+	if online and _awake > 0 and now - _awake > 4000 and now > _settled:         # the phone slept: don't wait to find out, go back in
 		_on_cut()
 	_awake = now
 	_answer()
 	_look(dt)
+	if hosting and _pals_door and kitchen and kitchen.cooks.size() != _told and pals.can_invite():
+		_told = kitchen.cooks.size()
+		pals.tell_cooks(_told)
 	if _knock > 0.0:
 		_knock -= dt
 		if _knock <= 0.0:
@@ -265,24 +309,37 @@ func _look(dt: float) -> void:
 		var ip := _mouth.get_packet_ip()
 		if w.size() == 4 and w[0] == "COOK!" + VERSION and ip != "" and not (hosting and int(w[1]) == port and ip in own):
 			var k := "%s:%d" % [ip, int(w[1])]
-			changed = changed or not found.has(k) or found[k].cooks != int(w[2])
-			found[k] = {name = w[3].substr(0, 24), cooks = int(w[2]), seen = Time.get_ticks_msec()}
-	for k in found.keys():
-		if Time.get_ticks_msec() - found[k].seen > 9000:
-			found.erase(k)
+			changed = changed or not _near.has(k) or _near[k].cooks != int(w[2])
+			_near[k] = {name = w[3].substr(0, 24), cooks = int(w[2]), seen = Time.get_ticks_msec()}
+	for k in _near.keys():
+		if Time.get_ticks_msec() - _near[k].seen > 9000:
+			_near.erase(k)
 			changed = true
 	if changed:
-		found_changed.emit()
+		_gather()
+
+
+## one list of both. A friend on Steam who is on this Wi-Fi too stands in it once
+func _gather() -> void:
+	if not searching:
+		return
+	found = _near.duplicate()
+	var here := _near.values().map(func(f: Dictionary) -> String: return f.name)
+	for k: String in pals.found:
+		if pals.found[k].name not in here:
+			found[k] = pals.found[k]
+	found_changed.emit()
 
 
 # ------------------------------------------------------------ going to a friend
 
-## `where` is a code of six digits, a kitchen from the list ("ip:port"), a whole address, or only the short Wi-Fi number
+## `where` is a code of six digits, a kitchen from the list ("ip:port" or "steam:LOBBY"), a whole address, or only the short Wi-Fi number
 func join(where: String) -> void:
 	where = where.replace(" ", "").replace("-", "")
 	_far_who = ""
 	_spare = ""
-	if where.is_valid_int() and where.length() == DIGITS:
+	_was = 0
+	if where.is_valid_int() and where.length() == DIGITS or where.begins_with(Pals.WAY):
 		address = where
 	else:
 		if where.is_valid_int() and _own():
@@ -303,6 +360,9 @@ func cancel() -> void:
 
 func _connect() -> void:
 	shut()
+	if address.begins_with(Pals.WAY):
+		_connect_pals(int(address.trim_prefix(Pals.WAY)))
+		return
 	if not ":" in address:
 		_connect_far(address)
 		return
@@ -349,21 +409,45 @@ func _connect_far(digits: String) -> void:
 	multiplayer.multiplayer_peer = _doors
 
 
+func _connect_pals(lobby: int) -> void:
+	var house := _house
+	_knock = PATIENCE + 5.0
+	var it: Dictionary = await pals.enter(lobby)
+	if house != _house:
+		return
+	if it.has("why"):
+		_on_failed(it.why)
+		return
+	if it.version != VERSION:
+		_again = 99
+		_on_failed("Both need the same version of the game.")
+		return
+	var p := pals.call_up(it.who)
+	if p == null:
+		_on_failed()
+		return
+	_doors = Doors.new()
+	_doors.open(p, true, Pals.CHANNELS)
+	multiplayer.multiplayer_peer = _doors
+
+
 func _on_door() -> void:
 	var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	if p:
 		_patient(p.get_peer(1))
-	_enter.rpc_id(1, VERSION, my_name())
+	_enter.rpc_id(1, VERSION, my_name(), _was)
 
 
 @rpc("any_peer", "reliable")
-func _enter(version: String, who_name: String) -> void:
+func _enter(version: String, who_name: String, was := 0) -> void:
 	var who := multiplayer.get_remote_sender_id()
 	if not hosting or kitchen.cooks.has(who):
 		return
 	if version != VERSION:
 		_no.rpc_id(who, "Both need the same version of the game.")
 		return
+	if was > 1 and was != who and kitchen.cooks.has(was):    # back before anybody noticed they were gone: their old self gives up its place
+		_doors.forget(was)
 	var seat := kitchen.free_seat()
 	if seat < 0:
 		_no.rpc_id(who, "That kitchen is full.")
@@ -386,9 +470,11 @@ func _no(why: String) -> void:
 @rpc("authority", "reliable")
 func _come_in(whole: PackedByteArray) -> void:
 	online = true
+	_was = multiplayer.get_unique_id()
 	_knock = 0.0
 	_again = 0
 	joined.emit(large(whole))
+	_settled = Time.get_ticks_msec() + 20000
 
 
 ## the whole kitchen as one short message
@@ -409,7 +495,7 @@ func _one_more(who: int, seat: int, title: String) -> void:
 
 func _on_failed(why := "") -> void:
 	if why == "":
-		why = "Nobody answered. Same Wi-Fi?" if ":" in address else "Nobody answered. Try again."
+		why = "Nobody answered. Same Wi-Fi?" if ":" in address and not address.begins_with(Pals.WAY) else "Nobody answered. Try again."
 	if _again > 0 and _again < 8:
 		shut()
 		_wait = 1.5
@@ -440,7 +526,7 @@ func give_up() -> void:
 	_last_code = ""
 	if hosting and multiplayer.get_peers():
 		_bye.rpc()
-		await get_tree().create_timer(0.2).timeout            # let it leave the house
+		await get_tree().create_timer(0.4).timeout            # let it leave the house
 	shut()
 
 

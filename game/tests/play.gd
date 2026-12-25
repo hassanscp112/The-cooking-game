@@ -114,6 +114,8 @@ func _do(c: String) -> void:
 					var mid := box.get_center()
 					if mid.distance_to(main.place.night.key.global_position) < 5.2 + box.size.length() * 0.5:
 						print("CASTS %.2f far %.3f high %d parts %s" % [Vector2(mid.x, mid.z).length(), box.size.y, g.mesh.get_surface_count(), String(main.get_path_to(g))])
+		"lods":                                             # lods PIXELS: how rough far things may get before one sees it (1 is the engine's own)
+			main.view.view.mesh_lod_threshold = float(w[1])
 		"draws":                                            # draws NAME: how much there is to draw from here
 			await _draws(w[1])
 		"pace":                                             # pace NAME: what a frame has cost since the last one, only true without a picture
@@ -153,16 +155,39 @@ func _do(c: String) -> void:
 			main.go(w[1])
 		"found":
 			print("found ", Net.found, " own ", Net._own())
-		"joinfound":
-			while Net.found.is_empty():
+		"friends":
+			print("FRIENDS ", w[1], " ", Net.pals.friends(), " may invite ", Net.pals.can_invite(), " list ", Net.found.keys().map(func(k: String) -> String: return "%s %s %d" % [k.get_slice(":", 0), Net.found[k].name, Net.found[k].cooks]))
+		"invite":                                               # invite ID: on the pretended Steam
+			while not Net.pals.can_invite():
 				await get_tree().process_frame
-			main.go(Net.found.keys()[0])
+			print("INVITED ", Net.pals.invite(int(w[1])))
+		"sayyes":                                               # waits for an invitation and accepts it in Steam's window
+			var ask: Array = await Net.invited
+			print("ASKED by ", ask[0])
+			Net.pals.asked.emit(int(ask[1].get_slice(":", 1)))
+		"untilplays":                                           # untilplays ID: until that friend on the pretended Steam has the game open
+			while not Net.pals.friends().any(func(f: Dictionary) -> bool: return f.id == int(w[1]) and f.playing):
+				await get_tree().create_timer(0.2).timeout
+			await get_tree().create_timer(0.5).timeout
+		"joinfound":
+			var mine := func() -> Array: return Net.pals.found.keys().filter(func(k: String) -> bool: return w.size() < 2 or Net.pals.found[k].name == " ".join(w.slice(1)))
+			while mine.call().is_empty():                    # joinfound NAME: that friend's on Steam, else the first there. On this Wi-Fi the list itself would lead there without Steam
+				await get_tree().process_frame
+			main.go(mine.call()[0])
 		"joinsign":                                             # types the code of the first kitchen on the pretended internet
 			while DirAccess.get_files_at(OS.get_environment("COOKING_SIGNS")).is_empty():
 				await get_tree().process_frame
 			main.go(DirAccess.get_files_at(OS.get_environment("COOKING_SIGNS"))[0])
 		"deaf":                                                 # deaf 1: the internet is cut, without anybody saying goodbye
-			Net.far.peer.deaf = w[1] == "1"
+			var p: RoughPeer = Net.far.peer if "peer" in Net.far and Net.far.peer else Net.pals._api.peer
+			p.deaf = w[1] == "1"
+		"doze":                                                 # the phone slept a moment: it goes back in before the host has noticed anything
+			Net._on_cut()
+		"freeze":                                               # freeze SECONDS: stands completely still, like a weak phone that builds the kitchen
+			OS.delay_msec(int(float(w[1]) * 1000.0))
+		"untilout":                                              # until the connection is noticed to be gone
+			while Net.online:
+				await get_tree().process_frame
 		"untilcode":
 			while Net.code == "":
 				await get_tree().process_frame
@@ -850,7 +875,7 @@ func _do(c: String) -> void:
 				Morsels.at(main.kitchen).tell(o, {done = float(w[3]), mix = Dough.known(o.mix)})
 		"wound":                                            # wound NAME GRAMS LONG [PUFF]: a stick with dough round it
 			main.kitchen.get_node("Bakery").sticks.wound(thing(w[1]), float(w[2]), float(w[3]), float(w[4]) if w.size() > 4 else 0.0)
-		"stickbread":                                       # stickbread SECONDS: every bread on a stick was that long over a good fire, turned all the time
+		"browned":                                          # browned SECONDS: every bread on a stick was that long over a good fire, turned all the time
 			for b in main.kitchen.items:
 				if b is BreadStick and not b.bare():
 					for i in int(float(w[1]) * 5.0):
@@ -1110,7 +1135,7 @@ func _whose() -> void:
 		while top.get_parent() and top.get_parent() != main and top.get_parent() != main.kitchen and top.get_parent() != main.view.view:
 			top = top.get_parent()
 		var who: String = "item %s" % top.kind if top is Item else String(top.name)
-		if OS.has_environment("DEEP") and not top is Item and not who.begins_with("@Node3D"):      # every single one of them
+		if OS.has_environment("DEEP") and not top is Item:      # every single one of them
 			var mt: Material = g.material_override if g.material_override else m.surface_get_material(0)
 			who = "%s/%s mat %s vis %s" % [top.name, top.get_path_to(g), mt.get_instance_id() % 100000 if mt else 0, g.cast_shadow]
 		var l: Array = out.get_or_add(who, [0, 0])

@@ -33,11 +33,17 @@ func begin(_o: Item, _at: Vector3) -> void:
 
 
 func work_at() -> Vector3:
+	if _on.housed:
+		return _on.to_global(_on.mouth + Vector3(0, 0, -0.25))
 	return _on.global_position + Vector3.UP * (0.12 if _on.small else 0.30)
 
 
 func near() -> float:
-	return 0.75 if _on.small else 1.15
+	return 1.25 if _on.housed else 0.75 if _on.small else 1.15
+
+
+func low() -> float:
+	return Oven.LOOK if _on.title == "oven" else 0.24 if _on.housed else 0.0                       # you look in there
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:
@@ -52,6 +58,8 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	way = way.normalized()
 	var p := Vector3(c.place.x, 0, c.place.y) + way * 0.50
 	p.y = maxf(_on.global_position.y + 0.34, c.head.y - 0.60)
+	if _on.housed:                                           # low before its mouth, so that you see the fire over the wood
+		p = _on.to_global(_on.mouth * Vector3(1, 0, 1) + Vector3(0.10, -0.16, 0.34))
 	var goal := Transform3D(Basis(way.cross(Vector3.UP), Vector3.UP, -way), p)
 	_wait -= dt
 	if _t > 0.14 and _wait <= 0.0:

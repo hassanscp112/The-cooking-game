@@ -94,7 +94,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_hiss -= dt
 		if _hiss <= 0.0:
 			_hiss = 0.30
-			Sfx.play("slide", place, 0.16, 0.8)
+			Sfx.play("paste", place, 0.28, 0.9)
 	elif _down < 1.0:
 		_last = _at
 	# it leans back against the way it goes, so its round side glides over the sauce

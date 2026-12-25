@@ -44,7 +44,7 @@ class View:
 		var spine := PackedVector3Array(shape.spine)
 		from = shape.from
 		to = lerpf(shape.from, shape.to, 0.80)
-		flesh.mesh = Foods.whole(inside).to_mesh(Vector3.ZERO)
+		flesh.mesh = Foods.skin(inside)
 		var m := Foods.look(inside)
 		m.set_shader_parameter("cooked", 1.0)
 		m.set_shader_parameter("wet", 0.5)

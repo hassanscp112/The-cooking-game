@@ -1,4 +1,4 @@
-"""The clay oven on its own two wheels, what burns in it, see oven_tools.py for the peel.
+"""The clay oven on its own two wheels, see oven_tools.py for the peel and the door. The fire in it is fire/hearth.gd.
    python3 tools/art/oven.py SCANS_DIR game/oven
 The dome is modelled in centimetres and saved in metres, Y up. The zero point of the oven is the middle of its floor inside;
 the mouth looks towards +Z. FLOOR is how high that is over the ground.
@@ -24,6 +24,8 @@ FLOOR = 1.02
 IN = V(46, 39, 48)                                   # half sizes of the room inside
 OUTER = V(55, 49, 57)
 MOUTH = (21.5, 26.)                                  # half its width, its height
+SLOT = (14., 55.5, 60.5)                             # the gap in the sill, before the door: half its width, from here to there. Embers fall through it
+HOLE = (16.5, 21., -31.)                             # and lie in the ash hole under the mouth: half its width, its height, its floor
 
 
 def egg(p, r):
@@ -46,6 +48,13 @@ def room(p):
     return np.maximum(d, -p[..., 1])
 
 
+def ashes(p):
+    """below 0 in the ash hole and in the gap over it"""
+    d = smax(arch(p - V(0, HOLE[2], 0), HOLE[0], HOLE[1]), np.maximum(26 - p[..., 2], HOLE[2] - p[..., 1]), 1.)
+    gap = np.maximum(np.maximum(np.abs(p[..., 0]) - SLOT[0], np.abs(p[..., 2] - (SLOT[1] + SLOT[2]) / 2) - (SLOT[2] - SLOT[1]) / 2), np.maximum(p[..., 1] - 4, -16 - p[..., 1]))
+    return np.minimum(d, gap)
+
+
 def clay(p):
     lump = 1.5 * (N1.fbm(p, .075, 3) - .5) * 2 + .5 * (N2(p, .30) - .5)
     d = egg(p, OUTER)
@@ -58,14 +67,18 @@ def clay(p):
     d = smin(d, np.maximum(collar, -9 - y), 4.)
     d = smin(d, flue, 5.)
     d = smin(d, sill, 1.5)
+    lip = np.maximum(np.maximum(np.abs(p[..., 0]) - 21.5, p[..., 2] - 65.), np.maximum(y + 28.5, -40 - y))      # the floor of the ash hole reaches out as far as the sill,
+    wing = np.maximum(np.maximum(np.abs(np.abs(p[..., 0]) - 19.) - 2.4, p[..., 2] - 63.), np.maximum(y + 8, -40 - y))   # with a low wall at both sides that carries it
+    d = smin(d, smin(lip, wing, 2.), 3.)
     hole = np.maximum(np.hypot(p[..., 0], p[..., 2] - 47) - 5.2, 20 - y)
     d = d - lump * .55
-    return smax(smax(d, -(room(p) - .25 * lump), 1.5), -hole, 1.)
+    d = smax(smax(d, -(room(p) - .25 * lump), 1.5), -hole, 1.)
+    return smax(d, -(ashes(p) - .15 * lump), .8)
 
 
 def dome(glb, m):
     f = clay
-    v, t = mesh(f, (-60, -42, -60), (60, 72, 72), 1.5, 3400)
+    v, t = mesh(f, (-60, -42, -60), (60, 72, 72), 1.4, 3700)
     n = normals_of(f, v, .3)
     k, t, uv = unwrap(v, t, 2, 512)
     v, n = v[k], n[k]
@@ -87,6 +100,11 @@ def dome(glb, m):
         rim = step(8, 0, np.abs(arch(p, *MOUTH))) * step(40, 50, p[..., 2])
         c = mix(c, c * [.17, .15, .14], np.maximum(lick, rim * .85) * (1 - i))
         c = mix(c, c * [.25, .22, .2], step(60, 68, p[..., 1]))
+        a = step(1.6, .2, ashes(p) + 1.4) * step(-1, -6, p[..., 1])                                            # the ash hole is black, its floor grey
+        a = np.maximum(a, step(1.2, .1, ashes(p) + 1.) * step(-.5, -2.5, p[..., 1]) * step(54, 55, p[..., 2]))
+        c = mix(c, c * [.16, .14, .13], a)
+        c = mix(c, ash.on(p, q, 70.) * 1.5 + .05, a * step(.6, .9, q[..., 1]) * .9)
+        c = mix(c, c * [.26, .22, .20], step(5, 0, np.abs(arch(p - V(0, HOLE[2], 0), HOLE[0], HOLE[1]))) * step(50, 58, p[..., 2]) * step(-6, -9, p[..., 1]) * (1 - a))
         c2 = pale.on(p, q, 80.)
         floor = step(.6, .92, q[..., 1]) * step(3, 1, p[..., 1])
         c2 = mix(c2, ash.on(p, q, 70.) * 1.5 + .06, floor * .55)
@@ -166,48 +184,11 @@ def wagon():
     return p, cut
 
 
-def logs():
-    """three split pieces, side by side and all pointing inwards, as the fire has eaten into them"""
-    p = Part()
-    g = np.random.default_rng(6)
-    for k, (x, z, w, lift) in enumerate(((-.335, .00, .052, .045), (-.225, -.05, .046, .045), (-.285, -.06, .044, .092))):
-        a, b = V(x, lift, z + .13), V(x + .03, lift + .012, z - .15)
-        beam(p, a, b, w * 1.3, w, up=V(.3, 1, 0), seed=k + 3, shade=.55)
-    for i in range(len(p.c)):
-        p.c[i][:, 1] = .40 + .5 * (p.v[i][:, 2] < 0)
-        p.c[i][:, 0] = np.maximum(p.c[i][:, 0], .8)
-    return p
-
-
-def embers():
-    """a heap against the left wall; uv as the camp fire's bed: 0..1 across"""
-    p = Part()
-    K, rings = 16, 5
-    a = np.arange(K + 1) / K * 2 * np.pi
-    P, U = np.zeros((rings, K + 1, 3)), np.zeros((rings, K + 1, 2))
-    g = np.random.default_rng(2)
-    w = 1 + .10 * np.sin(a * 3 + 1) + .07 * np.sin(a * 5)
-    w[-1] = w[0]
-    for i in range(rings):
-        r = i / (rings - 1)
-        h = .040 * (1 - r ** 2) + (g.random(K + 1) - .5) * .014 * (0 < i < rings - 1)
-        h[-1] = h[0]
-        P[i] = np.stack([-.265 + np.cos(a) * r * .150 * w, .003 + h, -.02 + np.sin(a) * r * .235 * w], -1)
-        U[i] = np.stack([.5 + .5 * np.cos(a) * r, .5 + .5 * np.sin(a) * r], -1)
-    p.grid(P, U, np.ones(P.shape[:2] + (4,)), soft=False, flip=True)
-    return p
-
-
-# ------------------------------------------------------------ the pizza of the test: the real one is dough you have pulled out yourself
-SPREAD = 1.22
-
-
 if __name__ == '__main__':
     glb = Glb()
-    m = {k: glb.material(k) for k in ('clay', 'wood', 'cut', 'ember')}
+    m = {k: glb.material(k) for k in ('clay', 'wood', 'cut')}
     n = dome(glb, m['clay'])
     w, c = wagon()
-    n += w.put(glb, 'Wagon', m['wood']) + c.put(glb, 'Wagon_Ends', m['cut']) + logs().put(glb, 'Logs', m['wood'])
-    n += embers().put(glb, 'Embers', m['ember'])
+    n += w.put(glb, 'Wagon', m['wood']) + c.put(glb, 'Wagon_Ends', m['cut'])
     glb.save(os.path.join(OUT, 'oven.glb'))
     print('together', n)

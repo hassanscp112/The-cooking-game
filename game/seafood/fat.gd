@@ -6,7 +6,7 @@ extends MultiMeshInstance3D
 const MOST := 12
 const HOT := 0.92                # so near to the middle of the camp fire the ground is hot, metres
 
-var smoke := Steam.new()         # the same torn cards as the steam of the pots
+var smoke := Wisps.new()         # the same torn cards as the steam of the pots
 var _drops: Array[Array] = []    # [place, speed, ground, hot]
 var _puffs: Array[Array] = []    # [place, wide, strength, seconds left]
 
@@ -47,7 +47,7 @@ func puff(p: Vector3, wide: float, strength: float, secs: float) -> void:
 		_puffs.append([p, wide, strength, secs])
 
 
-## `hot`: what smokes all the time: [[place, wide, strength], ...] as in Steam
+## `hot`: what smokes all the time: [[place, wide, strength], ...] as in Wisps
 func frame(dt: float, hot: Array) -> void:
 	for d: Array in _drops.duplicate():
 		d[1] += 9.8 * dt

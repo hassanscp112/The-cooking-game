@@ -36,7 +36,8 @@ func _do(c: String) -> void:
 		"oven":
 			var o: Oven = main.kitchen.get_node("Oven")
 			o.hot = float(w[1])
-			o.burns = float(w[2])
+			o.hearth.flame = float(w[2])
+			o.hearth.embers = maxf(o.hearth.embers, 0.7)
 		"ospot":
 			var room: Node3D = main.kitchen.get_node("Oven").room
 			await _look(func() -> Vector3: return room.to_global(Vector3(float(w[1]), float(w[2]), float(w[3]))), float(w[4]) if w.size() > 4 else 0.35)

@@ -58,6 +58,7 @@ const LOOK := preload("res://cutting/food.gdshader")
 const DICED := preload("res://cutting/diced.gdshader")
 
 static var _whole := {}
+static var _skins := {}
 static var _look := {}
 
 
@@ -75,6 +76,17 @@ static func whole(kind: String) -> Lump:
 		_whole[kind] = Lump.from_mesh(m.mesh)
 		m.free()
 	return _whole[kind]
+
+
+## The uncut one, ready to be drawn, one for all of them. With simpler shapes for far away: a mushroom that is three pixels high
+## needs no 676 triangles, and there are heaps of them. (What comes out of a file gets those from the engine, our own lumps don't.)
+static func skin(kind: String) -> ArrayMesh:
+	if not _skins.has(kind):
+		var m := ImporterMesh.new()
+		m.add_surface(Mesh.PRIMITIVE_TRIANGLES, whole(kind).to_mesh(Vector3.ZERO).surface_get_arrays(0))
+		m.generate_lods(60.0, 25.0, [])
+		_skins[kind] = m.get_mesh()
+	return _skins[kind]
 
 
 ## its paint: the skin, and what every place inside it looks like
@@ -125,4 +137,5 @@ static func body(kind: String, model: String) -> Lump:
 
 static func forget() -> void:
 	_whole.clear()
+	_skins.clear()
 	_look.clear()

@@ -200,7 +200,7 @@ func fat(x: float, z: float, much: float) -> void:
 	var i := cell(x, z)
 	if hot[i] > 0.25:
 		lick[i] = minf(1.0, lick[i] + much * smoothstep(0.35, 0.8, hot[i]) * (1.0 - 0.4 * ash[i]))
-		Sfx.play("hiss", global_transform * Vector3(x, 0.1, z), 0.16 + 0.2 * much, _rng.randf_range(1.2, 1.6))
+		_once("hiss", 0.4, Vector3(x, 0.1, z), 0.16 + 0.2 * much, _rng.randf_range(1.2, 1.6))      # drops fall by the dozen, and every one took a voice from all other sounds
 
 
 static func middle(i: int) -> Vector2:
