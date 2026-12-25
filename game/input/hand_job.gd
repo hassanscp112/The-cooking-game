@@ -28,10 +28,10 @@ func help() -> Item:
 	return null
 
 
-## Where the left hand is while this runs, if it does something of its own: {at = its place in the world, mood = one of Hand.MOODS, push = 0..1,
-## within = seconds until it is there}. Empty: it helps to hold still what help() says, or rests
-func left() -> Dictionary:
-	return {}
+## or where the job wants the left hand itself, in the world, for work that takes two: a place, or null. Its mood is the job's business then.
+## [place, seconds]: it is there after so many seconds, for a hand that must not lag behind
+func left(_dt: float) -> Variant:
+	return null
 
 
 func begin(_on: Item, _at: Vector3) -> void:
@@ -53,6 +53,11 @@ func work_at() -> Vector3:
 ## how near your head comes to it, metres. More, and you see all of a long pour
 func near() -> float:
 	return 0.5
+
+
+## how far you go down on your knees for it, metres: for work close to the ground
+func low() -> float:
+	return 0.0
 
 
 ## let go. `moved`: how far the player moved in all; a short press without movement is a click
