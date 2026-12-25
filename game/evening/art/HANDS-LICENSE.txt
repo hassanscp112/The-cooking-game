@@ -5,6 +5,7 @@ hand_sleeper: La Belle Aurore, Copyright (c) 2010, Kimberly Geswein (kimberlyges
 hand_door: Just Me Again Down Here, Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)
 hand_nest: Swanky and Moo Moo, Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)
 hand_other: Covered By Your Grace, Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com)
+hand_kid: Finger Paint, Copyright (c) 2011 by Ralph du Carrois, with Reserved Font Name 'Finger Paint'
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

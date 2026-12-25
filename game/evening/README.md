@@ -7,6 +7,7 @@ Travelers come down the road, lay a slip with a wish on the counter, eat what a 
 | `worth.gd` | **every number**: prices, how many come and when, salt limits, what everything costs that travelers bring |
 | `wishes.gd` | every wish: its words, what it wants, from which day on, who says it |
 | `judge.gd` | the two questions (is it good? is it what I asked for?) and every answer |
+| `kids.gd` | children: their wishes, their drawings, what they don't like, their answers, what they pay |
 | `meal.gd` | what a dish is called and when two are the same one |
 | `evening.gd` | who comes when, slips, pay, pages, the end of the day, begin and save. The host decides, `_all` tells everybody |
 | `purse.gd` | coins and the jar. `papers.gd`, `paper.gd`: slips and the one before your eyes |
@@ -39,6 +40,14 @@ A page of the notebook that can be cooked here today may be ordered again: by th
 - `Meal.rough(dish)` is all that is ever shown of it: what went in, one to three pictures for a bit, some or a lot. No steps, no grams, nothing to tick off.
 - `Meal.near(dish, that one)` judges it: cooked the same way, with what it was mostly made of. The little things may be others, and something new in it is fine.
 
+## Children
+Somebody big may bring a child or two (`travelers/`; its kind begins with `kid_`). A child has its own slip, food and coins like everybody, but:
+- Its wishes are lines of `Kids.ALL`, nobody else has them, and it never gets a grown-up's line, a dish out of the notebook or two wishes at once. `say` is written with a finger, `draws` is only a drawing (`kid_drawings.png`, made by `tools/art/kid_drawings.py`; a new one goes to the end of `Kids.DRAWS` and of that script's `ALL`).
+- `same = true`: the same as the big one. That is the dish the big one has had and liked, and before that whatever would be right for it (`Evening._means`). No child copies a wish for something sour or spicy.
+- `Kids.MINDS`: nothing spicy or bitter, no big pieces in a bowl. `Kids.LOVES`: sweet is right whatever it asked for. `Kids.FINE`: mush is fine.
+- It pays half (`Kids.PAYS`), rounded up, and its first love for a dish makes a page like anybody's.
+- `Evening.may_bring()` says how many children fit just now. Who rests (`state` "resting") has eaten and waits for its family: no new wish for that one.
+
 ## The save
 Written every morning, every two minutes and when somebody leaves. It has two halves: the cart (day, coins, what was bought, pages) works with every version; the table exactly as it was only counts for the same version. **Raise `config/version` with every version that players get**, or an old table is read by a new game.
 
@@ -53,4 +62,4 @@ Nothing here may look like a cross: ropes side by side, plain discs for wheels, 
 	godot --headless --fixed-fps 60 res://evening/tests/gifts.tscn      # bundles from the road to their place
 	evening/tests/friends.sh                                            # four cooks at one cart with real hands, compared at the end
 	xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 30 res://evening/tests/film.tscn -- OUT_DIR
-	    # also film_gifts, film_cozy, film_lantern, film_phone, film_papers, film_again, film_back; film_cost says what all of it costs a phone
+	    # also film_gifts, film_cozy, film_lantern, film_phone, film_papers, film_kids, film_again, film_back; film_cost says what all of it costs a phone

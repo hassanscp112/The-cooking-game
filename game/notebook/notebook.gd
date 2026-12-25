@@ -13,7 +13,7 @@ const LONG := 24                         # letters in a name
 const FLAT := 0.34                       # a sheet that stands up doesn't come so near that it hides everything
 const COLUMNS := 22
 const STEP := 9.0                        # dots from one carrot to the next, when there was more of it
-const HOODS := ["wanderer", "lantern", "sleeper", "door", "nest", "other"]
+const HOODS := ["wanderer", "lantern", "sleeper", "door", "nest", "other", "kid_egg", "kid_bee", "kid_pot", "kid_pillow", "kid_spoon", "kid_light"]      # as they stand in evening/art/hoods.png
 const RED := Color(0.55, 0.16, 0.11)
 
 static var last := ""                    # the dish it was open at

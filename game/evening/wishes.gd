@@ -136,6 +136,8 @@ static func word(what: String) -> String:
 ## door had, recent: ids nobody should say again so soon, asked: somebody is just waiting for a dish out of the book}.
 ## What comes back: {id, say, want, no?, page?: key of the dish it asks for}
 static func pick(who: String, can: Dictionary, r: RandomNumberGenerator) -> Dictionary:
+	if Kids.is_one(who):                                     # they have their own, and none of these
+		return Kids.pick(who, can, r)
 	var day: int = can.get("day", 1)
 	if who == "door":
 		var had: Dictionary = can.get("last", {})

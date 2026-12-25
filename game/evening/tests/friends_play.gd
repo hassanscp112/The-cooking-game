@@ -7,6 +7,7 @@ extends "res://tests/play.gd"
 ##   aim WHAT [I]     looks at it: jar, heap, bundle I, thing I (a loose one), flag I, lamp I, floor X Z
 ##   thing I          says where the loose one is. empty: lets go                        rename NAME   the newest page
 ##   back KIND        a traveler comes back for the newest dish in the book          need asked   its slip is here, with the drawing
+##   child KIND WISH  somebody comes whose slip is a child's, see Kids.ALL
 ##   flag NAME        and on another device: after NAME
 ##   eve WORD         one line about the whole evening, to compare the devices
 
@@ -14,6 +15,7 @@ const PATIENCE := 42.0                                       # real seconds
 
 var _quiet := false
 var _asked := {}                                             # what somebody asked for out of the book, in its last words
+var _drew := ""                                              # and what a child has drawn
 
 
 func _process(dt: float) -> void:
@@ -23,6 +25,8 @@ func _process(dt: float) -> void:
 	for s: Dictionary in _evening().slips.values() if main.kitchen else []:
 		if s.get("page_asked", ""):
 			_asked = {say = s.say, dish = Meal.rough(_evening().page_of(s.page_asked).get("dish", {}))}
+		if s.get("draws", ""):
+			_drew = "%s %s" % [s.by, s.draws]
 
 
 func _evening() -> Evening:
@@ -129,6 +133,15 @@ func _do(c: String) -> void:
 			var spot := e._free_spot()
 			e.slips[n] = {id = "page", want = {like = p.dish}}
 			e._all(e._slip, [n, Wishes.BACK.any[0] % p.name, w[1], spot, p.key])
+		"child":                                             # somebody comes with a child's slip: child KIND WISH, see Kids.ALL
+			var e := _evening()
+			e.guests().next_kind = "sleeper"
+			var n := e.guests().call_one()
+			e.guests().next_kind = ""
+			var wish: Dictionary = Kids.ALL[w[2]]
+			var spot := e._free_spot()
+			e.slips[n] = {id = "kid " + w[2], want = wish.want}
+			e._all(e._slip, [n, wish.get("say", ""), w[1], spot, "", wish.get("draws", "")])
 		"need":
 			var until := Time.get_ticks_msec() + int(PATIENCE * 1000.0)
 			while not _sees(w):
@@ -161,7 +174,7 @@ func _do(c: String) -> void:
 			var owned := e.gifts.owned.duplicate()
 			owned.sort()
 			print("EVE %s " % w[1], JSON.stringify({coins = e.coins, tag = e.purse.shown, today = e.today, heaps = e.purse.heaps.keys(), slips = slips, owned = owned, slots = e.gifts.slots.map(func(s: Dictionary) -> String: return "%s %s %s" % [s.id, s.paid, s.how] if s else "-"),
-				pages = e.pages.map(func(p: Dictionary) -> String: return "%s: %s" % [p.key, p.name]), asked = _asked, dark = e.dark, day = Day.number, on = e.on, crates = ",".join((k.get_node("Pantry") as Pantry)._here)}, "", true))
+				pages = e.pages.map(func(p: Dictionary) -> String: return "%s: %s" % [p.key, p.name]), asked = _asked, drew = _drew, dark = e.dark, day = Day.number, on = e.on, crates = ",".join((k.get_node("Pantry") as Pantry)._here)}, "", true))
 			var home := Saved._from_friends()
 			print("HOME ", JSON.stringify(home.map(func(p: Dictionary) -> String: return p.name)))
 		_:
