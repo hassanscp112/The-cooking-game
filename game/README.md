@@ -133,13 +133,23 @@ Where the fire, the logs, the road and the trees stand is written in `tools/art/
 
     cd tools/art/place && python3 build.py /mnt/project-files/cc0/scans ../../../game/assets/place
 
-It writes the shapes (`place.glb`), a map of the ground (`map.png`: mud, leaves, moss, and what the fire sees), where water stands (`wet.png`), the sheet of leaves (`leaves.png`, only with `--leaves`) and the numbers the game needs (`camp.json`). `world/clearing.gd` puts it together. Others ask it: `Clearing.camp().seats`, `.path_in`, `.road`, `Clearing.high(xz)`, `Clearing.room_for(xz)`, `Clearing.FIRE`, `Clearing.fire_power()`.
+It takes 40 seconds and writes the shapes (`place.glb`), maps of the ground (`map.png` round the camp, `map_wide.png` for the whole land: mud, leaves, moss, and what the fire sees), the tree crowns from above (`crowns.png`), where water stands (`wet.png`), the sheets of leaves and reeds (`leaves.png`, `reeds.png`, only with `--leaves`) and the numbers the game needs (`camp.json`). Afterwards import, then take the sun's pictures again (see Day and night). `world/clearing.gd` puts it together. Others ask it: `Clearing.camp().seats`, `.path_in`, `.road`, `Clearing.high(xz)`, `Clearing.room_for(xz)`, `Clearing.FIRE`, `Clearing.fire_power()`.
 
 Content rule for the place: no magic, no statues, no cross shapes, not even by accident. So branches grow up and outward and never straight across from each other, a spray of leaves is two bands that hang like a roof and never two bands through each other, a log has one stub at each end. Look at new things from the end and from above.
 
 The road's stones come from `tools/art/place/paving.py`, the stream and the pool behind the cart from `water.py` there. `world/water.gd` is the water in the game (group "water"): `water_at(place)` says how high it stands, `touched(place, strength)` draws rings. `Clearing.camp().water.dip` is the flat stone where a cook kneels. What falls into the water floats, its solid skin lies 3 cm under the surface. The stream's sound is a cut of a CC0 recording, see `assets/place/SOURCES.md`.
 
-What stands still gets the sky, the sun and the fire from `look/evening.gdshaderinc`, not from lamps. The trees are cut into seven slices, so only those in view are drawn.
+What stands still gets the sky, the sun and the fire from `look/evening.gdshaderinc`, not from lamps.
+
+**The bigger land** round the camp: a pond for fishing in the west, the forest for gathering in the north, one road through it all with a gate at each end. `layout.json` has it too (`bounds`, `pond`, `gates`, `trails`, `gather`, `stumps`, `wood` ...); `wild.py` makes rock walls, gates, jetty, stones and stumps, `leaves.py` what grows. `python3 tools/art/place/plan.py` draws a plan with names.
+- What stops players is always a thing one sees: rock wall, steep bank, deep water, a closed gate. `Clearing.room_at(xz)` says how many metres are left to it.
+- `Clearing.high(xz)`: where things lie. `bed(xz)`: where feet stand, they wade. `water_at(xz)`: how high the water stands, `-INF` where it is dry. `camp().gather`: places with checked spots, `camp().pond`, `.jetty`, `.bank`, `.gates`, `.wood`, `.embers`.
+- `stations` in `layout.json` are the places round the cart for tables, stoves, oven and horses, with the same numbers as `core/places.gd`. The ground there is level, and roots, stones, ferns and standing water keep 0.9 m away. When a place moves in one file, move it in the other and build again.
+- The road's gates: `clearing.gates["East"].open` from 0 to 1, two leaves that swing out of the land (`world/gate.gd`). Behind them the road goes on round a bend (`road_on`), so somebody who leaves is out of sight before the road ends. To look at it: `gate East 1` in `tests/play.tscn`.
+- Everything is cut into squares and only drawn as far as the mist of the hour lets one see (`MIST`, `NEAR`, `MIDDLE` in `world/clearing.gd`). Trees come in three finenesses; all trees of one 12 m square have the same shape, so a phone draws them at once. `Clearing.all_near = true` before `Clearing.new()` shows everything (plans, the sun's pictures).
+- The sun outside the 17 m of `sun.png` is worked out from `crowns.png`: shade is where a crown stands between a place and the sun.
+- A gate is upright poles without a bar, all fallen trunks lie the same way, reeds stand in two sheets one behind the other: see the content rule.
+- `static var FIRE` in `clearing.gd` reads `camp()`; tables that `camp()` fills must stand above it.
 
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a" plain     # the grey version, with grey figures for size
     godot res://tests/plan.tscn -- OUT.png 18.2 3.2 plain                    # seen from above
