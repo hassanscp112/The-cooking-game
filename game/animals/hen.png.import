@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://difkyt86m0i6m"
-path="res://.godot/imported/sheep_neck.png-4a0306ad9d7fedbab842e51b6dc6e9b1.ctex"
+uid="uid://cbe10g60m8yj4"
+path="res://.godot/imported/hen.png-9d3bf42e9b3a5d659bf0754575999730.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://animals/sheep_neck.png"
-dest_files=["res://.godot/imported/sheep_neck.png-4a0306ad9d7fedbab842e51b6dc6e9b1.ctex"]
+source_file="res://animals/hen.png"
+dest_files=["res://.godot/imported/hen.png-9d3bf42e9b3a5d659bf0754575999730.ctex"]
 
 [params]
 

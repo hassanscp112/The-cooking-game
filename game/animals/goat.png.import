@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bkt8macqauk21"
-path="res://.godot/imported/sheep_shoulder.png-83f4e83a5c17a2655694edd15a4e241e.ctex"
+uid="uid://pl4kvip2bwxi"
+path="res://.godot/imported/goat.png-59363c67e9dec773c8971b3ee5360e0e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://animals/sheep_shoulder.png"
-dest_files=["res://.godot/imported/sheep_shoulder.png-83f4e83a5c17a2655694edd15a4e241e.ctex"]
+source_file="res://animals/goat.png"
+dest_files=["res://.godot/imported/goat.png-59363c67e9dec773c8971b3ee5360e0e.ctex"]
 
 [params]
 

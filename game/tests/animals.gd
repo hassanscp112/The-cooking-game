@@ -1,5 +1,5 @@
 extends "res://tests/moving.gd"
-## Whole animals from the bench to the pot:   godot --headless --fixed-fps 60 res://tests/animals.tscn
+## Whole animals from their cart to the pot:   godot --headless --fixed-fps 60 res://tests/animals.tscn
 ## (the hands and the walking come from tests/moving.gd)
 
 var n: Animals
@@ -10,11 +10,19 @@ func tests() -> Array[Callable]:
 	if n == null:                                            # see `node` in animals/part.gd
 		print("whole animals stay out of this version")
 		return []
-	return [_carried, _roasts, _apart, _another]
+	return [_all_there, _carried, _roasts, _apart, _another, _side_by_side, _birds]
+
+
+func one(kind: String) -> Animal:
+	for a in n.all:
+		if a.kind == kind:
+			return a
+	return null
 
 
 func sheep() -> Animal:
-	return n.all[0] if n.all else null
+	var a := n.on_spit()
+	return a if a and a.kind == "sheep" else one("sheep")
 
 
 ## points at a place and clicks
@@ -24,21 +32,34 @@ func press(at: Vector3) -> void:
 	await click()
 
 
-func hang() -> void:
-	var a := sheep()
+func hang(a: Animal = sheep(), x := 0.0) -> void:
 	a.shelve(false)
-	a.global_transform = n._over_bar(a)
+	a.global_transform = n._over_bar(a, x)
 	n.put_down(a)
 	await wait(0.2)
 
 
+func _all_there() -> void:
+	check("seven animals lie on the cart", n.all.size() == 7 and n.all.all(func(a: Animal) -> bool: return a.shelved and n.cart.gap(Vector2(a.global_position.x, a.global_position.z)) <= 0.0), n.all.size())
+	for a in n.all:
+		check("%s has no head and is whole" % a.kind, a.left_on() == a.plan.size() and not a.plan.any(func(p: Dictionary) -> bool: return "head" in p.name))
+	print("MARK they weigh ", n.all.map(func(a: Animal) -> String: return "%s %.1f" % [a.kind, a.kilos()]))
+	for a in n.all:
+		for b in n.all:
+			if a != b:
+				var q := a.to_local(b.global_position)
+				var half: Vector3 = a.card.solid[0].half
+				check("%s lies beside %s, not in it" % [a.kind, b.kind], absf(q.x) > half.x or absf(q.z) > half.z)
+	await wait(0.3)
+	check("drawn in one go while nobody touches them", n.all.all(func(a: Animal) -> bool: return a._new != null and a._new.visible and not a.limbs[0].skin.visible))
+	check("no two of them have the same meat", Foods.ALL.has("veal_leg") and Foods.ALL.has("duck_breast") and Larder.SAME.get("veal_leg") == "beef" and Larder.SAME.get("duck_leg") == "chicken")
+
+
 func _carried() -> void:
 	var a := sheep()
-	check("a raw sheep lies on its bench", a != null and a.left_on() == 9 and a.shelved and n.bench.gap(Vector2(a.global_position.x, a.global_position.z)) <= 0.0)
-	check("without a head", not a.plan.any(func(p: Dictionary) -> bool: return "head" in p.name))
 	check("about as heavy as a lamb", a.kilos() > 15.0 and a.kilos() < 40.0, a.kilos())
-	var p := Places.at("animal_bench") * Vector3(0, 0, 0)
-	await stand(-5.62, 4.46, a.global_position)
+	var p := Places.at("animal_cart") * Vector3(0, 0, 0)
+	await stand(Places.GROUND.animal_cart.cook.x, Places.GROUND.animal_cart.cook.y, a.global_position)
 	await press(a.global_position)
 	await wait(1.2)
 	check("both hands take it", c.hands[0].held == a and c.hands[1].held == a, p)
@@ -177,11 +198,11 @@ func _another() -> void:
 			k.get_node("Cuts").take_off(l)
 			await wait(0.1)
 	await wait(1.0)
-	check("nothing is left of it", n.on_spit() == null and n.all.is_empty(), n.all.size())
+	check("nothing is left of it", n.on_spit() == null and one("sheep") == null, n.all.size())
 	for i in k.items.duplicate():
 		if i is Limb:
 			k.vanish(i)
-	n._gone = Animals.SOON - 0.5
+	n._gone[0] = Animals.SOON - 0.5
 	await wait(1.5)
 	check("and another one is brought", sheep() != null and sheep().left_on() == 9 and sheep().shelved)
 	check("a raw one", sheep() != null and sheep().limbs[6].by_crust()[0] < 0.01)
@@ -189,6 +210,72 @@ func _another() -> void:
 	roast(20.0, 0.0)
 	k.tidy()
 	await wait(1.0)
-	check("starting over, a whole raw one lies on the bench", n.all.size() == 1 and sheep().left_on() == 9 and sheep().seat_on == null and sheep().shelved, n.all.size())
-	check("and nothing of the old one is left", n.on_spit() == null and k.items.filter(func(i: Item) -> bool: return i is Limb).size() == 9)
+	check("starting over, all of them lie there raw", n.all.size() == 7 and n.all.all(func(a: Animal) -> bool: return a.is_new() and a.shelved and a.seat_on == null), n.all.size())
+	check("and nothing of the old one is left", n.on_spit() == null and k.items.filter(func(i: Item) -> bool: return i is Limb).size() == 47, k.items.filter(func(i: Item) -> bool: return i is Limb).size())
 	check("the roll is back on the spit", not k.get_node("Shawarma").is_away())
+
+
+func _side_by_side() -> void:
+	k.tidy()
+	await wait(0.3)
+	var birds: Array = n.all.filter(func(a: Animal) -> bool: return a.kind in ["hen", "duck"])
+	check("four birds", birds.size() == 4)
+	for b: Animal in birds:
+		var x := n.room_at(b, 0.1)
+		check("there is room for %s" % b.kind, x < 9.0, x)
+		await hang(b, x)
+	await wait(1.0)
+	check("all four on one bar", n.turning().size() == 4, n.turning().size())
+	check("the bar lies low for them", n.spit().high == Spit.LOW)
+	for a: Animal in birds:
+		for b: Animal in birds:
+			if a != b:
+				var far := absf(n.spit().to_local(a.global_position).x - n.spit().to_local(b.global_position).x)
+				check("none hangs in another", far > a.card.long + b.card.long - 0.001, far)
+	n.taken(birds[0])
+	birds[0].global_position += Vector3.UP
+	check("one is lifted off, the others go on", n.turning().size() == 3 and not n.spit().is_free())
+	k.tidy()
+	await wait(0.3)
+	await hang(one("goat"))
+	check("a goat first, and it hangs in the middle", absf(n.spit().to_local(n.on_spit().global_position).x) < 0.01)
+	var c1: Animal = one("hen")
+	var x := n.room_at(c1, 0.6)
+	check("and a chicken still finds room beside it", x < 9.0 and absf(x) > one("goat").card.long, x)
+	await hang(c1, x)
+	await wait(0.6)
+	check("both hang high", n.turning().size() == 2 and n.spit().high == Spit.HIGH and absf(c1.global_position.y - one("goat").global_position.y) < 0.01)
+	check("no room for a calf", n.room_at(one("calf"), 0.0) == 9.0)
+	var w: Dictionary = bytes_to_var(var_to_bytes(n.pack()))
+	n.unpack(w)
+	await wait(0.2)
+	check("a friend who comes late sees them in the same places", n.turning().size() == 2 and absf(n.spit().to_local(c1.global_position).x - x) < 0.01, n.spit().to_local(c1.global_position).x)
+	k.tidy()
+	await wait(0.3)
+
+
+func _birds() -> void:
+	for kind: String in ["goat", "calf"]:
+		await hang(one(kind))
+		var big := n.on_spit()
+		roast(200.0, 0.6)
+		print("MARK %s after 200: " % kind, big.limbs.map(func(l: Limb) -> String: return "%s %.2f %.2f %.2f" % ([l.kind] + l.by_crust())))
+		k.tidy()
+		await wait(0.3)
+	var a := one("hen")
+	await stand(Places.GROUND.animal_cart.cook.x, Places.GROUND.animal_cart.cook.y, a.global_position)
+	await press(a.global_position)
+	await wait(1.0)
+	check("one hand is enough for a chicken", c.hands[0].held == a and c.hands[1].held == null, c.hands[0].held)
+	await stand(-5.13, 5.16, n.spit().to_global(Vector3(0.3, Spit.LOW, 0)))
+	await wait(0.4)
+	await click()
+	await wait(1.2)
+	check("it hangs where one points", a.seat_on != null and absf(n.spit().to_local(a.global_position).x - 0.3) < 0.12, n.spit().to_local(a.global_position))
+	n.spit().speed = 0.0
+	for i in 5:
+		roast(25.0, 0.6)
+		print("MARK chicken after %d: " % (i * 25 + 25), a.limbs.map(func(l: Limb) -> String: return "%s %.2f %.2f %.2f" % ([l.kind] + l.by_crust())))
+	for l in a.limbs:
+		var b := l.by_crust()
+		check("%s is done and not burnt" % l.kind, b[0] > 0.7 and b[0] < 1.4 and b[2] < 0.10, b)

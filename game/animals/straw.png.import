@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://xmyup1a1chgx"
-path="res://.godot/imported/sheep_saddle.png-b82bc6058b1239275908878ff07b2a42.ctex"
+uid="uid://dkm87yojwfhn3"
+path="res://.godot/imported/straw.png-a2c009bbad78633f5b5ed539f504eefc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://animals/sheep_saddle.png"
-dest_files=["res://.godot/imported/sheep_saddle.png-b82bc6058b1239275908878ff07b2a42.ctex"]
+source_file="res://animals/straw.png"
+dest_files=["res://.godot/imported/straw.png-a2c009bbad78633f5b5ed539f504eefc.ctex"]
 
 [params]
 
