@@ -25,19 +25,19 @@ func _ready() -> void:
 		["pin", on(0.30, 0.305, 0, 0.0205)],
 		["dough", on(0.30, -0.06)],
 		["trough", on(-0.29, -0.11, 12)],
-		["flour_sack", on(-0.545, 0.175, 30)],
-		["scoop", on(-0.545, 0.175, 150, 0.262)],
-		["water_jug", on(-0.235, 0.205, 35)],
+		["flour_bin", table.global_transform * Transform3D(Basis(), Vector3(0.875, 0.60, 0))],
+		["flour_scoop", on(-0.585, 0.01, 172, 0.02)],
+		["water_jug", on(-0.42, 0.235, 35)],
 		["dough", on(-0.075, 0.27, 0, 0.058)],               # JAR
 		["flour_dish", on(0.045, 0.19, 70)],
 		["cloth", on(0.60, 0.05, 8)],
 	]
 	for i in plan.size():
 		kitchen.make(plan[i][0], PIN + i, plan[i][1])
+	kitchen.thing(PIN + 3).shelve(true)                      # nobody carries that away
 	dust = FlourDust.new(table)
 	add_child(dust)
 	_put_up_pot(on(-0.075, 0.27))
-	_light_up(on(0.62, 0.25, 160))
 
 
 ## the leaven pot stands fast. What is taken out of it comes up again
@@ -93,34 +93,6 @@ func _look_at_pot(dt: float) -> void:
 		if _friends():
 			_say_leaven.rpc(id)
 		_say_leaven(id)
-
-
-## an oil lamp: at night it is dark over here
-func _light_up(at: Transform3D) -> void:
-	var lamp := Paint.part("res://dough/bakery.glb", "Lamp")
-	lamp.material_override = Paint.mat("res://dough/bakery.png")
-	lamp.transform = at
-	lamp.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	add_child(lamp)
-	var flame := MeshInstance3D.new()
-	flame.mesh = QuadMesh.new()
-	var m := ShaderMaterial.new()
-	m.shader = preload("res://look/flame.gdshader")
-	m.set_shader_parameter("grit", preload("res://assets/scans/stone.png"))
-	m.set_shader_parameter("dots", Vector2(9, 12))
-	flame.material_override = m
-	flame.position = Vector3(0.056, 0.074, 0)
-	flame.scale = Vector3(0.022, 0.042, 0.022)
-	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	lamp.add_child(flame)
-	_glow.light_color = Color("ffab62")
-	_glow.omni_range = 2.2
-	_glow.omni_attenuation = 1.1
-	_glow.position = Vector3(0.05, 0.26, 0)
-	lamp.add_child(_glow)
-
-
-var _glow := OmniLight3D.new()
 
 
 ## a place on the bakery's table as the cook sees it: so far to the right of its middle and so far away, metres, turned by degrees
@@ -464,8 +436,6 @@ func _physics_process(_dt: float) -> void:
 
 
 func _process(dt: float) -> void:
-	var t := Time.get_ticks_msec() * 0.001
-	_glow.light_energy = 1.15 + 0.05 * sin(t * 7.3) + 0.04 * sin(t * 13.1 + sin(t * 3.0))
 	for id: int in _tell.keys():
 		_tell[id] -= dt
 		if _tell[id] <= 0.0:

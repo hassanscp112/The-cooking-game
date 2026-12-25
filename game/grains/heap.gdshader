@@ -83,7 +83,7 @@ void fragment() {
 	share /= max(share.r + share.g + share.b + share.a, 0.001);
 	float who = fract(g.g * 7.13);                              // which grain, 0 to 1
 	vec3 c = who < share.r ? col0 : who < share.r + share.g ? col1 : who < share.r + share.g + share.b ? col2 : col3;
-	float own = fract(g.g * 31.7);
+	float own = mix(fract(g.g * 31.7), 0.5, fine);            // flour has no single grains
 	c *= mix(0.90, 1.10, own);
 	// yellow and red don't lie on it like paint: some grains drink more of it than others
 	float y = clamp(tint.r * (0.55 + 0.9 * own), 0.0, 1.0);
@@ -92,6 +92,7 @@ void fragment() {
 	c = mix(c, c * vec3(0.66, 0.20, 0.085) + vec3(0.045, 0.0, 0.0), red);
 	c *= mix(1.0, 0.80, clamp(tint.b, 0.0, 1.0));
 	float s = mix(g.r, 0.84 + 0.10 * g.r, max(fine, mush * 0.55));
+	s = mix(s, 0.86 + 0.07 * sin(at.x * 61.0 + 2.0 * sin(at.y * 43.0)) * sin(at.y * 57.0 + 1.3), fine);
 	s = mix(s, 0.5 * s + 0.36, step(share.r, who) * share.g * 0.6);
 	s = mix(s, 0.66 + 0.30 * s, solid);                    // pressed flat by the pot
 	c *= 0.22 + 0.86 * s;

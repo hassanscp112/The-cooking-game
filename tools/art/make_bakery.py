@@ -201,27 +201,7 @@ def flour_dish():
     return v, t, paint
 
 
-def lamp():
-    """a clay dish for oil on a foot, its edge pinched to a spout on one side (+x) where the wick lies"""
-    v, t = lathe([(.036, 0), (.038, .004), (.026, .012), (.016, .020), (.014, .044), (.020, .054), (.034, .060), (.044, .070), (.046, .078), (.043, .079), (.038, .070), (.020, .066), (.0, .065)], 18)
-    a = np.arctan2(v[:, 2], v[:, 0])
-    up = step(.058, .078, v[:, 1]) * step(.012, .036, np.hypot(v[:, 0], v[:, 2]))
-    v[:, 0] += .020 * up * np.clip(np.cos(a), 0, 1) ** 5
-    v[:, 2] *= 1 - .62 * up * np.clip(np.cos(a), 0, 1) ** 1.5
-    v = rough(v, 40., .0016)
-    clay = Scan(scan('clay_fired-pot'), .9, .95, (1.04, .90, .76))
-
-    def paint(p, n):
-        a, r = np.arctan2(p[:, 2], p[:, 0]), np.hypot(p[:, 0], p[:, 2])
-        c = clay.at(a / 2.6, p[:, 1] / .16) * (.70 + .5 * N1.fbm(p * 90, 1., 3))[:, None]
-        oil = step(.060, .066, p[:, 1]) * step(.040, .030, r) * step(.3, .8, n[:, 1])
-        c = mix(c, hexc('#4a2c0c'), oil * .85)
-        soot = step(.034, .062, p[:, 0]) * step(.050, .070, p[:, 1])
-        return mix(c, hexc('#17100b'), soot * .85)
-    return v, t, paint
-
-
-TOOLS = {'Pin': pin, 'Trough': trough, 'Leaven': leaven, 'Lamp': lamp, 'Flour_Dish': flour_dish}
+TOOLS = {'Pin': pin, 'Trough': trough, 'Leaven': leaven, 'Flour_Dish': flour_dish}
 
 
 def tools():
