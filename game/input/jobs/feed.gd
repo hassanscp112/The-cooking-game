@@ -24,7 +24,7 @@ func begin(_on: Item, _at: Vector3) -> void:
 	_t = 0.0
 	_said = false
 	var from := f.cook.head + Vector3(0, -0.35, 0)
-	_spot = from + (_horse.mouth() + Vector3(0, -0.03, 0) - from).limit_length(LONG)
+	_spot = from + (_horse.mouth() + Vector3(0, -0.03, 0) - from).limit_length(LONG + f.hand().grip.origin.length())      # your hand is no nearer to you with a long pan
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:

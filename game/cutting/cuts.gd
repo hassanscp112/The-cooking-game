@@ -164,6 +164,11 @@ func _touch(knife: Item) -> void:
 		_skid.clear()
 	if go.y > -0.00005 or (kitchen.flat and Engine.get_process_frames() - _meant > 1):
 		return
+	if _meant_sure and kitchen.flat:
+		for food in _meant_for:
+			if is_instance_valid(food) and not slits.has(food.id) and not _skid.has(food.id):
+				_bite(food, now, heel, tip)
+		return
 	var steps := clampi(ceili(go.length() / 0.006), 1, 12)
 	for s in range(1, steps + 1):
 		var t := was.interpolate_with(now, float(s) / steps)
@@ -415,7 +420,9 @@ func _ready_cut(food: Food, dir: Vector3, d: float) -> Ready:
 ## With mouse or finger the knife also moves by itself, to where you aim. That never cuts: only a chop does, and only these foods.
 ## `on`: which way the hand goes on. What is left on that side stays where it is, the slice falls to the other
 ## `n` and `at`: the cut itself, where the fine line showed it. It lands exactly there, also when the arm is a little behind on a slow phone
-func mean_it(foods: Array[Food], on := Vector3.ZERO, n := Vector3.ZERO, at := Vector3.ZERO) -> void:
+## `sure`: they are cut right there even if the blade misses their simple body, which is a little smaller than their picture: a thin slice off the side
+func mean_it(foods: Array[Food], on := Vector3.ZERO, n := Vector3.ZERO, at := Vector3.ZERO, sure := false) -> void:
+	_meant_sure = sure
 	_meant = Engine.get_process_frames()
 	_meant_for = foods
 	_meant_on = on
@@ -429,6 +436,7 @@ func new_stroke() -> void:
 
 
 var _meant := -9
+var _meant_sure := false
 var _meant_for: Array[Food] = []
 var _meant_on := Vector3.ZERO
 var _meant_n := Vector3.ZERO
@@ -476,6 +484,8 @@ func _bite(food: Food, knife: Transform3D, heel: Vector3, tip: Vector3) -> void:
 	if parts.is_empty() or parts.over.volume < 2e-8 or parts.under.volume < 2e-8:
 		return
 	_skid.erase(food.id)
+	if _meant_sure and _above(food, dir, parts, heel, tip):
+		return
 	var s := Slit.new()
 	s.food = food
 	s.dir = dir
@@ -516,6 +526,19 @@ func _bite(food: Food, knife: Transform3D, heel: Vector3, tip: Vector3) -> void:
 		food.angular_velocity = Vector3.ZERO
 	_deeper(s, heel, tip)
 	bites.emit(food)
+
+
+## is the blade still over the place where this cut begins?
+func _above(food: Food, dir: Vector3, parts: Dictionary, heel: Vector3, tip: Vector3) -> bool:
+	var a := food.into_whole(heel)
+	var up := dir.cross(food.into_whole(tip) - a).normalized()
+	if up.dot(food.into_whole(heel + Vector3.UP) - a) < 0.0:
+		up = -up
+	for l: PackedVector3Array in parts.loops:
+		for q in l:
+			if up.dot(q) > up.dot(a) - 0.0015:
+				return false
+	return true
 
 
 func _deeper(s: Slit, heel: Vector3, tip: Vector3) -> void:

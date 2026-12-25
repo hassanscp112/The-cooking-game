@@ -31,6 +31,11 @@ func _do(c: String) -> void:
 		"peg":                                              # peg [S]: looks at what hangs on the peg
 			var l := k.thing(r._leg) as Food
 			await _look(func() -> Vector3: return l.global_transform * l.heart() if l else r._peg().origin, float(w[1]) if w.size() > 1 else 0.3)
+		"on":                                               # on brush: mine, not the one of the masgouf
+			if w[1] == "brush":
+				await _look(func() -> Vector3: return r.brush.global_position, float(w[2]) if w.size() > 2 else 0.3)
+			else:
+				await super(c)
 		"hung":                                             # hung [S] [UP]: looks at what hangs on the hook, or at the hook
 			await _look(func() -> Vector3: return (r.hung.global_transform * r.hung.heart() if r.hung is Food else r.hook.global_position + Vector3.DOWN * 0.25) + Vector3.UP * (float(w[2]) if w.size() > 2 else 0.0), float(w[1]) if w.size() > 1 else 0.3)
 		"roast":                                            # what is known about it
@@ -54,6 +59,19 @@ func _do(c: String) -> void:
 				l.crust.deep.fill(float(w[2]))
 				l.crust.touched = true
 				l.crust.show()
+		"raw_off":                                          # it doesn't turn any more
+			r.turn = 0.0
+			r.spin = 0.0
+			r.let_go(0.0)
+		"same":                                             # same WHEN: all there is to compare with my friends
+			var all := {}
+			for l: Limb in k.every(Limb):
+				if l == r.hung or l.on_body == null and l.id != r._leg:
+					var by := l.by_crust()
+					var p := l.global_position
+					all[str(l.id)] = [snappedf(l.mass * 1000.0, 0.1), snappedf(by[0], 0.001), snappedf(by[1], 0.001), snappedf(p.x, 0.001), snappedf(p.y, 0.001), snappedf(p.z, 0.001)]
+			var b: Brew = (k.get_node("Liquids") as Liquids).brews.get(r.pan.id)
+			print("SAME %s %s" % [w[1], JSON.stringify({hung = r.hung.id if r.hung else -1, leg = r._leg, swing = r.swing, sweet = r.parts()[0].crust.sweet if r.parts() else 0.0, ml = b.amount() if b else 0.0, parts = all})])
 		"pole":                                             # pole [S] [ALONG]: looks at the pole
 			await _look(func() -> Vector3: return r.along(float(w[2]) if w.size() > 2 else 0.5), float(w[1]) if w.size() > 1 else 0.3)
 		"brushed":                                          # brushed WHAT [ML]: the brush in the hand is full of it
@@ -61,7 +79,9 @@ func _do(c: String) -> void:
 			if t:
 				var b := Brew.new()
 				b.parts = {w[1]: 100.0}
-				t.take({w[1]: 34.0}, 34.0, b.colour(), 0.0, 20.0)
+				r.dips._dipped(t.id, r.pan.id, {w[1]: 34.0}, 34.0, b.colour(), 0.0, 20.0)
+				if k.linked() and multiplayer.get_peers():
+					r.dips._say_dipped.rpc(t.id, r.pan.id, {w[1]: 34.0}, 34.0, b.colour(), 0.0, 20.0)
 		"fat":                                              # fat ML: so much lies in the pan
 			(k.get_node("Liquids") as Liquids).fill(r.pan, {dihn = float(w[1])}, 90.0)
 		"swing":

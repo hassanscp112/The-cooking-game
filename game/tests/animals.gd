@@ -102,7 +102,7 @@ func roast(secs: float, spin: float) -> void:
 				n._cook(a, l, s, 0.1)
 	for l in a.limbs:
 		if is_instance_valid(l) and l.on_body == a:
-			n._say_done(l)
+			l.judged()
 
 
 func _roasts() -> void:
@@ -211,7 +211,8 @@ func _another() -> void:
 	k.tidy()
 	await wait(1.0)
 	check("starting over, all of them lie there raw", n.all.size() == 7 and n.all.all(func(a: Animal) -> bool: return a.is_new() and a.shelved and a.seat_on == null), n.all.size())
-	check("and nothing of the old one is left", n.on_spit() == null and k.items.filter(func(i: Item) -> bool: return i is Limb).size() == 47, k.items.filter(func(i: Item) -> bool: return i is Limb).size())
+	var limbs := k.items.filter(func(i: Item) -> bool: return i is Limb and not (Roast.at(k) and i.id == Roast.at(k)._leg))
+	check("and nothing of the old one is left", n.on_spit() == null and limbs.size() == 47, limbs.size())
 	check("the roll is back on the spit", not k.get_node("Shawarma").is_away())
 
 

@@ -220,7 +220,7 @@ func _run(dt: float) -> void:
 			for l in _prey:
 				if is_instance_valid(l):
 					mine.append(l)
-			_cuts().mean_it(mine, -_n, _n, _place())
+			_cuts().mean_it(mine, -_n, _n, _place(), true)
 			var go := CREEPS * 1.5 if not _pressed else CREEPS if _rest > 0.25 else 0.0
 			if _pressed:
 				go += _pull * 14.0

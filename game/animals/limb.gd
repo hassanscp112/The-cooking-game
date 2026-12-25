@@ -129,9 +129,10 @@ func pace() -> Vector3:
 
 
 ## A leap to somewhere, in an arc that nothing on the way can spoil. `aside`: so far it swings out at the half of it, not to fly past somebody's nose
-func leap(to: Vector3, secs: float, aside: Vector3, high := 0.35) -> void:
+## `lies`: how it lies when it gets there, or nothing: then it tumbles as it likes
+func leap(to: Vector3, secs: float, aside: Vector3, high := 0.35, lies: Variant = null) -> void:
 	homing = secs
-	_leap = [global_position, to, aside + Vector3.UP * high, secs]
+	_leap = [global_position, to, aside + Vector3.UP * high, secs, global_basis.orthonormalized().get_rotation_quaternion(), lies]
 
 
 func home_in(dt: float) -> void:
@@ -145,6 +146,12 @@ func home_in(dt: float) -> void:
 	collision_mask = 0
 	var u: float = 1.0 - homing / _leap[3]
 	linear_velocity = ((_leap[0] as Vector3).lerp(_leap[1], u) + _leap[2] * sin(u * PI) - global_position) / dt
+	if _leap[5] != null:
+		collision_layer = 0                                   # nothing it flies past shall knock it over
+		var to: Quaternion = (_leap[4] as Quaternion).slerp((_leap[5] as Basis).get_rotation_quaternion(), smoothstep(0.0, 1.0, u))
+		var by := to * global_basis.orthonormalized().get_rotation_quaternion().inverse()
+		by = -by if by.w < 0.0 else by
+		angular_velocity = by.get_axis() * by.get_angle() / dt if by.get_angle() > 0.0005 else Vector3.ZERO
 
 
 ## where it is going to lie

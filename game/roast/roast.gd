@@ -28,6 +28,7 @@ const LEG := 39282                           # the first raw leg on the peg. Lat
 const SOON := 25.0                           # seconds until another one hangs there
 const MOST := 5                              # so many legs there may be about
 const LEAST := 0.18                          # kilos: what is lighter is no roast
+const CRUMB := 0.008                         # what is lighter than this falls into the fat and is gone
 const STEP := 0.12
 const TELL := 0.25
 const JUDGE := 0.5
@@ -651,7 +652,7 @@ func _roast(dt: float) -> void:
 	var secs: float = _now - _cooked.get(l.id, _now)
 	if secs >= STEP or not _cooked.has(l.id):
 		_cooked[l.id] = _now
-		_cook(l, minf(secs, 1.0) * SPEED)
+		_cook(l, minf(secs, 1.0) * speed())
 	if not kitchen.host():
 		return
 	_tell += dt
@@ -665,6 +666,11 @@ func _roast(dt: float) -> void:
 		_judge = 0.0
 		if l.crust.touched:
 			l.judged()
+
+
+## a bird is small, and its parts lie in each other's shade
+func speed() -> float:
+	return SPEED * (1.7 if hung is Animal else 1.0)
 
 
 func _cook(l: Limb, secs: float) -> void:
@@ -906,13 +912,16 @@ func _came_off(body: Item, part: Food, piece: Food) -> void:
 func _drop_in(piece: Limb) -> void:
 	if not is_instance_valid(piece) or piece.holders:
 		return
+	if piece.mass < CRUMB:                                       # nobody wants to pick those up one by one
+		kitchen.vanish(piece)
+		return
 	piece.let_go()
 	var to := _room(piece)
 	var out := piece.global_transform * piece.heart() - hook.global_position
 	out = Vector3(out.x, 0, out.z).normalized()
 	piece.home = Transform3D(Basis(Quaternion(out, Vector3.UP)) * piece.global_basis if out else piece.global_basis, to)
-	piece.fly(Vector3.ZERO, out.cross(Vector3.UP) * PI * 0.5 / FALLS * 1.12)      # it turns over on the way and lands with its crust up
-	piece.leap(to, FALLS, Vector3.ZERO, 0.03)
+	piece.fly(Vector3.ZERO, Vector3.ZERO)
+	piece.leap(to, FALLS, Vector3.ZERO, 0.03, piece.home.basis.orthonormalized())      # it turns over on the way and lands with its crust up
 
 
 func _room(piece: Limb) -> Vector3:
