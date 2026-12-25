@@ -220,6 +220,8 @@ func frame(dt: float) -> void:
 					_start_take(want)
 	_match_grip()
 	_left_hand(dt)
+	if not is_instance_valid(over):                          # a job may use up what it was begun on
+		over = null
 	_light(over if hover and not working() and state != TAKING and over != h.held else null)
 	drag = Vector2.ZERO
 	look = Vector2.ZERO
@@ -1141,6 +1143,8 @@ func _left_hand(dt: float) -> void:
 	elif state == WORK:
 		help = _job.help()
 	var f := cook.global_frame()
+	for h: Hand in cook.hands:
+		h.wide = move_toward(h.wide, _job.elbows() if state == WORK else 0.0, dt * 5.0)
 	if o.held:
 		_l.set_to(f.affine_inverse() * o.aim)
 		_l_does = "hold"

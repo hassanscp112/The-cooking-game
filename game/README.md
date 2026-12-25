@@ -60,8 +60,11 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 |---|---|---|
 | -1.70 to -1.32 | below 0.25 | tea (being built) |
 | -1.46 to -1.14 | 0.29 to 0.55 | the slate |
-| -1.1 to -0.7 | all | bread basket, dough and its rolling pin |
-| -0.6 to -0.2 | -0.75 to -0.2 | the board and the knife |
+| -1.18 to -0.94 | -0.50 to -0.24 | the dough |
+| -0.90 to -0.62 | -0.74 to -0.34 | the knives (their rest is being built) |
+| -1.12 to -0.7 | -0.15 to 0.35 | rolling pin and bread basket |
+| -0.80 to -0.24 | -0.22 to 0.16 | free, to put down what you cut. Only tests lay a few vegetables there (`Kitchen.loose`), in the game they come out of the crates |
+| -0.6 to -0.2 | -0.75 to -0.2 | the board |
 | -0.2 to 0.2 | -0.45 to 0 | coals with the pot |
 | 0.3 to 0.7 | -0.1 to 0.3 | two jugs |
 | 0.22 to 0.62 | -0.52 to -0.10 | coals with the frying pan, its handle towards you |
@@ -80,15 +83,15 @@ You cook looking to +z (fire, travelers, road), so +x is at your left. Who belon
 | Where | What |
 |---|---|
 | the counter | board, pot, pan and manqal side by side, tea at your right end |
-| behind you, `back_right` and `back_left` | rice and dolma with the clay stove at its end; mortar and cold food. Between them the way to the stream stays free |
+| behind you, `back_right` and `back_left` | rice and dolma with the clay stove at its outer end; mortar and cold food. They are turned to the fire and you work at their far side: over your food you see the cart, your friends, the fire and the travelers. Between them the way to the stream stays free |
 | at your left, `end_left`, then towards the fire | flour and dough, the tannour, the oven, the split wood both of them and the camp fire burn |
-| at your right, `end_right` | the pantry; behind it our horse |
+| at your right, `end_right` | the pantry; towards the fire the big pot and the spit for whole animals and lying shawarma; behind them our horse |
 | round the fire | the hanging pot, fish at your left, the roast at your right, raked embers on your side |
-| by the road | chopping block and long wood at your right, the two gifts beside the way in, a traveler's horse at your left |
+| by the road | chopping block and long wood at your right, the two gifts beside the way in, the upright shawarma tower and a traveler's horse at your left |
 
 A station that isn't bought yet is not there, and nothing else moves when it comes.
 
-A table is 1.44 x 0.72 m and 88 cm high, one model for all. A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too. You stand between it and the cart. It is dark there in the evening: bring a small lamp.
+A table is 1.44 x 0.72 m and 88 cm high, one model for all. A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too. Every table's own -z is the side you work at, `Places.stand("back_right")` says where that is: between the table and the cart at the two ends, on the far side at the two behind you. One gets at them from all sides. It is dark there in the evening: bring a small lamp.
 
 Never use `Kitchen.TOP` and `Kitchen.TABLE` for a place that may be on another table: ask `kitchen.top_at(p)`, `table_at(p)` (its `mine()`, `out()`, `nearest()`, `gap()`), `table_gap(p)`.
 Its model is made by `../tools/table/make.py`.
@@ -102,7 +105,6 @@ Its model is made by `../tools/table/make.py`.
     godot --headless --fixed-fps 60 res://tests/pantry.tscn  # the crates, new ingredients in a running game, tasting, starting over, friends who come late
     godot --headless --fixed-fps 60 res://tests/tables.tscn  # the tables beside the cart: putting down, walking round, cutting
     godot --headless --fixed-fps 60 res://tests/taste.tscn   # salt, tastes, cooking times, what a piece remembers, the summary of a dish
-    godot --headless --fixed-fps 60 res://tests/tables.tscn  # the tables beside the cart: putting down, walking round, cutting
     godot --headless --fixed-fps 60 res://tests/evening.tscn # five meals from plain water to a traveler's bowl and onto the slate
     godot --headless --fixed-fps 60 res://tests/day.tscn     # the clock, the light of all hours, who is heard, is the sun's picture still right
     tests/day_two.sh                                         # two players have the same hour

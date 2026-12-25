@@ -6,6 +6,7 @@ extends HandJob
 const MOUSE := 0.42              # metres the iron goes for a movement as high as the picture
 const REACH := 0.070             # so high over the meat it waits
 const GIVES := 1.9               # metres a second that raw meat gives way under full strength
+const TURN := 0.62                # both arms come from the sides, so the meat between them can be seen
 const HARD := 1.25               # metres a second: with this speed it lands with all its might
 
 enum { WAITS, DOWN, UP }
@@ -76,11 +77,15 @@ func pace() -> float:
 
 
 func near() -> float:
-	return 0.44
+	return 0.40
+
+
+func elbows() -> float:
+	return 1.0
 
 
 func work_at() -> Vector3:
-	return _p.global_position + Vector3.UP * 0.03 if is_instance_valid(_p) else f.hand().aim.origin
+	return _p.global_position - f.cook.facing().z * -0.03 + Vector3.UP * 0.03 if is_instance_valid(_p) else f.hand().aim.origin
 
 
 ## the underside of the meat, whichever side is up
@@ -90,7 +95,7 @@ func _foot() -> Vector3:
 
 
 func _pose() -> Transform3D:
-	var b := f.cook.facing() * Basis(Vector3.UP, 0.10) * Basis(Vector3.BACK, _roll)
+	var b := f.cook.facing() * Basis(Vector3.UP, TURN) * Basis(Vector3.BACK, _roll)
 	return Transform3D(b, _foot() + Vector3.UP * _y)
 
 
@@ -204,7 +209,7 @@ func left(_dt: float) -> Variant:
 	if on == null:
 		return null
 	var t := h.aim if h.aim else _pose() * h.grip
-	return [t * Transform3D(Basis(Vector3.UP, 0.85), Vector3(0.010, 0.030, -0.012)), 0.10]
+	return [t * Transform3D(Basis(Vector3.UP, -2.0 * TURN), Vector3(0.0, 0.030, -0.030)) * Transform3D(Basis(), Vector3(0, 0, 0.030)), 0.10]
 
 
 func end(_m: float, _s: float) -> void:

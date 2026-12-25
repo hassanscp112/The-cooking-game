@@ -19,6 +19,7 @@ var grip := Transform3D()        # this hand's place in the held thing's space
 var use := Transform3D()         # the grip it is shifting to, or has
 var mood := "rest"               # what empty fingers do, one of MOODS
 var push := 0.0                  # 0..1 how firmly it leans on something
+var wide := 0.0                  # 0..1 how far the elbow goes out to the side: over something one wants to see while both hands are on it
 var reach_to: Item               # the thing it is about to take, so the fingers open to fit
 var near := 0.0                  # 0..1 how nearly it is there: the fingers close with it
 var fingers: Fingers

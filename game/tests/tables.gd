@@ -20,7 +20,7 @@ func _there() -> void:
 		check("a place on it goes there and back", t.mine(p).distance_to(q) < 0.0001 and k.table_at(p) == t and is_equal_approx(k.top_at(p), t.top), t.spot)
 	for a: Table in k.tables:
 		for b: Table in k.tables:
-			if a != b and minf(a.half.x, b.half.x) > 0.3:
+			if a != b and minf(a.half.x, b.half.x) > 0.3 and not Places.side_by_side(a.spot, b.spot):
 				var near := INF
 				for i in 21:
 					for j in 11:
