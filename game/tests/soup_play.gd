@@ -77,6 +77,12 @@ func _do(c: String) -> void:
 				var p := Vector2.from_angle(-t * 5.0) * 0.5
 				l.flows[v.id].push(p, Vector2(p.y, -p.x) * 5.0, get_process_delta_time())
 			l.flows[v.id].leave()
+		"whirl":                                            # whirl RADIANS S: the cook spins round
+			var t := 0.0
+			while t < float(w[2]):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+				main.kitchen.my_cook().yaw += float(w[1]) * get_process_delta_time() / float(w[2])
 		"put":
 			var it := thing(w[1])
 			it.global_position = Vector3(float(w[2]), Kitchen.TOP + 0.004 + (float(w[4]) if w.size() > 4 else 0.0), float(w[3]))
