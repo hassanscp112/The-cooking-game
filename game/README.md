@@ -6,8 +6,9 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | | Mouse | Finger |
 |---|---|---|
 | Look around | move the mouse | drag on an empty place |
-| Take a thing | aim the dot at it and click. The crates never run out | tap it |
-| Put it down, drop it in, cover with it | aim and click | tap the place |
+| Take a thing | aim the dot at it and click, or E. The crates never run out | tap it |
+| Put it down, drop it in, cover with it | aim and click, on a table or on the ground. It always works: is there no room, it goes to the nearest free place, or where it came from. What was put on the ground stays there | tap the place |
+| Throw anything: a carrot, a board, a full bowl | right button or G, where you look. Held, the arm waits drawn back. Too early counts too | the button over the arrow, to the middle of the picture |
 | Pour, stir | aim at the vessel, hold and move | hold on the vessel and move |
 | Knead | aim at the dough with an empty hand, hold, push away and pull back: the edge comes along and is folded over | the same on the dough |
 | Roll out | take the pin, hold it over the dough and move to and fro | the same |
@@ -25,13 +26,13 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Sweep pieces up | knife or empty hand: press beside or on the pieces and swipe over them. A click takes the ones close by | swipe over them, or tap |
 | Tip them in | aim at the pot and click, or go on over the pot without letting go. The same with the whole cutting board | tap the pot |
 | Lay them down | aim at the table and click | tap there |
-| Use both hands | with something in one hand take a second thing: the other hand does it. Right button or Q changes which hand you move. Pot in one hand and glass in the other: hold and pour, the glass comes under the stream by itself | tap; a tap on what the other hand holds changes them |
+| Use both hands | with something in one hand take a second thing: the other hand does it. Q changes which hand you move. Pot in one hand and glass in the other: hold and pour, the glass comes under the stream by itself | tap; a tap on what the other hand holds changes them |
 | Give it to a traveler | aim at the traveler with the food in your hand and click | tap the traveler |
 | Drag and drop | hold, move, let go | the same |
 | Run | WASD | stick, lower left |
 | Sprint | Shift | push the stick out over its ring |
 | Jump | Space | the arrow, lower right |
-| Throw what you hold | aim far away and click; the dot grows when it will land in a pot or a friend's hands | tap there |
+| Toss food | aim far away and click; the dot grows when it will land in a pot or a friend's hands. Tools and full things are put down instead | tap there |
 | Catch | an empty hand does it by itself | the same |
 | Take a handful of minced meat | click on the meat in the basin with an empty hand. With the ball in your hand press on the meat again for more. The basin itself is taken by its rim | tap the meat |
 | Smash a burger | the smashing iron over a ball on the plate or in the pan, hold and pull down. The faster, the more lace | hold on it and pull down |

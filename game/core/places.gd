@@ -82,6 +82,18 @@ static func by_fire(what: String) -> Vector2:
 	return Vector2(Clearing.FIRE.x + sin(a) * FIRE[what][1], Clearing.FIRE.z - cos(a) * FIRE[what][1])
 
 
+## does nothing of the kitchen stand here, bought or not yet? `round`: with so much room about it
+static func bare(p: Vector2, round := 0.0) -> bool:
+	for t: Array in TABLES.values():
+		var half: Vector2 = t[2] if t.size() > 2 else Vector2(0.72, 0.36)
+		if (((p - t[0]).rotated(t[1])).abs() - half).max(Vector2.ZERO).length() < round:
+			return false
+	for g in GROUND:
+		if gap(g, p) < round:
+			return false
+	return true
+
+
 ## how far this place is from what stands there, 0 inside
 static func gap(what: String, p: Vector2) -> float:
 	var g: Dictionary = GROUND[what]

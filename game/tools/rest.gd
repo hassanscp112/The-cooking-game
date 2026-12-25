@@ -107,11 +107,22 @@ func _ready() -> void:
 
 func _tools() -> Array[Item]:
 	var out: Array[Item] = []
-	for kind: String in PLACES:
+	for kind in _kinds():
 		for it: Item in kitchen.of(kind):
 			if belongs(it):
 				out.append(it)
 	return out
+
+
+static func _kinds() -> Array[String]:
+	if _all_kinds.is_empty():
+		for p: Dictionary in PLACES:
+			if p.kind not in _all_kinds:
+				_all_kinds.append(p.kind)
+	return _all_kinds
+
+
+static var _all_kinds: Array[String] = []
 
 
 ## the tool of this kind, wherever it is. Of several the one that nobody has, and that lies nearest to here

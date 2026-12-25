@@ -1054,8 +1054,12 @@ func toss(h: Hand, v: Vector3, spin: Vector3) -> void:
 	var it := h.held
 	if it == null:
 		return
+	var with := it.cargo.duplicate() + it.train.duplicate()
 	release(h)
 	it.fly(v, spin)
+	for o: Item in with:                                       # what lay on it flies too, each piece its own way
+		if is_instance_valid(o) and o.mine() and o.holders.is_empty() and o.inside == null:
+			o.fly(v * randf_range(0.80, 1.02) + Vector3(randf_range(-0.4, 0.4), randf_range(0.0, 0.5), randf_range(-0.4, 0.4)), Vector3(randf_range(-9, 9), 0, randf_range(-9, 9)))
 	Sfx.play("grab", it.global_position, 0.7, 0.8)
 
 

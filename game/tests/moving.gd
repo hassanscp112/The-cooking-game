@@ -44,7 +44,7 @@ func _ready() -> void:
 
 
 func tests() -> Array[Callable]:
-	return [_running, _jumping, _on_a_log, _walking_off, _with_a_bowl, _throwing, _catching, _shoving, _by_finger, _coming_back]
+	return [_running, _jumping, _on_a_log, _walking_off, _with_a_bowl, _throwing, _hurling, _on_the_ground, _catching, _shoving, _by_finger, _coming_back]
 
 
 func wait(s: float) -> void:
@@ -197,7 +197,10 @@ func _with_a_bowl() -> void:
 	check("a sprint makes it lean, only a little", most > 0.03 and most < 0.16, most)
 	f.look_to(Vector3(12, 3, 1.9))
 	await wait(0.1)
-	check("a full bowl is not thrown", f.job == "offer", f.job)
+	check("a mere click does not throw a full bowl", f.job == "put", f.job)
+	await click()
+	await wait(1.0)
+	check("it is put down before you, upright and full", f.hand().held == null and b.global_basis.y.y > 0.95 and k.riders(b).size() == full, [f.hand().held, b.global_position, k.riders(b).size(), full])
 
 
 func _throwing() -> void:
@@ -221,8 +224,97 @@ func _throwing() -> void:
 	await click()
 	await wait(1.0)
 	check("on the ground where you aimed", Vector2(o.global_position.x + 1.8, o.global_position.z - 5.0).length() < 2.2 and o.global_position.y < 0.3, o.global_position)
-	await wait(3.5)
-	check("and it comes home", o.global_position.y > 0.9, o.global_position)
+	await wait(6.0)
+	check("and there it stays", o.global_position.y < 0.3, o.global_position)
+	await stand(o.global_position.x, o.global_position.z - 1.0, o.global_position)
+	await click()
+	await wait(0.6)
+	check("one can pick it up again", f.hand().held == o, f.hand().held)
+	await stand(0, 1.6, Vector3(-1.8, 0.0, 5.0))
+	await click()
+	await wait(1.5)
+	o._lost = o.stays() - 0.2
+	await wait(0.8)
+	check("forgotten there it comes home", o.global_position.y > 0.9, o.global_position)
+
+
+func fling(secs := 0.05) -> void:
+	f.hurl = true
+	await wait(secs)
+	f.hurl = false
+
+
+## the throwing button: everything flies, from everywhere, also what a click only puts down
+func _hurling() -> void:
+	var b := thing("bowl")
+	await stand(b.global_position.x - 0.1, 1.05, b.global_position + Vector3(0, 0.05, 0))
+	await click()
+	await wait(0.6)
+	var full := b.cargo.duplicate()
+	check("has the full bowl", f.hand().held == b and full.size() > 0, [f.hand().held, full.size()])
+	await stand(-1.0, 1.9, Vector3(4.0, 0.2, 5.0))
+	await fling(0.6)
+	check("it waits as long as the button is down", f.state == FlatHands.HURL and f.hand().held == b, f.state)
+	await wait(0.10)
+	check("and then it flies", f.hand().held == null and b.pace().length() > 3.0, b.pace())
+	check("with all that was in it", full.all(func(o: Item) -> bool: return o.pace().length() > 2.0), full.map(func(o: Item) -> float: return o.pace().length()))
+	await wait(1.5)
+	check("about to where you looked", Vector2(b.global_position.x - 4.0, b.global_position.z - 5.0).length() < 2.6, b.global_position)
+	var pot := thing("pot")
+	await stand(pot.global_position.x, -1.10, pot.global_transform * Vector3(0.198, 0.13, 0))
+	f.look_to(pot.global_transform * Vector3(0.198, 0.13, 0))
+	await wait(0.1)
+	await click()
+	await wait(0.7)
+	check("both hands have the pot", f.hand().held == pot and f.other().held == pot, [f.hand().held, f.other().held])
+	await stand(-1.0, 1.9, Vector3(6.0, 0.2, 5.0))
+	await fling()
+	await wait(0.5)
+	check("the pot flies too, but not far", f.hand().held == null and f.other().held == null, [f.hand().held, f.other().held])
+	await wait(1.5)
+	var far := Vector2(pot.global_position.x + 1.0, pot.global_position.z - 1.9).length()
+	check("heavy things land near", far > 1.0 and far < 6.0, far)
+	var o := thing("carrot", 1)
+	await take(o)
+	await fling()
+	await wait(0.4)
+	check("over the table as well", f.hand().held == null, f.hand().held)
+	await fling()
+	await wait(0.4)
+	check("empty hands do nothing with it", f.state == FlatHands.FREE, f.state)
+
+
+## a click before your feet, and where nothing at all is
+func _on_the_ground() -> void:
+	var o := thing("carrot", 1)
+	await take(o)
+	await stand(1.6, 8.2, Vector3(2.7, 0.0, 8.2))
+	check("on the ground a click puts it down", f.job == "put", f.job)
+	await click()
+	await wait(1.0)
+	check("right there", f.hand().held == null and Vector2(o.global_position.x - 2.7, o.global_position.z - 8.2).length() < 0.2, o.global_position)
+	o._lost = 500.0
+	await wait(0.4)
+	check("what you put down stays", o.global_position.y < 0.3, o.global_position)
+	await stand(1.6, 8.2, o.global_position)
+	await click()
+	await wait(0.6)
+	check("and comes up again", f.hand().held == o, f.hand().held)
+	o._lost = 0.0
+	var knife := thing("knife")
+	k.release(f.hand())
+	await wait(0.2)
+	await take(knife)
+	if f.hand().held != knife:
+		knife.shelve(false)
+		f.hand().grip = knife.easy_grip(1.0, Vector3.ZERO, Vector3.BACK)
+		k.grab(f.hand(), knife, f.hand().grip)
+		await wait(0.3)
+	await stand(1.6, 8.2, Vector3(9.0, 1.5, 8.2))
+	check("a tool never flies from a click", f.job == "put", f.job)
+	await click()
+	await wait(1.0)
+	check("it goes down before you", f.hand().held == null and knife.global_position.distance_to(Vector3(1.6, 0, 8.2)) < 1.3, knife.global_position)
 
 
 func _catching() -> void:
@@ -330,6 +422,31 @@ func _by_finger() -> void:
 	await wait(1.6)
 	var by := Vector2(o.global_position.x - pot.global_position.x, o.global_position.z - pot.global_position.z).length()
 	check("a tap on the far pot throws it in", f.hand().held == null and by < pot.round_part(), [f.hand().held, by])
+	var n := thing("onion", 1)
+	await take(n)
+	check("with something in the hand the throwing button is there", main.hud.can_throw())
+	await stand(-1.0, 1.9, Vector3(4.0, 0.2, 5.0))
+	_finger(0, main.hud.throw_at(), 1)
+	await wait(0.08)
+	_finger(0, main.hud.throw_at(), -1)
+	await wait(0.4)
+	check("and throws", f.hand().held == null and n.pace().length() > 2.0, [f.hand().held, n.pace()])
+	check("then it is gone", not main.hud.can_throw())
+	var g := thing("mushroom", 1)
+	await take(g)
+	await stand(1.6, 8.2, Vector3(2.7, 0.0, 8.2))
+	p = _on_glass(Vector3(2.7, 0.0, 8.2))
+	_finger(0, p, 1)
+	for i in 10:                                             # a finger that isn't still, as fingers are
+		var e := InputEventScreenDrag.new()
+		e.index = 0
+		e.relative = Vector2(7, 3) * (1 if i % 2 else -1)
+		e.position = p + e.relative
+		main.touch._unhandled_input(e)
+		await get_tree().process_frame
+	_finger(0, p, -1)
+	await wait(1.0)
+	check("a wobbly tap puts it down", f.hand().held == null and g.global_position.distance_to(Vector3(2.7, 0.0, 8.2)) < 0.4, [f.hand().held, g.global_position])
 	var mate := k.add_cook(77, 1, "Friend")
 	mate.place = Vector2(-1.0, 1.9)
 	mate.head = Vector3(-1.0, 1.64, 1.9)

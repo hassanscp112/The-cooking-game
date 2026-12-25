@@ -23,7 +23,6 @@ var _told := 0.0
 var _next := 0.0
 var _left := false
 var _over := true
-var _idle := false
 var _turned := 0.0
 
 
@@ -32,19 +31,18 @@ func _woods() -> Woods:
 
 
 func title() -> String:
-	return "" if _idle else "saw"
+	return "saw"
 
 
 func motion() -> String:
-	return "" if _idle else "fro"
+	return "fro"
 
 
 func glass() -> String:
-	return "look" if _idle else "hand"
+	return "hand"
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	_idle = false
 	if held == null or not BITE.has(held.kind):
 		return null
 	var t := hit.get("collider") as Trunk
@@ -56,9 +54,6 @@ func fits(held: Item, hit: Dictionary) -> Item:
 			_aim()
 			return held
 	_k = null
-	if (hit.is_empty() or not f._near(hit.position)) and f._friend(FlatHands.ARM) == null:
-		_idle = true                                         # a saw is not for throwing
-		return held
 	return null
 
 
@@ -75,7 +70,7 @@ func _cut() -> Vector3:
 
 
 func hover(_dt: float) -> Variant:
-	if _k == null or _idle:
+	if _k == null:
 		return null
 	_both(true)
 	return _ready_pose(f.hand().held.kind)
@@ -105,7 +100,7 @@ func _both(on: bool) -> void:
 
 func begin(_o: Item, _p: Vector3) -> void:
 	_left = false
-	_over = _idle or _k == null
+	_over = _k == null
 	_s = 1.0
 	_want = 1.0
 	_way = -1.0
@@ -118,11 +113,11 @@ func begin(_o: Item, _p: Vector3) -> void:
 
 
 func work_at() -> Vector3:
-	return _cut() if _k and not _idle else f.cook.head - f.cook.gaze().z
+	return _cut() if _k else f.cook.head - f.cook.gaze().z
 
 
 func near() -> float:
-	return 0.95 if _idle else 0.90 if f.hand().held and f.hand().held.kind == "saw" else 1.25
+	return 0.90 if f.hand().held and f.hand().held.kind == "saw" else 1.25
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:

@@ -561,6 +561,11 @@ func _do_spill(who: int, id: int, at: Transform3D, ids: PackedInt32Array) -> voi
 	var a := kitchen.thing(id) as Armful
 	if a == null:
 		return
+	var up := 0.0                                            # what begins half in the ground falls through it
+	for i in a.parts.size():
+		var p := (at * a.place(i)).origin
+		up = maxf(up, Clearing.high(Vector2(p.x, p.z)) + Packer.radius(a.parts[i]) + 0.05 - p.y)
+	at.origin.y += up
 	for i in mini(ids.size(), a.parts.size()):
 		_new_piece(a.parts[i], ids[i], (at * a.place(i)).orthonormalized(), who)
 	kitchen.remove_item(id)

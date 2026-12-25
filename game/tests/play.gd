@@ -279,6 +279,12 @@ func _do(c: String) -> void:
 				await get_tree().process_frame
 				t += get_process_delta_time()
 				_finger(k, from.lerp(to, minf(1.0, t / float(w[4]))), 0)
+		"hurl":                                             # hurl [SECONDS]: the throwing button
+			f.hurl = true
+			for i in maxi(2, int(float(w[1]) * 60) if w.size() > 1 else 2):
+				await get_tree().process_frame
+			f.hurl = false
+			await get_tree().process_frame
 		"swap":                                             # the other hand leads
 			f.swap = true
 			await get_tree().process_frame
@@ -358,6 +364,10 @@ func _do(c: String) -> void:
 			for o: Cook in main.kitchen.cooks.values():
 				t += " | %s %.2f %.2f air %.2f %s" % ["me" if o.local else "friend", o.place.x, o.place.y, o.air, o.hands[0].held.kind if o.hands[0].held else "-"]
 			print(t, " job ", f.job)
+		"how":                                              # how WORD THING..: where each of them is, who has it, what is in it
+			for n in w.slice(2):
+				var o := thing(n)
+				print("HOW %s | %s %s | in hands of %d | inside %d" % [w[1], n, o.global_position.snappedf(0.01), o.holders.size(), o.cargo.size() + o.train.size()])
 		"things":                                           # everything on the tables, and where
 			for o in main.kitchen.items:
 				if not o.shelved:

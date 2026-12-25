@@ -41,7 +41,7 @@ func fetch(it: Item) -> bool:
 			if k.room_for(p, p, Clearing.high(p)).distance_to(p) > 0.02:
 				continue
 			await stand(p.x, p.y, it.global_transform * it.shapes_middle())
-			if f.over == it and f.job == "take":
+			if f.over == it:
 				await click()
 				await wait(0.7)
 				if f.hand().held == it:
@@ -74,9 +74,17 @@ func gone(it: Variant) -> bool:
 
 
 func _all() -> void:
-	var no := {take = [], far = [], near = [], up = [], table = []}
+	var no := {take = [], far = [], near = [], up = [], table = [], hurl = [], over = []}
 	var n := 0
+	var part := OS.get_environment("PART").split("/")         # PART=0/3: every third one, to run three of these side by side
+	var only := OS.get_environment("KINDS").split(",", false)      # KINDS=rod,egg: only these
+	var nth := -1
 	for thing_: Variant in kinds():
+		nth += 1
+		if only and is_instance_valid(thing_) and thing_.kind not in only:
+			continue
+		if part.size() == 2 and nth % int(part[1]) != int(part[0]):
+			continue
 		if not is_instance_valid(thing_):
 			continue
 		var it: Item = thing_
@@ -85,8 +93,9 @@ func _all() -> void:
 		var two: String = "*" if it.card.has("two") else ""
 		if not await fetch(it):
 			no.take.append(name + two)
+			print("  %s can't be taken: %s %s at %s, seen %s" % [name, f.job, f.over, it.global_position, f._hit.get("collider")])
 		await _both_empty()
-		for way: String in ["far", "near", "up", "table"]:
+		for way: String in ["far", "near", "up", "table", "hurl", "over"]:
 			if not is_instance_valid(it) or it.shelved:
 				break
 			await stand(OPEN.x, OPEN.y, Vector3(OPEN.x + 5.0, 0.9, OPEN.y))
@@ -102,19 +111,28 @@ func _all() -> void:
 					await stand(OPEN.x, OPEN.y, Vector3(OPEN.x + 1.0, 0.0, OPEN.y))
 				"up":
 					await stand(OPEN.x, OPEN.y, Vector3(OPEN.x + 5.0, 3.5, OPEN.y))
+				"hurl":                                                  # the throwing button
+					await stand(OPEN.x, OPEN.y, Vector3(OPEN.x + 6.0, 0.3, OPEN.y))
+				"over":                                                  # and over the full counter
+					await stand(-0.2, -1.1, Vector3(-0.2, 1.0, 0.05))
 				"table":
 					await stand(-0.2, -1.1, Vector3(-0.2, 1.0, 0.05))
 			var job := f.job
-			await click()
+			if way in ["hurl", "over"]:
+				f.hurl = true
+				await wait(0.05)
+				f.hurl = false
+			else:
+				await click()
 			await wait(0.9)
 			print("  %s %s: %s -> %s" % [name, way, job, "gone" if gone(it) else "STILL THERE"])
 			if not gone(it):
 				no[way].append("%s%s(%s)" % [name, two, job])
 			await _both_empty()
-			if is_instance_valid(it) and not it.shelved:
-				it.global_transform = it.home
-				it.linear_velocity = Vector3.ZERO
+			k.tidy()                                         # what lay in it, too: things stay on the ground now
+			await wait(0.1)
 	print("%d kinds" % n)
 	for w: String in no:
 		print("%s: %d don't: %s" % [w, no[w].size(), " ".join(no[w])])
 	check("a click gets everything out of the hand", no.far.size() + no.near.size() + no.up.size() + no.table.size() == 0)
+	check("and the throwing button too", no.hurl.size() + no.over.size() == 0)
