@@ -8,6 +8,7 @@ var node := "res://pantry/tasting.gd"
 const FILE := "res://pantry/art/spices.glb"
 const PAINT := "res://pantry/art/spices.png"
 const FOODS := "res://pantry/art/foods.glb"
+const DOLMA := "res://dolma/kit.glb"
 
 ## dry, grain, pinch: what falls out of it while it is sprinkled, see input/jobs/sprinkle.gd
 var cards := {
@@ -24,6 +25,13 @@ var cards := {
 	honey_pot = {model = "Honey_Pot", file = FILE, paint = PAINT, mass = 0.9, sound = "clay", holds = [[0.050, 0.010], [0.062, 0.026], [0.066, 0.050], [0.061, 0.076], [0.050, 0.092], [0.048, 0.101], [0.053, 0.110]],
 		solid = [{wall = [[0.050, 0.012], [0.063, 0.040], [0.061, 0.076], [0.050, 0.094], [0.053, 0.110]], thick = 0.006, floor = 0.010}],
 		grips = [{rim = 0.072, y = 0.060}], filled = [{honey = 620.0}, 18.0], refills = true, most = 45.0},
+	lentil_sack = sack({lentils = 1500.0}, Color(1.0, 0.86, 0.74)),
+	pea_sack = sack({peas = 1400.0}, Color(0.88, 0.95, 0.80)),
+	small_rice_sack = sack({rice = 1500.0}, Color.WHITE),
+	flour_sack = sack({flour = 1000.0}, Color(1.08, 1.06, 1.02)),
+	sack_scoop = {own = "res://dolma/thing.gd", model = "Rice_Scoop", file = DOLMA, paint = "res://dolma/kit.png", mass = 0.18, sound = "wood", scoops = true, points = 0.30,      # the rice station has one like it
+		solid = [{wall = [[0.020, 0.0075], [0.039, 0.016], [0.051, 0.034], [0.056, 0.058]], thick = 0.005, floor = 0.006}, {bar = Vector3(0, 0.066, 0.064), to = Vector3(0, 0.069, 0.210), r = 0.0125}],
+		grips = [{bar = Vector3(0, 0.067, 0.100), to = Vector3(0, 0.069, 0.185), r = 0.0125, back = Vector3(1, 0.5, 0), diag = 40.0, any = true}]},
 	tasting_spoon = {model = "Tasting_Spoon", file = FILE, paint = PAINT, mass = 0.05, sound = "wood", solid = [{bar = Vector3(0, 0.012, -0.128), to = Vector3(0, 0.012, 0.126), r = 0.010}],
 		grips = [{bar = Vector3(0, 0.022, 0.020), to = Vector3(0, 0.023, 0.090), r = 0.007, back = Vector3(0.5, 1, 0), diag = 30.0, any = true}], points = 0.15},
 	tomato = {model = "Tomato", file = FOODS, mass = 0.29, sound = "soft", solid = [{egg = Vector3(0, 0.0310, 0), half = Vector3(0.0440, 0.0310, 0.0440)}], grips = [{ball = Vector3(0, 0.0320, 0), r = 0.0405}],
@@ -36,6 +44,14 @@ var cards := {
 		food = true, goes_in = true, palm = 14.0},
 }
 
+
+## The rice station's sack, only smaller, with something else in it. It is never empty, see grains/grains.gd
+static func sack(what: Dictionary, tint: Color) -> Dictionary:
+	return {own = "res://dolma/thing.gd", model = "Rice_Sack", file = DOLMA, paint = "res://dolma/kit.png", scale = 0.66, tint = tint, mass = 1.5, sound = "wicker", two = true, grains = what, refills = true,
+		solid = [{wall = [[0.108, 0.030], [0.116, 0.120], [0.110, 0.200], [0.112, 0.252]], thick = 0.026, floor = 0.026}],
+		heap = [[0.100, 0.028], [0.114, 0.100], [0.113, 0.150], [0.110, 0.200], [0.108, 0.240]], grips = [{rim = 0.142, y = 0.150}]}
+
+
 ## how the knife goes through them, see cutting/foods.gd
 var foods := {
 	tomato = {axis = 1, hard = 0.003, skins = 1, snap = 1.0, glide = 0.85, saw = false, opens = 0.10, falls = 0.6, out = Color(0.80, 0.19, 0.07), juice = 0.85, density = 980.0, spray = 0.40, wet = Color(0.84, 0.24, 0.10), sound = "wet",
@@ -46,11 +62,6 @@ var foods := {
 		paint = "res://pantry/art/chili.png", leaf = 0.068, done = Color(0.80, 0.58, 0.45), pale = 0.30, tint = Color(1.0, 0.70, 0.55)},
 	pumpkin = {axis = 1, hard = 0.022, skins = 0, snap = 0.62, glide = 0.36, saw = false, opens = 0.07, falls = 0.5, out = Color(0.94, 0.58, 0.14), juice = 0.40, density = 1000.0, spray = 0.05, wet = Color(0.95, 0.62, 0.22), sound = "hard",
 		paint = "res://pantry/art/pumpkin.png", done = Color(0.98, 0.78, 0.52), pale = 0.25, tint = Color(1.0, 0.90, 0.66)},
-}
-
-## what flows out of the cruet and the pot, see liquid/brew.gd
-var drinks := {
-	honey = {colour = Color(0.80, 0.48, 0.10), tint = 2.0, thick = 0.75, fat = 0.0, cloud = 0.25},
 }
 
 ## made by tools/art/soup_foods_2.py: where the middle of each runs, and how wide it is there
@@ -79,7 +90,16 @@ var crates := {
 	spinach = {rack = Vector2(4, 1)},
 	chicken = {rack = Vector2(0, 2)},
 	bone = {rack = Vector2(1, 2)},
-	pumpkin = {rack = Vector2(3.6, 2), bare = true},
+	pepper = {rack = Vector2(2, 2)},
+	marinated_beef = {rack = Vector2(2.87, 2), bare = [[0.0, 0.0, 12.0]]},
+	marinated_chicken = {rack = Vector2(3.61, 2), bare = [[0.0, 0.0, 12.0]]},
+	# the low back of the wagon
+	lentils = {thing = "lentil_sack", tail = Vector3(-0.090, -0.112, 20), also = ["sack_scoop"]},
+	peas = {thing = "pea_sack", tail = Vector3(-0.090, 0.084, 130), also = ["sack_scoop"]},
+	rice = {thing = "small_rice_sack", tail = Vector3(0.100, 0.084, 250), also = ["sack_scoop"]},
+	flour = {thing = "flour_sack", tail = Vector3(0.100, -0.112, 300), also = ["sack_scoop"]},
+	sack_scoop = {thing = "sack_scoop", tail = Vector3(-0.115, -0.268, 88)},
+	pumpkin = {tail = Vector3(-0.330, -0.270, 40), floor = 0.0, bare = [[0.0, 0.0, 12.0], [0.030, 0.165, 200.0]]},      # two on the ground beside it
 }
 
 ## seven dots by seven, nothing like a cross

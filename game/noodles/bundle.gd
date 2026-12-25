@@ -441,9 +441,12 @@ func _wall_of(h: Hollow, wide: float, low: float) -> void:
 	else:
 		w = PackedVector2Array([Vector2(0.0, low), Vector2(wide, low)])
 	strands.shape("least", low)
+	var m: ShaderMaterial = _body.material_override
 	strands.shape("walls", w.size())
+	m.set_shader_parameter("walls", w.size())
 	w.resize(8)
 	strands.shape("wall", w)
+	m.set_shader_parameter("wall", w)
 
 
 ## how high they stand in their bowl, so far from its middle

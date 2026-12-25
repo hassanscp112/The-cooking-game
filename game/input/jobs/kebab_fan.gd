@@ -66,7 +66,6 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_tell = 0.0
 		if _wind > 0.03:
 			_m.blow(_x, minf(_wind, 1.0))
-			Sfx.play("whoosh", _m.to_global(Vector3(_x, 0.25, -0.1)), clampf(_wind * 0.9, 0.08, 0.5), 0.85 + 0.3 * _wind)
 			_wind = 0.0
 	return pose(_turn)
 

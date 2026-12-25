@@ -20,7 +20,7 @@ class_name Places
 const TABLES := {
 	back_right = [Vector2(-1.70, -2.72), 0.12],              # rice and dolma, with the clay stove at its outer end
 	back_left = [Vector2(2.40, -2.88), -0.22],               # mortar and cold food
-	block = [Vector2(1.26, -2.71), PI, Vector2(0.32, 0.34), "back_left"],       # the butcher's block: you stand between it and the counter, the manqal right behind you. The stream is close behind it
+	block = [Vector2(1.26, -2.56), PI, Vector2(0.32, 0.34), "back_left"],       # the butcher's block: you stand between it and the counter, the manqal right behind you. The baskets by the stream are close behind it
 	end_left = [Vector2(3.48, -0.42), PI / 2 - 0.04],        # flour, dough and noodles. You stand between it and the cart
 	end_right = [Vector2(-3.48, -0.42), 0.04 - PI / 2],      # the pantry, the same way round
 }
@@ -37,6 +37,7 @@ const GROUND := {
 	tower = {at = Vector2(4.90, 5.40), turn = 75.5, half = Vector2(0.35, 0.30), cook = Vector2(4.20, 5.22)},      # upright shawarma, its closed back to the bushes
 	big_pot = {at = Vector2(-2.95, 2.50), turn = 195.0, round = 0.63, cook = Vector2(-3.80, 2.02)},               # the pot between you and the fire; the mouth of its own fire looks to the cart
 	spit = {at = Vector2(-4.45, 4.65), turn = 127.0, half = Vector2(1.20, 0.45), cook = Vector2(-5.13, 5.16), helper = Vector2(-5.45, 3.33)},      # whole animals and lying shawarma. The wheel is at its own +x end
+	animal_bench = {at = Vector2(-6.15, 4.85), turn = 127.0, half = Vector2(0.66, 0.26), cook = Vector2(-5.62, 4.46)},      # the raw animal lies on it, behind whoever turns the spit
 	horse = {at = Vector2(-6.00, 1.75), turn = -75.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(-4.30, 1.68)},
 	chopping = {at = Vector2(-6.20, 6.40), turn = 0.0, round = 0.36, cook = Vector2(-5.45, 6.10)},
 	gifts = {at = Vector2(-3.30, 7.00), turn = 12.0, half = Vector2(1.15, 0.50), cook = Vector2(-3.10, 6.10)},

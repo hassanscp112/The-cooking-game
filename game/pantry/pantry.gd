@@ -10,15 +10,17 @@ extends Node3D
 ## The host decides when a new one comes up and tells everybody its number. A piece of the kitchen like the soup, see PARTS in core/kitchen.gd.
 
 const FIRST := 40000                         # numbers nobody else gives away, see Kitchen.new_id()
-const THINGS := 39600                        # and those of cruets, bowls and jars, one for each
+const THINGS := 39700                        # and those of cruets, bowls and jars, one for each
 const HALF := Vector3(0.165, 0.055, 0.137)   # half the outside of a crate
 const SMALL := Vector3(0.132, 0.044, 0.108)  # and of a small one on the rack
+const EMPTY := 0.113                         # an empty crate, upside down, makes the next one so much higher
 const RISES := 0.45                          # seconds until the next one lies on top
 const SOON := 0.35                           # and so long after the last one was taken it sets off
 const SPOT := "end_right"                    # the table under the rack, see core/places.gd
 const STEP := Vector2(0.236, 0.125)          # each step of the rack is so deep and so much higher than the one before
 const APART := 0.284                         # from one small crate to the next, five on a step
 const TOP_STEP := Vector2(0.290, 0.350)      # the highest step is deeper, and four big crates stand on it: from one to the next
+const TAIL := Vector3(-0.920, 0.501, 0.0)    # the middle of the wagon's low back, how high it is over the ground. 0.36 x 0.66
 const MORNING := ["carrot", "onion", "mushroom", "meat", "salt", "spoon"]      # what a new cart begins with
 
 ## The four big crates: kind, its place on the highest step (column 0 to 3), and where the real ones lie on the heap: x, y, z, turned by x, y, z degrees.
@@ -26,9 +28,12 @@ const MORNING := ["carrot", "onion", "mushroom", "meat", "salt", "spoon"]      #
 ##   var crates := {
 ##      potato = {rack = Vector2(0, 1)},                                a small crate on the rack: column 0 to 4, step 0 to 2. The heap makes itself
 ##      squid = {at = Vector3(3.0, -0.35, 4), floor = 1.0, places = [[...], ...], heap = {many = [...], turn = 8.0, tip = 3.0}},     anywhere else
-##      pumpkin = {rack = Vector2(4, 2), bare = true},                  it stands there without a crate
+##      melon = {rack = Vector2(4, 2), bare = [[0.0, 0.0, 12.0]]},      it stands there without a crate, one for each x, z and turn; or just true
 ##      oil = {thing = "oil_cruet", rack = Vector2(4.2, 0), turn = 30}, no food but one thing with a card, on the rack
-##      salt = {thing = "salt_cellar", at = Vector3(0.1, -0.58, 0)}}    or on the counter
+##      salt = {thing = "salt_cellar", at = Vector3(0.1, -0.58, 0)},    or on the counter
+##      peas = {thing = "pea_sack", tail = Vector3(-0.1, 0.2, 30), also = ["scoop"]}}     or on the low back of the wagon: x and z from its middle, turned.
+##                                                                      `also`: what comes along with it, a line of its own
+##      figs = {at = Vector3(-3.4, 0.9, 90), under = 3},                on top of so many empty crates on the ground
 ## `floor`: how high it stands, the counter if there is nothing. `own`: a script that extends Pantry.Crate and makes its body and its look itself in build(), like the reed basket of the carp
 const CRATES := [
 	["carrot", Vector2(0, 3), [[-0.035, 0.108, -0.010, 0, 14, 0], [0.050, 0.110, 0.006, 0, 172, 0]]],
@@ -94,6 +99,10 @@ static func lines() -> Dictionary:
 				continue
 			if l.has("rack"):
 				l.stands = on_rack(l.rack, l.get("turn", 0.0))
+			elif l.has("tail"):
+				l.stands = on_tail(l.tail, l.get("floor", TAIL.y))
+			elif l.has("under"):
+				l.stands = Transform3D(Basis(Vector3.UP, deg_to_rad(l.at.z)), Vector3(l.at.x, Clearing.high(Vector2(l.at.x, l.at.y)) + l.under * EMPTY, l.at.y))
 			else:
 				l.stands = Transform3D(Basis(Vector3.UP, deg_to_rad(l.at.z)), Vector3(l.at.x, l.get("floor", Kitchen.TOP), l.at.y))
 			_lines[kind] = l
@@ -107,6 +116,14 @@ static func on_rack(place: Vector2, turn := 0.0) -> Transform3D:
 	if place.y >= 3.0:
 		at = Vector3((1.5 - place.x) * TOP_STEP.y, at.y, -t.half.y + STEP.x * 3.0 + TOP_STEP.x * 0.5)
 	var out := rack(t) * Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), at)
+	t.free()
+	return out
+
+
+## a place on the low back of the wagon, or on the ground there: x and z from its middle, turned by degrees
+static func on_tail(place: Vector3, floor_: float) -> Transform3D:
+	var t := Table.on(SPOT)
+	var out := rack(t) * Transform3D(Basis(Vector3.UP, deg_to_rad(place.z)), Vector3(TAIL.x + place.x, floor_ - t.top, TAIL.z + place.y))
 	t.free()
 	return out
 
@@ -161,6 +178,9 @@ func _say_here(kinds: PackedStringArray) -> void:
 ## the same for every player. New crates are still empty then: the host says what comes up in them
 func _set_up(kinds: PackedStringArray) -> void:
 	var all := lines()
+	for k: String in kinds.duplicate():
+		if all.has(k):
+			kinds.append_array(PackedStringArray(all[k].get("also", [])))
 	var want := PackedStringArray(all.keys().filter(func(k: String) -> bool: return k in kinds))
 	if want == _here:
 		return
@@ -205,15 +225,17 @@ func _new_crate(kind: String, l: Dictionary) -> void:
 	if l.has("own"):
 		b.call("build")
 	elif heap.is_empty():
-		heap = _own_heap(kind, b.half, l.get("bare", false))
+		heap = _own_heap(kind, b.half, l.bare if l.get("bare") is Array else [[0.0, 0.0, 0.0]] if l.has("bare") else [])
 		on_top = heap.top
-	if not l.has("rack") and not l.has("own"):                                    # on the rack they are one piece with it
+	if not l.has("rack") and not l.has("own") and not l.has("bare"):                                    # on the rack they are one piece with it
 		var m := MeshInstance3D.new()
-		m.mesh = _box()
+		m.mesh = _box() if not l.has("under") else _pile(l.under)
 		m.material_override = _wood
 		b.add_child(m)
+	if l.has("under"):
+		_ground(b, l.under * EMPTY)
 	if not l.has("own"):
-		_solid(b, heap.get("high", 0.072), l.get("bare", false))
+		_solid(b, heap.get("high", 0.072), l.has("bare"))
 	if heap.get("many"):
 		b.add_child(_heap(kind, heap))
 	for p: Array in on_top:
@@ -273,8 +295,8 @@ func home_for(it: Item, hit: Dictionary) -> Variant:
 
 ## a whole one that was laid back
 func _take_back(c: Crate) -> void:
-	for it in kitchen.items:
-		if it.kind == c.kind and it is Food and not it.shelved and it.holders.is_empty() and it.inside == null and it.carrier == null and not it.afloat \
+	for it: Item in kitchen.of(c.kind):
+		if it is Food and not it.shelved and it.holders.is_empty() and it.inside == null and it.carrier == null and not it.afloat \
 				and it.cuts == 0 and it.root == it.id and it.quiet > 0.3 and c.over(it.global_position):
 			kitchen.vanish(it, true)
 			return
@@ -373,7 +395,7 @@ func _solid(b: Crate, high: float, bare: bool) -> void:
 
 ## A heap that makes itself, from how big one of them is: as many as go side by side, in as many layers as the crate is high,
 ## and one or two real ones on top. The long side lies along the crate
-static func _own_heap(kind: String, half: Vector3, bare: bool) -> Dictionary:
+static func _own_heap(kind: String, half: Vector3, bare: Array) -> Dictionary:
 	var box := Foods.whole(kind).to_mesh(Vector3.ZERO).get_aabb()
 	var s := box.size
 	var turned := s.z > s.x * 1.25
@@ -385,7 +407,7 @@ static func _own_heap(kind: String, half: Vector3, bare: bool) -> Dictionary:
 		var q := Vector3(x, y, z) - Basis(Vector3.UP, deg_to_rad(yaw + more)) * mid
 		return [q.x, q.y, q.z, 0.0, yaw + more, 0.0]
 	if bare:
-		return {many = [], high = 0.0, top = [lies.call(0.0, s.y * 0.5, 0.0, 12.0)]}
+		return {many = [], high = 0.0, top = bare.map(func(b: Array) -> Array: return lies.call(b[0], s.y * 0.5, b[1], b[2]))}
 	var room := half - Vector3(0.014, 0.0, 0.014)
 	var nx := maxi(1, int(2.0 * room.x / (long * 0.93)))
 	var nz := maxi(1, int(2.0 * room.z / (short * 0.93)))
@@ -404,6 +426,31 @@ static func _own_heap(kind: String, half: Vector3, bare: bool) -> Dictionary:
 
 
 static var _boxes: ArrayMesh
+
+
+## a crate on top of so many empty ones, none of them quite straight
+static func _pile(under: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := RandomNumberGenerator.new()
+	r.seed = 7 + under
+	_crate(st, r, HALF, Transform3D())
+	for i in under:
+		_crate(st, r, HALF, Transform3D(Basis(Vector3.UP, r.randf_range(-0.09, 0.09)) * Basis(Vector3.RIGHT, PI), Vector3(r.randf_range(-0.008, 0.008), -EMPTY * i - 0.001, r.randf_range(-0.008, 0.008))))
+	return st.commit()
+
+
+## and nobody walks through them
+func _ground(b: Crate, high: float) -> void:
+	var s := BoxShape3D.new()
+	s.size = Vector3(b.half.x * 2.0, high, b.half.z * 2.0)
+	var c := CollisionShape3D.new()
+	c.shape = s
+	c.position = Vector3(0, -high * 0.5, 0)
+	b.add_child(c)
+	var at := Vector3(b.position.x, b.position.z, 0.19)
+	kitchen.blocks.append(at)
+	b.tree_exiting.connect(func() -> void: kitchen.blocks.erase(at))
 
 
 static func _box() -> ArrayMesh:
@@ -440,18 +487,10 @@ func _build_rack() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 21
 	var wide := APART * 2.5 + 0.006
-	for i: int in [1, 2, 3]:
+	for i: int in [1, 2, 3]:                                 # the steps themselves are part of the shelf wagon, see game/stations/
 		var deep := STEP.x if i < 3 else TOP_STEP.x
 		var z := -t.half.y + STEP.x * i + deep * 0.5
 		var y := STEP.y * i
-		_board(st, r, Vector3(0, y - 0.009, z - deep * 0.25), Vector3(wide, 0.009, deep * 0.245), 0)
-		_board(st, r, Vector3(0, y - 0.009, z + deep * 0.25), Vector3(wide, 0.009, deep * 0.245), 0)
-		_board(st, r, Vector3(0, y - 0.030, z - deep * 0.5 + 0.010), Vector3(wide - 0.01, 0.014, 0.008), 0)
-		for x: float in [-wide + 0.03, 0.0, wide - 0.03]:
-			if i < 3:
-				_board(st, r, Vector3(x, (y - 0.018) * 0.5, z), Vector3(0.011, (y - 0.018) * 0.5, deep * 0.46), 2)
-			else:                                            # behind the table: down to the ground
-				_board(st, r, Vector3(x, (y - 0.018 - t.top) * 0.5, z + 0.06), Vector3(0.022, (y - 0.018 + t.top) * 0.5, 0.022), 1)
 		var c := CollisionShape3D.new()
 		var b := BoxShape3D.new()
 		b.size = Vector3(wide * 2.0, y, deep)
@@ -459,7 +498,7 @@ func _build_rack() -> void:
 		c.position = Vector3(0, y * 0.5, z)
 		_rack.add_child(c)
 	for k: String in on:
-		if not all[k].has("thing") and not all[k].get("bare", false):
+		if not all[k].has("thing") and not all[k].has("bare"):
 			_crate(st, r, HALF if all[k].get("big", false) else SMALL, _rack.transform.affine_inverse() * all[k].stands)
 	var m := MeshInstance3D.new()
 	m.mesh = st.commit()

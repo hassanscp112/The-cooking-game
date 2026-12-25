@@ -7,7 +7,7 @@ var pantry: Pantry
 
 func tests() -> Array[Callable]:
 	pantry = k.get_node("Pantry")
-	return [_pictures, _taking, _putting_back, _on_the_ground, _many, _starting_over, _eaten, _coming, _faces, _spoon]
+	return [_pictures, _taking, _putting_back, _on_the_ground, _many, _starting_over, _eaten, _coming, _faces, _spoon, _sacks]
 
 
 func crate(kind: String) -> Pantry.Crate:
@@ -23,8 +23,9 @@ func full() -> bool:
 
 ## in front of the lowest step, looking into this crate
 func in_front(b: Pantry.Crate, high := 0.08) -> void:
-	var here := b.global_position - b.global_basis.z * 1.30
-	await stand(here.x, here.z, b.global_position + Vector3.UP * high)
+	var t := k.table_at(Vector2(b.global_position.x, b.global_position.z))
+	var here := t.out(Vector2(t.mine(Vector2(b.global_position.x, b.global_position.z)).x, -0.72))      # where one works at it
+	await stand(here.x, here.y, b.global_position + Vector3.UP * high)
 
 
 func from_crate(kind: String) -> Item:
@@ -36,6 +37,7 @@ func from_crate(kind: String) -> Item:
 
 func _taking() -> void:
 	check("every crate is full", full())
+	check("no two parts of the kitchen took the same place in the pantry", shared_places().is_empty(), shared_places())
 	for kind: String in ["carrot", "onion", "mushroom", "meat"]:
 		var were := crate(kind).ids.duplicate()
 		var it: Item = await from_crate(kind)
@@ -266,3 +268,49 @@ func _taste(spoon: Item, pot: Item) -> void:
 	check("over the pot it wants to taste", f.job == "taste", f.job)
 	await click()
 	await wait(2.6)
+
+
+## lentils out of the sack on the low back of the wagon, over into the pot, all by clicks
+func _sacks() -> void:
+	var t := k.table_at(Vector2(-3.48, -0.42))
+	var grains := Grains.at(k)
+	var sacks: Array[Item] = [thing("lentil_sack"), thing("pea_sack"), thing("small_rice_sack"), thing("flour_sack")]
+	check("four sacks stand on the wagon's low back, open side up", sacks.all(func(s: Item) -> bool: return s != null and absf(s.global_position.y - 0.50) < 0.01 and s.global_basis.y.y > 0.99), sacks.map(func(s: Item) -> Vector3: return s.global_position))
+	check("full", sacks.all(func(s: Item) -> bool: return grains.ml(s) > 900.0), sacks.map(func(s: Item) -> float: return grains.ml(s)))
+	var scoop := thing("sack_scoop")
+	check("and a scoop lies there", absf(scoop.global_position.y - 0.50) < 0.03, scoop.global_position)
+	var here := t.out(Vector2(-0.85, -0.80))
+	var pot := thing("pot")
+	for s in sacks:
+		await stand(here.x, here.y, scoop.global_position + Vector3.UP * 0.03)
+		if f.hand().held == null:
+			await click()
+			await wait(0.7)
+		check("the scoop in the hand", f.hand().held == scoop, f.hand().held)
+		await stand(here.x, here.y, s.global_position + Vector3.UP * 0.15)
+		check("over the sack it wants to scoop: " + s.kind, f.job == "scoop", f.job)
+		await click()
+		await wait(1.0)
+		var got := grains.ml(scoop)
+		check("one click fills it", got > 60.0, got)
+		await stand(0.0, -1.05, pot.global_position + Vector3.UP * 0.12)
+		await click()
+		await wait(2.2)
+		check("and another empties it into the pot", grains.ml(scoop) < 5.0, [f.job, grains.ml(scoop)])
+	var brew: Brew = (k.get_node("Liquids") as Liquids).brews[pot.id]
+	check("all of it is in the soup", ["lentils", "peas", "rice", "flour"].all(func(w: String) -> bool: return brew.everything().get("%" + w, 0.0) + brew.everything().get(w, 0.0) + brew.everything().get("%lump", 0.0) > 5.0), brew.everything())
+	k.release(f.hand())
+	await wait(6.0)
+	check("the sacks are full again", sacks.all(func(s: Item) -> bool: return grains.ml(s) > 900.0), sacks.map(func(s: Item) -> float: return grains.ml(s)))
+## crates that stand in each other (a cheese or a pumpkin has none, so they may stand closer than two crates)
+func shared_places() -> Array:
+	var out := []
+	var all: Array = (k.get_node("Pantry") as Pantry).crates
+	for i in all.size():
+		for j in i:
+			var a: Pantry.Crate = all[i]
+			var b: Pantry.Crate = all[j]
+			var q := a.global_transform.affine_inverse() * b.global_position
+			if absf(q.x) < (a.half.x + b.half.x) * 0.5 and absf(q.z) < (a.half.z + b.half.z) * 0.9 and absf(q.y) < 0.08:
+				out.append([a.kind, b.kind])
+	return out

@@ -103,10 +103,6 @@ func help() -> Item:
 func left(_dt: float) -> Variant:
 	if _stand == null:
 		return null
-	var o := f.other()
-	o.reach_to = null
-	o.mood = "press"
-	o.push = 0.0
 	return _stand.rim_hold(f, -1.0)
 
 
@@ -146,13 +142,18 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_last = _at
 	var v := (_at - before) / maxf(dt, 0.001)
 	_lean = _lean.lerp(g.basis * Vector3(v.x, 0, v.y).limit_length(0.7), 1.0 - exp(-12.0 * dt))
-	return _pose(it, g * _fish.flat_spot(_at), n, 0.045 * (1.0 - _down) - 0.002)
+	var on := g * _fish.flat_spot(_at)
+	if _stand:                                               # the hand waits before it while the ring comes round, it doesn't swing round with it
+		var calm := smoothstep(0.12, 0.40, _t)
+		var to := (f.cook.head - Vector3.UP * 0.35 - work_at()).normalized()
+		n = (to * (1.0 - calm) + n * calm).normalized() if to.dot(n) > -0.5 or calm > 0.9 else to
+		on = (work_at() + to * 0.16).lerp(on, calm)
+	return _pose(it, on, n, 0.045 * (1.0 - _down) - 0.002)
 
 
 ## its end touches this place, its handle comes towards your arm
 func _pose(it: SauceTool, on: Vector3, n: Vector3, off: float) -> Transform3D:
-	var arm := f._arm(on, 1.0).normalized()
-	var z := (arm - n * arm.dot(n)).normalized() * 0.80 + n * 0.62 - _lean * 0.55
+	var z := Grips.butt(f._arm(on, 1.0), n, 1.0) * 0.80 + n * 0.62 - _lean * 0.55
 	z = z.normalized()
 	var y := (n - z * n.dot(z)).normalized()
 	var b := Basis(y.cross(z), y, z)

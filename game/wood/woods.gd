@@ -111,9 +111,7 @@ func pile(k: int) -> Node3D:
 
 func barrows() -> Array[Barrow]:
 	var out: Array[Barrow] = []
-	for it in kitchen.items:
-		if it is Barrow:
-			out.append(it)
+	out.assign(kitchen.every(Barrow))
 	return out
 
 

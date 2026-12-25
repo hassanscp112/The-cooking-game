@@ -73,6 +73,7 @@ static func wild(part: String, kind: String) -> Dictionary:
 		s.set_shader_parameter("sway", 0.0 if part in ["Mound", "Clods"] else 0.02 if kind == "" else 0.06)
 		s.set_shader_parameter("leafy", 0.0 if part == "Clods" else 0.4 if part == "Mound" else 1.0)
 		s.set_shader_parameter("lift", LIFT.get(part, 1.0))
+		s.set_shader_parameter("bark_from", 0.5 if part.begins_with("Hazel") else 2.0)
 		_models[part] = {mesh = shape(part), mat = s, mid = Vector3(0, 0.055, 0)}
 	return _models[part]
 
@@ -435,7 +436,7 @@ func _do_break(who: int, i: int, new: int, at: Transform3D, d: int) -> void:
 
 
 ## a nut on its way down: does it fall into somebody's basket? The host decides
-func let_go_into(w: WildPatch, a: Dictionary, p: Vector3, was: float) -> bool:
+func falls_into(w: WildPatch, a: Dictionary, p: Vector3, was: float) -> bool:
 	if not kitchen.host():
 		return false
 	for t in trugs():

@@ -45,6 +45,9 @@ func fits(held: Item, hit: Dictionary) -> Item:
 
 
 func hover(dt: float) -> Variant:
+	if _seat.away:
+		_up = 1.0
+		return null
 	var w := _seat.where(_at)
 	var k := 1.0 - exp(-dt * 16.0)
 	_s = lerpf(_s, _clamp_s(w.x), k)
@@ -78,6 +81,9 @@ func _surface(s: float) -> float:
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
+	if _seat.away:                                                          # somebody lifted it off the spit
+		_up = 1.0
+		return f.hand().held.global_transform
 	var right := f.cook.camera.global_basis.x.dot(_seat.along())
 	var down := -f.cook.camera.global_basis.y.dot(_seat.along())
 	_want = _clamp_s(_want + (drag.x * right + drag.y * down) * REACHES)

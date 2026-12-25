@@ -17,7 +17,7 @@ func _ready() -> void:
 	add_child(main)
 	await get_tree().process_frame
 	var k := main.kitchen
-	var spots := Places.TABLES.keys()
+	var spots := Places.TABLES.keys().filter(func(s: String) -> bool: return s != "block")      # the butcher brings his own
 	for s: String in spots:
 		_says(Stations.has(s) and k.bring_table(s).has_node("Body"), "%s has a body of its own" % s)
 	_says(Stations.bring_post(k) == Stations.bring_post(k), "the bakers' lamp is brought once")

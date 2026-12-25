@@ -11,7 +11,7 @@ play "wait 1; join 127.0.0.1; until 3; wait 1; stick 1; wait .2; down; wait .8; 
 sleep 0.5
 play "wait 1; join 127.0.0.1; until 3; wait 1; beside 39510 -.2 .8 .5; wait .3; see; click; wait 1; find mint 0 .5; wait .3; see; down; wait 2.5; up; wait 5; go -3.0 7.6; beside 39520 -.2 -.95 .4; wait .3; see; click; wait .8; until 4; wait 6; forest riding; wait .4; walk 1 0 .3; wait 3.3; forest end; wait 2" c &
 sleep 16
-play "wait .5; join 127.0.0.1; until 4; wait 5; forest riding; wait 5; forest end; wait 1" d &
+play "wait .5; join 127.0.0.1; until 4; wait 4; forest riding; wait 5; forest end; wait 1" d &
 wait
 grep -h SEE "$T"/?
 grep -hE "SCRIPT ERROR|rpc" "$T"/?

@@ -48,7 +48,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 
 
 func help() -> Item:
-	return _on
+	return _on if f._t > 0.15 else null                       # a click takes it instead
 
 
 func begin(on: Item, at: Vector3) -> void:

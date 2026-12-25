@@ -66,13 +66,13 @@ func _lay() -> void:
 		["pot_weight", on.call(-0.580, -0.205)],
 		["rib_dish", on.call(-0.580, -0.205, 0, 0.018)],
 		["roll_board", on.call(-0.085, -0.185, 180)],
-		["leaf_dish", on.call(0.395, -0.170)],
+		["leaf_dish", on.call(0.392, -0.195)],
 		["sauce_jug", on.call(0.600, 0.252, 50)],
 		["saffron_cup", on.call(-0.385, -0.010)],
 		["wide_pot", Transform3D(Basis(Vector3.UP, stove.turn), Vector3(STOVE.x, SEAT + 0.002, STOVE.y))],
 		["cloth_lid", Transform3D(Basis(Vector3.UP, stove.turn), Vector3(STOVE.x, SEAT + 0.154, STOVE.y))],
 		["big_tray", Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, BENCH_TOP + 0.002, BENCH.y))],
-		["turner", on.call(0.375, -0.012, -90)],
+		["turner", on.call(0.375, 0.000, -90)],
 		["plate", on.call(0.622, -0.235, 40)],
 		["plate", on.call(0.622, -0.235, 170, PLATE_UP)],
 		["plate", on.call(0.622, -0.235, -80, PLATE_UP * 2.0)],
@@ -694,7 +694,7 @@ func pack_of(v: Item) -> Pack:
 func _show(v: Item) -> void:
 	if _views.has(v.id) and is_instance_valid(_views[v.id]):
 		_views[v.id].queue_free()
-	var s := PackView.new(packs[v.id])
+	var s := PackView.new(packs[v.id], v.card.get("packs", false))
 	v.add_child(s)
 	_views[v.id] = s
 
@@ -723,7 +723,16 @@ func _bedding(v: Item) -> void:
 ## Liquids asks: the sauce stands higher between the rolls
 func displaces(v: Item) -> Vector2:
 	var p: Pack = packs.get(v.id)
-	return Vector2(p.ml(), p.top()) if p and not p.empty() else Vector2.ZERO
+	if p == null or p.empty():
+		return Vector2.ZERO
+	var known: Array = _takes.get(v.id, [])                  # asked several times a frame, and rolls swell slowly
+	if known.is_empty() or known[1] != p or known[2] != p.what.size() or absf(_t - float(known[3])) > 0.2:
+		known = [Vector2(p.ml(), p.top()), p, p.what.size(), _t]
+		_takes[v.id] = known
+	return known[0]
+
+
+var _takes := {}                 # vessel id -> [how much room, whose, of how many, when]
 
 
 func pack() -> Dictionary:
@@ -783,6 +792,7 @@ func _clear() -> void:
 func _forget(id: int) -> void:
 	packs.erase(id)
 	_meals.erase(id)
+	_takes.erase(id)
 	if _views.has(id) and is_instance_valid(_views[id]):
 		_views[id].queue_free()
 	_views.erase(id)
@@ -812,9 +822,8 @@ func _process(dt: float) -> void:
 	if _cook >= DolmaCooking.STEP:
 		_cooks(_cook)
 		_cook = 0.0
-	for it in kitchen.items:
-		if it.card.get("packs", false):                      # the lid is tied on: only the sauce gets out
-			it.piled = it.cargo.size() > 0 and lid_on(it) != null
+	for it: Item in _of_mine().packs:                        # the lid is tied on: only the sauce gets out
+		it.piled = it.cargo.size() > 0 and lid_on(it) != null
 	var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
 	for id: int in _views.keys():
 		var v := kitchen.thing(id)
@@ -826,8 +835,22 @@ func _process(dt: float) -> void:
 		if not shut and packs.has(id) and not packs[id].empty() and Grains.at(kitchen):
 			var s := DolmaCooking.steams(packs[id])
 			if s > 0.05:
-				Grains.at(kitchen).steams_there(v.global_transform * Vector3(0, packs[id].level(), 0), packs[id].r * 0.7, s * 0.7)
+				Grains.at(kitchen).steams_there(v.global_transform * Vector3(0, _views[id].level(), 0), packs[id].r * 0.7, s * 0.7)
 		_views[id].frame(dt, not shut and eye != null and eye.global_position.distance_to(v.global_position) < 6.0)
+
+
+## the lids and the pots among all things there are. Asked for every vessel and every frame, so it is only looked up when things come or go
+func _of_mine() -> Dictionary:
+	var many := kitchen.items.size()
+	if many == 0:
+		return {covers = [], packs = []}
+	if many != _mine.get("many", -1) or _mine.last != kitchen.items[-1] or _t - float(_mine.at) > 1.0:
+		_mine = {many = many, last = kitchen.items[-1], at = _t,
+				covers = kitchen.items.filter(func(it: Item) -> bool: return it.card.has("covers")), packs = kitchen.items.filter(func(it: Item) -> bool: return it.card.get("packs", false))}
+	return _mine
+
+
+var _mine := {}
 
 
 ## Grains ask: is a lid on it? One that belongs on it lies on its rim
@@ -839,8 +862,8 @@ func shuts(v: Item) -> bool:
 
 
 func lid_on(v: Item) -> Item:
-	for it in kitchen.items:
-		if it.card.get("covers", "") == v.kind and it.global_position.distance_squared_to(v.global_transform * Vector3(0, _rim(v), 0)) < 0.0012 and (it.holders.is_empty() or it.inside == v):
+	for it in _of_mine().covers:
+		if it.card.covers == v.kind and it.global_position.distance_squared_to(v.global_transform * Vector3(0, _rim(v), 0)) < 0.0012 and (it.holders.is_empty() or it.inside == v):
 			return it
 	return null
 

@@ -73,7 +73,7 @@ func _meant(food: Food, p: Vector3) -> Vector3:
 	if j != Vector3.INF:
 		var n := _blade.cross(Vector3.UP)
 		var off := (j - p).dot(n)
-		if absf(off) < JOINT or off * _out(food).dot(n) > 0.0:       # or beyond it, on the animal itself
+		if absf(off) < float(food.traits.joint.get("near", JOINT)) or off * _out(food).dot(n) > 0.0:       # or beyond it, on the animal itself
 			_joint = true
 			return p + n * off
 	return p

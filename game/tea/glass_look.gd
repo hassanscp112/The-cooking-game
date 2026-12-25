@@ -10,6 +10,7 @@ var liquids: Liquids
 var layers := PackedVector4Array()       # x tea, y stewed, z sugar that melted, w stirred up; from the bottom up
 var foam := 0.0
 var sugar := 0.0                         # grams of sugar that lie on the bottom
+var mint := Vector2.ZERO                 # grams of mint leaves in it, and what part of their taste they have given
 var heap := 0.0                          # the same as one sees it
 var churn := 0.0
 var spin := 0.0                          # how fast the tea goes round, radians a second
@@ -97,6 +98,7 @@ func _fresh(b: Brew) -> void:
 
 func frame(dt: float) -> void:
 	_saucer(dt)
+	_float()
 	var b: Brew = liquids.brews.get(item.id)
 	if b == null:
 		return
@@ -250,3 +252,77 @@ func _dry(on: bool) -> void:
 
 
 var _heap: MeshInstance3D
+
+
+# ---------------------------------------------------------------- mint
+
+const LEAVES := 7
+const LONG := 0.0195                     # of one leaf, metres
+var _green: MultiMeshInstance3D
+static var _leaf: ArrayMesh
+
+
+## Leaves lie on top of the tea and go round with it. When it is drunk they are left lying on the bottom
+func _float() -> void:
+	var many := clampi(ceili(mint.x / 0.45), 1, LEAVES) if mint.x > 0.05 else 0
+	if many == 0:
+		if _green:
+			_green.visible = false
+		return
+	if _green == null:
+		_green = MultiMeshInstance3D.new()
+		_green.name = "mint"
+		_green.multimesh = MultiMesh.new()
+		_green.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		_green.multimesh.mesh = _leaf_mesh()
+		_green.multimesh.instance_count = LEAVES
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://tea/mint.gdshader")
+		m.set_shader_parameter("paint", load("res://gather/mint.png"))
+		_green.material_override = m
+		_green.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		_green.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_green.visibility_range_end = 2.6
+		add_child(_green)
+	_green.visible = true
+	_green.multimesh.visible_instance_count = many
+	(_green.material_override as ShaderMaterial).set_shader_parameter("spent", mint.y)
+	var top: Surface = liquids.tops.get(item.id) if liquids else null
+	var swims := top != null and top.visible and _ml > 4.0
+	var here := global_transform.affine_inverse()
+	for i in many:
+		var a := i * 2.4 + _seed * TAU + _swirl * 0.7
+		var out := sqrt((i + 0.35) / many)
+		var turned := Basis(Vector3.UP, a * 1.7 + i * 1.3 + _swirl * 0.4)
+		var size := 0.82 + 0.26 * fmod(i * 0.618 + _seed, 1.0)
+		turned = turned * Basis(Vector3.RIGHT, 0.10 * sin(i * 2.1)) * Basis(Vector3.BACK, 0.16 * cos(i * 3.7))
+		if swims:
+			var way := top.global_basis * Vector3(cos(a), 0, sin(a))      # to the glass
+			var far := maxf(way.length() - LONG * 0.5 * size, 0.0) * out * 0.92
+			var up := top.global_basis.x.cross(-top.global_basis.z).normalized()
+			var lies := Basis(Quaternion(Vector3.UP, up)) if up.dot(Vector3.UP) > -0.9 else Basis()
+			var bob := churn * 0.0015 * sin(_swirl * 9.0 + i * 2.0)
+			_green.multimesh.set_instance_transform(i, here * Transform3D((lies * turned).scaled(Vector3.ONE * size), top.global_position + way.normalized() * far + up * (0.0006 + 0.0005 * i + bob)))
+		else:
+			_green.multimesh.set_instance_transform(i, Transform3D(turned.scaled(Vector3.ONE * size), Vector3(cos(a) * out * 0.0075, 0.0170 + 0.0009 * i, sin(a) * out * 0.0075)))
+
+
+## one leaf, painted like those on the bunch: [how far along, half as wide, how high its middle and its edge lie]
+static func _leaf_mesh() -> ArrayMesh:
+	if _leaf == null:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var rows := [[0.0, 0.0006, 0.0010, 0.0010], [0.20, 0.0044, 0.0, 0.0010], [0.48, 0.0060, -0.0002, 0.0013], [0.78, 0.0040, 0.0002, 0.0012], [1.0, 0.0002, 0.0014, 0.0014]]
+		var at := func(r: Array, side: float) -> void:
+			st.set_uv(Vector2(0.252 + side * 0.248 * r[1] / 0.0060, 0.010 + 0.355 * r[0]))
+			st.add_vertex(Vector3(side * r[1], r[2] if side == 0.0 else r[3], (r[0] - 0.5) * LONG))
+		for i in rows.size() - 1:
+			for side: float in [-1.0, 1.0]:
+				var q := [[rows[i], 0.0], [rows[i], side], [rows[i + 1], side], [rows[i], 0.0], [rows[i + 1], side], [rows[i + 1], 0.0]]
+				if side > 0.0:
+					q.reverse()
+				for v: Array in q:
+					at.call(v[0], v[1])
+		st.generate_normals()
+		_leaf = st.commit()
+	return _leaf

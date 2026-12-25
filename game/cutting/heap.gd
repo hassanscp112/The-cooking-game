@@ -56,7 +56,7 @@ func bit(o: Food) -> bool:
 
 ## so thin or small that nobody would think of slicing it any further
 func slice(o: Food) -> bool:
-	return bit(o) and (o.volume() <= BIT or o.thin() < 0.026)
+	return bit(o) and (o.volume() <= BIT or o.thin() < 0.026) and not o.traits.get("never", false)
 
 
 ## what is left of a food when the rest of it is in slices: too thick for one, too little to go on slicing. It is chopped with them
