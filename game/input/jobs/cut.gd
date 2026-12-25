@@ -13,7 +13,7 @@ const FINGER := 0.60             # under a finger it keeps up with the finger
 const SLICE := 0.003             # the thinnest slice it makes
 const DRAW := 0.040              # sawing: this far to and fro
 const SMALL := 30.0e-6           # cubic metres: loose bits of other food up to this size are chopped along with it
-const NEAR := 0.05               # this close beside a food the knife still means the food
+const NEAR := 0.07               # this close beside a food the knife still means the food
 const BACK := 0.03               # metres you go back over your slices before they are chopped smaller
 const TURN := 2.0                # the wheel's steps are small; four of them are a right angle
 
