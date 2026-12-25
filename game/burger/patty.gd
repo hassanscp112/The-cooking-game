@@ -179,7 +179,7 @@ func eaten_to(share: float) -> void:
 
 
 func pack() -> PackedByteArray:
-	return var_to_bytes([mix.pack(), high, rag, lace, tilt, heats, sides, done, lost])
+	return var_to_bytes([mix.pack(), high, rag, lace, tilt, heats, sides, done, lost, warm])
 
 
 func unpack(data: PackedByteArray) -> void:
@@ -195,6 +195,7 @@ func unpack(data: PackedByteArray) -> void:
 	sides = w[6]
 	done = w[7]
 	lost = w[8]
+	warm = w[9] if w.size() > 9 else 0.0
 	reshape()
 	show_it()
 

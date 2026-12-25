@@ -63,6 +63,28 @@ func lie(c: Vector2, turned: Basis) -> void:
 	transform = _mine.translated_local(Vector3(sags.x, 0, sags.y))
 
 
+## all of it, for a friend who comes late: also for a slice that has fallen off and lies there as it was
+func pack() -> Array:
+	return [_mine.basis.y, much, on, mid, wraps, drop, rag, rag_seed, rag_way, off, transform]
+
+
+static func from(o: Food, w: Array) -> Melt:
+	var m := Melt.new()
+	m.dress(o, w[0])
+	m.much = w[1]
+	m.on = w[2]
+	m.mid = w[3]
+	m.wraps = w[4]
+	m.drop = w[5]
+	m.rag = w[6]
+	m.rag_seed = w[7]
+	m.rag_way = w[8]
+	m.off = w[9]
+	m.transform = w[10]
+	m.show_it()
+	return m
+
+
 ## so thick it is now, where it lies: as fat() in the shader
 func tall() -> float:
 	return thick * lerpf(1.0, 0.62, smoothstep(0.05, 0.8, much))

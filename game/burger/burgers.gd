@@ -97,6 +97,8 @@ func _process(dt: float) -> void:
 	for it in kitchen.items:
 		if it is Patty:
 			var at := lies(it)
+			if at and _hangs(it, at[0], at[1]):
+				shape(it, it.high, it.rag, it.lace)
 			it.fries(smoothstep(0.35, 0.7, frying().irons[at[0].id].heat) if at and (at[1].air < 0.05 or at[1].rests) else 0.0, dt)
 	_melting(dt)
 	_buns(dt)
@@ -108,11 +110,18 @@ func _process(dt: float) -> void:
 
 const MELTS := ["cheese_block"]
 var melts := {}                  # number of a slice -> Melt
-var _soft := {}                  # how soft they were when we joined
+var _soft := {}                  # those that were soft already when we joined, see Melt.pack()
 
 
 ## a slice that lies on something hot goes soft
 func _melting(dt: float) -> void:
+	for id: int in _soft.keys():
+		var o := kitchen.thing(id) as Food
+		if o:
+			if not melts.has(id):
+				melts[id] = Melt.from(o, _soft[id])
+				o.skin.visible = false
+			_soft.erase(id)
 	for id: int in towers.all:
 		var t: Tower = towers.all[id]
 		for i in t.layers.size():
@@ -128,8 +137,6 @@ func _melting(dt: float) -> void:
 				continue
 			if m == null:
 				m = Melt.new()
-				m.much = _soft.get(l.id, 0.0)
-				_soft.erase(l.id)
 				m.dress(o, l.turn.transposed() * Vector3.UP)
 				o.skin.visible = false
 				melts[l.id] = m
@@ -172,12 +179,12 @@ func _melting(dt: float) -> void:
 func pack() -> Dictionary:
 	var out := {}
 	for id: int in melts:
-		out[id] = melts[id].much
+		out[id] = melts[id].pack()
 	return {soft = out}
 
 
 func unpack(w: Dictionary) -> void:
-	_soft = w.get("soft", {})
+	_soft = w.get("soft", {}).duplicate()
 
 
 # ---------------------------------------------------------------- balls of meat
@@ -357,7 +364,19 @@ func shape(p: Patty, high: float, rag: float, lace: float) -> void:
 	thing.origin = Vector3(c.x, t.ground(c.length()).x + (0.0 if up else p.high), c.y)
 	b.hold = thing * b.box
 	b.seat = b.hold
+	b.glides = 0.0
 	b.at = t.now * b.hold
+
+
+## A friend who hasn't heard yet how flat it is by now has said where it lies: it would hang in the air. Then it is laid down again
+func _hangs(p: Patty, pan: Item, b: Tumble.Bit) -> bool:
+	var t: Tumble = frying().pans[pan.id]
+	if t.awake or not b.rests or b.glides > 0.0:
+		return false
+	var at := b.seat.origin
+	if at.y - p.high * 0.5 < t.ground(Vector2(at.x, at.z).length()).x + 0.004:
+		return false
+	return not t.bits.any(func(o: Tumble.Bit) -> bool: return o != b and Vector2(o.seat.origin.x - at.x, o.seat.origin.z - at.z).length() < p.broad + o.flat)
 
 
 ## iron on meat with a bang. `hard`: 0 to 1. `lost`: how much juice was pressed out of it

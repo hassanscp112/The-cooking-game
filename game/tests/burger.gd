@@ -20,7 +20,7 @@ func _ready() -> void:
 	b = k.get_node("Burger")
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
-	for c: Callable in [_ball, _smash, _smash_late, _smash_finger, _fries, _cheese, _piles, _any_order, _shaken, _carried, _apart, _bun, _bun_back, _late, _costs]:
+	for c: Callable in [_ball, _smash, _smash_late, _old_news, _smash_finger, _fries, _cheese, _piles, _any_order, _shaken, _toppled, _carried, _apart, _bun, _bun_back, _late, _costs]:
 		if only and String(c.get_method()) not in only:
 			continue
 		await _fresh()
@@ -267,6 +267,19 @@ func _smash() -> void:
 	check("the iron is still in the hand", hold() and hold().kind == "smasher", hold())
 
 
+## a friend who doesn't know yet that it was pressed says where the ball lay
+func _old_news() -> void:
+	var p := await on_plate()
+	await wait(1.5)
+	var fry := b.frying()
+	var news: PackedByteArray = fry._how_it_lies(b.plate.id)
+	b.shape(p, 0.0065, 1.0, 0.015)
+	fry._lay(b.plate.id, news)
+	await wait(0.8)
+	var y: float = b.plate.to_local(p.global_position).y
+	check("old news doesn't lift the meat off the iron", y < 0.008, y)
+
+
 func _smash_late() -> void:
 	hot()
 	var p := await on_plate(110.0, 0.030, 0.0)
@@ -423,6 +436,26 @@ func _shaken() -> void:
 	check("what falls off is still there", lost == 0, lost)
 
 
+## a high one does fall, and nothing gets lost
+func _toppled() -> void:
+	var things: Array[Item] = []
+	for i in 3:
+		things.append_array(burger())
+	var t := await pile(things)
+	await stand(0.10, -1.05)
+	await look(func() -> Vector3: return things[0].global_position + Vector3.UP * 0.055)
+	await click()
+	await wait(0.8)
+	var ids := things.filter(func(o: Item) -> bool: return not o.one_of_many()).map(func(o: Item) -> int: return o.id)      # slices are gone when they fall on the ground
+	for i in 12:
+		t.sway_v += Vector2(0.9, 0.4) * (1.0 if i % 2 else -1.0)
+		await wait(0.09)
+	check("a high one falls when shaken", t.layers.size() < things.size() - 2, "%d of %d left" % [t.layers.size() + 1, things.size()])
+	await wait(2.5)
+	var lost := ids.filter(func(id: int) -> bool: return k.thing(id) == null)
+	check("and no meat or bun of it is lost", lost.is_empty() and ids.size() == 9, lost)
+
+
 func _carried() -> void:
 	var t := await pile(burger())
 	var on := k.thing(t.base)
@@ -501,7 +534,7 @@ func _late() -> void:
 	await wait(3.0)
 	var w := b.pack()
 	var soft: Dictionary = w.soft
-	check("how soft the cheese is goes along", soft.size() == 1 and soft.values()[0] > 0.1, w)
+	check("how soft the cheese is goes along", soft.size() == 1 and soft.values()[0][1] > 0.1, soft.values().map(func(x: Array) -> float: return x[1]))
 	var p: Patty
 	for l in t.layers:
 		if k.thing(l.id) is Patty:
@@ -509,6 +542,14 @@ func _late() -> void:
 	var bytes := p.pack()
 	var q := patty(Vector3(-0.3, 1.2, -0.5))
 	q.unpack(bytes)
+	var id: int = soft.keys()[0]                                  # and he sees it as soft as it is, also when it lies on nothing warm any more
+	var was: Melt = b.melts[id]
+	b.melts.erase(id)
+	was.queue_free()
+	b.unpack(w)
+	await wait(0.1)
+	var m: Melt = b.melts.get(id)
+	check("a late friend sees it soft", m != null and m != was and m.much >= soft[id][1] and not k.thing(id).skin.visible, m.much if m else -1.0)
 	check("and the shape of the meat", absf(q.high - p.high) < 0.0005 and absf(q.broad - p.broad) < 0.001 and absf(q.grams() - p.grams()) < 1.0, [q.high, p.high, q.broad, p.broad])
 
 

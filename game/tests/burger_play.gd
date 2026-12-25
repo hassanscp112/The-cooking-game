@@ -2,7 +2,7 @@ extends "res://tests/pan_play.gd"
 ## Like pan_play.tscn, with a few words more for burgers:
 ##   fire (the manqal burns, the plate is hot), ball X Z [GRAMS] [HIGH MM] [DONE BROWN] (falls on the plate, seen from its middle; already so flat),
 ##   pile X Z KIND KIND .. (a pile on the counter; KIND@DX,DZ in millimetres out of the middle; patty:110:0.9:0.6 grams, done, brown),
-##   put KIND X Z [HIGH] (a thing lies there on the plate), give KIND (one lies on the counter before you)
+##   burgers (one line per piece of meat, pile and slice of cheese, to compare tables), put KIND X Z [HIGH] (a thing lies there on the plate), give KIND (one lies on the counter before you)
 
 
 var _peek := OS.get_environment("PEEK").to_int()      # a film to look over first: one picture for so many frames
@@ -141,6 +141,37 @@ func _do(line: String) -> void:
 					k.vanish(it)
 		"bitten":                                            # bitten SHARE: a guest has eaten so much of the first pile (needs travelers/ware.gd)
 			load("res://travelers/ware.gd").bite_off(k.thing((k.get_node("Burger") as Burgers).towers.all.keys()[0]), float(w[1]))
+		"burgers":                                           # all there is to compare between tables: meat, piles, cheese
+			var b := k.get_node("Burger") as Burgers
+			for it in k.items:
+				if it is Patty:
+					var sear: Skillet.Sear = _fry().sears.get(it.id)
+					print("MEAT %d high %.4f rag %.2f lace %.3f grams %.1f at %.3f %.3f %.3f done %.2f" % [it.id, it.high, it.rag, it.lace, it.mix.grams(), it.global_position.x, it.global_position.y, it.global_position.z, sear.done if sear else -1.0])
+			for id: int in b.towers.all:
+				var t: Tower = b.towers.all[id]
+				var o := k.thing(id)
+				print("PILE %d high %.3f at %.3f %.3f %.3f held %d of %s" % [id, t.high, o.global_position.x, o.global_position.y, o.global_position.z, o.holders.size(), " ".join(t.layers.map(func(l: Tower.Layer) -> String: return "%d:%s:%.3f:%.3f:%.3f" % [l.id, k.thing(l.id).kind, l.at.x, l.y, l.at.y]))])
+			for id: int in b.melts:
+				print("MELT %d much %.2f" % [id, b.melts[id].much])
+			var n := {}
+			for it in k.items:
+				if it.kind in ["patty", "bun_top", "bun_bottom", "cheese_block", "onion"] and it.id < Pantry.FIRST:
+					n[it.kind] = n.get(it.kind, 0) + 1
+			n.sort()
+			print("COUNT ", n)
+			print("BOWL %.0f" % (k.items.filter(func(o: Item) -> bool: return o is Basin)[0] as Basin).mix.grams())
+		"shake":                                             # shakes the first pile as nobody carries a burger
+			var t: Tower = (k.get_node("Burger") as Burgers).towers.all.values()[0]
+			for i in 12:
+				t.sway_v += Vector2(0.9, 0.4) * (1.0 if i % 2 else -1.0)
+				await get_tree().create_timer(0.09).timeout
+		"over_pile":                                         # over_pile [N]: looks at the top of the first pile, or of that one
+			var ts: Array = (k.get_node("Burger") as Burgers).towers.all.values()
+			if ts.is_empty():
+				return
+			var t: Tower = ts[int(w[1]) if w.size() > 1 else 0]
+			var p := k.thing(t.base).global_position + Vector3.UP * (t.high + 0.03)
+			await super._do("to %f %f %f .4" % [p.x, p.y, p.z])
 		"flip":
 			for b: Tumble.Bit in _fry().pans[_plate().id].bits:
 				_fry().pans[_plate().id].turn_over(b, Vector3.BACK)
