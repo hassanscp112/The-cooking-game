@@ -107,7 +107,7 @@ func _loose(dt: float) -> void:
 			thrown.append(who)
 	var near := lying.size() - thrown.size()
 	for c: Cook in kitchen.cooks.values():                   # and it sweeps away whoever stands beside it
-		if not lying.has(c.peer) and absf(c.head.y - 1.4 - p.y) < 1.0 and _beside(c.place) < 0.62 and randf() < life:
+		if not lying.has(c.peer) and not c.sits.is_valid() and absf(c.head.y - 1.4 - p.y) < 1.0 and _beside(c.place) < 0.62 and randf() < life:
 			thrown.append(c.peer)
 	fishing.tell("flop", [id, maxf(0.0, life - 0.05), thrown])
 	var way := fishing.to_water(p)

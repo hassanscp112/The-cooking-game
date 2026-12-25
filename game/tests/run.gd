@@ -10,11 +10,13 @@ var good := 0
 
 
 func _ready() -> void:
+	OnTable.before()
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	k = main.kitchen
 	main.start()
 	OnTable.ladle(k)                                       # it hangs in the big pot otherwise
+	OnTable.loose(k)
 	var all := [_grips, _two_free_hands, _full_bowl, _dough_amount, _dough_travels, _falls_off, _hand_over, _tidy, _pouring, _in_and_out, _putting_down, _kneading, _stirring, _fingers, _quick, _a_player]
 	var only := OS.get_cmdline_user_args()                   # run.tscn -- _pouring _fingers: just these
 	for t: Callable in all:
@@ -302,9 +304,25 @@ func drag(by: Vector2, secs: float) -> void:
 
 
 func pick(it: Item, spot := Vector3(0, 0.03, 0)) -> void:
+	var c := k.my_cook()
+	var from := c.place
+	var there := it.global_position
 	await look(it, spot)
+	if absf(from.y + 1.08) < 0.12 and absf(there.z) < 0.74 and absf(there.x) < 1.72:
+		for x: float in [from.x, there.x, there.x + 0.45, there.x - 0.45]:      # along the counter until nothing stands before it, and back
+			c.place.x = clampf(x, -1.40, 1.20)
+			await look(it, spot)
+			if k.flat.over == it and k.flat.job == "take":
+				break
+			await wait(0.4)                                  # the head leans over the table
+			await look(it, spot)
+			if k.flat.over == it and k.flat.job == "take":
+				break
 	await click()
 	check("one click takes the " + it.kind, held() == it, held().kind if held() else "nothing")
+	if c.place != from:
+		c.place = from
+		await wait(0.3)
 
 
 ## clicks on a place on the table

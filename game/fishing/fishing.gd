@@ -377,7 +377,7 @@ func _step(what: String, a: Array) -> void:
 				c.life = minf(1.0, c.life + 0.05)
 				Sfx.play("flop", c.global_position, 1.3)
 				Sfx.play("slap", c.global_position, 0.6, 1.1)
-				if float(c.card.long) > 0.5 and kitchen.cooks.has(a[1]):      # with one of the long ones nobody stays on their feet
+				if float(c.card.long) > 0.5 and kitchen.cooks.has(a[1]) and not (kitchen.cooks[a[1]] as Cook).sits.is_valid():      # with one of the long ones nobody stays on their feet
 					(kitchen.cooks[a[1]] as Cook).sit(1.3)
 		"crew":
 			r.on_crew(a[1])

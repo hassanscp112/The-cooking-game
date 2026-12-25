@@ -6,8 +6,8 @@ extends Node3D
 ## the picture alone (the swirl from the ladle they see, the stream from the tip they see), so little has to travel.
 ## The host looks after the heat and what the food gives away, and now and then says how much is really in everything.
 
-const START := {pot = [{water = 6400.0}, 86.0],              # every meal on the cart starts fresh (Hassan). The coals have been warming it
-	cauldron = [{"broth": 17000.0, "~salt": 136.0, "#carrot": 40, "#potato": 44, "#meat": 38, "#green": 32}, 97.0], jug = [{cream = 3060.0}, 18.0]}
+const START := {pot = [{water = 6400.0}, 86.0], pot_2 = [{water = 6400.0}, 86.0],      # every meal on the cart starts fresh (Hassan). The coals have been warming both
+	cauldron = [{"broth": 17000.0, "~salt": 136.0, "#carrot": 40, "#potato": 44, "#meat": 38, "#green": 32}, 97.0], jug = [{cream = 3060.0}, 18.0], jug_2 = [{water = 3060.0}, 14.0]}
 const LOOK := {pot = Vector3(0.23, 0.085, 0.035), cauldron = Vector3(0.055, 0.045, 0.04), bowl = Vector3(0.16, 0.10, 0.06), jug = Vector3(0.045, 0.095, 0.060), ladle = Vector3(0.10, 0.06, 0.03), bucket = Vector3(0.25, 0.115, 0.048)}
 const MOST := {ladle = 230.0, bowl = 300.0, jug = 330.0, pot = 900.0, cauldron = 1200.0, bucket = 1100.0}      # millilitres a second
 const TELL := 0.1
@@ -149,9 +149,9 @@ func _look_round() -> void:
 		if Hollow.of(it):
 			_vessels.append(it)
 			if not brews.has(it.id):
-				var s: Array = it.card.get("filled", [{}, 20.0])
+				var s := _at_first(it)
 				brews[it.id] = Brew.new(s[0], s[1])
-				if it.card.has("refills"):
+				if it.kind == "jug" or it.card.has("refills"):
 					_own[it.id] = s[0]
 	for id: int in brews.keys():
 		if kitchen.thing(id) == null:
@@ -188,12 +188,15 @@ func _forget(id: int) -> void:
 	_unheard = _unheard.filter(func(m: Array) -> bool: return m[1] != id and m[2] != id)
 
 
+## what is in it in the morning. The second one of its kind, by its number, may have a line of its own in START
+func _at_first(v: Item) -> Array:
+	var before := kitchen.items.filter(func(o: Item) -> bool: return o.kind == v.kind and o.id < v.id).size() if START.has(v.kind) else 0
+	return START.get(v.kind if before == 0 else "%s_%d" % [v.kind, before + 1], v.card.get("filled", [{}, 20.0]))
+
+
 func _fill() -> void:
-	var seen := {}
 	for v in _vessels:
-		seen[v.kind] = int(seen.get(v.kind, 0)) + 1
-		var k := v.kind if seen[v.kind] == 1 else "%s_%d" % [v.kind, seen[v.kind]]
-		var s: Array = START.get(k, v.card.get("filled", [{}, 20.0]))
+		var s := _at_first(v)
 		brews[v.id] = Brew.new(s[0], s[1])
 		if v.kind == "jug" or v.card.has("refills"):
 			_own[v.id] = s[0]
@@ -989,15 +992,16 @@ func _roll(f: Flow, boil: float, dt: float) -> void:
 
 ## Aimed at the coals the pot goes right onto them. Aimed at the table just beside them it stands half over them, where it only simmers
 func seat(v: Item, at: Vector3) -> Vector3:
-	var off := Vector2(at.x - Embers.AT.x, at.z - Embers.AT.z)
+	var bed := Embers.nearest(at)
+	var off := Vector2(at.x - bed.x, at.z - bed.z)
 	if v.kind != "pot" or off.length() > Embers.WIDE + v.round_part():
 		return at
 	var eye := kitchen.my_cook().camera.global_position
-	var past := at.lerp(eye, clampf((Embers.AT.y + Embers.TALL + 0.03 - at.y) / maxf(eye.y - at.y, 0.1), 0.0, 1.0))      # looking over them at the table behind is meant for them
-	if minf(off.length(), Vector2(past.x - Embers.AT.x, past.z - Embers.AT.z).length()) < Embers.WIDE + 0.02:
-		return Embers.AT
+	var past := at.lerp(eye, clampf((bed.y + Embers.TALL + 0.03 - at.y) / maxf(eye.y - at.y, 0.1), 0.0, 1.0))      # looking over them at the table behind is meant for them
+	if minf(off.length(), Vector2(past.x - bed.x, past.z - bed.z).length()) < Embers.WIDE + 0.02:
+		return bed
 	off = off.normalized() * Embers.ASIDE
-	return Embers.AT + Vector3(off.x, 0, off.y)
+	return bed + Vector3(off.x, 0, off.y)
 
 
 ## how hot it is under a vessel, 0..1: over the coals or whatever else there is that warms

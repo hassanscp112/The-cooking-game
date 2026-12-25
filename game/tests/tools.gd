@@ -6,6 +6,10 @@ const Beast := preload("res://tests/beast.gd")
 var _off := []
 
 
+func _enter_tree() -> void:
+	OnTable.before()                                         # these checks were written for the cart's table as it was
+
+
 func _all() -> Array:
 	return [_four_knives, _take_and_swap, _thrown_down, _wrong_tool, _whole_leg, _through_the_bone, _big_ones, _by_finger_too, _hollow, _sheets, _to_the_last_sheet, _sheets_by_finger, _carving]
 
@@ -46,7 +50,7 @@ func _four_knives() -> void:
 		check("a click on another one only puts it back", f.hand().held == null and all.all(at_home), f.hand().held)
 	var mine: Item = all[2]
 	mine.shelve(false)
-	mine.global_transform = Transform3D(Basis(Vector3.UP, 2.0) * Basis(Vector3.BACK, PI / 2), Vector3(0.0, Kitchen.TOP + 0.03, -0.62))
+	mine.global_transform = Transform3D(Basis(Vector3.UP, 2.0) * Basis(Vector3.BACK, PI / 2), Vector3(-0.42, Kitchen.TOP + 0.06, -0.47))
 	mine.reset_physics_interpolation()
 	await wait(0.5)
 	check("the nearest free one is offered", (k.get_node("Tools") as ToolRest).tool_of("knife", ToolRest.home_of(all[3]).origin) == all[3])

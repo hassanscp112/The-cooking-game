@@ -339,9 +339,10 @@ def knife():
     return s
 
 
-g = Glb()
-g.j['materials'] = [dict(name='Kit')]
-cleaver().save(g, 'Cleaver')
-rest().save(g, 'Tool_Rest')
-knife().save(g, 'Cook_Knife')
-g.save(os.path.join(HERE, '../../game/tools/tools.glb'))
+if __name__ == '__main__':
+    g = Glb()
+    g.j['materials'] = [dict(name='Kit')]
+    cleaver().save(g, 'Cleaver')
+    rest().save(g, 'Tool_Rest')
+    knife().save(g, 'Cook_Knife')
+    g.save(os.path.join(HERE, '../../game/tools/tools.glb'))

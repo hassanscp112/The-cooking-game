@@ -7,7 +7,7 @@ func tests() -> Array[Callable]:
 
 
 const Play := preload("res://tests/play.gd")
-const HERE := Vector3(3.42, 0.89, -0.42)
+static var HERE := Places.on_table("end_left", 0.00, -0.06)
 
 
 func clear() -> void:
@@ -129,7 +129,7 @@ func _shakes(s: Ribbons, what: Dictionary) -> void:
 	var knife := f.hand().held
 	if knife:
 		k.release(f.hand())
-		knife.global_position = Vector3(2.9, 1.0, 0.4)
+		knife.global_position = Places.on_table("end_left", -0.84, -0.55, 1)
 		await wait(0.4)
 	await look(s.global_transform * s.shapes_middle())
 	check("empty hands over the strips say shake up", f.job == "shake up", f.job)
@@ -227,7 +227,7 @@ func _by_finger() -> void:
 	var knife := f.hand().held
 	if knife:
 		k.release(f.hand())
-		knife.global_position = Vector3(2.9, 1.0, 0.4)
+		knife.global_position = Places.on_table("end_left", -0.84, -0.55, 1)
 	if k.thing(number):
 		k.vanish(k.thing(number))
 	await wait(0.5)

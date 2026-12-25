@@ -671,6 +671,17 @@ func _count() -> int:
 	return kitchen.items.reduce(func(n: int, it: Item) -> int: return n + int(it is Food and (it.cuts > 0 or it.root != it.id)), 0)
 
 
+## does it lie on a cutting board?
+func on_board(food: Food) -> bool:
+	for it in kitchen.items:
+		if it.kind == "board" and it.holders.is_empty():
+			var q := it.global_transform.affine_inverse() * food.global_position
+			var half: Vector3 = it.card.tray
+			if absf(q.x) < half.x + 0.02 and absf(q.z) < half.z + 0.02 and q.y > 0.0 and q.y < 0.25:
+				return true
+	return false
+
+
 ## was this number ever given to a piece of what is still there?
 func knows(id: int) -> bool:
 	return _numbers.has(id)

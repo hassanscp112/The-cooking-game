@@ -42,12 +42,12 @@ func _motion(what: String) -> void:
 	var k := main.kitchen
 	var c := k.my_cook()
 	var f := k.flat
-	var spot := Vector3(3.40, 0.89, -0.42)
+	var spot := Places.on_table("end_left", 0.00, -0.08)
 	var press := true
 	var secs := 1.8
 	var move := "fro"
 	var on: Item = _thing("dough")
-	c.place = Vector2(2.72, -0.42)
+	c.place = Places.stand("end_left")
 	match what:
 		"knead":
 			on.global_position = spot
@@ -57,7 +57,7 @@ func _motion(what: String) -> void:
 			move = "out"
 		"mix":
 			var b := _thing("trough")
-			on.global_position = Vector3(3.6, 0.89, 0.1)
+			on.global_position = Places.on_table("end_left", -0.51, 0.14)
 			on = b
 			spot = b.global_position
 			k.get_node("Bakery").batch(b).put({flour = 500.0, water = 300.0}, 0.0, 0.0, 0.06)
@@ -66,7 +66,7 @@ func _motion(what: String) -> void:
 			on.global_position = spot
 			var tool := {roll = "pin", cut = "knife", join = "dough", cover = "cloth"}
 			if what == "join":
-				var bit: Dough = sheet(k, Vector3(3.3, 1.2, 0.0), 60.0, 0.03)
+				var bit: Dough = sheet(k, Places.on_table("end_left", -0.43, -0.16, 1.2), 60.0, 0.03)
 				f._start_take(bit)
 			else:
 				var t := _thing(tool[what])
@@ -77,7 +77,6 @@ func _motion(what: String) -> void:
 			c.yaw = c.table_yaw()
 			await _wait(1.4)
 		"bread_turn":
-			k.get_node("Manqal").coals.settled()
 			var plate := _thing("iron_plate")
 			k.get_node("Frying").irons[plate.id].heat = 0.8
 			_thing("smasher").global_position = Vector3(0.2, 1.02, 0.3)
@@ -94,7 +93,7 @@ func _motion(what: String) -> void:
 			spot = on.global_position
 			press = false
 		"chop", "toss":
-			_thing("dough").global_position = Vector3(3.7, 0.89, -0.8)
+			_thing("dough").global_position = Places.on_table("end_left", 0.39, 0.20)
 			for i in k.items.duplicate():
 				if i is Ribbons or i is Dough and i.id != Bakery.PIN + 1:
 					k.vanish(i)
@@ -123,12 +122,12 @@ func _motion(what: String) -> void:
 				spot = s.global_transform * s.shapes_middle()
 				secs = 1.2
 		"rope", "ball":
-			on.global_position = Vector3(3.7, 0.89, -0.9)
+			on.global_position = Places.on_table("end_left", 0.49, 0.20)
 			on = k.get_node("Bakery").sticks.rope(spot, 110.0, 0.24 if what == "rope" else 0.07, 90)
 			spot = on.global_position
 			move = "fro" if what == "rope" else "round"
 		"loaf", "tips", "score":
-			on.global_position = Vector3(3.9, 0.89, -0.95)
+			on.global_position = Places.on_table("end_left", 0.55, 0.40)
 			on = k.get_node("Bakery").sticks.rope(spot, 130.0 if what == "tips" else 420.0, 0.12 if what == "tips" else 0.22, 90)
 			on.sat = 1.0
 			on.fit()
@@ -147,7 +146,7 @@ func _motion(what: String) -> void:
 				move = "fro"
 				secs = 0.35
 		"bun_open", "bread_slice":
-			on.global_position = Vector3(3.9, 0.89, -0.95)
+			on.global_position = Places.on_table("end_left", 0.55, 0.40)
 			on = k.get_node("Bakery").loaves.ready_made(spot, 90.0 if what == "bun_open" else 420.0, 0.05 if what == "bun_open" else 0.22, 0.9, 1.0, 0.45, 90.0)
 			await _wait(0.3)
 			f._start_take(_thing("knife"))
@@ -160,7 +159,7 @@ func _motion(what: String) -> void:
 			else:
 				move = "side"
 		"wind", "twirl", "stand", "spin":
-			on.global_position = Vector3(3.7, 0.89, -0.9)
+			on.global_position = Places.on_table("end_left", 0.49, 0.20)
 			var st: Sticks = k.get_node("Bakery").sticks
 			var b := k.thing(st.jar.ids[0]) as BreadStick
 			f.look_to(b.global_position)
@@ -188,7 +187,7 @@ func _motion(what: String) -> void:
 				elif what == "stand":
 					secs = 0.3
 		"pinch":
-			on.global_position = Vector3(3.7, 0.89, -0.9)
+			on.global_position = Places.on_table("end_left", 0.49, 0.20)
 			var pot := _thing("pot")
 			c.place = Vector2(-0.05, -1.1)
 			spot = pot.global_position + Vector3.UP * 0.08
@@ -197,14 +196,14 @@ func _motion(what: String) -> void:
 			await _wait(1.2)
 			secs = 1.7
 		"stretch":
-			_thing("dough").global_position = Vector3(3.7, 0.89, -0.8)
+			_thing("dough").global_position = Places.on_table("end_left", 0.39, 0.20)
 			f._start_take(sheet(k, spot, 230.0, 0.10))
 			await _wait(1.2)
 			spot = Vector3(9.0, 1.9, -0.42)
 			move = "round"
 		"sheet_carry":
 			on = sheet(k, spot + Vector3(0, 0.01, 0.1), 160.0, 0.14)
-			_thing("dough").global_position = Vector3(3.7, 0.89, -0.8)
+			_thing("dough").global_position = Places.on_table("end_left", 0.39, 0.20)
 			spot = on.global_position
 			press = false
 	c.yaw = PI if what in ["twirl", "stand", "spin"] else c.table_yaw()
@@ -247,7 +246,7 @@ func _motion(what: String) -> void:
 	if f.hand().held:
 		var it := f.hand().held
 		k.release(f.hand())
-		it.global_position = Vector3(3.6, 1.0, -0.9)
+		it.global_position = Places.on_table("end_left", 0.48, 0.10, 1)
 	f._go(FlatHands.FREE)
 	await _wait(0.4)
 

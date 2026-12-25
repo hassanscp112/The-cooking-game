@@ -53,6 +53,17 @@ func click_takes() -> bool:
 	return false
 
 
+## `it`: a thing with a handle lies right where the player points, and the other hand could take it. True: this work comes first all the same,
+## like fanning over the skewers
+func before(_it: Item) -> bool:
+	return false
+
+
+## True: only when no other work fits. For work that anything of a kind can have, like a vegetable that is simply cut
+func last() -> bool:
+	return false
+
+
 ## The thing in your hand waits here while the player only aims (in the world), or null: it waits low in the picture as always
 func hover(_dt: float) -> Variant:
 	return null

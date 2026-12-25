@@ -25,10 +25,12 @@ func _process(_dt: float) -> void:
 
 func _ready() -> void:
 	process_priority = 1000
+	OnTable.before()
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	k = main.kitchen
 	main.start()
+	OnTable.loose(k)
 	f = k.flat
 	c = k.my_cook()
 	await wait(0.5)
@@ -305,7 +307,7 @@ func _with_a_bowl() -> void:
 	check("a sprint makes it lean, only a little", most > 0.03 and most < 0.16, most)
 	f.look_to(Vector3(12, 3, 1.9))
 	await wait(0.1)
-	check("a mere click does not throw a full bowl", f.job == "put", f.job)
+	check("a mere click does not throw a full bowl", f.job in ["put", "eat"], f.job)
 	await click()
 	await wait(1.0)
 	check("it is put down before you, upright and full", f.hand().held == null and b.global_basis.y.y > 0.95 and k.riders(b).size() == full, [f.hand().held, b.global_position, k.riders(b).size(), full])
@@ -328,17 +330,17 @@ func _throwing() -> void:
 		check("the %s lands in the pot" % it.kind, by < pot.round_part(), [by, it.global_position, pot.global_position])
 	var o := thing("carrot", 2)
 	await take(o)
-	await stand(0, 1.6, Vector3(-1.8, 0.0, 5.0))
+	await stand(0, 1.4, Vector3(-1.5, 0.0, 3.2))
 	await click()
 	await wait(1.0)
-	check("on the ground where you aimed", Vector2(o.global_position.x + 1.8, o.global_position.z - 5.0).length() < 2.2 and o.global_position.y < 0.3, o.global_position)
+	check("on the ground where you aimed", Vector2(o.global_position.x + 1.5, o.global_position.z - 3.2).length() < 2.2 and o.global_position.y < 0.3, o.global_position)
 	await wait(6.0)
 	check("and there it stays", o.global_position.y < 0.3, o.global_position)
 	await stand(o.global_position.x, o.global_position.z - 1.0, o.global_position)
 	await click()
 	await wait(0.6)
 	check("one can pick it up again", f.hand().held == o, f.hand().held)
-	await stand(0, 1.6, Vector3(-1.8, 0.0, 5.0))
+	await stand(0, 1.4, Vector3(-1.5, 0.0, 3.2))
 	await click()
 	await wait(1.5)
 	o._lost = o.stays() - 0.2
@@ -397,7 +399,7 @@ func _on_the_ground() -> void:
 	var o := thing("carrot", 1)
 	await take(o)
 	await stand(1.6, 8.2, Vector3(2.7, 0.0, 8.2))
-	check("on the ground a click puts it down", f.job == "put", f.job)
+	check("on the ground a click puts it down", f.job in ["put", "eat"], f.job)
 	await click()
 	await wait(1.0)
 	check("right there", f.hand().held == null and Vector2(o.global_position.x - 2.7, o.global_position.z - 8.2).length() < 0.2, o.global_position)

@@ -136,6 +136,10 @@ func _init() -> void:
 			jobs.append(j)
 			if j.either():
 				_either.append(j)
+	var end := jobs.filter(func(j: HandJob) -> bool: return j.last())
+	for j in end:
+		jobs.erase(j)
+	jobs.append_array(end)
 
 
 func hand() -> Hand:
@@ -144,6 +148,11 @@ func hand() -> Hand:
 
 func other() -> Hand:
 	return cook.hands[1 - lead]
+
+
+## this hand works, though it is empty and its fingers are loose: friends have to see it there, while an idle one swings along with their picture of you
+func busy(h: Hand) -> bool:
+	return state == WORK and h.held == null and h.mood == "rest" and (h == hand() or _l_does == "work")
 
 
 ## what the other hand has for itself: not the second handle of what you hold with both
@@ -547,6 +556,9 @@ func _see() -> void:
 		job = "swap"
 		return
 	var tool: bool = it != null and _could_take(it) and not it.is_vessel() and not it is Food and it.card.grips.any(func(g: Dictionary) -> bool: return g.has("bar"))
+	if tool and held:                                        # with a full hand you mean the pot, unless you point at the handle above its rim
+		var stands := cook.kitchen.vessel_at(_hit.position, it)
+		tool = stands == null or stands == held or _hit.position.y > cook.kitchen.rim_of(stands)
 	var both: Array[int] = [lead]
 	if second():
 		both.append(1 - lead)
@@ -563,7 +575,7 @@ func _see() -> void:
 		for j in jobs:
 			var on := j.fits(has, _hit)
 			if on and (j.walks() or _near(on.global_position)) or on == null and not j.no_place and j.fits_place(has, _hit):
-				if tool and on != it:                              # right on a handle that stands in the pot: you mean the ladle, not the soup
+				if tool and on != it and not j.before(it):                              # right on a handle that stands in the pot: you mean the ladle, not the soup
 					break
 				_job = j
 				_with = n
@@ -685,7 +697,17 @@ func _on_second() -> bool:
 	var a := cook.camera.project_ray_origin(at)
 	var n := cook.camera.project_ray_normal(at)
 	var t := (mid - a).dot(n)
-	return t > 0.0 and mid.distance_to(a + n * t) < it.wide() + fat
+	if t <= 0.0 or mid.distance_to(a + n * t) > it.wide() + fat:
+		return false
+	if it.is_vessel():
+		return true
+	var back := it.global_transform.affine_inverse()         # a knife is long and thin: beside it you mean the board under it
+	var far := it.wide() + 0.05
+	for i in 25:
+		var p := back * (a + n * (t + far * (i / 12.0 - 1.0)))
+		if it.card.solid.any(func(s: Dictionary) -> bool: return ShapeMath.one(s, p) < fat * 0.7):
+			return true
+	return false
 
 
 ## Out of reach: it flies there, if it is something one tosses. What is full, a tool, or a thing for both hands goes down as near to there as you
@@ -1147,6 +1169,8 @@ func _in_hand(dt: float, h: Hand) -> Transform3D:
 		spot = Vector3(0.12, -0.16, -0.52)
 	elif it.has_method("drops") and it.drops() > 0.0:        # something hangs down from it: higher up, or nobody sees it
 		spot = Vector3(0.14, -0.235 + it.drops() * 0.7, -0.56)
+	if cook.on_log and not it.card.has("two"):               # not in the lap of whoever sits beside you
+		spot.x -= 0.09
 	spot.x *= h.side
 	var p := cook.head + v * spot
 	var b := _turned(p, false, h)
