@@ -597,6 +597,10 @@ func _apart(a: Bit, b: Bit, up: Vector3, dt: float) -> void:
 	var part := broad * sqrt(maxf(0.0, 1.0 - (y / tall) * (y / tall))) - x
 	if climb <= 0.0 or part <= 0.0:
 		return
+	if a.slick < 1.0 or b.slick < 1.0:                    # butter gives way, it never pushes the food about
+		var one := a if a.slick < 1.0 else b
+		one.at.origin += (ways if one == b else -ways) * minf(part, 0.004) * 0.35
+		return
 	var free := a.air > 0.06 and b.air > 0.06
 	if a.loose > 0.5 and b.loose > 0.5 and not free and _full < 1.35:      # chips fill the gaps instead of making a heap
 		var m := minf(part, 0.006) * 0.11
