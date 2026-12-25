@@ -18,7 +18,7 @@ class_name Cards
 ## covers    what it is the lid of
 ## file      its model file, if it isn't in the kit
 ## paint     and the picture on it
-## own       its own script, if it can do more than an Item
+## own       its own script, if it can do more than an Item (`of` means the same)
 ## spout     a pot with one: where its tip is. It runs out there, see liquid/hollow.gd. mouth: how wide the hole is, half. lidded: it runs out nowhere else
 ## filled    what is in a vessel when the evening starts, [liquids, degrees]. most: so many millilitres run out of it in a second at most
 ## heavy     where its weight is, if not in its middle: a ladle that leans on a rim must not tip over it by its long handle

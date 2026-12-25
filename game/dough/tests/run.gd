@@ -55,12 +55,12 @@ func thing(kind: String) -> Item:
 
 
 func dough() -> Dough:
-	return thing("dough")
+	return k.thing(Bakery.PIN + 1)
 
 
 func stand() -> void:
 	var c := k.my_cook()
-	c.place = Vector2(-0.96, -1.12)
+	c.place = Vector2(2.72, -0.42)
 	c.yaw = c.table_yaw()
 	f.look = Vector2.ZERO
 	await wait(0.2)
@@ -186,7 +186,7 @@ func _any_way() -> void:
 		f.grip = false
 		await wait(0.9)
 		check("folds when pushed towards %.1f" % a, d.kneaded > was + 0.03 and sound(d), d.kneaded - was)
-	check("it is still on the table, by the cook", Vector2(d.global_position.x + 0.96, d.global_position.z + 0.36).length() < 0.25, d.global_position)
+	check("it is still on the table, by the cook", bakery.table.gap(Vector2(d.global_position.x, d.global_position.z)) == 0.0 and Vector2(d.global_position.x - 3.41, d.global_position.z + 0.12).length() < 0.25, d.global_position)
 
 
 func _take_pin() -> void:
@@ -194,6 +194,15 @@ func _take_pin() -> void:
 	await click()
 	await wait(0.6)
 	check("the pin is in both hands", f.hand().held == thing("pin") and f.other().held == thing("pin"), [f.hand().held, f.other().held])
+
+
+## how far it reaches over the edge of its table
+func _over(d: Dough) -> float:
+	var out := 0.0
+	for i in Dough.N:
+		var p := d.global_transform * Vector3(d.x[i], 0, d.z[i])
+		out = maxf(out, bakery.table.gap(Vector2(p.x, p.z)))
+	return out
 
 
 func _rolls() -> void:
@@ -207,7 +216,7 @@ func _rolls() -> void:
 	await wait(0.4)
 	_jump = 0.0
 	await drag(Vector2(0, -0.2), 0.25)
-	for i in 5:
+	for i in 2:                                           # the table is not deep: more, and it is a thin sheet from edge to edge already
 		await drag(Vector2(0, 0.44), 0.4)
 		await drag(Vector2(0, -0.44), 0.4)
 	var long := d.far_out(Vector2.UP) + d.far_out(Vector2.DOWN)
@@ -217,6 +226,7 @@ func _rolls() -> void:
 	for i in 5:
 		await drag(Vector2(-0.45, 0), 0.4)
 		await drag(Vector2(0.45, 0), 0.4)
+	check("and none of it hangs over the edge", _over(d) < 0.002, _over(d))
 	check("and wide when you go to the side", d.far_out(Vector2.LEFT) + d.far_out(Vector2.RIGHT) > wide * 1.35, d.far_out(Vector2.LEFT) + d.far_out(Vector2.RIGHT))
 	check("the shape never jumps", _jump < 0.035, _jump)
 	f.grip = false
@@ -326,7 +336,7 @@ func _wild() -> void:
 		if "-v" in OS.get_cmdline_user_args():
 			print("then wide ", snappedf(d.far_out(Vector2.UP) + d.far_out(Vector2.DOWN), 0.001), " floor ", snappedf(_floor(d), 0.0001), " tall ", snappedf(d.tall, 0.001), " calm ", d._calm, " spring ", d._spring, " mid ", Vector2(d.x[0], d.z[0]), " in ", d.lies())
 	check("nothing breaks it", sound(d) and absf(d.amount() / much - 1.0) < 0.004, d.amount() / much)
-	check("and it stays on the table", d.radius < 0.5 and d.global_position.y > 0.99, [d.radius, d.global_position])
+	check("and it stays on the table", d.radius < 0.5 and d.global_position.y > 0.87, [d.radius, d.global_position])
 
 
 ## a friend who comes late gets the same dough

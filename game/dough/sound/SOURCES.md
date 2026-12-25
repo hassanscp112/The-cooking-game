@@ -5,6 +5,18 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 
 | Sound | Cut | Recording | Title | Author | Link | Licence |
 |---|---|---|---|---|---|---|
+| dough_mix_0.ogg | from 34.26 s, 0.42 s long | 485484 | Squishing.wav | christo13 | https://freesound.org/people/christo13/sounds/485484/ | CC0 1.0 |
+| dough_mix_1.ogg | from 81.52 s, 0.42 s long | 485484 | Squishing.wav | christo13 | https://freesound.org/people/christo13/sounds/485484/ | CC0 1.0 |
+| dough_mix_2.ogg | from 39.76 s, 0.42 s long | 485484 | Squishing.wav | christo13 | https://freesound.org/people/christo13/sounds/485484/ | CC0 1.0 |
+| dough_mix_3.ogg | from 42.80 s, 0.42 s long | 485484 | Squishing.wav | christo13 | https://freesound.org/people/christo13/sounds/485484/ | CC0 1.0 |
+| dough_mix_4.ogg | from 41.90 s, 0.42 s long | 485484 | Squishing.wav | christo13 | https://freesound.org/people/christo13/sounds/485484/ | CC0 1.0 |
+| dough_pull_0.ogg | from 16.26 s, 0.30 s long | 575332 | squishing and squeezing a wet sponge in a bowl | breadparticles | https://freesound.org/people/breadparticles/sounds/575332/ | CC0 1.0 |
+| dough_pull_1.ogg | from 12.30 s, 0.30 s long | 575332 | squishing and squeezing a wet sponge in a bowl | breadparticles | https://freesound.org/people/breadparticles/sounds/575332/ | CC0 1.0 |
+| dough_pull_2.ogg | from 13.74 s, 0.30 s long | 575332 | squishing and squeezing a wet sponge in a bowl | breadparticles | https://freesound.org/people/breadparticles/sounds/575332/ | CC0 1.0 |
+| dough_pull_3.ogg | from 25.48 s, 0.30 s long | 575332 | squishing and squeezing a wet sponge in a bowl | breadparticles | https://freesound.org/people/breadparticles/sounds/575332/ | CC0 1.0 |
+| dough_tear_0.ogg | from 8.50 s, 0.17 s long | 207142 | MudSquelch.wav | ahill86 | https://freesound.org/people/ahill86/sounds/207142/ | CC0 1.0 |
+| dough_tear_1.ogg | from 10.99 s, 0.17 s long | 207142 | MudSquelch.wav | ahill86 | https://freesound.org/people/ahill86/sounds/207142/ | CC0 1.0 |
+| dough_tear_2.ogg | from 2.01 s, 0.19 s long | 207142 | MudSquelch.wav | ahill86 | https://freesound.org/people/ahill86/sounds/207142/ | CC0 1.0 |
 | flop_0.ogg | from 12.77 s, 0.16 s long | 172489 | Punching Dough.flac | qubodup | https://freesound.org/people/qubodup/sounds/172489/ | CC0 1.0 |
 | flop_1.ogg | from 7.02 s, 0.13 s long | 172489 | Punching Dough.flac | qubodup | https://freesound.org/people/qubodup/sounds/172489/ | CC0 1.0 |
 | flop_2.ogg | from 5.11 s, 0.14 s long | 172489 | Punching Dough.flac | qubodup | https://freesound.org/people/qubodup/sounds/172489/ | CC0 1.0 |

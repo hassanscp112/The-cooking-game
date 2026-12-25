@@ -1,0 +1,590 @@
+class_name Grains
+extends Node3D
+## All loose stuff of the kitchen: which vessel holds how much of what, how it slides, runs over a lip, falls and heaps up.
+##
+## Any vessel with an inside can hold some (cards.gd: `heap`, `holds` or a solid with a wall). A card with `grains = {rice = 3000}` starts full,
+## and with `refills = true` it is full again after a while: nobody has to fetch rice.
+##
+## Whoever moves a vessel decides what runs out of it and tells the others how much of what went where; everybody works out the sliding
+## alone. The host now and then says what is really in everything.
+
+signal turned(vessel: Item, how_much: float)             # somebody stirs or mixes in there
+
+const LEAST := 3.0               # millilitres: less than this is nothing
+const TELL := 0.1
+const TRUTH := 3.0
+const NOWHERE := -1              # on the table, on the ground
+const LIES := 22.0               # seconds spilled grains stay
+const FULL := 1.22               # so much more than up to its rim can be heaped on a vessel
+
+var kitchen: Kitchen
+var lots := {}                   # item id -> Lot
+var views := {}                  # item id -> HeapView
+var rain := GrainRain.new()
+var steam := Steam.new()
+var _known := Vector2i(-1, -1)
+var _open: Array[Item] = []      # whatever can hold something
+var _was_up := {}                # item id -> which way was up, seen from it
+var _falling := []               # [seconds left, to, handful, place in it, how wide]
+var _out := {}                   # "from to" -> what goes to the friends with the next bundle
+var _mixes := {}                 # item id -> steps of mixing for the friends
+var _tell := 0.0
+var _truth := 0.0
+var _fresh := {}                 # item id -> seconds since something happened to it here
+var _dirty := {}                 # what the host still has to tell
+var _beat := 0
+var _rng := RandomNumberGenerator.new()
+var _still := {}                 # refilling ones: seconds they have been left alone
+var _beds := {}                  # item id -> what other things lie on in there: a flat round piece as high as the heap
+var _held_in := {}               # item id -> seconds in which nothing runs out of it, see calm
+
+
+func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(rain)
+	add_child(steam)
+	Sfx.learn("res://grains/sound/")
+	_look_round()
+
+
+# ---------------------------------------------------------------- what others ask
+
+static func at(k: Kitchen) -> Grains:
+	return k.get_node_or_null("Grains") as Grains
+
+
+## the inside of a vessel, [radius, height] from its floor to its rim. Empty: nothing can lie in it
+static func inside(it: Item) -> Array:
+	var c := it.card
+	if c.get("heap") is Array:
+		return c.heap
+	if c.has("holds"):
+		var most := 0.0
+		for w: Array in c.holds:
+			most = maxf(most, w[0])
+		return c.holds if c.holds[-1][0] > most * 0.8 else []        # a jug's neck is too narrow
+	var first: Dictionary = c.solid[0]
+	return [[float(first.wall[0][0]), float(first.floor)]] + first.wall.slice(1) if first.has("wall") else []
+
+
+func lot(it: Item) -> Lot:
+	return lots.get(it.id)
+
+
+func ml(it: Item) -> float:
+	return lots[it.id].heap.ml if lots.has(it.id) else 0.0
+
+
+## Kitchen asks: does pressing over another vessel pour?
+func pours(held: Item) -> bool:
+	return ml(held) > LEAST
+
+
+## how much fits in, heaped
+func room(it: Item) -> float:
+	if not _rooms.has(it.kind):
+		var w := inside(it)
+		var v := 0.0
+		for i in range(1, w.size()):
+			var a: float = w[i - 1][0]
+			var b: float = w[i][0]
+			v += PI / 3.0 * (a * a + a * b + b * b) * (float(w[i][1]) - float(w[i - 1][1])) * 1e6
+		_rooms[it.kind] = v
+	return _rooms[it.kind] * FULL + pow(float(inside(it)[-1][0]), 3.0) * 0.25e6
+
+
+var _rooms := {}
+
+
+# ---------------------------------------------------------------- things come and go
+
+func _look_round() -> void:
+	var now := Vector2i(kitchen.items.size(), kitchen.items[-1].id if kitchen.items else -1)
+	if _known == now:
+		return
+	_known = now
+	_open.clear()
+	for it in kitchen.items:
+		if not inside(it).is_empty():
+			_open.append(it)
+			if it.card.has("grains") and not lots.has(it.id):
+				_stock(it)
+	for id: int in lots.keys():
+		if kitchen.thing(id) == null:
+			_forget(id)
+
+
+func _forget(id: int) -> void:
+	lots.erase(id)
+	if views.has(id):
+		if is_instance_valid(views[id]):
+			views[id].queue_free()
+		views.erase(id)
+	for m: Dictionary in [_was_up, _fresh, _dirty, _still, _mixes, _beds, _held_in]:
+		m.erase(id)
+	_falling = _falling.filter(func(f: Array) -> bool: return f[1] != id)
+
+
+## its contents at the start
+func _stock(it: Item) -> void:
+	var l := _lot_of(it)
+	l.clear()
+	var what: Dictionary = it.card.grains
+	var r := l.heap.rim.x
+	if it.card.get("layered", false):                        # a filling nobody has mixed yet: everything lies beside the other
+		var n := 0
+		for k: String in what:
+			var a := TAU * n / what.size() + 0.4
+			l.put(Lot.handful({k: what[k]}), Vector2(cos(a), sin(a)) * r * 0.36, r * 0.52)
+			n += 1
+	else:
+		l.put(Lot.handful(what), Vector2.ZERO, r * 1.15)
+	l.loose = 1.0
+	for i in 70:
+		l.heap.awake = 1.0
+		l.heap.run(Vector3.UP, 0.033)
+	l.heap.awake = 0.0
+	_bed(it, l)
+
+
+func _lot_of(it: Item) -> Lot:
+	if not lots.has(it.id):
+		lots[it.id] = Lot.new(inside(it))
+	return lots[it.id]
+
+
+## A scoop on its way through the rice doesn't spill
+func calm(it: Item, secs: float) -> void:
+	_held_in[it.id] = secs
+
+
+## Things lie on the heap, not on the floor under it, and a look finds the heap
+func _bed(it: Item, l: Lot) -> void:
+	var w := inside(it)
+	var low: float = w[0][1]
+	var y := l.heap.high_at(0, 0) * 0.5 + (l.heap.high_at(l.heap.rim.x * 0.5, 0) + l.heap.high_at(-l.heap.rim.x * 0.5, 0)) * 0.25
+	y = maxf(y, l.heap.high_at(0, 0) - 0.002)
+	var c: CollisionShape3D = _beds.get(it.id)
+	if l.empty() or y - low < 0.012:
+		if c:
+			c.disabled = true
+		return
+	if c == null:
+		c = CollisionShape3D.new()
+		c.shape = CylinderShape3D.new()
+		c.shape.margin = 0.002
+		it.add_child(c)
+		_beds[it.id] = c
+	c.disabled = false
+	var tall := y - low
+	if absf(tall - c.shape.height) > 0.003:
+		var r: float = w[0][0]
+		for p: Array in w:
+			if float(p[1]) < y:
+				r = maxf(r, float(p[0]) - 0.003)
+		c.shape.radius = r
+		c.shape.height = tall
+		c.position.y = low + tall * 0.5
+
+
+# ---------------------------------------------------------------- moving it
+
+## so many millilitres out of `from`, there (in its own space), into the middle of `to`. For a scoop, a hand, a spoon
+func scoop(from: Item, to: Item, where: Vector2, wide: float, much: float, to_where := Vector2.ZERO) -> float:
+	var l := lot(from)
+	if l == null or l.empty():
+		return 0.0
+	var h := l.take(minf(much, room(to) - ml(to)), where, wide)
+	if h.ml <= 0.0:
+		return 0.0
+	_arrive(to.id, h, to_where, float(inside(to)[-1][0]) * 0.8)
+	_note(from.id, to.id, h, where, wide, to_where, float(inside(to)[-1][0]) * 0.8, 0.0)
+	return h.ml
+
+
+## a handful comes from nowhere: out of a hand, a stream of salt
+func give(to: Item, h: Dictionary, where: Vector2, wide: float) -> void:
+	_arrive(to.id, h, where, wide)
+	_note(NOWHERE, to.id, h, Vector2.ZERO, 0.0, where, wide, 0.0)
+
+
+## and goes there: a handful into a leaf. Gives back what it was
+func grab(from: Item, much: float, where: Vector2, wide: float) -> Dictionary:
+	var l := lot(from)
+	if l == null or l.empty():
+		return {}
+	var h := l.take(much, where, wide)
+	_note(from.id, NOWHERE, h, where, wide, Vector2.ZERO, 0.0, 0.0)
+	return h
+
+
+func _arrive(id: int, h: Dictionary, where: Vector2, wide: float) -> void:
+	var it := kitchen.thing(id)
+	if it == null:
+		return
+	for p in kitchen.parts:                                  # a trough that makes dough of it: its part has takes() and pour_in(), as for liquids
+		if p != self and p.has_method("pour_in") and p.takes(it):
+			p.pour_in(it, h.parts, h.get("heat", 20.0), it.global_transform * Vector3(where.x, float(inside(it)[0][1]), where.y))
+			return
+	_lot_of(it).put(h, where, wide)
+	_fresh[id] = 0.0
+	_dirty[id] = true
+
+
+## for the friends: the bundles go out ten times a second
+func _note(from: int, to: int, h: Dictionary, a: Vector2, wide: float, b: Vector2, wide_b: float, falls: float) -> void:
+	_fresh[from] = 0.0
+	_dirty[from] = true
+	if not _friends():
+		return
+	var k := Vector2i(from, to)
+	if not _out.has(k):
+		_out[k] = [h.duplicate(true), a, wide, b, wide_b, falls]
+		return
+	var o: Array = _out[k]
+	var t: float = h.ml / maxf(h.ml + o[0].ml, 0.001)
+	for p: String in h.parts:
+		o[0].parts[p] = o[0].parts.get(p, 0.0) + h.parts[p]
+	for p: String in ["ml", "drunk", "oil"]:
+		o[0][p] = o[0].get(p, 0.0) + h.get(p, 0.0)
+	o[0].share = (o[0].share as Color).lerp(h.share, t)
+	o[0].tint = (o[0].tint as Color).lerp(h.tint, t)
+	o[1] = (o[1] as Vector2).lerp(a, t)
+	o[3] = (o[3] as Vector2).lerp(b, t)
+
+
+func _friends() -> bool:
+	return kitchen.linked() and not multiplayer.get_peers().is_empty()
+
+
+## somebody mixes or stirs in there: a hand or a spoon at this place, going this way (metres since the last step)
+func stir(it: Item, where: Vector2, wide: float, much: float, way: Vector2) -> void:
+	_stir(it, where, wide, much, way)
+	if _friends():
+		var s: PackedFloat32Array = _mixes.get(it.id, PackedFloat32Array())
+		s.append_array([where.x, where.y, wide, much, way.x, way.y])
+		_mixes[it.id] = s
+
+
+func _stir(it: Item, where: Vector2, wide: float, much: float, way: Vector2) -> void:
+	var l := lot(it)
+	if l == null or l.empty():
+		return
+	l.heap.steep = l.steep()
+	l.heap.blend(where, wide, much, way)
+	_fresh[it.id] = 0.0
+	_dirty[it.id] = true
+	turned.emit(it, way.length())
+
+
+# ---------------------------------------------------------------- every frame
+
+func _process(dt: float) -> void:
+	dt = minf(dt, 0.1)
+	_beat += 1
+	_look_round()
+	var i := 0
+	while i < _falling.size():
+		_falling[i][0] -= dt
+		if _falling[i][0] <= 0.0:
+			var f: Array = _falling[i]
+			_falling.remove_at(i)
+			_lands(f[1], f[2], f[3], f[4])
+		else:
+			i += 1
+	var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var n := 0
+	for id: int in lots.keys():
+		var it := kitchen.thing(id)
+		if it:
+			_one(it, lots[id], dt, eye, n)
+		n += 1
+	_tell += dt
+	if _tell >= TELL:
+		_tell = 0.0
+		_say()
+
+
+func _one(it: Item, l: Lot, dt: float, eye: Camera3D, n: int) -> void:
+	_fresh[it.id] = float(_fresh.get(it.id, 99.0)) + dt
+	if _held_in.has(it.id):
+		_held_in[it.id] -= dt
+		if _held_in[it.id] <= 0.0:
+			_held_in.erase(it.id)
+	if it.card.get("refills", false) and it.mine():
+		_refill(it, l, dt)
+	if (_beat + n) % 11 == 0 and it.holders.is_empty():
+		_bed(it, l)
+	if l.empty():
+		if views.has(it.id):
+			views[it.id].visible = false
+		return
+	var up := it.global_basis.inverse() * Vector3.UP
+	var was: Vector3 = _was_up.get(it.id, Vector3.UP)
+	if up.distance_squared_to(was) > 1e-6:
+		_was_up[it.id] = up
+		l.heap.awake = maxf(l.heap.awake, 0.4)
+	if l.heap.awake > 0.0 and (_beat + n) % 2 == 0:           # every other frame is enough, and twice as cheap
+		l.heap.shut = not it.mine() or _held_in.has(it.id) or shut(it)
+		l.heap.run(up, minf(dt * 2.0, 0.05))
+		if l.heap.ran:
+			_runs_out(it, l, dt * 2.0)
+	var far := eye.global_position.distance_to(it.global_position) if eye else 1.0
+	if far < 9.0:
+		_show(it, l, dt, far)
+	elif views.has(it.id):
+		views[it.id].visible = false
+
+
+## a lid is on it, or something else keeps everything in
+func shut(it: Item) -> bool:
+	return kitchen.ask("shuts", it)
+
+
+func _show(it: Item, l: Lot, dt: float, far: float) -> void:
+	var v: HeapView = views.get(it.id)
+	if v == null or not is_instance_valid(v):
+		v = HeapView.new(l.heap)
+		it.add_child(v)
+		views[it.id] = v
+		l.heap.changed = true
+	if l.heap.changed or _fresh[it.id] < 0.2 or (_beat + it.id) % 20 == 0:
+		v.dress(l)
+	v.show_lot(l, dt, far)
+
+
+func _refill(it: Item, l: Lot, dt: float) -> void:
+	_still[it.id] = 0.0 if _fresh[it.id] < 0.1 or it.holders else float(_still.get(it.id, 0.0)) + dt
+	if _still[it.id] < 3.0:
+		return
+	var due := {}
+	var any := false
+	for k: String in it.card.grains:
+		due[k] = clampf(float(it.card.grains[k]) - l.parts.get(k, 0.0), 0.0, float(it.card.grains[k]) * dt * 0.25)
+		any = any or due[k] > 0.2
+	if any:
+		l.put(Lot.handful(due), Vector2.ZERO, l.heap.rim.x)
+		_dirty[it.id] = true
+
+
+# ---------------------------------------------------------------- over the lip and down
+
+func _runs_out(it: Item, l: Lot, dt: float) -> void:
+	var h := l.lost()
+	var at_lip: Vector2 = l.heap.ran.at
+	var lip := it.global_transform * Vector3(at_lip.x, l.heap.rim.y, at_lip.y)
+	var out := it.global_basis * Vector3(at_lip.x, 0, at_lip.y).normalized()
+	var v := (Vector3(out.x, 0, out.z) * 0.22 + Vector3.DOWN * 0.12) * (1.0 + minf(h.ml / maxf(dt, 0.01) / 900.0, 1.2))
+	drop(it.id, h, lip, v, at_lip, minf(l.heap.rim.x * 0.30, 0.035))
+
+
+## it falls from here: into what stands below, or beside it. `from`: whose it was, for the friends
+func drop(from: int, h: Dictionary, p: Vector3, v: Vector3, a := Vector2.ZERO, wide := 0.02) -> void:
+	var but := kitchen.thing(from)
+	var u := below(p, v, but)
+	var fall: float = p.y - u.y
+	var c := colours(h)
+	var to: Item = u.get("item")
+	var t := sqrt(maxf(fall, 0.0) / 4.9)
+	rain.pour(h.ml, p, v, Vector3(wide * 0.5, 0.004, wide * 0.5), fall, c, 0.0 if to else LIES, powder(h))
+	_hear_fall(h.ml, u, t)
+	if to:
+		var q := to.global_transform.affine_inverse() * Vector3(p.x + v.x * t, to.global_position.y, p.z + v.z * t)
+		var place := Vector2(q.x, q.z)
+		_falling.append([t, to.id, h, place, wide * 1.3 + 0.012])
+		_note(from, to.id, h, a, 0.05, place, wide * 1.3 + 0.012, t)
+	else:
+		_note(from, NOWHERE, h, a, 0.05, Vector2.ZERO, 0.0, 0.0)
+
+
+func _hear_fall(much: float, u: Dictionary, t: float) -> void:
+	var item: Item = u.get("item")
+	var place := Vector3(u.x, u.y, u.z)
+	var what := "grain_pour" if item == null or ml(item) < 30.0 else "grain_heap"
+	Sfx.hold("grains", what, place, clampf(0.25 + much * 0.05, 0.25, 0.9))
+
+
+func _lands(id: int, h: Dictionary, where: Vector2, wide: float) -> void:
+	_arrive(id, h, where, wide)
+
+
+## what something falls into that starts here and flies this way: {y, item (or none), x, z}
+func below(p: Vector3, v: Vector3, but: Item) -> Dictionary:
+	var y := kitchen.top_at(Vector2(p.x, p.z)) if kitchen.table_gap(Vector2(p.x, p.z)) < 0.01 else Clearing.high(Vector2(p.x, p.z))
+	var best := {y = y, x = p.x, z = p.z}
+	for turn in 2:
+		var t := sqrt(maxf(p.y - float(best.y), 0.0) / 4.9)
+		var q := p + Vector3(v.x, 0, v.z) * t
+		var on := Vector2(q.x, q.z)
+		best = {y = kitchen.top_at(on) if kitchen.table_gap(on) < 0.01 and p.y > kitchen.top_at(on) - 0.05 else Clearing.high(on), x = q.x, z = q.z}
+		for o in _open:
+			if o == but or o.global_basis.y.y < 0.8 or p.y < o.global_position.y:
+				continue
+			var w := inside(o)
+			var d := Vector2(q.x - o.global_position.x, q.z - o.global_position.z)
+			if d.length() < float(w[-1][0]) + 0.008:
+				var l := lot(o)
+				var r := d.rotated(o.global_rotation.y)
+				var high := o.global_position.y + (l.heap.high_at(r.x, r.y) if l else float(w[0][1]))
+				if high > best.y - 0.002:
+					best = {y = high, item = o, x = q.x, z = q.z}
+	return best
+
+
+## flour falls as a veil, not as grains
+static func powder(h: Dictionary) -> bool:
+	var fine := 0.0
+	for k: String in h.parts:
+		fine += h.parts[k] * (1.0 if Grain.line(k).look == 2 and not Grain.line(k).has("dye") else -1.0)
+	return fine > 0.0
+
+
+## a few colours as they are in this handful, for what flies
+func colours(h: Dictionary) -> Array:
+	var out := []
+	var s: Color = h.share
+	var t: Color = h.tint
+	var cooked := clampf(h.get("done", 0.0), 0.0, 1.0)
+	var col := [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+	for k: String in h.parts:
+		if k.begins_with("~") or Grain.line(k).has("dye"):
+			continue
+		var g := Grain.line(k)
+		var c: Color = (g.raw as Color).lerp(g.done, cooked)
+		col[g.what] += Vector4(c.r, c.g, c.b, 1.0) * float(h.parts[k])
+	for i in 9:
+		var x := (i + 0.5) / 9.0 * (s.r + s.g + s.b + s.a)
+		var w := 0 if x < s.r else 1 if x < s.r + s.g else 2 if x < s.r + s.g + s.b else 3
+		var q: Vector4 = col[w] if col[w].w > 0.0 else col[0] if col[0].w > 0.0 else Vector4(0.8, 0.74, 0.6, 1.0)
+		var c := Color(q.x / q.w, q.y / q.w, q.z / q.w)
+		c = c.lerp(c * Color(1.0, 0.72, 0.2), clampf(t.r * (0.5 + i / 9.0), 0.0, 1.0))
+		c = c.lerp(c * Color(0.70, 0.26, 0.12), clampf(t.g * (0.6 + i / 11.0), 0.0, 1.0))
+		out.append(c.srgb_to_linear())
+	return out
+
+
+# ---------------------------------------------------------------- playing together
+
+func _say() -> void:
+	if not _friends():
+		_out.clear()
+		_mixes.clear()
+		_dirty.clear()
+		return
+	for k: Vector2i in _out:
+		var o: Array = _out[k]
+		_hear_move.rpc(k.x, k.y, o[0], o[1], o[2], o[3], o[4], o[5])
+	_out.clear()
+	for id: int in _mixes:
+		_hear_mix.rpc(id, _mixes[id])
+	_mixes.clear()
+	_truth += TELL
+	if _truth >= TRUTH:
+		_truth = 0.0
+		if kitchen.host() and _dirty:
+			var out := {}
+			for id: int in _dirty:
+				if lots.has(id):
+					out[id] = lots[id].pack()
+			_dirty.clear()
+			_hear_truth.rpc(out)
+
+
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _hear_move(from: int, to: int, h: Dictionary, a: Vector2, wide: float, b: Vector2, wide_b: float, falls: float) -> void:
+	if not _fair(h) or not a.is_finite() or not b.is_finite() or not is_finite(wide) or not is_finite(wide_b):
+		return
+	var it := kitchen.thing(from)
+	if it and lots.has(from):
+		var l: Lot = lots[from]
+		var got := l.take(h.ml, a, wide)
+		h = h if got.is_empty() else h
+		_fresh[from] = 0.0
+		if falls > 0.0 or to == NOWHERE and l.heap.rim.y > 0.0 and a.length() > l.heap.rim.x * 0.7:
+			var lip := it.global_transform * Vector3(a.x, l.heap.rim.y, a.y)
+			var out := it.global_basis * Vector3(a.x, 0, a.y).normalized()
+			var v := Vector3(out.x, 0, out.z) * 0.24 + Vector3.DOWN * 0.12
+			var u := below(lip, v, it)
+			rain.pour(h.ml, lip, v, Vector3(0.012, 0.004, 0.012), lip.y - u.y, colours(h), 0.0 if to >= 0 else LIES, powder(h))
+			_hear_fall(h.ml, u, falls)
+	if to >= 0:
+		if falls > 0.0:
+			_falling.append([falls, to, h, b, wide_b])
+		else:
+			_arrive(to, h, b, wide_b)
+	if kitchen.host():
+		_dirty[from] = true
+		_dirty[to] = true
+
+
+static func _fair(h: Dictionary) -> bool:
+	if not h.get("parts") is Dictionary or not h.get("share") is Color or not h.get("tint") is Color or not h.get("ml") is float or not is_finite(h.ml) or h.ml < 0.0 or h.ml > 30000.0:
+		return false
+	for k: Variant in h.parts:
+		if not k is String or not h.parts[k] is float or not is_finite(h.parts[k]) or h.parts[k] < 0.0 or h.parts[k] > 30000.0:
+			return false
+	for k: String in ["drunk", "oil", "done", "starch", "loose", "broken", "crust", "heat"]:
+		if h.has(k) and not (h[k] is float and is_finite(h[k])):
+			return false
+	return true
+
+
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _hear_mix(id: int, s: PackedFloat32Array) -> void:
+	var it := kitchen.thing(id)
+	if it == null or s.size() > 240:
+		return
+	for x in s:
+		if not is_finite(x) or absf(x) > 2.0:
+			return
+	for i in range(0, s.size() - 5, 6):
+		_stir(it, Vector2(s[i], s[i + 1]), s[i + 2], s[i + 3], Vector2(s[i + 4], s[i + 5]))
+
+
+@rpc("authority", "reliable", "call_remote", 6)
+func _hear_truth(w: Dictionary) -> void:
+	for id: int in w:
+		var it := kitchen.thing(id)
+		if it and not inside(it).is_empty() and float(_fresh.get(id, 99.0)) > 0.8 and not _falling.any(func(f: Array) -> bool: return f[1] == id):
+			_lot_of(it).unpack(w[id])
+
+
+func pack() -> Dictionary:
+	var out := {}
+	for id: int in lots:
+		if not lots[id].empty():
+			out[id] = lots[id].pack()
+	return out
+
+
+func unpack(w: Dictionary) -> void:
+	_look_round()
+	_falling.clear()
+	for id: int in lots:
+		lots[id].clear()
+	for id: int in w:
+		var it := kitchen.thing(id)
+		if it and not inside(it).is_empty():
+			_lot_of(it).unpack(w[id])
+
+
+## everything back to the start. Only the host is asked
+func tidy() -> void:
+	_fresh_start()
+	if _friends():
+		_hear_tidy.rpc()
+
+
+@rpc("authority", "reliable", "call_remote", 6)
+func _hear_tidy() -> void:
+	_fresh_start()
+
+
+func _fresh_start() -> void:
+	_falling.clear()
+	_out.clear()
+	for id: int in lots.keys():
+		lots[id].clear()
+		var it := kitchen.thing(id)
+		if it and it.card.has("grains"):
+			_stock(it)

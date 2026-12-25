@@ -92,7 +92,7 @@ func _lay_table() -> void:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
 	# only things you can already do something with: the rest of the kitchen comes with its own step
 	var plan := [
-		["board", t.call(-0.40, -0.47, 90)], ["dough", t.call(-0.96, -0.36)],
+		["board", t.call(-0.40, -0.47, 90)],
 		["pot", t.call(0.0, -0.22, 0, Embers.TALL)], ["jug", t.call(0.40, 0.06, 200)], ["jug", t.call(0.58, 0.16, 160)], ["lid", t.call(-0.36, 0.14)],
 		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.40, TOP + 0.052, -0.64))],
 		["bowl", t.call(0.38, -0.42)], ["bowl", t.call(0.60, -0.28)],
@@ -103,7 +103,7 @@ func _lay_table() -> void:
 		["mushroom", t.call(-0.40, -0.18, 0)], ["mushroom", t.call(-0.32, -0.13, 130)], ["mushroom", t.call(-0.43, -0.09, 230)],
 		["meat", t.call(-0.78, -0.17, 70)],
 	]
-	var bowls := [["bowl", t.call(0.84, 0.36, 30)], ["bowl", t.call(1.05, 0.41, 80)], ["bowl", t.call(1.26, 0.36, 10)]]
+	var bowls := [["bowl", t.call(0.84, 0.54, 30)], ["bowl", t.call(1.05, 0.58, 80)], ["bowl", t.call(1.26, 0.54, 10)]]
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
@@ -115,7 +115,8 @@ func _lay_table() -> void:
 
 ## a whole new thing. Everybody has to do this with the same number
 func make(k: String, id: int, at: Transform3D) -> Item:
-	var own: String = Cards.all.get(k, {}).get("own", "")
+	var c: Dictionary = Cards.all.get(k, {})
+	var own: String = c.get("own", c.get("of", ""))
 	var it: Item = load(own).new() if own else Food.new() if Foods.has(k) else Item.new()
 	it.setup(k, id, at, self)
 	add_item(it)

@@ -1,0 +1,48 @@
+shader_type spatial;
+render_mode diffuse_lambert_wrap, specular_schlick_ggx, cull_disabled, skip_vertex_transform;
+#include "res://dolma/wrap.gdshaderinc"
+#include "res://cooking/browning.gdshaderinc"
+
+uniform sampler2D leaf : source_color, filter_nearest, repeat_disable;
+
+varying flat vec4 state;
+varying flat float mine;
+varying float inner;
+
+void vertex() {
+	vec3 n;
+	float over;
+	float s = INSTANCE_CUSTOM.x;
+	mine = fract(INSTANCE_CUSTOM.z);
+	vec3 p = wrapped(vec2(VERTEX.x * WIDE, (0.5 - VERTEX.z) * LONG), s, INSTANCE_CUSTOM.y, mine, n, over);
+	inner = over;
+	float lies = INSTANCE_CUSTOM.w;
+	vec3 at = vec3(p.x, p.z, -p.y);
+	at.y += (1.0 - lies) * (0.05 + 0.9 * abs(p.x) * (1.0 - lies));      // it sails down
+	vec3 nn = vec3(n.x, n.z, -n.y);
+	VERTEX = (MODELVIEW_MATRIX * vec4(at, 1.0)).xyz;
+	NORMAL = normalize((MODELVIEW_MATRIX * vec4(nn, 0.0)).xyz);
+	UV = vec2((UV.x + floor(INSTANCE_CUSTOM.z)) * 0.5, UV.y);
+	state = COLOR;
+}
+
+void fragment() {
+	vec4 c = texture(leaf, UV);
+	if (c.a < 0.5) {
+		discard;
+	}
+	float spot = fract(sin(dot(floor(UV * vec2(64.0, 32.0)), vec2(12.99, 78.23)) + mine * 40.0) * 43758.5);
+	if (state.b > 0.02 && spot < state.b * 0.55 && inner < 0.5) {      // torn: one sees what is in it
+		discard;
+	}
+	vec3 leafy = c.rgb * mix(0.90, 1.12, mine);
+	vec3 done = leafy * vec3(0.92, 0.72, 0.60) + vec3(0.012, 0.004, 0.0);
+	leafy = mix(leafy, done, state.r);
+	leafy = mix(leafy, leafy * vec3(1.15, 0.62, 0.42) + vec3(0.02, 0.0, 0.0), state.a * 0.45);
+	ALBEDO = browned(leafy, state.g, spot);
+	ROUGHNESS = mix(0.75, 0.32, state.a);
+	SPECULAR = mix(0.2, 0.6, state.a);
+	if (dot(NORMAL, VIEW) < 0.0) {
+		NORMAL = -NORMAL;
+	}
+}

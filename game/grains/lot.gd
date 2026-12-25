@@ -1,0 +1,226 @@
+class_name Lot
+extends RefCounted
+## All the loose stuff in one vessel: its heap (Mass) and what has happened to it. Weights are dry; the water it drank is counted apart.
+## Names are those of cooking/larder.gd; one that starts with ~ is a taste.
+
+var heap: Mass
+var parts := {}                  # grams of this and that
+var drunk := 0.0                 # grams of water in it
+var oil := 0.0                   # millilitres
+var done := 0.0                  # 0 raw, 1 done, 2 mush
+var starch := 1.0                # what makes the water milky, and the rice sticky: 1 never washed, 0 clean
+var loose := 0.0                 # 0 as it was cooked, one block .. 1 every grain by itself
+var broken := 0.0                # stirred too hard
+var crust := 0.0                 # how brown it is on the hot floor, see Browning
+var heat := 15.0
+var secs := 0.0                  # how long it has been standing undisturbed over a fire
+
+
+func _init(walls: Array) -> void:
+	heap = Mass.new(walls)
+
+
+func empty() -> bool:
+	return heap.empty()
+
+
+## dry, without tastes
+func grams() -> float:
+	return weigh(parts)
+
+
+static func weigh(what: Dictionary) -> float:
+	var g := 0.0
+	for k: String in what:
+		if not k.begins_with("~"):
+			g += what[k]
+	return g
+
+
+## the grains alone
+func grains() -> float:
+	var g := 0.0
+	for k: String in parts:
+		if Grain.ALL.has(k) and Grain.ALL[k].drinks > 0.0:
+			g += parts[k]
+	return g
+
+
+## what it could still drink until it is done, grams
+func thirst() -> float:
+	var g := 0.0
+	for k: String in parts:
+		if Grain.ALL.has(k):
+			g += parts[k] * Grain.ALL[k].drinks
+	return g
+
+
+## the main thing in it
+func kind() -> String:
+	var best := "rice"
+	var most := 0.0
+	for k: String in parts:
+		if not k.begins_with("~") and parts[k] > most and not Grain.line(k).has("dye"):
+			most = parts[k]
+			best = k
+	return best
+
+
+static func volume_of(what: Dictionary, water: float, is_loose := 0.0) -> float:
+	var v := 0.0
+	for k: String in what:
+		if not k.begins_with("~"):
+			v += what[k] / float(Grain.line(k).dense)
+	return (v + water * 0.95) * (1.0 + 0.14 * is_loose)
+
+
+## it takes the room it needs now
+func fit() -> void:
+	heap.swell(volume_of(parts, drunk, loose))
+
+
+## what the four shares and colours of this mix are
+static func look_of(what: Dictionary) -> Array:
+	var s := [0.0, 0.0, 0.0, 0.0]
+	var t := Color(0, 0, 0, 0)
+	var g := maxf(weigh(what), 0.001)
+	for k: String in what:
+		if k.begins_with("~"):
+			continue
+		var l := Grain.line(k)
+		if l.has("dye"):
+			var d: Color = l.dye
+			t += d * minf(what[k] / g * 100.0, 100.0)
+			s[0] += what[k] * 0.02
+		else:
+			s[l.what] += what[k] / float(l.dense)
+	var all: float = s[0] + s[1] + s[2] + s[3]
+	if all <= 0.0:
+		return [Color(1, 0, 0, 0), t.clamp()]
+	return [Color(s[0] / all, s[1] / all, s[2] / all, s[3] / all), t.clamp()]
+
+
+## something falls into it
+func put(h: Dictionary, at: Vector2, wide: float) -> void:
+	var g := weigh(h.parts)
+	var had := grams()
+	var t := g / maxf(g + had, 0.001) if had > 0.05 else 1.0
+	for p: String in ["done", "starch", "loose", "broken", "crust", "heat"]:
+		if h.has(p):
+			set(p, lerpf(get(p), h[p], t))
+	for k: String in h.parts:
+		parts[k] = parts.get(k, 0.0) + h.parts[k]
+	drunk += h.get("drunk", 0.0)
+	oil += h.get("oil", 0.0)
+	heap.steep = steep()
+	heap.add(h.ml, at, wide, h.share, h.tint)
+
+
+## A handful of this and that, as put() wants it
+static func handful(what: Dictionary, more := {}) -> Dictionary:
+	var l := look_of(what)
+	var h := {parts = what.duplicate(), drunk = 0.0, oil = 0.0, done = 0.0, starch = 1.0, loose = 1.0, broken = 0.0, crust = 0.0, heat = 15.0, share = l[0], tint = l[1]}
+	h.merge(more, true)
+	h.ml = volume_of(what, h.drunk, h.loose)
+	return h
+
+
+## So many millilitres of it, from here: what lies here is what one gets. Give it to put()
+func take(ml: float, at: Vector2, wide: float) -> Dictionary:
+	var mid := mean() if not heap.plain else [heap.share[0], heap.tint[0]]
+	var before := heap.ml
+	var got := heap.dig(ml, at, wide)
+	return _with(got, before, mid)
+
+
+## what ran over the lip by itself
+func lost() -> Dictionary:
+	return _with(heap.ran, heap.ml + heap.ran.ml, mean() if not heap.plain else [heap.share[0], heap.tint[0]])
+
+
+func _with(got: Dictionary, before: float, mid: Array) -> Dictionary:
+	var f := clampf(got.ml / maxf(before, 0.001), 0.0, 1.0)
+	if f > 0.985:
+		f = 1.0
+	var h := {parts = {}, ml = got.ml, share = got.share, tint = got.tint, done = done, starch = starch, loose = loose, broken = broken, heat = heat, crust = got.tint.a}
+	var s: Color = got.share
+	var m: Color = mid[0]
+	for k: String in parts.keys():
+		var q := f
+		if f < 1.0 and Grain.ALL.has(k):                     # a scoop out of the meat gets more meat than herbs
+			var l := Grain.line(k)
+			if l.has("dye"):
+				q *= clampf(got.tint.g / maxf(mid[1].g, 0.02), 0.0, 3.0) if l.dye.g > 0.0 else clampf(got.tint.r / maxf(mid[1].r, 0.02), 0.0, 3.0)
+			else:
+				q *= clampf(s[l.what] / maxf(m[l.what], 0.01), 0.0, 4.0)
+		q = minf(q, 1.0)
+		h.parts[k] = parts[k] * q
+		parts[k] -= h.parts[k]
+		if parts[k] < 0.005:
+			parts.erase(k)
+	h.drunk = drunk * f
+	h.oil = oil * f
+	drunk -= h.drunk
+	oil -= h.oil
+	if f >= 1.0 or heap.ml < 1.0:
+		clear()
+	return h
+
+
+func clear() -> void:
+	heap.clear()
+	parts.clear()
+	drunk = 0.0
+	oil = 0.0
+	done = 0.0
+	starch = 1.0
+	loose = 0.0
+	broken = 0.0
+	crust = 0.0
+	heat = 15.0
+
+
+## its colours on average
+func mean() -> Array:
+	var s := Color(0, 0, 0, 0)
+	var t := Color(0, 0, 0, 0)
+	var all := 0.0
+	for i in heap.h.size():
+		var a := heap.h[i] - heap.low[i]
+		if a > 0.0:
+			s += heap.share[i] * a
+			t += heap.tint[i] * a
+			all += a
+	return [s / maxf(all, 1e-7), t / maxf(all, 1e-7)]
+
+
+## wet through, but not cooked
+func wet() -> float:
+	return clampf(drunk / maxf(grams() * 0.25, 1.0), 0.0, 1.0) * (1.0 - smoothstep(0.5, 1.0, done) * 0.7)
+
+
+## Dry rice runs like sand. Washed and cooked well it is loose again once it has been turned; unwashed it sticks; mush sinks flat
+func steep() -> float:
+	var l := look_of(parts)[0] as Color
+	var s := (0.84 if Grain.line(kind()).look == 2 else 0.62) + 0.40 * wet() * (1.0 - done)       # flour stands at forty degrees
+	s = lerpf(s, 1.15 + 0.55 * starch - 0.35 * loose, smoothstep(0.25, 0.9, done))
+	s = lerpf(s, 1.7, clampf(l.g * 1.9, 0.0, 1.0) * (1.0 - 0.4 * smoothstep(0.3, 1.0, done)))      # minced meat holds together
+	return lerpf(s, 0.35, smoothstep(1.35, 1.9, done))
+
+
+const KEEP := ["drunk", "oil", "done", "starch", "loose", "broken", "crust", "heat"]
+
+
+func pack() -> Array:
+	var p := parts.duplicate()
+	for k: String in p:
+		p[k] = snappedf(p[k], 0.01)
+	return [p, PackedFloat32Array(KEEP.map(func(k: String) -> float: return get(k))), heap.pack()]
+
+
+func unpack(w: Array) -> void:
+	parts = w[0].duplicate()
+	for i in KEEP.size():
+		set(KEEP[i], w[1][i])
+	heap.steep = steep()
+	heap.unpack(w[2])

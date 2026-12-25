@@ -17,8 +17,9 @@ import scene as S
 SCANS = '/mnt/project-files/cc0/scans/'
 
 
-def scan_mat(name, scan, size=.35, tint=(1, 1, 1), sat=1., dirt=.55, edge=.0, relief=.6):
-    """Paint straight from a photo scan that the cart doesn't have (burlap, straw ...), laid on from the nearest side, darker in the corners."""
+def scan_mat(name, scan, size=.35, tint=(1, 1, 1), sat=1., dirt=.55, edge=.0, relief=.6, middle=(0, 0)):
+    """Paint straight from a photo scan that the cart doesn't have (burlap, straw ...), laid on from the nearest side, darker in the corners.
+    middle: which place of the picture (0..1) comes to lie on the thing's own middle"""
     m = bpy.data.materials.new('paint_' + name)
     m.use_nodes = True
     t = m.node_tree
@@ -38,6 +39,7 @@ def scan_mat(name, scan, size=.35, tint=(1, 1, 1), sat=1., dirt=.55, edge=.0, re
     im = N('ShaderNodeTexImage'); im.image = bpy.data.images.load(f); im.projection = 'BOX'; im.projection_blend = .15
     co, mp = N('ShaderNodeTexCoord'), N('ShaderNodeMapping')
     mp.inputs['Scale'].default_value = (1 / size,) * 3
+    mp.inputs['Location'].default_value = (middle[0], middle[1], 0)
     L(co.outputs['Object'], mp.inputs[0]); L(mp.outputs[0], im.inputs[0])
     ao = N('ShaderNodeAmbientOcclusion'); ao.samples = 8; ao.inputs['Distance'].default_value = .06
     pw = N('ShaderNodeMath'); pw.operation = 'POWER'; pw.inputs[1].default_value = 1.4

@@ -134,7 +134,77 @@ def pin():
     return v, t, paint
 
 
-TOOLS = {'Pin': pin}
+def rough(p, k, much):
+    """dents and bumps of something made by hand"""
+    return p + much * (np.stack([N1.fbm(p * k + o, 1., 2) for o in (0., 7.3, 15.1)], -1) - .5)
+
+
+def trough():
+    """a wide, shallow bowl hewn from one piece of wood, with a grip left standing on each side. Inside it is as wide as BOWL in dough/batch.gd says"""
+    out = [(.092, 0), (.104, .003), (.132, .020), (.156, .040), (.172, .062), (.178, .078), (.176, .084), (.170, .085), (.166, .081)]
+    inn = [(.160, .066), (.146, .044), (.126, .026), (.104, .016), (.070, .0125), (.030, .012), (.0, .012)]
+    v, t = lathe(out + inn, 36)
+    a, r = np.arctan2(v[:, 2], v[:, 0]), np.hypot(v[:, 0], v[:, 2])
+    side = np.abs(np.cos(a)) ** 26 * step(.050, .066, v[:, 1]) * step(.1665, .171, r)
+    v = v + np.stack([np.cos(a), np.zeros(len(a)), np.sin(a)], -1) * (side * .030)[:, None]
+    v[:, 1] -= side * .006 * (v[:, 1] > .08)
+    v[:, [0, 2]] *= (1 + .012 * np.sin(3 * a + 1) * step(.02, .08, v[:, 1]))[:, None] * (r > .1666)[:, None] + (r <= .1666)[:, None]
+    wood = Scan(scan('wood_oiled-worn-table'), .85, 1.30, (1.10, .95, .74))
+    dark = Scan(scan('wood_oiled-worn-table'), .7, .72, (1.05, .92, .78))
+
+    def paint(p, n):
+        a, r = np.arctan2(p[:, 2], p[:, 0]), np.hypot(p[:, 0], p[:, 2])
+        inner = step(0., .25, -(n[:, 0] * p[:, 0] + n[:, 2] * p[:, 2]) / np.maximum(r, .01) + .35 * (r < .11) * (n[:, 1] > 0))
+        c = wood.at(p[:, 2] / .42 + .2, p[:, 0] / .30 + .15 * p[:, 1] / .1)
+        d = dark.at(p[:, 2] / .42 + .2, p[:, 0] / .30 + p[:, 1] / .25)
+        cuts = N1.fbm(np.stack([a * 7, p[:, 1] * 60 + a * 2, r * 9], -1), 1., 2)          # the strokes of the adze
+        c = mix(d * (.75 + .5 * cuts)[:, None], c * (.84 + .3 * cuts)[:, None], inner)
+        flour = step(.46, .70, N1.fbm(p * 34, 1., 4)) * inner * step(.0, .02, p[:, 1])
+        c = mix(c, hexc('#bfae8c'), flour * .42 + .10 * inner)                             # it was never washed white again
+        rim = step(.072, .083, p[:, 1])
+        c = c * (1 - .22 * rim * N1.fbm(p * 50, 1., 2))[:, None]
+        return c * (1 - .45 * step(.012, .0, p[:, 1]) * (1 - inner))[:, None]
+    return v, t, paint
+
+
+def leaven():
+    """a small clay jar for the old dough"""
+    v, t = lathe([(.034, 0), (.040, .002), (.052, .022), (.057, .044), (.052, .064), (.045, .074), (.0465, .082), (.0445, .086), (.041, .085), (.0385, .076),
+                  (.043, .064), (.047, .044), (.040, .022), (.024, .012), (.0, .010)], 20)
+    v = rough(v, 45., .0022)
+    clay = Scan(scan('clay_fired-pot'), .9, 1., (1., .93, .84))
+
+    def paint(p, n):
+        a, r = np.arctan2(p[:, 2], p[:, 0]), np.hypot(p[:, 0], p[:, 2])
+        c = clay.at(a / 2.6, p[:, 1] / .16)
+        c = c * (.72 + .5 * N1.fbm(p * [40, 160, 40], 1., 3))[:, None]
+        run = step(.52, .66, N1.fbm(np.stack([a * 3.2, p[:, 1] * 9, r * 0], -1), 1., 3)) * step(.030, .080, p[:, 1])      # dough that ran over once
+        c = mix(c, hexc('#b39d74'), run * .6)
+        return c * (1 - .4 * step(.010, .0, p[:, 1]))[:, None]
+    return v, t, paint
+
+
+def lamp():
+    """a clay dish for oil on a foot, its edge pinched to a spout on one side (+x) where the wick lies"""
+    v, t = lathe([(.036, 0), (.038, .004), (.026, .012), (.016, .020), (.014, .044), (.020, .054), (.034, .060), (.044, .070), (.046, .078), (.043, .079), (.038, .070), (.020, .066), (.0, .065)], 18)
+    a = np.arctan2(v[:, 2], v[:, 0])
+    up = step(.058, .078, v[:, 1]) * step(.012, .036, np.hypot(v[:, 0], v[:, 2]))
+    v[:, 0] += .020 * up * np.clip(np.cos(a), 0, 1) ** 5
+    v[:, 2] *= 1 - .62 * up * np.clip(np.cos(a), 0, 1) ** 1.5
+    v = rough(v, 40., .0016)
+    clay = Scan(scan('clay_fired-pot'), .9, .95, (1.04, .90, .76))
+
+    def paint(p, n):
+        a, r = np.arctan2(p[:, 2], p[:, 0]), np.hypot(p[:, 0], p[:, 2])
+        c = clay.at(a / 2.6, p[:, 1] / .16) * (.70 + .5 * N1.fbm(p * 90, 1., 3))[:, None]
+        oil = step(.060, .066, p[:, 1]) * step(.040, .030, r) * step(.3, .8, n[:, 1])
+        c = mix(c, hexc('#4a2c0c'), oil * .85)
+        soot = step(.034, .062, p[:, 0]) * step(.050, .070, p[:, 1])
+        return mix(c, hexc('#17100b'), soot * .85)
+    return v, t, paint
+
+
+TOOLS = {'Pin': pin, 'Trough': trough, 'Leaven': leaven, 'Lamp': lamp}
 
 
 def tools():
