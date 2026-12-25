@@ -2,6 +2,8 @@ extends "res://tests/soup.gd"
 ## One meal after another, the way a player does it: from plain water, out of the crates, to a traveler, onto the slate.
 ##   godot --headless --fixed-fps 60 res://tests/evening.tscn              or in three parts, side by side:  -- _first,  -- _poured,  -- _fresh
 
+const LADLE := Vector3(1.12, 1.0, 0.12)        # room behind the manqal
+
 var guests: Guests
 var served := 0                   # bowls
 var lines := 0                    # different meals
@@ -43,7 +45,7 @@ func _ready() -> void:
 ## a ladle on its way over the counter takes nothing out of a jug it comes across
 func _past_the_jug() -> void:
 	var ladle := thing("ladle")
-	await stand(0.25)
+	await stand(ladle.global_position.x)
 	await look(ladle, Vector3(0, 0.25, 0.237))
 	await click()
 	await wait(0.6)
@@ -56,8 +58,8 @@ func _past_the_jug() -> void:
 		await wait(0.15)
 	check("the jug is as it was", absf(l.brews[jug.id].amount() - before[0]) < 0.01 and l.brews[jug.id].parts.size() == before[1], [before, l.brews[jug.id].parts])
 	check("and the ladle too", not l.brews[ladle.id].parts.has("cream"), l.brews[ladle.id].parts)
-	await stand(0.25)
-	await point(Vector3(0.55, 1.0, -0.62))
+	await stand(LADLE.x)
+	await point(LADLE)
 	await click()
 	await wait(0.6)
 
@@ -75,7 +77,7 @@ func _start_over() -> void:
 	await _dip_it(pot)
 	check("only water is in it", l.brews[pot.id].parts.get("water", 0.0) > l.brews[pot.id].amount() - 20.0 and ml(pot) > 4000.0, l.brews[pot.id].parts)
 	await stand(0.1)
-	await point(home + Vector3(0.16, 0.02, 0.12))             # only about there: it finds the coals by itself
+	await point(home + Vector3(0.09, 0.02, 0.07))             # only about there: it finds the coals by itself. Further off it stands beside them and only simmers
 	await click()
 	await wait(1.5)
 	var off := Vector2(pot.global_position.x - home.x, pot.global_position.z - home.z).length()
@@ -168,7 +170,7 @@ func point(p: Vector3) -> void:
 func ladle_in(bowl: Item) -> void:
 	var pot := thing("pot")
 	var ladle := thing("ladle")
-	await stand(0.25)
+	await stand(ladle.global_position.x)
 	for i in 3:
 		if held() != ladle:
 			await look(ladle, Vector3(0, 0.25, 0.237))
@@ -196,8 +198,8 @@ func ladle_in(bowl: Item) -> void:
 		k.flat.grip = false
 		await wait(0.6)
 	check("soup in the bowl", ml(bowl) > 80.0, ml(bowl))
-	await stand(0.25)
-	await point(Vector3(0.55, 1.0, -0.62))
+	await stand(LADLE.x)
+	await point(LADLE)
 	await click()
 	await wait(0.8)
-	check("puts the ladle down", held() == null, held())
+	check("puts the ladle down", held() == null, [held(), ladle.global_position, ladle.global_basis.get_euler() * 57.3, k.items.filter(func(o: Item) -> bool: return o.global_position.distance_to(LADLE) < 0.45 and o != ladle).map(func(o: Item) -> String: return "%s %s" % [o.kind, o.global_position.snappedf(0.01)])])

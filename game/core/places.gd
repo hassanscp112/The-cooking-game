@@ -20,7 +20,7 @@ class_name Places
 const TABLES := {
 	back_right = [Vector2(-1.70, -2.72), 0.12],              # rice and dolma, with the clay stove at its outer end
 	back_left = [Vector2(2.40, -2.88), -0.22],               # mortar and cold food
-	block = [Vector2(1.26, -2.71), PI, Vector2(0.32, 0.34), "back_left"],       # the butcher's block: you stand between it and the counter, the manqal right behind you. The stream is close behind it
+	block = [Vector2(1.26, -2.56), PI, Vector2(0.32, 0.34), "back_left"],       # the butcher's block: you stand between it and the counter, the manqal right behind you. The baskets by the stream are close behind it
 	end_left = [Vector2(3.48, -0.42), PI / 2 - 0.04],        # flour, dough and noodles. You stand between it and the cart
 	end_right = [Vector2(-3.48, -0.42), 0.04 - PI / 2],      # the pantry, the same way round
 }

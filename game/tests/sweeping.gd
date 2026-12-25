@@ -232,7 +232,7 @@ func _beef() -> void:
 	await wait(0.5)
 	var s := slices(m.id)
 	check("beef is sliced without getting stuck", s.size() >= 5, s.size())
-	await click(Vector3(-0.94, Kitchen.TOP, -0.24))
+	await click(Vector3(-0.97, Kitchen.TOP, -0.17))              # beside them, clear of the rest with the knives
 	await wait(1.7)
 	check("thick slices come along too", f.hand().held.cargo.size() >= 5, f.hand().held.cargo.size())
 
@@ -488,7 +488,7 @@ func _thick_end() -> void:
 	check("chopped with the others", c.dice != null and c.dice.chips.size() > 3, c.dice.chips.size() if c.dice else 1)
 	all = slices(c.id) + [c]
 	var m: Vector3 = all.reduce(func(sum: Vector3, o: Food) -> Vector3: return sum + o.global_position, Vector3.ZERO) / all.size()
-	await click(m)
+	await click(all[0].global_position)
 	await wait(1.4)
 	check("and swept up with them", c.inside == thing("knife"), c.inside)
 

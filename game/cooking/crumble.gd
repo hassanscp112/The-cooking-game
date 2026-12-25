@@ -10,7 +10,7 @@ const CRUMB := 5.0e-6            # cubic metres: smaller than this it doesn't br
 const MANY := 36                 # pieces in one pot: from here on they only melt, for the weak phone's sake
 
 
-static func step(all: Morsels, soups: Liquids, dt: float) -> void:
+static func step(all: Morsels, soups: Node, dt: float) -> void:
 	var k := all.kitchen
 	var cuts := k.get_node_or_null("Cuts")
 	var count := {}

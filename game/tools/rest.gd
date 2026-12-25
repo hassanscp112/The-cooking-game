@@ -45,8 +45,9 @@ static func right_for(food: Food) -> String:
 	return "cleaver" if food.on_body or food.traits.has("bone") and food.volume() > BIG else "knife"
 
 
+## the counter's own tools only: the butcher's second knife stays on the butcher's block. See "Numbers" in the README
 static func belongs(it: Item) -> bool:
-	return it != null and PLACES.has(it.kind)
+	return it != null and PLACES.has(it.kind) and it.id < 7000
 
 
 func _ready() -> void:
@@ -79,7 +80,7 @@ func _ready() -> void:
 ## the tool of this kind, wherever it is
 func tool_of(kind: String) -> Item:
 	for it in kitchen.items:
-		if it.kind == kind:
+		if it.kind == kind and belongs(it):
 			return it
 	return null
 
