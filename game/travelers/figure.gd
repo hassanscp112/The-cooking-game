@@ -20,12 +20,12 @@ const KINDS := {
 	"beekeeper": {file = "beekeeper", kid = "kid_bee", behind = 0.14, arms = 0.16, back = 0.18, skirt = 0.21, thigh = 0.125, lap = 0.145, bottom = 0.105},
 	"hatter": {file = "hatter", behind = 0.18, tired = 0.5, belly = 0.05, arms = 0.17, back = 0.19, skirt = 0.23, thigh = 0.13, lap = 0.165, bottom = 0.105},
 	# the travelers' children: they only come along with a grown-up, see little.gd (tools/travelers/hooded/kids.py)
-	"kid_egg": {file = "kid_egg", child = true, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.095, -0.097)), face_wide = 0.150, arms = 0.13, back = 0.109, skirt = 0.121, thigh = 0.072, lap = 0.075, bottom = 0.063},
-	"kid_spoon": {file = "kid_spoon", child = true, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.106, -0.108)), face_wide = 0.166, arms = 0.13, back = 0.122, skirt = 0.134, thigh = 0.080, lap = 0.083, bottom = 0.070},
-	"kid_bee": {file = "kid_bee", child = true, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.102, -0.104)), face_wide = 0.161, arms = 0.13, back = 0.118, skirt = 0.130, thigh = 0.077, lap = 0.081, bottom = 0.068},
-	"kid_pot": {file = "kid_pot", child = true, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.109, -0.111)), face_wide = 0.170, arms = 0.13, back = 0.125, skirt = 0.139, thigh = 0.083, lap = 0.086, bottom = 0.073},
-	"kid_pillow": {file = "kid_pillow", child = true, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.101, -0.102)), face_wide = 0.158, arms = 0.13, back = 0.116, skirt = 0.128, thigh = 0.076, lap = 0.079, bottom = 0.067},
-	"kid_light": {file = "kid_light", child = true, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.111, -0.113)), face_wide = 0.173, arms = 0.13, back = 0.127, skirt = 0.141, thigh = 0.084, lap = 0.087, bottom = 0.074},
+	"kid_egg": {file = "kid_egg", child = true, top = 0.38, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.095, -0.097)), face_wide = 0.150, arms = 0.13, back = 0.109, skirt = 0.121, thigh = 0.072, lap = 0.075, bottom = 0.063},
+	"kid_spoon": {file = "kid_spoon", child = true, top = 0.33, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.106, -0.108)), face_wide = 0.166, arms = 0.13, back = 0.122, skirt = 0.134, thigh = 0.080, lap = 0.083, bottom = 0.070},
+	"kid_bee": {file = "kid_bee", child = true, top = 0.30, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.102, -0.104)), face_wide = 0.161, arms = 0.13, back = 0.118, skirt = 0.130, thigh = 0.077, lap = 0.081, bottom = 0.068},
+	"kid_pot": {file = "kid_pot", child = true, top = 0.40, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.109, -0.111)), face_wide = 0.170, arms = 0.13, back = 0.125, skirt = 0.139, thigh = 0.083, lap = 0.086, bottom = 0.073},
+	"kid_pillow": {file = "kid_pillow", child = true, top = 0.31, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.101, -0.102)), face_wide = 0.158, arms = 0.13, back = 0.116, skirt = 0.128, thigh = 0.076, lap = 0.079, bottom = 0.067},
+	"kid_light": {file = "kid_light", child = true, top = 0.31, face = Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.111, -0.113)), face_wide = 0.173, arms = 0.13, back = 0.127, skirt = 0.141, thigh = 0.084, lap = 0.087, bottom = 0.074},
 }
 const SLIM := Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.110, -0.112))      # the face in a hood of the usual size (tailor.py)
 ## what a kind may say about itself, and what counts when it says nothing (metres)
@@ -48,7 +48,8 @@ const USUAL := {
 	thigh = 0.150,                 # and of the thighs
 	helm = 0.10,                   # a helmet is lifted so high for drinking, a hand's width,
 	visor = 0.9,                   # and a visor opened so far, radians
-	child = false,                 # a small one, who never comes alone
+	child = false,                 # a small one, who never comes alone,
+	top = 0.33,                    # its hood ends so far above the head's joint: there a hand pats it
 	kid = "",                      # what its child looks like. Empty: any of them
 	visor_falls = 0.0,             # a loose visor is always open, but now and then it falls shut: to here
 }

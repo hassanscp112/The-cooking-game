@@ -1,0 +1,362 @@
+class_name Little
+extends Traveler
+## A traveler's child. It eats, thinks and shows it like a grown-up; what is different is only what comes from being small: it goes down
+## the road at its parent's hand, pulls itself up to see over the counter, its legs hang down from the log, and it can't sit still.
+## What a parent does with it is in traveler.gd, who brings one in guests.gd.
+
+const APART := 0.47                        # beside its parent on the road, metres
+const FAST := 3.4                          # keeps up with anybody
+const UP := 0.36                           # so high it hangs at the counter,
+const OVER := 0.50                         # and so high when it has to lie on it to reach something
+const NEAR := 0.44                         # which begins so far from where it hangs
+const SEAT := 0.31                         # its back is so far behind its feet when it sits
+
+var _free := true                          # doesn't hold its parent's hand
+
+
+func dress(figure: Skeleton3D, kind_: String) -> void:
+	super(figure, kind_)
+	dangles = true
+	behind = SEAT
+	hurry = 1.7
+
+
+## its seat is made for it, see Paths.small_seat()
+func belongs_on(number_: int, seat_: Dictionary) -> void:
+	seat_no = number_
+	seat_spot = seat_.duplicate()
+	log_under = seat_spot.get("log", {})
+
+
+func new_run() -> int:
+	led = Callable()
+	_free = true
+	swings = 1.0
+	return super()
+
+
+func _process(dt: float) -> void:
+	if climb > 0.0 and state not in ["ordering", "at_counter", "giving", "paying", "tasting"]:
+		climb = 0.0                                                  # something else came in between
+		shift = Vector3.ZERO
+	super(dt)
+
+
+func _with_parent(what: String) -> bool:
+	return is_instance_valid(parent) and parent.state == what
+
+
+# ------------------------------------------------------------ on the road
+
+func arrive(points: Array, slip := Callable(), sheet := Callable()) -> void:
+	var run := new_run()
+	state = "coming"
+	visible = true
+	if points and _with_parent("together") and parent.spot.distance_to(spot) < 1.5:
+		state = "together"
+		_goes_along(points)
+		if not await _until(func() -> bool: return left_to_go() < 0.9 or not _with_parent("together"), run): return
+		_lets_go()
+		points = [] if left_to_go() < 0.9 else points
+		state = "coming"
+	if slip.is_valid():
+		if not await _order(points, slip, sheet, run): return
+		points = []
+	see(func() -> Variant: return cook.call() if left_to_go() < 5.5 and cook.is_valid() else null)
+	walk(points + Paths.way(points[-1] if points else spot, seat_spot.stand) + [seat_spot.at], seat_spot.face)
+	if not await _arrived(run): return
+	await _take_seat(run)
+
+
+## the same way as its parent, only a step to the side
+static func beside(points: Array, from: Vector3, s: int) -> Array:
+	var out := []
+	var last := from
+	for i in points.size():
+		var p: Vector3 = points[i]
+		var d: Vector3 = (points[i + 1] if i + 1 < points.size() else p) - last
+		if d.length_squared() > 0.0001:
+			var a := yaw_to(d)
+			out.append(p + Vector3(cos(a), 0, -sin(a)) * Puppet.SIGN[s] * APART)
+		last = p
+	return out
+
+
+func _goes_along(points: Array) -> void:
+	walk(beside(points, parent.spot, hand))
+	led = _keeps_up
+	_free = false
+	hands[1 - hand].go(_in_its_hand, 0.35)
+	if hand == 1:
+		close.x = 0.75
+	else:
+		close.y = 0.75
+	see(null)
+
+
+func _lets_go() -> void:
+	led = Callable()
+	_free = true
+	hands_free(0.3)
+	if is_instance_valid(parent):
+		parent.hands[hand].go(parent.hang.bind(hand), 0.4)
+		if hand == 0:
+			parent.close.x = 0.35
+		else:
+			parent.close.y = 0.35
+
+
+func _keeps_up() -> float:
+	if not is_instance_valid(parent):
+		return pace
+	return clampf(parent.speed + ((parent.spot - spot).dot(dir(parent.yaw)) + 0.03) * 3.5, 0.0, FAST)
+
+
+func _in_its_hand() -> Transform3D:
+	var s := 1 - hand
+	if not is_instance_valid(parent):
+		return hang(s)
+	var k: float = Puppet.SIGN[s]
+	var along := Vector3(k * 0.35, 1.0, -0.15).normalized()
+	return grip(s, global_transform.affine_inverse() * parent.meet(hand) - along * 0.030, along, Vector3(k * 0.2, 0.1, -1))
+
+
+## home again. With its parent, when that one goes too
+func leave(way: Array) -> void:
+	var run := new_run()
+	state = "leaving"
+	breath = 1.0
+	lean = Vector3.ZERO
+	if eats == "bounce" and why and sitting == 0.0 and not await Moods.hop(self, run): return
+	if is_down() and not await _get_up(run): return
+	if _with_parent("leaving"):
+		var a := yaw_to(way[1] - way[0])
+		var there: Vector3 = way[0] + Vector3(cos(a), 0, -sin(a)) * Puppet.SIGN[hand] * APART
+		walk(_to(there), a)
+		if not await _arrived(run): return
+		_dark()
+		see(func() -> Variant: return parent.global_transform * parent.puppet.joint("head") if _with_parent("leaving") else null)
+		if not await _until(func() -> bool: return not _with_parent("leaving") or parent.sets_off, run): return
+		see(null)
+		if _with_parent("leaving"):
+			_goes_along(way.slice(1))
+			if not await rest(1.2, run): return
+			if cook.is_valid():                                          # looks back once more
+				see(cook)
+			if not await rest(1.6, run): return
+			see(null)
+		else:
+			walk(way)
+	else:
+		walk(_to(way[0]) + way.slice(1))
+	if not await _until(func() -> bool: return not walking(), run): return
+	_lets_go()
+	visible = false
+	state = "away"
+	gone.emit()
+
+
+# ------------------------------------------------------------ at the counter
+
+func _edge(s: int) -> Transform3D:
+	var p := global_transform.affine_inverse() * Vector3(global_position.x, COUNTER, 0.74)
+	return grip(s, p + Vector3(Puppet.SIGN[s] * 0.125, 0.026, 0.030), Vector3(-Puppet.SIGN[s] * 0.10, -0.12, -1), Vector3(0, -1, 0.1))
+
+
+## what it holds goes over the edge first
+func _bowl_up() -> Transform3D:
+	var c := puppet.joint("chest")
+	return Transform3D(Basis(), c + Vector3(0, 0.19, -0.23))
+
+
+func _paper_up() -> Transform3D:
+	var c := puppet.joint("chest")
+	return Transform3D(Basis(Vector3.RIGHT, 0.95) * _flat_sheet().basis, c + Vector3(0.09, 0.27, -0.20))
+
+
+func _up_to(place: Vector3, run: int) -> bool:
+	var both := not _holding and not is_instance_valid(_sheet) and state != "paying"
+	if _holding:
+		if is_instance_valid(_saucer):
+			_plate.go(func() -> Transform3D: return _bowl_up() * Transform3D(Basis(), Vector3(0, -0.02, 0)), 0.35)
+		else:
+			_bowl_way.go(_bowl_up, 0.35)
+	elif is_instance_valid(_sheet):
+		_sheet_way.go(_paper_up, 0.35)
+	shift = Vector3(0, -0.07, 0)                                     # into its knees,
+	tilt = Vector3(0.25, 0, 0)
+	if not await rest(0.32, run): return false
+	shift = Vector3.ZERO
+	var far := maxf(0.0, BEFORE - NEARER - place.z - NEAR)
+	climb = OVER if far > 0.0 else UP                                # and up, by its arms
+	if not _holding:
+		hands[1].go(_edge.bind(1), 0.26)
+		if both:
+			hands[0].go(_edge.bind(0), 0.26)
+		close = Vector2(0.55 if both else close.x, 0.55)
+	_hear("leather", puppet.joint("chest"), 0.7)
+	if not await rest(0.50, run): return false
+	tilt = Vector3.ZERO
+	shift = Vector3(0, 0, -minf(far, 0.22))
+	see(cook if cook.is_valid() and not _holding else look)          # aha!
+	return await rest(0.35, run)
+
+
+func _down_from(run: int) -> bool:
+	if climb == 0.0:
+		return true
+	if _holding:
+		if is_instance_valid(_saucer):
+			_plate.go(func() -> Transform3D: return _bowl_up() * Transform3D(Basis(), Vector3(0, -0.02, 0)), 0.35)
+			_bowl_way.go(_carry, 0.35)
+		else:
+			_bowl_way.go(_bowl_up, 0.35)
+		reaching = false
+		lean = Vector3.ZERO
+		if not await rest(0.40, run): return false
+	shift = Vector3.ZERO
+	climb = 0.0
+	return await rest(0.45, run)
+
+
+# ------------------------------------------------------------ on the log
+
+func sit(high: float, _secs := 0.0) -> void:
+	super(high, 0.60)
+
+
+func rise(_secs := 0.0) -> void:
+	super(0.50)
+
+
+## which side its parent sits on: 1 its right, -1 its left, 0 there is nobody
+func _parent_side() -> float:
+	if not is_instance_valid(parent) or parent.sitting < 0.9 or parent.spot.distance_to(spot) > 0.9:
+		return 0.0
+	return signf((global_transform.affine_inverse() * parent.global_position).x)
+
+
+func patted() -> void:
+	tilt = Vector3(-0.14, 0, 0.05 * _parent_side())
+	shrug = Vector2(0.05, 0.05)
+	await get_tree().create_timer(0.16).timeout
+	if state in ["waiting", "resting"]:
+		tilt = Vector3(0.08, 0, 0)
+		shrug = Vector2.ZERO
+
+
+## it can't sit still
+func _pass_time(run: int) -> void:
+	while await rest(_luck.randf_range(0.7, 1.8), run):
+		breath = 1.0
+		if waited > float(Figure.of(kind, "sleepy")) * LATE and state == "waiting":
+			await _doze(run)
+			return
+		var by := _parent_side()
+		match _luck.randi_range(0, 5):
+			0:                                                          # kicks its legs as high as they go
+				swings = 1.9
+				see(null)
+				tilt = Vector3(0.10, 0, 0.10)
+				if not await rest(1.6, run): return
+				tilt.z = -0.10
+				if not await rest(1.4, run): return
+				tilt = Vector3.ZERO
+			1:                                                          # is it ready? is it ready now?
+				see(cook if cook.is_valid() else null)
+				lean = Vector3(0.12, 0, 0.16)
+				shrug = Vector2(0.04, 0.04)
+				if not await rest(1.1, run): return
+				lean.z = -0.16
+				if not await rest(1.1, run): return
+				shrug = Vector2.ZERO
+				lean = Vector3.ZERO
+			2:                                                          # leans against its parent, and looks up at it
+				if by == 0.0:
+					continue
+				see(func() -> Variant: return parent.global_transform * parent.puppet.joint("head") if is_instance_valid(parent) else null)
+				lean = Vector3(0, 0, 0.20 * by)
+				swings = 0.5
+				if not await rest(_luck.randf_range(2.0, 3.2), run): return
+				lean = Vector3.ZERO
+				see(null)
+			3:                                                          # warms its hands like the big ones
+				see(fire)
+				lean = Vector3(0.16, 0, 0)
+				swings = 0.3
+				for s in 2:
+					hands[s].go(_to_fire.bind(s), 0.7, Vector3(0, 0.04, 0), 0.08 * s)
+				close = Vector2(0.0, 0.0)
+				if not await rest(_luck.randf_range(1.8, 2.8), run): return
+				lean = Vector3.ZERO
+				hands_free(0.7)
+			4:                                                          # there! over there! No, nothing
+				see(null)
+				var side := 1.0 if _luck.randf() < 0.5 else -1.0
+				tilt = Vector3(0.22, 0.9 * side, 0)
+				if not await rest(0.9, run): return
+				tilt = Vector3(0.05, -0.5 * side, 0)
+				if not await rest(0.7, run): return
+				tilt = Vector3.ZERO
+			5:                                                          # tugs at its parent's cloak
+				if by == 0.0:
+					continue
+				var s := 0 if by > 0.0 else 1
+				hands[s].go(_at_sleeve.bind(s), 0.4)
+				close = Vector2(0.8, close.y) if s == 0 else Vector2(close.x, 0.8)
+				see(func() -> Variant: return parent.global_transform * parent.puppet.joint("head") if is_instance_valid(parent) else null)
+				if not await rest(0.45, run): return
+				for i in 3:
+					pat = 0.05
+					if not await rest(0.12, run): return
+					pat = 0.0
+					if not await rest(0.14, run): return
+				hands_free(0.5)
+				if not await rest(0.6, run): return
+				see(null)
+		swings = 1.0
+
+
+func _at_sleeve(s: int) -> Transform3D:
+	if not is_instance_valid(parent):
+		return on_knee(s)
+	var k: float = Puppet.SIGN[s]
+	var e := global_transform.affine_inverse() * (parent.global_transform * parent.puppet.joint("elbow_" + Puppet.SIDES[1 - s]))
+	return grip(s, e + Vector3(-k * (0.085 + pat), -0.03 - pat * 0.6, -0.02), Vector3(k, 0.15, -0.35), Vector3(0, -0.4, -1))
+
+
+## fast asleep, against its parent if that sits there
+func _doze(run: int) -> void:
+	var by := _parent_side()
+	var side := by if by != 0.0 else 1.0
+	see(null)
+	hands_free(0.8)
+	swings = 0.4
+	tilt = Vector3(0.24, 0, 0)                                           # one big yawn
+	shrug = Vector2(0.06, 0.06)
+	if not await rest(1.1, run): return
+	shrug = Vector2.ZERO
+	tilt = Vector3(-0.30, 0, 0.10 * side)
+	if not await rest(1.2, run): return
+	tilt = Vector3(0.05, 0, 0)
+	if not await rest(0.6, run): return
+	lean = Vector3(0.04, 0, (0.34 if by != 0.0 else 0.10) * side)
+	tilt = Vector3(-0.30, 0, 0.30 * side)
+	swings = 0.0
+	if not await rest(1.0, run): return
+	asleep = true
+	face.say("asleep")
+	breath = 0.0
+	while run == _run:
+		_hear("snore", puppet.joint("head"), 0.45)
+		tilt.x = -0.26
+		shrug = Vector2(0.02, 0.02)
+		if not await rest(1.5, run): return
+		tilt.x = -0.32
+		shrug = Vector2(-0.018, -0.018)
+		if not await rest(1.9, run): return
+
+
+func _show(what: String) -> void:
+	super(what)
+	swings = {delighted = 2.2, pleased = 1.4, disgusted = 0.2, bitter = 0.2, burnt = 0.1, asleep = 0.0}.get(what, 0.7)

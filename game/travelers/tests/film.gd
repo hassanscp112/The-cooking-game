@@ -109,6 +109,8 @@ func _do(c: String) -> void:
 				await get_tree().create_timer(1.7).timeout
 		"who":                                          # who NAME: the next ones are of this kind (see figure.gd); alone: whoever
 			g.next_kind = w[1] if w.size() > 1 else ""
+		"kids":                                         # kids KIND ...: the next one brings these children along; alone: nobody
+			g.next_kids = Array(w.slice(1))
 		"visor":                                        # the first one's loose visor falls
 			first()._visor_falls(first().new_run())
 		"quiet":                                        # without fire and wind, to hear the rest
