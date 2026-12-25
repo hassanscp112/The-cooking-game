@@ -4,6 +4,9 @@ extends "res://tests/play.gd"
 ##   raw X Z GRAMS LONG [DEGREES] [slant|leaf|long N]    dough in its shape on the table, risen
 ##   loaves                                              the same in one line, for scripts with several players
 ##   the name "big" means the heaviest of them
+##   ocam X Y Z TX TY TZ FOV                             like cam, seen from the oven's floor
+##   lapse PICTURES EVERY                                a film in which time runs: one picture of so many
+##   fried X Z                                           a smashed patty straight from the iron
 ##   breads                                              how the breads are, one line each
 
 
@@ -47,6 +50,30 @@ func _do(c: String) -> void:
 		"known":                                            # no more pictures about how to move
 			for n in ["take", "score", "put", "slice", "roll", "pull"]:
 				main.kitchen.flat.done[n] = true
+		"ocam":
+			var room: Node3D = main.kitchen.get_node("Oven").room
+			var a := room.to_global(Vector3(float(w[1]), float(w[2]), float(w[3])))
+			var b := room.to_global(Vector3(float(w[4]), float(w[5]), float(w[6])))
+			await super("cam %f %f %f %f %f %f %s" % [a.x, a.y, a.z, b.x, b.y, b.z, w[7]])
+		"lapse":
+			for i in int(w[1]):
+				await super("film 1")
+				await get_tree().process_frame
+				await super("film 0")
+				for j in int(w[2]) - 1:
+					await get_tree().process_frame
+		"fried":
+			var k := main.kitchen
+			var p := k.make("patty", k.new_id(), Transform3D(Basis(Vector3.UP, 0.7), Vector3(float(w[1]), 0.885, float(w[2])))) as Patty
+			p.set_boss(k.me())
+			k.get_node("Burger")._mixed(p, Mix.new({beef = 80.0, tail_fat = 9.0}, 1.0, 0.6))
+			p.high = 0.0095
+			p.rag = 1.0
+			p.lace = 0.012
+			p.reshape()
+			p.warm = 1.0
+			p.look(1.0, PackedFloat32Array([0.6, 0.6, 0.6, 0.6, 0.6, 0.6]))
+			Morsels.at(k).tell(p, {done = 1.0, brown = 0.6, how = "pan", heat = 82.0})
 		"loaves":
 			var t: Dictionary = main.kitchen.get_node("Bakery").loaves.told()
 			for it in main.kitchen.items:

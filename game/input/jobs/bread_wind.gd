@@ -84,7 +84,7 @@ func _axes() -> Basis:
 ## the stick when so many metres of the rope are on it, in the world
 func _stick_at(q: float, up := 0.0) -> Transform3D:
 	var z := _coil.x + _coil.y * q / (_k * TAU)
-	var p := Vector3(_begins * (_s.long * 0.5 - q), BreadStick.THICK + 2.0 * _s.fat() * clampf(_s.shape(_s.long * 0.5 - q), 0.35, 1.0) + up, 0)
+	var p := Vector3(_begins * (_s.long * 0.5 - q), BreadStick.THICK + 2.0 * _s.fat() * clampf(_s.form.at(_s.long * 0.5 - q), 0.35, 1.0) + up, 0)
 	return _s.global_transform * Transform3D(_axes(), p - _z * z)
 
 

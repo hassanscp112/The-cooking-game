@@ -296,9 +296,8 @@ func _pose() -> Transform3D:
 	var way := _s.global_basis * Vector3(_drawn.x, 0, _drawn.y)
 	var v := f.cook.facing()
 	var easy := (v.x * f.hand().side * 0.60 + v.z * 0.80).normalized()       # there the hand hides nothing of the loaf
-	if way.dot(easy) < 0.0:
-		way = -way
-	way = way.normalized().lerp(easy, 0.75)
+	way = way.normalized()
+	way = easy * 0.75 + way * 0.25 * clampf(way.dot(easy) * 3.0, -1.0, 1.0)              # without a jump where it changes to the other end of the line
 	var z := (way.normalized() * cos(LEAN) + Vector3.UP * sin(LEAN)).normalized()
 	var x := Vector3.UP.cross(z).normalized()
 	var own := Basis(Quaternion(((e[1] as Vector3) - (e[0] as Vector3)).normalized(), Vector3.FORWARD))
