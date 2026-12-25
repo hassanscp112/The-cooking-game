@@ -101,7 +101,7 @@ func _lay_table() -> void:
 		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.40, TOP + 0.052, -0.64))],
 		["bowl", t.call(0.725, -0.30)], ["bowl", t.call(0.03, -0.60)],
 		["basket", t.call(-0.92, 0.16)], ["loaf_1", t.call(-1.00, 0.14, 20, 0.02)], ["loaf_2", t.call(-0.82, 0.18, 80, 0.02)],
-		["knife", Transform3D(Basis(Vector3.UP, PI + 0.16) * Basis(Vector3.BACK, PI / 2), Vector3(-0.72, TOP + 0.016, -0.52))],
+		["knife", ToolRest.home("knife")],
 	]
 	var bowls := [["bowl", t.call(0.84, 0.36, 30)], ["bowl", t.call(1.05, 0.41, 80)], ["bowl", t.call(1.26, 0.36, 10)]]
 	for k in 8:
@@ -122,6 +122,8 @@ func _lay_table() -> void:
 
 ## a whole new thing. Everybody has to do this with the same number
 func make(k: String, id: int, at: Transform3D) -> Item:
+	if by_id.has(id):                                        # two pieces of the kitchen count from the same number, see "Numbers" in the README
+		push_error("%d is a %s already, now it is a %s, too" % [id, by_id[id].kind, k])
 	var own: String = Cards.all.get(k, {}).get("own", "")
 	var it: Item = load(own).new() if own else Food.new() if Foods.has(k) else Item.new()
 	it.setup(k, id, at, self)

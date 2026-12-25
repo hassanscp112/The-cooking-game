@@ -4,8 +4,8 @@ extends Node3D
 ## Take it and after a moment the next one is there. Put a whole one back and it is part of the heap again.
 ## Like the crates of the pantry, for things that are no food to cut. The host decides when a new one comes and what number it has.
 
-const FIRST := 36000
-const LAST := 36999
+const FIRST := 37000
+const LAST := 37999
 const SOON := 0.35
 const RISES := 0.40
 
