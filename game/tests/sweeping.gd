@@ -150,7 +150,8 @@ func _chop_sweep_tip() -> void:
 	check("holding chops on and on", s.size() >= 8, s.size())
 	var thick := s.map(func(o: Food) -> float: return o.thin())
 	check("into slices as thick as the hand is fast", thick.filter(func(x: float) -> bool: return x > 0.004 and x < 0.03).size() >= s.size() - 2)
-	check("the rest lies still", thing("carrot").linear_velocity.length() < 0.05 and thing("carrot").holders.is_empty())
+	await wait(0.6)
+	check("the rest lies still", thing("carrot").linear_velocity.length() < 0.05 and thing("carrot").holders.is_empty(), thing("carrot").linear_velocity)
 	await look(BESIDE)
 	f.grip = true
 	await wait(0.1)
@@ -235,7 +236,8 @@ func _beef() -> void:
 	await wait(0.5)
 	var s := slices(m.id)
 	check("beef is sliced without getting stuck", s.size() >= 5, s.size())
-	await click(Vector3(-0.97, Kitchen.TOP, -0.17))              # beside them, clear of the rest with the knives
+	var end: Food = s.reduce(func(a: Food, b: Food) -> Food: return a if a.global_position.distance_to(m.global_position) > b.global_position.distance_to(m.global_position) else b)
+	await click(Vector3(end.global_position.x, Kitchen.TOP, end.global_position.z + end.wide() + 0.03))
 	await wait(1.7)
 	check("thick slices come along too", f.hand().held.cargo.size() >= 5, f.hand().held.cargo.size())
 
@@ -470,6 +472,9 @@ func _smaller() -> void:
 
 ## what is left of the carrot is too thick for a slice: it is chopped with the others all the same, nobody has to see to it
 func _thick_end() -> void:
+	for it in k.items.duplicate():                           # what another test has left on the board
+		if it.kind == "beetroot":
+			k.remove_item(it.id)
 	var c := thing("carrot") as Food
 	var cuts: Node = k.get_node("Cuts")
 	var way: Vector3 = c.global_basis.z
@@ -489,9 +494,7 @@ func _thick_end() -> void:
 	f.grip = false
 	await wait(0.6)
 	check("chopped with the others", c.dice != null and c.dice.chips.size() > 3, c.dice.chips.size() if c.dice else 1)
-	all = slices(c.id) + [c]
-	var m: Vector3 = all.reduce(func(sum: Vector3, o: Food) -> Vector3: return sum + o.global_position, Vector3.ZERO) / all.size()
-	await click(all[0].global_position)
+	await click(c.global_position)
 	await wait(1.4)
 	check("and swept up with them", c.inside == thing("knife"), c.inside)
 

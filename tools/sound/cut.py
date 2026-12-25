@@ -101,6 +101,10 @@ PART = {
             'fold': ('dough_knead/323769', 4, .40, -27, dict(gap=.04, long=True, low=90)),
             'flop': ('dough_knead/172489', 4, .30, -26, dict(high=4500)),
         }),
+    'cutting': dict(
+        PLACES={
+            'garlic': ('paper/164806', [(2.405, 2.74), (4.155, 4.42), (5.78, 6.08), (12.555, 12.88)], -25, dict(low=160, start=.002)),
+        }),
 }
 if ONLY:
     HITS, PIECES, PLACES, LOOPS, KIT = (PART[ONLY].get(k, {}) for k in ('HITS', 'PIECES', 'PLACES', 'LOOPS', 'KIT'))

@@ -319,6 +319,14 @@ func _do(c: String) -> void:
 					mq.coals.step(0.1)
 					mq.coals.step(0.15)
 					mq._cook(0.25)
+		"spit":                                             # spit SPEED [ANGLE]: it turns so fast, radians a second
+			var sp: Spit = main.kitchen.get_node("Spit")
+			sp.speed = float(w[1])
+			sp._runs = Spit.RUNS
+			if w.size() > 2:
+				sp.angle = float(w[2])
+		"roll":                                             # roll WHICH red|chicken|empty [S]: this roll of shawarma is new, and has turned over the fire for S seconds
+			main.kitchen.get_node("Shawarma").fresh_roll(int(w[1]), ["red", "chicken"].find(w[2]), float(w[3]) if w.size() > 3 else 61.0)
 		"coals":                                            # coals settled|full|empty: the manqal as after ten minutes, or filled but cold
 			var co: Coals = main.kitchen.get_node("Manqal").coals
 			if w[1] == "empty":
@@ -365,6 +373,9 @@ func _do(c: String) -> void:
 		"frames":                                           # frames 1, frames 0: every frame from here to there as jpg (run with --fixed-fps 24)
 			_film = w[1] == "1"
 			RenderingServer.render_loop_enabled = _film
+		"film":                                             # film 1, film 0: every frame from here to there as jpg (run with --fixed-fps 24). Only film: every frame is drawn from here on, for --write-movie
+			_film = w.size() > 1 and w[1] == "1"
+			RenderingServer.render_loop_enabled = _film or w.size() < 2
 		"trace":                                            # trace FILE: writes down every frame from here on (hand, left hand, view), for tests/smooth.py
 			_trace = FileAccess.open(out.path_join(w[1]), FileAccess.WRITE)
 		"mark":

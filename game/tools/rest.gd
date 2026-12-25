@@ -42,12 +42,17 @@ static func home(kind: String) -> Transform3D:
 
 ## which tool is for this food
 static func right_for(food: Food) -> String:
+	if food.traits.get("sheets", false) and food.volume() > BIG and not food.on_body:
+		return "long_knife"
 	return "cleaver" if food.on_body or food.traits.has("bone") and food.volume() > BIG else "knife"
 
 
-## the counter's own tools only: the butcher's second knife stays on the butcher's block. See "Numbers" in the README
+## The long knife that lies at the spit and the butcher's second knife are others: they belong there. Below 7000 is the counter's own
 static func belongs(it: Item) -> bool:
-	return it != null and PLACES.has(it.kind) and it.id < 7000
+	if it == null or not PLACES.has(it.kind):
+		return false
+	var number := int(PLACES[it.kind].number)
+	return it.id == number if number >= 0 else it.id < 7000
 
 
 func _ready() -> void:

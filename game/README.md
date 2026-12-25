@@ -40,7 +40,8 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `core/stride.gd` how a cook gets around: speed, slide, jump, bumping, how much the hands feel of it. All numbers stand at the top. The view itself never shakes.
 - `input/jobs/` one file per hand motion that is more than pour, stir or knead (see `input/hand_job.gd`). Bigger pieces of the kitchen (soup, cuts) are nodes of their own, see `PARTS` in `core/kitchen.gd`.
 - `core/item.gd` a held thing is exactly where the hand is and pushes nothing. What lies in a held vessel travels along as its cargo and slides out over the lip when it is tipped far enough.
-- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes.
+- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes. `part.gd` has the newer foods and what each does under the knife (`foods.gd` explains every word); garlic is smacked with the flat of the blade (`input/jobs/smash.gd`, `flakes.gd` is the paper that flies).
+- `tools/` the three knives and their rest: `rest.gd` says which one is right for which food (`right_for`), a click on the food or on the rest changes them. The kitchen knife (`input/jobs/cut.gd`, and `chop.gd` for a pile that gets smaller and smaller: `cutting/mincer.gd`), the cleaver for limbs and big bones (`cleave.gd`; a limb is a food with `on_body`, `joint` and `bone`), the long knife for big boneless meat (`slice_meat.gd`; raw sheets flip on to a stack for the spit, `cutting/sheets.gd`).
 - `pantry/` what never runs out: `pantry.gd` the crates (the host says when a new one comes up), `slate.gd` the slate with a line for every different meal served. New crates and chalk pictures come out of a `part.gd`, like everything else.
 - `cooking/` the rules all food shares, whoever cooks it. `larder.gd` one line per ingredient (tastes, cooking time, fat), `flavour.gd` how it tastes together, `browning.gd` and `heat.gd` fire, `morsels.gd` what each piece has been through (done, browned, salted), `dish.gd` the one summary of a bowl, plate, skewer or glass for whoever judges it.
 - `core/plugs.gd` how a new piece of the kitchen (tea, a grill ...) comes in without changing shared files: a folder of its own with a `part.gd` that names its node, cards, foods and liquids. Its hand motions are files in `input/jobs/` called after it.
@@ -67,7 +68,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 
 | Numbers | Whose |
 |---|---|
-| 0 to 6999 | what lies on the counter at the start |
+| 0 to 6999 | what lies on the counter at the start (6001 the cleaver, 6002 the long knife) |
 | 7000 to 34999 | new things, 7000 for each of the four players |
 | 35000 | tea |
 | 36000 | kebab |
@@ -88,7 +89,7 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | -1.70 to -1.32 | below 0.25 | tea: coals, kettle and teapot, six glasses on a tray, leaves, sugar and spices |
 | -1.46 to -1.14 | 0.29 to 0.55 | the slate |
 | -1.18 to -0.94 | -0.50 to -0.24 | the dough |
-| -0.90 to -0.62 | -0.74 to -0.34 | the knives (their rest is being built) |
+| -0.91 to -0.61 | -0.755 to -0.32 | the rest for the kitchen knife, the cleaver and the long knife (`tools/rest.gd`) |
 | -1.12 to -0.7 | -0.15 to 0.35 | rolling pin and bread basket |
 | -0.80 to -0.24 | -0.22 to 0.16 | free, to put down what you cut. Only tests lay a few vegetables there (`Kitchen.loose`), in the game they come out of the crates |
 | -0.6 to -0.2 | -0.75 to -0.2 | the board |
@@ -150,6 +151,10 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://travelers/tests/run.tscn -- _real_soup    # with the real soup, always alone
     godot --headless --fixed-fps 60 res://stations/tests/run.tscn   # the bodies of the side stations: heights, solid shapes, feet, lanterns, cost
     tests/taste_two.sh                                       # one tastes, both see the pictures in the steam; new ingredients come for both
+    godot --headless --fixed-fps 60 res://tests/tools.tscn   # the three knives: changing them, limbs off an animal, sheets off a big piece, hollow food
+    godot --headless --fixed-fps 60 res://tests/foods.tscn   # foods the knife does something of its own to: garlic is smashed
+    tests/garlic_two.sh                                      # three players and a smashed bulb of garlic
+    tests/tools_two.sh                                       # three players: a leg comes off, one changes tools, one comes late
     tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late
     tests/far_two.sh                                         # three players, over a pretended bad internet and Wi-Fi at once
     godot --headless --fixed-fps 60 res://cat/tests/cat.tscn # the kitten: comes along, makes room, is petted and fed, naps

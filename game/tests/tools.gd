@@ -7,7 +7,7 @@ var _off := []
 
 
 func _all() -> Array:
-	return [_take_and_swap, _thrown_down, _wrong_tool, _whole_leg, _through_the_bone, _big_ones, _by_finger_too, _hollow]
+	return [_take_and_swap, _thrown_down, _wrong_tool, _whole_leg, _through_the_bone, _big_ones, _by_finger_too, _hollow, _sheets, _to_the_last_sheet, _sheets_by_finger, _carving]
 
 
 func tool(kind: String) -> Item:
@@ -221,3 +221,140 @@ func _hollow() -> void:
 	check("sticks out of a ring come one by one", o.dice.chips.size() >= 6 and o.dice.chips.all(func(c: Dice.Chip) -> bool: return Dice.islands(c).size() == 1), o.dice.chips.size())
 	check("and weigh what the ring weighed", absf(o.dice.chips.reduce(func(sum: float, c: Dice.Chip) -> float: return sum + c.volume, 0.0) / o.volume() - 1.0) < 0.02)
 	_clear()
+
+
+func stacks() -> Array:
+	return k.items.filter(func(it: Item) -> bool: return it is Slices and it.id >= 7000 and it.id < 35000 or it is Slices and it.id >= 40000)
+
+
+func _meat(kind: String) -> Food:
+	for it in k.items.duplicate():
+		if it.id < 100 and it is Food:
+			it.shelve(true)
+			it.global_position.z += 40.0
+	for it in stacks():
+		k.remove_item(it.id)
+	return k.make(kind, k.new_id(), Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-0.40, Kitchen.TOP + 0.03, -0.47))) as Food
+
+
+func swipe_up(far: float, secs: float) -> void:
+	var t := 0.0
+	while t < secs:
+		var dt := get_process_delta_time()
+		f.drag += Vector2(0, far * dt / secs)
+		t += dt
+		await get_tree().process_frame
+
+
+func _far(o: Food) -> Vector3:
+	return o.global_position + Vector3(-0.10, 0.05, 0)
+
+
+## The long knife: held still, sheet after sheet comes off the end, and all of them land on one stack
+func _sheets() -> void:
+	var m := _meat("marinated_beef")
+	await wait(0.6)
+	var was := m.volume()
+	var along := m.lump.along(Vector3.BACK)
+	await click(tool("knife").global_position)
+	await wait(0.7)
+	await click(_far(m))
+	await wait(1.0)
+	check("a click on the big meat brings the long knife", f.hand().held == tool("long_knife") and m.cuts == 0, f.hand().held)
+	await click(_far(m))
+	await wait(1.6)
+	check("one click, one sheet", m.cuts == 1 and stacks().size() == 1 and stacks()[0].kinds.size() == 1, [m.cuts, stacks().size()])
+	await look(_far(m))
+	f.grip = true
+	await wait(4.0)
+	f.grip = false
+	await wait(1.4)
+	var n := m.cuts
+	check("held, one after the other, by itself", n >= 8 and n <= 12, n)
+	check("all on one stack", stacks().size() == 1 and stacks()[0].kinds.size() == n, stacks().map(func(s: Slices) -> int: return s.kinds.size()))
+	check("nothing is left in the air or on the board", k.get_node("Cuts").sheets.flying() == 0 and k.items.filter(func(it: Item) -> bool: return it is Food and it.root == m.id).size() == 1)
+	var now := m.lump.along(Vector3.BACK)
+	var thick := ((along.y - along.x) - (now.y - now.x)) / n
+	check("and they are thin", thick > 0.006 and thick < 0.011, "%.1f mm" % (thick * 1000))
+	var on: Slices = stacks()[0]
+	check("the stack stands on the table beside the board", absf(on.global_position.y - Kitchen.TOP) < 0.02 and on.global_position.distance_to(m.global_position) < 0.6, on.global_position)
+	check("lighter by what was cut off", m.volume() < was * 0.9)
+	await click(ToolRest.home("long_knife").origin)
+	await wait(0.8)
+	await click(on.global_position + Vector3(0, 0.05, 0))
+	await wait(1.2)
+	check("the stack goes into both hands", f.hand().held == on, f.hand().held)
+	await click(Vector3(-0.45, Kitchen.TOP, 0.18))
+	await wait(1.0)
+	check("and stands wherever one puts it", on.holders.is_empty() and absf(on.global_position.y - Kitchen.TOP) < 0.02, on.global_position)
+	_clear_meat()
+
+
+func _clear_meat() -> void:
+	for it in k.items.duplicate():
+		if it is Slices and it in stacks() or it is Food and (it.kind.begins_with("marinated") or it.kind == "limb"):
+			k.remove_item(it.id)
+	_clear()
+	k.tidy()
+	await wait(0.6)
+
+
+## the whole piece, to and fro for speed: full stacks and nothing left over
+func _to_the_last_sheet() -> void:
+	var m := _meat("marinated_chicken")
+	var id := m.id
+	await wait(0.6)
+	await click(tool("long_knife").global_position)
+	await wait(0.7)
+	await look(_far(m))
+	f.grip = true
+	var t := 0.0
+	while k.thing(id) and t < 25.0:
+		await swipe_up(0.16 * (1 if int(t / 0.3) % 2 == 0 else -1), 0.3)
+		t += 0.3
+	f.grip = false
+	await wait(1.6)
+	var got := stacks().map(func(s: Slices) -> int: return s.kinds.size())
+	var sum: int = got.reduce(func(a: int, b: int) -> int: return a + b, 0)
+	check("a whole piece is gone, down to the last sheet", k.thing(id) == null, "after %.1f s" % t)
+	check("in two full stacks", got.size() == 2 and got.max() == Slices.MOST and sum >= 28, got)
+	check("of chicken", stacks().all(func(s: Slices) -> bool: return Array(s.kinds).all(func(x: int) -> bool: return x == Roll.CHICKEN)))
+	var a: Vector3 = stacks()[0].global_position
+	check("they don't stand in each other", got.size() < 2 or a.distance_to(stacks()[1].global_position) > 0.25, got.size())
+	check("sawing makes it fast", t < 14.0, "%.1f s" % t)
+	_clear_meat()
+
+
+func _sheets_by_finger() -> void:
+	f.by_finger = true
+	f.at = f.view_size * 0.5
+	var m := _meat("marinated_beef")
+	await wait(0.6)
+	await click(tool("long_knife").global_position)
+	await wait(0.8)
+	await look(_far(m))
+	f.grip = true
+	await wait(3.0)
+	f.grip = false
+	await wait(1.4)
+	check("a finger held on it does the same", m.cuts >= 5 and stacks().size() == 1 and stacks()[0].kinds.size() == m.cuts, m.cuts)
+	f.by_finger = false
+	_clear_meat()
+
+
+## roasted meat is carved: the slices stay food and lie on the board
+func _carving() -> void:
+	var m := _meat("marinated_beef")
+	m.set_cooked(1.0)
+	await wait(0.6)
+	await click(tool("long_knife").global_position)
+	await wait(0.7)
+	await look(_far(m))
+	f.grip = true
+	await wait(2.0)
+	f.grip = false
+	await wait(1.4)
+	var off := k.items.filter(func(it: Item) -> bool: return it is Food and it.root == m.id and it != m)
+	check("roasted meat falls in slices that stay food", m.cuts >= 3 and off.size() == m.cuts and stacks().is_empty(), [m.cuts, off.size(), stacks().size()])
+	check("they lie on the table", off.all(func(o: Food) -> bool: return o.global_position.y > Kitchen.TOP and o.global_position.y < Kitchen.TOP + 0.2))
+	_clear_meat()

@@ -5,9 +5,9 @@
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { timeout 60 godot --headless --max-fps 60 res://tests/beast_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "start; beast; until 2; wait 2; on cleaver .3; click; wait .9; on limb#1 .3 0 .04 .05; wait .5; click; wait 1.4; on limb#0 .3 0 .04 .2; wait .5; click; wait 1.4; until 3; wait 1.5; to -.25 1 .1 .4; click; wait 2.5; foods; tools; wait 3" a &
+play "start; beast; until 2; wait 2; on cleaver .3; click; wait .9; on limb#1 .3 0 .04 .05; wait .5; see; click; wait 1.4; on limb#0 .3 0 .04 .2; wait .5; see; click; wait 1.4; until 3; wait 1.5; to -.25 1 .1 .4; click; wait 2.5; foods; tools; wait 3" a &
 sleep 0.5
-play "beast; wait 1; join 127.0.0.1; until 2; go -.95 -1.05; wait .5; on knife .3; wait .3; click; wait 1; to .3 1 -.52 .3; wait .3; click; until 3; wait 4; foods; tools; wait 3" b &
+play "beast; wait 1; join 127.0.0.1; until 2; go -.95 -1.05; wait .5; on knife .3; wait .3; click; wait 1; on long_knife#0 .3; wait .3; see; click; wait 1; see; to -.70 1.03 -.45 .3; wait .3; click; wait 1; see; until 3; wait 4; foods; tools; wait 3" b &
 sleep 0.5
 play "beast; wait 12; join 127.0.0.1; until 3; wait 3.5; foods; tools; wait 2" c &
 wait
@@ -36,4 +36,4 @@ off = [v for i, v in t[0].items() if i in range(6901, 6905) and v[0][-1] == "off
 print("%d things, %d parts of the animal, %d differences, at most %.3f m apart" % (len(t[0]), len(limbs), bad, far))
 sys.exit(0 if bad == 0 and len(limbs) == 10 and far < 0.03 else "The tables are different.")
 P
-r=$?; [ $r -ne 0 ] && tail -n 12 "$T"/?; rm -r "$T"; exit $r
+r=$?; [ $r -ne 0 ] && grep -E "^(TOOL|SEE)|limb" "$T"/?; rm -r "$T"; exit $r

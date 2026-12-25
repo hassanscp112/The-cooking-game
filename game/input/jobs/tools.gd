@@ -37,7 +37,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if hit.collider == rest.body:
 		return held
 	var food := it as Food
-	if food and food.holders.is_empty() and food.inside == null and (held.kind == "cleaver" or held.kind == "knife" and ToolRest.right_for(food) != "knife"):
+	if food and food.holders.is_empty() and food.inside == null and (held.kind != "knife" or ToolRest.right_for(food) != "knife"):
 		var right := rest.tool_of(ToolRest.right_for(food))
 		if right and right != held and right.holders.is_empty() and right.inside == null:
 			_far = not f._near(right.global_position)

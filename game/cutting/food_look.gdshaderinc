@@ -10,6 +10,7 @@ uniform bool profile = false;           // the inside is a picture of the middle
 uniform float leaf = 9.0;               // green stalk from here on
 uniform float dots = 128.0;             // how wide the picture of the inside is
 uniform float juice = 0.3;
+uniform bool peeled = false;            // out of its paper, like a clove of garlic: its own skin is below right on the picture, five times round
 
 uniform vec3 middle = vec3(0.0);        // this piece's own zero point in the whole food
 uniform float cooked = 0.0;             // 0 raw .. 1 done
@@ -34,6 +35,9 @@ uniform vec4 blade = vec4(0.0);         // normal of the cut, pointing to this p
 uniform vec4 edge = vec4(0.0);          // the way up from the edge; w: how high the edge is
 uniform float gape = 0.0;               // metres for every metre above the edge
 uniform float gape_most = 0.004;
+uniform float limp = 0.0;               // a thin sheet folds over to the blade's side while it is cut: radians for every metre above the edge
+uniform float hang = 0.0;               // it hangs over something with its middle: how much it bends, one over metres. Less than 0: its ends stand up
+uniform vec4 across = vec4(0.0);        // w: where that middle is, along edge.xyz
 
 uniform float lit = 0.0;                // what you aim at catches light
 uniform vec4 mark = vec4(0.0);          // where the next cut will go: normal, and where along it
@@ -113,6 +117,20 @@ void vertex() {
 		float up = max(dot(place, edge.xyz) - edge.w, 0.0);
 		VERTEX += blade.xyz * min(up * gape, gape_most);
 	}
+	if (limp != 0.0) {                                      // it winds round a circle that gets smaller the deeper the blade is
+		float up = max(dot(place, edge.xyz) - edge.w, 0.0);
+		float off = dot(place, blade.xyz) - blade.w;
+		float a = up * limp;
+		VERTEX += edge.xyz * (sin(a) / limp - off * sin(a) - up) + blade.xyz * ((1.0 - cos(a)) / limp + off * cos(a) - off);
+		vec2 n = vec2(dot(NORMAL, edge.xyz), dot(NORMAL, blade.xyz));
+		NORMAL += edge.xyz * (n.x * cos(a) - n.y * sin(a) - n.x) + blade.xyz * (n.x * sin(a) + n.y * cos(a) - n.y);
+	}
+	if (hang != 0.0) {
+		float up = dot(place, edge.xyz) - across.w;
+		float a = up * hang;
+		VERTEX += blade.xyz * 0.5 * a * up - edge.xyz * a * a * up / 6.0;
+		NORMAL = normalize(NORMAL + blade.xyz * a * dot(NORMAL, edge.xyz) - edge.xyz * a * dot(NORMAL, blade.xyz));
+	}
 }
 
 vec3 inside(vec3 p) {
@@ -140,7 +158,8 @@ void fragment() {
 		c = lies && place.z > leaf ? texture(paint, vec2(0.62, 0.62)).rgb * 1.3 : inside(place);
 		shine = max(shine, juice);
 	} else {
-		c = texture(paint, UV).rgb;
+		c = texture(paint, peeled ? vec2(0.512 + 0.476 * fract(UV.x * 5.0), 0.512 + 0.948 * UV.y) : UV).rgb;
+		shine = max(shine, peeled ? 0.35 : 0.0);
 	}
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
 	c = mix(c, mix(c * done_tint, done * (UV.x < -0.5 ? 1.1 : 1.0), browns), cooked);
