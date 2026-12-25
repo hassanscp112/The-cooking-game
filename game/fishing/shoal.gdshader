@@ -21,8 +21,7 @@ void fragment() {
 	float x = abs(p.x - side) / long;
 	float body = 0.125 * pow(max(sin(3.1416 * clamp(t / 0.86, 0.0, 1.0)), 0.0), 0.62) * mix(1.0, 0.72, t);
 	float fin = smoothstep(0.76, 1.0, t) * 0.17 * step(t, 1.0) - smoothstep(0.90, 1.0, t) * 0.10 * step(x, 0.05);
-	float arms = 0.165 * step(0.0, t - 0.26 - x * 1.5) * step(t - 0.30 - x * 1.9, 0.0);      // two small fins, laid back along its sides: never straight out
-	float in_it = step(x, max(max(body, fin), arms)) * step(0.0, t) * step(t, 1.0);
+	float in_it = step(x, max(body, fin)) * step(0.0, t) * step(t, 1.0);
 	float along = pow(1.0 - clamp((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).y, 0.0, 1.0), 1.4);
 	ALBEDO = dark;
 	ALPHA = in_it * own.w * (1.0 - 0.45 * along);

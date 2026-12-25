@@ -57,6 +57,7 @@ func _ready() -> void:
 		r.colour(Catch.HOODS[i])
 		r.shelve(true)
 		rods.append(r)
+	_first.call_deferred()
 	var b := Bucket.new()                                    # one that belongs to the pond
 	b.setup("bucket", FIRST + 9, _beside(0.75, -1.25), kitchen)
 	kitchen.add_item(b)
@@ -139,6 +140,31 @@ func _stand() -> void:
 	add_child(m)
 
 
+## Where hazel grows (whatever is in the group "hazel"), the first rod is there from the start and the others are made by hand.
+## In a forest without it all four stand there
+func _first() -> void:
+	if get_tree().get_nodes_in_group("hazel").is_empty():
+		return
+	for i in range(1, RODS):
+		if rods[i].wound >= 1.0 and not rods[i].own_made:
+			rods[i].make(-1.0)
+
+
+## the fork somebody looks at, if it is one that `fits`
+func fork_at(eye: Vector3, way: Vector3, fits: Callable) -> FishingRod:
+	var best: FishingRod = null
+	var near := 0.22
+	for r in rods:
+		if not fits.call(r):
+			continue
+		var a: Vector3 = r.home.origin
+		var p := Geometry3D.get_closest_points_between_segments(eye, eye + way * 2.6, a, r.home * Vector3(0, 0, -1.2))
+		if p[0].distance_to(p[1]) < near:
+			near = p[0].distance_to(p[1])
+			best = r
+	return best
+
+
 func rod(id: int) -> FishingRod:
 	var i := id - FIRST
 	return rods[i] if i >= 0 and i < rods.size() else null
@@ -204,7 +230,7 @@ func _hear(what: String, a: Array) -> void:
 
 signal step(what: String, a: Array)      # after each of them; for the tests, and for whoever wants to know what was caught
 
-const FREE := ["unhood", "hold_on", "slap", "bait"]      # steps anybody may tell about a thing that isn't theirs
+const FREE := ["stick", "wind", "unhood", "hold_on", "slap", "bait"]      # steps anybody may tell about a thing that isn't theirs
 
 
 func _step(what: String, a: Array) -> void:
@@ -212,6 +238,20 @@ func _step(what: String, a: Array) -> void:
 	var r := rod(a[0])
 	var c := kitchen.thing(a[0]) as Catch
 	match what:
+		"stick":
+			if r.wound < 0.0:
+				r.own_made = true
+				r.shelve(true)
+				r.make(0.0)
+			kitchen.remove_item(a[1])
+			Sfx.play("wood", r.home.origin, 0.6, 1.2)
+		"wind":
+			if r.wound >= 0.0 and r.wound < 1.0:
+				r.make(minf(1.0, r.wound + clampf(a[1], 0.0, 0.4)))
+				Sfx.play("soft", r.home * Vector3(0, 0, -0.8), 0.25, 1.5)
+				if r.wound >= 1.0:                                # its float and its hood drop down on the line
+					r.line.push(Vector3.UP * 1.5)
+					Sfx.play("puff", r.home * Vector3(0, 0, -1.9), 0.6, 1.3)
 		"cast":
 			r.on_cast(a[1], a[2])
 		"tug":
@@ -496,12 +536,16 @@ func _swam(c: Catch) -> void:
 # ---------------------------------------------------------------- friends who come later
 
 func pack() -> Dictionary:
-	return {fish = shoal.news()} if shoal else {}
+	return {fish = shoal.news(), rods = rods.map(func(r: FishingRod) -> Array: return [r.wound, r.own_made])} if shoal else {}
 
 
 func unpack(w: Dictionary) -> void:
 	if shoal and w.has("fish"):
 		shoal.hear(w.fish, true)
+	if shoal and w.has("rods"):
+		for i in rods.size():
+			rods[i].own_made = w.rods[i][1]
+			rods[i].make(w.rods[i][0])
 	for o in kitchen.items:
 		if o is Catch:
 			o.fishing = self

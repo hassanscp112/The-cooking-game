@@ -20,7 +20,7 @@ lum = lambda c: c @ [.3, .59, .11]
 lerp = lambda a, b, t: np.asarray(a, float) * (1 - t) + np.asarray(b, float) * t
 noise = Noise(5)
 # where each thing lives in the picture: x0, y0, x1, y1
-AT = dict(rod=(0, 0, 256, 48), hood=(0, 48, 144, 192), inner=(144, 48, 208, 112), float=(144, 112, 208, 176), cord=(208, 48, 256, 80), willow=(208, 80, 256, 112), bead=(208, 112, 256, 144), weed=(0, 192, 64, 256), crumbs=(64, 192, 128, 256),
+AT = dict(rod=(0, 0, 256, 48), hood=(0, 48, 144, 192), inner=(144, 48, 208, 112), float=(144, 112, 208, 176), cord=(208, 48, 256, 80), willow=(208, 80, 256, 112), bead=(208, 112, 256, 144), weed=(0, 192, 64, 256), leaf=(160, 192, 224, 256), crumbs=(64, 192, 128, 256),
           bark=(256, 0, 512, 128), top=(256, 128, 384, 256), wood=(384, 128, 512, 256), helmet=(0, 256, 256, 448), dark=(128, 192, 160, 224))
 sheet = np.zeros((S, S, 3))
 glb = Glb()
@@ -132,6 +132,32 @@ tip = P[-1][0]
 loops = [tip + [np.cos(b) * .008, np.sin(b) * .008, .02 + .004 * b] for b in np.arange(0, 12.6, 1.05)]      # cord wound round the end
 rod.tube(loops, .0032, 'cord', 4)
 rod.write('Rod')
+
+# the same stick as it comes out of the forest: a few twigs with leaves still on it. And the cord a cook winds round it
+o = Loft()
+o.skin(P, 'rod', turn=True)
+def leaf(o, at, way, up, l=.115):
+    way, up = np.asarray(way, float), np.asarray(up, float)
+    way = way / np.linalg.norm(way)
+    side = np.cross(way, up)
+    side /= np.linalg.norm(side)
+    up = np.cross(side, way)
+    row = lambda q, w, h: np.array([at + way * l * q - side * w * l + up * h * l, at + way * l * q + up * (h - .12) * l, at + way * l * q + side * w * l + up * h * l])
+    o.skin([row(0, .03, 0), row(.35, .38, .05), row(.70, .30, .02), row(1.0, .02, -.12)], 'leaf')
+
+
+for z, a, l in ((-.55, .6, .20), (-.92, 3.4, .26), (-1.22, 1.9, .24), (-1.50, 5.2, .20), (-1.74, 2.8, .16), (-1.92, .9, .12)):
+    out_ = np.array([np.cos(a), np.sin(a), 0])
+    p0 = np.array([0, 0, z])
+    end = p0 + out_ * l * .62 + [0, 0, -l * .75]
+    o.tube([p0, p0 + out_ * l * .30 + [0, 0, -l * .22], end], [.0055, .0042, .002], 'rod', 4)
+    leaf(o, end, out_ * .5 + [0, 0, -1], [-np.sin(a), np.cos(a), .3])
+    leaf(o, p0 + out_ * l * .30 + [0, 0, -l * .22], out_ + [0, 0, .1], [.2, .3, -1.], .092)
+o.write('Stick')
+o = Loft()
+loops = [[np.cos(b) * .0165, np.sin(b) * .0165, -.0075 * b / (2 * np.pi)] for b in np.linspace(0, 2 * np.pi * 9, 63)]      # nine turns towards the tip, z = 0 is where they begin
+o.tube(loops, .0034, 'cord', 4)
+o.write('Wrap')
 u, v = grid('rod')
 bark, bare = small(grade(read(folder('bark_dark-smooth')), .8, 1.25, (1.10, .95, .78)), T), small(grade(read(folder('wood_beam-rough')), .85, 1.15, (1.08, .95, .74)), T)
 pick = lambda c, x, y: c[(np.asarray(y) * T).astype(int) % T, (np.asarray(x) * T).astype(int) % T]
@@ -328,6 +354,10 @@ g = noise(np.stack([u * 22, v * 22, 0 * u], -1))
 put('crumbs', hexc('#cfc4ae') * (.55 + .75 * g)[..., None])             # pale: it takes the colour of what was thrown in
 u, v = grid('weed')
 put('weed', hexc('#3f4a22') * (.6 + .7 * noise(np.stack([u * 9, v * 30, 0 * u], -1)))[..., None])
+u, v = grid('leaf')                                                     # hazel in autumn: yellow, green along the veins
+vein = np.minimum(np.abs(u - .5) * 3, np.abs(((v * 6 + np.abs(u - .5) * 3) % 1) - .5) * 2.4)
+k_ = (step(.05, .8, vein) * (.4 + .6 * noise(np.stack([u * 4, v * 4, 0 * u], -1))))[..., None]
+put('leaf', hexc('#5d6426') * (1 - k_) + hexc('#a87f2c') * k_)
 u, v = grid('dark')
 put('dark', np.zeros(u.shape + (3,)) + hexc('#0b0a09'))
 u, v = grid('helmet')

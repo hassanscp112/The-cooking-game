@@ -4,13 +4,16 @@ extends RefCounted
 const TACKLE := "res://fishing/art/tackle.glb"
 const BODY := "res://seafood/art/fish.glb"                     # the seafood part's fish: the same body goes into the pan later
 
+const ROD := {model = "Rod", file = TACKLE, own = "res://fishing/rod.gd", mass = 0.6, sound = "wood", two = true,
+	solid = [{bar = Vector3(0, 0, 0.40), to = Vector3(0, 0, -1.0), r = 0.014}, {bar = Vector3(0, 0, -1.0), to = Vector3(0, 0, -2.0), r = 0.008}],
+	grips = [{bar = Vector3(0, 0, 0.03), to = Vector3(0, 0, -0.03), r = 0.0165, back = Vector3(1.0, 0.35, 0), diag = 30.0},
+		{bar = Vector3(0, 0, 0.35), to = Vector3(0, 0, 0.29), r = 0.0175, back = Vector3(1.0, 0.2, 0), diag = 24.0}]}
+
 var title := "Fishing"
 var node := "res://fishing/fishing.gd"
 var cards := {
-	rod = {model = "Rod", file = TACKLE, own = "res://fishing/rod.gd", mass = 0.6, sound = "wood", two = true,
-		solid = [{bar = Vector3(0, 0, 0.40), to = Vector3(0, 0, -1.0), r = 0.014}, {bar = Vector3(0, 0, -1.0), to = Vector3(0, 0, -2.0), r = 0.008}],
-		grips = [{bar = Vector3(0, 0, 0.03), to = Vector3(0, 0, -0.03), r = 0.0165, back = Vector3(1.0, 0.35, 0), diag = 30.0},
-			{bar = Vector3(0, 0, 0.35), to = Vector3(0, 0, 0.29), r = 0.0175, back = Vector3(1.0, 0.2, 0), diag = 24.0}]},
+	rod = ROD,
+	hazel_stick = {model = "Stick", file = TACKLE, own = "res://fishing/hazel_stick.gd", mass = 0.6, sound = "wood", two = true, solid = ROD.solid, grips = ROD.grips},
 	bait_bowl = {model = "Bait_Bowl", file = TACKLE, own = "res://fishing/bait_bowl.gd", mass = 0.4, sound = "wood", solid = [{wall = [[0.046, 0.013], [0.074, 0.033], [0.086, 0.054]], thick = 0.006, floor = 0.012}], grips = [{rim = 0.090, y = 0.040}]},
 	used_hood = _hood("Hood_Shut", 0.42, 0.05, "soft"), used_helmet = _hood("Helmet", 1.0, 2.0, "iron"),
 	catch_small = _fish("Fish_Small", 0.12, 0.14), catch_middle = _fish("Fish_Middle", 0.9, 0.28), catch_big = _fish("Fish_Big", 2.6, 0.42), catch_old = _fish("Fish_Big", 9.0, 1.05),

@@ -110,6 +110,25 @@ func _do(c: String) -> void:
 			while _last != w[1] and t < float(w[2]):
 				await get_tree().process_frame
 				t += get_process_delta_time()
+		"stick":                                            # stick N: one out of the forest in your hands, before the empty fork N
+			var r := part.rods[int(w[1])]
+			var me := main.kitchen.my_cook()
+			var back := r.home.basis.y * Vector3(1, 0, 1)
+			me.place = Vector2(r.home.origin.x, r.home.origin.z) + Vector2(back.x, back.z).normalized() * 0.95
+			f.look_to(r.home * Vector3(0, 0, -0.3))
+			if w.size() < 3:
+				var one := main.kitchen.make("hazel_stick", main.kitchen.new_id(), Transform3D(me.facing(), me.head + me.facing() * Vector3(0.2, -0.5, -0.5)))
+				one.set_boss(main.kitchen.me())
+				await _do("wait 0.1")
+				f._spot = Vector3.INF
+				f._start_take(one)
+			await _do("wait 0.6")
+			print("JOB ", f.job)
+		"made":
+			print("MADE ", part.rods.map(func(r: FishingRod) -> String: return "%.2f%s" % [r.wound, "*" if r.own_made else ""]))
+		"bare":                                             # as if hazel grew in this forest: only the first rod is there
+			for i in range(1, Fishing.RODS):
+				part.rods[i].make(-1.0)
 		"port":                                             # the host writes down which port it got, so several tests can run at once
 			FileAccess.open(out.path_join("port"), FileAccess.WRITE).store_string(str(Net.port))
 		"meet":                                             # and a friend waits for that and joins

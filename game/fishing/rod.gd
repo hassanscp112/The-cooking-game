@@ -17,6 +17,8 @@ var bait := ""
 var fishing: Fishing
 var line := FishLine.new()
 var bob: MeshInstance3D
+var wrap: MeshInstance3D         # the cord a cook has wound round the stick
+var wound := 1.0                 # 1: a rod. Less: a stick in its fork that somebody still winds a line round. Under 0: an empty fork
 var hood: MeshInstance3D
 var tint := Color("a0523c")
 var float_at := Vector3.ZERO     # on the water
@@ -63,6 +65,29 @@ func _dress() -> void:
 	add_child(line)
 	bob = _piece("Float")
 	hood = _piece("Hood_Open")
+	wrap = Paint.part(card.file, "Wrap")
+	wrap.material_override = Paint.mat("res://fishing/art/tackle.png")
+	wrap.position.z = -0.80
+	add_child(wrap)
+	make(wound)
+
+
+## how far it is made
+func make(much: float) -> void:
+	wound = much
+	visible = wound >= 0.0
+	wrap.visible = own_made and wound > 0.0
+	wrap.scale.z = clampf(wound, 0.05, 1.0)
+	settle()
+
+
+var own_made := false            # out of a stick from the forest
+
+
+func settle() -> void:
+	super()
+	if wound < 1.0:                                          # the pointer finds the fork, and nobody can take it yet
+		collision_layer = 0
 
 
 func _piece(what: String) -> MeshInstance3D:
@@ -102,6 +127,12 @@ func tip(t := drawn()) -> Vector3:
 func _process(dt: float) -> void:
 	if fishing == null or dt <= 0.0:
 		return
+	if wound < 1.0:
+		line.visible = false
+		bob.visible = false
+		hood.visible = false
+		return
+	line.visible = true
 	var t := drawn()
 	var stiff := t * Vector3(0, 0, -LONG)
 	if _stiff == Vector3.INF or stiff.distance_to(_stiff) > 2.5:
