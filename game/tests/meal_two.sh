@@ -10,7 +10,7 @@ play() { timeout 100 godot --headless --max-fps 60 res://tests/soup_play.tscn --
 POT="go 0 -1.05; on pot .3 0 .14 0"
 tap() { echo "touch_on 1 $1 $2; wait .08; lift_finger 1"; }
 # mouse
-play "start; ladle; heat pot 98; until 2; wait 1;
+play "start; heat pot 98; until 2; wait 1;
 	go -2.75 -.42; on tomato .3 0 .03 0; click; wait .6; $POT; click; wait 1; go -2.75 -.42; on bone .3; click; wait .6; $POT; click; wait 1;
 	on salt_cellar .3 0 .03 0; click; wait .7; on pot .3 0 .14 0; both salts; down; wait 9.5; up; wait .3; to .1 1 -.58 .3; click; wait .8; both 1; go -1.1 -1.05;
 	until 3; gone_on tomato .9; gone_on bone .9; wait 9; swirl pot 5; soup $END; dish pot; faces end; wait 2" a &
@@ -20,7 +20,7 @@ play "wait 2; join 127.0.0.1; until 2; phone; wait .5;
 	go -2.75 -1.25; on sack_scoop .3 0 .03 0; $(tap sack_scoop "0 .03 0"); wait 1; on lentil_sack .3 0 .15 0; $(tap lentil_sack "0 .15 0"); wait 1.4; both 2; go .15 1.1; on pot .3 0 .14 0; $(tap pot "0 .12 0"); wait 2.6; both 3;
 	go -2.75 -1.25; on sack_scoop .1 0 .03 0; to -3.5 .5 -1.6 .3; finger_at 1 -3.5 .5 -1.6; wait .08; lift_finger 1; wait .8;
 	go -2.75 -.2; on garlic .3; $(tap garlic "0 .02 0"); wait .8; both 4; go .15 1.1; on pot .3 0 .14 0; $(tap pot "0 .14 0"); wait 1.2; both 5;
-	until 3; wait 14; go -.05 -1.05; on tasting_spoon .3; $(tap tasting_spoon "0 0 0"); wait 1; both tastes; on pot .3 0 .12 0; $(tap pot "0 .12 0"); wait 2.4; faces tasted; soup $END; dish pot; wait 1" b &
+	until 3; wait 14; go -.05 -1.05; on tasting_spoon .3; both spoon; $(tap tasting_spoon "0 0 0"); wait 1; both tastes; on pot .3 0 .12 0; $(tap pot "0 .12 0"); wait 2.4; faces tasted; soup $END; dish pot; wait 1" b &
 sleep 0.5
 # late
 play "wait 34; join 127.0.0.1; until 3; wait 1; go -3.4 1.35; on potato .3; click; wait .7; both 6; go .15 1.1; on pot .3 0 .14 0; click; wait 1.2; both 7; soup $END; dish pot; wait .5" c &
@@ -38,8 +38,11 @@ all3 = [soup(f) for f in sys.argv[1:]]
 a = all3[0]; far = 0; bad = 0
 for other in all3[1:]:
     for k in a:
+        for x, y in (a[k], other[k]), (other[k], a[k]):            # a last millilitre may be gone at one table and not yet at the other
+            for p in set(x) - set(y):
+                if not p.startswith("in_") and float(x[p]) < 6: y[p] = "0"
         if set(a[k]) != set(other[k]): bad = 1; print("not the same things in vessel %s: %s" % (k, sorted(set(a[k]) ^ set(other[k])))); continue
-        far = max([far] + [abs(float(a[k][p]) - float(other[k][p])) for p in a[k] if p != "heat"])
+        far = max([far] + [abs(float(a[k][p]) - float(other[k][p])) / max(1.0, float(a[k][p]) / 6000) for p in a[k] if p != "heat"])      # the big one steams off six at a time
 pot = max(a.values(), key=lambda v: float(v.get("%lentils", 0)))
 print("in the pot:", " ".join("%s %s," % x for x in pot.items()))
 print("at most %.1f apart (millilitres, pieces, or hundredths of done)" % far)

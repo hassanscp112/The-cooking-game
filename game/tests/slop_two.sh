@@ -17,8 +17,8 @@ def soup(f):
     if not l: sys.exit("no soup from " + f + "\n" + open(f).read()[-1500:])
     return {v.split(":")[0]: dict(x.split("=") for x in v.split(":")[3:]) for v in l[0].split()[1:]}
 a, b = [soup(f) for f in sys.argv[1:]]
-far = max(abs(float(a[k].get(p, 0)) - float(b[k].get(p, 0))) for k in a for p in set(a[k]) | set(b[k]))
-pot = float(a["1"].get("water", 0)) + float(a["1"].get("broth", 0))
+far = max(abs(float(a[k].get(p, 0)) - float(b[k].get(p, 0))) / max(1.0, float(a[k].get(p, 0)) / 6000) for k in a for p in set(a[k]) | set(b[k]))      # the big one steams off six at a time
+pot = max(w for w in (float(v.get("water", 0)) for v in a.values()) if w < 10000)      # not the big copper one by the fire
 bowl = sorted(float(v.get("broth", 0)) for v in a.values())
 print("pot %.0f of 9200, vessels with broth %s, at most %.1f apart" % (pot, bowl[-3:], far))
 sys.exit(0 if far < 12 and 6900 < pot < 8900 and any(530 < x < 700 for x in bowl) else "Nothing spilled, too much did, or the two are different.")
