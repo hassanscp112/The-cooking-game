@@ -106,7 +106,7 @@ func _ready() -> void:
 		l.position = lanterns[i]
 		add_child(l)
 		_hung.append(l)
-	high.light_cull_mask = 1
+	high.light_cull_mask = 1                                 # never hidden, however weak it is: every paint would need a second kind for that
 	add_child(high)
 	fire.light_color = Color("ff9348")
 	fire.omni_range = 8.0
@@ -267,5 +267,6 @@ func _process(dt: float) -> void:
 		var want := (sun_at(p) + sun_at(p + ahead * 0.5 + Vector3.DOWN * 0.4) + sun_at(p + ahead * 1.2 + Vector3.DOWN * 0.7)) / 3.0
 		_out = lerpf(_out, want, 1.0 - exp(-4.0 * dt))
 	high.light_energy = high.get_meta("full", 0.0) * lerpf(0.30, 1.0, _out)
-	high.visible = high.light_energy > 0.01
+	if high.light_energy < 0.01:
+		high.light_energy = 0.0
 	sunny = high.light_energy

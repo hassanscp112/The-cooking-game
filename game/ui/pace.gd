@@ -33,6 +33,20 @@ func fresh() -> void:
 	_skip = 30
 
 
+## how long the start took
+func opened(seconds: float) -> void:
+	_tell("start: the menu after %.1f s" % seconds)
+
+
+func painted(seconds: float) -> void:
+	_tell("start: all paints ready %.1f s after the first one" % seconds)
+
+
+func _tell(line: String) -> void:
+	print(line)
+	_write([line])
+
+
 func _process(_dt: float) -> void:
 	var now := Time.get_ticks_usec()
 	var start := _early.at

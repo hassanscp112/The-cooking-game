@@ -93,27 +93,84 @@ func _ready() -> void:
 		add_child(p)
 
 
-## draws everything once that is otherwise drawn for the first time in the middle of cooking, behind a dark cover
+## The dark cover over everything while something has to be ready first, with a line that grows if it takes long
 var _warm := false
 var prepare := false             # paint everything once before it opens, although this is a test
 var hasty := false               # don't, although it is the real game: for pictures of the menus
+var warm := Warm.new()
+var _cover: ColorRect
+var _bar := ColorRect.new()
 
 
 func warming() -> bool:
 	return not _warm
 
 
-func _warm_up() -> void:
-	var cover := ColorRect.new()
-	cover.color = ProjectSettings.get_setting("application/boot_splash/bg_color")
-	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
-	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+func _cover_up() -> void:
+	_cover = ColorRect.new()
+	_cover.color = ProjectSettings.get_setting("application/boot_splash/bg_color")
+	_cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var top := CanvasLayer.new()
 	top.layer = 100
-	top.add_child(cover)
+	top.add_child(_cover)
 	add_child(top)
-	for it in kitchen.items:
-		it.skin.material_overlay = Paint.aimed(it.skin)
+	var cook := TextureRect.new()                             # exactly where the engine showed it before, dot for dot
+	cook.texture = load("res://assets/ui/start.png")
+	cook.stretch_mode = TextureRect.STRETCH_SCALE
+	cook.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cook.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cook.size = cook.texture.get_size() / get_window().get_screen_transform().get_scale()
+	cook.position = ((_cover.get_viewport_rect().size - cook.size) * 0.5).floor()
+	_cover.add_child(cook)
+	_bar.color = Color(0.86, 0.45, 0.13)
+	if _bar.get_parent():
+		_bar.get_parent().remove_child(_bar)
+	_bar.size = Vector2.ZERO
+	_cover.add_child(_bar)
+
+
+func _uncover() -> void:
+	_bar.size = Vector2.ZERO
+	var top := _cover.get_parent()
+	var t := create_tween()
+	t.tween_property(_cover, "modulate:a", 0.0, 0.5)
+	t.tween_callback(top.queue_free)
+
+
+## until there are no more than so many paints left that this cart needs
+func _paint_until(all: bool) -> void:
+	var from := maxi(warm.left() if all else warm.waiting(), 1)
+	var since := 0.0
+	warm.hurry = true
+	while (warm.left() if all else warm.waiting()) > 0:
+		await get_tree().process_frame
+		since += get_process_delta_time()
+		if since > 0.5:
+			var room := _cover.size
+			_bar.size = Vector2(room.x * 0.16 * (1.0 - float(warm.left() if all else warm.waiting()) / from), maxf(2.0, room.y * 0.006))
+			_bar.position = Vector2(room.x * 0.42, room.y * 0.92)
+	warm.hurry = false
+
+
+## The menu opens as soon as everything in its picture is ready. The other paints follow behind it, see core/warm.gd
+func _warm_up() -> void:
+	_cover_up()
+	var paints := (lively and not hasty or prepare) and DisplayServer.get_name() != "headless"      # a test doesn't wait for that
+	warm.air = place.night.air()
+	warm.kitchen = kitchen
+	warm.finished.connect(pace.painted)
+	add_child(warm)
+	if paints:
+		view.view.render_target_update_mode = SubViewport.UPDATE_DISABLED     # or everything in it would be prepared in one single picture
+		await get_tree().process_frame
+		warm.add(Warm.seen(world, title_cam))
+		warm.go()
+		await _paint_until(true)
+		warm.add_rest()
+		if prepare:
+			await _paint_until(true)
+		view.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var hands: Array[Node3D] = []
 	for s: String in ["right", "left"]:
 		var h: Node3D = load("res://assets/hands/hand_%s.glb" % s).instantiate()
@@ -127,29 +184,23 @@ func _warm_up() -> void:
 			f.position = Vector3(hands.size() * 0.4 - 2.5, 0.1, 4.8)      # in the title picture
 			world.add_child(f)
 			hands.append(f)
-	var w := Warm.new()                                      # and every kind of paint there is
-	w.air = place.night.air()
-	w.all = lively and not hasty or prepare                  # a test doesn't wait for that
-	add_child(w)
-	var bar := ColorRect.new()                               # only where it takes a while: the first start after a new version
-	bar.color = Color(0.86, 0.45, 0.13)
-	cover.add_child(bar)
-	var since := 0.0
-	while is_instance_valid(w):
+	for i in 3:
 		await get_tree().process_frame
-		since += get_process_delta_time()
-		var room := cover.size
-		if is_instance_valid(w):
-			bar.size = Vector2(room.x * 0.16 * w.done, maxf(2.0, room.y * 0.006)) if since > 0.5 else Vector2.ZERO
-			bar.position = Vector2(room.x * 0.42, room.y * 0.5)
 	for h in hands:
 		h.queue_free()
-	for it in kitchen.items:
-		it.skin.material_overlay = null
 	_warm = true
-	var t := create_tween()
-	t.tween_property(cover, "color:a", 0.0, 0.5)
-	t.tween_callback(top.queue_free)
+	get_node("/root/Reader").done()
+	pace.opened(Time.get_ticks_msec() * 0.001)
+	_uncover()
+
+
+## whoever is quicker than the paints waits here, and then only for those of this cart
+func _paints_first() -> void:
+	_cover_up()
+	view.view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	await _paint_until(false)
+	view.view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_uncover()
 
 
 ## a setting changed
@@ -173,6 +224,7 @@ func _exit_tree() -> void:
 
 func to_front() -> void:
 	cooking = false
+	warm.idle = false
 	hud.board.let_go()
 	mouse.flat = null
 	touch.flat = null
@@ -254,7 +306,13 @@ func _joined(whole: Dictionary) -> void:
 func _sit_down() -> void:
 	pace.fresh()
 	cooking = true
+	warm.idle = true
 	hud.board.put_away()
+	if warm.waiting() > 0:                                    # quicker than the paints
+		await _paints_first()
+		if not cooking or kitchen.my_cook() == null:
+			return
+		pace.fresh()
 	var c := kitchen.my_cook()
 	c.camera.fov = Settings.now.view
 	if title.on and not practising:                           # up from the pot and into the cook's eyes
