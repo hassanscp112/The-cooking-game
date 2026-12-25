@@ -1,4 +1,4 @@
-"""The clay oven on its own two wheels, what burns in it, its long wooden peel, and a pizza to try it with.
+"""The clay oven on its own two wheels, what burns in it, see oven_tools.py for the peel.
    python3 tools/art/oven.py SCANS_DIR game/oven
 The dome is modelled in centimetres and saved in metres, Y up. The zero point of the oven is the middle of its floor inside;
 the mouth looks towards +Z. FLOOR is how high that is over the ground.
@@ -166,35 +166,6 @@ def wagon():
     return p, cut
 
 
-def peel():
-    """zero is the middle of its blade; the handle runs towards +Z"""
-    p = Part()
-    outline = [(-.165, .10), (-.175, -.02), (-.160, -.13), (-.110, -.185), (0, -.20), (.110, -.185), (.160, -.13), (.175, -.02), (.165, .10), (.110, .165), (.035, .205), (-.035, .205), (-.110, .165)]
-    top, low = [], []
-    for x, z in outline:
-        thin = .0035 + .006 * smooth(-.20, .05, z)
-        top.append(V(x, thin, z)), low.append(V(x * .985, -.004, z * .985))
-    k = len(outline)
-    T, W, C = [], [], []
-    uv = lambda q: (q[0] / TILE * 2.2 + .3, q[2] / TILE * 2.2 + .2)
-    mt, ml = V(0, .009, 0), V(0, -.004, 0)
-    for i in range(k):
-        j = (i + 1) % k
-        for t in ([mt, top[j], top[i]], [ml, low[i], low[j]], [top[i], top[j], low[j]], [top[i], low[j], low[i]]):
-            t = np.array(t)
-            m = np.cross(t[1] - t[0], t[2] - t[0])
-            want = V(0, 1, 0) if t[0] is mt or np.allclose(t[0], mt) else V(0, -1, 0) if np.allclose(t[0], ml) else V(t[:, 0].mean(), 0, t[:, 2].mean())
-            if m @ want < 0:
-                t = t[::-1]
-            T.append(t), W.append([uv(q) for q in t]), C.append([[.95, .55 * smooth(-.08, -.20, q[2]), 0, .8] for q in t])
-    p.flat(T, W, C)
-    line = [V(0, .004, .185), V(0, .006, .26), V(0, .010, .60), V(0, .018, 1.00), V(0, .022, 1.24)]
-    P, U = rods(line, lambda i, a: [.017, .0145, .014, .0145, .0165][i], 8, TILE * .6, start=V(0, 1, 0), around=.2)
-    p.grid(P, U, np.ones(P.shape[:2] + (4,)) * [.85, 0, 0, .8])
-    ends(p, P[-1], unit(line[-1] - line[-2]), (.8, 0, 0, .8))
-    return p
-
-
 def logs():
     """three split pieces, side by side and all pointing inwards, as the fire has eaten into them"""
     p = Part()
@@ -231,76 +202,12 @@ def embers():
 SPREAD = 1.22
 
 
-def pizza():
-    """rings x spokes; the shader lifts the rim and melts the cheese. uv: from above, 0..1 across"""
-    p = Part()
-    R = .165
-    K = 36
-    rs = np.array([0, .18, .36, .54, .70, .80, .86, .92, .97, 1.0, .985])
-    hs = np.array([.006, .006, .006, .006, .0065, .0085, .013, .0145, .011, .005, .0005])
-    a = np.arange(K + 1) / K * 2 * np.pi
-    w = 1 + .018 * np.sin(a * 2 + 1) + .014 * np.sin(a * 3) + .010 * np.sin(a * 7 + 2)
-    w[-1] = w[0]
-    P = np.stack([np.cos(a) * w * rs[:, None] * R, np.repeat(hs[:, None], K + 1, 1) * (1 + .16 * np.sin(a * 4 + 2) * (rs[:, None] > .8) + .10 * np.sin(a * 7) * (rs[:, None] > .8)), np.sin(a) * w * rs[:, None] * R], -1)
-    P[:, -1] = P[:, 0]
-    far = np.concatenate([[0], np.cumsum(np.hypot(np.diff(rs * R), np.diff(hs * 2.0)))])
-    far = far / far[-1]                              # the picture is laid over the rim, not projected on it
-    print('the sauce ends at %.3f of the picture' % np.interp(.80, rs[:-1], far[:-1]))
-    U = np.stack([.5 + .5 * np.cos(a) * far[:, None], .5 + .5 * np.sin(a) * far[:, None]], -1)
-    p.grid(P, U, np.stack(np.broadcast_arrays(step(.74, .90, rs)[:, None], 1., 1., np.ones(K + 1)), -1))
-    return p
-
-
-def pizza_paint():
-    n = 256
-    y, x = (np.mgrid[:n, :n] + .5) / n * 2 - 1
-    x, y = x * SPREAD, y * SPREAD                                            # from here on 1 is where the rim would end if it were flat
-    r, a = np.hypot(x, y), np.arctan2(y, x)
-    P = np.stack([x, y, 0 * x], -1) * 10 + 20
-    flour = Scan(folder('food_flour-close'), .9, 1., (1., .95, .84), 256)
-    sauce = Scan(folder('clay_fired-pot'), 1.0, 1., (1, 1, 1), 256, (0, .66, .9, .98))
-    herb = Scan(folder('leaves_ivy'), 1., 1., (1, 1, 1), 128, (.09, .13, .24, .28))
-    c = flour.at(x * .5, y * .5) * (.93 + .14 * N1.fbm(P, .8, 3))[..., None]
-    s = sauce.at(x * .42 + .5, y * .42 + .5)
-    g = (s @ [.3, .59, .11])
-    red = mix(hexc('#6d1206'), hexc('#c23a14'), np.clip((g - g.mean()) / g.std() * .12 + .5 + (N2.fbm(P, 1.3, 4) - .5) * 1.8, 0, 1))
-    edge = r + .05 * np.sin(a * 5 + 1) + .03 * np.sin(a * 11) + (N1(P, 1.6) - .5) * .07
-    on = step(.80, .77, edge)
-    c = mix(c, red, on)
-    # cheese: torn pieces. The field says how much heat a place needs until the cheese has run there: 0 where a piece lies
-    gen = np.random.default_rng(12)
-    field = np.full((n, n), 9.)
-    pts = []
-    while len(pts) < 17:
-        q = gen.uniform(-.68, .68, 2)
-        if np.hypot(*q) < .64 and all(np.hypot(*(q - o)) > .235 for o in pts):
-            pts.append(q)
-    for q in pts:
-        w = gen.uniform(.062, .092)
-        b = gen.uniform(0, 6.28, 2)
-        d, an = np.hypot(x - q[0], y - q[1]), np.arctan2(y - q[1], x - q[0])
-        field = np.minimum(field, d - w * (1 + .22 * np.sin(an * 2 + b[0]) + .16 * np.sin(an * 3 + b[1])))
-    need = np.clip(field / .13, 0, 1) + (N2.fbm(P, 1.7, 3) - .5) * .35 * step(0, .03, field)
-    need = np.where(edge > .80, 1.5, need)
-    grain = np.clip(.5 + (N1.fbm(P, 2.2, 3) - .5) * 1.9, 0, 1)                # dark blisters come up here first
-    leaf = np.zeros((n, n))
-    for q in ((-.30, .22), (.34, -.12), (.02, -.44), (.12, .40), (-.40, -.28)):
-        b = gen.uniform(0, 6.28)
-        u, w = (x - q[0]) * math.cos(b) + (y - q[1]) * math.sin(b), -(x - q[0]) * math.sin(b) + (y - q[1]) * math.cos(b)
-        leaf = np.maximum(leaf, step(.004, -.006, np.abs(w) - .062 * np.clip(1 - (u / .13) ** 2, 0, 1)) * (np.abs(u) < .13))
-    green = herb.at(x * 2.2, y * 2.2)
-    c = mix(c, green * [.55, .72, .35], leaf)
-    picture(os.path.join(OUT, 'pizza.png'), np.concatenate([c, leaf[..., None] * 0 + 1], -1)[..., :3])
-    picture(os.path.join(OUT, 'pizza_melt.png'), np.stack([np.clip(need / 1.5, 0, 1), grain, leaf], -1))
-
-
 if __name__ == '__main__':
     glb = Glb()
-    m = {k: glb.material(k) for k in ('clay', 'wood', 'cut', 'ember', 'pizza')}
+    m = {k: glb.material(k) for k in ('clay', 'wood', 'cut', 'ember')}
     n = dome(glb, m['clay'])
     w, c = wagon()
-    n += w.put(glb, 'Wagon', m['wood']) + c.put(glb, 'Wagon_Ends', m['cut']) + peel().put(glb, 'Peel', m['wood']) + logs().put(glb, 'Logs', m['wood'])
-    n += embers().put(glb, 'Embers', m['ember']) + pizza().put(glb, 'Pizza', m['pizza'])
-    pizza_paint()
+    n += w.put(glb, 'Wagon', m['wood']) + c.put(glb, 'Wagon_Ends', m['cut']) + logs().put(glb, 'Logs', m['wood'])
+    n += embers().put(glb, 'Embers', m['ember'])
     glb.save(os.path.join(OUT, 'oven.glb'))
     print('together', n)

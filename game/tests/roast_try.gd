@@ -32,22 +32,6 @@ func _do(c: String) -> void:
 			o.burns = float(w[2])
 		"bake":                                             # bake TIMES: so many times faster
 			Oven.haste = float(w[1])
-		"dish":                                             # dish x y z: a raw pizza lies there, seen from the oven's floor
-			var o: Oven = main.kitchen.get_node("Oven")
-			o.pizza.visible = true
-			o.pizza.position = Vector3(float(w[1]), float(w[2]), float(w[3]))
-		"glide", "also":                                            # glide peel|pizza|both x y z TURN S
-			var o: Oven = main.kitchen.get_node("Oven")
-			var to := Vector3(float(w[2]), float(w[3]), float(w[4]))
-			var t := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
-			if w[1] != "pizza":
-				t.tween_property(o.peel, "position", to, float(w[6]))
-				t.tween_property(o.peel, "rotation:y", float(w[5]), float(w[6]))
-			if w[1] != "peel":
-				t.tween_property(o.pizza, "position", to + Vector3(0, 0.010, 0) if w[1] == "both" else to, float(w[6]))
-				t.tween_property(o.pizza, "rotation:y", float(w[5]), float(w[6]))
-			if w[0] == "glide":                                # `also`: the next command starts at once
-				await t.finished
 		"ocam":                                             # ocam X Y Z TX TY TZ FOV: a view in the oven's own space
 			var o: Oven = main.kitchen.get_node("Oven")
 			var a := o.room.to_global(Vector3(float(w[1]), float(w[2]), float(w[3])))

@@ -143,6 +143,10 @@ func _do(c: String) -> void:
 		"known":                                            # no more pictures about how to move
 			for n in ["take", "pour", "stir", "knead", "spread", "scatter", "put"]:
 				main.kitchen.flat.done[n] = true
+		"ospot":                                            # ospot X Y Z S: looks at a place in the oven
+			var room: Node3D = main.kitchen.get_node("Oven").room
+			var spot := Vector3(float(w[1]), float(w[2]), float(w[3]))
+			await _look(func() -> Vector3: return room.to_global(spot), float(w[4]) if w.size() > 4 else 0.35)
 		"tub":
 			await _look(func() -> Vector3: return (main.kitchen.get_node("Pizzas") as Pizzas).tub.global_position + Vector3.UP * 0.07, 0.35)
 		"inside":                                           # inside X Z TURN: it lies on the oven's floor there
@@ -151,8 +155,6 @@ func _do(c: String) -> void:
 			dd.freeze = true
 			dd.global_transform = o.room.global_transform * Transform3D(Basis(Vector3.UP, float(w[3])), Vector3(float(w[1]), 0.003, float(w[2])))
 			dd.reset_physics_interpolation()
-			o.pizza.visible = false
-			o.peel.visible = false
 		"swivel":                                           # swivel RADIANS S
 			var t := 0.0
 			var from := d().rotation.y

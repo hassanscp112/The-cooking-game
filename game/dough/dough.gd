@@ -854,7 +854,7 @@ func amount() -> float:
 
 ## on the table, where hands and pins can work on it
 func lies() -> bool:
-	return holders.is_empty() and inside == null and not afloat and global_basis.y.y > 0.8
+	return holders.is_empty() and inside == null and not afloat and not shelved and skin.visible and global_basis.y.y > 0.8          # in the oven, or with sauce on it, nobody kneads it
 
 
 func press_here(p: Vector3) -> bool:
