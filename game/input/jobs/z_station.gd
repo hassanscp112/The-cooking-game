@@ -72,7 +72,7 @@ func glass() -> String:
 
 
 func lights() -> bool:
-	return false
+	return _gives != null
 
 
 func hover(_dt: float) -> Variant:

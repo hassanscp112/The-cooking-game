@@ -23,11 +23,6 @@ func _process(_dt: float) -> void:
 		_seat = Vector3.INF
 
 
-func _enter_tree() -> void:
-	if (get_script() as Script).resource_path == "res://tests/moving.gd":
-		OnTable.before()                                     # its own checks were written for the cart's table as it was; what is built on it asks for that itself
-
-
 func _ready() -> void:
 	process_priority = 1000
 	if old_table():
@@ -40,8 +35,6 @@ func _ready() -> void:
 		OnTable.loose(k)
 	f = k.flat
 	c = k.my_cook()
-	if (get_script() as Script).resource_path == "res://tests/moving.gd":
-		OnTable.loose(k)
 	await wait(0.5)
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in tests():

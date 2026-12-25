@@ -2,7 +2,7 @@
 
 Hassan: "make so that i can change place of stuff and stations".
 
-Hold the button on a station's side for half a second: both hands lift it, with everything on it. You walk with it, the wheel (a second finger on a phone) turns it, a click sets it down. A chalk line shows where it will stand: pale is free, red is not. The same for ten pieces on the cart's own table; those go where you look. A click on a table never moves it.
+Hold the button on a station's side for half a second: both hands lift it, with everything on it. You walk with it, the wheel (a second finger on a phone) turns it, a click sets it down. A chalk line shows where it will stand: pale is free, red is not. The same for ten pieces on the cart's own table; those go where you look. A click on a table never moves it. A piece that holds something, like the eggs or the jar of irons: a click takes one out, as if it could not be moved, and holding lifts the whole of it.
 
 | File | What |
 |---|---|
