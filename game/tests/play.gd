@@ -297,6 +297,7 @@ func _do(c: String) -> void:
 					print("FOOD %d %s cuts %d corners %d mm3 %d at %.3f %.3f %.3f on %d in %d" % [it.id, it.kind, it.cuts, it.lump.p.size(), roundi(it.volume() * 1e9), it.global_position.x, it.global_position.y, it.global_position.z, on.id if on else -1, pot.id if pot else -1])
 		"film":                                             # from here on every frame is drawn: for --write-movie
 			RenderingServer.render_loop_enabled = true
+			print("FILM from picture ", Engine.get_process_frames())
 		"cutting":                                          # where the knife is in its work
 			var j: HandJob = f._job
 			var cuts := main.kitchen.get_node("Cuts")
