@@ -152,7 +152,7 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 0.37 to 0.47 | -0.70 to -0.61 | the bowl of sumac |
 | 1.55 to 1.66 | -0.14 to -0.02 | the clay jar with four narrow irons for shrimps and chunks |
 | 1.44 to 1.68 | 0.05 to 0.56 | the two big bowls for noodles |
-| 1.50 to 1.64 | -0.18 to -0.04 | the dish of spring onions, beside the big bowls |
+| 1.40 to 1.52 | -0.13 to -0.01 | the dish of spring onions, between the big bowls and the jar with the irons |
 | 1.32 to 1.41 | 0.00 to 0.42 | the long sticks for noodles, beside the big bowls |
 | 0.70 to 1.50 | -0.72 to -0.25 | the manqal, and over its left half the iron plate for burgers. The four big crates stand in the pantry |
 | 0.37 to 0.47 | -0.70 to -0.61 | the bowl of sumac |
@@ -200,6 +200,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/dolma.tscn   # rice and dolma from the raw leaf to the empty plate, by mouse and finger. Two minutes; quicker in parts: -- _rolling _packing
     tests/dolma_two.sh                                       # two players roll, wash rice, turn the pot over together and serve; a third one comes late
     godot --headless --fixed-fps 60 res://tests/play.tscn -- /tmp "start; wait 1; spent"      # what every part of the kitchen takes a frame, in ms
+    godot --headless --fixed-fps 60 res://noodles/tests/run.tscn   # ramen: pulling, boiling, lifting, toppings, the egg, a traveler eats it. Names behind -- run only those (`_egg _toppings`)
+    noodles/tests/two.sh                                     # three players make one bowl of ramen, one comes late
     tests/tea_two.sh                                         # three players at one tea corner, one comes late
     tests/hands_sheet.sh check                               # every tool in the hand, every frame: no arm in a table, no twisted wrist, no jump. `check "fan rod"` only these
     tests/hands_sheet.sh OUT_DIR "fan rod"                   # the same as pictures: from the cook's eyes and from both sides. Also "walk fan" and "left fan"

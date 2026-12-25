@@ -23,12 +23,11 @@ static var _after: Array[Callable] = []
 
 ## Adds what the parts bring to somebody's own list, as soon as all of them are there. A part.gd that only names a place loads half
 ## the kitchen while the parts are still being collected: whoever asked right then would get the first few only
-## over: what a part says counts more than what stands in the list already
-static func add_to(list: Dictionary, what: String, over := false) -> void:
+static func add_to(list: Dictionary, what: String) -> void:
 	if _asked and not _done:
-		_after.append(add_to.bind(list, what, over))
+		_after.append(add_to.bind(list, what))
 	else:
-		list.merge(lines(what), over)
+		list.merge(lines(what))
 
 
 static func all() -> Array[RefCounted]:

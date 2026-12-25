@@ -379,6 +379,9 @@ func drink(vessel: Item, part: float) -> void:
 			n -= some
 	_send(vessel.id, -2, what, b.heat)
 	_lose_bits(vessel, -2, what, vessel.global_position)
+	for p in kitchen.parts:                                   # what else is in there: noodles
+		if p.has_method("drunk"):
+			p.drunk(vessel, part)
 
 
 ## what is on its way counts as arrived. `heard`: up to which of each friend's bundles this is counted
