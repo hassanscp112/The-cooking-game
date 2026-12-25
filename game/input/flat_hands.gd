@@ -185,12 +185,13 @@ func frame(dt: float) -> void:
 				_go(CARRY)
 		STIR:
 			_do_stir(dt)
-			if up:
+			var wide := is_instance_valid(_vessel) and _vessel.round_part() > 0.45      # in the big pot nobody would find a small ladle again: there a click is one scoop
+			if up or wide and not now:
 				if _moved > 0.6:
 					done.stir = true
-				if _t < 0.22 and _moved < 0.03:              # just a click: leave it standing in there
+				if not wide and _t < 0.22 and _moved < 0.03:              # just a click: leave it standing in there
 					_leave_ladle()
-				else:
+				elif not wide or _t > 0.55:
 					_go(CARRY)
 		WORK:
 			var goal := _job.frame(dt, drag)

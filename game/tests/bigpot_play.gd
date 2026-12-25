@@ -1,6 +1,7 @@
 extends "res://tests/soup_play.gd"
 ## soup_play.gd with friends who are only puppets, so that one can film from outside:
-## mate N X Z (a second or third cook stands there and looks at the pot), pulls N ROUND (takes the ladle round, 0 lets go), unseen (not my own arms)
+## mate N X Z (a second or third cook stands there and looks at the pot), pulls N ROUND (takes the ladle round, 0 lets go), unseen (not my own arms),
+## hold KIND#N (it is in my hand), keep SECONDS, at SECOND, ladle WORD (see below)
 
 var _pulls := {}
 
@@ -9,6 +10,18 @@ func _process(dt: float) -> void:
 	super(dt)
 	for n: int in _pulls:
 		_ladle()._pulled(n, _ladle().p, _pulls[n])
+
+
+	if _keep > 0.0:
+		_keep -= dt
+		_round += dt
+		main.kitchen.flat.drag += Vector2.from_angle(_round * TAU) * 0.115 * TAU * dt
+		if _keep <= 0.0:
+			main.kitchen.flat.grip = false
+
+
+var _keep := 0.0
+var _round := 0.0
 
 
 func _ladle() -> BigLadle:
@@ -40,6 +53,30 @@ func _do(c: String) -> void:
 				_ladle()._gone(int(w[1]))
 			else:
 				_pulls[int(w[1])] = float(w[2])
+		"hold":                                             # hold KIND#N: it is in my hand
+			var it := thing(w[1])
+			var f := main.kitchen.flat
+			it.home = Transform3D(it.global_basis, f.cook.head + f.cook.facing() * Vector3(0.1, -0.6, -0.5))
+			it.global_position = it.home.origin
+			f._spot = it.global_position
+			f._choose_grip(f.hand(), it)
+			main.kitchen.grab(f.hand(), it, f.hand().grip)
+			f._go(FlatHands.CARRY)
+		"keep":                                             # keep SECONDS: circles from now on, while the next commands go on, then lets go
+			_keep = float(w[1])
+		"at":                                               # at SECOND: waits until so late, by the computer's clock. Two games on one computer do the same then
+			while Time.get_unix_time_from_system() < float(w[1]):
+				await get_tree().process_frame
+		"ladle":                                            # ladle WORD: where it is, who has it, how fast the soup turns, how far my friend's hands are from its shaft
+			var a := _ladle()
+			var f: Flow = main.kitchen.get_node("Liquids").flows.get(a.pot.id)
+			var off := -1.0
+			for o: Cook in main.kitchen.cooks.values():
+				if not o.local and a.pulls.has(o.peer):
+					for h in o.hands:
+						var q: Vector3 = a.global_transform.affine_inverse() * (h.shown * Vector3(0, -0.02, 0)) - BigLadle.FROM
+						off = maxf(off, (q - BigLadle.WAY * q.dot(BigLadle.WAY)).length())
+			print("LADLE %s %.3f %.3f %d %.3f %.3f %.0f" % [w[1], a.p.x, a.p.y, a.pulls.size(), f.turn if f else 0.0, off, main.kitchen.get_node("Liquids").brews[a.pot.id].amount()])
 		"unseen":
 			main.kitchen.my_cook().visible = false
 			main.hud.visible = false

@@ -8,7 +8,9 @@ extends Item
 const ROOM := 0.36               # so far the bowl gets from the middle, metres
 const NEARER := 0.07             # and less on the side of the cook: the shaft would have to stand up straight there to clear the rim
 const RIM := 0.774
+const EDGE := 0.520              # the inner edge of the rim, which the shaft leans on
 const RESTS := 0.380             # how high its bowl is over the ground when it lies on the bottom
+const ASIDE := 0.55              # let go, it leans so much farther to the side, radians: out of the way of bowls and buckets
 const PUSH := 1.9                # what one cook can do, metres a second in a second
 const SOUP := 2.8                # how hard the soup holds on to it
 const LEAD := 0.22               # pulled as hard as one can when the hands are this far ahead
@@ -32,6 +34,7 @@ var lean := Vector2(0, 1)        # which way the shaft leans, 1 long: all the wa
 var held := 0.0                  # 0 it lies on the rim, 1 it is in somebody's hands
 var pulls := {}                  # cook -> Pull
 var _over := Vector2(0, 1)       # where it lies on the rim
+var _rest := Vector2(0, 1)       # and where it will, once everybody has let go
 var _yaw := 0.0
 var _deep := 0.45                # how high the bowl is held
 var _tell := 0.0
@@ -51,7 +54,8 @@ func stand_in(v: BigPot) -> void:
 func calm() -> void:
 	u = Vector2.ZERO
 	var c := Places.GROUND.big_pot.cook - Places.GROUND.big_pot.at as Vector2
-	_over = c.normalized().rotated(-0.3)
+	_over = c.normalized().rotated(-0.36 - ASIDE)
+	_rest = _over
 	lean = _over
 	p = _over * -0.17
 	held = 0.0
@@ -142,7 +146,7 @@ func _come_near(now: PackedFloat32Array, much: float) -> void:
 	u = u.lerp(v, much)
 	var f := _soup()
 	if f:
-		f.turn = lerpf(f.turn, clampf(now[4], -9.0, 9.0), much * 0.6)
+		f.turn = lerpf(f.turn, clampf(now[4], -9.0, 9.0), maxf(much * 0.6, much * 2.0 - 1.0))
 
 
 func _now() -> PackedFloat32Array:
@@ -152,13 +156,14 @@ func _now() -> PackedFloat32Array:
 
 ## for a friend who comes later
 func state() -> Array:
-	return [_now(), _over]
+	return [_now(), _rest]
 
 
 func take_state(w: Array) -> void:
 	_come_near(w[0], 1.0)
-	_over = w[1]
-	lean = _over
+	_rest = w[1]
+	_over = _rest
+	lean = _rest
 
 
 # ---------------------------------------------------------------- every frame
@@ -227,13 +232,18 @@ func _stand(dt: float) -> void:
 	var sum := Vector2.ZERO
 	for who: int in pulls:
 		sum += _side_of(kitchen.cooks[who]) / pulls.size()
+	var swings := 0.0                                        # it comes from another side: they pull it upright first, so that it doesn't sweep through a face
 	if pulls and sum.length() > 0.05:
 		var to := sum.normalized()
-		_over = _turned(_over, to, 1.0 - exp(-7.0 * dt))
+		swings = smoothstep(0.10, 0.45, absf(_over.angle_to(to)))
+		_over = _turned(_over, to, 1.0 - exp(-7.0 * dt * held * (1.0 - swings * 0.6)))
+		_rest = _over.rotated(-ASIDE)
+	else:
+		_over = _turned(_over, _rest, 1.0 - exp(-3.0 * dt))
 	held = move_toward(held, 1.0 if pulls else 0.0, dt / (0.30 if pulls else 0.45))
 	var e := smoothstep(0.0, 1.0, held)
-	var out := minf(sum.length(), 1.0) if pulls else 1.0
-	lean = lean.lerp(_over * out, 1.0 - exp(-7.0 * dt)) if dt > 0.0 else _over
+	var out := minf(sum.length(), 1.0) * (1.0 - swings) if pulls else 1.0
+	lean = lean.lerp(_over * out, 1.0 - exp(-(7.0 + 8.0 * swings) * dt)) if dt > 0.0 else _over
 	var l := _liquids()
 	var want := 0.46
 	if l and l.tops.has(pot.id) and l.tops[pot.id].visible:
@@ -241,7 +251,7 @@ func _stand(dt: float) -> void:
 	want += 0.05 * maxf(0.0, p.dot(lean)) / ROOM
 	_deep = lerpf(_deep, lerpf(RESTS, want, e), 1.0 - exp(-9.0 * dt)) if dt > 0.0 else RESTS
 	var bowl := Vector3(p.x, _deep, p.y)
-	var lies := Vector3(_over.x * 0.528, RIM + THICK + 0.004, _over.y * 0.528)
+	var lies := Vector3(_over.x * EDGE, RIM + THICK, _over.y * EDGE)
 	var hold := Vector2(lean.x, lean.y) * 0.46 + p * 0.55
 	var q := lies.lerp(Vector3(hold.x, RIM + 0.17, hold.y), e)
 	q = _over_the_rim(bowl, q)
@@ -264,8 +274,10 @@ func _over_the_rim(bowl: Vector3, q: Vector3) -> Vector3:
 		return q
 	d /= far
 	var along := a.dot(d)
-	var t := -along + sqrt(maxf(along * along - a.length_squared() + 0.535 * 0.535, 0.0))
-	var least := RIM + THICK + 0.004
+	var t := -along + sqrt(maxf(along * along - a.length_squared() + EDGE * EDGE, 0.0))
+	var least := RIM
+	for i in 2:                                              # the steeper it stands, the higher its middle has to pass over the edge
+		least = RIM + 0.003 + THICK * sqrt(1.0 + pow((least - bowl.y) / maxf(t, 0.05), 2.0))
 	var y := bowl.y + (q.y - bowl.y) * t / far
 	return Vector3(a.x + d.x * t, least, a.y + d.y * t) if y < least and t > 0.01 else q
 
@@ -277,7 +289,7 @@ static func _turned(from: Vector2, to: Vector2, much: float) -> Vector2:
 ## the side of the pot where this cook holds it: a little to the right of the cook, so that the shaft doesn't end in the hood
 func _side_of(c: Cook) -> Vector2:
 	var d := Vector2(c.place.x - pot.global_position.x, c.place.y - pot.global_position.z).normalized()
-	return d.rotated(-0.26) if d != Vector2.ZERO else _over
+	return d.rotated(-0.36) if d != Vector2.ZERO else _over
 
 
 # ---------------------------------------------------------------- where the hands sit on the shaft
@@ -292,7 +304,7 @@ func _along(who: int, side: float) -> float:
 		return 0.93 if side > 0.0 else 0.61
 	if n == 2:
 		return 0.58 + 0.16 * i + (0.32 if side > 0.0 else 0.0)
-	return 0.60 + 0.11 * i + (0.11 * n if side > 0.0 else 0.0)
+	return 0.60 + 0.105 * i + (0.105 * n if side > 0.0 else 0.0)
 
 
 ## a hand on the shaft, in the world: the back of it away from the middle of the cook, the thumb towards the end of the shaft

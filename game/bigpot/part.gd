@@ -15,7 +15,7 @@ var gift := {id = "bigpot", price = 70, look = "Rice", makes = ["soup"], stands 
 ## heavy_soup  so many times slower than a small pot it starts to turn, and comes to rest
 var cards := {
 	bigpot = {model = "Pot", file = FILE, paint = "res://bigpot/copper.png", own = "res://bigpot/pot.gd", mass = 90.0, sound = "copper", hangs = true,
-		solid = [{wall = [[0.425, 0.318], [0.468, 0.365], [0.486, 0.430], [0.506, 0.600], [0.520, 0.764]], thick = 0.034, floor = 0.300},
+		solid = [{wall = [[0.410, 0.296], [0.425, 0.318], [0.468, 0.365], [0.486, 0.430], [0.506, 0.600], [0.520, 0.764]], thick = 0.034, floor = 0.300},
 			{bar = Vector3(0.604, 0.665, -0.080), to = Vector3(0.604, 0.665, 0.080), r = 0.015}, {bar = Vector3(-0.604, 0.665, -0.080), to = Vector3(-0.604, 0.665, 0.080), r = 0.015}],
 		holds = [[0.360, 0.300], [0.425, 0.318], [0.468, 0.365], [0.486, 0.430], [0.506, 0.600], [0.520, 0.764]],
 		more = 0.11, dots = 192, heavy_soup = 4.5, most = 1500.0, look = Vector3(0.20, 0.085, 0.035), filled = [{water = 26000.0}, 60.0],
