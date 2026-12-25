@@ -13,6 +13,8 @@ var loose := 0.0                 # 0 as it was cooked, one block .. 1 every grai
 var broken := 0.0                # stirred too hard
 var crust := 0.0                 # how brown it is on the hot floor, see Browning
 var heat := 15.0
+var stands := 0.0                # turned over in one piece: 1 stands like a cake, 0 it is a heap like any other
+var sunk := 0.0                  # 1: water stands over it, there it lies flat
 var secs := 0.0                  # how long it has been standing undisturbed over a fire
 
 
@@ -130,6 +132,9 @@ func take(ml: float, at: Vector2, wide: float) -> Dictionary:
 	var mid := mean() if not heap.plain else [heap.share[0], heap.tint[0]]
 	var before := heap.ml
 	var got := heap.dig(ml, at, wide)
+	if got.ground > 0.0 and crust > 0.05:                    # down to the floor: golden pieces come along
+		got.tint.a = maxf(got.tint.a, crust * got.ground)
+	stands = maxf(0.0, stands - got.ml / maxf(before, 1.0) * 0.5)
 	return _with(got, before, mid)
 
 
@@ -177,6 +182,7 @@ func clear() -> void:
 	loose = 0.0
 	broken = 0.0
 	crust = 0.0
+	stands = 0.0
 	heat = 15.0
 
 
@@ -205,10 +211,12 @@ func steep() -> float:
 	var s := (0.84 if Grain.line(kind()).look == 2 else 0.62) + 0.40 * wet() * (1.0 - done)       # flour stands at forty degrees
 	s = lerpf(s, 1.15 + 0.55 * starch - 0.35 * loose, smoothstep(0.25, 0.9, done))
 	s = lerpf(s, 1.7, clampf(l.g * 1.9, 0.0, 1.0) * (1.0 - 0.4 * smoothstep(0.3, 1.0, done)))      # minced meat holds together
-	return lerpf(s, 0.35, smoothstep(1.35, 1.9, done))
+	s = lerpf(s, 0.35, smoothstep(1.35, 1.9, done))
+	s = lerpf(s, 0.10, sunk)
+	return lerpf(s, 14.0, stands * stands)
 
 
-const KEEP := ["drunk", "oil", "done", "starch", "loose", "broken", "crust", "heat"]
+const KEEP := ["drunk", "oil", "done", "starch", "loose", "broken", "crust", "heat", "stands"]
 
 
 func pack() -> Array:

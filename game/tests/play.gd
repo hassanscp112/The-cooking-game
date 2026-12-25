@@ -278,6 +278,26 @@ func _do(c: String) -> void:
 			fl.high = DolmaStation._rim(thing("wide_pot"))
 			ds._turned_over(fl)
 			ds._opens(fl, float(w[2]), 7, 0.5)
+		"rice":                                             # rice VESSEL GRAMS [drunk g] [done] [starch] [loose] [crust]: so much of it lies in there
+			var g := Grains.at(main.kitchen)
+			var n := func(i: int, or_: float) -> float: return float(w[i]) if w.size() > i else or_
+			g._arrive(thing(w[1]).id, Lot.handful({rice = float(w[2])}, {drunk = n.call(3, 0.0), done = n.call(4, 0.0), starch = n.call(5, 1.0), loose = n.call(6, 1.0), crust = n.call(7, 0.0), heat = 95.0 if n.call(4, 0.0) > 0.0 else 15.0}), Vector2.ZERO, g.lot(thing(w[1])).heap.rim.x * 0.9 if g.lot(thing(w[1])) else 0.1)
+		"pour":                                             # pour VESSEL WHAT ML DEGREES
+			(main.kitchen.get_node("Liquids") as Liquids).fill(thing(w[1]), {w[2]: float(w[3])}, float(w[4]))
+		"fire":                                             # fire 0..1: the clay stove's door
+			DolmaStation.at(main.kitchen).fire = float(w[1])
+		"fast":                                             # fast X: time runs X times as fast
+			Engine.time_scale = float(w[1])
+		"lot":                                              # lot VESSEL: what the rice in it is like
+			var l := Grains.at(main.kitchen).lot(thing(w[1]))
+			var b: Brew = (main.kitchen.get_node("Liquids") as Liquids).brews.get(thing(w[1]).id)
+			if l:
+				print("SAY ", w[1], " ml ", roundi(l.heap.ml), " rice ", roundi(l.grams()), " drunk ", roundi(l.drunk), " of ", roundi(l.thirst()), " done ", snappedf(l.done, 0.01), " starch ", snappedf(l.starch, 0.01), " loose ", snappedf(l.loose, 0.01), " broken ", snappedf(l.broken, 0.01), " crust ", snappedf(l.crust, 0.01), " heat ", roundi(l.heat), " water ", roundi(b.amount()) if b else 0, " at ", roundi(b.heat) if b else 0)
+		"dye":                                              # dye VESSEL: the colours its water has in the picture and in the sums
+			var so := main.kitchen.get_node("Liquids") as Liquids
+			var fw: Flow = so.flows.get(thing(w[1]).id)
+			if fw:
+				print("SAY dye ", w[1], " start ", fw._start, " goal ", fw.goal, " shown ", fw.shown, " picture ", fw.picture().get_image().get_pixel(40, 40), " clear ", fw.clear)
 		"flips":
 			for pf: PotFlip in DolmaStation.at(main.kitchen).flips.values():
 				print("SAY flip a ", snappedf(pf.a, 0.01), " turned ", pf.turned, " up ", snappedf(pf.up, 0.001), " opened ", pf.opened, " fast ", snappedf(pf.fast, 0.01))

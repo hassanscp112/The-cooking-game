@@ -16,12 +16,12 @@ var cards := {
 	scoop = {of = THING, model = "Rice_Scoop", file = FILE, paint = PAINT, mass = 0.18, sound = "wood", scoops = true, points = 0.30,
 		solid = [{wall = [[0.020, 0.0075], [0.039, 0.016], [0.051, 0.034], [0.056, 0.058]], thick = 0.005, floor = 0.006}, {bar = Vector3(0, 0.066, 0.064), to = Vector3(0, 0.069, 0.210), r = 0.0125}],
 		grips = [{bar = Vector3(0, 0.067, 0.100), to = Vector3(0, 0.069, 0.185), r = 0.0125, back = Vector3(1, 0.5, 0), diag = 40.0, any = true}]},
-	wash_bowl = {of = THING, model = "Wash_Bowl", file = FILE, paint = PAINT, mass = 1.1, sound = "copper", two = true, holds = BOWL,
+	wash_bowl = {of = THING, model = "Wash_Bowl", file = FILE, paint = PAINT, gush = 900.0, mass = 1.1, sound = "copper", two = true, holds = BOWL,
 		solid = [{wall = BOWL, thick = 0.010, floor = 0.018}], grips = [{rim = 0.176, y = 0.085}]},
 	filling_bowl = {of = THING, model = "Wash_Bowl", file = FILE, paint = PAINT, scale = 0.82, mass = 1.0, sound = "copper", two = true, holds = BOWL, tint = Color(0.86, 0.70, 0.60),
 		grains = {rice = 760.0, lamb = 780.0, onion = 240.0, parsley = 48.0, dill = 30.0, tomato_paste = 72.0, pomegranate_molasses = 40.0, "~salt" = 17.0}, layered = true,
 		solid = [{wall = BOWL, thick = 0.010, floor = 0.018}], grips = [{rim = 0.176, y = 0.085}]},
-	wide_pot = {of = THING, model = "Wide_Pot", packs = true, scale = 0.84, file = FILE, paint = PAINT, mass = 3.0, sound = "copper", two = true, holds = [[0.150, 0.0115], [0.158, 0.022], [0.1595, 0.090], [0.1605, 0.172]],
+	wide_pot = {of = THING, model = "Wide_Pot", packs = true, gush = 900.0, scale = 0.84, file = FILE, paint = PAINT, mass = 3.0, sound = "copper", two = true, holds = [[0.150, 0.0115], [0.158, 0.022], [0.1595, 0.090], [0.1605, 0.172]],
 		solid = [{wall = [[0.150, 0.012], [0.159, 0.030], [0.1605, 0.172]], thick = 0.010, floor = 0.011}, {bar = Vector3(0.220, 0.113, -0.026), to = Vector3(0.220, 0.113, 0.026), r = 0.0095}, {bar = Vector3(-0.220, 0.113, -0.026), to = Vector3(-0.220, 0.113, 0.026), r = 0.0095}],
 		grips = [{bar = Vector3(0.220, 0.113, 0.020), to = Vector3(0.220, 0.113, -0.020), r = 0.0095, loop = true, diag = 34.0}, {bar = Vector3(-0.220, 0.113, 0.020), to = Vector3(-0.220, 0.113, -0.020), r = 0.0095, loop = true, diag = 34.0}]},
 	cloth_lid = {of = THING, model = "Cloth_Lid", scale = 0.84, file = FILE, paint = PAINT, mass = 0.7, sound = "soft", covers = "wide_pot",
@@ -41,8 +41,8 @@ var cards := {
 	veg_basket = {of = THING, model = "Flat_Basket", file = FILE, paint = PAINT, scale = 0.86, mass = 0.4, sound = "wicker", two = true, solid = [{wall = [[0.120, 0.012], [0.142, 0.030], [0.156, 0.066]], thick = 0.010, floor = 0.012}], grips = [{rim = 0.160, y = 0.050}]},
 	saffron_cup = {of = THING, model = "Cup", file = FILE, paint = PAINT, mass = 0.1, sound = "clay", solid = [{wall = [[0.022, 0.008], [0.031, 0.024], [0.0355, 0.057]], thick = 0.004, floor = 0.008}], grips = [{rim = 0.037, y = 0.038}], palm = 10.0},
 	plate = {of = THING, model = "Plate", file = FILE, paint = PAINT, mass = 0.4, sound = "clay", solid = [{wall = [[0.058, 0.0105], [0.088, 0.0165], [0.113, 0.0265]], thick = 0.006, floor = 0.0105}], grips = [{rim = 0.116, y = 0.022}]},
-	water_jar = {of = THING, model = "Clay_Jug", mass = 1.2, sound = "clay", tint = Color(0.80, 0.86, 0.90), belongs = {water = 3060.0}, holds = JUG, solid = JUG_SOLID, grips = JUG_GRIPS},
-	sauce_jug = {of = THING, model = "Clay_Jug", mass = 1.2, sound = "clay", tint = Color(0.86, 0.46, 0.38), belongs = {sour_red = 3060.0}, holds = JUG, solid = JUG_SOLID, grips = JUG_GRIPS},
+	water_jar = {of = THING, model = "Clay_Jug", mass = 1.2, sound = "clay", tint = Color(0.80, 0.86, 0.90), starts = [{water = 3060.0}, 18.0], fills_up = true, holds = JUG, solid = JUG_SOLID, grips = JUG_GRIPS},
+	sauce_jug = {of = THING, model = "Clay_Jug", mass = 1.2, sound = "clay", tint = Color(0.86, 0.46, 0.38), starts = [{sour_red = 3060.0}, 18.0], fills_up = true, holds = JUG, solid = JUG_SOLID, grips = JUG_GRIPS},
 }
 
 const JUG := [[0.055, 0.012], [0.078, 0.060], [0.086, 0.105], [0.075, 0.140], [0.048, 0.178], [0.038, 0.215], [0.042, 0.264]]

@@ -117,7 +117,9 @@ func _look_round() -> void:
 		if Hollow.of(it):
 			_vessels.append(it)
 			if not brews.has(it.id):
-				brews[it.id] = Brew.new()
+				brews[it.id] = Brew.new.callv(it.card.get("starts", []))
+				if it.card.get("fills_up", false):
+					_own[it.id] = it.card.starts[0]
 	for id: int in brews.keys():
 		if kitchen.thing(id) == null:
 			_forget(id)
@@ -156,9 +158,9 @@ func _fill() -> void:
 	for v in _vessels:
 		seen[v.kind] = int(seen.get(v.kind, 0)) + 1
 		var k := v.kind if seen[v.kind] == 1 else "%s_%d" % [v.kind, seen[v.kind]]
-		var s: Array = START.get(k, [{}, 20.0])
+		var s: Array = START.get(k, v.card.get("starts", [{}, 20.0]))
 		brews[v.id] = Brew.new(s[0], s[1])
-		if v.kind == "jug":
+		if v.kind == "jug" or v.card.get("fills_up", false):
 			_own[v.id] = s[0]
 		if flows.has(v.id):
 			flows[v.id].begin(brews[v.id].colour())
@@ -755,7 +757,7 @@ func _warm(v: Item, b: Brew, dt: float) -> void:
 func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	var tip := v.global_basis.y.angle_to(Vector3.UP)
 	var rate := 0.0
-	var most: float = MOST.get(v.kind, 300.0)
+	var most: float = MOST.get(v.kind, float(v.card.get("gush", 300.0)))
 	var haste := 1.0
 	if _gush.has(v.id):
 		haste = HURRY

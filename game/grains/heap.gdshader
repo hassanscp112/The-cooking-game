@@ -24,6 +24,8 @@ uniform vec3 col2 : source_color = vec3(0.2, 0.36, 0.09);
 uniform vec3 col3 : source_color = vec3(0.83, 0.76, 0.64);
 uniform float mush = 0.0;                // the grains run together
 uniform float shine = 0.0;               // wet or oily
+uniform float holes = 0.0;               // the steam has made itself ways out
+uniform float crust = 0.0;               // how brown the layer on the hot floor is
 varying vec2 at;
 varying vec2 uv_;
 
@@ -75,7 +77,18 @@ void fragment() {
 	float s = mix(g.r, 0.84 + 0.10 * g.r, max(fine, mush * 0.55));
 	s = mix(s, 0.5 * s + 0.36, step(share.r, who) * share.g * 0.6);
 	c *= 0.22 + 0.86 * s;
-	c = browned(c, tint.a * 1.05, own);
+	float sheet = fract(sin(dot(floor(at / 0.0085 + 0.35 * vec2(own, who)), vec2(12.99, 78.23))) * 43758.5);
+	float brown = tint.a < 0.34 ? (sheet < tint.a * 1.9 ? 0.60 : 0.0) : tint.a * (0.80 + 0.36 * own);      // a little of it: golden pieces between white grains
+	brown = max(brown, crust * (1.0 - smoothstep(0.0045, 0.0105, deep)));
+	if (holes > 0.02) {
+		vec2 q = at / 0.023;
+		vec2 i = floor(q);
+		vec2 k = fract(sin(vec2(dot(i, vec2(127.1, 311.7)), dot(i, vec2(269.5, 183.3)))) * 43758.5);
+		float r = 0.0036 * step(fract(k.x * 7.7), holes * 0.62) * (0.7 + 0.6 * k.y);
+		float d = length(q - i - 0.3 - 0.4 * k) * 0.023;
+		c *= 1.0 - 0.80 * (1.0 - smoothstep(r * 0.55, r * 1.25 + 0.0001, d));
+	}
+	c = browned(c, brown, own);
 	ALBEDO = c;
 	float wet = clamp(max(shine, tint.b * 0.6 + red * 0.25), 0.0, 1.0);
 	SPECULAR = 0.12 + 0.35 * wet;

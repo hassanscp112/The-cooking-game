@@ -448,6 +448,9 @@ func _process(dt: float) -> void:
 	var flick := 0.86 + 0.10 * sin(_t * 9.0) + 0.06 * sin(_t * 23.7)
 	_light.light_energy = (0.35 + 0.9 * fire) * flick
 	_flipping(dt)
+	for it in kitchen.items:
+		if it.card.get("packs", false):                      # the lid is tied on: only the sauce gets out
+			it.piled = it.cargo.size() > 0 and lid_on(it) != null
 	var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
 	for id: int in _views.keys():
 		var v := kitchen.thing(id)
