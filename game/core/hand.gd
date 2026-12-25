@@ -186,7 +186,7 @@ func _arm() -> void:
 	var dir := to.normalized()
 	var along := (FORE * FORE - UPPER * UPPER + far * far) / (2.0 * far)
 	var off := sqrt(maxf(FORE * FORE - along * along, 0.0))
-	var pole := inv.basis * (cook.facing() * Vector3(side * 0.55, -1.0, 0.25))
+	var pole := inv.basis * (cook.facing() * Vector3(side * (0.55 + 1.6 * wide), -1.0 + 0.7 * wide, 0.25))
 	pole = (pole - dir * pole.dot(dir)).normalized()
 	var d := (dir * along + pole * off).normalized()
 	var ang := Vector3.BACK.angle_to(d)
