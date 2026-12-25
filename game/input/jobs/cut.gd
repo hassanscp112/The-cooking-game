@@ -109,8 +109,8 @@ func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
 
-## Square across what is long, otherwise the way your arm points. Once you have started, the next cuts stay in line.
-## A wrist turns further inwards than outwards
+## Square across what is long, otherwise away from you and inwards, as a fist holds a knife (Grips.ahead). Once you have started, the next
+## cuts stay in line. A wrist turns further inwards than outwards
 func _choose(food: Food) -> void:
 	if food == _food:
 		return
@@ -120,14 +120,14 @@ func _choose(food: Food) -> void:
 		return
 	_root = food.root
 	_to_turn = 0.0
-	var ahead := (f.cook.facing() * Vector3(-0.30, 0, -1.0)).normalized()
+	var ahead := (f.cook.facing() * Vector3(-0.78, 0, -1.0)).normalized()
 	_blade = ahead
 	var long := food.long_way()
 	if long.length() > 1.3:
 		var b := long.normalized().cross(Vector3.UP)
 		var off := ahead.signed_angle_to(b, Vector3.UP)
-		off = wrapf(off, -0.9, PI - 0.9)                       # a blade cuts the same both ways round
-		_blade = ahead.rotated(Vector3.UP, minf(off, 1.45))
+		off = wrapf(off, -0.95, PI - 0.95)                       # a blade cuts the same both ways round
+		_blade = ahead.rotated(Vector3.UP, minf(off, 1.35))
 
 
 ## the place under the pointer, but always somewhere in the food where a slice comes off

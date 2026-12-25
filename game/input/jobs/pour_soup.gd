@@ -60,8 +60,8 @@ func _over(tip: float, place := Vector3.INF) -> Transform3D:
 		to = see * Vector3(-0.80, 0, -0.60)
 		level = Basis(Vector3.UP, atan2(-to.x, -to.z))
 	elif it.card.has("two"):
-		level = Basis(Vector3.UP, 0.85) * f._turned(place if place != Vector3.INF else _on.global_position, true)
-		to = see * Vector3(-0.75, 0, -0.66)
+		level = Basis(Vector3.UP, 0.42) * f._turned(place if place != Vector3.INF else _on.global_position, true)      # no further, or your right arm has to go round it
+		to = see * Vector3(-0.41, 0, -0.91)
 	else:
 		level = f._turned(place if place != Vector3.INF else _on.global_position, true)
 		to = see * Vector3(-0.92, 0, -0.39)

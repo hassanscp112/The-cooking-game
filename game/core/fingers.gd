@@ -1,5 +1,7 @@
 class_name Fingers
 ## The bones of one hand. Works out how far each finger can close around a thing, and moves them there softly.
+## Round a handle they close the way tools/art/make_fist.py worked it out once for all thicknesses and slants (assets/hands/fist.json):
+## the four go over it and under it, the thumb comes from the other side, and they meet.
 
 const NAMES := ["Thumb", "Index", "Middle", "Ring", "Pinky"]
 ## how far each joint bends when a finger is fully closed, in radians
@@ -9,10 +11,15 @@ const POCKET := 0.35           # how much further one finger can bend than its n
 
 static var _joints := []      # [finger][joint 0..3] in hand space (right hand)
 static var _radii := []
+static var _fist := {}        # see fist()
 
 var side := 1.0               # 1 right, -1 left
-var now := PackedFloat32Array()
+var now := PackedFloat32Array()        # how far each joint is bent
 var want := PackedFloat32Array()
+var slant := 0.0                        # the four don't fold straight across, but along a handle that lies at a slant in the palm
+var want_slant := 0.0
+var thumb := PackedVector3Array()       # and what the thumb's three joints turn besides, to come round from the other side
+var want_thumb := PackedVector3Array()
 var spread := 0.0
 var want_spread := 0.0
 var speed := 14.0
@@ -30,6 +37,7 @@ static func _load() -> void:
 			j.append(Vector3(q[0], q[1], q[2]))
 		_joints.append(j)
 		_radii.append(d[n].r)
+	_fist = JSON.parse_string(FileAccess.get_file_as_string("res://assets/hands/fist.json"))
 
 
 func _init(which_side: float) -> void:
@@ -37,6 +45,8 @@ func _init(which_side: float) -> void:
 	side = which_side
 	now.resize(15)
 	want.resize(15)
+	thumb.resize(3)
+	want_thumb.resize(3)
 
 
 func attach(sk: Skeleton3D) -> void:
@@ -58,16 +68,60 @@ func axis(f: int) -> Vector3:
 
 
 ## one closing amount per finger, 0 straight, 1 fist
-func pose(thumb: float, index: float, middle: float, ring: float, pinky: float, fan := 0.0) -> void:
-	var c := [thumb, index, middle, ring, pinky]
+func pose(first: float, index: float, middle: float, ring: float, pinky: float, fan := 0.0) -> void:
+	_plain()
+	var c := [first, index, middle, ring, pinky]
 	for f in 5:
 		for k in 3:
 			want[f * 3 + k] = c[f] * BEND[f][k]
 	want_spread = fan
 
 
+func _plain() -> void:
+	want_slant = 0.0
+	want_thumb.fill(Vector3.ZERO)
+
+
+## Where the middle of a handle of this thickness lies in the closed hand, in hand space
+static func hollow(r: float) -> Vector3:
+	_load()
+	return Vector3(0, -float(_fist.palm) - r, float(_fist.z[0]) + float(_fist.z[1]) * r)
+
+
+## closed round a handle. `r`: how thick it is, half. `lean`: radians its thumb end leans towards the fingertips. `tight`: 0 open .. 1 closed
+func fist(r: float, lean: float, tight := 1.0) -> void:
+	var a := _between(_fist.r, r)
+	var b := _between(_fist.slant, lean)
+	var wide := (_fist.slant as Array).size()
+	var row := PackedFloat32Array()
+	row.resize(21)
+	for i in 2:
+		for k in 2:
+			var part: float = (a.y if i else 1.0 - a.y) * (b.y if k else 1.0 - b.y)
+			if part > 0.0:
+				var from: Array = _fist.rows[(int(a.x) + i) * wide + int(b.x) + k]
+				for n in 21:
+					row[n] += from[n] * part
+	var firm := tight * remap(clampf(r, 0.014, 0.045), 0.014, 0.045, 1.28, 1.08)      # felt gives: they press into it, and so reach further round
+	want_spread = 0.0
+	want_slant = lean * side
+	for k in 3:
+		want[k] = 0.0
+		want_thumb[k] = Vector3(row[12 + k * 3], row[13 + k * 3] * side, row[14 + k * 3] * side) * tight
+	for n in 12:
+		want[3 + n] = row[n] * firm
+
+
+static func _between(steps: Array, v: float) -> Vector2:
+	for i in steps.size() - 1:
+		if v < steps[i + 1] or i == steps.size() - 2:
+			return Vector2(i, clampf((v - float(steps[i])) / (float(steps[i + 1]) - float(steps[i])), 0.0, 1.0))
+	return Vector2.ZERO
+
+
 ## closes every finger around the shapes. `at` is the hand's place in the thing's own space.
 func wrap(shapes: Array, at: Transform3D, limit := 1.0, squeeze := 0.0015) -> void:
+	_plain()
 	want_spread = 0.02
 	for f in 5:
 		var ang := [OPEN * 0.6, OPEN * 0.6, 0.05]
@@ -123,12 +177,19 @@ func update(dt: float) -> void:
 	for i in 15:
 		now[i] = lerpf(now[i], want[i], t)
 	spread = lerpf(spread, want_spread, t)
+	slant = lerpf(slant, want_slant, t)
+	for k in 3:
+		thumb[k] = thumb[k].lerp(want_thumb[k], t)
 	if _skeleton == null:
 		return
 	for f in 5:
 		var ax := axis(f)
+		if f > 0:
+			ax = ax.rotated(Vector3.UP, slant)
 		for k in 3:
 			var q := Quaternion(ax, now[f * 3 + k])
 			if k == 0:
 				q = Quaternion(Vector3.UP, _fan(f, spread)) * q
+			if f == 0 and thumb[k].length_squared() > 0.000001:
+				q = q * Quaternion(thumb[k].normalized(), thumb[k].length())
 			_skeleton.set_bone_pose_rotation(_bones[f][k], q)

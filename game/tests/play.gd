@@ -257,6 +257,8 @@ func _do(c: String) -> void:
 				await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(out.path_join(w[1] + ".png"))
 			RenderingServer.render_loop_enabled = false
+		"hands":                                            # hands NAME (left): the hand of this moment, from the cook's eyes and from both sides
+			await HandShots.take(main, out.path_join(w[1] + ".png"), ["eyes", "left", "right"], int(w.size() > 2))
 		"trace":                                            # trace FILE: writes down every frame from here on (hand, left hand, view), for tests/smooth.py
 			_trace = FileAccess.open(out.path_join(w[1]), FileAccess.WRITE)
 		"mark":

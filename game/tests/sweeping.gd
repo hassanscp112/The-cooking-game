@@ -1,7 +1,7 @@
 extends Node
 ## Chopping with the button held, sweeping the pieces up and tipping them in:   godot --headless --fixed-fps 60 res://tests/sweeping.tscn
 
-const BESIDE := Vector3(-0.60, 1.034, -0.56)          # on the board, next to the first slice
+const BESIDE := Vector3(-0.60, 1.034, -0.46)          # on the board, next to the first slice
 
 var main := Main.new()
 var k: Kitchen

@@ -32,6 +32,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 ## How it is built
 - `core/` the kitchen. A hand is only a place in space (`Hand.aim`) and how hard it closes (`Hand.squeeze`). Mouse, finger, network and later a VR controller all set just those two.
 - The hands are felt mittens (`../tools/art/make_hands.py`), like those of the travelers. Inside they have the bones of four fingers and a thumb, so they still close around whatever they hold (`core/fingers.gd`). The realistic hands are kept in `../archive/hands-with-skin/`.
+- **One grip for every tool**: `core/grips.gd`. A card only says where its handle is (`grips = [{bar = ..., to = ..., r = ...}]`), everything else follows from that, for the right and the left hand and for friends: the fist round it, the thumb towards the end that works, a straight wrist, an elbow that stays over the table (`core/hand.gd`, "the fist" and "the arm"). So no hand poses in cards or jobs. A job moves the thing (`Hand.aim`), the hand finds its own way round the handle. `tests/hands_sheet.sh` makes pictures of every tool, and `check` measures every frame: nobody shows a new tool before its pictures look right.
 - `input/` turns a look or a tap into what the hand does. `flat_hands.gd` decides what a click means here, finds a free place to put things and moves the hand there. `mouse.gd` and `touch.gd` only feed it.
 - `core/stride.gd` how a cook gets around: speed, slide, jump, bumping, how much the hands feel of it. All numbers stand at the top. The view itself never shakes.
 - `input/jobs/` one file per hand motion that is more than pour, stir or knead (see `input/hand_job.gd`). Bigger pieces of the kitchen (soup, cuts) are nodes of their own, see `PARTS` in `core/kitchen.gd`.
@@ -105,6 +106,9 @@ Its model is made by `../tools/table/make.py`.
     godot --headless --fixed-fps 60 res://tests/taste.tscn   # salt, tastes, cooking times, what a piece remembers, the summary of a dish
     godot --headless --fixed-fps 60 res://tests/evening.tscn # five meals from plain water to a traveler's bowl and onto the slate
     godot --headless --fixed-fps 60 res://tests/day.tscn     # the clock, the light of all hours, who is heard, is the sun's picture still right
+    tests/hands_sheet.sh check                               # every tool in the hand, every frame: no arm in a table, no twisted wrist, no jump. `check "fan rod"` only these
+    tests/hands_sheet.sh OUT_DIR "fan rod"                   # the same as pictures: from the cook's eyes and from both sides. Also "walk fan" and "left fan"
+    godot res://tests/fist.tscn -- OUT.png                   # the fist round every thickness, both hands
     tests/day_two.sh                                         # two players have the same hour
     tests/fun_two.sh                                         # two players throw to each other, shove and jump
     tests/taste_two.sh                                       # one tastes, the other sees the face in their hood; new ingredients come for both
