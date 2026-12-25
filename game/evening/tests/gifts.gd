@@ -120,7 +120,9 @@ func _the_rest() -> void:
 	check("a click pours for a moment, and never more than it costs", y.slots[0].paid == 5 and e.coins == 48, [y.slots[0].paid, e.coins])
 	check("it is paid", y.paid(0))
 	k.release(f.hand())
-	await wait(3.5)
+	await wait(1.0)
+	e.purse.jar._lost = e.purse.jar.stays() - 0.3               # a minute later
+	await wait(1.6)
 	check("the jar comes home by itself", e.purse.jar.global_position.distance_to(Evening.JAR) < 0.35, e.purse.jar.global_position)
 
 
