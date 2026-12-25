@@ -19,8 +19,11 @@ var steady_way := Vector3.LEFT   # which way is away from the blade, in the worl
 var dice: Dice                    # chopped smaller, I am many chips: this is how they lie, see Mincer
 var ops := PackedVector4Array()   # every chop that made them
 var ops_shown := 0                # and how many of these can be seen by now
+var shrunk := 1.0                 # its water is gone: so much smaller it looks
 var scattered := 0.0              # 0: the chips lie together .. 1: each on its own
 var stays_scattered := false
+var on_body: Item                 # the animal I am still a part of. Only the cleaver takes me off, see Cuts.take_off()
+var on_at := Transform3D()        # and where I sit there
 var _paint: ShaderMaterial
 var _smooth: Array[CollisionShape3D] = []
 var _hull: CollisionShape3D       # a piece has edges: flat faces to lie on
@@ -32,6 +35,7 @@ var _still_until := 0            # see keep_still(), milliseconds
 var _alone_until := 0            # see leave_alone(), milliseconds
 var _pinned := false
 var _marked := false
+var _grown := false               # no knife has been through me: only asked for what can be smashed
 
 
 func _exit_tree() -> void:
@@ -133,8 +137,39 @@ func left_alone() -> bool:
 	return Time.get_ticks_msec() < _alone_until
 
 
+## I am a part of this animal and move with it, at this place. null: I am a thing of my own from now on
+func sit_on(body: Item, at := Transform3D()) -> void:
+	on_body = body
+	on_at = at
+	set_process(body != null)
+	if body:
+		_follow_body()
+	shelve(body != null)
+	reset_physics_interpolation()
+
+
+func _process(_dt: float) -> void:
+	if on_body == null:
+		set_process(false)
+	elif not is_instance_valid(on_body):
+		on_body = null
+		shelve(false)
+	else:
+		_follow_body()
+
+
+func _follow_body() -> void:
+	global_transform = (on_body.drawn() * on_at).orthonormalized()
+
+
 func settle() -> void:
 	super.settle()
+	if on_body:                                              # drawn where the animal is, every frame, and nothing pushes it
+		shelved = true
+		freeze = true
+		collision_mask = 0
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		return
 	if _pinned and not freeze:
 		freeze = true
 
@@ -163,7 +198,14 @@ func unmark() -> void:
 
 ## the other half when I am cut, before it has its shape. A food with a memory of its own gives it on here
 func sprout() -> Food:
-	return Food.new()
+	var f := Food.new()
+	f.shrunk = shrunk
+	return f
+
+
+func set_shrunk(much: float) -> void:
+	shrunk = much
+	_paint.set_shader_parameter("shrink", much)
 
 
 ## as it grew
@@ -189,9 +231,13 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		stays_scattered = false
 		_paint.shader = Foods.LOOK
 	_paint.set_shader_parameter("middle", at)
+	_paint.set_shader_parameter("shrink", shrunk)
 	skin.material_override = _paint
 	skin.transform = Transform3D(form, Vector3.ZERO)
 	var is_whole := l == Foods.whole(kind) and form == Basis()
+	if traits.get("smash", false):
+		_grown = not Array(l.uv).any(func(q: Vector2) -> bool: return q.x < -0.5)
+		_paint.set_shader_parameter("peeled", l != Foods.whole(kind))
 	_pts = l.hull(at)
 	if form != Basis():
 		for i in _pts.size():
@@ -222,6 +268,11 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 		center_of_mass = heart()
 	angular_damp = _calm()
 	quiet = 0.0
+
+
+## The flat of a knife can smash me: a whole bulb of garlic, or a whole clove. See Cuts.smash()
+func smashes() -> bool:
+	return _grown and form == Basis() and ops.is_empty()
 
 
 # ------------------------------------------------------------ chopped smaller
@@ -355,8 +406,10 @@ func _piece_card() -> Dictionary:
 		solid = [{box = at, half = _half * 0.94, turn = _turn}], grips = [{ball = at, r = clampf(minf(_wide * 0.8, _half.length() * 0.62), 0.006, 0.045)}]}
 
 
-## a scrap on the ground stays there
+## a scrap on the ground stays there, but a whole leg comes back to the table
 func one_of_many() -> bool:
+	if volume() > ToolRest.BIG:
+		return false
 	return cuts > 0 or root != id or super.one_of_many()
 
 
@@ -520,6 +573,11 @@ func top() -> float:
 	for q in _pts:
 		y = maxf(y, (global_transform * q).y)
 	return y
+
+
+## and how low
+func low() -> float:
+	return _lowest()
 
 
 func pack() -> PackedByteArray:

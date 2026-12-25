@@ -1,0 +1,155 @@
+// The roll of stacked slices on its spit. Its shape is a small picture: one row of dots along the roll for every direction round it, so a knife only
+// changes a few numbers and the phone's graphics chip builds the shape. The slices, their frilly edges and the gaps between them are drawn here.
+// Its axis is Z. UV: which ring, which spoke. UV2.x: 0 the outside, 1 a rim of the flat ends, 2 their middle.
+shader_type spatial;
+render_mode diffuse_lambert, specular_schlick_ggx, cull_back;
+
+#include "flesh.gdshaderinc"
+uniform sampler2D shape : filter_nearest, repeat_disable;       // r: how far from the middle, metres. g: 1 where a knife has just made it smooth
+uniform sampler2D skin : filter_linear, repeat_disable;         // r: brown / 1.25, g: wet, b: fat on it, a: how deep it is done / DEEP
+uniform sampler2D kinds : filter_nearest, repeat_disable;       // one dot for every slice: its kind / 2
+uniform int rings = 56;
+uniform int spokes = 64;
+uniform float slices = 96.0;             // so many fit
+uniform float full = 96.0;               // so many are on it
+uniform float thick = 0.00625;           // one slice, metres
+uniform float wide = 0.145;
+uniform float bar = 0.017;
+uniform float deep = 0.02;
+uniform vec3 to_fire = vec3(0.0, -1.0, 0.0);                     // in the world
+uniform float hot = 0.0;                 // how hot the fire is
+uniform float bulge = 0.0;               // slices are just being pressed on: its end gives way to the sides
+
+varying vec2 at;                         // metres along the roll, and which spoke
+varying float far;                       // metres from the middle
+varying float cap;
+varying vec2 disc;
+varying float smooth_;
+varying vec3 out_;
+
+float long_() {
+	return full * thick;
+}
+
+vec4 cell(int i, int k) {
+	return texelFetch(shape, ivec2(clamp(i, 0, rings - 1), (k + spokes) % spokes), 0);
+}
+
+float gap() {
+	return slices * thick / float(rings - 1);
+}
+
+vec3 place(int i, int k) {
+	int last = int(ceil(long_() / gap() - 0.01));
+	float a = 6.2831853 * float(k) / float(spokes);
+	i = clamp(i, 0, last);
+	return vec3(vec2(cos(a), sin(a)) * cell(i, k).r, min(float(i) * gap(), long_()));
+}
+
+void vertex() {
+	int i = int(UV.x + 0.5);
+	int k = int(UV.y + 0.5);
+	int last = int(ceil(long_() / gap() - 0.01));
+	float half_ = slices * thick * 0.5;
+	vec3 p = place(i, k);
+	cap = UV2.x;
+	float a = 6.2831853 * float(k) / float(spokes);
+	vec2 way = vec2(cos(a), sin(a));
+	if (cap > 0.5) {
+		if (i > 0) p = place(last, k);
+		if (cap > 1.5) p.xy = way * bar;
+		NORMAL = vec3(0.0, 0.0, i > 0 ? 1.0 : -1.0);
+	} else {
+		vec3 n = cross(place(i, k + 1) - place(i, k - 1), place(min(i + 1, last), k) - place(i - 1, k));
+		NORMAL = dot(n, n) > 1e-14 ? normalize(n) : vec3(way, 0.0);
+	}
+	p.xy *= 1.0 + 0.09 * bulge * smoothstep(0.075, 0.0, long_() - p.z) * step(0.03, length(p.xy));
+	disc = p.xy;
+	far = length(p.xy);
+	at = vec2(p.z, UV.y);
+	smooth_ = cell(i, k).g;
+	VERTEX = p - vec3(0.0, 0.0, half_);
+	out_ = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+}
+
+void fragment() {
+	float turn = at.y / float(spokes);
+	vec2 uv = cap > 0.5 ? disc / 0.24 : vec2(at.x / 0.24, turn * 4.0);
+	vec3 g = texture(flesh, uv).rgb;
+	// the slices don't lie quite flat, and none is as thick as the next
+	float a = turn * 6.2831853;
+	float s = at.x / thick;
+	s += 0.75 * sin(a * 2.0 + s * 0.11) + 0.45 * sin(a * 5.0 - s * 0.23 + 1.0) + 0.55 * (g.b - 0.5) + 0.42 * sin(s * 1.9) + 0.30 * sin(s * 0.73 + 2.0);
+	if (cap > 0.5) s = at.x < full * thick * 0.5 ? 0.5 : full - 0.5;                  // one whole slice
+	float line = clamp(floor(s), 0.0, full - 1.0);
+	float f = clamp(s - line, 0.0, 1.0);
+	float own = some(line);
+	float round_about = a * far;                                                   // metres round the roll
+	float frill = along(line, round_about * 38.0) * 0.65 + along(line + 200.0, round_about * 95.0) * 0.35;       // how far this slice sticks out here
+	float dome = 1.0 - pow(abs(f * 2.0 - 1.0), 3.0);
+	if (cap > 0.5) frill = 0.5 + 0.5 * g.b;
+	float flat_ = max(smooth_, step(0.5, cap));
+	float high = mix(dome * (0.38 + 0.62 * frill) * (0.80 + 0.20 * g.r), 0.62 + 0.26 * g.r + 0.12 * dome, flat_ * 0.85);
+	float kind = floor(texelFetch(kinds, ivec2(int(line), 0), 0).r * 2.0 + 0.5);
+	vec3 raw;
+	vec3 done;
+	meat_of(kind, own, g, raw, done);
+
+	// crisp borders where a knife went, although there are only few dots: they are read a little askew and with steep steps between them
+	vec2 size = vec2(float(rings), float(spokes));
+	vec2 q = vec2(at.x / (slices * thick) * (size.x - 1.0), at.y) + (vec2(g.r, g.b) - 0.5) * vec2(0.5, 0.7);
+	vec2 c0 = floor(q);
+	vec2 w = smoothstep(0.25, 0.75, q - c0);
+	ivec2 i0 = ivec2(c0);
+	int kk = spokes;
+	int ir = clamp(i0.x, 0, rings - 1);
+	int ir1 = clamp(i0.x + 1, 0, rings - 1);
+	vec4 z = mix(mix(texelFetch(skin, ivec2(ir, (i0.y + kk) % kk), 0), texelFetch(skin, ivec2(ir1, (i0.y + kk) % kk), 0), w.x),
+			mix(texelFetch(skin, ivec2(ir, (i0.y + 1 + kk) % kk), 0), texelFetch(skin, ivec2(ir1, (i0.y + 1 + kk) % kk), 0), w.x), w.y);
+	float brown = z.r * 1.25;
+	float into = z.a * deep;
+	if (cap > 0.5) {                                                                // the flat ends brown only at their rim
+		float rim = smoothstep(0.035, 0.0, max(0.0, mix(bar, wide, 0.9) - far));
+		brown *= rim * 0.8;
+		into *= rim;
+	}
+	float cooked = smoothstep(0.0, 0.004, into + (g.r - 0.5) * 0.0015);
+	brown += (high - 0.62) * 0.30 * smoothstep(0.05, 0.45, brown);                  // edges that stick out are crisp first
+	brown += (texture(flesh, uv * 0.21 + 0.37).b - 0.5) * 0.55 * smoothstep(0.10, 0.45, brown) * step(cap, 0.5);      // never browned the same all over
+	vec3 c = crust(kind, done, brown, g);
+	if (cap > 0.5) {                                                                // the face of a slice: long fibres across it, fat between them, soft folds
+		vec3 wide_ = texture(flesh, vec2(disc.x * 0.9 + disc.y * 0.4, disc.y * 1.1 - disc.x * 0.5) / 0.42 + own).rgb;
+		float lean = kind > 1.5 ? 0.25 : kind > 0.5 ? 0.65 : 1.0;                  // the fat itself is nearly plain
+		raw *= mix(1.0, mix(0.72, 1.45, smoothstep(0.30, 0.72, wide_.b)) * mix(0.80, 1.16, smoothstep(0.25, 0.70, wide_.r)), lean);
+		raw = mix(raw, vec3(0.60, 0.33, 0.19) * fresh.x, smoothstep(0.62, 0.86, wide_.g) * 0.75 * step(kind, 0.5));
+	}
+	c = mix(raw, c, cooked);
+	float gap_ = smoothstep(0.02, 0.42, high);
+	c *= mix(mix(mix(0.42, 0.16, cooked), 1.12, gap_), mix(0.66, 1.10, smoothstep(0.25, 0.75, dome)), flat_ * 0.85);
+	ALBEDO = c;
+	float shine = max(z.b, max(0.55 * z.g, glaze(brown, 0.0) * 0.8)) * smoothstep(0.35, 0.85, high);
+	SPECULAR = 0.55 * shine;
+	ROUGHNESS = mix(0.50, 0.30, shine);
+
+	// every slice is round at its edge and every fibre throws a little shadow
+	vec3 axis = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
+	vec3 n = NORMAL;
+	vec3 round_ = normalize(cross(axis, n));
+	float slope = (f * 2.0 - 1.0) * abs(f * 2.0 - 1.0) * mix(0.95, 0.18, flat_);
+	float e = 1.0 / 256.0;
+	float fx = texture(flesh, uv + vec2(e, 0.0)).r - g.r;
+	float fy = along(line, round_about * 38.0 + 0.35) - along(line, round_about * 38.0 - 0.35);
+	if (cap < 0.5) NORMAL = normalize(n + axis * (slope - fx * 0.35) - round_ * fy * mix(0.9, 0.12, flat_));
+	IRRADIANCE = vec4(warmth, 1.0);
+
+	// fat that boils on the side towards the fire: small bright dots that come and go, eight pictures a second
+	float side = smoothstep(0.05, 0.85, dot(normalize(out_), to_fire));
+	vec2 dot_ = floor(vec2(at.x / 0.0042, turn * 200.0));
+	float beat = floor(TIME * 8.0);
+	float pop = step(0.965, some2(dot_ + floor((beat + some2(dot_) * 40.0) / 4.0) * 7.31)) * side * hot * cooked * step(0.10, z.b) * (1.0 - smoothstep(0.85, 1.05, brown));
+	float coal = smoothstep(1.00, 1.18, brown) * side * hot * step(high, 0.35);
+	// it glistens: the light of the sky and of the fires in the fat, whichever way you look at it
+	float wetly = smoothstep(0.90, 0.995, dot(NORMAL, normalize(vec3(-0.25, 0.62, 0.74)))) * shine * smoothstep(0.45, 0.8, g.r + 0.25 * g.b);
+	vec3 ember = c * vec3(1.0, 0.36, 0.10) * smoothstep(-0.30, 0.95, dot(normalize(out_), to_fire)) * hot * 0.85 * mix(0.45, 1.0, gap_);      // the coals shine round its edge
+	EMISSION = ember + c * vec3(1.5, 1.15, 0.8) * wetly * 1.3 + vec3(1.0, 0.60, 0.24) * pop * 0.50 + vec3(0.95, 0.17, 0.02) * coal * (0.5 + 0.5 * sin(TIME * 2.3 + s));
+}

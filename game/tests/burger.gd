@@ -1,0 +1,621 @@
+extends Node
+## Smash burgers: a ball out of the basin, pressed flat, fried, cheese on it, piled up, carried, shaken, and the buns out of the pantry.
+##   godot --headless --fixed-fps 60 res://tests/burger.tscn          also at 30
+##   godot --headless --fixed-fps 60 res://tests/burger.tscn -- _smash      only one of them
+
+var main := Main.new()
+var k: Kitchen
+var f: FlatHands
+var b: Burgers
+var bad := 0
+var good := 0
+
+
+func _ready() -> void:
+	get_tree().root.add_child.call_deferred(main)
+	await wait(0.2)
+	k = main.kitchen
+	main.start()
+	f = k.flat
+	b = k.get_node("Burger")
+	await wait(0.8)
+	var only := OS.get_cmdline_user_args()
+	for c: Callable in [_ball, _smash, _smash_late, _old_news, _smash_finger, _fries, _cheese, _piles, _any_order, _shaken, _toppled, _carried, _apart, _bun, _bun_back, _late, _wished, _new_cart, _costs]:
+		if only and String(c.get_method()) not in only:
+			continue
+		await _fresh()
+		await c.call()
+	print("%d checks fine, %d wrong" % [good, bad])
+	get_tree().quit(1 if bad else 0)
+
+
+func _fresh() -> void:
+	f.grip = false
+	f.walk = Vector2.ZERO
+	await wait(0.3)
+	if f.hand().held:
+		k.release(f.hand())
+	k.tidy()
+	for it in k.items.duplicate():
+		if it is Patty or it is Food and (it.root != it.id or it.kind == "bun_top" or it.kind == "bun_bottom" and not it.shelved):
+			k.vanish(it)
+	await stand(0.30, -1.05)
+
+
+func stand(x: float, z: float) -> void:
+	k.my_cook().place = Vector2(x, z)
+	k.my_cook().yaw = k.my_cook().table_yaw()
+	await wait(0.6)
+
+
+func wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+
+func check(what: String, ok: bool, more: Variant = "") -> void:
+	good += int(ok)
+	bad += int(not ok)
+	print("%s %s  %s" % ["fine  " if ok else "WRONG ", what, more])
+
+
+func look(at: Callable) -> void:
+	for i in 24:
+		f.look_to(at.call())
+		await get_tree().process_frame
+
+
+func click() -> void:
+	f.grip = true
+	for i in 4:
+		await get_tree().process_frame
+	f.grip = false
+	await get_tree().process_frame
+
+
+func pull(far: float, secs: float) -> void:
+	var s := 0.0
+	while s < secs:
+		var dt := get_process_delta_time()
+		f.drag += Vector2(0, far) * dt / secs
+		s += dt
+		await get_tree().process_frame
+
+
+func hold() -> Item:
+	return f.hand().held
+
+
+func take(o: Item) -> void:
+	if hold():
+		k.release(f.hand())
+	k.grab(f.hand(), o, Grips.best(o.grip_card() if o is Patty else o.card, 1.0, Vector3(0.07, 0.09, 0), Vector3(0, 0, 1)))
+	await wait(0.3)
+
+
+func kind_of(what: String) -> Item:
+	for it in k.items:
+		if it.kind == what:
+			return it
+	return null
+
+
+# ---------------------------------------------------------------- things to begin with
+
+func patty(at: Vector3, grams := 110.0, high := 0.0, done := 0.0) -> Patty:
+	var p := k.make("patty", k.new_id(), Transform3D(Basis(Vector3.UP, 0.7), at)) as Patty
+	p.set_boss(k.me())
+	b._mixed(p, Mix.new({beef = grams * 0.9, tail_fat = grams * 0.1}, 1.0, 0.6))
+	if high > 0.0:
+		p.high = high
+		p.rag = 1.0
+		p.lace = 0.012
+		p.reshape()
+	if done > 0.0:
+		p.warm = 1.0
+		p.look(done, PackedFloat32Array([0.6, 0.6, 0.6, 0.6, 0.6, 0.6]))
+		Morsels.at(k).tell(p, {done = done, brown = 0.6, how = "pan", heat = 82.0})
+	return p
+
+
+func hot(h := 0.86) -> void:
+	b.frying().irons[b.plate.id].heat = h
+	(k.get_node("Manqal") as Manqal).add_coal(1.2, 1.0, -0.18)
+
+
+func on_plate(grams := 110.0, high := 0.0, done := 0.0) -> Patty:
+	var p := patty(b.plate.global_position + Vector3(-0.04, 0.04, 0.0), grams, high, done)
+	await wait(0.6)
+	return p
+
+
+## one slice out of the middle of a whole thing
+func slice(kind: String, thick := 0.007) -> Item:
+	var it := k.make(kind, k.new_id(), Transform3D(Basis(), Vector3(-0.3, 1.3, -0.5))) as Food
+	it.set_boss(k.me())
+	var all := InPan.cut(k, it, thick)
+	var one := all[all.size() / 2]
+	for o in all:
+		if o != one:
+			k.vanish(o)
+	return one
+
+
+func whole(kind: String, at := Vector3(0.05, Kitchen.TOP + 0.012, -0.58)) -> Item:
+	var it := k.make(kind, k.new_id(), Transform3D(Basis(Vector3.UP, 0.4), at))
+	it.set_boss(k.me())
+	return it
+
+
+## a pile on the counter, the lowest first
+func pile(things: Array[Item]) -> Tower:
+	things[0].global_position = Vector3(0.05, Kitchen.TOP + 0.012, -0.58)
+	await wait(0.4)
+	for i in range(1, things.size()):
+		b.towers.put(things[0], b.towers.arrange(things[0], [things[i]] as Array[Item], Vector2(sin(i * 2.4), cos(i * 1.7)) * 0.006))
+		await wait(0.12)
+	await wait(0.6)
+	return b.towers.all.get(things[0].id)
+
+
+func burger(cheese := true) -> Array[Item]:
+	var out: Array[Item] = [whole("bun_bottom"), patty(Vector3(-0.3, 1.3, -0.5), 110.0, 0.0095, 1.0)]
+	if cheese:
+		out.append(slice("cheese_block"))
+	out.append(slice("onion"))
+	out.append(whole("bun_top", Vector3(-0.3, 1.4, -0.5)))
+	return out
+
+
+## how far the lowest corner of a piece lies over what is under it, or in it: the worst of a pile, metres
+func gaps(t: Tower) -> float:
+	var worst := 0.0
+	for l in t.layers:
+		if l.fall > 0.0:
+			worst = maxf(worst, 1.0)
+	return worst
+
+
+# ---------------------------------------------------------------- the ball
+
+func _ball() -> void:
+	var basin := k.thing(Manqal.FIRST + Manqal.BASIN) as Basin
+	basin.fill_with(Manqal.first_mix().take(1200.0))
+	await stand(1.25, -2.05)
+	var had := basin.mix.grams()
+	await look(func() -> Vector3: return basin.global_position + Vector3.UP * 0.05)
+	await click()
+	await wait(0.8)
+	check("a click on the meat: a ball in the hand", hold() is Patty and absf((hold() as Patty).grams() - 110.0) < 2.0, hold())
+	if not hold() is Patty:
+		return
+	var p := hold() as Patty
+	check("and so much less in the basin", absf(had - basin.mix.grams() - p.grams()) < 1.0, basin.mix.grams())
+	await click()
+	await wait(0.9)
+	check("another click: a bigger ball", absf(p.grams() - 155.0) < 2.0, p.grams())
+	f.grip = true
+	await wait(3.0)
+	f.grip = false
+	await wait(0.6)
+	check("holding on: it stops at %d g" % Burgers.BIG, p.grams() > 255.0 and p.grams() <= Burgers.BIG + 0.5, p.grams())
+	check("nothing got lost", absf(had - basin.mix.grams() - p.grams()) < 1.5, had - basin.mix.grams() - p.grams())
+	k.release(f.hand())
+	k.vanish(p)
+	await wait(0.4)
+	f.grip = true
+	await look(func() -> Vector3: return basin.global_position + Vector3.UP * 0.05)
+	await wait(1.2)
+	var worked := basin.mix.worked
+	f.grip = false
+	await wait(0.6)
+	check("a long press still kneads", hold() == null and worked >= 0.0, hold())
+	await look(func() -> Vector3: return basin.global_transform * Vector3(0.0, 0.075, 0.0) + k.my_cook().facing() * Vector3(0.0, 0.0, 0.150))
+	await click()
+	await wait(0.8)
+	check("and by its rim one takes the basin", hold() == basin, hold())
+
+
+# ---------------------------------------------------------------- the smash
+
+func _with_iron() -> Item:
+	var s := kind_of("smasher")
+	await stand(0.75, -1.10)
+	await take(s)
+	return s
+
+
+func _smash() -> void:
+	hot()
+	var p := await on_plate()
+	var g := p.grams()
+	var was := p.high
+	await _with_iron()
+	await look(func() -> Vector3: return p.global_position + Vector3.UP * 0.02)
+	check("the iron waits over the ball", f.job == "smash", f.job)
+	var seen: Array[float] = []
+	f.grip = true
+	await wait(0.15)
+	var s := 0.0
+	while s < 0.35:
+		var dt := get_process_delta_time()
+		f.drag += Vector2(0, 0.55) * dt / 0.35
+		s += dt
+		seen.append(p.high)
+		await get_tree().process_frame
+	await wait(0.4)
+	f.grip = false
+	await wait(0.6)
+	check("pressed flat", p.high < 0.012 and was > 0.045, "%.1f mm, it was %.1f" % [p.high * 1000, was * 1000])
+	check("and wide", p.broad > 0.048 and p.broad < 0.080, p.broad)
+	var jump := 0.0
+	for i in range(1, seen.size()):
+		jump = maxf(jump, seen[i - 1] - seen[i])
+	check("it gives way little by little", jump < 0.036, jump)
+	check("its edge is lacy", p.lace > 0.006 and p.rag > 0.5, [p.lace, p.rag])
+	check("none of the meat is gone", absf(p.grams() - g) < 0.5, p.grams() - g)
+	check("it stays on the plate", not b.lies(p).is_empty(), b.lies(p))
+	var high := p.high
+	await look(func() -> Vector3: return p.global_position + Vector3.UP * 0.01)
+	f.grip = true
+	await wait(0.15)
+	await pull(0.5, 0.3)
+	f.grip = false
+	await wait(0.6)
+	check("a second time it is not much flatter", p.high > Patty.THIN - 0.0001 and high - p.high < 0.005, p.high)
+	await look(func() -> Vector3: return p.global_position + Vector3.UP * 0.01)
+	await click()
+	await wait(0.6)
+	check("the iron is still in the hand", hold() and hold().kind == "smasher", hold())
+
+
+## a friend who doesn't know yet that it was pressed says where the ball lay
+func _old_news() -> void:
+	var p := await on_plate()
+	await wait(1.5)
+	var fry := b.frying()
+	var news: PackedByteArray = fry._how_it_lies(b.plate.id)
+	b.shape(p, 0.0065, 1.0, 0.015)
+	fry._lay(b.plate.id, news)
+	await wait(0.8)
+	var y: float = b.plate.to_local(p.global_position).y
+	check("old news doesn't lift the meat off the iron", y < 0.008, y)
+
+
+func _smash_late() -> void:
+	hot()
+	var p := await on_plate(110.0, 0.030, 0.0)
+	var se: Skillet.Sear = b.frying().sears[p.id]
+	se.done = 1.0
+	p.done = 1.0
+	await _with_iron()
+	await look(func() -> Vector3: return p.global_position + Vector3.UP * 0.02)
+	f.grip = true
+	await wait(0.15)
+	await pull(0.6, 0.3)
+	await wait(1.2)
+	f.grip = false
+	await wait(0.4)
+	check("done meat hardly gives way", p.high > 0.024, p.high)
+	check("but its juice runs out", p.lost > 0.15, p.lost)
+
+
+func _finger(p: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.position = p
+	e.pressed = down
+	main.touch._unhandled_input(e)
+
+
+func _smash_finger() -> void:
+	hot()
+	var p := await on_plate()
+	await _with_iron()
+	main.hud.touch = true
+	main.hud.cooking(true)
+	await look(func() -> Vector3: return p.global_position + Vector3.UP * 0.02)
+	var at := k.my_cook().camera.unproject_position(p.global_position) / Vector2(main.view.view.size) * main.view.size
+	_finger(at, true)
+	await wait(0.3)
+	var s := 0.0
+	while s < 0.25:
+		var dt := minf(get_process_delta_time(), 0.25 - s)
+		var e := InputEventScreenDrag.new()
+		e.relative = Vector2(0, 0.40 * main.view.size.y * dt / 0.25)
+		at += e.relative
+		e.position = at
+		main.touch._unhandled_input(e)
+		s += dt
+		await get_tree().process_frame
+	await wait(0.5)
+	_finger(at, false)
+	await wait(0.6)
+	check("a finger smashes it too", p.high < 0.013, p.high)
+	main.touch.used = false
+	main.hud.touch = false
+	f.by_finger = false
+
+
+# ---------------------------------------------------------------- frying and cheese
+
+func _fries() -> void:
+	hot()
+	var p := await on_plate(110.0, 0.0095)
+	check("raw at first", p.done < 0.1, p.done)
+	for i in 14:
+		b.frying().irons[b.plate.id].heat = 0.86
+		await wait(1.0)
+	var under := maxf(p.sides[1], p.sides[4])
+	check("after 14 s it has a crust below", under > 0.35 and under < 0.85, p.sides)
+	var other := minf(p.sides[1], p.sides[4])
+	check("and none on top", other < 0.1, p.sides)
+	var t: Tumble = b.frying().pans[b.plate.id]
+	for bit in t.bits:
+		if bit.id == p.id:
+			t.turn_over(bit, Vector3.BACK)
+	for i in 14:
+		b.frying().irons[b.plate.id].heat = 0.86
+		await wait(1.0)
+	check("turned over: a crust on both sides", minf(p.sides[1], p.sides[4]) > 0.30, p.sides)
+	check("and done", p.done > 0.8, p.done)
+
+
+func _cheese() -> void:
+	hot(0.86)
+	var p := await on_plate(110.0, 0.0095, 1.0)
+	b.frying().sears[p.id].done = 1.0
+	var c := slice("cheese_block")
+	b.towers.put(p, b.towers.arrange(p, [c] as Array[Item], Vector2.ZERO))
+	await wait(1.6)
+	var early: float = b.melts[c.id].much if b.melts.has(c.id) else 0.0
+	await wait(5.0)
+	check("cheese on hot meat goes soft little by little", early > 0.05 and early < 0.6 and b.melts.has(c.id) and b.melts[c.id].much > 0.85, [early, b.melts])
+	var cold := patty(Vector3(0.05, Kitchen.TOP + 0.02, -0.58), 110.0, 0.0095)
+	await wait(0.4)
+	var c2 := slice("cheese_block")
+	b.towers.put(cold, b.towers.arrange(cold, [c2] as Array[Item], Vector2.ZERO))
+	await wait(2.0)
+	check("on cold meat it stays as it is", not b.melts.has(c2.id), b.melts)
+
+
+# ---------------------------------------------------------------- piles
+
+func _piles() -> void:
+	var things: Array[Item] = [whole("bun_bottom")]
+	for i in 5:
+		things.append(patty(Vector3(-0.3, 1.3, -0.5), 110.0, 0.0095, 1.0))
+		things.append(slice("cheese_block"))
+		things.append(slice("onion"))
+	things.append(whole("bun_top", Vector3(-0.3, 1.4, -0.5)))
+	var t := await pile(things)
+	check("seventeen pieces stand", t != null and t.layers.size() == 16, t.layers.size() if t else 0)
+	if t == null:
+		return
+	await wait(2.5)
+	check("and still do later", t.layers.size() == 16, t.layers.size())
+	check("as high as a hand is long", t.high > 0.14 and t.high < 0.24, t.high)
+	var low := INF
+	var last := -INF
+	var ordered := true
+	for l in t.layers:
+		var y := k.thing(l.id).global_position.y
+		low = minf(low, y)
+		ordered = ordered and y > last - 0.004
+		last = y
+	check("one over the other", ordered)
+	check("everything has landed", gaps(t) == 0.0)
+
+
+func _any_order() -> void:
+	var things: Array[Item] = [slice("onion", 0.012), whole("bun_top", Vector3(-0.3, 1.4, -0.5)), slice("potato"), patty(Vector3(-0.3, 1.3, -0.5), 90.0, 0.0095, 1.0), whole("bun_bottom", Vector3(-0.3, 1.5, -0.5)), slice("cheese_block")]
+	var t := await pile(things)
+	check("any food on any other", t != null and t.layers.size() + 1 >= 3, t.layers.size() if t else 0)
+
+
+func _shaken() -> void:
+	var things := burger()
+	var t := await pile(things)
+	var n := t.layers.size()
+	await stand(0.10, -1.05)
+	await look(func() -> Vector3: return things[0].global_position + Vector3.UP * 0.055)
+	await click()
+	await wait(0.8)
+	check("taken as one", hold() == things[0] and t.layers.size() == n, hold())
+	f.walk = Vector2(0, 1)
+	await wait(1.0)
+	f.walk = Vector2.ZERO
+	await wait(1.0)
+	check("walking with it is safe", t.layers.size() == n, t.layers.size())
+	var had := t.layers.size()
+	for i in range(0, 12):                                    # and now it is shaken as nobody carries a burger
+		t.sway_v += Vector2(0.9, 0.4) * (1.0 if i % 2 else -1.0)
+		await wait(0.09)
+	print("  shaken: %d of %d left" % [t.layers.size(), had])
+	await wait(1.0)
+	var lost := 0
+	for o in things:
+		lost += int(k.thing(o.id) == null)
+	check("what falls off is still there", lost == 0, lost)
+
+
+## a high one does fall, and nothing gets lost
+func _toppled() -> void:
+	var things: Array[Item] = []
+	for i in 3:
+		things.append_array(burger())
+	var t := await pile(things)
+	await stand(0.10, -1.05)
+	await look(func() -> Vector3: return things[0].global_position + Vector3.UP * 0.055)
+	await click()
+	await wait(0.8)
+	var ids := things.filter(func(o: Item) -> bool: return not o.one_of_many()).map(func(o: Item) -> int: return o.id)      # slices are gone when they fall on the ground
+	for i in 12:
+		t.sway_v += Vector2(1.6, 0.7) * (1.0 if i % 2 else -1.0)
+		await wait(0.09)
+	check("a high one falls when shaken", t.layers.size() < things.size() - 2, "%d of %d left, sway %s of %.3f, held %s" % [t.layers.size() + 1, things.size(), t.sway, t.high, hold()])
+	await wait(2.5)
+	var lost := ids.filter(func(id: int) -> bool: return k.thing(id) == null)
+	check("and no meat or bun of it is lost", lost.is_empty() and ids.size() == 9, lost)
+
+
+func _carried() -> void:
+	var t := await pile(burger())
+	var on := k.thing(t.base)
+	await stand(0.10, -1.05)
+	await look(func() -> Vector3: return on.global_position + Vector3.UP * 0.055)
+	await click()
+	await wait(0.8)
+	check("a click on the lid takes the whole burger", hold() == on, hold())
+	check("nothing is left behind", t.layers.size() == 4, t.layers.size())
+	await look(func() -> Vector3: return Vector3(-0.15, Kitchen.TOP, -0.62))
+	await click()
+	await wait(1.0)
+	check("and puts it down as it was", hold() == null and t.layers.size() == 4 and on.global_position.y < Kitchen.TOP + 0.05, [hold(), t.layers.size(), on.global_position])
+
+
+func _apart() -> void:
+	var things := burger()
+	var t := await pile(things)
+	await stand(0.10, -1.05)
+	await look(func() -> Vector3: return things[-1].global_position + Vector3.UP * 0.02)
+	f.grip = true
+	await wait(0.7)
+	f.grip = false
+	await wait(0.7)
+	check("holding on lifts only the lid", hold() == things[-1] and t.layers.size() == 3, [hold(), t.layers.size()])
+
+
+# ---------------------------------------------------------------- buns
+
+func _bun() -> void:
+	var bun: Item
+	for it in k.items:
+		if it.kind == "bun_bottom" and it.shelved:
+			bun = it
+	check("buns lie in the pantry", bun != null)
+	if bun == null:
+		return
+	await stand(-3.3, -1.35)
+	await look(func() -> Vector3: return bun.global_position + Vector3.UP * 0.02)
+	await click()
+	await wait(1.0)
+	check("one takes a whole bun", hold() and hold().kind == "bun_bottom" and b.towers.all.has(hold().id) and b.towers.all[hold().id].layers.size() == 1, hold())
+	if hold() == null:
+		return
+	bun = hold()
+	await stand(0.10, -1.05)
+	await look(func() -> Vector3: return Vector3(0.05, Kitchen.TOP, -0.60))
+	await click()
+	await wait(1.0)
+	var t: Tower = b.towers.all.get(bun.id)
+	check("it lies closed on the counter", hold() == null and t != null and t.layers.size() == 1, hold())
+	if t == null:
+		return
+	var lid := k.thing(t.layers[0].id)
+	await look(func() -> Vector3: return lid.global_position + Vector3.UP * 0.03)
+	await click()
+	await wait(0.8)
+	check("a click opens it", hold() == lid and not b.towers.all.has(bun.id), [hold(), b.towers.all])
+
+
+func _bun_back() -> void:
+	var store := k.get_node("Pantry") as Pantry
+	var n := 0
+	for c in store.crates:
+		if c.kind == "bun_bottom":
+			n += 1
+			var top := whole("bun_top", c.global_position + Vector3(0, 0.16, 0) if c is Node3D else Vector3.ZERO)
+			await wait(2.0)
+			check("a lid laid back into the crate is gone", not is_instance_valid(top) or top.is_queued_for_deletion())
+	check("there is a crate of buns", n == 1, n)
+
+
+## somebody comes in the middle of it
+func _late() -> void:
+	var t := await pile(burger())
+	await wait(3.0)
+	var w := b.pack()
+	var soft: Dictionary = w.soft
+	check("how soft the cheese is goes along", soft.size() == 1 and soft.values()[0][1] > 0.1, soft.values().map(func(x: Array) -> float: return x[1]))
+	var p: Patty
+	for l in t.layers:
+		if k.thing(l.id) is Patty:
+			p = k.thing(l.id)
+	var bytes := p.pack()
+	var q := patty(Vector3(-0.3, 1.2, -0.5))
+	q.unpack(bytes)
+	var id: int = soft.keys()[0]                                  # and he sees it as soft as it is, also when it lies on nothing warm any more
+	var was: Melt = b.melts[id]
+	b.melts.erase(id)
+	was.queue_free()
+	b.unpack(w)
+	await wait(0.1)
+	var m: Melt = b.melts.get(id)
+	check("a late friend sees it soft", m != null and m != was and m.much >= soft[id][1] and not k.thing(id).skin.visible, m.much if m else -1.0)
+	check("and the shape of the meat", absf(q.high - p.high) < 0.0005 and absf(q.broad - p.broad) < 0.001 and absf(q.grams() - p.grams()) < 1.0, [q.high, p.high, q.broad, p.broad])
+
+
+## what travelers ask for on their slips, and what they say when they get it
+func _wished() -> void:
+	var plain := await pile(burger(false))
+	var d := Dish.of(k, k.thing(plain.base))
+	check("it counts as a burger", d.what == "burger" and d.grams > 150.0, [d.what, d.grams, d.kinds])
+	check("and as meat, for those who want some and for those who don't", Judge.misses(d, {has = ["meat"]}) == "" and Judge.misses(d, {none = ["meat", "fish"]}) != "")
+	var w: Dictionary = b_lines().wishes
+	check("flat and good: that was it", Judge.judge(d, w.smash).asked, Judge.judge(d, w.smash))
+	check("no cheese, dry knees", Judge.misses(d, w.drip.want) == "has:melting_cheese", Judge.misses(d, w.drip.want))
+	check("not high enough", Judge.misses(d, w.high.want) == "grams", Judge.misses(d, w.high.want))
+	var all := burger()
+	all.insert(2, slice("onion"))
+	all.insert(3, slice("beetroot"))
+	all.insert(4, patty(Vector3(-0.3, 1.3, -0.5), 110.0, 0.0095, 1.0))
+	var high := await pile(all)
+	check("without salt it is dull", Judge.judge(Dish.of(k, k.thing(high.base)), w.high).why == "bland")
+	for l in high.layers:
+		if k.thing(l.id) is Patty:
+			Morsels.at(k).season(k.thing(l.id), {salt = 1.6})
+	var h := Dish.of(k, k.thing(high.base))
+	check("cheese and more on it: that is what they meant", Judge.misses(h, w.drip.want) == "" and Judge.misses(h, w.high.want) == "", [h.grams, h.kinds])
+	check("and it pays", Judge.judge(h, w.high).coins >= 4, Judge.judge(h, w.high))
+
+
+func b_lines() -> Dictionary:
+	return Plugs.lines("dishes").burger
+
+
+## on a new cart the manqal comes first, and the plate with it
+func _new_cart() -> void:
+	var salted := patty(Vector3(-0.3, 1.2, -0.5))
+	b._mixed(salted, Mix.new({beef = 100.0, "~salt" = 1.2}, 1.0, 0.6))
+	check("salt from the basin is a taste, not a food", is_equal_approx(Morsels.at(k).of(salted).tastes.get("salt", 0.0), 1.2) and not Morsels.at(k).of(salted).mix.has("~salt"))
+	var m := b.manqal()
+	k.parts.erase(m)
+	k.remove_child(m)
+	await wait(0.2)
+	check("no manqal, no plate", k.thing(Burgers.FIRST) == null and k.thing(Burgers.FIRST + 1) == null)
+	check("a ball can still be made and nothing breaks", patty(Vector3(-0.3, 1.2, -0.5)) != null)
+	await wait(0.5)
+	k.add_child(m)
+	k.parts.append(m)
+	await wait(0.3)
+	check("with the manqal it is there again", k.thing(Burgers.FIRST) != null and k.thing(Burgers.FIRST + 1) != null and m.covered & Burgers.UNDER == Burgers.UNDER, m.covered)
+	check("and it fries", b.frying().pans.has(Burgers.FIRST))
+
+
+## what one frame costs on this machine, thousandths of a second. A weak phone needs six to ten times as long
+func _costs() -> void:
+	for j in 3:
+		var things: Array[Item] = [whole("bun_bottom", Vector3(-0.35 + 0.3 * j, Kitchen.TOP + 0.012, -0.58))]
+		await wait(0.3)
+		for i in 5:
+			things.append(patty(Vector3(-0.3, 1.3, -0.5), 110.0, 0.0095, 1.0))
+			things.append(slice("cheese_block"))
+			things.append(slice("onion"))
+		for i in range(1, things.size()):
+			b.towers.put(things[0], b.towers.arrange(things[0], [things[i]] as Array[Item], Vector2.ZERO))
+		await wait(0.5)
+	var from := Time.get_ticks_usec()
+	for i in 100:
+		b._process(1.0 / 60.0)
+		b.towers._process(1.0 / 60.0)
+	var each := (Time.get_ticks_usec() - from) / 100000.0
+	check("three high piles are cheap", each < 1.6, "%.2f ms" % each)

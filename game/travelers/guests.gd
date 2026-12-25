@@ -428,7 +428,7 @@ func _on_gathered(n: int) -> void:
 func _on_pulls(place: Vector2, t: Traveler) -> void:
 	var it: Item = t.feast.get("tray")
 	if _boss() and is_instance_valid(it) and Feast.food(kitchen, it):
-		Feast.part(kitchen).bite(Feast.food(kitchen, it), place, Feast.WIDE)
+		Feast.part(kitchen, it).bite(Feast.food(kitchen, it), place, Feast.WIDE)
 
 
 @rpc("authority", "reliable")

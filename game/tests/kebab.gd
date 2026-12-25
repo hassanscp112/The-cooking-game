@@ -4,6 +4,11 @@ extends "res://tests/moving.gd"
 
 
 func tests() -> Array[Callable]:
+	var burgers := k.get_node_or_null("Burger") as Burgers       # its plate lies over half of the manqal, and it takes balls out of the basin: not here
+	if burgers:
+		k.vanish(burgers.plate)
+		k.parts.erase(burgers)
+		burgers.free()
 	var tables: Array[Callable] = [_grill_times, _spearing_times]       # only printed when they are asked for
 	var all: Array[Callable] = [_browning, _camp_heat, _soft_meat, _chopping, _onion, _kneading, _holding, _squashing, _grilling, _falling_off, _lighting, _laying_turning, _coal_and_fan, _friends_get_it, _spearing, _roasting, _pulling, _in_a_bread, _grabbing, _a_guest]
 	return all + tables if OS.get_cmdline_user_args() else all
@@ -323,7 +328,7 @@ func _lighting() -> void:
 	print("lit at first %d, 20 s later %d, fanned %d of %d" % [at, slow, lit.call(), Coals.N])
 	check("the glow creeps on by itself", slow > at + 4)
 	check("and faster when somebody fans", lit.call() > slow * 1.3, lit.call())
-	await stand(0.4, -1.12, Vector3(0.5, 1.0, -0.66))
+	await stand(-0.25, -1.12, Vector3(-0.25, 1.0, -0.64))
 	await click()
 	await wait(3.0)
 	check("put down, it goes back into the fire", b.shelved and b.global_position.distance_to(Clearing.FIRE) < 0.8, b.global_position)
@@ -738,7 +743,8 @@ func _grabbing() -> void:
 		return
 	var m := part()
 	var w := m.wraps
-	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(0.2, Kitchen.TOP + 0.004, -0.62)))
+	k.vanish(thing("bowl", 1))
+	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.004, -0.58)))
 	m.coals.settled()
 	full(5)
 	grill(50.0)

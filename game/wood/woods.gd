@@ -160,6 +160,8 @@ func _stock() -> void:
 			var side := t.best_split()
 			t = t.split(side, side.dot(t.middle()), 1 + n)[(i >> n) & 1]
 		stacks[1].add(t)
+	for s in stacks:
+		s.is_fresh()
 
 
 ## the axe with its edge in the block

@@ -2,17 +2,17 @@
 # Two cooks make kebab, no screen: one pulls a done kebab off its iron into a bread, folds it when the other one has strewn
 # sumac over the meat in it, and fans the coals. The other one has kneaded meat before, squashed it on to an iron, laid that over the coals and turned it, and
 # serves the bread at last. A third comes when it is all done. Then all three must have the same meat everywhere.
-#      tests/kebab_two.sh      (about 50 seconds, needs the port for itself)
+#      tests/kebab_two.sh      (about 65 seconds, needs the port for itself)
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
-END=$(($(date +%s) + 52))
+END=$(($(date +%s) + 66))
 BREAD=0; [ -e dough/flatbread.gd ] && BREAD=1
-play() { timeout 70 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
+play() { timeout 85 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 pull="" fold="" strew="" serve=""
 if [ $BREAD = 1 ]; then
 	pull="on 36002; wait .3; click; wait .9; go 0 -1.15; wait .3; on flatbread#1; wait .3; down; wait .5; drag .22 0 .35; wait .05; drag .25 0 .3; up; wait .6; to -.5 1.03 -.55; click; wait .8"
 	fold="on flatbread#1; wait .2; down; wait .1; drag 0 -.12 .3; wait .5; drag 0 -.4 .5; wait .3; up; wait .5"
-	strew="go .40 -1.15; on sumac_bowl; wait .3; click; wait .7; on kebab; wait .3; down; wait .6; drag .02 .04 .5; drag -.02 -.04 .5; up; wait .4; to .42 1 -.655; click; wait .8"
+	strew="go .40 -1.15; on sumac_bowl; wait .3; click; wait .7; on kebab; wait .3; down; wait .6; drag .02 .04 .5; drag -.02 -.04 .5; up; wait .4; to .187 1 -.655; click; wait .8"
 	serve="on flatbread#1; click; wait .9; go .3 -1.05; to .2 .92 .5; wait .3; click; wait 1"
 fi
 play "start; gone bowl#1; gone jug; coals settled; kebab 2 40; basin 900 0.4 0.5; mince 0 0.05 lamb 300 tail_fat 100; $([ $BREAD = 1 ] && echo "give flatbread -.05 -.58 20;") until 2; wait .5; go 1.02 -1.15; wait .2; $pull; go -.25 -1.15; wait 15; $fold; wait 4; go 1.05 -1.15; on fan; click; wait .8; to 1.15 1.10 -.50; wait .2; down; drag 0 -.15 .15; drag 0 .15 .15; drag 0 -.15 .15; drag 0 .15 .15; drag 0 -.15 .15; drag 0 .15 .15; up; meat; meat $END; wait 2" a &

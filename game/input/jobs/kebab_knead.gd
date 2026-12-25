@@ -1,7 +1,8 @@
 extends HandJob
 ## Kneading the meat in the basin, the way dough is kneaded too: keep pressing and move away and back. Going out the knuckles of both hands sink into it
 ## and push it away from you, coming back the hands open, take the far edge along and lay it over; then it is turned a little. Lumps of fat and onion melt into the meat,
-## and at last it is smooth and sticky. A short press takes the basin up instead.
+## and at last it is smooth and sticky. A short press takes a handful out of it, rolled to a ball, for the burgers:
+## Burgers.handful(). In a kitchen without them it takes the basin up. By its rim you take the basin always.
 
 const MOUSE := 0.55              # metres for a movement as high as the picture
 const BACK := 0.012              # coming back by this much takes the edge along
@@ -32,6 +33,8 @@ var _share := 0.0
 var _pose_ := [Transform3D(), Transform3D()]
 var _over := false               # let go: it only finishes the fold
 var _take := false
+var _began := Vector3.ZERO
+var _since := 0.0                # seconds since you pressed
 
 
 func _butcher() -> Butcher:
@@ -56,6 +59,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 
 func begin(on: Item, at: Vector3) -> void:
 	_b = on
+	_began = at
+	_since = 0.0
 	var q := at - _b.global_position
 	_want = Vector2(q.x, q.z).limit_length(0.03)
 	_soft = _want
@@ -98,6 +103,7 @@ func _reach(way: Vector2) -> float:
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
+	_since += dt
 	var h := f.hand()
 	if not is_instance_valid(_b) or not _b.holders.is_empty() or _b.mix.grams() < 20.0:
 		h.push = 0.0
@@ -119,6 +125,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 
 
 func left(_dt: float) -> Variant:
+	if _since < 0.18:                                # perhaps only a click
+		return null
 	var o := f.other()
 	o.mood = f.hand().mood
 	o.push = f.hand().push
@@ -267,4 +275,8 @@ func busy() -> bool:
 
 
 func grabs() -> Item:
-	return _b if _take and is_instance_valid(_b) and _b.holders.is_empty() else null
+	if not _take or not is_instance_valid(_b) or not _b.holders.is_empty():
+		return null
+	var burgers: Node = f.cook.kitchen.get_node_or_null("Burger")            # by name: other parts mean something else by a handful
+	var some: Item = burgers.handful(_b, _began) if burgers else null
+	return some if some else _b
