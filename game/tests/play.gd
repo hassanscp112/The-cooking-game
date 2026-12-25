@@ -284,6 +284,8 @@ func _do(c: String) -> void:
 			sp._runs = Spit.RUNS
 			if w.size() > 2:
 				sp.angle = float(w[2])
+		"roll":                                             # roll WHICH red|chicken|empty [S]: this roll of shawarma is new, and has turned over the fire for S seconds
+			main.kitchen.get_node("Shawarma").fresh_roll(int(w[1]), ["red", "chicken"].find(w[2]), float(w[3]) if w.size() > 3 else 61.0)
 		"coals":                                            # coals settled|full|empty: the manqal as after ten minutes, or filled but cold
 			var co: Coals = main.kitchen.get_node("Manqal").coals
 			if w[1] == "empty":

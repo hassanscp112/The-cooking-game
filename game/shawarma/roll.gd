@@ -45,6 +45,8 @@ var _kind_tex: ImageTexture
 var _new_shape := true
 var _new_skin := true
 var _sector := 0
+var _shown := 0.0                            # so many slices one sees: they are pressed on, not switched on
+var _shoved := 0.0                           # how fast that goes, for the bulge
 static var _net: ArrayMesh
 
 
@@ -60,7 +62,7 @@ func _init() -> void:
 	_skin_tex = ImageTexture.create_from_image(Image.create_empty(RINGS, SPOKES, false, Image.FORMAT_RGBA8))
 	_kind_tex = ImageTexture.create_from_image(Image.create_empty(SLICES, 1, false, Image.FORMAT_R8))
 	if _net == null:
-		_net = _make_net()
+		_net = make_net(RINGS, SPOKES)
 	mesh = _net
 	paint.shader = preload("res://shawarma/roll.gdshader")
 	paint.set_shader_parameter("flesh", preload("res://shawarma/flesh.png"))
@@ -74,26 +76,27 @@ func _init() -> void:
 	visible = false
 
 
-static func _make_net() -> ArrayMesh:
+## the bare net that roll.gdshader bends into a roll, or into a stack of raw slices
+static func make_net(rings: int, spokes: int) -> ArrayMesh:
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
 	var ix := PackedInt32Array()
-	for i in RINGS:
-		for k in SPOKES + 1:
+	for i in rings:
+		for k in spokes + 1:
 			uv.append(Vector2(i, k))
 			uv2.append(Vector2.ZERO)
-	for i in RINGS - 1:
-		for k in SPOKES:
-			var o := i * (SPOKES + 1) + k
-			ix.append_array([o, o + SPOKES + 1, o + 1, o + 1, o + SPOKES + 1, o + SPOKES + 2])
+	for i in rings - 1:
+		for k in spokes:
+			var o := i * (spokes + 1) + k
+			ix.append_array([o, o + spokes + 1, o + 1, o + 1, o + spokes + 1, o + spokes + 2])
 	for end in 2:                                             # its flat ends
 		var o := uv.size()
 		for c in 2:
-			for k in SPOKES + 1:
-				uv.append(Vector2(end * (RINGS - 1), k))
+			for k in spokes + 1:
+				uv.append(Vector2(end * (rings - 1), k))
 				uv2.append(Vector2(c + 1, 0))
-		for k in SPOKES:
-			var q := [o + k, o + k + 1, o + k + SPOKES + 1, o + k + 1, o + k + SPOKES + 2, o + k + SPOKES + 1]
+		for k in spokes:
+			var q := [o + k, o + k + 1, o + k + spokes + 1, o + k + 1, o + k + spokes + 2, o + k + spokes + 1]
 			if end == 1:
 				q.reverse()
 			ix.append_array(q)
@@ -190,6 +193,12 @@ static func fresh(i: int, k: int) -> float:
 	return WIDE * (1.0 - 0.13 * x * x) + lumps * 0.62
 
 
+## all of it at once, without anybody pressing
+func at_once() -> void:
+	_shown = kinds.size()
+	_shoved = 0.0001
+
+
 func clear() -> void:
 	kinds.clear()
 	_shape.fill(0.0)
@@ -200,7 +209,8 @@ func clear() -> void:
 
 
 func _all_new() -> void:
-	paint.set_shader_parameter("full", float(kinds.size()))
+	if kinds.size() < _shown:
+		_shown = kinds.size()
 	visible = not kinds.is_empty()
 	var b := PackedByteArray()
 	b.resize(SLICES)
@@ -283,7 +293,16 @@ func _bytes(c: int) -> void:
 
 
 ## at most once for every drawn picture
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	if _shown != kinds.size() or _shoved != 0.0:
+		var e := Glide.ease_to(_shown, _shoved, kinds.size(), 0.16, dt)
+		_shown = e.x
+		_shoved = e.y
+		if absf(_shown - kinds.size()) < 0.02 and absf(_shoved) < 0.1:
+			_shown = kinds.size()
+			_shoved = 0.0
+		paint.set_shader_parameter("full", _shown)
+		paint.set_shader_parameter("bulge", clampf(_shoved / 40.0, 0.0, 1.0))
 	if _new_shape:
 		_new_shape = false
 		_shape_tex.update(Image.create_from_data(RINGS, SPOKES, false, Image.FORMAT_RGF, _shape.to_byte_array()))
@@ -422,6 +441,7 @@ func unpack(b: PackedByteArray) -> void:
 	for c in SECTORS:
 		unpack_sector(c, s.get_data(PART * 4)[1])
 	_all_new()
+	at_once()
 
 
 ## how one sector is getting on: the host tells them one after the other

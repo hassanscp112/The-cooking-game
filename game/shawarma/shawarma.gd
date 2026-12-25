@@ -12,6 +12,10 @@ const PAN := Vector2(0.318, 0.070)           # half of the pan's floor; the same
 const FULL := 1500.0                         # grams a pan holds
 const MIX := [[[0, 7], [2, 1]], [[1, 11], [2, 1]]]      # what the rolls are made of that stand there at first: red meat with tail fat, and chicken
 
+const STACKS := 100                          # the numbers of the stacks that lie ready begin here
+const SOON := 0.45                           # seconds until the next one lies there
+const STUMPS := [[Vector3(1.02, 0, 0.66), 0.4], [Vector3(1.47, 0, 0.50), 2.1]]      # beside the spit, at the cook's right: red meat and chicken
+
 enum { KNIFE }
 
 var kitchen: Kitchen
@@ -25,6 +29,11 @@ var _smoke := Steam.new()
 var _fly := Strips.new(56)                   # strips in the air, and the ribbons that still hang on a blade
 var _falling: Array[Dictionary] = []
 var _settling: Array[Dictionary] = []
+var _lies := [-1, -1]                       # the numbers of the two stacks that lie ready
+var _taken := [0.0, 0.0]
+var _beside: Array[Object] = []              # what stands round the spit: point there to put something back
+var _next := STACKS
+var _odd := {}                               # seat -> seconds it has not been like the host's
 var _ribbons := {}                           # who shaves -> Ribbon
 
 
@@ -43,7 +52,7 @@ class Seat:
 	var shape := CylinderShape3D.new()
 	var pan: Node3D
 	var pile := StripPile.new(PAN)
-	var heap := Strips.new(170)
+	var heap := Strips.new(230)                 # the newest ones: what lies under them nobody sees
 	var rises := PackedFloat32Array()
 	var owed := 0.0                          # fat that has not dripped yet, grams
 
@@ -87,7 +96,7 @@ class Ribbon:
 	var seat := 0
 	var got := Roll.Shaved.new()
 	var long := 0.0
-	var most := 0.11                         # it breaks when it is this long
+	var most := 0.04                         # it breaks when it is this long
 	var miss := 0.0
 	var age := 9.0
 	var at := Vector3.ZERO                   # [s, a, d] of the blade, a in the roll's own space
@@ -113,16 +122,36 @@ func _begin() -> void:
 	if spit and spit.is_free():
 		_lying(spit)
 	for s in seats:
-		if s.roll.kinds.is_empty():
-			while s.roll.kinds.size() < Roll.SLICES:
-				for k: Array in MIX[s.number % 2]:
-					s.roll.press(k[0], k[1])
-			_rises(s)
-			for n in 122:                                              # it has been turning for a while when you come
-				var a := n * 0.21
-				for c in Roll.SECTORS:
-					s.roll.cook(STEP, s.rises, s.fire.rotated(-a))
-	kitchen.make("long_knife", FIRST + KNIFE, _rest())
+		fresh_roll(s.number, s.number % 2, 61.0)
+	kitchen.make("long_knife", FIRST + KNIFE, _rest()).shelve(true)
+	if spit:
+		for i in 2:
+			var m := spit.still("Stump_%d" % (i + 1), spit, Transform3D(Basis(Vector3.UP, STUMPS[i][1]), STUMPS[i][0]))
+			var b := StaticBody3D.new()
+			ShapeMath.add_bodies([{can = 0.0, to_y = 0.47, r = 0.19}], b)
+			b.collision_layer = 1
+			b.collision_mask = 0
+			b.transform = m.transform
+			spit.add_child(b)
+			_beside.append(b)
+			kitchen.blocks.append(Vector3(m.global_position.x, m.global_position.z, 0.36))
+			_lay(i, FIRST + STACKS + i, false)
+		_beside.append_array([spit.stones, spit.wheel])
+		_next = STACKS + 2
+
+
+## `mix`: which line of MIX, -1 for an empty bar. It has been turning over the fire for so many seconds
+func fresh_roll(n: int, mix: int, seconds: float) -> void:
+	var s := seats[n]
+	s.roll.clear()
+	while mix >= 0 and s.roll.kinds.size() < Roll.SLICES:
+		for k: Array in MIX[mix]:
+			s.roll.press(k[0], k[1])
+	s.roll.at_once()
+	_rises(s)
+	for k in int(seconds / STEP):
+		for c in Roll.SECTORS:
+			s.roll.cook(STEP, s.rises, s.fire.rotated(-k * 0.21))
 
 
 func _rest() -> Transform3D:
@@ -170,6 +199,96 @@ func _friends() -> bool:
 	return kitchen.linked() and not multiplayer.get_peers().is_empty()
 
 
+# ------------------------------------------------------------ slices
+
+func _lay(i: int, id: int, rises: bool) -> void:
+	var spit := kitchen.get_node_or_null("Spit") as Node3D
+	if spit == null or kitchen.thing(id):
+		return
+	var it: Slices = kitchen.make("slices", id, spit.global_transform * Transform3D(Basis(Vector3.UP, i * 2.0 + id), STUMPS[i][0] + Vector3(0, 0.471, 0)))
+	it.holds(Slices.ready_made(i == 1))
+	it.shelve(true)
+	_lies[i] = id
+	if rises:
+		var up := it.skin.position
+		it.skin.position = up + Vector3.UP * 0.25
+		it.create_tween().tween_property(it.skin, "position", up, 0.30).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		Sfx.play("soft", it.global_position, 0.5, 0.7)
+
+
+@rpc("authority", "reliable", "call_local", 4)
+func _say_lay(i: int, id: int) -> void:
+	_lay(clampi(i, 0, 1), id, true)
+
+
+## the host sees to it that there is always a stack of each
+func _stock(dt: float) -> void:
+	for i in 2:
+		var it := kitchen.thing(_lies[i])
+		if _lies[i] < 0 or it and it.shelved:
+			_taken[i] = 0.0
+			continue
+		_taken[i] += dt
+		if _taken[i] < SOON:
+			continue
+		_taken[i] = 0.0
+		_next = _next + 1 if _next < 899 else STACKS
+		while kitchen.thing(FIRST + _next):
+			_next += 1
+		if _friends():
+			_say_lay.rpc(i, FIRST + _next)
+		else:
+			_lay(i, FIRST + _next, true)
+
+
+## the next `n` slices of this stack are pressed on to the roll
+func press(s: Seat, stack: Slices, n: int) -> void:
+	_press(s.number, stack.id, n)
+	if _friends():
+		_say_press.rpc(s.number, stack.id, n)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _say_press(seat: int, id: int, n: int) -> void:
+	if seat >= 0 and seat < seats.size() and n > 0 and n <= Slices.MOST:
+		_press(seat, id, n)
+
+
+func _press(seat: int, id: int, n: int) -> void:
+	var stack := kitchen.thing(id) as Slices
+	var s := seats[seat]
+	if stack == null:
+		return
+	for k in stack.take(mini(n, Roll.SLICES - s.roll.kinds.size())):
+		s.roll.press(k, 1)
+	var at := s.point(s.roll.long(), 0.0, 0.0)
+	Sfx.play("slap", at, 0.6, randf_range(0.75, 0.95))
+	Sfx.play("squish", at, 0.5, randf_range(0.8, 1.0))
+
+
+## does this stand beside the meat, so that one can put the knife and the slices back there?
+func beside(o: Object) -> bool:
+	return o in _beside or o is Slices and (o as Slices).shelved
+
+
+## where a thing of mine belongs
+func home_of(it: Item) -> Transform3D:
+	if it is Slices:
+		var i := 1 if (it as Slices).kinds.count(Roll.CHICKEN) * 2 > (it as Slices).kinds.size() else 0
+		return (get_node("../Spit") as Node3D).global_transform * Transform3D(Basis(), STUMPS[i][0] + Vector3(0, 0.471 + Slices.MOST * Roll.THICK, 0))
+	return it.home
+
+
+## and there it is now: slices become part of the stack that lies there
+func laid(it: Item, h: Hand) -> void:
+	if it is Slices:
+		Sfx.play("slap", it.global_position, 0.4, 0.7)
+		kitchen.vanish(it, true)
+		return
+	Sfx.play("iron", it.global_position, 0.3)
+	kitchen.release(h)
+
+
 ## the roll that this body belongs to, or null
 func seat_of(o: Object) -> Seat:
 	for s in seats:
@@ -193,13 +312,15 @@ func _process(dt: float) -> void:
 			_cook(s)
 	_air(dt)
 	_smokes(dt)
+	if kitchen.host():
+		_stock(dt)
 	if kitchen.host() and _friends():
 		_tell += dt
 		if _tell > TELL:
 			_tell = 0.0
 			_told = (_told + 1) % (Roll.SECTORS * maxi(1, seats.size()))
 			var s := seats[_told / Roll.SECTORS]
-			_say_sector.rpc(s.number, _told % Roll.SECTORS, s.roll.cuts, s.roll.pack_sector(_told % Roll.SECTORS))
+			_say_sector.rpc(s.number, _told % Roll.SECTORS, s.roll.cuts, s.roll.kinds.size(), s.roll.pack_sector(_told % Roll.SECTORS))
 
 
 ## the heat along the roll
@@ -297,6 +418,15 @@ func _line(r: Ribbon) -> PackedFloat32Array:
 	return PackedFloat32Array([r.long, clampf(r.got.wide, 0.018, 0.090), r.long / 0.052, r.got.brown, r.got.chicken, r.got.fat, r.got.raw, seed])
 
 
+## Hassan: "mostly smaller (shorter) with some bigger ones". `luck`: 0 to 1
+static func _breaks_at(luck: float) -> float:
+	if luck < 0.74:
+		return lerpf(0.024, 0.052, luck / 0.74)
+	if luck < 0.93:
+		return lerpf(0.058, 0.082, (luck - 0.74) / 0.19)
+	return lerpf(0.105, 0.140, (luck - 0.93) / 0.07)
+
+
 ## it tears off, and into two or three strips
 func _break(s: Seat, r: Ribbon) -> void:
 	var one := _line(r)
@@ -306,34 +436,40 @@ func _break(s: Seat, r: Ribbon) -> void:
 	r.got = Roll.Shaved.new()
 	r.long = 0.0
 	r.miss = 0.0
-	r.most = 0.085 + 0.055 * fmod(r.number * 0.414, 1.0)
-	if one[Strips.LONG] < 0.02 or grams < 3.0:
+	r.most = _breaks_at(fmod(r.number * 0.618034, 1.0))
+	if one[Strips.LONG] < 0.010 or grams < 1.5:
 		return
 	var n := clampi(roundi(one[Strips.WIDE] / 0.029), 1, 3)
 	for j in n:
 		var c := one.duplicate()
-		var luck := fmod(one[Strips.SEED] * (7.0 + j * 3.0) + s.roll.cuts * 0.137, 1.0)
+		var luck := fmod(one[Strips.SEED] * (7.0 + j * 3.0) + j * 0.37, 1.0)
 		c[Strips.SEED] = luck
 		c[Strips.WIDE] = one[Strips.WIDE] / n * lerpf(0.9, 1.15, luck)
-		c[Strips.LONG] = one[Strips.LONG] * lerpf(0.82, 1.08, fmod(luck * 5.0, 1.0))
+		c[Strips.LONG] = one[Strips.LONG] * lerpf(0.70, 1.15, fmod(luck * 5.0, 1.0))
 		c[Strips.BROWN] = clampf(one[Strips.BROWN] * lerpf(0.85, 1.15, fmod(luck * 9.0, 1.0)), 0.0, 1.25)
 		var at := e * Transform3D(Basis(), Vector3(0, 0, (j - (n - 1) * 0.5) * one[Strips.WIDE] / n)) * Strips.end_of(c).affine_inverse()
 		_let_fall(s, c, at, luck)
-	Sfx.play("crust", e.origin, 0.10 + 0.15 * one[Strips.BROWN], randf_range(1.1, 1.4))
+	if one[Strips.LONG] > 0.045 or r.number % 3 == 0:
+		Sfx.play("crust", e.origin, 0.10 + 0.15 * one[Strips.BROWN], randf_range(1.1, 1.4))
 
 
 func _let_fall(s: Seat, c: PackedFloat32Array, at: Transform3D, luck: float) -> void:
-	if s.pile.grams > FULL or _falling.size() > 44:
+	if _falling.size() >= _fly.room() - 6:
 		return
 	var p := s.pan.global_transform.affine_inverse() * at.origin
 	var to := Vector2(clampf(p.x + (luck - 0.5) * 0.09, -PAN.x + 0.03, PAN.x - 0.03), (fmod(luck * 17.0, 1.0) - 0.5) * PAN.y * 1.3)
-	var end := s.pan.global_transform * Vector3(to.x, s.pile.top(to.x, to.y) + 0.012, to.y)
+	var full := s.pile.grams > FULL                                        # then it falls over the side
+	if full:
+		to.y = PAN.y + 0.10 + 0.12 * fmod(luck * 17.0, 1.0)
+	var end := s.pan.global_transform * Vector3(to.x, 0.0 if full else s.pile.top(to.x, to.y) + 0.012, to.y)
+	if full:
+		end.y = Clearing.high(Vector2(end.x, end.z)) + 0.01
 	var up := 0.15 + 0.35 * fmod(luck * 23.0, 1.0)
 	var t := (up + sqrt(maxf(0.01, up * up + 2.0 * FALLS * (at.origin.y - end.y)))) / FALLS
 	var v := (end - at.origin) / t
 	v.y = up
 	var spin := (at.basis.z * lerpf(-3.0, -9.0, luck) + at.basis.x * lerpf(-3.0, 3.0, fmod(luck * 31.0, 1.0)))
-	_falling.append({s = c, seat = s.number, at = at, v = v, spin = spin, t = 0.0, end = t, to = to})
+	_falling.append({s = c, seat = s.number, at = at, v = v, spin = spin, t = 0.0, end = t, to = to, lost = full})
 
 
 func _air(dt: float) -> void:
@@ -366,50 +502,93 @@ func _air(dt: float) -> void:
 		var w := _settling[k]
 		w.t += dt / 0.13
 		var s: Seat = seats[w.seat]
-		if w.t >= 1.0 or w.i >= s.pile.places.size():
-			if w.i < s.pile.places.size():
-				s.heap.move(w.i, s.pile.places[w.i])
+		if w.i >= s.pile.places.size():
 			_settling.remove_at(k)
 			continue
-		s.heap.move(w.i, (w.from as Transform3D).interpolate_with(s.pile.places[w.i], w.t * (2.0 - w.t)))
+		var there: Transform3D = s.pile.places[w.i]
+		s.heap.move(w.i % s.heap.room(), there if w.t >= 1.0 else (w.from as Transform3D).interpolate_with(there, w.t * (2.0 - w.t)))
+		if w.t >= 1.0:
+			_settling.remove_at(k)
 
 
 func _land(s: Seat, f: Dictionary, now: Transform3D) -> void:
-	if s.heap.many >= s.heap.room():
-		return
-	var t := s.pile.add(f.s, f.to.x, f.to.y)
-	var i := s.pile.strips.size() - 1
-	s.heap.put(i, t, f.s)
-	s.heap.show_only(i + 1)
-	var from := s.pan.global_transform.affine_inverse() * now
-	s.heap.move(i, from)
-	_settling.append({seat = s.number, i = i, from = from, t = 0.0})
+	if not f.lost:
+		s.pile.add(f.s, f.to.x, f.to.y)
+		var i := s.pile.strips.size() - 1
+		var from := s.pan.global_transform.affine_inverse() * now
+		s.heap.put(i % s.heap.room(), from, f.s)
+		s.heap.show_only(mini(i + 1, s.heap.room()))
+		_settling.append({seat = s.number, i = i, from = from, t = 0.0})
 	Sfx.play("soft", now.origin, randf_range(0.05, 0.12), randf_range(1.2, 1.6))
 
 
 # ------------------------------------------------------------ friends
 
-## the host says how one part of a roll after the other is getting on. Only while both have seen the same cuts, or the cut would close again
+## The host says how one part of a roll after the other is getting on. Only while both have seen the same cuts, or a cut would close again.
+## Who stays different for a while (two pressed or cut in the same moment) asks for the whole roll
 @rpc("authority", "unreliable", "call_remote", 4)
-func _say_sector(n: int, c: int, cuts: int, b: PackedByteArray) -> void:
-	if n < seats.size() and seats[n].roll.cuts == cuts:
-		seats[n].roll.unpack_sector(c, b)
+func _say_sector(n: int, c: int, cuts: int, slices: int, b: PackedByteArray) -> void:
+	if n >= seats.size():
+		return
+	var r := seats[n].roll
+	if r.cuts == cuts and r.kinds.size() == slices:
+		r.unpack_sector(c, b)
+		_odd[n] = 0
+		return
+	_odd[n] = _odd.get(n, 0) + 1
+	if _odd[n] > 6:
+		_odd[n] = 0
+		_ask.rpc_id(1, n)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _ask(n: int) -> void:
+	if kitchen.host() and n >= 0 and n < seats.size():
+		_say_all.rpc_id(multiplayer.get_remote_sender_id(), n, seats[n].roll.pack(), seats[n].pile.pack())
+
+
+@rpc("authority", "reliable", "call_remote", 4)
+func _say_all(n: int, roll: PackedByteArray, pile: PackedByteArray) -> void:
+	if n < seats.size():
+		var was := seats[n].roll.turned_
+		seats[n].roll.unpack(roll)
+		seats[n].roll.turned_ = was
+		seats[n].pile.unpack(pile)
+		_show_pile(seats[n])
 
 
 func pack() -> Array:
-	return [here, seats.map(func(s: Seat) -> Array: return [s.roll.pack(), s.pile.pack()])]
+	return [here, _lies, seats.map(func(s: Seat) -> Array: return [s.roll.pack(), s.pile.pack()])]
 
 
 func unpack(w: Array) -> void:
 	here = w[0]
-	for i in mini(seats.size(), w[1].size()):
+	_lies = w[1]
+	for id: int in _lies:
+		if kitchen.thing(id):
+			kitchen.thing(id).shelve(true)
+	for i in mini(seats.size(), w[2].size()):
 		var s := seats[i]
-		s.roll.unpack(w[1][i][0])
-		s.pile.unpack(w[1][i][1])
+		s.roll.unpack(w[2][i][0])
+		s.pile.unpack(w[2][i][1])
 		_show_pile(s)
 
 
+## starting over: a full roll, an empty pan
+func tidy() -> void:
+	for it in kitchen.items.duplicate():
+		if it is Slices and not it.shelved and it.holders.is_empty():
+			kitchen.vanish(it, true)
+	for s in seats:
+		s.pile.clear()
+		_show_pile(s)
+		fresh_roll(s.number, s.number % 2, 61.0)
+		if _friends():
+			_say_all.rpc(s.number, s.roll.pack(), s.pile.pack())
+
+
 func _show_pile(s: Seat) -> void:
-	for i in mini(s.pile.strips.size(), s.heap.room()):
-		s.heap.put(i, s.pile.places[i], s.pile.strips[i])
-	s.heap.show_only(mini(s.pile.strips.size(), s.heap.room()))
+	var n := s.pile.strips.size()
+	for i in range(maxi(0, n - s.heap.room()), n):
+		s.heap.put(i % s.heap.room(), s.pile.places[i], s.pile.strips[i])
+	s.heap.show_only(mini(n, s.heap.room()))

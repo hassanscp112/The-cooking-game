@@ -18,6 +18,7 @@ uniform float bar = 0.017;
 uniform float deep = 0.02;
 uniform vec3 to_fire = vec3(0.0, -1.0, 0.0);                     // in the world
 uniform float hot = 0.0;                 // how hot the fire is
+uniform float bulge = 0.0;               // slices are just being pressed on: its end gives way to the sides
 
 varying vec2 at;                         // metres along the roll, and which spoke
 varying float far;                       // metres from the middle
@@ -62,6 +63,7 @@ void vertex() {
 		vec3 n = cross(place(i, k + 1) - place(i, k - 1), place(min(i + 1, last), k) - place(i - 1, k));
 		NORMAL = dot(n, n) > 1e-14 ? normalize(n) : vec3(way, 0.0);
 	}
+	p.xy *= 1.0 + 0.09 * bulge * smoothstep(0.075, 0.0, long_() - p.z) * step(0.03, length(p.xy));
 	disc = p.xy;
 	far = length(p.xy);
 	at = vec2(p.z, UV.y);
@@ -114,9 +116,15 @@ void fragment() {
 	float cooked = smoothstep(0.0, 0.004, into + (g.r - 0.5) * 0.0015);
 	brown += (high - 0.62) * 0.30 * smoothstep(0.05, 0.45, brown);                  // edges that stick out are crisp first
 	vec3 c = crust(kind, done, brown, g);
+	if (cap > 0.5) {                                                                // the face of a slice: long fibres across it, fat between them, soft folds
+		vec3 wide_ = texture(flesh, vec2(disc.x * 0.9 + disc.y * 0.4, disc.y * 1.1 - disc.x * 0.5) / 0.42 + own).rgb;
+		float lean = kind > 1.5 ? 0.25 : kind > 0.5 ? 0.65 : 1.0;                  // the fat itself is nearly plain
+		raw *= mix(1.0, mix(0.72, 1.45, smoothstep(0.30, 0.72, wide_.b)) * mix(0.80, 1.16, smoothstep(0.25, 0.70, wide_.r)), lean);
+		raw = mix(raw, vec3(0.60, 0.33, 0.19), smoothstep(0.62, 0.86, wide_.g) * 0.75 * step(kind, 0.5));
+	}
 	c = mix(raw, c, cooked);
 	float gap_ = smoothstep(0.02, 0.42, high);
-	c *= mix(mix(0.16, 1.12, gap_), mix(0.66, 1.10, smoothstep(0.25, 0.75, dome)), flat_ * 0.85);
+	c *= mix(mix(mix(0.42, 0.16, cooked), 1.12, gap_), mix(0.66, 1.10, smoothstep(0.25, 0.75, dome)), flat_ * 0.85);
 	ALBEDO = c;
 	float shine = max(z.b, max(0.55 * z.g, glaze(brown, 0.0) * 0.8)) * smoothstep(0.35, 0.85, high);
 	SPECULAR = 0.55 * shine;

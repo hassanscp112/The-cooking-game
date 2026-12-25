@@ -7,7 +7,7 @@ const REACHES := 1.05            # metres along the roll for a movement as high 
 const ROUND := 2.2               # and radians round it
 const FAST := 0.80               # metres a second at most
 const THIN := 0.0050
-const THICK := 0.0110
+const THICK := 0.0095
 const SPOT := Vector3(0, -0.0255, -0.225)    # the place of the edge that lies on the meat
 const LEAN := 0.16               # radians: the blade's back is a little off the meat, so that its edge bites
 

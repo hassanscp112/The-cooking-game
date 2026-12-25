@@ -22,7 +22,7 @@ float along(float line, float x) {
 // how it looks in the marinade, and cooked but not browned. own: 0..1, every slice has a tone of its own. g: the picture there
 void meat_of(float kind, float own, vec3 g, out vec3 raw, out vec3 done) {
 	float vein = smoothstep(0.80, 0.97, g.g);
-	vec3 red = vec3(0.400, 0.092, 0.052) * mix(0.62, 1.25, own);
+	vec3 red = vec3(0.440, 0.115, 0.062) * mix(0.62, 1.25, own);
 	vec3 red_done = vec3(0.500, 0.335, 0.225) * mix(0.66, 1.22, own);
 	raw = mix(red, vec3(0.50, 0.235, 0.120), vein * 0.55);
 	done = mix(red_done, vec3(0.68, 0.52, 0.34), vein * 0.60);
@@ -30,7 +30,7 @@ void meat_of(float kind, float own, vec3 g, out vec3 raw, out vec3 done) {
 		raw = vec3(0.640, 0.440, 0.250) * mix(0.84, 1.06, own) * mix(0.9, 1.05, g.g);
 		done = vec3(0.720, 0.560, 0.330) * mix(0.80, 1.10, own);
 	} else if (kind > 0.5) {                                     // chicken, yellow and red from its marinade
-		raw = vec3(0.500, 0.200, 0.055) * mix(0.74, 1.15, own) * mix(0.88, 1.12, g.g);
+		raw = vec3(0.640, 0.335, 0.085) * mix(0.80, 1.12, own) * mix(0.88, 1.12, g.g);
 		done = vec3(0.740, 0.590, 0.390) * mix(0.76, 1.14, own);
 	}
 	float speck = step(0.965, fract(g.g * 7.31 + g.b * 3.7));      // spices: pepper, sumac, a little green

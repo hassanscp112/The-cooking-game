@@ -4,8 +4,8 @@ extends MultiMeshInstance3D
 ## One strip is a line of eight numbers, the same on every device: how long and wide it is (metres), how far it is bent (radians), how brown it is,
 ## the shares of chicken, of fat and of raw meat in it, and a number of its own from 0 to 1.
 
-const ALONG := 7
-const ACROSS := 4
+const ALONG := 5
+const ACROSS := 3
 const THICK := 0.0062                        # the fat middle of a strip
 const DENSE := 0.72 * 1.05                   # grams in a cubic centimetre of the box round it
 

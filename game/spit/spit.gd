@@ -35,6 +35,7 @@ var high := LOW
 var _turning: MeshInstance3D
 var _block: Array[MeshInstance3D] = []
 var wheel: SpitWheel
+var stones: StaticBody3D
 var _runs := 0.0                             # seconds it still goes on by itself
 var _hands := 0.0                            # somebody turns it just now
 var _tell := 0.0
@@ -77,6 +78,17 @@ func _ready() -> void:
 	wheel.shelve(true)
 
 
+## one more thing of wood and iron out of spit.glb, that stands here
+func still(part: String, on: Node3D, at: Transform3D) -> MeshInstance3D:
+	var night: Night = null
+	for n in kitchen.get_parent().get_children():
+		if n is Clearing:
+			night = n.night
+	var m := _still(part, on, ["iron", "log_end", "bark"], Color.WHITE, night)
+	m.transform = at
+	return m
+
+
 func _still(part: String, on: Node3D, tiles: Array, tint: Color, night: Night) -> MeshInstance3D:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://look/scan.gdshader")
@@ -93,7 +105,7 @@ func _still(part: String, on: Node3D, tiles: Array, tint: Color, night: Night) -
 
 
 func _solid() -> void:
-	var stones := StaticBody3D.new()
+	stones = StaticBody3D.new()
 	stones.collision_layer = 1
 	stones.collision_mask = 0
 	for b: Array in [[Vector3(0, 0.17, 0.288), Vector3(0.95, 0.175, 0.080)], [Vector3(0, 0.17, -0.288), Vector3(0.95, 0.175, 0.080)], [Vector3(0, 0.14, 0), Vector3(0.80, 0.14, 0.22)],

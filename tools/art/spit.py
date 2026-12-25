@@ -13,7 +13,7 @@ from scipy.spatial import ConvexHull
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sdfkit import Glb, Noise  # noqa: E402
-from solids import TILE, V, Part, smooth, unit  # noqa: E402
+from solids import *
 
 OUT = sys.argv[1]
 os.makedirs(OUT, exist_ok=True)
@@ -150,6 +150,38 @@ def turning():
     return p
 
 
+def stump(seed):
+    """a piece of a trunk to put things on, and a flat iron dish on it"""
+    p = Part()
+    g = np.random.default_rng(seed)
+    R, H, k = .195, .46, 14
+    an = np.arange(k) * 2 * math.pi / k
+    w = 1 + .035 * np.sin(2 * an + seed) + .025 * np.sin(5 * an + seed * 2) + g.uniform(-.015, .015, k)
+    ring = lambda y, r, f=0.: np.array([[math.cos(an[j % k]) * r * (w[j % k] + f * max(0., math.sin(3 * an[j % k] + seed)) ** 2), y, math.sin(an[j % k]) * r * (w[j % k] + f * max(0., math.sin(3 * an[j % k] + seed)) ** 2)] for j in range(k + 1)])
+    P = np.stack([ring(-.03, R * 1.10, .35), ring(.07, R * 1.02, .12), ring(H - .02, R), ring(H, R - .014)])
+    U = np.stack(np.broadcast_arrays(np.arange(k + 1) / k * 1.0, P[:, :1, 1] / TILE), -1)
+    p.grid(P, U, np.ones(P.shape[:2] + (4,)) * np.array([[.55, 0, 1., .45], [.85, 0, 1., .7], [1., 0, 1., .9], [1., 0, 1., 1.]])[:, None], soft=False, flip=True)
+    e = ring(H, R - .014)
+    T = np.array([[[0, H, 0], e[j + 1], e[j]] for j in range(k)])
+    p.flat(T, .5 + T[..., [0, 2]] / R * .455, np.ones((k, 3, 4)) * [.95, 1., 0, 1.])
+    dish(p, H)
+    return p
+
+
+def dish(p, y, r=.168):
+    around = 20
+    prof = np.array([(.0001, .010), (r - .030, .010), (r - .006, .026), (r, .028), (r + .002, .023), (r - .024, 0.)]) + [0, y]
+    lathe(p, prof, around, lambda P, L: np.ones(P.shape[:2] + (4,)) * [1.35, 0, 0, .8], u=2.6, soft=False, flip=True, wob=.008)
+
+
+def plate():
+    """keeps the meat together at its lower end: a round of iron, hammered. Z is the bar"""
+    p = Part()
+    prof = [(.0175, .008), (.085, .008), (.102, .003), (.104, -.002), (.092, -.006), (.0175, -.006)]
+    lathe(p, prof, 20, lambda P, L: np.ones(P.shape[:2] + (4,)) * [1.25, 0, 0, .8], u=2.0, soft=False, flip=True, wob=.012)
+    return p
+
+
 if __name__ == '__main__':
     hearth().put(glb, 'Hearth', mat)
     turning().put(glb, 'Turning', mat)
@@ -157,4 +189,7 @@ if __name__ == '__main__':
     g = np.random.default_rng(7)
     stone(block, V(0, 0, 0), V(.092, .072, .118), g, 1.05)
     block.put(glb, 'Block', mat)
+    for i, n in ((3, 'Stump_1'), (8, 'Stump_2')):
+        stump(i).put(glb, n, mat)
+    plate().put(glb, 'Plate', mat)
     glb.save(os.path.join(OUT, 'spit.glb'))
