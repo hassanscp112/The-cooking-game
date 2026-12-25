@@ -40,12 +40,18 @@ func _ready() -> void:
 	out = a[0]
 	main = Main.new()
 	main.name = "Main"
+	_prepare()
 	get_tree().root.add_child.call_deferred(main)
 	await get_tree().create_timer(0.3).timeout
 	RenderingServer.render_loop_enabled = false            # only draw when a picture is taken
 	for c in a[1].split(";"):
 		await _do(c.strip_edges())
 	get_tree().quit()
+
+
+## before it goes into the tree
+func _prepare() -> void:
+	pass
 
 
 var _watch := false
@@ -84,7 +90,7 @@ func _do(c: String) -> void:
 			var t := ""
 			for it in main.kitchen.items:
 				t += "%s " % it.global_position.snappedf(0.01)
-			var d: Dough = main.kitchen.items[1]
+			var d: Dough = thing("dough")
 			var hs := 0.0
 			for k in Dough.N:
 				hs += d.h[k] * (k % 17)
@@ -133,6 +139,19 @@ func _do(c: String) -> void:
 			main.kitchen.bring_table(w[1])
 		"meal":                                              # meal KIND KIND...: as if somebody got it, for the slate
 			main.kitchen.get_node("Slate")._add(PackedStringArray(w.slice(1)))
+		"hour":                                             # hour H: the clock is put there
+			main.kitchen.get_node("Day").set_to(float(w[1]))
+			await get_tree().create_timer(0.25).timeout
+		"gate":                                             # gate East|West 0..1: how far it stands open
+			for g in main.find_children("Way_" + w[1], "", true, false):
+				if g is Gate:
+					g.open = float(w[2])
+		"clock":                                             # the clock goes; clock now: what it says
+			main.kitchen.get_node("Day").running = true
+			if w.size() > 1:
+				print("CLOCK %.4f %d" % [Day.hour, Day.number])
+		"morning":
+			main.kitchen.get_node("Day").to_morning()
 		"wait":
 			await get_tree().create_timer(float(w[1])).timeout
 		"on":
@@ -394,7 +413,7 @@ func _do(c: String) -> void:
 ## what the busy pieces of script cost, in thousandths of a second. A slow phone needs about 6 to 10 times as long
 func _bench() -> void:
 	var k := main.kitchen
-	var d: Dough = k.items[1]
+	var d: Dough = thing("dough")
 	var c := k.my_cook()
 	var h := c.hands[0]
 	h.aim = Transform3D(Basis(Vector3.UP, PI), d.global_position + Vector3(0, 0.045, 0))

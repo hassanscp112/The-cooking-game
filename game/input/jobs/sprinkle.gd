@@ -23,6 +23,10 @@ func title() -> String:
 	return "strew"
 
 
+func motion() -> String:
+	return "side"
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	var k := f.cook.kitchen
 	var what := Strew.of(k, held) if hit else {}
@@ -31,10 +35,10 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var it: Item = hit.collider as Item
 	if it == null or it == held:
 		return null
-	if Strew.wanted(k, it, what):
+	if Strew.welcome(k, it, what):
 		return it
 	var v := k.vessel_at(hit.position, held)
-	if v and Strew.wanted(k, v, what):
+	if v and Strew.welcome(k, v, what):
 		return v
 	return GlassRow.nearest(k, hit.position, held) if it.card.has("tray") else null
 

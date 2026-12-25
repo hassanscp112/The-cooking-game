@@ -1,0 +1,1229 @@
+class_name Dough
+extends Item
+## A lump that keeps its shape. It is a round net of little columns; every column always holds the same amount
+## of dough, so what you press away here has to go there, and a wider lump is a thinner lump.
+## A hand presses and pushes it (press), a pin rolls it out (roll), and its edge can be taken and laid over (take_edge, fold_to, let_edge).
+## A fold bends the drawn skin over; once it lies flat the net is laid anew over the same shape, so nothing is seen to jump.
+## In co-op only the presses are sent. Everyone's dough does the same thing with them.
+
+const RINGS := 11
+const SPOKES := 36
+const N := 1 + RINGS * SPOKES
+const MARKS := 72                # size of the picture that remembers finger marks
+const THIN := 0.006              # a hand presses no thinner than this
+const SHEET := 0.0032            # a pin rolls no thinner than this
+const TILE := 0.24               # metres of dough for one repeat of its picture
+const UNDER := Vector2(0.37, 0.61)      # the underside shows another part of the same picture
+const G := 40                    # squares each way when the shape is read off as a grid
+const HANG := 1.3
+const ROUND := 0.085            # a new lump, metres
+const HIGH := 0.055
+
+var x := PackedFloat32Array()
+var z := PackedFloat32Array()
+var h := PackedFloat32Array()    # height of each column
+var v := PackedFloat32Array()    # dough in each column, never changes in total
+var radius := ROUND
+var tall := HIGH
+var presses := 0                 # how many presses this lump has had: friends compare this
+
+var _mesh := ArrayMesh.new()
+var _marks := PackedByteArray()
+var _marks_tex: ImageTexture
+var _marks_img: Image
+var _fade := 0
+var _body: CylinderShape3D
+var _body_at: CollisionShape3D
+var _calm := 0                   # settling steps left
+var _dirty := true
+var _mat: ShaderMaterial
+var _sag := 0.0
+var _uv := PackedVector2Array()  # where the finger marks of a column are kept: always the same place
+var _skin := PackedVector2Array()      # and which bit of the picture it shows: this one travels along when dough is folded
+var _index := PackedInt32Array()       # lying down
+var _index_all := PackedInt32Array()   # with its underside, for when that can be seen
+var _fresh := PackedVector2Array()     # the same picture laid on anew, not stretched: it takes over softly every now and then
+var _spring := 0.0               # just folded: it draws itself together
+var _hear := 0.0                 # how far it was pushed since it was last heard
+var _touched := 0                # when it was last pressed
+var _swap := 1.0                       # 0..1 how far it has
+var _worn := 0.0                       # how much was done to the skin since
+var kneaded := 0.0               # 0 rough and shaggy .. 1 smooth and springy
+var floury := 0.0                # 0 its underside sticks .. 1 it lies on flour and slides
+var bend := {}                   # an edge that is being laid over: way (to that edge, from the middle), far (how far out it was), by (how far it came back), lies 0..1
+var _gh := PackedFloat32Array()  # the shape as a grid: height, how much of a square is dough, and its picture
+var _gw := PackedFloat32Array()
+var _gu := PackedVector2Array()
+var _half := 0.1                 # half the grid's width
+var _pin := []                   # where the pin was a moment ago: its two ends
+var _were := {}                  # and the points of the hands: hand -> [when, points]
+
+
+func _dress() -> void:
+	card = {model = "", mass = 0.8, sound = "soft", solid = [{can = 0.0, to_y = 0.045, r = 0.09}], grips = [{rim = 0.09, y = 0.030}], goes_in = true}
+	for a in [x, z, h, v]:
+		a.resize(N)
+	_shape()
+	_make_index()
+	_marks.resize(MARKS * MARKS)
+	_marks_img = Image.create_from_data(MARKS, MARKS, false, Image.FORMAT_L8, _marks)
+	_marks_tex = ImageTexture.create_from_image(_marks_img)
+	skin = MeshInstance3D.new()
+	skin.mesh = _mesh
+	_mat = ShaderMaterial.new()
+	_mat.shader = preload("res://dough/dough.gdshader")
+	_mat.set_shader_parameter("paint", load("res://dough/dough.png"))
+	_mat.set_shader_parameter("marks", _marks_tex)
+	_mat.set_shader_parameter("hang", HANG)
+	skin.material_override = _mat
+	add_child(skin)
+	_body = CylinderShape3D.new()
+	_body.margin = 0.002
+	_body_at = CollisionShape3D.new()
+	_body_at.shape = _body
+	add_child(_body_at)
+	_new_body()
+	_draw()
+
+
+## the lump as it comes from the kneading trough
+func _shape() -> void:
+	var i := 0
+	_uv.resize(N)
+	_skin.resize(N)
+	bend = {}
+	kneaded = 0.0
+	for r in RINGS + 1:
+		for s in (1 if r == 0 else SPOKES):
+			var q := float(r) / RINGS
+			var a := TAU * (s + 0.5 * (r % 2)) / SPOKES
+			var wob := 1.0 + 0.035 * sin(a * 3.0 + 1.0) + 0.02 * sin(a * 5.0)      # nobody shapes a perfect circle
+			x[i] = cos(a) * q * ROUND * wob
+			z[i] = sin(a) * q * ROUND * wob
+			h[i] = HIGH * pow(maxf(1.0 - pow(q * 0.97, 3.2), 0.0), 0.5) + 0.004
+			_uv[i] = Vector2(0.5 + cos(a) * q * 0.485, 0.5 + sin(a) * q * 0.485)
+			_skin[i] = Vector2(x[i], z[i]) / TILE + Vector2(0.5, 0.5)
+			i += 1
+	var ar := _areas()
+	for k in N:
+		v[k] = h[k] * ar[k]
+
+
+## lays its picture on anew, without the stretching. Both are drawn for a moment, one fading into the other
+func _renew() -> void:
+	if _swap < 1.0:
+		return
+	var by := Vector2(randf(), randf())
+	_fresh.resize(N)
+	for i in N:
+		_fresh[i] = Vector2(x[i], z[i]) / TILE + by
+	_swap = 0.0
+	_worn = 0.0
+
+
+func fresh() -> void:
+	_shape()
+	_swap = 1.0
+	_marks.fill(0)
+	_marks_new = true
+	presses = 0
+	_new_body()
+	_dirty = true
+
+
+# ------------------------------------------------------------ the net
+
+static func _id(ring: int, spoke: int) -> int:
+	return 0 if ring == 0 else 1 + (ring - 1) * SPOKES + posmod(spoke, SPOKES)
+
+
+## floor area that belongs to every column
+func _areas() -> PackedFloat32Array:
+	var a := PackedFloat32Array()
+	a.resize(N)
+	for s in SPOKES:
+		var b := 1 + s
+		var c := 1 + (s + 1) % SPOKES
+		var t := absf((x[b] - x[0]) * (z[c] - z[0]) - (x[c] - x[0]) * (z[b] - z[0])) / 6.0
+		a[0] += t
+		a[b] += t
+		a[c] += t
+	for r in range(1, RINGS):
+		var o := 1 + (r - 1) * SPOKES
+		for s in SPOKES:
+			var s2 := (s + 1) % SPOKES
+			var i := o + s
+			var j := o + s2
+			var k := i + SPOKES
+			var l := j + SPOKES
+			var t := absf((x[l] - x[i]) * (z[k] - z[j]) - (x[k] - x[j]) * (z[l] - z[i])) * 0.125
+			a[i] += t
+			a[j] += t
+			a[k] += t
+			a[l] += t
+	for i in N:
+		a[i] = maxf(a[i], 1e-7)
+	return a
+
+
+## One press: points is a list of [x, z, bottom, radius, push x, push z] in the dough's own space. The push: how far that bit of the hand has slid
+## since the last press. Dough can't be squeezed into less, so what goes away under the hand makes room for itself all around
+func press(points: Array) -> void:
+	presses += 1
+	_touched = Engine.get_physics_frames()
+	if bend:                                                 # a hand on it while it is still bent: the fold lies flat now
+		_lay_flat()
+	var X := x
+	var Z := z
+	var work := 0.0
+	for p in points:
+		var px: float = p[0]
+		var pz: float = p[1]
+		var low := maxf(p[2], THIN)
+		var r: float = p[3]
+		var here := height(px, pz)
+		var over := here - low
+		if over <= 0.0004:
+			continue
+		_mark(px, pz, r, clampf(over * 60.0, 0.2, 1.0))
+		if r < 0.02 and over < 0.004:                        # a fingertip that only touches leaves its mark and nothing else
+			continue
+		# how much this bit widens now. Thin dough gives less and less
+		var give := minf(over / here, 0.14) * 0.27 * smoothstep(THIN, 0.026, here)
+		var rr := r * r
+		var pushx := 0.0
+		var pushz := 0.0
+		if p.size() > 5 and r > 0.02:                        # the heel of the hand takes the dough under it along. Thin dough sticks to the table
+			var k := smoothstep(THIN, 0.022, here) * clampf(over / 0.004, 0.0, 1.0) * 0.45
+			pushx = p[4] * k
+			pushz = p[5] * k
+			work = maxf(work, (absf(pushx) + absf(pushz)) * 1.5)
+		work = maxf(work, over * 0.08)
+		var slides := pushx * pushx + pushz * pushz > 1e-8
+		const WIDE := 1.0 / (0.064 * 0.064)                  # it goes along as one soft body: ahead of the hand forward, further out to the sides a little back, so nothing is squeezed
+		for i in N:
+			var dx := X[i] - px
+			var dz := Z[i] - pz
+			var d := dx * dx + dz * dz
+			var f := give if d < rr else give * rr / d * maxf(0.0, 1.0 - d * 14.0)
+			if slides:
+				var w := exp(d * -0.5 * WIDE)
+				var a := w * (1.0 - d * WIDE)
+				var b := w * WIDE * (pushx * dx + pushz * dz)
+				X[i] += dx * (f + b) + pushx * a
+				Z[i] += dz * (f + b) + pushz * a
+			else:
+				X[i] += dx * f
+				Z[i] += dz * f
+	_worn += 0.02
+	_hear += work
+	if _hear > 0.045:
+		_hear = 0.0
+		Sfx.play("knead", global_position, clampf(work * 60.0, 0.3, 0.7), 1.1 - kneaded * 0.15)
+	_stay_on_table()
+	_level(0.13)
+	if presses % 2:
+		_even(0.10)
+	elif presses % 4 == 0:
+		_round_up(0.08)
+	_dirty = true
+	_calm = 40
+
+
+## Keeps the net from getting tangled when it is pushed about: every column drifts a little to the middle of its neighbours
+func _even(k: float) -> void:
+	for r in range(1, RINGS):
+		var o := 1 + (r - 1) * SPOKES
+		for s in SPOKES:
+			var i := o + s
+			var a := 0 if r == 1 else i - SPOKES
+			var b := i + SPOKES
+			var c := o + (s + 1) % SPOKES
+			var d := o + (s + SPOKES - 1) % SPOKES
+			x[i] += ((x[a] + x[b] + x[c] + x[d]) * 0.25 - x[i]) * k
+			z[i] += ((z[a] + z[b] + z[c] + z[d]) * 0.25 - z[i]) * k
+	var o := N - SPOKES                                      # and its edge pulls itself smooth, like any soft thing
+	var px := x[N - 1]
+	var pz := z[N - 1]
+	k *= 1.6
+	for s in SPOKES:
+		var i := o + s
+		var j := o + (s + 1) % SPOKES
+		var hx := x[i]
+		var hz := z[i]
+		x[i] += ((px + x[j]) * 0.5 - hx) * k
+		z[i] += ((pz + z[j]) * 0.5 - hz) * k
+		px = hx
+		pz = hz
+	k /= 1.6
+	x[0] += _ring_middle(1).x * k - x[0] * k
+	z[0] += _ring_middle(1).y * k - z[0] * k
+
+
+## the net's own middle back to where the thing is, and none of it over the edge of the table
+func _recentre() -> void:
+	var mid := Vector2.ZERO
+	var all := 0.0
+	for i in N:
+		mid += Vector2(x[i], z[i]) * v[i]
+		all += v[i]
+	mid /= all
+	if mid.length() < 0.004:
+		return
+	for i in N:
+		x[i] -= mid.x
+		z[i] -= mid.y
+	var by := global_basis * Vector3(mid.x, 0, mid.y)
+	global_position += by
+	_goal.origin += by
+	_were.clear()
+	reset_physics_interpolation()
+	_dirty = true
+
+
+func _stay_on_table() -> void:
+	var at := global_position
+	var t := Kitchen.TABLE - Vector2(0.012, 0.012)
+	if not lies() or absf(at.x) + radius * 1.5 < t.x and absf(at.z) + radius * 1.5 < t.y or absf(at.y - Kitchen.TOP) > 0.03:
+		return
+	var b := global_basis
+	for i in N:
+		var p := Vector2(at.x + b.x.x * x[i] + b.z.x * z[i], at.z + b.x.z * x[i] + b.z.z * z[i])
+		var q := p.clamp(-t, t)
+		if q != p:
+			var d := (q - p) * 0.6
+			x[i] += b.x.x * d.x + b.x.z * d.y
+			z[i] += b.z.x * d.x + b.z.z * d.y
+
+
+func _ring_middle(r: int) -> Vector2:
+	var c := Vector2.ZERO
+	for s in SPOKES:
+		var i := 1 + (r - 1) * SPOKES + s
+		c += Vector2(x[i], z[i])
+	return c / SPOKES
+
+
+## Thick dough draws itself together and gets rounder, a thin sheet stays as it is. And what stands too high for its width sinks and gets wider
+func _round_up(k: float) -> void:
+	var all_ := 0.0
+	for i in N:
+		all_ += v[i]
+	var size := pow(all_, 0.3333)                            # a small ball is as soft as a big one
+	k *= smoothstep(0.16, 0.42, tall / size)
+	if k < 0.0002:
+		return
+	var o := N - SPOKES
+	_dome(k)
+	var far := PackedFloat32Array()
+	far.resize(SPOKES)
+	var all := 0.0
+	for s in SPOKES:
+		far[s] = sqrt((x[o + s] - x[0]) * (x[o + s] - x[0]) + (z[o + s] - z[0]) * (z[o + s] - z[0]))
+		all += far[s]
+	all /= SPOKES
+	var high := all_ / (PI * all * all * all) - 0.50
+	var sinks := 1.0 + clampf(high * k * 6.0, 0.0, 0.03)
+	if high < 0.0:                                           # folded dough is springy and gathers itself up again
+		sinks += maxf(high, -0.3) * k * _spring * 2.2
+	var corners := minf(k * (1.0 + 1.6 * _spring), 0.4)      # a fold leaves two of them, they go first
+	for s in SPOKES:
+		var near_ := (far[(s + 1) % SPOKES] + far[(s + SPOKES - 1) % SPOKES] + far[(s + 2) % SPOKES] + far[(s + SPOKES - 2) % SPOKES]) * 0.25
+		var f := (1.0 + ((all + near_) * 0.5 / maxf(far[s], 0.01) - 1.0) * corners) * sinks
+		for r in RINGS:
+			var i := 1 + r * SPOKES + s
+			var q := lerpf(1.0, f, float(r + 1) / RINGS)
+			x[i] = x[0] + (x[i] - x[0]) * q
+			z[i] = z[0] + (z[i] - z[0]) * q
+
+
+## It draws itself up into a dome. The dough of every column goes a little towards what a round lump of this size would have there, none is lost
+func _dome(k: float) -> void:
+	var a := _areas()
+	var want := PackedFloat32Array()
+	want.resize(N)
+	var all := v[0]
+	var sum := a[0]
+	want[0] = a[0]
+	for r in range(1, RINGS + 1):
+		var up := sqrt(1.0 - pow(0.97 * r / RINGS, 3.0)) + 0.04
+		for i in range(1 + (r - 1) * SPOKES, 1 + r * SPOKES):
+			want[i] = a[i] * up
+			sum += want[i]
+			all += v[i]
+	var each := all / sum
+	for i in N:
+		v[i] += (want[i] * each - v[i]) * k
+		h[i] = v[i] / a[i]
+
+
+## Heights follow from the areas. What stands higher sinks towards its neighbours, faster where it is steep: soft food can't stand up like a wall
+func _level(flow: float) -> void:
+	var a := _areas()
+	var H := h
+	var V := v
+	var X := x
+	var Z := z
+	for i in N:
+		H[i] = V[i] / a[i]
+	for r in range(1, RINGS + 1):
+		var o := 1 + (r - 1) * SPOKES
+		var inward := flow * (1.0 if r < RINGS else 0.7)
+		for s in SPOKES:
+			var i := o + s
+			var j := o + s + 1 if s < SPOKES - 1 else o
+			var k := flow
+			for turn in 2:
+				var dh := H[i] - H[j]
+				if turn and r >= RINGS - 1:                      # thick dough has a round edge, a thin sheet a straight one
+					dh += H[j] * smoothstep(0.006, 0.030, H[j]) * (0.42 if r == RINGS else 0.12)
+				var up := absf(dh)
+				if up > 0.0002:
+					var dx := X[i] - X[j]
+					var dz := Z[i] - Z[j]
+					var steep := up - 0.45 * sqrt(dx * dx + dz * dz)
+					var move := dh * k
+					if steep > 0.0:
+						move += signf(dh) * steep * 0.30
+					move *= minf(a[i], a[j])
+					V[i] -= move
+					V[j] += move
+					H[i] = V[i] / a[i]
+					H[j] = V[j] / a[j]
+				j = 0 if r == 1 else i - SPOKES
+				k = inward
+
+
+# ------------------------------------------------------------ the rolling pin
+
+## One bit of rolling: the pin lies from a to b (in the dough's own space, seen from above), its underside at `low`, and has just moved by `m`.
+## What it squashes goes ahead of it and a little behind. `r`: how thick the pin is. True if there was dough under it
+func roll(a: Vector2, b: Vector2, low: float, m: Vector2, r: float) -> bool:
+	if bend:
+		_lay_flat()
+	presses += 1
+	_touched = Engine.get_physics_frames()
+	_spring = 0.0
+	var along := (b - a).normalized()
+	var long := (b - a).length()
+	var n := Vector2(-along.y, along.x)
+	var way := m.dot(n)
+	if way < 0.0:
+		n = -n
+		way = -way
+	const PARTS := 9
+	var high := PackedFloat32Array()
+	var many := PackedFloat32Array()
+	high.resize(PARTS)
+	many.resize(PARTS)
+	var w := 0.016 + r * 0.25
+	for i in N:
+		var dx := x[i] - a.x
+		var dz := z[i] - a.y
+		var s := dx * n.x + dz * n.y
+		if s > w or s < -w:
+			continue
+		var t := (dx * along.x + dz * along.y) / long
+		if t < 0.0 or t > 1.0:
+			continue
+		var j := int(t * (PARTS - 0.001))
+		high[j] += h[i]
+		many[j] += 1.0
+	var gives := PackedFloat32Array()                        # how much longer the dough gets here, for every metre the pin goes
+	gives.resize(PARTS)
+	var any := false
+	for j in PARTS:
+		if many[j] > 0.0:
+			var here := high[j] / many[j]
+			var to := maxf(maxf(low, SHEET), here * 0.66)
+			if here > to + 0.0002:
+				gives[j] = here / to - 1.0
+				any = true
+	if not any or way < 0.00001:
+		return any
+	for turn in 3:                                           # the strips hang together: thick ones take their thin neighbours along
+		var last := gives[0]
+		for j in PARTS:
+			var now := gives[j]
+			var next := gives[j + 1] if j < PARTS - 1 else now
+			if many[j] == 0.0:
+				now = (last + next) * 0.5
+			gives[j] = now * 0.4 + (last + next) * 0.3
+			last = now
+	for i in N:
+		var dx := x[i] - a.x
+		var dz := z[i] - a.y
+		var t := (dx * along.x + dz * along.y) / long
+		if t < -0.05 or t > 1.05:
+			continue
+		var f := clampf(t, 0.0, 1.0) * (PARTS - 1)
+		var j := mini(int(f), PARTS - 2)
+		var give := lerpf(gives[j], gives[j + 1], f - j) * way
+		if give <= 0.0:
+			continue
+		var s := (dx * n.x + dz * n.y) / w
+		var go := give * (0.68 * clampf(s, 0.0, 1.0) + 0.32 * clampf(s, -1.0, 0.0))
+		var side := (t - 0.5) * give * 0.55 * exp(-s * s * 0.3)      # and a little wider
+		x[i] += n.x * go + along.x * side
+		z[i] += n.y * go + along.y * side
+	_worn += 0.02
+	_hear += way
+	if _hear > 0.11:
+		_hear = 0.0
+		Sfx.play("roll", global_position, clampf(way * 30.0, 0.25, 0.8), 1.05)
+	_stay_on_table()
+	_level(0.02)
+	_even(0.02)
+	_dirty = true
+	_calm = 40
+	return true
+
+
+# ------------------------------------------------------------ laying an edge over
+
+## how far out the dough reaches this way
+func far_out(way: Vector2) -> float:
+	var out := 0.0
+	for i in range(N - SPOKES, N):
+		out = maxf(out, x[i] * way.x + z[i] * way.y)
+	return out
+
+
+## how far the edge is from the middle, straight out this way
+func edge_at(way: Vector2) -> float:
+	return _exit(_rim(), Vector2.ZERO, way)
+
+
+## fingers under the edge that lies furthest this way
+func take_edge(way: Vector2) -> void:
+	if bend:
+		_lay_flat()
+	_read_grid()
+	_net_over(Vector2.ZERO, 0.0)
+	_read_grid()
+	bend = {way = way.normalized(), far = far_out(way.normalized()), by = 0.0, lies = 0.0, held = true}
+	Sfx.play("fold", global_position, 0.55)
+
+
+## and it comes back over the dough by this much, metres
+func fold_to(by: float, softly := false) -> void:
+	if bend:
+		by = clampf(by, 0.0, fold_most())
+		bend.want = by
+		if not softly:
+			bend.by = by
+		_dirty = true
+
+
+## no further than to the other edge
+func fold_most() -> float:
+	return (bend.far + far_out(-bend.way)) * 0.96
+
+
+func let_edge() -> void:
+	if bend:
+		bend.held = false
+
+
+## turned a little on the spot, once it lies flat again: nobody kneads it twice the same way. Radians
+func spin(by: float) -> void:
+	_spin = by
+
+
+var _spin := 0.0
+
+
+func _turn(by: float) -> void:
+	var c := cos(by)
+	var s := sin(by)
+	for i in N:
+		var px := x[i]
+		x[i] = px * c + z[i] * s
+		z[i] = z[i] * c - px * s
+	_were.clear()
+	_dirty = true
+
+
+## where the edge that is being laid over is now, and which way its underside faces, in the dough's own space
+func held_edge() -> Array:
+	var w: Vector2 = bend.way
+	var e := _edge_place(w)
+	var p := _bent(e.x, e.y, 0.5 * _look(_gh, e.x * 0.95, e.y * 0.95), 0.004)
+	var q := _bent(e.x * 0.94, e.y * 0.94, 0.5 * _look(_gh, e.x * 0.9, e.y * 0.9), 0.004)
+	return [p, (p - q).normalized()]
+
+
+func _edge_place(way: Vector2) -> Vector2:
+	return way * edge_at(way)
+
+
+## Where a bit of dough goes when the edge is laid over: straight up to the fold, round it, and on flat over what lies there.
+## px pz: where it lay, y: how high in the dough, thick: how thick the dough was there
+func _bent(px: float, pz: float, y: float, thick: float) -> Vector3:
+	var w: Vector2 = bend.way
+	var fold: float = bend.far - bend.by * 0.5
+	var s := px * w.x + pz * w.y
+	if s <= fold:
+		return Vector3(px, y, pz)
+	var a := s - fold
+	var round_ := _bend_h + 0.004 + 0.25 * _bend_h                     # the middle it bends around
+	var turn := PI * maxf(round_ - _bend_h * 0.5, 0.003)
+	var to: float
+	var up: float
+	if a < turn:
+		var t := PI * a / turn
+		to = fold + sin(t) * (round_ - y)
+		up = round_ - cos(t) * (round_ - y)
+	else:
+		to = fold - (a - turn)
+		var on := _look(_gh, px + w.x * (to - s), pz + w.y * (to - s))
+		up = lerpf(2.0 * round_ - y, on + 0.002 + maxf(thick - y, 0.0), smoothstep(0.0, 0.04, a - turn))
+	var lies: float = bend.lies
+	if lies > 0.0:                                           # settling down: at the end it is exactly the shape the new net gets
+		var end := fold - a
+		var on := _look(_gh, px + w.x * (end - s), pz + w.y * (end - s))
+		to = lerpf(to, end, lies)
+		up = lerpf(up, on + maxf(thick - y, 0.0), lies)
+	return Vector3(px + w.x * (to - s), up, pz + w.y * (to - s))
+
+
+var _bend_h := 0.02              # how thick it is at the fold
+
+
+func _bend_thick() -> void:
+	var w: Vector2 = bend.way
+	var fold: float = bend.far - bend.by * 0.5
+	var side := Vector2(-w.y, w.x)
+	var sum := 0.0
+	var n := 0
+	for k in range(-3, 4):
+		var p := w * fold + side * (k * radius * 0.22)
+		var y := _look(_gh, p.x, p.y)
+		if y > 0.001:
+			sum += y
+			n += 1
+	_bend_h = sum / n if n else 0.004
+
+
+## the fold lies: a new net over the same shape. What was the underside of the edge is the top now
+func _lay_flat() -> void:
+	if bend.is_empty():
+		return
+	var w: Vector2 = bend.way
+	var fold: float = bend.far - bend.by * 0.5
+	var by: float = bend.by
+	_were.clear()
+	if by < 0.006:
+		bend = {}
+		_dirty = true
+		return
+	bend = {}
+	Sfx.play("flop", global_position, 0.35 if tall < 0.012 else 0.55)
+	var seam := _net_over(w, fold)
+	kneaded = minf(1.0, kneaded + 0.09 * clampf(by / (radius * 1.2), 0.0, 1.0) * smoothstep(0.010, 0.03, tall))
+	_marks.fill(0)
+	for i in seam.size():                                    # the seam: it goes away as you knead on
+		var p := seam[i]
+		var q := seam[(i + 1) % seam.size()]
+		var many := clampi(int(p.distance_to(q) / 0.006), 1, 8) if i < seam.size() - 1 else 1
+		for j in many:
+			var o := p.lerp(q, float(j) / many)
+			_mark(o.x, o.y, 0.006, 0.55)
+	_worn = 2.0
+	_spring = 1.0
+	_new_body()
+	_dirty = true
+	_calm = 90
+
+
+## A new, even net over the shape as it was read into the grid. With w: what lies further out than `fold` that way comes back over the rest.
+## Gives back where the edge that was laid over lies now
+func _net_over(w: Vector2, fold: float) -> PackedVector2Array:
+	var folds := w != Vector2.ZERO
+	var before := amount()
+	var mid := Vector2.ZERO                                  # of all the dough, folded
+	for i in N:
+		var s := x[i] * w.x + z[i] * w.y
+		var p := Vector2(x[i], z[i])
+		mid += (p - w * 2.0 * maxf(0.0, s - fold)) * v[i]
+	mid /= before
+	var rim := _rim()
+	var low := PackedVector2Array()
+	var top := PackedVector2Array()
+	for k in rim.size():
+		var p := rim[k]
+		var q := rim[(k + 1) % rim.size()]
+		var sp := p.dot(w) - fold
+		var sq := q.dot(w) - fold
+		if sp <= 0.0:
+			low.append(p)
+		else:
+			top.append(p - w * 2.0 * sp)
+		if sp * sq < 0.0:
+			var c := p.lerp(q, sp / (sp - sq))
+			low.append(c)
+			top.append(c)
+	var far := PackedFloat32Array()
+	far.resize(SPOKES * 2)
+	for k in SPOKES * 2:
+		var u := Vector2.from_angle(PI * k / SPOKES)
+		far[k] = maxf(maxf(_exit(low, mid, u), _exit(top, mid, u) if folds else 0.0), 0.01)
+	var soft := far.duplicate()
+	if folds:
+		for turn in 3:
+			for k in SPOKES * 2:
+				soft[k] = far[k] * 0.4 + (far[(k + 1) % (SPOKES * 2)] + far[(k + SPOKES * 2 - 1) % (SPOKES * 2)]) * 0.3
+			far = soft.duplicate()
+		var all := 0.0
+		for q in soft:
+			all += q / soft.size()
+		var tower := pow(before / (PI * all * all * all) / 1.1, 0.3333)      # folded and folded again without a rest: it can't pile up endlessly
+		if tower > 1.0:
+			for k in SPOKES * 2:
+				soft[k] *= tower
+	var i := 0
+	for r in RINGS + 1:
+		for s in (1 if r == 0 else SPOKES):
+			var q := float(r) / RINGS
+			var k := 2 * s + r % 2
+			var p := mid + Vector2.from_angle(PI * k / SPOKES) * soft[k % (SPOKES * 2)] * q
+			var l := mid.lerp(p, 0.93) if r == RINGS else p      # an edge column stands for the dough just inside it
+			if folds:
+				var out := l.dot(w) - fold
+				var m := l - w * 2.0 * out
+				var over := _look(_gw, m.x, m.y) > 0.4 and out <= 0.0
+				h[i] = maxf((_look(_gh, l.x, l.y) if out <= 0.0 else 0.0) + (_look(_gh, m.x, m.y) if over else 0.0), 0.002)
+				_skin[i] = _look_skin(m) + UNDER if over else _look_skin(l)
+			else:
+				h[i] = maxf(_look(_gh, l.x, l.y), 0.002)
+				_skin[i] = _look_skin(l)
+			x[i] = p.x - mid.x
+			z[i] = p.y - mid.y
+			i += 1
+	var ar := _areas()
+	var now := 0.0
+	for k in N:
+		now += h[k] * ar[k]
+	for k in N:
+		v[k] = h[k] * ar[k] * before / now
+		h[k] = v[k] / ar[k]
+	if _swap < 1.0:
+		_swap = 1.0
+		_mat.set_shader_parameter("swap", 0.0)
+	var by_ := global_basis * Vector3(mid.x, 0, mid.y)
+	global_position += by_
+	_goal.origin += by_
+	reset_physics_interpolation()
+	for k in top.size():
+		top[k] -= mid
+	return top
+
+
+func _rim() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(N - SPOKES, N):
+		out.append(Vector2(x[i], z[i]))
+	return out
+
+
+## how far one can go from c in the direction u until the last edge of a shape
+static func _exit(shape: PackedVector2Array, c: Vector2, u: Vector2) -> float:
+	var out := 0.0
+	var n := shape.size()
+	for k in n:
+		var p := shape[k] - c
+		var d := shape[(k + 1) % n] - c - p
+		var den := u.x * d.y - u.y * d.x
+		if absf(den) < 1e-9:
+			continue
+		var t := (p.x * d.y - p.y * d.x) / den
+		var q := (p.x * u.y - p.y * u.x) / den
+		if q >= -0.001 and q <= 1.001 and t > out:
+			out = t
+	return out
+
+
+## the whole shape as a grid of squares
+func _read_grid() -> void:
+	_gh.resize(G * G)
+	_gw.resize(G * G)
+	_gu.resize(G * G)
+	_gh.fill(0.0)
+	_gw.fill(0.0)
+	_gu.fill(Vector2.ZERO)
+	_half = 0.0
+	for i in range(N - SPOKES, N):
+		_half = maxf(_half, maxf(absf(x[i]), absf(z[i])))
+	_half += 0.012
+	var per := (G - 1) / (2.0 * _half)
+	for t in range(0, _index_top, 3):
+		var a := _index[t]
+		var b := _index[t + 1]
+		var c := _index[t + 2]
+		var ax := (x[a] + _half) * per
+		var ay := (z[a] + _half) * per
+		var bx := (x[b] + _half) * per
+		var by := (z[b] + _half) * per
+		var cx := (x[c] + _half) * per
+		var cy := (z[c] + _half) * per
+		var area := (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
+		if absf(area) < 1e-7:
+			continue
+		var inv := 1.0 / area
+		for gy in range(maxi(0, ceili(minf(ay, minf(by, cy)))), mini(G - 1, floori(maxf(ay, maxf(by, cy)))) + 1):
+			for gx in range(maxi(0, ceili(minf(ax, minf(bx, cx)))), mini(G - 1, floori(maxf(ax, maxf(bx, cx)))) + 1):
+				var kb := ((gx - ax) * (cy - ay) - (cx - ax) * (gy - ay)) * inv
+				var kc := ((bx - ax) * (gy - ay) - (gx - ax) * (by - ay)) * inv
+				var ka := 1.0 - kb - kc
+				if ka < -0.001 or kb < -0.001 or kc < -0.001:
+					continue
+				var j := gy * G + gx
+				_gh[j] = h[a] * ka + h[b] * kb + h[c] * kc
+				_gw[j] = 1.0
+				_gu[j] = _skin[a] * ka + _skin[b] * kb + _skin[c] * kc
+
+
+## soft look-up in the grid. Only squares with dough count, so the edge doesn't fade away
+func _look(what: PackedFloat32Array, px: float, pz: float) -> float:
+	var per := (G - 1) / (2.0 * _half)
+	var fx := (px + _half) * per
+	var fy := (pz + _half) * per
+	if fx < 0.0 or fy < 0.0 or fx >= G - 1 or fy >= G - 1:
+		return 0.0
+	var gx := int(fx)
+	var gy := int(fy)
+	fx -= gx
+	fy -= gy
+	var j := gy * G + gx
+	var a := (1.0 - fx) * (1.0 - fy) * _gw[j]
+	var b := fx * (1.0 - fy) * _gw[j + 1]
+	var c := (1.0 - fx) * fy * _gw[j + G]
+	var d := fx * fy * _gw[j + G + 1]
+	var all := a + b + c + d
+	if all < 0.25:
+		return 0.0
+	return (what[j] * a + what[j + 1] * b + what[j + G] * c + what[j + G + 1] * d) / all
+
+
+func _look_skin(p: Vector2) -> Vector2:
+	var per := (G - 1) / (2.0 * _half)
+	var fx := clampf((p.x + _half) * per, 0.0, G - 1.001)
+	var fy := clampf((p.y + _half) * per, 0.0, G - 1.001)
+	var gx := int(fx)
+	var gy := int(fy)
+	fx -= gx
+	fy -= gy
+	var j := gy * G + gx
+	var a := (1.0 - fx) * (1.0 - fy) * _gw[j]
+	var b := fx * (1.0 - fy) * _gw[j + 1]
+	var c := (1.0 - fx) * fy * _gw[j + G]
+	var d := fx * fy * _gw[j + G + 1]
+	var all := a + b + c + d
+	if all < 0.02:
+		return p / TILE + Vector2(0.5, 0.5)
+	return (_gu[j] * a + _gu[j + 1] * b + _gu[j + G] * c + _gu[j + G + 1] * d) / all
+
+
+## height above the board at a point, 0 outside
+func height(px: float, pz: float) -> float:
+	var best := 9.0
+	var s := 0.0
+	var w := 0.0
+	for i in N:
+		var dx := x[i] - px
+		if dx > 0.02 or dx < -0.02:
+			continue
+		var d := dx * dx + (z[i] - pz) * (z[i] - pz)
+		if d < best:
+			best = d
+		if d < 0.0004:
+			var k := 1.0 / (d + 0.000004)
+			s += h[i] * k
+			w += k
+	return s / w if best < 0.0003 else 0.0
+
+
+func amount() -> float:
+	var t := 0.0
+	for k in v:
+		t += k
+	return t
+
+
+# ------------------------------------------------------------ for the hands
+
+## on the table, where hands and pins can work on it
+func lies() -> bool:
+	return holders.is_empty() and inside == null and not afloat and global_basis.y.y > 0.8
+
+
+func press_here(p: Vector3) -> bool:
+	var q := global_transform.affine_inverse() * p
+	return Vector2(q.x, q.z).length() < radius * 0.74 and lies()
+
+
+func top_at(p: Vector3) -> float:
+	var q := global_transform.affine_inverse() * p
+	return global_position.y + maxf(height(q.x, q.z), THIN)
+
+
+func floor_y() -> float:
+	return global_position.y + THIN
+
+
+## called every physics tick for hands that lean on something
+func feel(points: Array, hand := 0) -> void:
+	var inv := global_transform.affine_inverse()
+	var out := []
+	var now := []
+	var before: Array = _were.get(hand, [-9])
+	var fresh_: bool = Engine.get_physics_frames() - before[0] > 4 or before.size() != points.size() + 1
+	if points.size() == 7:                                   # the fingers press by twos, that is enough and half the work
+		var two := func(a: int, b: int) -> Array: return [((points[a][0] as Vector3) + (points[b][0] as Vector3)) * 0.5, 0.016]
+		points = [points[0], points[1], two.call(3, 4), two.call(5, 6)]
+	for k in points.size():
+		var p: Array = points[k]
+		now.append(p[0])
+		var q: Vector3 = inv * (p[0] as Vector3)
+		var low := q.y - float(p[1])
+		var top := height(q.x, q.z)
+		if top > 0.0 and top - low > 0.0008:
+			var m := Vector3.ZERO if fresh_ else (inv.basis * ((p[0] as Vector3) - (before[k + 1] as Vector3))).limit_length(0.03)
+			out.append([snappedf(q.x, 0.0005), snappedf(q.z, 0.0005), snappedf(low, 0.0005), p[1], snappedf(m.x, 0.0002), snappedf(m.z, 0.0002)])
+	_were[hand] = [Engine.get_physics_frames()] + now
+	if out:
+		kitchen.press(self, out)
+
+
+## a rolling pin that somebody holds, called every other physics tick: a and b are its two ends in the world, r how thick it is
+func pinned(a: Vector3, b: Vector3, r: float) -> void:
+	var inv := global_transform.affine_inverse()
+	var p := inv * a
+	var q := inv * b
+	var was := _pin
+	_pin = [a, b]
+	if was.is_empty() or maxf(p.y, q.y) - r > tall + 0.05:
+		return
+	var m := inv.basis * ((a + b) - (was[0] as Vector3) - (was[1] as Vector3)) * 0.5
+	if Vector2(m.x, m.z).length() > 0.08 or Vector2(m.x, m.z).length() < 0.0004:
+		return
+	var out := []
+	for k: float in [p.x, p.z, q.x, q.z, maxf(minf(p.y, q.y) - r, 0.0), m.x, m.z, r]:
+		out.append(snappedf(k, 0.0002))
+	(kitchen.get_node("Bakery") as Bakery).act(self, "roll", out)
+
+
+## how high the dough stands under a pin that lies like this
+func under_pin(a: Vector3, b: Vector3) -> float:
+	var inv := global_transform.affine_inverse()
+	var p := inv * a
+	var q := inv * b
+	var u := Vector2(q.x - p.x, q.z - p.z)
+	var long := u.length()
+	u /= long
+	var sum := 0.0
+	var n := 0.0
+	for i in N:
+		var dx := x[i] - p.x
+		var dz := z[i] - p.z
+		var t := dx * u.x + dz * u.y
+		var s := dx * u.y - dz * u.x
+		if t > 0.0 and t < long and s < 0.022 and s > -0.022:
+			var k := h[i] * h[i]                                    # it rides on what is high
+			sum += h[i] * k
+			n += k
+	return sum / n if n > 0.0 else 0.0
+
+
+## held by its edge it hangs down: this is how far below the hand its lowest point is
+func hangs() -> float:
+	return HANG * pow(1.85 * radius, 2.0) * _sag
+
+
+func wide() -> float:
+	return radius
+
+
+func grip_for(side: float, near: Vector3, arm: Vector3) -> Transform3D:
+	return Grips.best({grips = [{rim = radius * 0.97, y = maxf(0.030, tall * 0.5)}]}, side, near, arm)
+
+
+func _physics_process(dt: float) -> void:
+	super(dt)
+	if _calm > 0 and holders.is_empty():
+		_calm -= 1
+		if _calm % (2 if _spring > 0.05 else 3) == 0 and Engine.get_physics_frames() - _touched > 3:      # it springs back a little, then rests
+			_level(lerpf(0.09, 0.22, _spring) if _calm > 30 else 0.012)
+			_round_up(0.02 + 0.20 * _spring)
+			if _spring > 0.05:
+				_even(0.10 * _spring)
+				_spring *= 0.95
+			_dirty = true
+		if _calm == 0:
+			_recentre()
+			_new_body()
+			if tall > pow(amount(), 0.3333) * 0.8:           # a tower can't stand
+				_calm = 20
+
+
+func _process(dt: float) -> void:
+	var want := 1.0 if holders else 0.0
+	if absf(_sag - want) > 0.001:
+		_sag = lerpf(_sag, want, 1.0 - exp(-6.0 * dt))
+		_mat.set_shader_parameter("sag", _sag)
+		if holders:
+			_mat.set_shader_parameter("held_at", holders[0].grip.origin)
+	if bend and bend.held and bend.has("want") and absf(bend.want - bend.by) > 0.0002:      # a friend's hand, told ten times a second
+		bend.by = lerpf(bend.by, bend.want, 1.0 - exp(-18.0 * dt))
+		_dirty = true
+	if bend and not bend.held:                               # let go of: it sinks down onto the rest
+		bend.lies = minf(1.0, bend.lies + dt / 0.16)
+		_dirty = true
+		if bend.lies >= 1.0:
+			_lay_flat()
+	if absf(_spin) > 0.001 and bend.is_empty():
+		var by := _spin * (1.0 - exp(-13.0 * dt))
+		_spin -= by
+		_turn(by)
+	if _swap < 1.0:
+		_swap += dt / 0.6
+		if _swap >= 1.0:
+			_swap = 1.0
+			_skin = _fresh.duplicate()
+			_dirty = true
+		_mat.set_shader_parameter("swap", _swap if _swap < 1.0 else 0.0)
+	elif _worn > 1.0 and bend.is_empty():
+		_renew()
+		_dirty = true
+	if _dirty:
+		_dirty = false
+		_draw()
+	_fade_marks()
+
+
+func _new_body() -> void:
+	var r := 0.0
+	var t := 0.0
+	for s in SPOKES:
+		var i := N - SPOKES + s
+		r += sqrt(x[i] * x[i] + z[i] * z[i])
+	for i in N - SPOKES * 2:
+		t += h[i]
+	radius = r / SPOKES
+	tall = t / (N - SPOKES * 2)
+	_body.radius = radius * 0.95
+	_body.height = maxf(tall, 0.008)
+	_body_at.position.y = _body.height * 0.5
+	card.solid = [{can = 0.0, to_y = tall, r = radius}]
+
+
+# ------------------------------------------------------------ drawing
+
+const LAST := RINGS * 2 + 2       # rings of the drawn skin: over the top, the round side, the foot, and back underneath
+var _index_top := 0
+
+
+func _make_index() -> void:
+	for s in SPOKES:
+		_index_all.append_array([0, 1 + s, 1 + (s + 1) % SPOKES])
+	for r in range(1, LAST):
+		if r == RINGS:
+			_index_top = _index_all.size()
+		if r == RINGS + 2:
+			_index = _index_all.duplicate()
+		var o := 1 + (r - 1) * SPOKES
+		for s in SPOKES:
+			var s2 := (s + 1) % SPOKES
+			_index_all.append_array([o + s, o + SPOKES + s, o + SPOKES + s2, o + s, o + SPOKES + s2, o + s2])
+	var end := 1 + LAST * SPOKES
+	for s in SPOKES:
+		_index_all.append_array([end, end - SPOKES + (s + 1) % SPOKES, end - SPOKES + s])
+
+
+func _draw() -> void:
+	var over: bool = not bend.is_empty()
+	var all := over or not holders.is_empty() or _sag > 0.01      # its underside can be seen
+	var rings := LAST if all else RINGS + 2
+	var total := 1 + rings * SPOKES + (1 if all else 0)
+	var p := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var c := PackedColorArray()
+	for a in [p, n, uv, uv2, c]:
+		a.resize(total)
+	var turns := _swap < 1.0
+	var next := PackedFloat32Array()
+	if turns:
+		next.resize(total * 2)
+		for i in N:
+			next[i * 2] = _fresh[i].x
+			next[i * 2 + 1] = _fresh[i].y
+	if over:
+		_bend_thick()
+	var fold := 9.0
+	var w := Vector2.ZERO
+	if over:
+		w = bend.way
+		fold = bend.far - bend.by * 0.5
+	for i in N:
+		p[i] = _bent(x[i], z[i], h[i], h[i]) if over and x[i] * w.x + z[i] * w.y > fold else Vector3(x[i], h[i], z[i])
+		uv[i] = _skin[i]
+		uv2[i] = _uv[i]
+		c[i] = Color(clampf(h[i] * 25.0, 0.0, 1.0), 0, 0)
+	for s in SPOKES:
+		var i := N - SPOKES + s
+		var a := N - SPOKES + (s + 1) % SPOKES
+		var b := N - SPOKES + (s + SPOKES - 1) % SPOKES
+		var d := Vector2(z[a] - z[b], x[b] - x[a]).normalized()          # square out from the edge
+		if d.x * (x[i] - x[0]) + d.y * (z[i] - z[0]) < 0.0:
+			d = -d
+		var fat := minf(h[i], 0.03)
+		var q := i - SPOKES                                  # the picture goes on down the side as it runs over the last ring
+		var wide_ := maxf(0.003, Vector2(x[i] - x[q], z[i] - z[q]).length())
+		var on := (_skin[i] - _skin[q]).limit_length(0.12) / wide_
+		var on2 := (_fresh[i] - _fresh[q]) / wide_ if turns else Vector2.ZERO
+		for k in 2:
+			var j := N + SPOKES * k + s
+			var out := fat * (0.42 if k == 0 else 0.12)
+			var y := h[i] * (0.42 if k == 0 else 0.0)
+			var px := x[i] + d.x * out
+			var pz := z[i] + d.y * out
+			p[j] = _bent(px, pz, y, h[i]) if over and px * w.x + pz * w.y > fold else Vector3(px, y, pz)
+			uv[j] = _skin[i] + on * h[i] * (0.8 if k == 0 else 1.3)
+			uv2[j] = _uv[i]
+			c[j] = c[i]
+			if turns:
+				var u := _fresh[i] + on2 * h[i] * (0.8 if k == 0 else 1.3)
+				next[j * 2] = u.x
+				next[j * 2 + 1] = u.y
+	if all:
+		for r in range(RINGS, 0, -1):
+			var from := 1 + (r - 1) * SPOKES
+			var to := 1 + (2 * RINGS + 2 - r) * SPOKES
+			for s in SPOKES:
+				var i := from + s
+				var j := to + s
+				p[j] = _bent(x[i], z[i], 0.0, h[i]) if over and x[i] * w.x + z[i] * w.y > fold else Vector3(x[i], 0.0, z[i])
+				uv[j] = _skin[i] + UNDER
+				uv2[j] = Vector2.ZERO
+				c[j] = c[i]
+				if turns:
+					next[j * 2] = _fresh[i].x + UNDER.x
+					next[j * 2 + 1] = _fresh[i].y + UNDER.y
+		p[total - 1] = _bent(x[0], z[0], 0.0, h[0]) if over and x[0] * w.x + z[0] * w.y > fold else Vector3(x[0], 0.0, z[0])
+		uv[total - 1] = _skin[0] + UNDER
+		c[total - 1] = c[0]
+	n[0] = Vector3.UP
+	if all:
+		n[total - 1] = -(p[total - 2] - p[total - 1]).cross(p[total - 2 - SPOKES / 4] - p[total - 1]).normalized()
+	for r in range(1, rings + 1):
+		var o := 1 + (r - 1) * SPOKES
+		for s in SPOKES:
+			var i := o + s
+			var inner := p[0] if r == 1 else p[i - SPOKES]
+			var outer := p[i + SPOKES] if r < rings else p[total - 1] if all else p[i] + Vector3(0, -0.01, 0)
+			var a := p[o + (s + 1) % SPOKES] - p[o + (s + SPOKES - 1) % SPOKES]
+			n[i] = a.cross(outer - inner).normalized()
+	if over and fold < 0.0:
+		n[0] = (p[1 + SPOKES / 4] - p[0]).cross(p[1] - p[0]).normalized()
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = p
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_TEX_UV2] = uv2
+	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_INDEX] = _index_all if all else _index
+	if turns:
+		arr[Mesh.ARRAY_CUSTOM0] = next
+	_mesh.clear_surfaces()
+	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT if turns else 0)
+	_mat.set_shader_parameter("kneaded", kneaded)
+
+
+## finger marks live on the dough's own skin, so they travel and stretch with it
+func _mark(px: float, pz: float, r: float, deep: float) -> void:
+	var c := Vector2.ZERO
+	var all := 0.0
+	var near_ := maxf(radius * 0.18, 0.012)                 # between the columns around it
+	for i in N:
+		var dx := x[i] - px
+		if dx > near_ or dx < -near_:
+			continue
+		var d := dx * dx + (z[i] - pz) * (z[i] - pz)
+		if d < near_ * near_:
+			var k := 1.0 / (d * d + 1e-10)
+			c += _uv[i] * k
+			all += k
+	if all == 0.0:
+		return
+	c *= MARKS / all
+	var size := r / maxf(radius, 0.03) * 0.5 * MARKS * (1.0 if r < 0.02 else 0.6)
+	var amount_ := 250.0 * deep * (1.0 if r < 0.02 else 0.12)
+	var k := int(ceil(size)) + 1
+	for yy in range(maxi(0, int(c.y) - k), mini(MARKS, int(c.y) + k + 1)):
+		for xx in range(maxi(0, int(c.x) - k), mini(MARKS, int(c.x) + k + 1)):
+			var d := Vector2(xx + 0.5 - c.x, yy + 0.5 - c.y).length() / size
+			if d < 1.0:
+				var j := yy * MARKS + xx
+				_marks[j] = maxi(_marks[j], int(amount_ * (1.0 - d * d)))
+	_marks_new = true
+
+
+var _marks_new := false
+
+
+func _fade_marks() -> void:
+	# a few rows each frame, so it never costs much
+	if _calm > 0 or _marks_new:
+		var row := _fade * MARKS
+		for j in range(row, row + MARKS * 2):
+			if _marks[j] > 120:                               # shallow marks stay
+				_marks[j] -= 2
+		_fade = (_fade + 2) % MARKS
+		_marks_img.set_data(MARKS, MARKS, false, Image.FORMAT_L8, _marks)
+		_marks_tex.update(_marks_img)
+		_marks_new = _calm > 0
+
+
+# ------------------------------------------------------------ for friends who join later, or drift apart
+
+func pack() -> PackedByteArray:
+	var b := StreamPeerBuffer.new()
+	b.put_32(presses)
+	b.put_u8(_calm)
+	b.put_half(kneaded)
+	for i in N:
+		b.put_half(x[i])
+		b.put_half(z[i])
+		b.put_half(_skin[i].x)
+		b.put_half(_skin[i].y)
+		b.put_float(v[i])
+	b.put_data(_marks.compress(FileAccess.COMPRESSION_ZSTD))
+	return b.data_array
+
+
+func unpack(data: PackedByteArray) -> void:
+	var b := StreamPeerBuffer.new()
+	b.data_array = data
+	presses = b.get_32()
+	var calm := b.get_u8()
+	kneaded = b.get_half()
+	bend = {}
+	_swap = 1.0
+	for i in N:
+		x[i] = b.get_half()
+		z[i] = b.get_half()
+		_skin[i] = Vector2(b.get_half(), b.get_half())
+		v[i] = b.get_float()
+	var m := data.slice(b.get_position()).decompress(MARKS * MARKS, FileAccess.COMPRESSION_ZSTD)
+	if m.size() == MARKS * MARKS:
+		_marks = m
+		_marks_new = true
+	var a := _areas()
+	for i in N:
+		h[i] = v[i] / a[i]
+	_new_body()
+	_dirty = true
+	_calm = maxi(calm, 2)

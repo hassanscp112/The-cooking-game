@@ -46,6 +46,10 @@ func title() -> String:
 	return "take" if f.hand().held == null else "cut" if _direct and not _heap().loaded(f.hand().held) else "sweep"
 
 
+func motion() -> String:
+	return "side"
+
+
 func _find_jobs() -> void:
 	if _cut == null:
 		for j in f.jobs:

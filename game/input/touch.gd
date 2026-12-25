@@ -40,7 +40,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			if flat.working():
 				flat.drag += e.relative / view.size.y
 		elif e.index == _walk:
-			var d: Vector2 = (e.position - hud.stick_at()) / hud.STICK
+			var d: Vector2 = (e.position - hud.stick_at()) / hud.stick_wide()
 			flat.walk = d.limit_length(1.0) if d.length() > 0.15 else Vector2.ZERO
 			flat.sprint = d.length() > (1.10 if flat.sprint else 1.30)
 			hud.stick(flat.walk * (1.35 if flat.sprint else 1.0))
@@ -49,7 +49,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.index == _look:
 			_far += e.relative.length() / view.size.y
 			if _far > STILL:
-				flat.look += e.relative / view.size.y * TURN
+				flat.look += e.relative / view.size.y * TURN * Settings.turn()
 
 
 func _down(i: int, p: Vector2) -> void:
@@ -57,11 +57,11 @@ func _down(i: int, p: Vector2) -> void:
 	if b != "":
 		hud.press(b)
 		return
-	if p.distance_to(hud.jump_at()) < hud.JUMP * 1.35:
+	if p.distance_to(hud.jump_at()) < hud.jump_wide() * 1.35:
 		flat.hop = true
 		hud.jumped()
 		return
-	if _walk < 0 and p.distance_to(hud.stick_at()) < hud.STICK * 1.7:
+	if _walk < 0 and p.distance_to(hud.stick_at()) < hud.stick_wide() * 1.7:
 		_walk = i
 		return
 	if _hand < 0 and _tap == 0:

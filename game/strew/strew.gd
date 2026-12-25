@@ -75,7 +75,7 @@ static func of(k: Kitchen, it: Item) -> Dictionary:
 
 
 ## can something be strewn on this?
-static func wanted(k: Kitchen, on: Item, what: Dictionary) -> bool:
+static func welcome(k: Kitchen, on: Item, what: Dictionary) -> bool:
 	if on.card.get("food", false) or on.is_vessel() and Hollow.of(on) and not on.has_meta("shut"):
 		return true
 	var kind: String = what.dry if what.dry is String else what.dry.keys()[0]

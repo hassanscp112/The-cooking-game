@@ -15,8 +15,8 @@ const TOSS := 14.0               # so far you can aim a throw
 const ARM := 1.75                # so near a friend can be shoved, or handed something
 const CATCH := 0.62              # so near a thing has to fly past an empty hand
 
-enum { FREE, TAKING, CARRY, OUT, PUTTING, POUR, STIR, KNEAD, WORK }
-const WORDS := ["free", "taking", "carrying", "holding out", "putting", "pouring", "stirring", "kneading", "working"]
+enum { FREE, TAKING, CARRY, OUT, PUTTING, POUR, STIR, WORK }
+const WORDS := ["free", "taking", "carrying", "holding out", "putting", "pouring", "stirring", "working"]
 
 ## what the device says, refreshed every frame
 var hover := true                # the hand already opens towards what you look at
@@ -39,7 +39,7 @@ var cook: Cook
 var view_size := Vector2(640, 360)
 var state := FREE
 var over: Item                   # what you look at and could take, or work on
-var job := ""                    # what pressing does now: take, knead, put, drop, cover, pour, stir, offer
+var job := ""                    # what pressing does now: take, put, drop, cover, pour, stir, offer
 var done := {}                   # jobs you have really done once: no more pictures about them
 
 var jobs: Array[HandJob] = []    # every file in input/jobs/
@@ -82,12 +82,8 @@ var _tip := 0.0                  # radians
 var _shown_tip := 0.0
 var _tip_v := 0.0
 var _ring := Vector2.ZERO        # where the ladle is in the pot
-var _on := Vector2.ZERO          # where the hand is on the dough
-var _soft := Vector2.ZERO        # one of these two as it is shown: a mouse moves in little steps, a hand doesn't
+var _soft := Vector2.ZERO        # as it is shown: a mouse moves in little steps, a hand doesn't
 var _soft_v := Vector2.ZERO
-var _high := 0.0                 # how high the dough is under the hand
-var _high_v := 0.0
-var _dough: Dough
 var _posing := false             # the job holds the thing ready, right where the work will be
 var _after := Vector3.INF        # what you were working on a moment ago
 var _after_near := 0.5
@@ -119,7 +115,7 @@ func other() -> Hand:
 
 ## a job runs: the view stands still and your movement goes into the hand
 func working() -> bool:
-	return state == POUR or state == STIR or state == KNEAD or state == WORK
+	return state == POUR or state == STIR or state == WORK
 
 
 func _go(to: int) -> void:
@@ -150,7 +146,7 @@ func frame(dt: float) -> void:
 	if not by_finger:
 		at = view_size * 0.5
 	var h := hand()
-	if h.held == null and state not in [FREE, TAKING, KNEAD] and not (state == WORK and _bare):      # a friend took it out of your hand
+	if h.held == null and state not in [FREE, TAKING] and not (state == WORK and _bare):      # a friend took it out of your hand
 		_let_go_left()
 		_go(FREE)
 	if h.held != _r_held:
@@ -196,19 +192,6 @@ func frame(dt: float) -> void:
 					_leave_ladle()
 				else:
 					_go(CARRY)
-		KNEAD:
-			_knead(dt)
-			if up:
-				h.push = 0.0
-				h.mood = "rest"
-				if _t < 0.22 and _moved < 0.03:
-					_start_take(_dough)
-				else:
-					if _moved > 0.3:
-						done.knead = true
-					cook.kitchen.press_end(_dough)
-					_go(FREE)
-				_dough = null
 		WORK:
 			var goal := _job.frame(dt, drag)
 			var pace := _job.pace()
@@ -270,7 +253,7 @@ func _light(it: Item) -> void:
 func _turn(dt: float) -> void:
 	var c := cook
 	if working():
-		var goal := _job.work_at() if state == WORK else _dough.global_position if state == KNEAD else _vessel.global_position + Vector3.UP * maxf(0.12, cook.kitchen.rim_of(_vessel) - _vessel.global_position.y - 0.08)
+		var goal := _job.work_at() if state == WORK else _vessel.global_position + Vector3.UP * maxf(0.12, cook.kitchen.rim_of(_vessel) - _vessel.global_position.y - 0.08)
 		c.lean_to = goal
 		_after_near = _job.near() if state == WORK else 0.5
 		c.lean_near = _after_near
@@ -422,7 +405,7 @@ func _see() -> void:
 		if it and _near(it.global_position):
 			over = it
 			_spot = _hit.position
-			job = "knead" if it is Dough and it.press_here(it.global_position) else "take"
+			job = "take"
 		elif _friend(ARM):
 			job = "shove"
 		return
@@ -633,17 +616,6 @@ func _begin() -> void:
 		_shove()
 	elif job == "take":
 		_start_take(over)
-	elif job == "knead":
-		_dough = over as Dough
-		var q := _spot - _dough.global_position
-		var f := cook.facing().inverse()
-		var r := f * Vector3(q.x, 0, q.z)
-		_on = Vector2(r.x, r.z).limit_length(_dough.radius * 0.55)
-		_soft = _on
-		_soft_v = Vector2.ZERO
-		_high = _dough.top_at(_spot)
-		_high_v = 0.0
-		_go(KNEAD)
 
 
 func _start_take(it: Item) -> void:
@@ -1012,12 +984,18 @@ func _find_place() -> void:
 		return
 	_place_for = _spot
 	var it := hand().held
+	var home: Variant = cook.kitchen.home_for(it, _hit)
+	if home != null:
+		_place = home
+		_place_ok = true
+		return
 	if _foot.get("of") != it:
 		_foot = {of = it, shapes = _outline(it)}
 	var own := _own()
 	var want := cook.kitchen.seat_for(it, _spot)
 	var on := cook.kitchen.table_at(Vector2(want.x, want.z))
-	var t := on.half - Vector2(0.01, 0.01)
+	var low := on.low() + Vector2(0.01, 0.01)
+	var high := on.high() - Vector2(0.01, 0.01)
 	var way := Basis(Vector3.UP, on.turn)                     # its sides
 	var space := _space()
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -1028,8 +1006,8 @@ func _find_place() -> void:
 	var ways := []                                            # how it may lie: a long ladle finds room sooner if it may turn
 	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" or it.card.has("spout") else [0.0]):
 		var b := Basis(Vector3.UP, turn) * _turned(_spot, true)
-		ways.append([b, -_reaches(b, Vector3.DOWN), Vector2(-t.x + _reaches(b, -way.x), -t.y + _reaches(b, -way.z)),      # all of it on the table
-			Vector2(t.x - _reaches(b, way.x), t.y - _reaches(b, way.z))])
+		ways.append([b, -_reaches(b, Vector3.DOWN), low + Vector2(_reaches(b, -way.x), _reaches(b, -way.z)),      # all of it on the table
+			high - Vector2(_reaches(b, way.x), _reaches(b, way.z))])
 	for k in 150:
 		var a := k * 2.39996
 		var r := 0.042 * sqrt(k)
@@ -1044,19 +1022,19 @@ func _find_place() -> void:
 			var p := Vector3(place.x, 0, place.y)
 			if not _near(p):
 				continue
-			var ray := PhysicsRayQueryParameters3D.create(Vector3(p.x, on.top + 0.32, p.z), Vector3(p.x, on.top - 0.05, p.z), 1 | Item.LAYER, own)
+			var ray := PhysicsRayQueryParameters3D.create(Vector3(p.x, on.top + 0.32 + on.tall, p.z), Vector3(p.x, on.top - 0.05, p.z), 1 | Item.LAYER, own)
 			var there := space.intersect_ray(ray)
 			if there.is_empty() or (there.collider is Item and not there.collider.card.has("tray")):
 				continue
 			var y: float = there.position.y
 			p.y = y + 0.33
-			var low := 1.0
+			var free := 1.0
 			for f: Array in _foot.shapes:
 				q.shape = f[0]
 				q.transform = Transform3D(b, p) * (f[1] as Transform3D)
-				low = minf(low, space.cast_motion(q)[0])
-			var rest := p.y - 0.40 * low
-			if low < 1.0 and rest + float(w[1]) < y + 0.012:
+				free = minf(free, space.cast_motion(q)[0])
+			var rest := p.y - 0.40 * free
+			if free < 1.0 and rest + float(w[1]) < y + 0.012:
 				_place = Transform3D(b, Vector3(p.x, rest + 0.002, p.z))
 				_place_ok = true
 				return
@@ -1157,32 +1135,6 @@ func _leave_ladle() -> void:
 		b = Basis(Quaternion(level * stick, (rest - (low + b * bar)).normalized())) * level
 	_place = Transform3D(b, low)
 	_start_put()
-
-
-# ---------------------------------------------------------------- kneading
-
-func _knead(dt: float) -> void:
-	var h := hand()
-	h.mood = "press"
-	h.reach_to = null
-	h.squeeze = 0.0
-	var firm := smoothstep(0.14, 0.40, _t)
-	h.push = firm
-	_on = (_on + drag * 0.55).limit_length(_dough.radius * 0.85)
-	_round_off(_on, dt)
-	var p := _dough.global_position + cook.facing() * Vector3(_soft.x, 0, _soft.y)
-	var e := Glide.ease_to(_high, _high_v, _dough.top_at(p), 0.12, dt)
-	_high = e.x
-	_high_v = e.y
-	p.y = _high
-	var arm := _arm(p, 1.0)
-	var z := Vector3(arm.x, 0, arm.z).normalized()
-	var y := (Vector3.UP + z * 0.10).normalized()
-	z = (z - y * z.dot(y)).normalized()
-	var goal := Transform3D(Basis(y.cross(z), y, z), p + z * 0.030)
-	goal.origin.y = maxf(p.y + lerpf(0.030, 0.0165 - 0.020, firm), _dough.floor_y() + 0.0185)      # weight goes into it; how far it gives is the dough's business
-	_r.follow(cook.global_frame().affine_inverse() * goal, 0.32, dt)
-	h.aim = cook.global_frame() * _r.x
 
 
 # ---------------------------------------------------------------- the left hand helps where it can

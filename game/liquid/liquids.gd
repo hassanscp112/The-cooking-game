@@ -887,7 +887,7 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	var full := minf(sqrt(rate / most), 1.4)
 	var speed: Vector3 = (edge[1] as Vector3) * lerpf(1.0, 2.6, clampf((rate / most - 1.0) / 1.2, 0.0, 1.0))      # thrown out, not poured
 	var across: Vector3 = edge[2]
-	s.dye(_looks(v) if b.thin() == b.colour() else b.thin(), b.cloud())
+	s.dye(_looks(v) if b.thin().is_equal_approx(b.colour()) else b.thin(), b.cloud())      # tea lets the light through
 	var fuller := 0.5
 	var goal := _goes_to(lip, speed, v)
 	if goal >= 0:
@@ -971,13 +971,13 @@ func lip_of(v: Item, full := 0.6) -> Array:
 	low.y = 0.0
 	low = low.normalized() if low.length() > 0.02 else Vector3.RIGHT
 	var out := Vector3(up.x, 0, up.z).normalized()
-	if _over_there.has(v.id) and up.y > 0.93:                # it stands upright: over there a wave went over
-		out = _over_there[v.id]
-		low = (v.global_basis.inverse() * out * Vector3(1, 0, 1)).normalized()
 	if h.by_spout(up.angle_to(Vector3.UP), h.way(v)):        # a thin stream that shoots out a little
 		var along := v.global_basis * Vector3(h.spout.x, 0, h.spout.z).normalized()
 		var flat := Vector3(along.x, 0, along.z).normalized()
 		return [v.global_transform * h.spout, (flat * 0.85 + Vector3.UP * minf(along.y, 0.0) * 0.5) * lerpf(0.10, 0.34, full), flat.cross(Vector3.UP)]
+	if _over_there.has(v.id) and up.y > 0.93:                # it stands upright: over there a wave went over
+		out = _over_there[v.id]
+		low = (v.global_basis.inverse() * out * Vector3(1, 0, 1)).normalized()
 	return [v.global_transform * (low * h.brim.x + Vector3.UP * h.brim.y), (out * 0.75 + up * 0.25) * lerpf(0.16, 0.46, full),
 		(v.global_basis * low.cross(Vector3.UP)).normalized()]
 
@@ -1109,8 +1109,8 @@ func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 			_bubbles_of(u.item).froth(p, 1, 0.10)
 
 
-var _fell_at := {}               # vessel id -> where the last stream hit it
 var fell := {}                   # vessel id -> how far the last stream into it fell, metres
+var _fell_at := {}               # vessel id -> where the last stream hit it
 var _last_colour := {}
 var _last_tint := {}
 

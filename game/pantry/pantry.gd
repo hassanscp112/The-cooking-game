@@ -15,7 +15,7 @@ const HALF := Vector3(0.165, 0.055, 0.137)   # half the outside of a crate
 const SMALL := Vector3(0.132, 0.044, 0.108)  # and of a small one on the rack
 const RISES := 0.45                          # seconds until the next one lies on top
 const SOON := 0.35                           # and so long after the last one was taken it sets off
-const SPOT := "end_right"                    # the table under the rack, see Table.SPOTS
+const SPOT := "end_right"                    # the table under the rack, see core/places.gd
 const STEP := Vector2(0.236, 0.125)          # each step of the rack is so deep and so much higher than the one before
 const APART := 0.284                         # from one small crate to the next, five on a step
 const TOP_STEP := Vector2(0.290, 0.350)      # the highest step is deeper, and four big crates stand on it: from one to the next
@@ -46,6 +46,7 @@ const HEAPS := {
 
 ## true: everything there is stands there from the start, for trying things out. The evening sets it to false before the kitchen opens
 static var everything := true
+static var not_yet := []                     # kinds that are being built: the real game leaves them out at the start, see main.gd. Tests have them
 static var _lines := {}
 
 var kitchen: Kitchen
@@ -118,7 +119,7 @@ static func rack(t: Table) -> Transform3D:
 
 func _ready() -> void:
 	_wood = Paint.mat("res://assets/scans/wood.png", 0.0, Color(1.25, 1.02, 0.80))
-	_set_up(PackedStringArray(lines().keys() if everything else MORNING))
+	_set_up(PackedStringArray((lines().keys() if everything else MORNING).filter(func(kind: String) -> bool: return not kind in not_yet)))
 	_stock_all()
 
 
@@ -251,6 +252,20 @@ func _number() -> int:
 	while kitchen.by_id.has(_next):
 		_next += 1
 	return _next
+
+
+## pointing at the crate it came from means back into it, wherever there is room or not
+func home_for(it: Item, hit: Dictionary) -> Variant:
+	var c := hit.get("collider") as Crate
+	if c == null and hit.get("collider") is Item and hit.collider.shelved:
+		for o in crates:
+			if hit.collider.id in o.ids:
+				c = o
+	if c == null or c.kind != it.kind or not it is Food or it.cuts > 0 or it.root != it.id:
+		return null
+	var q := c.global_transform.affine_inverse() * (hit.position as Vector3)
+	var room := (Vector2(c.half.x, c.half.z) * 0.45)
+	return c.global_transform * Transform3D(Basis(Vector3.UP, it.global_basis.get_euler().y), Vector3(clampf(q.x, -room.x, room.x), 0.17, clampf(q.z, -room.y, room.y)))
 
 
 ## a whole one that was laid back
@@ -412,6 +427,9 @@ func _build_rack() -> void:
 	(_rack as StaticBody3D).collision_layer = 1
 	(_rack as StaticBody3D).collision_mask = 0
 	_rack.transform = rack(t)
+	var far := STEP.x * 3.0 + TOP_STEP.x - t.half.y * 2.0
+	t.more = Vector2(0, far) if _rack.basis.z.dot(t.basis.z) > 0.0 else Vector2(far, 0)
+	t.tall = STEP.y * 3.0
 	add_child(_rack)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
