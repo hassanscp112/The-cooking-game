@@ -189,7 +189,7 @@ func doneness() -> float:
 	return 0.80 * w + 0.20 * minf(firm, 1.0) * w + maxf(0.0, firm - 1.0) * 0.8
 
 
-func box() -> Array:
+func in_pan_box() -> Array:
 	var r := broad()
 	return [Vector3(r, 0.0042, r), Transform3D(Basis(), Vector3(0, 0.0042, 0))]
 

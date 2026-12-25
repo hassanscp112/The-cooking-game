@@ -31,7 +31,8 @@ func _ready() -> void:
 			_chopped_spreads, _chopped_golden, _chopped_mince, _chopped_out,
 			_makhlama, _makhlama_turned, _makhlama_scrambled,
 			_catches_fire, _lid_puts_it_out, _water_on_it, _lid_cooks, _spits,
-			_onto_a_plate, _onto_the_board, _egg_hangs]:
+			_onto_a_plate, _onto_the_board, _egg_hangs,
+			_butter, _butter_cold, _butter_in_soup]:
 		if only and String(c.get_method()) not in only:
 			continue
 		await _fresh()
@@ -1339,3 +1340,50 @@ func _egg_hangs() -> void:
 		low = maxf(low, r.z)
 	check("on the blade the edge of the egg hangs down", low > 0.008, low)
 	check("but its middle is held", e.rays.count(e.rays[0]) < Egg.RAYS and Array(e.rays).any(func(r: Vector4) -> bool: return r.z < 0.004), low)
+
+
+func _butter() -> void:
+	var pot: PanStore = fry.stores[1]
+	var o := k.thing(pot.crate.ids[0]) as ButterLump
+	check("butter lies in its pot, ready to be taken", o != null and o.shelved, pot.crate.ids)
+	await take(o)
+	await wait(0.6)
+	check("and the next one comes", k.thing(pot.crate.ids[0]) != null and pot.crate.ids[0] != o.id, pot.crate.ids)
+	fry.irons[pan.id].heat = 0.5
+	await look()
+	check("over the pan it wants to let go", f.job == "drop", f.job)
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	await wait(1.6)
+	check("in the pan it slides and gets small", t.find(o.id) != null and o.left < 0.99, o.left)
+	var from := t.find(o.id).at.origin if t.find(o.id) else Vector3.ZERO
+	var far := 0.0
+	var id := o.id
+	for n in 40:
+		await wait(0.1)
+		if t.find(id):
+			far = maxf(far, t.find(id).at.origin.distance_to(from))
+	check("it wanders about on its own film", far > 0.012 and far < 0.09, far)
+	await wait(8.0)
+	var b: Brew = fry.irons[pan.id].brew
+	check("then all of it has run out into the pan", k.thing(id) == null and absf(b.parts.get("dihn", 0.0) - ButterLump.GRAMS) < 1.5, b.parts if b else {})
+	check("and it is fat to fry in", fry.irons[pan.id].fat() > 12.0 and fry.irons[pan.id].greased > 0.95, fry.irons[pan.id].fat())
+
+
+func _butter_cold() -> void:
+	fry.irons[pan.id].heat = 0.0
+	var o := k.make("dihn", 6100, Transform3D(Basis(), pan.global_position + Vector3.UP * 0.05)) as ButterLump
+	await wait(3.0)
+	check("in a cold pan it stays as it is", is_instance_valid(o) and o.left > 0.9 and t.find(6100) != null, o.left)
+
+
+func _butter_in_soup() -> void:
+	var pot := thing("pot")
+	var soups := k.get_node("Liquids") as Liquids
+	soups.brews[pot.id].heat = 95.0
+	var o := k.make("dihn", 6101, Transform3D(Basis(), pot.global_position + Vector3.UP * 0.25))
+	await wait(1.0)
+	check("a lump swims in the pot", is_instance_valid(o) and o.inside == pot, o.inside)
+	await wait(13.0)
+	check("and is melted fat on the soup", k.thing(6101) == null and soups.brews[pot.id].parts.get("dihn", 0.0) > 12.0, soups.brews[pot.id].parts)

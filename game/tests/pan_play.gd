@@ -105,6 +105,8 @@ func _do(line: String) -> void:
 				s += get_process_delta_time()
 		"held":                                              # held X Y Z: how it is turned in the hand, to try it out
 			k.flat.hand().held.card["carry"] = Vector3(float(w[1]), float(w[2]), float(w[3]))
+		"butter":                                            # butter X Z: a lump falls into the pan there, seen from its middle
+			k.make("dihn", k.new_id(), Transform3D(Basis(Vector3.UP, 0.8), InPan.pan(k).global_position + Vector3(float(w[1]), 0.05, float(w[2]))))
 		"new":                                               # new KIND X Z [TURN]: one more thing on the counter
 			var made := k.make(w[1], k.new_id(), Transform3D(Basis(Vector3.UP, float(w[4]) if w.size() > 4 else 0.0), Vector3(float(w[2]), Kitchen.TOP + 0.004, float(w[3]))))
 			made.set_boss(k.me())

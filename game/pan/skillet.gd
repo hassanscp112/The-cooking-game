@@ -148,6 +148,10 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 			_fry_egg(b, o, s, l, on, 1.0 if flames > 0.1 and steam < 0.5 else 0.52 if drowned and hot > BOILS - 0.05 else hot, dt)
 			changed.call(b.id, s)
 			continue
+		if o is ButterLump:                                  # it foams all round while there is water left in it
+			if o.warm > 0.05 and hot > 0.25 and fizz.size() < PanPool.FIZZ:
+				fizz.append(Vector4(l.x, l.z, b.flat * 1.1, 0.85 * o.warm * smoothstep(0.25, 0.5, hot)))
+			continue
 		var deep := pool.depth(l.x, l.z) if on or b.swims else 0.0
 		var foot := l.y - t.ground(Vector2(l.x, l.z).length()).x - b.tall
 		if deep > 0.003 and hot > 0.35:                      # what fries hard stands in its own foam, and that is hot oil too

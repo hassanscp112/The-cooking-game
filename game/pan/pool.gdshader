@@ -12,7 +12,8 @@ uniform int fizzes = 0;
 uniform float specks = 0.0;              // burnt crumbs that drift in it, 0 to 1
 uniform vec4 ring = vec4(0.0, 0.0, 9.0, 0.0);
 #include "res://liquid/wet.gdshaderinc"
-varying float deep;
+uniform vec2 wall[8];                    // the inside of the pan from the middle out: how far, how high
+varying float high;
 varying vec3 at;
 varying vec2 p;
 
@@ -33,18 +34,29 @@ vec2 bubbles(vec2 q, float cell, float fast) {
 	return vec2(in_it, in_it * (smoothstep(r - 0.26, r - 0.06, d) * 0.9 + (1.0 - smoothstep(0.03, 0.13, length(f - off + vec2(0.10, 0.12))))));
 }
 
+/// how high the hammered iron is there: the same line as in pool.gd, but for every dot, so that the oil's edge is round
+float ground(vec2 q) {
+	float r = length(q);
+	float y = wall[0].y;
+	for (int i = 1; i < 8; i++) {
+		y = mix(y, mix(wall[i - 1].y, wall[i].y, clamp((r - wall[i - 1].x) / max(wall[i].x - wall[i - 1].x, 0.0001), 0.0, 1.0)), step(wall[i - 1].x, r));
+	}
+	return y + 0.00035 * (sin(q.x * 95.0 + 1.3) * sin(q.y * 88.0) + 0.6 * sin(q.x * 53.0 - q.y * 61.0));
+}
+
 void vertex() {
 	p = VERTEX.xz;
 	float y = level.y - level.x * p.x - level.z * p.y;
 	float d = length(p - ring.xy) - ring.z * 0.16;
 	y += ring.w * 0.0016 * exp(-ring.z * 4.0) * sin(d * 260.0) * exp(-d * d * 1800.0);
-	deep = y - VERTEX.y;
-	VERTEX.y = max(y, VERTEX.y - 0.0004);
+	high = y;
+	VERTEX.y = max(y, VERTEX.y - 0.0030);
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = normalize(vec3(level.x, 1.0, level.z));
 }
 
 void fragment() {
+	float deep = high - ground(p);
 	if (deep <= 0.0) {
 		discard;
 	}
