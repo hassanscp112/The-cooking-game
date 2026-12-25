@@ -10,7 +10,7 @@ from config import C, HOLES, LIGHT
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIND = dict(oak=1, pale=2, dark=3, ochre=4, red=5, iron=6, canvas=7, valance=8, red_cloth=9, rope=10, brick=11, mortar=12, pot=13, soot=14,
             clay=15, copper=16, brass=17, straw=18, bread=19, leather=20, steel=21, bark=22, horn=23, ember=24, soup=25, carrot=26, potato=27,
-            blue=28, skim=29, leek=30, herb=31, herb_dry=32, garlic=33, stone=34, jug=35, bowl=36, board=37, salt=38, pepper=39, saffron=40, sign=41, water=42, tool=43)
+            blue=28, skim=29, leek=30, herb=31, herb_dry=32, garlic=33, stone=34, jug=35, bowl=36, board=37, salt=38, pepper=39, saffron=40, sign=41, water=42, tool=43, thatch=44, shake=45, rod=46)
 GLOW = {'horn', 'ember'}
 
 

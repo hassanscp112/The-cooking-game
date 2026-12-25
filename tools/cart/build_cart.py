@@ -44,7 +44,10 @@ if __name__ == '__main__':
     ap.add_argument('--reuse', default='', help='groups whose pictures are already painted')
     ap.add_argument('--big', default='', help='groups painted at double size')
     ap.add_argument('--photo', default='', help='folder with the tiles of photo/make_tiles.py: paints from photo scans instead of drawn noise')
+    ap.add_argument('--roof', default='', help='straw, wood or cloth; otherwise what config.py says')
     a = ap.parse_args()
+    if a.roof:
+        base.C['roof'] = a.roof
     os.makedirs(a.out, exist_ok=True)
     sc, parts, wheels, kp, slots = build()
     names = {m for p in parts + kp for m in p.M} | {m for w in wheels for m in w[0].M}
