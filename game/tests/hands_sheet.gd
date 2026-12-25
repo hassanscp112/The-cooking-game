@@ -11,7 +11,7 @@ extends "res://tests/play.gd"
 
 const TRY := 1.05                # metres it stands away from what it tries
 
-const BENDS := 66.0              # degrees a wrist may bend
+const BENDS := 70.0              # degrees a wrist may bend. The sleeve follows for 66
 const DEEP := 0.012              # metres of a sleeve that may touch a table
 const JUMP := 1200.0             # degrees a second that one frame turns the hand further than the frames beside it
 

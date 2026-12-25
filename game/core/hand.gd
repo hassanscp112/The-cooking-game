@@ -49,7 +49,7 @@ var _w := Vector3.ZERO           # which way round it the wrist lies, in the thi
 var _lean := 0.0
 var _grab := 1.0                 # 0..1 the way from one hold of the handle to another
 var _was_so := Transform3D()     # and the one before
-var _way := Quaternion()         # the turn between the two
+var _ways := [Quaternion(), Quaternion()]      # see _part_way
 var _calm := 0.0                 # seconds since it last changed
 var _so := Transform3D()         # how it is held now, as you see it: `grip` is only what the kitchen reckons with
 var _go := Vector3.BACK          # which way the forearm leaves the wrist, seen from the cook
@@ -96,6 +96,7 @@ func hold(it: Item, g: Transform3D, fast := 0.0) -> void:
 	_from = shown
 	_t = 0.0
 	_settle = CATCH
+	_ways[1] = Quaternion()
 	reach_to = null
 	fingers.speed = 20.0
 	_take_bar(g)
@@ -167,7 +168,7 @@ func _take_bar(g: Transform3D) -> void:
 ## lets go a little and closes again, from one hold of the handle to another
 func _regrip(from: Transform3D) -> void:
 	_was_so = from
-	_way = Quaternion()
+	_ways[0] = Quaternion()
 	_grab = 0.0
 
 
@@ -206,16 +207,21 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 		_grab = minf(1.0, _grab + dt / 0.28)
 		var k := smoothstep(0.0, 1.0, _grab)
 		var from := turn.affine_inverse() * _was_so
-		var way := (g.basis * from.basis.inverse()).get_rotation_quaternion()      # half a turn has two ways round: it stays with the one it began
-		if way.dot(_way) < 0.0:
-			way = -way
-		_way = way
-		var b := Basis(way.get_axis().normalized(), way.get_angle() * k) * from.basis if way.get_angle() > 0.01 else g.basis
+		var b := _part_way(0, from.basis, g.basis, k)
 		var palm := Fingers.hollow(float(_bar.r))
 		g = Transform3D(b, (from * palm).lerp(g * palm, k) - b * palm)
 		fingers.fist(float(_bar.r), _lean, 1.0 - 0.45 * sin(PI * k))
 	_so = turn * g
 	return _so
+
+
+## Turned from one to the other by this share. Half a turn has two ways round: it stays with the one it began, also when the goal moves meanwhile
+func _part_way(which: int, from: Basis, to: Basis, k: float) -> Basis:
+	var way := (to * from.inverse()).get_rotation_quaternion()
+	if way.dot(_ways[which]) < 0.0:
+		way = -way
+	_ways[which] = way
+	return Basis(way.get_axis().normalized(), way.get_angle() * k) * from if way.get_angle() > 0.01 else to
 
 
 ## what it takes before it turns round on the handle. Two hands under a full pot stay as they are
@@ -238,6 +244,7 @@ func let_go() -> void:
 	_from = shown
 	_t = 0.0
 	_settle = LEAVE
+	_ways[1] = Quaternion()
 	fingers.speed = 11.0
 	_fit_key = ""
 
@@ -257,7 +264,7 @@ func show_frame(dt: float, local: bool) -> void:
 		goal = held.drawn() * (grip if _bar.is_empty() or steers else _fist(dt, held.drawn()))
 	if _t < 1.0:
 		var e := _t * _t * (3.0 - 2.0 * _t)
-		shown = _from.interpolate_with(goal, e)
+		shown = Transform3D(_part_way(1, _from.basis, goal.basis, e), _from.origin.lerp(goal.origin, e))
 	elif held:
 		shown = goal
 	elif local:
