@@ -503,7 +503,11 @@ func _elbow_room(dt: float) -> void:
 	var pole := face * Vector3(side * (0.55 + 1.6 * wide), -1.0 + 0.7 * wide, 0.25)
 	pole = (pole - dir * pole.dot(dir)).normalized()
 	var by_itself := (dir * along + pole * sqrt(maxf(FORE * FORE - along * along, 0.0))).normalized()
-	var idle := held == null and mood == "rest"
+	_feel -= dt
+	if _feel <= 0.0:
+		_feel = 0.12
+		_tight = _is_tight(w)
+	var idle := held == null and mood == "rest" and not _tight
 	if _cold:
 		_cold = false
 		_go = face.inverse() * by_itself
@@ -574,6 +578,8 @@ func _price(wr: Vector3, d: Vector3, s: Vector3, by_itself: Vector3, table: Tabl
 			var deep := minf(held.round_part() + THICK * 0.8 - Vector2(p.x, p.z).length(), float(brim[1]) + THICK * 0.8 - p.y)
 			if deep > 0.0 and p.y > -THICK * 0.8:
 				cost += 0.2 + pow(minf(deep, p.y + THICK * 0.8) / 0.05, 2.0)
+	if _tight:
+		cost += _through(wr, e, s)
 	return cost + _under(e.lerp(s, 0.4), table) + (_in_sight(wr, e, s) if cook.local and not steers else 0.0)
 
 
@@ -594,6 +600,38 @@ func _in_sight(wr: Vector3, e: Vector3, s: Vector3) -> float:
 	var elbow_ := eye * (e - cook.head)
 	var over := elbow_.y / maxf(0.12, -elbow_.z) - hand.y / maxf(0.12, -hand.z)
 	return 2.2 * maxf(0.0, hides - 0.24) + 3.0 * pow(maxf(0.0, over + 0.05), 2.0)
+
+
+## is there anything solid but a table's own top within the arm's reach? Mostly not, and then nobody has to ask about every way
+func _is_tight(w: Vector3) -> bool:
+	if _ball == null:
+		_ball = SphereShape3D.new()
+		_ball.radius = 0.30
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _ball
+	q.collision_mask = 1
+	q.transform.origin = w.lerp(cook.shoulder(side), 0.45)
+	return not cook.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+var _tight := false
+var _feel := 0.0
+static var _ball: SphereShape3D
+
+
+## what it costs that the arm goes through a post, a crate or a stove this way
+func _through(wr: Vector3, e: Vector3, s: Vector3) -> float:
+	var space := cook.get_world_3d().direct_space_state
+	var cost := 0.0
+	var q := PhysicsRayQueryParameters3D.create(wr, e, 1)
+	q.hit_from_inside = true
+	if space.intersect_ray(q):
+		cost += 2.0
+	q.from = e
+	q.to = e.lerp(s, 0.8)
+	if space.intersect_ray(q):
+		cost += 1.2
+	return cost
 
 
 ## how deep this place of the sleeve would be in a table, or in what stands there
