@@ -9,7 +9,7 @@ var loaves: Loaves
 
 func tests() -> Array[Callable]:
 	loaves = bakery.loaves
-	return [_shapes_a_loaf, _draws_out, _settles, _slants, _leaf, _one_along, _slits_never_meet, _slits_close, _on_the_peel, _more_on_the_peel, _bakes, _by_the_fire, _opens, _slices]
+	return [_shapes_a_loaf, _draws_out, _settles, _slants, _leaf, _one_along, _slits_never_meet, _slits_close, _on_the_peel, _more_on_the_peel, _bakes, _by_the_fire, _a_lump, _opens, _slices, _eaten, _toasts, _late, _cost]
 
 
 func clear() -> void:
@@ -489,4 +489,149 @@ func _slices() -> void:
 	f.grip = false
 	await wait(0.8)
 	check("a loaf in slices, %.1f s" % went, k.of("loaf").size() > 5 and went < 4.0, k.of("loaf").map(func(l: Loaf) -> float: return snappedf(l.mass, 0.001)))
+	clear()
+
+
+## nobody rolled it: a lump on the peel becomes bread too, and doesn't jump
+func _a_lump() -> void:
+	clear()
+	hot_oven()
+	await stand()
+	var o := oven()
+	var d := raw_lump(300.0)
+	await wait(0.4)
+	var was := Vector2(d.radius, d.tall)
+	var number := d.id
+	d.shelve(true)
+	d.global_position = o.spot(o.room.to_global(Vector3(0.16, 0.0, -0.05)), d.radius)
+	var at := d.global_position
+	var t := 0.0
+	while k.of("shaped_dough").is_empty() and t < 3.0:
+		await get_tree().process_frame
+		t += 1.0 / 60.0
+	check("a lump in the oven begins to be bread", k.of("shaped_dough").size() == 1 and not k.thing(number), k.of("shaped_dough").size())
+	var s := k.of("shaped_dough")[0] as ShapedDough
+	check("it looks as it did", absf(s.form.half.x - was.x) < 0.016 and absf(s.tall() - was.y) < 0.012 and s.global_position.distance_to(at) < 0.02 and s.shelved and not s.worked, [was, s.form.half, s.tall(), s.global_position - at])
+	var high := s.tall()
+	t = 0.0
+	while k.of("loaf").is_empty() and t < 60.0:
+		await wait(0.5)
+		t += 0.5
+	check("and it is bread after %.0f s" % t, k.of("loaf").size() == 1)
+	if k.of("loaf"):
+		var l := k.of("loaf")[0] as Loaf
+		check("risen", l.build.half.y * 2.0 > high * 1.08, [high, l.build.half.y * 2.0])
+	clear()
+
+
+func raw_lump(grams: float) -> Dough:
+	var d := k.make("dough", k.new_id(), Transform3D(Basis(), HERE)) as Dough
+	var by := pow(grams / Dough.GRAMS, 1.0 / 3.0)
+	d.new = false
+	d.mix = {flour = grams * 0.60, water = grams * 0.37, leaven = grams * 0.02, "~salt" = grams * 0.01}
+	d.kneaded = 0.9
+	d.puff = 0.8
+	for i in Dough.N:
+		d.x[i] *= by
+		d.z[i] *= by
+		d.h[i] *= by
+	d._weigh(d.grams() / Dough.DENSE * 1e-6)
+	d._new_body()
+	return d
+
+
+func _eaten() -> void:
+	clear()
+	await stand()
+	var b := bread(90.0, 0.0)
+	await wait(0.2)
+	var said: Dictionary = bakery.eats(b)
+	check("a traveler gets bread out of the oven", said.what == "bread" and said.how == "oven" and absf(said.bites[0].grams - b.grams()) < 1.0 and said.bites[0].done > 0.95, said)
+	var one := b.skin.mesh.get_faces().size()
+	var was := b.skin.mesh.get_aabb().size
+	b.eaten_to(0.5)
+	check("half of it eaten", b.skin.mesh.get_aabb().size.length() < was.length() * 0.95 and b.skin.mesh.get_faces().size() > 0, [was, b.skin.mesh.get_aabb().size, one])
+	b.eaten_to(0.0)
+	check("and whole again", b.skin.mesh.get_aabb().size.is_equal_approx(was))
+	clear()
+
+
+## a slice lies in the heat: it gets brown by itself
+func _toasts() -> void:
+	clear()
+	hot_oven()
+	await stand()
+	var b := bread(420.0, 0.22)
+	var c := k.get_node("Cuts")
+	c.part(b, Vector3.RIGHT.rotated(Vector3.UP, b.global_rotation.y), b.global_transform * b.heart())
+	var two := k.of("loaf").duplicate()
+	check("cut in two", two.size() == 2, two.size())
+	var a := two[0] as Loaf
+	var before := a.sum_up().x
+	a.shelve(true)
+	a.global_position = oven().spot(oven().room.to_global(Vector3(0.16, 0.0, -0.05)), 0.1)
+	await wait(15.0)
+	check("a cut piece turns to toast", a.toast.size() == 6 and Array(a.toast).max() > 0.2 and two[1].toast.is_empty(), [before, a.sum_up(), a.toast])
+	clear()
+
+
+## Somebody comes later: what he is told gives him the same breads, cut the same way
+func _late() -> void:
+	clear()
+	await stand()
+	var s := piece(420.0, 0.24)
+	s.scored(ShapedDough.score("leaf", 6))
+	s.baking.heart = 0.3
+	s.baking.rise = 0.4
+	s.fit()
+	var s2: ShapedDough = k.make("shaped_dough", k.new_id(), Transform3D(Basis(), HERE + Vector3(0, 0, 0.3)))
+	s2.unpack(s.pack())
+	check("the same raw loaf", s2.slits == s.slits and absf(s2.form.long - s.form.long) < 0.0005 and s2.form.half.is_equal_approx(s.form.half) and s2.baking.heart == s.baking.heart, [s2.form.pack(), s.form.pack()])
+	check("in a letter that everybody takes", s.pack().size() < 2000, s.pack().size())
+	k.vanish(s)
+	k.vanish(s2)
+	var b := bread(420.0, 0.22)
+	var c := k.get_node("Cuts")
+	var x := b.global_basis.x
+	var second: Food = c.part(b, x, b.global_transform * b.heart())
+	var third: Food = c.part(second, x, second.global_transform * second.heart())
+	var all := [b, second, third]
+	for i in 3:
+		var one := all[i] as Loaf
+		var l := Loaf.new()
+		l.setup("loaf", one.id, one.global_transform, k)      # with the same number, as on his own device
+		add_child(l)
+		l.unpack(one.pack())
+		check("piece %d is the same for him" % (i + 1), absf(l.lump.volume - one.lump.volume) < one.lump.volume * 0.002 and absf(l.mass - one.mass) < 0.001 and l.baking.brown == one.baking.brown, [l.lump.volume * 1e6, one.lump.volume * 1e6, l.mass, one.mass])
+		check("in a small letter", one.pack().size() < 2600, one.pack().size())
+		l.free()
+	var l := bread(90.0, 0.0)
+	var mass_ := l.mass
+	l.unpack(PackedByteArray([1, 2, 3]))
+	check("rubbish changes nothing", l.mass == mass_ and l.entire())
+	clear()
+
+
+func _cost() -> void:
+	clear()
+	hot_oven()
+	await stand()
+	var all := buns(130.0, 0.12, [Vector2(-0.1, -0.1), Vector2(0.0, -0.1), Vector2(0.1, -0.1), Vector2(-0.1, 0.1), Vector2(0.0, 0.1), Vector2(0.1, 0.1)])
+	for i in 6:
+		all[i].shelve(true)
+		all[i].global_position = oven().spot(oven().room.to_global(Vector3(0.10 + 0.08 * (i % 3), 0.0, -0.10 + 0.12 * (i / 3))), 0.06)
+	await wait(1.0)
+	var t := Time.get_ticks_usec()
+	for i in 50:
+		bakery.loaves._bake(0.001)
+	var one := (Time.get_ticks_usec() - t) / 50000.0
+	print("  six breads in the oven: %.3f ms each time, five times a second" % one)
+	check("baking costs little", one < 4.0, one)
+	t = Time.get_ticks_usec()
+	bakery.loaves.become(all[0])
+	var turned := (Time.get_ticks_usec() - t) / 1000.0
+	print("  dough becomes bread: %.2f ms once" % turned)
+	check("and becoming bread is no hitch", turned < 12.0, turned)
+	var l := k.of("loaf")[0] as Loaf
+	check("few triangles", l.skin.mesh.get_faces().size() / 3 < 1300 and ShapedDough.net().get_faces().size() / 3 < 1800, [l.skin.mesh.get_faces().size() / 3, ShapedDough.net().get_faces().size() / 3])
 	clear()

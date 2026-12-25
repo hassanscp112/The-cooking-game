@@ -120,7 +120,8 @@ func amount() -> float:
 func fit() -> void:
 	form.out_of(amount(), long, sharp, sat * round_, baking.rise, spring())
 	if round_ < 1.0:                                         # it still is the lump it was, in part
-		form.half = Vector2(first.x, first.y).lerp(form.half, round_)
+		var b := baking.rise
+		form.half = (Vector2(first.x, first.y) * Vector2(1.0 + b * (0.02 + 0.09 * spring()), 1.0 + b * (0.06 + 0.40 * spring()))).lerp(form.half, round_)
 		form.low = lerpf(first.z, form.low, round_)
 		form.cap = lerpf(form.long * 0.5, form.cap, round_)
 	form.tell(_mat)

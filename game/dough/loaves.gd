@@ -63,6 +63,27 @@ func _bake(dt: float) -> void:
 			_after(l, l.baking, l.build, l.made.mix, dt)
 	if firm and kitchen.host():
 		become(firm)
+	elif kitchen.host():
+		_lumps()
+
+
+## A lump that nobody has rolled lies in the oven just as it is: it becomes a flat round bread
+func _lumps() -> void:
+	var o := kitchen.get_node_or_null("Oven") as Oven
+	if o == null or o.hot < 0.05:
+		return
+	for it in kitchen.of("dough"):
+		var d := it as Dough
+		if d.shelved and d.holders.is_empty() and d.inside == null and d.carrier == null and o.inside(d.global_position) and d.bend.is_empty() and not _is_pizza(d):
+			var s := bakery.sticks.shape(d, Vector2(1, 0))
+			bakery.sticks.say(s, true)
+			s.work(false)
+			return
+
+
+func _is_pizza(d: Dough) -> bool:
+	var p := kitchen.get_node_or_null("Pizzas")
+	return Pizza.fits(d) or p != null and p.all.has(d.id)
 
 
 func _after(it: Item, b: Crusting, f: LoafForm, mix: Dictionary, dt: float) -> void:

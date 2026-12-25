@@ -8,6 +8,7 @@ const KIND := "loaf"
 const LOOKS := preload("res://dough/loaf.gdshader")
 const SMALL := preload("res://dough/loaf_diced.gdshader")
 const LIGHTER := 0.88            # so much of the dough's weight is left
+const TOASTS := 1.6              # a dry cut face browns so much faster than what lies in a pan
 const LEAST_BITE := 0.018        # kilograms: a crumb is no meal
 
 static var grown := {}           # number of a whole loaf -> what it was made of. Its pieces need that when the loaf itself is eaten long ago
@@ -170,7 +171,7 @@ func _toasts(dt: float, sweet: float) -> bool:
 	if sweet > 0.01:
 		sugar.resize(6)
 		sugar.fill(sweet)
-	Browning.step(toast, toast_wet, heats, dt, sugar)
+	Browning.step(toast, toast_wet, heats, dt * TOASTS, sugar)
 	baking.heart = minf(Crusting.MOST, baking.heart + Crusting.THROUGH * maxf(baking.hot - 0.1, 0.0) * dt * 1.5)
 	_paint.set_shader_parameter("inner", baking.heart)
 	set_brown(toast)
@@ -231,7 +232,8 @@ func unpack(data: PackedByteArray) -> void:
 	if not a is Array or a.size() != 5 or not good(a[0]) or not a[2] is int or not a[3] is PackedFloat32Array or not a[4] is PackedFloat32Array or a[3].size() != a[4].size():
 		return
 	_is(a[0])
-	grown[a[2]] = made
+	root = a[2]
+	grown[root] = made
 	baking.unpack(a[1])
 	toast = a[3]
 	toast_wet = a[4]

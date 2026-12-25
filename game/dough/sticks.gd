@@ -130,6 +130,7 @@ func _shape(dough: int, id: int, at: Transform3D, data: PackedByteArray) -> void
 	var s := kitchen.make("shaped_dough", id, at) as ShapedDough
 	s.unpack(data)
 	s.work(true)
+	s.shelve(kitchen.thing(dough).shelved)
 	kitchen.remove_item(dough)                               # it lies in the very same place, nobody sees one become the other
 
 
