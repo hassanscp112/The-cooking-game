@@ -794,7 +794,7 @@ func _tell_hands() -> void:
 	for h in c.hands:
 		_put_place(b, h.aim)
 		b.put_u8(int(clampf(h.squeeze, 0, 1) * 15) | int(clampf(h.push, 0, 1) * 15) << 4)
-		b.put_u8(Hand.MOODS.find(h.mood))
+		b.put_u8(Hand.MOODS.find("busy" if flat and flat.busy(h) else h.mood))
 	_hear_hands.rpc(b.data_array)
 
 
