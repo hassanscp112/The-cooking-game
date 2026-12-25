@@ -78,6 +78,9 @@ func _go_on() -> void:
 
 
 func _another_version() -> void:
+	k.get_node("Day").set_to(12.0, 6)
+	var was := 6
+	await wait(0.1)
 	e.coins = 40
 	e.purse.clear()
 	e.purse.lay(9991, Vector3(0.3, 1.0, 0.47), 2)
@@ -91,7 +94,7 @@ func _another_version() -> void:
 	await wait(0.2)
 	await start_again()
 	check("another version: the coins stay, also those that still lay there", e.coins == 42, e.coins)
-	check("the day stays", Day.number == 4)
+	check("the day stays", Day.number == was, [Day.number, was])
 	check("the table is a fresh one", l.brews[thing("pot").id].parts.keys() == ["water"] and g.who.is_empty(), l.brews[thing("pot").id].parts)
 
 
