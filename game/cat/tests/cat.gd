@@ -87,6 +87,9 @@ func _out_of_the_way() -> void:
 	await wait(6.0)
 	var here := cat.kit.position
 	var bowl := thing("bowl", 1)
+	for it: Item in k.items.duplicate():                      # another bowl behind the kitten would be what you aim at
+		if it.kind == "bowl" and it != bowl and it.global_position.distance_to(here) < 0.35:
+			k.vanish(it)
 	await take(bowl)
 	check("a bowl in the hand", f.hand().held == bowl)
 	await stand(here.x, -1.10, here)

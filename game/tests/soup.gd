@@ -482,6 +482,8 @@ func _own_pieces() -> void:
 
 ## a whole onion that fell in can be fished out again by hand. A slice can't: one points through it at the pot
 func _by_hand() -> void:
+	OnTable.ladle(k, 0.5)                                    # not where the onion is put down
+	await wait(1.2)
 	var pot := thing("pot")
 	await stand(0.1)
 	var onion := thing("onion")
