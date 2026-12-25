@@ -25,12 +25,14 @@ func _process(_dt: float) -> void:
 
 func _ready() -> void:
 	process_priority = 1000
-	OnTable.before()
+	if old_table():
+		OnTable.before()
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	k = main.kitchen
 	main.start()
-	OnTable.loose(k)
+	if old_table():
+		OnTable.loose(k)
 	f = k.flat
 	c = k.my_cook()
 	await wait(0.5)
@@ -50,6 +52,11 @@ func _ready() -> void:
 		await wait(0.6)
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
+
+
+## The checks in this file were written for the counter of 0.11. Those that build on it have the real one, unless they say so
+func old_table() -> bool:
+	return (get_script() as Script).resource_path.ends_with("/moving.gd")
 
 
 func tests() -> Array[Callable]:

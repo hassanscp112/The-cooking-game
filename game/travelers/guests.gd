@@ -699,6 +699,15 @@ func _bitten(id: int, share: float) -> void:
 		Ware.bite_off(it, share)
 
 
+## where they are, x and z, and how far a cook keeps away from their middle: core/stride.gd
+func people() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for t: Traveler in who.values():
+		if is_instance_valid(t) and t.visible:
+			out.append(Vector3(t.global_position.x, t.global_position.z, 0.54))
+	return out
+
+
 ## a free spot on the fire's side of the counter where the cook sees it, the nearest to where it is
 func _free_place(n: int) -> float:
 	var t: Traveler = who[n]

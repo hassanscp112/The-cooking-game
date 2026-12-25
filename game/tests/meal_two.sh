@@ -11,19 +11,19 @@ POT="go 0 -1.05; on pot .3 0 .14 0"
 tap() { echo "touch_on 1 $1 $2; wait .08; lift_finger 1"; }
 # mouse
 play "start; heat pot 98; until 2; wait 1;
-	go -2.75 -.42; on tomato .3 0 .03 0; click; wait .6; $POT; click; wait 1; go -2.75 -.42; on bone .3; click; wait .6; $POT; click; wait 1;
+	go -3.89 -0.34; on tomato .3 0 .03 0; click; wait .6; $POT; click; wait 1; go -3.89 -0.34; on bone .3; click; wait .6; $POT; click; wait 1;
 	on salt_cellar .3 0 .03 0; click; wait .7; on pot .3 0 .14 0; both salts; down; wait 9.5; up; wait .3; to .1 1 -.58 .3; click; wait .8; both 1; go -1.1 -1.05;
 	until 3; gone_on tomato .9; gone_on bone .9; wait 9; swirl pot 5; soup $END; dish pot; faces end; wait 2" a &
 sleep 1
 # finger
 play "wait 2; join 127.0.0.1; until 2; phone; wait .5;
-	go -2.75 -1.25; on sack_scoop .3 0 .03 0; $(tap sack_scoop "0 .03 0"); wait 1; on lentil_sack .3 0 .15 0; $(tap lentil_sack "0 .15 0"); wait 1.4; both 2; go .15 1.1; on pot .3 0 .14 0; $(tap pot "0 .12 0"); wait 2.6; both 3;
-	go -2.75 -1.25; on sack_scoop .1 0 .03 0; to -3.5 .5 -1.6 .3; finger_at 1 -3.5 .5 -1.6; wait .08; lift_finger 1; wait .8;
-	go -2.75 -.2; on garlic .3; $(tap garlic "0 .02 0"); wait .8; both 4; go .15 1.1; on pot .3 0 .14 0; $(tap pot "0 .14 0"); wait 1.2; both 5;
+	go -3.89 -1.17; on sack_scoop .3 0 .03 0; $(tap sack_scoop "0 .03 0"); wait 1; on lentil_sack .3 0 .15 0; $(tap lentil_sack "0 .15 0"); wait 1.4; both 2; go .15 1.1; on pot .3 0 .14 0; $(tap pot "0 .12 0"); wait 2.6; both 3;
+	go -3.89 -1.17; on sack_scoop .1 0 .03 0; to -4.64 .5 -1.52 .3; finger_at 1 -4.64 .5 -1.52; wait .08; lift_finger 1; wait .8;
+	go -3.89 -0.12; on garlic .3; $(tap garlic "0 .02 0"); wait .8; both 4; go .15 1.1; on pot .3 0 .14 0; $(tap pot "0 .14 0"); wait 1.2; both 5;
 	until 3; wait 14; go -.05 -1.05; on tasting_spoon .3; both spoon; $(tap tasting_spoon "0 0 0"); wait 1; both tastes; on pot .3 0 .12 0; $(tap pot "0 .12 0"); wait 2.4; faces tasted; soup $END; dish pot; wait 1" b &
 sleep 0.5
 # late
-play "wait 34; join 127.0.0.1; until 3; wait 1; go -3.4 1.35; on potato .3; click; wait .7; both 6; go .15 1.1; on pot .3 0 .14 0; click; wait 1.2; both 7; soup $END; dish pot; wait .5" c &
+play "wait 34; join 127.0.0.1; until 3; wait 1; go -4.54 1.43; on potato .3; click; wait .7; both 6; go .15 1.1; on pot .3 0 .14 0; click; wait 1.2; both 7; soup $END; dish pot; wait .5" c &
 wait
 grep -hE -A1 "SCRIPT ERROR|rpc" "$T"/? | sort | uniq -c | sort -rn | head -12
 for f in a b c; do echo "== $f"; grep -E "^HANDS|^FACES|^SAY|^DISH" "$T/$f" | cut -c1-260; done

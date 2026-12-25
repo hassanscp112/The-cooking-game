@@ -5,9 +5,9 @@ cd "$(dirname "$0")/../.."
 T=$(mktemp -d)
 play() { timeout 60 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 K="drag .02 -.26 .3; drag -.02 .24 .35; wait .05"
-play "start; until 2; wait .5; go 2.72 -.75; on dough .3; down; wait .4; $K; $K; $K; up; wait 2; sum; wait 4; on pin .4; click; wait .9; see; on dough .4; see; down; wait .3; drag 0 -.2 .2; drag 0 .44 .4; drag 0 -.44 .4; drag 0 .44 .4; up; wait 2; sum; wait 1.5" a &
+play "start; until 2; wait .5; go 4.14 0.15; on dough .3; down; wait .4; $K; $K; $K; up; wait 2; sum; wait 4; on pin .4; click; wait .9; see; on dough .4; see; down; wait .3; drag 0 -.2 .2; drag 0 .44 .4; drag 0 -.44 .4; drag 0 .44 .4; up; wait 2; sum; wait 1.5" a &
 sleep 0.5
-play "wait 3; join 127.0.0.1; until 2; go 2.72 -.05; wait 4.9; sum; wait .3; on dough .3; down; wait .4; $K; up; wait 7.2; sum" b &
+play "wait 3; join 127.0.0.1; until 2; go 4.14 0.85; wait 4.9; sum; wait .3; on dough .3; down; wait .4; $K; up; wait 7.2; sum" b &
 wait
 grep -h "SEE" "$T/a" | cut -c1-110
 grep -hE "SCRIPT ERROR|rpc" "$T/a" "$T/b"

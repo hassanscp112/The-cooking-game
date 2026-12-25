@@ -11,7 +11,7 @@ func _init(of: Horse) -> void:
 	sync_to_physics = false
 	collision_layer = 1
 	collision_mask = 0
-	for r: float in [0.25, 0.15, 0.17]:
+	for r: float in [0.25, 0.15, 0.21]:
 		var s := CapsuleShape3D.new()
 		s.radius = r
 		var c := CollisionShape3D.new()
