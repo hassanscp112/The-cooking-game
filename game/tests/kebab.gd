@@ -630,6 +630,7 @@ func _pulling() -> void:
 	sk.meat.made(Manqal.first_mix().copy().take(300.0), 300.0)
 	await stand(0.0, -1.15, thing("board").global_position)
 	check("raw meat isn't pulled off on the board", f.job != "pull", f.job)
+	k.vanish(plate)
 
 
 func _in_a_bread() -> void:

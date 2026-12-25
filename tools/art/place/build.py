@@ -12,6 +12,7 @@ import ground
 import layout as at
 import leaves
 import paving
+import pond_map
 import trees
 import water
 import wild
@@ -34,6 +35,7 @@ for n, s in parts.items():
 ground.ground_map(high).save(os.path.join(OUT, 'map.png'), optimize=True)
 ground.wet_map().save(os.path.join(OUT, 'wet.png'), optimize=True)
 ground.wide_map().save(os.path.join(OUT, 'map_wide.png'), optimize=True)
+pond_map.draw(os.path.join(OUT, 'pond.png'))
 ground.crowns().save(os.path.join(OUT, 'crowns.png'), optimize=True)
 
 # ------------------------------------------------------------ trees
@@ -60,6 +62,8 @@ for i, t in enumerate(at.TREES):
     pale = t['kind'].startswith('Wild') and np.hypot(x - at.L['pale_trees'][0], z - at.L['pale_trees'][1]) < at.L['pale_trees'][2]
     # shape (3 is the old oak), place, turn, size, 1: from the approved camp, always fine from there, 2: with pale bark, round the hollow
     stand.append([3 if t['kind'] in ('Oak', 'Walnut') else int(t['kind'][-1]), *(round(float(v), 3) for v in (x, y, z, turn, t['size'])), 2 if pale else int(t['kind'].startswith('Near') or t['kind'] == 'Oak')])
+    if np.hypot(x - at.L['islet'][0], z - at.L['islet'][1]) < 1.5:       # the one on the island leans over the water, to the light: straight up and mirrored it would draw a sign with the reeds
+        stand[-1].append(.17)
 
 under = Shape()
 for i, t in enumerate(at.TREES):

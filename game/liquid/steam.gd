@@ -2,7 +2,7 @@ class_name Steam
 extends MultiMeshInstance3D
 ## All steam of the kitchen in one go. Every hot vessel gets its share of the cards.
 
-const CARDS := 22
+const CARDS := 34
 var _mm := MultiMesh.new()
 var _at: Array[Vector3] = []
 
@@ -28,11 +28,11 @@ func _init() -> void:
 		_at.append(Vector3.INF)
 
 
-## hot: [[place, wide, strength], ...]
+## hot: [[place, wide, strength, how many cards if not the usual number], ...]
 func frame(hot: Array, dt: float) -> void:
 	var n := 0
 	for h in hot:
-		var cards := 9 if h[1] > 0.1 else 4
+		var cards: int = h[3] if h.size() > 3 else (9 if h[1] > 0.1 else 4)
 		for k in cards:
 			if n >= CARDS:
 				break

@@ -602,6 +602,9 @@ func unpack(w: Array) -> void:
 
 ## everything as at the start; only the host is asked
 func tidy() -> void:
+	for it: Item in kitchen.items.duplicate():             # meat without an iron was made here
+		if it is Kebab and it.holders.is_empty():
+			kitchen.vanish(it)
 	_fresh()
 	if _friends():
 		_fresh.rpc()

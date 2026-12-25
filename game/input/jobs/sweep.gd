@@ -3,7 +3,7 @@ extends HandJob
 ## With an empty hand: you take one piece and the ones around it come along; hold on and swipe, and the hand gathers the rest.
 ## A short press is enough too: then it fetches by itself what lies close by. Go on over a pot without letting go, and it all goes in.
 ##
-## On slices the knife can also chop them smaller, see chop.gd: press and stay there a moment and it chops, swipe and it sweeps.
+## On slices the knife can also chop them smaller, see chop.gd: press and stay there a moment and it chops. A swipe or a click sweeps.
 
 const MOUSE := 0.62              # metres for a movement as high as the picture
 const FINGER := 0.62
@@ -314,10 +314,8 @@ func busy() -> bool:
 
 
 func end(_m: float, seconds: float) -> void:
-	if _state == DECIDE:                                       # a click on a slice: one chop
-		f._job = _cut
-		_cut.click(_on, _aim)
-		return
+	if _state == DECIDE:                                       # a click on the slices: up with them
+		_state = SWEEP
 	if seconds < 0.30 and _moved < 0.05:
 		_fetch = true
 		_spent = 0.0
