@@ -321,20 +321,23 @@ def lantern():
 
 
 # ------------------------------------------------------------ for the game
-def walk(gates):
-    """how far feet are from where they must not go, minus where they are there already: a table the game looks up. Trunks and logs are not in it"""
+def walk(gates, wade=False):
+    """how far feet are from where they must not go, minus where they are there already: a table the game looks up. Trunks and logs are not in it.
+    wade: for cooks, who go through the pool and the whole pond too. Everybody else keeps out of deep water"""
     fine = GRID / 2
     n = ((HI - LO) / fine).astype(int) + 1
     x, z = np.meshgrid(LO[0] + fine * np.arange(n[0]), LO[1] + fine * np.arange(n[1]))
     q = np.stack([x.ravel(), z.ravel()], 1)
-    ok = (at.bounds(q) < -.12) & (at.pond(q) > -at.WADE)
-    b, _, pool = at.brim(q)
-    x0, x1, zd = at.DIP
-    ok &= ~(pool & (b < .10)) & ~((np.abs(q[:, 0] - (x0 + x1) / 2) < 1.1) & (q[:, 1] < zd) & (q[:, 1] > zd - 2.4))
+    ok = at.bounds(q) < -.12
+    if not wade:
+        b, _, pool = at.brim(q)
+        x0, x1, zd = at.DIP
+        ok &= at.pond(q) > -at.WADE
+        ok &= ~(pool & (b < .10)) & ~((np.abs(q[:, 0] - (x0 + x1) / 2) < 1.1) & (q[:, 1] < zd) & (q[:, 1] > zd - 2.4))
     for g in gates:
         d = q - np.array(g['at'])[[0, 2]]
         ok &= ~((d @ np.array(g['out'])[[0, 2]] > -.55) & (np.hypot(*d.T) < 9))
-    for x_, z_, w in [at.L['islet']]:
+    for x_, z_, w in [] if wade else [at.L['islet']]:
         ok &= np.hypot(q[:, 0] - x_, q[:, 1] - z_) > w + 3
     a, e = at.JETTY
     d, L = unit(e - a), np.linalg.norm(e - a)

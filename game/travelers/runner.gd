@@ -43,9 +43,10 @@ static func wear(who: Cook, seat: int) -> Runner:
 	var kind := "cook_%d" % (seat % 4)
 	r.setup(Figure.build(kind))
 	r.ground = func(p: Vector3) -> float:
-		var h := Clearing.high(Vector2(p.x, p.z))
-		return h if r._soles < h + 0.2 else who.kitchen.floor_at(Vector2(p.x, p.z), r._soles)      # looking for logs takes time: only when it is up there
+		var h := Clearing.bed(Vector2(p.x, p.z))
+		return h if r._soles < h + 0.08 else who.kitchen.ground_for(Vector2(p.x, p.z), r._soles)      # looking for logs takes time: only when it is up there, or in deep water
 	r.puppet.clothes.fit(Figure.of(kind, "back"), Figure.of(kind, "skirt"), Figure.of(kind, "thigh"))
+	Mirror.shows(r)                                                        # it wades through the pond
 	r._step_time = 0.17
 	r.tired = 0.0
 	return r
