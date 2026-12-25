@@ -18,7 +18,7 @@ func tests() -> Array[Callable]:
 	y = e.gifts
 	if not Plugs.all().any(func(p: RefCounted) -> bool: return p.title == "Mortars"):
 		Plugs._all.append(Fake.new())
-	return [_only_soup, _on_its_back, _a_few_today, _the_rest, _the_rope, _to_its_place, _a_way_of_cooking, _stop_and_go_on, _newer_game, _for_a_friend, _real_ones, _cozy, _everything, _clean_up]
+	return [_only_soup, _on_its_back, _a_few_today, _the_rest, _the_rope, _to_its_place, _a_way_of_cooking, _stop_and_go_on, _newer_game, _no_more, _for_a_friend, _real_ones, _cozy, _everything, _clean_up]
 
 
 ## a cart from the beginning, nobody comes by themselves
@@ -240,6 +240,44 @@ func _newer_game() -> void:
 	check("a newer game: everything bought is still there", y.owned == ["sack_1", "mortar", "bowls"] and k.has_node("Mortars") and mortar() and "oil" in e.can().foods and "honey" not in e.can().foods, [y.owned, e.can().foods])
 	check("three more bowls", range(3).all(func(i: int) -> bool: return k.thing(Gifts.THINGS + i) != null))
 	check("what was half paid too", y.slots[0].get("paid") == 4 and y.slots[1].get("paid") == 2, y.slots)
+
+
+## an older save knows a board and a knife that nobody brings any more: one half paid, another time there already
+func _no_more() -> void:
+	var had := y.keep()
+	var coins := e.coins
+	check("nobody brings what everybody has", not Gifts.there(Worth.gift("board")) and Gifts.there(Worth.gift("bowls_2")))
+	check("each thing in a crate has a number of its own", y._numbers("bowls_2").size() == 4 and y._numbers("bowls_2")[0] == Gifts.THINGS + 5, y._numbers("bowls_2"))
+	e.save()
+	for half: bool in [true, false]:
+		var w := Saved.read()
+		w.game = "older"
+		w.cart.coins = 20
+		w.cart.gifts = had.duplicate(true)
+		if half:
+			w.cart.gifts.slots[1] = ["board", 7, "waits", "lantern"]
+		else:
+			w.cart.gifts.owned.append("board")
+		Saved.write(w)
+		e.open = false
+		main.to_front()
+		await wait(0.2)
+		await start_again()
+		_nobody()
+		if half:
+			check("what was half paid for it is in the jar again", y.slots[1].is_empty() and e.coins == 27 and y.slots[0].get("paid") == 4, [e.coins, y.slots])
+		else:
+			check("whoever had it still can play", "board" in y.owned and k.thing(Gifts.THINGS + 3) == null and e.coins == 20, [y.owned, e.coins])
+	var w := Saved.read()
+	w.game = "older"
+	w.cart.gifts = had
+	w.cart.coins = coins
+	Saved.write(w)
+	e.open = false
+	main.to_front()
+	await wait(0.2)
+	await start_again()
+	_nobody()
 
 
 func _for_a_friend() -> void:

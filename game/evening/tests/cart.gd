@@ -11,12 +11,13 @@ var l: Liquids
 func tests() -> Array[Callable]:
 	e = k.get_node("Evening")
 	g = k.get_node("Guests")
+	g.next_kids = []                                         # nobody brings a child unless a test wants one
 	l = k.get_node("Liquids")
 	e._luck.seed = 5
 	e.on = true
 	g.crowd.on = false
 	Saved.dir = "user://test_%d/" % OS.get_process_id()      # nobody's own cart
-	return [_hours, _a_visit, _stays_for_tea, _two_slips, _a_child, _pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _comes_back, _a_day, _the_lantern, _clean_up]
+	return [_hours, _a_visit, _stays_for_tea, _two_slips, _ten, _into_the_rail, _a_child, _a_family, _pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _comes_back, _a_day, _the_lantern, _clean_up]
 
 
 func fresh() -> void:
@@ -98,7 +99,7 @@ func _a_visit() -> void:
 	var t: Traveler = g.who[n]
 	check("a wish is there before it has arrived", e.slips.has(n) and e.slips[n].by == "wanderer", e.slips)
 	check("the slip lies there when it sits", await until(sits.bind(n), 60.0) and e.papers.has(n), t.state)
-	check("on the counter, on the fire's side", absf(e.papers.at(n).z - Evening.SLIP_Z) < 0.01 and absf(e.papers.at(n).y - 1.0) < 0.01, e.papers.at(n))
+	check("on the counter, on the fire's side", absf(e.papers.at(n).z - Evening.SLIP_Z) < 0.01 and absf(e.papers.at(n).y - 1.0) < 0.02, e.papers.at(n))
 	var x: float = Evening.SPOTS[e.slips[n].spot]
 	var b := bowl_at(2, x + 0.02, 0.40)
 	soup(b)
@@ -157,6 +158,55 @@ func _two_slips() -> void:
 	check("cold: half the coins, or none", await until(func() -> bool: return e.slips.get(a, {}).has("verdict"), 30.0) and e.coins_in(a) < 5, e.slips.get(a))
 
 
+## as many as the cart ever has: every slip has a place, none lies on another, and a bowl before a slip is for that one
+func _ten() -> void:
+	fresh()
+	for i in Evening.SPOTS.size():
+		e.slips[700 + i] = {spot = e._free_spot(), say = "", by = "wanderer", line = "", pays = 0}
+		e._seen[700 + i] = {slip = true, coins = false}
+	var xs: Array = e.slips.values().map(func(s: Dictionary) -> float: return Evening.SPOTS[s.spot])
+	xs.sort()
+	var least := INF
+	for i in xs.size() - 1:
+		least = minf(least, xs[i + 1] - xs[i])
+	check("ten slips beside each other in the rail", xs.size() == 10 and least > 0.155 and e._free_spot() == -1, xs)
+	check("the first five are far apart", range(5).all(func(i: int) -> bool: return range(i).all(func(j: int) -> bool: return absf(Evening.SPOTS[i] - Evening.SPOTS[j]) > 0.33)))
+	var wrong := e.slips.keys().filter(func(m: int) -> bool: return e.whose(Vector3(Evening.SPOTS[e.slips[m].spot] + 0.04, 1.0, 0.50)) != m)
+	check("a bowl belongs to the slip it stands before", wrong.is_empty(), wrong)
+	e.slips[700].merge({eats = "all"})
+	check("whoever has eaten isn't asked again", e.whose(Vector3(Evening.SPOTS[e.slips[700].spot], 1.0, 0.50)) != 700)
+	for i in Evening.SPOTS.size():
+		e.slips.erase(700 + i)
+		e._seen.erase(700 + i)
+
+
+## with a bowl of soup in the hand the slip it would go to comes up, and no bowl is ever put down on the rail
+func _into_the_rail() -> void:
+	fresh()
+	var a := await come("lantern", {want = {heat = Worth.WARM}})
+	var d := await come("sleeper", {want = {heat = Worth.WARM}})
+	check("both wait", await until(func() -> bool: return sits(a) and sits(d), 70.0), e.slips)
+	var x: float = Evening.SPOTS[e.slips[d].spot]
+	for i in 3:                                              # nothing in the way
+		bowl_at(i + 2, 1.0 + 0.15 * i, -0.1)
+	var b := bowl_at(2, 0.0, -0.62)
+	soup(b)
+	await stand(0.0, -1.05, b.global_position)
+	await take(b)
+	check("the soup is in the hand", f.hand().held == b, f.hand().held)
+	check("nobody is meant yet", e.papers.offered == -1, e.papers.offered)
+	await stand(x * 0.6, -1.05, Vector3(x, 1.0, 0.48))
+	await wait(0.5)
+	check("before a slip: that one comes up", e.papers.offered == d and e.papers.at(d).y > e.slip_place(d).origin.y + 0.02 and e.papers.at(a).y < e.slip_place(a).origin.y + 0.002, [e.papers.offered, d, e.papers.at(d), f.job, f.puts_at(), g._good(b), f._hit])
+	f.look_to(e.papers.at(d) + Vector3.UP * 0.05)            # right at the slip, out of reach
+	await wait(0.2)
+	check("pointing at a slip means: this is for you", f.job == "put" and e.papers.offered == d and e.papers.reading == d, [f.job, f.puts_at(), e.papers.reading])
+	await click()
+	check("the bowl stands before the rail, not on it", await until(func() -> bool: return f.hand().held == null, 3.0) and b.global_position.y < 1.03 and b.global_position.z + b.wide() < 0.68 and absf(b.global_position.x - x) < 0.15, b.global_position)
+	check("and the slip goes down again", await until(func() -> bool: return e.papers.at(d).y < e.slip_place(d).origin.y + 0.002, 1.0), e.papers.at(d))
+	check("the right one comes for it", await until(func() -> bool: return g._meals.has(d), 6.0) and not g._meals.has(a), g._meals)
+
+
 ## Somebody small came along: what it wants hangs on what the big one gets. (The figures of the children are the travelers' thing: here a
 ## grown-up one has a child's slip)
 func _a_child() -> void:
@@ -196,11 +246,36 @@ func _a_child() -> void:
 	e.lay_coins(small)
 	e._next_wish(small, true)
 	check("if it stays for more, that is in words, and the drawing is gone", e.slips[small].say in Kids.AFTER.values() and e.slips[small].draws == "", e.slips[small])
-	for i in 9:
+	for i in Evening.SPOTS.size() - 1:
 		e.slips[900 + i] = {spot = i, say = "", by = "nest"}
 	check("no room, no children", e.may_bring() == 0)
-	for i in 9:
+	for i in Evening.SPOTS.size() - 1:
 		e.slips.erase(900 + i)
+
+
+## a real family: everybody writes, eats and pays for itself, and they go together
+func _a_family() -> void:
+	fresh()
+	g.next_kids = ["kid_spoon", "kid_egg"]
+	var big := await come("wanderer", {want = {heat = Worth.WARM}})
+	g.next_kids = []
+	var small: Array = g.who.keys().filter(func(m: int) -> bool: return m != big)
+	check("three of them came", small.size() == 2 and small.all(func(m: int) -> bool: return e.parent_of(m) == big), g.who.keys())
+	check("each has a wish of its own kind", small.all(func(m: int) -> bool: return e.slips.has(m) and Kids.is_one(e.slips[m].by) and Kids.ALL.values().any(func(w: Dictionary) -> bool: return w.get("say", "") == e.slips[m].say)), e.slips)
+	for m: int in small:
+		e.slips[m].want = {heat = Worth.WARM}                # whatever it wished for, today it is soup
+		e.slips[m].erase("no")
+	check("three slips stand in the rail, and all of them wait", await until(func() -> bool: return ([big] + small).all(sits), 90.0), [e.slips, g.who.values().map(func(t: Traveler) -> String: return t.state)])
+	var spots: Array = ([big] + small).map(func(m: int) -> int: return e.slips[m].spot)
+	check("each at a place of its own", spots[0] != spots[1] and spots[1] != spots[2] and spots[0] != spots[2], spots)
+	var i := 2
+	for m: int in [big] + small:
+		var b := bowl_at(i, Evening.SPOTS[e.slips[m].spot], 0.42)
+		soup(b)
+		i += 1
+	check("all of them eat and pay, the small ones half", await until(func() -> bool: return ([big] + small).all(func(m: int) -> bool: return e.purse.heaps.has(e.heap_of(m))), 150.0) and small.all(func(m: int) -> bool: return e.coins_in(m) < 5 and e.coins_in(m) > 0), [e.purse.heaps, small.map(e.coins_in), g.who.values().map(func(t: Traveler) -> Array: return [t.state, t._holding, t.bowl, t.rests, t.global_position]), g._meals])
+	check("then they go together", await until(func() -> bool: return g.who.values().all(func(t: Traveler) -> bool: return t.state in ["leaving", "away"]), 60.0), g.who.values().map(func(t: Traveler) -> String: return t.state))
+	check("and nothing of them is left in the rail", await until(func() -> bool: return g.who.is_empty() and e.slips.is_empty(), 90.0), e.slips)
 
 
 func _pushing() -> void:

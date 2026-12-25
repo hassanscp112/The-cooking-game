@@ -24,15 +24,21 @@ var makes := ["burger"]                     # words its eats() gives as "what"
 var dishes := {burger = {coins = 8, word = "a burger", names = ["Stack", "Bun"], wishes = {
 	smash = {say = "Something flat that was round before."},
 	high = {say = "As high as it goes.", want = {what = ["burger"], least = 4}, from = 3}}}}
-var gift := {id = "burger", price = 60, look = "Crate", say = "An iron plate. I sat on it.", stands = Vector3(1.1, 1.0, -0.4), makes = ["burger"]}
+var gift := {id = "burger", price = 130, look = "Crate", say = "An iron plate. I sat on it.", stands = Vector3(1.1, 1.0, -0.4), makes = ["burger"]}
 ```
 
 - `after = "pan"` or `after = ["pan", "manqal"]`: nobody brings it before the cart has those. `parts = ["Spit", "Shawarma"]` if it is more than the folder it stands in.
 - `foods = ["marinated_beef"]`: what lies in the pantry from then on. A new crate in the pantry has to come with somebody, or an empty cart never gets it; `rules.tscn` says which one was forgotten.
 - A new food that is meat, an egg, something green ... also belongs in `Judge.GROUPS`, or nobody who asks for meat counts it.
-- `id` is its word in the save: never change one that is out there. `look` is one of the bundles in `art/gifts.json`.
+- `id` is its word in the save: never change one that is out there. Nobody shall bring it any more: `gone = true`, and the line stays. `look` is one of the bundles in `art/gifts.json`.
 - A piece of the kitchen that wants to be remembered with a new version of the game has `keep()` and `kept(what)`.
 - Things have fixed numbers here: 39600 the jar, 39601 to 39639 what comes out of crates, 39640 and 39641 the bundles.
+
+## The rail
+Slips stand in a wooden rail along the counter's front edge, up to ten (`SPOTS`: the first five far apart, the others fill the gaps; when all are taken `_free_spot()` is -1 and nobody else may come).
+- `whose(place)`: whose slip a place on the counter is in front of, the nearest one wins. Whoever has eaten doesn't count.
+- With food in the hand that slip comes up a little (`Papers.offered`) and is before your eyes. Pointing at a slip itself, though it is out of reach, puts the food down before it (`goes_to`, asked by `kitchen.goes_to()`).
+- `kitchen.strips`: hands put nothing down in the rail.
 
 ## Somebody comes back for a dish
 A page of the notebook that can be cooked here today may be ordered again: by the kind of traveler who loved it, from the next day on, and more seldom by others who heard of it (`_known` in `wishes.gd`; `COMES_BACK`, `HAS_HEARD`, `NOT_AGAIN`). Only one at a time, all others stay loose words.
