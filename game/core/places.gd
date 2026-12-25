@@ -31,7 +31,7 @@ const GROUND := {
 	oven = {at = Vector2(3.88, 2.38), turn = -63.0, half = Vector2(0.73, 1.12), off = Vector2(0.0, -0.43), cook = Vector2(2.78, 2.94)},
 	split_wood = {at = Vector2(4.42, 3.42), turn = 27.0, half = Vector2(0.45, 0.26), cook = Vector2(3.95, 4.10)},
 	tower = {at = Vector2(4.90, 5.40), turn = 75.5, half = Vector2(0.35, 0.30), cook = Vector2(4.20, 5.22)},      # upright shawarma, its closed back to the bushes
-	big_pot = {at = Vector2(-2.95, 2.50), turn = 0.0, round = 0.63, cook = Vector2(-3.80, 2.02)},                 # the pot between you and the fire
+	big_pot = {at = Vector2(-2.95, 2.50), turn = 195.0, round = 0.63, cook = Vector2(-3.80, 2.02)},               # the pot between you and the fire; the mouth of its own fire looks to the cart
 	spit = {at = Vector2(-4.45, 4.65), turn = 127.0, half = Vector2(1.20, 0.45), cook = Vector2(-5.13, 5.16), helper = Vector2(-5.45, 3.33)},      # whole animals and lying shawarma. The wheel is at its own +x end
 	horse = {at = Vector2(-6.00, 1.75), turn = -75.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(-4.30, 1.68)},
 	chopping = {at = Vector2(-6.20, 6.40), turn = 0.0, round = 0.36, cook = Vector2(-5.45, 6.10)},

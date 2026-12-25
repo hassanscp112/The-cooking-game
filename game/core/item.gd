@@ -276,7 +276,7 @@ func one_of_many() -> bool:
 
 ## stands there open, so that something can go in
 func is_vessel() -> bool:
-	return card.solid[0].has("wall") and global_basis.y.y > 0.8 and kind != "ladle"
+	return card.solid[0].has("wall") and global_basis.y.y > 0.8 and not card.has("dips")
 
 
 # ---------------------------------------------------------------- in the hand

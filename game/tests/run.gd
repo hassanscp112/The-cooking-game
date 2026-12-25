@@ -607,7 +607,8 @@ func _a_player() -> void:
 			k.flat.walk = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1))
 			await wait(rng.randf_range(0.2, 0.8))
 			k.flat.walk = Vector2.ZERO
-		var it: Item = k.items[rng.randi() % k.items.size()]
+		var all := k.items.filter(func(x: Item) -> bool: return not x.kind.begins_with("big"))      # not the big pot over there: nothing there can fall off the cart
+		var it: Item = all[rng.randi() % all.size()]
 		if rng.randf() < 0.7:
 			await look(it, Vector3(0, 0.03, 0), rng.randf_range(0.08, 0.3))
 		else:
