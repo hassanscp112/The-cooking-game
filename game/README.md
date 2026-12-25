@@ -22,6 +22,9 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Throw what you hold | aim far away and click; the dot grows when it will land in a pot or a friend's hands | tap there |
 | Catch | an empty hand does it by itself | the same |
 | Shove a friend | aim at them with an empty hand and click | tap them |
+| Fish | take a rod, stand on the jetty, look at the water: hold, pull back, flick forward. When the float goes under, hold and pull. Let go when the rod creaks and the fish runs | the same with a finger; a finger that only wanders looks around |
+| With a fish on the line | aim at the bucket or the ground and click | tap there |
+| Pull a hood off | at a table, empty hand: hold on the hood and pull. A click only takes the fish | the same |
 | Menu | Esc | three lines, or the phone's back |
 | In the menus | point and click, or arrows and Enter, or a controller | tap |
 
@@ -43,6 +46,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - Things can come and go at any time: `Kitchen.make`, `Kitchen.vanish`. Never keep an Item, keep its number and ask `kitchen.thing(id)`. Scraps and whatever came out of a crate are gone when they lie on the ground, everything else hops home.
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
 - `dough/` flour, dough, bread and noodles: `dough.gd` is dough that keeps its shape and its amount, `bakery.gd` its tools, `input/jobs/knead.gd` and `roll_out.gd` the hands.
+- `fishing/` the pond: rods, hoods, fish that are alive, the old carp in its helmet (see Fishing below).
 - `core/net.gd` finding and joining: the same Wi-Fi and the internet at once. `core/doors.gd` makes one network of both, `core/far.gd` is Epic's service. `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
 - `day/` the clock, and who is heard in the forest (see Day and night below).
@@ -119,6 +123,10 @@ Its model is made by `../tools/table/make.py`.
     tests/two.sh                                             # two players, then compares their tables
     godot --headless --fixed-fps 60 res://dough/tests/run.tscn   # kneading, rolling, folding, also by finger, and what it costs
     dough/tests/two.sh                                       # two players on one dough
+    godot --headless --fixed-fps 60 res://fishing/tests/run.tscn # casting, bites, the bucket, the hood, the old carp alone, bait, a new rod, also by finger
+    tests/pond_two.sh                                        # three players at the pond, one comes late (run it alone)
+    PARTS="old alone slap fling" tests/pond_friends.sh       # two cooks and the old carp, one cook alone with it, a slap, a big fish flung to a friend
+    godot res://tests/tackle.tscn -- OUT_DIR                 # hoods, fish, float, bowl and helmet close up
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
     godot res://tests/menu_play.tscn -- OUT_DIR "word JOIN; press; release; wait 1; shot a"   # the same with the start and the menus
 
@@ -167,6 +175,16 @@ What stands still gets the sky, the sun and the fire from `look/evening.gdshader
 - Shapes and pictures: `python3 tools/art/tripod.py SCANS game/tripod` from the repo root. It prints how far from the middle the poles pass; that number must be `PASS` in `tripod.gd`, and its pole angles `TURN` must be the same in both files.
 - Sounds: `python3 tools/sound/tripod.py RECORDINGS`, sources in `tripod/sound/SOURCES.md`.
 - `tests/pot_two.sh`: two players see the same swing (run it alone). In tests, `OnTable.ladle(kitchen)` lays the ladle on the table first.
+
+### Fishing
+No fish ever shows a face. In the water it is a shadow with a tail (`shoal.gd`). It pushes its head into a little felt hood that hangs on the line where others have a hook, and the hood stays on until a cook pulls it off at a table: head and front come off with it, and what is left is a food of the seafood part.
+- `fishing.gd` the pond and everything one player tells the others: `tell(what, [...])` runs the same step on every device. `rod.gd` the rod, from the throw to the fish in the air; `line.gd` its line; `catch.gd` a fish out of the water; `bait_bowl.gd`, `hazel_stick.gd`, `used_hood.gd`. The hands are `input/jobs/fishing_*.gd`. Things that stand there have the numbers 6900 to 6909.
+- What bites comes from bait, hour and quiet, never from a draw: `LIKES`, `HOURS`, `SORTS` in `fishing.gd`. Any food in the bowl on the stump is bait. Food somebody has cooked well brings the old carp, and only two cooks get that one out: the second holds the first one round the waist.
+- How hard and how long each fish fights: `PUSH`, `TOW`, `LASTS` in `rod.gd`.
+- More rods: a `hazel_stick` (`kitchen.make`) in an empty fork, and three times round it with the cord. While nothing in the group "hazel" grows in the forest, all four rods are there from the start.
+- Who gives the pond: `water_at`, `touched` and the group "water" of `world/`, the jetty from `Clearing.camp()`. Rods, line, trunk and fish call `Mirror.shows`.
+- `HandJob.glass()`: what a finger does with a thing in the hand, "hand" (work at once), "look", or "pull". `HandJob.walks()`: a job that takes you there by itself.
+- Shapes and picture: `python3 tools/art/fishing.py SCANS game/fishing/art` from the repo root; the fish themselves are the seafood part's. Sounds: `python3 tools/sound/fishing.py RECORDINGS`, sources in `fishing/sound/SOURCES.md`.
 
 ### Day and night
 A day lasts 20 minutes: morning 4, day 6, evening 7, night 3 (`PARTS` in `day/day.gd`). The host's clock counts, friends follow it.

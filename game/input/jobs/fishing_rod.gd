@@ -26,6 +26,13 @@ func title() -> String:
 	return _title
 
 
+func motion() -> String:
+	match _title:
+		"cast", "swing": return "fro"
+		"pull": return "down" if rod and (rod.state == FishingRod.FISH or rod.bite > 0.0) else ""      # not while nothing bites
+	return ""
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	rod = held as FishingRod
 	if rod == null or rod.fishing == null or rod.fishing.shoal == null:

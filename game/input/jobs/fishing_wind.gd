@@ -15,6 +15,10 @@ func title() -> String:
 	return "wind"
 
 
+func motion() -> String:
+	return "round"
+
+
 func fits(held: Item, _hit: Dictionary) -> Item:
 	if held:
 		return null

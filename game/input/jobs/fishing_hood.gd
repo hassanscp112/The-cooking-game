@@ -19,6 +19,10 @@ func title() -> String:
 	return "unhood"
 
 
+func motion() -> String:
+	return "side"
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held or hit.is_empty() or not hit.collider is Catch:
 		return null

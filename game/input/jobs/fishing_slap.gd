@@ -16,6 +16,10 @@ func title() -> String:
 	return "slap"
 
 
+func motion() -> String:
+	return "out"
+
+
 func fits(held: Item, _hit: Dictionary) -> Item:
 	_fish = held as Catch
 	return _fish if _fish and f._friend(REACH) else null

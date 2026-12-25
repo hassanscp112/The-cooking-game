@@ -12,6 +12,10 @@ func title() -> String:
 	return "hold on"
 
 
+func motion() -> String:
+	return "down"
+
+
 func fits(held: Item, _hit: Dictionary) -> Item:
 	if held:
 		return null
