@@ -6,7 +6,7 @@ var g: Gather
 
 func _tests() -> Array[Callable]:
 	g = k.get_node("Gather")
-	return [_grows, _bare_hand, _wear, _pick, _click_one, _full, _tip, _put_in, _hang, _from_hook, _ground, _swap, _late, _truffle, _walnuts, _over_again]
+	return [_grows, _bare_hand, _wear, _pick, _click_one, _full, _tip, _put_in, _hang, _from_hook, _ground, _swap, _late, _truffle, _walnuts, _strew, _over_again]
 
 
 func mine() -> Trug:
@@ -291,6 +291,48 @@ func _late() -> void:
 	check("(it grew again)", left_in(patch("mint")) != n)
 	g.unpack(all)
 	check("and the same plants gone", left_in(patch("mint")) == n, [n, left_in(patch("mint"))])
+
+
+func _strew() -> void:
+	k.my_cook().place = Vector2(0.0, -1.1)
+	var tilts := {}
+	for what: String in ["thyme", "sumac", "mint"]:
+		var one := k.make(what, k.new_id(), Transform3D(Basis(), Vector3(-0.25, Kitchen.TOP + 0.06, -0.62)))
+		await wait(0.5)
+		await look(one.global_position)
+		await press()
+		await wait(0.6)
+		tilts[what] = [f.hand().held == one, snappedf(acos(one.global_basis.y.y), 0.01), f.hand().held.kind if f.hand().held else ""]
+		if what != "mint":
+			k.vanish(one)
+	check("carried upright", tilts.values().all(func(e: Array) -> bool: return e[0] and e[1] < 0.78), tilts)
+	var it: Item = f.hand().held
+	if it == null:
+		return
+	var strew := k.get_node("Strew") as Strew
+	check("nothing falls while you only carry it", f.hand().held == it and strew.falls.is_empty(), [f.hand().held, strew.falls])
+	var pot: Item
+	for i in k.items:
+		if i.kind == "pot":
+			pot = i
+	k.my_cook().place = Vector2(pot.global_position.x, -1.0)
+	await look(pot.global_position + Vector3.UP * 0.1)
+	check("over the pot its leaves can be strewn", f.job == "strew", f.job)
+	var had := left_of(it)
+	var number := it.id
+	await press(1.5)
+	await wait(0.5)
+	await calm()
+	check("some leaves have gone into the soup", is_instance_valid(it) and left_of(it) < had - 1.0 and left_of(it) > 0.0, left_of(it) if is_instance_valid(it) else -1)
+	check("and it got thinner", is_instance_valid(it) and it.skin.scale.x < 0.99)
+	await press(6.0)
+	await wait(0.5)
+	await calm()
+	check("until all of them have", f.hand().held == null and k.thing(number) == null, f.hand().held)
+
+
+func left_of(it: Item) -> float:
+	return g.strews(it).left
 
 
 func _over_again() -> void:

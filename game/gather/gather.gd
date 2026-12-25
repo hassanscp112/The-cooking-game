@@ -8,8 +8,8 @@ extends Acts
 const FILE := "res://gather/gather.glb"
 const PAINT := "res://gather/gather.png"
 const SHAPES := preload("res://gather/shapes.gd")
-const TRUGS := [39910, 39911]                # their numbers, the same for everybody; nobody else gives these away
-const HOOKS := [[Vector3(1.575, 1.42, -0.63), 90.0], [Vector3(-1.575, 1.42, -0.63), -90.0]]      # outside on the two posts on the cooks' side
+const TRUGS := [39510, 39511]                # their numbers, the same for everybody; nobody else gives these away
+const HOOKS := [[Vector3(1.575, 1.42, -0.63), 90.0], [Vector3(1.575, 1.42, 0.63), 90.0]]      # outside on the two posts at the end where no tea is made
 const PEG := 0.232                           # so far out on its hook a basket hangs
 const REACH := 0.17                          # a plant counts as aimed at when it is this near to the line of sight, metres
 
@@ -22,7 +22,7 @@ const HERE := [
 const NAMES := {"dip": "chanterelle", "garlic": "wild_garlic"}       # what the map calls it
 const TRUNK := {at = Vector2(-10.9, 7.9), spots = [Vector3(-9.6, 9.0, 0), Vector3(-9.95, 8.6, 0), Vector3(-10.3, 8.25, 0), Vector3(-10.7, 7.9, 0), Vector3(-11.05, 7.5, 0), Vector3(-11.4, 7.1, 0)]}      # the big fallen trunk beside the camp
 
-const LIFT := {"Wild_Mint": 0.85, "Wild_Wild_Garlic": 0.85, "Wild_Sorrel": 0.72, "Sumac_Bush": 0.85, "Clods": 0.62, "Mound": 0.50}
+const LIFT := {"Wild_Mint": 0.85, "Wild_Wild_Garlic": 0.85, "Wild_Sorrel": 0.60, "Sumac_Bush": 0.85, "Clods": 0.62, "Mound": 0.50}
 
 ## on the trunks the storm has blown over
 const STORM := {at = Vector2(24.4, -6.0), spots = [Vector3(21.9, -7.9, 0), Vector3(22.9, -7.3, 0), Vector3(25.8, -5.3, 0), Vector3(26.9, -6.0, 0), Vector3(23.0, -3.7, 0), Vector3(24.6, -2.6, 0), Vector3(26.8, -2.6, 0)]}
@@ -594,6 +594,45 @@ func _exit_tree() -> void:
 
 
 # ---------------------------------------------------------------- friends who come later
+
+# ---------------------------------------------------------------- strewing the leaves of a bunch, see strew/strew.gd
+
+## what hangs on a bunch, in grams, and how it falls
+const LEAVES := {
+	mint = {dry = "mint", grain = "leaf", pinch = 4.0, dust = Color(0.20, 0.42, 0.14), grams = 14.0},
+	thyme = {dry = "thyme", grain = "leaf", pinch = 2.0, dust = Color(0.36, 0.47, 0.26), grams = 9.0},
+	sumac = {dry = "sumac", grain = "powder", pinch = 2.0, dust = Color(0.52, 0.11, 0.12), grams = 10.0},
+}
+
+
+func strews(it: Item) -> Dictionary:
+	if not LEAVES.has(it.kind) or it is Food and it.cuts > 0:
+		return {}
+	var l: Dictionary = LEAVES[it.kind].duplicate()
+	l.left = float(it.get_meta("leaves", l.grams))
+	return l
+
+
+func strewed(it: Item, grams: float) -> void:
+	if not LEAVES.has(it.kind):
+		return
+	var all: float = LEAVES[it.kind].grams
+	var was: float = it.get_meta("leaves", all)
+	it.set_meta("leaves", was - grams)
+	if was - grams <= 0.001:
+		kitchen.vanish.call_deferred(it)
+	elif ceili(was / all * 6.0) != ceili((was - grams) / all * 6.0):
+		act("thin", [it.id, was - grams])
+
+
+## a bunch has only so many leaves left: it gets thinner
+func _do_thin(_who: int, id: int, left: float) -> void:
+	var it := kitchen.thing(id)
+	if it and LEAVES.has(it.kind):
+		it.set_meta("leaves", left)
+		var s := lerpf(0.45, 1.0, clampf(left / LEAVES[it.kind].grams, 0.0, 1.0))
+		it.skin.scale = Vector3(s, s, 1) if it.kind != "sumac" else Vector3(s, 1, s)
+
 
 func pack() -> Dictionary:
 	return {day = day, all = patches.map(func(p: WildPatch) -> Array: return [p.there, p.open, p.shakes])}

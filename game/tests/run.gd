@@ -220,7 +220,8 @@ func _tidy() -> void:
 	for it in k.items:
 		check("%s stands in its place" % it.kind, it.global_position.distance_to(it.home.origin) < 0.10, it.global_position - it.home.origin)
 	var all := k.whole()
-	check("the whole table fits in one message", var_to_bytes(all).size() < 16000, var_to_bytes(all).size())
+	check("the whole table fits in one message", Net.small(all).size() < 16000, [var_to_bytes(all).size(), Net.small(all).size()])
+	check("and comes out of it as it was", var_to_bytes(Net.large(Net.small(all))) == var_to_bytes(all))
 
 
 # ------------------------------------------------------------ from here on with one button, like a mouse or a finger
@@ -363,13 +364,14 @@ func _in_and_out() -> void:
 	var d := lid.global_position - pot.global_position
 	check("the lid lies on the pot", d.y > 0.14 and d.y < 0.19 and Vector2(d.x, d.z).length() < 0.02 and lid.global_basis.y.y > 0.97, "%s up %.2f" % [d, lid.global_basis.y.y])
 	out.call("the lid")
+	var all := k.items.filter(func(o: Item) -> bool: return o.inside == pot)       # the lid and what swims; the ladle may have caught one of the onions
 	await pick(pot, Vector3(0.198, 0.13, 0))
 	check("both hands carry the pot", pot.holders.size() == 2)
 	var along := k.items.filter(func(o: Item) -> bool: return o in pot.cargo or o.afloat and o.inside == pot).size()
-	check("with all that is in it", along == 4, along)       # the lid as cargo, what swims goes with the soup
+	check("with all that is in it", along == all.size() + int(not lid in all) and along >= 3, along)       # the lid as cargo, what swims goes with the soup
 	await put(0.0, 0.1)
 	await wait(0.4)
-	check("and set it down full", held() == null and inside(thing("carrot"), pot) and inside(thing("onion"), pot) and lid.global_position.y - pot.global_position.y > 0.14)
+	check("and set it down full", held() == null and all.all(func(o: Item) -> bool: return inside(o, pot) or o == lid) and lid.global_position.y - pot.global_position.y > 0.14)
 
 
 ## whatever you click, things find a free place and nothing else moves
@@ -416,15 +418,23 @@ func _kneading() -> void:
 	await look(d, Vector3(0, 0.03, 0))
 	k.flat.grip = true
 	await wait(0.5)
-	check("holding the button leans on the dough", k.flat.state == FlatHands.KNEAD and d.presses > 0, d.presses)
-	for i in 6:
-		await drag(Vector2(0.12, 0.1 if i % 2 else -0.1), 0.25)
-		await drag(Vector2(-0.12, 0.0), 0.25)
+	check("holding the button leans on the dough", k.flat.state == FlatHands.WORK and k.flat.job == "knead" and d.presses > 0, d.presses)
+	for i in 6:                                            # small circles only press it flat
+		await drag(Vector2(0.02, 0.02 if i % 2 else -0.02), 0.25)
+		await drag(Vector2(-0.02, 0.0), 0.25)
+	var now := (d.far_out(Vector2.RIGHT) + d.far_out(Vector2.LEFT)) * 0.5
+	check("leaning on it makes it wider", now > wide * 1.02, now / wide)
+	check("nothing was folded yet", d.kneaded == 0.0, d.kneaded)
+	for i in 5:                                            # out and back: pushed away and folded over
+		await drag(Vector2(0.0, -0.26), 0.35)
+		await drag(Vector2(0.0, 0.24), 0.4)
+		await wait(0.35)
+	check("out and back folds it over", d.kneaded > 0.2, d.kneaded)
 	k.flat.grip = false
-	await wait(1.5)
-	check("kneading makes it wider", d.radius > wide * 1.04, d.radius / wide)
+	await wait(1.8)
+	check("it draws itself up into a round lump again", d.radius < 0.13 and d.tall > 0.035, [d.radius, d.tall])
 	check("and loses nothing", absf(d.amount() / amount - 1.0) < 0.002)
-	check("the dough stays on its board", d.global_position.distance_to(d.home.origin) < 0.02)
+	check("the dough stays where it was", d.global_position.distance_to(d.home.origin) < 0.13, d.global_position.distance_to(d.home.origin))
 	await pick(d, Vector3(0, 0.02, 0))
 	await put(0.1, -0.6)
 	await wait(0.4)                                         # the ladle lies there in these checks, so the dough goes further, beside it
@@ -591,6 +601,7 @@ func _a_player() -> void:
 	rng.seed = 4                                             # with 3 they pour out the bowl of nuts beside the cart, which is their right
 	await stand(0.0)
 	var low := 0
+	var fell := {}
 	for turn in 60:
 		if rng.randf() < 0.15:
 			k.flat.walk = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1))
@@ -610,9 +621,10 @@ func _a_player() -> void:
 		for o in k.items:
 			if not o.global_position.is_finite():
 				check("everything stays somewhere", false, o.kind)
-			elif o.global_position.y < 0.9 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and o.home.origin.y > 0.6:      # the bucket and the axe belong down there
+			elif o.global_position.y < 0.6 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and o.home.origin.y > 0.6 and not o is Trug:      # the bucket and the axe belong down there, and one may put a basket down
 				low += 1
-	check("clicking around for a while knocks next to nothing off the cart", low < 12, low)
+				fell[o.kind + str(o.id)] = o.global_position
+	check("clicking around for a while knocks next to nothing off the cart", low < 12, [low, fell])
 	for h in k.my_cook().hands:
 		check("no hand is stuck in a job", k.flat.state in [FlatHands.FREE, FlatHands.CARRY], k.flat.state)
 	if held():

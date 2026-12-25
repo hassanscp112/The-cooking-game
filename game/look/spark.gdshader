@@ -13,7 +13,7 @@ void vertex() {
 	w.x += sin(life * 9.0 + s) * 0.07 * life + life * life * 0.35;
 	w.y += life * (1.1 + 1.5 * a);
 	vec4 v = VIEW_MATRIX * vec4(w, 1.0);
-	v.xy += VERTEX.xy * (1.0 - life * 0.5);
+	v.xy += VERTEX.xy * (1.0 - life * 0.5) * smoothstep(0.0, 1.5, -v.z);       // right before your eyes it is still only a spark
 	POSITION = PROJECTION_MATRIX * v;
 }
 

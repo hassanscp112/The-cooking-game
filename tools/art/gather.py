@@ -252,6 +252,17 @@ def leaf(L, prof, fold=.25, thick=.0009, curl=0., twist=0.):
     for i in range(1, len(prof) - 1):
         lift[i, 0::2, 1] += 0
     b.w = np.repeat([min(max(s, 0), 1) for s, _ in prof], 5)
+    if prof[0][0] > prof[1][0]:                                                         # two lobes that reach back past the stalk
+        z = -(prof[0][0] + .012) * L
+        for c in (1, 3):                                                                # level with what follows: a knife finds no fold in it
+            ys = []
+            for e in (0, 2):
+                q, u, v = lift[1, e], lift[2, e] - lift[1, e], lift[2, c] - lift[1, e]
+                m = np.cross(u, v)
+                ys.append(q[1] - (m[0] * (0 - q[0]) + m[2] * (z - q[2])) / m[1])
+            lift[1, c] = [0, np.mean(ys), z]
+        lift[0] = [0, (lift[1, 1, 1] + lift[1, 3, 1]) / 2, -prof[0][0] * L]
+        b.w.reshape(len(prof), 5)[1, 1::2] = prof[0][0] + .012
     return b
 
 
@@ -263,6 +274,9 @@ def sheet(L, prof, fold=.25, curl=0.):
         P.append([(-w * L, y, -s * L), (0, y - fold * w * L, -s * L), (w * L, y, -s * L)])
         U.append([(.5, s), (.25, s), (0., s)])
     P, U = np.array(P), np.array(U)
+    if prof[0][0] > prof[1][0]:
+        P[1, 1, 2] = -(prof[0][0] + .012) * L
+        U[1, 1, 1] = prof[0][0] + .012
     t = []
     for i in range(len(P) - 1):
         for j in range(2):
