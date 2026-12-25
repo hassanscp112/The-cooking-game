@@ -82,11 +82,11 @@
   {"name": "pantry", "at": [-3.48, -0.42], "half": [0.72, 0.36], "turn": 90},
   {"name": "stove", "at": [-2.56, -2.74], "half": [0.35, 0.35], "turn": 0},
   {"name": "tannour", "at": [3.46, 0.86], "half": [0.42, 0.42], "turn": 0},
-  {"name": "oven", "at": [4.35, 2.12], "half": [1.10, 0.50], "turn": 28},
+  {"name": "oven", "at": [4.26, 2.19], "half": [1.12, 0.73], "turn": 27},
   {"name": "wood", "at": [4.42, 3.42], "half": [0.30, 0.38], "turn": 27},
   {"name": "our horse", "at": [-5.40, 1.62], "half": [1.15, 0.40], "turn": 16.7},
   {"name": "guest horse", "at": [4.60, 7.80], "half": [1.00, 0.90], "turn": 0},
-  {"name": "gifts", "at": [-3.30, 7.00], "half": [0.80, 0.45], "turn": 0}
+  {"name": "gifts", "at": [-3.30, 7.00], "half": [1.15, 0.50], "turn": 12}
  ],
  "windfall": [{"from": [20.6, -9.6], "to": [28.6, -4.2], "thick": 0.86}, {"from": [22.0, -5.0], "to": [29.0, -0.4], "thick": 0.70}, {"from": [25.4, -11.0], "to": [31.0, -7.2], "thick": 0.60}],
  "stumps_note": "x, z, how thick, how tall",
