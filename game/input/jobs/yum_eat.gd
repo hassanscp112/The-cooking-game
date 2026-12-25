@@ -165,7 +165,7 @@ func begin(on: Item, _at: Vector3) -> void:
 		_colour = d.get("colour", _colour)
 	if _how == "bite":
 		var s := Ware.shape(on)
-		var b := _lie(s.to - s.from, s.up, _out())
+		var b := _lie(s.to - s.from, s.up, _out(), _sky())
 		var side := f.hand().side
 		var k := f.cook.kitchen
 		if on.card.has("palm"):                                    # the fingers go across before the mouth, so that the elbow hangs down
@@ -205,11 +205,16 @@ func _out() -> Vector3:
 	return (to + (-c.gaze().z if c else Vector3.ZERO) * 0.5).normalized()
 
 
+## its upper side is turned to your own eyes, wherever you look
+func _sky() -> Vector3:
+	return Vector3.UP if _feeds() else f.cook.gaze() * Vector3(0, 0.80, 0.60)
+
+
 ## turned so that `along` in the thing goes out from the mouth and `up` looks up
-static func _lie(along: Vector3, up: Vector3, out: Vector3) -> Basis:
+static func _lie(along: Vector3, up: Vector3, out: Vector3, sky := Vector3.UP) -> Basis:
 	var a := along.normalized()
 	var u := (up - a * up.dot(a)).normalized()
-	var w := (Vector3.UP - out * out.y).normalized()
+	var w := (sky - out * out.dot(sky)).normalized()
 	return Basis(out, w, out.cross(w)) * Basis(a, u, a.cross(u)).transposed()
 
 
@@ -261,9 +266,11 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 ## to the mouth, a bite, and away again so that one sees what is left
 func _biting(it: Item, end: Vector3, along: Vector3, up: Vector3) -> Transform3D:
 	var out := _out()
-	var b := _lie(along, up, out)
+	var b := _lie(along, up, out, _sky())
 	var away := 1.0 - smoothstep(0.04, AT[_how] - 0.04, _c) + smoothstep(AT[_how] + 0.06, AT[_how] + 0.34, _c)
 	var show := Vector3.ZERO if _feeds() else f.cook.gaze() * Vector3(0.02 * f.hand().side, 0.02, -0.20)
+	if it.card.has("palm") and it.wide() > 0.12:                  # a big soft bread hangs down over the hand
+		show += f.cook.gaze() * Vector3(0, 0.08, -0.04) if not _feeds() else Vector3.ZERO
 	return Transform3D(b, _mouth() + (show if not _feeds() else out * 0.14) * away - b * end)
 
 
@@ -321,7 +328,15 @@ func _now(it: Item) -> void:
 				slice *= 1.3
 			if span.y - span.x > slice * 2.2:
 				var at := it.global_transform * (it.shapes_middle() + _end * (span.x + slice))
+				var was := (it as Food).volume()
 				piece = k.get_node("Cuts").part(it as Food, it.global_basis * _end, at)
+				for more in 3:                                        # only the thin tail of a fish, the tip of an onion: that is no bite yet
+					if piece == null or (it as Food).volume() < was * 0.93:
+						break
+					y.act("gone", [piece.id])
+					k.vanish(piece)
+					at += it.global_basis * _end * slice * 0.6
+					piece = k.get_node("Cuts").part(it as Food, it.global_basis * _end, at)
 			var gone: Item = piece if piece else it
 			y.act("gone", [gone.id])
 			k.vanish(gone)

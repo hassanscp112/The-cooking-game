@@ -269,9 +269,11 @@ func way(it: Item) -> String:
 	if it == null or it.shelved or it.card.has("two"):
 		return ""
 	if it is Food:
-		if it.on_body:
+		if it.on_body or it.kind in HARD:
 			return ""
 		return "pop" if small(it) else "chunk"
+	if it.kind in POPS:
+		return "pop"
 	if not Ware.can(it) or Feast.is_for(it):
 		return ""
 	var how: String = Ware.of(it).how
@@ -283,6 +285,10 @@ func way(it: Item) -> String:
 	if how == "sip" and wet(it):
 		return "sip"
 	return "scoop" if not g.food_in(it).is_empty() else ""
+
+
+const HARD := ["bone", "chicken_bone", "pomegranate_rind"]
+const POPS := ["walnut", "soft_egg"]      # small foods that are never cut
 
 
 func small(it: Food) -> bool:

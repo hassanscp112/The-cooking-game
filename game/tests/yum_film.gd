@@ -45,7 +45,7 @@ func _look_there(at: Callable) -> void:
 
 
 func _fill(it: Item, ml: float) -> void:
-	main.kitchen.get_node("Liquids").brews[it.id] = Brew.new({"water": ml * 0.8, "beetroot": ml * 0.2, "~salt": 2.0}, 58.0)
+	main.kitchen.get_node("Liquids").brews[it.id] = Brew.new({"water": ml * 0.8, "carrot": ml * 0.2, "~salt": 2.0}, 58.0)
 
 
 func _do(c: String) -> void:

@@ -16,7 +16,7 @@ func _ready() -> void:
 	c = k.my_cook()
 	await wait(0.3)
 	var only := OS.get_cmdline_user_args()
-	for t: Callable in [_sit, _beside_a_traveler, _between_cooks, _bread, _click_throws, _on_the_log, _carrot, _small_piece, _bowl, _plate, _raw, _at_the_table, _friend_eats, _friends_plate, _cups, _late]:
+	for t: Callable in [_sit, _beside_a_traveler, _between_cooks, _bread, _click_throws, _on_the_log, _carrot, _small_piece, _bowl, _plate, _raw, _at_the_table, _friend_eats, _friends_plate, _cups, _late, _all_1, _all_2, _all_3, _all_4]:
 		if only and String(t.get_method()) not in only:
 			continue
 		await t.call()
@@ -315,3 +315,51 @@ func _late() -> void:
 	y.unpack(w)
 	await wait(0.1)
 	check("a late friend sees who sits", y.sits_here(k.cooks[77]))
+
+
+## every food there is: can one bite into it, and is there less of it then?
+func _all_1() -> void: await _all(0)
+func _all_2() -> void: await _all(1)
+func _all_3() -> void: await _all(2)
+func _all_4() -> void: await _all(3)
+
+
+func _all(part: int) -> void:
+	await to(0.6, 2.2, SKY)
+	var not_so := []
+	var how := {}
+	var kinds := Cards.all.keys().filter(func(q: String) -> bool: return Cards.all[q].get("food", false) or Cards.all[q].get("goes_in", false) or Cards.all[q].has("eaten") or Foods.has(q))
+	kinds.sort()
+	for i in range(part, kinds.size(), 4):
+		var kind: String = kinds[i]
+		var it := k.make(kind, k.new_id(), Transform3D(Basis(), Vector3(0.6, 1.2, 2.6)))
+		var w := y.way(it)
+		how[w] = how.get(w, []) + [kind]
+		if w == "" or it.card.has("two"):
+			k.vanish(it)
+			continue
+		hold(c.hands[0], it)
+		await wait(0.35)
+		var id := it.id
+		var was: float = it.volume() if it is Food else 0.0
+		await look_at_place(func() -> Vector3: return SKY, 0.1)
+		if f.job != "eat":
+			not_so.append([kind, w, f.job])
+		else:
+			f.grip = true
+			await wait(0.5)
+			f.grip = false
+			await wait(0.35)
+			var left: Item = k.thing(id)
+			if left and Ware.eaten(left) < 0.05 and not (left is Food and left.volume() < was * 0.97):
+				not_so.append([kind, w, "nothing gone", left.volume() / maxf(was, 1e-9) if left is Food else 0.0, f.job, y.heard])
+			if left and left != held():
+				not_so.append([kind, w, "not in the hand any more"])
+		for h in c.hands:
+			k.release(h)
+		if k.thing(id):
+			k.vanish(k.thing(id))
+		await wait(0.2)
+	for w: String in how:
+		print("WAY ", w if w else "none", ": ", " ".join(how[w]))
+	check("every food can be eaten (%d)" % part, not_so.is_empty(), not_so)
