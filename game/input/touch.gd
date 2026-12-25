@@ -21,6 +21,7 @@ var _at := Vector2.ZERO
 var _since := 0.0
 var _far := 0.0
 var _mate := false               # it came down on a friend: a tap shoves them, a drag only looks around
+var _shy := false                # or on something only a tap starts, see HandJob.glass
 var _new := false                # the hand's finger came down after the last frame
 var _tap := 0                    # frames left of a tap that is being played out
 
@@ -71,12 +72,15 @@ func _down(i: int, p: Vector2) -> void:
 		flat._see()
 		# a thing, or the pot that fits what you hold: the finger is the hand
 		_mate = flat.job == "shove"
-		if (not full and flat.job != "" and not _mate) or (full and (flat.job in ["pour", "stir"] or flat._job)):
+		_shy = flat._job != null and flat._job.glass() != "hand"
+		if not _shy and ((not full and flat.job != "" and not _mate) or (full and (flat.job in ["pour", "stir"] or flat._job))):
 			_hand = i
 			_at = p
 			_new = true
 			flat.grip = true
 			return
+	else:
+		_shy = false
 	if _look < 0:
 		_look = i
 		_from = p
@@ -97,7 +101,7 @@ func _up(i: int) -> void:
 		hud.stick(Vector2.ZERO)
 	elif i == _look:
 		_look = -1
-		if _since < TAP and _far < STILL and (flat.hand().held or _mate):   # a tap with something in the hand: put it there, or throw it
+		if _since < TAP and _far < STILL and (flat.hand().held or _mate or _shy):   # a tap with something in the hand: put it there, or throw it
 			_at = _from
 			_tap = 3
 
@@ -113,7 +117,7 @@ func _process(dt: float) -> void:
 	flat.fat = 0.040
 	flat.hover = false
 	# held still for a moment, a finger with something in the hand carries it around over the table
-	if _look >= 0 and _hand < 0 and _since > TAP and _far < STILL and flat.state == FlatHands.CARRY:
+	if _look >= 0 and _hand < 0 and _since > TAP and _far < STILL and (flat.state == FlatHands.CARRY or _shy and flat.state == FlatHands.FREE):
 		_hand = _look
 		_look = -1
 		_at = _from

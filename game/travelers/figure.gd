@@ -4,21 +4,21 @@ class_name Figure
 
 const KINDS := {
 	"wanderer": {file = "wanderer", carries = false, face = SLIM, face_wide = 0.168, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
-	"lantern": {file = "lantern", face = SLIM, face_wide = 0.16, arms = 0.11, back = 0.15, skirt = 0.17, thigh = 0.1, lap = 0.105, bottom = 0.095, pace = 0.8, stoop = 0.14},
-	"sleeper": {file = "sleeper", sleepy = 0.35, face = SLIM, face_wide = 0.176, arms = 0.12, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1, pace = 0.74, tired = 1.5},
+	"lantern": {file = "lantern", behind = 0.115, face = SLIM, face_wide = 0.16, arms = 0.11, back = 0.15, skirt = 0.17, thigh = 0.1, lap = 0.105, bottom = 0.095, pace = 0.8, stoop = 0.14},
+	"sleeper": {file = "sleeper", behind = 0.2, sleepy = 0.35, face = SLIM, face_wide = 0.176, arms = 0.12, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1, pace = 0.74, tired = 1.5},
 	"door": {file = "door", carries = false, face = SLIM, face_wide = 0.176, arms = 0.13, back = 0.165, skirt = 0.19, thigh = 0.12, lap = 0.17, bottom = 0.1},
-	"nest": {file = "nest", face = SLIM, face_wide = 0.178, arms = 0.13, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1, pace = 0.72, tired = 0.4},
+	"nest": {file = "nest", behind = 0.21, face = SLIM, face_wide = 0.178, arms = 0.13, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1, pace = 0.72, tired = 0.4},
 	# the players themselves, seats 0 to 3, without arms (tools/travelers/hooded/cooks.py). They never come as guests: see travelers()
 	"cook_0": {file = "cook_0", cook = true, face = SLIM, face_wide = 0.172, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
 	"cook_1": {file = "cook_1", cook = true, face = SLIM, face_wide = 0.172, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
 	"cook_2": {file = "cook_2", cook = true, face = SLIM, face_wide = 0.172, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
 	"cook_3": {file = "cook_3", cook = true, face = SLIM, face_wide = 0.172, arms = 0.12, back = 0.165, skirt = 0.18, thigh = 0.115, lap = 0.115, bottom = 0.1},
 	# no hood, they bring their own place for the face: tools/travelers/faceless/
-	"knight": {file = "knight", faces = "faces_knight", pace = 0.62, tired = 0.6, belly = 0.03, arms = 0.16, back = 0.18, skirt = 0.20, thigh = 0.125, lap = 0.125, bottom = 0.105},
-	"squire": {file = "squire", pace = 1.0, belly = 0.05, arms = 0.17, back = 0.18, skirt = 0.20, thigh = 0.11, lap = 0.11, bottom = 0.10, visor = 0.0, visor_falls = -1.3},
+	"knight": {file = "knight", behind = 0.128, faces = "faces_knight", pace = 0.62, tired = 0.6, belly = 0.03, arms = 0.16, back = 0.18, skirt = 0.20, thigh = 0.125, lap = 0.125, bottom = 0.105},
+	"squire": {file = "squire", behind = 0.145, pace = 1.0, belly = 0.05, arms = 0.17, back = 0.18, skirt = 0.20, thigh = 0.11, lap = 0.11, bottom = 0.10, visor = 0.0, visor_falls = -1.3},
 	"soldier": {file = "soldier", tired = 0.9, arms = 0.13, back = 0.17, skirt = 0.18, thigh = 0.115, lap = 0.12, bottom = 0.10, carries = false},
-	"beekeeper": {file = "beekeeper", arms = 0.16, back = 0.18, skirt = 0.21, thigh = 0.125, lap = 0.145, bottom = 0.105},
-	"hatter": {file = "hatter", tired = 0.5, belly = 0.05, arms = 0.17, back = 0.19, skirt = 0.23, thigh = 0.13, lap = 0.165, bottom = 0.105},
+	"beekeeper": {file = "beekeeper", behind = 0.14, arms = 0.16, back = 0.18, skirt = 0.21, thigh = 0.125, lap = 0.145, bottom = 0.105},
+	"hatter": {file = "hatter", behind = 0.18, tired = 0.5, belly = 0.05, arms = 0.17, back = 0.19, skirt = 0.23, thigh = 0.13, lap = 0.165, bottom = 0.105},
 }
 const SLIM := Transform3D(Basis(Vector3(1, 0, 0), 0.10), Vector3(0, 0.110, -0.112))      # the face in a hood of the usual size (tailor.py)
 ## what a kind may say about itself, and what counts when it says nothing (metres)
@@ -36,6 +36,7 @@ const USUAL := {
 	stoop = 0.0,                   # too tall for the cart's roof: bends its knees so much under it
 	lap = 0.140,                   # wrists above the knee joints when its hands rest there
 	back = 0.185,                  # how far the cloak stays off the middle of the body,
+	behind = 0.15,                 # its back without the cloak, from the chest's joint: there a bundle leans
 	skirt = 0.205,                 # of the skirt when it stands,
 	thigh = 0.150,                 # and of the thighs
 	helm = 0.10,                   # a helmet is lifted so high for drinking, a hand's width,

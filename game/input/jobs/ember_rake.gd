@@ -69,7 +69,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			if _t > 0.34:
 				_state = PULL
 				_t = 0.0
-				Sfx.play("scrape", fire.way(0.0), 0.4)
+				Sfx.play("dig", fire.way(0.0), 0.5, 0.85)
 			return t
 		PULL:
 			var by := drag.y * 1.9 + (dt * 2.2 if _own else 0.0)

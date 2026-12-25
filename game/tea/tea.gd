@@ -520,12 +520,14 @@ func _hear_sugar(news: Dictionary) -> void:
 			sugar.erase(id)
 
 
+## for a friend who comes later, and for the next evening at the same cart
 func pack() -> Dictionary:
-	return {sugar = sugar.duplicate()}
+	return {sugar = sugar.duplicate(), steeps = steeps.duplicate(true)}
 
 
 func unpack(w: Dictionary) -> void:
 	sugar = w.get("sugar", {}).duplicate()
+	steeps = w.get("steeps", {}).duplicate(true)
 
 
 ## everything back to the start; only the host is asked

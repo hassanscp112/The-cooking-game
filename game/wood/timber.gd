@@ -197,7 +197,7 @@ func arrays(mid: Vector2) -> Array:
 	var uv := PackedVector2Array()
 	var col := PackedColorArray()
 	var ix := PackedInt32Array()
-	var rows := 3 if twig else ROWS
+	var rows := 4 if twig else ROWS
 	var top := PackedVector2Array()                          # the outline at both ends, with everything that sticks out
 	var low := PackedVector2Array()
 	var count := out.size()
@@ -232,6 +232,8 @@ func arrays(mid: Vector2) -> Array:
 					if k > 0 and k < parts:
 						off += _torn(c, at.dot(dir), y, number)
 				at += off
+				if twig:                                       # grown crooked, and thinner towards its tip
+					at = at * lerpf(0.62, 1.0, float(r) / rows) + _sway(y)
 				if r == 0 and k < parts:
 					top.append(at)
 				if r == rows and k < parts:
@@ -275,6 +277,23 @@ func arrays(mid: Vector2) -> Array:
 				ix.append_array([first + tri[k], first + tri[k + 1], first + tri[k + 2]])
 			else:
 				ix.append_array([first + tri[k], first + tri[k + 2], first + tri[k + 1]])
+	if twig:                                                 # where a side branch broke off
+		var a := log * 1.9
+		var y := half * 0.5 * sin(log * 1.3)
+		var o := Vector2.from_angle(a)
+		var foot := _sway(y) - mid
+		for k in 3:
+			var first := v.size()
+			for e in 2:
+				var g := TAU * (k + e) / 3.0
+				v.append(Vector3(foot.x, y, foot.y) + Vector3(-o.y * cos(g), sin(g) * 1.6, o.x * cos(g)) * thick * 0.55)
+			v.append(Vector3(foot.x + o.x * thick * 3.6, y + thick * 3.2, foot.y + o.y * thick * 3.6))
+			var out_n := (v[first + 1] - v[first]).cross(v[first + 2] - v[first]).normalized()
+			for e in 3:
+				n.append(-out_n)
+				uv.append(_on(TWIG, 0.15 + 0.1 * e, 0.4 + 0.2 * k))
+				col.append(Color(shade * 0.92, 1.0, 0.0, 1.0))
+			ix.append_array([first, first + 1, first + 2])
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v
@@ -283,6 +302,12 @@ func arrays(mid: Vector2) -> Array:
 	arr[Mesh.ARRAY_COLOR] = col
 	arr[Mesh.ARRAY_INDEX] = ix
 	return arr
+
+
+## how far a branch is out of line here
+func _sway(y: float) -> Vector2:
+	var t := y / half
+	return Vector2(0.25 * sin(log * 2.1), 1.0) * (0.030 * (1.0 - t * t) * (1.0 if log % 2 else -1.0) + 0.016 * sin(t * 3.4 + log)) * half / 0.25
 
 
 ## how far out the bark is on this side of the whole log
