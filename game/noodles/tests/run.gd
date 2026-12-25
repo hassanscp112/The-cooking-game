@@ -15,11 +15,9 @@ func _ready() -> void:
 	l = k.get_node("Liquids")
 	n = Noodles.at(k)
 	await wait(0.3)
-	for it in k.items.duplicate():                           # nothing lies about where things are put down
-		if it is Food and it.home.origin.x < -0.2 and it.holders.is_empty():
-			k.vanish(it)
+	clear()
 	var only := OS.get_cmdline_user_args()
-	for f: Callable in [_pull, _pull_by_finger, _cooking, _lift, _lift_by_finger, _pile, _toppings, _egg, _strewing, _what_it_is, _in_a_friends_eyes, _without]:
+	for f: Callable in [_pull, _pull_by_finger, _cooking, _lift, _lift_by_finger, _pile, _toppings, _egg, _strewing, _what_it_is, _a_guest, _in_a_friends_eyes, _without]:
 		if only and String(f.get_method()) not in only:
 			continue
 		await f.call()
@@ -29,12 +27,20 @@ func _ready() -> void:
 		for h in k.my_cook().hands:
 			k.release(h)
 		k.tidy()
+		clear()
 		await wait(0.5)
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
 
 
 # ---------------------------------------------------------------- helpers
+
+## nothing lies about where things are put down, and nothing of one test in the next
+func clear() -> void:
+	for it in k.items.duplicate():
+		if it is Food and it.holders.is_empty() and (it.id >= 7000 or it.home.origin.x < -0.2 and it.home.origin.z < 1.0):
+			k.vanish(it)
+
 
 func fill(it: Item, what: Dictionary, degrees: float) -> void:
 	l.brews[it.id] = Brew.new(what, degrees)
@@ -45,8 +51,8 @@ func bowl(nth := 0) -> Item:
 
 
 ## a big bowl stands here, with a portion of done noodles and broth in it
-func ready_bowl(at_: Vector2, broth := true) -> Item:
-	var b := bowl()
+func ready_bowl(at_: Vector2, broth := true, nth := 0) -> Item:
+	var b := bowl(nth)
 	b.empty_out()
 	b.global_transform = Transform3D(Basis(), Vector3(at_.x, k.top_at(at_) + 0.002, at_.y))
 	b.linear_velocity = Vector3.ZERO
@@ -359,7 +365,7 @@ func _egg() -> void:
 	check("a click takes it out of the water", held() == b, held())
 	await look_at_place(func() -> Vector3: return Vector3(-0.40, 1.03, -0.45))
 	await wait(0.3)
-	check("over the table it is peeled", k.flat.job == "peel", k.flat.job)
+	check("over the table it is peeled", k.flat.job == "peel", [k.flat.job, k.flat.over])
 	k.flat.grip = true
 	await wait(0.4)
 	for i in 8:
@@ -394,6 +400,50 @@ func _what_it_is() -> void:
 		if p.get("title") == "Noodles":
 			gift = p.gift
 	check("the flag stands between the bowls", (gift.stands as Vector3).distance_to(Vector3(1.555, 1.0, 0.30)) < 0.1, gift)
+
+
+## a traveler takes a bowl, drinks, eats and brings it back: sip by sip there is less of everything
+func _a_guest() -> void:
+	var g: Node = k.get_node_or_null("Guests")
+	if g == null:
+		return
+	for wet: bool in [true, false]:
+		var v := ready_bowl(Vector2(0.0, 0.46), wet)
+		var b := n.in_it(v)
+		await wait(0.3)
+		var some := slices(Vector2(0.9, -0.1))
+		for i in some.size():
+			var o: Food = some[i]
+			n.say("top", [o.id, v.id, n.toppings.place_for(v, o, Vector2.from_angle(i * 2.0) * 0.04, i, Toppings.box_of(o)[0])])
+		n.strewn(v, "scallion", 4.0, v.global_position)
+		await wait(0.3)
+		var was := [b.grams, b.count, n.toppings.on(v).size(), n.garnish.beds[v.id].bits.size()]
+		var well := b.cooked
+		g.coming = false
+		g.call_one()
+		var least := []
+		var t := 0.0
+		var seen := false
+		while t < 120.0:
+			await wait(0.25)
+			t += 0.25
+			for a: Traveler in g.who.values():
+				seen = seen or a._holding
+			if is_instance_valid(b):
+				var now := [b.grams, b.count, n.toppings.on(v).size(), n.garnish.beds[v.id].bits.size() if n.garnish.beds.has(v.id) else 0]
+				if least.is_empty() or now[0] < least[-1][0] - 1.0:
+					least.append(now)
+			if not is_instance_valid(b) and v.boss == 1 and v.holders.is_empty() and v.global_position.y > 0.95 and v.global_position.z < 0.75:
+				break
+		var how := "with broth" if wet else "without broth"
+		check("a traveler takes a bowl %s" % how, seen, t)
+		check("there is less with every bite", least.size() >= 4 and least[0] == was, [was, least])
+		check("also of what lies on them", least.size() >= 4 and least[-1][2] < was[2] and least[-1][3] < was[3], least)
+		check("they don't turn to mush in the bowl meanwhile", least.size() > 1 and well < 1.2, well)
+		check("then it is empty and stands on the cart again", n.in_it(v) == null and n.toppings.on(v).is_empty() and v.global_position.y > 0.95 and absf(v.global_position.z) < 0.75, [v.global_position, t])
+		for a: Traveler in g.who.values():
+			a.leave(Paths.way_out())
+		await wait(1.0)
 
 
 ## what a friend gets who comes in now

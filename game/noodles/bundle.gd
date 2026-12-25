@@ -16,6 +16,7 @@ var grams := 150.0:              # of dough
 		grams = v
 		mass = maxf(0.002, v * 0.001)
 var salt := 0.0                  # grams in it
+var eaten := 0.0                 # how much of it has been eaten with the fingers, 0 to 1
 var flour := 0.0                 # 0..1 dry flour on it
 var wide_ := 1.0                 # cut ones are wider than thick
 var cooked := 0.0                # 0 raw, 1 done, 2 a mush

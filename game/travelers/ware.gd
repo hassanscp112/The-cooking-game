@@ -20,7 +20,7 @@ class_name Ware
 ##   scoop       high, wide: how high the food lies, and how wide the plate is.   lump: the colour of what the fingers bring up. Pieces that
 ##               lie on it are taken one by one. A heap, or rolls that aren't things of their own, are the business of the part of the
 ##               kitchen they belong to. It may have  eats(thing), see cooking/dish.gd: {} means nobody takes an empty plate;
-##               eaten_from(thing, share): 0 all is there, 1 all is gone;  handful(thing) -> Node3D: what the fingers bring up,
+##               eaten_from(thing, share): 0 all is there, 1 all is gone;  mouthful(thing) -> Node3D: what the fingers bring up,
 ##               its middle at zero, or null for a small lump. All three also for a bowl with nothing wet in it
 
 const WAYS := {
