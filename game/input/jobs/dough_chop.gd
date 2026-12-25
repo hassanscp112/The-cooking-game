@@ -65,6 +65,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	if not _slicing:
 		if _moved > BEGINS and is_instance_valid(_d) and _d.folded():
 			_set_up()
+		elif _owes or _state != OVER:
+			return super(dt, Vector2.ZERO)
 		return _pose()
 	if not is_instance_valid(_s) or not is_instance_valid(_d) or not _d.lies():
 		return _pose()

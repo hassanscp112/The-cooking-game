@@ -96,7 +96,7 @@ func _pose(side: float) -> Transform3D:
 	p += c.x * side * 0.052 + Vector3.UP * (0.032 + 0.024 * beat)
 	var arm := f._arm(p, side)
 	var z := (Vector3(arm.x, 0, arm.z).normalized() + c.x * side * 0.25).normalized()
-	var y := (Vector3.UP * 0.9 + c.x * side * 0.35 + z * 0.35).normalized()
+	var y := (Vector3.UP * 0.9 + c.x * side * 0.35 - z * 0.45).normalized()
 	z = (z - y * z.dot(y)).normalized()
 	return Transform3D(Basis(y.cross(z), y, z), p + z * 0.055)
 
