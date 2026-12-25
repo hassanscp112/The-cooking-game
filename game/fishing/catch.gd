@@ -4,7 +4,7 @@ extends Item
 ## when a cook pulls the hood off, the front comes off with it.
 ## It hangs and flaps on the line, slips out of hands, and hops back to the water if one lets it lie on the jetty.
 
-const FIT := {fish_small = Vector3(0.32, 0.27, 0.42), fish_middle = Vector3(0.62, 0.57, 0.72), fish_big = Vector3.ONE}      # the hood on each
+const FIT := {catch_small = Vector3(0.32, 0.27, 0.42), catch_middle = Vector3(0.62, 0.57, 0.72), catch_big = Vector3.ONE}      # the hood on each
 const HOODS := [Color("a0523c"), Color("8a8f4c"), Color("a98a4c"), Color("5d6f7a")]
 static var _felts := {}
 
@@ -22,6 +22,13 @@ var _calm := 0.4                 # seconds until it flaps again
 var _curl := Vector2.ZERO        # radians a metre, and how fast that changes
 var _side := 1.0
 var _spin := 0.0                 # which way its belly hangs
+var pail: Item                   # the vessel it stands in, head down
+var place := 0                   # which place in there
+var _held_for := 0.0
+var _hop := 0.6                  # seconds until it hops again
+var _ground := 0.0               # seconds nobody came for it
+
+const SLIPS := {catch_small = INF, catch_middle = 5.0, catch_big = 4.0}      # seconds two mittens can hold it while it is lively
 
 
 ## felt, not wet skin
@@ -41,7 +48,7 @@ func _dress() -> void:
 	long = card.long
 	fit = FIT[kind]
 	_m.shader = preload("res://fishing/fish.gdshader")
-	_m.set_shader_parameter("paint", load(String(card.file).replace(".glb", ".png")))
+	_m.set_shader_parameter("paint", load(card.paint))
 	_m.set_shader_parameter("body_long", long)
 	skin.material_override = _m
 	hood = Paint.part("res://fishing/art/tackle.glb", "Hood_Shut")
@@ -62,6 +69,8 @@ func loop() -> Vector3:
 
 func _process(dt: float) -> void:
 	var h := minf(dt, 0.033)
+	if pail:
+		_stand(dt)
 	_calm -= h
 	if _calm <= 0.0 and life > 0.02:
 		_burst = randf_range(0.35, 0.9)
@@ -96,3 +105,174 @@ func hang(at: Vector3, up: Vector3, dt: float) -> void:
 		up = Vector3.UP
 	var b := FishingRod._upright(up) * Basis(Vector3.UP, _spin) * Basis(Vector3.RIGHT, PI / 2)
 	global_transform = Transform3D(b, at - b * loop())
+
+
+# ---------------------------------------------------------------- in hands and on land
+
+## it wriggles in the hand that holds it
+func follow(dt: float) -> void:
+	super(dt)
+	var w := smoothstep(0.0, 0.15, _burst) * life
+	if w > 0.0:
+		var a := sin(_beat) * 0.10 * w
+		global_transform = global_transform * Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.BACK, a * 0.6), Vector3(sin(_beat * 0.7) * 0.012 * w, 0, 0))
+
+
+func hold_changed() -> void:
+	_held_for = 0.0
+	if holders and pail:
+		_free()
+	elif holders and afloat:                                 # a friend takes it off your line
+		afloat = false
+		for r in fishing.rods:
+			if r.catch == self:
+				r.on_loose(Vector3.ZERO)
+	super()
+
+
+## it hangs on this line from now on, and goes where that goes. Everybody works that out alike
+func tie(r: FishingRod) -> void:
+	ride(null)
+	inside = r
+	afloat = true
+	settle()
+
+
+func untie(v: Vector3) -> void:
+	_free()
+	settle()
+	reset_physics_interpolation()
+	if mine():
+		fly(v, Vector3.ZERO)
+
+
+func _free() -> void:
+	pail = null
+	afloat = false
+	inside = null
+	hood.transform = Transform3D(Basis.from_scale(fit), Vector3(0, 0, -long * 0.5))
+
+
+## Never hops home to the table as other things do: it wants back into the water, and it goes there itself
+func _physics_process(dt: float) -> void:
+	_lost = 0.0
+	super(dt)
+	if not mine() or fishing == null or pail:
+		return
+	if holders:
+		_held_for += dt
+		life = maxf(0.0, life - dt * 0.010)
+		if _held_for > float(SLIPS[kind]) * (0.7 + 0.6 * fposmod(id * 0.37, 1.0)) / maxf(life, 0.1) and life > 0.35 and holders[0].cook == kitchen.my_cook():
+			_slip()
+	elif not freeze:
+		_loose(dt)
+
+
+## out between your fingers
+func _slip() -> void:
+	var h := holders[0]
+	var c := h.cook
+	for o in holders.duplicate():
+		if o != h and o.cook == c:
+			kitchen.release(o)
+	var out := c.facing() * Vector3(randf_range(-0.9, 0.9), 0, -1.3)
+	kitchen.toss(h, out + Vector3.UP * 3.0, Vector3(randf_range(-6, 6), randf_range(-4, 4), randf_range(-6, 6)))
+	_burst = 0.8
+	Sfx.play("squish", global_position, 0.9, 1.4)
+	Sfx.buzz(35)
+
+
+func _loose(dt: float) -> void:
+	var p := global_position
+	var level := fishing.water_at(p)
+	if level > -INF and p.y < level + 0.07:                  # home again
+		fishing.swam_off(self)
+		return
+	var ground := kitchen.floor_at(Vector2(p.x, p.z), -INF)
+	if level == -INF and p.y < ground - 0.05:                # squeezed into the earth by something heavier
+		global_position.y = ground + 0.06
+		linear_velocity = Vector3.UP
+	if linear_velocity.y < 0.5:                              # into a bucket, also one that somebody holds under it
+		var v := kitchen.vessel_at(p, self, 0.05)
+		if v and absf(p.y - kitchen.rim_of(v)) < 0.16 and fishing.takes_fish(v):
+			fishing.put_in(self, v)
+			return
+		if v and p.y < kitchen.rim_of(v) and life > 0.1:       # any other pot is too small for it, or too hot: out again
+			_burst = 0.9
+			linear_velocity = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 1.5 + Vector3.UP * 3.4
+			angular_velocity = Vector3(randf_range(-7, 7), 0, randf_range(-7, 7))
+			Sfx.play("splash" if kitchen.ask("wet", v) else "slap", p, 0.8)
+			return
+	_ground += dt
+	_hop -= dt
+	if _hop > 0.0 or linear_velocity.length() > 0.6:
+		return
+	_hop = randf_range(0.45, 1.0) / maxf(life, 0.3)
+	if life < 0.06:
+		return
+	life = maxf(0.0, life - (0.035 if p.y > 0.8 else 0.012))
+	var way := fishing.to_water(p) if p.y < 0.6 else Vector3.ZERO
+	var far := 1.0 if way != Vector3.ZERO else 0.35
+	if way == Vector3.ZERO:
+		way = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
+	_burst = maxf(_burst, 0.35)
+	sleeping = false
+	quiet = 0.0
+	linear_velocity = (way.rotated(Vector3.UP, randf_range(-0.5, 0.5)) * randf_range(0.7, 1.4) * far + Vector3.UP * randf_range(1.5, 2.5) * lerpf(0.5, 1.0, far)) * sqrt(maxf(life, 0.15))
+	angular_velocity = Vector3(randf_range(-7, 7), randf_range(-4, 4), randf_range(-7, 7)) * life
+	Sfx.play("slap", p, 0.35 * life, randf_range(1.2, 1.5))
+
+
+## head down in the bucket, so only a wagging tail looks out. The same for everybody, nobody has to tell
+func stand_in(v: Item, n: int) -> void:
+	pail = v
+	place = n
+	inside = v
+	afloat = true
+	ride(null)
+	settle()
+	hood.transform = Transform3D(Basis.from_scale(fit * Vector3(1.0, 1.0, 0.42)), Vector3(0, 0, -long * 0.5))      # squashed on the bottom
+	_stand(0.0)
+
+
+func _stand(_dt: float) -> void:
+	if not is_instance_valid(pail) or pail.is_queued_for_deletion():
+		fall_out(Vector3.ZERO)
+		return
+	var t := pail.drawn()
+	if t.basis.y.y < 0.35:                                   # tipped over
+		if pail.mine():
+			set_boss(kitchen.me())
+			fishing.tell("out", [id, t.basis.y * 0.8])
+		return
+	var first: Dictionary = pail.card.solid[0]
+	var room: float = maxf(0.0, float(first.wall[0][0]) - fit.x * 0.052)
+	var a := place * 2.39996 + 0.7
+	var r := room * sqrt(fposmod(place * 0.38 + 0.25, 1.0))
+	var foot := Vector3(cos(a) * r, float(first.floor) + 0.20 * fit.z * 0.42, sin(a) * r)
+	var lean := Vector3(cos(a), 0, sin(a)) * (0.10 + 0.28 * r / maxf(room, 0.01)) + Vector3(sin(_beat * 0.31), 0, cos(_beat * 0.23)) * 0.05
+	var up := (Vector3.UP + lean).normalized()
+	var b := FishingRod._upright(up) * Basis(Vector3.UP, a + sin(_beat * 0.1) * 0.3) * Basis(Vector3.RIGHT, -PI / 2)      # its tail, +Z, is up
+	global_transform = t * Transform3D(b, foot + up * long * 0.5)
+
+
+func fall_out(v: Vector3) -> void:
+	untie(v)
+
+
+## what a late friend must know
+func pack() -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(8)
+	out.encode_u16(0, pail.id if pail else 65535)
+	out.encode_u8(2, place)
+	out.encode_float(4, life)
+	return out
+
+
+func unpack(data: PackedByteArray) -> void:
+	life = data.decode_float(4)
+	fishing = kitchen.get_node("Fishing")
+	var v := kitchen.thing(data.decode_u16(0))
+	if v:
+		stand_in(v, data.decode_u8(2))

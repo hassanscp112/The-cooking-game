@@ -731,7 +731,7 @@ func _in_hand(dt: float) -> Transform3D:
 	var w := it.wide()
 	var spot := Vector3(0.20 + w * 0.25, -0.235, -0.47 - w * 0.35)
 	if it.card.has("two"):
-		spot = Vector3(0.0, -0.38, -0.60)
+		spot = Vector3(0.0, -0.38 + it.card.get("high", 0.0), -0.60)
 	elif it is Dough:
 		spot = Vector3(0.12, -0.16, -0.52)
 	var p := cook.head + v * spot

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b1m2hlxqscsbn"
-path="res://.godot/imported/dummy.glb-8f7892aeb45e4aea09467ec7ac993741.scn"
+uid="uid://nehv4h3w8j4t"
+path="res://.godot/imported/fish.glb-04321934133baf85c9447574de56325b.scn"
 
 [deps]
 
-source_file="res://fishing/art/dummy.glb"
-dest_files=["res://.godot/imported/dummy.glb-8f7892aeb45e4aea09467ec7ac993741.scn"]
+source_file="res://seafood/art/fish.glb"
+dest_files=["res://.godot/imported/fish.glb-04321934133baf85c9447574de56325b.scn"]
 
 [params]
 

@@ -5,7 +5,7 @@ extends MultiMeshInstance3D
 ## and the big ones only live far out.
 
 enum { ROAM, COME, ROUND, NOSE, BITE, HOOKED, FLEE, GONE }
-const SIZES := ["fish_small", "fish_middle", "fish_big"]
+const SIZES := ["catch_small", "catch_middle", "catch_big"]
 const LONG := [0.17, 0.32, 0.50, 1.15]                       # a shadow looks a little bigger than its fish
 const FAST := [0.42, 0.36, 0.28, 0.20]
 const PATIENCE := [0.95, 1.25, 1.6, 2.4]                     # seconds one has to pull
@@ -18,6 +18,7 @@ class Swimmer:
 	var way := 0.0                                             # where its nose points, radians; 0 is -z
 	var fast := 0.0
 	var goal := Vector2.ZERO
+	var turn := 0.0                                            # at a friend's: where the host says its nose points
 	var t := 0.0                                               # seconds in this mode
 	var n := 0
 	var shy := 0.0                                             # seconds until it looks at bait again
@@ -168,7 +169,7 @@ func _live(s: Swimmer, i: int, dt: float) -> void:
 		BITE:
 			s.at = s.at.lerp(to, 1.0 - exp(-9.0 * dt))
 			_swim(s, s.at + Vector2(-sin(s.way), -cos(s.way)), 0.25, 1.0, dt)
-			if s.t > PATIENCE[s.size]:                          # it has eaten it, and goes
+			if s.t > PATIENCE[s.size] + (0.0 if r.mine() else 0.35):      # a friend's pull needs a moment to get here                          # it has eaten it, and goes
 				fishing.say(r, "eaten", i, 0.0)
 				_leave(s, false)
 		HOOKED:
@@ -184,7 +185,11 @@ func _live(s: Swimmer, i: int, dt: float) -> void:
 				s.at = _spot(s.size)
 				s.mode = ROAM
 				s.t = 0.0
-	s.seen = move_toward(s.seen, 0.0 if s.mode == GONE else [0.62, 0.58, 0.55, 0.60][s.size] * (1.25 if s.mode in [ROUND, NOSE, BITE] else 1.0), dt * 0.8)
+	s.seen = move_toward(s.seen, _dark(s), dt * 0.8)
+
+
+func _dark(s: Swimmer) -> float:
+	return 0.0 if s.mode == GONE else [0.62, 0.58, 0.55, 0.60][s.size] * (1.25 if s.mode in [ROUND, NOSE, BITE] else 1.0)
 
 
 func _leave(s: Swimmer, scared: bool) -> void:
@@ -218,6 +223,54 @@ func _swim(s: Swimmer, to: Vector2, fast: float, turns: float, dt: float) -> voi
 		s.at = s.at.move_toward(_box.get_center(), dt * 1.5)
 
 
+# ---------------------------------------------------------------- the others hear about it
+
+const EACH := 9                  # bytes
+
+func news() -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(fish.size() * EACH)
+	for i in fish.size():
+		var s := fish[i]
+		var k := i * EACH
+		b.encode_half(k, s.at.x)
+		b.encode_half(k + 2, s.at.y)
+		b.encode_u8(k + 4, int(fposmod(s.way, TAU) / TAU * 255.0))
+		b.encode_u8(k + 5, int(clampf(s.fast, 0.0, 2.5) * 100.0))
+		b.encode_u8(k + 6, s.mode)
+		b.encode_u8(k + 7, s.rod - Fishing.FIRST if s.rod >= 0 else 255)
+		b.encode_s8(k + 8, int(clampf(s.curl * 10.0, -127, 127)))
+	return b
+
+
+func hear(b: PackedByteArray, at_once := false) -> void:
+	if b.size() != fish.size() * EACH:
+		return
+	for i in fish.size():
+		var s := fish[i]
+		var k := i * EACH
+		var was := s.mode
+		s.goal = Vector2(b.decode_half(k), b.decode_half(k + 2))
+		s.turn = b.decode_u8(k + 4) / 255.0 * TAU
+		s.fast = b.decode_u8(k + 5) / 100.0
+		s.mode = b.decode_u8(k + 6)
+		s.rod = b.decode_u8(k + 7) + Fishing.FIRST if b.decode_u8(k + 7) < 255 else -1
+		s.curl = b.decode_s8(k + 8) / 10.0
+		s.t = 0.0
+		if at_once or was == GONE:
+			s.at = s.goal
+			s.way = s.turn
+
+
+## a friend sees them swim on until the next news
+func _follow(s: Swimmer, dt: float) -> void:
+	s.t += dt
+	var on := s.goal + Vector2(-sin(s.turn), -cos(s.turn)) * s.fast * minf(s.t, 0.4)
+	s.at = s.at.lerp(on, 1.0 - exp(-7.0 * dt))
+	s.way = lerp_angle(s.way, s.turn, 1.0 - exp(-7.0 * dt))
+	s.seen = move_toward(s.seen, _dark(s), dt * 0.8)
+
+
 # ---------------------------------------------------------------- everybody draws them
 
 func show_all(dt: float) -> void:
@@ -233,6 +286,8 @@ func show_all(dt: float) -> void:
 			var look := (v.normalized() * 0.8 * r.fresh + nose.normalized() * (0.35 + r.pull)).angle()
 			s.way = lerp_angle(s.way, -look - PI / 2, 1.0 - exp(-7.0 * dt))
 			s.seen = 0.75
+		elif not fishing.kitchen.host():
+			_follow(s, dt)
 		s.beat += dt * (3.0 + s.fast * 13.0 / sqrt(LONG[s.size] * 3.0))
 		var long: float = LONG[s.size]
 		var b := Basis(Vector3.UP, s.way).scaled_local(Vector3.ONE * long)

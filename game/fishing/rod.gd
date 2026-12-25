@@ -2,7 +2,8 @@ class_name FishingRod
 extends Item
 ## A hazel rod: it bends, and a line hangs from its tip with a float and a little felt hood for the fish to put its head in.
 ## Nothing here knows of a mouse: it only feels where its tip is and how fast it goes, so a VR controller can do all of it too.
-## Whoever holds it works out what the line and the fish on it do; the others are told, see Fishing.
+## Whoever holds it works out what the line and the fish on it do. Each step of it (thrown, bitten, lost ...) is told to everybody
+## and happens everywhere alike (the functions called on_...); in between, a few numbers a second say how hard it pulls.
 
 const LONG := 2.05               # hand to tip; the same in tools/art/fishing.py and rod.gdshader
 const SHORT := 0.62              # so much line hangs from the tip while nothing is going on
@@ -28,10 +29,13 @@ var fresh := 1.0                 # how much strength the fish has left
 var slip := 0.0                  # at 1 the hood comes off its head
 var pull := 0.0                  # 0..1 how hard the line pulls
 var catch: Catch                 # what hangs on it
+var help := 0.0                  # 0..1 a friend pulls along
+var up_for := 0.0                # seconds a fish has been hanging there
 
 var _bend := Vector3.ZERO        # how far the tip is off the straight line, in the world
 var _bend_v := Vector3.ZERO
 var _stiff := Vector3.INF        # where the tip would be if it were an iron bar
+var _tip_v := Vector3.ZERO       # how fast it goes
 var _slow := 0.0                 # how far the float was a moment ago
 var _t := 0.0
 var _from := Vector3.ZERO
@@ -42,7 +46,8 @@ var _lean := Vector2.ZERO        # and how it leans
 var _turn := 0.0                 # seconds until the fish thinks of another way to go
 var _run := Vector3.ZERO
 var _tug := 0.0
-var _shake := 0.0
+var _down := Vector3.ZERO        # where the fish on the line goes down
+var _into: Item
 
 
 func _dress() -> void:
@@ -97,10 +102,10 @@ func _process(dt: float) -> void:
 		line.long = SHORT
 		line.lay(stiff)
 	var v := (stiff - _stiff) / dt
+	_tip_v = _tip_v.lerp(v, 1.0 - exp(-18.0 * dt))
 	_stiff = stiff
 	_flex(dt, t, v)
 	var p := tip(t)
-	_shake = move_toward(_shake, 0.0, dt * 3.0)
 	if mine():
 		if holders.is_empty() and state != AIR:
 			drop_all()
@@ -110,6 +115,7 @@ func _process(dt: float) -> void:
 			WATER: _wait(dt, p)
 			FISH: _fight(dt, p)
 			UP: _carry_fish(dt)
+		_tell(dt)
 	else:
 		_watch(dt, p)
 	var low := fishing.low_at(line.at[FishLine.N - 1])
@@ -144,13 +150,18 @@ func _hang(dt: float) -> void:
 
 ## the hood flies to this place
 func cast(to: Vector3) -> void:
-	if state != AIR:
-		return
-	_from = line.at[FishLine.N - 1]
+	if state == AIR:
+		fishing.tell("cast", [id, line.at[FishLine.N - 1], to])
+
+
+func on_cast(from: Vector3, to: Vector3) -> void:
+	_from = from
 	_way = 0.42 + _from.distance_to(to) * 0.055
 	_throw = (to - _from) / _way + Vector3.UP * 4.9 * _way
 	_t = 0.0
 	state = FLY
+	number = -1
+	bite = 0.0
 	Sfx.play("puff", _from, 0.35, 1.5)
 
 
@@ -165,15 +176,13 @@ func _fly(dt: float, p: Vector3) -> void:
 	if level == -INF:                                        # on the grass: nothing lives there
 		state = AIR
 		line.led = false
-		kitchen.knock(self, "soft", 0.3)
+		Sfx.play("soft", line.end, 0.3)
 		return
 	state = WATER
 	float_at = Vector3(line.end.x, level, line.end.z)
 	_dip = Vector2(-0.10, -0.5)
 	_slow = p.distance_to(float_at)
 	line.long = _slow + 0.30
-	bite = 0.0
-	number = -1
 	fishing.touch(float_at, 0.7)
 	Sfx.play("plop", float_at, 0.8)
 	fishing.landed(self)
@@ -187,7 +196,7 @@ func _wait(dt: float, p: Vector3) -> void:
 		var go := to.normalized() * minf((d - line.long) * 1.2, 3.0 * dt)
 		var on := float_at + go
 		if fishing.water_at(on) == -INF:
-			come_back()
+			fishing.tell("back", [id, false])
 			return
 		float_at = on
 		_lean = Vector2(go.x, go.z).normalized() * 0.5
@@ -199,50 +208,65 @@ func _wait(dt: float, p: Vector3) -> void:
 		_strike()
 	elif away > 0.09 and _tug <= 0.0:                        # a little tug: what is down there gets curious
 		_tug = 0.7
-		_dip.y -= 0.35
-		fishing.touch(float_at, 0.25)
-		fishing.tugged(self)
+		fishing.tell("tug", [id])
 	line.end = float_at + Vector3.UP * (0.02 + _dip.x)
+
+
+func on_tug() -> void:
+	_dip.y -= 0.35
+	fishing.touch(float_at, 0.25)
 
 
 func _strike() -> void:
 	if bite <= 0.0 or number < 0:
-		fishing.missed(self)
-		come_back()
-		return
+		fishing.tell("back", [id, true])
+	else:
+		fishing.tell("hook", [id, number])
+
+
+## the cord closes round its neck
+func on_hook(i: int) -> void:
 	state = FISH
+	number = i
 	bite = 0.0
 	fresh = 1.0
 	slip = 0.0
+	help = 0.0
 	fish_at = float_at + Vector3.DOWN * 0.12
 	fish_v = Vector3.ZERO
 	_turn = 0.0
+	_goes_to = fish_at
 	line.long = line.at[0].distance_to(fish_at) - 0.3
 	fishing.touch(float_at, 1.0)
 	Sfx.play("splash", float_at, 0.8)
-	Sfx.buzz(40)
-	fishing.hooked(self)
+	if held_by_me():
+		Sfx.buzz(40)
+
+
+func held_by_me() -> bool:
+	return not holders.is_empty() and holders[0].cook == kitchen.my_cook()
 
 
 ## the hood comes out of the water and back to the rod
-func come_back() -> void:
+func on_back() -> void:
 	if state == WATER:
 		fishing.touch(float_at, 0.5)
 		Sfx.play("drip", float_at, 0.7)
 	state = AIR
 	number = -1
+	bite = 0.0
 	line.led = false
 	line.end_w = 0.12
 	line.push(Vector3.UP * 2.5)
 
 
 ## the hood slips off its head
-func lose() -> void:
+func on_lose() -> void:
 	Sfx.play("plop", fish_at, 1.0, 0.7)
 	fishing.touch(fish_at, 1.0)
-	fishing.got_away(self)
 	state = AIR
 	number = -1
+	pull = 0.0
 	line.led = false
 	line.end_w = 0.12
 	line.push((line.at[0] - fish_at).normalized() * 6.0 + Vector3.UP * 2.0)
@@ -251,11 +275,11 @@ func lose() -> void:
 ## nobody holds it any more
 func drop_all() -> void:
 	if state == FISH:
-		lose()
+		fishing.tell("lose", [id])
 	elif state == UP and catch:
-		unhook()
+		fishing.tell("loose", [id, line.speed().limit_length(3.0)])
 	else:
-		come_back()
+		fishing.tell("back", [id, false])
 
 
 const PUSH := [3.2, 4.6, 5.4, 6.4]                           # small, middle, big, the old carp
@@ -303,7 +327,7 @@ func _fight(dt: float, p: Vector3) -> void:
 	line.led = true
 	line.end = fish_at
 	if slip >= 1.0:
-		lose()
+		fishing.tell("lose", [id])
 	elif fresh < 0.30 and level > -INF and p.y - level > line.long + 0.10 and Vector2(to.x, to.z).length() < 1.6:
 		_lift(size)
 
@@ -312,45 +336,88 @@ func _hand() -> Vector3:
 	return drawn().origin
 
 
+## The last pull. A strong one, and it doesn't stop at your line's end: it flies over your head
 func _lift(size: int) -> void:
-	state = UP
+	var v := Vector3.ZERO
+	var c := holders[0].cook
+	var back := c.head - fish_at
+	if _tip_v.y > 3.4 and size > 0:
+		var flat := Vector3(back.x, 0, back.z)
+		var to := flat + flat.normalized() * randf_range(1.6, 2.6)
+		var t := 1.05
+		v = Vector3(to.x, back.y + 1.0 + 4.9 * t * t, to.z) / t
+	fishing.tell("lift", [id, kitchen.new_id(), size, fish_at, v])
+
+
+func on_lift(c: Catch, v: Vector3) -> void:
 	Sfx.play("splash", fish_at, 1.0)
 	fishing.touch(fish_at, 1.0)
+	_way = 0.0
+	pull = 0.0
+	up_for = 0.0
 	line.led = false
+	if v != Vector3.ZERO:                                    # gone over your head
+		state = AIR
+		number = -1
+		line.end_w = 0.12
+		line.push(Vector3.UP * 5.0)
+		return
+	state = UP
 	line.end_w = 0.02
 	line.push(Vector3.UP * 1.5)
-	fishing.lifted(self, size)
+	c.tie(self)
+	catch = c
 
 
 func _carry_fish(dt: float) -> void:
 	if catch == null or not is_instance_valid(catch) or catch.inside != self:
 		catch = null
-		come_back()
+		on_back()
+		return
+	up_for += dt
+	line.end_w = 0.02
+	if _way > 0.0:                                           # it swings over to where it goes down
+		_t = minf(_t + dt, _way)
+		if is_instance_valid(_into):
+			_down = Vector3(_into.global_position.x, kitchen.rim_of(_into) + 0.05, _into.global_position.z)
+		var e := smoothstep(0.0, 1.0, _t / _way)
+		line.led = true
+		line.end = _from.lerp(_down + Vector3.UP * catch.long * 1.3, e) + Vector3.UP * sin(e * PI) * 0.18
+		line.long = maxf(line.long, line.at[0].distance_to(line.end) * 1.02)
+		if _t >= _way and mine():
+			var c := catch
+			_way = 0.0
+			fishing.tell("loose", [id, Vector3.DOWN * 0.4])
+			if is_instance_valid(_into) and fishing.takes_fish(_into):
+				fishing.put_in(c, _into)
 		return
 	line.led = false
-	line.end_w = 0.02
 	line.long = move_toward(line.long, NEAR, dt * 1.4)
 	catch.wriggle(line, dt)
 
 
-## its cargo hangs on the line
-func follow(dt: float) -> void:
-	global_transform = wanted().orthonormalized()
-	if state != UP:
-		super(dt)
+## the fish goes there: into this bucket, or just on the ground
+func drop(where: Vector3, into: Item) -> void:
+	if state == UP and _way == 0.0:
+		fishing.tell("drop", [id, line.at[FishLine.N - 1], where, into.id if into else -1])
 
 
-func unhook() -> void:
+func on_drop(from: Vector3, where: Vector3, into: Item) -> void:
+	_from = from
+	_down = where
+	_into = into
+	_t = 0.0
+	_way = 0.45
+
+
+## the fish is off the line
+func on_loose(v: Vector3) -> void:
 	var c := catch
 	catch = null
-	come_back()
+	_way = 0.0
+	on_back()
 	if c and is_instance_valid(c) and c.inside == self:
-		cargo.erase(c)
-		c.inside = null
-		c.settle()
-		c.reset_physics_interpolation()
-		c.fly(line.speed().limit_length(5.0), Vector3.ZERO)
-		kitchen.fell_out(c)
+		c.untie(v)
 
 
 ## what the fish does down there, from the host
@@ -368,7 +435,8 @@ func heard(what: String, i: int, x: float) -> void:
 			_dip.y -= 1.2
 			fishing.touch(float_at, 0.8)
 			Sfx.play("plop", float_at, 0.7, 0.75)
-			Sfx.buzz(25)
+			if held_by_me():
+				Sfx.buzz(25)
 		"eaten":
 			bite = 0.0
 			number = -1
@@ -388,8 +456,106 @@ func _physics_process(dt: float) -> void:
 
 # ---------------------------------------------------------------- everybody else
 
-func _watch(_dt: float, _p: Vector3) -> void:
-	pass
+const NEWS := 14                 # bytes
+var _news := 0.0                 # seconds until the next
+var _goes_to := Vector3.ZERO     # where the end of the line is, says who holds it
+var _long_to := 0.7
+var _pull_to := 0.0
+
+
+## fifteen times a second, while something hangs on it
+func _tell(dt: float) -> void:
+	_news -= dt
+	if _news > 0.0 or state in [AIR, FLY] or not kitchen.linked():
+		return
+	_news = 1.0 / 15.0
+	var b := PackedByteArray()
+	b.resize(NEWS)
+	b.encode_u8(0, id - Fishing.FIRST)
+	b.encode_u8(1, state)
+	var e := float_at if state == WATER else fish_at if state == FISH else line.at[FishLine.N - 1]
+	for i in 3:
+		b.encode_half(2 + i * 2, e[i])
+	b.encode_half(8, line.long)
+	b.encode_u8(10, int(pull * 255))
+	b.encode_u8(11, int(clampf(slip, 0, 1) * 255))
+	b.encode_u8(12, int(clampf(fresh, 0, 1) * 255))
+	b.encode_u8(13, int(clampf(help, 0, 1) * 255))
+	fishing.stream(b)
+
+
+func hear_news(b: PackedByteArray) -> void:
+	if b.decode_u8(1) != state:                              # an old one, or the step itself is still on its way
+		return
+	_goes_to = Vector3(b.decode_half(2), b.decode_half(4), b.decode_half(6))
+	_long_to = b.decode_half(8)
+	_pull_to = b.decode_u8(10) / 255.0
+	slip = b.decode_u8(11) / 255.0
+	fresh = b.decode_u8(12) / 255.0
+	help = b.decode_u8(13) / 255.0
+
+
+## the same rod in a friend's hands
+func _watch(dt: float, p: Vector3) -> void:
+	var t := 1.0 - exp(-14.0 * dt)
+	match state:
+		AIR:
+			_hang(dt)
+		FLY:
+			_fly(dt, p)
+			_goes_to = float_at
+			_long_to = line.long
+		WATER:
+			bite = maxf(0.0, bite - dt)
+			if _goes_to != Vector3.ZERO:
+				float_at = float_at.lerp(_goes_to, t)
+			line.long = lerpf(line.long, _long_to, t)
+			line.led = true
+			line.end = float_at + Vector3.UP * (0.02 + _dip.x)
+		FISH:
+			fish_at = fish_at.lerp(_goes_to, t)
+			line.long = lerpf(line.long, _long_to, t)
+			pull = lerpf(pull, _pull_to, t)
+			line.led = true
+			line.end = fish_at
+			_turn -= dt
+			if _turn <= 0.0 and fresh > 0.3:
+				_turn = randf_range(0.7, 1.7)
+				fishing.touch(fish_at, 0.8)
+				Sfx.play("splash", fish_at, 0.35, randf_range(0.9, 1.2))
+		UP:
+			_carry_fish(dt)
+
+
+## what a late friend must know
+func pack() -> PackedByteArray:
+	var b := PackedByteArray()
+	b.resize(16)
+	b.encode_u8(0, int(shelved))
+	b.encode_u8(1, state if state != FLY else AIR)
+	var e := float_at if state == WATER else fish_at
+	for i in 3:
+		b.encode_half(2 + i * 2, e[i])
+	b.encode_half(8, line.long)
+	b.encode_u16(10, catch.id if state == UP and is_instance_valid(catch) else 65535)
+	b.encode_u8(12, number + 1)
+	return b
+
+
+func unpack(b: PackedByteArray) -> void:
+	shelve(b.decode_u8(0) == 1)
+	state = b.decode_u8(1)
+	_goes_to = Vector3(b.decode_half(2), b.decode_half(4), b.decode_half(6))
+	float_at = _goes_to
+	fish_at = _goes_to
+	line.long = b.decode_half(8)
+	_long_to = line.long
+	number = b.decode_u8(12) - 1
+	if state == UP:
+		catch = kitchen.thing(b.decode_u16(10)) as Catch
+		if catch:
+			catch.fishing = fishing
+			catch.tie(self)
 
 
 # ---------------------------------------------------------------- what one sees

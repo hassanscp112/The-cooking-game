@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b60ahvitmyguo"
-path="res://.godot/imported/dummy.png-190b125691f08fa948ffe0d14b01a7f4.ctex"
+uid="uid://c2aotahivwfx1"
+path="res://.godot/imported/fish_small.png-93ab03f5e25a64d2198118d28184f9af.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://fishing/art/dummy.png"
-dest_files=["res://.godot/imported/dummy.png-190b125691f08fa948ffe0d14b01a7f4.ctex"]
+source_file="res://seafood/art/fish_small.png"
+dest_files=["res://.godot/imported/fish_small.png-93ab03f5e25a64d2198118d28184f9af.ctex"]
 
 [params]
 

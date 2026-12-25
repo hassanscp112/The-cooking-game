@@ -24,15 +24,34 @@ func title() -> String:
 	return _title
 
 
-func fits(held: Item, _hit: Dictionary) -> Item:
+func fits(held: Item, hit: Dictionary) -> Item:
 	rod = held as FishingRod
 	if rod == null or rod.fishing == null or rod.fishing.shoal == null:
 		return null
 	match rod.state:
 		FishingRod.AIR: _title = "cast" if _water_ahead() != Vector3.INF else "swing"
-		FishingRod.UP: _title = "swing"
+		FishingRod.UP:
+			_title = "swing"
+			_drop = _drop_at(hit)
+			if _drop:
+				_title = "drop"
 		_: _title = "pull"
 	return rod
+
+
+## what a click does with the fish on the line: into the bucket, on the ground, or back into the water. [where, the bucket]
+func _drop_at(hit: Dictionary) -> Array:
+	var c := f.cook
+	if hit:
+		var v: Item = hit.collider if hit.collider is Bucket else c.kitchen.vessel_at(hit.position, rod, 0.12)
+		if v and rod.fishing.takes_fish(v):
+			return [Vector3(v.global_position.x, c.kitchen.rim_of(v) + 0.05, v.global_position.z), v]
+		if hit.normal.y > 0.6 and not hit.collider is Item and c.head.distance_to(hit.position) < 3.0:
+			return [hit.position + Vector3.UP * 0.12, null]
+	return []
+
+
+var _drop := []
 
 
 ## where one looks on the water, or INF
@@ -94,7 +113,11 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_start_throw(clampf((_best - 2.2) / 9.0, 0.0, 1.0))
 	match rod.state:
 		FishingRod.WATER: _look = _look.lerp(rod.line.end, 1.0 - exp(-4.0 * dt))
-		FishingRod.FISH: _look = _look.lerp(rod.line.end.lerp(rod.line.at[0], 0.30), 1.0 - exp(-4.0 * dt))
+		FishingRod.FISH:                                     # never straight down between your feet: the last pull goes upwards
+			var to := rod.line.end.lerp(rod.line.at[0], 0.30)
+			var flat := Vector2(to.x - f.cook.head.x, to.z - f.cook.head.z).length()
+			to.y = maxf(to.y, f.cook.head.y - flat * 0.75)
+			_look = _look.lerp(to, 1.0 - exp(-4.0 * dt))
 		FishingRod.UP: _look = _look.lerp(rod.line.at[FishLine.N - 1], 1.0 - exp(-5.0 * dt))
 	return _pose()
 
@@ -141,10 +164,13 @@ func near() -> float:
 
 
 ## let go with the rod far back: that throws it too
-func end(_moved: float, _seconds: float) -> void:
+func end(moved: float, seconds: float) -> void:
+	if rod and rod.state == FishingRod.UP and _drop and seconds < 0.35 and moved < 0.06:
+		rod.drop(_drop[0], _drop[1])
+		return
 	if rod and _swing <= 0.0 and rod.state == FishingRod.AIR and _to != Vector3.INF and _most > 1.25 and _up > 1.0:
 		_start_throw(clampf((_most - 1.2) / (BACK - 1.2), 0.0, 1.0) * 0.75)
 
 
 func busy() -> bool:
-	return _swing > 0.0 and rod != null and f.hand().held == rod
+	return rod != null and f.hand().held == rod and (_swing > 0.0 or rod.state == FishingRod.UP and rod.up_for < 0.8)      # and one looks at what one has got

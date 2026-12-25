@@ -1,7 +1,8 @@
 """Everything for fishing except the fish: hazel rod, float, and the little felt hood that is hook and bait bag in one.
    python tools/art/fishing.py SCANS_DIR game/fishing/art
 Metres, Y up. The rod points along -Z, its butt at +Z, zero is where the right hand holds it. A hood points its tip along -Z, zero is where the
-fish's front end sits in it, so a hood and a fish that look the same way need no moving. One picture for all, 256 x 256."""
+fish's front end sits in it, so a hood and a fish that look the same way need no moving. One picture for all, 512 x 512.
+The fork, the stump and the bowl stand at the jetty's foot with their feet at y = 0. The helmet belongs to one very old carp, a metre long."""
 import os
 import sys
 
@@ -13,13 +14,14 @@ from sdfkit import Glb, Noise, hexc, picture, step  # noqa
 
 SCANS, OUT = sys.argv[1:3]
 os.makedirs(OUT, exist_ok=True)
-S = 256
+S, T = 512, 256                                                        # the picture's side, and that of the photo tiles
 folder = lambda n: os.path.join(SCANS, n)
 lum = lambda c: c @ [.3, .59, .11]
 lerp = lambda a, b, t: np.asarray(a, float) * (1 - t) + np.asarray(b, float) * t
 noise = Noise(5)
 # where each thing lives in the picture: x0, y0, x1, y1
-AT = dict(rod=(0, 0, 256, 48), hood=(0, 48, 144, 192), inner=(144, 48, 208, 112), float=(144, 112, 208, 176), cord=(208, 48, 256, 80), willow=(208, 80, 256, 112), bead=(208, 112, 256, 144), spare=(0, 192, 256, 256))
+AT = dict(rod=(0, 0, 256, 48), hood=(0, 48, 144, 192), inner=(144, 48, 208, 112), float=(144, 112, 208, 176), cord=(208, 48, 256, 80), willow=(208, 80, 256, 112), bead=(208, 112, 256, 144), weed=(0, 192, 64, 256), crumbs=(64, 192, 128, 256),
+          bark=(256, 0, 512, 128), top=(256, 128, 384, 256), wood=(384, 128, 512, 256), helmet=(0, 256, 256, 448), dark=(128, 192, 160, 224))
 sheet = np.zeros((S, S, 3))
 glb = Glb()
 mat = glb.material('Tackle')
@@ -131,8 +133,8 @@ loops = [tip + [np.cos(b) * .008, np.sin(b) * .008, .02 + .004 * b] for b in np.
 rod.tube(loops, .0032, 'cord', 4)
 rod.write('Rod')
 u, v = grid('rod')
-bark, bare = small(grade(read(folder('bark_dark-smooth')), .8, 1.25, (1.10, .95, .78)), S), small(grade(read(folder('wood_beam-rough')), .85, 1.15, (1.08, .95, .74)), S)
-pick = lambda c, x, y: c[(np.asarray(y) * S).astype(int) % S, (np.asarray(x) * S).astype(int) % S]
+bark, bare = small(grade(read(folder('bark_dark-smooth')), .8, 1.25, (1.10, .95, .78)), T), small(grade(read(folder('wood_beam-rough')), .85, 1.15, (1.08, .95, .74)), T)
+pick = lambda c, x, y: c[(np.asarray(y) * T).astype(int) % T, (np.asarray(x) * T).astype(int) % T]
 c = pick(bark, v * .5, u * 3.)
 c = lerp(c, c * [1.5, 1.45, 1.3], step(.60, .75, noise(np.stack([u * 60, v * 4, 0 * u], -1)))[..., None] * .5)       # pale spots, as hazel has
 edge = .36 + .015 * np.sin(v * 13)
@@ -186,7 +188,7 @@ def hood(rings, name, open_):
 hood(CLOSED, 'Hood_Shut', False)
 hood(OPEN, 'Hood_Open', True)
 u, v = grid('hood')
-felt = small(grade(read(folder('cloth_felt-dirty')), .5, 1.0), S)
+felt = small(grade(read(folder('cloth_felt-dirty')), .5, 1.0), T)
 g = lum(pick(felt, u * 1.1, v * 1.1))
 g = np.clip(1 + (g / g.mean() - 1) * 1.5, .5, 1.6)
 a = u * 2 * np.pi
@@ -223,7 +225,7 @@ f.skin([np.stack([np.cos(e) * r, 0 * e + y, np.sin(e) * r], 1) for y, r in ((-.1
 f.write('Float')
 u, v = grid('float')
 y = v * .257 - .115
-cork = pick(small(grade(read(folder('bark_pine')), .8, 1.35, (1.15, .98, .75)), S), u * .8, v * .8)
+cork = pick(small(grade(read(folder('bark_pine')), .8, 1.35, (1.15, .98, .75)), T), u * .8, v * .8)
 c = np.where((y < .036)[..., None], cork, hexc('#ddd2b4') * (.86 + .14 * noise(np.stack([u * 30, v * 40, 0 * u], -1)))[..., None])
 c = np.where(((y > .072) & (y < .104))[..., None], hexc('#a13a24') * (.85 + .2 * noise(np.stack([u * 30, v * 30, 0 * u], -1)))[..., None], c)
 c = np.where((np.abs(y - .036) < .004)[..., None], c * .45, c)
@@ -231,13 +233,110 @@ c = np.where((y < -.056)[..., None], bare[:1, :1] * .8, c)
 put('float', c)
 
 # ------------------------------------------------------------ cord, willow, bead
-rope = small(grade(read(folder('cloth_burlap-dense')), .8, 1.0, (1., .92, .78)), S)
+rope = small(grade(read(folder('cloth_burlap-dense')), .8, 1.0, (1., .92, .78)), T)
 u, v = grid('cord')
 put('cord', pick(rope, u * .5, v * .5) * (.62 + .45 * (((u * 14 + v * 1.0) % 1) > .35))[..., None])
 u, v = grid('willow')
 put('willow', pick(bark, v * .4, u * 1.2) * [1.35, 1.2, .9])
 u, v = grid('bead')
 put('bead', pick(bare, u * .3, v * .3) * [1.05, .88, .66])
+
+# ------------------------------------------------------------ the forked branch a rod leans in: a Y, its two arms never the same
+def branch(o, line, r, k=6):
+    line = np.asarray(line, float)
+    return o.tube(line, r, 'bark', k)
+
+
+f = Loft()
+branch(f, [[.004, -.16, 0], [0, .06, .004], [.010, .26, .008], [.002, .43, 0], [-.006, .50, 0]], [.019, .020, .017, .019, .015], 7)
+branch(f, [[-.004, .46, 0], [-.034, .535, .004], [-.052, .61, .010], [-.049, .69, .012]], [.014, .014, .012, .009])
+branch(f, [[.002, .455, 0], [.030, .53, -.004], [.040, .585, -.008], [.055, .635, -.004]], [.013, .013, .012, .010])
+f.write('Fork')
+
+# ------------------------------------------------------------ the stump with the bait bowl on it
+o = Loft()
+B = np.arange(14) / 14 * 2 * np.pi
+round_ = lambda r, y, wob, tilt=0.: np.stack([np.sin(B) * r * (1 + wob * np.sin(B * 3 + 1) + wob * .7 * np.sin(B * 5)), y + tilt * np.sin(B + .8), np.cos(B) * r * (1 + wob * np.sin(B * 3 + 1) + wob * .7 * np.sin(B * 5))], 1)
+o.skin([round_(.275, -.06, .16), round_(.225, .03, .13), round_(.185, .12, .08), round_(.172, .26, .05), round_(.176, .385, .05, .008), round_(.168, .397, .05, .008)], 'bark')
+rim = round_(.168, .397, .05, .008)
+o.v.append(np.concatenate([rim, [[0, .400, 0]]]))                      # the sawn top, laid flat into its picture
+o.n.append(np.tile([0., 1., 0.], (15, 1)))
+o.uv.append(onto('top', np.concatenate([.5 + rim[:, 0] / .38, [.5]]), np.concatenate([.5 + rim[:, 2] / .38, [.5]])))
+o.t.append(np.array([[i, (i + 1) % 14, 14] for i in range(14)]) + o.c)
+o.c += 15
+o.write('Stump')
+
+b = Loft()
+C = np.arange(12) / 12 * 2 * np.pi
+hoop = lambda r, y, w=0.: np.stack([np.sin(C) * r, y + w * np.sin(C * 2 + 1), np.cos(C) * r], 1)
+b.skin([hoop(0, 0), hoop(.045, 0), hoop(.050, .004), hoop(.078, .028), hoop(.090, .052, .002), hoop(.086, .054, .002), hoop(.074, .033), hoop(.046, .013), hoop(0, .011)], 'wood')
+b.write('Bait_Bowl')
+h = Loft()
+h.skin([hoop(.072, .026), hoop(.060, .038, .002), hoop(.036, .046, .003), hoop(0, .050)], 'crumbs')
+for i in range(7):
+    a, r = i * 2.4, .014 + .0065 * i
+    c = np.array([np.sin(a) * r, .049 - .012 * (r / .06) ** 1.5, np.cos(a) * r])
+    e = np.arange(5) / 5 * 2 * np.pi + i
+    h.skin([c + [0, -.004, 0] + np.stack([np.cos(e) * .008, 0 * e, np.sin(e) * .007], 1), c + [0, .003, 0] + np.stack([np.cos(e) * .006, 0 * e, np.sin(e) * .007], 1), np.tile(c + [0, .006, 0], (5, 1))], 'crumbs')
+h.write('Bait')
+
+# ------------------------------------------------------------ the old carp's helmet: a plain old iron pot of a helmet, dented and rusty. One slit to look out of,
+# nothing on it that goes along: a slit and a ridge would make a sign that doesn't belong here
+H = [(.150, .150, .222, .000, .02), (.128, .128, .200, .000, .02), (.085, .112, .184, .000, 0, 0, .010), (.040, .112, .185, 0, 0, 0, .018), (-.010, .114, .187, 0, 0, 0, .020), (-.060, .113, .184, 0, 0, .002, .024), (-.110, .108, .174, 0, 0, .004, .028),
+     (-.160, .096, .154, -.002, 0, .006, .03), (-.205, .076, .121, -.003, 0, .008, .03), (-.240, .049, .078, -.004, 0, .010, .02), (-.258, .022, .034, -.004, 0, .010)]
+h = Loft()
+out = [ring(*r) for r in H]
+h.skin(out + [np.tile([.010, -.004, -.262], (K, 1))], 'helmet')
+h.skin([ring(r[0] - .002, r[1] * k, r[2] * k, r[3]) for r, k in zip(H[:4], (.965, .95, .94, .80))] + [np.tile([0, 0, H[3][0]], (K, 1))], 'dark', flip=True)
+h.tube([ring(*H[0])[i] * [1.0, 1.0, 1] for i in range(K)], .0075, 'helmet', 5, True)
+slit = lambda z, g: np.array([[np.sin(b) * .1165, -np.cos(b) * .1905, z + g * np.sin((b / .95 + 1) / 2 * np.pi)] for b in np.linspace(-.95, .95, 9)])
+h.tube(slit(-.052, -.016), .0070, 'helmet', 4)
+h.tube(slit(-.052, .016), .0070, 'helmet', 4)
+h.tube([[.010 + .017 * np.cos(b), -.004, -.270 - .017 * np.sin(b)] for b in np.arange(8) / 8 * 2 * np.pi], .0052, 'helmet', 4, True)      # the ring on top, for a feather once, now for your line
+for b, l, w in ((.9, .20, .009), (1.35, .13, .007), (2.5, .16, .008), (4.4, .23, .009), (5.2, .10, .006)):                                  # waterweed
+    p = np.array([np.sin(b) * .140, np.cos(b) * .212, .135])
+    h.tube([p, p * [1.06, 1.06, 1] + [0, 0, l * .35], p * [1.02, 1.0, 1] + [.012, 0, l * .7], p * [1.05, 1.03, 1] + [0, 0, l]], [w, w, w * .8, w * .3], 'weed', 3)
+h.write('Helmet')
+
+u, v = grid('bark')                                                     # tubes lie along u, the stump goes round with it: bark looks right both ways
+c = pick(small(grade(read(folder('bark_pine')), .85, 1.2, (1.05, .95, .84)), T), u * 1.0, v * .5)
+put('bark', c * (.80 + .25 * noise(np.stack([u * 7, v * 5, 0 * u], -1)))[..., None])
+u, v = grid('top')
+r = np.hypot(u - .5, v - .5) * 2
+g = pick(bare, u * .5, v * .5)
+years = .80 + .20 * np.sin((r + .05 * noise(np.stack([u * 5, v * 5, 0 * u], -1))) * 62)
+c = g * [1.18, 1.05, .86] * years[..., None] * lerp(1.05, .62, step(.55, .92, r))[..., None]
+c = np.where((np.abs(np.sin(np.arctan2(v - .5, u - .5) * .5 + .6)) < .012 + .012 * r)[..., None] & (r < .8)[..., None], c * .42, c)      # one crack from the heart to the bark
+put('top', c)
+u, v = grid('wood')
+put('wood', pick(bare, u * .8, v * .6) * [.92, .78, .62] * (.72 + .4 * np.abs(np.sin(v * 9)))[..., None])
+u, v = grid('crumbs')
+g = noise(np.stack([u * 22, v * 22, 0 * u], -1))
+put('crumbs', hexc('#cfc4ae') * (.55 + .75 * g)[..., None])             # pale: it takes the colour of what was thrown in
+u, v = grid('weed')
+put('weed', hexc('#3f4a22') * (.6 + .7 * noise(np.stack([u * 9, v * 30, 0 * u], -1)))[..., None])
+u, v = grid('dark')
+put('dark', np.zeros(u.shape + (3,)) + hexc('#0b0a09'))
+u, v = grid('helmet')
+a = (u - .5) * 2 * np.pi                                                # 0 is where the face would be
+base = .55 + .5 * noise.fbm(np.stack([np.cos(a) * 3, np.sin(a) * 3, v * 9], -1), 1., 4)
+c = hexc('#5c584f') * base[..., None]
+rust = step(.42, .66, noise.fbm(np.stack([np.cos(a) * 2.2 + 5, np.sin(a) * 2.2, v * 6], -1), 1., 4) + .25 * (v < .12) + .18 * np.exp(-((v - .47) / .07) ** 2))
+c = lerp(c, np.stack([.30 * base + .05, .155 * base + .03, .080 * base + .015], -1), (rust * .92)[..., None])
+spots = noise(np.stack([u * 60, v * 60, 0 * u], -1))
+c = np.where((spots > .80)[..., None], c * .55, c)
+run = [r[0] for r in H] + [-.262]                                       # where along the skin a ring lies, 0..1
+L = np.concatenate([[0], np.cumsum([np.linalg.norm(ring(*H[i + 1]) - ring(*H[i]), axis=1).mean() for i in range(len(H) - 1)]), ])
+tot = L[-1] + np.linalg.norm(ring(*H[-1]) - [.010, -.004, -.262], axis=1).mean()
+place = lambda z: np.interp(-z, [-q for q in run[:-1]], L / tot)
+eye = place(-.052)
+bow = np.cos(np.clip(np.abs(a) / .95, 0, 1) * np.pi / 2)
+hole = (np.abs(a) < .93) & (np.abs(v - eye) < .034 * bow)
+c = np.where(hole[..., None], hexc('#050505'), c)
+c = np.where((np.abs(v - place(.128)) < .008)[..., None], c * .5, c)
+riv = np.hypot(((u * 16) % 1 - .5) / 16 * .95, (v - place(.107)) * .5) < .0085
+c = np.where(riv[..., None], hexc('#8d8676') * base[..., None] * 1.1, c)
+put('helmet', c)
 if __name__ == "__main__":
     glb.save(os.path.join(OUT, 'tackle.glb'))
     picture(os.path.join(OUT, "tackle.png"), sheet)

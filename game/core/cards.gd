@@ -13,11 +13,12 @@ class_name Cards
 ## points    a tool that keeps pointing away from you, turned in by this much (radians)
 ## palm      small enough to lie in the palm: the hand turns over so you can see it
 ## two       takes both hands
+## high      in both hands it waits so much higher, metres
 ## bulk      comes in heaps: in a bowl you take the bowl, not one of them
 ## goes_in   may be dropped into a pot
 ## covers    what it is the lid of
 ## file      its model file, if it isn't in the kit
-## script    its class, if it is more than an Item
+## own       its own script, if it is more than an Item: the fish that is cut open
 ## hangs     it can't be taken, only touched
 ## holds     the inside line of a vessel for what is liquid, [radius, height] from the bottom to the rim, where it differs from its wall
 ## tray      half size and height of a flat top that other things ride on
