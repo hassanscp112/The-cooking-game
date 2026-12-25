@@ -46,7 +46,7 @@ func _ready() -> void:
 			if on < 0:
 				continue
 			for b in who.size():
-				if b != on:
+				if b != on and not Places.side_by_side(who[on][0], who[b][0]):
 					var k: String = "%s %s" % [who[mini(on, b)][0], who[maxi(on, b)][0]]
 					far[k] = minf(far.get(k, INF), d[b])
 	var tight: Array = far.keys().filter(func(k: String) -> bool: return far[k] < 1.0)

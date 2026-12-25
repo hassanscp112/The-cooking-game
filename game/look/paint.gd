@@ -18,6 +18,8 @@ static func mat(picture: String, glow := 0.0, tint := Color.WHITE) -> ShaderMate
 
 ## the light on what you aim at
 static func aimed(skin: MeshInstance3D) -> Material:
+	if skin.has_meta("aimed"):                               # it has a light of its own
+		return skin.get_meta("aimed")
 	var on := skin.material_override as ShaderMaterial
 	if on and on.has_meta("plain"):                           # its shape is made by its own shader, no light can lie over it
 		return null

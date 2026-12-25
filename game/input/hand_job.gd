@@ -58,6 +58,8 @@ func hover(_dt: float) -> Variant:
 ## "look": it looks around as if you held nothing; held still for a moment it works too. "pull": the same, but a pull downwards begins the work
 func glass() -> String:
 	return "hand"
+
+
 ## Does what it works on light up while you look at it? No, if it is something else that you take hold of
 func lights() -> bool:
 	return true
