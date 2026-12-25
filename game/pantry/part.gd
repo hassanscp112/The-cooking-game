@@ -48,11 +48,6 @@ var foods := {
 		paint = "res://pantry/art/pumpkin.png", done = Color(0.98, 0.78, 0.52), pale = 0.25, tint = Color(1.0, 0.90, 0.66)},
 }
 
-## what flows out of the cruet and the pot, see liquid/brew.gd
-var drinks := {
-	honey = {colour = Color(0.80, 0.48, 0.10), tint = 2.0, thick = 0.75, fat = 0.0, cloud = 0.25},
-}
-
 ## made by tools/art/soup_foods_2.py: where the middle of each runs, and how wide it is there
 var shapes := {
 	tomato = {from = 0.0000, to = 0.0601, volume = 2.953e-04, spine = [Vector3(0.0000, 0.0000, 0.0051), Vector3(0.0000, 0.0000, 0.0259), Vector3(0.0000, 0.0000, 0.0338), Vector3(0.0000, 0.0000, 0.0384), Vector3(0.0000, 0.0000, 0.0407), Vector3(0.0000, 0.0000, 0.0427), Vector3(0.0000, 0.0000, 0.0435), Vector3(0.0000, 0.0000, 0.0440), Vector3(0.0000, 0.0000, 0.0440), Vector3(0.0000, 0.0000, 0.0437), Vector3(0.0000, 0.0000, 0.0432), Vector3(0.0000, 0.0000, 0.0422), Vector3(0.0000, 0.0000, 0.0410), Vector3(0.0000, 0.0000, 0.0390), Vector3(0.0000, 0.0000, 0.0363), Vector3(0.0000, 0.0000, 0.0325)]},

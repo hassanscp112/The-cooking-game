@@ -25,6 +25,7 @@ func _ready() -> void:
 	lively = lively or get_tree().current_scene == self
 	Settings.keep = lively
 	Pantry.not_yet = []                                     # what is being built and must not stand in the real game yet
+	Kitchen.loose = not lively
 	add_child(view)
 	view.view.add_child(world)
 	var place := Clearing.new()

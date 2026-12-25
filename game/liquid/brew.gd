@@ -23,7 +23,7 @@ static var KINDS := {
 	mushroom = {colour = Color(0.52, 0.36, 0.17), tint = 8.0, thick = 0.5, fat = 0.1, cloud = 0.9},
 	meat = {colour = Color(0.64, 0.38, 0.12), tint = 3.0, thick = 0.4, fat = 5.0, cloud = 0.7},
 	oil = {colour = Color(0.80, 0.62, 0.16), tint = 1.2, thick = 0.25, fat = 1.0, cloud = 0.10},
-	honey = {colour = Color(0.72, 0.40, 0.08), tint = 2.0, thick = 1.0, fat = 0.0, cloud = 0.35},
+	honey = {colour = Color(0.95, 0.70, 0.16), tint = 2.0, thick = 1.0, fat = 0.0, cloud = 0.35},
 	food = {colour = Color(0.55, 0.38, 0.18), tint = 14.0, thick = 0.4, fat = 0.2, cloud = 0.8},
 }
 

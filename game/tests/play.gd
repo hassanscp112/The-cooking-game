@@ -2,7 +2,7 @@ extends Node
 ## Plays by itself from a small script and takes pictures, so every change can be looked at.
 ##   godot res://tests/play.tscn -- OUT_DIR "start; on onion; click; shot a"
 ## Fingers: phone (show the buttons), touch K X Y, slide K X Y S, lift_finger K
-## Commands: start, title, wait S, on NAME [S] [x y z] (look at a thing), to X Y Z [S] (look at a place), down, up, click,
+## Commands: dish NAME, start, title, wait S, on NAME [S] [x y z] (look at a thing), to X Y Z [S] (look at a place), down, up, click,
 ##           drag X Y S (movement while a job runs), circle TURNS S, yaw A, pitch A, walk X Y S, sprint 0/1, hop, friend [S], where WORD, go X Z (stand there),
 ##           shot NAME, cam X Y Z TX TY TZ FOV, mycam, say, only KIND.., bring KIND.., season NAME GRAMS, faces WORD
 
@@ -355,6 +355,9 @@ func _do(c: String) -> void:
 				soups.flows[thing(w[1]).id].begin(b.colour())
 		"season":                                           # season NAME GRAMS: salt into it
 			(main.kitchen.get_node("Liquids") as Liquids).season(thing(w[1]), {"~salt": float(w[2])})
+		"dish":                                             # dish NAME: what a judge reads of it
+			var d := Dish.of(main.kitchen, thing(w[1]))
+			print("DISH %s %s grams %.0f strong %s parts %s" % [w[1], d.get("what", ""), d.get("grams", 0.0), d.get("strong", d.get("tastes", {})), (main.kitchen.get_node("Liquids") as Liquids).brews[thing(w[1]).id].everything() if thing(w[1]).is_vessel() else {}])
 		"faces":                                            # what the tasting spoon and the friends' hoods show, and what the pantry has
 			var tasting := Tasting.at(main.kitchen)
 			print("FACES %s spoon %s hoods %s pantry %s" % [w[1], tasting._spoons.values().map(func(x: Dictionary) -> String: return x.word + ":" + "+".join(x.pictures) if x.left > 0.0 else "-"),
