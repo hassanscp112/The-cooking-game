@@ -1,0 +1,77 @@
+extends "res://tests/play.gd"
+## Like play.tscn, with a few words more for the frying pan:
+##   dinner [HOW MUCH] (cut food falls into the pan), beef, heat H (how hot the iron is at once), oil ML, water ML, sliced WHAT MM HALVES, brown SECONDS (as if it had fried that long),
+##   over [S] (look at the pan), flick FAR S (heights of the picture, seconds)
+
+
+func _fry() -> Frying:
+	return main.kitchen.get_node("Frying")
+
+
+func _do(line: String) -> void:
+	var w := line.split(" ", false)
+	if w.is_empty():
+		return
+	var k := main.kitchen
+	match w[0]:
+		"dinner":
+			InPan.dinner(k, float(w[1]) if w.size() > 1 else 1.0)
+		"beef":
+			InPan.fill(k, InPan.cut(k, InPan.whole(k, "meat")[0], 0.022).slice(1, 4))
+		"whole":                                             # whole ones, which every table knows
+			InPan.fill(k, InPan.whole(k, "mushroom").slice(0, 3) + InPan.whole(k, "onion").slice(0, 2) + InPan.whole(k, "carrot").slice(0, 1))
+		"lies":                                              # one line per piece in the pan, to compare tables
+			for id: int in _fry().pans:
+				var t: Tumble = _fry().pans[id]
+				var pan := k.thing(id)
+				print("PAN %d at %.3f %.3f %.3f awake %s held %d" % [id, pan.global_position.x, pan.global_position.y, pan.global_position.z, t.awake, pan.holders.size()])
+				for b in t.bits:
+					var p := t.now.affine_inverse() * b.at.origin
+					print("BIT %d %s side %d at %.4f %.4f %.4f" % [b.id, k.thing(b.id).kind, b.side, p.x, p.y, p.z])
+			for it in k.items:
+				if it.kind in ["mushroom", "onion", "carrot"] and it.id < Pantry.FIRST:
+					print("AT %d %s %.3f %.3f %.3f in %d" % [it.id, it.kind, it.global_position.x, it.global_position.y, it.global_position.z, it.inside.id if it.inside else -1])
+		"egg":                                               # egg X Z [broken]: one falls into the pan there, seen from its middle
+			var pan := InPan.pan(k)
+			_fry()._open_now(-1, pan.id, k.new_id(), pan.global_position + Vector3(float(w[1]), 0.09, float(w[2])), float(w[1]) * 40.0, w.size() > 3, k.me())
+		"batter":                                            # batter ML: beaten eggs are poured into the pan
+			k.get_node("Liquids").fill(InPan.pan(k), {egg_white = float(w[1]) * 0.67, egg_yolk = float(w[1]) * 0.33}, 18.0)
+		"fried":                                             # fried SECONDS: the eggs have been there so much longer
+			for id: int in _fry().irons:
+				var i: Skillet = _fry().irons[id]
+				for n in int(float(w[1]) / 0.05):
+					_fry()._run_eggs(k.thing(id), i, i.t.speed, 0.05)
+					i.cook(0.05, _fry().sears, k, _fry()._show)
+		"iron":
+			for id: int in _fry().irons:
+				var i: Skillet = _fry().irons[id]
+				print("IRON heat %.2f fire %.2f fat %.1f water %.1f juice %.1f greased %.2f high %.4f smoke %.2f crusts %d | %s" % [i.heat, i.fire, i.fat(), i.water(), i.juice, i.greased, i.pool.high, i.smoke, i.crusts.size(),
+						" ".join(i.t.bits.map(func(b: Tumble.Bit) -> String: return "%s d%.2f b%.2f/%.2f s%.1f%s" % [k.thing(b.id).kind, _fry().sears[b.id].done, _fry().sears[b.id].brown[b.side], _fry().sears[b.id].average(), b.stuck, "~" if b.swims else ""]))])
+		"heat":
+			for id: int in _fry().irons:
+				_fry().irons[id].heat = float(w[1])
+		"oil":
+			k.get_node("Liquids").fill(InPan.pan(k), {oil = float(w[1])}, 20.0)
+		"water":
+			k.get_node("Liquids").fill(InPan.pan(k), {water = float(w[1])}, 20.0)
+		"sliced":                                            # cut WHAT THICK HALVES
+			InPan.fill(k, InPan.cut(k, InPan.whole(k, w[1])[0], float(w[2]) * 0.001, int(w[3])))
+		"brown":
+			for i in int(float(w[1]) / 0.12):
+				for id: int in _fry().irons:
+					var iron: Skillet = _fry().irons[id]
+					iron.warm(iron.fire, 0.12)
+					iron.cook(0.12, _fry().sears, k, _fry()._show)
+		"over":
+			var s := 0.0
+			while s < (float(w[1]) if w.size() > 1 else 0.5):
+				k.flat.look_to(InPan.pan(k).global_position + Vector3.UP * 0.02)
+				await get_tree().process_frame
+				s += get_process_delta_time()
+		"flick":
+			await super._do("down")
+			await super._do("wait 0.3")
+			await super._do("drag 0 -%s %s" % [w[1], w[2]])
+			await super._do("up")
+		_:
+			await super._do(line)

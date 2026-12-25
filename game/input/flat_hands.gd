@@ -211,7 +211,7 @@ func frame(dt: float) -> void:
 		TAKING:
 			_take(dt)
 		CARRY:
-			var wait: Variant = _job.hover(dt) if _job else null
+			var wait: Variant = _job.hover(dt) if _job and _with == lead else null
 			_posing = wait != null
 			_carry(dt, wait if wait != null else _in_hand(dt, h), 0.27 + 0.04 * h.held.mass)
 			if down:
@@ -239,10 +239,17 @@ func frame(dt: float) -> void:
 					_go(CARRY)
 		WORK:
 			var goal := _job.frame(dt, drag)
-			if h.held:
-				_carry(dt, goal, 0.28)
+			var pace := _job.pace()
+			if h.held and pace <= 0.0:                         # exactly there
+				if h.held != _was_held[lead]:                    # it has just been taken: from now on this stands for it
+					_was_held[lead] = h.held
+					_rests[lead].fresh = true
+				_r.set_to(cook.global_frame().affine_inverse() * goal)
+				_place_hands(goal)
+			elif h.held:
+				_carry(dt, goal, pace)
 			else:                                            # an empty hand goes there itself
-				_r.follow(cook.global_frame().affine_inverse() * goal, 0.28, dt)
+				_r.follow(cook.global_frame().affine_inverse() * goal, pace, dt)
 				h.aim = cook.global_frame() * _r.x
 			if up and not _ending:
 				_ending = true
@@ -260,7 +267,10 @@ func frame(dt: float) -> void:
 				if not walked:
 					_was = false                                 # pressed again in the meantime: that counts now
 				_meet = null
+				var want := _job.grabs() if h.held == null and not walked else null
 				_go(CARRY if h.held else FREE)
+				if want:
+					_start_take(want)
 	_match_grip()
 	_left_hand(dt)
 	_light(over if hover and not working() and state != TAKING and over != hand().held and over != other().held else null)
@@ -479,7 +489,10 @@ func _see() -> void:
 				_with = n
 				return
 	if one_free():
-		if it == null or not _could_take(it):
+		var back := cook.kitchen.home_for(held, _hit) != null      # on the wood of its own crate it goes back, on the heap you want one more
+		if it == null and not back and _hit.collider is Pantry.Crate:
+			it = _hit.collider.gives(_hit.position)
+		if (it == null or not _could_take(it)) and not back:
 			it = _find_small()
 		if it and it.card.has("bulk"):
 			var full := cook.kitchen.vessel_at(it.global_position, it)
@@ -1246,12 +1259,18 @@ func _find_place() -> void:
 		return
 	_place_for = _spot
 	var it := hand().held
+	var home: Variant = cook.kitchen.home_for(it, _hit)
+	if home != null:
+		_place = home
+		_place_ok = true
+		return
 	if _foot.get("of") != it:
 		_foot = {of = it, shapes = _outline(it)}
 	var own := _own()
 	var want := cook.kitchen.seat_for(it, _spot)
 	var on := cook.kitchen.table_at(Vector2(want.x, want.z))
-	var t := on.half - Vector2(0.01, 0.01)
+	var low := on.low() + Vector2(0.01, 0.01)
+	var high := on.high() - Vector2(0.01, 0.01)
 	var way := Basis(Vector3.UP, on.turn)                     # its sides
 	var space := _space()
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -1262,8 +1281,8 @@ func _find_place() -> void:
 	var ways := []                                            # how it may lie: a long ladle finds room sooner if it may turn
 	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" or it.card.has("spout") else [0.0]):
 		var b := Basis(Vector3.UP, turn) * _turned(_spot, true)
-		ways.append([b, -_reaches(b, Vector3.DOWN), Vector2(-t.x + _reaches(b, -way.x), -t.y + _reaches(b, -way.z)),      # all of it on the table
-			Vector2(t.x - _reaches(b, way.x), t.y - _reaches(b, way.z))])
+		ways.append([b, -_reaches(b, Vector3.DOWN), low + Vector2(_reaches(b, -way.x), _reaches(b, -way.z)),      # all of it on the table
+			high - Vector2(_reaches(b, way.x), _reaches(b, way.z))])
 	for k in 150:
 		var a := k * 2.39996
 		var r := 0.042 * sqrt(k)
@@ -1278,19 +1297,19 @@ func _find_place() -> void:
 			var p := Vector3(place.x, 0, place.y)
 			if not _near(p):
 				continue
-			var ray := PhysicsRayQueryParameters3D.create(Vector3(p.x, on.top + 0.32, p.z), Vector3(p.x, on.top - 0.05, p.z), 1 | Item.LAYER, own)
+			var ray := PhysicsRayQueryParameters3D.create(Vector3(p.x, on.top + 0.32 + on.tall, p.z), Vector3(p.x, on.top - 0.05, p.z), 1 | Item.LAYER, own)
 			var there := space.intersect_ray(ray)
 			if there.is_empty() or (there.collider is Item and not there.collider.card.has("tray")):
 				continue
 			var y: float = there.position.y
 			p.y = y + 0.33
-			var low := 1.0
+			var free := 1.0
 			for f: Array in _foot.shapes:
 				q.shape = f[0]
 				q.transform = Transform3D(b, p) * (f[1] as Transform3D)
-				low = minf(low, space.cast_motion(q)[0])
-			var rest := p.y - 0.40 * low
-			if low < 1.0 and rest + float(w[1]) < y + 0.012:
+				free = minf(free, space.cast_motion(q)[0])
+			var rest := p.y - 0.40 * free
+			if free < 1.0 and rest + float(w[1]) < y + 0.012:
 				_place = Transform3D(b, Vector3(p.x, rest + 0.002, p.z))
 				_place_ok = true
 				return
@@ -1423,6 +1442,10 @@ func _left_hand(dt: float) -> void:
 	var goal := cook.rest_place(o.number)
 	var does := "rest"
 	var led: Variant = _job.left(dt) if state == WORK else null
+	var within := -1.0
+	if led is Array:
+		within = maxf(float(led[1]), dt)
+		led = led[0]
 	if led != null:
 		does = "work"
 		goal = led
@@ -1449,7 +1472,9 @@ func _left_hand(dt: float) -> void:
 	if does != _l_does:
 		_l_does = does
 		_l.turn_to()
-	if does == "take":
+	if within > 0.0:
+		_l.reach(f.affine_inverse() * goal, within, dt)
+	elif does == "take":
 		_l.reach(f.affine_inverse() * goal, _long - _t + dt, dt)
 	else:
 		_l.follow(f.affine_inverse() * goal, 0.28 if does == "work" else 0.60, dt)

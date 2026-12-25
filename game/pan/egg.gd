@@ -1,0 +1,382 @@
+class_name Egg
+extends Item
+## An egg out of its shell. As long as it is raw it is a puddle that runs to the low side of the pan; its thin edge sets first, then the
+## white closes in on the yolk, its rim gets brown lace, and at last the yolk goes firm. Set, it is one flat thing that slides and flies.
+## The same thing is an omelette: then white and yolk are one and there may be more of it.
+##
+## Everybody works it out alone from what they see of the pan. Only a yolk that breaks is told, and how it all is to a friend who comes later.
+
+const RAYS := 32
+const FLAT := 0.0038             # so thick a raw white is when it has spread
+const SETS := Vector2(4.5, 11.0)      # seconds in a good hot pan until its edge and its middle are set
+const FIRMS := Vector2(42.0, 13.0)    # and until the yolk is hard: from below only, and with a lid on it or turned over
+const WHITE := 36.0
+const YOLK := 18.0
+
+static var _cloth: ArrayMesh
+static var _dome: ArrayMesh
+
+var white := WHITE               # millilitres
+var yolk := YOLK
+var rays := PackedVector4Array() # how far it reaches, how set, how far it hangs down, how brown, for each direction
+var mid := 0.0                   # how set its middle is
+var firm := 0.0                  # and its yolk
+var under := 0.0                 # how brown its underside is, and its top
+var top := 0.0
+var beaten := 0.0
+var broken := false
+var ran := 0.0                   # how far a broken yolk has run out
+var turned := false              # it lies on its yolk
+var wet := true                  # still a puddle: it goes where the pan is and nothing pushes it
+var landed := false
+var high := 0.019                # of the white, metres
+var yolk_at := Vector2.ZERO
+var hot := 0.0
+var _over := 0.0
+var _share := 0.0                # eaten
+var _wild := PackedFloat32Array()     # no egg is round
+var _full := 1.0
+var _sway := Vector2.ZERO
+var _sway_v := Vector2.ZERO
+var _squash := Vector2.ZERO      # how flat the yolk is pressed, and how fast that changes
+var _film: MeshInstance3D
+var _ball: MeshInstance3D
+var _dirty := true
+
+
+func _dress() -> void:
+	card = Cards.all[kind]
+	ShapeMath.add_bodies(card.solid, self)
+	var r := RandomNumberGenerator.new()
+	r.seed = id * 7919 + 13
+	var a := r.randf() * TAU
+	var b := r.randf() * TAU
+	var c := r.randf() * TAU
+	for i in RAYS:
+		var t := TAU * i / RAYS
+		_wild.append(1.0 + 0.13 * sin(t * 2.0 + a) + 0.10 * sin(t * 3.0 + b) + 0.075 * sin(t * 5.0 + c) + 0.05 * sin(t * 9.0 + a) + r.randf_range(-0.03, 0.03))
+		rays.append(Vector4(0.017, 0, 0, 0))
+	skin = MeshInstance3D.new()
+	skin.mesh = cloth()
+	skin.material_override = _mat(preload("res://pan/egg.gdshader"))
+	_film = MeshInstance3D.new()
+	_film.mesh = cloth()
+	_film.material_override = _mat(preload("res://pan/egg_film.gdshader"))
+	_film.material_override.render_priority = 101
+	_film.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ball = MeshInstance3D.new()
+	_ball.mesh = dome()
+	_ball.material_override = _mat(preload("res://pan/yolk.gdshader"))
+	add_child(skin)
+	skin.add_child(_film)
+	skin.add_child(_ball)
+	_wide = 0.05
+	_paint()
+
+
+func _mat(s: Shader) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = s
+	m.set_meta("plain", true)
+	return m
+
+
+## a round cloth: all its places are worked out by the picture card, see egg.gdshaderinc
+static func cloth() -> ArrayMesh:
+	if _cloth:
+		return _cloth
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var uv2 := PackedVector2Array()
+	var n := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for side: Array in [[1.0, [0.12, 0.25, 0.38, 0.52, 0.66, 0.78, 0.88, 0.95, 1.0]], [0.0, [0.25, 0.5, 0.75, 0.9, 1.0]]]:
+		var from := v.size()
+		var steps: Array = side[1]
+		v.append(Vector3.ZERO)
+		uv.append(Vector2.ZERO)
+		uv2.append(Vector2(side[0], 0))
+		n.append(Vector3.UP * (side[0] * 2.0 - 1.0))
+		for q: float in steps:
+			for i in RAYS + 1:
+				var a := TAU * i / RAYS
+				v.append(Vector3(cos(a) * q * 0.055, 0.007 * side[0], sin(a) * q * 0.055))
+				uv.append(Vector2(q, float(i) / RAYS))
+				uv2.append(Vector2(side[0], 0))
+				n.append(Vector3.UP * (side[0] * 2.0 - 1.0))
+		for i in RAYS:
+			idx.append_array([from, from + 1 + i, from + 2 + i] if side[0] > 0.5 else [from, from + 2 + i, from + 1 + i])
+			for k in steps.size() - 1:
+				var p := from + 1 + k * (RAYS + 1) + i
+				var o := p + RAYS + 1
+				idx.append_array([p, o, p + 1, p + 1, o, o + 1] if side[0] > 0.5 else [p, p + 1, o, p + 1, o + 1, o])
+	_cloth = _net(v, n, uv, uv2, idx)
+	return _cloth
+
+
+static func dome() -> ArrayMesh:
+	if _dome:
+		return _dome
+	var v := PackedVector3Array([Vector3.UP])
+	var idx := PackedInt32Array()
+	for k in 5:
+		var e := PI * 0.5 * (k + 1) / 5.0
+		for i in 18:
+			var a := TAU * i / 18.0
+			v.append(Vector3(cos(a) * sin(e), cos(e), sin(a) * sin(e)))
+	for i in 18:
+		idx.append_array([0, 1 + i, 1 + (i + 1) % 18])
+		for k in 4:
+			var p := 1 + k * 18 + i
+			var q := 1 + k * 18 + (i + 1) % 18
+			idx.append_array([p, p + 18, q, q, p + 18, q + 18])
+	_dome = _net(v, v.duplicate(), PackedVector2Array(), PackedVector2Array(), idx)
+	_dome.custom_aabb = AABB(Vector3(-0.06, -0.02, -0.06), Vector3(0.12, 0.05, 0.12))
+	return _dome
+
+
+static func _net(v: PackedVector3Array, n: PackedVector3Array, uv: PackedVector2Array, uv2: PackedVector2Array, idx: PackedInt32Array) -> ArrayMesh:
+	var m := []
+	m.resize(Mesh.ARRAY_MAX)
+	m[Mesh.ARRAY_VERTEX] = v
+	m[Mesh.ARRAY_NORMAL] = n
+	if uv:
+		m[Mesh.ARRAY_TEX_UV] = uv
+		m[Mesh.ARRAY_TEX_UV2] = uv2
+	m[Mesh.ARRAY_INDEX] = idx
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m)
+	return out
+
+
+# ---------------------------------------------------------------- what it is like
+
+## how far it reaches on average
+func broad() -> float:
+	var s := 0.0
+	for r in rays:
+		s += r.x
+	return s / RAYS
+
+
+func area() -> float:
+	var s := 0.0
+	for i in RAYS:
+		s += rays[i].x * rays[(i + 1) % RAYS].x
+	return s * 0.5 * sin(TAU / RAYS)
+
+
+## how set its edge is
+func edge() -> float:
+	var s := 0.0
+	for r in rays:
+		s += r.y
+	return s / RAYS
+
+
+func brown() -> float:
+	var s := 0.0
+	for r in rays:
+		s += r.w
+	return s / RAYS
+
+
+## For whoever eats it: below 0.6 its white is still slimy, 0.8 is a set white and a yolk that runs, 1 is firm all through
+func doneness() -> float:
+	var w := minf(1.0, mid * 0.75 + edge() * 0.25)
+	if beaten > 0.5:
+		return w + maxf(0.0, firm - 1.0)
+	return 0.80 * w + 0.20 * minf(firm, 1.0) * w + maxf(0.0, firm - 1.0) * 0.8
+
+
+func box() -> Array:
+	var r := broad()
+	return [Vector3(r, 0.0042, r), Transform3D(Basis(), Vector3(0, 0.0042, 0))]
+
+
+## what is in it, grams
+func mix() -> Dictionary:
+	return {egg_white = white, egg_yolk = yolk}
+
+
+# ---------------------------------------------------------------- in the pan
+
+## It runs. `down`: which way is down and how steep, seen from the egg. `room`: how far it may reach in each direction
+func run(dt: float, down: Vector2, room: PackedFloat32Array) -> void:
+	var all := white + (yolk if beaten > 0.5 else 0.0)
+	var goal := all * 1e-6 / (FLAT * 0.86)
+	var r0 := sqrt(goal / PI)
+	var a := area()
+	_full = clampf(_full * (1.0 + (goal / maxf(a, 0.0001) - 1.0) * minf(1.0, dt * 3.0)), 0.7, 2.6) if a > goal * 0.55 else _full
+	var quick := lerpf(3.2, 10.0, smoothstep(goal * 0.9, goal * 0.3, a))
+	for i in RAYS:
+		var r := rays[i]
+		var way := Vector2.from_angle(TAU * i / RAYS)
+		var free := 1.0 - smoothstep(0.12, 0.50, r.y)
+		var to := r0 * _wild[i] * _full * (1.0 + clampf(down.dot(way) * 1.9, -0.6, 1.5))
+		to = clampf(to, 0.014, room[i] * minf(1.0, 0.80 + 0.17 * _wild[i]) if beaten > 0.5 else room[i])
+		r.x += (to - r.x) * (1.0 - exp(-dt * quick * free))
+		r.x = minf(r.x, maxf(room[i], 0.012)) if free > 0.0 else r.x
+		rays[i] = r
+	high = clampf(all * 1e-6 / maxf(area() * 0.86, 0.0001), 0.0012, 0.02 if a < goal * 0.3 else 0.0058)
+	var loose := 1.0 - smoothstep(0.35, 0.8, mid)
+	var most := broad() * 0.34
+	yolk_at = (yolk_at + down * dt * 0.10 * loose).limit_length(most)
+	_dirty = true
+
+
+## `h`: how hot the iron is, 0 to 1. `fat`: how well it is greased. `warm`: heat from above too, under a lid. `on`: it touches the iron
+func cook(dt: float, h: float, fat: float, warm: float, on: bool) -> void:
+	hot = lerpf(hot, smoothstep(0.42, 0.7, h) * (1.0 if on else 0.0) * (1.0 - smoothstep(0.7, 1.3, brown())), minf(1.0, dt * 4.0))
+	if not on:
+		return
+	var k := smoothstep(0.20, 0.58, h) * (1.0 + 0.5 * smoothstep(0.6, 0.9, h))
+	var slow := clampf(high / FLAT, 1.0, 1.4)
+	if k > 0.0:
+		var lace := smoothstep(0.42, 0.78, h) * (0.35 + 0.65 * fat) * dt / 26.0
+		for i in RAYS:
+			var r := rays[i]
+			r.y = minf(1.0, r.y + dt * k / SETS.x * (0.6 + 0.4 * _wild[i]) / slow)
+			if r.y > 0.75 and not turned:
+				r.w = minf(1.0, r.w + lace * _wild[i] * _wild[i] * (1.0 - 0.72 * smoothstep(0.38, 0.62, r.w)))       # golden for a long while, then it burns
+			rays[i] = r
+		mid = minf(1.0, mid + dt * k / SETS.y / slow * (1.0 + 0.7 * warm) * (1.6 if turned else 1.0))
+		firm = minf(2.0, firm + dt * k * smoothstep(0.2, 0.7, mid) / lerpf(FIRMS.x, FIRMS.y, maxf(warm, 1.0 if turned or broken or beaten > 0.5 else 0.0)))
+		var tan_ := smoothstep(0.45, 0.85, h) * smoothstep(0.5, 0.9, edge()) * dt / 26.0
+		if turned:
+			top = minf(1.0, top + tan_ * 0.8)
+		else:
+			under = minf(1.0, under + tan_ * (1.0 - 0.5 * smoothstep(0.4, 0.6, under)))
+	_dirty = true
+
+
+## it has set enough to be lifted
+func holds() -> bool:
+	return edge() > 0.85 and mid > (0.55 if beaten > 0.5 else 0.50)
+
+
+## something goes through it, so many metres: white and yolk run into each other
+func stir(far: float) -> void:
+	if mid > 0.75:
+		return
+	if firm < 0.7:
+		broken = true
+	beaten = minf(1.0, beaten + far / 0.55)
+	_dirty = true
+
+
+## stirred and half set: it falls apart into soft lumps
+func crumbles() -> bool:
+	return beaten > 0.5 and edge() > 0.45 and mid > 0.16
+
+
+func lands(hard: float) -> void:
+	landed = true
+	_squash.y += clampf(hard * 9.0, 0.0, 14.0)
+
+
+func break_yolk() -> void:
+	if beaten < 0.5 and firm < 0.7:
+		broken = true
+	_dirty = true
+
+
+func set_turned(on: bool) -> void:
+	turned = on
+
+
+## the yolk wobbles. `push`: how it is being shaken, metres a second squared, seen from the egg
+func wobble(dt: float, push: Vector3) -> void:
+	var stiff := 24.0 + 22.0 * minf(firm, 1.0)
+	for i in 2:
+		var h := dt * 0.5
+		_sway_v += (-_sway * stiff * stiff - _sway_v * (4.5 + 14.0 * firm) - Vector2(push.x, push.z).limit_length(30.0) * 0.55) * h
+		_sway += _sway_v * h
+		_squash.y += (-_squash.x * stiff * stiff - _squash.y * (5.0 + 14.0 * firm) + clampf(push.y, -30.0, 30.0) * 9.0) * h
+		_squash.x += _squash.y * h
+	_sway = _sway.limit_length(0.008 * (1.0 - 0.8 * minf(firm, 1.0)))
+	_squash.x = clampf(_squash.x, -0.35, 0.8)
+	if _sway.length() > 0.00005 or absf(_squash.x) > 0.01:
+		_dirty = true
+
+
+## it lies on something smaller than itself: its edge hangs down as far as there is nothing under it
+func hang(deep: PackedFloat32Array) -> void:
+	for i in RAYS:
+		var r := rays[i]
+		r.z = deep[i]
+		rays[i] = r
+	_dirty = true
+
+
+func eaten_to(share: float) -> void:
+	_share = share
+	_dirty = true
+
+
+func _process(dt: float) -> void:
+	if broken and ran < 1.0:
+		ran = minf(1.0, ran + dt / lerpf(0.55, 6.0, minf(1.0, firm * 1.5)))
+		_dirty = true
+	if absf(_over - float(turned)) > 0.01:
+		_over = move_toward(_over, float(turned), dt * 5.0)
+		_dirty = true
+	if _dirty and is_visible_in_tree():
+		_dirty = false
+		_paint()
+
+
+func _paint() -> void:
+	var out := 1.0 - (1.0 - ran) * (1.0 - ran)
+	var y := Vector4(lerpf(0.0185, 0.031, out) * (yolk / YOLK), lerpf(0.0155, 0.0052, out), firm, out)
+	var veil := smoothstep(0.1, 0.8, firm) * (1.0 if turned else 0.0)
+	for m: ShaderMaterial in [skin.material_override, _film.material_override, _ball.material_override]:
+		m.set_shader_parameter("ray", rays)
+		m.set_shader_parameter("high", high)
+		m.set_shader_parameter("mid", mid)
+		m.set_shader_parameter("yolk_at", yolk_at)
+		m.set_shader_parameter("yolk", y)
+		m.set_shader_parameter("over", _over)
+		m.set_shader_parameter("beaten", beaten)
+		m.set_shader_parameter("curl", 1.0)
+	var w: ShaderMaterial = skin.material_override
+	w.set_shader_parameter("under_brown", under)
+	w.set_shader_parameter("top_brown", top)
+	w.set_shader_parameter("hot", hot)
+	w.set_shader_parameter("gone", _share)
+	var b: ShaderMaterial = _ball.material_override
+	b.set_shader_parameter("sway", _sway)
+	b.set_shader_parameter("squash", _squash.x)
+	b.set_shader_parameter("veil", veil)
+	b.set_shader_parameter("gone", _share)
+	_ball.visible = beaten < 0.45
+	_film.visible = mid < 0.9 or edge() < 0.9
+
+
+# ---------------------------------------------------------------- friends
+
+func pack() -> PackedByteArray:
+	return var_to_bytes([white, yolk, rays, mid, firm, under, top, beaten, broken, turned, wet, landed, yolk_at, high])
+
+
+func unpack(data: PackedByteArray) -> void:
+	var w: Variant = bytes_to_var(data)
+	if not w is Array or w.size() != 14 or not w[2] is PackedVector4Array or w[2].size() != RAYS:
+		return
+	white = w[0]
+	yolk = w[1]
+	rays = w[2]
+	mid = w[3]
+	firm = w[4]
+	under = w[5]
+	top = w[6]
+	beaten = w[7]
+	broken = w[8]
+	ran = 1.0 if broken else 0.0
+	turned = w[9]
+	wet = w[10]
+	landed = w[11]
+	yolk_at = w[12]
+	high = w[13]
+	_over = float(turned)
+	_dirty = true

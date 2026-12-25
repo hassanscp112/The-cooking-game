@@ -171,7 +171,9 @@ func _walking_off() -> void:
 
 func _with_a_bowl() -> void:
 	var b := thing("bowl")
-	await take(b)
+	await stand(b.global_position.x - 0.1, 1.05, b.global_position + Vector3(0, 0.05, 0))          # from the travelers' side: the manqal stands on the other
+	await click()
+	await wait(0.6)
 	check("has the bowl", f.hand().held == b)
 	var full := b.cargo.size()
 	c.yaw = PI / 2

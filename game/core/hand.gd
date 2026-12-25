@@ -3,7 +3,7 @@ extends Node3D
 ## One hand. The whole game only knows this: where a hand is (`aim`), and how hard it closes (`squeeze`).
 ## A mouse, a finger, a VR controller, a test or a friend on the network all just set those two.
 
-const MOODS := ["rest", "press", "reach", "fist", "steady"]
+const MOODS := ["rest", "press", "reach", "fist", "steady", "squeeze"]
 const CATCH := 0.10              # seconds a hand takes to settle on what it grabs
 const PALM := Vector3(0, -0.045, -0.030)      # about where the middle of a held thing is, seen from the hand
 const FORE := 0.276              # wrist to elbow, metres
@@ -172,6 +172,9 @@ func _empty_fingers() -> void:
 					fingers.want[i] = _fit[i]
 			else:
 				fingers.pose(0.35, 0.4, 0.42, 0.45, 0.5, 0.04)
+		"squeeze":                                            # closes round something soft, as far as it pushes
+			fingers.speed = 24.0
+			fingers.pose(0.12 + push * 0.42, 0.26 + push * 0.30, 0.28 + push * 0.30, 0.30 + push * 0.30, 0.34 + push * 0.30, 0.03)
 		_:
 			fingers.speed = 9.0
 			var b := sin(Time.get_ticks_msec() * 0.0011 + number * 2.0) * 0.015      # never quite still

@@ -12,6 +12,7 @@ var on := true
 var _players: Array[AudioStreamPlayer3D] = []
 var _next := 0
 var _kept := {}                  # name -> its takes
+var _learned := {}
 var _last := {}
 var _going := {}                 # key -> {p, want, now, fresh}
 var _world: Node
@@ -31,7 +32,14 @@ func _ready() -> void:
 			_keep(part.sounds)
 
 
+## the sounds in one more folder, later
+func learn(dir: String) -> void:
+	if not _learned.has(dir):
+		_keep(dir)
+
+
 func _keep(dir: String) -> void:
+	_learned[dir] = true
 	for f in ResourceLoader.list_directory(dir):
 		if f.ends_with(".ogg"):
 			var cut := f.get_basename().rsplit("_", true, 1)

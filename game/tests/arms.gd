@@ -163,8 +163,8 @@ func _left_works() -> void:
 func _soup() -> void:
 	var pot := thing("pot")
 	var ladle := thing("ladle")
-	var b := thing("bowl", 2)
-	await stand(0.45)
+	var b := thing("bowl", 1)
+	await stand(0.25)
 	fill(pot, {water = 2600.0})
 	await pick(b, Vector3(0.0, 0.03, 0.0))
 	check("a bowl", held() == b, held())
