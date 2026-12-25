@@ -36,7 +36,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		o = o.inside
 	if not Wraps.is_bread(o) or not o.holders.is_empty() or o.inside or _wraps().folded(o):
 		return null
-	return o if _wraps().fill_of(o) or o == hit.collider and _wraps().riders(o) else null
+	return o if _wraps().filled(o) or o == hit.collider and _wraps().riders(o) else null
 
 
 func begin(on: Item, _p: Vector3) -> void:

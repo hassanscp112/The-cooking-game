@@ -350,12 +350,35 @@ func _do(c: String) -> void:
 				sp.angle = float(w[2])
 		"roll":                                             # roll WHICH red|chicken|empty [S]: this roll of shawarma is new, and has turned over the fire for S seconds
 			main.kitchen.get_node("Shawarma").fresh_roll(int(w[1]), ["red", "chicken"].find(w[2]), float(w[3]) if w.size() > 3 else 61.0)
+		"panful":                                           # panful WHICH GRAMS [chicken]: so much shaved meat lies in the pan of this roll already
+			var full: Shawarma.Seat = main.kitchen.get_node("Shawarma").seats[int(w[1])]
+			for i in 400:
+				if full.pile.grams >= float(w[2]):
+					break
+				var lo := fmod(i * 0.618034 + 0.3, 1.0)
+				full.pile.add(PackedFloat32Array([Shawarma._breaks_at(lo), 0.020 + 0.012 * fmod(lo * 5.0, 1.0), 0.6, 0.55 + 0.45 * fmod(lo * 9.0, 1.0), float(w.size() > 3), 0.12 * fmod(lo * 3.0, 1.0), 0.0, lo]),
+						(fmod(lo * 11.0, 1.0) - 0.5) * 0.40, (fmod(lo * 7.0, 1.0) - 0.5) * 0.08)
+			main.kitchen.get_node("Shawarma")._show_pile(full)
+		"stuffed":                                          # stuffed X Y Z YAW HANDFULS [chicken]: a flatbread lies there with shaved meat in it
+			var sw: Shawarma = main.kitchen.get_node("Shawarma")
+			var br: Flatbread = main.kitchen.make("flatbread", main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, float(w[4])), Vector3(float(w[1]), float(w[2]), float(w[3]))))
+			for i in int(w[5]):
+				var much := StripPile.new(Shawarma.PAN)
+				for k in 60:
+					if much.grams < Shavings.HANDFUL:
+						var lo := fmod((k + i * 37) * 0.618034 + 0.3, 1.0)
+						much.add(PackedFloat32Array([Shawarma._breaks_at(lo), 0.020 + 0.012 * fmod(lo * 5.0, 1.0), 0.6, 0.55 + 0.45 * fmod(lo * 9.0, 1.0), float(w.size() > 6), 0.12 * fmod(lo * 3.0, 1.0), 0.0, lo]), 0, 0)
+				sw.fill(sw._handful(main.kitchen.new_id(), br.global_transform, Shavings.pack_strips(much.strips)), br)
+			print("STUFFED %d with %.0f g, %d pieces, %.3f high, all %s" % [br.id, Bundle.grams_in(br), sw._bundles[br.id].pile.strips.size(), sw.high_in(br), br.full()])
 		"shaved":                                           # shaved: both rolls of shawarma, their pans and all handfuls in one line each
 			for st: Shawarma.Seat in main.kitchen.get_node("Shawarma").seats:
 				print("SHAVED %d slices %d cuts %d grams %d pan %d pieces %d angle %.2f" % [st.number, st.roll.kinds.size(), st.roll.cuts, st.roll.grams(), st.pile.grams, st.pile.strips.size(), st.angle()])
 			for it in main.kitchen.items:
 				if it is Shavings:
 					print("HANDFUL %d grams %d pieces %d at %.2f %.2f %.2f" % [it.id, it.grams(), it.pile.strips.size(), it.global_position.x, it.global_position.y, it.global_position.z])
+				if it is Flatbread and it.filling:
+					var bu: Bundle = main.kitchen.get_node("Shawarma")._bundles.get(it.id)
+					print("WRAP %d grams %d pieces %d shut %.2f high %.3f" % [it.id, Bundle.grams_in(it), bu.pile.strips.size() if bu else -1, it.roll.w, it.roll.z])
 		"coals":                                            # coals settled|full|empty: the manqal as after ten minutes, or filled but cold
 			var co: Coals = main.kitchen.get_node("Manqal").coals
 			if w[1] == "empty":

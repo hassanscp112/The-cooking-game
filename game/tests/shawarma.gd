@@ -7,7 +7,7 @@ const TOWER := Vector2(4.20, 5.22)
 
 
 func tests() -> Array[Callable]:
-	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _pressing, _turning, _tower, _by_finger, _friends_get_it, _what_it_costs]
+	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _pressing, _turning, _tower, _by_finger, _friends_get_it, _what_it_costs]
 
 
 ## the hand turns round a handle by itself: what counts is how it is drawn
@@ -186,6 +186,92 @@ func _handful_of_it() -> void:
 	one.unpack(bytes_to_var(var_to_bytes(it.pack())))
 	check("a friend sees the same heap", absf(one.grams() - it.grams()) < 1.0 and one.pile.strips.size() == it.pile.strips.size(), one.grams())
 	k.vanish(one)
+
+
+## so much shaved meat lies in this pan
+func fill_pan(s: Shawarma.Seat, grams: float) -> void:
+	for i in 200:
+		if s.pile.grams < grams:
+			var lo := fmod(i * 0.618, 1.0)
+			s.pile.add(PackedFloat32Array([Shawarma._breaks_at(lo), 0.028, 0.6, 0.7, 0.0, 0.1, 0.05, lo]), lerpf(-0.2, 0.2, lo), lerpf(-0.03, 0.03, fmod(lo * 7.0, 1.0)))
+	part()._show_pile(s)
+
+
+func a_bread(at: Vector3) -> Flatbread:
+	return k.make("flatbread", k.new_id(), Transform3D(Basis(Vector3.UP, 1.2), at))
+
+
+func _into_a_bread() -> void:
+	var w := part()
+	var s := w.seats[0]
+	for h in c.hands:
+		if h.held:
+			k.vanish(h.held)
+	await wait(0.3)
+	fill_pan(s, 400.0)
+	await stand(-1.10, -1.15, Vector3(-1.115, Kitchen.TOP + 0.05, -0.46))
+	await wait(0.2)
+	await click()
+	await wait(0.8)
+	var b := f.hand().held as Flatbread
+	check("a bread comes along from the pile", b != null, f.hand().held)
+	if b == null:
+		return
+	await stand(SPIT.x, SPIT.y, s.pan.global_position)
+	await wait(0.4)
+	check("with a bread in the hand the pan means: fill it", f.job == "fill", f.job)
+	var had := s.pile.grams
+	await click()
+	await wait(1.6)
+	var into := Bundle.grams_in(b)
+	check("the other hand has put a handful into it", into > 60.0 and f.other().held == null and f.hand().held == b, [into, f.other().held])
+	check("just what the pan lost", absf(had - s.pile.grams - into) < 1.0, [had - s.pile.grams, into])
+	var bu: Bundle = w._bundles.get(b.id)
+	check("one sees it there", bu != null and bu._drawn.many == bu.pile.strips.size() and bu.pile.strips.size() > 8, bu.pile.strips.size() if bu else -1)
+	check("it is bent up round the meat, and still open", b.how == "wrap" and b.roll.w > 0.4 and b.roll.w < 0.9, [b.how, b.roll])
+	await click()
+	await wait(1.6)
+	check("a second handful goes in too", Bundle.grams_in(b) > into + 50.0 and Bundle.grams_in(b) <= Bundle.MOST, Bundle.grams_in(b))
+	check("then it is full", not w.room_in(b, Shavings.HANDFUL) and f.job == "full", f.job)
+	await click()
+	await wait(0.4)
+	check("one more press doesn't throw it away", f.hand().held == b, f.hand().held)
+	var d := Dish.of(k, b)
+	check("whoever eats it tastes meat and bread", d.get("bad", "?") == "" and d.has("grams") and d.grams > Bundle.grams_in(b) + 60.0, d)
+	# as large as the walls let it: no strip looks out of the closed bread
+	b.holders[0].cook.kitchen.release(f.hand())
+	k.vanish(b)
+	var lies := a_bread(Vector3(-0.40, Kitchen.TOP + 0.04, 0.50))
+	await wait(0.6)
+	var one := w.handful(s, s.pan.global_position)
+	k.grab(f.hand(), one, one.easy_grip(1.0, Vector3.ZERO, Vector3.BACK))
+	await stand(-0.40, 1.35, lies.global_position)
+	await wait(0.5)
+	check("a handful can go on to a bread that lies there", f.job == "fill" and f.over == lies, [f.job, f.over])
+	var g := one.grams()
+	await click()
+	await wait(1.2)
+	check("and there it is", absf(Bundle.grams_in(lies) - g) < 1.0 and f.hand().held == null, [Bundle.grams_in(lies), g, f.hand().held])
+	f.look_to(lies.global_position + Vector3.UP * 0.01)
+	await wait(0.4)
+	check("a bare hand folds it", f.job == "fold", f.job)
+	f.grip = true
+	await wait(0.1)
+	await drag(Vector2(0, -0.6), 0.8)
+	f.grip = false
+	await wait(0.8)
+	check("shut all round", lies.shut() and lies.roll.w > 0.95, lies.roll)
+	bu = w._bundles.get(lies.id)
+	var out := 0
+	for i in bu._drawn.many:
+		var p := bu._drawn.multimesh.get_instance_transform(i).origin
+		out += int(absf(p.x) > lies.shown.y * 0.5 or p.y > lies.shown.z + 0.004 or p.y < -0.002)
+	check("no meat looks out at its sides", out == 0, out)
+	lies.eaten_to(0.5)
+	await wait(0.2)
+	check("half eaten, half the meat is gone", bu._drawn.many < bu.pile.strips.size() * 0.75 and bu._drawn.many > bu.pile.strips.size() * 0.25, [bu._drawn.many, bu.pile.strips.size()])
+	k.vanish(lies)
+	await wait(0.2)
 
 
 func _pressing() -> void:

@@ -21,6 +21,8 @@ const STUMPS := [["Spit", Vector3(1.02, 0, 0.66), 0.4], ["Spit", Vector3(1.47, 0
 var kitchen: Kitchen
 var here := true
 var seats: Array[Seat] = []
+var _bundles := {}                       # number of a flatbread -> Bundle: the meat in it
+const FAT := Color(0.55, 0.28, 0.10)      # what runs out of it into the bread
 var _t := 0.0
 var _clock := 0
 var _tell := 0.0
@@ -120,6 +122,9 @@ func _ready() -> void:
 	_fly.top_level = true
 	_fly.custom_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 6, 40))
 	add_child(_fly)
+	kitchen.child_entered_tree.connect(_new_thing)
+	for it in kitchen.items:
+		_new_thing(it)
 	_begin.call_deferred()
 
 
@@ -564,6 +569,19 @@ func pan_of(o: Object) -> Seat:
 	return null
 
 
+## the same, but a hand's breadth beside it counts, too
+func pan_at(hit: Dictionary) -> Seat:
+	var s := pan_of(hit.collider)
+	if s or hit.collider is Item and not hit.collider is SpitWheel:
+		return s
+	for o in seats:
+		if o.pan:
+			var p := o.pan.to_local(hit.position)
+			if absf(p.x) < PAN.x + 0.05 and absf(p.z) < PAN.y + 0.07 and absf(p.y) < 0.10:
+				return o
+	return null
+
+
 ## a place in the pan near this one where there is a lot
 func best_in(s: Seat, at: Vector3) -> Vector3:
 	var p := s.pan.to_local(at)
@@ -633,6 +651,53 @@ func _say_join(id: int, b: PackedByteArray) -> void:
 func _join(to: Shavings, b: PackedByteArray) -> void:
 	to.heap(Shavings.read_strips(b))
 	Sfx.play("soft", to.global_position, 0.3, randf_range(0.9, 1.1))
+
+
+# ------------------------------------------------------------ into a bread
+
+func room_in(b: Flatbread, grams: float) -> bool:
+	return b.roll.w < 0.9 and b.eaten <= 0.0 and Bundle.grams_in(b) + grams <= Bundle.MOST
+
+
+## how high the meat lies in it
+func high_in(b: Flatbread) -> float:
+	return (_bundles[b.id] as Bundle).high() if _bundles.has(b.id) and is_instance_valid(_bundles[b.id]) else 0.0
+
+
+## a handful goes into a bread. The one who does it says so, the bread tells everybody
+func fill(from: Shavings, b: Flatbread) -> void:
+	if not is_instance_valid(from) or not is_instance_valid(b):
+		return
+	var was := high_in(b)
+	from.skin.visible = false
+	b.put_in({place = Vector3(0, was, 0), length = Bundle.HALF.x * 2.0, width = Bundle.HALF.y * 2.0, thick = snappedf(Bundle.thick(from.grams()), 0.001),
+			turn = 0.0, grams = snappedf(from.grams(), 0.1), bites = from.bites(_now()), own = from.pack(), by = "shawarma", what = "shawarma"})
+	kitchen.vanish(from)
+
+
+func _new_thing(n: Node) -> void:
+	if n is Flatbread and not n.filled.is_connected(_in_bread):
+		n.filled.connect(_in_bread.bind(n))
+		if n.filling:
+			_in_bread(n)
+
+
+## something lies in this bread now, or it was emptied. For everybody
+func _in_bread(b: Flatbread) -> void:
+	var one: Bundle = _bundles[b.id] if _bundles.has(b.id) and is_instance_valid(_bundles[b.id]) else null
+	if one == null:
+		if Bundle.grams_in(b) <= 0.0:
+			return
+		one = Bundle.new(b)
+		b.skin.add_child(one)
+		_bundles[b.id] = one
+	var had := one.pile.strips.size()
+	one.look()
+	b.card.palm = 14.0                                       # full of meat it lies in the open hand, and you see into it
+	if one.pile.strips.size() > had:
+		Sfx.play("soft", b.global_position, 0.35, randf_range(0.9, 1.1))
+		for i in 3:
+			b.soak(b.global_transform * b.over_it(Vector3(randf_range(-0.02, 0.02), 0, randf_range(-0.07, 0.07))).origin, 1.2, FAT)
 
 
 ## what it is to whoever eats it, see cooking/dish.gd
