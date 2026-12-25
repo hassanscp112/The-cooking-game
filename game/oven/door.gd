@@ -87,6 +87,6 @@ func _process(dt: float) -> void:
 	elif holders.is_empty() and carrier == null and not shelved and mine() and global_position.distance_to(home.origin) < 0.06:
 		lean()
 	if stands != was and stands:
-		Sfx.play("door_thud", there.origin, 0.4, 0.95)
+		Sfx.play("door_thud", there.origin, 0.27, 0.95)
 		Sfx.play("wood", there.origin, 0.35, 0.62)
 		Sfx.buzz(18)
