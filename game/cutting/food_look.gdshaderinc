@@ -11,6 +11,7 @@ uniform float leaf = 9.0;               // green stalk from here on
 uniform float dots = 128.0;             // how wide the picture of the inside is
 uniform float juice = 0.3;
 uniform float tall = 1.28;              // profile: how many times larger it is than its picture says
+uniform bool peeled = false;            // out of its paper, like a clove of garlic: its own skin is below right on the picture, five times round
 
 uniform vec3 middle = vec3(0.0);        // this piece's own zero point in the whole food
 uniform float cooked = 0.0;             // 0 raw .. 1 done
@@ -26,10 +27,10 @@ uniform bool seared = false;            // it has been in a pan or over a fire: 
 uniform mat3 sides = mat3(1.0);         // how that box lies in it
 uniform vec3 brown_to = vec3(0.0);      // the sides that look along the box's axes
 uniform vec3 brown_from = vec3(0.0);    // and the other three
-uniform float shrink = 1.0;             // its water has gone: so much smaller
-uniform vec4 coat : source_color = vec4(0.0);      // a sauce that sticks to it, and how much
 uniform vec3 box_mid = vec3(0.0);       // the middle of that box, from this piece's own zero
 uniform vec3 box_half = vec3(1.0);
+uniform float shrink = 1.0;             // its water has gone: so much smaller
+uniform vec4 coat : source_color = vec4(0.0);      // a sauce that sticks to it, and how much
 uniform float wet = 0.0;
 uniform vec4 dust = vec4(0.0);          // sumac, pepper: its colour, a: how thick it lies on whatever looks up
 uniform vec3 warmth = vec3(0.40, 0.205, 0.085);                                // light in the shade. The night's own is blue, and blue fat looks like tin
@@ -139,7 +140,38 @@ void vertex() {
 	}
 }
 
+#ifdef YOLK
+// Half a boiled egg: white all round, and the yolk sets from its edge inwards, see noodles/boiled_egg.gdshader
+uniform float yolk = 0.0168;            // metres, half of it
+uniform float firm = 0.3;               // 0: it still runs .. 1: set right through
+
+float yolk_t(vec3 p) {
+	vec3 q = p - vec3(0.0008, 0.0010, -0.0022);
+	return (length(q * vec3(1.0, 1.0, 0.93)) + 0.0004 * sin(p.x * 420.0 + p.z * 300.0) + 0.0003 * sin(p.y * 510.0 - p.z * 260.0)) / yolk;
+}
+
+float yolk_soft(vec3 p) {
+	float t = yolk_t(p);
+	return (1.0 - smoothstep(1.0 - firm * 1.15 - 0.10, 1.0 - firm * 1.15 + 0.12, t)) * step(t, 1.0);
+}
+
+vec3 egg_inside(vec3 p) {
+	float t = yolk_t(p);
+	vec3 spot = floor(p * 900.0);
+	float grain = fract(sin(dot(spot, vec3(12.99, 78.23, 37.72))) * 43758.55);
+	vec3 white = mix(vec3(0.80, 0.745, 0.64), vec3(0.86, 0.81, 0.71), smoothstep(1.0, 1.5, t));
+	vec3 set = mix(vec3(0.85, 0.50, 0.10), vec3(0.93, 0.62, 0.19), grain);
+	vec3 jam = mix(vec3(0.66, 0.15, 0.0), vec3(0.80, 0.26, 0.004), smoothstep(0.0, 0.9, t));
+	vec3 y = mix(set, jam, yolk_soft(p));
+	y = mix(y, vec3(0.36, 0.36, 0.22), smoothstep(0.90, 0.99, t) * over * 0.8);      // boiled for ever: a grey edge
+	return mix(y, white, smoothstep(0.985, 1.015, t));
+}
+#endif
+
 vec3 inside(vec3 p) {
+#ifdef YOLK
+	return egg_inside(p);
+#endif
 	vec2 q = lies ? p.xy : p.xz;
 	float along = lies ? p.z : p.y;
 	float t = clamp((along - ends.x) / (ends.y - ends.x), 0.0, 1.0) * 15.0;
@@ -163,8 +195,12 @@ void fragment() {
 	if (UV.x < -0.5) {
 		c = lies && place.z > leaf ? texture(paint, vec2(0.62, 0.62)).rgb * 1.3 : inside(place);
 		shine = max(shine, juice);
+#ifdef YOLK
+		shine = max(shine, yolk_soft(place) * 0.45);
+#endif
 	} else {
-		c = texture(paint, UV).rgb;
+		c = texture(paint, peeled ? vec2(0.512 + 0.476 * fract(UV.x * 5.0), 0.512 + 0.948 * UV.y) : UV).rgb;
+		shine = max(shine, peeled ? 0.35 : 0.0);
 	}
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
 	float much = cooked;

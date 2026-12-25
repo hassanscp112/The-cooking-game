@@ -52,6 +52,7 @@ const ALL := {
 	penny_bun = {tastes = {savoury = 11.0, fragrant = 1.0}, secs = 35.0, lasts = 3.0, wet = 70.0, gives = 0.8},
 	oyster_mushroom = {tastes = {savoury = 6.0}, secs = 20.0, lasts = 3.0, wet = 65.0},
 	truffle = {tastes = {savoury = 12.0, fragrant = 14.0}, secs = 30.0, lasts = 3.0, wet = 50.0, gives = 0.8, fresh = true},
+	scallion = {tastes = {savoury = 2.0, fragrant = 5.0, spicy = 1.5}, secs = 6.0, lasts = 3.0, wet = 70.0, gives = 0.9, fresh = true},
 	mint = {tastes = {fragrant = 14.0}, over = {fragrant = 2.0, bitter = 2.0}, secs = 6.0, lasts = 3.0, wet = 60.0, gives = 0.9, fresh = true},
 	dill = {tastes = {fragrant = 12.0}, over = {fragrant = 2.0}, secs = 6.0, lasts = 3.0, wet = 60.0, gives = 0.9, fresh = true},
 	thyme = {tastes = {fragrant = 18.0, bitter = 1.0}, secs = 30.0, lasts = 8.0, wet = 30.0, gives = 0.9},
@@ -73,6 +74,7 @@ const ALL := {
 	cheese = {tastes = {salt = 2.5, savoury = 1.5}, fat = 20.0, wet = 50.0, fills = 2.0, lasts = 99.0, fresh = true},
 	mozzarella = {tastes = {salt = 0.6, savoury = 0.8, sweet = 0.4}, fat = 18.0, wet = 60.0, fills = 2.0, lasts = 99.0, fresh = true},
 	melting_cheese = {tastes = {salt = 1.2, savoury = 1.2}, fat = 25.0, wet = 45.0, fills = 2.0, lasts = 99.0, fresh = true},
+	boiled_egg = {tastes = {savoury = 2.1, salt = 0.1}, secs = 20.0, lasts = 2.2, fat = 10.0, wet = 60.0, risky = true, fills = 1.8, gives = 0.05},      # see noodles/boiled_egg.gd
 	# ---- out of sacks
 	lentils = {tastes = {savoury = 2.5, sweet = 0.5}, secs = 60.0, lasts = 1.5, fills = 3.0, soaks = 180.0, gives = 0.6},
 	rice = {tastes = {sweet = 0.4}, secs = 60.0, lasts = 1.6, fills = 3.0, soaks = 170.0, gives = 0.3},
@@ -92,6 +94,9 @@ const ALL := {
 	# ---- poured
 	water = {fills = 0.0, wet = 100.0, gives = 1.0, flows = true},
 	broth = {tastes = {savoury = 0.7}, fat = 0.6, fills = 0.2, wet = 99.0, gives = 1.0, flows = true},
+	glaze = {tastes = {savoury = 3.5}, fat = 3.0, fills = 1.0, wet = 96.0, gives = 1.0, flows = true},      # broth that boiled down to a fifth, see liquid/stew.gd
+	mush = {fills = 1.5, gives = 1.0, flows = true},       # what has cooked to pieces thickens the soup. Its taste is counted where it came from
+	old_green = {tastes = {savoury = 1.5, bitter = 4.0}, wet = 80.0, gives = 0.7},       # spinach and herbs that boiled too long
 	cream = {tastes = {sweet = 1.0}, fat = 26.0, fills = 1.5, wet = 65.0, gives = 1.0, flows = true},
 	yogurt = {tastes = {sour = 4.0}, fat = 5.0, fills = 1.2, wet = 85.0, gives = 1.0, flows = true},
 	oil = {tastes = {fragrant = 0.5}, fat = 100.0, fills = 1.0, gives = 1.0, flows = true},
@@ -100,6 +105,9 @@ const ALL := {
 	tamarind = {tastes = {sour = 26.0, sweet = 10.0}, fills = 0.5, gives = 1.0, flows = true},
 	tomato_sauce = {tastes = {sour = 3.0, sweet = 2.5, savoury = 3.0, salt = 0.6}, wet = 85.0, gives = 1.0, flows = true},
 	tomato_paste = {tastes = {savoury = 9.0, sour = 8.0, sweet = 6.0}, fills = 0.6, gives = 1.0, flows = true},
+	saffron_water = {tastes = {fragrant = 8.0, bitter = 0.4}, fills = 0.0, wet = 100.0, gives = 1.0, flows = true},
+	sour_red = {tastes = {sour = 5.0, savoury = 2.5, sweet = 2.5, salt = 0.6}, fat = 2.0, fills = 0.2, wet = 90.0, gives = 1.0, flows = true},      # tomato, pomegranate molasses and lemon over the dolma
+	starch = {fills = 0.5, wet = 60.0, gives = 1.0, flows = true},                                    # what washing takes off the rice
 	pomegranate_molasses = {tastes = {sour = 26.0, sweet = 22.0}, fills = 0.6, gives = 1.0, flows = true},
 	amba = {tastes = {salt = 2.5, sour = 14.0, spicy = 4.0, fragrant = 6.0}, fills = 0.4, gives = 1.0, flows = true},      # sour mango with turmeric
 	masgouf_sauce = {tastes = {salt = 0.8, savoury = 5.0, sour = 4.0, sweet = 3.0, fragrant = 1.0}, fat = 6.0, fills = 0.5, gives = 1.0, flows = true},
@@ -108,6 +116,8 @@ const ALL := {
 	sugar = {tastes = {sweet = 50.0}, fills = 0.5, gives = 1.0},
 	black_pepper = {tastes = {spicy = 90.0, fragrant = 40.0}, fills = 0.0, gives = 1.0},
 	turmeric = {tastes = {bitter = 20.0, fragrant = 60.0}, fills = 0.0, gives = 1.0},
+	onion_sumac = {tastes = {sour = 6.0, spicy = 2.5, savoury = 2.0, fragrant = 5.0}, wet = 80.0, fills = 0.6, gives = 0.6, fresh = true},      # raw rings rubbed with sumac
+	pickles = {tastes = {salt = 1.8, sour = 9.0, spicy = 1.0}, wet = 90.0, fills = 0.5, gives = 0.6, fresh = true},      # turnip and cucumber out of salt water, pink from beetroot
 	sumac = {tastes = {sour = 60.0, fragrant = 20.0}, fills = 0.0, gives = 1.0},
 	cumin = {tastes = {fragrant = 130.0, bitter = 15.0}, fills = 0.0, gives = 1.0},
 	coriander_seed = {tastes = {fragrant = 90.0}, fills = 0.0, gives = 1.0},
@@ -115,6 +125,8 @@ const ALL := {
 	cinnamon = {tastes = {fragrant = 140.0, sweet = 15.0, bitter = 10.0}, fills = 0.0, gives = 1.0},
 	saffron = {tastes = {fragrant = 700.0, bitter = 40.0}, fills = 0.0, gives = 1.0},
 	dried_lime = {tastes = {sour = 45.0, fragrant = 50.0, bitter = 20.0}, fills = 0.0, gives = 1.0},
+	lemon_juice = {tastes = {sour = 26.0, fragrant = 2.0}, fills = 0.1, wet = 100.0, gives = 1.0, flows = true},
+	dried_chili = {tastes = {spicy = 150.0, fragrant = 20.0}, fills = 0.0, gives = 1.0},
 	tea_leaves = {tastes = {bitter = 34.0, fragrant = 60.0}, fills = 0.0, gives = 1.0},
 	# ---- what they make of water: a gram of leaves is in 30 ml of it. Stewed: left on a strong fire
 	tea = {tastes = {bitter = 1.1, fragrant = 2.0}, fills = 0.0, wet = 100.0, gives = 1.0, flows = true},
@@ -125,7 +137,7 @@ const ALL := {
 }
 
 ## what is called differently somewhere in the game
-const SAME := {meat = "beef", loaf_1 = "bread", loaf_2 = "bread", bun_top = "bread", bun_bottom = "bread", cheese_block = "melting_cheese", beet = "beetroot", green = "parsley", falafel_crumb = "falafel",
+const SAME := {meat = "beef", marinated_beef = "beef", marinated_chicken = "chicken", loaf_1 = "bread", loaf_2 = "bread", bun_top = "bread", bun_bottom = "bread", cheese_block = "melting_cheese", beet = "beetroot", green = "parsley", falafel_crumb = "falafel", carp_open = "carp", bunni = "carp", small_fish = "carp",
 	lamb_neck = "lamb", lamb_shoulder = "lamb", lamb_shoulder_b = "lamb", lamb_saddle = "lamb", lamb_leg = "lamb", lamb_leg_b = "lamb", lamb_ribs_b = "lamb_ribs", lamb_tail = "tail_fat"}
 
 static var _lines := {}

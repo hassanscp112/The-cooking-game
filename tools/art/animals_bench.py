@@ -74,6 +74,20 @@ def block(lo, hi, shade):
 for lo, hi, shade in (((LONG + .013, TOP - .262, .046), (LONG + .030, TOP - .028, .214), .80), ((LONG - .03, TOP - .255, .046), (LONG + .013, TOP - .034, .060), .62),
                       ((LONG - .03, TOP - .255, .200), (LONG + .013, TOP - .034, .214), .62), ((LONG - .03, TOP - .262, .060), (LONG + .013, TOP - .248, .200), .5)):
     block(lo, hi, shade)
+# a lower board let into the legs, hollowed like a trough: what had to make room on the spit lies in it. It ends in the legs, nothing sticks out behind them
+LOW, h = .16, 9
+z = np.linspace(-1, 1, h)
+prof = [V(0, LOW + .034 * abs(t) ** 2.2, .150 * t) for t in z]                    # hollow above
+prof += [V(0, LOW + .034, .160), V(0, LOW - .010, .160), V(0, LOW - .034, .120), V(0, LOW - .034, -.120), V(0, LOW - .010, -.160), V(0, LOW + .034, -.160)]
+prof = np.array(prof)
+xs = np.linspace(-.515, .515, 5)
+rows = np.array([[V(X, q[1] + .0025 * math.sin(X * 9 + n), q[2] + .004 * math.sin(X * 7 + 1)) for n, q in enumerate(prof)] for X in xs])
+run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(prof, axis=0), axis=1))])
+rows = np.concatenate([rows, rows[:, :1]], 1)
+run = np.append(run, run[-1] + .3)
+U = np.stack([np.broadcast_to(run / TILE * 1.5, rows.shape[:2]), np.broadcast_to(xs[:, None] / TILE * 1.5 + .4, rows.shape[:2])], -1)
+sh = np.array([1.05, .92, .82, .76, .74, .76, .82, .92, 1.05, .95, .7, .5, .45, .5, .7, 1.05])
+p.grid(rows, U, np.stack([np.broadcast_to(sh, rows.shape[:2]), np.zeros(rows.shape[:2]), np.zeros(rows.shape[:2]), np.full(rows.shape[:2], .9)], -1), closed=False, soft=False, flip=False)
 glb = Glb()
 mat = glb.material('Bench')
 n = p.put(glb, 'Bench', mat)

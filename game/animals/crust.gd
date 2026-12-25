@@ -1,4 +1,4 @@
-class_name Crust
+class_name RoastCrust
 extends RefCounted
 ## What a fire has done to one part of an animal: a net of places round it and along it, and for each how brown it is, how wet, and how deep the
 ## heat has gone in. Whatever is cut off keeps it, so a slice of a roast is brown at its rim, grey below that and pink in the middle.
@@ -99,8 +99,8 @@ func _init() -> void:
 	wet.fill(0.55)
 
 
-func copy() -> Crust:
-	var c := Crust.new()
+func copy() -> RoastCrust:
+	var c := RoastCrust.new()
 	c.brown = brown.duplicate()
 	c.wet = wet.duplicate()
 	c.deep = deep.duplicate()

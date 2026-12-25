@@ -14,6 +14,10 @@ func title() -> String:
 	return "stove door"
 
 
+func motion() -> String:
+	return "up"
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	_d = DolmaStation.at(f.cook.kitchen)
 	if held or _d == null or hit.is_empty() or hit.collider is Item or not hit.collider.has_meta("stove"):

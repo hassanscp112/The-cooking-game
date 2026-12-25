@@ -102,7 +102,10 @@ func drop_part(title: String) -> void:
 		if str(p.get("title")) == title and p.get("cards"):
 			kinds = p.cards
 	var its: Dictionary = _brought.get(title, {items = [], blocks = [], tables = []})
+	var pantry := get_node_or_null("Pantry") as Pantry
 	for it in items.duplicate():
+		if pantry and pantry.crates.any(func(c: Pantry.Crate) -> bool: return it.id in c.ids):
+			continue                                     # what lies in a crate is the pantry's, see Pantry.only()
 		if kinds.has(it.kind) or it in its.items:
 			remove_item(it.id)
 	for b: Vector3 in its.blocks:
@@ -179,7 +182,7 @@ func _lay_table() -> void:
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
-		plan.append(["walnut", t.call(0.725 + cos(a) * r, 0.02 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
+		plan.append(["walnut", t.call(0.750 + cos(a) * r, 0.010 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
 	if loose:
 		plan += [
 			["carrot", t.call(-0.42, -0.46, 82, 0.034)], ["carrot", t.call(-0.64, 0.02, -74)], ["carrot", t.call(-0.62, 0.12, -80)],
@@ -390,6 +393,8 @@ func riders(it: Item) -> Array[Item]:
 
 func _lies_in(it: Item, o: Item) -> bool:
 	var p := it.global_transform.affine_inverse() * (o.global_position + o.global_basis.y * 0.01)
+	if o.kind == it.kind and p.y < 0.012:                     # plates in a stack: the lower one doesn't lie in the upper one
+		return false
 	var first: Dictionary = it.card.solid[0]
 	if first.has("wall"):
 		var w: Array = first.wall[-1]
@@ -398,14 +403,16 @@ func _lies_in(it: Item, o: Item) -> bool:
 	return absf(p.x) < t.x and absf(p.z) < t.z and p.y > t.y - 0.01 and p.y < t.y + 0.06
 
 
-## the vessel whose opening this point is over (or in), if any
+## the vessel whose opening this point is over (or in), if any. Of two that stand in each other the upper one
 func vessel_at(p: Vector3, but: Item, more := 0.0) -> Item:
+	var best: Item = null
 	for o in items:
 		if o != but and o.is_vessel():
 			var r: float = o.card.solid[0].wall[-1][0]
 			if Vector2(p.x - o.global_position.x, p.z - o.global_position.z).length() < r + more and p.y > o.global_position.y - 0.02:
-				return o
-	return null
+				if best == null or o.global_position.y > best.global_position.y:
+					best = o
+	return best
 
 
 func rim_of(o: Item) -> float:

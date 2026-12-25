@@ -26,7 +26,6 @@ var _told := 0
 var _judge := 0.0
 var _gone := 0.0
 var _drip := 0.0
-var _waits: Node3D                           # the roll of shawarma that hung there before
 var _hands := -1.0                           # when the free hand has caught something
 var _loose: Array[Limb] = []                 # what came off: none of it falls from the bench
 
@@ -82,8 +81,6 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if _waits and _waits.get_parent() == null:
-		_waits.queue_free()
 	if spit() and spit().is_inside_tree() and _mount and spit().load_ == _mount:
 		spit().take_off()
 	if _mount:
@@ -216,8 +213,8 @@ func _put_on(a: Animal, angle: float, back: bool) -> void:
 	var s := spit()
 	if s == null or _mount and s.load_ == _mount:
 		return
-	if not s.is_free():
-		_clear(s)
+	if not s.is_free() and not _clear():
+		return
 	_mount = Mount.new()
 	_mount.animal = a
 	var seat := Node3D.new()
@@ -231,22 +228,10 @@ func _put_on(a: Animal, angle: float, back: bool) -> void:
 	Sfx.play("creak", a.global_position, 0.5, 0.7)
 
 
-## What hung there before goes to the bench: the shawarma knows how to put its roll away. If it doesn't, the roll waits unseen until the bar is free again
-func _clear(s: Spit) -> void:
+## The roll of shawarma that turned there goes on the lower board of the bench. Whoever presses on it hangs it back once the bar is free
+func _clear() -> bool:
 	var w := kitchen.get_node_or_null("Shawarma")
-	if w and w.has_method("put_away") and w.put_away(bench.global_transform * Transform3D(Basis(), Vector3(0, AnimalBench.TOP + 0.15, 0))):
-		return
-	_waits = s.take_off()
-	_show_waiting(false)
-
-
-func _show_waiting(on: bool) -> void:
-	if _waits == null:
-		return
-	_waits.visible = on
-	for seat in kitchen.get_node("Shawarma").seats if kitchen.has_node("Shawarma") else []:
-		if seat.on == spit():
-			seat.body.collision_layer = 1 if on else 0
+	return w != null and w.put_away(bench.below())
 
 
 ## somebody has it in both hands
@@ -259,10 +244,6 @@ func taken(a: Animal) -> void:
 	var s := spit()
 	if s and _mount and s.load_ == _mount:
 		s.take_off()
-		if _waits:
-			s.put_on(_waits)
-			_show_waiting(true)
-			_waits = null
 	if _mount:
 		_mount.queue_free()
 	_mount = null
@@ -352,11 +333,11 @@ func _cook(a: Animal, l: Limb, s: Spit, secs: float) -> void:
 	var at_ := l.global_transform * Transform3D(Basis(), -(l.form * l.mid))
 	var down := (Vector3.DOWN * at_.basis).normalized()
 	var heats := PackedFloat32Array()
-	heats.resize(Crust.ALONG)
-	for j in range(0, Crust.ALONG, 2):
+	heats.resize(RoastCrust.ALONG)
+	for j in range(0, RoastCrust.ALONG, 2):
 		heats[j] = sqrt(s.rises(s.to_local(at_ * n.edge(j, down))))       # hot air fills the place between the embers and all of it: a thin loin is not left out
-	for j in range(1, Crust.ALONG, 2):
-		heats[j] = (heats[j - 1] + heats[mini(j + 1, Crust.ALONG - 2)]) * 0.5
+	for j in range(1, RoastCrust.ALONG, 2):
+		heats[j] = (heats[j - 1] + heats[mini(j + 1, RoastCrust.ALONG - 2)]) * 0.5
 	l.crust.cook(n, secs, heats, down, func(i: int) -> bool: return not is_instance_valid(a.limbs[i]) or a.limbs[i].on_body != a)
 	l.crust.show()
 	l.set_fire(l.crust.hot)
@@ -365,7 +346,7 @@ func _cook(a: Animal, l: Limb, s: Spit, secs: float) -> void:
 	_drip += l.crust.hot * secs * 0.8 * smoothstep(0.08, 0.35, l.crust.brown_all())
 	if _drip > 0.6:
 		_drip = randf_range(-0.3, 0.1)
-		s.drip(at_ * n.row[randi() % Crust.ALONG] + Vector3.DOWN * 0.08)
+		s.drip(at_ * n.row[randi() % RoastCrust.ALONG] + Vector3.DOWN * 0.08)
 
 
 ## the kitchen's own rules for food hear how done and brown it is. Only the host says it
@@ -477,7 +458,7 @@ func pack() -> Dictionary:
 			for l in a.limbs:
 				ids.append(l.id if is_instance_valid(l) and l.on_body == a else -1)
 			out.animals.append([a.kind, a.id, ids, a.shelved, a.seat_on != null, spit().angle if a.seat_on else 0.0, a.seat_on.transform.basis if a.seat_on else Basis()])
-	var seen: Array[Crust] = []
+	var seen: Array[RoastCrust] = []
 	for it in kitchen.items:
 		if it is Limb and it.crust.touched:
 			var i := seen.find(it.crust)
@@ -510,7 +491,7 @@ func unpack(w: Dictionary) -> void:
 			if a.seat_on:
 				a.seat_on.basis = n[6]
 	for n: Array in w.crusts:
-		var c := Crust.new()
+		var c := RoastCrust.new()
 		c.unpack(n[0])
 		for id: int in n[1]:
 			var l := kitchen.thing(id) as Limb

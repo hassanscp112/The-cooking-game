@@ -81,10 +81,16 @@ func hover(_dt: float) -> Variant:
 	return _ready_pose(f.hand().held.kind)
 
 
-## Before the first stroke only its tip lies on the bark, and you hold it up at a slant and turned aside, so that saw and trunk never make a cross
+## Before the first stroke only the tip of the small saw lies on the bark, held up at a slant and turned aside, so that saw and trunk never make a cross
 func _ready_pose(kind: String) -> Transform3D:
+	if kind == "long_saw":                                   # that one is held before you, its handle to the right and the blade alongside the trunk
+		var me := f.cook
+		var z := _k.global_basis.x * (1.0 if _k.global_basis.x.dot(me.facing().x) >= 0.0 else -1.0)
+		var to := -_out
+		var b := Basis(Vector3.UP.cross(z), Vector3.UP, z) * Basis(Vector3.RIGHT, 0.10)
+		return Transform3D(b, Vector3(me.place.x, me.head.y - 0.62, me.place.y) + to * 0.50 + z * 0.24 - b * Vector3(0, 0.145, 0.675))
 	var c := _cut()
-	return Transform3D(Basis.IDENTITY, c) * Transform3D(Basis(Vector3.UP, 0.55 if _e == 1 else -0.55), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -c) * Woods.saw_in(_k, _e, kind, _out, -0.015, 1.5, 0.62 if kind == "saw" else 0.42)
+	return Transform3D(Basis.IDENTITY, c) * Transform3D(Basis(Vector3.UP, 0.55 if _e == 1 else -0.55), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -c) * Woods.saw_in(_k, _e, kind, _out, -0.015, 1.5, 0.62)
 
 
 ## the long saw takes both hands, one over the other

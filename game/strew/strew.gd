@@ -5,7 +5,7 @@ extends Node3D
 ##
 ## A thing one can strew out of says so on its card:
 ##   dry     what it is, a line in cooking/larder.gd: "salt", "sugar", "tea" ...
-##   grain   how it looks: "crystal", "powder", "leaf" or "pod"
+##   grain   how it looks: "crystal", "powder", "leaf", "pod" or "sliver"
 ##   pinch   grams a second
 ##   dust    its colour, if it isn't white
 ## A vessel whose content changes (a mortar) says it by its part of the kitchen instead:
@@ -15,6 +15,7 @@ extends Node3D
 ## Where a bit lands, the parts of the kitchen are asked first:
 ##   strewn(thing, what, grams, place) -> bool     true: it is mine, I took it. With 0 grams: would you take it?
 ##   It is called on the device of whoever strews; telling the friends is up to the part
+##   keeps(thing, what) -> bool                    optional, true: the part draws it itself where it lies, the falling bits vanish there
 ## What nobody wants goes into the soup (Liquids.season) or onto the food (Morsels.season). On the table it only lies there.
 ## Everybody sees the grains by himself, from how the thing is held. Only the one who holds it says where they went.
 
@@ -29,6 +30,7 @@ const LOOKS := {
 	powder = [Vector3(0.0019, 0.0014, 0.0019), 70.0, 2.0, 0.075],
 	leaf = [Vector3(0.0062, 0.0011, 0.0017), 26.0, 9.0, 0.085],
 	pod = [Vector3(0.0072, 0.0042, 0.0044), 9.0, 8.0, 0.050],
+	sliver = [Vector3(0.0300, 0.0050, 0.0050), 1.3, 5.0, 0.060],            # sliced onion, pickles
 }
 
 var kitchen: Kitchen
@@ -137,6 +139,8 @@ func _trickle(it: Item, what: Dictionary, dt: float) -> void:
 	var look: Array = LOOKS[grain]
 	var n: float = float(_due.get(it.id, _rng.randf())) + g * look[1]
 	var colour: Color = what.get("dust", Color(0.90, 0.88, 0.82))
+	if land.item and what.dry is String and kitchen.parts.any(func(p: Node) -> bool: return p.has_method("keeps") and p.keeps(land.item, what.dry)):
+		land.gone = true
 	while n >= 1.0:
 		n -= 1.0
 		var side := Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)) * float(look[3])
@@ -169,7 +173,7 @@ func _trickle(it: Item, what: Dictionary, dt: float) -> void:
 ## what is under this place: {y, item: a thing or null, gone: it sinks in there and isn't seen any more}
 func _under(p: Vector3, but: Item) -> Dictionary:
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
-	var q := PhysicsRayQueryParameters3D.create(p, p + Vector3.DOWN * 2.5, 1 | Item.LAYER)
+	var q := PhysicsRayQueryParameters3D.create(p, p + Vector3.DOWN * 2.5, 1 | Item.LAYER | Item.CARRIED)      # also on what another hand holds
 	q.exclude = [but.get_rid()]
 	var hit := kitchen.get_world_3d().direct_space_state.intersect_ray(q)
 	var it: Item = hit.collider as Item if hit else null

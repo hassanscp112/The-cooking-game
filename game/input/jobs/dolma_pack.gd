@@ -23,6 +23,10 @@ func title() -> String:
 	return "pack"
 
 
+func motion() -> String:
+	return "round"
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if not held is Rolls or (held as Rolls).wraps.is_empty() or hit.is_empty():
 		return null

@@ -10,31 +10,23 @@ uniform vec3 plain = vec3(0.6, 0.33, 0.09);
 uniform float deep = 1.0;               // 0 nearly empty: the bottom shines through
 uniform float cloud = 0.5;
 uniform vec3 pot = vec3(0.42, 0.2, 0.1);  // the vessel's own colour, seen through thin soup
+uniform float oily = 0.0;               // 1: nothing but oil. A thin layer of it is golden already
 uniform float depth = 0.1;              // metres down to the bottom, for clear water
 uniform float bed = 0.0;                // rice lies in it, so many metres under the surface; 0: nothing does
 uniform vec3 bed_colour : source_color = vec3(0.8, 0.73, 0.6);
 uniform sampler2D grains : filter_nearest, repeat_enable;
 uniform float wide = 0.1;               // metres from the middle to the wall
-uniform float lip = 0.3;                // how much wall is left above it, in those: nothing may stand higher than that at the edge
 uniform float flare = 0.0;              // how fast the vessel gets wider there
 uniform float staves = 0.0;             // a wooden vessel: so many boards round it
 uniform vec2 boards = vec2(1.0, 0.0);   // and which way the ones in its bottom lie
-uniform float turn = 0.0;
-uniform vec3 crest = vec3(1.0, 0.0, 0.0);  // a wave at the wall: where, and how high. 1 is the rim, more goes over
-uniform float whirls = 1.0;             // in a wide pot the same turning makes a deeper hollow, see Surface.whirl_in
-uniform vec4 spoon = vec4(9.0, 9.0, 0.0, 0.0);
-uniform vec4 spoon_b = vec4(9.0, 9.0, 0.0, 0.0);
-uniform vec4 eddies[8];
-uniform vec4 wells[5];                  // x, y, strength, size
-uniform vec4 rings[6];                  // x, y, age, strength
 uniform vec4 eyes[16];                  // x, y, size, 0: golden eyes of fat
 uniform int eye_count = 0;
-uniform float alive = 0.0;              // small waves
 uniform float thick = 0.2;
 uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
 uniform float shine = 1.0;               // how much of the lantern or the fire is mirrored in it
 uniform float warmth = 0.0;              // what the camp fire gives it. No lamp does that, see look/evening.gdshaderinc
 #include "res://liquid/wet.gdshaderinc"
+#include "res://liquid/high.gdshaderinc"
 varying vec2 p;
 varying vec3 at;
 varying vec3 up;
@@ -50,42 +42,6 @@ float lump(vec2 q) {
 
 float lumps(vec2 q) {
 	return lump(q) + 0.55 * lump(mat2(vec2(1.7, 0.9), vec2(-0.9, 1.7)) * q + 3.0);
-}
-
-float wave(vec2 q) {
-	float l = length(q);
-	return crest.z * smoothstep(0.1, 1.0, dot(q, crest.xy) / max(l, 0.001)) * smoothstep(0.35, 0.95, l);
-}
-
-float bow(vec2 q, vec4 a) {
-	vec2 s = q - a.xy;
-	return exp(-dot(s, s) / 0.045) * (dot(s, a.zw) * 0.55 - 0.045 * min(length(a.zw), 2.0));
-}
-
-float high(vec2 q) {
-	float r2 = dot(q, q);
-	float whirl = clamp(turn * turn * 0.0085 * whirls, 0.0, 0.32);
-	float h = whirl * (r2 - 0.45) - max(whirl * 0.55 - lip * 0.7, 0.0);      // in a full pot the edge stays under the rim and only the middle goes down
-	h += bow(q, spoon) + bow(q, spoon_b);
-	for (int i = 0; i < 8; i++) {
-		vec2 d = q - eddies[i].xy;
-		h -= min(abs(eddies[i].z), 6.0) * 0.016 * exp(-dot(d, d) / (eddies[i].w * eddies[i].w * 0.35 + 0.001));
-	}
-	vec2 in_ = q - wells[4].xy;                                 // a stream goes in here: a dent
-	h -= min(wells[4].z, 3.0) * 0.022 * exp(-dot(in_, in_) / (wells[4].w * wells[4].w * 0.5 + 0.001));
-	for (int i = 0; i < 4; i++) {
-		vec2 d = q - wells[i].xy;
-		h += wells[i].z * 0.045 * exp(-dot(d, d) / (wells[i].w * wells[i].w + 0.001)) * (0.75 + 0.45 * sin(TIME * (7.0 + float(i)) + float(i) * 2.1));
-	}
-	for (int i = 0; i < 6; i++) {
-		if (rings[i].w > 0.0) {
-			float d = length(q - rings[i].xy) - rings[i].z * 1.5;
-			h += rings[i].w * exp(-rings[i].z * 2.6) * sin(d * 21.0) * exp(-d * d * 26.0);
-		}
-	}
-	h += min(wave(q), 1.0) * min(lip, 0.16);
-	h += alive * 0.012 * (sin(q.x * 11.0 + TIME * 3.1) * sin(q.y * 9.0 - TIME * 2.6) + 0.5 * sin(q.x * 19.0 - q.y * 7.0 + TIME * 5.3));
-	return h;
 }
 
 void vertex() {
@@ -182,7 +138,8 @@ void fragment() {
 		float yellow = smoothstep(0.30, 0.65, c.g * c.g / max(c.r * c.r, 0.001));
 		vec3 glass = clamp(c.rgb * c.rgb / mix(0.80, strong * strong, yellow), vec3(0.05), vec3(1.0));
 		vec3 lit = mix(under, vec3(dot(under, vec3(0.45, 0.45, 0.10))) * 1.6, mix(0.75, 0.60, yellow)) * mix(vec3(1.15, 1.20, 1.0), vec3(1.10, 0.98, 0.80), yellow)
-			* pow(glass, vec3(clamp(way * 11.0, 0.25, 1.3))) + col * vec3(0.62, 0.58, 0.48) * (1.0 - exp(-way * 9.0));
+			* pow(glass, vec3(clamp(way * 11.0 + oily * 0.55, 0.25, 1.3))) + col * vec3(0.62, 0.58, 0.48) * (1.0 - exp(-way * 9.0));
+		lit = mix(lit, vec3(0.60, 0.44, 0.060) * (0.70 + 1.1 * dot(under, vec3(0.3, 0.6, 0.1))), oily * mix(0.40, 0.80, 1.0 - exp(-way * 26.0)));      // yellow, never amber
 		col = mix(col, mix(through, lit, stain), clear);
 	}
 	vec4 m = mirror(n, v, 1.0 - 0.6 * stiff);
@@ -200,7 +157,7 @@ void fragment() {
 		lit += 0.40 * smoothstep(0.88, 0.94, r) * (1.0 - smoothstep(0.96, 1.0, r)) * smoothstep(0.25, 0.95, dot(p / max(r, 0.01), normalize(side * -0.6 + away)));
 		m.x = mix(m.x, lit, clear);
 		// the evening sky lies on the far half of it, with a wobbling edge
-		sky = clear * (1.0 - 0.75 * stain) * (0.25 + 0.75 * smoothstep(-0.05, 0.05, dot(p, normalize(away - side * 0.5)) - 0.30 + wave.x * 3.0 + wave.y * 2.0));
+		sky = clear * (1.0 - 0.75 * stain) * (1.0 - oily) * (0.25 + 0.75 * smoothstep(-0.05, 0.05, dot(p, normalize(away - side * 0.5)) - 0.30 + wave.x * 3.0 + wave.y * 2.0));
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = clamp(col * mix(vec3(0.90, 0.86, 0.84), vec3(1.0), clear), 0.0, 1.0);   // room for the light on it: too bright, and red turns yellow, yellow green

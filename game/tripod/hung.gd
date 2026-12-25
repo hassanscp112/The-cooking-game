@@ -7,6 +7,9 @@ extends Item
 const LONG := 1.33               # from the top of the chain to the pot's underside
 const FAR := 0.11                # how far it may swing, radians; soup runs over at about twice that
 const TELL := 0.08
+const LINK := 0.06               # its hook goes into every second link of the chain, this far apart
+const LOW := -0.12               # down in the flames
+const HIGH := 0.12               # well above them
 const SHOTS := {chain = 4, rope = 3, bail = 2}      # cuts in tripod/sound, see SOURCES.md there
 
 var top := Vector3.ZERO          # where the chain hangs from
@@ -14,6 +17,11 @@ var chain: Node3D
 var lean := Vector2.ZERO         # how far it swings, radians, towards +X and +Z
 var speed := Vector2.ZERO
 var pull := Vector2.INF          # a hand holds it out here (radians), INF: nobody does
+var lift := 0.0                  # how much higher it hangs than in the middle link, metres
+var _lift_to := 0.0
+var _lift_v := 0.0
+var _hoists := false             # our hand is lifting it
+var _link := 0
 var _own := false                # that hand is ours
 var _tilt := Vector2.ZERO        # the pot nods on its hook, a little late
 var _tilt_v := Vector2.ZERO
@@ -70,7 +78,31 @@ func is_vessel() -> bool:
 ## how it hangs at a swing of `l`
 func hanging(l: Vector2, nod := Vector2.ZERO) -> Transform3D:
 	var b := _bent(l)
-	return Transform3D(b * _bent(nod), top + b * Vector3(0, -LONG, 0))
+	return Transform3D(b * _bent(nod), top + b * Vector3(0, -long(), 0))
+
+
+## from the top of the chain to its underside, as it hangs now
+func long() -> float:
+	return LONG - lift
+
+
+## how much of the fire it gets: all of it down in the flames, half in the middle where a soup simmers, high up just enough to stay warm
+static func heat(at: float) -> float:
+	var k := clampf(inverse_lerp(LOW, HIGH, at), 0.0, 1.0)
+	return lerpf(1.0, 0.5, k * 2.0) if k < 0.5 else lerpf(0.5, 0.18, k * 2.0 - 1.0)
+
+
+## what a friend who comes later must know
+func pack() -> PackedByteArray:
+	return var_to_bytes(_lift_to)
+
+
+func unpack(data: PackedByteArray) -> void:
+	var to: Variant = bytes_to_var(data) if data.size() >= 4 else null
+	if to is float and is_finite(to):
+		_lift_to = clampf(to, LOW, HIGH)
+		lift = _lift_to
+		_link = roundi(lift / LINK)
 
 
 ## a ladle left in it: the bowl down on the side of `arm`, where a cook stands, and the long shaft on the rim, so the grip waits for the hand
@@ -111,9 +143,11 @@ func _process(dt: float) -> void:
 		_tilt_v += (-_tilt * 60.0 - _tilt_v * 3.2 - acc * 0.16) * h
 		_tilt += _tilt_v * h
 	_tilt = _tilt.limit_length(0.05)
+	_raise(dt)
 	global_transform = hanging(lean, _tilt)
 	if chain:
 		chain.basis = _bent(lean)
+		chain.position = Vector3(0, Tripod.PIVOT, 0) + chain.basis.y * lift      # the rest of it goes up into the lashing
 	_keep_ladles(dt)
 	_sound(dt)
 	if _own and kitchen.linked() and multiplayer.get_peers():
@@ -121,6 +155,11 @@ func _process(dt: float) -> void:
 		if _tell > TELL:
 			_tell = 0.0
 			_hear_pull.rpc(pull)
+	if _hoists and kitchen.linked() and multiplayer.get_peers():
+		_tell += dt
+		if _tell > TELL:
+			_tell = 0.0
+			_hear_lift.rpc(_lift_to)
 
 
 ## A ladle that is let go in it leans on the rim and swings along. It would slide down into the soup if it were left to the physics
@@ -199,7 +238,57 @@ func _hear_go(l: Vector2, v: Vector2) -> void:
 		speed = v.limit_length(1.0)
 
 
+## it is heavy: it comes along slowly, and every link it passes clinks
+func _raise(dt: float) -> void:
+	var was := lift
+	var e := Glide.ease_to(lift, _lift_v, _lift_to, 0.30, dt)
+	lift = clampf(e.x, LOW - 0.01, HIGH + 0.01)
+	_lift_v = clampf(e.y, -0.55, 0.55)
+	if absf(lift - was) < 0.000001:
+		return
+	var n := roundi(lift / LINK)
+	if n != _link:
+		_link = n
+		speed += Vector2(randf_range(-0.02, 0.02), randf_range(-0.02, 0.02))
+		_say("chain", global_position + Vector3.UP * 0.75, 0.5)
+
+
+## the hand on its handle holds it this high
+func hoisted(to: float) -> void:
+	if not _hoists:
+		_say("bail", global_position + Vector3.UP * 0.6, 0.35)
+	_hoists = true
+	_lift_to = clampf(to, LOW, HIGH)
+
+
+## let go: the hook drops into the nearest link
+func hook_in() -> void:
+	if not _hoists:
+		return
+	_hoists = false
+	_lift_to = clampf(roundf(_lift_to / LINK) * LINK, LOW, HIGH)
+	_say("bail", global_position + Vector3.UP * 0.6, 0.6)
+	if kitchen.linked() and multiplayer.get_peers():
+		_hear_hook.rpc(_lift_to)
+
+
+@rpc("any_peer", "unreliable_ordered", "call_remote", 6)
+func _hear_lift(to: float) -> void:
+	if not _hoists and is_finite(to):
+		_lift_to = clampf(to, LOW, HIGH)
+
+
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _hear_hook(to: float) -> void:
+	if is_finite(to):
+		_hoists = false
+		_lift_to = clampf(to, LOW, HIGH)
+		_say("bail", global_position + Vector3.UP * 0.6, 0.6)
+
+
 func calm() -> void:
+	_lift_to = 0.0
+	_hoists = false
 	lean = Vector2.ZERO
 	speed = Vector2.ZERO
 	pull = Vector2.INF

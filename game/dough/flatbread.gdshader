@@ -10,6 +10,7 @@ uniform vec4 ways = vec4(1.0, 0.0, 0.0, 0.0);        // how much of each: lies f
 uniform vec4 ways_late = vec4(1.0, 0.0, 0.0, 0.0);   // the same a moment ago: its rim comes last
 uniform vec4 roll = vec4(0.2, 0.04, 0.03, 0.0);      // what it is wrapped round: length, width, thickness. shut 0..1
 uniform float shut_late = 0.0;
+uniform float pinch = 0.0;                           // a fist closes it at its lower end, however open it is above
 uniform mat4 line = mat4(1.0);                       // the line it hangs over is its Z
 uniform vec2 over = vec2(0.02, 0.1);                 // how round, and half how long that is
 uniform vec4 held = vec4(0.0, 0.0, 0.16, 0.0);       // where it is held, x and z, and how stiff it is
@@ -17,12 +18,29 @@ uniform vec3 down = vec3(0.0, -1.0, 0.0);
 uniform float thick = 0.0065;
 
 uniform sampler2D paint : source_color, filter_linear_mipmap, repeat_enable;
-uniform sampler2D baked : filter_linear, repeat_disable;             // brown inside, brown outside, flour, how much of it is baked
+uniform sampler2D blisters : filter_linear, repeat_disable;          // where its blisters are on this side and on that, and where flour sticks. It never changes
+uniform sampler2D browns : filter_linear, repeat_disable;            // a coarse net, see baking.gd: brown between and on the blisters inside, the same outside
+uniform sampler2D dones : filter_linear, repeat_disable;             // and how far it is baked inside and outside
+uniform float turned = 0.0;                          // 1: it lies on its other side, its outline and its blisters are seen from behind
+uniform float kneaded = 0.75;
+uniform float flour = 0.5;
+uniform float bubbles = 1.0;                         // how high its blisters stand, 0: a raw sheet
+uniform float ground = -100.0;                       // hot iron under it, height in the kitchen: it is soft and lies on that, whatever else is under a corner of it
+uniform float blow = 0.0;                            // steam has blown it up like a cushion
+uniform vec2 half_ = vec2(0.133, 0.171);
+uniform vec4 turn = vec4(1.0, 0.0, 0.0, 0.0);        // it is being turned over: which way, where it folds, how round. No roundness: it isn't
+uniform vec2 ends = vec2(0.13, 0.13);                // how far it reaches against that way and along it
+uniform vec4 speck_0 = vec4(0.0);                    // herbs and other things that were kneaded in, as in dough.gdshader
+uniform vec4 speck_1 = vec4(0.0);
+uniform float coarse_0 = 46.0;
+uniform float coarse_1 = 46.0;
 uniform sampler2D stains : source_color, filter_linear, repeat_disable, hint_default_transparent;
+uniform float stained = 0.0;                         // and on which side: `turned` when it ran in
 uniform float bitten = -1.0;                         // it is gone up to here, along its length
 uniform float aimed = 0.0;
 
 varying vec2 flat_at;
+varying vec2 net_at;
 varying vec3 own;
 varying float side;
 varying float rim;
@@ -44,6 +62,7 @@ vec2 path(float s, float f, float r, float g, float top, float most) {
 }
 
 vec3 wrapped(vec2 q, float shut) {
+	shut = mix(shut, 1.0, pinch * smoothstep(0.030, 0.085, q.y));
 	float e = smoothstep(roll.x * 0.5 - 0.02, roll.x * 0.5 + 0.045, abs(q.y)) * smoothstep(0.35, 1.0, shut);
 	float w = max(roll.y * (1.0 - 0.30 * e), 0.014);
 	float t = max(roll.z * (1.0 - 0.55 * e), 0.012);
@@ -76,13 +95,32 @@ vec3 carried(vec2 q) {
 	return vec3(held.x + d.x * out_, 0.0, held.y + d.y * out_) + down * low;
 }
 
-vec3 lying(vec2 q, float m) {
-	return vec3(q.x, 0.0016 * sin(q.x * 43.0 + 1.3) * sin(q.y * 37.0) + 0.004 * m * m * m * (0.5 + 0.5 * sin(atan(q.y, q.x) * 4.0 + 0.8)), q.y);
+// one edge comes up and goes over all the rest, until it lies on its other side round the same middle
+vec3 turning(vec2 q) {
+	float s = dot(q, turn.xy);
+	float u = (turn.z + ends.x) / (ends.x + ends.y);
+	float r = turn.w;
+	float l = max(turn.z - s, 0.0);
+	float a = min(l / r, 3.14159);
+	float x = l > 0.0 ? turn.z - r * sin(a) + max(l - 3.14159 * r, 0.0) : s;
+	x += 3.14159 * r * u - 2.0 * ends.y * u;
+	vec2 p = q + turn.xy * (x - s);
+	return vec3(p.x, r * (1.0 - cos(a)) - thick * smoothstep(0.6, 1.0, u), p.y);
 }
 
-vec3 goes(vec2 q, float m, vec4 w, float shut) {
+vec3 lying(vec2 q, float m, float up) {
+	vec3 p = turn.w > 0.0 ? turning(q) : vec3(q.x, 0.0, q.y);
+	p.y += bubbles * (0.0016 + 0.0016 * sin(q.x * 43.0 + 1.3) * sin(q.y * 37.0) + 0.004 * m * m * m * (0.5 + 0.5 * sin(atan(q.y, q.x) * 4.0 + 0.8)));
+	if (blow > 0.0) {
+		vec2 o = q / half_;
+		p.y += up * blow * 0.050 * pow(max(1.0 - dot(o, o), 0.0), 0.85);
+	}
+	return p;
+}
+
+vec3 goes(vec2 q, float m, vec4 w, float shut, float up) {
 	vec3 p = vec3(0.0);
-	if (w.x > 0.001) { p += w.x * lying(q, m); }
+	if (w.x > 0.001) { p += w.x * lying(q, m, up); }
 	if (w.y > 0.001) { p += w.y * wrapped(q, shut); }
 	if (w.z > 0.001) { p += w.z * hung(q); }
 	if (w.w > 0.001) { p += w.w * carried(q); }
@@ -90,21 +128,26 @@ vec3 goes(vec2 q, float m, vec4 w, float shut) {
 }
 
 void vertex() {
-	vec2 q = VERTEX.xz;
+	net_at = VERTEX.xz;
+	vec2 q = vec2(net_at.x * (1.0 - 2.0 * turned), net_at.y);
 	flat_at = q;
 	side = step(0.0, NORMAL.y);
 	rim = COLOR.g;
 	vec4 w = mix(ways, ways_late, rim);
 	float shut = mix(roll.w, shut_late, rim);
 	const float e = 0.005;
-	vec3 p = goes(q, rim, w, shut);
-	vec3 dx = goes(q + vec2(e, 0.0), rim, w, shut) - goes(q - vec2(e, 0.0), rim, w, shut);
-	vec3 dz = goes(q + vec2(0.0, e), rim, w, shut) - goes(q - vec2(0.0, e), rim, w, shut);
+	vec3 p = goes(q, rim, w, shut, side);
+	vec3 dx = goes(q + vec2(e, 0.0), rim, w, shut, side) - goes(q - vec2(e, 0.0), rim, w, shut, side);
+	vec3 dz = goes(q + vec2(0.0, e), rim, w, shut, side) - goes(q - vec2(0.0, e), rim, w, shut, side);
 	vec3 n = normalize(cross(dz, dx) + vec3(0.0, 1e-9, 0.0));
 	p.y += CUSTOM0.x;                                // one of a pile
 	own = p;
-	VERTEX = p + n * (side > 0.5 ? COLOR.b * 0.010 : -COLOR.r * 0.020);
+	VERTEX = p + n * (side > 0.5 ? COLOR.b * 0.010 * bubbles : -COLOR.r * 0.020 * thick / 0.0065);
 	NORMAL = side > 0.5 ? n : -n;
+	if (ground > -50.0) {
+		float y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+		VERTEX.y += max(ground + side * thick * 0.8 - y, 0.0) / max(MODEL_MATRIX[1].y, 0.5);
+	}
 }
 
 void fragment() {
@@ -113,21 +156,32 @@ void fragment() {
 		discard;
 	}
 	vec2 u = flat_at / 0.40 + 0.5;
-	vec4 b = texture(baked, u);
-	vec4 a = texture(paint, flat_at / 0.24 + side * 0.37);
-	vec4 a2 = texture(paint, flat_at.yx / 0.10 + 0.2);
+	bool other = (side > 0.5) == (turned > 0.5);     // the side that lay on the iron first
+	vec4 a = texture(paint, net_at / 0.24 + (other ? 0.0 : 0.37));
+	vec4 a2 = texture(paint, net_at.yx / 0.10 + 0.2);
 	float grain = clamp(0.5 + (a.a - 0.5) * 0.9 + (a2.a - 0.5) * 0.9, 0.0, 1.0);
-	vec3 raw = dough_skin(a, 0.75, 0.0, 1.0);
+	vec4 on = texture(blisters, net_at / 0.40 + 0.5);
+	vec4 bb = texture(browns, u) * 1.28;
+	vec2 dd = texture(dones, u).rg;
+	float done = side > 0.5 ? dd.r : dd.g;
+	float brown = side > 0.5 ? mix(bb.r, bb.g, other ? on.g : on.r) : mix(bb.b, bb.a, other ? on.g : on.r);
+	vec3 raw = dough_skin(a, kneaded, flour * 0.5, 1.0);
 	vec3 crust = vec3(0.66, 0.525, 0.325) * (0.82 + 0.34 * grain);
-	vec3 c = mix(raw, crust, b.a);
-	float brown = side > 0.5 ? b.r : b.g;
+	vec3 c = mix(raw, crust, smoothstep(0.05, 0.9, done));
+	if (speck_0.a > 0.0) {
+		c = mix(c, speck_0.rgb * 0.85, bits(net_at / 0.24, speck_0.a, 0.0, coarse_0) * 0.9);
+	}
+	if (speck_1.a > 0.0) {
+		c = mix(c, speck_1.rgb * 0.85, bits(net_at / 0.24, speck_1.a, 17.3, coarse_1) * 0.9);
+	}
 	c = browned(c, brown * (0.80 + 0.4 * a2.a), grain);
-	c = mix(c, FLOUR, b.b * (0.25 + 0.5 * a.a) * (1.0 - smoothstep(0.1, 0.5, brown)) * 0.55);
-	vec4 s = texture(stains, u);
-	float in_ = side > 0.5 ? s.a : smoothstep(0.55, 1.0, s.a) * 0.7;      // a lot of sauce comes through
+	c = mix(c, vec3(dot(c, vec3(0.36, 0.52, 0.12))) * vec3(1.12, 0.98, 0.74), 0.42 * smoothstep(0.03, 0.20, brown) * (1.0 - smoothstep(0.40, 0.75, brown)));      // flour goes golden paler than fat does
+	c = mix(c, FLOUR, flour * on.b * (0.5 + a.a) * (1.0 - smoothstep(0.1, 0.5, brown)) * 0.55);
+	vec4 s = texture(stains, net_at / 0.40 + 0.5);
+	float in_ = (side > 0.5) == (abs(stained - turned) < 0.5) ? s.a : smoothstep(0.55, 1.0, s.a) * 0.7;      // a lot of sauce comes through
 	c = mix(c, s.rgb * (0.62 + 0.5 * grain), in_ * 0.92);
 	c *= mix(1.0, 0.86, rim * rim);
-	if (!FRONT_FACING) {                             // only where it is bitten off one sees its inside
+	if (FRONT_FACING == (turned > 0.5)) {                             // only where it is bitten off one sees its inside
 		c = vec3(0.70, 0.60, 0.42) * (0.75 + 0.4 * a2.a);
 	}
 	ALBEDO = c;

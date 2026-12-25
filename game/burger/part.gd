@@ -8,6 +8,16 @@ const PAINT := "res://burger/art/iron.png"
 var title := "Burger"
 var node := "res://burger/burgers.gd"
 var sounds := "res://burger/sound/"
+
+## what travelers wish for and pay, and how the plate comes to a new cart: see evening/README.md
+var makes := ["burger"]
+var dishes := {burger = {coins = 8, word = "a burger", names = ["Stack", "Bun", "Tower"], wishes = {
+	smash = {say = "Something flat that was round before.", want = {what = ["burger"]}},
+	drip = {say = "It should drip on my knees.", want = {what = ["burger"], has = ["melting_cheese"]}, foods = ["melting_cheese"], no = "My knees are dry."},
+	high = {say = "As high as it goes.", want = {what = ["burger"], grams = [440.0, 99999.0]}, from = 3, no = "I could see over it."},
+}}}
+var gift := {id = "burger", price = 60, look = "Crate", say = "An iron plate. I sat on it.", stands = Vector3(0.83, 1.203, -0.485), makes = ["burger"], foods = ["bun_bottom", "cheese_block"], after = "manqal"}
+
 var cards := {
 	iron_plate = {model = "Plate", file = IRON, paint = PAINT, mass = 6.0, sound = "iron", hangs = true, pool = true, fries = true, most = 120.0,
 		solid = [{wall = [[0.182, 0.0044], [0.190, 0.0066], [0.1955, 0.0125]], thick = 0.005, floor = 0.0042}], grips = [{rim = 0.200, y = 0.010}]},

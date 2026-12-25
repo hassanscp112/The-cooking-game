@@ -163,6 +163,10 @@ func cut(dir: Vector3, d: float) -> Dictionary:
 				next[from].append(to)
 			else:
 				next[from] = [to]
+	if next.is_empty():                                     # the blade goes through the gap between two parts that don't touch
+		a.weigh()
+		b.weigh()
+		return {over = a, under = b, loops = []}
 	var loops := _loops(next)
 	if loops.is_empty() and (a.t.is_empty() or b.t.is_empty()):      # else the knife went through between two leaves of a bunch
 		return {}
@@ -215,6 +219,21 @@ static func _loops(next: Dictionary) -> Array[PackedVector3Array]:
 		if loop.size() > 2:
 			out.append(loop)
 	return out
+
+
+## A clove out of its paper: the long dry neck stayed behind, only a short point is left above `high`
+func peeled(high: float) -> Lump:
+	var l := Lump.new()
+	l.p = p.duplicate()
+	l.n = n.duplicate()
+	l.uv = uv
+	l.t = t
+	for i in p.size():
+		if p[i].y > high:
+			l.p[i].y = high + (p[i].y - high) * 0.28
+			l.n[i] = Vector3(n[i].x, n[i].y / 0.28, n[i].z).normalized()
+	l.weigh()
+	return l
 
 
 ## What does not hang together any more after a cut, biggest first: a strip out of the middle of a hollow pepper is two strips.

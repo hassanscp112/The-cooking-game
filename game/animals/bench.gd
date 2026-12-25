@@ -4,6 +4,7 @@ extends Table
 ## A table like any other for everybody who asks the kitchen for one.
 
 const TOP := 0.74                            # the same numbers are in tools/art/animals_bench.py
+const LOW := 0.16                            # the board between its legs
 const HALF_ := Vector2(0.64, 0.235)
 
 
@@ -22,6 +23,11 @@ static func make() -> AnimalBench:
 ## the slit at its end: the cleaver of this bench stands in it, its handle up
 func slit() -> Transform3D:
 	return global_transform * Transform3D(Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP), Vector3(0.667, TOP + 0.016, 0.150))
+
+
+## on its lower board, between the legs: what had to make room on the spit lies there, this high its middle
+func below() -> Transform3D:
+	return global_transform * Transform3D(Basis(), Vector3(0, LOW + 0.147, 0))
 
 
 func _ready() -> void:

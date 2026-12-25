@@ -112,16 +112,20 @@ PART = {
             'flop': ('dough_knead/172489', 4, .30, -26, dict(high=4500)),
             'dough_tear': ('steps_earth/207142', 3, .28, -28, dict(gap=.04, high=4500, long=True)),
         }),
+    'shawarma': dict(
+        LOOPS={
+            'sizzle': ('frying/197997', 11.0, -30, {'low': 220, 'from': 24.0}),          # lamb
+        }),
+    'cutting': dict(
+        PLACES={
+            'garlic': ('paper/164806', [(2.405, 2.74), (4.155, 4.42), (5.78, 6.08), (12.555, 12.88)], -25, dict(low=160, start=.002)),
+        }),
     'burger': dict(
         HITS={
             'smash': ('food_squish/151184', 3, .45, -23, dict(gap=.04, long=True, low=80)),
         },
         PLACES={                                                 # meat pressed on hot iron: up at once, and slowly down again
             'sear': ('frying/197997', [(40.18, 42.10), (35.75, 37.70), (33.10, 35.00)], -22, dict(low=220, start=.05)),
-        }),
-    'shawarma': dict(
-        LOOPS={
-            'sizzle': ('frying/197997', 11.0, -30, {'low': 220, 'from': 24.0}),          # lamb
         }),
 }
 if ONLY:

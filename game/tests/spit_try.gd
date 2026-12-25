@@ -50,7 +50,7 @@ func _do(c: String) -> void:
 		"now":
 			print("MARK now ", w[1])
 		"fast":                                              # fast N: the fire works so many times faster
-			Crust.haste = float(w[1])
+			RoastCrust.haste = float(w[1])
 		"limbs":                                             # every part, one line each, to compare what friends see
 			for a in an().all:
 				print("ANIMAL %d %s %s on spit %s with %d parts" % [a.id, a.kind, a.global_position.snappedf(0.001), a.seat_on != null, a.left_on()])

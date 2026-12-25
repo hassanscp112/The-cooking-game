@@ -3,7 +3,7 @@ extends HandJob
 ## it, your left hand takes the iron by its end, and one long pull towards you draws it out. The meat stays in the bread, the iron slides
 ## back into its notch. Let go early, and the hands finish it by themselves.
 
-const COMES := 0.34              # seconds until the bread is over it
+const COMES := 0.46              # seconds until the bread is over it
 const CLOSES := 0.20
 const MOUSE := 0.75
 const STICKS := 0.012
@@ -77,6 +77,13 @@ func begin(on: Item, _p: Vector3) -> void:
 				_wide = maxf(_wide, absf(w.x))
 	_mid = (from + _sk.end()) * 0.5
 	_long = Skewer.LONG + 0.02 - from
+	# your hand goes on top of the bread, at the end that is nearest to you
+	var h := f.hand()
+	var t := _over(0.0)
+	var mid := Vector3(0, _high, 0)
+	var near := {grips = [{bar = mid + Vector3(0, 0, 0.115), to = mid + Vector3(0, 0, 0.065), r = clampf(maxf(_wide, _high) + 0.006, 0.02, 0.036)}]}
+	var arm := (f.cook.shoulder(h.side) - t * Vector3(0, 0, 0.09)).normalized()
+	f.cook.kitchen.shift(h, Grips.easy(near, h.side, mid + Vector3(0, 0, 0.09), t.basis.inverse() * arm, t.basis.inverse() * Vector3.UP), COMES * 0.7)
 
 
 ## the bread upside down over the meat, its floor on top of it, along the iron
@@ -96,6 +103,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var w := _m.wraps
 	match _state:
 		COME:
+			if _t > COMES * 0.35:                              # it spreads out over the meat instead of hanging from your hand
+				w.shut_to(bread, 0.20, 0.10, Vector2(_wide * 2.0, _high * 2.0))
 			if _t > COMES:
 				_next(CLOSE)
 				w.busy(bread, true)
@@ -135,8 +144,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 				_m.pull_out(_sk.id, 0.0)
 				Sfx.play("iron", _sk.global_position, 0.2, 1.2)
 				_state = DONE
-	if _state == COME:
-		return _over(0.07 * (1.0 - smoothstep(0.45, 1.0, _t / COMES)))
+	if _state == COME:                                       # high over the others, then down on this one
+		return _over(0.010 + 0.23 * (1.0 - smoothstep(0.40, 0.90, _t / COMES)))
 	return _over(0.0 if _state != OUT else 0.10 * smoothstep(0.0, 1.0, _t / BACK))
 
 

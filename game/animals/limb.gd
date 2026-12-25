@@ -6,8 +6,8 @@ extends Food
 const LOOK := preload("res://animals/limb.gdshader")
 const DICED := preload("res://animals/limb_diced.gdshader")
 
-var crust: Crust
-var net: Crust.Spots
+var crust: RoastCrust
+var net: RoastCrust.Spots
 var homing := 0.0                            # so many seconds more it is on its way through the air to
 var goes_to := Vector3.ZERO
 var had := 0.0                               # so done it was when it came off. What it got since then it got all over, see set_cooked()
@@ -15,9 +15,9 @@ var had := 0.0                               # so done it was when it came off. 
 
 func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	super(l, at, mesh)
-	net = Crust.of(kind)
+	net = RoastCrust.of(kind)
 	if crust == null:
-		crust = Crust.new()
+		crust = RoastCrust.new()
 	_paint.shader = LOOK
 	_paint.set_shader_parameter("crust", crust.picture())
 
@@ -37,7 +37,7 @@ func sprout() -> Food:
 
 
 ## another crust, from a friend
-func take_crust(c: Crust) -> void:
+func take_crust(c: RoastCrust) -> void:
 	crust = c
 	_paint.set_shader_parameter("crust", c.picture())
 

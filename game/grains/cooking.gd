@@ -23,6 +23,7 @@ static func step(l: Lot, it: Item, soup: Liquids, fire: float, lid: bool, dt: fl
 	if water > DRY:
 		l.heat = lerpf(l.heat, b.heat, 1.0 - exp(-dt / clampf(weight / 260.0, 1.0, 6.0)))
 		l.secs = 0.0
+		l.boiled = l.boiled or hot_enough(l)
 	else:
 		l.secs += dt
 		if fire > 0.02:
@@ -69,6 +70,10 @@ static func step(l: Lot, it: Item, soup: Liquids, fire: float, lid: bool, dt: fl
 	l.fit()
 
 
+static func hot_enough(l: Lot) -> bool:
+	return l.heat > 90.0
+
+
 ## what boils away is water: salt, colour and taste stay
 static func _boils_away(soup: Liquids, it: Item, ml: float) -> void:
 	var b: Brew = soup.brews[it.id]
@@ -102,6 +107,6 @@ static func steams(l: Lot) -> float:
 
 ## little holes stand open in it when the water is gone: now the lid goes on
 static func holes(l: Lot, water: float) -> float:
-	if l.heap.skin:                                          # turned over: that is its smooth side
+	if l.heap.skin or not l.boiled:                          # turned over: that is its smooth side. Or somebody put it here
 		return 0.0
 	return smoothstep(0.45, 0.7, l.done) * (1.0 - smoothstep(1.2, 1.4, l.done)) * (1.0 - smoothstep(20.0, 90.0, water)) * (1.0 - smoothstep(0.3, 0.6, l.loose)) if l.drunk > 0.0 else 0.0
