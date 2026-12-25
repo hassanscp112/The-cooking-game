@@ -223,4 +223,21 @@ for q in (1., .62, .28, 0.):                                                    
     tu.append([on(TOP, .5 + .485 * q * math.cos(2 * math.pi * k / K), .5 + .485 * q * math.sin(2 * math.pi * k / K)) for k in range(K + 1)])
 block.grid(tops, tu, [[1.0] * (K + 1)] * 4, flip=True)
 block.put(glb, 'Block')
+
+# the rake for the embers: a long handle and a half round blade, bent like a sickle, so that it never looks like a bar across a stick
+rake = Mesh()
+K = 7
+HAFTS = [(.030, .000, .0100, .0100), (.10, .0, .0115, .0115), (.45, .002, .0125, .0125), (.80, .001, .0130, .0130), (.93, .0, .0150, .0150), (.955, .0, .0120, .0120)]
+P = [[(hx * math.cos(2 * math.pi * k / K), my + hy * math.sin(2 * math.pi * k / K), z) for k in range(K + 1)] for z, my, hx, hy in HAFTS]
+rake.grid(P, [[on(HAFT, z, k / K) for k in range(K + 1)] for z, *_ in HAFTS], soft=True)
+rake.grid([[(0, 0, .956)] * (K + 1), P[-1]], [[on(HAFT, .5, .5)] * (K + 1), [on(HAFT, .98, k / K) for k in range(K + 1)]], [[.8] * (K + 1)] * 2, flip=True)
+P = [[(.0145 * math.cos(2 * math.pi * k / K), .0145 * math.sin(2 * math.pi * k / K), z) for k in range(K + 1)] for z in (-.006, .085)]
+rake.grid(P, [[on(IRON, .1 + .5 * i, .1 + .5 * k / K) for k in range(K + 1)] for i in range(2)], [[.9] * (K + 1)] * 2, soft=True)      # the iron sleeve
+rake.grid([[(0, 0, -.007)] * (K + 1), P[0]], [[on(IRON, .2, .2)] * (K + 1), [on(IRON, .3, .1 + .4 * k / K) for k in range(K + 1)]], [[.8] * (K + 1)] * 2)
+X = np.linspace(-1, 1, 9)
+for side in (1, -1):
+    P = [[(.080 * x, (.012 - .042 * x * x) if i == 0 else -.040 - .012 * x * x if i == 1 else -.082 + .014 * x * x, .034 * x * x + side * .0022 - .006 * i * (1 - x * x)) for x in X] for i in range(3)]
+    U = [[on(IRON, .5 + .45 * x, (.10, .55, 1.)[i]) for x in X] for i in range(3)]
+    rake.grid(P, U, [[.95] * 9] * 3, flip=side < 0)
+rake.put(glb, 'Rake')
 glb.save(os.path.join(OUT, 'wood.glb'))

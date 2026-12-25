@@ -44,7 +44,7 @@ func takes(t: Timber) -> bool:
 	return not full() and (what == "rounds") == (t.how.count(0) == t.how.size() and not t.twig)
 
 
-func add(t: Timber, in_air := false) -> void:
+func add(t: Timber, in_air := false) -> int:
 	parts.append(t)
 	places.append(Packer.drop(places, Packer.radius(t), wide))
 	_meshes.append(t.mesh(t.middle()))
@@ -52,6 +52,11 @@ func add(t: Timber, in_air := false) -> void:
 		_late += 1
 	else:
 		_dirty = true
+	return parts.size() - 1
+
+
+func has_place(i: int) -> bool:
+	return i < parts.size()
 
 
 func take_last() -> Timber:

@@ -10,13 +10,13 @@ const LEAST := 0.095                         # what is thicker than this stays o
 const TALL := 0.332                          # the block's top over the ground
 const ROUND := 0.262
 ## x, z, turned by degrees. The camp may say otherwise, see spot()
-const SPOTS := {block = [-6.2, 6.4, 0], rounds = [-7.35, 5.75, 62], stack = [-6.55, 8.0, 18]}
+const SPOTS := {block = [-6.2, 6.4, 0], rounds = [-6.55, 5.25, 78], stack = [-6.55, 8.0, 18]}
 
 var block := StaticBody3D.new()
 var block_top := Transform3D()               # the middle of its top, in the world
 var stacks: Array[WoodStack] = []
 var chips := Chips.new()
-var _air: Array[Dictionary] = []             # wood that flies from hand to stack and back, only for the eye
+var _air: Array[Dictionary] = []             # wood that flies from hand to stack or fire and back, only for the eye. Where it lands has add(), has_place(), place() and landed()
 var _ready_split := {}                       # what the next stroke will do, worked out while the axe is still coming down
 
 
@@ -420,21 +420,21 @@ func _do_upright(who: int, id: int, new: int) -> void:
 # ---------------------------------------------------------------- flying from one to the other, only for the eye
 
 func _throw(mesh: Mesh, from: Transform3D, to: Node3D, t: Timber) -> void:
-	to.add(t, true)
+	var i: int = to.add(t, true)
 	var n := MeshInstance3D.new()
 	n.mesh = mesh
 	n.material_override = WoodPiece.paint()
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(n)
 	n.global_transform = from
-	_air.append({n = n, from = from, to = to, i = to.parts.size() - 1, t = 0.0, long = clampf(0.13 + from.origin.distance_to(to.global_position) * 0.12, 0.15, 0.32)})
+	_air.append({n = n, from = from, to = to, i = i, t = 0.0, long = clampf(0.13 + from.origin.distance_to(to.global_position) * 0.12, 0.15, 0.32)})
 
 
 func _process(dt: float) -> void:
 	for a in _air.duplicate():
 		a.t += dt
 		var s: float = minf(1.0, a.t / a.long)
-		var gone: bool = not is_instance_valid(a.to) or a.i >= a.to.parts.size()
+		var gone: bool = not is_instance_valid(a.to) or not a.to.has_place(a.i)
 		if not gone:
 			var base: Transform3D = (a.to as Item).drawn() if a.to is Item else a.to.global_transform
 			var g: Transform3D = a.from.interpolate_with(base * a.to.place(a.i), smoothstep(0.0, 1.0, s))

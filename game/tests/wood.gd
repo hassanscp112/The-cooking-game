@@ -18,7 +18,7 @@ func _ready() -> void:
 	w = k.get_node("Woods")
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
-	for t: Callable in [_shapes, _packed, _take_axe, _hook, _strike, _again_and_again, _gather, _stack, _unstack, _spill, _put_axe, _weak_click, _late_friend]:
+	for t: Callable in _tests():
 		if only and String(t.get_method()) not in only:
 			continue
 		print("-- ", t.get_method())
@@ -26,6 +26,10 @@ func _ready() -> void:
 		f.grip = false
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
+
+
+func _tests() -> Array[Callable]:
+	return [_shapes, _packed, _take_axe, _hook, _strike, _again_and_again, _gather, _stack, _unstack, _spill, _put_axe, _late_friend]
 
 
 func wait(s: float) -> void:
@@ -249,10 +253,6 @@ func _spill() -> void:
 	for q in w.pieces():
 		ok = ok and q.global_position.y > -0.3 and q.global_position.y < 0.5
 	check("and stay there", ok and w.pieces().size() == was + n)
-
-
-func _weak_click() -> void:
-	pass
 
 
 func _late_friend() -> void:

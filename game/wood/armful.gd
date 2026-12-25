@@ -4,7 +4,7 @@ extends Item
 
 const MOST := 12                  # pieces
 const LOAD := 12.0                # kilograms: two round logs, or eight split ones
-const WIDE := 0.30
+const WIDE := 0.36
 
 var parts: Array[Timber] = []
 var places: Array[Vector3] = []   # see Packer
@@ -34,7 +34,7 @@ func load_now() -> float:
 	return w
 
 
-func add(t: Timber, in_air := false) -> void:
+func add(t: Timber, in_air := false) -> int:
 	parts.append(t)
 	places.append(Packer.drop(places, Packer.radius(t), WIDE))
 	_meshes.append(t.mesh(t.middle()))
@@ -42,6 +42,11 @@ func add(t: Timber, in_air := false) -> void:
 		_late += 1
 	else:
 		_draw()
+	return parts.size() - 1
+
+
+func has_place(i: int) -> bool:
+	return i < parts.size()
 
 
 ## the last one that was laid on
