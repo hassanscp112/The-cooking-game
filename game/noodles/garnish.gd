@@ -1,4 +1,4 @@
-class_name Garnish
+class_name BowlGreens
 extends Node3D
 ## Spring onions, sesame and green leaves strewn over a bowl of noodles stay where they fell, on the noodles, on a slice or afloat on the broth.
 ## strew/strew.gd says what fell where (by way of Noodles.strewn). Everybody works out the same places from the same number.

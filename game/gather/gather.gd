@@ -435,7 +435,7 @@ func _do_break(who: int, i: int, new: int, at: Transform3D, d: int) -> void:
 
 
 ## a nut on its way down: does it fall into somebody's basket? The host decides
-func catches(w: WildPatch, a: Dictionary, p: Vector3, was: float) -> bool:
+func let_go_into(w: WildPatch, a: Dictionary, p: Vector3, was: float) -> bool:
 	if not kitchen.host():
 		return false
 	for t in trugs():

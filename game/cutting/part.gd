@@ -1,9 +1,46 @@
 extends RefCounted
-## The foods that came with the complete soup system. How they take the knife stands in foods.gd, like for all others.
+## The foods this thread made for soup, pizza and grill. How the first two take the knife stands in foods.gd, like for all others.
 
 var title := "Foods"
+var sounds := "res://cutting/sound/"
+
+const FILE := "res://cutting/art/foods.glb"
+
 var cards := {
 	potato = {model = "Potato", mass = 0.27, sound = "soft", solid = [{egg = Vector3(0.002, 0.0305, 0), half = Vector3(0.040, 0.0305, 0.051)}], grips = [{ball = Vector3(0.002, 0.0305, 0), r = 0.036}], food = true, goes_in = true, palm = 14.0},
 	beetroot = {model = "Beetroot", mass = 0.25, sound = "soft", solid = [{egg = Vector3(0, 0.0385, -0.002), half = Vector3(0.0385, 0.0385, 0.041)}, {bar = Vector3(0, 0.0385, 0.036), to = Vector3(0, 0.0385, 0.052), r = 0.009}],
 		grips = [{ball = Vector3(0, 0.0385, 0), r = 0.040}], food = true, goes_in = true, palm = 14.0},
+	pepper = {model = "Pepper", file = FILE, mass = 0.17, sound = "soft", solid = [{box = Vector3(0.002, 0.0380, 0.001), half = Vector3(0.0345, 0.0375, 0.0395)}, {bar = Vector3(0.003, 0.0390, 0.040), to = Vector3(0.008, 0.0450, 0.068), r = 0.006}],
+		grips = [{ball = Vector3(0.002, 0.0390, 0), r = 0.040}], food = true, goes_in = true, palm = 14.0},
+	garlic = {model = "Garlic", file = FILE, mass = 0.06, sound = "soft", solid = [{egg = Vector3(0, 0.0235, 0), half = Vector3(0.0300, 0.0235, 0.0300)}, {bar = Vector3(0, 0.040, 0), to = Vector3(0, 0.058, 0), r = 0.005}],
+		grips = [{ball = Vector3(0, 0.0235, 0), r = 0.029}], food = true, goes_in = true, palm = 14.0},
+	marinated_beef = {model = "Marinated_Beef", file = FILE, mass = 4.7, sound = "soft", solid = [{bar = Vector3(0.006, 0.066, -0.066), to = Vector3(0.006, 0.066, 0.066), r = 0.065}, {box = Vector3(0.006, 0.040, 0), half = Vector3(0.076, 0.040, 0.112)}, {box = Vector3(0.006, 0.066, 0), half = Vector3(0.034, 0.034, 0.1335)}],
+		grips = [{ball = Vector3(0.006, 0.066, 0.078), r = 0.058}, {ball = Vector3(0.006, 0.066, -0.078), r = 0.058}], food = true, two = true},
+	marinated_chicken = {model = "Marinated_Chicken", file = FILE, mass = 4.1, sound = "soft", solid = [{bar = Vector3(0.006, 0.064, -0.064), to = Vector3(0.006, 0.064, 0.064), r = 0.063}, {box = Vector3(0.006, 0.040, 0), half = Vector3(0.072, 0.040, 0.110)}, {box = Vector3(0.006, 0.064, 0), half = Vector3(0.033, 0.033, 0.1305)}],
+		grips = [{ball = Vector3(0.006, 0.064, 0.076), r = 0.056}, {ball = Vector3(0.006, 0.064, -0.076), r = 0.056}], food = true, two = true},
+}
+
+## how the knife goes through them, see foods.gd
+var foods := {
+	pepper = {axis = 2, hard = 0.009, skins = 1, snap = 1.0, glide = 1.0, saw = false, opens = 0.06, falls = 0.9, out = Color(0.62, 0.66, 0.26), juice = 0.45, density = 930.0, spray = 0.12, wet = Color(0.80, 0.86, 0.52), sound = "hollow", hollow = true,
+		paint = "res://cutting/art/pepper.png", leaf = 0.0470, done = Color(0.86, 0.80, 0.50), pale = 0.35, tint = Color(0.98, 0.90, 0.62)},
+	garlic = {axis = 1, hard = 0.005, skins = 2, snap = 0.8, glide = 0.9, saw = false, opens = 0.05, falls = 0.8, out = Color(0.90, 0.84, 0.62), juice = 0.35, density = 1050.0, spray = 0.06, wet = Color(0.93, 0.90, 0.74), sound = "onion", hollow = true, smash = true,
+		paint = "res://cutting/art/garlic.png", done = Color(0.95, 0.86, 0.62), browns = 0.35, dark = Color(0.30, 0.17, 0.07), light = Color(0.82, 0.66, 0.36)},
+	marinated_beef = {axis = 2, hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = Color(0.62, 0.38, 0.26), juice = 0.60, density = 1050.0, spray = 0.0, sound = "meat", sheets = true,
+		paint = "res://cutting/art/marinated_beef.png", browns = 1.0, dark = Color(0.27, 0.125, 0.06), light = Color(0.63, 0.44, 0.27)},
+	marinated_chicken = {axis = 2, hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = Color(0.78, 0.60, 0.30), juice = 0.50, density = 1050.0, spray = 0.0, sound = "meat", sheets = true,
+		paint = "res://cutting/art/marinated_chicken.png", browns = 1.0, dark = Color(0.42, 0.22, 0.08), light = Color(0.80, 0.64, 0.42)},
+}
+
+## its picture on the slate, seven dots by seven, nothing like a cross
+var chalk := {
+	pepper = {picture = ["....#..", "...#...", ".##.##.", "#######", "#######", ".#####.", ".##.##."], colour = Color(0.46, 0.64, 0.26), order = 1.45},
+}
+
+## made by tools/art/knife_foods.py: where the middle of each runs, and how wide it is there
+var shapes := {
+	pepper = {from = -0.0467, to = 0.0480, volume = 1.745e-04, spine = [Vector3(-0.0028, 0.0369, 0.0282), Vector3(-0.0026, 0.0365, 0.0325), Vector3(-0.0023, 0.0363, 0.0353), Vector3(-0.0018, 0.0362, 0.0377), Vector3(-0.0012, 0.0364, 0.0389), Vector3(-0.0005, 0.0366, 0.0400), Vector3(0.0002, 0.0371, 0.0410), Vector3(0.0008, 0.0376, 0.0417), Vector3(0.0015, 0.0381, 0.0424), Vector3(0.0020, 0.0386, 0.0431), Vector3(0.0024, 0.0390, 0.0436), Vector3(0.0027, 0.0392, 0.0442), Vector3(0.0028, 0.0393, 0.0432), Vector3(0.0028, 0.0392, 0.0418), Vector3(0.0025, 0.0389, 0.0374), Vector3(0.0021, 0.0385, 0.0311)]},
+	marinated_beef = {from = -0.1344, to = 0.1344, volume = 4.521e-03, spine = [Vector3(0.0037, 0.0637, 0.0535), Vector3(0.0053, 0.0637, 0.0651), Vector3(0.0066, 0.0637, 0.0715), Vector3(0.0074, 0.0637, 0.0742), Vector3(0.0077, 0.0637, 0.0753), Vector3(0.0074, 0.0637, 0.0764), Vector3(0.0066, 0.0637, 0.0767), Vector3(0.0054, 0.0637, 0.0771), Vector3(0.0037, 0.0637, 0.0769), Vector3(0.0018, 0.0637, 0.0763), Vector3(-0.0002, 0.0637, 0.0755), Vector3(-0.0022, 0.0637, 0.0738), Vector3(-0.0041, 0.0637, 0.0720), Vector3(-0.0056, 0.0637, 0.0682), Vector3(-0.0068, 0.0637, 0.0604), Vector3(-0.0075, 0.0637, 0.0535)], wide = Vector2(1.16, 0.94)},
+	marinated_chicken = {from = -0.1312, to = 0.1312, volume = 3.985e-03, spine = [Vector3(0.0037, 0.0609, 0.0516), Vector3(0.0053, 0.0609, 0.0628), Vector3(0.0066, 0.0609, 0.0690), Vector3(0.0074, 0.0609, 0.0717), Vector3(0.0077, 0.0609, 0.0727), Vector3(0.0074, 0.0609, 0.0737), Vector3(0.0066, 0.0609, 0.0741), Vector3(0.0054, 0.0609, 0.0744), Vector3(0.0037, 0.0609, 0.0742), Vector3(0.0018, 0.0609, 0.0737), Vector3(-0.0002, 0.0609, 0.0729), Vector3(-0.0022, 0.0609, 0.0712), Vector3(-0.0041, 0.0609, 0.0695), Vector3(-0.0056, 0.0609, 0.0658), Vector3(-0.0068, 0.0609, 0.0583), Vector3(-0.0075, 0.0609, 0.0516)], wide = Vector2(1.14, 0.92)},
+	garlic = {from = 0.0000, to = 0.0634, volume = 6.741e-05, spine = [Vector3(0.0000, 0.0000, 0.0038), Vector3(0.0000, 0.0000, 0.0215), Vector3(0.0000, 0.0000, 0.0268), Vector3(0.0000, 0.0000, 0.0296), Vector3(0.0000, 0.0000, 0.0306), Vector3(0.0000, 0.0000, 0.0299), Vector3(0.0000, -0.0000, 0.0288), Vector3(0.0000, -0.0000, 0.0250), Vector3(0.0000, -0.0000, 0.0211), Vector3(0.0001, -0.0001, 0.0166), Vector3(0.0002, -0.0003, 0.0117), Vector3(0.0002, -0.0004, 0.0089), Vector3(-0.0000, -0.0005, 0.0063), Vector3(-0.0003, -0.0004, 0.0052), Vector3(-0.0007, -0.0002, 0.0046), Vector3(-0.0009, 0.0001, 0.0033)]},
 }

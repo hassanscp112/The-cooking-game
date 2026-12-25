@@ -7,6 +7,7 @@ var node := "res://kebab/manqal.gd"
 const FILE := "res://kebab/kebab.glb"
 const PAINT := "res://kebab/kebab.png"
 const MEAT := "res://kebab/food.glb"
+const PLACES := preload("res://core/places.gd")
 const SHELF := 0.94        # as Butcher.SHELF. This file must not name a script that knows the foods: they are being collected while it loads
 
 var cards := {
@@ -18,7 +19,7 @@ var cards := {
 		grips = [{bar = Vector3(0, 0, 0.052), to = Vector3(0, 0, -0.022), r = 0.009, back = Vector3(0, 1, 0), diag = 14.0, any = true}], carry = Vector3(28, 0, 0)},
 	charcoal = {model = "Coal_Basket", file = FILE, own = "res://kebab/plain.gd", paint = PAINT, mass = 1.1, sound = "wood", tint = Color.WHITE, heap = true,
 		solid = [{can = 0.0, to_y = 0.124, r = 0.103}], grips = [{rim = 0.103, y = 0.118}]},
-	brand = {model = "Brand", file = FILE, own = "res://kebab/brand.gd", paint = PAINT, mass = 0.25, sound = "wood", tint = Color.WHITE,
+	brand = {turns = true, model = "Brand", file = FILE, own = "res://kebab/brand.gd", paint = PAINT, mass = 0.25, sound = "wood", tint = Color.WHITE,
 		solid = [{bar = Vector3(0, 0, -0.25), to = Vector3(0, 0, 0.20), r = 0.013}], grips = [{bar = Vector3(0, 0, 0.17), to = Vector3(0, 0, 0.06), r = 0.013, back = Vector3(0, 1, 0), diag = 30.0, any = true}], carry = Vector3(38, 0, 0)},
 	water_bowl = {model = "Water_Bowl", file = FILE, own = "res://kebab/plain.gd", paint = PAINT, mass = 0.5, sound = "wood", tint = Color.WHITE,
 		solid = [{wall = [[0.040, 0.010], [0.064, 0.025], [0.077, 0.052]], thick = 0.009, floor = 0.010}], grips = [{rim = 0.082, y = 0.040}]},
@@ -50,8 +51,6 @@ var crates := {
 
 
 static func _shelf(x: float, turn: float) -> Vector3:
-	var t := Table.on("block")
-	var p := t.out(Vector2(-x, 0.485))                         # you stand at its -z
-	var at := Vector3(p.x, p.y, rad_to_deg(t.turn) + 180.0 + turn)
-	t.free()
-	return at
+	var block: Array = PLACES.TABLES.block                     # where, turned by how much
+	var way := Basis(Vector3.UP, block[1]) * Vector3(-x, 0, 0.485)      # you stand at its -z
+	return Vector3(block[0].x + way.x, block[0].y + way.z, rad_to_deg(block[1]) + 180.0 + turn)

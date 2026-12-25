@@ -17,9 +17,9 @@ const SIDE := 0.44               # so far beside you it sits,
 const FRONT := 0.28              # and never closer in front of you, where you work
 const FAR := 0.75                # further away than this, and it comes after you
 const NEAR_EDGE := 0.56          # its favourite line along your side of the counter
-const START := Vector2(1.26, -0.03)          # beside the warm coals, on the wide free end: along your edge knives, bread, pan and board would shut it in
+const START := Vector2(-1.18, -0.63)         # at the end of the counter, between the dough and the tea: on the left the pan, its turner and the eggs would shut it in
 const EYES := Cook.TALL          # over the ground
-const HIDES := 0.07              # so near to such a line of sight it is in the way, see _veil
+const HIDES := 0.10              # so near to such a line of sight its body or its head is in the way, see _veil
 const HIGH := 0.19               # so high up it hides what is behind it
 
 var kitchen: Kitchen
@@ -32,7 +32,7 @@ var _bored := 0.0                # seconds since it last did something
 var _patience := 18.0
 var _behind := 0.0               # you have been too far away for so long
 var _shy := 0.0                  # something has been in its place for so long
-var _hides := 0.0                # it has sat between you and something for so long
+var _hides := 0.0                # it has sat between you and something, or behind something, for so long
 var _look_again := 0.0
 var _busy := 0.0                 # somebody is with it: it stays
 # everybody's part
@@ -105,7 +105,7 @@ func _decide(dt: float) -> void:
 	if again:
 		_look_again = 0.2
 	if kit.walking():
-		if again and not ways.open(kit.path, kit.at()):      # something was put down in its way
+		if again and kit.path and not ways.open(kit.path, kit.at()):      # something was put down in its way
 			_go_to(kit.path[-1], kit.wanted, kit.hurry)
 		return
 	if again:
@@ -120,8 +120,8 @@ func _decide(dt: float) -> void:
 	var there := _beside(c)
 	_behind = _behind + dt if absf(there - kit.position.x) > FAR else 0.0
 	if again:
-		_hides = _hides + 0.2 if kit.pose != "sleep" and c.stride.v.length() < 0.3 and _covers(c) else 0.0
-	if _hides > 1.5:
+		_hides = _hides + 0.2 if kit.pose != "sleep" and c.stride.v.length() < 0.3 and (_covers(c) or _hidden(c, kit.at())) else 0.0
+	if _hides > 0.8:
 		_hides = -12.0                                       # not again and again
 		_move(false)
 		return
@@ -166,9 +166,9 @@ func _in_the_way() -> bool:
 	return false
 
 
-## from where it would hide this thing from this cook: a line from the thing towards the eyes, as the cook stands and not as it bends.
+## from where it would hide this thing from a cook who stands here: a line from the thing towards the eyes, as the cook stands and not as it bends.
 ## Nothing for what is far away
-func _veil(c: Cook, it: Item) -> PackedVector2Array:
+func _veil(cook: Vector2, it: Item) -> PackedVector2Array:
 	if it.holders or it.inside or not it.is_visible_in_tree():      # what lies in a bowl counts with its bowl
 		return PackedVector2Array()
 	var p := it.global_position
@@ -177,7 +177,7 @@ func _veil(c: Cook, it: Item) -> PackedVector2Array:
 	if absf(p.y - Kitchen.TOP) > 0.3 or low < 0.0 or EYES < top + low + 0.05:
 		return PackedVector2Array()
 	var a := Vector2(p.x, p.z)
-	var to := c.place - a
+	var to := cook - a
 	if to.length() > 1.4:
 		return PackedVector2Array()
 	return PackedVector2Array([a, a + to * (low / (EYES - top))])
@@ -191,10 +191,15 @@ func _off(veil: PackedVector2Array, p: Vector2) -> float:
 ## does it sit between this cook and something one can take?
 func _covers(c: Cook) -> bool:
 	for it in kitchen.items:
-		var v := _veil(c, it)
+		var v := _veil(c.place, it)
 		if v and _off(v, kit.at()) < HIDES:
 			return true
 	return false
+
+
+## can this cook not see it there, because of the pot or the jugs?
+func _hidden(c: Cook, p: Vector2) -> bool:
+	return ways.hidden(p, Vector3(c.place.x, EYES, c.place.y))
 
 
 ## to the best free place near its friend. `quick`: away from here, now
@@ -214,23 +219,25 @@ func _move(quick: bool) -> void:
 	var marked := {}
 	var veiled := {}                                         # cells of the counter: how many things it would hide there
 	for it in kitchen.items:
-		var v := _veil(c, it)
-		if v.is_empty():
-			continue
-		var heap := heaps.find_custom(func(a: Vector2) -> bool: return a.distance_to(v[0]) < 0.08)
-		if heap < 0:
-			heap = heaps.size()
-			heaps.append(v[0])
-		var wide := Vector2.ONE * (HIDES + 0.01)
-		var one := ways.cell(v[0].min(v[1]) - wide)
-		var two := ways.cell(v[0].max(v[1]) + wide)
-		for cy in range(one.y, two.y + 1):
-			for cx in range(one.x, two.x + 1):
-				var cell := Vector2i(cx, cy)
-				var mark := Vector3i(cx, cy, heap)
-				if ways.grid.is_in_boundsv(cell) and not marked.has(mark) and _off(v, ways.grid.get_point_position(cell)) < HIDES + 0.01:
-					marked[mark] = true
-					veiled[cell] = veiled.get(cell, 0) + 1
+		var here := Vector2(it.global_position.x, it.global_position.z)
+		for cook: Vector2 in [c.place, Vector2(here.x, c.place.y)]:           # where the cook is, and where it will stand to take this
+			var v := _veil(cook, it)
+			if v.is_empty():
+				continue
+			var heap := heaps.find_custom(func(a: Vector2) -> bool: return a.distance_to(v[0]) < 0.08)
+			if heap < 0:
+				heap = heaps.size()
+				heaps.append(v[0])
+			var wide := Vector2.ONE * (HIDES + 0.01)
+			var one := ways.cell(v[0].min(v[1]) - wide)
+			var two := ways.cell(v[0].max(v[1]) + wide)
+			for cy in range(one.y, two.y + 1):
+				for cx in range(one.x, two.x + 1):
+					var cell := Vector2i(cx, cy)
+					var mark := Vector3i(cx, cy, heap)
+					if ways.grid.is_in_boundsv(cell) and not marked.has(mark) and _off(v, ways.grid.get_point_position(cell)) < HIDES + 0.01:
+						marked[mark] = true
+						veiled[cell] = veiled.get(cell, 0) + 1
 	var cost := func(p: Vector2) -> float:
 		var off := absf(p.x - x) - SIDE
 		var much := maxf(off * 2.0, -off) + 0.7 * absf(p.y - mine * NEAR_EDGE) + 0.35 * p.distance_to(from)
@@ -242,27 +249,42 @@ func _move(quick: bool) -> void:
 		for q in hands:
 			much += maxf(0.0, 0.34 - p.distance_to(q)) * 6.0
 		return INF if quick and p.distance_to(from) < 0.12 else much
-	var to := ways.best(cost)
+	var unseen := func(p: Vector2) -> float: return 1.2 if _hidden(c, p) else 0.0
+	var to := ways.best(cost, unseen)
 	if to == Vector2.INF:
 		return
 	var far := to.distance_to(from)
-	if not quick and (far < 0.2 or cost.call(to) > cost.call(from) - 0.25):      # not worth getting up for
+	if not quick and (far < 0.2 or cost.call(to) + unseen.call(to) > cost.call(from) + unseen.call(from) - 0.25):      # not worth getting up for
 		return
-	_go_to(to, "sit", 2.3 if quick else 3.0 if far > 1.0 else 2.0 if far > 0.45 else 1.5)
+	_go_to(to, "sit", 2.3 if quick else 3.0 if far > 1.0 else 2.0 if far > 0.45 else 1.5, quick)
 
 
-func _go_to(to: Vector2, then: String, speed: float) -> void:
+func _go_to(to: Vector2, then: String, speed: float, away := false) -> void:
 	var p := ways.way(kit.at(), to)
-	if p.is_empty():                                         # shut in: it waits until somebody makes room
-		if kit.walking():
+	if p.is_empty():                                         # shut in: it hops out, over whatever stands there
+		var over := ways.hop(kit.at(), to, away)
+		if not over.is_finite():                             # too far for one leap: first as near as it gets
+			p = ways.way(kit.at(), to, true)
+			if p and p[-1].distance_to(to) < kit.at().distance_to(to) - 0.2:
+				_tell(_say_go, [p, "idle", _facing(p[-1]), speed, kit.position])
+				_bored = 0.0
+				return
+			over = ways.hop(kit.at(), to, true)
+		if over.is_finite():
+			_tell(_say_hop, [Vector2(over.x, over.z), over.y, then, _facing(Vector2(over.x, over.z)), kit.position])
+			_bored = 0.0
+		elif kit.walking():                                  # not even that: it waits until somebody makes room
 			_tell(_say_go, [PackedVector2Array(), then, kit.way, 1.0, kit.position])
 		return
-	var c := friend()
-	var look := atan2(-(c.place.x - to.x), -(c.place.y - to.y)) if c else kit.way
-	look += _luck.randf_range(-0.35, 0.35)
-	_tell(_say_go, [p, then, look, speed, kit.position])
+	_tell(_say_go, [p, then, _facing(to), speed, kit.position])
 	_bored = 0.0
 	_patience = _luck.randf_range(16.0, 34.0)
+
+
+## how it sits there: more or less towards its friend
+func _facing(at: Vector2) -> float:
+	var c := friend()
+	return (atan2(at.x - c.place.x, at.y - c.place.y) if c else kit.way) + _luck.randf_range(-0.35, 0.35)
 
 
 ## it has sat like this long enough
@@ -297,6 +319,14 @@ func _say_go(path: PackedVector2Array, then: String, look: float, speed: float, 
 		if off.length() > 0.25:
 			kit.put(Vector2(from.x, from.z), kit.way, "idle")
 	kit.go(path, then, look, speed)
+
+
+@rpc("authority", "reliable")
+func _say_hop(to: Vector2, high: float, then: String, look: float, from: Vector3) -> void:
+	if not _leads() and from.distance_to(kit.position) > 0.10:
+		kit.put(Vector2(from.x, from.z), kit.way, "idle")
+	kit.hop(to, high, then, look)
+	_hear("mew", kit.mouth(), 0.4, 1.1)
 
 
 @rpc("authority", "reliable")
@@ -531,7 +561,7 @@ func _too_big(id: int, _who: int) -> void:
 # ------------------------------------------------------------ friends who come later, and starting over
 
 func pack() -> Array:
-	return [kit.path[-1] if kit.walking() else kit.at(), kit.facing, kit.wanted, fond]
+	return [kit.goal(), kit.facing, kit.wanted, fond]
 
 
 func unpack(w: Array) -> void:

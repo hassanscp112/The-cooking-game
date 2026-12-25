@@ -124,7 +124,7 @@ func _ready() -> void:
 			for i in range(10, 98):
 				var p := eye.lerp(q, i / 100.0)
 				for g: String in Places.GROUND:
-					if Places.gap(g, p) <= 0.12:
+					if not Places.GROUND[g].has("low") and Places.gap(g, p) <= 0.12:
 						hides["%s from x %.1f" % [g, x]] = true
 	_says(hides.is_empty(), "nothing hides the fire, the travelers or the road from the counter: %s" % ", ".join(hides.keys()))
 	print("PLACES: %s" % ("all good" if bad == 0 else "%d WRONG" % bad))

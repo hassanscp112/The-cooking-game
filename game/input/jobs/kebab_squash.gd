@@ -123,6 +123,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 func _next(state: int) -> void:
 	_state = state
 	_t = 0.0
+	f._l.turn_to()                                            # the left hand is wanted somewhere else from now on
 
 
 func _shape(sk: Skewer, dt: float) -> void:

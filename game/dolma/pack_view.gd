@@ -6,16 +6,17 @@ const DROP := 0.16               # seconds a piece needs from the hand into its 
 
 var pack: Pack
 var rolls: WrapsView
-var solids := {}                 # kind -> MultiMeshInstance3D
+var cups: VegView                # vegetables and ribs, once there are any
 var _born: Array[float] = []
 var _from: Array[Vector3] = []
 var _wait := 0.0
-var _n := 0
+var _small := false              # a portion on a plate, seen from near
 
 
 func _init(p: Pack) -> void:
 	pack = p
-	rolls = WrapsView.new(120, true)
+	_small = not p.walls.is_empty()
+	rolls = WrapsView.new(16 if _small else 120, not _small)
 	add_child(rolls)
 	_box()
 
@@ -23,18 +24,19 @@ func _init(p: Pack) -> void:
 func _box() -> void:
 	var b := AABB(Vector3(-pack.r - 0.03, -0.02, -pack.r - 0.03), Vector3(pack.r * 2 + 0.06, 0.30, pack.r * 2 + 0.06))
 	rolls.room(b)
-	for k: String in solids:
-		solids[k].custom_aabb = b
+	if cups:
+		cups.room(b)
 
 
-## the newest pieces fall from here, in the vessel's space
-func falls(many: int, from: Vector3) -> void:
+## the newest pieces fall from here, in the vessel's space. `each`: or every one from a place of its own
+func falls(many: int, from: Vector3, each: Array[Vector3] = []) -> void:
 	while _born.size() < pack.what.size():
 		_born.append(9.0)
 		_from.append(Vector3.ZERO)
 	for i in range(maxi(0, pack.what.size() - many), pack.what.size()):
 		_born[i] = 0.0
-		_from[i] = from
+		var k := i - (pack.what.size() - many)
+		_from[i] = each[k] if k >= 0 and k < each.size() else from
 
 
 ## The pot comes off, and everything moves to its new place as soon as it is free: the pot's rim passes it at `speed` metres a second
@@ -92,7 +94,8 @@ func frame(dt: float, near: bool) -> void:
 
 func draw() -> void:
 	var n := 0
-	var many := {}
+	var m := 0
+	var dyed := false
 	for i in pack.what.size():
 		var w := pack.what[i]
 		var t := pack.at[i]
@@ -101,21 +104,24 @@ func draw() -> void:
 			t.origin = _from[i].lerp(t.origin, e) + Vector3.UP * 0.03 * sin(e * PI)
 		if _free >= 0.0 and i < _was.size():
 			t = _path(_was[i], t, _go[i] if i < _go.size() else 0.0)
-		if w.kind == "leaf" or w.kind == "onion":
-			if n < 120:
-				rolls.put(n, t * Transform3D(Basis(), Vector3(0, -w.girth(), Wrap.LONG)), w, 1.0 + w.tight)
-				n += 1
-		else:
-			_solid(w, t, many)
-	if n and pack.what[0].fill:
-		rolls.dress(pack.what[0].fill)
+		if cups == null and not w.rolled():
+			cups = VegView.new(16 if _small else 60, true)
+			add_child(cups)
+			_box()
+		if w.fill and not dyed:
+			dyed = true
+			rolls.dress(w.fill)
+			if cups:
+				cups.dress(w.fill)
+		if w.rolled() and n < rolls.leaves.multimesh.instance_count:
+			rolls.put(n, t * Transform3D(Basis(), Vector3(0, -w.girth(), Wrap.LONG * w.scale())), w, 1.0 + w.tight)
+			n += 1
+		elif not w.rolled() and m < cups.many():
+			cups.put(m, t, w)
+			m += 1
 	rolls.count(n)
-	for k: String in solids:
-		solids[k].multimesh.visible_instance_count = many.get(k, 0)
-
-
-func _solid(_w: Wrap, _t: Transform3D, _many: Dictionary) -> void:
-	pass
+	if cups:
+		cups.count(m)
 
 
 ## from where it was in the cake to where it comes to lie: out, over the edge and down

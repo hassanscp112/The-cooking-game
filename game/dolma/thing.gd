@@ -13,6 +13,74 @@ func _dress() -> void:
 		skin.material_override = Paint.mat(card.paint, 0.0, card.get("tint", Color.WHITE))
 	skin.scale = Vector3.ONE * s
 	_wide *= s
+	if kind in ["leaf_dish", "rib_dish", "veg_basket"]:
+		_heap_up()
+
+
+# ---------------------------------------------------------------- the dishes one takes from never get empty
+
+## where the onions end and the vegetables begin in the basket, on its own x
+const HALVES := 0.012
+var _pile: Node3D
+
+
+func _heap_up() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	if kind == "leaf_dish":                                  # a stack of leaves, out of salt water
+		var v := WrapsView.new(9, true)
+		for i in 9:
+			var w := Wrap.new()
+			w.seed = float(i % 2) + rng.randf() * 0.98
+			v.put(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, 0.03) * Basis.from_scale(Vector3(0.96, 1, 0.96)), Vector3(0, 0.017 + i * 0.0035, 0)) * Transform3D(Basis(), Vector3(0, 0, Wrap.LONG * 0.5)), w, 0.0, 0.0)
+		v.count(9)
+		v.room(AABB(Vector3(-0.13, 0, -0.13), Vector3(0.26, 0.12, 0.26)))
+		_pile = v
+	elif kind == "rib_dish":
+		var v := VegView.new(8)
+		for i in 8:
+			var low := i < 5
+			var a := (i - 2) * 0.035 if low else (i - 6) * 0.034
+			v.thing(i, Transform3D(Basis(Vector3.UP, (0.35 if low else -0.9) + rng.randf_range(-0.15, 0.15)) * Basis(Vector3.RIGHT, rng.randf_range(-0.3, 0.3)), Vector3(a * 0.35, 0.027 if low else 0.049, a)), "rib", rng.randf())
+		v.count(8)
+		_pile = v
+	else:                                                    # boiled onions on one side, vegetables on the other
+		var v := VegView.new(16)
+		var plan := [["bulb", -.080, -.038, 0], ["bulb", -.034, -.074, 0], ["bulb", -.086, .030, 0], ["bulb", -.030, -.006, 0], ["bulb", -.036, .060, 0], ["bulb", -.060, .000, 1], ["bulb", -.048, -.045, 1],
+			["zucchini", .070, -.066, 0], ["aubergine", .074, -.012, 0], ["zucchini", .078, .034, 0], ["pepper", .030, -.052, 0], ["tomato", .040, .070, 0], ["tomato", .084, .072, 0], ["pepper", .052, .010, 1], ["tomato", .060, -.044, 1], ["zucchini", .056, .052, 1]]
+		for i in plan.size():
+			var o: Array = plan[i]
+			var r: float = Wrap.BODY[o[0]][0].y if Wrap.BODY.has(o[0]) else 0.029
+			v.thing(i, Transform3D(Basis(Vector3.UP, rng.randf_range(-0.6, 0.6) + (0.0 if o[0] == "zucchini" else rng.randf() * TAU)) * Basis(Vector3.BACK, 0.0 if r < 0.028 else rng.randf_range(0.2, 1.1)) * Basis(Vector3.RIGHT, rng.randf() * TAU), Vector3(o[1], 0.013 + r + (0.040 if o[3] else 0.0), o[2])), o[0], rng.randf())
+		v.count(plan.size())
+		_pile = v
+	add_child(_pile)
+
+
+## what the hand takes out of the basket there: "onion" or "cup". Out of the others: always the same
+func gives(place: Vector3) -> String:
+	if kind == "veg_basket":
+		return "onion" if (global_transform.affine_inverse() * place).x < HALVES else "cup"
+	return "leaf" if kind == "leaf_dish" else "rib" if kind == "rib_dish" else ""
+
+
+## the same words for everybody, see DolmaStation.tell
+func does(what: String, a: Array, _who: int) -> void:
+	if what == "ribs" and kind == "rib_dish" and a.size() == 2 and a[0] is int and a[1] is int and kitchen.thing(a[0]) == null:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = a[1]
+		var out: Array[Wrap] = []
+		var from: Array[Transform3D] = []
+		for i in 5:
+			var w := Wrap.new()
+			w.kind = "rib"
+			w.seed = rng.randf()
+			w.tight = 0.4
+			out.append(w)
+			from.append(Transform3D(Basis(Vector3.UP, rng.randf_range(-0.6, 0.6)), Vector3(rng.randf_range(-0.02, 0.02), rng.randf_range(0.0, 0.02), (i - 2) * 0.03)))
+		var it := kitchen.make("rolls", a[0], global_transform * Transform3D(Basis(), Vector3(0, 0.045, 0))) as Rolls
+		it.hold_these(out, from)
+		Sfx.play("slap", global_position, 0.35, 1.2)
 
 
 ## the same card for a smaller thing

@@ -10,7 +10,7 @@ func tests() -> Array[Callable]:
 		k.parts.erase(burgers)
 		burgers.free()
 	var tables: Array[Callable] = [_grill_times, _spearing_times]       # only printed when they are asked for
-	var all: Array[Callable] = [_browning, _camp_heat, _soft_meat, _chopping, _onion, _kneading, _holding, _squashing, _grilling, _falling_off, _lighting, _laying_turning, _coal_and_fan, _friends_get_it, _spearing, _roasting, _pulling, _in_a_bread, _grabbing]
+	var all: Array[Callable] = [_browning, _camp_heat, _soft_meat, _chopping, _onion, _kneading, _holding, _squashing, _grilling, _falling_off, _lighting, _laying_turning, _coal_and_fan, _friends_get_it, _spearing, _roasting, _pulling, _in_a_bread, _grabbing, _a_guest]
 	return all + tables if OS.get_cmdline_user_args() else all
 
 
@@ -600,11 +600,23 @@ func done_one(i := 3) -> Skewer:
 	return f.hand().held as Skewer
 
 
+## out of the hand, back in its notch
+func aside(sk: Skewer, i := 3) -> void:
+	k._unhold(k.me(), 0)
+	part()._lay(sk.id, i, 0.0)
+
+
+## which of the bowls stands there is another one when other parts came first
+func no_bowl_at(place: Vector3) -> void:
+	for it: Item in k.items.duplicate():
+		if it.kind == "bowl" and it.global_position.distance_to(place) < 0.25:
+			k.vanish(it)
+
+
 ## A skewer in the hand over a plate or the board: the meat stays there, the iron comes out
 func _pulling() -> void:
 	var w := part().wraps
-	var bowl := thing("bowl", 1)
-	k.vanish(bowl)
+	no_bowl_at(Vector3(-0.03, Kitchen.TOP, -0.60))
 	var plate: Item = k.make("plate", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.002, -0.60)))
 	var sk := await done_one()
 	check("a skewer with done meat is in the hand", sk != null and sk.meat.judge().done > 0.7)
@@ -622,6 +634,19 @@ func _pulling() -> void:
 	check("all of it, as done as it was", absf(kebab.meat.grams() - g) < 0.5 and absf(kebab.meat.judge().done - done) < 0.05, [kebab.meat.grams(), g, kebab.meat.judge().done, done])
 	var p := kebab.global_position - plate.global_position
 	check("in the middle of it", Vector2(p.x, p.z).length() < 0.05 and p.y > 0.0 and p.y < 0.06, p)
+	# a traveler eats it with its fingers, bit by bit
+	plate.fill([kebab])
+	w.eaten_from(plate, 0.4)
+	var bit := w.handful(plate)
+	var cut: Vector2 = (bit.get_child(0) as Meat).paint.get_shader_parameter("bitten") if bit else Vector2.ZERO
+	var all := kebab.meat.span()
+	check("the fingers take a bit off the end that is left", bit != null and absf(cut.y - lerpf(all.y, all.x, 0.4)) < 0.002 and cut.y - cut.x > 0.02 and cut.y - cut.x < 0.04, [cut, all])
+	if bit:
+		bit.free()
+	w.eaten_from(plate, 1.0)
+	check("and then the plate is empty", w.handful(plate) == null and not kebab.meat.visible)
+	w.eaten_from(plate, 0.0)
+	plate.empty_out()
 	var e := w.eats(kebab)
 	check("whoever eats it learns what it is", e.what == "kebab" and e.bites.size() > 0 and e.bites[0].heat > 35.0, e)
 	# late friend
@@ -635,6 +660,7 @@ func _pulling() -> void:
 	sk.meat.made(Manqal.first_mix().copy().take(300.0), 300.0)
 	await stand(0.0, -1.15, thing("board").global_position)
 	check("raw meat isn't pulled off on the board", f.job != "pull", f.job)
+	aside(sk)
 	k.vanish(plate)
 
 
@@ -645,7 +671,7 @@ func _in_a_bread() -> void:
 	var m := part()
 	var w := m.wraps
 	var ms := Morsels.at(k)
-	k.vanish(thing("bowl", 1))
+	no_bowl_at(Vector3(-0.03, Kitchen.TOP, -0.58))
 	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.004, -0.58)))
 	var sk := await done_one()
 	if sk == null:
@@ -659,7 +685,7 @@ func _in_a_bread() -> void:
 	if kebab == null:
 		return
 	check("the bread lies half open", w.shut_of(bread) > 0.2 and w.shut_of(bread) < 0.6, w.shut_of(bread))
-	k.vanish(sk)
+	aside(sk)
 	await wait(0.3)
 	# sumac, and an onion over it
 	var onion := cubes("onion", 0.022, Vector2.ZERO, 8)
@@ -706,6 +732,8 @@ func _in_a_bread() -> void:
 	var had: Dictionary = bytes_to_var(var_to_bytes(w.pack()))
 	check("a late friend hears what lies in it", had.size() == 1 and had[bread.id][1] == 1.0)
 	# eaten
+	if bread.has_method("eaten_to"):
+		bread.call("eaten_to", 0.5)
 	w.eaten_from(bread, 0.5)
 	var left: Vector2 = kebab.meat.paint.get_shader_parameter("bitten")
 	var span := kebab.meat.span()
@@ -919,3 +947,54 @@ func _holding() -> void:
 	var o: Mince = k.make("mince", k.new_id(), p.global_transform)
 	o.unpack(bytes)
 	check("a late friend gets the same heap", absf(o.mound.volume() - p.mound.volume()) < 1e-7 and absf(o.mix.grams() - p.mix.grams()) < 0.01 and absf(o.mound.peak() - p.mound.peak()) < 0.002 and bytes.size() < 1600, bytes.size())
+
+
+## a closed bread with a kebab in it on the counter, and somebody comes for it
+func _a_guest() -> void:
+	if not Cards.all.has("flatbread") or not FileAccess.get_file_as_string("res://travelers/ware.gd").contains("eaten_from"):
+		print("(no flatbread in this kitchen, or its travelers can't eat it yet: left out)")
+		return
+	var w := part().wraps
+	var guests: Node = k.get_node("Guests")
+	guests.coming = false
+	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(0.3, Kitchen.TOP + 0.008, 0.47)))
+	var from := Meat.new()
+	add_child(from)
+	from.made(Manqal.first_mix().copy().take(300.0), 240.0)
+	from.done.fill(1.0)
+	from.brown.fill(0.5)
+	var kebab := k.make("kebab", k.new_id(), Transform3D(Basis(), bread.global_position + Vector3(0, 0.02, 0))) as Kebab
+	kebab.becomes(from.pack())
+	from.queue_free()
+	await wait(0.9)
+	check("what lies on a bread over there belongs to it", w.fill_of(bread) != null and kebab.inside == bread)
+	var ids := [bread.id, kebab.id]
+	var who: Traveler = guests.who[guests.call_one()]
+	var secs := 0.0
+	while not who._holding and secs < 50.0:
+		await wait(0.25)
+		secs += 0.25
+	check("a traveler takes the bread", who._holding and who.bowl == bread, who.state)
+	if not who._holding:
+		return
+	await wait(1.0)
+	check("and closes it", w.shut_of(bread) > 0.85, w.shut_of(bread))
+	var span := kebab.meat.span()
+	var faces := {}
+	var mouth := func() -> float: return (bread.global_transform * Vector3(0, 0.02, -Wraps.LONG)).distance_to(who.global_transform * who.puppet.joint("head"))
+	var hand := func() -> float: return (bread.global_transform * Vector3(0, 0.02, Wraps.LONG)).distance_to(who.global_transform * who.puppet.joint("head"))
+	var bitten := 0
+	var last := span.y
+	secs = 0.0
+	while who.state != "leaving" and secs < 100.0:
+		await get_tree().process_frame
+		secs += get_process_delta_time()
+		faces[who.face.shown] = true
+		if is_instance_valid(bread) and is_instance_valid(kebab) and bread.has_method("edge") and kebab.meat.end() < last - 0.004:
+			last = kebab.meat.end()
+			bitten += 1
+			if bitten == 2:
+				check("the bitten end is the one at the mouth", mouth.call() < hand.call() - 0.10, [mouth.call(), hand.call()])
+	check("bites the meat together with the bread", bitten >= 3, bitten)
+	check("likes it", faces.has("delighted") or faces.has("pleased"), faces)
+	check("nothing of it is left", ids.all(func(id: int) -> bool: return k.thing(id) == null), ids.map(func(id: int) -> Item: return k.thing(id)))

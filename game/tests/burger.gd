@@ -20,7 +20,7 @@ func _ready() -> void:
 	b = k.get_node("Burger")
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
-	for c: Callable in [_ball, _smash, _smash_late, _old_news, _smash_finger, _fries, _cheese, _piles, _any_order, _shaken, _toppled, _carried, _apart, _bun, _bun_back, _late, _costs]:
+	for c: Callable in [_ball, _smash, _smash_late, _old_news, _smash_finger, _fries, _cheese, _piles, _any_order, _shaken, _toppled, _carried, _apart, _bun, _bun_back, _late, _wished, _new_cart, _costs]:
 		if only and String(c.get_method()) not in only:
 			continue
 		await _fresh()
@@ -37,7 +37,7 @@ func _fresh() -> void:
 		k.release(f.hand())
 	k.tidy()
 	for it in k.items.duplicate():
-		if it is Patty or it is Food and (it.root != it.id or it.kind in ["bun_top"]):
+		if it is Patty or it is Food and (it.root != it.id or it.kind == "bun_top" or it.kind == "bun_bottom" and not it.shelved):
 			k.vanish(it)
 	await stand(0.30, -1.05)
 
@@ -104,7 +104,7 @@ func kind_of(what: String) -> Item:
 func patty(at: Vector3, grams := 110.0, high := 0.0, done := 0.0) -> Patty:
 	var p := k.make("patty", k.new_id(), Transform3D(Basis(Vector3.UP, 0.7), at)) as Patty
 	p.set_boss(k.me())
-	p.made_of(Mix.new({beef = grams * 0.9, tail_fat = grams * 0.1}, 1.0, 0.6))
+	b._mixed(p, Mix.new({beef = grams * 0.9, tail_fat = grams * 0.1}, 1.0, 0.6))
 	if high > 0.0:
 		p.high = high
 		p.rag = 1.0
@@ -113,6 +113,7 @@ func patty(at: Vector3, grams := 110.0, high := 0.0, done := 0.0) -> Patty:
 	if done > 0.0:
 		p.warm = 1.0
 		p.look(done, PackedFloat32Array([0.6, 0.6, 0.6, 0.6, 0.6, 0.6]))
+		Morsels.at(k).tell(p, {done = done, brown = 0.6, how = "pan", heat = 82.0})
 	return p
 
 
@@ -551,6 +552,53 @@ func _late() -> void:
 	var m: Melt = b.melts.get(id)
 	check("a late friend sees it soft", m != null and m != was and m.much >= soft[id][1] and not k.thing(id).skin.visible, m.much if m else -1.0)
 	check("and the shape of the meat", absf(q.high - p.high) < 0.0005 and absf(q.broad - p.broad) < 0.001 and absf(q.grams() - p.grams()) < 1.0, [q.high, p.high, q.broad, p.broad])
+
+
+## what travelers ask for on their slips, and what they say when they get it
+func _wished() -> void:
+	var plain := await pile(burger(false))
+	var d := Dish.of(k, k.thing(plain.base))
+	check("it counts as a burger", d.what == "burger" and d.grams > 150.0, [d.what, d.grams, d.kinds])
+	check("and as meat, for those who want some and for those who don't", Judge.misses(d, {has = ["meat"]}) == "" and Judge.misses(d, {none = ["meat", "fish"]}) != "")
+	var w: Dictionary = b_lines().wishes
+	check("flat and good: that was it", Judge.judge(d, w.smash).asked, Judge.judge(d, w.smash))
+	check("no cheese, dry knees", Judge.misses(d, w.drip.want) == "has:melting_cheese", Judge.misses(d, w.drip.want))
+	check("not high enough", Judge.misses(d, w.high.want) == "grams", Judge.misses(d, w.high.want))
+	var all := burger()
+	all.insert(2, slice("onion"))
+	all.insert(3, slice("beetroot"))
+	all.insert(4, patty(Vector3(-0.3, 1.3, -0.5), 110.0, 0.0095, 1.0))
+	var high := await pile(all)
+	check("without salt it is dull", Judge.judge(Dish.of(k, k.thing(high.base)), w.high).why == "bland")
+	for l in high.layers:
+		if k.thing(l.id) is Patty:
+			Morsels.at(k).season(k.thing(l.id), {salt = 1.6})
+	var h := Dish.of(k, k.thing(high.base))
+	check("cheese and more on it: that is what they meant", Judge.misses(h, w.drip.want) == "" and Judge.misses(h, w.high.want) == "", [h.grams, h.kinds])
+	check("and it pays", Judge.judge(h, w.high).coins >= 4, Judge.judge(h, w.high))
+
+
+func b_lines() -> Dictionary:
+	return Plugs.lines("dishes").burger
+
+
+## on a new cart the manqal comes first, and the plate with it
+func _new_cart() -> void:
+	var salted := patty(Vector3(-0.3, 1.2, -0.5))
+	b._mixed(salted, Mix.new({beef = 100.0, "~salt" = 1.2}, 1.0, 0.6))
+	check("salt from the basin is a taste, not a food", is_equal_approx(Morsels.at(k).of(salted).tastes.get("salt", 0.0), 1.2) and not Morsels.at(k).of(salted).mix.has("~salt"))
+	var m := b.manqal()
+	k.parts.erase(m)
+	k.remove_child(m)
+	await wait(0.2)
+	check("no manqal, no plate", k.thing(Burgers.FIRST) == null and k.thing(Burgers.FIRST + 1) == null)
+	check("a ball can still be made and nothing breaks", patty(Vector3(-0.3, 1.2, -0.5)) != null)
+	await wait(0.5)
+	k.add_child(m)
+	k.parts.append(m)
+	await wait(0.3)
+	check("with the manqal it is there again", k.thing(Burgers.FIRST) != null and k.thing(Burgers.FIRST + 1) != null and m.covered & Burgers.UNDER == Burgers.UNDER, m.covered)
+	check("and it fries", b.frying().pans.has(Burgers.FIRST))
 
 
 ## what one frame costs on this machine, thousandths of a second. A weak phone needs six to ten times as long

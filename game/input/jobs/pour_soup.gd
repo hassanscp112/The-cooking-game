@@ -6,8 +6,8 @@ var _on: Item
 var _tip := 0.0
 var _shown := Vector2.ZERO        # the tip as you see it, and how fast it changes
 var _t := 0.0
-var _aim := Vector3.INF           # into a wide trough it runs where you look, not into its middle
 var _stop := -1.0                 # seconds since you let go: it comes upright over the pot before it goes away
+var _aim := Vector3.INF           # into a wide trough it runs where you look, not into its middle
 
 
 func title() -> String:
@@ -15,7 +15,7 @@ func title() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if held == null or hit.is_empty() or held.card.has("spout") or not f.cook.kitchen.ask("pours", held):      # a teapot has its own way, see tea_pour.gd
+	if held == null or hit.is_empty() or held.card.has("spout") or Hollow.of(held) == null or not f.cook.kitchen.ask("pours", held):      # a teapot has its own way, see tea_pour.gd
 		return null
 	var it: Item = hit.collider if hit.collider is Item else null
 	var v: Item = null

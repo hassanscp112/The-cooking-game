@@ -10,6 +10,7 @@ const BRIM := 0.140
 const HIGHEST := 0.185           # nothing's middle lies higher than this
 const MOST := 40
 const HANDLE := 0.372            # how high its handle is
+const SLEEVE := 0.050            # the handle lies on the arm, not in it
 const DRAWN := 26                # so many of the heap are drawn, the topmost
 
 var things: Array[Dictionary] = []      # kind, data (what a fish or so must know about itself), at (Vector4: place and radius), turn, air
@@ -271,7 +272,7 @@ func _hang(c: Cook, dt: float) -> Transform3D:
 	_dip.y += (-_dip.x * 420.0 - _dip.y * 16.0) * dt
 	_dip.x += _dip.y * dt
 	p.y -= clampf(_dip.x, -0.004, 0.030)
-	p.y = maxf(p.y, Clearing.high(Vector2(p.x, p.z)) + HANDLE + 0.004)      # you kneel: it stands on the ground beside you
+	p.y = maxf(p.y, Clearing.high(Vector2(p.x, p.z)) + HANDLE - SLEEVE + 0.004)      # you kneel: it stands on the ground beside you
 	const LONG := 0.26
 	if _bob == Vector3.INF or _bob.distance_to(p) > 1.5:
 		_bob = p + Vector3.DOWN * LONG
@@ -290,11 +291,11 @@ func _hang(c: Cook, dt: float) -> Transform3D:
 		Sfx.play("wicker", p, clampf(0.10 + things.size() * 0.012, 0.1, 0.35), randf_range(0.9, 1.15))
 	var z := c.facing().z
 	var x := up.cross(z).normalized()
-	return Transform3D(Basis(x, up, x.cross(up)), p - up * HANDLE)
+	return Transform3D(Basis(x, up, x.cross(up)), p - up * (HANDLE - SLEEVE))
 
 
 func tucked(c: Cook) -> float:
-	return 1.0 - smoothstep(0.42, 0.95, kitchen.table_gap(c.place))
+	return 1.0 - smoothstep(0.42, 0.95, kitchen.table_gap(c.place) + 0.45 * smoothstep(0.95, 1.20, -c.pitch))      # but you look for it: there it is
 
 
 # ---------------------------------------------------------------- friends who come later

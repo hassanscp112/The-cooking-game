@@ -41,7 +41,7 @@ func _do(c: String) -> void:
 				if b.amount() > 5000.0:                          # how well done every piece is, 0..100, as it is drawn
 					for o in main.kitchen.items:
 						if o is Food and l._given.has(o.id):
-							out += ":%s%d=%.1f" % [o.kind, o.id, 100.0 * float(str(o._paint.get_shader_parameter("cooked")))]      # nobody has set it yet: 0
+							out += ":%s%d=%.1f" % [o.kind, o.id, 100.0 * float(Morsels.at(main.kitchen).of(o).done) if Morsels.at(main.kitchen) and not o._paint.get_shader_parameter("cooked") is float else 100.0 * o._paint.get_shader_parameter("cooked")]
 				for o in main.kitchen.items:                     # and which of them swim in here
 					if o.afloat and o.inside and o.inside.id == id:
 						out += ":in_%s%d=1" % [o.kind, o.id]
@@ -73,6 +73,12 @@ func _do(c: String) -> void:
 				l.flows[v.id].drop(Vector2.from_angle(i * 1.1) * 0.35, 0.22, one.colour(), 0.85)
 		"season":                                           # season KIND#N WHAT MUCH: grams of ~salt, or millilitres of something that flows
 			l.season(thing(w[1]), {w[2]: float(w[3])})
+		"heap":                                             # heap KIND#N WHAT GRAMS [S]: so much rice or flour is poured into it, over S seconds
+			var secs := float(w[4]) if w.size() > 4 else 0.0
+			for i in maxi(1, int(secs * 10.0)):
+				Grains.at(l.kitchen).give(thing(w[1]), Lot.handful({w[2]: float(w[3]) / maxi(1, int(secs * 10.0))}), Vector2.from_angle(i * 0.9) * 0.02, 0.03)
+				if secs > 0.0:
+					await get_tree().create_timer(0.1).timeout
 		"soak":                                             # soak KIND#N ML: so much of it is drunk. Only on the host
 			print("SOAKED ", l.soak(thing(w[1]), float(w[2])))
 		"meal":                                             # meal WATER FOOD=GRAMS ...: the pot holds a soup of this, all of it done

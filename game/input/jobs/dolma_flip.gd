@@ -5,7 +5,7 @@ extends HandJob
 const PUSH := 5.2                # radians for a movement as high as the picture
 const PULL := 0.42               # metres of lifting for the same
 
-enum { COVER, SWING, LIFT }
+enum { COVER, SWING, LIFT, HOLD }
 
 var _on: Item
 var _d: DolmaStation
@@ -23,7 +23,11 @@ var _placed := false
 
 
 func title() -> String:
-	return ["tray", "flip", "lift"][_what]
+	return ["tray", "flip", "lift", "hold"][_what]
+
+
+func motion() -> String:
+	return ["", "up", "up", ""][_what]
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -40,9 +44,12 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		_what = COVER
 		return v
 	for p: PotFlip in _d.flips.values():
-		if it and (it.id == p.pot or it.id == p.tray) and (p.who == 0 or p.who == f.cook.peer):
+		if it and (it.id == p.pot or it.id == p.tray):
 			if p.turned and it.id == p.tray and p.opened:
 				return null
+			if p.who != 0 and p.who != f.cook.peer:          # a friend is at it: you take the other side
+				_what = HOLD
+				return f.cook.kitchen.thing(p.pot) if p.helper == 0 or p.helper == f.cook.peer else null
 			_what = LIFT if p.turned else SWING
 			return f.cook.kitchen.thing(p.pot)
 	return null
@@ -77,17 +84,24 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var p: PotFlip = _d.flips.get(_on.id)
 	if p == null:
 		return f.hand().aim
+	if _what == HOLD:
+		_tell -= dt
+		if _tell <= 0.0:
+			_tell = 0.25
+			_d.tell_pot(_on, "hold", [f.cook.peer])
+		return _helps(p)
+	var push := PUSH * (1.35 if p.helper else 1.0)
 	if _what == SWING:
 		_way += drag
 		var along := -drag.y if absf(_way.y) >= absf(_way.x) else drag.x * signf(_way.x)      # over the top, or round to the side: as you like
-		_a = clampf(_a + along * PUSH, 0.0, PI)
+		_a = clampf(_a + along * push, 0.0, PI)
 		_a = minf(_a, p.a + 0.9)
 	else:
 		_up = clampf(_up - drag.y * PULL, 0.0, 0.26)
 		_fast = maxf(_fast, (p.up - _was) / maxf(dt, 0.004))
 		_was = p.up
 		if p.up > 0.028 and not p.opened:
-			_d.tell_pot(_on, "open", [_d.stands(p, _fast), randi() % 100000, maxf(_fast, 0.15)])
+			_d.tell_pot(_on, "open", [_d.stands(p, _fast * (0.35 if p.helper else 1.0)), randi() % 100000, maxf(_fast, 0.15)])
 	_tell -= dt
 	if _tell <= 0.0:
 		_tell = 0.07
@@ -113,6 +127,21 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	return _r
 
 
+## both hands on your own side of it, wherever you stand
+func _helps(p: PotFlip) -> Transform3D:
+	var see := f.cook.facing()
+	var h := f.hand()
+	h.mood = "reach"
+	h.reach_to = null
+	h.push = 0.5
+	var c: Vector3 = f.cook.kitchen.thing(p.pot).global_transform * Vector3(0, p.high * 0.55, 0)
+	var side := see.z * (_on.round_part() + 0.045)
+	var hold := see * Basis(Vector3.RIGHT, 0.5)
+	_r = Transform3D(hold * Basis(Vector3.BACK, 0.5), c + side + see.x * 0.085)
+	_l = Transform3D(hold * Basis(Vector3.BACK, -0.5), c + side - see.x * 0.085)
+	return _r
+
+
 func left(_dt: float) -> Variant:
 	if _what == COVER:
 		return null
@@ -133,6 +162,10 @@ func near() -> float:
 
 func end(moved: float, seconds: float) -> void:
 	if _what == COVER:
+		return
+	if _what == HOLD:
+		f.hand().push = 0.0
+		f.hand().mood = "rest"
 		return
 	var click := moved < 0.03 and seconds < 0.25
 	_d.tell_pot(_on, "off", [])

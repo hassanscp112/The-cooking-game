@@ -17,6 +17,8 @@ var goal_up := 0.0
 var fast := 0.0                  # the fastest it was lifted, metres a second
 var who := 0                     # who has their hands on it, 0 nobody
 var heard := 9.0                 # seconds since they said so
+var helper := 0                  # a second one who holds the other side: then it comes off straight, even in a hurry
+var helped := 9.0                # seconds since they said so
 var knocks := 0
 var opened := false              # what was in the pot has been seen, and does what it does
 var shake := 0.0
@@ -42,6 +44,9 @@ func frame(dt: float) -> void:
 	heard += dt
 	if heard > 1.5:
 		who = 0
+	helped += dt
+	if helped > 0.8:
+		helper = 0
 	if turned:
 		up = lerpf(up, goal_up, 1.0 - exp(-dt * 22.0)) if who else maxf(0.0, up - dt * 0.5)
 		if who == 0:

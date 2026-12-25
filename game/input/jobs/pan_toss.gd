@@ -188,6 +188,8 @@ func _throw(dt: float) -> void:
 		_strong = clampf((_most - FLICK) / (HARD - FLICK), 0.0, 1.0)
 	var up := lerpf(1.35, 2.75, _strong)                       # metres a second
 	var t := _t - AWAY
+	if t > RISES:
+		_frying().pans[_pan.id].jerk = up * 1.4 / STOPS
 	_y = up * _go(t, RISES, STOPS)
 	_dip = -0.10 * smoothstep(0.0, AWAY, _t) * (1.0 - smoothstep(0.0, 0.03, t)) + lerpf(4.2, 5.6, _strong) * _go(t, RISES * 0.9, STOPS)
 	_way = 0.030 * smoothstep(0.0, AWAY, _t) - 0.060 * smoothstep(0.0, RISES + STOPS, t)

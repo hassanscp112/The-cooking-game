@@ -4,10 +4,13 @@ extends Node
 ## wherever the bread goes, closes up with it, is judged and eaten together with it. A child of the Manqal.
 ##
 ## A bread is anything with  wrap(length, width, thickness, shut)  and  soak(place, grams, color), see dough/flatbread.gd. Its zero is on
-## the inside of its floor, its length runs along Z.
+## the inside of its floor, its length runs along Z. What another part has put into it as mere numbers (`filling`, and `full()` says how large
+## all of that is) is closed up the same way.
 
 const OPEN := 0.36               # so far a bread falls open again when it lies there with food in it
-const HELD := 0.80               # and so far a hand closes it
+const HELD := 0.62               # and so far a hand closes it: one still sees the meat
+const EATS := 0.90               # and so far a traveler
+const LONG := 0.171              # half as long as a bread is
 const FAT := Color(0.62, 0.36, 0.13)
 
 var kitchen: Kitchen
@@ -15,6 +18,7 @@ var manqal: Manqal
 var fills := {}                  # number of a bread -> Stowed: what lies in it
 var shuts := {}                  # number of a bread -> {now, goal, speed, size: how wide and high its food is, shown}: 0 flat .. 1 closed all round
 var _mine := -1                  # the bread in my own hand
+var _look := 0.0
 
 
 func _init() -> void:
@@ -45,6 +49,15 @@ static func floor_of(on: Item) -> float:
 
 func fill_of(bread: Item) -> Stowed:
 	return fills.get(bread.id) if bread else null
+
+
+## somebody has put something into it that is no thing of its own: slices of shawarma
+static func stuffed(bread: Item) -> bool:
+	return bread != null and "filling" in bread and not bread.filling.is_empty()
+
+
+func has_food(bread: Item) -> bool:
+	return bread != null and (fills.has(bread.id) or stuffed(bread))
 
 
 # ------------------------------------------------------------ off the iron
@@ -84,7 +97,7 @@ func _take_off(who: int, sid: int, on: int, kid: int, at: Transform3D, where: Ar
 		_lie(k, o, s.global_position)
 		if is_bread(o):
 			for i in 5:
-				o.call("soak", o.global_transform.affine_inverse() * (k.global_transform * Vector3(0, 0, (i - 2) * k.long * 0.2)), 1.2, FAT)
+				o.call("soak", k.global_transform * Vector3(0, 0, (i - 2) * k.long * 0.2), 1.2, FAT)
 	for n: Array in where:
 		var it := s.pieces.drop(n[0])
 		if it and (n[1] as Transform3D).is_finite():
@@ -98,18 +111,40 @@ func _lie(it: Item, on: Item, _from: Vector3) -> void:
 	if is_bread(on):
 		if not fills.has(on.id):
 			fills[on.id] = Stowed.new(on)
-		var seat := on.global_transform.affine_inverse() * it.global_transform
-		(fills[on.id] as Stowed).add(it, seat)
+		(fills[on.id] as Stowed).add(it, _laid(it, on.global_transform.affine_inverse() * it.global_transform))
 		_measure(on.id)
 	else:
 		it.quiet = 0.0
 		it.sleeping = false
 
 
+## the same place, but lying on the bread: the meat flat and level, a piece as it is
+static func _laid(it: Item, seat: Transform3D) -> Transform3D:
+	if it is Kebab:
+		var z := Vector3(seat.basis.z.x, 0, seat.basis.z.z).normalized()
+		var y := Vector3.UP * (1.0 if seat.basis.y.y >= 0.0 else -1.0)
+		seat = Transform3D(Basis(y.cross(z), y, z), seat.origin)
+	seat.origin.y -= Pile._flat(it, seat).position.y - 0.001
+	return seat
+
+
 # ------------------------------------------------------------ what lies in a bread
 
 func _process(dt: float) -> void:
 	_look_at_hand()
+	_look += dt
+	if _look > 0.2:                                         # something may have been put into a bread
+		_look = 0.0
+		for it in kitchen.items:
+			if stuffed(it) and not it.shelved and shuts.get(it.id, {}).get("many", 0) != it.filling.size():
+				if not shuts.has(it.id):
+					shuts[it.id] = _begun()
+				shuts[it.id].many = it.filling.size()
+				_measure(it.id)
+			elif kitchen.host() and is_bread(it) and _served(it):
+				var loose := riders(it)
+				if loose and loose.all(func(o: Item) -> bool: return o.quiet > 0.2):
+					gather(it)
 	for id: int in fills.keys():
 		var f: Stowed = fills[id]
 		var b := kitchen.thing(id)
@@ -125,13 +160,20 @@ func _process(dt: float) -> void:
 		f.carry(dt, b.drawn())
 		if f.empty():
 			fills.erase(id)
+			_handle(b, stuffed(b), Vector2.ZERO)
 	for id: int in shuts.keys():
 		if not fills.has(id):
 			var b := kitchen.thing(id)
 			if b:
 				_bend(b, dt)
-			if b == null or shuts[id].now <= 0.0 and shuts[id].goal <= 0.0:
+			if b == null or shuts[id].now <= 0.0 and shuts[id].goal <= 0.0 and not stuffed(b):
 				shuts.erase(id)
+
+
+## lies on the fire's side of the counter, where a traveler takes it: what is on it goes along
+static func _served(it: Item) -> bool:
+	var p := it.global_position
+	return p.z > 0.20 and p.y > 0.9 and absf(p.x) < 1.35 and it.holders.is_empty() and it.inside == null and not it.shelved and it.quiet > 0.2 and it.boss != Guests.NOBODY
 
 
 # ------------------------------------------------------------ how far it is closed
@@ -163,22 +205,33 @@ func _say_shut(id: int, goal: float, secs: float, room: Vector2) -> void:
 
 func _shut(id: int, goal: float, secs: float, room: Vector2) -> void:
 	if not shuts.has(id):
-		shuts[id] = {now = 0.0, goal = 0.0, speed = 1.0, size = Vector2(0.05, 0.022), shown = -1.0}
+		shuts[id] = _begun()
 		_measure(id)
 	var s: Dictionary = shuts[id]
-	if room != Vector2.ZERO and not fills.has(id):
+	if room != Vector2.ZERO and not has_food(kitchen.thing(id)):
 		s.size = room
 	s.goal = goal
 	s.speed = absf(goal - s.now) / maxf(secs, 0.01)
 
 
-## how much room the food in it takes: across and upwards
+static func _begun() -> Dictionary:
+	return {now = 0.0, goal = 0.0, speed = 1.0, size = Vector2(0.05, 0.022), long = 0.20, shown = -1.0}
+
+
+## how much room the food in it takes: across, upwards and along
 func _measure(id: int) -> void:
-	if not shuts.has(id) or not fills.has(id):
+	var bread := kitchen.thing(id)
+	if not shuts.has(id) or not has_food(bread):
 		return
 	var wide := 0.036
 	var high := 0.016
-	for e in (fills[id] as Stowed).all:
+	var long := 0.10
+	if stuffed(bread) and bread.has_method("full"):
+		var all: Vector3 = bread.full()
+		long = maxf(long, all.x)
+		wide = maxf(wide, all.y)
+		high = maxf(high, all.z)
+	for e in (fills[id] as Stowed).all if fills.has(id) else []:
 		if not is_instance_valid(e.it):
 			continue
 		var seat: Transform3D = e.seat
@@ -186,7 +239,9 @@ func _measure(id: int) -> void:
 			var q := seat * p
 			wide = maxf(wide, absf(q.x) * 2.0)
 			high = maxf(high, q.y)
+			long = maxf(long, absf(q.z) * 2.0)
 	shuts[id].size = Vector2(minf(wide, 0.100), minf(high, 0.080))
+	shuts[id].long = minf(long, 0.30)
 	shuts[id].shown = -1.0
 
 
@@ -208,15 +263,40 @@ func _bend(b: Item, dt: float) -> void:
 	var s: Dictionary = shuts[b.id]
 	if b.mine() and s.goal < 1.0:                            # a hand closes it a little, on the table it falls open again
 		var want := HELD if b.holders else OPEN
-		if fills.has(b.id) and not s.get("busy", false) and absf(s.goal - want) > 0.004:
+		if has_food(b) and not s.get("busy", false) and absf(s.goal - want) > 0.004:
 			shut_to(b, want, 0.22)
+	if b.boss == Guests.NOBODY and kitchen.host() and s.goal < EATS:      # a traveler closes it before the first bite
+		shut_to(b, EATS, 0.35)
 	s.now = move_toward(s.now, s.goal, s.speed * dt)
 	if absf(s.now - s.shown) > 0.008 or s.now == s.goal and s.shown != s.now:
 		s.shown = s.now
-		if s.now <= 0.0 and not fills.has(b.id):
+		if s.now <= 0.0 and not has_food(b):
 			b.call("flat")
 		else:
-			b.call("wrap", 0.30, s.size.x, s.size.y, s.now)
+			b.call("wrap", s.long, s.size.x, s.size.y, s.now)
+	_handle(b, has_food(b), s.size)
+
+
+## With food in it a bread is held by its lower end, a fist all round it, and stands up from there so that one sees into it.
+## It is bitten from the other end
+func _handle(b: Item, filled: bool, size: Vector2) -> void:
+	var c := b.card
+	if filled:
+		var mid := Vector3(0, size.y * 0.5, 0)
+		var thick := clampf(maxf(size.x, size.y) * 0.5 + 0.004, 0.020, 0.036)
+		if not c.has("bare_grips"):
+			c.bare_grips = c.grips
+			c.carry = Vector3(40, 0, 0)
+		if c.grips.is_empty() or c.grips[0].get("wrap", 0.0) != thick:
+			if not c.grips.is_empty() and not c.grips[0].has("wrap"):
+				c.bare_grips = c.grips                         # the bread has just thought of new ones for its own shape
+			c.grips = [{bar = mid + Vector3(0, 0, 0.125), to = mid + Vector3(0, 0, 0.075), r = thick, wrap = thick}]
+			b.set_meta("shape", {from = mid + Vector3(0, 0, -LONG), to = mid + Vector3(0, 0, LONG), up = Vector3.UP, half = thick})      # so a traveler holds it, see travelers/ware.gd
+	elif c.has("bare_grips"):
+		b.remove_meta("shape")
+		c.grips = c.bare_grips
+		c.erase("bare_grips")
+		c.erase("carry")
 
 
 ## a job has its hands on it: nothing moves by itself meanwhile
@@ -348,6 +428,8 @@ func _gather(who: int, id: int, where: Array) -> void:
 		if it and it.holders.is_empty() and (it.inside == null or it.inside == b) and (n[1] as Transform3D).is_finite():
 			it.set_boss(who)
 			(fills[id] as Stowed).add(it, n[1])
+	if not shuts.has(id):
+		shuts[id] = _begun()
 	_measure(id)
 
 
@@ -361,21 +443,23 @@ func _look_at_hand() -> void:
 				now = h.held.id
 				if now != _mine:
 					gather(h.held)
-					if fills.has(now) and not folded(h.held):
+					if has_food(h.held) and not folded(h.held):
 						shut_to(h.held, HELD, 0.25)
 	_mine = now
 
 
-## a traveler has eaten so much of the bread
+## a traveler has eaten so much of the bread, or of what is on a plate
 func eaten_from(bread: Item, share: float) -> void:
 	var f := fill_of(bread)
 	if f == null:
+		var all := on_plate(bread)
+		for i in all.size():
+			all[i].eaten_to(clampf(share * all.size() - i, 0.0, 1.0))
 		return
-	var box := bread.shapes()
-	var half := 0.17
-	if box and box[0].has("half"):
-		half = maxf(box[0].half.x, box[0].half.z)
-	var line := lerpf(-half, half, share)                     # it is bitten from its -Z end
+	var line: float = bread.call("edge") if bread.has_method("edge") else lerpf(-LONG, LONG, share)      # it is bitten from its -Z end
+	line -= 0.007                                             # soft bread gives way: the meat looks out of it
+	if share <= 0.0:
+		line = -1.0
 	for e in f.all:
 		if not is_instance_valid(e.it):
 			continue
@@ -386,6 +470,33 @@ func eaten_from(bread: Item, share: float) -> void:
 			e.it.meat.bitten(clampf((line - from) / e.it.long, 0.0, 1.0), tip_first)
 		else:
 			e.it.skin.visible = seat.origin.z > line
+
+
+## the kebabs that lie on a plate, and not in a bread on it
+func on_plate(plate: Item) -> Array[Kebab]:
+	var out: Array[Kebab] = []
+	for it in plate.cargo:
+		if it is Kebab:
+			out.append(it)
+	return out
+
+
+## what the fingers take off a plate: a bit off the end of the first kebab that isn't eaten yet
+func handful(plate: Item) -> Node3D:
+	for k in on_plate(plate):
+		var s := k.meat.span()
+		var end := k.meat.end()
+		if end - s.x < 0.004 or not k.meat.visible:
+			continue
+		var one := Node3D.new()
+		var m := Meat.new()
+		one.add_child(m)
+		m.unpack(k.meat.pack())
+		var from := maxf(end - 0.034, s.x - 0.01)
+		m.only(from, end)
+		m.position = Vector3(0, 0, (from + end) * 0.5)
+		return one
+	return null
 
 
 # ------------------------------------------------------------ what it is to whoever eats it
@@ -404,8 +515,11 @@ func eats(thing: Item) -> Dictionary:
 	var out := {what = "kebab", how = "coals", bread = true, bites = _bites(f.things(), all)}
 	for p in kitchen.parts:
 		if p != manqal and p.has_method("eats"):
-			var said: Dictionary = p.eats(thing)                # the bread itself is the baker's business
+			var said: Dictionary = p.eats(thing)                # the bread itself is the baker's business, and what others have put into it
 			if said:
+				if not f.things().any(func(it: Item) -> bool: return it is Kebab or it.kind == "lamb"):
+					out.what = said.what                       # only onion of ours is in it
+					out.how = said.get("how", "")
 				out.bites.append_array(said.get("bites", []))
 				break
 	return out
@@ -444,17 +558,22 @@ func pack() -> Dictionary:
 	var out := {}
 	for id: int in fills:
 		var s: Dictionary = shuts.get(id, {})
-		out[id] = [(fills[id] as Stowed).pack(), s.get("goal", 0.0), s.get("size", Vector2(0.05, 0.022))]
+		out[id] = [(fills[id] as Stowed).pack(), s.get("goal", 0.0), s.get("size", Vector2(0.05, 0.022)), s.get("long", 0.20)]
+	for id: int in shuts:
+		if not out.has(id):
+			out[id] = [[], shuts[id].goal, shuts[id].size, shuts[id].long]
 	return out
 
 
 func unpack(w: Dictionary) -> void:
 	fills.clear()
+	shuts.clear()
 	for id: int in w:
-		var f := Stowed.new(null)
-		f.unpack(w[id][0])
-		fills[id] = f
-		shuts[id] = {now = w[id][1], goal = w[id][1], speed = 1.0, size = w[id][2], shown = -1.0}
+		if w[id][0]:
+			var f := Stowed.new(null)
+			f.unpack(w[id][0])
+			fills[id] = f
+		shuts[id] = _begun().merged({now = w[id][1], goal = w[id][1], size = w[id][2], long = w[id][3]}, true)
 
 
 func tidy() -> void:

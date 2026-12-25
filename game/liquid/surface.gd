@@ -13,6 +13,8 @@ var mat := ShaderMaterial.new()
 var wide := 0.1                  # metres to the wall, where the top is now
 var whirls := 1.0                # see whirl_in
 var high := 0.0                  # height of the top, world
+var swarm: Swarm                 # rice or lentils in it, as soon as there are any
+var _said := {}                  # what the shader was told: the swarm wants to know the same
 var lip := 0.3                   # wall left above it, in `wide`
 var rings: Array[Vector4] = []
 var slosh := Vector2.ZERO        # how much it leans, metres per metre
@@ -89,6 +91,27 @@ static func _disc(rounds: int, spokes: int) -> ArrayMesh:
 	return out
 
 
+func _both(what: String, v: Variant) -> void:
+	mat.set_shader_parameter(what, v)
+	_said[what] = v
+	if swarm:
+		swarm.mat.set_shader_parameter(what, v)
+
+
+## Rice, lentils and peas in it
+func _swims(b: Brew, dt: float) -> void:
+	if swarm == null:
+		if b.loose.is_empty():
+			return
+		swarm = Swarm.new(Swarm.corner(flow.dots) if flow else 0, flow.dots if flow else 1)
+		add_child(swarm)
+		for k: String in _said:
+			swarm.mat.set_shader_parameter(k, _said[k])
+		if flow:
+			flow.swarm = swarm
+	swarm.show_brew(b, wide, flow, boil, dt)
+
+
 func ring(p: Vector2, strength: float) -> void:
 	rings[_next] = Vector4(p.x, p.y, 0.0, strength)
 	_next = (_next + 1) % RINGS
@@ -116,7 +139,7 @@ func _surge(dt: float) -> void:
 		lift = maxf(lift, 1.75 * sin(PI * clampf(_burst, 0.0, 1.0)))
 	elif want > 0.0:
 		crest = crest.slerp(Slop.ahead(flow), 1.0 - exp(-dt * 25.0)).normalized()
-	mat.set_shader_parameter("crest", Vector3(crest.x, crest.y, lift))
+	_both("crest", Vector3(crest.x, crest.y, lift))
 
 
 ## where a world place lies on this top, 1 is the wall
@@ -160,11 +183,11 @@ func place(it: Item, hollow: Hollow, ml: float, dt: float) -> void:
 	_swing += (Vector2(-push.x, -push.z) * 0.9 - slosh * stiff - _swing * 3.2) * minf(dt, 0.033)
 	slosh = (slosh + _swing * minf(dt, 0.033)).limit_length(minf(0.32, spare))      # never over the rim
 	lip = maxf(spare - slosh.length(), 0.0)
-	mat.set_shader_parameter("lip", lip)
+	_both("lip", lip)
 	var to_fire := Vector2(middle.x - Clearing.FIRE.x, middle.z - Clearing.FIRE.z).length()
 	mat.set_shader_parameter("shine", lerpf(0.15, 1.0, maxf(smoothstep(4.0, 1.4, Vector2(middle.x, middle.z).length()), smoothstep(3.4, 1.0, to_fire))))
-	mat.set_shader_parameter("warmth", 0.34 * Clearing.fire_power() / (1.0 + to_fire * to_fire * 0.16) * smoothstep(9.0, 4.0, to_fire))
-	mat.set_shader_parameter("flare", clampf((hollow.at(minf(t.y + 0.02, hollow.brim.y)) - hollow.at(maxf(t.y - 0.02, hollow.bottom))) / 0.04, -1.0, 1.5) if tip < 0.1 else 0.0)
+	_both("warmth", 0.34 * Clearing.fire_power() / (1.0 + to_fire * to_fire * 0.16) * smoothstep(9.0, 4.0, to_fire))
+	_both("flare", clampf((hollow.at(minf(t.y + 0.02, hollow.brim.y)) - hollow.at(maxf(t.y - 0.02, hollow.bottom))) / 0.04, -1.0, 1.5) if tip < 0.1 else 0.0)
 	var along := it.global_basis * low
 	along.y = 0.0
 	along = along.normalized() if along.length() > 0.01 else Vector3.RIGHT
@@ -181,9 +204,9 @@ func place(it: Item, hollow: Hollow, ml: float, dt: float) -> void:
 	high = middle.y
 	global_transform = Transform3D(b, middle)
 	mat.set_shader_parameter("depth", maxf(t.y - hollow.bottom, 0.002))
-	mat.set_shader_parameter("wide", wide)
+	_both("wide", wide)
 	whirls = whirl_in(wide)
-	mat.set_shader_parameter("whirls", whirls)
+	_both("whirls", whirls)
 	if it is Bucket:
 		var x := it.global_basis.x
 		mat.set_shader_parameter("staves", 14.0)
@@ -193,10 +216,13 @@ func place(it: Item, hollow: Hollow, ml: float, dt: float) -> void:
 
 func show_brew(b: Brew, dt: float) -> void:
 	var c := b.colour()
-	mat.set_shader_parameter("plain", Vector3(c.r, c.g, c.b))
+	_both("plain", Vector3(c.r, c.g, c.b))
 	mat.set_shader_parameter("cloud", b.cloud())
+	var oily := smoothstep(0.5, 0.95, (float(b.parts.get("oil", 0.0)) + float(b.parts.get("dihn", 0.0))) / maxf(b.amount(), 0.01))
+	mat.set_shader_parameter("oily", oily)
 	mat.set_shader_parameter("thick", clampf(b.thick(), 0.0, 1.0))
-	mat.set_shader_parameter("alive", alive)
+	_both("alive", alive)
+	_swims(b, dt)
 	var any := false
 	for i in RINGS:
 		if rings[i].w > 0.0:
@@ -204,21 +230,21 @@ func show_brew(b: Brew, dt: float) -> void:
 			if rings[i].z > 1.6:
 				rings[i].w = 0.0
 			any = true
-	mat.set_shader_parameter("rings", rings)
+	_both("rings", rings)
 	if lift > 0.001 or _burst < 1.0 or flow and flow.spoon.x < 5.0:
 		_surge(dt)
 	if flow == null:
 		return
-	mat.set_shader_parameter("moving_colour", 1.0 if flow.fine else 0.0)
+	_both("moving_colour", 1.0 if flow.fine else 0.0)
 	if flow.fine:
-		mat.set_shader_parameter("dye", flow.picture())
+		_both("dye", flow.picture())
 		mat.set_shader_parameter("dot_size", 1.0 / flow.dots)
-	mat.set_shader_parameter("turn", flow.turn)
-	mat.set_shader_parameter("spoon", flow.spoon)
-	mat.set_shader_parameter("spoon_b", flow.spoon_b)
-	mat.set_shader_parameter("eddies", flow.eddies)
-	mat.set_shader_parameter("wells", flow.wells)
-	_float_eyes(b.fat(), dt)
+	_both("turn", flow.turn)
+	_both("spoon", flow.spoon)
+	_both("spoon_b", flow.spoon_b)
+	_both("eddies", flow.eddies)
+	_both("wells", flow.wells)
+	_float_eyes(b.fat() * (1.0 - oily), dt)              # no eyes of fat in fat
 
 
 ## golden eyes of fat: they drift with the soup, run together, and a hard stir breaks them up again
