@@ -81,10 +81,10 @@ func _ready() -> void:
 	add_child(blaze)
 	kitchen.cooks_changed.connect(func() -> void: _greet = 1.2)
 	_bring(PAN, Transform3D(Basis(Vector3.UP, PI + 0.10), PanCoals.AT + Vector3.UP * (PanCoals.TALL + 0.001)))
-	_bring("falafel_mould", Transform3D(Basis(Vector3.UP, 2.3), Vector3(0.292, Kitchen.TOP + 0.001, -0.525)))
+	_bring("falafel_mould", Places.on_counter("falafel", 0.001))
 	_bring("pan_turner", Transform3D(Basis(Vector3.UP, PI - 0.06) * Basis(Vector3.RIGHT, deg_to_rad(25.5)), Vector3(0.575, Kitchen.TOP + 0.015, -0.455)))
-	_store("egg", "Nest", Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.630, Kitchen.TOP, -0.070)), [Transform3D(Basis.from_euler(Vector3(0.10, 0.8, 0.0)), Vector3(0.0, 0.066, 0.004))], Vector3(0.080, 0.022, 0.080))
-	_store("dihn", "Butter_Pot", Transform3D(Basis(Vector3.UP, 2.2), Vector3(0.305, Kitchen.TOP, -0.625)), [Transform3D(Basis.from_euler(Vector3(0.22, 0.7, 0.10)), Vector3(-0.006, 0.039, -0.004))], Vector3(0.044, 0.026, 0.044))
+	_store("egg", "Nest", Places.on_counter("eggs"), [Transform3D(Basis.from_euler(Vector3(0.10, 0.8, 0.0)), Vector3(0.0, 0.066, 0.004))], Vector3(0.080, 0.022, 0.080))
+	_store("dihn", "Butter_Pot", Places.on_counter("butter", Places.tray_floor()), [Transform3D(Basis.from_euler(Vector3(0.22, 0.7, 0.10)), Vector3(-0.006, 0.039, -0.004))], Vector3(0.044, 0.026, 0.044))
 	_look()
 
 
@@ -120,6 +120,7 @@ func _look() -> void:
 			var m := iron().duplicate() as ShaderMaterial
 			if it.card.has("paint"):
 				m.set_shader_parameter("paint", load(it.card.paint))
+			m.set_shader_parameter("shine", it.card.get("shine", 1.0))
 			m.set_shader_parameter("edge", Vector2(i.t.plain + 0.007, maxf(i.t.plain + 0.010, i.t.brim.x - 0.023)))
 			it.skin.material_override = m
 	for id: int in pans.keys():
@@ -162,8 +163,14 @@ func eats(thing: Item) -> Dictionary:
 
 
 func seat(v: Item, at: Vector3) -> Vector3:
-	var near := Vector2(at.x - PanCoals.AT.x, at.z - PanCoals.AT.z).length() < PanCoals.WIDE + 0.12
-	return PanCoals.AT if v.kind == PAN and near else at
+	var mid := coals.global_position
+	return mid if v.kind == PAN and Vector2(at.x - mid.x, at.z - mid.z).length() < PanCoals.WIDE + 0.12 else at
+
+
+## a station was moved with this pan on it, see Burgers.stand_at(): what lies in it comes along and doesn't slide
+func carried(pan: Item) -> void:
+	if pans.has(pan.id):
+		(pans[pan.id] as Tumble).carried(pan.global_transform)
 
 
 ## how hot the iron is at this place, 0 to 1, for whatever lies on it and browns by itself. 0 where there is no pan

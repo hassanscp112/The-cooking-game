@@ -342,9 +342,9 @@ func _knocked_empty() -> void:
 	await look(Vector3(from.x - 0.09, Kitchen.TOP + 0.022, from.z))
 	f.grip = true
 	await wait(0.2)
-	await swipe(-0.45, 0.7)
+	await swipe(-0.33, 0.7)
 	f.grip = false
-	await wait(0.5)
+	await wait(0.9)
 	check("a swipe takes the seeds up", p in f.hand().held.cargo and other in f.hand().held.cargo, f.hand().held.cargo.map(func(o: Item) -> String: return o.kind))
 	check("and leaves the empty peels lying", f.hand().held.cargo.size() == 2 and all.all(func(o: Food) -> bool: return o.seeds or o.carrier == null and o.global_position.y > Kitchen.TOP), f.hand().held.cargo.size())
 	await click(thing("pot").global_position + Vector3.UP * 0.1)

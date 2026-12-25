@@ -110,7 +110,8 @@ static func lines() -> Dictionary:
 			elif l.has("under"):
 				l.stands = Transform3D(Basis(Vector3.UP, deg_to_rad(l.at.z)), Vector3(l.at.x, Clearing.high(Vector2(l.at.x, l.at.y)) + l.under * EMPTY, l.at.y))
 			else:
-				l.stands = Transform3D(Basis(Vector3.UP, deg_to_rad(l.at.z)), Vector3(l.at.x, l.get("floor", Kitchen.TOP), l.at.y))
+				var at: Vector3 = Places.spot(l.counter) if l.has("counter") else l.at
+				l.stands = Transform3D(Basis(Vector3.UP, deg_to_rad(at.z)), Vector3(at.x, l.get("floor", Kitchen.TOP), at.y))
 			_lines[kind] = l
 	return _lines
 

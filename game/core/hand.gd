@@ -3,7 +3,7 @@ extends Node3D
 ## One hand. The whole game only knows this: where a hand is (`aim`), and how hard it closes (`squeeze`).
 ## A mouse, a finger, a VR controller, a test or a friend on the network all just set those two.
 
-const MOODS := ["rest", "press", "reach", "fist", "steady", "squeeze"]
+const MOODS := ["rest", "press", "reach", "fist", "steady", "squeeze", "busy"]      # busy: a friend's, loose fingers like at rest, but it works. See FlatHands.busy()
 const CATCH := 0.10              # seconds a hand takes to settle on what it grabs
 const LEAVE := 0.24              # and to come away from what it held
 const PALM := Vector3(0, -0.045, -0.030)      # about where the middle of a held thing is, seen from the hand

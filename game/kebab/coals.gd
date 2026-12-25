@@ -1,14 +1,14 @@
 class_name Coals
 extends Node3D
-## The bed of charcoal in the manqal: 16 by 4 patches, each with its coal, its glow, its ash and its flames. Everybody works it out by the
-## same rules; the host says now and then how it really is.
+## A bed of charcoal: 16 by 4 patches, each with its coal, its glow, its ash and its flames. Everybody works it out by the
+## same rules; the host says now and then how it really is. Coals.new(2) is twice as long, with patches just as big: the manqal has that one.
 ## A stick that burns lights one spot, and the glow creeps on from coal to coal, much faster when somebody fans. Fresh coals flame up, then
 ## the flames sink and grey ash comes over the glow: that is the time to grill. Without fanning it gets gentler, but it never goes out.
 
 const NX := 16
 const NZ := 4
 const N := NX * NZ
-const HALF := Vector2(0.378, 0.205)          # half of the bed, metres
+const HALF := Vector2(0.378, 0.205)          # half of the bed, metres: a plain one. How big this one really is: `half`
 const STEP := 0.1
 const LUMP := 0.0325
 const FLOOR := 0.052                         # where the bed begins, over the counter
@@ -16,6 +16,10 @@ const DEEP := 0.052                          # and how high a full bed is
 const FLAMES := 9
 const SPECKS := 40
 
+var nx := NX                                 # patches along it
+var cells := N
+var half := HALF
+var tongues := FLAMES
 var amount := PackedFloat32Array()           # 0 bare iron .. 1 full
 var hot := PackedFloat32Array()              # 0 black .. 0.7 a good glow .. 1 fanned to white
 var ash := PackedFloat32Array()              # 0 .. 1 grey all over
@@ -40,15 +44,20 @@ var _crackle := 0.0
 var _heard := {}                               # name of a sound -> when it was last heard
 
 
-func _init() -> void:
+## `times`: so many plain beds long. `far`: half its length, if it has to fit into something
+func _init(times := 1, far := 0.0) -> void:
+	nx = NX * times
+	cells = nx * NZ
+	half.x = far if far > 0.0 else HALF.x * times
+	tongues = FLAMES * times
 	for x in [amount, hot, ash, wild, wind, lick]:
-		x.resize(N)
-	_tongue.resize(FLAMES)
+		x.resize(cells)
+	_tongue.resize(tongues)
 	_rng.seed = 3
 
 
 func _ready() -> void:
-	_state = Image.create_empty(NX, NZ, false, Image.FORMAT_RGBA8)
+	_state = Image.create_empty(nx, NZ, false, Image.FORMAT_RGBA8)
 	_state_tex = ImageTexture.create_from_image(_state)
 	_paint.shader = preload("res://kebab/coals.gdshader")
 	_paint.set_shader_parameter("ash", preload("res://liquid/art/coals.png"))
@@ -59,7 +68,7 @@ func _ready() -> void:
 	bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(bed)
 	_light.light_color = Color("ff6a24")
-	_light.omni_range = 0.75
+	_light.omni_range = 0.75 if nx == NX else 1.05
 	_light.omni_attenuation = 1.1
 	_light.light_cull_mask = 1
 	_light.light_energy = 0.0
@@ -71,7 +80,7 @@ func _ready() -> void:
 	fm.shader = preload("res://look/flame.gdshader")
 	fm.set_shader_parameter("grit", preload("res://assets/scans/stone.png"))
 	fm.set_shader_parameter("dots", Vector2(17, 19))
-	_many(_flames, q, fm, FLAMES)
+	_many(_flames, q, fm, tongues)
 	var dot := QuadMesh.new()
 	dot.size = Vector2.ONE
 	var sm := ShaderMaterial.new()
@@ -92,12 +101,12 @@ func _many(mm: MultiMesh, mesh: Mesh, m: Material, n: int) -> void:
 	i.material_override = m
 	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	i.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	i.custom_aabb = AABB(Vector3(-0.7, -0.1, -0.7), Vector3(1.4, 1.4, 1.4))
+	i.custom_aabb = AABB(Vector3(-half.x - 0.32, -0.1, -0.7), Vector3(half.x * 2.0 + 0.64, 1.4, 1.4))
 	add_child(i)
 
 
 ## crooked lumps in two layers. COLOR: r how high on its lump, g which lump, b how much coal must lie here for this one to be there; UV2: its patch
-static func _heap() -> ArrayMesh:
+func _heap() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)
@@ -113,7 +122,7 @@ static func _heap() -> ArrayMesh:
 		var top := at + turn * Vector3(rng.randf_range(-0.35, 0.35) * r, r * rng.randf_range(0.65, 0.95), rng.randf_range(-0.35, 0.35) * r)
 		var u := Vector2(rng.randf(), rng.randf()) * 0.7
 		var who := rng.randf()
-		var cell := Vector2(clampf(at.x / HALF.x * 0.5 + 0.5, 0.0, 1.0), clampf(at.z / HALF.y * 0.5 + 0.5, 0.0, 1.0))
+		var cell := Vector2(clampf(at.x / half.x * 0.5 + 0.5, 0.0, 1.0), clampf(at.z / half.y * 0.5 + 0.5, 0.0, 1.0))
 		for k in n:
 			var a: Vector3 = pts[k]
 			var b: Vector3 = pts[(k + 1) % n]
@@ -125,11 +134,11 @@ static func _heap() -> ArrayMesh:
 					st.set_uv(u + Vector2(v.x - at.x, v.z - at.z + v.y - at.y) * 5.0)
 					st.set_uv2(cell)
 					st.add_vertex(v)
-	for layer: Array in [[12, 6, 0.0, 0.0, 0.5], [9, 5, 0.030, 0.55, 0.95]]:
+	for layer: Array in [[12 * nx / NX, 6, 0.0, 0.0, 0.5], [9 * nx / NX, 5, 0.030, 0.55, 0.95]]:
 		for i: int in layer[0]:
 			for j: int in layer[1]:
-				var x: float = ((i + 0.5 + (0.25 if j % 2 else -0.25)) / layer[0] * 2.0 - 1.0) * (HALF.x - 0.012)
-				var z: float = ((j + 0.5) / layer[1] * 2.0 - 1.0) * (HALF.y - 0.012)
+				var x: float = ((i + 0.5 + (0.25 if j % 2 else -0.25)) / layer[0] * 2.0 - 1.0) * (half.x - 0.012)
+				var z: float = ((j + 0.5) / layer[1] * 2.0 - 1.0) * (half.y - 0.012)
 				var r := LUMP * rng.randf_range(0.80, 1.18)
 				lump.call(Vector3(x + rng.randf_range(-0.008, 0.008), FLOOR + r * 0.6 + layer[2], z + rng.randf_range(-0.008, 0.008)), r, rng.randf_range(layer[3], layer[4]) * 0.92 + 0.04)
 	st.generate_normals()
@@ -138,18 +147,18 @@ static func _heap() -> ArrayMesh:
 
 # ------------------------------------------------------------ what others may do with it. Places are in the manqal's own space
 
-static func cell(x: float, z: float) -> int:
-	return clampi(int((x / HALF.x * 0.5 + 0.5) * NX), 0, NX - 1) + NX * clampi(int((z / HALF.y * 0.5 + 0.5) * NZ), 0, NZ - 1)
+func cell(x: float, z: float) -> int:
+	return clampi(int((x / half.x * 0.5 + 0.5) * nx), 0, nx - 1) + nx * clampi(int((z / half.y * 0.5 + 0.5) * NZ), 0, NZ - 1)
 
 
 ## how much coal fits here: the floor is higher on one end, so that end stays gentle
-static func most(x: float) -> float:
-	return lerpf(0.60, 1.0, smoothstep(-0.30, 0.05, x))
+func most(x: float) -> float:
+	return lerpf(0.60, 1.0, smoothstep(-0.30, 0.05, x + half.x - HALF.x))
 
 
 ## charcoal falls in here. `kg`: 1 fills a good quarter of it. `glowing`: it burns already
 func tip(x: float, z: float, kg: float, glowing := 0.0) -> void:
-	for i in N:
+	for i in cells:
 		var p := middle(i)
 		var near := exp(-(pow((p.x - x) / 0.075, 2.0) + pow((p.y - z) / 0.12, 2.0)))
 		var plus := minf(kg * 1.25 * near, maxf(0.0, most(p.x) - amount[i]))
@@ -173,7 +182,7 @@ func _once(what: String, gap: float, at: Vector3, loud: float, pitch: float) -> 
 
 ## a flame is held to it, for `dt` seconds
 func light(x: float, z: float, dt: float) -> void:
-	for i in N:
+	for i in cells:
 		var p := middle(i)
 		var near := exp(-(pow((p.x - x) / 0.050, 2.0) + pow((p.y - z) / 0.070, 2.0)))
 		if near > 0.12 and amount[i] > 0.1:
@@ -185,11 +194,11 @@ func light(x: float, z: float, dt: float) -> void:
 ## one stroke of the fan over this place, 0..1
 func blow(x: float, hard: float) -> void:
 	_once("fan", 0.30, Vector3(x, 0.25, -0.1), clampf(0.16 + hard * 0.8, 0.0, 0.6), 0.90 + 0.35 * hard)
-	for i in N:
+	for i in cells:
 		var p := middle(i)
 		wind[i] = minf(1.0, wind[i] + hard * exp(-pow((p.x - x) / 0.15, 2.0)))
 	for n in int(hard * 5.0 + _rng.randf()):
-		var i := cell(x + _rng.randfn(0.0, 0.10), _rng.randf_range(-HALF.y, HALF.y))
+		var i := cell(x + _rng.randfn(0.0, 0.10), _rng.randf_range(-half.y, half.y))
 		if hot[i] > 0.3:
 			var p := middle(i)
 			speck(0, Vector3(p.x, top(p.x, p.y), p.y), Vector3(_rng.randfn(0.0, 0.22), _rng.randf_range(0.35, 0.95), _rng.randf_range(0.05, 0.55)), _rng.randf_range(0.5, 1.1), 0.0065)
@@ -203,8 +212,8 @@ func fat(x: float, z: float, much: float) -> void:
 		_once("hiss", 0.4, Vector3(x, 0.1, z), 0.16 + 0.2 * much, _rng.randf_range(1.2, 1.6))      # drops fall by the dozen, and every one took a voice from all other sounds
 
 
-static func middle(i: int) -> Vector2:
-	return Vector2(((i % NX + 0.5) / NX * 2.0 - 1.0) * HALF.x, ((i / NX + 0.5) / NZ * 2.0 - 1.0) * HALF.y)
+func middle(i: int) -> Vector2:
+	return Vector2(((i % nx + 0.5) / nx * 2.0 - 1.0) * half.x, ((i / nx + 0.5) / NZ * 2.0 - 1.0) * half.y)
 
 
 func top(x: float, z: float) -> float:
@@ -217,13 +226,13 @@ func burning() -> bool:
 
 ## how much heat rises here, 0..1, right over the coals
 func rises(x: float, z: float) -> float:
-	var u := clampf((x / HALF.x * 0.5 + 0.5) * NX - 0.5, 0.0, NX - 1.001)
-	var v := clampf((z / HALF.y * 0.5 + 0.5) * NZ - 0.5, 0.0, NZ - 1.001)
-	var i := int(v) * NX + int(u)
+	var u := clampf((x / half.x * 0.5 + 0.5) * nx - 0.5, 0.0, nx - 1.001)
+	var v := clampf((z / half.y * 0.5 + 0.5) * NZ - 0.5, 0.0, NZ - 1.001)
+	var i := int(v) * nx + int(u)
 	var fu := u - int(u)
 	var fv := v - int(v)
 	var low := lerpf(_gives(i), _gives(i + 1), fu)
-	return lerpf(low, lerpf(_gives(i + NX), _gives(i + NX + 1), fu), fv)
+	return lerpf(low, lerpf(_gives(i + nx), _gives(i + nx + 1), fu), fv)
 
 
 func _gives(i: int) -> float:
@@ -247,21 +256,22 @@ func frame(dt: float) -> void:
 
 func step(dt: float) -> void:
 	var sum := 0.0
+	var lean := 0.0
 	var was := hot.duplicate()
-	for i in N:
+	for i in cells:
 		if amount[i] < 0.04:
 			hot[i] = 0.0
 			wild[i] = 0.0
 			wind[i] = 0.0
 			lick[i] = 0.0
 			continue
-		var x := i % NX
-		var z := i / NX
+		var x := i % nx
+		var z := i / nx
 		var near := 0.0
 		near = maxf(near, was[i - 1] if x > 0 else 0.0)
-		near = maxf(near, was[i + 1] if x < NX - 1 else 0.0)
-		near = maxf(near, was[i - NX] if z > 0 else 0.0)
-		near = maxf(near, was[i + NX] if z < NZ - 1 else 0.0)
+		near = maxf(near, was[i + 1] if x < nx - 1 else 0.0)
+		near = maxf(near, was[i - nx] if z > 0 else 0.0)
+		near = maxf(near, was[i + nx] if z < NZ - 1 else 0.0)
 		var h := hot[i]
 		var w := wind[i]
 		if h < 0.30:                                              # it has not caught by itself yet
@@ -280,20 +290,23 @@ func step(dt: float) -> void:
 		wind[i] = maxf(0.0, w - dt * 2.6)
 		lick[i] = maxf(0.0, lick[i] - dt * (0.22 + 0.55 * lick[i] + 2.0 * w))
 		sum += h * amount[i]
-	glow = sum / N
+		lean += h * amount[i] * (x + 0.5)
+	glow = minf(1.0, sum / N)                                     # a long bed of which one half glows is no weaker than a plain one
+	if nx > NX and sum > 0.01:                                    # the light of a long bed is where most of it glows
+		_light.position.x = move_toward(_light.position.x, (lean / sum / nx * 2.0 - 1.0) * half.x, dt * 0.5)
 
 
 func _fires(dt: float) -> void:
 	# a flame card for every few patches
 	var n := 0
-	for k in FLAMES:
+	for k in tongues:
 		var most_ := 0.0
 		var at := 0
-		for i in range(k * NX / FLAMES, (k + 1) * NX / FLAMES):
+		for i in range(k * nx / tongues, (k + 1) * nx / tongues):
 			for z in NZ:
-				if wild[i + z * NX] + lick[i + z * NX] > most_:
-					most_ = wild[i + z * NX] + lick[i + z * NX]
-					at = i + z * NX
+				if wild[i + z * nx] + lick[i + z * nx] > most_:
+					most_ = wild[i + z * nx] + lick[i + z * nx]
+					at = i + z * nx
 		_tongue[k] = move_toward(_tongue[k], minf(most_, 1.0), dt * (5.0 if most_ > _tongue[k] else 2.0))
 		if _tongue[k] < 0.10:
 			continue
@@ -302,7 +315,7 @@ func _fires(dt: float) -> void:
 		_flames.set_instance_transform(n, Transform3D(Basis.from_scale(Vector3(s * 1.05, s * 1.25, s * 1.05)), Vector3(p.x, top(p.x, p.y) - 0.022, p.y)))
 		n += 1
 	_flames.visible_instance_count = n
-	var beat := 1.0 + 0.09 * sin(_clock * 2.3) + 0.06 * sin(_clock * 5.9 + 1.0) + 0.10 * sin(_clock * 13.0) * (0.3 + float(n) / FLAMES)
+	var beat := 1.0 + 0.09 * sin(_clock * 2.3) + 0.06 * sin(_clock * 5.9 + 1.0) + 0.10 * sin(_clock * 13.0) * (0.3 + float(n) / tongues)
 	_light.light_energy = clampf(glow * 1.0 + n * 0.07, 0.0, 1.2) * beat
 	_light.visible = _light.light_energy > 0.01
 	if glow > 0.04:
@@ -311,7 +324,7 @@ func _fires(dt: float) -> void:
 		_crackle -= dt * (0.3 + glow + n * 0.4)
 		if _crackle < 0.0:
 			_crackle = _rng.randf_range(0.5, 2.2)
-			Sfx.play("ember", global_position + Vector3(_rng.randf_range(-0.3, 0.3), 0.1, 0), _rng.randf_range(0.15, 0.35))
+			Sfx.play("ember", to_global(Vector3(_rng.randf_range(-0.8, 0.8) * half.x, 0.1, 0)), _rng.randf_range(0.15, 0.35))
 
 
 # ------------------------------------------------------------ sparks, drops of fat, lumps of charcoal
@@ -335,7 +348,7 @@ func _flying(dt: float) -> void:
 		s[1] = v
 		s[0] += v * dt
 		var p: Vector3 = s[0]
-		var landed: bool = s[2] != 0 and absf(p.x) < HALF.x + 0.02 and absf(p.z) < HALF.y + 0.02 and p.y < top(p.x, p.z)
+		var landed: bool = s[2] != 0 and absf(p.x) < half.x + 0.02 and absf(p.z) < half.y + 0.02 and p.y < top(p.x, p.z)
 		if landed and s[2] == 1:
 			fat(p.x, p.z, 0.30)
 		if landed or s[3] > s[4] or p.y < -0.02:
@@ -350,17 +363,22 @@ func _flying(dt: float) -> void:
 	_specks.visible_instance_count = _fly.size()
 
 
+## how it looks patch by patch, for whatever one sees the glow through. Only from the time it is in the kitchen
+func picture() -> Texture2D:
+	return _state_tex
+
+
 func _show() -> void:
 	if _state == null:
 		return
 	var b := PackedByteArray()
-	b.resize(N * 4)
-	for i in N:
+	b.resize(cells * 4)
+	for i in cells:
 		b[i * 4] = int(hot[i] * 255.0)
 		b[i * 4 + 1] = int(ash[i] * 255.0)
 		b[i * 4 + 2] = int(amount[i] * 255.0)
 		b[i * 4 + 3] = int(clampf(wild[i], 0.0, 1.0) * 255.0)
-	_state.set_data(NX, NZ, false, Image.FORMAT_RGBA8, b)
+	_state.set_data(nx, NZ, false, Image.FORMAT_RGBA8, b)
 	_state_tex.update(_state)
 
 
@@ -375,11 +393,11 @@ func pack() -> PackedByteArray:
 
 
 func unpack(b: PackedByteArray) -> void:
-	if b.size() != N * 4:
+	if b.size() != cells * 4:
 		return
 	var o := 0
 	for x: PackedFloat32Array in [amount, hot, ash, wild]:
-		for i in N:
+		for i in cells:
 			x[i] = b[o] / 255.0
 			o += 1
 	_show()
@@ -387,7 +405,7 @@ func unpack(b: PackedByteArray) -> void:
 
 ## all of it filled and glowing under its ash, as after ten minutes
 func settled() -> void:
-	for i in N:
+	for i in cells:
 		amount[i] = most(middle(i).x)
 		hot[i] = lerpf(0.52, 0.72, amount[i])
 		ash[i] = 0.6

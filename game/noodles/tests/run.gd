@@ -113,10 +113,10 @@ func by_finger() -> void:
 func _at_dough() -> Dough:
 	var d := thing("dough") as Dough
 	if d == null:                                            # it was made into noodles by the test before
-		d = k.make("dough", k.new_id(), Transform3D(Basis(), Vector3(3.30, 1.003, -0.10)))
+		d = k.make("dough", k.new_id(), Transform3D(Basis(), Places.on_table("end_left", -0.33, -0.17, 1.003)))
 	d.kneaded = 1.0
 	d.tense = 0.0
-	await stand(2.72, -0.42)
+	await stand(Places.stand("end_left").x, Places.stand("end_left").y)
 	k.my_cook().yaw = -PI / 2
 	await wait(0.2)
 	return d
@@ -128,7 +128,7 @@ func _pull() -> void:
 	await look(d)
 	await click()
 	check("a click takes the dough", held() == d, held())
-	await look_at_place(func() -> Vector3: return Vector3(3.30, 1.0, -0.42))
+	await look_at_place(func() -> Vector3: return Places.on_table("end_left", -0.01, -0.18, 1))
 	k.flat.grip = true
 	await wait(0.25)
 	check("over the free table it is pulled", k.flat.job == "pull", k.flat.job)
@@ -153,7 +153,7 @@ func _pull() -> void:
 	k.flat.grip = false
 	await wait(1.2)
 	check("let go, they hang from one hand", held() == b, held())
-	await look_at_place(func() -> Vector3: return Vector3(3.25, 1.0, -0.60))
+	await look_at_place(func() -> Vector3: return Places.on_table("end_left", 0.17, -0.24, 1))
 	await click()
 	await wait(0.6)
 	check("a click lays them down", held() == null and b.holders.is_empty() and absf(b.global_position.y - k.top_at(Vector2(b.global_position.x, b.global_position.z))) < 0.03, b.global_position)
@@ -165,7 +165,7 @@ func _pull_by_finger() -> void:
 	await look(d)
 	await tap(d.global_position + Vector3.UP * 0.03)
 	check("a tap takes the dough", held() == d, held())
-	await look_at_place(func() -> Vector3: return Vector3(3.30, 1.0, -0.42))
+	await look_at_place(func() -> Vector3: return Places.on_table("end_left", -0.01, -0.18, 1))
 	_finger(0, Vector2(0.5, 0.5), 1)
 	await wait(0.2)
 	var x := 0.5

@@ -177,26 +177,29 @@ func home_for(it: Item, hit: Dictionary) -> Variant:
 func _lay_table() -> void:
 	var t := func(px: float, pz: float, turn := 0.0, py := 0.0) -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
-	# only things you can already do something with: the rest of the kitchen comes with its own step
+	var at := func(what: String, up := 0.0) -> Transform3D: return Places.on_counter(what, 0.002 + up)
+	var bread: Vector3 = Places.spot("basket")
+	var nuts: Vector3 = Places.spot("walnuts")
+	# only things you can already do something with: the rest of the kitchen comes with its own step. The second pot and board: counter/
 	var plan := [
-		["board", t.call(-0.40, -0.47, 90)],
-		["pot", t.call(0.0, -0.22, 0, Embers.TALL)], ["jug", t.call(0.40, 0.06, 200)], ["jug", t.call(0.58, 0.16, 160)], ["lid", t.call(-0.36, 0.14)],
-		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.40, TOP + 0.052, -0.64))],
-		["bowl", t.call(0.750, 0.010)], ["bowl", t.call(0.03, -0.60)],
-		["basket", t.call(-0.92, 0.16)], ["loaf_1", t.call(-1.00, 0.14, 20, 0.02)], ["loaf_2", t.call(-0.82, 0.18, 80, 0.02)],
+		["board", at.call("board")],
+		["pot", at.call("pot", Embers.TALL)], ["jug", at.call("jug")], ["jug", at.call("jug_2")], ["lid", at.call("lid")],
+		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(Places.spot("ladle").x, TOP + 0.052, Places.spot("ladle").y))],      # hangs at the tripod
+		["bowl", at.call("walnuts")], ["bowl", at.call("bowl_4")],
+		["basket", at.call("basket")], ["loaf_1", t.call(bread.x - 0.08, bread.y - 0.02, 20, 0.02)], ["loaf_2", t.call(bread.x + 0.10, bread.y + 0.02, 80, 0.02)],
 		["knife", ToolRest.home("knife")],
 	]
-	var bowls := [["bowl", t.call(0.84, 0.54, 30)], ["bowl", t.call(1.05, 0.58, 80)], ["bowl", t.call(1.26, 0.54, 10)]]
+	var bowls := [["bowl", at.call("bowl_1")], ["bowl", at.call("bowl_2")], ["bowl", at.call("bowl_3")]]
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
-		plan.append(["walnut", t.call(0.750 + cos(a) * r, 0.010 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
+		plan.append(["walnut", t.call(nuts.x + cos(a) * r, nuts.y + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
 	if loose:
 		plan += [
-			["carrot", t.call(-0.42, -0.46, 82, 0.034)], ["carrot", t.call(-0.64, 0.02, -74)], ["carrot", t.call(-0.62, 0.12, -80)],
-			["onion", t.call(-0.62, -0.18, 40)], ["onion", t.call(-0.54, -0.12, 160)],
+			["carrot", t.call(-0.42, -0.46, 82, 0.034)], ["carrot", t.call(-0.86, 0.24, -84)], ["carrot", t.call(-0.84, 0.32, -90)],
+			["onion", t.call(-0.64, 0.24, 40)], ["onion", t.call(-0.60, 0.34, 160)],
 			["mushroom", t.call(-0.40, -0.18, 0)], ["mushroom", t.call(-0.32, -0.13, 130)], ["mushroom", t.call(-0.43, -0.09, 230)],
-			["meat", t.call(-0.78, -0.12, 70)],
+			["meat", t.call(-0.10, 0.22, 70)],
 		]
 	for p in plan + bowls:
 		_laid.append([p[0], items.size(), p[1]])
@@ -829,7 +832,7 @@ func _tell_hands() -> void:
 	for h in c.hands:
 		_put_place(b, h.aim)
 		b.put_u8(int(clampf(h.squeeze, 0, 1) * 15) | int(clampf(h.push, 0, 1) * 15) << 4)
-		b.put_u8(Hand.MOODS.find(h.mood))
+		b.put_u8(Hand.MOODS.find("busy" if flat and flat.busy(h) else h.mood))
 	_hear_hands.rpc(b.data_array)
 
 

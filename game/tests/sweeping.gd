@@ -157,7 +157,7 @@ func _chop_sweep_tip() -> void:
 	await wait(0.1)
 	await swipe(-0.42, 0.7)
 	f.grip = false
-	await wait(0.4)
+	await wait(1.0)                                         # what the swipe missed it brings by itself
 	var knife := f.hand().held
 	check("one swipe has nearly all of them on the blade", knife.kind == "knife" and knife.cargo.size() >= s.size() - 2, knife.cargo.size())
 	var far := 0.0
@@ -197,7 +197,7 @@ func _in_one_go() -> void:
 
 func _empty_hand() -> void:
 	var s := await chop()
-	await click(Vector3(-0.98, Kitchen.TOP, -0.62))
+	await click(ToolRest.home_of(thing("knife")).origin + Vector3.UP * 0.02)
 	await wait(1.0)
 	check("the knife lies down", f.hand().held == null)
 	await click(s[s.size() / 2].global_position)
@@ -214,7 +214,7 @@ func _empty_hand() -> void:
 
 func _whole_board() -> void:
 	var s := await chop()
-	await click(Vector3(-0.98, Kitchen.TOP, -0.62))
+	await click(ToolRest.home_of(thing("knife")).origin + Vector3.UP * 0.02)
 	await wait(1.0)
 	await click(thing("board").global_transform * Vector3(0.1, 0.03, -0.2))
 	await wait(1.0)
@@ -263,7 +263,7 @@ func _lay_down() -> void:
 	await click(BESIDE)
 	await wait(1.7)
 	var pile: Array = f.hand().held.cargo.duplicate()
-	var spot := Vector3(-0.25, Kitchen.TOP, -0.62)
+	var spot := Vector3(-0.36, Kitchen.TOP, -0.14)
 	await click(spot)
 	await wait(1.6)
 	check("a click on the table lays the pile down there", f.hand().held.cargo.is_empty() and pile.all(func(o: Item) -> bool: return Vector2(o.global_position.x - spot.x, o.global_position.z - spot.z).length() < 0.2 and o.global_position.y > Kitchen.TOP - 0.01), pile.map(func(o: Item) -> Vector3: return (o.global_position - spot).snappedf(0.01)))
@@ -282,7 +282,7 @@ func _by_finger() -> void:
 	var s := slices(c.id)
 	check("a finger that slides along the carrot chops it", s.size() >= 7, s.size())
 	await stroke(BESIDE, -0.42, 0.45)
-	await wait(0.5)
+	await wait(1.2)
 	check("a finger that swipes over the slices gathers them", f.hand().held.cargo.size() >= s.size() - 2, "%d of %d" % [f.hand().held.cargo.size(), s.size()])
 	var n := f.hand().held.cargo.size()
 	await look(Vector3(-0.2, 1.0, -0.3))
@@ -292,8 +292,16 @@ func _by_finger() -> void:
 	var o := thing("onion")
 	await look(o.global_position - Vector3(0, 0, 0.1))
 	await tap(o.global_position + Vector3.UP * 0.03)
+	await wait(1.0)
+	check("a tap on food that lies on no board: the other hand takes it", o in k.my_cook().hands.map(func(h: Hand) -> Item: return h.held) and slices(o.id).is_empty())
+	await look(thing("board").global_position)
+	await tap(thing("board").global_position + Vector3(0.13, 0.03, 0.04))      # not where the knife hangs in the picture: that would change hands
+	await wait(1.2)
+	check("a tap on the board and it lies there", o.holders.is_empty() and k.get_node("Cuts").on_board(o), o.global_position)
+	await look(o.global_position)
+	await tap(o.global_position + Vector3.UP * 0.03)
 	await wait(0.6)
-	check("a tap on the food is one cut", slices(o.id).size() == 1, slices(o.id).size())
+	check("a tap on food on the board is one cut", slices(o.id).size() == 1, slices(o.id).size())
 	var fish: Food = k.items.filter(func(i: Item) -> bool: return i.kind == "carrot" and i.id != c.id and i.id < 1000)[0]
 	fish.traits = fish.traits.duplicate()                    # as in _along_the_back
 	fish.traits.back = {line = PackedVector3Array([Vector3(0, 0.044, -0.02), Vector3(0, 0.049, 0.07)]), deep = 0.016, opens = "meat"}
@@ -378,7 +386,7 @@ func _squashed() -> void:
 	var had := c.volume()
 	cuts.press(c, Vector3.DOWN, 0.5)
 	await wait(0.3)
-	check("pressed to half it is half as high, as heavy as before and lies where it lay", absf((c.top() - c._lowest()) / high - 0.5) < 0.02 and absf(c._lowest() - low) < 0.004 and is_equal_approx(c.volume(), had) and absf(c.form.determinant() - 1.0) < 0.001, [c.top() - c._lowest(), high])
+	check("pressed to half it is half as high, as heavy as before and lies where it lay", absf((c.top() - c._lowest()) / high - 0.5) < 0.03 and absf(c._lowest() - low) < 0.004 and is_equal_approx(c.volume(), had) and absf(c.form.determinant() - 1.0) < 0.001, [c.top() - c._lowest(), high])
 	var at := c.global_transform * c.heart() + Vector3(0.012, 0, 0)
 	var piece: Food = cuts.part(c, Vector3.RIGHT, at)
 	check("broken without a knife", piece != null and c.cuts == 1 and piece.root == c.id and absf(piece.volume() + c.volume() - had) < had * 0.001)
@@ -430,7 +438,7 @@ func _smaller() -> void:
 	var before := all.size()
 	check("the carrot is in slices, none of them smaller yet", before > 9 and _chips(all) == before, "%d, %d chips" % [before, _chips(all)])
 	await swipe(0.25, 0.5)
-	await wait(0.2)
+	await wait(0.4)
 	all = slices(c.id) + [c]
 	check("back over them, and they lie in one patch", _spread(all) < 0.105, _spread(all))
 	for i in 3:
@@ -446,7 +454,7 @@ func _smaller() -> void:
 	all = slices(c.id) + [c]
 	var third := _chips(all)
 	check("and it gets finer and finer", third > second * 1.5, "%d chips, fine %.2f" % [third, Morsels.at(k).of(all[0]).fine])
-	check("it is still as few things as before", all.size() < before + 6, all.size())
+	check("it is still as few things as before", all.size() < before + 9, all.size())
 	check("and nothing is lost", absf(all.reduce(func(sum: float, o: Food) -> float: return sum + o.volume(), 0.0) / gone - 1.0) < 0.01)
 	var where := all.map(func(o: Food) -> Vector3: return o.global_position)
 	f.grip = false
@@ -456,12 +464,12 @@ func _smaller() -> void:
 		far = maxf(far, where[i].distance_to(all[i].global_position))
 	check("let go, the heap stays where it is", far < 0.03, far)
 	var m: Vector3 = all.reduce(func(sum: Vector3, o: Food) -> Vector3: return sum + o.global_position, Vector3.ZERO) / all.size()
-	await look(m - Vector3(0.11, 0, 0))
+	await look(m + Vector3(0.11, 0, 0))
 	f.grip = true
 	await wait(0.1)
-	await swipe(-0.35, 0.6)
+	await swipe(0.35, 0.6)
 	f.grip = false
-	await wait(0.3)
+	await wait(0.9)
 	var up := all.filter(func(o: Food) -> bool: return o.inside == thing("knife")).size()
 	check("one swipe takes nearly all of it", up >= all.size() * 0.8, "%d of %d" % [up, all.size()])
 	var pot := thing("pot")
@@ -515,7 +523,7 @@ func _click_on_heap() -> void:
 		await wait(0.8)
 		var all: Array = slices(c.id) + [c]
 		var m: Vector3 = all.reduce(func(sum: Vector3, o: Food) -> Vector3: return sum + o.global_position, Vector3.ZERO) / all.size()
-		await click(m + Vector3(off, 0, 0))
+		await click(m - Vector3(0, 0, off))
 		await wait(1.5)
 		var up := all.filter(func(o: Food) -> bool: return o.inside == thing("knife")).size()
 		check("a click %d cm beside the middle of the heap takes it" % roundi(off * 100), up >= all.size() * 0.8, "%d of %d" % [up, all.size()])

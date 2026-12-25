@@ -65,7 +65,7 @@ func _ready() -> void:
 	var cart := tables[0]
 	for l: Array in [["behind the cooks, at the left", Vector2(1.5, -0.74), Vector2(0, -1), 2.4], ["behind the cooks", Vector2(-0.4, -0.74), Vector2(0, -1), 2.4], ["behind the cooks, at the right", Vector2(-1.5, -0.74), Vector2(0, -1), 2.4],
 			["at the left end", Vector2(1.72, -0.4), Vector2(1, 0), 2.0], ["at the right end", Vector2(-1.72, -0.4), Vector2(-1, 0), 2.0], ["at the left end, in front", Vector2(1.72, 0.7), Vector2(1, 0), 2.0], ["at the right end, in front", Vector2(-1.72, 0.7), Vector2(-1, 0), 2.0],
-			["before the cart", Vector2(-0.4, 0.74), Vector2(0, 1), 1.62], ["before the oven's mouth", Vector2(3.0, 3.2), Vector2(1, 0), 0.5]]:
+			["before the cart", Vector2(-0.4, 0.74), Vector2(0, 1), 1.62], ["between the manqal and the oven's mouth", Vector2(3.40, 3.12), Vector2(1, 0), 0.65]]:
 		var d := 0.02
 		while d < 4.0 and _gap(l[1] + l[2] * d) > 0.0 and Clearing.room_for(l[1] + l[2] * d).distance_to(l[1] + l[2] * d) < 0.03 or d < 0.03:
 			d += 0.02
@@ -108,12 +108,12 @@ func _ready() -> void:
 				got = got or seen.has(Vector2i((goals[g] * 10.0).round()) + Vector2i(x, z))
 		_says(got, "one gets to %s" % g)
 	# how far one walks between what belongs together
-	var at := {"board": Vector2(-0.4, -1.1), "pot": Vector2(0, -1.1), "pan": Vector2(0.42, -1.1), "manqal": Vector2(1.1, -1.1), "tea": Vector2(-1.5, -1.1), "fire": Vector2(0.0, 3.2), "stream": Vector2(0.65, -3.2)}
+	var at := {"board": Vector2(-0.4, -1.1), "pot": Vector2(0, -1.1), "pan": Vector2(0.42, -1.1), "burgers": Vector2(1.0, -1.1), "tea": Vector2(-1.5, -1.1), "fire": Vector2(0.0, 3.2), "stream": Vector2(0.65, -3.2)}
 	for t in tables.slice(1):
 		at[t.spot] = Places.stand(t.spot)
 	for g: String in Places.GROUND:
 		at[g] = Places.GROUND[g].cook
-	for w: Array in [["board", "end_right"], ["pot", "end_right"], ["board", "back_right"], ["back_right", "stove"], ["pan", "back_left"], ["manqal", "end_left"], ["end_left", "tannour"], ["end_left", "oven"], ["oven", "split_wood"], ["fire", "split_wood"], ["tea", "stream"], ["pot", "stream"], ["fire", "chopping"], ["pot", "fire"], ["tannour", "tower"], ["end_right", "spit"], ["end_right", "big_pot"], ["fire", "big_pot"], ["big_pot", "spit"], ["horse", "end_right"]]:
+	for w: Array in [["board", "end_right"], ["pot", "end_right"], ["board", "back_right"], ["back_right", "stove"], ["pan", "back_left"], ["pan", "manqal"], ["burgers", "end_left"], ["burgers", "manqal"], ["block", "manqal"], ["manqal", "end_left"], ["end_left", "tannour"], ["end_left", "oven"], ["oven", "split_wood"], ["fire", "split_wood"], ["tea", "stream"], ["pot", "stream"], ["fire", "chopping"], ["pot", "fire"], ["tannour", "tower"], ["end_right", "spit"], ["end_right", "big_pot"], ["fire", "big_pot"], ["big_pot", "spit"], ["horse", "end_right"]]:
 		var m := _way(at[w[0]], at[w[1]], step)
 		_says(m < 9.0, "%s to %s: %.1f m, %.1f s" % [w[0], w[1], m, m / Stride.RUN])
 	# "i dont want to leave the cart and go to another station then i have to go around": from every place at the counter a straight line ends where you work
