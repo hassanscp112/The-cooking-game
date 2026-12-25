@@ -28,6 +28,9 @@ func _do(c: String) -> void:
 			if float(w[1]) < 0.35:
 				oven().hearth.wood.clear()
 				oven().hearth._build()
+		"ogo":                                              # ogo X Z [S]: goes there, in the oven's own space, looking at its mouth
+			var p := oven().room.to_global(Vector3(float(w[1]), 0, float(w[2])))
+			await super("go %f %f" % [p.x, p.z])
 		"stackwood":
 			var s: WoodStack = k.get_node("Woods").stacks[int(w[1]) if w.size() > 1 else 1]
 			await _look(func() -> Vector3: return s.global_position + Vector3.UP * 0.1, 0.35)
@@ -46,6 +49,12 @@ func _do(c: String) -> void:
 			for it in k.items:
 				if o.inside(it.global_position) and it.inside == null:
 					print("SEE in it: %s %d at %s shelved %s" % [it.kind, it.id, o.room.to_local(it.global_position).snappedf(0.01), it.shelved])
+			var hit: Dictionary = k.flat._hit
+			print("SEE hit ", hit.get("collider"), " ", o.room.to_local(hit.position).snappedf(0.01) if hit.has("position") else "", " far ", hit.position.distance_to(k.my_cook().head) if hit.has("position") else "")
+			var it2 := k.flat.hand().held
+			if it2:
+				print("SEE held ", it2.kind, " at ", o.room.to_local(it2.global_position).snappedf(0.01), " its z ", (o.room.global_basis.inverse() * it2.global_basis.z).snappedf(0.01), " fist on ", k.flat.hand().fist_on().snappedf(0.01), " = ", o.room.to_local(it2.global_transform * k.flat.hand().fist_on()).snappedf(0.01), " cook ", o.room.to_local(k.my_cook().head).snappedf(0.01))
+			print("SEE stacks ", k.get_node("Woods").stacks.map(func(q: WoodStack) -> Array: return [q.parts.size(), o.room.to_local(q.global_position).snappedf(0.01)]))
 			print("SEE hands ", k.my_cook().hands.map(func(h: Hand) -> String: return h.held.kind if h.held else "-"), " job ", k.flat.job, " over ", k.flat.over.kind if k.flat.over else "-")
 		"times":
 			for h: Hearth in [oven().hearth]:

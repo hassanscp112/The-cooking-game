@@ -11,6 +11,7 @@ var _s := 0.0                                # 0 in the fire, 1 on the patch
 var _load := 0.0
 var _own := false                            # let go: it finishes the pull by itself
 var _t := 0.0
+var _slip := 0.0                             # how far behind the blade the hand is
 var _at: Node                                # the camp fire, or the oven: see "the rake" in fire/fire.gd
 
 
@@ -23,7 +24,11 @@ func title() -> String:
 
 
 func near() -> float:
-	return 1.05
+	return 1.05 if _fire() is Fire else 1.25
+
+
+func low() -> float:
+	return 0.0 if _fire() is Fire else 0.20                  # you look into the oven
 
 
 func work_at() -> Vector3:
@@ -44,6 +49,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 
 func begin(_what: Item, _place: Vector3) -> void:
 	_own = false
+	_slip = 0.0
 	_start()
 
 
@@ -58,14 +64,31 @@ func _start() -> void:
 func _pose(s: float, high: float) -> Transform3D:
 	var c := f.cook
 	var p: Vector3 = _fire().way(s) + Vector3.UP * high
-	var hands := Vector3(c.place.x, maxf(c.head.y - 0.55, p.y + 0.17), c.place.y) + (p - Vector3(c.place.x, p.y, c.place.y)).normalized() * 0.32 + c.facing().x * 0.14
+	var hands := Vector3(c.place.x, maxf(c.head.y - 0.55, p.y + (0.17 if _fire() is Fire else 0.05 + high * 0.5)), c.place.y) + (p - Vector3(c.place.x, p.y, c.place.y)).normalized() * 0.32 + c.facing().x * 0.14
 	var z := (hands - p).normalized()
 	var x := Vector3.UP.cross(z).normalized()
 	var b := Basis(x, z.cross(x), z)
 	return Transform3D(b, p - b * BLADE)
 
 
+## the hands slide along the handle: far out when the blade goes in, before your body when it comes. It is long enough for the oven
+func _hold(t: Transform3D) -> Transform3D:
+	var h := f.hand()
+	if h.held == null:
+		return t
+	var body := Vector3(f.cook.place.x, 0, f.cook.place.y) + f.cook.facing().x * 0.17
+	var s := clampf((body - t.origin).dot(t.basis.z) - lerpf(0.42, 0.30, _s), 0.60, 1.20)
+	if absf(s - _slip) > 0.05:
+		_slip = s
+		f.cook.kitchen.shift(h, Grips.best(h.held.card, h.side, Vector3(0, 0, s), Vector3.BACK), 0.16)
+	return t
+
+
 func frame(dt: float, drag: Vector2) -> Transform3D:
+	return _hold(_stroke(dt, drag))
+
+
+func _stroke(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
 	var fire := _fire()
 	match _state:

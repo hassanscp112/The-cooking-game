@@ -233,10 +233,10 @@ block.put(glb, 'Block')
 # the rake for the embers: a long handle and a half round blade, bent like a sickle, so that it never looks like a bar across a stick
 rake = Mesh()
 K = 7
-HAFTS = [(.030, .000, .0100, .0100), (.10, .0, .0115, .0115), (.45, .002, .0125, .0125), (.80, .001, .0130, .0130), (.93, .0, .0150, .0150), (.955, .0, .0120, .0120)]
+HAFTS = [(.030, .000, .0100, .0100), (.10, .0, .0115, .0115), (.45, .002, .0125, .0125), (.85, .004, .0130, .0130), (1.15, .001, .0130, .0130), (1.28, .0, .0150, .0150), (1.305, .0, .0120, .0120)]   # long enough for the oven
 P = [[(hx * math.cos(2 * math.pi * k / K), my + hy * math.sin(2 * math.pi * k / K), z) for k in range(K + 1)] for z, my, hx, hy in HAFTS]
-rake.grid(P, [[on(HAFT, z, k / K) for k in range(K + 1)] for z, *_ in HAFTS], soft=True)
-rake.grid([[(0, 0, .956)] * (K + 1), P[-1]], [[on(HAFT, .5, .5)] * (K + 1), [on(HAFT, .98, k / K) for k in range(K + 1)]], [[.8] * (K + 1)] * 2, flip=True)
+rake.grid(P, [[on(HAFT, z / 1.37, k / K) for k in range(K + 1)] for z, *_ in HAFTS], soft=True)
+rake.grid([[(0, 0, 1.306)] * (K + 1), P[-1]], [[on(HAFT, .5, .5)] * (K + 1), [on(HAFT, .98, k / K) for k in range(K + 1)]], [[.8] * (K + 1)] * 2, flip=True)
 P = [[(.0145 * math.cos(2 * math.pi * k / K), .0145 * math.sin(2 * math.pi * k / K), z) for k in range(K + 1)] for z in (-.006, .085)]
 rake.grid(P, [[on(IRON, .1 + .5 * i, .1 + .5 * k / K) for k in range(K + 1)] for i in range(2)], [[.9] * (K + 1)] * 2, soft=True)      # the iron sleeve
 rake.grid([[(0, 0, -.007)] * (K + 1), P[0]], [[on(IRON, .2, .2)] * (K + 1), [on(IRON, .3, .1 + .4 * k / K) for k in range(K + 1)]], [[.8] * (K + 1)] * 2)

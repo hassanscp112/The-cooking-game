@@ -80,7 +80,7 @@ func _ready() -> void:
 		_put(part[0], m)
 	hearth = Fire.light(kitchen, "oven", room, Transform3D(Basis(), HEARTH))
 	hearth.housed = true
-	hearth.arc = 0.02
+	hearth.mouth = Vector3(0.03, 0.13, 0.52) - HEARTH
 	hearth.means = func(p: Vector3) -> bool: return not shut() and (inside(p) or before(p))
 	_heap()
 	_light.light_color = Color("ff8a3c")                      # what comes out of the mouth: on the peel, the hands, the cook's front
@@ -370,8 +370,8 @@ func way(s: float) -> Vector3:
 func ride(at: Vector3, across: Vector3, much: float) -> void:
 	_riding.clear()
 	var back := across.cross(Vector3.UP)
-	for i in int(12 * much):
-		var p := at + across * (fposmod(i * 0.618, 1.0) - 0.5) * 0.13 + Vector3.UP * (0.012 + 0.018 * fposmod(i * 0.37, 1.0)) + back * 0.05 * fposmod(i * 0.83, 1.0)
+	for i in int(18 * much):
+		var p := at + across * (fposmod(i * 0.618, 1.0) - 0.5) * 0.13 + Vector3.UP * (0.012 + 0.026 * fposmod(i * 0.37, 1.0)) + back * (0.012 + 0.075 * fposmod(i * 0.83, 1.0))
 		if room.to_local(p).z < GAP.z + 0.03:
 			_riding.append(p)
 	_look = 0.0
@@ -445,7 +445,7 @@ func _show_embers(dt: float) -> void:
 		if away.has(i):
 			p = away[i]
 			h = 0.9
-			s = 0.030
+			s = 0.026 + 0.014 * fposmod(i * 0.618, 1.0)
 		elif i >= n:
 			s = 0.0001
 		mm.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(0.3 * sin(i * 1.9), i * 2.4, 0.3 * cos(i * 2.9))).scaled(Vector3.ONE * s), p))
