@@ -35,6 +35,7 @@ func _ready() -> void:
 	view.own_world_3d = true
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(view)
+	Clearing.all_near = true
 	var place := Clearing.new()
 	view.add_child(place)
 	for n in place.find_children("*", "WorldEnvironment", true, false):
@@ -57,7 +58,7 @@ func _ready() -> void:
 		var kind: String = was.shader.resource_path.get_file() if was else ""
 		if kind in ["scan.gdshader", "world.gdshader"] and n.name != "Lantern_Glow" and not String(n.name).begins_with("Paving"):
 			n.material_override = hard
-		elif kind == "leaf.gdshader" and n.name != "Litter":
+		elif kind == "leaf.gdshader" and not String(n.name).begins_with("Litter"):
 			n.material_override = leafy
 		else:
 			n.visible = false                                # the ground, water and flames throw no shade
