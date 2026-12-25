@@ -112,7 +112,7 @@ func _short_ones() -> void:
 # ------------------------------------------------------------ with the mouse
 
 func take_knife(nth: int, at: Vector2) -> Item:
-	var it := thing("long_knife", nth)
+	var it := k.thing(Shawarma.FIRST + nth)
 	await stand(at.x, at.y, it.global_position)
 	f.look_to(it.global_transform * Vector3(0, 0, 0.05))
 	await wait(0.15)
@@ -209,6 +209,7 @@ func _into_a_bread() -> void:
 			k.vanish(h.held)
 	await wait(0.3)
 	fill_pan(s, 400.0)
+	_gap = 0.0
 	await stand(-1.10, -1.15, Vector3(-1.115, Kitchen.TOP + 0.05, -0.46))
 	await wait(0.2)
 	await click()
@@ -238,7 +239,7 @@ func _into_a_bread() -> void:
 	check("one more press doesn't throw it away", f.hand().held == b, f.hand().held)
 	var d := Dish.of(k, b)
 	check("whoever eats it tastes meat and bread", d.get("bad", "?") == "" and d.has("grams") and d.grams > Bundle.grams_in(b) + 60.0, d)
-	# as large as the walls let it: no strip looks out of the closed bread
+	check("no hand is torn off the bread", _gap < 0.03, _gap)
 	b.holders[0].cook.kitchen.release(f.hand())
 	k.vanish(b)
 	var lies := a_bread(Vector3(-0.40, Kitchen.TOP + 0.04, 0.50))
@@ -272,6 +273,7 @@ func _into_a_bread() -> void:
 	check("half eaten, half the meat is gone", bu._drawn.many < bu.pile.strips.size() * 0.75 and bu._drawn.many > bu.pile.strips.size() * 0.25, [bu._drawn.many, bu.pile.strips.size()])
 	k.vanish(lies)
 	await wait(0.2)
+	_gap = 0.0                                               # the handful came into the hand by itself, from far away
 
 
 func _pressing() -> void:
@@ -347,7 +349,7 @@ func _by_finger() -> void:
 	var w := part()
 	var s := w.seats[0]
 	full(0, 61.0)
-	var it := thing("long_knife", 0)
+	var it := k.thing(Shawarma.FIRST)
 	if not it.shelved:
 		k.go_home(it)
 	await stand(SPIT.x, SPIT.y, it.global_position)

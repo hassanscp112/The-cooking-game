@@ -19,7 +19,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if _busy:
 		return held
 	_w = f.cook.kitchen.get_node_or_null("Shawarma")
-	if _w == null or not (held.kind == "long_knife" or held is Slices) or not _w.beside(hit.collider) or _w.seat_of(hit.collider):
+	if _w == null or not (_w.is_mine(held) or held is Slices) or not _w.beside(hit.collider) or _w.seat_of(hit.collider):
 		return null
 	return held
 

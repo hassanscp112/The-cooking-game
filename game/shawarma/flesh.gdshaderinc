@@ -4,6 +4,8 @@
 uniform sampler2D flesh : filter_nearest_mipmap, repeat_enable;
 uniform vec3 warmth = vec3(0.40, 0.215, 0.095);              // light in the shade, as on the other food
 
+uniform vec3 fresh = vec3(1.0);                              // raw on the table: so dark are red meat, chicken and fat there, like the piece they were cut off (cutting/sheets.gd)
+
 float some(float n) {
 	return fract(sin(n * 127.1 + 3.7) * 43758.5453);
 }
@@ -35,7 +37,7 @@ void meat_of(float kind, float own, vec3 g, out vec3 raw, out vec3 done) {
 	}
 	float speck = step(0.965, fract(g.g * 7.31 + g.b * 3.7));      // spices: pepper, sumac, a little green
 	vec3 spice = own > 0.5 ? vec3(0.10, 0.012, 0.006) : vec3(0.05, 0.055, 0.012);
-	raw = mix(raw, spice, speck * 0.75);
+	raw = mix(raw * (kind > 1.5 ? fresh.z : kind > 0.5 ? fresh.y : fresh.x), spice, speck * 0.75);
 	done = mix(done, spice * 0.8, speck * 0.6);
 }
 

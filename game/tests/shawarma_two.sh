@@ -7,9 +7,9 @@ cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { timeout 75 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 SHAVE="drag .5 0 .8; drag -.5 0 .3; drag .5 .04 .8; drag -.5 0 .3; drag .5 0 .8"
-play "start; go -5.13 5.16; until 2; wait 3; spit .5; on long_knife#0 .4 0 0 .05; wait .2; click; wait .8; to -4.45 .75 4.65 .4; wait .2; down; wait .2; $SHAVE; up; wait 1; to -4.45 .75 4.65 .4; down; wait .2; $SHAVE; up; wait 1; to -4.80 .3 4.72 .4; wait .2; click; wait 1.2; go -1.10 -1.15; on flatbread .4; wait .2; click; wait .8; go -5.13 5.16; to -4.70 .36 4.88 .4; wait .4; click; wait 1.6; until 3; wait 9; shaved; wait 5" a &
+play "start; go -5.13 5.16; until 2; wait 3; spit .5; on 35500 .4 0 0 .05; wait .2; click; wait .8; to -4.45 .75 4.65 .4; wait .2; down; wait .2; $SHAVE; up; wait 1; to -4.45 .75 4.65 .4; down; wait .2; $SHAVE; up; wait 1; to -4.80 .3 4.72 .4; wait .2; click; wait 1.2; go -1.10 -1.15; on flatbread .4; wait .2; click; wait .8; go -5.13 5.16; to -4.70 .36 4.88 .4; wait .4; click; wait 1.6; until 3; wait 9; shaved; wait 5" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; wait 1; go 4.20 5.22; wait 2; on long_knife#1 .4 0 0 .05; wait .2; click; wait .8; to 4.72 1.28 5.36 .4; wait .2; down; wait .2; drag 0 .55 .9; drag .04 -.55 .3; drag 0 .55 .9; drag -.08 -.55 .3; drag 0 .55 .9; up; wait .8; to 4.85 .42 4.95 .4; wait .2; click; wait 1.2; to 4.62 .38 5.33 .4; wait .3; click; wait 1; to 4.85 1.1 4.85 .4; until 3; wait 9; shaved; wait 4" b &
+play "wait 1; join 127.0.0.1; until 2; wait 1; go 4.20 5.22; wait 2; on 35501 .4 0 0 .05; wait .2; click; wait .8; to 4.72 1.28 5.36 .4; wait .2; down; wait .2; drag 0 .55 .9; drag .04 -.55 .3; drag 0 .55 .9; drag -.08 -.55 .3; drag 0 .55 .9; up; wait .8; to 4.85 .42 4.95 .4; wait .2; click; wait 1.2; to 4.62 .38 5.33 .4; wait .3; click; wait 1; to 4.85 1.1 4.85 .4; until 3; wait 9; shaved; wait 4" b &
 sleep 0.5
 play "wait 26; join 127.0.0.1; until 3; wait 9; shaved; wait 3" c &
 wait

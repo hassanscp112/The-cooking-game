@@ -482,6 +482,8 @@ func _see() -> void:
 				job = j.title()
 				_spot = _hit.position if _hit else on.global_position
 				return
+	if it is Food and it.on_body:                              # a leg that is still on its animal: you take the animal
+		it = it.on_body
 	if held == null:
 		if it and it.card.has("bulk"):                         # a heap of nuts goes with its bowl
 			var full := cook.kitchen.vessel_at(it.global_position, it)

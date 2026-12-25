@@ -301,6 +301,11 @@ func beside(o: Object) -> bool:
 	return o in _beside or o is Slices and (o as Slices).shelved
 
 
+## one of the two long knives that live here. The one of the kitchen goes back to its own rest
+func is_mine(it: Item) -> bool:
+	return it.kind == "long_knife" and it.id >= FIRST and it.id < FIRST + 100
+
+
 ## where a thing of mine belongs, for somebody who points there
 func home_of(it: Item, at: Vector3) -> Transform3D:
 	if not it is Slices:

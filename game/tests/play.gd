@@ -431,6 +431,11 @@ func _do(c: String) -> void:
 		"frames":                                           # frames 1, frames 0: every frame from here to there as jpg (run with --fixed-fps 24)
 			_film = w[1] == "1"
 			RenderingServer.render_loop_enabled = _film
+		"film":                                             # film 1, film 0: every frame from here to there as jpg (run with --fixed-fps 24). Only film: every frame is drawn from here on, for --write-movie
+			_film = w.size() > 1 and w[1] == "1"
+			RenderingServer.render_loop_enabled = _film or w.size() < 2
+			if w.size() < 2:
+				print("FILM from picture ", Engine.get_process_frames())
 		"trace":                                            # trace FILE: writes down every frame from here on (hand, left hand, view), for tests/smooth.py
 			_trace = FileAccess.open(out.path_join(w[1]), FileAccess.WRITE)
 		"mark":
@@ -658,7 +663,7 @@ func _do(c: String) -> void:
 			o.traits.back = {line = PackedVector3Array([Vector3(0, 0.05, -0.1), Vector3(0, 0.05, 0.1)]), deep = 0.02, opens = w[2]}
 		"becomes":                                           # becomes NAME: and now it does
 			print("TURN ", main.kitchen.get_node("Cuts").turn_into(thing(w[1]), thing(w[1]).traits.back.opens))
-		"film", "draw":                                             # from here to the next shot every frame is drawn: water that is stirred needs that
+		"draw":                                             # from here to the next shot every frame is drawn: water that is stirred needs that
 			RenderingServer.render_loop_enabled = true
 			print("FILM from picture ", Engine.get_process_frames())
 		"known":                                            # known WORD...: this player has seen the pictures of these movements often enough
