@@ -89,7 +89,7 @@ func _ready() -> void:
 func _process(_dt: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	var f := 0.90 + 0.06 * sin(t * 2.1) + 0.04 * sin(t * 5.3 + 1.0) + 0.05 * sin(t * 11.0 + 3.0 * sin(t * 1.7))
-	f *= dial(FIRE_POWER)
+	f *= dial(FIRE_POWER) * Clearing.fire_glow()
 	fire.light_energy = 2.2 * f
 	for m in _lit:
 		m.set_shader_parameter("fire_light", Vector3(1.0, 0.50, 0.21) * 6.5 * f)

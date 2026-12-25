@@ -23,9 +23,18 @@ static func camp() -> Dictionary:
 	return _camp
 
 
+## what burns in the camp fire: x flames, y embers, both 0 to 1. The wood in it decides, see fire/fire.gd
+static var fire := Vector2.ONE
+
+
 ## how strong the fire burns, 0 to 1. The soup takes its heat from here
 static func fire_power() -> float:
-	return 1.0
+	return clampf(maxf(fire.x, fire.y * 0.55), 0.3, 1.0)
+
+
+## and how much light it gives
+static func fire_glow() -> float:
+	return 0.30 + 0.70 * fire.x
 
 
 ## how high the water stands at x and z, -INF where it is dry. The pool behind the cart is the same height all over
