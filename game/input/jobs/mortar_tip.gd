@@ -52,11 +52,15 @@ func _middle() -> Vector3:
 	return Vector3(_on.global_position.x, f.cook.kitchen.rim_of(_on) + 0.035, _on.global_position.z) if _on else _spot
 
 
-## Held over the far side and leaning towards you, so that you see it slide
+## A plate is held over the far side and leans towards you, so that you see it slide
 func _pose(lean: float) -> Transform3D:
 	var it := f.hand().held
-	var to := f.cook.facing().z if _on else f.cook.facing() * Vector3(-0.92, 0, -0.39)
+	var see := f.cook.facing()
+	var to := see.z if _on else see * Vector3(-0.92, 0, -0.39)
 	var level := f._turned(_middle(), true)
+	if it.card.has("two"):                                   # with a hand on each side it goes over forwards and to the left, like a pot
+		to = (see * (Vector3(-0.41, 0, -0.91) if _on else Vector3(-0.92, 0, -0.39))).normalized()
+		level = Basis(Vector3.UP, 0.42 if _on else 0.74) * level
 	var b := Basis(Vector3.UP.cross(to).normalized(), lean) * level
 	var w: Array = it.card.solid[0].wall[-1]
 	var lip := b * (level.inverse() * to * float(w[0]) + Vector3.UP * float(w[1]))
