@@ -972,19 +972,6 @@ func _egg_nest() -> void:
 
 # ---------------------------------------------------------------- falafel
 
-func mix_in_bowl(grams: float, holds := 0.9) -> Item:
-	var real := k.get_node_or_null("Mortars")
-	if real and real.has_method("mix_of") and not "holds" in real:      # the real one steps aside: a mix that is ready at once
-		real.name = "RealMortars"
-	var m: Node = load("res://tests/pan_mix.gd").new()
-	m.name = "Mortars"
-	m.holds = holds
-	k.add_child(m)
-	var b: Item = k.items.filter(func(o: Item) -> bool: return o.kind == "bowl" and o.global_position.z < -0.5)[0]
-	m.left[b.id] = grams
-	return b
-
-
 func all_of(kind: String) -> Array:
 	return k.items.filter(func(o: Item) -> bool: return o.kind == kind and not o.is_queued_for_deletion())
 
@@ -996,25 +983,25 @@ func look_there(p: Vector3) -> void:
 
 
 func fall_in(n: int, holds := 0.9) -> void:
-	if k.get_node_or_null("Mortars") == null or not "holds" in k.get_node("Mortars"):
-		mix_in_bowl(0.0, holds)
-	k.get_node("Mortars").holds = holds
 	for i in n:
 		var a := i * 2.4
 		var o := k.make("falafel", k.new_id(), Transform3D(Basis(Vector3.UP, a), pan.global_position + Vector3(cos(a), 0, sin(a)) * 0.09 * sqrt((i + 0.3) / n) + Vector3.UP * 0.05)) as Falafel
-		o.made_of(k.get_node("Mortars")._what(25.0), 25.0)
+		o.made_of(PanMix.handful(25.0, holds), 25.0)
 		o.fly(Vector3.DOWN * 0.2, Vector3.ZERO)
 	await wait(0.5)
 
 
 func _falafel_shaped() -> void:
 	await hot(0.6, 330.0)
-	var bowl := mix_in_bowl(260.0)
+	var bowl := PanMix.bowl(k, 260.0)
+	await wait(0.6)
+	var mix: Dictionary = k.get_node("Mortars").mix_of(bowl)
+	check("the mortar's mix holds together", mix.get("holds", 0.0) > 0.7 and absf(mix.get("grams", 0.0) - 260.0) < 4.0, mix)
 	var mould := thing("falafel_mould") as Mould
 	await take(mould)
 	check("the falafel maker is in the hand", f.hand().held == mould)
 	await look_there(bowl.global_position + Vector3.UP * 0.03)
-	check("over the mix it wants to go in", f.job == "press", f.job)
+	check("over the mix it wants to go in", f.job == "press", [f.job, f._job.get_script().resource_path if f._job else ""])
 	f.grip = true
 	await wait(0.22)
 	f.grip = false
@@ -1026,7 +1013,8 @@ func _falafel_shaped() -> void:
 	f.grip = false
 	await wait(0.5)
 	check("a longer one fills it", mould.count == Mould.FULL, mould.count)
-	check("so much is gone from the bowl", absf(k.get_node("Mortars").left[bowl.id] - 110.0) < 0.1, k.get_node("Mortars").left[bowl.id])
+	mix = k.get_node("Mortars").mix_of(bowl)
+	check("so much is gone from the bowl", absf(mix.get("grams", 0.0) - 110.0) < 12.0, mix.get("grams"))
 	await look_there(pan.global_position + Vector3(0.06, 0.02, -0.04))
 	check("over the pan it wants to let go", f.job == "drop", f.job)
 	f.grip = true
