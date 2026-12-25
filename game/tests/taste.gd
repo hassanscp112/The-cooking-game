@@ -1,0 +1,257 @@
+extends "res://tests/moving.gd"
+## The rules every food shares: tastes, salt, cooking times, what one piece remembers, and the summary of a dish.
+##   godot --headless --fixed-fps 60 res://tests/taste.tscn
+##   godot --headless res://tests/taste.tscn -- list          prints how a few soups and grilled things come out
+
+
+func tests() -> Array[Callable]:
+	return [_larder, _salt, _soups, _others, _times, _in_the_pot, _cut_in_two, _bowl, _plate, _late]
+
+
+## a soup out of the kitchen's own numbers: `water` millilitres, {kind: grams} all cooked to `done`, and what is strewn in, in grams
+static func soup(water: float, what: Dictionary, strewn := {}, done := 1.0, poured := {}) -> Dictionary:
+	var parts := {water = water}
+	var bites := []
+	for k: String in what:
+		var l := Larder.line(k)
+		var m := Morsel.new()
+		m.done = done
+		m.gave = float(l.gives) * minf(done, 1.0)
+		m.how = "pot"
+		m.set_heat(80.0, 0.0)
+		bites.append(m.bite(k, what[k], 0.03, 0.0))
+		parts[k] = float(what[k]) * Liquids.JUICE / 1000.0 * minf(done, 1.0)
+	var tastes := {}
+	for k: String in strewn:
+		Flavour.add(tastes, Flavour.of(k, strewn[k]))
+	for t: String in tastes:
+		parts["~" + t] = tastes[t]
+	parts.merge(poured, true)
+	return {parts = parts, bites = bites}
+
+
+## the test must not wait for the soup's own code: this Brew takes any line
+static func eat(s: Dictionary) -> Dictionary:
+	var b := Loose.new()
+	b.parts = s.parts
+	b.heat = 70.0
+	return Dish.sum({what = "soup", how = "pot", bites = s.bites, brew = b})
+
+
+class Loose extends Brew:
+	func amount() -> float:
+		var all := 0.0
+		for k: String in parts:
+			all += 0.0 if k.begins_with("~") else float(parts[k])
+		return all
+	func empty() -> bool:
+		return amount() < 0.5
+	func colour() -> Color:
+		return Color.WHITE
+	func thick() -> float:
+		return 0.2
+	func cloud() -> float:
+		return 0.5
+
+
+static func told(d: Dictionary) -> String:
+	var s := "%-8s salt %.2f " % [d.word, d.taste.salt]
+	for t: String in Flavour.ALL:
+		if t != "salt" and d.taste[t] >= 0.15:
+			s += " %s %.1f" % [t, d.taste[t]]
+	return s + "  muddy %.2f  fills %.1f%s" % [d.muddy, d.fills, "  BAD: " + d.bad if d.bad else ""]
+
+
+func _larder() -> void:
+	var lost := []
+	for k: String in Foods.ALL.keys() + Brew.KINDS.keys() + Pantry.CRATES.map(func(c_: Array) -> String: return c_[0]):
+		if not Larder.has(k):
+			lost.append(k)
+	check("every food and every liquid of the game has a line", lost.is_empty(), lost)
+	var odd := []
+	for k: String in Larder.ALL:
+		for f: String in Larder.ALL[k]:
+			if not Larder.PLAIN.has(f):
+				odd.append(k + "." + f)
+		for w: String in ["tastes", "raw", "over"]:
+			for t: String in Larder.line(k)[w]:
+				if not t in Flavour.ALL or t == "fatty":
+					odd.append(k + "." + t)
+	check("and nothing in the lines is misspelt", odd.is_empty(), odd)
+
+
+func _salt() -> void:
+	var base := {carrot = 300.0, onion = 200.0, potato = 400.0}
+	var words := {}
+	for g: float in [0.0, 6.0, 15.0, 30.0, 45.0, 60.0, 110.0]:
+		var d := eat(soup(2500.0, base, {salt = g}))
+		words[g] = [d.word, d.bad]
+	check("no salt is bland", words[0.0][0] == "bland", words)
+	check("a good pinch for the whole pot is right", words[30.0] == ["good", ""], words)
+	check("three times as much is too salty", words[60.0][0] == "salty" and words[60.0][1] == "", words)
+	check("a whole bowl of it can't be eaten", words[110.0][1] == "salt")
+	var boiled := eat(soup(600.0, base, {salt = 30.0}))
+	check("boiled down it gets saltier by itself", boiled.word == "salty", told(boiled))
+	var saved := eat(soup(2500.0, base, {salt = 60.0}, 1.0, {water = 5200.0}))
+	check("and more water saves it", saved.word == "good", told(saved))
+
+
+const SOUPS := {
+	"carrot and onion": [2500.0, {carrot = 500.0, onion = 250.0}, {salt = 25.0}, {}, "good"],
+	"potato, onion, cream": [2200.0, {potato = 700.0, onion = 200.0}, {salt = 28.0, black_pepper = 1.5}, {cream = 300.0}, "good"],
+	"beetroot, beef, lemon": [2500.0, {beetroot = 500.0, beef = 500.0, onion = 200.0, lemon = 90.0}, {salt = 30.0}, {}, "good"],
+	"pumpkin and chili": [2000.0, {pumpkin = 900.0, onion = 150.0, chili = 15.0}, {salt = 26.0}, {}, "good"],
+	"red lentils, turmeric, lemon": [2500.0, {lentils = 500.0, onion = 250.0, garlic = 25.0, lemon = 60.0}, {salt = 30.0, turmeric = 4.0, cumin = 3.0}, {}, "good"],
+	"chicken, rice, parsley": [2800.0, {chicken = 700.0, rice = 200.0, carrot = 200.0, parsley = 40.0}, {salt = 32.0}, {}, "good"],
+	"fish and tomato": [2200.0, {carp = 700.0, tomato = 500.0, onion = 200.0, garlic = 20.0}, {salt = 30.0}, {}, "good"],
+	"mushroom": [2200.0, {mushroom = 600.0, onion = 200.0, parsley = 30.0}, {salt = 24.0}, {cream = 200.0}, "good"],
+	"spinach and garlic": [2200.0, {spinach = 500.0, potato = 400.0, garlic = 25.0}, {salt = 25.0}, {}, "good"],
+	"bone broth": [3000.0, {bone = 600.0, onion = 200.0, carrot = 200.0}, {salt = 30.0}, {}, "good"],
+	"six lemons": [2200.0, {lemon = 600.0, potato = 300.0}, {salt = 25.0}, {}, "sour"],
+	"six lemons and honey": [2200.0, {lemon = 600.0, potato = 300.0}, {salt = 25.0}, {honey = 260.0}, "not sour"],
+	"ten chilies": [2200.0, {chili = 200.0, potato = 300.0}, {salt = 25.0}, {}, "spicy"],
+	"ten chilies and cream": [2200.0, {chili = 200.0, potato = 300.0}, {salt = 25.0}, {cream = 900.0, honey = 100.0}, "not spicy"],
+	"a jar of honey": [2000.0, {carrot = 300.0}, {salt = 20.0}, {honey = 700.0}, "sweet"],
+	"a cup of oil": [1500.0, {potato = 300.0}, {salt = 20.0}, {oil = 500.0}, "fatty"],
+	"a jar of turmeric": [2200.0, {potato = 300.0}, {salt = 25.0, turmeric = 180.0}, {}, "bitter"],
+	"everything at once": [1500.0, {lemon = 200.0, chili = 40.0, garlic = 80.0, carrot = 300.0, parsley = 150.0, beef = 300.0, walnut = 200.0}, {salt = 25.0, turmeric = 30.0, black_pepper = 12.0}, {honey = 140.0, cream = 300.0}, "muddy"],
+	"water": [2000.0, {}, {}, {}, "bland"],
+}
+
+
+func _soups() -> void:
+	for n: String in SOUPS:
+		var s: Array = SOUPS[n]
+		var d := eat(soup(s[0], s[1], s[2], 1.0, s[3]))
+		var want: String = s[4]
+		check(n + ": " + want, d.word == want if not want.begins_with("not ") else d.word != want.substr(4), told(d))
+
+
+static func grilled(kind: String, grams: float, brown: float, tastes: Dictionary, mix := {}, done := 1.0) -> Dictionary:
+	var m := Morsel.new()
+	m.done = done
+	m.brown = brown
+	m.black = smoothstep(Browning.DARK, Browning.COAL, brown)
+	m.how = "coals"
+	m.tastes = tastes
+	m.mix = mix
+	m.set_heat(65.0, 0.0)
+	return m.bite(kind, grams, 0.03, 0.0)
+
+
+func _others() -> void:
+	var minced := {lamb = 700.0, tail_fat = 150.0, onion = 130.0, salt = 11.0, black_pepper = 2.0, sumac = 2.0}
+	var good_one := Dish.sum({bites = [grilled("lamb", 150.0, 0.6, {}, minced)]})
+	check("a brown kebab is a kebab and good", good_one.what == "kebab" and good_one.word == "good" and good_one.bad == "", told(good_one))
+	check("one can tell what is in it", good_one.kinds.has("lamb") and good_one.kinds.has("onion"), good_one.kinds)
+	var coal := Dish.sum({bites = [grilled("lamb", 150.0, 1.2, {}, minced)]})
+	check("black all over it can't be eaten", coal.bad == "burnt" and coal.burnt > 0.8, told(coal))
+	var half := Dish.sum({bites = [grilled("lamb", 150.0, 0.5, {}, minced, 0.4)]})
+	check("brown outside and raw inside it can't either", half.bad == "raw" and half.raw > 0.9, told(half))
+	var fish := Dish.sum({bites = [grilled("carp", 400.0, 0.5, {salt = 4.0, sour = 8.0})]})
+	check("grilled fish with salt and lemon is good", fish.word == "good", told(fish))
+	var raw_veg := Morsel.new()
+	var salad := Dish.sum({bites = [raw_veg.bite("cucumber", 100.0, 0.02, 0.0), raw_veg.bite("tomato", 100.0, 0.02, 0.0)]})
+	check("cucumber and tomato need no fire", salad.what == "cold" and salad.cool and salad.right == 1.0 and salad.bad == "", told(salad))
+	var tea := Dish.sum({what = "tea", how = "coals", bites = [], heat = 78.0, foam = 0.4, brew = null})
+	check("nothing in it is no dish", tea.is_empty())
+
+
+func _times() -> void:
+	var secs := func(kind: String, thick: float, upto: float) -> float:
+		var d := 0.0
+		var t := 0.0
+		while d < upto and t < 900.0:
+			d = Larder.cook(kind, d, thick, 1.0, 0.25)
+			t += 0.25
+		return t
+	var thin: float = secs.call("carrot", 0.005, 1.0)
+	var thick: float = secs.call("carrot", 0.030, 1.0)
+	check("thin slices are done sooner than thick ones", thin < thick * 0.4, [thin, thick])
+	check("a carrot slice of 15 mm takes 45 seconds", absf(secs.call("carrot", 0.015, 1.0) - 45.0) < 1.0)
+	check("fish falls apart long before beef does", secs.call("carp", 0.02, 1.8) < 0.3 * secs.call("beef", 0.02, 1.8), [secs.call("carp", 0.02, 1.8), secs.call("beef", 0.02, 1.8)])
+	check("warm water cooks nothing", Larder.cook("carrot", 0.3, 0.01, Larder.boils(50.0), 10.0) == 0.3)
+	var spinach := eat(soup(2000.0, {spinach = 600.0}, {salt = 22.0}, 2.0))
+	check("spinach cooked to death is bitter", spinach.taste.bitter > 0.4, told(spinach))
+
+
+func pot() -> Item:
+	return thing("pot")
+
+
+## `it` lies in this vessel and swims
+func put_in(it: Item, v: Item) -> void:
+	it.global_position = v.global_position + Vector3(0.03, 0.22, 0.02)
+	it.linear_velocity = Vector3.ZERO
+	it.sleeping = false
+	await wait(1.2)
+
+
+func _in_the_pot() -> void:
+	var all := Morsels.at(k)
+	var liquids: Liquids = k.get_node("Liquids")
+	var carrot := thing("carrot", 0)
+	check("a raw one costs nothing", all.of(carrot).fresh() and not all.all.has(carrot.id))
+	liquids.brews[pot().id].heat = 97.0
+	await put_in(carrot, pot())
+	check("it swims", carrot.afloat and carrot.inside == pot(), [carrot.inside, carrot.global_position])
+	var before := all.of(carrot).done
+	await wait(10.0)
+	var m := all.of(carrot)
+	var want := 10.0 / Larder.time("carrot", all.thickness(carrot))
+	check("it cooks as fast as its line says", absf(m.done - before - want) < want * 0.25, [m.done - before, want])
+	check("it knows that it came out of a pot, and it is hot", m.how == "pot" and m.heat(all.now) > 60.0, [m.how, m.heat(all.now)])
+	check("some of its taste is in the soup now", m.gave > 0.0 and absf(m.gave - 0.6 * m.done) < 0.02, [m.gave, m.done])
+
+
+func _cut_in_two() -> void:
+	var all := Morsels.at(k)
+	var onion := thing("onion", 0) as Food
+	all.tell(onion, {done = 0.7, how = "coals", brown = 0.4})
+	all.season(onion, {salt = 3.0})
+	var had := onion.mass
+	var id := k.new_id()
+	var piece: Food = k.get_node("Cuts")._split(onion, Vector3.UP, 0.03, id, true, 1)
+	var a := all.of(onion)
+	var b := all.of(piece)
+	check("both halves are as well done as the whole", a.done == 0.7 and b.done == 0.7 and b.brown == 0.4 and b.how == "coals", [a.done, b.done])
+	check("each has its share of the salt", absf(a.tastes.salt + b.tastes.salt - 3.0) < 0.001 and absf(b.tastes.salt / 3.0 - piece.mass / had) < 0.03, [a.tastes.salt, b.tastes.salt, piece.mass, had])
+
+
+func _bowl() -> void:
+	var liquids: Liquids = k.get_node("Liquids")
+	var bowl := thing("bowl", 1)
+	check("an empty bowl is no dish", Dish.of(k, bowl).is_empty())
+	liquids.brews[bowl.id] = Brew.new({"broth": 260.0, "carrot": 12.0, "#carrot": 3}, 72.0)
+	var d := Dish.of(k, bowl)
+	check("a bowl of soup", d.what == "soup" and d.how == "pot" and absf(d.grams - 290.0) < 1.0 and absf(d.heat - 72.0) < 8.0, d)
+	check("the carrots are in it", d.kinds.get("carrot", 0.0) > 0.05, d.kinds)
+	for w: String in ["what", "how", "grams", "heat", "cool", "thick", "cloud", "colour", "raw", "right", "over", "burnt", "taste", "muddy", "kinds", "biggest", "bad", "parts"]:
+		if not d.has(w):
+			check("the summary has " + w, false)
+	check("its shares are one", absf(d.raw + d.right + d.over + d.burnt - 1.0) < 0.001)
+	var meat := thing("meat")
+	check("raw meat by itself", Dish.of(k, meat).bad == "raw", told(Dish.of(k, meat)))
+
+
+func _plate() -> void:
+	var a := Dish.sum({bites = [grilled("lamb", 300.0, 0.6, {salt = 3.0})]})
+	var b := Dish.sum({what = "rice", how = "pot", bites = [grilled("rice", 100.0, 0.0, {salt = 0.8})]})
+	var p := Dish.plate([b, a])
+	check("a plate is called after most of what is on it, and lists the rest", p.what == "kebab" and p.parts.size() == 2 and p.grams == 400.0, [p.what, p.grams])
+	check("its salt is the average", absf(p.taste.salt - (a.taste.salt * 0.75 + b.taste.salt * 0.25)) < 0.001)
+
+
+func _late() -> void:
+	var all := Morsels.at(k)
+	var onion := thing("onion", 1)
+	all.tell(onion, {done = 1.3, how = "pan", brown = 0.5, mix = {onion = 1.0}})
+	all.season(onion, {salt = 2.0})
+	var s: Dictionary = bytes_to_var(var_to_bytes(all.pack()))
+	all.tidy()
+	check("everything clean is raw again", all.of(onion).fresh() and all.all.is_empty())
+	all.unpack(s)
+	var m := all.of(onion)
+	check("who comes later knows the same", m.done == 1.3 and m.how == "pan" and m.brown == 0.5 and m.tastes.salt == 2.0 and m.mix.onion == 1.0, all.pack())
+	all._please_season(onion.id, {salt = 5.0})
+	check("nobody unknown can salt it", m.tastes.salt == 2.0)

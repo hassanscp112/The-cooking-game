@@ -52,7 +52,7 @@ var _loose := {}                 # vessel id -> pieces that are due to go over t
 var _drip := {}                  # id -> seconds it still drips
 var _swims := {}                 # real piece of food -> the vessel it swims in, or GONE. The same for everybody, see _go
 var _bobs := {}                  # what is no food (a knife, a ball of dough): item id -> vessel id. The physics keeps moving it
-var _given := {}                 # item id -> how much of its juice it gave away, 0..1. That is also how well done it is
+var _given := {}                 # item id -> how much of its juice it gave away, 0..1
 var _give := 0.0
 var _under := {}                 # vessel id -> how deep its lip is under the pool's water, metres
 var _runs_off := {}              # vessel id -> seconds in which it still runs off its outside
@@ -1355,9 +1355,10 @@ func _cook(dt: float) -> void:
 				_hear_juice.rpc(_swims[id], id, kind, ml)
 
 
+## the juice alone doesn't say how well done it is: Morsels does, where there is one
 func _show_done(id: int) -> void:
 	var o := kitchen.thing(id)
-	if o and o.has_method("set_cooked"):
+	if o and o.has_method("set_cooked") and Morsels.at(kitchen) == null:
 		o.call("set_cooked", _given[id])
 
 
@@ -1368,7 +1369,8 @@ func _new_piece(n: Node) -> void:
 	var story: Array = kitchen.get_node("Cuts").pack()
 	if not _given.has(n.id):                                 # a raw one is written down as well: who comes later must not guess
 		_given[n.id] = _given.get(story[-1][0], 0.0) if story and story[-1][3] == n.id else 0.0
-	n.call("set_cooked", _given[n.id])                       # the kitchen doesn't know its number yet
+	if Morsels.at(kitchen) == null:
+		n.call("set_cooked", _given[n.id])                   # the kitchen doesn't know its number yet
 
 
 @rpc("authority", "reliable", "call_remote", 5)
