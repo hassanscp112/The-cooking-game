@@ -1,23 +1,40 @@
 extends HandJob
-## Kneading the meat in the basin with both hands: aim at the meat with empty hands and keep pressing. The hands lean into it, let go, and lean
-## into the next place by themselves; your movement leads them. Lumps of fat and onion melt into the meat, and at last it is smooth and sticky.
-## A short press takes a handful out of it, rolled to a ball, for whoever of the other foods wants one: `handful(basin, where)` in a part of the
-## kitchen. Without one it takes the basin up. By its rim you take the basin always.
+## Kneading the meat in the basin, the way dough is kneaded too: keep pressing and move away and back. Going out the knuckles of both hands sink into it
+## and push it away from you, coming back the hands open, take the far edge along and lay it over; then it is turned a little. Lumps of fat and onion melt into the meat,
+## and at last it is smooth and sticky. A short press takes a handful out of it, rolled to a ball, for whoever of the other foods wants one:
+## `handful(basin, where)` in a part of the kitchen. Without one it takes the basin up. By its rim you take the basin always.
 
-const BEAT := 0.44               # seconds from one push to the next
-const MOUSE := 0.50
-const APART := 0.040
+const MOUSE := 0.55              # metres for a movement as high as the picture
+const BACK := 0.012              # coming back by this much takes the edge along
+const PUSH := 0.022              # after a push at least so long
+const STEP := 0.020              # metres from one press to the next
+const GAIN := 2.6                # the edge comes further than the hands move
+const SOLE := Vector3(0, -0.0165, 0.004)      # this spot of an open hand lies on the meat
+const KNUCKLES := Vector3(0, -0.044, -0.030)  # and here a fist goes in
+const FIST := [Vector3(0.040, -0.038, -0.028), Vector3(-0.040, -0.038, -0.028), Vector3(0, -0.032, -0.072), Vector3(0, -0.044, -0.030)]
+const OPEN := [Vector3(0.042, -0.015, -0.020), Vector3(-0.042, -0.015, -0.020), Vector3(0.020, -0.015, -0.092), Vector3(-0.020, -0.015, -0.092), Vector3(0, -0.018, 0.030)]
+
+enum { PRESS, FOLD, TURN }
 
 var _b: Basin
-var _c := Vector2.ZERO           # where the hands work, seen from the basin's middle, in the world's directions
-var _want := Vector2.ZERO
-var _t := 0.0
-var _phase := 0.0
-var _n := 0
-var _sunk := true
-var _left := Transform3D()
-var _go := Vector2.UP
+var _state := PRESS
+var _t := 0.0                    # seconds in this state
+var _want := Vector2.ZERO        # where the player wants the hands, seen from the middle of the meat, in the world's directions
+var _soft := Vector2.ZERO
+var _soft_v := Vector2.ZERO
+var _high := [0.0, 0.0]
+var _high_v := [0.0, 0.0]
+var _peak := 0.0
+var _from := INF
+var _way := Vector2.ZERO
+var _gone := 0.0                 # metres since the last press
+var _pull := 0.0
+var _share := 0.0
+var _pose_ := [Transform3D(), Transform3D()]
+var _over := false               # let go: it only finishes the fold
+var _take := false
 var _began := Vector3.ZERO
+var _since := 0.0                # seconds since you pressed
 
 
 func _butcher() -> Butcher:
@@ -27,6 +44,10 @@ func _butcher() -> Butcher:
 
 func title() -> String:
 	return "knead"
+
+
+func motion() -> String:
+	return "fro"
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -39,13 +60,24 @@ func fits(held: Item, hit: Dictionary) -> Item:
 func begin(on: Item, at: Vector3) -> void:
 	_b = on
 	_began = at
+	_since = 0.0
 	var q := at - _b.global_position
-	_c = Vector2(q.x, q.z).limit_length(0.05)
-	_want = _c
+	_want = Vector2(q.x, q.z).limit_length(0.03)
+	_soft = _want
+	_soft_v = Vector2.ZERO
+	_over = false
+	for k in 2:
+		_high[k] = _b.global_position.y + _b.mound.peak() + 0.05
+		_high_v[k] = 0.0
+	_go(PRESS)
+
+
+func _go(to: int) -> void:
+	_state = to
 	_t = 0.0
-	_n = 0
-	_phase = 0.0
-	_sunk = false
+	_peak = 0.0
+	_from = INF
+	_gone = -0.01                                            # the first press comes when they have sunk in
 
 
 func work_at() -> Vector3:
@@ -53,76 +85,193 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.20
+	return 0.12
 
 
 func low() -> float:
-	return 0.10
+	return 0.12
+
+
+## a way in the world, seen from above, in the meat's own space
+func _in(way: Vector2) -> Vector2:
+	var q := (_b.global_basis * _b.mound.settled()).inverse() * Vector3(way.x, 0, way.y)
+	return Vector2(q.x, q.z)
+
+
+func _reach(way: Vector2) -> float:
+	return _b.mound.far_out(_in(way).normalized())
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
+	_since += dt
 	var h := f.hand()
-	if not is_instance_valid(_b) or not _b.holders.is_empty():
+	if not is_instance_valid(_b) or not _b.holders.is_empty() or _b.mix.grams() < 20.0:
 		h.push = 0.0
 		h.mood = "rest"
 		return h.aim
 	_t += dt
 	h.reach_to = null
 	h.squeeze = 0.0
-	h.mood = "press"
 	var by := f.cook.facing() * Vector3(drag.x, 0, drag.y) * MOUSE
-	_want = (_want + Vector2(by.x, by.z)).limit_length(0.072)
-	_c = _c.lerp(_want, 1.0 - exp(-12.0 * dt))
-	_phase += dt / BEAT
-	if _phase >= 1.0:
-		_phase = fmod(_phase, 1.0)
-		_n += 1
-		_sunk = false
-	var firm := smoothstep(0.18, 0.55, _phase) * (1.0 - smoothstep(0.72, 1.0, _phase))
-	h.push = firm
-	var ahead := f.cook.facing() * Vector3.FORWARD
-	_go = Vector2(ahead.x, ahead.z).normalized().rotated(sin(_n * 1.7) * 0.7)
-	# every push goes in a little further round, so that all of it gets its turn
-	var p := (_c + Vector2.from_angle(_n * 2.2) * 0.030 - _go * 0.018 + _go * 0.036 * smoothstep(0.2, 0.7, _phase)).limit_length(0.082)
-	if _phase > 0.5 and not _sunk:
-		_sunk = true
-		var inv := _b.global_basis.inverse()
-		var a := inv * Vector3(p.x, 0, p.y)
-		var w := inv * Vector3(_go.x, 0, _go.y)
-		_butcher().knead(_b, Vector2(a.x, a.z), Vector2(w.x, w.z))
-		Sfx.buzz(12)
-	var out: Array[Transform3D] = []
-	var across := f.cook.facing().x
-	for side: float in [1.0, -1.0]:
-		var q := _b.global_position + Vector3(p.x, 0, p.y) + across * APART * side
-		var own := _b.to_local(q)
-		q.y = _b.global_position.y + _b.mound.top(Vector2(own.x, own.z))
-		var arm := f._arm(q, side)
-		var z := (Vector3(arm.x, 0, arm.z).normalized() + across * side * 0.22 + Vector3.UP * 0.55).normalized()        # over the rim, so the wrists come from above
-		var y := Vector3.UP + ahead * 0.5
-		y = (y - z * y.dot(z)).normalized()
-		out.append(Transform3D(Basis(y.cross(z), y, z), q + z * 0.034 + Vector3.UP * lerpf(0.046, 0.010, firm)))
-	_left = out[1]
-	return out[0]
+	_want += Vector2(by.x, by.z)
+	match _state:
+		PRESS:
+			_press(dt, h)
+		FOLD:
+			_fold(dt, h, Vector2(by.x, by.z))
+		TURN:
+			_turn(h)
+	return _pose_[0]
 
 
 func left(_dt: float) -> Variant:
-	if _t < 0.18:                                    # perhaps only a click
+	if _since < 0.18:                                # perhaps only a click
 		return null
 	var o := f.other()
-	o.mood = "press"
+	o.mood = f.hand().mood
 	o.push = f.hand().push
 	o.reach_to = null
-	return _left
+	return _pose_[1]
 
 
-var _take := false
+func _press(dt: float, h: Hand) -> void:
+	var firm := smoothstep(0.10, 0.30, _t)
+	h.mood = "fist"
+	h.push = maxf(0.06, firm)
+	var far := _want.length()
+	if far > 0.004:
+		var edge := maxf(0.022, _reach(_want) * 0.60)
+		_want = _want.limit_length(edge)
+		far = _want.length()
+		if far > _peak:
+			_peak = far
+			_way = _want / far
+		elif _peak - _want.dot(_way) > BACK and _t > 0.12:
+			if _peak - _from > PUSH or _peak > edge * 0.75:
+				_begin_fold()
+				return
+			_peak = far
+			_from = far
+		_from = minf(_from, far)
+	var was := _soft
+	var a := Glide.ease_to(_soft.x, _soft_v.x, _want.x, 0.09, dt)
+	var b := Glide.ease_to(_soft.y, _soft_v.y, _want.y, 0.09, dt)
+	_soft = Vector2(a.x, b.x)
+	_soft_v = Vector2(a.y, b.y)
+	_gone += _soft.distance_to(was) + (dt * 0.1 if _gone < 0.0 else 0.0)
+	var across3 := f.cook.facing().x
+	var across := Vector2(across3.x, across3.z).normalized()
+	var apart := clampf(_reach(across) * 0.62, 0.034, 0.054)
+	if firm > 0.7 and _gone > 0.0:
+		var way := (_soft_v.normalized() if _soft_v.length() > 0.03 else Vector2.ZERO)
+		_gone = -STEP
+		_butcher().knead(_b, _in(_soft), _in(way), _in(across) * apart)
+		Sfx.buzz(12)
+	for k in 2:
+		var side := 1.0 if k == 0 else -1.0
+		var q := _b.global_position + Vector3(_soft.x, 0, _soft.y) + across3 * apart * side
+		var o := _in(Vector2(q.x - _b.global_position.x, q.z - _b.global_position.z))
+		var ground := _b.global_position.y + _b.mound._ground(o)
+		var top := _b.global_position.y + _b.mound.top(o)
+		var e := Glide.ease_to(_high[k], _high_v[k], lerpf(top + 0.030, ground + maxf(0.010, (top - ground) * 0.36), firm), 0.07, dt)
+		_high[k] = e.x
+		_high_v[k] = e.y
+		q.y = _high[k]
+		var z := (_wrist(q, side) + Vector3.UP * 0.30).normalized()      # they come over the rim
+		var y := Vector3.UP + across3 * side * 0.12
+		y = (y - z * y.dot(z)).normalized()
+		var g := Basis(y.cross(z), y, z)
+		_pose_[k] = _inside(Transform3D(g, q - g * KNUCKLES), FIST)
+
+
+## Which way the wrist lies from the hand, seen from above. Your head is right over the bowl, so the arms come from the sides; the hands still point ahead
+func _wrist(p: Vector3, side: float) -> Vector3:
+	var arm := f._arm(p, side)
+	return (Vector3(arm.x, 0, arm.z).normalized() * 0.55 + f.cook.facing().z).normalized()
+
+
+## lifted until no part of the hand is in the wood
+func _inside(t: Transform3D, points: Array) -> Transform3D:
+	var up := 0.0
+	for p: Vector3 in points:
+		var q := t * p - _b.global_position
+		var far := Vector2(q.x, q.z).length()
+		var wood := _b.mound._ground(Vector2(q.x, q.z)) if far < 0.152 else 0.084 * (1.0 - smoothstep(0.17, 0.19, far))
+		up = maxf(up, wood + 0.002 - q.y)
+	t.origin.y += up
+	return t
+
+
+func _begin_fold() -> void:
+	var ahead := f.cook.facing() * Vector3.FORWARD
+	_way = (_way + Vector2(ahead.x, ahead.z).normalized() * 0.7).normalized()
+	_butcher().take_edge(_b, _in(_way))
+	_go(FOLD)
+	_pull = 0.0
+	_share = 0.0
+
+
+func _fold(dt: float, h: Hand, by: Vector2) -> void:
+	h.mood = "steady"
+	h.push = 0.0
+	var m := _b.mound
+	if not m.folding():
+		_go(TURN)
+		return
+	_pull = maxf(_pull, _pull - by.dot(_way)) + dt * (0.25 if _over else 0.05)      # it follows you, and never stops half way
+	var goal := clampf(_pull * GAIN / maxf(0.02, 2.0 * (float(m._bend.far) - float(m._bend.to))), 0.0, 1.0)
+	_share = move_toward(_share, goal, dt / 0.26) * smoothstep(0.0, 0.10, _t)
+	m.fold_to(_share)
+	var e := m.held_edge()
+	var own := _b.global_transform * Transform3D(m.settled())
+	var p := own * e
+	var across := f.cook.facing().x
+	for k in 2:
+		var side := 1.0 if k == 0 else -1.0
+		var q := p + across * 0.040 * side
+		var z := _wrist(q, side)
+		var y := (Vector3.UP - z * lerpf(0.75, -0.55, _share)).normalized()        # fingers reach down behind the edge, and at the end the palms are on it
+		z = (z - y * z.dot(y)).normalized()
+		_pose_[k] = _inside(Transform3D(Basis(y.cross(z), y, z), q + z * 0.072 + y * 0.018), OPEN)
+	if _share > 0.97:
+		_butcher().lay_edge(_b)
+		_go(TURN)
+
+
+## both hands turn it a little on the spot
+func _turn(h: Hand) -> void:
+	h.mood = "press"
+	h.push = 0.0
+	var turned := smoothstep(0.0, 0.30, _t) * 0.55 - 0.15
+	var r := clampf(_reach(Vector2.RIGHT), 0.04, 0.10)
+	var across := f.cook.facing().x
+	for k in 2:
+		var side := 1.0 if k == 0 else -1.0
+		var q := _b.global_position + across.rotated(Vector3.UP, turned) * (r * 0.96) * side + Vector3.UP * (_b.mound.peak() * 0.52 + 0.008)
+		var z := (_wrist(q, side) + Vector3.UP * 0.35).normalized()
+		var y := Vector3.UP + across * side * 1.3
+		y = (y - z * y.dot(z)).normalized()
+		var g := Basis(y.cross(z), y, z)
+		_pose_[k] = _inside(Transform3D(g, q - g * SOLE), OPEN)
+		_high[k] = q.y
+		_high_v[k] = 0.0
+	_want = _want.limit_length(0.03)
+	_soft = _want
+	_soft_v = Vector2.ZERO
+	if _t > 0.30 and not _over:
+		_go(PRESS)
 
 
 func end(moved: float, seconds: float) -> void:
 	_take = seconds < 0.22 and moved < 0.03
+	_over = true
 	f.hand().push = 0.0
-	f.hand().mood = "rest"
+	if _state != FOLD:
+		f.hand().mood = "rest"
+
+
+func busy() -> bool:
+	return is_instance_valid(_b) and _over and (_state == FOLD or _state == TURN and _t < 0.2) and _b.holders.is_empty()
 
 
 func grabs() -> Item:
@@ -134,7 +283,3 @@ func grabs() -> Item:
 			if some:
 				return some
 	return _b
-
-
-func motion() -> String:
-	return "fro"

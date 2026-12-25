@@ -137,6 +137,10 @@ def tube(line, r, k=6):
 
 
 LEGS = [tube([(lx * 1.22, -4, lz * 1.22), (lx * 1.12, 28, lz * 1.12), (lx, 63, lz)], (4.1, 4.7, 5.6), 9) for lx, lz in ((-20, 20), (21, 16), (2, -24))]
+RACK = []                                                                                  # two irons on the shelf's front hold three skewers, one above the other
+for _x in (-15.5, 15.5):
+    RACK.append(tube([(_x, SHELF - 1.9, -34.2), (_x, 104.4, -34.2)], .38, 5))
+    RACK += [tube([(_x, h, -34.2), (_x, h - .1, -32.6), (_x, h + .9, -31.9)], .3, 5) for h in (95.4, 98.8, 102.2)]
 CROOK = [HOOK + [0, SHELF - .2, 0], HOOK + [0, 141, 0]] + [HOOK + [0, 141 + 8.5 * math.sin(w), 8.5 - 8.5 * math.cos(w)] for w in np.linspace(.4, math.pi + .35, 9)]
 CROOK[-1] = np.append(CROOK[-1][:2], LAMP[2] + .5)
 
@@ -202,6 +206,8 @@ def paint_block(at):
     c = np.where(shelf[:, None], plank.at(x / 60 + (z < -49) * .37, z / 34) * .95, c)
     hook = (np.hypot(x - HOOK[0], np.where(y > 141, 0, z - HOOK[2])) < 1.7) & (y > SHELF - .1)
     c = np.where(hook[:, None], iron.at(x / 9, (y + z) / 14) * .95, c)
+    rack = (np.abs(np.abs(x) - 15.5) < .7) & (y > SHELF - 2.4) & (z > -34.75) & (z < -31.4)
+    c = np.where(rack[:, None], iron.at(x / 9, (y + z) / 14) * .95, c)
     c = c * (.72 + .56 * N1.fbm(p, .11, 4))[:, None]
     c = mix(c, c * .45, step(16, 0, y) * .8)                                                  # mud
     return c * (.30 + .70 * np.clip(ao, 0, 1))[:, None]
@@ -243,7 +249,7 @@ def shape(f, lo, hi, cell, tris):
 
 
 every = lambda p: np.min([block(p)] + [box(p, c, h, 0.) for c, h in BOARDS], 0)
-a = solid('Block', [trunk()] + LEGS + [crate(c, np.array(h)) for c, h in BOARDS] + [tube(CROOK, .6)], (0, 0), 448, paint_block, every, 6.)
+a = solid('Block', [trunk()] + LEGS + [crate(c, np.array(h)) for c, h in BOARDS] + [tube(CROOK, .6)] + RACK, (0, 0), 448, paint_block, every, 6.)
 b = solid('Lamp', [shape(lamp, LAMP - [6, 4, 6], LAMP + [6, 11, 9], .18, 380)], (448, 448), 64, paint_lamp, lamp, 1.5)
 glb.add('Block', np.concatenate([a[0], b[0]]) * .01, np.concatenate([a[1], b[1]]), np.concatenate([a[2], b[2]]), np.concatenate([a[3], b[3] + len(a[0])]), mat)
 glb.save(os.path.join(OUT, 'block.glb'))

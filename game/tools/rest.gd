@@ -38,8 +38,9 @@ static func home(kind: String) -> Transform3D:
 	return plank * Transform3D(turn, Vector3(p.x, high * cos(tip), BUTT + float(p.butt)))
 
 
+## (a knife that lives somewhere else, as the one at the butcher's block, has the meta "elsewhere")
 static func belongs(it: Item) -> bool:
-	return it != null and PLACES.has(it.kind)
+	return it != null and PLACES.has(it.kind) and not it.has_meta("elsewhere")
 
 
 func _ready() -> void:

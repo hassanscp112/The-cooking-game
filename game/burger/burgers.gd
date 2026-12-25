@@ -6,6 +6,8 @@ extends Node3D
 const FIRST := 36100             # numbers nobody else gives away: the manqal's end below them
 const OVER := Vector3(-0.190, Manqal.RIM + 0.0085, 0.0)      # where the plate lies, seen from the middle of the manqal: over four of its eight places
 
+const UNDER := 0b1111
+
 enum { PLATE, SMASHER }
 
 var kitchen: Kitchen
@@ -28,8 +30,27 @@ func _bring() -> void:
 		return
 	plate = kitchen.make("iron_plate", FIRST + PLATE, m.global_transform * Transform3D(Basis(), OVER))
 	plate.shelve(true)
-	m.covered |= 0b1111                                       # no skewer with meat goes under it
+	m.covered |= UNDER                                        # no skewer with meat goes under it
 	kitchen.make("smasher", FIRST + SMASHER, plate.global_transform * Transform3D(Basis(Vector3.UP, 0.7), Vector3(-0.098, 0.0056, 0.098)))      # it waits at the edge of the plate, where one sees it
+
+
+## a cart may lose all this again, see kitchen.drop_part()
+func _exit_tree() -> void:
+	var m := manqal() if kitchen else null
+	if m:
+		m.covered &= ~UNDER
+
+
+## The plate comes and goes with the manqal: on a new cart travelers bring that one first
+func _stands() -> void:
+	var there := manqal() != null
+	if there and not is_instance_valid(plate):
+		_bring()
+	elif not there and is_instance_valid(plate):
+		for n: int in [PLATE, SMASHER]:
+			var it := kitchen.thing(FIRST + n)
+			if it:
+				kitchen.vanish(it)
 
 
 func manqal() -> Manqal:
@@ -94,6 +115,7 @@ func lies(p: Item) -> Array:
 
 
 func _process(dt: float) -> void:
+	_stands()
 	for it in kitchen.items:
 		if it is Patty:
 			var at := lies(it)

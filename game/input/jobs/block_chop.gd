@@ -99,8 +99,8 @@ func _next() -> Vector3:
 	var best := Vector3.INF
 	var far := 0.20
 	for it in f.cook.kitchen.items:
-		if it is Food and it.volume() > Butcher.BIT and _part().butcher.choppable(it) and _small(it):
-			var d := Vector2(it.global_position.x - _at.x, it.global_position.z - _at.z).length()
+		if it is Food and _part().butcher.choppable(it) and _small(it):
+			var d := Vector2(it.global_position.x - _at.x, it.global_position.z - _at.z).length() + (0.0 if it.volume() > Butcher.BIT else 0.08)      # crumbs last
 			if d < far:
 				far = d
 				best = Vector3(it.global_position.x, _at.y, it.global_position.z)
@@ -189,7 +189,8 @@ func _edge() -> Array:
 func _under(big: bool) -> Array[Food]:
 	var out: Array[Food] = []
 	var e := _edge()
-	for y: float in [0.003, 0.012, 0.026, 0.044, 0.064]:         # also what lies on top of the heap
+	for i in 14:                                               # also a thin slice that lies on top of the heap
+		var y := 0.003 + 0.0055 * i
 		for it: Food in f.cook.kitchen.get_node("Cuts")._under(e[0] + Vector3.UP * y, e[1] + Vector3.UP * y):
 			if not it in out and _part().butcher.choppable(it) and (it.volume() > Butcher.BITE) == big:
 				out.append(it)
