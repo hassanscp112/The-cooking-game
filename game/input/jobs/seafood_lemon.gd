@@ -83,7 +83,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	# its cut face looks down
 	var face := cut_face(it)
 	var g: Vector3 = it.global_basis.orthonormalized() * face
-	var b := Basis(Quaternion(g, (Vector3.DOWN + f.cook.facing() * Vector3(-0.85, 0, -0.25)).normalized())) * it.global_basis.orthonormalized() 
+	var b := Basis(Quaternion(g, (Vector3.DOWN + f.cook.facing() * Vector3(-0.85, 0, -0.25)).normalized())) * it.global_basis.orthonormalized()
 	return Transform3D(b, on + f.cook.facing() * Vector3(0.070, 0, 0.018) + Vector3.UP * (HIGH - 0.012 * _press + 0.004 * sin(_t * 23.0) * _press) - b * it.heart())
 
 
