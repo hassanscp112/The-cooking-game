@@ -86,14 +86,7 @@ class Stand:
 		var g := shown()
 		var across := f.cook.facing().inverse() * g.basis.x
 		var rim := g * Vector3(signf(across.x) * side * RIM, TALL - 0.02, 0.012)
-		var mid := g * Vector3(0, TALL - 0.02, 0.012)
-		var away := (rim - mid).normalized()
-		var z := (f._arm(rim, side).normalized() + g.basis.y * 0.15).normalized()       # from the fingers to the wrist
-		var y := (away - z * away.dot(z)).normalized()                                 # the back of the hand looks away from the ring
-		if absf(away.dot(z)) > 0.9:
-			var x := f.cook.facing().x * side
-			y = (x - z * x.dot(z)).normalized()
-		return Transform3D(Basis(y.cross(z), y, z), rim + y * 0.016 + z * 0.050)
+		return f.cook.hands[0 if side > 0.0 else 1].clasp(rim, g.basis.y, 0.011)
 
 
 func _ready() -> void:
