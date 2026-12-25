@@ -15,6 +15,9 @@ const float FLAKE = 0.009;                                            // and g 1
 uniform sampler2D high : filter_linear, repeat_disable;             // r: puffs of meat, g: flakes, crust and blisters, b: where it chars first
 uniform sampler2D fire : filter_linear, repeat_disable;             // r: brown / 1.25, g: wet, b: done / 2, a: eaten
 
+uniform sampler2D coat : filter_linear, repeat_disable;             // the sauce, see coat.gd. Upper half r, g, b and millimetres / 8, lower half r: dried / 2, g: pulpy
+uniform float coated = 0.0;
+
 float wide_at(float t) {
 	float k = clamp(t, 0.0, 1.0) * 15.0;
 	int i = int(min(k, 14.0));
@@ -36,12 +39,18 @@ void curled(inout vec3 q, inout vec3 n, float curl) {
 	n = normalize(n - vec3(curl * 0.20 * far, 0.0, 0.0) * n.y);
 }
 
+// the same place on the map of the sauce
+vec2 on_coat(vec2 at) {
+	return vec2(at.x, clamp((at.y - 0.5) * 2.0 * high_at(at.x) / 0.330 + 0.5, 0.008, 0.992) * 0.5);
+}
+
 // `at`: a place on the pictures of the open fish. How high its meat stands there, metres
 float stands(vec2 at) {
 	vec4 f = textureLod(fire, vec2(clamp(at.x, 0.021, 0.979), clamp(at.y, 0.042, 0.968) * 0.5), 0.0);
 	vec3 h = textureLod(high, at, 0.0).rgb;
 	float cooked = smoothstep(0.12, 0.50, f.b);
-	return (h.r * PUFF * (0.30 + 0.70 * cooked) + h.g * FLAKE * (0.10 + 0.90 * cooked)) * (1.0 - f.a);
+	float sauce = coated > 0.5 ? textureLod(coat, on_coat(at), 0.0).a * 0.008 : 0.0;
+	return (h.r * PUFF * (0.30 + 0.70 * cooked) + h.g * (FLAKE * (0.10 + 0.90 * cooked) * (1.0 - smoothstep(0.0008, 0.0040, sauce) * 0.75)) + sauce) * (1.0 - f.a);
 }
 
 // Its meat puffs up, and its edge gets ragged. `u`: the UV of the point, p: where it lies in the open fish

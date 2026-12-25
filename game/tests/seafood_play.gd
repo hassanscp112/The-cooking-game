@@ -2,6 +2,7 @@ extends "res://tests/play.gd"
 ## Plays like play.gd, and knows a few words more about fish:
 ##   stand N FAR DEGREES    an open, flat, seasoned carp stands on stakes N (0, 1, 2)
 ##   carp X Y Z             an open flat carp lies there
+##   coat KIND [TOOL]      every open carp has this sauce on it
 ##   rings                  how the three rings are
 ##   season N               turmeric, salt and tamarind on it
 ##   haste X                the fire works so many times faster
@@ -25,6 +26,20 @@ func _do(c: String) -> void:
 		"carp":
 			var it := main.kitchen.make("carp_open", main.kitchen.new_id(), Transform3D(Basis(), Vector3(float(w[1]), float(w[2]), float(w[3])))) as Carp
 			it.pressed = 1.0
+		"coat":                                                  # coat KIND: it is all covered, as if somebody had taken their time
+			for it in main.kitchen.items:
+				if it is Carp and it.opened():
+					var k: Dictionary = Brew.KINDS[w[1]]
+					var tool: Dictionary = Cards.all[w[2] if w.size() > 2 else "sauce_spoon"]
+					for j in 6:
+						var x := (j + 0.5) / 6.0 * 2.0 - 1.0
+						var last := Vector2(x * Carp.along(Carp.HIGH, 0.03), 0.01)
+						for i in 14:
+							var y := (i + 1.0) / 15.0
+							var p := Vector2(x * Carp.along(Carp.HIGH, y) * 0.95 + 0.006 * sin(i * 1.7 + j), y * Coat.LONG)
+							it.coated().stroke(last, p, float(tool.coat) * 2.0 * float(tool.wide) * last.distance_to(p) * 1000.0 * 0.85, k.colour, k.get("pulp", 0.0), tool.wide, 0.0 if tool.has("scoops") else 1.0)
+							last = p
+					it.changed = true
 		"rings":
 			for s in _sea().stands:
 				print("RING far %.2f turn %.2f peek %.2f fish %s job %s" % [s.far, s.turn, s.peek, s.id, main.kitchen.my_cook().hands[0].mood])

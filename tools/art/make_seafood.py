@@ -219,7 +219,7 @@ def paint_bunch(p, n):
 v, t = mesh(bunch, (-5, -4, -16), (5, 4, 13), .34, 420)
 finish('Brush', v, t, (0, 256, 208, 256), paint_bunch, bunch, 2., 1.05)
 
-# ------------------------------------------------------------ the tamarind bowl, already half full
+# ------------------------------------------------------------ the bowl for a sauce
 clay = S('clay_fired-pot', .75, .82, (1.02, .95, .86), crop=(.02, .70, .98, .98))
 
 
@@ -229,7 +229,7 @@ def bowl(p):
     wall = 4.3 + 2.9 * np.sqrt(np.clip(y / 5.2, 0, 1))
     d = smax((r - wall) * .85, np.abs(y - 2.6) - 2.6, .7)
     d = smin(d, np.hypot(r - 7.0, y - 5.1) - .62, .4)
-    inn = smax((r - (wall - 1.0)) * .85, 3.55 - y, .15)
+    inn = smax((r - (wall - 1.0)) * .85, 1.0 - y, .4)
     return smax(d, -inn, .25)
 
 
@@ -238,14 +238,97 @@ def paint_bowl(p, n):
     r = np.hypot(p[:, 0], p[:, 2])
     c = clay.at(a / 6.283 * 2, p[:, 1] / 9 + r / 14)
     c = mix(c, c * [.62, .55, .50], step(5.0, 5.5, p[:, 1]))                                        # a dark glazed lip
-    sauce = step(.5, .8, n[:, 1]) * step(6.1, 5.9, r) * step(5., 4.4, p[:, 1])
-    dark = np.array([.215, .090, .040]) * (.80 + .45 * soft(p, .55))[:, None]
-    dark = mix(dark, np.array([.46, .24, .12]), step(.70, .78, fine(p, .9)) * .5)                   # light sits on it in spots
-    return mix(c, dark, sauce)
+    return mix(c, c * .74, step(6.2, 5.6, r) * step(5.0, 4.0, p[:, 1]) * step(-.2, .3, n[:, 1]) * .6)
 
 
 v, t = mesh(bowl, (-8.4, -.6, -8.4), (8.4, 6.4, 8.4), .34, 300)
-finish('Tamarind', v, t, (208, 256, 176, 160), paint_bowl, bowl, 2.4, 1.05)
+finish('Bowl', v, t, (208, 256, 176, 160), paint_bowl, bowl, 2.4, 1.05)
+
+# ------------------------------------------------------------ a clay pot with two ears for the cooked sauce
+def pot(p):
+    r = np.hypot(p[..., 0], p[..., 2])
+    y = p[..., 1]
+    wall = np.interp(y, [0, 1.2, 3.6, 6.6, 8.6, 9.4], [6.6, 7.9, 9.3, 9.2, 8.3, 8.5])
+    d = smax((r - wall) * .9, np.abs(y - 4.7) - 4.7, .7)
+    d = smin(d, np.hypot(r - 8.5, y - 9.2) - .62, .4)
+    for s in (-1, 1):
+        d = smin(d, bent(p, [(s * 8.4, 7.9, -2.3), (s * 10.9, 7.6, -1.5), (s * 10.9, 7.6, 1.5), (s * 8.4, 7.9, 2.3)], [.85, .72, .72, .85]), .5)
+    inn = smax((r - (wall - 1.05)) * .9, 1.1 - y, .5)
+    return smax(d, -inn, .25)
+
+
+def paint_pot(p, n):
+    a = np.arctan2(p[:, 2], p[:, 0])
+    r = np.hypot(p[:, 0], p[:, 2])
+    c = clay.at(a / 6.283 * 2 + .3, p[:, 1] / 13 + r / 20) * [1.06, .98, .92]
+    c = mix(c, c * [.36, .31, .30], step(3.6, .2, p[:, 1] + 2.2 * (soft(p, .2) - .5)))                      # black from the coals
+    glaze_ = step(6.4, 7.0, p[:, 1] + .9 * np.sin(a * 5.) * .5 + 1.1 * (soft(p, .35) - .5))
+    c = mix(c, c * [.70, .52, .40], glaze_ * .8)
+    return mix(c, c * .6, step(7.6, 6.8, r) * step(8.6, 6., p[:, 1]) * .5)
+
+
+v, t = mesh(pot, (-12.4, -.6, -9.8), (12.4, 10.6, 9.8), .42, 380)
+finish('Sauce_Pot', v, t, (512, 384, 128, 128), paint_pot, pot, 3., 1.05)
+
+# ------------------------------------------------------------ a wooden spoon with a wide flat bowl, -z the bowl, +z the hand
+spoon_wood = S('wood_oiled-worn-table', .95, 1.1, (1.10, .98, .80))
+
+
+def spoon(p):
+    q = p - np.array([0, 0, -9.5])
+    d = ellipsoid(q, (0, 0, 0), (3.3, 1.15, 4.5))
+    d = smax(d, q[..., 1] - .30, .2)
+    d = smax(d, -ellipsoid(q, (0, 1.0, 0), (2.9, 1.45, 4.0)), .25)
+    return smin(d, bent(p, [(0, -.35, -5.6), (0, .7, -1.), (0, 1.7, 14.)], [.72, .62, .82]), .7)
+
+
+def paint_spoon(p, n):
+    c = spoon_wood.at(p[:, 0] / 12 + .5, p[:, 2] / 34 + .5)
+    return mix(c, c * [.62, .44, .36], step(-4.6, -7.5, p[:, 2] + 1.6 * (soft(p, .5) - .5)) * .75)          # years of sauce
+
+
+v, t = mesh(spoon, (-4.4, -2.4, -15), (4.4, 3.4, 16), .34, 260)
+finish('Sauce_Spoon', v, t, (640, 384, 128, 128), paint_spoon, spoon, 1.6, 1.05)
+
+
+# ------------------------------------------------------------ pulp.png: what a thick sauce is made of. Tiles. r how light, g pale slivers of onion, b green flecks, a how high it stands
+def pulp():
+    m = 128
+    q = np.random.default_rng(21)
+    Y, X = np.mgrid[:m, :m].astype(float)
+
+    def wrapped(cy, cx):
+        return (Y - cy + m / 2) % m - m / 2, (X - cx + m / 2) % m - m / 2
+
+    def cloud(s):
+        z = ndimage.gaussian_filter(q.normal(size=(m, m)), s, mode='wrap')
+        return z / z.std()
+    base = np.clip(.42 + .13 * cloud(2.2) + .13 * cloud(6.) + .05 * cloud(.9), 0, 1)
+    high = np.clip(.42 + .20 * cloud(3.4) + .10 * cloud(1.5), 0, 1)
+    onion, green = np.zeros((m, m)), np.zeros((m, m))
+    for i in range(30):                                                                            # bent slivers
+        dy, dx = wrapped(q.uniform(0, m), q.uniform(0, m))
+        a, l, w = q.uniform(0, np.pi), q.uniform(6, 13), q.uniform(1.9, 3.2)
+        u, v_ = dx * np.cos(a) + dy * np.sin(a), -dx * np.sin(a) + dy * np.cos(a)
+        v_ = v_ - .040 * u * u * q.choice([-1, 1])
+        onion = np.maximum(onion, np.clip(1.35 - np.hypot(u / l, v_ / w), 0, 1))
+    for i in range(20):                                                                            # lumps of tomato
+        dy, dx = wrapped(q.uniform(0, m), q.uniform(0, m))
+        k = np.clip(1 - np.hypot(dx, dy * q.uniform(.7, 1.2)) / q.uniform(6, 11), 0, 1) ** .6
+        high = np.clip(high + .38 * k, 0, 1)
+        base = np.clip(base + .20 * k, 0, 1)
+    for i in range(26):
+        dy, dx = wrapped(q.uniform(0, m), q.uniform(0, m))
+        a = q.uniform(0, np.pi)
+        u, v_ = dx * np.cos(a) + dy * np.sin(a), -dx * np.sin(a) + dy * np.cos(a)
+        green = np.maximum(green, np.clip(1.4 - np.hypot(u / q.uniform(2.2, 4.5), v_ / q.uniform(1.2, 2.0)), 0, 1))
+    onion = np.clip(onion * 1.6, 0, 1)
+    high = np.clip(high + .30 * onion + .12 * green, 0, 1)
+    return np.stack([base, onion, np.clip(green * 1.5, 0, 1), high], -1)
+
+
+from PIL import Image  # noqa: E402
+Image.fromarray((pulp() * 255).round().astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'pulp.png'))
 
 # ------------------------------------------------------------ the big tray, cut out of one board, worn pale where the knife went
 board = S('wood_oiled-worn-table', .80, 1.35, (1.05, .98, .84))
@@ -296,18 +379,18 @@ def eating():
         V.extend([(x, y, z) for x, z in ring] + [(np.mean([x for x, _ in ring]), y, np.mean([z for _, z in ring]))])
         n = len(ring)
         T.extend([(k0 + j, k0 + n, k0 + (j + 1) % n) if y > 57 else (k0 + j, k0 + (j + 1) % n, k0 + n) for j in range(n)])
-    xs = np.array([-36.6, -24, -10, 5, 20, 36.4])
-    far = [(x, 27.4 + .9 * np.sin(x * .13 + .6) + .6 * np.sin(x * .31 + 2.)) for x in xs]
-    near = [(x, -27. - .9 * np.sin(x * .11 + 3.) - .6 * np.sin(x * .27)) for x in xs]
+    xs = np.array([-55.4, -40, -22, -6, 11, 27, 42, 55.2])
+    far = [(x, 25.6 + .9 * np.sin(x * .13 + .6) + .6 * np.sin(x * .31 + 2.)) for x in xs]
+    near = [(x, -25.2 - .9 * np.sin(x * .11 + 3.) - .6 * np.sin(x * .27)) for x in xs]
     grow = lambda e, g: [(x, z + np.sign(z) * g) for x, z in e]
     lid([*near, *far[::-1]], 62.)
     lid([*grow(near, .4), *grow(far, .4)[::-1]], 56.)
     for e in (far[::-1], near):
         face([(x, 62., z) for x, z in e], [(x, 59.4, z) for x, z in grow(e, 1.9)], [(x, 56., z) for x, z in grow(e, .4)])
-    for x, e0, e1 in ((-36.6, far[0], near[0]), (36.4, near[-1], far[-1])):
+    for x, e0, e1 in ((-55.4, far[0], near[0]), (55.2, near[-1], far[-1])):
         face([(x, 62., e0[1]), (x, 62., e1[1])], [(x, 56., e0[1] + .4 * np.sign(e0[1])), (x, 56., e1[1] + .4 * np.sign(e1[1]))])
     for s in (-1, 1):
-        ring = lambda y, r: [(s * 20 + np.cos(a) * r * (1 + .07 * np.sin(a * 3 + s)), y, s * -1.5 + np.sin(a) * r * 1.3) for a in np.linspace(0, -2 * np.pi, 10)]
+        ring = lambda y, r: [(s * 35 + np.cos(a) * r * (1 + .07 * np.sin(a * 3 + s)), y, s * -1.5 + np.sin(a) * r * 1.3) for a in np.linspace(0, -2 * np.pi, 10)]
         face(ring(56.2, 8.7), ring(8, 9.3), ring(-8, 11.))
     return np.array(V, float), np.array(T, int)
 
@@ -315,16 +398,16 @@ def eating():
 def paint_eating(p, n):
     top = step(.8, .9, n[:, 1]) * (p[:, 1] > 60)
     c = rind.at(p[:, 0] / 46 + .1, p[:, 1] / 40 + np.abs(p[:, 2]) / 60)
-    end = (np.abs(n[:, 0]) > .95) * (p[:, 1] > 55.5) * (np.abs(p[:, 0]) > 36)
+    end = (np.abs(n[:, 0]) > .95) * (p[:, 1] > 55.5) * (np.abs(p[:, 0]) > 54.8)
     c = mix(c, endgrain.at(p[:, 2] / 60 + .5, p[:, 1] / 12), end * 1.)
-    w = plank.at(p[:, 2] / 40 + .3, p[:, 0] / 74 + .5)
-    ring = np.abs(np.hypot(p[:, 0] + 24, p[:, 2] - 16) - 3.9)                                           # a wet cup once stood here
+    w = plank.at(p[:, 2] / 40 + .3, p[:, 0] / 112 + .5)
+    ring = np.abs(np.hypot(p[:, 0] - 46, p[:, 2] - 14) - 3.9)                                           # a wet cup once stood here
     w = mix(w, w * .60, step(.8, .3, ring) * step(.35, .6, soft(p, .3)) * .8)
     w = mix(w, w * [.66, .56, .46], step(.55, .8, soft(p, .10)) * .7)                                   # and fat went into the wood
-    w = mix(w, w * .62, step(26.2, 27.4, np.abs(p[:, 2])) * .8)
+    w = mix(w, w * .62, step(24.2, 25.6, np.abs(p[:, 2])) * .8)
     c = mix(c, w, top)
     leg = 1. * (p[:, 1] < 56.3) * (n[:, 1] > -.9)
-    a = np.arctan2(p[:, 2], np.abs(p[:, 0]) - 20)
+    a = np.arctan2(p[:, 2], np.abs(p[:, 0]) - 35)
     c = mix(c, rind.at(a / 6.283 * 1.4, p[:, 1] / 42), leg * (np.abs(p[:, 2]) < 17))
     c = mix(c, c * [.62, .72, .42], leg * step(26, 6, p[:, 1]) * step(.42, .65, soft(p, .16)) * .8)     # moss low down
     c = mix(c, c * .55, step(-.7, -.9, n[:, 1]))

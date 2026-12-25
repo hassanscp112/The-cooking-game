@@ -7,6 +7,7 @@ render_mode diffuse_lambert, specular_schlick_ggx, cull_back;
 
 uniform sampler2D skin : source_color, filter_nearest, repeat_disable;
 uniform sampler2D inner : source_color, filter_nearest, repeat_disable;
+uniform sampler2D pulp : filter_linear, repeat_enable;                  // what a thick sauce is made of
 uniform sampler2D map : filter_nearest, repeat_disable;             // r: seams between the flakes, g: ribs and edges, b: grain
 uniform sampler2D spice : filter_linear, repeat_disable;            // r: turmeric, g: tamarind, b: coarse salt, a: herbs
 uniform float slit = 0.0;
@@ -92,7 +93,7 @@ void fragment() {
 	vec3 m = texture(map, in_side || cut ? dot_ : vec2(fract(at.x * 1.7), 0.80 + 0.16 * fract(at.y * 3.0))).rgb;
 	vec2 cell = vec2(clamp(dot_.x, 0.021, 0.979), clamp(dot_.y, 0.032, 0.968) * 0.5 + (in_side || cut ? 0.0 : 0.5));
 	vec4 f = texture(fire, cell);
-	vec4 s = texture(spice, cell);
+	vec4 s = texture(spice, cell) * (in_side || cut ? 1.0 : 0.0);
 	vec3 h = texture(high, at).rgb;
 	float now = f.r * 1.25;
 	float wet = f.g;
@@ -132,6 +133,27 @@ void fragment() {
 	float ashen = smoothstep(0.62, 0.86, m.b) * smoothstep(1.02, 1.22, now);   // where its grain stands up it is grey with ash
 	c = mix(c, mix(vec3(0.105, 0.092, 0.086) * (0.25 + 1.6 * m.b), vec3(0.30, 0.27, 0.25), ashen * 0.55) * (1.0 - 0.75 * crack), coal * smoothstep(0.85, 1.1, now));
 	vec3 glow = vec3(0.85, 0.16, 0.02) * smoothstep(0.92, 1.12, now) * m.r * clamp(runs * 1.6, 0.0, 1.0) * (0.45 + 0.35 * sin(TIME * 2.1 + dot_.x * 21.0 + dot_.y * 13.0));
+	// the sauce on it: a thin coat lets the brown ridges show, a thick one hides them, and it dries and burns by itself
+	float over = 0.0;
+	float dry = 0.0;
+	vec2 metres = vec2(at.x * BODY, (at.y - 0.5) * 2.0 * high_at(at.x));
+	if (coated > 0.5 && in_side) {
+		vec4 k = texture(coat, on_coat(dot_));
+		vec4 d = texture(coat, on_coat(dot_) + vec2(0.0, 0.5));
+		vec4 p = texture(pulp, (floor(metres * 720.0) + 0.5) / 720.0 * 10.5);
+		float mm = k.a * 8.0;
+		dry = d.r * 2.0;
+		over = smoothstep(0.10, 0.60, mm - (h.g - 0.25) * 1.3 * (1.0 - smoothstep(0.9, 2.6, mm)) + (p.r - 0.5) * 0.7) * smoothstep(0.02, 0.12, mm) * (1.0 - bare);
+		vec3 own = pow(k.rgb, vec3(2.2));
+		vec3 thick = own * mix(0.84 + 0.36 * p.r, 0.62 + 1.05 * p.r, d.g);
+		thick *= mix(mix(vec3(1.12, 0.92, 1.0), vec3(1.0, 1.25, 1.3), d.g), vec3(1.05, 0.72, 0.60), d.g * smoothstep(0.52, 0.80, p.a) * (1.0 - p.g));    // the flesh of the tomato is redder than what it swims in
+		thick = mix(thick, vec3(0.78, 0.60, 0.30) * (0.55 + 0.6 * p.r) * mix(vec3(1.0), own * 1.6 + 0.35, 0.25), p.g * d.g * 0.92);
+		thick = mix(thick, vec3(0.10, 0.21, 0.03), p.b * d.g);
+		vec3 on_top = mix(c * (0.30 + 1.9 * own), thick, smoothstep(0.15, 0.85, mm));
+		on_top = mix(on_top, on_top * vec3(0.66, 0.42, 0.30), smoothstep(0.15, 1.0, dry));
+		on_top = mix(on_top, vec3(0.020, 0.012, 0.008), smoothstep(1.15, 1.75, dry + (p.a - 0.5) * 0.7));
+		c = mix(c, on_top, over);
+	}
 	vec2 grid = floor(dot_ * 128.0);
 	float speck = chance(grid);
 	if (in_side) {
@@ -156,7 +178,8 @@ void fragment() {
 		c += vec3(0.55, 0.34, 0.13) * bead * 0.8;
 		shine = max(shine, tail * 0.9);
 	}
-	shine *= (1.0 - smoothstep(0.80, 1.02, b)) * (0.35 + 1.0 * m.b) * (1.0 - bare);
+	shine = max(shine, over * (0.95 - 0.7 * smoothstep(0.1, 1.0, dry)));
+	shine *= (1.0 - smoothstep(0.80, 1.02, b) * (1.0 - over)) * (0.35 + 1.0 * m.b) * (1.0 - bare);
 	if (dot(mark.xyz, mark.xyz) > 0.1) {
 		float off = dot(place, mark.xyz) - mark.w;
 		c = mix(c, vec3(1.0, 0.90, 0.68), (1.0 - smoothstep(0.75, 1.35, abs(off) / max(fwidth(off), 0.0002))) * 0.8);
@@ -172,6 +195,11 @@ void fragment() {
 			g = -vec2(texture(high, at + e.xy).g - texture(high, at - e.xy).g, texture(high, at + e.yx).g - texture(high, at - e.yx).g) * 0.006 * cooked;
 		}
 		g /= 2.0 * e.x * vec2(BODY, 2.0 * high_at(at.x));
+		if (over > 0.01) {                                               // lumps of tomato and onion in it
+			vec2 u = metres * 10.5;
+			g += vec2(texture(pulp, u + vec2(0.012, 0.0)).a - texture(pulp, u - vec2(0.012, 0.0)).a, texture(pulp, u + vec2(0.0, 0.012)).a - texture(pulp, u - vec2(0.0, 0.012)).a)
+				/ (0.024 / 10.5) * 0.0022 * over * texture(coat, on_coat(at) + vec2(0.0, 0.5)).g;
+		}
 		vec3 along_ = (VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz;
 		vec3 across = (VIEW_MATRIX * MODEL_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz;
 		vec3 flat_way = normalize(NORMAL);

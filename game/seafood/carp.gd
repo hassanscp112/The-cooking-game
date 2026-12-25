@@ -31,6 +31,7 @@ var tamarind := PackedFloat32Array()
 var salt := PackedFloat32Array()         # 1: as much as belongs on it
 var herbs := PackedFloat32Array()
 var gone := PackedFloat32Array()         # 1: eaten, only bones are left there
+var coat: Coat                           # the sauce on it, or null
 var hot := 0.0                           # how much heat reaches it now, for the fat and the sizzling
 var down := Vector2(0, 1)                # which way that fat runs, on the pictures
 var changed := true                      # its pictures have to be painted again
@@ -72,6 +73,7 @@ func fresh() -> void:
 	salt = _all()
 	herbs = _all()
 	gone = _all()
+	coat = null
 	hot = 0.0
 	changed = true
 	if _soon.is_empty():
@@ -96,6 +98,7 @@ func sprout() -> Food:
 	for what: String in ["done", "turmeric", "tamarind", "salt", "herbs", "gone"]:
 		c.set(what, (get(what) as PackedFloat32Array).duplicate())
 	c.hot = hot
+	c.coat = coat.copy() if coat else null
 	return c
 
 
@@ -137,6 +140,7 @@ func _own_paint() -> ShaderMaterial:
 		_open_paint.set_shader_parameter("inner", preload("res://seafood/art/carp_inside.png"))
 		_open_paint.set_shader_parameter("map", preload("res://seafood/art/carp_map.png"))
 		_open_paint.set_shader_parameter("high", preload("res://seafood/art/carp_high.png"))
+		_open_paint.set_shader_parameter("pulp", preload("res://seafood/art/pulp.png"))
 	return _open_paint
 
 
@@ -254,6 +258,28 @@ func paint() -> void:
 	else:
 		_fire.update(ia)
 		_spice.update(ib)
+	if coat and coat.changed:
+		_open_paint.set_shader_parameter("coat", coat.picture())
+		_open_paint.set_shader_parameter("coated", 1.0)
+
+
+## the sauce on it. Asked for the first time, it is a clean one
+func coated() -> Coat:
+	if coat == null:
+		coat = Coat.new()
+	return coat
+
+
+## water, lemon juice: this place gets wet
+func moisten(p: Vector2, r: float) -> void:
+	for y in ACROSS:
+		for x in ALONG:
+			var q := spot((x + 0.5) / ALONG, (y + 0.5) / ACROSS)
+			var d := Vector2(q.x, q.z - FRONT).distance_to(p) / r
+			if d < 1.0:
+				var i := y * ALONG + x
+				wet[INSIDE][i] = maxf(wet[INSIDE][i], 1.0 - d * d)
+	changed = true
 
 
 ## in soup or on a skewer: all of it is this far
@@ -286,6 +312,27 @@ static func spot(u: float, v: float) -> Vector3:
 ## the same in the world
 func at(u: float, v: float) -> Vector3:
 	return global_transform * (spot(u, v) - mid)
+
+
+## A place of the open fish as metres on it, x across from the middle, y along it from the front, and back: in its own space, as high as its meat is there
+func flat_place(w: Vector3) -> Vector2:
+	var p := into_whole(w)
+	return Vector2(p.x, p.z - FRONT)
+
+
+func flat_spot(p: Vector2) -> Vector3:
+	var u := clampf(p.y / LONG, 0.0, 1.0)
+	var v := clampf(0.5 + 0.5 * p.x / along(HIGH, u), 0.0, 1.0)
+	if _high == null:
+		_high = preload("res://seafood/art/carp_high.png").get_image()
+		if _high.is_compressed():
+			_high.decompress()
+	var h := _high.get_pixel(clampi(int(u * _high.get_width()), 0, _high.get_width() - 1), clampi(int(v * _high.get_height()), 0, _high.get_height() - 1))
+	var cooked := smoothstep(0.12, 0.50, done[clampi(int(v * ACROSS), 0, ACROSS - 1) * ALONG + clampi(int(u * ALONG), 0, ALONG - 1)] * 0.5)
+	return Vector3(p.x, along(THICK, u) * 0.9 + h.r * 0.042 * (0.30 + 0.70 * cooked) + (coat.high(p) if coat else 0.0), FRONT + p.y) - mid
+
+
+static var _high: Image
 
 
 ## the other way round: which place is nearest to a point in the world
@@ -351,6 +398,8 @@ func cook(dt: float, heat: Callable) -> void:
 	var sugar := PackedFloat32Array()
 	for x in tamarind:
 		sugar.append(x * SWEET)
+	if coat:
+		coat.bake(got[INSIDE], dt)
 	Browning.step(brown[INSIDE], wet[INSIDE], got[INSIDE], dt, sugar)
 	Browning.step(brown[SKIN], wet[SKIN], got[SKIN], dt)
 	var a := got[INSIDE]
@@ -370,14 +419,29 @@ func pack() -> PackedByteArray:
 	for a: PackedFloat32Array in [brown[0], brown[1], wet[0], wet[1], done, turmeric, tamarind, salt, herbs, gone]:
 		for x in a:
 			out.append(clampi(int(x * 127.5 + 0.5), 0, 255))
+	if coat and with_sauce:
+		out.append_array(coat.pack())
 	return out.compress(FileAccess.COMPRESSION_DEFLATE)
+
+
+## what the host tells every few seconds: without the sauce, for everybody paints that alike
+func state() -> PackedByteArray:
+	with_sauce = false
+	var out := pack()
+	with_sauce = true
+	return out
+
+
+var with_sauce := true
 
 
 func unpack(data: PackedByteArray) -> void:
 	if data.is_empty():
 		return
-	var d := data.decompress(2 + N * 10, FileAccess.COMPRESSION_DEFLATE)
-	if d.size() != 2 + N * 10:
+	var d := data.decompress_dynamic(2 + N * 10 + Coat.W * Coat.H * 6, FileAccess.COMPRESSION_DEFLATE)
+	if d.size() == 2 + N * 10 + Coat.W * Coat.H * 6:
+		coated().unpack(d.slice(2 + N * 10))
+	elif d.size() != 2 + N * 10:
 		return
 	open_to(d[0] / 255.0 * OPEN)
 	pressed = d[1] / 255.0

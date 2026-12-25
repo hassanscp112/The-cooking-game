@@ -19,7 +19,7 @@ const STAND := 0.98
 const TALL := 0.41                           # how high the middle of the ring is, along its pole
 const RIM := 0.178                           # and how wide the ring, half of it
 const LEAN := -0.07                          # it leans to the fire a little, radians
-const PEEK := 0.30                           # and back when somebody has it in their hands
+const PEEK := 0.42                           # and back when somebody has it in their hands
 const GEAR := "res://seafood/art/gear.glb"
 const SHEET := "res://seafood/art/gear.png"
 const BASKET := Vector3(1.50, -0.27, -3.86)  # in the pool, right of the stone where water is fetched
@@ -27,6 +27,8 @@ const BASKET := Vector3(1.50, -0.27, -3.86)  # in the pool, right of the stone w
 var kitchen: Kitchen
 var stands: Array[Stand] = []
 var fat := Fat.new()
+var sauces := Sauces.new()
+var table: LowTable
 var _t := 0.0
 var _truth := 0.0
 var haste := 1.0                             # for tests: the fire works so many times faster
@@ -71,8 +73,36 @@ class Stand:
 	func shown() -> Transform3D:
 		return ring(shown_far, shown_turn, shown_lean)
 
+	## turned so, the inside of the fish looks at somebody who stands there
+	func turned_to(p: Vector3) -> float:
+		var to := (p - Clearing.FIRE - out() * far) * Vector3(1, 0, 1)
+		var t := (-out()).signed_angle_to(to, Vector3.UP)
+		return turn + wrapf(t - turn, -PI, PI)
+
+	## A hand round the rim of the ring, for the left (-1) or the right (1) side of a body. When a side of the ring has gone past the
+	## body, the hand takes the other one
+	func rim_hold(f: FlatHands, side: float) -> Transform3D:
+		var g := shown()
+		var across := f.cook.facing().inverse() * g.basis.x
+		var rim := g * Vector3(signf(across.x) * side * RIM, TALL - 0.02, 0.012)
+		var mid := g * Vector3(0, TALL - 0.02, 0.012)
+		var away := (rim - mid).normalized()
+		var z := (f._arm(rim, side).normalized() + g.basis.y * 0.15).normalized()       # from the fingers to the wrist
+		var y := (away - z * away.dot(z)).normalized()                                 # the back of the hand looks away from the ring
+		if absf(away.dot(z)) > 0.9:
+			var x := f.cook.facing().x * side
+			y = (x - z * x.dot(z)).normalized()
+		return Transform3D(Basis(y.cross(z), y, z), rim + y * 0.016 + z * 0.050)
+
 
 func _ready() -> void:
+	Acts.bring_sounds("res://seafood/sound/")
+	table = LowTable.here()
+	kitchen.add_child(table)
+	kitchen.tables.append(table)
+	sauces.name = "Sauces"
+	sauces.kitchen = kitchen
+	sauces.sea = self
 	for a in PLACES:
 		var s := Stand.new()
 		s.angle = deg_to_rad(Places.FIRE[a][0])
@@ -99,6 +129,12 @@ func _build() -> void:
 		mm.set_instance_transform(i, stands[i].shown())
 	add_child(fat)
 	_basket()
+	add_child(sauces)
+
+
+## sauce out of a ladle, see liquid/liquids.gd
+func catches(from: Item, place: Vector3, ml: float, hue: Color) -> bool:
+	return sauces.catches(from, place, ml, hue)
 
 
 static func _mesh(part: String) -> Mesh:
@@ -169,7 +205,7 @@ func _process(dt: float) -> void:
 		if _friends():
 			for it in kitchen.items:
 				if it is Carp and it.opened() and it.hot > 0.05:
-					_say_fish.rpc(it.id, it.pack())
+					_say_fish.rpc(it.id, it.state())
 
 
 ## fat gathers at the lower edge and lets go, and what is hot smokes: a little when it cooks, thick and dark when it burns
@@ -420,6 +456,10 @@ func _say_fish(id: int, data: PackedByteArray) -> void:
 
 
 # ------------------------------------------------------------ seasoning
+
+## a brush or a spoon goes over it: a soft wet sound, and a hiss if it is hot
+func hear_stroke(p: Vector3, wet: bool) -> void:
+	Sfx.play("fish_brush", p, 0.35 if wet else 0.18, randf_range(0.92, 1.12))
 
 func strew(c: Carp, what: String, at: Vector3, much: float, r: float) -> void:
 	c.strew(what, at, much, r)

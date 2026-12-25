@@ -3,6 +3,9 @@ extends RefCounted
 
 const FILE := "res://seafood/art/fish.glb"
 const OWN := "res://seafood/carp.gd"
+const GEAR := "res://seafood/art/gear.glb"
+const SHEET := "res://seafood/art/gear.png"
+const TOOL := "res://seafood/sauce_tool.gd"
 
 var title := "Seafood"
 var node := "res://seafood/seafood.gd"
@@ -14,6 +17,27 @@ var cards := {
 	carp_open = {model = "Carp_Open", file = FILE, own = OWN, mass = 2.2, sound = "soft", food = true, two = true,
 		solid = [{box = Vector3(0, 0.020, -0.075), half = Vector3(0.140, 0.019, 0.130)}, {box = Vector3(0, 0.012, 0.085), half = Vector3(0.060, 0.011, 0.040)}, {box = Vector3(0, 0.006, 0.160), half = Vector3(0.036, 0.005, 0.040)}],
 		grips = [{edge = Vector2(0.150, 0.19), y = 0.030}]},
+	tamarind_bowl = _bowl("tamarind", 190.0),
+	amba_bowl = _bowl("amba", 190.0),
+	sauce_pot = {model = "Sauce_Pot", file = GEAR, paint = SHEET, mass = 1.1, sound = "clay", filled = [{masgouf_sauce = 760.0}, 62.0], refills = true, look = Vector3(0.36, 0.22, 0.14),
+		holds = [[0.004, 0.011], [0.060, 0.013], [0.071, 0.018], [0.082, 0.036], [0.0815, 0.066], [0.0725, 0.086]],
+		solid = [{wall = [[0.074, 0.012], [0.082, 0.036], [0.0815, 0.066], [0.0745, 0.094]], thick = 0.010, floor = 0.011}], grips = [{rim = 0.086, y = 0.080}]},
+	# wets: from there on it gets wet, along itself. dips: millilitres it takes, coat: millimetres it leaves, wide: half of its stroke
+	herb_brush = {model = "Brush", file = GEAR, paint = SHEET, own = TOOL, mass = 0.10, sound = "soft", wets = -0.026, dips = 34.0, coat = 0.42, wide = 0.026, tip = Vector3(0, -0.010, -0.128),
+		lay = Vector3(0, 0, 0), rests = 0.027,
+		solid = [{bar = Vector3(0, 0, -0.115), to = Vector3(0, 0, -0.040), r = 0.026}, {bar = Vector3(0, 0, -0.03), to = Vector3(0, 0, 0.115), r = 0.010}],
+		grips = [{bar = Vector3(0, 0, 0.030), to = Vector3(0, 0, 0.095), r = 0.0105, back = Vector3(0.6, 0.8, 0), diag = -16.0}], carry = Vector3(28, 0, 0), points = 0.2},
+	sauce_spoon = {model = "Sauce_Spoon", file = GEAR, paint = SHEET, own = TOOL, mass = 0.09, sound = "wood", wets = -0.052, scoops = true, dips = 80.0, coat = 1.8, wide = 0.030, tip = Vector3(0, -0.011, -0.095),
+		rests = 0.012,
+		solid = [{box = Vector3(0, -0.002, -0.095), half = Vector3(0.030, 0.008, 0.044)}, {bar = Vector3(0, 0.002, -0.045), to = Vector3(0, 0.017, 0.140), r = 0.0075}],
+		grips = [{bar = Vector3(0, 0.010, 0.050), to = Vector3(0, 0.015, 0.115), r = 0.0085, back = Vector3(0.6, 0.8, 0), diag = -16.0}], carry = Vector3(24, 0, 0), points = 0.2},
+}
+
+## the sauces of Iraq. pulp: how full of pieces it is, for the look of it on a fish. How they taste stands in cooking/larder.gd
+var drinks := {
+	tamarind = {colour = Color(0.27, 0.115, 0.045), tint = 14.0, thick = 0.35, fat = 0.0, cloud = 0.95},
+	amba = {colour = Color(0.86, 0.69, 0.15), tint = 9.0, thick = 0.75, fat = 0.1, cloud = 1.0, pulp = 0.15},
+	masgouf_sauce = {colour = Color(0.79, 0.45, 0.17), tint = 7.0, thick = 0.80, fat = 0.3, cloud = 1.0, pulp = 1.0},
 }
 
 var foods := {
@@ -29,3 +53,9 @@ var shapes := {
 	carp = {from = -0.21, to = 0.114, wide = Vector2(0.50, 1.0), spine = [Vector3(0, -0.0037, 0.0690), Vector3(0, -0.0021, 0.0748), Vector3(0, -0.0019, 0.0781), Vector3(0, -0.0014, 0.0792), Vector3(0, -0.0004, 0.0799), Vector3(0, 0.0000, 0.0796), Vector3(0, -0.0014, 0.0772), Vector3(0, -0.0023, 0.0735), Vector3(0, -0.0012, 0.0693), Vector3(0, -0.0013, 0.0633), Vector3(0, -0.0017, 0.0565), Vector3(0, -0.0017, 0.0492), Vector3(0, -0.0038, 0.0409), Vector3(0, -0.0051, 0.0345), Vector3(0, -0.0048, 0.0305), Vector3(0, -0.0037, 0.0280)]},
 	carp_open = {from = -0.21, to = 0.114, wide = Vector2(1.0, 1.0), spine = [Vector3(0, -0.0037, 0.0690), Vector3(0, -0.0021, 0.0748), Vector3(0, -0.0019, 0.0781), Vector3(0, -0.0014, 0.0792), Vector3(0, -0.0004, 0.0799), Vector3(0, 0.0000, 0.0796), Vector3(0, -0.0014, 0.0772), Vector3(0, -0.0023, 0.0735), Vector3(0, -0.0012, 0.0693), Vector3(0, -0.0013, 0.0633), Vector3(0, -0.0017, 0.0565), Vector3(0, -0.0017, 0.0492), Vector3(0, -0.0038, 0.0409), Vector3(0, -0.0051, 0.0345), Vector3(0, -0.0048, 0.0305), Vector3(0, -0.0037, 0.0280)]},
 }
+
+
+static func _bowl(what: String, ml: float) -> Dictionary:
+	return {model = "Bowl", file = GEAR, paint = SHEET, mass = 0.45, sound = "clay", filled = [{what: ml}, 18.0], refills = true, look = Vector3(0.36, 0.22, 0.14),
+		holds = [[0.004, 0.010], [0.038, 0.012], [0.050, 0.024], [0.057, 0.038], [0.062, 0.051]],
+		solid = [{wall = [[0.040, 0.012], [0.052, 0.026], [0.062, 0.051]], thick = 0.010, floor = 0.010}], grips = [{rim = 0.069, y = 0.036}]}

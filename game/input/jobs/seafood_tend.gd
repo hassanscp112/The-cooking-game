@@ -67,26 +67,11 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			Sfx.buzz(12)
 		_sea().tend(_stand, _far, _turn, smoothstep(0.16, 0.40, _t))
 	h.squeeze = 0.8
-	return _hold(1.0)
-
-
-## a hand round the rim of the ring. When a side of it has gone past your body, the hand takes the other one
-func _hold(side: float) -> Transform3D:
-	var g := _stand.shown()
-	var across := f.cook.facing().inverse() * g.basis.x
-	var rim := g * Vector3(signf(across.x) * side * Seafood.RIM, Seafood.TALL - 0.02, 0.012)
-	var mid := g * Vector3(0, Seafood.TALL - 0.02, 0.012)
-	var out := (rim - mid).normalized()
-	var up := g.basis.y
-	var z := (f._arm(rim, side).normalized() + up * 0.15).normalized()           # from the fingers to the wrist
-	var y := (out - z * out.dot(z)).normalized()                               # the back of the hand looks away from the ring
-	if absf(out.dot(z)) > 0.9:
-		y = (f.cook.facing().x * side - z * (f.cook.facing().x * side).dot(z)).normalized()
-	return Transform3D(Basis(y.cross(z), y, z), rim + y * 0.016 + z * 0.050)
+	return _stand.rim_hold(f, 1.0)
 
 
 func left() -> Dictionary:
-	return {at = _hold(-1.0), mood = "press", push = 0.0, within = maxf(0.05, 0.30 - _t)}
+	return {at = _stand.rim_hold(f, -1.0), mood = "press", push = 0.0, within = maxf(0.05, 0.30 - _t)}
 
 
 func end(moved: float, seconds: float) -> void:
