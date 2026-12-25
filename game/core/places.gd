@@ -69,7 +69,7 @@ const COUNTER := {
 	board = Vector3(-0.40, -0.49, 90), board_2 = Vector3(-1.12, -0.49, 4),
 	pot = Vector3(0.0, -0.22, 0), pot_2 = Vector3(-0.76, -0.08, 8), lid = Vector3(-0.38, 0.17, 0),
 	jug = Vector3(-1.10, 0.02, 160), jug_2 = Vector3(-1.27, 0.09, 200),
-	tray = Vector3(0.150, -0.630, 0), salt = Vector3(0.045, -0.595, 0), sumac = Vector3(0.163, -0.595, 25), butter = Vector3(0.270, -0.595, 126), spoon = Vector3(0.150, -0.702, 90),
+	tray = Vector3(0.150, -0.630, 0), salt = Vector3(0.045, -0.595, 0), butter = Vector3(0.270, -0.595, 126), spoon = Vector3(0.150, -0.702, 90),
 	eggs = Vector3(0.680, -0.080, 29), falafel = Vector3(0.590, 0.030, 132),
 	basket = Vector3(0.36, 0.185, 0), walnuts = Vector3(0.700, 0.120, 0), breads = Vector3(0.970, 0.095, 97),
 	bowl_1 = Vector3(1.255, -0.02, 30), bowl_2 = Vector3(1.255, 0.17, 80), bowl_3 = Vector3(1.255, 0.36, 10), bowl_4 = Vector3(1.065, 0.36, 140),

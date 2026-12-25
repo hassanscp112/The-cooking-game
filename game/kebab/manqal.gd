@@ -1,33 +1,49 @@
 class_name Manqal
 extends Node3D
-## Kebab, the Iraqi way: the long trough of coals, the skewers that lie across it, the bowl of meat, the fan, the charcoal.
+## Kebab, the Iraqi way: a long trough of coals on legs, the skewers that lie across it, the bowl of meat, the fan, the charcoal.
+## It stands on the ground and is long enough for two or three cooks side by side. At their right it ends in a board for bread and sumac.
 ## A piece of the kitchen that brings itself, see core/plugs.gd. Everything about kebab that travels between friends goes through here.
 ##
 ## For others: heat_at() and heat_under() (pots and bread over it), add_coal(), drip() (fat from a roast), lay() and the skewers in `slots`.
-## It can come and go in a running game (Kitchen.bring_part, drop_part). Zero is on the counter under its middle, -Z is the cook's side.
+## It can come and go in a running game (Kitchen.bring_part, drop_part), and it can be moved: stand_at().
+## Zero is LEGS over the ground under the middle of the coals, -Z is the cook's side, +X (at the cook's left) the hot end.
 
 const FIRST := 36000             # numbers nobody else gives away: under those of the crates, over those of the four seats
 const HANDFUL := 185.0           # grams
-const AT := Vector3(1.02, Kitchen.TOP, -0.485)
-const PLACES := 8
+const LEGS := 0.725              # these numbers are in tools/art/manqal.py too
+const OFF := 0.22                # so far the middle of the coals is from the middle of the whole thing, whose other end is the board
+const PLACES := 16               # irons lie side by side
+const SKEWERS := 12              # so many there are; Butcher.RACK of them wait over the block
 const APART := 0.090
+const MID := (PLACES - 1) * 0.5
 const RIM := 0.1945              # so high the irons lie
 const GRIP := -0.233             # and there they leave their grips
-const HALF := Vector3(0.40, 0.20, 0.228)
+const HALF := Vector3(0.77, 0.20, 0.228)
+const BED := 0.745               # half of the coals
+const SHELF := -0.48             # the shelf between the legs
+const BOARD := Rect2(-1.21, -0.24, 0.426, 0.48)      # the board: x and z
+const BOARD_TOP := 0.194
+const LAMP := Vector3(0.901, 0.822, 0.161)            # the flame
+const HOOK := Vector3(0.81, 0.565, 0.186)            # the fan hangs here
 const COOK_STEP := 0.25
+const STEPS := 8
 const TELL := 0.7
 
-enum { BASIN, SKEWER = 1, FAN = 9, CHARCOAL = 10, BRAND = 11, WATER = 12, KNIFE = 13, SUMAC = 14 }
+enum { BASIN, SKEWER = 1, FAN = 9, CHARCOAL = 10, BRAND = 11, WATER = 12, KNIFE = 13, SUMAC = 14, MORE = 20 }
 
 var kitchen: Kitchen
-var coals := Coals.new()
-var slots := []                  # eight of {id, roll, goal, wait, again}: who lies there and how far it is turned round
-var covered := 0                 # a bit for every place that something lies over, a plate for burgers: no skewer with meat goes there
+var coals := Coals.new(2, BED)
+var slots := []                  # PLACES of {id, roll, goal, wait, again}: who lies there and how far it is turned round
+var board: KebabBoard
+var _together := Many.new(PLACES)     # the irons in the notches
 var butcher := Butcher.new()     # the block behind you, where the meat is made
 var irons := Irons.new()         # tomatoes, onions and lumps of meat on the skewers
 var wraps := Wraps.new()         # off the iron again, and what lies in a bread
 var dusting := Dusting.new()     # sumac on the onion, to be seen
 var _body := Trough.new()
+var _lamp := OmniLight3D.new()
+var _flame := MeshInstance3D.new()
+var _blocks: Array[Vector3] = []
 var _t := 0.0
 var _next := 0
 var _tell := 0.0
@@ -42,25 +58,41 @@ class Trough:
 
 
 func _ready() -> void:
-	position = AT
 	for i in PLACES:
 		slots.append({id = -1, roll = 0.0, goal = 0.0, wait = false, again = 0.0, out = 0.0})
-	var m := Paint.part("res://kebab/kebab.glb", "Manqal")
-	m.material_override = Paint.mat("res://kebab/kebab.png")
-	add_child(m)
+	for part: String in ["Manqal", "Manqal_Under"]:
+		var m := Paint.part("res://kebab/manqal.glb", part)
+		m.material_override = Paint.mat("res://kebab/manqal.png")
+		m.layers = 1 if part == "Manqal" else 2                  # the coals shine on layer 1 only: their light doesn't go through the iron
+		add_child(m)
 	add_child(coals)
+	var holes := Paint.part("res://kebab/manqal.glb", "Manqal_Holes")
+	var hm := ShaderMaterial.new()
+	hm.shader = preload("res://kebab/holes.gdshader")
+	hm.set_shader_parameter("state", coals.picture())
+	holes.material_override = hm
+	holes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(holes)
+	add_child(_together)
 	_body.collision_layer = 1
 	_body.collision_mask = 0
 	var h := HALF
 	for b: Array in [[Vector3(0, 0.045, 0), Vector3(h.x - 0.02, 0.045, h.z - 0.02)], [Vector3(0, 0.12, h.z - 0.008), Vector3(h.x, 0.07, 0.008)], [Vector3(0, 0.12, 0.008 - h.z), Vector3(h.x, 0.07, 0.008)],
-			[Vector3(h.x - 0.008, 0.12, 0), Vector3(0.008, 0.075, h.z)], [Vector3(0.008 - h.x, 0.12, 0), Vector3(0.008, 0.075, h.z)]]:
+			[Vector3(h.x - 0.008, 0.12, 0), Vector3(0.008, 0.075, h.z)], [Vector3(0.008 - h.x, 0.12, 0), Vector3(0.008, 0.075, h.z)],
+			[Vector3(-0.225, SHELF - 0.012, 0), Vector3(0.98, 0.012, 0.21)], [Vector3(-0.97, SHELF + 0.13, 0.02), Vector3(0.14, 0.13, 0.13)]]:
 		var c := CollisionShape3D.new()
-		var s := BoxShape3D.new()
-		s.size = b[1] * 2.0
-		c.shape = s
+		var x := BoxShape3D.new()
+		x.size = b[1] * 2.0
+		c.shape = x
 		c.position = b[0]
 		_body.add_child(c)
 	add_child(_body)
+	_light_lamp()
+	board = KebabBoard.new()
+	board.name = "Table_manqal"
+	stand_at(Places.at("manqal"))
+	kitchen.tables.append(board)
+	kitchen.add_child(board)
 	var sm := _smoke.material_override as ShaderMaterial
 	sm.shader = preload("res://kebab/smoke.gdshader")
 	_smoke.top_level = true
@@ -83,36 +115,104 @@ func _ready() -> void:
 	_bring()
 
 
+func _exit_tree() -> void:
+	for b in _blocks:
+		kitchen.blocks.erase(b)
+
+
+## The whole manqal goes to another place, with its coals, the irons in its notches, its lamp, its board and the fan on its hook. `ground`: the
+## middle of it on the ground, -Z where the cooks stand. Every machine calls it, every frame if somebody pushes. Loose things on its board or its
+## shelf are things like any others: on_it() says which, whoever moves it takes them along. Where they belong goes with it here
+func stand_at(ground: Transform3D) -> void:
+	var to := ground * Transform3D(Basis(), Vector3(OFF, LEGS, 0))
+	var way := to * transform.affine_inverse()
+	for it in kitchen.items if is_inside_tree() else []:
+		if _is_on(it.home.origin):
+			var there := it.shelved and it.global_position.distance_to(it.home.origin) < 0.02
+			it.home = way * it.home
+			if there and slot_of(it.id) < 0:
+				it.global_transform = it.home
+				it.reset_physics_interpolation()
+	transform = to
+	board.goes_to(transform)
+	for b in _blocks:
+		kitchen.blocks.erase(b)
+	_blocks.clear()
+	for x: float in [-0.60, -0.20, 0.20, 0.60]:
+		var p := transform * Vector3(x, 0, 0)
+		_blocks.append(Vector3(p.x, p.z, 0.44))
+	kitchen.blocks.append_array(_blocks)
+	reset_physics_interpolation()
+
+
+func _is_on(place: Vector3) -> bool:
+	var p := transform.affine_inverse() * place
+	return p.x > BOARD.position.x - 0.03 and p.x < HOOK.x + 0.05 and absf(p.z) < 0.25 and p.y > SHELF - 0.03 and p.y < 0.75
+
+
+## what lies loose on it and isn't in a notch or on its hook: bread, sumac, the charcoal
+func on_it() -> Array[Item]:
+	var out: Array[Item] = []
+	for it in kitchen.items:
+		if it.holders.is_empty() and it.inside == null and not it.shelved and slot_of(it.id) < 0 and _is_on(it.global_position):
+			out.append(it)
+	return out
+
+
+func _light_lamp() -> void:
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	_flame.mesh = q
+	var s := ShaderMaterial.new()
+	s.shader = preload("res://look/flame.gdshader")
+	s.set_shader_parameter("grit", preload("res://assets/scans/stone.png"))
+	s.set_shader_parameter("dots", Vector2(9, 13))
+	_flame.material_override = s
+	_flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flame.transform = Transform3D(Basis.from_scale(Vector3(0.030, 0.052, 0.030)), LAMP)
+	add_child(_flame)
+	_lamp.light_color = Color("ffc795")
+	_lamp.omni_range = 2.8
+	_lamp.omni_attenuation = 1.2
+	_lamp.position = LAMP + Vector3(-0.05, 0.06, -0.06)
+	add_child(_lamp)
+
+
 ## where the i-th skewer lies, in the world, turned by `roll`
 func place_of(i: int, roll := 0.0) -> Transform3D:
-	return global_transform * Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.BACK, roll), Vector3((i - 3.5) * APART, RIM, GRIP))
+	return global_transform * Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.BACK, roll), Vector3(slot_x(i), RIM, GRIP))
 
 
 func _bring() -> void:
-	var t := func(x: float, z: float, turn := 0.0, y := 0.0) -> Transform3D:
-		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(x, Kitchen.TOP + 0.002 + y, z))
+	var on := func(x: float, y: float, z: float, turn := 0.0) -> Transform3D:
+		return transform * Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(x, y + 0.002, z))
 	kitchen.make("basin", FIRST + BASIN, butcher.place(Butcher.BASIN))
 	kitchen.make("water_bowl", FIRST + WATER, butcher.place(Vector2(-0.215, -0.225), 40.0))
-	kitchen.make("sumac_bowl", FIRST + SUMAC, Places.on_counter("sumac", Places.tray_floor() + 0.002))
+	kitchen.make("sumac_bowl", FIRST + SUMAC, on.call(-1.150, BOARD_TOP, 0.175, 25))
 	kitchen.make("knife", FIRST + KNIFE, butcher.place(Vector2(0.09, -0.235), 0.0, 0.014) * Transform3D(Basis(Vector3.UP, 1.42) * Basis(Vector3.BACK, PI / 2), Vector3.ZERO)).set_meta("elsewhere", true)      # not on the rest beside the board
-	for i in PLACES:
-		kitchen.make("skewer", FIRST + SKEWER + i, place_of(i))
+	for i in SKEWERS:
+		kitchen.make("skewer", iron(i), place_of(i))
 		_put_away(i)
-	kitchen.make("fan", FIRST + FAN, Transform3D(Basis(Vector3.UP, 0.0) * Basis(Vector3.RIGHT, PI / 2 - 0.05), Vector3(1.50, 1.36, -0.712))).shelve(true)
-	kitchen.make("charcoal", FIRST + CHARCOAL, t.call(1.60, -0.33, 20))
+	kitchen.make("fan", FIRST + FAN, transform * Transform3D(Basis(Vector3.RIGHT, 0.05 - PI / 2), HOOK)).shelve(true)      # by the end of its stick, the leaf down
+	kitchen.make("charcoal", FIRST + CHARCOAL, on.call(0.57, SHELF, -0.09, 20))
 	kitchen.make("brand", FIRST + BRAND, Brand.in_fire()).shelve(true)
+
+
+## the number of the i-th skewer
+static func iron(i: int) -> int:
+	return FIRST + (SKEWER + i if i < 8 else MORE + i - 8)
 
 
 ## a bare skewer where it belongs: the first ones across the trough, the rest on the rack over the block, so that there is room for whatever else is grilled
 func _put_away(i: int) -> void:
-	var it := kitchen.thing(FIRST + SKEWER + i)
-	if i < PLACES - Butcher.RACK:
+	var it := kitchen.thing(iron(i))
+	if i < SKEWERS - Butcher.RACK:
 		_lay(it.id, i, 0.0)
 	else:
 		var was := slot_of(it.id)
 		if was >= 0:
 			slots[was].id = -1
-		it.home = butcher.rack(i - PLACES + Butcher.RACK)
+		it.home = butcher.rack(i - SKEWERS + Butcher.RACK)
 		it.global_transform = it.home
 		it.reset_physics_interpolation()
 		it.shelve(true)
@@ -133,7 +233,7 @@ func heat_at(place: Vector3, facing := Vector3.ZERO) -> float:
 	var p := to_local(place)
 	if p.y < 0.03 or p.y > 0.62 or absf(p.x) > HALF.x + 0.10 or absf(p.z) > HALF.z + 0.10:
 		return 0.0
-	var out := maxf(absf(p.x) - Coals.HALF.x, absf(p.z) - Coals.HALF.y)
+	var out := maxf(absf(p.x) - BED, absf(p.z) - Coals.HALF.y)
 	return coals.rises(p.x, p.z) * (1.0 - smoothstep(0.22, 0.60, p.y)) * (1.0 - smoothstep(-0.02, 0.09, out)) * Heat.seen(facing, Vector3.DOWN)
 
 
@@ -152,7 +252,7 @@ func add_coal(kg: float, glowing := 0.0, x := 0.0) -> void:
 ## fat that drips into it from somewhere above, grams
 func drip(place: Vector3, g: float) -> void:
 	var p := to_local(place)
-	if absf(p.x) < Coals.HALF.x and absf(p.z) < Coals.HALF.y:
+	if absf(p.x) < BED and absf(p.z) < Coals.HALF.y:
 		coals.speck(1, p, Vector3.ZERO, 2.0, 0.0035 + 0.0015 * minf(g, 2.0))
 
 
@@ -187,11 +287,11 @@ func spot(hit: Dictionary) -> Vector3:
 
 
 static func slot_at(x: float) -> int:
-	return clampi(roundi(x / APART + 3.5), 0, PLACES - 1)
+	return clampi(roundi(x / APART + MID), 0, PLACES - 1)
 
 
 static func slot_x(i: int) -> float:
-	return (i - 3.5) * APART
+	return (i - MID) * APART
 
 
 func slot_of(id: int) -> int:
@@ -202,10 +302,10 @@ func slot_of(id: int) -> int:
 
 
 ## the empty place nearest to this one, or -1
-func free_slot(x: float, meat := false) -> int:
+func free_slot(x: float) -> int:
 	var best := -1
 	for i in PLACES:
-		if slots[i].id < 0 and not (meat and covered >> i & 1) and (best < 0 or absf(slot_x(i) - x) < absf(slot_x(best) - x)):
+		if slots[i].id < 0 and (best < 0 or absf(slot_x(i) - x) < absf(slot_x(best) - x)):
 			best = i
 	return best
 
@@ -229,9 +329,8 @@ func _lay(id: int, slot: int, roll: float) -> void:
 	var it := kitchen.thing(id)
 	if it == null:
 		return
-	var meat: bool = it is Skewer and not it.bare()
-	if slots[slot].id >= 0 and slots[slot].id != id or meat and covered >> slot & 1:
-		slot = free_slot(slot_x(slot), meat)
+	if slots[slot].id >= 0 and slots[slot].id != id:
+		slot = free_slot(slot_x(slot))
 	if slot < 0:
 		return
 	var was := slot_of(id)
@@ -286,6 +385,7 @@ func _pull_out(id: int, out: float) -> void:
 
 
 func _hold_skewers(dt: float) -> void:
+	var lie: Array[Item] = []
 	for i in PLACES:
 		var s: Dictionary = slots[i]
 		s.again = maxf(0.0, s.again - dt)
@@ -310,6 +410,9 @@ func _hold_skewers(dt: float) -> void:
 		var t := place_of(i, s.roll)
 		t.origin.y += up
 		it.global_transform = t.translated_local(Vector3(0, 0, s.out))
+		if it is Skewer:
+			lie.append(it)
+	_together.show_these(lie)
 
 
 # ------------------------------------------------------------ every frame
@@ -318,14 +421,18 @@ func _process(dt: float) -> void:
 	coals.frame(dt)
 	_hold_skewers(dt)
 	_t = minf(_t + dt, COOK_STEP)
-	while _t >= COOK_STEP / PLACES:                              # one skewer after the other, so that no picture has to wait for all of them
-		_t -= COOK_STEP / PLACES
-		_next = (_next + 1) % PLACES
+	while _t >= COOK_STEP / STEPS:                              # one skewer after the other, so that no picture has to wait for all of them
+		_t -= COOK_STEP / STEPS
+		_next = (_next + 1) % STEPS
 		_cook(COOK_STEP, _next)
 		if _next == 0:
 			irons.in_coals(COOK_STEP)
 	_fall(dt)
 	_smokes(dt)
+	var on := Night.lamp(0, Day.hour - 0.3)
+	_flame.visible = on > 0.02
+	_lamp.visible = _flame.visible
+	_lamp.light_energy = 0.85 * on * (0.94 + 0.05 * sin(Time.get_ticks_msec() * 0.0071) + 0.03 * sin(Time.get_ticks_msec() * 0.0127))
 	if kitchen.host() and _friends():
 		_tell += dt
 		if _tell > TELL:
@@ -337,7 +444,7 @@ func _process(dt: float) -> void:
 func _cook(dt: float, only := -1) -> void:
 	var all_food := Morsels.at(kitchen)
 	for it in kitchen.items:
-		if not it is Skewer or only >= 0 and it.id % PLACES != only:
+		if not it is Skewer or only >= 0 and it.id % STEPS != only:
 			continue
 		if it.pieces.all:
 			irons.roast(it, dt)
@@ -357,7 +464,7 @@ func _cook(dt: float, only := -1) -> void:
 			var high := 1.0 - smoothstep(0.22, 0.60, p.y)
 			for r in Meat.CR:
 				var q := p + along * (Meat.START + Meat.GAP * (r * 3 + 1))
-				below[r] = clampf(coals.rises(q.x, q.z) * high * (1.0 - smoothstep(-0.02, 0.09, maxf(absf(q.x) - Coals.HALF.x, absf(q.z) - Coals.HALF.y))), 0.0, 1.0)
+				below[r] = clampf(coals.rises(q.x, q.z) * high * (1.0 - smoothstep(-0.02, 0.09, maxf(absf(q.x) - BED, absf(q.z) - Coals.HALF.y))), 0.0, 1.0)
 		elif camp:
 			way = (Clearing.FIRE + Vector3.UP * 0.25 - middle).normalized()
 			for r in Meat.CR:
@@ -596,7 +703,7 @@ func unpack(w: Array) -> void:
 	if w.size() != 5:                                      # a cart that was saved by an older version of the game
 		return
 	coals.unpack(w[0])
-	for i in PLACES:
+	for i in mini(PLACES, w[1].size()):
 		slots[i] = {id = w[1][i][0], roll = w[1][i][1], goal = w[1][i][1], wait = true, again = 0.0, out = 0.0}
 	irons.unpack(w[2])
 	wraps.unpack(w[3])
@@ -620,8 +727,8 @@ func _fresh() -> void:
 	wraps.tidy()
 	dusting.tidy()
 	coals.empty()
-	for i in PLACES:
-		var it := kitchen.thing(FIRST + SKEWER + i) as Skewer
+	for i in SKEWERS:
+		var it := kitchen.thing(iron(i)) as Skewer
 		if it and it.holders.is_empty():
 			it.meat.clear()
 			it.pieces.clear()

@@ -77,7 +77,6 @@ func _motion(what: String) -> void:
 			c.yaw = c.table_yaw()
 			await _wait(1.4)
 		"bread_turn":
-			k.get_node("Manqal").coals.settled()
 			var plate := _thing("iron_plate")
 			k.get_node("Frying").irons[plate.id].heat = 0.8
 			_thing("smasher").global_position = Vector3(0.2, 1.02, 0.3)

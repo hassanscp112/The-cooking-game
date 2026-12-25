@@ -94,7 +94,7 @@ func place(id: String) -> Transform3D:
 		"tea":
 			return on.call(-1.40, Kitchen.TOP, 0.0, PI / 2)
 		"manqal":
-			return on.call(1.10, Kitchen.TOP, -0.46)
+			return Places.at("manqal")
 		"pan":
 			return on.call(0.46, Kitchen.TOP, -0.30)
 		"bowls":
