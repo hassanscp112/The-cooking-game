@@ -44,6 +44,7 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 	await get_tree().create_timer(0.3).timeout
 	RenderingServer.render_loop_enabled = false            # only draw when a picture is taken
+	main.mouse.set_process(false)                          # nobody sits at the keys: `walk` and `sprint` are meant
 	for c in a[1].split(";"):
 		await _do(c.strip_edges())
 	get_tree().quit()
@@ -98,6 +99,26 @@ func _do(c: String) -> void:
 			print("WHO ", " ".join(main.kitchen.items.map(func(i: Item) -> String: return "%s:%d:%.1f" % [i.kind, i.boss % 1000, minf(i.quiet, 9.9)])))
 		"bench":
 			await _bench()
+		"draws":                                            # draws NAME: how much there is to draw from here
+			await _draws(w[1])
+		"pace":                                             # pace NAME: what a frame has cost since the last one, only true without a picture
+			if _paces.is_empty():
+				get_tree().process_frame.connect(func() -> void:
+					var t := Time.get_ticks_usec()
+					_paces.append((t - _pace_at) / 1000.0)
+					_pace_at = t)
+				_pace_at = Time.get_ticks_usec()
+			else:
+				var l := _paces.duplicate()
+				l.sort()
+				print("PACE %s: middle %.2f ms, one in twenty over %.2f, worst %.2f, frames %d" % [w[1], l[l.size() / 2], l[l.size() * 19 / 20], l[-1], l.size()])
+				_paces.clear()
+				_pace_at = Time.get_ticks_usec()
+			_paces.append(0.0)
+		"hide":                                             # hide NODE: a part of the kitchen, or every thing of a kind; again shows it
+			for n in main.kitchen.get_children():
+				if n is Node3D and (n.name == w[1] or n is Item and n.kind == w[1]):
+					n.visible = not n.visible
 		"look":                                             # look 1: the other picture
 			main.view.choose(int(w[1]), false)
 		"check":
@@ -263,6 +284,13 @@ func _do(c: String) -> void:
 			f.walk = Vector2(float(w[1]), float(w[2]))
 			await get_tree().create_timer(float(w[3])).timeout
 			f.walk = Vector2.ZERO
+		"round":                                            # round RADIANS S: walks ahead and turns by so much a second
+			f.walk = Vector2(0, -1)
+			for i in int(float(w[2]) * 60.0):
+				main.kitchen.my_cook().yaw += float(w[1]) / 60.0
+				await get_tree().process_frame
+			if w.size() < 4:
+				f.walk = Vector2.ZERO
 		"cam":
 			main.title_cam.fov = float(w[7])
 			main.set_process(false)
@@ -344,13 +372,88 @@ func _do(c: String) -> void:
 		"mark":
 			_mark = w[1]
 		"see":
-			print("SEE state ", f.state, " job ", f.job, " over ", f.over.kind if f.over else "", " held ", f.hand().held.kind if f.hand().held else "", " cargo ", f.hand().held.cargo.size() if f.hand().held else 0, " done ", f.done, " place ", f._place.origin.snappedf(0.001), f._place_ok)
+			print("SEE state ", f.state, " job ", f.job, " over ", f.over.kind if f.over else "", " held ", f.hand().held.name if f.hand().held else "", " cargo ", f.hand().held.cargo.size() if f.hand().held else 0, " done ", f.done, " place ", f._place.origin.snappedf(0.001), f._place_ok)
 		"ladle":                                            # out of the big pot and onto the table
 			OnTable.ladle(main.kitchen)
 		"swing":                                            # how far the big pot hangs out of the middle in metres, and what is in it
 			for it in main.kitchen.items:
 				if it is Hung:
 					print("SWING ", (it.lean * Hung.LONG).snapped(Vector2.ONE * 0.001), " fast ", snappedf(it.speed.length() * Hung.LONG, 0.01), " in it ", main.kitchen.riders(it).map(func(o: Item) -> String: return "%s %s" % [o.kind, (o.global_position - it.global_position).snapped(Vector3.ONE * 0.01)]))
+		"make":                                             # make KIND X Y Z [DEGREES]: one more thing
+			main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[5]) if w.size() > 5 else 0.0)), Vector3(float(w[2]), float(w[3]), float(w[4]))))
+		"find":                                             # find KIND [NUMBER] [S]: goes to what grows in the forest and looks at it
+			var ga: Gather = main.kitchen.get_node("Gather")
+			for wp in ga.patches:
+				if wp.kind == w[1]:
+					var n := int(w[2]) if w.size() > 2 else 0
+					var pl := wp.middle(n)
+					var me := main.kitchen.my_cook()
+					var from := (Vector2(0.5, 3.0) - Vector2(pl.x, pl.z)).normalized() * 0.95
+					me.place = main.kitchen.room_for(me.place, Vector2(pl.x, pl.z) + from)
+					await _look(func() -> Vector3: return pl, float(w[3]) if w.size() > 3 else 0.5)
+					break
+		"beside":                                           # beside NUMBER DX DZ [S]: stands there from the thing with that number and looks at it
+			var bs := main.kitchen.thing(int(w[1]))
+			var mc := main.kitchen.my_cook()
+			mc.place = main.kitchen.room_for(mc.place, Vector2(bs.global_position.x + float(w[2]), bs.global_position.z + float(w[3])))
+			await _look(func() -> Vector3: return bs.global_transform * Vector3(0, -0.10, -0.60) if bs is Barrow else bs.global_position, float(w[4]) if w.size() > 4 else 0.5)
+		"trunk":                                            # trunk NUMBER END [S]: stands at that end of a fallen tree and looks at where the saw goes
+			var tr: Trunk = (main.kitchen.get_node("Woods") as Woods).trunks[int(w[1])]
+			var tp := tr.global_transform * Vector3(tr.cut_at(int(w[2])), 0.05, 0)
+			var tc := main.kitchen.my_cook()
+			tc.place = main.kitchen.room_for(tc.place, Vector2(tp.x + tr.global_basis.z.x, tp.z + tr.global_basis.z.z))
+			await _look(func() -> Vector3: return tp, float(w[3]) if w.size() > 3 else 0.5)
+		"barrow":                                           # barrow LOGS X Z YAW [friend]: the wheelbarrow with so much in it is in your hands there, or a friend sits in it
+			var ba := main.kitchen.thing(Woods.BARROW) as Barrow
+			for i in int(w[1]):
+				ba.add(Timber.whole(300 + i, 0.088 + 0.004 * (i % 3), 0.32))
+			var by := main.kitchen.my_cook()
+			by.place = Vector2(float(w[2]), float(w[3]))
+			by.yaw = float(w[4])
+			for h in by.hands:
+				main.kitchen.grab(h, ba, load("res://input/jobs/wood_barrow.gd").grip_of(h.side))
+			f._go(FlatHands.CARRY)
+			if w.size() > 5:
+				var fr := main.kitchen.add_cook(77, 1, "")
+				fr.place = by.place
+				(main.kitchen.get_node("Woods") as Woods)._do_ride(77, ba.id)
+		"stick":                                            # stick NUMBER [S]: goes to a stick on the forest floor and looks at it
+			var tw := (main.kitchen.get_node("Woods") as Woods).twigs
+			var sp := tw.at[int(w[1])].origin
+			var sc := main.kitchen.my_cook()
+			sc.place = main.kitchen.room_for(sc.place, Vector2(sp.x, sp.z + 0.7))
+			await _look(func() -> Vector3: return sp, float(w[2]) if w.size() > 2 else 0.4)
+		"forest":                                           # what the forest and all its wood look like here, to compare players
+			var wo: Woods = main.kitchen.get_node("Woods")
+			var gr: Gather = main.kitchen.get_node("Gather")
+			var fi: Fire = main.kitchen.get_node("Fire")
+			var n := func(q: Vector3) -> Array: return [snappedf(q.x, 0.01), snappedf(q.y, 0.01), snappedf(q.z, 0.01)]
+			var kinds := func(l: Array) -> Array: return l.map(func(t: Timber) -> Array: return [t.log, Array(t.how), snappedf(t.weight(), 0.001)])
+			var o := {
+				stacks = wo.stacks.map(func(x: WoodStack) -> Array: return kinds.call(x.parts)),
+				trunks = wo.trunks.map(func(x: Trunk) -> Array: return [x.off, x.deep.map(func(d: float) -> float: return snappedf(d, 0.002))]),
+				hazel = Array(gr.hazel.there) if gr.hazel else [], twigs = hash(wo.twigs.there), twigs_left = wo.twigs.there.count(1),
+				plants = gr.patches.map(func(x: WildPatch) -> int: return hash([x.there, x.open])), plants_left = gr.patches.reduce(func(sum: int, x: WildPatch) -> int: return sum + x.there.count(1), 0),
+				fire = kinds.call(fi.camp.wood.map(func(x: Hearth.Burning) -> Timber: return x.t)), pieces = {}, trugs = {}, barrow = {}, arms = {}}
+			for it in main.kitchen.items:
+				if it is WoodPiece:
+					o.pieces[str(it.id)] = kinds.call([it.shape])[0] + [n.call(it.global_position)]
+				elif it is Trug:
+					o.trugs[str(it.id)] = [it.worn, it.things.map(func(x: Dictionary) -> String: return x.kind)]
+				elif it is Armful:
+					o.arms[str(it.id)] = [kinds.call(it.parts), it.holders.map(func(x: Hand) -> int: return x.cook.peer)]
+				elif it is Barrow:
+					var rc: Cook = main.kitchen.cooks.get(it.rider)
+					o.barrow = {rider = it.rider, parts = kinds.call(it.parts), at = n.call(it.global_position), by = it.holders.map(func(x: Hand) -> int: return x.cook.peer), sits = snappedf(rc.head.distance_to(it.drawn() * (Barrow.SEAT - Barrow.HANDS + Vector3(0, Cook.SITS, -0.02))), 0.01) if rc else 0.0}
+			print("FOREST ", w[1] if w.size() > 1 else "", " ", JSON.stringify(o))
+		"skin":                                             # skin PART MODEL PICTURE X Y Z [DEGREES] [TILT]: only a shape to look at
+			var sk := Paint.part("res://" + w[2], w[1])
+			sk.material_override = Paint.mat("res://" + w[3])
+			main.add_child(sk)
+			sk.global_transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[7]) if w.size() > 7 else 0.0)) * Basis(Vector3.RIGHT, deg_to_rad(float(w[8]) if w.size() > 8 else 0.0)), Vector3(float(w[4]), float(w[5]), float(w[6])))
+		"burn":                                             # burn S: the fire is that much later
+			for i in int(float(w[1]) * 4.0):
+				main.kitchen.get_node("Fire").camp.burn(0.25)
 		"open":                                             # open NAME DX DY DZ D X Z: cut it there and lay the piece down at X Z, its cut face up
 			var fd: Food = thing(w[1])
 			var cu := main.kitchen.get_node("Cuts")
@@ -397,7 +500,10 @@ func _do(c: String) -> void:
 			var what := {}
 			for i in range(3, w.size() - 1, 2):
 				what[w[i]] = float(w[i + 1])
-			main.kitchen.get_node("Liquids").brews[thing(w[1]).id] = Brew.new(what, float(w[2]))
+			var li: Liquids = main.kitchen.get_node("Liquids")
+			li.brews[thing(w[1]).id] = Brew.new(what, float(w[2]))
+			if li.flows.has(thing(w[1]).id):                          # and it looks like that at once
+				li.flows[thing(w[1]).id].begin(li.brews[thing(w[1]).id].colour())
 		"lay":                                              # lay NAME X Y Z: it stands there now
 			var it := thing(w[1])
 			it.empty_out()
@@ -407,6 +513,15 @@ func _do(c: String) -> void:
 			main.kitchen.get_node("Guests").coming = false
 			main.kitchen.get_node("Guests").next_kind = w[1] if w.size() > 1 else ""
 			main.kitchen.get_node("Guests").call_one()
+		"wish":                                             # wish WHAT WORD...: this is what the first traveler wants, and the slip says so; wish: what came of it
+			var e: Evening = main.kitchen.get_node("Evening")
+			for n: int in e.slips:
+				if w.size() > 1:
+					e.slips[n].want = {what = [w[1]]}
+					e.slips[n].say = " ".join(w.slice(2))
+					e.papers._write(n)
+				print("SLIP ", e.slips[n])
+				break
 		"guests":                                           # where they are and what they do
 			for t: Traveler in main.kitchen.get_node("Guests").who.values():
 				print("GUEST ", t.state, " ", t.global_position.snappedf(0.01), " face ", t.face.shown)
@@ -438,6 +553,23 @@ func _do(c: String) -> void:
 			o.traits.back = {line = PackedVector3Array([Vector3(0, 0.05, -0.1), Vector3(0, 0.05, 0.1)]), deep = 0.02, opens = w[2]}
 		"becomes":                                           # becomes NAME: and now it does
 			print("TURN ", main.kitchen.get_node("Cuts").turn_into(thing(w[1]), thing(w[1]).traits.back.opens))
+		"movie":                                            # from here on every frame is drawn: for --write-movie
+			RenderingServer.render_loop_enabled = true
+			print("FILM from picture ", Engine.get_process_frames())
+		"clear":                                            # the counter as in the real game: no loose vegetables
+			for it: Item in main.kitchen.items.duplicate():
+				if it is Food and it.id < 1000:
+					main.kitchen.vanish(it)
+		"face":                                             # face [S]: look at the first traveler
+			var t: Traveler = main.kitchen.get_node("Guests").who.values()[0]
+			await _look(func() -> Vector3: return t.global_transform * t.puppet.joint("head"), float(w[1]) if w.size() > 1 else 0.3)
+		"beside":                                           # beside M [SIDE]: stand so far before the first traveler's hands
+			var g: Guests = main.kitchen.get_node("Guests")
+			var t: Traveler = g.who.values()[0]
+			var to := g.wants_at(t)
+			var out_of := (t.global_transform.basis * Vector3.FORWARD) * float(w[1]) + (t.global_transform.basis * Vector3.RIGHT) * (float(w[2]) if w.size() > 2 else 0.0)
+			main.kitchen.my_cook().place = Vector2(to.x + out_of.x, to.z + out_of.z)
+			main.kitchen.my_cook().yaw = atan2(out_of.x, out_of.z)
 		"known":                                            # known WORD...: this player has seen the pictures of these movements often enough
 			for what in w.slice(1):
 				main.hud._hinted[what] = 99.0
@@ -482,17 +614,31 @@ func _bench() -> void:
 	time.call("flat frame", 60, func() -> void: main.kitchen.flat.frame(0.016))
 	time.call("kitchen frame", 60, func() -> void: k._process(0.016))
 	time.call("riders", 60, func() -> void: k.riders(k.items[5]))
+	for part: String in ["Woods", "Fire", "Gather"]:             # with everything under them, but only what counts every frame
+		for n: Node in [k.get_node(part)] + k.get_node(part).find_children("*", "", true, false):
+			if n.has_method("_process"):
+				var name_ := "%s %s" % [part, n.get_script().get_global_name() if n.get_script() else n.get_class()]
+				var was: float = out.get(name_, 0.0)
+				time.call(name_, 40, func() -> void: n._process(0.016))
+				out[name_] = snappedf(out[name_] + was, 0.001)
 	print("BENCH ", out)
+	await _draws("bench")
+
+
+## how much there is to draw from here
+func _draws(from: String) -> void:
 	RenderingServer.render_loop_enabled = true
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
 	for v in [main.view.view, get_viewport()]:
 		var r: RID = v.get_viewport_rid()
-		print("DRAWS ", RenderingServer.viewport_get_render_info(r, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), " triangles ", RenderingServer.viewport_get_render_info(r, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
+		print("DRAWS ", from, " ", RenderingServer.viewport_get_render_info(r, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), " triangles ", RenderingServer.viewport_get_render_info(r, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME),
 			" shadow draws ", RenderingServer.viewport_get_render_info(r, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), " triangles ", RenderingServer.viewport_get_render_info(r, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
 	print("MEMORY textures ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, " MB, buffers ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576, " MB")
 
 
+var _paces: Array[float] = []
+var _pace_at := 0
 var _fingers := {}
 
 
