@@ -23,8 +23,9 @@ func full() -> bool:
 
 ## in front of the lowest step, looking into this crate
 func in_front(b: Pantry.Crate, high := 0.08) -> void:
-	var here := b.global_position - b.global_basis.z * 1.30
-	await stand(here.x, here.z, b.global_position + Vector3.UP * high)
+	var t := k.table_at(Vector2(b.global_position.x, b.global_position.z))
+	var here := t.out(Vector2(t.mine(Vector2(b.global_position.x, b.global_position.z)).x, -0.72))      # where one works at it
+	await stand(here.x, here.y, b.global_position + Vector3.UP * high)
 
 
 func from_crate(kind: String) -> Item:

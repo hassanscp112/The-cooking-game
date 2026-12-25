@@ -74,6 +74,7 @@ var crates := {
 	spinach = {rack = Vector2(4, 1)},
 	chicken = {rack = Vector2(0, 2)},
 	bone = {rack = Vector2(1, 2)},
+	pepper = {rack = Vector2(2, 2)},
 	pumpkin = {rack = Vector2(3.6, 2), bare = true},
 }
 

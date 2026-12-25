@@ -439,18 +439,10 @@ func _build_rack() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 21
 	var wide := APART * 2.5 + 0.006
-	for i: int in [1, 2, 3]:
+	for i: int in [1, 2, 3]:                                 # the steps themselves are part of the shelf wagon, see game/stations/
 		var deep := STEP.x if i < 3 else TOP_STEP.x
 		var z := -t.half.y + STEP.x * i + deep * 0.5
 		var y := STEP.y * i
-		_board(st, r, Vector3(0, y - 0.009, z - deep * 0.25), Vector3(wide, 0.009, deep * 0.245), 0)
-		_board(st, r, Vector3(0, y - 0.009, z + deep * 0.25), Vector3(wide, 0.009, deep * 0.245), 0)
-		_board(st, r, Vector3(0, y - 0.030, z - deep * 0.5 + 0.010), Vector3(wide - 0.01, 0.014, 0.008), 0)
-		for x: float in [-wide + 0.03, 0.0, wide - 0.03]:
-			if i < 3:
-				_board(st, r, Vector3(x, (y - 0.018) * 0.5, z), Vector3(0.011, (y - 0.018) * 0.5, deep * 0.46), 2)
-			else:                                            # behind the table: down to the ground
-				_board(st, r, Vector3(x, (y - 0.018 - t.top) * 0.5, z + 0.06), Vector3(0.022, (y - 0.018 + t.top) * 0.5, 0.022), 1)
 		var c := CollisionShape3D.new()
 		var b := BoxShape3D.new()
 		b.size = Vector3(wide * 2.0, y, deep)
