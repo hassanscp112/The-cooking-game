@@ -19,6 +19,10 @@ const DEEP := {wanderer = 0.30, lantern = 0.42, sleeper = 0.50, door = 0.34, nes
 const LOW := 173.0                                           # nothing is written below this
 const BIG := {wanderer = 1.0, lantern = 1.12, sleeper = 1.3, door = 1.22, nest = 0.92, other = 0.98, kid = 1.45}
 
+const CUPS := [
+	["....######......", "...#......#.....", "..#........#....", "..#........#....", "..##########....", "............##..", "....o....o....##", "..o...o.........", "....o..o........"],
+	["....o...o.......", ".....o...o......", "....o...o.....##", "............##..", "..##########....", "..#oooooooo#....", "..#oooooooo#....", "...#oooooo#.....", "....######......"],
+]
 const STEP := 7                                              # dots from one picture of a food to the next one of it
 
 static var _hands := {}                                      # kept, or their letters are gone before they are drawn
@@ -31,6 +35,7 @@ var say := ""
 var line := ""
 var dish := {}                                               # what they remember, see Meal.short()
 var draws := ""                                              # what a child has drawn, see Kids.DRAWS
+var side := -1                                               # the cup beside its hood: 1 and more, it liked what is in the pot over the fire; 0, it didn't
 var written := 1.0                                           # how much of the answer is there, 0 to 1
 var _fit := {}
 var _hood := 5                                               # which of the little hoods is theirs
@@ -57,7 +62,7 @@ func _init() -> void:
 		_kids = load(DIR + "kid_drawings.png")
 
 
-func put(kind: String, words: String, answer := "", part := 1.0, remembered := {}, drawing := "") -> void:
+func put(kind: String, words: String, answer := "", part := 1.0, remembered := {}, drawing := "", side_ := -1) -> void:
 	by = kind if kind in KINDS else "kid" if Kids.is_one(kind) else "other"
 	_hood = KINDS.find(by) if by in KINDS else KINDS.size() + 1 + Kids.KINDS.find(kind)      # the plain one lies between them and the children
 	if words != say or answer != line or remembered.is_empty() != dish.is_empty() or drawing != draws:
@@ -67,6 +72,7 @@ func put(kind: String, words: String, answer := "", part := 1.0, remembered := {
 	say = words
 	line = answer
 	written = part
+	side = side_
 	queue_redraw()
 	_drawn.queue_redraw()
 
@@ -135,9 +141,24 @@ func _scribble() -> void:
 	_drawn.draw_texture_rect_region(_kids, Rect2(at, big), Rect2(Vector2(i * Kids.PICTURE.x, 0), Kids.PICTURE))
 
 
+## what it had out of the pot over the fire: a cup that steams, or one that was poured out
+func _cup() -> void:
+	if side < 0:
+		return
+	var s := size.x / SIZE.x
+	var rows: Array = CUPS[int(side > 0)]
+	var dot := maxf(1.0, roundf(s * 2.0) * 0.5) * 1.5
+	var at := (Vector2(194, 108) * s - Vector2(8.0, 0.0) * dot).round()
+	for y in rows.size():
+		for x in rows[y].length():
+			if rows[y][x] != ".":
+				_drawn.draw_rect(Rect2(at + Vector2(x, y) * dot, Vector2(dot, dot)), INK if rows[y][x] == "#" else LATER)
+
+
 ## the dots are whole ones, or the drawing would look torn
 func _remember() -> void:
 	_scribble()
+	_cup()
 	if dish.is_empty() or line or _fit.is_empty() or not Sketch.ahead(dish):
 		return
 	var s := size.x / SIZE.x

@@ -4,6 +4,10 @@ class_name Worth
 ## coins for one dish that is what they asked for and delicious. Only how it was made counts, see "what" in cooking/dish.gd
 const PRICE := {tea = 3, soup = 5, bread = 5, cold = 5, noodles = 6, fried = 6, kebab = 8, rice = 8, dolma = 8, masgouf = 9, roast = 9, pizza = 10}
 const USUAL := 5                          # and for what nobody has written down yet
+const SIDE := 2                           # extra from everybody who takes a cup out of the pot over the campfire, if it is good; a child pays half
+const SIDE_CUP := 220.0                   # millilitres in such a cup
+const SIDE_LEAST := 450.0                 # grams: with less in it nobody dips
+const SIDE_REST := 7.0                    # seconds a cook must have left it alone
 const NEW_DISH := 3                       # extra, the first time somebody loves a dish
 
 ## how many come, and when: travelers/crowd.gd

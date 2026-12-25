@@ -373,8 +373,9 @@ func hurry(vessel: Item, secs: float) -> void:
 	_gush[vessel.id] = secs
 
 
-## eats this share of a full vessel out of it. Only the host is asked, everybody sees it
-func drink(vessel: Item, part: float) -> void:
+## Eats this share of a full vessel out of it. Only the host is asked, everybody sees it. `luck`, 0 to 1: with a random one, small shares
+## of a big pot take a piece along now and then
+func drink(vessel: Item, part: float, luck := 0.5) -> void:
 	if not kitchen.host() or not brews.has(vessel.id):
 		return
 	var b: Brew = brews[vessel.id]
@@ -382,7 +383,7 @@ func drink(vessel: Item, part: float) -> void:
 	var what := b.take(b.amount() * share)
 	var real := bits.of_things(vessel.id)
 	var all := b.pieces() + real.size()
-	var n := roundi(all * share) if share < 0.99 else all
+	var n := floori(all * share + luck) if share < 0.99 else all
 	for id in real:
 		if n > 0:
 			what[_name(id)] = 1
