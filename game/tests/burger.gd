@@ -179,7 +179,7 @@ func gaps(t: Tower) -> float:
 func _ball() -> void:
 	var basin := k.thing(Manqal.FIRST + Manqal.BASIN) as Basin
 	basin.fill_with(Manqal.first_mix().take(1200.0))
-	await stand(1.25, -2.05)
+	await stand(Places.stand("block").x, Places.stand("block").y)
 	var had := basin.mix.grams()
 	await look(func() -> Vector3: return basin.global_position + Vector3.UP * 0.05)
 	await click()
