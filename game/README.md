@@ -11,6 +11,8 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Pour, stir | aim at the vessel, hold and move | hold on the vessel and move |
 | Knead | aim at the dough with an empty hand, hold, push away and pull back: the edge comes along and is folded over | the same on the dough |
 | Roll out | take the pin, hold it over the dough and move to and fro | the same |
+| Whirl a sheet | a thin sheet of dough in the hand, look up from the table, hold and go round: on two fists it gets wide and thin | the finger on the sheet, go round |
+| Bake bread | lay a thin sheet on the hot iron plate; with an empty hand hold its edge and push away to turn it over; click takes it off | the same |
 | Chop | knife in the hand: aim at the food, hold, and move along it. Slow is thin, fast is thick. A click is one cut, the wheel turns the knife | hold on the food and move; a second finger turns the knife |
 | Sweep pieces up | knife or empty hand: press beside or on the pieces and swipe over them. A click takes the ones close by | swipe over them, or tap |
 | Tip them in | aim at the pot and click, or go on over the pot without letting go. The same with the whole cutting board | tap the pot |
@@ -156,9 +158,11 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     tests/two.sh                                             # two players, then compares their tables
     godot --headless --fixed-fps 60 res://dough/tests/run.tscn   # kneading, rolling, folding, also by finger, and what it costs
     godot --headless --fixed-fps 60 res://dough/tests/flour.tscn # flour, water, mixing, salt and herbs, leaven, cloth, dividing, pulling a piece off
-    godot --headless --fixed-fps 60 res://dough/tests/bread.tscn # the flatbread: hanging, wrapping, eating, what lies in it
+    godot --headless --fixed-fps 60 res://dough/tests/bread.tscn # the flatbread: hanging, wrapping, eating, what lies in it, whirling the sheet, baking, turning, burning
     dough/tests/two.sh                                       # two players on one dough
     dough/tests/two_flour.sh                                 # two players mix, cut, cover and take leaven
+    dough/tests/two_bread.sh                                 # three players whirl, bake and turn one bread
+    godot --headless --fixed-fps 60 res://dough/tests/hands.tscn -- check   # every motion with dough: arm in the table, wrists, jumps; without check it makes pictures
     godot --headless --fixed-fps 60 res://horse/tests/run.tscn   # our horse, what it eats, travelers who bring one
     horse/tests/two.sh                                       # three players see the same horses
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
