@@ -31,6 +31,17 @@ func _do(line: String) -> void:
 			for it in k.items:
 				if it.kind in ["mushroom", "onion", "carrot"] and it.id < Pantry.FIRST:
 					print("AT %d %s %.3f %.3f %.3f in %d" % [it.id, it.kind, it.global_position.x, it.global_position.y, it.global_position.z, it.inside.id if it.inside else -1])
+		"egg":                                               # egg X Z [broken]: one falls into the pan there, seen from its middle
+			var pan := InPan.pan(k)
+			_fry()._open_now(-1, pan.id, k.new_id(), pan.global_position + Vector3(float(w[1]), 0.09, float(w[2])), float(w[1]) * 40.0, w.size() > 3, k.me())
+		"batter":                                            # batter ML: beaten eggs are poured into the pan
+			k.get_node("Liquids").fill(InPan.pan(k), {egg_white = float(w[1]) * 0.67, egg_yolk = float(w[1]) * 0.33}, 18.0)
+		"fried":                                             # fried SECONDS: the eggs have been there so much longer
+			for id: int in _fry().irons:
+				var i: Skillet = _fry().irons[id]
+				for n in int(float(w[1]) / 0.05):
+					_fry()._run_eggs(k.thing(id), i, i.t.speed, 0.05)
+					i.cook(0.05, _fry().sears, k, _fry()._show)
 		"iron":
 			for id: int in _fry().irons:
 				var i: Skillet = _fry().irons[id]

@@ -45,6 +45,8 @@ class Bit:
 	var hold := Transform3D()           # and where that is, in the pan
 	var swims := false                  # the oil carries it
 	var light := 1.12                   # how well: under 1 it sinks
+	var wet := false                    # a raw egg: it lies where it lies, nothing pushes it and it pushes nothing
+	var over_blade := 0.0               # seconds in which the turner slides under it instead of pushing it
 
 var wall: Array = []             # the inside of the pan: [radius, height] from the bottom to the rim
 var brim := Vector2.ZERO
@@ -63,6 +65,7 @@ var out: Array[Bit] = []         # over the rim and below it: no longer mine
 var torn: Array[Bit] = []        # and these were stuck and have just been torn off
 var pool: PanPool                # what stands in the pan, if somebody looks after that
 var home := Vector3.ZERO         # where the pan will be when things come down
+var blades: Array = []           # turners that go over the iron right now: [where the blade is, how fast it goes], in the world
 var _quiet := 0.0                # seconds since the pan moved or something came down
 var _idle := 0.0                 # seconds since the pan moved
 var _since := 0.0
@@ -219,12 +222,16 @@ func frame(pan: Transform3D, dt: float) -> void:
 		return
 	var push := (v1 - speed).length() / dt * feel
 	for b in bits:
-		var fast := b.stuck > GLUED and (b.glued or b.rests or b.air < 0.02 and b.calm > 0.1)
+		var fast := b.wet or b.stuck > GLUED and (b.glued or b.rests or b.air < 0.02 and b.calm > 0.1)
 		if fast and not b.glued:
 			b.hold = b.seat if b.rests else now.affine_inverse() * b.at
 		b.glued = fast
-		if fast and guided and (speed - v1).dot(pan.basis.y) / dt * feel > lerpf(RIPS.x, RIPS.y, b.stuck):
+		if fast and guided and not b.wet and (speed - v1).dot(pan.basis.y) / dt * feel > lerpf(RIPS.x, RIPS.y, b.stuck):
 			rip(b)
+	if not awake and blades.any(func(k: Array) -> bool: return (k[1] as Vector3).length() > 0.02):
+		wake()
+	for b in bits:
+		b.over_blade = maxf(0.0, b.over_blade - dt)
 	if not awake and (push > 1.6 or w1.length() * feel > 0.35 or pan.basis.y.angle_to(Vector3.UP) > 0.10 and (w1 - spin).length() > 0.02):
 		wake()
 	if not awake:
@@ -335,6 +342,9 @@ func _step(t: Transform3D, pv: Vector3, pw: Vector3, dt: float, crowd: float) ->
 			if b.flat > 0.017 and b.air < 0.06 and not b.glued:
 				_edges(b, t, inv)
 		_crowd(up, crowd)
+		for k: Array in blades:
+			for b in bits:
+				_shove(b, k[0], k[1], crowd)
 		for b in bits:
 			if b.glued:                                       # whatever pushes it, it stays
 				b.at = t * b.hold
@@ -405,6 +415,64 @@ func _edges(b: Bit, t: Transform3D, inv: Transform3D) -> void:
 	var into := (b.v - _pv).dot(push)
 	if into < 0.0:
 		b.v -= push * into
+
+
+const BLADE := Vector2(0.040, 0.046)     # half the size of a turner's blade
+
+## the turner comes along: it gets under the edge of a piece and pushes it ahead
+func _shove(b: Bit, at: Transform3D, v: Vector3, dt: float) -> void:
+	if b.wet or b.over_blade > 0.0 or b.air > 0.06:
+		return
+	var way := v - _pv
+	way -= now.basis.y * way.dot(now.basis.y)
+	var fast := way.length()
+	var l := at.affine_inverse() * b.at.origin
+	var hx := BLADE.x + b.flat * 0.72
+	var hz := BLADE.y + b.flat * 0.72
+	if absf(l.x) > hx or absf(l.z) > hz or l.y > 0.030 + b.tall or fast < 0.02:
+		return
+	way /= fast
+	var w := at.basis.inverse() * way
+	var out_x := (hx - l.x * signf(w.x)) / absf(w.x) if absf(w.x) > 0.05 else INF
+	var out_z := (hz - l.z * signf(w.z)) / absf(w.z) if absf(w.z) > 0.05 else INF
+	var far := minf(out_x, out_z)
+	if far <= 0.0:
+		return
+	if b.stuck > 0.0:                                         # it loosens what sticks
+		b.stuck = maxf(0.0, b.stuck - dt * (2.0 + fast * 14.0))
+		b.glued = b.stuck > GLUED
+		if b.glued:
+			return
+	b.at.origin += way * minf(far, fast * dt * 1.15 + 0.0015)
+	var along := (b.v - _pv).dot(way)
+	if along < fast:
+		b.v += way * (fast - along)
+	b.v += now.basis.y * 0.03
+	# its edge goes up on the blade
+	b.lean = (b.lean + way * 0.10 * minf(1.0, fast * 4.0)).limit_length(0.45)
+	b.calm = 0.0
+
+
+## a turner goes under it and turns its wrist: up it goes, and over. `axis`: what it turns round
+func turn_over(b: Bit, axis: Vector3, up := 1.15) -> void:
+	wake()
+	b.stuck = 0.0
+	b.glued = false
+	b.v = speed + Vector3.UP * lerpf(up * 0.92, up * 1.12, smoothstep(0.02, 0.05, b.flat))
+	b.w = axis.normalized() * PI * G / (2.0 * b.v.y)
+	b.at.origin += now.basis.y * 0.004
+	b.over_blade = 0.5
+
+
+## what lies here, from the middle out
+func around(p: Vector3, far: float) -> Array[Bit]:
+	var out_: Array[Bit] = []
+	for b in bits:
+		var d := (now.affine_inverse() * (b.at.origin - p + now.origin)) * Vector3(1, 0, 1)
+		if d.length() < far + b.flat * 0.6:
+			out_.append(b)
+	out_.sort_custom(func(a: Bit, b: Bit) -> bool: return a.at.origin.distance_squared_to(p) < b.at.origin.distance_squared_to(p))
+	return out_
 
 
 ## which of the six sides wants to be down, on ground that looks towards n
@@ -501,6 +569,8 @@ func _crowd(up: Vector3, dt: float) -> void:
 
 
 func _apart(a: Bit, b: Bit, up: Vector3, dt: float) -> void:
+	if a.wet or b.wet:
+		return
 	var d := b.at.origin - a.at.origin
 	var wide := (a.flat + b.flat) * 0.92
 	if absf(d.x) > wide or absf(d.z) > wide or absf(d.y) > wide:
