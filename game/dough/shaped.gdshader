@@ -150,6 +150,7 @@ void fragment() {
 		SPECULAR = shine;
 		ROUGHNESS = mix(mix(0.55, 0.20, wet), 0.50, baked);
 		NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(n - normalize(own_way), 0.0)).xyz);
+		ALBEDO *= rounded((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 	} else {
 		vec4 p = texture(paint, UV);
 		vec4 p2 = texture(paint, UV.yx * 2.3 + 0.2);
@@ -180,5 +181,6 @@ void fragment() {
 		SPECULAR = mix(0.12 + 0.18 * kneaded + 0.35 * wet, 0.16 + 0.22 * glaze(b, 0.0), done);
 		vec3 bump = (VIEW_MATRIX * MODEL_MATRIX * vec4(lx, 0.0, ly, 0.0)).xyz;
 		NORMAL = normalize(NORMAL - bump * (0.20 + 1.2 * (1.0 - kneaded) + 0.5 * done));
+		ALBEDO *= rounded((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 	}
 }

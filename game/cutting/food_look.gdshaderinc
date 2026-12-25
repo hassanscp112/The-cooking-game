@@ -222,6 +222,7 @@ void fragment() {
 	} else {
 		c = bread_skin(place, skin_way, shine, wet);
 		NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(skin_way - normalize(way), 0.0)).xyz);
+		c *= rounded((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 	}
 #else
 	if (UV.x < -0.5) {

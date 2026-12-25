@@ -9,7 +9,8 @@ const READY := 0.030             # the tip waits so high over the skin
 const DEEP := 0.003
 const STARTS := 0.011            # so far one draws before it is clear which way it goes
 const LEAST := 0.018             # shorter than this it was only a touch
-const LEAN := 0.62               # the blade lies this flat, radians
+const ROOM := 0.75               # so much of the whole line lies before the blade when it begins
+const LEAN := 1.30               # so much the handle rises, radians
 const STEEP := Vector2(0.38, 1.05)           # a slanted one leans at least and at most so far from straight across, radians
 const LONGISH := 1.45            # longer than this times its width it has a direction, a round one has not
 
@@ -134,6 +135,12 @@ func _choose(by: Vector2) -> void:
 	if not _find_room():
 		_no = true
 		_way = Vector2.ZERO
+		return
+	var ahead := _reach(1.0)                                 # begun at the rim and drawn off it: the blade is set down further back, or there would be no slit
+	var short := (ahead - _reach(-1.0)) * ROOM - ahead
+	if short > 0.0:
+		_from -= _way * short
+		_want -= _way * short
 
 
 ## moves the line aside until it is far enough from all others that it could ever meet
@@ -209,11 +216,26 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.40
+	return 0.34
 
 
-func help() -> Item:
-	return null
+## the other hand lies beside the loaf and keeps it there
+func left(_dt: float) -> Variant:
+	if not is_instance_valid(_s) or f.other().held:
+		return null
+	var o := f.other()
+	var v := f.cook.facing()
+	var out := v.x * o.side
+	var q := _s.global_basis.inverse() * out
+	var p := _s.global_transform * _s.shapes_middle() + out * (_s.edge(Vector2(q.x, q.z).normalized()) + 0.004)
+	var arm := f._arm(p, o.side)
+	var z := (Vector3(arm.x, 0, arm.z).normalized() + out * 0.9).normalized()
+	var y := (Vector3.UP + z * 0.30).normalized()
+	z = (z - y * z.dot(y)).normalized()
+	o.mood = "steady"
+	o.reach_to = null
+	o.push = 0.0
+	return [Transform3D(Basis(y.cross(z), y, z), p + z * 0.056 + y * 0.022), 0.25]
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
@@ -267,14 +289,16 @@ func _show(tell: bool) -> void:
 		_s.scored(_all())
 
 
-## its tip on the skin, the blade upright over the line it draws, its handle towards you
+## its tip on the skin, the blade upright and about as the line goes that it draws, its handle at your side
 func _pose() -> Transform3D:
 	var e: Array = f.cook.kitchen.get_node("Cuts").edge_of(f.hand().held)
 	var at := _s.global_transform * Vector3(_tip.x, _s.height(_tip.x, _tip.y) + _high, _tip.y)
 	var way := _s.global_basis * Vector3(_drawn.x, 0, _drawn.y)
-	var arm := f._arm(at, 1.0)
-	if way.dot(Vector3(arm.x, 0, arm.z)) < 0.0:
+	var v := f.cook.facing()
+	var easy := (v.x * f.hand().side * 0.60 + v.z * 0.80).normalized()       # there the hand hides nothing of the loaf
+	if way.dot(easy) < 0.0:
 		way = -way
+	way = way.normalized().lerp(easy, 0.75)
 	var z := (way.normalized() * cos(LEAN) + Vector3.UP * sin(LEAN)).normalized()
 	var x := Vector3.UP.cross(z).normalized()
 	var own := Basis(Quaternion(((e[1] as Vector3) - (e[0] as Vector3)).normalized(), Vector3.FORWARD))

@@ -36,6 +36,7 @@ var _told := 0.0
 var _hiss := 0.0
 var _left := Transform3D()
 var _tip := 0.0                  # on which end the pointer is: 1 towards its X, -1, or 0
+var _since := 0.0                # seconds since the hands began this
 var _out := 0.0                  # how far they are drawn
 var _out_v := 0.0
 var _out_to := 0.0
@@ -84,6 +85,7 @@ static func small(d: Dough) -> bool:
 func begin(on: Item, at: Vector3) -> void:
 	_it = on
 	_state = WAIT
+	_since = 1.0
 	_t = 0.0
 	_went = 0.0
 	_at = Vector2(on.global_position.x, on.global_position.z)
@@ -136,6 +138,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		h.push = 0.0
 		return h.aim
 	_t += dt
+	_since += dt
 	h.reach_to = null
 	h.squeeze = 0.0
 	h.mood = "press"
@@ -153,6 +156,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			h.push = smoothstep(0.10, 0.32, _t)
 			if _went > STARTS and _outwards():
 				_state = TIP
+				_since = 0.0
 				(_it as ShapedDough).work(true)
 				_was = Vector2((_it as ShapedDough).long, (_it as ShapedDough).sharp)
 				Sfx.play("dough_pull", _it.global_position, 0.3)
@@ -358,11 +362,13 @@ func left(_dt: float) -> Variant:
 	return _left
 
 
+## quick on the dough, but not so quick from its back to its ends
 func pace() -> float:
-	return 0.05
+	return lerpf(0.25, 0.05, smoothstep(0.05, 0.35, _since))
 
 
 func end(moved: float, seconds: float) -> void:
+	_state = WAIT
 	f.hand().push = 0.0
 	f.hand().mood = "rest"
 	if not is_instance_valid(_it):

@@ -116,7 +116,7 @@ vec3 bread_skin(vec3 p, inout vec3 n, out float shine, float damp) {
 	c = browned(c, b * (0.86 + 0.28 * t2.a), mix(0.5, grain, 0.65));             // a crust is smooth, it browns evenly
 	c = mix(c, vec3(dot(c, vec3(0.36, 0.52, 0.12))) * vec3(1.14, 0.97, 0.70), 0.30 * smoothstep(0.03, 0.20, b) * (1.0 - smoothstep(0.40, 0.75, b)));
 	c = mix(c, FLOUR * vec3(0.80, 0.74, 0.62), dusty * 0.62 * crusty * (1.0 - slit.x) * (1.0 - smoothstep(0.75, 1.0, b)));
-	c *= 1.0 - 0.45 * slit.x * (1.0 - smoothstep(0.0, 0.75, abs(slit.y))) * mix(1.0, 0.55, crusty);         // it is dark down there
+	c *= 1.0 - 0.60 * slit.x * (1.0 - smoothstep(0.0, 0.85, abs(slit.y))) * mix(1.0, 0.42, crusty);         // it is dark down there
 	c *= 1.0 - 0.16 * damp;
 	vec3 bump = vec3(lx, 0.0, ly) * (0.20 + 1.2 * (1.0 - kneaded) + 0.5 * baked);
 	n = normalize(n - bump - vec3(slit.z, 0.0, slit.w) * slit.y * slit.x * 0.85);

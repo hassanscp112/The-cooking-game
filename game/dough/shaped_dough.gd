@@ -136,7 +136,7 @@ func spring() -> float:
 
 ## metres, half as wide as its slits are
 func gapes() -> float:
-	return 0.0010 + form.half.x * (0.022 * opened + 0.115 * baking.rise * (0.35 + 0.65 * puff))
+	return 0.0010 + form.half.x * (0.058 * opened + 0.085 * baking.rise * (0.35 + 0.65 * puff))
 
 
 func tall() -> float:

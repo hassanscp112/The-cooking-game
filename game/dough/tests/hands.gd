@@ -2,7 +2,7 @@ extends "res://tests/hands_sheet.gd"
 ## The motions of the dough, looked at and measured like every tool (see hands_sheet.gd). Most of them are done with empty hands.
 ##   godot res://dough/tests/hands.tscn -- OUT_DIR|check [knead pull mix roll cut join cover bread_turn bread_carry ...]
 
-const ALL := ["knead", "pull", "mix", "roll", "cut", "join", "cover", "bread_turn", "bread_carry", "sheet_carry", "stretch", "chop", "toss", "rope", "ball", "wind", "twirl", "stand", "spin", "pinch"]
+const ALL := ["knead", "pull", "mix", "roll", "cut", "join", "cover", "bread_turn", "bread_carry", "sheet_carry", "stretch", "chop", "toss", "rope", "ball", "wind", "twirl", "stand", "spin", "pinch", "loaf", "tips", "score", "bun_open", "bread_slice"]
 
 
 func _ready() -> void:
@@ -127,6 +127,38 @@ func _motion(what: String) -> void:
 			on = k.get_node("Bakery").sticks.rope(spot, 110.0, 0.24 if what == "rope" else 0.07, 90)
 			spot = on.global_position
 			move = "fro" if what == "rope" else "round"
+		"loaf", "tips", "score":
+			on.global_position = Vector3(3.9, 0.89, -0.95)
+			on = k.get_node("Bakery").sticks.rope(spot, 130.0 if what == "tips" else 420.0, 0.12 if what == "tips" else 0.22, 90)
+			on.sat = 1.0
+			on.fit()
+			on.look()
+			spot = on.global_transform * on.shapes_middle()
+			move = "fro"
+			if what == "tips":
+				spot += Vector3(0, 0, on.form.long * 0.42)
+				move = "right"
+				secs = 0.6
+			elif what == "score":
+				on.scored(ShapedDough.score("slant", 4).slice(0, 2))
+				spot = on.global_transform * Vector3(-0.02, on.form.half.y * 1.8, -0.6 * on.form.half.x)
+				f._start_take(_thing("knife"))
+				await _wait(1.4)
+				move = "fro"
+				secs = 0.35
+		"bun_open", "bread_slice":
+			on.global_position = Vector3(3.9, 0.89, -0.95)
+			on = k.get_node("Bakery").loaves.ready_made(spot, 90.0 if what == "bun_open" else 420.0, 0.05 if what == "bun_open" else 0.22, 0.9, 1.0, 0.45, 90.0)
+			await _wait(0.3)
+			f._start_take(_thing("knife"))
+			await _wait(1.4)
+			spot = on.global_transform * Vector3(0, on.build.half.y * 2.0, 0)
+			if what == "bun_open":
+				spot = on.global_position + Vector3(-on.build.half.x * 0.93, 0.0, 0.0)
+				move = "saw"
+				secs = 0.65
+			else:
+				move = "side"
 		"wind", "twirl", "stand", "spin":
 			on.global_position = Vector3(3.7, 0.89, -0.9)
 			var st: Sticks = k.get_node("Bakery").sticks
@@ -218,3 +250,16 @@ func _motion(what: String) -> void:
 		it.global_position = Vector3(3.6, 1.0, -0.9)
 	f._go(FlatHands.FREE)
 	await _wait(0.4)
+
+
+func _drive(move: String, secs: float) -> void:
+	if move not in ["right", "saw"]:
+		await super(move, secs)
+		return
+	var f := main.kitchen.flat
+	var t := 0.0
+	while t < secs:
+		await get_tree().process_frame
+		var dt := get_process_delta_time()
+		t += dt
+		f.drag += Vector2(0.16 if move == "right" else 1.0 * cos(t * 12.0), 0) * dt
