@@ -4,23 +4,55 @@ extends Node
 
 var kitchen: Kitchen
 var _puffs: Array[FlourPuff] = []
+var _floured: Array[Floured] = []
 var _next := 0
+var _steam := Steam.new()
+const STICKS := 35000            # their number: what a part lays down at the start has one below the pantry's
 
 
 func _ready() -> void:
 	for i in 2:
 		_puffs.append(FlourPuff.new())
 		add_child(_puffs[-1])
+	for i in 2:
+		_floured.append(Floured.new())
+		add_child(_floured[-1])
+	kitchen.make("noodle_sticks", STICKS, Transform3D(Basis(Vector3.UP, PI / 2 + 0.06), Vector3(0.40, Kitchen.TOP + 0.009, -0.665)))
+	add_child(_steam)
+
+
+func _process(dt: float) -> void:
+	var hot := []
+	for it in kitchen.items:                                 # what comes out of hot water steams
+		if it is NoodleBundle and it.out < 9.0 and it.on and it._how == "sticks":
+			hot.append([it.global_position + Vector3.DOWN * 0.07, 0.055, 1.0 - it.out / 9.0])
+	_steam.visible = not hot.is_empty()
+	if hot:
+		_steam.frame(hot, dt)
 
 
 ## noodles hit the table: a slap, and flour flies
-func slap(place: Vector3, hard: float, flour: float) -> void:
+func slap(place: Vector3, hard: float, flour: float, across := Vector3.RIGHT) -> void:
 	Sfx.play("flop", place, clampf(0.35 + hard * 0.3, 0.3, 1.0), 1.15)
 	Sfx.play("slap", place, clampf(hard * 0.25, 0.1, 0.6), 1.2)
 	Sfx.buzz(int(8 + hard * 10.0))
 	if flour > 0.05:
 		_puffs[_next].puff(place, minf(1.0, 0.35 + hard * 0.35) * smoothstep(0.0, 0.5, flour))
 		_next = (_next + 1) % _puffs.size()
+		strew(place, across, 0.12)
+
+
+## there is flour on the table here
+func strew(place: Vector3, across: Vector3, much: float) -> void:
+	place.y = kitchen.top_at(Vector2(place.x, place.z))
+	var best := _floured[0]
+	for f in _floured:
+		if f.here(place):
+			best = f
+			break
+		if f.idle() > best.idle():
+			best = f
+	best.strew(place, across, much)
 
 
 static func at(k: Kitchen) -> Noodles:
@@ -41,7 +73,7 @@ static func make(k: Kitchen, place: Transform3D, what := {}) -> NoodleBundle:
 		count = maxi(1, roundi((grams if grams > 0.0 else 150.0) / 1.15e6 / (thick * wide * long)))
 	if grams == 0.0:
 		grams = count * thick * wide * long * 1.15e6
-	var with := [count, long, grams, float(what.get("salt", 0.0)), float(what.get("flour", 0.3)), wide / thick, 0.0, 0.0, 0, 0]
+	var with := [count, long, grams, float(what.get("salt", 0.0)), float(what.get("flour", 0.3)), wide / thick, 0.0, 0.0, 0, 0, NoodleBundle.HELD]
 	n.say("make", [id, place, with])
 	return k.thing(id)
 
@@ -51,15 +83,21 @@ static func make(k: Kitchen, place: Transform3D, what := {}) -> NoodleBundle:
 ## what the hands do, here and at every friend's table
 ##   make   [number, place, what is packed in bundle.gd]
 ##   pull   [number, dough's number, the same]          a cook has it between both hands, the dough is gone
-##   fold   [number, how many, how long]
+##   again  [number]                                    or a bundle that was pulled before
+##   up     [number, how long]                          the rope is lifted off the table, an end in each hand
+##   give   [number]                                    both ends are in the left hand, the right one goes for the loop
+##   fold   [number, how many, how long]                and has it
 ##   hold   [number, how many, how long]                back in one hand
+##   into   [number, what it goes into]
+##   lift   [number, number of what comes out, the sticks, grams]
+##   lay    [number, place]                             it lies there by itself
 func say(what: String, with: Array) -> void:
 	_do(what, with, kitchen.me())
 	if kitchen.linked() and multiplayer.get_peers():
 		_hear.rpc(what, with)
 
 
-const NEEDS := {make = 3, pull = 3, fold = 3, hold = 3}
+const NEEDS := {make = 3, pull = 3, again = 1, up = 2, give = 1, fold = 3, hold = 3, into = 2, lift = 4, lay = 2}
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
@@ -89,6 +127,22 @@ func _do(what: String, w: Array, who: int) -> void:
 			b.unpack(var_to_bytes(w[2]))
 			b.puller = who if what == "pull" else 0
 			b.settle()
+		"again":
+			if b and b.puller == 0 and b.on == 0:
+				_let_go(b)
+				b.set_boss(who)
+				b.puller = who
+				b.stage = NoodleBundle.HELD
+				b.settle()
+		"up":
+			if b and b.puller == who:
+				b.long = clampf(w[1], 0.1, 2.0)
+				b.stage = NoodleBundle.HELD
+				b._t = 0.0
+		"give":
+			if b and b.puller == who:
+				b.stage = NoodleBundle.GIVEN
+				b._t = 0.0
 		"fold":
 			if b and b.puller == who:
 				b.folded()
@@ -100,3 +154,101 @@ func _do(what: String, w: Array, who: int) -> void:
 				b.long = clampf(w[2], 0.1, 2.0)
 				b.puller = 0
 				b.settle()
+		"into":
+			var v := kitchen.thing(w[1])
+			if b and v and v.card.solid[0].has("wall"):
+				_into(b, v)
+		"lift":
+			var s := kitchen.thing(w[2])
+			if b and s is NoodleSticks and b.on and w[3] is float:
+				_lift(b, w[1], s, clampf(w[3], 1.0, 2000.0), who)
+		"lay":
+			if b and w[1] is Transform3D and b.on:
+				b.on = 0
+				b.inside = null
+				b.global_transform = w[1]
+				b.set_boss(who)
+				b.settle()
+				b.reset_physics_interpolation()
+
+
+func _let_go(b: NoodleBundle) -> void:
+	for h in b.holders.duplicate():
+		kitchen._unhold(h.cook.peer, h.number)
+
+
+## it slides into a pot or a bowl. What is in there already gets more
+func _into(b: NoodleBundle, v: Item) -> void:
+	_let_go(b)
+	var old := in_it(v)
+	splash(v, clampf(b.grams / 400.0, 0.25, 1.0) * (0.6 if b.wet > 0.0 else 1.0))
+	if old and old != b:
+		var share := b.grams / (b.grams + old.grams)
+		old.cooked = lerpf(old.cooked, b.cooked, share)
+		old.long = lerpf(old.long, b.long, share)
+		old.count += b.count
+		old.grams += b.grams
+		old.salt += b.salt
+		var by := old.strands.global_transform.affine_inverse() * b.strands.global_transform
+		for g in old.strands.live:
+			if (g + 0.5) / old.strands.live < share:
+				for i in Strands.N:
+					old.strands.p[g * Strands.N + i] = by * b.strands.p[(g % b.strands.live) * Strands.N + i]
+		old._t = 0.0
+		kitchen.remove_item(b.id)
+		return
+	b.on = v.id
+	b.inside = v
+	b.settle()
+
+
+func _lift(b: NoodleBundle, id: int, s: Item, grams: float, who: int) -> void:
+	if grams > b.grams * 0.7 or b.count < 2:                 # that is all there is
+		b.on = s.id
+		b.inside = null
+		b.set_boss(who)
+		b.settle()
+		return
+	var share := grams / b.grams
+	var n: NoodleBundle = kitchen.make("noodles", id, b.global_transform)
+	var some := maxi(1, roundi(b.count * share))
+	n.set_boss(who)
+	n.unpack(var_to_bytes([some, b.long, grams, b.salt * share, 0.0, b.wide_, b.cooked, b.wet, 0, s.id, NoodleBundle.HELD]))
+	n.strands.live = b.strands.live
+	n.strands.p = b.strands.p.duplicate()
+	n.strands.global_transform = b.strands.global_transform
+	n._how = "in"
+	b.count = maxi(1, b.count - some)
+	b.grams -= grams
+	b.salt *= 1.0 - share
+
+
+## the noodles in this vessel, or null
+func in_it(v: Item) -> NoodleBundle:
+	for it in kitchen.items:
+		if it is NoodleBundle and it.on == v.id and it.on != 0:
+			return it
+	return null
+
+
+func splash(v: Item, strong: float) -> void:
+	var soups := kitchen.get_node_or_null("Liquids") as Liquids
+	if soups == null or not soups.wet(v) or not soups.tops.has(v.id):
+		Sfx.play("flop", v.global_position + Vector3.UP * 0.03, 0.3 * strong, 1.3)
+		return
+	var top: Surface = soups.tops[v.id]
+	for i in 3:
+		var p := Vector2.from_angle(randf() * TAU) * randf() * 0.5
+		var at_ := Vector3(top.global_position.x + p.x * top.wide, top.high, top.global_position.z + p.y * top.wide)
+		top.ring(p, 0.05 + 0.08 * strong)
+		soups.drops.splash(at_, soups._looks(v), 0.35 * strong, 0.03)
+	Sfx.play("plop", top.global_position, 0.3 + 0.6 * strong, 0.8)
+
+
+## Broth stands higher with noodles in it: how many millilitres they take up, and how high they reach
+func displaces(v: Item) -> Vector2:
+	var b := in_it(v)
+	if b == null:
+		return Vector2.ZERO
+	var h := Hollow.of(v)
+	return Vector2(b.room() * 0.9, h.level(minf(b.room() / 0.5, h.room), 0.0)) if h else Vector2.ZERO

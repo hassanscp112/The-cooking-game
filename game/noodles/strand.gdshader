@@ -1,16 +1,11 @@
-// Noodles. Every strand is a flat ribbon that always faces you and is lit as if it were round. It follows two of the soft strings that
-// strands.gd moves (a small picture: one row for each string), somewhere between them. Drawn after the ink: something this thin would be all outline.
+// Noodles, and the thick rope of dough they come from. Every strand is a flat ribbon that always faces you and is lit as if it were round.
+// Drawn after the ink: something this thin would be all outline. The thick ones draw their own.
 shader_type spatial;
 render_mode world_vertex_coords, cull_disabled, specular_disabled, depth_draw_always, shadows_disabled;
+#include "res://noodles/strand.gdshaderinc"
+#include "res://dough/dough.gdshaderinc"
 
-uniform sampler2D guides : filter_nearest, repeat_disable;      // xyz: place, w: how deep under the soup (below 0: over it)
-uniform int points = 17;
-uniform int live = 12;                 // so many strings are in use
-uniform float drawn = 72.0;            // so many strands
-uniform float thick = 0.003;           // metres across
 uniform float flat_ = 1.0;             // cut noodles are wider than thick
-uniform float spread = 0.012;          // how far the strands stand from their strings
-uniform vec3 pinch = vec3(0.0);        // held together at its start, its middle, its end: 0..1
 uniform vec3 colour : source_color = vec3(0.84, 0.76, 0.58);
 uniform float flour = 0.0;             // dry flour on it
 uniform float wet = 0.0;               // it shines
@@ -21,6 +16,9 @@ uniform float lit = 0.0;               // somebody aims at it
 uniform float torn = 0.0;              // this share of the strands has snapped
 uniform float gone = 0.0;              // eaten from the ends
 uniform vec3 lamp : source_color = vec3(1.0, 0.72, 0.42);
+uniform sampler2D skin : source_color, filter_linear_mipmap, repeat_enable;      // what dough looks like, for the thick ones
+uniform float long_ = 1.0;             // metres
+uniform float rolled = 0.0;            // how far it has been rolled over, radians
 
 varying vec3 side_;
 varying vec3 to_eye;
@@ -30,52 +28,21 @@ varying float shade;
 varying float round_;
 varying float deep;
 varying float run;
-
-vec4 knot(int g, int i) {
-	return texelFetch(guides, ivec2(clamp(i, 0, points - 1), g), 0);
-}
-
-// a smooth line through all points of a string; d: which way it goes there
-vec4 along(int g, float t, out vec3 d) {
-	float f = clamp(t, 0.0, 1.0) * float(points - 1);
-	int i = min(int(f), points - 2);
-	float u = f - float(i);
-	vec4 b = knot(g, i);
-	vec4 c = knot(g, i + 1);
-	vec4 a = i > 0 ? knot(g, i - 1) : 2.0 * b - c;
-	vec4 e = i < points - 2 ? knot(g, i + 2) : 2.0 * c - b;
-	vec4 k1 = (c - a) * 0.5;
-	vec4 k2 = a - 2.5 * b + 2.0 * c - 0.5 * e;
-	vec4 k3 = (e - a) * 0.5 + (b - c) * 1.5;
-	d = (k1 + (2.0 * k2 + 3.0 * k3 * u) * u).xyz;
-	return b + (k1 + (k2 + k3 * u) * u) * u;
-}
+varying float wide_px;
+varying float stout;                   // metres, half of it
 
 void vertex() {
-	float t = UV.y;
+	float t = place_of(UV.y);
 	seed = COLOR.a;
 	float n = floor(UV2.y + 0.5);
-	int g1 = int(UV2.x + 0.5) % live;
-	int g2 = (int(UV2.x + 0.5) + 2) % live;
-	if (live < 3) {
-		g2 = g1;
-	}
 	float gap = step(fract(seed * 17.31), torn) * 0.10;
 	float mid = abs(t - 0.5);
-	vec3 d1;
-	vec3 d2;
-	vec4 a = along(g1, t, d1);
-	vec4 b = along(g2, t, d2);
-	float m = fract(seed * 7.13) * 0.8;
-	vec4 q = mix(a, b, m);
-	vec3 d = mix(d1, d2, m);
 	vec3 o = COLOR.rgb * 2.0 - 1.0;
-	vec3 w = vec3(sin(t * 11.0 + seed * 40.0), sin(t * 8.0 + seed * 77.0), sin(t * 9.5 + seed * 121.0));
-	float tight = clamp(pinch.x * exp(-t * t * 90.0) + pinch.z * exp(-(1.0 - t) * (1.0 - t) * 90.0) + pinch.y * exp(-(t - 0.5) * (t - 0.5) * 110.0), 0.0, 1.0);
-	vec3 off = (o + w * 0.30) * spread * mix(1.0, 0.30, tight);
-	vec3 p = (MODEL_MATRIX * vec4(q.xyz + off, 1.0)).xyz;
+	vec3 d;
+	vec4 q = strand(n, o, seed, t, d);
+	vec3 p = (MODEL_MATRIX * vec4(q.xyz, 1.0)).xyz;
 	d = mat3(MODEL_MATRIX) * d;
-	deep = q.w > -0.5 ? q.w - off.y : -1.0;
+	deep = q.w > -0.5 ? q.w : -1.0;
 	vec3 eye = CAMERA_POSITION_WORLD - p;
 	float far = max(length(eye), 0.05);
 	to_eye = eye / far;
@@ -87,25 +54,37 @@ void vertex() {
 	side_ = length(s) > 0.02 ? normalize(s) : normalize(cross(vec3(0.0, 1.0, 0.0), to_eye));
 	float px = abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y * 0.5 / far;      // small pixels for a metre
 	float half_ = thick * 0.5 * mix(1.0, flat_, 0.6);
-	round_ = smoothstep(1.4, 3.6, half_ * 2.0 * px);
-	half_ = max(half_, 0.52 / px);                          // never thinner than one of them
+	wide_px = half_ * 2.0 * px;
+	half_ *= body(t, seed);
+	stout = half_;
+	round_ = smoothstep(1.4, 3.6, wide_px);
+	if (tip <= 0.0) {
+		half_ = max(half_, 0.52 / px);                      // never thinner than one of them
+	}
 	half_ *= step(n + 0.5, drawn) * step(gap, mid);
 	across = UV.x;
-	shade = clamp(0.62 + 0.38 * dot(o, to_eye) + 0.10 * o.y, 0.0, 1.0);
+	shade = mix(clamp(0.62 + 0.38 * dot(o, to_eye) + 0.10 * o.y, 0.0, 1.0), 1.0, own);
 	run = t;
 	VERTEX = p + side_ * UV.x * half_;
 	NORMAL = to_eye;
 }
 
 void fragment() {
-	float x = across * mix(0.35, 0.96, round_);
+	float x = across * mix(0.35, 0.985, round_);
 	vec3 n = normalize(side_ * x + to_eye * sqrt(max(1.0 - x * x, 0.0)));
-	vec3 c = colour * colour * (0.72 + 0.28 * colour);
-	c *= 0.90 + 0.20 * fract(seed * 91.7);                    // no two are quite the same
+	vec3 c = colour * (0.90 + 0.20 * fract(seed * 91.7));     // no two are quite the same
 	float dust = flour * smoothstep(0.35, 0.75, fract(sin(floor(run * 60.0) * 12.9 + seed * 430.0) * 437.5));
-	c = mix(c, vec3(0.62, 0.58, 0.50), dust * 0.55);
-	c *= mix(0.34, 1.0, shade);
-	c *= mix(1.0, 0.62, round_ * smoothstep(0.62, 1.0, abs(across)));      // a dark edge where one is wide enough to have one
+	c = mix(c, vec3(0.74, 0.69, 0.58), dust * 0.55);
+	float fat = smoothstep(5.0, 11.0, wide_px);
+	if (fat > 0.0) {                                          // thick enough to see that it is dough
+		vec4 p = texture(skin, vec2(run * long_, (asin(clamp(x, -1.0, 1.0)) + rolled) * max(stout, 0.004)) / 0.24 + seed);
+		vec3 b = dough_skin(p, 0.85, 0.25 + 0.60 * flour, smoothstep(0.0, 0.6, n.y));
+		c = mix(c, b * (1.0 - 0.18 * bulge), fat);
+	}
+	c *= mix(0.40, 1.0, shade);
+	float rim = (1.0 - abs(across)) * stout / max(thick * 0.5, 0.0001) * wide_px * 0.5;       // small pixels from its edge
+	c *= mix(1.0, 0.60, round_ * smoothstep(0.62, 1.0, abs(across)) * (1.0 - fat));      // a dark edge where one is wide enough to have one
+	c *= mix(1.0, 0.22, fat * (1.0 - smoothstep(0.6, 1.3, rim)));
 	float veil = 0.0;
 	if (deep > 0.0) {
 		veil = 1.0 - exp(-deep / mix(0.045, 0.007, clamp(cloud * 1.4, 0.0, 1.0)));

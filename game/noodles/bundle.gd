@@ -4,6 +4,10 @@ extends Item
 ## in one hand it hangs, on a table or in a bowl it lies in loose circles, in water it swims.
 
 const HAND := Vector3(0, -0.045, -0.030)      # where a rope goes through a closed hand
+const ROPE := 0.50               # metres of rope the lump is rolled out to before it is lifted
+const PALMS := 0.62              # how far apart the hands lie on it, as a share of that
+
+enum { ROLLED, HELD, GIVEN }     # what a cook does with it: it lies under both hands, an end in each, both ends in the left
 
 var count := 1                   # how many noodles
 var long := 0.3                  # metres each
@@ -14,7 +18,9 @@ var wide_ := 1.0                 # cut ones are wider than thick
 var cooked := 0.0                # 0 raw, 1 done, 2 a mush
 var wet := 0.0                   # 0..1 it has been in water
 var puller := 0                  # the cook who has it between both hands
+var stage := HELD
 var on := 0                      # number of what it lies in, or of the sticks it hangs on
+var out := 99.0                  # seconds since it came out of the water: it drips and steams
 var strands: Strands
 var _how := ""                   # hands, hand, lies, in: what its strings are doing
 var _t := 0.0                    # seconds since that began
@@ -63,8 +69,10 @@ func set_cooked(done: float) -> void:
 
 ## between two hands, or in something: nothing falls and nobody has to be told where it is
 func settle() -> void:
+	afloat = on != 0
+	by_spoon = on != 0
 	super()
-	if puller:
+	if puller or on:
 		collision_layer = 0
 		collision_mask = 0
 		freeze = true
@@ -78,12 +86,12 @@ func _physics_process(dt: float) -> void:
 
 
 func pack() -> PackedByteArray:
-	return var_to_bytes([count, long, grams, salt, flour, wide_, cooked, wet, puller, on])
+	return var_to_bytes([count, long, grams, salt, flour, wide_, cooked, wet, puller, on, stage])
 
 
 func unpack(data: PackedByteArray) -> void:
 	var a: Variant = bytes_to_var(data)
-	if not a is Array or a.size() != 10:
+	if not a is Array or a.size() != 11:
 		return
 	count = clampi(a[0], 1, 2048)
 	long = clampf(a[1], 0.05, 3.0)
@@ -95,6 +103,7 @@ func unpack(data: PackedByteArray) -> void:
 	wet = a[7]
 	puller = a[8]
 	on = a[9]
+	stage = a[10]
 	while strands.live < mini(count, Strands.G):
 		strands.live = mini(strands.live * 2, Strands.G)
 	settle()
@@ -105,6 +114,10 @@ func unpack(data: PackedByteArray) -> void:
 func _now(how: String) -> void:
 	if how == _how:
 		return
+	strands.heavy = 9.8
+	strands.bounce = 0.0
+	strands.stiff = 0.10
+	strands.air = 1.1
 	_how = how
 	_t = 0.0
 
@@ -117,37 +130,114 @@ func _process(dt: float) -> void:
 		_hang(dt)
 	elif on == 0:
 		_rest(dt)
+	else:
+		var it := kitchen.thing(on)
+		if it is NoodleSticks:
+			_lifted(it, dt)
+		elif it:
+			_lie_in(it, dt)
+		elif kitchen.host():                                 # what it lay in is gone
+			Noodles.at(kitchen).say("lay", [id, Transform3D(Basis(), global_position)])
+	out = minf(out + dt, 99.0)
 	_look()
 
 
-## between the two hands of a cook: as long as they are apart
+## metres: how big a ball it would be, half
+func ball() -> float:
+	return pow(3.0 * grams / 1.15e6 / (4.0 * PI), 1.0 / 3.0)
+
+
+## a lump is this long when it is laid down to be rolled
+func lump() -> float:
+	return minf(ball() * 2.5, ROPE * 0.6)
+
+
+## between the two hands of a cook
 func _between(dt: float) -> void:
 	var c: Cook = kitchen.cooks.get(puller)
 	if c == null:
 		return
-	var a := c.hands[0].shown
-	var b := c.hands[1].shown
+	var a := c.hands[1].shown                                # the left one
+	var b := c.hands[0].shown
+	strands.global_transform = Transform3D()
+	if stage == ROLLED:
+		_roll(a.origin, b.origin)
+		return
 	var from := a * HAND
 	var to := b * HAND
 	if _how != "hands":
+		var lay := _how == "rolled"
+		if _how == "lies":
+			strands.move_to(Transform3D())
 		_now("hands")
-		strands.global_transform = Transform3D()
-		strands.live = mini(count, Strands.G)
-		strands.stretch(from, to, 0.02)
-	strands.global_transform = Transform3D()
-	var apart := from.distance_to(to)
-	long = maxf(long, apart * 1.004)
-	strands.long = long
-	strands.ground = kitchen.top_at(Vector2(from.x + to.x, from.z + to.z) * 0.5) + 0.003 + _rope() * 0.5
-	var firm := smoothstep(0.0, 0.14, _t - 0.02)
-	strands.swing(dt, [[0, from, a.basis.z * _rope(), firm], [Strands.N - 1, to, b.basis.z * _rope(), firm]])
+		if not lay:
+			strands.live = mini(count, Strands.PULLED)
+			strands.stretch(from, to, 0.02)
+	var half := thick() * 0.5
+	strands.ground = kitchen.top_at(Vector2(from.x + to.x, from.z + to.z) * 0.5) + 0.002 + maxf(half, _rope() * 0.35)
+	strands.stiff = lerpf(0.07, 0.30, smoothstep(0.005, 0.016, half))
+	strands.bounce = 0.40
+	strands.heavy = 15.0                                     # it is swung, not only dropped
+	var firm := smoothstep(0.0, 0.16, _t)
+	var side := maxf(_rope(), half * (2.1 if count > 1 else 0.0))
+	if stage == GIVEN:
+		var x := a.basis.x.normalized()
+		strands.swing(dt, [[0, from - x * 0.015, a.basis.z * side, firm, -1], [Strands.N - 1, from + x * 0.040, a.basis.z * side, firm, 1]])
+	else:
+		var apart := from.distance_to(to)
+		long = maxf(long, apart * 1.05)                      # it gives, and hangs through a little all the same
+		strands.long = long
+		strands.swing(dt, [[0, from, a.basis.z * side, firm], [Strands.N - 1, to, b.basis.z * side, firm]])
 	strands.long = long
 	strands.draw()
+	strands.shadow_on(strands.ground - half)
 	global_position = (from + to) * 0.5
 	_slapped += dt
-	if strands.fall > 0.9 and _slapped > 0.35 and _t < 1.0:
+	if strands.fall > 0.8 and _slapped > 0.30:
 		_slapped = 0.0
-		Noodles.at(kitchen).slap(strands.fell_at, strands.fall * 0.6, flour)
+		Noodles.at(kitchen).slap(strands.fell_at, strands.fall * 0.6, flour, a.basis.x)
+		flour = minf(flour + 0.10, 0.85)
+
+
+## Under both palms on the table: the further they are apart, the longer it is, and it turns as they go to and fro
+func _roll(a: Vector3, b: Vector3) -> void:
+	var mid := (a + b) * 0.5
+	var x := ((b - a) * Vector3(1, 0, 1))
+	var apart := x.length()
+	x = x.normalized()
+	var z := x.cross(Vector3.UP)
+	if _how != "rolled":
+		_now("rolled")
+		strands.live = 1
+		_was = mid
+	long = clampf(apart / PALMS, lump(), ROPE * 1.05)
+	var by := (mid - _was).dot(z) * 0.5                      # it rolls half as far as the hands do
+	var middle := _was + (mid - _was) - z * by
+	middle.y = kitchen.top_at(Vector2(mid.x, mid.z))
+	var r := rope_r()
+	for i in Strands.N:
+		var t := strands.place(i)
+		strands.p[i] = middle + x * (t - 0.5) * long + Vector3.UP * r * 0.96
+		strands.v[i] = Vector3.ZERO
+	rolled = by / r
+	strands.long = long
+	strands.tell("rolled", rolled)
+	strands.draw()
+	strands.shadow_on(middle.y)
+	global_position = middle
+
+
+var rolled := 0.0
+
+
+## still a lump: 1, a rope: 0
+func _bulge() -> float:
+	return 1.0 - smoothstep(lump(), ROPE * 0.92, long) if _how == "rolled" else 0.0
+
+
+## half as thick as it is in the middle
+func rope_r() -> float:
+	return thick() * 0.5 * lerpf(1.0, 1.2247, _bulge())
 
 
 ## how thick the whole rope of them is, half
@@ -155,10 +245,12 @@ func _rope() -> float:
 	return 0.0 if count == 1 else minf(thick() * sqrt(float(count) * wide_) * 0.62, 0.034)
 
 
+## the right hand has the loop: twice as many from here on
 func folded() -> void:
 	count *= 2
-	strands.fold()
+	strands.split()
 	long = strands.long
+	stage = HELD
 	_t = 0.0
 
 
@@ -172,18 +264,21 @@ func _hang(dt: float) -> void:
 			if _how == "":
 				strands.stretch(g, g + Vector3.DOWN * 0.1)
 		_now("hand")
+		strands.v.fill(Vector3.ZERO)
 		_was = g
 	strands.global_transform = Transform3D()
 	strands.long = long
 	strands.ground = kitchen.top_at(Vector2(g.x, g.z)) + 0.004
 	if kitchen.table_gap(Vector2(g.x, g.z)) > 0.0:
 		strands.ground = 0.0
-	var firm := smoothstep(0.0, 0.20, _t)
+	var firm := smoothstep(0.0, 0.32, _t)
+	strands.air = lerpf(18.0, 1.1, smoothstep(0.25, 0.9, _t))      # gathered up, not flung about
 	var side := h.shown.basis.x.normalized()
 	var way := side * maxf(_rope(), 0.012) * 1.1
-	strands.swing(dt, [[0, g, way, firm], [Strands.N / 2, g, way, firm], [Strands.N - 1, g, way, firm]], g - _was)
+	strands.swing(dt, [[0, g, way, firm], [Strands.N / 2, g, way, firm], [Strands.N - 1, g, way, firm]], (g - _was) * lerpf(1.35, 1.0, smoothstep(0.3, 0.7, _t)))
 	_was = g
 	strands.draw()
+	strands.shadow_on(strands.ground - 0.004)
 
 
 ## on the table: a loose nest that goes along with the thing itself
@@ -195,7 +290,9 @@ func _rest(dt: float) -> void:
 		else:
 			strands.move_to(drawn())
 		_now("lies")
+		strands.widen(count)
 	strands.global_transform = drawn()
+	strands.shadow_on(drawn().origin.y)
 	if _t < 1.2:
 		strands.long = long
 		strands.lie(dt, _nest(), 0.002, _high(), 0.0, lerpf(6.0, 14.0, _t))
@@ -203,28 +300,151 @@ func _rest(dt: float) -> void:
 
 
 ## how far out it lies, and how high: by how much dough there is
-func _nest() -> float:
-	return clampf(0.074 * pow(grams / 150.0, 0.36), 0.05, 0.13)
+func _nest() -> Vector2:
+	return Vector2.ONE * clampf(0.074 * pow(grams / 150.0, 0.36), 0.05, 0.13)
 
 
 func _high() -> float:
 	return clampf(0.030 * pow(grams / 150.0, 0.30), 0.012, 0.055)
 
 
+## millilitres it takes up: cooked noodles have drunk
+func room() -> float:
+	return grams / 1.15 * (1.0 + 0.9 * clampf(cooked, 0.0, 1.4))
+
+
+## In a pot or a bowl. Raw it sinks, done it comes up: that is how one sees it. In a bowl it is a nest that looks out of the broth
+func _lie_in(v: Item, dt: float) -> void:
+	inside = v
+	var at_ := v.drawn()
+	var h := Hollow.of(v)
+	var first: Dictionary = v.card.solid[0]
+	var low: float = h.bottom if h else float(first.get("floor", 0.0))
+	if _how != "in":
+		if _how == "":
+			strands.global_transform = at_
+		else:
+			strands.move_to(at_)
+		_t = 0.0 if _how else 9.0
+		_how = "in"
+		strands.widen(count)
+		strands.shadow_on(-INF)
+		_level = -INF
+	strands.global_transform = at_
+	global_transform = at_ * Transform3D(Basis(), Vector3(0, low, 0))
+	var soups := kitchen.get_node_or_null("Liquids") as Liquids
+	var level := -INF
+	var stir := 0.0
+	var boil := 0.0
+	if soups and soups.wet(v) and soups.tops.has(v.id):
+		level = soups.tops[v.id].high - at_.origin.y
+		if soups.flows.has(v.id):
+			stir = soups.flows[v.id].turn
+		boil = smoothstep(84.0, 99.0, soups.brews[v.id].heat)
+		wet = 1.0
+	var high := (h.level(minf(room() / 0.50, h.room * 1.1), 0.0) if h else low + 0.04) + 0.004
+	if h and room() / 0.50 > h.room:
+		high += 0.02
+	var up := 0.0
+	if level > high:                                         # more water than noodles
+		up = (level + 0.004 - high) * smoothstep(0.25, 0.85, cooked) + maxf(0.0, level - 0.03 - high) * (1.0 - smoothstep(0.25, 0.85, cooked)) * 0.8
+	_turn += stir * 0.8 * dt + boil * 0.10 * dt * sin(_now_s * 0.31)
+	_now_s += dt
+	if _t > 1.8 and absf(level - _level) < 0.0004 and absf(stir) < 0.02 and boil < 0.02 and absf(up - _up) < 0.0004 and absf(high - _was_high) < 0.0004:
+		return
+	_level = level
+	_was_high = high
+	_up = lerpf(_up, up, 1.0 - exp(-2.0 * dt)) if _t > 0.5 else up
+	var wide := Vector2(h.at(low + 0.012) if h else float(first.wall[0][0]), h.at(minf(high + _up, h.brim.y)) if h else float(first.wall[-1][0])) * 0.93
+	strands.long = long
+	strands.lie(dt, wide, low + 0.003 + _up, high + _up, _turn, lerpf(2.0, 11.0, smoothstep(0.05, 0.9, _t)), 0.0045 * boil, _now_s)
+	strands.soaked(level)
+	strands.draw()
+
+
+var _level := -INF
+var _up := 0.0
+var _was_high := 0.0
+var _now_s := 0.0
+
+
+## over the sticks: loops and loose ends, dripping
+func _lifted(s: NoodleSticks, dt: float) -> void:
+	inside = null
+	var at_ := s.drawn()
+	var g := at_ * Vector3(0, 0.0, 0.030)
+	if _how != "sticks":
+		if _how == "":
+			strands.stretch(g, g + Vector3.DOWN * 0.1)
+			strands.global_transform = Transform3D()
+		else:
+			strands.move_to(Transform3D())
+		_now("sticks")
+		strands.shadow_on(-INF)
+		_was = g
+	strands.global_transform = Transform3D()
+	strands.long = minf(long, 0.78)
+	strands.ground = kitchen.top_at(Vector2(g.x, g.z)) + 0.004 if kitchen.table_gap(Vector2(g.x, g.z)) <= 0.0 else 0.0
+	var soups := kitchen.get_node_or_null("Liquids") as Liquids
+	var pot := kitchen.vessel_at(g, s)
+	var water := -INF
+	var reach := 0.0
+	var middle := Vector3.ZERO
+	if pot:
+		middle = pot.global_position
+		var h := Hollow.of(pot)
+		strands.ground = middle.y + (h.bottom if h else 0.01) + 0.004
+		reach = pot.round_part()
+		if soups and soups.wet(pot) and soups.tops.has(pot.id):
+			water = soups.tops[pot.id].high
+	var firm := smoothstep(0.0, 0.22, _t)
+	var way := at_.basis.z.normalized() * 0.026
+	var q := Strands.N / 4
+	strands.swing(dt, [[q, g, way, firm], [Strands.N - 1 - q, g, way, firm]], g - _was if _t > 0.4 else Vector3.ZERO, water, reach, middle)
+	_was = g
+	strands.soaked(water, reach, middle)
+	strands.draw()
+	global_transform = Transform3D(Basis(), g)
+	if water > g.y - 0.10:
+		out = 0.0
+	if wet > 0.0 and out < 5.0 and soups:
+		_drip += dt * lerpf(26.0, 2.0, smoothstep(0.0, 4.0, out))
+		while _drip > 1.0:
+			_drip -= 1.0
+			var i := (randi() % strands.live) * Strands.N + (0 if randf() < 0.4 else Strands.N - 1 if randf() < 0.6 else Strands.N / 2)
+			if strands.p[i].y > water + 0.01:
+				soups.drops.drop(strands.p[i], strands.v[i] * 0.3, randf_range(0.0018, 0.0034), Color(0.62, 0.66, 0.62))
+				if randf() < 0.12:
+					Sfx.play("drip", strands.p[i], 0.25)
+
+
+var _drip := 0.0
+
+
 func _look() -> void:
-	var now := [count, snappedf(thick(), 0.0001), snappedf(_rope(), 0.001), snappedf(cooked, 0.02), snappedf(wet, 0.05), snappedf(flour, 0.02), _how, skin.material_overlay != null, strands.live]
+	var now := [count, snappedf(thick(), 0.0001), snappedf(_rope(), 0.001), snappedf(cooked, 0.02), snappedf(wet, 0.05), snappedf(flour, 0.02), _how, stage, skin.material_overlay != null, strands.live]
 	if now == _dressed:
 		return
 	_dressed = now
 	strands.dress(count, thick(), wide_)
 	var nested := _how == "lies" or _how == "in"
-	strands.tell("spread", 0.013 if nested else _rope())
-	strands.tell("pinch", Vector3.ZERO if nested else Vector3(1, 0, 1) if _how == "hands" else Vector3.ONE)
+	strands.shape("spread", 0.013 if nested else 0.014 if _how == "sticks" else _rope())
+	strands.shape("pinch", Vector3.ZERO if nested or _how == "sticks" else Vector3(1, 0, 1) if _how == "hands" else Vector3.ONE)
+	strands.shape("loose", 1.0 if nested or _how == "sticks" else 0.0)
+	strands.shape("bulge", _bulge())
+	strands.shape("tip", clampf(thick() / long, 0.0, 1.0) if count == 1 else 0.0)
+	strands.shape("uneven", 0.10 * smoothstep(0.006, 0.02, thick()))
+	strands.tell("long_", long)
 	strands.tell("flour", flour * (1.0 - wet))
 	strands.tell("wet", wet)
-	var raw := Color(0.95, 0.89, 0.74)
-	var done := Color(0.98, 0.86, 0.56)
-	var mush := Color(0.92, 0.86, 0.70)
+	var raw := Color(0.80, 0.70, 0.52)
+	var done := Color(0.90, 0.70, 0.36)
+	var mush := Color(0.80, 0.70, 0.50)
 	strands.tell("colour", raw.lerp(done, smoothstep(0.1, 1.0, cooked)).lerp(mush, smoothstep(1.2, 2.0, cooked)))
 	strands.tell("clear", smoothstep(0.2, 1.0, cooked))
 	strands.tell("lit", 0.35 if skin.material_overlay else 0.0)
+
+
+## how far it hangs down from the hand
+func drops() -> float:
+	return 0.20

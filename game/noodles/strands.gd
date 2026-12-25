@@ -5,6 +5,7 @@ extends MeshInstance3D
 
 const G := 12                    # strings
 const N := 17                    # points on each: an odd number, so that there is a middle
+const PULLED := 8                # strings while it is between two hands: they have to be moved one by one
 const MOST := 72                 # noodles drawn; more than that nobody can count
 const CUTS := 21                 # pieces each is drawn with
 
@@ -16,9 +17,15 @@ var under := PackedFloat32Array()      # how deep under the soup every point is
 var live := 1
 var long := 0.3                  # metres
 var slack := 0.03                # how much their lengths differ
+var stiff := 0.10                # how little it likes sharp corners: a thick rope of dough more than a noodle
+var heavy := 9.8                 # metres a second, each second
+var air := 1.1                   # how much it is slowed down by itself, per second
+var bounce := 0.0                # and how much of a slap on the table comes back up
 var fall := 0.0                  # how fast the lowest of it came down on something in this frame
 var fell_at := Vector3.ZERO
 var mat := ShaderMaterial.new()
+var shade := ShaderMaterial.new()
+var _dark: MeshInstance3D
 var _tex: ImageTexture
 var _data := PackedFloat32Array()
 var _rand := PackedFloat32Array()
@@ -42,7 +49,18 @@ func _init() -> void:
 	_tex = ImageTexture.create_from_image(Image.create_empty(N, G, false, Image.FORMAT_RGBAF))
 	mat.set_shader_parameter("guides", _tex)
 	mat.set_shader_parameter("points", N)
+	mat.set_shader_parameter("skin", preload("res://dough/dough.png"))
 	material_override = mat
+	shade.shader = preload("res://noodles/strand_shade.gdshader")
+	shade.render_priority = 103
+	shade.set_shader_parameter("guides", _tex)
+	shade.set_shader_parameter("points", N)
+	_dark = MeshInstance3D.new()
+	_dark.mesh = _net
+	_dark.material_override = shade
+	_dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_dark.visible = false
+	add_child(_dark)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	top_level = true
@@ -84,6 +102,11 @@ func beside(g: int) -> float:
 
 # ---------------------------------------------------------------- moving
 
+## how far along point i is, 0..1
+func place(i: int) -> float:
+	return i / (N - 1.0)
+
+
 ## how the strings start: from one end to the other
 func stretch(a: Vector3, b: Vector3, sag := 0.0) -> void:
 	for g in G:
@@ -93,30 +116,41 @@ func stretch(a: Vector3, b: Vector3, sag := 0.0) -> void:
 			v[g * N + i] = Vector3.ZERO
 
 
-## The bundle is laid double: both ends come together in the right hand, the middle is an end now. Every string becomes two, as long as
-## there is room for more. The two hang side by side from the start, so that nothing ever lies crosswise
-func fold() -> void:
+## Laid double: both ends are in one hand, the other has the loop. Every string is two from here on, exactly where it was: from the hand to
+## the loop, and from the loop back to the hand. The loops lie in each other, so nothing ever crosses. Many strings: every second one goes on
+func split() -> void:
 	var was := p.duplicate()
+	var fast := v.duplicate()
 	var had := live
-	live = mini(live * 2, G)
-	for g in live:
-		var from := g * had / live
-		for i in N:
-			var f := i * 0.5
-			var k := int(f)
-			var a := was[from * N + k].lerp(was[from * N + mini(k + 1, N - 1)], f - k)
-			var j := N - 1 - k
-			var b := was[from * N + j].lerp(was[from * N + maxi(j - 1, 0)], f - k)
-			p[g * N + i] = Vector3((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5) + Vector3(0, 0, 0.004 * (g % 2))
-			v[g * N + i] = Vector3.ZERO
+	var take := mini(had, PULLED / 2)
+	live = take * 2
+	for k in take:
+		var from := k * had / take * N
+		for side in 2:
+			var o := (k if side == 0 else live - 1 - k) * N
+			for i in N:
+				var f := i * 0.5 if side == 0 else N - 1 - i * 0.5
+				var j := mini(int(f), N - 2)
+				p[o + i] = was[from + j].lerp(was[from + j + 1], f - j)
+				v[o + i] = fast[from + j].lerp(fast[from + j + 1], f - j)
 	long *= 0.5
+
+
+## lying down a bundle needs all its strings, or its circles are too much alike
+func widen(to: int) -> void:
+	for g in range(live, mini(to, G)):
+		for i in N:
+			p[g * N + i] = p[(g % live) * N + i]
+			v[g * N + i] = Vector3.ZERO
+	live = maxi(live, mini(to, G))
 
 
 ## where the string's points may not go: gives back the height of what is under it. Empty: a flat table at `ground`
 var bed: Callable
 var ground := -INF
 
-## One frame of hanging and swinging. pins: [[which point, place, which way the strings lie beside each other there, how firmly 0..1], ...]
+## One frame of hanging and swinging. pins: [[which point, place, which way the strings lie beside each other there, how firmly 0..1], ...],
+## and with a fifth, -1 or 1: both ends are in the same hand, the starts on this side of it and the ends on that one
 ## wet: the height of the water in here, and how far around the middle it reaches
 ## along: how far the hand has moved: most of it they come along with, or they would fly about like hair
 func swing(dt: float, pins: Array, along := Vector3.ZERO, water := -INF, reach := 0.0, middle := Vector3.ZERO) -> void:
@@ -133,8 +167,8 @@ func swing(dt: float, pins: Array, along := Vector3.ZERO, water := -INF, reach :
 
 func _step(dt: float, pins: Array, water: float, reach: float, middle: Vector3) -> void:
 	var seg0 := long / (N - 1)
-	var down := Vector3(0, -9.8 * dt, 0)
-	var keep := exp(-1.1 * dt)
+	var down := Vector3(0, -heavy * dt, 0)
+	var keep := exp(-air * dt)
 	var soak := exp(-9.0 * dt)
 	var q := PackedVector3Array()
 	q.resize(N)
@@ -154,7 +188,8 @@ func _step(dt: float, pins: Array, water: float, reach: float, middle: Vector3) 
 			q[i] = a + u * dt
 		var at := beside(g)
 		for pin: Array in pins:
-			q[pin[0]] = q[pin[0]].lerp((pin[1] as Vector3) + (pin[2] as Vector3) * at, pin[3])
+			var lane := at if pin.size() < 5 else (1.0 - at) * 0.5 * float(pin[4])
+			q[pin[0]] = q[pin[0]].lerp((pin[1] as Vector3) + (pin[2] as Vector3) * lane, pin[3])
 			free[pin[0]] = 1.0 - float(pin[3])
 		for round_ in 4:
 			for n in N - 1:
@@ -168,16 +203,18 @@ func _step(dt: float, pins: Array, water: float, reach: float, middle: Vector3) 
 				q[i] += by * free[i]
 				q[i + 1] -= by * free[i + 1]
 		for i in range(1, N - 1):                                # it doesn't like sharp corners
-			q[i] += ((q[i - 1] + q[i + 1]) * 0.5 - q[i]) * 0.10 * free[i]
+			q[i] += ((q[i - 1] + q[i + 1]) * 0.5 - q[i]) * stiff * free[i]
 		for i in N:
 			var a := p[o + i]
 			var b := q[i]
+			var back := 0.0
 			var low := ground
 			if bed:
 				low = bed.call(b, g)
 			if b.y < low and free[i] > 0.0:
 				if not _on[o + i]:
 					var hard := (a.y - b.y) / dt
+					back = hard * bounce
 					if hard > fall:
 						fall = hard
 						fell_at = b
@@ -187,32 +224,33 @@ func _step(dt: float, pins: Array, water: float, reach: float, middle: Vector3) 
 				b.z = lerpf(b.z, a.z, 0.45)
 			elif b.y > low + 0.01:
 				_on[o + i] = 0
-			v[o + i] = ((b - a) / dt).limit_length(6.0)
+			v[o + i] = ((b - a) / dt).limit_length(6.0) + Vector3(0, back, 0)
 			p[o + i] = b
 
 
 # ---------------------------------------------------------------- lying in something
 
 ## Where a point of a string lies when the bundle has come to rest in a round place: loose circles beside and on each other.
-## wide: how far out they go, low and high: between these heights, turn: how far all of it has gone round
-func nest(g: int, i: int, wide: float, low: float, high: float, turn: float) -> Vector3:
-	var out := lerpf(0.42, 0.80, rand(g * 3 + 1)) * wide
+## wide: how far out they go, at the bottom and at the top, low and high: between these heights, turn: how far all of it has gone round
+func nest(g: int, i: int, wide: Vector2, low: float, high: float, turn: float) -> Vector3:
+	var k := (g * 5 % maxi(live, 1) + 0.5) / maxf(live, 1.0)     # which layer
+	var room := lerpf(wide.x, wide.y, k)
+	var out := lerpf(0.42, 0.80, rand(g * 3 + 1)) * room
 	var way := minf(long, out * TAU * (N - 1) / 5.2) / (N - 1) * i / out
 	var a := rand(g * 3 + 2) * TAU + way + turn
-	var c := (1.0 - out / wide) * wide * 0.75
+	var c := (room - out) * 0.75
 	var b := g * 2.39996 + turn * 0.6
 	var r := out * (1.0 + 0.15 * sin(a * 0.7 + g * 2.1))
 	var x := cos(b) * c + cos(a) * r
 	var z := sin(b) * c + sin(a) * r
-	var far := minf(sqrt(x * x + z * z) / wide, 1.0)
-	var k := (g * 5 % maxi(live, 1) + 0.5) / maxf(live, 1.0)     # which layer
-	var y := lerpf(low, high, clampf(k * 0.86 + 0.14 * sin(a * 1.3 + g * 1.7), 0.0, 1.0) * (1.0 - far * far * 0.55))
-	var by := minf(1.0, wide * 0.97 / maxf(sqrt(x * x + z * z), 0.001))
+	var far := sqrt(x * x + z * z)
+	var y := lerpf(low, high, clampf(k * 0.86 + 0.14 * sin(a * 1.3 + g * 1.7), 0.0, 1.0) * (1.0 - minf(far * far / (room * room), 1.0) * 0.45))
+	var by := minf(1.0, room * 0.97 / maxf(far, 0.001))
 	return Vector3(x * by, y, z * by)
 
 
 ## every point goes to its place in the nest, `quick`: per second
-func lie(dt: float, wide: float, low: float, high: float, turn: float, quick: float, shake := 0.0, time := 0.0) -> void:
+func lie(dt: float, wide: Vector2, low: float, high: float, turn: float, quick: float, shake := 0.0, time := 0.0) -> void:
 	var t := 1.0 - exp(-quick * dt)
 	for g in live:
 		var o := g * N
@@ -223,6 +261,13 @@ func lie(dt: float, wide: float, low: float, high: float, turn: float, quick: fl
 			var was := p[o + i]
 			p[o + i] = was.lerp(to, t)
 			v[o + i] = (p[o + i] - was) / maxf(dt, 0.001)
+
+
+## how deep every point is under a soup that stands at this height, or not in it at all
+func soaked(water: float, reach := 9.0, middle := Vector3.ZERO) -> void:
+	for i in live * N:
+		var a := p[i]
+		under[i] = water - a.y if water > -99.0 and Vector2(a.x - middle.x, a.z - middle.z).length_squared() < reach * reach else -1.0
 
 
 ## its places are told from somewhere else from now on
@@ -254,6 +299,8 @@ func draw() -> void:
 		_data[k + 3] = under[i]
 	_tex.update(Image.create_from_data(N, G, false, Image.FORMAT_RGBAF, _data.to_byte_array()))
 	custom_aabb = around().grow(0.06)
+	if _dark.visible:
+		_dark.custom_aabb = custom_aabb.merge(AABB(custom_aabb.position - Vector3(0, 0.6, 0), custom_aabb.size))
 
 
 ## count: how many there really are, thick: metres, wide: times as wide as thick
@@ -263,7 +310,24 @@ func dress(count: float, thick: float, wide := 1.0) -> void:
 	mat.set_shader_parameter("drawn", n)
 	mat.set_shader_parameter("thick", thick * sqrt(maxf(count / n, 1.0)))
 	mat.set_shader_parameter("flat_", wide)
+	mat.set_shader_parameter("own", 1.0 if n <= live else 0.0)
+	shade.set_shader_parameter("live", live)
+	shade.set_shader_parameter("drawn", minf(n, 16.0))
+	shade.set_shader_parameter("own", 1.0 if n <= live else 0.0)
+	shade.set_shader_parameter("thick", thick * sqrt(maxf(count / minf(n, 16.0), 1.0)))
 
 
 func tell(what: String, much: Variant) -> void:
 	mat.set_shader_parameter(what, much)
+
+
+## what it looks like on the table under it. floor_: how high that table is, or -INF: there is none
+func shadow_on(floor_: float) -> void:
+	_dark.visible = floor_ > -99.0
+	shade.set_shader_parameter("floor_", floor_)
+
+
+## the parts of its look that say what shape it has go to its shadow as well
+func shape(what: String, much: Variant) -> void:
+	mat.set_shader_parameter(what, much)
+	shade.set_shader_parameter(what, much)

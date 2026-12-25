@@ -716,8 +716,8 @@ func _in_hand(dt: float) -> Transform3D:
 		spot = Vector3(0.0, -0.38, -0.60)
 	elif it is Dough:
 		spot = Vector3(0.12, -0.16, -0.52)
-	elif it.card.has("drops"):                               # it hangs down from the hand: higher up, or nobody sees it
-		spot = Vector3(0.16, -0.235 + float(it.card.drops) * 0.7, -0.56)
+	elif it.has_method("drops") and it.drops() > 0.0:        # something hangs down from it: higher up, or nobody sees it
+		spot = Vector3(0.14, -0.235 + it.drops() * 0.7, -0.56)
 	var p := cook.head + v * spot
 	var b := _turned(p, false)
 	var above := 1.0 - smoothstep(it.wide(), it.wide() + 0.22 + cook.stride.v.length() * 0.12, cook.kitchen.table_gap(Vector2(p.x, p.z)))
@@ -770,6 +770,8 @@ func _under(p: Vector3, it: Item, top: float) -> float:
 func _middle(it: Item) -> Vector3:
 	if it.kind == "ladle":
 		return hand().use.origin * 0.72
+	if it.card.has("reach"):                                 # a long tool: held at its end
+		return hand().use.origin * float(it.card.reach)
 	if it is Dough or it.skin.mesh == null:
 		return Vector3.ZERO
 	return Vector3(0, it.skin.mesh.get_aabb().size.y * 0.5, 0)

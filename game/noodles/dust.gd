@@ -13,9 +13,10 @@ func _init() -> void:
 		s.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var r := RandomNumberGenerator.new()
 		r.seed = 3
-		for n in 130:
+		for n in 230:
 			var d := Vector3(r.randfn(), r.randf_range(-1.0, 1.0), r.randfn())
 			d = d.normalized() * r.randf_range(0.35, 1.0)
+			s.set_uv2(Vector2(1.0 if n % 10 == 0 else 0.0, 0.0))      # a soft cloud among the crumbs
 			s.set_color(Color(d.x * 0.5 + 0.5, d.y * 0.5 + 0.5, d.z * 0.5 + 0.5, r.randf()))
 			for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 				s.set_uv(c)
