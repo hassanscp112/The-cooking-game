@@ -542,7 +542,7 @@ func _see_vessel(held: Item, it: Item, p: Vector3) -> bool:
 	var wide := v.round_part()
 	if held.card.get("covers", "") == v.kind or v.card.get("lid", "") == held.kind:      # a teapot goes onto its kettle, even full
 		job = "cover"
-	elif cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers"):
+	elif cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers") and (held.card.has("tray") or held.card.solid[0].has("wall")):
 		job = "pour"
 	elif held.kind == "ladle" and wide > 0.1:
 		job = "stir"

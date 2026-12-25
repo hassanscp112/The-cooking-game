@@ -226,6 +226,7 @@ func _hold(p: Peel, t: Transform3D) -> Transform3D:
 	if absf(s - _slip) > 0.05:
 		_slip = s
 		f.cook.kitchen.shift(f.hand(), p.grip_at(s, f.hand().side, Vector3.BACK), 0.16)
+	f.both()
 	return t
 
 
