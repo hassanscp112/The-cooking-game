@@ -67,7 +67,8 @@ var _spoon_way := Way.new()
 var _saucer: Node3D
 var _spoon: MeshInstance3D
 var _bits: Array[Item] = []                # what its fingers bring up from a plate,
-var _lump: MeshInstance3D                  # or a bit of it that isn't a thing of its own
+var _lump: Node3D                          # or a bit of it that isn't a thing of its own
+var _heap := false                         # none of it is
 var _holding := false
 var _tip := Soft.new(0.0, 1.1, 0.9)
 var _tip_to := 0.0
@@ -491,12 +492,21 @@ func _pick(share: float) -> void:
 	var there := bowl.cargo.filter(func(o: Item) -> bool: return is_instance_valid(o) and o.skin.visible)
 	there.sort_custom(func(a: Item, b: Item) -> bool: return a.seat.origin.y > b.seat.origin.y + 0.004 or (absf(a.seat.origin.y - b.seat.origin.y) <= 0.004 and a.id < b.id))
 	_bits.assign(there.slice(0, clampi(ceili(there.size() * share), 1, 6)))
-	if _bits.is_empty() and not Ware.holds(bowl):
-		_lump = MeshInstance3D.new()
-		_lump.mesh = _bit_mesh()
-		_lump.material_override = _bit_paint()
+	if _bits.is_empty() and (_heap or not Ware.holds(bowl)):
+		_lump = _handful()
 		_lump.top_level = true
 		add_child(_lump)
+
+
+func _handful() -> Node3D:
+	for p in bowl.kitchen.parts:
+		var some: Node3D = p.handful(bowl) if p.has_method("handful") else null
+		if some:
+			return some
+	var m := MeshInstance3D.new()
+	m.mesh = _bit_mesh()
+	m.material_override = _bit_paint()
+	return m
 
 
 static var _bit: ArrayMesh
@@ -1286,6 +1296,7 @@ func taste(what: String, way := "", eats_ := "all", minds_ := false) -> void:
 			hands[s].go(_on_it.bind(s), 0.6)
 	_keep_close(0.75, Vector3(0, 0.05, 0))
 	if not await rest(0.85, run): return
+	_heap = bowl.cargo.is_empty()
 	reaching = false
 	lean = Vector3(0.14, 0, 0)                                       # smells it
 	see(null)
@@ -1452,7 +1463,7 @@ func eat_up() -> void:
 			finished.emit("half")
 			return
 		left -= ware.sips[i]
-		if how == "scoop" and Ware.holds(bowl) and bowl.cargo.all(func(o: Item) -> bool: return not is_instance_valid(o) or not o.skin.visible):
+		if how == "scoop" and not _heap and Ware.holds(bowl) and bowl.cargo.all(func(o: Item) -> bool: return not is_instance_valid(o) or not o.skin.visible):
 			break                                                       # one onion in a bowl is gone after a bite
 		if not await _idle(_luck.randf_range(ware.pause.x, ware.pause.y) * (0.5 if brisk else 1.0), run): return
 		if glass:
@@ -1607,6 +1618,7 @@ func skip_to(where: Vector3, facing: float, sits: bool, face_: String, has: Item
 	face.say(face_)
 	if has:
 		_about(has, way)
+		_heap = has.cargo.is_empty()
 		_holding = true
 		close = Vector2(0.42, 0.42)
 		if _saucer:

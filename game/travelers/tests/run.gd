@@ -41,7 +41,7 @@ func _ready() -> void:
 		k.parts.erase(real_evening)
 		real_evening.name = "Real_Evening"
 		real_evening.free()
-	var all := [_a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
+	var all := [_a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _of_another_part, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
 	if only == PackedStringArray(["_real_soup"]):
 		all = [_real_soup]
 	for t: Callable in all:
@@ -239,6 +239,40 @@ func _scooping() -> void:
 	await until(func() -> bool: return not t._holding, 25.0)
 	await empty()
 	k.remove_item(plate.id)
+
+
+## rice, dolma: only their own part knows what lies on a plate or in a bowl
+func _of_another_part() -> void:
+	var rolls := Stand.Rolls.new()
+	k.add_child(rolls)
+	k.parts.append(rolls)
+	var dish := Stand.add(k, "dish", Vector3(0.3, 1.003, 0.47))
+	check("an empty plate is nothing to eat", g.food_in(dish).is_empty() and g.food_in(bowl(4)).is_empty(), [g.food_in(dish), g.food_in(bowl(4))])
+	var t := guest()
+	await until(func() -> bool: return t.state == "waiting", 20.0)
+	await wait(1.5)
+	check("nobody takes an empty plate", t.state == "waiting" and dish.holders.is_empty() and not t._holding, t.state)
+	for it: Item in [dish, bowl(4)]:
+		if it != dish:
+			put(it, Vector3(0.3, 1.003, 0.47))
+			t = guest()
+		rolls.on[it.id] = 6
+		rolls.fetched = 0
+		check(it.kind + ": there is something on it", g.food_in(it).get("alone", false) and g.food_in(it).parts.has("carrot"), g.food_in(it))
+		check(it.kind + ": comes for it", await until(func() -> bool: return t._holding and t.bowl == it, 25.0), t.state)
+		check(it.kind + ": with its fingers", await until(func() -> bool: return t.how == "scoop" and rolls.fetched == 1, 10.0), [t.how, rolls.fetched])
+		check(it.kind + ": it gets less", await until(func() -> bool: return rolls.least.get(it.id, 0.0) > 0.1 and rolls.least[it.id] < 0.5, 5.0), rolls.least)
+		check(it.kind + ": until nothing is left", await until(func() -> bool: return t.state == "returning", 40.0) and rolls.on[it.id] == 0 and rolls.fetched == 6, [t.state, rolls.on, rolls.fetched])
+		await until(func() -> bool: return not t._holding, 25.0)
+		await wait(0.3)
+		check(it.kind + ": and empty it stays", g.food_in(it).is_empty(), g.food_in(it))
+		if it != dish:
+			rolls.on[it.id] = 3
+			check("a bowl can be filled again", Ware.eaten(it) == 0.0 and not g.food_in(it).is_empty(), Ware.eaten(it))
+		await empty()
+	k.parts.erase(rolls)
+	rolls.queue_free()
+	k.remove_item(dish.id)
 
 
 func evening(says: Dictionary) -> Stand.Till:
