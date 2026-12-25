@@ -161,6 +161,10 @@ func _do(c: String) -> void:
 		"until":                                            # until COOKS: wait for that many cooks
 			while main.kitchen.cooks.size() != int(w[1]):
 				await get_tree().process_frame
+		"meet":                                             # meet NAME COOKS: goes on when so many players have come to this word, for scripts on one machine
+			FileAccess.open(out.path_join("meet_%s_%d" % [w[1], multiplayer.get_unique_id()]), FileAccess.WRITE).close()
+			while Array(DirAccess.get_files_at(out)).filter(func(n: String) -> bool: return n.begins_with("meet_%s_" % w[1])).size() < int(w[2]):
+				await get_tree().create_timer(0.05).timeout
 		"cut":                                              # the network goes away, as when a phone sleeps
 			OS.delay_msec(int(float(w[1]) * 1000.0))
 		"touch":                                                # x z strength: rings on the water
@@ -1101,6 +1105,8 @@ func _look(at: Callable, secs: float) -> void:
 	while t < secs:
 		await get_tree().process_frame
 		t += get_process_delta_time()
+		if not is_instance_valid(c) or not is_instance_valid(f):       # the connection broke meanwhile, and you came back as a new cook
+			return
 		f.look_to(at.call())
 		var e := smoothstep(0.0, 1.0, minf(1.0, t / secs))
 		c.yaw = lerp_angle(yaw, c.yaw, e)
