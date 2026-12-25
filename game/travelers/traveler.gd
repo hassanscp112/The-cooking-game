@@ -508,7 +508,7 @@ func _pick(share: float) -> void:
 
 func _handful() -> Node3D:
 	for p in bowl.kitchen.parts:
-		var some: Node3D = p.handful(bowl) if p.has_method("handful") else null
+		var some: Node3D = p.handful(bowl) if p.has_method("handful") and p.get_method_argument_count("handful") == 1 else null      # with two it is the hand that reaches into the meat
 		if some:
 			return some
 	return _lump_of(ware.lump)

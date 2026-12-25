@@ -41,7 +41,7 @@ func _ready() -> void:
 		k.parts.erase(real_evening)
 		real_evening.name = "Real_Evening"
 		real_evening.free()
-	var all := [_a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _long_pieces, _of_another_part, _together, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _behind, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
+	var all := [_same_words, _a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _long_pieces, _of_another_part, _together, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _behind, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
 	if only == PackedStringArray(["_real_soup"]):
 		all = [_real_soup]
 	for t: Callable in all:
@@ -239,6 +239,15 @@ func _scooping() -> void:
 	await until(func() -> bool: return not t._holding, 25.0)
 	await empty()
 	k.remove_item(plate.id)
+
+
+## What travelers ask of the parts of the kitchen is asked with so many words. A part that uses the same word for something else stops
+## a traveler in the middle of a meal. `handful` with two is the hand that reaches into the minced meat, see input/jobs/kebab_knead.gd
+func _same_words() -> void:
+	for word: Array in [["eats", 1], ["eaten_from", 2], ["fish_on", 1]]:
+		var other := k.parts.filter(func(p: Node) -> bool: return p.has_method(word[0]) and p.get_method_argument_count(word[0]) != word[1])
+		check(word[0] + " means the same to all", other.is_empty(), other)
+	print("handful: ", k.parts.filter(func(p: Node) -> bool: return p.has_method("handful")).map(func(p: Node) -> String: return "%s %d" % [p.name, p.get_method_argument_count("handful")]))
 
 
 ## a kebab on a plate or in a bowl: bit by bit, never whole between two fingers

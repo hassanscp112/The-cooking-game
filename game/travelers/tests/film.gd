@@ -33,8 +33,15 @@ var running := false
 var dish := {}
 
 
+class NoDrops:
+	func drop(_at: Vector3, _v: Vector3, _size: float, _c: Color) -> void: pass
+	func splash(_at: Vector3, _c: Color, _strong: float, _wide := 0.0, _small := 1.0) -> void: pass
+
+
 class StandInSoup extends Node:                     # until the real soup is here
 	var dish := {}
+	var brews := {}
+	var drops := NoDrops.new()
 	func taste(b: Item) -> Dictionary: return dish.get(b.id, {}) if dish.get(b.id, {}).get("amount", 0.0) > 0.03 else {}
 	func drink(b: Item, part: float) -> void:
 		if dish.has(b.id): dish[b.id].amount = maxf(0.0, dish[b.id].amount - part)
