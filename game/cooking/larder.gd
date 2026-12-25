@@ -94,6 +94,8 @@ const ALL := {
 	tamarind = {tastes = {sour = 26.0, sweet = 10.0}, fills = 0.5, gives = 1.0, flows = true},
 	tomato_sauce = {tastes = {sour = 3.0, sweet = 2.5, savoury = 3.0, salt = 0.6}, wet = 85.0, gives = 1.0, flows = true},
 	tomato_paste = {tastes = {savoury = 9.0, sour = 8.0, sweet = 6.0}, fills = 0.6, gives = 1.0, flows = true},
+	sour_red = {tastes = {sour = 4.5, sweet = 2.5, savoury = 1.5, salt = 0.7}, fat = 0.8, fills = 0.3, wet = 92.0, gives = 1.0, flows = true},      # tomato, pomegranate molasses, lemon: what dolma cooks in
+	starch = {fills = 0.1, wet = 98.0, gives = 1.0, flows = true},                                                                          # milky water off the rice
 	pomegranate_molasses = {tastes = {sour = 26.0, sweet = 22.0}, fills = 0.6, gives = 1.0, flows = true},
 	# ---- cheese: a white salty one, and one that runs
 	cheese = {tastes = {salt = 2.5, savoury = 1.5}, fat = 20.0, wet = 50.0, fills = 2.0, lasts = 99.0, fresh = true},

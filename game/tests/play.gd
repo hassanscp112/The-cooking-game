@@ -4,18 +4,23 @@ extends Node
 ## Fingers: phone (show the buttons), touch K X Y, slide K X Y S, lift_finger K
 ## Commands: start, title, wait S, on NAME [S] [x y z] (look at a thing), to X Y Z [S] (look at a place), down, up, click,
 ##           drag X Y S (movement while a job runs), circle TURNS S, yaw A, pitch A, walk X Y S, sprint 0/1, hop, friend [S], where WORD, go X Z (stand there),
-##           shot NAME, cam X Y Z TX TY TZ FOV, mycam, say, only KIND.., bring KIND.., season NAME GRAMS, faces WORD
+##           fill THING WHAT GRAMS [X Z], shot NAME, cam X Y Z TX TY TZ FOV, mycam, say, only KIND.., bring KIND.., season NAME GRAMS, faces WORD
 
 var main: Main
 var out := ""
 
 
 var _trace: FileAccess
+var _film := false
+var _frames := 0
 var _mark := "-"
 
 
 func _process(dt: float) -> void:
 	_report()
+	if _film:
+		get_viewport().get_texture().get_image().save_jpg(out.path_join("f%05d.jpg" % _frames), 0.92)
+		_frames += 1
 	if _trace == null or main.kitchen.my_cook() == null:
 		return
 	var c := main.kitchen.my_cook()
@@ -63,6 +68,8 @@ func _report() -> void:
 
 
 func thing(n: String) -> Item:
+	if n.is_valid_int():                                     # its number
+		return main.kitchen.thing(int(n))
 	var k := int(n.get_slice("#", 1)) if "#" in n else 0
 	for it in main.kitchen.items:
 		if it.kind == n.get_slice("#", 0):
@@ -208,11 +215,33 @@ func _do(c: String) -> void:
 			_finger(int(w[1]), _fingers[int(w[1])], -1)
 		"fov":
 			main.kitchen.my_cook().camera.fov = float(w[1])
+		"batch":
+			var b: Batch = main.kitchen.get_node("Bakery").batch(thing("trough"))
+			print("BATCH one %.2f off %.2f middle %.3v flour %.0f water %.0f high %.3f" % [b.one, b.off, b.middle(), b.flour(), b.water(), b.highest()])
+		"fill":                                             # fill trough flour 500 [x z]: it falls in there
+			var v := thing(w[1])
+			var at := v.global_transform * Vector3(float(w[4]) if w.size() > 5 else 0.0, 0.05, float(w[5]) if w.size() > 5 else 0.0)
+			main.kitchen.get_node("Bakery").pour_in(v, {w[2]: float(w[3])}, 20.0, at)
+		"doughs":                                           # what is in every dough
+			for it in main.kitchen.items:
+				if it is Dough:
+					print("DOUGH %d at %.2v g %.0f r %.3f tall %.3f kneaded %.2f tense %.2f puff %.2f wet %.2f floury %.2f cover %d mix %s loose %s" % [it.id, it.global_position, it.grams(), it.radius, it.tall, it.kneaded, it.tense, it.puff, it.wet(), it.floury, it.cover, it.mix, it.loose])
 		"go":
 			var me := main.kitchen.my_cook()
 			me.place = Vector2(float(w[1]), float(w[2]))
 			me.yaw = me.table_yaw()
 			f.look = Vector2.ZERO
+		"tgo":                                              # tgo X Z: to a place seen from the rice table: x along it, z from the cook's side (minus) to the fire
+			var rt := DolmaStation.at(main.kitchen).table
+			var me := main.kitchen.my_cook()
+			me.place = rt.out(Vector2(float(w[1]), float(w[2])))
+			me.yaw = me.table_yaw()
+			f.look = Vector2.ZERO
+		"tcam":                                             # tcam X Y Z TX TY TZ FOV: like cam, seen from the rice table
+			var rt := DolmaStation.at(main.kitchen).table
+			var ca := rt.out(Vector2(float(w[1]), float(w[3])))
+			var cb := rt.out(Vector2(float(w[4]), float(w[6])))
+			await _do("cam %f %s %f %f %s %f %s" % [ca.x, w[2], ca.y, cb.x, w[5], cb.y, w[7]])
 		"yaw":
 			main.kitchen.my_cook().yaw = float(w[1])
 		"pitch":
@@ -260,10 +289,120 @@ func _do(c: String) -> void:
 				await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(out.path_join(w[1] + ".png"))
 			RenderingServer.render_loop_enabled = false
+		"kebab":                                            # kebab N [S]: N skewers with meat, S seconds on the coals
+			var mq: Manqal = main.kitchen.get_node("Manqal")
+			for i in int(w[1]):
+				var sk: Skewer = main.kitchen.thing(Manqal.FIRST + Manqal.SKEWER + i)
+				if sk.meat.bare() or w.size() < 3:
+					sk.meat.made(Manqal.first_mix().take(Skewer.FULL), Skewer.FULL)
+			if w.size() > 2:
+				for n in int(float(w[2]) * 4.0):
+					if n % 32 == 31:
+						mq.turn(255, 1.0)
+						for o: Dictionary in mq.slots:
+							o.roll = o.goal
+						mq._hold_skewers(0.0)
+					mq.coals.step(0.1)
+					mq.coals.step(0.15)
+					mq._cook(0.25)
+		"coals":                                            # coals settled|full|empty: the manqal as after ten minutes, or filled but cold
+			var co: Coals = main.kitchen.get_node("Manqal").coals
+			if w[1] == "empty":
+				co.empty()
+			else:
+				co.settled()
+			if w[1] == "full":
+				for x in [co.hot, co.ash, co.wild]:
+					x.fill(0.0)
+		"grill":                                            # grill S TURN: the coals and the meat are S seconds further, turned every TURN seconds
+			var mq: Manqal = main.kitchen.get_node("Manqal")
+			for n in int(float(w[1]) * 4.0):
+				if w.size() > 2 and n % int(float(w[2]) * 4.0) == int(float(w[2]) * 4.0) - 1:
+					mq.turn(255, 1.0)
+					for o: Dictionary in mq.slots:
+						o.roll = o.goal
+					mq._hold_skewers(0.0)
+				mq.coals.step(0.1)
+				mq.coals.step(0.15)
+				mq._cook(0.25)
+		"film":                                             # film 1, film 0: every frame from here to there as jpg (run with --fixed-fps 24)
+			_film = w.size() > 1 and w[1] == "1"                # just `film`: from here on every frame is drawn, for --write-movie
+			RenderingServer.render_loop_enabled = _film or w.size() < 2
 		"trace":                                            # trace FILE: writes down every frame from here on (hand, left hand, view), for tests/smooth.py
 			_trace = FileAccess.open(out.path_join(w[1]), FileAccess.WRITE)
 		"mark":
 			_mark = w[1]
+		"pack":                                             # pack N [tight]: so many rolls lie in the wide pot, ring by ring
+			var ds := DolmaStation.at(main.kitchen)
+			var pot := thing("wide_pot")
+			var pk := ds.pack_of(pot)
+			var near := Vector2(0, 0.13)
+			for i in int(w[1]):
+				var r := Wrap.new()
+				r.seed = float(i % 2) + fmod(i * 0.377, 0.97)
+				r.tight = float(w[2]) if w.size() > 2 else 0.2
+				r.fill = Lot.handful({rice = 17.0, lamb = 17.0, onion = 5.0, parsley = 1.0, dill = 0.6, tomato_paste = 1.6, "~salt" = 0.36})
+				r.salt = 0.36
+				if w.size() > 3:                             # pack N tight cooked
+					r.skin = float(w[3])
+					r.done = float(w[3])
+					r.meat = float(w[3])
+					r.sauce = float(w[3])
+				var t := pk.place(r, near, fmod(r.seed * 7.31, 1.0))
+				near = Vector2(t.origin.x, t.origin.z).rotated(0.6)
+				var q := t.basis.get_rotation_quaternion()
+				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w]), t.origin + Vector3.UP * 0.05])
+			print("SAY packed ", pk.what.size(), " high ", snappedf(pk.top(), 0.001), " level ", snappedf(pk.level(), 0.001), " firm ", snappedf(pk.firm(), 0.01), " ml ", roundi(pk.ml()))
+		"cooked":                                           # what the pot has done to the rolls so far
+			for id: int in DolmaStation.at(main.kitchen).packs:
+				var pk: Pack = DolmaStation.at(main.kitchen).packs[id]
+				var br: Brew = (main.kitchen.get_node("Liquids") as Liquids).brews.get(id)
+				var mean := func(k: String) -> float: return snappedf(pk.what.reduce(func(a: float, r: Wrap) -> float: return a + float(r.get(k)), 0.0) / maxi(pk.what.size(), 1), 0.01)
+				print("SAY ", main.kitchen.thing(id).kind, " n ", pk.what.size(), " heat ", roundi(pk.heat), " skin ", mean.call("skin"), " rice ", mean.call("done"), " meat ", mean.call("meat"), " drunk ", mean.call("drunk"), " burst ", mean.call("burst"), " black ", mean.call("black"), " crust ", snappedf(pk.crust, 0.01), " stuck ", snappedf(pk.stuck, 0.01), " top ", snappedf(pk.top(), 0.001), " rested ", roundi(pk.rested), " sauce ", roundi(br.amount()) if br else 0, " at ", roundi(br.heat) if br else 0)
+		"rest":                                             # rest S: the pot has been standing off the fire for so long, pressed
+			for pk: Pack in DolmaStation.at(main.kitchen).packs.values():
+				pk.rested = float(w[1])
+				pk.press(0.3)
+				pk.press(0.3)
+		"cake":                                             # cake N Q: so many cooked rolls lie on the big tray, turned over this well
+			await _do("pack %s 0.2 1" % w[1])
+			var ds := DolmaStation.at(main.kitchen)
+			var fl := PotFlip.new()
+			fl.pot = thing("wide_pot").id
+			fl.tray = thing("big_tray").id
+			fl.base = thing("wide_pot").global_transform
+			fl.high = DolmaStation._rim(thing("wide_pot"))
+			ds._turned_over(fl)
+			ds._opens(fl, float(w[2]), 7, 0.5)
+		"rice":                                             # rice VESSEL GRAMS [drunk g] [done] [starch] [loose] [crust]: so much of it lies in there
+			var g := Grains.at(main.kitchen)
+			var n := func(i: int, or_: float) -> float: return float(w[i]) if w.size() > i else or_
+			g._arrive(thing(w[1]).id, Lot.handful({rice = float(w[2])}, {drunk = n.call(3, 0.0), done = n.call(4, 0.0), starch = n.call(5, 1.0), loose = n.call(6, 1.0), crust = n.call(7, 0.0), heat = 95.0 if n.call(4, 0.0) > 0.0 else 15.0}), Vector2.ZERO, g.lot(thing(w[1])).heap.rim.x * 0.9 if g.lot(thing(w[1])) else 0.1)
+		"pour":                                             # pour VESSEL WHAT ML DEGREES
+			(main.kitchen.get_node("Liquids") as Liquids).fill(thing(w[1]), {w[2]: float(w[3])}, float(w[4]))
+		"fire":                                             # fire 0..1: the clay stove's door
+			DolmaStation.at(main.kitchen).goal = float(w[1])
+		"fast":                                             # fast X: time runs X times as fast
+			Engine.time_scale = float(w[1])
+		"lot":                                              # lot VESSEL: what the rice in it is like
+			var l := Grains.at(main.kitchen).lot(thing(w[1]))
+			var b: Brew = (main.kitchen.get_node("Liquids") as Liquids).brews.get(thing(w[1]).id)
+			if l:
+				print("SAY ", w[1], " ml ", roundi(l.heap.ml), " rice ", roundi(l.grams()), " drunk ", roundi(l.drunk), " of ", roundi(l.thirst()), " done ", snappedf(l.done, 0.01), " starch ", snappedf(l.starch, 0.01), " loose ", snappedf(l.loose, 0.01), " broken ", snappedf(l.broken, 0.01), " crust ", snappedf(l.crust, 0.01), " heat ", roundi(l.heat), " water ", roundi(b.amount()) if b else 0, " at ", roundi(b.heat) if b else 0)
+		"dye":                                              # dye VESSEL: the colours its water has in the picture and in the sums
+			var so := main.kitchen.get_node("Liquids") as Liquids
+			var fw: Flow = so.flows.get(thing(w[1]).id)
+			if fw:
+				print("SAY dye ", w[1], " start ", fw._start, " goal ", fw.goal, " shown ", fw.shown, " picture ", fw.picture().get_image().get_pixel(40, 40), " clear ", fw.clear)
+		"flips":
+			for pf: PotFlip in DolmaStation.at(main.kitchen).flips.values():
+				print("SAY flip a ", snappedf(pf.a, 0.01), " turned ", pf.turned, " up ", snappedf(pf.up, 0.001), " opened ", pf.opened, " fast ", snappedf(pf.fast, 0.01))
+			for id: int in DolmaStation.at(main.kitchen).packs:
+				var pk: Pack = DolmaStation.at(main.kitchen).packs[id]
+				print("SAY ", main.kitchen.thing(id).kind, " holds ", pk.what.size(), " firm ", snappedf(pk.firm(), 0.01), " high ", snappedf(pk.top(), 0.001))
+		"off":                                              # off NAME: it stands on the ground out of the way
+			thing(w[1]).global_position = Vector3(-3.2, 0.9, -3.0)
+			main.kitchen.remove_item(thing(w[1]).id)
 		"see":
 			print("SEE state ", f.state, " job ", f.job, " over ", f.over.kind if f.over else "", " held ", f.hand().held.kind if f.hand().held else "", " cargo ", f.hand().held.cargo.size() if f.hand().held else 0, " done ", f.done, " place ", f._place.origin.snappedf(0.001), f._place_ok)
 		"ladle":                                            # out of the big pot and onto the table
@@ -337,7 +476,7 @@ func _do(c: String) -> void:
 			o.traits.back = {line = PackedVector3Array([Vector3(0, 0.05, -0.1), Vector3(0, 0.05, 0.1)]), deep = 0.02, opens = w[2]}
 		"becomes":                                           # becomes NAME: and now it does
 			print("TURN ", main.kitchen.get_node("Cuts").turn_into(thing(w[1]), thing(w[1]).traits.back.opens))
-		"film":                                             # from here on every frame is drawn: for --write-movie
+		"draw":                                             # from here to the next shot every frame is drawn: water that is stirred needs that
 			RenderingServer.render_loop_enabled = true
 		"cutting":                                          # where the knife is in its work
 			var j: HandJob = f._job if f._job and "_top" in f._job else null

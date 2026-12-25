@@ -1,0 +1,80 @@
+extends "res://input/jobs/pour_soup.gd"
+## Pouring what is loose: out of a scoop, a bowl, the sack itself, also a pot with rice and water in it. The same motion as with soup:
+## pull down and it tips, push up and it comes back. A short click tips it all by itself.
+
+const ALONE := 0.95              # seconds the click's pour takes
+const MOST := 2.4                # and at most, when there is a lot in it
+
+var _g: Grains
+var _own := -1.0
+var _waits := 0.0
+
+
+func fits(held: Item, hit: Dictionary) -> Item:
+	_g = Grains.at(f.cook.kitchen)
+	if _g == null or held == null or hit.is_empty() or not _g.pours(held) or held.kind == "ladle":
+		return null
+	var v: Item = null
+	if hit.collider is Item:
+		v = hit.collider if hit.collider.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
+	if v == null or v == held or Grains.inside(v).is_empty():
+		return null
+	return v
+
+
+func begin(on: Item, at: Vector3) -> void:
+	super.begin(on, at)
+	_own = -1.0
+
+
+func frame(dt: float, drag: Vector2) -> Transform3D:
+	_t += dt
+	var it := f.hand().held
+	var most := 2.35 if it.card.has("scoops") else 2.05
+	if _own >= 0.0:
+		_waits += dt
+		if _own < ALONE - 0.23 or _g.ml(it) < 4.0 or _waits > MOST:      # it stays tipped until all is out
+			_own += dt
+		_tip = most * smoothstep(0.0, 0.30, _own) * (1.0 - smoothstep(ALONE - 0.22, ALONE, _own))
+	else:
+		_tip = clampf(_tip + drag.y * (4.4 if it.card.has("scoops") else 3.1), 0.0, most)
+	_shown = Glide.ease_to(_shown.x, _shown.y, maxf(_tip, 0.14 * smoothstep(0.1, 0.4, _t)), 0.14, dt)
+	return _over(_shown.x)
+
+
+## which way it runs out: to the left and towards you, so that you see it fall
+func _over(tip: float, place := Vector3.INF) -> Transform3D:
+	var it := f.hand().held
+	var see := f.cook.facing()
+	var w := Grains.inside(it)
+	var brim := Vector2(w[-1][0], w[-1][1])
+	var at := place if place != Vector3.INF else _on.global_position
+	var level := f._turned(at, true)
+	var to := see * Vector3(-0.92, 0, -0.39)
+	if it.card.has("two"):
+		level = Basis(Vector3.UP, 0.85 if place == Vector3.INF else 0.32) * level
+		to = see * (Vector3(-0.75, 0, -0.66) if place == Vector3.INF else Vector3(-0.92, 0, -0.39))
+	elif it.card.has("scoops"):                              # the scoop rolls over its side
+		level = Basis(Vector3.UP, 0.55) * level
+		to = level * Vector3(-1, 0, -0.15)
+	to = to.normalized()
+	var b := Basis(Vector3.UP.cross(to).normalized(), tip) * level
+	var lip := b * (level.inverse() * to * brim.x + Vector3.UP * brim.y)
+	if place != Vector3.INF:
+		return Transform3D(b, place - lip)
+	var there := _on.global_position - to * minf(0.045, _on.round_part() * 0.4)
+	there.y = f.cook.kitchen.rim_of(_on) + 0.045 + 0.09 * smoothstep(0.3, 1.2, tip)
+	var l := _g.lot(_on)
+	if l and not l.empty():
+		there.y = maxf(there.y, _on.global_position.y + l.heap.highest() + 0.06)
+	return Transform3D(b, there - lip)
+
+
+func end(moved: float, seconds: float) -> void:
+	if moved < 0.03 and seconds < 0.30:
+		_own = 0.0
+		_waits = 0.0
+
+
+func busy() -> bool:
+	return _own >= 0.0 and _own < ALONE

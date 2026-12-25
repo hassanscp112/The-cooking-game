@@ -1,0 +1,409 @@
+class_name Pack
+extends RefCounted
+## What is packed in a pot, or has been turned over onto a tray: every roll has its place and lies on what is under it.
+## Places are in the space of the vessel, a roll's own zero is its middle and it lies along x.
+
+const N := 34                    # cells of the height map across
+
+var r := 0.157                   # how wide the inside is
+var low := 0.012                 # and where its floor is
+var what: Array[Wrap] = []
+var at: Array[Transform3D] = []
+var pressed := 0.0               # 0 as laid .. 1 pressed down hard
+var rested := 0.0                # seconds off the fire, once it is cooked
+var stuck := 0.0                 # how much sticks to the pot
+var crust := 0.0                 # how brown the bottom layer is: that is the top later
+var heat := 16.0
+var dry := 0.0                   # seconds without any sauce over the fire
+var boil := 0.0                  # how hard it boils right now: the lid rattles
+var _grown := 0.0                # how thick a piece was on average when they were last laid
+var changed := true
+var cake := false                # turned over: it stands by itself
+var _h := PackedFloat32Array()
+
+
+func _init(radius := 0.157, floor_ := 0.012) -> void:
+	r = radius
+	low = floor_
+	_h.resize(N * N)
+	_h.fill(low)
+
+
+func empty() -> bool:
+	return what.is_empty()
+
+
+## how long and how thick a piece is: [half its length, half its thickness]
+static func size(w: Wrap) -> Vector2:
+	match w.kind:
+		"leaf":
+			return Vector2(Wrap.HALF, w.girth())
+		"rib":
+			return Vector2(0.050, 0.0135)
+		"onion":
+			return Vector2(0.040, 0.0205)
+		"zucchini":
+			return Vector2(0.052, 0.0225)
+		"aubergine":
+			return Vector2(0.050, 0.0255)
+		"pepper":
+			return Vector2(0.034, 0.0330)
+		"tomato":
+			return Vector2(0.030, 0.0310)
+	return Vector2(0.05, 0.015)
+
+
+# ---------------------------------------------------------------- where the next one goes
+
+func _cell(x: float, z: float) -> int:
+	return clampi(int((z / r * 0.5 + 0.5) * N), 0, N - 1) * N + clampi(int((x / r * 0.5 + 0.5) * N), 0, N - 1)
+
+
+## how high it would lie there: on what it touches, not on every tip
+func rest(p: Vector2, yaw: float, s: Vector2) -> float:
+	var along := Vector2(cos(yaw), -sin(yaw))
+	var side := Vector2(-along.y, along.x)
+	var top := [low, low, low]
+	for i in 5:
+		for k in 3:
+			var q := p + along * s.x * (i - 2) * 0.42 + side * s.y * (k - 1) * 0.62
+			var h := _h[_cell(q.x, q.y)]
+			if h > top[0]:
+				top = [h, top[0], top[1]]
+			elif h > top[1]:
+				top = [top[0], h, top[1]]
+			elif h > top[2]:
+				top[2] = h
+	return top[2]
+
+
+## the best free place for it near there, as close to its neighbours as it goes: a transform in the vessel
+func place(w: Wrap, near: Vector2, salt := 0.0) -> Transform3D:
+	var s := size(w)
+	var out := sqrt(maxf(r * r - s.x * s.x, 0.0001)) - s.y - 0.001        # it lies along the wall
+	var best := Vector3(0, 0, 0)
+	var least := INF
+	var tries: Array[Vector3] = []                           # x, z, yaw
+	var a0 := atan2(near.y, near.x) if near.length() > 0.01 else salt * TAU
+	var ring := 0
+	var ro := out
+	while ro > s.y * 0.9:
+		tries.append(Vector3(cos(a0) * ro, sin(a0) * ro, -a0 - PI / 2.0))
+		ro -= s.y * 2.02
+		ring += 1
+	tries.append(Vector3(0, 0, salt * PI))
+	for i in range(maxi(0, what.size() - 34), what.size()):
+		var t := at[i].origin
+		var pr := Vector2(t.x, t.z).length()
+		if Vector2(t.x, t.z).distance_to(near) > r * 1.15 or pr < 0.02:
+			continue
+		var o := size(what[i])
+		var a := atan2(t.z, t.x)
+		var mine := clampf(roundf((out - pr) / (s.y * 2.02)), 0.0, 9.0)      # the same ring, in my own thickness
+		var pm := maxf(out - mine * s.y * 2.02, 0.012)
+		var step := (o.x + s.x + 0.002) / pm
+		for to: float in [a - step, a + step]:
+			tries.append(Vector3(cos(to) * pm, sin(to) * pm, -to - PI / 2.0))
+		var inner := pr - o.y - s.y
+		if inner > s.y * 0.8:
+			tries.append(Vector3(cos(a) * inner, sin(a) * inner, -a - PI / 2.0))
+	for t in tries:
+		var h := rest(Vector2(t.x, t.y), t.z, s)
+		var cost := (h - low) * 7.0 + Vector2(t.x, t.y).distance_to(near) + (out - Vector2(t.x, t.y).length()) * 0.45      # from the outside in, layer by layer
+		if cost < least:
+			least = cost
+			best = Vector3(t.x, h, t.y)
+			_yaw = t.z
+	var along := Vector2(cos(_yaw), -sin(_yaw)) * s.x * 0.8
+	var h1 := _h[_cell(best.x + along.x, best.z + along.y)]
+	var h2 := _h[_cell(best.x - along.x, best.z - along.y)]
+	var lean := clampf(atan2(h1 - h2, s.x * 1.6), -0.16, 0.16) * 0.7
+	return Transform3D(Basis(Vector3.UP, _yaw + (salt - 0.5) * 0.10) * Basis(Vector3.BACK, lean) * Basis(Vector3.RIGHT, salt * 0.5), Vector3(best.x, best.y + s.y * 0.94, best.z))
+
+
+var _yaw := 0.0
+
+
+## it lies there now
+func add(w: Wrap, t: Transform3D) -> void:
+	what.append(w)
+	at.append(t)
+	_raise(w, t)
+	_grown = _thick()
+	pressed *= 1.0 - 1.0 / what.size()
+	changed = true
+
+
+func _raise(w: Wrap, t: Transform3D) -> void:
+	var s := size(w)
+	var x := t.basis.x
+	var along := Vector2(x.x, x.z).normalized()
+	var side := Vector2(-along.y, along.x)
+	for i in 13:
+		for k in 5:
+			var off := (k - 2) * 0.42
+			var q := Vector2(t.origin.x, t.origin.z) + along * s.x * (i - 6) / 6.3 + side * s.y * off
+			if q.length() < r:
+				var c := _cell(q.x, q.y)
+				_h[c] = maxf(_h[c], t.origin.y + s.y * sqrt(maxf(0.0, 1.0 - off * off)) * 0.94)
+
+
+func heights() -> void:
+	_h.fill(low)
+	for i in what.size():
+		_raise(what[i], at[i])
+
+
+func take(i: int) -> Wrap:
+	var w := what[i]
+	what.remove_at(i)
+	at.remove_at(i)
+	heights()
+	changed = true
+	return w
+
+
+## how far it is on the whole: the rice that is least done counts most
+func done() -> float:
+	if what.is_empty():
+		return 0.0
+	var all := 0.0
+	var least := 9.0
+	for w in what:
+		var d := minf(minf(w.done, w.meat), w.skin)
+		all += d
+		least = minf(least, d)
+	return lerpf(all / what.size(), least, 0.4)
+
+
+func _thick() -> float:
+	var g := 0.0
+	for w in what:
+		g += size(w).y
+	return g / maxi(what.size(), 1)
+
+
+## They have swollen: everything moves up, but not over the rim. There they are squeezed, and the fullest open
+func grow(rim: float) -> void:
+	var now := _thick()
+	if _grown <= 0.0:
+		_grown = now
+	if absf(now / maxf(_grown, 0.0001) - 1.0) < 0.012:
+		return
+	var k := now / _grown
+	var high := top()
+	if low + (high - low) * k > rim:
+		var over := (low + (high - low) * k - rim) / 0.02
+		k = maxf(1.0, (rim - low) / maxf(high - low, 0.001))
+		pressed = minf(1.0, pressed + 0.05)
+		for w in what:
+			if w.ml() > 38.0:
+				w.burst = minf(1.0, w.burst + 0.06 * over)
+	_grown = now
+	for i in at.size():
+		at[i].origin.y = low + (at[i].origin.y - low) * k
+	heights()
+	changed = true
+
+
+## how high it is on the whole, and at its highest
+func top() -> float:
+	var t := low
+	for h in _h:
+		t = maxf(t, h)
+	return t
+
+
+func high_at(x: float, z: float) -> float:
+	return _h[_cell(x, z)]
+
+
+## how high the middle of the heap is on average, for something flat that lies on it
+func level() -> float:
+	var all := 0.0
+	var n := 0
+	for z in range(4, N - 4, 3):
+		for x in range(4, N - 4, 3):
+			var q := Vector2((x + 0.5) / N * 2.0 - 1.0, (z + 0.5) / N * 2.0 - 1.0)
+			if q.length() < 0.8:
+				all += _h[z * N + x]
+				n += 1
+	return all / maxi(n, 1)
+
+
+func ml() -> float:
+	var v := 0.0
+	for w in what:
+		var s := size(w)
+		v += PI * s.y * s.y * s.x * 1.8e6
+	return v
+
+
+## 0 loose with gaps .. 1 packed tight: how much of its room is really filled
+func firm() -> float:
+	if what.is_empty():
+		return 0.0
+	var room := PI * r * r * maxf(level() - low, 0.02) * 1e6
+	return clampf(ml() / room / 0.78, 0.0, 1.0) * 0.75 + pressed * 0.25
+
+
+## both hands lean on it: everything moves closer
+func press(much: float) -> void:
+	var was := pressed
+	pressed = clampf(pressed + much, 0.0, 1.0)
+	var k := (1.0 - 0.13 * pressed) / (1.0 - 0.13 * was)
+	for i in at.size():
+		at[i].origin.y = low + (at[i].origin.y - low) * k
+	for i in _h.size():
+		_h[i] = low + (_h[i] - low) * k
+	changed = true
+
+
+# ---------------------------------------------------------------- turned over
+
+## All of it lies upside down on a tray now: what was at the bottom is the top. `axis`: it was turned about that, in the pot's space.
+## `rim`: how high the pot is
+func turn_over(axis: Vector3, rim: float, floor_: float) -> void:
+	var b := Basis(axis, PI)
+	var gap := rim - top()                                   # so far it falls inside the pot
+	for i in at.size():
+		var p := at[i].origin
+		var q := b * Vector3(p.x, 0, p.z)
+		at[i] = Transform3D(b * at[i].basis, Vector3(q.x, maxf(rim - p.y - gap, size(what[i]).y * 0.9) + floor_, q.z))
+	low = floor_
+	cake = true
+	_grown = 0.0
+	pressed = clampf(pressed - gap * 2.0, 0.0, 1.0)
+	heights()
+	changed = true
+
+
+## The pot comes off: how well does it stand? 1 like a cake .. 0 everything rolls over the tray. `wet`: millilitres of sauce that came along
+func stands(fast: float, wet: float) -> float:
+	if what.is_empty():
+		return 0.0
+	var soft := 0.0
+	var loose := 0.0
+	for w in what:
+		soft += smoothstep(0.35, 0.9, w.skin)
+		loose += (0.5 if w.tight < 0.06 and w.kind == "leaf" else 0.0) + w.burst * 0.5
+	soft /= what.size()
+	loose /= what.size()
+	var q := 0.10 + 0.55 * smoothstep(0.42, 0.74, firm()) + 0.22 * smoothstep(2.0, 16.0, rested) + 0.15 * soft
+	q -= 0.30 * smoothstep(60.0, 420.0, wet) + 0.28 * smoothstep(0.35, 1.1, fast) + 0.45 * loose + 0.35 * (1.0 - soft)
+	return clampf(q, 0.0, 1.0)
+
+
+## They have slid or tumbled out of another vessel onto this one, just as it happens. The same number gives the same heap everywhere
+func heap_up(them: Array[Wrap], seed_: int, wide: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	cake = true
+	for w in them:
+		var a := rng.randf() * TAU
+		var s := size(w)
+		var d := maxf(wide - s.y - 0.004, 0.0) * sqrt(rng.randf()) * 0.85
+		var yaw := rng.randf() * TAU
+		var y := rest(Vector2(cos(a), sin(a)) * d, yaw, s)
+		what.append(w)
+		at.append(Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, rng.randf_range(-0.12, 0.12)) * Basis(Vector3.RIGHT, rng.randf() * TAU), Vector3(cos(a) * d, y + s.y * 0.94, sin(a) * d)))
+		_raise(w, at[-1])
+	changed = true
+
+
+## Where every piece ends up: [new places, how it gets there]. The same number gives the same mess everywhere. `wide`: how far the tray goes
+func fall(q: float, seed_: int, wide: float) -> Array[Transform3D]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	var out: Array[Transform3D] = []
+	var bad := pow(1.0 - q, 1.4)
+	var high := maxf(top() - low, 0.01)
+	var dir := rng.randf() * TAU
+	var lean := Vector3(cos(dir), 0, sin(dir)) * bad * 0.55
+	for i in at.size():
+		var t := at[i]
+		var s := size(what[i])
+		var y := (t.origin.y - low) / high                   # 0 at the tray .. 1 on top
+		var side := Vector2(t.origin.x, t.origin.z).length() / r
+		var risk := bad * (0.35 + 0.9 * y) * (0.45 + 0.9 * side) + (rng.randf() - 0.5) * 0.5 * bad
+		var a := atan2(t.origin.z, t.origin.x) + rng.randf_range(-0.25, 0.25)
+		if risk > 0.34 and y > 0.12:                         # this one tumbles down the side
+			var d := rng.randf_range(r + s.y, maxf(wide - s.y, r + s.y + 0.01))
+			if bad > 0.75 and rng.randf() < 0.12:
+				d = wide + 0.04
+			out.append(Transform3D(Basis(Vector3.UP, -a - PI / 2.0 + rng.randf_range(-0.5, 0.5)) * Basis(Vector3.RIGHT, rng.randf() * TAU), Vector3(cos(a) * d, low + s.y * 0.95 + rng.randf() * s.y * 1.2 * bad, sin(a) * d)))
+			continue
+		var sink := 1.0 - 0.30 * bad * y                      # the rest leans and sags
+		var p := Vector3(t.origin.x, low + (t.origin.y - low) * sink, t.origin.z) + lean * (t.origin.y - low)
+		p += Vector3(t.origin.x, 0, t.origin.z) * bad * 0.22 * (1.0 - y)
+		var tip := Basis(Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized(), rng.randf_range(0.0, 0.5) * bad)
+		out.append(Transform3D(tip * t.basis, p))
+	return out
+
+
+func pack() -> Array:
+	var t := PackedFloat32Array()
+	for a in at:
+		var q := a.basis.get_rotation_quaternion()
+		t.append_array([a.origin.x, a.origin.y, a.origin.z, q.x, q.y, q.z, q.w])
+	return [r, low, PackedFloat32Array([pressed, rested, stuck, crust, 1.0 if cake else 0.0, heat]), what.map(func(w: Wrap) -> Array: return w.pack()), t]
+
+
+static func from(w: Array) -> Pack:
+	if w.size() != 5 or not w[2] is PackedFloat32Array or w[2].size() != 6 or not w[3] is Array or not w[4] is PackedFloat32Array or w[4].size() != w[3].size() * 7:
+		return null
+	var o := Pack.new(clampf(w[0], 0.02, 0.5), clampf(w[1], 0.0, 0.2))
+	o.pressed = w[2][0]
+	o.rested = w[2][1]
+	o.stuck = w[2][2]
+	o.crust = w[2][3]
+	o.cake = w[2][4] > 0.5
+	o.heat = w[2][5]
+	for i in (w[3] as Array).size():
+		var x := Wrap.from(w[3][i])
+		if x:
+			o.what.append(x)
+			o.at.append(place_of(w[4], i * 7))
+	o.heights()
+	return o
+
+
+## What the pot has done to every piece, small enough to send while it cooks
+const COOKED := ["skin", "done", "meat", "sauce", "black", "burst"]
+
+
+func cooked() -> Array:
+	var b := PackedByteArray()
+	var g := PackedFloat32Array([heat, rested, stuck, crust, pressed])
+	for i in what.size():
+		for k: String in COOKED:
+			b.append(clampi(roundi(float(what[i].get(k)) * 100.0), 0, 255))
+		g.append_array([what[i].drunk, what[i].salt, at[i].origin.y])
+	return [b, g]
+
+
+func cook_as(b: PackedByteArray, g: PackedFloat32Array) -> void:
+	if b.size() != what.size() * COOKED.size() or g.size() != 5 + what.size() * 3:
+		return
+	for x in g:
+		if not is_finite(x):
+			return
+	heat = g[0]
+	rested = g[1]
+	stuck = g[2]
+	crust = g[3]
+	pressed = g[4]
+	for i in what.size():
+		for k in COOKED.size():
+			what[i].set(COOKED[k], b[i * COOKED.size() + k] / 100.0)
+		what[i].drunk = g[5 + i * 3]
+		what[i].salt = g[6 + i * 3]
+		at[i].origin.y = clampf(g[7 + i * 3], 0.0, 0.5)
+	_grown = _thick()
+	heights()
+	changed = true
+
+
+static func place_of(t: PackedFloat32Array, i: int) -> Transform3D:
+	var q := Quaternion(t[i + 3], t[i + 4], t[i + 5], t[i + 6])
+	return Transform3D(Basis(q.normalized()) if q.length_squared() > 0.1 else Basis(), Vector3(t[i], t[i + 1], t[i + 2]).limit_length(1.0))

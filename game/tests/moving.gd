@@ -157,7 +157,7 @@ func _on_a_log() -> void:
 
 func _walking_off() -> void:
 	var d := thing("dough")
-	await stand(d.global_position.x, -1.10, d.global_position)
+	await stand(d.global_position.x - 0.72, d.global_position.z, d.global_position + Vector3.UP * 0.05)      # it lies on the table at the cart's end
 	f.grip = true
 	await wait(0.5)
 	check("kneads", f.state == FlatHands.WORK and f.job == "knead", [f.state, f.job])

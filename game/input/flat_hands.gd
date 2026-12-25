@@ -208,10 +208,13 @@ func frame(dt: float) -> void:
 			if _ending and (walked or not _job.busy()):
 				if not walked:
 					_was = false                                 # pressed again in the meantime: that counts now
+				var want := _job.grabs() if h.held == null and not walked else null
 				_go(CARRY if h.held else FREE)
+				if want:
+					_start_take(want)
 	_match_grip()
 	_left_hand(dt)
-	_light(over if hover and not working() and state != TAKING and over != h.held else null)
+	_light(over if hover and not working() and state != TAKING and over != h.held and (_job == null or _job.lights()) else null)
 	drag = Vector2.ZERO
 	look = Vector2.ZERO
 	turn = 0.0
@@ -387,7 +390,7 @@ func _see() -> void:
 		if it and it.card.has("bulk"):                         # a heap of nuts goes with its bowl
 			var full := cook.kitchen.vessel_at(it.global_position, it)
 			it = full if full else it
-		if it and _near(it.global_position):
+		if it and not it.card.has("fixed") and _near(it.global_position):
 			over = it
 			_spot = _hit.position
 			job = "take"
@@ -1133,6 +1136,10 @@ func _left_hand(dt: float) -> void:
 	var goal := cook.rest_place(1)
 	var does := "rest"
 	var led: Variant = _job.left(dt) if state == WORK else null
+	var within := -1.0
+	if led is Array:
+		within = maxf(float(led[1]), dt)
+		led = led[0]
 	if led != null:
 		does = "work"
 		goal = led
@@ -1159,7 +1166,9 @@ func _left_hand(dt: float) -> void:
 	if does != _l_does:
 		_l_does = does
 		_l.turn_to()
-	if does == "take":
+	if within > 0.0:
+		_l.reach(f.affine_inverse() * goal, within, dt)
+	elif does == "take":
 		_l.reach(f.affine_inverse() * goal, _long - _t + dt, dt)
 	else:
 		_l.follow(f.affine_inverse() * goal, 0.28 if does == "work" else 0.60, dt)
