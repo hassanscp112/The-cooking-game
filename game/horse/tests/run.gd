@@ -87,8 +87,12 @@ func _visits() -> void:
 
 func _visit(kind: String) -> void:
 	var blocks := k.blocks.size()
+	var pot := k.items.filter(func(i: Item) -> bool: return i.kind == "pot")[0] as Item
+	var pot_at := pot.global_position
 	var t: Traveler = await _bring(kind, {door = "grey", lantern = "black", wanderer = "dun"}[kind])
 	check("%s brings a horse" % kind, s.visit != null)
+	await wait(0.5)
+	check("and nothing on the counter moves", pot.global_position.distance_to(pot_at) < 0.002 and pot.linear_velocity.length() < 0.01, pot.global_position.distance_to(pot_at))
 	var h := s.visit.horse
 	var nums := Tests.Numbers.new(h)
 	var seen := {rope = 0.0, near = INF, lag = 0.0, wall = INF, parked = INF}

@@ -20,6 +20,10 @@ func _init(of: Horse) -> void:
 		_parts.append(c)
 
 
+func _ready() -> void:
+	_physics_process(0.0)
+
+
 func _physics_process(_dt: float) -> void:
 	var b := horse.bones
 	if b == null:

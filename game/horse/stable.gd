@@ -44,6 +44,7 @@ func _ready() -> void:
 	ours.dress("brown", ["Packs"])
 	var place := Places.at("horse")
 	ours.stand_at(place.origin, place.basis.get_euler().y)
+	ours.add_child(HorseBody.new(ours))
 	stays(ours)
 	for p: Array in Clearing.camp().road:
 		_road.append(Vector2(p[0], p[1]))
@@ -52,7 +53,6 @@ func _ready() -> void:
 func _new(h: Horse) -> void:
 	h.ground = func(p: Vector3) -> float: return Clearing.high(Vector2(p.x, p.z))
 	add_child(h)
-	h.add_child(HorseBody.new(h))
 	var m := Mind.new()
 	_minds[h] = m
 	h.watch = func() -> Variant: return m.at.call() if m.at.is_valid() else null
@@ -275,6 +275,7 @@ func _bring(n: int, look: String) -> void:
 	if t:
 		_arrives(n, look)
 		visit.come(t)
+		_solid()
 
 
 func _arrives(n: int, look: String) -> void:
@@ -284,6 +285,11 @@ func _arrives(n: int, look: String) -> void:
 	h.dress(look if Horse.LOOKS.has(look) else "grey", ["Collar", "Blanket"])
 	visit = Visit.new(h, n, look)
 	add_child(visit.rope)
+
+
+## only once it stands where it belongs: anything solid that jumps there from the middle of the kitchen takes the pot along
+func _solid() -> void:
+	visit.horse.add_child(HorseBody.new(visit.horse))
 
 
 func _away() -> void:
@@ -311,6 +317,7 @@ func unpack(v: Array) -> void:
 	else:
 		visit.park()
 		stays(visit.horse)
+	_solid()
 
 
 ## only who has a thing may give it away
