@@ -35,7 +35,6 @@ var _coals := ShaderMaterial.new()
 var _light := OmniLight3D.new()
 var _t := 0.0
 var _damp := 0.0                                     # how wet the coals are, 0 to 1
-var _hissed := 0.0
 var _froth := {}                                     # small pot -> how far foam stands out from under its lid, 0 to 1
 var _foam := {}                                      # small pot -> that foam
 var _spits := 0.0
@@ -103,7 +102,6 @@ func _trough() -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	_damp = maxf(0.0, _damp - dt / DRIES)
-	_hissed -= dt
 	_light.light_energy = (0.30 + 0.04 * sin(_t * 2.1) + 0.03 * sin(_t * 5.3 + 1.0)) * (1.0 - 0.75 * _damp)
 	_coals.set_shader_parameter("damp", _damp)
 	if not is_instance_valid(liquids):
@@ -301,11 +299,7 @@ func wetted(at: Vector3, ml: float) -> bool:
 	if high(at) == 0.0 or at.y > COALS.y + 0.4:
 		return false
 	_damp = minf(1.0, _damp + ml / 55.0)
-	var p := Vector3(at.x, COALS.y + 0.05, at.z)
-	liquids.puff(p, 0.07, 1.0 + 1.2 * _damp, 3.0)
-	if _hissed <= 0.0:
-		_hissed = 0.55
-		Sfx.play("hiss", p, 0.40 + 0.35 * _damp, 1.05)
+	liquids._sizzle(Vector3(at.x, COALS.y + 0.05, at.z), 0.25 + 0.75 * _damp)
 	return true
 
 

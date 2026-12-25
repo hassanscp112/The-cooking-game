@@ -15,6 +15,9 @@ var high := 0.0                  # height of the top, world
 var lip := 0.3                   # wall left above it, in `wide`
 var rings: Array[Vector4] = []
 var slosh := Vector2.ZERO        # how much it leans, metres per metre
+var crest := Vector2.RIGHT       # where a wave stands at the wall
+var lift := 0.0                  # 1: it reaches the rim, more: it goes over
+var _burst := 1.0                # a wave on its way over: 0 it begins, 1 it is gone
 var alive := 0.0
 var boil := 0.0
 var _swing := Vector2.ZERO
@@ -88,6 +91,26 @@ static func _disc(rounds: int, spokes: int) -> ArrayMesh:
 func ring(p: Vector2, strength: float) -> void:
 	rings[_next] = Vector4(p.x, p.y, 0.0, strength)
 	_next = (_next + 1) % RINGS
+
+
+## a wave goes over the rim there
+func throw_over(way: Vector2) -> void:
+	crest = way.normalized()
+	_burst = 0.0
+
+
+## the wave a wild ladle pushes along the wall
+func _surge(dt: float) -> void:
+	var want := 0.0
+	if flow and flow.spoon.x < 5.0:
+		want = 0.8 * smoothstep(3.6, 6.0, absf(flow.turn))
+	lift = lerpf(minf(lift, 1.0), want, 1.0 - exp(-dt * 7.0))
+	if _burst < 1.0:
+		_burst += dt / 0.34
+		lift = maxf(lift, 1.75 * sin(PI * clampf(_burst, 0.0, 1.0)))
+	elif want > 0.0:
+		crest = crest.slerp(Slop.ahead(flow), 1.0 - exp(-dt * 25.0)).normalized()
+	mat.set_shader_parameter("crest", Vector3(crest.x, crest.y, lift))
 
 
 ## where a world place lies on this top, 1 is the wall
@@ -170,6 +193,8 @@ func show_brew(b: Brew, dt: float) -> void:
 				rings[i].w = 0.0
 			any = true
 	mat.set_shader_parameter("rings", rings)
+	if lift > 0.001 or _burst < 1.0 or flow and flow.spoon.x < 5.0:
+		_surge(dt)
 	if flow == null:
 		return
 	mat.set_shader_parameter("moving_colour", 1.0 if flow.fine else 0.0)

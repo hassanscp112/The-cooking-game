@@ -19,6 +19,10 @@ func title() -> String:
 	return "raise"
 
 
+func motion() -> String:
+	return "up"
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held == null or hit.is_empty() or not held.card.has("spout") or not f.cook.kitchen.ask("pours", held):
 		return null

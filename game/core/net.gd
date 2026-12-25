@@ -15,7 +15,7 @@ const PORT := 47800
 const SHOUT := 47790
 const TRIES := 4
 const MOST := 4
-const VERSION := "hands-3"
+const VERSION := "hands-4"
 const DIGITS := 6                    # a number this long is a code for the internet, shorter ones are Wi-Fi numbers
 const PATIENCE := 15.0               # seconds until a friend far away counts as not answering
 
@@ -65,6 +65,9 @@ func _make_far() -> Node:
 
 
 func my_name() -> String:
+	Settings.begin()
+	if Settings.now.name != "":
+		return Settings.now.name
 	var n := OS.get_model_name()
 	if n == "" or n == "GenericDevice":
 		n = OS.get_environment("COMPUTERNAME") if OS.get_environment("COMPUTERNAME") else OS.get_environment("HOSTNAME")
@@ -355,7 +358,7 @@ func _enter(version: String, who_name: String) -> void:
 		_no.rpc_id(who, "That kitchen is full.")
 		return
 	kitchen.add_cook(who, seat, who_name.substr(0, 24))
-	_come_in.rpc_id(who, kitchen.whole())
+	_come_in.rpc_id(who, small(kitchen.whole()))
 	_hear_code.rpc_id(who, code)
 	for p in multiplayer.get_peers():
 		if p != who:
@@ -370,11 +373,21 @@ func _no(why: String) -> void:
 
 
 @rpc("authority", "reliable")
-func _come_in(whole: Dictionary) -> void:
+func _come_in(whole: PackedByteArray) -> void:
 	online = true
 	_knock = 0.0
 	_again = 0
-	joined.emit(whole)
+	joined.emit(large(whole))
+
+
+## the whole kitchen as one short message
+static func small(whole: Dictionary) -> PackedByteArray:
+	return var_to_bytes(whole).compress(FileAccess.COMPRESSION_DEFLATE)
+
+
+static func large(b: PackedByteArray) -> Dictionary:
+	var d: Variant = bytes_to_var(b.decompress_dynamic(1 << 22, FileAccess.COMPRESSION_DEFLATE))
+	return d if d is Dictionary else {}
 
 
 @rpc("authority", "reliable")

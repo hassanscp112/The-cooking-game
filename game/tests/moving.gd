@@ -160,7 +160,7 @@ func _walking_off() -> void:
 	await stand(d.global_position.x, -1.10, d.global_position)
 	f.grip = true
 	await wait(0.5)
-	check("kneads", f.state == FlatHands.KNEAD, f.state)
+	check("kneads", f.state == FlatHands.WORK and f.job == "knead", [f.state, f.job])
 	var at := c.place
 	f.walk = Vector2(1, 0)
 	await wait(0.4)

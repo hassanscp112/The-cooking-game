@@ -1,328 +1,333 @@
 class_name Hud
 extends Control
-## Everything on the glass: the start sign, the point you aim with,
-## and the few buttons a phone needs. All words are drawn at full size.
+## Everything on the glass: the slate with the menus (board.gd), the point you aim with, small moving pictures that show a
+## movement until you have done it once, who your friends are, and the few buttons a phone needs. All of it at full size.
+## What can be in the world is in the world: the start is title.gd.
 
-signal start
 signal go(where: String)
 signal leave
 signal check
-signal other_picture
+signal turn_back
 signal tidy
+signal pressed_button(b: String)
 
-const INK := Color("2a1712")
-const CREAM := Color("f6e7c1")
-var title_font: Font = preload("res://assets/ui/title.ttf")
-var text_font: Font = preload("res://assets/ui/text.ttf")
-var touch := false
-var front: Control
-var pause: Control
-var _list: VBoxContainer
-var _note: Label
-var _number: Label
-var _type: LineEdit
-var _toast: Label
-var _speed: Label
-var _buttons := {}
+const INK := Color(0.05, 0.035, 0.03)
+const CHALK := Marks.CHALK
+const CARROT := Color(0.93, 0.55, 0.24)
+const FONT := preload("res://assets/ui/chalk.ttf")
+const NAME := preload("res://assets/ui/name.ttf")
 const STICK := 74.0
 const JUMP := 46.0
-var _jump_t := 0.0
-var _stick := Control.new()
-var _stick_to := Vector2.ZERO
+const MENU := 30.0
+static var _touch := false
+var touch: bool:
+	get: return _touch
+	set(v): _touch = v
+var board := Board.new()
+var front := Control.new()       # the game's name, at the start
+var kitchen: Kitchen
+var view: PixelView
+var _on := false                 # cooking
+var _note := Label.new()
+var _toast := Label.new()
+var _speed := Label.new()
+var _glass := Control.new()      # the buttons of a phone
 var _aim := Control.new()
+var _names := Control.new()
 var _aim_what := ""
 var _aim_new := false
+var _way := ""
 var _aim_busy := false
 var _toast_t := 0.0
-var _online: Label
+var _note_t := 0.0
+var _jump_t := 0.0
+var _menu_t := 0.0
+var _stick_to := Vector2.ZERO
+var _stick_t := 0.0
+var _safe := Rect2()             # without the holes and round corners of a phone
+var _away: Array[Node3D] = []    # not drawn while the slate is up
+var _hinted := {}                # movement -> seconds its picture was up: at some point enough is enough
+var _met := {}                   # friend -> seconds since they came: their name stays a moment
+
+
+static func by_touch() -> bool:
+	return _touch
 
 
 func _init() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
-	theme = _theme()
 	touch = DisplayServer.is_touchscreen_available()
+	var t := Theme.new()
+	t.default_font = FONT
+	t.default_font_size = 28
+	theme = t
+	var dots: FontFile = NAME                                # its letters are made of squares, and those stay sharp
+	dots.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+	dots.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
 
 
 func _ready() -> void:
-	_stick.set_anchors_preset(PRESET_FULL_RECT)
-	_stick.mouse_filter = MOUSE_FILTER_IGNORE
-	_stick.visible = false
-	_stick.draw.connect(func() -> void:
-		var c := stick_at()
-		_stick.draw_arc(c, STICK, 0, TAU, 32, Color(INK, 0.55), 8.0)
-		_stick.draw_arc(c, STICK, 0, TAU, 32, Color(CREAM, 0.45), 3.0)
-		_stick.draw_circle(c + _stick_to * STICK * 0.8, 28, Color(INK, 0.8))
-		_stick.draw_circle(c + _stick_to * STICK * 0.8, 24, Color(CREAM, 0.75))
-		var j := jump_at()
-		_stick.draw_circle(j, JUMP, Color(INK, 0.55))
-		_stick.draw_circle(j, JUMP - 5.0, Color(CREAM, 0.75 if _jump_t > 0.0 else 0.32))
-		_stick.draw_colored_polygon(PackedVector2Array([j + Vector2(0, -22), j + Vector2(24, 12), j + Vector2(-24, 12)]), Color(INK, 0.85)))
-	_aim.set_anchors_preset(PRESET_FULL_RECT)
-	_aim.mouse_filter = MOUSE_FILTER_IGNORE
+	for c: Control in [_names, _aim, _glass, front]:
+		c.set_anchors_preset(PRESET_FULL_RECT)
+		c.mouse_filter = MOUSE_FILTER_IGNORE
+		add_child(c)
 	_aim.draw.connect(_draw_aim)
-	add_child(_aim)
-	add_child(_stick)
-	for b in [["menu", Vector2(1, 0), Vector2(-100, 20)]]:
-		var t := TextureRect.new()
-		t.texture = load("res://assets/ui/%s.png" % b[0])
-		t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		t.custom_minimum_size = Vector2(80, 80) if b[0] == "menu" else Vector2(96, 96)
-		t.size = t.custom_minimum_size
-		t.anchor_left = b[1].x
-		t.anchor_right = b[1].x
-		t.anchor_top = b[1].y
-		t.anchor_bottom = b[1].y
-		t.position = b[2]
-		t.offset_left = b[2].x
-		t.offset_top = b[2].y
-		t.offset_right = b[2].x + t.size.x
-		t.offset_bottom = b[2].y + t.size.y
-		t.modulate.a = 0.85
-		t.mouse_filter = MOUSE_FILTER_IGNORE
-		add_child(t)
-		_buttons[b[0]] = t
-	_toast = _label(30)
-	_toast.set_anchors_and_offsets_preset(PRESET_CENTER_TOP, PRESET_MODE_MINSIZE, 26)
-	_toast.grow_horizontal = GROW_DIRECTION_BOTH
-	add_child(_toast)
-	_speed = _label(24)
+	_glass.draw.connect(_draw_glass)
+	_names.draw.connect(_draw_names)
+	front.draw.connect(_draw_front)
+	for l: Array in [[_toast, 32], [_note, 28], [_speed, 24]]:
+		_words(l[0], l[1])
+		add_child(l[0])
+	_toast.set_anchors_and_offsets_preset(PRESET_TOP_WIDE, PRESET_MODE_MINSIZE, 26)
+	_note.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE, PRESET_MODE_MINSIZE, 20)
+	_note.grow_vertical = GROW_DIRECTION_BEGIN
 	_speed.position = Vector2(20, 14)
+	_speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_speed.visible = false
-	add_child(_speed)
-	_online = _label(24)
-	_online.set_anchors_and_offsets_preset(PRESET_TOP_LEFT, PRESET_MODE_MINSIZE, 18)
-	add_child(_online)
-	_make_front()
-	_make_pause()
+	board.kitchen = kitchen
+	board.view = view
+	add_child(board)
+	board.go.connect(func(w: String) -> void: go.emit(w))
+	board.leave.connect(func() -> void: leave.emit())
+	board.tidy.connect(func() -> void: tidy.emit())
+	board.start_check.connect(func() -> void: check.emit())
+	board.turn_back.connect(func() -> void: turn_back.emit())
+	board.turned.connect(_turned)
+	resized.connect(_fit)
+	Settings.hear(func(_w: String) -> void: _fit())
 	cooking(false)
 
 
-func _theme() -> Theme:
-	var t := Theme.new()
-	t.default_font = text_font
-	t.default_font_size = 28
-	var plank := func(n: String) -> StyleBoxTexture:
-		var s := StyleBoxTexture.new()
-		s.texture = load("res://assets/ui/%s.png" % n)
-		s.set_texture_margin_all(8)
-		s.set_content_margin_all(14)
-		s.content_margin_left = 26
-		s.content_margin_right = 26
-		return s
-	t.set_stylebox("normal", "Button", plank.call("plank"))
-	t.set_stylebox("hover", "Button", plank.call("plank_on"))
-	t.set_stylebox("pressed", "Button", plank.call("plank_dark"))
-	t.set_stylebox("disabled", "Button", plank.call("plank_dark"))
-	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
-	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		t.set_color(c, "Button", CREAM)
-	t.set_color("font_outline_color", "Button", INK)
-	t.set_constant("outline_size", "Button", 8)
-	t.set_stylebox("normal", "LineEdit", plank.call("plank_dark"))
-	t.set_stylebox("focus", "LineEdit", StyleBoxEmpty.new())
-	t.set_color("font_color", "LineEdit", CREAM)
-	var p := StyleBoxTexture.new()
-	p.texture = load("res://assets/ui/paper.png")
-	p.set_texture_margin_all(14)
-	p.set_content_margin_all(34)
-	t.set_stylebox("panel", "PanelContainer", p)
-	return t
-
-
-func _label(size_: int) -> Label:
-	var l := Label.new()
-	l.add_theme_font_size_override("font_size", size_)
-	l.add_theme_color_override("font_color", CREAM)
+func _words(l: Label, big: int) -> void:
+	l.add_theme_font_size_override("font_size", big)
+	l.add_theme_color_override("font_color", CHALK)
 	l.add_theme_color_override("font_outline_color", INK)
-	l.add_theme_constant_override("outline_size", 12)
+	l.add_theme_constant_override("outline_size", 10)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter = MOUSE_FILTER_IGNORE
-	return l
 
 
-func _dark(text: String, size_: int) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", size_)
-	l.add_theme_color_override("font_color", INK)
-	return l
+func _fit() -> void:
+	_safe = Rect2(Vector2.ZERO, size)
+	if OS.has_feature("mobile"):
+		var s := Vector2(DisplayServer.screen_get_size())
+		var r := Rect2(DisplayServer.get_display_safe_area())
+		if s.x > 0.0 and r.size.x > s.x * 0.5:
+			var k := size / s
+			_safe = Rect2(r.position * k, r.size * k)
+	for c: Control in [_aim, _glass, front]:
+		c.queue_redraw()
 
 
-func _button(text: String, what: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	b.pressed.connect(what)
-	return b
+# ------------------------------------------------------------ at the start
 
-
-func _panel() -> Array:
-	var box := MarginContainer.new()
-	box.set_anchors_preset(PRESET_FULL_RECT)
-	box.add_theme_constant_override("margin_right", 56)
-	box.add_theme_constant_override("margin_top", 40)
-	box.add_theme_constant_override("margin_bottom", 40)
-	var p := PanelContainer.new()
-	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	p.custom_minimum_size = Vector2(470, 0)
-	p.size_flags_horizontal = SIZE_SHRINK_END
-	p.size_flags_vertical = SIZE_SHRINK_CENTER
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
-	p.add_child(v)
-	box.add_child(p)
-	add_child(box)
-	return [box, v]
-
-
-func _make_front() -> void:
-	var a := _panel()
-	front = a[0]
-	var v: VBoxContainer = a[1]
-	var t := _dark("The Cooking Game", 62)
-	t.add_theme_font_override("font", title_font)
-	v.add_child(t)
-	v.add_child(_dark("Test " + str(ProjectSettings.get_setting("application/config/version")), 30))
-	v.add_child(_button("Start cooking", func() -> void: start.emit()))
-	var h := _dark("Kitchens on this Wi-Fi", 26)
-	v.add_child(h)
-	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 8)
-	v.add_child(_list)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	_type = LineEdit.new()
-	_type.placeholder_text = "Kitchen number"
-	_type.custom_minimum_size = Vector2(270, 0)
-	_type.max_length = 21
-	_type.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER_DECIMAL
-	_type.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	row.add_child(_type)
-	row.add_child(_button("Join", func() -> void:
-		if _type.text.strip_edges() != "":
-			go.emit(_type.text)))
-	v.add_child(row)
-	_note = _dark("", 24)
-	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_note.visible = false
-	v.add_child(_note)
-	if not OS.has_feature("mobile"):
-		v.add_child(_button("Quit", func() -> void: get_tree().quit()))
-	kitchens({})
-
-
-func _make_pause() -> void:
-	var a := _panel()
-	pause = a[0]
-	var v: VBoxContainer = a[1]
-	_number = _dark("", 28)
-	_number.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(_number)
-	v.add_child(_button("Back to the table", func() -> void: show_pause(false)))
-	v.add_child(_button("Tidy the table", func() -> void:
-		show_pause(false)
-		tidy.emit()))
-	v.add_child(_button("Speed check, 20 seconds", func() -> void:
-		show_pause(false)
-		check.emit()))
-	var q := _button("", func() -> void: other_picture.emit())
-	q.name = "Picture"
-	v.add_child(q)
-	v.add_child(_button("Leave", func() -> void: leave.emit()))
-	pause.visible = false
-
-
-func picture_text(t: String) -> void:
-	(pause.find_child("Picture", true, false) as Button).text = "Picture: " + t
+func _draw_front() -> void:
+	var at := Vector2(_safe.position.x + 34, size.y - 268)
+	for i in 3:
+		var t: String = ["The", "Cooking", "Game"][i]
+		var p := at + Vector2(0, i * 84)
+		front.draw_string_outline(NAME, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 96, 16, INK)
+		front.draw_string(NAME, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 96, Color(0.93, 0.89, 0.80))
+	front.draw_string_outline(FONT, Vector2(at.x + 4, size.y - 26), "Test " + str(ProjectSettings.get_setting("application/config/version")), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 8, INK)
+	front.draw_string(FONT, Vector2(at.x + 4, size.y - 26), "Test " + str(ProjectSettings.get_setting("application/config/version")), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(CHALK, 0.8))
 
 
 func kitchens(found: Dictionary) -> void:
-	for c in _list.get_children():
-		c.queue_free()
-	if found.is_empty():
-		_list.add_child(_dark("Looking ...", 24))
-	for k in found:
-		var f: Dictionary = found[k]
-		_list.add_child(_button("%s   %d of 4" % [f.name, f.cooks], func() -> void: go.emit(k)))
+	board.found(found)
 
 
+## a word about joining: on the slate if it is there, else on the glass
 func note(t: String) -> void:
 	_note.text = t
-	_note.visible = t != ""
+	board.note(t)
+	_note.visible = board.page != "join"
+	_note_t = 9.0
 
+
+## on the way to a friend: the slate says so. It came to nothing: back to where one asks
+func knocking(on: bool) -> void:
+	if on and board.page == "join":
+		board.show_page("knock", view.view.get_camera_3d(), false)
+	elif not on and board.page == "knock":
+		board.show_page("join", view.view.get_camera_3d())
+
+
+# ------------------------------------------------------------ while cooking
 
 func cooking(on: bool) -> void:
-	front.visible = not on
-	for b in _buttons:
-		_buttons[b].visible = on and touch
-	_stick.visible = on and touch
-	_aim.visible = on
-	_online.visible = on
+	_on = on
+	board.cooking = on
+	if on:
+		note("")
 	if not on:
-		pause.visible = false
+		_met.clear()
+		if board.page not in ["join", "settings", "knock"]:
+			board.put_away()
+	_turned()
+
+
+## the two mittens that hold the slate are yours, so the ones at the table are put away meanwhile, with what they hold
+func _hands_off(off: bool) -> void:
+	for n: Node3D in _away:
+		if is_instance_valid(n):
+			n.visible = true
+	_away.clear()
+	var c := kitchen.my_cook() if kitchen else null
+	if off and c:
+		var soup: Liquids = kitchen.get_node_or_null("Liquids")
+		for h: Hand in c.hands:
+			_away.append(h)
+			if h.held:
+				_away.append(h.held.skin)
+				if soup and soup.tops.has(h.held.id):
+					_away.append(soup.tops[h.held.id])
+		for n in _away:
+			n.visible = false
+
+
+func _turned() -> void:
+	_hands_off(paused())
+	front.visible = not _on and not board.open()
+	_glass.visible = _on and touch and not board.open()
+	_aim.visible = _on and not board.open()
+	_names.visible = _on
+	if board.page == "join":
+		_note.visible = false
+		board.found(Net.found)
+
+
+func paused() -> bool:
+	return _on and board.open()
 
 
 func show_pause(on: bool) -> void:
-	pause.visible = on
-	if Net.hosting:
-		_number.text = "Friends on this Wi-Fi can join you."
-		if Net.number() != "":
-			_number.text += "\nThis kitchen's number is %s." % Net.number()
+	if on:
+		var c := kitchen.my_cook()
+		board.colour = Cook.COLORS[c.seat % 4] if c else Color.WHITE
+		board.show_page("pause", c.camera if c else get_viewport().get_camera_3d())
 	else:
-		_number.text = "You are cooking in a friend's kitchen."
+		board.put_away()
 
 
-func company(t: String) -> void:
-	_online.text = t
+## who is here, and who came or went: [name, colour] of each friend
+func friends(now: Dictionary) -> void:
+	for who: int in now:
+		if not _met.has(who):
+			_met[who] = 0.0
+			if _on:
+				toast("%s is here" % now[who], 3.0)
+	for who: int in _met.keys():
+		if not now.has(who):
+			_met.erase(who)
+			if _on:
+				toast("Somebody left" if now.is_empty() and Net.online else "A friend left", 3.0)
+	board.company_changed()
 
 
-# ------------------------------------------------------------ touch buttons
+func _draw_names() -> void:
+	var c := kitchen.my_cook() if kitchen else null
+	if c == null or c.camera == null or board.open() or view == null:
+		return
+	var room := Vector2(view.view.size)
+	for o: Cook in kitchen.cooks.values():
+		if o.local:
+			continue
+		var at := o.head + Vector3(0, 0.46, 0)
+		if c.camera.is_position_behind(at):
+			continue
+		var p := c.camera.unproject_position(at) / room * size
+		p.y = maxf(p.y, 104.0)                               # somebody tall and near: over the hood then
+		var far := c.head.distance_to(o.head)
+		var aside := (p - size * 0.5).length() / size.y
+		var a: float = maxf(1.0 - smoothstep(4.0, 5.0, _met.get(o.peer, 9.0)), 1.0 - smoothstep(0.22, 0.40, aside)) * (1.0 - smoothstep(9.0, 14.0, far))
+		if a < 0.02:
+			continue
+		var big := int(clampf(30.0 - far * 1.6, 18.0, 28.0))
+		var w := FONT.get_string_size(o.title, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+		p = (p - Vector2(w * 0.5, 0)).round()
+		_names.draw_string_outline(FONT, p, o.title, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 8, Color(INK, a))
+		_names.draw_string(FONT, p, o.title, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(Cook.COLORS[o.seat % 4].lightened(0.45), a))
 
-func button_at(p: Vector2) -> String:
-	for b in _buttons:
-		var t: TextureRect = _buttons[b]
-		if t.visible and t.get_global_rect().grow(16).has_point(p):
-			return b
-	return ""
+
+# ------------------------------------------------------------ a phone's buttons
+
+func stick_wide() -> float:
+	return STICK * Settings.button()
 
 
-func press(b: String) -> void:
-	var t: TextureRect = _buttons[b]
-	t.modulate = Color(1.3, 1.2, 0.9, 1)
-	create_tween().tween_property(t, "modulate", Color(1, 1, 1, 0.85), 0.25)
-	pressed_button.emit(b)
+func jump_wide() -> float:
+	return JUMP * Settings.button()
 
 
-signal pressed_button(b: String)
+func _menu_at() -> Vector2:
+	var r := MENU * Settings.button()
+	return Vector2(_safe.end.x - r - 26.0, _safe.position.y + r + 22.0)
 
 
 func stick_at() -> Vector2:
-	return Vector2(STICK + 52.0, size.y - STICK - 44.0)
+	var r := stick_wide()
+	return Vector2(_safe.end.x - r - 52.0 if Settings.now.left else _safe.position.x + r + 52.0, size.y - r - 44.0)
 
 
 func jump_at() -> Vector2:
-	return Vector2(size.x - JUMP - 60.0, size.y - JUMP - 60.0)
+	var r := jump_wide()
+	return Vector2(_safe.position.x + r + 60.0 if Settings.now.left else _safe.end.x - r - 60.0, size.y - r - 60.0)
+
+
+func button_at(p: Vector2) -> String:
+	return "menu" if _glass.visible and p.distance_to(_menu_at()) < MENU * Settings.button() + 20.0 else ""
+
+
+func press(b: String) -> void:
+	_menu_t = 0.2
+	pressed_button.emit(b)
 
 
 func jumped() -> void:
 	_jump_t = 0.15
-	_stick.queue_redraw()
+	_glass.queue_redraw()
 
 
 func stick(to: Vector2) -> void:
 	_stick_to = to
-	_stick.queue_redraw()
+	_stick_t = 1.0 if to != Vector2.ZERO else _stick_t
+	_glass.queue_redraw()
+
+
+## thin rings one looks through. They get clearer under the finger
+func _draw_glass() -> void:
+	var a := 0.40 + 0.35 * _stick_t
+	var c := stick_at()
+	var r := stick_wide()
+	_ring(c, r, a)
+	_glass.draw_circle(c + _stick_to * r * 0.8, r * 0.34 + 2.0, Color(INK, a))
+	_glass.draw_circle(c + _stick_to * r * 0.8, r * 0.34, Color(CARROT if _stick_to.length() > 1.05 else CHALK, a))
+	var j := jump_at()
+	var w := jump_wide()
+	var b := 0.95 if _jump_t > 0.0 else 0.45
+	_ring(j, w, b)
+	_glass.draw_colored_polygon(PackedVector2Array([j + Vector2(0, -0.44) * w, j + Vector2(0.44, 0.24) * w, j + Vector2(-0.44, 0.24) * w]), Color(CHALK, b))
+	var m := _menu_at()
+	var k := Settings.button()
+	_ring(m, MENU * k, 0.45 if _menu_t <= 0.0 else 0.95)
+	for i in 3:
+		_glass.draw_rect(Rect2((m + Vector2(-12, -10.5 + i * 9) * k).round(), (Vector2(24, 3) * k).round()), Color(CHALK, 0.6 if _menu_t <= 0.0 else 1.0))
+
+
+func _ring(c: Vector2, r: float, a: float) -> void:
+	_glass.draw_circle(c, r, Color(INK, a * 0.35))
+	_glass.draw_arc(c, r, 0, TAU, 40, Color(INK, a), 6.0)
+	_glass.draw_arc(c, r, 0, TAU, 40, Color(CHALK, a), 2.5)
 
 
 # ------------------------------------------------------------ the point you aim with, and the movement a job wants
 
-const MOVES := ["pour", "raise", "strew", "stir", "knead"]      # for these there is a small moving picture, until you have done it once
-
-
-func aim(what: String, fresh: bool, busy := false) -> void:
-	if what != _aim_what or fresh != _aim_new or busy != _aim_busy or (fresh and what in MOVES):
+## `way`: how the player should move, see HandJob.motion()
+func aim(what: String, fresh: bool, busy := false, way := "") -> void:
+	_way = way
+	fresh = fresh and way != "" and _hinted.get(what, 0.0) < 14.0
+	if what != _aim_what or fresh != _aim_new or busy != _aim_busy or fresh:
 		_aim_what = what
 		_aim_new = fresh
 		_aim_busy = busy
@@ -330,55 +335,70 @@ func aim(what: String, fresh: bool, busy := false) -> void:
 
 
 func _draw_aim() -> void:
-	var c := size * 0.5
-	var dot := func(p: Vector2, r: float) -> void:
-		_aim.draw_rect(Rect2(p - Vector2(r + 2, r + 2), Vector2(r + 2, r + 2) * 2.0), Color(INK, 0.85))
-		_aim.draw_rect(Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), CREAM)
 	if not touch and not _aim_busy:
-		dot.call(c, 4.0 if _aim_what in ["", "offer", "put", "throw"] else 6.0)
-	if not (_aim_new and _aim_what in MOVES):
+		var c := (size * 0.5).round()
+		var r := 4.0 if _aim_what in ["", "offer", "put", "throw"] else 6.0
+		_aim.draw_rect(Rect2(c - Vector2(r + 2, r + 2), Vector2(r + 2, r + 2) * 2.0), Color(INK, 0.85))
+		_aim.draw_rect(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), CHALK)
+	if not _aim_new:
 		return
-	# a mouse with its left button down, or a fingertip, that moves the way you should
+	# a mouse with its left button down, or a finger, that moves the way you should
 	var t := fmod(Time.get_ticks_msec() / 1000.0, 1.6) / 1.6
+	var at := Vector2(size.x * 0.5, size.y - 104.0).round()
 	var way := Vector2.ZERO
-	var at := Vector2(size.x * (0.30 if _aim_what in ["raise", "strew"] else 0.5), size.y - 110.0)      # not over the glasses
-	match _aim_what:
-		"pour":
-			way = Vector2(0, lerpf(-44, 40, smoothstep(0.1, 0.8, t)))
-			_arrow(at + Vector2(62, -50), at + Vector2(62, 62))
-		"raise":                                             # up with the pot
-			way = Vector2(0, lerpf(40, -44, smoothstep(0.1, 0.8, t)))
-			_arrow(at + Vector2(62, 50), at + Vector2(62, -62))
-		"strew":                                             # slowly along
+	var dots := []
+	var tips := []               # broad arrow heads, in steps. Never dots to the left and right of a line: that would be a cross
+	match _way:
+		"down":
+			way = Vector2(0, lerpf(-34, 34, smoothstep(0.1, 0.8, t)))
+			for i in 4:
+				dots.append(Vector2(52, -42 + i * 13))
+			tips.append([Vector2(52, 38), Vector2.DOWN])
+		"up":
+			way = Vector2(0, lerpf(34, -34, smoothstep(0.1, 0.8, t)))
+			for i in 4:
+				dots.append(Vector2(52, 42 - i * 13))
+			tips.append([Vector2(52, -38), Vector2.UP])
+		"fro":
+			way = Vector2(0, sin(t * TAU) * -34.0)
+			for i in 3:
+				dots.append(Vector2(52, -13 + i * 13))
+			for s: float in [-1.0, 1.0]:
+				tips.append([Vector2(52, s * 48), Vector2(0, s)])
+		"round":
+			way = Vector2.from_angle(t * TAU) * 34.0
+			for i in 14:
+				dots.append(Vector2.from_angle(TAU * i / 14.0) * 62.0)
+		"out":
+			way = Vector2(sin(t * TAU) * 38.0, 0)
+			for s: float in [-1.0, 1.0]:
+				for i in 2:
+					dots.append(Vector2(s * (74 + i * 13), 0))
+				tips.append([Vector2(s * 124, 0), Vector2(s, 0)])
+		"side":
 			way = Vector2(lerpf(-46, 46, smoothstep(0.1, 0.8, t)), 0)
-			_arrow(at + Vector2(80, 0), at + Vector2(130, 0))
-		"stir":
-			way = Vector2.from_angle(t * TAU) * 40.0
-			_aim.draw_arc(at, 40, 0, TAU, 40, Color(INK, 0.8), 12.0)
-			_aim.draw_arc(at, 40, 0, TAU, 40, Color(CREAM, 0.8), 5.0)
-		"knead":
-			way = Vector2(sin(t * TAU) * 46.0, 0)
-			_arrow(at + Vector2(80, 0), at + Vector2(130, 0))
-			_arrow(at + Vector2(-80, 0), at + Vector2(-130, 0))
-	var p := at + way
-	if touch:
-		_aim.draw_circle(p, 30, INK)
-		_aim.draw_circle(p, 25, CREAM)
-		return
-	var body := Rect2(p - Vector2(25, 35), Vector2(50, 70))
-	_aim.draw_rect(body.grow(5), INK)
-	_aim.draw_rect(body, CREAM)
-	_aim.draw_rect(Rect2(body.position, Vector2(23, 28)), Color("c4642d"))
-	_aim.draw_rect(Rect2(p + Vector2(-2, -35), Vector2(4, 28)), INK)
-	_aim.draw_rect(Rect2(p + Vector2(-25, -7), Vector2(50, 4)), INK)
+			for i in 7:
+				dots.append(Vector2(-58 + i * 13, 44))
+			tips.append([Vector2(64, 44), Vector2.RIGHT])
+	for d: Vector2 in dots:
+		var q := (at + d).round()
+		_aim.draw_rect(Rect2(q - Vector2(5, 5), Vector2(10, 10)), Color(INK, 0.8))
+		_aim.draw_rect(Rect2(q - Vector2(3, 3), Vector2(6, 6)), CARROT)
+	for n: Array in tips:
+		var along: Vector2 = n[1]
+		for ink: float in [3.0, 0.0]:
+			for i in 4:
+				var q: Vector2 = at + n[0] - along * (4.0 + i * 6.0)
+				var half := along.abs() * 3.0 + along.orthogonal().abs() * (3.0 + i * 5.0) + Vector2(ink, ink)
+				_aim.draw_rect(Rect2((q - half).round(), half * 2.0), INK if ink else CARROT)
+	_inked_on(_aim, "finger" if touch else "mouse", at + way, 4.0)
 
 
-func _arrow(a: Vector2, b: Vector2) -> void:
-	var d := (b - a).normalized()
-	var s := Vector2(-d.y, d.x)
-	for w in [[INK, 9.0, 4.0], [CREAM, 4.0, 0.0]]:
-		_aim.draw_line(a, b - d * 8.0, Color(w[0], 0.8), w[1])
-		_aim.draw_colored_polygon(PackedVector2Array([b + d * w[2] * 1.4, b - d * (14.0 + w[2]) + s * (9.0 + w[2]), b - d * (14.0 + w[2]) - s * (9.0 + w[2])]), Color(w[0], 0.8))
+## a chalk picture with a dark line round it, to stand on anything
+func _inked_on(on: Control, what: String, at: Vector2, dot: float) -> void:
+	for o: Vector2 in [Vector2(-3, 0), Vector2(3, 0), Vector2(0, -3), Vector2(0, 3)]:
+		Marks.draw(on, what, at + o, dot, INK)
+	Marks.draw(on, what, at, dot, CHALK)
 
 
 # ------------------------------------------------------------ messages
@@ -394,11 +414,21 @@ func speed(t: String) -> void:
 
 
 func _process(dt: float) -> void:
-	if _jump_t > 0.0:
+	if _jump_t > 0.0 or _menu_t > 0.0 or (_stick_t > 0.0 and _stick_to == Vector2.ZERO):
 		_jump_t -= dt
-		if _jump_t <= 0.0:
-			_stick.queue_redraw()
+		_menu_t -= dt
+		if _stick_to == Vector2.ZERO:
+			_stick_t = maxf(_stick_t - dt * 2.0, 0.0)
+		_glass.queue_redraw()
 	if _toast_t > 0.0:
 		_toast_t -= dt
 		_toast.modulate.a = clampf(_toast_t * 2.0, 0, 1)
-	_speed.position.y = 14.0 + (_online.size.y + 14.0 if _online.text != "" else 0.0)
+	if _note_t > 0.0:
+		_note_t -= dt
+		_note.modulate.a = clampf(_note_t, 0, 1)
+	if _aim.visible and _aim_new:
+		_hinted[_aim_what] = _hinted.get(_aim_what, 0.0) + dt
+	if not _met.is_empty() and _on:
+		for who: int in _met:
+			_met[who] += dt
+		_names.queue_redraw()
