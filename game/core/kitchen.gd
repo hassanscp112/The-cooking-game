@@ -13,14 +13,15 @@ signal stirred(vessel: Item, ladle: Item, turn: float)          # every physics 
 signal left(thing: Item, from: Item, into: Item)                # fell over the lip of `from`, over `into` (may be null)
 
 const SEND := 1.0 / 25.0
-const TOP := 1.0                                     # height of the table
-const TABLE := Vector2(1.72, 0.74)                   # half sizes
+const TOP := 1.0                                     # height of the cart's counter
+const TABLE := Vector2(1.72, 0.74)                   # half sizes. There may be more tables: ask table_at() and top_at()
 
 var items: Array[Item] = []
 var by_id := {}                                      # the same things by their number; numbers may have gaps
 var cooks := {}
 var flat: FlatHands
 var view: PixelView
+var tables: Array[Table] = [Table.cart()]             # the counter first
 var _send := 0.0
 var _claimed := {}
 var _rubs := {}                                      # where everybody's ladle was a frame ago
@@ -59,9 +60,13 @@ var blocks: Array[Vector3] = []                      # round places nobody walks
 
 func _ready() -> void:
 	_lay_table()
-	for p: String in PARTS:
-		if ResourceLoader.exists(PARTS[p]):
-			var n: Node = load(PARTS[p]).new()
+	var all := PARTS.duplicate()
+	for p in Plugs.all():                                # and what brings itself, see plugs.gd
+		if p.get("node"):
+			all[p.title] = p.node
+	for p: String in all:
+		if ResourceLoader.exists(all[p]):
+			var n: Node = load(all[p]).new()
 			n.name = p
 			n.set("kitchen", self)
 			add_child(n)
@@ -222,9 +227,37 @@ func free_seat() -> int:
 	return -1
 
 
-## how far a pair of feet is from the table's edge
+## The table this place belongs to, the nearest one
+func table_at(p: Vector2) -> Table:
+	var best := tables[0]
+	var near := best.gap(p)
+	for i in range(1, tables.size()):
+		var g := tables[i].gap(p)
+		if g < near:
+			near = g
+			best = tables[i]
+	return best
+
+
+## and how high that is
+func top_at(p: Vector2) -> float:
+	return table_at(p).top
+
+
+## how far a pair of feet is from the edge of the nearest table
 func table_gap(p: Vector2) -> float:
-	return (p.abs() - TABLE).max(Vector2.ZERO).length()
+	return table_at(p).gap(p)
+
+
+## One more table beside the cart, see Table.SPOTS. Every player's kitchen has to do this
+func bring_table(spot: String) -> Table:
+	for t in tables:
+		if t.spot == spot:
+			return t
+	var t := Table.on(spot)
+	add_child(t)
+	tables.append(t)
+	return t
 
 
 ## at the table or beside a pot, where one stops and works
@@ -239,13 +272,9 @@ func floor_at(p: Vector2, feet: float) -> float:
 
 ## where a cook ends up who wants to go there. `feet`: how high they are
 func room_for(_from: Vector2, to: Vector2, feet := -INF) -> Vector2:
-	var half := TABLE + Vector2(0.30, 0.30)
 	var q := to
-	if absf(q.x) < half.x and absf(q.y) < half.y:      # keep out of the cart, slide along it
-		if half.x - absf(q.x) < half.y - absf(q.y):
-			q.x = half.x * signf(q.x)
-		else:
-			q.y = half.y * signf(q.y)
+	for t in tables:                                   # keep out of the cart, slide along it
+		q = t.room_for(q, 0.30)
 	q = Clearing.room_for(q, feet)
 	for b in blocks:
 		var d := q - Vector2(b.x, b.y)
@@ -826,7 +855,7 @@ func toss(h: Hand, v: Vector3, spin: Vector3) -> void:
 
 ## everything a late friend needs to see the same table
 func whole() -> Dictionary:
-	var out := {cooks = [], items = [], holds = [], rides = [], parts = {}}
+	var out := {cooks = [], items = [], holds = [], rides = [], parts = {}, tables = tables.slice(1).map(func(t: Table) -> String: return t.spot)}
 	for p in parts:
 		if p.has_method("pack"):
 			out.parts[p.name] = p.pack()
@@ -844,6 +873,8 @@ func whole() -> Dictionary:
 
 func become(w: Dictionary) -> void:
 	my_id = multiplayer.get_unique_id()
+	for spot: String in w.get("tables", []):
+		bring_table(spot)
 	for n in w.items:                                        # what came since the table was laid. Pieces come with their cuts
 		if thing(n[0]) == null and n[4] != "":
 			make(n[4], n[0], n[5])
