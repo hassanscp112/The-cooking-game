@@ -245,7 +245,8 @@ def wide_forest(old):
     g = np.random.default_rng(77)
     n = 40000
     q = np.stack([X0 + 4 + (X1 - X0 - 8) * g.random(n), Z0 + 4 + (Z1 - Z0 - 8) * g.random(n)], 1)
-    size, turn, kind = .72 + .75 * g.random(n) ** 1.5, g.random(n) * 6.283, g.integers(0, 3, n)
+    size, turn = .72 + .75 * g.random(n) ** 1.5, g.random(n) * 6.283
+    kind = (np.floor(q[:, 0] / 12.) * 5 + np.floor(q[:, 1] / 12.) * 7).astype(int) % 3            # one shape for each square of the forest (CELL in clearing.gd): a phone draws them all in one go
     lim = bounds(q)
     high = bounds.look(bounds.extra, q)
     room = np.minimum(free(q, .62 * size), np.minimum(np.abs(road.at(q)[1]) - HALF - .9 - .62 * size, np.minimum(np.abs(track.at(q)[1]) - TRACK_HALF - .9 - .62 * size, outside(q) - 1.6 - .62 * size)))

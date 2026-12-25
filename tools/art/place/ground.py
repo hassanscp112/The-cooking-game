@@ -1,7 +1,7 @@
 """The forest floor, the road and the tracks of the cart in one skin: many small faces where one looks closely, few where the fog is."""
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, label
 from scipy.interpolate import LinearNDInterpolator
 from scipy.spatial import Delaunay, cKDTree
 
@@ -165,6 +165,12 @@ def crowns():
     holes = .65 * at.N1.fbm(q, .55, 2) + .35 * at.N2.fbm(q, 1.7, 2)                   # clouds of leaves with light between them
     f = .5 + 3.2 * (holes - .30 - .27 * step(.0, .55, cover))
     f = gaussian_filter(np.clip(f, 0, 1).reshape(n, n), .6)
+    for sign in (1, -1):                                                 # no lone spots of light or shade, they look like something flying
+        name, many = label(sign * (f - .5) > 0)
+        small = np.bincount(name.ravel()) < 160
+        small[0] = False
+        f = np.where(small[name], .5 - sign * .06, f)
+    f = gaussian_filter(f, .7)
     lit = (f > .5).ravel()
     land = at.bounds(p) < 0
     print('crowns: the sun reaches %d %% of the land, %d %% under trees' % (100 * lit[land].mean(), 100 * lit[land & (cover > .4)].mean()))
@@ -199,7 +205,7 @@ def wet(p):
     out = np.maximum(out, .85 * step(.63, .73, at.N3.fbm(q, 1.2, 2)) * trod * step(1.25, 1.9, fire) * step(.5, .9, logs) * step(.7, 1.3, np.hypot(np.maximum(np.abs(p[:, 0]) - 1.72, 0), np.maximum(np.abs(p[:, 1]) - .74, 0))))
     rim = at.brim(p)[0]
     out = np.where(rim < .9, np.maximum(out * step(.2, .9, rim), .42 * step(.42, .05, rim)), out)                 # damp earth round the stream, the water there has its own shape
-    return np.clip(out, 0, 1)
+    return np.clip(out, 0, 1) * np.maximum(step(13., 10.5, fire), step(at.HALF + .5, at.HALF, np.abs(d)))          # puddles only where wheels and many feet go
 
 
 def wet_map():

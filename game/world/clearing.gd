@@ -214,6 +214,7 @@ func _cart() -> void:
 		var m := Paint.part(file, part[0])
 		m.material_override = part[1]
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # its shade is painted on the ground
+		_seen_from(m, 0.0, MIST + 2.0)
 		add_child(m)
 		if part[0] == "Lantern_Glow":
 			night.burns(part[1], "glow", 1.6, 0)
@@ -331,7 +332,9 @@ func _forest() -> void:
 			one.material_override = worn[k]
 		_still(one)
 		if kind.count("_") >= 2 or first == "Paving":            # a piece of the land, named by its square
-			_seen_from(one, 0.0, {"Roots": 30.0, "Stones": 28.0, "Litter": 27.0}.get(first, MIST + 12.0))
+			_seen_from(one, 0.0, {"Roots": 27.0, "Stones": 27.0, "Litter": 27.0}.get(first, MIST + 12.0))
+		elif first != "Ground" and kind != "Pond":               # the camp: gone in the mist too, once one stands at a gate
+			_seen_from(one, 0.0, MIST + mesh.get_aabb().size.length() * 0.3)
 		if first == "Gate":
 			_gate(one)
 	for key: Vector2i in low:
@@ -374,15 +377,19 @@ func _lamp(shapes: Dictionary, at: Vector3, which: int) -> void:
 			m.shader = preload("res://look/lamp.gdshader")
 			n.material_override = m
 			night.burns(m, "glow", 1.0, which)
+			night.lit(m)
 		_still(n)
 		_seen_from(n, 0.0, MIST)
-	night.burns(_halo(at + Vector3(0, -0.26, 0), 2.2, 0.20), "power", 0.20, which)
+	var gm := _halo(at + Vector3(0, -0.26, 0), 2.2, 0.20)
+	gm.set_shader_parameter("gone", 32.0)
+	night.burns(gm, "power", 0.20, which)
+	_seen_from(get_child(-1), 0.0, 33.0)
 
 
 const MIST := 40.0                                           # on the clearest day the air has closed here (`far` in look/hours.gd): what is further away is not drawn
 const CELL := 12.0                                           # the forest in squares of so many metres
-const NEAR := 17.0                                           # up to here a square of trees shows them fine, up to MIDDLE plainer, then as few faces as the mist lets pass
-const MIDDLE := 28.0
+const NEAR := 15.0                                           # up to here a square of trees shows them fine, up to MIDDLE plainer, then as few faces as the mist lets pass
+const MIDDLE := 26.0
 static var all_near := false                                 # everything there at once and in its finest shape: for baking shadows
 
 
@@ -392,6 +399,22 @@ static func _seen_from(n: GeometryInstance3D, from: float, to: float) -> void:
 		return
 	n.visibility_range_begin = from
 	n.visibility_range_end = to
+	if to >= MIST:
+		n.set_meta("past", to - MIST)
+		n.add_to_group("in_the_mist")
+
+
+## what the mist of this hour has swallowed is not drawn: on a grey morning the forest ends sooner than at noon
+var _far := MIST
+
+
+func _process(_dt: float) -> void:
+	var far := minf(ceilf(float(night.now.get("far", MIST))), MIST)
+	if far == _far:
+		return
+	_far = far
+	for n: GeometryInstance3D in get_tree().get_nodes_in_group("in_the_mist"):
+		n.visibility_range_end = far + float(n.get_meta("past"))
 
 
 ## trees: [shape, x, y, z, turn, size, 1 if it is one of the camp's own, which stay fine for as long as one can see them from there]
@@ -408,7 +431,7 @@ func _trees(shapes: Dictionary, bark: Material, pale: Material, leaves: Material
 		if key[2] == 3:
 			steps = [["Oak", 0.0, MIST + 9.0]]
 		elif key[3] == 1:
-			steps = [["Near", 0.0, 27.0], ["Mid", 27.0, 33.0], ["Far", 33.0, MIST + 9.0]]
+			steps = [["Near", 0.0, 23.0], ["Mid", 23.0, 31.0], ["Far", 31.0, MIST + 9.0]]
 		for s: Array in steps.slice(0, 1) if all_near else steps:
 			var name_: String = s[0] if key[2] == 3 else "%s_%d" % [s[0], key[2]]
 			_crowd(shapes["Tree_" + name_], pale if key[3] == 2 else bark, cells[key], s[1], s[2])

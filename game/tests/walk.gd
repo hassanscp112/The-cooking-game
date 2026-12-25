@@ -134,7 +134,8 @@ func _ready() -> void:
 	_says(to_the_knee < 0.45, "in stream and pond never deeper than %.2f m" % to_the_knee)
 	_says(jump < 0.35, "and never thrown about (largest step %.2f m)" % jump)
 	print("     gaps: cart to ring %.2f, ring to logs %.2f and %.2f, between the logs' far ends %.2f, far ends to the road %.2f" % _gaps(c))
-	# what a phone has to draw
+	# what a phone has to draw, on the clearest day. The whole picture may have 300 draws and 200000 triangles, food and guests need the rest
+	Day.hour = 12.0
 	var cam := Camera3D.new()
 	add_child(cam)
 	cam.fov = 60
@@ -148,6 +149,7 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		var vp := get_viewport().get_viewport_rid()
 		var tris := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
+		var most := {}
 		for n: MultiMeshInstance3D in place.find_children("*", "MultiMeshInstance3D", true, false):      # the count above knows each crowd only as one
 			var box := n.global_transform * n.get_aabb()
 			var d := cam.global_position.distance_to(box.get_center())
@@ -156,8 +158,20 @@ func _ready() -> void:
 				out = out or p.is_point_over(box.get_support(-p.normal))
 			if not out:
 				tris += (n.multimesh.instance_count - 1) * _count(n.multimesh.mesh)
+				var what := n.multimesh.mesh.resource_name.trim_suffix("_0").trim_suffix("_1").trim_suffix("_2")
+				most[what] = most.get(what, Vector2i()) + Vector2i(n.multimesh.instance_count * _count(n.multimesh.mesh), 1)
 		var draws := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
-		_says(tris < 160000 and draws < 170, "%s: %d triangles, %d draws" % [v[0], tris, draws])
+		_says(tris < 165000 and draws < 200, "%s: %d triangles, %d draws" % [v[0], tris, draws])
+		if "most" in OS.get_cmdline_user_args():
+			for n: MeshInstance3D in place.find_children("*", "MeshInstance3D", true, false):
+				var box := n.global_transform * n.get_aabb()
+				var out := n.visibility_range_end > 0.0 and cam.global_position.distance_to(box.get_center()) >= n.visibility_range_end or not n.is_visible_in_tree()
+				for p in cam.get_frustum():
+					out = out or p.is_point_over(box.get_support(-p.normal))
+				if not out:
+					var what := String(n.name).get_slice("_", 0)
+					most[what] = most.get(what, Vector2i()) + Vector2i(_count(n.mesh), 1)
+			print("       ", most)
 	print("%d bad" % bad)
 	get_tree().quit(1 if bad else 0)
 
