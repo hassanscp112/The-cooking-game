@@ -9,14 +9,16 @@ extends Node
 
 const OPEN := 0.36               # so far a bread falls open again when it lies there with food in it
 const HELD := 0.50               # and so far a hand closes it: one still sees the meat (the shawarma thread measured it)
-const EATS := 0.90               # and so far a traveler
+const ROLLS := 0.8               # seconds a traveler takes to roll up what nobody has rolled
 const LONG := 0.171              # half as long as a bread is
+const CORE := Vector4(0.046, 0.066, 0.036, 0.056)      # what is rolled up in it is pressed to at least and at most so wide, so high
+const OUT := 0.016               # so far the meat looks out of a rolled one
 const FAT := Color(0.62, 0.36, 0.13)
 
 var kitchen: Kitchen
 var manqal: Manqal
 var fills := {}                  # number of a bread -> Stowed: what lies in it
-var shuts := {}                  # number of a bread -> {now, goal, speed, size: how wide and high its food is, shown}: 0 flat .. 1 closed all round
+var shuts := {}                  # number of a bread -> {now, goal, speed, size: how wide and high its food is, shown}: 0 flat .. 1 closed all round. And rolled up for good: tube, tube_goal, tube_speed, 0 .. 1, from `open` to `tuck`
 var _mine := -1                  # the bread in my own hand
 var _look := 0.0
 
@@ -157,10 +159,14 @@ func _process(dt: float) -> void:
 			continue
 		_bend(b, dt)
 		f.base = b
-		f.carry(dt, b.drawn())
+		if shuts.has(id) and shuts[id].tube > 0.0 and b is Flatbread:
+			var s: Dictionary = shuts[id]
+			f.carry(dt, b.drawn() * (b as Flatbread).food_at(), lerpf(1.0, _core(s).y / maxf(_core(s).y, s.size.y), smoothstep(0.16, 0.50, s.tube)))
+		else:
+			f.carry(dt, b.drawn())
 		if f.empty():
 			fills.erase(id)
-			_handle(b, stuffed(b), Vector2.ZERO)
+			_handle(b, stuffed(b), {})
 	for id: int in shuts.keys():
 		if not fills.has(id):
 			var b := kitchen.thing(id)
@@ -188,22 +194,22 @@ func folded(bread: Item) -> bool:
 
 
 ## The bread closes or opens as far as this, 0 to 1, within so many seconds. Whoever has his hands on it says so.
-## `room`: how wide and high the food is that comes into it, when it isn't in there yet
-func shut_to(bread: Item, goal: float, secs: float, room := Vector2.ZERO) -> void:
-	if shuts.has(bread.id) and absf(shuts[bread.id].goal - goal) < 0.004:
+## `room`: how wide and high the food is that comes into it, when it isn't in there yet. `tube`: rolled up so far, see Flatbread.roll_up()
+func shut_to(bread: Item, goal: float, secs: float, room := Vector2.ZERO, tube := 0.0) -> void:
+	if shuts.has(bread.id) and absf(shuts[bread.id].goal - goal) < 0.004 and absf(shuts[bread.id].tube_goal - tube) < 0.004:
 		return
-	_shut(bread.id, goal, secs, room)
+	_shut(bread.id, goal, secs, room, tube)
 	if manqal._friends():
-		_say_shut.rpc(bread.id, goal, secs, room)
+		_say_shut.rpc(bread.id, goal, secs, room, tube)
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
-func _say_shut(id: int, goal: float, secs: float, room: Vector2) -> void:
-	if is_finite(goal) and is_finite(secs) and room.is_finite():
-		_shut(id, clampf(goal, 0.0, 1.0), clampf(secs, 0.0, 2.0), room.clampf(0.0, 0.10))
+func _say_shut(id: int, goal: float, secs: float, room: Vector2, tube: float) -> void:
+	if is_finite(goal) and is_finite(secs) and room.is_finite() and is_finite(tube):
+		_shut(id, clampf(goal, 0.0, 1.0), clampf(secs, 0.0, 2.0), room.clampf(0.0, 0.10), clampf(tube, 0.0, 1.0))
 
 
-func _shut(id: int, goal: float, secs: float, room: Vector2) -> void:
+func _shut(id: int, goal: float, secs: float, room: Vector2, tube: float) -> void:
 	if not shuts.has(id):
 		shuts[id] = _begun()
 		_measure(id)
@@ -212,10 +218,18 @@ func _shut(id: int, goal: float, secs: float, room: Vector2) -> void:
 		s.size = room
 	s.goal = goal
 	s.speed = absf(goal - s.now) / maxf(secs, 0.01)
+	s.tube_goal = tube
+	s.tube_speed = absf(tube - s.tube) / maxf(secs, 0.01)
 
 
 static func _begun() -> Dictionary:
-	return {now = 0.0, goal = 0.0, speed = 1.0, size = Vector2(0.05, 0.022), long = 0.20, shown = -1.0}
+	return {now = 0.0, goal = 0.0, speed = 1.0, size = Vector2(0.05, 0.022), long = 0.20, shown = -1.0, tube = 0.0, tube_goal = 0.0, tube_speed = 1.0, open = 0.10, tuck = 0.09}
+
+
+## how wide and high the food is once it is rolled up tight
+static func _core(s: Dictionary) -> Vector2:
+	var high := clampf(s.size.y, CORE.z, CORE.w)
+	return Vector2(clampf(s.size.x, maxf(CORE.x, high), CORE.y), high)
 
 
 ## how much room the food in it takes: across, upwards and along
@@ -226,9 +240,13 @@ func _measure(id: int) -> void:
 	var wide := 0.036
 	var high := 0.016
 	var long := 0.10
+	var from := INF                                         # its food reaches from here to there along the bread
+	var to := -INF
 	if stuffed(bread) and bread.has_method("full"):
 		var all: Vector3 = bread.full()
 		long = maxf(long, all.x)
+		from = -all.x * 0.5
+		to = all.x * 0.5
 		wide = maxf(wide, all.y)
 		high = maxf(high, all.z)
 	for e in (fills[id] as Stowed).all if fills.has(id) else []:
@@ -240,8 +258,12 @@ func _measure(id: int) -> void:
 			wide = maxf(wide, absf(q.x) * 2.0)
 			high = maxf(high, q.y)
 			long = maxf(long, absf(q.z) * 2.0)
+			from = minf(from, q.z)
+			to = maxf(to, q.z)
 	shuts[id].size = Vector2(minf(wide, 0.100), minf(high, 0.080))
 	shuts[id].long = minf(long, 0.30)
+	shuts[id].open = clampf(-from - OUT, 0.065, 0.125)
+	shuts[id].tuck = clampf(to + 0.012, 0.060, 0.118)
 	shuts[id].shown = -1.0
 
 
@@ -265,33 +287,43 @@ func _bend(b: Item, dt: float) -> void:
 		var want := HELD if b.holders else OPEN
 		if has_food(b) and not s.get("busy", false) and absf(s.goal - want) > 0.004:
 			shut_to(b, want, 0.22)
-	if b.boss == Guests.NOBODY and kitchen.host() and s.goal < EATS:      # a traveler closes it before the first bite
-		shut_to(b, EATS, 0.35)
+	if b.boss == Guests.NOBODY and kitchen.host() and s.goal < 1.0:       # a traveler rolls it up before the first bite
+		gather(b, true)
+		shut_to(b, 1.0, ROLLS, Vector2.ZERO, 1.0)
 	s.now = move_toward(s.now, s.goal, s.speed * dt)
-	if absf(s.now - s.shown) > 0.008 or s.now == s.goal and s.shown != s.now:
-		s.shown = s.now
-		if s.now <= 0.0 and not has_food(b):
+	s.tube = move_toward(s.tube, s.tube_goal, s.tube_speed * dt)
+	var shown: float = s.now + s.tube * 2.0
+	if absf(shown - s.shown) > 0.008 or s.now == s.goal and s.tube == s.tube_goal and s.shown != shown:
+		s.shown = shown
+		if s.now <= 0.0 and s.tube <= 0.0 and not has_food(b):
 			b.call("flat")
+		elif s.tube > 0.0 and b.has_method("roll_up"):
+			b.call("wrap", s.long, _core(s).x, _core(s).y, s.now)
+			b.call("roll_up", s.tube, s.open, s.tuck)
 		else:
 			b.call("wrap", s.long, s.size.x, s.size.y, s.now)
-	_handle(b, has_food(b), s.size)
+	_handle(b, has_food(b), s)
 
 
 ## With food in it a bread is held by its lower end, a fist all round it, and stands up from there so that one sees into it.
 ## It is bitten from the other end
-func _handle(b: Item, filled: bool, size: Vector2) -> void:
+func _handle(b: Item, filled: bool, s: Dictionary) -> void:
 	var c := b.card
 	if filled:
+		var up: bool = s.tube_goal >= 1.0
+		var size: Vector2 = _core(s) + Vector2(0.008, 0.010) if up else s.size
 		var mid := Vector3(0, size.y * 0.5, 0)
 		var thick := clampf(maxf(size.x, size.y) * 0.5 + 0.004, 0.020, 0.036)
+		var low: float = s.tuck - 0.010 if up else 0.125
 		if not c.has("bare_grips"):
 			c.bare_grips = c.grips
 			c.carry = Vector3(48, 0, 30)                         # turned to you, so that you see what is in it
-		if c.grips.is_empty() or c.grips[0].get("wrap", 0.0) != thick:
-			if not c.grips.is_empty() and not c.grips[0].has("wrap"):
+		var g: Dictionary = c.grips[0] if c.grips else {}
+		if g.get("wrap", 0.0) != thick or g.get("low", 0.0) != low:
+			if not g.is_empty() and not g.has("wrap"):
 				c.bare_grips = c.grips                         # the bread has just thought of new ones for its own shape
-			c.grips = [{bar = mid + Vector3(0, 0, 0.125), to = mid + Vector3(0, 0, 0.075), r = thick, wrap = thick}]
-			b.set_meta("shape", {from = mid + Vector3(0, 0, -LONG), to = mid + Vector3(0, 0, LONG), up = Vector3.UP, half = thick})      # so a traveler holds it, see travelers/ware.gd
+			c.grips = [{bar = mid + Vector3(0, 0, low), to = mid + Vector3(0, 0, low - 0.050), r = thick, wrap = thick, low = low}]
+			b.set_meta("shape", {from = mid + Vector3(0, 0, -s.open if up else -LONG), to = mid + Vector3(0, 0, s.tuck if up else LONG), up = Vector3.UP, half = thick})      # so a traveler holds it, see travelers/ware.gd
 	elif c.has("bare_grips"):
 		b.remove_meta("shape")
 		c.grips = c.bare_grips
@@ -315,14 +347,17 @@ func riders(bread: Item) -> Array[Item]:
 	for it in kitchen.items:
 		if it != bread and (it is Food or it is Kebab) and it.holders.is_empty() and it.inside == null and not it.shelved:
 			var p := inv * (it.global_transform * it.shapes_middle())
-			if absf(p.x) < half.x + 0.01 and absf(p.z) < half.z + 0.01 and p.y > -0.01 and p.y < 0.09:
+			if absf(p.x) < half.x + 0.01 and absf(p.z) < half.z + 0.01 and p.y > -0.028 and p.y < 0.09:      # it may lie on a spoon, and what is on it hangs down with it
 				out.append(it)
 	return out
 
 
 ## Everything that lies on this bread belongs to it from now on. It moves together a little: beside the meat and over it, along the whole
-## bread, so that the bread closes round it. What finds no room any more stays behind
-func gather(bread: Item) -> void:
+## bread, so that the bread closes round it. What finds no room any more stays behind. `tight`: it is going to be rolled up, everything
+## lies close to the meat, and the meat a little nearer to the open end
+func gather(bread: Item, tight := false) -> void:
+	if folded(bread):                                          # what lies beside a rolled one is not in it
+		return
 	var where := []
 	var old := fill_of(bread)
 	var inv := bread.global_transform.affine_inverse()
@@ -330,7 +365,11 @@ func gather(bread: Item) -> void:
 	var all := riders(bread)
 	if all.is_empty() and old == null:
 		return
-	if old:
+	if tight:
+		pile.tight()
+	if old and tight:
+		all.append_array(old.things())
+	elif old:
 		for e in old.all:
 			if is_instance_valid(e.it) and not e.it is Kebab:
 				pile.on_it(e.it, e.seat)
@@ -345,7 +384,13 @@ func gather(bread: Item) -> void:
 			var y := Vector3.UP * (1.0 if seat.basis.y.y >= 0.0 else -1.0)
 			var z := Vector3.BACK * (1.0 if seat.basis.z.z >= 0.0 else -1.0)
 			seat = Transform3D(Basis(y.cross(z), y, z), Vector3(seat.origin.x * 0.4, seat.origin.y, seat.origin.z * 0.6))
-		seat = pile.room_for(it, seat)
+			if tight:
+				seat.origin.x = 0.0
+				seat.origin.z = minf(-0.022, 0.104 - it.long * 0.5)
+		var place := pile.room_for(it, seat, it is Kebab)
+		if place == Transform3D.IDENTITY and tight and (old and old.has(it.id) or where.size() < 40 and Pile._flat(it, seat).get_longest_axis_size() < 0.045):
+			place = Transform3D(seat.basis, Vector3(clampf(seat.origin.x, -0.014, 0.014), 0.03, clampf(seat.origin.z, -0.07, 0.05)))       # pressed in between: nothing small stays behind
+		seat = place
 		if seat != Transform3D.IDENTITY:
 			pile.on_it(it, seat)
 			where.append([it.id, seat])
@@ -363,9 +408,19 @@ class Pile:
 	const MANY_Z := 22               # along: 26 cm
 	const HIGH := 0.084
 	var high := PackedFloat32Array()
+	var side := 0.056                # so far to each side
+	var most := HIGH
+	var from := -1.0                 # and along it
+	var to := 1.0
 
 	func _init() -> void:
 		high.resize(MANY_X * MANY_Z)
+
+	func tight() -> void:
+		side = 0.034
+		most = 0.066
+		from = -0.122
+		to = 0.094
 
 	static func _flat(it: Item, seat: Transform3D) -> AABB:
 		var points := Wraps._corners(it)
@@ -389,7 +444,7 @@ class Pile:
 				high[z * MANY_X + x] = maxf(high[z * MANY_X + x], lerpf(box.position.y, box.end.y, 0.92))
 
 	## where it fits best, near to where it lies now. IDENTITY: nowhere
-	func room_for(it: Item, seat: Transform3D) -> Transform3D:
+	func room_for(it: Item, seat: Transform3D, long := false) -> Transform3D:
 		var box := _flat(it, seat)
 		var mid := box.get_center()
 		var best := INF
@@ -397,7 +452,7 @@ class Pile:
 		for z in range(1, MANY_Z - 1):
 			for x in MANY_X:
 				var p := Vector3((x + 0.5 - MANY_X * 0.5) * CELL, 0, (z + 0.5 - MANY_Z * 0.5) * CELL)
-				if absf(p.x) + box.size.x * 0.5 > 0.056 and x != MANY_X / 2:
+				if absf(p.x) + box.size.x * 0.5 > side and x != MANY_X / 2 or not long and (p.z - box.size.z * 0.5 < from or p.z + box.size.z * 0.5 > to):
 					continue
 				var c := _cells(AABB(box.position + Vector3(p.x - mid.x, 0, p.z - mid.z), box.size))
 				var y := 0.0
@@ -405,7 +460,7 @@ class Pile:
 					for cx in range(c.position.x, c.end.x):
 						y = maxf(y, high[cz * MANY_X + cx])
 				var cost := y + absf(p.z - mid.z) * 0.10 + absf(p.x - mid.x) * 0.05 + absf(p.x) * 0.06
-				if y + box.size.y < HIGH and cost < best:
+				if y + box.size.y < most and cost < best:
 					best = cost
 					at = Vector3(p.x, y + box.size.y * 0.5, p.z)
 		return Transform3D(seat.basis, seat.origin + at - mid) if best < INF else Transform3D.IDENTITY
@@ -558,10 +613,10 @@ func pack() -> Dictionary:
 	var out := {}
 	for id: int in fills:
 		var s: Dictionary = shuts.get(id, {})
-		out[id] = [(fills[id] as Stowed).pack(), s.get("goal", 0.0), s.get("size", Vector2(0.05, 0.022)), s.get("long", 0.20)]
+		out[id] = [(fills[id] as Stowed).pack(), s.get("goal", 0.0), s.get("size", Vector2(0.05, 0.022)), s.get("long", 0.20), s.get("tube_goal", 0.0), s.get("open", 0.10), s.get("tuck", 0.09)]
 	for id: int in shuts:
 		if not out.has(id):
-			out[id] = [[], shuts[id].goal, shuts[id].size, shuts[id].long]
+			out[id] = [[], shuts[id].goal, shuts[id].size, shuts[id].long, shuts[id].tube_goal, shuts[id].open, shuts[id].tuck]
 	return out
 
 
@@ -573,7 +628,7 @@ func unpack(w: Dictionary) -> void:
 			var f := Stowed.new(null)
 			f.unpack(w[id][0])
 			fills[id] = f
-		shuts[id] = _begun().merged({now = w[id][1], goal = w[id][1], size = w[id][2], long = w[id][3]}, true)
+		shuts[id] = _begun().merged({now = w[id][1], goal = w[id][1], size = w[id][2], long = w[id][3], tube = w[id][4], tube_goal = w[id][4], open = w[id][5], tuck = w[id][6]}, true)
 
 
 func tidy() -> void:

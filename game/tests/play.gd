@@ -779,10 +779,11 @@ func _do(c: String) -> void:
 		"burn":                                             # burn S: the fire is that much later
 			for i in int(float(w[1]) * 4.0):
 				main.kitchen.get_node("Fire").camp.burn(0.25)
-		"bread":                                            # bread ID wrap L W T SHUT | bread ID flat | bread ID eaten SHARE | bread ID soak X Y Z G
+		"bread":                                            # bread ID wrap L W T SHUT | bread ID roll U OPEN TUCK | bread ID flat | bread ID eaten SHARE | bread ID soak X Y Z G
 			var b := thing(w[1]) as Flatbread
 			match w[2]:
 				"wrap": b.wrap(float(w[3]), float(w[4]), float(w[5]), float(w[6]))
+				"roll": b.roll_up(float(w[3]), float(w[4]), float(w[5]))
 				"flat": b.flat()
 				"hang": _hang_up(b)
 				"fill": b.put_in({place = Vector3(float(w[3]), 0.0, float(w[4])), length = float(w[5]), width = float(w[6]), thick = float(w[7]), turn = 0.0, grams = 90.0, bites = [], own = PackedByteArray(), by = "play"})

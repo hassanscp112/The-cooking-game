@@ -10,6 +10,8 @@ uniform vec4 ways = vec4(1.0, 0.0, 0.0, 0.0);        // how much of each: lies f
 uniform vec4 ways_late = vec4(1.0, 0.0, 0.0, 0.0);   // the same a moment ago: its rim comes last
 uniform vec4 roll = vec4(0.2, 0.04, 0.03, 0.0);      // what it is wrapped round: length, width, thickness. shut 0..1
 uniform float shut_late = 0.0;
+uniform vec4 tube = vec4(0.0, 0.10, 0.09, 0.0);      // rolled up for good: how far 0..1, where its open end is and where its lower end is tucked in, metres from its middle
+uniform float tube_late = 0.0;
 uniform float pinch = 0.0;                           // a fist closes it at its lower end, however open it is above
 uniform mat4 line = mat4(1.0);                       // the line it hangs over is its Z
 uniform vec2 over = vec2(0.02, 0.1);                 // how round, and half how long that is
@@ -73,6 +75,74 @@ vec3 wrapped(vec2 q, float shut) {
 	return vec3(left > 0.0 ? -p.x : p.x, p.y, q.y);
 }
 
+// once round something with flat top and floor and round sides, from the middle of the floor: how far to the side, how high, which way it runs
+vec3 around(float s, float f, float r, float most) {
+	vec2 p = vec2(min(s, f), 0.0);
+	s = max(s - f, 0.0);
+	float a = min(s / r, clamp(most, 0.0, 3.14159));
+	p += r * vec2(sin(a), 1.0 - cos(a));
+	s -= a * r;
+	if (a > 3.1415) {
+		float l = min(s, 2.0 * f);
+		p.x -= l;
+		s -= l;
+		float t = min(s / r, clamp(most - 3.14159, 0.0, 3.14159));
+		p -= r * vec2(sin(t), 1.0 - cos(t));
+		a += t;
+		s -= t * r;
+	}
+	return vec3(p + vec2(cos(a), sin(a)) * s, a);
+}
+
+// Rolled up: its lower end is folded in over the food, the side at -X comes over it, then all of it is rolled towards +X, once round.
+// The same sums as in flatbread.gd
+vec3 rolled(vec2 q, float u) {
+	float in_ = smoothstep(0.0, 0.24, u);
+	float near_ = smoothstep(0.16, 0.54, u);
+	float on = clamp((u - 0.46) / 0.54, 0.0, 1.0);
+	float t = min(roll.y, roll.z);
+	float r = t * 0.5;
+	float f = roll.y * 0.5 - r;
+	float all = 4.0 * f + 6.28318 * r;
+	vec2 n = q / max(length(q), 1e-5);                // its net is a square that was drawn round: back to that, so that the open end is straight
+	float m = min(pow(pow(abs(q.x) / half_.x, 2.5) + pow(abs(q.y) / half_.y, 2.5), 0.4), 1.0);
+	vec2 sq = n * m / max(max(abs(n.x), abs(n.y)), 1e-4);
+	float x = mix(q.x, sq.x * half_.x, 0.45 * near_);
+	float z = q.y;
+	float deep = 0.0;
+	float d = thick * 0.74;                          // one layer
+	float over_ = d * x / all;                       // the layers lie on one another like a snail's house
+	if (z < 0.0) {
+		z = mix(z, sq.y * tube.y, near_);
+		over_ += 0.007 * on * smoothstep(0.55, 1.0, -sq.y) * (0.6 + 0.4 * sin(x * 60.0));
+	} else {
+		float rr = r + over_ * near_;                 // the outer layers lie round the inner ones at this end too
+		float s = z - (tube.z - r);
+		if (s > 0.0) {
+			float b = min(s / rr, 3.14159 * in_);
+			float left = s - b * rr;
+			z = tube.z - r + rr * sin(b) + left * cos(b);
+			deep = rr * (1.0 - cos(b)) + left * sin(b);
+			float most = rr - 0.0035;
+			deep = mix(deep, min(deep, most), near_);
+			z -= near_ * 0.0045 * smoothstep(0.55, 1.0, deep / rr) * (1.0 + 0.55 * sin(x * 115.0));      // gathered in the middle of the end
+		}
+	}
+	float c = all * on;                              // so much of it is rolled up beyond its middle
+	float a = c - x;
+	vec3 at;
+	if (a >= 0.0) {
+		float most = on > 0.0 ? 6.3 : 6.3 * near_;
+		at = around(on > 0.0 ? mod(a, all) : a, f, r, most);
+		at.x = -at.x;
+	} else {
+		at = around(-a, f, r, 3.1 * smoothstep(0.80, 1.0, on));
+	}
+	vec2 out_ = vec2(sin(at.z) * (a >= 0.0 ? -1.0 : 1.0), -cos(at.z));
+	vec2 p = at.xy + out_ * (over_ - deep);
+	return vec3(p.x, p.y + d * on, z);
+}
+
 vec3 hung(vec2 q) {
 	vec2 p = path(abs(q.x), 0.0, over.x + thick, 1.0, 0.0, 1.42);
 	float far = max(abs(q.y) - over.y, 0.0);
@@ -121,7 +191,12 @@ vec3 lying(vec2 q, float m, float up) {
 vec3 goes(vec2 q, float m, vec4 w, float shut, float up) {
 	vec3 p = vec3(0.0);
 	if (w.x > 0.001) { p += w.x * lying(q, m, up); }
-	if (w.y > 0.001) { p += w.y * wrapped(q, shut); }
+	if (w.y > 0.001) {
+		float u = mix(tube.x, tube_late, m);
+		float k = smoothstep(0.0, 0.10, u);
+		p += w.y * (k > 0.0 ? k * rolled(q, u) : vec3(0.0));
+		p += w.y * (k < 1.0 ? (1.0 - k) * wrapped(q, shut) : vec3(0.0));
+	}
 	if (w.z > 0.001) { p += w.z * hung(q); }
 	if (w.w > 0.001) { p += w.w * carried(q); }
 	return p;
@@ -142,7 +217,7 @@ void vertex() {
 	vec3 n = normalize(cross(dz, dx) + vec3(0.0, 1e-9, 0.0));
 	p.y += CUSTOM0.x;                                // one of a pile
 	own = p;
-	VERTEX = p + n * (side > 0.5 ? COLOR.b * 0.010 * bubbles : -COLOR.r * 0.020 * thick / 0.0065);
+	VERTEX = p + n * (side > 0.5 ? COLOR.b * 0.010 * bubbles * (1.0 - 0.7 * tube.x) : -COLOR.r * 0.020 * thick / 0.0065 * (1.0 - 0.26 * smoothstep(0.4, 1.0, tube.x)));
 	NORMAL = side > 0.5 ? n : -n;
 	if (ground > -50.0) {
 		float y = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;

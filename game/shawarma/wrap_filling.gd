@@ -137,7 +137,7 @@ func _draw() -> void:
 	var edge := bread.edge() if bread.eaten > 0.0 else -1.0
 	var spine: Array[Transform3D] = []                       # where the middle of the bread has moved to
 	for k in 5:
-		spine.append(bread.over_it(Vector3(0, 0, (k - 2) * 0.06)))
+		spine.append(bread.lies_at((k - 2) * 0.06))
 	var w := bread.shown.y
 	var room := bread.shown.z
 	var shut := smoothstep(0.10, 0.55, bread.shown.w) * bread._ways.y

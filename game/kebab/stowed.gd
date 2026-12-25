@@ -71,8 +71,8 @@ func clear() -> void:
 		drop(e.id)
 
 
-## one drawn frame. `at`: where the one that carries them is drawn
-func carry(dt: float, at: Transform3D) -> void:
+## one drawn frame. `at`: where the one that carries them is drawn. `low`: they are pressed together, so high instead of 1
+func carry(dt: float, at: Transform3D, low := 1.0) -> void:
 	for i in range(all.size() - 1, -1, -1):
 		var e := all[i]
 		if not is_instance_valid(e.it):
@@ -91,6 +91,7 @@ func carry(dt: float, at: Transform3D) -> void:
 		if e.t < 1.0:
 			e.t = minf(1.0, e.t + dt / HOP)
 			seat = (e.from as Transform3D).interpolate_with(seat, smoothstep(0.0, 1.0, e.t))
+		seat.origin.y *= low
 		it.global_transform = (at * seat).orthonormalized()
 
 
