@@ -7,6 +7,7 @@ render_mode diffuse_lambert, specular_schlick_ggx, cull_back;
 #include "../cooking/browning.gdshaderinc"
 uniform sampler2D shape : filter_nearest, repeat_disable;       // r: from the middle, metres. g: how far the ring hangs down
 uniform sampler2D skin : filter_linear, repeat_enable;          // r: browning / 1.25, g: wet, b: fat on it, a: done / 2; fewer dots than the shape
+uniform sampler2D relief : filter_linear, repeat_enable;        // how high its strands lie, for the light
 uniform float start = 0.05;              // where the first ring is
 uniform float gap = 0.0053;               // from ring to ring
 uniform float grain = 0.140;              // one repeat of the crumbs, metres
@@ -60,12 +61,12 @@ void fragment() {
 	c = mix(raw, c, smoothstep(0.0, 1.0, cooked));
 	ALBEDO = c * mix(1.14, 0.70, deep_);
 	float shine = max(glaze(brown, 0.0), max(s.b, 0.35 * (1.0 - cooked)));
-	SPECULAR = 0.50 * shine * smoothstep(0.55, 0.92, high);          // it glistens crumb by crumb, it is not glazed
+	SPECULAR = 0.55 * shine * smoothstep(0.35, 0.80, high);          // it glistens crumb by crumb, it is not glazed
 	ROUGHNESS = mix(0.46, 0.34, s.b * cooked);
 	// the strands catch the light one by one
 	float e = 1.0 / 128.0;
-	float hx = textureLod(grains, g + vec2(e, 0.0), 0.0).r - high;
-	float hy = textureLod(grains, g + vec2(0.0, e), 0.0).r - high;
+	float hx = textureLod(relief, g + vec2(e, 0.0), 0.0).r - textureLod(relief, g - vec2(e, 0.0), 0.0).r;
+	float hy = textureLod(relief, g + vec2(0.0, e), 0.0).r - textureLod(relief, g - vec2(0.0, e), 0.0).r;
 	NORMAL = normalize(NORMAL - (VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 0.0, -1.0, 0.0)).xyz * hx * mix(1.0, 0.8, worked) - vec3(0.0, 1.0, 0.0) * hy * mix(0.7, 0.55, worked));
 	IRRADIANCE = vec4(warmth, 1.0);
 }

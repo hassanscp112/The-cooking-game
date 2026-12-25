@@ -392,40 +392,60 @@ def paint_basket(R, H):
 
 # ------------------------------------------------------------ minced meat
 def grains(S=128, seed=5):
-    """r: height of the strand here, g: which strand (0..1), b: speck number (0: none), all of it repeats"""
+    """Soft strands of meat that lie over each other, and what is chopped into it; all of it repeats. r: how high the strand lies here, g: which strand
+    (0..1), b: the number of a white bit (0: none), a: the number of a green bit (1: none). The more there is of something, the more numbers show"""
     r = np.random.default_rng(seed)
     high = np.zeros((S, S))
     who = np.zeros((S, S))
-    Y, X = np.mgrid[:S, :S] + .5
-    for i in range(2700):                                                               # short thick crumbs of meat and fat, as a big knife leaves them
+
+    def dab(x, y, rad, put):
+        n = int(rad) + 2
+        for dy in range(-n, n + 1):
+            for dx in range(-n, n + 1):
+                put(int(math.floor(x)) + dx, int(math.floor(y)) + dy)
+
+    for i in range(1150):
         x, y, a = r.random() * S, r.random() * S, r.random() * 2 * math.pi
-        bend = r.normal(0, .30)
-        n, rad, lift, num = r.integers(2, 7), r.uniform(1.0, 1.75), r.random() * .45, r.random()
+        bend, n, rad, lift, num = r.normal(0, .16), int(r.integers(5, 15)), r.uniform(1.9, 3.1), r.random() * .52, r.random()
         for k in range(n):
-            x, y, a = x + math.cos(a) * 1.2, y + math.sin(a) * 1.2, a + bend
-            x0, y0 = int(x), int(y)
-            for dy in range(-3, 4):
-                for dx in range(-3, 4):
-                    px, py = x0 + dx, y0 + dy
-                    d = math.hypot(px + .5 - x, py + .5 - y) / rad
-                    if d < 1:
-                        h = lift + .55 * math.sqrt(1 - d * d) * (1 - .35 * abs(2 * k / (n - 1) - 1) ** 3)
-                        if h > high[py % S, px % S]:
-                            high[py % S, px % S], who[py % S, px % S] = h, num
-    speck = np.zeros((S, S))
-    for i in range(330):                                                                 # chopped onion and herbs: little crooked chips
-        x, y, num, a = r.random() * S, r.random() * S, r.uniform(.02, 1), r.random() * math.pi
-        w, h = r.uniform(.9, 1.9), r.uniform(.6, 1.1)
-        for dy in range(-4, 5):
-            for dx in range(-4, 5):
-                u, v = dx * math.cos(a) + dy * math.sin(a), -dx * math.sin(a) + dy * math.cos(a)
-                if abs(u) < w and abs(v) < h:
-                    speck[int(y + dy) % S, int(x + dx) % S] = num
-    return np.stack([high / high.max(), who, speck], -1)
+            x, y, a = x + math.cos(a) * 1.1, y + math.sin(a) * 1.1, a + bend
+            fat = rad * (1 - .45 * abs(2 * k / (n - 1) - 1) ** 3)
+
+            def put(px, py):
+                d = math.hypot(px + .5 - x, py + .5 - y) / fat
+                if d < 1:
+                    h = lift + .48 * math.sqrt(1 - d * d)
+                    if h > high[py % S, px % S]:
+                        high[py % S, px % S], who[py % S, px % S] = h, num
+            dab(x, y, fat, put)
+    white, green = np.zeros((S, S)), np.ones((S, S))
+    for i in range(300):                                                                 # tail fat and onion: little blunt cubes, no two alike
+        x, y, num, a, w, h = r.random() * S, r.random() * S, (i + .5) / 300, r.random() * math.pi, r.uniform(1.3, 3.0), r.uniform(1.1, 2.1)
+
+        def put(px, py):
+            u, v = px + .5 - x, py + .5 - y
+            u, v = u * math.cos(a) + v * math.sin(a), -u * math.sin(a) + v * math.cos(a)
+            if abs(u / w) ** 3 + abs(v / h) ** 3 < 1:
+                white[py % S, px % S] = max(num, .004)
+        dab(x, y, 3.2, put)
+    for i in range(280):                                                                 # parsley: flakes and bits of stalk
+        x, y, num, a = r.random() * S, r.random() * S, (i + .5) / 300, r.random() * math.pi
+        w, h, curl = (r.uniform(1.2, 2.3), r.uniform(.8, 1.4), 0) if r.random() < .75 else (r.uniform(2.4, 3.4), .62, r.uniform(-.12, .12))
+
+        def put(px, py):
+            u, v = px + .5 - x, py + .5 - y
+            u, v = u * math.cos(a) + v * math.sin(a), -u * math.sin(a) + v * math.cos(a)
+            if (u / w) ** 2 + ((v - curl * u * u) / h) ** 2 < 1:
+                green[py % S, px % S] = num
+        dab(x, y, 3.6, put)
+    return np.stack([high / high.max(), who, white, np.maximum(green, .004)], -1)
 
 
 if __name__ == '__main__':
-    picture(os.path.join(OUT, 'grains.png'), grains())
+    g = grains()
+    picture(os.path.join(OUT, 'grains.png'), g)
+    r = g[:, :, 0]                                                                       # for the light, softer. A file of its own: a phone can't look at one picture sharply and softly at once
+    picture(os.path.join(OUT, 'relief.png'), sum(np.roll(r, (y, x), (0, 1)) * (.36, .13, .03)[abs(x) + abs(y)] for x in (-1, 0, 1) for y in (-1, 0, 1)))
     make_skewer()
     f = bowl(15.5, 8.2, 1.3, 7.0)
     solid('Basin', f, (-17, -.4, -17), (17, 9, 17), .42, 900, (0, 256), (256, 256), paint_bowl(15.5, 8.2, light_wood), 5.)

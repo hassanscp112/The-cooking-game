@@ -26,6 +26,7 @@ func take(g: float) -> Mix:
 
 ## All of this falls in. `at`: where, seen from its middle; `heap`: how it lay before, or null
 func pour_in(what: Mix, at: Vector2, heap: Mound = null) -> void:
+	at = mound.own(at)
 	var c: Array = heap.mean() if heap else [what.colour(), what.fine]
 	var vol := what.volume()
 	for i in 3 if vol > 6e-5 else 1:                         # in a few lumps
@@ -37,6 +38,7 @@ func pour_in(what: Mix, at: Vector2, heap: Mound = null) -> void:
 	mix.add(what)
 	if g > 0.0:                                               # what is new lies beside the rest until somebody mixes it
 		mix.mixed = was * g / (g + what.grams() * 3.0)
+	mound.dome(0.25)
 	redraw()
 
 
@@ -55,7 +57,7 @@ func unpack(data: PackedByteArray) -> void:
 		var w: Array = bytes_to_var(data)
 		mix = Mix.from(w[0])
 		mound.unpack(w[1])
-		redraw()
+		redraw(0.0)
 
 
 ## a whole new filling, evenly spread
@@ -66,10 +68,15 @@ func fill_with(what: Mix) -> void:
 		mound.drop(Vector2.ZERO, mix.volume(), mix.colour(), mix.fine)
 		for k in 6:
 			mound.press(Vector2(cos(k * 2.4), sin(k * 2.4)) * 0.05, Vector2(-sin(k * 2.4), cos(k * 2.4)), 0.5)
-	redraw()
+	redraw(0.0)
 
 
-func redraw() -> void:
+func redraw(secs := 0.16) -> void:
 	mound.wet = mix.wet() * 0.6
 	mound.worked = mix.worked
-	mound.redraw()
+	mound.redraw(secs)
+
+
+func _process(_dt: float) -> void:
+	if kitchen and mix.grams() > 1.0:
+		mound.feel(kitchen)

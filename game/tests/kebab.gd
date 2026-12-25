@@ -555,9 +555,18 @@ func _kneading() -> void:
 	check("empty hands knead", f.job == "knead", f.job)
 	var secs := 0.0
 	f.grip = true
-	while secs < 25.0 and basin.mix.worked < 0.95:
+	await wait(0.35)
+	check("both hands are in it", f.cook.hands.all(func(h: Hand) -> bool: return h.aim.origin.distance_to(basin.global_position) < 0.16) and basin.mound._deep[0] > 0.004 and basin.mound._deep[2] > 0.004, basin.mound._deep)
+	var folds := 0
+	var folding := false
+	while secs < 25.0 and basin.mix.worked < 0.95:           # away and back, as one does it
+		f.drag += Vector2(0, (-0.12 if fmod(secs, 1.1) < 0.45 else 0.12 if fmod(secs, 1.1) < 0.9 else 0.0) / 0.45 / 60.0)
 		await get_tree().process_frame
 		secs += 1.0 / 60.0
+		if basin.mound.folding() and not folding:
+			folds += 1
+		folding = basin.mound.folding()
+	check("its edge is laid over again and again", folds >= 3, folds)
 	print("kneaded in %.1f s: mixed %.2f sticky %.2f, highest %.0f mm" % [secs, basin.mix.mixed, basin.mix.sticky(), basin.mound.peak() * 1e3])
 	check("in %.0f s it is smooth and sticky" % secs, secs > 4.0 and secs < 14.0 and basin.mix.sticky() > 0.85, [secs, basin.mix.sticky()])
 	f.grip = false
