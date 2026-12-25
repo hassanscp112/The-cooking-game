@@ -25,7 +25,8 @@ func _ready() -> void:
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
 	for c: Callable in [_falls_in, _flick, _hard, _one_big, _shake, _click_takes_it, _tips_out, _by_finger, _costs, _fries, _too_full, _sticks, _oil_stands, _pours, _told,
-			_turner_turns, _turner_pushes, _turner_lifts]:
+			_turner_turns, _turner_pushes, _turner_lifts,
+			_egg_cracks, _egg_sets, _egg_cold, _egg_turned, _egg_slides_out, _eggs_share, _egg_scrambled, _egg_beaten, _egg_dropped, _egg_nest]:
 		if only and String(c.get_method()) not in only:
 			continue
 		await _fresh()
@@ -614,3 +615,240 @@ func _turner_lifts() -> void:
 	await wait(1.4)
 	check("the blade is empty", turner.cargo.is_empty(), turner.cargo.size())
 	check("it lies in the bowl", o in k.riders(bowl), o.global_position - bowl.global_position)
+
+
+# ---------------------------------------------------------------- eggs
+
+func eggs() -> Array:
+	return k.items.filter(func(o: Item) -> bool: return o is Egg and not o.is_queued_for_deletion())
+
+
+func store_egg() -> Item:
+	for it in k.items:
+		if it is EggShell and it.shelved:
+			return it
+	return null
+
+
+func egg_in(x: float, z: float, broken := false) -> Egg:
+	var id := k.new_id()
+	fry._open_now(-1, pan.id, id, pan.global_position + Vector3(x, 0.09, z), x * 40.0, broken, k.me())
+	return k.thing(id)
+
+
+func hot(h: float, oil := 6.0) -> void:
+	fry.irons[pan.id].heat = h
+	if oil > 0.0:
+		k.get_node("Liquids").fill(pan, {oil = oil}, 20.0)
+	await wait(0.1)
+
+
+## it goes on frying, much faster than the clock
+func fry_on(secs: float) -> void:
+	var i: Skillet = fry.irons[pan.id]
+	var h := i.heat
+	for n in int(secs / 0.05):
+		fry._run_eggs(pan, i, t.speed, 0.05)
+		i.heat = h
+		i.cook(0.05, fry.sears, k, fry._show)
+	await wait(0.2)
+
+
+## looks there, and opens the egg in the hand over it
+func open_over(v: Item, high: float, far := 0.26, secs := 0.4) -> void:
+	for n in 20:
+		f.look_to(v.global_position + Vector3.UP * high)
+		await get_tree().process_frame
+	f.grip = true
+	await wait(0.5)
+	await move(Vector2(0, -far), secs)
+	await wait(0.2)
+	f.grip = false
+	await wait(0.6)
+
+
+func _egg_cracks() -> void:
+	await hot(0.6)
+	var one := store_egg()
+	check("an egg lies on top of the nest", one != null)
+	await take(one)
+	check("it is in the hand", f.hand().held == one, f.hand().held)
+	await look()
+	check("over the pan it wants to crack", f.job == "crack", f.job)
+	f.grip = true
+	await wait(0.6)
+	check("it knocked on the rim", one.cracked)
+	check("but it is still closed", eggs().is_empty())
+	f.grip = false
+	await wait(0.3)
+	check("let go, it waits in the hand with its crack", f.hand().held == one)
+	f.grip = true
+	await wait(0.1)
+	await move(Vector2(0, -0.24), 0.45)
+	await wait(0.2)
+	f.grip = false
+	await wait(0.5)
+	check("pulled down, it opens and falls into the pan", eggs().size() == 1 and t.bits.size() == 1, eggs().size())
+	check("gently: the yolk is whole", eggs().size() == 1 and not eggs()[0].broken)
+	check("the hand is empty and ready", f.hand().held == null and f.state == FlatHands.FREE, f.state)
+	check("the next egg came up in the nest", store_egg() != null)
+	await take(store_egg())
+	await open_over(pan, 0.02, 0.5, 0.03)
+	check("torn open with a jerk, the yolk breaks", eggs().size() == 2 and eggs()[1].broken, eggs().size())
+
+
+func _egg_sets() -> void:
+	await hot(0.62)
+	var e := egg_in(0, 0)
+	await wait(1.0)
+	check("it has run out flat", e.broad() > 0.038 and e.broad() < 0.065, e.broad())
+	check("still raw", e.doneness() < 0.4, e.doneness())
+	await fry_on(3.0)
+	check("its edge sets before its middle", e.edge() > e.mid + 0.2, [e.edge(), e.mid])
+	await fry_on(10.0)
+	check("after a quarter of a minute the white is set and the yolk still runs", e.doneness() > 0.75 and e.firm < 0.4, [e.doneness(), e.firm])
+	check("now it is a thing that slides", not e.wet and not t.bits[0].wet)
+	check("with some brown lace", e.brown() > 0.1 and e.brown() < 0.6, e.brown())
+	await wait(0.6)
+	check("whoever judges it sees fried egg", str(fry.eats(pan)).contains("egg_yolk"), str(fry.eats(pan)).left(180))
+	await fry_on(70.0)
+	check("forgotten, it burns", e.brown() > 0.8 and e.firm > 0.9, [e.brown(), e.firm])
+
+
+func _egg_cold() -> void:
+	await hot(0.1)
+	var e := egg_in(0, 0)
+	await wait(0.4)
+	await fry_on(20.0)
+	check("on cold iron it stays raw", e.doneness() < 0.1 and e.wet, e.doneness())
+
+
+func _egg_turned() -> void:
+	var good_ := 0
+	var broke := 0
+	for n in 5:
+		await _fresh()
+		await hot(0.6)
+		var e := egg_in(0.01 * n - 0.02, 0.0)
+		await wait(0.3)
+		await fry_on(14.0)
+		await flick(0.24, 0.16)
+		await wait(0.3)
+		good_ += int(t.bits.size() == 1 and e.turned)
+		broke += int(e.broken)
+	check("a toss turns a fried egg over", good_ >= 4, "%d of 5, %d yolks broke" % [good_, broke])
+	check("mostly the yolk stays whole", broke <= 2, broke)
+
+
+func _egg_slides_out() -> void:
+	await hot(0.6)
+	var e := egg_in(0, 0)
+	await wait(0.3)
+	await fry_on(14.0)
+	var b := thing("bowl")
+	await take(pan)
+	for n in 20:
+		f.look_to(b.global_position + Vector3.UP * 0.04)
+		await get_tree().process_frame
+	f.grip = true
+	await wait(0.2)
+	await move(Vector2(0, -0.5), 1.0)
+	await wait(1.6)
+	f.grip = false
+	await wait(0.6)
+	var d := e.global_position - b.global_position
+	check("tipped over a bowl the egg lands there in one piece", t.bits.is_empty() and Vector2(d.x, d.z).length() < 0.09, d)
+
+
+func _eggs_share() -> void:
+	await hot(0.6)
+	var all := []
+	for p: Vector2 in [Vector2(-0.01, 0.02), Vector2(0.02, 0.02), Vector2(0.0, -0.02), Vector2(0.01, 0.0)]:
+		all.append(egg_in(p.x, p.y))
+		await wait(0.4)
+	await wait(1.0)
+	var least := 1.0
+	for a in 4:
+		for b in a:
+			least = minf(least, t.bits[a].at.origin.distance_to(t.bits[b].at.origin))
+	check("four eggs on one spot make room for each other", least > 0.055, least)
+	await fry_on(16.0)
+	await wait(1.0)
+	check("all four stay four", t.bits.size() == 4 and all.all(func(e: Egg) -> bool: return not e.wet and not e.broken), t.bits.size())
+	check("and none sticks through the pan", deepest() < 0.004, deepest())
+
+
+func _egg_scrambled() -> void:
+	await hot(0.62)
+	egg_in(0, 0)
+	egg_in(0.05, 0.03)
+	await wait(0.4)
+	await take(thing("turner"))
+	await look()
+	f.grip = true
+	await wait(0.1)
+	for n in 14:
+		await move(Vector2(-0.2 if n % 2 else 0.2, 0.06 * sin(n * 1.0)), 0.3)
+	f.grip = false
+	await wait(0.6)
+	var curds := k.items.filter(func(o: Item) -> bool: return o is Curd)
+	check("stirred with the turner it is scrambled egg", eggs().is_empty() and curds.size() >= 12, "%d eggs, %d lumps" % [eggs().size(), curds.size()])
+	check("all of it in the pan", t.bits.size() == curds.size(), t.bits.size())
+	var g := 0.0
+	for c: Curd in curds:
+		g += c.white + c.yolk
+	check("nothing got lost", absf(g - 108.0) < 0.5, g)
+	await fry_on(12.0)
+	await wait(0.6)
+	check("and it gets done", str(fry.eats(pan)).contains("egg_white"), str(fry.eats(pan)).left(140))
+
+
+func _egg_beaten() -> void:
+	await hot(0.6)
+	var bowl := thing("bowl")
+	var soups: Liquids = k.get_node("Liquids")
+	for n in 2:
+		await take(store_egg())
+		await open_over(bowl, 0.05)
+	check("two eggs in a bowl are liquid", soups.brews[bowl.id].amount() > 100.0, soups.brews[bowl.id].parts)
+	await take(bowl)
+	await look()
+	f.grip = true
+	await wait(0.2)
+	await move(Vector2(0, -0.5), 0.8)
+	await wait(2.5)
+	f.grip = false
+	await wait(1.4)
+	var e: Egg = eggs()[0] if eggs().size() == 1 else null
+	check("poured into the pan they are one omelette", e != null and e.beaten > 0.9, eggs().size())
+	if e:
+		check("with all that was poured", absf(e.white + e.yolk - 108.0) < 22.0, e.white + e.yolk)
+		await fry_on(16.0)
+		check("it sets", not e.wet and e.doneness() > 0.7, e.doneness())
+
+
+func _egg_dropped() -> void:
+	await take(store_egg())
+	k.toss(f.hand(), Vector3(0, 2.0, 2.4), Vector3.ZERO)
+	await wait(1.4)
+	check("a thrown egg breaks and lies there open", eggs().size() == 1 and eggs()[0].broken, eggs().size())
+	await wait(16.5)
+	check("for a while", eggs().is_empty(), eggs().size())
+
+
+func _egg_nest() -> void:
+	var nest := fry.stores[0]
+	var one := store_egg()
+	await take(one)
+	await wait(0.8)
+	var next := store_egg()
+	check("the next one is there", next != null and next != one)
+	for n in 20:
+		f.look_to(nest.crate.global_position + Vector3.UP * 0.05)
+		await get_tree().process_frame
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	await wait(2.2)
+	var n := k.items.filter(func(o: Item) -> bool: return o is EggShell).size()
+	check("laid back, it is gone into the heap", n == 1, n)
