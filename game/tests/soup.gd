@@ -435,6 +435,7 @@ func _own_pieces() -> void:
 	check("where they lie in the soup", there.all(func(i: int) -> bool: return k.thing(i).global_position.distance_to(bowl.global_position) < 0.11), there.map(func(i: int) -> Vector3: return k.thing(i).global_position - bowl.global_position))
 	check("whoever eats it tastes carrot", l.taste(bowl).pieces.get("carrot", 0) == up.size() and l.taste(bowl).parts.has("carrot"), l.taste(bowl))
 	k.release(k.flat.hand())
+	OnTable.ladle(k)                                         # out of the way: let go of here it may fall across the bowl
 	await wait(0.4)
 	# carried, the pieces go along
 	await pick(bowl, Vector3(0, 0.04, 0))

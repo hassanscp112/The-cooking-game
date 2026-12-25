@@ -284,6 +284,8 @@ func _do(c: String) -> void:
 			main.set_process(true)
 			main.kitchen.my_cook().camera.make_current()
 			main.view.use_camera(main.kitchen.my_cook().camera)
+		"hands":                                            # hands NAME (left): the hand of this moment, from the cook's eyes and from both sides
+			await HandShots.take(main, out.path_join(w[1] + ".png"), ["eyes", "left", "right"], int(w.size() > 2))
 		"shot":
 			RenderingServer.render_loop_enabled = true
 			for i in 2:
