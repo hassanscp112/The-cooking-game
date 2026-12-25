@@ -204,6 +204,7 @@ func _room(piece: String, to: Transform3D) -> Dictionary:
 	var taken: Array[Vector3] = []
 	var moved := {}
 	var all := in_the_way(piece, to).filter(func(it: Item) -> bool: return it.mass <= HEAVY and not it.shelved)
+	var own: Array = haul(piece).cargo + (up[piece].shelved.keys() if up.has(piece) else [])      # it stands over the bowl that is in its way: its eggs are not the bowl's
 	for it: Item in all.duplicate():                         # a glass stands on its tray: that one goes, with all the glasses
 		for o in kitchen.items:
 			if not o in all and not o is Haul and not o.shelved and o.holders.is_empty() and o.inside == null and o.mass <= HEAVY and o.global_position.y <= it.global_position.y + 0.001 \
@@ -211,6 +212,7 @@ func _room(piece: String, to: Transform3D) -> Dictionary:
 				all.append(o)
 	for it in all:
 		var with := kitchen.riders(it)                       # what stands on a tray stays on it
+		with.assign(with.filter(func(o: Item) -> bool: return not o.shelved and not o in own))
 		if all.any(func(o: Item) -> bool: return o != it and it in kitchen.riders(o)):
 			continue
 		var free := free_place(it, it.global_transform, piece, to, taken, with)

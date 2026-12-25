@@ -1,4 +1,5 @@
 extends "res://tests/pan_play.gd"
+const Lifts := preload("res://input/jobs/z_station.gd")
 ## Like pan_play.tscn, with a few words more for stations that are carried (moves/):
 ##   sta NAME (goes to a station and looks at a side where a hand can lift it), lift NAME (and lifts it), before NAME X Z DEGREES (stands there, looking that way),
 ##   piece NAME, take NAME (the same for a fire, the tray, ... on the cart's table), look X Z (looks there on the table),
@@ -46,7 +47,7 @@ func _do(c: String) -> void:
 			await get_tree().create_timer(0.7).timeout
 			k.flat.grip = false
 			await get_tree().create_timer(0.5).timeout
-			print("LIFTED ", w[1], " ", Moves.at(k).cart.haul(w[1]).holders.size())
+			print("LIFTED ", w[1], " ", Moves.at(k).cart.haul(w[1]).holders.size(), " ", k.flat.hand().held)
 		"look":
 			k.flat.look_to(Vector3(float(w[1]), Kitchen.TOP + 0.04, float(w[2])))
 			await get_tree().create_timer(1.0).timeout
@@ -71,6 +72,7 @@ func _side_of(s: String) -> void:
 	var me := k.my_cook()
 	me.place = Vector2(clampf(at.origin.x, -1.3, 1.3), -1.12)
 	me.yaw = me.table_yaw()
+	await get_tree().create_timer(0.4).timeout               # until the head has come along, or what it looks at slides away
 	var all := OnCart.outline(l)
 	if not l.has("round"):
 		for i in 4:
@@ -82,7 +84,7 @@ func _side_of(s: String) -> void:
 				k.flat.look_to(Vector3(p.x, at.origin.y + l.high * h, p.z))
 				for n in 3:
 					await get_tree().process_frame
-				if k.flat.job == "lift" and Moves.at(k).cart.of(k.flat._hit.collider) == s:
+				if k.flat._job is Lifts and Moves.at(k).cart.of(k.flat._hit.collider) == s:
 					return
 	print("NO SIDE ", s)
 

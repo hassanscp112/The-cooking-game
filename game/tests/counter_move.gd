@@ -8,7 +8,7 @@ var o: OnCart
 
 func tests() -> Array[Callable]:
 	o = Moves.at(k).cart
-	return [_there, _by_hand, _full_ones, _every, _makes_room, _not_there, _nearest, _change, _glasses, _far_away, _packed]
+	return [_there, _by_hand, _full_ones, _every, _makes_room, _not_there, _nearest, _over_bowls, _change, _glasses, _far_away, _packed]
 
 
 func _there() -> void:
@@ -255,6 +255,28 @@ func _nearest() -> void:
 			k.release(c.hands[1])
 			k.release(c.hands[0])
 	o.unpack({})
+
+
+## Bowls step aside for the nest with the egg, and none takes the egg along that hovers over it
+func _over_bowls() -> void:
+	for p: Vector2 in [Vector2(0.97, 0.10), Vector2(1.01, 0.30), Vector2(1.15, 0.30), Vector2(1.05, 0.38)]:
+		var was := about("eggs")
+		await side_of("eggs")
+		await hold(0.7)
+		await wait(0.4)
+		var h := o.haul("eggs")
+		c.place.x = clampf(p.x, -1.3, 1.3)
+		await look_at_table(p - h._apart)
+		await wait(1.0)
+		var to := h.on_ground(h.global_transform)
+		var way := o.in_the_way("eggs", to).map(func(it: Item) -> String: return it.kind)
+		await click()
+		await wait(1.0)
+		check("the nest at %s, in its way %s" % [to.origin.snappedf(0.01), way], h.holders.is_empty() and not was.is_empty(), h.fits)
+		check("  its egg stays in it", off_by("eggs", was)[0] < 0.01, off_by("eggs", was))
+		_free_hands()
+		o.unpack({})
+		await wait(0.3)
 
 
 ## the tea tray makes room with all its glasses on it
