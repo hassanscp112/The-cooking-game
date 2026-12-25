@@ -20,12 +20,13 @@ var held: Item
 var grip := Transform3D()        # this hand's place in the held thing's space
 var use := Transform3D()         # the grip it is shifting to, or has
 var mood := "rest"               # what empty fingers do, one of MOODS
+var steers := false              # a real hand moves this one (a VR controller): then it doesn't turn round a handle by itself
 var push := 0.0                  # 0..1 how firmly it leans on something
 var reach_to: Item               # the thing it is about to take, so the fingers open to fit
 var near := 0.0                  # 0..1 how nearly it is there: the fingers close with it
 var fingers: Fingers
 var shown := Transform3D()
-var steers := false              # a real hand moves this one (a VR controller): then it doesn't turn round a handle by itself
+var elbow := Vector3.ZERO       # where its arm bends, in the world
 
 var _model: Node3D
 var _sk: Skeleton3D
@@ -462,6 +463,7 @@ func _arm() -> void:
 	_sk.set_bone_pose_rotation(_palm, back)
 	_sk.set_bone_pose_position(_palm, back * Vector3(0, 0, -0.024))
 	var e := WRIST + d * FORE
+	elbow = shown * e
 	var s: Vector3 = inv * cook.shoulder(side)
 	var up := (back * (s - e)).normalized()
 	var a2 := Vector3.BACK.angle_to(up)
