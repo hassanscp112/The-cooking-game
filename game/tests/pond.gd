@@ -189,6 +189,13 @@ func _do(c: String) -> void:
 		"untill":                                           # until this second of the clock
 			while Time.get_unix_time_from_system() < float(w[1]):
 				await get_tree().process_frame
+		"hang":                                             # hang SIZE: such a fish hangs on the line, as if it had just been pulled out
+			var r := part.rods[nr]
+			r.fish_at = r.line.end
+			part.tell("lift", [r.id, main.kitchen.new_id(), int(w[1]), r.line.at[FishLine.N - 1], Vector3.ZERO])
+		"dbg":
+			var r := part.rods[nr]
+			print("STEP DBG cook %.2v yaw %.2f rod %.2v tip %.2v fish %.2v over %.2v long %.2f up %.2f side %.2f" % [main.kitchen.my_cook().place, main.kitchen.my_cook().yaw, r.global_position, r.line.at[0], r.line.at[FishLine.N - 1], r.over, r.line.long, f._job._up if f._job and "_up" in f._job else -1.0, f._job._side if f._job and "_side" in f._job else -1.0])
 		"pond":
 			var out := "POND"
 			for r in part.rods:

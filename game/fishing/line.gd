@@ -9,6 +9,7 @@ static var _ribbon: ArrayMesh
 var at := PackedVector3Array()           # first the tip, last the end
 var long := 0.7                          # metres of it that are out
 var end_w := 0.12                        # how easily the string moves its end: a hood 0.12, a fish 0.02
+var calm := 0.9                          # how soon it stops swinging
 var led := false                         # the end is where `end` says, not where it falls to
 var end := Vector3.ZERO
 var _was := PackedVector3Array()
@@ -64,7 +65,7 @@ func speed() -> Vector3:
 ## one drawn frame. `water`: the height nothing sinks below out there, `floor_y` the same right under the tip
 func step(dt: float, tip: Vector3, low: float) -> void:
 	var h := clampf(dt, 0.004, 0.034)
-	var k := h / _h * exp(-0.9 * h)
+	var k := h / _h * exp(-calm * h)
 	_h = h
 	if tip.distance_to(at[0]) > 3.0:                         # it was somewhere else a moment ago
 		lay(tip)

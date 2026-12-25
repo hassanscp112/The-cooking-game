@@ -36,6 +36,8 @@ var helper: Cook                 # and who that is
 var pulled := true               # a cook is pulling at it right now, it doesn't only come back up by itself
 var up_for := 0.0                # seconds a fish has been hanging there
 
+var over := Vector3.INF          # the bucket the cook looks at: the fish waits right above it
+
 var _bend := Vector3.ZERO        # how far the tip is off the straight line, in the world
 var _bend_v := Vector3.ZERO
 var _stiff := Vector3.INF        # where the tip would be if it were an iron bar
@@ -465,7 +467,8 @@ func _carry_fish(dt: float) -> void:
 				fishing.put_in(c, _into)
 		return
 	line.led = false
-	line.long = move_toward(line.long, NEAR, dt * 1.4)
+	line.calm = 0.9 if over == Vector3.INF else 5.0
+	line.long = move_toward(line.long, NEAR if over == Vector3.INF else clampf(line.at[0].y - over.y - catch.long - 0.10, NEAR, 2.8), dt * (1.4 if over == Vector3.INF else 3.0))
 	catch.wriggle(line, dt)
 	_hit = maxf(0.0, _hit - dt)
 	var v := line.speed()
@@ -487,6 +490,7 @@ func drop(where: Vector3, into: Item) -> void:
 
 
 func on_drop(from: Vector3, where: Vector3, into: Item) -> void:
+	over = Vector3.INF
 	_from = from
 	_down = where
 	_into = into
@@ -496,6 +500,8 @@ func on_drop(from: Vector3, where: Vector3, into: Item) -> void:
 
 ## the fish is off the line
 func on_loose(v: Vector3) -> void:
+	over = Vector3.INF
+	line.calm = 0.9
 	var c := catch
 	catch = null
 	_way = 0.0

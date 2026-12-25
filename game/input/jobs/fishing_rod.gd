@@ -74,12 +74,19 @@ func hover(dt: float) -> Variant:
 	if rod == null:
 		return null
 	rod.pulled = false
+	if rod.state != FishingRod.UP:
+		_drop = []
 	var rest: float = REST[rod.state]
 	if _swing > 0.0:
 		_throwing(dt)
 	else:
 		_up = move_toward(_up, rest, dt * (3.4 if _up > rest else 2.0))
 	var to := 0.0
+	rod.over = _drop[0] if rod.state == FishingRod.UP and _drop and _drop[1] else Vector3.INF
+	if rod.over != Vector3.INF:                              # the fish waits right above the bucket, where you see it
+		to = _off(rod.over)
+		var far := Vector2(rod.over.x, rod.over.z).distance_to(f.cook.place)
+		_up = move_toward(_up, acos(clampf((far - 0.40) / FishingRod.LONG, 0.2, 0.96)), dt * 3.0)
 	if rod.state in [FishingRod.WATER, FishingRod.FISH, FishingRod.FLY]:      # its tip stays over the line, as far as your arms go
 		to = _off(rod.line.end)
 	_side = move_toward(_side, clampf(to, -LEANS, LEANS), dt * 2.2)
