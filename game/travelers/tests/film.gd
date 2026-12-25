@@ -4,6 +4,7 @@ extends Node
 ## EVERY: one picture for so many frames (0: only `shot NAME`). Without cam it is seen through the cook's eyes.
 ## come [N]        N travelers come          until STATE     waits for the first one to get there
 ## soup HEAT [..]  a bowl on the counter: heat, salt, burnt          food        a bowl with an onion and a walnut
+## thing KIND [X Z] glass, tray, plate, skewer or something real like loaf_1, on the counter       tray [N]  a cook brings N glasses over
 ## bring           the cook carries the bowl over                   say FACE    only the face
 ## who NAME        the next ones look like this        seat / counter   one more, already on its seat, or two steps from the counter
 ## row X Z GAP YAW NAME ...   these stand side by side   arc R FROM TO NAME ...   or round the fire     each FACE FACE ...   and one after the other says this
@@ -163,6 +164,14 @@ func _do(c: String) -> void:
 						it.global_transform = Transform3D(Basis(), Vector3(0.30, 1.03, 0.47))
 						it.reset_physics_interpolation()
 						break
+		"thing":
+			var at := Vector3(float(w[2]) if w.size() > 2 else 0.30, 1.008, float(w[3]) if w.size() > 3 else 0.47)
+			var real := main.kitchen.items.filter(func(it: Item) -> bool: return it.kind == w[1])
+			if real:
+				real[0].global_transform = Transform3D(Basis(), at)
+				real[0].reset_physics_interpolation()
+			else:
+				_tea(Stand.add(main.kitchen, w[1], at))
 		"bring":
 			var t := first()
 			var h := me.hands[0]
@@ -227,6 +236,19 @@ func _do(c: String) -> void:
 				for t: Traveler in g.who.values():
 					t.frame(1.0 / 60.0)
 			print("COST ", g.who.size(), " travelers: ", (Time.get_ticks_usec() - from) / 200000.0, " ms a frame")
+
+
+const Stand := preload("res://travelers/tests/things.gd")
+
+
+func _tea(it: Item) -> void:
+	if it.kind != "glass":
+		return
+	var real: Node = main.kitchen.get_node_or_null("Liquids")
+	if real == soup:
+		soup.dish[it.id] = {amount = 0.8, heat = 0.6, parts = {tea = 0.9, sugar = 0.1}}
+	else:
+		real.brews[it.id] = Brew.new({"broth": Hollow.of(it).room * 0.8}, 70.0)
 
 
 func _keep(path: String) -> void:
