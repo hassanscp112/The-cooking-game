@@ -98,6 +98,10 @@ func _do(c: String) -> void:
 			print("WHO ", " ".join(main.kitchen.items.map(func(i: Item) -> String: return "%s:%d:%.1f" % [i.kind, i.boss % 1000, minf(i.quiet, 9.9)])))
 		"bench":
 			await _bench()
+		"hide":                                             # hide NAME: a part of the kitchen, or every thing of a kind, to see what it costs
+			var part := main.kitchen.get_node_or_null(w[1])
+			for it: Node3D in [part] if part else main.kitchen.items.filter(func(i: Item) -> bool: return i.kind == w[1]):
+				it.visible = false
 		"look":                                             # look 1: the other picture
 			main.view.choose(int(w[1]), false)
 		"check":
