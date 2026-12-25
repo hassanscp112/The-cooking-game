@@ -3,7 +3,7 @@ extends "res://tests/tools.gd"
 
 
 func _all() -> Array:
-	return [_burst_and_crush, _held_it_cuts, _swept_up_whole, _crush_by_finger]
+	return [_burst_and_crush, _held_it_cuts, _swept_up_whole, _crush_by_finger, _leaves_fall_apart, _leaves_by_finger]
 
 
 func _garlic() -> Food:
@@ -100,4 +100,69 @@ func _crush_by_finger() -> void:
 	await tap(all[0].global_position)
 	await wait(1.8)
 	check("and the next one crushes them", all.all(func(o: Food) -> bool: return not o.smashes()), all.map(func(o: Food) -> int: return o.ops.size()))
+	f.by_finger = false
+
+
+func _bunch(kind: String) -> Food:
+	_room()
+	return k.make(kind, k.new_id(), Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-0.40, Kitchen.TOP + 0.045, -0.47))) as Food
+
+
+func _litres(all: Array) -> float:
+	return all.reduce(func(sum: float, o: Food) -> float: return sum + o.volume(), 0.0)
+
+
+## a bunch doesn't become slices: what is cut off falls into a loose heap of strips, which holding on makes finer and finer
+func _leaves_fall_apart() -> void:
+	for kind: String in ["spinach", "parsley"]:
+		var b := _bunch(kind)
+		await wait(0.4)
+		var much := b.volume()
+		if f.state != FlatHands.CARRY:
+			await click(tool("knife").global_position)
+			await wait(0.8)
+		await look(Vector3(-0.51, Kitchen.TOP + 0.03, -0.47))
+		f.grip = true
+		await wait(0.35)
+		await swipe(-0.44, 2.4)
+		f.grip = false
+		await wait(0.8)
+		k.get_node("Cuts").mincer.finish()
+		var all := _all_of(b.id)
+		check(kind + ": one swipe takes the whole bunch apart", all.size() >= 5 and all.all(func(o: Food) -> bool: return o.dice != null), all.map(func(o: Food) -> int: return o.dice.chips.size() if o.dice else 0))
+		check(kind + ": nothing of it is lost", absf(_litres(all) / much - 1.0) < 0.03, _litres(all) / much)
+		check(kind + ": it lies low on the board", all.all(func(o: Food) -> bool: return o.top() < Kitchen.TOP + 0.09 and o.low() > Kitchen.TOP + 0.01 and o.linear_velocity.length() < 0.05), all.map(func(o: Food) -> float: return snappedf(o.top() - Kitchen.TOP, 0.001)))
+		var many: int = all.reduce(func(sum: int, o: Food) -> int: return sum + o.dice.chips.size(), 0)
+		await look(Vector3(-0.40, Kitchen.TOP + 0.03, -0.47))
+		f.grip = true
+		await wait(0.35)
+		for i in 6:
+			await swipe(-0.2 if i % 2 else 0.2, 0.5)
+		f.grip = false
+		await wait(0.8)
+		k.get_node("Cuts").mincer.finish()
+		all = _all_of(b.id)
+		var now: int = all.reduce(func(sum: int, o: Food) -> int: return sum + o.dice.chips.size(), 0)
+		check(kind + ": holding on makes it finer", now > many * 2, [many, now])
+		check(kind + ": it is still all there", absf(_litres(all) / much - 1.0) < 0.03, _litres(all) / much)
+		for o: Food in all:
+			k.vanish(o)
+		await wait(0.2)
+
+
+func _leaves_by_finger() -> void:
+	f.by_finger = true
+	f.at = f.view_size * 0.5
+	var b := _bunch("parsley")
+	await wait(0.4)
+	await tap(tool("knife").global_position)
+	await wait(0.8)
+	await look(Vector3(-0.51, Kitchen.TOP + 0.03, -0.47))
+	f.grip = true
+	await wait(0.35)
+	await swipe(-0.44, 2.4)
+	f.grip = false
+	await wait(0.8)
+	var all := _all_of(b.id)
+	check("a finger does the same", all.size() >= 5 and all.all(func(o: Food) -> bool: return o.dice != null), all.size())
 	f.by_finger = false
