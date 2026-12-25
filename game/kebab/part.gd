@@ -19,7 +19,7 @@ var cards := {
 		grips = [{bar = Vector3(0, 0, 0.052), to = Vector3(0, 0, -0.022), r = 0.009, back = Vector3(0, 1, 0), diag = 14.0, any = true}], carry = Vector3(28, 0, 0)},
 	charcoal = {model = "Coal_Basket", file = FILE, own = "res://kebab/plain.gd", paint = PAINT, mass = 1.1, sound = "wood", tint = Color.WHITE, heap = true,
 		solid = [{can = 0.0, to_y = 0.124, r = 0.103}], grips = [{rim = 0.103, y = 0.118}]},
-	brand = {model = "Brand", file = FILE, own = "res://kebab/brand.gd", paint = PAINT, mass = 0.25, sound = "wood", tint = Color.WHITE,
+	brand = {turns = true, model = "Brand", file = FILE, own = "res://kebab/brand.gd", paint = PAINT, mass = 0.25, sound = "wood", tint = Color.WHITE,
 		solid = [{bar = Vector3(0, 0, -0.25), to = Vector3(0, 0, 0.20), r = 0.013}], grips = [{bar = Vector3(0, 0, 0.17), to = Vector3(0, 0, 0.06), r = 0.013, back = Vector3(0, 1, 0), diag = 30.0, any = true}], carry = Vector3(38, 0, 0)},
 	water_bowl = {model = "Water_Bowl", file = FILE, own = "res://kebab/plain.gd", paint = PAINT, mass = 0.5, sound = "wood", tint = Color.WHITE,
 		solid = [{wall = [[0.040, 0.010], [0.064, 0.025], [0.077, 0.052]], thick = 0.009, floor = 0.010}], grips = [{rim = 0.082, y = 0.040}]},

@@ -278,8 +278,8 @@ func grabs() -> Item:
 	if not _take or not is_instance_valid(_b) or not _b.holders.is_empty():
 		return null
 	for p in f.cook.kitchen.parts:
-		if p.has_method("handful"):
-			var some: Item = p.handful(_b, _began)
+		if p.has_method("round_up"):
+			var some: Item = p.round_up(_b, _began)
 			if some:
 				return some
 	return _b

@@ -23,6 +23,9 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Jump | Space | the arrow, lower right |
 | Throw what you hold | aim far away and click; the dot grows when it will land in a pot or a friend's hands | tap there |
 | Catch | an empty hand does it by itself | the same |
+| Take a handful of minced meat | click on the meat in the basin with an empty hand. With the ball in your hand press on the meat again for more. The basin itself is taken by its rim | tap the meat |
+| Smash a burger | the smashing iron over a ball on the plate or in the pan, hold and pull down. The faster, the more lace | hold on it and pull down |
+| Pile food up | hold any food over any other food and click. A click on a finished pile (a bun on top) takes all of it, holding takes it apart from the top | tap |
 | Feed or stroke a horse | hold a carrot or bread out to its mouth; with an empty hand hold and move over it | the same |
 | Shove a friend | aim at them with an empty hand and click | tap them |
 | Pet the kitten | aim at it with an empty hand, click or hold and move | tap it, or hold and move |
@@ -52,6 +55,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `stations/` the bodies and lanterns of the four side stations: `stations.gd`, and what the parts that work there may count on in its `README.md`.
 - `cat/` the camp's kitten, always on the counter beside whoever petted or fed it last. `cat.gd` decides (only the host) and feels (every device for itself), `kitten.gd` is its body and how it gets from one pose to the next, `cat_paths.gd` where on the counter it can sit and walk. New meat or fish: a word of its name in `LIKES`. It never has a living face: where one would be it is black with white lines, like in the travelers' hoods (`assets/cat/faces.png`, drawn by `../tools/cats/faces.py`).
 - `tea/` Iraqi tea: `tea.gd` the coals, the leaves, the sugar and the teapot that boils over, `glass_look.gd` the tea in one glass (strong at the bottom, weak on top, foam from a high pour). Hands: `input/jobs/tea_pour.gd`, `input/row.gd` goes from glass to glass.
+- `burger/` smash burgers and piles of anything on anything, see `burger/README.md`.
 - `strew/` whatever is dry and trickles: salt, sugar, leaves, spices. What a card or a part must say for it is written at the top of `strew.gd`.
 - `core/net.gd` finding and joining: the same Wi-Fi and the internet at once. `core/doors.gd` makes one network of both, `core/far.gd` is Epic's service. `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
 - `horse/` our horse and the ones that travelers bring, see `../tools/horse/README.md`.
@@ -75,6 +79,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 7000 to 34999 | new things, 7000 for each of the four players |
 | 35000 | tea |
 | 36000 | kebab |
+| 36100 | the iron plate and the smashing iron |
 | 37000 | pan and eggs |
 | 38000 to 38799 | rice and dolma |
 | 38800 | seafood |
@@ -104,7 +109,8 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | -0.06 to 0.12 | -0.7 to -0.5 | a bowl, in front of the pot |
 | 0.64 to 0.81 | -0.4 to -0.2 | the bowl of walnuts, between pan and crates |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
-| 0.70 to 1.50 | -0.72 to -0.25 | the manqal. The four big crates stand in the pantry |
+| 0.70 to 1.50 | -0.72 to -0.25 | the manqal, and over its left half the iron plate for burgers. The four big crates stand in the pantry |
+| 0.37 to 0.47 | -0.70 to -0.61 | the bowl of sumac |
 | -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
 | 1.26 at the start | -0.03 | the kitten. It has no place of its own: it sits wherever it is free, hides nothing and makes room, so don't plan round it |
 | -0.85 to 0.80 | 0.38 to 0.72 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their slips and coins |
@@ -148,6 +154,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     tests/hands_sheet.sh check                               # every tool in the hand, every frame: no arm in a table, no twisted wrist, no jump. `check "fan rod"` only these
     tests/hands_sheet.sh OUT_DIR "fan rod"                   # the same as pictures: from the cook's eyes and from both sides. Also "walk fan" and "left fan"
     godot res://tests/fist.tscn -- OUT.png                   # the fist round every thickness, both hands
+    godot --headless --fixed-fps 60 res://tests/burger.tscn  # smashing, frying, melting, piles that sway and fall, buns, what travelers say
+    tests/burger_two.sh                                      # three players: one smashes, one carries and shakes a pile, one comes late
     tests/day_two.sh                                         # two players have the same hour
     tests/fun_two.sh                                         # two players throw to each other, shove and jump
     godot --headless --fixed-fps 60 res://tests/bigpot.tscn  # the big pot: stirring with both hands, by finger, with friends, filling bowls from it
