@@ -72,7 +72,7 @@ func _gather(first: Food) -> Array[Food]:
 		i += 1
 		for it in f.cook.kitchen.items:
 			var o := it as Food
-			if o and not o in out and h.loose(o) and h.slice(o) and absf(o.global_position.y - first.global_position.y) < 0.05 \
+			if o and not o in out and (h.loose(o) and h.slice(o) or o.root == first.root and h.stub(o)) and absf(o.global_position.y - first.global_position.y) < 0.05 \
 					and Vector2(o.global_position.x - a.global_position.x, o.global_position.z - a.global_position.z).length() < AROUND + o.reach() * 0.3 \
 					and f.cook.kitchen.vessel_at(o.global_position, o) == null:
 				out.append(o)
