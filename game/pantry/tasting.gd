@@ -1,14 +1,18 @@
 class_name Tasting
 extends Node
-## Tasting from the wooden spoon. What the food is like, you read in your own dark hood that looks back at you out of the spoon: no words, no numbers.
-## Your friends see it in your hood. The motion is input/jobs/taste_spoon.gd, what a dish tastes of is cooking/dish.gd.
+## Tasting from the wooden spoon. The steam of the sip draws what the food is like: small white pictures of what is missing or too much
+## (savour.gd), no words, no numbers. Everybody sees them, and your friends see your face in your hood. No face in the spoon: Hassan found it
+## creepy. The motion is input/jobs/taste_spoon.gd, what a dish tastes of is cooking/dish.gd.
 
-const LASTS := 2.1               # seconds the face stays
+const LASTS := 2.7               # seconds the pictures stay
+const FORMS := 0.5               # and until they stand there
+const DOT := 0.0040              # metres
+const FIELD := Vector2(36, 30)   # dots of steam
 const HOLLOW := Vector3(0, 0.0125, -0.1145)       # the middle of what is in the spoon, on the spoon
 const WIDE := Vector2(0.044, 0.060)
 
 var kitchen: Kitchen
-var _spoons := {}                # number of the spoon -> {mesh, mat, word, left, seen, lit, seat}
+var _spoons := {}                # number of the spoon -> {mesh, mat, steam, fog, wisp, word, left, t, full}
 var _hoods := {}                 # who -> {face, left}
 
 
@@ -61,11 +65,11 @@ func scoop(spoon: Item, who: Cook, colour: Color) -> void:
 		_say_scoop.rpc(spoon.id, colour)
 
 
-## and here is what the cook thinks of it. "" puts the spoon away
-func tell(spoon: Item, who: Cook, word: String) -> void:
-	_tell(spoon.id, who.peer, word)
+## and here is what the cook thinks of it: the face in the hood, and what the steam draws. "" puts the spoon away
+func tell(spoon: Item, who: Cook, word: String, pictures := PackedStringArray()) -> void:
+	_tell(spoon.id, who.peer, word, pictures)
 	if kitchen.linked() and multiplayer.get_peers():
-		_say_tell.rpc(spoon.id, word)
+		_say_tell.rpc(spoon.id, word, pictures)
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
@@ -74,9 +78,9 @@ func _say_scoop(id: int, colour: Color) -> void:
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
-func _say_tell(id: int, word: String) -> void:
-	if word == "" or word in Face.FACES:
-		_tell(id, multiplayer.get_remote_sender_id(), word)
+func _say_tell(id: int, word: String, pictures: PackedStringArray) -> void:
+	if (word == "" or word in Face.FACES) and pictures.size() <= 2:
+		_tell(id, multiplayer.get_remote_sender_id(), word, pictures)
 
 
 func _scoop(id: int, who: int, colour: Color) -> void:
@@ -89,10 +93,6 @@ func _scoop(id: int, who: int, colour: Color) -> void:
 		q.orientation = PlaneMesh.FACE_Y
 		var m := ShaderMaterial.new()
 		m.shader = preload("res://pantry/spoon.gdshader")
-		m.set_shader_parameter("hoods", preload("res://pantry/art/hoods.png"))
-		var faces: Texture2D = load("res://assets/travelers/faces.png")
-		m.set_shader_parameter("faces", faces)
-		m.set_shader_parameter("sheet", Vector2(2, roundi(faces.get_height() / (faces.get_width() * 0.5))))
 		m.set_shader_parameter("size", WIDE)
 		var n := MeshInstance3D.new()
 		n.mesh = q
@@ -100,20 +100,53 @@ func _scoop(id: int, who: int, colour: Color) -> void:
 		n.position = HOLLOW
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		it.add_child(n)
-		_spoons[id] = {mesh = n, mat = m}
+		var g := QuadMesh.new()
+		g.size = FIELD * DOT
+		var fog := ShaderMaterial.new()
+		fog.shader = preload("res://pantry/savour.gdshader")
+		fog.set_shader_parameter("sheet", Savour.sheet())
+		fog.set_shader_parameter("lines", float(Savour.PICTURES.size()))
+		fog.set_shader_parameter("field", FIELD)
+		var wisp := ShaderMaterial.new()
+		wisp.shader = preload("res://pantry/wisp.gdshader")
+		wisp.set_shader_parameter("field", FIELD)
+		var st := MeshInstance3D.new()
+		st.mesh = g
+		st.material_override = fog
+		var th := MeshInstance3D.new()
+		th.mesh = g
+		th.material_override = wisp
+		th.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		st.add_child(th)
+		st.top_level = true                                  # it rises straight up, however the spoon is held
+		st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		it.add_child(st)
+		_spoons[id] = {mesh = n, mat = m, steam = st, fog = fog, wisp = wisp}
 	var s: Dictionary = _spoons[id]
-	s.merge({word = "", left = 0.0, seen = 0.0, lit = 0.0, t = 0.0}, true)
+	s.merge({word = "", pictures = PackedStringArray(), left = 0.0, full = 1.0, t = 0.0, lean = Vector3.ZERO}, true)
 	s.mesh.visible = true
+	s.steam.visible = false
 	s.mat.set_shader_parameter("colour", Color(colour.r, colour.g, colour.b))
-	s.mat.set_shader_parameter("seat", float(kitchen.cooks[who].seat % 4))
-	s.mat.set_shader_parameter("seen", 0.0)
-	s.mat.set_shader_parameter("lit", 0.0)
+	s.mat.set_shader_parameter("full", 1.0)
 
 
-func _tell(id: int, who: int, word: String) -> void:
+## half of it is sipped away
+func sip(spoon: Item) -> void:
+	if _spoons.has(spoon.id):
+		_spoons[spoon.id].full = 0.62
+
+
+func _tell(id: int, who: int, word: String, pictures: PackedStringArray) -> void:
 	if _spoons.has(id):
-		_spoons[id].word = word
-		_spoons[id].left = LASTS if word else 0.0
+		var s: Dictionary = _spoons[id]
+		s.word = word
+		s.pictures = pictures
+		s.left = LASTS if word else 0.0
+		s.t = 0.0
+		s.full = minf(s.full, 0.62)
+		s.lean = Vector3.ZERO
+		s.steam.visible = pictures.size() > 0
+		s.fog.set_shader_parameter("which", Vector2(Savour.line(pictures[0]) if pictures else -1, Savour.line(pictures[1]) if pictures.size() > 1 else -1))
 	var c: Cook = kitchen.cooks.get(who)
 	if c == null or c.local or c.runner == null or not c.runner is Runner:
 		return
@@ -149,24 +182,21 @@ func _process(dt: float) -> void:
 			continue
 		s.t += dt
 		s.left -= dt
-		var face: bool = s.word != "" and s.left > 0.0
-		s.seen = move_toward(s.seen, 1.0 if s.word else 0.0, dt * 6.0)
-		s.lit = move_toward(s.lit, 1.0 if face and s.seen > 0.6 else 0.0, dt * (8.0 if face else 4.0))
-		if s.word and s.left <= -0.25 or s.word == "" and s.t > 6.0:
+		if s.word and s.left <= -0.35 or s.word == "" and s.t > 6.0:
 			s.mesh.visible = false
+			s.steam.visible = false
 			continue
-		s.mat.set_shader_parameter("seen", s.seen if s.left > 0.0 else 1.0 + s.left * 4.0)
-		s.mat.set_shader_parameter("lit", s.lit)
-		if s.word:
-			s.mat.set_shader_parameter("which", Vector2(int(s.t / Face.BEAT[s.word]) % 2, Face.FACES.find(s.word)))
-		var eye := get_viewport().get_camera_3d()
-		if eye:
-			var u: Vector3 = s.mesh.global_basis.orthonormalized().inverse() * eye.global_basis.y
-			var flat := Vector2(u.x, u.z)
-			if flat.length() > 0.05:
-				s.mat.set_shader_parameter("up", flat.normalized())
+		s.mat.set_shader_parameter("full", s.full)
+		if s.steam.visible:
+			var foot: Vector3 = s.mesh.get_global_transform_interpolated().origin
+			s.lean = foot if s.lean == Vector3.ZERO else s.lean.lerp(foot, 1.0 - exp(-dt * 14.0))      # it lags a little behind the spoon
+			s.steam.global_position = s.lean + Vector3.UP * (FIELD.y * DOT * 0.5 + 0.002)
+			for m: ShaderMaterial in [s.fog, s.wisp]:
+				m.set_shader_parameter("t", s.t)
+				m.set_shader_parameter("gone", clampf(-s.left / 0.35, 0.0, 1.0))
+			s.fog.set_shader_parameter("here", smoothstep(0.15, 0.15 + FORMS, s.t))
 
 
-## true while the face is still in the spoon
+## true while the pictures are still there
 func looking(spoon: Item) -> bool:
 	return _spoons.has(spoon.id) and _spoons[spoon.id].left > 0.0

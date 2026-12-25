@@ -104,6 +104,11 @@ func grip_for(side: float, near: Vector3, arm: Vector3) -> Transform3D:
 	return Grips.best(card, side, near, arm)
 
 
+## how its handle is turned right now, if that moves: a bucket's does
+func handle_turn() -> Transform3D:
+	return Transform3D()
+
+
 ## about the middle of it, in its own space
 func shapes_middle() -> Vector3:
 	return skin.mesh.get_aabb().get_center() if skin.mesh else Vector3.ZERO
@@ -113,9 +118,8 @@ func shapes_middle() -> Vector3:
 func use_grip(side: float, was: Transform3D, arm: Vector3) -> Transform3D:
 	if card.has("palm"):
 		return Grips.under(card, side, was.origin, arm)
-	for g in card.grips:
-		if g.has("bar"):
-			return Grips.best(card, side, was.origin, arm)
+	if Grips.handle(card, was.origin):
+		return Grips.best(card, side, was.origin, arm)
 	return was
 
 

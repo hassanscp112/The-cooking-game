@@ -128,6 +128,8 @@ func _trickle(it: Item, what: Dictionary, dt: float) -> void:
 		return
 	falls[it.id] = 0.0
 	var lip := lip_of(it)
+	var leafy: bool = what.get("grain", "crystal") in ["leaf", "pod"]
+	Sfx.hold("strew %d" % it.id, "leaf_fall" if leafy else "sugar_fall", lip, clampf(0.25 + g / dt * 0.05, 0.0, 0.7), 1.0)
 	var out := it.global_basis.y
 	out = Vector3(out.x, 0, out.z).normalized() * 0.10
 	var land := _under(lip + out * 0.12, it)
