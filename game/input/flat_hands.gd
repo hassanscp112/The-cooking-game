@@ -1556,6 +1556,8 @@ func _left_hand(dt: float) -> void:
 	var within := -1.0
 	if led is Array:
 		within = maxf(float(led[1]), dt)
+		if led.size() > 2 and led[2]:                            # it lets go here and takes hold somewhere else
+			_l.turn_to()
 		led = led[0]
 	if led != null:
 		does = "work"

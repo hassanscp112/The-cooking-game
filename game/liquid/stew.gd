@@ -10,7 +10,7 @@ const DEEP := 0.35               # fuller than this: full speed. The less there 
 const LEFT := 0.2                # broth boils down to this much of itself, see "glaze" in Brew
 const AT_ONCE := 15.0            # seconds in which something that comes in fried and done gives off its juice
 ## millilitres of thickening in a kilo of food that has cooked to pieces
-const MUSH := {potato = 200.0, pumpkin = 150.0, lentils = 260.0, rice = 240.0, peas = 120.0, bread = 300.0, tomato = 60.0, carrot = 40.0, onion = 50.0, carp = 60.0, zucchini = 60.0, aubergine = 80.0}
+const MUSH := {potato = 200.0, pumpkin = 150.0, lentils = 260.0, rice = 240.0, peas = 120.0, bread = 300.0, tomato = 60.0, carrot = 40.0, onion = 50.0, carp = 60.0, zucchini = 60.0, aubergine = 80.0, aubergine_flesh = 120.0}
 
 ## sticking
 const STICKS := Vector2(0.42, 0.85)      # so thick it begins to, and so thick it does it fast

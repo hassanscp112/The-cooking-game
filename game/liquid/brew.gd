@@ -33,6 +33,7 @@ static var KINDS := {
 	pepper = {colour = Color(0.82, 0.18, 0.04), tint = 6.0, thick = 0.3, fat = 0.0, cloud = 0.6, rich = 0.5},
 	lemon = {colour = Color(0.96, 0.90, 0.50), tint = 2.0, thick = 0.0, fat = 0.0, cloud = 0.3, rich = 0.0},
 	aubergine = {colour = Color(0.46, 0.33, 0.16), tint = 5.0, thick = 1.0, fat = 0.0, cloud = 0.9, rich = 0.5},
+	aubergine_flesh = {colour = Color(0.58, 0.46, 0.25), tint = 5.0, thick = 1.4, fat = 0.0, cloud = 1.0, rich = 0.7},
 	zucchini = {colour = Color(0.62, 0.66, 0.24), tint = 4.0, thick = 0.5, fat = 0.0, cloud = 0.6, rich = 0.4},
 	# green ones stay green for a while only: `fades` is what they turn into, `keeps` how many seconds it takes in boiling soup
 	spinach = {colour = Color(0.16, 0.50, 0.06), tint = 16.0, thick = 0.5, fat = 0.0, cloud = 0.9, rich = 0.25, fades = "old_green", keeps = 60.0},

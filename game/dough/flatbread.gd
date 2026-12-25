@@ -71,6 +71,8 @@ var _body := ""                  # which simple shape it has now
 var _stained := 0.0              # which side was up when the first stain ran in
 var _goes_over := false          # nobody holds its edge any more: it turns by itself
 var _ends := Vector2(0.13, 0.13)
+var taut := 0.0                  # 1: two hands hold it stretched between them, it hardly hangs. Whoever lets it go or takes it anew: 0
+var _taut := 0.0
 var _asked := 0.0                # seconds since somebody hung it over something
 
 
@@ -302,6 +304,7 @@ func _down() -> Vector3:
 func hold_changed() -> void:
 	super()
 	_was = Vector3.INF
+	taut = 0.0
 	if holders and how != "wrap":
 		var p := holders[0].grip * Hand.PALM
 		_held = Vector4(p.x, p.z, 0.16, 0)
@@ -357,7 +360,11 @@ func _swing(dt: float) -> void:
 	_was_v = _was_v.lerp(v, 0.5)
 	_bounce_v += (-_bounce * 190.0 - _bounce_v * 9.0 + push * 30.0) * minf(dt, 0.03)
 	_bounce = clampf(_bounce + _bounce_v * minf(dt, 0.03), -0.45, 0.8)
-	_held.z = 0.165 / (1.0 + _bounce)
+	_taut = lerpf(_taut, taut, 1.0 - exp(-dt * 12.0))
+	_held.z = 0.165 / (1.0 + _bounce) + 0.75 * _taut * _taut
+	var p := holders[0].grip * Hand.PALM                     # the fingers may move along its edge
+	_held.x = p.x
+	_held.y = p.z
 
 
 func _light_up() -> void:

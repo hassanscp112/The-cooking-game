@@ -7,6 +7,10 @@ extends "res://tests/play.gd"
 ##   stand, at X Z [S]        at my table; look at a place on it
 ##   lump VESSEL ML           some of what is in the mortar falls into another vessel
 ##   chop KIND TIMES VESSEL   one of it, cut again and again by itself, falls into a vessel
+##   mince KIND TIMES VESSEL  the same as fine as with a knife, one heap
+##   put KIND VESSEL          one more of it falls in
+##   embers NAME, burnt NAME  how far something in the raked embers is; or it is done at once
+##   seeds VESSEL [HALVES]    what is in a pomegranate, knocked out of it
 ##   liquid VESSEL WHAT ML    poured in from above
 ##   dish VESSEL              what the judges would read about it
 ##   sauce VESSEL TURNS       the spoon turns in it without a hand
@@ -97,6 +101,65 @@ func _do(c: String) -> void:
 				all[n].global_position = v.global_position + Vector3(cos(a) * 0.035, 0.10 + 0.022 * n, sin(a) * 0.035)
 				all[n].linear_velocity = Vector3.ZERO
 			print("CHOPPED ", all.size())
+		"put":
+			var k := main.kitchen
+			k.make(w[1], k.new_id(), Transform3D(Basis(Vector3.UP, 0.6), thing(w[2]).global_position + Vector3.UP * 0.12))
+			await _do("nth " + w[1])
+		"embers":                                            # embers NAME: how burnt and done what lies in the raked embers is
+			var o := thing(w[1]) as Food
+			var m := Morsels.at(main.kitchen).of(o)
+			print("EMBERS %s lying %s brown %s done %.2f black %.2f patch %.2f shelved %s at %.3v" % [o.kind, part().cinders.lying.has(o.id), part().cinders.sear(o).brown, m.done, part().cinders.black(o), Fire.patch, o.shelved, o.global_position])
+		"toast":                                             # toast NAME: a flat bread that lay on the coals until it was crisp
+			var b := thing(w[1]) as Flatbread
+			b.baking = Baking.new(true)
+			for k in 2:
+				b.baking.ground[k].fill(0.36)
+				b.baking.spot[k].fill(0.66)
+			b.show_baking()
+		"burnt":                                             # burnt NAME: black all round and soft inside
+			var o := thing(w[1]) as Food
+			var a := part().cinders.sear(o)
+			for i in 6:
+				a.brown[i] = 1.02 + 0.03 * i
+				a.wet[i] = 0.0
+			o.set_brown(a.brown)
+			Morsels.at(main.kitchen).tell(o, {done = 1.1, brown = 1.05, black = 1.0, how = "coals"})
+		"mince":
+			var v := thing(w[3])
+			var k := main.kitchen
+			var o := k.make(w[1], k.new_id(), Transform3D(Basis(), v.global_position + Vector3.UP * 0.5)) as Food
+			o.freeze = true
+			var mincer: Mincer = k.get_node("Cuts").mincer
+			seed(7)
+			for n in int(w[2]):
+				var a := randf() * TAU
+				var side := Vector3(cos(a), 0.0, sin(a))
+				mincer.chop([o] as Array[Food], side, o.global_transform * o.heart() + side * randf_range(-0.03, 0.03))
+			mincer.finish()
+			mincer._stir([o] as Array[Food], 2.15, true)
+			mincer.finish()
+			o.freeze = false
+			o.global_position = v.global_position + Vector3.UP * 0.14
+			print("MINCED ", o.dice.chips.size() if o.dice else 0)
+		"seeds":
+			var v := thing(w[1])
+			var k := main.kitchen
+			var cuts: Node = k.get_node("Cuts")
+			var o := k.make("pomegranate", k.new_id(), Transform3D(Basis(), v.global_position + Vector3.UP * 0.5)) as Food
+			o.freeze = true
+			var pc: Food = cuts.part(o, Vector3.RIGHT, o.global_transform * o.heart())
+			pc.freeze = true
+			var n := 0
+			for half: Food in [o, pc]:
+				var id := k.new_id()
+				print("SEEDS ", cuts.knocking.apart(half, id, half.boss), " ", half.seeds, " ", half.mass)
+				k.remove_item(id)
+				if n >= (int(w[2]) if w.size() > 2 else 2):
+					k.remove_item(half.id)
+					continue
+				half.freeze = false
+				half.global_position = v.global_position + Vector3(0.03 * n, 0.14 + 0.05 * n, 0)
+				n += 1
 		"liquid":
 			part().pour_in(thing(w[1]), {w[2]: float(w[3])}, 18.0, thing(w[1]).global_position + Vector3(0.02, 0.05, 0.0))
 		"drip":                                              # drip VESSEL WHAT ML TIMES: a little, work it in, a little ...

@@ -98,7 +98,7 @@ static func fist_at(t: Vector3, w: Vector3, lean: float, side: float, c: Vector3
 static func round_it(at: Vector3, along: Vector3, r: float, d: Vector3, side: float, thumb := 0.0) -> Transform3D:
 	var u := along.normalized()
 	var way := 1.0
-	if strain(-u, d, Vector3.UP, side) - thumb * 0.4 < strain(u, d, Vector3.UP, side) + thumb * 0.4:      # thumb: the way it points already
+	if strain(-u, d, Vector3.UP, side) + thumb * 0.4 < strain(u, d, Vector3.UP, side) - thumb * 0.4:      # thumb: 1 it points along `along` already, -1 against it
 		way = -1.0
 	var w := d - u * d.dot(u)
 	if w.length() < 0.1:

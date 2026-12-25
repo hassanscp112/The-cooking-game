@@ -264,7 +264,7 @@ func turn_into(food: Food, kind: String) -> bool:
 
 
 func _turn(food: Food, kind: String) -> bool:
-	if food == null or food.kind == kind or food.cuts > 0 or food.root != food.id or food.traits.get("back", {}).get("opens", "") != kind:
+	if food == null or food.kind == kind or food.cuts > 0 or food.root != food.id or food.traits.get("back", {}).get("opens", food.traits.get("peels", "")) != kind:
 		return false
 	if slits.has(food.id):
 		_shut(food.id)

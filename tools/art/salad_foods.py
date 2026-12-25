@@ -93,6 +93,7 @@ def cucumber():
     k = mix(k, hexc('#e6ebb4'), L3(step(.95, .70, s) * step(.50, .72, s) * .35))
     k = mix(k, hexc('#5f8428'), L3(step(.84, .93, s + .012 * np.cos(w * 10)) * .75))
     k = mix(k, hexc('#1f370d'), L3(step(.930, .965, s)))
+    k = np.clip(k * [.78, 1, 1] + L3(np.clip((lum(k) - .35) / .4, 0, 1)) * [.02, .03, .22], 0, 1)          # warm lamps take blue away: without this it looks like a squash
 
     b.touch = lambda sheet: _patch(sheet, grade(read(folder('bark_dark-rough'), (.1, .1, .4, .4), 64), .60, .95, (.92, 1.08, .56)), 131, 131, 60)
     write('Cucumber', b, size(c, S, S // 2), size(k, 128, 128), (-.0725, .0722, spine))

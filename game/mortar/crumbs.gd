@@ -4,7 +4,7 @@ extends Node3D
 ## How they roll about in a vessel is in mash.gd; in the air they fly on their own here.
 ## All of one shape are one picture for the graphics card, in all vessels together. Only those that moved are written anew.
 
-const SHAPES := ["ball", "pea", "seed", "pod", "clove", "half", "shard", "lump", "flake", "shell", "leaf", "nut", "heap", "speck"]
+const SHAPES := ["ball", "pea", "seed", "pod", "clove", "half", "shard", "lump", "flake", "shell", "leaf", "nut", "heap", "speck", "strand", "crust", "cluster", "tuft"]
 const HEAP := 12                                             # this one is round, not long
 const MANY := 260                                            # of one shape, everywhere together
 const MANY_SPECKS := 1000
@@ -42,6 +42,7 @@ class Crumb:
 	var row := -1
 	var to: Object                                           # in the air: the vessel it is meant for
 	var secs := 0.0
+	var lasts := 2.5                                         # so many seconds after it left, it is gone, if nothing took it in
 	var dust := false                                        # only for the eye, it weighs nothing
 	var low := 0.0                                           # a speck in the air: so high is what it falls on, in the world. In a vessel: so high it lies among the food
 
@@ -179,8 +180,10 @@ func _process(dt: float) -> void:
 		place(g, Transform3D())
 		if lands.is_valid():
 			lands.call(g)
-		if g.secs > 2.5 and g in flying:
+		if g.secs > g.lasts and g in flying:
 			drop(g)
+		elif g.secs > g.lasts - 0.4 and g.lasts > 3.0:       # it doesn't go out like a lamp
+			g.size *= 1.0 - minf(1.0, 6.0 * dt)
 
 
 func clear() -> void:
@@ -391,3 +394,81 @@ static func _flake() -> ArrayMesh:
 static func _shell() -> ArrayMesh:
 	return _sheet(3, 3, func(u: float, v: float) -> Vector3:
 		return Vector3(u * (0.85 - 0.25 * v), 0.62 * (1.0 - 0.6 * u * u - 0.6 * v * v), v * (0.9 + 0.12 * u)), true, 0.14)
+
+
+## Five soaked grains that stick together: single ones would be too many
+static func _cluster() -> ArrayMesh:
+	var p := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var u2 := PackedVector2Array()
+	var ix := PackedInt32Array()
+	for w: Array in [[Vector3(-0.55, -0.35, -0.50), 0.4], [Vector3(0.60, -0.25, -0.30), 1.9], [Vector3(-0.05, 0.35, 0.02), 2.9], [Vector3(-0.50, -0.15, 0.52), 0.9], [Vector3(0.45, -0.05, 0.62), 2.3]]:
+		var one := _blob(2, 5, func(q: Vector3) -> Vector3: return q * Vector3(0.44, 0.40, 0.40)).surface_get_arrays(0)
+		var b := Basis(Vector3.UP, w[1])
+		var o := p.size()
+		for q: Vector3 in one[Mesh.ARRAY_VERTEX]:
+			p.append(b * q + (w[0] as Vector3))
+		uv.append_array(one[Mesh.ARRAY_TEX_UV])
+		u2.append_array(one[Mesh.ARRAY_TEX_UV2])
+		for i: int in one[Mesh.ARRAY_INDEX]:
+			ix.append(o + i)
+	return _smooth(p, uv, u2, ix)
+
+
+## Eight leaves of a finely chopped herb that lie on each other: a heap of them is a real heap. The lower ones are darker
+static func _tuft() -> ArrayMesh:
+	var one := _sheet(2, 2, func(u: float, v: float) -> Vector3:
+		return Vector3(u * (1.0 - 0.62 * absf(v)), 0.30 * absf(u) - 0.34 * v * v + 0.12, v * (1.0 + 0.10 * u)), false, 0.07).surface_get_arrays(0)
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 8:
+		var a := k * 2.39996
+		var up := k / 7.0
+		var b := Basis(Vector3.UP, a * 1.7) * Basis(Vector3.BACK, 0.75 * sin(k * 2.1)) * Basis(Vector3.RIGHT, 0.5 * cos(k * 1.3))
+		var at := Vector3(cos(a), 0, sin(a)) * lerpf(0.66, 0.12, up * up) + Vector3.UP * lerpf(-0.45, 0.50, up)
+		for i in (one[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+			s.set_normal(b * one[Mesh.ARRAY_NORMAL][i])
+			s.set_uv(one[Mesh.ARRAY_TEX_UV][i])
+			s.set_uv2(Vector2(0, 0.42 * (1.0 - up) * float(k % 3 != 0)))
+			s.add_vertex(at + b * (one[Mesh.ARRAY_VERTEX][i] * Vector3(0.36, 0.42, 0.50)))
+	return s.commit()
+
+
+## A torn piece of flat bread: seven uneven corners, a little bent. Brown above and below, light where it was torn
+static func _crust() -> ArrayMesh:
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rim := [Vector2(-0.90, -0.62), Vector2(-0.18, -1.0), Vector2(0.28, -0.72), Vector2(0.98, -0.40), Vector2(0.80, 0.30), Vector2(0.42, 0.98), Vector2(-0.62, 0.55)]
+	var at := func(q: Vector2, y: float) -> Vector3:
+		return Vector3(q.x * 3.1, y + 1.5 * q.x * q.x - 0.9 * q.y * q.y - 0.3, q.y)
+	var tri := func(a: Vector3, b: Vector3, c: Vector3, out: Vector3, inner: float, ink := 0.0) -> void:
+		var n := (c - a).cross(b - a).normalized()
+		var all := [a, b, c]
+		if n.dot(out) < 0.0:
+			n = -n
+			all = [a, c, b]
+		for q: Vector3 in all:
+			s.set_normal(n)
+			s.set_uv(Vector2(q.x / 3.1, q.z) * 0.42 + Vector2(0.5, 0.5))
+			s.set_uv2(Vector2(inner, ink))
+			s.add_vertex(q)
+	for k in 7:
+		var a: Vector2 = rim[k]
+		var b: Vector2 = rim[(k + 1) % 7]
+		for y: float in [1.0, -1.0]:                         # its two sides, each with a dark line all round
+			var o_ := Vector3.UP * y
+			tri.call(at.call(Vector2.ZERO, 0.85 * y), at.call(a * 0.89, 0.60 * y), at.call(b * 0.89, 0.60 * y), o_, 0.0)
+			tri.call(at.call(a * 0.89, 0.60 * y), at.call(a, 0.55 * y), at.call(b, 0.55 * y), o_, 0.0, 1.0)
+			tri.call(at.call(a * 0.89, 0.60 * y), at.call(b, 0.55 * y), at.call(b * 0.89, 0.60 * y), o_, 0.0, 1.0)
+		var o := Vector3((a.x + b.x) * 3.1, 0, a.y + b.y)
+		tri.call(at.call(a, 0.55), at.call(b, 0.55), at.call(b, -0.55), o, 1.0)
+		tri.call(at.call(a, 0.55), at.call(b, -0.55), at.call(a, -0.55), o, 1.0)
+	return s.commit()
+
+
+## a string of soft food, or a sprig: long, thin, bent like an S
+static func _strand() -> ArrayMesh:
+	return _blob(8, 5, func(q: Vector3) -> Vector3:
+		var r := maxf(Vector2(q.x, q.y).length(), 0.001)
+		var w := (0.95 - 0.55 * pow(absf(q.z), 3.0)) * minf(1.0, r * 2.2)
+		return Vector3(q.x / r * w * 1.3 + 2.6 * sin(q.z * 2.9 + 0.4), q.y / r * w * 0.75 + 1.2 * cos(q.z * 2.4) - 0.7, q.z))
