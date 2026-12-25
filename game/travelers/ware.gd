@@ -16,7 +16,10 @@ class_name Ware
 ##   bite        from, to: the two ends, the first bite is at `from`. Left out: the ends of its longest side.
 ##               inside: a place in its picture (UV) with the colour of its inside. A thing with a function eaten_to(share) does its own biting
 ##   scoop       high, wide: how high the food lies, and how wide the plate is.   lump: the colour of what the fingers bring up. Pieces that
-##               lie on it are taken one by one; a heap that isn't a thing of its own gets smaller with eaten_to(share)
+##               lie on it are taken one by one. A heap, or rolls that aren't things of their own, are the business of the part of the
+##               kitchen they belong to. It may have  eats(thing), see cooking/dish.gd: {} means nobody takes an empty plate;
+##               eaten_from(thing, share): 0 all is there, 1 all is gone;  handful(thing) -> Node3D: what the fingers bring up,
+##               its middle at zero, or null for a small lump. All three also for a bowl with nothing wet in it
 
 const WAYS := {
 	"sip": {high = 0.0735, wide = 0.084, first = 0.34, tip = 0.5, sips = [0.24, 0.22, 0.20], tips = [0.65, 0.65, 1.15], pause = Vector2(1.2, 2.2), sound = "slurp", loud = 0.6},
@@ -128,13 +131,15 @@ static func holds(it: Item) -> bool:
 	return of(it).how == "sip"
 
 
-## a heap on a plate gets smaller. What it looks like then is the thing's own to know: eaten_to(share)
+## A heap on a plate gets smaller. What it looks like then is the thing's own to know, eaten_to(share), or that of the part of the
+## kitchen the food belongs to, eaten_from(thing, share): on every device
 static func less(it: Item, share: float) -> void:
-	if holds(it):
-		return
 	it.set_meta("eaten", share)
 	if it.has_method("eaten_to"):
 		it.call("eaten_to", share)
+	for p in it.kitchen.parts:
+		if p.has_method("eaten_from"):
+			p.eaten_from(it, share)
 
 
 ## So much of it is gone, seen from the end at the mouth. What was beyond the bite is pushed back onto it: no new corners are needed,

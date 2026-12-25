@@ -197,9 +197,12 @@ func _keep_bowls() -> void:
 
 
 func food_in(b: Item) -> Dictionary:
-	if Ware.of(b).how != "sip" and b.cargo.is_empty() and kitchen.riders(b).is_empty():
-		return {} if Ware.eaten(b) > 0.95 else {amount = 1.0 - Ware.eaten(b), parts = {b.kind: 1.0}, alone = true}
 	var out := _wet_in(b).duplicate()
+	if out.is_empty() and b.cargo.is_empty() and kitchen.riders(b).is_empty():
+		var dish := {} if Ware.eaten(b) > 0.95 else Dish.of(kitchen, b)          # rice, dolma: not things of their own, their part knows of them
+		if dish:
+			return {amount = 1.0 - Ware.eaten(b), parts = dish.kinds, alone = true}
+		return {} if Ware.eaten(b) > 0.95 or b.card.solid[0].has("wall") else {amount = 1.0 - Ware.eaten(b), parts = {b.kind: 1.0}, alone = true}
 	var parts: Dictionary = out.get("parts", {}).duplicate()
 	for o in kitchen.riders(b) if b.cargo.is_empty() else b.cargo:
 		parts[o.kind] = parts.get(o.kind, 0.0) + 0.2
@@ -400,7 +403,7 @@ func _on_took(it: Item, n: int) -> void:
 			says = _evening().judge(n, it)
 		served.emit(dish)
 		var how: String = Ware.of(it).how
-		if how == "sip" and it.cargo and _wet_in(it).get("amount", 0.0) < 0.05:
+		if how == "sip" and _wet_in(it).get("amount", 0.0) < 0.05 and food_in(it):
 			how = "scoop"                                        # only pieces: nobody can drink that
 		_all(_taste, [n, says.face, how, says.eats, says.get("why", "") == "minds"])
 
@@ -584,6 +587,8 @@ func _what_now(t: Traveler, stays: bool) -> void:
 
 
 func _ours_again(b: Item) -> void:
+	if Ware.holds(b):                                        # it can be filled again
+		b.remove_meta("eaten")
 	var full := b.cargo.duplicate()
 	b.empty_out()
 	for o: Item in full:
