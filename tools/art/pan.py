@@ -31,7 +31,8 @@ TALL = .062                                               # the pan stands this 
 # where each piece has its place in the picture: x, y, width, height in dots
 INNER, OUTER, BOWL, STRAP, WOOD, LUG = (2, 2, 72, 72), (78, 2, 84, 84), (2, 90, 112, 112), (168, 2, 16, 76), (190, 2, 20, 44), (216, 2, 32, 32)
 BLADE, BRASS, SHELL, STRAW, CLAY, INSIDE_SHELL = (118, 92, 30, 48), (152, 92, 40, 40), (196, 92, 56, 40), (118, 144, 64, 40), (188, 144, 64, 40), (216, 38, 32, 32)
-ALL = (INNER, OUTER, BOWL, STRAP, WOOD, LUG, BLADE, BRASS, SHELL, STRAW, CLAY, INSIDE_SHELL)
+CRUMB, CRUST = (2, 206, 48, 48), (54, 206, 48, 48)                                         # these two repeat, see pan/falafel.gdshader
+ALL = (INNER, OUTER, BOWL, STRAP, WOOD, LUG, BLADE, BRASS, SHELL, STRAW, CLAY, INSIDE_SHELL, CRUMB, CRUST)
 
 
 def spot(box, u, v):
@@ -206,18 +207,33 @@ def lathe(p, line, box, col, sides=16, flip=False, wob=0., tile=(1., 1.), axis='
 
 
 def mould():
-    """the falafel maker: a little brass cup that opens downwards, a stem to hold, a lever for the thumb. Its zero is in the mouth of the cup"""
+    """the falafel maker: a little brass cup that opens downwards, a stem to hold. Its zero is in the mouth of the cup"""
     p = Part()
     lathe(p, [(.0232, .0), (.0262, .0), (.0268, .0040), (.0262, .0150), (.0235, .0185), (.0080, .0205), (.0062, .0260), (.0058, .0520)], BRASS, (1, 0, 0, 1), 18, True)
     lathe(p, [(.0, .0150), (.0215, .0148), (.0232, .0125), (.0232, .0)], BRASS, (.45, 0, 0, 1), 18, True)
     lathe(p, [(.0060, .0500), (.0112, .0530), (.0126, .0640), (.0118, .0900), (.0132, .1150), (.0120, .1230), (.0060, .1265), (.0, .1268)], WOOD, (1, 0, 1, 1), 10, True)
+    return p
+
+
+def mould_lever():
+    """what the thumb pushes down: the lever outside and the round plate inside the cup, one piece that slides on the stem. Same zero as the mould"""
+    p = Part()
     bar(p, [V(0, .0420, 0), V(.0120, .0440, 0), V(.0260, .0500, 0), V(.0370, .0540, 0)], [.0030] * 4, [.0022, .0022, .0020, .0018], BRASS, sides=6)
-    # a round plate for the thumb
-    c, k = V(.0430, .0560, 0), 9
+    c, k = V(.0430, .0560, 0), 9                          # a round plate for the thumb
     rim = lambda y, r: [c + V(r * math.cos(a), y, r * math.sin(a)) for a in -np.arange(k + 1) * 2 * math.pi / k]
     P = np.array([rim(-.0012, .0), rim(-.0012, .0095), rim(.0012, .0100), rim(.0020, .0)])
     U = spot(BRASS, np.full(P.shape[:2], .5) + (P[..., 0] - c[0]) * 20, .5 + (P[..., 2] - c[2]) * 20)
     p.grid(P, U, np.broadcast_to([1., 0, 0, 1], P.shape[:2] + (4,)), flip=False)
+    lathe(p, [(.0084, .0445), (.0084, .0395), (.0060, .0380)], BRASS, (.9, 0, 0, 1), 10, True)      # the ring it slides with
+    lathe(p, [(.0, .0128), (.0222, .0128), (.0222, .0145), (.0, .0146)], BRASS, (.62, 0, 0, 1), 16, False)
+    return p
+
+
+def falafel():
+    """a small thick cake with a domed top, as the cup makes it. Its zero is under its middle. The shader gives every one its own bumps"""
+    p = Part()
+    line = [(.0, .0), (.0110, .0002), (.0178, .0010), (.0212, .0036), (.0222, .0080), (.0212, .0124), (.0176, .0162), (.0120, .0186), (.0060, .0196), (.0, .0199)]
+    lathe(p, line, CRUMB, (1, 0, 0, 1), 15, True)
     return p
 
 
@@ -323,6 +339,7 @@ def grid(box):
 
 
 def paint():
+    from scipy import ndimage
     img = np.zeros((SIZE, SIZE, 3)) + [.13, .12, .115]
     iron = scans.Scan(os.path.join(SCANS, 'iron_worn-dark'), .55, 1.0, (1.04, .98, .92))
     rust = scans.Scan(os.path.join(SCANS, 'iron_rust-smooth'), .85, .62, (1.05, .92, .85))
@@ -396,11 +413,25 @@ def paint():
     c = fired.at(u * .6 + .1, v * .5 + .2)
     g = (c @ [.3, .59, .11])[..., None]
     region(img, CLAY, c / g.mean() * .27 * (1 + .4 * (g / g.mean() - 1)))
+    # crumbs and crust, only light and dark: the food gives the colour. They repeat without a seam
+    def loop(name, crop, soft, deep):
+        im = Image.open(os.path.join(SCANS, name, 'colour.jpg')).convert('L')
+        W, H = im.size
+        im = im.crop((int(crop[0] * W), int(crop[1] * H), int(crop[2] * W), int(crop[3] * H))).resize((96, 96), Image.LANCZOS)
+        q = np.asarray(im, float) / 255
+        q = q / ndimage.gaussian_filter(q, soft, mode='nearest')
+        ramp = lambda k: smooth(0, .22, np.minimum(np.arange(k) + .5, k - np.arange(k) - .5) / k)
+        w = np.minimum.outer(ramp(96), ramp(96))
+        q = q * w + np.roll(q, (48, 48), (0, 1)) * (1 - w)
+        q = q.reshape(48, 2, 48, 2).mean((1, 3))
+        q = (q - q.mean()) / q.std()
+        return np.clip(.5 + deep * q, 0, 1)[..., None] * [1, 1, 1]
+    region(img, CRUMB, loop('ground_gravelly-earth-grey', (.1, .1, .6, .6), 12, .20))
+    region(img, CRUST, loop('ground_gravelly-earth-dark', (.3, .3, .6, .6), 16, .20))
     # the colours run on past the edges of their places
     near = np.zeros((SIZE, SIZE), bool)
     for x, y, w, h in ALL:
         near[y:y + h, x:x + w] = True
-    from scipy import ndimage
     i = ndimage.distance_transform_edt(~near, return_distances=False, return_indices=True)
     return img[i[0], i[1]]
 
@@ -417,7 +448,7 @@ if __name__ == '__main__':
     glb = Glb()
     m = glb.material('pan')
     n = 0
-    for name, what in (('Pan', pan()), ('Fire_Bowl', bowl()), ('Turner', turner()), ('Mould', mould()), ('Egg', egg()), ('Shell_A', shell(0)), ('Shell_B', shell(1)), ('Nest', nest())):
+    for name, what in (('Pan', pan()), ('Fire_Bowl', bowl()), ('Turner', turner()), ('Mould', mould()), ('Mould_Lever', mould_lever()), ('Falafel', falafel()), ('Egg', egg()), ('Shell_A', shell(0)), ('Shell_B', shell(1)), ('Nest', nest())):
         k = what.put(glb, name, m)
         n += k
     glb.save(os.path.join(OUT, 'pan.glb'))
