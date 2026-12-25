@@ -31,7 +31,7 @@ def read(f):
     if not l: sys.exit("nothing from " + f + "\n" + text[-1500:])
     return json.loads(l[-1][5:])
 all_of = [read(f) for f in sys.argv[2:]]
-MAY = dict(grams=0.6, shape=1.5, brown=0.05, done=0.05, squeezed=9999, salt=0.05, dust=0.02, mixed=0.03, worked=0.03, fine=0.03, high=0.6, wide=0.8, shut=0.02, x=0.02, z=0.02, hot=0.03)
+MAY = dict(grams=0.6, shape=1.5, brown=0.05, done=0.05, squeezed=9999, salt=0.05, dust=0.02, mixed=0.03, worked=0.03, fine=0.03, high=0.6, wide=0.8, shut=0.02, rolled=0.02, open=0.004, x=0.02, z=0.02, hot=0.03)
 a, bad = all_of[0], []
 for name, b in zip("bc", all_of[1:]):
     if set(a) != set(b): bad.append("%s has other things: %s" % (name, set(a) ^ set(b)))
@@ -46,7 +46,7 @@ if len(irons) < 2: bad.append("no new skewer lies on the coals")
 if sys.argv[1] == "1":
     breads = [v for k, v in a.items() if k.startswith("bread")]
     meat = [v for k, v in a.items() if k.startswith("kebab")]
-    if not (breads and breads[0]["holds"] and breads[0]["shut"] == 1): bad.append("the bread isn't folded round the meat")
+    if not (breads and breads[0]["holds"] and breads[0]["shut"] == 1 and breads[0]["rolled"] == 1): bad.append("the bread isn't folded round the meat")
     if not (breads and breads[0]["z"] > 0.2): bad.append("nobody served the bread")
     if not (meat and meat[0]["dust"] > 0): bad.append("no sumac on the meat")
 print("\n".join(bad))

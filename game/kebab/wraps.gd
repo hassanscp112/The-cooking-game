@@ -7,7 +7,7 @@ extends Node
 ## the inside of its floor, its length runs along Z. What another part has put into it as mere numbers (`filling`, and `full()` says how large
 ## all of that is) is closed up the same way.
 
-const OPEN := 0.36               # so far a bread falls open again when it lies there with food in it
+const OPEN := 0.215               # so far a bread falls open again when it lies there with food in it
 const HELD := 0.50               # and so far a hand closes it: one still sees the meat (the shawarma thread measured it)
 const ROLLS := 0.8               # seconds a traveler takes to roll up what nobody has rolled
 const LONG := 0.171              # half as long as a bread is
@@ -161,7 +161,7 @@ func _process(dt: float) -> void:
 		f.base = b
 		if shuts.has(id) and shuts[id].tube > 0.0 and b is Flatbread:
 			var s: Dictionary = shuts[id]
-			f.carry(dt, b.drawn() * (b as Flatbread).food_at(), lerpf(1.0, _core(s).y / maxf(_core(s).y, s.size.y), smoothstep(0.16, 0.50, s.tube)))
+			f.carry(dt, b.drawn() * (b as Flatbread).food_at(), smoothstep(0.10, 0.34, s.tube), _core(s))
 		else:
 			f.carry(dt, b.drawn())
 		if f.empty():
@@ -262,8 +262,8 @@ func _measure(id: int) -> void:
 			to = maxf(to, q.z)
 	shuts[id].size = Vector2(minf(wide, 0.100), minf(high, 0.080))
 	shuts[id].long = minf(long, 0.30)
-	shuts[id].open = clampf(-from - OUT, 0.065, 0.125)
-	shuts[id].tuck = clampf(to + 0.012, 0.060, 0.118)
+	shuts[id].open = clampf(-from - OUT, 0.074, 0.125)
+	shuts[id].tuck = clampf(to + 0.012, 0.080, 0.118)
 	shuts[id].shown = -1.0
 
 

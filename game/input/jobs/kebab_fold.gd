@@ -6,6 +6,7 @@ extends HandJob
 const GOES := 0.24               # seconds until both hands are there and the bread lies across
 const MOUSE := 1.9               # rolled up after so much of the picture's height
 const ITSELF := 1.6              # how fast it goes on when one lets go
+const FAST := 1.45               # nobody rolls faster, or one wouldn't see it
 const PRESS := 0.16              # and at the end both press it together
 
 enum { REACH, ROLL, PRESSED, OUT }
@@ -19,6 +20,7 @@ var _held := true
 var _click := false
 var _from: Quaternion
 var _to: Quaternion
+var _at: Vector3                 # and there it stays meanwhile, level, even when it lay half on a spoon
 var _was := 0.0                  # so far when the last sound was heard
 
 
@@ -56,15 +58,32 @@ func begin(on: Item, _p: Vector3) -> void:
 	_held = true
 
 
+## how it lies in the end: along it from left to right, a little askew as arms like it
+func _across() -> Basis:
+	var z := f.cook.facing() * Vector3(1, 0, 0.10).normalized()
+	return Basis(Vector3.UP.cross(z), Vector3.UP, z)
+
+
 ## it lies across, its open end to the left, so that it rolls away from you and the right hand finds its closed end
 func _start() -> void:
 	_state = ROLL
 	_t = 0.0
 	f.cook.kitchen.claim(_on)
 	_from = _on.global_basis.get_rotation_quaternion()
-	var z := _on.global_basis.z
-	z = Vector3(z.x, 0, z.z).normalized()
-	_to = Basis(Vector3.UP, z.signed_angle_to(f.cook.facing() * Vector3(1, 0, 0.10).normalized(), Vector3.UP)).get_rotation_quaternion() * _from
+	var z := _across().z
+	_to = _across().get_rotation_quaternion()
+	var but: Array[RID] = [_on.get_rid()]
+	for it in _wraps().riders(_on):
+		but.append(it.get_rid())
+	_at = _on.global_position
+	var low := -INF                                            # what it lies on, all along the roll
+	for i in 11:
+		var p := _at + z * (i - 5) * 0.018
+		var hit := _on.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.03, p + Vector3.DOWN * 0.08, 1 | Item.LAYER, but))
+		if hit:
+			low = maxf(low, hit.position.y)
+	if low > -INF:
+		_at.y = low + _on.thick
 	_wraps().gather(_on, true)
 	_wraps().shut_to(_on, minf(_wraps().shut_of(_on), 0.2), GOES)
 	_wraps().busy(_on, true)
@@ -84,12 +103,10 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 				_start()
 		ROLL:
 			var k := smoothstep(0.0, 1.0, _t / GOES)
-			if k < 1.0 or _on.global_basis.get_rotation_quaternion().angle_to(_to) > 0.01:
-				if _on.holders.is_empty():
-					_on.global_transform = Transform3D(Basis(_from.slerp(_to, k)), _on.global_position)
+			_lie(k)
 			_want = minf(_want + (absf(drag.y) + absf(drag.x) * 0.6) * MOUSE + (0.0 if _held else ITSELF * dt), 1.0)
 			if _t > GOES:
-				_now = move_toward(_now, _want, dt * 1.9)
+				_now = move_toward(_now, _want, dt * FAST)
 				_wraps().shut_to(_on, maxf(_now, 0.01) * 0.99, 0.05, Vector2.ZERO, _now * 0.995)
 				if _now - _was > 0.17:
 					_was = _now
@@ -102,6 +119,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 					_state = PRESSED
 					_t = 0.0
 		PRESSED:
+			_lie(1.0)
 			if _t > PRESS:
 				_state = OUT
 				f.hand().mood = "rest"
@@ -114,11 +132,16 @@ func _mood() -> String:
 	return "press" if _state == PRESSED or _state == ROLL and _now > 0.44 else "steady"
 
 
+func _lie(k: float) -> void:
+	if _on.holders.is_empty():
+		_on.global_transform = Transform3D(Basis(_from.slerp(_to, k)), _at)
+		_on.linear_velocity = Vector3.ZERO
+		_on.angular_velocity = Vector3.ZERO
+
+
 ## A hand at the bread: 1 the right one, -1 the left. First it holds what it is going to lift, then it lies on the roll and strokes over it
 func _hand(side: float) -> Transform3D:
-	var t := _on.global_transform
-	if _state == REACH:
-		t.basis = Basis(Vector3.UP, 0.0) * f.cook.facing() * Basis(Vector3(0, 0, -1), Vector3.UP, Vector3(1, 0, 0))
+	var t := Transform3D(_across(), _at if _state != REACH else _on.global_position)      # the bread turns under them until it lies like that
 	var ahead := t.basis.x                                    # that way it rolls
 	var along := side * 0.052 + 0.5 * (_on.tube_shown.z - _on.tube_shown.y)
 	# the right one folds the lower end in, the left one holds the near side meanwhile
@@ -140,7 +163,7 @@ func _hand(side: float) -> Transform3D:
 	# a flat hand, its fingers ahead, tilted as the bread is under it
 	var up := t.basis.y
 	var tip := lerpf(0.75, 0.0, roll) * (1.0 - 0.6 * smoothstep(0.22, 0.44, _now))
-	var fingers := (ahead - up * lerpf(0.25, x * 9.0, roll) + t.basis.z * side * -0.22).normalized()
+	var fingers := (ahead - up * lerpf(0.25, x * 3.0, roll) + t.basis.z * side * -0.22).normalized()
 	var back := (up + ahead * tip * 0.3).normalized()
 	back = (back - fingers * back.dot(fingers)).normalized()
 	var arm := -fingers

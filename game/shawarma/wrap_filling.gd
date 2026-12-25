@@ -144,6 +144,7 @@ func _draw() -> void:
 	var r := minf(w, room) * 0.5
 	var lies := high() / maxf(pile.highest(), 0.001)          # they lie closer than in a heap
 	var press := lies * lerpf(1.0, minf(1.0, (room - 0.005) / maxf(high(), 0.001)), shut)
+	var tight := smoothstep(0.15, 0.40, bread.tube_shown.x)    # rolled up: nothing sticks through the bread
 	var n := 0
 	var many := pile.strips.size()
 	for i in range(maxi(0, many - ROOM), many):
@@ -155,7 +156,8 @@ func _draw() -> void:
 		var y := t.origin.y * press
 		if shut > 0.0:                                         # the round inside of the closed bread
 			var in_it := w * 0.5 - r + sqrt(maxf(r * r - (y - r) * (y - r), 0.0))
-			x = lerpf(x, x * minf(1.0, maxf(in_it - 0.012, 0.001) / HALF.y), shut)
+			x = lerpf(x, x * minf(1.0, maxf(in_it - 0.012, 0.001) / HALF.y), shut) * lerpf(1.0, 0.92, tight)
+			y = lerpf(y, room * 0.5 + (y - room * 0.5) * 0.82, tight)
 		if i >= _new and _t < FALLS + 0.1:
 			var late := float(i - _new) / maxf(1.0, many - _new) * 0.10
 			var down := clampf((_t - late) / (FALLS - 0.10), 0.0, 1.0)
@@ -167,6 +169,9 @@ func _draw() -> void:
 		if press < 1.0:                                        # flatter, and along the bread when that closes
 			lie.x.y *= press
 			lie.x.x *= 1.0 - 0.85 * shut
+			lie = lie.orthonormalized()
+		if tight > 0.0:
+			lie.x.y *= 1.0 - 0.92 * tight
 			lie = lie.orthonormalized()
 		_drawn.put(n, m * Transform3D(lean * lie, Vector3(x, y, 0)), pile.strips[i])
 		n += 1
@@ -180,6 +185,7 @@ func _draw_bits(edge: float, spine: Array[Transform3D], press: float, shut: floa
 	for d: String in _draws:
 		many[d] = 0
 	var r := minf(w, room) * 0.5
+	var tight := smoothstep(0.15, 0.40, bread.tube_shown.x)
 	for b in _bits:
 		var z: float = b[3]
 		if z < edge + 0.008:
@@ -194,7 +200,8 @@ func _draw_bits(edge: float, spine: Array[Transform3D], press: float, shut: floa
 		var y: float = minf(b[2] * press, lerpf(1.0, room - 0.008, shut))
 		if shut > 0.0:
 			var in_it := w * 0.5 - r + sqrt(maxf(r * r - (y - r) * (y - r), 0.0))
-			x = lerpf(x, x * minf(1.0, maxf(in_it - 0.012, 0.001) / Topping.ROOM.x), shut)
+			x = lerpf(x, x * minf(1.0, maxf(in_it - 0.012, 0.001) / Topping.ROOM.x), shut) * lerpf(1.0, 0.80, tight)
+			y = lerpf(y, room * 0.5 + (y - room * 0.5) * 0.78, tight)
 		var turn: float = b[4]
 		var lie: Basis
 		if which == "sauce":

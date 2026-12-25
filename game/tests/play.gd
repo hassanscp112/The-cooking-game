@@ -491,7 +491,7 @@ func _do(c: String) -> void:
 		"wraps":                                            # what lies in every bread, and how far it is closed
 			var wr: Wraps = main.kitchen.get_node("Manqal").wraps
 			for id: int in wr.shuts:
-				print("WRAP %d shut %.2f of %.2f, room %.3f x %.3f, in it %s" % [id, wr.shuts[id].now, wr.shuts[id].goal, wr.shuts[id].size.x, wr.shuts[id].size.y, wr.fills[id].things().map(func(x: Item) -> String: return x.kind) if wr.fills.has(id) else []])
+				print("WRAP %d rolled %.2f shut %.2f of %.2f, room %.3f x %.3f, in it %s" % [id, wr.shuts[id].tube, wr.shuts[id].now, wr.shuts[id].goal, wr.shuts[id].size.x, wr.shuts[id].size.y, wr.fills[id].things().map(func(x: Item) -> String: return x.kind) if wr.fills.has(id) else []])
 		"meat":                                             # meat [WHEN]: one line with all there is of the kebab, to compare players. WHEN: at this second of the clock
 			while w.size() > 1 and Time.get_unix_time_from_system() < float(w[1]):
 				await get_tree().process_frame
@@ -1149,7 +1149,7 @@ func _meat() -> Dictionary:
 			out["%s %d" % [it.kind, it.id]] = {grams = it.mix.grams(), mixed = it.mix.mixed, worked = it.mix.worked, fine = it.mix.fine, high = it.mound.peak() * 100.0, wide = it.mound.reach() * 100.0}
 		elif Wraps.is_bread(it) and mq.wraps.shuts.has(it.id):
 			var fill := mq.wraps.fill_of(it)
-			out["bread %d" % it.id] = {shut = mq.wraps.shuts[it.id].goal, holds = fill.things().size() if fill else 0, x = it.global_position.x, z = it.global_position.z}
+			out["bread %d" % it.id] = {shut = mq.wraps.shuts[it.id].goal, rolled = mq.wraps.shuts[it.id].tube_goal, open = mq.wraps.shuts[it.id].open, holds = fill.things().size() if fill else 0, x = it.global_position.x, z = it.global_position.z}
 	var hot := 0.0
 	for x in mq.coals.hot:
 		hot += x / mq.coals.hot.size()

@@ -717,6 +717,14 @@ func _in_a_bread() -> void:
 		high = maxf(high, box.end.y)
 		off = maxf(off, absf(box.get_center().z))
 	check("nothing towers over the bread or sticks out of it", high < 0.09 and off < 0.14, [high, off])
+	if bread is Flatbread:
+		var br := bread as Flatbread
+		check("it is rolled up all round and nothing stays behind", br.tube.x == 1.0 and onion.all(func(i: Item) -> bool: return i.inside == bread), [br.tube, onion.filter(func(i: Item) -> bool: return i.inside != bread).size()])
+		check("it lies across, its open end to the left", (f.cook.facing().inverse() * bread.global_basis.z).x > 0.95 and bread.global_basis.y.y > 0.95, bread.global_basis)
+		var tip := br.drawn().affine_inverse() * kebab.global_transform * Vector3(0, 0, kebab.long * 0.5)
+		var end := br.drawn().affine_inverse() * kebab.global_transform * Vector3(0, 0, -kebab.long * 0.5)
+		tip = tip if tip.z < end.z else end
+		check("the meat looks out a little at the open end", -tip.z > br.tube.y and -tip.z < br.tube.y + 0.05, [tip, br.tube])
 	await wait(0.2)
 	await click()
 	await wait(0.8)
@@ -730,7 +738,7 @@ func _in_a_bread() -> void:
 	check("it is judged as one dish, with its onion", d.get("what", "") == "kebab" and d.kinds.has("onion") and d.right > 0.5, d)
 	# late friend
 	var had: Dictionary = bytes_to_var(var_to_bytes(w.pack()))
-	check("a late friend hears what lies in it", had.size() == 1 and had[bread.id][1] == 1.0)
+	check("a late friend hears what lies in it", had.size() == 1 and had[bread.id][1] == 1.0 and had[bread.id][4] == 1.0)
 	# eaten
 	if bread.has_method("eaten_to"):
 		bread.call("eaten_to", 0.5)
