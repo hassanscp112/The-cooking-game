@@ -269,6 +269,11 @@ func _do(c: String) -> void:
 			for i in range(3, w.size() - 1, 2):
 				what[w[i]] = float(w[i + 1])
 			main.kitchen.get_node("Liquids").brews[thing(w[1]).id] = Brew.new(what, float(w[2]))
+		"lay":                                              # lay NAME X Y Z: it stands there now
+			var it := thing(w[1])
+			it.empty_out()
+			it.global_transform = Transform3D(Basis(it.global_basis.get_rotation_quaternion()), Vector3(float(w[2]), float(w[3]), float(w[4])))
+			it.reset_physics_interpolation()
 		"tea":                                              # what is steeping, and what is in every vessel of the tea corner
 			var l: Liquids = main.kitchen.get_node("Liquids")
 			var t: Node = main.kitchen.get_node("Tea")

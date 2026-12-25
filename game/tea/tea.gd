@@ -34,6 +34,12 @@ var _told := {}
 var _coals := ShaderMaterial.new()
 var _light := OmniLight3D.new()
 var _t := 0.0
+var _damp := 0.0                                     # how wet the coals are, 0 to 1
+var _hissed := 0.0
+var _froth := {}                                     # small pot -> how far foam stands out from under its lid, 0 to 1
+var _foam := {}                                      # small pot -> that foam
+var _spits := 0.0
+var _turn := 0.0
 
 
 func _ready() -> void:
@@ -96,7 +102,10 @@ func _trough() -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
-	_light.light_energy = 0.30 + 0.04 * sin(_t * 2.1) + 0.03 * sin(_t * 5.3 + 1.0)
+	_damp = maxf(0.0, _damp - dt / DRIES)
+	_hissed -= dt
+	_light.light_energy = (0.30 + 0.04 * sin(_t * 2.1) + 0.03 * sin(_t * 5.3 + 1.0)) * (1.0 - 0.75 * _damp)
+	_coals.set_shader_parameter("damp", _damp)
 	if not is_instance_valid(liquids):
 		liquids = kitchen.get_node_or_null("Liquids") as Liquids
 		if liquids == null:
@@ -108,7 +117,13 @@ func _process(dt: float) -> void:
 		glasses[id].frame(dt)
 	_sits_on()
 	for id: int in lids:
+		_boils(kitchen.thing(id), dt)
 		_lid(kitchen.thing(id), dt)
+	for v in kitchen.items:
+		if v.kind == "kettle" and liquids.brews.has(v.id) and liquids.brews[v.id].amount() > 100.0:
+			var sings := smoothstep(88.0, 99.0, liquids.brews[v.id].heat)
+			if sings > 0.0:
+				Sfx.hold("kettle %d" % v.id, "kettle", v.global_position + Vector3.UP * 0.07, 0.10 + 0.45 * sings, 1.0)
 	_step += dt
 	if _step >= STEP:
 		if kitchen.host():
@@ -155,10 +170,95 @@ func _lid(q: Item, dt: float) -> void:
 		if d.y > 0.10 and d.y < 0.75 and Vector2(d.x, d.z).length() < (0.14 if it.card.has("spout") else 0.24) and it.global_basis.y.y < 0.97:
 			goal = 1.0
 	var o: Vector2 = _open.get(q.id, Vector2.ZERO)
+	var was := o.x
 	o = Glide.ease_to(o.x, o.y, goal, 0.16, dt)
 	_open[q.id] = o
+	if goal > 0.5 and was < 0.05 and o.x >= 0.05 or goal < 0.5 and was > 0.04 and o.x <= 0.04:
+		Sfx.play("clay", q.global_position + Vector3.UP * 0.1, 0.22, 1.5)
 	var hinge := Vector3(0.034, 0.0925, 0)                   # on the side of the handle
 	lids[q.id].transform = Transform3D(Basis(), hinge) * Transform3D(Basis(Vector3.BACK, -o.x * 1.75), Vector3.ZERO) * Transform3D(Basis(), -hinge)
+	var jumps := _rattle(q) * (1.0 - o.x)                    # the steam lifts it
+	if jumps > 0.02:
+		var beat := absf(sin(_t * 23.0)) * (0.55 + 0.45 * sin(_t * 7.3))
+		lids[q.id].transform *= Transform3D(Basis(Vector3(sin(_t * 5.1), 0, cos(_t * 5.1)).normalized(), beat * jumps * 0.075), Vector3(0, beat * jumps * 0.0030, 0))
+		Sfx.hold("lid %d" % q.id, "lid_dance", q.global_position + Vector3.UP * 0.09, 0.10 + 0.50 * jumps, 1.0)
+
+
+func _rattle(q: Item) -> float:
+	var b: Brew = liquids.brews.get(q.id)
+	return smoothstep(97.6, 99.6, b.heat) * smoothstep(10.0, 60.0, b.amount()) if b else 0.0
+
+
+## Over the hot end the small pot boils over: foam lifts the lid, runs down and hisses on the coals. They get damp from it, so it calms down,
+## and comes again.
+func _boils(q: Item, dt: float) -> void:
+	if q == null or not liquids.brews.has(q.id):
+		return
+	var b: Brew = liquids.brews[q.id]
+	var goal := 0.0
+	if b.heat > 98.4 and q.holders.is_empty() and heat_under(q) > 0.15:
+		goal = smoothstep(98.4, 99.4, b.heat) * smoothstep(0.25, 0.65, b.amount() / Hollow.of(q).room) * (1.0 if steeps.has(q.id) or b.parts.has("tea") else 0.62) * (1.0 - 0.8 * smoothstep(0.55, 1.0, _damp))
+	var f := move_toward(float(_froth.get(q.id, 0.0)), goal, dt * (0.40 if goal > 0.0 else 0.5))
+	_froth[q.id] = f
+	_show_foam(q, f, b)
+	if f < 0.45:
+		return
+	var ml := minf(OVER * (f - 0.35) * dt, b.amount())
+	var colour := b.colour().lightened(0.18)
+	if liquids._mine(q):
+		liquids._send(q.id, -1, b.take(ml), b.heat)
+	_spits += ml
+	if _spits < 1.1:
+		return
+	_turn += 2.39996                                         # all round, never twice at the same place
+	var side := Vector3(cos(_turn), 0, sin(_turn))
+	liquids.drops.drop(q.global_transform * (side * 0.060 + Vector3.UP * 0.026), side * 0.05, 0.0045, colour)
+	wetted(q.global_position + side * 0.065, _spits)
+	_spits = 0.0
+
+
+## The foam is a skin round the pot, tea/boil_over.gdshader shows as much of it as has come out
+const SKIN := [[0.0945, 0.0385], [0.0920, 0.0402], [0.0880, 0.0402], [0.0850, 0.0440], [0.0770, 0.0550], [0.0630, 0.0646], [0.0480, 0.0666], [0.0330, 0.0632], [0.0190, 0.0540]]
+
+
+func _show_foam(q: Item, f: float, b: Brew) -> void:
+	if f <= 0.02:
+		if _foam.has(q.id) and is_instance_valid(_foam[q.id]):
+			_foam[q.id].visible = false
+		return
+	if not _foam.has(q.id) or not is_instance_valid(_foam[q.id]):
+		var n := MeshInstance3D.new()
+		n.mesh = _skin()
+		var m := ShaderMaterial.new()
+		m.shader = preload("res://tea/boil_over.gdshader")
+		m.set_shader_parameter("grit", preload("res://liquid/art/grit.png"))
+		n.material_override = m
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.add_child(n)
+		_foam[q.id] = n
+	var n: MeshInstance3D = _foam[q.id]
+	n.visible = true
+	var m: ShaderMaterial = n.material_override
+	m.set_shader_parameter("much", f)
+	m.set_shader_parameter("tea", b.colour())
+
+
+static func _skin() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const ROUND := 39
+	var far := [0.0]
+	for i in range(1, SKIN.size()):
+		far.append(far[i - 1] + Vector2(SKIN[i][0] - SKIN[i - 1][0], SKIN[i][1] - SKIN[i - 1][1]).length())
+	for i in SKIN.size() - 1:
+		for k in ROUND:
+			for c: Vector2i in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+				var a := TAU * (k + c.x) / ROUND
+				var p: Array = SKIN[i + c.y]
+				st.set_uv(Vector2(float(k + c.x) / ROUND, far[i + c.y] / far[-1]))
+				st.set_normal(Vector3(cos(a), 0.5, sin(a)).normalized())
+				st.add_vertex(Vector3(cos(a) * p[1], p[0], sin(a) * p[1]))
+	return st.commit()
 
 
 ## new glasses on the table, or gone ones?
@@ -187,6 +287,28 @@ func _look_round() -> void:
 
 # ---------------------------------------------------------------- the coals
 
+const DRIES := 14.0                                  # seconds until wet coals glow again
+const OVER := 24.0                                   # millilitres a second at the worst
+
+
+## how high the coals lie there, metres above the table
+func high(p: Vector3) -> float:
+	return 0.044 if absf(p.x - COALS.x) < 0.150 and absf(p.z - COALS.z) < 0.086 else 0.0
+
+
+## something wet fell there: onto the coals?
+func wetted(at: Vector3, ml: float) -> bool:
+	if high(at) == 0.0 or at.y > COALS.y + 0.4:
+		return false
+	_damp = minf(1.0, _damp + ml / 55.0)
+	var p := Vector3(at.x, COALS.y + 0.05, at.z)
+	liquids.puff(p, 0.07, 1.0 + 1.2 * _damp, 3.0)
+	if _hissed <= 0.0:
+		_hissed = 0.55
+		Sfx.play("hiss", p, 0.40 + 0.35 * _damp, 1.05)
+	return true
+
+
 ## how hot it is under a vessel, 0 to 1
 func heat_under(v: Item) -> float:
 	var p := v.global_position - COALS
@@ -194,7 +316,7 @@ func heat_under(v: Item) -> float:
 		var mild := smoothstep(0.03, -0.06, p.x)
 		if mild > 0.5 and is_instance_valid(liquids) and liquids.brews.has(v.id) and liquids.brews[v.id].heat > 95.0:
 			return 0.0                                       # there are few coals at this end: it keeps hot and never boils
-		return lerpf(0.62, 0.42, mild)
+		return lerpf(0.62, 0.42, mild) * (1.0 - 0.7 * _damp)
 	if v.kind == "quri" and is_instance_valid(liquids) and v.holders.is_empty():      # on the kettle it gets as warm as the steam, and never boils
 		for k in kitchen.items:
 			if k.kind == "kettle" and _on_kettle(v, k) and liquids.brews.has(k.id) and liquids.brews.has(v.id):
@@ -340,6 +462,8 @@ func unpack(w: Dictionary) -> void:
 
 ## everything back to the start; only the host is asked
 func tidy() -> void:
+	_damp = 0.0
+	_froth.clear()
 	steeps.clear()
 	sugar.clear()
 

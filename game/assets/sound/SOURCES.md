@@ -76,6 +76,10 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | leather_0.ogg | from 4.57 s, 0.42 s long | 536187 | Leather Creak / Stretching | IENBA | https://freesound.org/people/IENBA/sounds/536187/ | CC0 1.0 |
 | leather_1.ogg | from 6.13 s, 0.30 s long | 536187 | Leather Creak / Stretching | IENBA | https://freesound.org/people/IENBA/sounds/536187/ | CC0 1.0 |
 | leather_2.ogg | from 3.44 s, 0.32 s long | 536187 | Leather Creak / Stretching | IENBA | https://freesound.org/people/IENBA/sounds/536187/ | CC0 1.0 |
+| kettle.ogg | loop, from 20 to 32 s | 843352 | Water Boiling in a Pot | RyanKingArt | https://freesound.org/people/RyanKingArt/sounds/843352/ | CC0 1.0 |
+| leaf_fall.ogg | loop, from 2.6 to 5.4 s | 556974 | Pouring grain or seeds | lucasfuchs | https://freesound.org/people/lucasfuchs/sounds/556974/ | CC0 1.0 |
+| lid_dance.ogg | loop, from 9.2 to 14.2 s | 238830 | clanking lid.wav | cognito perceptu | https://freesound.org/people/cognito%20perceptu/sounds/238830/ | CC0 1.0 |
+| sugar_fall.ogg | loop, from 27.5 to 31.3 s | 98794 | pouring sugar.wav | davahey | https://freesound.org/people/davahey/sounds/98794/ | CC0 1.0 |
 | lid_0.ogg | from 5.93 s, 0.44 s long | 210100 | Pot Lid | bowlingballout | https://freesound.org/people/bowlingballout/sounds/210100/ | CC0 1.0 |
 | lid_1.ogg | from 10.16 s, 0.45 s long | 210100 | Pot Lid | bowlingballout | https://freesound.org/people/bowlingballout/sounds/210100/ | CC0 1.0 |
 | nut_0.ogg | from 3.33 s, 0.12 s long | 628997 | Marbles_Hitting each other.wav | KaleidacousticsAudio | https://freesound.org/people/KaleidacousticsAudio/sounds/628997/ | CC0 1.0 |

@@ -31,10 +31,10 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var it: Item = hit.collider as Item
 	if it == null or it == held:
 		return null
-	if Strew.takes(k, it, what):
+	if Strew.welcome(k, it, what):
 		return it
 	var v := k.vessel_at(hit.position, held)
-	if v and Strew.takes(k, v, what):
+	if v and Strew.welcome(k, v, what):
 		return v
 	return GlassRow.nearest(k, hit.position, held) if it.card.has("tray") else null
 
