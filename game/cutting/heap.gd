@@ -13,6 +13,7 @@ const ROOM := {knife = 1500.0e-6}          # cubic metres that stay up there: a 
 const HAND := 800.0e-6
 const BIT := 45.0e-6                      # up to this size it is a loose bit, whatever it was
 const CHUNK := 350.0e-6                 # and up to this if it was cut off something: a thick slice of beef
+const STUB := 80.0e-6                    # and so much of the food itself still goes with its slices when they are chopped
 const HOP := 0.15                         # seconds a piece takes to its place
 const CELL := 0.008
 const WIDE := 36
@@ -58,6 +59,11 @@ func slice(o: Food) -> bool:
 	return bit(o) and (o.volume() <= BIT or o.thin() < 0.026)
 
 
+## what is left of a food when the rest of it is in slices: too thick for one, too little to go on slicing. It is chopped with them
+func stub(o: Food) -> bool:
+	return o.cuts > 0 and o.root == o.id and o.volume() <= STUB and o.holders.is_empty() and o.inside == null and o.carrier == null
+
+
 ## the nearest loose piece around a place, seen from above. Not one that swims in a pot
 func near(p: Vector3, far: float) -> Food:
 	var best: Food = null
@@ -82,15 +88,24 @@ func _pile(base: Item) -> Pile:
 	var p := Pile.new()
 	p.base = base
 	p.high.resize(WIDE * WIDE)
-	if base is Food:                                          # in the hollow of a hand, around the first piece
-		var lo := INF
-		var c: Vector3 = base.heart()
-		for q in base._pts:
-			lo = minf(lo, q.y)
-		p.frame = Transform3D(Basis(), Vector3(c.x, lo, c.z))
+	if base is Food:                                          # in the hollow of a hand, around the first piece: it lies there on its flat side, and the others on it like it
+		var h: Vector3 = base._half
+		var up := h.min_axis_index()
+		var long := h.max_axis_index()
+		if long == up:
+			long = (up + 1) % 3
+		var y := _axis(base._turn, up)
+		if (base.global_basis * y).y < 0.0:
+			y = -y
+		var z := _axis(base._turn, long)
+		var lies := Basis(y.cross(z), y, z).orthonormalized()
+		p.frame = Transform3D(lies, base.heart() - y * h[up])
 		p.reach = Vector2(0.034, 0.038)
-		_raise(p, Vector2.ZERO, Vector2(base._half.x, base._half.z).max(Vector2.ONE * 0.012), 0.0, 0.0, (c.y - lo) * 2.0)
+		_raise(p, Vector2.ZERO, Vector2(h[3 - up - long], h[long]).max(Vector2.ONE * 0.012), 0.0, 0.0, h[up] * 2.0)
 		p.full = base.volume()
+		p.card = base.card
+		base.card = base.card.duplicate()
+		base.card.carry = lies.inverse().get_euler() * 180.0 / PI
 	else:                                                     # on the flat of the blade: its side is up
 		var s: Dictionary = base.card.solid[0]
 		var h: Vector3 = s.half
@@ -140,7 +155,8 @@ func _place(p: Pile, o: Food) -> Transform3D:
 	if long == up:
 		long = (up + 1) % 3
 	var third := 3 - up - long
-	var yaw := _rng.randf_range(-0.5, 0.5) if h[long] > h[third] * 1.3 else _rng.randf_range(-PI, PI)
+	var neat := p.base is Food                               # a few pieces in a hand lie the same way: they never stand across each other
+	var yaw := (0.22 if neat else 0.5) * _rng.randf_range(-1.0, 1.0) if h[long] > h[third] * 1.3 else _rng.randf_range(-PI, PI)
 	var half := Vector2(h[third], h[long])
 	var room := Vector2(maxf(0.004, p.reach.x - half.x * 0.25), maxf(0.006, p.reach.y - half.length() * 0.95)) if p.base.kind == "knife" \
 		else Vector2(maxf(0.004, p.reach.x - half.x * 0.25), maxf(0.006, p.reach.y - half.y * 0.55))
@@ -161,7 +177,7 @@ func _place(p: Pile, o: Food) -> Transform3D:
 	if b.determinant() < 0.0:
 		b.x = -b.x
 	own = b.orthonormalized().inverse()
-	var lean := minf(0.30, 0.012 / maxf(half.y, 0.01) + base_y * 2.0)
+	var lean := minf(0.30, 0.012 / maxf(half.y, 0.01) + base_y * 2.0) * (0.25 if neat else 1.0)
 	var turn := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, _rng.randfn(0.0, lean)) * Basis(Vector3.BACK, _rng.randfn(0.0, lean))
 	return p.frame * Transform3D(turn * own, Vector3(at.x, base_y + h[up], at.y)).orthonormalized()
 

@@ -70,7 +70,7 @@ func _start(held: Item) -> void:
 	_half = b[0]
 	_own = b[1]
 	_by = 0.0
-	_gripped = 0.0
+	_gripped = -9.0
 	_yaw = _natural()
 
 
@@ -107,15 +107,26 @@ func hover(dt: float) -> Variant:
 	return _world(HIGH)
 
 
-## the fingers have it from above
+## The fingers have it from above. When it turns by itself they take hold anew, so that the wrist never bends over backwards
 func _hold_on_top(dt: float) -> void:
-	if _gripped <= 0.0:
-		f._grip_from_top(_world(0.0), 0.22)
 	_gripped += dt
-	if _gripped > 0.6 and absf(f.turn) < 0.001:
-		_gripped = 0.0 if absf(_yaw - _held_yaw) > 0.5 else 0.3
-		if _gripped == 0.0:
-			_held_yaw = _yaw
+	if _gripped < 0.0 or _gripped > 0.10 and absf(f.turn) < 0.001 and absf(angle_difference(_yaw, _held_yaw)) > 0.25:
+		var at := _world(0.0)
+		for h in f.cook.hands:
+			if h.held == f.hand().held:
+				f.cook.kitchen.shift(h, _from_above(h, at), 0.16)
+		_gripped = 0.0
+		_held_yaw = _yaw
+
+
+## a cut piece lies on its side: its own top is not where the hand comes from
+func _from_above(h: Hand, at: Transform3D) -> Transform3D:
+	var g: Dictionary = h.held.card.grips[0]
+	var arm := f._arm(at.origin, h.side)
+	if not g.has("ball"):
+		return h.held.easy_grip(h.side, h.use.origin, at.basis.inverse() * arm, at)
+	var ball := {ball = at * (g.ball as Vector3), r = clampf(_half.y, 0.006, 0.040)}
+	return at.affine_inverse() * Grips.best({grips = [ball]}, h.side, at.origin, arm)
 
 
 var _held_yaw := 0.0

@@ -124,6 +124,11 @@ func settle() -> void:
 		freeze = true
 
 
+## what hangs on the sticks doesn't fly by: no free hand snatches it out of the air
+func pace() -> Vector3:
+	return Vector3.ZERO if puller or on else super()
+
+
 func _physics_process(dt: float) -> void:
 	if puller:
 		quiet = 9.0
@@ -325,7 +330,7 @@ func _hang(dt: float) -> void:
 	strands.swing(dt, [[0, g, way, firm], [Strands.N / 2, g, way, firm], [Strands.N - 1, g, way, firm]], (g - _was) * lerpf(1.35, 1.0, smoothstep(0.3, 0.7, _t)))
 	_was = g
 	strands.draw()
-	strands.shadow_on(strands.ground - 0.004)
+	strands.shadow_on(strands.ground - 0.004, 0.22)      # all of them over one spot
 
 
 ## on the table: a loose nest that goes along with the thing itself

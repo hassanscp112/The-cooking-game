@@ -332,8 +332,9 @@ func tell(what: String, much: Variant) -> void:
 
 
 ## what it looks like on the table under it. floor_: how high that table is, or -INF: there is none
-func shadow_on(floor_: float) -> void:
+func shadow_on(floor_: float, much := 1.0) -> void:
 	_dark.visible = floor_ > -99.0
+	shade.set_shader_parameter("much", much)
 	shade.set_shader_parameter("floor_", floor_)
 
 

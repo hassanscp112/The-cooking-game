@@ -73,8 +73,9 @@ func begin(on: Item, _at: Vector3) -> void:
 	_over = false
 
 
+## the point stays on the pot: so they go on hanging over it afterwards, and don't sink back in
 func work_at() -> Vector3:
-	return Vector3(_v.global_position.x, f.cook.kitchen.rim_of(_v) + 0.05 + 0.12 * clampf(_want / UP, 0.0, 1.0), _v.global_position.z) if is_instance_valid(_v) else f.hand().aim.origin
+	return Vector3(_v.global_position.x, f.cook.kitchen.rim_of(_v) + 0.01, _v.global_position.z) if is_instance_valid(_v) else f.hand().aim.origin
 
 
 func near() -> float:

@@ -354,7 +354,7 @@ func _in_and_out() -> void:
 	check("its handle leans over the rim", (ladle.global_transform * Vector3(0, 0.318, 0.287)).y > k.rim_of(pot), ladle.global_transform * Vector3(0, 0.318, 0.287))
 	out.call("the ladle")
 	await pick(ladle, Vector3(0, 0.265, 0.248))
-	await put(-0.1, -0.6)
+	await put(-0.1, 0.45)
 	check("and comes out again", not inside(ladle, pot) and held() == null, ladle.global_position)
 	var lid := thing("lid")
 	await pick(lid, Vector3(0, 0.08, 0))
@@ -579,7 +579,7 @@ func _quick() -> void:
 	k.flat.grip = false
 	await wait(0.6)
 	check("a click shorter than a frame takes the onion", held() == onion, "%s held %s job %s over %s" % [onion.global_position, held(), k.flat.job, k.flat.over])
-	await look_at_place(func() -> Vector3: return Vector3(0.1, 1.0, -0.6))
+	await look_at_place(func() -> Vector3: return Vector3(0.1, 1.0, 0.45))
 	k.flat.grip = true
 	k.flat.grip = false
 	await wait(0.8)

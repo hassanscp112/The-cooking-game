@@ -58,6 +58,28 @@ static func one(s: Dictionary, p: Vector3) -> float:
 	return INF
 
 
+## how far they reach that way from zero
+static func far(shapes: Array, u: Vector3) -> float:
+	var d := -INF
+	for s: Dictionary in shapes:
+		var ring := Vector2(u.x, u.z).length()
+		if s.has("ball"):
+			d = maxf(d, u.dot(s.ball) + float(s.r))
+		elif s.has("bar"):
+			d = maxf(d, maxf(u.dot(s.bar), u.dot(s.to)) + float(s.r))
+		elif s.has("box"):
+			var v := (s.turn as Basis).inverse() * u if s.has("turn") else u
+			d = maxf(d, u.dot(s.box) + v.abs().dot(s.half))
+		elif s.has("can"):
+			d = maxf(d, maxf(u.y * float(s.can), u.y * float(s.to_y)) + ring * float(s.r))
+		elif s.has("egg"):
+			d = maxf(d, u.dot(s.egg) + (u * (s.half as Vector3)).length())
+		elif s.has("wall"):
+			for w: Array in s.wall:
+				d = maxf(d, u.y * float(w[1]) + ring * (float(w[0]) + float(s.thick)))
+	return d
+
+
 static func add_bodies(shapes: Array, body: CollisionObject3D) -> void:
 	for s in shapes:
 		if s.has("ball"):

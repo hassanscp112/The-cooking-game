@@ -9,11 +9,19 @@ var _fast := false
 
 func _process(dt: float) -> void:
 	super(dt)
+	if _follow and main.kitchen.my_cook():
+		var f := main.kitchen.flat
+		var now := "%s %s over %s, right %s, left %s, lead %d" % [FlatHands.WORDS[f.state], f.job, f.over, main.kitchen.my_cook().hands[0].held, main.kitchen.my_cook().hands[1].held, f.lead]
+		if now != _said:
+			print("HANDS ", Engine.get_process_frames(), " ", now)
+			_said = now
 	if _fast and not _shooting:
 		RenderingServer.render_loop_enabled = false
 
 
 var _shooting := false
+var _follow := false             # follow: says what the hands do whenever it changes
+var _said := ""
 
 
 func _do(c: String) -> void:
@@ -113,6 +121,8 @@ func _do(c: String) -> void:
 				var k := smoothstep(0.0, 1.0, t / float(w[1]))
 				eye.global_transform = from.interpolate_with(to, k)
 				eye.fov = lerpf(wide, float(w[8]), k)
+		"follow":
+			_follow = not _follow
 		"tops":
 			var t := Noodles.at(main.kitchen).toppings
 			for id: int in t.laid:
