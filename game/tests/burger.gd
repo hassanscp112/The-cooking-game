@@ -20,7 +20,7 @@ func _ready() -> void:
 	b = k.get_node("Burger")
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
-	for c: Callable in [_ball, _smash, _smash_late, _old_news, _smash_finger, _fries, _cheese, _piles, _any_order, _shaken, _toppled, _carried, _apart, _bun, _bun_back, _late, _wished, _new_cart, _costs]:
+	for c: Callable in [_ball, _smash, _smash_late, _old_news, _smash_finger, _fries, _cheese, _piles, _any_order, _shaken, _toppled, _carried, _apart, _baked, _bun, _bun_back, _late, _wished, _new_cart, _costs]:
 		if only and String(c.get_method()) not in only:
 			continue
 		await _fresh()
@@ -506,6 +506,50 @@ func _apart() -> void:
 
 
 # ---------------------------------------------------------------- buns
+
+## a round bun as one bakes it, opened at its side: the lower half, and the upper one, which is behind the cook, or a guest takes it alone
+static func halves(kitchen: Kitchen, at: Vector3) -> Array[Item]:
+	var l := (kitchen.get_node("Bakery") as Bakery).loaves.ready_made(at, 95.0, 0.0, 0.9, 1.0, 0.5) as Food
+	l.set_boss(kitchen.me())
+	var up := (l.skin.global_basis.inverse() * Vector3.UP).normalized()
+	var ends: Vector2 = l.lump.along(up)
+	var o: Food = kitchen.get_node("Cuts")._split(l, up, (ends.x + ends.y) * 0.48, kitchen.new_id(), true, 1)
+	var two: Array[Item] = [l, o]
+	two.sort_custom(func(a: Food, c: Food) -> bool: return (a.global_transform * a.heart()).y < (c.global_transform * c.heart()).y)
+	two[1].shelve(true)
+	two[1].global_position = Vector3(0, 1, -5)
+	return two
+
+
+## A bun out of the oven instead of one out of the pantry
+func _baked() -> void:
+	var at := Vector3(0.05, Kitchen.TOP + 0.012, -0.58)
+	var two := halves(k, at)
+	await wait(0.4)
+	two[1].shelve(false)
+	var meat := patty(at + Vector3.UP * 0.3, 110.0, 0.0095, 1.0)
+	Morsels.at(k).tell(meat, {done = 1.0, brown = 0.6, how = "pan", heat = 80.0})
+	var t := await pile([two[0], meat, two[1]] as Array[Item])
+	await wait(0.4)
+	check("a pile between two halves of a baked bun", t != null and t.layers.size() == 2)
+	check("a guest gets a burger, no bread", Dish.of(k, two[0]).get("what") == "burger", Dish.of(k, two[0]).get("what"))
+	var before := two.map(func(o: Item) -> int: return _crumb(o))
+	Ware.bite_off(two[0], 0.4)
+	var way := Bite.of(two[0], 0.4)
+	var starts := two.map(func(o: Item) -> float:
+		var to := two[0].global_transform.affine_inverse() * o.global_transform * o.skin.transform
+		return Array(o.skin.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]).reduce(func(least: float, v: Vector3) -> float: return minf(least, (to * v - way.from).dot(way.way)), INF))
+	check("one bite goes through both halves", starts.all(func(x: float) -> bool: return absf(x - way.deep) < 0.012), [starts, way.deep])
+	check("and shows their crumb", _crumb(two[0]) > before[0] + 20 and _crumb(two[1]) > before[1] + 20, [before, _crumb(two[0]), _crumb(two[1])])
+	Ware.bite_off(two[0], 0.0)
+	check("whole again", _crumb(two[0]) == before[0] and _crumb(two[1]) == before[1])
+	for o: Item in [two[1], meat, two[0]]:
+		k.vanish(o)
+
+
+func _crumb(o: Item) -> int:
+	return Array(o.skin.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]).filter(func(q: Vector2) -> bool: return q.x < -0.5).size()
+
 
 func _bun() -> void:
 	var bun: Item
