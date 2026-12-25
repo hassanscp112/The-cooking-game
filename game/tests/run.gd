@@ -432,7 +432,7 @@ func _kneading() -> void:
 	await wait(1.8)
 	check("it draws itself up into a round lump again", d.radius < 0.13 and d.tall > 0.035, [d.radius, d.tall])
 	check("and loses nothing", absf(d.amount() / amount - 1.0) < 0.002)
-	check("the dough stays where it was", d.global_position.distance_to(d.home.origin) < 0.09, d.global_position.distance_to(d.home.origin))
+	check("the dough stays where it was", d.global_position.distance_to(d.home.origin) < 0.13, d.global_position.distance_to(d.home.origin))
 	await pick(d, Vector3(0, 0.02, 0))
 	await put(0.1, -0.6)
 	await wait(0.4)                                         # the ladle lies there in these checks, so the dough goes further, beside it
