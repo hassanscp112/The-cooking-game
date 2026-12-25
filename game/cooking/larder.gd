@@ -131,7 +131,7 @@ static func line(kind: String) -> Dictionary:
 
 ## seconds until a piece this thick (metres) is done in boiling soup
 static func time(kind: String, thick: float) -> float:
-	return float(line(kind).secs) * clampf(thick / 0.015, 0.35, 3.0)
+	return float(line(kind).secs) * clampf(thick / 0.015, 0.35, 1.7)      # nobody waits longer for a whole chunk
 
 
 ## how much further it gets in `dt` seconds: 0 raw, 1 done, 2 as far gone as it can be.

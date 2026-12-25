@@ -873,8 +873,9 @@ func under(p: Vector3, but: Item) -> Dictionary:
 			if brews[v.id].amount() > 3.0 and tops.has(v.id) and tops[v.id].visible:
 				return {y = tops[v.id].high, item = v, surface = tops[v.id]}
 			return {y = y + Hollow.of(v).bottom + 0.002, item = v}
-	if absf(p.x) < Kitchen.TABLE.x and absf(p.z) < Kitchen.TABLE.y and p.y > Kitchen.TOP - 0.03:
-		return {y = Kitchen.TOP + embers.high(p)}
+	var on := kitchen.table_at(Vector2(p.x, p.z))
+	if on.gap(Vector2(p.x, p.z)) == 0.0 and p.y > on.top - 0.03:
+		return {y = on.top + (embers.high(p) if on.spot == "" else 0.0)}
 	var pool := water_at(p)
 	if pool > -INF:
 		return {y = pool, pool = true}
@@ -1141,7 +1142,7 @@ func _refill(dt: float) -> void:
 		var v := kitchen.thing(id)
 		if v == null:
 			continue
-		var stands := v.holders.is_empty() and v.inside == null and v.global_basis.y.y > 0.98 and absf(v.global_position.y - Kitchen.TOP) < 0.06
+		var stands := v.holders.is_empty() and v.inside == null and v.global_basis.y.y > 0.98 and absf(v.global_position.y - kitchen.top_at(Vector2(v.global_position.x, v.global_position.z))) < 0.06
 		_stood[id] = float(_stood.get(id, 0.0)) + dt if stands else 0.0
 		if _stood[id] < 2.0:
 			continue
