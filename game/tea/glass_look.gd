@@ -9,7 +9,8 @@ var item: Item
 var liquids: Liquids
 var layers := PackedVector4Array()       # x tea, y stewed, z sugar that melted, w stirred up; from the bottom up
 var foam := 0.0
-var heap := 0.0                          # grams of sugar that lie on the bottom
+var sugar := 0.0                         # grams of sugar that lie on the bottom
+var heap := 0.0                          # the same as one sees it
 var churn := 0.0
 var spin := 0.0                          # how fast the tea goes round, radians a second
 var _swirl := 0.0
@@ -63,6 +64,11 @@ func frame(dt: float) -> void:
 	if b == null:
 		return
 	var ml := b.amount()
+	if heap > sugar and ml > 0.5:                            # it melts: streaks rise from the bottom
+		for i in 3:
+			layers[i].z = minf(1.0, layers[i].z + (heap - sugar) * 0.25 * (3 - i) / 3.0)
+	heap = Glide.ease_to(heap, 0.0, sugar, 0.3, dt).x if absf(heap - sugar) > 0.01 else sugar
+	_dry(ml < 0.5 and heap > 0.15)
 	if ml < 0.5:
 		_ml = 0.0
 		_tea = 0.0
@@ -98,7 +104,7 @@ func frame(dt: float) -> void:
 		m.set_shader_parameter("foam", foam)
 		m.set_shader_parameter("churn", churn)
 		m.set_shader_parameter("swirl", _swirl)
-		m.set_shader_parameter("heap", clampf(heap * 0.0011, 0.0, 0.016))
+		m.set_shader_parameter("heap", high())
 		m.set_shader_parameter("plain", plain)
 	if top:
 		if top.mat.get_shader_parameter("grit") == null:
@@ -174,3 +180,36 @@ func _settle(dt: float) -> void:
 		layers[i + 1] = b + d
 	for i in LAYERS:
 		layers[i].w = move_toward(layers[i].w, 0.0, dt * 0.09)
+		layers[i].z = move_toward(layers[i].z, 0.0, dt * 0.12)
+
+
+## how high the sugar lies, metres
+func high() -> float:
+	return clampf(heap * 0.0011, 0.0, 0.016)
+
+
+## sugar in an empty glass: a small heap of its own, the one in the tea is drawn with the tea
+func _dry(on: bool) -> void:
+	if _heap == null:
+		if not on:
+			return
+		_heap = MeshInstance3D.new()
+		var m := SphereMesh.new()
+		m.radius = 1.0
+		m.height = 1.0
+		m.is_hemisphere = true
+		m.radial_segments = 12
+		m.rings = 4
+		_heap.mesh = m
+		var s := ShaderMaterial.new()
+		s.shader = preload("res://tea/sugar.gdshader")
+		s.set_shader_parameter("grit", preload("res://liquid/art/grit.png"))
+		_heap.material_override = s
+		_heap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_heap)
+	_heap.visible = on
+	if on:
+		_heap.transform = Transform3D(Basis.from_scale(Vector3(0.0245, high() * 1.35, 0.0245)), Vector3(0, 0.0162, 0))
+
+
+var _heap: MeshInstance3D

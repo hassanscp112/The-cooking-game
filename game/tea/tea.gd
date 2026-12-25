@@ -6,6 +6,12 @@ extends Node3D
 ## Kettle, pot and glasses are vessels like all the others, what is in them belongs to the Liquids. This looks after the coals,
 ## the steeping, and how it all looks.
 
+const ML := 30.0                                     # so much water a gram of leaves makes as strong as tea can be
+const DRAWS := 37.0                                  # seconds: after that two thirds of it are out of the leaves
+const SPICE := 55.0
+const MOST := 40.0                                   # grams of leaves that have room in the small pot
+const STEP := 0.5
+const BOILS := 98.4
 const FIRST := 35000                                 # its things have fixed numbers, the same for everybody
 const AT := Vector3(-1.52, Kitchen.TOP, 0.075)       # the tray
 const COALS := Vector3(-1.52, Kitchen.TOP, -0.29)    # the trough
@@ -19,7 +25,12 @@ var kitchen: Kitchen
 var liquids: Liquids
 var lids := {}                                       # small pot's item id -> its lid
 var glasses := {}                                    # item id -> GlassLook
+var steeps := {}                                     # vessel -> {tea_leaves = [grams, how many of them have given everything], cardamom = ...}
+var sugar := {}                                      # glass -> grams that lie on its bottom, not melted yet
 var _known := Vector2i(-1, -1)
+var _open := {}                                      # small pot -> how far its lid is open, and how fast that changes
+var _step := 0.0
+var _told := {}
 var _coals := ShaderMaterial.new()
 var _light := OmniLight3D.new()
 var _t := 0.0
@@ -88,24 +99,60 @@ func _process(dt: float) -> void:
 	_light.light_energy = 0.30 + 0.04 * sin(_t * 2.1) + 0.03 * sin(_t * 5.3 + 1.0)
 	_look_round()
 	for id: int in glasses:
+		glasses[id].sugar = sugar.get(id, 0.0)
 		glasses[id].frame(dt)
 	_sits_on()
+	for id: int in lids:
+		_lid(kitchen.thing(id), dt)
+	_step += dt
+	if _step >= STEP:
+		if kitchen.host():
+			_steep(_step)
+			_melt(_step)
+		_step = 0.0
 
 
-## the small pot on the kettle closes it
+## The small pot on the kettle closes it, and goes where the kettle goes: a hand on its lid keeps it there, also while the kettle pours
 func _sits_on() -> void:
 	for v in kitchen.items:
 		if v.kind != "kettle":
 			continue
-		var on := false
+		var on: Item = null
 		for id: int in lids:
 			var q := kitchen.thing(id)
-			var p := v.global_transform.affine_inverse() * q.global_position
-			on = on or Vector2(p.x, p.z).length() < 0.03 and p.y > 0.12 and p.y < 0.17
+			if q and q.holders.is_empty() and _on_kettle(q, v):
+				on = q
 		if on and not v.has_meta("shut"):
 			v.set_meta("shut", true)
-		elif not on and v.has_meta("shut"):
+		elif on == null and v.has_meta("shut"):
 			v.remove_meta("shut")
+		if v.holders:
+			v.piled = on != null
+		if on and v.holders and liquids:
+			liquids.calm(on, 0.3)
+
+
+func _on_kettle(q: Item, v: Item) -> bool:
+	var p := v.global_transform.affine_inverse() * q.global_position
+	return Vector2(p.x, p.z).length() < 0.03 and p.y > 0.12 and p.y < 0.17
+
+
+## the lid opens by itself when somebody brings leaves or water over it
+func _lid(q: Item, dt: float) -> void:
+	if q == null:
+		return
+	var goal := 0.0
+	for it in kitchen.items:
+		if it.holders.is_empty() or it == q or it.kind == "glass" or not (it.card.has("dry") or it.is_vessel()):
+			continue
+		var d := it.global_position - q.global_position
+		if d.y > 0.10 and d.y < 0.75 and Vector2(d.x, d.z).length() < 0.24 and it.global_basis.y.y < 0.97:
+			goal = 1.0
+	var o: Vector2 = _open.get(q.id, Vector2.ZERO)
+	o = Glide.ease_to(o.x, o.y, goal, 0.16, dt)
+	_open[q.id] = o
+	var hinge := Vector3(0.034, 0.0925, 0)                   # on the side of the handle
+	lids[q.id].transform = Transform3D(Basis(), hinge) * Transform3D(Basis(Vector3.BACK, -o.x * 1.75), Vector3.ZERO) * Transform3D(Basis(), -hinge)
 
 
 ## new glasses on the table, or gone ones?
@@ -139,6 +186,10 @@ func heat_under(v: Item) -> float:
 	var p := v.global_position - COALS
 	if p.y > HIGH - 0.01 and p.y < HIGH + 0.03 and absf(p.x) < 0.17 and absf(p.z) < 0.09:
 		return lerpf(1.0, 0.42, smoothstep(0.03, -0.06, p.x))
+	if v.kind == "quri" and liquids and v.holders.is_empty():      # on the kettle it gets as warm as the steam, and never boils
+		for k in kitchen.items:
+			if k.kind == "kettle" and _on_kettle(v, k) and liquids.brews.has(k.id) and liquids.brews.has(v.id):
+				return 0.30 if liquids.brews[v.id].heat < liquids.brews[k.id].heat - 5.0 else 0.0
 	return 0.0
 
 
@@ -148,3 +199,135 @@ func seat(v: Item, at: Vector3) -> Vector3:
 		var spot := HOT if v.kind == "kettle" or at.x > COALS.x else MILD
 		return COALS + Vector3(spot.x, HIGH + 0.001, spot.y)
 	return at
+
+
+# ---------------------------------------------------------------- the leaves
+
+## what falls out of somebody's tin or bowl, see strew/strew.gd
+func strewn(on: Item, what: String, grams: float, _place: Vector3) -> bool:
+	if on.kind == "glass" and what == "sugar":
+		pass
+	elif not (on.is_vessel() and Hollow.of(on) and on.kind != "glass" and not on.has_meta("shut") and (what == "tea_leaves" or on.card.has("spout") and what in ["cardamom", "dried_lime", "cinnamon"])):
+		return false
+	if grams > 0.0:
+		if kitchen.host():
+			_take(on.id, what, grams)
+		elif kitchen.linked():
+			_please_take.rpc_id(1, on.id, what, grams)
+	return true
+
+
+@rpc("any_peer", "reliable", "call_remote", 5)
+func _please_take(id: int, what: String, grams: float) -> void:
+	var on := kitchen.thing(id)
+	if on and kitchen.host() and is_finite(grams) and grams > 0.0 and grams < 50.0 and kitchen.cooks.has(multiplayer.get_remote_sender_id()) and strewn(on, what, 0.0, Vector3.ZERO):
+		_take(id, what, grams)
+
+
+func _take(id: int, what: String, grams: float) -> void:
+	if what == "sugar":
+		sugar[id] = minf(float(sugar.get(id, 0.0)) + grams, 40.0)
+		return
+	var in_there: Dictionary = steeps.get_or_add(id, {})
+	var l: Array = in_there.get_or_add(what, [0.0, 0.0])
+	l[0] = float(l[0]) + grams
+	if l[0] > MOST:                                          # the spent ones make room
+		var out := minf(float(l[0]) - MOST, float(l[1]))
+		l[0] = minf(float(l[0]) - out, MOST)
+		l[1] = float(l[1]) - out
+
+
+## Hot water draws the tea out of the leaves, slowly, and the hotter the faster. When they have given nearly everything, tea that stays on the
+## fire gets dark and harsh: over many minutes on the kettle, in one minute when it boils.
+func _steep(dt: float) -> void:
+	for id: int in steeps.keys():
+		var v := kitchen.thing(id)
+		if v == null or liquids == null or not liquids.brews.has(id):
+			steeps.erase(id)
+			continue
+		var b: Brew = liquids.brews[id]
+		if liquids.water_at(v.global_position) > v.global_position.y + 0.02:      # rinsed in the stream
+			steeps.erase(id)
+			continue
+		if b.amount() < 5.0:
+			continue
+		var hot := smoothstep(45.0, 91.0, b.heat) * (1.0 + 0.8 * smoothstep(95.0, 100.0, b.heat))
+		for what: String in steeps[id]:
+			var l: Array = steeps[id][what]
+			var more: float = (float(l[0]) - float(l[1])) * (1.0 - exp(-dt * hot / (DRAWS if what == "tea_leaves" else SPICE)))
+			if more <= 0.0:
+				continue
+			if what == "tea_leaves":
+				l[1] = float(l[1]) + liquids.turn(v, "water", "tea", more * ML) / ML
+			else:
+				l[1] = float(l[1]) + more
+				_season(v, Flavour.of(what, more))
+		var leaves: Array = steeps[id].get("tea_leaves", [0.0, 0.0])
+		if leaves[0] > 0.0 and leaves[1] > leaves[0] * 0.75:
+			var harsh := lerpf(1.0 / 900.0, 1.0 / 45.0, smoothstep(96.0, 99.6, b.heat)) * smoothstep(70.0, 90.0, b.heat)
+			liquids.turn(v, "tea", "stewed", float(b.parts.get("tea", 0.0)) * (1.0 - exp(-dt * harsh)))
+
+
+func _season(v: Item, tastes: Dictionary) -> void:
+	if liquids.has_method("season"):
+		var out := {}
+		for t: String in tastes:
+			out["~" + t] = tastes[t]
+		liquids.call("season", v, out)
+
+
+## sugar melts in hot tea: at once under a stream, slowly by itself
+func _melt(dt: float) -> void:
+	for id: int in sugar.keys():
+		var v := kitchen.thing(id)
+		if v == null:
+			sugar.erase(id)
+			continue
+		if v.global_basis.y.y < -0.2:                        # turned over: it falls out
+			sugar.erase(id)
+			continue
+		var b: Brew = liquids.brews.get(id)
+		if b == null or b.amount() < 3.0 or not glasses.has(id):
+			continue
+		var g: GlassLook = glasses[id]
+		var quick := lerpf(1.0 / 26.0, 1.0 / 1.8, clampf(g.churn + absf(g.spin) * 0.25, 0.0, 1.0)) * smoothstep(5.0, 85.0, b.heat)
+		var gone: float = minf(sugar[id], sugar[id] * (1.0 - exp(-dt * quick)) + 0.02 * dt)
+		sugar[id] = float(sugar[id]) - gone
+		if sugar[id] < 0.05:
+			sugar.erase(id)
+		_season(v, Flavour.of("sugar", gone))
+	# the others only have to see it
+	if kitchen.linked() and multiplayer.get_peers():
+		var news := {}
+		for id: int in sugar:
+			if absf(float(sugar[id]) - float(_told.get(id, 0.0))) > 0.25:
+				news[id] = snappedf(sugar[id], 0.01)
+		for id: int in _told:
+			if not sugar.has(id):
+				news[id] = 0.0
+		if news:
+			_hear_sugar.rpc(news)
+			_told = sugar.duplicate()
+
+
+@rpc("authority", "reliable", "call_remote", 5)
+func _hear_sugar(news: Dictionary) -> void:
+	for id: int in news:
+		if news[id] > 0.0:
+			sugar[id] = news[id]
+		else:
+			sugar.erase(id)
+
+
+func pack() -> Dictionary:
+	return {sugar = sugar.duplicate()}
+
+
+func unpack(w: Dictionary) -> void:
+	sugar = w.get("sugar", {}).duplicate()
+
+
+## everything back to the start; only the host is asked
+func tidy() -> void:
+	steeps.clear()
+	sugar.clear()

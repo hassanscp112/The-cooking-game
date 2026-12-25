@@ -19,7 +19,7 @@ var drinks := {
 ## most      so much runs out at most, millilitres a second
 ## lidded    its opening is closed: tipped away from the spout nothing comes out
 ## filled    what is in it when the evening starts, and how hot
-## dry       what one can strew out of it, see input/jobs/sprinkle.gd
+## dry       what one can strew out of it, with grain, pinch and dust: see strew/strew.gd
 var cards := {
 	kettle = {model = "Kettle", file = FILE, paint = PAINT, mass = 1.7, sound = "copper",
 		holds = [[0.073, 0.010], [0.084, 0.032], [0.0885, 0.056], [0.0855, 0.082], [0.074, 0.107], [0.0500, 0.129], [0.0478, 0.137], [0.0520, 0.1465]],
@@ -40,9 +40,9 @@ var cards := {
 		grips = [{rim = 0.0285, y = 0.0720}]},
 	tray = {model = "Tray", file = FILE, paint = PAINT, mass = 1.1, sound = "copper", solid = [{can = 0.0, to_y = 0.0032, r = 0.155}, {can = 0.0, to_y = 0.0150, r = 0.010}],
 		grips = [{edge = Vector2(0.160, 0.160), y = 0.0150}], tray = Vector3(0.150, 0.0032, 0.150), two = true},
-	tea_tin = {model = "Tea_Tin", file = FILE, paint = PAINT, mass = 0.3, sound = "copper", dry = "tea_leaves", solid = [{can = 0.0, to_y = 0.058, r = 0.038}], grips = [{rim = 0.039, y = 0.036}]},
-	sugar_bowl = {model = "Sugar_Bowl", file = FILE, paint = PAINT, mass = 0.4, sound = "clay", dry = "sugar", solid = [{can = 0.0, to_y = 0.050, r = 0.043}], grips = [{rim = 0.044, y = 0.028}]},
-	cardamom = {model = "Cardamom", file = FILE, paint = PAINT, mass = 0.15, sound = "clay", dry = "cardamom", solid = [{can = 0.0, to_y = 0.038, r = 0.030}], grips = [{rim = 0.031, y = 0.022}]},
-	noomi = {model = "Noomi", file = FILE, paint = PAINT, mass = 0.2, sound = "clay", dry = "noomi", solid = [{can = 0.0, to_y = 0.046, r = 0.036}], grips = [{rim = 0.037, y = 0.022}]},
-	cinnamon = {model = "Cinnamon", file = FILE, paint = PAINT, mass = 0.2, sound = "clay", dry = "cinnamon", solid = [{can = 0.0, to_y = 0.046, r = 0.026}, {can = 0.046, to_y = 0.088, r = 0.020}], grips = [{rim = 0.027, y = 0.030}]},
+	tea_tin = {model = "Tea_Tin", file = FILE, paint = PAINT, mass = 0.3, sound = "copper", dry = "tea_leaves", grain = "leaf", pinch = 6.0, dust = Color(0.17, 0.11, 0.07), solid = [{can = 0.0, to_y = 0.058, r = 0.038}], grips = [{rim = 0.039, y = 0.036}]},
+	sugar_bowl = {model = "Sugar_Bowl", file = FILE, paint = PAINT, mass = 0.4, sound = "clay", dry = "sugar", grain = "crystal", pinch = 5.0, dust = Color(0.93, 0.91, 0.86), solid = [{can = 0.0, to_y = 0.050, r = 0.043}], grips = [{rim = 0.044, y = 0.028}]},
+	cardamom = {model = "Cardamom", file = FILE, paint = PAINT, mass = 0.15, sound = "clay", dry = "cardamom", grain = "pod", pinch = 1.2, dust = Color(0.50, 0.55, 0.26), solid = [{can = 0.0, to_y = 0.038, r = 0.030}], grips = [{rim = 0.031, y = 0.022}]},
+	noomi = {model = "Noomi", file = FILE, paint = PAINT, mass = 0.2, sound = "clay", dry = "dried_lime", grain = "pod", pinch = 2.4, dust = Color(0.24, 0.16, 0.09), solid = [{can = 0.0, to_y = 0.046, r = 0.036}], grips = [{rim = 0.037, y = 0.022}]},
+	cinnamon = {model = "Cinnamon", file = FILE, paint = PAINT, mass = 0.2, sound = "clay", dry = "cinnamon", grain = "leaf", pinch = 1.5, dust = Color(0.47, 0.25, 0.12), solid = [{can = 0.0, to_y = 0.046, r = 0.026}, {can = 0.046, to_y = 0.088, r = 0.020}], grips = [{rim = 0.027, y = 0.030}]},
 }
