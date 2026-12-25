@@ -15,6 +15,7 @@ var crust := 0.0                 # how brown it is on the hot floor, see Brownin
 var heat := 15.0
 var stands := 0.0                # turned over in one piece: 1 stands like a cake, 0 it is a heap like any other
 var sunk := 0.0                  # 1: water stands over it, there it lies flat
+var rested := 0.0               # seconds off the fire since it was done: then it comes out of the pot in one piece
 var secs := 0.0                  # how long it has been standing undisturbed over a fire
 
 
@@ -127,6 +128,13 @@ static func handful(what: Dictionary, more := {}) -> Dictionary:
 	return h
 
 
+## Turned over onto a tray: how well does it stand? 1 a golden cake .. 0 a heap. `fast`: how the pot was pulled off, `wet`: water that came along
+func holds(fast: float, wet: float) -> float:
+	var q := 0.12 + 0.46 * smoothstep(0.15, 0.42, crust) + 0.22 * starch + 0.16 * smoothstep(3.0, 16.0, rested) + 0.14 * smoothstep(0.6, 0.9, done)
+	q -= 0.34 * loose + 0.30 * smoothstep(40.0, 300.0, wet) + 0.28 * smoothstep(0.35, 1.1, fast) + 0.5 * smoothstep(1.3, 1.7, done)
+	return clampf(q, 0.0, 1.0)
+
+
 ## So many millilitres of it, from here: what lies here is what one gets. Give it to put()
 func take(ml: float, at: Vector2, wide: float) -> Dictionary:
 	var mid := mean() if not heap.plain else [heap.share[0], heap.tint[0]]
@@ -216,7 +224,7 @@ func steep() -> float:
 	return lerpf(s, 14.0, stands * stands)
 
 
-const KEEP := ["drunk", "oil", "done", "starch", "loose", "broken", "crust", "heat", "stands"]
+const KEEP := ["drunk", "oil", "done", "starch", "loose", "broken", "crust", "heat", "stands", "rested"]
 
 
 func pack() -> Array:

@@ -227,7 +227,7 @@ func frame(dt: float) -> void:
 				_go(CARRY if h.held else FREE)
 	_match_grip()
 	_left_hand(dt)
-	_light(over if hover and not working() and state != TAKING and over != h.held else null)
+	_light(over if hover and not working() and state != TAKING and over != h.held and (_job == null or _job.lights()) else null)
 	drag = Vector2.ZERO
 	look = Vector2.ZERO
 	turn = 0.0

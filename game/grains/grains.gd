@@ -117,6 +117,59 @@ func _look_round() -> void:
 			_forget(id)
 
 
+## The vessel lies on its head on a tray, and all of it is on the tray now, its bottom on top. The same for everybody.
+## What has burnt onto the pot stays in it
+func turn_out(from: Item, to: Item, turn: Basis) -> void:
+	var l := lot(from)
+	if l == null or l.empty():
+		return
+	var d := _lot_of(to)
+	d.clear()
+	for k: String in Lot.KEEP:
+		d.set(k, l.get(k))
+	var stays := 0.16 * smoothstep(1.0, 1.2, l.crust)
+	var much := l.heap.ml * (1.0 - stays)
+	d.heap.mold(l.heap, turn, much, clampf(l.crust, 0.0, 1.25))
+	var burnt := {}
+	for k: String in l.parts:
+		d.parts[k] = l.parts[k] * (1.0 - stays)
+		burnt[k] = l.parts[k] * stays
+	d.drunk = l.drunk * (1.0 - stays)
+	d.oil = l.oil
+	d.stands = 1.0
+	d.sunk = 0.0
+	d.heap.steep = d.steep()
+	var heat := l.heat
+	var wet := l.drunk * stays
+	l.clear()
+	if stays > 0.0:
+		l.put(Lot.handful(burnt, {drunk = wet, done = d.done, loose = 0.0, heat = heat, crust = d.crust}), Vector2.ZERO, l.heap.rim.x)
+		l.heap._wipe(l.heap.share[0], Color(0, 0, 0, 1.0))
+	for it: Item in [from, to]:
+		_fresh[it.id] = 0.0
+		_dirty[it.id] = true
+
+
+## the pot is off: it stands that well now
+func opened(it: Item, q: float) -> void:
+	var l := lot(it)
+	if l == null or l.empty():
+		return
+	l.stands = q
+	l.heap.steep = l.steep()
+	l.heap.awake = 2.0
+	_fresh[it.id] = 0.0
+	_dirty[it.id] = true
+
+
+## somebody else's hot food steams too: ask every frame
+func steams_there(place: Vector3, wide: float, much: float) -> void:
+	_guests.append([place, wide, much])
+
+
+var _guests := []
+
+
 func _forget(id: int) -> void:
 	lots.erase(id)
 	if views.has(id):
@@ -341,6 +394,8 @@ func _process(dt: float) -> void:
 		if it:
 			_one(it, lots[id], dt, eye, n)
 		n += 1
+	_hot.append_array(_guests)
+	_guests.clear()
 	steam.frame(_hot, dt)
 	_cook += dt
 	if _cook >= GrainCooking.STEP:

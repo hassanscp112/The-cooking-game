@@ -35,7 +35,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		if not held.card.get("takes_flip", false) or not held.cargo.is_empty() or _d.packs.has(held.id) and not _d.packs[held.id].empty():
 			return null
 		var v: Item = it if it and it.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
-		if v == null or not v.card.get("packs", false) or v.holders or _d.flips.has(v.id) or _d.shuts(v) or f.cook.kitchen.ask("pours", held):
+		if v == null or not v.card.get("packs", false) or v.holders or _d.flips.has(v.id) or _d.shuts(v) or f.cook.kitchen.ask("pours", held) or not v.cargo.is_empty():
 			return null
 		_what = COVER
 		return v
@@ -87,13 +87,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		_fast = maxf(_fast, (p.up - _was) / maxf(dt, 0.004))
 		_was = p.up
 		if p.up > 0.028 and not p.opened:
-			var pk: Pack = _d.packs.get(p.tray)
-			if pk:
-				var soup := f.cook.kitchen.get_node_or_null("Liquids") as Liquids
-				var wet: float = soup.brews[p.tray].amount() if soup and soup.brews.has(p.tray) else 0.0
-				_d.tell_pot(_on, "open", [pk.stands(_fast, wet), randi() % 100000, maxf(_fast, 0.15)])
-			else:
-				_d.tell_pot(_on, "open", [1.0, 1, 0.3])
+			_d.tell_pot(_on, "open", [_d.stands(p, _fast), randi() % 100000, maxf(_fast, 0.15)])
 	_tell -= dt
 	if _tell <= 0.0:
 		_tell = 0.07

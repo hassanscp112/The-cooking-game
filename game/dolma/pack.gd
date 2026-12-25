@@ -13,6 +13,10 @@ var pressed := 0.0               # 0 as laid .. 1 pressed down hard
 var rested := 0.0                # seconds off the fire, once it is cooked
 var stuck := 0.0                 # how much sticks to the pot
 var crust := 0.0                 # how brown the bottom layer is: that is the top later
+var heat := 16.0
+var dry := 0.0                   # seconds without any sauce over the fire
+var boil := 0.0                  # how hard it boils right now: the lid rattles
+var _grown := 0.0                # how thick a piece was on average when they were last laid
 var changed := true
 var cake := false                # turned over: it stands by itself
 var _h := PackedFloat32Array()
@@ -125,6 +129,7 @@ func add(w: Wrap, t: Transform3D) -> void:
 	what.append(w)
 	at.append(t)
 	_raise(w, t)
+	_grown = _thick()
 	pressed *= 1.0 - 1.0 / what.size()
 	changed = true
 
@@ -156,6 +161,49 @@ func take(i: int) -> Wrap:
 	heights()
 	changed = true
 	return w
+
+
+## how far it is on the whole: the rice that is least done counts most
+func done() -> float:
+	if what.is_empty():
+		return 0.0
+	var all := 0.0
+	var least := 9.0
+	for w in what:
+		var d := minf(minf(w.done, w.meat), w.skin)
+		all += d
+		least = minf(least, d)
+	return lerpf(all / what.size(), least, 0.4)
+
+
+func _thick() -> float:
+	var g := 0.0
+	for w in what:
+		g += size(w).y
+	return g / maxi(what.size(), 1)
+
+
+## They have swollen: everything moves up, but not over the rim. There they are squeezed, and the fullest open
+func grow(rim: float) -> void:
+	var now := _thick()
+	if _grown <= 0.0:
+		_grown = now
+	if absf(now / maxf(_grown, 0.0001) - 1.0) < 0.012:
+		return
+	var k := now / _grown
+	var high := top()
+	if low + (high - low) * k > rim:
+		var over := (low + (high - low) * k - rim) / 0.02
+		k = maxf(1.0, (rim - low) / maxf(high - low, 0.001))
+		pressed = minf(1.0, pressed + 0.05)
+		for w in what:
+			if w.ml() > 38.0:
+				w.burst = minf(1.0, w.burst + 0.06 * over)
+	_grown = now
+	for i in at.size():
+		at[i].origin.y = low + (at[i].origin.y - low) * k
+	heights()
+	changed = true
 
 
 ## how high it is on the whole, and at its highest
@@ -224,6 +272,7 @@ func turn_over(axis: Vector3, rim: float, floor_: float) -> void:
 		at[i] = Transform3D(b * at[i].basis, Vector3(q.x, maxf(rim - p.y - gap, size(what[i]).y * 0.9) + floor_, q.z))
 	low = floor_
 	cake = true
+	_grown = 0.0
 	pressed = clampf(pressed - gap * 2.0, 0.0, 1.0)
 	heights()
 	changed = true
@@ -243,6 +292,23 @@ func stands(fast: float, wet: float) -> float:
 	var q := 0.10 + 0.55 * smoothstep(0.42, 0.74, firm()) + 0.22 * smoothstep(2.0, 16.0, rested) + 0.15 * soft
 	q -= 0.30 * smoothstep(60.0, 420.0, wet) + 0.28 * smoothstep(0.35, 1.1, fast) + 0.45 * loose + 0.35 * (1.0 - soft)
 	return clampf(q, 0.0, 1.0)
+
+
+## They have slid or tumbled out of another vessel onto this one, just as it happens. The same number gives the same heap everywhere
+func heap_up(them: Array[Wrap], seed_: int, wide: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_
+	cake = true
+	for w in them:
+		var a := rng.randf() * TAU
+		var s := size(w)
+		var d := maxf(wide - s.y - 0.004, 0.0) * sqrt(rng.randf()) * 0.85
+		var yaw := rng.randf() * TAU
+		var y := rest(Vector2(cos(a), sin(a)) * d, yaw, s)
+		what.append(w)
+		at.append(Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, rng.randf_range(-0.12, 0.12)) * Basis(Vector3.RIGHT, rng.randf() * TAU), Vector3(cos(a) * d, y + s.y * 0.94, sin(a) * d)))
+		_raise(w, at[-1])
+	changed = true
 
 
 ## Where every piece ends up: [new places, how it gets there]. The same number gives the same mess everywhere. `wide`: how far the tray goes
@@ -280,11 +346,11 @@ func pack() -> Array:
 	for a in at:
 		var q := a.basis.get_rotation_quaternion()
 		t.append_array([a.origin.x, a.origin.y, a.origin.z, q.x, q.y, q.z, q.w])
-	return [r, low, PackedFloat32Array([pressed, rested, stuck, crust, 1.0 if cake else 0.0]), what.map(func(w: Wrap) -> Array: return w.pack()), t]
+	return [r, low, PackedFloat32Array([pressed, rested, stuck, crust, 1.0 if cake else 0.0, heat]), what.map(func(w: Wrap) -> Array: return w.pack()), t]
 
 
 static func from(w: Array) -> Pack:
-	if w.size() != 5 or not w[2] is PackedFloat32Array or w[2].size() != 5 or not w[3] is Array or not w[4] is PackedFloat32Array or w[4].size() != w[3].size() * 7:
+	if w.size() != 5 or not w[2] is PackedFloat32Array or w[2].size() != 6 or not w[3] is Array or not w[4] is PackedFloat32Array or w[4].size() != w[3].size() * 7:
 		return null
 	var o := Pack.new(clampf(w[0], 0.02, 0.5), clampf(w[1], 0.0, 0.2))
 	o.pressed = w[2][0]
@@ -292,6 +358,7 @@ static func from(w: Array) -> Pack:
 	o.stuck = w[2][2]
 	o.crust = w[2][3]
 	o.cake = w[2][4] > 0.5
+	o.heat = w[2][5]
 	for i in (w[3] as Array).size():
 		var x := Wrap.from(w[3][i])
 		if x:
@@ -299,6 +366,42 @@ static func from(w: Array) -> Pack:
 			o.at.append(place_of(w[4], i * 7))
 	o.heights()
 	return o
+
+
+## What the pot has done to every piece, small enough to send while it cooks
+const COOKED := ["skin", "done", "meat", "sauce", "black", "burst"]
+
+
+func cooked() -> Array:
+	var b := PackedByteArray()
+	var g := PackedFloat32Array([heat, rested, stuck, crust, pressed])
+	for i in what.size():
+		for k: String in COOKED:
+			b.append(clampi(roundi(float(what[i].get(k)) * 100.0), 0, 255))
+		g.append_array([what[i].drunk, what[i].salt, at[i].origin.y])
+	return [b, g]
+
+
+func cook_as(b: PackedByteArray, g: PackedFloat32Array) -> void:
+	if b.size() != what.size() * COOKED.size() or g.size() != 5 + what.size() * 3:
+		return
+	for x in g:
+		if not is_finite(x):
+			return
+	heat = g[0]
+	rested = g[1]
+	stuck = g[2]
+	crust = g[3]
+	pressed = g[4]
+	for i in what.size():
+		for k in COOKED.size():
+			what[i].set(COOKED[k], b[i * COOKED.size() + k] / 100.0)
+		what[i].drunk = g[5 + i * 3]
+		what[i].salt = g[6 + i * 3]
+		at[i].origin.y = clampf(g[7 + i * 3], 0.0, 0.5)
+	_grown = _thick()
+	heights()
+	changed = true
 
 
 static func place_of(t: PackedFloat32Array, i: int) -> Transform3D:

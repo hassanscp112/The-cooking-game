@@ -263,6 +263,12 @@ func _do(c: String) -> void:
 				var q := t.basis.get_rotation_quaternion()
 				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w]), t.origin + Vector3.UP * 0.05])
 			print("SAY packed ", pk.what.size(), " high ", snappedf(pk.top(), 0.001), " level ", snappedf(pk.level(), 0.001), " firm ", snappedf(pk.firm(), 0.01), " ml ", roundi(pk.ml()))
+		"cooked":                                           # what the pot has done to the rolls so far
+			for id: int in DolmaStation.at(main.kitchen).packs:
+				var pk: Pack = DolmaStation.at(main.kitchen).packs[id]
+				var br: Brew = (main.kitchen.get_node("Liquids") as Liquids).brews.get(id)
+				var mean := func(k: String) -> float: return snappedf(pk.what.reduce(func(a: float, r: Wrap) -> float: return a + float(r.get(k)), 0.0) / maxi(pk.what.size(), 1), 0.01)
+				print("SAY ", main.kitchen.thing(id).kind, " n ", pk.what.size(), " heat ", roundi(pk.heat), " skin ", mean.call("skin"), " rice ", mean.call("done"), " meat ", mean.call("meat"), " drunk ", mean.call("drunk"), " burst ", mean.call("burst"), " black ", mean.call("black"), " crust ", snappedf(pk.crust, 0.01), " stuck ", snappedf(pk.stuck, 0.01), " top ", snappedf(pk.top(), 0.001), " rested ", roundi(pk.rested), " sauce ", roundi(br.amount()) if br else 0, " at ", roundi(br.heat) if br else 0)
 		"rest":                                             # rest S: the pot has been standing off the fire for so long, pressed
 			for pk: Pack in DolmaStation.at(main.kitchen).packs.values():
 				pk.rested = float(w[1])
@@ -285,7 +291,7 @@ func _do(c: String) -> void:
 		"pour":                                             # pour VESSEL WHAT ML DEGREES
 			(main.kitchen.get_node("Liquids") as Liquids).fill(thing(w[1]), {w[2]: float(w[3])}, float(w[4]))
 		"fire":                                             # fire 0..1: the clay stove's door
-			DolmaStation.at(main.kitchen).fire = float(w[1])
+			DolmaStation.at(main.kitchen).goal = float(w[1])
 		"fast":                                             # fast X: time runs X times as fast
 			Engine.time_scale = float(w[1])
 		"lot":                                              # lot VESSEL: what the rice in it is like

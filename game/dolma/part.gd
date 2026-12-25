@@ -30,7 +30,7 @@ var cards := {
 	big_tray = {of = THING, model = "Big_Tray", takes_flip = true, file = FILE, paint = PAINT, mass = 1.6, sound = "copper", two = true, holds = [[0.207, 0.0055], [0.234, 0.0085], [0.262, 0.0265]],
 		solid = [{wall = [[0.207, 0.0055], [0.234, 0.0085], [0.262, 0.0265]], thick = 0.010, floor = 0.0055}], grips = [{rim = 0.272, y = 0.022}]},
 	pot_weight = {of = THING, model = "Weight", scale = 0.84, file = FILE, paint = PAINT, mass = 0.8, sound = "clay", solid = [{can = 0.0, to_y = 0.0165, r = 0.138}], grips = [{edge = Vector2(0.115, 0.115), y = 0.009}], goes_in = true},
-	turner = {of = THING, model = "Turner", file = FILE, paint = PAINT, mass = 0.25, sound = "copper", points = 0.25, tray = Vector3(0.040, 0.006, 0.040), carry = Vector3(18, 0, 0),
+	turner = {of = THING, turns = true, model = "Turner", file = FILE, paint = PAINT, mass = 0.25, sound = "copper", points = 0.25, tray = Vector3(0.040, 0.006, 0.040), carry = Vector3(18, 0, 0),
 		solid = [{can = 0.0, to_y = 0.008, r = 0.058}, {bar = Vector3(0, 0.012, 0.060), to = Vector3(0, 0.122, 0.330), r = 0.0095}],
 		grips = [{bar = Vector3(0, 0.084, 0.236), to = Vector3(0, 0.116, 0.316), r = 0.010, back = Vector3(1, 0.1, 0), diag = -14.0}]},
 	leaf_dish = {of = THING, model = "Dish", file = FILE, paint = PAINT, mass = 0.6, sound = "clay", solid = [{wall = [[0.085, 0.012], [0.108, 0.026], [0.126, 0.040]], thick = 0.007, floor = 0.012}], grips = [{rim = 0.130, y = 0.036}]},

@@ -23,6 +23,11 @@ func hover(_dt: float) -> Variant:
 	return null
 
 
+## Does what it works on light up while you look at it? No, if it is something else that you take hold of
+func lights() -> bool:
+	return true
+
+
 ## what the left hand holds still while this runs: a thing, or null
 func help() -> Item:
 	return null

@@ -13,6 +13,10 @@ var table: Table
 var stove: Table                 # a pot stands on it, so it counts as a small table
 var bench: Table
 var fire := 0.6                  # 0 shut .. 1 the door wide open
+var _scraped := 0.6              # where it was when one last heard it
+var goal := 0.6                  # where the door is going
+const MOUTH := 0.2375            # the middle of the stove's mouth
+const SLIDES := 0.215            # so far the door goes up
 var _bed := ShaderMaterial.new()
 var _light := OmniLight3D.new()
 var _door: MeshInstance3D
@@ -110,6 +114,7 @@ func _build_stove() -> void:
 		c.shape = can
 		c.position.y = (s[1] + s[2]) * 0.5
 		solid.add_child(c)
+	solid.set_meta("stove", true)
 	root.add_child(solid)
 	kitchen.blocks.append(Vector3(STOVE.x, STOVE.y, 0.46))
 
@@ -134,6 +139,31 @@ func _build_bench() -> void:
 	m.add_child(solid)
 
 
+## the door's handle, in the world
+func handle() -> Vector3:
+	return _door.global_transform * Vector3(0, 0.075, 0.276)
+
+
+func pot_on_stove() -> Item:
+	for it in kitchen.items:
+		if it.is_vessel() and it.holders.is_empty() and heat_under(it) > 0.0:
+			return it
+	return null
+
+
+## somebody slides the door, 0..1
+func draft(to: float) -> void:
+	goal = clampf(to, 0.0, 1.0)
+	if kitchen.linked() and not multiplayer.get_peers().is_empty():
+		_hear_draft.rpc(goal)
+
+
+@rpc("any_peer", "unreliable_ordered", "call_remote", 6)
+func _hear_draft(to: float) -> void:
+	if is_finite(to):
+		goal = clampf(to, 0.0, 1.0)
+
+
 # ---------------------------------------------------------------- what others ask
 
 ## 0..1, how hard the fire works on what stands on it
@@ -141,7 +171,7 @@ func heat_under(v: Item) -> float:
 	var d := v.global_position - Vector3(STOVE.x, SEAT, STOVE.y)
 	if absf(d.y) > 0.05 or Vector2(d.x, d.z).length() > 0.10:
 		return 0.0
-	return lerpf(0.12, 1.25, fire)
+	return lerpf(0.0, 1.2, smoothstep(0.02, 1.0, fire)) if fire > 0.05 else 0.03
 
 
 ## a pot goes right onto the fire, not a hand's width beside it
@@ -266,6 +296,9 @@ func _pot_does(v: Item, what: String, a: Array) -> void:
 				f.goal_up = clampf(a[0], 0.0, 0.30)
 				f.who = int(a[1])
 				f.heard = 0.0
+		"spill":                                             # [where they go: a tray, a plate or -1, a number for the mess, how many]
+			if a.size() == 3 and a[0] is int and a[1] is int and a[2] is int and packs.has(v.id):
+				_tumble(v, kitchen.thing(a[0]) if a[0] >= 0 else null, a[1], a[2])
 		"open":                                              # [how well it stands, a number for the mess, how fast]
 			if flips.has(v.id) and not flips[v.id].opened and a.size() == 3 and a[0] is float and a[1] is int and a[2] is float:
 				_opens(flips[v.id], clampf(a[0], 0.0, 1.0), a[1], clampf(a[2], 0.05, 3.0))
@@ -288,8 +321,155 @@ func _turned_over(f: PotFlip) -> void:
 		p.turn_over(f.base.basis.inverse() * f.axis, f.high, float(Grains.inside(tray)[0][1]))
 		packs[tray.id] = p
 		_show(tray)
+	var g := Grains.at(kitchen)
+	if g:
+		g.turn_out(pot, tray, tray.global_basis.orthonormalized().inverse() * Basis(f.axis, PI) * f.base.basis)
+	if _soup() and kitchen.host() and _soup().brews.has(pot.id):         # what sauce was left runs out under it
+		var b: Brew = _soup().brews[pot.id]
+		if b.amount() > 0.5:
+			_soup()._pass(pot.id, tray.id, b.take(b.amount()), b.heat)
 	turned_over.emit(pot, tray)
 
+
+func _soup() -> Liquids:
+	return kitchen.get_node_or_null("Liquids") as Liquids
+
+
+## How well would it stand if the pot came off now, so fast? 1 like a cake
+func stands(f: PotFlip, fast: float) -> float:
+	var wet: float = _soup().brews[f.tray].amount() if _soup() and _soup().brews.has(f.tray) else 0.0
+	if packs.has(f.tray):
+		return packs[f.tray].stands(fast, wet)
+	var g := Grains.at(kitchen)
+	var l := g.lot(kitchen.thing(f.tray)) if g else null
+	return l.holds(fast, wet) if l and not l.empty() else 1.0
+
+
+## the pot is held on its head, or the tray too steep: they come out and lie where they fall
+func _tumble(v: Item, to: Item, seed_: int, many: int) -> void:
+	var p: Pack = packs[v.id]
+	var out: Array[Wrap] = []
+	for i in mini(many, p.what.size()):
+		out.append(p.what.pop_back())
+		p.at.pop_back()
+	p.heights()
+	p.changed = true
+	p.stuck = 0.0
+	if p.empty():
+		_forget(v.id)
+	else:
+		_bedding(v)
+	Sfx.play("grain_dig", v.global_position, 0.8, 0.9)
+	Sfx.play("roll", v.global_position, 0.8, 0.8)
+	if to == null or not to.is_vessel():                     # on the ground nobody eats them any more
+		return
+	var q := pack_of(to)
+	q.heat = p.heat
+	q.crust = maxf(q.crust, p.crust)
+	q.heap_up(out, seed_, float(Grains.inside(to)[-1][0]))
+	_views[to.id].falls(out.size(), to.global_transform.affine_inverse() * v.global_position)
+	_bedding(to)
+
+
+var _slides := {}                # vessel id -> seconds until the next ones fall
+
+
+## what is held too steep empties itself, a few at a time
+func _spilling(dt: float) -> void:
+	for id: int in packs.keys():
+		var v := kitchen.thing(id)
+		if v == null or not v.mine() or flips.has(id) or packs[id].empty() or lid_on(v):
+			continue
+		var tip := v.global_basis.y.angle_to(Vector3.UP)
+		var steep := 1.15 if not packs[id].cake else 0.62
+		if v.is_vessel() and Grains.inside(v)[-1][1] > 0.08:
+			steep = 1.25
+		if tip < steep:
+			_slides.erase(id)
+			continue
+		_slides[id] = float(_slides.get(id, 0.05)) - dt
+		if _slides[id] > 0.0:
+			continue
+		_slides[id] = 0.09
+		var out := v.global_basis.y
+		var lip := v.global_transform * Vector3(0, _rim(v), 0) + Vector3(out.x, 0, out.z).normalized() * float(Grains.inside(v)[-1][0]) * 0.7
+		var g := Grains.at(kitchen)
+		var u := g.below(lip, Vector3(out.x, 0, out.z) * 0.15, v) if g else {}
+		var to: Item = u.get("item")
+		if to and float(Grains.inside(to)[-1][0]) < 0.07:
+			to = null
+		tell_pot(v, "spill", [to.id if to else -1, randi() % 100000, maxi(1, ceili(packs[id].what.size() * 0.16))])
+
+
+# ---------------------------------------------------------------- cooking
+
+var _cook := 0.0
+var _truth := 0.0
+var _rattle := {}                # pot id -> seconds until its lid knocks again
+
+
+func _cooks(dt: float) -> void:
+	for id: int in packs.keys():
+		var v := kitchen.thing(id)
+		var p: Pack = packs[id]
+		if v == null or p.empty() or flips.has(id):
+			continue
+		var was := p.top()
+		DolmaCooking.step(p, v, _soup(), _heat(v), lid_on(v) != null, weight_on(v), dt)
+		if absf(p.top() - was) > 0.0005:
+			_bedding(v)
+			for it in kitchen.riders(v):
+				it.sleeping = false
+	_truth += dt
+	if _truth > 2.0 and kitchen.host() and kitchen.linked() and not multiplayer.get_peers().is_empty():
+		_truth = 0.0
+		for id: int in packs:
+			if not packs[id].empty() and packs[id].heat > 45.0:
+				var c: Array = packs[id].cooked()
+				_hear_cooked.rpc(id, c[0], c[1])
+
+
+@rpc("authority", "reliable", "call_remote", 6)
+func _hear_cooked(id: int, b: PackedByteArray, g: PackedFloat32Array) -> void:
+	if packs.has(id):
+		packs[id].cook_as(b, g)
+
+
+## any fire counts, not only my stove
+func _heat(v: Item) -> float:
+	var g := Grains.at(kitchen)
+	return g.fire_under(v) if g else heat_under(v)
+
+
+## the clay plate lies on top of it and keeps everything down
+func weight_on(v: Item) -> bool:
+	for it in kitchen.items:
+		if it.kind == "pot_weight" and Vector2(it.global_position.x - v.global_position.x, it.global_position.z - v.global_position.z).length() < 0.05 and absf(it.global_position.y - v.global_position.y - 0.08) < 0.09:
+			return true
+	return false
+
+
+## the lid of a pot that boils hard dances
+func _lids(dt: float) -> void:
+	for id: int in packs:
+		var v := kitchen.thing(id)
+		var lid := lid_on(v) if v else null
+		if lid == null or lid.skin == null:
+			continue
+		var b: float = packs[id].boil
+		var g := Grains.at(kitchen)
+		lid.skin.position.y = 0.0035 * b * absf(sin(_t * 17.0 + sin(_t * 5.3) * 2.0))
+		lid.skin.rotation = Vector3(sin(_t * 23.0), 0, cos(_t * 19.0)) * 0.010 * b
+		if b > 0.05:
+			_rattle[id] = float(_rattle.get(id, 0.0)) - dt * (0.5 + b)
+			if _rattle[id] <= 0.0:
+				_rattle[id] = randf_range(0.10, 0.34)
+				Sfx.hit("copper", "soft", lid.global_position, 0.10 + 0.22 * b, 0.3)
+			if g:
+				g.steams_there(lid.global_transform * Vector3(cos(_t * 0.7) * 0.15, 0.01, sin(_t * 0.7) * 0.15), 0.05, b)
+
+
+# ----------------------------------------------------------------
 
 signal turned_over(pot: Item, tray: Item)
 
@@ -297,14 +477,49 @@ signal turned_over(pot: Item, tray: Item)
 func _opens(f: PotFlip, q: float, seed_: int, fast: float) -> void:
 	f.opened = true
 	var tray := kitchen.thing(f.tray)
+	if tray and Grains.at(kitchen):
+		Grains.at(kitchen).opened(tray, q)
 	if tray == null or not packs.has(f.tray):
 		return
 	var p: Pack = packs[f.tray]
 	var w := Grains.inside(tray)
+	_sticks(f, p, seed_)
 	_views[f.tray].tumbles(p.fall(q, seed_, float(w[-1][0]) - 0.010), fast)
 	_bedding(tray)
 	if q < 0.72:
 		Sfx.play("grain_dig", tray.global_position, 0.9, 0.8)
+
+
+## what has burnt on doesn't come out: some of the top layer stays in the pot
+func _sticks(f: PotFlip, p: Pack, seed_: int) -> void:
+	if p.stuck < 0.25:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_ + 7
+	var pot := kitchen.thing(f.pot)
+	var high := p.top()
+	var back := Basis(f.base.basis.inverse() * f.axis, PI)
+	var stay: Pack = null
+	for i in range(p.what.size() - 1, -1, -1):
+		var s := Pack.size(p.what[i])
+		if p.at[i].origin.y + s.y < high - 0.012 or rng.randf() > p.stuck * 0.55:
+			continue
+		if stay == null:
+			var w := Grains.inside(pot)
+			stay = Pack.new(float(w[1][0]) - 0.001, float(w[0][1]))
+		var t := p.at[i]
+		stay.what.append(p.what[i])
+		stay.at.append(Transform3D(back.inverse() * t.basis, back.inverse() * Vector3(t.origin.x, 0, t.origin.z) + Vector3.UP * (stay.low + s.y)))
+		p.what.remove_at(i)
+		p.at.remove_at(i)
+	if stay:
+		stay.crust = p.crust
+		stay.stuck = 1.0
+		stay.heights()
+		packs[f.pot] = stay
+		_show(pot)
+		p.heights()
+		p.changed = true
 
 
 func _flipping(dt: float) -> void:
@@ -326,6 +541,9 @@ func _flipping(dt: float) -> void:
 			_turned_over(f)
 		if f.up > 0.02 and _views.has(f.tray):
 			_views[f.tray].freed(f.up)
+		if _soup():                                          # nothing runs out between them
+			_soup().calm(pot, 0.3)
+			_soup().calm(tray, 0.3)
 		var at := f.places()
 		for i in 2:
 			var it: Item = [pot, tray][i]
@@ -384,12 +602,13 @@ func pack() -> Dictionary:
 	for id: int in packs:
 		if not packs[id].empty():
 			out[id] = packs[id].pack()
-	return {packs = out, fire = fire, flips = flips.values().map(func(f: PotFlip) -> Array: return f.pack())}
+	return {packs = out, fire = goal, flips = flips.values().map(func(f: PotFlip) -> Array: return f.pack())}
 
 
 func unpack(w: Dictionary) -> void:
 	_clear()
-	fire = clampf(float(w.get("fire", 0.6)), 0.0, 1.0)
+	goal = clampf(float(w.get("fire", 0.6)), 0.0, 1.0)
+	fire = goal
 	for id: int in w.get("packs", {}):
 		var v := kitchen.thing(id)
 		var p := Pack.from(w.packs[id])
@@ -447,7 +666,19 @@ func _process(dt: float) -> void:
 	_t += dt
 	var flick := 0.86 + 0.10 * sin(_t * 9.0) + 0.06 * sin(_t * 23.7)
 	_light.light_energy = (0.35 + 0.9 * fire) * flick
+	fire = lerpf(fire, goal, 1.0 - exp(-dt * 16.0))
+	_door.position.y = MOUTH + SLIDES * fire
+	if absf(fire - _scraped) > 0.14:
+		_scraped = fire
+		Sfx.play("iron", handle(), 0.22, 0.8)
+	_bed.set_shader_parameter("glow", 0.35 + 0.65 * fire)
 	_flipping(dt)
+	_spilling(dt)
+	_lids(dt)
+	_cook += dt
+	if _cook >= DolmaCooking.STEP:
+		_cooks(_cook)
+		_cook = 0.0
 	for it in kitchen.items:
 		if it.card.get("packs", false):                      # the lid is tied on: only the sauce gets out
 			it.piled = it.cargo.size() > 0 and lid_on(it) != null
@@ -459,6 +690,10 @@ func _process(dt: float) -> void:
 			continue
 		var shut := kitchen.ask("shuts", v)
 		_views[id].visible = not shut
+		if not shut and packs.has(id) and not packs[id].empty() and Grains.at(kitchen):
+			var s := DolmaCooking.steams(packs[id])
+			if s > 0.05:
+				Grains.at(kitchen).steams_there(v.global_transform * Vector3(0, packs[id].level(), 0), packs[id].r * 0.7, s * 0.7)
 		_views[id].frame(dt, not shut and eye != null and eye.global_position.distance_to(v.global_position) < 6.0)
 
 

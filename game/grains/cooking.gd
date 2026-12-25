@@ -58,6 +58,10 @@ static func step(l: Lot, it: Item, soup: Liquids, fire: float, lid: bool, dt: fl
 		l.done = minf(2.0, l.done + dt / 70.0 * hot)
 	if water > 1.0 and b.heat > 97.0 and fire > 0.0 and soup.kitchen.host():                      # it boils away
 		_boils_away(soup, it, (1.2 if lid else 7.0) * minf(fire, 1.0) * dt)
+	if fire < 0.05 and l.done > 0.7 and l.heat > 45.0:       # it rests: the crust lets go of the floor
+		l.rested += dt
+	elif fire >= 0.05:
+		l.rested = 0.0
 	# the floor: nothing burns while it is wet
 	if water < DRY and fire > 0.05 and l.heat > 88.0:
 		var wet := clampf(1.0 - l.secs / 5.0, 0.0, 1.0)

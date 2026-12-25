@@ -51,6 +51,11 @@ func looks() -> Color:
 	return Color(clampf(skin, 0.0, 1.0), black, burst, sauce)
 
 
+## grams of dry rice in it
+func rice() -> float:
+	return float(fill.get("parts", {}).get("rice", 0.0))
+
+
 func grams() -> float:
 	return Lot.weigh(fill.get("parts", {})) + drunk + 5.0
 
