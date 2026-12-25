@@ -5,10 +5,10 @@
 cd "$(dirname "$0")/../.."
 T=$(mktemp -d)
 play() { timeout 90 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-FOLD="on 7001 .3; down; wait .4; drag 0 -.30 .6; drag 0 .20 .35; drag 0 .30 .4; up; wait 1.0"
+FOLD="on 7000 .3; down; wait .4; drag 0 -.30 .6; drag 0 .20 .35; drag 0 .30 .4; up; wait 1.0"
 SLICE="drag .15 0 .5; drag -.15 0 .5; drag .15 0 .5; drag -.15 0 .5"
 SHAKE="drag .12 0.05 .3; drag -.12 0.05 .3; drag .12 -0.05 .3; drag -.12 -0.05 .3"
-play "start; wait .5; off trough; sheet 3.42 .89 -.42 420 .16; until 2; wait 1.3; go 2.72 -.42; $FOLD; $FOLD; doughs; go -.7 -1.1; on knife .3; click; wait .9; go 2.72 -.42; on 7001 .3; wait .3; down; wait .2; $SLICE; drag .10 0 .4; ribbons; up; wait 2; ribbons; doughs; to 9 1.2 -.42 .3; go 2.4 .6; until 3; wait 17; ribbons; wait 1.5" a &
+play "start; wait .5; off trough; sheet 3.42 .89 -.42 420 .16; until 2; wait 1.3; go 2.72 -.42; $FOLD; $FOLD; doughs; go -.7 -1.1; on knife .3; click; wait .9; go 2.72 -.42; on 7000 .3; wait .3; down; wait .2; $SLICE; drag .10 0 .4; ribbons; up; wait 2; ribbons; doughs; to 9 1.2 -.42 .3; go 2.4 .6; until 3; wait 17; ribbons; wait 1.5" a &
 sleep 0.5
 play "wait 3; join 127.0.0.1; until 2; go 2.2 -1.2; wait 7.1; doughs; wait 7.0; ribbons; wait 1.6; ribbons; doughs; until 3; wait 4; go 2.72 -.42; to 3.42 .89 -.36 .3; wait .3; down; wait .2; $SHAKE; $SHAKE; $SHAKE; up; wait 2.5; ribbons; wait 5" b &
 sleep 21
@@ -25,7 +25,7 @@ def say(what, fine, more=""):
     print("%-52s %s %s" % (what, more, "" if fine else "  WRONG"))
 def cuts(t): return [dict(id=m[1], of=int(m[2]), cuts=int(m[3]), g=float(m[4])) for m in re.finditer(r"^RIBBONS (\d+) of (\d+) cuts (\d+) loose [\d.]+ g ([\d.]+)", t, re.M)]
 def nest(t): return [dict(id=m[1], count=int(m[2]), g=float(m[3])) for m in re.finditer(r"^BUNDLE (\d+) count (\d+) long [\d.]+ g ([\d.]+)", t, re.M)]
-def dough(t): return [dict(g=float(m[1]), r=float(m[2])) for m in re.finditer(r"^DOUGH 7001 .*? g (\d+) r ([\d.]+)", t, re.M)]
+def dough(t): return [dict(g=float(m[1]), r=float(m[2])) for m in re.finditer(r"^DOUGH 7000 .*? g (\d+) r ([\d.]+)", t, re.M)]
 a, b, c = map(cuts, texts)
 if len(a) < 2 or not b or not c: sys.exit("no strips\n" + "".join(t[-1200:] for t in texts))
 x, y, z = map(dough, texts)
