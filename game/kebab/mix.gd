@@ -111,7 +111,7 @@ func sticky() -> float:
 	var f := fat()
 	var s := 0.25 + 0.75 * worked
 	s *= 1.0 - 0.45 * smoothstep(0.34, 0.55, f)
-	s *= 1.0 - minf(0.6, 6.4 * maxf(0.0, share("onion_water") - 0.012))
+	s *= 1.0 - minf(0.7, 9.0 * maxf(0.0, share("onion_water") - 0.012))
 	s *= 1.0 - 0.8 * smoothstep(0.30, 0.65, shares(PALE) + shares(GREEN))       # onions alone hold on to nothing
 	s *= lerpf(0.72, 1.0, smoothstep(0.0, 0.30, fine))                            # nor do big lumps
 	return clampf(s * lerpf(0.75, 1.0, mixed), 0.0, 1.0)

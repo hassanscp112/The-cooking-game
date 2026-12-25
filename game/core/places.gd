@@ -20,7 +20,7 @@ const TABLES := {
 	back_left = [Vector2(2.40, -2.76), -0.06],               # mortar and cold food
 	block = [Vector2(-1.045, 0.02), 0.0, Vector2(0.32, 0.34), "back_left"],      # the butcher's block, right behind who works at the manqal
 	end_left = [Vector2(3.48, -0.42), PI / 2 - 0.04],        # flour, dough and noodles. You stand between it and the cart
-	end_right = [Vector2(-3.48, -0.42), PI / 2 + 0.04],      # the pantry, the same way round
+	end_right = [Vector2(-3.48, -0.42), 0.04 - PI / 2],      # the pantry, the same way round. At both ends the table's own -z is the side you stand at
 }
 
 ## what stands on the ground: at (x, z), turned by degrees, and how much room it takes: "round" is a radius, "half" the half sizes of a box before
@@ -32,8 +32,8 @@ const GROUND := {
 	split_wood = {at = Vector2(4.42, 3.42), turn = 27.0, half = Vector2(0.45, 0.26), cook = Vector2(3.95, 4.10)},
 	horse = {at = Vector2(-5.40, 1.62), turn = -75.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(-3.70, 1.55)},
 	chopping = {at = Vector2(-6.20, 6.40), turn = 0.0, round = 0.36, cook = Vector2(-5.45, 6.10)},
-	gifts = {at = Vector2(-2.50, 8.70), turn = 12.0, half = Vector2(1.15, 0.50), cook = Vector2(-2.30, 7.80)},
-	guest_horse = {at = Vector2(4.60, 8.10), turn = 60.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(3.30, 7.00)},
+	gifts = {at = Vector2(-3.30, 7.00), turn = 12.0, half = Vector2(1.15, 0.50), cook = Vector2(-3.10, 6.10)},
+	guest_horse = {at = Vector2(4.60, 7.80), turn = 60.0, half = Vector2(0.34, 1.10), off = Vector2(0.0, -0.21), cook = Vector2(3.30, 6.70)},
 }
 
 ## round the camp fire: degrees seen from its middle, 0 is towards the cart and 90 at the cook's left, and how far out
@@ -43,6 +43,11 @@ const FIRE := {
 }
 ## raked embers for the skin of a fish and for a kettle
 const EMBERS := Rect2(0.41, 2.92, 0.50, 0.36)
+
+
+## two tables that touch on purpose
+static func side_by_side(a: String, b: String) -> bool:
+	return TABLES.get(a, []).size() > 3 and TABLES[a][3] == b or TABLES.get(b, []).size() > 3 and TABLES[b][3] == a
 
 
 ## a station's place in the world, on the ground

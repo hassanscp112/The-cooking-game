@@ -288,6 +288,20 @@ func mean() -> Array:
 	return [c / maxf(all, 1e-9), f / maxf(all, 1e-9)]
 
 
+## 0 everything lies beside each other .. 1 it is the same everywhere
+func mixed() -> float:
+	var c: Color = mean()[0]
+	var off := 0.0
+	var all := 0.0
+	for i in N * N:
+		if h[i] > 0.0:
+			var d := what[i] - c
+			off += (d.r * d.r + d.g * d.g + d.b * d.b + d.a * d.a) * h[i]
+			all += h[i]
+	var most := c.r * (1.0 - c.r) + c.g * (1.0 - c.g) + c.b * (1.0 - c.b) + c.a * (1.0 - c.a)      # so uneven it can be at most
+	return 1.0 if most < 0.01 or all <= 0.0 else clampf(1.12 - 1.35 * sqrt(off / all / most), 0.0, 1.0)
+
+
 ## neighbours become more alike round here
 func _blend(p: Vector2, r: float, much: float) -> void:
 	var box := _near(p, r)

@@ -4,7 +4,7 @@ extends "res://tests/moving.gd"
 
 
 func tests() -> Array[Callable]:
-	return [_browning, _camp_heat, _soft_meat, _squashing, _grilling, _falling_off, _lighting, _laying_turning, _coal_and_fan, _friends_get_it]
+	return [_browning, _camp_heat, _soft_meat, _chopping, _onion, _kneading, _holding, _squashing, _grilling, _falling_off, _lighting, _laying_turning, _coal_and_fan, _friends_get_it]
 
 
 ## seconds until a place is this brown
@@ -442,3 +442,146 @@ func _friends_get_it() -> void:
 	for i in 100:
 		m.coals.step(0.1)
 	print("cost: cooking 8 skewers %.2f ms (4 a second), a coal step %.2f ms (10 a second)" % [(u - t) / 40000.0, (Time.get_ticks_usec() - u) / 100000.0])
+
+
+# ------------------------------------------------------------ making the meat
+
+func mince_of(what: Dictionary) -> Mince:
+	var b := part().butcher
+	var p: Mince = k.make("mince", k.new_id(), b.place(Vector2(-0.05, 0.08)))
+	p.shelve(true)
+	for kind: String in what:
+		p.add(Mix.of(kind, what[kind]), Vector2(0.02, 0.0))
+	p.redraw()
+	return p
+
+
+## a slab of lamb and one of tail fat under the knife, until it is mince
+func _chopping() -> void:
+	var b := part().butcher
+	var knife := k.thing(Manqal.FIRST + Manqal.KNIFE)
+	for kind: String in ["lamb", "tail_fat"]:
+		var it := thing(kind)
+		check("a crate has %s" % kind, it != null)
+		var cu := k.get_node("Cuts")
+		var other: Food = cu._split(it, Vector3.BACK, 0.0, k.new_id(), true, 1)
+		var at := b.place(Vector2(-0.07, 0.12 if kind == "lamb" else 0.0))
+		for o: Food in [it, other]:
+			o.shelve(false)
+			o.inside = null
+			o.global_transform = at.translated(Vector3(0.05 * (1 if o == it else -1), 0.045, 0))
+			o.linear_velocity = Vector3.ZERO
+			o.reset_physics_interpolation()
+	await wait(0.6)
+	await pick(knife)
+	check("has the knife of the block", f.hand().held == knife)
+	await at_block()
+	f.look_to(b.place(Vector2(-0.07, 0.10)).origin)
+	await wait(0.4)
+	check("the block says chop", f.job == "chop", f.job)
+	f.grip = true
+	var secs := 0.0
+	while secs < 16.0 and k.items.any(func(o: Item) -> bool: return o is Food and b.choppable(o)):
+		await get_tree().process_frame
+		secs += 1.0 / 60.0
+	f.grip = false
+	await wait(0.6)
+	var piles := k.items.filter(func(o: Item) -> bool: return o is Mince)
+	check("one heap of mince", piles.size() == 1, piles.size())
+	var m: Mix = piles[0].mix
+	print("chopped in %.1f s: %s fine %.2f mixed %.2f, left over %d" % [secs, m.parts, m.fine, m.mixed, k.items.filter(func(o: Item) -> bool: return o is Food and b.choppable(o)).size()])
+	for o in k.items:
+		if o is Food and b.choppable(o):
+			print("  left: %s %.0f cm3 at %s" % [o.kind, o.volume() * 1e6, (b.place(Vector2.ZERO).affine_inverse() * o.global_position).snappedf(0.001)])
+	check("both are in it", m.parts.get("lamb", 0.0) > 600.0 and m.parts.get("tail_fat", 0.0) > 280.0, m.parts)
+	check("nothing fell off the block", not k.items.any(func(o: Item) -> bool: return o is Food and o.kind in ["lamb", "tail_fat"] and o.cuts > 0 and o.global_position.y < 0.7))
+	check("and it is fine by now, but the fat still lies beside the lamb", m.fine > 0.4 and m.mixed > 0.2 and m.mixed < 0.9, [m.fine, m.mixed])
+
+
+func pick(it: Item) -> void:
+	await at_block()
+	f.look_to(it.global_position + Vector3.UP * 0.02)
+	await wait(0.4)
+	await click()
+	await wait(0.8)
+
+
+func _onion() -> void:
+	var p := mince_of({onion = 140.0})
+	var water: float = p.mix.parts.onion_water
+	await pick(p)
+	check("two hands take the heap", f.hand().held == p)
+	var bowl := thing("water_bowl")
+	await at_block()
+	f.look_to(bowl.global_position + Vector3.UP * 0.03)
+	await wait(0.4)
+	check("over the bowl it says squeeze", f.job == "squeeze", f.job)
+	f.grip = true
+	await wait(2.2)
+	f.grip = false
+	await wait(0.5)
+	var left: float = p.mix.parts.get("onion_water", 0.0)
+	check("most of the juice is out", left < water * 0.2, [water, left])
+	check("the onion is still there", absf(p.mix.parts.onion - 140.0 * (1.0 - Mix.JUICE)) < 0.1, p.mix.parts)
+
+
+func _kneading() -> void:
+	var b := part().butcher
+	var basin := thing("basin") as Basin
+	check("the basin is empty at first", basin.mix.grams() < 1.0, basin.mix.grams())
+	var p := mince_of({lamb = 600.0, tail_fat = 160.0})
+	p.mix.fine = 0.5
+	await pick(p)
+	await at_block()
+	f.look_to(basin.global_position + Vector3.UP * 0.02)
+	await wait(0.4)
+	await click()
+	await wait(1.0)
+	check("it falls into the basin", basin.mix.grams() > 755.0 and k.thing(p.id) == null if is_instance_valid(p) else basin.mix.grams() > 755.0, basin.mix.grams())
+	var o := mince_of({onion = 90.0, parsley = 25.0})
+	o.mix.parts.erase("onion_water")
+	await pick(o)
+	await at_block()
+	f.look_to(basin.global_position + Vector3.UP * 0.04)
+	await wait(0.4)
+	await click()
+	await wait(1.0)
+	check("onion and parsley too", basin.mix.parts.get("parsley", 0.0) > 20.0, basin.mix.parts)
+	check("they are strewn over it, not mixed", basin.mix.mixed < 0.9 and basin.mix.sticky() < 0.4, [basin.mix.mixed, basin.mix.sticky()])
+	b.strew(basin, "salt", 7.0)
+	check("salt stays in the meat", is_equal_approx(basin.mix.parts["~salt"], 7.0), basin.mix.parts)
+	await at_block()
+	f.look_to(basin.global_position + Vector3.UP * 0.04)
+	await wait(0.4)
+	check("empty hands knead", f.job == "knead", f.job)
+	var secs := 0.0
+	f.grip = true
+	while secs < 25.0 and basin.mix.worked < 0.95:
+		await get_tree().process_frame
+		secs += 1.0 / 60.0
+	print("kneaded in %.1f s: mixed %.2f sticky %.2f, highest %.0f mm" % [secs, basin.mix.mixed, basin.mix.sticky(), basin.mound.peak() * 1e3])
+	check("in %.0f s it is smooth and sticky" % secs, secs > 4.0 and secs < 14.0 and basin.mix.sticky() > 0.85, [secs, basin.mix.sticky()])
+	f.grip = false
+	await wait(0.6)
+	check("nothing got lost", absf(basin.mix.grams() - 760.0 - 90.0 * (1.0 - Mix.JUICE) - 25.0) < 1.0, basin.mix.grams())
+	await click()
+	await wait(1.0)
+	check("a short press takes the basin", f.hand().held == basin, f.hand().held)
+
+
+## loose meat doesn't hold: wet onions, no kneading, big lumps
+func _holding() -> void:
+	var good := Manqal.first_mix()
+	var wet := good.copy()
+	wet.parts.onion_water = 90.0
+	var loose := good.copy()
+	loose.worked = 0.0
+	var lumps := good.copy()
+	lumps.fine = 0.0
+	print("sticky: good %.2f wet %.2f loose %.2f lumps %.2f" % [good.sticky(), wet.sticky(), loose.sticky(), lumps.sticky()])
+	check("kneaded meat holds best", good.sticky() > 0.85 and wet.sticky() < 0.6 and loose.sticky() < 0.35 and lumps.sticky() < good.sticky())
+	var p := mince_of({lamb = 200.0, onion = 40.0})
+	var bytes := p.pack()
+	var o: Mince = k.make("mince", k.new_id(), p.global_transform)
+	o.unpack(bytes)
+	check("a late friend gets the same heap", absf(o.mound.volume() - p.mound.volume()) < 1e-7 and absf(o.mix.grams() - p.mix.grams()) < 0.01 and absf(o.mound.peak() - p.mound.peak()) < 0.002 and bytes.size() < 1600, bytes.size())

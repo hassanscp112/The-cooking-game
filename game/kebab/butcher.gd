@@ -8,9 +8,9 @@ extends Node3D
 
 const SHELF := 0.94                       # two crates stand on it
 const LAMP := Vector3(-0.285, 1.286, -0.43)      # in the block's own space, see LAMP in tools/art/kebab_block.py
-const BITE := 56.0e-6                     # cubic metres: a piece up to this size falls to crumbs under one chop
+const BITE := 75.0e-6                     # cubic metres: a piece up to this size falls to crumbs under one chop
 const BIT := 16.0e-6                      # and so small it belongs to the heap it lies in
-const CRUMB := 0.35                       # how fast a heap gets finer
+const REACH := 0.10                       # so far beside a heap what is chopped still goes into it
 
 var kitchen: Kitchen
 var table: Table
@@ -90,7 +90,7 @@ func choppable(it: Item) -> bool:
 
 ## The knife comes down at `at`, along `way` (seen from above). `eats`: the numbers of the pieces that fall to crumbs under it
 func chop(at: Vector3, way: Vector2, eats: PackedInt32Array) -> void:
-	var p := pile_at(at, 0.045)
+	var p := pile_at(at, REACH)
 	var id := p.id if p else -1
 	var from := p.global_transform if p else Transform3D()
 	if p == null:
@@ -122,18 +122,22 @@ func _chop(id: int, from: Transform3D, at: Vector2, way: Vector2, eats: PackedIn
 		p = kitchen.make("mince", id, from.orthonormalized())
 		p.shelve(true)
 	for e in eats:
+		var other := kitchen.thing(e) as Mince                 # two heaps become one
+		if other and other != p:
+			var d := from.affine_inverse() * other.global_position
+			p.add(other.mix, Vector2(d.x, d.z), other.mound)
+			kitchen.remove_item(e)
 		var it := kitchen.thing(e) as Food
 		if it == null or not Mix.CHOPS.has(it.kind):
 			continue
 		var c := from.affine_inverse() * (it.global_transform * (it.lump.middle - it.mid))
 		p.add(_of(it), Vector2(c.x, c.z))
 		kitchen.remove_item(e)
-	var g := p.mix.grams()
 	p.mound.chop(at, way, 0.115, 0.20)
 	p.mound.gather(0.22)
 	if Vector2(at).length() < p.wide() + 0.03:
 		p.mix.fine = p.mound.mean()[1]
-		p.mix.mixed = lerpf(p.mix.mixed, 1.0, clampf(0.05 * 400.0 / maxf(g, 120.0), 0.01, 0.12))
+		p.mix.mixed = p.mound.mixed()
 	p.redraw()
 	var here := p.global_transform * Vector3(at.x, 0.01, at.y)
 	Sfx.play("chop", here, 0.34, randf_range(0.9, 1.1))
@@ -213,7 +217,7 @@ func _knead(b: int, at: Vector2, way: Vector2) -> void:
 	var k := clampf(700.0 / maxf(m.grams(), 1.0), 0.55, 1.5)
 	basin.mound.press(at, way)
 	basin.mound.even(0.075 * k)
-	m.worked = minf(1.0, m.worked + 0.060 * k * smoothstep(0.35, 0.8, m.mixed))
+	m.worked = minf(1.0, m.worked + 0.090 * k * smoothstep(0.35, 0.8, m.mixed))
 	m.mixed = minf(1.0, m.mixed + 0.085 * k)
 	if m.parts.has("onion_water"):                            # some of the juice is worked in, or stays at the hands
 		m.parts.onion_water *= 0.985

@@ -1,0 +1,218 @@
+class_name GlassLook
+extends Node3D
+## One glass of tea: the glass itself, the tea in it from the side, and what one sees through it.
+## What is in it belongs to the Liquids. In here is only how it lies: strong at the bottom, weak on top, and how the pouring mixes it.
+
+const LAYERS := 12
+
+var item: Item
+var liquids: Liquids
+var layers := PackedVector4Array()       # x tea, y stewed, z sugar that melted, w stirred up; from the bottom up
+var foam := 0.0
+var sugar := 0.0                         # grams of sugar that lie on the bottom
+var heap := 0.0                          # the same as one sees it
+var churn := 0.0
+var spin := 0.0                          # how fast the tea goes round, radians a second
+var _swirl := 0.0
+var _ml := 0.0
+var _tea := 0.0
+var _stewed := 0.0
+var _shell: MeshInstance3D
+var _body: MeshInstance3D
+var _spoon: MeshInstance3D
+var _glass := ShaderMaterial.new()
+var _look := ShaderMaterial.new()
+var _seed := 0.0
+
+
+func _ready() -> void:
+	layers.resize(LAYERS)
+	_seed = fmod(item.id * 0.618034, 1.0)
+	item.skin.name = "saucer"                                # a traveler keeps it in the left hand while the glass goes up, see travelers/
+	_shell = Paint.part("res://tea/art/tea.glb", "Glass")
+	_shell.name = "glass"
+	_glass.shader = preload("res://tea/glass.gdshader")
+	_glass.render_priority = 112
+	_shell.material_override = _glass
+	_body = Paint.part("res://tea/art/tea.glb", "Tea")
+	_look.shader = preload("res://tea/glass_tea.gdshader")
+	_look.set_shader_parameter("grit", preload("res://liquid/art/grit.png"))
+	_look.set_shader_parameter("seed", _seed)
+	_body.material_override = _look
+	_body.visible = false
+	for n: MeshInstance3D in [_shell, _body]:
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(n)
+	_spoon = Paint.part("res://tea/art/tea.glb", "Spoon")
+	_spoon.name = "spoon"
+	_spoon.material_override = item.skin.material_override
+	_spoon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_spoon)
+	var b: Brew = liquids.brews.get(item.id) if liquids else null
+	if b:
+		_fresh(b)
+
+
+## as if it had stood there for a while: all the same from the bottom to the top
+func _fresh(b: Brew) -> void:
+	_ml = b.amount()
+	_tea = float(b.parts.get("tea", 0.0))
+	_stewed = float(b.parts.get("stewed", 0.0))
+	for i in LAYERS:
+		layers[i] = Vector4(_tea, _stewed, 0.0, 0.0) / maxf(_ml, 1.0)
+
+
+func frame(dt: float) -> void:
+	var b: Brew = liquids.brews.get(item.id)
+	if b == null:
+		return
+	var ml := b.amount()
+	if heap > sugar and ml > 0.5:                            # it melts: streaks rise from the bottom
+		for i in 3:
+			layers[i].z = minf(1.0, layers[i].z + (heap - sugar) * 0.25 * (3 - i) / 3.0)
+	heap = Glide.ease_to(heap, 0.0, sugar, 0.3, dt).x if absf(heap - sugar) > 0.01 else sugar
+	_dry(ml < 0.5 and heap > 0.15)
+	if ml < 0.5:
+		_ml = 0.0
+		_tea = 0.0
+		_stewed = 0.0
+		foam = 0.0
+		_body.visible = false
+		_glass.set_shader_parameter("level", 0.0)
+		_glass.set_shader_parameter("plain", 0.0)
+		return
+	var h := Hollow.of(item)
+	var up := item.global_basis.y.normalized()
+	var tip := up.angle_to(Vector3.UP)
+	var tea := float(b.parts.get("tea", 0.0))
+	var stewed := float(b.parts.get("stewed", 0.0))
+	if absf(ml - _ml) > 0.02 or absf(tea - _tea) > 0.02:
+		fall = lerpf(fall, liquids.fell.get(item.id, 0.1), 0.5)
+		_change(ml, tea, stewed, dt)
+	_settle(dt)
+	churn = move_toward(churn, 0.0, dt * 1.6)
+	foam = move_toward(foam, 0.0, dt * (0.010 + 0.05 * foam))
+	spin *= exp(-dt * 0.7)
+	_swirl = fmod(_swirl + spin * dt, TAU * 100.0)
+	var top: Surface = liquids.tops.get(item.id)
+	var level := h.level(ml, tip)
+	var lean := item.global_basis.inverse() * (Vector3.UP - (Vector3(top.slosh.x, 0, top.slosh.y) if top else Vector3.ZERO)).normalized()
+	var plain := smoothstep(0.08, 0.015, (tea + 2.0 * stewed) / ml)      # hardly any tea in it: clear water
+	_body.visible = plain < 0.99
+	_glass.set_shader_parameter("plain", plain)
+	for m: ShaderMaterial in ([_look, top.mat] if top else [_look]):
+		m.set_shader_parameter("layers", layers)
+		m.set_shader_parameter("level", level)
+		m.set_shader_parameter("up", lean)
+		m.set_shader_parameter("foam", foam)
+		m.set_shader_parameter("churn", churn)
+		m.set_shader_parameter("swirl", _swirl)
+		m.set_shader_parameter("heap", high())
+		m.set_shader_parameter("plain", plain)
+	if top:
+		if top.mat.get_shader_parameter("grit") == null:
+			top.mat.set_shader_parameter("grit", preload("res://liquid/art/grit.png"))
+			top.mat.set_shader_parameter("seed", _seed)
+		top.mat.set_shader_parameter("to_glass", item.global_transform.affine_inverse())
+	_glass.set_shader_parameter("level", level)
+	_glass.set_shader_parameter("up", lean)
+	var low := layers[0]
+	_glass.set_shader_parameter("foot", Vector3(0.62, 0.50, 0.36) * Vector3(exp(-low.x * 0.7 - low.y * 2.2), exp(-low.x * 1.9 - low.y * 3.2), exp(-low.x * 4.0 - low.y * 5.0)) + Vector3(0.05, 0.035, 0.025))
+
+
+## something ran in or out. `fell`: how far the stream falls, metres, 0 when none is known
+func _change(ml: float, tea: float, stewed: float, dt: float) -> void:
+	if ml > _ml + 0.01:
+		var more := ml - _ml
+		var new := Vector4(maxf(tea - _tea, 0.0) / more, maxf(stewed - _stewed, 0.0) / more, 0.0, 1.0)
+		new.x = minf(new.x, 1.0)
+		new.y = minf(new.y, 1.0)
+		_stretch(_ml / ml)
+		var n := LAYERS * more / ml
+		var deep := lerpf(0.10, 0.95, smoothstep(0.03, 0.30, fall))     # a high stream goes to the bottom, a gentle one stays on top
+		var rest := n
+		for i in range(LAYERS - 1, -1, -1):
+			var share := clampf(rest, 0.0, 1.0)
+			layers[i] = layers[i].lerp(new, share)
+			rest -= share
+			if rest <= 0.0:
+				break
+		# and it takes along what is already in there
+		var mix := clampf(more / ml * 6.0, 0.0, 1.0) * deep
+		if mix > 0.0:
+			var mid := Vector4.ZERO
+			for l in layers:
+				mid += l
+			mid /= LAYERS
+			for i in LAYERS:
+				var w := mix * smoothstep(-0.2, 1.0, deep + float(i) / LAYERS - 0.55)
+				var l := layers[i].lerp(mid, w)
+				l.w = maxf(l.w, minf(1.0, w * 4.0 + 0.4))
+				layers[i] = l
+		churn = minf(1.0, churn + dt * 6.0 * lerpf(0.35, 1.0, deep))
+		spin = lerpf(spin, 2.4 * deep, 0.08)
+		foam = minf(1.0, foam + more * lerpf(0.0010, 0.0115, smoothstep(0.10, 0.45, fall)) * clampf((tea + 2.0 * stewed) / ml * 1.6 + 0.12, 0.0, 1.0))
+	else:                                                    # poured out or drunk: from the top
+		_stretch(_ml / maxf(ml, 0.01))
+	_ml = ml
+	_tea = tea
+	_stewed = stewed
+
+
+var fall := 0.1                          # how far the last stream fell
+
+
+## the layers lie on other heights now: the new top one was at `k` of the old height
+func _stretch(k: float) -> void:
+	var was := layers.duplicate()
+	for i in LAYERS:
+		var f := clampf((i + 0.5) / k - 0.5, 0.0, LAYERS - 1.0)
+		var a := int(f)
+		layers[i] = was[a].lerp(was[mini(a + 1, LAYERS - 1)], f - a)
+
+
+## it mixes by itself, slowly; the threads fade
+func _settle(dt: float) -> void:
+	var k := clampf(dt * (0.12 + absf(spin) * 0.5 + churn * 1.5), 0.0, 0.4)
+	for i in LAYERS - 1:
+		var a := layers[i]
+		var b := layers[i + 1]
+		var d := (a - b) * k * 0.5
+		d.w = 0.0
+		layers[i] = a - d
+		layers[i + 1] = b + d
+	for i in LAYERS:
+		layers[i].w = move_toward(layers[i].w, 0.0, dt * 0.09)
+		layers[i].z = move_toward(layers[i].z, 0.0, dt * 0.12)
+
+
+## how high the sugar lies, metres
+func high() -> float:
+	return clampf(heap * 0.0011, 0.0, 0.016)
+
+
+## sugar in an empty glass: a small heap of its own, the one in the tea is drawn with the tea
+func _dry(on: bool) -> void:
+	if _heap == null:
+		if not on:
+			return
+		_heap = MeshInstance3D.new()
+		var m := SphereMesh.new()
+		m.radius = 1.0
+		m.height = 1.0
+		m.is_hemisphere = true
+		m.radial_segments = 12
+		m.rings = 4
+		_heap.mesh = m
+		var s := ShaderMaterial.new()
+		s.shader = preload("res://tea/sugar.gdshader")
+		s.set_shader_parameter("grit", preload("res://liquid/art/grit.png"))
+		_heap.material_override = s
+		_heap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_heap)
+	_heap.visible = on
+	if on:
+		_heap.transform = Transform3D(Basis.from_scale(Vector3(0.0245, high() * 1.35, 0.0245)), Vector3(0, 0.0162, 0))
+
+
+var _heap: MeshInstance3D

@@ -23,6 +23,7 @@ var kitchen: Kitchen
 var here := true
 var coals := Coals.new()
 var slots := []                  # eight of {id, roll, goal, wait, again}: who lies there and how far it is turned round
+var covered := 0                 # a bit for every place that something lies over, a plate for burgers: no skewer with meat goes there
 var butcher := Butcher.new()     # the block behind you, where the meat is made
 var _body := Trough.new()
 var _t := 0.0
@@ -157,10 +158,10 @@ func slot_of(id: int) -> int:
 
 
 ## the empty place nearest to this one, or -1
-func free_slot(x: float) -> int:
+func free_slot(x: float, meat := false) -> int:
 	var best := -1
 	for i in PLACES:
-		if slots[i].id < 0 and (best < 0 or absf(slot_x(i) - x) < absf(slot_x(best) - x)):
+		if slots[i].id < 0 and not (meat and covered >> i & 1) and (best < 0 or absf(slot_x(i) - x) < absf(slot_x(best) - x)):
 			best = i
 	return best
 
@@ -184,8 +185,9 @@ func _lay(id: int, slot: int, roll: float) -> void:
 	var it := kitchen.thing(id)
 	if it == null:
 		return
-	if slots[slot].id >= 0 and slots[slot].id != id:
-		slot = free_slot(slot_x(slot))
+	var meat: bool = it is Skewer and not it.meat.bare()
+	if slots[slot].id >= 0 and slots[slot].id != id or meat and covered >> slot & 1:
+		slot = free_slot(slot_x(slot), meat)
 	if slot < 0:
 		return
 	var was := slot_of(id)

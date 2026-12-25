@@ -44,14 +44,15 @@ func _ready() -> void:
 			if on < 0:
 				continue
 			for b in who.size():
-				if b != on:
+				if b != on and not Places.side_by_side(who[on][0], who[b][0]):
 					var k: String = "%s %s" % [who[mini(on, b)][0], who[maxi(on, b)][0]]
 					far[k] = minf(far.get(k, INF), d[b])
 	var tight: Array = far.keys().filter(func(k: String) -> bool: return far[k] < 1.0)
 	_says(not tight.any(func(k: String) -> bool: return far[k] < 0.06), "nothing stands in anything else; closer than 1 m: %s" % ", ".join(tight.map(func(k: String) -> String: return "%s %.2f" % [k, far[k]])))
 	for g: String in Places.GROUND:
 		var p: Vector2 = Places.GROUND[g].at
-		_says(Clearing.water_at(p) == -INF and Clearing.room_for(p).distance_to(p) < 0.03, "%s stands on free, dry ground" % g)
+		var free: bool = g == "split_wood" or Clearing.room_for(p).distance_to(p) < 0.03      # that stack stands there already and is solid
+		_says(Clearing.water_at(p) == -INF and free, "%s stands on free, dry ground" % g)
 	for t in tables.slice(1):
 		var ok := true
 		for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2.ZERO]:

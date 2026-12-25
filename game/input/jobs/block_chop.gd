@@ -9,7 +9,8 @@ const MOUSE := 0.42              # metres for a movement as high as the picture
 const FINGER := 0.60
 const WALKS := 0.034             # and it walks across the meat and back by itself, so that nothing is missed
 const RISES := 0.40              # radians the knife opens before it comes down
-const ABOUT := 0.030             # so far beside a heap still means the heap
+const ABOUT := 0.065             # so far beside a piece still means it
+const EDGE := 0.16               # further right on the block one puts the knife down
 const HALF := 0.115              # half of the edge
 
 var _at := Vector3.ZERO          # on the block, under the middle of the edge
@@ -22,6 +23,7 @@ var _n := 0
 var _down := false
 var _warm := 0.0                 # 0..1 it begins to walk only after the first chops
 var _stop := false
+var _led := 0.0                  # seconds since you moved it yourself
 var _on: Item
 var _cut: HandJob
 
@@ -52,7 +54,9 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		if b.choppable(hit.collider) and _small(hit.collider):
 			on = hit.collider
 	elif b.on_block(p) or hit.collider is Item and b.on_block(hit.collider.global_position):
-		on = b.pile_at(p, ABOUT)
+		if b.table.mine(Vector2(p.x, p.z)).x > EDGE:
+			return null
+		on = b.pile_at(p, 0.015)
 		var near := ABOUT
 		for it in f.cook.kitchen.items if on == null else []:
 			if b.choppable(it) and _small(it) and it.beside(p) < near:
@@ -64,9 +68,9 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return null
 
 
-## no longer worth slicing
+## Once it is cut in two it is for chopping here. Who wants neat slices or cubes has the board on the cart
 func _small(it: Food) -> bool:
-	return f.cook.kitchen.get_node("Cuts").heap.slice(it) or it.volume() < 200.0e-6
+	return f.cook.kitchen.get_node("Cuts").heap.slice(it) or it.cuts + int(it.root != it.id) > 0
 
 
 func _ahead() -> Vector3:
@@ -90,6 +94,23 @@ func _spot() -> Vector3:
 	return Vector3(q.x, over.y, q.y)
 
 
+## the nearest piece that is still whole
+func _next() -> Vector3:
+	var best := Vector3.INF
+	var far := 0.20
+	for it in f.cook.kitchen.items:
+		if it is Food and it.volume() > Butcher.BIT and _part().butcher.choppable(it) and _small(it):
+			var d := Vector2(it.global_position.x - _at.x, it.global_position.z - _at.z).length()
+			if d < far:
+				far = d
+				best = Vector3(it.global_position.x, _at.y, it.global_position.z)
+	if best == Vector3.INF:                                   # only the heap is left
+		var p := _part().butcher.pile_at(_at, 0.06)
+		if p:
+			best = p.global_position + Vector3(sin(_n * 0.05), 0, cos(_n * 0.05)) * p.wide() * 0.45
+	return best
+
+
 func hover(_dt: float) -> Variant:
 	_way = _ahead()
 	_place(_want)
@@ -111,7 +132,6 @@ func begin(on: Item, _at_: Vector3) -> void:
 	_down = false
 	_stop = false
 	_n = 0
-	f.cook.kitchen.get_node("Cuts").new_stroke()
 	_swing = 0.0
 	_at = _want
 	_v = Vector3.ZERO
@@ -132,6 +152,11 @@ func low() -> float:
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_swing += f.turn * 1.6
 	_place(_want + f.cook.facing() * Vector3(drag.x, 0, drag.y) * (FINGER if f.by_finger else MOUSE))
+	_led = maxf(0.0, _led - dt) if drag.length() < 0.004 else 0.35
+	if _led <= 0.0 and _warm >= 1.0:                          # nobody leads it: it goes to the next piece by itself
+		var next := _next()
+		if next != Vector3.INF:
+			_place(_want + (next - _want).limit_length(0.24 * dt))
 	_want = _at + (_want - _at).limit_length(0.09)
 	var a := Glide.ease_to(_at.x, _v.x, _want.x, 0.12, dt)
 	var c := Glide.ease_to(_at.z, _v.z, _want.z, 0.12, dt)
@@ -140,14 +165,14 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	_phase += dt / BEAT
 	_warm = minf(1.0, _warm + dt * 2.5)
 	if _phase >= 1.0:
+		if not _down:                                         # a slow phone went past it
+			_strike()
 		_phase = fmod(_phase, 1.0)
 		_n += 1
 		_down = false
-		f.cook.kitchen.get_node("Cuts").new_stroke()
+	f.cook.kitchen.get_node("Cuts").mean_it([] as Array[Food])        # here the beat cuts, not the touch of the blade
 	# up quickly, a moment there, and down with all its weight
 	var open := smoothstep(0.0, 0.38, _phase) * (1.0 - smoothstep(0.50, 0.80, _phase))
-	if _phase > 0.45 and _phase < 0.85:
-		_slice()
 	if _phase > 0.78 and not _down:
 		_down = true
 		_strike()
@@ -164,35 +189,34 @@ func _edge() -> Array:
 func _under(big: bool) -> Array[Food]:
 	var out: Array[Food] = []
 	var e := _edge()
-	for y: float in [0.003, 0.012, 0.026]:
+	for y: float in [0.003, 0.012, 0.026, 0.044, 0.064]:         # also what lies on top of the heap
 		for it: Food in f.cook.kitchen.get_node("Cuts")._under(e[0] + Vector3.UP * y, e[1] + Vector3.UP * y):
 			if not it in out and _part().butcher.choppable(it) and (it.volume() > Butcher.BITE) == big:
 				out.append(it)
 	return out
 
 
-## what is too big to fall to crumbs is only cut in two by this one
-func _slice() -> void:
-	var big := _under(true)
-	if big:
-		for it in big:
-			it.keep_still()
-			f.cook.kitchen.claim(it)
-		f.cook.kitchen.get_node("Cuts").mean_it(big)
-
-
 func _strike() -> void:
 	var b := _part().butcher
 	var eats := PackedInt32Array()
+	var on := _edge()
+	var side: Vector3 = Vector3.UP.cross(on[1] - on[0]).normalized()
+	for it in _under(true).slice(0, 3):                       # too big to fall to crumbs: this one cuts it in two
+		f.cook.kitchen.claim(it)
+		var o: Food = f.cook.kitchen.get_node("Cuts").part(it, side, (on[0] + on[1]) * 0.5)
+		if o:
+			Sfx.play("cut", _spot(), 0.3)
 	for it in _under(false):
 		eats.append(it.id)
 	var at := _spot()
-	var p := b.pile_at(at, 0.045)
+	var p := b.pile_at(at, Butcher.REACH)
 	if p or eats:                                             # and the bits that lie about in the heap
 		var c := p.global_position if p else at
 		var r := p.wide() + 0.012 if p else 0.05
 		for it in f.cook.kitchen.items:
 			if it is Food and not it.id in eats and it.volume() < Butcher.BIT and b.choppable(it) and Vector2(it.global_position.x - c.x, it.global_position.z - c.z).length() < r and eats.size() < 30:
+				eats.append(it.id)
+			if p and it is Mince and it != p and it.holders.is_empty() and it.inside == null and Vector2(it.global_position.x - c.x, it.global_position.z - c.z).length() < p.wide() + it.wide() * 0.8:
 				eats.append(it.id)
 		var e := _edge()
 		var w: Vector3 = (e[1] - e[0]).normalized()

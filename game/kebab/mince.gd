@@ -72,8 +72,8 @@ func hold_changed() -> void:
 		redraw()
 
 
-func add(what: Mix, at: Vector2) -> void:
-	mound.drop(at, what.volume(), what.colour(), what.fine)
+func add(what: Mix, at: Vector2, heap: Mound = null) -> void:
+	mound.drop(at, what.volume(), heap.mean()[0] if heap else what.colour(), what.fine)
 	mix.add(what)
 
 
