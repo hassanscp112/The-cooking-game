@@ -31,7 +31,7 @@ func _ready() -> void:
 			_chopped_spreads, _chopped_golden, _chopped_mince, _chopped_out,
 			_makhlama, _makhlama_turned, _makhlama_scrambled,
 			_catches_fire, _lid_puts_it_out, _water_on_it, _lid_cooks, _spits,
-			_onto_a_plate, _onto_the_board, _egg_hangs,
+			_onto_a_plate, _two_onto_a_plate, _onto_the_board, _egg_hangs,
 			_butter, _butter_cold, _butter_in_soup, _saved]:
 		if only and String(c.get_method()) not in only:
 			continue
@@ -1417,6 +1417,38 @@ func _onto_a_plate() -> void:
 	check("the egg lies on the plate", t.bits.is_empty() and Vector2(d.x, d.z).length() < 0.07 and d.y < 0.03 and e.global_basis.y.y > 0.95, [d, e.global_basis.y.y])
 	check("and is one dish", Dish.of(k, p).get("kinds", {}).has("egg_white"), Dish.of(k, p).get("kinds"))
 	k.vanish(p)
+
+
+## two fried eggs side by side have to share it, whichever way they lay in the pan
+func _two_onto_a_plate() -> void:
+	var at := Vector3(-0.36, Kitchen.TOP + 0.03, -0.47)
+	var fell := 0
+	var hidden := 0
+	for n in 4:
+		await _fresh()
+		await hot(0.6)
+		var a := n * 0.8
+		var two := [egg_in(cos(a) * 0.045, sin(a) * 0.045), egg_in(-cos(a) * 0.045, -sin(a) * 0.045)]
+		await wait(0.3)
+		await fry_on(14.0)
+		await take(pan)
+		for o in k.items.duplicate():
+			if o.id < Pantry.FIRST and o.kind in ["carrot", "onion", "mushroom", "meat"] and Vector2(o.global_position.x - at.x, o.global_position.z - at.z).length() < 0.30:
+				k.vanish(o)
+		var p := _plate(at)
+		k.my_cook().place = Vector2(-0.10, -1.05)
+		await wait(0.5)
+		await _tip_over(p)
+		for e: Item in two:
+			var d := e.global_position - p.global_position
+			var on := Vector2(d.x, d.z).length() < 0.075 and d.y > 0.0 and d.y < 0.06 and e.global_basis.y.y > 0.85
+			fell += int(not on)
+			print("  %d egg %s of %.3f up %.2f %s" % [n, d.snappedf(0.001), p.round_part(), e.global_basis.y.y, "" if on else "OFF"])
+		var gap: Vector3 = two[0].global_position - two[1].global_position
+		hidden += int(Vector2(gap.x, gap.z).length() < 0.035)
+		k.vanish(p)
+	check("two eggs lie on one plate, both of them", fell == 0, fell)
+	check("side by side, so that one sees two yolks", hidden <= 1, hidden)
 
 
 func _onto_the_board() -> void:
