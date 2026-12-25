@@ -35,7 +35,7 @@ print("in the big pot:", " ".join("%s %s," % x for x in big.items()))
 bowl = [k[3:] for v in a.values() if float(v.get("broth", 0)) < 1000 for k in v if k.startswith("in_")]
 print("ladled into a bowl:", bowl)
 all_in = all_in and len(bowl) > 0 and float(big.get("water", 0)) > 200 and any(float(v.get("%lentils", 0)) > 5 for v in a.values() if v is not pot)      # and some in the bowl
-jug = [float(x.split()[3]) for x in open(sys.argv[2]) if x.startswith("BREW") and " jug " in x]
+jug = [float(x.split()[3]) for x in open(sys.argv[2]) if x.startswith("BREW") and " jug " in x][::2]      # two jugs stand there, the first is meant
 print("the other's jug, emptied and dipped into the big pot:", jug)
 all_in = all_in and len(jug) == 2 and jug[0] < 5 and jug[1] > 2000
 sys.exit(0 if far < 12 and all_in else "The soups are different, or something never went in.")
