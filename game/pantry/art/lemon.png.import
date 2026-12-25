@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djhu6fpt2kufi"
-path="res://.godot/imported/hoods.png-68b515a3e33135ef1cce56bfd3378cb3.ctex"
+uid="uid://bqebs1wi6jqte"
+path="res://.godot/imported/lemon.png-ec0a3e3d1454cd8759b24db073b9e2e8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://pantry/art/hoods.png"
-dest_files=["res://.godot/imported/hoods.png-68b515a3e33135ef1cce56bfd3378cb3.ctex"]
+source_file="res://pantry/art/lemon.png"
+dest_files=["res://.godot/imported/lemon.png-ec0a3e3d1454cd8759b24db073b9e2e8.ctex"]
 
 [params]
 
