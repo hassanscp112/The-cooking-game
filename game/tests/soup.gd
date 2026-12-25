@@ -17,7 +17,7 @@ func _ready() -> void:
 	l.brews[thing("ladle").id].parts.clear()                # it comes full out of the big pot
 	l.brews[thing("ladle").id].bits.clear()
 	l.brews[thing("ladle").id]._sum = -1.0
-	var all := [_hollows, _colours, _melting, _soaking, _brimful, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
+	var all := [_hollows, _colours, _melting, _soaking, _brimful, _slopping, _whirling, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -55,7 +55,7 @@ func all_pieces() -> int:
 func _hollows() -> void:
 	for v in l._vessels:
 		var h := Hollow.of(v)
-		check("%s: a sensible size" % v.kind, h.room > 150.0 and h.room < (30000.0 if v.kind == "cauldron" else 14000.0), h.room)
+		check("%s: a sensible size" % v.kind, h.room > (100.0 if v.kind == "glass" else 150.0) and h.room < (30000.0 if v.kind == "cauldron" else 14000.0), h.room)
 		check("%s: upright it keeps all" % v.kind, h.keeps(0.0) > h.room * 0.99, h.keeps(0.0))
 		var last := h.room + 1.0
 		for i in 13:
@@ -101,6 +101,9 @@ func _melting() -> void:
 	l.turn(bowl, "cream", "broth", 30.0)
 	l.turn(bowl, "beet", "broth", 30.0)
 	check("one liquid becomes another, never more than there is", absf(l.brews[bowl.id].parts.cream - 70.0) < 0.1 and absf(l.brews[bowl.id].parts.broth - 30.0) < 0.1 and absf(ml(bowl) - 100.0) < 0.1, l.brews[bowl.id].everything())
+	l.season(bowl, {"~salt": 1.0})
+	l.steam_off(bowl, "cream", 50.0)
+	check("what boils away leaves its salt", absf(ml(bowl) - 50.0) < 0.1 and absf(l.brews[bowl.id].strong("~salt") - 20.0) < 0.1, l.brews[bowl.id].everything())
 	l.brews[bowl.id] = Brew.new({"water": 0.4, "~salt": 4.0}, 20.0)
 	l.brews[bowl.id].take(9.0)
 	check("an empty one has no salt left", l.brews[bowl.id].everything().is_empty(), l.brews[bowl.id].everything())
@@ -151,6 +154,88 @@ func _brimful() -> void:
 		deepest = minf(deepest, top.high_at(Vector2.ZERO, top.flow))
 	check("a full pot can be stirred and its edge stays under the rim", worst < 0.001, worst)
 	check("the middle goes down instead", deepest < -0.2, deepest)
+
+
+## somebody stirs: so many rounds a second, for so long
+func _stirred(v: Item, rounds: float, secs: float) -> void:
+	var f: Flow = l.flows[v.id]
+	var t := 0.0
+	while t < secs:
+		var p := Vector2.from_angle(-t * TAU * rounds) * 0.45
+		f.push(p, Vector2(p.y, -p.x) * TAU * rounds, get_process_delta_time())
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	f.leave()
+
+
+## Hassan: "make it spill if its full and you violently spin"
+func _slopping() -> void:
+	var pot := thing("pot")
+	var room := Hollow.of(pot).room
+	l.top_of(pot)
+	for full: float in [0.65, 0.96]:
+		l.brews[pot.id] = Brew.new({"water": room * full, "~salt": 50.0, "#carrot": 9}, 60.0)
+		l.flows[pot.id].turn = 0.0
+		await wait(0.3)
+		var had := ml(pot)
+		await _stirred(pot, 1.0, 3.0)
+		check("a calm stir spills nothing (%.0f %% full)" % (full * 100.0), ml(pot) == had, [had, ml(pot)])
+		l.flows[pot.id].turn = 0.0
+		await wait(1.0)
+		await _stirred(pot, 2.4, 2.0)
+		if full < 0.7:
+			check("a pot that isn't full can be stirred like mad", ml(pot) == had, [had, ml(pot)])
+			continue
+		var lost := had - ml(pot)
+		check("a full one slops over", lost > 300.0 and lost < 1500.0, lost)
+		await _stirred(pot, 2.4, 9.0)
+		check("until there is room enough", ml(pot) > room * 0.70 and ml(pot) < room * 0.80, ml(pot) / room)
+		check("the salt went with it", absf(l.brews[pot.id].strong("~salt") - 50000.0 / had) < 0.1, l.brews[pot.id].strong("~salt"))
+	var bowl := thing("bowl", 1)
+	l.brews[pot.id] = Brew.new({"water": room * 0.96}, 60.0)
+	bowl.global_position = pot.global_position + Vector3(0.27, 0.0, 0.0)
+	l.brews[bowl.id] = Brew.new()
+	var all := all_of_it()
+	await _stirred(pot, 2.4, 3.0)
+	await wait(0.5)
+	check("what goes over beside a bowl may land in it, and nothing comes out of nowhere", all_of_it() < all and ml(bowl) <= all - all_of_it() + 1500.0, [all - all_of_it(), ml(bowl)])
+
+
+func _whirling() -> void:
+	var bowl := thing("bowl", 1)
+	l.brews[bowl.id] = Brew.new({"broth": 740.0}, 60.0)
+	await stand(0.0)
+	await pick(bowl, Vector3(0, 0.04, 0))
+	check("a full bowl in the hand", held() == bowl and ml(bowl) > 735.0, [held(), ml(bowl)])
+	var c := k.my_cook()
+	c.place = Vector2(0, 6.0)
+	await wait(0.6)
+	var had := ml(bowl)
+	for way in [PI, -PI]:                                    # a look over the shoulder and back
+		for i in 20:
+			c.yaw += way / 20.0
+			await get_tree().process_frame
+		await wait(0.7)
+	check("looking behind oneself quickly spills nothing", ml(bowl) == had, [had, ml(bowl)])
+	k.flat.walk = Vector2(0, 1)
+	await wait(1.0)
+	k.flat.walk = Vector2(0, -1)
+	await wait(1.0)
+	k.flat.walk = Vector2.ZERO
+	await wait(0.6)
+	check("walking loses a sip at most, it was nearly brimful", ml(bowl) > had - 20.0, [had, ml(bowl)])
+	had = ml(bowl)
+	for i in 120:
+		c.yaw += 0.2
+		await get_tree().process_frame
+	check("whirling round does", ml(bowl) < had - 60.0 and ml(bowl) > Hollow.of(bowl).room * 0.68, [had, ml(bowl)])
+	l.brews[bowl.id] = Brew.new({"broth": Hollow.of(bowl).room * 0.7}, 60.0)
+	await wait(1.0)
+	had = ml(bowl)
+	for i in 120:
+		c.yaw += 0.2
+		await get_tree().process_frame
+	check("but not with a bowl that isn't full", ml(bowl) == had, [had, ml(bowl)])
 
 
 func _ladle_to_bowl() -> void:

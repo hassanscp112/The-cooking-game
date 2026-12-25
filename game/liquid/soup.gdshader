@@ -20,6 +20,7 @@ uniform float flare = 0.0;              // how fast the vessel gets wider there
 uniform float staves = 0.0;             // a wooden vessel: so many boards round it
 uniform vec2 boards = vec2(1.0, 0.0);   // and which way the ones in its bottom lie
 uniform float turn = 0.0;
+uniform vec3 crest = vec3(1.0, 0.0, 0.0);  // a wave at the wall: where, and how high. 1 is the rim, more goes over
 uniform vec4 spoon = vec4(9.0, 9.0, 0.0, 0.0);
 uniform vec4 eddies[8];
 uniform vec4 wells[5];                  // x, y, strength, size
@@ -35,6 +36,11 @@ uniform float warmth = 0.0;              // what the camp fire gives it. No lamp
 varying vec2 p;
 varying vec3 at;
 varying vec3 up;
+
+float wave(vec2 q) {
+	float l = length(q);
+	return crest.z * smoothstep(0.1, 1.0, dot(q, crest.xy) / max(l, 0.001)) * smoothstep(0.35, 0.95, l);
+}
 
 float high(vec2 q) {
 	float r2 = dot(q, q);
@@ -60,6 +66,7 @@ float high(vec2 q) {
 			h += rings[i].w * exp(-rings[i].z * 2.6) * sin(d * 21.0) * exp(-d * d * 26.0);
 		}
 	}
+	h += min(wave(q), 1.0) * min(lip, 0.16);
 	h += alive * 0.012 * (sin(q.x * 11.0 + TIME * 3.1) * sin(q.y * 9.0 - TIME * 2.6) + 0.5 * sin(q.x * 19.0 - q.y * 7.0 + TIME * 5.3));
 	return h;
 }
@@ -74,6 +81,9 @@ void vertex() {
 	h = min(h, mix(0.5, lip, smoothstep(0.55, 0.93, length(p))));
 	VERTEX.y = h + edge * min(0.018, lip * 0.3);
 	VERTEX.xz *= 1.0 + clamp(h, -0.4, 0.4) * flare;             // up the wall there is more room, down there is less
+	float over = max(wave(p) - 1.0, 0.0) * step(lip, 0.45);
+	VERTEX.xz *= 1.0 + over * 0.34 * edge;                      // over the rim, and hanging down outside
+	VERTEX.y += over * mix(0.10, -0.02, smoothstep(0.95, 1.0, length(p)));
 	up = vec3(-g.x, 1.0, -g.y);
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	NORMAL = normalize(vec3(-g.x, 1.0, -g.y));

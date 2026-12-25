@@ -203,10 +203,14 @@ func _roll(dt: float, drag: Vector2) -> Transform3D:
 	return _r
 
 
-func left() -> Dictionary:
+func left(_dt: float) -> Variant:
 	if _state == FILL:
-		return {}
-	return {at = _l, mood = "press", push = f.hand().push, within = maxf(0.02, 0.24 - _t)}
+		return null
+	var o := f.other()
+	o.reach_to = null
+	o.mood = "press"
+	o.push = f.hand().push
+	return _l
 
 
 func work_at() -> Vector3:

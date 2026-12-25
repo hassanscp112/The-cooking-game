@@ -1,0 +1,273 @@
+extends "res://tests/run.gd"
+## Checks the tea corner and the strewing without a screen:
+##   godot --headless --fixed-fps 60 res://tests/tea.tscn
+
+var l: Liquids
+var t: Tea
+
+
+func _ready() -> void:
+	get_tree().root.add_child.call_deferred(main)
+	await wait(0.2)
+	k = main.kitchen
+	main.start()
+	l = k.get_node("Liquids")
+	t = k.get_node("Tea")
+	await wait(0.3)
+	var only := OS.get_cmdline_user_args()
+	for f: Callable in [_steeping, _too_strong, _on_the_kettle, _strewing, _on_food, _the_lid, _long_pour, _sugar_melts, _the_kettle_takes_the_pot, _the_tray, _what_it_is, _back_again]:
+		if only and String(f.get_method()) not in only:
+			continue
+		await f.call()
+		if held():
+			k.release(k.flat.hand())
+		k.tidy()
+		await wait(0.5)
+	print("%d checks fine, %d wrong" % [good, bad])
+	get_tree().quit(1 if bad else 0)
+
+
+func brew(it: Item) -> Brew:
+	return l.brews[it.id]
+
+
+func fill(it: Item, what: Dictionary, degrees: float) -> void:
+	l.brews[it.id] = Brew.new(what, degrees)
+
+
+func part(it: Item, kind: String) -> float:
+	return float(brew(it).parts.get(kind, 0.0)) / maxf(brew(it).amount(), 0.01)
+
+
+func glass(n: int) -> Item:
+	return k.thing(Tea.FIRST + 1 + n)
+
+
+## so many seconds of steeping at this heat
+func steep(secs: float, degrees: float) -> void:
+	for i in int(secs * 2.0):
+		brew(thing("quri")).heat = degrees
+		t._steep(0.5)
+
+
+func _steeping() -> void:
+	var q := thing("quri")
+	fill(q, {water = 380.0}, 93.0)
+	t._take(q.id, "tea_leaves", 11.0)
+	steep(10, 93)
+	var soon := part(q, "tea")
+	steep(50, 93)
+	var later := part(q, "tea")
+	check("after ten seconds it is weak", soon > 0.08 and soon < 0.35, soon)
+	check("after a minute it is strong", later > 0.60 and later < 0.85, later)
+	check("and not harsh", part(q, "stewed") < 0.02, part(q, "stewed"))
+	fill(q, {water = 380.0}, 93.0)
+	steep(60, 93)
+	check("the same leaves give much less the second time", part(q, "tea") < later * 0.4, part(q, "tea"))
+	t._take(q.id, "tea_leaves", 11.0)
+	steep(60, 93)
+	check("fresh ones make it strong again", part(q, "tea") > 0.60, part(q, "tea"))
+	t.steeps.clear()
+	fill(q, {water = 380.0}, 20.0)
+	t._take(q.id, "tea_leaves", 11.0)
+	for i in 120:
+		t._steep(0.5)
+	check("cold water draws nothing", part(q, "tea") < 0.01, part(q, "tea"))
+
+
+func _too_strong() -> void:
+	var q := thing("quri")
+	fill(q, {water = 380.0}, 93.0)
+	t._take(q.id, "tea_leaves", 11.0)
+	steep(300, 94)
+	var gentle := part(q, "stewed")
+	steep(60, 100)
+	check("five minutes on the kettle do it little harm", gentle < 0.25, gentle)
+	check("a minute of boiling makes it harsh", part(q, "stewed") > gentle + 0.35, part(q, "stewed"))
+
+
+func _on_the_kettle() -> void:
+	var q := thing("quri")
+	check("the small pot closes the kettle", thing("kettle").has_meta("shut"))
+	fill(q, {water = 300.0}, 40.0)
+	for i in 1200:
+		l._warm(q, brew(q), 0.05)
+	check("on the kettle it gets hot and doesn't boil", brew(q).heat > 88.0 and brew(q).heat < 97.0, brew(q).heat)
+	q.global_position = Tea.COALS + Vector3(Tea.MILD.x, Tea.HIGH, Tea.MILD.y)
+	for i in 1200:
+		l._warm(q, brew(q), 0.05)
+	check("nor at the gentle end of the coals", brew(q).heat > 90.0 and brew(q).heat < 97.0, brew(q).heat)
+	thing("kettle").global_position = Vector3(-0.3, Kitchen.TOP, 0.1)
+	q.global_position = Tea.COALS + Vector3(Tea.HOT.x, Tea.HIGH, Tea.HOT.y)
+	for i in 1200:
+		l._warm(q, brew(q), 0.05)
+	check("right over the coals it does", brew(q).heat > 99.0, brew(q).heat)
+
+
+func _strewing() -> void:
+	await stand(-2.05, -0.15)
+	await pick(thing("sugar_bowl"), Vector3(0, 0.03, 0))
+	check("the sugar bowl is in the hand", held() == thing("sugar_bowl"))
+	await look(glass(2), Vector3(0, 0.05, 0))
+	check("over a glass it strews", k.flat.job == "strew", k.flat.job)
+	k.flat.grip = true
+	await wait(1.5)
+	var one: float = t.sugar.get(glass(2).id, 0.0)
+	check("a second of it is a sweet glass", one > 3.0 and one < 9.0, one)
+	for i in 5:
+		await drag(Vector2(0.17, 0), 0.2)
+		await wait(1.2)
+	k.flat.grip = false
+	await wait(0.6)
+	var got := range(6).map(func(n: int) -> float: return snappedf(t.sugar.get(glass(n).id, 0.0), 0.1))
+	check("one motion sugars all six", got.min() > 2.0, got)
+	var was: float = got.reduce(func(a: float, b: float) -> float: return a + b)
+	await click()
+	await wait(0.8)
+	var more: float = -was
+	for g: float in t.sugar.values():
+		more += g
+	check("a click is one pinch", more > 0.5 and more < 3.0, more)
+	check("and the bowl is upright again", held().global_basis.y.y > 0.9, held().global_basis.y.y)
+
+
+func _on_food() -> void:
+	var m := thing("meat")
+	await stand(-1.8, -0.7)
+	await pick(thing("sugar_bowl"), Vector3(0, 0.03, 0))
+	await stand(-0.75, -0.95)
+	await look(m, Vector3(0, 0.03, 0))
+	check("over food too", k.flat.job == "strew", k.flat.job)
+	k.flat.grip = true
+	await wait(1.2)
+	k.flat.grip = false
+	await wait(0.6)
+	var tastes: Dictionary = Morsels.at(k).of(m).tastes
+	check("the meat has it", float(tastes.get("sweet", 0.0)) > 1.0, tastes)
+	var pot := thing("pot")
+	await look(pot, Vector3(0, 0.1, 0))
+	k.flat.grip = true
+	await wait(1.2)
+	k.flat.grip = false
+	await wait(0.6)
+	check("and so has the soup", float(brew(pot).melted.get("~sweet", 0.0)) > 1.0, brew(pot).melted)
+
+
+func _the_lid() -> void:
+	var q := thing("quri")
+	await stand(-2.05, -0.25)
+	await pick(thing("tea_tin"), Vector3(0, 0.03, 0))
+	check("the lid is on", t.lids[q.id].transform.basis.y.y > 0.99)
+	await look(q, Vector3(0, 0.08, 0))
+	k.flat.grip = true
+	await wait(1.6)
+	check("it opens for the leaves", t.lids[q.id].transform.basis.y.y < 0.2, t.lids[q.id].transform.basis.y.y)
+	k.flat.grip = false
+	await wait(1.2)
+	check("and closes again", t.lids[q.id].transform.basis.y.y > 0.98, t.lids[q.id].transform.basis.y.y)
+	check("the leaves are in the pot", t.steeps.has(q.id) and t.steeps[q.id].tea_leaves[0] > 3.0, t.steeps)
+	check("nearly all of them", t.steeps.size() == 1, t.steeps)
+
+
+func _long_pour() -> void:
+	var q := thing("quri")
+	await stand(-2.05, -0.05)
+	fill(q, {tea = 330.0, water = 60.0}, 90.0)
+	await pick(q, Vector3(0, 0.05, 0))
+	await look(glass(2), Vector3(0, 0.05, 0))
+	check("the teapot pours high", k.flat.job == "raise", k.flat.job)
+	k.flat.grip = true
+	await wait(0.5)
+	await drag(Vector2(0, -0.40), 0.6)
+	for i in 5:
+		await drag(Vector2(0.167, 0), 0.25)
+		await wait(0.7)
+	k.flat.grip = false
+	await wait(0.8)
+	var got := range(6).map(func(n: int) -> float: return snappedf(brew(glass(n)).amount(), 0.1))
+	check("all six get some", got.min() > 12.0, got)
+	var foams := range(6).map(func(n: int) -> float: return snappedf(t.glasses[glass(n).id].foam, 0.01))
+	check("the stream foams", foams.max() > 0.15, [foams, l.fell])
+	var all := brew(q).amount()
+	for g: float in got:
+		all += g
+	check("next to nothing goes beside them", all > 350.0, all)
+
+
+func _sugar_melts() -> void:
+	var g := glass(0)
+	t._take(g.id, "sugar", 6.0)
+	for i in 20:
+		t._melt(0.5)
+	check("dry sugar stays where it is", absf(t.sugar[g.id] - 6.0) < 0.01, t.sugar)
+	fill(g, {tea = 60.0, water = 40.0}, 80.0)
+	await wait(0.1)
+	for i in 240:
+		brew(g).heat = 80.0
+		t._melt(0.5)
+	check("in hot tea it melts", not t.sugar.has(g.id), t.sugar)
+	check("and nothing of it is lost", absf(float(brew(g).melted.get("~sweet", 0.0)) - 3.0) < 0.15, brew(g).melted)
+
+
+func _the_kettle_takes_the_pot() -> void:
+	var v := thing("kettle")
+	var q := thing("quri")
+	fill(q, {tea = 300.0, water = 60.0}, 90.0)
+	await stand(-2.05, -0.25)
+	await pick(v, Vector3(0, 0.05, 0))
+	check("the small pot comes along", held() == v and q in v.cargo)
+	await look(glass(2), Vector3(0, 0.05, 0))
+	k.flat.grip = true
+	await wait(1.6)
+	k.flat.grip = false
+	await wait(0.8)
+	check("hot water runs into the glass", brew(glass(2)).amount() > 20.0 and part(glass(2), "tea") < 0.02, brew(glass(2)).everything())
+	check("the small pot stays on and spills nothing", q in v.cargo and brew(q).amount() > 359.0, brew(q).amount())
+	await look_at_spot(Vector3(-1.433, 1.068, -0.29))
+	await click()
+	await wait(1.2)
+	check("back on the coals, both of them", held() == null and absf(v.global_position.x - (Tea.COALS.x + Tea.HOT.x)) < 0.01 and t._on_kettle(q, v), [v.global_position, q.global_position])
+
+
+func look_at_spot(p: Vector3) -> void:
+	await look_at_place(func() -> Vector3: return p)
+
+
+func _the_tray() -> void:
+	for n in 6:
+		fill(glass(n), {tea = 50.0, water = 50.0}, 85.0)
+	await stand(-2.05, 0.0)
+	await look_at_spot(Vector3(-1.672, 1.014, 0.075))
+	await click()
+	await wait(1.0)
+	var tray := thing("tray")
+	check("the tray with all six in both hands", held() == tray and tray.holders.size() == 2 and tray.cargo.size() == 6, tray.cargo.size())
+	k.flat.walk = Vector2(0, 1)
+	await wait(1.0)
+	k.flat.walk = Vector2.ZERO
+	await wait(0.6)
+	var left := range(6).map(func(n: int) -> float: return snappedf(brew(glass(n)).amount(), 0.1))
+	check("walking spills nothing", left.min() > 98.0 and tray.cargo.size() == 6, left)
+
+
+func _what_it_is() -> void:
+	var g := glass(1)
+	check("an empty glass is nothing to drink", Dish.of(k, g).is_empty(), Dish.of(k, g))
+	fill(g, {"tea": 45.0, "water": 55.0, "~sweet": 3.5}, 78.0)
+	await wait(0.1)
+	var d := Dish.of(k, g)
+	check("a good glass of tea", d.get("what") == "tea" and d.get("word") == "good", d)
+	fill(g, {"stewed": 60.0, "tea": 20.0, "water": 20.0}, 78.0)
+	d = Dish.of(k, g)
+	check("a harsh one is bitter", d.get("word") == "bitter", d)
+	fill(g, {tea = 2.0, water = 98.0}, 78.0)
+	d = Dish.of(k, g)
+	check("hardly any tea in it is bland", d.get("word") == "bland", d)
+
+
+func _back_again() -> void:
+	t._take(glass(0).id, "sugar", 6.0)
+	t._take(thing("quri").id, "tea_leaves", 6.0)
+	k.tidy()
+	await wait(0.3)
+	check("starting over clears it all", t.sugar.is_empty() and t.steeps.is_empty() and brew(thing("kettle")).amount() > 1700.0, [t.sugar, t.steeps])

@@ -31,7 +31,7 @@ func _ready() -> void:
 	table = kitchen.bring_table("back_right")
 	STOVE = table.out(Vector2(-1.16, 0.06))
 	BENCH = table.out(Vector2(1.02, -0.03))
-	stove = _small_table(STOVE, 0.16, SEAT, table.turn)
+	stove = _small_table(STOVE, 0.16, SEAT, table.turn + PI)          # its mouth looks at the cook
 	bench = _small_table(BENCH, 0.24, BENCH_TOP, table.turn)
 	_build_stove()
 	_build_bench()
@@ -54,23 +54,23 @@ func _lay() -> void:
 	var on := func(x: float, z: float, turn := 0.0, y := 0.0) -> Transform3D:
 		var p := table.out(Vector2(x, z))
 		return Transform3D(Basis(Vector3.UP, table.turn + deg_to_rad(turn)), Vector3(p.x, table.top + 0.002 + y, p.y))
-	var plan := [
-		["rice_sack", on.call(-0.565, -0.185, 20)],
-		["scoop", on.call(-0.565, -0.185, -38, 0.262)],
-		["wash_bowl", on.call(-0.225, -0.165)],
-		["filling_bowl", on.call(0.115, -0.170)],
-		["water_jar", on.call(0.345, -0.215, -60)],
-		["veg_basket", on.call(0.565, -0.175)],
-		["pot_weight", on.call(-0.580, 0.205)],
-		["rib_dish", on.call(-0.580, 0.205, 0, 0.018)],
-		["roll_board", on.call(-0.085, 0.185)],
-		["leaf_dish", on.call(0.395, 0.170)],
-		["sauce_jug", on.call(0.610, 0.180, -50)],
-		["saffron_cup", on.call(-0.385, 0.010)],
+	var plan := [                                            # the cook stands at the far side, the table's own -z, and looks over it at the fire
+		["rice_sack", on.call(-0.565, 0.185, 20)],
+		["scoop", on.call(-0.565, 0.185, 218, 0.262)],
+		["wash_bowl", on.call(-0.225, 0.165)],
+		["filling_bowl", on.call(0.115, 0.170)],
+		["water_jar", on.call(0.345, 0.215, 60)],
+		["veg_basket", on.call(0.565, 0.175)],
+		["pot_weight", on.call(-0.580, -0.205)],
+		["rib_dish", on.call(-0.580, -0.205, 0, 0.018)],
+		["roll_board", on.call(-0.085, -0.185)],
+		["leaf_dish", on.call(0.395, -0.170)],
+		["sauce_jug", on.call(0.610, -0.180, 50)],
+		["saffron_cup", on.call(-0.385, -0.010)],
 		["wide_pot", Transform3D(Basis(Vector3.UP, stove.turn), Vector3(STOVE.x, SEAT + 0.002, STOVE.y))],
 		["cloth_lid", Transform3D(Basis(Vector3.UP, stove.turn), Vector3(STOVE.x, SEAT + 0.154, STOVE.y))],
 		["big_tray", Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, BENCH_TOP + 0.002, BENCH.y))],
-		["turner", on.call(0.500, 0.012, -90)],
+		["turner", on.call(0.500, -0.012, -90)],
 	]
 	for i in plan.size():
 		kitchen.make(plan[i][0], FIRST + i, plan[i][1])

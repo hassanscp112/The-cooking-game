@@ -5,7 +5,8 @@ class_name Larder
 ## tastes  what 100 g of it bring, done: salt in grams, everything else in units (1 unit in 100 g of a dish: clearly there, see Flavour)
 ## raw     the same while it is raw, where that is different (an onion bites). Mixed with `tastes` until it is done
 ## over    and when it is far overdone (spinach turns bitter)
-## secs    until a piece 15 mm thick is done in boiling soup. Thin ones sooner, see time(). 0: there is nothing to cook
+## secs    until a piece 15 mm thick is done in boiling soup. Thin ones sooner, thick ones up to 1.7 times as long, see time().
+##         Never more than 105: nobody waits longer than three minutes. 0: there is nothing to cook
 ## lasts   how many times as long it takes from done to falling apart. 99: it never goes bad
 ## fat     millilitres of fat in 100 g
 ## wet     millilitres of juice in 100 g
@@ -53,10 +54,10 @@ const ALL := {
 	# ---- meat, fish, egg
 	beef = {tastes = {savoury = 7.0}, raw = {savoury = 2.0}, secs = 90.0, lasts = 3.0, fat = 12.0, wet = 45.0, risky = true, fills = 2.0},
 	lamb = {tastes = {savoury = 8.0, fragrant = 1.0}, raw = {savoury = 2.0}, secs = 80.0, lasts = 3.0, fat = 16.0, wet = 45.0, risky = true, fills = 2.0},
-	lamb_ribs = {tastes = {savoury = 9.0, fragrant = 1.0}, raw = {savoury = 2.0}, secs = 120.0, lasts = 5.0, fat = 22.0, wet = 35.0, risky = true, fills = 2.0},
+	lamb_ribs = {tastes = {savoury = 9.0, fragrant = 1.0}, raw = {savoury = 2.0}, secs = 100.0, lasts = 5.0, fat = 22.0, wet = 35.0, risky = true, fills = 2.0},
 	tail_fat = {tastes = {savoury = 2.0, fragrant = 1.0}, secs = 40.0, lasts = 6.0, fat = 85.0, wet = 8.0, fills = 1.5},
 	chicken = {tastes = {savoury = 6.0}, raw = {savoury = 1.0}, secs = 70.0, lasts = 1.8, fat = 7.0, wet = 55.0, risky = true, fills = 2.0},
-	bone = {tastes = {savoury = 16.0}, secs = 180.0, lasts = 99.0, fat = 18.0, wet = 5.0, fills = 0.0, gives = 1.0},
+	bone = {tastes = {savoury = 16.0}, secs = 105.0, lasts = 99.0, fat = 18.0, wet = 5.0, fills = 0.0, gives = 1.0},
 	carp = {tastes = {savoury = 5.0}, raw = {savoury = 1.0}, secs = 25.0, lasts = 1.4, fat = 6.0, wet = 65.0, risky = true, fills = 1.8, gives = 0.4},
 	shrimp = {tastes = {savoury = 6.0, sweet = 2.0, salt = 0.4}, raw = {savoury = 1.0}, secs = 15.0, lasts = 1.5, fat = 1.0, wet = 60.0, risky = true, fills = 1.6},
 	egg_white = {tastes = {savoury = 1.0, salt = 0.2}, secs = 12.0, lasts = 3.0, wet = 80.0, risky = true, fills = 1.5, gives = 0.1},
@@ -102,7 +103,10 @@ const ALL := {
 	cinnamon = {tastes = {fragrant = 140.0, sweet = 15.0, bitter = 10.0}, fills = 0.0, gives = 1.0},
 	saffron = {tastes = {fragrant = 700.0, bitter = 40.0}, fills = 0.0, gives = 1.0},
 	dried_lime = {tastes = {sour = 45.0, fragrant = 50.0, bitter = 20.0}, fills = 0.0, gives = 1.0},
-	tea = {tastes = {bitter = 40.0, fragrant = 60.0}, fills = 0.0, gives = 1.0},
+	tea_leaves = {tastes = {bitter = 34.0, fragrant = 60.0}, fills = 0.0, gives = 1.0},
+	# ---- what they make of water: a gram of leaves is in 30 ml of it. Stewed: left on a strong fire
+	tea = {tastes = {bitter = 1.1, fragrant = 2.0}, fills = 0.0, wet = 100.0, gives = 1.0, flows = true},
+	stewed = {tastes = {bitter = 6.0, fragrant = 0.3}, fills = 0.0, wet = 100.0, gives = 1.0, flows = true},
 	# ---- whatever it was
 	burnt = {tastes = {bitter = 30.0, smoky = 6.0}, fills = 0.0, gives = 1.0},
 	food = {tastes = {savoury = 1.0}},

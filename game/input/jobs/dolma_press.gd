@@ -60,8 +60,12 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	return _r
 
 
-func left() -> Dictionary:
-	return {at = _l, mood = "press", push = _deep, within = maxf(0.02, 0.22 - _t)}
+func left(_dt: float) -> Variant:
+	var o := f.other()
+	o.reach_to = null
+	o.mood = "press"
+	o.push = _deep
+	return _l
 
 
 func work_at() -> Vector3:

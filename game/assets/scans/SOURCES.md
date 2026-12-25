@@ -21,3 +21,7 @@ All CC0 1.0. `tools/art/scans.py` makes the small tiles, `tools/art/place/` lays
 | leaves_maple-autumn | single maple leaves turning colour, with mask | LeafSet027 | Leaf Set 027 | ambientCG (Lennart Demes) | multi-angle photos | https://ambientcg.com/a/LeafSet027 | CC0 1.0 |
 | leaves_maple-fallen | single maple leaves yellow, orange and red, with mask (512 high) | LeafSet028 | Leaf Set 028 | ambientCG (Lennart Demes) | multi-angle photos | https://ambientcg.com/a/LeafSet028 | CC0 1.0 |
 | plant_fern | texture sheet of a model: five fern fronds with mask | fern_02 | Fern 02 | Rob Tuytel, Rico Cilliers | scanned | https://polyhaven.com/a/fern_02 | CC0 1.0 |
+| ground_earth-stony | packed earth with small stones | forest_ground_04 | Forest Ground 04 | Rob Tuytel, Rico Cilliers | photo scan | https://polyhaven.com/a/forest_ground_04 | CC0 1.0 |
+| bark_pale-peeling | pale peeling bark (plane tree; nearest thing to birch) | Bark009 | Bark 009 | ambientCG (Lennart Demes) | photogrammetry | https://ambientcg.com/a/Bark009 | CC0 1.0 |
+| reed_thatch | grey thatch | thatch_roof_angled | Thatch Roof Angled | Rob Tuytel, Dimitrios Savva | photo scan | https://polyhaven.com/a/thatch_roof_angled | CC0 1.0 |
+| leaves_ivy | single ivy leaves with mask (no AO map exists) | LeafSet017 | Leaf Set 017 | ambientCG (Lennart Demes) | photogrammetry | https://ambientcg.com/a/LeafSet017 | CC0 1.0 |

@@ -113,10 +113,14 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	return _r
 
 
-func left() -> Dictionary:
+func left(_dt: float) -> Variant:
 	if _what == COVER:
-		return {}
-	return {at = _l, mood = "reach", push = 0.6, within = maxf(0.02, 0.22 - _t)}
+		return null
+	var o := f.other()
+	o.reach_to = null
+	o.mood = "reach"
+	o.push = 0.6
+	return _l
 
 
 func work_at() -> Vector3:
