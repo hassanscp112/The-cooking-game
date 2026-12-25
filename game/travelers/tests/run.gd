@@ -55,8 +55,27 @@ func _ready() -> void:
 		k.tidy()
 		soup.dish.clear()
 		await wait(0.5)
+	for key: String in _bends:
+		if _bends[key][0] > Puppet.BENDS + 0.1:
+			check("no wrist bends that far: " + key, false, _bends[key])
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
+
+
+var _bends := {}
+
+
+## how far wrists are bent, by what somebody is doing
+func _process(_dt: float) -> void:
+	if g == null:
+		return
+	for t: Traveler in g.who.values():
+		if is_instance_valid(t) and t.puppet:
+			for s in 2:
+				var key := "%s %s %s" % [t.state, t.how, "RL"[s]]
+				var b := t.puppet.bent(s)
+				if b > _bends.get(key, [0.0])[0]:
+					_bends[key] = [b, t.kind]
 
 
 func wait(s: float) -> void:
@@ -242,12 +261,11 @@ func _scooping() -> void:
 
 
 ## What travelers ask of the parts of the kitchen is asked with so many words. A part that uses the same word for something else stops
-## a traveler in the middle of a meal. `handful` with two is the hand that reaches into the minced meat, see input/jobs/kebab_knead.gd
+## a traveler in the middle of a meal. Two parts once had a `handful` with other arguments
 func _same_words() -> void:
-	for word: Array in [["eats", 1], ["eaten_from", 2], ["fish_on", 1]]:
+	for word: Array in [["eats", 1], ["eaten_from", 2], ["fish_on", 1], ["handful", 1]]:
 		var other := k.parts.filter(func(p: Node) -> bool: return p.has_method(word[0]) and p.get_method_argument_count(word[0]) != word[1])
 		check(word[0] + " means the same to all", other.is_empty(), other)
-	print("handful: ", k.parts.filter(func(p: Node) -> bool: return p.has_method("handful")).map(func(p: Node) -> String: return "%s %d" % [p.name, p.get_method_argument_count("handful")]))
 
 
 ## a kebab on a plate or in a bowl: bit by bit, never whole between two fingers
@@ -526,6 +544,7 @@ func _slip_and_coins() -> void:
 func _how_much() -> void:
 	var e := evening({})
 	var spat := [0]
+	g.next_kind = "wanderer"                                # the sleeper naps after the best ones, and has more faces
 	for how: String in ["spits", "half", "all", "bounce"]:
 		e.says = {face = {spits = "burnt", half = "sour", all = "pleased", bounce = "delighted"}[how], eats = how, coins = 0, line = ""}
 		var b := served()
@@ -559,6 +578,7 @@ func _how_much() -> void:
 	check("half a bread lies on the counter again", await until(func() -> bool: return t2.state == "leaving", 80.0) and is_instance_valid(it) and it.global_position.y > 0.99 and Ware.eaten(it) > 0.3 and Ware.eaten(it) < 0.7, [t2.state, Ware.eaten(it)])
 	await empty()
 	e.free()
+	g.next_kind = ""
 
 
 ## nods off when it takes long; food wakes it
@@ -935,7 +955,7 @@ func _sizes() -> void:
 			await get_tree().process_frame
 			for s in 2:
 				if t.state == "tasting" and t.face.shown == "":
-					var off := t.puppet.joint("hand_" + Puppet.SIDES[s]).distance_to(t.hands[s].now.origin)
+					var off := t.puppet.tips(s).distance_to(t.puppet.tips(s, t.hands[s].now))
 					far = maxf(far, off)
 			near = minf(near, b.global_position.distance_to(t.face.global_position))
 		check("its hands stay at the bowl, size %s" % z, far < 0.03, far)

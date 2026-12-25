@@ -254,6 +254,8 @@ func free_way(to: Vector2, far: float) -> Vector2:
 func _barrow_load() -> void:
 	var b := bw()
 	w._do_clear(1)
+	while w.stacks[0].parts.size() > w.stacks[0].most - 2:      # the saws have laid some on it
+		w.stacks[0].take_last()
 	await wait(0.3)
 	var rounds := w.stacks[0].parts.size()
 	for i in 3:

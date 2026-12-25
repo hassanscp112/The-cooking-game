@@ -1,16 +1,16 @@
 #!/bin/bash
 # One player takes the bone out of a chicken leg, slices the meat, sweeps some of it up with the bone and tips it into the pot.
-# The friend looks on, and a third player comes when it is done. Then the three tables have to be the same.
+# The friend looks on (`give` is only told to who joins afterwards, so the leg has to lie there before they come), and a third player comes when it is done. Then the three tables have to be the same.
 #   tests/bone_two.sh            (needs `godot` on the path; about 40 seconds)
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
-play() { timeout 70 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
+play() { timeout 90 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 clear="gone carrot#0; gone carrot#0; gone onion#0; gone onion#0; gone mushroom#0; gone mushroom#0; gone mushroom#0; gone meat#0"
-play "start; $clear; wait .3; give chicken -.40 -.47 20; until 2; wait 1; to -.668 1.06 -.6 .3; click; wait .9; to -.41 1.03 -.47 .3; wait .4; down; wait .3; drag .3 0 .6; wait 1; foods; drag .4 0 .6; up; wait .8; foods; on chicken#1 .3; wait .3; down; wait .3; drag -.2 0 1.2; up; wait .6; to -.47 1.03 -.57 .3; wait .3; click; wait 1.8; on pot .4; wait .4; click; wait 1.5; to .1 1 -.7 .3; until 3; wait 5; foods; wait 4" a &
+play "start; $clear; wait .3; give chicken -.40 -.47 20; until 2; wait 1.5; to -.668 1.06 -.6 .3; click; wait .9; to -.41 1.03 -.47 .3; wait .4; down; wait .3; drag .3 0 .6; wait 1; foods; drag .4 0 .6; up; wait .8; foods; on chicken#1 .3; wait .3; down; wait .3; drag -.2 0 1.2; up; wait .6; to -.47 1.03 -.57 .3; wait .3; click; wait 1.8; on pot .4; wait .4; click; wait 1.5; to .1 1 -.7 .3; until 3; wait 5; foods; wait 4" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; wait 2; opening; wait .4; opening; wait .4; opening; wait .4; opening; wait .4; opening; wait .4; opening; wait .4; opening; wait .4; opening; wait .4; opening; wait .4; wait 6; until 3; wait 5; foods; wait 3" b &
+play "wait 4; join 127.0.0.1; until 2; wait 2; opening; wait .35; opening; wait .35; opening; wait .35; opening; wait .35; opening; wait .35; opening; wait .35; opening; wait .35; opening; wait .35; opening; wait .35; opening; wait .35; opening; wait .35; opening; wait .35; opening; wait .35; opening; wait .35; opening; wait .35; opening; wait .35; wait 6; until 3; wait 5; foods; wait 3" b &
 sleep 0.5
-play "wait 19; join 127.0.0.1; until 3; wait 4.5; foods; wait 2" c &
+play "wait 28; join 127.0.0.1; until 3; wait 4.5; foods; wait 2" c &
 wait
 grep -hE "SCRIPT ERROR|rpc" -A2 "$T"/?
 grep -h "OPENING" "$T/b"
@@ -38,6 +38,6 @@ meat = [v for v in own if v[0] == "chicken"]
 bones = [v for v in own if v[0] == "chicken_bone"]
 opened = any(float(l.split()[1]) > .3 for l in open(sys.argv[2]) if l.startswith("OPENING"))
 print("%d foods, %d pieces of the leg (%d in the pot), %d bone (%d in the pot), %d differences, at most %.3f m apart" % (len(t[0]), len(meat), sum(v[5] != "-1" for v in meat), len(bones), sum(v[5] != "-1" for v in bones), bad, far))
-sys.exit(0 if bad == 0 and len(meat) >= 5 and len(bones) == 1 and any(v[5] != "-1" for v in own) and opened else "The tables are different, or the friend did not see it open.")
+sys.exit(0 if bad == 0 and len(meat) >= 5 and len(bones) == 1 and sum(v[5] != "-1" for v in own) > 4 and opened else "The tables are different, or the friend did not see it open.")
 P
 r=$?; [ $r -ne 0 ] && grep -hE "^(FOOD|SEE|OPENING)" "$T"/? | grep -E "chicken|SEE|OPEN"; rm -r "$T"; exit $r

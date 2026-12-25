@@ -1532,6 +1532,7 @@ func _left_hand(dt: float) -> void:
 	var f := cook.global_frame()
 	for h: Hand in cook.hands:
 		h.wide = move_toward(h.wide, _job.elbows() if state == WORK else 0.0, dt * 5.0)
+		h.sure = state == WORK and _job.sure()
 	if o.held and o.held == hand().held:
 		_l.set_to(f.affine_inverse() * o.aim)
 		_l_does = "hold"

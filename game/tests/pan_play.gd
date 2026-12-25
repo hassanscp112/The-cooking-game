@@ -19,7 +19,11 @@ func _do(line: String) -> void:
 		"beef":
 			InPan.fill(k, InPan.cut(k, InPan.whole(k, "meat")[0], 0.022).slice(1, 4))
 		"whole":                                             # whole ones, which every table knows
-			InPan.fill(k, InPan.whole(k, "mushroom").slice(0, 3) + InPan.whole(k, "onion").slice(0, 2) + InPan.whole(k, "carrot").slice(0, 1))
+			var some := InPan.whole(k, "mushroom").slice(0, 3) + InPan.whole(k, "onion").slice(0, 2)
+			InPan.fill(k, some)
+			for i in some.size():                              # side by side: what lies on top of the others is not in the pan, and a hand would take it
+				var a := TAU * i / some.size()
+				some[i].global_position = InPan.pan(k).global_position + Vector3(cos(a) * 0.07, 0.07, sin(a) * 0.07)
 		"lies":                                              # one line per piece in the pan, to compare tables
 			for id: int in _fry().pans:
 				var t: Tumble = _fry().pans[id]
@@ -157,7 +161,7 @@ func _state(at: String) -> void:
 	var f := _fry()
 	for id: int in f.pans:
 		var i: Skillet = f.irons[id]
-		print("STATE %s pan heat %.2f fat %.1f burns %d singed %d lid %d held %d" % [at, i.heat, i.fat(), int(f.blaze.on(id)), int(f.blaze.singed.has(id)), int(f.lids.has(id)), k.thing(id).holders.size()])
+		print("STATE %s %s heat %.2f fat %.1f burns %d singed %d lid %d held %d" % [at, "pan" if k.thing(id).kind == Frying.PAN else k.thing(id).kind, i.heat, i.fat(), int(f.blaze.on(id)), int(f.blaze.singed.has(id)), int(f.lids.has(id)), k.thing(id).holders.size()])
 		for b in i.t.bits:
 			var p := i.t.now.affine_inverse() * b.at.origin
 			print("STATE %s in_%d_%s x %.3f z %.3f side %d done %.2f" % [at, b.id, k.thing(b.id).kind, p.x, p.z, b.side, f.sears[b.id].done if f.sears.has(b.id) else -1.0])

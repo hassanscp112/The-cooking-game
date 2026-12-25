@@ -24,6 +24,7 @@ var _soft := []                  # how the fingers lay before they squeezed
 var steers := false              # a real hand moves this one (a VR controller): then it doesn't turn round a handle by itself
 var push := 0.0                  # 0..1 how firmly it leans on something
 var wide := 0.0                  # 0..1 how far the elbow goes out to the side: over something one wants to see while both hands are on it
+var sure := false                # in the middle of a stroke nobody turns round on the handle
 var reach_to: Item               # the thing it is about to take, so the fingers open to fit
 var near := 0.0                  # 0..1 how nearly it is there: the fingers close with it
 var tied: Item                   # a friend's hand on something heavy that isn't lifted: it sits there, whatever the news say
@@ -212,7 +213,7 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 	var t := (all * u * _thumb).normalized()
 	var one := _thumb * _end
 	_calm += dt
-	if _grab >= 1.0 and _beat == 0 and Grips.strain(-t, d, s, side) + Grips.wrong(-t, -one, Vector3.UP) + (maxf(_firm(), 0.45) if _calm > 1.2 else 1.6) < Grips.strain(t, d, s, side) + Grips.wrong(t, one, Vector3.UP):      # round the other way it is far easier
+	if not sure and _grab >= 1.0 and _beat == 0 and Grips.strain(-t, d, s, side) + Grips.wrong(-t, -one, Vector3.UP) + (maxf(_firm(), 0.45) if _calm > 1.2 else 1.6) < Grips.strain(t, d, s, side) + Grips.wrong(t, one, Vector3.UP):      # round the other way it is far easier
 		_regrip(_so)
 		_calm = 0.0
 		_thumb = -_thumb
@@ -475,7 +476,7 @@ func _price(wr: Vector3, d: Vector3, s: Vector3, by_itself: Vector3, table: Tabl
 		up = (up + Vector3.UP * 0.2).normalized()               # as it holds it now, or round the other way
 		if _end != 0.0:                                         # a tool is held from above, not from below
 			cost += 0.5 * maxf(0.0, 0.2 - t.cross((d - t * d.dot(t)).normalized()).y * side)
-		cost += minf(Grips.strain(t, d, up, side) + Grips.wrong(t, one, Vector3.UP), Grips.strain(-t, d, up, side) + Grips.wrong(-t, -one, Vector3.UP) + _firm())
+		cost += minf(Grips.strain(t, d, up, side) + Grips.wrong(t, one, Vector3.UP), Grips.strain(-t, d, up, side) + Grips.wrong(-t, -one, Vector3.UP) + (INF if sure else _firm()))
 		if _bar.has("mug") or _bar.has("loop"):                 # its handle lets the hand in from one side only: the elbow goes there
 			var all := held.drawn().basis * held.handle_turn().basis
 			var flat := d - t * d.dot(t)
@@ -551,13 +552,13 @@ func _arm() -> void:
 	_sk.set_bone_pose_position(_palm, back * Vector3(0, 0, -0.024))
 	var e := WRIST + d * FORE
 	elbow = shown * e
-	var s: Vector3 = inv * cook.shoulder(side)
+	var s: Vector3 = inv * (cook.shoulder(side) + (cook.gaze().y * -0.30 * smoothstep(0.75, 1.05, -cook.pitch) if cook.local else Vector3.ZERO))   # looking down at your feet you would see where the sleeve ends
 	var up := (back * (s - e)).normalized()
 	var a2 := Vector3.BACK.angle_to(up)
 	if a2 > 2.2:
 		up = Vector3.BACK.slerp(up, 2.2 / a2).normalized()
 	_sk.set_bone_pose_rotation(_elbow, Quaternion(Vector3.BACK, up))
-	_sk.set_bone_pose_scale(_elbow, Vector3(1, 1, clampf((s - e).length() / UPPER, 0.75, 3.6)))   # you can reach further than this arm is long
+	_sk.set_bone_pose_scale(_elbow, Vector3(1, 1, clampf((s - e).length() / UPPER, 0.75, 4.0)))   # you can reach further than this arm is long
 
 
 ## the points of this hand that press into soft food: [place, radius]
