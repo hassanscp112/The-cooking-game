@@ -1317,9 +1317,9 @@ func _touches(h: Hand, t: Transform3D, go: Vector3, more := 0.0) -> int:
 	var far := (tip if tip.distance_squared_to(cook.head) > at.distance_squared_to(cook.head) else at) + go
 	var from := cook.place + Vector2(cook.facing().x.x, cook.facing().x.z) * h.side * 0.12       # the arm too: the whole way from your shoulder
 	for part: Node in cook.kitchen.who("people"):             # travelers have no body the physics knows
-		for p: Vector3 in part.people():
+		for p: Vector4 in part.people():
 			var on := Vector2(p.x, p.y)
-			if on.distance_squared_to(cook.place) < 2.6 and minf(at.y, tip.y) < 1.7 \
+			if on.distance_squared_to(cook.place) < 2.6 and minf(at.y, tip.y) < p.w + 0.14 \
 					and Geometry2D.get_closest_point_to_segment(on, from, Vector2(far.x, far.z)).distance_to(on) < p.z * 0.40 + more:
 				n += 1
 	return n
