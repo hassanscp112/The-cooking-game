@@ -12,6 +12,8 @@ signal served(dish: Dictionary)                          # a traveler has just g
 const NOBODY := 0
 const HAND_OVER := 0.62                                  # a bowl this near to a traveler's hands is meant for it
 const SEE_IT := 1.7
+const LOW := 0.36                                         # flames so low that somebody by the fire throws a stick on it,
+const AGAIN := 120.0                                     # but not more often than this
 const STAYS := 60.0                                      # who has had soup waits so long for a glass of tea, or the other way round
 
 ## where one stands at the counter, and where a bowl goes back to. Seats and ways come from the camp, see paths.gd
@@ -26,6 +28,7 @@ var next_kind := ""                                      # who comes next; empty
 var coming := false                                      # travelers come by themselves
 var _next := 1
 var _wait := 6.0
+var _fire_wait := 20.0
 var _meals := {}                                         # number -> {bowl: whatever it got, how: it eats that, face, back: where the bowl goes at the end}
 var _asked := {}                                         # number -> true while its hands are out
 var _left := {}                                          # what somebody brought back half full, until a cook has had it in hand. The host's
@@ -82,6 +85,7 @@ func _process(dt: float) -> void:
 		if _wait <= 0.0:
 			_wait = randf_range(14.0, 30.0)
 			call_one()
+	_mind_fire(dt)
 	for id: int in _left.keys():
 		var it := kitchen.thing(id)
 		if it == null or it.holders:
@@ -99,6 +103,42 @@ func _process(dt: float) -> void:
 				t.stays -= dt
 				if t.stays <= 0.0:
 					_all(_go, [n])
+
+
+## the fire (game/fire/, when it is there) is low, and somebody sits beside it and has nothing to do
+func _mind_fire(dt: float) -> void:
+	_fire_wait -= dt
+	if _fire_wait > 0.0:
+		return
+	_fire_wait = 2.0
+	var f := _fire()
+	if f == null or f.camp.flame >= LOW:
+		return
+	var free := who.keys().filter(func(n: int) -> bool: return who[n].state == "waiting" and who[n].sitting >= 1.0 and not who[n].asleep and not _meals.has(n) and not _asked.has(n))
+	if free:
+		_fire_wait = AGAIN
+		_all(_stoke, [free.pick_random(), randi() % 1000])
+
+
+func _fire() -> Node:
+	var f := kitchen.get_node_or_null("Fire")
+	return f if f and f.has_method("gift") else null
+
+
+@rpc("authority", "reliable")
+func _stoke(n: int, stick: int) -> void:
+	if who.has(n) and _fire():
+		who[n].stoke(_twig(stick))
+
+
+## the same kind of branch as the fire takes, see wood/timber.gd
+func _twig(n: int) -> Node3D:
+	var out := MeshInstance3D.new()
+	if ResourceLoader.exists("res://wood/timber.gd"):
+		var t: RefCounted = load("res://wood/timber.gd").whole(n, 0.026, 0.42, true)
+		out.mesh = t.mesh(t.middle())
+		out.material_override = load("res://wood/wood_piece.gd").paint()
+	return out
 
 
 ## what a traveler has in its hands belongs to nobody at the table
@@ -236,6 +276,7 @@ func _new(n: int, seat: int, kind: String) -> Traveler:
 	t.lays.connect(func() -> void: if _evening(): _evening().lay_slip(n))
 	t.pays.connect(func() -> void: if _evening(): _evening().lay_coins(n))
 	t.spits.connect(_on_spits.bind(t))
+	t.feeds.connect(func(from: Vector3) -> void: if _boss() and _fire(): _fire().gift(from))
 	t.puffs.connect(func(smoke: bool) -> void:
 		var out := t.global_basis * (t.puppet.neck * Vector3(0, 0, -1))
 		add_child(Puff.new(t.global_transform * t.puppet.joint("head") + out * 0.16, out, smoke)))

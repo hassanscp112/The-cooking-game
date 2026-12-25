@@ -202,6 +202,11 @@ func _do(c: String) -> void:
 				e.says = {face = w[1], eats = w[2], coins = int(w[3]), line = ""}
 		"orders":                                       # the real thing: slips, judging and coins of game/evening/
 			main.kitchen.get_node("Evening").on = true
+		"low":                                          # the wood in the camp fire is almost gone
+			var f := main.kitchen.get_node("Fire")
+			f.camp.wood.clear()
+			f.camp.flame = 0.3
+			g._fire_wait = 0.0
 		"late":                                         # they have waited long enough to fall asleep
 			for t: Traveler in g.who.values():
 				t.waited = 999.0

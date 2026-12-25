@@ -13,6 +13,7 @@ signal spits                               # and this is where it goes
 signal puffs(smoke: bool)                  # out of the hood: smoke, or steam
 signal lays                                # its slip of paper lies on the counter
 signal pays                                # its coins do
+signal feeds(from: Vector3)                  # throws a stick on the fire, out of its hand there
 signal gone
 
 const COUNTER := 1.0                       # height of the table
@@ -47,6 +48,7 @@ var _slept := false
 var _sheet: Node3D                         # the slip, as long as it has it in its hand
 var _sheet_way := Way.new()
 var _slip := Callable()                    # where it goes
+var _stick: Node3D                         # for the fire, in its right hand
 var _bowl_way := Way.new()
 var _plate := Way.new()                    # the saucer in its left hand, if there is one
 var _spoon_way := Way.new()
@@ -221,6 +223,8 @@ func new_run() -> int:
 	asleep = false
 	_fallen = false
 	_bare = false
+	if is_instance_valid(_stick):                                    # drops it, there is something better to do
+		_stick.queue_free()
 	return _run
 
 
@@ -266,6 +270,8 @@ func _move_bowl(dt: float) -> void:
 		puppet.elbow[s] = Vector3(k * 0.40, -0.90, 0.35).lerp(Vector3(k * 1.05, -0.60, -0.15), smoothstep(0.0, 1.0, _elbows))
 	if is_instance_valid(_sheet):
 		_sheet.global_transform = global_transform * _sheet_way.frame(dt)
+	if is_instance_valid(_stick):
+		_stick.global_transform = global_transform * _in_fist()
 	if not _holding:
 		return
 	_tip.follow(_tip_to, dt)
@@ -854,6 +860,71 @@ func _pass_time(run: int) -> void:
 				tilt = Vector3(0.10, 0, 0)
 				if not await rest(0.5, run): return
 				tilt = Vector3.ZERO
+
+
+## the fire is low, and here lies a stick. `made`: what it looks like, long along its y
+func stoke(made: Node3D) -> void:
+	var run := new_run()
+	breath = 1.0
+	shrug = Vector2.ZERO
+	see(fire)
+	lean = Vector3(0.10, 0, 0)
+	if not await rest(0.9, run):
+		made.queue_free()
+		return
+	see(func() -> Variant: return global_transform * _on_ground().origin)      # over there
+	lean = Vector3(0.16, -0.10, -0.42)
+	hands[1].go(on_knee.bind(1), 0.5)
+	hands[0].go(_on_ground, 0.55, Vector3(0.10, 0, 0))
+	close = Vector2(0.05, 0.35)
+	if not await rest(0.62, run):
+		made.queue_free()
+		return
+	close = Vector2(0.85, 0.35)
+	_stick = made
+	add_child(_stick)
+	_stick.top_level = true
+	_hear("rustle", hands[0].now.origin, 0.7)
+	if not await rest(0.12, run): return
+	see(fire)
+	lean = Vector3(0.10, 0.18, 0)
+	hands[0].go(_swing_back, 0.55, Vector3(0.06, 0, 0))
+	if not await rest(0.70, run): return
+	lean = Vector3(0.26, -0.12, 0)
+	hands[0].go(_swing_out, 0.24)
+	if not await rest(0.20, run): return
+	close = Vector2(0.0, 0.35)
+	var from := _stick.global_position
+	_stick.queue_free()
+	_stick = null
+	_hear("rustle", hands[0].now.origin, 0.8)
+	feeds.emit(from)
+	if not await rest(0.45, run): return
+	lean = Vector3(-0.06, 0, 0)                                          # and there it flares up
+	hands_free(0.8)
+	if not await rest(1.0, run): return
+	lean = Vector3.ZERO
+	_pass_time(run)
+
+
+func _on_ground() -> Transform3D:
+	var h := puppet.joint("hips")
+	return grip(0, Vector3(h.x + 0.37, 0.33, h.z - 0.14), Vector3(0.15, -1, -0.25), Vector3(-0.2, -0.3, 1))
+
+
+func _swing_back() -> Transform3D:
+	var h := puppet.joint("hips")
+	return grip(0, h + Vector3(0.36, 0.10, 0.02), Vector3(0.1, -0.7, -0.7), Vector3(-1, 0, 0))
+
+
+func _swing_out() -> Transform3D:
+	var c := puppet.joint("chest")
+	return grip(0, Vector3(c.x + 0.16, c.y - 0.06, c.z - 0.50), Vector3(0, 0.35, -1), Vector3(-1, 0, 0))
+
+
+## across the palm, most of it on the thumb's side
+func _in_fist() -> Transform3D:
+	return hands[0].now * Transform3D(puppet.wrist(0, Vector3(0, 0, -1), Vector3(-1, 0, 0)).inverse(), Vector3.ZERO) * Transform3D(Basis(), Vector3(-0.034, 0.10, -0.075))
 
 
 ## sound asleep by the fire, until there is something to eat
