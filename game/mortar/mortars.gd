@@ -16,11 +16,12 @@ const TELL := 3.0                                            # and at least this
 
 ## what stands where on its table: x to the right, z towards the cook, seen from the middle; and turned by
 const PLACES := [
-	["stone_mortar", Vector2(-0.02, 0.13), 0.5], ["stone_pestle", Vector2(0.17, 0.26), 0.0], ["mixing_bowl", Vector2(0.38, 0.15), 0.0], ["mixing_spoon", Vector2(0.62, 0.02), 0.5],
+	["stone_mortar", Vector2(-0.02, 0.13), 0.5], ["stone_pestle", Vector2(0.17, 0.26), 0.0], ["mixing_bowl", Vector2(0.38, 0.15), 0.0], ["mixing_spoon", Vector2(0.33, 0.325), 1.3],
 	["flat_plate", Vector2(-0.48, 0.18), 0.0], ["flat_plate", Vector2(-0.48, 0.18), 0.4],
 	["spice_bowl", Vector2(-0.655, -0.275), 0.0], ["spice_bowl", Vector2(-0.555, -0.285), 1.0], ["spice_bowl", Vector2(-0.455, -0.275), 2.0], ["spice_bowl", Vector2(-0.355, -0.285), 3.0], ["spice_bowl", Vector2(-0.255, -0.275), 4.0],
 	["spice_bowl", Vector2(-0.645, -0.175), 5.0], ["spice_bowl", Vector2(-0.545, -0.185), 6.0], ["spice_bowl", Vector2(-0.445, -0.175), 7.0], ["spice_bowl", Vector2(-0.345, -0.185), 8.0], ["spice_bowl", Vector2(-0.245, -0.175), 9.0],
 	["deep_bowl", Vector2(-0.100, -0.235), 0.0], ["deep_bowl", Vector2(0.075, -0.245), 1.0], ["deep_bowl", Vector2(0.250, -0.235), 2.0], ["deep_bowl", Vector2(0.425, -0.245), 3.0], ["deep_bowl", Vector2(0.600, -0.235), 4.0],
+	["lemon_jug", Vector2(0.625, -0.090), -0.5], ["tahini_jug", Vector2(0.625, 0.030), -0.6], ["yogurt_jug", Vector2(0.625, 0.150), -0.7], ["oil_cruet", Vector2(0.625, 0.275), -0.8],
 ]
 const HOLDS := {6: "pepper", 7: "cumin", 8: "coriander", 9: "sesame", 10: "saffron", 11: "sumac", 12: "chili", 13: "cardamom", 14: "salt", 15: "lime",
 	16: "garlic", 17: "chickpea", 18: "chickpea_raw", 19: "leaf", 20: "walnut"}
@@ -69,6 +70,8 @@ func lay() -> void:
 		if kitchen.thing(FIRST + n):
 			continue
 		var p: Array = PLACES[n]
+		if not Cards.all.has(p[0]):                          # the oil comes with the pantry
+			continue
 		var q := t.out(p[1])
 		var turn := t.turn + float(p[2])
 		var at := Transform3D(Basis(Vector3.UP, turn), Vector3(q.x, t.top + 0.002, q.y))
@@ -153,6 +156,26 @@ func bed(it: Item) -> Mash:
 ## FlatHands: pressing over another vessel pours, and nobody throws it
 func pours(held: Item) -> bool:
 	return stocks.has(held.id)
+
+
+# ---------------------------------------------------------------- poured in
+
+## Liquids asks this before it fills something: what is poured on my vessels belongs to their Mash
+func takes(v: Item) -> bool:
+	return beds.has(v.id)
+
+
+## every PC works this out for itself, see liquids.gd
+func pour_in(v: Item, what: Dictionary, _degrees: float, place: Vector3) -> void:
+	var m := bed(v)
+	var p := v.global_transform.affine_inverse() * place
+	for k: String in what:
+		if k[0] == "~":                                      # what was dissolved in it: salt stays salt
+			if k == "~salt":
+				m.salted(float(what[k]))
+		elif not k[0] in "@#":
+			m.pour_on(p.x, p.z, k, float(what[k]))
+	_worked[v.id] = [0.0, _since(v)]
 
 
 # ---------------------------------------------------------------- bowls of whole spices

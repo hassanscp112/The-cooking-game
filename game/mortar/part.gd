@@ -38,7 +38,7 @@ var cards := {
 ## what flows out of the jugs, and what crushed spices do to a soup. Everything else about them stands in cooking/larder.gd
 var drinks := {
 	lemon_juice = {colour = Color(0.93, 0.87, 0.58), tint = 0.6, thick = 0.02, fat = 0.0, cloud = 0.45},
-	tahini = {colour = Color(0.80, 0.68, 0.47), tint = 4.5, thick = 0.80, fat = 0.4, cloud = 1.0},
+	tahini = {colour = Color(0.86, 0.79, 0.62), tint = 4.5, thick = 0.80, fat = 0.4, cloud = 1.0},
 	yogurt = {colour = Color(0.95, 0.93, 0.87), tint = 4.0, thick = 0.60, fat = 0.0, cloud = 1.0},
 	black_pepper = {colour = Color(0.36, 0.28, 0.20), tint = 5.0, thick = 0.2, fat = 0.0, cloud = 0.7},
 	cumin = {colour = Color(0.55, 0.40, 0.20), tint = 10.0, thick = 0.3, fat = 0.0, cloud = 0.8},

@@ -293,6 +293,9 @@ func press(x: float, z: float, low: float, r: float, ahead := Vector2.ZERO) -> f
 ## how steep it can stand, and how fast it gives way
 func _slope() -> Vector2:
 	var w := wetness()
+	if _fresh > 0.0 and w > 0.2:                             # just poured: it still runs
+		var s := smoothstep(0.0, 0.6, _fresh)
+		return Vector2(lerpf(lerpf(1.5, 0.03, smoothstep(0.34, 0.86, w)), 0.20, s), lerpf(0.08, 0.24, s))
 	if w < 0.24:
 		return Vector2(lerpf(0.42, 1.2, smoothstep(0.12, 0.24, w)), 0.22)
 	return Vector2(lerpf(1.5, 0.03, smoothstep(0.34, 0.86, w)), lerpf(0.05, 0.22, smoothstep(0.5, 0.9, w)))
@@ -306,7 +309,7 @@ func _settle() -> void:
 	var limit := s.x * cell * (1.41 if _slant else 1.0)
 	var k := s.y
 	var lean := Vector2(_down.x, _down.z) / maxf(0.25, -_down.y) * cell
-	var many := mini(170, _run)
+	var many := mini(170 if _fresh <= 0.0 else 420, _run)
 	_run -= many
 	var moved := 0.0
 	var last := _spots.size()
@@ -750,10 +753,16 @@ func pour_on(x: float, z: float, what: String, ml: float) -> void:
 		var g := ml * float(Crush.KINDS[what].dense)
 		mill = lerpf(mill, 1.0, clampf(g / maxf(_sum(fine) + g, 0.01), 0.0, 1.0))
 		_more(fine, {what: g})
-		lay(x, z, ml, Crush.KINDS[what].colour, 0.011)
+		lay(x, z, ml, Crush.KINDS[what].colour, 0.017)
+		_fresh = 1.0
 		return
 	_more(over, {what: ml})
 	_wet_more(x, z, ml, 0.012)
+
+
+## grams of salt that came with a liquid
+func salted(grams: float) -> void:
+	_more(fine, {salt = grams})
 
 
 func _wet_more(x: float, z: float, ml: float, r: float) -> void:
@@ -1004,6 +1013,9 @@ func _process(dt: float) -> void:
 			if g.still >= CALM:
 				crumbs.place(g, at)
 	_was_held = held or not vessel.quiet > 0.2
+	if _fresh > 0.0:
+		_fresh = maxf(0.0, _fresh - dt * 0.35)
+		_run = maxi(_run, _spots.size())
 	_roll(dt)
 	_settle()
 	_level()
@@ -1011,6 +1023,7 @@ func _process(dt: float) -> void:
 
 
 var _was_held := false
+var _fresh := 0.0                                            # 1: a paste was just poured in, it runs for a few seconds yet
 
 
 func _exit_tree() -> void:
