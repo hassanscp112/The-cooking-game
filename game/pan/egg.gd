@@ -300,13 +300,57 @@ func wobble(dt: float, push: Vector3) -> void:
 		_dirty = true
 
 
-## it lies on something smaller than itself: its edge hangs down as far as there is nothing under it
-func hang(deep: PackedFloat32Array) -> void:
+const LIMP := 0.021               # its edge hangs down at most so far, metres
+var _hangs := PackedFloat32Array()       # where its edge is going to
+var _asked := Transform3D(Basis(), Vector3.INF)
+
+## Out of the pan it is limp: where nothing is under its edge it hangs down, over a bread, a blade or a narrow plate, and in a bowl it leans up
+## against the wall. Asked a few times a second, looks only when it lies somewhere else than before
+func drape() -> void:
+	var at := drawn()
+	if at.origin.distance_to(_asked.origin) < 0.002 and at.basis.y.dot(_asked.basis.y) > 0.999 or not is_inside_tree():
+		return
+	_asked = at
+	var space := get_world_3d().direct_space_state
+	var up := signf(at.basis.y.y) if absf(at.basis.y.y) > 0.5 else 0.0
+	_hangs.resize(RAYS)
+	var ask := PhysicsRayQueryParameters3D.new()
+	ask.collision_mask = 1 | LAYER | CARRIED
+	ask.exclude = [get_rid()]
+	var foot := 0.0005 if up > 0.0 else -high                 # turned over it lies on what was its top
+	for i in RAYS:
+		if up == 0.0:
+			_hangs[i] = 0.0
+			continue
+		var a := TAU * i / RAYS
+		var p := at * Vector3(cos(a) * rays[i].x * 0.86, foot * up, sin(a) * rays[i].x * 0.86)
+		ask.from = p + Vector3.UP * 0.018
+		ask.to = p + Vector3.DOWN * (LIMP + 0.004)
+		var hit := space.intersect_ray(ask)
+		var deep: float = p.y - hit.position.y - 0.001 if hit else LIMP
+		_hangs[i] = clampf(deep, -0.012, LIMP) * up * (1.0 if absf(deep) > 0.0015 else 0.0)
+	_limp = 1.0
+
+
+var _limp := 0.0
+
+
+func _hang_on(dt: float) -> void:
+	_limp -= dt
 	for i in RAYS:
 		var r := rays[i]
-		r.z = deep[i]
+		var side := (_hangs[(i + 1) % RAYS] + _hangs[(i + RAYS - 1) % RAYS] + _hangs[i] * 2.0) * 0.25      # it can't fold sharply
+		r.z = lerpf(r.z, side, 1.0 - exp(-dt * 9.0))
 		rays[i] = r
 	_dirty = true
+
+
+## back on hot iron it lies flat again
+func flat() -> void:
+	_asked = Transform3D(Basis(), Vector3.INF)
+	if _hangs and Array(_hangs).any(func(d: float) -> bool: return d != 0.0):
+		_hangs.fill(0.0)
+		_limp = 1.0
 
 
 func eaten_to(share: float) -> void:
@@ -323,6 +367,8 @@ func _process(dt: float) -> void:
 	if broken and ran < 1.0:
 		ran = minf(1.0, ran + dt / lerpf(0.55, 6.0, minf(1.0, firm * 1.5)))
 		_dirty = true
+	if _limp > 0.0:
+		_hang_on(dt)
 	if absf(_over - float(turned)) > 0.01:
 		_over = move_toward(_over, float(turned), dt * 5.0)
 		_dirty = true

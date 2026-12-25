@@ -30,7 +30,8 @@ func _ready() -> void:
 			_falafel_shaped, _falafel_fries, _falafel_falls_apart, _falafel_cut,
 			_chopped_spreads, _chopped_golden, _chopped_mince, _chopped_out,
 			_makhlama, _makhlama_turned, _makhlama_scrambled,
-			_catches_fire, _lid_puts_it_out, _water_on_it, _lid_cooks, _spits]:
+			_catches_fire, _lid_puts_it_out, _water_on_it, _lid_cooks, _spits,
+			_onto_a_plate, _onto_the_board, _egg_hangs]:
 		if only and String(c.get_method()) not in only:
 			continue
 		await _fresh()
@@ -1264,3 +1265,77 @@ func _spits() -> void:
 	check("water in hot oil spits", most > 0, most)
 	await wait(6.0)
 	check("until it has boiled away", fry.irons[pan.id].water() < 1.0, fry.irons[pan.id].water())
+
+
+# ---------------------------------------------------------------- served
+
+## a pan with this in it is tipped over there
+func _tip_over(v: Item) -> void:
+	if f.hand().held != pan:
+		await take(pan)
+	for n in 20:
+		f.look_to(v.global_position + Vector3.UP * 0.02)
+		await get_tree().process_frame
+	check("over it the pan pours", f.job == "pour", f.job)
+	f.grip = true
+	await wait(0.2)
+	await move(Vector2(0, -0.5), 1.0)
+	for i in 16:
+		await wait(0.1)
+		if "trace" in OS.get_cmdline_user_args():
+			print("  up %.2f awake %s | %s" % [t.now.basis.y.y, t.awake, " ".join(t.bits.map(func(b: Tumble.Bit) -> String: return "%s v%.2f%s" % [((t.now.affine_inverse() * b.at.origin) * 1000).round(), b.v.length(), "r" if b.rests else ""]))])
+	f.grip = false
+	await wait(0.8)
+
+
+func _plate(at: Vector3) -> Item:
+	var p := k.make("plate", k.new_id(), Transform3D(Basis(), at))
+	p.set_boss(k.me())
+	return p
+
+
+func _onto_a_plate() -> void:
+	await hot(0.6)
+	var e := egg_in(0, 0)
+	await wait(0.3)
+	await fry_on(14.0)
+	await take(pan)
+	var p := _plate(Vector3(-0.36, Kitchen.TOP + 0.03, -0.47))      # on the board
+	k.my_cook().place = Vector2(-0.10, -1.05)
+	await wait(0.5)
+	await _tip_over(p)
+	var d := e.global_position - p.global_position
+	check("the egg lies on the plate", t.bits.is_empty() and Vector2(d.x, d.z).length() < 0.07 and d.y < 0.05, d)
+	check("and is one dish", Dish.of(k, p).get("kinds", {}).has("egg_white"), Dish.of(k, p).get("kinds"))
+	k.vanish(p)
+
+
+func _onto_the_board() -> void:
+	await hot(0.5, 5.0)
+	InPan.fill(k, InPan.cut(k, InPan.whole(k, "onion")[0], 0.014, 1))
+	await wait(1.6)
+	var n := t.bits.size()
+	k.my_cook().place = Vector2(-0.05, -1.05)
+	await wait(0.4)
+	var board := thing("board")
+	await _tip_over(board)
+	var on := k.riders(board).size()
+	check("what is in the pan lies on the board", t.bits.size() <= 2 and on >= n - 5, "%d of %d on it, %d in the pan" % [on, n, t.bits.size()])
+
+
+func _egg_hangs() -> void:
+	await hot(0.6)
+	var e := egg_in(0, 0)
+	await wait(0.3)
+	await fry_on(14.0)
+	await take(thing("pan_turner"))
+	await look_at_bit(t.find(e.id))
+	f.grip = true
+	await wait(0.9)
+	f.grip = false
+	await wait(1.4)
+	var low := 0.0
+	for r in e.rays:
+		low = maxf(low, r.z)
+	check("on the blade the edge of the egg hangs down", low > 0.008, low)
+	check("but its middle is held", e.rays.count(e.rays[0]) < Egg.RAYS and Array(e.rays).any(func(r: Vector4) -> bool: return r.z < 0.004), low)
