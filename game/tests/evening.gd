@@ -19,7 +19,7 @@ func _ready() -> void:
 	guests = k.get_node("Guests")
 	slate = k.get_node("Slate")
 	OnTable.ladle(k)
-	thing("bowl", 1).global_position = Vector3(0.27, Kitchen.TOP + 0.01, 0.15)      # the ladle's handle would lie across it
+	thing("bowl", 1).global_position = Vector3(0.20, Kitchen.TOP + 0.01, 0.17)      # not behind the jugs, and the ladle's handle would lie across it
 	await wait(0.3)
 	l.brews[thing("ladle").id] = Brew.new({}, 20.0)
 	check("the pot on the cart holds only water", l.brews[thing("pot").id].parts.keys() == ["water"] and l.brews[thing("pot").id].pieces() == 0, l.brews[thing("pot").id].everything())
