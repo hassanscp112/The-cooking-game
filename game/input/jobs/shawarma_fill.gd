@@ -16,6 +16,9 @@ var _at := Vector3.ZERO
 var _state := DONE
 var _t := 0.0
 var _under := false
+var _across := 0.0               # 0 to 1: so far the bread is turned, see _beside
+var _since := 0.0
+var _flat := Basis()             # how it lay before
 var _no_more := false            # the bread is full, or the pan empty: nothing happens, and above all nobody throws the bread on to the coals
 var _on := false                 # still pressed
 
@@ -76,6 +79,9 @@ func begin(on: Item, at: Vector3) -> void:
 		_bread = f.hand().held as Flatbread
 		_at = _w.best_in(_seat, at)
 		_state = IN
+		_under = _w.high_in(_bread) > 0.0
+		_since = 1.0
+		_across = float(_under)
 
 
 func _next(to: int) -> void:
@@ -83,31 +89,48 @@ func _next(to: int) -> void:
 	_t = 0.0
 
 
-## a handful over the bread, its zero is its underside
+## a handful over the bread, its zero is its underside. It is turned as the arm comes, however it lay in the pan
 func _above() -> Transform3D:
-	var b := _bread.drawn()
 	var top: float = _w.high_in(_bread)
-	return Transform3D(Basis(Vector3.UP, f.cook.yaw), b * Vector3(0, 0, 0) + Vector3.UP * (top + (0.045 if _state == OVER else 0.030)))
+	var p := _bread.drawn().origin + Vector3.UP * (top + (0.045 if _state == OVER else 0.030))
+	var h := f.hand() if _seat == null else f.other()
+	return Transform3D(f._turned(p, true, h) if h.held is Shavings else Basis(Vector3.UP, f.cook.yaw), p)
 
 
-## the bread is held beside the pan, on your side of it
+## The bread is held on its hand's own side of that place: the arm that reaches in goes past it, not over it. Flat it lies on the
+## hand as you came with it; with meat in it it is held by its end, across, so that you see what is in it
 func _beside() -> Transform3D:
 	var to_you := f.cook.head - _at
 	to_you.y = 0.0
 	to_you = to_you.normalized()
-	var p := _at + to_you * 0.20 + Vector3.UP * 0.20 + f.cook.facing().x * 0.03 * f.hand().side
-	return Transform3D(f._turned(p, true), p)
+	var p := _at + to_you * 0.13 + Vector3.UP * 0.17 + f.cook.facing().x * 0.17 * f.hand().side
+	if not _under:
+		_flat = f._turned(p, true)
+	return Transform3D(Basis(_flat.get_rotation_quaternion().slerp(_on_its_side().get_rotation_quaternion(), smoothstep(0.0, 1.0, _across))), p)
+
+
+func _on_its_side() -> Basis:
+	return f.cook.facing() * Basis(Vector3.RIGHT, 0.35) * Basis(Vector3.UP, 1.05 * f.hand().side)
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:
 	_t += dt
+	if _seat and not _under and is_instance_valid(_bread) and _w.high_in(_bread) > 0.0 and _bread.card.grips[0].has("bar"):
+		_under = true                                          # with meat in it, a fist holds it by its end
+		_since = 0.0
+		var h := f.hand()
+		f.cook.kitchen.shift(h, _bread.use_grip(h.side, h.use, _on_its_side().inverse() * f._arm(_bread.global_position, h.side)), 0.18)
+	if _under:                                                 # first the hand goes to its end, then it turns
+		_since += dt
+		if _since > 0.14:
+			_across = minf(1.0, _across + dt / 0.28)
 	if not is_instance_valid(_bread):
 		_state = DONE
 		return f.hand().held.global_transform if f.hand().held else f.hand().aim
 	match _state:
 		SHUT:
 			if _t > SHUT_T:
-				_got = _w.take_some(_seat, _at)
+				_got = _w.scoop_up(_seat, _at)
 				if _got:
 					var o := f.other()
 					var inv := _got.global_transform.affine_inverse()
@@ -120,12 +143,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 				_w.fill(_got, _bread)
 				_got = null
 				_next(OPEN)
-				_under = false
 		OPEN:
-			if _t > 0.08 and not _under and _seat:                 # the hand goes under it, or you would only see its back
-				_under = true
-				var h := f.hand()
-				f.cook.kitchen.shift(h, _bread.use_grip(h.side, h.use, f._turned(_bread.global_position, true).inverse() * f._arm(_bread.global_position, h.side)), 0.30)
 			if _t > OPEN_T:
 				if _on and _seat and _seat.pile.grams > 12.0 and _w.room_in(_bread, Shavings.HANDFUL):
 					_at = _w.best_in(_seat, _at)
@@ -170,7 +188,7 @@ func near() -> float:
 
 
 func low() -> float:
-	return 0.12 if _seat else 0.0
+	return 0.42 if _seat else 0.0
 
 
 func end(_moved: float, _seconds: float) -> void:

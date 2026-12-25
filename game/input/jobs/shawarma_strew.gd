@@ -16,7 +16,11 @@ func into(held: Item, v: Item, _ever: bool) -> bool:
 
 func begin(on: Item, _at: Vector3) -> void:
 	super(on, Topping.before_you(f))
-	_room = 0.10
+	_room = 0.045
+
+
+func above() -> float:
+	return 0.060
 
 
 func work_at() -> Vector3:
@@ -24,7 +28,7 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.40
+	return 0.36
 
 
 func help() -> Item:

@@ -40,7 +40,7 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 	h.mood = "squeeze" if _t > IN * 0.6 else "reach"
 	h.push = smoothstep(IN, IN + SHUT, _t)
 	if _t > IN + SHUT and _got == null:
-		_got = _w.take_some(_seat, _at)
+		_got = _w.scoop_up(_seat, _at)
 		h.push = 1.0
 	var arm := f._arm(_at, h.side)
 	var z := Vector3(arm.x, 0.0, arm.z).normalized()
@@ -59,7 +59,7 @@ func near() -> float:
 
 
 func low() -> float:
-	return 0.15
+	return 0.42
 
 
 func busy() -> bool:
