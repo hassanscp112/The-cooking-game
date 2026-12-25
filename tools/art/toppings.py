@@ -1,4 +1,4 @@
-"""What is strewn on a pizza by the handful: olives in rings, corn, basil, torn mozzarella, and the board with the five little bowls they stand in.
+"""What is strewn on a pizza by the handful: olives in rings, corn, basil, torn mozzarella, and the shelf behind the table with all that goes on a pizza.
    python3 tools/art/toppings.py SCANS_DIR game/pizza
 toppings.glb, toppings.png. One picture for all of them. Metres; every shape lies flat on its underside at y = 0, as it comes to lie on a pizza."""
 import os
@@ -159,37 +159,58 @@ def lump():
 lump()
 
 
-# ---------------------------------------------------------------- the board they stand on
-def board():
-    hx, hz, y0, y1 = .355, .080, .012, .028
-    n = 5
-    out = [(hx - .018 + .018 * np.cos(a), hz - .018 + .018 * np.sin(a)) for a in np.linspace(0, np.pi / 2, n)]
-    ring = out + [(-x, z) for x, z in out[::-1]] + [(-x, -z) for x, z in out] + [(x, -z) for x, z in out[::-1]]
+# ---------------------------------------------------------------- the shelf behind the table: the bowls, the cheese and the sauce stand on it
+def shelf():
+    """its zero is the middle of the table top, +z goes away from the cook. The planks are 10 cm higher, on two legs of its own"""
     T, V = [], []
-    uv = lambda x, z: put(WOOD, .5 + x / .72, .5 + z / .20)
-    for i in range(len(ring)):
-        (x0, z0), (x1, z1) = ring[i], ring[(i + 1) % len(ring)]
-        T.append([(0, y1, 0), (x0, y1, z0), (x1, y1, z1)]), V.append([uv(0, 0), uv(x0, z0), uv(x1, z1)])
-        for tri in (((x0, y1, z0), (x0, y0, z0), (x1, y0, z1)), ((x0, y1, z0), (x1, y0, z1), (x1, y1, z1))):
-            T.append(tri), V.append([uv(x * .97, z + np.sign(z) * .10 * (y1 - y) / .02) for x, y, z in tri])
-    for x in (-.24, .24):                                     # two feet across under it
-        a, b, c, d = x - .018, x + .018, -.066, .066
-        for f in ([(a, 0, c), (a, 0, d), (a, y0, d), (a, y0, c)], [(b, 0, c), (b, 0, d), (b, y0, d), (b, y0, c)], [(a, 0, c), (b, 0, c), (b, y0, c), (a, y0, c)], [(a, 0, d), (b, 0, d), (b, y0, d), (a, y0, d)]):
-            for tri in ((0, 1, 2), (0, 2, 3)):
-                T.append([f[k] for k in tri]), V.append([put(WOOD, .1 + .2 * (f[k][0] - a) / .036, .85 + .1 * f[k][1] / y0) for k in tri])
+    top, under, near, far, long = .100, .074, .325, .630, .640
 
-    def away(m):
-        if abs(m[1] - y1) < 1e-6:
-            return np.array([0, 1, 0])
-        if m[1] < y0 - 1e-6:
-            c = np.array([np.sign(m[0]) * .24, m[1], 0])
-            q = (m - c) / [.018, 1, .066]
-            return np.array([q[0], 0, 0]) if abs(q[0]) > abs(q[2]) else np.array([0, 0, q[2]])
-        return m * [1, 0, 8]
-    add('Board', *flipped(T, V, away))
+    def face(q, uv, way):
+        q, uv = np.array(q, float), np.array(uv, float)
+        if np.cross(q[1] - q[0], q[2] - q[0]) @ way < 0:
+            q, uv = q[::-1], uv[::-1]
+        for k in range(1, len(q) - 1):
+            T.append(q[[0, k, k + 1]]), V.append(uv[[0, k, k + 1]])
+
+    def block(lo, hi, box, cut=(0, 0, 0, 0), skip=()):
+        """box: u0, v0, u1, v1 on the wood, along x or y whichever is longer. cut: so much of its corners is taken off, seen from the front, up"""
+        lo, hi = np.array(lo), np.array(hi)
+        tall = hi[1] - lo[1] > hi[0] - lo[0]
+        u0, v0, u1, v1 = box
+
+        def uv(p, side):
+            k = (np.array(p) - lo) / (hi - lo)
+            a, b = (k[1], k[0]) if tall else (k[0], k[2])
+            if side == 'z':
+                b = k[0] if tall else k[1] * .3
+            if side == 'x' and tall:
+                b = k[2]
+            return put(WOOD, u0 + (u1 - u0) * a, v0 + (v1 - v0) * b)
+        for name, axis, at, way in (('x', 0, lo, -1), ('x', 0, hi, 1), ('y', 1, lo, -1), ('y', 1, hi, 1), ('z', 2, lo, -1), ('z', 2, hi, 1)):
+            if name + '-+'[way > 0] in skip:
+                continue
+            a, b = [i for i in range(3) if i != axis]
+            q = []
+            for s, t in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                p = np.zeros(3)
+                p[axis], p[a], p[b] = at[axis], (lo, hi)[s][a], (lo, hi)[t][b]
+                q.append(p)
+            n = np.zeros(3)
+            n[axis] = way
+            face(q, [uv(p, name) for p in q], n)
+    mid = .4825
+    for i, (x0, x1, z0, z1, d) in enumerate(((-long, -.012, near, mid - .002, 0), (-.008, long - .010, near, mid - .002, .001), (-long + .012, .170, mid + .002, far, .0015), (.174, long, mid + .002, far, 0))):
+        block((x0, under, z0), (x1, top + d, z1), (.02 + .03 * i, .02 + .24 * i, .98, .24 + .24 * i))                       # four planks, their joints lie apart
+    # a low lip behind, so nothing rolls off
+    block((-long, top - .006, far - .004), (long, top + .044, far + .016), (.0, .30, 1., .42), skip=('y-',))
+    for x in (-.545, .545):                                                                                                # legs, and a cleat on the table's edge
+        block((x - .024, -.880, far - .062), (x + .024, under, far - .016), (.05, .55, .95, .75), skip=('y+', 'y-'))
+        block((x - .030, .000, near + .004), (x + .030, under, near + .046), (.1, .75, .5, .95), skip=('y+',))
+        block((x - .020, under - .040, near + .046), (x + .020, under, far - .062), (.1, .60, .9, .72), skip=('y+', 'z-', 'z+'))
+    add('Shelf', T, V)
 
 
-board()
+shelf()
 
 
 # ---------------------------------------------------------------- the picture

@@ -390,6 +390,16 @@ var _flow_at := Vector2.ZERO
 var _flow_t := 0.0
 
 
+## as much sauce as this, lying as it does
+func sauce_is(ml: float) -> void:
+	var now := sauce_ml()
+	if now < 1.0:
+		return
+	for i in sauce.size():
+		sauce[i] *= ml / now
+	_put_sauce(Vector2.ZERO, 0.2)
+
+
 ## millilitres of sauce on it
 func sauce_ml() -> float:
 	var sum := 0.0

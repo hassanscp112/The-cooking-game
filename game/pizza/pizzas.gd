@@ -396,6 +396,7 @@ func _process(dt: float) -> void:
 				_say_spread.rpc(id, PackedFloat32Array(_strokes[id]))
 		_say.clear()
 		_strokes.clear()
+		_even_out()
 
 
 var _heard := 0.0
@@ -434,7 +435,29 @@ func catches(from: Item, place: Vector3, ml: float, colour: Color) -> bool:
 		(kitchen.get_node("Liquids") as Liquids)._land(from, d.global_transform * Vector3(over.x, 0.0, over.y), Vector3.DOWN * 0.3, ml)
 		return true
 	p.pour(spot, ml, colour)
+	_poured[d.id] = true
 	return true
+
+
+var _poured := {}                        # numbers of the pizzas that got sauce just now
+
+
+## Every PC has its own stream, a little different from the others. When it has run out the host says how much there is now
+func _even_out() -> void:
+	for id: int in _poured.keys():
+		var d := kitchen.thing(id) as Dough
+		if d and at(d)._flows > 0.0:
+			continue
+		_poured.erase(id)
+		if d and _friends() and kitchen.host():
+			_say_sauce.rpc(id, at(d).sauce_ml())
+
+
+@rpc("authority", "reliable", "call_remote", 5)
+func _say_sauce(id: int, ml: float) -> void:
+	var d := kitchen.thing(id) as Dough
+	if d and is_finite(ml) and ml > 0.0:
+		at(d).sauce_is(ml)
 
 
 ## the back of the ladle goes from here to there (places on the dough)

@@ -226,6 +226,7 @@ func _process(dt: float) -> void:
 	(_hang.get_node("Hook") as Node3D).rotation.y = turn
 	(_hang.get_node("Meat") as Node3D).rotation.y = turn
 	joint.global_transform = (_hang.get_node("Meat") as Node3D).global_transform
+	joint.home = joint.global_transform                  # tidying leaves it where it swings
 	_due += dt
 	if _due > 0.12:
 		_cook(_due * haste)

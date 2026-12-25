@@ -5,6 +5,7 @@ extends MeshInstance3D
 
 const COLD := 0.12                       # cheese that has cooled down so far only breaks
 const TEARS := [0.10, 0.40]              # metres, the first and the last
+const GIVES := 0.18                      # metres a second: a strand that is held stretched gives way by itself
 const EVERY := 0.0070                    # metres from one to the next
 const STEPS := 9
 const BACK := 0.30                       # seconds until a torn one has drawn back
@@ -112,6 +113,8 @@ func _process(dt: float) -> void:
 			var warm := a.whole.warm()
 			if warm < COLD and long < 0.006:
 				continue                                             # it has set: from now on it breaks clean
+			if long > 0.03:
+				s.tears -= GIVES * dt
 			if long > s.tears * smoothstep(COLD * 0.5, 0.6, warm):
 				s.gone = 0.0
 				s.at = 0.5 + 0.3 * s.lean

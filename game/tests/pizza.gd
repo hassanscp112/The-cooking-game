@@ -209,9 +209,9 @@ func _slices_to_eat() -> void:
 	await click()
 	await wait(0.25)
 	var slow := near.mass
-	await wait(1.2)
+	await wait(1.6)
 	check("one slice comes along", f.hand().held == near and slices().size() == 6, f.job)
-	check("slowly while the cheese holds it", slow > 1.0 and near.mass < 0.5, slow)
+	check("slowly while the cheese holds it", slow > 1.0 and near.mass < 0.5, [slow, near.mass, near.clings])
 	var d := Dish.of(k, near)
 	check("one slice is a pizza to eat", d.get("what") == "pizza" and d.grams > 90.0 and d.grams < 260.0 and d.bad == "" and d.taste.salt < 1.6, d)
 	var q := t.out(Vector2(-0.30, -0.05))

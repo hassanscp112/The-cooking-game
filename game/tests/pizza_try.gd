@@ -100,6 +100,8 @@ func _do(c: String) -> void:
 			if w.size() > 3:
 				var at := Vector2(float(w[2]), float(w[3]))
 				o.global_position = Vector3(at.x, k.top_at(at) + 0.002, at.y)
+			if k.linked():
+				k._say_dough.rpc(o.id, o.pack())
 		"sauce":
 			var n := int(w[2])
 			for i in n:
@@ -199,8 +201,10 @@ func _do(c: String) -> void:
 			var q := Vector2(float(w[2]), float(w[3]))
 			it.global_transform = Transform3D(Basis(Vector3.UP, float(w[4])) * it.home.basis, Vector3(q.x, k.top_at(q) + it.home.origin.y - Kitchen.TOP, q.y))
 			it.reset_physics_interpolation()
+		"now":                                              # now WORD: that far, with this in the hand
+			print("MARK %s: %s" % [w[1], main.kitchen.flat.hand().held.kind if main.kitchen.flat.hand().held else "-"])
 		"tell":
-			print("MARK pieces %d cheese %.1f sauce %.1f held %s job %s" % [z.laid.size(), z.amount("melting_cheese"), z.sauce_ml(), main.kitchen.flat.hand().held.kind if main.kitchen.flat.hand().held else "-", main.kitchen.flat.job])
+			print("MARK at %s in %d pieces %d cheese %.1f sauce %.1f melted %.2f held %s job %s" % [z.dough.global_position.snappedf(0.01), z.dough.inside.id if z.dough.inside else -1, z.laid.size(), z.amount("melting_cheese"), z.sauce_ml(), z.melt[0], main.kitchen.flat.hand().held.kind if main.kitchen.flat.hand().held else "-", main.kitchen.flat.job])
 		"brew":                                             # what is in it: brew KIND
 			var l := main.kitchen.get_node("Liquids") as Liquids
 			var b: Brew = l.brews.get(thing(w[1]).id)
