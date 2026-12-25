@@ -574,41 +574,6 @@ func _do_spill(who: int, id: int, at: Transform3D, ids: PackedInt32Array) -> voi
 
 # ---------------------------------------------------------------- the wheelbarrow
 
-## it goes over: whoever pushes it says so
-func wheel_over(b: Barrow, side: float) -> void:
-	var ids := PackedInt32Array()
-	for i in b.parts.size():
-		ids.append(kitchen.new_id())
-	act("over", [b.id, side, ids])
-
-
-func _may_over(_who: int, id: int, _side: float, ids: PackedInt32Array) -> bool:
-	return kitchen.thing(id) is Barrow and (kitchen.thing(id) as Barrow).parts.size() == ids.size()
-
-
-func _do_over(who: int, id: int, side: float, ids: PackedInt32Array) -> void:
-	var b := kitchen.thing(id) as Barrow
-	if b == null:
-		return
-	var out := -b.global_basis.x * side
-	out.y = 0.0
-	out = out.normalized()
-	var on := b.drawn()
-	for i in mini(ids.size(), b.parts.size()):
-		var p := _new_piece(b.parts[i], ids[i], (on * b.place(i)).orthonormalized(), who)
-		if who == kitchen.me():
-			p.fly(out * randf_range(1.2, 2.4) + on.basis.z * randf_range(-0.9, 0.2) + Vector3.UP * randf_range(0.6, 1.8), Vector3(randf_range(-4, 4), randf_range(-3, 3), randf_range(-4, 4)))
-	while not b.parts.is_empty():
-		b.take_last()
-	b.gone_over = 0.0
-	Sfx.play("wood_fall", b.global_position + out * 0.5, 1.0, 0.8)
-	if b.rider:
-		var c: Cook = kitchen.cooks.get(b.rider)
-		_do_off(b.rider, id)
-		if c:
-			c.shoved(Vector2(out.x, out.z) * Stride.SHOVE)
-
-
 func _may_ride(who: int, id: int) -> bool:
 	var b := kitchen.thing(id) as Barrow
 	return b != null and b.rider == 0 and b.parts.is_empty() and b.cook() != null and b.cook().peer != who
