@@ -52,7 +52,7 @@ static var KINDS := {
 	shrimp = {colour = Color(0.90, 0.50, 0.26), tint = 3.0, thick = 0.2, fat = 0.5, cloud = 0.5, rich = 0.6},
 	lentils = {colour = Color(0.88, 0.70, 0.14), tint = 9.0, thick = 3.0, fat = 0.0, cloud = 1.0, rich = 0.1},
 	rice = {colour = Color(0.96, 0.93, 0.82), tint = 4.0, thick = 2.0, fat = 0.0, cloud = 0.9, rich = 0.1},
-	flour = {colour = Color(0.93, 0.86, 0.70), tint = 5.0, thick = 7.0, fat = 0.0, cloud = 1.0, rich = 0.0},
+	flour = {colour = Color(0.93, 0.86, 0.70), tint = 5.0, thick = 9.0, fat = 0.0, cloud = 1.0, rich = 0.0},
 	mush = {colour = Color(0.88, 0.78, 0.55), tint = 3.0, thick = 5.0, fat = 0.0, cloud = 1.0},     # out of what has cooked to pieces: thickens, tastes of nothing
 	bread = {colour = Color(0.72, 0.52, 0.28), tint = 12.0, thick = 6.0, fat = 0.0, cloud = 1.0, rich = 0.0},
 	walnut = {colour = Color(0.27, 0.15, 0.07), tint = 20.0, thick = 0.4, fat = 1.5, cloud = 0.8, rich = 0.4},
@@ -63,12 +63,13 @@ static var KINDS := {
 }
 
 static func _static_init() -> void:
-	Plugs.add_to(KINDS, "drinks", true)                     # whoever brings a liquid knows best how it looks
+	Plugs.add_to(KINDS, "drinks")
 
 
 var parts := {}                  # kind -> millilitres
 var bits := {}                   # "#carrot" and so on -> how many pieces of it (Bits)
 var melted := {}                 # "~salt", "~sweet": grams of whatever has dissolved in it. Takes no room, has no colour
+var loose := {}                  # what swims in it by the spoonful: "%lentils" dry grams, "%lentils.w" the water in them, "%lentils.d" grams times how done
 var heat := 20.0                 # degrees
 var _sum := -1.0
 var _colour := Color.BLACK
@@ -76,6 +77,9 @@ var _thin := Color.BLACK
 var _thick := 0.0
 var _fat := 0.0
 var _cloud := 0.0
+var _swim := 0.0                 # millilitres of all that swims loose
+
+const DENSE := 1.35              # grams in a millilitre of dry grain, without the air between
 
 
 func _init(what := {}, degrees := 20.0) -> void:
@@ -85,7 +89,56 @@ func _init(what := {}, degrees := 20.0) -> void:
 
 ## liquid, pieces and what is dissolved, the way it travels
 func everything() -> Dictionary:
-	return parts.merged(bits).merged(melted)
+	return parts.merged(bits).merged(melted).merged(loose)
+
+
+## what these stand for: is there such a thing at all?
+static func knows(k: String) -> bool:
+	return KINDS.has(k) or k.begins_with("%") and Grain.ALL.has(name_of(k)) and k.substr(1).trim_prefix(name_of(k)) in ["", ".w", ".d"]
+
+
+## "%lentils.w" -> "lentils"
+static func name_of(k: String) -> String:
+	return k.substr(1).get_slice(".", 0)
+
+
+## millilitres this much of it takes up
+static func room_of(k: String, much: float) -> float:
+	if KINDS.has(k):
+		return much
+	return 0.0 if not k.begins_with("%") or k.ends_with(".d") else much if k.ends_with(".w") else much / DENSE
+
+
+## what swims in there loose: ["lentils", "rice"]
+func swimmers() -> Array[String]:
+	var out: Array[String] = []
+	for k: String in loose:
+		if not "." in k:
+			out.append(name_of(k))
+	return out
+
+
+func grams_of(food: String) -> float:
+	return loose.get("%" + food, 0.0)
+
+
+func water_in(food: String) -> float:
+	return loose.get("%" + food + ".w", 0.0)
+
+
+## 0 raw, 1 done, 2 mush
+func done_of(food: String) -> float:
+	return float(loose.get("%" + food + ".d", 0.0)) / maxf(grams_of(food), 0.001)
+
+
+func swim_ml() -> float:
+	_know()
+	return _swim
+
+
+## the liquid alone, without what swims in it
+func liquid() -> float:
+	return amount() - swim_ml()
 
 
 ## grams in a litre: the same salt is stronger in less soup
@@ -142,6 +195,7 @@ func _know() -> void:
 	_thick = 0.0
 	_fat = 0.0
 	_cloud = 0.0
+	_swim = 0.0
 	for k: String in parts:
 		var ml: float = parts[k]
 		var card: Dictionary = KINDS[k]
@@ -158,6 +212,19 @@ func _know() -> void:
 		var dims := t if k != "water" else ml * 0.5             # water has no colour of its own, but it lets one see further down
 		veil += dims
 		_cloud += dims * float(card.cloud)
+	var wet := _sum
+	for food in swimmers():                                      # grains give the soup hardly any colour, but nothing else is there when it is all porridge
+		var ml := room_of("%" + food, grams_of(food)) + water_in(food)
+		var g := Grain.line(food)
+		var col: Color = (g.raw as Color).lerp(g.done, clampf(done_of(food), 0.0, 1.0))
+		var t := ml * 0.15
+		w += t
+		veil += t
+		_cloud += t
+		c += Vector3(log(col.r + 0.02), log(col.g + 0.02), log(col.b + 0.02)) * t
+		c2 += Vector3(log(col.r + 0.02), log(col.g + 0.02), log(col.b + 0.02)) * t
+		_swim += ml
+	_sum += _swim
 	if w > 0.0:
 		c /= w
 		c2 /= w
@@ -165,7 +232,7 @@ func _know() -> void:
 		_cloud /= veil
 		_colour = Color(exp(c.x) - 0.02, exp(c.y) - 0.02, exp(c.z) - 0.02)
 	if _sum > 0.0:
-		_thick /= _sum
+		_thick = _thick / maxf(wet, 1.0) + smoothstep(0.30, 0.75, _swim / _sum) * 0.9
 		_fat /= _sum
 
 
@@ -180,6 +247,19 @@ func take(ml: float) -> Dictionary:
 		out[k] = float(parts[k]) * share
 	for k: String in melted:
 		out[k] = float(melted[k]) * share
+	for k: String in loose:
+		out[k] = float(loose[k]) * share
+	add(out, heat, -1.0)
+	return out
+
+
+## the same, but only what is liquid: what dissolved in it comes along
+func drain(ml: float) -> Dictionary:
+	var out := {}
+	var share := clampf(ml / maxf(liquid(), 0.001), 0.0, 1.0)
+	for m: Dictionary in [parts, melted]:
+		for k: String in m:
+			out[k] = float(m[k]) * share
 	add(out, heat, -1.0)
 	return out
 
@@ -201,6 +281,11 @@ func add(what: Dictionary, degrees: float, sign_ := 1.0) -> void:
 			melted[k] = maxf(0.0, float(melted.get(k, 0.0)) + float(what[k]) * sign_)
 			if melted[k] < 0.0005:
 				melted.erase(k)
+		elif k.begins_with("%") and knows(k):
+			loose[k] = maxf(0.0, float(loose.get(k, 0.0)) + float(what[k]) * sign_)
+			more += room_of(k, what[k])
+	if sign_ < 0.0:
+		_clear_loose()
 	if sign_ > 0.0 and had + more > 0.0:
 		heat = (heat * had + degrees * more) / (had + more)
 	_sum = -1.0
@@ -211,15 +296,50 @@ func enrich(ml: float) -> void:
 	turn("water", "broth", ml)
 
 
-## one liquid becomes another (or "": steam), as much of it as there is. Gives back how much that was
+func _clear_loose() -> void:
+	for food in swimmers():
+		if grams_of(food) < 0.02:
+			for k in ["", ".w", ".d"]:
+				loose.erase("%" + food + k)
+
+
+## One liquid becomes another (or "": steam), as much of it as there is. Gives back how much that was.
+## Water can also go into what swims in it ("%lentils.w"), that can get done (from "", to "%lentils.d"), and so many grams of it
+## can fall to pieces ("%lentils" to "lentils") or become something else that swims ("%flour" to "%lump")
 func turn(from: String, to: String, ml: float) -> float:
+	if from == "":
+		if ml <= 0.0 or not to.ends_with(".d") or not loose.has("%" + name_of(to)):
+			return 0.0
+		loose[to] = float(loose.get(to, 0.0)) + ml
+		_sum = -1.0
+		return ml
+	if from.begins_with("%"):
+		var g := minf(ml, float(loose.get(from, 0.0)))
+		if g <= 0.0 or from == to or "." in from:
+			return 0.0
+		var share := g / float(loose[from])
+		var room := 0.0
+		for k: String in ["", ".w", ".d"]:
+			var much := float(loose.get(from + k, 0.0)) * share
+			room += room_of(from + k, much)
+			if loose.has(from + k):
+				loose[from + k] -= much
+			if to.begins_with("%") and much > 0.0:
+				loose[to + k] = float(loose.get(to + k, 0.0)) + much
+		if KINDS.has(to):
+			parts[to] = float(parts.get(to, 0.0)) + room
+		_clear_loose()
+		_sum = -1.0
+		return g
 	var some := minf(ml, float(parts.get(from, 0.0)))
 	if some <= 0.0 or from == to:
 		return 0.0
 	parts[from] = float(parts[from]) - some
 	if parts[from] < 0.01:
 		parts.erase(from)
-	if to:
+	if to.begins_with("%"):
+		loose[to] = float(loose.get(to, 0.0)) + some
+	elif to:
 		parts[to] = float(parts.get(to, 0.0)) + some
 	_sum = -1.0
 	return some
@@ -240,6 +360,5 @@ func empty() -> bool:
 static func amount_of(what: Dictionary) -> float:
 	var s := 0.0
 	for k: String in what:
-		if KINDS.has(k):
-			s += float(what[k])
+		s += room_of(k, what[k])
 	return s

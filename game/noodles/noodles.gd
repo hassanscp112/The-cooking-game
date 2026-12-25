@@ -7,13 +7,13 @@ var _puffs: Array[FlourPuff] = []
 var _floured: Array[Floured] = []
 var _next := 0
 var _steam := Steam.new()
-var _flakes := Flakes.new()
-var garnish := Garnish.new()
+var _flakes := Shells.new()
+var garnish := BowlGreens.new()
 var _in_water := {}              # number of a raw egg -> seconds it has been in hot water
 var _look_at := 0.0
 const STICKS := 38900            # their number, and the bowls' behind it: see Numbers in README.md
 const LONG := Vector2(1.365, 0.41)      # where the tips of the sticks lie: beside the bowls, along the skewers, never across anything
-const SCALLIONS := Vector2(1.57, -0.11)
+const SCALLIONS := Vector2(1.46, -0.07)
 const BOWLS := [Vector3(1.56, 0.16, 0.4), Vector3(1.55, 0.44, 2.1)]      # x, z, turned
 var toppings := Toppings.new()
 
@@ -222,7 +222,7 @@ func bundle(id: int) -> NoodleBundle:
 func _do(what: String, w: Array, who: int) -> void:
 	if what == "strewn":
 		var v := kitchen.thing(w[0])
-		if v and w[1] is String and Garnish.shows(w[1]) and w[2] is float and w[3] is float and w[4] is float and w[5] is int and in_it(v):
+		if v and w[1] is String and BowlGreens.shows(w[1]) and w[2] is float and w[3] is float and w[4] is float and w[5] is int and in_it(v):
 			garnish.add(v, w[1], clampf(w[2], 0.0, 20.0), Vector2(w[3], w[4]), w[5])
 		return
 	if what == "sip":
@@ -401,7 +401,7 @@ func displaces(v: Item) -> Vector2:
 ## somebody strews something over noodles, see strew/strew.gd. Salt and the like melt, and go their usual way
 func strewn(on: Item, what: String, grams: float, place: Vector3) -> bool:
 	var v := on.inside if on.afloat and on.inside else on
-	if not Garnish.shows(what) or not toppings.takes(v):
+	if not BowlGreens.shows(what) or not toppings.takes(v):
 		return false
 	if grams > 0.0:
 		var p := v.global_transform.affine_inverse() * place

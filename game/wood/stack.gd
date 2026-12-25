@@ -12,6 +12,7 @@ var _meshes: Array[Mesh] = []
 var _skin := MeshInstance3D.new()
 var _box := CollisionShape3D.new()
 var _late := 0
+var _fresh := PackedByteArray()
 var _dirty := false
 var kitchen: Kitchen
 var knob: Item                     # what a hand aims at: this stack as a thing. It is in no list and never moves
@@ -97,7 +98,18 @@ func _draw() -> void:
 	knob.position.y = high
 
 
+## for a friend who comes late. Nothing, while it lies there as it did at the start
 func pack() -> PackedByteArray:
+	var all := _packed()
+	return PackedByteArray() if all == _fresh else all
+
+
+## as it lies now is how it lies at the start of every game
+func is_fresh() -> void:
+	_fresh = _packed()
+
+
+func _packed() -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	b.put_u8(parts.size())
 	for t in parts:
@@ -111,6 +123,6 @@ func unpack(data: PackedByteArray) -> void:
 	_meshes.clear()
 	_late = 0
 	var b := StreamPeerBuffer.new()
-	b.data_array = data
+	b.data_array = data if data else _fresh
 	for i in b.get_u8():
 		add(Timber.unpack(b))

@@ -28,7 +28,7 @@ func _init() -> void:
 		_at.append(Vector3.INF)
 
 
-## hot: [[place, wide, strength, how many cards if not the usual number, 1 if it is smoke], ...]
+## hot: [[place, wide, strength, how many cards if not the usual number, 1 for smoke], ...]
 func frame(hot: Array, dt: float) -> void:
 	var n := 0
 	for h in hot:

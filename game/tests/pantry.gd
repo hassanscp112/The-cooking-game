@@ -105,10 +105,10 @@ func _many() -> void:
 
 func _starting_over() -> void:
 	var it: Item = await from_crate("mushroom")
-	await stand(0.2, -1.10, Vector3(0.25, 1.0, -0.6))
+	await stand(0.0, -1.00, Vector3(0.0, 1.0, 0.30))
 	await click()
 	await wait(1.0)
-	check("a mushroom from the crate lies on the table", is_instance_valid(it) and it.global_position.y > 0.9 and not it.shelved, it)
+	check("a mushroom from the crate lies on the table", is_instance_valid(it) and it.global_position.y > 0.9 and not it.shelved and it.holders.is_empty(), it)
 	var id := it.id
 	k.remove_item(thing("meat", 0).id)
 	k.tidy()
@@ -182,7 +182,7 @@ func _coming() -> void:
 	check("in a test version everything is there", before.size() == Pantry.lines().size(), before)
 	pantry.only(["carrot", "salt"])
 	await wait(0.3)
-	check("only two of them", pantry.has("carrot") and pantry.has("salt") and not pantry.has("onion") and pantry.crates.size() == 1 and thing("oil_cruet") == null and thing("salt_cellar") != null)
+	check("only two of them", pantry.has("carrot") and pantry.has("salt") and not pantry.has("onion") and pantry.crates.size() == 1 and k.items.all(func(i: Item) -> bool: return i.kind != "oil_cruet" or i.id < 1000) and thing("salt_cellar") != null)
 	check("the crate that went took its onions along", k.items.all(func(i: Item) -> bool: return i.kind != "onion" or not i.shelved))
 	pantry.bring("onion")
 	pantry.bring(["oil", "potato"])

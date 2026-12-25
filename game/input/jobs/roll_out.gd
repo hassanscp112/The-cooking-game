@@ -22,7 +22,7 @@ func motion() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if held and held.kind == "pin" and hit and hit.collider is Dough and hit.collider.lies():
+	if held and held.kind == "pin" and hit and hit.collider is Dough and hit.collider.lies() and not hit.collider.taken():
 		return hit.collider
 	return null
 

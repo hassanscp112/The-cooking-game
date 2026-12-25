@@ -88,14 +88,14 @@ func roast(it: Item, heat: float, dt: float, how: String, wet := 0.0, sugar := 0
 	_look(it, m)
 
 
-## numbers of your own: done, brown, black, dry, fine, how, mix, heat (degrees)
+## numbers of your own: done, brown, black, dry, gave, fine, how, mix, heat (degrees)
 func tell(it: Item, what: Dictionary) -> void:
 	var m := _own(it)
 	for k: String in what:
 		if k == "heat":
 			m.set_heat(what.heat, now)
 		else:
-			if k in ["fine", "how", "mix"] and m.get(k) != what[k]:
+			if k in ["fine", "how", "mix", "gave"] and m.get(k) != what[k]:
 				_new[it.id] = true
 			m.set(k, what[k])
 	_look(it, m)
@@ -188,6 +188,8 @@ func _in_pots(dt: float) -> void:
 		if not it.afloat or it.inside == null or not soups.brews.has(it.inside.id) or dry.has(it.inside.id) or it.inside.card.has("pool"):      # a frying pan tells by itself
 			continue
 		var b: Brew = soups.brews[it.inside.id]
+		if it is Catch:                                      # a live fish in a bucket is no food yet
+			continue
 		var hot := Larder.boils(b.heat) * float(it.inside.card.get("gentle", 1.0))
 		if hot <= 0.0 and b.heat < Morsel.AIR + 5.0:
 			continue

@@ -6,6 +6,7 @@ extends Node3D
 const AT := Vector3(0.0, Kitchen.TOP, -0.22)
 const TALL := 0.052
 const WIDE := 0.205
+const ASIDE := 0.10              # a pot this far out of the middle gets half the heat
 var _bed := ShaderMaterial.new()
 var _light := OmniLight3D.new()
 var _t := 0.0
@@ -123,7 +124,7 @@ func frame(dt: float) -> void:
 ## how hot a vessel gets where it stands, 0 to 1
 func under(v: Item) -> float:
 	var d := Vector2(v.global_position.x - AT.x, v.global_position.z - AT.z).length()
-	return 1.0 if d < 0.10 and v.global_position.y - AT.y < TALL + 0.05 and v.global_position.y > AT.y else 0.0
+	return 1.0 - smoothstep(0.03, 0.17, d) if v.global_position.y - AT.y < TALL + 0.05 and v.global_position.y > AT.y else 0.0
 
 
 ## what spilled soup meets here

@@ -326,7 +326,7 @@ func hover(dt: float) -> Variant:
 	_find_place(food)
 	_v = 0.0
 	_stroke = 0.0
-	_high = _top + WAIT
+	_high = _top + ready
 	if _pile.is_empty() or not food in _pile or Engine.get_process_frames() % 12 == 0:
 		_pile = _gather(food)
 	_cuts().glow(_pile.filter(func(o: Food) -> bool: return is_instance_valid(o) and not o.ops.is_empty()) as Array[Food])
@@ -359,7 +359,7 @@ func begin(on: Item, at: Vector3) -> void:
 	_choose(food)
 	_pile = _gather(food)
 	_find_place(food)
-	_high = maxf(_high if f.hand().held and _here() else 0.0, _top + HOP)
+	_high = maxf(_high if f.hand().held and _here() else 0.0, _top + hop)
 	_start_pile()
 
 
@@ -446,7 +446,7 @@ func _run(dt: float) -> void:
 	var n := _blade.cross(Vector3.UP)
 	if _move < _long:                                           # the hand is still busy with the pile
 		_go_to(dt, n)
-		_reach(_floor + _pile_high() + WAIT, dt)
+		_reach(_floor + _pile_high() + ready, dt)
 		_phase = 0.0
 		_went = false
 		return
@@ -507,7 +507,7 @@ func _rock(dt: float, n: Vector3) -> void:
 	var before := _phase
 	var high := _pile_high()
 	if _phase < 0.12 and _rate < 0.02 and _spot != Vector3.INF and _flat(_at - _spot).length() < 0.0012:
-		_reach(_floor + high + HOP, dt)                          # nothing new to cut here: it waits
+		_reach(_floor + high + hop, dt)                          # nothing new to cut here: it waits
 		return
 	_phase += dt / QUICK
 	var top := high + ROCK

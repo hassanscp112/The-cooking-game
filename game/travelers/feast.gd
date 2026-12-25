@@ -25,16 +25,17 @@ static func is_for(it: Item) -> bool:
 	return it.card.get("eaten", {}).get("how", "") == "share"
 
 
-static func part(kitchen: Kitchen) -> Node:
+## the piece of the kitchen whose food lies on this tray, or null
+static func part(kitchen: Kitchen, tray: Item) -> Node:
 	for p in kitchen.parts:
-		if p.has_method("fish_on"):
+		if p.has_method("fish_on") and is_instance_valid(tray) and p.fish_on(tray):
 			return p
 	return null
 
 
 static func food(kitchen: Kitchen, tray: Item) -> Node3D:
-	var p := part(kitchen)
-	return p.fish_on(tray) if p and is_instance_valid(tray) else null
+	var p := part(kitchen, tray)
+	return p.fish_on(tray) if p else null
 
 
 ## it stands there, there is something on it, and most of that isn't raw: a cook also carries a raw fish on a tray

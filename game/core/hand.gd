@@ -22,6 +22,7 @@ var use := Transform3D()         # the grip it is shifting to, or has
 var mood := "rest"               # what empty fingers do, one of MOODS
 var steers := false              # a real hand moves this one (a VR controller): then it doesn't turn round a handle by itself
 var push := 0.0                  # 0..1 how firmly it leans on something
+var wide := 0.0                  # 0..1 how far the elbow goes out to the side: over something one wants to see while both hands are on it
 var reach_to: Item               # the thing it is about to take, so the fingers open to fit
 var near := 0.0                  # 0..1 how nearly it is there: the fingers close with it
 var tied: Item                   # a friend's hand on something heavy that isn't lifted: it sits there, whatever the news say
@@ -409,7 +410,7 @@ func _elbow_room(dt: float) -> void:
 	var dir := (s - w).normalized() if far > 0.001 else face.z
 	var reach := clampf(far, 0.05, FORE + UPPER - 0.005)
 	var along := (FORE * FORE - UPPER * UPPER + reach * reach) / (2.0 * reach)
-	var pole := face * Vector3(side * 0.55, -1.0, 0.25)
+	var pole := face * Vector3(side * (0.55 + 1.6 * wide), -1.0 + 0.7 * wide, 0.25)
 	pole = (pole - dir * pole.dot(dir)).normalized()
 	var by_itself := (dir * along + pole * sqrt(maxf(FORE * FORE - along * along, 0.0))).normalized()
 	var idle := held == null and mood == "rest"

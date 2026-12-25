@@ -29,6 +29,7 @@ var h := PackedFloat32Array()    # height of each column
 var v := PackedFloat32Array()    # dough in each column, never changes in total
 var radius := ROUND
 var tall := HIGH
+var new := true                   # still the lump that lies there in the morning: a late friend has the same one without a word
 var presses := 0                 # how many presses this lump has had: friends compare this
 
 var _mesh := ArrayMesh.new()
@@ -125,6 +126,7 @@ func _shape() -> void:
 
 ## What the batch in the trough has become (see Batch.lump): the same shape, now as one dough. This thing already lies where its middle was
 func lay_over(l: Dictionary) -> void:
+	new = false
 	bend = {}
 	mix = l.parts
 	kneaded = 0.0
@@ -175,6 +177,7 @@ func wet() -> float:
 
 ## something more is in it now
 func take_in(what: Dictionary) -> void:
+	new = false
 	var was := grams()
 	for kind: String in what:
 		mix[kind] = float(mix.get(kind, 0.0)) + float(what[kind])
@@ -192,6 +195,7 @@ func _grow(by: float) -> void:
 
 ## something falls onto it: flour, a sip of water, salt. It lies there until it is kneaded in
 func strew(what: Dictionary) -> void:
+	new = false
 	for kind: String in what:
 		loose[kind] = float(loose.get(kind, 0.0)) + float(what[kind])
 	_dirty = true
@@ -232,6 +236,7 @@ func _renew() -> void:
 
 
 func fresh() -> void:
+	new = true
 	mix = PLAIN.duplicate()
 	loose = {}
 	tense = 0.0
@@ -246,6 +251,33 @@ func fresh() -> void:
 	presses = 0
 	_new_body()
 	_dirty = true
+
+
+## a bit of old dough, as it comes out of the leaven pot: soft and full of bubbles
+func old() -> void:
+	new = false
+	mix = {flour = 13.0, water = 9.0, leaven = 48.0}
+	loose = {}
+	tense = 0.0
+	puff = 0.75
+	floury = 0.3
+	_shape()
+	kneaded = 0.4
+	for i in N:
+		x[i] *= 0.46
+		z[i] *= 0.46
+	_weigh(grams() / DENSE * 1e-6 * (1.0 + 1.1 * puff))
+	_wet = wet()
+	mass = 0.07
+	_calm = 0
+	_new_body()
+	_dirty = true
+
+
+## it rises out of the pot
+func comes_up() -> void:
+	_deep = 1.0
+	_mat.set_shader_parameter("low", 3.0)
 
 
 # ------------------------------------------------------------ the net
@@ -286,6 +318,7 @@ func _areas() -> PackedFloat32Array:
 ## One press: points is a list of [x, z, bottom, radius, push x, push z] in the dough's own space. The push: how far that bit of the hand has slid
 ## since the last press. Dough can't be squeezed into less, so what goes away under the hand makes room for itself all around
 func press(points: Array) -> void:
+	new = false
 	presses += 1
 	if Engine.get_physics_frames() - _touched > 240 or _spot.distance_to(global_position) > 0.25:
 		_spot = global_position
@@ -573,6 +606,7 @@ func _level(flow: float) -> void:
 ## One bit of rolling: the pin lies from a to b (in the dough's own space, seen from above), its underside at `low`, and has just moved by `m`.
 ## What it squashes goes ahead of it and a little behind. `r`: how thick the pin is. True if there was dough under it
 func roll(a: Vector2, b: Vector2, low: float, m: Vector2, r: float) -> bool:
+	new = false
 	if bend:
 		_lay_flat()
 	presses += 1
@@ -674,6 +708,7 @@ func edge_at(way: Vector2) -> float:
 
 ## fingers under the edge that lies furthest this way
 func take_edge(way: Vector2) -> void:
+	new = false
 	if bend:
 		_lay_flat()
 	_read_grid()
@@ -705,6 +740,7 @@ func let_edge() -> void:
 
 ## turned a little on the spot, once it lies flat again: nobody kneads it twice the same way. Radians
 func spin(by: float) -> void:
+	new = false
 	_spin = by
 
 
@@ -1022,6 +1058,15 @@ func height(px: float, pz: float) -> float:
 	return s / w if best < 0.0003 else 0.0
 
 
+## the same for whoever asks for many places at once: call read() before, then quick_height() as often as you like
+func read() -> void:
+	_read_grid()
+
+
+func quick_height(px: float, pz: float) -> float:
+	return _look(_gh, px, pz)
+
+
 func amount() -> float:
 	var t := 0.0
 	for k in v:
@@ -1033,7 +1078,13 @@ func amount() -> float:
 
 ## on the table, where hands and pins can work on it
 func lies() -> bool:
-	return holders.is_empty() and inside == null and not afloat and global_basis.y.y > 0.8
+	return holders.is_empty() and inside == null and not afloat and not shelved and skin.visible and global_basis.y.y > 0.8
+
+
+## somebody else's by now: a pizza is this dough with things on it, and nobody pulls bits off a pizza
+func taken() -> bool:
+	var pizzas := kitchen.get_node_or_null("Pizzas")
+	return pizzas != null and "all" in pizzas and pizzas.all.has(id)
 
 
 func press_here(p: Vector3) -> bool:
@@ -1160,6 +1211,8 @@ func _swell(to: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	super(dt)
+	if shelved:
+		return
 	_live(dt)
 	if _back != Vector3.ZERO:
 		if holders:
@@ -1194,14 +1247,35 @@ func _physics_process(dt: float) -> void:
 				_calm = 20
 
 
+## The light on what you aim at is laid over a thing a second time. Over a skin that its own shader moves that shows as blotches, so this one
+## lights up by itself
+func _light_up() -> void:
+	var o := skin.material_overlay
+	if o == _nothing or o == null and not _aimed:
+		return
+	_aimed = o != null
+	if o:
+		if _nothing == null:
+			_nothing = ShaderMaterial.new()
+			_nothing.shader = Shader.new()
+			_nothing.shader.code = "shader_type spatial; render_mode unshaded, blend_add, depth_draw_never; void vertex() { VERTEX = vec3(0.0); }"
+		skin.material_overlay = _nothing
+	_mat.set_shader_parameter("aimed", 1.0 if _aimed else 0.0)
+
+
+static var _nothing: ShaderMaterial
+var _aimed := false
+
+
 func _process(dt: float) -> void:
+	_light_up()
 	if _lined > 0:
 		_lined -= 1
 		if _lined == 0:
 			_mat.set_shader_parameter("line", Vector4.ZERO)
 	if _deep > 0.0:
 		_deep = maxf(0.0, _deep - dt * 1.5)
-		_mat.set_shader_parameter("low", _deep * _deep)
+		_mat.set_shader_parameter("low", _deep * _deep * (3.0 if shelved else 1.0))
 	var want := 1.0 if holders else 0.0
 	if absf(_sag - want) > 0.001:
 		_sag = lerpf(_sag, want, 1.0 - exp(-6.0 * dt))
@@ -1342,6 +1416,7 @@ func cut(at: Vector2, n: Vector2, other: Dough) -> void:
 
 ## A bit is being pulled off: from `at`, a point of its own space, this wide
 func take_bit(at: Vector2, r: float) -> void:
+	new = false
 	if bend:
 		_lay_flat()
 	pull = {at = at, r = r, by = Vector3.ZERO, want = Vector3.ZERO, held = true}
@@ -1400,6 +1475,7 @@ func tear(other: Dough) -> void:
 
 ## Two doughs out of one: the middle of each and how far it reaches all around. The grid holds the shape they had together
 func _part_with(other: Dough, share: float, mid2: Vector2, far2: PackedFloat32Array, mid: Vector2, far: PackedFloat32Array) -> void:
+	new = false
 	var all := amount()
 	for list: Array in [[mix, other.mix], [loose, other.loose]]:
 		list[1].clear()
@@ -1414,6 +1490,7 @@ func _part_with(other: Dough, share: float, mid2: Vector2, far2: PackedFloat32Ar
 
 ## a new net over a part of the shape in `from`'s grid
 func _lay_in(from: Dough, mid: Vector2, far: PackedFloat32Array, ml: float) -> void:
+	new = false
 	var i := 0
 	for r in RINGS + 1:
 		for s in (1 if r == 0 else SPOKES):
@@ -1474,6 +1551,7 @@ func bit_at() -> Vector3:
 
 ## Another dough lies on it or beside it and is kneaded in: it is a bump on this one now, and the next pushes spread it
 func swallow(other: Dough) -> void:
+	new = false
 	var inv := global_transform.affine_inverse() * other.global_transform
 	var more := other.amount()
 	var all := amount() + more
@@ -1636,7 +1714,10 @@ func _draw() -> void:
 	_mesh.clear_surfaces()
 	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT if turns else 0)
 	_mat.set_shader_parameter("kneaded", kneaded)
+	_mat.set_shader_parameter("puff", puff)
+	_mat.set_shader_parameter("dry", dry())
 	_mat.set_shader_parameter("flour", clampf(0.35 * (1.0 - runny()) + float(loose.get("flour", 0.0)) / 25.0, 0.0, 1.0))
+	_specks()
 	_mat.set_shader_parameter("wet", clampf(runny() + float(loose.get("water", 0.0)) / 60.0, 0.0, 1.0))
 	_mat.set_shader_parameter("dry", dry() * (1.0 - 0.5 * kneaded))
 	_mat.set_shader_parameter("puff", puff)
@@ -1671,6 +1752,30 @@ func _mark(px: float, pz: float, r: float, deep: float) -> void:
 	_marks_new = true
 
 
+## what else is in it is seen in it: the two there is most of
+func _specks() -> void:
+	show_specks(_mat, mix, loose, grams())
+
+
+## herbs and seeds in it, for the shaders of dough and bread
+static func show_specks(m: ShaderMaterial, in_it: Dictionary, on_it: Dictionary, all: float) -> void:
+	var best := [["", 0.0], ["", 0.0]]
+	for list: Dictionary in [in_it, on_it]:
+		for kind: String in list:
+			if kind in ["flour", "water", "leaven", "sugar"] or kind[0] == "~":
+				continue
+			var g: float = list[kind]
+			if g > best[0][1]:
+				best = [[kind, g], best[0]]
+			elif g > best[1][1]:
+				best[1] = [kind, g]
+	all = maxf(all, 1.0)
+	for i in 2:
+		var c: Color = Bakery.tint_of(best[i][0]) if best[i][0] else Color.BLACK
+		m.set_shader_parameter("speck_%d" % i, Vector4(c.r, c.g, c.b, minf(sqrt(best[i][1] / all * 1.4), 0.6)))
+		m.set_shader_parameter("coarse_%d" % i, 27.0 if Foods.ALL.has(best[i][0]) else 46.0)      # chopped, or ground
+
+
 var _marks_new := false
 
 
@@ -1689,28 +1794,73 @@ func _fade_marks() -> void:
 
 # ------------------------------------------------------------ for friends who join later, or drift apart
 
+## as it came: nobody has done anything to it, it only sank a little by itself. Or it is the old dough in its pot, which the bakery sends by its number
+func untouched() -> bool:
+	return shelved or (new and presses == 0 and loose.is_empty())
+
+
 func pack() -> PackedByteArray:
+	if untouched():
+		return PackedByteArray()
 	var b := StreamPeerBuffer.new()
 	b.put_32(presses)
 	b.put_u8(_calm)
 	for k: float in [kneaded, floury, tense, puff, _draws]:
 		b.put_half(k)
 	b.put_var([mix, loose])
-	var far := 0.01
+	var u := PackedFloat32Array()
+	var w := PackedFloat32Array()
+	u.resize(N)
+	w.resize(N)
 	for i in N:
-		far = maxf(far, maxf(absf(x[i]), absf(z[i])))
-	b.put_float(far)
-	for i in N:
-		b.put_16(roundi(x[i] / far * 32767.0))
-		b.put_16(roundi(z[i] / far * 32767.0))
-		b.put_half(_skin[i].x)
-		b.put_half(_skin[i].y)
-		b.put_float(v[i])
+		u[i] = _skin[i].x
+		w[i] = _skin[i].y
+	for one: PackedFloat32Array in [x, z, u, w, v]:
+		_put_small(b, one)
+	b.put_float(amount())
 	b.put_data(_marks.compress(FileAccess.COMPRESSION_ZSTD))
 	return b.data_array
 
 
+## neighbours are nearly alike, so only the step from one to the next is sent, its large part and its small part apart
+static func _put_small(b: StreamPeerBuffer, of: PackedFloat32Array) -> void:
+	var far := 1e-9
+	for one in of:
+		far = maxf(far, absf(one))
+	var steps := PackedByteArray()
+	steps.resize(N * 2)
+	var was := 0
+	for i in N:
+		var now := roundi(of[i] / far * 8000.0)
+		var step := now - was + 32768
+		was = now
+		steps[i] = step >> 8
+		steps[N + i] = step & 255
+	steps = steps.compress(FileAccess.COMPRESSION_ZSTD)
+	b.put_float(far)
+	b.put_u16(steps.size())
+	b.put_data(steps)
+
+
+static func _get_small(b: StreamPeerBuffer) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(N)
+	var far := b.get_float() / 8000.0
+	var got: Array = b.get_data(b.get_u16())
+	var steps: PackedByteArray = got[1].decompress(N * 2, FileAccess.COMPRESSION_ZSTD) if got[0] == OK else PackedByteArray()
+	if steps.size() < N * 2:
+		return out
+	var was := 0
+	for i in N:
+		was += (steps[i] << 8) + steps[N + i] - 32768
+		out[i] = was * far
+	return out
+
+
 func unpack(data: PackedByteArray) -> void:
+	if data.is_empty():
+		return
+	new = false
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
 	presses = b.get_32()
@@ -1729,12 +1879,18 @@ func unpack(data: PackedByteArray) -> void:
 	bend = {}
 	pull = {}
 	_swap = 1.0
-	var far := b.get_float() / 32767.0
+	x = _get_small(b)
+	z = _get_small(b)
+	var u := _get_small(b)
+	var w := _get_small(b)
+	v = _get_small(b)
+	var all := 0.0
 	for i in N:
-		x[i] = b.get_16() * far
-		z[i] = b.get_16() * far
-		_skin[i] = Vector2(b.get_half(), b.get_half())
-		v[i] = b.get_float()
+		_skin[i] = Vector2(u[i], w[i])
+		all += v[i]
+	var right := b.get_float() / maxf(all, 1e-9)            # nothing of it gets lost on the way
+	for i in N:
+		v[i] *= right
 	var m := data.slice(b.get_position()).decompress(MARKS * MARKS, FileAccess.COMPRESSION_ZSTD)
 	if m.size() == MARKS * MARKS:
 		_marks = m

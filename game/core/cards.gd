@@ -16,6 +16,7 @@ class_name Cards
 ## bulk      comes in heaps: in a bowl you take the bowl, not one of them
 ## goes_in   may be dropped into a pot
 ## covers    what it is the lid of
+## lid       the other way round: what else can be its lid
 ## file      its model file, if it isn't in the kit
 ## paint     and the picture on it
 ## own       its own script, if it can do more than an Item (`of` means the same)
@@ -24,10 +25,12 @@ class_name Cards
 ## heavy     where its weight is, if not in its middle: a ladle that leans on a rim must not tip over it by its long handle
 ## hangs     it can't be taken, only touched
 ## gentle    a bowl one eats from: what lies in it hardly cooks on, so many times slower than in a pot
-## reach     a long tool that is held at its end: this share of the way from its zero to the hand is in the middle of your view
 ## dips      a ladle: what moves in a soup with it is stirred, and it comes up full. It is no vessel one could put something in
 ## more      a vessel holds this much of what it looks. look: its own colour, seen through thin soup
 ## dots      how fine the moving picture on its soup is. heavy_soup: so many times slower it starts to turn, and comes to rest
+## aims      what you pour into it runs where you look, not into its middle: a wide trough
+## fixed     it stands there for good, nobody can take it: a heap of flour in its trough
+## reach     a long tool that is held at its end: this share of the way from its zero to the hand is in the middle of your view
 ## holds     the inside line of a vessel for what is liquid, [radius, height] from the bottom to the rim, where it differs from its wall
 ## tray      half size and height of a flat top that other things ride on
 ## own       the script this kind of thing runs on, if it is more than a plain Item

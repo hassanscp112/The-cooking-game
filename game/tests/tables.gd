@@ -18,12 +18,12 @@ func _there() -> void:
 		check("no spot has two", k.tables.filter(func(t: Table) -> bool: return t.spot == spot).size() <= 1, spot)
 	check("the counter is what it was", k.top_at(Vector2(0.3, 0.2)) == Kitchen.TOP and k.table_gap(Vector2(1.72 + 0.3, 0.74 + 0.4)) - 0.5 < 0.0001)
 	for t in k.tables:
-		var q := Vector2(0.3, -0.2) if t.half.x > 0.3 else Vector2(0.1, -0.1)      # a stove is a small one
+		var q := t.half * Vector2(0.4, -0.5)                 # a stove is a small one, a shelf a narrow one
 		var p := t.out(q)
 		check("a place on it goes there and back", t.mine(p).distance_to(q) < 0.0001 and k.table_at(p) == t and is_equal_approx(k.top_at(p), t.top), t.spot)
 	for a: Table in k.tables:
 		for b: Table in k.tables:
-			if a != b and minf(a.half.x, b.half.x) > 0.3:
+			if a != b and a.spot and b.spot and minf(a.half.x, b.half.x) > 0.2 and minf(a.half.y, b.half.y) > 0.16 and not Places.side_by_side(a.spot, b.spot):
 				var near := INF
 				for i in 21:
 					for j in 11:
@@ -43,6 +43,9 @@ func at_table(t: Table, q: Vector2, side := 1.0) -> Vector3:
 func _putting() -> void:
 	for spot: String in ["back_left", "end_left"]:          # what stands on the third one would be in the way
 		var t := k.bring_table(spot)
+		for o: Item in k.items.duplicate():                  # whatever another part keeps there makes room
+			if t.gap(Vector2(o.global_position.x, o.global_position.z)) == 0.0:
+				k.vanish(o)
 		for kind: String in ["onion", "bowl", "pot"]:
 			var it := thing(kind, 1 if kind == "bowl" else 0)          # the first bowl stands behind the manqal
 			await take(it)
