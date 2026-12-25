@@ -58,6 +58,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `fishing/` the pond: rods, hoods, fish that are alive, the old carp in its helmet (see Fishing below).
 - `cat/` the camp's kitten, always on the counter beside whoever petted or fed it last. `cat.gd` decides (only the host) and feels (every device for itself), `kitten.gd` is its body and how it gets from one pose to the next, `cat_paths.gd` where on the counter it can sit and walk. New meat or fish: a word of its name in `LIKES`. It never has a living face: where one would be it is black with white lines, like in the travelers' hoods (`assets/cat/faces.png`, drawn by `../tools/cats/faces.py`).
 - `tea/` Iraqi tea: `tea.gd` the coals, the leaves, the sugar and the teapot that boils over, `glass_look.gd` the tea in one glass (strong at the bottom, weak on top, foam from a high pour). Hands: `input/jobs/tea_pour.gd`, `input/row.gd` goes from glass to glass.
+- `pan/` frying: the pan that is tossed by hand, oil, eggs, falafel, chopped fillings, butter, fire and the lid against it. It has a README of its own. Any iron plate fries when its card says `fries` (the burger's does).
 - `strew/` whatever is dry and trickles: salt, sugar, leaves, spices. What a card or a part must say for it is written at the top of `strew.gd`.
 - `stations/` the bodies and lanterns of the four side stations: `stations.gd`, and what the parts that work there may count on in its `README.md`.
 - `pizza/` everything that lies on a dough, the shelf behind the bakers' table, slices: `pizza/README.md`. `oven/` the clay oven and its peel.
@@ -88,7 +89,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 35000 | tea |
 | 35500 to 35999 | shawarma, and the wheels of the spit and the tower |
 | 36000 | kebab |
-| 37000 | pan and eggs |
+| 37000 to 37999 | frying pan: eggs from 37000, butter from 37200, turner 37997, falafel maker 37998, pan 37999 |
 | 38000 to 38799 | rice and dolma |
 | 38800 | seafood (the narrow irons from 38830) |
 | 38800 | seafood |
@@ -117,6 +118,10 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | -0.13 to -0.08 | -0.70 to -0.44 | the tasting spoon |
 | 0.3 to 0.7 | -0.1 to 0.3 | two jugs |
 | 0.22 to 0.62 | -0.52 to -0.10 | coals with the frying pan, its handle towards you |
+| 0.53 to 0.62 | -0.55 to -0.36 | the pan's turner |
+| 0.55 to 0.71 | -0.15 to 0.01 | the nest with eggs |
+| 0.26 to 0.33 | -0.56 to -0.49 | the falafel maker, standing on its cup |
+| 0.25 to 0.36 | -0.68 to -0.57 | the pot of clarified butter |
 | -0.06 to 0.12 | -0.7 to -0.5 | a bowl, in front of the pot |
 | 0.64 to 0.81 | -0.07 to 0.11 | the bowl of walnuts, beside the jugs |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
