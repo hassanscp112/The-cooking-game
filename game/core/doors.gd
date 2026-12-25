@@ -10,6 +10,8 @@ extends MultiplayerPeerExtension
 
 const QUIET := 8.0                 # seconds without a word until a friend counts as gone
 const WORD := 1.0
+const QUIET_AT_FIRST := 25.0        # whoever just came in builds the whole kitchen, and a weak phone stands still while it does
+const AT_FIRST := 20.0
 
 enum {PLAIN, NEWEST, STILL_HERE}
 
@@ -19,6 +21,7 @@ class Door:
 	var far := false
 	var channels := 255                # how many this way in can keep apart
 	var who := {}                      # id -> time of the last word
+	var since := {}                    # id -> when they came
 	var count := {}                    # channel -> number of the last "newest wins" packet sent
 	var newest := {}                   # id << 8 | channel -> number of the newest one heard
 	var spoken := 0
@@ -61,6 +64,14 @@ func shut(peer: MultiplayerPeer) -> void:
 				_went(id, d)
 
 
+## this friend is gone, whatever their line says: they are already back under another number
+func forget(id: int) -> void:
+	var d := _door(id)
+	if d:
+		d.peer.disconnect_peer(id, true)
+		_went(id, d)
+
+
 func has(peer: MultiplayerPeer) -> bool:
 	return doors.any(func(d: Door) -> bool: return d.peer == peer)
 
@@ -83,12 +94,14 @@ func _came(id: int, d: Door) -> void:
 		d.peer.disconnect_peer(id, true)
 		return
 	d.who[id] = Time.get_ticks_msec()
+	d.since[id] = d.who[id]
 	peer_connected.emit(id)
 
 
 func _went(id: int, d: Door) -> void:
 	if not d.who.erase(id):
 		return
+	d.since.erase(id)
 	for k: int in d.newest.keys():
 		if k >> 8 == id:
 			d.newest.erase(k)
@@ -153,7 +166,8 @@ func _watch(d: Door, now: int) -> void:
 	d.peer.set_target_peer(0)
 	d.peer.put_packet(PackedByteArray([STILL_HERE]))
 	for id: int in d.who.keys():
-		if now - int(d.who[id]) > QUIET * 1000.0:
+		var fresh: bool = d.who[id] - d.since[id] < AT_FIRST * 1000.0
+		if now - int(d.who[id]) > (QUIET_AT_FIRST if fresh else QUIET) * 1000.0:
 			if _host:
 				d.peer.disconnect_peer(id, true)
 				_went(id, d)
@@ -265,6 +279,7 @@ func _disconnect_peer(id: int, force: bool) -> void:
 		d.peer.disconnect_peer(id, force)
 		if force:
 			d.who.erase(id)
+			d.since.erase(id)
 
 
 func _close() -> void:

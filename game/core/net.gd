@@ -40,6 +40,7 @@ var _tick := 0.0
 var _sweep := 0
 var _again := 0                  # attempts to come back after a cut
 var _wait := 0.0
+var _was := 0                    # this device's number in the friend's kitchen before the cut
 var _awake := 0
 var _settled := 0                # until then this device may stand still: it is building the friend's kitchen
 var _house := 0                  # goes up whenever a kitchen is opened, left or knocked at, so late answers are ignored
@@ -337,6 +338,7 @@ func join(where: String) -> void:
 	where = where.replace(" ", "").replace("-", "")
 	_far_who = ""
 	_spare = ""
+	_was = 0
 	if where.is_valid_int() and where.length() == DIGITS or where.begins_with(Pals.WAY):
 		address = where
 	else:
@@ -433,17 +435,19 @@ func _on_door() -> void:
 	var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	if p:
 		_patient(p.get_peer(1))
-	_enter.rpc_id(1, VERSION, my_name())
+	_enter.rpc_id(1, VERSION, my_name(), _was)
 
 
 @rpc("any_peer", "reliable")
-func _enter(version: String, who_name: String) -> void:
+func _enter(version: String, who_name: String, was := 0) -> void:
 	var who := multiplayer.get_remote_sender_id()
 	if not hosting or kitchen.cooks.has(who):
 		return
 	if version != VERSION:
 		_no.rpc_id(who, "Both need the same version of the game.")
 		return
+	if was > 1 and was != who and kitchen.cooks.has(was):    # back before anybody noticed they were gone: their old self gives up its place
+		_doors.forget(was)
 	var seat := kitchen.free_seat()
 	if seat < 0:
 		_no.rpc_id(who, "That kitchen is full.")
@@ -466,6 +470,7 @@ func _no(why: String) -> void:
 @rpc("authority", "reliable")
 func _come_in(whole: PackedByteArray) -> void:
 	online = true
+	_was = multiplayer.get_unique_id()
 	_knock = 0.0
 	_again = 0
 	joined.emit(large(whole))
@@ -521,7 +526,7 @@ func give_up() -> void:
 	_last_code = ""
 	if hosting and multiplayer.get_peers():
 		_bye.rpc()
-		await get_tree().create_timer(0.2).timeout            # let it leave the house
+		await get_tree().create_timer(0.4).timeout            # let it leave the house
 	shut()
 
 

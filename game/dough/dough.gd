@@ -1364,6 +1364,7 @@ func feel(points: Array, hand := 0) -> void:
 	_were[hand] = [Engine.get_physics_frames()] + now
 	if out:
 		kitchen.press(self, out)
+		(kitchen.get_node("Bakery") as Bakery).done(self)    # a moment after the last press everybody gets the host's shape
 
 
 ## a rolling pin that somebody holds, called every other physics tick: a and b are its two ends in the world, r how thick it is

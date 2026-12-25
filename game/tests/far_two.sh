@@ -2,10 +2,12 @@
 # Friends through the internet, with a pretended one (tests/far_stand_in.gd: late, shuffled and lost packets).
 #   tests/far_two.sh together   one friend comes with the code, one over Wi-Fi; all three press and carry, then the tables are compared
 #   tests/far_two.sh cut        the internet breaks off for a friend, who comes back by themselves; then the host does goodbye
+#   tests/far_two.sh slow       a weak phone stands still for 12 s while it builds the kitchen, and is not thrown out;
+#                               then its line breaks, and it is back before the host noticed: once, not as two cooks
 #   tests/far_two.sh wrong      wrong codes, no internet, and a host without internet whom Wi-Fi friends still reach
-# Without a word: all three, one after the other. Needs `godot` on the path; about 25 seconds each.
+# Without a word: all four, one after the other. Needs `godot` on the path; about 25 seconds each.
 cd "$(dirname "$0")/.."
-if [ -z "$1" ]; then for t in together cut wrong; do "tests/$(basename "$0")" $t || exit 1; done; exit 0; fi
+if [ -z "$1" ]; then for t in together cut slow wrong; do "tests/$(basename "$0")" $t || exit 1; done; exit 0; fi
 T=$(mktemp -d); mkdir "$T/signs"
 export COOKING_FAR=res://tests/far_stand_in.gd COOKING_SIGNS="$T/signs"
 play() { timeout 60 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
@@ -48,6 +50,14 @@ cut)
 	wait
 	need a "NET 1 .*cooks 2"; need a "NET 2 .*cooks 1"; need a "NET 3 .*cooks 2"; need a "NET 4 hosting false .*here false"
 	need b "NET 1 .*online false"; need b "NET 2 .*online true .*cooks 2"; need b "NET 3 .*here false note 'Your friend closed the kitchen.'"
+	;;
+slow)
+	play "start; untilcode; until 2; wait 13; net 1; wait 6; net 2; wait 9; net 3" a &
+	sleep 0.5
+	play "joinsign; until 2; freeze 12; wait 1.5; net 1; wait 2; deaf 1; doze; wait 3.5; net 2; wait 9; net 3" b &
+	wait
+	for i in 1 2 3; do need a "NET $i .*cooks 2 .*far1"; need b "NET $i .*online true .*cooks 2"; done
+	[ "$(grep -c "LINE CUT" "$T/b")" = 1 ] || bad b "the line should break once, by itself never"
 	;;
 wrong)
 	COOKING_OFFLINE=1 play "start; wait 2; net 1; until 2; wait .8; net 2; wait 3" a &
