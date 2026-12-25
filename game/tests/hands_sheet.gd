@@ -10,6 +10,8 @@ extends "res://tests/play.gd"
 ##   ... trace                                                     with `check`: also where the hand is whenever a wrist bends too far
 ## tests/hands_sheet.sh puts them together on sheets, with their names.
 
+## what has to lie ready for a tool that finds nothing to do otherwise: [what, on what]
+const NEEDS := {smasher = ["patty", "iron_plate"]}
 const TRY := 1.05                # metres it stands away from what it tries
 
 const BENDS := 70.0              # degrees a wrist may bend. The sleeve follows for 66
@@ -186,7 +188,17 @@ func _tool(card: Dictionary) -> bool:
 	return not card.get("food", false) and card.has("grips") and card.grips[0].has("bar")
 
 
+func _lay_ready(k: String) -> void:
+	var on := main.kitchen.items.filter(func(o: Item) -> bool: return o.kind == NEEDS[k][1])
+	if on:
+		var it := main.kitchen.make(NEEDS[k][0], main.kitchen.new_id(), Transform3D(Basis(), on[0].global_position + Vector3.UP * 0.05))
+		it.set_boss(main.kitchen.me())
+		await get_tree().create_timer(0.8).timeout
+
+
 func _sheet(k: String) -> void:
+	if NEEDS.has(k):
+		await _lay_ready(k)
 	await _stand(Vector2(0.0, -1.12), PI, -0.62)
 	_begin(k + " carried")
 	if not await _hold(k):
