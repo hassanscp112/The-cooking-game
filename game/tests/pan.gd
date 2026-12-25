@@ -570,10 +570,11 @@ func _turner_pushes() -> void:
 			var side := k.my_cook().facing().x
 			print("  blade %.3f | %s" % [(thing("turner").global_position - pan.global_position).dot(side), " ".join(t.bits.map(func(b: Tumble.Bit) -> String: return "%.0f/%.0f" % [(b.at.origin - pan.global_position).dot(side) * 1000, (b.at.origin - pan.global_position).y * 1000]))])
 	await wait(0.1)
+	var many: int = right.call()
 	f.grip = false
 	await wait(0.6)
 	check("swiped to the left, it goes to the left", (left - before).dot(way) < -0.04, (left - before).dot(way))
-	check("and back again", right.call() >= few + 5, "%d, then %d" % [few, right.call()])
+	check("and back again", many >= few + 5, "%d, then %d" % [few, many])
 	check("and stays in the pan", t.bits.size() >= n - 1, "%d of %d" % [t.bits.size(), n])
 	check("nothing sticks through the iron", deepest() < 0.006, deepest())
 
@@ -585,6 +586,11 @@ func _turner_lifts() -> void:
 	await take(turner)
 	await look_at_bit(t.bits[0])
 	f.grip = true
+	if "trace" in OS.get_cmdline_user_args():
+		for i in 50:
+			var j: HandJob = f._job
+			print("  state %d job %s js %s t %.2f under %s held %s cargo %d at %s" % [f.state, f.job, j.get("_state") if j else -1, j.get("_t") if j else 0.0, j.get("_under") if j else [], f.hand().held.kind if f.hand().held else "-", turner.cargo.size(), j.get("_at") if j else 0])
+			await get_tree().process_frame
 	await wait(0.9)
 	f.grip = false
 	await wait(0.5)

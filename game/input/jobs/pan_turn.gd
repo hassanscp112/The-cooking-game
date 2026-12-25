@@ -65,6 +65,19 @@ func working_on(v: Item) -> bool:
 
 func _aim(v: Item, p: Vector3) -> void:
 	_pan = v
+	# the food itself stops no look: where does this one meet it, or the iron?
+	var from := f.cook.camera.project_ray_origin(f.at)
+	var n := f.cook.camera.project_ray_normal(f.at)
+	var y := v.global_position.y + 0.014
+	if n.y < -0.05:
+		p = from + n * ((y - from.y) / n.y)
+		var least := 0.6
+		for b: Tumble.Bit in _frying().pans[v.id].bits:
+			var q := from + n * (b.at.origin - from).dot(n)
+			var off := q.distance_to(b.at.origin) / maxf(b.flat, 0.01)
+			if off < least:
+				least = off
+				p = b.at.origin
 	var l := v.global_transform.affine_inverse() * p
 	_want = Vector3(l.x, 0, l.z).limit_length(ROOM)
 
