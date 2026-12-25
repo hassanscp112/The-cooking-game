@@ -13,7 +13,7 @@ def book(n):
     out = {}
     for l in open(sys.argv[1] + "/" + n):
         w = l.split()
-        if w[1] in ("ours", "theirs", "1"): out[int(w[0]), w[1]] = (w[2], [float(x) for x in w[3:6]], w[6], w[7])
+        if len(w) > 7 and w[1] in ("ours", "theirs", "1"): out[int(w[0]), w[1]] = (w[2], [float(x) for x in w[3:6]], w[6], w[7])
     return out
 def story(b, n, k):
     s = []

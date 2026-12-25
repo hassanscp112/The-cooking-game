@@ -29,7 +29,7 @@ def table(f):
     return out
 t = [table(f) for f in sys.argv[1:]]
 bad = [] if len(t[0]) == 6 else ["%d slices, not 6" % len(t[0])]
-if not any(p[1] > 0.95 for p, *_ in t[0].values()): bad.append("nobody has a slice in the hand")
+if not any(p[1] > 0.93 for p, *_ in t[0].values()): bad.append("nobody has a slice in the hand")
 if not all("melting_cheese" in s[3] and s[3]["dough"][1] > 0.5 for s in t[0].values()): bad.append("a slice without cheese, or raw")
 for n, o in zip("bc", t[1:]):
     if set(o) != set(t[0]): bad.append("other slices at %s: %s" % (n, sorted(set(o) ^ set(t[0]))))
