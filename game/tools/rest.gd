@@ -126,10 +126,14 @@ func _process(dt: float) -> void:
 			f._spot = it.global_position
 			f._start_take(it)
 	for it in kitchen.items:
-		if not belongs(it) or it.shelved or it.holders or it.inside or it.carrier:
+		if not belongs(it) or it.holders or it.inside or it.carrier:
 			continue
 		var to := home(it.kind)
 		var far := it.global_position.distance_to(to.origin)
+		if it.shelved:
+			if far > 0.01:                                          # I have just come, and it has not been here for a while
+				it.shelve(false)
+			continue
 		if far < 0.004 and it.global_basis.y.dot(to.basis.y) > 0.999:
 			it.global_transform = to
 			it.reset_physics_interpolation()

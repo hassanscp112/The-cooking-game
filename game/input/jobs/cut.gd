@@ -24,6 +24,8 @@ var ready := 0.028               # and while it waits
 var drop := 1.30                 # metres a second, down through the air
 var push := 0.85                 # at most this fast through food
 var rise := 1.05
+var wind := 0.0                  # so high over the food it has to be before it comes down: a heavy tool is swung
+var patience := 0.15             # seconds the blade may take to follow, down on the board
 var pull := 0.024                # a hand can't change its speed faster than this: metres a frame, so that the arm keeps up at any frame rate
 
 var _food: Food                  # what I cut
@@ -372,13 +374,13 @@ func _run(dt: float) -> void:
 				_food.keep_still()
 			_show_line(prey)
 			_stroke *= exp(-10.0 * dt)
-			_reach(_top + (hop if _pressed else ready), dt)
+			_reach(_top + (hop if _pressed or _owes and wind > 0.0 else ready), dt)
 			if _dull != Vector3.INF and _flat(_at - _dull).length() > 0.002:
 				_dull = Vector3.INF
 			if _owes and not _here() and _late < 0.35:              # pressed while the knife was still on its way
 				_late += dt
 				return
-			if (_pressed and prey and _dull == Vector3.INF or _owes) and _beat >= beat and _high > _top - 0.001 and _high < _top + 0.05:
+			if (_pressed and prey and _dull == Vector3.INF or _owes) and _beat >= beat and _high > _top + wind - 0.001 and _high < _top + maxf(0.05, hop * 1.3):
 				_start(prey)
 		FALL:
 			_cuts().mean_it(_under, _blade.cross(Vector3.UP) * _way)
@@ -496,7 +498,7 @@ func _edge() -> Vector3:
 
 ## the hand may be a little behind where it should be: the blade has to be down on the board before it comes up
 func _still_falling() -> bool:
-	return _wait < 0.15 and (_cuts().bite() != null or _cuts().made == _made and _edge().y > _floor + 0.004)
+	return _wait < patience and (_cuts().bite() != null or _cuts().made == _made and _edge().y > _floor + 0.004)
 
 
 func _knock() -> void:

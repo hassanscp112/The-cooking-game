@@ -620,13 +620,21 @@ func came_off(id: int) -> bool:
 func _came_off(body: Item, part: Food, piece: Food) -> void:
 	piece.home = _on_board()
 	off_body.emit(body, part, piece)
-	if piece.mine():
+	if piece.mine() and piece.holders.is_empty() and not piece.shelved and piece.inside == null and piece.pace().length() < 0.3:      # it comes away from the animal, not out of it like a cork
+		piece.add_collision_exception_with(body)
+		var out := part.side_from_whole(part.traits.get("joint", {}).get("out", Vector3.UP))
+		var there := piece.global_position + out * 0.30
+		var speed := 0.75 if kitchen.table_gap(Vector2(there.x, there.z)) <= 0.0 else 0.25        # not over the edge of the table
+		piece.linear_velocity = out * speed + Vector3.UP * 0.80
 		_find_ground.call_deferred(piece)
+		await kitchen.get_tree().create_timer(0.7).timeout
+		if is_instance_valid(piece) and is_instance_valid(body):
+			piece.remove_collision_exception_with(body)
 
 
 ## Nobody took care of it: over a table it just drops, anywhere else it lands on the ground at the cook's feet, never in the fire
 func _find_ground(piece: Food) -> void:
-	if not is_instance_valid(piece) or not piece.mine() or piece.holders or piece.inside or piece.carrier or piece.shelved or piece.pace().length() > 0.3:
+	if not is_instance_valid(piece) or not piece.mine() or piece.holders or piece.inside or piece.carrier or piece.shelved:
 		return
 	var p := piece.global_position
 	var c := kitchen.my_cook()

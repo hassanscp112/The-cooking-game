@@ -20,7 +20,7 @@ func _ready() -> void:
 	heap = k.get_node("Cuts").heap
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
-	for t: Callable in [_chop_sweep_tip, _click_does_it, _in_one_go, _empty_hand, _whole_board, _beef, _walking_off, _lay_down, _along_the_back, _by_finger, _squashed, _smaller, _thick_end, _click_on_heap]:
+	for t: Callable in _all():
 		if only and String(t.get_method()) not in only:
 			continue
 		await t.call()
@@ -36,6 +36,10 @@ func _ready() -> void:
 		await wait(1.0)
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
+
+
+func _all() -> Array:
+	return [_chop_sweep_tip, _click_does_it, _in_one_go, _empty_hand, _whole_board, _beef, _walking_off, _lay_down, _along_the_back, _by_finger, _squashed, _smaller, _thick_end, _click_on_heap]
 
 
 func wait(s: float) -> void:
@@ -228,7 +232,7 @@ func _beef() -> void:
 	await wait(0.5)
 	var s := slices(m.id)
 	check("beef is sliced without getting stuck", s.size() >= 5, s.size())
-	await click(Vector3(-0.99, Kitchen.TOP, -0.30))
+	await click(Vector3(-0.94, Kitchen.TOP, -0.24))
 	await wait(1.7)
 	check("thick slices come along too", f.hand().held.cargo.size() >= 5, f.hand().held.cargo.size())
 
