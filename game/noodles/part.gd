@@ -3,6 +3,15 @@ extends RefCounted
 
 var title := "Noodles"
 var node := "res://noodles/noodles.gd"
+## a traveler brings the two bowls and the sticks, and these are the wishes: see evening/README.md
+var makes := ["noodles"]
+var gift := {id = "ramen", price = 65, look = "Crate", say = "Two big bowls and long sticks. I drank out of my hood until now.", stands = Vector3(1.555, 1.0, 0.30), makes = ["noodles"], after = "flour"}
+var dishes := {noodles = {wishes = {
+	ramen_egg = {say = "Long noodles, and half an egg on top. Or both halves.", want = {what = ["noodles"], has = ["egg"]}, foods = ["egg"]},
+	ramen_meat = {say = "Noodles under a warm blanket of meat.", want = {what = ["noodles"], has = ["meat"]}, foods = ["meat"], from = 2},
+	ramen_forest = {say = "Noodles and mushrooms. I will tell the forest.", want = {what = ["noodles"], has = ["mushroom"]}, foods = ["mushroom"], from = 2},
+	ramen_hill = {say = "Noodles with a hill on top. I want to dig.", want = {what = ["noodles"], least = 5}, from = 4},
+}}}
 var cards := {
 	# a bundle: its zero is where a hand holds it, and it hangs down from there
 	noodles = {own = "res://noodles/bundle.gd", mass = 0.15, sound = "soft", food = true, goes_in = true,

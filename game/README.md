@@ -103,7 +103,7 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 0.70 to 1.50 | -0.72 to -0.25 | the manqal. The four big crates stand in the pantry |
 | 1.44 to 1.68 | 0.05 to 0.56 | the two big bowls for noodles |
 | 1.50 to 1.64 | -0.18 to -0.04 | the dish of spring onions, beside the big bowls |
-| 0.36 to 0.44 | -0.70 to -0.63 | the long sticks for noodles, beside the ladle |
+| 1.32 to 1.41 | 0.00 to 0.42 | the long sticks for noodles, beside the big bowls |
 | -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
 | 0.56 at the start | -0.60 | the kitten. It has no place of its own: it sits wherever it is free, hides nothing and makes room, so don't plan round it |
 | -0.85 to 0.80 | 0.38 to 0.72 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their slips and coins |
