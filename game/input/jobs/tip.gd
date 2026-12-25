@@ -42,6 +42,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var it := hit.collider as Item
 	var v: Item = it if it and it.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
 	if v and v != held and v.round_part() > 0.05:
+		if v.round_part() < 0.06:                                # a kettle: nothing falls in there
+			return null
 		_v = v
 		return v
 	if not full or (hit.normal as Vector3).y < 0.5 and it == null or f.cook.kitchen.table_gap(Vector2(hit.position.x, hit.position.z)) > 0.0:
@@ -108,6 +110,8 @@ func hover(_dt: float) -> Variant:
 func begin(on: Item, at: Vector3) -> void:
 	_v = on if on != f.hand().held else null
 	_spot = _aim if _v == null else at
+	if _v:
+		_heap().used(_v)
 	_t = 0.0
 	whole = false
 	_done = false

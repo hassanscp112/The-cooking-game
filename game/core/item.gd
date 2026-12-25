@@ -460,13 +460,22 @@ func _tip_out(dt: float) -> void:
 
 # ---------------------------------------------------------------- knocks
 
+var kept := 0                    # until then (milliseconds) a mere touch doesn't take it from the friend who is working on it
+
+## Whatever I push is mine to move. But a thing that lies still pushes nobody, a slice doesn't push a board, and what a friend is
+## just cutting stays theirs: or two computers pull the same slices to and fro, and they jump off the board
+func _pushes(o: Item, fast: float) -> bool:
+	return fast > 0.06 and not o.mine() and o.holders.is_empty() and o.carrier == null and o.mass < mass * 4.0 and Time.get_ticks_msec() > o.kept
+
+
 func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	# the harder the hit, the louder
 	var bump := (st.linear_velocity - _last_v).length()
+	var pace_now := maxf(_last_v.length(), st.linear_velocity.length())
 	_last_v = st.linear_velocity
 	for i in st.get_contact_count():
 		var other := st.get_contact_collider_object(i)
-		if mine() and other is Item and not other.mine() and other.holders.is_empty() and other.carrier == null:
+		if mine() and other is Item and _pushes(other, pace_now):
 			kitchen.claim.call_deferred(other)
 		var hit := st.get_contact_impulse(i).length() / mass
 		if _clack <= 0.0 and hit > 0.22 and bump > 0.12:
