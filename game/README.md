@@ -93,24 +93,14 @@ Every thing has a number, the same for everybody. What stands there from the sta
 
 | Numbers | Whose |
 |---|---|
-<<<<<<< HEAD
-| 0 to 6899 | what lies on the counter at the start (6001 the cleaver, 6002 the long knife) |
-| 300 to 325 | mortar and cold food |
-=======
 | 0 to 6899 | what lies on the counter at the start (300 to 325 mortar and cold food, 6001 the cleaver, 6002 the long knife) |
->>>>>>> origin/claude/shared-test
 | 6900 to 6909 | fishing |
 | 7000 to 34999 | new things, 7000 for each of the four players |
 | 35000 | tea |
 | 35500 to 35999 | shawarma, and the wheels of the spit and the tower |
 | 36000 | kebab |
-<<<<<<< HEAD
-| 36100 to 36199 | burgers |
-| 37000 | pan and eggs |
-=======
 | 36100 | the iron plate and the smashing iron |
 | 37000 to 37999 | frying pan: eggs from 37000, butter from 37200, turner 37997, falafel maker 37998, pan 37999 |
->>>>>>> origin/claude/shared-test
 | 38000 to 38799 | rice and dolma |
 | 38800 to 38899 | seafood (the narrow irons from 38830) |
 | 38900 to 38919 | noodles: the long sticks, the big bowls, the spring onions |
