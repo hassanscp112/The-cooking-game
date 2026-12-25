@@ -19,6 +19,7 @@ const FAR := 0.75                # further away than this, and it comes after yo
 const NEAR_EDGE := 0.56          # its favourite line along your side of the counter
 const START := Vector2(0.56, -0.60)
 const EYES := Cook.TALL          # over the ground
+const HIDES := 0.07              # so near to such a line of sight it is in the way, see _veil
 const HIGH := 0.19               # so high up it hides what is behind it
 
 var kitchen: Kitchen
@@ -182,11 +183,16 @@ func _veil(c: Cook, it: Item) -> PackedVector2Array:
 	return PackedVector2Array([a, a + to * (low / (EYES - top))])
 
 
+## how far a place is from such a line
+func _off(veil: PackedVector2Array, p: Vector2) -> float:
+	return Geometry2D.get_closest_point_to_segment(p, veil[0], veil[1]).distance_to(p)
+
+
 ## does it sit between this cook and something one can take?
 func _covers(c: Cook) -> bool:
 	for it in kitchen.items:
 		var v := _veil(c, it)
-		if v and Geometry2D.get_closest_point_to_segment(kit.at(), v[0], v[1]).distance_to(kit.at()) < 0.07:
+		if v and _off(v, kit.at()) < HIDES:
 			return true
 	return false
 
@@ -215,15 +221,16 @@ func _move(quick: bool) -> void:
 		if heap < 0:
 			heap = heaps.size()
 			heaps.append(v[0])
-		for i in 5:
-			var a := v[0].lerp(v[1], i / 4.0)
-			for ox: float in [-0.07, 0.0, 0.07]:
-				for oz: float in [-0.07, 0.0, 0.07]:
-					var cell := ways.cell(a + Vector2(ox, oz))
-					var mark := Vector3i(cell.x, cell.y, heap)
-					if not marked.has(mark):
-						marked[mark] = true
-						veiled[cell] = veiled.get(cell, 0) + 1
+		var wide := Vector2.ONE * (HIDES + 0.01)
+		var one := ways.cell(v[0].min(v[1]) - wide)
+		var two := ways.cell(v[0].max(v[1]) + wide)
+		for cy in range(one.y, two.y + 1):
+			for cx in range(one.x, two.x + 1):
+				var cell := Vector2i(cx, cy)
+				var mark := Vector3i(cx, cy, heap)
+				if ways.grid.is_in_boundsv(cell) and not marked.has(mark) and _off(v, ways.grid.get_point_position(cell)) < HIDES + 0.01:
+					marked[mark] = true
+					veiled[cell] = veiled.get(cell, 0) + 1
 	var cost := func(p: Vector2) -> float:
 		var off := absf(p.x - x) - SIDE
 		var much := maxf(off * 2.0, -off) + 0.7 * absf(p.y - mine * NEAR_EDGE) + 0.35 * p.distance_to(from)
