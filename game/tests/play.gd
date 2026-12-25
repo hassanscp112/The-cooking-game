@@ -278,6 +278,12 @@ func _do(c: String) -> void:
 					mq.coals.step(0.1)
 					mq.coals.step(0.15)
 					mq._cook(0.25)
+		"spit":                                             # spit SPEED [ANGLE]: it turns so fast, radians a second
+			var sp: Spit = main.kitchen.get_node("Spit")
+			sp.speed = float(w[1])
+			sp._runs = Spit.RUNS
+			if w.size() > 2:
+				sp.angle = float(w[2])
 		"coals":                                            # coals settled|full|empty: the manqal as after ten minutes, or filled but cold
 			var co: Coals = main.kitchen.get_node("Manqal").coals
 			if w[1] == "empty":

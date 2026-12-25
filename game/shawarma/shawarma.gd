@@ -10,7 +10,7 @@ const TELL := 0.6
 const FALLS := 6.5                           # the strips fall a little slower than real ones, so that you can see them
 const PAN := Vector2(0.318, 0.070)           # half of the pan's floor; the same numbers are in tools/art/shawarma.py
 const FULL := 1500.0                         # grams a pan holds
-const MIX := [[0, 9], [2, 1], [1, 11], [2, 1], [0, 10], [2, 2], [1, 10], [2, 1], [0, 12], [2, 1], [1, 14]]      # a roll as it stands there at first
+const MIX := [[[0, 7], [2, 1]], [[1, 11], [2, 1]]]      # what the rolls are made of that stand there at first: red meat with tail fat, and chicken
 
 enum { KNIFE }
 
@@ -38,7 +38,7 @@ class Seat:
 	var tip := 1.0                           # and its tip to this side
 	var from := deg_to_rad(98.0)             # between these directions round the roll a cook can cut, seen from the frame
 	var to := deg_to_rad(168.0)
-	var fire := Vector2.DOWN                 # the way to the embers, in the frame
+	var fire := Vector2(0, -1)               # the way to the embers, in the frame
 	var body := StaticBody3D.new()           # for whoever points at the meat
 	var shape := CylinderShape3D.new()
 	var pan: Node3D
@@ -97,7 +97,9 @@ class Ribbon:
 func _ready() -> void:
 	var sm := _smoke.material_override as ShaderMaterial
 	sm.shader = preload("res://kebab/smoke.gdshader")
+	sm.set_shader_parameter("lamp", Color(2.6, 2.0, 1.5))                  # fat smoke, lit by its own embers
 	_smoke.top_level = true
+	_smoke.custom_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 8, 40))
 	add_child(_smoke)
 	_fly.top_level = true
 	_fly.custom_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 6, 40))
@@ -112,11 +114,12 @@ func _begin() -> void:
 		_lying(spit)
 	for s in seats:
 		if s.roll.kinds.is_empty():
-			for k: Array in MIX:
-				s.roll.press(k[0], k[1])
+			while s.roll.kinds.size() < Roll.SLICES:
+				for k: Array in MIX[s.number % 2]:
+					s.roll.press(k[0], k[1])
 			_rises(s)
-			for n in 110:                                              # it has been turning for a while when you come
-				var a := n * 0.35
+			for n in 122:                                              # it has been turning for a while when you come
+				var a := n * 0.21
 				for c in Roll.SECTORS:
 					s.roll.cook(STEP, s.rises, s.fire.rotated(-a))
 	kitchen.make("long_knife", FIRST + KNIFE, _rest())
@@ -228,8 +231,8 @@ func _smokes(dt: float) -> void:
 		if s.roll.hot < 0.15:
 			continue
 		loud += s.roll.hot
-		for k in 3:
-			from.append([s.point(s.roll.long() * (0.2 + 0.3 * k), PI * 0.5, Roll.WIDE * 0.9), 0.09, s.roll.hot * 0.55])
+		for k in 2:
+			from.append([s.point(s.roll.long() * (0.27 + 0.46 * k), PI * 0.5, Roll.WIDE * 0.9), 0.20, clampf(s.roll.hot * 2.6, 0.0, 1.0)])
 		Sfx.hold("shawarma_%d" % s.number, "sizzle", s.point(s.roll.long() * 0.5, 0.0, 0.0), clampf(0.10 + s.roll.hot * 0.35, 0.0, 0.5))
 	_smoke.frame(from, dt)
 	_smoke.visible = not from.is_empty()

@@ -13,11 +13,11 @@ uniform int spokes = 64;
 uniform float slices = 96.0;             // so many fit
 uniform float full = 96.0;               // so many are on it
 uniform float thick = 0.00625;           // one slice, metres
+uniform float wide = 0.145;
 uniform float bar = 0.017;
 uniform float deep = 0.02;
 uniform vec3 to_fire = vec3(0.0, -1.0, 0.0);                     // in the world
 uniform float hot = 0.0;                 // how hot the fire is
-uniform vec4 squeeze_ = vec4(0.0);       // x: the last so many slices were pressed on just now and still stand up a little
 
 varying vec2 at;                         // metres along the roll, and which spoke
 varying float far;                       // metres from the middle
@@ -78,12 +78,14 @@ void fragment() {
 	float a = turn * 6.2831853;
 	float s = at.x / thick;
 	s += 0.75 * sin(a * 2.0 + s * 0.11) + 0.45 * sin(a * 5.0 - s * 0.23 + 1.0) + 0.55 * (g.b - 0.5) + 0.42 * sin(s * 1.9) + 0.30 * sin(s * 0.73 + 2.0);
+	if (cap > 0.5) s = at.x < full * thick * 0.5 ? 0.5 : full - 0.5;                  // one whole slice
 	float line = clamp(floor(s), 0.0, full - 1.0);
 	float f = clamp(s - line, 0.0, 1.0);
 	float own = some(line);
 	float round_about = a * far;                                                   // metres round the roll
 	float frill = along(line, round_about * 38.0) * 0.65 + along(line + 200.0, round_about * 95.0) * 0.35;       // how far this slice sticks out here
 	float dome = 1.0 - pow(abs(f * 2.0 - 1.0), 3.0);
+	if (cap > 0.5) frill = 0.5 + 0.5 * g.b;
 	float flat_ = max(smooth_, step(0.5, cap));
 	float high = mix(dome * (0.38 + 0.62 * frill) * (0.80 + 0.20 * g.r), 0.62 + 0.26 * g.r + 0.12 * dome, flat_ * 0.85);
 	float kind = floor(texelFetch(kinds, ivec2(int(line), 0), 0).r * 2.0 + 0.5);
@@ -105,18 +107,16 @@ void fragment() {
 	float brown = z.r * 1.25;
 	float into = z.a * deep;
 	if (cap > 0.5) {                                                                // the flat ends brown only at their rim
-		float rim = smoothstep(0.035, 0.0, max(0.0, mix(bar, 0.135, 0.9) - far));
+		float rim = smoothstep(0.035, 0.0, max(0.0, mix(bar, wide, 0.9) - far));
 		brown *= rim * 0.8;
 		into *= rim;
 	}
 	float cooked = smoothstep(0.0, 0.004, into + (g.r - 0.5) * 0.0015);
-	brown += (high - 0.55) * 0.34 * smoothstep(0.05, 0.45, brown);                  // edges that stick out are crisp first
-	brown *= kind > 1.5 ? 0.88 : 1.0;
-	vec3 c = browned(done, max(brown, 0.0), mix(0.5, g.r, 0.75));
-	float lit = 1.0 + 0.65 * smoothstep(0.20, 0.45, brown) * (1.0 - smoothstep(0.72, 0.98, brown));                     // fat on it catches the light
-	c = mix(raw, c * lit, cooked);
+	brown += (high - 0.62) * 0.30 * smoothstep(0.05, 0.45, brown);                  // edges that stick out are crisp first
+	vec3 c = crust(kind, done, brown, g);
+	c = mix(raw, c, cooked);
 	float gap_ = smoothstep(0.02, 0.42, high);
-	c *= mix(mix(0.13, 1.0, gap_), mix(0.62, 1.06, smoothstep(0.25, 0.75, dome)), flat_ * 0.85);
+	c *= mix(mix(0.16, 1.12, gap_), mix(0.66, 1.10, smoothstep(0.25, 0.75, dome)), flat_ * 0.85);
 	ALBEDO = c;
 	float shine = max(z.b, max(0.55 * z.g, glaze(brown, 0.0) * 0.8)) * smoothstep(0.35, 0.85, high);
 	SPECULAR = 0.55 * shine;
@@ -139,5 +139,7 @@ void fragment() {
 	float beat = floor(TIME * 8.0);
 	float pop = step(0.965, some2(dot_ + floor((beat + some2(dot_) * 40.0) / 4.0) * 7.31)) * side * hot * cooked * step(0.10, z.b) * (1.0 - smoothstep(0.85, 1.05, brown));
 	float coal = smoothstep(1.00, 1.18, brown) * side * hot * step(high, 0.35);
-	EMISSION = vec3(1.0, 0.60, 0.24) * pop * 0.50 + vec3(0.95, 0.17, 0.02) * coal * (0.5 + 0.5 * sin(TIME * 2.3 + s));
+	// it glistens: the light of the sky and of the fires in the fat, whichever way you look at it
+	float wetly = smoothstep(0.90, 0.995, dot(NORMAL, normalize(vec3(-0.25, 0.62, 0.74)))) * shine * smoothstep(0.45, 0.8, g.r + 0.25 * g.b);
+	EMISSION = c * vec3(1.5, 1.15, 0.8) * wetly * 1.3 + vec3(1.0, 0.60, 0.24) * pop * 0.50 + vec3(0.95, 0.17, 0.02) * coal * (0.5 + 0.5 * sin(TIME * 2.3 + s));
 }

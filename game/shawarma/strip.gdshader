@@ -48,7 +48,7 @@ void vertex() {
 void fragment() {
 	float seed = floor(me.w * 97.0);
 	vec3 g = texture(flesh, vec2(at.x / 0.24 + me.w * 3.0, at.y / 0.24 + me.w * 7.0)).rgb;
-	float s = at.x / thick + 0.6 * sin(at.y * 90.0 + me.w * 30.0) + 0.7 * (g.b - 0.5) + seed;
+	float s = at.x / thick + 0.9 * sin(at.y * 110.0 + me.w * 30.0) + 1.6 * (g.b - 0.5) + seed;
 	float line = floor(s);
 	float f = s - line;
 	float own = some(line);
@@ -62,10 +62,9 @@ void fragment() {
 	float side = crisp > 0.5 ? 1.0 - 0.55 * smoothstep(0.55, 1.0, edge) : 0.0;
 	float brown = me.z * 1.25 * side + (1.0 - side) * 0.10;
 	brown += (high - 0.5) * 0.30 * smoothstep(0.05, 0.4, brown);
-	vec3 c = browned(done, max(brown, 0.0), mix(0.5, g.r, 0.75));
-	c *= 1.0 + 0.65 * smoothstep(0.20, 0.45, brown) * (1.0 - smoothstep(0.72, 0.98, brown));
+	vec3 c = crust(kind, done, brown, g);
 	c = mix(c, raw, smoothstep(0.35, 0.65, of_.a * (1.0 - side) + 0.25 * (g.r - 0.5)));
-	ALBEDO = c * mix(0.50, 1.08, smoothstep(0.10, 0.60, high));
+	ALBEDO = c * mix(0.74, 1.12, smoothstep(0.10, 0.60, high));
 	float shine = mix(0.75, glaze(brown, 0.0), side);
 	SPECULAR = 0.55 * shine * smoothstep(0.35, 0.8, high);
 	ROUGHNESS = mix(0.50, 0.32, shine);

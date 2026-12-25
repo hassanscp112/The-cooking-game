@@ -6,11 +6,11 @@ extends MeshInstance3D
 ## A knife takes away what lies outside its flat blade, so every cut stays where the hand made it.
 ## Its axis is Z, its middle is the middle of a full roll. Friends get only the cuts and the slices: the same cuts give the same roll for everybody.
 
-const SLICES := 72                           # so many fit on it
+const SLICES := 96                           # so many fit on it
 const THICK := 0.0085                        # metres: one slice
 const LONG := SLICES * THICK
-const WIDE := 0.135                          # half as wide as a fresh roll
-const RINGS := 56
+const WIDE := 0.145                          # half as wide as a fresh roll
+const RINGS := 68
 const SPOKES := 64
 const GAP := LONG / (RINGS - 1)
 const SECTORS := 16                          # it cooks one after the other
@@ -21,7 +21,9 @@ const BAR := 0.017
 const LEAST := 0.030                         # nobody cuts closer to the bar than this
 const DENSE := 1.05e6                        # grams in a cubic metre
 const COOKS := 0.0011                        # metres a second the heat goes in, right over good coals
-const JUICY := 0.60                          # its juice keeps it cooler than dry food
+const JUICY := 1.15                          # how fast it browns beside other food: thin edges, basted in fat
+
+const BASTED := 0.55                         # crisp so far, then its fat runs over it and it takes its time
 
 enum { RED, CHICKEN, FAT }
 
@@ -65,10 +67,10 @@ func _init() -> void:
 	paint.set_shader_parameter("shape", _shape_tex)
 	paint.set_shader_parameter("skin", _skin_tex)
 	paint.set_shader_parameter("kinds", _kind_tex)
-	for u: Array in [["rings", RINGS], ["spokes", SPOKES], ["slices", float(SLICES)], ["thick", THICK], ["bar", BAR], ["deep", DEEP], ["full", 0.0]]:
+	for u: Array in [["rings", RINGS], ["spokes", SPOKES], ["slices", float(SLICES)], ["thick", THICK], ["bar", BAR], ["deep", DEEP], ["wide", WIDE], ["full", 0.0]]:
 		paint.set_shader_parameter(u[0], u[1])
 	material_override = paint
-	custom_aabb = AABB(Vector3(-0.17, -0.17, -LONG * 0.5 - 0.02), Vector3(0.34, 0.34, LONG + 0.04))
+	custom_aabb = AABB(Vector3(-0.18, -0.18, -LONG * 0.5 - 0.02), Vector3(0.36, 0.36, LONG + 0.04))
 	visible = false
 
 
@@ -185,7 +187,7 @@ static func fresh(i: int, k: int) -> float:
 	var x := i * 2.0 / (RINGS - 1.0) - 1.0
 	var a := TAU * k / SPOKES
 	var lumps := 0.0042 * sin(a * 3.0 + i * 0.21) + 0.0030 * sin(a * 5.0 - i * 0.47 + 1.0) + 0.0024 * sin(a * 2.0 + i * 0.9) + 0.0036 * sin(i * 1.7 + 0.6 * sin(a + i)) + 0.0030 * sin(a * 9.0 + i * 2.3)
-	return WIDE * (1.0 - 0.13 * x * x) + lumps
+	return WIDE * (1.0 - 0.13 * x * x) + lumps * 0.62
 
 
 func clear() -> void:
@@ -234,7 +236,9 @@ func cook(dt: float, rises: PackedFloat32Array, to_fire: Vector2) -> Array:
 	hot = lerpf(hot, most, 0.1)
 	if most < 0.03:
 		return []
-	Browning.step(brown[c], wet[c], heats, dt * JUICY)
+	var was := brown[c].duplicate()
+	var b: PackedFloat32Array = brown[c]
+	Browning.step(b, wet[c], heats, dt * JUICY)
 	var in_: PackedFloat32Array = into[c]
 	var f: PackedFloat32Array = fat[c]
 	var drops := 0.0
@@ -245,6 +249,8 @@ func cook(dt: float, rises: PackedFloat32Array, to_fire: Vector2) -> Array:
 		for i in last:
 			var h := heats[o]
 			if h > 0.05:
+				if b[o] > BASTED:
+					b[o] = lerpf(was[o], b[o], 0.35)
 				var d := in_[o]
 				d = minf(DEEP, d + COOKS * h * dt / (1.0 + d * 90.0))
 				in_[o] = d
@@ -255,7 +261,7 @@ func cook(dt: float, rises: PackedFloat32Array, to_fire: Vector2) -> Array:
 					much = melts
 					best = o
 			o += 1
-	brown[c] = brown[c]
+	brown[c] = b
 	_bytes(c)
 	return [drops * dt * 0.020, best % RINGS, c * FEW + best / RINGS] if best >= 0 else []
 

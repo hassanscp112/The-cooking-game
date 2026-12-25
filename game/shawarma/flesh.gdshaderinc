@@ -22,19 +22,28 @@ float along(float line, float x) {
 // how it looks in the marinade, and cooked but not browned. own: 0..1, every slice has a tone of its own. g: the picture there
 void meat_of(float kind, float own, vec3 g, out vec3 raw, out vec3 done) {
 	float vein = smoothstep(0.80, 0.97, g.g);
-	vec3 red = vec3(0.250, 0.036, 0.018) * mix(0.62, 1.25, own);
-	vec3 red_done = vec3(0.215, 0.104, 0.052) * mix(0.66, 1.22, own);
+	vec3 red = vec3(0.400, 0.092, 0.052) * mix(0.62, 1.25, own);
+	vec3 red_done = vec3(0.500, 0.335, 0.225) * mix(0.66, 1.22, own);
 	raw = mix(red, vec3(0.50, 0.235, 0.120), vein * 0.55);
-	done = mix(red_done, vec3(0.42, 0.245, 0.120), vein * 0.60);
+	done = mix(red_done, vec3(0.68, 0.52, 0.34), vein * 0.60);
 	if (kind > 1.5) {                                            // tail fat: white as wax, then clear and golden
 		raw = vec3(0.640, 0.440, 0.250) * mix(0.84, 1.06, own) * mix(0.9, 1.05, g.g);
-		done = vec3(0.500, 0.290, 0.105) * mix(0.80, 1.10, own);
+		done = vec3(0.720, 0.560, 0.330) * mix(0.80, 1.10, own);
 	} else if (kind > 0.5) {                                     // chicken, yellow and red from its marinade
 		raw = vec3(0.500, 0.200, 0.055) * mix(0.74, 1.15, own) * mix(0.88, 1.12, g.g);
-		done = vec3(0.500, 0.285, 0.115) * mix(0.76, 1.14, own);
+		done = vec3(0.740, 0.590, 0.390) * mix(0.76, 1.14, own);
 	}
 	float speck = step(0.965, fract(g.g * 7.31 + g.b * 3.7));      // spices: pepper, sumac, a little green
 	vec3 spice = own > 0.5 ? vec3(0.10, 0.012, 0.006) : vec3(0.05, 0.055, 0.012);
 	raw = mix(raw, spice, speck * 0.75);
 	done = mix(done, spice * 0.8, speck * 0.6);
+}
+
+// Its outside, basted by its own fat: golden, then a glowing chestnut, and black only when it is forgotten. The steps of brown are those of all food
+vec3 crust(float kind, vec3 done, float brown, vec3 g) {
+	brown = max(brown, 0.0);
+	vec3 c = browned(done, brown * 0.84, mix(0.5, g.r, 0.75));
+	vec3 fat = kind > 0.5 ? vec3(0.62, 0.37, 0.125) : vec3(0.375, 0.215, 0.100);
+	float good = smoothstep(0.12, 0.42, brown) * (1.0 - smoothstep(0.74, 0.98, brown));
+	return mix(c, fat * mix(0.62, 1.18, g.r), good * 0.70);
 }

@@ -1,6 +1,6 @@
 class_name Spit
 extends Node3D
-## The turning spit: a bar over a long bed of embers, and a heavy wooden wheel at its right end. It takes one load at a time, whatever that is:
+## The turning spit: a bar over a long bed of embers, and a heavy wooden wheel at the cook's left end. It takes one load at a time, whatever that is:
 ## a roll of shawarma, a whole sheep, three birds.
 ##
 ##   put_on(load), take_off()        a load is a Node3D, Z runs along the bar and its zero is the middle of the bar. Give it these if they make sense:
@@ -15,7 +15,8 @@ extends Node3D
 const LOW := 0.70                            # so high the bar lies; the same numbers are in tools/art/spit.py
 const HIGH := 0.84
 const FREE := 0.90                           # half of what fits between the piers
-const WHEEL := Vector3(1.30, 0.0, 0.0)       # from the middle of the bar
+const WHEEL := Vector3(-1.30, 0.0, 0.0)      # from the middle of the bar
+const WHEEL_ID := 37090
 const RIM := 0.255                           # how wide the wheel is
 const BED := 0.236                           # where the ember bed's zero is
 const CREEP := 0.30                          # radians a second: so it goes on for a while when nobody turns it any more
@@ -33,20 +34,15 @@ var beds: Array[Coals] = []
 var high := LOW
 var _turning: MeshInstance3D
 var _block: Array[MeshInstance3D] = []
-var _body := Wheel.new()
+var wheel: SpitWheel
 var _runs := 0.0                             # seconds it still goes on by itself
 var _hands := 0.0                            # somebody turns it just now
 var _tell := 0.0
 var _creak := 0.0
 
 
-## the wheel, for whoever points at it
-class Wheel:
-	extends StaticBody3D
-
-
 func _ready() -> void:
-	transform = Places.at("spit")
+	transform = Places.at("spit") * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)       # you work from its -z there, over it you see the fire
 	var night: Night = null
 	for n in kitchen.get_parent().get_children():
 		if n is Clearing:
@@ -56,7 +52,7 @@ func _ready() -> void:
 	add_child(frame)
 	frame.add_child(axle)
 	_turning = _still("Turning", axle, ["iron", "log_end", "bark"], Color.WHITE, night)
-	_turning.basis = frame.basis.inverse()
+	_turning.basis = frame.basis.inverse() * Basis(Vector3.UP, PI)
 	for x in [-1.0, 1.0]:
 		var b := _still("Block", self, ["stone", "burned", "moss"], Color.WHITE, night)
 		b.position = Vector3(x * 1.085, LOW + 0.045, 0)
@@ -65,7 +61,7 @@ func _ready() -> void:
 	for x in [-1.0, 1.0]:
 		var c := Coals.new()
 		c.position = Vector3(x * Coals.HALF.x, BED, 0.0)
-		c.rotation.y = PI if x < 0.0 else 0.0                     # its gentle end lies at the outside
+		c.rotation.y = PI if x > 0.0 else 0.0                     # its gentle end lies at the outside
 		add_child(c)
 		c.settled()
 		c._light.light_cull_mask = 3
@@ -76,6 +72,9 @@ func _ready() -> void:
 	for x in [-0.9, -0.3, 0.3, 0.9]:
 		var p := to_global(Vector3(x, 0, 0))
 		kitchen.blocks.append(Vector3(p.x, p.z, 0.42))
+	wheel = kitchen.make("spit_wheel", WHEEL_ID, _wheel_at())
+	wheel.spit = self
+	wheel.shelve(true)
 
 
 func _still(part: String, on: Node3D, tiles: Array, tint: Color, night: Night) -> MeshInstance3D:
@@ -106,17 +105,6 @@ func _solid() -> void:
 		c.position = b[0]
 		stones.add_child(c)
 	add_child(stones)
-	_body.collision_layer = 1
-	_body.collision_mask = 0
-	var w := CollisionShape3D.new()
-	var disc := CylinderShape3D.new()
-	disc.radius = RIM + 0.02
-	disc.height = 0.24
-	w.shape = disc
-	w.basis = Basis(Vector3.RIGHT, PI / 2)
-	w.position = Vector3(0, 0, WHEEL.x + 0.04)
-	_body.add_child(w)
-	frame.add_child(_body)
 
 
 func _place_bar() -> void:
@@ -125,6 +113,13 @@ func _place_bar() -> void:
 	frame.position = Vector3(0, high, 0)
 	for b in _block:
 		b.visible = high > LOW
+	if wheel:
+		wheel.home = _wheel_at()
+		wheel.global_transform = wheel.home
+
+
+func _wheel_at() -> Transform3D:
+	return frame.global_transform * Transform3D(Basis(), Vector3(0, 0, WHEEL.x))
 
 
 # ------------------------------------------------------------ what hangs on it
@@ -157,10 +152,6 @@ func heavy() -> float:
 
 # ------------------------------------------------------------ turning
 
-func is_wheel(o: Object) -> bool:
-	return o == _body
-
-
 ## a hand pushes the wheel's rim along, metres a second. Say it every frame while it does
 func shove(v: float, dt: float) -> void:
 	_push(v / (RIM * 0.75), dt)
@@ -192,7 +183,7 @@ func _process(dt: float) -> void:
 	_creak += absf(speed) * dt
 	if _creak > 2.2:
 		_creak = randf_range(0.0, 0.8)
-		Sfx.play("creak", to_global(Vector3(1.1, high, 0)), clampf(0.10 + absf(speed) * 0.10, 0.0, 0.35), randf_range(0.75, 0.95))
+		Sfx.play("creak", to_global(Vector3(-1.1, high, 0)), clampf(0.10 + absf(speed) * 0.10, 0.0, 0.35), randf_range(0.75, 0.95))
 	if _friends():
 		_tell += dt
 		if _tell > (0.08 if _hands > 0.0 else TELL) and (_hands > 0.0 or kitchen.host()):

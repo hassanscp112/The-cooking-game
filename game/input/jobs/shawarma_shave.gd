@@ -6,9 +6,9 @@ extends HandJob
 const REACHES := 1.05            # metres along the roll for a movement as high as the picture
 const ROUND := 2.2               # and radians round it
 const FAST := 0.80               # metres a second at most
-const THIN := 0.0035
-const THICK := 0.0085
-const SPOT := Vector3(0, -0.0215, -0.225)    # the place of the edge that lies on the meat
+const THIN := 0.0050
+const THICK := 0.0110
+const SPOT := Vector3(0, -0.0255, -0.225)    # the place of the edge that lies on the meat
 const LEAN := 0.16               # radians: the blade's back is a little off the meat, so that its edge bites
 
 var _w: Shawarma
@@ -137,11 +137,15 @@ func _pose() -> Transform3D:
 
 
 func work_at() -> Vector3:
-	return _seat.point(lerpf(_s, _seat.roll.long() * 0.5, 0.55), _a, 0.10) + Vector3.DOWN * 0.03
+	return _seat.point(lerpf(_s, _seat.roll.long() * 0.5, 0.72), _a, 0.10) + Vector3.DOWN * 0.06
 
 
 func near() -> float:
-	return 0.80
+	return 0.52
+
+
+func low() -> float:
+	return 0.20
 
 
 func end(_moved: float, _seconds: float) -> void:
