@@ -46,9 +46,9 @@ func _do(c: String) -> void:
 		"bed":
 			var m := part().bed(thing(w[1] if w.size() > 1 else "stone_mortar"))
 			print("BED %s pieces %d fine %s raw %s wets %s over %s wet %.2f mill %.2f all fine %.2f volume %.1f ml colour %s" % [m.vessel.kind, m.grains.size(), m.fine, m.raw, m.wets, m.over, m.wetness(), m.mill, m.fineness(), m.volume(), m.colour().to_html(false)])
-		"stand":                                             # at my table
+		"stand":                                             # stand [X]: at my table, so far to the right of its middle
 			var t := main.kitchen.bring_table(Mortars.SPOT)
-			var q := t.out(-Vector2(0, t.half.y + 0.40))
+			var q := t.out(-Vector2(float(w[1]) if w.size() > 1 else 0.0, t.half.y + 0.40))
 			await super._do("go %f %f" % [q.x, q.y])
 			await _do("at 0 0.1")
 		"at":                                                # at X Z [S]: look at a place on my table
