@@ -73,6 +73,7 @@ static func wild(part: String, kind: String) -> Dictionary:
 		s.set_shader_parameter("sway", 0.0 if part in ["Mound", "Clods"] else 0.02 if kind == "" else 0.06)
 		s.set_shader_parameter("leafy", 0.0 if part == "Clods" else 0.4 if part == "Mound" else 1.0)
 		s.set_shader_parameter("lift", LIFT.get(part, 1.0))
+		s.set_shader_parameter("bark_from", 0.5 if part.begins_with("Hazel") else 2.0)
 		_models[part] = {mesh = shape(part), mat = s, mid = Vector3(0, 0.055, 0)}
 	return _models[part]
 

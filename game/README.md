@@ -76,6 +76,9 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `stations/` the bodies and lanterns of the four side stations: `stations.gd`, and what the parts that work there may count on in its `README.md`.
 - `pizza/` everything that lies on a dough, the shelf behind the bakers' table, slices: `pizza/README.md`. `oven/` the clay oven and its peel.
 - `core/net.gd` finding and joining: the same Wi-Fi and the internet at once. `core/doors.gd` makes one network of both, `core/far.gd` is Epic's service. `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
+- `fire/` every wood fire. `hearth.gd` is one fire: which pieces lie in it, how they burn, `flame` and `embers` from 0 to 1. The one rule: thin wood gives high flames and is soon gone, thick wood burns long and leaves many embers; it never goes out and never falls under 0.3. `fire.gd` is the kitchen's piece for all of them: `Fire.light(self, "oven", place)` makes another one (`wide` 1.5 under a big pot), `heat_under(vessel)` and `on_patch(place)` are for the embers raked out beside the camp fire, `gift(from)` is a traveler's present of wood.
+- `wood/` `timber.gd` is one piece of wood of any shape: it splits along any line and knows its weight and thickness. `woods.gd` the block, the axe, the stacks, trunks, saws and everything the network has to know about them; `barrow.gd` the wheelbarrow (`Cook.burden` slows whoever pushes, `Cook.sits` is somebody riding in it); `packer.gd` puts pieces side by side, never across. Hands: `input/jobs/wood_*.gd`, `ember_rake.gd`. Stacks nobody has touched send nothing to a friend who comes late.
+- `gather/` what grows in the forest and the basket. `gather.gd` lets it grow again every morning (`Day.dawned`), always at the checked places in `camp().gather`; `trug.gd` the basket on the left arm. Anything goes into it whose card says `trug = true`. `hazel.gd` the bush by the pond; it only gives rods when some part has a `hazel_stick`. Hands: `input/jobs/gather_*.gd`. A job says with `glass()` what a finger does that comes down while it could begin: "hand", "look" or "pull".
 - `horse/` our horse and the ones that travelers bring, see `../tools/horse/README.md`.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
 - `day/` the clock, and who is heard in the forest (see Day and night below).
@@ -110,13 +113,13 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 38800 | seafood |
 | 38900 to 38919 | noodles: the long sticks, the big bowls, the spring onions |
 | 39000 | dough |
+| 39500 to 39520 | axe, rake, both saws, the baskets, the wheelbarrow |
 | 39600 to 39799 | cruets, bowls and jars of the pantry |
 | 39800 | crock and ladle of the pizza shelf |
 | 39500 to 39599 | axe, saws, barrow, baskets of the forest |
 | 39600 to 39699 | the coin jar, bundles by the road and what comes out of them |
 | 39700 to 39799 | cruets, bowls, jars and sacks of the pantry |
 | 39850 | oven |
-| 39900 | axe, rake, wood |
 | 40000 and up | what never runs out in its crate |
 
 ### Who stands where on the counter
@@ -238,6 +241,12 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://dough/tests/bread.tscn # the flatbread: hanging, wrapping, eating, what lies in it
     godot --headless --fixed-fps 60 res://dough/tests/bread.tscn # the flatbread: hanging, wrapping, eating, what lies in it, whirling the sheet, baking, turning, burning
     dough/tests/two.sh                                       # two players on one dough
+    godot --headless --fixed-fps 60 res://tests/wood.tscn    # splitting, armfuls, stacks
+    godot --headless --fixed-fps 60 res://tests/fire.tscn    # how wood burns, embers, the rake, what a friend sees
+    godot --headless --fixed-fps 60 res://tests/gather.tscn  # the basket, picking, truffles, the walnut tree, the hazel
+    godot --headless --fixed-fps 60 res://tests/bringing.tscn    # sticks, trunks, both saws, the wheelbarrow. Long: several at once, each with a few of its names after --
+    tests/forest_four.sh                                     # four players in the forest: baskets, wood, fire, the wheelbarrow, one comes late
+    tests/forest_fingers.sh                                  # the same work by finger
     dough/tests/two_flour.sh                                 # two players mix, cut, cover and take leaven
     dough/tests/two_bread.sh                                 # three players whirl, bake and turn one bread
     godot --headless --fixed-fps 60 res://dough/tests/hands.tscn -- check   # every motion with dough: arm in the table, wrists, jumps; without check it makes pictures
