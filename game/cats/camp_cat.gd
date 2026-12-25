@@ -130,7 +130,7 @@ func _trodden() -> bool:
 		var out := v.normalized().orthogonal() * (1.0 if to.dot(v.orthogonal()) > 0.0 else -1.0)
 		for turn: float in [0.0, 0.7, -0.7, PI]:
 			var p := kit.at() + out.rotated(turn) * _luck.randf_range(0.6, 0.85)
-			if ways.clear(p) and ways.clear(kit.at().lerp(p, 0.5)):
+			if ways.clear(p) and ways.clear(kit.at().lerp(p, 0.5)) and not is_nan(_turned(p, kit.way, NAN)):
 				_on = Callable()
 				_then = Callable()
 				if kit.pose == "idle":
@@ -156,7 +156,7 @@ func _food() -> bool:
 			_tell(_eaten, [it.id, fond])
 			full = _luck.randf_range(20.0, 45.0)
 			stays = 12.0
-			_tell(_say_be, ["sit"])
+			sits_down()
 			return true
 	if full > 0.0 or kit.pose == "sleep" and _luck.randf() < 0.9:
 		_scent = 0.0
@@ -373,7 +373,8 @@ func _leaps(p: Vector2, after: float) -> void:
 	if _bored < after:
 		_then = _leaps.bind(p, after)
 		return
-	_tell(_say_jump, [p, 0.16 * who.long, "sit", _turned(p, _towards(kit.at(), p)), kit.position, false])
+	_tell(_say_jump, [p, 0.16 * who.long, "idle", _turned(p, _towards(kit.at(), p)), kit.position, false])
+	_then = sits_down
 	stays = _luck.randf_range(3.0, 10.0)
 	_wait("idle")
 
@@ -407,6 +408,16 @@ func _turned(p: Vector2, look: float, never := look) -> float:
 		if ways.fits(p, look + by, far[0] * kit.size, far[1] * kit.size):
 			return look + by
 	return never
+
+
+## it sits down here, or a few steps further if a part of it would be in a log or a station
+func sits_down() -> void:
+	var far: Array = kit.breed.lies
+	if not aloft and not ways.fits(kit.at(), kit.way, far[0] * kit.size, far[1] * kit.size):
+		var p := _place(kit.at(), 0.0, 0.9, func(q: Vector2) -> float: return q.distance_to(kit.at()), 0.2)
+		if p != Vector2.INF and _walk(p, "sit", _turned(p, kit.way), EASY):
+			return
+	_tell(_say_be, ["sit"])
 
 
 ## the best place round there that is no other cat's
