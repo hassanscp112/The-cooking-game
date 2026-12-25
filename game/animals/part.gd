@@ -49,7 +49,7 @@ func _read(s: String, about: Dictionary) -> void:
 		plan.append({kind = k, name = p.name, at = Transform3D(Basis(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]), Vector3(b[6], b[7], b[8])).orthonormalized(), _v(p.at)),
 			holds = about.holds.get(p.name, []).map(func(n: String) -> int: return names.find(n))})
 	cards[s] = {model = s.capitalize() + "_Cords", file = DIR + s + ".glb", paint = "res://assets/scans/rope.png", own = DIR + "animal.gd", mass = snappedf(all, 0.1), sound = about.sound, two = true, plan = plan, meat = about.meat,
-		solid = [{box = Vector3(0, -0.02, -0.02), half = Vector3(0.115, 0.10, 0.44)}],
+		solid = [{box = Vector3(0, -0.03, -0.02), half = Vector3(0.10, 0.115, 0.40)}],
 		grips = _by_the_legs(file.parts, plan), spot = Vector3(0.0, -0.45, -0.74)}
 
 
