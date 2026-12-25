@@ -14,7 +14,8 @@ const MIDDLE := 0.0807                   # so high over its belly is the zero po
 const OPEN := 1.25                       # `slit` when it lies open
 const HIGH: Array[float] = [0.1380, 0.1496, 0.1561, 0.1585, 0.1598, 0.1593, 0.1544, 0.1470, 0.1385, 0.1267, 0.1129, 0.0985, 0.0817, 0.0691, 0.0610, 0.0560]
 const THICK: Array[float] = [0.0340, 0.0381, 0.0407, 0.0414, 0.0418, 0.0420, 0.0415, 0.0389, 0.0354, 0.0318, 0.0274, 0.0227, 0.0184, 0.0143, 0.0110, 0.0085]
-const COOKS := 0.0180                    # how fast its thickest place gets done: a second, at full heat
+const COOKS := 0.0240                    # how fast its thickest place gets done: a second, at full heat
+const SWEET := 0.55                      # tamarind is sour too: not as quick to burn as honey
 const FILE := "res://seafood/art/fish.glb"
 
 enum { INSIDE, SKIN }
@@ -37,6 +38,7 @@ var _fire: ImageTexture
 var _spice: ImageTexture
 var _shown := Vector3(-1, -1, -1)
 var _done_mean := 0.0
+var black := 0.0                         # what part of its inside is burnt
 static var _soon := PackedFloat32Array() # how much faster a place gets done than the thickest one
 
 
@@ -194,10 +196,27 @@ static func mean(a: PackedFloat32Array) -> float:
 	return s / a.size()
 
 
+func how_done() -> float:
+	return _done_mean
+
+
+## one summary of it, for Morsels.tell(). Its own tastes are told when they are strewn, see seafood.gd
+func told() -> Dictionary:
+	var over := 0.0
+	for x in done:
+		over += maxf(0.0, x - 1.15)
+	return {done = mean(done), brown = mean(brown[INSIDE]) * 0.7 + mean(brown[SKIN]) * 0.3, black = black * 0.75 + Browning.share(brown[SKIN], Browning.BURNT) * 0.25,
+			dry = clampf(over / N * 1.4, 0.0, 1.0), how = cooked_by, heat = 25.0 + 60.0 * clampf(hot * 2.0, 0.0, 1.0)}
+
+
+var cooked_by := "fireside"              # or "coals", after the skin has crackled on the embers
+
+
 ## the two little pictures the shader reads
 func paint() -> void:
 	changed = false
 	_done_mean = mean(done)
+	black = Browning.share(brown[INSIDE], Browning.BURNT)
 	_own_paint()
 	var a := PackedByteArray()
 	a.resize(N * 2 * 4)
@@ -321,7 +340,10 @@ func cook(dt: float, heat: Callable) -> void:
 	if most <= 0.02:
 		return
 	changed = true
-	Browning.step(brown[INSIDE], wet[INSIDE], got[INSIDE], dt, tamarind)
+	var sugar := PackedFloat32Array()
+	for x in tamarind:
+		sugar.append(x * SWEET)
+	Browning.step(brown[INSIDE], wet[INSIDE], got[INSIDE], dt, sugar)
 	Browning.step(brown[SKIN], wet[SKIN], got[SKIN], dt)
 	var a := got[INSIDE]
 	var b := got[SKIN]

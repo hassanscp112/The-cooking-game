@@ -26,6 +26,7 @@ const BASKET := Vector3(1.50, -0.27, -3.86)  # in the pool, right of the stone w
 
 var kitchen: Kitchen
 var stands: Array[Stand] = []
+var fat := Fat.new()
 var _t := 0.0
 var _truth := 0.0
 var haste := 1.0                             # for tests: the fire works so many times faster
@@ -43,6 +44,9 @@ class Stand:
 	var shown_turn := 0.0
 	var peek := 0.0                          # 1: somebody has pulled it back to look at it
 	var shown_lean := LEAN
+	var sink := 0.0                          # burnt through, it slides down its stakes: metres
+	var falls := false
+	var drip := 0.0
 
 	func out() -> Vector3:
 		return Vector3(sin(angle), 0, -cos(angle))
@@ -60,7 +64,7 @@ class Stand:
 	func place(r: float, about: float, lean: float) -> Transform3D:
 		var f := foot(r, lean)
 		var b := Basis(f.basis.y, -f.basis.z, -f.basis.x).rotated(-f.basis.z, about)
-		return Transform3D(b, f * Vector3(0, TALL + 0.24 * absf(sin(about)), IN) + b.z * BACK)
+		return Transform3D(b, f * Vector3(0, TALL - sink + 0.24 * absf(sin(about)), IN) + b.z * BACK)
 
 	func stakes() -> Transform3D:
 		return foot(shown_far, shown_lean)
@@ -91,6 +95,7 @@ func _build() -> void:
 	add_child(_stakes)
 	for i in stands.size():
 		mm.set_instance_transform(i, stands[i].stakes())
+	add_child(fat)
 	_basket()
 
 
@@ -144,10 +149,13 @@ func _basket() -> void:
 # ------------------------------------------------------------ every frame
 
 func _process(dt: float) -> void:
+	var smoking := []
 	for i in stands.size():
 		_keep(stands[i], dt)
+		_drip(stands[i], dt, smoking)
 		if stands[i].fish or stands[i].peek > 0.0 or stands[i].shown_lean != LEAN:
 			_stakes.multimesh.set_instance_transform(i, stands[i].stakes())
+	fat.frame(dt, smoking)
 	_t += dt
 	if _t >= TICK:
 		_warm(_t * haste)
@@ -155,10 +163,27 @@ func _process(dt: float) -> void:
 	_truth += dt
 	if _truth > TRUTH and kitchen.host():
 		_truth = 0.0
+		_book()
 		if _friends():
 			for it in kitchen.items:
 				if it is Carp and it.opened() and it.hot > 0.05:
 					_say_fish.rpc(it.id, it.pack())
+
+
+## fat gathers at the lower edge and lets go, and what is hot smokes: a little when it cooks, thick and dark when it burns
+func _drip(s: Stand, dt: float, smoking: Array) -> void:
+	var c := s.fish
+	if c == null or c.hot < 0.05:
+		return
+	var done := c.how_done()
+	var low := 0.0 if s.place(s.shown_far, s.shown_turn, 0.0).basis.x.y > 0.0 else 1.0
+	smoking.append([c.at(0.40, lerpf(0.5, 1.0 - low, 0.5)), 0.06, clampf(c.hot * smoothstep(0.1, 0.5, done) * 0.55 + c.black * 1.2, 0.0, 1.3)])
+	s.drip -= dt * c.hot * smoothstep(0.25, 0.8, done) * (1.0 - smoothstep(0.5, 0.9, c.black)) * 2.6
+	if s.drip <= 0.0:
+		s.drip = randf_range(0.5, 1.5)
+		if done > 0.25:
+			var p := c.at(randf_range(0.08, 0.80), low)
+			fat.drip(p, Clearing.high(Vector2(p.x, p.z)), Vector2(p.x - Clearing.FIRE.x, p.z - Clearing.FIRE.z).length() < Fat.HOT)
 
 
 func _friends() -> bool:
@@ -304,14 +329,20 @@ func _keep(s: Stand, dt: float) -> void:
 	if s.fish and (not is_instance_valid(s.fish) or not s.fish.shelved or kitchen.thing(s.id) != s.fish):      # somebody took it
 		s.fish = null
 		s.id = -1
+		s.sink = 0.0
+		s.falls = false
 		s.peek = 0.0
+	if s.falls:
+		s.sink += dt * lerpf(0.06, 0.55, clampf(s.sink * 5.0, 0.0, 1.0))
+		if s.fish == null or s.sink > TALL - 0.13:
+			_ash(s)
 	var k := 1.0 - exp(-12.0 * dt)
 	var far := lerpf(s.shown_far, s.far, k)
 	var turn := lerpf(s.shown_turn, s.turn, k)
 	var lean := lerpf(s.shown_lean, lerpf(LEAN, PEEK, s.peek), k * 0.7)
 	if absf(lean - LEAN) < 0.0005 and s.peek <= 0.0:
 		lean = LEAN
-	if dt > 0.0 and absf(far - s.shown_far) < 0.00002 and absf(turn - s.shown_turn) < 0.0001 and absf(lean - s.shown_lean) < 0.0001:
+	if dt > 0.0 and absf(far - s.shown_far) < 0.00002 and absf(turn - s.shown_turn) < 0.0001 and absf(lean - s.shown_lean) < 0.0001 and not s.falls:
 		return
 	s.shown_far = far
 	s.shown_turn = turn
@@ -320,6 +351,29 @@ func _keep(s: Stand, dt: float) -> void:
 		s.fish.global_transform = s.place(far, turn, lean)
 		s.fish.reset_physics_interpolation()
 		s.fish.down = _down(s.fish)
+
+
+## Burnt to coal it doesn't hold any longer: down the stakes and into the ash
+func _ash(s: Stand) -> void:
+	var c := s.fish
+	s.fish = null
+	s.id = -1
+	s.falls = false
+	s.sink = 0.0
+	if c == null:
+		return
+	Sfx.play("ember", c.global_position, 0.9, 0.8)
+	Sfx.play("soft", c.global_position, 0.8, 0.7)
+	for i in 3:
+		fat.puff(c.at(0.2 + 0.3 * i, 0.5), 0.12, 1.2, 1.4)
+	if kitchen.host():
+		kitchen.vanish(c)
+
+
+@rpc("authority", "reliable", "call_local", 4)
+func _say_falls(n: int) -> void:
+	if n >= 0 and n < stands.size() and stands[n].fish:
+		stands[n].falls = true
 
 
 ## which way fat runs over its inside, on its picture: u along the fish, v across
@@ -341,6 +395,20 @@ func _warm(dt: float) -> void:
 				it.down = _down(it)
 			elif it.hot > 0.0:
 				it.hot = move_toward(it.hot, 0.0, dt * 0.3)
+	if kitchen.host():
+		for n in stands.size():
+			if stands[n].fish and not stands[n].falls and stands[n].fish.black > 0.72:
+				_say_falls.rpc(n) if _friends() else _say_falls(n)
+
+
+## what the judges read, see cooking/morsels.gd. Only the host
+func _book() -> void:
+	var m := Morsels.at(kitchen)
+	if m == null:
+		return
+	for it in kitchen.items:
+		if it is Carp and it.opened() and it.hot > 0.02:
+			m.tell(it, it.told())
 
 
 @rpc("authority", "reliable", "call_remote", 4)
@@ -383,3 +451,5 @@ func tidy() -> void:
 			s.fish.shelve(false)
 		s.fish = null
 		s.id = -1
+		s.sink = 0.0
+		s.falls = false

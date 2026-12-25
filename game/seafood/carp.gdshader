@@ -104,6 +104,12 @@ void fragment() {
 	c = mix(c, c * vec3(1.02, 0.62, 0.10) + vec3(0.03, 0.012, 0.0), s.r * (0.55 + 0.4 * m.b));
 	c = mix(c, vec3(0.105, 0.026, 0.008) * (0.55 + 0.9 * m.b), clamp(s.g * (0.62 + 0.45 * streak), 0.0, 0.93));
 	c = browned(c, now, clamp(m.b * 0.75 + m.g * 0.45 - m.r * 0.25, 0.0, 1.0));
+	float coal = smoothstep(0.92, 1.12, now);                         // burnt: cracked coal, with a glow deep in the cracks as long as it is hot
+	float crack = max(m.r, smoothstep(0.62, 0.35, m.b));
+	float flake = chance(floor(dot_ * vec2(46.0, 60.0)));                  // it lies in scales of coal, some of them grey with ash already
+	c = mix(c, vec3(0.105, 0.094, 0.090) * (0.30 + 1.5 * m.b) * (0.55 + 0.75 * flake) * (1.0 - 0.75 * crack), coal);
+	c = mix(c, vec3(0.34, 0.31, 0.29) * (0.6 + 0.6 * m.b), coal * step(0.88, flake) * smoothstep(1.05, 1.25, now) * 0.7);
+	vec3 glow = vec3(0.85, 0.16, 0.02) * coal * m.r * clamp(runs * 1.6, 0.0, 1.0) * (0.45 + 0.35 * sin(TIME * 2.1 + dot_.x * 21.0 + dot_.y * 13.0));
 	vec2 grid = floor(dot_ * 128.0);
 	float speck = chance(grid);
 	if (in_side) {
@@ -113,7 +119,7 @@ void fragment() {
 	}
 	float shine = max(glaze(now, max(wet, s.g * 0.5 * (1.0 - smoothstep(0.7, 1.0, now)))), raw_shine * (1.0 - white));
 	// fat: beads that gather, let go and run down
-	if (runs > 0.01) {
+	if (runs > 0.01 && coal < 0.5) {
 		vec2 way = normalize(down);
 		vec2 q = vec2(dot(dot_ * vec2(1.0, 0.98), vec2(-way.y, way.x)), dot(dot_, way));
 		float row = floor(q.x * 42.0);
@@ -136,4 +142,5 @@ void fragment() {
 	SPECULAR = 0.55 * shine;
 	ROUGHNESS = 0.40;
 	IRRADIANCE = vec4(warmth, 1.0);
+	EMISSION = glow;
 }

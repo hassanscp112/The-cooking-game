@@ -41,7 +41,7 @@ func work_at() -> Vector3:
 
 
 func low() -> float:
-	return 0.72
+	return 0.36
 
 
 func near() -> float:
