@@ -7,6 +7,8 @@ extends RefCounted
 ## Cutting is exact and the same on every device: a friend gets the plane of the cut and makes the same two pieces.
 
 const INSIDE := -1.0                      # uv.x of a cut face
+const STALK := Rect2(0.51, 0.51, 0.22, 0.22)      # where the green of the stalks is on every sheet
+const CRUMB := 0.12e-6                    # cubic metres
 
 var p := PackedVector3Array()             # places in the whole vegetable, metres
 var n := PackedVector3Array()
@@ -217,6 +219,91 @@ static func _loops(next: Dictionary) -> Array[PackedVector3Array]:
 		if loop.size() > 2:
 			out.append(loop)
 	return out
+
+
+## What does not hang together any more after a cut, biggest first: a strip out of the middle of a hollow pepper is two strips.
+## A stalk has a skin of its own, but it stays with what it grows on, and so does a room inside. Crumbs too small to see are gone
+func islands() -> Array[Lump]:
+	var at := {}                                             # place -> number of the first corner there
+	var up := PackedInt32Array()                             # corner -> another one it hangs together with
+	up.resize(p.size())
+	for i in p.size():
+		up[i] = at.get_or_add(p[i], i)
+	for f in range(0, t.size(), 3):
+		var a := _root(up, t[f])
+		for k: int in [t[f + 1], t[f + 2]]:
+			var b := _root(up, k)
+			if a != b:
+				up[maxi(a, b)] = mini(a, b)
+				a = mini(a, b)
+	var all := {}
+	for f in range(0, t.size(), 3):
+		all.get_or_add(_root(up, t[f]), PackedInt32Array()).append_array(t.slice(f, f + 3))
+	if all.size() < 2:
+		return [self]
+	var own: Array[Lump] = []
+	var guests: Array[Lump] = []
+	for r: int in all:
+		var l := _some(all[r])
+		var spot := uv[r]
+		if l.volume <= 0.0 or spot.x > STALK.position.x and spot.y > STALK.position.y and spot.x < STALK.end.x and spot.y < STALK.end.y:
+			guests.append(l)
+		else:
+			own.append(l)
+	if own.is_empty():
+		return [self]
+	var out: Array[Lump] = []
+	var with: Array[PackedInt32Array] = []
+	for l in own:
+		with.append(PackedInt32Array())
+	for g in guests.size():
+		var best := 0
+		var near := INF
+		for i in own.size():
+			for q in own[i].p:
+				var d := q.distance_squared_to(guests[g].middle)
+				if d < near:
+					near = d
+					best = i
+		with[best].append(g)
+	for i in own.size():
+		var l := own[i]
+		for g in with[i]:
+			var from := l.p.size()
+			l.p.append_array(guests[g].p)
+			l.n.append_array(guests[g].n)
+			l.uv.append_array(guests[g].uv)
+			for k in guests[g].t:
+				l.t.append(k + from)
+		if with[i]:
+			l.weigh()
+		if l.volume > CRUMB:
+			out.append(l)
+	if out.size() < 2 and guests.size() + 1 >= all.size():
+		return [self]
+	out.sort_custom(func(a: Lump, b: Lump) -> bool: return a.volume > b.volume)
+	return out if out else [self] as Array[Lump]
+
+
+static func _root(up: PackedInt32Array, i: int) -> int:
+	while up[i] != i:
+		i = up[i]
+	return i
+
+
+## a body of its own from these triangles
+func _some(those: PackedInt32Array) -> Lump:
+	var l := Lump.new()
+	var to := {}
+	for i in those:
+		if not to.has(i):
+			to[i] = l.p.size()
+			l.p.append(p[i])
+			l.n.append(n[i])
+			l.uv.append(uv[i])
+		l.t.append(to[i])
+	l.weigh()
+	return l
 
 
 ## the cut face: every outline becomes a flat lid. An outline that runs the other way is a hole in the one around it
