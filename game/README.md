@@ -53,6 +53,24 @@ Content rule for everything: no magic, no cross shapes (not even by accident), n
 
 Whoever holds a thing moves it, and the others see it. Dough is sent as presses, not as shapes.
 
+### Numbers
+Every thing has a number, the same for everybody. What stands there from the start gets a fixed one from its own folder. Take a free range and write it in here; the game says so in its log when two take the same.
+
+| Numbers | Whose |
+|---|---|
+| 0 to 6999 | what lies on the counter at the start |
+| 7000 to 34999 | new things, 7000 for each of the four players |
+| 35000 | tea |
+| 36000 | kebab |
+| 37000 | pan and eggs |
+| 38000 to 38799 | rice and dolma |
+| 38800 | seafood |
+| 39000 | dough |
+| 39600 to 39799 | cruets, bowls and jars of the pantry |
+| 39850 | oven |
+| 39900 | axe, rake, wood |
+| 40000 and up | what never runs out in its crate |
+
 ### Who stands where on the counter
 x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side). Write your place in here when you take one.
 
@@ -104,7 +122,7 @@ Its model is made by `../tools/table/make.py`.
     godot --headless --fixed-fps 60 res://tests/pantry.tscn  # the crates, new ingredients in a running game, tasting, starting over, friends who come late
     godot --headless --fixed-fps 60 res://tests/taste.tscn   # salt, tastes, cooking times, what a piece remembers, the summary of a dish
     godot --headless --fixed-fps 60 res://tests/tables.tscn  # the tables beside the cart: putting down, walking round, cutting
-    godot --headless --fixed-fps 60 res://tests/evening.tscn # five meals from plain water to a traveler's bowl and onto the slate
+    godot --headless --fixed-fps 60 res://tests/evening.tscn # (in three parts at once: -- _first, -- _poured, -- _fresh) five meals from plain water to a traveler's bowl and onto the slate
     godot --headless --fixed-fps 60 res://tests/day.tscn     # the clock, the light of all hours, who is heard, is the sun's picture still right
     tests/day_two.sh                                         # two players have the same hour
     tests/fun_two.sh                                         # two players throw to each other, shove and jump

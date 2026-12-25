@@ -1,8 +1,10 @@
 extends "res://tests/soup.gd"
 ## One meal after another, the way a player does it: from plain water, out of the crates, to a traveler, onto the slate.
-##   godot --headless --fixed-fps 60 res://tests/evening.tscn
+##   godot --headless --fixed-fps 60 res://tests/evening.tscn              or in three parts, side by side:  -- _first,  -- _poured,  -- _fresh
 
 var guests: Guests
+var served := 0                   # bowls
+var lines := 0                    # different meals
 var slate: Slate
 
 
@@ -19,16 +21,20 @@ func _ready() -> void:
 	l.brews[thing("ladle").id] = Brew.new({}, 20.0)
 	check("the pot on the cart holds only water", l.brews[thing("pot").id].parts.keys() == ["water"] and l.brews[thing("pot").id].pieces() == 0, l.brews[thing("pot").id].everything())
 	var things := k.items.size()
-	await _meal("carrots and mushrooms", {carrot = 2, mushroom = 2}, "", 1)
-	await _meal("the same again", {}, "", 1)
-	await _meal("with beef", {meat = 1}, "", 2)
-	await _past_the_jugs()
-	await _meal("and cream", {}, "cream", 3)
-	await _meal("and beetroot", {}, "beet", 4)
-	await _start_over()
-	await _meal("a fresh one, onion and beef", {onion = 2, meat = 1}, "", 5)
+	var only := OS.get_cmdline_user_args()
+	if only.is_empty() or "_first" in only:
+		await _meal("carrots and mushrooms", {carrot = 2, mushroom = 2})
+		await _meal("the same again", {}, "", false)
+		await _meal("with beef", {meat = 1})
+	if only.is_empty() or "_poured" in only:
+		await _past_the_jugs()
+		await _meal("and cream", {}, "cream")
+		await _meal("and beetroot", {}, "beet")
+	if only.is_empty() or "_fresh" in only:
+		await _start_over()
+		await _meal("a fresh one, onion and beef", {onion = 2, meat = 1})
 	check("the crates are still full", k.get_node("Pantry").crates.all(func(c: Pantry.Crate) -> bool: return c.ids.all(func(i: int) -> bool: return k.thing(i) != null and k.thing(i).shelved)))
-	check("six bowls on the slate", slate.meals.reduce(func(n: int, m: Array) -> int: return n + int(m[1]), 0) == 6, slate.meals)
+	check("%d bowls on the slate" % served, slate.meals.reduce(func(n: int, m: Array) -> int: return n + int(m[1]), 0) == served, slate.meals)
 	check("not many more things than at the start", k.items.size() <= things + 5, [things, k.items.size()])
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
@@ -88,7 +94,9 @@ func crate(kind: String) -> Pantry.Crate:
 	return null
 
 
-func _meal(name_: String, what: Dictionary, pour: String, lines: int) -> void:
+func _meal(name_: String, what: Dictionary, pour := "", new := true) -> void:
+	served += 1
+	lines += int(new)
 	print("-- ", name_)
 	var pot := thing("pot")
 	for kind: String in what:

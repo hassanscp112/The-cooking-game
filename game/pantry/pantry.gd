@@ -10,7 +10,7 @@ extends Node3D
 ## The host decides when a new one comes up and tells everybody its number. A piece of the kitchen like the soup, see PARTS in core/kitchen.gd.
 
 const FIRST := 40000                         # numbers nobody else gives away, see Kitchen.new_id()
-const THINGS := 39900                        # and those of cruets, bowls and jars, one for each
+const THINGS := 39600                        # and those of cruets, bowls and jars, one for each
 const HALF := Vector3(0.165, 0.055, 0.137)   # half the outside of a crate
 const SMALL := Vector3(0.132, 0.044, 0.108)  # and of a small one on the rack
 const RISES := 0.45                          # seconds until the next one lies on top
