@@ -93,7 +93,7 @@ func take(it: Item) -> void:
 
 
 func _running() -> void:
-	await stand(-4.0, 1.9, Vector3(4.0, 1.6, 1.9))
+	await stand(-4.0, 1.5, Vector3(4.0, 1.6, 1.5))
 	f.walk = Vector2(0, -1)
 	var t := 0.0
 	while c.stride.v.length() < Stride.RUN * 0.9 and t < 1.0:
@@ -106,7 +106,7 @@ func _running() -> void:
 	f.walk = Vector2.ZERO
 	await wait(0.5)
 	check("and stops where you mean to", c.place.distance_to(at) < 0.32 and c.stride.v == Vector2.ZERO, c.place.distance_to(at))
-	await stand(-5.0, 1.9, Vector3(4.0, 1.6, 1.9))
+	await stand(-5.0, 1.5, Vector3(4.0, 1.6, 1.5))
 	f.walk = Vector2(0, -1)
 	f.sprint = true
 	await wait(0.8)
@@ -119,7 +119,7 @@ func _running() -> void:
 
 
 func _jumping() -> void:
-	await stand(-3.5, 1.9, Vector3(4.0, 1.6, 1.9))
+	await stand(-3.5, 1.5, Vector3(4.0, 1.6, 1.5))
 	f.hop = true
 	var top := 0.0
 	var t := 0.0
@@ -215,10 +215,10 @@ func _throwing() -> void:
 		check("the %s lands in the pot" % it.kind, by < pot.round_part(), [by, it.global_position, pot.global_position])
 	var o := thing("carrot", 2)
 	await take(o)
-	await stand(0, 1.6, Vector3(-3.0, 0.0, 3.0))
+	await stand(0, 1.6, Vector3(-1.8, 0.0, 5.0))
 	await click()
 	await wait(1.0)
-	check("on the ground where you aimed", Vector2(o.global_position.x + 3.0, o.global_position.z - 3.0).length() < 2.2 and o.global_position.y < 0.3, o.global_position)
+	check("on the ground where you aimed", Vector2(o.global_position.x + 1.8, o.global_position.z - 5.0).length() < 2.2 and o.global_position.y < 0.3, o.global_position)
 	await wait(3.5)
 	check("and it comes home", o.global_position.y > 0.9, o.global_position)
 
@@ -289,7 +289,7 @@ func _by_finger() -> void:
 	main.hud.touch = true
 	main.hud.cooking(true)
 	var s := main.hud.stick_at()
-	await stand(-5.0, 1.9, Vector3(4.0, 1.6, 1.9))
+	await stand(-5.0, 1.5, Vector3(4.0, 1.6, 1.5))
 	_finger(0, s, 1)
 	await _drag(0, s, s + Vector2(0, -main.hud.STICK), 0.1)
 	await wait(0.4)
