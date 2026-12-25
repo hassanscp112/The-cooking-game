@@ -130,7 +130,7 @@ def stump_top(file, wide=1.7, deep=1.0, dots=420):
         u, v = (X - ox) * math.cos(t) + (Y - oy) * math.sin(t), -(X - ox) * math.sin(t) + (Y - oy) * math.cos(t)
         c = mix(c, hexed('33241A'), .50 * (np.abs(v) < .0021) * (np.abs(u) < l))
     # where the mortar always stands: worn hollow and pale, old spice in the rim
-    mx, my = -.02, -.13
+    mx, my = .02, -.13
     d, t = np.hypot(X - mx, Y - my), np.arctan2(Y - my, X - mx)
     d = d + .004 * np.sin(t * 3 + 1) + .003 * np.sin(t * 7)
     c = mix(c, hexed('A48A62') * (.80 + .30 * g[..., None]), .62 * ss(.118, .100, d))
@@ -139,8 +139,8 @@ def stump_top(file, wide=1.7, deep=1.0, dots=420):
     c = mix(c, hexed('B79B6E'), .45 * np.exp(-((d - .124) / .006) ** 2) * (.5 - .5 * lit))
     c = mix(c, hexed('8A5A22'), .50 * ss(.02, .34, blots(X, Y, .045, 8)) * np.exp(-((d - .098) / .016) ** 2))
     # turmeric and beetroot, wiped, never quite gone
-    for ox, oy, rx, ry, t, col, k in ((-.235, -.19, .080, .028, .5, '9A6E20', .42), (-.30, -.09, .024, .018, 0, '9A6E20', .50), (.175, -.215, .062, .034, -.4, '5C2029', .40), (.265, -.155, .020, .016, 0, '5C2029', .50), (.30, -.235, .011, .010, 0, '5C2029', .55),
-                                   (-.46, .10, .085, .050, .9, '3B2A1A', .45), (.50, .12, .070, .055, 0, '3B2A1A', .40)):
+    for ox, oy, rx, ry, t, col, k in ((.235, -.19, .080, .028, -.5, '9A6E20', .42), (.30, -.09, .024, .018, 0, '9A6E20', .50), (-.175, -.215, .062, .034, .4, '5C2029', .40), (-.265, -.155, .020, .016, 0, '5C2029', .50), (-.30, -.235, .011, .010, 0, '5C2029', .55),
+                                   (.46, .10, .085, .050, -.9, '3B2A1A', .45), (-.50, .12, .070, .055, 0, '3B2A1A', .40)):
         u, v = (X - ox) * math.cos(t) + (Y - oy) * math.sin(t), -(X - ox) * math.sin(t) + (Y - oy) * math.cos(t)
         q = np.hypot(u / rx, v / ry) + .75 * blots(X, Y, .035, int(100 * abs(ox)))
         c = mix(c, hexed(col) * (.75 + .35 * g[..., None]), k * ss(1.15, .45, q))
@@ -157,7 +157,7 @@ def flat_mat(name, file, wide, deep):
     N, L = t.nodes.new, t.links.new
     im = N('ShaderNodeTexImage'); im.image = bpy.data.images.load(file); im.extension = 'EXTEND'
     co, mp = N('ShaderNodeTexCoord'), N('ShaderNodeMapping')
-    mp.inputs['Scale'].default_value = (1 / wide, 1 / deep, 1)
+    mp.inputs['Scale'].default_value = (1 / wide, -1 / deep, 1)      # painted with z growing towards the cook, like the shape: shapes.turn_round
     mp.inputs['Location'].default_value = (.5, .5, 0)
     L(co.outputs['Object'], mp.inputs[0]); L(mp.outputs[0], im.inputs[0])
     em = N('ShaderNodeEmission'); em.name = 'Emit'
@@ -298,11 +298,13 @@ def tell(obs, what):
     return a
 
 
-KINDS = ['bark', 'bark_thin', 'rind', 'stump_top', 'splinter', 'fungus', 'clay', 'clay_dark', 'pot_clay', 'linen', 'stone', 'straw', 'oak', 'pale', 'dark', 'ochre', 'iron', 'horn', 'rope', 'thatch', 'rod']
+KINDS = ['bark', 'bark_thin', 'rind', 'stump_top', 'splinter', 'fungus', 'clay', 'clay_dark', 'pot_clay', 'linen', 'stone', 'straw', 'oak', 'pale', 'dark', 'ochre', 'iron', 'horn', 'rope', 'thatch', 'rod', 'coil']
 
 
 def weather(c, X, H, Z, N, who, kind):
     """What the place does to the paint. X, H, Z: metres on the station; N: where the face looks (x, up, z)"""
+    turned = np.isin(who, (1, 3))                             # stump and hearth: in here z grows towards the cook, see shapes.turn_round
+    Z, N = np.where(turned, -Z, Z), np.where(turned[..., None], N * np.array([1, 1, -1]), N)
     is_ = lambda *k: np.isin(kind, [KINDS.index(q) for q in k])
     U = np.where(np.abs(N[..., 0]) > .6, Z, X)                # along the wall
     V = np.where(np.abs(N[..., 1]) > .7, Z, H)
@@ -352,7 +354,7 @@ def weather(c, X, H, Z, N, who, kind):
     out = np.where(m[..., None], mix(out, flour, .5 * ss(.0, .4, b1 + near - .5)), out)
     # --- the hearth: smoke on the side of the stove, wet hands and splashes in front
     a = station(3)
-    d = np.hypot(X + 1.16, Z - .06)
+    d = np.hypot(X + 1.16, Z + .06)
     clay = is_('clay', 'clay_dark')
     soot = ss(.50, .24, d + .10 * b1) * ss(.10, .55, H + .15 * b2) * (1 - .35 * ss(.27, .40, d))
     out = np.where((a & clay)[..., None], mix(out, hexed('17110D') * (.8 + .5 * grey(out))[..., None], .86 * soot), out)
@@ -362,6 +364,15 @@ def weather(c, X, H, Z, N, who, kind):
     out = np.where((a & clay)[..., None], mix(out, hexed('1A130E'), .55 * k), out)
     deep = a & (np.abs(X) < .60) & (H > .05) & (H < .58) & (Z < .40) & (Z > -.15)
     out = np.where(deep[..., None], out * (.30 + .70 * ss(.06, .40, Z))[..., None], out)
+    behind = a & (np.abs(X + .40) < .30) & (H > .06) & (H < .56) & (Z > -.485) & (Z < -.03)
+    out = np.where(behind[..., None], out * (.32 + .68 * ss(-.16, -.47, Z))[..., None], out)
+    m = is_('coil')                                           # sewn in rounds from straw, a dark stitch between them
+    r = np.hypot(X - shapes.TRAY[0], (H - shapes.TRAY[1]) * 1.015)
+    t = np.arctan2(H - shapes.TRAY[1], X - shapes.TRAY[0])
+    q = np.modf(r / .0225 + t / (2 * math.pi) + 3)[0]
+    f = mix(np.broadcast_to(hexed('6E5128'), c.shape), hexed('A98546'), ss(.0, .35, q) * ss(1., .65, q)) * (.80 + .20 * np.sign(np.sin(t * 27 + np.floor(r / .0225 + t / (2 * math.pi)) * 1.7)))[..., None]
+    f = np.where(((r > .118) & (r < .142))[..., None], f * hexed('A04A34') * 1.9, f)      # one round dyed red
+    out = np.where(m[..., None], f * (.75 + .5 * grey(lay('reed_thatch', U, V, .3)))[..., None], out)
     m = a & is_('pale')
     out = np.where(m[..., None], mix(out, hexed('3A291A'), .40 * ss(.1, .5, b1 + .4 * b2)), out)
     # --- the wagon: the dust of the road, and the shelves worn pale in front where crates slide
@@ -414,6 +425,7 @@ def main(tiles):
         'pot_clay': sm('pot_clay', 'mortar_plaster-broken', .8, (.62, .36, .24), .5, .6),
         'linen': sm('linen', 'cloth_linen', .25, (.62, .56, .46), .8, .6),
         'stone': sm('stone', 'stone_blocks-worn', .5, (.95, .90, .82), .6, .4),
+        'coil': sm('coil', 'reed_thatch', .3, (1, .8, .5), .5, .5),
         'straw': sm('straw', 'reed_thatch', .22, (1.15, .88, .50), .2, .5),
     }
     names = {m for p in parts for m in p.M}
@@ -496,14 +508,14 @@ def ground():
                 q = col[r.integers(len(col))]
                 self.over(np.broadcast_to(hexed(q) * r.uniform(.75, 1.1), (h, w, 3)), k * ((np.abs(u) < l) & (np.abs(v) < b)))
 
-        def done(self):
+        def done(self, turned=False):                         # turned: painted with z growing towards the cook, see shapes.turn_round
             i, j = self.n // 2, self.n % 2
-            sheet[i * h:(i + 1) * h, j * w:(j + 1) * w] = np.dstack([self.c, self.a * soft])
+            sheet[i * h:(i + 1) * h, j * w:(j + 1) * w] = np.dstack([self.c, self.a * soft])[::-1 if turned else 1]
     n1, n2 = blots(X, Z, .22, 61), blots(X, Z, .07, 62)
     b = Bit(0)                                                # the stump: chips and bark
     b.shade(box(-.66, .70, -.34, .32) + .05 * n1, .74, .34)
     b.crumbs(34, lambda r: (r.normal(.15, .55), r.choice([-.62, .60]) + r.normal(0, .12)), ['8A6A40', '6E5230', '9A7A4C'], (.022, .009), 5)
-    b.done()
+    b.done(True)
     b = Bit(1)                                                # the trough: flour, most of it under the open end and where the cook stands
     b.shade(box(-.62, .98, -.20, .20) + .06 * n1, .62, .42)
     for x, z in ((-.62, -.31), (-.65, .31), (.93, -.30), (.90, .31)):
@@ -515,12 +527,12 @@ def ground():
     b.over(fl, .66 * k)
     b.done()
     b = Bit(2)                                                # the hearth: ash and coals before the fire hole
-    b.shade(np.minimum(box(-.74, .74, -.44, .38), np.minimum(np.abs(np.hypot(X + 1.16, Z - .06) - .33) - .10, np.hypot(X - 1.02, Z + .03) - .28)) + .04 * n1, .72, .30)
-    ash = np.exp(-(((X + 1.14) / .22) ** 2 + ((Z - .50) / .20) ** 2)) + .45 * n1 + .25 * n2
+    b.shade(np.minimum(box(-.74, .74, -.44, .38), np.minimum(np.abs(np.hypot(X + 1.16, Z + .06) - .33) - .10, np.hypot(X - 1.02, Z - .03) - .28)) + .04 * n1, .72, .30)
+    ash = np.exp(-(((X + 1.14) / .22) ** 2 + ((Z - .38) / .20) ** 2)) + .45 * n1 + .25 * n2
     b.over(np.broadcast_to(hexed('5E574E'), (h, w, 3)) * (.6 + 1.2 * grey(earth))[..., None], .75 * ss(.35, .8, ash))
-    b.crumbs(20, lambda r: (r.normal(-1.12, .15), r.normal(.50, .10)), ['0E0A08', '17110D', '241A14'], (.016, .011), 7)
+    b.crumbs(20, lambda r: (r.normal(-1.12, .15), r.normal(.38, .10)), ['0E0A08', '17110D', '241A14'], (.016, .011), 7)
     b.crumbs(16, lambda r: (r.normal(-.36, .22), r.normal(.58, .07)), ['6E5230', '4E3A26'], (.024, .007), 8)
-    b.done()
+    b.done(True)
     b = Bit(3)                                                # the wagon: the ruts it came in by, straw from its roof
     b.shade(box(-.66, .66, -.28, .56) + .05 * n1, .60, .46)
     for z in (-.435, .73):

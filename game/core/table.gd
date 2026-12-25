@@ -14,6 +14,8 @@ var at := Vector2.ZERO
 var half := HALF
 var top := HIGH
 var turn := 0.0                  # round Y
+var more := Vector2.ZERO         # its shelves stand out so much further than its top: towards its -z, towards its +z
+var tall := 0.0                  # and so much higher
 var corner := 0.0                # so big are its round corners, 0: it has none
 var feet: Array[Rect2] = []      # what else of it feet can't walk through, in its own x and z
 
@@ -74,23 +76,34 @@ func out(q: Vector2) -> Vector2:
 	return at + q.rotated(-turn)
 
 
+## its corners, by its own middle and sides
+func low() -> Vector2:
+	return -half - Vector2(0, more.x)
+
+
+func high() -> Vector2:
+	return half + Vector2(0, more.y)
+
+
 ## how far away its edge is, 0 on it
 func gap(p: Vector2) -> float:
 	var q := mine(p)
-	return q.distance_to(_on(q, half, corner))
+	return q.distance_to(_on(q, low(), high(), corner))
 
 
 ## the nearest place on it, this far from its edge
 func nearest(p: Vector2, inside := 0.0) -> Vector2:
-	return out(_on(mine(p), (half - Vector2(inside, inside)).max(Vector2.ZERO), maxf(corner - inside, 0.0)))
+	var i := Vector2(minf(inside, half.x), minf(inside, half.y))
+	return out(_on(mine(p), low() + i, high() - i, maxf(corner - inside, 0.0)))
 
 
 ## the nearest place in a rectangle with round corners
-static func _on(q: Vector2, h: Vector2, r: float) -> Vector2:
-	var c := q.clamp(-h, h)
+static func _on(q: Vector2, a: Vector2, b: Vector2, r: float) -> Vector2:
+	var c := q.clamp(a, b)
 	if r > 0.0:
-		var mid := c.clamp(Vector2(r, r) - h, h - Vector2(r, r))
-		c = mid + (q - mid).limit_length(r) if absf(q.x) > h.x - r and absf(q.y) > h.y - r else c
+		var mid := c.clamp(a + Vector2(r, r), b - Vector2(r, r))
+		if mid.x != c.x and mid.y != c.y:
+			c = mid + (q - mid).limit_length(r)
 	return c
 
 
@@ -101,11 +114,12 @@ func keep(p: Vector3, inside := 0.0) -> Vector3:
 
 
 ## where feet end up that wanted to go here: outside, sliding along it
-func room_for(p: Vector2, more: float) -> Vector2:
-	var q := _off(mine(p), Rect2(-half, half * 2.0).grow(more))
+func room_for(p: Vector2, room: float) -> Vector2:
+	var was := mine(p)
+	var q := _off(was, Rect2(low(), high() - low()).grow(room))
 	for r in feet:                                           # the end of a trough, the shafts of a wagon: one may stand closer to them
-		q = _off(q, r.grow(more - 0.08))
-	return out(q) if q != mine(p) else p
+		q = _off(q, r.grow(room - 0.08))
+	return out(q) if q != was else p
 
 
 static func _off(q: Vector2, r: Rect2) -> Vector2:
