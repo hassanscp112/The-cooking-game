@@ -36,7 +36,6 @@ var _against := 0.0                      # how long you have been going the othe
 var _step := 0.007                       # the widest step from chop to chop
 var _phase := 0.0                        # of the chop: 0 up, 0.5 on the board
 var _went := false
-var _once := false                       # a click: one chop, and nothing is moved
 var _spun := 0.0
 var _cutting := 0                        # how many chops went through something since the last turn
 var _wobble := 0.0
@@ -319,8 +318,6 @@ func _place_all(dt: float) -> void:
 
 func hover(dt: float) -> Variant:
 	var food := f.over as Food
-	if _busy():
-		return super.hover(dt)
 	if food == null or _cuts() == null or f.hand().held == null:
 		return null
 	_pressed = false
@@ -338,7 +335,7 @@ func hover(dt: float) -> Variant:
 
 
 func _busy() -> bool:
-	return _once and _phase < 1.0
+	return false
 
 
 # ---------------------------------------------------------------- chopping
@@ -359,7 +356,6 @@ func begin(on: Item, at: Vector3) -> void:
 	var food := on as Food
 	_aim = at
 	_pressed = true
-	_once = false
 	_choose(food)
 	_pile = _gather(food)
 	_find_place(food)
@@ -391,26 +387,8 @@ func _start_pile() -> void:
 	_s = _lo if _dir > 0.0 else _hi
 
 
-## a short press: one chop, exactly there
-func click(on: Item, at: Vector3) -> void:
-	_aim = at
-	_pressed = false
-	_once = true
-	_choose(on as Food)
-	_pile = _gather(on as Food)
-	_find_place(on as Food)
-	for food in _pile:
-		f.cook.kitchen.claim(food)
-	_seat.clear()
-	_move = 9.0
-	_long = 0.0
-	_phase = 0.2
-	_went = false
-	_wobble = 0.0
-
-
 func help() -> Item:
-	if _once or _pile.is_empty():
+	if _pile.is_empty():
 		return null
 	var n := _blade.cross(Vector3.UP)
 	var best: Food = null
@@ -437,7 +415,7 @@ func low() -> float:
 
 
 func work_at() -> Vector3:
-	return Vector3(_mid.x, _floor + 0.02, _mid.z) if not _once else super.work_at()
+	return Vector3(_mid.x, _floor + 0.02, _mid.z)
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
@@ -466,9 +444,6 @@ func _run(dt: float) -> void:
 	if not is_instance_valid(_food) or not _food in _pile:
 		_food = _pile[0]
 	var n := _blade.cross(Vector3.UP)
-	if _once:
-		_rock(dt, n)
-		return
 	if _move < _long:                                           # the hand is still busy with the pile
 		_go_to(dt, n)
 		_reach(_floor + _pile_high() + WAIT, dt)
@@ -531,10 +506,10 @@ func _quarter() -> void:
 func _rock(dt: float, n: Vector3) -> void:
 	var before := _phase
 	var high := _pile_high()
-	if not _once and _phase < 0.12 and _rate < 0.02 and _spot != Vector3.INF and _flat(_at - _spot).length() < 0.0012:
+	if _phase < 0.12 and _rate < 0.02 and _spot != Vector3.INF and _flat(_at - _spot).length() < 0.0012:
 		_reach(_floor + high + HOP, dt)                          # nothing new to cut here: it waits
 		return
-	_phase += dt / QUICK * (0.55 if _once else 1.0)
+	_phase += dt / QUICK
 	var top := high + ROCK
 	_bite_top = _floor + high
 	_high = _floor + 0.0004 + top * (0.5 + 0.5 * cos(TAU * minf(_phase, 1.0)))
@@ -548,7 +523,7 @@ func _rock(dt: float, n: Vector3) -> void:
 		_knock()
 	if _phase >= 1.0:
 		_went = false
-		_phase = 1.0 if _once else fposmod(_phase, 1.0)
+		_phase = fposmod(_phase, 1.0)
 
 
 func _go_through(prey: Array[Food], n: Vector3) -> void:
@@ -601,7 +576,7 @@ func _knock() -> void:
 
 ## the heel goes up, the tip stays near the board
 func _pose() -> Transform3D:
-	if _once or not _pressed:
+	if not _pressed:
 		return super._pose()
 	var knife := f.hand().held
 	var e: Array = _cuts().edge_of(knife)
@@ -617,7 +592,7 @@ func _pose() -> Transform3D:
 
 
 func busy() -> bool:
-	return _once and _phase < 1.0
+	return false
 
 
 func end(_moved: float, _seconds: float) -> void:

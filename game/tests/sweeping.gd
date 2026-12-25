@@ -20,7 +20,7 @@ func _ready() -> void:
 	heap = k.get_node("Cuts").heap
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
-	for t: Callable in [_chop_sweep_tip, _click_does_it, _in_one_go, _empty_hand, _whole_board, _beef, _walking_off, _lay_down, _along_the_back, _by_finger, _squashed, _smaller]:
+	for t: Callable in [_chop_sweep_tip, _click_does_it, _in_one_go, _empty_hand, _whole_board, _beef, _walking_off, _lay_down, _along_the_back, _by_finger, _squashed, _smaller, _click_on_heap]:
 		if only and String(t.get_method()) not in only:
 			continue
 		await t.call()
@@ -459,6 +459,31 @@ func _smaller() -> void:
 	await click(pot.global_position + Vector3(0, 0.14, 0))
 	await wait(2.0)
 	check("and one click tips it into the pot", inside(all, pot) >= up, inside(all, pot))
+
+
+## a click beside the chopped heap or right on it takes all of it, wherever it is
+func _click_on_heap() -> void:
+	for off: float in [0.0, 0.05, 0.10, 0.14]:
+		var c := thing("carrot") as Food
+		await click(thing("knife").global_position)
+		await wait(0.8)
+		await look(c.global_transform * Vector3(0, 0.02, -0.09))
+		f.grip = true
+		await wait(0.3)
+		await swipe(-0.62, 2.4)
+		for i in 12:
+			await swipe(0.25 * (-1 if i % 2 else 1), 0.5)
+		f.grip = false
+		await wait(0.8)
+		var all: Array = slices(c.id) + [c]
+		var m: Vector3 = all.reduce(func(sum: Vector3, o: Food) -> Vector3: return sum + o.global_position, Vector3.ZERO) / all.size()
+		await click(m + Vector3(off, 0, 0))
+		await wait(1.5)
+		var up := all.filter(func(o: Food) -> bool: return o.inside == thing("knife")).size()
+		check("a click %d cm beside the middle of the heap takes it" % roundi(off * 100), up >= all.size() * 0.8, "%d of %d" % [up, all.size()])
+		k.release(f.hand())
+		k.tidy()
+		await wait(1.0)
 
 
 func _spread(all: Array) -> float:
