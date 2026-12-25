@@ -4,7 +4,7 @@ extends Node
 ## Fingers: phone (show the buttons), touch K X Y, slide K X Y S, lift_finger K
 ## Commands: start, title, wait S, on NAME [S] [x y z] (look at a thing), to X Y Z [S] (look at a place), down, up, click,
 ##           drag X Y S (movement while a job runs), circle TURNS S, yaw A, pitch A, walk X Y S, sprint 0/1, hop, friend [S], where WORD, go X Z (stand there),
-##           shot NAME, cam X Y Z TX TY TZ FOV, mycam, say, only KIND.., bring KIND.., season NAME GRAMS, faces WORD
+##           fill THING WHAT GRAMS [X Z], shot NAME, cam X Y Z TX TY TZ FOV, mycam, say, only KIND.., bring KIND.., season NAME GRAMS, faces WORD
 
 var main: Main
 var out := ""
@@ -69,6 +69,8 @@ func _report() -> void:
 
 
 func thing(n: String) -> Item:
+	if n.is_valid_int():                                     # its number
+		return main.kitchen.thing(int(n))
 	var k := int(n.get_slice("#", 1)) if "#" in n else 0
 	for it in main.kitchen.items:
 		if it.kind == n.get_slice("#", 0):
@@ -233,13 +235,24 @@ func _do(c: String) -> void:
 		"swap":                                             # the other hand leads
 			f.swap = true
 			await get_tree().process_frame
-		"hands":                                            # what is in the right and the left one, who leads, and what pressing would do
+		"both":                                             # what is in the right and the left one, who leads, and what pressing would do
 			print("HANDS right %s left %s leads %s job %s over %s" % (main.kitchen.my_cook().hands.map(func(h: Hand) -> String: return h.held.kind if h.held else "-")
 				+ [["right", "left"][f.lead], f.job, f.over.kind if f.over else "-"]))
 		"lift_finger":
 			_finger(int(w[1]), _fingers[int(w[1])], -1)
 		"fov":
 			main.kitchen.my_cook().camera.fov = float(w[1])
+		"batch":
+			var b: Batch = main.kitchen.get_node("Bakery").batch(thing("trough"))
+			print("BATCH one %.2f off %.2f middle %.3v flour %.0f water %.0f high %.3f" % [b.one, b.off, b.middle(), b.flour(), b.water(), b.highest()])
+		"fill" when "=" not in c:                                             # fill trough flour 500 [x z]: it falls in there
+			var v := thing(w[1])
+			var at := v.global_transform * Vector3(float(w[4]) if w.size() > 5 else 0.0, 0.05, float(w[5]) if w.size() > 5 else 0.0)
+			main.kitchen.get_node("Bakery").pour_in(v, {w[2]: float(w[3])}, 20.0, at)
+		"doughs":                                           # what is in every dough
+			for it in main.kitchen.items:
+				if it is Dough:
+					print("DOUGH %d at %.2v g %.0f r %.3f tall %.3f kneaded %.2f tense %.2f puff %.2f wet %.2f floury %.2f cover %d mix %s loose %s" % [it.id, it.global_position, it.grams(), it.radius, it.tall, it.kneaded, it.tense, it.puff, it.wet(), it.floury, it.cover, it.mix, it.loose])
 		"go":
 			var me := main.kitchen.my_cook()
 			me.place = Vector2(float(w[1]), float(w[2]))
@@ -357,6 +370,43 @@ func _do(c: String) -> void:
 					mq.coals.step(0.1)
 					mq.coals.step(0.15)
 					mq._cook(0.25)
+		"spit":                                             # spit SPEED [ANGLE [tower]]: it turns so fast, radians a second
+			var sp: Turner = main.kitchen.get_node("Tower" if w.size() > 3 else "Spit")
+			sp.speed = float(w[1])
+			sp._runs = Turner.RUNS
+			if w.size() > 2:
+				sp.angle = float(w[2])
+		"roll":                                             # roll WHICH red|chicken|empty [S]: this roll of shawarma is new, and has turned over the fire for S seconds
+			main.kitchen.get_node("Shawarma").fresh_roll(int(w[1]), ["red", "chicken"].find(w[2]), float(w[3]) if w.size() > 3 else 61.0)
+		"panful":                                           # panful WHICH GRAMS [chicken]: so much shaved meat lies in the pan of this roll already
+			var full: Shawarma.Seat = main.kitchen.get_node("Shawarma").seats[int(w[1])]
+			for i in 400:
+				if full.pile.grams >= float(w[2]):
+					break
+				var lo := fmod(i * 0.618034 + 0.3, 1.0)
+				full.pile.add(PackedFloat32Array([Shawarma._breaks_at(lo), 0.020 + 0.012 * fmod(lo * 5.0, 1.0), 0.6, 0.55 + 0.45 * fmod(lo * 9.0, 1.0), float(w.size() > 3), 0.12 * fmod(lo * 3.0, 1.0), 0.0, lo]),
+						(fmod(lo * 11.0, 1.0) - 0.5) * 0.40, (fmod(lo * 7.0, 1.0) - 0.5) * 0.08)
+			main.kitchen.get_node("Shawarma")._show_pile(full)
+		"stuffed" when w[1].is_valid_float():                                          # stuffed X Y Z YAW HANDFULS [chicken]: a flatbread lies there with shaved meat in it
+			var sw: Shawarma = main.kitchen.get_node("Shawarma")
+			var br: Flatbread = main.kitchen.make("flatbread", main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, float(w[4])), Vector3(float(w[1]), float(w[2]), float(w[3]))))
+			for i in int(w[5]):
+				var much := StripPile.new(Shawarma.PAN)
+				for k in 60:
+					if much.grams < Shavings.HANDFUL:
+						var lo := fmod((k + i * 37) * 0.618034 + 0.3, 1.0)
+						much.add(PackedFloat32Array([Shawarma._breaks_at(lo), 0.020 + 0.012 * fmod(lo * 5.0, 1.0), 0.6, 0.55 + 0.45 * fmod(lo * 9.0, 1.0), float(w.size() > 6), 0.12 * fmod(lo * 3.0, 1.0), 0.0, lo]), 0, 0)
+				sw.fill(sw._handful(main.kitchen.new_id(), br.global_transform, Shavings.pack_strips(much.strips)), br)
+			print("STUFFED %d with %.0f g, %d pieces, %.3f high, all %s" % [br.id, Bundle.grams_in(br), sw._bundles[br.id].pile.strips.size(), sw.high_in(br), br.full()])
+		"shaved":                                           # shaved: both rolls of shawarma, their pans and all handfuls in one line each
+			for st: Shawarma.Seat in main.kitchen.get_node("Shawarma").seats:
+				print("SHAVED %d slices %d cuts %d grams %d pan %d pieces %d angle %.2f" % [st.number, st.roll.kinds.size(), st.roll.cuts, st.roll.grams(), st.pile.grams, st.pile.strips.size(), st.angle()])
+			for it in main.kitchen.items:
+				if it is Shavings:
+					print("HANDFUL %d grams %d pieces %d at %.2f %.2f %.2f" % [it.id, it.grams(), it.pile.strips.size(), it.global_position.x, it.global_position.y, it.global_position.z])
+				if it is Flatbread and it.filling:
+					var bu: Bundle = main.kitchen.get_node("Shawarma")._bundles.get(it.id)
+					print("WRAP %d grams %d pieces %d shut %.2f high %.3f" % [it.id, Bundle.grams_in(it), bu.pile.strips.size() if bu else -1, it.roll.w, it.roll.z])
 		"coals":                                            # coals settled|full|empty: the manqal as after ten minutes, or filled but cold
 			var co: Coals = main.kitchen.get_node("Manqal").coals
 			if w[1] == "empty":
@@ -409,6 +459,11 @@ func _do(c: String) -> void:
 		"frames":                                           # frames 1, frames 0: every frame from here to there as jpg (run with --fixed-fps 24)
 			_film = w[1] == "1"
 			RenderingServer.render_loop_enabled = _film
+		"film":                                             # film 1, film 0: every frame from here to there as jpg (run with --fixed-fps 24). Only film: every frame is drawn from here on, for --write-movie
+			_film = w.size() > 1 and w[1] == "1"
+			RenderingServer.render_loop_enabled = _film or w.size() < 2
+			if w.size() < 2:
+				print("FILM from picture ", Engine.get_process_frames())
 		"trace":                                            # trace FILE: writes down every frame from here on (hand, left hand, view), for tests/smooth.py
 			_trace = FileAccess.open(out.path_join(w[1]), FileAccess.WRITE)
 		"mark":
@@ -650,6 +705,26 @@ func _do(c: String) -> void:
 		"burn":                                             # burn S: the fire is that much later
 			for i in int(float(w[1]) * 4.0):
 				main.kitchen.get_node("Fire").camp.burn(0.25)
+		"bread":                                            # bread ID wrap L W T SHUT | bread ID flat | bread ID eaten SHARE | bread ID soak X Y Z G
+			var b := thing(w[1]) as Flatbread
+			match w[2]:
+				"wrap": b.wrap(float(w[3]), float(w[4]), float(w[5]), float(w[6]))
+				"flat": b.flat()
+				"hang": _hang_up(b)
+				"fill": b.put_in({place = Vector3(float(w[3]), 0.0, float(w[4])), length = float(w[5]), width = float(w[6]), thick = float(w[7]), turn = 0.0, grams = 90.0, bites = [], own = PackedByteArray(), by = "play"})
+				"marks":                                         # does the bread know where the picture has its points?
+					for i in 9:
+						for j in 9:
+							var q := Vector2((i - 4) / 4.2 * 0.125, (j - 4) / 4.2 * 0.165)
+							if q.length() < b._rim_at(q) * 0.97:
+								var m := MeshInstance3D.new()
+								m.mesh = BoxMesh.new()
+								m.mesh.size = Vector3(0.004, 0.004, 0.004)
+								b.add_child(m)
+								m.transform = b.over_it(Vector3(q.x, 0.001, q.y))
+				"eaten": b.eaten_to(float(w[3]))
+				"soak": b.soak(b.global_position + Vector3(float(w[3]), float(w[4]), float(w[5])), float(w[6]), Color(0.42, 0.10, 0.03))
+				"make": print("BREAD ", main.kitchen.make("flatbread", main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, float(w[6]) if w.size() > 6 else 0.0), Vector3(float(w[3]), float(w[4]), float(w[5])))).id)
 		"open":                                             # open NAME DX DY DZ D X Z: cut it there and lay the piece down at X Z, its cut face up
 			var fd: Food = thing(w[1])
 			var cu := main.kitchen.get_node("Cuts")
@@ -796,7 +871,7 @@ func _do(c: String) -> void:
 		"face":                                             # face [S]: look at the first traveler
 			var t: Traveler = main.kitchen.get_node("Guests").who.values()[0]
 			await _look(func() -> Vector3: return t.global_transform * t.puppet.joint("head"), float(w[1]) if w.size() > 1 else 0.3)
-		"beside":                                           # beside M [SIDE]: stand so far before the first traveler's hands
+		"before":                                           # before M [SIDE]: stand so far before the first traveler's hands
 			var g: Guests = main.kitchen.get_node("Guests")
 			var t: Traveler = g.who.values()[0]
 			var to := g.wants_at(t)
@@ -907,3 +982,16 @@ func _look(at: Callable, secs: float) -> void:
 		var e := smoothstep(0.0, 1.0, minf(1.0, t / secs))
 		c.yaw = lerp_angle(yaw, c.yaw, e)
 		c.pitch = lerpf(pitch, c.pitch, e)
+
+
+## a bread over a skewer that nobody sees, for a while
+func _hang_up(b: Flatbread) -> void:
+	b.freeze = true
+	var there := b.global_transform
+	for i in 900:
+		if not is_instance_valid(b):
+			return
+		b.global_transform = there
+		b.hang(Vector3(0, 0, -0.1), Vector3(0, 0, 0.1), 0.014)
+		await get_tree().process_frame
+	b.freeze = false

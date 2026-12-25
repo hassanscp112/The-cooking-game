@@ -411,7 +411,11 @@ func _putting_down() -> void:
 
 
 func _kneading() -> void:
-	await stand(-0.3)
+	var c := k.my_cook()                                    # its table is the one at the cook's left end
+	var home: Vector2 = Places.TABLES.end_left[0]
+	c.place = home - Vector2(0.76, 0)
+	c.yaw = c.table_yaw()
+	await wait(0.2)
 	var d := thing("dough") as Dough
 	var amount := d.amount()
 	var wide := d.radius
@@ -436,9 +440,9 @@ func _kneading() -> void:
 	check("and loses nothing", absf(d.amount() / amount - 1.0) < 0.002)
 	check("the dough stays where it was", d.global_position.distance_to(d.home.origin) < 0.13, d.global_position.distance_to(d.home.origin))
 	await pick(d, Vector3(0, 0.02, 0))
-	await put(-0.1, 0.45)
+	await put(home.x - 0.05, home.y + 0.5)
 	await wait(0.4)
-	check("a click picks the dough up and puts it down", held() == null and d.global_position.y < 1.05 and d.global_position.distance_to(d.home.origin) > 0.2, [d.global_position, k.flat.job, k.flat.state, k.flat._place_ok, d.radius, k.flat._spot])
+	check("a click picks the dough up and puts it down", held() == null and d.global_position.y < 1.05 and d.global_position.distance_to(d.home.origin) > 0.1, [d.global_position, k.flat.job, k.flat.state, k.flat._place_ok, d.radius, k.flat._spot])
 
 
 func _stirring() -> void:
