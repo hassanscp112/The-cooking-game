@@ -7,6 +7,7 @@ Travelers come down the road, lay a slip with a wish on the counter, eat what a 
 | `worth.gd` | **every number**: prices, how many come and when, salt limits, what everything costs that travelers bring |
 | `wishes.gd` | every wish: its words, what it wants, from which day on, who says it |
 | `judge.gd` | the two questions (is it good? is it what I asked for?) and every answer |
+| `kids.gd` | children: their wishes, their drawings, what they don't like, their answers, what they pay |
 | `meal.gd` | what a dish is called and when two are the same one |
 | `evening.gd` | who comes when, slips, pay, pages, the end of the day, begin and save. The host decides, `_all` tells everybody |
 | `purse.gd` | coins and the jar. `papers.gd`, `paper.gd`: slips and the one before your eyes |
@@ -23,21 +24,45 @@ var makes := ["burger"]                     # words its eats() gives as "what"
 var dishes := {burger = {coins = 8, word = "a burger", names = ["Stack", "Bun"], wishes = {
 	smash = {say = "Something flat that was round before."},
 	high = {say = "As high as it goes.", want = {what = ["burger"], least = 4}, from = 3}}}}
-var gift := {id = "burger", price = 60, look = "Crate", say = "An iron plate. I sat on it.", stands = Vector3(1.1, 1.0, -0.4), makes = ["burger"]}
+var gift := {id = "burger", price = 130, look = "Crate", say = "An iron plate. I sat on it.", stands = Vector3(1.1, 1.0, -0.4), makes = ["burger"]}
 ```
 
 - `after = "pan"` or `after = ["pan", "manqal"]`: nobody brings it before the cart has those. `parts = ["Spit", "Shawarma"]` if it is more than the folder it stands in.
 - `foods = ["marinated_beef"]`: what lies in the pantry from then on. A new crate in the pantry has to come with somebody, or an empty cart never gets it; `rules.tscn` says which one was forgotten.
 - A new food that is meat, an egg, something green ... also belongs in `Judge.GROUPS`, or nobody who asks for meat counts it.
-- `id` is its word in the save: never change one that is out there. `look` is one of the bundles in `art/gifts.json`.
+- `id` is its word in the save: never change one that is out there. Nobody shall bring it any more: `gone = true`, and the line stays. `look` is one of the bundles in `art/gifts.json`.
 - A piece of the kitchen that wants to be remembered with a new version of the game has `keep()` and `kept(what)`.
 - Things have fixed numbers here: 39600 the jar, 39601 to 39639 what comes out of crates, 39640 and 39641 the bundles.
+
+## The rail
+Slips stand in a wooden rail along the counter's front edge, up to ten (`SPOTS`: the first five far apart, the others fill the gaps; when all are taken `_free_spot()` is -1 and nobody else may come).
+- `whose(place)`: whose slip a place on the counter is in front of, the nearest one wins. Whoever has eaten doesn't count.
+- With food in the hand that slip comes up a little (`Papers.offered`) and is before your eyes. Pointing at a slip itself, though it is out of reach, puts the food down before it (`goes_to`, asked by `kitchen.goes_to()`).
+- `kitchen.strips`: hands put nothing down in the rail.
+
+## The pot over the campfire
+
+Whatever hangs over the fire is for everybody (`side_pot.gd`). Each traveler takes one cup of it, on the way from the counter or while it waits on its log, and sits down with it. Good: 2 coins on top of its own order (`Worth.SIDE`, a child half). Not good: none, the rest goes into the fire, and the steam over the pot draws what was wrong. **What it thinks of its own order never changes because of it.**
+
+- "Good" is only the second question of `Judge`, is it delicious. Too hot doesn't count, it cools in the cup, and neither does "fallen to pieces".
+- Nobody goes while a cook is at the pot or left it less than 7 seconds ago, when something in it is raw, when it is only water, or to something its slip says it doesn't want. Who didn't like it tries again when a cook has changed the soup. Who liked it has had its cup.
+- Two at most stand there. Children stay on the log and drink from their parent's cup. How all of that moves is `../travelers/cup.gd`; the host tastes and takes out what is in the cup (`SIDE_CUP`).
+- On the slip a little cup steams, or it is poured out (`slips[n].side`).
+- A quarter of an hour over a good fire boils away a third of it, so what was salted strongly in the morning is too salty in the evening. Water helps.
 
 ## Somebody comes back for a dish
 A page of the notebook that can be cooked here today may be ordered again: by the kind of traveler who loved it, from the next day on, and more seldom by others who heard of it (`_known` in `wishes.gd`; `COMES_BACK`, `HAS_HEARD`, `NOT_AGAIN`). Only one at a time, all others stay loose words.
 - `slips[n].page_asked` is the page's key on every device, `e.remembers(n)` its dish. The slip draws it (`Paper._remember`), and the book on the cart's column hangs open there.
 - `Meal.rough(dish)` is all that is ever shown of it: what went in, one to three pictures for a bit, some or a lot. No steps, no grams, nothing to tick off.
 - `Meal.near(dish, that one)` judges it: cooked the same way, with what it was mostly made of. The little things may be others, and something new in it is fine.
+
+## Children
+Somebody big may bring a child or two (`travelers/`; its kind begins with `kid_`). A child has its own slip, food and coins like everybody, but:
+- Its wishes are lines of `Kids.ALL`, nobody else has them, and it never gets a grown-up's line, a dish out of the notebook or two wishes at once. `say` is written with a finger, `draws` is only a drawing (`kid_drawings.png`, made by `tools/art/kid_drawings.py`; a new one goes to the end of `Kids.DRAWS` and of that script's `ALL`).
+- `same = true`: the same as the big one. That is the dish the big one has had and liked, and before that whatever would be right for it (`Evening._means`). No child copies a wish for something sour or spicy.
+- `Kids.MINDS`: nothing spicy or bitter, no big pieces in a bowl. `Kids.LOVES`: sweet is right whatever it asked for. `Kids.FINE`: mush is fine.
+- It pays half (`Kids.PAYS`), rounded up, and its first love for a dish makes a page like anybody's.
+- `Evening.may_bring()` says how many children fit just now. Who rests (`state` "resting") has eaten and waits for its family: no new wish for that one.
 
 ## The save
 Written every morning, every two minutes and when somebody leaves. It has two halves: the cart (day, coins, what was bought, pages) works with every version; the table exactly as it was only counts for the same version. **Raise `config/version` with every version that players get**, or an old table is read by a new game.
@@ -53,4 +78,4 @@ Nothing here may look like a cross: ropes side by side, plain discs for wheels, 
 	godot --headless --fixed-fps 60 res://evening/tests/gifts.tscn      # bundles from the road to their place
 	evening/tests/friends.sh                                            # four cooks at one cart with real hands, compared at the end
 	xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 30 res://evening/tests/film.tscn -- OUT_DIR
-	    # also film_gifts, film_cozy, film_lantern, film_phone, film_papers, film_again, film_back; film_cost says what all of it costs a phone
+	    # also film_gifts, film_cozy, film_lantern, film_phone, film_papers, film_kids, film_again, film_back; film_cost says what all of it costs a phone

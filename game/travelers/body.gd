@@ -79,6 +79,19 @@ var _sit_way := 0.0                        # direction: 1 down, -1 up
 var _sit_time := 1.5
 var _drop := Soft.new(0.0, 2.2, 0.35)      # the last bit it falls onto the seat
 
+# a small one: the log is too high for its legs, and so is the counter
+const NEARER := 0.17                       # hanging at an edge it is so much nearer to it, metres
+var dangles := false                       # they hang down from its seat, and swing
+var swings := 1.0                          # so wildly, 0 not at all
+var climb := 0.0                           # pulls itself up so high, metres; 0 lets go again
+var raised := 0.0                          # so high it is now
+var led := Callable()                      # how fast it has to go to stay beside somebody, instead of its own pace
+var _top := 0.3
+var _falls := 0.0
+var _kicks := 0.0
+var _swinging := 1.0
+var _swung := 0.0
+
 # kneeling
 const KNEE := 0.070                        # a knee joint above the ground it kneels on
 const TUCKED := -1.25                      # a foot behind it stands on its toes, radians
@@ -206,8 +219,10 @@ func _travel(dt: float) -> void:
 	if _way:
 		var left := left_to_go()
 		var top_speed := pace * lerpf(1.0, hurry, smoothstep(1.5, 5.0, left))
+		if led.is_valid():
+			top_speed = led.call()
 		var want := minf(top_speed, sqrt(maxf(0.0, 2.0 * 1.6 * left)) + 0.05)
-		speed = move_toward(speed, want, dt * (3.2 if want > speed else 4.0))
+		speed = move_toward(speed, want, dt * (3.2 if want > speed else 4.0) * (2.0 if led.is_valid() else 1.0))
 		# somebody who starts off in another direction turns first
 		var off := absf(angle_difference(yaw, _heading(_gone + 0.25)))
 		if off > 0.9 and _gone < 0.3:
@@ -268,7 +283,7 @@ func _walk_feet(dt: float) -> void:
 			_sole[s] = _from[s].lerp(to, e)
 			_sole[s].y = 0.0
 			_sole_yaw[s] = lerp_angle(_from_yaw[s], a - Puppet.SIGN[s] * OUT * 0.8, e)
-			_lift[s] = (0.085 * sin(PI * pow(t, 0.8)) + (0.02 + 0.05 * smoothstep(1.2, 2.4, speed)) * sin(PI * t) * sin(PI * t)) * firm
+			_lift[s] = (0.085 * sin(PI * pow(t, 0.8)) + (0.02 + 0.05 * smoothstep(1.2, 2.4, speed)) * sin(PI * t) * sin(PI * t)) * firm * minf(1.0, 0.35 + 0.65 * legs)
 			var want := lerpf(-0.80, -0.25, smoothstep(0.0, 0.45, t)) if t < 0.45 else lerpf(-0.25, 0.30, smoothstep(0.45, 0.95, t))
 			_pitch[s] = lerpf(_pitch[s], want * firm, 1.0 - exp(-24.0 * dt))
 			_toes[s] = maxf(0.0, -_pitch[s]) * (1.0 - smoothstep(0.0, 0.5, t))
@@ -284,7 +299,7 @@ func _stand_feet(dt: float) -> void:
 			_sole[s] = _from[s].lerp(_home(s, aim), e)
 			_sole[s].y = 0.0
 			_sole_yaw[s] = lerp_angle(_from_yaw[s], aim - Puppet.SIGN[s] * OUT, e)
-			_lift[s] = 0.055 * sin(PI * t)
+			_lift[s] = 0.055 * sin(PI * t) * minf(1.0, 0.35 + 0.65 * legs)
 			_pitch[s] = -0.42 * sin(PI * pow(t, 0.6)) * (1.0 - t)
 			_toes[s] = maxf(0.0, -_pitch[s]) * 0.7
 			if t >= 1.0:
@@ -312,7 +327,7 @@ func _stand_feet(dt: float) -> void:
 
 ## both feet off the ground
 func jump(high: float) -> void:
-	if _jump < 0.0 and _way == null and sitting == 0.0:
+	if _jump < 0.0 and _way == null and sitting == 0.0 and raised == 0.0:
 		_jump = 0.0
 		_jump_high = high
 
@@ -331,7 +346,7 @@ func _fly(dt: float) -> void:
 
 ## a small step in place, for somebody who can't stand still
 func shuffle(s: int) -> void:
-	if _step[0] < 0.0 and _step[1] < 0.0 and _way == null and not is_down():
+	if _step[0] < 0.0 and _step[1] < 0.0 and _way == null and not is_down() and raised == 0.0:
 		_from[s] = _sole[s]
 		_from_yaw[s] = _sole_yaw[s]
 		_step[s] = 0.0
@@ -432,12 +447,56 @@ func _kneeling_feet() -> void:
 		puppet.toe[s] = lerpf(puppet.toe[s], -TUCKED * 0.92, e)
 
 
+# ------------------------------------------------------------ legs in the air
+
+## up at an edge, by its arms: quickly at first; and down again it simply falls
+func _climb(dt: float) -> void:
+	if climb > 0.0:
+		_top = climb
+	if raised < climb:
+		raised = minf(climb, raised + dt * (0.25 + (climb - raised) * 8.0))
+		_falls = 0.0
+		_kicks = 1.0
+	elif raised > climb:
+		_falls += 9.0 * dt
+		raised = maxf(climb, raised - _falls * dt)
+		if raised == 0.0:
+			_falls = 0.0
+			_sway.speed = Vector3(0, -0.9, 0)                            # into its knees
+			for s in 2:
+				_sole[s] = _home(s, yaw)
+				stepped.emit(s, 0.8)
+	_kicks = move_toward(_kicks, 0.35, dt * 0.7)
+
+
+## The ankles of legs that don't reach the ground. `sits`: from the knees, over the edge of its seat; or straight down, kicking
+func _in_the_air(hip: Vector3, turn: Basis, much: float, sits: bool) -> void:
+	for s in 2:
+		var side: String = Puppet.SIDES[s]
+		var knee: Vector3 = puppet.rest[puppet.at["knee_" + side]]
+		var from: Vector3 = hip + turn * (puppet.rest[puppet.at["thigh_" + side]] - puppet.rest[puppet.at.hips])
+		var thigh := knee.distance_to(puppet.rest[puppet.at["thigh_" + side]])
+		var shin := knee.distance_to(puppet.rest[puppet.at["foot_" + side]])
+		var a := 0.0
+		var to := from
+		if sits:
+			a = 0.34 + _swinging * (0.36 * sin(_swung + PI * s) + 0.08 * sin(_swung * 0.31))      # only forward: behind them is the log
+			to += Vector3(Puppet.SIGN[s] * 0.012, -0.10 * thigh, -0.985 * thigh) + Vector3(0, -cos(a), -sin(a)) * shin
+		else:
+			a = -0.22 + _kicks * 0.55 * sin(_t * 15.0 + PI * s)
+			to += Vector3(0, -cos(a), -sin(a)) * (thigh + shin) * 0.95
+		var b := Basis(Vector3.RIGHT, a - 0.45)
+		puppet.foot[s] = Transform3D(puppet.foot[s].basis.orthonormalized().slerp(b, much), puppet.foot[s].origin.lerp(to, much))
+		puppet.toe[s] = lerpf(puppet.toe[s], 0.0, much)
+
+
 # ------------------------------------------------------------ everything together
 
 func frame(dt: float) -> void:
 	_t += dt
 	_travel(dt)
-	position = Vector3(spot.x, _high, spot.z)
+	_climb(dt)
+	position = Vector3(spot.x, _high, spot.z) + dir(yaw) * NEARER * smoothstep(0.35, 0.95, raised / _top)
 	rotation = Vector3(0, yaw, 0)
 	if _way:
 		_walk_feet(dt)
@@ -475,11 +534,20 @@ func frame(dt: float) -> void:
 		var low := Vector3(h.x * 0.4, seat + bottom, behind)
 		hip = Vector3(lerpf(hip.x, low.x, e), lerpf(hip.y, low.y, down) + _drop.follow(0.0, dt), lerpf(hip.z, low.z, smoothstep(0.0, 0.85, sitting)))
 		bend = 0.85 * sin(PI * clampf(sitting * 1.05, 0.0, 1.0)) * (1.0 - 0.25 * sitting)
+		if dangles:                                                  # hops up backwards
+			hip.y = lerpf(hip_rest.y + h.y, low.y, smoothstep(0.0, 0.7, sitting)) + 0.09 * sin(PI * sitting) + float(_drop.now) * 0.5
+			bend *= 0.35
 	if kneeling > 0.0:
 		hip.y = lerpf(hip.y, float(_on_knees(0)[0]) + h.y * 0.4, smoothstep(0.10, 0.75, kneeling))
 		bend += 0.30 * sin(PI * kneeling)
 	var turn := Basis.from_euler(Vector3(-0.05 * firm - 0.45 * bend + 0.12 * e, 0.11 * cos(ph) * firm, 0.045 * sin(ph - 0.38) * firm))
-	hip.y = minf(hip.y, _highest(hip, turn))
+	hip.y += raised
+	var hangs := maxf(smoothstep(0.10, 0.40, sitting) if dangles else 0.0, smoothstep(0.0, 0.08, raised))
+	hip.y = lerpf(minf(hip.y, _highest(hip, turn)), hip.y, hangs)
+	if hangs > 0.0:
+		_swinging = move_toward(_swinging, swings, dt * 1.5)
+		_swung += dt * (2.2 + 2.6 * _swinging)
+		_in_the_air(hip, turn, hangs, raised <= 0.0)
 	puppet.hips = Transform3D(turn, hip)
 
 	# back and shoulders
@@ -488,7 +556,7 @@ func frame(dt: float) -> void:
 	var b: Vector3 = _back.follow(want, dt) if dt > 0.0 else want
 	puppet.back = b + Vector3(0.014 * air - 0.55 * bend, 0, 0)
 	var sh: Vector2 = _shrug.follow(shrug, dt)
-	puppet.shrug = [sh.x + 0.005 * air, sh.y + 0.005 * air]
+	puppet.shrug = [sh.x * puppet.small + 0.005 * air, sh.y * puppet.small + 0.005 * air]
 
 	# head
 	var gaze := Vector3(-0.10 * tired - 0.05 * firm, 0, 0)
@@ -569,11 +637,11 @@ func hang(s: int) -> Transform3D:
 func on_thigh(s: int) -> Transform3D:
 	var k: float = Puppet.SIGN[s]
 	var p := puppet.joint("thigh_" + Puppet.SIDES[s]).lerp(puppet.joint("knee_" + Puppet.SIDES[s]), 0.45)
-	return grip(s, p + Vector3(k * 0.02, 0.09, -lap * 0.95), Vector3(-k * 0.25, -1.0, -0.15), Vector3(0, -0.15, 1))
+	return grip(s, p + Vector3(k * 0.02, 0.09, 0.0) * puppet.small + Vector3(0, 0, -lap * 0.95), Vector3(-k * 0.25, -1.0, -0.15), Vector3(0, -0.15, 1))
 
 
 ## hand on its own knee, while it sits
 func on_knee(s: int) -> Transform3D:
 	var k: float = Puppet.SIGN[s]
 	var p := puppet.joint("knee_" + Puppet.SIDES[s])
-	return grip(s, p + Vector3(k * 0.02, lap, 0.095), Vector3(-k * 0.22, -0.32, -1), Vector3(-k * 0.15, -1, 0.2))
+	return grip(s, p + Vector3(k * 0.02 * puppet.small, lap, 0.095 * puppet.small), Vector3(-k * 0.22, -0.32, -1), Vector3(-k * 0.15, -1, 0.2))

@@ -18,7 +18,7 @@ func tests() -> Array[Callable]:
 	y = e.gifts
 	if not Plugs.all().any(func(p: RefCounted) -> bool: return p.title == "Mortars"):
 		Plugs._all.append(Fake.new())
-	return [_only_soup, _on_its_back, _a_few_today, _the_rest, _the_rope, _to_its_place, _a_way_of_cooking, _stop_and_go_on, _newer_game, _for_a_friend, _real_ones, _cozy, _everything, _clean_up]
+	return [_only_soup, _on_its_back, _a_few_today, _the_rest, _the_rope, _to_its_place, _a_way_of_cooking, _stop_and_go_on, _newer_game, _no_more, _for_a_friend, _real_ones, _cozy, _everything, _clean_up]
 
 
 ## a cart from the beginning, nobody comes by themselves
@@ -40,8 +40,7 @@ func mortar() -> bool:
 
 
 func _nobody() -> void:
-	e._due_for = [Day.number, k.cooks.size()]
-	e._due = PackedFloat32Array()
+	g.crowd.on = false
 
 
 ## it stands there already
@@ -55,11 +54,12 @@ func _on_its_back() -> void:
 	var day: Day = k.get_node("Day")
 	day.set_to(12.0, 2)
 	e.today.meals = 1
-	e._due_for = [2, 1]
-	e._due = PackedFloat32Array([12.0])
+	g.crowd.on = true
+	g.crowd._in = 0.0
 	g.next_kind = "lantern"
 	await wait(0.3)
 	g.next_kind = ""
+	g.crowd.on = false
 	check("somebody comes with it", y.slots[0].get("id") == "sack_1" and y.slots[0].how == "comes" and g.who.size() == 1, y.slots)
 	var n: int = g.who.keys()[0]
 	var t: Traveler = g.who[n]
@@ -120,7 +120,9 @@ func _the_rest() -> void:
 	check("a click pours for a moment, and never more than it costs", y.slots[0].paid == 5 and e.coins == 48, [y.slots[0].paid, e.coins])
 	check("it is paid", y.paid(0))
 	k.release(f.hand())
-	await wait(3.5)
+	await wait(1.0)
+	e.purse.jar._lost = e.purse.jar.stays() - 0.3               # a minute later
+	await wait(1.6)
 	check("the jar comes home by itself", e.purse.jar.global_position.distance_to(Evening.JAR) < 0.35, e.purse.jar.global_position)
 
 
@@ -242,6 +244,44 @@ func _newer_game() -> void:
 	check("what was half paid too", y.slots[0].get("paid") == 4 and y.slots[1].get("paid") == 2, y.slots)
 
 
+## an older save knows a board and a knife that nobody brings any more: one half paid, another time there already
+func _no_more() -> void:
+	var had := y.keep()
+	var coins := e.coins
+	check("nobody brings what everybody has", not Gifts.there(Worth.gift("board")) and Gifts.there(Worth.gift("bowls_2")))
+	check("each thing in a crate has a number of its own", y._numbers("bowls_2").size() == 4 and y._numbers("bowls_2")[0] == Gifts.THINGS + 5, y._numbers("bowls_2"))
+	e.save()
+	for half: bool in [true, false]:
+		var w := Saved.read()
+		w.game = "older"
+		w.cart.coins = 20
+		w.cart.gifts = had.duplicate(true)
+		if half:
+			w.cart.gifts.slots[1] = ["board", 7, "waits", "lantern"]
+		else:
+			w.cart.gifts.owned.append("board")
+		Saved.write(w)
+		e.open = false
+		main.to_front()
+		await wait(0.2)
+		await start_again()
+		_nobody()
+		if half:
+			check("what was half paid for it is in the jar again", y.slots[1].is_empty() and e.coins == 27 and y.slots[0].get("paid") == 4, [e.coins, y.slots])
+		else:
+			check("whoever had it still can play", "board" in y.owned and k.thing(Gifts.THINGS + 3) == null and e.coins == 20, [y.owned, e.coins])
+	var w := Saved.read()
+	w.game = "older"
+	w.cart.gifts = had
+	w.cart.coins = coins
+	Saved.write(w)
+	e.open = false
+	main.to_front()
+	await wait(0.2)
+	await start_again()
+	_nobody()
+
+
 func _for_a_friend() -> void:
 	var w := k.whole()
 	k.drop_part("Mortars")
@@ -290,8 +330,7 @@ func _cozy() -> void:
 	var n := g.call_one()
 	var t: Traveler = g.who[n]
 	await until(func() -> bool: return t.state == "waiting", 60.0)
-	await wait(1.2)
-	check("a cushion is flat under whoever sits on it", e.cozy._soft[t.seat_no] > 0.9 and e.cozy._soft[(t.seat_no + 1) % 5] < 0.1, e.cozy._soft)
+	check("a cushion is flat under whoever sits on it", await until(func() -> bool: return e.cozy._soft[t.seat_no] > 0.9, 20.0) and e.cozy._soft[(t.seat_no + 1) % 5] < 0.1, [e.cozy._soft, t.state, t.sitting])      # it may get up once for the fire
 	var w := k.whole()
 	y.clear()
 	check("gone with the cart", e.cozy._there.is_empty() and e.cozy._lamps.is_empty() and c.sleeve.get_shader_parameter("tint") == Color.WHITE)

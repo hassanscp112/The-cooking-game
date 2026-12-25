@@ -1,6 +1,8 @@
 extends HandJob
 ## One click changes the tool: aim at another one with a tool in your hand, and yours goes back to its place while you take that one.
 ## A click on the rest puts it back. With an empty hand a click anywhere on the rest takes the tool that lies nearest.
+## Nobody has to aim at the rest to get rid of a knife: a click on a bare table, on the ground or on nothing at all sends it home too, if
+## the rest is in reach. And a click on a pot or anything else that needs both hands puts the knife away first and then takes that.
 ## Aim at a food that yours is wrong for, a sheep's leg with the kitchen knife: the right one lights up, and a click changes them. So a
 ## wrong tool never does harm, and nobody has to know beforehand which one is for what.
 ## Never while something is being cut, and never with food on the blade.
@@ -9,10 +11,11 @@ var _to: Item                    # the one to take next, or null
 var _on := false
 var _soon := false
 var _far := false
+var _to_take := true             # there is something to take, not only something to put away
 
 
 func title() -> String:
-	return "take"
+	return "take" if _to_take else "put"
 
 
 func _rest() -> ToolRest:
@@ -25,6 +28,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	var it := hit.collider as Item
 	_far = false
+	_to_take = true
 	if held == null:
 		if hit.collider != rest.body or rest.edge(hit.position):
 			return null
@@ -36,7 +40,17 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if ToolRest.belongs(it) and it != held and it.holders.is_empty() and it.inside == null and (it.kind != held.kind or it.shelved):
 		return it
 	if hit.collider == rest.body:
+		_to_take = false
 		return held
+	if _goes_home(held):
+		var other := it is Food and ToolRest.right_for(it) != held.kind      # that one needs another tool, not your hands
+		if it and not other and it.card.has("two") and not it.card.has("hangs") and not it.card.has("fixed") and it.kind != "board" and f.second() == null \
+				and it.holders.is_empty() and it.inside == null and f._near(it.global_position):
+			_far = Time.get_ticks_msec() - ToolRest.gave < 1500      # you have only just put your slices in there: one click too many
+			return held if _far else it
+		if it and it.kind == "board" and f._near(hit.position) or it == null and _bare(held, hit):
+			_to_take = false
+			return held
 	var food := it as Food
 	if food and food.holders.is_empty() and food.inside == null and (held.kind != "knife" or ToolRest.right_for(food) != "knife"):
 		var right := rest.tool_of(ToolRest.right_for(food), hit.position)
@@ -46,9 +60,38 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	return null
 
 
+## the one you hold and mean, and its place is in reach
+func _goes_home(held: Item) -> bool:
+	return held != null and ToolRest.belongs(held) and held.cargo.is_empty() and held == f.hand().held and f._near(ToolRest.home_of(held).origin)
+
+
+## a piece of table or ground with nothing on it, and nothing your other hand could do there
+func _bare(held: Item, hit: Dictionary) -> bool:
+	if not f._near(hit.position) or (hit.normal as Vector3).y < 0.5 or hit.collider.has_method("gives") or f.cook.kitchen.table_gap(Vector2(hit.position.x, hit.position.z)) > 0.0:
+		return false
+	if f.one_free():
+		var small := f._find_small()
+		if small and f._could_take(small):
+			return false
+	return not f.one_free() or not f.jobs.any(func(j: HandJob) -> bool: return j != self and j.spare(held) and (j.fits(null, hit) != null or j.fits_place(null, hit)))
+
+
+## on nothing, on the ground or beyond reach: it goes home, it never flies
+func fits_place(held: Item, hit: Dictionary) -> bool:
+	if _rest() == null or not _goes_home(held) or f._friend(FlatHands.ARM):
+		return false
+	if hit and (hit.collider.has_method("gives") or hit.collider.has_method("pressed")):
+		return false
+	if hit and f._near(hit.position) and (hit.collider is Item or f.cook.kitchen.table_gap(Vector2(hit.position.x, hit.position.z)) <= 0.0):
+		return false
+	_far = false
+	_to_take = false
+	return true
+
+
 func begin(on: Item, _at: Vector3) -> void:
 	var held := f.hand().held
-	_to = null if held and held.kind == on.kind else on        # the rest itself, or another one of the same: yours just goes back
+	_to = null if held and (on == null or held.kind == on.kind) else on        # the rest itself, or another one of the same: yours just goes back
 	_on = not _far
 
 

@@ -89,7 +89,7 @@ func take(h: Hand, it: Item, near: Vector3) -> void:
 
 func _grips() -> void:
 	for it in k.items:
-		if it is Bucket or it is Animal:                     # its handle turns, tests/soup.gd looks at it. A whole sheep is held by its shanks, see tests/animals.gd
+		if it is Bucket or it is Animal or it is Haul:       # its handle turns, tests/soup.gd looks at it. A whole sheep is held by its shanks, see tests/animals.gd. A station: tests/stations_move.gd
 			continue
 		for side in [1.0, -1.0]:
 			for near in [Vector3(0.1, 0.05, 0), Vector3(-0.1, 0.05, 0.02), Vector3(0, 0.05, 0.1), Vector3(0, 0.02, -0.1)]:
@@ -189,7 +189,10 @@ func _falls_off() -> void:
 	await wait(1.2)
 	check("what misses the table falls", o.global_position.y < 0.5, o.global_position)
 	await wait(2.6)
-	check("and comes back by itself", o.global_position.y > 0.95, o.global_position)
+	check("and lies there for whoever picks it up", o.global_position.y > -0.1 and o.global_position.y < 0.5, o.global_position)
+	o._lost = o.stays() - 0.3
+	await wait(1.6)
+	check("forgotten, it comes back by itself", o.global_position.y > 0.95, o.global_position)
 
 
 func _hand_over() -> void:
@@ -444,7 +447,8 @@ func _putting_down() -> void:
 					continue
 				check("putting the %s down moves no %s" % [kind, o.kind], o.global_position.distance_to(before[o]) < 0.012, o.global_position - before[o])
 			if held() == null:
-				check("the %s lies on the table" % kind, it.global_position.y > 0.99 and it.global_position.y < 1.3, it.global_position)
+				var on := it.global_position.y > 0.99 and it.global_position.y < 1.3
+				check("the %s lies on the table, or if that is full on the ground before you" % kind, on or it.global_position.y < 0.1 and it.laid and kind in ["board", "basket"], it.global_position)
 		if held():
 			await put(0.0, -0.6)
 			await put(-0.9, -0.5)

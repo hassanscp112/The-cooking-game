@@ -1,12 +1,14 @@
 class_name Papers
 extends Node3D
-## The slips on the counter, and the one you are reading: it comes before your eyes when you look at a slip or at whoever wrote it.
+## The slips in the rail on the counter, and the one you are reading: it comes before your eyes when you look at a slip or at whoever wrote it.
+## With a bowl in your hand the slip it would go to comes up out of the rail, so that nobody has to guess.
 
 const MODEL := "res://evening/art/evening.glb"
 const DOTS := Vector2i(256, 180)
 const STAYS := 4.5                                           # seconds a new answer shows itself
 const GIFT := -10                                            # what they brought has numbers too: -10, -11
-const BACK := Vector3(0, 0.47, 0.88)                         # which way its blank side looks
+const BACK := Vector3(0, -0.44, 0.90)                        # which way its blank side looks
+const UP := 0.026                                            # so far a slip comes out of the rail for a bowl
 const AWAY := 1.5                                            # and a slip that is done with flies in the wind
 
 var kitchen: Kitchen
@@ -25,6 +27,8 @@ var _t := 0.0
 var _brush: SubViewport
 var _queue: Array[int] = []
 var _busy := false
+var offered := -1                                            # whose slip the bowl in your hand is over
+var _feel := 0.0
 
 
 func _exit_tree() -> void:
@@ -36,7 +40,7 @@ func _exit_tree() -> void:
 		card.queue_free()
 
 
-## a slip like a little roof, blank until the ink is on it. The traveler can hold it before it lies there
+## a slip, blank until the ink is on it. The traveler can hold it before it stands there
 func paper(n: int) -> MeshInstance3D:
 	if _slips.has(n) and is_instance_valid(_slips[n].node):
 		return _slips[n].node
@@ -59,13 +63,16 @@ func paper(n: int) -> MeshInstance3D:
 	return front
 
 
-func lay(n: int, at: Transform3D) -> void:
+func lay(n: int, at_: Transform3D) -> void:
 	var p := paper(n)
+	for m: int in _slips.keys():                             # somebody's who is on the way home
+		if m != n and has(m) and _slips[m].node.get_parent() == self and at(m).distance_to(at_.origin) < 0.06:
+			take_away(m)
 	if p.get_parent() != self:
 		p.reparent(self)
-	p.global_transform = at
+	p.global_transform = at_
 	p.visible = true
-	Sfx.play("page", at.origin, 0.6)
+	Sfx.play("page", at_.origin, 0.6)
 
 
 func has(n: int) -> bool:
@@ -134,7 +141,7 @@ func _next() -> void:
 		if not is_inside_tree():
 			return
 	if s and _slips.has(n):
-		(_brush.get_child(0) as Paper).put(s.by, s.say, evening.answer_of(n), 1.0, dish)
+		(_brush.get_child(0) as Paper).put(s.by, s.say, evening.answer_of(n), 1.0, dish, s.get("draws", ""), s.get("side", -1))
 		_brush.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
@@ -151,15 +158,38 @@ func _next() -> void:
 
 # ------------------------------------------------------------ what you read
 
+## the food in this cook's hand: before whose slip is it? Asked now and then, looking into a pot takes time
+func _offers(dt: float) -> void:
+	_feel -= dt
+	if _feel <= 0.0:
+		_feel = 0.12
+		offered = -1
+		var c := kitchen.my_cook()
+		var g := evening.guests()
+		for h: Hand in c.hands if c and g and evening.on else []:
+			var p := h.held.global_position if h.held else Vector3.ZERO
+			if h.held and kitchen.flat and h == kitchen.flat.hand() and kitchen.flat.puts_at() != Vector3.INF:      # with a mouse or a finger: where you point
+				p = kitchen.flat.puts_at()
+			if h.held and p.z > 0.20 and p.y > 0.9 and p.y < 1.7 and g._good(h.held):
+				offered = evening.whose(p)
+	for n: int in _slips:
+		var s: Dictionary = _slips[n]
+		var to := float(n == offered and has(n) and s.node.get_parent() == self)
+		if s.get("up", 0.0) != to and has(n):
+			s.up = move_toward(s.get("up", 0.0), to, dt / 0.16)
+			s.node.global_transform = evening.slip_place(n).translated(Vector3.UP * UP * smoothstep(0.0, 1.0, s.up))
+
+
 func _process(dt: float) -> void:
 	_t += dt
+	_offers(dt)
 	var eye := get_viewport().get_camera_3d()
 	for n: int in _slips.keys():                             # the wind takes what nobody needs any more
 		var s: Dictionary = _slips[n]
 		if s.has("part"):
 			s.part = minf(1.0, s.part + dt / 1.3)
 		if s.away == 0.0:                                    # while it stands there, one mostly sees one side of it: that is all a phone has to draw
-			s.back.visible = not has(n) or eye == null or s.node.get_parent() != self or BACK.dot(s.node.to_local(eye.global_position) - Vector3(0, 0.113, 0)) > 0.0
+			s.back.visible = not has(n) or eye == null or s.node.get_parent() != self or BACK.dot(s.node.to_local(eye.global_position) - Vector3(0, 0.096, 0)) > 0.0
 			continue
 		s.back.visible = true
 		s.away += dt / AWAY
@@ -184,31 +214,48 @@ func _menu() -> bool:
 	return m != null and m.hud.board.open()
 
 
+## from the eye through the middle of the picture, or through the finger that is down
+func _ray(c: Cook) -> Array[Vector3]:
+	var f := kitchen.flat
+	if f and f.by_finger and f.grip:
+		return [c.camera.project_ray_origin(f.at), c.camera.project_ray_normal(f.at)]
+	return [c.camera.global_position, -c.camera.global_basis.z]
+
+
+## the slip itself that you point at, or -1
+func pointed() -> int:
+	var c := kitchen.my_cook()
+	if c == null:
+		return -1
+	var ray := _ray(c)
+	var best := -1
+	var least := 1.0
+	for n: int in evening.slips:
+		if has(n):
+			var o := at(n) + Vector3.UP * 0.05 - ray[0]
+			var far := o.dot(ray[1])
+			if far > 0.2 and far < 3.2:
+				var off := (o - ray[1] * far).length() / (0.085 + far * 0.018)
+				if off < least:
+					least = off
+					best = n
+	return best
+
+
 ## whose slip you look at, by the slip itself or by its traveler; else the newest answer; else nobody's
 func _look() -> int:
 	var c := kitchen.my_cook()
 	if c == null or hidden or _menu():
 		return -1
-	var f := kitchen.flat
-	var a := c.camera.global_position
-	var d := -c.camera.global_basis.z
-	if f and f.by_finger and f.grip:
-		a = c.camera.project_ray_origin(f.at)
-		d = c.camera.project_ray_normal(f.at)
-	var best := -1
-	var least := 1.0
-	for n: int in evening.slips:
-		if has(n):
-			var o := at(n) + Vector3.UP * 0.05 - a
-			var far := o.dot(d)
-			if far > 0.2 and far < 3.2:
-				var off := (o - d * far).length() / (0.085 + far * 0.018)
-				if off < least:
-					least = off
-					best = n
+	var best := pointed()
 	if best >= 0:
 		return best
-	least = 0.34
+	if offered >= 0:
+		return offered
+	var ray := _ray(c)
+	var a := ray[0]
+	var d := ray[1]
+	var least := 0.34
 	for i in evening.gifts.slots.size():                     # or at what somebody brought: the note on it
 		if evening.gifts.slots[i].get("how", "") == "waits" and evening.gifts.left(i) > 0:
 			var m := evening.gifts.middle(i)
@@ -265,7 +312,7 @@ func _show(dt: float) -> void:
 		s = evening.gifts.slots[GIFT - _last]
 		s = {by = s.by, say = Worth.gift(s.id).get("say", "")} if s else {}
 	if s:
-		card.put(s.by, s.say, evening.answer_of(_last), _slips.get(_last, {}).get("part", 1.0), evening.remembers(_last))
+		card.put(s.by, s.say, evening.answer_of(_last), _slips.get(_last, {}).get("part", 1.0), evening.remembers(_last), s.get("draws", ""), s.get("side", -1))
 	var room := card.get_viewport_rect().size
 	var k := minf(room.y * 0.32 / Paper.SIZE.y, room.x * 0.44 / Paper.SIZE.x)
 	card.size = Paper.SIZE * k

@@ -318,9 +318,8 @@ var _crack := 0.0                            # seconds until the skin crackles a
 
 ## One hears how it goes: a fish at the fire simmers, one on the embers fries, and its skin crackles once it gets crisp
 func _sizzle(dt: float, smoking: Array) -> void:
-	for it in kitchen.items:
-		var c := it as Carp
-		if c == null or not c.opened() or c.hot < 0.04 or c.root != c.id:
+	for c: Carp in kitchen.every(Carp):
+		if not c.opened() or c.hot < 0.04 or c.root != c.id:
 			continue
 		var done := c.how_done()
 		if c == lying:

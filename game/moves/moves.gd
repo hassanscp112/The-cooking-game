@@ -333,15 +333,36 @@ func _say_down(station: String, x: float, z: float, turn: float) -> void:
 
 ## Wherever it is, there it goes, on this device. A station that isn't there yet will come to that place: everything that is built asks core/places.gd
 func goes(station: String, to: Transform3D) -> void:
-	if up.has(station):
-		for h: Hand in haul(station).holders.duplicate():
-			kitchen._unhold(h.cook.peer, h.number)
+	all_go({station: to})
+
+
+## Several at once: first all of them come up, or one that goes where another stands takes along what is on that one
+func all_go(to: Dictionary) -> void:
+	var stood := {}
+	var some := to.keys().filter(func(station: String) -> bool:
+		if up.has(station):
+			for h: Hand in haul(station).holders.duplicate():
+				kitchen._unhold(h.cook.peer, h.number)
+		var from := stands(station)
+		return from.origin.distance_to(to[station].origin) > 0.0005 or absf(wrapf(from.basis.get_euler().y - to[station].basis.get_euler().y, -PI, PI)) > 0.0005)
+	for station: String in some:
+		if here(station):
+			var inv := stands(station).affine_inverse()
+			stood[station] = {}
+			for it in loose(station):
+				stood[station][it] = inv * it.global_transform
+	for station: String in stood:
+		lift(station)
+	for station: String in some:
+		if here(station):
+			put(station, to[station], stood[station])
+		else:
+			_place_goes(station, to[station])
+
+
+## one that nobody has bought yet
+func _place_goes(station: String, to: Transform3D) -> void:
 	var from := stands(station)
-	if from.origin.distance_to(to.origin) < 0.0005 and absf(wrapf(from.basis.get_euler().y - to.basis.get_euler().y, -PI, PI)) < 0.0005:
-		return
-	if here(station):
-		put(station, to)
-		return
 	var by := to * from.affine_inverse()
 	for place: String in _places(station):
 		var w := by * _where(place)
@@ -419,9 +440,11 @@ func pack() -> Dictionary:
 
 func unpack(w: Dictionary) -> void:
 	cart.unpack(w.get("cart", {}))
+	var to := {}
 	for s: String in ALL:
 		var l: Variant = w.get(s)
-		goes(s, flat(Vector2(l[0], l[1]), deg_to_rad(l[2])) if l is Array and l.size() == 3 and LAND.grow(0.5).has_point(Vector2(l[0], l[1])) else first(s))
+		to[s] = flat(Vector2(l[0], l[1]), deg_to_rad(l[2])) if l is Array and l.size() == 3 and LAND.grow(0.5).has_point(Vector2(l[0], l[1])) else first(s)
+	all_go(to)
 
 
 ## for the saved game, see evening/evening.gd

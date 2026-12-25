@@ -60,6 +60,13 @@ func load_up() -> Array[Item]:
 	return moves.loose(station)
 
 
+## not here, or not like this
+func no() -> void:
+	if _mark:
+		_mark.no()
+	Sfx.play("wood_knock", global_position + Vector3.UP * 0.5, 0.35, 1.3)
+
+
 # ---------------------------------------------------------------- taken and let go, on every device
 
 ## it is about to be taken: from now on it is where its station is

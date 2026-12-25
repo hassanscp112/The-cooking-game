@@ -246,7 +246,8 @@ func _say_down(piece: String, x: float, z: float, turn: float, moved: Dictionary
 # ---------------------------------------------------------------- two change places
 # The table is full. What is set down where another piece stands sends that one to where it came from itself.
 
-const SLIDES := 0.34                         # seconds
+const ARCH := 0.26                           # metres: over a pot with its ladle
+const SLIDES := 0.46                         # seconds
 var _slides := {}                            # piece -> [from, to, how far 0..1, Item -> its place on it, how high it goes]
 
 
@@ -324,12 +325,12 @@ func _slide(piece: String, to: Transform3D) -> void:
 	var stood := {}
 	for it in loose(piece):
 		stood[it] = inv * it.global_transform
-	var high := 0.012
-	for i in range(1, 6):
-		if _touches(piece, from.interpolate_with(to, i / 6.0), 1, 0.02).any(func(b: Object) -> bool: return not up.has(of(b))):
-			high = 0.24
+	var deep := 0.0
+	var ring := _on_table(piece, from)
+	for p in ring:
+		deep = maxf(deep, from.origin.z - p.y)
 	lift(piece)
-	_slides[piece] = [from, to, 0.0, stood, high]
+	_slides[piece] = [from, to, 0.0, stood, clampf(deep + 0.16, 0.22, 0.34)]
 	Sfx.play("wood_knock", from.origin, 0.5, 0.8)
 
 
@@ -340,13 +341,16 @@ func _go_on(dt: float) -> void:
 		if s[2] >= 1.0:
 			_there(piece)
 			continue
-		var t := smoothstep(0.0, 1.0, s[2])
-		var now: Transform3D = (s[0] as Transform3D).interpolate_with(s[1], t)
-		now.origin.y += s[4] * smoothstep(0.25, 0.5, t) * (1.0 - smoothstep(0.75, 1.0, t))      # out from under the other one first
+		var t: float = s[2]                                  # what takes its place hovers right over it: out towards the cook first, then over whatever stands between
+		var now: Transform3D = (s[0] as Transform3D).interpolate_with(s[1], smoothstep(0.18, 0.82, t))
+		now.origin.z -= s[4] * smoothstep(0.0, 0.32, t) * (1.0 - smoothstep(0.70, 1.0, t))
+		now.origin.y += ARCH * smoothstep(0.12, 0.36, t) * (1.0 - smoothstep(0.70, 0.96, t))
 		pose(piece, now)
 		for it: Item in s[3]:
 			if is_instance_valid(it) and it.holders.is_empty() and it.inside == null:
 				it.freeze = true
+				it.collision_layer = Item.CARRIED            # it pushes nothing on its way
+				it.collision_mask = 0
 				it.global_transform = now * s[3][it]
 				it._goal = it.global_transform
 				it.reset_physics_interpolation()
@@ -570,7 +574,9 @@ func pack() -> Dictionary:
 
 
 func unpack(w: Dictionary) -> void:
-	for piece: String in ALL:
+	var to := {}
+	var stood := {}
+	for piece: String in ALL:                                # first all of them come up, or one that changes places with another takes along what is on that
 		if not here(piece):
 			continue
 		if _slides.has(piece):
@@ -579,9 +585,17 @@ func unpack(w: Dictionary) -> void:
 			for h: Hand in haul(piece).holders.duplicate():
 				kitchen._unhold(h.cook.peer, h.number)
 		var n: Variant = w.get("pieces", {}).get(piece)
-		var to := _flat(piece, Vector2(n[0], n[1]), n[2]) if n is Array and n.size() == 3 and TABLE.grow(0.1).has_point(Vector2(n[0], n[1])) else first(piece)
-		if to.origin.distance_to((line(piece).at as Transform3D).origin) > 0.0003 or to.basis.x.distance_to((line(piece).at as Transform3D).basis.x) > 0.0003:
-			put(piece, to)
+		var at: Transform3D = line(piece).at
+		var new := _flat(piece, Vector2(n[0], n[1]), n[2]) if n is Array and n.size() == 3 and TABLE.grow(0.1).has_point(Vector2(n[0], n[1])) else first(piece)
+		if new.origin.distance_to(at.origin) > 0.0003 or new.basis.x.distance_to(at.basis.x) > 0.0003:
+			to[piece] = new
+			stood[piece] = {}
+			for it in loose(piece):
+				stood[piece][it] = at.affine_inverse() * it.global_transform
+	for piece: String in to:
+		lift(piece)
+	for piece: String in to:
+		put(piece, to[piece], stood[piece])
 	var back := {}
 	for id: int in homes:
 		if _begin.has(id):

@@ -230,6 +230,15 @@ func _not_bought() -> void:
 
 
 func _packed() -> void:
+	var before := {}
+	for it in k.items:
+		before[it] = it.global_position
+	m.all_go({mortar = m.stands("rice"), rice = m.stands("mortar")})
+	check("two stand where the other one stood", m.stands("rice").origin.distance_to(m.first("mortar").origin) < 0.001 and m.stands("mortar").origin.distance_to(m.first("rice").origin) < 0.001)
+	m.unpack({})
+	await wait(0.1)
+	var gone := before.keys().filter(func(it: Item) -> bool: return is_instance_valid(it) and not it is Haul and it.global_position.distance_to(before[it]) > 0.03)
+	check("a new game: both go home, each with its own things", gone.is_empty(), gone)
 	var to := {pantry = flat(-4.4, 0.6, 250), rice = flat(-4.6, -2.2, 150), oven = flat(4.4, 4.0, -70)}
 	var was := {}
 	for s: String in to:
@@ -241,7 +250,7 @@ func _packed() -> void:
 		things[it.id] = it.global_transform
 	for s: String in to:
 		m.goes(s, was[s])
-	check("everything is where it was in a new game", m.pack().is_empty(), m.pack())
+	check("everything is where it was in a new game", _moved().is_empty(), _moved())
 	k.become(w)
 	await wait(0.1)
 	for s: String in to:
@@ -257,9 +266,13 @@ func _packed() -> void:
 	for s: String in to:
 		m.goes(s, was[s])
 	m.kept(JSON.parse_string(JSON.stringify(kept)))
-	check("also in another version of the game", m.pack().keys().size() == 3, m.pack())
+	check("also in another version of the game", _moved().size() == 3, _moved())
 	for s: String in to:
 		m.goes(s, was[s])
+
+
+func _moved() -> Array:
+	return m.pack().keys().filter(func(s: String) -> bool: return s in Moves.ALL)
 
 
 ## Every station goes far away, and then nothing that anybody keeps in a variable may still lie where it stood
@@ -288,7 +301,7 @@ func _nobody_remembers() -> void:
 
 
 ## what lies there and has nothing to do with the station
-const FINE := ["Evening._fresh*", "*.home", "*liquid_sounds.gd*", "bigladle*", "Cat*", "*cat*", "Guests*"]
+const FINE := ["Evening._fresh*", "*.home", "*liquid_sounds.gd*", "bigladle*", "Cat*", "*cat*", "Guests*", "haul *", "cauldron *._was*", "trug *._from"]      # the last three are only for as long as something is carried
 var _seen := {}
 var _found := {}
 var _where: Transform3D

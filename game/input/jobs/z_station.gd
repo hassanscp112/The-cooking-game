@@ -1,7 +1,7 @@
 extends HandJob
 ## A station: hold the button on its side for a moment, and both hands lift it with all that is on it. Then you walk about with it, the wheel or a second
 ## finger turns it, and a press sets it down where the line on the ground is pale. See moves/. The last one in the list on purpose: whatever else
-## there is to do at a station comes first.
+## there is to do at a station comes first. Once it is in your hands nothing else is asked before it: station_down.gd.
 
 const HOLD := 0.45               # seconds until it comes up. A click on a table never moves it
 
@@ -22,8 +22,8 @@ func motion() -> String:
 	return "wheel" if f.hand().held is Haul else "hold"
 
 
-func either() -> bool:
-	return f.hand().held is Haul
+func last() -> bool:
+	return true
 
 
 func fits_place(held: Item, hit: Dictionary) -> bool:
@@ -84,9 +84,7 @@ func begin(_on: Item, at: Vector3) -> void:
 		_haul.look_now()
 		if _haul.fits != "":
 			_over = true
-			if _haul._mark:
-				_haul._mark.no()
-			Sfx.play("wood_knock", _haul.global_position + Vector3.UP * 0.5, 0.35, 1.3)
+			_haul.no()
 		else:
 			_t = -_haul.goes_down()
 	elif _station:

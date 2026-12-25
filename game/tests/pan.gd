@@ -18,6 +18,7 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	OnTable.before()
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	k = main.kitchen

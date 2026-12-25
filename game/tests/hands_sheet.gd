@@ -7,6 +7,7 @@ extends "res://tests/play.gd"
 ##   ... walk                                                      while you run with it, and while you set it down for a traveler
 ##   godot res://tests/hands_sheet.tscn -- check ...                no pictures, but every frame is looked at: how far the wrist bends, whether an
 ##                                                                 arm goes through a table, whether the hand jumps. The game ends with the number of faults
+##   ... eat                                                       food, or a bowl or plate with something in it, on its way to the mouth
 ##   ... trace                                                     with `check`: also where the hand is whenever a wrist bends too far
 ## tests/hands_sheet.sh puts them together on sheets, with their names.
 
@@ -20,6 +21,7 @@ const JUMP := 1200.0             # degrees a second that one frame turns the han
 
 var check := false
 var bare := false                   # look at the wrists of empty hands too, while they do something
+const OPEN := {barrow = Vector2(-3.0, 8.0)}      # longer than the way behind the counter: looked at where there is room to turn round with it
 var trace := false
 var _home: Variant = null         # where it was before it was taken
 var _now := ""                    # what is being looked at
@@ -150,6 +152,39 @@ func _walk(k: String) -> void:
 	await _away()
 
 
+## up from the table with it, and bite after bite. See yum/yum.gd
+func _eat(k: String) -> void:
+	await _stand(Vector2(0.6, 2.2), 0.0, -0.1)
+	var f := main.kitchen.flat
+	if not await _hold(k):
+		return
+	var it := f.hand().held
+	if it.card.solid[0].has("wall") and k != "flat_plate":
+		main.kitchen.get_node("Liquids").brews[it.id] = Brew.new({"water": 60.0 if k == "glass" else 150.0, "~salt": 1.5}, 55.0)
+	elif it.card.has("tray") or it.card.solid[0].has("wall"):
+		var on: Array[Item] = []
+		for i in 5:
+			var o := main.kitchen.make("falafel", main.kitchen.new_id(), it.global_transform * Transform3D(Basis(), Vector3(0.04 * cos(i * 1.256), 0.02, 0.04 * sin(i * 1.256))))
+			o.set_boss(main.kitchen.me())
+			on.append(o)
+		it.fill(on)
+	await get_tree().create_timer(0.6).timeout
+	if f.job != "eat":
+		print("HANDS %s can't be eaten: %s" % [k, f.job])
+	_begin(k + " eaten")
+	f.grip = true
+	for i in 4:
+		await get_tree().create_timer([0.28, 0.25, 0.3, 0.3][i]).timeout
+		if not check:
+			await HandShots.take(main, out.path_join("%s-eat%d.png" % [k, i]))
+	if check:
+		await get_tree().create_timer(1.6).timeout
+	f.grip = false
+	await get_tree().create_timer(0.8).timeout
+	_done()
+	await _away()
+
+
 func _ready() -> void:
 	process_priority = 100
 	var a := OS.get_cmdline_user_args()
@@ -169,6 +204,8 @@ func _ready() -> void:
 	kinds.erase("left")
 	var walk := "walk" in kinds
 	kinds.erase("walk")
+	var eat := "eat" in kinds
+	kinds.erase("eat")
 	trace = "trace" in kinds
 	kinds.erase("trace")
 	print("TOOLS ", " ".join(Cards.all.keys().filter(func(k: String) -> bool: return not Cards.all[k].get("food", false) and Cards.all[k].has("grips") and not Cards.all[k].has("hangs"))))
@@ -182,6 +219,8 @@ func _ready() -> void:
 			await _left(k)
 		elif walk:
 			await _walk(k)
+		elif eat:
+			await _eat(k)
 		else:
 			await _sheet(k)
 	if check:
@@ -204,7 +243,8 @@ func _lay_ready(k: String) -> void:
 func _sheet(k: String) -> void:
 	if NEEDS.has(k):
 		await _lay_ready(k)
-	await _stand(Vector2(0.0, -1.12), PI, -0.62)
+	var here: Vector2 = OPEN.get(k, Vector2(0.0, -1.12))
+	await _stand(here, PI, -0.62)
 	_begin(k + " carried")
 	if not await _hold(k):
 		print("HANDS %s could not be taken" % k)
@@ -219,9 +259,9 @@ func _sheet(k: String) -> void:
 		for i in 100:
 			c.pitch = -0.62 + 0.75 * sin(i * 0.063)
 			c.yaw = PI + 1.3 * sin(i * 0.063)
-			c.place = Vector2(0.9 * sin(i * 0.063), -1.12 - 0.35 * sin(i * 0.063))
+			c.place = here + Vector2(0.9, -0.35) * sin(i * 0.063)
 			await get_tree().process_frame
-		await _stand(Vector2(0.0, -1.12), PI, -0.62)
+		await _stand(here, PI, -0.62)
 	else:
 		await HandShots.take(main, out.path_join("%s.png" % k))
 		_say(k, "carry")

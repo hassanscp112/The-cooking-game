@@ -72,7 +72,7 @@ func _gather(first: Food) -> Array[Food]:
 		i += 1
 		for it in f.cook.kitchen.items:
 			var o := it as Food
-			if o and not o in out and (h.loose(o) and h.slice(o) or o.root == first.root and h.stub(o)) and absf(o.global_position.y - first.global_position.y) < 0.05 \
+			if o and not o in out and (h.loose(o) and (h.slice(o) or o.root == first.root and o.volume() <= Heap.STUB and not h.whole(o)) or o.root == first.root and h.stub(o)) and absf(o.global_position.y - first.global_position.y) < 0.05 \
 					and Vector2(o.global_position.x - a.global_position.x, o.global_position.z - a.global_position.z).length() < AROUND + o.reach() * 0.3 \
 					and f.cook.kitchen.vessel_at(o.global_position, o) == null:
 				out.append(o)
@@ -329,7 +329,9 @@ func hover(dt: float) -> Variant:
 	_high = _top + ready
 	if _pile.is_empty() or not food in _pile or Engine.get_process_frames() % 12 == 0:
 		_pile = _gather(food)
-	_cuts().glow(_pile.filter(func(o: Food) -> bool: return is_instance_valid(o) and not o.ops.is_empty()) as Array[Food])
+	if _pile.any(func(o: Variant) -> bool: return not is_instance_valid(o)):
+		_pile = _gather(food)
+	_cuts().glow(_pile.filter(func(o: Food) -> bool: return not o.ops.is_empty()) as Array[Food])
 	_show_line(_cross(_blade.cross(Vector3.UP), _at))
 	return _pose()
 
@@ -374,6 +376,8 @@ func _start_pile() -> void:
 	_rate = 0.0
 	_against = 0.0
 	_phase = 0.0
+	_push = 0.0
+	_slide = 0.0
 	_went = false
 	_spot = Vector3.INF
 	_cuts().new_stroke()
@@ -421,6 +425,14 @@ func work_at() -> Vector3:
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	var n := _blade.cross(Vector3.UP)
 	var go := f.cook.facing() * Vector3(drag.x, 0, drag.y) * (FINGER if f.by_finger else MOUSE)
+	if _phase < 0.2 or _phase > 0.8:                             # one hard push along the blade and not to and fro: away with all of it
+		var first := _leaving(go, dt, PUSH * 1.5, 1.8, false)
+		if first:
+			_pressed = false
+			return _away_with(first, dt)
+	else:
+		_push += go.dot(_blade)
+		_slide += go.dot(n)
 	_rate = lerpf(_rate, go.length() / maxf(dt, 0.001), 1.0 - exp(-dt * 5.0))
 	if go.length() > 0.0001:
 		_against = _against + dt if go.dot(n) * _dir < 0.0 else 0.0

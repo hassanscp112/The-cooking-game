@@ -4,14 +4,9 @@ extends "res://tests/moving.gd"
 ## (the hands and the walking come from tests/moving.gd)
 
 const Try := preload("res://tests/tannour_try.gd")
-var COOK: Vector2 = Places.GROUND.tannour.cook
-var TABLE := on_table(-0.73, 0.12)
-
-
-## a place seen from the middle of the flour table: so far to the oven's side, and so far along towards the tannour
-static func on_table(x: float, z: float) -> Vector2:
-	return Places.TABLES.end_left[0] + Vector2(x, z)
-
+const COOK: Vector2 = Places.GROUND.tannour.cook
+const FLOUR: Vector2 = Places.TABLES.end_left[0]              # the table beside it
+const TABLE := FLOUR + Vector2(-0.73, 0.12)
 
 var t: Tannour
 
@@ -85,7 +80,7 @@ func _stretch_and_slap() -> void:
 	await click()
 	await wait(1.0)
 	check("a click takes the cushion", f.hand().held == t.cushion, f.hand().held)
-	var d := lump(290.0, on_table(-0.23, 0.07))
+	var d := lump(290.0, FLOUR + Vector2(-0.23, 0.07))
 	var id := d.id
 	await go(TABLE.x, TABLE.y, d.global_position + Vector3.UP * 0.02)
 	check("over a dough it will stretch it", f.job == "stretch", f.job)
@@ -127,7 +122,7 @@ func _by_itself() -> void:
 	await go(COOK.x, COOK.y - 0.2, t.cushion.global_position)
 	await click()
 	await wait(1.0)
-	var d := lump(1100.0, on_table(-0.28, 0.00))
+	var d := lump(1100.0, FLOUR + Vector2(-0.28, 0.0))
 	await go(TABLE.x, TABLE.y, d.global_position + Vector3.UP * 0.03)
 	await click()
 	await wait(2.2)
@@ -219,12 +214,12 @@ func _by_hook() -> void:
 	check("they hang over its rod", a.how == "hang" and b.how == "hang" and a.global_position.distance_to(t.hook.global_position) < 0.4, [a.how, b.how])
 	f.look_to(t.to_global(Vector3(0.0, 0.5, 0.36)))
 	await wait(0.3)
-	await go(TABLE.x, TABLE.y + 0.1, Vector3(on_table(-0.18, 0.42).x, 0.88, on_table(-0.18, 0.42).y))
+	await go(TABLE.x, TABLE.y + 0.1, Vector3(FLOUR.x - 0.18, 0.88, FLOUR.y + 0.42))
 	check("over the table it will lay them down", f.job == "pile", f.job)
 	await click()
 	await wait(1.5)
 	check("they lie there, one on the other", t.hook.breads.is_empty() and a.how == "flat" and b.how == "flat" and absf(a.global_position.y - b.global_position.y) > 0.002 and Vector2(a.global_position.x - b.global_position.x, a.global_position.z - b.global_position.z).length() < 0.04, [a.global_position, b.global_position])
-	check("on the table", absf(minf(a.global_position.y, b.global_position.y) - k.table_at(on_table(-0.18, 0.42)).top) < 0.02 and not a.shelved and not b.shelved, a.global_position.y)
+	check("on the table", absf(minf(a.global_position.y, b.global_position.y) - k.table_at(FLOUR + Vector2(-0.18, 0.42)).top) < 0.02 and not a.shelved and not b.shelved, a.global_position.y)
 	await go(COOK.x, COOK.y, t.to_global(Vector3(-0.30, 0.45, 0.22)))
 	await click()
 	await wait(1.2)

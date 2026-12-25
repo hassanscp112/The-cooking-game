@@ -81,8 +81,8 @@ func _physics_process(dt: float) -> void:
 			if _friends():
 				_say.rpc(i, _next)
 	if Engine.get_physics_frames() % 4 == 0:
-		for it in kitchen.items:                               # laid back: it goes down into the heap before it can roll off
-			if it.kind == kind and not it.shelved and it.holders.is_empty() and it.inside == null and it.carrier == null and not it.afloat \
+		for it: Item in kitchen.of(kind):                      # laid back: it goes down into the heap before it can roll off
+			if not it.shelved and it.holders.is_empty() and it.inside == null and it.carrier == null and not it.afloat \
 					and it.linear_velocity.length() < 1.3 and not it.get("cracked") and crate.over(it.global_position) and crate.to_local(it.global_position).y < 0.13:
 				kitchen.vanish(it, true)
 				return

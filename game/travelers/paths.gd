@@ -7,6 +7,8 @@ const FROM := Vector2(-5.0, 0.9)                 # the piece of the camp that ha
 const TO := Vector2(5.0, 11.4)
 const ROOM := 0.27                               # from its middle to anything
 const POT := 1.32                                # the legs over the fire stand in here
+const CLOSE := 0.46                              # so far from its parent a child sits,
+const SMALL := 0.36                              # with its feet so far in front of the log's middle
 const BEYOND := 7.0                              # they come from so far behind the gate, and go as far
 
 static var _grid: AStarGrid2D
@@ -26,6 +28,32 @@ static func seats() -> Array:
 		var at := on + ahead * Body.BEHIND
 		out.append({at = at, stand = stand, face = Body.yaw_to(ahead), high = float(s.high) - height(at), log = Clearing.camp().bars[int(s.log)]})
 	return out
+
+
+## A place for a child on the same log: `along` 1 or -1, on which side of this seat
+static func small_seat(seat: Dictionary, along: float) -> Dictionary:
+	var l: Dictionary = seat.log
+	var a := Vector3(l.a[0], 0, l.a[2])
+	var way := (Vector3(l.b[0], 0, l.b[2]) - a).normalized()
+	var ahead := dir_of(seat)
+	var on := a + way * ((seat.at as Vector3 - ahead * Body.BEHIND - a).dot(way) + along * CLOSE)
+	var out := Vector3(way.z, 0, -way.x)
+	if out.dot(ahead) < 0.0:
+		out = -out
+	var at := on + out * SMALL
+	return {at = at, stand = on + out * 0.68, face = Body.yaw_to(out + (Clearing.FIRE * Vector3(1, 0, 1) - on).normalized() * 0.5), high = float(seat.high) + height(seat.at) - height(at), log = l, on = on}
+
+
+static func dir_of(seat: Dictionary) -> Vector3:
+	return Body.dir(seat.face)
+
+
+## on the log, not half beside it
+static func fits_on(seat: Dictionary) -> bool:
+	var a := Vector2(seat.log.a[0], seat.log.a[2])
+	var b := Vector2(seat.log.b[0], seat.log.b[2])
+	var on := (Vector2(seat.on.x, seat.on.z) - a).dot((b - a).normalized())
+	return on > 0.13 and on < a.distance_to(b) - 0.13
 
 
 static func height(p: Vector3) -> float:

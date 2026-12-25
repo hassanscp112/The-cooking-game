@@ -219,10 +219,20 @@ func _exit_tree() -> void:
 
 # ---------------------------------------------------------------- each chip on its own
 
+var _diced: Array[int] = []
+var _looked := 8
+
 ## In a soup the chips don't stay together: each goes its own way, as far as the pot is wide. Every device does that by itself
 func _scatter(dt: float) -> void:
-	for it in kitchen.items:
-		var food := it as Food
+	_looked += 1
+	if _looked >= 8:                                         # who is chopped at all: seen soon enough a few times a second
+		_looked = 0
+		_diced.clear()
+		for food: Food in kitchen.every(Food):
+			if food.dice != null:
+				_diced.append(food.id)
+	for id in _diced:
+		var food := kitchen.thing(id) as Food
 		if food == null or food.dice == null or Frying.lies_in(food):      # in a pan they lie as PanChips says
 			continue
 		var pot := food.inside if food.afloat else null

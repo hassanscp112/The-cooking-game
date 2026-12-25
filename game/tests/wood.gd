@@ -29,7 +29,7 @@ func _ready() -> void:
 
 
 func _tests() -> Array[Callable]:
-	return [_shapes, _packed, _take_axe, _hook, _strike, _again_and_again, _gather, _stack, _unstack, _spill, _put_axe, _late_friend, _sounds]
+	return [_shapes, _packed, _take_axe, _hook, _strike, _again_and_again, _gather, _stack, _unstack, _spill, _thrown, _put_axe, _late_friend, _sounds]
 
 
 func wait(s: float) -> void:
@@ -270,6 +270,27 @@ func _spill() -> void:
 	for q in w.pieces():
 		ok = ok and q.global_position.y > -0.3 and q.global_position.y < 0.5
 	check("and stay there", ok and w.pieces().size() == was + n)
+
+
+## the throwing button: it flies as one thing and falls apart where it lands
+func _thrown() -> void:
+	await stand(w.stacks[1].global_position, 0.95)
+	await look(w.stacks[1].global_position + Vector3.UP * 0.1)
+	await press()
+	await calm()
+	var a := f.hand().held as Armful
+	if a == null:
+		check("there is an armful to throw", false, f.job)
+		return
+	var n := a.parts.size()
+	var was := w.pieces().size()
+	var p := k.my_cook().place
+	await look(Vector3(p.x - 0.5, 0.3, p.y + 4.0))
+	f.hurl = true
+	await wait(0.1)
+	f.hurl = false
+	await wait(2.5)
+	check("thrown wood falls apart where it lands", w.pieces().size() == was + n and f.hand().held == null, [w.pieces().size(), was, n])
 
 
 func _late_friend() -> void:

@@ -6,8 +6,9 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | | Mouse | Finger |
 |---|---|---|
 | Look around | move the mouse | drag on an empty place |
-| Take a thing | aim the dot at it and click. The crates never run out | tap it |
-| Put it down, drop it in, cover with it | aim and click | tap the place |
+| Take a thing | aim the dot at it and click, or E. The crates never run out | tap it |
+| Put it down, drop it in, cover with it | aim and click, on a table or on the ground. It always works: is there no room, it goes to the nearest free place, or where it came from. What was put on the ground stays there | tap the place |
+| Throw anything: a carrot, a board, a full bowl | right button or G, where you look. Held, the arm waits drawn back. Too early counts too | the button over the arrow, to the middle of the picture |
 | Pour, stir | aim at the vessel, hold and move | hold on the vessel and move |
 | Knead | aim at the dough with an empty hand, hold, push away and pull back: the edge comes along and is folded over | the same on the dough |
 | Roll out | take the pin, hold it over the dough and move to and fro | the same |
@@ -25,13 +26,13 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Sweep pieces up | knife or empty hand: press beside or on the pieces and swipe over them. A click takes the ones close by | swipe over them, or tap |
 | Tip them in | aim at the pot and click, or go on over the pot without letting go. The same with the whole cutting board | tap the pot |
 | Lay them down | aim at the table and click | tap there |
-| Use both hands | with something in one hand take a second thing: the other hand does it. Right button or Q changes which hand you move. Pot in one hand and glass in the other: hold and pour, the glass comes under the stream by itself | tap; a tap on what the other hand holds changes them |
+| Use both hands | with something in one hand take a second thing: the other hand does it. Q changes which hand you move. Pot in one hand and glass in the other: hold and pour, the glass comes under the stream by itself | tap; a tap on what the other hand holds changes them |
 | Give it to a traveler | aim at the traveler with the food in your hand and click | tap the traveler |
 | Drag and drop | hold, move, let go | the same |
 | Run | WASD | stick, lower left |
 | Sprint | Shift | push the stick out over its ring |
 | Jump | Space | the arrow, lower right |
-| Throw what you hold | aim far away and click; the dot grows when it will land in a pot or a friend's hands | tap there |
+| Toss food | aim far away and click; the dot grows when it will land in a pot or a friend's hands. Tools and full things are put down instead | tap there |
 | Catch | an empty hand does it by itself | the same |
 | Take a handful of minced meat | click on the meat in the basin with an empty hand. With the ball in your hand press on the meat again for more. The basin itself is taken by its rim | tap the meat |
 | Smash a burger | the smashing iron over a ball on the plate or in the pan, hold and pull down. The faster, the more lace | hold on it and pull down |
@@ -39,6 +40,10 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Move a station, or a pot with its fire | aim at its side, hold for half a second: both hands lift it with all that is on it. Walk, the wheel turns it, a click sets it down where the chalk line is pale. On the cart's table it goes where you look; set down on another piece the two change places | the same with a finger; a second finger turns it |
 | Feed or stroke a horse | hold a carrot or bread out to its mouth; with an empty hand hold and move over it | the same |
 | Shove a friend | aim at them with an empty hand and click | tap them |
+| Sit on a log | aim at a log and click, also with something in your hand; a step or a jump and you are up again | tap it |
+| Eat, drink | food, a full bowl or a plate in your hand: look up from the table and hold; bite after bite until you let go | hold |
+| Feed a friend | the same, aimed at their hood. You both have a drink: cheers | hold on them |
+| Eat from a friend's plate | empty hand: hold on the plate. A click takes the plate | the same |
 | Fish | take a rod, stand on the jetty, look at the water: hold, pull back, flick forward. When the float goes under, hold and pull. Let go when the rod creaks and the fish runs | the same with a finger; a finger that only wanders looks around |
 | With a fish on the line | aim at the bucket or the ground and click | tap there |
 | Pull a hood off | at a table, empty hand: hold on the hood and pull. A click only takes the fish | the same |
@@ -55,6 +60,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `core/` the kitchen. A hand is only a place in space (`Hand.aim`) and how hard it closes (`Hand.squeeze`). Mouse, finger, network and later a VR controller all set just those two.
 - The hands are felt mittens (`../tools/art/make_hands.py`), like those of the travelers. Inside they have the bones of four fingers and a thumb, so they still close around whatever they hold (`core/fingers.gd`). The realistic hands are kept in `../archive/hands-with-skin/`.
 - **One grip for every tool**: `core/grips.gd`. A card only says where its handle is (`grips = [{bar = ..., to = ..., r = ...}]`), everything else follows from that, for the right and the left hand and for friends: the fist round it, the thumb towards the end that works, a straight wrist, an elbow that stays over the table (`core/hand.gd`, "the fist" and "the arm"). So no hand poses in cards or jobs. A job moves the thing (`Hand.aim`), the hand finds its own way round the handle. `tests/hands_sheet.sh` makes pictures of every tool, and `check` measures every frame: nobody shows a new tool before its pictures look right. Food, bowls and everything else without a handle may be turned by a job as it shall lie: the hand goes round it by itself, so that the arm still comes from your side (`_beside_it`), and the elbow keeps out of your view (`_in_sight`).
+- **Nothing goes through anything**: `_clear_of()` in `input/flat_hands.gd`. A hand and what it carries draw back before they reach something solid (collision layer 1) or a traveler, whatever tool or station it is. A part with a method `people()` (x, z, distance) is walked round, see `core/stride.gd`. `tests/clip_dump.tscn` writes down every shape and `tools/clip/find.py` says what is stuck in what; it is wrong for open shells like the cart, so look at a picture too.
 - `input/` turns a look or a tap into what the hand does. `flat_hands.gd` decides what a click means here, finds a free place to put things and moves the hand there. `mouse.gd` and `touch.gd` only feed it.
 - `core/stride.gd` how a cook gets around: speed, slide, jump, bumping, how much the hands feel of it. All numbers stand at the top. The view itself never shakes.
 - `input/jobs/` one file per hand motion that is more than pour, stir or knead (see `input/hand_job.gd`). Bigger pieces of the kitchen (soup, cuts) are nodes of their own, see `PARTS` in `core/kitchen.gd`.
@@ -76,6 +82,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `stations/` the bodies and lanterns of the four side stations: `stations.gd`, and what the parts that work there may count on in its `README.md`.
 - `cat/` the camp's kitten, always on the counter beside whoever petted or fed it last, and what all cats share. `cat_soul.gd` is what every cat feels, sees and eats (every device for itself; new meat or fish: a word of its name in `LIKES`), `kitten.gd` the three bodies and how they get from one pose to the next, `cat.gd` where on the counter the kitten goes (only the host decides), `cat_paths.gd` where it fits. They never have a living face: where one would be it is black with white lines, like in the travelers' hoods (`assets/cat/faces.png`, drawn by `../tools/cats/faces.py`).
 - `cats/` the six cats that roam round the camp. `cats.gd` says who they are (`WHO`: body, fur, voice, what each one likes) and what they know together, `camp_cat.gd` what one does with its day (`_goes_warm`, `_goes_log`, `_goes_cook` ...: a new thing to do is one such function and a weight in `_something_else`), `cat_ways.gd` where on the ground they can walk and may sit. New stations need nothing for them: they ask the solid shapes, `kitchen.blocks` and `kitchen.tables`, and never sit where `Places` says a cook stands. However one rests, its body lies over its own place (`lies` in `Kitten.BREEDS`), and it turns until all of it has room there (`CatWays.fits`).
+- `yum/` cooks eat and sit on the logs. `yum.gd` says where on a log there is room (never on a traveler's own seat unless nothing else is near, never nearer than half a metre) and what everybody sees and hears of a bite; the host decides who sits. Others ask `cook_near(place, far)`. The motions are `input/jobs/yum_eat.gd` and `yum_bench.gd`, named so that they are asked last: any real work with the same thing goes first. How food is eaten is the travelers' own rule (`eaten` on a card, `travelers/ware.gd`): what they can eat, cooks can. A new food needs nothing for it, except `eaten_to(share)` if it has a shape of its own. Whoever sits: `Cook.on_log`; their body: `_perch` in `travelers/runner.gd`.
 - `tea/` Iraqi tea: `tea.gd` the coals, the leaves, the sugar and the teapot that boils over, `glass_look.gd` the tea in one glass (strong at the bottom, weak on top, foam from a high pour, mint leaves that swim in it). Hands: `input/jobs/tea_pour.gd`, `input/row.gd` goes from glass to glass.
 - `burger/` smash burgers and piles of anything on anything, see `burger/README.md`.
 - `pan/` frying: the pan that is tossed by hand, oil, eggs, falafel, chopped fillings, butter, fire and the lid against it. It has a README of its own. Any iron plate fries when its card says `fries` (the burger's does).
@@ -85,7 +92,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `pizza/` everything that lies on a dough, the shelf behind the bakers' table, slices: `pizza/README.md`. `oven/` the clay oven and its peel.
 - `core/net.gd` finding and joining: the same Wi-Fi, the internet and Steam at once. `core/doors.gd` makes one network of them, `core/far.gd` is Epic's service, `core/pals.gd` Steam (PC only). `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
 - `fire/` every wood fire. `hearth.gd` is one fire: which pieces lie in it, how they burn, `flame` and `embers` from 0 to 1. The one rule: thin wood gives high flames and is soon gone, thick wood burns long and leaves many embers; it never goes out and never falls under 0.3. `fire.gd` is the kitchen's piece for all of them: `Fire.light(self, "oven", place)` makes another one (`wide` 1.5 under a big pot), `heat_under(vessel)` and `on_patch(place)` are for the embers raked out beside the camp fire, `gift(from)` is a traveler's present of wood.
-- `wood/` `timber.gd` is one piece of wood of any shape: it splits along any line and knows its weight and thickness. `woods.gd` the block, the axe, the stacks, trunks, saws and everything the network has to know about them; `barrow.gd` the wheelbarrow (`Cook.burden` slows whoever pushes, `Cook.sits` is somebody riding in it); `packer.gd` puts pieces side by side, never across. Hands: `input/jobs/wood_*.gd`, `ember_rake.gd`. Stacks nobody has touched send nothing to a friend who comes late.
+- `wood/` `timber.gd` is one piece of wood of any shape: it splits along any line and knows its weight and thickness. `woods.gd` the block, the axe, the stacks, trunks, saws and everything the network has to know about them; `barrow.gd` the wheelbarrow (level and calm on purpose, it never falls over; `Cook.sits` is somebody riding in it; its shape is `tools/art/barrow.py`); `packer.gd` puts pieces side by side, never across. Hands: `input/jobs/wood_*.gd`, `ember_rake.gd`. Stacks nobody has touched send nothing to a friend who comes late.
 - `gather/` what grows in the forest and the basket. `gather.gd` lets it grow again every morning (`Day.dawned`), always at the checked places in `camp().gather`; `trug.gd` the basket on the left arm. Anything goes into it whose card says `trug = true`. `hazel.gd` the bush by the pond; it only gives rods when some part has a `hazel_stick`. Hands: `input/jobs/gather_*.gd`. A job says with `glass()` what a finger does that comes down while it could begin: "hand", "look" or "pull".
 - `horse/` our horse and the ones that travelers bring, see `../tools/horse/README.md`.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `land.gdshader` and `ground.gdshader` are for the land, `scan.gdshader` for everything else that never moves (the camp fire is worked out inside them), `world.gdshader` for what moves.
@@ -162,8 +169,8 @@ Behind that:
 | 1.55 to 1.66 | -0.14 to -0.02 | the clay jar with four narrow irons for shrimps and chunks |
 | -1.46 to -1.14 | 0.29 to 0.55 | the slate |
 | -1.08 to -0.86 | 0.49 to 0.70 | the jar for coins |
-| -0.85 to 0.75 | 0.38 to 0.64 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their coins |
-| -0.85 to 0.75 | 0.66 to 0.74 | the rail for their slips |
+| -0.89 to 0.88 | 0.66 to 0.74 | the wooden rail for up to ten slips, `Evening.SPOTS`. Nothing tall right behind it, or nobody can read them. `kitchen.strips`: hands put nothing down there |
+| -0.85 to 0.80 | 0.38 to 0.64 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their coins |
 | 1.26 at the start | -0.03 | the kitten. It has no place of its own: it sits wherever it is free, hides nothing and makes room, so don't plan round it |
 
 This is how it is laid in a new game. Players move ten pieces of it themselves: both pots and the pan with their fires, the burgers' plate, tea, the rest, the tray, eggs, flat bread and the jar of irons. So ask where a thing is now, see `moves/README.md`.
@@ -220,6 +227,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     tests/hands_sheet.sh check                               # every tool in the hand, every frame: no arm in a table, no twisted wrist, no jump. `check "fan rod"` only these
     tests/hands_sheet.sh OUT_DIR "fan rod"                   # the same as pictures: from the cook's eyes and from both sides. Also "walk fan" and "left fan"
     godot --headless --fixed-fps 60 res://tests/in_view.tscn -- check   # do your own arms stand before your eyes? Full hands over the counter, the end table and a bread that lies this way and that. `check all`: everything
+    godot --headless --fixed-fps 60 res://tests/clip_walk.tscn -- check axe pot all   # walks along every station: does something go through something? Without names: the usual loads
+    godot --headless --fixed-fps 60 res://tests/clip_people.tscn -- check axe        # walks straight at travelers and the horse: nobody's head or tool goes into them
     godot res://tests/fist.tscn -- OUT.png                   # the fist round every thickness, both hands
     godot --headless --fixed-fps 60 res://tests/kebab.tscn   # chopping, kneading, squeezing on, coals, turning, pieces, bread, a traveler who eats it. `-- _kneading _squashing` only some
     tests/kebab_two.sh                                       # three players at one manqal, two side by side, one comes late: all have the same meat, coals and bread at the end
@@ -257,6 +266,9 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://cats/tests/cats.tscn # the cats round the camp: petted, fed, up on a log, out of your way; MINUTES=10 before it for a longer life
     godot --headless --fixed-fps 60 res://cats/tests/ways.tscn # a map of where they can walk, in letters
     cats/tests/cats_two.sh                                   # three players see the same six cats, one comes late
+    godot --headless --fixed-fps 60 res://tests/yum.tscn     # cooks eat and sit; names of single checks after --, _all_1 to _all_4 bite into every food there is
+    tests/yum_two.sh                                         # two eat side by side, a third comes late: all see the same
+    tests/hands_sheet.sh check "eat loaf_1 bowl"             # wrists and arms on the way to the mouth; pictures with a folder instead of check
     tests/two.sh                                             # two players, then compares their tables
     godot --headless --fixed-fps 60 res://tests/pizza.tscn  # a pizza from the first sauce to the last slice
     tests/pizza_two.sh                                       # three players at one pizza

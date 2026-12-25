@@ -4,6 +4,7 @@ extends Control
 ## counter and for the big one before your eyes. Everything is measured on a paper of 256 by 180 and grows with it.
 ## Who comes back for a dish has drawn it under the words, with what it remembers of it: the notebook's drawing, and beside it the foods,
 ## one to three times for a bit, some or a lot. No words, no steps. Their answer takes its place.
+## Children write with a finger, every letter as it comes, or they only draw what they want; then the drawing makes room for their answer.
 
 const SIZE := Vector2(256, 180)
 const INK := Color(0.17, 0.10, 0.07)
@@ -12,29 +13,37 @@ const KINDS := ["wanderer", "lantern", "sleeper", "door", "nest"]
 const DIR := "res://evening/art/"
 ## each hand is another size on the page
 const FIRM := {lantern = 0.030, sleeper = 0.050, door = 0.030, nest = 0.044}      # and some press too lightly to be read in the evening
-const TIGHT := {wanderer = 0.14, lantern = 0.66, sleeper = 0.58, door = 0.38, nest = 0.26, other = 0.22}       # how near one line is to the next
-const TALL := {wanderer = 0.62, lantern = 1.01, sleeper = 0.69, door = 0.65, nest = 0.58, other = 0.75}       # how far its letters really go up
-const DEEP := {wanderer = 0.30, lantern = 0.42, sleeper = 0.50, door = 0.34, nest = 0.38, other = 0.30}       # and down
+const TIGHT := {wanderer = 0.14, lantern = 0.66, sleeper = 0.58, door = 0.38, nest = 0.26, other = 0.22, kid = 0.30}       # how near one line is to the next
+const TALL := {wanderer = 0.62, lantern = 1.01, sleeper = 0.69, door = 0.65, nest = 0.58, other = 0.75, kid = 0.76}       # how far its letters really go up
+const DEEP := {wanderer = 0.30, lantern = 0.42, sleeper = 0.50, door = 0.34, nest = 0.38, other = 0.30, kid = 0.32}       # and down
 const LOW := 173.0                                           # nothing is written below this
-const BIG := {wanderer = 1.0, lantern = 1.12, sleeper = 1.3, door = 1.22, nest = 0.92, other = 0.98}
+const BIG := {wanderer = 1.0, lantern = 1.12, sleeper = 1.3, door = 1.22, nest = 0.92, other = 0.98, kid = 1.45}
 
+const CUPS := [
+	["....######......", "...#......#.....", "..#........#....", "..#........#....", "..##########....", "............##..", "....o....o....##", "..o...o.........", "....o..o........"],
+	["....o...o.......", ".....o...o......", "....o...o.....##", "............##..", "..##########....", "..#oooooooo#....", "..#oooooooo#....", "...#oooooo#.....", "....######......"],
+]
 const STEP := 7                                              # dots from one picture of a food to the next one of it
 
 static var _hands := {}                                      # kept, or their letters are gone before they are drawn
 static var _paper: Texture2D
 static var _hoods: Texture2D
+static var _kids: Texture2D
 
 var by := "other"
 var say := ""
 var line := ""
 var dish := {}                                               # what they remember, see Meal.short()
+var draws := ""                                              # what a child has drawn, see Kids.DRAWS
+var side := -1                                               # the cup beside its hood: 1 and more, it liked what is in the pot over the fire; 0, it didn't
 var written := 1.0                                           # how much of the answer is there, 0 to 1
 var _fit := {}
+var _hood := 5                                               # which of the little hoods is theirs
 var _drawn := Control.new()                                  # the drawing has dots, the words have none
 
 
 static func hand_of(kind: String) -> Font:
-	kind = kind if kind in KINDS else "other"
+	kind = kind if kind in KINDS or kind == "kid" else "kid" if Kids.is_one(kind) else "other"
 	if not _hands.has(kind):
 		_hands[kind] = load(DIR + "hand_%s.ttf" % kind)
 	return _hands[kind]
@@ -50,16 +59,20 @@ func _init() -> void:
 	if _paper == null:
 		_paper = load(DIR + "paper.png")
 		_hoods = load(DIR + "hoods.png")
+		_kids = load(DIR + "kid_drawings.png")
 
 
-func put(kind: String, words: String, answer := "", part := 1.0, remembered := {}) -> void:
-	by = kind if kind in KINDS else "other"
-	if words != say or answer != line or remembered.is_empty() != dish.is_empty():
+func put(kind: String, words: String, answer := "", part := 1.0, remembered := {}, drawing := "", side_ := -1) -> void:
+	by = kind if kind in KINDS else "kid" if Kids.is_one(kind) else "other"
+	_hood = KINDS.find(by) if by in KINDS else KINDS.size() + 1 + Kids.KINDS.find(kind)      # the plain one lies between them and the children
+	if words != say or answer != line or remembered.is_empty() != dish.is_empty() or drawing != draws:
 		_fit.clear()
 	dish = remembered
+	draws = drawing
 	say = words
 	line = answer
 	written = part
+	side = side_
 	queue_redraw()
 	_drawn.queue_redraw()
 
@@ -99,14 +112,13 @@ static func _widest(f: Font, words: String, k: int) -> float:
 func _draw() -> void:
 	var s := size.x / SIZE.x
 	draw_texture_rect(_paper, Rect2(Vector2.ZERO, size), false)
-	var i := KINDS.find(by) if by in KINDS else KINDS.size()
 	var side := _hoods.get_height()
 	var pic := Rect2(Vector2(190, 118) * s, Vector2(56, 56) * s)
-	draw_texture_rect_region(_hoods, pic, Rect2(i * side, 0, side, side), INK)
+	draw_texture_rect_region(_hoods, pic, Rect2(_hood * side, 0, side, side), INK)
 	var f := hand_of(by)
 	if _fit.is_empty():
 		_fit.say = _letters(say, Vector2(228, 82 if line else 80 if dish else 100), 44.0)
-		_fit.under = clampf(14.0 + _high(_lines(f, say, 228 * 4.0, _fit.say * 4.0), _fit.say * 4.0) / 4.0 + 7.0, 72.0, 113.0)      # a short wish leaves more room for the answer
+		_fit.under = 88.0 if draws else clampf(14.0 + _high(_lines(f, say, 228 * 4.0, _fit.say * 4.0), _fit.say * 4.0) / 4.0 + 7.0, 72.0, 113.0)      # a short wish leaves more room for the answer
 		_fit.line = _letters(line, Vector2(168, LOW - _fit.under - 8.0), 36.0) if line else 10.0
 	_words(f, say, Vector2(14, 13) * s, 228 * s, _fit.say * s, INK, -1)
 	if line and written > 0.0:
@@ -115,8 +127,38 @@ func _draw() -> void:
 		_words(f, line, Vector2(16, _fit.under + 8.0) * s, 168 * s, _fit.line * s, LATER, int(ceil(line.length() * clampf(written, 0.0, 1.0))))
 
 
+## a child's drawing: as big as the paper, until there is an answer to write
+func _scribble() -> void:
+	var s := size.x / SIZE.x
+	var i := Kids.DRAWS.find(draws)
+	if i < 0 or _fit.is_empty():
+		return
+	var room := Vector2(180.0, _fit.under - 10.0 if line else 160.0) * s
+	var dot := minf(room.x / Kids.PICTURE.x, room.y / Kids.PICTURE.y)
+	dot = maxf(1.0, floorf(dot * 2.0) * 0.5)
+	var big := Vector2(Kids.PICTURE) * dot
+	var at := Vector2(12.0 * s, 8.0 * s + maxf(0.0, (room.y - big.y) * 0.5)).round()
+	_drawn.draw_texture_rect_region(_kids, Rect2(at, big), Rect2(Vector2(i * Kids.PICTURE.x, 0), Kids.PICTURE))
+
+
+## what it had out of the pot over the fire: a cup that steams, or one that was poured out
+func _cup() -> void:
+	if side < 0:
+		return
+	var s := size.x / SIZE.x
+	var rows: Array = CUPS[int(side > 0)]
+	var dot := maxf(1.0, roundf(s * 2.0) * 0.5) * 2.0
+	var at := (Vector2(196, 101) * s - Vector2(8.0, 0.0) * dot).round()
+	for y in rows.size():
+		for x in rows[y].length():
+			if rows[y][x] != ".":
+				_drawn.draw_rect(Rect2(at + Vector2(x, y) * dot, Vector2(dot, dot)), INK if rows[y][x] == "#" else LATER)
+
+
 ## the dots are whole ones, or the drawing would look torn
 func _remember() -> void:
+	_scribble()
+	_cup()
 	if dish.is_empty() or line or _fit.is_empty() or not Sketch.ahead(dish):
 		return
 	var s := size.x / SIZE.x
@@ -142,10 +184,33 @@ func _remember() -> void:
 		i += 1
 
 
+## Letter by letter, none quite like the one before it, and now and then one looks the wrong way
+func _by_finger(f: Font, words: String, at: Vector2, t: TextParagraph, n: int, c: Color, upto: int) -> void:
+	var y := at.y
+	for i in t.get_line_count():
+		var r := t.get_line_range(i)
+		var x := at.x
+		for j in range(r.x, mini(r.y, upto)):
+			var wide := f.get_string_size(words[j], HORIZONTAL_ALIGNMENT_LEFT, -1, n).x
+			var w := absi(hash([words, j]))
+			var k := 0.94 + 0.14 * float(w % 97) / 96.0
+			var turn := (float(w / 97 % 89) / 88.0 - 0.5) * 0.24
+			var down := (float(w / 9000 % 83) / 82.0 - 0.5) * 0.11 * n
+			var back := words[j] in "SNsz" and w % 3 == 0
+			draw_set_transform(Vector2(x + wide * 0.5, y + t.get_line_ascent(i) + down), turn, Vector2(-k if back else k, k))
+			draw_char(f, Vector2(-wide * 0.5, 0), words[j], n, c)
+			x += wide
+		y += t.get_line_size(i).y + t.line_spacing
+	draw_set_transform(Vector2.ZERO)
+
+
 func _words(f: Font, words: String, at: Vector2, wide: float, k: float, c: Color, upto: int) -> void:
 	var n := int(k)
 	var t := _lines(f, words, wide, k)
 	at.y -= f.get_ascent(n) - TALL[by] * k                   # so that the tall letters begin right there
+	if by == "kid":
+		_by_finger(f, words, at, t, n, c, words.length() if upto < 0 else upto)
+		return
 	var firm := int(round(k * FIRM.get(by, 0.0)))
 	if upto < 0 or upto >= words.length():
 		if firm > 0:

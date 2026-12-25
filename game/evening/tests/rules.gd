@@ -33,6 +33,7 @@ func _ready() -> void:
 	_faces()
 	_tastes()
 	_again()
+	_children()
 	_every_wish()
 	_together()
 	_names()
@@ -204,6 +205,72 @@ func _again() -> void:
 	check("nothing in the book, nothing to come back for", says.call("nest", {book = []})[0] == 0)
 
 
+## who comes along with somebody big: their own wishes, tastes and words, and half the price
+func _children() -> void:
+	var red := {want = {colour = ["red"]}}
+	var v := Judge.judge(soup(), {want = {has = ["carrot"]}}, "kid_pot")
+	check("a child pays half of it", v.coins == 3 and v.eats == "bounce" and v.line in Kids.YES, v)
+	v = Judge.judge(soup(), red, "kid_pot")
+	check("and half of that for something else", v.coins == 2 and not v.asked and v.line in ["That is another color.", "I wanted red!"], v)
+	check("nothing for what can't be eaten", Judge.judge(soup({bad = "raw"}), {}, "kid_bee").coins == 0 and Judge.judge(soup({bad = "raw"}), {}, "kid_bee").line in Kids.BAD.raw)
+	for t: String in ["spicy", "bitter"]:
+		var strong := soup({taste = {"salt": 0.8, "savoury": 1.0, t: 1.0}})
+		v = Judge.judge(strong, {}, "kid_egg")
+		check("nothing %s, though a big one wouldn't mind" % t, v.why == "minds" and v.face == t and v.coins == 2 and Judge.judge(strong, {}, "lantern").coins == 5, v)
+	v = Judge.judge(soup({word = "spicy", taste = {salt = 0.8, spicy = 2.0}}), {}, "kid_egg")
+	check("very spicy: the same", v.why == "minds" and v.face == "spicy", v)
+	v = Judge.judge(soup({biggest = 4.0}), {}, "kid_spoon")
+	check("big pieces don't fit in", v.why == "minds" and v.coins == 2, v)
+	check("but one bites off a kebab", Judge.judge(soup({what = "kebab", biggest = 9.0}), {}, "kid_spoon").coins == 4)
+	v = Judge.judge(soup({word = "sweet", taste = {salt = 0.8, sweet = 2.0}}), red, "kid_light")
+	check("sweet is always right", v.coins == 3 and v.line in Kids.LOVED, v)
+	check("not for a big one", Judge.judge(soup({word = "sweet", taste = {salt = 0.8, sweet = 2.0}}), {}, "lantern").coins == 3)
+	check("nobody small minds mush", Judge.judge(soup({over = 0.9}), {}, "kid_pillow").coins == 3 and Judge.judge(soup({over = 0.9}), {}, "door").coins == 3)
+	v = Judge.judge(soup({kinds = {broth = 0.7, egg = 0.3}}), {}, "kid_egg")
+	check("the one out of the egg knows who that is", v.why == "minds" and v.line in Kids.OWN.kid_egg[0].say, v)
+	check("the others eat him", Judge.judge(soup({kinds = {broth = 0.7, egg = 0.3}}), {}, "kid_pot").coins == 3)
+	for k: String in Judge.BAD:
+		if not Kids.BAD.has(k):
+			check("a child has no word for %s" % k, false)
+	for id: String in Kids.ALL:
+		var w: Dictionary = Kids.ALL[id]
+		check("child: %s" % w.get("say", "draws " + w.get("draws", "?")), w.has("say") != w.has("draws") and (not w.has("draws") or w.draws in Kids.DRAWS) and Judge.misses(_fitting(w.want), w.want) == "", Judge.misses(_fitting(w.want), w.want))
+	check("every drawing is used", Kids.DRAWS.all(func(d: String) -> bool: return Kids.ALL.values().any(func(w: Dictionary) -> bool: return w.get("draws", "") == d)))
+
+	var r := RandomNumberGenerator.new()
+	r.seed = 3
+	var had := Meal.short(soup())
+	var page := {key = Meal.key(had), name = "Moon", by = "kid_egg", day = 1, dish = had}
+	var morning := {makes = ["soup"], foods = ["carrot", "onion", "mushroom", "beef", "salt", "bread", "walnut", "cream"], day = 12, book = [page], recent = [], parent = 7, big = {by = "nest", want = {has = ["grain"]}}}
+	var says := func(who: String, more := {}) -> Dictionary:
+		var out := {}
+		for i in 1500:
+			var w := Wishes.pick(who, morning.merged(more, true), r)
+			out[w.id] = out.get(w.id, 0) + 1
+			if not w.id.begins_with("kid ") or w.has("page") or (w.say == "") == (w.get("draws", "") == ""):
+				check("a child's slip", false, w)
+		return out
+	for kind: String in Kids.KINDS:
+		var a: Dictionary = says.call(kind)
+		check("%s wants many things, none of them grown-up" % kind, a.size() >= 13 and a.values().max() < 330, a)
+	var a: Dictionary = says.call("kid_egg")
+	check("an egg never asks for one", not says.call("kid_egg", {foods = ["egg"]}).has("kid egg") and says.call("kid_pot", {foods = ["egg"]}).has("kid egg"))
+	check("often the same as the big one", a["kid same"] + a["kid us"] > 150 and a["kid same"] + a["kid us"] < 700, a)
+	check("not when nobody big has a wish", not says.call("kid_egg", {big = {}}).has("kid same"))
+	for id: String in ["smoke", "sour", "sea", "big", "wake", "tea"]:
+		if Kids.copies({by = "nest", want = Wishes.ALL[id].want}):
+			check("nobody small wants to copy that", false, id)
+	check("but the simple things", ["warm", "teeth", "meat", "scarf", "small", "bread", "first"].all(func(id: String) -> bool: return Kids.copies({by = "nest", want = Wishes.ALL[id].want})))
+	check("the same: what it has had", Kids.same_as({want = {colour = ["red"]}, got = had}) == {like = had} and Kids.same_as({want = {colour = ["red"]}}) == {colour = ["red"]} and Kids.same_as({}) == {})
+	v = Judge.judge(soup(), {want = Kids.same_as({got = had})}, "kid_spoon")
+	check("now they match", v.coins == 3 and v.line in Kids.SAME, v)
+	v = Judge.judge(soup({kinds = {broth = 0.8, mushroom = 0.2}}), {want = Kids.same_as({got = had}), no = Kids.ALL.same.no}, "kid_spoon")
+	check("another one is not the same", v.coins == 2 and v.line == Kids.ALL.same.no, v)
+	var pic := (load("res://evening/art/kid_drawings.png") as Texture2D)
+	check("a place for every drawing", Vector2i(pic.get_size()) == Vector2i(Kids.PICTURE.x * Kids.DRAWS.size(), Kids.PICTURE.y), pic.get_size())
+	check("the notebook knows their hoods", Notebook.HOODS == Paper.KINDS + ["other"] + Kids.KINDS)
+
+
 ## every slip can be done, and is not done by just anything
 func _every_wish() -> void:
 	var easy := []
@@ -228,9 +295,11 @@ func _fitting(want: Dictionary) -> Dictionary:
 			"what": d.what = v[0]
 			"has": for g: String in v: d.kinds[Judge.GROUPS.get(g, [g])[0]] = 0.2
 			"none": d.kinds = {broth = 0.8, carrot = 0.2}
-			"most": d.kinds = {broth = 0.8, carrot = 0.2}
+			"most" when not want.has("least"): d.kinds = {broth = 0.8, carrot = 0.2}
+			"most": pass
+			"least" when want.has("most"): d.kinds = {broth = 0.4, carrot = 0.3, onion = 0.2, beef = 0.1}
 			"least": d.kinds = {broth = 0.4, carrot = 0.1, onion = 0.1, beef = 0.1, mushroom = 0.1, bread = 0.1}
-			"colour": d.colour = {orange = Color(0.9, 0.5, 0.1), red = Color(0.7, 0.1, 0.15), white = Color(0.95, 0.9, 0.8), dark = Color(0.2, 0.1, 0.05), green = Color(0.3, 0.5, 0.15)}[v[0]]
+			"colour": d.colour = {orange = Color(0.9, 0.5, 0.1), red = Color(0.7, 0.1, 0.15), white = Color(0.95, 0.9, 0.8), dark = Color(0.2, 0.1, 0.05), brown = Color(0.5, 0.3, 0.12), green = Color(0.3, 0.5, 0.15)}[v[0]]
 			"soft": pass
 			"cool": d.cool = true
 			_: 
@@ -302,9 +371,15 @@ func _words() -> void:
 	for d: Dictionary in Worth.dishes().values():
 		all.append(d.get("word", ""))
 		all.append_array(d.get("names", []))
-	for table: Dictionary in [Judge.NO, Judge.BAD, Meal.FIRST, Meal.SECOND]:
+	for table: Dictionary in [Judge.NO, Judge.BAD, Kids.NO, Kids.BAD, Meal.FIRST, Meal.SECOND]:
 		for list: Array in table.values():
 			all.append_array(list)
+	for w: Dictionary in Kids.ALL.values():
+		all.append(w.get("say", ""))
+		all.append(w.get("no", ""))
+	for m: Dictionary in Kids.MINDS + Kids.OWN.kid_egg:
+		all.append_array(m.say)
+	all.append_array(Kids.YES + Kids.SAME + Kids.LOVED + Kids.HOT + Kids.AFTER.values())
 	all.append_array(Judge.YES + Judge.LOVED + Judge.HOT + Judge.AGAIN + Judge.RICHER + Wishes.HEARD)
 	for lines: Array in Wishes.BACK.values():
 		all.append_array(lines)
@@ -332,6 +407,9 @@ func _pictures() -> void:
 	var hoods := (load("res://evening/art/hoods.png") as Texture2D).get_image()
 	hoods.decompress()
 	check("and none in whose slip it is", not _crossed(hoods, func(c: Color) -> bool: return c.a > 0.5))
+	var drawn := (load("res://evening/art/kid_drawings.png") as Texture2D).get_image()
+	drawn.decompress()
+	check("and none in what children draw", not _crossed(drawn, func(c: Color) -> bool: return c.a > 0.5 and c.v < 0.25))
 
 
 ## two thin lines across each other, upright or slanting, anywhere in it

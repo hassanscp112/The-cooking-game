@@ -861,7 +861,7 @@ func _of_mine() -> Dictionary:
 		return {covers = [], packs = []}
 	if many != _mine.get("many", -1) or _mine.last != kitchen.items[-1] or _t - float(_mine.at) > 1.0:
 		_mine = {many = many, last = kitchen.items[-1], at = _t,
-				covers = kitchen.items.filter(func(it: Item) -> bool: return it.card.has("covers")), packs = kitchen.items.filter(func(it: Item) -> bool: return it.card.get("packs", false))}
+				covers = kitchen.having("covers"), packs = kitchen.having("packs").filter(func(it: Item) -> bool: return it.card.packs)}
 	return _mine
 
 

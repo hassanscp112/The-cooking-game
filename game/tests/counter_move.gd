@@ -123,7 +123,7 @@ func _by_hand() -> void:
 	check("a click sets them down", h.holders.is_empty() and not o.up.has("pan") and Vector2(now.origin.x, now.origin.z).distance_to(there) < 0.03 and absf(now.origin.y - base.origin.y) < 0.0001, [now.origin, there])
 	check("with the pan on them", off_by("pan", was)[0] < 0.01, off_by("pan", was))
 	check("and it belongs there now", was.keys().all(func(it: Item) -> bool: return it.home.origin.distance_to(it.global_position) < 0.02), was.keys().map(func(it: Item) -> float: return it.home.origin.distance_to(it.global_position)))
-	check("it gets hot there and not where it was", k.get_node("Frying").coals.at(now.origin + Vector3.UP * 0.07) > 0.3 and k.get_node("Frying").coals.at(base.origin + Vector3.UP * 0.07) < 0.6, [k.get_node("Frying").coals.at(now.origin + Vector3.UP * 0.07), k.get_node("Frying").coals.at(base.origin + Vector3.UP * 0.07)])
+	check("it gets hot there and not where it was", k.get_node("Frying").coals.at(now.origin + Vector3.UP * 0.07) > 0.3 and k.get_node("Frying").coals.at(base.origin + Vector3.UP * 0.07) < k.get_node("Frying").coals.at(now.origin + Vector3.UP * 0.07) - 0.25, [k.get_node("Frying").coals.at(now.origin + Vector3.UP * 0.07), k.get_node("Frying").coals.at(base.origin + Vector3.UP * 0.07)])
 	o.put("pan", base)
 
 
@@ -302,6 +302,9 @@ func _change() -> void:
 			k.release(c.hands[1])
 			k.release(c.hands[0])
 	o.unpack({})
+	await wait(0.1)
+	var pot := k.thing(6012)
+	check("a new game: the second pot is on its own fire again", pot.global_position.distance_to(o.first("pot_2").origin) < 0.08 and pot.home.origin.distance_to(o.first("pot_2").origin) < 0.08, [pot.global_position, pot.home.origin])
 
 
 ## whoever walks away with it hasn't got it any more: it stands on the table
