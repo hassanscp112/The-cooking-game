@@ -20,6 +20,7 @@ const STICK := 74.0
 const JUMP := 46.0
 const MENU := 30.0
 static var _touch := false
+static var me: Hud
 var touch: bool:
 	get: return _touch
 	set(v): _touch = v
@@ -56,6 +57,7 @@ static func by_touch() -> bool:
 
 
 func _init() -> void:
+	me = self
 	set_anchors_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	touch = DisplayServer.is_touchscreen_available()
@@ -230,6 +232,13 @@ func show_pause(on: bool) -> void:
 		board.show_page("pause", c.camera if c else get_viewport().get_camera_3d())
 	else:
 		board.put_away()
+
+
+func show_book() -> void:
+	var c := kitchen.my_cook()
+	if c and not board.open():
+		board.colour = Cook.COLORS[c.seat % 4]
+		board.show_page("book", c.camera)
 
 
 ## who is here, and who came or went: [name, colour] of each friend

@@ -6,6 +6,8 @@ extends "res://tests/play.gd"
 ##   saved DAY COINS        there is a cart to go on with                    saved          there is none
 ##   nobody / sit KIND SEAT FACE     who sits by the fire                     glass 0/1    without or with words and buttons
 ##   board PAGE             that page of the slate                          set NAME VALUE     a setting
+##   pages N                N dishes in the notebook            book    take it down
+##   loved I                one more: somebody loved dish I
 ##   hint WAY               the small moving picture for that movement (down, side, out, fro, round)
 ##   film                   first of all, with --write-movie FILE.avi --fixed-fps 30
 ##   seen                   what is on the screen, in words                 come          as if a friend were here (for pictures only)
@@ -111,6 +113,14 @@ func _do(c: String) -> void:
 				DirAccess.remove_absolute(Saved.dir + f)
 			if w.size() > 1:
 				Saved.write({game = "", cart = {day = int(w[1]), coins = int(w[2])}, whole = {}})
+		"pages":
+			Notebook.stand_in = load("res://tests/book_pages.gd").new(int(w[1]))
+			if main.kitchen.has_node("Notebook"):
+				main.kitchen.get_node("Notebook")._listen()
+		"loved":
+			Notebook.stand_in.add(int(w[1]))
+		"book":
+			main.hud.show_book()
 		"nobody":
 			var there: Guests = main.kitchen.get_node("Guests")
 			for t: Traveler in there.who.values():

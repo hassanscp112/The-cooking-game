@@ -234,6 +234,7 @@ func frame(dt: float) -> void:
 
 
 var _lit: Item
+var _touched: Object             # see _touch
 
 
 ## what you aim at catches a little light
@@ -375,6 +376,18 @@ func _near(p: Vector3) -> bool:
 	return Vector2(p.x - cook.place.x, p.z - cook.place.y).length() < REACH
 
 
+## Something fixed that answers when it is pressed, with a full hand too, like the notebook on the column. Such a body has
+## `word` (what the press is called), pressed(), and aimed(on) for the light on it
+func _touch(what: Object) -> void:
+	if what == _touched:
+		return
+	if is_instance_valid(_touched):
+		_touched.aimed(false)
+	_touched = what
+	if what:
+		what.aimed(true)
+
+
 ## what is under the pointer, and what would pressing do
 func _see() -> void:
 	if working() or state == TAKING or state == PUTTING:
@@ -385,6 +398,12 @@ func _see() -> void:
 	_hit = _find()
 	var it: Item = _hit.collider if _hit and _hit.collider is Item else null
 	var held := hand().held
+	_touch(_hit.collider if _hit and _hit.collider.has_method("pressed") and _near(_hit.position) else null)
+	if _touched:
+		job = _touched.word
+		_spot = _hit.position
+		_job = null
+		return
 	if it == null and held == null and _hit and _hit.collider is Pantry.Crate:       # any part of a crate means what lies in it
 		it = _hit.collider.gives(_hit.position)
 	for j in jobs:
@@ -608,7 +627,9 @@ func _arm(p: Vector3, side: float) -> Vector3:
 
 func _begin() -> void:
 	_moved = 0.0
-	if _job:
+	if _touched:
+		_touched.pressed()
+	elif _job:
 		_start_job()
 	elif job == "shove":
 		_shove()
@@ -828,6 +849,9 @@ func _start_job() -> void:
 
 
 func _use() -> void:
+	if _touched:
+		_touched.pressed()
+		return
 	_moved = 0.0
 	_fresh = false
 	if _job:

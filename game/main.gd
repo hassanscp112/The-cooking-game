@@ -133,6 +133,7 @@ func _exit_tree() -> void:
 	Settings.forget()
 	Letters.forget()
 	Chalk.forget()
+	Sketch.forget()
 	Paint.forget()
 	Figure.forget()
 
