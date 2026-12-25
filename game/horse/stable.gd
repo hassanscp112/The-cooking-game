@@ -71,12 +71,12 @@ func stays(h: Horse) -> void:
 	kitchen.blocks.append_array(_minds[h].blocks)
 
 
-## nor puts their own head into its hood, wherever it looks: x, z and how far one keeps away, see core/stride.gd
-func people() -> PackedVector3Array:
-	var out := PackedVector3Array()
+## nor puts their own head into its hood, wherever it looks: x, z, how far one keeps away and how high it is, see core/stride.gd
+func people() -> PackedVector4Array:
+	var out := PackedVector4Array()
 	for h: Horse in _minds:
 		var p := h.global_transform * h.bones.carried("head", Vector3(0, 1.45, -1.06))
-		out.append(Vector3(p.x, p.z, HEAD))
+		out.append(Vector4(p.x, p.z, HEAD, p.y + 0.35))
 	return out
 
 

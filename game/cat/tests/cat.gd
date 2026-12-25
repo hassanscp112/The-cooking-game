@@ -9,7 +9,7 @@ var _seen := 0
 
 func tests() -> Array[Callable]:
 	cat = k.get_node("Cat")
-	return [_sits_beside_you, _comes_along, _out_of_the_way, _aimed_through, _petted, _within_reach, _fed, _too_big, _snubs, _naps, _shut_in, _hops_out, _late_friend]
+	return [_sits_beside_you, _comes_along, _out_of_the_way, _aimed_through, _petted, _within_reach, _fed, _too_big, _snubs, _naps, _shut_in, _behind_the_slate, _hops_out, _late_friend]
 
 
 func _process(dt: float) -> void:
@@ -35,11 +35,11 @@ func on_counter() -> bool:
 	return absf(p.x) < Kitchen.TABLE.x - 0.05 and absf(p.z) < Kitchen.TABLE.y - 0.05 and absf(p.y - Kitchen.TOP) < 0.06
 
 
-## where every other thing is. Not the walnuts: they go on settling in their bowl, also without a kitten
+## where every other thing on the counter is. Not the walnuts: they go on settling in their bowl, also without a kitten
 func places() -> Dictionary:
 	var out := {}
 	for it in k.items:
-		if it.holders.is_empty() and it.kind != "walnut":
+		if it.holders.is_empty() and it.kind != "walnut" and absf(it.global_position.x) < Kitchen.TABLE.x and absf(it.global_position.z) < Kitchen.TABLE.y:
 			out[it.id] = it.global_position
 	return out
 
@@ -48,7 +48,10 @@ func moved(was: Dictionary) -> float:
 	var most := 0.0
 	for id: int in was:
 		if k.thing(id) and k.thing(id).holders.is_empty():
-			most = maxf(most, (was[id] as Vector3).distance_to(k.thing(id).global_position))
+			var far := (was[id] as Vector3).distance_to(k.thing(id).global_position)
+			if far > 0.002:
+				print("       %s %d moved %.1f mm, from %v" % [k.thing(id).kind, id, far * 1000.0, was[id]])
+			most = maxf(most, far)
 	return most
 
 
@@ -130,7 +133,16 @@ func _to_the_cat() -> void:
 	if cat.kit.walking():
 		await wait(3.0)
 	cat._bored = -60.0
-	await stand(clampf(cat.kit.position.x, -1.2, 1.2), -1.15 if cat.kit.position.z < 0.1 else 1.15, cat.kit.back(0.3).origin)
+	var z := -1.15 if cat.kit.position.z < 0.1 else 1.15
+	var best := 0.0                                          # like anybody, you step aside when one of the cart's posts is in between
+	var least := 2.0
+	for by: float in [0.0, -0.3, 0.3, -0.5]:
+		var x := clampf(cat.kit.position.x, -1.2, 1.2) + by
+		var much := cat.ways.hidden(cat.kit.at(), Vector3(x, Cat.EYES, z)) + absf(by) * 0.2
+		if much < least:
+			least = much
+			best = x
+	await stand(best, z, cat.kit.back(0.3).origin)
 	f.look_to(cat.kit.back(0.3).origin)
 	await wait(0.1)
 
@@ -138,7 +150,7 @@ func _to_the_cat() -> void:
 func _petted() -> void:
 	await wait(2.0)
 	await _to_the_cat()
-	check("an empty hand on it means: pet", f.job == "pet", f.job)
+	check("an empty hand on it means: pet", f.job == "pet", [f.job, cat.kit.position, c.place, f._hit.get("collider")])
 	var near := 9.0
 	f.grip = true
 	for i in 90:
@@ -257,6 +269,18 @@ func _shut_in() -> void:
 			n += 1
 	await wait(4.0)
 	check("things all around it: it stays on the counter and doesn't mind", on_counter(), cat.kit.position)
+
+
+## the corner behind the slate: no walk leads out of there
+func _behind_the_slate() -> void:
+	await real_table()
+	await stand(0.1, -1.10, Vector3(0.1, 1, -0.3))
+	cat.kit.put(Vector2(-1.32, 0.66), 0.0, "sit")
+	cat._on = {}
+	cat.ways.look_at_all()
+	check("behind the slate it is shut in", cat.ways.way(cat.kit.at(), Cat.START).is_empty())
+	await wait(9.0)
+	check("  and finds its way out to you", beside(0.1) < 0.6 and on_counter(), cat.kit.position)
 
 
 ## a ring round it without a gap, and you go away: it comes after you all the same

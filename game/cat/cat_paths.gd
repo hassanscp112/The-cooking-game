@@ -19,6 +19,7 @@ var _high := _box(Vector3(0.082, TALL - LOW, 0.082))
 var _flat := _box(Vector3(0.082, LOW - 0.012, 0.082))
 var _round := _can(SITS)
 var _above := _box(Vector3(0.16, 0.30, 0.16))
+var _flying := _box(Vector3(0.11, 0.14, 0.11))
 
 
 func _init(world: World3D) -> void:
@@ -118,6 +119,11 @@ const SHOWN := [Vector2(0, 0.21), Vector2(-0.055, 0.17), Vector2(0.055, 0.17), V
 const LIES := [Vector2(-0.07, 0.11), Vector2(0, 0.12), Vector2(0.07, 0.11), Vector2(-0.07, 0.04), Vector2(0.07, 0.04)]          # and when it lies
 
 
+## the same for somebody who also takes a step to the left and to the right: the cart's posts are thin
+func hidden_round(p: Vector2, eyes: Vector3, lying := false) -> float:
+	return (hidden(p, eyes, lying) * 2.0 + hidden(p, eyes + Vector3(-0.2, 0, 0), lying) + hidden(p, eyes + Vector3(0.2, 0, 0), lying)) / 4.0
+
+
 ## how much of a kitten that sits here these eyes don't see, because something stands before it: 0 to 1
 func hidden(p: Vector2, eyes: Vector3, lying := false) -> float:
 	var side := (p - Vector2(eyes.x, eyes.z)).normalized().orthogonal()
@@ -129,8 +135,8 @@ func hidden(p: Vector2, eyes: Vector3, lying := false) -> float:
 
 
 ## there is no way from here to `to`: the nearest free place to hop to over whatever stands around, and in y how high it has to jump. INF: none.
-## It must be one from where it can walk on. `any`: or else simply the nearest
-func hop(from: Vector2, to: Vector2, any := false) -> Vector3:
+## It must be one from where it can walk on. `any`: or else simply the nearest. `hard`: there is no easy way, so it looks closer, and higher
+func hop(from: Vector2, to: Vector2, any := false, hard := false) -> Vector3:
 	var all: Array[Vector3] = []
 	for y in _wide.y:
 		for x in _wide.x:
@@ -145,7 +151,7 @@ func hop(from: Vector2, to: Vector2, any := false) -> Vector3:
 		var p := Vector2(a.y, a.z)
 		if not roomy(p, 0.02):
 			continue
-		var high := _jump(from, p)
+		var high := _leap(from, p) if hard else _jump(from, p)
 		if high < INF:
 			if not way(p, to).is_empty():
 				return Vector3(p.x, high, p.y)
@@ -171,6 +177,23 @@ func _jump(a: Vector2, b: Vector2) -> float:
 		if hit and p.distance_to(a) > 0.09:                  # out of a bowl that was put down on it, it just climbs
 			high = maxf(high, (hit.position.y - Kitchen.TOP + 0.02) / (4.0 * t * (1.0 - t)))
 	return high if high <= HIGHEST else INF
+
+
+## the same, looked at closely all along the leap: from the corner behind the slate it comes out only past its edge
+func _leap(a: Vector2, b: Vector2) -> float:
+	var up := ground(a) - Kitchen.TOP
+	var on := ground(b) - Kitchen.TOP
+	for high: float in [0.25, 0.42, 0.62]:
+		var free := true
+		for i in range(2, 15):
+			var t := i / 16.0
+			var y := lerpf(up, on, t) + 4.0 * high * t * (1.0 - t)
+			if _hits(_flying, a.lerp(b, t), y + 0.03, y + 0.17):
+				free = false
+				break
+		if free:
+			return high
+	return INF
 
 
 ## is the way still open?
