@@ -8,7 +8,7 @@ import os
 import sys
 
 import numpy as np
-from scipy import interpolate
+from scipy import interpolate, ndimage
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sdfkit import Noise, cone, ellipsoid, hexc, smax, smin, step  # noqa
@@ -414,6 +414,184 @@ class Duck(Hen):
         wing=dict(Hen.PLAN['wing'], at=(5.8, -.6, -10.0), z=(1.0, -1.6, 11.5), lo=(2, -7, -12), hi=(11, 5, 5), joint=(5.3, .5, -7.2)))
 
 
+def flat(p, line, thick):
+    """a fin: a flat sheet in the middle plane. `line`: its rim as (z, y), `thick`: half of it, a number for every place"""
+    z, y = p[..., 2], p[..., 1]
+    q = np.array(line, float)
+    d = np.full(z.shape, 1e9)
+    inside = np.zeros(z.shape, bool)
+    for a, b in zip(q, np.roll(q, -1, 0)):
+        e = b - a
+        t = np.clip(((z - a[0]) * e[0] + (y - a[1]) * e[1]) / (e @ e), 0, 1)
+        d = np.minimum(d, np.hypot(z - a[0] - t * e[0], y - a[1] - t * e[1]))
+        cross = (a[1] > y) != (b[1] > y)
+        inside ^= cross & (z < a[0] + (y - a[1]) / (e[1] if abs(e[1]) > 1e-9 else 1e-9) * e[0])
+    d = np.where(inside, -d, d)
+    return smax(d, np.abs(p[..., 0]) - thick, .5)
+
+
+class Mangar:
+    """The giant of the Tigris, as long as a cook is tall. It has no head, as no fish here has: a clean cut in front. One long body, a fin on its back,
+    a small one below and the tail. The pair behind the cut and the pair below are left off: beside a round cut they looked like eyes.
+    Seen from above a joint square to its back would be a cross, so its joints are arrows, as the flakes in a fish are"""
+    name = 'mangar'
+    K = 1.
+    FRONT = -64.
+    BODY = [(-66, 7.9, 12.2, 11.8, .2), (-58, 8.9, 13.6, 13.0, .1), (-46, 9.8, 14.9, 14.2, 0), (-32, 9.9, 15.2, 14.4, 0), (-18, 9.2, 14.3, 13.4, 0), (-4, 7.9, 12.4, 11.4, .1), (10, 6.2, 9.9, 9.1, .2),
+            (24, 4.5, 7.4, 6.8, .2), (36, 3.1, 5.6, 5.2, .1), (45, 2.2, 5.0, 4.7, 0), (52, 1.5, 5.4, 5.2, 0)]
+    TAIL = [(42, 3.2), (49, 6.6), (58, 12.4), (68, 17.6), (72.5, 18.6), (70, 12.5), (65.5, 6.0), (63.5, .6), (64.6, -5.4), (68.4, -12.2), (71.0, -18.0), (66.5, -17.0), (57, -11.8), (49, -6.2), (42, -3.2)]
+    BACK = [(-34, 11), (-32, 16.5), (-28.5, 24.2), (-25, 26.0), (-21.5, 22.6), (-18, 21.4), (-14, 19.0), (-9.5, 17.8), (-4, 14.8), (-1, 10)]
+    BELOW = [(17, -4), (19.5, -9.6), (25, -15.4), (27.6, -14.8), (28.4, -11.2), (31.5, -7.8), (33, -3)]
+    CUTS = dict(front=-37., middle=-8., loin=21.)            # where one part ends and the next begins
+    CORDS = [(-65.6, []), (54.5, [(0, 0, 5.6)])]
+    RIBS = 0
+    SEAM = 1.6
+    ROOM = 0.
+    FLESH, TALLOW = ('#c98f7e', '#dcb4a0'), ('#e6cdb8', '#f3e3d2')
+    SCALE = 2.9                                              # centimetres
+    ALIVE = 1300, 512                                        # triangles, and dots of its picture
+    SHEETS = dict(front=(0, 0, 256), middle=(256, 0, 256), loin=(512, 0, 256), tail=(768, 0, 256))
+    PLAN = dict(
+        front=dict(at=(0, 0, -37), z=(0, 0, -1), lo=(-12, -17, -66), hi=(12, 19, -34), tris=340, wide=(.66, 1.), joint=(0, 0, -37), out=(0, 0, -1), bone=[(0, 1.4, -38), (0, 1.4, -62)]),
+        middle=dict(at=(0, 0, -37), z=(0, 0, 1), lo=(-12, -17, -43), hi=(12, 28, -5), tris=420, wide=(.66, 1.), joint=(0, 0, -8), out=(0, 0, -1), bone=[(0, 1.4, -36), (0, 1.4, -9)]),
+        loin=dict(at=(0, 0, -8), z=(0, 0, 1), lo=(-10, -15, -14), hi=(10, 15, 24), tris=300, wide=(.66, 1.), joint=(0, 0, 21), out=(0, 0, 1), bone=[(0, 1.2, -7), (0, 1.0, 20)], cell=.45),
+        tail=dict(at=(0, 0, 21), z=(0, 0, 1), lo=(-6, -20, 18), hi=(6, 20, 75), tris=420, wide=(.5, 1.), joint=(0, 0, 21), out=(0, 0, 1), bone=[(0, .9, 22), (0, .5, 44)], cell=.4, most=.17))
+
+    def along(s, p):
+        return p[..., 2] + .55 * (np.abs(p[..., 0]) - 3)
+
+    def size(s, z):
+        if not hasattr(s, 'line'):
+            t = np.array(s.BODY, float)
+            s.line = interpolate.PchipInterpolator(t[:, 0], t[:, 1:])
+        return np.moveaxis(s.line(np.clip(z, s.BODY[0][0], s.BODY[-1][0])), -1, 0)
+
+    def body(s, p):
+        w, u, d, m = s.size(p[..., 2])
+        x, y = p[..., 0], p[..., 1] - m
+        h = np.where(y > 0, u, d)
+        kx, ky = np.abs(x) / w, np.abs(y) / h
+        e = 2.25                                             # a little fuller than an ellipse, and its back and belly are ridges
+        k = (kx ** e + ky ** e) ** (1 / e) + 1e-9
+        f = (k - 1) * np.minimum(w, h) * np.clip(.62 + .55 * ky / np.maximum(kx + ky, 1e-9), .6, 1.15)
+        f = f + .22 * np.exp(-((y - .06 * h) / .7) ** 2) * (np.abs(x) > w * .5)      # the furrow along its side
+        return smax(np.maximum(f, p[..., 2] - s.BODY[-1][0]), s.FRONT - p[..., 2], .35)
+
+    def fins(s, p):
+        z, y = p[..., 2], p[..., 1]
+        rays = .10 * np.cos((np.arctan2(y, np.maximum(z - 38, 1)) * 34))
+        tail = flat(p, s.TAIL, 1.05 - .55 * step(48, 70, z) + rays)
+        back = flat(p, s.BACK, .85 - .40 * step(13, 25, y) + .10 * np.cos((z - .28 * y) * 2 * np.pi / 2.2))
+        below = flat(p, s.BELOW, .75 - .35 * step(-6, -15, y) + .08 * np.cos((z + .4 * y) * 2 * np.pi / 1.9))
+        return tail, back, below
+
+    def whole(s, p):
+        d = s.body(p)
+        for f, k in zip(s.fins(p), (1.6, 1.0, .9)):
+            d = smin(d, f, k)
+        return d
+
+    def parts(s):
+        a = s.CUTS
+
+        def cut(lo, hi):
+            def f(p):
+                q = s.along(p)
+                d = s.whole(p)
+                if lo is not None:
+                    d = smax(d, lo - q, .2)
+                if hi is not None:
+                    d = smax(d, q - hi, .2)
+                return d
+            return f
+        return dict(front=(cut(None, a['front']), False), middle=(cut(a['front'], a['middle']), False), loin=(cut(a['middle'], a['loin']), False), tail=(cut(a['loin'], None), False))
+
+    def room(s, part, p):
+        return np.zeros(len(p), bool)
+
+    def fat(s, part, p, n):
+        return np.zeros(len(p)), np.zeros(len(p))
+
+    def raw(s, part, p, n):
+        if part != 'front':
+            return None
+        w, u, d, m = s.size(p[:, 2])
+        return step(-.55, -.85, n[:, 2]) * step(s.FRONT + .8, s.FRONT + .3, p[:, 2]), np.hypot(p[:, 0] / w, (p[:, 1] - m) / u)
+
+    def scales(s, p):
+        """large scales, their free edge towards the tail. 0 at the root of one .. 1 at its edge, and a number for each"""
+        w, u, d, m = s.size(p[:, 2])
+        a = np.arctan2(np.abs(p[:, 0]) / w, (p[:, 1] - m) / np.where(p[:, 1] > m, u, d))      # 0 the back, pi the belly
+        dx, dy, r = s.SCALE * .62, s.SCALE, s.SCALE * .82
+        x, y = p[:, 2] + 70, a * 13.4
+        i0 = np.floor(x / dx)
+        best, edge, who = np.full(len(p), 1e9), np.ones(len(p)), np.zeros(len(p))
+        for di in (-2, -1, 0, 1):                             # the one further in front lies on top
+            i = i0 + di
+            off = (i % 2) * .5
+            j0 = np.floor(y / dy - off)
+            for dj in (0, 1):
+                j = j0 + dj
+                h = np.sin(i * 12.9898 + j * 78.233 + np.sign(p[:, 0]) * 3.1) * 43758.5453
+                h = h - np.floor(h)
+                e = np.hypot((x - i * dx - (h - .5) * .25) / r, (y - (j + off) * dy) / (r * .80))
+                on = (e < 1) & (x > i * dx - dx * 1.2) & (i < best)
+                best[on], edge[on], who[on] = i[on], e[on], h[on]
+        return edge, who, a / np.pi
+
+    def coat(s, sk, part, p, n, dark):
+        """old bronze: dark along its back, golden at its sides, pale below, and moss on what has stood still for years"""
+        e, who, v = s.scales(p)
+        q = p / 100
+        g, w = sk.tri(sk.fold, p, n, 11), sk.tri(sk.veins, p, n, 9)
+        c = mix(hexc('#2b2b1b'), hexc('#8f6d33'), L3(step(.12, .42, v)))
+        c = mix(c, hexc('#c7b283'), L3(step(.52, .86, v)))
+        c = c * L3(.74 + .44 * who) * L3(1.18 - .34 * e)
+        c = mix(c, c * .40, L3(step(.84, .97, e) * (.55 + .45 * step(.9, .5, v))))
+        c = mix(c, c * 1.5 + .05, L3(np.exp(-((e - .58) / .14) ** 2) * .50))      # they shine a little before their edge
+        moss = step(.60, .74, N1.fbm(q + 5, 11., 3) + .16 * (1 - v)) * step(.50, .28, v)
+        c = mix(c, hexc('#4d5a2c') * L3(.7 + .3 * who), L3(moss * .55))
+        c = mix(c, c * .62, L3(np.exp(-((v - .475 - .006 * np.sin(p[:, 2] * .5)) / .012) ** 2) * .8))      # the line along its side
+        scar = np.exp(-((p[:, 1] - 6.4 - .45 * (p[:, 2] + 26)) / .42) ** 2) * step(-33, -31.5, p[:, 2]) * step(-19, -21, p[:, 2]) * (p[:, 0] > 0)      # somebody nearly had it once. It stays above the line
+        c = mix(c, hexc('#d9c9a4'), L3(scar * .8))
+        t, b, u = s.fins(p)
+        out = s.body(p)
+        fin = step(.5, 1.6, out)
+        far = np.where(t < 1.5, np.arctan2(p[:, 1], np.maximum(p[:, 2] - 38, 1)) * 30, np.where(b < 1.5, (p[:, 2] - .28 * p[:, 1]) * 2 * np.pi / 2.2, (p[:, 2] + .4 * p[:, 1]) * 2 * np.pi / 1.9))
+        ray = (.5 + .5 * np.cos(far)) ** 1.5
+        f = mix(hexc('#4a301b'), hexc('#935a2c'), L3(ray)) * L3(1.15 - .5 * step(6, 16, out))
+        c = mix(c, f, L3(fin))
+        c = c * L3(np.clip(1 + .10 * np.tanh(g) + .07 * np.tanh(w), .75, 1.25)) * L3(.55 + .45 * dark)
+        on, d = s.raw(part, p, n) if part == 'front' else (None, None)
+        if on is not None:
+            c = mix(c, steak_at(p[:, 0] / 9.4, (p[:, 1] - .2) / 13.4, w), L3(on))
+        return c
+
+    def inside(s, kind, sk, info):
+        y, x = np.meshgrid(np.linspace(-1.06, 1.06, 256), np.linspace(-1.06, 1.06, 256), indexing='ij')
+        return steak_at(x, y, ndimage.map_coordinates(sk.veins, [(y * 190 + 400) % 1024, (x * 190 + 300) % 1024], order=1, mode='grid-wrap'))
+
+
+def steak_at(x, y, w):
+    """a slice of a big fish, -1 to 1 both ways: flakes in wavy coats, one round bone, a thin slit where the belly was emptied. One dark side of the
+    slit only, and nothing that goes across it"""
+    r, a = np.hypot(x, y), np.arctan2(x, y - .10)
+    d = np.hypot(x * .92, (y - .10) * .80)
+    c = mix(hexc('#c98f7e'), hexc('#e0bba6'), L3(step(-1.6, 1.6, w)))
+    ring = d * 7.2 + .24 * np.sin(a * 5 + 1) + .13 * np.sin(a * 9)
+    seam = step(.80, .97, np.abs((ring % 1) - .5) * 2) * step(.15, .28, d)
+    c = mix(c, hexc('#f2ddcd'), L3(seam * .62))
+    c = mix(c, hexc('#b5695c'), L3(step(.80, 1.0, d) * step(1.02, .94, r) * .30))
+    wide = .045 * step(-1.0, -.75, y) + .018
+    off = np.abs(x + .03 * np.sin(y * 7))
+    c = mix(c, hexc('#c9b2a6'), L3(step(wide + .07, wide + .02, off) * step(-.10, -.18, y) * .7))
+    c = mix(c, hexc('#7a3d35'), L3(step(wide + .02, wide - .01, off) * step(-.14, -.22, y) * .85))
+    bone = np.hypot(x * .80, y - .10)
+    c = mix(c, hexc('#e4d2b8'), L3(step(.115, .095, bone)))
+    c = mix(c, hexc('#a8705f'), L3(step(.045, .028, bone) * .6))
+    return mix(c, hexc('#6f5a30'), L3(step(.955, .99, r)))
+
+
 class Sized:
     """the same animal in its true size: everything animals.py asks an animal for, in centimetres of the game"""
     def __init__(s, a):
@@ -435,6 +613,11 @@ class Sized:
             s.PLAN[n] = q
         s.shrunk = lambda f: (lambda p: f(p / k) * most)
         s.whole = s.shrunk(a.whole)
+        s.SHEETS = getattr(a, 'SHEETS', None)
+        s.inside = getattr(a, 'inside', None)
+        s.ALIVE = getattr(a, 'ALIVE', None)
+        if hasattr(a, 'coat'):
+            s.coat = lambda sk, part, p, n, dark: a.coat(sk, part, p / s.k, s._way(n), dark)
 
     def parts(s):
         return {n: (s.shrunk(f), two) for n, (f, two) in s.a.parts().items()}
@@ -459,4 +642,4 @@ class Sized:
         return s.a.cord(part, p / s.k) if hasattr(s.a, 'cord') else None
 
 
-ALL = {c.name: c for c in (Sheep, Goat, Calf, Hen, Duck)}
+ALL = {c.name: c for c in (Sheep, Goat, Calf, Hen, Duck, Mangar)}

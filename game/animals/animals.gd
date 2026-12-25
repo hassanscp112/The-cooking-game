@@ -140,10 +140,13 @@ func _bring(kind: String, ids: Array, at_: Transform3D, gone := []) -> Animal:
 func _hang(a: Animal, i: int, l: Limb) -> void:
 	a.limbs[i] = l
 	l.sit_on(a, (a.plan[i].at as Transform3D) * Transform3D(Basis(), l.form * l.mid))
+	a.add_collision_exception_with(l)                        # or it fights with its own legs as soon as it lies on the open ground
 	l.process_priority = 0
 
 
 func _on_bench(it: Item) -> Transform3D:
+	if it.card.has("flat"):                                  # a fish on its side
+		return bench.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), Vector3(0, AnimalBench.TOP + float(it.card.flat) - 0.012, 0.0))
 	return bench.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, AnimalBench.TOP + float(it.card.low) - 0.018, 0.0))
 
 
