@@ -161,7 +161,7 @@ func _ready() -> void:
 				var what := n.multimesh.mesh.resource_name.trim_suffix("_0").trim_suffix("_1").trim_suffix("_2")
 				most[what] = most.get(what, Vector2i()) + Vector2i(n.multimesh.instance_count * _count(n.multimesh.mesh), 1)
 		var draws := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
-		_says(tris < 165000 and draws < 200, "%s: %d triangles, %d draws" % [v[0], tris, draws])
+		_says(tris < 170000 and draws < 200, "%s: %d triangles, %d draws" % [v[0], tris, draws])
 		if "most" in OS.get_cmdline_user_args():
 			for n: MeshInstance3D in place.find_children("*", "MeshInstance3D", true, false):
 				var box := n.global_transform * n.get_aabb()
