@@ -644,8 +644,8 @@ func unpack(w: Dictionary) -> void:
 	mix = Mix.from(w.mix)
 	mix.paint(paint)
 	squeezes = w.n
-	warm = w.warm
-	warm_at = w.warm_at
+	warm = w.get("warm", 0.0)
+	warm_at = w.get("warm_at", 0.0)
 	visible = true
 	_new_shape = true
 	_new_skin = true

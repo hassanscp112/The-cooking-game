@@ -591,6 +591,8 @@ func pack() -> Array:
 
 
 func unpack(w: Array) -> void:
+	if w.size() != 6:                                      # a cart that was saved by an older version of the game
+		return
 	here = w[0]
 	coals.unpack(w[1])
 	for i in PLACES:

@@ -72,6 +72,7 @@ func pack() -> PackedByteArray:
 
 func unpack(data: PackedByteArray) -> void:
 	if data.size():
-		var w: Array = bytes_to_var(data)
-		meat.unpack(w[0])
-		pieces.unpack(w[1])
+		var w: Variant = bytes_to_var(data)
+		if w is Array and w.size() == 2:
+			meat.unpack(w[0])
+			pieces.unpack(w[1])
