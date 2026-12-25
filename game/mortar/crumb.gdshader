@@ -34,6 +34,7 @@ void fragment() {
 	vec3 n = normalize(n_);
 	vec3 c = mix(skin * (0.35 + 0.75 * g), inner * (0.55 + 0.60 * g), b);
 	c *= 1.0 - 0.74 * step(0.5, ink);                          // flat things bring their own dark edge
+	c *= 1.0 - 1.1 * ink * step(ink, 0.45);                   // leaves below other leaves
 	c *= 0.74 + 0.32 * smoothstep(-0.5, 0.9, n.y);             // it lies among others: less light from below
 	vec3 v = normalize(CAMERA_POSITION_WORLD - at);
 	float face = dot(n, v);

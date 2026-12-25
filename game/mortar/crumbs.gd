@@ -4,7 +4,7 @@ extends Node3D
 ## How they roll about in a vessel is in mash.gd; in the air they fly on their own here.
 ## All of one shape are one picture for the graphics card, in all vessels together. Only those that moved are written anew.
 
-const SHAPES := ["ball", "pea", "seed", "pod", "clove", "half", "shard", "lump", "flake", "shell", "leaf", "nut", "heap", "speck", "strand", "crust", "cluster"]
+const SHAPES := ["ball", "pea", "seed", "pod", "clove", "half", "shard", "lump", "flake", "shell", "leaf", "nut", "heap", "speck", "strand", "crust", "cluster", "tuft"]
 const HEAP := 12                                             # this one is round, not long
 const MANY := 260                                            # of one shape, everywhere together
 const MANY_SPECKS := 1000
@@ -413,6 +413,25 @@ static func _cluster() -> ArrayMesh:
 		for i: int in one[Mesh.ARRAY_INDEX]:
 			ix.append(o + i)
 	return _smooth(p, uv, u2, ix)
+
+
+## Eight leaves of a finely chopped herb that lie on each other: a heap of them is a real heap. The lower ones are darker
+static func _tuft() -> ArrayMesh:
+	var one := _sheet(2, 2, func(u: float, v: float) -> Vector3:
+		return Vector3(u * (1.0 - 0.62 * absf(v)), 0.30 * absf(u) - 0.34 * v * v + 0.12, v * (1.0 + 0.10 * u)), false, 0.07).surface_get_arrays(0)
+	var s := SurfaceTool.new()
+	s.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 8:
+		var a := k * 2.39996
+		var up := k / 7.0
+		var b := Basis(Vector3.UP, a * 1.7) * Basis(Vector3.BACK, 0.75 * sin(k * 2.1)) * Basis(Vector3.RIGHT, 0.5 * cos(k * 1.3))
+		var at := Vector3(cos(a), 0, sin(a)) * lerpf(0.66, 0.12, up * up) + Vector3.UP * lerpf(-0.45, 0.50, up)
+		for i in (one[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+			s.set_normal(b * one[Mesh.ARRAY_NORMAL][i])
+			s.set_uv(one[Mesh.ARRAY_TEX_UV][i])
+			s.set_uv2(Vector2(0, 0.42 * (1.0 - up) * float(k % 3 != 0)))
+			s.add_vertex(at + b * (one[Mesh.ARRAY_VERTEX][i] * Vector3(0.36, 0.42, 0.50)))
+	return s.commit()
 
 
 ## A torn piece of flat bread: seven uneven corners, a little bent. Brown above and below, light where it was torn

@@ -9,6 +9,7 @@ extends MeshInstance3D
 
 const DOTS := 48                                             # dots of the colour picture across
 const CALM := 12                                             # so many frames without moving, and a piece sleeps
+const TUFT := 17
 const CLUSTER := 16                                          # see Crumbs.SHAPES
 const MOST := 170                                            # single pieces in one vessel
 const FOOT := 0.0305                                         # the pestle's foot, half as wide
@@ -664,10 +665,20 @@ func scatter(kind: String, grams: float, at: Vector3, done: float, n: int, seed_
 		there += int(g.kind == kind)
 	n = clampi(n, 1, clampi(MOST - 12 - grains.size(), 1, maxi(8, 72 - there)))      # a whole meadow in one bowl: fewer, larger ones
 	var each := grams / n
-	var big := clampf(pow(each / float(c.one), 1.0 / 3.0), 0.75, 1.3)
+	var one := float(c.one)
+	var single := n                                          # a whole bunch of herbs, finely chopped: some leaves, and the rest in fives
+	if c.has("green") and each > one * 1.2 and n > 6:
+		@warning_ignore("integer_division")
+		single = mini(12, n / 4)
 	var wide := minf(reach * 0.62, 0.012 * sqrt(n) + 0.01)
 	for k in n:
-		var g := crumbs.make(kind, c.shape, (c.size as Vector2) * big * _rng.randf_range(0.75, 1.15), each)
+		@warning_ignore("integer_division")
+		var alone := (k + 1) * single / n > k * single / n    # spread evenly among them
+		if single < n:
+			each = one if alone else (grams - one * single) / (n - single)
+		var big := clampf(pow(each / (one if alone else one * 5.0), 1.0 / 3.0), 0.75, 1.3)
+		var size := c.size as Vector2 if alone else Vector2(1.95, 1.80) * float(c.size.x)
+		var g := crumbs.make(kind, c.shape if alone else "tuft", size * big * _rng.randf_range(0.75, 1.15), each)
 		var a := k * 2.39996 + _rng.randf()
 		var d := wide * sqrt((k + _rng.randf()) / n)
 		var q := Vector2(at.x, at.z).limit_length(maxf(0.0, reach * 0.9 - wide)) + Vector2.from_angle(a) * d
@@ -678,6 +689,13 @@ func scatter(kind: String, grams: float, at: Vector3, done: float, n: int, seed_
 			g.wet = 1.0 if c.has("loose") else 0.5
 		crumbs.paint(g)
 		take_in(g, Vector3(q.x, maxf(at.y, top_at(q.x, q.y)) + 0.004 + 0.010 * _rng.randf(), q.y), Vector3(cos(a), 0.0, sin(a)) * _rng.randf_range(0.0, 0.12) + Vector3.UP * _rng.randf_range(0.05, 0.3))
+	if single < n:
+		heap_up()
+		for g in grains:
+			if g.shape == TUFT or g.kind == kind:
+				g.low = heap(Vector2(g.p.x, g.p.z)) * sqrt(_rng.randf())
+				g.still = 0
+				g.tired = 0.0
 
 
 func crumbs_wet(kind: String) -> void:
@@ -1383,19 +1401,41 @@ func _exit_tree() -> void:
 
 ## Leaves and seeds lie among the food in a salad, not all below it. `pile`: (place) -> how high the food stands there over the floor
 func among(at: Vector2, r: float, pile: Callable, again := true) -> void:
+	heap_up()
 	for g in grains:
 		var q := Vector2(g.p.x, g.p.z)
 		if q.distance_to(at) < r and (again or g.low == 0.0):
-			var high := float(pile.call(q))
+			var high := float(pile.call(q)) + heap(q)
 			if g.shape == CLUSTER:                           # wet grains stick to everything
 				g.low = high * _rng.randf_range(0.8, 1.04) + 0.003 if high > 0.0 else 0.0
 			else:
-				g.low = high * _rng.randf_range(0.6 if g.size.x > 0.015 else 0.25, 1.05)      # big pieces don't get lost below
+				g.low = high * _rng.randf_range(0.6 if g.size.x > 0.015 or g.shape == TUFT else 0.25, 1.05)      # nothing below it: 0, and it slides down the wall. Big pieces don't get lost below
 			if again:                                        # tossed: it goes everywhere
-				var far := 0.2 if g.shape == CLUSTER else 0.5
+				var far := 0.2 if g.shape == CLUSTER or g.shape == TUFT else 0.5
 				g.v += Vector3(_rng.randf_range(-far, far), 0.25, _rng.randf_range(-far, far))
 			g.still = 0
 			g.tired = 0.0
+
+
+var _heap := 0.0                                             # so high is the heap of chopped herbs in the middle
+var _heap_r := 0.05
+
+
+## Chopped herbs are mostly air: a bunch or two are a green hill, not a thin layer. Reckons how big it is now
+func heap_up() -> void:
+	var grams := 0.0
+	var n := 0
+	for g in grains:
+		if g.shape == TUFT:
+			grams += g.grams
+			n += 1
+	_heap_r = minf(reach * 0.74, 0.012 * sqrt(n) + 0.012)
+	_heap = 0.0 if vessel.kind == "stone_mortar" else grams * 3.4e-6 * 2.0 / (PI * _heap_r * _heap_r)
+
+
+## how high it is here
+func heap(q: Vector2) -> float:
+	return _heap * maxf(0.0, 1.0 - q.length_squared() / (_heap_r * _heap_r))
 
 
 ## more than it can hold: this much stands over its rim, millilitres

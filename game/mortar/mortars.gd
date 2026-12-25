@@ -355,8 +355,9 @@ func _lands(g: Crumbs.Crumb) -> void:
 			g.b = inv.basis * g.b
 			g.to = null
 			m.take_in(g, p, inv.basis * g.v)
-			if g.home == m and not _loose(m.vessel).is_empty():      # it lies on the salad, it doesn't fall through it
-				var top := _pile(Vector2(g.p.x, g.p.z), m.vessel)
+			var q := Vector2(g.p.x, g.p.z)
+			if g.home == m and (not _loose(m.vessel).is_empty() or m.heap(q) > 0.0):      # it lies on the salad, it doesn't fall through it
+				var top := _pile(q, m.vessel) + m.heap(q)
 				g.low = top * _rng.randf_range(0.8, 1.04) + 0.003 if top > 0.0 else 0.0
 		return
 	var it := g.to as Item
@@ -975,15 +976,21 @@ var _look := 0.0
 func _tend(v: Item, m: Mash) -> void:
 	if m.grains.is_empty():
 		return
+	m.heap_up()
 	if _loose(v).is_empty():
 		for g in m.grains:
-			if g.low > 0.0:
-				g.low = 0.0
+			var high := m.heap(Vector2(g.p.x, g.p.z))
+			if g.low > high + 0.003:
+				g.low = high * _rng.randf()
 				g.still = 0
 	else:
 		for g in m.grains:                                   # the food it lay on has moved away: down with it
-			if g.low > 0.0 and g.low > _pile(Vector2(g.p.x, g.p.z), v) * 1.05 + 0.003:
+			if g.low == 0.0:
+				continue
+			var high := _pile(Vector2(g.p.x, g.p.z), v) + m.heap(Vector2(g.p.x, g.p.z))
+			if g.low > high * 1.05 + 0.003 or high == 0.0:
 				g.low = 0.0
+				g.still = 0
 		m.among(Vector2.ZERO, m.reach, _pile.bind(v), false)
 
 
