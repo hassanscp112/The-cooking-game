@@ -12,9 +12,9 @@ func _get_name() -> String:
 
 func _export_begin(_features: PackedStringArray, _debug: bool, _path: String, _flags: int) -> void:
 	if not ResourceLoader.exists(EPIC):
-		push_warning("NO ONLINE PLAY in this build: the Epic add-on is missing. Run tools/online/get.sh first.")
+		push_warning("NO CODES in this build, friends far away can only join on Steam: the Epic add-on is missing. See tools/online/README.md.")
 	elif not FileAccess.file_exists(KEYS):
-		push_warning("NO ONLINE PLAY in this build: game/online/keys.cfg is missing. See tools/online/README.md.")
+		push_warning("NO CODES in this build, friends far away can only join on Steam: game/online/keys.cfg is missing. See tools/online/README.md.")
 	else:
 		add_file(KEYS, FileAccess.get_file_as_bytes(KEYS), false)
-		print("Online play is in this build.")
+		print("Joining by code is in this build.")
