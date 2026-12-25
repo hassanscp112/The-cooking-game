@@ -4,9 +4,9 @@
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { timeout 50 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "start; clock; hour 21.3; until 2; wait 2; clock now; wait 7.0; clock now; wait 2" a &
+play "start; clock; hour 21.3; until 2; wait 2; clock now; wait 11.0; clock now; wait 2" a &
 sleep 0.5
-play "wait 2; join 127.0.0.1; until 2; wait 2; clock now; morning; wait 7.0; clock now" b &
+play "wait 2; join 127.0.0.1; until 2; wait 2; clock now; morning; wait 10.0; clock now" b &
 wait
 grep -hE "SCRIPT ERROR|rpc" "$T/a" "$T/b"
 python3 - "$T/a" "$T/b" <<'P'

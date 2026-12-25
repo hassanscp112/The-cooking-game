@@ -52,10 +52,18 @@ func _ready() -> void:
 		if hosting:                                          # notice within seconds when a friend's phone sleeps
 			var way := _doors.way(who) as ENetMultiplayerPeer
 			if way:
-				way.get_peer(who).set_timeout(0, 2500, 6000))
+				_patient(way.get_peer(who)))
 	far = _make_far()
 	add_child(far)
 	far.sign_down.connect(_sign_again)
+
+
+## Whoever comes in builds the whole kitchen first, and a weak phone stands still for seconds while it does. Nobody hangs up on them then
+func _patient(line: ENetPacketPeer) -> void:
+	line.set_timeout(0, 15000, 25000)
+	await get_tree().create_timer(20.0).timeout
+	if line.get_state() == ENetPacketPeer.STATE_CONNECTED:
+		line.set_timeout(0, 2500, 6000)
 
 
 ## tests put a pretended internet here
@@ -342,6 +350,9 @@ func _connect_far(digits: String) -> void:
 
 
 func _on_door() -> void:
+	var p := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if p:
+		_patient(p.get_peer(1))
 	_enter.rpc_id(1, VERSION, my_name())
 
 
