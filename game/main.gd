@@ -69,6 +69,7 @@ func _ready() -> void:
 	Net.joined.connect(_joined)
 	Net.failed.connect(_failed)
 	Net.lost.connect(_lost)
+	Net.asked.connect(_asked)
 	Net.found_changed.connect(func() -> void: hud.kitchens(Net.found))
 	kitchen.cooks_changed.connect(_company)
 	hud.board.turned.connect(_capture)
@@ -78,6 +79,8 @@ func _ready() -> void:
 	pace.kitchen = kitchen
 	add_child(pace)
 	_warm_up()
+	if lively and Net.pals.called():                         # Steam started the game to bring this player to a friend
+		_asked(Pals.WAY + str(Net.pals.called()))
 	var words := OS.get_cmdline_user_args()
 	if words.size() == 2 and words[0] == "practice":
 		practising = true
@@ -204,6 +207,15 @@ func go(where: String) -> void:
 	hud.note("Knocking ...")
 	hud.knocking(true)
 	Net.join(where)
+
+
+## said yes in Steam's own window
+func _asked(where: String) -> void:
+	if where == Net.address and (Net.online or Net._knock > 0.0):
+		return
+	while warming():
+		await get_tree().process_frame
+	follow(where)
 
 
 ## never mind
