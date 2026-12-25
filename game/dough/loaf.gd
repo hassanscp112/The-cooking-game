@@ -204,13 +204,18 @@ func dry() -> float:
 var _uneaten: Mesh
 
 func eaten_to(share: float) -> void:
+	bitten(Bite.of(self, share) if share > 0.0 else null)
+
+
+## `b` in my own space, also one that goes through a whole pile, see burger/burgers.gd. null: all of it is there
+func bitten(b: Bite) -> void:
 	if _uneaten == null:
 		_uneaten = skin.mesh
-	if share <= 0.0:
+	if b == null:
 		skin.mesh = _uneaten
 		return
 	var many: int = _uneaten.surface_get_array_len(0)
-	var m := Bite.of(self, share).seen(skin.transform).mesh(_uneaten, true)
+	var m := b.seen(skin.transform).mesh(_uneaten, true)
 	var a := m.surface_get_arrays(0)
 	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 	for i in range(many, uv.size()):                         # there one sees its inside, as after a cut

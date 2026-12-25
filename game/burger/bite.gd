@@ -11,7 +11,9 @@ var wave := 0.0
 
 ## `it`: the lowest piece, or a thing that is eaten alone
 static func of(it: Item, share: float) -> Bite:
-	var s: Dictionary = it.get_meta("shape") if it.has_meta("shape") else ends(it)
+	if not it.has_meta("shape") and not it.has_meta("ends"):
+		it.set_meta("ends", ends(it))                        # of all of it: it is less after the first bite
+	var s: Dictionary = it.get_meta("shape") if it.has_meta("shape") else it.get_meta("ends")
 	var b := Bite.new()
 	var along: Vector3 = s.to - s.from
 	b.from = s.from
