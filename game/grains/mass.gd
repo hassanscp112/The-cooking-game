@@ -23,6 +23,7 @@ var ran := {}                    # what went over the lip in the last run(): {ml
 var awake := 0.0                 # seconds it still has to be looked at
 var changed := true              # the picture is old
 var plain := true                # the same everywhere: nothing to blend
+var shut := false                # nothing gets over the rim: a lid is on it, or somebody else decides
 var _odd := false
 var _inside := PackedByteArray()
 var _px := PackedFloat32Array()
@@ -44,7 +45,7 @@ func _init(walls: Array) -> void:
 	for i in N * N:
 		var r := Vector2(_px[i % N], _px[i / N]).length()
 		_inside[i] = int(r < rim.x)
-		low[i] = floor_at(r)
+		low[i] = floor_at(r) if r < rim.x else rim.y        # also where the vessel is wider lower down
 		h[i] = low[i]
 		share[i] = Color(1, 0, 0, 0)
 		tint[i] = Color(0, 0, 0, 0)
@@ -240,17 +241,22 @@ func run(up: Vector3, dt: float) -> bool:
 				d = -d
 				from = j
 				to = i
-			if d <= lim:
-				continue
 			var has := h[from] - low[from]
+			var stop := lim if has > 0.004 else lim * (0.40 + 150.0 * has)      # a few grains on the smooth wall roll down
+			if d <= stop:
+				continue
 			if has <= 0.0 or _inside[from] == 0:
 				continue
-			var q := minf(minf(has, (d - lim) * 0.32 / uy), most)
+			var q := minf(minf(has, (d - stop) * 0.32 / uy), most)
 			if q < 0.00002:
 				continue
 			moved += q
 			h[from] -= q
 			if _inside[to] == 0:                                 # over the lip
+				if shut:
+					h[from] += q
+					moved -= q
+					continue
 				gone += q
 				gone_at += Vector2(_px[to % N], _px[to / N]) * q
 				if not plain:
