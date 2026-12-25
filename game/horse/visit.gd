@@ -3,9 +3,10 @@ extends RefCounted
 ## A traveler comes with a horse: leads it down the road on a rope, leaves it at its place by the road while eating, and takes it along again.
 ## Only the walking and the rope; what the horse has in its head is the stable's business.
 
-const BEHIND := 3.2                               # the middle of the horse behind its traveler, metres
+const BEHIND := 2.95                               # the middle of the horse behind its traveler, metres
 const FULL := 4.6                                 # so near its place it leaves the road
-const ROPE := 2.5
+const ROPE := 2.8
+const FAST := 3.2                                 # it can keep up with anybody
 
 var horse: Horse
 var who: int                                      # the traveler's number
@@ -118,12 +119,12 @@ func frame(t: Traveler) -> void:
 		if led and (t.state != "coming" or along(_his, t.spot) - _his_meet > 1.5 and _hand(t).distance_to(rope.tied.call()) > ROPE * 0.96):
 			_leave(t)
 			led = false
-		horse.pace = clampf(t.speed + (ahead - BEHIND) * 1.1, 0.0, 2.7) if led else 1.5
+		horse.pace = clampf(t.speed + (ahead - BEHIND) * 1.1, 0.0, FAST) if led else 1.5
 		if not horse.walking():
 			stage = "here"
 	else:
 		if t and not led and _hand(t).distance_to(rope.tied.call()) < 2.2:
 			_take(t)
-		horse.pace = clampf(t.speed + (ahead - BEHIND) * 1.1, 0.0, 2.7) if t else 2.0
+		horse.pace = clampf(t.speed + (ahead - BEHIND) * 1.1, 0.0, FAST) if t else 2.0
 		if not horse.walking():
 			stage = "over"

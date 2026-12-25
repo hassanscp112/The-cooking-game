@@ -20,6 +20,7 @@ const MOUTH := Vector3(0, 1.300, -1.300)          # in the skeleton at rest: und
 const NOSE_DOWN := 0.24                           # so much its nose points below what it looks at, radians
 const ORDER: Array[float] = [0.25, 0.75, 0.0, 0.5]       # when each hoof is lifted in a stride: right hind, right fore, left hind, left fore
 const PAIRS: Array[float] = [0.5, 1.0, 0.0, 0.5]         # and in a trot: always the two that stand crosswise
+const LONGEST := 0.45                             # so far a hoof may be from where it belongs, metres
 const UNDER := 0.07                               # walking, all four come down so much further under its belly
 const DOWN := 0.62                                # so much of a stride a hoof stands,
 const QUICK := 0.45                               # and in a trot
@@ -36,6 +37,7 @@ var quiet := 0.0                                  # 1: asleep
 var speed := 0.0
 var yaw := 0.0
 var _path: Array[Vector3] = []
+var _from := Vector3.ZERO                         # where the piece of the way began that it is on
 var _end := INF                                   # and which way it stands at the end of it
 var _turning := 0.0
 var _beat := 0.0                                  # where in its stride it is
@@ -95,7 +97,7 @@ func dress(look := "brown", hide: Array = []) -> void:
 	add_child(sk)
 	bones = HorseBones.new(sk)
 	for n in 4:
-		_feet.append({at = Vector3.ZERO, turn = 0.0, up = false, t = 0.0, secs = 0.4, from = Vector3.ZERO, from_turn = 0.0, from_roll = 0.0, roll = 0.0, high = 0.0, was = 0.0})
+		_feet.append({at = Vector3.ZERO, turn = 0.0, up = false, t = 0.0, early = false, from = Vector3.ZERO, from_turn = 0.0, from_roll = 0.0, roll = 0.0, high = 0.0, was = 0.0})
 	stand_at(position, yaw)
 
 
@@ -116,11 +118,12 @@ func stand_at(p: Vector3, facing: float) -> void:
 
 func walk(points: Array, facing := INF) -> void:
 	_path.assign(points)
+	_from = position
 	_end = facing
 
 
 func walking() -> bool:
-	return not _path.is_empty() or absf(_turning) > 0.05
+	return not _path.is_empty() or _end != INF or absf(_turning) > 0.05
 
 
 static func dir(a: float) -> Vector3:
@@ -136,11 +139,11 @@ func _order(n: int) -> float:
 
 
 func _stands() -> float:
-	return lerpf(DOWN, QUICK, _trot)
+	return minf(lerpf(DOWN, QUICK, _trot), 0.64 / (0.52 + 0.40 * speed))      # and never longer than its legs reach
 
 
 func _home(n: int, p: Vector3, a: float) -> Vector3:
-	var w := p + Basis(Vector3.UP, a) * (bones.home[n] + Vector3(0, 0, (UNDER if n < 2 else -UNDER) * clampf(speed, 0.0, 1.0)))
+	var w := p + Basis(Vector3.UP, a) * (bones.home[n] + Vector3(0, 0, (UNDER + 0.055 * _trot if n < 2 else -UNDER) * clampf(speed, 0.0, 1.0)))
 	w.y = ground.call(w)
 	return w
 
@@ -215,23 +218,45 @@ func _mood(dt: float) -> void:
 			bites.emit()
 
 
+static func _flat(v: Vector3) -> Vector3:
+	return Vector3(v.x, 0, v.z)
+
+
+func _past(a: Vector3, b: Vector3) -> bool:
+	return _flat(b - a).dot(_flat(position - b)) > 0.0
+
+
+## the point on its way that is so much further on than itself: it looks there, so it cuts corners like anybody
+func _ahead(far: float) -> Vector3:
+	var a := _from
+	var way := _flat(_path[0] - a)
+	var p := a + way * clampf(_flat(position - a).dot(way) / maxf(way.length_squared(), 0.0001), 0.0, 1.0)
+	for b: Vector3 in _path:
+		var d := _flat(b - p).length()
+		if d >= far:
+			return p.lerp(b, far / d)
+		far -= d
+		p = b
+	return p
+
+
 func _travel(dt: float) -> void:
 	var want := 0.0
 	var turn_to := 0.0
 	if _path:
-		var d := _path[0] - position
-		d.y = 0.0
+		while _path.size() > 1 and (_past(_from, _path[0]) or _flat(_path[0] - position).length() < 0.3):
+			_from = _path.pop_front()
+		var d := _flat(_path[0] - position)
 		var left := d.length()
 		for i in _path.size() - 1:
-			left += _path[i].distance_to(_path[i + 1])
-		var past := _path.size() > 1 and (d.length() < 0.8 or d.length() < 2.0 and d.dot(_path[1] - _path[0]) < 0.0)      # it cuts corners
-		if past or d.length() < 0.03 or (_path.size() == 1 and d.dot(dir(yaw)) < 0.0 and d.length() < 0.3):
+			left += _flat(_path[i] - _path[i + 1]).length()
+		if _path.size() == 1 and (d.length() < 0.03 or d.dot(dir(yaw)) < 0.0 and d.length() < 0.3):
 			_path.pop_front()
 			if _path.is_empty() and _end == INF:
 				arrived.emit()
 		else:
-			turn_to = wrapf(yaw_to(d) - yaw, -PI, PI)
-			want = minf(pace, sqrt(2.0 * 0.7 * left) + 0.05) * clampf(1.3 - absf(turn_to), 0.12, 1.0)
+			turn_to = wrapf(yaw_to(_flat(_ahead(0.35 + 0.65 * speed) - position)) - yaw, -PI, PI)
+			want = minf(pace, sqrt(2.0 * 0.7 * left) + 0.05) * clampf(1.6 - absf(turn_to), 0.12, 1.0)
 	elif _end != INF:
 		turn_to = wrapf(_end - yaw, -PI, PI)
 		if absf(turn_to) < 0.02:
@@ -260,6 +285,10 @@ func _step(dt: float) -> void:
 		var air := 1.0 - _stands()
 		if not f.up:
 			var lift_now := moving and p < air * 0.6
+			if moving and not lift_now:                          # it changes its gait or its mind: no leg stays behind longer than it is
+				var off: Vector3 = (f.at as Vector3) - position - Basis(Vector3.UP, yaw) * bones.home[n]
+				lift_now = Vector2(off.x, off.z).length() > LONGEST
+				f.early = lift_now and p > air
 			if not moving and not _feet.any(func(o: Dictionary) -> bool: return o.up):
 				var off: Vector3 = _home(n, position, yaw) - f.at
 				lift_now = Vector2(off.x, off.z).length() > 0.045 and _slack[n] < 0.05 or absf(wrapf(f.turn - yaw, -PI, PI)) > 0.15
@@ -269,12 +298,13 @@ func _step(dt: float) -> void:
 				f.from = f.at
 				f.from_turn = f.turn
 				f.from_roll = f.roll
-				f.secs = secs * air if moving else 0.42
 		if f.up:
+			f.early = f.early and p > air
+			var left := (1.0 - float(f.t)) * 0.42                # so long until it comes down: with the beat, when there is one
 			if moving:
-				f.secs = lerpf(f.secs, secs * air, 0.1)
-			f.t = minf(1.0, f.t + dt / f.secs)
-			var ahead: float = (1.0 - f.t) * f.secs + (_stands() * secs * 0.5 if moving else 0.0)      # it comes down so that the body is right over it in the middle of its standing
+				left = ((1.0 + air - p) if f.early else maxf(0.0 if f.t > 0.5 else 0.14, air - p)) * secs
+			f.t = minf(1.0, f.t + (1.0 - float(f.t)) * minf(1.0, dt / maxf(left, 0.001)))
+			var ahead: float = left + (_stands() * secs * 0.5 if moving else 0.0)      # it comes down so that the body is right over it in the middle of its standing
 			var a := yaw + _turning * ahead
 			var to := _home(n, position + dir(yaw + _turning * ahead * 0.5) * speed * ahead, a)
 			var e: float = smoothstep(0.0, 1.0, f.t)
@@ -340,7 +370,7 @@ func _trunk(dt: float) -> void:
 	_sway.follow(Vector3(side, sin(_t * 0.43) * 0.5, sin(_t * 0.31 + 1.0) * 0.5), dt)
 	var s: Vector3 = _sway.now
 	var breath := sin(_t * TAU * lerpf(0.27, 0.17, quiet))
-	_drop.follow(lerpf(0.030, 0.038, _trot) * go, dt)
+	_drop.follow(lerpf(0.030, 0.044, _trot) * go, dt)
 	bones.lift = Vector3(-0.022 * s.x + 0.006 * s.y + 0.016 * sin(w) * go, -(_drop.now as float) - 0.012 * absf(s.x) + lerpf(0.011 * cos(2.0 * w), 0.026 * cos(2.0 * w - 0.5), _trot) * go, 0.004 * s.z)
 	bones.tilt = Vector3(slope + 0.010 * cos(2.0 * w + 0.9) * go, 0.020 * sin(w + 0.4) * go, -0.060 * s.x + 0.022 * sin(w) * go)
 	bones.bend = Vector3(-0.012 * cos(2.0 * w) * go + 0.004 * breath, clampf(_turning * 0.16, -0.14, 0.14) - 0.016 * sin(w) * go, 0.050 * s.x - 0.020 * sin(w) * go)
