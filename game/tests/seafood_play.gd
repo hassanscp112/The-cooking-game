@@ -1,6 +1,8 @@
 extends "res://tests/play.gd"
 ## Plays like play.gd, and knows a few words more about fish:
 ##   stand N FAR DEGREES    an open, flat, seasoned carp stands on stakes N (0, 1, 2)
+##   carp X Y Z             an open flat carp lies there
+##   rings                  how the three rings are
 ##   season N               turmeric, salt and tamarind on it
 ##   haste X                the fire works so many times faster
 ##   secs S                 the fire works for S seconds at once
@@ -20,6 +22,12 @@ func _do(c: String) -> void:
 			var it := main.kitchen.make("carp_open", main.kitchen.new_id(), Transform3D(Basis(), Vector3(0, 1.3, 0))) as Carp
 			it.pressed = 1.0
 			_sea().put_on(it, _sea().stands[int(w[1])], float(w[2]), deg_to_rad(float(w[3])))
+		"carp":
+			var it := main.kitchen.make("carp_open", main.kitchen.new_id(), Transform3D(Basis(), Vector3(float(w[1]), float(w[2]), float(w[3])))) as Carp
+			it.pressed = 1.0
+		"rings":
+			for s in _sea().stands:
+				print("RING far %.2f turn %.2f peek %.2f fish %s job %s" % [s.far, s.turn, s.peek, s.id, main.kitchen.my_cook().hands[0].mood])
 		"season":
 			var it := _sea().stands[int(w[1])].fish
 			for j in 7:

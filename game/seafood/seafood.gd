@@ -11,11 +11,11 @@ const TRUTH := 4.0                           # and so often the host tells how e
 const TELL := 0.08
 const GETS := 0.80                           # so much of the heat a thick wet fish takes on
 
-## Three places beside the camp fire, at the cook's left. Degrees round the fire, 0 is towards the cart. An iron ring on a pole stands at each
-const PLACES: Array[float] = [70.0, 99.0, 128.0]
+## Three places beside the camp fire, at the cook's left, see core/places.gd. An iron ring on a pole stands at each
+const PLACES: Array[String] = ["fish_1", "fish_2", "fish_3"]
 const NEAR := 0.80                           # how close to the middle of the fire it can stand, and how far away, metres
 const FAR := 1.22
-const STAND := 1.00
+const STAND := 0.98
 const TALL := 0.41                           # how high the middle of the ring is, along its pole
 const RIM := 0.178                           # and how wide the ring, half of it
 const LEAN := -0.07                          # it leans to the fire a little, radians
@@ -75,7 +75,7 @@ class Stand:
 func _ready() -> void:
 	for a in PLACES:
 		var s := Stand.new()
-		s.angle = deg_to_rad(a)
+		s.angle = deg_to_rad(Places.FIRE[a][0])
 		stands.append(s)
 	_build()
 
