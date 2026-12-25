@@ -253,6 +253,8 @@ func add_item(it: Item) -> void:
 	_lists.clear()
 	by_id[it.id] = it
 	_still[it.id] = false
+	if not it.mine():                                        # made by the host while we watch: ours must not fall by itself, or it comes to lie elsewhere
+		it.settle()
 
 
 func remove_item(id: int) -> void:

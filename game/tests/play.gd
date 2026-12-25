@@ -850,7 +850,7 @@ func _do(c: String) -> void:
 				Morsels.at(main.kitchen).tell(o, {done = float(w[3]), mix = Dough.known(o.mix)})
 		"wound":                                            # wound NAME GRAMS LONG [PUFF]: a stick with dough round it
 			main.kitchen.get_node("Bakery").sticks.wound(thing(w[1]), float(w[2]), float(w[3]), float(w[4]) if w.size() > 4 else 0.0)
-		"stickbread":                                       # stickbread SECONDS: every bread on a stick was that long over a good fire, turned all the time
+		"browned":                                          # browned SECONDS: every bread on a stick was that long over a good fire, turned all the time
 			for b in main.kitchen.items:
 				if b is BreadStick and not b.bare():
 					for i in int(float(w[1]) * 5.0):

@@ -2078,7 +2078,7 @@ func pack() -> PackedByteArray:
 	var b := StreamPeerBuffer.new()
 	b.put_32(presses)
 	b.put_u8(_calm)
-	for k: float in [kneaded, floury, tense, puff, _draws]:
+	for k: float in [kneaded, floury, tense, puff, _draws, _spring]:
 		b.put_half(k)
 	b.put_var([mix, loose, plies, ply_way, glued])
 	var u := PackedFloat32Array()
@@ -2143,6 +2143,7 @@ func unpack(data: PackedByteArray) -> void:
 	tense = b.get_half()
 	puff = b.get_half()
 	_draws = b.get_half()
+	_spring = clampf(b.get_half(), 0.0, 1.0)                 # how much it still springs back: whoever heard all presses at once would guess it wrong
 	var m2: Variant = b.get_var()
 	if m2 is Array and m2.size() == 5 and m2[0] is Dictionary and m2[1] is Dictionary and m2[2] is float and m2[3] is Vector2 and m2[4] is float:
 		mix = m2[0]
