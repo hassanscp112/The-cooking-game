@@ -5,6 +5,8 @@ extends Node3D
 const FIRST := 38000             # numbers nobody else gives away
 const SEAT := 0.664              # the pot stands so high on it
 const BENCH_TOP := 0.72
+const PLATE_UP := 0.0130         # one plate in the other stands so much higher
+const PORTION := {plate = 8, turner = 6}                    # so many pieces go on it; in anything else five
 
 var STOVE: Vector2                # beside the table and turned with it: the clay counter grows out of it, see game/stations/
 var BENCH: Vector2
@@ -60,17 +62,21 @@ func _lay() -> void:
 		["wash_bowl", on.call(-0.225, 0.165)],
 		["filling_bowl", on.call(0.115, 0.170)],
 		["water_jar", on.call(0.345, 0.215, 60)],
-		["veg_basket", on.call(0.565, 0.175)],
+		["veg_basket", on.call(0.575, 0.222)],
 		["pot_weight", on.call(-0.580, -0.205)],
 		["rib_dish", on.call(-0.580, -0.205, 0, 0.018)],
 		["roll_board", on.call(-0.085, -0.185, 180)],
 		["leaf_dish", on.call(0.395, -0.170)],
-		["sauce_jug", on.call(0.610, -0.180, 50)],
+		["sauce_jug", on.call(0.628, -0.002, 50)],
 		["saffron_cup", on.call(-0.385, -0.010)],
 		["wide_pot", Transform3D(Basis(Vector3.UP, stove.turn), Vector3(STOVE.x, SEAT + 0.002, STOVE.y))],
 		["cloth_lid", Transform3D(Basis(Vector3.UP, stove.turn), Vector3(STOVE.x, SEAT + 0.154, STOVE.y))],
 		["big_tray", Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, BENCH_TOP + 0.002, BENCH.y))],
-		["turner", on.call(0.500, -0.012, -90)],
+		["turner", on.call(0.474, -0.012, -90)],
+		["plate", on.call(0.622, -0.235, 40)],
+		["plate", on.call(0.622, -0.235, 170, PLATE_UP)],
+		["plate", on.call(0.622, -0.235, -80, PLATE_UP * 2.0)],
+		["plate", on.call(0.622, -0.235, 95, PLATE_UP * 3.0)],
 	]
 	for i in plan.size():
 		kitchen.make(plan[i][0], FIRST + i, plan[i][1])
@@ -258,6 +264,9 @@ func _pot_does(v: Item, what: String, a: Array) -> void:
 				from.lose(a[1].size())
 			Sfx.play("roll", v.global_position, 0.45, 1.1)
 			_bedding(v)
+		"serve":                                             # [onto which thing, the pieces' own numbers, which way they lie there]
+			if a.size() == 3 and a[0] is int and a[1] is PackedFloat32Array and a[2] is float and is_finite(a[2]) and kitchen.thing(a[0]):
+				_serve(v, kitchen.thing(a[0]), a[1], a[2])
 		"press":
 			if a.size() == 1 and a[0] is float and packs.has(v.id):
 				packs[v.id].press(clampf(a[0], 0.0, 0.3))
@@ -345,6 +354,54 @@ func stands(f: PotFlip, fast: float) -> float:
 	return l.holds(fast, wet) if l and not l.empty() else 1.0
 
 
+## From the tray, or right out of the pot, onto a plate, and off the turner again. Two may take the same piece at once: whoever is heard first has it
+func _serve(v: Item, to: Item, whose: PackedFloat32Array, yaw: float) -> void:
+	if not packs.has(v.id) or v == to or hollow(to).is_empty():
+		return
+	var p: Pack = packs[v.id]
+	var out: Array[Wrap] = []
+	var from: Array[Vector3] = []
+	var here := to.global_transform.affine_inverse() * v.global_transform
+	for s in whose:
+		var i := p.find(s)
+		if i < 0:
+			continue
+		out.append(p.what[i])
+		from.append(here * p.at[i].origin)
+		p.what.remove_at(i)
+		p.at.remove_at(i)
+	if out.is_empty():
+		return
+	p.heights()
+	p.changed = true
+	var q := pack_of(to)
+	if q.empty():
+		to.remove_meta("eaten")                              # a new meal on it
+		q.heat = p.heat
+		q.crust = p.crust
+	q.serve_up(out, yaw)
+	_views[to.id].falls(out.size(), Vector3.ZERO, from)
+	if p.empty():
+		_forget(v.id)
+	else:
+		_bedding(v)
+	_bedding(to)
+	Sfx.play("squish" if randf() < 0.4 else "roll", to.global_position, 0.4, randf_range(0.95, 1.2))
+
+
+## how many more pieces go on it
+func room_on(it: Item) -> int:
+	return int(PORTION.get(it.kind, 5)) - (packs[it.id].what.size() if packs.has(it.id) else 0)
+
+
+## the inside of whatever pieces can lie on, [radius, height] from its middle to its edge
+static func hollow(v: Item) -> Array:
+	return BLADE if v.card.get("turns", false) else Grains.inside(v)
+
+
+const BLADE := [[0.050, 0.008], [0.062, 0.009]]
+
+
 ## the pot is held on its head, or the tray too steep: they come out and lie where they fall
 func _tumble(v: Item, to: Item, seed_: int, many: int) -> void:
 	var p: Pack = packs[v.id]
@@ -382,8 +439,10 @@ func _spilling(dt: float) -> void:
 			continue
 		var tip := v.global_basis.y.angle_to(Vector3.UP)
 		var steep := 1.15 if not packs[id].cake else 0.62
-		if v.is_vessel() and Grains.inside(v)[-1][1] > 0.08:
+		if v.is_vessel() and hollow(v)[-1][1] > 0.08:
 			steep = 1.25
+		if v.card.get("turns", false):                       # it has to be steep to get under them
+			steep = 1.0
 		if tip < steep:
 			_slides.erase(id)
 			continue
@@ -392,7 +451,7 @@ func _spilling(dt: float) -> void:
 			continue
 		_slides[id] = 0.09
 		var out := v.global_basis.y
-		var lip := v.global_transform * Vector3(0, _rim(v), 0) + Vector3(out.x, 0, out.z).normalized() * float(Grains.inside(v)[-1][0]) * 0.7
+		var lip := v.global_transform * Vector3(0, hollow(v)[-1][1], 0) + Vector3(out.x, 0, out.z).normalized() * float(hollow(v)[-1][0]) * 0.7
 		var g := Grains.at(kitchen)
 		var u := g.below(lip, Vector3(out.x, 0, out.z) * 0.15, v) if g else {}
 		var to: Item = u.get("item")
@@ -556,8 +615,8 @@ func _flipping(dt: float) -> void:
 ## what is packed in there, or an empty one
 func pack_of(v: Item) -> Pack:
 	if not packs.has(v.id):
-		var w := Grains.inside(v)
-		packs[v.id] = Pack.new(float(w[1][0]) - 0.001, float(w[0][1]))
+		var w := hollow(v)
+		packs[v.id] = Pack.new(float(w[1][0]) - 0.001, float(w[0][1])) if v.round_part() > 0.13 else Pack.new(float(w[-1][0]), float(w[0][1]), w)
 		_show(v)
 	return packs[v.id]
 
@@ -613,6 +672,9 @@ func unpack(w: Dictionary) -> void:
 		var v := kitchen.thing(id)
 		var p := Pack.from(w.packs[id])
 		if v and p:
+			if v.round_part() <= 0.13:
+				p.walls = hollow(v)
+				p.heights()
 			packs[id] = p
 			_show(v)
 			_bedding(v)
@@ -713,4 +775,4 @@ func lid_on(v: Item) -> Item:
 
 
 static func _rim(v: Item) -> float:
-	return float(v.card.solid[0].wall[-1][1])
+	return float(v.card.solid[0].wall[-1][1]) if v.card.solid[0].has("wall") else float(BLADE[-1][1])

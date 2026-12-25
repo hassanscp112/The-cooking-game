@@ -19,6 +19,7 @@ var whole := 0.0                 # 1: turned over and nobody has touched it, a s
 var round := 0.13                # and so wide, from its middle
 var rested := 0.0               # seconds off the fire since it was done: then it comes out of the pot in one piece
 var secs := 0.0                  # how long it has been standing undisturbed over a fire
+var boiled := false              # it was cooked right here and lies as it was
 
 
 func _init(walls: Array) -> void:
@@ -110,9 +111,13 @@ func put(h: Dictionary, at: Vector2, wide: float) -> void:
 	var g := weigh(h.parts)
 	var had := grams()
 	var t := g / maxf(g + had, 0.001) if had > 0.05 else 1.0
-	for p: String in ["done", "starch", "loose", "broken", "crust", "heat"]:
+	for p: String in ["done", "starch", "loose", "broken", "heat"]:      # golden pieces keep their colour, but this floor is no hotter for it
 		if h.has(p):
 			set(p, lerpf(get(p), h[p], t))
+	if t > 0.03:
+		boiled = false
+	if had <= 0.05:
+		crust = 0.0
 	for k: String in h.parts:
 		parts[k] = parts.get(k, 0.0) + h.parts[k]
 	drunk += h.get("drunk", 0.0)
@@ -194,6 +199,7 @@ func clear() -> void:
 	loose = 0.0
 	broken = 0.0
 	crust = 0.0
+	boiled = false
 	stands = 0.0
 	whole = 0.0
 	rested = 0.0
@@ -223,7 +229,7 @@ func wet() -> float:
 func steep() -> float:
 	var l := look_of(parts)[0] as Color
 	var s := (0.84 if Grain.line(kind()).look == 2 else 0.62) + 0.40 * wet() * (1.0 - done)       # flour stands at forty degrees
-	s = lerpf(s, 1.15 + 0.55 * starch - 0.35 * loose, smoothstep(0.25, 0.9, done))
+	s = lerpf(s, 0.80 + 0.90 * starch - 0.36 * loose, smoothstep(0.25, 0.9, done))
 	s = lerpf(s, 1.7, clampf(l.g * 1.9, 0.0, 1.0) * (1.0 - 0.4 * smoothstep(0.3, 1.0, done)))      # minced meat holds together
 	s = lerpf(s, 0.35, smoothstep(1.35, 1.9, done))
 	s = lerpf(s, 0.10, sunk)
@@ -246,3 +252,4 @@ func unpack(w: Array) -> void:
 		set(KEEP[i], w[1][i])
 	heap.steep = steep()
 	heap.unpack(w[2])
+	heap.skin = stands > 0.0

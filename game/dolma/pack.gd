@@ -19,14 +19,28 @@ var boil := 0.0                  # how hard it boils right now: the lid rattles
 var _grown := 0.0                # how thick a piece was on average when they were last laid
 var changed := true
 var cake := false                # turned over: it stands by itself
+var walls := []                  # a plate, a bowl: its inside from the floor up, [radius, height]. A pot's walls are straight, there `r` is enough
 var _h := PackedFloat32Array()
 
 
-func _init(radius := 0.157, floor_ := 0.012) -> void:
+func _init(radius := 0.157, floor_ := 0.012, inside := []) -> void:
 	r = radius
 	low = floor_
+	walls = inside
 	_h.resize(N * N)
+	_ground()
+
+
+## the vessel alone
+func _ground() -> void:
 	_h.fill(low)
+	if walls.is_empty():
+		return
+	for i in _h.size():
+		var d := Vector2((i % N + 0.5) / N * 2.0 - 1.0, (i / N + 0.5) / N * 2.0 - 1.0).length() * r
+		for k in range(1, walls.size()):
+			if d > float(walls[k - 1][0]):
+				_h[i] = lerpf(walls[k - 1][1], walls[k][1], clampf((d - float(walls[k - 1][0])) / maxf(float(walls[k][0]) - float(walls[k - 1][0]), 0.001), 0.0, 1.0))
 
 
 func empty() -> bool:
@@ -134,18 +148,45 @@ func _raise(w: Wrap, t: Transform3D) -> void:
 
 
 func heights() -> void:
-	_h.fill(low)
+	_ground()
 	for i in what.size():
 		_raise(what[i], at[i])
 
 
-func take(i: int) -> Wrap:
-	var w := what[i]
-	what.remove_at(i)
-	at.remove_at(i)
-	heights()
-	changed = true
-	return w
+## nothing lies on it, so it can be lifted out
+func loose(i: int) -> bool:
+	var s := size(what[i])
+	var x := at[i].basis.x
+	var along := Vector2(x.x, x.z).normalized()
+	var on := 0
+	for k in 3:
+		var q := Vector2(at[i].origin.x, at[i].origin.z) + along * s.x * (k - 1) * 0.6
+		if q.length() < r * 0.97 and _h[_cell(q.x, q.y)] > at[i].origin.y + s.y * 1.6:
+			on += 1
+	return on < 2
+
+
+## which one is taken next there: near that place, and with nothing on top of it. -1: there is none so near
+func next(near: Vector2, reach: float) -> int:
+	var best := -1
+	var least := INF
+	var high := top()
+	for i in what.size():
+		var p := at[i].origin
+		var far := Vector2(p.x, p.z).distance_to(near)
+		var cost := far + (high - p.y) * 0.6
+		if far < reach and cost < least and loose(i):
+			least = cost
+			best = i
+	return best
+
+
+## which one it is on every device: they all know its number of its own
+func find(seed_: float) -> int:
+	for i in what.size():
+		if absf(what[i].seed - seed_) < 0.00002:
+			return i
+	return -1
 
 
 ## how far it is on the whole: the rice that is least done counts most
@@ -292,6 +333,39 @@ func heap_up(them: Array[Wrap], seed_: int, wide: float) -> void:
 		var y := rest(Vector2(cos(a), sin(a)) * d, yaw, s)
 		what.append(w)
 		at.append(Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, rng.randf_range(-0.12, 0.12)) * Basis(Vector3.RIGHT, rng.randf() * TAU), Vector3(cos(a) * d, y + s.y * 0.94, sin(a) * d)))
+		_raise(w, at[-1])
+	changed = true
+
+
+## A portion on a plate: side by side, all the same way, and the next ones on top between them
+func serve_up(them: Array[Wrap], yaw: float) -> void:
+	cake = true
+	if what:
+		var x := at[0].basis.x
+		yaw = atan2(-x.z, x.x)
+	var wide := r
+	for w in them:
+		var s := size(w)
+		var side := Vector2(sin(yaw), cos(yaw))
+		var tries: Array[float] = [0.0]
+		for i in what.size():
+			var d := Vector2(at[i].origin.x, at[i].origin.z).dot(side)
+			var o := size(what[i]).y
+			tries.append_array([d - o - s.y, d + o + s.y, d - o, d + o, d])
+		var best := 0.0
+		var least := INF
+		var y := low
+		for d in tries:
+			if absf(d) > maxf(wide * 0.93 - s.y * 0.8, 0.001):
+				continue
+			var h := rest(side * d, yaw, s)
+			if h + absf(d) * 0.12 < least:
+				least = h + absf(d) * 0.12
+				best = d
+				y = h
+		var own := fposmod(w.seed * 7.31, 1.0) - 0.5
+		what.append(w)
+		at.append(Transform3D(Basis(Vector3.UP, yaw + own * 0.22) * Basis(Vector3.RIGHT, own * 0.8), Vector3(side.x * best, y + s.y * 0.94, side.y * best)))
 		_raise(w, at[-1])
 	changed = true
 

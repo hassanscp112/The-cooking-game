@@ -381,8 +381,9 @@ func _do(c: String) -> void:
 				pk.rested = float(w[1])
 				pk.press(0.3)
 				pk.press(0.3)
-		"cake":                                             # cake N Q: so many cooked rolls lie on the big tray, turned over this well
-			await _do("pack %s 0.2 1" % w[1])
+		"cake", "turnover":                                 # cake N Q: so many cooked rolls lie on the big tray, turned over this well. turnover Q: whatever is packed
+			if w[0] == "cake":
+				await _do("pack %s 0.2 1" % w[1])
 			var ds := DolmaStation.at(main.kitchen)
 			var fl := PotFlip.new()
 			fl.pot = thing("wide_pot").id
@@ -390,11 +391,20 @@ func _do(c: String) -> void:
 			fl.base = thing("wide_pot").global_transform
 			fl.high = DolmaStation._rim(thing("wide_pot"))
 			ds._turned_over(fl)
-			ds._opens(fl, float(w[2]), 7, 0.5)
+			ds._opens(fl, float(w[-1]), 7, 0.5)
 		"rice":                                             # rice VESSEL GRAMS [drunk g] [done] [starch] [loose] [crust]: so much of it lies in there
 			var g := Grains.at(main.kitchen)
 			var n := func(i: int, or_: float) -> float: return float(w[i]) if w.size() > i else or_
 			g._arrive(thing(w[1]).id, Lot.handful({rice = float(w[2])}, {drunk = n.call(3, 0.0), done = n.call(4, 0.0), starch = n.call(5, 1.0), loose = n.call(6, 1.0), crust = n.call(7, 0.0), heat = 95.0 if n.call(4, 0.0) > 0.0 else 15.0}), Vector2.ZERO, g.lot(thing(w[1])).heap.rim.x * 0.9 if g.lot(thing(w[1])) else 0.1)
+			g.lot(thing(w[1])).crust = n.call(7, 0.0)
+		"golden":                                           # golden VESSEL MUCH: cooked rice with so much crust in it
+			var hh := Lot.handful({rice = 60.0}, {drunk = 90.0, done = 1.0, starch = 0.15, loose = 0.8, heat = 90.0})
+			hh.tint.a = float(w[2])
+			Grains.at(main.kitchen)._arrive(thing(w[1]).id, hh, Vector2.ZERO, 0.06)
+			await get_tree().create_timer(0.4).timeout
+			for v: Node in thing(w[1]).get_children():
+				if v is HeapView:
+					print("SAY gold ", v.gold, " seen ", v.gold.visible if v.gold else false)
 		"pour":                                             # pour VESSEL WHAT ML DEGREES
 			(main.kitchen.get_node("Liquids") as Liquids).fill(thing(w[1]), {w[2]: float(w[3])}, float(w[4]))
 		"fire":                                             # fire 0..1: the clay stove's door
@@ -405,6 +415,7 @@ func _do(c: String) -> void:
 			var l := Grains.at(main.kitchen).lot(thing(w[1]))
 			var b: Brew = (main.kitchen.get_node("Liquids") as Liquids).brews.get(thing(w[1]).id)
 			if l:
+				print("SAY golden ", l.mean(), " skin ", l.heap.skin, " plain ", l.heap.plain, " stands ", snappedf(l.stands, 0.01))
 				print("SAY ", w[1], " ml ", roundi(l.heap.ml), " rice ", roundi(l.grams()), " drunk ", roundi(l.drunk), " of ", roundi(l.thirst()), " done ", snappedf(l.done, 0.01), " starch ", snappedf(l.starch, 0.01), " loose ", snappedf(l.loose, 0.01), " broken ", snappedf(l.broken, 0.01), " crust ", snappedf(l.crust, 0.01), " heat ", roundi(l.heat), " water ", roundi(b.amount()) if b else 0, " at ", roundi(b.heat) if b else 0)
 		"dye":                                              # dye VESSEL: the colours its water has in the picture and in the sums
 			var so := main.kitchen.get_node("Liquids") as Liquids

@@ -10,12 +10,13 @@ var cups: VegView                # vegetables and ribs, once there are any
 var _born: Array[float] = []
 var _from: Array[Vector3] = []
 var _wait := 0.0
-var _n := 0
+var _small := false              # a portion on a plate, seen from near
 
 
 func _init(p: Pack) -> void:
 	pack = p
-	rolls = WrapsView.new(120, true)
+	_small = not p.walls.is_empty()
+	rolls = WrapsView.new(16 if _small else 120, not _small)
 	add_child(rolls)
 	_box()
 
@@ -27,14 +28,15 @@ func _box() -> void:
 		cups.room(b)
 
 
-## the newest pieces fall from here, in the vessel's space
-func falls(many: int, from: Vector3) -> void:
+## the newest pieces fall from here, in the vessel's space. `each`: or every one from a place of its own
+func falls(many: int, from: Vector3, each: Array[Vector3] = []) -> void:
 	while _born.size() < pack.what.size():
 		_born.append(9.0)
 		_from.append(Vector3.ZERO)
 	for i in range(maxi(0, pack.what.size() - many), pack.what.size()):
 		_born[i] = 0.0
-		_from[i] = from
+		var k := i - (pack.what.size() - many)
+		_from[i] = each[k] if k >= 0 and k < each.size() else from
 
 
 ## The pot comes off, and everything moves to its new place as soon as it is free: the pot's rim passes it at `speed` metres a second
@@ -103,7 +105,7 @@ func draw() -> void:
 		if _free >= 0.0 and i < _was.size():
 			t = _path(_was[i], t, _go[i] if i < _go.size() else 0.0)
 		if cups == null and not w.rolled():
-			cups = VegView.new(60, true)
+			cups = VegView.new(16 if _small else 60, true)
 			add_child(cups)
 			_box()
 		if w.fill and not dyed:
@@ -111,7 +113,7 @@ func draw() -> void:
 			rolls.dress(w.fill)
 			if cups:
 				cups.dress(w.fill)
-		if w.rolled() and n < 120:
+		if w.rolled() and n < rolls.leaves.multimesh.instance_count:
 			rolls.put(n, t * Transform3D(Basis(), Vector3(0, -w.girth(), Wrap.LONG * w.scale())), w, 1.0 + w.tight)
 			n += 1
 		elif not w.rolled() and m < cups.many():

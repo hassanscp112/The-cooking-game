@@ -146,6 +146,7 @@ func turn_out(from: Item, to: Item, turn: Basis) -> void:
 	if stays > 0.0:
 		l.put(Lot.handful(burnt, {drunk = wet, done = d.done, loose = 0.0, heat = heat, crust = d.crust}), Vector2.ZERO, l.heap.rim.x)
 		l.heap._wipe(l.heap.share[0], Color(0, 0, 0, 1.0))
+		l.crust = d.crust
 	for it: Item in [from, to]:
 		_fresh[it.id] = 0.0
 		_dirty[it.id] = true
@@ -178,7 +179,7 @@ func _forget(id: int) -> void:
 		if is_instance_valid(views[id]):
 			views[id].queue_free()
 		views.erase(id)
-	for m: Dictionary in [_was_up, _fresh, _dirty, _still, _mixes, _beds, _held_in, _bedded, _swirls]:
+	for m: Dictionary in [_was_up, _fresh, _dirty, _still, _mixes, _beds, _held_in, _bedded, _swirls, _aims]:
 		m.erase(id)
 	_falling = _falling.filter(func(f: Array) -> bool: return f[1] != id)
 
@@ -448,6 +449,10 @@ func _one(it: Item, l: Lot, dt: float, eye: Camera3D, n: int) -> void:
 		_held_in[it.id] -= dt
 		if _held_in[it.id] <= 0.0:
 			_held_in.erase(it.id)
+	if _aims.has(it.id):
+		_aims[it.id][1] -= dt
+		if _aims[it.id][1] <= 0.0:
+			_aims.erase(it.id)
 	if it.card.get("refills", false) and it.card.has("grains") and it.mine():
 		_refill(it, l, dt)
 	if (_beat + n) % 11 == 0 and it.holders.is_empty():
@@ -546,7 +551,27 @@ func _runs_out(it: Item, l: Lot, dt: float) -> void:
 	var lip := it.global_transform * Vector3(at_lip.x, l.heap.rim.y, at_lip.y)
 	var out := it.global_basis * Vector3(at_lip.x, 0, at_lip.y).normalized()
 	var v := (Vector3(out.x, 0, out.z) * 0.22 + Vector3.DOWN * 0.12) * (1.0 + minf(h.ml / maxf(dt, 0.01) / 900.0, 1.2))
-	drop(it.id, h, lip, v, at_lip, minf(l.heap.rim.x * 0.30, 0.035))
+	var wide := minf(l.heap.rim.x * 0.30, 0.035)
+	if h.get("done", 0.0) > 0.5:                             # it falls apart on its way, if it was washed
+		h.loose = maxf(h.loose, 0.85 * (1.0 - 0.7 * float(h.starch)))
+	var to: Item = _aims[it.id][0] if _aims.has(it.id) else null
+	if is_instance_valid(to) and to.round_part() < 0.12:     # nobody has to hit a plate exactly
+		var r: float = inside(to)[-1][0]
+		var w := lots[to.id].heap.high_at(0, 0) as float if lots.has(to.id) else float(inside(to)[0][1])
+		var t := sqrt(maxf(lip.y - to.global_position.y - w, 0.005) / 4.9)
+		var a := Time.get_ticks_msec() * 0.0053
+		var way := (to.global_position + Vector3(cos(a), 0, sin(a * 1.31)) * r * 0.28 - lip) / t
+		v = Vector3(way.x, 0, way.z).limit_length(1.1)
+		wide = maxf(wide, r * 0.50)
+	drop(it.id, h, lip, v, at_lip, wide)
+
+
+## whoever pours it means this one
+func aim(it: Item, to: Item) -> void:
+	_aims[it.id] = [to, 0.3]
+
+
+var _aims := {}                  # item id -> [what it is poured into, seconds]
 
 
 ## it falls from here: into what stands below, or beside it. `from`: whose it was, for the friends
@@ -557,7 +582,7 @@ func drop(from: int, h: Dictionary, p: Vector3, v: Vector3, a := Vector2.ZERO, w
 	var c := colours(h)
 	var to: Item = u.get("item")
 	var t := sqrt(maxf(fall, 0.0) / 4.9)
-	rain.pour(h.ml, p, v, Vector3(wide * 0.5, 0.004, wide * 0.5), fall, c, 0.0 if to else LIES, powder(h))
+	rain.pour(h.ml, p, v, Vector3(minf(wide, 0.03) * 0.5, 0.004, minf(wide, 0.03) * 0.5), fall, c, 0.0 if to else LIES, powder(h))
 	_hear_fall(h.ml, u, t)
 	if to:
 		var q := to.global_transform.affine_inverse() * Vector3(p.x + v.x * t, to.global_position.y, p.z + v.z * t)
@@ -630,6 +655,8 @@ func colours(h: Dictionary) -> Array:
 		var c := Color(q.x / q.w, q.y / q.w, q.z / q.w)
 		c = c.lerp(c * Color(1.0, 0.72, 0.2), clampf(t.r * (0.5 + i / 9.0), 0.0, 1.0))
 		c = c.lerp(c * Color(0.70, 0.26, 0.12), clampf(t.g * (0.6 + i / 11.0), 0.0, 1.0))
+		if (i * 4 % 9 + 0.5) / 9.0 < t.a * 2.2:              # golden ones among them
+			c = Browning.colour(c, 0.45)
 		out.append(c.srgb_to_linear())
 	return out
 
