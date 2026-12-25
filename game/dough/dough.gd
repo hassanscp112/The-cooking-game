@@ -287,6 +287,8 @@ func _areas() -> PackedFloat32Array:
 ## since the last press. Dough can't be squeezed into less, so what goes away under the hand makes room for itself all around
 func press(points: Array) -> void:
 	presses += 1
+	if Engine.get_physics_frames() - _touched > 240 or _spot.distance_to(global_position) > 0.25:
+		_spot = global_position
 	_touched = Engine.get_physics_frames()
 	if bend:                                                 # a hand on it while it is still bent: the fold lies flat now
 		_lay_flat()
@@ -412,7 +414,6 @@ func _stay_on_table() -> void:
 	for i in range(N - SPOKES, N):
 		most = maxf(most, x[i] * x[i] + z[i] * z[i])
 	most = sqrt(most)
-	_back = Vector3.ZERO
 	var bakery := kitchen.get_node_or_null("Bakery") as Bakery
 	var bowl := bakery.trough_under(self) if bakery else null
 	if bowl:                                                 # its wall holds it together
@@ -442,7 +443,7 @@ func _stay_on_table() -> void:
 	var mid := (lo + hi) * 0.5
 	var half := (hi - lo) * 0.5
 	var back := (mid.clamp(-(h2 - half).max(Vector2.ZERO), (h2 - half).max(Vector2.ZERO)) - mid).rotated(-t.turn)
-	_back = Vector3(back.x, 0, back.y)
+	_back = Vector3(back.x, 0, back.y) if back.length() > 0.0005 else _back
 	if half.x <= h2.x and half.y <= h2.y:
 		return
 	for i in N:
@@ -454,6 +455,7 @@ func _stay_on_table() -> void:
 
 
 var _back := Vector3.ZERO       # so far it still has to be pulled to lie right
+var _spot := Vector3.ZERO       # where somebody began to work it: there it stays, a cook keeps it in front of him
 
 
 ## What would reach over the edge pushes the rest back a little, the nearer to the edge the more. `far`: how far out the furthest of it is
@@ -812,6 +814,7 @@ func _lay_flat() -> void:
 			_mark(o.x, o.y, 0.006, 0.55)
 	_worn = 2.0
 	_spring = 1.0
+	_back = Vector3(_spot.x - global_position.x, 0, _spot.z - global_position.z).limit_length(0.05) if _spot.distance_to(global_position) < 0.25 else Vector3.ZERO
 	_stay_on_table()
 	_new_body()
 	_dirty = true
