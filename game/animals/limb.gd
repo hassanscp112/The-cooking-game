@@ -4,6 +4,7 @@ extends Food
 ## it moves with that (Food.sit_on). What it doesn't share with other food is its crust: what the fire over the spit did to every place of it.
 
 const LOOK := preload("res://animals/limb.gdshader")
+const SHADE := Vector3(0.36, 0.255, 0.18)     # away from the lanterns a whole sheep is much to look at: the usual warm shade made an orange of it
 const DICED := preload("res://animals/limb_diced.gdshader")
 
 var crust: RoastCrust
@@ -19,6 +20,7 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	if crust == null:
 		crust = RoastCrust.new()
 	_paint.shader = LOOK
+	_paint.set_shader_parameter("warmth", SHADE)
 	_paint.set_shader_parameter("crust", crust.picture())
 
 

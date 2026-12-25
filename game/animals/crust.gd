@@ -9,9 +9,10 @@ const ALONG := 8
 const PLACES := AROUND * ALONG
 const DEEPEST := 0.12                        # metres, the most that is told and painted
 const SLOW := 0.27                           # so much slower than a slice of meat its skin browns: there is a whole animal behind it that keeps it cool
-const IN := 0.0012                           # metres a second the heat goes in, at full heat
+const IN := 0.0008                           # metres a second the heat goes in, at full heat
 const TIRES := 14.0                          # and slower the deeper it is
 const BASTED := 0.55                         # golden so far, then its own fat runs over it and it takes its time
+const SPREADS := 0.85                        # so much of the heat of a place its neighbours get as well
 const AIR := 0.10                            # the hot air round it: of the heat below, so much reaches every side
 
 static var haste := 1.0                      # for tests: the fire works so many times faster
@@ -87,6 +88,7 @@ var deep := PackedFloat32Array()
 var touched := false                         # has it ever been over a fire?
 var hot := 0.0                               # the most heat any place of it got just now
 var _heat := PackedFloat32Array()
+var _spreads := PackedFloat32Array()
 var _image: Image
 var _picture: ImageTexture
 
@@ -96,6 +98,7 @@ func _init() -> void:
 	wet.resize(PLACES)
 	deep.resize(PLACES)
 	_heat.resize(PLACES)
+	_spreads.resize(PLACES)
 	wet.fill(0.55)
 
 
@@ -127,14 +130,28 @@ func cook(net: Spots, dt: float, heats: PackedFloat32Array, down: Vector3, bare:
 					seen = AIR * 0.5
 			var x := h * seen
 			hot = maxf(hot, x)
-			_heat[i] = x if brown[i] < BASTED else x * 0.86
-			var d := deep[i]
-			deep[i] = minf(DEEPEST, d + IN * maxf(0.0, x - 0.03) * dt / (1.0 + d * TIRES))
+			_heat[i] = x
 			i += 1
 	if hot <= 0.02:
 		return
 	touched = true
-	Browning.step(brown, wet, _heat, dt * SLOW)
+	_spread(dt)
+	Browning.step(brown, wet, _spreads, dt * SLOW)
+
+
+## skin beside a place that browns doesn't stay white: a sharp border would be a pale line across its back
+func _spread(dt: float) -> void:
+	for i in PLACES:
+		var j := i / AROUND * AROUND
+		var x := maxf(_heat[j + (i + 1) % AROUND], _heat[j + (i + AROUND - 1) % AROUND])
+		if i >= AROUND:
+			x = maxf(x, _heat[i - AROUND])
+		if i < PLACES - AROUND:
+			x = maxf(x, _heat[i + AROUND])
+		x = maxf(_heat[i], x * SPREADS)
+		var d := deep[i]
+		deep[i] = minf(DEEPEST, d + IN * maxf(0.0, x - 0.03) * dt / (1.0 + d * TIRES))
+		_spreads[i] = x if brown[i] < BASTED else x * 0.86
 
 
 ## how done the meat is at this place: 0 raw, 1 just right, more when it got too much

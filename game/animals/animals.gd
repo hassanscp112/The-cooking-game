@@ -36,7 +36,7 @@ class Mount:
 	var animal: Animal
 
 	func heavy() -> float:
-		return animal.grams()
+		return animal.kilos()
 
 	func wide() -> float:
 		return 0.20
@@ -500,5 +500,13 @@ func unpack(w: Dictionary) -> void:
 				l.had = l.by_crust()[0]
 
 
+## starting over: a whole raw one lies on the bench. Only the host is asked
 func tidy() -> void:
-	pass
+	if all.size() == 1 and all[0].shelved and all[0].left_on() == all[0].plan.size() and not all[0].limbs.any(func(l: Limb) -> bool: return l.crust.touched):
+		return
+	for it in kitchen.items.duplicate():
+		if it is Limb or it is Animal:
+			kitchen.vanish(it)
+	_loose.clear()
+	_gone = 0.0
+	_new_one("sheep")
