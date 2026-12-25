@@ -91,6 +91,16 @@ func seat_for(it: Item, at: Vector3) -> Vector3:
 static var loose := true
 
 
+## a piece of the kitchen may know exactly where this belongs when it is put down here: an onion goes back into the onions. Or null
+func home_for(it: Item, hit: Dictionary) -> Variant:
+	for p in parts:
+		if p.has_method("home_for"):
+			var at: Variant = p.home_for(it, hit)
+			if at != null:
+				return at
+	return null
+
+
 func _lay_table() -> void:
 	var t := func(px: float, pz: float, turn := 0.0, py := 0.0) -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
@@ -103,7 +113,7 @@ func _lay_table() -> void:
 		["basket", t.call(-0.92, 0.16)], ["loaf_1", t.call(-1.00, 0.14, 20, 0.02)], ["loaf_2", t.call(-0.82, 0.18, 80, 0.02)],
 		["knife", ToolRest.home("knife")],
 	]
-	var bowls := [["bowl", t.call(0.84, 0.36, 30)], ["bowl", t.call(1.05, 0.41, 80)], ["bowl", t.call(1.26, 0.36, 10)]]
+	var bowls := [["bowl", t.call(0.84, 0.54, 30)], ["bowl", t.call(1.05, 0.58, 80)], ["bowl", t.call(1.26, 0.54, 10)]]
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
