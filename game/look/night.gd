@@ -118,7 +118,7 @@ func _sheet(n: MeshInstance3D, m: ShaderMaterial) -> void:
 	n.mesh = q
 	n.material_override = m
 	n.extra_cull_margin = 16384.0
-	n.layers = 2
+	n.layers = 2 | Mirror.LAYER
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(n)

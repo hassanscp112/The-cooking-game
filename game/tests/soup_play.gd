@@ -39,8 +39,7 @@ func _do(c: String) -> void:
 				if b.amount() > 5000.0:                          # how well done every piece is, 0..100, as it is drawn
 					for o in main.kitchen.items:
 						if o is Food and l._given.has(o.id):
-							var done: Variant = o._paint.get_shader_parameter("cooked")
-							out += ":%s%d=%.1f" % [o.kind, o.id, 100.0 * done if done != null else 0.0]
+							out += ":%s%d=%.1f" % [o.kind, o.id, 100.0 * float(str(o._paint.get_shader_parameter("cooked")))]      # nobody has set it yet: 0
 				for o in main.kitchen.items:                     # and which of them swim in here
 					if o.afloat and o.inside and o.inside.id == id:
 						out += ":in_%s%d=1" % [o.kind, o.id]

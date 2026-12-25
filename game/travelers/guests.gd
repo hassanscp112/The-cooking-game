@@ -208,6 +208,8 @@ func food_in(b: Item) -> Dictionary:
 		parts[o.kind] = parts.get(o.kind, 0.0) + 0.2
 	if parts:
 		out.parts = parts
+	if parts.has("tea"):                                     # needs nothing else in it
+		out.alone = true
 	return out
 
 
