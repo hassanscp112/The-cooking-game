@@ -107,6 +107,7 @@ Its model is made by `../tools/table/make.py`.
     godot --headless --fixed-fps 60 res://tests/day.tscn     # the clock, the light of all hours, who is heard, is the sun's picture still right
     tests/day_two.sh                                         # two players have the same hour
     tests/fun_two.sh                                         # two players throw to each other, shove and jump
+    tests/taste_two.sh                                       # one tastes, the other sees the face in their hood; new ingredients come for both
     godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh
     godot --headless --fixed-fps 60 res://travelers/tests/run.tscn              # the travelers and how friends see a cook move: 267 checks. `-- _legs _faces` only these
     godot --headless --fixed-fps 60 res://travelers/tests/run.tscn -- _real_soup    # 10 more with the real soup, always alone

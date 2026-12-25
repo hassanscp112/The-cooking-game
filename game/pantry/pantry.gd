@@ -225,7 +225,10 @@ func _physics_process(dt: float) -> void:
 			c.gone[i] += dt
 			if c.gone[i] > SOON:
 				c.gone[i] = 0.0
-				_say_stock.rpc(c.kind, i, _number()) if _friends() else _say_stock(c.kind, i, _number())
+				if _friends():
+					_say_stock.rpc(c.kind, i, _number())
+				else:
+					_say_stock(c.kind, i, _number())
 		if Engine.get_physics_frames() % maxi(20, crates.size()) == n:
 			_take_back(c)
 

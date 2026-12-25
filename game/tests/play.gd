@@ -4,7 +4,7 @@ extends Node
 ## Fingers: phone (show the buttons), touch K X Y, slide K X Y S, lift_finger K
 ## Commands: start, title, wait S, on NAME [S] [x y z] (look at a thing), to X Y Z [S] (look at a place), down, up, click,
 ##           drag X Y S (movement while a job runs), circle TURNS S, yaw A, pitch A, walk X Y S, sprint 0/1, hop, friend [S], where WORD, go X Z (stand there),
-##           shot NAME, cam X Y Z TX TY TZ FOV, mycam, say
+##           shot NAME, cam X Y Z TX TY TZ FOV, mycam, say, only KIND.., bring KIND.., season NAME GRAMS, faces WORD
 
 var main: Main
 var out := ""
@@ -288,6 +288,16 @@ func _do(c: String) -> void:
 				if it is Food and it.root == root:
 					main.kitchen.get_node("Liquids")._given[it.id] = minf(float(w[2]), 1.0)
 					it.set_cooked(float(w[2]))
+		"only":                                             # only KIND ...: exactly these ingredients on the cart. bring KIND ...: these too
+			(main.kitchen.get_node("Pantry") as Pantry).only(Array(w.slice(1)))
+		"bring":
+			(main.kitchen.get_node("Pantry") as Pantry).bring(Array(w.slice(1)))
+		"season":                                           # season NAME GRAMS: salt into it
+			(main.kitchen.get_node("Liquids") as Liquids).season(thing(w[1]), {"~salt": float(w[2])})
+		"faces":                                            # what the tasting spoon and the friends' hoods show, and what the pantry has
+			var tasting := Tasting.at(main.kitchen)
+			print("FACES %s spoon %s hoods %s pantry %s" % [w[1], tasting._spoons.values().map(func(x: Dictionary) -> String: return x.word if x.left > 0.0 else "-"),
+				tasting._hoods.values().map(func(x: Dictionary) -> String: return x.face.shown if x.face.shown else "-"), ",".join((main.kitchen.get_node("Pantry") as Pantry)._here)])
 		"watch":
 			_watch = not _watch
 		"pieces":                                           # how every piece of a food lies: place, size, how far it has tipped over
