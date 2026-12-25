@@ -106,9 +106,8 @@ void fragment() {
 	c = browned(c, now, clamp(m.b * 0.75 + m.g * 0.45 - m.r * 0.25, 0.0, 1.0));
 	float coal = smoothstep(0.92, 1.12, now);                         // burnt: cracked coal, with a glow deep in the cracks as long as it is hot
 	float crack = max(m.r, smoothstep(0.62, 0.35, m.b));
-	float flake = chance(floor(dot_ * vec2(46.0, 60.0)));                  // it lies in scales of coal, some of them grey with ash already
-	c = mix(c, vec3(0.105, 0.094, 0.090) * (0.30 + 1.5 * m.b) * (0.55 + 0.75 * flake) * (1.0 - 0.75 * crack), coal);
-	c = mix(c, vec3(0.34, 0.31, 0.29) * (0.6 + 0.6 * m.b), coal * step(0.88, flake) * smoothstep(1.05, 1.25, now) * 0.7);
+	float ashen = smoothstep(0.62, 0.86, m.b) * smoothstep(1.02, 1.22, now);   // where its grain stands up it is grey with ash
+	c = mix(c, mix(vec3(0.105, 0.092, 0.086) * (0.25 + 1.6 * m.b), vec3(0.30, 0.27, 0.25), ashen * 0.55) * (1.0 - 0.75 * crack), coal);
 	vec3 glow = vec3(0.85, 0.16, 0.02) * coal * m.r * clamp(runs * 1.6, 0.0, 1.0) * (0.45 + 0.35 * sin(TIME * 2.1 + dot_.x * 21.0 + dot_.y * 13.0));
 	vec2 grid = floor(dot_ * 128.0);
 	float speck = chance(grid);

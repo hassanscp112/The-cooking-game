@@ -397,7 +397,7 @@ func _warm(dt: float) -> void:
 				it.hot = move_toward(it.hot, 0.0, dt * 0.3)
 	if kitchen.host():
 		for n in stands.size():
-			if stands[n].fish and not stands[n].falls and stands[n].fish.black > 0.72:
+			if stands[n].fish and not stands[n].falls and stands[n].fish.black > 0.66:
 				_say_falls.rpc(n) if _friends() else _say_falls(n)
 
 
