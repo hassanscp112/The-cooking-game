@@ -36,7 +36,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if held or hit.is_empty() or not hit.collider is Dough or _bakery() == null:
 		return null
 	var d: Dough = hit.collider
-	if not d.lies() or d.tall < LEAST or d.amount() < 60e-6:
+	if not d.lies() or d.taken() or d.tall < LEAST or d.amount() < 60e-6:
 		return null
 	var q := d.global_transform.affine_inverse() * (hit.position as Vector3)
 	var p := Vector2(q.x, q.z)

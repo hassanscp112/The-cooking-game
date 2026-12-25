@@ -99,11 +99,14 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	_high_v = e.y
 	_tick += dt
 	if _tick >= 0.045 and _t > 0.12:
-		_tick = 0.0
-		var by := there - _in(_was)
+		var many := clampi(int(_tick / 0.045), 1, 4)         # a slow phone mixes as fast as any other
+		_tick = minf(_tick - many * 0.045, 0.045)
+		var from := _in(_was)
+		var by := (there - from) / many
 		if by.length() > 0.0015 or _t < 0.5:
-			_bakery().stir(_on, there, _high, by)
-			_went += by.length()
+			for i in many:
+				_bakery().stir(_on, from + by * (i + 1), _high, by)
+			_went += by.length() * many
 			_was = _shown
 			if _went > 0.09:
 				_went = 0.0

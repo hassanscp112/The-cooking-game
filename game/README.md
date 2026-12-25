@@ -42,7 +42,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `core/plugs.gd` how a new piece of the kitchen (tea, a grill ...) comes in without changing shared files: a folder of its own with a `part.gd` that names its node, cards, foods and liquids. Its hand motions are files in `input/jobs/` called after it.
 - Things can come and go at any time: `Kitchen.make`, `Kitchen.vanish`. Never keep an Item, keep its number and ask `kitchen.thing(id)`. Scraps and whatever came out of a crate are gone when they lie on the ground, everything else hops home.
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
-- `dough/` flour, dough, bread and noodles, all on the table `end_left`. `dough.gd` is dough that keeps its shape and its amount, `batch.gd` flour and water in the wooden trough until they are dough, `bakery.gd` the tools, the leaven pot and what friends are told, `bin.gd` the heap of flour that never ends, `dust.gd` flour on the board, `cloth.gd` the cloth over a resting dough. The hands: `input/jobs/knead.gd`, `roll_out.gd` and `dough_*.gd`.
+- `dough/` flour, dough, bread and noodles, all on the table `end_left`. `dough.gd` is dough that keeps its shape and its amount, `batch.gd` flour and water in the wooden trough until they are dough, `bakery.gd` the tools, the leaven pot and what friends are told, `bin.gd` the heap of flour that never ends, `dust.gd` flour on the board, `cloth.gd` the cloth over a resting dough. `flatbread.gd` is a baked flatbread that hangs, bends and wraps things (what others may call stands at its top), `breads.gd` the pile of them on the counter. The hands: `input/jobs/knead.gd`, `roll_out.gd` and `dough_*.gd`.
 - `stations/` the bodies and lanterns of the four side stations: `stations.gd`, and what the parts that work there may count on in its `README.md`.
 - `core/net.gd` finding and joining: the same Wi-Fi and the internet at once. `core/doors.gd` makes one network of both, `core/far.gd` is Epic's service. `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
@@ -62,6 +62,7 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | -1.70 to -1.32 | below 0.25 | tea (being built) |
 | -1.46 to -1.14 | 0.29 to 0.55 | the slate |
 | -0.90 to -0.62 | -0.74 to -0.34 | the knives (their rest is being built) |
+| -1.29 to -0.94 | -0.60 to -0.32 | the pile of flatbreads |
 | -1.12 to -0.7 | -0.15 to 0.35 | bread basket |
 | -0.80 to -0.24 | -0.22 to 0.16 | free, to put down what you cut. Only tests lay a few vegetables there (`Kitchen.loose`), in the game they come out of the crates |
 | -0.6 to -0.2 | -0.75 to -0.2 | the board |
@@ -120,6 +121,7 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     tests/two.sh                                             # two players, then compares their tables
     godot --headless --fixed-fps 60 res://dough/tests/run.tscn   # kneading, rolling, folding, also by finger, and what it costs
     godot --headless --fixed-fps 60 res://dough/tests/flour.tscn # flour, water, mixing, salt and herbs, leaven, cloth, dividing, pulling a piece off
+    godot --headless --fixed-fps 60 res://dough/tests/bread.tscn # the flatbread: hanging, wrapping, eating, what lies in it
     dough/tests/two.sh                                       # two players on one dough
     dough/tests/two_flour.sh                                 # two players mix, cut, cover and take leaven
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures

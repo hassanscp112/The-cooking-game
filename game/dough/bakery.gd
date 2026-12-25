@@ -15,6 +15,7 @@ var batches := {}                # trough id -> what lies loose in it
 var _rolls := {}                 # pin id -> where it was, for its turning
 var _tell := {}                  # dough id -> seconds until the host's shape counts
 var dust: FlourDust              # the flour on the board
+var breads: Breads
 var pot: Pantry.Crate            # the leaven pot: point at it and you mean the old dough in it
 
 
@@ -25,9 +26,9 @@ func _ready() -> void:
 		["pin", on(0.30, 0.305, 0, 0.0205)],
 		["dough", on(0.30, -0.06)],
 		["trough", on(-0.29, -0.11, 12)],
-		["flour_bin", table.global_transform * Transform3D(Basis(), Vector3(0.875, 0.60, 0))],
+		["flour_bin", table.global_transform * Transform3D(Basis(), Vector3(0.875, 0.635, 0))],
 		["flour_scoop", on(-0.585, 0.01, 172, 0.02)],
-		["water_jug", on(-0.42, 0.235, 35)],
+		["water_jug", on(-0.61, 0.215, 35)],
 		["dough", on(-0.075, 0.27, 0, 0.058)],               # JAR
 		["flour_dish", on(0.045, 0.19, 70)],
 		["cloth", on(0.60, 0.05, 8)],
@@ -38,6 +39,14 @@ func _ready() -> void:
 	dust = FlourDust.new(table)
 	add_child(dust)
 	_put_up_pot(on(-0.075, 0.27))
+	breads = Breads.new()
+	add_child(breads)
+	breads.set_up(self, PIN + plan.size())
+
+
+## what is in a bread, for whoever judges it, see cooking/dish.gd
+func eats(it: Item) -> Dictionary:
+	return breads.eats(it)
 
 
 ## the leaven pot stands fast. What is taken out of it comes up again
@@ -245,7 +254,7 @@ static func _numbers(w: Array, many: int) -> bool:
 
 ## for a friend who comes later
 func pack() -> Dictionary:
-	var out := {dust = dust.pack(), leaven = pot.ids[0] if kitchen.thing(pot.ids[0]) and kitchen.thing(pot.ids[0]).shelved else 0}
+	var out := {dust = dust.pack(), breads = breads.pack(), leaven = pot.ids[0] if kitchen.thing(pot.ids[0]) and kitchen.thing(pot.ids[0]).shelved else 0}
 	for id: int in batches:
 		out[id] = batches[id].pack()
 	return out
@@ -253,6 +262,7 @@ func pack() -> Dictionary:
 
 func unpack(w: Dictionary) -> void:
 	dust.unpack(w.dust)
+	breads.unpack(w.get("breads", 0))
 	pot.gone[0] = 0.0
 	if w.leaven:
 		_old(w.leaven)

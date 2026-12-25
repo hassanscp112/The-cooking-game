@@ -19,7 +19,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var bakery := f.cook.kitchen.get_node_or_null("Bakery") as Bakery
 	if bakery == null or it.holders:
 		return null
-	if it is Dough and it.lies() and not it.shelved:
+	if it is Dough and it.lies() and not it.taken():
 		return bakery.trough_under(it) if bakery.trough_under(it) else it
 	return it if bakery.takes(it) and it.is_vessel() else null
 

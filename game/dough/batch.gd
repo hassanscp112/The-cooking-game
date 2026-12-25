@@ -378,12 +378,13 @@ func stir(x: float, z: float, low: float, m: Vector2) -> void:
 		var s := near[q]
 		var t := minf(1.0, s * 1.6) * much
 		w[i] += (wet * f[i] - w[i]) * t * 0.16
-		k[i] = minf(1.0, k[i] + 0.055 * t * good)
+		k[i] = minf(1.0, k[i] + 0.078 * t * good)
 		_ux[i] -= m.x * t * 0.7
 		_uz[i] -= m.y * t * 0.7
 		_rise(i)
 	if much > 0.05:
 		_take_along(x, z, m, close, near, much)
+		_slips_in(much)
 		_catch(much)
 	_slid = true
 	_touch(2)
@@ -399,6 +400,25 @@ func _take_along(_x: float, _z: float, m: Vector2, close: PackedInt32Array, near
 		if to < 0 or to >= N * N or not _in[to]:
 			continue
 		_give(i, to, minf(0.5, near[q] * much * (0.10 + 0.25 * k[i]) * (1.0 - 0.7 * smoothstep(0.5, 0.95, one))))
+
+
+## the other hand rocks the trough: what lies further out slips down to where the hand works, bit by bit, so that nobody has to hunt for the rest
+func _slips_in(much: float) -> void:
+	var c := middle()
+	var wide := maxf(c.z, 0.030) * 0.92
+	_half = 1 - _half
+	for n in range(_half, _spots.size(), 2):
+		var i := _spots[n]
+		if f[i] + w[i] < 0.01:
+			continue
+		var dx := c.x - (i % N - N / 2) * CELL
+		var dz := c.y - (i / N - N / 2) * CELL
+		var d := sqrt(dx * dx + dz * dz)
+		if d > wide:
+			_give(i, i + roundi(dx / d) + roundi(dz / d) * N, 0.17 * much * smoothstep(wide, wide + 0.03, d))
+
+
+var _half := 0
 
 
 ## Crumbs that were worked draw together into a dome, the more of them stick to each other the stronger. A little with every bit of mixing, so nobody
@@ -445,7 +465,7 @@ func _catch(much: float) -> void:
 	one = in_ / maxf(all, 1.0) if all > 40.0 else 0.0
 	if worked < 5.0 or dome <= 0.0:
 		return
-	var rate := much * lerpf(0.012, 0.15, smoothstep(0.35, 0.95, one))
+	var rate := much * lerpf(0.020, 0.20, smoothstep(0.35, 0.95, one))
 	var pf := 0.0
 	var pw := 0.0
 	var pk := 0.0
@@ -480,9 +500,9 @@ func _catch(much: float) -> void:
 			_rise(i)
 
 
-## it is a lump now, all of it in one place and round
+## it is a lump now, all of it in one place and round enough: it keeps the outline it has
 func caught() -> bool:
-	return one > 0.88 and off < 0.16
+	return one > 0.88 and off < lerpf(0.16, 0.30, smoothstep(0.88, 0.95, one))
 
 
 ## the middle of what has caught together, and how wide a lump of it would be: x, z, radius

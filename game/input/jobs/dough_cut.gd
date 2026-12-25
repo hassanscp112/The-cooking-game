@@ -42,7 +42,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	if _state != OVER and is_instance_valid(_d) and _d.lies():
 		return _d
-	if hit.is_empty() or not hit.collider is Dough or not hit.collider.lies():
+	if hit.is_empty() or not hit.collider is Dough or not hit.collider.lies() or hit.collider.taken():
 		return null
 	_want = hit.position
 	return hit.collider
