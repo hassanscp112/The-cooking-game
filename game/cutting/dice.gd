@@ -438,14 +438,9 @@ static func cut(c: Chip, n: Vector3, d: float) -> Array[Chip]:
 	else:                                                    # dents, holes or several islands
 		var x := n.cross(Vector3.UP if absf(n.y) < 0.8 else Vector3.RIGHT).normalized()
 		var y := n.cross(x)
-		var turned: Array[PackedVector3Array] = []
-		for l in loops:
-			var q := l.duplicate()
-			q.reverse()
-			turned.append(q)
 		for k in 2:
 			var l := Lump.new()
-			l._close(turned, x, y, n if k else -n, k == 1)
+			l._close(loops, x, y, n if k else -n, k == 1)
 			for i in range(0, l.t.size(), 3):
 				_lid(b if k else a, PackedVector3Array([l.p[l.t[i]], l.p[l.t[i + 1]], l.p[l.t[i + 2]]]), n if k else -n)
 	for q: Chip in [a, b]:
