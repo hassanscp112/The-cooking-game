@@ -544,6 +544,8 @@ func _see() -> void:
 	job = ""
 	_spot = Vector3.INF
 	_hit = _find()
+	if _hit and not is_instance_valid(_hit.collider):         # eaten or gone in this very moment
+		_hit = {}
 	if state == HURL:
 		_job = null
 		_with = lead
