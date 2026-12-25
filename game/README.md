@@ -34,7 +34,7 @@ Together: one player presses Start cooking. The others pick that kitchen from th
 - `core/stride.gd` how a cook gets around: speed, slide, jump, bumping, how much the hands feel of it. All numbers stand at the top. The view itself never shakes.
 - `input/jobs/` one file per hand motion that is more than pour, stir or knead (see `input/hand_job.gd`). Bigger pieces of the kitchen (soup, cuts) are nodes of their own, see `PARTS` in `core/kitchen.gd`.
 - `core/item.gd` a held thing is exactly where the hand is and pushes nothing. What lies in a held vessel travels along as its cargo and slides out over the lip when it is tipped far enough.
-- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes.
+- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes. A food with a `back` in `foods.gd` opens when the knife is meant for its back (`Cuts.along_back`, asked by both jobs); while it opens say `food.leave_alone()` every frame, then `Cuts.turn_into(food, kind)` makes it the other food for everybody.
 - `pantry/` what never runs out: `pantry.gd` the crates (the host says when a new one comes up), `slate.gd` the slate with a line for every different meal served. New crates and chalk pictures come out of a `part.gd`, like everything else.
 - `cooking/` the rules all food shares, whoever cooks it. `larder.gd` one line per ingredient (tastes, cooking time, fat), `flavour.gd` how it tastes together, `browning.gd` and `heat.gd` fire, `morsels.gd` what each piece has been through (done, browned, salted), `dish.gd` the one summary of a bowl, plate, skewer or glass for whoever judges it.
 - `core/plugs.gd` how a new piece of the kitchen (tea, a grill ...) comes in without changing shared files: a folder of its own with a `part.gd` that names its node, cards, foods and liquids. Its hand motions are files in `input/jobs/` called after it.
@@ -60,6 +60,9 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | -1.1 to -0.7 | all | bread basket, dough |
 | -0.6 to -0.2 | -0.75 to -0.2 | the board and the knife |
 | -0.2 to 0.2 | -0.45 to 0 | coals with the pot |
+| 0.10 to 0.24 | -0.57 to -0.44 | the salt cellar |
+| -0.13 to -0.08 | -0.70 to -0.44 | the tasting spoon |
+| -0.03 to 0.46 | -0.72 to -0.58 | the ladle |
 | 0.3 to 0.7 | -0.1 to 0.3 | two jugs |
 | 0.3 to 0.7 | -0.5 to -0.2 | two bowls |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
@@ -75,7 +78,7 @@ The spots stand in `core/table.gd`. Behind the counter the cook stands between t
 |---|---|---|
 | back_right | -1.40, -2.28 | rice and dolma (being built) |
 | back_left | 2.40, -2.24 | mortar and cold food (being built) |
-| end_left | 3.02, -0.10, turned across | free |
+| end_left | 3.02, -0.10, turned across | the pantry rack: small crates, jars and spice bowls |
 
 Never use `Kitchen.TOP` and `Kitchen.TABLE` for a place that may be on another table: ask `kitchen.top_at(p)`, `table_at(p)` (its `mine()`, `out()`, `nearest()`, `gap()`), `table_gap(p)`.
 Its model is made by `../tools/table/make.py`.
@@ -85,7 +88,7 @@ Its model is made by `../tools/table/make.py`.
     godot --headless --fixed-fps 60 res://tests/run.tscn -- _pouring _fingers     # only some of them
     CookingHands.exe -- practice 300                         # a finished build plays by itself for 300 seconds, then closes
     godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger
-    godot --headless --fixed-fps 60 res://tests/pantry.tscn  # the crates, starting over, friends who come late
+    godot --headless --fixed-fps 60 res://tests/pantry.tscn  # the crates, new ingredients in a running game, tasting, starting over, friends who come late
     godot --headless --fixed-fps 60 res://tests/tables.tscn  # the tables beside the cart: putting down, walking round, cutting
     godot --headless --fixed-fps 60 res://tests/taste.tscn   # salt, tastes, cooking times, what a piece remembers, the summary of a dish
     godot --headless --fixed-fps 60 res://tests/evening.tscn # five meals from plain water to a traveler's bowl and onto the slate

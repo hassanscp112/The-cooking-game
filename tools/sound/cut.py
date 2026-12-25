@@ -37,6 +37,9 @@ HITS = {
     'knife_crisp': ('knife_chop/125521', 4, .28, -25, dict(gap=.04)),
     'knife_crack': ('vegetable_snap/574752', 4, .16, -25, dict(gap=.03)),
     'knife_soft': ('knife_cut-soft/163275', 4, .32, -28, dict(gap=.04, long=True)),
+    'knife_dense': ('knife_cut-soft/807394', 4, .34, -26, dict(gap=.04, long=True)),
+    'knife_wet': ('knife_cut-soft/87508', 4, .34, -28, dict(gap=.04, long=True)),
+    'knife_leaf': ('knife_chop/572434', 4, .26, -27, dict(gap=.04)),
     'creak': ('wood_creak/502507', 3, .90, -30, dict(gap=.05, long=True)),
 }
 # name: (recording, how many pieces, length s, loudness, extra)     steady stuff: the evenest stretches, soft at both ends

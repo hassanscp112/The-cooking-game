@@ -74,6 +74,14 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | knife_crisp_1.ogg | from 1.98 s, 0.28 s long | 125521 | chopping-lettuce.wav | krissyeliot | https://freesound.org/people/krissyeliot/sounds/125521/ | CC0 1.0 |
 | knife_crisp_2.ogg | from 5.78 s, 0.28 s long | 125521 | chopping-lettuce.wav | krissyeliot | https://freesound.org/people/krissyeliot/sounds/125521/ | CC0 1.0 |
 | knife_crisp_3.ogg | from 16.87 s, 0.27 s long | 125521 | chopping-lettuce.wav | krissyeliot | https://freesound.org/people/krissyeliot/sounds/125521/ | CC0 1.0 |
+| knife_dense_0.ogg | from 4.59 s, 0.34 s long | 807394 | Food - Slicing a fruit | Vrymaa | https://freesound.org/people/Vrymaa/sounds/807394/ | CC0 1.0 |
+| knife_dense_1.ogg | from 2.35 s, 0.34 s long | 807394 | Food - Slicing a fruit | Vrymaa | https://freesound.org/people/Vrymaa/sounds/807394/ | CC0 1.0 |
+| knife_dense_2.ogg | from 8.94 s, 0.34 s long | 807394 | Food - Slicing a fruit | Vrymaa | https://freesound.org/people/Vrymaa/sounds/807394/ | CC0 1.0 |
+| knife_dense_3.ogg | from 6.08 s, 0.34 s long | 807394 | Food - Slicing a fruit | Vrymaa | https://freesound.org/people/Vrymaa/sounds/807394/ | CC0 1.0 |
+| knife_leaf_0.ogg | from 6.91 s, 0.14 s long | 572434 | VEGETABLES CUTTING - 2 | SamuelGremaud | https://freesound.org/people/SamuelGremaud/sounds/572434/ | CC0 1.0 |
+| knife_leaf_1.ogg | from 5.30 s, 0.26 s long | 572434 | VEGETABLES CUTTING - 2 | SamuelGremaud | https://freesound.org/people/SamuelGremaud/sounds/572434/ | CC0 1.0 |
+| knife_leaf_2.ogg | from 2.05 s, 0.26 s long | 572434 | VEGETABLES CUTTING - 2 | SamuelGremaud | https://freesound.org/people/SamuelGremaud/sounds/572434/ | CC0 1.0 |
+| knife_leaf_3.ogg | from 0.49 s, 0.10 s long | 572434 | VEGETABLES CUTTING - 2 | SamuelGremaud | https://freesound.org/people/SamuelGremaud/sounds/572434/ | CC0 1.0 |
 | knife_saw_0.ogg | from 12.30 s, 0.30 s long | 593682 | CUTTING MEAT WITH DULL KNIFE | levypeck | https://freesound.org/people/levypeck/sounds/593682/ | CC0 1.0 |
 | knife_saw_1.ogg | from 2.54 s, 0.30 s long | 593682 | CUTTING MEAT WITH DULL KNIFE | levypeck | https://freesound.org/people/levypeck/sounds/593682/ | CC0 1.0 |
 | knife_saw_2.ogg | from 13.96 s, 0.30 s long | 593682 | CUTTING MEAT WITH DULL KNIFE | levypeck | https://freesound.org/people/levypeck/sounds/593682/ | CC0 1.0 |
@@ -83,6 +91,10 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | knife_soft_1.ogg | from 6.46 s, 0.32 s long | 163275 | Cutting Zucchini | qubodup | https://freesound.org/people/qubodup/sounds/163275/ | CC0 1.0 |
 | knife_soft_2.ogg | from 8.92 s, 0.32 s long | 163275 | Cutting Zucchini | qubodup | https://freesound.org/people/qubodup/sounds/163275/ | CC0 1.0 |
 | knife_soft_3.ogg | from 12.97 s, 0.32 s long | 163275 | Cutting Zucchini | qubodup | https://freesound.org/people/qubodup/sounds/163275/ | CC0 1.0 |
+| knife_wet_0.ogg | from 1.61 s, 0.34 s long | 87508 | Cutting Tomato.flac | qubodup | https://freesound.org/people/qubodup/sounds/87508/ | CC0 1.0 |
+| knife_wet_1.ogg | from 30.01 s, 0.34 s long | 87508 | Cutting Tomato.flac | qubodup | https://freesound.org/people/qubodup/sounds/87508/ | CC0 1.0 |
+| knife_wet_2.ogg | from 32.69 s, 0.29 s long | 87508 | Cutting Tomato.flac | qubodup | https://freesound.org/people/qubodup/sounds/87508/ | CC0 1.0 |
+| knife_wet_3.ogg | from 12.87 s, 0.34 s long | 87508 | Cutting Tomato.flac | qubodup | https://freesound.org/people/qubodup/sounds/87508/ | CC0 1.0 |
 | leather_0.ogg | from 4.57 s, 0.42 s long | 536187 | Leather Creak / Stretching | IENBA | https://freesound.org/people/IENBA/sounds/536187/ | CC0 1.0 |
 | leather_1.ogg | from 6.13 s, 0.30 s long | 536187 | Leather Creak / Stretching | IENBA | https://freesound.org/people/IENBA/sounds/536187/ | CC0 1.0 |
 | leather_2.ogg | from 3.44 s, 0.32 s long | 536187 | Leather Creak / Stretching | IENBA | https://freesound.org/people/IENBA/sounds/536187/ | CC0 1.0 |
