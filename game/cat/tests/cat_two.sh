@@ -5,9 +5,9 @@
 cd "$(dirname "$0")/../.."
 T=$(mktemp -d)
 play() { timeout 60 godot --headless --max-fps 60 res://cat/tests/film.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "start; until 2; go 1.1 -1.0; wait 5.5; catsay; until 3; wait 11.5; catsay; wait 2" a &
+play "start; until 2; wait 2.5; go -1.2 -1.0; wait 3; catsay; until 3; wait 11.5; catsay; wait 2" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; wait .6; go 0.3 -1.0; wait .3; oncat; wait .3; click; wait 2; catsay; go -1.25 -1.1; until 3; wait 11; catsay; wait 2" b &
+play "wait 1; join 127.0.0.1; until 2; go -0.9 -1.1; wait .3; oncat; wait .3; click; wait 1.5; catsay; go 1.1 -1.1; until 3; wait 11; catsay; wait 2" b &
 play "wait 7.5; join 127.0.0.1; until 3; wait 11; catsay; wait 2" c &
 wait
 grep -hE "SCRIPT ERROR|rpc" "$T/a" "$T/b" "$T/c"
@@ -25,7 +25,7 @@ bad = []
 if petted[3] != "happy": bad.append("the guest's stroke didn't make it happy")
 if len({x[4] for x in end}) != 1 or end[0][4] in (0, 1): bad.append("they don't agree that it likes the guest best")
 if far > 0.03: bad.append("they see it in different places")
-if end[0][0] > -0.3: bad.append("it didn't follow the guest")
+if end[0][0] < 0.3: bad.append("it didn't follow the guest")
 print("the kitten at most %.3f m apart" % far)
 sys.exit("\n".join(bad) if bad else 0)
 P
