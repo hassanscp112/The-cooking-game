@@ -53,6 +53,18 @@ const FOODS := {
 	cardamom = ["pods", Color(0.56, 0.62, 0.36), Color(0.72, 0.76, 0.52)], cinnamon = ["sticks", Color(0.56, 0.32, 0.18), Color(0.72, 0.48, 0.30)],
 	saffron = ["heap", Color(0.76, 0.22, 0.08), Color(0.90, 0.46, 0.14)], dried_lime = ["nut", Color(0.34, 0.26, 0.18), Color(0.52, 0.42, 0.30)],
 	tea = ["heap", Color(0.26, 0.17, 0.12), Color(0.42, 0.28, 0.19)],
+	patty = ["patty", Color(0.44, 0.25, 0.15), Color(0.62, 0.40, 0.26)], falafel = ["patty", Color(0.62, 0.40, 0.18), Color(0.78, 0.57, 0.30)],
+	sujuk = ["coin", Color(0.54, 0.14, 0.09), Color(0.72, 0.30, 0.20)], boiled_egg = ["egg", Color(0.97, 0.95, 0.88), Color(0.93, 0.62, 0.16)],
+	cheese = ["cheese", Color(0.95, 0.91, 0.78), Color(0.99, 0.97, 0.90)], melting_cheese = ["cheese", Color(0.92, 0.68, 0.22), Color(0.98, 0.84, 0.46)],
+	mozzarella = ["round", Color(0.96, 0.93, 0.85), Color.WHITE], pickles = ["coin", Color(0.44, 0.48, 0.16), Color(0.70, 0.72, 0.38)],
+	black_olives = ["olives", Color(0.22, 0.16, 0.20), Color(0.46, 0.38, 0.42)], green_olives = ["olives", Color(0.50, 0.52, 0.20), Color(0.72, 0.73, 0.40)],
+	corn = ["beads", Color(0.92, 0.72, 0.20), Color(0.98, 0.87, 0.48)], basil = ["leaf", Color(0.24, 0.46, 0.20), Color(0.42, 0.62, 0.32)],
+	scallion = ["sticks", Color(0.42, 0.58, 0.26), Color(0.88, 0.88, 0.70)], onion_sumac = ["arcs", Color(0.80, 0.42, 0.44), Color(0.62, 0.20, 0.24)],
+	dried_chili = ["pod", Color(0.48, 0.12, 0.09), Color(0.50, 0.42, 0.22)], old_green = ["sprig", Color(0.40, 0.42, 0.22), Color(0.52, 0.52, 0.30)],
+	oil = ["poured", Color(0.80, 0.70, 0.28), Color(0.95, 0.90, 0.60)], tomato_sauce = ["poured", Color(0.76, 0.20, 0.10), Color(0.92, 0.46, 0.30)],
+	amba = ["poured", Color(0.86, 0.58, 0.12), Color(0.97, 0.80, 0.40)], masgouf_sauce = ["poured", Color(0.66, 0.24, 0.12), Color(0.84, 0.46, 0.28)],
+	sour_red = ["poured", Color(0.66, 0.15, 0.08), Color(0.86, 0.38, 0.26)], glaze = ["poured", Color(0.36, 0.20, 0.12), Color(0.58, 0.38, 0.24)],
+	lemon_juice = ["poured", Color(0.92, 0.84, 0.44), Color(0.98, 0.95, 0.74)], saffron_water = ["poured", Color(0.92, 0.62, 0.12), Color(0.98, 0.84, 0.44)],
 }
 const FLAT := ["poured", "heap", "grains"]         # these aren't pieces: they are in it as streaks and specks
 
@@ -260,13 +272,13 @@ class Page:
 
 # ------------------------------------------------------------ one piece of food
 
-## `r`: how big, in dots; `on`: the area it lies on, for what has no line of its own
-static func _piece(p: Page, kind: String, at: Vector2, r: float, turn := 0.0) -> void:
+## `r`: how big, in dots; `like`: another shape than it usually has
+static func _piece(p: Page, kind: String, at: Vector2, r: float, turn := 0.0, like := "") -> void:
 	var l := look_of(kind)
 	var c: Color = l[1]
 	var d: Color = l[2]
 	var way := Vector2.from_angle(turn)
-	match l[0]:
+	match like if like else l[0]:
 		"coin":
 			var a := p.round_(at, Vector2(r, r * 0.86), c)
 			p.round_(at, Vector2(r, r * 0.86) * (0.62 if d.v > 0.8 and c.v < 0.6 else 0.45), d, 0.0, false, a)
@@ -416,6 +428,20 @@ static func _piece(p: Page, kind: String, at: Vector2, r: float, turn := 0.0) ->
 		"pods":
 			for k: Array in [[-0.45, -0.3, 0.5], [0.4, -0.15, -0.5], [-0.05, 0.55, 0.1]]:
 				p.round_(at + Vector2(k[0], k[1]) * r, Vector2(r * 0.52, r * 0.30), c if k[1] < 0.0 else d, k[2])
+		"patty":
+			var a := p.round_(at, Vector2(r, r * 0.70), c)
+			p.round_(at + Vector2(-0.25, -0.22) * r, Vector2(r * 0.42, r * 0.22), d, -0.2, false, a)
+			for i in 4:
+				p.dot(at + Vector2(p.rng.randf_range(-0.6, 0.6), p.rng.randf_range(0.05, 0.42)) * r)
+		"cheese":                                            # a slice off the block, lying there
+			p.shape([at + Vector2(-0.95, 0.10) * r, at + Vector2(0.25, 0.62) * r, at + Vector2(0.25, 0.92) * r, at + Vector2(-0.95, 0.40) * r], c.darkened(0.16))
+			p.shape([at + Vector2(-0.95, 0.10) * r, at + Vector2(-0.10, -0.62) * r, at + Vector2(1.0, -0.10) * r, at + Vector2(0.25, 0.62) * r], c)
+			p.shape([at + Vector2(0.25, 0.62) * r, at + Vector2(1.0, -0.10) * r, at + Vector2(1.0, 0.20) * r, at + Vector2(0.25, 0.92) * r], c.darkened(0.08))
+		"olives":
+			for i in 2:
+				var q := at + Vector2(lerpf(-0.42, 0.48, i), lerpf(0.28, -0.24, i)) * r
+				var a := p.round_(q, Vector2(r * 0.52, r * 0.44), c, 0.4)
+				p.round_(q + Vector2(-0.12, -0.12) * r, Vector2(r, r) * 0.17, d, 0.0, false, a)
 		"sticks":
 			for k: float in [-0.34, 0.34]:
 				p.roll(at + Vector2(-0.8, k + 0.12) * r, at + Vector2(0.8, k - 0.12) * r, r * 0.26, c if k < 0.0 else d)
@@ -451,7 +477,9 @@ static func draw(d: Dictionary) -> Image:
 		"dolma": _dolma(p, d, foods)
 		"kebab": _kebab(p, d, c, foods)
 		"fried": _pan(p, d, c, foods)
-		"masgouf": _fish(p, d, c, foods)
+		"masgouf", "carp": _fish(p, d, c, foods)
+		"burger": _pile(p, d, c, foods)
+		"shawarma", "wrap": _rolled(p, d, c, foods)
 		"roast": _roast(p, d, c, foods)
 		"pizza": _pizza(p, d, c, foods)
 		"cold": _plate(p, d, c, foods)
@@ -803,3 +831,148 @@ static func _pizza(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) -
 			rest.append(k)
 	_scatter(p, rest, d, m, Vector2(23, 12), 4.4, 12)
 	_steam(p, m.x, 10.0)
+
+
+## Whatever somebody piled up, seen from the side: what is heavy below, what melts over it, what is light on top. Buns only if there were some
+static func _pile(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) -> void:
+	const LOW := {patty = 0, lump = 0, rib = 0, fish = 0, cheese = 1, egg = 2, leaf = 4, sprig = 4, poured = 5}
+	var m := 37.0
+	var bun := Color(0.80, 0.54, 0.26)
+	var buns := false
+	var seeds := false
+	var layers := []
+	for k in foods:
+		if k in ["bread", "flatbread", "dough", "flour"]:
+			buns = true
+		elif k == "sesame":
+			seeds = true
+		elif look_of(k)[0] not in ["heap", "grains"] and layers.size() < 5:
+			layers.append(k)
+	layers.sort_custom(func(a: String, b: String) -> bool:
+		var x: int = LOW.get(look_of(a)[0], 3)
+		var y: int = LOW.get(look_of(b)[0], 3)
+		return x < y or x == y and a < b)
+	_dish(p, Vector2(m, 49), Vector2(31, 6.5), WOOD.lightened(0.15))
+	var y := 48.0
+	if buns:
+		p.fill(Rect2(m - 23, y - 7, 46, 9), func(q: Vector2) -> bool: return pow(absf((q.x - m) / 22.0), 5.0) + pow(absf((q.y - y + 3.0) / 4.0), 3.0) <= 1.0, bun)
+		y -= 6.5
+	var high := clampf((29.0 if buns else 34.0) / maxf(layers.size(), 1.0) - 1.0, 3.6, 6.4) if layers.size() > 3 else 6.0
+	for k: String in layers:
+		y -= _layer(p, k, Vector2(m, y), high)
+	if buns:
+		var tall := clampf(y - 11.0, 8.0, 15.0)
+		var a := p.fill(Rect2(m - 24, y - tall - 1, 48, tall + 3), func(q: Vector2) -> bool:
+			return q.y <= y + 0.5 and pow(absf((q.x - m) / 23.0), 2.6) + pow(absf((y + 0.5 - q.y) / tall), 2.2) <= 1.0, bun)
+		p.round_(Vector2(m - 8, y - tall * 0.66), Vector2(9, tall * 0.17), bun.lightened(0.28), -0.14, false, a)
+		if seeds:
+			for i in 11:
+				p.round_(Vector2(m - 15 + i * 3.0, y - tall * (0.42 + 0.30 * absf(sin(i * 2.1)))), Vector2(1.3, 0.8), Color(0.97, 0.91, 0.74), 0.5 * sin(i * 1.7), false, a)
+	if d.get("heat", 60.0) > 35.0:
+		_steam(p, m, maxf(10.0, y - (6.0 if layers and look_of(layers[-1])[0] not in LOW else 2.0)) if not buns else 10.0)
+
+
+## one layer of a pile. `at`: the middle of its underside. Gives back how much higher the next one lies
+static func _layer(p: Page, kind: String, at: Vector2, high: float) -> float:
+	var l := look_of(kind)
+	var c: Color = l[1]
+	var light: Color = l[2]
+	match l[0]:
+		"patty", "lump", "rib", "fish", "slice", "round":
+			var off := p.rng.randf() * TAU
+			var a := p.fill(Rect2(at.x - 26, at.y - high - 1, 52, high + 3), func(q: Vector2) -> bool:           # it sticks out a bit, and never evenly
+				return pow(absf((q.x - at.x) / (23.5 + 0.9 * sin(q.y * 1.3 + off))), 6.0) + pow(absf((q.y - at.y + high * 0.5) / (high * 0.5 + 0.5)), 3.0) <= 1.0, c)
+			p.roll(at + Vector2(-17, -high * 0.72), at + Vector2(4, -high * 0.72), 0.9, light, false, a)
+			for i in 7:
+				p.dot(at + Vector2(p.rng.randf_range(-20, 20), -high * p.rng.randf_range(0.2, 0.5)))
+			return high
+		"cheese":
+			p.fill(Rect2(at.x - 25, at.y - 3, 50, 11), func(q: Vector2) -> bool:                                  # its corners hang down over what is below
+				var v := q - at
+				var hang := maxf(maxf(5.5 - absf(v.x + 13.0) * 0.8, 7.0 - absf(v.x - 5.0) * 0.8), 4.0 - absf(v.x - 19.0) * 0.9)
+				return absf(v.x) < 24.0 and v.y > -2.0 and v.y < maxf(0.6, hang), c)
+			return 2.0
+		"leaf", "sprig":
+			var off := p.rng.randf() * TAU
+			p.fill(Rect2(at.x - 27, at.y - 5, 54, 9), func(q: Vector2) -> bool:
+				var v := q - at
+				return absf(v.x) < 25.0 and v.y > -3.0 + 0.8 * sin(v.x * 0.5 + off) and v.y < 0.6 + 1.8 * sin(v.x * 0.85 + off), c)
+			return 2.6
+		"poured":
+			p.fill(Rect2(at.x - 24, at.y - 3, 48, 12), func(q: Vector2) -> bool:
+				var v := q - at
+				var hang := maxf(maxf(6.0 - pow(v.x + 7.0, 2.0) * 0.9, 4.0 - pow(v.x - 13.0, 2.0) * 0.9), 3.0 - pow(v.x + 18.0, 2.0) * 0.8)
+				return absf(v.x) < 22.0 and v.y > -1.8 and v.y < maxf(0.5, hang), c)
+			return 1.6
+		"egg":
+			p.fill(Rect2(at.x - 26, at.y - 4, 52, 8), func(q: Vector2) -> bool:
+				var v := q - at
+				return absf(v.x) < 24.5 and v.y > -2.4 and v.y < 0.8 + 1.3 * sin(v.x * 0.42 + 1.0), c)
+			p.round_(at + Vector2(3, -3.2), Vector2(7.5, 3.2), light)
+			return 4.0
+		"coin", "wedge", "half", "arcs", "pod", "sticks", "bow":                                                  # slices, seen from their edge
+			for i in 3:
+				var q := at + Vector2((i - 1) * 14.6, -1.7 - 0.5 * (i % 2))
+				var a := p.roll(q - Vector2(5.6, 0), q + Vector2(5.6, 0), 1.9, c)
+				p.roll(q - Vector2(4.0, 0.7), q + Vector2(3.0, 0.7), 0.6, light if l[0] != "pod" else c.lightened(0.3), false, a)
+			return 3.8
+	for i in 5:
+		_piece(p, kind, at + Vector2((i - 2) * 9.0, -2.6), 3.4, p.rng.randf_range(-0.4, 0.4))
+	return minf(high, 5.0)
+
+
+## rolled up in flat bread, open at the upper end; without bread it is a heap of shavings
+static func _rolled(p: Page, d: Dictionary, c: Color, foods: PackedStringArray) -> void:
+	var bread := false
+	var rest := PackedStringArray()
+	for k in foods:
+		if k in ["bread", "flatbread", "dough", "flour"]:
+			bread = true
+		else:
+			rest.append(k)
+	if not bread:
+		var on := Vector2(37, 35)
+		_dish(p, on, Vector2(33, 16))
+		var row := 0
+		for many: int in [5, 4, 3, 2]:                                                                           # all lying about the same way
+			for i in many:
+				var q := on + Vector2((i - (many - 1) * 0.5) * 9.6 + p.rng.randf_range(-1.2, 1.2), 1.0 - row * 4.6 + p.rng.randf_range(-0.8, 0.8))
+				var way := Vector2.from_angle(p.rng.randf_range(-0.5, 0.05)) * p.rng.randf_range(3.6, 5.0)
+				var a := p.roll(q - way, q + way, 2.9, c.darkened(0.10) if (i + row) % 2 else c)
+				p.roll(q - way * 0.7 - Vector2(0, 1.1), q + way * 0.5 - Vector2(0, 1.1), 0.8, c.lightened(0.26), false, a)
+			row += 1
+		var beside := PackedStringArray()
+		for k in rest:
+			if look_of(k)[0] not in ["lump", "rib", "patty"]:
+				beside.append(k)
+		_scatter(p, beside, d, on + Vector2(0, 3), Vector2(26, 8), 4.0, 6)
+		_steam(p, on.x, 11.0)
+		return
+	var low := Vector2(12, 43)
+	var up := Vector2(52, 24)
+	var way := (up - low).normalized()
+	var side := way.rotated(PI / 2)
+	var skin := Color(0.90, 0.74, 0.47)
+	p.round_(up + way * 0.5, Vector2(4.6, 12.0), skin.darkened(0.30), way.angle())                                # its mouth, what is in it looks out
+	var n := 0
+	var solid := []
+	for k in rest:
+		if look_of(k)[0] not in FLAT:
+			solid.append(k)
+	if solid:
+		for i in 5:
+			var t := [-0.9, 0.9, -0.45, 0.45, 0.0][i] as float
+			_piece(p, solid[n % solid.size()], up + side * t * 8.0 + way * (3.4 + 2.4 * (1.0 - absf(t))), 4.8, way.angle() + t * 0.5, "lump" if look_of(solid[n % solid.size()])[0] == "rib" else "")      # no bones in there
+			n += 1
+	var a := p.shape([low + side * 6.0 - way * 2.0, low - side * 6.0 - way * 2.0, low - side * 8.4 + way * 5.0, up - side * 12.0, up - side * 5.0 - way * 2.2, up + side * 4.0 - way * 2.4, up + side * 12.0, low + side * 8.4 + way * 5.0], skin)
+	for i in 16:
+		var t := p.rng.randf()
+		p.round_(low + way * lerpf(2.0, 40.0, t) + side * p.rng.randf_range(-0.8, 0.8) * lerpf(7.0, 11.0, t), Vector2(p.rng.randf_range(1.2, 2.8), p.rng.randf_range(0.8, 1.7)), Color(0.64, 0.40, 0.20), way.angle(), false, a)
+	p.ink([low - side * 3.0 + way * 1.0, low + side * 0.5 + way * 16.0, low + side * 3.4 + way * 30.0])              # where the bread ends
+	for k in rest:
+		if look_of(k)[0] == "poured":                                                                            # a sauce runs over the edge
+			p.roll(up - side * 4.0 - way * 2.0, up - side * 3.0 - way * 9.0, 1.5, look_of(k)[1])
+			break
+	_shadow(p, Vector2(40, 51), Vector2(30, 3.5))
+	if d.get("heat", 60.0) > 35.0:
+		_steam(p, 26.0, 12.0)
