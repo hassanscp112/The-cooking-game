@@ -51,7 +51,14 @@ func _ready() -> void:
 	if kitchen.items.all(func(o: Item) -> bool: return o.kind != PAN):
 		var n: int = kitchen.new_id() if kitchen.by_id.has(kitchen.items.size()) else kitchen.items.size()
 		kitchen.make(PAN, n, Transform3D(Basis(Vector3.UP, PI + 0.10), PanCoals.AT + Vector3.UP * (PanCoals.TALL + 0.001)))
+	_bring("turner", Transform3D(Basis(Vector3.UP, PI - 0.06) * Basis(Vector3.RIGHT, deg_to_rad(25.5)), Vector3(0.575, Kitchen.TOP + 0.015, -0.455)))
 	_look()
+
+
+## one more thing on the counter, if it isn't there yet. The same number for everybody, because every kitchen begins alike
+func _bring(kind: String, at: Transform3D) -> void:
+	if kitchen.items.all(func(o: Item) -> bool: return o.kind != kind):
+		kitchen.make(kind, kitchen.new_id() if kitchen.by_id.has(kitchen.items.size()) else kitchen.items.size(), at)
 
 
 ## every pan there is
@@ -311,6 +318,7 @@ func _process(dt: float) -> void:
 	var tell := _tell > 0.5
 	if tell:
 		_tell = 0.0
+	_find_blades(dt)
 	for id: int in pans:
 		var pan := kitchen.thing(id)
 		if pan:
@@ -350,6 +358,7 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 	if not tossing.has(pan.id):
 		t.home = pan.drawn().origin
 	t.guided = pan.mine()
+	t.blades = _in_here(pan)
 	t.frame(pan.drawn(), dt)
 	for b in t.bits:
 		kitchen.thing(b.id).global_transform = t.place(b).orthonormalized()
@@ -370,6 +379,8 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 	for b in t.torn:
 		iron_.tear(b, sears.get(b.id, _raw))
 		sounds.shot("spit", pan.global_position, 0.35, _rng.randf_range(0.9, 1.1))
+	for k: Array in t.blades:
+		_scrape(pan, iron_, k, dt)
 	if beat > 0.0:
 		iron_.cook(beat, sears, kitchen, _show)
 	_wet_iron(pan, iron_, was, dt)
@@ -512,6 +523,163 @@ func toss(pan: Item, on: bool) -> void:
 		tossing.erase(pan.id)
 	if _others():
 		_hear_toss.rpc(pan.id, on)
+
+
+# ---------------------------------------------------------------- the turner
+
+## Everybody sees where a turner is and works out alone what it pushes. Only what it turns over or picks up has to be told
+var _blades := {}                # number of the turner -> [where its blade was, how fast it goes]
+
+func _find_blades(dt: float) -> void:
+	for it in kitchen.items:
+		if it.kind == "turner":
+			var at := it.drawn()
+			var was: Array = _blades.get(it.id, [at, Vector3.ZERO])
+			var v: Vector3 = (at.origin - (was[0] as Transform3D).origin) / maxf(dt, 0.001)
+			_blades[it.id] = [at, v if v.length() < 4.0 and it.holders else Vector3.ZERO]
+
+
+## those that touch the iron of this pan
+func _in_here(pan: Item) -> Array:
+	var out := []
+	var inv := pan.drawn().affine_inverse()
+	for id: int in _blades:
+		var it := kitchen.thing(id)
+		if it and it.holders and it.cargo.is_empty() and it.train.is_empty():
+			var l: Vector3 = inv * (_blades[id][0] as Transform3D).origin
+			if l.y < 0.034 and l.y > -0.02 and Vector2(l.x, l.z).length() < 0.15:
+				out.append(_blades[id])
+	return out
+
+
+func _scrape(pan: Item, i: Skillet, k: Array, dt: float) -> void:
+	var v: Vector3 = k[1] - i.t.speed
+	if v.length() < 0.03:
+		return
+	sounds.keep("scrape", pan.id, pan.global_position, clampf(v.length() * 0.8, 0.08, 0.42), clampf(1.15 + v.length() * 0.25, 1.1, 1.5))
+	var l: Vector3 = i.t.now.affine_inverse() * (k[0] as Transform3D).origin
+	i.scrape(l, 0.040, v.length() * dt * 0.10)
+
+
+## whoever has the pan decides; if nobody holds it, it is whoever works in it
+func _mine(pan: Item) -> void:
+	if not pan.mine() and pan.holders.is_empty():
+		kitchen.claim(pan)
+
+
+## the blade slides under these
+func under(pan: Item, ids: PackedInt32Array) -> void:
+	_mine(pan)
+	_under_now(pan.id, ids)
+	if _others():
+		_hear_under.rpc(pan.id, ids)
+
+
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _hear_under(pan_id: int, ids: PackedInt32Array) -> void:
+	if pans.has(pan_id):
+		_under_now(pan_id, ids)
+
+
+func _under_now(pan_id: int, ids: PackedInt32Array) -> void:
+	var t: Tumble = pans[pan_id]
+	for id in ids:
+		var b := t.find(id)
+		if b:
+			if b.stuck > 0.45:                                # it had to be scraped off
+				irons[pan_id].tear(b, sears.get(id, _raw))
+				_show(id, sears.get(id, _raw))
+			b.over_blade = 0.45
+			b.stuck = 0.0
+			b.glued = false
+	t.wake()
+
+
+## and turns them over
+func turn(pan: Item, ids: PackedInt32Array, axis: Vector3) -> void:
+	_turn_now(pan.id, ids, axis)
+	if _others():
+		_hear_turn.rpc(pan.id, ids, axis)
+
+
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _hear_turn(pan_id: int, ids: PackedInt32Array, axis: Vector3) -> void:
+	if pans.has(pan_id) and axis.is_finite() and axis.length() > 0.5:
+		_turn_now(pan_id, ids, axis)
+
+
+func _turn_now(pan_id: int, ids: PackedInt32Array, axis: Vector3) -> void:
+	var t: Tumble = pans[pan_id]
+	for id in ids:
+		var b := t.find(id)
+		if b:
+			t.turn_over(b, axis)
+
+
+## Up they go on the blade, and stay there until they are laid down. `seats`: where each lies on it
+func lift(pan: Item, turner: Item, ids: PackedInt32Array, seats: Array[Transform3D]) -> void:
+	_lift_now(pan.id if pan else -1, turner, ids, seats, kitchen.me())
+	if _others():
+		_hear_lift.rpc(pan.id if pan else -1, turner.id, ids, seats)
+
+
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _hear_lift(pan_id: int, turner_id: int, ids: PackedInt32Array, seats: Array[Transform3D]) -> void:
+	var turner := kitchen.thing(turner_id)
+	if turner and ids.size() == seats.size() and ids.size() <= Tumble.FULL and seats.all(func(s: Transform3D) -> bool: return s.is_finite()):
+		_lift_now(pan_id, turner, ids, seats, multiplayer.get_remote_sender_id())
+
+
+func _lift_now(pan_id: int, turner: Item, ids: PackedInt32Array, seats: Array[Transform3D], who: int) -> void:
+	for i in ids.size():
+		var o := kitchen.thing(ids[i])
+		if o == null:
+			continue
+		if pans.has(pan_id) and pans[pan_id].find(ids[i]):
+			_free(pans[pan_id], ids[i])
+			_told[pan_id] = false
+		o.set_boss(who)
+		if who == kitchen.me():
+			turner.cargo.append(o)
+			o.inside = turner
+			o._slid = 0.0
+			o._slide = 0.0
+		else:
+			o.ride(turner)
+		o.seat = seats[i]
+		o.settle()
+	turner.piled = who == kitchen.me()
+
+
+## They come off the blade. `places`: where each of them is then
+func lay(turner: Item, places: Array[Transform3D], into: Item) -> void:
+	var ids := PackedInt32Array()
+	var all := turner.cargo.duplicate()
+	turner.cargo.clear()
+	turner.piled = false
+	for i in all.size():
+		var o: Item = all[i]
+		o.inside = null
+		o.settle()
+		o.global_transform = places[i].orthonormalized()
+		o.fly(Vector3.DOWN * 0.15, Vector3.ZERO)
+		kitchen._still[o.id] = false
+		ids.append(o.id)
+		kitchen.left.emit(o, turner, into)
+	if _others():
+		_hear_lay.rpc(turner.id, ids, places)
+
+
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _hear_lay(turner_id: int, ids: PackedInt32Array, places: Array[Transform3D]) -> void:
+	if ids.size() != places.size() or ids.size() > Tumble.FULL:
+		return
+	for i in ids.size():
+		var o := kitchen.thing(ids[i])
+		if o and places[i].is_finite() and o.boss == multiplayer.get_remote_sender_id():
+			o.ride(null)
+			o.global_transform = places[i].orthonormalized()
+			o.hear(places[i].orthonormalized(), Vector3.ZERO)
 
 
 # ---------------------------------------------------------------- hot iron
