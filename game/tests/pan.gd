@@ -28,7 +28,8 @@ func _ready() -> void:
 			_turner_turns, _turner_pushes, _turner_lifts,
 			_egg_cracks, _egg_sets, _egg_cold, _egg_turned, _egg_slides_out, _eggs_share, _egg_scrambled, _egg_beaten, _egg_dropped, _egg_nest,
 			_falafel_shaped, _falafel_fries, _falafel_falls_apart, _falafel_cut,
-			_chopped_spreads, _chopped_golden, _chopped_mince, _chopped_out]:
+			_chopped_spreads, _chopped_golden, _chopped_mince, _chopped_out,
+			_makhlama, _makhlama_turned, _makhlama_scrambled]:
 		if only and String(c.get_method()) not in only:
 			continue
 		await _fresh()
@@ -789,8 +790,10 @@ func _egg_scrambled() -> void:
 	await look()
 	f.grip = true
 	await wait(0.1)
-	for n in 14:
+	for n in 40:
 		await move(Vector2(-0.2 if n % 2 else 0.2, 0.06 * sin(n * 1.0)), 0.3)
+		if n > 12 and eggs().is_empty():
+			break
 	f.grip = false
 	await wait(0.6)
 	var curds := k.items.filter(func(o: Item) -> bool: return o is Curd)
@@ -1068,3 +1071,95 @@ func _chopped_out() -> void:
 	await wait(0.1)
 	var m: ShaderMaterial = o.skin.material_override
 	check("out of the pan it is a heap like any other", m.shader == Foods.DICED and not fry.chips.all.has(o.id))
+
+
+# ---------------------------------------------------------------- makhlama: mince and onion under eggs
+
+func _filling() -> void:
+	await hot(0.62, 10.0)
+	InPan.fill(k, InPan.chopped(k, InPan.whole(k, "onion")[0], 0.007, 0.006).slice(4, 8) + InPan.chopped(k, InPan.whole(k, "meat")[0], 0.009, 0.005).slice(4, 7))
+	await wait(1.6)
+	for n in 3:
+		await fry_on(8.0)
+		await flick(0.22, 0.12)
+	await wait(0.6)
+
+
+func _bound() -> int:
+	var n := 0
+	for egg: int in fry.holds.all:
+		n += fry.holds.all[egg].size()
+	return n
+
+
+func _makhlama() -> void:
+	await _filling()
+	var all := t.bits.size()
+	fry.irons[pan.id].heat = 0.6
+	for p: Vector2 in [Vector2(-0.04, 0.02), Vector2(0.05, 0.03), Vector2(0.0, -0.05)]:
+		egg_in(p.x, p.y)
+	await wait(0.6)
+	check("while the eggs are raw all lies loose", _bound() == 0 and t.bits.size() == all + 3, t.bits.size())
+	await fry_on(14.0)
+	var held := _bound()
+	check("when they set they close around what lies under them", held >= 2, "%d of %d" % [held, all])
+	check("nothing got lost", held + t.bits.size() == all + 3, [held, t.bits.size()])
+	var egg: Item = k.thing(fry.holds.all.keys()[0])
+	var ids: Array = fry.holds.all[egg.id].keys()
+	var off := func() -> Vector3: return egg.global_transform.affine_inverse() * k.thing(ids[0]).global_position
+	var was: Vector3 = off.call()
+	await flick(0.24, 0.14)
+	await wait(0.5)
+	check("thrown, they stay in it", (off.call() - was).length() < 0.001 and _bound() == held, (off.call() - was).length())
+	check("whoever eats the egg eats the filling", fry.eats(egg).bites.size() == ids.size() + 1, fry.eats(egg).bites.size())
+	check("and it counts in the pan", fry.eats(pan).bites.size() == all + 3, fry.eats(pan).bites.size())
+	k.vanish(egg)
+	await wait(0.3)
+	check("eaten, both are gone", ids.all(func(id: int) -> bool: return k.thing(id) == null) and not fry.holds.all.has(egg.id if is_instance_valid(egg) else -1))
+	check("the rest is still there", t.bits.size() + _bound() == all + 3 - 1 - ids.size(), [t.bits.size(), _bound()])
+
+
+func _makhlama_turned() -> void:
+	await _filling()
+	fry.irons[pan.id].heat = 0.6
+	var e := egg_in(0.0, 0.0)
+	await wait(0.5)
+	await fry_on(15.0)
+	var ids: Array = fry.holds.all.get(e.id, {}).keys()
+	await take(thing("pan_turner"))
+	await look_at_bit(t.find(e.id))
+	f.grip = true
+	await wait(0.9)
+	f.grip = false
+	await wait(0.4)
+	var turner := thing("pan_turner")
+	check("the turner lifts the egg", e in turner.cargo, turner.cargo.size())
+	check("and what is in it comes along", ids.size() > 0 and ids.all(func(id: int) -> bool: return k.thing(id).global_position.distance_to(e.global_position) < e.broad() + 0.01), ids.size())
+	var bowl := thing("bowl")
+	for i in 30:
+		f.look_to(bowl.global_position + Vector3.UP * 0.03)
+		await get_tree().process_frame
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	await wait(1.4)
+	check("laid into a bowl it is one dish", Dish.of(k, bowl).get("kinds", {}).size() >= 2, Dish.of(k, bowl).get("kinds"))
+
+
+func _makhlama_scrambled() -> void:
+	await _filling()
+	var all := t.bits.size()
+	fry.irons[pan.id].heat = 0.6
+	egg_in(0.0, 0.0)
+	await wait(0.4)
+	await take(thing("pan_turner"))
+	await look()
+	f.grip = true
+	await wait(0.1)
+	for n in 40:
+		await move(Vector2(-0.2 if n % 2 else 0.2, 0.06 * sin(n * 1.0)), 0.3)
+		if n > 8 and eggs().is_empty():
+			break
+	f.grip = false
+	await wait(0.6)
+	check("stirred in, it is scrambled egg with the filling loose in it", eggs().is_empty() and _bound() == 0 and t.bits.size() >= all + 5, [eggs().size(), _bound(), t.bits.size(), all])

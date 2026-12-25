@@ -20,6 +20,7 @@ var sounds := PanSounds.new()
 var shards := Shards.new()
 var falafels := Falafels.new()
 var chips := PanChips.new()
+var holds := EggHolds.new()
 var _steam := Steam.new()
 var _smoke := Steam.new()
 var _tell := 0.0
@@ -44,6 +45,11 @@ static func iron() -> ShaderMaterial:
 
 
 ## Food fries in this. It has to be round, and its first solid is its inside
+## it lies in a hot pan, or has set in an egg that came out of one
+static func lies_in(o: Item) -> bool:
+	return o.afloat and is_instance_valid(o.inside) and (o.inside is Egg or fries(o.inside))
+
+
 static func fries(o: Item) -> bool:
 	return o != null and o.card.get("fries", false)
 
@@ -62,6 +68,10 @@ func _ready() -> void:
 	falafels.fry = self
 	falafels.name = "Falafels"
 	add_child(falafels)
+	holds.kitchen = kitchen
+	holds.fry = self
+	holds.name = "Holds"
+	add_child(holds)
 	kitchen.cooks_changed.connect(func() -> void: _greet = 1.2)
 	if kitchen.items.all(func(o: Item) -> bool: return o.kind != PAN):
 		var n: int = kitchen.new_id() if kitchen.by_id.has(kitchen.items.size()) else kitchen.items.size()
@@ -127,12 +137,17 @@ func pours(held: Item) -> bool:
 ## what is in the pan as food, see cooking/dish.gd. The oil that stays in the pan is not eaten
 func eats(thing: Item) -> Dictionary:
 	var all := Morsels.at(kitchen)
-	if all == null or not pans.has(thing.id) or pans[thing.id].bits.is_empty():
+	if all == null:
+		return {}
+	if thing is Egg or thing is Curd:                        # served by itself, with all that has set in it
+		return {what = "fried", how = "pan", bites = [all.bite(thing)] + holds.bites(thing)}
+	if not pans.has(thing.id) or pans[thing.id].bits.is_empty():
 		return {}
 	var bites := []
 	for b: Tumble.Bit in pans[thing.id].bits:
 		if kitchen.thing(b.id):
 			bites.append(all.bite(kitchen.thing(b.id)))
+			bites.append_array(holds.bites(kitchen.thing(b.id)))
 	return {what = "fried", how = "pan", bites = bites}
 
 
@@ -161,7 +176,7 @@ func in_pan(id: int) -> int:
 
 
 func pack() -> Dictionary:
-	var out := {irons = {}, lies = {}, sears = {}, stores = stores.map(func(s: PanStore) -> Array: return s.pack())}
+	var out := {irons = {}, lies = {}, sears = {}, stores = stores.map(func(s: PanStore) -> Array: return s.pack()), holds = holds.all.duplicate(true)}
 	for id: int in pans:
 		var i: Skillet = irons[id]
 		out.irons[id] = [i.heat, i.juice, i.greased, i.crusts, i.sauce]
@@ -190,6 +205,7 @@ func unpack(w: Dictionary) -> void:
 		s.done = w.sears[id][2]
 		sears[id] = s
 	_late = w.lies.duplicate()
+	holds._late = w.holds.duplicate(true)
 	_greet = 0.0
 
 
@@ -203,6 +219,7 @@ var _late := {}                  # how it lies in the pans, for things that are 
 func tidy() -> void:
 	for s in stores:
 		s.tidy()
+	holds.let_all_go()
 	for it in kitchen.items.duplicate():
 		if it is Egg or it is Curd or it is Falafel:
 			kitchen.vanish(it)
@@ -213,6 +230,7 @@ func tidy() -> void:
 
 @rpc("authority", "reliable", "call_remote", 6)
 func _empty() -> void:
+	holds.let_all_go()
 	for id: int in pans:
 		for b: Tumble.Bit in pans[id].bits.duplicate():
 			_free(pans[id], b.id)
@@ -386,6 +404,7 @@ func _process(dt: float) -> void:
 		var pan := kitchen.thing(id)
 		if pan:
 			_pan(pan, dt, beat, hot, smoky)
+	holds.frame()
 	if tell and kitchen.host():
 		_report()
 		_find_batter()
@@ -684,6 +703,7 @@ func _scramble_now(pan_id: int, egg: int, ids: PackedInt32Array, places: PackedV
 	var t: Tumble = pans[pan_id]
 	var e := kitchen.thing(egg) as Egg
 	var was: Skillet.Sear = sears.get(egg, _raw)
+	holds.open(egg, pan)
 	t.drop(egg)
 	e.afloat = false
 	e.skin.visible = false
@@ -978,6 +998,9 @@ func _run_eggs(pan: Item, i: Skillet, was: Vector3, dt: float) -> void:
 				b.flat = c[0].x
 				b.at = t.now * l * b.box
 				t.wake()
+				if pan.mine():
+					e.global_transform = (t.now * l).orthonormalized()
+					holds.close(pan, i, e)
 
 
 var _egg_was := {}

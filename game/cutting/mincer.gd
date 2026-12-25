@@ -205,7 +205,7 @@ func _exit_tree() -> void:
 func _scatter(dt: float) -> void:
 	for it in kitchen.items:
 		var food := it as Food
-		if food == null or food.dice == null or food.afloat and Frying.fries(food.inside):      # in a pan they lie as PanChips says
+		if food == null or food.dice == null or Frying.lies_in(food):      # in a pan they lie as PanChips says
 			continue
 		var pot := food.inside if food.afloat else null
 		if pot:
