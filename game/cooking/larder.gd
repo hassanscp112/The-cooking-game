@@ -52,6 +52,7 @@ const ALL := {
 	penny_bun = {tastes = {savoury = 11.0, fragrant = 1.0}, secs = 35.0, lasts = 3.0, wet = 70.0, gives = 0.8},
 	oyster_mushroom = {tastes = {savoury = 6.0}, secs = 20.0, lasts = 3.0, wet = 65.0},
 	truffle = {tastes = {savoury = 12.0, fragrant = 14.0}, secs = 30.0, lasts = 3.0, wet = 50.0, gives = 0.8, fresh = true},
+	scallion = {tastes = {savoury = 2.0, fragrant = 5.0, spicy = 1.5}, secs = 6.0, lasts = 3.0, wet = 70.0, gives = 0.9, fresh = true},
 	mint = {tastes = {fragrant = 14.0}, over = {fragrant = 2.0, bitter = 2.0}, secs = 6.0, lasts = 3.0, wet = 60.0, gives = 0.9, fresh = true},
 	dill = {tastes = {fragrant = 12.0}, over = {fragrant = 2.0}, secs = 6.0, lasts = 3.0, wet = 60.0, gives = 0.9, fresh = true},
 	thyme = {tastes = {fragrant = 18.0, bitter = 1.0}, secs = 30.0, lasts = 8.0, wet = 30.0, gives = 0.9},
@@ -73,6 +74,7 @@ const ALL := {
 	cheese = {tastes = {salt = 2.5, savoury = 1.5}, fat = 20.0, wet = 50.0, fills = 2.0, lasts = 99.0, fresh = true},
 	mozzarella = {tastes = {salt = 0.6, savoury = 0.8, sweet = 0.4}, fat = 18.0, wet = 60.0, fills = 2.0, lasts = 99.0, fresh = true},
 	melting_cheese = {tastes = {salt = 1.2, savoury = 1.2}, fat = 25.0, wet = 45.0, fills = 2.0, lasts = 99.0, fresh = true},
+	boiled_egg = {tastes = {savoury = 2.1, salt = 0.1}, secs = 20.0, lasts = 2.2, fat = 10.0, wet = 60.0, risky = true, fills = 1.8, gives = 0.05},      # see noodles/boiled_egg.gd
 	# ---- out of sacks
 	lentils = {tastes = {savoury = 2.5, sweet = 0.5}, secs = 60.0, lasts = 1.5, fills = 3.0, soaks = 180.0, gives = 0.6},
 	rice = {tastes = {sweet = 0.4}, secs = 60.0, lasts = 1.6, fills = 3.0, soaks = 170.0, gives = 0.3},

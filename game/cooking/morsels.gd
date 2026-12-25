@@ -146,7 +146,7 @@ func grams(it: Item) -> float:
 
 
 func thickness(it: Item) -> float:
-	var t: float = it.thin() if it is Food else 0.03
+	var t: float = it.call("thin") if it.has_method("thin") else 0.03
 	return t * (1.0 - 0.7 * of(it).fine)
 
 

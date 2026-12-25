@@ -29,6 +29,7 @@ class_name Cards
 ## dots      how fine the moving picture on its soup is. heavy_soup: so many times slower it starts to turn, and comes to rest
 ## aims      what you pour into it runs where you look, not into its middle: a wide trough
 ## fixed     it stands there for good, nobody can take it: a heap of flour in its trough
+## reach     a long tool that is held at its end: this share of the way from its zero to the hand is in the middle of your view
 ## holds     the inside line of a vessel for what is liquid, [radius, height] from the bottom to the rim, where it differs from its wall
 ## tray      half size and height of a flat top that other things ride on
 ## own       the script this kind of thing runs on, if it is more than a plain Item
