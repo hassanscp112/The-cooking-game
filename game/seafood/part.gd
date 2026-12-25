@@ -35,7 +35,7 @@ var cards := {
 	onion_bowl = _strewn("Onion_Bowl", "onion_sumac", Color(0.80, 0.70, 0.68)),
 	pickle_bowl = _strewn("Pickle_Bowl", "pickles", Color(0.70, 0.24, 0.34)),
 	fish_tray = {model = "Tray", file = GEAR, paint = SHEET, mass = 1.9, sound = "wood", solid = [{box = Vector3(0, 0.0125, 0), half = Vector3(0.290, 0.0025, 0.210)}, {box = Vector3(0, 0.0035, 0), half = Vector3(0.270, 0.0035, 0.190)}],
-		grips = [{edge = Vector2(0.318, 0.206), y = 0.026}], tray = Vector3(0.268, 0.015, 0.188), two = true},
+		grips = [{edge = Vector2(0.318, 0.206), y = 0.026}], tray = Vector3(0.268, 0.015, 0.188), two = true, eaten = {how = "share"}},
 	sauce_pot = {model = "Sauce_Pot", file = GEAR, paint = SHEET, mass = 1.1, sound = "clay", filled = [{masgouf_sauce = 760.0}, 62.0], refills = true, look = Vector3(0.36, 0.22, 0.14),
 		holds = [[0.004, 0.011], [0.060, 0.013], [0.071, 0.018], [0.082, 0.036], [0.0815, 0.066], [0.0725, 0.086]],
 		solid = [{wall = [[0.074, 0.012], [0.082, 0.036], [0.0815, 0.066], [0.0745, 0.094]], thick = 0.010, floor = 0.011}], grips = [{rim = 0.086, y = 0.080}]},
@@ -73,8 +73,8 @@ var foods := {
 
 ## the carp wait in a reed basket in the pool, before the stone where water is fetched: tail up, their front down in the cold water
 var crates := {
-	carp = {at = Vector3(1.03, -3.99, -14.0), floor = -0.27, own = "res://seafood/basket.gd", places = [[-0.085, 0.165, 0.010, -66.0, 14.0, 0.0], [0.075, 0.150, -0.035, -60.0, -78.0, 0.0]]},
-	shrimp = {at = Vector3(0.10, -3.93, 12.0), floor = -0.20, own = "res://seafood/shrimp_basket.gd", places = [[-0.060, 0.118, -0.030, 0.0, 30.0, 90.0], [0.020, 0.121, -0.052, 0.0, 160.0, 90.0], [0.075, 0.117, -0.010, 0.0, 265.0, 90.0], [-0.010, 0.123, 0.012, 0.0, 75.0, 90.0], [-0.065, 0.117, 0.045, 0.0, 200.0, 90.0], [0.050, 0.120, 0.050, 0.0, 320.0, 90.0]]},
+	carp = {at = Vector3(1.03, -3.99, -14.0), floor = -0.165, own = "res://seafood/basket.gd", places = [[0.010, 0.114, -0.072, 4.0, 84.0, 90.0], [-0.012, 0.126, 0.078, -3.0, -100.0, 90.0]]},
+	shrimp = {at = Vector3(0.10, -3.93, 12.0), floor = -0.13, own = "res://seafood/shrimp_basket.gd", places = [[-0.082, 0.078, -0.046, 0.0, 30.0, 90.0], [0.004, 0.080, -0.054, 0.0, 160.0, 90.0], [0.088, 0.078, -0.038, 0.0, 265.0, 90.0], [-0.078, 0.079, 0.046, 0.0, 75.0, 90.0], [0.006, 0.081, 0.032, 0.0, 200.0, 90.0], [0.086, 0.079, 0.050, 0.0, 320.0, 90.0]]},
 }
 
 ## the middle of the closed fish and half its height, from front to tail: printed by tools/art/make_fish.py
