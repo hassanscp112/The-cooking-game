@@ -9,7 +9,7 @@ var loaves: Loaves
 
 func tests() -> Array[Callable]:
 	loaves = bakery.loaves
-	return [_shapes_a_loaf, _draws_out, _settles, _slants, _leaf, _one_along, _slits_never_meet, _slits_close, _on_the_peel, _more_on_the_peel, _bakes]
+	return [_shapes_a_loaf, _draws_out, _settles, _slants, _leaf, _one_along, _slits_never_meet, _slits_close, _on_the_peel, _more_on_the_peel, _bakes, _opens, _slices]
 
 
 func clear() -> void:
@@ -401,3 +401,65 @@ func _bakes() -> void:
 				line += ", when done brown %.2f burnt %.2f" % [b.sum_up().x, b.sum_up().y]
 		check("%s: bread after %.0f s, done %.0f s, golden %.0f s" % [how[0], firm, done, golden], it is Loaf and done > 8.0 and done < 60.0 and absf(golden - done) < 14.0, line)
 		clear()
+
+
+func bread(grams: float, long: float, much := 1.0, degrees := 0.0) -> Loaf:
+	return loaves.ready_made(HERE, grams, long, 0.9, much, 0.45, degrees) as Loaf
+
+
+func _opens() -> void:
+	for how: Array in [["bun", 90.0, 0.0, 0.0], ["samoon across", 130.0, 0.15, 90.0], ["samoon away from you", 130.0, 0.15, 0.0]]:
+		clear()
+		await stand()
+		var b := bread(how[1], how[2], 1.0, how[3])
+		await wait(0.4)
+		await knife()
+		var all := b.lump.volume
+		var v := k.my_cook().facing()
+		var out := b.beside(b.global_position + v.z * 1.0)
+		for i in 5:                                          # the side of it that one sees
+			await look(b.global_position + v.z * (1.0 - out - 0.004 * i) + Vector3.UP * b.build.half.y * 0.6)
+			if f.job == "open":
+				break
+		check(how[0] + ": the knife at its side opens it", f.job == "open", [f.job, f._hit.get("normal")])
+		f.grip = true
+		await wait(0.25)
+		for i in 3:
+			await drag(Vector2(0, -0.1), 0.2)
+		check("only pushing does little", b.cuts == 0 and k.of("loaf").size() == 1)
+		var n := 0
+		while n < 14 and k.of("loaf").size() == 1:
+			await drag(Vector2(0.22 if n % 2 else -0.22, 0), 0.22)
+			n += 1
+		f.grip = false
+		await wait(1.0)
+		var two := k.of("loaf").duplicate()
+		check("sawed to and fro it is two, after %d strokes" % n, two.size() == 2 and n > 2 and n < 11, n)
+		if two.size() == 2:
+			var a: Loaf = two[0]
+			var c: Loaf = two[1]
+			check("an upper half and a lower one", minf(a.lump.volume, c.lump.volume) > all * 0.28 and absf(a.lump.volume + c.lump.volume - all) < all * 0.02, [a.lump.volume / all, c.lump.volume / all])
+			var up: Loaf = a if (a.global_transform * a.heart()).y > (c.global_transform * c.heart()).y else c
+			var low: Loaf = c if up == a else a
+			check("one still lies on the other", Vector2(up.global_position.x - low.global_position.x, up.global_position.z - low.global_position.z).length() < 0.02 and up.global_basis.y.y > 0.97, [up.global_transform, low.global_transform])
+			check("the lower one carries a filling", k.get_node("Burger").towers.can_carry(low) if k.get_node_or_null("Burger") else true)
+	clear()
+
+
+func _slices() -> void:
+	clear()
+	await stand()
+	var b := bread(420.0, 0.24, 1.0, 90.0)
+	await wait(0.3)
+	await knife()
+	await look(b.global_transform * Vector3(0, b.build.half.y * 2.0, 0) - k.my_cook().facing().x * 0.08)
+	check("over its back the knife cuts slices", f.job == "cut", f.job)
+	f.grip = true
+	var went := 0.0
+	while went < 6.0 and k.of("loaf").size() < 7:
+		await drag(Vector2(0.004, 0), 0.05)
+		went += 0.05
+	f.grip = false
+	await wait(0.8)
+	check("a loaf in slices, %.1f s" % went, k.of("loaf").size() > 5 and went < 4.0, k.of("loaf").map(func(l: Loaf) -> float: return snappedf(l.mass, 0.001)))
+	clear()
