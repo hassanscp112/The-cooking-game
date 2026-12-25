@@ -315,9 +315,11 @@ func eats(it: Item) -> Dictionary:
 		m.done = maxf(m.done, 1.0)
 		m.brown = maxf(m.brown, 0.3)
 	var bites := [m]
+	var is_ := ["wrap" if b.shut() else "bread", "iron"]
 	for e in b.filling:
 		bites.append_array(e.get("bites", []))
-	return {what = "wrap" if b.shut() else "bread", how = "iron", bites = bites}
+		is_ = e.get("dish", is_)                             # a filling may say what the bread becomes with it: [what, how], see cooking/dish.gd
+	return {what = is_[0], how = is_[1], bites = bites}
 
 
 func pack() -> int:
