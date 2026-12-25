@@ -2,7 +2,7 @@ extends RefCounted
 ## A stand-in for a whole animal, so that the cleaver can be tried without one: a big lump of beef with four legs on it. Tests only.
 ## The real ones are made where the roasting is made, and call the same things: Food.sit_on(), Cuts.off_body, traits `joint` and `bone`.
 
-const BODY := 6900               # its number, the legs have the next four
+const BODY := 6950               # its number, the legs have the next four
 const LINE := [0.056, 0.066, 0.072, 0.070, 0.062, 0.053, 0.044, 0.036, 0.030, 0.027, 0.026, 0.028]      # how thick a leg is, from the joint on
 const LONG := 0.36
 
