@@ -37,6 +37,11 @@ func _init(many: int, light := false) -> void:
 	stuff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+func _ready() -> void:
+	for m: MultiMeshInstance3D in [leaves, stuff]:           # they move with the picture, not with the physics
+		RenderingServer.multimesh_set_physics_interpolated(m.multimesh.get_rid(), false)
+
+
 func count(n: int) -> void:
 	leaves.multimesh.visible_instance_count = n
 	stuff.multimesh.visible_instance_count = n
@@ -53,7 +58,7 @@ func put(i: int, at: Transform3D, w: Wrap, s: float, shown := 1.0) -> void:
 	leaves.multimesh.set_instance_custom_data(i, w.numbers(s))
 	leaves.multimesh.set_instance_color(i, w.looks())
 	var fat := w.numbers(s)
-	fat.g *= shown
+	fat.g *= shown * (1.0 + 0.16 * w.burst)                # it swells out of the tear
 	stuff.multimesh.set_instance_transform(i, at if fat.g > 0.004 else Transform3D(Basis().scaled(Vector3.ZERO), at.origin))
 	stuff.multimesh.set_instance_custom_data(i, fat)
 	stuff.multimesh.set_instance_color(i, Color(clampf(w.done, 0.0, 1.0), clampf(w.meat, 0.0, 1.0), clampf(w.meat - 1.0, 0.0, 1.0), w.sauce))

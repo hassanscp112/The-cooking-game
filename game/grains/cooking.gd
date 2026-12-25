@@ -102,4 +102,6 @@ static func steams(l: Lot) -> float:
 
 ## little holes stand open in it when the water is gone: now the lid goes on
 static func holes(l: Lot, water: float) -> float:
+	if l.heap.skin:                                          # turned over: that is its smooth side
+		return 0.0
 	return smoothstep(0.45, 0.7, l.done) * (1.0 - smoothstep(1.2, 1.4, l.done)) * (1.0 - smoothstep(20.0, 90.0, water)) * (1.0 - smoothstep(0.3, 0.6, l.loose)) if l.drunk > 0.0 else 0.0

@@ -9,6 +9,8 @@ uniform float lit = 0.0;
 varying flat vec4 state;
 varying flat float mine;
 varying float inner;
+varying float round_;            // how far round the roll, radians
+varying float along;
 
 void vertex() {
 	vec3 n;
@@ -17,6 +19,8 @@ void vertex() {
 	mine = fract(INSTANCE_CUSTOM.z);
 	vec3 p = wrapped(vec2(VERTEX.x * WIDE, (0.5 - VERTEX.z) * LONG), s, INSTANCE_CUSTOM.y, mine, n, over);
 	inner = over;
+	round_ = (clamp(s, 0.0, 1.0) * LONG - (0.5 - VERTEX.z) * LONG) / girth(INSTANCE_CUSTOM.y, s);
+	along = p.x / HALF;
 	float lies = INSTANCE_CUSTOM.w;
 	vec3 at = vec3(p.x, p.z, -p.y);
 	at.y += (1.0 - lies) * (0.05 + 0.9 * abs(p.x) * (1.0 - lies));      // it sails down
@@ -33,8 +37,15 @@ void fragment() {
 		discard;
 	}
 	float spot = fract(sin(dot(floor(UV * vec2(64.0, 32.0)), vec2(12.99, 78.23)) + mine * 40.0) * 43758.5);
-	if (state.b > 0.02 && spot < state.b * 0.55 && inner < 0.5) {      // torn: one sees what is in it
-		discard;
+	if (state.b > 0.02) {                                  // torn open along its back: one sees what is in it
+		float px = floor(along * 26.0);
+		float rough = fract(sin(px * 12.99 + mine * 91.0) * 43758.5);
+		float bend = 0.22 * sin(along * 3.1 + mine * 20.0) + 0.10 * sin(along * 9.0 + mine * 50.0);
+		float off = abs(mod(round_ - 3.14159 - (mine - 0.5) * 1.1 - bend + 3.14159, 6.28318) - 3.14159);
+		float wide = state.b * (0.30 + 0.62 * (1.0 - along * along)) * (0.72 + 0.5 * rough) - 0.05;
+		if (off < wide && abs(along) < 0.35 + 0.65 * state.b) {
+			discard;
+		}
 	}
 	vec3 leafy = c.rgb * mix(0.90, 1.12, mine);
 	vec3 done = leafy * vec3(0.86, 0.80, 0.58) + vec3(0.012, 0.006, 0.0);

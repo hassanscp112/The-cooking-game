@@ -15,6 +15,8 @@ var crust := 0.0                 # how brown it is on the hot floor, see Brownin
 var heat := 15.0
 var stands := 0.0                # turned over in one piece: 1 stands like a cake, 0 it is a heap like any other
 var sunk := 0.0                  # 1: water stands over it, there it lies flat
+var whole := 0.0                 # 1: turned over and nobody has touched it, a smooth round cake
+var round := 0.13                # and so wide, from its middle
 var rested := 0.0               # seconds off the fire since it was done: then it comes out of the pot in one piece
 var secs := 0.0                  # how long it has been standing undisturbed over a fire
 
@@ -116,6 +118,7 @@ func put(h: Dictionary, at: Vector2, wide: float) -> void:
 	drunk += h.get("drunk", 0.0)
 	oil += h.get("oil", 0.0)
 	heap.steep = steep()
+	whole = 0.0
 	heap.add(h.ml, at, wide, h.share, h.tint)
 
 
@@ -142,6 +145,7 @@ func take(ml: float, at: Vector2, wide: float) -> Dictionary:
 	var got := heap.dig(ml, at, wide)
 	if got.ground > 0.0 and crust > 0.05:                    # down to the floor: golden pieces come along
 		got.tint.a = maxf(got.tint.a, crust * got.ground)
+	whole = 0.0
 	stands = maxf(0.0, stands - got.ml / maxf(before, 1.0) * 0.5)
 	return _with(got, before, mid)
 
@@ -191,6 +195,8 @@ func clear() -> void:
 	broken = 0.0
 	crust = 0.0
 	stands = 0.0
+	whole = 0.0
+	rested = 0.0
 	heat = 15.0
 
 
@@ -224,7 +230,7 @@ func steep() -> float:
 	return lerpf(s, 14.0, stands * stands)
 
 
-const KEEP := ["drunk", "oil", "done", "starch", "loose", "broken", "crust", "heat", "stands", "rested"]
+const KEEP := ["drunk", "oil", "done", "starch", "loose", "broken", "crust", "heat", "stands", "rested", "whole", "round"]
 
 
 func pack() -> Array:

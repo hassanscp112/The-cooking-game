@@ -18,6 +18,7 @@ var _tints := ImageTexture.new()
 var _near := PackedInt32Array()          # for the places outside the vessel: the nearest one inside
 var _set := {}
 var _wait := 0.0
+var _cake := 0.0
 
 
 func _init(m: Mass) -> void:
@@ -89,6 +90,11 @@ func show_lot(l: Lot, dt: float, far: float) -> void:
 	if not visible:
 		return
 	_wait -= dt
+	var due := l.whole
+	if absf(_cake - due) > 0.001:                            # touched: it is a heap like any other from there on
+		_cake = move_toward(_cake, due, dt * 5.0) if _cake >= 0.0 else due
+		both("cake", Vector3(l.round, m.low[Mass.N * Mass.N / 2 + Mass.N / 2] + m.ml * 1e-6 / (PI * l.round * l.round), _cake))
+		some.multimesh.visible_instance_count = -1 if _cake < 0.5 else some.multimesh.instance_count / 6
 	if not m.changed or _wait > 0.0:
 		return
 	_wait = 0.028 if far < 1.6 else 0.07 if far < 3.0 else 0.2

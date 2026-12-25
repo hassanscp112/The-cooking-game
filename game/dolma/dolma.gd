@@ -699,6 +699,9 @@ func _process(dt: float) -> void:
 
 ## Grains ask: is a lid on it? One that belongs on it lies on its rim
 func shuts(v: Item) -> bool:
+	for f: PotFlip in flips.values():                        # one lies on the other
+		if (v.id == f.pot or v.id == f.tray) and not f.opened:
+			return true
 	return lid_on(v) != null
 
 

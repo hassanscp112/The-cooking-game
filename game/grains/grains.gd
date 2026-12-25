@@ -136,6 +136,8 @@ func turn_out(from: Item, to: Item, turn: Basis) -> void:
 	d.drunk = l.drunk * (1.0 - stays)
 	d.oil = l.oil
 	d.stands = 1.0
+	d.whole = 1.0
+	d.round = l.heap.rim.x
 	d.sunk = 0.0
 	d.heap.steep = d.steep()
 	var heat := l.heat
@@ -155,6 +157,7 @@ func opened(it: Item, q: float) -> void:
 	if l == null or l.empty():
 		return
 	l.stands = q
+	l.whole = float(q > 0.62)
 	l.heap.steep = l.steep()
 	l.heap.awake = 2.0
 	_fresh[it.id] = 0.0
@@ -331,6 +334,7 @@ func _stir(it: Item, where: Vector2, wide: float, much: float, way: Vector2) -> 
 		l.loose = minf(1.0 - 0.55 * l.starch * smoothstep(0.3, 1.0, l.starch), l.loose + len * 3.4 * sqrt(share_))
 		l.broken = minf(1.0, l.broken + maxf(0.0, len - 0.034) * 3.0 * clampf(l.done, 0.0, 1.5))
 		l.stands = maxf(0.0, l.stands - len * 4.0)
+		l.whole = 0.0
 		if l.crust > 0.1 and l.heap.deep_at(where.x, where.y) < 0.03:                             # pieces of the crust are mixed in
 			l.heap.plain = false
 			var m := Color(0, 0, 0, minf(l.crust, 0.3))

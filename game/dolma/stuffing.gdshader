@@ -45,6 +45,7 @@ void fragment() {
 	float own = fract(g.g * 31.7);
 	c *= mix(0.35, 1.12, g.r);
 	c = mix(c, c * vec3(1.02, 0.66, 0.10), clamp(dye.x * (0.55 + 0.9 * own), 0.0, 1.0));
-	c = mix(c, c * vec3(0.66, 0.20, 0.085) + vec3(0.045, 0.0, 0.0), clamp(dye.y * (0.7 + 0.6 * own), 0.0, 1.0));
+	vec3 red = mix(c * vec3(0.66, 0.20, 0.085) + vec3(0.045, 0.0, 0.0), c * vec3(0.80, 0.36, 0.13) + vec3(0.02, 0.004, 0.0), state.r);      // tomato gets darker and more orange in the pot
+	c = mix(c, red, clamp(dye.y * (0.7 + 0.6 * own), 0.0, 1.0));
 	ALBEDO = c * (1.0 + 0.35 * lit);
 }
