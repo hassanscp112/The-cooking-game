@@ -667,7 +667,7 @@ func _tell_moves() -> void:
 	if fmod(_whole, 0.5) < TELL * 0.9 or _whole > 3.0:
 		for k: Array in _turned:
 			_changed = true
-			if on:
+			if on and kitchen.host():                        # not what boiled in your own camp before you joined a friend's
 				_hear_turn.rpc(k[0], k[1], k[2], _turned[k])
 		_turned.clear()
 	if _whole > 3.0:
