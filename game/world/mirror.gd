@@ -10,10 +10,11 @@ const WIDER := 1.08                                          # a little more tha
 var eye := Camera3D.new()
 var level := 0.0
 var water: ShaderMaterial                                    # look/pond.gdshader
-var weak := OS.has_feature("mobile")
+var weak := OS.has_feature("mobile") or "weak" in OS.get_cmdline_user_args()      # the word is for looking at it on a PC
 var _rim := PackedVector3Array()
 var _yard := PackedVector2Array()
 var _turn := 0
+var _going := false                                          # the last picture is of just now
 var taken := false                                           # one is taken in this frame
 
 
@@ -89,10 +90,12 @@ func _process(_dt: float) -> void:
 		return
 	cam.cull_mask &= ~LAYER                                  # the plain trees are only for the water
 	if not _in_view(cam):
+		_going = false
 		return
 	_turn += 1
-	if weak and _turn % 2:
+	if weak and _going and _turn % 2:
 		return
+	_going = true
 	var full: Vector2i = over.get_visible_rect().size
 	var want := full / 2 if weak else full * 2 / 3
 	if size != want:
