@@ -48,7 +48,7 @@ func _read(s: String, about: Dictionary) -> void:
 		var grams: float = p.volume * 1050.0
 		all += grams
 		cards[k] = {model = p.model, file = DIR + s + ".glb", paint = paint, own = DIR + "limb.gd", mass = snappedf(grams, 0.01), sound = "soft", food = true, goes_in = true, any_way = true,
-			solid = _solid(p), grips = _grips(p)}
+			solid = _solid(p, about.has("fish")), grips = _grips(p)}
 		foods[k] = {axis = int(p.axis), hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = look.out, juice = 0.55, density = 1050.0, spray = 0.0,
 			sound = "meat", browns = 1.0, dark = look.dark, light = look.light, paint = paint, net = p, shade = look.shade,
 			sheet = Vector4(p.sheet[0], p.sheet[1], p.sheet[2], p.sheet[3])}
@@ -114,7 +114,7 @@ static func _v(a: Array) -> Vector3:
 
 
 ## a few simple bodies for the eye and for the table: bars along its middle, a slab for what is flat
-static func _solid(p: Dictionary) -> Array:
+static func _solid(p: Dictionary, fish := false) -> Array:
 	var s: Array = p.spine
 	var lo: float = p.ends[0]
 	var hi: float = p.ends[1]
@@ -128,6 +128,11 @@ static func _solid(p: Dictionary) -> Array:
 		var c: Array = place.call(0.5)
 		return [{box = c[0], half = Vector3(c[1] * p.wide[0] * 0.92, (hi - lo) * 0.47, c[1] * p.wide[1] * 0.94)}]
 	var out := []
+	if fish:                                                     # short and thick: bars would leave gaps where one part meets the next
+		for k in 3:
+			var c: Array = place.call((k + 0.5) / 3.0)
+			out.append({box = c[0], half = Vector3(c[1] * p.wide[0] * 0.90, c[1] * p.wide[1] * 0.90, (hi - lo) / 6.0)})
+		return out
 	for k in 3:
 		var a: Array = place.call([0.16, 0.42, 0.70][k])
 		var b: Array = place.call([0.42, 0.70, 0.94][k])

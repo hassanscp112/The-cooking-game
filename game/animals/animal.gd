@@ -63,6 +63,13 @@ func _exit_tree() -> void:
 		a.all.erase(self)
 
 
+## Those of the cart hop back there from the open ground. A fish of two metres has no place of its own: it stays where somebody left it
+func _physics_process(dt: float) -> void:
+	if card.has("flat") and global_position.y < 0.6:
+		home = global_transform
+	super._physics_process(dt)
+
+
 func _process(_dt: float) -> void:
 	if seat_on and is_instance_valid(seat_on):
 		global_transform = seat_on.global_transform.orthonormalized()

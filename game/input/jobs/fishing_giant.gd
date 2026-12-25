@@ -6,6 +6,8 @@ enum { NOTHING, HUG, TAKE, PULL, DOWN }
 const STANDS := 0.46             # so far before what you take hold of
 const SLIPS := 0.26              # so much of a pull it slips back in a second
 const FAR := 0.42                # so far one pulls in all, as part of the picture's height
+const FAR_FINGER := 0.34         # a finger has less room under it
+const AGAIN := 0.9               # seconds: whoever takes hold again so soon goes on where they were
 
 var _g: Giant
 var _end: GiantEnd
@@ -17,6 +19,8 @@ var _side := 1.0                 # on which side of it you are
 var _pull := 0.0
 var _said := 0.0
 var _off := false
+var _was: Giant                  # the last one whose kettle you had, and until when that counts
+var _until := 0
 
 
 func title() -> String:
@@ -71,7 +75,7 @@ func begin(_on: Item, _at_: Vector3) -> void:
 	_t = 0.0
 	_over = _what == NOTHING
 	_off = false
-	_pull = 0.0
+	_pull = _pull * 0.8 if _what == PULL and _was == _g and Time.get_ticks_msec() < _until else 0.0
 	_said = 0.0
 	if _what == HUG:
 		var x := _across()
@@ -195,7 +199,7 @@ func _tug(dt: float, drag: Vector2) -> Transform3D:
 		return f.hand().aim
 	var out := -_flat(_g.global_basis.z).normalized()
 	_step(_flat(_bow(0.0)) + out * (0.40 + 0.14 * _pull) + _across() * _shoulder_to_shoulder(), dt)
-	_pull = clampf(_pull + maxf(drag.y, drag.length() * 0.45) / FAR * (1.25 - 0.55 * _pull) - SLIPS * _pull * dt * 2.0, 0.0, 1.12)
+	_pull = clampf(_pull + maxf(drag.y, drag.length() * 0.45) / (FAR_FINGER if f.by_finger else FAR) * (1.25 - 0.55 * _pull) - SLIPS * _pull * dt * 2.0, 0.0, 1.12)
 	_said -= dt
 	if _said <= 0.0:
 		_said = 0.08
@@ -282,6 +286,8 @@ func end(moved: float, seconds: float) -> void:
 			_g.fishing.tell("hug", [_g.id, f.cook.peer, false])
 		elif not _off:
 			_g.fishing.tell("tugs", [_g.id, 0.0, f.cook.peer])
+			_was = _g
+			_until = Time.get_ticks_msec() + int(AGAIN * 1000.0)
 	for h in f.cook.hands:
 		h.mood = "rest"
 

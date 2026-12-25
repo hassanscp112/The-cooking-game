@@ -140,6 +140,7 @@ func _bring(kind: String, ids: Array, at_: Transform3D, gone := []) -> Animal:
 func _hang(a: Animal, i: int, l: Limb) -> void:
 	a.limbs[i] = l
 	l.sit_on(a, (a.plan[i].at as Transform3D) * Transform3D(Basis(), l.form * l.mid))
+	a.add_collision_exception_with(l)                        # or it fights with its own legs as soon as it lies on the open ground
 	l.process_priority = 0
 
 

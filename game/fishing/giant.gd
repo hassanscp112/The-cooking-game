@@ -93,6 +93,9 @@ func _loose(dt: float) -> void:
 		return
 	if calm():
 		return
+	for who: int in lying.keys():
+		if not kitchen.cooks.has(who):                       # somebody went home in the middle of it
+			lying.erase(who)
 	life = maxf(0.0, life - dt * 0.055 * lying.size())
 	_next -= dt
 	if _next > 0.0 or linear_velocity.length() > 0.8:
@@ -214,7 +217,7 @@ func _drag(from: Vector3, was: Vector3, dt: float) -> Vector3:
 	var went := Vector2(was.x - on.x, was.z - on.y).length()
 	_slides = lerpf(_slides, went / maxf(dt, 0.001), 1.0 - exp(-10.0 * dt))
 	if _slides > 0.15:
-		Sfx.hold("giant%d" % id, "drag", Vector3(on.x, y, on.y), clampf(_slides * 0.3, 0.1, 0.6))
+		Sfx.hold("giant%d" % id, "fish_drag", Vector3(on.x, y, on.y), clampf(_slides * 0.3, 0.1, 0.6))
 	_trails = Vector3(on.x, lerpf(was.y, y, 1.0 - exp(-12.0 * dt)), on.y)
 	return _trails
 

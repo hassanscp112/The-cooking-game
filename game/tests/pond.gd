@@ -224,6 +224,13 @@ func _do(c: String) -> void:
 					p.y += 0.35
 					await super._do("cam %f %f %f %f %f %f %s" % [from.x, from.y, from.z, p.x, p.y, p.z, w[4] if w.size() > 4 else "50"])
 					break
+		"greedy":                                           # the giant comes for whatever small fish hangs on a line, from close by
+			part.shoal.greed = 1.0
+			for s in part.shoal.fish:
+				if s.size == Shoal.GIANT:
+					s.at = Vector2(part.rods[nr].float_at.x - 3.0, part.rods[nr].float_at.z)
+					s.mode = Shoal.ROAM
+					s.shy = 0.0
 		"lively":                                           # for pictures: the giant never gets tired here, and throws nobody off
 			get_tree().process_frame.connect(func() -> void:
 				for g in main.kitchen.items:
