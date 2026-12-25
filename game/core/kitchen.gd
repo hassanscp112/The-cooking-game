@@ -304,14 +304,16 @@ func _lies_in(it: Item, o: Item) -> bool:
 	return absf(p.x) < t.x and absf(p.z) < t.z and p.y > t.y - 0.01 and p.y < t.y + 0.06
 
 
-## the vessel whose opening this point is over (or in), if any
+## the vessel whose opening this point is over (or in), if any. Of two that stand in each other the upper one
 func vessel_at(p: Vector3, but: Item, more := 0.0) -> Item:
+	var best: Item = null
 	for o in items:
 		if o != but and o.is_vessel():
 			var r: float = o.card.solid[0].wall[-1][0]
 			if Vector2(p.x - o.global_position.x, p.z - o.global_position.z).length() < r + more and p.y > o.global_position.y - 0.02:
-				return o
-	return null
+				if best == null or o.global_position.y > best.global_position.y:
+					best = o
+	return best
 
 
 func rim_of(o: Item) -> float:

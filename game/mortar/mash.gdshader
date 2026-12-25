@@ -86,8 +86,9 @@ void fragment() {
 	c *= clamp(1.0 - 1.5 * deep_ - 0.25 * low, 0.42, 1.22);    // hollows are darker, ridges lighter
 	c *= 1.0 - speck * step(skin(p * 1.7 + 0.37, vec2(1.0, 1.0)), 0.77);
 	float o = smoothstep(0.0002, 0.0009, pool);                  // the edge of a pool, and what is below it shows through
-	vec3 deep = film * mix(1.0, 0.72, smoothstep(0.001, 0.008, pool));
-	c = mix(c, mix(c * mix(vec3(1.0), film * 1.5, 0.75), deep, clamp(veil + pool * 60.0, 0.0, 0.92)), o);
+	vec3 deep = film * mix(1.0, 0.62, smoothstep(0.001, 0.009, pool));
+	vec3 seen = c * pow(min(film * 1.12, vec3(1.0)), vec3(0.45 + pool * 130.0));          // the deeper, the more gold
+	c = mix(c, mix(seen, deep, clamp(veil * (0.25 + pool * 110.0), 0.0, 0.92)), o);
 	vec3 dx = dFdx(at);
 	vec3 dy = dFdy(at);
 	vec3 n = normalize(turn * normalize(slope));
