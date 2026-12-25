@@ -58,7 +58,7 @@ func leads() -> bool:
 func _home() -> void:
 	_play = {}
 	var by_fire := func(degrees: float, far: float) -> Vector2: return FIRE + Vector2(sin(deg_to_rad(degrees)), -cos(deg_to_rad(degrees))) * far
-	for w: Array in [["Smoke", 152.0, 1.72, "loaf"], ["Saffron", 139.0, 1.62, "sit"], ["Ash", 163.0, 1.95, "sleep"], ["Cumin", 208.0, 1.9, "sleep"]]:
+	for w: Array in [["Smoke", 152.0, 1.72, "loaf"], ["Saffron", 139.0, 1.62, "sit"], ["Ash", 163.0, 1.95, "sleep"], ["Cumin", 199.0, 1.85, "sleep"]]:
 		var p: Vector2 = by_fire.call(w[1], w[2])
 		cat(w[0]).starts(p, CampCat._towards(p, FIRE) + 0.3, w[3])
 	cat("Sesame").starts(_spots[0].at, _spots[0].look, "sit", true)
@@ -338,8 +338,8 @@ func _move_shades() -> void:
 		var low := cats[i]._ground(p)
 		var lies: bool = k.pose in ["loaf", "sleep"]
 		var up := clampf((k.position.y - low) * 3.0, 0.0, 0.7)          # smaller under one that leaps
-		var wide: float = (0.34 if lies else 0.26) * lerpf(0.55, 1.0, cats[i].who.long) * (1.0 - up)
-		var long: float = (0.44 if lies else 0.56) * lerpf(0.30, 1.0, cats[i].who.long) * (1.0 - up)
+		var wide: float = (0.40 if k.pose == "sleep" else 0.34 if lies else 0.26) * lerpf(0.55, 1.0, cats[i].who.long) * (1.0 - up)
+		var long: float = (0.40 if k.pose == "sleep" else 0.44 if lies else 0.56) * lerpf(0.30, 1.0, cats[i].who.long) * (1.0 - up)
 		var nx := Clearing.high(p - Vector2(0.15, 0)) - Clearing.high(p + Vector2(0.15, 0))
 		var nz := Clearing.high(p - Vector2(0, 0.15)) - Clearing.high(p + Vector2(0, 0.15))
 		var y := Vector3.UP if cats[i].aloft else Vector3(nx / 0.3, 1.0, nz / 0.3).normalized()

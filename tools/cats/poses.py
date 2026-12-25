@@ -18,6 +18,7 @@ weights /= np.maximum(weights.sum(1, keepdims=True), 1e-9)
 skin = np.c_[np.array([v.co for v in me.vertices]), np.ones(len(me.vertices))]
 UNDER = weights[:, [IN_ORDER.index(n) for n in IN_ORDER if not n.startswith(('tail', 'ear', 'head'))]].sum(1) > .5
 BELLY = weights[:, [IN_ORDER.index(n) for n in IN_ORDER if n.startswith('spine')]].sum(1) > .6
+NO_TAIL = weights[:, [IN_ORDER.index(n) for n in IN_ORDER if n.startswith('tail')]].sum(1) < .5
 TRUNKS = weights[:, [IN_ORDER.index(n) for n, _ in TRUNK[:-1]]].sum(1) > .6
 
 
@@ -91,6 +92,12 @@ def on_floor(P, how=.0010, what=UNDER):
     q, loc = basis(P)
     low = drawn(q, loc)[what, 2].min()
     return P[0], P[1] + V((0, 0, how - low))
+
+
+def in_the_middle(P):
+    """the same pose with the middle of its body, without the tail, over its own place: there the game thinks it is, and lays its shade"""
+    d = drawn(*basis(P))[NO_TAIL]
+    return P[0], P[1] - V((*((d.min(0) + d.max(0)) / 2)[:2], 0))
 
 
 def lay_tail(P, yaws, thick=.013):
@@ -199,7 +206,7 @@ def loaf_pose(breath):
 
 RING = [(0., 82 * s), (.25, 48 * s), (.5, 8 * s), (.75, -32 * s), (1., -66 * s)]
 SIDE = [(0., 186), (.25, 228), (.5, 280), (.75, 326), (1., 352)]
-calm = lay_tail(on_floor(ring_pose(0), -.010, TRUNKS), RING)              # it lies on its flank and its belly; what is under it of its legs nobody sees
+calm = lay_tail(in_the_middle(on_floor(ring_pose(0), -.010, TRUNKS)), RING)              # it lies on its flank and its belly; what is under it of its legs nobody sees
 write('sleep', [basis(lay_tail((ring_pose(math.sin(2 * math.pi * i / 105))[0], calm[1]), RING)) for i in range(106)])
 if BODY == 'cat':
     low = lay_tail(on_floor(loaf_pose(0), -.003, BELLY), SIDE)               # it lies on its belly, and nobody sees what is under it of its rump and paws
@@ -207,6 +214,9 @@ if BODY == 'cat':
     stand, lie = read('idle', 1), basis(low)
     write('lie_down', way(stand, lie, 32, ('neck', 'head', 'tail'), BELLY, -.003))
     write('get_up', way(lie, stand, 28, ('tail',), BELLY, -.003))
+    for clip, from_, to in (('sit', 1, 1), ('sit_down', 0, 1), ('stand_up', 1, 0)):              # it sat down 14 cm behind its place, in whatever stood there
+        a, b = (int(x) for x in bpy.data.actions[clip].frame_range)
+        write(clip, [(q, loc + W3['pelvis'].inverted() @ V((0, .12 * (from_ + (to - from_) * smooth(((i - a) / (b - a) - .15) / .7)), 0))) for i, (q, loc) in ((i, read(clip, i)) for i in range(a, b + 1))])
 else:                                                    # that one lay on its paws, with air under its belly
     deep = drawn(*read('loaf', 1))[BELLY, 2].min() + .003
     print('loaf goes down by %.0f mm' % (1000 * deep))
