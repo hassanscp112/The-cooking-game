@@ -57,6 +57,15 @@ func _process(_dt: float) -> void:
 		global_transform = seat_on.global_transform.orthonormalized()
 
 
+## One hand in front, one behind, from whatever side one comes: never both on the same pair of legs. The grips are fore, fore, hind, hind, see part.gd
+func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform) -> Transform3D:
+	var hind := near.z > 0.0 if absf(near.z) > 0.04 else side < 0.0
+	var g: Dictionary = card.grips[(2 if hind else 0) + (0 if arm.x > 0.0 else 1)]
+	var one := card.duplicate()
+	one.grips = [g]
+	return Grips.easy(one, side, (g.bar + g.to) * 0.5, arm, at.basis.inverse() * Vector3.UP)
+
+
 func grams() -> float:
 	var g := 0.0
 	for l in limbs:

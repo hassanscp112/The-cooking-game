@@ -47,6 +47,33 @@ for sx in (-1, 1):
         P, U = rods([a, (a + b) / 2 + [.006 * sx, 0, .008 * sz], b], lambda i, _: (.040, .037, .034)[i], 7, TILE, rough=.06, seed=int(sx * 2 + sz + 9), around=.14)
         c = np.ones(P.shape[:2] + (4,)) * np.array([.45, .75, .62])[:, None, None] ** [1, 0, 0, 0] * [1, 0, 1, .7]
         p.grid(P, U, c, soft=False, flip=True)
+
+
+def block(lo, hi, shade):
+    """a sawn piece of wood"""
+    T, W, C = [], [], []
+    lo, hi = V(*lo), V(*hi)
+    for ax in range(3):
+        a, b = (ax + 1) % 3, (ax + 2) % 3
+        for s in (0, 1):
+            q = []
+            for i, j in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                v = V(0, 0, 0)
+                v[ax], v[a], v[b] = (lo, hi)[s][ax], (lo, hi)[i][a], (lo, hi)[j][b]
+                q.append(v)
+            q = q if s else q[::-1]
+            for t in ((0, 1, 2), (0, 2, 3)):
+                t = np.array([q[k] for k in t])
+                T.append(t)
+                W.append(np.stack([t[:, 1 if ax != 1 else 0] / TILE * 1.5 + .13 * ax, t[:, 2 if ax != 2 else 0] / TILE * 1.5], -1))
+                C.append(np.ones((3, 4)) * [shade * (1, 1.12, .9)[ax], 0, 0, .9])
+    p.flat(T, W, np.array(C))
+
+
+# the box at its end where the cleaver stands. So deep that nothing of the blade looks out: a handle over a narrow slat would be a cross
+for lo, hi, shade in (((LONG + .013, TOP - .262, .046), (LONG + .030, TOP - .028, .214), .80), ((LONG - .03, TOP - .255, .046), (LONG + .013, TOP - .034, .060), .62),
+                      ((LONG - .03, TOP - .255, .200), (LONG + .013, TOP - .034, .214), .62), ((LONG - .03, TOP - .262, .060), (LONG + .013, TOP - .248, .200), .5)):
+    block(lo, hi, shade)
 glb = Glb()
 mat = glb.material('Bench')
 n = p.put(glb, 'Bench', mat)

@@ -35,6 +35,8 @@ func _read(s: String, about: Dictionary) -> void:
 			solid = _solid(p), grips = _grips(p)}
 		foods[k] = {axis = int(p.axis), hard = 0.004, skins = 0, snap = 1.0, glide = 0.10, saw = true, opens = 0.16, falls = 0.45, out = Color(0.62, 0.38, 0.26), juice = 0.55, density = 1050.0, spray = 0.0,
 			sound = "meat", browns = 1.0, dark = Color(0.27, 0.125, 0.06), light = Color(0.66, 0.47, 0.29), paint = paint, joint = {at = _v(p.joint), out = _v(p.out)}, net = p}
+		if int(p.axis) == 1:                                     # a side of ribs hangs along the whole backbone: wherever one chops it, it comes off there
+			foods[k].joint.near = 0.16
 		if p.has("bone"):
 			foods[k].bone = [_v(p.bone[0]), _v(p.bone[1])]
 		var spine := []

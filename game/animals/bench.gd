@@ -19,6 +19,11 @@ static func make() -> AnimalBench:
 	return b
 
 
+## the slit at its end: the cleaver of this bench stands in it, its handle up
+func slit() -> Transform3D:
+	return global_transform * Transform3D(Basis(Vector3.LEFT, Vector3.BACK, Vector3.UP), Vector3(0.667, TOP + 0.016, 0.150))
+
+
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	transform = Transform3D(Basis(Vector3.UP, turn), Vector3(at.x, top - TOP, at.y))
@@ -27,7 +32,7 @@ func _ready() -> void:
 	b.collision_mask = 0
 	b.physics_material_override = PhysicsMaterial.new()
 	b.physics_material_override.friction = 0.9
-	for s: Array in [[Vector3(HALF_.x, 0.05, HALF_.y), Vector3(0, TOP - 0.05, 0)], [Vector3(HALF_.x, 0.06, 0.14), Vector3(0, TOP - 0.15, 0)]]:
+	for s: Array in [[Vector3(HALF_.x, 0.05, HALF_.y), Vector3(0, TOP - 0.05, 0)], [Vector3(HALF_.x, 0.06, 0.14), Vector3(0, TOP - 0.15, 0)], [Vector3(0.04, 0.115, 0.10), Vector3(0.66, TOP - 0.145, 0.13)]]:
 		var c := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = s[0] * 2.0

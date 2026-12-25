@@ -7,6 +7,7 @@ extends Node3D
 ## stands in part.gd. The spit belongs to spit/, the cutting to cutting/. Every device cooks for itself, the host's crust counts.
 
 const FIRST := 39300                         # numbers of the first animal and its parts. Those that come later get new ones from the host
+const CLEAVER := FIRST + 90                  # the one in the slit of the bench
 const SOON := 25.0                           # seconds until another one is brought when the last is gone
 const STEP := 0.12                           # each part looks at the fire this often, one after the other
 const TELL := 0.25
@@ -25,6 +26,9 @@ var _told := 0
 var _judge := 0.0
 var _gone := 0.0
 var _drip := 0.0
+var _waits: Node3D                           # the roll of shawarma that hung there before
+var _hands := -1.0                           # when the free hand has caught something
+var _loose: Array[Limb] = []                 # what came off: none of it falls from the bench
 
 
 ## the animal as the spit knows it
@@ -72,10 +76,14 @@ func _ready() -> void:
 	if cuts:
 		cuts.off_body.connect(_came_off)
 	kitchen.child_entered_tree.connect(_new_piece)
+	if Cards.all.has("cleaver"):
+		kitchen.make("cleaver", CLEAVER, bench.slit()).shelve(true)
 	_bring("sheep", range(FIRST, FIRST + 10), _on_bench())
 
 
 func _exit_tree() -> void:
+	if _waits and _waits.get_parent() == null:
+		_waits.queue_free()
 	if spit() and spit().is_inside_tree() and _mount and spit().load_ == _mount:
 		spit().take_off()
 	if _mount:
@@ -141,6 +149,8 @@ func _say_new(kind: String, ids: Array) -> void:
 
 ## where it belongs when somebody who carries it points here
 func home_for(it: Item, hit: Dictionary) -> Variant:
+	if it.id == CLEAVER and not hit.is_empty() and bench.is_ancestor_of(hit.collider):
+		return bench.slit()
 	if not it is Animal or hit.is_empty():
 		return null
 	var c: Object = hit.collider
@@ -221,16 +231,22 @@ func _put_on(a: Animal, angle: float, back: bool) -> void:
 	Sfx.play("creak", a.global_position, 0.5, 0.7)
 
 
-## what hung there before goes to the bench: the shawarma knows how to put its roll away
+## What hung there before goes to the bench: the shawarma knows how to put its roll away. If it doesn't, the roll waits unseen until the bar is free again
 func _clear(s: Spit) -> void:
 	var w := kitchen.get_node_or_null("Shawarma")
 	if w and w.has_method("put_away") and w.put_away(bench.global_transform * Transform3D(Basis(), Vector3(0, AnimalBench.TOP + 0.15, 0))):
 		return
-	var l := s.take_off()
-	if l:
-		l.visible = false
-		for b: CollisionObject3D in l.find_children("*", "CollisionObject3D", true, false):
-			b.collision_layer = 0
+	_waits = s.take_off()
+	_show_waiting(false)
+
+
+func _show_waiting(on: bool) -> void:
+	if _waits == null:
+		return
+	_waits.visible = on
+	for seat in kitchen.get_node("Shawarma").seats if kitchen.has_node("Shawarma") else []:
+		if seat.on == spit():
+			seat.body.collision_layer = 1 if on else 0
 
 
 ## somebody has it in both hands
@@ -243,6 +259,10 @@ func taken(a: Animal) -> void:
 	var s := spit()
 	if s and _mount and s.load_ == _mount:
 		s.take_off()
+		if _waits:
+			s.put_on(_waits)
+			_show_waiting(true)
+			_waits = null
 	if _mount:
 		_mount.queue_free()
 	_mount = null
@@ -258,11 +278,39 @@ func on_spit() -> Animal:
 
 # ------------------------------------------------------------ over the fire
 
+func _physics_process(dt: float) -> void:
+	for i in range(_loose.size() - 1, -1, -1):
+		var l: Variant = _loose[i]
+		if not is_instance_valid(l) or l.is_queued_for_deletion():
+			_loose.remove_at(i)
+		elif l.homing > 0.0:
+			l.home_in(dt)
+		elif not l.freeze and l.mine() and l.holders.is_empty() and not l.sleeping:
+			_keep(l)
+
+
+## a shoulder that rolls over the edge of the bench thinks better of it
+func _keep(l: Limb) -> void:
+	var q := bench.to_local(l.global_position)
+	var off := Vector3(signf(q.x) * maxf(0.0, absf(q.x) - AnimalBench.HALF_.x + 0.05), 0, signf(q.z) * maxf(0.0, absf(q.z) - AnimalBench.HALF_.y + 0.05))
+	if off == Vector3.ZERO or off.length() > 0.40 or q.y > AnimalBench.TOP + 0.35 or q.y < AnimalBench.TOP - 0.45 or l.linear_velocity.length() > 3.0:
+		return
+	var v := bench.to_global(-off.normalized() * 0.55) - bench.global_position
+	l.linear_velocity.x = v.x
+	l.linear_velocity.z = v.z
+	if q.y < AnimalBench.TOP + 0.05:
+		l.linear_velocity.y = maxf(l.linear_velocity.y, 1.5)
+
+
 func _process(dt: float) -> void:
 	_now += dt
 	var a := on_spit()
 	if a:
 		_roast(a, dt)
+	var tool := kitchen.thing(CLEAVER)
+	if tool and tool.holders.is_empty() and not tool.shelved and tool.carrier == null and tool.global_position.distance_to(bench.slit().origin) < 0.02:
+		tool.global_transform = bench.slit()
+		tool.shelve(true)
 	if not kitchen.host():
 		return
 	all = all.filter(func(x: Variant) -> bool: return is_instance_valid(x) and not x.is_queued_for_deletion())
@@ -346,6 +394,7 @@ func _came_off(body: Item, part: Food, piece: Food) -> void:
 	if a == null or not part is Limb:
 		return
 	(piece as Limb).set_fire(0.0)
+	_loose.append(piece)
 	var i := a.limbs.find(part)
 	var mine := piece.mine()
 	if piece == part and i >= 0:
@@ -384,18 +433,29 @@ func _empty(a: Animal) -> void:
 func _catch(piece: Food, _a: Animal) -> void:
 	var cook := kitchen.my_cook()
 	for h in cook.hands:
-		if h.held == null and piece.mass > 0.35 and h.side < 0.0:
+		if h.held == null and piece.mass > 0.35 and h.side < 0.0 and _now - _hands > 0.1:
+			_hands = _now
 			kitchen.grab.call_deferred(h, piece, piece.grip_for(h.side, piece.to_local(h.global_position), piece.global_basis.inverse() * (cook.head - piece.global_position)))
 			return
-	var to := bench.to_global(Vector3(randf_range(-0.4, 0.4), AnimalBench.TOP + 0.06, randf_range(-0.1, 0.1)))
-	var secs := 0.75
-	piece.fly((to - piece.global_position) / secs + Vector3.UP * 4.9 * secs, Vector3(randf_range(-3, 3), randf_range(-3, 3), randf_range(-3, 3)))
+	_hop.call_deferred(piece)
+
+
+## through the air to the bench
+func _hop(piece: Limb) -> void:
+	if not is_instance_valid(piece) or piece.holders:
+		return
+	piece.let_go()
+	piece.homing = 0.75
+	piece.goes_to = bench.to_global(Vector3(randf_range(-0.4, 0.4), AnimalBench.TOP + 0.08, randf_range(-0.08, 0.08)))
+	piece.fly(Vector3.UP * 3.0, Vector3(randf_range(-3, 3), randf_range(-3, 3), randf_range(-3, 3)))
 
 
 ## a piece that was cut from another has its own place in the crust, so it is as done as it is there
 func _new_piece(n: Node) -> void:
-	if n is Limb and n.root != n.id and kitchen.host():
-		_after_cut.call_deferred(n)
+	if n is Limb and n.root != n.id:
+		_loose.append(n)
+		if kitchen.host():
+			_after_cut.call_deferred(n)
 
 
 func _after_cut(n: Limb) -> void:

@@ -44,6 +44,29 @@ func _do(c: String) -> void:
 		"job":                                               # what a press would do now
 			var f := main.kitchen.flat
 			print("MARK job %s, points at %s, at %.2v, place ok %s %.2v, state %d" % [f.job, f._hit.get("collider"), f._hit.get("position", Vector3.ZERO), f._place_ok, f._place.origin, f.state])
+		"at_slit":
+			var q: Vector3 = an().bench.slit() * Vector3(0, 0, -0.05 if w.size() > 1 else 0.05)
+			await super("to %f %f %f 0.4" % [q.x, q.y, q.z])
+		"now":
+			print("MARK now ", w[1])
+		"fast":                                              # fast N: the fire works so many times faster
+			Crust.haste = float(w[1])
+		"limbs":                                             # every part, one line each, to compare what friends see
+			for a in an().all:
+				print("ANIMAL %d %s %s on spit %s with %d parts" % [a.id, a.kind, a.global_position.snappedf(0.001), a.seat_on != null, a.left_on()])
+			for it in main.kitchen.items:
+				if it is Limb:
+					var b: Array = it.by_crust()
+					print("LIMB %d %s of %d at %.3f %.3f %.3f done %.3f brown %.3f says %.3f ml %.1f on %d held %s" % [it.id, it.kind, it.root, it.global_position.x, it.global_position.y, it.global_position.z, b[0], b[1], Morsels.at(main.kitchen).of(it).done, it.volume() * 1e6, it.on_body.id if it.on_body else -1, not it.holders.is_empty()])
+		"blade":                                             # blade S: how it goes with the cleaver, for so long
+			var t := 0.0
+			var f := main.kitchen.flat
+			while t < float(w[1]):
+				var j = f._job
+				if j and "_high" in j:
+					print("MARK %.2f %s state %d high %.3f top %.3f floor %.3f prey %s joint %s owes %s here %s dull %s made %d at %.3v want %.3v aim %.3v c %.3v on %s" % [t, j._food.kind, j._state, j._high, j._top, j._floor, j._prey().map(func(x: Food) -> String: return x.kind), j.get("_joint"), j._owes, j._here(), j._dull != Vector3.INF, main.kitchen.get_node("Cuts").made, j._at, j._want, j._aim, j._food.global_transform * j._food.heart(), j._food.on_body != null])
+				await get_tree().create_timer(0.1).timeout
+				t += 0.1
 		"ask":
 			for a in an().all:
 				for l in a.limbs:

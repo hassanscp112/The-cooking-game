@@ -8,6 +8,8 @@ const DICED := preload("res://animals/limb_diced.gdshader")
 
 var crust: Crust
 var net: Crust.Spots
+var homing := 0.0                            # so many seconds more it is on its way through the air to
+var goes_to := Vector3.ZERO
 var had := 0.0                               # so done it was when it came off. What it got since then it got all over, see set_cooked()
 
 
@@ -48,6 +50,32 @@ func set_cooked(much: float) -> void:
 		super(maxf(1.0, much) if much > 1.0 else 0.0)
 	else:
 		super(much if much > 1.0 else (much - had) / maxf(0.05, 1.0 - had))
+
+
+## the blade is through: nothing pins it any more
+func let_go() -> void:
+	_still_until = 0
+	_pinned = false
+	freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	settle()
+
+
+## a leg on an animal that is laid down flies nowhere: no hand shall catch it
+func pace() -> Vector3:
+	return Vector3.ZERO if on_body or homing > 0.0 else super.pace()
+
+
+## one step of a leap to somewhere that nothing on the way can spoil
+func home_in(dt: float) -> void:
+	homing -= dt
+	if homing < 0.03 or not mine() or holders:
+		homing = 0.0
+		linear_velocity *= 0.1
+		settle()
+		return
+	freeze = false
+	collision_mask = 0
+	linear_velocity = (goes_to - global_position) / homing + Vector3.UP * 4.9 * homing
 
 
 func set_fire(much: float) -> void:
