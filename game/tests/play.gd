@@ -312,6 +312,12 @@ func _do(c: String) -> void:
 			it.empty_out()
 			it.global_transform = Transform3D(Basis(it.global_basis.get_rotation_quaternion()), Vector3(float(w[2]), float(w[3]), float(w[4])))
 			it.reset_physics_interpolation()
+		"guest":                                            # a traveler comes; nobody else does
+			main.kitchen.get_node("Guests").coming = false
+			main.kitchen.get_node("Guests").call_one()
+		"guests":                                           # where they are and what they do
+			for t: Traveler in main.kitchen.get_node("Guests").who.values():
+				print("GUEST ", t.state, " ", t.global_position.snappedf(0.01), " face ", t.face.shown)
 		"tea":                                              # what is steeping, and what is in every vessel of the tea corner
 			var l: Liquids = main.kitchen.get_node("Liquids")
 			var t: Node = main.kitchen.get_node("Tea")
