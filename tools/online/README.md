@@ -1,17 +1,19 @@
 # Playing with friends far away
 
-A kitchen has two doors, open at the same time (`game/core/net.gd`, `doors.gd`, `far.gd`):
+A kitchen has three doors, open at the same time (`game/core/net.gd`, `doors.gd`, `far.gd`, `pals.gd`):
 
 - **Same Wi-Fi**, as before. It opens at once and needs no internet.
 - **Internet**, through Epic Online Services (free). A few seconds after Start the kitchen has a code of six digits.
   Friends type it, on PC or phone. Nobody needs an account: every device signs in by itself as a guest.
+- **Steam**, PC only, while Steam is running. Nobody types anything: friends see the kitchen in their list, get an
+  invitation on their slate, or press "Join game" in Steam. Everybody needs an own Steam account.
 
 Godot sees one network with the host as number 1, so the kitchen doesn't know which way a friend came.
-Without the add-on, the keys or the internet the second door stays shut and everything else works.
+Without the add-on, the keys, the internet or Steam the other doors stay shut and everything else works.
 
 ## Before a build
 
-    tools/online/get.sh                      # the add-on (EOSG 3.1.0, about 85 MB) and the keys
+    tools/online/get.sh                      # Epic's add-on (EOSG 3.1.0), the Windows engine with Steam in it, the keys
     godot --headless --path game --import    # twice: the first time may crash after its work is done
 
 Neither goes into the repository. The keys lie in the project's files, `build/epic-keys.cfg`:
@@ -29,8 +31,17 @@ game, as in every game with Epic's service, so that policy is what keeps them ha
 
 The export says "Online play is in this build", or warns "NO ONLINE PLAY in this build".
 
-**Windows:** three files now lie next to the exe and have to travel with it: `EOSSDK-Win64-Shipping.dll`,
-`libeosg.windows.template_release.x86_64.dll`, `xaudio2_9redist.dll`. Without them the game still runs, over Wi-Fi only.
+**Windows:** five files now lie next to the exe and have to travel with it:
+
+- `steam_api64.dll`. **Without it the exe does not start at all.**
+- `steam_appid.txt`, with Valve's free test number 480 ("Spacewar"; Steam shows friends that name). A game that is on Steam
+  has a number of its own (`APP` in `core/pals.gd`) and leaves this file out.
+- `EOSSDK-Win64-Shipping.dll`, `libeosg.windows.template_release.x86_64.dll`, `xaudio2_9redist.dll`, for the code.
+
+Steam comes as Godot 4.8 with GodotSteam 4.24 built in (from its makers' releases on GitHub), not as an add-on, so the
+phone build has nothing of it. `addons/online_parts/steam.gd` hands it to the Windows export; the preset stays as it is.
+It has a class named `Steam`, so the game can't have one: the pots' steam is called `Wisps`.
+GodotSteam is MIT; `steam_api64.dll` is Valve's, under the terms of the Steamworks SDK. To be settled before a release.
 
 **Android:** the add-on needs Godot's Gradle build and turns it on by itself. Once per machine:
 
@@ -48,5 +59,9 @@ Signing is the same as before. `fit.py` changes one place in the add-on, which d
 ## Test
 
     tests/far_two.sh           # three players on a pretended internet that is late, shuffles and loses packets
+
+    tests/steam_two.sh         # three players on a pretended Steam (tests/steam_stand_in.gd): together, cut, wrong
+
+Steam itself can't be tried on one PC: two copies are the same account. It takes two PCs with two accounts that are friends.
 
 Two copies on one computer are the same guest for Epic and can't join each other with the code. Use two devices.

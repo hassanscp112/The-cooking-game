@@ -9,6 +9,7 @@ var _steps: Array[EditorExportPlugin] = []
 
 func _enter_tree() -> void:
 	_steps.append(preload("res://addons/online_parts/keys.gd").new())
+	_steps.append(preload("res://addons/online_parts/steam.gd").new())
 	if ResourceLoader.exists(EPIC + "android_export_plugin.gd"):
 		_steps.append(load(EPIC + "android_export_plugin.gd").new())
 	for s in _steps:
