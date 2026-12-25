@@ -6,6 +6,7 @@ const MODEL := "res://evening/art/evening.glb"
 const DOTS := Vector2i(256, 180)
 const STAYS := 4.5                                           # seconds a new answer shows itself
 const GIFT := -10                                            # what they brought has numbers too: -10, -11
+const BACK := Vector3(0, 0.47, 0.88)                         # which way its blank side looks
 const AWAY := 1.5                                            # and a slip that is done with flies in the wind
 
 var kitchen: Kitchen
@@ -45,9 +46,13 @@ func paper(n: int) -> MeshInstance3D:
 	var back := Paint.part(MODEL, "Blank")
 	back.material_override = Paint.mat("res://evening/art/paper.png", 0.0, Color(0.93, 0.90, 0.86))
 	front.add_child(back)
+	front.visibility_range_end = 9.0
+	back.visibility_range_end = 9.0
+	front.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # every lantern would draw it once more
+	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(front)
 	front.visible = false
-	_slips[n] = {node = front, mat = m, away = 0.0}
+	_slips[n] = {node = front, back = back, mat = m, away = 0.0}
 	_write(n)
 	return front
 
@@ -141,12 +146,15 @@ func _next() -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	var eye := get_viewport().get_camera_3d()
 	for n: int in _slips.keys():                             # the wind takes what nobody needs any more
 		var s: Dictionary = _slips[n]
 		if s.has("part"):
 			s.part = minf(1.0, s.part + dt / 1.3)
-		if s.away == 0.0:
+		if s.away == 0.0:                                    # while it stands there, one mostly sees one side of it: that is all a phone has to draw
+			s.back.visible = not has(n) or eye == null or s.node.get_parent() != self or BACK.dot(s.node.to_local(eye.global_position) - Vector3(0, 0.113, 0)) > 0.0
 			continue
+		s.back.visible = true
 		s.away += dt / AWAY
 		var p: Node3D = s.node
 		var w := smoothstep(0.0, 0.4, s.away)
@@ -163,10 +171,16 @@ func _process(dt: float) -> void:
 	_show(dt)
 
 
+## the slate with the menu is held up: no paper in front of it
+func _menu() -> bool:
+	var m := kitchen.view.get_parent() as Main if kitchen.view else null
+	return m != null and m.hud.board.open()
+
+
 ## whose slip you look at, by the slip itself or by its traveler; else the newest answer; else nobody's
 func _look() -> int:
 	var c := kitchen.my_cook()
-	if c == null or hidden:
+	if c == null or hidden or _menu():
 		return -1
 	var f := kitchen.flat
 	var a := c.camera.global_position

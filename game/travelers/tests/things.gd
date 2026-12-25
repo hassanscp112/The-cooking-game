@@ -60,6 +60,16 @@ class Plate extends Thing:
 		h.scale = Vector3.ONE * maxf(0.001, pow(1.0 - share, 0.4))
 
 
+## a real plate for whatever another part puts on it: empty from the start
+class FlatPlate extends Thing:
+	func _dress() -> void:
+		card = {mass = 0.5, sound = "clay", solid = [{wall = [[0.060, 0.004], [0.115, 0.020]], thick = 0.006, floor = 0.006}], grips = [{rim = 0.11, y = 0.015}], eaten = {how = "scoop", high = 0.030, wide = 0.110}}
+		super()
+
+	func _look() -> void:
+		skin.mesh = Things.turned([[0.0, 0.0], [0.06, 0.0], [0.115, 0.018], [0.112, 0.021], [0.06, 0.006], [0.0, 0.006]], Color(0.50, 0.33, 0.24))
+
+
 class Skewer extends Thing:
 	func _dress() -> void:
 		card = {mass = 0.2, sound = "soft", solid = [{box = Vector3(0, 0.012, 0), half = Vector3(0.015, 0.012, 0.12)}], grips = [{bar = Vector3(0, 0.012, 0.05), to = Vector3(0, 0.012, 0.0), r = 0.012, back = Vector3(0, 1, 0), diag = 0.0}], eaten = {how = "bite"}}
@@ -151,10 +161,36 @@ class Till extends Node3D:
 
 
 static func add(k: Kitchen, kind: String, at: Vector3) -> Item:
-	var it: Item = {glass = Glass, tray = Tray, plate = Plate, skewer = Skewer}[kind].new()
+	var it: Item = {glass = Glass, tray = Tray, plate = Plate, dish = FlatPlate, skewer = Skewer}[kind].new()
 	it.setup(kind, k.new_id(), Transform3D(Basis(), at), k)
 	k.add_item(it)
 	return it
+
+
+## rice or dolma in a bowl or on a flat plate, stands in for game/dolma/: not things of their own, only this part knows of them
+class Rolls extends Node:
+	var on := {}                             # a thing's number -> how many
+	var least := {}
+	var fetched := 0
+
+	func eats(thing: Item) -> Dictionary:
+		if on.get(thing.id, 0) == 0:
+			return {}
+		return {what = "dolma", how = "pot", heat = 60.0, bites = [Morsel.new().bite("carrot", 30.0 * on[thing.id], 3.0, 0.0)]}
+
+	func eaten_from(thing: Item, share: float) -> void:
+		if on.has(thing.id):
+			least[thing.id] = share
+			if share > 0.99:
+				on[thing.id] = 0
+
+	func handful(thing: Item) -> Node3D:
+		if not on.has(thing.id):
+			return null
+		fetched += 1
+		var m := MeshInstance3D.new()
+		m.mesh = Things.stick(0.06, 0.010, 0.010, Color(0.22, 0.26, 0.12))
+		return m
 
 
 ## the camp fire of game/fire/, as long as that isn't here
