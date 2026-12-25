@@ -76,7 +76,7 @@ void chip(inout vec3 v, inout vec3 n, mat4 model, int r) {
 		vec3 goal = vec3(cos(a) * w, off.y * 0.25, sin(a) * w);
 		vec3 mid = (model * vec4(core, 1.0)).xyz;
 		vec2 p = mid.xz + goal.xz - wall.xy;
-		float most = max(wall.z - 0.006, 0.001);
+		float most = max(wall.z - heart[r].w - 0.002, 0.001);
 		p *= min(1.0, most / max(length(p), 0.0001)) * (length(p) > most ? 0.75 + 0.25 * k : 1.0);
 		goal.xz = p + wall.xy - mid.xz;
 		goal.y += wall.w * 0.0022 * sin(TIME * (1.3 + k) + k * 50.0);
