@@ -3,10 +3,11 @@ extends "res://tests/play.gd"
 ##   point X Y [S]          the mouse goes there, 0..1 of the window        press / release / tap X Y
 ##   word WORD              the mouse goes to that word in the soup          key NAME     up, down, left, right, accept, cancel
 ##   type 482913            on the keyboard; enter
-##   saved DAY COINS        there is a cart to go on with                    saved          there is none
+##   saved DAY COINS [KIND SEAT ...]     there is a cart to go on with, and these sit there           saved          there is none
+##   old DAY COINS          there is an old cart too, say it before `saved`
 ##   nobody / sit KIND SEAT FACE     who sits by the fire                     glass 0/1    without or with words and buttons
 ##   board PAGE             that page of the slate                          set NAME VALUE     a setting
-##   pages N                N dishes in the notebook            book    take it down
+##   pages N                N dishes in the notebook, before `saved` they are in the save            book    take it down
 ##   loved I                one more: somebody loved dish I
 ##   hint WAY               the small moving picture for that movement (down, side, out, fro, round)
 ##   film                   first of all, with --write-movie FILE.avi --fixed-fps 30
@@ -107,18 +108,39 @@ func _do(c: String) -> void:
 			top.add_child(hand)
 			add_child(top)
 			get_tree().process_frame.connect(hand.queue_redraw)
+		"old":
+			Saved.dir = "user://pictures/"
+			Saved.write({game = "", cart = {day = int(w[1]), coins = int(w[2])}, whole = {}})
+			Saved.start_new()
+			await get_tree().create_timer(1.1).timeout           # they are told apart by the second
 		"saved":
 			Saved.dir = "user://pictures/"
 			for f: String in DirAccess.get_files_at(Saved.dir):
 				DirAccess.remove_absolute(Saved.dir + f)
 			if w.size() > 1:
-				Saved.write({game = "", cart = {day = int(w[1]), coins = int(w[2])}, whole = {}})
+				var e: Evening = main.kitchen.get_node("Evening")
+				var g: Guests = main.kitchen.get_node("Guests")
+				var whole: Dictionary = e._fresh.duplicate(true)
+				whole.parts.Guests.who = []
+				for i in range(3, w.size(), 2):
+					var s := int(w[i + 1])
+					whole.parts.Guests.who.append([900 + i, s, "waiting", g.seats[s].at, g.seats[s].face, true, "waiting", false, {}, w[i], [], 0.0])
+				Saved.write({game = Saved.game(), cart = {day = int(w[1]), coins = int(w[2]), hour = 15.0, pages = e.pages}, whole = whole})
+				for n: int in g.who.keys():
+					g._on_gone(n)
+				main.menu.open()
 		"pages":
-			Notebook.stand_in = load("res://tests/book_pages.gd").new(int(w[1]))
-			if main.kitchen.has_node("Notebook"):
-				main.kitchen.get_node("Notebook")._listen()
+			var e: Evening = main.kitchen.get_node("Evening")
+			e.pages = load("res://tests/book_pages.gd").new(int(w[1])).pages
+			e.pages_changed.emit()
 		"loved":
-			Notebook.stand_in.add(int(w[1]))
+			var e: Evening = main.kitchen.get_node("Evening")
+			var p: Dictionary = load("res://tests/book_pages.gd").new(int(w[1]) + 1).pages[-1]
+			for t: Traveler in main.kitchen.get_node("Guests").who.values():
+				if t.kind == p.by:
+					t.face.say("delighted")
+			await get_tree().create_timer(0.8).timeout
+			e._into_book(p)
 		"book":
 			main.hud.show_book()
 		"nobody":

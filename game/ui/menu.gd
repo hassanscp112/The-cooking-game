@@ -23,13 +23,24 @@ func words() -> Array[String]:
 ## after COOK, if there is a cart one can go on with
 func _which_cart() -> void:
 	_keys = _keys and title.over != ""
-	title.turn_over(["GO ON", "NEW CART", "BACK"] as Array[String])
+	var list: Array[String] = ["GO ON", "NEW CART", "BACK"]
+	if Saved.old():
+		list.insert(2, "OLD CARTS")
+	title.turn_over(list)
 	hud.cart(Saved.about())
 
 
 func _first_words() -> void:
 	title.turn_over(words())
 	hud.cart({})
+
+
+## one of the old carts comes back, and today's is laid aside
+func take(file: String) -> void:
+	if not _busy and title.on and Saved.take_back(file):
+		_busy = true
+		hud.cart({})
+		start.emit()
 
 
 func open() -> void:
@@ -134,6 +145,8 @@ func choose(w: String) -> void:
 				Saved.go_on()
 			await get_tree().create_timer(0.30).timeout
 			start.emit()
+		"OLD CARTS":
+			hud.board.show_page("carts", title.cam)
 		"JOIN":
 			hud.board.show_page("join", title.cam)
 		"SETTINGS":

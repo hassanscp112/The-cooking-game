@@ -8,7 +8,7 @@ const EYE := Vector3(0.0, 1.30, 3.72)
 const LOOK := Vector3(0.0, 0.93, 4.30)
 const FOV := 74.0
 const SEATS := {1: ["lantern", "sleeper", "door"], 4: ["nest", "wanderer"]}      # who may sit where, so that both can be seen
-const MOODS := {"COOK": ["delighted", "delighted"], "GO ON": ["delighted", "delighted"], "NEW CART": ["unsure", "delighted"], "BACK": ["waiting", "unsure"], "JOIN": ["waiting", "delighted"], "SETTINGS": ["unsure", "waiting"], "QUIT": ["salty", "unsure"]}
+const MOODS := {"COOK": ["delighted", "delighted"], "GO ON": ["delighted", "delighted"], "NEW CART": ["unsure", "delighted"], "OLD CARTS": ["unsure", "waiting"], "BACK": ["waiting", "unsure"], "JOIN": ["waiting", "delighted"], "SETTINGS": ["unsure", "waiting"], "QUIT": ["salty", "unsure"]}
 const FLY := 1.25                        # seconds from the pot to the cook's eyes
 const STEP := 0.72                       # how much of the letters' own width they stand apart
 
@@ -218,7 +218,9 @@ func turning() -> bool:
 
 ## where each word swims: [middle, size of a letter, how strongly the line is bent round the pot]
 func _lines() -> Dictionary:
-	if "GO ON" in words:
+	if "OLD CARTS" in words:
+		return {"GO ON": [Vector2(-0.004, 0.126), 0.098, 0.0], "NEW CART": [Vector2(-0.004, 0.016), 0.066, 0.0], "OLD CARTS": [Vector2(-0.006, -0.080), 0.056, 0.0], "BACK": [Vector2(-0.020, -0.170), 0.049, 0.0]}
+	if "NEW CART" in words:
 		return {"GO ON": [Vector2(-0.004, 0.100), 0.116, 0.0], "NEW CART": [Vector2(-0.004, -0.044), 0.076, 0.0], "BACK": [Vector2(-0.020, -0.160), 0.058, 0.0]}
 	if "QUIT" in words:
 		return {"COOK": [Vector2(-0.004, 0.106), 0.122, 0.0], "JOIN": [Vector2(-0.122, -0.030), 0.078, 0.0], "QUIT": [Vector2(0.118, -0.030), 0.078, 0.0], "SETTINGS": [Vector2(-0.030, -0.166), 0.065, 0.30]}
@@ -512,7 +514,7 @@ func _react(dt: float) -> void:
 				t.see(other.global_position + Vector3(0, 0.95, 0) if other else cam.global_position)
 				t.lean = Vector3(0.05, 0, 0)
 				t.tilt = Vector3(0.02, 0, 0.10 * sin(_mood_t * 3.0))
-			"SETTINGS":
+			"SETTINGS", "OLD CARTS":
 				t.see(_in_world(_pointer))
 				t.lean = Vector3.ZERO
 				t.tilt = Vector3(0, 0, 0.28 if i == 0 else -0.28)

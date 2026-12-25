@@ -290,13 +290,37 @@ func _finger_and_stick() -> void:
 
 ## with the evening's own pages, as soon as it has them
 func _real() -> void:
+	some.pages_changed.disconnect(_hung()._changed)
 	Notebook.stand_in = null
 	Notebook.fresh.clear()
 	var e: Node = main.kitchen.get_node_or_null("Evening")
+	_hung()._listen()
 	if Notebook.source(main.kitchen) == null:
 		main.hud.show_book()
 		await wait(0.4)
 		check("no evening with pages: an empty book, no fault", _book() != null and _book().pages().is_empty())
 		await _key("cancel")
 		return
-	check("the evening's pages are the book's", Notebook.source(main.kitchen) == e)
+	check("the evening's pages are the book's", Notebook.source(main.kitchen) == e and e.pages.is_empty())
+	var dish := {what = "soup", asked = true, good = true, amount = 0.8, colour = Color(0.72, 0.33, 0.10), kinds = {carrot = 0.2, onion = 0.1, water = 0.5}}
+	var page: Dictionary = e._worth_a_page(dish, {asked = true, good = true}, "lantern")
+	if page.is_empty():                                      # what counts as a dish is for the evening to say, here it only has to be one
+		page = {key = Meal.key(dish), name = "Red Sunset", dish = dish, by = "lantern", day = 1}
+	e._into_book(page)
+	await wait(0.4)
+	check("a dish somebody loved: its page is on its way", _hung()._sheets.size() == 1 and Notebook.fresh.has(page.key))
+	await wait(2.4)
+	main.hud.show_book()
+	await wait(0.6)
+	check("it can be read", _book().here().get("name") == page.name, _book().here())
+	await _click("name")
+	await _type("Pot of Gold")
+	await _key("accept")
+	await _key("cancel")
+	await _key("cancel")
+	await wait(0.4)
+	check("its new name is in the evening's book", e.pages[0].name == "Pot of Gold", e.pages[0].name)
+	check("and will be saved", e.to_keep().pages[0].name == "Pot of Gold")
+	e.pages = []
+	e.pages_changed.emit()
+	check("a new cart, an empty book", _hung()._keys.is_empty() and Notebook.fresh.is_empty())
