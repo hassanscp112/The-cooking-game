@@ -8,7 +8,7 @@ varying vec3 n_;
 varying vec3 tint;
 
 void vertex() {
-	tint = COLOR.rgb * COLOR.rgb * (0.6 + 0.4 * COLOR.rgb);
+	tint = COLOR.rgb * COLOR.rgb * (0.6 + 0.4 * COLOR.rgb) * vec3(1.12, 0.94, 0.80);      // the lantern shines through it
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	n_ = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
