@@ -14,6 +14,7 @@ var _side := 0.0
 var _most := 0.0                 # how far back it was in this press
 var _fast := 0.0                 # how fast it comes forward, radians a second
 var _best := 0.0
+var _hard := 0.0                 # 0..1 the throw, at least
 var _swing := 0.0                # seconds of the throw that are left
 var _to := Vector3.INF           # where the hood is meant to go
 var _look := Vector3.ZERO
@@ -30,7 +31,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if rod == null or rod.fishing == null or rod.fishing.shoal == null:
 		return null
 	match rod.state:
-		FishingRod.AIR: _title = "cast" if _water_ahead() != Vector3.INF else "swing"
+		FishingRod.AIR: _title = "cast" if water_ahead(rod) != Vector3.INF else "swing"
 		FishingRod.UP:
 			_title = "swing"
 			_drop = _drop_at(hit)
@@ -56,18 +57,25 @@ var _drop := []
 
 
 ## where one looks on the water, or INF
-func _water_ahead() -> Vector3:
+func water_ahead(with: FishingRod) -> Vector3:
 	var c := f.cook
 	var n := c.camera.project_ray_normal(f.at)
 	var far := 5.5
 	if n.y < -0.02:
-		far = clampf((rod.fishing.level - c.head.y) / n.y, 3.0, 7.5)
+		far = clampf((with.fishing.level - c.head.y) / n.y, 3.0, 7.5)
 	var flat := Vector3(n.x, 0, n.z).normalized()
 	for d: float in [far, 4.0, 5.0, 3.2, 6.0, 7.0]:
 		var p := Vector3(c.place.x, 0, c.place.y) + flat * d
-		if rod.fishing.water_at(p) > -INF:
-			return Vector3(p.x, rod.fishing.level, p.z)
+		if with.fishing.water_at(p) > -INF:
+			return Vector3(p.x, with.fishing.level, p.z)
 	return Vector3.INF
+
+
+## one has to look around with a rod in the hands too: only a fish on the line takes the whole finger
+func glass() -> String:
+	if rod == null or rod.state == FishingRod.FISH:
+		return "hand"
+	return "pull" if rod.state == FishingRod.WATER or rod.state == FishingRod.AIR and water_ahead(rod) != Vector3.INF else "look"
 
 
 func hover(dt: float) -> Variant:
@@ -103,24 +111,23 @@ func begin(_on: Item, _at: Vector3) -> void:
 	_most = _up
 	_fast = 0.0
 	_best = 0.0
-	_to = _water_ahead() if rod.state == FishingRod.AIR else Vector3.INF
+	_to = water_ahead(rod) if rod.state == FishingRod.AIR else Vector3.INF
 	var n := f.cook.camera.project_ray_normal(f.at)
 	_dir = Vector3(n.x, 0, n.z).normalized()
 	_look = _to if _to != Vector3.INF else f.cook.head + n * 4.0
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
-	var was := _up
 	rod.pulled = true
 	_up = clampf(_up + drag.y * 3.0, 0.02, BACK)
 	_side = clampf(_side + drag.x * 1.9, -LEANS, LEANS)
 	_most = maxf(_most, _up)
-	_fast = lerpf(_fast, (was - _up) / maxf(dt, 0.001), 1.0 - exp(-22.0 * dt))
+	_fast = lerpf(_fast, -drag.y * 3.0 / maxf(dt, 0.001), 1.0 - exp(-30.0 * dt))
 	_best = maxf(_best, _fast)
 	if _swing > 0.0:
 		_throwing(dt)
 	elif rod.state == FishingRod.AIR and _to != Vector3.INF and _most > 1.15 and _best > 2.2 and _up < _most - 0.35:
-		_start_throw(clampf((_best - 2.2) / 9.0, 0.0, 1.0))
+		_start_throw(0.0)
 	match rod.state:
 		FishingRod.WATER: _look = _look.lerp(rod.line.end, 1.0 - exp(-4.0 * dt))
 		FishingRod.FISH:                                     # never straight down between your feet: the last pull goes upwards
@@ -139,6 +146,13 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 
 
 func _start_throw(hard: float) -> void:
+	_hard = hard
+	_swing = 0.55
+	_most = 0.0
+
+
+## how hard the flick was says how far it flies
+func _aim(hard: float) -> void:
 	var far := lerpf(3.4, 7.4, hard)
 	var from := Vector3(f.cook.place.x, 0, f.cook.place.y)
 	for d: float in [far, far - 0.6, far + 0.6, far - 1.2, far + 1.2, far - 2.0, far + 2.0]:
@@ -146,8 +160,6 @@ func _start_throw(hard: float) -> void:
 		_to = Vector3(p.x, rod.fishing.level, p.z)
 		if rod.fishing.water_at(_to) > -INF:
 			break
-	_swing = 0.55
-	_most = 0.0
 
 
 ## the rod comes forward by itself now, and the hood leaves when the tip is on its way
@@ -156,6 +168,7 @@ func _throwing(dt: float) -> void:
 	_up = move_toward(_up, 0.22, dt * 9.0)
 	var now := asin(clampf(-rod.global_basis.z.y, -1.0, 1.0))
 	if rod.state == FishingRod.AIR and (now < 1.0 and rod.global_basis.y.y > 0.0 or _swing <= 0.0):
+		_aim(maxf(_hard, clampf((_best - 3.0) / 13.0, 0.0, 1.0)))
 		rod.cast(_to)
 
 

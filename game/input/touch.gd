@@ -46,10 +46,23 @@ func _unhandled_input(e: InputEvent) -> void:
 			hud.stick(flat.walk * (1.35 if flat.sprint else 1.0))
 		elif e.index == _look and flat.working():                     # a second finger turns the tool
 			flat.turn += e.relative.x / view.size.y * TURN
+		elif e.index == _look and _hand < 0 and _pulls(e.position):   # the rod in the hand: back over the shoulder with it
+			_hand = _look
+			_look = -1
+			_at = e.position
+			flat.by_finger = true
+			flat.grip = true
 		elif e.index == _look:
 			_far += e.relative.length() / view.size.y
 			if _far > STILL:
 				flat.look += e.relative / view.size.y * TURN * Settings.turn()
+
+
+func _pulls(to: Vector2) -> bool:
+	if _far > STILL * 3.0 or flat.state != FlatHands.CARRY or flat._job == null or flat._job.glass() != "pull":
+		return false
+	var d := (to - _from) / view.size.y
+	return d.y > STILL and d.y > absf(d.x) * 1.5
 
 
 func _down(i: int, p: Vector2) -> void:
@@ -71,7 +84,7 @@ func _down(i: int, p: Vector2) -> void:
 		flat._see()
 		# a thing, or the pot that fits what you hold: the finger is the hand
 		_mate = flat.job == "shove"
-		if (not full and flat.job != "" and not _mate) or (full and (flat.job in ["pour", "stir"] or flat._job)):
+		if (not full and flat.job != "" and not _mate) or (full and (flat.job in ["pour", "stir"] or flat._job and flat._job.glass() == "hand")):
 			_hand = i
 			_at = p
 			_new = true

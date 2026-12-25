@@ -29,6 +29,12 @@ func hover(_dt: float) -> Variant:
 	return null
 
 
+## What a finger does that comes down on the glass with this in the hand. "hand": the work begins at once.
+## "look": it looks around as if you held nothing; held still for a moment it works too. "pull": the same, but a pull downwards begins the work
+func glass() -> String:
+	return "hand"
+
+
 ## true: it takes you to it by itself, so it may be further away than your arm is long
 func walks() -> bool:
 	return false
