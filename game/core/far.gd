@@ -12,10 +12,11 @@ signal sign_down                   # Epic took the sign away or lost sight of th
 const ADDON := "res://addons/epic-online-services-godot/"
 const KEYS := "res://online/keys.cfg"
 const WANTED: Array[String] = ["product_id", "sandbox_id", "deployment_id", "client_id", "client_secret"]
-const HELPERS := {"EOSGRuntime": "runtime.gd", "HPlatform": "heos/hplatform.gd", "HAuth": "heos/hauth.gd", "HLobbies": "heos/hlobbies.gd"}
+const HELPERS := {"EOSGRuntime": "runtime.gd", "HPlatform": "heos/hplatform.gd", "HAuth": "heos/hauth.gd", "HLobbies": "heos/hlobbies.gd", "HP2P": "heos/hp2p.gd"}
 const SOCKET := "Kitchen"
 const SIGN := "kitchen"            # what all signs of this game have in common
 const DISABLE_OVERLAY := 2
+const WAITING_ROOM := 32 * 1024 * 1024     # bytes that may wait on a slow line. Epic's own 5 MB overflow, and what doesn't fit is lost
 
 const NO_NET := "No internet. Same Wi-Fi still works."
 const NO_KITCHEN := "No kitchen has that code."
@@ -82,6 +83,7 @@ func _sign_in(title: String) -> bool:
 		platform.task_network_timeout_seconds = 10.0
 		if not await platform.setup_eos_async(c):
 			return false
+		_helper("HP2P").set_packet_queue_size(WAITING_ROOM, WAITING_ROOM)
 	var auth := _helper("HAuth")
 	if auth.is_logged_in():
 		return true

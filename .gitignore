@@ -11,6 +11,6 @@ game/build/
 game/android/
 *.keystore
 
-# Epic's add-on and the game's keys: fetched by tools/online/get.sh, never in here
+# Epic's add-on, the engine with Steam and the game's keys: fetched by tools/online/get.sh, never in here
 game/addons/epic-online-services-godot/
 game/online/
