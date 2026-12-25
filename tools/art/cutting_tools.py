@@ -1,5 +1,6 @@
-"""The cleaver and the wooden rest the cutting tools lie on, painted on the kit's picture (game/assets/cart/kit.png) -> game/tools/tools.glb
-   python tools/art/cutting_tools.py
+"""The cleaver and the wooden rest the cutting tools lie on, painted on the kit's picture (game/assets/cart/kit.png), and the cook's knife with a
+picture of its own (game/tools/knife.png, from photo scans) -> game/tools/tools.glb
+   python tools/art/cutting_tools.py SCANS_DIR
 Handle along +Z, blade towards -Z, its edge down (-Y), like the kitchen knife. The rest: zero is the middle of its foot on the table,
 -Z is the cook's side."""
 import math
@@ -190,8 +191,119 @@ def rest():
     return s
 
 
+# ------------------------------------------------------------ the cook's knife: the blade of the cart's kit, on a new handle
+SHEET = (256, 128)
+SCANS = sys.argv[1] if len(sys.argv) > 1 else '/mnt/project-files/cc0/scans'
+Z0, Z1, Y0, Y1 = -.300, -.058, .0365, -.0425                                    # what the upper half of the picture shows of the blade
+step = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+hexc = lambda h: np.array([int(h[k:k + 2], 16) for k in (1, 3, 5)], float)
+mix = lambda a, b, t: a + (b - a) * t[..., None]
+
+
+def kit_part(name):
+    import json
+    import struct
+    d = open(os.path.join(HERE, '../../game/assets/cart/kit.glb'), 'rb').read()
+    n = struct.unpack('<I', d[12:16])[0]
+    j, b = json.loads(d[20:20 + n]), d[28 + n:]
+
+    def get(i):
+        a = j['accessors'][i]
+        w = j['bufferViews'][a['bufferView']]
+        k = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3}[a['type']]
+        t = {5126: np.float32, 5123: np.uint16, 5125: np.uint32}[a['componentType']]
+        return np.frombuffer(b, t, a['count'] * k, w.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, k)
+    q = [m for m in j['meshes'] if m['name'] == name][0]['primitives'][0]
+    return get(q['attributes']['POSITION']).astype(float), get(q['attributes']['NORMAL']).astype(float), get(q['indices']).reshape(-1, 3)
+
+
+def scan(name, w, h, box=(0, 0, 1, 1)):
+    from PIL import Image
+    c = Image.open(os.path.join(SCANS, name, 'colour.jpg')).convert('RGB')
+    c = c.crop([int(q * k) for q, k in zip(box, (c.width, c.height) * 2)]).resize((w, h), Image.LANCZOS)
+    return np.asarray(c, float)
+
+
+def flat(c, wide):
+    """only its marks, 1 on average: without the big light and dark patches"""
+    from scipy import ndimage
+    g = c.mean(-1)
+    g = g / ndimage.gaussian_filter(g, wide, mode='reflect')
+    return (g - g.mean()) / g.std()
+
+
+def knife():
+    from PIL import Image
+    from scipy import ndimage
+    v, n, t = kit_part('Kitchen_Knife')
+    blade = t[(np.abs(v[t][:, :, 0]).max(1) < .0026) & (v[t][:, :, 2].max(1) < -.0610)]
+    s = Shape()
+    side = lambda y, z: ((z - Z0) / (Z1 - Z0) * 1024, (Y0 - y) / (Y0 - Y1) * 512)
+    for f in blade:
+        s.t.append(tuple(range(len(s.v), len(s.v) + 3)))
+        for k in f:
+            s.v.append(v[k])
+            s.n.append(n[k])
+            s.u.append(side(v[k][1], v[k][2]))
+    # the handle: a collar of iron, wood that swells in the middle and at its end, two rivets. It drops a little towards its end
+    at = len(s.v)
+    wood = lambda a, z: ((z + .052) / .144 * 640, 512 + 512 * (.03 + .94 * abs((a * 2 + .5) % 2 - 1)))
+    iron = lambda a, z: (680 + 250 * (a % 1), 560 + 3200 * (z + .066))
+    lathe(s, .0066, [(-.0640, .0080), (-.0640, .0130), (-.0625, .0138), (-.0520, .0140), (-.0508, .0128)], iron, wide=.80)
+    lathe(s, .0066, [(-.0508, .0124), (-.0360, .0129), (-.0080, .0141), (.0220, .0132), (.0500, .0130), (.0710, .0150), (.0800, .0150), (.0862, .0118), (.0880, .0060), (.0882, .0)], wood, wide=.80)
+    for z, r in ((-.0270, .0137), (.0360, .0131)):
+        for x in (-1, 1):
+            c = np.array((x * (r * .9239 * .80 + .0006), .0066, z))
+            ring = [c + (0, .0031 * math.cos(a), .0031 * math.sin(a)) for a in np.arange(8) * math.tau / 8]
+            s.face(ring, [(976 + 34 * math.cos(a), 580 + 68 * math.sin(a)) for a in np.arange(8) * math.tau / 8], (x, 0, 0))
+    for k in range(at, len(s.v)):
+        s.v[k] = s.v[k] - np.array((0, .036 * (s.v[k][2] + .058), 0))
+
+    # its picture. Above: the blade from the side, tip left. Below: the handle, tip left, once round it from the belly over the side to the back
+    W, H = SHEET
+    z, y = np.meshgrid(Z0 + (np.arange(W) + .5) / W * (Z1 - Z0), Y0 + (np.arange(64) + .5) / 64 * (Y1 - Y0))
+    low = {}
+    for k in np.unique(blade):
+        if abs(v[k][0]) < .0002 and v[k][2] > -.29:
+            low[round(v[k][2], 4)] = v[k][1]
+    q = np.array(sorted(low.items()))
+    edge = np.interp(z, q[:, 0], q[:, 1])
+    back = np.interp(z, [-.297, -.262, -.226, -.160, -.061], [.021, .029, .0342, .0315, .0275])
+    m = flat(scan('iron_worn-dark', W, 64, (0, .1, 1, .5)), 9)
+    rust = scan('iron_rust-heavy', W, 64, (.05, .30, .95, .75)).mean(-1)
+    rust = ndimage.gaussian_filter((rust - rust.mean()) / rust.std(), .7)
+    lines = ndimage.gaussian_filter(np.random.default_rng(4).random((64, W)), (.45, 14), mode='wrap')      # whetstone and years, along the blade
+    lines = (lines - lines.mean()) / lines.std()
+    c = mix(hexc('#6f7474') * np.ones((64, W, 3)), hexc('#a3a7a4'), np.clip(.45 + .17 * lines + .10 * m, 0, 1))
+    skin = step(.013, .003, back - y + .0030 * rust + .0016 * m)                      # what the smith's fire left along the back
+    c = mix(c, mix(hexc('#2c2b2c') * np.ones((64, W, 3)), hexc('#4c4643'), np.clip(.4 + .3 * m, 0, 1)), skin * .90)
+    c = mix(c, hexc('#6d4630'), step(-.9, -1.9, rust) * step(-.150, -.066, z) * .55)     # a little rust near the handle, where nobody wipes
+    c = mix(c, hexc('#565957'), step(.0112, .0098, y - edge) * step(.0078, .0094, y - edge) * .55)
+    c = mix(c, hexc('#cdd0cb'), step(.0100, .0070, y - edge) * (.62 + .12 * np.clip(lines, -1, 1)))      # the ground edge
+    top = c * .92
+    m = 160
+    g = scan('wood_oiled-worn-table', m, 64, (.05, .05, .95, .41))
+    d = flat(scan('wood_oiled-dark', m, 64, (0, .2, .9, .56)), 8)
+    lum = flat(g, 14)
+    w = mix(mix(hexc('#2e1a0e') * np.ones((64, m, 3)), hexc('#7a4b28'), np.clip(.52 + .20 * lum + .22 * d, 0, 1)), hexc('#9a6a3c'), step(.6, 2.2, lum) * .35)
+    x, a = np.meshgrid((np.arange(m) + .5) / m, (np.arange(64) + .5) / 64)
+    w *= (1 - .55 * step(.10, 0, x) - .45 * step(.86, 1, x))[..., None]                 # dirt sits at both ends, the middle is worn by the hand
+    w = mix(w, hexc('#a77848'), np.exp(-((x - .50) / .22) ** 2) * step(.55, .95, a) * .30)
+    r = np.zeros((64, W - m, 3))
+    k = flat(scan('iron_worn-dark', W - m, 64, (.2, .5, .6, .8)), 7)
+    r[:] = mix(hexc('#2f2e30') * np.ones((64, W - m, 3)), hexc('#62605e'), np.clip(.42 + .24 * k, 0, 1))
+    yy, xx = np.meshgrid(np.arange(64) + .5, np.arange(W - m) + .5, indexing='ij')
+    far = np.hypot(xx - (976 / 4 - m), (yy - 580 / 8 + 64) * 1.0)
+    r = mix(r, hexc('#8d7a55'), step(8.5, 7.5, far))
+    r = mix(r, hexc('#c2ab78'), step(5.5, 2.0, np.hypot(xx - (976 / 4 - m) + 2, yy - 580 / 8 + 64 + 2)) * .7)
+    sheet = np.concatenate([top, np.concatenate([w, r], 1)], 0)
+    Image.fromarray(sheet.clip(0, 255).astype(np.uint8)).save(os.path.join(HERE, '../../game/tools/knife.png'))
+    return s
+
+
 g = Glb()
 g.j['materials'] = [dict(name='Kit')]
 cleaver().save(g, 'Cleaver')
 rest().save(g, 'Tool_Rest')
+knife().save(g, 'Cook_Knife')
 g.save(os.path.join(HERE, '../../game/tools/tools.glb'))
