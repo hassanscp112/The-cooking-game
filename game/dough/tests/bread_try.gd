@@ -2,7 +2,19 @@ extends "res://tests/play.gd"
 ## Plays the breads for the oven for pictures and films. More commands than tests/play.gd has:
 ##   oven HOT BURNS, ospot X Y Z [S]                     how hot it is, and a look at a place in it
 ##   raw X Z GRAMS LONG [DEGREES] [slant|leaf|long N]    dough in its shape on the table, risen
+##   loaves                                              the same in one line, for scripts with several players
+##   the name "big" means the heaviest of them
 ##   breads                                              how the breads are, one line each
+
+
+func thing(n: String) -> Item:
+	if n != "big":
+		return super(n)
+	var out: Item = null
+	for it in main.kitchen.items:
+		if (it is Loaf or it is ShapedDough) and (out == null or it.mass > out.mass):
+			out = it
+	return out
 
 
 func _do(c: String) -> void:
@@ -35,6 +47,14 @@ func _do(c: String) -> void:
 		"known":                                            # no more pictures about how to move
 			for n in ["take", "score", "put", "slice", "roll", "pull"]:
 				main.kitchen.flat.done[n] = true
+		"loaves":
+			var t: Dictionary = main.kitchen.get_node("Bakery").loaves.told()
+			for it in main.kitchen.items:
+				if it is ShapedDough:
+					t["slits %d" % it.id] = [it.slits.size(), snappedf(it.global_position.x, 0.01), snappedf(it.global_position.z, 0.01)]
+				elif it is Loaf:
+					t["slits %d" % it.id] = [it.made.slits.size()]
+			print("LOAVES ", JSON.stringify(t))
 		"breads":
 			for it in main.kitchen.items:
 				if it is Loaf or it is ShapedDough:
