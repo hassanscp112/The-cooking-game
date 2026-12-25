@@ -198,8 +198,11 @@ func can() -> Dictionary:
 			if pantry.has(kind):
 				foods[Larder.SAME.get(kind, kind)] = true
 	for it in kitchen.items:
-		if Foods.has(it.kind) or Larder.SAME.has(it.kind):
+		if Foods.has(it.kind) or Larder.has(it.kind) or it.kind == "egg":      # an egg in its shell isn't in the larder: only what is in it
 			foods[Larder.SAME.get(it.kind, it.kind)] = true
+	var soup := kitchen.get_node_or_null("Liquids") as Liquids
+	for k: String in soup.stocked() if soup else []:
+		foods[k] = true
 	var book := []                                           # what is in the notebook and can be cooked here today
 	for p: Dictionary in pages:
 		if p.dish.get("what", "soup") in makes and not (pantry and Array(Meal.foods(p.dish)).any(func(f: String) -> bool: return Pantry.lines().has(f) and not pantry.has(f))):

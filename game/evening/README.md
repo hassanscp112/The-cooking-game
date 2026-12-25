@@ -27,6 +27,8 @@ var gift := {id = "burger", price = 60, look = "Crate", say = "An iron plate. I 
 ```
 
 - `after = "pan"` or `after = ["pan", "manqal"]`: nobody brings it before the cart has those. `parts = ["Spit", "Shawarma"]` if it is more than the folder it stands in.
+- `foods = ["marinated_beef"]`: what lies in the pantry from then on. A new crate in the pantry has to come with somebody, or an empty cart never gets it; `rules.tscn` says which one was forgotten.
+- A new food that is meat, an egg, something green ... also belongs in `Judge.GROUPS`, or nobody who asks for meat counts it.
 - `id` is its word in the save: never change one that is out there. `look` is one of the bundles in `art/gifts.json`.
 - A piece of the kitchen that wants to be remembered with a new version of the game has `keep()` and `kept(what)`.
 - Things have fixed numbers here: 39600 the jar, 39601 to 39639 what comes out of crates, 39640 and 39641 the bundles.

@@ -88,6 +88,28 @@ func _faces() -> void:
 		for g: String in w.get("foods", []):
 			if not (Judge.GROUPS.has(g) or Larder.ALL.has(g)):
 				check("no such food", false, w)
+	var animals := Larder.ALL.keys().filter(func(k: String) -> bool: return ["beef", "lamb", "chicken", "patty", "sujuk"].any(func(a: String) -> bool: return a in k))
+	check("whatever they do to meat, it is meat", animals.all(func(k: String) -> bool: return Judge.share({kinds = {k: 1.0}}, "meat") == 1.0), animals)
+	check("and every egg an egg", Larder.ALL.keys().filter(func(k: String) -> bool: return "egg" in k and k != "eggplant").all(func(k: String) -> bool: return Judge.share({kinds = {k: 1.0}}, "egg") == 1.0))
+	var ran: Dictionary = Wishes.ALL.no_meat.want
+	check("a bone in the pot ran too, but it is no meat", Judge.misses({kinds = {carrot = 0.8, bone = 0.2}}, ran) != "" and Judge.misses({kinds = {carrot = 0.8, bone = 0.2}}, Wishes.ALL.meat.want) != "")
+	check("without it nothing ran", Judge.misses({kinds = {carrot = 0.8, onion = 0.2}}, ran) == "")
+	var missing := []
+	for g: Dictionary in Worth.gifts():
+		if Gifts.there(g):
+			for k: String in g.get("foods", []):
+				if not Pantry.lines().has(k):
+					missing.append([g.id, k])
+	check("the pantry knows what is in every sack", missing.is_empty(), missing)
+	var brought: Array = Pantry.MORNING.duplicate()
+	for g: Dictionary in Worth.gifts():
+		if Gifts.there(g):
+			brought.append_array(g.get("foods", []))
+	for k: String in brought.duplicate():
+		brought.append_array(Pantry.lines().get(k, {}).get("also", []))
+	var never := Pantry.lines().keys().filter(func(k: String) -> bool: return k not in brought)
+	check("and every food in the pantry is brought by somebody, one day", never.is_empty(), never)
+	print("       in no group: ", Larder.ALL.keys().filter(func(k: String) -> bool: return not Judge.GROUPS.values().any(func(g: Array) -> bool: return k in g)))
 	for k: String in Judge.BAD:
 		check("a line for %s" % k, Judge.BAD[k].size() > 0)
 
