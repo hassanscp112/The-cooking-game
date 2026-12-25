@@ -25,11 +25,11 @@ var coals := Coals.new()
 var slots := []                  # eight of {id, roll, goal, wait, again}: who lies there and how far it is turned round
 var _body := Trough.new()
 var _t := 0.0
+var _next := 0
 var _tell := 0.0
 var _turn_told := 0
 var _smoke := Steam.new()
 var _falling := []               # [Meat, speed, seconds since it landed]
-var _loud := 0.0
 
 
 ## the trough itself, for whoever points at it
@@ -82,7 +82,7 @@ func _bring() -> void:
 	for i in PLACES:
 		kitchen.make("skewer", FIRST + SKEWER + i, place_of(i))
 		_lay(FIRST + SKEWER + i, i, 0.0)
-	kitchen.make("fan", FIRST + FAN, Transform3D(Basis(Vector3.UP, 0.0) * Basis(Vector3.RIGHT, PI / 2 - 0.05), Vector3(1.60, 1.34, -0.555))).shelve(true)
+	kitchen.make("fan", FIRST + FAN, Transform3D(Basis(Vector3.UP, 0.0) * Basis(Vector3.RIGHT, PI / 2 - 0.05), Vector3(1.50, 1.36, -0.712))).shelve(true)
 	kitchen.make("charcoal", FIRST + CHARCOAL, t.call(1.60, -0.33, 20))
 	kitchen.make("brand", FIRST + BRAND, Brand.in_fire()).shelve(true)
 
@@ -246,10 +246,11 @@ func _process(dt: float) -> void:
 		return
 	coals.frame(dt)
 	_hold_skewers(dt)
-	_t += dt
-	if _t >= COOK_STEP:
-		_cook(minf(_t, 1.0))
-		_t = 0.0
+	_t = minf(_t + dt, COOK_STEP)
+	while _t >= COOK_STEP / PLACES:                              # one skewer after the other, so that no picture has to wait for all of them
+		_t -= COOK_STEP / PLACES
+		_next = (_next + 1) % PLACES
+		_cook(COOK_STEP, _next)
 	_fall(dt)
 	_smokes(dt)
 	if kitchen.host() and _friends():
@@ -259,11 +260,10 @@ func _process(dt: float) -> void:
 			_tell_all()
 
 
-## everything with meat on it that is near a fire, on the manqal, in a hand or on the way
-func _cook(dt: float) -> void:
-	_loud = 0.0
+## everything with meat on it that is near a fire, on the manqal, in a hand or on the way. `only`: just those whose number ends like this
+func _cook(dt: float, only := -1) -> void:
 	for it in kitchen.items:
-		if not it is Skewer or it.meat.bare():
+		if not it is Skewer or only >= 0 and it.id % PLACES != only or it.meat.bare():
 			continue
 		var m: Meat = it.meat
 		var t := it.global_transform
@@ -288,7 +288,6 @@ func _cook(dt: float) -> void:
 			m.hot = 0.0
 			continue
 		var drops := m.cook(dt, below, (t.basis.inverse() * way).normalized())
-		_loud += m.hot * minf(1.0, m.grams() / 150.0)
 		for r in drops.size():
 			it.owed[r] += drops[r]
 			if it.owed[r] > 0.55:
@@ -350,12 +349,13 @@ func _fall(dt: float) -> void:
 
 func _smokes(dt: float) -> void:
 	var from := []
+	var loud := 0.0
 	for i in PLACES:
 		var it := kitchen.thing(slots[i].id) as Skewer if slots[i].id >= 0 else null
-		if it and it.meat.hot > 0.2:
+		if it and it.meat.hot > 0.2 and not it.meat.bare():
+			loud += it.meat.hot
 			var s := it.meat.span()
-			var j := it.meat.judge() if false else {}
-			from.append([it.global_transform * Vector3(0, 0.02, -lerpf(s.x, s.y, 0.25 + 0.5 * fmod(i * 0.618, 1.0))), 0.07, clampf(it.meat.hot * 0.55 + 0.35 * float(j.get("burnt", 0.0)), 0.0, 1.0)])
+			from.append([it.global_transform * Vector3(0, 0.02, -lerpf(s.x, s.y, 0.25 + 0.5 * fmod(i * 0.618, 1.0))), 0.07, clampf(it.meat.hot * 0.55 + 0.35 * it.meat.black, 0.0, 1.0)])
 	if coals.glow > 0.02 and from.size() < 4:
 		var wild := 0.0
 		for w in coals.wild:
@@ -364,8 +364,8 @@ func _smokes(dt: float) -> void:
 			from.append([global_position + Vector3(0.0, 0.20, 0.0), 0.16, wild * 0.5])
 	_smoke.frame(from, dt)
 	_smoke.visible = not from.is_empty()
-	if _loud > 0.05:
-		Sfx.hold("kebab", "sizzle", global_position + Vector3.UP * 0.2, clampf(0.12 + _loud * 0.12, 0.0, 0.7))
+	if loud > 0.05:
+		Sfx.hold("kebab", "sizzle", global_position + Vector3.UP * 0.2, clampf(0.12 + loud * 0.12, 0.0, 0.7))
 
 
 # ------------------------------------------------------------ the coals

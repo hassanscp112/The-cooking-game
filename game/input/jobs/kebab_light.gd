@@ -36,7 +36,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	if _t > 0.30 and _tell > 0.12:
 		_m.light(_p.x, _p.y, _tell)
 		_tell = 0.0
-	var b := f.cook.facing() * Basis(Vector3.UP, 0.35) * Basis(Vector3.RIGHT, -0.62 + 0.03 * sin(_t * 2.1))
+	var b := f.cook.facing() * Basis(Vector3.UP, 0.95) * Basis(Vector3.RIGHT, -0.50 + 0.03 * sin(_t * 2.1))
 	var tip := _m.to_global(Vector3(_p.x, _m.coals.top(_p.x, _p.y) + 0.012, _p.y))
 	return Transform3D(b, tip - b * Brand.TIP)
 

@@ -1,5 +1,8 @@
 extends Item
-## A tool of the manqal that has nothing special about it but its own picture. `heap` in its card: charcoal lies in it
+## A tool of the manqal that has nothing special about it but its own picture. `heap` in its card: charcoal lies in it.
+## `peg`: it hangs at its place, and put down nearer to it than this (metres), or fallen to the ground, it is back there
+
+var _alone := 0.0
 
 
 func _dress() -> void:
@@ -14,6 +17,18 @@ func _dress() -> void:
 		s.set_shader_parameter("tint", Color(0.42, 0.40, 0.41))
 		m.material_override = s
 		skin.add_child(m)
+
+
+
+func _process(dt: float) -> void:
+	if shelved or not card.has("peg") or not holders.is_empty():
+		_alone = 0.0
+		return
+	_alone += dt
+	var far := global_position.distance_to(home.origin)
+	if far < card.peg and _alone > 0.05 or global_position.y < 0.5 and _alone > 1.5:
+		global_transform = home
+		shelve(true)
 
 
 ## crooked lumps of charcoal, a little over the rim

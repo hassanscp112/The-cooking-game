@@ -53,7 +53,9 @@ void fragment() {
 	brown = max(0.0, brown + (0.12 - 0.30 * deep_) * smoothstep(0.05, 0.5, brown));      // the ridges first
 	float dry = smoothstep(0.62, 0.95, s.a) * (1.0 - s.b);
 	done = mix(done, vec3(dot(done, vec3(0.34))) * vec3(1.05, 0.92, 0.80), dry * 0.7);         // left too long it gets grey
-	vec3 c = mix(raw, browned(done, brown, mix(0.5, high, 0.8)), smoothstep(0.0, 1.0, cooked));
+	vec3 c = browned(done, brown, mix(0.5, high, 0.8));
+	c *= 1.0 + 0.55 * smoothstep(0.20, 0.45, brown) * (1.0 - smoothstep(0.70, 0.95, brown));       // fat on it catches the light of the coals
+	c = mix(raw, c, smoothstep(0.0, 1.0, cooked));
 	ALBEDO = c * mix(1.18, 0.56, deep_);
 	float shine = max(glaze(brown, 0.0), max(s.b, 0.35 * (1.0 - cooked)));
 	SPECULAR = 0.42 * shine;

@@ -21,6 +21,7 @@ var hot := PackedFloat32Array()              # 0 black .. 0.7 a good glow .. 1 f
 var ash := PackedFloat32Array()              # 0 .. 1 grey all over
 var wild := PackedFloat32Array()             # 0 .. 1 open flames
 var wind := PackedFloat32Array()             # what the fan does there just now
+var lick := PackedFloat32Array()             # flames that dripping fat feeds: high, and soon over
 var glow := 0.0                              # all of it together, for the lamp and the sound
 
 var _t := 0.0
@@ -38,7 +39,7 @@ var _crackle := 0.0
 
 
 func _init() -> void:
-	for x in [amount, hot, ash, wild, wind]:
+	for x in [amount, hot, ash, wild, wind, lick]:
 		x.resize(N)
 	_tongue.resize(FLAMES)
 	_rng.seed = 3
@@ -186,7 +187,7 @@ func blow(x: float, hard: float) -> void:
 func fat(x: float, z: float, much: float) -> void:
 	var i := cell(x, z)
 	if hot[i] > 0.25:
-		wild[i] = minf(1.0, wild[i] + much * smoothstep(0.35, 0.8, hot[i]) * (1.0 - 0.5 * ash[i]))
+		lick[i] = minf(1.0, lick[i] + much * smoothstep(0.35, 0.8, hot[i]) * (1.0 - 0.4 * ash[i]))
 		Sfx.play("hiss", global_transform * Vector3(x, 0.1, z), 0.16 + 0.2 * much, _rng.randf_range(1.2, 1.6))
 
 
@@ -214,7 +215,7 @@ func rises(x: float, z: float) -> float:
 
 
 func _gives(i: int) -> float:
-	return hot[i] * (0.52 + 0.56 * amount[i]) * (1.0 - 0.10 * ash[i]) + wild[i] * 0.45
+	return hot[i] * (0.52 + 0.56 * amount[i]) * (1.0 - 0.10 * ash[i]) + (wild[i] + lick[i]) * 0.40
 
 
 # ------------------------------------------------------------ time
@@ -240,6 +241,7 @@ func step(dt: float) -> void:
 			hot[i] = 0.0
 			wild[i] = 0.0
 			wind[i] = 0.0
+			lick[i] = 0.0
 			continue
 		var x := i % NX
 		var z := i / NX
@@ -264,6 +266,7 @@ func step(dt: float) -> void:
 		hot[i] = h
 		wild[i] = maxf(0.0, wild[i] - dt * (0.11 + 0.9 * w))        # flames sink, and wind takes them away
 		wind[i] = maxf(0.0, w - dt * 2.6)
+		lick[i] = maxf(0.0, lick[i] - dt * (0.22 + 0.55 * lick[i] + 2.0 * w))
 		sum += h * amount[i]
 	glow = sum / N
 
@@ -276,11 +279,11 @@ func _fires(dt: float) -> void:
 		var at := 0
 		for i in range(k * NX / FLAMES, (k + 1) * NX / FLAMES):
 			for z in NZ:
-				if wild[i + z * NX] > most_:
-					most_ = wild[i + z * NX]
+				if wild[i + z * NX] + lick[i + z * NX] > most_:
+					most_ = wild[i + z * NX] + lick[i + z * NX]
 					at = i + z * NX
-		_tongue[k] = move_toward(_tongue[k], most_, dt * (5.0 if most_ > _tongue[k] else 2.0))
-		if _tongue[k] < 0.06:
+		_tongue[k] = move_toward(_tongue[k], minf(most_, 1.0), dt * (5.0 if most_ > _tongue[k] else 2.0))
+		if _tongue[k] < 0.10:
 			continue
 		var p := middle(at)
 		var s := 0.05 + 0.13 * sqrt(_tongue[k])
@@ -321,7 +324,7 @@ func _flying(dt: float) -> void:
 		var p: Vector3 = s[0]
 		var landed: bool = s[2] != 0 and absf(p.x) < HALF.x + 0.02 and absf(p.z) < HALF.y + 0.02 and p.y < top(p.x, p.z)
 		if landed and s[2] == 1:
-			fat(p.x, p.z, 0.32)
+			fat(p.x, p.z, 0.30)
 		if landed or s[3] > s[4] or p.y < -0.02:
 			_fly.remove_at(i)
 			continue
@@ -380,7 +383,7 @@ func settled() -> void:
 
 
 func empty() -> void:
-	for x in [amount, hot, ash, wild, wind]:
+	for x in [amount, hot, ash, wild, wind, lick]:
 		x.fill(0.0)
 	glow = 0.0
 	_show()

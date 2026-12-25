@@ -10,8 +10,8 @@ var _alone := 0.0
 ## how it lies in the camp fire: its end in the flames, the other one out over the stones, towards the cart
 static func in_fire() -> Transform3D:
 	var out := Vector3(0.62, 0, -0.78).normalized()
-	var way := (Vector3(0, -0.20, 0) - out * 0.98).normalized()
-	return Transform3D(Basis.looking_at(way, Vector3.UP), Clearing.FIRE + out * 0.47 + Vector3.UP * 0.235)
+	var way := (Vector3(0, -0.46, 0) - out * 0.89).normalized()
+	return Transform3D(Basis.looking_at(way, Vector3.UP), Clearing.FIRE + out * 0.45 + Vector3.UP * 0.30)
 
 
 func _dress() -> void:

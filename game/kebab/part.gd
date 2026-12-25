@@ -11,7 +11,7 @@ var cards := {
 	skewer = {of = "res://kebab/skewer.gd", model = "Skewer", file = FILE, paint = PAINT, mass = 0.12, sound = "iron", tint = Color.WHITE,
 		solid = [{box = Vector3(0, 0, -0.225), half = Vector3(0.0065, 0.002, 0.230)}, {bar = Vector3(0, 0, 0.012), to = Vector3(0, 0, 0.106), r = 0.0115}],
 		grips = [{bar = Vector3(0, 0, 0.092), to = Vector3(0, 0, 0.030), r = 0.0115, back = Vector3(1, 0.4, 0), diag = 34.0, any = true}], carry = Vector3(20, 0, 0)},
-	fan = {model = "Fan", file = FILE, of = "res://kebab/plain.gd", paint = PAINT, mass = 0.09, sound = "wood", tint = Color.WHITE,
+	fan = {peg = 0.30, model = "Fan", file = FILE, of = "res://kebab/plain.gd", paint = PAINT, mass = 0.09, sound = "wood", tint = Color.WHITE,
 		solid = [{box = Vector3(0.11, 0, -0.195), half = Vector3(0.115, 0.007, 0.105)}, {bar = Vector3(0, 0, -0.09), to = Vector3(0, 0, 0.074), r = 0.009}],
 		grips = [{bar = Vector3(0, 0, -0.03), to = Vector3(0, 0, 0.05), r = 0.009, back = Vector3(0, 1, 0), diag = 10.0, any = true}], carry = Vector3(28, 0, 0)},
 	charcoal = {model = "Coal_Basket", file = FILE, of = "res://kebab/plain.gd", paint = PAINT, mass = 1.1, sound = "wood", tint = Color.WHITE, heap = true,

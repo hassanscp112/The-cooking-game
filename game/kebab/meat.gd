@@ -15,6 +15,7 @@ const GOOD := 8.4e-4             # the cross-section a closed hand leaves, squar
 const FLAT := 1.75               # and how much wider than high
 const HAND := 0.040              # half as wide as the hand that squeezes
 const LONG := GAP * (RINGS - 1)
+const HAND_LEAVES := GOOD * DENSE    # grams in a metre of it
 const CR := 22                   # for cooking it has fewer rings, three of the fine ones each,
 const CK := 8                    # and eight sides: 2 is the upper face, 6 the lower one
 
@@ -30,6 +31,7 @@ var done := PackedFloat32Array() # for every cooking ring: 0 raw, 1 done, 2 dry
 var still := 0.0                 # seconds on the fire since it was last turned
 var sagged := Vector3.DOWN       # which way the meat hangs, in the skewer's own space
 var hot := 0.0                   # how much heat it got just now: it hisses and smokes
+var black := 0.0                 # how much of it burns black
 var mix := Mix.new()
 var squeezes := 0                # friends compare this
 
@@ -317,7 +319,8 @@ func mark(s: float, side: float) -> void:
 
 # ------------------------------------------------------------ over the fire
 
-const COOKS := 0.098             # how fast the inside gets done
+const COOKS := 0.066             # how fast the inside gets done
+const JUICY := 0.62              # juice and fat keep the outside cooler than dry food
 const FALLS := 0.024             # metres it may hang down before it lets go
 
 static var _face := PackedVector2Array()      # which way the eight sides look
@@ -333,7 +336,7 @@ func cook(dt: float, below: PackedFloat32Array, fire: Vector3) -> PackedFloat32A
 	var seen := PackedFloat32Array()
 	var mean := 0.0
 	for k in CK:
-		seen.append(clampf((_face[k].x * fire.x + _face[k].y * fire.y) * 0.8 + 0.25, 0.04, 1.0))
+		seen.append(clampf((_face[k].x * fire.x + _face[k].y * fire.y) * 0.70 + 0.40, 0.04, 1.0))
 		mean += seen[k] / CK
 	var heats := PackedFloat32Array()
 	heats.resize(CR * CK)
@@ -358,11 +361,11 @@ func cook(dt: float, below: PackedFloat32Array, fire: Vector3) -> PackedFloat32A
 		if melts > 0.03:
 			if drops.is_empty():
 				drops.resize(CR)
-			drops[r] = melts * dt * 0.9
+			drops[r] = melts * dt * 0.28
 	hot = most
 	if most > 0.05:
 		still += dt
-		Browning.step(brown, wet, heats, dt)
+		Browning.step(brown, wet, heats, dt * JUICY)
 		_new_skin = true
 		_new_shape = true
 	_sag(dt, most, fire)
@@ -389,9 +392,9 @@ func _sag(dt: float, heat: float, down: Vector3) -> void:
 			continue
 		var r := i / 3
 		var crust := minf(1.0 - wet[r * CK + up], 1.0 - wet[r * CK + (up + 4) % CK])
-		var pull := a[i] / GOOD * (0.35 + still / 15.0) - firm[i] * mix.sticky() * 1.5 - crust * 3.0 - maxf(0.0, done[r] - 0.55) * 3.0
+		var pull := a[i] / GOOD * (0.35 + still / 12.0) - firm[i] * mix.sticky() * 1.5 - crust * 3.0 - maxf(0.0, done[r] - 0.55) * 3.0
 		if pull > 0.0:
-			hang[i] += minf(pull, 1.2) * 0.011 * dt
+			hang[i] += minf(pull, 1.2) * 0.015 * dt
 	for i in range(1, RINGS - 1):                                          # it hangs together
 		hang[i] = lerpf(hang[i], (hang[i - 1] + hang[i + 1]) * 0.5, 0.25) if a[i] > GOOD * 0.05 else 0.0
 
@@ -464,6 +467,21 @@ func judge() -> Dictionary:
 	return out
 
 
+## a kebab as a good hand leaves it, `g` grams, for tests and pictures
+func made(m: Mix, g := 300.0) -> void:
+	clear()
+	put(m, 0.09)
+	var n := int(g / HAND_LEAVES / GAP)
+	for i in RINGS:
+		var e := smoothstep(0.0, 3.0, float(i)) * smoothstep(0.0, 3.0, float(n - i)) if i < n else 0.0
+		a[i] = GOOD * e
+		flat[i] = FLAT
+		firm[i] = 1.0
+		for k in SPOKES:
+			dent[i * SPOKES + k] = 0.0021 * sin(i * GAP * TAU / 0.0235 + sin(i * 0.31) * 0.7 + (0.9 if k > 5 else 0.0)) * e * (0.75 + 0.25 * sin(i * 0.9 + k))
+	_new_shape = true
+
+
 # ------------------------------------------------------------ as it is seen
 
 func _process(_dt: float) -> void:
@@ -515,12 +533,14 @@ func _draw_shape() -> void:
 func _draw_skin() -> void:
 	var data := PackedByteArray()
 	data.resize(CR * CK * 4)
+	black = 0.0
 	for i in CR:
 		var through := smoothstep(0.30, 0.85, done[i])                # done from below, its upper side changes colour too
 		for k in CK:
 			var o := (k * CR + i) * 4
 			var p := i * CK + k
 			data[o] = int(clampf(brown[p] / 1.25, 0.0, 1.0) * 255.0)
+			black += float(brown[p] > 0.92) / (CR * CK)
 			data[o + 1] = int(clampf(minf(wet[p], 1.0 - through), 0.0, 1.0) * 255.0)
 			data[o + 2] = int(clampf(fat[p], 0.0, 1.0) * 255.0)
 			data[o + 3] = int(clampf(done[i] * 0.5, 0.0, 1.0) * 255.0)

@@ -50,8 +50,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			_m.blow(_x, minf(_wind, 1.0))
 			Sfx.play("whoosh", _m.to_global(Vector3(_x, 0.25, -0.1)), clampf(_wind * 0.9, 0.08, 0.5), 0.85 + 0.3 * _wind)
 			_wind = 0.0
-	var b := f.cook.facing() * Basis(Vector3.UP, 0.30) * Basis(Vector3.RIGHT, 0.22 - _swing * 0.55)
-	return Transform3D(b, _m.to_global(Vector3(_x + 0.05, 0.40 - _swing * 0.035, -0.30)))
+	var b := f.cook.facing() * Basis(Vector3.UP, 0.42) * Basis(Vector3.RIGHT, 0.20 - _swing * 0.50) * Basis(Vector3.BACK, PI)      # its leaf to the left of the hand
+	return Transform3D(b, _m.to_global(Vector3(_x - 0.10, 0.385 - _swing * 0.035, -0.30)))
 
 
 func work_at() -> Vector3:
