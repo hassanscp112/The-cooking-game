@@ -41,7 +41,7 @@ func _ready() -> void:
 		k.parts.erase(real_evening)
 		real_evening.name = "Real_Evening"
 		real_evening.free()
-	var all := [_a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _of_another_part, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
+	var all := [_a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _of_another_part, _together, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
 	if only == PackedStringArray(["_real_soup"]):
 		all = [_real_soup]
 	for t: Callable in all:
@@ -243,7 +243,7 @@ func _scooping() -> void:
 
 ## rice, dolma: only their own part knows what lies on a plate or in a bowl
 func _of_another_part() -> void:
-	var rolls := Stand.Rolls.new()
+	var rolls := Stand.SomeRolls.new()
 	k.add_child(rolls)
 	k.parts.append(rolls)
 	var dish := Stand.add(k, "dish", Vector3(0.3, 1.003, 0.47))
@@ -275,8 +275,142 @@ func _of_another_part() -> void:
 	k.remove_item(dish.id)
 
 
-func evening(says: Dictionary) -> Stand.Till:
-	var e := Stand.Till.new()
+## one big fish for all of them, on the low table, and on the counter
+func _together() -> void:
+	var fishery := Stand.SomeFishery.new()
+	k.add_child(fishery)
+	k.parts.append(fishery)
+	var low := Stand.low_table(k)
+	var tray := Stand.add(k, "big_tray", Vector3(2.06, 0.622, 3.93))
+	var there := Vector2(2.06, 3.93)
+	var e := evening({face = "pleased", eats = "all", coins = 3, line = ""})
+	fishery.raw = 1.0
+	var fish := fishery.lay(tray)
+	var five: Array[Traveler] = []
+	for i in 5:
+		five.append(guest())
+	await wait(5.0)
+	check("nobody wants it raw", five.all(func(t: Traveler) -> bool: return t.state == "waiting"), five.map(func(t: Traveler) -> String: return t.state))
+	fishery.raw = 0.0
+	var c := k.my_cook()
+	var was := c.place
+	var flat := k.flat
+	k.flat = null
+	c.place = Vector2(1.56, 3.52)
+	c.hands[0].aim = Transform3D(Basis(), tray.global_position + Vector3(-0.1, 0.2, 0))
+	g._alone.clear()
+	await wait(5.0)
+	check("nor while a cook's hand is at it", five.all(func(t: Traveler) -> bool: return t.state == "waiting"), [five.map(func(t: Traveler) -> String: return t.state), c.hands[0].global_position])
+	c.place = was
+	c.hands[0].aim.origin = Vector3(0, 1.3, 0)
+	k.flat = flat
+	await wait(3.0)
+	var at_it := func() -> Array: return five.filter(func(t: Traveler) -> bool: return not t.feast.is_empty())
+	check("then four of them come, one after the other", await until(func() -> bool: return at_it.call().size() == 4, 12.0), at_it.call().size())
+	check("they kneel down round it", await until(func() -> bool: return at_it.call().filter(func(t: Traveler) -> bool: return t.kneeling >= 1.0).size() == 4, 15.0), five.map(func(t: Traveler) -> String: return t.state))
+	var four: Array = at_it.call()
+	var fifth: Traveler = five.filter(func(t: Traveler) -> bool: return t not in four)[0]
+	check("there is no fifth place", fifth.state == "waiting", fifth.state)
+	for a: Traveler in four:
+		var p := Vector2(a.global_position.x, a.global_position.z)
+		check("beside the table, not in it", low.gap(p) > 0.25 and p.distance_to(there) < 1.05, [low.gap(p), p])
+		check("not in the fire and not in a log", Paths.open(p, 0.20), p)
+		check("both knees on the ground", [0, 1].all(func(s: int) -> bool: return absf(a.puppet.joint(["knee_R", "knee_L"][s]).y) < 0.16), [a.kind, a.puppet.joint("knee_R"), a.puppet.joint("knee_L")])
+		for b: Traveler in four:
+			check("with room between them", a == b or a.global_position.distance_to(b.global_position) > 0.45, a.global_position.distance_to(b.global_position))
+	check("each of them says what it thinks", await until(func() -> bool: return four.all(func(t: Traveler) -> bool: return t.why == "pleased"), 10.0) and e.asked == 4, e.asked)
+	# their fingers really are at the fish when a piece comes off
+	var worst := [0.0]
+	for a: Traveler in four:
+		a.pulls.connect(func(place: Vector2) -> void: worst[0] = maxf(worst[0], (a.global_transform * a.puppet.joint("hand_R")).distance_to(fish.global_transform * fish.flat_spot(place))))
+	check("all of them get up again", await until(func() -> bool: return four.all(func(t: Traveler) -> bool: return t.kneeling == 0.0), 60.0), four.map(func(t: Traveler) -> String: return t.state))
+	check("the hand was at the fish each time", worst[0] > 0.0 and worst[0] < 0.24, worst)
+	check("seven handfuls each", fishery.bites.size() >= 28 and fishery.bites.size() < 32, fishery.bites.size())
+	print("    a fish for four: %.2f left" % fish.left())
+	check("then it is the fifth one's turn", await until(func() -> bool: return not fifth.feast.is_empty(), 10.0), fifth.state)
+	check("all four pay", await until(func() -> bool: return four.all(func(t: Traveler) -> bool: return t.number in e.paid), 40.0), e.paid)
+	check("the tray stays where it is", tray.global_position.distance_to(Vector3(2.06, 0.622, 3.93)) < 0.03 and tray.holders.is_empty(), tray.global_position)
+	# somebody carries it away from under its nose
+	check("it eats", await until(func() -> bool: return fifth.state == "sharing" and fifth.why != "", 20.0), fifth.state)
+	put(tray, Vector3(0.9, 1.003, -0.2))
+	check("taken away: it notices", await until(func() -> bool: return fifth.state in ["waiting", "robbed", "rising"] and fifth.feast.is_empty() or fifth.state == "leaving", 8.0), [fifth.state, fifth.feast])
+	check("and doesn't kneel there for ever", await until(func() -> bool: return not is_instance_valid(fifth) or fifth.kneeling == 0.0, 10.0), fifth.state if is_instance_valid(fifth) else "")
+	await empty()
+	# leaves half of it, or spits
+	for how: String in ["half", "spits"]:
+		fish.gone = 0
+		put(tray, Vector3(2.06, 0.622, 3.93))
+		e.says = {face = {half = "bland", spits = "burnt"}[how], eats = how, coins = 1 if how == "half" else 0, line = ""}
+		var t := guest()
+		check(how + ": gets up again", await until(func() -> bool: return t.state == "sharing", 25.0) and await until(func() -> bool: return t.kneeling == 0.0, 40.0), t.state)
+		check(how + ": so many handfuls", fish.gone == {half = 4, spits = 1}[how], fish.gone)
+		check(how + ": pays or doesn't", await until(func() -> bool: return not is_instance_valid(t) or t.state == "leaving", 40.0) and (t.number in e.paid) == (how == "half"), e.paid)
+		await empty()
+	# on the counter: they stand
+	e.says = {face = "delighted", eats = "bounce", coins = 5, line = ""}
+	fish.gone = 0
+	put(tray, Vector3(0.35, 1.003, 0.30))
+	var up := guest()
+	check("at the counter it stands", await until(func() -> bool: return up.state == "sharing", 25.0) and up.kneeling == 0.0 and up.global_position.z > 0.6, [up.state, up.global_position])
+	check("and pays there", await until(func() -> bool: return up.number in e.paid, 60.0), [up.state, e.paid])
+	await empty()
+	# a friend who comes in the middle of it
+	e.says = {face = "pleased", eats = "all", coins = 3, line = ""}
+	put(tray, Vector3(2.06, 0.622, 3.93))
+	# every kind reaches it from every place
+	var reach := {}
+	for kind in Figure.travelers():
+		for i in 4:
+			fish.gone = 0
+			g._alone.clear()
+			var others := []
+			for o in i:                                             # the places before it are taken
+				var p: Vector3 = Feast.place(k, tray, others).at
+				others.append(Vector2(p.x, p.z))
+			g.next_kind = kind
+			var t := guest()
+			await wait(0.1)
+			var here := Feast.place(k, tray, others, t.puppet.arm_length())
+			t.stand_at(here.at, 0.0)
+			g._gather(t.number, tray.id, here)
+			var far := [0.0]
+			t.pulls.connect(func(place: Vector2) -> void: far[0] = maxf(far[0], (t.global_transform * t.puppet.joint("hand_R")).distance_to(fish.global_transform * fish.flat_spot(place))))
+			await until(func() -> bool: return fish.gone >= 3, 25.0)
+			reach["%s %d" % [kind, i]] = snappedf(far[0], 0.01)
+			await empty()
+	check("every kind reaches it from every place", reach.values().all(func(d: float) -> bool: return d > 0.0 and d < 0.19), reach)
+	for at in ["gathering", "gathered", "sharing", "rising"]:
+		fish.gone = 0
+		var t := guest()
+		var told: Callable = func() -> void: pass
+		if at == "gathered":                                       # that one is over at once: ask in the same moment
+			t.gathered.connect(func() -> void: told.call())
+		if not await until(func() -> bool: return t.state == at or at == "gathered" and t.state == "sharing", 60.0):
+			check("gets as far as " + at, false, t.state)
+			continue
+		if at != "gathered":
+			await wait(0.4)
+		var spot := t.spot
+		var knees := t.kneeling
+		at = t.state
+		g.unpack(g.pack())
+		await wait(0.1)
+		var u: Traveler = g.who.values()[0]
+		check("a late friend sees it at the same place while " + at, u != t and u.spot.distance_to(spot) < 0.35, [u.spot, spot])
+		check("on its knees or not while " + at, at == "rising" or at == "gathering" or u.kneeling >= knees - 0.01, [u.kneeling, knees])
+		var n := u.number
+		check("goes on from " + at, await until(func() -> bool: return g.who.is_empty(), 150.0) and n in e.paid, [u.state if is_instance_valid(u) else "", e.paid])
+		await empty()
+	e.free()
+	k.parts.erase(fishery)
+	fishery.queue_free()
+	k.remove_item(tray.id)
+	k.tables.erase(low)
+	low.queue_free()
+
+
+func evening(says: Dictionary) -> Stand.SomeTill:
+	var e := Stand.SomeTill.new()
 	e.says = says
 	k.add_child(e)
 	return e
@@ -995,7 +1129,7 @@ func _gates() -> void:
 
 ## in through the gate with something big on its back, down by the road, and then to the counter like everybody else
 func _something_big() -> void:
-	var e := Stand.Till.new()
+	var e := Stand.SomeTill.new()
 	k.add_child(e)
 	var n: int = g.call_one("oven")
 	var t: Traveler = g.who[n]
@@ -1098,7 +1232,7 @@ func _low_fire() -> void:
 	var f := k.get_node_or_null("Fire")
 	var mine := f == null
 	if mine:
-		f = Stand.LowFire.new()
+		f = Stand.SomeLowFire.new()
 		f.name = "Fire"
 		k.add_child(f)
 	var t := guest()
@@ -1128,7 +1262,8 @@ func _low_fire() -> void:
 
 ## what a friend sees who comes in the middle of it, whatever is going on just then: the same one goes on and ends the visit
 func _late_friend() -> void:
-	for at in ["coming", "fetching", "tasting", "settling", "eating", "returning", "giving"]:
+	for at in ["coming", "fetching", "tasting", "settling", "eating", "returning", "giving", "paying"]:
+		var e := evening({face = "pleased", eats = "all", coins = 3, line = ""}) if at == "paying" else null
 		var t := guest() if at != "coming" else g.who[g.call_one()] as Traveler
 		var b := bowl()
 		fill(b)
@@ -1143,10 +1278,17 @@ func _late_friend() -> void:
 		await wait(0.1)
 		var u: Traveler = g.who.values()[0]
 		check("the same place while " + at, u != t and u.spot.distance_to(spot) < 0.3, [u.spot, spot])
-		check("the bowl in its hands while " + at, u._holding == (at not in ["coming", "fetching"]), u._holding)
+		check("the bowl in its hands while " + at, u._holding == (at not in ["coming", "fetching", "paying"]), u._holding)
 		check("goes on from " + at, await until(func() -> bool: return g.who.is_empty(), 170.0), u.state if is_instance_valid(u) else "")
 		check("and the bowl is ours, from " + at, b.boss == 1 and b.global_position.y > 0.95, [b.boss, b.global_position])
+		if e:
+			e.free()
 		k.tidy()
+
+
+	var road := Paths.way_in()
+	var half: Vector3 = road[2].lerp(road[3], 0.5)
+	check("on the road it follows the road", Paths.rest_of_way_in(half) == road.slice(3) and Paths.rest_of_way_in(road[-1]).is_empty() and Paths.rest_of_way_in(Vector3(0, 0, 1.1)).is_empty(), Paths.rest_of_way_in(half))
 
 
 ## feet reach the ground they stand on, all the way
