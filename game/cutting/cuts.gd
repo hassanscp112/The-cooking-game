@@ -550,6 +550,11 @@ func _hear_cut(id: int, count: int, dir: Vector3, d: float, new_id: int, over: b
 	_knock(food, food.global_position)
 
 
+## the newest line of the story, see _story. A new piece finds in it what it was cut from
+func last_cut() -> Array:
+	return _story[-1] if _story else []
+
+
 ## two tables that don't match: the host's counts
 func _differ() -> void:
 	if kitchen.host():
