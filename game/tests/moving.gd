@@ -289,7 +289,7 @@ func _by_finger() -> void:
 	main.hud.touch = true
 	main.hud.cooking(true)
 	var s := main.hud.stick_at()
-	await stand(-5.0, 1.5, Vector3(4.0, 1.6, 1.5))
+	await stand(-1.6, 1.5, Vector3(4.0, 1.6, 1.5))
 	_finger(0, s, 1)
 	await _drag(0, s, s + Vector2(0, -main.hud.STICK), 0.1)
 	await wait(0.4)
