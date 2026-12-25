@@ -97,8 +97,13 @@ func _trough() -> void:
 func _process(dt: float) -> void:
 	_t += dt
 	_light.light_energy = 0.30 + 0.04 * sin(_t * 2.1) + 0.03 * sin(_t * 5.3 + 1.0)
+	if not is_instance_valid(liquids):
+		liquids = kitchen.get_node_or_null("Liquids") as Liquids
+		if liquids == null:
+			return
 	_look_round()
 	for id: int in glasses:
+		glasses[id].liquids = liquids
 		glasses[id].sugar = sugar.get(id, 0.0)
 		glasses[id].frame(dt)
 	_sits_on()
@@ -128,7 +133,7 @@ func _sits_on() -> void:
 			v.remove_meta("shut")
 		if v.holders:
 			v.piled = on != null
-		if on and v.holders and liquids:
+		if on and v.holders:
 			liquids.calm(on, 0.3)
 
 
@@ -145,8 +150,9 @@ func _lid(q: Item, dt: float) -> void:
 	for it in kitchen.items:
 		if it.holders.is_empty() or it == q or it.kind == "glass" or not (it.card.has("dry") or it.is_vessel()):
 			continue
-		var d := it.global_position - q.global_position
-		if d.y > 0.10 and d.y < 0.75 and Vector2(d.x, d.z).length() < 0.24 and it.global_basis.y.y < 0.97:
+		var mouth: Vector3 = it.global_transform * (it.card.spout as Vector3) if it.card.has("spout") else it.global_position
+		var d := mouth - q.global_position
+		if d.y > 0.10 and d.y < 0.75 and Vector2(d.x, d.z).length() < (0.14 if it.card.has("spout") else 0.24) and it.global_basis.y.y < 0.97:
 			goal = 1.0
 	var o: Vector2 = _open.get(q.id, Vector2.ZERO)
 	o = Glide.ease_to(o.x, o.y, goal, 0.16, dt)
@@ -185,8 +191,11 @@ func _look_round() -> void:
 func heat_under(v: Item) -> float:
 	var p := v.global_position - COALS
 	if p.y > HIGH - 0.01 and p.y < HIGH + 0.03 and absf(p.x) < 0.17 and absf(p.z) < 0.09:
-		return lerpf(1.0, 0.42, smoothstep(0.03, -0.06, p.x))
-	if v.kind == "quri" and liquids and v.holders.is_empty():      # on the kettle it gets as warm as the steam, and never boils
+		var mild := smoothstep(0.03, -0.06, p.x)
+		if mild > 0.5 and is_instance_valid(liquids) and liquids.brews.has(v.id) and liquids.brews[v.id].heat > 95.0:
+			return 0.0                                       # there are few coals at this end: it keeps hot and never boils
+		return lerpf(0.62, 0.42, mild)
+	if v.kind == "quri" and is_instance_valid(liquids) and v.holders.is_empty():      # on the kettle it gets as warm as the steam, and never boils
 		for k in kitchen.items:
 			if k.kind == "kettle" and _on_kettle(v, k) and liquids.brews.has(k.id) and liquids.brews.has(v.id):
 				return 0.30 if liquids.brews[v.id].heat < liquids.brews[k.id].heat - 5.0 else 0.0
@@ -242,7 +251,7 @@ func _take(id: int, what: String, grams: float) -> void:
 func _steep(dt: float) -> void:
 	for id: int in steeps.keys():
 		var v := kitchen.thing(id)
-		if v == null or liquids == null or not liquids.brews.has(id):
+		if v == null or not liquids.brews.has(id):
 			steeps.erase(id)
 			continue
 		var b: Brew = liquids.brews[id]
@@ -333,3 +342,23 @@ func unpack(w: Dictionary) -> void:
 func tidy() -> void:
 	steeps.clear()
 	sugar.clear()
+
+
+# ---------------------------------------------------------------- what a guest gets, see cooking/dish.gd
+
+func eats(thing: Item) -> Dictionary:
+	if thing.kind != "glass":
+		return {}
+	var b: Brew = liquids.brews.get(thing.id) if is_instance_valid(liquids) else null
+	if b == null or b.amount() < 5.0:
+		return {}
+	var tea := float(b.parts.get("tea", 0.0)) + float(b.parts.get("stewed", 0.0))
+	var other := b.amount() - tea - float(b.parts.get("water", 0.0))
+	var all := b
+	if sugar.has(thing.id):                                  # who drinks it stirs it first
+		all = Brew.new(b.everything(), b.heat)
+		for t: String in Flavour.of("sugar", sugar[thing.id]):
+			if Flavour.of("sugar", sugar[thing.id])[t] > 0.0:
+				all.add({"~" + t: Flavour.of("sugar", sugar[thing.id])[t]}, b.heat)
+	return {what = "tea", how = "coals", brew = all, strength = tea / b.amount(), harsh = float(b.parts.get("stewed", 0.0)) / maxf(tea, 0.01),
+		foam = glasses[thing.id].foam if glasses.has(thing.id) else 0.0, strange = maxf(other, 0.0) / b.amount(), full = b.amount() / Hollow.of(thing).room}

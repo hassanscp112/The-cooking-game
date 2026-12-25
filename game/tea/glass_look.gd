@@ -28,7 +28,9 @@ var _seed := 0.0
 func _ready() -> void:
 	layers.resize(LAYERS)
 	_seed = fmod(item.id * 0.618034, 1.0)
+	item.skin.name = "saucer"                                # a traveler keeps it in the left hand while the glass goes up, see travelers/
 	_shell = Paint.part("res://tea/art/tea.glb", "Glass")
+	_shell.name = "glass"
 	_glass.shader = preload("res://tea/glass.gdshader")
 	_glass.render_priority = 112
 	_shell.material_override = _glass
@@ -42,6 +44,7 @@ func _ready() -> void:
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(n)
 	_spoon = Paint.part("res://tea/art/tea.glb", "Spoon")
+	_spoon.name = "spoon"
 	_spoon.material_override = item.skin.material_override
 	_spoon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_spoon)

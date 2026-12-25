@@ -1,7 +1,7 @@
 // What one sees through a glass of tea. Everything in here is in the glass's own space, metres, zero under its saucer.
 // Tea lets red through and swallows blue: a thin layer is golden, a finger of it amber, a whole glass deep red-brown.
 const int LAYERS = 12;
-const vec3 SWALLOWS = vec3(27.0, 84.0, 205.0);            // per metre, for tea as strong as it comes out of the small pot
+const vec3 SWALLOWS = vec3(36.0, 61.0, 185.0);            // per metre, for tea as strong as it comes out of the small pot
 uniform vec4 layers[12];            // from the bottom up: x tea, y stewed tea, z sugar that has melted in it, w how much it is being stirred up
 uniform float bottom = 0.016;       // inside
 uniform float level = 0.016;        // how high the tea stands, in the middle
@@ -77,7 +77,7 @@ vec3 through(vec3 p, vec3 d, vec3 behind) {
 			vec4 l = layer_at(q.y + (textureLod(grit, vec2(an * 0.32, q.y * 9.0 - TIME * 0.012 + seed), 0.0).g - 0.5) * (0.010 + 0.022 * churn));
 			float thread = textureLod(grit, vec2(an * 0.48 + q.y * 5.0, q.y * 15.0 + seed * 3.0 - TIME * 0.02), 0.0).b - 0.5;
 			float uneven = l.w;
-			gone += (SWALLOWS * l.x + vec3(95.0, 170.0, 300.0) * l.y) * ds * max(1.0 + thread * 1.5 * uneven, 0.05);
+			gone += (SWALLOWS * l.x + vec3(105.0, 160.0, 300.0) * l.y) * ds * max(1.0 + thread * 1.5 * uneven, 0.05);
 			glints += thread * l.z * ds * 40.0;
 		}
 	}

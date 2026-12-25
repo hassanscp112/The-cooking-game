@@ -10,8 +10,8 @@ var node := "res://tea/tea.gd"
 
 ## tint: a spoon of it colours a whole pot. "stewed" is what strong fire makes of tea: dark, dull and harsh
 var drinks := {
-	tea = {colour = Color(0.47, 0.20, 0.06), thin = Color(0.86, 0.53, 0.23), tint = 14.0, thick = 0.02, fat = 0.0, cloud = 0.45},
-	stewed = {colour = Color(0.20, 0.09, 0.04), thin = Color(0.42, 0.22, 0.11), tint = 18.0, thick = 0.05, fat = 0.0, cloud = 0.75},
+	tea = {colour = Color(0.62, 0.34, 0.09), thin = Color(0.80, 0.50, 0.19), tint = 1.0, thick = 0.0, fat = 0.0, cloud = 0.05},
+	stewed = {colour = Color(0.27, 0.14, 0.06), thin = Color(0.42, 0.24, 0.10), tint = 2.0, thick = 0.02, fat = 0.0, cloud = 0.45},
 }
 
 ## spout     where a pot lets it out, in its own space. It runs from there and nowhere else, as long as its lid is on or it isn't tipped the other way
