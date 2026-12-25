@@ -2,6 +2,9 @@ extends RefCounted
 ## What stands in the pantry: the small crates on the rack beside the cart, the salt cellar, spice bowls, oil, honey and the tasting spoon.
 ## Crates of foods that nobody has made yet are left out by themselves, see Pantry.lines().
 
+var title := "Tasting"
+var node := "res://pantry/tasting.gd"
+
 const FILE := "res://pantry/art/spices.glb"
 const PAINT := "res://pantry/art/spices.png"
 
@@ -21,7 +24,7 @@ var cards := {
 		solid = [{wall = [[0.050, 0.012], [0.063, 0.040], [0.061, 0.076], [0.050, 0.094], [0.053, 0.110]], thick = 0.006, floor = 0.010}],
 		grips = [{rim = 0.072, y = 0.060}], filled = [{honey = 620.0}, 18.0], most = 45.0},
 	tasting_spoon = {model = "Tasting_Spoon", file = FILE, paint = PAINT, mass = 0.05, sound = "wood", solid = [{bar = Vector3(0, 0.012, -0.128), to = Vector3(0, 0.012, 0.126), r = 0.010}],
-		grips = [{bar = Vector3(0, 0.022, 0.020), to = Vector3(0, 0.023, 0.090), r = 0.007, back = Vector3(0.5, 1, 0), diag = 30.0}], points = 0.15},
+		grips = [{bar = Vector3(0, 0.022, 0.020), to = Vector3(0, 0.023, 0.090), r = 0.007, back = Vector3(0.5, 1, 0), diag = 30.0, any = true}], points = 0.15},
 }
 
 ## rack: Vector2(column from the left, step from the front)
