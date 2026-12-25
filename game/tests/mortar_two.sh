@@ -5,7 +5,7 @@
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { timeout 70 godot --headless --max-fps 60 res://tests/mortar_play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "start; until 2; stand 0.25; wait .5; on deep_bowl#1 .3; click; wait .7; on stone_mortar .3 0 .06 0; down; wait 2.4; up; wait .3; at .3 -.05; click; wait 1; bed; on stone_pestle#0 .3; click; wait .7; on stone_mortar .3 .02 .06 0; down; wait 7; circle 9 5; up; wait 1.2; bed; wait 4; bed; wait 4" a &
+play "start; until 2; stand 0.25; wait .5; on deep_bowl#1 .3; click; wait .7; on stone_mortar .3 0 .06 0; down; wait 2.4; up; wait .3; at .02 .3; click; wait 1; bed; on stone_pestle#0 .3; click; wait .7; on stone_mortar .3 .02 .06 0; down; wait 7; circle 9 5; up; wait 1.2; bed; wait 4; bed; wait 4" a &
 sleep 0.5
 play "wait 1; join 127.0.0.1; until 2; stand -0.5; wait 9.5; on stone_pestle#1 .3; click; wait .7; on stone_mortar .3 -.02 .06 0; down; wait 9; up; wait 3; bed; wait 3; bed; wait 2" b &
 sleep 13

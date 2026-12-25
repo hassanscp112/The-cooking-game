@@ -617,6 +617,7 @@ func _toss(v: Item, m: Mash, from: Vector2, to: Vector2) -> void:
 			var go := Vector2(way.x * 0.22 + back.x * 0.30, way.y * 0.22 + back.y * 0.30)
 			o.sleeping = false
 			o.quiet = 0.0
+			o._clack = _rng.randf_range(0.3, 1.2)            # most of them land without a sound: a dozen at once are a din
 			o.linear_velocity = v.global_basis * Vector3(go.x, _rng.randf_range(0.45, 0.85), go.y)
 			o.angular_velocity = Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * 7.0
 		_dress(o, m, far)

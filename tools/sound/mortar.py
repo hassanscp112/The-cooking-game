@@ -47,18 +47,18 @@ def onset(p, low, a, b):
     return a + max(0., np.argmax(e > e.max() * .3) / SR - .006)
 
 
-shot("pestle_0", HIT, 60, 0.0, .30, -19, .6, .001)
-shot("pestle_1", HIT, 60, .046, .26, -20, .6, .002)              # the pestle jumps and falls back: the second, smaller hit alone
-loop("pestle_rub", RUB, 90, 10.3, 16.0, .7, -24)                 # stone on stone, without a pause
-loop("pestle_mash", WET, 90, 30.0, 37.2, .8, -24)                # thick and wet
+shot("pestle_0", HIT, 60, 0.0, .30, -24, .6, .001)
+shot("pestle_1", HIT, 60, .046, .26, -25, .6, .002)              # the pestle jumps and falls back: the second, smaller hit alone
+loop("pestle_rub", RUB, 90, 10.3, 16.0, .7, -31)                 # stone on stone, without a pause
+loop("pestle_mash", WET, 90, 30.0, 37.2, .8, -30)                # thick and wet
 for k, t in enumerate((9.0, 15.2, 11.85, 17.15, 31.36)):
-    shot("pestle_crack_%d" % k, NUTS, 150, onset(NUTS, 150, t, t + .3), .22, -21, .6, .002)
+    shot("pestle_crack_%d" % k, NUTS, 150, onset(NUTS, 150, t, t + .3), .22, -27, .6, .002)
 for k, t in enumerate((13.0, 15.8, 22.55)):
-    shot("paste_%d" % k, WET, 80, onset(WET, 80, t, t + .4) - .02, .34, -21, .6, .01)
-shot("paste_3", SPONGE, 80, 1.42, .34, -21, .6, .01)
+    shot("paste_%d" % k, WET, 80, onset(WET, 80, t, t + .4) - .02, .34, -29, .6, .01)
+shot("paste_3", SPONGE, 80, 1.42, .34, -29, .6, .01)
 for k, t in enumerate((.44, .7, 1.38, 1.82)):
-    shot("toss_%d" % k, WOOD, 140, onset(WOOD, 140, t, t + .2), .20, -22, .7)
+    shot("toss_%d" % k, WOOD, 140, onset(WOOD, 140, t, t + .2), .20, -34, .7)
 for k, t in enumerate((31.1, 30.4, 7.7)):
-    shot("spice_%d" % k, SUGAR, 700, t, .38, -26, .6, .05)
+    shot("spice_%d" % k, SUGAR, 700, t, .38, -33, .6, .05)
 for k, t in enumerate((1.6, 1.98, 5.74)):
-    shot("peas_%d" % k, PEAS, 140, onset(PEAS, 140, t - .05, t + .2), .30, -22, .6)
+    shot("peas_%d" % k, PEAS, 140, onset(PEAS, 140, t - .05, t + .2), .30, -30, .6)
