@@ -36,7 +36,8 @@ for name in "bcd":
             continue
         same = sum(a[t, who][0] == b[t, who][0] for t in ts) / len(ts)
         faces = [[f for i, f in enumerate(s) if i == 0 or s[i - 1] != f] for s in ([f for f in story(x, who, 2) if f != "-"] for x in (a, b))]      # a blank moment may fall between two looks
-        ok = faces[0][-len(faces[1]):] == faces[1] and same > 0.85
+        seen = faces[0][-len(faces[1]):] == faces[1] if faces[1] else not any(v[2] != "-" for (t, m), v in a.items() if m == who and t > came + 3)      # who comes late may have missed them all
+        ok = seen and same > 0.85
         bad += not ok
         print(name, "traveler", who, "%d looks, same doing %.0f%%, middle %.2f m apart, worst %.2f m, faces %s%s" % (len(ts), 100 * same, far[len(far) // 2][0], far[-1][0], " ".join(faces[1]), "" if ok else "   DIFFERENT, host saw " + " ".join(faces[0])))
     last = max(t for t, _ in b) - 4; left = [sorted(m for t, m in x if t == last and m.startswith("loaf")) for x in (a, b)]
