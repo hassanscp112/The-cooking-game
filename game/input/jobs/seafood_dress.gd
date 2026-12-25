@@ -24,6 +24,10 @@ func title() -> String:
 	return "dip" if _bowl else "brush"
 
 
+func motion() -> String:
+	return "" if _bowl else "side"
+
+
 func _sea() -> Seafood:
 	return f.cook.kitchen.get_node_or_null("Seafood") as Seafood
 

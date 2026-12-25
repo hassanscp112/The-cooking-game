@@ -686,6 +686,14 @@ func _gone(key: Variant) -> void:
 	_flakes.erase(key)
 
 
+## the open fish that lies on this tray, or null
+func fish_on(tray: Item) -> Carp:
+	for o in kitchen.riders(tray):
+		if o is Carp and (o as Carp).opened():
+			return o
+	return null
+
+
 ## a full iron, for whoever judges it: see cooking/dish.gd
 func eats(thing: Item) -> Dictionary:
 	return threads.eats(thing) if thing is ThinSkewer else {}

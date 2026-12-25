@@ -8,7 +8,7 @@ extends Node3D
 
 const FIRST := 38830                     # numbers of the irons
 const MANY := 4
-const JAR := Vector3(1.575, Kitchen.TOP, 0.055)
+const JAR := Vector3(1.605, Kitchen.TOP, -0.080)
 const STARTS := 0.030                    # metres from the handle to the first piece
 const ENDS := 0.425                      # and to the end of the last one
 const WIDEST := 0.105                    # a longer piece doesn't stay on it
@@ -22,11 +22,23 @@ const QUICK := 1.50                      # thin pieces over open coals
 var kitchen: Kitchen
 var on := {}                             # number of an iron -> Array of Bit
 var shift := {}                          # number of an iron -> metres somebody has pushed everything on it towards the tip
-var jar: StaticBody3D
+var jar: Jar
 var _t := 0.0
 var _tell := 0.0
 var _truth := 0.0
 var _news := {}                          # irons my friends must hear of
+
+
+## whatever part of the jar you point at, you mean an iron
+class Jar:
+	extends Pantry.Crate
+
+	func gives(_p: Vector3) -> Item:
+		for i in Threads.MANY:
+			var s := kitchen.thing(Threads.FIRST + i)      # a crate has a FIRST of its own
+			if s and s.shelved and s.global_position.distance_to(s.home.origin) < 0.05:
+				return s
+		return null
 
 
 class Bit:
@@ -42,7 +54,8 @@ class Bit:
 
 
 func _ready() -> void:
-	jar = StaticBody3D.new()
+	jar = Jar.new()
+	jar.kitchen = kitchen
 	jar.collision_layer = 1
 	jar.collision_mask = 0
 	jar.position = JAR
@@ -263,6 +276,11 @@ func eaten_to(iron: Item, share: float) -> void:
 # ------------------------------------------------------------ every frame
 
 func _process(dt: float) -> void:
+	for i in MANY:                                            # back in the jar it stands fast again
+		var it := kitchen.thing(FIRST + i)
+		if it and not it.shelved and it.holders.is_empty() and it.inside == null and it.carrier == null and it.global_position.distance_squared_to(it.home.origin) < 0.0009 and it.global_basis.z.dot(it.home.basis.z) > 0.98:
+			it.shelve(true)
+			it.global_transform = it.home
 	for id: int in on.keys():
 		var s := kitchen.thing(id) as ThinSkewer
 		if s == null:

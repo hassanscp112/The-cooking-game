@@ -17,6 +17,10 @@ func title() -> String:
 	return "tend"
 
 
+func motion() -> String:
+	return "side"
+
+
 func _sea() -> Seafood:
 	return f.cook.kitchen.get_node_or_null("Seafood") as Seafood
 

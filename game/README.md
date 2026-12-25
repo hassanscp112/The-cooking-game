@@ -92,7 +92,7 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 0.64 to 0.81 | -0.4 to -0.2 | the bowl of walnuts, between pan and crates |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
 | 0.70 to 1.50 | -0.72 to -0.25 | the manqal. The four big crates stand in the pantry |
-| 1.52 to 1.63 | 0.00 to 0.11 | the clay jar with four narrow irons for shrimps and chunks |
+| 1.55 to 1.66 | -0.14 to -0.02 | the clay jar with four narrow irons for shrimps and chunks |
 | -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
 | -0.85 to 0.80 | 0.38 to 0.72 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their slips and coins |
 
