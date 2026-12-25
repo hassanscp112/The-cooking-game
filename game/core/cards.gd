@@ -13,7 +13,6 @@ class_name Cards
 ## points    a tool that keeps pointing away from you, turned in by this much (radians)
 ## palm      small enough to lie in the palm: the hand turns over so you can see it
 ## two       takes both hands
-## high      in both hands it waits so much higher, metres
 ## bulk      comes in heaps: in a bowl you take the bowl, not one of them
 ## goes_in   may be dropped into a pot
 ## covers    what it is the lid of

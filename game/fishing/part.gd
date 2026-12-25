@@ -30,7 +30,7 @@ static func _hood(model: String, small: float, kg: float, sound: String) -> Dict
 static func _fish(model: String, kg: float, long: float) -> Dictionary:
 	var h := long * 0.5
 	var r := long * 0.115
-	var out := {model = model, file = BODY, paint = BODY.replace("fish.glb", model.to_lower() + ".png"), own = "res://fishing/catch.gd", mass = kg, sound = "soft", long = long, goes_in = true, high = 0.10,
+	var out := {model = model, file = BODY, paint = BODY.replace("fish.glb", model.to_lower() + ".png"), own = "res://fishing/catch.gd", mass = kg, sound = "soft", long = long, goes_in = true, spot = Vector3(0.0, -0.28, -0.60),
 		solid = [{bar = Vector3(0, 0, -h * 1.3), to = Vector3(0, 0, h * 0.45), r = r}, {bar = Vector3(0, 0, h * 0.45), to = Vector3(0, 0, h * 0.92), r = r * 0.45}],
 		grips = [{bar = Vector3(0, 0, h * 0.86), to = Vector3(0, 0, h * 0.52), r = r * 0.55, back = Vector3(1, 0, 0), diag = 20.0, any = true}], carry = Vector3(-68, 0, 0)}
 	if long < 0.2:                                           # a little one lies in the palm
@@ -42,5 +42,5 @@ static func _fish(model: String, kg: float, long: float) -> Dictionary:
 		out.carry = Vector3.ZERO
 	if long > 1.0:                                           # the old one: the same body, two and a half times as long and not quite so high
 		out.stretch = Vector3(2.1, 2.1, 2.5)
-		out.high = 0.02
+		out.spot = Vector3(0.0, -0.36, -0.60)
 	return out
