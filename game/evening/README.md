@@ -26,9 +26,16 @@ var dishes := {burger = {coins = 8, word = "a burger", names = ["Stack", "Bun"],
 var gift := {id = "burger", price = 60, look = "Crate", say = "An iron plate. I sat on it.", stands = Vector3(1.1, 1.0, -0.4), makes = ["burger"]}
 ```
 
+- `after = "pan"` or `after = ["pan", "manqal"]`: nobody brings it before the cart has those. `parts = ["Spit", "Shawarma"]` if it is more than the folder it stands in.
 - `id` is its word in the save: never change one that is out there. `look` is one of the bundles in `art/gifts.json`.
 - A piece of the kitchen that wants to be remembered with a new version of the game has `keep()` and `kept(what)`.
 - Things have fixed numbers here: 39600 the jar, 39601 to 39639 what comes out of crates, 39640 and 39641 the bundles.
+
+## Somebody comes back for a dish
+A page of the notebook that can be cooked here today may be ordered again: by the kind of traveler who loved it, from the next day on, and more seldom by others who heard of it (`_known` in `wishes.gd`; `COMES_BACK`, `HAS_HEARD`, `NOT_AGAIN`). Only one at a time, all others stay loose words.
+- `slips[n].page_asked` is the page's key on every device, `e.remembers(n)` its dish. The slip draws it (`Paper._remember`), and the book on the cart's column hangs open there.
+- `Meal.rough(dish)` is all that is ever shown of it: what went in, one to three pictures for a bit, some or a lot. No steps, no grams, nothing to tick off.
+- `Meal.near(dish, that one)` judges it: cooked the same way, with what it was mostly made of. The little things may be others, and something new in it is fine.
 
 ## The save
 Written every morning, every two minutes and when somebody leaves. It has two halves: the cart (day, coins, what was bought, pages) works with every version; the table exactly as it was only counts for the same version. **Raise `config/version` with every version that players get**, or an old table is read by a new game.
@@ -44,4 +51,4 @@ Nothing here may look like a cross: ropes side by side, plain discs for wheels, 
 	godot --headless --fixed-fps 60 res://evening/tests/gifts.tscn      # bundles from the road to their place
 	evening/tests/friends.sh                                            # four cooks at one cart with real hands, compared at the end
 	xvfb-run -a godot --rendering-driver opengl3 --fixed-fps 30 res://evening/tests/film.tscn -- OUT_DIR
-	    # also film_gifts, film_cozy, film_lantern, film_phone, film_papers; film_cost says what all of it costs a phone
+	    # also film_gifts, film_cozy, film_lantern, film_phone, film_papers, film_again, film_back; film_cost says what all of it costs a phone

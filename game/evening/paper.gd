@@ -18,6 +18,8 @@ const DEEP := {wanderer = 0.30, lantern = 0.42, sleeper = 0.50, door = 0.34, nes
 const LOW := 173.0                                           # nothing is written below this
 const BIG := {wanderer = 1.0, lantern = 1.12, sleeper = 1.3, door = 1.22, nest = 0.92, other = 0.98}
 
+const STEP := 7                                              # dots from one picture of a food to the next one of it
+
 static var _hands := {}                                      # kept, or their letters are gone before they are drawn
 static var _paper: Texture2D
 static var _hoods: Texture2D
@@ -127,7 +129,7 @@ func _remember() -> void:
 	_drawn.draw_texture_rect(pic, Rect2(at, big), false)
 	var one := Sketch.FOOD * dot
 	var from := at.x + big.x + 3.0 * s
-	var step := maxf(one * 0.5, 1.0)
+	var step := dot * STEP
 	var wide := one + step * 2.0 + 2.0 * s
 	var y := at.y + (big.y - one * 3.0) * 0.5
 	var i := 0

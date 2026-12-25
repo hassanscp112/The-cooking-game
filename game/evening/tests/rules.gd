@@ -37,6 +37,7 @@ func _ready() -> void:
 	_together()
 	_names()
 	_words()
+	_pictures()
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
 
@@ -291,3 +292,35 @@ func _words() -> void:
 	check("no word that doesn't belong here, in %d lines" % all.size(), wrong.is_empty(), wrong)
 	var long := all.filter(func(s: String) -> bool: return s.length() > 76)
 	check("and none too long for a slip", long.is_empty(), long)
+
+
+## three pictures of a food half over each other, as on a slip: no cross where their lines meet
+func _pictures() -> void:
+	var bad_ones := []
+	for k: String in Sketch.FOODS:
+		var one := Sketch.draw_food(k)
+		one.convert(Image.FORMAT_RGBA8)
+		var all := Image.create(Sketch.FOOD + Paper.STEP * 2, Sketch.FOOD + 1, false, Image.FORMAT_RGBA8)
+		for i in 3:
+			all.blend_rect(one, Rect2i(0, 0, Sketch.FOOD, Sketch.FOOD), Vector2i(Paper.STEP * i, i % 2))
+			if _crossed(all):
+				bad_ones.append([k, i + 1])
+				break
+	check("no cross in three of any food", bad_ones.is_empty(), bad_ones)
+	var hoods := (load("res://evening/art/hoods.png") as Texture2D).get_image()
+	hoods.decompress()
+	check("and none in whose slip it is", not _crossed(hoods, func(c: Color) -> bool: return c.a > 0.5))
+
+
+## two thin lines across each other, upright or slanting, anywhere in it
+func _crossed(i: Image, is_ink := func(c: Color) -> bool: return c.a > 0.93 and absf(c.r - Sketch.INK.r) + absf(c.g - Sketch.INK.g) + absf(c.b - Sketch.INK.b) < 0.02) -> bool:
+	var on := func(x: int, y: int) -> int:
+		return int(x >= 0 and y >= 0 and x < i.get_width() and y < i.get_height() and is_ink.call(i.get_pixel(x, y)))
+	for y in i.get_height():
+		for x in i.get_width():
+			if on.call(x, y):
+				var straight: int = on.call(x - 1, y) + on.call(x + 1, y) + on.call(x, y - 1) + on.call(x, y + 1)
+				var slanting: int = on.call(x - 1, y - 1) + on.call(x + 1, y - 1) + on.call(x - 1, y + 1) + on.call(x + 1, y + 1)
+				if straight == 4 and slanting == 0 or straight == 0 and slanting == 4:
+					return true
+	return false

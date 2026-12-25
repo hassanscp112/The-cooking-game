@@ -48,7 +48,7 @@ const MILD := [0.0, 0.9]                  # grams of salt in 100
 ##   foods   sacks: what lies in the crates from then on (pantry/pantry.gd)
 ##   things  [kind, x, z, degrees] on the counter       cozy    only nice to look at, see cozy.gd
 ##   at      where it is set up: see PLACES in gifts.gd
-##   after   not before that one
+##   after   not before that one, or those
 const GIFTS := [
 	{id = "sack_1", price = 5, look = "Sack", foods = ["black_pepper", "garlic", "potato", "oil"], at = "pantry", say = "Garlic, pepper, potatoes, oil. My eyes are still wet."},
 	{id = "tea", price = 20, look = "Kettle", parts = ["Tea"], makes = ["tea"], at = "tea", say = "A kettle and glasses. Too quiet for me alone."},
@@ -60,7 +60,7 @@ const GIFTS := [
 	{id = "pan", price = 45, look = "Pan", parts = ["Frying"], makes = ["fried"], foods = ["egg"], at = "pan", say = "A pan, and eggs. None of them hatched."},
 	{id = "sack_3", price = 8, look = "Sack", foods = ["red_lentils", "rice", "peas", "turmeric"], at = "pantry", say = "Lentils, rice, peas. I counted them on the way."},
 	{id = "lanterns", price = 10, look = "Crate", cozy = true, at = "lanterns", say = "Two lanterns. The third one is mine."},
-	{id = "flour", price = 60, look = "Flour", parts = ["Bakery"], makes = ["bread", "noodles"], foods = ["flour"], at = "flour", say = "Flour. Do not sneeze."},
+	{id = "flour", price = 60, look = "Flour", parts = ["Bakery"], makes = ["bread"], foods = ["flour"], at = "flour", say = "Flour. Do not sneeze."},
 	{id = "board", price = 12, look = "Crate", things = [["board", 0.05, 0.20, 90], ["knife", -0.32, 0.30, 180]], at = "board", say = "Another board and a knife, for a friend."},
 	{id = "sack_4", price = 8, look = "Sack", foods = ["tomato", "beetroot", "chili"], at = "pantry", say = "Everything red I could find."},
 	{id = "saj", price = 75, look = "Saj", parts = ["Saj"], makes = ["bread"], at = "saj", after = "flour", say = "A bread iron. I wore it as a hat."},
