@@ -322,7 +322,7 @@ func _buns(dt: float) -> void:
 	for it in kitchen.items:
 		if it.kind == "bun_bottom" and it.shelved and not _lids.has(it.id):
 			var m := MeshInstance3D.new()
-			m.mesh = Foods.whole("bun_top").to_mesh(Vector3.ZERO)
+			m.mesh = Foods.skin("bun_top")
 			m.material_override = Foods.look("bun_top")
 			m.position.y = CLOSED
 			it.skin.add_child(m)

@@ -230,7 +230,7 @@ func reshape(l: Lump, at: Vector3, mesh: Mesh = null) -> void:
 	lump = l
 	mid = at
 	seeds = false
-	skin.mesh = mesh if mesh else l.to_mesh(at)
+	skin.mesh = mesh if mesh else Foods.skin(kind) if l == Foods.whole(kind) and at == Vector3.ZERO else l.to_mesh(at)
 	if _paint == null:
 		_paint = Foods.look(kind)
 	if dice or ops:
@@ -308,6 +308,8 @@ func show_dice(d: Dice, arrays: Array, jump: bool) -> void:
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Dice.FORMAT)
 		skin.mesh = m
+	elif skin.mesh == Foods.skin(kind):                       # that one belongs to all of them
+		skin.mesh = skin.mesh.duplicate()
 	var core := heart()
 	skin.mesh.custom_aabb = AABB(core - Vector3.ONE * 0.075, Vector3.ONE * 0.15)
 	_paint.set_shader_parameter("heart", d.hearts())

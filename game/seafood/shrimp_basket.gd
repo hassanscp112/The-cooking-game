@@ -14,7 +14,7 @@ func build() -> void:
 	add_child(m)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = Foods.whole("shrimp").to_mesh(Vector3.ZERO)
+	mm.mesh = Foods.skin("shrimp")
 	mm.instance_count = UNDER.size()
 	for k in UNDER.size():
 		mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, deg_to_rad(UNDER[k][2])) * Basis(Vector3.BACK, PI / 2), Vector3(UNDER[k][0], 0.060 + 0.002 * (k % 2), UNDER[k][1])))

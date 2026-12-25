@@ -114,6 +114,8 @@ func _do(c: String) -> void:
 					var mid := box.get_center()
 					if mid.distance_to(main.place.night.key.global_position) < 5.2 + box.size.length() * 0.5:
 						print("CASTS %.2f far %.3f high %d parts %s" % [Vector2(mid.x, mid.z).length(), box.size.y, g.mesh.get_surface_count(), String(main.get_path_to(g))])
+		"lods":                                             # lods PIXELS: how rough far things may get before one sees it (1 is the engine's own)
+			main.view.view.mesh_lod_threshold = float(w[1])
 		"draws":                                            # draws NAME: how much there is to draw from here
 			await _draws(w[1])
 		"pace":                                             # pace NAME: what a frame has cost since the last one, only true without a picture
@@ -1110,7 +1112,7 @@ func _whose() -> void:
 		while top.get_parent() and top.get_parent() != main and top.get_parent() != main.kitchen and top.get_parent() != main.view.view:
 			top = top.get_parent()
 		var who: String = "item %s" % top.kind if top is Item else String(top.name)
-		if OS.has_environment("DEEP") and not top is Item and not who.begins_with("@Node3D"):      # every single one of them
+		if OS.has_environment("DEEP") and not top is Item:      # every single one of them
 			var mt: Material = g.material_override if g.material_override else m.surface_get_material(0)
 			who = "%s/%s mat %s vis %s" % [top.name, top.get_path_to(g), mt.get_instance_id() % 100000 if mt else 0, g.cast_shadow]
 		var l: Array = out.get_or_add(who, [0, 0])

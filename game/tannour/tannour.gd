@@ -417,8 +417,8 @@ func _process(dt: float) -> void:
 				_say_falls.rpc(s.bread.id)
 			_falls(s)
 		_put(s)
-	for it: Item in [cushion, hook]:                         # put back at its peg
-		if not it.shelved and it.holders.is_empty() and it.inside == null and it.global_position.distance_to(it.home.origin) < 0.03 and not (it == cushion and cushion.bread) and not (it == hook and hook.breads):
+	for it: Variant in [cushion, hook]:                      # put back at its peg
+		if is_instance_valid(it) and not it.shelved and it.holders.is_empty() and it.inside == null and it.global_position.distance_to(it.home.origin) < 0.03 and not (it == cushion and cushion.bread) and not (it == hook and hook.breads):
 			it.call("hang_up")
 	_beat += dt
 	if _beat >= BEAT:
@@ -551,8 +551,8 @@ func tidy() -> void:
 		if is_instance_valid(s.bread):
 			kitchen.vanish(s.bread)
 	on.clear()
-	for it: Item in [cushion, hook]:
-		if it.holders.is_empty():
+	for it: Variant in [cushion, hook]:
+		if is_instance_valid(it) and it.holders.is_empty():
 			it.global_transform = it.home
 			it.shelve(true)
 			it.reset_physics_interpolation()
