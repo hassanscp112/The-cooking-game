@@ -375,7 +375,7 @@ func shape(p: Patty, high: float, rag: float, lace: float) -> void:
 	var b: Tumble.Bit = at[1]
 	var t: Tumble = frying().pans[at[0].id]
 	var thing := (b.seat if b.rests else t.now.affine_inverse() * b.at) * b.box.affine_inverse()
-	var x := p.box()
+	var x := p.in_pan_box()
 	b.half = x[0]
 	b.box = x[1]
 	b.flat = p.broad * 0.94

@@ -24,11 +24,15 @@ func _ready() -> void:
 	t = fry.pans[pan.id]
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
-	for c: Callable in [_falls_in, _flick, _hard, _one_big, _shake, _click_takes_it, _tips_out, _by_finger, _costs, _fries, _too_full, _sticks, _oil_stands, _pours, _told,
+	for c: Callable in [_falls_in, _flick, _hard, _one_big, _shake, _click_takes_it, _tips_out, _by_finger, _finger_fries, _costs, _fries, _too_full, _sticks, _oil_stands, _pours, _told,
 			_turner_turns, _turner_pushes, _turner_lifts,
 			_egg_cracks, _egg_sets, _egg_cold, _egg_turned, _egg_slides_out, _eggs_share, _egg_scrambled, _egg_beaten, _egg_dropped, _egg_nest,
 			_falafel_shaped, _falafel_fries, _falafel_falls_apart, _falafel_cut,
-			_chopped_spreads, _chopped_golden, _chopped_mince, _chopped_out]:
+			_chopped_spreads, _chopped_golden, _chopped_mince, _chopped_out,
+			_makhlama, _makhlama_turned, _makhlama_scrambled,
+			_catches_fire, _lid_puts_it_out, _water_on_it, _lid_cooks, _spits,
+			_onto_a_plate, _onto_the_board, _egg_hangs,
+			_butter, _butter_cold, _butter_in_soup]:
 		if only and String(c.get_method()) not in only:
 			continue
 		await _fresh()
@@ -334,6 +338,73 @@ func _by_finger() -> void:
 	f.by_finger = false
 
 
+var _tip := Vector2.ZERO           # where the finger is
+
+
+func finger_at(p: Vector3) -> void:
+	for i in 25:
+		f.look_to(p)
+		await get_tree().process_frame
+	_tip = k.my_cook().camera.unproject_position(p) / Vector2(main.view.view.size) * main.view.size
+	_finger(_tip, true)
+
+
+func finger_moves(way: Vector2, secs: float) -> void:
+	var s := 0.0
+	while s < secs:
+		var dt := minf(get_process_delta_time(), secs - s)
+		var e := InputEventScreenDrag.new()
+		e.relative = Vector2(way.x, -way.y) * main.view.size.y * dt / secs
+		_tip += e.relative
+		e.position = _tip
+		main.touch._unhandled_input(e)
+		s += dt
+		await get_tree().process_frame
+
+
+## everything else one does at the pan, with a finger on glass
+func _finger_fries() -> void:
+	await hot(0.6, 12.0)
+	main.hud.touch = true
+	main.hud.cooking(true)
+	var shell := store_egg()
+	await finger_at(shell.global_position)
+	await wait(0.08)
+	_finger(_tip, false)
+	await wait(1.0)
+	check("a tap takes the egg", f.hand().held == shell, f.hand().held)
+	await finger_at(pan.global_position + Vector3(0, 0.02, 0))
+	await wait(0.5)
+	await finger_moves(Vector2(0, -0.26), 0.5)
+	await wait(0.4)
+	_finger(_tip, false)
+	await wait(0.8)
+	var e: Egg = eggs()[0] if eggs() else null
+	check("pressed and pulled down, it is in the pan and whole", e != null and not e.broken and t.bits.size() == 1, t.bits.size())
+	if e == null:
+		return
+	await fry_on(16.0)
+	await finger_at(thing("pan_turner").global_transform * Vector3(0, 0.122, 0.235))
+	await wait(0.08)
+	_finger(_tip, false)
+	await wait(1.0)
+	check("a tap takes the turner", f.hand().held == thing("pan_turner"), f.hand().held)
+	var side := t.find(e.id).side
+	await finger_at(t.find(e.id).at.origin)
+	await wait(0.08)
+	_finger(_tip, false)
+	await wait(1.6)
+	check("a tap on the egg turns it over", t.find(e.id) != null and t.find(e.id).side != side, "%d %d" % [side, t.find(e.id).side])
+	await finger_at(t.find(e.id).at.origin)
+	await wait(1.1)
+	_finger(_tip, false)
+	await wait(0.6)
+	check("held still it comes up on the blade", e in f.hand().held.cargo, f.hand().held.cargo)
+	main.touch.used = false
+	main.hud.touch = false
+	f.by_finger = false
+
+
 ## what one drawn frame costs on this machine, thousandths of a second. A weak phone needs six to ten times as long
 func _costs() -> void:
 	InPan.dinner(k, 3)
@@ -506,10 +577,14 @@ func take(it: Item) -> void:
 	for i in 20:
 		f.look_to(it.global_position + Vector3.UP * 0.01)
 		await get_tree().process_frame
+	if "trace" in OS.get_cmdline_user_args():
+		print("TAKE %s at %s: over %s job %s hit %s" % [it.kind, it.global_position, f.over.kind if f.over else "-", f.job, f._hit.get("collider")])
 	f.grip = true
 	await wait(0.05)
 	f.grip = false
 	await wait(0.7)
+	if "trace" in OS.get_cmdline_user_args():
+		print("GOT ", f.hand().held, " other ", f.cook.hands[1 - f.lead].held)
 
 
 func look_at_bit(b: Tumble.Bit) -> void:
@@ -789,8 +864,10 @@ func _egg_scrambled() -> void:
 	await look()
 	f.grip = true
 	await wait(0.1)
-	for n in 14:
+	for n in 40:
 		await move(Vector2(-0.2 if n % 2 else 0.2, 0.06 * sin(n * 1.0)), 0.3)
+		if n > 12 and eggs().is_empty():
+			break
 	f.grip = false
 	await wait(0.6)
 	var curds := k.items.filter(func(o: Item) -> bool: return o is Curd)
@@ -863,7 +940,7 @@ func mix_in_bowl(grams: float, holds := 0.9) -> Item:
 	m.name = "Mortars"
 	m.holds = holds
 	k.add_child(m)
-	var b := thing("bowl")
+	var b: Item = k.items.filter(func(o: Item) -> bool: return o.kind == "bowl" and o.global_position.z < -0.5)[0]
 	m.left[b.id] = grams
 	return b
 
@@ -1068,3 +1145,316 @@ func _chopped_out() -> void:
 	await wait(0.1)
 	var m: ShaderMaterial = o.skin.material_override
 	check("out of the pan it is a heap like any other", m.shader == Foods.DICED and not fry.chips.all.has(o.id))
+
+
+# ---------------------------------------------------------------- makhlama: mince and onion under eggs
+
+func _filling() -> void:
+	await hot(0.62, 10.0)
+	InPan.fill(k, InPan.chopped(k, InPan.whole(k, "onion")[0], 0.007, 0.006).slice(4, 8) + InPan.chopped(k, InPan.whole(k, "meat")[0], 0.009, 0.005).slice(4, 7))
+	await wait(1.6)
+	for n in 3:
+		await fry_on(8.0)
+		await flick(0.22, 0.12)
+	await wait(0.6)
+
+
+func _bound() -> int:
+	var n := 0
+	for egg: int in fry.holds.all:
+		n += fry.holds.all[egg].size()
+	return n
+
+
+func _makhlama() -> void:
+	await _filling()
+	var all := t.bits.size()
+	fry.irons[pan.id].heat = 0.6
+	for p: Vector2 in [Vector2(-0.04, 0.02), Vector2(0.05, 0.03), Vector2(0.0, -0.05)]:
+		egg_in(p.x, p.y)
+	await wait(0.6)
+	check("while the eggs are raw all lies loose", _bound() == 0 and t.bits.size() == all + 3, t.bits.size())
+	await fry_on(14.0)
+	var held := _bound()
+	check("when they set they close around what lies under them", held >= 2, "%d of %d" % [held, all])
+	check("nothing got lost", held + t.bits.size() == all + 3, [held, t.bits.size()])
+	var egg: Item = k.thing(fry.holds.all.keys()[0])
+	var ids: Array = fry.holds.all[egg.id].keys()
+	var off := func() -> Vector3: return egg.global_transform.affine_inverse() * k.thing(ids[0]).global_position
+	var was: Vector3 = off.call()
+	await flick(0.24, 0.14)
+	await wait(0.5)
+	check("thrown, they stay in it", (off.call() - was).length() < 0.001 and _bound() == held, (off.call() - was).length())
+	check("whoever eats the egg eats the filling", fry.eats(egg).bites.size() == ids.size() + 1, fry.eats(egg).bites.size())
+	check("and it counts in the pan", fry.eats(pan).bites.size() == all + 3, fry.eats(pan).bites.size())
+	k.vanish(egg)
+	await wait(0.3)
+	check("eaten, both are gone", ids.all(func(id: int) -> bool: return k.thing(id) == null) and not fry.holds.all.has(egg.id if is_instance_valid(egg) else -1))
+	check("the rest is still there", t.bits.size() + _bound() == all + 3 - 1 - ids.size(), [t.bits.size(), _bound()])
+
+
+func _makhlama_turned() -> void:
+	await _filling()
+	fry.irons[pan.id].heat = 0.6
+	var e := egg_in(0.0, 0.0)
+	await wait(0.5)
+	await fry_on(15.0)
+	var ids: Array = fry.holds.all.get(e.id, {}).keys()
+	await take(thing("pan_turner"))
+	await look_at_bit(t.find(e.id))
+	f.grip = true
+	await wait(0.9)
+	f.grip = false
+	await wait(0.4)
+	var turner := thing("pan_turner")
+	check("the turner lifts the egg", e in turner.cargo, turner.cargo.size())
+	check("and what is in it comes along", ids.size() > 0 and ids.all(func(id: int) -> bool: return k.thing(id).global_position.distance_to(e.global_position) < e.broad() + 0.01), ids.size())
+	var bowl := thing("bowl")
+	for i in 30:
+		f.look_to(bowl.global_position + Vector3.UP * 0.03)
+		await get_tree().process_frame
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	await wait(1.4)
+	check("laid into a bowl it is one dish", Dish.of(k, bowl).get("kinds", {}).size() >= 2, Dish.of(k, bowl).get("kinds"))
+
+
+func _makhlama_scrambled() -> void:
+	await _filling()
+	var all := t.bits.size()
+	fry.irons[pan.id].heat = 0.6
+	egg_in(0.0, 0.0)
+	await wait(0.4)
+	await take(thing("pan_turner"))
+	await look()
+	f.grip = true
+	await wait(0.1)
+	for n in 40:
+		await move(Vector2(-0.2 if n % 2 else 0.2, 0.06 * sin(n * 1.0)), 0.3)
+		if n > 8 and eggs().is_empty():
+			break
+	f.grip = false
+	await wait(0.6)
+	check("stirred in, it is scrambled egg with the filling loose in it", eggs().is_empty() and _bound() == 0 and t.bits.size() >= all + 5, [eggs().size(), _bound(), t.bits.size(), all])
+
+
+# ---------------------------------------------------------------- fire, lid and water
+
+func _lid_on() -> Item:
+	var lid := thing("lid")
+	lid.set_boss(k.me())
+	lid.global_transform = Transform3D(Basis(), pan.global_position + Vector3(0.004, 0.056, 0.0))
+	lid.reset_physics_interpolation()
+	lid.fly(Vector3.ZERO, Vector3.ZERO)
+	await wait(0.5)
+	return lid
+
+
+func _catches_fire() -> void:
+	var i: Skillet = fry.irons[pan.id]
+	await hot(0.2, 25.0)
+	var secs := 0.0
+	var smoked := -1.0
+	Engine.time_scale = 8.0
+	while secs < 150.0 and not fry.blaze.on(pan.id):
+		await get_tree().process_frame
+		secs += get_process_delta_time()
+		if smoked < 0.0 and i.smoke > 0.3:
+			smoked = secs
+	Engine.time_scale = 1.0
+	check("oil that is forgotten on the fire catches fire", secs > 25.0 and secs < 120.0, "after %.0f s, heat %.2f" % [secs, i.heat])
+	check("long before that it smokes", smoked > 0.0 and smoked < secs - 10.0, "%.0f s" % smoked)
+	InPan.fill(k, InPan.cut(k, InPan.whole(k, "meat")[0], 0.020).slice(1, 3))
+	await wait(1.4)
+	await fry_on(11.0)
+	check("what lies in it turns black", fry.sears[t.bits[0].id].black() > 0.4, fry.sears[t.bits[0].id].average())
+	secs = 0.0
+	Engine.time_scale = 8.0
+	while secs < 60.0 and fry.blaze.on(pan.id):
+		await get_tree().process_frame
+		secs += get_process_delta_time()
+	Engine.time_scale = 1.0
+	check("it goes out by itself when the oil is burnt up", secs > 5.0 and secs < 40.0 and i.fat() < 1.0, "%.0f s, %.1f ml" % [secs, i.fat()])
+
+
+func _lid_puts_it_out() -> void:
+	await hot(0.9, 40.0)
+	fry.blaze.light(pan, true)
+	await wait(0.8)
+	check("it burns", fry.blaze.on(pan.id) and fry.blaze.burns[pan.id] > 0.5, fry.blaze.burns)
+	var lid := thing("lid")
+	k.my_cook().place = Vector2(-0.45, -1.05)
+	await wait(0.3)
+	await take(lid)
+	k.my_cook().place = Vector2(0.30, -1.05)
+	await wait(0.3)
+	await look()
+	check("with the lid in the hand one covers the pan", f.job == "cover", f.job)
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	await wait(1.6)
+	check("it lies on it", fry.lids.get(pan.id, -1) == lid.id, lid.global_position - pan.global_position)
+	check("and the fire is out", not fry.blaze.on(pan.id))
+	check("most of the oil is still there", fry.irons[pan.id].fat() > 30.0, fry.irons[pan.id].fat())
+	await look()
+	check("nobody can toss it with the lid on", f.job != "toss", f.job)
+
+
+func _water_on_it() -> void:
+	await hot(0.9, 40.0)
+	fry.blaze.light(pan, true)
+	await wait(0.5)
+	k.get_node("Liquids").fill(pan, {water = 60.0}, 20.0)
+	await wait(0.3)
+	check("water makes one huge flame", fry.blaze.huge.has(pan.id))
+	check("and the hood of the cook smokes", fry.blaze.singed.get(k.me(), 0.0) > 55.0, fry.blaze.singed)
+	await wait(2.4)
+	check("then it is out and the pan is empty", not fry.blaze.on(pan.id) and fry.irons[pan.id].fat() < 1.0, fry.irons[pan.id].fat())
+
+
+func _lid_cooks() -> void:
+	await hot(0.6)
+	var e := egg_in(0, 0)
+	await wait(0.5)
+	await _lid_on()
+	check("the lid lies on the pan", fry.lids.has(pan.id))
+	await wait(0.5)
+	var firm := e.firm
+	await fry_on(12.0)
+	check("under the lid the yolk gets firm from above", e.firm - firm > 0.25, e.firm - firm)
+
+
+func _spits() -> void:
+	await hot(0.7, 20.0)
+	var drops: Drops = k.get_node("Liquids").drops
+	k.get_node("Liquids").fill(pan, {water = 12.0}, 20.0)
+	var most := 0
+	for n in 60:
+		most = maxi(most, drops._drops.size())
+		await get_tree().process_frame
+	check("water in hot oil spits", most > 0, most)
+	await wait(6.0)
+	check("until it has boiled away", fry.irons[pan.id].water() < 1.0, fry.irons[pan.id].water())
+
+
+# ---------------------------------------------------------------- served
+
+## a pan with this in it is tipped over there
+func _tip_over(v: Item) -> void:
+	if f.hand().held != pan:
+		await take(pan)
+	for n in 20:
+		f.look_to(v.global_position + Vector3.UP * 0.02)
+		await get_tree().process_frame
+	check("over it the pan pours", f.job == "pour", f.job)
+	f.grip = true
+	await wait(0.2)
+	await move(Vector2(0, -0.5), 1.0)
+	for i in 16:
+		await wait(0.1)
+		if "trace" in OS.get_cmdline_user_args():
+			print("  up %.2f awake %s | %s" % [t.now.basis.y.y, t.awake, " ".join(t.bits.map(func(b: Tumble.Bit) -> String: return "%s v%.2f%s" % [((t.now.affine_inverse() * b.at.origin) * 1000).round(), b.v.length(), "r" if b.rests else ""]))])
+	f.grip = false
+	await wait(0.8)
+
+
+func _plate(at: Vector3) -> Item:
+	var p := k.make("plate", k.new_id(), Transform3D(Basis(), at))
+	p.set_boss(k.me())
+	return p
+
+
+func _onto_a_plate() -> void:
+	await hot(0.6)
+	var e := egg_in(0, 0)
+	await wait(0.3)
+	await fry_on(14.0)
+	await take(pan)
+	var p := _plate(Vector3(-0.36, Kitchen.TOP + 0.03, -0.47))      # on the board
+	k.my_cook().place = Vector2(-0.10, -1.05)
+	await wait(0.5)
+	await _tip_over(p)
+	var d := e.global_position - p.global_position
+	check("the egg lies on the plate", t.bits.is_empty() and Vector2(d.x, d.z).length() < 0.07 and d.y < 0.05, d)
+	check("and is one dish", Dish.of(k, p).get("kinds", {}).has("egg_white"), Dish.of(k, p).get("kinds"))
+	k.vanish(p)
+
+
+func _onto_the_board() -> void:
+	await hot(0.5, 5.0)
+	InPan.fill(k, InPan.cut(k, InPan.whole(k, "onion")[0], 0.014, 1))
+	await wait(1.6)
+	var n := t.bits.size()
+	k.my_cook().place = Vector2(-0.05, -1.05)
+	await wait(0.4)
+	var board := thing("board")
+	await _tip_over(board)
+	var on := k.riders(board).size()
+	check("what is in the pan lies on the board", t.bits.size() <= 2 and on >= n - 5, "%d of %d on it, %d in the pan" % [on, n, t.bits.size()])
+
+
+func _egg_hangs() -> void:
+	await hot(0.6)
+	var e := egg_in(0, 0)
+	await wait(0.3)
+	await fry_on(14.0)
+	await take(thing("pan_turner"))
+	await look_at_bit(t.find(e.id))
+	f.grip = true
+	await wait(0.9)
+	f.grip = false
+	await wait(1.4)
+	var low := 0.0
+	for r in e.rays:
+		low = maxf(low, r.z)
+	check("on the blade the edge of the egg hangs down", low > 0.008, low)
+	check("but its middle is held", e.rays.count(e.rays[0]) < Egg.RAYS and Array(e.rays).any(func(r: Vector4) -> bool: return r.z < 0.004), low)
+
+
+func _butter() -> void:
+	var pot: PanStore = fry.stores[1]
+	var o := k.thing(pot.crate.ids[0]) as ButterLump
+	check("butter lies in its pot, ready to be taken", o != null and o.shelved, pot.crate.ids)
+	await take(o)
+	await wait(0.6)
+	check("and the next one comes", k.thing(pot.crate.ids[0]) != null and pot.crate.ids[0] != o.id, pot.crate.ids)
+	fry.irons[pan.id].heat = 0.5
+	await look()
+	check("over the pan it wants to let go", f.job == "drop", f.job)
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	await wait(1.6)
+	check("in the pan it slides and gets small", t.find(o.id) != null and o.left < 0.99, o.left)
+	var from := t.find(o.id).at.origin if t.find(o.id) else Vector3.ZERO
+	var far := 0.0
+	var id := o.id
+	for n in 40:
+		await wait(0.1)
+		if t.find(id):
+			far = maxf(far, t.find(id).at.origin.distance_to(from))
+	check("it wanders about on its own film", far > 0.012 and far < 0.09, far)
+	await wait(8.0)
+	var b: Brew = fry.irons[pan.id].brew
+	check("then all of it has run out into the pan", k.thing(id) == null and absf(b.parts.get("dihn", 0.0) - ButterLump.GRAMS) < 1.5, b.parts if b else {})
+	check("and it is fat to fry in", fry.irons[pan.id].fat() > 12.0 and fry.irons[pan.id].greased > 0.95, fry.irons[pan.id].fat())
+
+
+func _butter_cold() -> void:
+	fry.irons[pan.id].heat = 0.0
+	var o := k.make("dihn", 6100, Transform3D(Basis(), pan.global_position + Vector3.UP * 0.05)) as ButterLump
+	await wait(3.0)
+	check("in a cold pan it stays as it is", is_instance_valid(o) and o.left > 0.9 and t.find(6100) != null, o.left)
+
+
+func _butter_in_soup() -> void:
+	var pot := thing("pot")
+	var soups := k.get_node("Liquids") as Liquids
+	soups.brews[pot.id].heat = 95.0
+	var o := k.make("dihn", 6101, Transform3D(Basis(), pot.global_position + Vector3.UP * 0.25))
+	await wait(1.0)
+	check("a lump swims in the pot", is_instance_valid(o) and o.inside == pot, o.inside)
+	await wait(13.0)
+	check("and is melted fat on the soup", k.thing(6101) == null and soups.brews[pot.id].parts.get("dihn", 0.0) > 12.0, soups.brews[pot.id].parts)

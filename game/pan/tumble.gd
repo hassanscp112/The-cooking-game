@@ -47,6 +47,7 @@ class Bit:
 	var light := 1.12                   # how well: under 1 it sinks
 	var wet := false                    # a raw egg: it lies where it lies, nothing pushes it and it pushes nothing
 	var loose := 0.0                    # chopped: 1 when every chip lies on its own
+	var slick := 1.0                    # how much of the friction it feels: butter glides on what melts under it
 	var over_blade := 0.0               # seconds in which the turner slides under it instead of pushing it
 
 var wall: Array = []             # the inside of the pan: [radius, height] from the bottom to the rim
@@ -334,7 +335,7 @@ func _step(t: Transform3D, pv: Vector3, pw: Vector3, dt: float, crowd: float) ->
 				var along := rel - n * into
 				var slide := along.length()
 				if slide > 0.0001:
-					var brake := minf(slide, mu * maxf(push, G * dt * 0.7))
+					var brake := minf(slide, mu * b.slick * maxf(push, G * dt * 0.7))
 					b.v -= along / slide * brake
 				# it topples onto the nearest side, and turns with the bend of the wall as it slides up there
 				b.air = 0.0
@@ -595,6 +596,10 @@ func _apart(a: Bit, b: Bit, up: Vector3, dt: float) -> void:
 	var climb := tall * sqrt(maxf(0.0, 1.0 - (x / broad) * (x / broad))) - absf(y)      # as if both were lentils
 	var part := broad * sqrt(maxf(0.0, 1.0 - (y / tall) * (y / tall))) - x
 	if climb <= 0.0 or part <= 0.0:
+		return
+	if a.slick < 1.0 or b.slick < 1.0:                    # butter gives way, it never pushes the food about
+		var one := a if a.slick < 1.0 else b
+		one.at.origin += (ways if one == b else -ways) * minf(part, 0.004) * 0.35
 		return
 	var free := a.air > 0.06 and b.air > 0.06
 	if a.loose > 0.5 and b.loose > 0.5 and not free and _full < 1.35:      # chips fill the gaps instead of making a heap

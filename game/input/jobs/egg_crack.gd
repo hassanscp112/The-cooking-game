@@ -40,7 +40,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return null
 	var it := hit.collider as Item
 	var v: Item = it if it and it.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
-	if v == null or v.round_part() < 0.05 or v.card.has("points") or v.basis.y.y < 0.8:
+	if v == null or v.round_part() < 0.05 or v.card.has("points") or v.basis.y.y < 0.8 or v.has_meta("shut") or not _frying().open(v):
 		return null
 	if not f.working():
 		_aim(v, hit.position)

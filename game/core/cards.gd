@@ -16,6 +16,7 @@ class_name Cards
 ## bulk      comes in heaps: in a bowl you take the bowl, not one of them
 ## goes_in   may be dropped into a pot
 ## covers    what it is the lid of
+## lid       the other way round: what else can be its lid
 ## file      its model file, if it isn't in the kit
 ## paint     and the picture on it
 ## own       its own script, if it can do more than an Item

@@ -35,6 +35,10 @@ func title() -> String:
 	return "lay" if f.hand().held and not f.hand().held.cargo.is_empty() else "turn"
 
 
+func motion() -> String:
+	return "" if f.hand().held and not f.hand().held.cargo.is_empty() else "fro"
+
+
 func pace() -> float:
 	return 0.05 if _state != DOWN else 0.09
 
@@ -46,7 +50,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var it := hit.collider as Item
 	var v: Item = it if it and it.is_vessel() else k.vessel_at(hit.position, held)
 	if held.cargo.is_empty():
-		if v == null or not Frying.fries(v) or not _frying().pans.has(v.id):
+		if v == null or not Frying.fries(v) or not _frying().pans.has(v.id) or not _frying().open(v):
 			return null
 		if not working_on(v):
 			_aim(v, hit.position)

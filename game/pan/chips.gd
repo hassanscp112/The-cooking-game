@@ -8,6 +8,8 @@ extends RefCounted
 
 const LOOK := preload("res://pan/diced.gdshader")
 const WIDE := 1.42               # so much wider than its heap the chips lie
+const MOST := 110                # chips of one heap that are drawn in the pan, a little bigger instead. A pan full of beef had 75000 triangles, and nobody
+                                 # sees the chips under the others
 const SOON := 2.6                # a second: how fast vegetables fall apart by themselves
 
 class Loose:
@@ -20,7 +22,16 @@ class Loose:
 	var shrink := 1.0
 	var packed := 0.0
 
+class Lighter:
+	var dice: Dice
+	var arrays := []
+	var task := -1
+
+	func work() -> void:
+		arrays = dice.arrays(MOST)
+
 var all := {}                    # number of a food -> Loose
+var _light := {}                 # number of a food -> Lighter, while its light mesh is being made
 var _inner := {}                 # number of a pan -> its inside for the picture card
 
 
@@ -54,6 +65,7 @@ func stir(id: int, much: float) -> void:
 func frame(pan: Item, i: Skillet, sears: Dictionary, dt: float) -> void:
 	var t := i.t
 	var moved := t.awake
+	_lightened(pan.kitchen)
 	_mix(t, sears, dt)
 	for b in t.bits:
 		var food := pan.kitchen.thing(b.id) as Food
@@ -71,6 +83,8 @@ func frame(pan: Item, i: Skillet, sears: Dictionary, dt: float) -> void:
 			m.set_shader_parameter("heap", food.box()[1])
 			m.set_shader_parameter("lump_size", Vector3(l.half.x, l.half.y * 2.0, l.half.z) * Vector3(0.90, 1.0, 0.90))
 			food.skin.extra_cull_margin = 0.12
+			food.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # nobody sees the shade of a crumb between crumbs
+			_lighten(food)
 			l.dirty = true
 		var s: Skillet.Sear = sears.get(b.id)
 		if absf(food.shrunk - l.shrink) > 0.004:
@@ -132,6 +146,39 @@ func _mix(t: Tumble, sears: Dictionary, dt: float) -> void:
 		s.shown = -1.0
 
 
+## a mesh with fewer chips, made on another core: nothing waits for it. Out of the pan it keeps that one until it is chopped again
+func _lighten(food: Food) -> void:
+	if _light.has(food.id) or food.dice.chips.size() <= MOST:
+		return
+	var l := Lighter.new()
+	l.dice = food.dice
+	l.task = WorkerThreadPool.add_task(l.work, false, "light chips")
+	_light[food.id] = l
+
+
+func _lightened(kitchen: Kitchen) -> void:
+	for id: int in _light.keys():
+		var l: Lighter = _light[id]
+		if not WorkerThreadPool.is_task_completed(l.task):
+			continue
+		WorkerThreadPool.wait_for_task_completion(l.task)
+		_light.erase(id)
+		var food := kitchen.thing(id) as Food
+		if food and food.dice == l.dice:
+			var m := ArrayMesh.new()
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, l.arrays, [], {}, Dice.FORMAT)
+			m.custom_aabb = food.skin.mesh.custom_aabb
+			food.skin.mesh = m
+			(food.skin.material_override as ShaderMaterial).set_shader_parameter("count", float(MOST))
+		return                                                  # one in a picture is enough
+
+
+func forget() -> void:
+	for id: int in _light:
+		WorkerThreadPool.wait_for_task_completion(_light[id].task)
+	_light.clear()
+
+
 func _inside(pan: Item, t: Tumble) -> PackedVector2Array:
 	if not _inner.has(pan.id):
 		var q := PackedVector2Array()
@@ -160,3 +207,4 @@ func leave(food: Food) -> void:
 		m.shader = Foods.DICED
 		m.set_shader_parameter("wall", Vector4(0, 0, 9, 0))
 		food.skin.extra_cull_margin = 0.0
+		food.skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON

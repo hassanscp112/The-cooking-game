@@ -107,7 +107,7 @@ func reshape() -> void:
 
 
 ## half the box round it, and how that lies in it
-func box() -> Array:
+func in_pan_box() -> Array:
 	return [Vector3(broad * 0.94, high * 0.5, broad * 0.94), Transform3D(Basis(), Vector3(0, high * 0.5, 0))]
 
 

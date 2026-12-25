@@ -34,6 +34,13 @@ func _init(t: Tumble) -> void:
 	top_level = true
 	visible = false
 	_fizz.resize(FIZZ)
+	var line := PackedVector2Array([Vector2(0.0, t.ground(0.0).x)])
+	for w: Array in t.wall:
+		if w[0] > 0.0:
+			line.append(Vector2(w[0], w[1]))
+	while line.size() < 8:
+		line.append(line[-1] + Vector2(0.001, 0.001))
+	mat.set_shader_parameter("wall", line)
 	var from := 0.0
 	for k in 8:
 		var to := (t.brim.x - 0.001) * (k + 1.0) / 8.0
@@ -146,7 +153,8 @@ func _stand(lean: Vector2) -> void:
 
 
 ## colour, how much one sees through it, how hot (0 still, 1 shimmers) and what bubbles: [x, z, radius, how strongly], in the pan
-func look(c: Color, cloud: float, hot: float, fizz: Array[Vector4], water: float) -> void:
+func look(c: Color, cloud: float, hot: float, fizz: Array[Vector4], water: float, specks := 0.0) -> void:
+	mat.set_shader_parameter("specks", specks)
 	mat.set_shader_parameter("tint", c)
 	mat.set_shader_parameter("cloud", cloud)
 	mat.set_shader_parameter("hot", hot)
