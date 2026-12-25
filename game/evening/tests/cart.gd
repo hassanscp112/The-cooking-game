@@ -479,6 +479,16 @@ func _a_late_friend() -> void:
 	check("the coins", e.purse.heaps.get(950, [0, 0])[1] == 6)
 	check("and the jar", e.coins == 21 and e.purse.shown == 21)
 	fresh()
+	n = await come("door", {want = {heat = Worth.WARM}})     # somebody came just before the slip was laid, and hears of the food before they see that
+	await until(func() -> bool: return g.who[n].state == "coming" and g.who[n].visible, 30.0)
+	await wait(1.0)
+	var b := bowl_at(2, Evening.SPOTS[e.slips[n].spot], 0.42)
+	soup(b)
+	check("the slip isn't there while it comes", not e.papers.has(n) and not g.who[n].laid, g.who[n].state)
+	g._fetch(n, b.id)
+	await wait(0.2)
+	check("whoever fetches its food has a slip there", e.papers.has(n) and g.who[n].state == "fetching" and not g.who[n].laid, g.who[n].state)
+	fresh()
 
 
 func _the_notebook() -> void:
