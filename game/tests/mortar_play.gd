@@ -20,6 +20,7 @@ extends "res://tests/play.gd"
 ##   cost                     what the busy scripts take
 ##   busy [VESSEL]            with a name: starts measuring what it takes in every picture; without: says it
 ##   draws                    what the graphics card gets with my things, and without them
+##   grains                   which shapes there are, how many, how large their boxes are
 
 
 var _loud := {}                                               # what goes on -> how loud it got
@@ -225,6 +226,11 @@ func _do(c: String) -> void:
 				for t in _took:
 					sum += t
 				print("BUSY ms a picture: usual %.2f, 90 of 100 under %.2f, longest %.2f, %d pictures" % [sum / 1000.0 / _took.size(), _took[int(_took.size() * 0.9)] / 1000.0, _took[-1] / 1000.0, _took.size()])
+		"grains":
+			var all := part().crumbs
+			for k in Crumbs.SHAPES.size():
+				if all._rows[k].size():
+					print("GRAINS %-8s %4d of %3d triangles, in %s" % [Crumbs.SHAPES[k], all._rows[k].size(), all._mm[k].mesh.get_faces().size() / 3, all._nodes[k].custom_aabb])
 		"draws":                                             # what the graphics card gets, with my things and without them
 			var said := []
 			for hide in [false, true]:
