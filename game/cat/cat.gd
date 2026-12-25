@@ -10,6 +10,7 @@ const SIDE := 0.44               # so far beside you it sits,
 const FRONT := 0.28              # and never closer in front of you, where you work. Behind the pot it is welcome: there you see it all the time
 const FAR := 0.75                # further away than this, and it comes after you
 const FAR_NAP := 1.2             # when it has lain down, it lets you go a little further
+const ARM := 1.50                # so far away you can still pet it, FlatHands.REACH and a bit less
 const NEAR_EDGE := 0.56          # its favourite line along your side of the counter
 const START := Vector2(-0.06, 0.25)          # behind the pot, between its lid and the breads: from everywhere at the counter you see it there, and it hides nothing
 const SERVED := Rect2(-0.85, 0.38, 1.65, 0.36)              # here the travelers take their bowls and lay their coins, and behind it are the slips
@@ -107,7 +108,7 @@ func _decide(dt: float) -> void:
 	if again:
 		_hides = _hides + 0.2 if kit.pose != "sleep" and c.stride.v.length() < 0.3 and (_covers(c) or _hidden(c, kit.at())) else 0.0
 	if _hides > 0.8:
-		_hides = -12.0                                       # not again and again
+		_hides = -6.0                                        # not again and again
 		_move(false)
 		return
 	if _behind > (1.8 if kit.pose == "sleep" else 0.5) and c.stride.v.length() < 1.0:
@@ -249,19 +250,19 @@ func _place(quick: bool, nap := false) -> Vector2:
 		var off := absf(p.x - x) - SIDE
 		var much := maxf(off * 2.0, -off * 0.6) + 0.7 * absf(p.y - mine * NEAR_EDGE) + 0.2 * p.distance_to(from)
 		if not nap:
-			much += maxf(0.0, off + SIDE - FAR) * 3.0
+			much += maxf(0.0, off + SIDE - FAR) * 3.0 + maxf(0.0, p.distance_to(c.place) - ARM) * 5.0
 		if absf(p.x - x) < FRONT and p.y * mine > -0.05:
 			much += 1.2
+		var near := BROAD
 		for free: Rect2 in keep:
-			if p.distance_squared_to(p.clamp(free.position, free.end)) < BROAD * BROAD:
-				much += 2.0
-				break
+			near = minf(near, p.distance_to(p.clamp(free.position, free.end)))
+		much += 2.0 * (1.0 - near / BROAD)
 		much += minf(0.5 * veiled.get(ways.cell(p), 0), 1.0)
 		for q in hands:
 			much += maxf(0.0, 0.34 - p.distance_to(q)) * 6.0
 		return INF if quick and p.distance_to(from) < 0.12 else much
 	var eyes := Vector3(c.place.x, EYES, c.place.y)
-	var unseen := func(p: Vector2) -> float: return 5.0 * ways.hidden(p, eyes, true) if nap else 1.6 * ways.hidden(p, eyes) + 0.2 * ways.hidden(p, eyes, true)
+	var unseen := func(p: Vector2) -> float: return 5.0 * ways.hidden_round(p, eyes, true) if nap else 3.0 * ways.hidden_round(p, eyes) + 0.2 * ways.hidden(p, eyes, true)
 	var to := ways.best(cost, unseen)
 	if to != Vector2.INF and not quick and (to.distance_to(from) < 0.2 or cost.call(to) + unseen.call(to) > cost.call(from) + unseen.call(from) - 0.25):
 		return Vector2.INF
@@ -275,13 +276,15 @@ func _go_to(to: Vector2, then: String, speed: float, away := false, legs := 3) -
 		var over := ways.hop(kit.at(), to, away)
 		if not over.is_finite():                             # too far for one leap: first as near as it gets
 			p = ways.way(kit.at(), to, true)
-			if p and p[-1].distance_to(to) < kit.at().distance_to(to) - 0.2:
+			if p and p[-1].distance_to(to) < kit.at().distance_to(to) - 0.08:
 				_tell(_say_go, [p, "idle", _facing(p[-1]), speed, kit.position])
 				_bored = 0.0
 				if legs > 0:
 					_on = {to = to, then = then, speed = speed, away = false, legs = legs}
 				return
 			over = ways.hop(kit.at(), to, true)
+			if not over.is_finite() and not kit.walking():
+				over = ways.hop(kit.at(), to, true, true)
 		if over.is_finite():
 			_tell(_say_hop, [Vector2(over.x, over.z), over.y, then, _facing(Vector2(over.x, over.z)), kit.position])
 			_bored = 0.0
