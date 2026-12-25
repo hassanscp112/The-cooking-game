@@ -6,6 +6,7 @@ extends Node3D
 const MODEL := "res://oven/oven.glb"
 const FLOOR := 1.02                  # the same numbers as in tools/art/oven.py
 const BLAZE := Vector3(-0.24, 0.11, -0.02)
+const SINGS := 22.0                    # seconds a loaf crackles once it is out
 const LOOK := 0.34                           # how far one bends down to look in, for all that is done in there
 const HEARTH := Vector3(-0.245, 0.0, -0.04)
 const GAP := Vector3(0.0, 0.0, 0.58)             # the embers fall through here
@@ -51,6 +52,8 @@ var body := StaticBody3D.new()       # so that one can point at it, and nothing 
 var _drops := {}                     # number of a thing -> [from, to, seconds, stays]: it comes down from the blade
 var _turns := {}                     # number of a thing -> how it lies now, not told yet
 var _tell := 0.0
+var _loaves := {}                     # number of a loaf in here -> true
+var _sings := {}                      # and of one that has just come out -> seconds: its crust cracks as it cools
 
 const TELL := 0.1
 const PEEL := 39850                  # its number
@@ -345,6 +348,7 @@ func _process(dt: float) -> void:
 		_count_steam(_beat)
 		_beat = 0.0
 	_puffs(dt)
+	_sounds(dt)
 	var f := 0.88 + 0.08 * sin(_t * 7.0) + 0.06 * sin(_t * 17.0)
 	_light.light_energy = (0.25 * hot + 0.75 * burns) * f * 0.75
 	_clay.set_shader_parameter("hot", hot)
@@ -504,7 +508,17 @@ func _count_steam(dt: float) -> void:
 	_wet = 0.0
 	_burnt = 0.0
 	var pizzas := kitchen.get_node_or_null("Pizzas") as Pizzas
-	for it in lying():
+	var here := lying()
+	for id: int in _loaves.keys():
+		var l := kitchen.thing(id)
+		if l == null or not inside(l.global_position):
+			_loaves.erase(id)
+			if l:
+				_sings[id] = SINGS
+	for it in here:
+		if it is Loaf and it.baking.heart > Crusting.DONE:
+			_loaves[it.id] = true
+			_sings.erase(it.id)
 		var c: Crusting = it.baking if it is ShapedDough or it is Loaf else null
 		if c:
 			var sum := c.sum_up()
@@ -525,6 +539,19 @@ func _count_steam(dt: float) -> void:
 		_vapour_ = move_toward(_vapour_, minf(1.0, _wet * 1.4), dt * (0.10 if _wet * 1.4 > _vapour_ else 0.015))
 	else:
 		_vapour_ = move_toward(_vapour_, minf(0.15, _wet * 0.2), dt * 0.4)
+
+
+## The fire under the dome, dull behind the door, and the loaves that have just come out: the crust shrinks faster than the crumb and cracks
+func _sounds(dt: float) -> void:
+	if burns > 0.04:
+		Sfx.hold("oven fire", "oven_fire", hearth.global_position, clampf(0.08 + burns * 0.55, 0.0, 0.6) * (0.3 if shut() else 1.0))
+	for id: int in _sings.keys():
+		var it := kitchen.thing(id)
+		_sings[id] -= dt
+		if it == null or _sings[id] <= 0.0:
+			_sings.erase(id)
+		elif randf() < dt * (1.2 + 0.45 * _sings[id]):
+			Sfx.play("crust_tick", it.global_position, randf_range(0.10, 0.22) * (1.0 + 0.05 * _sings[id]), randf_range(0.8, 1.35))
 
 
 func _puffs(dt: float) -> void:

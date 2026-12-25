@@ -109,7 +109,7 @@ func _stroke(dt: float, drag: Vector2) -> Transform3D:
 				edge.y = fire.way(_s).y - 0.02
 				fire.ride(edge, h.global_basis.x, _load)
 				if by > 0.0:
-					Sfx.hold("rake", "slide", edge, clampf(by / dt * 0.25, 0.0, 0.5))
+					Sfx.hold("rake", "rake_clay", edge, clampf(by / dt * 0.55, 0.0, 0.9))
 			if _s >= 0.97:
 				fire.pull(Fire.PULL * _load)
 				fire.ride(Vector3.ZERO, Vector3.RIGHT, 0.0)

@@ -263,7 +263,7 @@ func _vapour(dt: float) -> void:
 		var wet: float = smoothstep(0.1, 0.8, h.heat) * (0.22 + 0.88 * h.wet)
 		if wet > 0.12:
 			white.append([at, 0.11, wet, 7])
-			Sfx.hold("bread %d" % id, "fry", at, 0.10 + 0.16 * wet)
+			Sfx.hold("bread %d" % id, "sizzle", at, 0.08 + 0.14 * wet)
 		var smokes := smoothstep(0.80, 1.15, float(h.dark))
 		if smokes > 0.03:
 			blue.append([at, 0.09, smokes, 7])

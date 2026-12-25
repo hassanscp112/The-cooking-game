@@ -3,6 +3,7 @@ extends RefCounted
 
 var title := "Oven"
 var node := "res://oven/oven.gd"
+var sounds := "res://oven/sound/"
 var cards := {
 	peel = {own = "res://oven/peel.gd", model = "Peel", file = "res://oven/tools.glb", paint = "res://oven/tools.png", mass = 0.9, sound = "wood", points = 0.0,
 		solid = [{box = Vector3(0, 0.002, -0.85), half = Vector3(0.17, 0.006, 0.19)}, {bar = Vector3(0, 0.005, -0.66), to = Vector3(0, 0.022, 0.38), r = 0.0145}],

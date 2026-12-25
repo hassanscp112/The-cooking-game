@@ -112,6 +112,7 @@ func _do(c: String) -> void:
 				_n = 0
 			_reel = w[1]
 			_reel_was = w[1]
+			print("MARK film %s from %d" % [w[1], Engine.get_process_frames()])      # with --write-movie: where its sound is
 		"film_off":
 			_reel = ""
 			RenderingServer.render_loop_enabled = false

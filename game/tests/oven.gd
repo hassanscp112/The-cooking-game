@@ -13,7 +13,7 @@ var soups: Liquids
 func tests() -> Array[Callable]:
 	o = k.get_node("Oven")
 	soups = k.get_node("Liquids")
-	return [_stands, _wood, _rake, _falling, _door, _full_hands, _steam, _in_and_out, _what_fits, _cooks, _frying, _bread, _late_friend, _tidy]
+	return [_stands, _wood, _rake, _falling, _door, _full_hands, _steam, _in_and_out, _what_fits, _cooks, _frying, _bread, _sings, _sounds, _late_friend, _tidy]
 
 
 ## a place in the oven, in the world
@@ -394,3 +394,39 @@ func _tidy() -> void:
 	k.tidy()
 	await wait(0.4)
 	check("a new day: open, hot, the door outside", not o.shut() and o.hot > 0.7 and o.door.global_position.distance_to(o.door.home.origin) < 0.01, [o.shut(), o.hot])
+
+
+## a loaf that has just come out crackles for a while, one that lies in there doesn't
+func _sings() -> void:
+	await open()
+	fire(0.3, 0.8, 0.9)
+	var l := k.make("loaf", k.new_id(), Transform3D(Basis(), at(0.12, 0.05, 0.10))) as Loaf
+	l.shelve(true)
+	l.baking.heart = 1.0
+	o._count_steam(0.4)
+	check("a loaf in the oven is still", o._sings.is_empty() and o._loaves.has(l.id), [o._loaves, o.lying().size()])
+	l.global_position = at(0.0, 0.3, 1.3)
+	o._count_steam(0.4)
+	check("it crackles once it is out", o._sings.has(l.id), o._sings)
+	for i in 60 * int(Oven.SINGS + 1.0):
+		o._sounds(1.0 / 60.0)
+	check("and then it is quiet again", o._sings.is_empty(), o._sings)
+	k.vanish(l)
+
+
+## a name without a recording is simply not heard, so nobody would notice
+func _sounds() -> void:
+	var name_ := RegEx.create_from_string("Sfx\\.(?:play|hold)\\((.*)")
+	var word := RegEx.create_from_string("\"([a-z_]+)\"")
+	var missing := []
+	var heard := 0
+	for dir in ["res://oven/", "res://tannour/", "res://roast/", "res://animals/", "res://pizza/", "res://input/jobs/"]:
+		for file in ResourceLoader.list_directory(dir):
+			if not file.ends_with(".gd") or dir.ends_with("jobs/") and not file.get_slice("_", 0) in ["oven", "tannour", "roast", "pizza", "animals", "carve", "ember"]:
+				continue
+			for m in name_.search_all(FileAccess.get_file_as_string(dir + file)):
+				for one in word.search_all(m.get_string(1).get_slice(", ", 1 if m.get_string().contains("hold(") else 0)):
+					heard += 1
+					if not Sfx._kept.has(one.get_string(1)):
+						missing.append(one.get_string(1))
+	check("every sound of the oven, the tannour, the roast, the animals and the pizza has a recording", heard > 25 and missing.is_empty(), [heard, missing])

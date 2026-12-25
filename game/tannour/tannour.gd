@@ -502,7 +502,7 @@ func _vapour(dt: float) -> void:
 		var wet := o.mean(o.wet, 1) * 0.8 + o.mean(o.wet, 0) * 0.4
 		if wet > 0.10:
 			white.append([p, 0.09, minf(wet, 1.0) * 0.8, 6])
-			Sfx.hold("tannour %d" % s.bread.id, "fry", p, 0.05 + 0.12 * wet)
+			Sfx.hold("tannour %d" % s.bread.id, "sizzle", p, 0.05 + 0.14 * wet)
 		var burns := smoothstep(0.85, 1.15, o.mean(o.spot, 1))
 		if burns > 0.03:
 			blue.append([p, 0.09, burns, 7])

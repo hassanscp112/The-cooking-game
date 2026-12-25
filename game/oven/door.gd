@@ -77,7 +77,7 @@ func _process(dt: float) -> void:
 			_tips = -1.0
 			if holders.is_empty():
 				lean()
-				Sfx.play("wood", global_position, 0.6, 0.7)
+				Sfx.play("door_thud", global_position, 0.3, 1.2)
 		return
 	var there := o.shut_place()
 	var was := stands
@@ -87,5 +87,6 @@ func _process(dt: float) -> void:
 	elif holders.is_empty() and carrier == null and not shelved and mine() and global_position.distance_to(home.origin) < 0.06:
 		lean()
 	if stands != was and stands:
-		Sfx.play("wood", there.origin, 0.6, 0.62)
+		Sfx.play("door_thud", there.origin, 0.5, 0.95)
+		Sfx.play("wood", there.origin, 0.35, 0.62)
 		Sfx.buzz(18)
