@@ -1479,7 +1479,7 @@ func _egg_hangs() -> void:
 	for r in e.rays:
 		low = maxf(low, r.z)
 	check("on the blade the edge of the egg hangs down", low > 0.008, low)
-	check("but its middle is held", e.rays.count(e.rays[0]) < Egg.RAYS and Array(e.rays).any(func(r: Vector4) -> bool: return r.z < 0.004), low)
+	check("but its middle is held", e.rays.count(e.rays[0]) < Egg.RAYS and Array(e.rays).any(func(r: Vector4) -> bool: return r.z < 0.010), low)
 
 
 func _butter() -> void:

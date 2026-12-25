@@ -469,6 +469,10 @@ func _mint() -> void:
 	check("turned over, they fall out", not t.steeps.has(g.id) and not look._green.visible, t.steeps)
 	g.global_transform = at
 	g.freeze = false
+	q.linear_velocity = Vector3.ZERO                         # the glass above may have knocked it over
+	q.angular_velocity = Vector3.ZERO
+	q.global_transform = q.home
+	await wait(0.2)
 	fill(q, {water = 350.0}, 93.0)
 	t.strewn(q, "mint", 9.0, q.global_position)
 	t.strewn(q, "tea_leaves", 11.0, q.global_position)
