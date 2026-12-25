@@ -39,7 +39,6 @@ func _process(_dt: float) -> void:
 		return
 	_view = v                                                # the same picture of heights, but not its own round skin
 	v.top.layers = 0
-	v.some.layers = 0
 	_mat.set_shader_parameter("heights", v.mat.get_shader_parameter("heights"))
 	_mat.set_shader_parameter("field", v.mat.get_shader_parameter("field"))
 

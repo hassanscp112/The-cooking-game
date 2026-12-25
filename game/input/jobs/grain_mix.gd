@@ -20,6 +20,10 @@ func title() -> String:
 	return "mix"
 
 
+func motion() -> String:
+	return "round"
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held != null or hit.is_empty() or not hit.collider is Item or not hit.collider.is_vessel():
 		return null

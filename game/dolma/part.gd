@@ -39,8 +39,8 @@ var cards := {
 		grips = [{edge = Vector2(0.335, 0.135), y = 0.011}], tray = Vector3(0.325, 0.022, 0.125)},
 	rolls = {own = "res://dolma/rolls.gd", model = "", mass = 0.15, sound = "soft", solid = [{box = Vector3(0, 0.028, 0), half = Vector3(0.053, 0.028, 0.046)}], grips = [{ball = Vector3(0, 0.026, 0), r = 0.045}], palm = 12.0, goes_in = true},
 	veg_basket = {own = THING, model = "Flat_Basket", file = FILE, paint = PAINT, scale = 0.86, mass = 0.4, sound = "wicker", two = true, solid = [{wall = [[0.120, 0.012], [0.142, 0.030], [0.156, 0.066]], thick = 0.010, floor = 0.012}], grips = [{rim = 0.160, y = 0.050}]},
-	saffron_cup = {own = THING, model = "Cup", file = FILE, paint = PAINT, mass = 0.1, sound = "clay", solid = [{wall = [[0.022, 0.008], [0.031, 0.024], [0.0355, 0.057]], thick = 0.004, floor = 0.008}], grips = [{rim = 0.037, y = 0.038}], palm = 10.0},
-	plate = {own = THING, model = "Plate", file = FILE, paint = PAINT, mass = 0.4, sound = "clay", solid = [{wall = [[0.058, 0.0105], [0.088, 0.0165], [0.113, 0.0265]], thick = 0.006, floor = 0.0105}], grips = [{rim = 0.116, y = 0.022}]},
+	saffron_cup = {own = THING, model = "Cup", file = FILE, paint = PAINT, filled = [{saffron_water = 70.0}, 30.0], refills = true, holds = [[0.022, 0.0085], [0.0312, 0.024], [0.0358, 0.057]], mass = 0.1, sound = "clay", solid = [{wall = [[0.022, 0.008], [0.031, 0.024], [0.0355, 0.057]], thick = 0.004, floor = 0.008}], grips = [{rim = 0.037, y = 0.038}], palm = 10.0},
+	plate = {own = THING, model = "Plate", file = FILE, paint = PAINT, scale = 0.80, mass = 0.3, eaten = {how = "scoop", high = 0.040, wide = 0.080, lump = Color(0.62, 0.42, 0.24)}, sound = "wood", solid = [{wall = [[0.058, 0.0105], [0.088, 0.0165], [0.113, 0.0265]], thick = 0.006, floor = 0.0105}], grips = [{rim = 0.116, y = 0.022}]},
 	water_jar = {own = THING, model = "Clay_Jug", mass = 1.2, sound = "clay", tint = Color(0.80, 0.86, 0.90), filled = [{water = 3060.0}, 18.0], refills = true, holds = JUG, solid = JUG_SOLID, grips = JUG_GRIPS},
 	sauce_jug = {own = THING, model = "Clay_Jug", mass = 1.2, sound = "clay", tint = Color(0.86, 0.46, 0.38), filled = [{sour_red = 3060.0}, 18.0], refills = true, holds = JUG, solid = JUG_SOLID, grips = JUG_GRIPS},
 }
@@ -52,5 +52,6 @@ const JUG_GRIPS := [{bar = Vector3(0.151, 0.166, 0), to = Vector3(0.151, 0.218, 
 
 var drinks := {
 	sour_red = {colour = Color(0.66, 0.15, 0.05), tint = 3.0, thick = 0.16, fat = 0.3, cloud = 0.75},       # tomato, pomegranate molasses, lemon
+	saffron_water = {colour = Color(0.97, 0.66, 0.05), tint = 7.0, thick = 0.02, fat = 0.0, cloud = 0.1},     # threads that drew in hot water: streaks on white rice
 	starch = {colour = Color(0.93, 0.92, 0.87), tint = 9.0, thick = 0.10, fat = 0.0, cloud = 0.95},          # what washing takes off the rice
 }

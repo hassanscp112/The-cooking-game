@@ -25,6 +25,7 @@ class Work:
 	var form: Basis
 	var mid: Vector3
 	var ops: PackedVector4Array
+	var hollow := false
 	var arrays := []
 	var made := 0
 	var task := -1
@@ -32,6 +33,7 @@ class Work:
 	func work() -> void:
 		var first := dice == null
 		dice = Dice.from_lump(lump, form, mid) if first else dice.twin()
+		dice.hollow = hollow
 		for o in ops:
 			var v := Vector3(o.x, o.y, o.z)
 			var long := v.length()
@@ -135,6 +137,7 @@ func _start(food: Food) -> void:
 	w.form = food.form
 	w.mid = food.mid
 	w.ops = food.ops.slice(food.ops_shown)
+	w.hollow = food.traits.get("hollow", false)
 	food.ops_shown = food.ops.size()
 	w.task = WorkerThreadPool.add_task(w.work, true, "chop")
 	_works[food.id] = w

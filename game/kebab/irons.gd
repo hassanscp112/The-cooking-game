@@ -52,7 +52,7 @@ func sear(it: Item) -> Sear:
 
 ## Can this piece go on to this iron, and how would it sit there? [its place in the skewer's space, how much of the iron it takes], or [] if not
 func seat_on(s: Skewer, it: Food) -> Array:
-	if it.volume() < BIT:
+	if it.volume() < BIT or not s.spears():
 		return []
 	var box := it.box()
 	var half: Vector3 = box[0]

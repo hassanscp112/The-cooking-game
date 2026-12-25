@@ -62,7 +62,7 @@ func handle_turn() -> Transform3D:
 
 ## Items that fall off the cart hop back after a moment. This one may stand there
 func _physics_process(dt: float) -> void:
-	if global_position.y < 0.6 and global_position.y > -0.3 and Vector2(global_position.x, global_position.z).length() < 9.0:
+	if global_position.y < 0.6 and Clearing.room_at(Vector2(global_position.x, global_position.z)) > 0.0:      # wherever one can walk, also at the pond
 		_lost = 0.0
 	super(dt)
 

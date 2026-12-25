@@ -21,6 +21,11 @@ uniform float blend = 0.0;               // how fast it gets there
 uniform float fresh = 0.03;              // new grain, so that even one-coloured soup shows how it moves
 uniform vec2 shift = vec2(0.0);
 uniform float fill = 0.0;                // 1: start again with one colour
+uniform int corner = 0;                  // grains swim in it: the picture's corners, where no soup is, hold their places, see swarm.gd
+uniform float grains = 520.0;            // so many of them
+uniform float roll = 0.0;                // and so often they have come up and gone down
+uniform float roll_was = 0.0;
+uniform float scatter = 0.0;             // 1: they have only just come
 
 varying vec2 here;
 
@@ -45,6 +50,37 @@ vec2 flow(vec2 p) {
 		v += d * wells[i].z * exp(-dot(d, d) / max(wells[i].w * wells[i].w, 1e-4)) * w;
 	}
 	return v - p * max(dot(v, p), 0.0) * r2;             // nothing goes through the wall
+}
+
+float chance(float a) {
+	return fract(sin(a * 91.3458) * 4753.5453);
+}
+
+// Two numbers of 16 bits: where the grain is that belongs to this dot. It goes with the soup, and when it has sunk another one
+// comes up, there where the soup wells up if it does
+vec4 grain(ivec2 t) {
+	vec4 k = textureLod(before, (vec2(t) + 0.5) * cell, 0.0);
+	vec2 p = vec2(k.r * 255.0 * 256.0 + k.g * 255.0, k.b * 255.0 * 256.0 + k.a * 255.0) / 65535.0 * 2.0 - 1.0;
+	int many = int(round(1.0 / cell));
+	int x = t.x >= corner ? many - 1 - t.x : t.x;
+	int y = t.y >= corner ? many - 1 - t.y : t.y;
+	float me = float((y * corner + x) * 4 + (t.x >= corner ? 1 : 0) + (t.y >= corner ? 2 : 0)) / grains;
+	float c1 = chance(me + 0.13);
+	float c2 = chance(me + 0.57);
+	float now = floor(roll * (0.6 + 0.8 * c1) + c2 * 7.0);
+	if (fill + scatter > 0.5 || now > floor(roll_was * (0.6 + 0.8 * c1) + c2 * 7.0)) {
+		float a = chance(me * 3.7 + now * 0.37 + 0.2) * 6.2832;
+		float r = sqrt(chance(me * 5.3 + now * 0.71 + 0.4));
+		int i = int(chance(me * 7.9 + now * 0.53) * 3.99);
+		p = vec2(cos(a), sin(a)) * r;
+		p = wells[i].z > 0.05 && r > 0.35 ? wells[i].xy + p * wells[i].w * 0.8 : p * 0.92;
+	} else {
+		p += flow(p + flow(p) * dt * 0.5) * dt;
+	}
+	p /= max(1.0, length(p) / 0.94);
+	vec2 v = round((p * 0.5 + 0.5) * 65535.0);
+	vec2 hi = floor(v / 256.0);
+	return vec4(hi.x, v.x - hi.x * 256.0, hi.y, v.y - hi.y * 256.0) / 255.0;
 }
 
 void vertex() {
@@ -88,4 +124,9 @@ void fragment() {
 	}
 	c.rgb += (fract(52.9829189 * fract(dot(FRAGCOORD.xy + shift * 977.0, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;       // or small differences would never fade
 	COLOR = clamp(c, 0.0, 1.0);
+	ivec2 t = ivec2(floor(UV / cell));
+	ivec2 from_edge = min(t, ivec2(int(round(1.0 / cell)) - 1) - t);
+	if (max(from_edge.x, from_edge.y) < corner) {
+		COLOR = grain(t);
+	}
 }
