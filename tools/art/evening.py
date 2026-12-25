@@ -46,7 +46,8 @@ save(paper, 'paper.png')
 # ---------------------------------------------------------------- whose slip it is: ink drawings, 28 dots, made so that five of them can't be mixed up
 
 N = 28
-names = ['wanderer', 'lantern', 'sleeper', 'door', 'nest', 'other']
+names = ['wanderer', 'lantern', 'sleeper', 'door', 'nest', 'other',
+         'kid_egg', 'kid_bee', 'kid_pot', 'kid_pillow', 'kid_spoon', 'kid_light']      # children after all others, so that nobody's place moves
 sheet = Image.new('L', (N * len(names), N), 0)
 
 
@@ -89,8 +90,44 @@ for i, n in enumerate(names):
         d.arc([5, -3, 23, 11], 10, 170, fill=255, width=2)
         for a, b, k, l in [(3, 3, 9, 6), (4, 7, 12, 5), (25, 3, 18, 6), (24, 7, 15, 5), (8, 9, 20, 7), (10, 3, 17, 4)]:
             d.line([a, b, k, l], fill=255)
-    else:
+    elif n == 'other':
         hood(d, 14, 14, 9, 11)
+    else:                                                                  # the children: small, and what each one has of its parent is as big as they are
+        x, y = {'kid_pillow': (8, 20), 'kid_spoon': (10, 20), 'kid_light': (9, 20)}.get(n, (14, 20))
+        if n == 'kid_bee':                                                 # wings behind it, stripes one way, feelers that hang to the sides
+            for a in (5, 23):
+                d.ellipse([a - 4, 14, a + 4, 22], outline=255)
+            d.ellipse([8, 11, 20, 27], fill=0)
+        d.ellipse([x - 5, y - 7, x + 5, y + 7], outline=255)               # so small that a round face would come out as a cross: it is drawn as a square one, without its corners
+        d.rectangle([x - 2, y - 3, x + 2, y + 4], fill=255)
+        d.line([x - 1, y - 4, x + 1, y - 4], fill=255)
+        if n == 'kid_egg':                                                 # the shell it came out of is still on its head
+            d.rectangle([7, 2, 21, 16], fill=0)
+            d.arc([7, 1, 21, 23], 180, 360, fill=255)
+            d.line([7, 12, 9, 15, 11, 12, 14, 15, 17, 12, 19, 15, 21, 12], fill=255)
+            d.line([16, 3, 14, 5, 16, 7], fill=255)
+        elif n == 'kid_bee':
+            d.line([12, 14, 10, 9, 6, 9], fill=255)
+            d.line([16, 14, 18, 9, 22, 9], fill=255)
+            d.rectangle([4, 8, 6, 10], fill=255)
+            d.rectangle([22, 8, 24, 10], fill=255)
+        elif n == 'kid_pot':                                               # a cooking pot for a helmet, its handle to one side
+            d.rectangle([7, 4, 20, 14], fill=0, outline=255)
+            d.rectangle([6, 13, 21, 14], fill=255)
+            d.line([21, 8, 26, 7], fill=255, width=2)
+            d.line([10, 7, 10, 10], fill=255)
+        elif n == 'kid_pillow':                                            # it drags its pillow along
+            d.polygon([(14, 12), (19, 14), (26, 12), (25, 18), (26, 25), (20, 23), (14, 25), (16, 18)], outline=255, fill=0)
+            d.line([19, 17, 22, 17], fill=255)
+            d.line([20, 20, 21, 20], fill=255)
+        elif n == 'kid_spoon':                                             # a teaspoon, for it that is a big one
+            d.ellipse([17, 6, 23, 14], outline=255, width=2)
+            d.line([19, 14, 17, 25], fill=255, width=2)
+        elif n == 'kid_light':                                             # one small light on a string
+            d.line([12, 14, 15, 8, 21, 8], fill=255)
+            d.line([21, 9, 21, 12], fill=255)
+            d.rectangle([18, 12, 24, 19], outline=255)
+            d.rectangle([20, 14, 22, 17], fill=255)
     sheet.paste(im, (i * N, 0))
 a = np.asarray(sheet)
 Image.fromarray(np.dstack([a * 0 + 255] * 3 + [a]).astype(np.uint8)).save(os.path.join(OUT, 'hoods.png'))
