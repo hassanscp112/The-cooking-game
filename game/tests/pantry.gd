@@ -28,12 +28,7 @@ func in_front(b: Pantry.Crate, high := 0.08) -> void:
 
 
 func from_crate(kind: String) -> Item:
-	var b := crate(kind)
-	var t := k.table_at(Vector2(b.global_position.x, b.global_position.z))
-	var here := Vector2(b.global_position.x - 0.1, -1.10)
-	if t.spot:                                               # on the shelf wagon: where one works at it
-		here = t.out(Vector2(t.mine(Vector2(b.global_position.x, b.global_position.z)).x, -0.72))
-	await stand(here.x, here.y, b.global_position + Vector3.UP * 0.08)
+	await in_front(crate(kind))
 	await click()
 	await wait(0.6)
 	return f.hand().held
@@ -110,7 +105,7 @@ func _many() -> void:
 
 func _starting_over() -> void:
 	var it: Item = await from_crate("mushroom")
-	await stand(0.2, -1.10, Vector3(0.25, 1.0, -0.6))
+	await stand(0.2, -1.10, Vector3(0.185, 1.0, -0.625))
 	await click()
 	await wait(1.0)
 	check("a mushroom from the crate lies on the table", is_instance_valid(it) and it.global_position.y > 0.9 and not it.shelved, it)

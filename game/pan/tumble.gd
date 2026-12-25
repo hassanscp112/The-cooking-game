@@ -46,10 +46,13 @@ class Bit:
 	var swims := false                  # the oil carries it
 	var light := 1.12                   # how well: under 1 it sinks
 	var wet := false                    # a raw egg: it lies where it lies, nothing pushes it and it pushes nothing
+	var loose := 0.0                    # chopped: 1 when every chip lies on its own
+	var slick := 1.0                    # how much of the friction it feels: butter glides on what melts under it
 	var over_blade := 0.0               # seconds in which the turner slides under it instead of pushing it
 
 var wall: Array = []             # the inside of the pan: [radius, height] from the bottom to the rim
 var brim := Vector2.ZERO
+var plain := 0.098               # so far from the middle its floor is flat
 var bits: Array[Bit] = []
 var oil := 1.0                   # 1: it slides, 0: it nearly sticks
 var feel := 1.0                  # how much of the pan's own movement the food feels. Less while somebody walks around with it
@@ -70,6 +73,7 @@ var _quiet := 0.0                # seconds since the pan moved or something came
 var _idle := 0.0                 # seconds since the pan moved
 var _since := 0.0
 var _fresh := true
+var _full := 0.0                 # how much of the floor is covered
 var _pv := Vector3.ZERO          # the pan's speed one step ago
 var _pw := Vector3.ZERO
 var _rng := RandomNumberGenerator.new()
@@ -78,6 +82,7 @@ var _rng := RandomNumberGenerator.new()
 func _init(inside: Array, floor_y: float) -> void:
 	wall = [[0.0, floor_y]] + inside
 	brim = Vector2(inside[-1][0], inside[-1][1])
+	plain = inside[0][0]
 
 
 # ---------------------------------------------------------------- the pan's inside
@@ -330,7 +335,7 @@ func _step(t: Transform3D, pv: Vector3, pw: Vector3, dt: float, crowd: float) ->
 				var along := rel - n * into
 				var slide := along.length()
 				if slide > 0.0001:
-					var brake := minf(slide, mu * maxf(push, G * dt * 0.7))
+					var brake := minf(slide, mu * b.slick * maxf(push, G * dt * 0.7))
 					b.v -= along / slide * brake
 				# it topples onto the nearest side, and turns with the bend of the wall as it slides up there
 				b.air = 0.0
@@ -543,6 +548,9 @@ func _crowd(up: Vector3, dt: float) -> void:
 	var n := bits.size()
 	if n < 2:
 		return
+	_full = 0.0
+	for b in bits:
+		_full += b.flat * b.flat / (plain * plain)
 	var cells := {}
 	var org := now.origin
 	var bx := now.basis.x
@@ -589,8 +597,16 @@ func _apart(a: Bit, b: Bit, up: Vector3, dt: float) -> void:
 	var part := broad * sqrt(maxf(0.0, 1.0 - (y / tall) * (y / tall))) - x
 	if climb <= 0.0 or part <= 0.0:
 		return
+	if a.slick < 1.0 or b.slick < 1.0:                    # butter gives way, it never pushes the food about
+		var one := a if a.slick < 1.0 else b
+		one.at.origin += (ways if one == b else -ways) * minf(part, 0.004) * 0.35
+		return
 	var free := a.air > 0.06 and b.air > 0.06
-	if climb < part * 0.8 and not free:
+	if a.loose > 0.5 and b.loose > 0.5 and not free and _full < 1.35:      # chips fill the gaps instead of making a heap
+		var m := minf(part, 0.006) * 0.11
+		a.at.origin -= ways * m
+		b.at.origin += ways * m
+	elif climb < part * 0.8 and not free:
 		var top := b if y > 0.0 or y == 0.0 and b.id > a.id else a
 		var low := a if top == b else b
 		var over := up if top == b else -up

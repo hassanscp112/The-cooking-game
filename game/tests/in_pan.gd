@@ -40,6 +40,26 @@ static func cut(k: Kitchen, f: Food, thick: float, halves := 0) -> Array[Food]:
 	return all
 
 
+## slices of it, chopped into chips so far apart (metres), as the knife does it
+static func chopped(k: Kitchen, f: Food, thick: float, grid: float) -> Array[Food]:
+	var some := cut(k, f, thick)
+	var mincer: Node = k.get_node("Cuts").mincer
+	for o in some:
+		var box := o.box()
+		var h: Vector3 = box[0]
+		var ways: Array[int] = [0, 1, 2]
+		ways.erase(h.min_axis_index())
+		for w in ways:
+			var n: Vector3 = o.global_basis * (box[1] as Basis)[w].normalized()
+			var d := -h[w] + grid * 0.5
+			while d < h[w]:
+				mincer.chop([o] as Array[Food], n, o.global_transform * o.heart() + n * d)
+				d += grid
+		mincer.loosen([o] as Array[Food], 1.15)
+	mincer.finish()
+	return some
+
+
 ## lets them fall into the pan, one after the other in a heap
 static func fill(k: Kitchen, some: Array[Food]) -> void:
 	var p := pan(k)

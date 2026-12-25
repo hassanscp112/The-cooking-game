@@ -1,8 +1,10 @@
 """Cuts the sounds of the frying pan out of CC0 recordings (listed in game/pan/sound/SOURCES.md).
-   Only cutting, loudness, a low cut and crossfaded loops; nothing is made or mixed in.   python3 tools/sound/pan.py RECORDINGS_DIR"""
+   Only cutting, loudness, a low cut, held down clicks and crossfaded loops; nothing is made or mixed in.   python3 tools/sound/pan.py RECORDINGS_DIR"""
 import subprocess, sys, numpy as np
 R, OUT, SR = sys.argv[1] + "/", "game/pan/sound/", 32000
 CHOPS, DROP, SCRAPE, SET = "frying/197997_lamb-chops-sizzling.ogg", "frying/540080_sizzler.ogg", "pot_scrape/341280_metal-soft-scrape.ogg", "pot_set-down/513887_setting-cast-iron-on-stove.ogg"
+
+PRESSED = ("flames", "whoosh_0", "crack_1", "crack_2", "press_0", "press_1")
 
 
 def load(p, low):
@@ -11,6 +13,10 @@ def load(p, low):
 
 
 def save(name, a, rms):
+    if name in PRESSED:                                          # single clicks would keep all the rest quiet: only they are held down
+        for _ in range(6):
+            a = a * 10 ** (rms / 20) / np.sqrt((a ** 2).mean())
+            a = .9 * np.tanh(a / .9)
     a = a * 10 ** (rms / 20) / np.sqrt((a ** 2).mean())
     top = np.abs(a).max()
     a = a * min(1.0, .9 / top)
@@ -59,3 +65,17 @@ if __name__ == "__main__":
         e[max(0, i - 2 * SR):i + 2 * SR] = 0
         shot("spit_%d" % k, CHOPS, 200, i / SR - .06, .8, -23, .75)
     shot("set_0", SET, 60, onset(SET, 60, .5, 2.), .45, -24)
+    # eggs, the falafel maker, and oil that burns
+    EGG, PULP, OATS = "egg/250133_egg-cracking.ogg", "egg/137238_egg-crack-and-pulp.ogg", "food_squish/151184_moist-oatmeal.ogg"
+    shot("crack_0", EGG, 120, .845, .55, -25)
+    shot("crack_1", PULP, 120, 1.425, .42, -25)
+    shot("crack_2", PULP, 120, 2.165, .46, -25)
+    shot("plop_0", PULP, 80, 25.045, .30, -25)
+    shot("plop_1", PULP, 80, 24.365, .30, -25)
+    shot("squish_0", PULP, 80, 29.415, .46, -25)
+    shot("squish_1", PULP, 80, 31.025, .32, -25)
+    shot("squish_2", PULP, 80, 27.395, .40, -25)
+    shot("press_0", OATS, 100, 1.27, .36, -26)
+    shot("press_1", OATS, 100, 2.06, .34, -26)
+    shot("whoosh_0", "fire_light/244926_fire-whoosh.ogg", 170, .15, 3.0, -21, .7)
+    loop("flames", "fire_campfire/508110_fire-ambience-flames-crackles-po.ogg", 170, 4.0, 13.5, 1.0, -23)
