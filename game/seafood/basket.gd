@@ -1,5 +1,5 @@
 extends Pantry.Crate
-## The reed basket in the pool: the carp keep cool in it. A crate like those on the counter, see pantry/pantry.gd
+## The reed basket in the pool: two carp lie on wet leaves in it, just above the water. A crate like those on the counter, see pantry/pantry.gd
 
 
 func build() -> void:
@@ -9,10 +9,10 @@ func build() -> void:
 	add_child(m)
 	var s := CylinderShape3D.new()
 	s.radius = 0.24
-	s.height = 0.25
+	s.height = 0.15
 	var c := CollisionShape3D.new()
 	c.shape = s
-	c.position.y = 0.125
+	c.position.y = 0.075
 	add_child(c)
 
 

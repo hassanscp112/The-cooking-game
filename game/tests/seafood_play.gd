@@ -221,6 +221,12 @@ func _do(c: String) -> void:
 				for o in main.kitchen.items:
 					if o is Food and o.global_position.distance_to(f._hit.get("position", Vector3.ZERO)) < 0.2:
 						print("  NEAR %s takes %s near %s box %s thin %.4f" % [o.kind, _sea().threads.takes(h, o), f._near(o.global_position), o.box()[0], o.thin()])
+		"dish":                                                  # dish NAME: what a judge would read of it
+			print("DISH ", Dish.of(main.kitchen, thing(w[1])))
+			for it in main.kitchen.items:
+				if it is Shrimp or it is Food and it.kind in ["carp", "bunni", "small_fish"]:
+					if it.afloat or it.inside:
+						print("  IN IT %s %s" % [it.kind, Morsels.at(main.kitchen).of(it).short() if Morsels.at(main.kitchen).of(it).has_method("short") else [Morsels.at(main.kitchen).of(it).done]])
 		"tray":                                                  # would travelers gather round it?
 			var g: Guests = main.kitchen.get_node("Guests")
 			for it in main.kitchen.items:

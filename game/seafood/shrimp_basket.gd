@@ -1,8 +1,9 @@
 extends Pantry.Crate
 ## A smaller reed basket in the pool, beside that of the carp: shrimps on wet leaves
 
-const SMALL := Vector3(0.62, 0.52, 0.62)
-const HEAP := {many = [[4, 3, 0.080, 0.056, 0.052], [4, 2, 0.099, 0.052, 0.062]], turn = 180.0, tip = 80.0}
+const SMALL := Vector3(0.66, 0.70, 0.66)
+## those that only fill it up: x, z, turned. They lie flat, a C each, like the real ones on top of them
+const UNDER := [[-0.115, -0.005, 40.0], [-0.040, -0.012, 215.0], [0.040, -0.008, 120.0], [0.118, 0.008, 300.0], [-0.030, 0.074, 10.0], [0.030, -0.088, 170.0]]
 
 
 func build() -> void:
@@ -11,15 +12,25 @@ func build() -> void:
 	m.material_override = Paint.mat(Seafood.SHEET)
 	m.scale = SMALL
 	add_child(m)
-	var h: MultiMeshInstance3D = (get_parent() as Pantry)._heap("shrimp", HEAP)
-	h.material_override = Shrimp.lying()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = Foods.whole("shrimp").to_mesh(Vector3.ZERO)
+	mm.instance_count = UNDER.size()
+	for k in UNDER.size():
+		mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, deg_to_rad(UNDER[k][2])) * Basis(Vector3.BACK, PI / 2), Vector3(UNDER[k][0], 0.060 + 0.002 * (k % 2), UNDER[k][1])))
+	var look := Shrimp.lying()
+	look.set_shader_parameter("lit", 0.4)                     # so pale among the leaves that one sees from the bank what it is
+	var h := MultiMeshInstance3D.new()
+	h.multimesh = mm
+	h.material_override = look
+	h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(h)
 	var s := CylinderShape3D.new()
-	s.radius = 0.145
-	s.height = 0.11
+	s.radius = 0.155
+	s.height = 0.105
 	var c := CollisionShape3D.new()
 	c.shape = s
-	c.position.y = 0.055
+	c.position.y = 0.0525
 	add_child(c)
 
 

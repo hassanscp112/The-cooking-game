@@ -73,8 +73,8 @@ var foods := {
 
 ## the carp wait in a reed basket in the pool, before the stone where water is fetched: tail up, their front down in the cold water
 var crates := {
-	carp = {at = Vector3(1.03, -3.99, -14.0), floor = -0.27, own = "res://seafood/basket.gd", places = [[-0.085, 0.165, 0.010, -66.0, 14.0, 0.0], [0.075, 0.150, -0.035, -60.0, -78.0, 0.0]]},
-	shrimp = {at = Vector3(0.10, -3.93, 12.0), floor = -0.20, own = "res://seafood/shrimp_basket.gd", places = [[-0.060, 0.118, -0.030, 0.0, 30.0, 90.0], [0.020, 0.121, -0.052, 0.0, 160.0, 90.0], [0.075, 0.117, -0.010, 0.0, 265.0, 90.0], [-0.010, 0.123, 0.012, 0.0, 75.0, 90.0], [-0.065, 0.117, 0.045, 0.0, 200.0, 90.0], [0.050, 0.120, 0.050, 0.0, 320.0, 90.0]]},
+	carp = {at = Vector3(1.03, -3.99, -14.0), floor = -0.165, own = "res://seafood/basket.gd", places = [[0.010, 0.114, -0.072, 4.0, 84.0, 90.0], [-0.012, 0.126, 0.078, -3.0, -100.0, 90.0]]},
+	shrimp = {at = Vector3(0.10, -3.93, 12.0), floor = -0.13, own = "res://seafood/shrimp_basket.gd", places = [[-0.082, 0.078, -0.046, 0.0, 30.0, 90.0], [0.004, 0.080, -0.054, 0.0, 160.0, 90.0], [0.088, 0.078, -0.038, 0.0, 265.0, 90.0], [-0.078, 0.079, 0.046, 0.0, 75.0, 90.0], [0.006, 0.081, 0.032, 0.0, 200.0, 90.0], [0.086, 0.079, 0.050, 0.0, 320.0, 90.0]]},
 }
 
 ## the middle of the closed fish and half its height, from front to tail: printed by tools/art/make_fish.py
