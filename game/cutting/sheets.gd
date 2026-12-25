@@ -169,7 +169,8 @@ func _room(food: Food) -> Transform3D:
 
 
 func _process(dt: float) -> void:
-	for l in _leaves.duplicate():
+	_leaves = _leaves.filter(func(l: Variant) -> bool: return is_instance_valid(l) and not (l as Leaf).is_queued_for_deletion())      # a stack takes the ones on it along
+	for l: Leaf in _leaves.duplicate():
 		var s := kitchen.thing(l.stack) as Slices
 		if s == null:                                           # the stack is gone: pressed on, or fallen in the grass
 			_drop(l)

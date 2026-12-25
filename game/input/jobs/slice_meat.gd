@@ -83,7 +83,7 @@ func _prey() -> Array[Food]:
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	var k := 1.0 - exp(-dt * 8.0)
 	_fast = lerpf(_fast, absf(drag.x) * (FINGER if f.by_finger else MOUSE) / maxf(dt, 0.002), k)
-	_hurry = lerpf(_hurry, smoothstep(0.2, 1.4, absf(drag.y) / maxf(dt, 0.002)), k * 0.5)
+	_hurry = lerpf(_hurry, smoothstep(0.15, 0.8, absf(drag.y) / maxf(dt, 0.002)), k * 0.5)
 	beat = lerpf(0.42, 0.28, _hurry)
 	rise = lerpf(1.5, 2.3, _hurry)
 	drop = rise
