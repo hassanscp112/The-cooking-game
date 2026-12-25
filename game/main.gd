@@ -25,6 +25,7 @@ func _ready() -> void:
 	lively = lively or get_tree().current_scene == self
 	Settings.keep = lively
 	Pantry.not_yet = ["spoon"] if lively else []             # it needs a new way to show the taste: Hassan doesn't want a face in it
+	Kitchen.loose = not lively
 	add_child(view)
 	view.view.add_child(world)
 	var place := Clearing.new()
