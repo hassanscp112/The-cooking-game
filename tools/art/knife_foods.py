@@ -277,7 +277,304 @@ def marinated_chicken():
     log('Marinated_Chicken', 24, .205, .056, (1.14, .92), ENDS, form, inside, skin)
 
 
-for food in (pepper, marinated_beef, marinated_chicken):
+# ------------------------------------------------------------ garlic: five cloves side by side in one papery skin, standing on its roots. Every clove
+# is a closed body of its own: smash the bulb, and they come apart. The paper is a picture; a second one below it shows them peeled
+def garlic():
+    K, N = 10, 5
+    prof = np.array([(0, .30), (.05, 1.05), (.45, 1.95), (1.15, 2.42), (1.95, 2.28), (2.75, 1.55), (3.35, .86), (4.05, .44), (4.75, .34), (4.95, .26)])   # height, how wide: centimetres
+    half = np.pi / N
+    phi = turn(K)
+    b = None
+    for j in range(N):
+        a0 = j * 2 * half + .35
+        big = (1.0, 1.05, .95, 1.03, .97)[j]
+        X, Z = np.array([np.cos(a0), 0, np.sin(a0)]), np.array([-np.sin(a0), 0, np.cos(a0)])
+        rings = []
+        for y, R in prof:
+            R = R * (1 + (big - 1) * step(.3, 1.2, y))
+            c = np.array([.56 * R, 0])
+            r = np.zeros(K)
+            for i, f in enumerate(phi):
+                d = np.array([np.cos(f), np.sin(f)])
+                t = np.linspace(0, 1.3 * R, 400)
+                q = c + t[:, None] * d
+                rho, th = np.hypot(q[:, 0], q[:, 1]), np.arctan2(q[:, 1], q[:, 0])
+                ok = (rho < R * (1 - .20 * np.clip(np.abs(th) / half, 0, 1) ** 2.6)) & (np.abs(q[:, 1]) < q[:, 0] * np.tan(half) - .012) & (q[:, 0] > .05 * R)
+                r[i] = t[max(np.argmin(ok) - 1, 0)]
+            r = np.minimum(ndimage.gaussian_filter1d(r, .55, mode='wrap'), r * 1.0)
+            sway = np.array([.10 * np.sin(y * .8), 0, .07 * np.sin(y * 1.1 + 1)]) * step(2.4, 4.8, y)
+            rings.append((np.array([0, y, 0]) + X * c[0] + sway, X, Z, r))
+        rings = [(rings[0][0] - [0, .02, 0], X, Z, np.zeros(K))] + rings + [(rings[-1][0] + [0, .06, 0], X, Z, np.zeros(K))]
+        o = Body([(c / 100, x, z, r / 100) for c, x, z, r in rings], K)
+        if b is None:
+            b = o
+            b.u = b.u * .996 / N + .002 / N
+        else:
+            b.add(o, ((j + .002) / N, .006, (j + .998) / N, .494))
+    L0, L1 = 0.0, .0495
+    spine = [np.array([.0010 * np.sin(h * 80) * step(.024, .048, h), 0, .0007 * np.sin(h * 110 + 1) * step(.024, .048, h)]) for h in np.linspace(L0, L1, 16)]
+    spine = [np.array([q[0], q[2], np.interp(h * 100, prof[:, 0], prof[:, 1]) / 100]) for q, h in zip(spine, np.linspace(L0, L1, 16))]
+    # paper: thin, dry, drawn together at the top, with violet veins; brown where the roots were
+    T, A = around()
+    V = A / (2 * np.pi) * N % 1.0                                                 # round one clove; the middle of its back is at 0
+    back = np.minimum(V, 1 - V) * 2                                              # 0 on its back .. 1 inside
+    peel = lum(read(folder('food_onion')))
+    peel = even(peel, 20) / even(peel, 20).std()
+    crease = lum(read(folder('paper_creased')))
+    crease = even(crease, 30) / even(crease, 30).std()
+    lines = ndimage.gaussian_filter(np.random.default_rng(5).normal(size=(256, 512)), (26, .8), mode='wrap')
+    lines /= lines.std()
+    g = lines * .55 + at(crease, A * 90, T * 240) * .45 + at(peel, A * 80, T * 90) * .25
+    c = mix(hexc('#a3937a'), hexc('#d9ccb0'), L3(step(-1.7, 1.5, g)))
+    violet = step(.35, 1.7, lines * .8 + .6 * np.sin(A * 5 + 1.1) + .35 * np.sin(A * 13)) * step(.08, .3, T) * step(1.0, .55, T)
+    c = mix(c, hexc('#7d4f66'), L3(violet * .55))
+    c = mix(c, c * [.70, .62, .54], L3(step(.45, .85, back) * .75))
+    c = mix(c, hexc('#6d5334'), L3(step(.16, .02, T + .02 * lines) * .85))
+    c = mix(c, hexc('#8d7852'), L3(step(.80, .97, T) * .6))
+    # inside: five pale cloves, a green shoot in the middle of each
+    X, Y, s, a = raster()
+    v = at(even(lum(read(folder('leather_cracked'))), 12), 300 + X * 200, 420 + Y * 200)
+    v = v / v.std()
+    k = mix(hexc('#cdbb86'), hexc('#e6d9ad'), L3(step(-1.6, 1.4, v)))
+    rel = way(a, .35 + np.round((a - .35) / (2 * half)) * 2 * half)
+    k = mix(k, hexc('#b59c62'), L3(step(.88, 1.0, np.abs(rel) / half) * step(.1, .3, s) * .7))
+    k = mix(k, hexc('#a98f5c'), L3(step(.90, .985, s) * .8))
+    qx, qy = s * np.cos(rel) - .56, s * np.sin(rel)
+    q = np.hypot(qx / 1.0, qy / .55)
+    k = mix(k, hexc('#bcae6c'), L3(step(.20, .13, q) * .8))
+    k = mix(k, hexc('#8f9a45'), L3(step(.105, .06, q)))
+
+    def touch(sheet):
+        # a clove without its paper: smooth, waxy, faint lines from end to end
+        n = 124
+        yy, xx = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, n, endpoint=False), indexing='ij')
+        ln = ndimage.gaussian_filter(np.random.default_rng(9).normal(size=(n, n)), (14, .8), mode='wrap')
+        ln /= ln.std()
+        p = mix(hexc('#c3ab71'), hexc('#ddcb98'), L3(step(-1.6, 1.5, ln * .7 + np.cos(xx * 2 * np.pi) * .9)))
+        p = mix(p, hexc('#8a6c3a'), L3(step(.13, .03, yy) * .85))
+        p = mix(p, hexc('#b3a45e'), L3(step(.72, .98, yy) * .7))
+        sheet[130:130 + n, 130:130 + n] = p
+        return sheet
+    b.touch = touch
+    write('Garlic', b, size(c, S, S // 2), size(k, 128, 128), (L0, L1, spine))
+
+
+# ------------------------------------------------------------ bunches of leaves: every leaf and every stem is a thin closed body of its own.
+# They are laid one on the other, each drapes over what lies there already, so nothing goes through anything
+class Leaves:
+    CELL = .0012
+
+    def __init__(self):
+        self.v, self.n, self.w, self.t = np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 2)), np.zeros((0, 3), int)
+        self.top = np.zeros((260, 260))                                       # how high it is there already
+
+    def uv(self):
+        return self.w
+
+    def put(self, v, t, uv):
+        """a closed body. v may name a place twice, once for each side of the leaf: then the light breaks at the rim"""
+        n = np.zeros_like(v)
+        g = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+        for k in range(3):
+            np.add.at(n, t[:, k], g)
+        self.t = np.concatenate([self.t, t + len(self.v)])
+        self.v, self.w = np.concatenate([self.v, v]), np.concatenate([self.w, uv])
+        self.n = np.concatenate([self.n, n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)])
+
+    def grid(self, p):
+        return [np.clip((q / self.CELL + 130).astype(int), 0, 259) for q in (p[..., 0], p[..., 2])]
+
+    def under(self, p, wide=2):
+        i, j = self.grid(p)
+        return ndimage.maximum_filter(self.top, wide * 2 + 1)[i, j]
+
+    def cover(self, v, t):
+        k = 14
+        a, b = np.meshgrid(np.arange(k + 1), np.arange(k + 1))
+        on = a + b <= k
+        a, b = (a[on] / k)[:, None], (b[on] / k)[:, None]
+        for q in v[t]:
+            p = q[0] * (1 - a - b) + q[1] * a + q[2] * b
+            i, j = self.grid(p)
+            np.maximum.at(self.top, (i, j), p[:, 1])
+
+    def leaf(self, mid, faces, uv, thick, gap, stiff):
+        """mid: places of the middle sheet, first the rim, then those inside. faces: triangles of one side. It sinks down until it lies on something"""
+        near = [set() for _ in mid]
+        for f in faces:
+            for x in f:
+                near[x] |= set(f) - {x}
+        own = mid[:, 1].copy()
+        y = np.maximum(own, self.under(mid) + gap)
+        for _ in range(stiff):                                                 # stiff: no sharp folds, and never through what is below
+            y = np.maximum(.5 * y + .5 * np.array([y[list(q)].mean() for q in near]), np.maximum(self.under(mid) + gap, y - .0015))
+        mid = np.stack([mid[:, 0], y, mid[:, 2]], 1)
+        g = np.cross(mid[faces[:, 1]] - mid[faces[:, 0]], mid[faces[:, 2]] - mid[faces[:, 0]])
+        if g[:, 1].sum() < 0:
+            faces = faces[:, ::-1]
+        k = len(mid)
+        up = mid + np.array([0, .5, 0]) * thick[:, None]
+        down = mid - np.array([0, .5, 0]) * thick[:, None]
+        self.put(np.concatenate([up, down]), np.concatenate([faces, faces[:, ::-1] + k]), np.concatenate([uv, uv + [.5, 0]]))
+        self.cover(up, faces)
+        return mid
+
+
+def leaf_skin(name, box, dark, light, soft):
+    """one leaf of a scan pulled into a rectangle: across from rim to rim, down from the tip to the stalk; its own light and dark, new green"""
+    c, on = np.asarray(read(folder(name)), float), np.asarray(Image.open(os.path.join(folder(name), 'opacity.jpg')).convert('L'), float) > 128
+    n = c.shape[0]
+    on = ndimage.binary_erosion(np.asarray(Image.fromarray(on).resize((n, n))), iterations=3)
+    c = c[tuple(ndimage.distance_transform_edt(~on, return_distances=False, return_indices=True))]      # its colour goes on past its rim
+    x0, y0, x1, y1 = [int(q * n) for q in box]
+    rows = [np.nonzero(on[y, x0:x1])[0] for y in range(y0, y1)]
+    ys = np.array([y0 + k for k, r in enumerate(rows) if len(r) > 6])
+    a = ndimage.gaussian_filter1d(np.array([x0 + r.min() for r in rows if len(r) > 6], float), soft)
+    b = ndimage.gaussian_filter1d(np.array([x0 + r.max() for r in rows if len(r) > 6], float), soft)
+    m = 127
+    v, u = np.meshgrid(np.linspace(0, 1, m) * (len(ys) - 1), np.linspace(.02, .98, m), indexing='ij')
+    q = pick(c, np.interp(v, np.arange(len(ys)), a) * (1 - u) + np.interp(v, np.arange(len(ys)), b) * u, np.interp(v, np.arange(len(ys)), ys))
+    g = lum(q)
+    g = g / ndimage.gaussian_filter(g, 22, mode='nearest')
+    g = (g - g.mean()) / g.std()
+    return g, mix(hexc(dark), hexc(light), L3(step(-2.0, 1.6, g)))
+
+
+def greens(sheet, leafs, stem, inside):
+    """top: the leaf from above and from below. Below right: the stems. Below left: a cut leaf is the same green everywhere"""
+    top = np.zeros((128, 256, 3))
+    for k in range(2):
+        q = np.pad(leafs[k], ((0, 1), (0, 1), (0, 0)), mode='edge')
+        top[:, k * 128:k * 128 + 128] = q
+    return top
+
+
+def bunch(name, b, leafs, stem, inside, more=''):
+    v = b.v
+    L0, L1 = v[:, 2].min(), v[:, 2].max()
+    spine = []
+    for z in np.linspace(L0, L1, 16):
+        near = v[np.abs(v[:, 2] - z) < .012]
+        lo, hi = near[:, :2].min(0), near[:, :2].max(0)
+        spine.append(np.append((lo + hi) / 2, max((hi - lo).max() / 2, .008)))
+    r = np.random.default_rng(3)
+    k = mix(hexc(inside[0]), hexc(inside[1]), L3(ndimage.gaussian_filter(r.random((128, 128)), 1.2) * 6 - 2.5).clip(0, 1))
+
+    def touch(sheet):
+        q = ndimage.gaussian_filter(r.random((58, 56)), (9, .8), mode='wrap')
+        q = (q - q.mean()) / q.std()
+        c = mix(hexc(stem[0]), hexc(stem[1]), L3(step(-1.6, 1.6, q)))
+        c = mix(c, hexc(stem[2]), L3(step(.80, 1.0, np.linspace(0, 1, 58))[:, None] * np.ones(56)))
+        sheet[196:254, 198:254] = c
+        return sheet
+    b.touch = touch
+    write(name, b, greens(None, leafs, stem, inside), k, (L0, L1, spine), more)
+
+
+STEMS = (.79, .79, .97, .97)
+
+
+def stem_of(b, points, r0, r1, k=4):
+    p = np.array(points)
+    n = len(p)
+    o = stick(p, [.0002] + list(np.linspace(r0, r1, n - 2)) + [.0002], k)
+    b.put(o.v, o.t, np.stack([STEMS[0] + (STEMS[2] - STEMS[0]) * o.u, STEMS[1] + (STEMS[3] - STEMS[1]) * o.w], 1))
+    b.cover(o.v, o.t)
+
+
+def curve(a, b, c, n):
+    t = np.linspace(0, 1, n)[:, None]
+    return a * (1 - t) ** 2 + b * 2 * t * (1 - t) + c * t ** 2
+
+
+def ends_in(points, by=.0006):
+    """a first and a last point a hair further out, where the stick closes"""
+    p = list(points)
+    d0, d1 = p[0] - p[1], p[-1] - p[-2]
+    return [p[0] + d0 / np.linalg.norm(d0) * by] + p + [p[-1] + d1 / np.linalg.norm(d1) * by]
+
+
+# spinach: nine spade-shaped leaves, puckered, their stems together at +Z
+def spinach():
+    r = np.random.default_rng(12)
+    b = Leaves()
+    U = np.array([0, .07, .20, .38, .58, .78, .92, 1.0])
+    W = np.array([0, .25, .385, .385, .30, .185, .085, 0])
+    order = [(-34, .070, .9), (28, .072, 1.0), (-4, .078, 1.0), (46, .058, .85), (-52, .056, .9), (14, .074, 1.05), (-20, .070, 1.0), (36, .060, .9), (2, .064, .95)]
+    for i, (ang, long, much) in enumerate(order):
+        a = np.radians(ang + r.uniform(-3, 3))
+        go, side = np.array([np.sin(a), 0, -np.cos(a)]), np.array([np.cos(a), 0, np.sin(a)])
+        base = np.array([np.sin(a) * .016 + r.uniform(-.003, .003), 0, .020 + r.uniform(-.007, .007)])
+        end = np.array([((i % 5) - 2) * .0040 + r.uniform(-.0007, .0007), .0034 + (i // 5) * .0052 + (i % 2) * .0012, .073 + r.uniform(-.004, .005)])
+        lift = .004 + i * .0012
+        bend = r.uniform(-.25, .25)
+        mid, tuck, thick, uv, faces = [], r.uniform(-1, 1), [], [], []
+        ph = r.uniform(0, 6, 3)
+        for u, w in zip(U, W):
+            c = base + go * u * long + side * bend * long * .35 * u ** 2
+            hump = lift + .010 * np.sin(u * np.pi * .9) * much
+            for s in ((0,) if w == 0 else (-1, 0, 1)):
+                rim = abs(s)
+                mid.append(c + side * s * w * long * much * (1 + .07 * np.sin(u * 17 + ph[0] + s)) + np.array([0, hump + rim * (.0042 * np.sin(u * 11 + ph[1] + s * 1.3) + .0025), 0]))
+                thick.append(.0 if rim or w == 0 else .0030 - .0012 * u)
+                uv.append((.25 + s * .237, .492 - u * .484))
+        rows = [[0]] + [[1 + 3 * k + q for q in range(3)] for k in range(6)] + [[19]]
+        for p, q in zip(rows[:-1], rows[1:]):
+            if len(p) == 1:
+                faces += [(p[0], q[0], q[1]), (p[0], q[1], q[2])]
+            elif len(q) == 1:
+                faces += [(p[0], q[0], p[1]), (p[1], q[0], p[2])]
+            else:
+                for k in range(2):
+                    faces += [(p[k], q[k], q[k + 1]), (p[k], q[k + 1], p[k + 1])] if k == 0 else [(p[k], q[k], p[k + 1]), (p[k + 1], q[k], q[k + 1])]
+        m = b.leaf(np.array(mid), np.array(faces), np.array(uv), np.array(thick), .0016, 6)
+        tip = m[2] * .5 + m[5] * .5                                             # the stem runs a little way into the leaf
+        knee = (tip + end) / 2 + [0, .003, 0]
+        stem_of(b, ends_in(curve(tip, knee, end, 4)), .0014, .0024)
+    g, c = leaf_skin('leaves_ivy', (.03, .345, .42, .70), '#1f3415', '#4d6b2b', 45)
+    c = mix(c, hexc('#93a862'), L3(step(1.0, 2.6, g) * .75))
+    under = mix(hexc('#3f5a2c'), hexc('#7c9356'), L3(step(-2, 2.2, g)))
+    bunch('Spinach', b, (c, under[:, ::-1]), ('#6f8a45', '#a3b273', '#a8788a'), ('#4e6a2e', '#6f8c43'))
+
+
+# parsley: flat-leaved, three small lobed leaves on every stem (never pairs across from each other)
+def parsley():
+    r = np.random.default_rng(5)
+    b = Leaves()
+    half = [(.20, .13), (.54, .27), (.37, .43), (.52, .64), (.23, .72)]
+    rim = np.array([(0, 0)] + half + [(0, 1.0)] + [(-x, y) for x, y in half[::-1]])
+    k = len(rim)
+    order = [(-30, .046), (26, .048), (-6, .052), (48, .038), (-50, .036), (12, .050), (-20, .044), (34, .040), (-2, .040)]
+    for i, (ang, out) in enumerate(order):
+        a0 = np.radians(ang + r.uniform(-3, 3))
+        go = np.array([np.sin(a0), 0, -np.cos(a0)])
+        node = np.array([0, 0, .012]) + go * out * .55 + [0, .004 + .0010 * i, 0]
+        end = np.array([((i % 5) - 2) * .0030 + r.uniform(-.0005, .0005), .0024 + (i // 5) * .0036 + (i % 2) * .0008, .074 + r.uniform(-.004, .006)])
+        low = 1.0
+        for turn_, big in ((-62, .82), (64, .80), (r.uniform(-6, 6), 1.0)):
+            a = a0 + np.radians(turn_ + r.uniform(-7, 7))
+            g, s = np.array([np.sin(a), 0, -np.cos(a)]), np.array([np.cos(a), 0, np.sin(a)])
+            long = .031 * big * r.uniform(.92, 1.1)
+            q = rim * [1, 1] * long
+            at = node + g * .002
+            far = np.hypot(rim[:, 0], rim[:, 1])
+            mid = at + q[:, :1] * s + q[:, 1:] * g + np.stack([0 * far, .0055 * np.sin(far * 2.4) - .0030 * np.abs(rim[:, 0]) * 2 + r.uniform(-.0012, .0012, k), 0 * far], 1)
+            c = at + g * long * .46 + [0, .0062, 0]
+            mid = np.concatenate([mid, [c]])
+            faces = np.array([(k, j, (j + 1) % k) for j in range(k)])
+            uv = np.concatenate([np.stack([.25 + rim[:, 0] * .42, .480 - rim[:, 1] * .46], 1), [[.25, .480 - .46 * .46]]])
+            m = b.leaf(mid, faces, uv, np.append(np.zeros(k), .0026), .0011, 4)
+            low = min(low, m[0, 1])
+        tip = np.array([node[0], low, node[2]]) + go * .004
+        knee = (tip + end) / 2 + [0, .002, 0]
+        stem_of(b, ends_in(curve(tip, knee, end, 4)), .0009, .0015)
+    g, c = leaf_skin('leaves_beech', (.02, .33, .30, .665), '#29471a', '#6a8c35', 12)
+    c = mix(c, hexc('#8fa955'), L3(step(1.2, 2.8, g) * .6))
+    under = mix(hexc('#49682d'), hexc('#86a05a'), L3(step(-2, 2.2, g)))
+    bunch('Parsley', b, (c, under[:, ::-1]), ('#6d8d3c', '#9cb364', '#8fa060'), ('#557831', '#7a9a48'))
+
+
+for food in (pepper, marinated_beef, marinated_chicken, garlic, spinach, parsley):
     food()
 glb.save(os.path.join(OUT, 'foods.glb'))
 print('\n'.join(notes))
