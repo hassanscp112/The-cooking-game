@@ -317,8 +317,9 @@ func gather(step := 1.0) -> void:
 
 ## The chips tumble into a low heap: that is my body now. `up`: which way is up, in my own space
 func mound(up: Vector3, wide: float) -> void:
-	var r := Dice.reach(lump.volume, wide)
-	var high := lump.volume / (PI * r * r * 0.42)
+	var bunch: bool = traits.get("leaves", false)
+	var r := Dice.reach(lump.volume, wide, bunch)
+	var high := lump.volume * (Dice.BULKY if bunch else 1.0) / (PI * r * r * 0.42)
 	var low := INF
 	for q in _pts:
 		low = minf(low, q.dot(up))

@@ -353,6 +353,8 @@ func part(food: Food, side: Vector3, at: Vector3) -> Food:
 	var piece := _split(food, dir, d, id, over, kitchen.me(), parts)
 	if kitchen.linked() and kitchen.multiplayer.get_peers():
 		_hear_cut.rpc(food.id, food.cuts, dir, d, id, over)
+	if food.traits.get("leaves", false):
+		mincer.fall_apart(food, piece)
 	through.emit(food, piece)
 	return piece
 
@@ -564,6 +566,9 @@ func _hear(s: Slit, heel: Vector3, tip: Vector3) -> void:
 			if s.heard == 0.0 or s.deep >= 0.62 and s.heard < 0.62:
 				Sfx.play("knife_crisp", at, 0.55, 0.92 if s.heard == 0.0 else 1.10)
 				Sfx.buzz(6)
+		"leaf":                                             # one leaf after the other
+			if int(s.deep * 4.0) > int(s.heard * 4.0) or s.heard == 0.0:
+				Sfx.play("knife_leaf", at, 0.5, 0.92 + s.deep * 0.25)
 		"soft":
 			if s.heard == 0.0:
 				Sfx.play("knife_soft", at, 0.6)
@@ -642,6 +647,10 @@ func _finish(s: Slit) -> void:
 	_skid[piece.id] = true
 	if food.on_body:
 		_came_off(food.on_body, food, piece)
+	elif food.traits.get("leaves", false):
+		var out := food.side_from_whole(s.dir if not over else -s.dir)
+		piece.linear_velocity = Vector3(out.x, 0, out.z) * 0.22
+		mincer.fall_apart(food, piece)
 	else:
 		_fall(food, piece, s.dir if not over else -s.dir)
 	_part_ways(food)
