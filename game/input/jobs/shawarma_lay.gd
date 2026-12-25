@@ -19,17 +19,17 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if _busy:
 		return held
 	_w = f.cook.kitchen.get_node_or_null("Shawarma")
-	if _w == null or not (held.kind == "long_knife" or held is Slices) or not _w.beside(hit.collider) or _w.seat_of(hit.collider):
+	if _w == null or not (_w.is_mine(held) or held is Slices) or not _w.beside(hit.collider) or _w.seat_of(hit.collider):
 		return null
 	return held
 
 
-func begin(on: Item, _at: Vector3) -> void:
+func begin(on: Item, at: Vector3) -> void:
 	if _busy:
 		return
 	_busy = true
 	_t = 0.0
-	_to = _w.home_of(on)
+	_to = _w.home_of(on, at)
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:

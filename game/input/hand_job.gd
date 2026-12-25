@@ -39,6 +39,11 @@ func either() -> bool:
 	return false
 
 
+## work for an empty hand: may it go on while the other hand has this? It is passed over to the left one then
+func spare(_held: Item) -> bool:
+	return false
+
+
 ## a short click on `over` doesn't do any work: the free hand takes that thing instead
 func click_takes() -> bool:
 	return false
@@ -53,6 +58,14 @@ func hover(_dt: float) -> Variant:
 ## "look": it looks around as if you held nothing; held still for a moment it works too. "pull": the same, but a pull downwards begins the work
 func glass() -> String:
 	return "hand"
+
+
+## Does what it works on light up while you look at it? No, if it is something else that you take hold of
+func lights() -> bool:
+	return true
+## true: it takes you to it by itself, so it may be further away than your arm is long
+func walks() -> bool:
+	return false
 
 
 ## what the left hand holds still while this runs: a thing, or null
@@ -87,6 +100,11 @@ func near() -> float:
 	return 0.5
 
 
+## how far the elbows go out to the side, 0 to 1: for both hands over something small that one wants to see
+func elbows() -> float:
+	return 0.0
+
+
 ## Seconds the hand takes to follow what frame() says. 0: it is there at once, for a job that eases its own movement, like the jerk
 ## that throws the food in a pan
 func pace() -> float:
@@ -111,3 +129,8 @@ func busy() -> bool:
 ## Asked when it is over: a click that meant "take this" gives it back here, and the empty hand takes it
 func grabs() -> Item:
 	return null
+
+
+## Under a finger the hand goes where the finger is, a mouse only moves it along: the place on this plane the finger points at, or null
+func under_finger(plane: Plane) -> Variant:
+	return plane.intersects_ray(f.cook.camera.project_ray_origin(f.at), f.cook.camera.project_ray_normal(f.at)) if f.by_finger else null

@@ -19,7 +19,7 @@ func motion() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	return hit.collider if held == null and hit and hit.collider is SpitWheel else null
+	return hit.collider if held == null and hit and hit.collider is SpitWheel and hit.collider.spit is Spit else null
 
 
 func begin(on: Item, _at: Vector3) -> void:
@@ -57,7 +57,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 
 
 func work_at() -> Vector3:
-	return _on.global_position.lerp(_on.spit.frame.global_position, 0.30) + Vector3.UP * 0.05
+	return _on.global_position.lerp(_on.spit.frame.global_position, 0.16) + Vector3.UP * 0.05
 
 
 func near() -> float:

@@ -134,7 +134,74 @@ def pin():
     return v, t, paint
 
 
-TOOLS = {'Pin': pin}
+def rough(p, k, much):
+    """dents and bumps of something made by hand"""
+    return p + much * (np.stack([N1.fbm(p * k + o, 1., 2) for o in (0., 7.3, 15.1)], -1) - .5)
+
+
+def trough():
+    """a wide, shallow bowl hewn from one piece of wood, with a grip left standing on each side. Inside it is as wide as BOWL in dough/batch.gd says"""
+    out = [(.092, 0), (.104, .003), (.132, .020), (.156, .040), (.172, .062), (.178, .078), (.176, .084), (.170, .085), (.166, .081)]
+    inn = [(.160, .066), (.146, .044), (.126, .026), (.104, .016), (.070, .0125), (.030, .012), (.0, .012)]
+    v, t = lathe(out + inn, 36)
+    a, r = np.arctan2(v[:, 2], v[:, 0]), np.hypot(v[:, 0], v[:, 2])
+    side = np.abs(np.cos(a)) ** 26 * step(.050, .066, v[:, 1]) * step(.1665, .171, r)
+    v = v + np.stack([np.cos(a), np.zeros(len(a)), np.sin(a)], -1) * (side * .030)[:, None]
+    v[:, 1] -= side * .006 * (v[:, 1] > .08)
+    v[:, [0, 2]] *= (1 + .012 * np.sin(3 * a + 1) * step(.02, .08, v[:, 1]))[:, None] * (r > .1666)[:, None] + (r <= .1666)[:, None]
+    wood = Scan(scan('wood_oiled-worn-table'), .85, 1.30, (1.10, .95, .74))
+    dark = Scan(scan('wood_oiled-worn-table'), .7, .72, (1.05, .92, .78))
+
+    def paint(p, n):
+        a, r = np.arctan2(p[:, 2], p[:, 0]), np.hypot(p[:, 0], p[:, 2])
+        inner = step(0., .25, -(n[:, 0] * p[:, 0] + n[:, 2] * p[:, 2]) / np.maximum(r, .01) + .35 * (r < .11) * (n[:, 1] > 0))
+        c = wood.at(p[:, 2] / .42 + .2, p[:, 0] / .30 + .15 * p[:, 1] / .1)
+        d = dark.at(p[:, 2] / .42 + .2, p[:, 0] / .30 + p[:, 1] / .25)
+        cuts = N1.fbm(np.stack([a * 7, p[:, 1] * 60 + a * 2, r * 9], -1), 1., 2)          # the strokes of the adze
+        c = mix(d * (.75 + .5 * cuts)[:, None], c * (.84 + .3 * cuts)[:, None], inner)
+        flour = step(.46, .70, N1.fbm(p * 34, 1., 4)) * inner * step(.0, .02, p[:, 1])
+        c = mix(c, hexc('#bfae8c'), flour * .42 + .10 * inner)                             # it was never washed white again
+        rim = step(.072, .083, p[:, 1])
+        c = c * (1 - .22 * rim * N1.fbm(p * 50, 1., 2))[:, None]
+        return c * (1 - .45 * step(.012, .0, p[:, 1]) * (1 - inner))[:, None]
+    return v, t, paint
+
+
+def leaven():
+    """a small clay jar for the old dough"""
+    v, t = lathe([(.034, 0), (.040, .002), (.052, .022), (.057, .044), (.052, .064), (.045, .074), (.0465, .082), (.0445, .086), (.041, .085), (.0385, .076),
+                  (.043, .064), (.047, .044), (.040, .022), (.024, .012), (.0, .010)], 20)
+    v = rough(v, 45., .0022)
+    clay = Scan(scan('clay_fired-pot'), .9, 1., (1., .93, .84))
+
+    def paint(p, n):
+        a, r = np.arctan2(p[:, 2], p[:, 0]), np.hypot(p[:, 0], p[:, 2])
+        c = clay.at(a / 2.6, p[:, 1] / .16)
+        c = c * (.72 + .5 * N1.fbm(p * [40, 160, 40], 1., 3))[:, None]
+        run = step(.52, .66, N1.fbm(np.stack([a * 3.2, p[:, 1] * 9, r * 0], -1), 1., 3)) * step(.030, .080, p[:, 1])      # dough that ran over once
+        c = mix(c, hexc('#b39d74'), run * .6)
+        return c * (1 - .4 * step(.010, .0, p[:, 1]))[:, None]
+    return v, t, paint
+
+
+def flour_dish():
+    """a low clay dish with a little heap of flour in it, to take a pinch from"""
+    v, t = lathe([(.030, 0), (.036, .002), (.050, .016), (.054, .030), (.053, .034), (.050, .033), (.048, .025), (.044, .0255), (.030, .033), (.014, .039), (.0, .041)], 20)
+    v = rough(v, 45., .0020)
+    clay = Scan(scan('clay_fired-pot'), .9, .92, (1., .90, .78))
+
+    def paint(p, n):
+        a, r = np.arctan2(p[:, 2], p[:, 0]), np.hypot(p[:, 0], p[:, 2])
+        c = clay.at(a / 2.6, p[:, 1] / .16) * (.72 + .5 * N1.fbm(p * [40, 160, 40], 1., 3))[:, None]
+        white = hexc('#cdbf9f') * (.88 + .22 * N1.fbm(p * 120, 1., 3))[:, None]
+        heap = step(.0485, .0465, r) * step(.020, .024, p[:, 1])
+        dusty = step(.48, .66, N1.fbm(p * 70, 1., 3)) * step(.012, .034, p[:, 1]) * .6
+        c = mix(c, white, np.maximum(heap, dusty))
+        return c * (1 - .4 * step(.008, .0, p[:, 1]))[:, None]
+    return v, t, paint
+
+
+TOOLS = {'Pin': pin, 'Trough': trough, 'Leaven': leaven, 'Flour_Dish': flour_dish}
 
 
 def tools():
@@ -176,7 +243,27 @@ def tools():
     settings(path)
 
 
+# ------------------------------------------------------------ the cloth: raw linen, 46 cm, two dull stripes along two of its hems, all the same way
+def cloth():
+    s = 192
+    a = grade(read(scan('cloth_linen'), size=s), 1., 1.)
+    g = a.mean(-1)
+    fine = (g - ndimage.uniform_filter(g, 20, mode='wrap')) * 2.2
+    y, x = (np.mgrid[:s, :s] + .5) / s
+    c = mix(hexc('#8e8066'), hexc('#a59878'), step(.3, .7, .6 * around(21, 4, s) + .4 * around(22, 9, s)))
+    for at, wide, dye in ((.085, .012, '#6e3b2c'), (.115, .005, '#6e3b2c'), (.915, .012, '#6e3b2c'), (.885, .005, '#6e3b2c')):
+        c = mix(c, hexc(dye), step(wide + .004, wide - .002, np.abs(y - at)) * (.70 + .25 * around(23, 24, s)))
+    c = c * (1 + fine)[..., None]
+    c = c * (1 - .28 * step(.022, .010, np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y))))[..., None]           # the hem
+    c = mix(c, hexc('#8a7450'), step(.60, .80, around(24, 5, s)) * .35)                                                # old stains
+    path = os.path.join(OUT, 'cloth.png')
+    picture(path, np.clip(c, 0, 1))
+    settings(path)
+
+
 if 'dough' in WHAT:
     dough()
+if 'cloth' in WHAT:
+    cloth()
 if 'tools' in WHAT:
     tools()

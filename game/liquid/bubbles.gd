@@ -41,7 +41,7 @@ func froth(p: Vector2, n: int, spread: float) -> void:
 
 
 func frame(top: Surface, flow: Flow, hot: float, c: Color, thick: float, dt: float) -> void:
-	_owed += dt * hot * hot * 34.0
+	_owed += dt * hot * hot * 34.0 * (1.0 - 0.8 * smoothstep(0.3, 0.8, thick))         # thick soup: few, but fat and slow
 	while _owed > 1.0:
 		_owed -= 1.0
 		if _all.size() >= MANY:

@@ -7,7 +7,7 @@ extends Node
 ## it is, everybody hears a few times a second; the last word, reliably, is the numbers of the new pieces.
 
 const QUARTER := PI / 2
-const ASIDE := 0.056              # metres each half rolls to its side
+const ASIDE := 0.068              # metres each half rolls to its side
 const SOFT := 0.075               # so long behind the blade a half is still on its way
 const SAY := 0.07                 # seconds between two words to the others
 const STILL := 1.0                # and if nothing changes

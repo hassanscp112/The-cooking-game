@@ -76,7 +76,7 @@ PLACES = {
     'raven': ('forest_birds/275466', [(.33, 1.95), (6.28, 7.20)], -30, dict(low=550, high=4500, start=.06)),
     'owl': ('forest_night/465697', [(.12, 4.38), (2.08, 4.38)], -32, dict(low=350, high=4000, start=.05)),
 }
-# name: (recording, length s, loudness, extra)                      goes round without a seam   to: use only what comes before, s
+# name: (recording, length s, loudness, extra)                      goes round without a seam   from/to: use only what lies between, s
 LOOPS = {
     'fire': ('fire_campfire/370938', 14.0, -27, {}),
     'wind': ('forest_wind/531016', 24.0, -36, dict(high=2500)),
@@ -104,15 +104,29 @@ PART = {
         PIECES={
             'knead': ('dough_knead/612769', 5, .55, -29, dict(low=90, high=5000)),
             'roll': ('dough_knead/241813', 4, .50, -30, dict(low=150, high=5500)),
+            'dough_mix': ('pot_stir-thick/485484', 5, .42, -31, dict(low=90, high=4000)),
+            'dough_pull': ('pot_stir-thick/575332', 4, .30, -33, dict(low=120, high=3500)),
         },
         HITS={
             'fold': ('dough_knead/323769', 4, .40, -27, dict(gap=.04, long=True, low=90)),
             'flop': ('dough_knead/172489', 4, .30, -26, dict(high=4500)),
+            'dough_tear': ('steps_earth/207142', 3, .28, -28, dict(gap=.04, high=4500, long=True)),
+        }),
+    'shawarma': dict(
+        LOOPS={
+            'sizzle': ('frying/197997', 11.0, -30, {'low': 220, 'from': 24.0}),          # lamb
         }),
     'cutting': dict(
         PLACES={
             'garlic': ('paper/164806', [(2.405, 2.74), (4.155, 4.42), (5.78, 6.08), (12.555, 12.88)], -25, dict(low=160, start=.002)),
             'bone': ('antlers_sticks/277585', [(.040, .19), (.713, .86), (1.422, 1.57), (1.611, 1.75)], -26, dict(low=250, high=7000, start=.001)),
+        }),
+    'burger': dict(
+        HITS={
+            'smash': ('food_squish/151184', 3, .45, -23, dict(gap=.04, long=True, low=80)),
+        },
+        PLACES={                                                 # meat pressed on hot iron: up at once, and slowly down again
+            'sear': ('frying/197997', [(40.18, 42.10), (35.75, 37.70), (33.10, 35.00)], -22, dict(low=220, start=.05)),
         }),
 }
 if ONLY:
@@ -283,7 +297,7 @@ for name, (key, where, want, e) in PLACES.items():
         used[nme] = (key, 'from %.2f s, %.2f s long' % (a, b - a))
     print('%-8s' % name, 'lasting note', [round(line(np.pad(made['%s_%d' % (name, i)], 4096)), 1) for i in range(len(where))])
 for name, (key, length, want, e) in LOOPS.items():
-    x = filt(load(find(key), e.get('to')), e)
+    x = filt(load(find(key), e.get('to')), e)[int(e.get('from', 0) * SR):]
     over = min(1.5, length * .18)
     n, o = int(length * SR), int(over * SR)
     v, w = env(x, .05)
@@ -300,7 +314,7 @@ for name, (key, length, want, e) in LOOPS.items():
     z = z * 10 ** ((want - np.mean([loud(z[i:i + SR]) for i in range(0, len(z) - SR, SR)])) / 20)
     z *= min(1.0, 10 ** (-1.5 / 20) / np.abs(z).max())
     save(name, z)
-    used[name] = (key, 'from %.1f s, %.1f s long, goes round' % (j * w / SR, len(z) / SR))
+    used[name] = (key, 'from %.1f s, %.1f s long, goes round' % (j * w / SR + e.get('from', 0), len(z) / SR))
     print('%-8s loop from %.1f s, %.1f s' % (name, j * w / SR, len(z) / SR))
 for name, src in KIT.items():
     p = os.path.join(SRC, 'scrapshift-kit', src + '.ogg')

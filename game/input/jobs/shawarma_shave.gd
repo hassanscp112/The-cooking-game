@@ -82,7 +82,9 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var down := -f.cook.camera.global_basis.y.dot(_seat.along())
 	_want = _clamp_s(_want + (drag.x * right + drag.y * down) * REACHES)
 	_want = clampf(_want, _s - 0.22, _s + 0.22)                              # it never runs far behind
-	var over := drag.y * (1.0 - absf(down)) - drag.x * absf(down)
+	var round_ := _seat.side(_a + PI * 0.5)
+	var see := Vector2(f.cook.camera.global_basis.x.dot(round_), -f.cook.camera.global_basis.y.dot(round_))
+	var over := drag.dot(see.normalized()) if see.length() > 0.2 else 0.0
 	_awant = clampf(_awant + over * ROUND, _seat.from, _seat.to)
 	var was := _s
 	var e := Glide.ease_to(_s, _v, _want, 0.13, dt)
@@ -120,9 +122,7 @@ func _send() -> void:
 
 
 func _turn_spit(by: float, dt: float) -> void:
-	var spit := f.cook.kitchen.get_node_or_null("Spit") as Spit
-	if spit and _seat.frame == spit.frame:
-		spit.shove(clampf(by / maxf(dt, 0.005) * 0.12, -1.2, 1.2), 0.15)
+	_seat.on.shove(clampf(by / maxf(dt, 0.005) * 0.12, -1.2, 1.2), 0.15)
 
 
 func _pose() -> Transform3D:
@@ -141,11 +141,11 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.52
+	return 0.66 if _seat.stands() else 0.52
 
 
 func low() -> float:
-	return 0.20
+	return 0.45 if _seat.stands() else 0.20
 
 
 func end(_moved: float, _seconds: float) -> void:

@@ -48,6 +48,7 @@ var _sector := 0
 var _shown := 0.0                            # so many slices one sees: they are pressed on, not switched on
 var _shoved := 0.0                           # how fast that goes, for the bulge
 static var _net: ArrayMesh
+static var _far: ArrayMesh
 
 
 func _init() -> void:
@@ -63,6 +64,7 @@ func _init() -> void:
 	_kind_tex = ImageTexture.create_from_image(Image.create_empty(SLICES, 1, false, Image.FORMAT_R8))
 	if _net == null:
 		_net = make_net(RINGS, SPOKES)
+		_far = make_net(RINGS, SPOKES, 2)
 	mesh = _net
 	paint.shader = preload("res://shawarma/roll.gdshader")
 	paint.set_shader_parameter("flesh", preload("res://shawarma/flesh.png"))
@@ -76,27 +78,29 @@ func _init() -> void:
 	visible = false
 
 
-## the bare net that roll.gdshader bends into a roll, or into a stack of raw slices
-static func make_net(rings: int, spokes: int) -> ArrayMesh:
+## The bare net that roll.gdshader bends into a roll, or into a stack of raw slices. `step` 2: only every second place, for far away
+static func make_net(rings: int, spokes: int, step := 1) -> ArrayMesh:
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
 	var ix := PackedInt32Array()
-	for i in rings:
-		for k in spokes + 1:
-			uv.append(Vector2(i, k))
+	var at := range(0, rings - 1, step) + [rings - 1]
+	var n := spokes / step
+	for i: int in at:
+		for k in n + 1:
+			uv.append(Vector2(i, k * step))
 			uv2.append(Vector2.ZERO)
-	for i in rings - 1:
-		for k in spokes:
-			var o := i * (spokes + 1) + k
-			ix.append_array([o, o + spokes + 1, o + 1, o + 1, o + spokes + 1, o + spokes + 2])
+	for i in at.size() - 1:
+		for k in n:
+			var o := i * (n + 1) + k
+			ix.append_array([o, o + n + 1, o + 1, o + 1, o + n + 1, o + n + 2])
 	for end in 2:                                             # its flat ends
 		var o := uv.size()
 		for c in 2:
-			for k in spokes + 1:
-				uv.append(Vector2(end * (rings - 1), k))
+			for k in n + 1:
+				uv.append(Vector2(end * (rings - 1), k * step))
 				uv2.append(Vector2(c + 1, 0))
-		for k in spokes:
-			var q := [o + k, o + k + 1, o + k + spokes + 1, o + k + 1, o + k + spokes + 2, o + k + spokes + 1]
+		for k in n:
+			var q := [o + k, o + k + 1, o + k + n + 1, o + k + 1, o + k + n + 2, o + k + n + 1]
 			if end == 1:
 				q.reverse()
 			ix.append_array(q)
@@ -293,7 +297,15 @@ func _bytes(c: int) -> void:
 
 
 ## at most once for every drawn picture
+## from over there nobody sees half of it
+static func is_far(it: Node3D) -> bool:
+	var eye := it.get_viewport().get_camera_3d()
+	return eye != null and eye.global_position.distance_squared_to(it.global_position) > 16.0
+
+
 func _process(dt: float) -> void:
+	if Engine.get_process_frames() % 16 == 0:
+		mesh = _far if is_far(self) else _net
 	if _shown != kinds.size() or _shoved != 0.0:
 		var e := Glide.ease_to(_shown, _shoved, kinds.size(), 0.16, dt)
 		_shown = e.x
@@ -416,14 +428,17 @@ func pack() -> PackedByteArray:
 		for i in last:
 			var p := (k * RINGS + i) * 2
 			s.put_u8(clampi(roundi(_shape[p] * 1500.0), 0, 255))
-			s.put_u8(int(_shape[p + 1] * 255.0))
-	for c in SECTORS:
-		s.put_data(pack_sector(c))
-	return s.data_array.compress(FileAccess.COMPRESSION_ZSTD)
+			s.put_u8(int(_shape[p + 1] * 15.0) * 17)
+	for part in 4:                                             # like beside like, and no finer than one sees: that packs to a third
+		var i := part
+		while i < _skin.size():
+			s.put_u8(_skin[i] & (0xfc if part == 0 else 0xf0))
+			i += 4
+	return s.data_array.compress(FileAccess.COMPRESSION_DEFLATE)
 
 
 func unpack(b: PackedByteArray) -> void:
-	b = b.decompress_dynamic(1 << 20, FileAccess.COMPRESSION_ZSTD)
+	b = b.decompress_dynamic(1 << 20, FileAccess.COMPRESSION_DEFLATE)
 	if b.is_empty():
 		return
 	clear()
@@ -438,8 +453,15 @@ func unpack(b: PackedByteArray) -> void:
 			var p := (k * RINGS + i) * 2
 			_shape[p] = s.get_u8() / 1500.0
 			_shape[p + 1] = s.get_u8() / 255.0
-	for c in SECTORS:
-		unpack_sector(c, s.get_data(PART * 4)[1])
+	var rest: PackedByteArray = s.get_data(SECTORS * PART * 4)[1]
+	if rest.size() == SECTORS * PART * 4:
+		var skin := PackedByteArray()
+		skin.resize(rest.size())
+		for i in SECTORS * PART:
+			for part in 4:
+				skin[i * 4 + part] = rest[part * SECTORS * PART + i]
+		for c in SECTORS:
+			unpack_sector(c, skin.slice(c * PART * 4, (c + 1) * PART * 4))
 	_all_new()
 	at_once()
 
