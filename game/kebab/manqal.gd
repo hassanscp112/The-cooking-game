@@ -17,12 +17,13 @@ const HALF := Vector3(0.40, 0.20, 0.228)
 const COOK_STEP := 0.25
 const TELL := 0.7
 
-enum { BASIN, SKEWER = 1, FAN = 9, CHARCOAL = 10, BRAND = 11, WATER = 12 }
+enum { BASIN, SKEWER = 1, FAN = 9, CHARCOAL = 10, BRAND = 11, WATER = 12, KNIFE = 13 }
 
 var kitchen: Kitchen
 var here := true
 var coals := Coals.new()
 var slots := []                  # eight of {id, roll, goal, wait, again}: who lies there and how far it is turned round
+var butcher := Butcher.new()     # the block behind you, where the meat is made
 var _body := Trough.new()
 var _t := 0.0
 var _next := 0
@@ -61,6 +62,9 @@ func _ready() -> void:
 	sm.shader = preload("res://kebab/smoke.gdshader")
 	_smoke.top_level = true
 	add_child(_smoke)
+	butcher.name = "Butcher"
+	butcher.kitchen = kitchen
+	add_child(butcher)
 	_bring()
 
 
@@ -72,13 +76,9 @@ func place_of(i: int, roll := 0.0) -> Transform3D:
 func _bring() -> void:
 	var t := func(x: float, z: float, turn := 0.0, y := 0.0) -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(x, Kitchen.TOP + 0.002 + y, z))
-	var basin: Basin = kitchen.make("basin", FIRST + BASIN, t.call(0.40, -0.40))
-	basin.mix = first_mix()
-	basin.redraw()
-	for it in kitchen.items:                                 # TODO its real place
-		if it.kind in ["bowl", "walnut"] and it.home.origin.z < -0.1:
-			it.home.origin += Vector3(0.0, 0.0, 0.30)
-			it.global_transform = it.home
+	kitchen.make("basin", FIRST + BASIN, butcher.place(Vector2(0.155, -0.165)))
+	kitchen.make("water_bowl", FIRST + WATER, butcher.place(Vector2(-0.205, -0.215), 40.0))
+	kitchen.make("knife", FIRST + KNIFE, butcher.place(Vector2(0.235, 0.17), 0.0, 0.014) * Transform3D(Basis(Vector3.UP, 0.12) * Basis(Vector3.BACK, PI / 2), Vector3.ZERO))
 	for i in PLACES:
 		kitchen.make("skewer", FIRST + SKEWER + i, place_of(i))
 		_lay(FIRST + SKEWER + i, i, 0.0)
@@ -87,8 +87,9 @@ func _bring() -> void:
 	kitchen.make("brand", FIRST + BRAND, Brand.in_fire()).shelve(true)
 
 
+## a good mixture, for tests
 static func first_mix() -> Mix:
-	return Mix.new({lamb = 900.0, tail_fat = 260.0, onion = 130.0, parsley = 40.0}, 1.0, 1.0)
+	return Mix.new({lamb = 900.0, tail_fat = 260.0, onion = 130.0, parsley = 40.0}, 1.0, 1.0, 0.5)
 
 
 func _friends() -> bool:
@@ -124,6 +125,11 @@ func drip(place: Vector3, g: float) -> void:
 	var p := to_local(place)
 	if absf(p.x) < Coals.HALF.x and absf(p.z) < Coals.HALF.y:
 		coals.speck(1, p, Vector3.ZERO, 2.0, 0.0035 + 0.0015 * minf(g, 2.0))
+
+
+## salt and spices that fall on to the meat, see input/jobs/sprinkle.gd
+func strewn(thing: Item, what: String, grams: float, _place := Vector3.ZERO) -> bool:
+	return butcher.strew(thing, what, grams)
 
 
 ## is this point of the world over the trough or at the grips? Gives its place in here, or INF
@@ -523,6 +529,7 @@ func tidy() -> void:
 
 @rpc("authority", "reliable", "call_remote", 4)
 func _fresh() -> void:
+	butcher.tidy()
 	coals.empty()
 	for i in PLACES:
 		var it := kitchen.thing(FIRST + SKEWER + i) as Skewer
@@ -531,5 +538,4 @@ func _fresh() -> void:
 			_lay(it.id, i, 0.0)
 	var b := kitchen.thing(FIRST + BASIN) as Basin
 	if b:
-		b.mix = first_mix()
-		b.redraw()
+		b.fill_with(Mix.new({}))

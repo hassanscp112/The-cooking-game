@@ -25,8 +25,16 @@ static func cart() -> Table:
 static func on(place: String) -> Table:
 	var t := Table.new()
 	t.spot = place
-	t.at = SPOTS[place][0]
-	t.turn = SPOTS[place][1]
+	var line: Array = SPOTS[place]
+	t.at = line[0]
+	t.turn = line[1]
+	if line.size() > 2:
+		t.half = line[2]
+	if line.size() > 3:
+		var by := on(line[3])
+		t.at = by.out(line[0])
+		t.turn += by.turn
+		by.free()
 	t.name = "Table_" + place
 	return t
 
@@ -36,16 +44,17 @@ func _ready() -> void:
 		return
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	transform = Transform3D(Basis(Vector3.UP, turn), Vector3(at.x, 0, at.y))
-	var m := Paint.part("res://assets/table/table.glb", "Table")
-	m.material_override = Paint.mat("res://assets/table/table.png")
-	m.position.y = top - HIGH
-	add_child(m)
+	if half == HALF:                                         # one of another size is brought by a part, with a body of its own
+		var m := Paint.part("res://assets/table/table.glb", "Table")
+		m.material_override = Paint.mat("res://assets/table/table.png")
+		m.position.y = top - HIGH
+		add_child(m)
 	var b := StaticBody3D.new()
 	b.collision_layer = 1
 	b.collision_mask = 0
 	b.physics_material_override = PhysicsMaterial.new()
 	b.physics_material_override.friction = 0.8
-	for s: Array in [[Vector3(half.x, 0.06, half.y), top - 0.06], [Vector3(half.x - 0.06, 0.02, 0.17), 0.27]]:      # the top, and the boards low down
+	for s: Array in [[Vector3(half.x, 0.06, half.y), top - 0.06], [Vector3(half.x - 0.06, 0.02, 0.17), 0.27]].slice(0, 2 if half == HALF else 1):      # the top, and the boards low down
 		var c := CollisionShape3D.new()
 		var box := BoxShape3D.new()
 		box.size = s[0] * 2.0

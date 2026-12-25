@@ -9,6 +9,7 @@ uniform sampler2D shape : filter_nearest, repeat_disable;       // r: from the m
 uniform sampler2D skin : filter_linear, repeat_enable;          // r: browning / 1.25, g: wet, b: fat on it, a: done / 2; fewer dots than the shape
 uniform float start = 0.05;              // where the first ring is
 uniform float gap = 0.0053;               // from ring to ring
+uniform float grain = 0.140;              // one repeat of the crumbs, metres
 uniform int rings = 66;
 uniform int spokes = 12;
 uniform vec3 down = vec3(0.0, -1.0, 0.0);                       // in the skewer's own space
@@ -43,7 +44,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 g = vec2(at.x * gap * float(rings - 1) / 0.140, at.y);
+	vec2 g = vec2(at.x * gap * float(rings - 1) / grain, at.y);
 	vec3 raw;
 	vec3 done;
 	float high;

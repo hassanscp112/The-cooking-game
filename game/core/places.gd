@@ -13,10 +13,12 @@ class_name Places
 ## A station that isn't bought yet is not there at all, and nothing else moves when it comes.
 ## tests/places.tscn measures the ways between them.
 
-## tables: middle, turned by (radians round Y). All are 1.44 x 0.72 m, see table.gd
+## tables: middle, turned by (radians round Y). All are 1.44 x 0.72 m, see table.gd. One of another size says half of it after that,
+## and one that stands right beside another table says which: then its place is measured from that table
 const TABLES := {
 	back_right = [Vector2(-1.40, -2.80), 0.05],              # rice and dolma, with the clay stove at its end. You turn round from the counter and stand at it
 	back_left = [Vector2(2.40, -2.76), -0.06],               # mortar and cold food
+	block = [Vector2(-1.045, 0.02), 0.0, Vector2(0.32, 0.34), "back_left"],      # the butcher's block, right behind who works at the manqal
 	end_left = [Vector2(3.48, -0.42), PI / 2 - 0.04],        # flour, dough and noodles. You stand between it and the cart
 	end_right = [Vector2(-3.48, -0.42), PI / 2 + 0.04],      # the pantry, the same way round
 }

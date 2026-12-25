@@ -116,14 +116,22 @@ func _soft_meat() -> void:
 		x.free()
 
 
+## in front of the butcher's block, the back to the cart
+func at_block() -> void:
+	var t := part().butcher.table
+	var p := t.out(Vector2(0.0, 0.62))
+	await stand(p.x, p.y, part().butcher.place(Vector2.ZERO).origin)
+
+
 func _squashing() -> void:
 	var sk := thing("skewer", 1) as Skewer
 	var bowl := thing("basin") as Basin
+	bowl.fill_with(Manqal.first_mix())
 	await take(sk)
 	sk = f.hand().held as Skewer                              # they lie close together, one of them
 	check("takes a skewer", sk != null)
 	var had := bowl.mix.grams()
-	await stand(0.35, -1.1, bowl.global_position)
+	await at_block()
 	f.look_to(bowl.global_position + Vector3.UP * 0.02)
 	await wait(0.1)
 	check("the bowl says squash", f.job == "squash", f.job)
@@ -140,7 +148,8 @@ func _squashing() -> void:
 	await wait(1.0)
 	check("and it stays in the hand", f.hand().held == sk and f.state == FlatHands.CARRY, f.state)
 	check("the left hand has nothing left in it", f.other().get_children().filter(func(n: Node) -> bool: return n is Meat).is_empty())
-	await stand(0.35, -1.1, bowl.global_position + Vector3.UP * 0.02)
+	await at_block()
+	f.look_to(bowl.global_position + Vector3.UP * 0.02)
 	await click()
 	await wait(2.0)
 	check("a click brings a second handful, too", sk.meat.grams() > 290.0, sk.meat.grams())

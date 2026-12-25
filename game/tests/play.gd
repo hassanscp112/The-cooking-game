@@ -279,7 +279,30 @@ func _do(c: String) -> void:
 				mq.coals.step(0.1)
 				mq.coals.step(0.15)
 				mq._cook(0.25)
-		"film":                                             # film 1, film 0: every frame from here to there as jpg (run with --fixed-fps 24)
+		"basin":                                            # basin GRAMS [MIXED WORKED]: kebab meat in the wide basin
+			var bs: Basin = main.kitchen.thing(Manqal.FIRST + Manqal.BASIN)
+			var mx := Manqal.first_mix().take(float(w[1]))
+			if w.size() > 3:
+				mx.mixed = float(w[2])
+				mx.worked = float(w[3])
+			bs.fill_with(mx)
+		"mince":                                            # mince X Z KIND GRAMS KIND GRAMS ...: a heap that has been chopped a while, on the block
+			var bu: Butcher = main.kitchen.get_node("Manqal").butcher
+			var pl: Mince = main.kitchen.make("mince", main.kitchen.new_id(), bu.place(Vector2(float(w[1]), float(w[2]))))
+			pl.shelve(true)
+			for k in range(3, w.size(), 2):
+				pl.add(Mix.of(w[k], float(w[k + 1])), Vector2(0.03 * cos(k * 2.0), 0.03 * sin(k * 2.0)))
+			for k in 26:
+				pl.mound.chop(Vector2(sin(k * 0.6) * 0.04, 0), Vector2(sin(k * 0.9), 2).normalized(), 0.115, 0.05)
+				pl.mound.gather(0.22)
+			pl.mix.fine = pl.mound.mean()[1]
+			pl.mix.mixed = 0.5
+			pl.redraw()
+		"heaps":                                            # every heap of mince, and what is in the basin
+			for it in main.kitchen.items:
+				if it is Mince or it is Basin:
+					print("NOTE %s %d at %s: %.0f g %s mixed %.2f worked %.2f fine %.2f high %.0f mm wide %.0f mm" % [it.kind, it.id, it.global_position.snappedf(0.001), it.mix.grams(), it.mix.parts, it.mix.mixed, it.mix.worked, it.mix.fine, it.mound.peak() * 1e3, it.mound.reach() * 1e3])
+		"frames":                                           # frames 1, frames 0: every frame from here to there as jpg (run with --fixed-fps 24)
 			_film = w[1] == "1"
 			RenderingServer.render_loop_enabled = _film
 		"trace":                                            # trace FILE: writes down every frame from here on (hand, left hand, view), for tests/smooth.py

@@ -17,7 +17,7 @@ class_name Cards
 ## goes_in   may be dropped into a pot
 ## covers    what it is the lid of
 ## file      its model file, if it isn't in the kit
-## of        its own script, if it is more than an Item
+## own       its own script, if it is more than an Item
 ## hangs     it can't be taken, only touched
 ## holds     the inside line of a vessel for what is liquid, [radius, height] from the bottom to the rim, where it differs from its wall
 ## tray      half size and height of a flat top that other things ride on
