@@ -56,6 +56,17 @@ func shapes() -> Array:
 	return card.solid + [{box = Vector3(0, 0, -(from + to) * 0.5), half = Vector3(t.x, t.y, (to - from) * 0.5)}]
 
 
+## In its notch or its rack nobody sees its shadow, on glowing coals least of all: that saves a phone two draws for each
+func shelve(on: bool) -> void:
+	super.shelve(on)
+	var shade := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if on else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	skin.cast_shadow = shade
+	meat.cast_shadow = shade
+	for it in pieces.things():
+		if it.skin:
+			it.skin.cast_shadow = shade
+
+
 func room() -> float:
 	return FULL - meat.grams() if pieces.empty() else 0.0
 

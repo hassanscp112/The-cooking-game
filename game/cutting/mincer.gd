@@ -6,6 +6,7 @@ extends Node
 ## Playing together: whoever chops tells the others where the blade went through; everybody makes the same chips.
 
 const WHOLE := 42.0e-6            # cubic metres: up to this size a slice stays one thing. A bigger one falls in two pieces first
+const SCRAP := 0.12              # so small a part of a bunch does not hold together any more
 const PART := 0.07                # seconds in which the halves of a chip part
 const FALL := 0.24                # and in which all of them tumble into a heap
 # an op is a blade, its side one long and where it is; or, if it is longer, which way is up and what the hand does to them:
@@ -26,14 +27,15 @@ class Work:
 	var mid: Vector3
 	var ops: PackedVector4Array
 	var hollow := false
+	var leaves := false
 	var arrays := []
 	var made := 0
 	var task := -1
 
 	func work() -> void:
 		var first := dice == null
-		dice = Dice.from_lump(lump, form, mid) if first else dice.twin()
-		dice.hollow = hollow
+		dice = Dice.from_lump(lump, form, mid, leaves) if first else dice.twin()
+		dice.hollow = hollow or leaves
 		for o in ops:
 			var v := Vector3(o.x, o.y, o.z)
 			var long := v.length()
@@ -81,12 +83,19 @@ func shake(foods: Array[Food]) -> void:
 	_stir(foods, 1.62)
 
 
-func _stir(foods: Array[Food], long: float) -> void:
+## A bunch of leaves is cut: what came off falls in a loose heap. So does the rest, once it is hardly anything
+func fall_apart(food: Food, piece: Food) -> void:
+	_stir([piece], 2.15, true)
+	if food.volume() < SCRAP * Foods.whole(food.kind).volume:
+		_stir([food], 2.15, true)
+
+
+func _stir(foods: Array[Food], long: float, whole := false) -> void:
 	var ids := PackedInt32Array()
 	var counts := PackedInt32Array()
 	var ops := PackedVector4Array()
 	for food in foods:
-		if food.ops.is_empty():
+		if food.ops.is_empty() and not whole:
 			continue
 		var up := _up(food) * long
 		ids.append(food.id)
@@ -138,6 +147,7 @@ func _start(food: Food) -> void:
 	w.mid = food.mid
 	w.ops = food.ops.slice(food.ops_shown)
 	w.hollow = food.traits.get("hollow", false)
+	w.leaves = food.traits.get("leaves", false)
 	food.ops_shown = food.ops.size()
 	w.task = WorkerThreadPool.add_task(w.work, true, "chop")
 	_works[food.id] = w

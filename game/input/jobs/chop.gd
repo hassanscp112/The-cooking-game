@@ -559,6 +559,8 @@ func _sound(food: Food, many: int) -> void:
 	match String(food.traits.sound):
 		"carrot", "onion":
 			Sfx.play("knife_crisp", _at, loud, _rng.randf_range(1.0, 1.25))
+		"leaf":
+			Sfx.play("knife_leaf", _at, loud, _rng.randf_range(0.95, 1.2))
 		"hard", "dense":
 			Sfx.play("knife_dense", _at, loud, _rng.randf_range(0.95, 1.15))
 		"meat":

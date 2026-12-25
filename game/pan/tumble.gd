@@ -493,6 +493,8 @@ static func _side_down(b: Bit, bs: Basis, n: Vector3) -> int:
 	for i in 3:
 		var d := _axis(bs, i).dot(n)
 		var much := absf(d) * pow(least / maxf(b.half[i], 0.001), 0.85)      # flat things would rather lie flat
+		if b.half[i] == least:
+			much = maxf(much, 0.33)                           # and no slice stands on its edge, however straight it came down
 		if much > best:
 			best = much
 			k = i + (3 if d > 0.0 else 0)

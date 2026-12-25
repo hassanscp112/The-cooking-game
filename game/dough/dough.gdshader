@@ -9,6 +9,8 @@ uniform sampler2D marks : filter_linear, repeat_disable;
 uniform vec3 held_at = vec3(0.0);
 uniform float sag = 0.0;
 uniform float hang = 1.3;
+uniform vec2 whirl = vec2(0.0);         // whirled on two fists: how far round it is, how fast, 0 to 1
+uniform float fists = 0.0;              // it lies on both, so far from its middle, side by side
 uniform float kneaded = 0.0;            // 0 rough and shaggy .. 1 smooth and springy
 uniform float flour = 0.35;             // how much dry flour sticks to it
 
@@ -40,8 +42,27 @@ void vertex() {
 		float s = (dot(VERTEX.xz, line.xy) - line.z) / 0.011;
 		VERTEX.y *= 1.0 - 0.75 * (line.w - 1.0) * exp(-s * s);
 	}
-	float d = distance(VERTEX.xz, held_at.xz);
-	VERTEX.y -= sag * d * d * hang;           // lifted by its edge, the rest hangs down
+	if (whirl.x != 0.0) {
+		float c = cos(whirl.x);
+		float s = sin(whirl.x);
+		VERTEX.xz = vec2(VERTEX.x * c + VERTEX.z * s, VERTEX.z * c - VERTEX.x * s);
+		NORMAL.xz = vec2(NORMAL.x * c + NORMAL.z * s, NORMAL.z * c - NORMAL.x * s);
+	}
+	vec2 o = VERTEX.xz - held_at.xz;
+	o.x -= clamp(o.x, -fists, fists);
+	float d = length(o);
+	float flies = whirl.y * d * d * 1.3 * sin(atan(o.y, o.x) * 3.0 + TIME * 9.0);
+	float bow = 2.0 * hang * sag;             // lifted, the rest hangs down: bent as round as this, and once it points down, straight
+	if (bow > 0.02 && d > 0.0001) {
+		float turn = min(bow * d, 1.42);
+		float rest = d - turn / bow;
+		vec2 out_ = o / d;
+		float go = sin(turn) / bow + rest * cos(turn) - d + VERTEX.y * sin(turn);
+		VERTEX.y = VERTEX.y * cos(turn) - (1.0 - cos(turn)) / bow - rest * sin(turn);
+		VERTEX.xz += out_ * go;
+		NORMAL = normalize(NORMAL * mix(1.0, cos(turn), abs(NORMAL.y)) + vec3(out_.x, 0.0, out_.y) * sin(turn) * NORMAL.y);
+	}
+	VERTEX.y += flies;                        // its edge flaps
 }
 
 vec4 skin(vec2 a, vec2 b) {

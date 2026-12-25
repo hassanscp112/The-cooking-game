@@ -5,6 +5,15 @@ var title := "Shawarma"
 var node := "res://shawarma/shawarma.gd"
 var sounds := "res://shawarma/sound/"
 
+## what travelers wish for and pay, and how spit and tower come to a new cart: see evening/README.md
+var makes := ["shawarma"]
+var dishes := {shawarma = {coins = 9, word = "shawarma", names = ["Turn", "Wrap", "Curl"], wishes = {
+	thin = {say = "Thin slices. I want to count them.", want = {what = ["shawarma"]}},
+	turning = {say = "I watched it turn for an hour. Now I want some.", want = {what = ["shawarma"]}},
+	feathers = {say = "The one with feathers. Without the feathers.", want = {what = ["shawarma"], has = ["chicken"]}, no = "This one never had feathers."},
+}}}
+var gift := {id = "shawarma", price = 95, look = "Spit", say = "It has to stand up straight. I had to, too.", stands = Vector3(4.90, 0.0, 5.40), makes = ["shawarma"], parts = ["Spit", "Tower", "Shawarma"], after = "flour"}
+
 const FILE := "res://shawarma/shawarma.glb"
 const PAINT := "res://shawarma/shawarma.png"
 

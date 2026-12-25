@@ -221,7 +221,7 @@ func _put_in() -> void:
 	check("one of them in the hand", f.hand().held != null, f.hand().held)
 	if f.hand().held == null:
 		return
-	k.my_cook().place = Vector2(0.45, -3.4)
+	k.my_cook().place = Vector2(0.1, -2.0)
 	k.my_cook().pitch = -1.3
 	await wait(1.0)
 	check("it can go back into the basket on your arm", f.job == "put", [f.job, f.over])

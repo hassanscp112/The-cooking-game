@@ -9,7 +9,10 @@ extends Node3D
 const ML := 30.0                                     # so much water a gram of leaves makes as strong as tea can be
 const DRAWS := 37.0                                  # seconds: after that two thirds of it are out of the leaves
 const SPICE := 55.0
+const GREEN := {mint = 14.0, thyme = 26.0}           # fresh from the forest, they are quicker
+const GIVES := 1.5                                   # and a gram of them makes so many millilitres taste of nothing else
 const MOST := 40.0                                   # grams of leaves that have room in the small pot
+const FEW := 5.0                                     # and in a glass
 const STEP := 0.5
 const BOILS := 98.4
 const FIRST := 35000                                 # its things have fixed numbers, the same for everybody
@@ -31,6 +34,7 @@ var _known := Vector2i(-1, -1)
 var _open := {}                                      # small pot -> how far its lid is open, and how fast that changes
 var _step := 0.0
 var _told := {}
+var _told_leaves := {}
 var _coals := ShaderMaterial.new()
 var _light := OmniLight3D.new()
 var _t := 0.0
@@ -114,6 +118,8 @@ func _process(dt: float) -> void:
 	for id: int in glasses:
 		glasses[id].liquids = liquids
 		glasses[id].sugar = sugar.get(id, 0.0)
+		var green: Array = steeps.get(id, {}).get("mint", [0.0, 0.0])
+		glasses[id].mint = Vector2(green[0], float(green[1]) / maxf(green[0], 0.01))
 		glasses[id].frame(dt)
 	_from_afar()
 	_sits_on()
@@ -130,14 +136,13 @@ func _process(dt: float) -> void:
 		if kitchen.host():
 			_steep(_step)
 			_melt(_step)
+			_tell_leaves()
 		_step = 0.0
 
 
 ## The small pot on the kettle closes it, and goes where the kettle goes: a hand on its lid keeps it there, also while the kettle pours
 func _sits_on() -> void:
-	for v in kitchen.items:
-		if v.kind != "kettle":
-			continue
+	for v: Item in kitchen.of("kettle"):
 		var on: Item = null
 		for id: int in lids:
 			var q := kitchen.thing(id)
@@ -400,9 +405,9 @@ func seat(v: Item, at: Vector3) -> Vector3:
 
 ## what falls out of somebody's tin or bowl, see strew/strew.gd
 func strewn(on: Item, what: String, grams: float, _place: Vector3) -> bool:
-	if on.kind == "glass" and what == "sugar":
+	if on.kind == "glass" and what in ["sugar", "mint"]:
 		pass
-	elif not (on.is_vessel() and Hollow.of(on) and on.kind != "glass" and not on.has_meta("shut") and (what == "tea_leaves" or on.card.has("spout") and what in ["cardamom", "dried_lime", "cinnamon"])):
+	elif not (on.is_vessel() and Hollow.of(on) and on.kind != "glass" and not on.has_meta("shut") and (what == "tea_leaves" or on.card.has("spout") and (what in ["cardamom", "dried_lime", "cinnamon"] or GREEN.has(what)))):
 		return false
 	if grams > 0.0:
 		if kitchen.host():
@@ -426,9 +431,10 @@ func _take(id: int, what: String, grams: float) -> void:
 	var in_there: Dictionary = steeps.get_or_add(id, {})
 	var l: Array = in_there.get_or_add(what, [0.0, 0.0])
 	l[0] = float(l[0]) + grams
-	if l[0] > MOST:                                          # the spent ones make room
-		var out := minf(float(l[0]) - MOST, float(l[1]))
-		l[0] = minf(float(l[0]) - out, MOST)
+	var most := FEW if glasses.has(id) else MOST
+	if l[0] > most:                                          # the spent ones make room
+		var out := minf(float(l[0]) - most, float(l[1]))
+		l[0] = minf(float(l[0]) - out, most)
 		l[1] = float(l[1]) - out
 
 
@@ -441,7 +447,7 @@ func _steep(dt: float) -> void:
 			steeps.erase(id)
 			continue
 		var b: Brew = liquids.brews[id]
-		if liquids.water_at(v.global_position) > v.global_position.y + 0.02:      # rinsed in the stream
+		if liquids.water_at(v.global_position) > v.global_position.y + 0.02 or glasses.has(id) and v.global_basis.y.y < -0.2:      # rinsed in the stream, or tipped out
 			steeps.erase(id)
 			continue
 		if b.amount() < 5.0:
@@ -449,13 +455,16 @@ func _steep(dt: float) -> void:
 		var hot := smoothstep(45.0, 91.0, b.heat) * (1.0 + 0.8 * smoothstep(95.0, 100.0, b.heat))
 		for what: String in steeps[id]:
 			var l: Array = steeps[id][what]
-			var more: float = (float(l[0]) - float(l[1])) * (1.0 - exp(-dt * hot / (DRAWS if what == "tea_leaves" else SPICE)))
+			var more: float = (float(l[0]) - float(l[1])) * (1.0 - exp(-dt * hot / (DRAWS if what == "tea_leaves" else GREEN.get(what, SPICE))))
 			if more <= 0.0:
 				continue
 			if what == "tea_leaves":
 				var ml := minf(more * ML, float(b.parts.get("water", 0.0)))
 				liquids.turn(v, "water", "tea", ml)
 				l[1] = float(l[1]) + ml / ML
+			elif GREEN.has(what):                                # it stays a part of the tea of its own: who drinks it can tell what it is
+				liquids.turn(v, "water" if float(b.parts.get("water", 0.0)) > float(b.parts.get("tea", 0.0)) else "tea", what, more * GIVES)
+				l[1] = float(l[1]) + more
 			else:
 				l[1] = float(l[1]) + more
 				_season(v, Flavour.of(what, more))
@@ -463,6 +472,30 @@ func _steep(dt: float) -> void:
 		if leaves[0] > 0.0 and leaves[1] > leaves[0] * 0.75:
 			var harsh := lerpf(1.0 / 900.0, 1.0 / 45.0, smoothstep(96.0, 99.6, b.heat)) * smoothstep(70.0, 90.0, b.heat)
 			liquids.turn(v, "tea", "stewed", float(b.parts.get("tea", 0.0)) * (1.0 - exp(-dt * harsh)))
+
+
+## leaves in a glass float where everybody sees them. What is in a pot nobody sees
+func _tell_leaves() -> void:
+	if not kitchen.linked() or multiplayer.get_peers().is_empty():
+		return
+	var news := {}
+	for id: int in glasses:
+		var now: Array = steeps.get(id, {}).get("mint", [0.0, 0.0])
+		var was: Array = _told_leaves.get(id, [0.0, 0.0])
+		if absf(now[0] - was[0]) > 0.15 or absf(now[1] - was[1]) > 0.15 * maxf(now[0], 1.0) or now[0] == 0.0 and was[0] > 0.0:
+			news[id] = [snappedf(now[0], 0.01), snappedf(now[1], 0.01)]
+	if news:
+		_told_leaves.merge(news, true)
+		_hear_leaves.rpc(news)
+
+
+@rpc("authority", "reliable", "call_remote", 5)
+func _hear_leaves(news: Dictionary) -> void:
+	for id: int in news:
+		if news[id][0] > 0.0:
+			steeps[id] = {mint = news[id]}
+		else:
+			steeps.erase(id)
 
 
 func _season(v: Item, tastes: Dictionary) -> void:
@@ -548,6 +581,8 @@ func eats(thing: Item) -> Dictionary:
 		return {}
 	var tea := float(b.parts.get("tea", 0.0)) + float(b.parts.get("stewed", 0.0))
 	var other := b.amount() - tea - float(b.parts.get("water", 0.0))
+	for green: String in GREEN:
+		other -= float(b.parts.get(green, 0.0))
 	var all := b
 	if sugar.has(thing.id):                                  # who drinks it stirs it first
 		all = Brew.new(b.everything(), b.heat)
