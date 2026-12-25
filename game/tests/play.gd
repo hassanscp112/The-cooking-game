@@ -312,8 +312,9 @@ func _do(c: String) -> void:
 			it.empty_out()
 			it.global_transform = Transform3D(Basis(it.global_basis.get_rotation_quaternion()), Vector3(float(w[2]), float(w[3]), float(w[4])))
 			it.reset_physics_interpolation()
-		"guest":                                            # a traveler comes; nobody else does
+		"guest":                                            # guest [KIND]: a traveler comes; nobody else does
 			main.kitchen.get_node("Guests").coming = false
+			main.kitchen.get_node("Guests").next_kind = w[1] if w.size() > 1 else ""
 			main.kitchen.get_node("Guests").call_one()
 		"guests":                                           # where they are and what they do
 			for t: Traveler in main.kitchen.get_node("Guests").who.values():
@@ -347,6 +348,9 @@ func _do(c: String) -> void:
 			print("TURN ", main.kitchen.get_node("Cuts").turn_into(thing(w[1]), thing(w[1]).traits.back.opens))
 		"film":                                             # from here on every frame is drawn: for --write-movie
 			RenderingServer.render_loop_enabled = true
+		"known":                                            # known WORD...: this player has seen the pictures of these movements often enough
+			for what in w.slice(1):
+				main.hud._hinted[what] = 99.0
 		"cutting":                                          # where the knife is in its work
 			var j: HandJob = f._job if f._job and "_top" in f._job else null
 			var cuts := main.kitchen.get_node("Cuts")

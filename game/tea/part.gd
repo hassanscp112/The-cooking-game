@@ -10,7 +10,7 @@ var node := "res://tea/tea.gd"
 
 ## tint: a spoon of it colours a whole pot. "stewed" is what strong fire makes of tea: dark, dull and harsh
 var drinks := {
-	tea = {colour = Color(0.62, 0.34, 0.09), thin = Color(0.84, 0.67, 0.38), tint = 1.0, thick = 0.0, fat = 0.0, cloud = 0.24},
+	tea = {colour = Color(0.62, 0.34, 0.09), thin = Color(0.84, 0.67, 0.38), tint = 1.0, thick = 0.0, fat = 0.0, cloud = 0.40},
 	stewed = {colour = Color(0.27, 0.14, 0.06), thin = Color(0.62, 0.45, 0.25), tint = 2.0, thick = 0.02, fat = 0.0, cloud = 0.45},
 }
 
