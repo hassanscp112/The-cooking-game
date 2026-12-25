@@ -5,6 +5,18 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 
 | Sound | Cut | Recording | Title | Author | Link | Licence |
 |---|---|---|---|---|---|---|
+| bite_0.ogg | from 1.38 s, 0.36 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
+| bite_1.ogg | from 2.20 s, 0.32 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
+| bite_2.ogg | from 3.72 s, 0.30 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
+| bird_0.ogg | from 0.36 s, 1.19 s long | 723913 | Forest birds - ambient seamless loop | Magnesus | https://freesound.org/people/Magnesus/sounds/723913/ | CC0 1.0 |
+| bird_1.ogg | from 2.82 s, 1.38 s long | 723913 | Forest birds - ambient seamless loop | Magnesus | https://freesound.org/people/Magnesus/sounds/723913/ | CC0 1.0 |
+| bird_2.ogg | from 5.75 s, 0.95 s long | 723913 | Forest birds - ambient seamless loop | Magnesus | https://freesound.org/people/Magnesus/sounds/723913/ | CC0 1.0 |
+| bird_3.ogg | from 6.75 s, 1.20 s long | 723913 | Forest birds - ambient seamless loop | Magnesus | https://freesound.org/people/Magnesus/sounds/723913/ | CC0 1.0 |
+| bird_4.ogg | from 14.50 s, 1.15 s long | 723913 | Forest birds - ambient seamless loop | Magnesus | https://freesound.org/people/Magnesus/sounds/723913/ | CC0 1.0 |
+| bird_5.ogg | from 15.70 s, 1.25 s long | 723913 | Forest birds - ambient seamless loop | Magnesus | https://freesound.org/people/Magnesus/sounds/723913/ | CC0 1.0 |
+| bird_6.ogg | from 19.35 s, 1.95 s long | 723913 | Forest birds - ambient seamless loop | Magnesus | https://freesound.org/people/Magnesus/sounds/723913/ | CC0 1.0 |
+| bird_7.ogg | from 24.25 s, 2.05 s long | 723913 | Forest birds - ambient seamless loop | Magnesus | https://freesound.org/people/Magnesus/sounds/723913/ | CC0 1.0 |
+| birds.ogg | from 3.2 s, 34.0 s long, goes round | 456766 | Birds Ambience Atmosphere early morning field slight breeze.wav | WavJunction.com | https://freesound.org/people/WavJunction.com/sounds/456766/ | CC0 1.0 |
 | boil_water.ogg | from 1.1 s, 7.0 s long, goes round | 456382 | Boiling Pot of Water | monsterthing | https://freesound.org/people/monsterthing/sounds/456382/ | CC0 1.0 |
 | boot_0.ogg | from 0.43 s, 0.18 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
 | boot_1.ogg | from 0.84 s, 0.19 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
@@ -12,15 +24,26 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | boot_3.ogg | from 1.79 s, 0.19 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
 | boot_4.ogg | from 2.38 s, 0.19 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
 | boot_5.ogg | from 4.04 s, 0.18 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
+| chew_0.ogg | from 4.42 s, 0.28 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
+| chew_1.ogg | from 5.16 s, 0.22 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
+| chew_2.ogg | from 5.76 s, 0.22 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
+| chew_3.ogg | from 6.50 s, 0.26 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
+| chew_4.ogg | from 7.10 s, 0.24 s long | 256311 | Munching Food | Kodack | https://freesound.org/people/Kodack/sounds/256311/ | CC0 1.0 |
 | clay_0.ogg | from 26.31 s, 0.30 s long | 420440 | Plates Set Down.wav | davjanus | https://freesound.org/people/davjanus/sounds/420440/ | CC0 1.0 |
 | clay_1.ogg | from 24.54 s, 0.30 s long | 420440 | Plates Set Down.wav | davjanus | https://freesound.org/people/davjanus/sounds/420440/ | CC0 1.0 |
 | clay_2.ogg | from 35.38 s, 0.30 s long | 420440 | Plates Set Down.wav | davjanus | https://freesound.org/people/davjanus/sounds/420440/ | CC0 1.0 |
+| clink_0.ogg | from 0.23 s, 0.27 s long | 665189 | Spoon Stirring Glass.WAV | Solar01 | https://freesound.org/people/Solar01/sounds/665189/ | CC0 1.0 |
+| clink_1.ogg | from 1.16 s, 0.27 s long | 665189 | Spoon Stirring Glass.WAV | Solar01 | https://freesound.org/people/Solar01/sounds/665189/ | CC0 1.0 |
+| clink_2.ogg | from 3.33 s, 0.27 s long | 665189 | Spoon Stirring Glass.WAV | Solar01 | https://freesound.org/people/Solar01/sounds/665189/ | CC0 1.0 |
+| clink_3.ogg | from 5.45 s, 0.25 s long | 665189 | Spoon Stirring Glass.WAV | Solar01 | https://freesound.org/people/Solar01/sounds/665189/ | CC0 1.0 |
+| clink_4.ogg | from 6.37 s, 0.25 s long | 665189 | Spoon Stirring Glass.WAV | Solar01 | https://freesound.org/people/Solar01/sounds/665189/ | CC0 1.0 |
 | copper_0.ogg | from 3.96 s, 0.32 s long | 553850 | pot clatter.wav | skysonglark | https://freesound.org/people/skysonglark/sounds/553850/ | CC0 1.0 |
 | copper_1.ogg | from 8.94 s, 0.35 s long | 553850 | pot clatter.wav | skysonglark | https://freesound.org/people/skysonglark/sounds/553850/ | CC0 1.0 |
 | copper_2.ogg | from 9.29 s, 0.37 s long | 553850 | pot clatter.wav | skysonglark | https://freesound.org/people/skysonglark/sounds/553850/ | CC0 1.0 |
 | creak_0.ogg | from 1.94 s, 0.69 s long | 502507 | Creaking Wood 4 Steps | Rudmer_Rotteveel | https://freesound.org/people/Rudmer_Rotteveel/sounds/502507/ | CC0 1.0 |
 | creak_1.ogg | from 0.38 s, 0.41 s long | 502507 | Creaking Wood 4 Steps | Rudmer_Rotteveel | https://freesound.org/people/Rudmer_Rotteveel/sounds/502507/ | CC0 1.0 |
 | creak_2.ogg | from 3.02 s, 0.90 s long | 502507 | Creaking Wood 4 Steps | Rudmer_Rotteveel | https://freesound.org/people/Rudmer_Rotteveel/sounds/502507/ | CC0 1.0 |
+| crickets.ogg | from 29.8 s, 26.0 s long, goes round | 522298 | Crickets At Night - Clean sound | Defelozedd94 | https://freesound.org/people/Defelozedd94/sounds/522298/ | CC0 1.0 |
 | crust_0.ogg | from 8.02 s, 0.44 s long | 495813 | bread crunch.wav | mealwyrm | https://freesound.org/people/mealwyrm/sounds/495813/ | CC0 1.0 |
 | crust_1.ogg | from 6.79 s, 0.11 s long | 495813 | bread crunch.wav | mealwyrm | https://freesound.org/people/mealwyrm/sounds/495813/ | CC0 1.0 |
 | crust_2.ogg | from 9.67 s, 0.35 s long | 495813 | bread crunch.wav | mealwyrm | https://freesound.org/people/mealwyrm/sounds/495813/ | CC0 1.0 |
@@ -51,6 +74,14 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | knife_crisp_1.ogg | from 1.98 s, 0.28 s long | 125521 | chopping-lettuce.wav | krissyeliot | https://freesound.org/people/krissyeliot/sounds/125521/ | CC0 1.0 |
 | knife_crisp_2.ogg | from 5.78 s, 0.28 s long | 125521 | chopping-lettuce.wav | krissyeliot | https://freesound.org/people/krissyeliot/sounds/125521/ | CC0 1.0 |
 | knife_crisp_3.ogg | from 16.87 s, 0.27 s long | 125521 | chopping-lettuce.wav | krissyeliot | https://freesound.org/people/krissyeliot/sounds/125521/ | CC0 1.0 |
+| knife_dense_0.ogg | from 4.59 s, 0.34 s long | 807394 | Food - Slicing a fruit | Vrymaa | https://freesound.org/people/Vrymaa/sounds/807394/ | CC0 1.0 |
+| knife_dense_1.ogg | from 2.35 s, 0.34 s long | 807394 | Food - Slicing a fruit | Vrymaa | https://freesound.org/people/Vrymaa/sounds/807394/ | CC0 1.0 |
+| knife_dense_2.ogg | from 8.94 s, 0.34 s long | 807394 | Food - Slicing a fruit | Vrymaa | https://freesound.org/people/Vrymaa/sounds/807394/ | CC0 1.0 |
+| knife_dense_3.ogg | from 6.08 s, 0.34 s long | 807394 | Food - Slicing a fruit | Vrymaa | https://freesound.org/people/Vrymaa/sounds/807394/ | CC0 1.0 |
+| knife_leaf_0.ogg | from 6.91 s, 0.14 s long | 572434 | VEGETABLES CUTTING - 2 | SamuelGremaud | https://freesound.org/people/SamuelGremaud/sounds/572434/ | CC0 1.0 |
+| knife_leaf_1.ogg | from 5.30 s, 0.26 s long | 572434 | VEGETABLES CUTTING - 2 | SamuelGremaud | https://freesound.org/people/SamuelGremaud/sounds/572434/ | CC0 1.0 |
+| knife_leaf_2.ogg | from 2.05 s, 0.26 s long | 572434 | VEGETABLES CUTTING - 2 | SamuelGremaud | https://freesound.org/people/SamuelGremaud/sounds/572434/ | CC0 1.0 |
+| knife_leaf_3.ogg | from 0.49 s, 0.10 s long | 572434 | VEGETABLES CUTTING - 2 | SamuelGremaud | https://freesound.org/people/SamuelGremaud/sounds/572434/ | CC0 1.0 |
 | knife_saw_0.ogg | from 12.30 s, 0.30 s long | 593682 | CUTTING MEAT WITH DULL KNIFE | levypeck | https://freesound.org/people/levypeck/sounds/593682/ | CC0 1.0 |
 | knife_saw_1.ogg | from 2.54 s, 0.30 s long | 593682 | CUTTING MEAT WITH DULL KNIFE | levypeck | https://freesound.org/people/levypeck/sounds/593682/ | CC0 1.0 |
 | knife_saw_2.ogg | from 13.96 s, 0.30 s long | 593682 | CUTTING MEAT WITH DULL KNIFE | levypeck | https://freesound.org/people/levypeck/sounds/593682/ | CC0 1.0 |
@@ -60,6 +91,10 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | knife_soft_1.ogg | from 6.46 s, 0.32 s long | 163275 | Cutting Zucchini | qubodup | https://freesound.org/people/qubodup/sounds/163275/ | CC0 1.0 |
 | knife_soft_2.ogg | from 8.92 s, 0.32 s long | 163275 | Cutting Zucchini | qubodup | https://freesound.org/people/qubodup/sounds/163275/ | CC0 1.0 |
 | knife_soft_3.ogg | from 12.97 s, 0.32 s long | 163275 | Cutting Zucchini | qubodup | https://freesound.org/people/qubodup/sounds/163275/ | CC0 1.0 |
+| knife_wet_0.ogg | from 1.61 s, 0.34 s long | 87508 | Cutting Tomato.flac | qubodup | https://freesound.org/people/qubodup/sounds/87508/ | CC0 1.0 |
+| knife_wet_1.ogg | from 30.01 s, 0.34 s long | 87508 | Cutting Tomato.flac | qubodup | https://freesound.org/people/qubodup/sounds/87508/ | CC0 1.0 |
+| knife_wet_2.ogg | from 32.69 s, 0.29 s long | 87508 | Cutting Tomato.flac | qubodup | https://freesound.org/people/qubodup/sounds/87508/ | CC0 1.0 |
+| knife_wet_3.ogg | from 12.87 s, 0.34 s long | 87508 | Cutting Tomato.flac | qubodup | https://freesound.org/people/qubodup/sounds/87508/ | CC0 1.0 |
 | leather_0.ogg | from 4.57 s, 0.42 s long | 536187 | Leather Creak / Stretching | IENBA | https://freesound.org/people/IENBA/sounds/536187/ | CC0 1.0 |
 | leather_1.ogg | from 6.13 s, 0.30 s long | 536187 | Leather Creak / Stretching | IENBA | https://freesound.org/people/IENBA/sounds/536187/ | CC0 1.0 |
 | leather_2.ogg | from 3.44 s, 0.32 s long | 536187 | Leather Creak / Stretching | IENBA | https://freesound.org/people/IENBA/sounds/536187/ | CC0 1.0 |
@@ -68,9 +103,13 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | nut_0.ogg | from 3.33 s, 0.12 s long | 628997 | Marbles_Hitting each other.wav | KaleidacousticsAudio | https://freesound.org/people/KaleidacousticsAudio/sounds/628997/ | CC0 1.0 |
 | nut_1.ogg | from 23.09 s, 0.12 s long | 628997 | Marbles_Hitting each other.wav | KaleidacousticsAudio | https://freesound.org/people/KaleidacousticsAudio/sounds/628997/ | CC0 1.0 |
 | nut_2.ogg | from 1.44 s, 0.12 s long | 628997 | Marbles_Hitting each other.wav | KaleidacousticsAudio | https://freesound.org/people/KaleidacousticsAudio/sounds/628997/ | CC0 1.0 |
+| owl_0.ogg | from 0.12 s, 4.26 s long | 465697 | Owl Hoot | Breviceps | https://freesound.org/people/Breviceps/sounds/465697/ | CC0 1.0 |
+| owl_1.ogg | from 2.08 s, 2.30 s long | 465697 | Owl Hoot | Breviceps | https://freesound.org/people/Breviceps/sounds/465697/ | CC0 1.0 |
 | plop_0.ogg | from 0.10 s, 0.37 s long | 829677 | Landing in Water | AardsReal | https://freesound.org/people/AardsReal/sounds/829677/ | CC0 1.0 |
 | puff_0.ogg | from 0.74 s, 0.67 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
 | puff_1.ogg | from 36.19 s, 0.70 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
+| raven_0.ogg | from 0.33 s, 1.62 s long | 275466 | raven call.ogg | adharca | https://freesound.org/people/adharca/sounds/275466/ | CC0 1.0 |
+| raven_1.ogg | from 6.28 s, 0.92 s long | 275466 | raven call.ogg | adharca | https://freesound.org/people/adharca/sounds/275466/ | CC0 1.0 |
 | rustle_0.ogg | from 3.98 s, 0.47 s long | 732161 | Clothing Movement | LewisEmmott5 | https://freesound.org/people/LewisEmmott5/sounds/732161/ | CC0 1.0 |
 | rustle_1.ogg | from 5.05 s, 0.50 s long | 732161 | Clothing Movement | LewisEmmott5 | https://freesound.org/people/LewisEmmott5/sounds/732161/ | CC0 1.0 |
 | rustle_2.ogg | from 6.25 s, 0.50 s long | 732161 | Clothing Movement | LewisEmmott5 | https://freesound.org/people/LewisEmmott5/sounds/732161/ | CC0 1.0 |
@@ -86,6 +125,8 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | snap_0.ogg | from 2.83 s, 0.18 s long | 174941 | Snapping Carrot.wav | ABouch | https://freesound.org/people/ABouch/sounds/174941/ | CC0 1.0 |
 | snap_1.ogg | from 1.60 s, 0.15 s long | 174941 | Snapping Carrot.wav | ABouch | https://freesound.org/people/ABouch/sounds/174941/ | CC0 1.0 |
 | snap_2.ogg | from 0.12 s, 0.14 s long | 174941 | Snapping Carrot.wav | ABouch | https://freesound.org/people/ABouch/sounds/174941/ | CC0 1.0 |
+| snore_0.ogg | from 1.15 s, 1.60 s long | 180148 | snoring.wav | justinstroud | https://freesound.org/people/justinstroud/sounds/180148/ | CC0 1.0 |
+| snore_1.ogg | from 11.15 s, 1.60 s long | 180148 | snoring.wav | justinstroud | https://freesound.org/people/justinstroud/sounds/180148/ | CC0 1.0 |
 | soft_0.ogg | from 3.50 s, 0.30 s long | 382642 | Bag Of Flour Dropped On Counter Top.wav | bbrocer | https://freesound.org/people/bbrocer/sounds/382642/ | CC0 1.0 |
 | soft_1.ogg | from 5.29 s, 0.30 s long | 382642 | Bag Of Flour Dropped On Counter Top.wav | bbrocer | https://freesound.org/people/bbrocer/sounds/382642/ | CC0 1.0 |
 | soft_2.ogg | from 0.25 s, 0.27 s long | 382642 | Bag Of Flour Dropped On Counter Top.wav | bbrocer | https://freesound.org/people/bbrocer/sounds/382642/ | CC0 1.0 |

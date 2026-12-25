@@ -4,10 +4,12 @@ extends Node
 ## EVERY: one picture for so many frames (0: only `shot NAME`). Without cam it is seen through the cook's eyes.
 ## come [N]        N travelers come          until STATE     waits for the first one to get there
 ## soup HEAT [..]  a bowl on the counter: heat, salt, burnt          food        a bowl with an onion and a walnut
+## thing KIND [X Z] glass, tray, plate, skewer or something real like loaf_1, on the counter       tray [N]  a cook brings N glasses over
 ## bring           the cook carries the bowl over                   say FACE    only the face
 ## who NAME        the next ones look like this        seat / counter   one more, already on its seat, or two steps from the counter
 ## row X Z GAP YAW NAME ...   these stand side by side   arc R FROM TO NAME ...   or round the fire     each FACE FACE ...   and one after the other says this
 ## visor           the first one's loose visor falls shut
+## hour H          the clock is put there
 ## quiet           no fire, no wind: for listening to the rest (record with --write-movie OUT.avi)
 ## grey HIGH BROAD  the next ones are plain figures of this size, 1 1 is the first traveler's
 ## self / follow DX DY DZ HIGH FOV   a camera at the first traveler, turned with it, or going along
@@ -163,25 +165,26 @@ func _do(c: String) -> void:
 						it.global_transform = Transform3D(Basis(), Vector3(0.30, 1.03, 0.47))
 						it.reset_physics_interpolation()
 						break
+		"thing":
+			var at := Vector3(float(w[2]) if w.size() > 2 else 0.30, 1.008, float(w[3]) if w.size() > 3 else 0.47)
+			var real := main.kitchen.items.filter(func(it: Item) -> bool: return it.kind == w[1])
+			if real:
+				real[0].global_transform = Transform3D(Basis(), at)
+				real[0].reset_physics_interpolation()
+				_tea(real[0])
+			else:
+				_tea(Stand.add(main.kitchen, w[1], at))
+		"tray":
+			var tray := _some("tray", Vector3(0.0, 1.003, -0.30))
+			var glasses := main.kitchen.items.filter(func(it: Item) -> bool: return it.kind == "glass")
+			for i in (int(w[1]) if w.size() > 1 else 6):
+				var it: Item = glasses[i] if i < glasses.size() else Stand.add(main.kitchen, "glass", tray.global_position + Vector3(cos(TAU * i / 6.0) * 0.11, 0.022, sin(TAU * i / 6.0) * 0.11))
+				_tea(it)
+			await get_tree().create_timer(0.3).timeout
+			for t: Traveler in g.who.values():
+				await _carry_over(tray, t)
 		"bring":
-			var t := first()
-			var h := me.hands[0]
-			var b := _bowl()
-			main.kitchen.flat = null
-			me.place = Vector2(t.spot.x + 0.25, t.spot.z - 2.4)
-			h.grip = b.grip_for(1.0, Vector3(0, 0.05, 0.08), Vector3(0.1, 0.4, 0.5))
-			h.aim = b.global_transform * h.grip
-			main.kitchen.grab(h, b, h.grip)
-			var s := 0.0
-			while h.held and s < 6.0:
-				await get_tree().process_frame
-				s += get_process_delta_time()
-				var from := Vector3(me.place.x, 1.15, me.place.y + 0.30)
-				var to := t.global_transform * Vector3(0, 1.0, -0.30)
-				h.aim = Transform3D(Basis(Vector3.UP, PI), from.lerp(to, smoothstep(0.5, 2.5, s))) * h.grip
-			print("handed over after ", snappedf(s, 0.1))
-			me.place = Vector2(-0.4, -0.75)                    # and back out of the picture
-			h.aim = Transform3D(Basis(), Vector3(-0.1, 0.8, -0.7))
+			await _carry_over(_bowl(), first())
 		"say":
 			for t: Traveler in g.who.values():
 				t.face.say(w[1] if w.size() > 1 else "")
@@ -198,6 +201,7 @@ func _do(c: String) -> void:
 			main.title_cam.look_at_from_position(Vector3(float(w[1]), float(w[2]), float(w[3])), Vector3(float(w[4]), float(w[5]), float(w[6])))
 		"bright":                                       # to judge movement, not the look
 			var e: Environment = (main.world.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
+			main.world.find_children("*", "WorldEnvironment", true, false)[0].get_parent().clear_air()
 			e.ambient_light_energy = 3.0
 			e.ambient_light_color = Color.WHITE
 			e.fog_enabled = false
@@ -219,6 +223,9 @@ func _do(c: String) -> void:
 			main.view.use_camera(me.camera)
 		"look":
 			main.view.choose(int(w[1]), false)
+		"hour":                                             # the clock is put there
+			main.kitchen.get_node("Day").set_to(float(w[1]))
+			await get_tree().create_timer(0.3).timeout
 		"shot":
 			_keep("%s/%s.png" % [out, w[1]])
 		"cost":
@@ -227,6 +234,53 @@ func _do(c: String) -> void:
 				for t: Traveler in g.who.values():
 					t.frame(1.0 / 60.0)
 			print("COST ", g.who.size(), " travelers: ", (Time.get_ticks_usec() - from) / 200000.0, " ms a frame")
+
+
+const Stand := preload("res://travelers/tests/things.gd")
+
+
+func _some(kind: String, at: Vector3) -> Item:
+	for it in main.kitchen.items:
+		if it.kind == kind:
+			return it
+	return Stand.add(main.kitchen, kind, at)
+
+
+## the cook carries it to this traveler, who takes it, or something that stands on it
+func _carry_over(it: Item, t: Traveler) -> void:
+	var me: Cook = main.kitchen.my_cook()
+	var h: Hand = me.hands[0]
+	main.kitchen.flat = null
+	var out_ := (t.global_transform.basis * Vector3(0, 0, -1)).normalized()
+	me.place = Vector2(t.spot.x, t.spot.z) + Vector2(out_.x, out_.z) * 1.25
+	if h.held != it:
+		h.grip = it.grip_for(1.0, Vector3(0, 0.05, 0.08), Vector3(0.1, 0.4, 0.5))
+		h.aim = it.global_transform * h.grip
+		main.kitchen.grab(h, it, h.grip)
+	var turn := Basis(Vector3.UP, atan2(out_.x, out_.z))
+	var s := 0.0
+	while h.held and not t._holding and s < 6.0:
+		await get_tree().process_frame
+		s += get_process_delta_time()
+		var from := t.global_position + out_ * 1.1 + Vector3.UP * 1.12
+		var to := t.global_position + out_ * 0.40 + Vector3.UP * 1.0
+		h.aim = Transform3D(turn, from.lerp(to, smoothstep(0.5, 2.0, s))) * h.grip
+	print("handed over after ", snappedf(s, 0.1))
+	if h.held:                                               # the others stay on it
+		h.aim = Transform3D(turn, t.global_position + out_ * 1.1 + Vector3.UP * 1.12) * h.grip
+	else:
+		me.place = Vector2(-0.4, -0.75)                          # and back out of the picture
+		h.aim = Transform3D(Basis(), Vector3(-0.1, 0.8, -0.7))
+
+
+func _tea(it: Item) -> void:
+	if it.kind != "glass":
+		return
+	var real: Node = main.kitchen.get_node_or_null("Liquids")
+	if real == soup:
+		soup.dish[it.id] = {amount = 0.8, heat = 0.6, parts = {tea = 0.9, sugar = 0.1}}
+	else:
+		real.brews[it.id] = Brew.new({"tea" if Brew.KINDS.has("tea") else "broth": Hollow.of(it).room * 0.8}, 70.0)
 
 
 func _keep(path: String) -> void:

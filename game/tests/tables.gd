@@ -10,7 +10,7 @@ func tests() -> Array[Callable]:
 
 
 func _there() -> void:
-	check("asked twice it is one table", k.bring_table("back_right") == k.tables[1] and k.tables.size() == 1 + Table.SPOTS.size())
+	check("asked twice it is one table", k.bring_table("back_right") == k.bring_table("back_right") and k.tables.size() == 1 + Table.SPOTS.size())
 	check("the counter is what it was", k.top_at(Vector2(0.3, 0.2)) == Kitchen.TOP and k.table_gap(Vector2(1.72 + 0.3, 0.74 + 0.4)) - 0.5 < 0.0001)
 	for t in k.tables:
 		var p := t.out(Vector2(0.3, -0.2))
@@ -71,6 +71,8 @@ func _walking_round() -> void:
 		for i in 24:
 			var a := TAU * i / 24
 			var from := t.at + Vector2(cos(a), sin(a)) * 1.9
+			if Clearing.room_for(from).distance_to(from) > 0.03:      # nobody comes from there: water or thicket
+				continue
 			var p := from
 			for s in 60:
 				p = k.room_for(p, p + (t.at - p).limit_length(0.05))

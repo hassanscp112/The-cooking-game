@@ -37,6 +37,9 @@ HITS = {
     'knife_crisp': ('knife_chop/125521', 4, .28, -25, dict(gap=.04)),
     'knife_crack': ('vegetable_snap/574752', 4, .16, -25, dict(gap=.03)),
     'knife_soft': ('knife_cut-soft/163275', 4, .32, -28, dict(gap=.04, long=True)),
+    'knife_dense': ('knife_cut-soft/807394', 4, .34, -26, dict(gap=.04, long=True)),
+    'knife_wet': ('knife_cut-soft/87508', 4, .34, -28, dict(gap=.04, long=True)),
+    'knife_leaf': ('knife_chop/572434', 4, .26, -27, dict(gap=.04)),
     'creak': ('wood_creak/502507', 3, .90, -30, dict(gap=.05, long=True)),
 }
 # name: (recording, how many pieces, length s, loudness, extra)     steady stuff: the evenest stretches, soft at both ends
@@ -53,12 +56,21 @@ PLACES = {
     'leather': ('rope_leather/536187', [(4.57, 4.99), (6.13, 6.43), (3.44, 3.76)], -33, dict(high=6000)),
     'gulp': ('slurp/422263', [(1.33, 1.80), (2.48, 2.92), (3.68, 4.12), (6.20, 6.62), (7.64, 8.02)], -29, dict(low=180, start=.03)),
     'slurp': ('slurp/28010', [(.95, 1.75), (.30, .95)], -29, dict(high=5000, start=.10)),
+    'bite': ('eating/256311', [(1.38, 1.74), (2.20, 2.52), (3.72, 4.02)], -27, dict(low=120, start=.02)),
+    'chew': ('eating/256311', [(4.42, 4.70), (5.16, 5.38), (5.76, 5.98), (6.50, 6.76), (7.10, 7.34)], -34, dict(low=140, high=6000, start=.02)),
+    'clink': ('tea_spoon/665189', [(.235, .50), (1.16, 1.43), (3.335, 3.60), (5.445, 5.70), (6.365, 6.62)], -34, dict(low=300, start=.002)),
+    'snore': ('sleeping/180148', [(1.15, 2.75), (11.15, 12.75)], -36, dict(low=70, high=2500, start=.10)),
+    'bird': ('forest_birds/723913', [(.36, 1.55), (2.82, 4.20), (5.75, 6.70), (6.75, 7.95), (14.5, 15.65), (15.70, 16.95), (19.35, 21.30), (24.25, 26.30)], -27, dict(low=1300, start=.05)),
+    'raven': ('forest_birds/275466', [(.33, 1.95), (6.28, 7.20)], -30, dict(low=550, high=4500, start=.06)),
+    'owl': ('forest_night/465697', [(.12, 4.38), (2.08, 4.38)], -32, dict(low=350, high=4000, start=.05)),
 }
-# name: (recording, length s, loudness, extra)                      goes round without a seam
+# name: (recording, length s, loudness, extra)                      goes round without a seam   to: use only what comes before, s
 LOOPS = {
     'fire': ('fire_campfire/370938', 14.0, -27, {}),
     'wind': ('forest_wind/531016', 24.0, -36, dict(high=2500)),
     'boil_water': ('liquid_boil/456382', 7.0, -28, {}),
+    'birds': ('forest_birds/456766', 34.0, -40, dict(low=1300, high=6500, to=48.0)),
+    'crickets': ('forest_night/522298', 26.0, -42, dict(low=1500)),
 }
 # finished cuts from Scrapshift's kitchen that fit
 KIT = dict(boil='ur2c_boil', pour='ur2c_pour', splash='ur2c_splash', ladle_0='ur2c_ladle_0', ladle_1='ur2c_ladle_1',
@@ -230,7 +242,7 @@ for name, (key, where, want, e) in PLACES.items():
         used[nme] = (key, 'from %.2f s, %.2f s long' % (a, b - a))
     print('%-8s' % name, 'lasting note', [round(line(np.pad(made['%s_%d' % (name, i)], 4096)), 1) for i in range(len(where))])
 for name, (key, length, want, e) in LOOPS.items():
-    x = filt(load(find(key)), e)
+    x = filt(load(find(key), e.get('to')), e)
     over = min(1.5, length * .18)
     n, o = int(length * SR), int(over * SR)
     v, w = env(x, .05)

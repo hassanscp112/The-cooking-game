@@ -26,7 +26,9 @@ func _ready() -> void:
 	Settings.keep = lively
 	add_child(view)
 	view.view.add_child(world)
-	world.add_child(Clearing.new())
+	var place := Clearing.new()
+	world.add_child(place)
+	place.night.ink = view.ink.material_override
 	kitchen.name = "Kitchen"
 	kitchen.view = view
 	world.add_child(kitchen)
@@ -158,6 +160,9 @@ func start() -> void:
 	if not Net.open():
 		hud.toast("Friends can't join right now, but you can cook alone.")
 	kitchen.add_cook(1, 0, Net.my_name())
+	var day: Day = kitchen.get_node("Day")
+	day.tidy()
+	day.running = get_tree().current_scene == self           # in the tests it stands still
 	var g := kitchen.get_node_or_null("Guests")
 	if g:                                                    # only in the real game: in the tests nobody drops in
 		g.coming = lively

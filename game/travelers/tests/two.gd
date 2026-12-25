@@ -34,6 +34,8 @@ func _ready() -> void:
 		g.call_one()
 		await _serve(0, 0.5)
 		await _serve(1, 1.0)
+		g.call_one()
+		await _bread()
 		while g.who:
 			await get_tree().process_frame
 		await get_tree().create_timer(3.0).timeout
@@ -65,6 +67,17 @@ func _serve(i: int, heat: float) -> void:
 	soup._changed = true                                     # so the friends hear of it
 
 
+## the third gets a loaf
+func _bread() -> void:
+	while not g.who.values().any(func(t: Traveler) -> bool: return t.state == "waiting"):
+		await get_tree().process_frame
+	for it in main.kitchen.items:
+		if it.kind == "loaf_1":
+			it.global_transform = Transform3D(Basis(), Vector3(0.75, 1.003, 0.47))
+			it.reset_physics_interpolation()
+			return
+
+
 func _process(_dt: float) -> void:
 	var now := int(Time.get_unix_time_from_system() * 4.0)
 	if g == null or now == next or not book.is_open():
@@ -75,6 +88,8 @@ func _process(_dt: float) -> void:
 		var b := t.bowl.global_position if t._holding and is_instance_valid(t.bowl) else Vector3.ZERO
 		book.store_line("%d %d %s %.3f %.3f %.3f %.3f %.3f %s" % [now, n, t.state, t.spot.x, t.spot.z, b.x, b.y, b.z, t.face.shown if t.face.shown else "-"])
 	for it in main.kitchen.items:
+		if it.kind == "loaf_1":
+			book.store_line("%d loaf%d - %.3f %.3f %.3f %.3f 0 -" % [now, it.id, it.global_position.x, it.global_position.y, it.global_position.z, 1.0 - Ware.eaten(it)])
 		if it.kind == "bowl":
 			var full: float = main.kitchen.get_node("Liquids").taste(it).get("amount", 0.0)
 			book.store_line("%d bowl%d - %.3f %.3f %.3f %.3f 0 -" % [now, it.id, it.global_position.x, it.global_position.y, it.global_position.z, full])

@@ -64,19 +64,27 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 0.3 to 0.7 | -0.1 to 0.3 | two jugs |
 | 0.3 to 0.7 | -0.5 to -0.2 | two bowls |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
-| 0.83 to 1.6 | -0.63 to 0.05 | the four crates |
-| -0.8 to 0.6 | above 0.20 | keep it free: here the travelers take their bowls |
+| 0.83 to 1.6 | -0.63 to 0.05 | the four crates. When the manqal comes it takes x 0.70 to 1.50, z -0.72 to -0.25, and they stand behind it, z -0.15 to 0.55 |
+| -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
+| -0.85 to 0.80 | 0.38 to 0.72 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their slips and coins |
 
-### More tables
-The counter is full, so new stations get a work table of their own beside the cart: 1.44 x 0.72 m, 88 cm high, one model for all of them.
-A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too.
-The spots stand in `core/table.gd`. Behind the counter the cook stands between the two and turns round.
+### Who stands where round the cart
+All of it is in `core/places.gd`: four tables, everything on the ground, everything round the fire. Use `Places.at("oven")` and `kitchen.bring_table("end_left")`, never numbers of your own, so that one line moves a station. `tests/places.tscn` measures the ways between them: two cooks work back to back and a third runs between them, everybody gets everywhere, nothing hides the fire and the travelers from the counter. Hassan's words: "properly place them around the cart".
 
-| Spot | Middle (x, z) | What |
-|---|---|---|
-| back_right | -1.40, -2.28 | rice and dolma (being built) |
-| back_left | 2.40, -2.24 | mortar and cold food (being built) |
-| end_left | 3.02, -0.10, turned across | free |
+You cook looking to +z (fire, travelers, road), so +x is at your left. Who belongs together stands together:
+
+| Where | What |
+|---|---|
+| the counter | board, pot, pan and manqal side by side, tea at your right end |
+| behind you, `back_right` and `back_left` | rice and dolma with the clay stove at its end; mortar and cold food. Between them the way to the stream stays free |
+| at your left, `end_left`, then towards the fire | flour and dough, the tannour, the oven, the split wood both of them and the camp fire burn |
+| at your right, `end_right` | the pantry; behind it our horse |
+| round the fire | the hanging pot, fish at your left, the roast at your right, raked embers on your side |
+| by the road | chopping block and long wood at your right, the two gifts beside the way in, a traveler's horse at your left |
+
+A station that isn't bought yet is not there, and nothing else moves when it comes.
+
+A table is 1.44 x 0.72 m and 88 cm high, one model for all. A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too. You stand between it and the cart. It is dark there in the evening: bring a small lamp.
 
 Never use `Kitchen.TOP` and `Kitchen.TABLE` for a place that may be on another table: ask `kitchen.top_at(p)`, `table_at(p)` (its `mine()`, `out()`, `nearest()`, `gap()`), `table_gap(p)`.
 Its model is made by `../tools/table/make.py`.

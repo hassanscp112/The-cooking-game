@@ -1,0 +1,174 @@
+class_name Ware
+## How a traveler eats what it is given. A thing that can be eaten says so on its card (see core/cards.gd and core/plugs.gd):
+##
+##   eaten = {how = "bite"}       from the hand: bread, a wrap, a skewer. It gets shorter bite by bite
+##   eaten = {how = "scoop"}      from a plate that stays in the left hand or on its lap: the right hand brings it up in small bits
+##   eaten = {how = "sip"}        drunk: a bowl, a glass. A bowl that holds only pieces and nothing wet is scooped by itself
+##
+## All other values are optional, the ones below are used instead. Sizes in metres from the thing's own zero point, shares of a full one:
+##
+## first, sips   how much the first taste takes, and all the others
+## pause         how long it waits before each, from .. to, seconds, before Traveler.TEMPO
+## sound, loud   what one hears
+##   sip         high, wide: the height of the rim, and how far it is from the middle.   tip, tips: how far it is tipped, radians
+##               saucer = true: it stands on a saucer that stays in the left hand. The saucer and a spoon on it are nodes in the thing,
+##               called "saucer" and "spoon"; without them it is held with both hands
+##   bite        from, to: the two ends, the first bite is at `from`. Left out: the ends of its longest side.
+##               inside: a place in its picture (UV) with the colour of its inside. A thing with a function eaten_to(share) does its own biting
+##   scoop       high, wide: how high the food lies, and how wide the plate is.   lump: the colour of what the fingers bring up. Pieces that
+##               lie on it are taken one by one; a heap that isn't a thing of its own gets smaller with eaten_to(share)
+
+const WAYS := {
+	"sip": {high = 0.0735, wide = 0.084, first = 0.34, tip = 0.5, sips = [0.24, 0.22, 0.20], tips = [0.65, 0.65, 1.15], pause = Vector2(1.2, 2.2), sound = "slurp", loud = 0.6},
+	"bite": {first = 0.18, sips = [0.18, 0.18, 0.18, 0.14, 0.14], pause = Vector2(0.7, 1.4), sound = "bite", loud = 0.8, inside = null},
+	"scoop": {high = 0.030, wide = 0.080, first = 0.16, sips = [0.17, 0.17, 0.17, 0.17, 0.16], pause = Vector2(0.5, 1.2), sound = "grab", loud = 0.35, lump = Color(0.80, 0.70, 0.52)},
+}
+## things whose cards don't say it
+const KINDS := {
+	"bowl": {how = "sip"},
+	"glass": {how = "sip", high = 0.095, wide = 0.029, saucer = true, first = 0.18, tip = 0.45, sips = [0.16, 0.16, 0.17, 0.17, 0.22], tips = [0.55, 0.65, 0.75, 0.85, 1.0], pause = Vector2(10.0, 15.0), loud = 0.32},
+	"loaf_1": {how = "bite", sound = "crust", inside = Vector2(0.3696, 0.0171)},
+	"loaf_2": {how = "bite", sound = "crust", inside = Vector2(0.3696, 0.0171)},
+}
+
+static var _ends := {}
+
+
+## can it be given to a traveler at all?
+static func can(it: Item) -> bool:
+	return it.card.has("eaten") or KINDS.has(it.kind)
+
+
+## `how`: another way than the usual one, for a bowl without anything wet in it
+static func of(it: Item, how := "") -> Dictionary:
+	var own: Dictionary = it.card.get("eaten", KINDS.get(it.kind, KINDS.bowl))
+	var usual: String = own.get("how", "sip")
+	var out: Dictionary = WAYS[how if how else usual].duplicate()
+	if how in ["", usual]:
+		out.merge(own, true)
+	else:
+		out.how = how
+	return out
+
+
+# ------------------------------------------------------------ a saucer and a spoon
+
+## how far it reaches below its zero point: a glass on its saucer doesn't stand on the table itself
+static func below(it: Item) -> float:
+	var s := part(it, "saucer") as MeshInstance3D
+	return maxf(0.0, -(rest(it, s) * s.get_aabb()).position.y) if s else 0.0
+
+
+static func part(it: Item, what: String) -> Node3D:
+	return it.find_child(what, true, false) as Node3D if of(it).get("saucer", false) else null
+
+
+## where a part belongs, seen from the thing. Kept from the first time, before any traveler has moved it
+static func rest(it: Item, p: Node3D) -> Transform3D:
+	if not p.has_meta("rest"):
+		p.set_meta("rest", it.global_transform.affine_inverse() * p.global_transform)
+	return p.get_meta("rest")
+
+
+## a spoon's two ends in its own space: [the one that stirs, the one in the hand]
+static func ends(spoon: MeshInstance3D) -> Array:
+	if not _ends.has(spoon.mesh):
+		var box := spoon.mesh.get_aabb()
+		var i := box.get_longest_axis_index()
+		var wide := [0.0, 0.0]
+		var both := [box.get_center(), box.get_center()]
+		both[0][i] = box.position[i]
+		both[1][i] = box.end[i]
+		for v in spoon.mesh.get_faces():
+			var off := v - box.get_center()
+			var end := int(off[i] > 0.0)
+			if absf(off[i]) > box.size[i] * 0.25:
+				off[i] = 0.0
+				wide[end] = maxf(wide[end], off.length())
+		if wide[1] > wide[0]:
+			both.reverse()
+		_ends[spoon.mesh] = both
+	return _ends[spoon.mesh]
+
+
+# ------------------------------------------------------------ bites
+
+## The food as somebody holds it who eats it: {from: the end at the mouth, to: the end in the hand, up: its flat side, half: half its width}
+static func shape(it: Item) -> Dictionary:
+	if it.has_meta("shape"):
+		return it.get_meta("shape")
+	var own := of(it)
+	var box := it.skin.transform * it.skin.mesh.get_aabb()
+	var i := box.get_longest_axis_index()
+	var out := {from = box.get_center(), to = box.get_center()}
+	out.from[i] = box.end[i]
+	out.to[i] = box.position[i]
+	if own.has("from"):
+		out.from = own.from
+		out.to = own.to
+	var along: Vector3 = (out.to - out.from).normalized()
+	var up := Vector3.ZERO
+	var least := INF
+	for a: Vector3 in [Vector3.UP, Vector3.RIGHT, Vector3.BACK]:         # its thinnest side that isn't its length
+		if absf(a.dot(along)) < 0.7 and absf(box.size.dot(a)) < least - 0.004:
+			least = absf(box.size.dot(a))
+			up = a
+	out.up = (up - along * up.dot(along)).normalized()
+	out.half = absf(box.size.dot(along.cross(out.up).abs())) * 0.5
+	it.set_meta("shape", out)
+	return out
+
+
+static func eaten(it: Item) -> float:
+	return it.get_meta("eaten", 0.0)
+
+
+## a heap on a plate gets smaller. What it looks like then is the thing's own to know: eaten_to(share)
+static func less(it: Item, share: float) -> void:
+	it.set_meta("eaten", share)
+	if it.has_method("eaten_to"):
+		it.call("eaten_to", share)
+
+
+## So much of it is gone, seen from the end at the mouth. What was beyond the bite is pushed back onto it: no new corners are needed,
+## and it looks the same on every device
+static func bite_off(it: Item, share: float) -> void:
+	less(it, share)
+	if it.has_method("eaten_to") or of(it).how == "scoop":
+		return
+	if not it.has_meta("whole"):
+		it.set_meta("whole", it.skin.mesh)
+	var whole: Mesh = it.get_meta("whole")
+	if share <= 0.0:
+		it.skin.mesh = whole
+		return
+	var s := shape(it)
+	var to_skin := it.skin.transform.affine_inverse()
+	var from: Vector3 = to_skin * (s.from as Vector3)
+	var along: Vector3 = (to_skin * (s.to as Vector3)) - from
+	var long := along.length()
+	along /= long
+	var side: Vector3 = (to_skin.basis * along.cross(s.up)).normalized()
+	var inside: Variant = of(it).inside
+	var out := ArrayMesh.new()
+	for k in whole.get_surface_count():
+		var a := whole.surface_get_arrays(k)
+		var points: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var uvs: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		for i in points.size():
+			var p := points[i] - from
+			var deep := long * share + 0.014 * absf(sin(p.dot(side) * 58.0 + share * 9.0)) - 0.007         # the marks of teeth
+			var t := p.dot(along)
+			if t < deep:
+				points[i] += along * (deep - t)
+				normals[i] = -along
+				if inside != null:
+					uvs[i] = (inside as Vector2) + (uvs[i] - (inside as Vector2)) * 0.02
+		a[Mesh.ARRAY_VERTEX] = points
+		a[Mesh.ARRAY_NORMAL] = normals
+		a[Mesh.ARRAY_TEX_UV] = uvs
+		a[Mesh.ARRAY_TANGENT] = null
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		out.surface_set_material(k, whole.surface_get_material(k))
+	it.skin.mesh = out

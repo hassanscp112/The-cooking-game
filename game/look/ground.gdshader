@@ -10,7 +10,6 @@ uniform sampler2D tile_c : source_color, filter_nearest_mipmap_anisotropic, repe
 uniform sampler2D tile_d : source_color, filter_nearest_mipmap_anisotropic, repeat_enable;      // the road's mud
 uniform sampler2D map : filter_linear, repeat_disable;
 uniform sampler2D wet : filter_linear, repeat_disable, hint_default_black;                    // 0 dry, 1 under water
-uniform vec3 mist : source_color = vec3(0.27, 0.38, 0.42);                // what still water shows of the evening
 uniform vec4 map_at = vec4(-22.0, -12.0, 44.0, 44.0);     // where it begins, and how wide it is, in metres
 uniform float ragged = 1.6;
 varying vec3 at;
@@ -46,13 +45,15 @@ void fragment() {
 	vec3 back = reflect(look, up);
 	float way = atan(back.x, back.z);
 	float trunk = step(0.46, texture(tile_a, vec2(way * 0.55, back.y * 0.12)).g * 1.6 + 0.25 * sin(way * 17.0));      // and the trunks stand in it upside down
-	vec3 shine = mist * mix(0.95, 0.34, smoothstep(0.10, 0.75, back.y)) * mix(1.0, 0.58, trunk) * mix(0.75, 1.0, smoothstep(0.55, 0.8, texture(wet, (at.xz - map_at.xy) / map_at.zw).r));
+	vec3 shine = air * mix(0.95, 0.34, smoothstep(0.10, 0.75, back.y)) * mix(1.0, 0.58, trunk) * mix(0.75, 1.0, smoothstep(0.55, 0.8, texture(wet, (at.xz - map_at.xy) / map_at.zw).r));
 	vec2 aim = normalize(to.xz);
 	float off = 1.0 - dot(normalize(back.xz + 1e-4), aim);
 	float streak = exp(-off * 60.0) * exp(-pow((back.y - to.y / sqrt(d2)) * 2.6, 2.0));
 	shine += fire_light * vec3(0.30, 0.27, 0.16) * streak * m.a * mix(0.12, 1.0, step(0.40, lum + 0.2 * sin(at.y * 90.0 + TIME))) * 5.0 / (6.0 + d2);
 	water *= step(-0.2, -abs(face.y - 1.0));
 	ALBEDO = mix(col, col * 0.25, water) * COLOR.r;
-	vec3 lit = col * (COLOR.r * from_sky(face) + mix(0.45, 1.0, COLOR.r) * from_fire(at, face, m.a, 0.0));
+	vec3 left = past_people(at);
+	vec3 lit = col * (COLOR.r * left.x * from_sky(face) + mix(0.35, 1.0, COLOR.r) * left.y * from_sun(at, face) + mix(0.45, 1.0, COLOR.r) * left.z * from_fire(at, face, m.a, 0.0));
 	EMISSION = mix(lit, shine * mix(0.6, 1.0, COLOR.r), water);
+	FOG = air_to(at, CAMERA_POSITION_WORLD);
 }
