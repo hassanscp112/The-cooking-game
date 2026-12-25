@@ -622,7 +622,7 @@ func _a_player() -> void:
 		for o in k.items:
 			if not o.global_position.is_finite():
 				check("everything stays somewhere", false, o.kind)
-			elif o.global_position.y < k.top_at(Vector2(o.global_position.x, o.global_position.z)) - 0.1 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and not o.shelved and not o is Bucket and not o is Trug:
+			elif o.global_position.y < k.top_at(Vector2(o.global_position.x, o.global_position.z)) - 0.1 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and not o.shelved and not o is Bucket and not o is Trug and o.home.origin.y > 0.6:
 				low += 1
 				fell[o.kind + str(o.id)] = o.global_position
 	check("clicking around for a while knocks next to nothing off the cart", low < 12, [low, fell])

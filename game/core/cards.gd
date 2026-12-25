@@ -80,4 +80,4 @@ static var all := {
 
 
 static func _static_init() -> void:
-	all.merge(Plugs.lines("cards"))
+	Plugs.add_to(all, "cards")

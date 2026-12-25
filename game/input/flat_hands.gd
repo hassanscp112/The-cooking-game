@@ -1382,10 +1382,11 @@ func _over_lip(v: Item, tip: float) -> Transform3D:
 	var axis := Vector3.UP.cross(to).normalized()
 	var b := Basis(axis, tip) * level
 	var first: Dictionary = it.card.solid[0]
-	var lip: float = first.wall[-1][0] if first.has("wall") else (it.card.tray as Vector3).x
+	var brim := Hollow.of(it).brim if Hollow.of(it) else Vector2(0.1, 0.1)
+	var lip: float = first.wall[-1][0] if first.has("wall") else brim.x
 	if it.card.has("tray"):
 		lip = absf(to.dot(level.x)) * it.card.tray.x + absf(to.dot(level.z)) * it.card.tray.z
-	var high: float = first.wall[-1][1] if first.has("wall") else it.card.tray.y
+	var high: float = first.wall[-1][1] if first.has("wall") else it.card.tray.y if it.card.has("tray") else brim.y
 	var there := v.global_position - to * v.round_part() * 0.35
 	there.y = cook.kitchen.rim_of(v) + 0.05
 	return Transform3D(b, there - b * (level.inverse() * to * lip + Vector3.UP * high))

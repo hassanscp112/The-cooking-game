@@ -188,7 +188,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var axe := f.hand().held
 	if _state == REST or not is_instance_valid(_on):
 		_state = REST
-		return f._in_hand(dt)
+		return f._in_hand(dt, f.hand())
 	_step(dt)
 	match _state:
 		UP:
