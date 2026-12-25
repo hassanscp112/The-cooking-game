@@ -229,6 +229,10 @@ func _do(c: String) -> void:
 			for o: Cook in main.kitchen.cooks.values():
 				t += " | %s %.2f %.2f air %.2f %s" % ["me" if o.local else "friend", o.place.x, o.place.y, o.air, o.hands[0].held.kind if o.hands[0].held else "-"]
 			print(t, " job ", f.job)
+		"things":                                           # everything on the tables, and where
+			for o in main.kitchen.items:
+				if not o.shelved:
+					print("THING %d %s %s" % [o.id, o.kind, o.global_position.snappedf(0.01)])
 		"sprint":
 			f.sprint = w[1] == "1"
 		"hop":
@@ -363,11 +367,20 @@ func _do(c: String) -> void:
 			(main.kitchen.get_node("Pantry") as Pantry).only(Array(w.slice(1)))
 		"bring":
 			(main.kitchen.get_node("Pantry") as Pantry).bring(Array(w.slice(1)))
+		"fill":                                             # fill NAME WHAT=ML ...: a hot soup of that in it, ~salt=GRAMS too
+			var soups: Liquids = main.kitchen.get_node("Liquids")
+			var what := {}
+			for q in w.slice(2):
+				what[q.get_slice("=", 0)] = float(q.get_slice("=", 1))
+			var b := Brew.new(what, 90.0)
+			soups.brews[thing(w[1]).id] = b
+			if soups.flows.has(thing(w[1]).id):
+				soups.flows[thing(w[1]).id].begin(b.colour())
 		"season":                                           # season NAME GRAMS: salt into it
 			(main.kitchen.get_node("Liquids") as Liquids).season(thing(w[1]), {"~salt": float(w[2])})
 		"faces":                                            # what the tasting spoon and the friends' hoods show, and what the pantry has
 			var tasting := Tasting.at(main.kitchen)
-			print("FACES %s spoon %s hoods %s pantry %s" % [w[1], tasting._spoons.values().map(func(x: Dictionary) -> String: return x.word if x.left > 0.0 else "-"),
+			print("FACES %s spoon %s hoods %s pantry %s" % [w[1], tasting._spoons.values().map(func(x: Dictionary) -> String: return x.word + ":" + "+".join(x.pictures) if x.left > 0.0 else "-"),
 				tasting._hoods.values().map(func(x: Dictionary) -> String: return x.face.shown if x.face.shown else "-"), ",".join((main.kitchen.get_node("Pantry") as Pantry)._here)])
 		"brew":                                             # brew NAME DEGREES KIND ML KIND ML ...: this is in it now
 			var what := {}
@@ -390,11 +403,12 @@ func _do(c: String) -> void:
 					var ax: Vector3 = it.global_basis * (Vector3.UP if it.traits.axis == 1 else Vector3.BACK)
 					print("PIECE %d at %s size %.1f x %.1f x %.1f mm tipped %.0f" % [it.id, it.global_position.snappedf(0.001), it._half.x * 2000, it._half.y * 2000, it._half.z * 2000, rad_to_deg(asin(clampf(absf(ax.y), 0, 1)))])
 		"foods":                                            # one line per piece of food, to compare tables
+			main.kitchen.get_node("Cuts").mincer.finish()
 			for it in main.kitchen.items:
 				if it is Food:
 					var on: Item = null if it.afloat else it.inside if it.inside else it.carrier
 					var pot := main.kitchen.vessel_at(it.global_position, it) if on == null else null
-					print("FOOD %d %s cuts %d corners %d mm3 %d at %.3f %.3f %.3f on %d in %d" % [it.id, it.kind, it.cuts, it.lump.p.size(), roundi(it.volume() * 1e9), it.global_position.x, it.global_position.y, it.global_position.z, on.id if on else -1, pot.id if pot else -1])
+					print("FOOD %d %s cuts %d corners %d mm3 %d at %.3f %.3f %.3f on %d in %d chips %d %d" % [it.id, it.kind, it.cuts, it.lump.p.size(), roundi(it.volume() * 1e9), it.global_position.x, it.global_position.y, it.global_position.z, on.id if on else -1, pot.id if pot else -1, it.dice.chips.size() if it.dice else 1, roundi(it.dice.hearts().size() + 1e4 * it.dice.lead.reduce(func(sum: float, t: Transform3D) -> float: return sum + absf(t.origin.x) + absf(t.origin.z), 0.0)) if it.dice else 0])
 		"opens":                                            # opens NAME KIND: from now on it can become that, as a carp can become an opened one
 			var o: Food = thing(w[1])
 			o.traits = o.traits.duplicate()

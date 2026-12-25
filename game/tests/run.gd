@@ -314,7 +314,7 @@ func _pouring() -> void:
 		k.flat.grip = false
 		await wait(0.4)
 		check("and the bowl is still in your hand", held() == bowl)
-		await put(0.45, -0.5)
+		await put(0.2, 0.42)
 		check("until you put it down", held() == null and bowl.global_basis.y.y > 0.98 and absf(bowl.global_position.y - 1.0) < 0.01, bowl.global_position)
 		k.tidy()
 		await wait(0.5)
@@ -524,13 +524,13 @@ func _fingers() -> void:
 	# dragging a thing over the table
 	var o2 := thing("onion", 1)
 	var a := _on_glass(o2.global_position + Vector3.UP * 0.03)
-	var b := _on_glass(Vector3(0.6, 1.0, -0.55))
+	var b := _on_glass(Vector3(0.55, 1.0, -0.64))
 	_finger(0, a, 1)
 	await _slide(0, a, b, 0.6)
 	await wait(0.1)
 	_finger(0, b, -1)
 	await wait(0.8)
-	check("a thing can be dragged across the table", held() == null and Vector2(o2.global_position.x - 0.6, o2.global_position.z + 0.55).length() < 0.1, o2.global_position)
+	check("a thing can be dragged across the table", held() == null and Vector2(o2.global_position.x - 0.55, o2.global_position.z + 0.64).length() < 0.1, o2.global_position)
 	# pouring with one finger: drag the bowl over the pot, wait a moment, pull down
 	var bowl := thing("bowl")
 	a = _on_glass(bowl.global_position + Vector3.UP * 0.05)
@@ -620,7 +620,7 @@ func _a_player() -> void:
 		for o in k.items:
 			if not o.global_position.is_finite():
 				check("everything stays somewhere", false, o.kind)
-			elif o.global_position.y < 0.6 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and not o is Bucket:
+			elif o.global_position.y < k.top_at(Vector2(o.global_position.x, o.global_position.z)) - 0.1 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and not o.shelved and not o is Bucket:
 				low += 1
 	check("clicking around for a while knocks next to nothing off the cart", low < 12, low)
 	for h in k.my_cook().hands:
