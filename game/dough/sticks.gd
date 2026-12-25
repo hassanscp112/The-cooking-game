@@ -161,6 +161,20 @@ func _hear_now(id: int, w: PackedFloat32Array, over: bool) -> void:
 		s.work(not over)
 
 
+## A knife has cut these into its skin, see ShapedDough.slits. All of them, each time
+func score(s: ShapedDough, slits: PackedVector4Array) -> void:
+	s.scored(slits)
+	if bakery._friends():
+		_hear_score.rpc(s.id, slits)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_score(id: int, slits: PackedVector4Array) -> void:
+	var s := kitchen.thing(id) as ShapedDough
+	if s and ShapedDough.good_slits(slits):
+		s.scored(slits)
+
+
 ## Pressed flat or under the pin it is a dough with a net again
 func flat(s: ShapedDough) -> Dough:
 	var id := kitchen.new_id()

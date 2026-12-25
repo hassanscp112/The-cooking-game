@@ -135,6 +135,10 @@ func flat_round() -> float:
 	return reach() if not entire() else maxf(build.long * 0.5, build.half.x)
 
 
+func footprint() -> Vector2:
+	return Vector2(0, reach()) if not entire() else Vector2(maxf(build.long * 0.5 - build.half.x, 0.0), build.half.x)
+
+
 # ---------------------------------------------------------------- heat
 
 ## Everybody works this out alike, and now and then the host says how it is

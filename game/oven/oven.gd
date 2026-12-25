@@ -20,8 +20,8 @@ var _flames: Array[Node3D] = []
 var _t := 0.0
 var peel: Peel
 var body := StaticBody3D.new()       # so that one can point at it, and nothing falls through it
-var _drops := {}                     # number of a dough -> [from, to, seconds]: it comes down from the blade
-var _turns := {}                     # number of a dough -> which way it lies now, not told yet
+var _drops := {}                     # number of a thing -> [from, to, seconds, stays]: it comes down from the blade
+var _turns := {}                     # number of a thing -> how it lies now, not told yet
 var _tell := 0.0
 
 const TELL := 0.1
@@ -150,14 +150,51 @@ func spot(place: Vector3, r: float) -> Vector3:
 	return room.to_global(Vector3(p.x, 0.0, p.z))
 
 
+## The nearest place in there for something so wide where nothing else lies, or null if the oven is full
+func free_spot(place: Vector3, r: float) -> Variant:
+	var first := spot(place, r)
+	var there := lying()
+	if there.is_empty():
+		return first
+	var others := there.map(func(it: Item) -> Array: return Peel.print_of(it, it.global_transform))
+	for by in around():
+		var at := spot(first + room.global_basis * by, r)
+		var mine := [Vector2(at.x, at.z), Vector2(at.x, at.z), r]
+		if others.all(func(o: Array) -> bool: return Peel.between(mine, o) > 0.0):
+			return at
+	return null
+
+
+## steps away from a place, the shortest first
+static func around() -> Array[Vector3]:
+	if _around.is_empty():
+		for i in range(-14, 15):
+			for j in range(-14, 15):
+				_around.append(Vector3(i, 0, j) * 0.03)
+		_around.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.length_squared() < b.length_squared())
+	return _around
+
+
+static var _around: Array[Vector3] = []
+
+
+## what lies on its floor
+func lying() -> Array[Item]:
+	var out: Array[Item] = []
+	for list: Array in [kitchen.of("dough"), kitchen.of("shaped_dough"), kitchen.of("loaf")]:
+		for it: Item in list:
+			if it.shelved and it.inside == null and it.carrier == null and inside(it.global_position):
+				out.append(it)
+	return out
+
+
 # ---------------------------------------------------------------- the peel: who carries what, for everybody
 
 ## it lies on my blade from now on
-func take_on(p: Peel, d: Dough) -> void:
+func take_on(p: Peel, d: Item) -> void:
 	d.set_boss(kitchen.me())
 	d.shelved = false
 	_drops.erase(d.id)
-	p.dish = d
 	p.piled = true
 	p.fill([d] as Array[Item])
 	if kitchen.linked():
@@ -165,17 +202,16 @@ func take_on(p: Peel, d: Dough) -> void:
 
 
 ## and off it: it comes to lie right there. `stays`: in the oven, where only the peel moves it
-func let_off(p: Peel, d: Dough, to: Transform3D, stays: bool) -> void:
+func let_off(p: Peel, d: Item, to: Transform3D, stays: bool) -> void:
 	p.cargo.erase(d)
 	d.inside = null
-	p.dish = null
-	p.piled = false
+	p.piled = not p.cargo.is_empty()
 	_lie(d, d.global_transform, to, stays)
 	if kitchen.linked():
 		_say_off.rpc(d.id, to, stays)
 
 
-func _lie(d: Dough, from: Transform3D, to: Transform3D, stays: bool) -> void:
+func _lie(d: Item, from: Transform3D, to: Transform3D, stays: bool) -> void:
 	d.ride(null)
 	d.shelve(true)
 	d.global_transform = from
@@ -186,8 +222,8 @@ func _lie(d: Dough, from: Transform3D, to: Transform3D, stays: bool) -> void:
 @rpc("any_peer", "reliable", "call_remote", 5)
 func _say_on(p_id: int, id: int, seat: Transform3D) -> void:
 	var p := kitchen.thing(p_id) as Peel
-	var d := kitchen.thing(id) as Dough
-	if p == null or d == null or not seat.is_finite() or seat.origin.length() > 1.5:
+	var d := kitchen.thing(id)
+	if p == null or not Peel.carries(d) or not seat.is_finite() or seat.origin.length() > 1.5:
 		return
 	_drops.erase(id)
 	d.shelved = false
@@ -198,21 +234,22 @@ func _say_on(p_id: int, id: int, seat: Transform3D) -> void:
 
 @rpc("any_peer", "reliable", "call_remote", 5)
 func _say_off(id: int, to: Transform3D, stays: bool) -> void:
-	var d := kitchen.thing(id) as Dough
-	if d and to.is_finite():
+	var d := kitchen.thing(id)
+	if Peel.carries(d) and to.is_finite():
 		_lie(d, d.global_transform, to.orthonormalized(), stays)
 
 
-## the peel turns what lies in the oven
-func turn(d: Dough, by: float) -> void:
-	d.global_basis = Basis(Vector3.UP, by) * d.global_basis
+## the peel turns what lies in the oven, round this place
+func turn(d: Item, by: float, round_: Vector3) -> void:
+	var b := Basis(Vector3.UP, by)
+	d.global_transform = Transform3D(b * d.global_basis, round_ + b * (d.global_position - round_))
 	_turns[d.id] = d.global_transform
 
 
 @rpc("any_peer", "unreliable_ordered", "call_remote", 1)
 func _say_turn(id: int, to: Transform3D) -> void:
-	var d := kitchen.thing(id) as Dough
-	if d and to.is_finite() and d.shelved:
+	var d := kitchen.thing(id)
+	if Peel.carries(d) and to.is_finite() and d.shelved:
 		_drops[id] = [d.global_transform, to.orthonormalized(), 0.0, true]
 
 
@@ -226,7 +263,7 @@ func _process(dt: float) -> void:
 	for i in _flames.size():
 		_flames[i].visible = burns > 0.2 + 0.2 * i
 	for id: int in _drops.keys():
-		var d := kitchen.thing(id) as Dough
+		var d := kitchen.thing(id)
 		var h: Array = _drops[id]
 		if d == null or d.holders or d.inside or d.carrier:
 			_drops.erase(id)

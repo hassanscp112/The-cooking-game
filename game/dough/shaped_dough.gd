@@ -102,7 +102,7 @@ func ball() -> float:
 
 
 func longest() -> float:
-	return minf(amount() / (PI * THINNEST * THINNEST), 0.62)
+	return minf(amount() / (PI * THINNEST * THINNEST), 0.62 if grams() < MOST else 0.33)      # a loaf has to go into an oven
 
 
 func grams() -> float:
@@ -159,7 +159,11 @@ func edge(u: Vector2) -> float:
 
 ## so much room it takes in an oven or on a peel, metres from its middle
 func flat_round() -> float:
-	return maxf(form.long * 0.5, form.half.x)
+	return maxf(form.long * 0.5, form.half.x) if on == null and not worked else 0.0
+
+
+func footprint() -> Vector2:
+	return Vector2(maxf(form.long * 0.5 - form.half.x, 0.0), form.half.x)
 
 
 func look() -> void:
@@ -192,6 +196,19 @@ static func score(way: String, n: int) -> PackedVector4Array:
 
 static func flour_on(floury_: float, loose_: Dictionary) -> float:
 	return clampf(0.25 + 0.3 * floury_ + float(loose_.get("flour", 0.0)) / 12.0, 0.0, 1.0)
+
+
+static func good_slits(all: PackedVector4Array) -> bool:
+	return all.size() <= SLITS and not Array(all).any(func(v: Vector4) -> bool: return not v.is_finite() or absf(v.x) > 1.0 or absf(v.y) > 1.0 or absf(v.z) > 1.0 or absf(v.w) > 1.0)
+
+
+func scored(all: PackedVector4Array) -> void:
+	if slits.is_empty() or all.is_empty():                   # the first one is only a line, then it opens
+		opened = 0.0
+	slits = all
+	_mat.set_shader_parameter("slits", slits_of(slits))
+	_mat.set_shader_parameter("many", slits.size())
+	_mat.set_shader_parameter("slit_wide", gapes())
 
 
 ## as the shader wants them, always eight
@@ -268,7 +285,7 @@ func unpack(data: PackedByteArray) -> void:
 	for i: int in [2, 3, 4, 5, 6, 7, 9, 10, 11, 12]:
 		if not a[i] is float or not is_finite(a[i]):
 			return
-	if not a[13] is PackedVector4Array or a[13].size() > SLITS:
+	if not a[13] is PackedVector4Array or not good_slits(a[13]):
 		return
 	mix = a[0]
 	loose = a[1]
