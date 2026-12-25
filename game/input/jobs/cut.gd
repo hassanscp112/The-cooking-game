@@ -67,6 +67,7 @@ var _push := 0.0                 # how far you have just moved along the blade, 
 var _slide := 0.0
 var _past := 0.0
 var _round := 0.0                # the food turns by this much, together with the knife, before the first chop
+var _round_blade := 0.0         # and the knife by this much
 var _round_t := 9.0
 var _since := 0                  # how many cuts there were when you pressed
 var _off := false                # it lies on no board: a click only means "give me that"
@@ -156,6 +157,13 @@ func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
 
+## away from you, from where you stand to this food: your head may be looking at something else just now
+func _ahead_there(food: Food) -> Vector3:
+	var d := Vector2(food.global_position.x, food.global_position.z) - f.cook.place
+	var way := Basis.looking_at(Vector3(d.x, 0, d.y).normalized()) if d.length() > 0.25 else f.cook.facing()
+	return (way * AHEAD).normalized()
+
+
 ## Square across what is long, otherwise away from you and inwards, as a fist holds a knife (Grips.ahead). Once you have started, the next
 ## cuts stay in line. A wrist turns further inwards than outwards
 func _choose(food: Food) -> void:
@@ -167,7 +175,7 @@ func _choose(food: Food) -> void:
 		return
 	_root = food.root
 	_to_turn = 0.0
-	var ahead := (f.cook.facing() * AHEAD).normalized()
+	var ahead := _ahead_there(food)
 	_blade = ahead
 	var long := food.long_way()
 	if long.length() > 1.3:
@@ -184,8 +192,8 @@ func _lay_across(food: Food) -> void:
 	_round_t = 9.0
 	if blade() != "knife" or food.on_body or food.long_way().length() < 1.3 or food.volume() > 900.0e-6:
 		return
-	var ahead := (f.cook.facing() * AHEAD).normalized()
-	var off := ahead.signed_angle_to(_blade, Vector3.UP)
+	var ahead := _ahead_there(food)
+	var off := wrapf(ahead.signed_angle_to(food.long_way().normalized().cross(Vector3.UP), Vector3.UP), -0.80, PI - 0.80)
 	if off < STRAIGHT:
 		return
 	var c := food.global_transform * food.heart()
@@ -193,7 +201,9 @@ func _lay_across(food: Food) -> void:
 		if it != food and it.holders.is_empty() and it.inside == null and it.kind != "board" and absf(it.global_position.y - c.y) < 0.10 \
 				and _flat(it.global_position - c).length() < food.reach() + minf(it.wide(), 0.12):
 			return
-	_round = -off if off < PI / 2 - 0.25 else PI - 0.50 - off
+	var to := 0.0 if off < PI / 2 - 0.25 else -0.50               # whichever way round is shorter
+	_round = to - off if to == 0.0 else PI + to - off
+	_round_blade = to - ahead.signed_angle_to(_blade, Vector3.UP)
 	_round_t = 0.0
 
 
@@ -213,10 +223,11 @@ func _turning(dt: float) -> bool:
 		Sfx.play("slide", _at, 0.25, 1.1)
 	var was := smoothstep(0.0, long, _round_t)
 	_round_t = minf(long, _round_t + dt)
-	var b := Basis(Vector3.UP, _round * (smoothstep(0.0, long, _round_t) - was))
+	var much := smoothstep(0.0, long, _round_t) - was
+	var b := Basis(Vector3.UP, _round * much)
 	var c := _food.global_transform * _food.heart()
 	_food.global_transform = Transform3D(b * _food.global_basis, c + b * (_food.global_position - c)).orthonormalized()
-	_blade = b * _blade
+	_blade = _blade.rotated(Vector3.UP, _round_blade * much)
 	_at = c + b * (_at - c)
 	_want = c + b * (_want - c)
 	return true
@@ -445,7 +456,10 @@ func _leaving(go: Vector3, dt: float, much: float, straight: float, ends := true
 	var span := _food.span(n)
 	var s := _at.dot(n)
 	var out := 1.0 if s > span.y - 0.004 else -1.0 if s < span.x + 0.004 else 0.0
-	_past = maxf(0.0, _past + go.dot(n) * out) if ends and out != 0.0 else 0.0
+	if not ends or out == 0.0 or go.dot(n) * out < -0.5 * go.length():
+		_past = 0.0
+	else:                                                      # away from you counts more than on to the side: that may only be a hand that went too far
+		_past += maxf(0.0, go.dot(n) * out) + 1.5 * maxf(0.0, go.dot(f.cook.facing() * Vector3.FORWARD))
 	var away := signf(_blade.dot(f.cook.facing() * Vector3.FORWARD)) * _push
 	if not (away > much and away > straight * absf(_slide) or -away > much and -away > 2.5 * absf(_slide)) and not (_past > PAST and (_cuts().heap.stub(_food) or _cuts().heap.bit(_food)) and _nothing_there(n * out)):
 		return null

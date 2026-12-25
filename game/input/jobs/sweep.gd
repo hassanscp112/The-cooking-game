@@ -21,6 +21,7 @@ const INTO := 0.80               # so far from the pot you point at your pieces 
 const STROKE := 0.062            # the knife goes this far ahead of itself while it gathers by itself: about 1.2 metres a second
 const PATIENCE := 0.45           # seconds without another piece, and it is done
 const FLING := 0.12              # let go on the way to a pot this close, and it still goes there
+const PUSHED := 0.60             # and this close, if you pushed them away right after cutting
 
 enum { DECIDE, REACH, SWEEP }
 
@@ -52,6 +53,7 @@ var _idle := 0.0                 # seconds since it last got one
 var _first := true               # it hasn't got any yet: it may be further to the first one
 var _ahead_of := Vector3.ZERO    # where you have moved on to while it was still gathering
 var _pace := Vector3.ZERO        # which way you move and how fast, metres a second
+var _pushed := false             # it began with a push away from the food
 var _nub: Food                   # the last end of what was cut: nobody wants to fetch that on its own
 var _slicer: HandJob             # cut.gd: it knows what I was cutting last
 
@@ -258,6 +260,7 @@ func go_on(from: HandJob, first: Food) -> void:
 	f.over = first
 	f._job = self
 	begin(first, at)
+	_pushed = true
 	_blade = from._blade if from._blade.dot(_ahead()) > 0.3 else _ahead()
 	_start_fetching()
 
@@ -269,6 +272,7 @@ func begin(on: Item, at: Vector3) -> void:
 		_on = on as Food
 	_plan.clear()
 	_nub = null
+	_pushed = false
 	_ahead_of = Vector3.ZERO
 	_pace = Vector3.ZERO
 	_bare = f.hand().held == null
@@ -559,8 +563,8 @@ func end(_m: float, seconds: float) -> void:
 	if _state == DECIDE:                                       # a click on the slices: up with them
 		_state = SWEEP
 	if _fetch:
-		if _knife() and _into == null and _ahead_of.length() > 0.08:      # pushed towards a pot and let go before it had them all: it brings them there
-			_into = pot_that_way(_at, _ahead_of, _ahead_of.length() + FLING)
+		if _knife() and _into == null and _ahead_of.length() > (0.02 if _pushed else 0.08):      # pushed towards a pot and let go before it had them all: it brings them there
+			_into = pot_that_way(_at, _ahead_of, _ahead_of.length() + (PUSHED if _pushed else FLING))
 		return
 	var it := f.hand().held
 	if seconds < 0.30 and _moved < 0.05:
@@ -572,7 +576,7 @@ func end(_m: float, seconds: float) -> void:
 		else:
 			_start_fetching()
 	elif it and _heap().loaded(it) and _pace.length() > 0.15:   # let go on the way to a pot: it still gets there
-		var v := pot_that_way(_at, _pace, FLING)
+		var v := pot_that_way(_at, _pace, PUSHED if _pushed else FLING)
 		if v:
 			_tip_into(v)
 			return
