@@ -521,11 +521,12 @@ def packs():
 
     # the bed
     x = np.linspace(-1, 1, 7)
-    way = np.stack([x * 27, 146.5 - 5.5 * np.abs(x) ** 2.2, 31 + 1.5 * x], 1)
+    z = 17 + 25 * x                                       # along its back: lying across, it would make a cross with the tail and the spine
+    way = np.stack([4.5 + 2.2 * x, np.array([float(curve(TRUNK[:, 0], TRUNK[:, 1], k)) for k in z]) + 7.6, z], 1)
     tube = limb(way, [7.2, 7.8, 7.4, 7.9, 7.5, 7.8, 7.1], 9, 7)
     v, t = rings(tube)
     g = np.arange(9) / 9 * 2 * np.pi
-    own = np.concatenate([np.stack([np.repeat(way[:, 0], 9), np.tile(np.cos(g), 7) * 7.5, np.tile(np.sin(g), 7) * 7.5], 1), [[way[0, 0], 0, 0], [way[-1, 0], 0, 0]]])
+    own = np.concatenate([np.stack([np.repeat(x * 27, 9), np.tile(np.cos(g), 7) * 7.5, np.tile(np.sin(g), 7) * 7.5], 1), [[-27, 0, 0], [27, 0, 0]]])
     # and the pan at the back of the left bag, its bottom to the outside
     R = frame((-.96, .10, .26))
     at = V3(-39.5, 101, 35.5)
@@ -536,7 +537,7 @@ def packs():
 
     def roll(a):
         q, i, p = a['q'], a['id'], a['p']
-        end = np.abs(a['n'][:, 0]) > .7
+        end = np.abs(a['n'][:, 2]) > .7
         turn = np.arctan2(q[:, 2], q[:, 1]) / (2 * np.pi)
         r = np.hypot(q[:, 1], q[:, 2])
         c = woven(q[:, 0], turn * 46, WOAD * 1.15, 'wool', 40, 1.2)
