@@ -59,6 +59,12 @@ func lights() -> bool:
 	return true
 
 
+## What a finger does that comes down on the glass with this in the hand. "hand": the work begins at once.
+## "look": it looks around as if you held nothing; held still for a moment it works too. "pull": the same, but a pull downwards begins the work
+func glass() -> String:
+	return "hand"
+
+
 ## what the left hand holds still while this runs: a thing, or null
 func help() -> Item:
 	return null

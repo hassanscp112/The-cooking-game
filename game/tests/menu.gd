@@ -9,6 +9,8 @@ var _at := Vector2.ZERO
 
 
 func _ready() -> void:
+	Saved.dir = "user://menu-test/"                         # not the cart of whoever plays on this device
+	_no_carts()
 	_kept()
 	_marks()
 	main.lively = true
@@ -19,6 +21,7 @@ func _ready() -> void:
 	await _pause()
 	await _heard()
 	await _join()
+	_no_carts()
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
 
@@ -84,6 +87,15 @@ func _word(w: String) -> Vector2:
 			p += l.node.global_position
 			n += 1
 	return main.title_cam.unproject_position(p / n) / Vector2(main.view.view.size) * Vector2(get_window().size)
+
+
+## a click on a word after which other words come up
+func _choose(w: String) -> void:
+	await _mouse(Vector2(5, 5))
+	await _mouse(_word(w))
+	await _button(true)
+	await _button(false)
+	await wait(1.2)
 
 
 func _pot() -> int:
@@ -172,14 +184,26 @@ func _start() -> void:
 	await _key("cancel")
 	check("one step back, and the slate is gone", not main.hud.board.open())
 	await wait(0.5)
-	await _mouse(_word("COOK"))
+	await _choose("COOK")
+	check("a new cart: an empty one or a full one", t.words == (["EMPTY CART", "FULL CART", "BACK"] as Array[String]) and t.on, t.words)
+	for w: String in t.words:
+		await _mouse(_word(w))
+		await _mouse(_word(w) + Vector2(1, 0))
+		check("pointing at " + w, t.over == w, t.over)
+	await _key("cancel")
+	await wait(1.2)
+	check("Esc: the first words again", t.words.has("COOK"), t.words)
+	await _choose("COOK")
+	await _mouse(_word("FULL CART"))
 	await _button(true)
 	await _button(false)
 	await wait(0.6)
 	check("up from the pot", t.flying() and main.cooking)
 	await wait(1.6)
 	check("and into the cook's eyes", not t.on and main.view.view.get_camera_3d() == main.kitchen.my_cook().camera)
-	check("the real soup is back in the pot", soup.brews[_pot()] == real)
+	check("the menu's soup is out of the pot", soup.brews[_pot()].parts.keys() == real.parts.keys() and absf(soup.brews[_pot()].amount() - real.amount()) < 60.0, [soup.brews[_pot()].parts, real.parts])
+	var g: Guests = main.kitchen.get_node("Guests")
+	check("the two who only passed by go", g.who.size() == 2 and g.who.values().all(func(w: Traveler) -> bool: return w.state == "leaving"), g.who.values().map(func(w: Traveler) -> String: return w.state))
 
 
 func _pause() -> void:
@@ -205,10 +229,142 @@ func _pause() -> void:
 	main.leave()
 	await wait(1.0)
 	check("leaving goes back to the pot", main.title.on and not main.cooking and main.title._own != null)
+	await _carts()
 	main.start()
 	check("nothing jumps: it flies again", main.title.flying())
 	await wait(1.6)
 	check("cooking again", main.cooking and not main.title.on)
+
+
+func _no_carts() -> void:
+	for d: String in [Saved.dir + Saved.ASIDE + "/", Saved.dir]:
+		if DirAccess.dir_exists_absolute(d):
+			for f: String in DirAccess.get_files_at(d):
+				DirAccess.remove_absolute(d + f)
+			DirAccess.remove_absolute(d)
+
+
+## a cart from before: go on with it, or begin a new one
+func _carts() -> void:
+	var t := main.title
+	var g: Guests = main.kitchen.get_node("Guests")
+	var soup: Liquids = main.kitchen.get_node("Liquids")
+	check("leaving wrote it down", Saved.there())
+	await _mouse(Vector2(5, 5))
+	await _mouse(_word("COOK"))
+	await _button(true)
+	await _button(false)
+	await wait(1.2)
+	await _mouse(_word("GO ON"))
+	await _button(true)
+	await _button(false)
+	await wait(2.2)
+	check("go on: cooking", main.cooking and not t.on)
+	check("and the menu's soup was not written down", not soup.brews[_pot()].parts.has("#carrot"), soup.brews[_pot()].parts)
+	for w: Traveler in g.who.values():                       # two sit down, and one stops
+		w.queue_free()
+	g.who.clear()
+	for s: Array in [[0, "wanderer"], [4, "door"]]:
+		var w := g._new(g._next, s[0], s[1])
+		g._next += 1
+		w.skip_to(w.seat_spot.at, w.seat_spot.face, true, "waiting")
+		w.wait_here()
+	await main.leave()
+	await wait(0.5)
+	check("the same ones sit there at the menu, and one more who only passes by", _who(g) == {0: "wanderer", 1: _who(g).get(1), 4: "door"}, _who(g))
+	await wait(1.0)
+	await _mouse(Vector2(5, 5))
+	await _mouse(_word("COOK"))
+	await _button(true)
+	await _button(false)
+	await wait(1.2)
+	await _mouse(_word("GO ON"))
+	await _button(true)
+	await _button(false)
+	await wait(0.6)
+	check("going on with them: they stay where they are", _who(g) == {0: "wanderer", 4: "door"}, _who(g))
+	await wait(1.6)
+	await main.leave()
+	await wait(1.2)
+	_no_carts()
+	Saved.write({game = "", cart = {day = 4, coins = 23}, whole = {}})
+	await _mouse(Vector2(5, 5))
+	await _mouse(_word("COOK"))
+	await _button(true)
+	await _button(false)
+	await wait(1.2)
+	check("COOK: go on, or a new cart", t.words == (["GO ON", "NEW CART", "BACK"] as Array[String]) and t.on and not t.flying(), t.words)
+	check("day and coins in chalk on the pot", main.hud._cart == {day = 4, coins = 23}, main.hud._cart)
+	await _key("cancel")
+	await wait(1.2)
+	check("Esc: the first words again", t.words.has("COOK") and main.hud._cart.is_empty(), t.words)
+	await _mouse(_word("COOK"))
+	await _button(true)
+	await _button(false)
+	await wait(1.2)
+	await _mouse(_word("BACK"))
+	await _button(true)
+	await _button(false)
+	await wait(1.2)
+	check("BACK does the same", t.words.has("COOK"), t.words)
+	await _mouse(Vector2(5, 5))
+	await _mouse(_word("COOK"))
+	await _button(true)
+	await _button(false)
+	await wait(1.2)
+	await _choose("NEW CART")
+	check("which one", t.words.has("EMPTY CART") and main.hud._cart.is_empty() and Saved.there(), t.words)
+	await _choose("BACK")
+	check("back to the cart one has, nothing has happened to it", t.words.has("GO ON") and main.hud._cart == {day = 4, coins = 23} and Saved.old().is_empty(), t.words)
+	await _choose("NEW CART")
+	await _choose("EMPTY CART")
+	await wait(1.2)
+	check("a new cart: cooking", main.cooking and not t.on)
+	check("from the first morning on, nothing is there yet", not main.kitchen.get_node("Evening").gifts.everything)
+	check("the old one is laid aside, not thrown away", Saved.old().size() == 1 and Saved.old()[0].coins == 23, Saved.old())
+	await main.leave()
+	await wait(1.2)
+	await _mouse(Vector2(5, 5))
+	await _mouse(_word("COOK"))
+	await _button(true)
+	await _button(false)
+	await wait(1.2)
+	check("now there are old carts", t.words == (["GO ON", "NEW CART", "OLD CARTS", "BACK"] as Array[String]), t.words)
+	await _mouse(_word("OLD CARTS"))
+	await _button(true)
+	await _button(false)
+	await wait(0.6)
+	check("they stand on the slate", main.hud.board.page == "carts" and main.hud.board._lines.any(func(l: Control) -> bool: return l is Chalk and l.text == "Day 4"))
+	await _key("cancel")
+	await wait(0.4)
+	check("Esc: the slate is gone, the words are still there", not main.hud.board.open() and t.words.has("OLD CARTS"))
+	await _mouse(Vector2(5, 5))
+	await _mouse(_word("OLD CARTS"))
+	await _button(true)
+	await _button(false)
+	await wait(0.6)
+	main.hud.board._lines.filter(func(l: Control) -> bool: return l is Chalk and l.text == "Day 4")[0].pressed.emit()
+	await wait(2.4)
+	var e: Evening = main.kitchen.get_node("Evening")
+	check("the old cart is back, one cooks", main.cooking and not t.on and Day.number == 4 and e.coins == 23, [main.cooking, t.on, Day.number, e.coins])
+	check("and the other one is laid aside", Saved.old().size() == 1 and Saved.old()[0].day == 1, Saved.old())
+	await main.leave()
+	await wait(1.0)
+	_no_carts()
+
+
+## who sits by the fire: seat -> kind
+func _who(g: Guests) -> Dictionary:
+	var out := {}
+	for t: Traveler in g.who.values():
+		if t.state != "leaving":
+			out[t.seat_no] = t.kind
+	var keys := out.keys()
+	keys.sort()
+	var sorted := {}
+	for k: int in keys:
+		sorted[k] = out[k]
+	return sorted
 
 
 func _heard() -> void:

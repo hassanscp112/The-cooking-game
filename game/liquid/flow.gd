@@ -10,10 +10,12 @@ const NET := 20
 const STEP := 1.0 / 30.0
 const EDDIES := 8
 const WELLS := 5
+const AWAY := Vector4(9, 9, 0, 0)
 
 var turn := 0.0                  # radians a second
 var eddies: Array[Vector4] = []  # x, y, turn, size
-var spoon := Vector4(9, 9, 0, 0)
+var spoon := AWAY                # the ladle in it: where, and how fast it moves
+var spoon_b := AWAY              # and a second one. A third pushes the soup round as well, but leaves no trace of its own
 var wells: Array[Vector4] = []
 var goal := Color.BLACK
 var shown := Color.BLACK         # what most of the top looks like by now
@@ -21,6 +23,7 @@ var thick := 0.1                 # thick soup comes to rest sooner
 var clear := 0.0                 # 1: water. What falls in there spreads much sooner than in soup
 var busy := 0.0                  # how much is going on, 0 to about 1
 var wild := 0.0                  # the same without the boiling: somebody stirs or pours
+var heavy := 1.0                 # so many times slower than a small pot it starts to turn. It comes to rest more slowly too
 var dots := 128                  # the picture's size: a pot needs more than a bowl
 var fine := true                 # false: no picture is drawn (no screen, tests)
 
@@ -28,7 +31,9 @@ var _ports: Array[SubViewport] = []
 var _mats: Array[ShaderMaterial] = []
 var _now := 0
 var _next_eddy := 0
-var _from := Vector2.INF
+var _who := [-1, -1]             # which ladle is which
+var _from := [Vector2.INF, Vector2.INF]
+var _still := [0.0, 0.0]         # seconds since each was last heard of
 var _side := 1.0
 var _wait := 0.0
 var _pace := STEP
@@ -36,7 +41,6 @@ var _drops := []
 var _start := 2                  # both pictures begin with one colour
 var _rng := RandomNumberGenerator.new()
 var _said := Color.TRANSPARENT
-var _left := 0.0                 # seconds since the ladle last moved it
 var _tired := 0.0
 var _drawn := -1
 
@@ -120,19 +124,28 @@ func drop(at: Vector2, size: float, c: Color, strength := 1.0) -> void:
 		_drops.append([Vector4(at.x, at.y, size, strength), Vector4(c.r, c.g, c.b, 1.0)])
 
 
-## the ladle is here now and moves like this
-func push(at: Vector2, speed: Vector2, dt: float) -> void:
-	_left = 0.0
+## a ladle is here now and moves like this. `who`: which one, if there may be two of them
+func push(at: Vector2, speed: Vector2, dt: float, who := 0) -> void:
 	speed = speed.limit_length(9.0)
-	spoon = Vector4(at.x, at.y, speed.x * 0.8, speed.y * 0.8)
+	var n := _who.find(who)
+	if n < 0:
+		n = _who.find(-1)
+		if n >= 0:
+			_who[n] = who
+			_from[n] = at
+	if n >= 0:
+		_still[n] = 0.0
+		var here := Vector4(at.x, at.y, speed.x * 0.8, speed.y * 0.8)
+		if n == 0:
+			spoon = here
+		else:
+			spoon_b = here
 	var r2 := maxf(at.length_squared(), 0.03)
 	var goes := (speed.x * at.y - speed.y * at.x) / r2
 	var arm := clampf(at.length() * 1.6, 0.0, 1.0)           # near the middle it hardly turns the pot
-	turn += (clampf(goes, -9.0, 9.0) * 0.75 - turn) * (1.0 - exp(-1.5 * arm * minf(speed.length(), 3.0) * dt))
-	if _from == Vector2.INF:
-		_from = at
-	if at.distance_to(_from) > 0.30 and speed.length() > 0.4:
-		_from = at
+	turn += (clampf(goes, -9.0, 9.0) * 0.75 - turn) * (1.0 - exp(-1.5 * arm * minf(speed.length(), 3.0) * dt / heavy))
+	if n >= 0 and at.distance_to(_from[n]) > 0.30 and speed.length() > 0.4:
+		_from[n] = at
 		_side = -_side
 		var along := speed.normalized()
 		var size := _rng.randf_range(0.15, 0.24)
@@ -141,9 +154,17 @@ func push(at: Vector2, speed: Vector2, dt: float) -> void:
 		_next_eddy = (_next_eddy + 1) % EDDIES
 
 
-func leave() -> void:
-	spoon = Vector4(9, 9, 0, 0)
-	_from = Vector2.INF
+## this one is out of it again, -1: all of them
+func leave(who := -1) -> void:
+	if who < 0 or _who[1] == who:
+		_who[1] = -1
+		spoon_b = AWAY
+	if who < 0 or _who[0] == who:                            # the other one moves up
+		_who = [_who[1], -1]
+		_from[0] = _from[1]
+		_still[0] = _still[1]
+		spoon = spoon_b
+		spoon_b = AWAY
 
 
 ## the same movement as in dye.gdshader, for things that float
@@ -158,12 +179,9 @@ func at(p: Vector2, with_spoon := true, boil := 1.0) -> Vector2:
 			if l < 5.0:
 				v += Vector2(d.y, -d.x) * (e.z * exp(-l) * w)
 	if with_spoon and spoon.x < 5.0:
-		var s := Vector2(p.x - spoon.x, p.y - spoon.y)
-		var l := s.length_squared() / 0.055
-		if l < 5.0:
-			var e := exp(-l)
-			var c := (spoon.z * s.y - spoon.w * s.x) * e
-			v += Vector2(spoon.z * e - 2.0 * s.y / 0.055 * c, spoon.w * e + 2.0 * s.x / 0.055 * c)
+		v += _round(p, spoon)
+		if spoon_b.x < 5.0:
+			v += _round(p, spoon_b)
 	for h in wells:
 		if h.z > 0.02:
 			var d := Vector2(p.x - h.x, p.y - h.y)
@@ -173,12 +191,24 @@ func at(p: Vector2, with_spoon := true, boil := 1.0) -> Vector2:
 	return v - p * maxf(v.dot(p), 0.0) * r2
 
 
+## how the soup gives way round a ladle
+static func _round(p: Vector2, spoon_: Vector4) -> Vector2:
+	var s := Vector2(p.x - spoon_.x, p.y - spoon_.y)
+	var l := s.length_squared() / 0.055
+	if l >= 5.0:
+		return Vector2.ZERO
+	var e := exp(-l)
+	var c := (spoon_.z * s.y - spoon_.w * s.x) * e
+	return Vector2(spoon_.z * e - 2.0 * s.y / 0.055 * c, spoon_.w * e + 2.0 * s.x / 0.055 * c)
+
+
 func frame(dt: float) -> void:
-	if _left > 0.25 and spoon.x < 5.0:                       # the ladle was taken away altogether
-		leave()
-	_left += dt
-	turn *= exp(-dt * lerpf(0.30, 1.5, clampf(thick, 0.0, 1.0)))
-	var stirred := absf(turn) * 0.16 + Vector2(spoon.z, spoon.w).length() * 0.12
+	for n in [1, 0]:
+		if _who[n] >= 0 and _still[n] > 0.25:                # a ladle was taken away altogether
+			leave(_who[n])
+		_still[n] += dt
+	turn *= exp(-dt * lerpf(0.30, 1.5, clampf(thick, 0.0, 1.0)) / sqrt(heavy))
+	var stirred := absf(turn) * 0.16 * sqrt(sqrt(heavy)) + maxf(Vector2(spoon.z, spoon.w).length(), Vector2(spoon_b.z, spoon_b.w).length()) * 0.12
 	for i in EDDIES:
 		var e := eddies[i]
 		if absf(e.z) > 0.05:
@@ -225,6 +255,7 @@ func _step() -> void:
 	m.set_shader_parameter("turn", turn)
 	m.set_shader_parameter("eddies", eddies)
 	m.set_shader_parameter("spoon", spoon)
+	m.set_shader_parameter("spoon_b", spoon_b)
 	m.set_shader_parameter("wells", wells)
 	m.set_shader_parameter("goal", Vector3(goal.r, goal.g, goal.b))
 	m.set_shader_parameter("blend", _blend())

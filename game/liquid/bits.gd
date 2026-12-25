@@ -557,7 +557,9 @@ func _swim(v: Item, mine: Array, dt: float, wild: bool) -> void:
 func _look(b: Bit, mine: Array, f: Flow, wide: float, calm: float, soft: float, search: bool) -> void:
 	var p := b.p
 	b.lift = liquids.tops[b.home].high_at(p, f) * wide if f else 0.0
-	var go := f.at(p, true, 0.35) - p * (calm + minf(absf(f.turn), 5.0) * 0.025) if f else p * -0.6
+	var in_ := calm + minf(absf(f.turn), 5.0) * 0.025 if f else 0.6             # the soup gathers them in its middle
+	in_ *= lerpf(1.0, 1.6 * smoothstep(0.35, 0.95, p.length()), smoothstep(0.30, 0.50, wide))      # in a big pot only from the wall, or a hundred pieces make one small heap
+	var go := (f.at(p, true, 0.35) if f else Vector2.ZERO) - p * in_
 	var home := b.home
 	if search:
 		var reach := (b.size + 0.021) * 0.92 / wide * 2.3

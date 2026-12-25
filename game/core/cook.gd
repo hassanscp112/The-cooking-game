@@ -5,6 +5,7 @@ extends Node3D
 const TALL := 1.64
 const COLORS := [Color("d09a2c"), Color("a8321f"), Color("2f748c"), Color("5f7d34")]
 const LEAN := 0.36               # how far the head can come over the table
+const SITS := 0.74               # your eyes over what you sit on
 const KNEEL := 0.97              # lower than this under your eyes, and you go down on a knee for it
 
 var peer := 1
@@ -24,6 +25,9 @@ var _bend := Vector3.ZERO
 var _bend_v := Vector3.ZERO
 var stride := Stride.new()       # your own way of getting around
 var air := 0.0                   # how high the feet are off the ground
+var sits := Callable()           # somebody wheels you about: gives the place you sit on, in the world. See wood/barrow.gd
+var gets_out := Callable()       # and what happens when you want to get up again
+var burden: Variant              # something hangs on the left arm: where an idle left hand waits then, seen from the head. See gather/trug.gd
 var runner: Node                 # a friend's whole body, if there is one: travelers/runner.gd
 var _walked := 0.0
 var _was_at := Vector2.ZERO
@@ -126,6 +130,8 @@ func table_yaw() -> float:
 
 ## where an idle hand waits: ready in front of you, or hanging down
 func rest_place(n: int, ready := 0.0) -> Transform3D:
+	if n == 1 and burden != null:
+		return global_frame() * (burden as Transform3D)
 	var side := 1.0 if n == 0 else -1.0
 	var f := facing()
 	var hang := Transform3D(f * Basis(Vector3.RIGHT, -0.9) * Basis(Vector3.BACK, -side * 1.2), head + f * Vector3(side * 0.27, -0.72, -0.06))
@@ -137,6 +143,9 @@ func rest_place(n: int, ready := 0.0) -> Transform3D:
 
 
 func _settle(dt: float) -> void:
+	if sits.is_valid():
+		_sit()
+		return
 	var stand := Vector3(place.x, TALL + stride.feet, place.y)
 	var want := Vector3.ZERO
 	if lean_to != Vector3.INF:
@@ -149,6 +158,18 @@ func _settle(dt: float) -> void:
 		_bend_v[i] = e.y
 	head = stand + _bend
 	air = maxf(0.0, stride.feet - kitchen.floor_at(place, stride.feet)) if not stride.standing else 0.0
+
+
+func _sit() -> void:
+	var s: Transform3D = sits.call()
+	head = s * Vector3(0, SITS, -0.02)
+	place = Vector2(head.x, head.z)
+	stride.v = Vector2.ZERO
+	stride.feet = Clearing.high(place)
+	stride.standing = true
+	air = 0.0
+	_bend = Vector3.ZERO
+	_bend_v = Vector3.ZERO
 
 
 ## somebody pushed: metres a second
@@ -174,6 +195,8 @@ func frame(dt: float) -> void:
 		_settle(dt)
 	else:
 		_follow_news(dt)
+		if sits.is_valid():
+			_sit()
 		if runner:
 			runner.follow(dt)
 	for h in hands:
@@ -191,6 +214,13 @@ func after(dt: float) -> void:
 	if _walked > 0.62 + minf(went / maxf(dt, 0.001), 8.0) * 0.10:      # you hear your own steps, and your friends'. Fast ones are longer
 		_walked = 0.0
 		Sfx.play("step", Vector3(place.x, 0.05, place.y), 0.8 if local else 1.0)
+
+
+## what a friend drinks from is close before their own eyes. Seen from outside that is deep in the hood, so it is drawn at its edge.
+## `palm` where the hand has it; how far it has to come out
+func out_of_hood(palm: Vector3) -> Vector3:
+	var p := facing().inverse() * (palm - head)
+	return facing() * Vector3(0, 0, -0.07) * smoothstep(0.24, 0.17, Vector2(p.x, p.y + 0.08).length()) * smoothstep(-0.30, -0.20, p.z)
 
 
 func _follow_news(dt: float) -> void:
