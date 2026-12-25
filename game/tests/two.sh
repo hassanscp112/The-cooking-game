@@ -4,9 +4,9 @@
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { timeout 40 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "start; until 2; wait .5; on dough .3 0 .03 0; down; wait .5; drag .1 .05 .4; drag -.1 0 .3; up; wait .5; on bowl#0 .3 .078 .07 0; click; wait .4; to .1 1 .25 .4; click; wait 3; sum; wait 1.5" a &
+play "start; until 2; wait .5; go 2.45 -.75; on dough .4 0 .03 0; down; wait .5; drag .1 .05 .4; drag -.1 0 .3; up; wait .5; go 0 -1.05; on bowl#0 .3 .078 .07 0; click; wait .4; to .1 1 .25 .4; click; wait 7; sum; wait 3" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; wait 4.2; on bowl#0 .3 .078 .07 0; click; wait .4; to .3 1 .45 .3; click; wait .4; to 0 1 .6; wait 1.6; sum" b &
+play "wait 1; join 127.0.0.1; until 2; wait 5.5; on bowl#0 .3 .078 .07 0; click; wait .4; to .3 1 .45 .3; click; wait .4; to 0 1 .6; wait 3.5; sum" b &
 wait
 grep -hE "SCRIPT ERROR|rpc" "$T/a" "$T/b"
 python3 - "$T/a" "$T/b" <<'P'
