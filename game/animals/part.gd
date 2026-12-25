@@ -4,6 +4,7 @@ extends RefCounted
 
 var title := "Animals"
 var node := "res://animals/animals.gd"
+var gift := {id = "sheep", price = 130, look = "Spit", parts = ["Spit", "Animals"], makes = ["roast"], stands = Vector3(-6.15, 0.0, 4.85), say = "A whole sheep. It is heavy, bring your other hand too."}
 
 ## the animal and what its meat is called in the kitchen. `holds`: which part carries which others; when it comes off, they do too
 const SPECIES := {
