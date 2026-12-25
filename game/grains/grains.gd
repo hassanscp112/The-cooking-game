@@ -307,7 +307,7 @@ func _one(it: Item, l: Lot, dt: float, eye: Camera3D, n: int) -> void:
 		_held_in[it.id] -= dt
 		if _held_in[it.id] <= 0.0:
 			_held_in.erase(it.id)
-	if it.card.get("refills", false) and it.mine():
+	if it.card.get("refills", false) and it.card.has("grains") and it.mine():      # a jug of oil refills too
 		_refill(it, l, dt)
 	if (_beat + n) % 11 == 0 and it.holders.is_empty():
 		_bed(it, l)

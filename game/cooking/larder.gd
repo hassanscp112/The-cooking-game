@@ -105,6 +105,8 @@ const ALL := {
 	cinnamon = {tastes = {fragrant = 140.0, sweet = 15.0, bitter = 10.0}, fills = 0.0, gives = 1.0},
 	saffron = {tastes = {fragrant = 700.0, bitter = 40.0}, fills = 0.0, gives = 1.0},
 	dried_lime = {tastes = {sour = 45.0, fragrant = 50.0, bitter = 20.0}, fills = 0.0, gives = 1.0},
+	lemon_juice = {tastes = {sour = 26.0, fragrant = 2.0}, fills = 0.1, wet = 100.0, gives = 1.0, flows = true},
+	dried_chili = {tastes = {spicy = 150.0, fragrant = 20.0}, fills = 0.0, gives = 1.0},
 	tea_leaves = {tastes = {bitter = 34.0, fragrant = 60.0}, fills = 0.0, gives = 1.0},
 	# ---- what they make of water: a gram of leaves is in 30 ml of it. Stewed: left on a strong fire
 	tea = {tastes = {bitter = 1.1, fragrant = 2.0}, fills = 0.0, wet = 100.0, gives = 1.0, flows = true},

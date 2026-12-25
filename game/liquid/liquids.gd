@@ -1056,6 +1056,7 @@ func under(p: Vector3, but: Item) -> Dictionary:
 			if not v.card.has("dips") and v.global_basis.y.y >= 0.8 and not v.has_meta("shut"):      # shut: something sits on it like a lid
 				var r := Hollow.of(v).brim.x + 0.004
 				_open.append([v.global_position.x, v.global_position.z, r * r, v])
+		_open.sort_custom(func(a: Array, b: Array) -> bool: return a[3].global_position.y > b[3].global_position.y)      # the upper one of two plates that stand in each other
 	for o: Array in _open:
 		var x: float = p.x - o[0]
 		var z: float = p.z - o[1]
