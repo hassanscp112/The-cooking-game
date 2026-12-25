@@ -47,6 +47,11 @@ func _do(c: String) -> void:
 		"at_slit":
 			var q: Vector3 = an().bench.slit() * Vector3(0, 0, -0.05 if w.size() > 1 else 0.05)
 			await super("to %f %f %f 0.4" % [q.x, q.y, q.z])
+		"net":                                               # net KIND: how brown every place of its crust is, a row for each step along it
+			for it in main.kitchen.items:
+				if it.kind == w[1]:
+					for j in RoastCrust.ALONG:
+						print("NET ", j, " ", Array(it.crust.brown.slice(j * 16, j * 16 + 16)).map(func(x: float) -> String: return "%.2f" % x), " ", it.net.cover.slice(j * 16, j * 16 + 16))
 		"now":
 			print("MARK now ", w[1])
 		"fast":                                              # fast N: the fire works so many times faster

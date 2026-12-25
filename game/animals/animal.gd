@@ -52,6 +52,14 @@ func hold_changed() -> void:
 		a.put_down(self)
 
 
+## it goes for good, whoever says so: the spit must not keep turning it
+func _exit_tree() -> void:
+	var a := Animals.at(kitchen) if is_queued_for_deletion() and is_instance_valid(kitchen) and kitchen.is_inside_tree() else null
+	if a:
+		a.taken(self)
+		a.all.erase(self)
+
+
 func _process(_dt: float) -> void:
 	if seat_on and is_instance_valid(seat_on):
 		global_transform = seat_on.global_transform.orthonormalized()
@@ -66,7 +74,7 @@ func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform)
 	return Grips.easy(one, side, (g.bar + g.to) * 0.5, arm, at.basis.inverse() * Vector3.UP)
 
 
-func grams() -> float:
+func kilos() -> float:
 	var g := 0.0
 	for l in limbs:
 		if is_instance_valid(l):

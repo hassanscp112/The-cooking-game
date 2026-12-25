@@ -87,7 +87,7 @@ func take(h: Hand, it: Item, near: Vector3) -> void:
 
 func _grips() -> void:
 	for it in k.items:
-		if it is Bucket:                                      # its handle turns, tests/soup.gd looks at it
+		if it is Bucket or it is Animal:                     # its handle turns, tests/soup.gd looks at it. A whole sheep is held by its shanks, see tests/animals.gd
 			continue
 		for side in [1.0, -1.0]:
 			for near in [Vector3(0.1, 0.05, 0), Vector3(-0.1, 0.05, 0.02), Vector3(0, 0.05, 0.1), Vector3(0, 0.02, -0.1)]:
