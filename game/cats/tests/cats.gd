@@ -8,11 +8,12 @@ var _far := {}                   # cat -> how far it has walked
 var _was := {}
 var _plans := {}
 var _jumps := 0.0                # the longest step in one frame
+var _in := {}                    # cat -> seconds a part of its body was inside something
 
 
 func tests() -> Array[Callable]:
 	all = k.get_node("Cats")
-	return [_there, _petted, _begs, _fed, _crumb, _aside, _up_and_down, _plays, _lives, _late_friend]
+	return [_there, _lies_free, _petted, _begs, _fed, _crumb, _aside, _up_and_down, _plays, _lives, _late_friend]
 
 
 func _process(dt: float) -> void:
@@ -29,6 +30,31 @@ func _process(dt: float) -> void:
 		_plans[c.plan] = _plans.get(c.plan, 0.0) + dt
 		if not c.aloft and c.kit._hop.is_empty() and all.ways.grid.is_point_solid(all.ways.cell(p)) and all.ways._built(p) or Clearing.water_at(p) > -INF:
 			_wrong[c.name] = _wrong.get(c.name, 0.0) + dt
+
+
+		if Engine.get_process_frames() % 15 == 0 and _stuck_in(c):
+			_in[c.name] = _in.get(c.name, 0.0) + dt * 15.0
+
+
+## does a part of its back or its head lie inside a log, a trunk or a station? Only while it rests
+func _stuck_in(c: CampCat) -> String:
+	if not c.kit.settled() or c.kit.pose not in ["sit", "loaf", "sleep"]:
+		return ""
+	var q := PhysicsShapeQueryParameters3D.new()
+	var thick := SphereShape3D.new()
+	thick.radius = 0.025 if c.who.body == "kitten" else 0.05
+	q.shape = thick
+	q.collision_mask = 1
+	for t: float in [-1.0, 0.0, 0.25, 0.5, 0.75, 1.0, 2.0]:
+		var p := c.kit.head().origin if t < 0.0 else c.kit.back(minf(t, 1.0)).origin
+		if t > 1.0:                                          # its rump
+			p += c.kit.back(1.0).basis.z * 0.05 * c.kit.size * (0.4 if c.who.body == "kitten" else 1.0)
+		p.y = maxf(p.y - 0.04, c._ground(Vector2(p.x, p.z)) + thick.radius + 0.03)
+		q.transform.origin = p
+		for hit: Dictionary in c.get_world_3d().direct_space_state.intersect_shape(q, 4):
+			if hit.collider is StaticBody3D and not c.aloft:
+				return "%s %s at %.2f %s in %s" % [c.name, c.kit.pose, t, p.snappedf(0.01), hit.collider.name]
+	return ""
 
 
 func cat(n: String) -> CampCat:
@@ -51,8 +77,39 @@ func _there() -> void:
 		var p := c.kit.at()
 		check("%s stands on something free" % c.name, c.aloft or all.ways.clear(p), [p, c.kit.position.y])
 	await wait(1.0)
+	var stuck := all.cats.map(_stuck_in).filter(func(x: String) -> bool: return x != "")
+	check("nobody lies inside a log", stuck.is_empty(), stuck)
 	check("one is up on the log", cat("Sesame").aloft and cat("Sesame").kit.position.y > 0.35, cat("Sesame").kit.position)
 	check("all of them show a black face with white lines", all.cats.all(func(c: CampCat) -> bool: return c.kit.face != null and c.kit.face.shown in KittenFace.FACES))
+
+
+## wherever one lies down, and however it would like to look: nothing of it is inside a log or a station
+func _lies_free() -> void:
+	await wait(3.0)                                          # the net knows every station
+	var c := Clearing.camp()
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 7
+	var bad := []
+	var tried := 0
+	for n: String in ["Smoke", "Cumin", "Ash"]:
+		var x := cat(n)
+		for i in 90:
+			var b: Dictionary = c.bars[i % 2]                # half of them close to the two logs, the others anywhere
+			var p := Vector2(b.a[0], b.a[2]).lerp(Vector2(b.b[0], b.b[2]), luck.randf()) + Vector2.from_angle(luck.randf() * TAU) * luck.randf_range(0.35, 0.6)
+			if i % 4 > 1:
+				p = Vector2(luck.randf_range(-6.0, 6.0), luck.randf_range(-4.0, 9.0))
+			var look := x._turned(p, luck.randf() * TAU, NAN)
+			if not all.ways.clear(p) or is_nan(look):
+				continue
+			tried += 1
+			hold(x, p, look, ["sit", "loaf", "sleep"][i % 3])
+			for f in 3:
+				await get_tree().process_frame
+			var why := _stuck_in(x)
+			if why:
+				bad.append(why)
+	check("nothing of a cat lies in a log or a station, at %d places" % tried, bad.is_empty(), bad)
+	all._say_home()
 
 
 func _petted() -> void:
@@ -189,6 +246,7 @@ func _lives() -> void:
 		c_._patience = 1.0
 	_far = {}
 	_wrong = {}
+	_in = {}
 	_plans = {}
 	_jumps = 0.0
 	await stand(0.0, -1.10, Vector3(0, 1, 0.3))
@@ -205,6 +263,7 @@ func _lives() -> void:
 	print("    seconds of each: ", _plans)
 	check("they get about", _far.values().all(func(m: float) -> bool: return m > 1.5), _far)
 	check("never through a station, never in the water", _wrong.values().all(func(s: float) -> bool: return s < 1.0), _wrong)
+	check("no part of one lies inside something", _in.values().all(func(s: float) -> bool: return s < 5.0), _in)
 	check("without jumping about", _jumps < 0.05, _jumps)
 	check("and do different things", _plans.size() >= 5, _plans.keys())
 

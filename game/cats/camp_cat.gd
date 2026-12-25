@@ -134,12 +134,12 @@ func _trodden() -> bool:
 				_on = Callable()
 				_then = Callable()
 				if kit.pose == "idle":
-					_go_to(p, "sit", 3.0, "aside", kit.way)
+					_go_to(p, "sit", 3.0, "aside", _turned(p, kit.way))
 				else:                                        # it has no time to get up: one leap
 					if kit.pose == "sleep":
 						_tell(_says, ["mew", 1.15])
 					plan = "aside"
-					_tell(_say_jump, [p, 0.16, "sit", _towards(kit.at(), p), kit.position, false, 1.7])
+					_tell(_say_jump, [p, 0.16, "sit", _turned(p, _towards(kit.at(), p)), kit.position, false, 1.7])
 					_wait("sit")
 				stays = _luck.randf_range(2.0, 6.0)
 				return true
@@ -201,7 +201,7 @@ func _beg(c: Cook) -> bool:
 	var ahead := Vector2(-sin(c.yaw), -cos(c.yaw))
 	var spot := _place(c.place, 0.65, 2.0, func(p: Vector2) -> float:
 		return absf(p.distance_to(c.place) - 0.95) * 1.5 - 0.6 * (p - c.place).normalized().dot(ahead), 0.26)
-	if spot == Vector2.INF or not _go_to(spot, "sit", RUNS if spot.distance_to(kit.at()) > 1.5 else BRISK, "beg", _towards(spot, c.place)):
+	if spot == Vector2.INF or not _go_to(spot, "sit", RUNS if spot.distance_to(kit.at()) > 1.5 else BRISK, "beg", _turned(spot, _towards(spot, c.place))):
 		_scent = 0.0
 		full = 10.0
 		return false
@@ -373,7 +373,7 @@ func _leaps(p: Vector2, after: float) -> void:
 	if _bored < after:
 		_then = _leaps.bind(p, after)
 		return
-	_tell(_say_jump, [p, 0.16 * who.long, "sit", _towards(kit.at(), p), kit.position, false])
+	_tell(_say_jump, [p, 0.16 * who.long, "sit", _turned(p, _towards(kit.at(), p)), kit.position, false])
 	stays = _luck.randf_range(3.0, 10.0)
 	_wait("idle")
 
@@ -391,10 +391,22 @@ func _goes_mother() -> bool:
 
 ## goes there and stays a while
 func _rests(p: Vector2, look: float, what: String, least: float, most: float, like := "sit", speed := EASY) -> bool:
-	if p == Vector2.INF or not _go_to(p, like, speed, what, look):
+	if p == Vector2.INF:
+		return false
+	look = _turned(p, look, NAN)
+	if is_nan(look) or not _go_to(p, like, speed, what, look):
 		return false
 	stays = _luck.randf_range(least, most) + p.distance_to(kit.at()) * 2.5
 	return true
+
+
+## how it has to turn at that place so that nothing of it lies in a log or a station, as near as can be to how it would like to look. `never`: what comes back when there is no such way
+func _turned(p: Vector2, look: float, never := look) -> float:
+	var far: Array = kit.breed.lies
+	for by: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.1, -2.1, 2.6, -2.6, PI]:
+		if ways.fits(p, look + by, far[0] * kit.size, far[1] * kit.size):
+			return look + by
+	return never
 
 
 ## the best place round there that is no other cat's

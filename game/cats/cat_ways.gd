@@ -25,6 +25,7 @@ var _known := -1                                 # so many stations and tables a
 var _keep := PackedVector2Array()                # places people need: nobody sits there
 var _body := _box(Vector3(0.17, TALL - LOW, 0.17))
 var _bed := _box(Vector3(0.36, TALL - LOW, 0.36))
+var _whole := _box(Vector3.ONE)
 
 
 func _init(k: Kitchen) -> void:
@@ -144,6 +145,17 @@ func calm(p: Vector2, apart := APART, in_lane := false) -> bool:
 		if k.distance_squared_to(p) < apart * apart:
 			return false
 	return true
+
+
+## is there room for a whole body that lies at this place and looks there? ahead, behind: how far it reaches
+func fits(p: Vector2, look: float, ahead: float, behind: float) -> bool:
+	var on := Vector2(-sin(look), -cos(look))
+	for k: float in [ahead, 0.0, -behind]:
+		if _built(p + on * k):
+			return false
+	(_whole.shape as BoxShape3D).size = Vector3(0.30, TALL - LOW, ahead + behind)
+	_whole.transform.basis = Basis(Vector3.UP, look)
+	return not _hits(_whole, p + on * (ahead - behind) * 0.5)
 
 
 ## the best of some places round here, at least and at most so far away. `cost`: how little it likes one, INF is never. INF: there is none
