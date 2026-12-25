@@ -4,6 +4,7 @@ extends HandJob
 
 const PUSH := 5.2                # radians for a movement as high as the picture
 const PULL := 0.42               # metres of lifting for the same
+const KNOCK := 0.30              # seconds for one knock, down and up again
 
 enum { COVER, SWING, LIFT, HOLD }
 
@@ -20,6 +21,7 @@ var _l := Transform3D()
 var _fast := 0.0
 var _was := 0.0
 var _placed := false
+var _knock := 0.0                # seconds since the click that meant a knock, 0: none
 
 
 func title() -> String:
@@ -70,6 +72,7 @@ func begin(on: Item, _at: Vector3) -> void:
 	_a = p.a if p else 0.0
 	_up = p.up if p else 0.0
 	_was = _up
+	_knock = 0.0
 
 
 func frame(dt: float, drag: Vector2) -> Transform3D:
@@ -90,6 +93,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			_tell = 0.25
 			_d.tell_pot(_on, "hold", [f.cook.peer])
 		return _helps(p)
+	if _what == LIFT and (_knock > 0.0 or _t < 0.14):        # it may become a knock: both hands go to the handles only when you hold
+		return _knocks(p, dt)
 	var push := PUSH * (1.35 if p.helper else 1.0)
 	if _what == SWING:
 		_way += drag
@@ -127,6 +132,23 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	return _r
 
 
+## the fist waits over the pot's bottom, which is on top now, and comes down on it once
+func _knocks(p: PotFlip, dt: float) -> Transform3D:
+	var see := f.cook.facing()
+	var h := f.hand()
+	h.mood = "fist"
+	h.reach_to = null
+	h.push = 0.0
+	var before := _knock
+	if _knock > 0.0:
+		_knock += dt
+		if before < KNOCK * 0.5 and _knock >= KNOCK * 0.5:
+			_d.tell_pot(_on, "knock", [])
+	var down := pow(sin(PI * clampf(_knock / KNOCK, 0.0, 1.0)), 2.0)
+	var top := f.cook.kitchen.thing(p.pot).global_position
+	return Transform3D(see * Basis(Vector3.RIGHT, 0.35 - 0.60 * down), top + see * Vector3(0.03, 0.045 + 0.10 * (1.0 - down), 0.045))
+
+
 ## both hands on your own side of it, wherever you stand
 func _helps(p: PotFlip) -> Transform3D:
 	var see := f.cook.facing()
@@ -143,7 +165,7 @@ func _helps(p: PotFlip) -> Transform3D:
 
 
 func left(_dt: float) -> Variant:
-	if _what == COVER:
+	if _what == COVER or _what == LIFT and (_knock > 0.0 or _t < 0.14):
 		return null
 	var o := f.other()
 	o.reach_to = null
@@ -181,14 +203,14 @@ func end(moved: float, seconds: float) -> void:
 		f._start_take.call_deferred(f.cook.kitchen.thing(p.tray))
 	elif _what == LIFT:
 		if click:
-			_d.tell_pot(_on, "knock", [])
+			_knock = 0.001
 		elif p.up > 0.10:                                    # it is off: now you have it
 			f._start_take.call_deferred(_on)
 
 
 func busy() -> bool:
 	if _what != COVER:
-		return false
+		return _knock > 0.0 and _knock < KNOCK
 	if _t < 0.42:
 		return true
 	if not _placed and f.hand().held:
