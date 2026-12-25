@@ -428,7 +428,7 @@ func _on_gathered(n: int) -> void:
 func _on_pulls(place: Vector2, t: Traveler) -> void:
 	var it: Item = t.feast.get("tray")
 	if _boss() and is_instance_valid(it) and Feast.food(kitchen, it):
-		Feast.part(kitchen).bite(Feast.food(kitchen, it), place, Feast.WIDE)
+		Feast.part(kitchen, it).bite(Feast.food(kitchen, it), place, Feast.WIDE)
 
 
 @rpc("authority", "reliable")
@@ -614,7 +614,7 @@ func _sure(n: int) -> Traveler:
 func _done(n: int, x: float, all_eaten: bool, stays: bool) -> void:
 	if not who.has(n):
 		return
-	if who[n].state in ["settling", "eating", "sharing"]:   # it is a little behind here, for a friend who came late: only its face
+	if who[n].state in ["settling", "eating"]:   # it is a little behind here, for a friend who came late: only its face
 		who[n]._show(Moods.last(who[n]))
 	if _meals.get(n, {}).has("tray"):                        # the tray stays, only its place is free again
 		_meals.erase(n)

@@ -41,7 +41,7 @@ func _ready() -> void:
 		k.parts.erase(real_evening)
 		real_evening.name = "Real_Evening"
 		real_evening.free()
-	var all := [_a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _of_another_part, _together, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
+	var all := [_a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _long_pieces, _of_another_part, _together, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _behind, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
 	if only == PackedStringArray(["_real_soup"]):
 		all = [_real_soup]
 	for t: Callable in all:
@@ -239,6 +239,55 @@ func _scooping() -> void:
 	await until(func() -> bool: return not t._holding, 25.0)
 	await empty()
 	k.remove_item(plate.id)
+
+
+## a kebab on a plate or in a bowl: bit by bit, never whole between two fingers
+func _long_pieces() -> void:
+	var grill := Stand.SomeRolls.new()
+	k.add_child(grill)
+	k.parts.append(grill)
+	var dish := Stand.add(k, "dish", Vector3(0.3, 1.003, 0.47))
+	for it: Item in [dish, bowl(4)]:
+		put(it, Vector3(0.3, 1.003, 0.47))
+		var one := Stand.add(k, "long_one", Vector3(0.3, 1.04, 0.47)) as Stand.SomeLongOne
+		var number := one.id
+		await wait(1.0)
+		var t := guest()
+		check(it.kind + ": comes for it", await until(func() -> bool: return t._holding and t.bowl == it, 25.0) and it.cargo.has(one), [t.state, it.cargo.size()])
+		check(it.kind + ": with its fingers", await until(func() -> bool: return t.how == "scoop" and t._lump != null, 12.0) and t._bits.is_empty(), [t.how, t._bits.size()])
+		var whole := false
+		var steps := [0.0]
+		while is_instance_valid(t) and t.state not in ["returning", "leaving"]:
+			await get_tree().process_frame
+			whole = whole or t._bits.has(one)
+			if is_instance_valid(one) and one.least > steps[-1]:
+				steps.append(one.least)
+		check(it.kind + ": bit by bit", not whole and steps.size() > 4 and steps[-1] > 0.95, steps)
+		check(it.kind + ": it is gone", await until(func() -> bool: return not t._holding, 25.0) and k.thing(number) == null and it.cargo.is_empty(), t.state)
+		await empty()
+		put(it, Vector3(-0.9, 1.003, 0.10))
+	k.parts.erase(grill)
+	grill.queue_free()
+	k.remove_item(dish.id)
+
+
+## a friend who came while it ate is a second behind: the host is done, here it still chews. Its last face shows all the same
+func _behind() -> void:
+	for way: Array in [["all", "pleased"], ["bounce", "delighted"], ["half", "salty"]]:
+		var t := guest()
+		var b := bowl()
+		fill(b)
+		put(b, Vector3(0.3, 1.003, 0.47))
+		if not await until(func() -> bool: return t.state == "eating", 60.0):
+			check("eats, " + way[0], false, t.state)
+			continue
+		t.eats = way[0]
+		t.why = "salty"
+		await wait(0.5)
+		g._done(g.who.find_key(t), 0.3, true, false)
+		check("its last face, " + way[0], t.face.shown == way[1] and t.state == "returning", [t.face.shown, t.state])
+		await until(func() -> bool: return g.who.is_empty(), 60.0)
+		k.tidy()
 
 
 ## rice, dolma: only their own part knows what lies on a plate or in a bowl
