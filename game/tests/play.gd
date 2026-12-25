@@ -475,6 +475,15 @@ func _do(c: String) -> void:
 			main.kitchen.get_node("Guests").coming = false
 			main.kitchen.get_node("Guests").next_kind = w[1] if w.size() > 1 else ""
 			main.kitchen.get_node("Guests").call_one()
+		"wish":                                             # wish WHAT WORD...: this is what the first traveler wants, and the slip says so; wish: what came of it
+			var e: Evening = main.kitchen.get_node("Evening")
+			for n: int in e.slips:
+				if w.size() > 1:
+					e.slips[n].want = {what = [w[1]]}
+					e.slips[n].say = " ".join(w.slice(2))
+					e.papers._write(n)
+				print("SLIP ", e.slips[n])
+				break
 		"guests":                                           # where they are and what they do
 			for t: Traveler in main.kitchen.get_node("Guests").who.values():
 				print("GUEST ", t.state, " ", t.global_position.snappedf(0.01), " face ", t.face.shown)
@@ -506,9 +515,23 @@ func _do(c: String) -> void:
 			o.traits.back = {line = PackedVector3Array([Vector3(0, 0.05, -0.1), Vector3(0, 0.05, 0.1)]), deep = 0.02, opens = w[2]}
 		"becomes":                                           # becomes NAME: and now it does
 			print("TURN ", main.kitchen.get_node("Cuts").turn_into(thing(w[1]), thing(w[1]).traits.back.opens))
-		"film":                                             # from here on every frame is drawn: for --write-movie
+		"movie":                                            # from here on every frame is drawn: for --write-movie
 			RenderingServer.render_loop_enabled = true
 			print("FILM from picture ", Engine.get_process_frames())
+		"clear":                                            # the counter as in the real game: no loose vegetables
+			for it: Item in main.kitchen.items.duplicate():
+				if it is Food and it.id < 1000:
+					main.kitchen.vanish(it)
+		"face":                                             # face [S]: look at the first traveler
+			var t: Traveler = main.kitchen.get_node("Guests").who.values()[0]
+			await _look(func() -> Vector3: return t.global_transform * t.puppet.joint("head"), float(w[1]) if w.size() > 1 else 0.3)
+		"beside":                                           # beside M [SIDE]: stand so far before the first traveler's hands
+			var g: Guests = main.kitchen.get_node("Guests")
+			var t: Traveler = g.who.values()[0]
+			var to := g.wants_at(t)
+			var out_of := (t.global_transform.basis * Vector3.FORWARD) * float(w[1]) + (t.global_transform.basis * Vector3.RIGHT) * (float(w[2]) if w.size() > 2 else 0.0)
+			main.kitchen.my_cook().place = Vector2(to.x + out_of.x, to.z + out_of.z)
+			main.kitchen.my_cook().yaw = atan2(out_of.x, out_of.z)
 		"known":                                            # known WORD...: this player has seen the pictures of these movements often enough
 			for what in w.slice(1):
 				main.hud._hinted[what] = 99.0
