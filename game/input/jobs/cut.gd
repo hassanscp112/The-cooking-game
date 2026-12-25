@@ -81,7 +81,7 @@ func blade() -> String:
 
 ## what is too much for this tool is another one's work. tools.gd changes it then
 func takes(food: Food) -> bool:
-	return ToolRest.right_for(food) == "knife" and not food.smashes()      # that one is asked first, see smash.gd
+	return ToolRest.right_for(food) == "knife" and not food.smashes() and not _cuts().boning.can(food)      # that one is asked first, see smash.gd
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -96,7 +96,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		food = beside(hit.position, NEAR)
 		if food and _cuts().heap.bit(food):                  # but beside loose pieces the knife sweeps them up
 			return null
-	if food and _cuts().heap.slice(food):                    # sweep.gd decides about these: a swipe or a chop
+	if food and (_cuts().heap.slice(food) or food.traits.get("never", false) and _cuts().heap.bit(food)):      # sweep.gd decides about these: a swipe or a chop
 		return null
 	if food == null or food.holders or food.inside or not takes(food) or f.cook.kitchen.vessel_at(food.global_position, food):
 		return null
@@ -166,7 +166,7 @@ func _find_place(food: Food) -> void:
 	var c := food.global_transform * food.heart()
 	var n := _blade.cross(Vector3.UP)
 	for k in 6:
-		if _top > _floor + 0.003:
+		if _top > _floor + 0.003 or food.traits.get("never", false):
 			break
 		_at += n * signf((c - _at).dot(n)) * 0.005
 		_feel(food)
@@ -196,6 +196,8 @@ func _feel(food: Food) -> void:
 		var up := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, _floor + 0.28, p.z), Vector3(p.x, _floor + 0.001, p.z), Item.LAYER, own))
 		if up and up.collider is Food:
 			_top = maxf(_top, up.position.y)
+	if food.traits.get("never", false):                      # a bone: the blade comes as far as this
+		_floor = _top
 
 
 ## what a chop would go through here, leaving a slice worth having on both sides: first of all what I am cutting, then the
@@ -213,6 +215,10 @@ func _prey() -> Array[Food]:
 		var a := Vector3(_at.x, _floor + y, _at.z)
 		for food: Food in _cuts()._under(a - _blade * long * 0.62, a + _blade * long * 0.38):
 			if food in out or food in _aside or food.holders or food.inside or food.left_alone() or food.volume() < Food.LEAST:
+				continue
+			if food.traits.get("never", false):
+				if food != _food:
+					_aside.append(food)
 				continue
 			if food != _food and _cuts().heap.slice(food):      # going back a little must not make crumbs of the slices
 				continue
@@ -393,11 +399,11 @@ func _run(dt: float) -> void:
 				_high = _floor + 0.0004
 				_wait += dt
 				if not _still_falling():
+					_v = 0.0
 					_knock()
 					if _cuts().made == _made:
 						_dull = _at
 					_state = LIFT
-					_v = 0.0
 		LIFT:
 			_v = minf(_v + pull / maxf(dt, 0.002) * 0.6, rise)
 			var up := smoothstep(0.35, 0.9, (_high - _floor) / maxf(0.01, _bite_top - _floor))
@@ -502,6 +508,11 @@ func _still_falling() -> bool:
 
 
 func _knock() -> void:
+	if is_instance_valid(_food) and _food.traits.get("never", false):      # it bounces off
+		_v = rise
+		Sfx.play("bone", Vector3(_at.x, _floor, _at.z), 0.8)
+		Sfx.buzz(30)
+		return
 	if Time.get_ticks_msec() - int(_cuts().last) > 200:          # the blade meets the bare board: a cut makes its own sound
 		Sfx.play("chop", Vector3(_at.x, _floor, _at.z), 0.35)
 	Sfx.buzz(14)
