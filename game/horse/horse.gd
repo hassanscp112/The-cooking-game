@@ -224,7 +224,8 @@ func _travel(dt: float) -> void:
 		var left := d.length()
 		for i in _path.size() - 1:
 			left += _path[i].distance_to(_path[i + 1])
-		if d.length() < (0.35 if _path.size() > 1 else 0.03) or (_path.size() == 1 and d.dot(dir(yaw)) < 0.0 and d.length() < 0.3):
+		var past := _path.size() > 1 and (d.length() < 0.8 or d.length() < 2.0 and d.dot(_path[1] - _path[0]) < 0.0)      # it cuts corners
+		if past or d.length() < 0.03 or (_path.size() == 1 and d.dot(dir(yaw)) < 0.0 and d.length() < 0.3):
 			_path.pop_front()
 			if _path.is_empty() and _end == INF:
 				arrived.emit()
@@ -239,7 +240,7 @@ func _travel(dt: float) -> void:
 			turn_to = 0.0
 			arrived.emit()
 	speed = move_toward(speed, want, dt * (1.6 if want > speed else 2.4))
-	var most := 0.75
+	var most := lerpf(0.75, 1.15, _trot)
 	_turning = move_toward(_turning, clampf(turn_to * 2.2, -most, most), dt * 3.0)
 	yaw = wrapf(yaw + _turning * dt, -PI, PI)
 	position += dir(yaw) * speed * dt

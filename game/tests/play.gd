@@ -200,8 +200,16 @@ func _do(c: String) -> void:
 		"friend":                                           # friend [S]: look at the other cook
 			var o: Cook = main.kitchen.cooks.values().filter(func(x: Cook) -> bool: return not x.local)[0]
 			await _look(func() -> Vector3: return o.head + Vector3.DOWN * 0.3, float(w[1]) if w.size() > 1 else 0.3)
-		"horse":                                            # horse mouth|back [S]: look at it there; horse say: how it is
-			var horse: Horse = main.kitchen.get_node("Stable").ours
+		"horse":                                            # horse mouth|back [S]: look at it there; horse say: how it is; at the end `theirs`: the traveler's
+			var stable: Stable = main.kitchen.get_node("Stable")
+			if w[1] == "bring":                               # horse bring grey: the next traveler comes with this one
+				stable.next_look = w[2]
+				main.kitchen.get_node("Guests").call_one()
+				return
+			if w[1] == "home":                                # horse home: its traveler has had enough
+				main.kitchen.get_node("Guests").who[stable.visit.who].leave(Paths.way_out())
+				return
+			var horse: Horse = stable.visit.horse if stable.visit and "theirs" in w else stable.ours
 			if w[1] == "say":
 				var o := horse.global_transform.affine_inverse()
 				var held := f.hand().held
