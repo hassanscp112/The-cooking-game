@@ -22,6 +22,7 @@ class_name Dish
 ## A station with things of its own (a skewer, a glass, noodles) has  eats(thing) -> Dictionary  in its part of the kitchen: {} if the
 ## thing is not its own, otherwise {what = "kebab", how = "coals", bites = [Morsel.bite() ...], brew = a Brew or nothing, heat = degrees}
 ## and anything else it wants to say (foam, strength, chewy ...), which is handed on as it is. Leave out what follows from the bites.
+## If two of them answer, the one that names more bites is right.
 
 const SAFE := 0.6                # meat, fish and egg less done than this are raw
 const DONE := 0.8                # from here on it is as it should be
@@ -33,16 +34,19 @@ const COLD_FOOD := ["cold"]
 
 
 static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
+	var most := {}                                           # a bread with a kebab in it: the baker knows the bread, the manqal knows all of it
 	for p in kitchen.parts:
 		if p.has_method("eats"):
 			var said: Dictionary = p.eats(thing)
-			if said:
-				return sum(said)
+			if said and (most.is_empty() or said.get("bites", []).size() > most.get("bites", []).size()):
+				most = said
+	if most:
+		return sum(most)
 	var all := Morsels.at(kitchen)
 	if all == null:
 		return {}
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
-	if soups and soups.brews.has(thing.id) and not soups.brews[thing.id].empty():
+	if soups and soups.brews.has(thing.id) and not soups.brews[thing.id].empty() and (soups.brews[thing.id].amount() > 40.0 or not _served_on(kitchen, thing)):
 		var bites := []
 		for id in soups.bits.of_things(thing.id):
 			if kitchen.thing(id):
@@ -63,6 +67,11 @@ static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
 	if together:
 		parts.push_front(sum({bites = together}))
 	return {} if parts.is_empty() else parts[0] if parts.size() == 1 else plate(parts)
+
+
+## food lies on it: a little oil or juice that ran onto the plate along with it doesn't make it a soup
+static func _served_on(kitchen: Kitchen, thing: Item) -> bool:
+	return kitchen.riders(thing).any(func(o: Item) -> bool: return o.card.get("food", false) or o.card.has("eaten"))
 
 
 ## everything about it from what is in it

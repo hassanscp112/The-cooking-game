@@ -22,6 +22,7 @@ var ash := PackedFloat32Array()              # 0 .. 1 grey all over
 var wild := PackedFloat32Array()             # 0 .. 1 open flames
 var wind := PackedFloat32Array()             # what the fan does there just now
 var lick := PackedFloat32Array()             # flames that dripping fat feeds: high, and soon over
+var sound := "manqal"                        # every bed has a voice of its own, "" has none
 var glow := 0.0                              # all of it together, for the lamp and the sound
 
 var _t := 0.0
@@ -294,7 +295,8 @@ func _fires(dt: float) -> void:
 	_light.light_energy = clampf(glow * 1.0 + n * 0.07, 0.0, 1.2) * beat
 	_light.visible = _light.light_energy > 0.01
 	if glow > 0.04:
-		Sfx.hold("manqal", "fire", global_position + Vector3.UP * 0.1, clampf(0.10 + glow * 0.25 + n * 0.05, 0.0, 0.5))
+		if sound:
+			Sfx.hold(sound, "fire", global_position + Vector3.UP * 0.1, clampf(0.10 + glow * 0.25 + n * 0.05, 0.0, 0.5))
 		_crackle -= dt * (0.3 + glow + n * 0.4)
 		if _crackle < 0.0:
 			_crackle = _rng.randf_range(0.5, 2.2)

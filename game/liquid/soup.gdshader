@@ -12,6 +12,9 @@ uniform float cloud = 0.5;
 uniform vec3 pot = vec3(0.42, 0.2, 0.1);  // the vessel's own colour, seen through thin soup
 uniform float oily = 0.0;               // 1: nothing but oil. A thin layer of it is golden already
 uniform float depth = 0.1;              // metres down to the bottom, for clear water
+uniform float bed = 0.0;                // rice lies in it, so many metres under the surface; 0: nothing does
+uniform vec3 bed_colour : source_color = vec3(0.8, 0.73, 0.6);
+uniform sampler2D grains : filter_nearest, repeat_enable;
 uniform float wide = 0.1;               // metres from the middle to the wall
 uniform float flare = 0.0;              // how fast the vessel gets wider there
 uniform float staves = 0.0;             // a wooden vessel: so many boards round it
@@ -28,6 +31,19 @@ uniform float warmth = 0.0;              // what the camp fire gives it. No lamp
 varying vec2 p;
 varying vec3 at;
 varying vec3 up;
+
+// sauce and porridge are no mirror: soft lumps lie in them, about a centimetre wide
+float lump(vec2 q) {
+	vec2 i = floor(q);
+	vec2 f = q - i;
+	f = f * f * (3.0 - 2.0 * f);
+	vec4 h = fract(sin(vec4(dot(i, vec2(12.7, 31.1)), dot(i + vec2(1.0, 0.0), vec2(12.7, 31.1)), dot(i + vec2(0.0, 1.0), vec2(12.7, 31.1)), dot(i + 1.0, vec2(12.7, 31.1)))) * 437.5);
+	return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+
+float lumps(vec2 q) {
+	return lump(q) + 0.55 * lump(mat2(vec2(1.7, 0.9), vec2(-0.9, 1.7)) * q + 3.0);
+}
 
 void vertex() {
 	p = VERTEX.xz;
@@ -81,6 +97,13 @@ void fragment() {
 	col = mix(col, col * vec3(1.65, 1.45, 1.0) + vec3(0.060, 0.032, 0.002), gold * 0.45);
 	col = mix(col, mix(col, vec3(0.80, 0.54, 0.040), 0.75) * 1.05, gold * golden * 0.9);
 	col = mix(col, col * (0.78 - 0.16 * golden), line);
+	float stiff = smoothstep(0.55, 0.72, thick);
+	if (stiff > 0.0) {
+		vec2 q = p * wide * 105.0 + 40.0;
+		float l = lumps(q);
+		n.xz -= vec2(lumps(q + vec2(0.25, 0.0)) - l, lumps(q + vec2(0.0, 0.25)) - l) * 2.2 * stiff;
+		col *= mix(1.0, 0.62 + 0.50 * l, stiff);
+	}
 	n = normalize(n);
 	vec3 v = normalize(CAMERA_POSITION_WORLD - at);
 	float clear = 1.0 - smoothstep(0.12, 0.42, cloud);
@@ -91,7 +114,8 @@ void fragment() {
 		float a = max(dot(t.xz, t.xz), 1e-5);
 		float b = dot(q, t.xz);
 		float wall = (-b + sqrt(max(b * b - a * (dot(q, q) - wide * wide), 0.0))) / a;
-		float ground = depth / max(-t.y, 0.05);
+		float down = bed > 0.0 ? bed : depth;
+		float ground = down / max(-t.y, 0.05);
 		float way = min(wall, ground);
 		vec2 h = q + t.xz * way;
 		float side = step(wall, ground);
@@ -100,11 +124,14 @@ void fragment() {
 		float turned = abs(fract(length(h) / 0.017) - 0.5) * 2.0;      // no boards: the rings from turning it
 		under *= 1.0 + (1.0 - step(0.5, staves)) * (0.75 - 0.45 * (1.0 - 0.8 * smoothstep(0.03, 0.08, depth)) * smoothstep(0.62, 0.95, turned) * (1.0 - side));
 		under *= mix(0.80, 1.05, side) * (1.0 - 0.35 * smoothstep(0.75, 1.0, length(h) / wide) * (1.0 - side));
+		if (bed > 0.0 && side < 0.5) {
+			under = bed_colour * (0.16 + 0.62 * texture(grains, h / 0.175).r);
+		}
 		float wink = textureLod(dye, h / wide * 0.5 + 0.5, 0.0).a * moving_colour;       // light that the waves gather on the bottom
 		float strong = max(c.r, max(c.g, c.b));
 		stain = smoothstep(0.09, 0.24, strong - min(c.r, min(c.g, c.b)));
 		under *= 1.0 + mix(1.4, 0.5, stain) * smoothstep(0.54, 0.66, wink);
-		vec3 gone = exp(-(way + depth * 0.5) * vec3(4.2, 2.6, 3.0) / whirls);      // a big pot would be a black hole
+		vec3 gone = exp(-(way + down * 0.5) * vec3(4.2, 2.6, 3.0) / whirls);      // a big pot would be a black hole
 		// a clay pot is red: without some blue-green of its own, and more of it the deeper it is, water in there looks like soup
 		vec3 through = mix(under * gone, vec3(dot(under, vec3(0.30, 0.55, 0.15))) * vec3(0.58, 1.04, 1.34) * gone, 0.66);
 		through += vec3(0.060, 0.150, 0.235) * (1.0 - gone * 0.55);
@@ -117,7 +144,7 @@ void fragment() {
 		lit = mix(lit, vec3(0.60, 0.44, 0.060) * (0.70 + 1.1 * dot(under, vec3(0.3, 0.6, 0.1))), oily * mix(0.40, 0.80, 1.0 - exp(-way * 26.0)));      // yellow, never amber
 		col = mix(col, mix(through, lit, stain), clear);
 	}
-	vec4 m = mirror(n, v, 1.0);
+	vec4 m = mirror(n, v, 1.0 - 0.6 * stiff);
 	float sky = 0.0;
 	if (clear > 0.01) {                                         // and the lantern lies in it, broken up by every little wave, with a thin line of light where it creeps up the wall
 		vec2 away = normalize(at.xz - CAMERA_POSITION_WORLD.xz + vec2(1e-4));

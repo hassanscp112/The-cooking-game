@@ -5,6 +5,8 @@ extends Node3D
 const MODEL := "res://evening/art/evening.glb"
 const DOTS := Vector2i(256, 180)
 const STAYS := 4.5                                           # seconds a new answer shows itself
+const GIFT := -10                                            # what they brought has numbers too: -10, -11
+const BACK := Vector3(0, 0.47, 0.88)                         # which way its blank side looks
 const AWAY := 1.5                                            # and a slip that is done with flies in the wind
 
 var kitchen: Kitchen
@@ -16,6 +18,8 @@ var _slips := {}                                             # traveler -> {node
 var _news := {}                                              # traveler -> seconds its answer still shows itself
 var _in := 0.0                                               # how far the card has come in
 var _tilt := 0.0
+var _aside := 0.0                                            # how far it has moved out of the way of a face, in its own widths
+var _side := 1.0
 var _last := -1
 var _t := 0.0
 var _brush: SubViewport
@@ -44,9 +48,13 @@ func paper(n: int) -> MeshInstance3D:
 	var back := Paint.part(MODEL, "Blank")
 	back.material_override = Paint.mat("res://evening/art/paper.png", 0.0, Color(0.93, 0.90, 0.86))
 	front.add_child(back)
+	front.visibility_range_end = 9.0
+	back.visibility_range_end = 9.0
+	front.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # every lantern would draw it once more
+	back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(front)
 	front.visible = false
-	_slips[n] = {node = front, mat = m, away = 0.0}
+	_slips[n] = {node = front, back = back, mat = m, away = 0.0}
 	_write(n)
 	return front
 
@@ -57,7 +65,7 @@ func lay(n: int, at: Transform3D) -> void:
 		p.reparent(self)
 	p.global_transform = at
 	p.visible = true
-	Sfx.play("paper", at.origin, 0.6)
+	Sfx.play("page", at.origin, 0.6)
 
 
 func has(n: int) -> bool:
@@ -74,7 +82,7 @@ func answer(n: int) -> void:
 	_slips.get(n, {}).part = 0.0
 	if _slips.has(n):
 		_write(n)
-		Sfx.play("pencil", at(n), 0.5)
+		Sfx.play("nib", at(n), 0.5)
 
 
 func take_away(n: int) -> void:
@@ -82,7 +90,7 @@ func take_away(n: int) -> void:
 	if _slips.has(n) and _slips[n].away == 0.0:
 		if _slips[n].node.visible:
 			_slips[n].away = 0.001
-			Sfx.play("paper", at(n), 0.35, 1.2)
+			Sfx.play("page", at(n), 0.35, 1.2)
 		else:
 			_forget(n)
 
@@ -120,8 +128,13 @@ func _next() -> void:
 		add_child(_brush)
 	var n: int = _queue.pop_front()
 	var s: Dictionary = evening.slips.get(n, {})
+	var dish := evening.remembers(n)
+	while dish and not Sketch.ahead(dish):                   # it is still being drawn, beside the game
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
 	if s and _slips.has(n):
-		(_brush.get_child(0) as Paper).put(s.by, s.say, s.get("line", ""))
+		(_brush.get_child(0) as Paper).put(s.by, s.say, evening.answer_of(n), 1.0, dish)
 		_brush.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
@@ -140,12 +153,15 @@ func _next() -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	var eye := get_viewport().get_camera_3d()
 	for n: int in _slips.keys():                             # the wind takes what nobody needs any more
 		var s: Dictionary = _slips[n]
 		if s.has("part"):
 			s.part = minf(1.0, s.part + dt / 1.3)
-		if s.away == 0.0:
+		if s.away == 0.0:                                    # while it stands there, one mostly sees one side of it: that is all a phone has to draw
+			s.back.visible = not has(n) or eye == null or s.node.get_parent() != self or BACK.dot(s.node.to_local(eye.global_position) - Vector3(0, 0.113, 0)) > 0.0
 			continue
+		s.back.visible = true
 		s.away += dt / AWAY
 		var p: Node3D = s.node
 		var w := smoothstep(0.0, 0.4, s.away)
@@ -162,10 +178,16 @@ func _process(dt: float) -> void:
 	_show(dt)
 
 
+## the slate with the menu is held up: no paper in front of it
+func _menu() -> bool:
+	var m := kitchen.view.get_parent() as Main if kitchen.view else null
+	return m != null and m.hud.board.open()
+
+
 ## whose slip you look at, by the slip itself or by its traveler; else the newest answer; else nobody's
 func _look() -> int:
 	var c := kitchen.my_cook()
-	if c == null or hidden:
+	if c == null or hidden or _menu():
 		return -1
 	var f := kitchen.flat
 	var a := c.camera.global_position
@@ -187,6 +209,15 @@ func _look() -> int:
 	if best >= 0:
 		return best
 	least = 0.34
+	for i in evening.gifts.slots.size():                     # or at what somebody brought: the note on it
+		if evening.gifts.slots[i].get("how", "") == "waits" and evening.gifts.left(i) > 0:
+			var m := evening.gifts.middle(i)
+			var far := (m - a).dot(d)
+			if far > 0.2 and far < 4.6 and (m - a - d * far).length() < least:
+				least = (m - a - d * far).length()
+				best = GIFT - i
+	if best != -1:
+		return best
 	for n: int in evening.slips:
 		var t := evening.traveler(n)
 		if t == null or not has(n):
@@ -197,18 +228,30 @@ func _look() -> int:
 		if off < least:
 			least = off
 			best = n
-	if best < 0:
+	if best == -1:
 		for n: int in _news:
 			if best < 0 or _news[n] > _news[best]:
 				best = n
 	return best
 
 
+## where the head of this traveler is on the glass; INF: far away, behind you, or nobody
+func _head(n: int, room: Vector2) -> Vector2:
+	var t := evening.traveler(n) if n >= 0 else null
+	var c := kitchen.my_cook()
+	if t == null or c == null:
+		return Vector2.INF
+	var p := t.puppet.joint("head") + Vector3.UP * 0.08
+	if c.camera.is_position_behind(p) or c.camera.global_position.distance_to(p) > 3.2:
+		return Vector2.INF
+	return c.camera.unproject_position(p) / Vector2(c.camera.get_viewport().get_visible_rect().size) * room
+
+
 func _show(dt: float) -> void:
-	if reading >= 0 and _last != reading and _in < 0.25:
+	if reading != -1 and _last != reading and _in < 0.25:
 		_last = reading
 		_tilt = randf_range(-0.035, 0.035)
-	var want := 1.0 if reading >= 0 and reading == _last else 0.0
+	var want := 1.0 if reading != -1 and reading == _last else 0.0
 	_in = move_toward(_in, want, dt / (0.16 if want > 0.0 else 0.11))
 	if _in > 0.0 and card.get_parent() == null and kitchen.view and kitchen.view.get_parent():
 		var over := kitchen.view.get_parent()                # over the picture and under the menus, at full size like all words
@@ -218,12 +261,27 @@ func _show(dt: float) -> void:
 	if not card.visible:
 		return
 	var s: Dictionary = evening.slips.get(_last, {})
+	if _last <= GIFT:
+		s = evening.gifts.slots[GIFT - _last]
+		s = {by = s.by, say = Worth.gift(s.id).get("say", "")} if s else {}
 	if s:
-		card.put(s.by, s.say, s.get("line", ""), _slips.get(_last, {}).get("part", 1.0))
+		card.put(s.by, s.say, evening.answer_of(_last), _slips.get(_last, {}).get("part", 1.0), evening.remembers(_last))
 	var room := card.get_viewport_rect().size
 	var k := minf(room.y * 0.32 / Paper.SIZE.y, room.x * 0.44 / Paper.SIZE.x)
 	card.size = Paper.SIZE * k
 	card.pivot_offset = card.size * 0.5
 	var e := 1.0 - pow(1.0 - _in, 3.0)
 	card.rotation = _tilt + (1.0 - e) * 0.10
-	card.position = Vector2((room.x - card.size.x) * 0.5, lerpf(-card.size.y * 1.15, room.y * 0.025, e))
+	var aside := _last <= GIFT                               # the price and the bowl are in the middle then
+	var want_aside := 0.0
+	var head := _head(_last, room)
+	if head != Vector2.INF:                                  # who wrote it stands right behind it, and its face says more than the paper
+		var free := card.size.x * 0.5 + room.y * 0.13
+		var off := head.x - room.x * 0.5
+		if absf(off) < free and head.y < card.size.y + room.y * (0.17 if _aside > 0.05 else 0.14):
+			if _aside < 0.05:
+				_side = -1.0 if off > 0.0 else 1.0
+			want_aside = maxf(0.0, free + off * _side) / card.size.x
+	_aside = lerpf(_aside, want_aside, 1.0 - exp(-9.0 * dt)) if _in > 0.3 else want_aside
+	var x := (room.x - card.size.x) * (0.14 if aside else 0.5) + _aside * _side * card.size.x
+	card.position = Vector2(clampf(x, 0.0, room.x - card.size.x), lerpf(-card.size.y * 1.15, room.y * (0.06 if aside else 0.025), e))

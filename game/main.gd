@@ -4,6 +4,7 @@ extends Node
 
 var view := PixelView.new()
 var world := Node3D.new()
+var place: Clearing
 var kitchen := Kitchen.new()
 var practising := false          # it plays by itself and leaves the mouse alone
 var mouse := MouseInput.new()
@@ -30,7 +31,7 @@ func _ready() -> void:
 	Pantry.not_yet = []                                     # what is being built and must not stand in the real game yet
 	add_child(view)
 	view.view.add_child(world)
-	var place := Clearing.new()
+	place = Clearing.new()
 	world.add_child(place)
 	place.night.ink = view.ink.material_override
 	kitchen.name = "Kitchen"
@@ -71,6 +72,7 @@ func _ready() -> void:
 	Net.found_changed.connect(func() -> void: hud.kitchens(Net.found))
 	kitchen.cooks_changed.connect(_company)
 	hud.board.turned.connect(_capture)
+	hud.board.take.connect(menu.take)
 	Settings.hear(_heard)
 	to_front()
 	pace.kitchen = kitchen
@@ -87,6 +89,14 @@ func _ready() -> void:
 
 
 ## draws everything once that is otherwise drawn for the first time in the middle of cooking, behind a dark cover
+var _warm := false
+var prepare := false             # paint everything once before it opens, although this is a test
+
+
+func warming() -> bool:
+	return not _warm
+
+
 func _warm_up() -> void:
 	var cover := ColorRect.new()
 	cover.color = ProjectSettings.get_setting("application/boot_splash/bg_color")
@@ -111,12 +121,26 @@ func _warm_up() -> void:
 			f.position = Vector3(hands.size() * 0.4 - 2.5, 0.1, 4.8)      # in the title picture
 			world.add_child(f)
 			hands.append(f)
-	for i in 5:
+	var w := Warm.new()                                      # and every kind of paint there is
+	w.air = place.night.air()
+	w.all = lively or prepare                                # a test doesn't wait for that
+	add_child(w)
+	var bar := ColorRect.new()                               # only where it takes a while: the first start after a new version
+	bar.color = Color(0.86, 0.45, 0.13)
+	cover.add_child(bar)
+	var since := 0.0
+	while is_instance_valid(w):
 		await get_tree().process_frame
+		since += get_process_delta_time()
+		var room := cover.size
+		if is_instance_valid(w):
+			bar.size = Vector2(room.x * 0.16 * w.done, maxf(2.0, room.y * 0.006)) if since > 0.5 else Vector2.ZERO
+			bar.position = Vector2(room.x * 0.42, room.y * 0.5)
 	for h in hands:
 		h.queue_free()
 	for it in kitchen.items:
 		it.skin.material_overlay = null
+	_warm = true
 	var t := create_tween()
 	t.tween_property(cover, "color:a", 0.0, 0.5)
 	t.tween_callback(top.queue_free)
@@ -136,6 +160,7 @@ func _exit_tree() -> void:
 	Settings.forget()
 	Letters.forget()
 	Chalk.forget()
+	Sketch.forget()
 	Paint.forget()
 	Figure.forget()
 
@@ -148,6 +173,9 @@ func to_front() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	title_cam.make_current()
 	view.use_camera(title_cam)
+	var e: Evening = kitchen.get_node_or_null("Evening")
+	if e and e.open:                                         # it writes down how everything is, before the words swim in the soup
+		e.stop()
 	kitchen.clear_cooks()
 	hud.cooking(false)
 	var g := kitchen.get_node_or_null("Guests")
@@ -313,7 +341,7 @@ func _process(dt: float) -> void:
 	if hud.paused() != (Input.mouse_mode == Input.MOUSE_MODE_VISIBLE) and not hud.touch:
 		_capture()
 	_hints()
-	Sfx.hold("fire", "fire", Clearing.FIRE + Vector3(0, 0.3, 0), 1.0, 2.6)
+	Sfx.hold("fire", "fire", Clearing.FIRE + Vector3(0, 0.3, 0), 0.35 + 0.65 * Clearing.fire.x, 2.6)
 	var ears := get_viewport().get_camera_3d() if view.view.get_camera_3d() == null else view.view.get_camera_3d()
 	if ears:                                                  # the wind is all around
 		Sfx.hold("wind", "wind", ears.global_position + Vector3(0, 1.5, 0), 0.8)

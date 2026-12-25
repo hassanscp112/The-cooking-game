@@ -2,6 +2,7 @@
 // UV: its picture, which stretches and folds with it (alpha: how high its lumps stand). UV2: the finger marks. COLOR.r: how thick it is there.
 shader_type spatial;
 render_mode diffuse_lambert_wrap, specular_schlick_ggx;
+#include "res://dough/dough.gdshaderinc"
 
 uniform sampler2D paint : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D marks : filter_linear, repeat_disable;
@@ -11,12 +12,34 @@ uniform float hang = 1.3;
 uniform float kneaded = 0.0;            // 0 rough and shaggy .. 1 smooth and springy
 uniform float flour = 0.35;             // how much dry flour sticks to it
 
+uniform float wet = 0.0;                // 1 it shines and runs
+uniform float dry = 0.0;                // 1 it cracks, at the edge first
+uniform float puff = 0.0;               // 1 full of air
+
+uniform vec4 speck_0 = vec4(0.0);       // what else is kneaded into it: colour, how much
+uniform vec4 speck_1 = vec4(0.0);
+uniform float coarse_0 = 46.0;          // and how many there could be side by side
+uniform float coarse_1 = 46.0;
+
 uniform float swap = 0.0;               // how far its picture, laid on anew, has taken over
 
+uniform float low = 0.0;                // it has just come out of the crumbs in the trough: it rises through them
+
+uniform vec4 line = vec4(0.0);          // where a knife waits or goes in: square to it, how far out, 1 + how deep
+
+uniform float aimed = 0.0;               // 1 a hand points at it
+
 varying vec2 anew;
+varying vec2 lies;
 
 void vertex() {
 	anew = CUSTOM0.xy;
+	lies = VERTEX.xz;
+	VERTEX.y -= VERTEX.y * 0.25 * min(low, 1.0) + 0.018 * max(low - 1.0, 0.0);
+	if (line.w > 1.0) {                       // it gives way beside the blade
+		float s = (dot(VERTEX.xz, line.xy) - line.z) / 0.011;
+		VERTEX.y *= 1.0 - 0.75 * (line.w - 1.0) * exp(-s * s);
+	}
 	float d = distance(VERTEX.xz, held_at.xz);
 	VERTEX.y -= sag * d * d * hang;           // lifted by its edge, the rest hangs down
 }
@@ -29,9 +52,17 @@ vec4 skin(vec2 a, vec2 b) {
 	return p;
 }
 
+vec3 specked(vec3 c, vec2 a, vec2 b, vec4 s, float seed, float fine) {
+	float on = bits(a, s.a, seed, fine);
+	if (swap > 0.0) {
+		on = mix(on, bits(b, s.a, seed, fine), swap);
+	}
+	return mix(c, s.rgb * 0.85, on * 0.9);
+}
+
 void fragment() {
 	vec4 p = skin(UV, anew);
-	float rough = 1.0 - kneaded;
+	float rough = (1.0 - kneaded) * (1.0 - 0.7 * puff) * (1.0 - 0.6 * wet);
 	const float w = 3.0 / 256.0;
 	float lx = skin(UV + vec2(w, 0.0), anew + vec2(w, 0.0)).a - skin(UV - vec2(w, 0.0), anew - vec2(w, 0.0)).a;
 	float ly = skin(UV + vec2(0.0, w), anew + vec2(0.0, w)).a - skin(UV - vec2(0.0, w), anew - vec2(0.0, w)).a;
@@ -39,14 +70,29 @@ void fragment() {
 	float m = texture(marks, UV2).r;
 	float mx = texture(marks, UV2 + vec2(e, 0.0)).r - texture(marks, UV2 - vec2(e, 0.0)).r;
 	float my = texture(marks, UV2 + vec2(0.0, e)).r - texture(marks, UV2 - vec2(0.0, e)).r;
-	vec3 c = p.rgb;
-	c = mix(c, vec3(dot(c, vec3(0.333))) * vec3(1.13, 1.0, 0.78), 0.35 * kneaded);                  // worked dough is paler and even
-	c *= 1.0 - 0.30 * rough * (1.0 - smoothstep(0.10, 0.55, p.a));                                  // clefts between the lumps
-	c = mix(c, vec3(0.80, 0.755, 0.66), flour * smoothstep(0.50, 0.72, p.a) * (0.35 + 0.35 * smoothstep(0.0, 0.6, NORMAL.y)));
+	vec3 c = dough_skin(p, kneaded, flour, smoothstep(0.0, 0.6, NORMAL.y));
 	c = mix(c, c * vec3(0.72, 0.60, 0.48), smoothstep(0.05, 0.9, m) * 0.75);
 	c *= mix(0.86, 1.0, COLOR.r);             // a thin sheet lets the wood show through
+	if (speck_0.a > 0.0) {
+		c = specked(c, UV, anew, speck_0, 0.0, coarse_0);
+	}
+	if (speck_1.a > 0.0) {
+		c = specked(c, UV, anew, speck_1, 17.3, coarse_1);
+	}
+	if (puff > 0.02) {                        // blisters, and small holes where some have burst
+		float b = skin(UV * 1.9 + 0.31, anew * 1.9 + 0.31).a;
+		c = mix(c, c * 1.10, puff * 0.6);
+		c *= 1.0 - 0.42 * puff * smoothstep(0.66, 0.84, b) + 0.10 * puff * smoothstep(0.45, 0.62, b);
+	}
+	float split = dry * smoothstep(0.55, 1.0, COLOR.a) * smoothstep(0.50, 0.30, texture(paint, UV * 1.7).a);
+	c = mix(c, c * vec3(0.62, 0.50, 0.38), 0.75 * split);
+	c *= 1.0 - 0.16 * wet;
+	if (line.w > 0.5) {
+		c *= 1.0 - (0.45 + 0.4 * (line.w - 1.0)) * smoothstep(0.0016 + 0.002 * (line.w - 1.0), 0.0006, abs(dot(lies, line.xy) - line.z));
+	}
 	ALBEDO = c;
-	ROUGHNESS = 0.55;
-	SPECULAR = 0.12 + 0.18 * kneaded;
+	EMISSION = c * vec3(1.0, 0.88, 0.70) * 0.11 * aimed;
+	ROUGHNESS = mix(0.55, 0.20, wet);
+	SPECULAR = 0.12 + 0.18 * kneaded + 0.35 * wet;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(mx, 0.0, my, 0.0)).xyz * 2.2 - (VIEW_MATRIX * MODEL_MATRIX * vec4(lx, 0.0, ly, 0.0)).xyz * (0.25 + 1.5 * rough));
 }

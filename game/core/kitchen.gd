@@ -61,18 +61,82 @@ var blocks: Array[Vector3] = []                      # round places nobody walks
 
 func _ready() -> void:
 	_lay_table()
-	var all := PARTS.duplicate()
+	for p: String in PARTS:
+		bring_part(p)
 	for p in Plugs.all():                                # and what brings itself, see plugs.gd
 		if p.get("node"):
-			all[p.title] = p.node
-	for p: String in all:
-		if ResourceLoader.exists(all[p]):
-			var n: Node = load(all[p]).new()
-			n.name = p
-			n.set("kitchen", self)
-			add_child(n)
-			parts.append(n)
+			bring_part(p.title)
 	multiplayer.peer_disconnected.connect(_gone)
+
+
+## One of the bigger pieces, by its title. A cart that hasn't bought its tea yet simply has no such piece: it can come and go in a running
+## game, with everything it lays on the table (evening/gifts.gd). Every player's kitchen has to do this
+func bring_part(title: String) -> Node:
+	if has_node(title):
+		return get_node(title)
+	var file: String = PARTS.get(title, "")
+	for p in Plugs.all():
+		if str(p.get("title")) == title and p.get("node"):
+			file = p.node
+	if not ResourceLoader.exists(file):
+		return null
+	var n: Node = load(file).new()
+	n.name = title
+	n.set("kitchen", self)
+	var had := {items = by_id.duplicate(), blocks = blocks.duplicate(), tables = tables.duplicate()}
+	_bringing = title
+	add_child(n)
+	_bringing = ""
+	parts.append(n)
+	_brought[title] = {items = by_id.values().filter(func(it: Item) -> bool: return had.items.get(it.id) != it), blocks = blocks.filter(func(b: Vector3) -> bool: return b not in had.blocks),
+		tables = tables.filter(func(t: Table) -> bool: return t.spot == "" and t not in had.tables)}
+	return n
+
+
+func drop_part(title: String) -> void:
+	var n := get_node_or_null(title)
+	if n == null:
+		return
+	var kinds := {}
+	for p in Plugs.all():
+		if str(p.get("title")) == title and p.get("cards"):
+			kinds = p.cards
+	var its: Dictionary = _brought.get(title, {items = [], blocks = [], tables = []})
+	var pantry := get_node_or_null("Pantry") as Pantry
+	for it in items.duplicate():
+		if pantry and pantry.crates.any(func(c: Pantry.Crate) -> bool: return it.id in c.ids):
+			continue                                     # what lies in a crate is the pantry's, see Pantry.only()
+		if kinds.has(it.kind) or it in its.items:
+			remove_item(it.id)
+	for b: Vector3 in its.blocks:
+		blocks.erase(b)
+	for t: Table in its.tables:                          # a stove or a bench of its own, which isn't one of Table.SPOTS
+		tables.erase(t)
+		t.queue_free()
+	parts.erase(n)
+	remove_child(n)
+	n.queue_free()
+	_brought.erase(title)
+	for spot: String in _uses.keys():
+		if title in _uses[spot]:
+			_uses[spot].erase(title)
+			if _uses[spot].is_empty():
+				take_table(spot)
+
+
+## exactly these of the pieces that bring themselves
+func only_parts(titles: Array) -> void:
+	for p in Plugs.all():
+		if p.get("node"):
+			if p.title in titles:
+				bring_part(p.title)
+			else:
+				drop_part(p.title)
+
+
+var _brought := {}                                   # title -> {items, blocks} it came with
+var _uses := {}                                      # table -> the pieces that asked for it
+var _bringing := ""
 
 
 ## does any of the bigger pieces say yes?
@@ -107,24 +171,24 @@ func _lay_table() -> void:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
 	# only things you can already do something with: the rest of the kitchen comes with its own step
 	var plan := [
-		["board", t.call(-0.40, -0.47, 90)], ["dough", t.call(-1.06, -0.36)],
+		["board", t.call(-0.40, -0.47, 90)],
 		["pot", t.call(0.0, -0.22, 0, Embers.TALL)], ["jug", t.call(0.40, 0.06, 200)], ["jug", t.call(0.58, 0.16, 160)], ["lid", t.call(-0.36, 0.14)],
 		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.40, TOP + 0.052, -0.64))],
-		["bowl", t.call(0.725, -0.30)], ["bowl", t.call(0.03, -0.60)],
+		["bowl", t.call(0.750, 0.010)], ["bowl", t.call(0.03, -0.60)],
 		["basket", t.call(-0.92, 0.16)], ["loaf_1", t.call(-1.00, 0.14, 20, 0.02)], ["loaf_2", t.call(-0.82, 0.18, 80, 0.02)],
-		["knife", Transform3D(Basis(Vector3.UP, PI + 0.16) * Basis(Vector3.BACK, PI / 2), Vector3(-0.72, TOP + 0.016, -0.52))],
+		["knife", ToolRest.home("knife")],
 	]
 	var bowls := [["bowl", t.call(0.84, 0.54, 30)], ["bowl", t.call(1.05, 0.58, 80)], ["bowl", t.call(1.26, 0.54, 10)]]
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
-		plan.append(["walnut", t.call(0.725 + cos(a) * r, -0.30 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
+		plan.append(["walnut", t.call(0.750 + cos(a) * r, 0.010 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
 	if loose:
 		plan += [
 			["carrot", t.call(-0.42, -0.46, 82, 0.034)], ["carrot", t.call(-0.64, 0.02, -74)], ["carrot", t.call(-0.62, 0.12, -80)],
 			["onion", t.call(-0.62, -0.18, 40)], ["onion", t.call(-0.54, -0.12, 160)],
 			["mushroom", t.call(-0.40, -0.18, 0)], ["mushroom", t.call(-0.32, -0.13, 130)], ["mushroom", t.call(-0.43, -0.09, 230)],
-			["meat", t.call(-0.78, -0.17, 70)],
+			["meat", t.call(-0.78, -0.12, 70)],
 		]
 	for p in plan + bowls:
 		_laid.append([p[0], items.size(), p[1]])
@@ -135,7 +199,8 @@ func _lay_table() -> void:
 func make(k: String, id: int, at: Transform3D) -> Item:
 	if by_id.has(id):                                        # two pieces of the kitchen count from the same number, see "Numbers" in the README
 		push_error("%d is a %s already, now it is a %s, too" % [id, by_id[id].kind, k])
-	var own: String = Cards.all.get(k, {}).get("own", "")
+	var c: Dictionary = Cards.all.get(k, {})
+	var own: String = c.get("own", c.get("of", ""))
 	var it: Item = load(own).new() if own else Food.new() if Foods.has(k) else Item.new()
 	it.setup(k, id, at, self)
 	add_item(it)
@@ -272,6 +337,8 @@ func table_gap(p: Vector2) -> float:
 
 ## One more table beside the cart, see Table.SPOTS. Every player's kitchen has to do this
 func bring_table(spot: String) -> Table:
+	if _bringing:
+		_uses.get_or_add(spot, []).append(_bringing)
 	for t in tables:
 		if t.spot == spot:
 			return t
@@ -279,6 +346,15 @@ func bring_table(spot: String) -> Table:
 	add_child(t)
 	tables.append(t)
 	return t
+
+
+func take_table(spot: String) -> void:
+	_uses.erase(spot)
+	for t in tables.slice(1):
+		if t.spot == spot:
+			tables.erase(t)
+			remove_child(t)
+			t.queue_free()
 
 
 ## at the table or beside a pot, where one stops and works
@@ -317,6 +393,8 @@ func riders(it: Item) -> Array[Item]:
 
 func _lies_in(it: Item, o: Item) -> bool:
 	var p := it.global_transform.affine_inverse() * (o.global_position + o.global_basis.y * 0.01)
+	if o.kind == it.kind and p.y < 0.012:                     # plates in a stack: the lower one doesn't lie in the upper one
+		return false
 	var first: Dictionary = it.card.solid[0]
 	if first.has("wall"):
 		var w: Array = first.wall[-1]
@@ -325,14 +403,16 @@ func _lies_in(it: Item, o: Item) -> bool:
 	return absf(p.x) < t.x and absf(p.z) < t.z and p.y > t.y - 0.01 and p.y < t.y + 0.06
 
 
-## the vessel whose opening this point is over (or in), if any
+## the vessel whose opening this point is over (or in), if any. Of two that stand in each other the upper one
 func vessel_at(p: Vector3, but: Item, more := 0.0) -> Item:
+	var best: Item = null
 	for o in items:
 		if o != but and o.is_vessel():
 			var r: float = o.card.solid[0].wall[-1][0]
 			if Vector2(p.x - o.global_position.x, p.z - o.global_position.z).length() < r + more and p.y > o.global_position.y - 0.02:
-				return o
-	return null
+				if best == null or o.global_position.y > best.global_position.y:
+					best = o
+	return best
 
 
 func rim_of(o: Item) -> float:
@@ -760,8 +840,13 @@ func tidy() -> void:
 @rpc("authority", "reliable", "call_remote", 4)
 func _lay_again() -> void:
 	for p: Array in _laid:
-		if thing(p[1]) == null:
+		if thing(p[1]) == null and not _belongs_away(p[0]):
 			make(p[0], p[1], p[2])
+
+
+## a thing of a piece that this cart doesn't have (yet)
+func _belongs_away(kind: String) -> bool:
+	return Plugs.all().any(func(p: RefCounted) -> bool: return p.get("node") and p.get("cards") and p.cards.has(kind) and not has_node(str(p.title)))
 
 
 @rpc("any_peer", "reliable")
@@ -874,7 +959,8 @@ func toss(h: Hand, v: Vector3, spin: Vector3) -> void:
 
 ## everything a late friend needs to see the same table
 func whole() -> Dictionary:
-	var out := {cooks = [], items = [], holds = [], rides = [], parts = {}, tables = tables.slice(1).map(func(t: Table) -> String: return t.spot)}
+	var out := {cooks = [], items = [], holds = [], rides = [], parts = {}, tables = tables.slice(1).map(func(t: Table) -> String: return t.spot).filter(func(s: String) -> bool: return s != "")}
+	out.titles = parts.map(func(p: Node) -> String: return str(p.name))
 	for p in parts:
 		if p.has_method("pack"):
 			out.parts[p.name] = p.pack()
@@ -892,6 +978,11 @@ func whole() -> Dictionary:
 
 func become(w: Dictionary) -> void:
 	my_id = multiplayer.get_unique_id()
+	if w.has("titles"):
+		only_parts(w.titles)
+	for t in tables.slice(1):
+		if t.spot and t.spot not in w.get("tables", []):
+			take_table(t.spot)
 	for spot: String in w.get("tables", []):
 		bring_table(spot)
 	for n in w.items:                                        # what came since the table was laid. Pieces come with their cuts

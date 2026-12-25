@@ -163,6 +163,42 @@ def paint_bowl(R, H, wood, wet=False):
     return paint
 
 
+# ------------------------------------------------------------ a small bowl of beaten copper, heaped with sumac: dark red and dry as dust
+def sumac_heap(p):
+    a, r = np.arctan2(p[..., 2], p[..., 0]), np.hypot(p[..., 0], p[..., 2])
+    high = 2.75 + 1.55 * (1 - np.clip(r / 4.4, 0, 1) ** 1.6) + .16 * np.sin(p[..., 0] * 2.3 + 1) * np.sin(p[..., 2] * 1.9 + a)
+    high = high - 1.25 * np.exp(-((p[..., 0] - 1.3) ** 2 + (p[..., 2] + 1.5) ** 2) / 1.7)                   # somebody took a pinch
+    k = (5.1 ** 2 + 3.7 ** 2) / 7.4                                                    # it fills the inside of bowl(5.1, 3.7, .55, ..)
+    return np.maximum((p[..., 1] - high) * .8, np.hypot(r, p[..., 1] - k - .50) - k)
+
+
+def sumac_bowl():
+    b = bowl(5.1, 3.7, .55, 2.5)
+    copper, meal = scan('copper_pot-beaten', 1.0, 1.0), scan('food_flour-close', .0, 1.0)
+
+    def f(p):
+        return np.minimum(b(p), sumac_heap(p))
+
+    def paint(at):
+        p, n, ao = at['p'], at['n'], at['ao']
+        a, r = np.arctan2(p[:, 2], p[:, 0]), np.hypot(p[:, 0], p[:, 2])
+        c = copper.at(a / 6.28 * 2.0, p[:, 1] / 7 + r / 9)
+        c = c / np.maximum(c.mean(0), .01) * hexc('#7a3414')
+        dents = N1.fbm(p, 1.1, 2)
+        c = c * (.62 + .75 * dents)[:, None]
+        c = mix(c, c * hexc('#5c6a50') * 1.5, step(.56, .72, N2.fbm(p + 4, .5, 3)) * .5)                          # it has gone dull and a little green
+        c = mix(c, np.tile(hexc('#d89a62'), (len(c), 1)), step(3.3, 3.62, p[:, 1]) * .55)                          # the rim is rubbed bright
+        g = meal.at(p[:, 0] / 9, p[:, 2] / 9).mean(1)
+        g = (g - g.mean()) / max(g.std(), 1e-3)
+        fine = N2.fbm(p, 3.2, 2) - .5
+        red = mix(np.tile(hexc('#2c0c10'), (len(c), 1)), hexc('#5f1f20'), step(-1.3, 1.6, g + fine * 3.0))
+        red = mix(red, red * .45, step(.60, .70, N1.fbm(p + 7, 2.6, 2)) * .7)                                      # bits of dark skin
+        red = mix(red, np.tile(hexc('#7a3a34'), (len(c), 1)), step(.64, .72, N2.fbm(p + 21, 3.0, 2)) * .5)
+        heap = (sumac_heap(p) < b(p) - .02) & (r < 4.75)
+        return np.where(heap[:, None], shade(red, ao, .55), shade(c, ao, .32))
+    solid('Sumac_Bowl', f, (-6, -.4, -6), (6, 5, 6), .20, 420, (100, 154), (100, 100), paint, 2.)
+
+
 # ------------------------------------------------------------ the manqal: a long trough of hammered iron. -Z is the cook's side, +X the hot end
 TX, TZ, TOP, LOW = 40.0, 22.8, 20.0, 4.2             # half length, half width, how high, where its floor is
 PLACES = [(i - 3.5) * 9.0 for i in range(8)]         # skewers lie here
@@ -392,40 +428,60 @@ def paint_basket(R, H):
 
 # ------------------------------------------------------------ minced meat
 def grains(S=128, seed=5):
-    """r: height of the strand here, g: which strand (0..1), b: speck number (0: none), all of it repeats"""
+    """Soft strands of meat that lie over each other, and what is chopped into it; all of it repeats. r: how high the strand lies here, g: which strand
+    (0..1), b: the number of a white bit (0: none), a: the number of a green bit (1: none). The more there is of something, the more numbers show"""
     r = np.random.default_rng(seed)
     high = np.zeros((S, S))
     who = np.zeros((S, S))
-    Y, X = np.mgrid[:S, :S] + .5
-    for i in range(2700):                                                               # short thick crumbs of meat and fat, as a big knife leaves them
+
+    def dab(x, y, rad, put):
+        n = int(rad) + 2
+        for dy in range(-n, n + 1):
+            for dx in range(-n, n + 1):
+                put(int(math.floor(x)) + dx, int(math.floor(y)) + dy)
+
+    for i in range(1150):
         x, y, a = r.random() * S, r.random() * S, r.random() * 2 * math.pi
-        bend = r.normal(0, .30)
-        n, rad, lift, num = r.integers(2, 7), r.uniform(1.0, 1.75), r.random() * .45, r.random()
+        bend, n, rad, lift, num = r.normal(0, .16), int(r.integers(5, 15)), r.uniform(1.9, 3.1), r.random() * .52, r.random()
         for k in range(n):
-            x, y, a = x + math.cos(a) * 1.2, y + math.sin(a) * 1.2, a + bend
-            x0, y0 = int(x), int(y)
-            for dy in range(-3, 4):
-                for dx in range(-3, 4):
-                    px, py = x0 + dx, y0 + dy
-                    d = math.hypot(px + .5 - x, py + .5 - y) / rad
-                    if d < 1:
-                        h = lift + .55 * math.sqrt(1 - d * d) * (1 - .35 * abs(2 * k / (n - 1) - 1) ** 3)
-                        if h > high[py % S, px % S]:
-                            high[py % S, px % S], who[py % S, px % S] = h, num
-    speck = np.zeros((S, S))
-    for i in range(330):                                                                 # chopped onion and herbs: little crooked chips
-        x, y, num, a = r.random() * S, r.random() * S, r.uniform(.02, 1), r.random() * math.pi
-        w, h = r.uniform(.9, 1.9), r.uniform(.6, 1.1)
-        for dy in range(-4, 5):
-            for dx in range(-4, 5):
-                u, v = dx * math.cos(a) + dy * math.sin(a), -dx * math.sin(a) + dy * math.cos(a)
-                if abs(u) < w and abs(v) < h:
-                    speck[int(y + dy) % S, int(x + dx) % S] = num
-    return np.stack([high / high.max(), who, speck], -1)
+            x, y, a = x + math.cos(a) * 1.1, y + math.sin(a) * 1.1, a + bend
+            fat = rad * (1 - .45 * abs(2 * k / (n - 1) - 1) ** 3)
+
+            def put(px, py):
+                d = math.hypot(px + .5 - x, py + .5 - y) / fat
+                if d < 1:
+                    h = lift + .48 * math.sqrt(1 - d * d)
+                    if h > high[py % S, px % S]:
+                        high[py % S, px % S], who[py % S, px % S] = h, num
+            dab(x, y, fat, put)
+    white, green = np.zeros((S, S)), np.ones((S, S))
+    for i in range(300):                                                                 # tail fat and onion: little blunt cubes, no two alike
+        x, y, num, a, w, h = r.random() * S, r.random() * S, (i + .5) / 300, r.random() * math.pi, r.uniform(1.3, 3.0), r.uniform(1.1, 2.1)
+
+        def put(px, py):
+            u, v = px + .5 - x, py + .5 - y
+            u, v = u * math.cos(a) + v * math.sin(a), -u * math.sin(a) + v * math.cos(a)
+            if abs(u / w) ** 3 + abs(v / h) ** 3 < 1:
+                white[py % S, px % S] = max(num, .004)
+        dab(x, y, 3.2, put)
+    for i in range(280):                                                                 # parsley: flakes and bits of stalk
+        x, y, num, a = r.random() * S, r.random() * S, (i + .5) / 300, r.random() * math.pi
+        w, h, curl = (r.uniform(1.2, 2.3), r.uniform(.8, 1.4), 0) if r.random() < .75 else (r.uniform(2.4, 3.4), .62, r.uniform(-.12, .12))
+
+        def put(px, py):
+            u, v = px + .5 - x, py + .5 - y
+            u, v = u * math.cos(a) + v * math.sin(a), -u * math.sin(a) + v * math.cos(a)
+            if (u / w) ** 2 + ((v - curl * u * u) / h) ** 2 < 1:
+                green[py % S, px % S] = num
+        dab(x, y, 3.6, put)
+    return np.stack([high / high.max(), who, white, np.maximum(green, .004)], -1)
 
 
 if __name__ == '__main__':
-    picture(os.path.join(OUT, 'grains.png'), grains())
+    g = grains()
+    picture(os.path.join(OUT, 'grains.png'), g)
+    r = g[:, :, 0]                                                                       # for the light, softer. A file of its own: a phone can't look at one picture sharply and softly at once
+    picture(os.path.join(OUT, 'relief.png'), sum(np.roll(r, (y, x), (0, 1)) * (.36, .13, .03)[abs(x) + abs(y)] for x in (-1, 0, 1) for y in (-1, 0, 1)))
     make_skewer()
     f = bowl(15.5, 8.2, 1.3, 7.0)
     solid('Basin', f, (-17, -.4, -17), (17, 9, 17), .42, 900, (0, 256), (256, 256), paint_bowl(15.5, 8.2, light_wood), 5.)
@@ -434,5 +490,6 @@ if __name__ == '__main__':
     solid('Manqal', trough, (-46, -.5, -27), (46, 21.5, 27), .36, 2300, (256, 256), (256, 256), paint_trough, 6.)
     solid('Coal_Basket', basket(10.5, 12.0), (-13, -.8, -13), (13, 13.6, 13), .34, 620, (320, 0), (192, 192), paint_basket(10.5, 12.0), 5.)
     solid('Water_Bowl', bowl(8.2, 5.4, .9, 3.6), (-9.5, -.4, -9.5), (9.5, 6.2, 9.5), .26, 420, (184, 24), (128, 128), paint_bowl(8.2, 5.4, dark_wood), 3.)
+    sumac_bowl()
     glb.save(os.path.join(OUT, 'kebab.glb'))
     picture(os.path.join(OUT, 'kebab.png'), sheet)

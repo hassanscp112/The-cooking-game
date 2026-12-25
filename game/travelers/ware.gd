@@ -5,6 +5,8 @@ class_name Ware
 ##   eaten = {how = "scoop"}      from a plate that stays in the left hand or on its lap: the right hand brings it up in small bits
 ##   eaten = {how = "sip"}        drunk: a bowl, a glass. A bowl that holds only pieces and nothing wet is scooped by itself
 ##
+##   eaten = {how = "share"}      a big tray that stays where it stands: up to four gather round it and eat with their fingers, see feast.gd
+##
 ## All other values are optional, the ones below are used instead. Sizes in metres from the thing's own zero point, shares of a full one:
 ##
 ## first, sips   how much the first taste takes, and all the others
@@ -16,12 +18,16 @@ class_name Ware
 ##   bite        from, to: the two ends, the first bite is at `from`. Left out: the ends of its longest side.
 ##               inside: a place in its picture (UV) with the colour of its inside. A thing with a function eaten_to(share) does its own biting
 ##   scoop       high, wide: how high the food lies, and how wide the plate is.   lump: the colour of what the fingers bring up. Pieces that
-##               lie on it are taken one by one; a heap that isn't a thing of its own gets smaller with eaten_to(share)
+##               lie on it are taken one by one. A heap, or rolls that aren't things of their own, are the business of the part of the
+##               kitchen they belong to. It may have  eats(thing), see cooking/dish.gd: {} means nobody takes an empty plate;
+##               eaten_from(thing, share): 0 all is there, 1 all is gone;  handful(thing) -> Node3D: what the fingers bring up,
+##               its middle at zero, or null for a small lump. All three also for a bowl with nothing wet in it
 
 const WAYS := {
 	"sip": {high = 0.0735, wide = 0.084, first = 0.34, tip = 0.5, sips = [0.24, 0.22, 0.20], tips = [0.65, 0.65, 1.15], pause = Vector2(1.2, 2.2), sound = "slurp", loud = 0.6},
 	"bite": {first = 0.18, sips = [0.18, 0.18, 0.18, 0.14, 0.14], pause = Vector2(0.7, 1.4), sound = "bite", loud = 0.8, inside = null},
 	"scoop": {high = 0.030, wide = 0.080, first = 0.16, sips = [0.17, 0.17, 0.17, 0.17, 0.16], pause = Vector2(0.5, 1.2), sound = "grab", loud = 0.35, lump = Color(0.80, 0.70, 0.52)},
+	"share": {pause = Vector2(0.4, 1.3), lump = Color(0.90, 0.80, 0.62)},
 }
 ## things whose cards don't say it
 const KINDS := {
@@ -128,13 +134,15 @@ static func holds(it: Item) -> bool:
 	return of(it).how == "sip"
 
 
-## a heap on a plate gets smaller. What it looks like then is the thing's own to know: eaten_to(share)
+## A heap on a plate gets smaller. What it looks like then is the thing's own to know, eaten_to(share), or that of the part of the
+## kitchen the food belongs to, eaten_from(thing, share): on every device
 static func less(it: Item, share: float) -> void:
-	if holds(it):
-		return
 	it.set_meta("eaten", share)
 	if it.has_method("eaten_to"):
 		it.call("eaten_to", share)
+	for p in it.kitchen.parts:
+		if p.has_method("eaten_from"):
+			p.eaten_from(it, share)
 
 
 ## So much of it is gone, seen from the end at the mouth. What was beyond the bite is pushed back onto it: no new corners are needed,

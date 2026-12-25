@@ -91,9 +91,8 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var back := see * Vector3(0.94, 0, 0.34)
 	var level := Basis(Vector3.UP, atan2(back.x, back.z) - atan2(g.x, g.z)) if Vector2(g.x, g.z).length() > 0.01 else Basis(Vector3.UP, f.cook.yaw)
 	var b := Basis(Vector3.UP.cross(to).normalized(), tip) * level
-	var s: Dictionary = it.card.solid[0]
-	var r := float(s.wall[-1][0]) if s.has("wall") else float(s.r)
-	var y := float(s.wall[-1][1]) if s.has("wall") else float(s.to_y)
+	var r := Strew.rim(it).x
+	var y := Strew.rim(it).y
 	var still := Basis(Vector3.UP.cross(to).normalized(), _tip.x)
 	var lip := still * (to * r * 0.92 + Vector3.UP * y)
 	var high := 0.065 if _row and not _row.alone() else 0.10

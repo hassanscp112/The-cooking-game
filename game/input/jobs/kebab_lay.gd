@@ -15,14 +15,16 @@ func title() -> String:
 func fits(held: Item, hit: Dictionary) -> Item:
 	if not held is Skewer:
 		return null
-	_m = f.cook.kitchen.get_node("Manqal")
+	_m = f.cook.kitchen.get_node_or_null("Manqal")            # a cart that only has soup so far has none
+	if _m == null:
+		return null
 	var p := _m.spot(hit)
-	return held if p != Vector3.INF and _m.free_slot(p.x) >= 0 else null
+	return held if p != Vector3.INF and _m.free_slot(p.x, not held.bare()) >= 0 else null
 
 
 func begin(_on: Item, at: Vector3) -> void:
 	_x = _m.to_local(at).x
-	_slot = _m.free_slot(_x)
+	_slot = _m.free_slot(_x, _meat())
 	_down = false
 	_t = 0.0
 
@@ -32,7 +34,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	if not _down:
 		var right := f.cook.camera.global_basis.x.dot(_m.global_basis.x)
 		_x = clampf(_x + drag.x * right * 0.9, -Manqal.HALF.x, Manqal.HALF.x)
-		var s := _m.free_slot(_x)
+		var s := _m.free_slot(_x, _meat())
 		if s >= 0 and s != _slot:
 			_slot = s
 			Sfx.buzz(8)
@@ -73,3 +75,8 @@ func busy() -> bool:
 	f.cook.kitchen.release(f.hand())
 	Sfx.play("iron", it.global_position, 0.30, 1.25)
 	return false
+
+
+func _meat() -> bool:
+	var sk := f.hand().held as Skewer
+	return sk != null and not sk.bare()

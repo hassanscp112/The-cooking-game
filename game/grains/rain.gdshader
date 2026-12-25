@@ -1,10 +1,11 @@
 // Grains in the air, a few in a bunch. The whole flight is worked out here: each bunch only knows where, when and how fast it started.
-// The columns of its place hold: x how fast it goes, y (when it started, seconds until it lands, a number of its own), z (how long it stays lying, size, 0)
+// The columns of its place hold: x how fast it goes, y (when it started, seconds until it lands, a number of its own), z (how long it stays lying, size, 1: powder, a soft veil)
 shader_type spatial;
 render_mode diffuse_lambert_wrap, specular_disabled, cull_back, skip_vertex_transform, blend_mix, depth_draw_never;      // not in the depth picture: single grains would be nothing but ink
 
 uniform float now = 0.0;
 varying flat vec3 colour;
+varying flat float soft;
 
 void vertex() {
 	vec3 from = MODEL_MATRIX[3].xyz;
@@ -30,7 +31,8 @@ void vertex() {
 	float a = k.z * 90.0 + fly * mix(-14.0, 14.0, fract(k.z * 3.7));
 	float b = k.z * 50.0 + fly * 9.0;
 	mat3 m = mat3(vec3(cos(a), 0.0, sin(a)), vec3(0.0, 1.0, 0.0), vec3(-sin(a), 0.0, cos(a))) * mat3(vec3(cos(b), sin(b), 0.0), vec3(-sin(b), cos(b), 0.0), vec3(0.0, 0.0, 1.0));
-	vec3 q = m * VERTEX * s * mix(vec3(1.0), vec3(1.6, 1.0, 1.6), lie);
+	soft = z.z;
+	vec3 q = m * VERTEX * s * mix(1.0, 0.6 + 2.2 * t, soft) * mix(vec3(1.0), vec3(1.6, 1.0, 1.6), lie);
 	q.y = mix(q.y, max(q.y * 0.15, 0.0), lie);                  // on the table they lie flat
 	VERTEX = (VIEW_MATRIX * vec4(p + q, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(m * NORMAL, 0.0)).xyz);
@@ -39,5 +41,5 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = colour;
-	ALPHA = 1.0;
+	ALPHA = mix(1.0, 0.20, soft);
 }

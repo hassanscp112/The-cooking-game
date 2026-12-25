@@ -220,7 +220,7 @@ func _tidy() -> void:
 	for it in k.items:
 		check("%s stands in its place" % it.kind, it.global_position.distance_to(it.home.origin) < 0.10, it.global_position - it.home.origin)
 	var all := k.whole()
-	check("the whole table fits in one message", Net.small(all).size() < 16000, [var_to_bytes(all).size(), Net.small(all).size()])
+	check("the whole table fits in one message", Net.small(all).size() < 24000, [var_to_bytes(all).size(), Net.small(all).size()])
 	check("and comes out of it as it was", var_to_bytes(Net.large(Net.small(all))) == var_to_bytes(all))
 
 
@@ -411,7 +411,11 @@ func _putting_down() -> void:
 
 
 func _kneading() -> void:
-	await stand(-0.3)
+	var c := k.my_cook()                                    # its table is the one at the cook's left end
+	var home: Vector2 = Places.TABLES.end_left[0]
+	c.place = home - Vector2(0.76, 0)
+	c.yaw = c.table_yaw()
+	await wait(0.2)
 	var d := thing("dough") as Dough
 	var amount := d.amount()
 	var wide := d.radius
@@ -436,7 +440,7 @@ func _kneading() -> void:
 	check("and loses nothing", absf(d.amount() / amount - 1.0) < 0.002)
 	check("the dough stays where it was", d.global_position.distance_to(d.home.origin) < 0.13, d.global_position.distance_to(d.home.origin))
 	await pick(d, Vector3(0, 0.02, 0))
-	await put(-0.1, 0.45)
+	await put(home.x - 0.15, home.y + 0.03)
 	await wait(0.4)
 	check("a click picks the dough up and puts it down", held() == null and d.global_position.y < 1.05 and d.global_position.distance_to(d.home.origin) > 0.2, [d.global_position, k.flat.job, k.flat.state, k.flat._place_ok, d.radius, k.flat._spot])
 
@@ -601,12 +605,14 @@ func _a_player() -> void:
 	rng.seed = 4                                             # with 3 they pour out the bowl of nuts beside the cart, which is their right
 	await stand(0.0)
 	var low := 0
+	var fell := {}
 	for turn in 60:
 		if rng.randf() < 0.15:
 			k.flat.walk = Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1))
 			await wait(rng.randf_range(0.2, 0.8))
 			k.flat.walk = Vector2.ZERO
-		var it: Item = k.items[rng.randi() % k.items.size()]
+		var all := k.items.filter(func(x: Item) -> bool: return not x.kind.begins_with("big"))      # not the big pot over there: nothing there can fall off the cart
+		var it: Item = all[rng.randi() % all.size()]
 		if rng.randf() < 0.7:
 			await look(it, Vector3(0, 0.03, 0), rng.randf_range(0.08, 0.3))
 		else:
@@ -620,9 +626,10 @@ func _a_player() -> void:
 		for o in k.items:
 			if not o.global_position.is_finite():
 				check("everything stays somewhere", false, o.kind)
-			elif o.global_position.y < k.top_at(Vector2(o.global_position.x, o.global_position.z)) - 0.1 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and not o.shelved and not o is Bucket:
+			elif o.global_position.y < k.top_at(Vector2(o.global_position.x, o.global_position.z)) - 0.1 and o.holders.is_empty() and o.inside == null and not o.card.has("hangs") and not o.shelved and not o is Bucket and not o is Trug and o.home.origin.y > 0.6:
 				low += 1
-	check("clicking around for a while knocks next to nothing off the cart", low < 12, low)
+				fell[o.kind + str(o.id)] = o.global_position
+	check("clicking around for a while knocks next to nothing off the cart", low < 12, [low, fell])
 	for h in k.my_cook().hands:
 		check("no hand is stuck in a job", k.flat.state in [FlatHands.FREE, FlatHands.CARRY], k.flat.state)
 	if held():

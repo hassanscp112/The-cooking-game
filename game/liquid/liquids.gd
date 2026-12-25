@@ -116,7 +116,7 @@ func _ready() -> void:
 
 ## it waits beside the place where you dip it
 func _bucket_place() -> Transform3D:
-	var p := Vector2(1.45, -2.85)
+	var p := Vector2(0.74, -2.80)                            # beside the way to the stream, clear of the butcher's block
 	return Transform3D(Basis(Vector3.UP, 0.5), Vector3(p.x, Clearing.high(p) + 0.004, p.y))
 
 
@@ -677,14 +677,14 @@ func _process(dt: float) -> void:
 		streams[id].frame(dt)
 	bits.frame(dt)
 	drops.frame(dt)
-	hot = _smoke + hot
-	_smoke = []
 	for p: Array in _puffs.duplicate():
 		p[3] -= dt
 		if p[3] <= 0.0:
 			_puffs.erase(p)
 		else:
 			hot.append([p[0], p[1], p[2] * minf(1.0, p[3] * 0.7), 5])
+	hot = _smoke + hot
+	_smoke = []
 	steam.frame(hot, dt)
 	embers.frame(dt)
 	sounds.frame(dt)
@@ -1032,6 +1032,9 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 	if o:
 		edge[1] += o[3]
 	var lip: Vector3 = edge[0]
+	var meets := _goes_to(lip, edge[1], v) if tip > 0.35 else -1
+	if meets >= 0:                                           # whoever takes it over wants to know where, see _taker
+		_fell_at[meets] = lip
 	if rate < 9.0:
 		if rate > 0.0 or _drip.has(v.id):
 			_dribble(v, b, lip, rate, dt)
@@ -1207,6 +1210,7 @@ func under(p: Vector3, but: Item) -> Dictionary:
 			if not v.card.has("dips") and v.global_basis.y.y >= 0.8 and not v.has_meta("shut"):      # shut: something sits on it like a lid
 				var r := Hollow.of(v).brim.x + 0.004
 				_open.append([v.global_position.x, v.global_position.z, r * r, v])
+		_open.sort_custom(func(a: Array, b: Array) -> bool: return a[3].global_position.y > b[3].global_position.y)      # the upper one of two plates that stand in each other
 	for o: Array in _open:
 		var x: float = p.x - o[0]
 		var z: float = p.z - o[1]
@@ -1253,6 +1257,11 @@ func _land(from: Item, at: Vector3, speed: Vector3, ml: float) -> void:
 		_last_tint[from.id] = brews[from.id].tint()
 	var c: Color = _last_colour.get(from.id, WATER)
 	var strong := clampf(ml / Stream.BEAT / 200.0, 0.1, 1.6)
+	for p in kitchen.parts:                                  # a pizza, a roast: what is poured over them stays there
+		if p.has_method("catches") and p.catches(from, at, ml, c):
+			if _rng.randf() < 0.3:
+				drops.splash(at + Vector3.UP * 0.012, c, 0.12 * strong, 0.012)
+			return
 	if u.has("item"):
 		fell[u.item.id] = speed.y * speed.y / 19.6
 	if u.has("pool"):

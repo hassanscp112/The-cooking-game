@@ -20,6 +20,8 @@ func _gap(p: Vector2, but := "") -> float:
 	for t in tables:
 		if t.spot != but:
 			near = minf(near, t.gap(p))
+			for r in t.feet:                                  # the end of the trough, the shafts of the wagon: feet may come 8 cm closer to those
+				near = minf(near, p.distance_to(t.out(t.mine(p).clamp(r.position, r.end))) + 0.08)
 	for g: String in Places.GROUND:
 		if g != but:
 			near = minf(near, Places.gap(g, p))
@@ -44,7 +46,7 @@ func _ready() -> void:
 			if on < 0:
 				continue
 			for b in who.size():
-				if b != on:
+				if b != on and not Places.side_by_side(who[on][0], who[b][0]):
 					var k: String = "%s %s" % [who[mini(on, b)][0], who[maxi(on, b)][0]]
 					far[k] = minf(far.get(k, INF), d[b])
 	var tight: Array = far.keys().filter(func(k: String) -> bool: return far[k] < 1.0)
@@ -122,7 +124,7 @@ func _ready() -> void:
 			for i in range(10, 98):
 				var p := eye.lerp(q, i / 100.0)
 				for g: String in Places.GROUND:
-					if Places.gap(g, p) <= 0.12:
+					if not Places.GROUND[g].has("low") and Places.gap(g, p) <= 0.12:
 						hides["%s from x %.1f" % [g, x]] = true
 	_says(hides.is_empty(), "nothing hides the fire, the travelers or the road from the counter: %s" % ", ".join(hides.keys()))
 	print("PLACES: %s" % ("all good" if bad == 0 else "%d WRONG" % bad))

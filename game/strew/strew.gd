@@ -5,7 +5,7 @@ extends Node3D
 ##
 ## A thing one can strew out of says so on its card:
 ##   dry     what it is, a line in cooking/larder.gd: "salt", "sugar", "tea" ...
-##   grain   how it looks: "crystal", "powder", "leaf" or "pod"
+##   grain   how it looks: "crystal", "powder", "leaf", "pod" or "sliver"
 ##   pinch   grams a second
 ##   dust    its colour, if it isn't white
 ## A vessel whose content changes (a mortar) says it by its part of the kitchen instead:
@@ -15,6 +15,7 @@ extends Node3D
 ## Where a bit lands, the parts of the kitchen are asked first:
 ##   strewn(thing, what, grams, place) -> bool     true: it is mine, I took it. With 0 grams: would you take it?
 ##   It is called on the device of whoever strews; telling the friends is up to the part
+##   keeps(thing, what) -> bool                    optional, true: the part draws it itself where it lies, the falling bits vanish there
 ## What nobody wants goes into the soup (Liquids.season) or onto the food (Morsels.season). On the table it only lies there.
 ## Everybody sees the grains by himself, from how the thing is held. Only the one who holds it says where they went.
 
@@ -29,6 +30,7 @@ const LOOKS := {
 	powder = [Vector3(0.0019, 0.0014, 0.0019), 70.0, 2.0, 0.075],
 	leaf = [Vector3(0.0062, 0.0011, 0.0017), 26.0, 9.0, 0.085],
 	pod = [Vector3(0.0072, 0.0042, 0.0044), 9.0, 8.0, 0.050],
+	sliver = [Vector3(0.0300, 0.0050, 0.0050), 1.3, 5.0, 0.060],            # sliced onion, pickles
 }
 
 var kitchen: Kitchen
@@ -82,11 +84,18 @@ static func welcome(k: Kitchen, on: Item, what: Dictionary) -> bool:
 	return k.parts.any(func(p: Node) -> bool: return p.has_method("strewn") and p.strewn(on, kind, 0.0, on.global_position))
 
 
+## how far its rim is from its middle, and how high. A bunch of leaves has none: they fall from its underside
+static func rim(it: Item) -> Vector2:
+	var s: Dictionary = it.card.solid[0]
+	if s.has("wall"):
+		return Vector2(s.wall[-1][0], s.wall[-1][1])
+	return Vector2(s.r, s.to_y) if s.has("to_y") else Vector2(0.03, 0.02)
+
+
 ## where it runs out when it is tipped: the lowest place of its rim
 static func lip_of(it: Item) -> Vector3:
-	var s: Dictionary = it.card.solid[0]
-	var r := float(s.wall[-1][0]) if s.has("wall") else float(s.r)
-	var y := float(s.wall[-1][1]) if s.has("wall") else float(s.to_y)
+	var r := rim(it).x
+	var y := rim(it).y
 	var down := it.global_basis.inverse() * Vector3.DOWN
 	var out := Vector3(down.x, 0, down.z)
 	return it.global_transform * (out.normalized() * r * 0.92 + Vector3.UP * y) if out.length() > 0.05 else it.global_transform * Vector3(0, y, 0)
@@ -130,6 +139,8 @@ func _trickle(it: Item, what: Dictionary, dt: float) -> void:
 	var look: Array = LOOKS[grain]
 	var n: float = float(_due.get(it.id, _rng.randf())) + g * look[1]
 	var colour: Color = what.get("dust", Color(0.90, 0.88, 0.82))
+	if land.item and what.dry is String and kitchen.parts.any(func(p: Node) -> bool: return p.has_method("keeps") and p.keeps(land.item, what.dry)):
+		land.gone = true
 	while n >= 1.0:
 		n -= 1.0
 		var side := Vector3(_rng.randf_range(-1, 1), 0, _rng.randf_range(-1, 1)) * float(look[3])
