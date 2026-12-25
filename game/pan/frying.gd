@@ -268,7 +268,7 @@ func _empty() -> void:
 
 ## the box around a thing: [half its size, where and how it lies in the thing]
 static func box_of(o: Item) -> Array:
-	if o is Egg or o is Curd or o is ButterLump:
+	if o.has_method("in_pan_box"):                          # it knows by itself: an egg, curd, butter, a patty
 		return o.in_pan_box()
 	if o is Food:
 		var b: Array = o.box()
@@ -1422,7 +1422,7 @@ func _show(id: int, s: Skillet.Sear) -> void:
 	if o is Food:
 		o.set_cooked(s.done)
 		o.set_brown(s.brown)
-	elif o is Curd:
+	elif o.has_method("look"):
 		o.look(s.done, s.brown)
 
 

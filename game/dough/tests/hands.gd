@@ -1,0 +1,135 @@
+extends "res://tests/hands_sheet.gd"
+## The motions of the dough, looked at and measured like every tool (see hands_sheet.gd). Most of them are done with empty hands.
+##   godot res://dough/tests/hands.tscn -- OUT_DIR|check [knead pull mix roll cut join cover bread_turn bread_carry ...]
+
+const ALL := ["knead", "pull", "mix", "roll", "cut", "join", "cover", "bread_turn", "bread_carry", "sheet_carry"]
+
+
+func _ready() -> void:
+	process_priority = 100
+	bare = true
+	var a := OS.get_cmdline_user_args()
+	out = a[0]
+	check = out == "check"
+	if not check:
+		DirAccess.make_dir_recursive_absolute(out)
+	main = Main.new()
+	main.name = "Main"
+	get_tree().root.add_child.call_deferred(main)
+	await get_tree().create_timer(0.3).timeout
+	RenderingServer.render_loop_enabled = false
+	main.start()
+	await get_tree().create_timer(1.0).timeout
+	for what: String in (Array(a.slice(1)) if a.size() > 1 else ALL):
+		await _motion(what)
+	if check:
+		print("HANDS CHECKED: %d faults" % _faults)
+	get_tree().quit(mini(_faults, 100))
+
+
+func _wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+
+func _thing(kind: String) -> Item:
+	for it in main.kitchen.items:
+		if it.kind == kind and it.inside == null:
+			return it
+	return null
+
+
+func _motion(what: String) -> void:
+	var k := main.kitchen
+	var c := k.my_cook()
+	var f := k.flat
+	var spot := Vector3(3.40, 0.89, -0.42)
+	var press := true
+	var secs := 1.8
+	var move := "fro"
+	var on: Item = _thing("dough")
+	c.place = Vector2(2.72, -0.42)
+	match what:
+		"knead":
+			on.global_position = spot
+		"pull":
+			on.global_position = spot
+			spot += Vector3(-0.02, 0.0, 0.07)
+			move = "out"
+		"mix":
+			var b := _thing("trough")
+			on.global_position = Vector3(3.6, 0.89, 0.1)
+			on = b
+			spot = b.global_position
+			k.get_node("Bakery").batch(b).put({flour = 500.0, water = 300.0}, 0.0, 0.0, 0.06)
+			move = "round"
+		"roll", "cut", "join", "cover":
+			on.global_position = spot
+			var tool := {roll = "pin", cut = "knife", join = "dough", cover = "cloth"}
+			if what == "join":
+				var bit: Dough = sheet(k, Vector3(3.3, 1.2, 0.0), 60.0, 0.03)
+				f._start_take(bit)
+			else:
+				var t := _thing(tool[what])
+				if t == null:
+					print("HANDS no ", tool[what], " ", k.items.map(func(i: Item) -> String: return i.kind))
+					return
+				f._start_take(t)
+			c.yaw = c.table_yaw()
+			await _wait(1.4)
+		"bread_turn":
+			k.get_node("Manqal").coals.settled()
+			var plate := _thing("iron_plate")
+			k.get_node("Frying").irons[plate.id].heat = 0.8
+			_thing("smasher").global_position = Vector3(0.2, 1.02, 0.3)
+			c.place = Vector2(0.84, -1.12)
+			spot = plate.global_position + Vector3(-0.02, 0.012, 0.0)
+			sheet(k, spot, 110.0, 0.12)
+			await _wait(4.0)
+			move = "up"
+			secs = 0.5
+		"bread_carry":
+			await _wait(0.1)
+			on = k.thing(k.get_node("Bakery").breads.pile.ids[0])
+			c.place = Vector2(-1.1, -1.12)
+			spot = on.global_position
+			press = false
+		"sheet_carry":
+			on = sheet(k, spot + Vector3(0, 0.01, 0.1), 160.0, 0.14)
+			_thing("dough").global_position = Vector3(3.7, 0.89, -0.8)
+			spot = on.global_position
+			press = false
+	c.yaw = c.table_yaw()
+	c.lean_to = Vector3.INF
+	await _wait(0.5)
+	for i in 24:
+		f.look_to(spot + Vector3.UP * 0.02)
+		await get_tree().process_frame
+	print("HANDS %s job %s over %s held %s" % [what, f.job, f.over.kind if f.over else "-", f.hand().held.kind if f.hand().held else "-"])
+	_begin(what)
+	f.grip = true
+	if press:
+		await _drive(move, secs)
+	else:
+		await _wait(0.06)
+		f.grip = false
+		await _wait(0.8)
+		f.walk = Vector2(0.6, 0)
+		await _wait(0.5)
+		f.walk = Vector2.ZERO
+		await _wait(0.4)
+	if not check:
+		await HandShots.take(main, out.path_join(what + ".png"))
+		_say(what, "")
+		await _drive(move, 0.3)
+		await HandShots.take(main, out.path_join(what + "-2.png"))
+		_say(what, "2")
+	f.grip = false
+	await _wait(0.9)
+	_done()
+	f._let_go_left()
+	if f.hand().held:
+		var it := f.hand().held
+		k.release(f.hand())
+		it.global_position = Vector3(3.6, 1.0, -0.9)
+	f._go(FlatHands.FREE)
+	await _wait(0.4)

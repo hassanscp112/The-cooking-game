@@ -124,6 +124,7 @@ var heart := PackedVector3Array()         # middle of each row, where it was in 
 var wide := PackedFloat32Array()      # and how far its chips reach from there, see arrays()
 var middle := Vector3.ZERO                # of the whole
 var volume := 0.0
+var hollow := false                       # a chop may leave more than two chips of one, see islands()
 var flat := {}                            # after loosen(): {up, reach, high, low}
 
 
@@ -189,6 +190,7 @@ func twin() -> Dice:
 	d.middle = middle
 	d.volume = volume
 	d.flat = flat
+	d.hollow = hollow
 	return d
 
 
@@ -234,6 +236,9 @@ func chop(n: Vector3, d: float) -> int:
 		if two.is_empty() or two[0].volume < least * 0.5 or two[1].volume < least * 0.5:
 			continue
 		made += 1
+		if hollow:
+			_one_by_one(i, two, n, rng)
+			continue
 		var side := _nudge(s, two[0], n * GAP * rng.randf_range(0.7, 1.5), rng)
 		s = _nudge(s, two[1], -n * GAP * rng.randf_range(0.7, 1.5), rng)
 		var r := row[i]
@@ -255,6 +260,67 @@ func chop(n: Vector3, d: float) -> int:
 		seats[i] = s
 		seats.append(side)
 	return made
+
+
+## the same for what has a room inside: each half can be several chips now
+func _one_by_one(i: int, two: Array[Chip], n: Vector3, rng: RandomNumberGenerator) -> void:
+	var s := seats[i]
+	var r := row[i]
+	var first := s_lead(i, r)
+	var old := lead[r]
+	var mine := true
+	for k: int in [1, 0]:
+		for c in islands(two[k]):
+			var to := _nudge(s, c, n * GAP * rng.randf_range(0.7, 1.5) * (1.0 if k == 0 else -1.0), rng)
+			if mine:
+				mine = false
+				chips[i] = c
+				seats[i] = to
+				if first:
+					lead[r] = to
+					heart[r] = c.middle
+				continue
+			chips.append(c)
+			seats.append(to)
+			if lead.size() < ROWS:
+				row.append(lead.size())
+				lead.append(to)
+				was.append(old)
+				heart.append(c.middle)
+			else:
+				row.append(r)
+
+
+## the parts of a chip that don't touch each other any more
+static func islands(c: Chip) -> Array[Chip]:
+	var at := {}                                             # place -> the first face there
+	var up := PackedInt32Array()
+	up.resize(c.f.size())
+	var from := 0
+	for k in c.f.size():
+		up[k] = k
+		for i in range(from, from + c.f[k]):
+			var a := Lump._root(up, at.get_or_add(c.p[i], k))
+			var b := Lump._root(up, k)
+			if a != b:
+				up[maxi(a, b)] = mini(a, b)
+		from += c.f[k]
+	var all := {}
+	from = 0
+	for k in c.f.size():
+		var r := Lump._root(up, k)
+		if not all.has(r):
+			all[r] = Chip.new()
+		all[r].face(c.p.slice(from, from + c.f[k]), c.n.slice(from, from + c.f[k]), c.uv.slice(from, from + c.f[k]))
+		from += c.f[k]
+	if all.size() < 2:
+		return [c]
+	var out: Array[Chip] = []
+	for r: int in all:
+		all[r].done()
+		if all[r].volume > LEAST * 0.3:
+			out.append(all[r])
+	return out if out else [c] as Array[Chip]
 
 
 static func _nudge(s: Transform3D, c: Chip, by: Vector3, rng: RandomNumberGenerator) -> Transform3D:
