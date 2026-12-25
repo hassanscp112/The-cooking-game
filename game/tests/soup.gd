@@ -18,7 +18,7 @@ func _ready() -> void:
 	l.brews[thing("ladle").id].parts.clear()                # it comes full out of the big pot
 	l.brews[thing("ladle").id].bits.clear()
 	l.brews[thing("ladle").id]._sum = -1.0
-	var all := [_hollows, _colours, _melting, _soaking, _brimful, _slopping, _whirling, _foods, _boiling_away, _sticking, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
+	var all := [_hollows, _colours, _melting, _soaking, _brimful, _slopping, _whirling, _foods, _boiling_away, _sticking, _more_or_less_fire, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -590,6 +590,55 @@ func _boiling_away() -> void:
 		l._cook(1.0)
 	check("but not after three minutes", b.parts.get("spinach", 0.0) < 10.0 and b.parts.old_green > 45.0, b.parts)
 	l.stew.steams = false
+
+
+## the big pot up and down on its chain, the small one half off its coals
+func _more_or_less_fire() -> void:
+	var big: Hung = thing("cauldron")
+	var pot := thing("pot")
+	check("it hangs in the middle, where it simmers", big.lift == 0.0 and l.fire_under(big) > Liquids.SIMMERS and l.fire_under(big) < 0.6, l.fire_under(big))
+	for way: Array in [["up", -0.6, Hung.HIGH], ["down", 1.1, Hung.LOW], ["up a little", -0.13, Hung.LOW + Hung.LINK]]:
+		await stand(0.0, 3.24)
+		k.my_cook().yaw = PI
+		await look(big, Vector3(0, 0.62, 0))
+		check("by its handle one lifts it", k.flat.job == "lift", k.flat.job)
+		k.flat.grip = true
+		await wait(0.8)
+		await drag(Vector2(0, way[1]), 1.0)
+		await wait(0.8)
+		k.flat.grip = false
+		await wait(1.0)
+		check("%s it goes, into the next link" % way[0], absf(big.lift - float(way[2])) < 0.002, [big.lift, way[2]])
+		check("the pot is where the chain ends", absf(big.global_position.y - (Tripod.PIVOT - Hung.LONG + big.lift + Clearing.FIRE.y)) < 0.01, big.global_position)
+	var got := {}
+	for at: float in [Hung.HIGH, 0.0, Hung.LOW]:
+		big.lift = at
+		big._lift_to = at
+		l.brews[big.id].heat = 99.0
+		for i in 240:
+			l._warm(big, l.brews[big.id], 1.0)
+		got[at] = [l.brews[big.id].heat, l.boils(big)]
+	check("high up it only stays warm", got[Hung.HIGH][0] < 90.0 and got[Hung.HIGH][0] > 60.0 and got[Hung.HIGH][1] == 0.0, got)
+	check("in the middle it simmers", got[0.0][0] > 97.0 and got[0.0][1] > 0.1 and got[0.0][1] < 0.5, got)
+	check("down in the flames it boils hard", got[Hung.LOW][1] > 0.9, got)
+	var data := big.pack()
+	big.calm()
+	big.unpack(data)
+	check("who comes later finds it as it hangs", absf(big.lift - Hung.LOW) < 0.001, big.lift)
+	k.tidy()
+	await wait(1.0)
+	check("tidied up it hangs in the middle again", absf(big.lift) < 0.002, big.lift)
+	await stand(0.1)
+	var home := pot.global_position
+	await pick(pot, Vector3(0.15, 0.1, 0))
+	await look_at_place(func() -> Vector3: return home + Vector3(-0.30, -Embers.TALL, 0.05))
+	await click()
+	await wait(1.5)
+	var off := Vector2(pot.global_position.x - Embers.AT.x, pot.global_position.z - Embers.AT.z).length()
+	check("beside the coals the pot stands half over them", held() == null and off > 0.08 and off < 0.13 and pot.global_basis.y.y > 0.995, [held(), off, pot.global_basis.y.y])
+	check("and gets half the heat", l.fire_under(pot) > 0.3 and l.fire_under(pot) < 0.7, l.fire_under(pot))
+	k.tidy()
+	await wait(0.5)
 
 
 func _sticking() -> void:

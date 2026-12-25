@@ -603,7 +603,7 @@ func _process(dt: float) -> void:
 		var f: Array = _falling.pop_front()
 		_arrive(f[1], f[2], f[3])
 	for v in _vessels:
-		if v.kind == "ladle":
+		if v.card.has("dips"):
 			_dip(v, dt)
 		if v.holders or _runs_off.has(v.id) or _under.has(v.id):
 			_fetch(v, dt)
@@ -676,7 +676,8 @@ func top_of(v: Item) -> Surface:
 		tops[v.id] = s
 		if big:
 			var f := Flow.new()
-			f.dots = 128 if Hollow.of(v).brim.x > 0.1 else 64
+			f.dots = v.card.get("dots", 128 if Hollow.of(v).brim.x > 0.1 else 64)
+			f.heavy = v.card.get("heavy_soup", 1.0)
 			f.begin(brews[v.id].colour())
 			s.flow = f
 			add_child(f)
@@ -844,10 +845,15 @@ func _roll(f: Flow, boil: float, dt: float) -> void:
 	f.wells[Flow.WELLS - 1] = l
 
 
-## a pot that would stand half on the coals goes right onto them
+## Aimed at the coals the pot goes right onto them. Aimed at the table just beside them it stands half over them, where it only simmers
 func seat(v: Item, at: Vector3) -> Vector3:
-	var near := Vector2(at.x - Embers.AT.x, at.z - Embers.AT.z).length() < Embers.WIDE + v.round_part()
-	return Embers.AT if v.kind == "pot" and near else at
+	var off := Vector2(at.x - Embers.AT.x, at.z - Embers.AT.z)
+	if v.kind != "pot" or off.length() > Embers.WIDE + v.round_part():
+		return at
+	if off.length() < Embers.WIDE + 0.02:
+		return Embers.AT
+	off = off.normalized() * Embers.ASIDE
+	return Embers.AT + Vector3(off.x, 0, off.y)
 
 
 ## how hot it is under a vessel, 0..1: over the coals or whatever else there is that warms
@@ -903,7 +909,7 @@ func _overflow(v: Item, b: Brew, h: Hollow, dt: float) -> void:
 			more = 0.0
 		if _dipped.has(v.id) or _under.has(v.id):
 			more = 0.0
-		if tip < 0.35 and v.kind != "ladle" and not (_calm.has(v.id) or _dipped.has(v.id) or _under.has(v.id)):
+		if tip < 0.35 and not v.card.has("dips") and not (_calm.has(v.id) or _dipped.has(v.id) or _under.has(v.id)):
 			var w := slop.wave(v, h, flows.get(v.id), ml + _taken(v, h, ml), dt)
 			if w:
 				_over[v.id] = [WAVE, float(w[0]) / WAVE * 1.57, w[1], w[2]]
@@ -1100,7 +1106,7 @@ func under(p: Vector3, but: Item) -> Dictionary:
 		_open_at = now
 		_open.clear()
 		for v in _vessels:
-			if v.kind != "ladle" and v.global_basis.y.y >= 0.8 and not v.has_meta("shut"):      # shut: something sits on it like a lid
+			if not v.card.has("dips") and v.global_basis.y.y >= 0.8 and not v.has_meta("shut"):      # shut: something sits on it like a lid
 				var r := Hollow.of(v).brim.x + 0.004
 				_open.append([v.global_position.x, v.global_position.z, r * r, v])
 	for o: Array in _open:
@@ -1221,7 +1227,7 @@ func _dip(l: Item, dt: float) -> void:
 	var v: Item = null
 	var top: Surface = null
 	for o in _vessels:
-		if o != l and o.kind != "ladle" and tops.has(o.id) and tops[o.id].visible and Hollow.of(o).brim.x > Hollow.of(l).brim.x:      # it doesn't fit into a jug it only passes
+		if o != l and not o.card.has("dips") and tops.has(o.id) and tops[o.id].visible and Hollow.of(o).brim.x > Hollow.of(l).brim.x:      # it doesn't fit into a jug it only passes
 			var d := Vector2(p.x - o.global_position.x, p.z - o.global_position.z).length()
 			if d < Hollow.of(o).brim.x and p.y > o.global_position.y - 0.01 and p.y - (0.045 if _scrapes(l, o) else 0.018) < tops[o.id].high:
 				v = o
@@ -1231,15 +1237,15 @@ func _dip(l: Item, dt: float) -> void:
 	var vel := ((p - (was[0] as Vector3)) / maxf(dt, 0.001)).limit_length(3.0)
 	vel = (was[1] as Vector3).lerp(vel, 1.0 - exp(-24.0 * dt))
 	if was[2] and was[2] != v and is_instance_valid(was[2]) and flows.has(was[2].id):
-		flows[was[2].id].leave()
+		flows[was[2].id].leave(l.id)
 	_spoon[l.id] = [p, vel, v]
 	if v and flows.has(v.id):
-		flows[v.id].push(top.spot(p), Vector2(vel.x, vel.z) / top.wide, dt)
+		flows[v.id].push(top.spot(p), Vector2(vel.x, vel.z) / top.wide, dt, l.id)
 		var quick := Vector2(vel.x, vel.z).length()
 		if quick > 0.04:
 			var stiff := smoothstep(0.3, 0.7, brews[v.id].thick())
-			sounds.keep("stir", v.id, p, clampf(quick * 0.9, 0.0, 0.8) * (1.0 - stiff), clampf(0.78 + quick * 0.28, 0.75, 1.15))
-			sounds.keep("mush", v.id, p, clampf(quick * 0.9, 0.0, 0.7) * stiff, clampf(0.8 + quick * 0.2, 0.8, 1.1))
+			sounds.keep("stir", v.id, p, clampf(quick * 0.9, 0.0, 0.8) * (1.0 - stiff), clampf(0.78 + quick * 0.28, 0.75, 1.15) * float(l.card.get("deep", 1.0)))
+			sounds.keep("mush", v.id, p, clampf(quick * 0.9, 0.0, 0.7) * stiff, clampf(0.8 + quick * 0.2, 0.8, 1.1) * float(l.card.get("deep", 1.0)))
 	# under: it gives back what it had. Out again: it comes up full
 	var in_soup: bool = v != null and (p.y + 0.010 < top.high or _scrapes(l, v))
 	if in_soup and not _dipped.has(l.id):
@@ -1291,11 +1297,11 @@ func _touch(p: Vector3, strength: float) -> void:
 
 ## the pot of soup it is held over, or in, if it goes in there
 func _pot_under(v: Item, lip: Vector3) -> Item:
-	if v.holders.is_empty() or v.kind == "ladle":
+	if v.holders.is_empty() or v.card.has("dips"):
 		return null
 	var p := v.global_position
 	for o in _vessels:
-		if o == v or o.kind == "ladle" or not tops.has(o.id) or not tops[o.id].visible or p.y < o.global_position.y - 0.05:
+		if o == v or o.card.has("dips") or not tops.has(o.id) or not tops[o.id].visible or p.y < o.global_position.y - 0.05:
 			continue
 		var r := Hollow.of(o).brim.x
 		if r > v.round_part() + 0.02 and Vector2(lip.x - o.global_position.x, lip.z - o.global_position.z).length() < r and Vector2(p.x - o.global_position.x, p.z - o.global_position.z).length() < r:
@@ -1331,7 +1337,7 @@ func _fetch(v: Item, dt: float) -> void:
 			_moves(pot, at, clampf(0.12 + go.length() * 0.8, 0.0, 0.8))
 		if pot and flows.has(pot.id):
 			var top: Surface = tops[pot.id]
-			flows[pot.id].push(top.spot(at), Vector2(go.x, go.z).limit_length(1.0) / top.wide, dt)
+			flows[pot.id].push(top.spot(at), Vector2(go.x, go.z).limit_length(1.0) / top.wide, dt, v.id)
 	elif _runs_off.has(v.id):                                # out again: it runs off its outside
 		var left: float = _runs_off[v.id] - dt
 		_runs_off[v.id] = left
@@ -1347,7 +1353,7 @@ func _fetch(v: Item, dt: float) -> void:
 			_under.erase(v.id)
 			_calm[v.id] = 0.8 if _in_pot.has(v.id) else 0.12       # out of a shallow pot it comes up on its side
 			if flows.has(_in_pot.get(v.id, -1)):
-				flows[_in_pot[v.id]].leave()
+				flows[_in_pot[v.id]].leave(v.id)
 			_in_pot.erase(v.id)
 		return
 	_under[v.id] = deep
@@ -1518,7 +1524,7 @@ func _who_swims() -> void:
 			loose.append(o)
 	var now := {}
 	for v in _vessels:
-		if not is_instance_valid(v) or v.kind == "ladle" or v.holders or not wet(v) or not tops.has(v.id):
+		if not is_instance_valid(v) or v.card.has("dips") or v.holders or not wet(v) or not tops.has(v.id):
 			continue
 		var top: Surface = tops[v.id]
 		var r := v.wide() + 0.05
@@ -1562,7 +1568,7 @@ var _plopped := 0
 ## What swims gives way to a ladle by the soup's own push. A ladle that comes to rest right on top of an onion must not shoot it out of the pot
 func _apart(o: Item, on: bool) -> void:
 	for l in _vessels:
-		if l.kind == "ladle" and l != o:
+		if l.card.has("dips") and l != o:
 			if on:
 				o.add_collision_exception_with(l)
 			else:

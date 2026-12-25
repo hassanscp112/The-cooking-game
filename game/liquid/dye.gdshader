@@ -11,6 +11,7 @@ uniform float dt = 0.0333;
 uniform float turn = 0.0;                // the whole pot going round, radians a second
 uniform vec4 eddies[8];                  // x, y, turn, size
 uniform vec4 spoon = vec4(9.0, 9.0, 0.0, 0.0);     // x, y, and how fast it moves
+uniform vec4 spoon_b = vec4(9.0, 9.0, 0.0, 0.0);   // a second one
 uniform vec4 wells[5];                   // x, y, push, size: hot soup comes up here and spreads
 uniform vec4 drops[6];                   // x, y, size, strength
 uniform vec4 drop_colours[6];
@@ -23,6 +24,13 @@ uniform float fill = 0.0;                // 1: start again with one colour
 
 varying vec2 here;
 
+vec2 round_it(vec2 p, vec4 a) {
+	vec2 s = p - a.xy;
+	float e = exp(-dot(s, s) / 0.055);
+	float c = (a.z * s.y - a.w * s.x) * e;
+	return vec2(a.z * e - 2.0 * s.y / 0.055 * c, a.w * e + 2.0 * s.x / 0.055 * c);
+}
+
 vec2 flow(vec2 p) {
 	float r2 = min(dot(p, p), 1.0);
 	float w = 1.0 - r2 * r2;
@@ -31,10 +39,7 @@ vec2 flow(vec2 p) {
 		vec2 d = p - eddies[i].xy;
 		v += vec2(d.y, -d.x) * eddies[i].z * exp(-dot(d, d) / max(eddies[i].w * eddies[i].w, 1e-4)) * w;
 	}
-	vec2 s = p - spoon.xy;
-	float e = exp(-dot(s, s) / 0.055);
-	float c = (spoon.z * s.y - spoon.w * s.x) * e;
-	v += vec2(spoon.z * e - 2.0 * s.y / 0.055 * c, spoon.w * e + 2.0 * s.x / 0.055 * c);
+	v += round_it(p, spoon) + round_it(p, spoon_b);
 	for (int i = 0; i < 5; i++) {
 		vec2 d = p - wells[i].xy;
 		v += d * wells[i].z * exp(-dot(d, d) / max(wells[i].w * wells[i].w, 1e-4)) * w;

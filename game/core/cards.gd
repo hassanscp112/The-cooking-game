@@ -24,6 +24,9 @@ class_name Cards
 ## filled    what is in a vessel when the evening starts, [liquids, degrees]. most: so many millilitres run out of it in a second at most
 ## heavy     where its weight is, if not in its middle: a ladle that leans on a rim must not tip over it by its long handle
 ## hangs     it can't be taken, only touched
+## dips      a ladle: what moves in a soup with it is stirred, and it comes up full. It is no vessel one could put something in
+## more      a vessel holds this much of what it looks. look: its own colour, seen through thin soup
+## dots      how fine the moving picture on its soup is. heavy_soup: so many times slower it starts to turn, and comes to rest
 ## holds     the inside line of a vessel for what is liquid, [radius, height] from the bottom to the rim, where it differs from its wall
 ## tray      half size and height of a flat top that other things ride on
 ## own       the script this kind of thing runs on, if it is more than a plain Item
@@ -49,7 +52,7 @@ static var all := {
 	mortar = {model = "Mortar", mass = 1.7, sound = "stone", solid = [{wall = [[0.036, 0.036], [0.056, 0.064], [0.063, 0.119]], thick = 0.014, floor = 0.036}], grips = [{rim = 0.076, y = 0.066}]},
 	pestle = {model = "Pestle", mass = 0.35, sound = "stone", solid = [{bar = Vector3(0, 0, 0.022), to = Vector3(0, 0, 0.034), r = 0.021}, {bar = Vector3(0, 0, 0.05), to = Vector3(0, -0.002, 0.178), r = 0.0135}],
 		grips = [{bar = Vector3(0, -0.001, 0.095), to = Vector3(0, -0.002, 0.150), r = 0.0125, back = Vector3(1, 0, -0.1), diag = -12.0}], carry = Vector3(-62, 0, 0)},
-	ladle = {model = "Ladle", file = "res://tripod/tripod.glb", mass = 0.45, heavy = Vector3(0, 0.05, 0.05), sound = "iron", solid = [{wall = [[0.030, -0.033], [0.046, -0.018], [0.057, 0.0], [0.060, 0.012]], thick = 0.005, floor = -0.035, base = -0.041}, {bar = Vector3(0, 0.030, 0.082), to = Vector3(0, 0.515, 0.434), r = 0.011}],
+	ladle = {dips = true, model = "Ladle", file = "res://tripod/tripod.glb", mass = 0.45, heavy = Vector3(0, 0.05, 0.05), sound = "iron", solid = [{wall = [[0.030, -0.033], [0.046, -0.018], [0.057, 0.0], [0.060, 0.012]], thick = 0.005, floor = -0.035, base = -0.041}, {bar = Vector3(0, 0.030, 0.082), to = Vector3(0, 0.515, 0.434), r = 0.011}],
 		grips = [{bar = Vector3(0, 0.320, 0.292), to = Vector3(0, 0.440, 0.380), r = 0.015, back = Vector3(1, 0.1, 0), diag = -16.0}], carry = Vector3(60, 0, 0), lay = Vector3(50, 0, 0), points = 0.25},
 	cauldron = {model = "Pot", file = "res://tripod/tripod.glb", mass = 30.0, sound = "iron", hangs = true,
 		solid = [{wall = [[0.130, 0.028], [0.238, 0.098], [0.280, 0.190], [0.255, 0.306], [0.288, 0.358]], thick = 0.014, floor = 0.020},
