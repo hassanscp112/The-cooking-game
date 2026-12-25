@@ -215,10 +215,11 @@ func _cart() -> void:
 		m.material_override = part[1]
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # its shade is painted on the ground
 		add_child(m)
+		if part[0] == "Lantern_Glow":
+			night.burns(part[1], "glow", 1.6, 0)
 
 
 ## what each shape wears: three photo tiles, see look/scan.gdshader
-const EVENING_LIGHT := [2.2, 4.8]                            # what the sky gives the forest at Night's 0 and at its 1
 const WEARS := {"Ground": ["earth", "leaves", "moss", "mud", "path"], "Pale": ["pale", "moss", "moss"], "Stones": ["stone", "moss", "moss"], "Lamp": ["iron", "burned", "moss"], "Roots": ["bark", "moss", "moss"], "Tree": ["bark", "moss", "moss"], "Rocks": ["stone", "moss", "moss"],
 	"Paving": ["stone", "mud", "moss"], "Water_Stones": ["stone", "mud", "moss"],
 	"Cliff": ["stone", "moss", "moss"], "Jetty": ["wood", "bark", "moss"], "Gate": ["bark", "moss", "moss"], "Windfall": ["bark", "moss", "moss"], "Windfall_Ends": ["log_end", "burned", "moss"],
@@ -246,12 +247,10 @@ func _wear(kind: String) -> ShaderMaterial:
 		m.set_shader_parameter("map", load("res://assets/place/map_wide.png" if wide else "res://assets/place/map.png"))
 		if not plain and not wide:
 			m.set_shader_parameter("wet", load("res://assets/place/wet.png"))
-			m.set_shader_parameter("mist", Night.dial(Night.AIR))
 		m.set_shader_parameter("map_at", Vector4(at[0], at[1], at[2], at[2]))
 	if kind.begins_with("Paving") or kind == "Water_Stones":
 		m.set_shader_parameter("tint", Color(1.55, 1.50, 1.42))      # worn bare by wheels and feet: the palest thing on the ground, so the road shows from the cart
 	night.lit(m)
-	m.set_shader_parameter("evening", Night.dial(EVENING_LIGHT) * (1.7 if plain else 1.0))      # the grey version a little lighter, to see the shapes
 	return m
 
 
@@ -261,7 +260,6 @@ func _leafy(kind: String) -> ShaderMaterial:
 	m.set_shader_parameter("tile_a", load("res://assets/place/%s.png" % ("reeds" if kind == "Reeds" else "leaves")))
 	m.set_shader_parameter("sway", {"Leaves": 0.045, "Green": 0.02, "Reeds": 0.05, "Litter": 0.0}[kind])
 	night.lit(m)
-	m.set_shader_parameter("evening", Night.dial(EVENING_LIGHT) * (1.7 if plain else 1.0))      # the grey version a little lighter, to see the shapes
 	return m
 
 
@@ -346,7 +344,7 @@ func _forest() -> void:
 	_trees(shapes, bark, pale, green["Leaves"])
 	for g: Dictionary in camp().gates:
 		for l: Array in g.lamps:
-			_lamp(shapes, _v(l))
+			_lamp(shapes, _v(l), g.lamps.find(l))
 
 
 var gates := {}                                              # "West" and "East": where the road leaves the land, see world/gate.gd
@@ -364,7 +362,7 @@ func _gate(n: MeshInstance3D) -> void:
 		(gates[parts[1]] as Gate).hang(n, _v(g.hinges["LR".find(parts[2])]), _v(g.at), _v(g.out))
 
 
-func _lamp(shapes: Dictionary, at: Vector3) -> void:
+func _lamp(shapes: Dictionary, at: Vector3, which: int) -> void:
 	for part: String in ["Lamp", "Lamp_Glow"]:
 		var n := MeshInstance3D.new()
 		n.mesh = shapes[part]
@@ -375,12 +373,13 @@ func _lamp(shapes: Dictionary, at: Vector3) -> void:
 			var m := ShaderMaterial.new()
 			m.shader = preload("res://look/lamp.gdshader")
 			n.material_override = m
+			night.burns(m, "glow", 1.0, which)
 		_still(n)
 		_seen_from(n, 0.0, MIST)
-	_halo(at + Vector3(0, -0.26, 0), 2.2, 0.20)
+	night.burns(_halo(at + Vector3(0, -0.26, 0), 2.2, 0.20), "power", 0.20, which)
 
 
-const MIST := 34.0                                           # the fog has closed here, see look/night.gd: what is further away is not drawn
+const MIST := 40.0                                           # on the clearest day the air has closed here (`far` in look/hours.gd): what is further away is not drawn
 const CELL := 12.0                                           # the forest in squares of so many metres
 const NEAR := 17.0                                           # up to here a square of trees shows them fine, up to MIDDLE plainer, then as few faces as the mist lets pass
 const MIDDLE := 28.0
@@ -490,6 +489,7 @@ func _fire() -> void:
 		var gm := _halo(l[0], l[1], l[2])
 		if l.size() > 3:
 			gm.set_shader_parameter("far", l[3])
+		night.burns(gm, "power", l[2], LANTERNS.find(l[0]))
 	night.lit(em)
 
 

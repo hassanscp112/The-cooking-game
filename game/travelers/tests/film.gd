@@ -8,6 +8,7 @@ extends Node
 ## who NAME        the next ones look like this        seat / counter   one more, already on its seat, or two steps from the counter
 ## row X Z GAP YAW NAME ...   these stand side by side   arc R FROM TO NAME ...   or round the fire     each FACE FACE ...   and one after the other says this
 ## visor           the first one's loose visor falls shut
+## hour H          the clock is put there
 ## quiet           no fire, no wind: for listening to the rest (record with --write-movie OUT.avi)
 ## grey HIGH BROAD  the next ones are plain figures of this size, 1 1 is the first traveler's
 ## self / follow DX DY DZ HIGH FOV   a camera at the first traveler, turned with it, or going along
@@ -198,6 +199,7 @@ func _do(c: String) -> void:
 			main.title_cam.look_at_from_position(Vector3(float(w[1]), float(w[2]), float(w[3])), Vector3(float(w[4]), float(w[5]), float(w[6])))
 		"bright":                                       # to judge movement, not the look
 			var e: Environment = (main.world.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
+			main.world.find_children("*", "WorldEnvironment", true, false)[0].get_parent().set_process(false)      # or it puts the hour back
 			e.ambient_light_energy = 3.0
 			e.ambient_light_color = Color.WHITE
 			e.fog_enabled = false
@@ -219,6 +221,9 @@ func _do(c: String) -> void:
 			main.view.use_camera(me.camera)
 		"look":
 			main.view.choose(int(w[1]), false)
+		"hour":                                             # the clock is put there
+			main.kitchen.get_node("Day").set_to(float(w[1]))
+			await get_tree().create_timer(0.3).timeout
 		"shot":
 			_keep("%s/%s.png" % [out, w[1]])
 		"cost":

@@ -59,9 +59,13 @@ var blocks: Array[Vector3] = []                      # round places nobody walks
 
 func _ready() -> void:
 	_lay_table()
-	for p: String in PARTS:
-		if ResourceLoader.exists(PARTS[p]):
-			var n: Node = load(PARTS[p]).new()
+	var all := PARTS.duplicate()
+	for p in Plugs.all():                                # and what brings itself, see plugs.gd
+		if p.get("node"):
+			all[p.title] = p.node
+	for p: String in all:
+		if ResourceLoader.exists(all[p]):
+			var n: Node = load(all[p]).new()
 			n.name = p
 			n.set("kitchen", self)
 			add_child(n)

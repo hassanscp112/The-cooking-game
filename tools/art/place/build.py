@@ -34,6 +34,7 @@ for n, s in parts.items():
 ground.ground_map(high).save(os.path.join(OUT, 'map.png'), optimize=True)
 ground.wet_map().save(os.path.join(OUT, 'wet.png'), optimize=True)
 ground.wide_map().save(os.path.join(OUT, 'map_wide.png'), optimize=True)
+ground.crowns().save(os.path.join(OUT, 'crowns.png'), optimize=True)
 
 # ------------------------------------------------------------ trees
 used = ['Far_0', 'Far_1', 'Far_2', 'Mid_0', 'Mid_1', 'Mid_2', 'Near_0', 'Near_1', 'Near_2', 'Oak']      # the same three trees in three finenesses, the game picks by distance

@@ -148,6 +148,29 @@ def wide_map():
     return Image.fromarray((np.clip(gaussian_filter(c, (.7, .7, 0)), 0, 1) * 255 + .5).astype(np.uint8), 'RGBA')
 
 
+def crowns():
+    """the tree crowns from above, for the sun outside the camp (see sun_sees in look/evening.gdshaderinc): above a half the light falls through"""
+    n = 512
+    u = (np.arange(n) + .5) / n * WIDE[2]
+    x, z = np.meshgrid(WIDE[0] + u, WIDE[1] + u)
+    p = np.stack([x.ravel(), z.ravel()], 1)
+    cover = np.zeros(len(p))
+    tree = cKDTree(p)
+    for t in at.TREES:
+        r = (6.2 if t['kind'] in ('Oak', 'Walnut') else 4.3 * t['size'])
+        i = tree.query_ball_point(t['at'], r)
+        d = np.hypot(*(p[i] - t['at']).T) / r
+        cover[i] = np.maximum(cover[i], 1 - d ** 2.2)
+    q = at.lift(p, 41.)
+    holes = .65 * at.N1.fbm(q, .55, 2) + .35 * at.N2.fbm(q, 1.7, 2)                   # clouds of leaves with light between them
+    f = .5 + 3.2 * (holes - .30 - .27 * step(.0, .55, cover))
+    f = gaussian_filter(np.clip(f, 0, 1).reshape(n, n), .6)
+    lit = (f > .5).ravel()
+    land = at.bounds(p) < 0
+    print('crowns: the sun reaches %d %% of the land, %d %% under trees' % (100 * lit[land].mean(), 100 * lit[land & (cover > .4)].mean()))
+    return Image.fromarray((f * 255 + .5).astype(np.uint8), 'L')
+
+
 def ground_map(high):
     """the picture behind `map` in look/ground.gdshader"""
     u = (np.arange(DOTS) + .5) / DOTS * MAP[2]

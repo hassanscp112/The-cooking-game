@@ -20,7 +20,11 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	vec3 col = c.rgb * tint;
 	ALBEDO = col * COLOR.r;
-	EMISSION = col * (COLOR.r * from_sky(vec3(0.0, 0.4, 0.0)) + mix(0.3, 1.0, COLOR.r) * from_fire(at, vec3(0.0), COLOR.a, 1.0));
+	// the sun shines through a leaf: against the light it glows in its own colour
+	float through = pow(max(dot(normalize(at - CAMERA_POSITION_WORLD), sun_to), 0.0), 2.0);
+	vec3 sunny = sun_light * mix(vec3(0.62), vec3(1.25, 1.15, 0.55), through) * (mix(0.35, 1.0, COLOR.r) * sun_sees(at));
+	EMISSION = col * (COLOR.r * from_sky(vec3(0.0, 0.4, 0.0)) + sunny + mix(0.3, 1.0, COLOR.r) * from_fire(at, vec3(0.0), COLOR.a, 1.0));
+	FOG = air_to(at, CAMERA_POSITION_WORLD);
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.42;
 }

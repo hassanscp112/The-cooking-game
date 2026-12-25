@@ -18,8 +18,6 @@ func dress(night: Night, plain: bool) -> void:
 	_m.shader = preload("res://look/stream.gdshader")
 	_m.set_shader_parameter("bed", load("res://assets/scans/stone.png"))
 	_m.set_shader_parameter("grit", load("res://assets/scans/moss.png"))
-	_m.set_shader_parameter("mist", Night.dial(Night.AIR))
-	_m.set_shader_parameter("evening", Night.dial(Clearing.EVENING_LIGHT))
 	_m.set_shader_parameter("lamps", PackedVector3Array(Clearing.LANTERNS))
 	_m.set_shader_parameter("rings", PackedVector4Array(_rings))
 	_m.set_shader_parameter("plain", 1.0 if plain else 0.0)
