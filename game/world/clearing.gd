@@ -357,7 +357,7 @@ func _gate(n: MeshInstance3D) -> void:
 	var parts := String(n.name).split("_")
 	if not gates.has(parts[1]):
 		gates[parts[1]] = Gate.new()
-		gates[parts[1]].name = "Gate_" + parts[1]
+		gates[parts[1]].name = "Way_" + parts[1]                    # the posts are called Gate_ already
 		add_child(gates[parts[1]])
 	if parts.size() > 2:
 		var g: Dictionary = camp().gates.filter(func(d: Dictionary) -> bool: return d.name == parts[1])[0]

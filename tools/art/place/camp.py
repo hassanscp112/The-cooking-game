@@ -41,8 +41,8 @@ def ember_stones():
         a = np.radians(a + g.normal() * 4)
         d = back * np.cos(a) + side * np.sin(a)
         c = e + d * (far - .03)
-        high_ = .075 + .035 * g.random()
-        stone(s, c - [0, .02, 0], np.array([long, high_, wide]), 170 + k, 1., lambda p, nn: np.stack([.5 + .5 * step(-.01, .05, p[:, 1]), np.clip(step(.30, .20, np.hypot(p[:, 0] - e[0], p[:, 2] - e[2])), 0, 1) * .9, np.zeros(3), np.ones(3)], 1), .2, 12, turn=np.arctan2(d[0], d[2]) + g.normal() * .15)
+        high_ = .115 + .035 * g.random()                                # what looks out of the earth: 6 to 8 cm
+        stone(s, c, np.array([long * 1.15, high_, wide * 1.2]), 170 + k, 1., lambda p, nn: np.stack([.5 + .5 * step(-.01, .05, p[:, 1]), np.clip(step(.30, .20, np.hypot(p[:, 0] - e[0], p[:, 2] - e[2])), 0, 1) * .9, np.zeros(3), np.ones(3)], 1), .2, 12, turn=np.arctan2(d[0], d[2]) + g.normal() * .15)
     return s
 
 
@@ -93,13 +93,16 @@ def seats(bark, ends):
 
 
 def firewood(bark, ends):
-    """split wood under the end of the cart, where the cook reaches it on the way to the fire"""
+    """split wood between the oven and the fire"""
     g = np.random.default_rng(14)
-    base = np.array([2.06, 0, .12])
+    w = next(p for p in at.L['stations'] if p['name'] == 'wood')
+    t = np.radians(w['turn'])
+    put = lambda v: np.array([w['at'][0] + v[0] * np.cos(t) + v[2] * np.sin(t), v[1], w['at'][1] - v[0] * np.sin(t) + v[2] * np.cos(t)])
     for k, (y, z, r, L) in enumerate([(.075, -.36, .078, .5), (.07, -.19, .072, .46), (.08, -.02, .082, .52), (.07, .155, .07, .47), (.075, .32, .074, .5), (.2, -.275, .07, .45), (.195, -.11, .066, .5), (.205, .065, .072, .44), (.2, .235, .068, .47), (.32, -.18, .062, .46), (.315, -.02, .06, .42), (.32, .14, .06, .45)]):
-        a = base + [-L / 2 + g.normal() * .02, y, z]
+        a = np.array([-L / 2 + g.normal() * .02, y, z])
         b = a + [L, g.normal() * .008, g.normal() * .02]
-        tube(bark, [a, b], [r, r * .96], 6, 1., lambda p, t, _: np.stack([.35 + .65 * step(0, .35, p[:, 1]), 0 * t, 0 * t, 1 + 0 * t], 1), .13, 220 + k, turn=g.random(), ends=ends)
+        tube(bark, [put(a), put(b)], [r, r * .96], 6, 1., lambda p, t, _: np.stack([.35 + .65 * step(0, .35, p[:, 1]), 0 * t, 0 * t, 1 + 0 * t], 1), .13, 220 + k, turn=g.random(), ends=ends)
+    return [(put([-.24, .19, z]), put([.24, .19, z]), .19) for z in (-.18, .16)]                 # what is solid about it
 
 
 def fallen(bark, ends):

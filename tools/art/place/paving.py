@@ -72,7 +72,7 @@ def road():
     out = []
     lost = at.N3
     parts = [(MID - 13, MID + 15, .47)]
-    for a, b in ((GATES[0] - 7, MID - 12.6), (MID + 14.6, GATES[1] + 7)):
+    for a, b in ((GATES[0] - 12, MID - 12.6), (MID + 14.6, GATES[1] + 12)):
         n = int(np.ceil((b - a) / LONG))
         parts += [(a + (b - a) * k / n - .3 * (k > 0), a + (b - a) * (k + 1) / n + .3 * (k < n - 1), .50) for k in range(n)]
     for part, (s0, s1, gap) in enumerate(parts):

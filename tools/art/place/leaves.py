@@ -274,7 +274,7 @@ def green_places():
     want = want * (d_road > at.HALF + .55) * (d_track > at.TRACK_HALF + .75) * (trunk > 1.12)
     rim = at.brim(q)[0]
     want = np.maximum(want, .55 * step(2.0, .8, rim) * step(.2, .9, o)) * (rim > .42)                  # ferns like wet feet
-    want = want * (at.trail(q) > .35) * (at.pond(q) > .3) * (np.hypot(q[:, 0] - at.L['wood_place'][0], q[:, 1] - at.L['wood_place'][1]) > 1.8) * (np.min([np.hypot(q[:, 0] - x, q[:, 1] - z) - w for x, z, w in at.L['clear']], 0) > -.6)
+    want = want * (at.trail(q) > .35) * (at.pond(q) > .3) * (at.station(q) > 1.1) * (np.hypot(q[:, 0] - at.L['wood_place'][0], q[:, 1] - at.L['wood_place'][1]) > 1.8) * (np.min([np.hypot(q[:, 0] - x, q[:, 1] - z) - w for x, z, w in at.L['clear']], 0) > -.6)
     fell = at.L['fallen']
     a, b = np.array(fell['from'], float), np.array(fell['to'], float)
     for i in np.flatnonzero(g.random(len(q)) < want * .55):

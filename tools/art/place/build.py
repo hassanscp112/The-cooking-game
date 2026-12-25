@@ -65,7 +65,7 @@ under = Shape()
 for i, t in enumerate(at.TREES):
     if not t['kind'].startswith(('Far', 'Wild')) and np.hypot(t['at'][0], t['at'][1] - 6) < 15:
         k = t['kind']
-        trees.roots(under, t['at'], 0. if k == 'Oak' else t['turn'], t['size'], wide[k], creep[k], lambda q: high(q), 900 + i, at.seen, lambda q: at.brim(q)[0])
+        trees.roots(under, t['at'], 0. if k == 'Oak' else t['turn'], t['size'], wide[k], creep[k], lambda q: high(q), 900 + i, at.seen, lambda q: np.minimum(at.brim(q)[0], at.station(q) - .84))
 under.put(g, 'Roots', mat['Bark'])
 out_there = {}
 for i, t in enumerate(at.TREES):                                       # and shorter ones for every other tree one can walk up to
@@ -120,7 +120,8 @@ for n, s in leaves.pond_plants().items():
 
 # ------------------------------------------------------------ camp
 bark, ends, sat, burn, burn_ends = (Shape() for _ in range(5))
-camp.fire_wood(burn, burn_ends), camp.seats(sat, ends), camp.firewood(bark, ends)
+camp.fire_wood(burn, burn_ends), camp.seats(sat, ends)
+pile = camp.firewood(bark, ends)
 burn.put(g, 'Fire_Wood', mat['Bark']), burn_ends.put(g, 'Fire_Wood_Ends', mat['Ends'])      # on their own: fire/ takes them away and puts in what really burns
 sat.put(g, 'Seats', mat['Bark'])
 down, thick = camp.fallen(bark, ends)
@@ -152,11 +153,11 @@ for i in range(len(at.L['logs'])):
     bars.append(dict(a=r3(a), b=r3(b), r=round(r * .93, 3)))
 for k in range(0, 15, 3):
     bars.append(dict(a=r3(down[k]), b=r3(down[min(k + 3, 15)]), r=round(float(thick[k + 1]) * .95, 3)))
-bars += storm_bars
+bars += [dict(a=r3(a), b=r3(b), r=r) for a, b, r in pile] + storm_bars
 may, far = wild.walk(gates)
 info = dict(
     fire=r3(at.FIRE), ring=at.RING, seats=seats, embers=r3(at.EMBERS), wood=at.L['wood'], path_in=[r3([x, 0, z]) for x, z in curve(at.L['path_in'], .8)],
-    road=[r3([*p]) for p in at.road.point(np.arange(1, at.road.s[-1] - 1, .8))], road_half=at.HALF,
+    road=[r3([*p]) for p in at.road.point(np.arange(1 - .8 * int((-at.road.s[0]) / .8), at.road.s[-1] - 1, .8))], road_half=at.HALF,
     track=[r3([*p]) for p in at.track.point(np.arange(.5, at.track.s[-1], .8))], track_half=at.TRACK_HALF,
     map=list(ground.MAP), map_wide=list(ground.WIDE), clearing=[r3([p[0], max(p[1], at.DIP[2])]) for p in at.CLEARING[::2]], trees=stand, walk=may, gates=gates, gather=wild.spots(far), **wild.facts(), circles=circles, bars=bars, water=water.facts(),
     ground=wild.table(high, bed, (-24., -14.), .25, (177, 177)), ground_wide=wild.table(high, bed, (-66., -46.), .5, (217, 189)))

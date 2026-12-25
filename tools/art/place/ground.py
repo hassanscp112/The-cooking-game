@@ -36,6 +36,8 @@ def points():
     keep[n_road:] = (dist > .22) & (np.abs(r.at(line[n_road:])[1]) > 2.0)
     line = line[keep]
     line = line[at.brim(line)[0] > 1.0]
+    dice = np.random.default_rng(6)                            # behind the west gate, with dice of its own so the camp's ground stays as it is
+    line = np.concatenate([line] + [r.point(np.full(len(rough), s) + dice.normal(size=len(rough)) * .08, np.array(rough) + dice.normal(size=len(rough)) * .02) for s in np.arange(r.s[0] + 1, .6, .7)])
     # the stream's bed and banks, and the pool's
     w = at.stream
     rows = [np.arange(at._sp - 13, at._sp + 11, .42), np.arange(at._rock + 1.2, at._sp - 13, .7), np.arange(at._rock - .9, at._rock + 1.2, .22), np.arange(1., at._rock - .9, .9), np.arange(at._sp + 11, at._mouth + .3, .7)]
@@ -155,11 +157,12 @@ def crowns():
     x, z = np.meshgrid(WIDE[0] + u, WIDE[1] + u)
     p = np.stack([x.ravel(), z.ravel()], 1)
     cover = np.zeros(len(p))
+    torn = at.N3.fbm(at.lift(p, 43.), .5, 2)
     tree = cKDTree(p)
     for t in at.TREES:
         r = (6.2 if t['kind'] in ('Oak', 'Walnut') else 4.3 * t['size'])
         i = tree.query_ball_point(t['at'], r)
-        d = np.hypot(*(p[i] - t['at']).T) / r
+        d = np.hypot(*(p[i] - t['at']).T) / r * (1 + .9 * (torn[i] - .5))
         cover[i] = np.maximum(cover[i], 1 - d ** 2.2)
     q = at.lift(p, 41.)
     holes = .65 * at.N1.fbm(q, .55, 2) + .35 * at.N2.fbm(q, 1.7, 2)                   # clouds of leaves with light between them
@@ -205,7 +208,9 @@ def wet(p):
     out = np.maximum(out, .85 * step(.63, .73, at.N3.fbm(q, 1.2, 2)) * trod * step(1.25, 1.9, fire) * step(.5, .9, logs) * step(.7, 1.3, np.hypot(np.maximum(np.abs(p[:, 0]) - 1.72, 0), np.maximum(np.abs(p[:, 1]) - .74, 0))))
     rim = at.brim(p)[0]
     out = np.where(rim < .9, np.maximum(out * step(.2, .9, rim), .42 * step(.42, .05, rim)), out)                 # damp earth round the stream, the water there has its own shape
-    return np.clip(out, 0, 1) * np.maximum(step(13., 10.5, fire), step(at.HALF + .5, at.HALF, np.abs(d)))          # puddles only where wheels and many feet go
+    out = np.clip(out, 0, 1) * np.maximum(step(13., 10.5, fire), step(at.HALF + .5, at.HALF, np.abs(d)))          # puddles only where wheels and many feet go
+    kitchen = step(1.6, .9, at.station(p)) + step(4.6, 3.6, fire) + step(4.8, 3.8, np.hypot(p[:, 0], p[:, 1]))
+    return np.minimum(out, 1 - .72 * np.clip(kitchen, 0, 1) * (np.abs(d) > at.HALF + .3))                         # nobody cooks in a puddle: there it is only damp
 
 
 def wet_map():
