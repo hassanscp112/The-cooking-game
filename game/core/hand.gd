@@ -235,7 +235,8 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 		var out := (all * Grips.keep_out(_bar, u * _thumb, (all.inverse() * to).normalized(), side)).normalized()
 		var off := atan2(t.dot(w.cross(out)), w.dot(out))
 		var fast := 2.6 + 12.0 * smoothstep(0.45, 0.9, absf(off))   # further the wrist doesn't go: then the handle turns in the hand
-		w = w.rotated(t, clampf(off * (1.0 - exp(-dt * fast)), -10.0 * dt, 10.0 * dt))
+		var most := (10.0 if _calm < 0.6 else 6.5) * dt            # once it has settled it goes round the handle without haste
+		w = w.rotated(t, clampf(off * (1.0 - exp(-dt * fast)), -most, most))
 	_w = (all.inverse() * w).normalized()
 	_lean = lerpf(_lean, Grips.lean_for(t, d), 1.0 - exp(-dt * 9.0))
 	var slides := _on.distance_to(_on_to)
