@@ -78,7 +78,7 @@ func _whys() -> void:
 	check("burnt at the edges", t.call({burnt = 0.2}) == "black")
 	check("mush", t.call({over = 0.8}) == "mush")
 	check("no salt", t.call({taste = {salt = 0.2}, how = "pan"}) == "bland")
-	check("in a pot that counts as soon as salt can dissolve there", t.call({taste = {salt = 0.2}}) == ("bland" if Brew.KINDS.has("~salt") else ""))
+	check("in a pot too", t.call({taste = {salt = 0.2}}) == "bland")
 	check("salt is right from 0.4 to 1.6", t.call({taste = {salt = 0.5}}) == "" and t.call({taste = {salt = 1.5}}) == "")
 	check("too much salt", t.call({taste = {salt = 1.9}}) == "salty")
 	check("fighting tastes", t.call({muddy = 0.7}) == "muddy")
