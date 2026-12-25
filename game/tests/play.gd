@@ -316,7 +316,7 @@ func _do(c: String) -> void:
 		"swing":                                            # how far the big pot hangs out of the middle in metres, and what is in it
 			for it in main.kitchen.items:
 				if it is Hung:
-					print("SWING ", (it.lean * Hung.LONG).snapped(Vector2.ONE * 0.001), " fast ", snappedf(it.speed.length() * Hung.LONG, 0.01), " in it ", main.kitchen.riders(it).map(func(o: Item) -> String: return "%s %s" % [o.kind, (o.global_position - it.global_position).snapped(Vector3.ONE * 0.01)]))
+					print("SWING ", (it.lean * Hung.LONG).snapped(Vector2.ONE * 0.001), " fast ", snappedf(it.speed.length() * Hung.LONG, 0.01), " lift ", snappedf(it.lift, 0.001), " in it ", main.kitchen.riders(it).map(func(o: Item) -> String: return "%s %s" % [o.kind, (o.global_position - it.global_position).snapped(Vector3.ONE * 0.01)]))
 		"open":                                             # open NAME DX DY DZ D X Z: cut it there and lay the piece down at X Z, its cut face up
 			var fd: Food = thing(w[1])
 			var cu := main.kitchen.get_node("Cuts")

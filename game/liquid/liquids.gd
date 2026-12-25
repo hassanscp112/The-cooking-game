@@ -843,10 +843,15 @@ func _roll(f: Flow, boil: float, dt: float) -> void:
 	f.wells[Flow.WELLS - 1] = l
 
 
-## a pot that would stand half on the coals goes right onto them
+## Aimed at the coals the pot goes right onto them. Aimed at the table just beside them it stands half over them, where it only simmers
 func seat(v: Item, at: Vector3) -> Vector3:
-	var near := Vector2(at.x - Embers.AT.x, at.z - Embers.AT.z).length() < Embers.WIDE + v.round_part()
-	return Embers.AT if v.kind == "pot" and near else at
+	var off := Vector2(at.x - Embers.AT.x, at.z - Embers.AT.z)
+	if v.kind != "pot" or off.length() > Embers.WIDE + v.round_part():
+		return at
+	if off.length() < Embers.WIDE + 0.02:
+		return Embers.AT
+	off = off.normalized() * Embers.ASIDE
+	return Embers.AT + Vector3(off.x, 0, off.y)
 
 
 ## how hot it is under a vessel, 0..1: over the coals or whatever else there is that warms
