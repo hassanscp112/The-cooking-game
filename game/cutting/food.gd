@@ -94,9 +94,9 @@ func _ready() -> void:
 	angular_damp = _calm()
 
 
-## a long thing or a piece rolls a little and then lies still
+## a long thing or a piece rolls a little and then lies still. A round slice never gets as far as the edge of the table
 func _calm() -> float:
-	return 2.0 if lump != Foods.whole(kind) else 3.5 if traits.axis == 2 else 0.9
+	return 6.0 if lump.volume < Heap.BIT else 2.0 if lump != Foods.whole(kind) else 3.5 if traits.axis == 2 else 0.9
 
 
 ## Nothing pushes it for a moment: a food lies still while somebody cuts it. Say it again every frame

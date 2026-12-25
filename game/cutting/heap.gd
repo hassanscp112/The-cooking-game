@@ -247,7 +247,7 @@ func drop(o: Item, v: Vector3, into: Item) -> void:
 	o.settle()
 	o.reset_physics_interpolation()
 	o.linear_velocity = v
-	o.angular_velocity = Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * 2.5
+	o.angular_velocity = Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * (2.5 if into else 1.2)
 	o._last_v = v
 	o.quiet = 0.0
 	kitchen._still[o.id] = false
