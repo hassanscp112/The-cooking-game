@@ -5,7 +5,7 @@ extends RefCounted
 var title := "Animals"
 var node := "res://animals/animals.gd"
 ## it was a sheep alone once, so that is what saved games call it
-var gift := {id = "sheep", price = 320, look = "Spit", parts = ["Spit", "Animals"], makes = ["roast"], stands = Vector3(-7.30, 0.5, 3.45), say = "All of them at once. The cart was easier than the dog."}
+var gift := {id = "sheep", station = "animal_cart", price = 320, look = "Spit", parts = ["Spit", "Animals"], makes = ["roast"], stands = Vector3(-7.30, 0.5, 3.45), say = "All of them at once. The cart was easier than the dog."}
 
 ## the animal, what its meat is called in the kitchen, and what it tastes like there (cooking/larder.gd; a part that is something else says so).
 ## `holds`: which part carries which others; when it comes off, they do too. `dark`, `light`: what its dark and light places turn into when it is done.

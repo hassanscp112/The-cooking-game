@@ -1129,7 +1129,7 @@ func _empty_it(v: Item) -> void:
 	await wait(1.8)
 	check("a short click spills nothing (%s)" % v.kind, ml(v) > had * 0.98 - 1.0, [had, ml(v)])
 	check("it only puts the %s down" % v.kind, held() == null and v.global_position.y < 0.2, v.global_position)
-	await pick(v, Vector3(0, 0.1 if v is Bucket else 0.03, 0))
+	await pick(v, Vector3(0.15, 0.1, 0) if v.kind == "pot" else Vector3(0, 0.1 if v is Bucket else 0.03, 0))      # a pot by its rim, or it is the meat in the middle
 	await look_at_place(func() -> Vector3: return Vector3(3.2, Clearing.high(Vector2(3.2, 1.45)), 1.45))
 	k.flat.grip = true
 	var t := 0.0

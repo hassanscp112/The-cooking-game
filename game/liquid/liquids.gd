@@ -94,6 +94,18 @@ var _open_at := -1
 var _rng := RandomNumberGenerator.new()
 
 
+## the fires under the pots can be moved, see moves/on_cart.gd
+func counter_pieces() -> Dictionary:
+	var out := {}
+	for i in embers.beds.size():
+		out[["pot", "pot_2"][i]] = {at = embers.beds[i].transform, round = Embers.WIDE, high = Embers.TALL, body = embers.beds[i].get_node("Body")}
+	return out
+
+
+func counter_piece_at(piece: String, to: Transform3D) -> void:
+	embers.stands(["pot", "pot_2"].find(piece), to)
+
+
 func _ready() -> void:
 	embers = Embers.new()
 	add_child(embers)

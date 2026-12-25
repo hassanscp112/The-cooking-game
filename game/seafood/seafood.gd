@@ -29,6 +29,7 @@ var fat := Fat.new()
 var sauces := Sauces.new()
 var garnish := Garnish.new()
 var threads := Threads.new()
+var still: Still                 # all of it as one shape, for whoever is far away
 var table: LowTable
 var _t := 0.0
 var _truth := 0.0
@@ -141,11 +142,26 @@ func _build() -> void:
 	add_child(sauces)
 	add_child(garnish)
 	add_child(threads)
-	var still := Still.new()
+	still = Still.new()
 	still.kitchen = kitchen
 	still.paint = Paint.mat(SHEET)
 	still.middle = Vector3(table.at.x, table.top, table.at.y)
 	add_child(still)
+
+
+## a cook has moved the low table, see moves/
+## the jar with the narrow irons can be moved on the cart's table (moves/on_cart.gd). It is as wide as they lean out of it
+func counter_pieces() -> Dictionary:
+	return {irons = {at = threads.jar.global_transform, round = 0.088, high = 0.150, body = threads.jar}} if threads.jar else {}
+
+
+func counter_piece_at(_piece: String, to: Transform3D) -> void:
+	threads.jar.global_transform = to
+
+
+func station_moved(station: String, _by: Transform3D) -> void:
+	if station == "low":
+		still.middle = Vector3(table.at.x, table.top, table.at.y)
 
 
 ## sauce out of a ladle, see liquid/liquids.gd

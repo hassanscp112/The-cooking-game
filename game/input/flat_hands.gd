@@ -553,7 +553,7 @@ func _see() -> void:
 		return
 	var it: Item = _hit.collider if _hit and _hit.collider is Item else null
 	var held := hand().held
-	_touch(_hit.collider if _hit and _hit.collider.has_method("pressed") and _near(_hit.position) else null)
+	_touch(_hit.collider if _hit and not held is Haul and _hit.collider.has_method("pressed") and _near(_hit.position) else null)      # with a station in both hands a press sets it down
 	if _touched:
 		job = _touched.word
 		_spot = _hit.position
@@ -813,6 +813,8 @@ func _wind_up() -> void:
 		_hit = _find()
 		if _friend(ARM):
 			_shove()
+	elif hand().held is Haul:                                 # nobody throws an oven
+		(hand().held as Haul).no()
 	elif state in [CARRY, OUT] and not (_job and _job.busy()) and hand().held:      # asked in this order: a job may let go of it when it is asked
 		_job = null
 		_moved = 0.0

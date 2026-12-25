@@ -8,6 +8,7 @@ const FIRE_HEIGHT := 0.6
 const EVERY := 0.1                                           # the hours move slowly: the colours are only worked out so often, in seconds
 const LIGHT_UP := [18.45, 18.62]                             # when each lantern is lit at dusk, and when it goes out in the morning
 const PUT_OUT := [6.35, 6.22]
+const AWAY := 5.2                                            # so far from the first lantern nobody sees the shades it throws on the table any more
 
 static var out := 0.0                                        # 1: a cook has put the lanterns out, one after the other. evening/evening.gd turns it
 static var sunny := 0.0                                      # how strongly the sun, or the moon, falls on small things near your eyes
@@ -264,6 +265,7 @@ func _process(dt: float) -> void:
 	var eye := get_viewport().get_camera_3d()
 	if eye:
 		var p := eye.global_position
+		_shades(p.distance_to(key.global_position))
 		var ahead := -eye.global_basis.z
 		var want := (sun_at(p) + sun_at(p + ahead * 0.5 + Vector3.DOWN * 0.4) + sun_at(p + ahead * 1.2 + Vector3.DOWN * 0.7)) / 3.0
 		_out = lerpf(_out, want, 1.0 - exp(-4.0 * dt))
@@ -271,3 +273,11 @@ func _process(dt: float) -> void:
 	if high.light_energy < 0.01:
 		high.light_energy = 0.0
 	sunny = high.light_energy
+
+
+## The first lantern draws everything in its light a second time, for its shades: sixty things and more, as soon as one of them stirs, and the kitten
+## always does. From further away it throws none. It stays a light with shades, so the graphics card needs no other paint for it
+func _shades(far: float) -> void:
+	var none := far > (AWAY - 0.5 if key.shadow_caster_mask == 0 else AWAY)
+	if none != (key.shadow_caster_mask == 0):
+		key.shadow_caster_mask = 0 if none else 0xFFFFFFFF

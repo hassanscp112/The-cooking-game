@@ -15,6 +15,7 @@ var number := 0                  # the first of my hundred numbers
 var top: Array[Transform3D] = [] # where the real ones lie, in here
 var crate: Pantry.Crate
 var _next := 0
+var _in: Array[Transform3D] = []  # the same, seen from the crate
 
 
 func setup(k: Kitchen, what: String, model: String, at: Transform3D, places: Array, half: Vector3, n: int) -> void:
@@ -43,11 +44,18 @@ func setup(k: Kitchen, what: String, model: String, at: Transform3D, places: Arr
 	crate.add_child(c)
 	for p: Transform3D in places:
 		crate.places.append(at * p)
+		_in.append(p)
 		crate.ids.append(-1)
 		crate.gone.append(0.0)
 	for i in places.size():
 		_put(i, _next, false)
 		_next += 1
+
+
+## its crate stands somewhere else now
+func moved() -> void:
+	for i in crate.places.size():
+		crate.places[i] = crate.global_transform * _in[i]
 
 
 func _friends() -> bool:

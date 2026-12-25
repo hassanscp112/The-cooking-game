@@ -754,15 +754,16 @@ func _rim_at(q: Vector2) -> float:
 	return lerpf(_rim[int(a) % 72], _rim[(int(a) + 1) % 72], a - floorf(a))
 
 
-static func make_net(rim: PackedFloat32Array) -> ArrayMesh:
+## `across`, `along`: so many points. A bread that lies under others needs only a few
+static func make_net(rim: PackedFloat32Array, across := ACROSS, along := ALONG) -> ArrayMesh:
 	var p := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
 	var ix := PackedInt32Array()
 	for side in 2:
-		for j in ALONG:
-			for i in ACROSS:
-				var u := Vector2(i * 2.0 / (ACROSS - 1) - 1.0, j * 2.0 / (ALONG - 1) - 1.0)
+		for j in along:
+			for i in across:
+				var u := Vector2(i * 2.0 / (across - 1) - 1.0, j * 2.0 / (along - 1) - 1.0)
 				var m := maxf(absf(u.x), absf(u.y))
 				var a := fposmod(u.angle() / TAU, 1.0) * 72.0
 				var q := u.normalized() * m * lerpf(rim[int(a) % 72], rim[(int(a) + 1) % 72], a - floorf(a))
@@ -770,22 +771,22 @@ static func make_net(rim: PackedFloat32Array) -> ArrayMesh:
 				p.append(Vector3(q.x, -THICK * side, q.y))
 				n.append(Vector3.UP if side == 0 else Vector3.DOWN)
 				c.append(Color(THICK / 0.020 * (1.0 - 0.72 * pow(m, 7.0)), m * m, puff * puff * 0.24 * (1.0 - pow(m, 6.0)) if side == 0 else 0.0))
-	var all := ACROSS * ALONG
-	for j in ALONG - 1:
-		for i in ACROSS - 1:
-			var a := j * ACROSS + i
-			var b := a + ACROSS
+	var all := across * along
+	for j in along - 1:
+		for i in across - 1:
+			var a := j * across + i
+			var b := a + across
 			ix.append_array([a, a + 1, b + 1, a, b + 1, b])
 			ix.append_array([all + a, all + b + 1, all + a + 1, all + a, all + b, all + b + 1])
 	var round_ := PackedInt32Array()                         # its rim
-	for i in ACROSS - 1:
+	for i in across - 1:
 		round_.append(i)
-	for j in ALONG - 1:
-		round_.append(j * ACROSS + ACROSS - 1)
-	for i in ACROSS - 1:
-		round_.append((ALONG - 1) * ACROSS + ACROSS - 1 - i)
-	for j in ALONG - 1:
-		round_.append((ALONG - 1 - j) * ACROSS)
+	for j in along - 1:
+		round_.append(j * across + across - 1)
+	for i in across - 1:
+		round_.append((along - 1) * across + across - 1 - i)
+	for j in along - 1:
+		round_.append((along - 1 - j) * across)
 	for k in round_.size():
 		var a := round_[k]
 		var b := round_[(k + 1) % round_.size()]

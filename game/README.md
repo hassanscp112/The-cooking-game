@@ -40,6 +40,7 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Take a handful of minced meat | click on the meat in the basin with an empty hand. With the ball in your hand press on the meat again for more. The basin itself is taken by its rim | tap the meat |
 | Smash a burger | the smashing iron over a ball on the plate or in the pan, hold and pull down. The faster, the more lace | hold on it and pull down |
 | Pile food up | hold any food over any other food and click. A click on a finished pile (a bun on top) takes all of it, holding takes it apart from the top | tap |
+| Move a station, or a pot with its fire | aim at its side, hold for half a second: both hands lift it with all that is on it. Walk, the wheel turns it, a click sets it down where the chalk line is pale. On the cart's table it goes where you look; set down on another piece the two change places | the same with a finger; a second finger turns it |
 | Feed or stroke a horse | hold a carrot or bread out to its mouth; with an empty hand hold and move over it | the same |
 | Shove a friend | aim at them with an empty hand and click | tap them |
 | Sit on a log | aim at a log and click, also with something in your hand; a step or a jump and you are up again | tap it |
@@ -72,6 +73,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `spit/`, `tower/` what turns meat before embers. `turner.gd` is the same for both: a bar, a wheel to push, one load at a time (`put_on`, `take_off`), embers that ask nobody. A load is any Node3D; `heavy()`, `wide()` and `turned()` if it wants to say so.
 - `shawarma/` one roll of slices, one knife, one code for the lying and the standing one; a `Seat` says where a roll is. `roll.gd` is its shape and how brown every place is, `strips.gd` and `pile.gd` what was shaved off, `slices.gd` the stacks, `shavings.gd` a handful. `wrap_filling.gd` draws the meat in a flatbread, `topping.gd` puts pickles, onion and sauce on it (jobs `shawarma_fill`, `_strew`, `_sauce`). `put_away(at)` lays the lying roll beside the spit when something else goes on it, `put_back()` or an empty hand brings it back. An entry in a bread with `dish = [what, how]` says what the bread is called with it.
 - `tools/` the knives and their rest: `rest.gd` says which one is right for which food (`right_for`), a click on the food or on the rest changes them. There are four kitchen knives, so that four cooks can cut at once; every tool has its own notch by its number (`home_of`), and with a kitchen knife in the hand a click on any other one puts yours back. An empty hand that stays 0.2 s on an uncut food on a board gets the right tool by itself (`input/jobs/knife_comes.gd`); a short click takes the food. A push away of 13 cm sends the slices into the pot in that direction (`_leaving` in `cut.gd` and `chop.gd`, the way there is `sweep.gd`). The kitchen knife (`input/jobs/cut.gd`, and `chop.gd` for a pile that gets smaller and smaller: `cutting/mincer.gd`), the cleaver for limbs and big bones (`cleave.gd`; a limb is a food with `on_body`, `joint` and `bone`), the long knife for big boneless meat (`slice_meat.gd`; raw sheets flip on to a stack for the spit, `cutting/sheets.gd`).
+- `counter/` what the cart's own table has twice: the second pot on coals of its own, the second board, a ladle in each pot, and the tray for salt, butter and spoon. Where all of it stands: `COUNTER` in `core/places.gd`.
 - `pantry/` what never runs out, on the shelf wagon at your right. `pantry.gd` the crates: one line per food says where it stands (`rack` on a step, `tail` at the wagon's end or on the ground beside it, `thing` for a bowl, jar or sack with a scoop; every word is explained at its top), and the host says when a new one comes up. `savour.gd` is what the tasting spoon's steam draws, `tasting.gd` who tastes. `slate.gd` the slate with a line for every different meal served. New crates and chalk pictures come out of a `part.gd`, like everything else.
 - `cooking/` the rules all food shares, whoever cooks it. `larder.gd` one line per ingredient (tastes, cooking time, fat), `flavour.gd` how it tastes together, `browning.gd` and `heat.gd` fire, `morsels.gd` what each piece has been through (done, browned, salted), `dish.gd` the one summary of a bowl, plate, skewer or glass for whoever judges it.
 - `kebab/` the manqal, the butcher's block behind it, soft meat round an iron, pieces on an iron, and whatever lies in a bread. How it hangs together and what others may use: its `README.md`.
@@ -114,7 +116,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 
 | Numbers | Whose |
 |---|---|
-| 0 to 6899 | what lies on the counter at the start (300 to 325 mortar and cold food, 6001 the cleaver, 6002 the long knife, 6003 to 6005 three more kitchen knives) |
+| 0 to 6899 | what lies on the counter at the start (300 to 325 mortar and cold food, 6001 the cleaver, 6002 the long knife, 6003 to 6005 three more kitchen knives, 6011 to 6014 the second board, the second pot and the ladles of both pots) |
 | 6900 to 6909 | fishing |
 | 7000 to 34999 | new things, 7000 for each of the four players |
 | 35000 | tea |
@@ -135,43 +137,50 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 39810, 39811 | crock and ladle of the pizza shelf |
 | 39850, 39851 | the oven's peel and its door |
 | 39855, 39856 | the tannour's cushion and hook |
+| 39900 to 39999 | what both hands hold of a station (from 39950: of a piece on the cart's table) that is carried, see `moves/README.md` |
 | 40000 and up | what never runs out in its crate |
 
 ### Who stands where on the counter
-x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side). Write your place in here when you take one.
+x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side). Every place is a line of `COUNTER` in `core/places.gd`: ask `Places.on_counter("salt", up)`, never write a number of your own. Hassan's words: "orginize the starting table of the cart better" and "add another pot in the table so we can cook multiple stuff". `counter/` brings the second pot with its coals and ladle, the second board and the tray, and `counter/tests/run.tscn` measures the table: nothing stands in anything else, all of it is within reach, and both boards are cleared into a pot. Which pots have coals under them: `Embers.BEDS`.
+
+From your right end to your left one, in front:
 
 | x | z | What |
 |---|---|---|
-| -1.70 to -1.32 | below 0.25 | tea: coals, kettle and teapot, six glasses on a tray, leaves, sugar and spices |
-| -1.46 to -1.14 | 0.29 to 0.55 | the slate |
-| -0.92 to -0.60 | -0.755 to -0.31 | the rest: four kitchen knives, one for each cook, the long knife and the cleaver (`tools/rest.gd`; `AT` moves all of it) |
-| -1.29 to -0.94 | -0.60 to -0.32 | the pile of flatbreads |
-| -1.12 to -0.7 | -0.15 to 0.35 | bread basket |
-| -0.80 to -0.24 | -0.22 to 0.16 | free, to put down what you cut. Only tests lay a few vegetables there (`Kitchen.loose`), in the game they come out of the crates |
-| -0.6 to -0.2 | -0.75 to -0.2 | the board |
-| -0.2 to 0.2 | -0.45 to 0 | coals with the pot |
-| 0.10 to 0.24 | -0.57 to -0.44 | the salt cellar |
-| -0.13 to -0.08 | -0.70 to -0.44 | the tasting spoon |
-| 0.35 to 0.6 | -0.05 to 0.2 | the jug of cream |
-| 0.22 to 0.62 | -0.52 to -0.10 | coals with the frying pan, its handle towards you |
-| 0.53 to 0.62 | -0.55 to -0.36 | the pan's turner |
-| 0.55 to 0.71 | -0.15 to 0.01 | the nest with eggs |
-| 0.26 to 0.33 | -0.56 to -0.49 | the falafel maker, standing on its cup |
-| 0.25 to 0.36 | -0.68 to -0.57 | the pot of clarified butter |
-| -0.06 to 0.12 | -0.7 to -0.5 | a bowl, in front of the pot |
-| 0.64 to 0.81 | -0.1 to 0.1 | the bowl of walnuts, beside the jug |
-| 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
+| -1.70 to -1.28 | below 0.25 | tea: coals, kettle and teapot, six glasses on a tray, leaves, sugar and spices |
+| -1.29 to -0.94 | -0.73 to -0.14 | the second board |
+| -0.92 to -0.60 | -0.77 to -0.27 | the rest between both boards: four kitchen knives, one for each cook, the long knife and the cleaver (`tools/rest.gd`; `AT` moves all of it) |
+| -0.63 to -0.06 | -0.64 to -0.33 | the first board |
+| -0.02 to 0.29 | -0.73 to -0.53 | one tray with all that is strewn: the tasting spoon, salt, clarified butter |
+| -0.21 to 0.21 | -0.43 to 0 | coals with the first pot, its ladle in it |
+| 0.22 to 0.62 | -0.73 to -0.10 | coals with the frying pan, its handle towards you, the turner beside it |
 | 0.63 to 1.23 | -0.72 to -0.24 | the burgers' drum of coals with the iron plate, and at its right a ledge with the smashing iron (`burger/griddle.gd`) |
 | 1.23 to 1.45 | -0.72 to -0.24 | keep it free: here the burgers are piled up |
+
+Behind that:
+
+| x | z | What |
+|---|---|---|
+| -1.45 to -0.98 | -0.12 to 0.23 | the two jugs |
+| -0.99 to -0.53 | -0.28 to 0.12 | coals with the second pot, its ladle in it |
+| -0.56 to -0.20 | -0.22 to 0.35 | free, to put down what you cut, and the pot's lid behind it. Only tests lay a few vegetables there (`Kitchen.loose`), in the game they come out of the crates |
+| 0.10 to 0.62 | -0.03 to 0.40 | the bread basket |
+| 0.54 to 0.80 | -0.15 to 0.21 | falafel maker, the nest with eggs, the bowl of walnuts |
+| 0.77 to 1.17 | -0.08 to 0.26 | the pile of flatbreads |
+| 0.94 to 1.37 | -0.14 to 0.48 | the bowls, in piles that stay within your reach (`evening/worth.gd`: a fifth number is how high one stands) |
+| 1.35 to 1.40 | 0.00 to 0.42 | the long sticks for noodles, beside the big bowls |
+| 1.39 to 1.53 | -0.14 to 0.00 | the dish of spring onions |
+| 1.41 to 1.70 | 0.03 to 0.58 | the two big bowls for noodles |
 | 1.55 to 1.66 | -0.14 to -0.02 | the clay jar with four narrow irons for shrimps and chunks |
-| 1.44 to 1.68 | 0.05 to 0.56 | the two big bowls for noodles |
-| 1.40 to 1.52 | -0.13 to -0.01 | the dish of spring onions, between the big bowls and the jar with the irons |
-| 1.32 to 1.41 | 0.00 to 0.42 | the long sticks for noodles, beside the big bowls |
-| 0.36 to 0.44 | -0.70 to -0.63 | the long sticks for noodles, beside the ladle |
+| -1.46 to -1.14 | 0.29 to 0.55 | the slate |
 | -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
 | -0.06 at the start | 0.25 | the kitten, between the pot's lid and the bread basket. That is its favourite place, because one sees it there from everywhere; please leave a round place of 25 cm free there. It sits wherever it is free, hides nothing and makes room, so don't plan round it otherwise |
 | -0.89 to 0.88 | 0.66 to 0.74 | the wooden rail for up to ten slips, `Evening.SPOTS`. Nothing tall right behind it, or nobody can read them. `kitchen.strips`: hands put nothing down there |
 | -0.85 to 0.80 | 0.38 to 0.64 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their coins |
+
+This is how it is laid in a new game. Players move ten pieces of it themselves: both pots and the pan with their fires, the burgers' plate, tea, the rest, the tray, eggs, flat bread and the jar of irons. So ask where a thing is now, see `moves/README.md`.
+
+Your arm reaches 1.62 m from your eyes. What stands further back can't be taken. Checks that were written for the table of 0.11 lay it that way with `OnTable.before()` (`tests/on_table.gd`); new ones don't.
 
 ### Who stands where round the cart
 All of it is in `core/places.gd`: four tables, everything on the ground, everything round the fire. Use `Places.at("oven")` and `kitchen.bring_table("end_left")`, never numbers of your own, so that one line moves a station. `tests/places.tscn` measures the ways between them: from every place at the counter a straight line ends where you work, a friend passes behind whoever works, everybody gets everywhere, nothing hides the fire and the travelers from the counter. Hassan's words: "properly place them around the cart", and after playing 0.11: "The cart place is too crowded, i need space to move and traverse between the cooking stations, also make them intuitive, i dont want to leave the cart and go to another station then i have to go around". Of three plans Hassan picked "Same idea, even more space".
@@ -180,7 +189,7 @@ You cook looking to +z (fire, travelers, road), so +x is at your left. Who belon
 
 | Where | What |
 |---|---|
-| the counter | board, pot, pan and the burgers' plate side by side, tea at your right end |
+| the counter | two boards with the knives between them, two pots, pan and the burgers' plate side by side, tea at your right end |
 | before the cart, between counter and fire | the manqal on its own legs, for two or three cooks side by side. Its board for bread and sumac is at their right, next to the counter |
 | behind you | nothing. The ground between the counter and the stream stays empty, 2.4 m and more |
 | at your left, one bow from the stream to the road | mortar and cold food with its crates (`back_left`), the butcher's block (`block`) at the end of the table for flour and dough (`end_left`), the tannour, the oven, the split wood both of them and the camp fire burn |
@@ -189,6 +198,8 @@ You cook looking to +z (fire, travelers, road), so +x is at your left. Who belon
 | by the road | chopping block and long wood at your right, the two gifts beside the way in, the upright shawarma tower and a traveler's horse at your left |
 
 A station that isn't bought yet is not there, and nothing else moves when it comes.
+
+Players carry fifteen of the stations wherever they like, so this is only the beginning: `Places` always says where a station stands now. `moves/README.md` says what a part has to do for that.
 
 A table is 1.44 x 0.72 m and 88 cm high, and each of the four has a body of its own: a stump, a trough, a clay hearth, a shelf wagon, see `stations/README.md`. A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too. Every table's own -z is the side you work at, `Places.stand("back_right")` says where that is: always on the side you come from. Mortar and rice are turned so that the fire stays at the edge of your picture while you work there. What stands on the ground beside a table is said by that table's own middle and turn (`by` in `pantry/pantry.gd`), so it moves along. Each brings its own small lantern, lit at dusk; for tannour and oven there is one on a post, `Stations.bring_post(kitchen)`.
 
@@ -200,6 +211,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/run.tscn -- _pouring _fingers     # only some of them
     CookingHands.exe -- practice 300                         # a finished build plays by itself for 300 seconds, then closes
     godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger
+    godot --headless --fixed-fps 60 res://tests/stations_move.tscn    # stations that players carry about; res://tests/counter_move.tscn: the same on the cart's table
+    tests/stations_two.sh; tests/counter_two.sh              # three players see it, one comes late, one leaves with it in their hands
     godot --headless --fixed-fps 60 res://tests/book.tscn    # the notebook: every drawing (no crosses), the page that flies, turning, naming, by mouse, finger and stick
     tests/book_two.sh                                        # a traveler asks for a dish again: the book hangs open at it for both cooks
     godot --headless --fixed-fps 60 res://tests/menu.tscn    # the start, the slate, the settings, and that no small picture has a cross in it
