@@ -21,7 +21,7 @@ var _drew := ""                                              # and what a child 
 func _process(dt: float) -> void:
 	super(dt)
 	if _quiet:
-		_evening()._due.clear()
+		_evening().guests().crowd.on = false
 	for s: Dictionary in _evening().slips.values() if main.kitchen else []:
 		if s.get("page_asked", ""):
 			_asked = {say = s.say, dish = Meal.rough(_evening().page_of(s.page_asked).get("dish", {}))}

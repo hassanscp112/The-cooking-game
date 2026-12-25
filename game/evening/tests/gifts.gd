@@ -40,8 +40,7 @@ func mortar() -> bool:
 
 
 func _nobody() -> void:
-	e._due_for = [Day.number, k.cooks.size()]
-	e._due = PackedFloat32Array()
+	g.crowd.on = false
 
 
 ## it stands there already
@@ -55,11 +54,12 @@ func _on_its_back() -> void:
 	var day: Day = k.get_node("Day")
 	day.set_to(12.0, 2)
 	e.today.meals = 1
-	e._due_for = [2, 1]
-	e._due = PackedFloat32Array([12.0])
+	g.crowd.on = true
+	g.crowd._in = 0.0
 	g.next_kind = "lantern"
 	await wait(0.3)
 	g.next_kind = ""
+	g.crowd.on = false
 	check("somebody comes with it", y.slots[0].get("id") == "sack_1" and y.slots[0].how == "comes" and g.who.size() == 1, y.slots)
 	var n: int = g.who.keys()[0]
 	var t: Traveler = g.who[n]

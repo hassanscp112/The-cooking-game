@@ -32,8 +32,7 @@ func _go_on() -> void:
 	check("a new cart", e.open and e.coins == 0 and Day.number == 1)
 	var day: Day = k.get_node("Day")
 	day.set_to(17.0, 4)
-	e._due_for = [4, 1]                                      # nobody else comes in between
-	e._due = PackedFloat32Array()
+	e.guests().crowd.on = false                              # nobody else comes in between
 	e.coins = 128
 	e.pages = [{key = "soup:pot:beef", name = "Old Coat", dish = {what = "soup"}, by = "door", day = 2}]
 	e.last = {what = "soup", kinds = {water = 0.8, beef = 0.2}}

@@ -39,8 +39,6 @@ var gifts := Gifts.new()
 var cozy := Cozy.new()
 var dark := false                                                 # somebody put the lanterns out, and the night flies by
 var dims := 0.0                                                   # a hand is just turning the flame down; it says so in every frame
-var _due := PackedFloat32Array()                                  # the hours at which somebody still comes today
-var _due_for := [-1, 0]                                           # day and cooks this was made for
 var _seen := {}                                                   # travelers whose words we listen to
 var _luck := RandomNumberGenerator.new()
 var _fresh := {}                                                  # the kitchen as it was before anybody cooked in it
@@ -103,7 +101,7 @@ func _process(dt: float) -> void:
 			g.coming = false
 			begin()
 		if open:
-			_arrivals(g)
+			_arrivals(g, dt)
 			_save_in -= dt
 			if _save_in <= 0.0:
 				save()
@@ -135,46 +133,15 @@ func _process(dt: float) -> void:
 
 # ------------------------------------------------------------ who comes when
 
-## The day's travelers, spread over the hours in which one comes. The same for the same day and as many cooks
-static func hours_for(day: int, cooks: int) -> PackedFloat32Array:
-	var r := RandomNumberGenerator.new()
-	r.seed = hash([day, cooks])
-	var n := Worth.cooks(cooks, Worth.A_DAY)
-	var out := PackedFloat32Array()
-	var left := n
-	for i in Worth.COME.size():
-		var c: Array = Worth.COME[i]
-		var some := left if i == Worth.COME.size() - 1 else int(round(n * float(c[2])))
-		left -= some
-		for k in some:                                       # each in its own part of that time, so that nobody comes in a crowd by accident
-			out.append(lerpf(c[0], c[1], (k + r.randf_range(0.15, 0.85)) / some))
-	if day == 1 and out:
-		out[0] = Worth.FIRST_DAY
-	out.sort()
-	return out
-
-
-func _arrivals(g: Guests) -> void:
-	if dark:                                                 # nobody comes to a dark cart
+## as many as keep the cooks busy, see travelers/crowd.gd
+func _arrivals(g: Guests, dt: float) -> void:
+	if dark or _free_spot() < 0 or not g.crowd.comes(dt, today.meals):      # nobody comes to a dark cart
 		return
-	if _due_for != [Day.number, kitchen.cooks.size()]:
-		_due_for = [Day.number, kitchen.cooks.size()]
-		_due = PackedFloat32Array()
-		for h in hours_for(Day.number, kitchen.cooks.size()):
-			if h >= Day.hour - 0.05:
-				_due.append(h)
-	if _due.is_empty() or Day.hour < _due[0] or Day.hour < 5.0:
-		return
-	var here := 0
-	for t: Traveler in g.who.values():
-		here += int(t.state not in NOT_BY_THEMSELVES)
-	if here < Worth.cooks(kitchen.cooks.size(), Worth.AT_ONCE) and g.free_seat() >= 0 and _free_spot() >= 0:
-		_due.remove_at(0)
-		var place := gifts.room()                            # and maybe it brings something. The first one only wants to eat
-		var id := gifts.next_one() if place >= 0 and (today.meals > 0 or Day.number > 1) else ""
-		if id:
-			gifts.bring(place, id)
-		g.call_one(id)
+	var place := gifts.room()                                # and maybe it brings something. The first one only wants to eat
+	var id := gifts.next_one() if place >= 0 and (today.meals > 0 or Day.number > 1) else ""
+	if id:
+		gifts.bring(place, id)
+	g.call_one(id)
 
 
 # ------------------------------------------------------------ what they wish for
@@ -676,7 +643,8 @@ func _remember_fresh() -> void:
 ## The real game begins, on the host: with the cart as it was left, or with a new one
 func begin() -> void:
 	open = true
-	_due_for = [-1, 0]
+	if guests():
+		guests().crowd.begin()
 	_save_in = OFTEN
 	var w := Saved.read()
 	var c: Dictionary = w.get("cart", {})
