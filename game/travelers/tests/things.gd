@@ -79,6 +79,22 @@ class SomeSkewer extends Thing:
 		skin.mesh = Things.stick(0.24, 0.017, 0.017, Color(0.36, 0.20, 0.11))
 
 
+## a long piece that is eaten from one end, stands in for a kebab
+class SomeLongOne extends Thing:
+	var least := 0.0
+
+	func _dress() -> void:
+		card = {mass = 0.1, sound = "soft", solid = [{box = Vector3(0, 0.012, 0), half = Vector3(0.012, 0.012, 0.07)}], grips = [{bar = Vector3(0, 0.012, 0.03), to = Vector3(0, 0.012, 0.0), r = 0.012, back = Vector3(0, 1, 0), diag = 0.0}], eaten = {how = "bite"}}
+		super()
+
+	func _look() -> void:
+		skin.mesh = Things.stick(0.14, 0.012, 0.012, Color(0.36, 0.20, 0.11))
+
+	func eaten_to(share: float) -> void:
+		least = share
+		skin.scale.z = maxf(0.001, 1.0 - share)
+
+
 ## stands in for game/evening/: every traveler lays a slip at its own place, and is judged as told
 class SomeTill extends Node3D:
 	var says := {face = "pleased", eats = "all", coins = 4, line = ""}
@@ -162,7 +178,7 @@ class SomeTill extends Node3D:
 
 
 static func add(k: Kitchen, kind: String, at: Vector3) -> Item:
-	var it: Item = {glass = SomeGlass, tray = SomeTray, plate = SomePlate, dish = SomeFlatPlate, skewer = SomeSkewer, big_tray = SomeBigTray}[kind].new()
+	var it: Item = {glass = SomeGlass, tray = SomeTray, plate = SomePlate, dish = SomeFlatPlate, skewer = SomeSkewer, long_one = SomeLongOne, big_tray = SomeBigTray}[kind].new()
 	it.setup(kind, k.new_id(), Transform3D(Basis(), at), k)
 	k.add_item(it)
 	return it
@@ -184,8 +200,11 @@ class SomeRolls extends Node:
 			least[thing.id] = share
 			if share > 0.99:
 				on[thing.id] = 0
+		for o in thing.cargo:
+			if o is SomeLongOne:
+				o.eaten_to(share)
 
-	func mouthful(thing: Item) -> Node3D:
+	func handful(thing: Item) -> Node3D:
 		if not on.has(thing.id):
 			return null
 		fetched += 1

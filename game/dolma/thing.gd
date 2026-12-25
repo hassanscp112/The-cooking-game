@@ -37,7 +37,7 @@ func _heap_up() -> void:
 		v.room(AABB(Vector3(-0.13, 0, -0.13), Vector3(0.26, 0.12, 0.26)))
 		_pile = v
 	elif kind == "rib_dish":
-		var v := VegView.new(8)
+		var v := VegView.new(8, true)
 		for i in 8:
 			var low := i < 5
 			var a := (i - 2) * 0.035 if low else (i - 6) * 0.034
@@ -45,7 +45,7 @@ func _heap_up() -> void:
 		v.count(8)
 		_pile = v
 	else:                                                    # boiled onions on one side, vegetables on the other
-		var v := VegView.new(16)
+		var v := VegView.new(16, true)
 		var plan := [["bulb", -.080, -.038, 0], ["bulb", -.034, -.074, 0], ["bulb", -.086, .030, 0], ["bulb", -.030, -.006, 0], ["bulb", -.036, .060, 0], ["bulb", -.060, .000, 1], ["bulb", -.048, -.045, 1],
 			["zucchini", .070, -.066, 0], ["aubergine", .074, -.012, 0], ["zucchini", .078, .034, 0], ["pepper", .030, -.052, 0], ["tomato", .040, .070, 0], ["tomato", .084, .072, 0], ["pepper", .052, .010, 1], ["tomato", .060, -.044, 1], ["zucchini", .056, .052, 1]]
 		for i in plan.size():
@@ -54,6 +54,7 @@ func _heap_up() -> void:
 			v.thing(i, Transform3D(Basis(Vector3.UP, rng.randf_range(-0.6, 0.6) + (0.0 if o[0] == "zucchini" else rng.randf() * TAU)) * Basis(Vector3.BACK, 0.0 if r < 0.028 else rng.randf_range(0.2, 1.1)) * Basis(Vector3.RIGHT, rng.randf() * TAU), Vector3(o[1], 0.013 + r + (0.040 if o[3] else 0.0), o[2])), o[0], rng.randf())
 		v.count(plan.size())
 		_pile = v
+	_pile.no_shade()
 	add_child(_pile)
 
 

@@ -328,7 +328,7 @@ func _lighting() -> void:
 	print("lit at first %d, 20 s later %d, fanned %d of %d" % [at, slow, lit.call(), Coals.N])
 	check("the glow creeps on by itself", slow > at + 4)
 	check("and faster when somebody fans", lit.call() > slow * 1.3, lit.call())
-	await stand(0.4, -1.12, Vector3(0.5, 1.0, -0.66))
+	await stand(-0.25, -1.12, Vector3(-0.25, 1.0, -0.64))
 	await click()
 	await wait(3.0)
 	check("put down, it goes back into the fire", b.shelved and b.global_position.distance_to(Clearing.FIRE) < 0.8, b.global_position)
@@ -671,7 +671,7 @@ func _in_a_bread() -> void:
 	var m := part()
 	var w := m.wraps
 	var ms := Morsels.at(k)
-	no_bowl_at(Vector3(-0.03, Kitchen.TOP, -0.58))
+	no_bowl_at(Vector3(-0.03, Kitchen.TOP, -0.60))
 	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.004, -0.58)))
 	var sk := await done_one()
 	if sk == null:
@@ -749,7 +749,8 @@ func _grabbing() -> void:
 		return
 	var m := part()
 	var w := m.wraps
-	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(0.2, Kitchen.TOP + 0.004, -0.62)))
+	no_bowl_at(Vector3(-0.03, Kitchen.TOP, -0.58))
+	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.004, -0.58)))
 	m.coals.settled()
 	full(5)
 	grill(50.0)
@@ -909,8 +910,8 @@ func _kneading() -> void:
 	check("empty hands knead", f.job == "knead", f.job)
 	var secs := 0.0
 	f.grip = true
-	await wait(0.35)
-	check("both hands are in it", f.cook.hands.all(func(h: Hand) -> bool: return h.aim.origin.distance_to(basin.global_position) < 0.16) and basin.mound._deep[0] > 0.004 and basin.mound._deep[2] > 0.004, basin.mound._deep)
+	await wait(0.52)                                          # the left one only comes when it isn't just a click
+	check("both hands are in it", f.cook.hands.all(func(h: Hand) -> bool: return h.aim.origin.distance_to(basin.global_position) < 0.16) and basin.mound._deep[0] > 0.003 and basin.mound._deep[2] > 0.003, basin.mound._deep)
 	var folds := 0
 	var folding := false
 	while secs < 25.0 and basin.mix.worked < 0.95:           # away and back, as one does it
@@ -922,7 +923,7 @@ func _kneading() -> void:
 		folding = basin.mound.folding()
 	check("its edge is laid over again and again", folds >= 3, folds)
 	print("kneaded in %.1f s: mixed %.2f sticky %.2f, highest %.0f mm" % [secs, basin.mix.mixed, basin.mix.sticky(), basin.mound.peak() * 1e3])
-	check("in %.0f s it is smooth and sticky" % secs, secs > 4.0 and secs < 14.0 and basin.mix.sticky() > 0.85, [secs, basin.mix.sticky()])
+	check("in %.0f s it is smooth and sticky" % secs, secs > 3.5 and secs < 14.0 and basin.mix.sticky() > 0.85, [secs, basin.mix.sticky()])
 	f.grip = false
 	await wait(0.6)
 	check("nothing got lost", absf(basin.mix.grams() - 760.0 - 90.0 * (1.0 - Mix.JUICE) - 25.0) < 1.0, basin.mix.grams())

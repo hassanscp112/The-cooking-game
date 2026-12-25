@@ -60,7 +60,8 @@ func _pose(high: float) -> Transform3D:
 	if held == null or not is_instance_valid(_b):
 		return f.hand().aim
 	var y := _b.mound.top(_c)
-	return Transform3D(f.cook.facing(), _b.global_transform * Vector3(_c.x, y, _c.y) + Vector3.UP * (high - held.high * 0.5))
+	var at := _b.global_transform * Vector3(_c.x, y, _c.y) + Vector3.UP * (high - held.high * 0.5)
+	return Transform3D(f._turned(at, false), at)              # every ball lies in the hand in a way of its own: ask how, or the wrist turns with it
 
 
 func hover(_dt: float) -> Variant:

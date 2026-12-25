@@ -3,6 +3,7 @@ extends RefCounted
 
 var title := "Manqal"
 var node := "res://kebab/manqal.gd"
+var sounds := "res://kebab/sound/"
 
 const FILE := "res://kebab/kebab.glb"
 const PAINT := "res://kebab/kebab.png"

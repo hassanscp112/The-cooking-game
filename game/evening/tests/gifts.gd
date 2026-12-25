@@ -34,6 +34,11 @@ func _only_soup() -> void:
 	check("two places are empty", y.room() == 0)
 
 
+## the real one, or the one of stand_in.gd
+func mortar() -> bool:
+	return k.thing(39690) != null or k.items.any(func(it: Item) -> bool: return it.kind == "stone_mortar")
+
+
 func _nobody() -> void:
 	e._due_for = [Day.number, k.cooks.size()]
 	e._due = PackedFloat32Array()
@@ -185,12 +190,13 @@ func _a_way_of_cooking() -> void:
 	y.cut(0)
 	await wait(0.1)
 	check("nor cut its rope before it is paid", y.slots[0].how == "waits")
-	var blocks := k.blocks.size()
+	var block: Vector3 = y._shown[0].block
+	check("nobody walks through the bundle", block in k.blocks)
 	await quick(0)
 	check("the mortar stands there", k.has_node("Mortars") and "mortar" in y.owned, y.owned)
-	check("on its own table, with its things", k.tables.any(func(t: Table) -> bool: return t.spot == "back_left") and k.thing(39690) != null)
+	check("on its own table, with its things", k.tables.any(func(t: Table) -> bool: return t.spot == "back_left") and mortar())
 	check("somebody may ask for something cold now", "cold" in e.can().makes, e.can().makes)
-	check("its block is there, that of the bundle isn't", k.blocks.size() == blocks, [k.blocks.size(), blocks])
+	check("and where the bundle was one can walk", not block in k.blocks)
 	await stand(2.4, -2.6, Vector3(0, 1, 0))
 	f.walk = Vector2(0, -1)
 	await wait(0.5)
@@ -216,7 +222,7 @@ func _stop_and_go_on() -> void:
 	await start_again()
 	_nobody()
 	check("the same two wait, half paid", y.slots[0].get("id") == want[0] and y.slots[0].paid == 4 and y.slots[1].get("id") == want[1] and y.slots[1].paid == 2, y.slots)
-	check("the mortar is still there", k.has_node("Mortars") and k.thing(39690) != null and y.owned == ["sack_1", "mortar", "bowls"], y.owned)
+	check("the mortar is still there", k.has_node("Mortars") and mortar() and y.owned == ["sack_1", "mortar", "bowls"], y.owned)
 	check("the bowls too, and no more of them", range(3).all(func(i: int) -> bool: return k.thing(Gifts.THINGS + i) != null) and k.items.filter(func(i: Item) -> bool: return i.kind == "bowl").size() <= 8, k.items.filter(func(i: Item) -> bool: return i.kind == "bowl").size())
 	check("the oil too", "oil" in e.can().foods and "honey" not in e.can().foods, e.can().foods)
 
@@ -231,7 +237,7 @@ func _newer_game() -> void:
 	await wait(0.2)
 	await start_again()
 	_nobody()
-	check("a newer game: everything bought is still there", y.owned == ["sack_1", "mortar", "bowls"] and k.has_node("Mortars") and k.thing(39690) != null and "oil" in e.can().foods and "honey" not in e.can().foods, [y.owned, e.can().foods])
+	check("a newer game: everything bought is still there", y.owned == ["sack_1", "mortar", "bowls"] and k.has_node("Mortars") and mortar() and "oil" in e.can().foods and "honey" not in e.can().foods, [y.owned, e.can().foods])
 	check("three more bowls", range(3).all(func(i: int) -> bool: return k.thing(Gifts.THINGS + i) != null))
 	check("what was half paid too", y.slots[0].get("paid") == 4 and y.slots[1].get("paid") == 2, y.slots)
 
@@ -240,10 +246,10 @@ func _for_a_friend() -> void:
 	var w := k.whole()
 	k.drop_part("Mortars")
 	y.clear()
-	check("away", k.thing(39690) == null and not k.tables.any(func(t: Table) -> bool: return t.spot == "back_left"))
+	check("away", not mortar() and not k.tables.any(func(t: Table) -> bool: return t.spot == "back_left"))
 	k.become(w)
 	await wait(0.2)
-	check("a friend sees the same", k.has_node("Mortars") and k.thing(39690) != null and y.owned == ["sack_1", "mortar", "bowls"] and y.slots[0].paid == 4 and y._shown[0].has("body"), [k.has_node("Mortars"), k.thing(39690), y.owned, y._shown[0].keys()])
+	check("a friend sees the same", k.has_node("Mortars") and mortar() and y.owned == ["sack_1", "mortar", "bowls"] and y.slots[0].paid == 4 and y._shown[0].has("body"), [k.has_node("Mortars"), mortar(), y.owned, y._shown[0].keys()])
 	_had = {}
 
 
@@ -260,7 +266,7 @@ func _everything() -> void:
 	Saved.start_new(false)
 	await start_again()
 	_nobody()
-	check("and from the beginning again: nothing of it", not k.has_node("Mortars") and k.thing(39690) == null and "oil" not in e.can().foods and y.owned.is_empty(), [e.can().foods, y.owned])
+	check("and from the beginning again: nothing of it", not k.has_node("Mortars") and not mortar() and "oil" not in e.can().foods and y.owned.is_empty(), [e.can().foods, y.owned])
 
 
 func _cozy() -> void:
@@ -300,7 +306,8 @@ func _real_ones() -> void:
 			k.drop_part(p)
 		await wait(0.2)
 		y.give({foods = one.get("foods", [])}, PackedInt32Array())
-		await wait(0.2)
+		var pantry: Pantry = k.get_node("Pantry")
+		await until(func() -> bool: return pantry.crates.all(func(c: Pantry.Crate) -> bool: return c.ids.all(func(id: int) -> bool: return k.thing(id) != null)), 10.0)      # the crates fill up by and by
 		var before := k.items.map(func(it: Item) -> int: return it.id)
 		var was := [k.items.size(), k.blocks.size(), k.tables.size(), k.parts.size()]
 		for i in 2:
@@ -314,4 +321,4 @@ func _real_ones() -> void:
 				k.drop_part(p)
 			await wait(0.2)
 			var now := [k.items.size(), k.blocks.size(), k.tables.size(), k.parts.size()]
-			check("and gone without a trace", now == was, [now, was, k.items.filter(func(it: Item) -> bool: return k.thing(it.id) != it).map(func(it: Item) -> Array: return [it.id, it.kind, it.global_position])])
+			check("and gone without a trace", now == was, [now, was, k.items.filter(func(it: Item) -> bool: return k.thing(it.id) != it or it.id not in before).map(func(it: Item) -> Array: return [it.id, it.kind, it.global_position])])

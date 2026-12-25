@@ -11,6 +11,9 @@ const ROWS := 64                          # so many chips can move by themselves
 const LEAST := 0.055e-6                   # cubic metres: a chip this small is not cut any more, nobody would see it
 const MANY := 300                         # and one slice never has many more chips than this
 const TINY := 0.16e-6                     # smaller ones are a dot or two of the picture: they are drawn with four corners only
+const LEAF := 0.006e-6                    # leaves are thin: their chips weigh next to nothing and are still big enough to see
+const LEAF_TINY := 0.045e-6
+const BULKY := 3.2                        # and a heap of them is mostly air
 const THIN := 0.0014                      # and nothing thinner than this comes off, metres
 const GAP := 0.0007                       # how far each half moves away from the blade
 const STIR := 0.035                       # and how much it turns, radians: no two cuts make one straight line
@@ -26,6 +29,7 @@ class Chip:
 	var volume := 0.0
 	var middle := Vector3.ZERO
 	var far := 0.0                        # no corner is further from its middle
+	var leaf := false                     # a bit of a leaf
 	var tri_p := PackedVector3Array()     # the same as triangles, ready to be drawn
 	var tri_n := PackedVector3Array()
 	var tri_uv := PackedVector2Array()
@@ -57,7 +61,7 @@ class Chip:
 		for q in p:
 			far = maxf(far, q.distance_squared_to(middle))
 		far = sqrt(far)
-		if volume < TINY:
+		if volume < (LEAF_TINY if leaf else TINY):
 			_dot()
 		else:
 			_all_faces()
@@ -125,12 +129,16 @@ var wide := PackedFloat32Array()      # and how far its chips reach from there, 
 var middle := Vector3.ZERO                # of the whole
 var volume := 0.0
 var hollow := false                       # a chop may leave more than two chips of one, see islands()
+var leaves := false                       # a bunch: every leaf in it is a chip of its own from the start
 var flat := {}                            # after loosen(): {up, reach, high, low}
 
 
-static func from_lump(l: Lump, form: Basis, mid: Vector3) -> Dice:
+static func from_lump(l: Lump, form: Basis, mid: Vector3, bunch := false) -> Dice:
 	var d := Dice.new()
+	d.leaves = bunch
+	d.hollow = bunch
 	var c := Chip.new()
+	c.leaf = bunch
 	var bend := form != Basis()
 	var tilt := form.inverse().transposed()
 	var lids := {}                                          # flat faces: their triangles become one outline again
@@ -167,12 +175,14 @@ static func from_lump(l: Lump, form: Basis, mid: Vector3) -> Dice:
 			for tri: Array in lids[key]:
 				_lid(c, tri[0], tri[1])
 	c.done()
-	d.chips.append(c)
-	d.seats.append(Transform3D())
-	d.row.append(0)
-	d.lead.append(Transform3D())
-	d.was.append(Transform3D())
-	d.heart.append(c.middle)
+	for one: Chip in islands(c) if bunch else [c]:
+		d.chips.append(one)
+		d.seats.append(Transform3D())
+		d.row.append(mini(d.lead.size(), ROWS - 1))
+		if d.lead.size() < ROWS:
+			d.lead.append(Transform3D())
+			d.was.append(Transform3D())
+			d.heart.append(one.middle)
 	d.middle = c.middle
 	d.volume = c.volume
 	return d
@@ -191,6 +201,7 @@ func twin() -> Dice:
 	d.volume = volume
 	d.flat = flat
 	d.hollow = hollow
+	d.leaves = leaves
 	return d
 
 
@@ -222,7 +233,7 @@ func chop(n: Vector3, d: float) -> int:
 	var made := 0
 	var rng := RandomNumberGenerator.new()
 	rng.seed = chips.size() * 7919 + int(absf(d) * 1e5)
-	var least := maxf(LEAST, volume / MANY)
+	var least := maxf(LEAF if leaves else LEAST, volume / MANY)
 	for i in chips.size():
 		var c := chips[i]
 		if c.volume < least * 2.0:
@@ -311,6 +322,7 @@ static func islands(c: Chip) -> Array[Chip]:
 		var r := Lump._root(up, k)
 		if not all.has(r):
 			all[r] = Chip.new()
+			all[r].leaf = c.leaf
 		all[r].face(c.p.slice(from, from + c.f[k]), c.n.slice(from, from + c.f[k]), c.uv.slice(from, from + c.f[k]))
 		from += c.f[k]
 	if all.size() < 2:
@@ -318,7 +330,7 @@ static func islands(c: Chip) -> Array[Chip]:
 	var out: Array[Chip] = []
 	for r: int in all:
 		all[r].done()
-		if all[r].volume > LEAST * 0.3:
+		if all[r].volume > (LEAF if c.leaf else LEAST) * 0.3:
 			out.append(all[r])
 	return out if out else [c] as Array[Chip]
 
@@ -351,6 +363,8 @@ static func cut(c: Chip, n: Vector3, d: float) -> Array[Chip]:
 		return []
 	var a := Chip.new()
 	var b := Chip.new()
+	a.leaf = c.leaf
+	b.leaf = c.leaf
 	var next := {}
 	var from := 0
 	for k in c.f:
@@ -577,7 +591,7 @@ func loosen(up: Vector3, wide: float, seed_: int) -> void:
 			for q in chips[i].p:
 				low = minf(low, up.dot(seats[i] * q))
 	var count := lead.size()
-	var reach := Dice.reach(volume, wide)
+	var reach := Dice.reach(volume, wide, leaves)
 	var order := range(count)
 	for i in range(count - 1, 0, -1):
 		var j := rng.randi() % (i + 1)
@@ -623,7 +637,16 @@ func loosen(up: Vector3, wide: float, seed_: int) -> void:
 					map[i + W * j] = maxf(map[i + W * j], y + half * 1.8)
 		top = maxf(top, y + half * 2.0)
 		var lean := 0.10 + 0.5 * minf(1.0, y / maxf(side, 0.001))
+		if leaves:                                              # they don't lie flat on each other
+			lean += 0.22
+			y += half * 0.4
 		var b := Basis(up, rng.randf() * TAU) * Basis(x, rng.randfn(0.0, lean * 0.6)) * Basis(z, rng.randfn(0.0, lean * 0.6)) * Basis(_arc(way[0], up))
+		var stem := _stem(c, half) if leaves else Vector3.ZERO
+		if stem != Vector3.ZERO:                                # stems stay side by side, more or less: thrown about they would lie in crosses
+			var along := seats[first[r]].basis * stem
+			var to := along - up * along.dot(up)
+			to = (to if to.length() > 0.3 else x).normalized().rotated(up, clampf(rng.randfn(0.0, 0.20), -0.4, 0.4))
+			b = Basis(to.cross(up), rng.randfn(0.0, 0.07)) * Basis(_arc(along, to)) * seats[first[r]].basis
 		b = b.orthonormalized()
 		var place := now + x * at.x + z * at.y
 		place += up * (low + y + half - place.dot(up))
@@ -642,12 +665,37 @@ func loosen(up: Vector3, wide: float, seed_: int) -> void:
 
 
 ## how far from its middle the heap goes
-static func reach(vol: float, wide: float) -> float:
-	return pow(vol * 1.1, 1.0 / 3.0) * 1.05 * wide
+static func reach(vol: float, wide: float, bunch := false) -> float:
+	return pow(vol * (BULKY if bunch else 1.0) * 1.1, 1.0 / 3.0) * 1.05 * wide
 
 
 static func _arc(a: Vector3, b: Vector3) -> Quaternion:
 	return Quaternion(a, b) if a.dot(b) > -0.999 else Quaternion(a.cross(Vector3.RIGHT if absf(a.x) < 0.7 else Vector3.UP).normalized(), PI)
+
+
+## Which way a chip of a bunch runs, if it is a long bit of stem. Otherwise zero.
+## The stems of every bunch have their colours in the lower right quarter of its picture, the leaves have the upper half
+static func _stem(c: Chip, half: float) -> Vector3:
+	var stem := false
+	for u in c.uv:
+		if u.x > 0.5 and u.y > 0.5:
+			stem = true
+			break
+	if not stem:
+		return Vector3.ZERO
+	var a := c.p[0]
+	for k in 2:                                               # its two ends
+		var b := a
+		for q in c.p:
+			if q.distance_squared_to(a) > b.distance_squared_to(a):
+				b = q
+		if k == 0:
+			a = b
+		else:
+			var long := a.distance_to(b)
+			if long > half * 4.0:
+				return (b - a) / long
+	return Vector3.ZERO
 
 
 ## [its thinnest way, half its thickness there, half its width across]
@@ -658,7 +706,7 @@ static func _thinnest(c: Chip) -> Array:
 	var seen: Array[Vector3] = []
 	for k in c.f:
 		var m := c.n[from]
-		if (c.uv[from].x < -0.5 or c.f.size() < 9) and seen.size() < 5 and not seen.any(func(s: Vector3) -> bool: return absf(s.dot(m)) > 0.98):
+		if (c.uv[from].x < -0.5 or c.leaf or c.f.size() < 9) and seen.size() < (12 if c.leaf else 5) and not seen.any(func(s: Vector3) -> bool: return absf(s.dot(m)) > (0.93 if c.leaf else 0.98)):
 			seen.append(m)
 			var lo := INF
 			var hi := -INF
@@ -758,6 +806,6 @@ func hearts() -> PackedVector4Array:
 func fine() -> float:
 	if chips.size() < 2:
 		return 0.0
-	var few := maxf(1.6e-6, volume / 4.0)                      # as big as this: hardly cut
-	var many := maxf(LEAST * 2.0, volume / MANY * 2.5)         # and as small as they get
+	var few := maxf(1.6e-6, volume / 4.0) if not leaves else volume / 24.0      # as big as this: hardly cut
+	var many := maxf((LEAF if leaves else LEAST) * 2.0, volume / MANY * 2.5)         # and as small as they get
 	return clampf(remap(log(volume / chips.size()), log(few), log(many), 0.2, 0.6), 0.15, 0.6)

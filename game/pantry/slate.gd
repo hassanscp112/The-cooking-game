@@ -22,7 +22,6 @@ const PICTURES := {
 	mushroom = [".#####.", "#######", "#######", "..#.#..", "..#.#..", "..#.#..", "..###.."],
 	meat = [".......", ".#####.", "#######", "#..####", "#..####", "#######", ".#####."],
 	cream = ["..##...", "..###.#", ".#..##.", ".#..#.#", ".#..#..", ".####..", ".####.."],
-	beet = ["#..#..#", ".#.#.#.", "..###..", ".#####.", ".#####.", "..###..", "...#..."],
 	walnut = ["..###..", ".#.#.#.", "#..#..#", "#..#..#", "#..#..#", ".#.#.#.", "..###.."],
 	bread = [".......", "..###..", ".#.#.#.", "#.#.#.#", "#######", "#######", "......."],
 	bowl = [".......", ".......", "#######", "#######", ".#####.", ".#####.", "..###.."],
@@ -30,11 +29,11 @@ const PICTURES := {
 }
 const COLORS := {
 	water = Color(0.55, 0.70, 0.76), carrot = Color(0.93, 0.55, 0.24), onion = Color(0.88, 0.74, 0.42), mushroom = Color(0.74, 0.58, 0.42),
-	meat = Color(0.80, 0.34, 0.28), cream = Color(0.93, 0.90, 0.80), beet = Color(0.76, 0.28, 0.46), walnut = Color(0.60, 0.44, 0.30), bread = Color(0.84, 0.66, 0.42), bowl = CHALK, coin = Color(0.88, 0.70, 0.36),
+	meat = Color(0.80, 0.34, 0.28), cream = Color(0.93, 0.90, 0.80), walnut = Color(0.60, 0.44, 0.30), bread = Color(0.84, 0.66, 0.42), bowl = CHALK, coin = Color(0.88, 0.70, 0.36),
 }
 const DIGITS := ["###,#.#,#.#,#.#,###", ".#.,##.,.#.,.#.,###", "##.,..#,.#.,#..,###", "##.,..#,.#.,..#,##.", "#.#,#.#,###,..#,..#", "###,#..,##.,..#,##.", ".##,#..,###,#.#,###", "###,..#,.#.,.#.,.#.", "###,#.#,###,#.#,###", "###,#.#,###,..#,##."]
-const ORDER := ["meat", "carrot", "onion", "mushroom", "walnut", "bread", "beet", "cream", "water"]
-const SAME := {loaf_1 = "bread", loaf_2 = "bread"}
+const ORDER := ["meat", "carrot", "onion", "mushroom", "walnut", "bread", "cream", "water"]
+const SAME := {loaf_1 = "bread", loaf_2 = "bread", beet = "beetroot"}
 
 static var _more := {}
 static var _order := []
@@ -117,7 +116,7 @@ func _on_served(dish: Dictionary) -> void:
 	_add(what)
 
 
-## what one would call it: every kind of food that is in it or was cooked in it, and cream or beetroot if there is enough of it to see
+## what one would call it: every kind of food that is in it or was cooked in it, and cream if there is enough of it to see
 static func _what(dish: Dictionary) -> PackedStringArray:
 	var kinds := {}
 	for k: String in dish.get("pieces", {}):
@@ -125,7 +124,7 @@ static func _what(dish: Dictionary) -> PackedStringArray:
 			kinds[SAME.get(k, k)] = true
 	for k: String in dish.get("parts", {}):
 		var name_: String = SAME.get(k, k)
-		if float(dish.parts[k]) > (0.02 if name_ in ["cream", "beet"] else 0.002) and name_ != "water":      # food gives off only a few drops
+		if float(dish.parts[k]) > (0.02 if name_ == "cream" else 0.002) and name_ != "water":      # food gives off only a few drops
 			kinds[name_] = true
 	var out := PackedStringArray()
 	for k: String in order():

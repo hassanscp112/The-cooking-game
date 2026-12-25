@@ -9,6 +9,7 @@ const BRINGS := 0.30             # and brings the handful up
 const EVERY := 0.052             # the hand closes once for this many metres
 const IDLE := 0.62               # or for this many seconds, when it stays where it is
 const MOUSE := 0.62              # metres for a movement as high as the picture
+const FINGER := 0.50             # under a finger the fist keeps up with it
 
 enum { DOWN, TAKES, UP, SHAPES }
 
@@ -91,7 +92,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var cam := f.cook.camera.global_basis
 	var iron := -on.basis.z
 	var way := Vector2(iron.dot(cam.x), -iron.dot(cam.y)).normalized()           # how the iron runs in the picture
-	_want = clampf(_want + drag.dot(way) * MOUSE, Meat.START + 0.01, Meat.START + Meat.LONG - 0.01)
+	_want = clampf(_want + drag.dot(way) * (FINGER if f.by_finger else MOUSE), Meat.START + 0.01, Meat.START + Meat.LONG - 0.01)
 	var e := Glide.ease_to(_s, _v, _want, 0.16, dt)
 	_s = e.x
 	_v = e.y
