@@ -65,12 +65,21 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | leather_2.ogg | from 3.44 s, 0.32 s long | 536187 | Leather Creak / Stretching | IENBA | https://freesound.org/people/IENBA/sounds/536187/ | CC0 1.0 |
 | lid_0.ogg | from 5.93 s, 0.44 s long | 210100 | Pot Lid | bowlingballout | https://freesound.org/people/bowlingballout/sounds/210100/ | CC0 1.0 |
 | lid_1.ogg | from 10.16 s, 0.45 s long | 210100 | Pot Lid | bowlingballout | https://freesound.org/people/bowlingballout/sounds/210100/ | CC0 1.0 |
+| mew_0.ogg | from 0.42 s, 0.61 s long | 196251 | Kitten Meowing.wav | lolamadeus | https://freesound.org/people/lolamadeus/sounds/196251/ | CC0 1.0 |
+| mew_1.ogg | from 1.48 s, 0.59 s long | 196251 | Kitten Meowing.wav | lolamadeus | https://freesound.org/people/lolamadeus/sounds/196251/ | CC0 1.0 |
+| mew_2.ogg | from 2.77 s, 0.61 s long | 196251 | Kitten Meowing.wav | lolamadeus | https://freesound.org/people/lolamadeus/sounds/196251/ | CC0 1.0 |
+| mew_3.ogg | from 4.77 s, 0.73 s long | 196251 | Kitten Meowing.wav | lolamadeus | https://freesound.org/people/lolamadeus/sounds/196251/ | CC0 1.0 |
+| mew_4.ogg | from 7.12 s, 0.60 s long | 196251 | Kitten Meowing.wav | lolamadeus | https://freesound.org/people/lolamadeus/sounds/196251/ | CC0 1.0 |
+| nibble_0.ogg | from 0.28 s, 0.22 s long | 723851 | dry crackle | cognito perceptu | https://freesound.org/people/cognito%20perceptu/sounds/723851/ | CC0 1.0 |
+| nibble_1.ogg | from 0.66 s, 0.14 s long | 723851 | dry crackle | cognito perceptu | https://freesound.org/people/cognito%20perceptu/sounds/723851/ | CC0 1.0 |
+| nibble_2.ogg | from 1.08 s, 0.20 s long | 723851 | dry crackle | cognito perceptu | https://freesound.org/people/cognito%20perceptu/sounds/723851/ | CC0 1.0 |
 | nut_0.ogg | from 3.33 s, 0.12 s long | 628997 | Marbles_Hitting each other.wav | KaleidacousticsAudio | https://freesound.org/people/KaleidacousticsAudio/sounds/628997/ | CC0 1.0 |
 | nut_1.ogg | from 23.09 s, 0.12 s long | 628997 | Marbles_Hitting each other.wav | KaleidacousticsAudio | https://freesound.org/people/KaleidacousticsAudio/sounds/628997/ | CC0 1.0 |
 | nut_2.ogg | from 1.44 s, 0.12 s long | 628997 | Marbles_Hitting each other.wav | KaleidacousticsAudio | https://freesound.org/people/KaleidacousticsAudio/sounds/628997/ | CC0 1.0 |
 | plop_0.ogg | from 0.10 s, 0.37 s long | 829677 | Landing in Water | AardsReal | https://freesound.org/people/AardsReal/sounds/829677/ | CC0 1.0 |
 | puff_0.ogg | from 0.74 s, 0.67 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
 | puff_1.ogg | from 36.19 s, 0.70 s long | 870604 | Wild Cloth Movement for Foley | CHallSmith | https://freesound.org/people/CHallSmith/sounds/870604/ | CC0 1.0 |
+| purr.ogg | from 6.0 s, 9.0 s long, goes round | 260881 | Cat purr.wav | Trautwein | https://freesound.org/people/Trautwein/sounds/260881/ | CC0 1.0 |
 | rustle_0.ogg | from 3.98 s, 0.47 s long | 732161 | Clothing Movement | LewisEmmott5 | https://freesound.org/people/LewisEmmott5/sounds/732161/ | CC0 1.0 |
 | rustle_1.ogg | from 5.05 s, 0.50 s long | 732161 | Clothing Movement | LewisEmmott5 | https://freesound.org/people/LewisEmmott5/sounds/732161/ | CC0 1.0 |
 | rustle_2.ogg | from 6.25 s, 0.50 s long | 732161 | Clothing Movement | LewisEmmott5 | https://freesound.org/people/LewisEmmott5/sounds/732161/ | CC0 1.0 |
@@ -108,6 +117,11 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | stone_0.ogg | from 9.91 s, 0.20 s long | 133893 | jar_and_ceramic_set_down.wav | moxobna | https://freesound.org/people/moxobna/sounds/133893/ | CC0 1.0 |
 | stone_1.ogg | from 17.46 s, 0.20 s long | 133893 | jar_and_ceramic_set_down.wav | moxobna | https://freesound.org/people/moxobna/sounds/133893/ | CC0 1.0 |
 | stone_2.ogg | from 17.66 s, 0.18 s long | 133893 | jar_and_ceramic_set_down.wav | moxobna | https://freesound.org/people/moxobna/sounds/133893/ | CC0 1.0 |
+| trill_0.ogg | from 0.04 s, 0.68 s long | 200336 | Cat trilling | jsbarrett | https://freesound.org/people/jsbarrett/sounds/200336/ | CC0 1.0 |
+| trill_1.ogg | from 3.42 s, 0.76 s long | 200336 | Cat trilling | jsbarrett | https://freesound.org/people/jsbarrett/sounds/200336/ | CC0 1.0 |
+| trill_2.ogg | from 5.12 s, 0.72 s long | 200336 | Cat trilling | jsbarrett | https://freesound.org/people/jsbarrett/sounds/200336/ | CC0 1.0 |
+| trill_3.ogg | from 6.05 s, 0.61 s long | 200336 | Cat trilling | jsbarrett | https://freesound.org/people/jsbarrett/sounds/200336/ | CC0 1.0 |
+| trill_4.ogg | from 9.84 s, 0.42 s long | 200336 | Cat trilling | jsbarrett | https://freesound.org/people/jsbarrett/sounds/200336/ | CC0 1.0 |
 | wicker_0.ogg | from 36.66 s, 0.55 s long | 202965 | Basket Creak | sheepfilms | https://freesound.org/people/sheepfilms/sounds/202965/ | CC0 1.0 |
 | wicker_1.ogg | from 29.73 s, 0.55 s long | 202965 | Basket Creak | sheepfilms | https://freesound.org/people/sheepfilms/sounds/202965/ | CC0 1.0 |
 | wicker_2.ogg | from 56.76 s, 0.55 s long | 202965 | Basket Creak | sheepfilms | https://freesound.org/people/sheepfilms/sounds/202965/ | CC0 1.0 |

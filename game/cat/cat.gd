@@ -39,6 +39,10 @@ var _purr := 0.0
 var _chew := 0.0
 var _held_out := 0.0             # somebody really means it
 var _tasty: Item
+var _smelt := 0.0                # for so long
+var _asks := 0.0                 # until it mews again
+var _bites := 0.0
+var _alone := 0.0                # seconds since its cook was at the counter
 var _luck := RandomNumberGenerator.new()
 var _t := 0.0
 
@@ -242,11 +246,18 @@ func _feel(dt: float) -> void:
 	_mood_t = maxf(0.0, _mood_t - dt)
 	_held_out = maxf(0.0, _held_out - dt)
 	_purr = maxf(0.0, _purr - dt)
-	_chew = maxf(0.0, _chew - dt)
+	_asks = maxf(0.0, _asks - dt)
+	if _chew > 0.0:
+		_chew = maxf(0.0, _chew - dt)
+		_bites -= dt
+		if _bites <= 0.0:
+			_bites = _luck.randf_range(0.24, 0.36)
+			_hear("nibble", kit.mouth(), 0.45, 1.15)
+	_greet(dt)
 	var f := kitchen.flat
 	var held: Item = f.hand().held if f else null
 	body.collision_layer = Item.CARRIED if held == null or tasty(held) else 0
-	_smell()
+	_smell(dt)
 	var awake := kit.pose != "sleep" and kit.wanted != "sleep"
 	if _until <= 0.0 and _held_out <= 0.0:
 		_until = _luck.randf_range(2.2, 6.5)
@@ -275,10 +286,9 @@ func _awful(it: Item) -> bool:
 
 
 ## what the cooks have in their hands
-func _smell() -> void:
+func _smell(dt: float) -> void:
 	if _held_out > 0.0 or _chew > 0.0:
 		return
-	var was := _tasty
 	_tasty = null
 	var least := SMELLS
 	for c: Cook in kitchen.cooks.values():
@@ -293,14 +303,17 @@ func _smell() -> void:
 				feel("snubs", 1.6)
 				var away := kit.mouth() + (kit.mouth() - h.held.global_position).normalized() * 0.5
 				_look(func() -> Variant: return away, 1.6)
+	_smelt = _smelt + dt if _tasty else 0.0
 	if _tasty:
-		if kit.pose == "sleep" and _leads() and _luck.randf() < 0.02:
-			_wake()
+		if _smelt > 0.9 and kit.settled() and kit.pose in ["sleep", "loaf"] and _leads():
+			_tell(_say_be, ["sit"])
+			_bored = 0.0
 		var it := _tasty
 		_look(func() -> Variant: return it.global_position if is_instance_valid(it) else null, 0.4)
 		if kit.pose != "sleep" and _mood_t < 0.2:
 			feel("hunts" if least > 0.55 else "begs", 0.6)
-		if was == null and kit.pose != "sleep":
+		if _asks <= 0.0 and least < 0.8 and kit.pose != "sleep":
+			_asks = _luck.randf_range(5.0, 9.0)
 			_hear("mew", kit.mouth(), 0.5)
 
 
@@ -328,10 +341,17 @@ func _something() -> Callable:
 	return many.pick_random()
 
 
-func _wake() -> void:
-	_tell(_say_be, ["sit"])
-	_bored = 0.0
-	_patience = 20.0
+## you were away for a while: it is glad
+func _greet(dt: float) -> void:
+	var c: Cook = kitchen.my_cook()
+	if c == null or _gap(c) > 1.6:
+		_alone += dt
+	elif _alone > 0.0 and absf(c.place.x - kit.position.x) < 1.3 and _gap(c) < 0.8:
+		if _alone > 14.0 and kit.pose != "sleep":
+			feel("happy", 2.0)
+			_look(func() -> Variant: return c.head if is_instance_valid(c) else null, 3.0)
+			_hear("trill", kit.mouth(), 0.55, 1.15)
+		_alone = 0.0
 
 
 # ------------------------------------------------------------ being petted: input/jobs/cat_pet.gd
@@ -343,6 +363,8 @@ func stroke() -> void:
 @rpc("any_peer", "reliable")
 func _stroked(who: int) -> void:
 	fond = who
+	if _purr <= 0.0:
+		_hear("trill", kit.mouth(), 0.5, 1.15)
 	feel("happy", 2.4)
 	_purr = 7.0
 	var c: Cook = kitchen.cooks.get(who)
@@ -405,7 +427,6 @@ func _eaten(id: int, who: int) -> void:
 	_held_out = 0.0
 	_chew = 2.2
 	feel("eats", 2.2)
-	_hear("nibble", kit.mouth(), 0.7)
 	get_tree().create_timer(2.2).timeout.connect(func() -> void:
 		feel("happy", 3.5)
 		_purr = 9.0)

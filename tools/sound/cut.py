@@ -53,12 +53,16 @@ PLACES = {
     'leather': ('rope_leather/536187', [(4.57, 4.99), (6.13, 6.43), (3.44, 3.76)], -33, dict(high=6000)),
     'gulp': ('slurp/422263', [(1.33, 1.80), (2.48, 2.92), (3.68, 4.12), (6.20, 6.62), (7.64, 8.02)], -29, dict(low=180, start=.03)),
     'slurp': ('slurp/28010', [(.95, 1.75), (.30, .95)], -29, dict(high=5000, start=.10)),
+    'mew': ('cat/196251', [(.42, 1.03), (1.48, 2.07), (2.77, 3.38), (4.77, 5.50), (7.12, 7.72)], -29, dict(low=320, start=.02)),
+    'trill': ('cat/200336', [(.04, .72), (3.42, 4.18), (5.12, 5.84), (6.05, 6.66), (9.84, 10.26)], -29, dict(low=180, start=.02)),
+    'nibble': ('cat/723851', [(.28, .50), (.655, .79), (1.085, 1.28)], -29, dict(low=150)),
 }
 # name: (recording, length s, loudness, extra)                      goes round without a seam
 LOOPS = {
     'fire': ('fire_campfire/370938', 14.0, -27, {}),
     'wind': ('forest_wind/531016', 24.0, -36, dict(high=2500)),
     'boil_water': ('liquid_boil/456382', 7.0, -28, {}),
+    'purr': ('cat/260881', 9.0, -30, dict(low=45, high=6000)),
 }
 # finished cuts from Scrapshift's kitchen that fit
 KIT = dict(boil='ur2c_boil', pour='ur2c_pour', splash='ur2c_splash', ladle_0='ur2c_ladle_0', ladle_1='ur2c_ladle_1',

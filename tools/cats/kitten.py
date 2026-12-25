@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tools', 'art'))
 from scans import Scan  # noqa: E402
 
 SCANS, OUT = sys.argv[1:3]
+LOAF = '--loaf' in sys.argv      # the other idea: a round loaf that it nibbled hollow
 SRC = os.environ.get('CATS', '/mnt/project-files/cats/from-scrapshift') + '/1_tiny_kitten'
 S = 256                          # one half of the picture, dots. Left the fur, right the jug
 FUR_KEEPS = .52                  # so much of the fur's triangles stay
@@ -35,6 +36,13 @@ CHIP = 6.4                       # a piece is out of the lip here: which of the 
 HANDLE = [(.1180, .0375), (.1190, .0520), (.1120, .0640), (.0980, .0690), (.0830, .0650), (.0730, .0540), (.0700, .0405)]
 HANDLE_TURN = math.radians(180 - 8)          # on its left cheek: the curled up kitten lies on its right one
 THICK = .0052
+if LOAF:
+    OUTER = [(.0440, .0000), (.0445, .0200), (.0500, .0350), (.0610, .0455), (.0760, .0508), (.0910, .0516), (.1050, .0496), (.1160, .0468),
+             (.1235, .0435), (.1275, .0412), (.1290, .0392)]
+    INNER = [(.1272, .0350), (.1225, .0328), (.1130, .0335), (.0960, .0380), (.0900, .0000)]
+    LIP = len(OUTER) - 1
+    HANDLE = []
+SQUASH = (1.05, .93) if LOAF else (1., 1.)       # a loaf is wider than high
 
 
 def round_at(k):
@@ -66,7 +74,7 @@ ears = {body.vertex_groups[n].index for n in ('ear_l', 'ear_r')}
 def hidden(v):
     if any(k in ears and w > .02 for k, w in v[layer].items()):
         return False
-    d = math.hypot(v.co.x, v.co.z - MID.z)
+    d = math.hypot(v.co.x / SQUASH[0], (v.co.z - MID.z) / SQUASH[1])
     return .066 < v.co.y and d < wide_at(min(v.co.y, .125)) - .005
 
 
@@ -101,11 +109,17 @@ def lathe(line, v0, v1, kind, shift):
         for k in range(N):
             c, s = round_at(k)
             f = 0.
-            if kind == 0 and i >= LIP - 3 or kind == 1 and i <= 1:       # the piece that broke off
+            if LOAF:                                                     # torn, not cut: no two places of its mouth are alike
+                t = 2 * math.pi * k / N
+                torn = math.sin(3 * t + 1) * .5 + math.sin(5 * t + 2.2) * .35 + math.sin(8 * t + .4) * .3
+                edge_ = [.25, .7, 1.][i - LIP + 2] if kind == 0 and i >= LIP - 2 else [1., .8, .4][i] if kind == 1 and i < 3 else 0.
+                y, r = y + .0026 * torn * edge_, r * (1 + .035 * math.sin(5 * t + 1.1 + (.9 if kind else 0.)) * edge_)
+                r *= 1 + .022 * math.sin(2 * t + 1.7) + .014 * math.sin(4 * t + i * .8)
+            elif kind == 0 and i >= LIP - 3 or kind == 1 and i <= 1:     # the piece that broke off
                 d = abs((k - CHIP + N / 2) % N - N / 2)
                 f = max(0., 1.1 - d) * [.35, .8, 1., 1.][max(0, i - LIP + 3)] if kind == 0 else max(0., 1.1 - d) * [1., .5][i]
             wob = 1 + .010 * math.sin(3 * 2 * math.pi * k / N + .7) + .008 * math.sin(2 * 2 * math.pi * k / N + 2 + i * .5)
-            P.append(V((c * r * wob * (1 - .03 * f), y - .0085 * f, MID.z + s * r * wob * (1 - .03 * f))))
+            P.append(V((c * r * wob * (1 - .03 * f) * SQUASH[0], y - .0085 * f, MID.z + s * r * wob * (1 - .03 * f) * SQUASH[1])))
             row.append(len(P) - 1)
         rows.append(row)
     for i in range(len(line) - 1):
@@ -229,7 +243,6 @@ p = np.nan_to_num(at) - np.array(MID)
 turn = np.arctan2(p[..., 2], p[..., 0])
 far = np.hypot(p[..., 0], p[..., 2])
 fwd = p[..., 1]
-rng = np.random.default_rng(5)
 
 
 def noise(q, size, seed):
@@ -293,15 +306,46 @@ rough = .0022 + .0034 * noise(p, .005, 11)
 hole = smooth(.0009, .0, gap - rough)
 c = c * (1 - hole[..., None]) + raw * 1.22 * hole[..., None]
 c = c * (.30 + .70 * smooth(.0002, .0018, gap))[..., None]
-for t0, y0, y1, bend, s in ((-.75, .116, .0985, .10, 1.), (1.55, .100, .0790, -.16, 2.), (-2.2, .0720, .0900, .12, 3.)):      # cracks: none of them meets another line
+for t0, y0, y1, bend, s in () if LOAF else ((-.75, .116, .0985, .10, 1.), (1.55, .100, .0790, -.16, 2.), (-2.2, .0720, .0900, .12, 3.)):      # cracks: none of them meets another line
     k = np.clip((fwd - min(y0, y1)) / abs(y1 - y0), 0, 1)
     mid = t0 + bend * k + .10 * (noise(np.stack([fwd, fwd * 0, fwd * 0], -1), .0045, 20 + s) - .5)
     on = np.abs((turn - mid + math.pi) % (2 * math.pi) - math.pi) * far < .00055
     on &= (fwd > min(y0, y1)) & (fwd < max(y0, y1)) & (kind == 0) & (gap > .004)
     c = np.where(on[..., None], c * .25, c)
 
+if LOAF:
+    crust_scan = Scan(os.path.join(SCANS, 'food_bread-crust'), 1., 1., crop=(.18, .22, .80, .70))
+    crumb_scan = Scan(os.path.join(SCANS, 'food_bread-slices'), 1., 1., crop=(.07, .18, .40, .38))
+    b = grey(crust_scan.at(turn / (2 * math.pi) * 2, fwd / .11))
+    b = b / b[ok].mean()
+    m_ = grey(crumb_scan.at(turn / (2 * math.pi) * 5, (fwd + far) / .05))
+    m_ = m_ / m_[ok].mean()
+    lump = noise(p, .016, 1) * .6 + noise(p, .006, 2) * .4
+    brown = smooth(.35, .72, lump + .25 * smooth(.02, .05, p[..., 2]))                    # darkest on top, where the oven is hottest
+    crust = np.array([.66, .37, .15]) * (1 - brown)[..., None] + np.array([.43, .19, .065]) * brown[..., None]
+    crust = crust * (.45 + .55 * np.clip(b, .3, 1.7))[..., None]
+    flour = smooth(.52, .74, noise(p, .011, 3)) * smooth(-.01, .03, p[..., 2]) * (.55 + .45 * noise(p, .0016, 4))
+    crust = crust * (1 - .55 * flour)[..., None] + np.array([.80, .71, .56]) * (.55 * flour)[..., None]
+    crumb = np.array([.80, .66, .43]) * (.45 + .55 * np.clip(m_, .3, 1.4))[..., None] * (.80 + .35 * noise(p, .0040, 8))[..., None]
+    c = crust
+    for off in (-.40, 0., .40):                                                           # where the baker's knife opened it: three curved lines side by side, never one across another
+        mid = math.pi / 2 + off + 7. * (fwd - .092) + .5 * off * ((fwd - .092) / .02) ** 2 * .4
+        across = np.abs((turn - mid + math.pi) % (2 * math.pi) - math.pi) * far
+        ends = np.clip((fwd - .0820) / .010, 0, 1) * np.clip((.1130 - fwd) / .008, 0, 1) * smooth(.0055, .0085, gap)      # they end before the ears
+        wide = .0030 * np.sqrt(np.clip(ends, 0, 1)) * (.8 + .4 * noise(p, .006, 12))
+        in_ = smooth(1.05, .75, across / (wide + 1e-6)) * (ends > 0)
+        edge = np.exp(-((across - wide) / .0007) ** 2) * (ends > .05)
+        c = c * (1 - .45 * edge)[..., None]
+        c = c * (1 - in_[..., None]) + (crumb * .92 + .04) * in_[..., None]
+    hole = smooth(.0012, .0, gap - (.0010 + .0030 * noise(p, .005, 11)))                  # torn open round the ears and the neck
+    c = c * (1 - hole[..., None]) + crumb * hole[..., None]
+    c = c * (.35 + .65 * smooth(.0002, .0018, gap))[..., None]
+    torn = smooth(.1262, .1280, fwd + .0022 * (noise(p, .005, 7) - .5)) * smooth(.0445, .0415, far)
+    c = c * (1 - .35 * np.exp(-((torn - .5) / .25) ** 2))[..., None]
+    c = c * (1 - torn[..., None]) + crumb * torn[..., None]
+    c = np.where((kind == 1)[..., None], crumb, c)
 inner = kind == 1
-deep = smooth(.127, .1165, fwd)                                                         # inside: glaze that sinks into the dark
+deep = smooth(.1255 if LOAF else .127, .1165, fwd)                                                         # inside: glaze that sinks into the dark
 c = np.where(inner[..., None], c * (1 - deep)[..., None] ** 1.4 + np.array([.006, .006, .008]) * deep[..., None], c)
 hand = kind == 2
 c = np.where(hand[..., None], glaze * 1.05, c)
