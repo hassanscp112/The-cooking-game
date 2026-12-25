@@ -2,7 +2,7 @@ extends "res://cat/tests/film.gd"
 ## The kitten's film with words for the cats round the camp:   godot res://cats/tests/film.tscn -- OUT_DIR "start; near Smoke 30 20 1.2; shot a"
 ## near NAME AROUND UP FAR [HIGH] (the camera, from its own front, degrees and metres), along NAME AROUND UP FAR (and it goes with it),
 ## place NAME X Z YAW POSE [log], walk_to NAME X Z SPEED POSE, does NAME PLAN (as if it had thought of it), extra NAME CLIP, freeze 0|1 (they think of nothing),
-## game (the kittens play), cats (what each is up to), oncamp NAME [S] (you look at it)
+## glide X Y Z TX TY TZ FOV S (the camera goes there in so many seconds, the script goes on), game (the kittens play), cats (what each is up to), oncamp NAME [S] (you look at it)
 
 var _along := []
 
@@ -33,6 +33,15 @@ func _do(c: String) -> void:
 			_from_cat(w[1], float(w[2]), float(w[3]), float(w[4]), float(w[5]) if w.size() > 5 else 0.14)
 		"along":
 			_along = [w[1], float(w[2]), float(w[3]), float(w[4])]
+		"glide":
+			_along = []
+			var cam := main.title_cam
+			var to := Transform3D(Basis(), Vector3(float(w[1]), float(w[2]), float(w[3]))).looking_at(Vector3(float(w[4]), float(w[5]), float(w[6])))
+			var from := cam.global_transform
+			var fov := cam.fov
+			create_tween().set_trans(Tween.TRANS_SINE).tween_method(func(t: float) -> void:
+				cam.global_transform = from.interpolate_with(to, t)
+				cam.fov = lerpf(fov, float(w[7]), t), 0.0, 1.0, float(w[8]))
 		"loose":
 			_along = []
 		"place":
