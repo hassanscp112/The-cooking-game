@@ -37,6 +37,13 @@ func circles(a_second: float, secs: float, size := 0.115, each := Callable()) ->
 			each.call(t)
 
 
+## it is in the hand, wherever it was
+func hold(it: Item) -> void:
+	k.grab(f.hand(), it, it.global_transform.affine_inverse() * f.hand().aim)
+	f._go(FlatHands.CARRY)
+	await wait(0.6)
+
+
 func turning() -> float:
 	return l.flows[pot.id].turn
 
@@ -165,9 +172,7 @@ func _lets_go() -> void:
 func _dipping() -> void:
 	for kind: String in ["bowl", "jug", "bucket", "ladle"]:
 		var it: Item = k.items.filter(func(x: Item) -> bool: return x.kind == kind and x.cargo.is_empty() and (x.inside == null or kind == "ladle"))[-1]
-		k.grab(f.hand(), it, it.global_transform.affine_inverse() * f.hand().aim)
-		f._go(FlatHands.CARRY)
-		await wait(0.6)
+		await hold(it)
 		if f.hand().held != it:
 			check("takes the " + kind, false, f.hand().held)
 			continue
@@ -194,9 +199,9 @@ func _dipping() -> void:
 ## a jug pours in, a carrot flies in
 func _filling() -> void:
 	var jug := thing("jug")
-	await take(jug)
+	await hold(jug)
 	l.brews[jug.id].take(9999.0)
-	l.brews[jug.id].add({water = 700.0}, 20.0)
+	l.brews[jug.id].add({water = 2000.0}, 20.0)
 	var had := brew().amount()
 	await at_pot()
 	await wait(0.3)
@@ -214,7 +219,7 @@ func _filling() -> void:
 	k.tidy()
 	await wait(0.5)
 	var o := thing("carrot", 1)
-	await take(o)
+	await hold(o)
 	await stand(-1.2, 1.3, pot.global_position + Vector3.UP * 0.5)
 	await wait(0.2)
 	job = f.job
