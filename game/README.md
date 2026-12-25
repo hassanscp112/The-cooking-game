@@ -206,6 +206,8 @@ Everything in `assets/` is made by the scripts in `tools/art/`. The tiles in `as
 ### The kitten
 `CATS=FOLDER python3 tools/cats/bare.py SCANS game/assets/cat black` makes `kitten.glb` and `kitten.png` from the kitten of Hassan's Scrapshift, whose original files stay out of this public repository (project files, `cats/from-scrapshift/1_tiny_kitten`). Its fur, bones and clips are as they were, only the screen is gone. The other words instead of `black`, and the heads of `tools/cats/kitten.py` (a jug, a loaf), are ideas that were not taken; the loaf is Hassan's second choice. Its sounds: `assets/sound/SOURCES.md`.
 
+In the game it is `cat/`: `cat.gd` decides where it goes and what it feels, `cat_paths.gd` knows where it fits. It asks the solid shapes, so a new station needs nothing for it; only leave it one round place of 25 cm on the counter. It keeps away from the front of whatever you can take and from where pot or jugs would hide it. What shuts it in, it leaps over (42 cm at most); a place no walk leads to, it walks up to and jumps in.
+
 ### The roadside camp
 Where the fire, the logs, the road and the trees stand is written in `tools/art/place/layout.json`, in metres: the cart in the middle, its long side along x, the road at +z. Change a number and run
 
