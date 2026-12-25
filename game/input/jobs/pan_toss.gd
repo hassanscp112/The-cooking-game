@@ -44,6 +44,10 @@ func title() -> String:
 	return "toss"
 
 
+func motion() -> String:
+	return "up"
+
+
 func pace() -> float:
 	return 0.0 if f.hand().held else TAKES
 
@@ -52,7 +56,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if held or hit.is_empty() or _frying() == null:
 		return null
 	var it := hit.collider as Item
-	return it if it and it.kind == Frying.PAN and it.holders.is_empty() and it.global_basis.y.y > 0.95 else null
+	return it if it and it.kind == Frying.PAN and _frying().open(it) and it.holders.is_empty() and it.global_basis.y.y > 0.95 else null
 
 
 func begin(on: Item, _at: Vector3) -> void:

@@ -260,7 +260,7 @@ func frame(dt: float) -> void:
 				_job.end(_moved, _t)
 				if _moved > 0.1:
 					done[name] = true
-				if click and _could_take(over):                  # only a click: you want that one in your other hand
+				if click and is_instance_valid(over) and _could_take(over):                  # only a click: you want that one in your other hand
 					_meet = null
 					_take_too(over)
 					_after_work()
@@ -275,6 +275,8 @@ func frame(dt: float) -> void:
 					_start_take(want)
 	_match_grip()
 	_left_hand(dt)
+	if not is_instance_valid(over):                          # a job may use up what it was begun on
+		over = null
 	_light(over if hover and not working() and state != TAKING and over != hand().held and over != other().held and (_job == null or _job.lights()) else null)
 	_after_work()
 
@@ -296,14 +298,16 @@ func _light(it: Item) -> void:
 		return
 	if is_instance_valid(_lit):
 		_lit.skin.material_overlay = null
-		if _lit is Food:
-			_lit.light(false)
+		if _lit.has_method("light"):
+			_lit.call("light", false)
 	_lit = it
 	if it is Food:                                          # food lights up by itself: its chips are where only its own shader knows
 		if it.ops.is_empty():
 			it.light(true)
 		return
-	if it and not it.card.has("hangs"):                      # a big pot right before your eyes would only look green
+	if it and it.has_method("light"):
+		it.call("light", true)
+	elif it and not it.card.has("hangs"):                    # a big pot right before your eyes would only look green
 		it.skin.material_overlay = Paint.aimed(it.skin)
 
 
@@ -482,7 +486,7 @@ func _see() -> void:
 		if it and it.card.has("bulk"):                         # a heap of nuts goes with its bowl
 			var full := cook.kitchen.vessel_at(it.global_position, it)
 			it = full if full else it
-		if it and not it.card.has("fixed") and _near(it.global_position):
+		if it and not it.card.has("hangs") and not it.card.has("fixed") and _near(it.global_position):
 			over = it
 			_spot = _hit.position
 			job = "take"
@@ -533,7 +537,7 @@ func _see_vessel(held: Item, it: Item, p: Vector3) -> bool:
 	if Hollow.of(v) == null and _pair():                      # nobody pours tea over the bread with a glass in the other hand
 		return false
 	var wide := v.round_part()
-	if held.card.get("covers", "") == v.kind:                 # a teapot goes onto its kettle, even full
+	if held.card.get("covers", "") == v.kind or v.card.get("lid", "") == held.kind:      # a teapot goes onto its kettle, even full
 		job = "cover"
 	elif cook.kitchen.ask("pours", held) and not (held.kind == "ladle" and wide > 0.1) or held.cargo.any(func(o: Item) -> bool: return minf(o.wide(), o.round_part()) < wide * 0.9) and not held.card.has("covers"):
 		job = "pour"
@@ -989,7 +993,7 @@ func _in_hand(dt: float, h: Hand) -> Transform3D:
 	if second() and h != hand():                             # the one that waits is a little lower and further out
 		spot += Vector3(0.025, -0.030, 0.015)
 	if it.card.has("two"):
-		spot = Vector3(0.0, -0.38, -0.60)
+		spot = it.card.get("spot", Vector3(0.0, -0.38, -0.60))
 	elif it is Dough:
 		spot = Vector3(0.12, -0.16, -0.52)
 	spot.x *= h.side
@@ -1437,6 +1441,8 @@ func _left_hand(dt: float) -> void:
 	elif state == WORK:
 		help = _job.help()
 	var f := cook.global_frame()
+	for h: Hand in cook.hands:
+		h.wide = move_toward(h.wide, _job.elbows() if state == WORK else 0.0, dt * 5.0)
 	if o.held and o.held == hand().held:
 		_l.set_to(f.affine_inverse() * o.aim)
 		_l_does = "hold"
