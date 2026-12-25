@@ -11,6 +11,7 @@ uniform float leaf = 9.0;               // green stalk from here on
 uniform float dots = 128.0;             // how wide the picture of the inside is
 uniform float juice = 0.3;
 uniform bool peeled = false;            // out of its paper, like a clove of garlic: its own skin is below right on the picture, five times round
+uniform float tall = 1.28;              // profile: how many times larger it is than its picture says
 
 uniform vec3 middle = vec3(0.0);        // this piece's own zero point in the whole food
 uniform float cooked = 0.0;             // 0 raw .. 1 done
@@ -142,7 +143,7 @@ vec3 inside(vec3 p) {
 	vec2 r = (q - s.xy) / (s.z * wide);
 	vec2 at;
 	if (profile) {
-		at = vec2(length(r), clamp((0.062 - p.y / 1.28) / 0.064, 0.0, 1.0)) * 0.98 + 0.01;
+		at = vec2(length(r), clamp((0.062 - p.y / tall) / 0.064, 0.0, 1.0)) * 0.98 + 0.01;
 		at *= dots;
 	} else {
 		r *= 1.0 + 0.035 * sin(along * 200.0) + 0.02 * sin(along * 480.0 + 1.0);       // nothing grows perfectly straight

@@ -14,7 +14,7 @@ var _box := CollisionShape3D.new()
 var _late := 0
 var _dirty := false
 var kitchen: Kitchen
-var knob := Item.new()             # what a hand aims at: this stack as a thing. It is in no list and never moves
+var knob: Item                     # what a hand aims at: this stack as a thing. It is in no list and never moves
 
 
 func _ready() -> void:
@@ -24,14 +24,7 @@ func _ready() -> void:
 	add_child(_skin)
 	_box.shape = BoxShape3D.new()
 	add_child(_box)
-	knob.kitchen = kitchen
-	knob.kind = "wood"
-	knob.card = Cards.all.wood
-	knob.skin = _skin
-	knob.collision_layer = 0
-	knob.collision_mask = 0
-	knob.freeze = true
-	knob.shelved = true
+	knob = Woods.knob(self, _skin)
 	add_child(knob)
 	_draw()
 

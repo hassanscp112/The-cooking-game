@@ -63,7 +63,7 @@ static var KINDS := {
 }
 
 static func _static_init() -> void:
-	KINDS.merge(Plugs.lines("drinks"), true)               # whoever brings a liquid knows best how it looks
+	Plugs.add_to(KINDS, "drinks", true)               # whoever brings a liquid knows best how it looks
 
 
 var parts := {}                  # kind -> millilitres

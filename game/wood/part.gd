@@ -7,6 +7,15 @@ var cards := {
 	# its handle runs along Z towards the cook, its edge looks down
 	axe = {own = "res://wood/wood_tool.gd", model = "Axe", file = "res://wood/wood.glb", mass = 1.4, sound = "iron", solid = [{box = Vector3(0, -0.055, 0.004), half = Vector3(0.019, 0.095, 0.050)}, {bar = Vector3(0, -0.001, 0.05), to = Vector3(0, -0.007, 0.28), r = 0.0155}, {bar = Vector3(0, -0.007, 0.28), to = Vector3(0, 0.001, 0.635), r = 0.0160}],
 		grips = [{bar = Vector3(0, 0.000, 0.590), to = Vector3(0, -0.006, 0.400), r = 0.0155, back = Vector3(1, 0.05, 0), diag = 18.0, any = true}], carry = Vector3(24, 0, 0), lay = Vector3(0, 0, 90)},
+	# the small saw: its handle towards the cook, its teeth look down
+	saw = {own = "res://wood/wood_tool.gd", model = "Saw", file = "res://wood/wood.glb", mass = 0.7, sound = "iron", solid = [{box = Vector3(0, -0.004, -0.30), half = Vector3(0.004, 0.036, 0.26)}, {box = Vector3(0, -0.005, -0.012), half = Vector3(0.015, 0.060, 0.055)}],
+		grips = [{bar = Vector3(0, 0.030, 0.010), to = Vector3(0, -0.044, 0.016), r = 0.0155, back = Vector3(1, 0, 0), diag = 10.0, mug = true}], carry = Vector3(-34, 0, 0), lay = Vector3(0, 0, 90)},
+	# the long one: a handle at each end, one for you and one for a friend
+	long_saw = {own = "res://wood/wood_tool.gd", model = "Long_Saw", file = "res://wood/wood.glb", mass = 1.8, sound = "iron", solid = [{box = Vector3(0, -0.015, 0), half = Vector3(0.004, 0.062, 0.66)}, {bar = Vector3(0, -0.02, 0.674), to = Vector3(0, 0.24, 0.676), r = 0.016}, {bar = Vector3(0, -0.02, -0.674), to = Vector3(0, 0.24, -0.676), r = 0.016}],
+		grips = [{bar = Vector3(0, 0.075, 0.674), to = Vector3(0, 0.215, 0.676), r = 0.0160, back = Vector3(1, 0, 0), diag = 6.0, mug = true}, {bar = Vector3(0, 0.215, -0.676), to = Vector3(0, 0.075, -0.674), r = 0.0160, back = Vector3(-1, 0, 0), diag = 6.0, mug = true}], carry = Vector3(-46, 0, 0), lay = Vector3(0, 0, 90)},
+	# the wheelbarrow. Zero is between its handles, its wheel is ahead at -Z
+	barrow = {own = "res://wood/barrow.gd", mass = 14.0, sound = "wood", two = true, solid = [{box = Vector3(0, -0.105, -0.865), half = Vector3(0.29, 0.075, 0.37)}, {bar = Vector3(0, -0.235, -1.475), to = Vector3(0, -0.235, -1.470), r = 0.20}, {bar = Vector3(0.232, -0.105, -0.55), to = Vector3(0.285, 0.0, 0.03), r = 0.021}, {bar = Vector3(-0.232, -0.105, -0.55), to = Vector3(-0.285, 0.0, 0.03), r = 0.021}],
+		grips = [{bar = Vector3(0.281, -0.008, -0.045), to = Vector3(0.285, 0.002, 0.012), r = 0.0205, back = Vector3(1, 0, 0), diag = 0.0, mug = true}, {bar = Vector3(-0.281, -0.008, -0.045), to = Vector3(-0.285, 0.002, 0.012), r = 0.0205, back = Vector3(-1, 0, 0), diag = 0.0, mug = true}]},
 	armful = {own = "res://wood/armful.gd", mass = 3.0, sound = "wood", two = true, solid = [{box = Vector3(0, 0.06, 0), half = Vector3(0.16, 0.06, 0.12)}],
 		grips = [{bar = Vector3(0.17, 0.0, -0.02), to = Vector3(0.08, 0.0, -0.02), r = 0.012, back = Vector3(0, -1, 0), diag = 0.0}, {bar = Vector3(-0.17, 0.0, -0.02), to = Vector3(-0.08, 0.0, -0.02), r = 0.012, back = Vector3(0, -1, 0), diag = 0.0}]},
 }

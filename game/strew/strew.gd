@@ -84,11 +84,18 @@ static func welcome(k: Kitchen, on: Item, what: Dictionary) -> bool:
 	return k.parts.any(func(p: Node) -> bool: return p.has_method("strewn") and p.strewn(on, kind, 0.0, on.global_position))
 
 
+## how far its rim is from its middle, and how high. A bunch of leaves has none: they fall from its underside
+static func rim(it: Item) -> Vector2:
+	var s: Dictionary = it.card.solid[0]
+	if s.has("wall"):
+		return Vector2(s.wall[-1][0], s.wall[-1][1])
+	return Vector2(s.r, s.to_y) if s.has("to_y") else Vector2(0.03, 0.02)
+
+
 ## where it runs out when it is tipped: the lowest place of its rim
 static func lip_of(it: Item) -> Vector3:
-	var s: Dictionary = it.card.solid[0]
-	var r := float(s.wall[-1][0]) if s.has("wall") else float(s.r)
-	var y := float(s.wall[-1][1]) if s.has("wall") else float(s.to_y)
+	var r := rim(it).x
+	var y := rim(it).y
 	var down := it.global_basis.inverse() * Vector3.DOWN
 	var out := Vector3(down.x, 0, down.z)
 	return it.global_transform * (out.normalized() * r * 0.92 + Vector3.UP * y) if out.length() > 0.05 else it.global_transform * Vector3(0, y, 0)
