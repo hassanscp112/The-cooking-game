@@ -1629,7 +1629,7 @@ func _hear_juice(vessel: int, id: int, kind: String, ml: float) -> void:
 	if not brews.has(vessel) or o == null:
 		return
 	brews[vessel].add({kind: ml}, brews[vessel].heat)
-	if kind == "starch":                                     # it is falling to pieces
+	if kind == "mush":                                     # it is falling to pieces
 		_given[id] = minf(float(_given.get(id, 1.0)) + ml / (o.mass * float(Stew.MUSH.get(Stew.name_of(o), 100.0))), 2.0)
 		return
 	_given[id] = minf(float(_given.get(id, 0.0)) + ml / (o.mass * JUICE), 1.0)

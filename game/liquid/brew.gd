@@ -53,7 +53,7 @@ static var KINDS := {
 	lentils = {colour = Color(0.88, 0.70, 0.14), tint = 9.0, thick = 3.0, fat = 0.0, cloud = 1.0, rich = 0.1},
 	rice = {colour = Color(0.96, 0.93, 0.82), tint = 4.0, thick = 2.0, fat = 0.0, cloud = 0.9, rich = 0.1},
 	flour = {colour = Color(0.93, 0.86, 0.70), tint = 5.0, thick = 7.0, fat = 0.0, cloud = 1.0, rich = 0.0},
-	starch = {colour = Color(0.88, 0.78, 0.55), tint = 3.0, thick = 5.0, fat = 0.0, cloud = 1.0},     # out of what has cooked to pieces: thickens, tastes of nothing
+	mush = {colour = Color(0.88, 0.78, 0.55), tint = 3.0, thick = 5.0, fat = 0.0, cloud = 1.0},     # out of what has cooked to pieces: thickens, tastes of nothing
 	bread = {colour = Color(0.72, 0.52, 0.28), tint = 12.0, thick = 6.0, fat = 0.0, cloud = 1.0, rich = 0.0},
 	walnut = {colour = Color(0.27, 0.15, 0.07), tint = 20.0, thick = 0.4, fat = 1.5, cloud = 0.8, rich = 0.4},
 	turmeric = {colour = Color(0.94, 0.78, 0.00), tint = 600.0, thick = 0.0, fat = 0.0, cloud = 0.8},

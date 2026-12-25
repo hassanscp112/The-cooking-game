@@ -82,7 +82,7 @@ const ALL := {
 	water = {fills = 0.0, wet = 100.0, gives = 1.0, flows = true},
 	broth = {tastes = {savoury = 0.7}, fat = 0.6, fills = 0.2, wet = 99.0, gives = 1.0, flows = true},
 	glaze = {tastes = {savoury = 3.5}, fat = 3.0, fills = 1.0, wet = 96.0, gives = 1.0, flows = true},      # broth that boiled down to a fifth, see liquid/stew.gd
-	starch = {fills = 1.5, gives = 1.0, flows = true},       # what has cooked to pieces thickens the soup. Its taste is counted where it came from
+	mush = {fills = 1.5, gives = 1.0, flows = true},       # what has cooked to pieces thickens the soup. Its taste is counted where it came from
 	old_green = {tastes = {savoury = 1.5, bitter = 4.0}, wet = 80.0, gives = 0.7},       # spinach and herbs that boiled too long
 	cream = {tastes = {sweet = 1.0}, fat = 26.0, fills = 1.5, wet = 65.0, gives = 1.0, flows = true},
 	yogurt = {tastes = {sour = 4.0}, fat = 5.0, fills = 1.2, wet = 85.0, gives = 1.0, flows = true},

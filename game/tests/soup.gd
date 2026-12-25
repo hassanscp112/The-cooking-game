@@ -599,7 +599,7 @@ func _sticking() -> void:
 	for i in 120:
 		l._cook(1.0)
 	check("thin soup never sticks", l.stew.stuck.get(pot.id, 0.0) == 0.0, l.stew.stuck)
-	l.brews[pot.id] = Brew.new({"water": 1200.0, "lentils": 200.0, "potato": 150.0, "starch": 150.0}, 100.0)
+	l.brews[pot.id] = Brew.new({"water": 1200.0, "lentils": 200.0, "potato": 150.0, "mush": 150.0}, 100.0)
 	var thick: float = l.brews[pot.id].thick()
 	check("this is a thick one", thick > 0.8, thick)
 	var stir := func(secs: int) -> void:
