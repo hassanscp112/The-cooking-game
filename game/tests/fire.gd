@@ -90,8 +90,12 @@ func _oven() -> void:
 		lowest = minf(lowest, (h.global_transform * b.at * Vector3(0, b.t.half, 0)).y)
 	check("they lie in it, not under it", lowest > on.global_position.y, lowest)
 	check("it heats what is over it", fire.heat_at(h.global_position + Vector3.UP * 0.25) > 0.3, fire.heat_at(h.global_position + Vector3.UP * 0.25))
+	var big := Fire.light(k, "test_big", on, Transform3D(Basis(), Vector3(0, 0, 2)), 1.5)
+	check("a broad one takes longer wood, and more", big.takes(Timber.whole(5, 0.045, 0.40, true)) and not h.takes(Timber.whole(5, 0.045, 0.40, true)) and big.room() == 6 and big.wood.size() == 5, big.wood.size())
+	check("and is found over all its breadth", fire.meant(big.global_position + Vector3(0.32, 0.05, 0)) == big)
 	on.queue_free()
 	await wait(0.2)
+	fire.hearths.pop_back()
 	fire.hearths.pop_back()
 
 

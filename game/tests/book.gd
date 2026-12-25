@@ -21,6 +21,7 @@ func _ready() -> void:
 	await _read()
 	await _name()
 	await _finger_and_stick()
+	await _asked_again()
 	await _real()
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
@@ -288,15 +289,81 @@ func _finger_and_stick() -> void:
 	main.hud.touch = false
 
 
+## a traveler asks for a dish out of the book: it hangs open there until they have it
+func _asked_again() -> void:
+	var e: Evening = main.kitchen.get_node("Evening")
+	var h := _hung()
+	Notebook.fresh.clear()
+	check("nobody asks: it hangs there shut", h.shows == "" and h._open == 0.0 and h._wants.is_empty())
+	var none := {say = "", by = "nest", spot = 0, line = ""}
+	e.slips[901] = none.merged({page_asked = "a dish that isn't in it"})
+	await wait(0.6)
+	check("a dish nobody has cooked yet: still shut", h.shows == "")
+	e.slips[901] = none.merged({page_asked = some.pages[1].key, by = "door"})
+	await wait(1.6)
+	check("somebody asks for one again: it opens there", h.shows == some.pages[1].key and h._open == 1.0, h.shows)
+	check("both pages can be seen", h._faces[0].is_visible_in_tree() and h._faces[1].is_visible_in_tree() and not h._leaf.visible)
+	var c := main.kitchen.my_cook()
+	for i in 2:                                              # who looks at a page sees its front
+		var n: Vector3 = h._faces[i].global_basis * Vector3(0, 0, -1.0 if i == 0 else 1.0)
+		check("page %d looks at the cooks" % i, n.dot((c.head - h._faces[i].global_position).normalized()) > 0.5, n)
+	main.hud.show_book()
+	await wait(0.5)
+	check("taken down, it is open at that dish", _book().at == 1, _book().at)
+	await _key("cancel")
+	await wait(0.4)
+	e.slips[902] = none.merged({page_asked = some.pages[3].key})
+	await wait(HungBook.EACH + 1.6)
+	check("two of them ask: it turns to the other one by itself", h.shows == some.pages[3].key, h.shows)
+	await wait(HungBook.EACH + 1.6)
+	check("and back", h.shows == some.pages[1].key, h.shows)
+	e.slips[901].line = "As good as the last time."
+	await wait(1.6)
+	check("the first one has it: the book stays with the other", h.shows == some.pages[3].key, h.shows)
+	e.slips.erase(901)
+	e.slips.erase(902)
+	await wait(1.6)
+	check("nobody asks any more: it shuts", h.shows == "" and h._open == 0.0 and not h._faces[0].visible and Notebook.open_at == "")
+	for p: Dictionary in load("res://tests/book_pages.gd").new(10).pages:
+		var foods := Meal.rough(p.dish)
+		check("roughly what went in, never numbers or steps: %s" % p.name, foods.size() > 0 and foods.all(func(f: Array) -> bool: return f[1] in [1, 2, 3]), foods)
+		for pic: Image in [HungBook.left_page(p.dish, p.by), HungBook.right_page(p.dish)]:
+			check("a page of %s without a cross" % p.name, pic.get_width() > 40 and not _crossed(pic))
+
+
 ## with the evening's own pages, as soon as it has them
 func _real() -> void:
+	some.pages_changed.disconnect(_hung()._changed)
 	Notebook.stand_in = null
 	Notebook.fresh.clear()
 	var e: Node = main.kitchen.get_node_or_null("Evening")
+	_hung()._listen()
 	if Notebook.source(main.kitchen) == null:
 		main.hud.show_book()
 		await wait(0.4)
 		check("no evening with pages: an empty book, no fault", _book() != null and _book().pages().is_empty())
 		await _key("cancel")
 		return
-	check("the evening's pages are the book's", Notebook.source(main.kitchen) == e)
+	check("the evening's pages are the book's", Notebook.source(main.kitchen) == e and e.pages.is_empty())
+	var dish := {what = "soup", asked = true, good = true, amount = 0.8, colour = Color(0.72, 0.33, 0.10), kinds = {carrot = 0.2, onion = 0.1, water = 0.5}}
+	var page: Dictionary = e._worth_a_page(dish, {asked = true, good = true}, "lantern")
+	if page.is_empty():                                      # what counts as a dish is for the evening to say, here it only has to be one
+		page = {key = Meal.key(dish), name = "Red Sunset", dish = dish, by = "lantern", day = 1}
+	e._into_book(page)
+	await wait(0.4)
+	check("a dish somebody loved: its page is on its way", _hung()._sheets.size() == 1 and Notebook.fresh.has(page.key))
+	await wait(2.4)
+	main.hud.show_book()
+	await wait(0.6)
+	check("it can be read", _book().here().get("name") == page.name, _book().here())
+	await _click("name")
+	await _type("Pot of Gold")
+	await _key("accept")
+	await _key("cancel")
+	await _key("cancel")
+	await wait(0.4)
+	check("its new name is in the evening's book", e.pages[0].name == "Pot of Gold", e.pages[0].name)
+	check("and will be saved", e.to_keep().pages[0].name == "Pot of Gold")
+	e.pages = []
+	e.pages_changed.emit()
+	check("a new cart, an empty book", _hung()._keys.is_empty() and Notebook.fresh.is_empty())

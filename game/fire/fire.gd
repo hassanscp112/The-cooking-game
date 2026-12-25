@@ -3,11 +3,11 @@ extends Acts
 ## All wood fires of the kitchen, the patch of raked embers beside the camp fire, and the rake.
 ##
 ## For other parts:
-##   Fire.light(kitchen, "oven", node, place)    a small fire that belongs to `node` and moves with it; gives back its Hearth
+##   Fire.light(kitchen, "oven", node, place)    a small fire that belongs to `node` and moves with it; gives back its Hearth. A fifth value 1.5: broad enough for a big pot
 ##   Fire.patch                                  how much the raked patch glows, 0..1
 ##   heat_under(vessel), heat_at(place, facing)  what the patch gives to what stands on it
 
-const RAKE := 39901
+const RAKE := 39501
 const PATCH := Vector3(0.66, 0.0, 3.10)      # the middle of the raked embers, x and z
 const HALF := Vector2(0.25, 0.18)
 const PULL := 0.34                           # so much one pull of the rake brings
@@ -28,11 +28,12 @@ var _shown := 0.75
 var _loose := 0.0
 
 
-static func light(in_kitchen: Kitchen, title: String, on: Node3D, at := Transform3D()) -> Hearth:
+static func light(in_kitchen: Kitchen, title: String, on: Node3D, at := Transform3D(), wide := 1.0) -> Hearth:
 	var f := in_kitchen.get_node("Fire") as Fire
 	var h := Hearth.new()
 	h.title = title
 	h.small = true
+	h.wide = wide
 	h.number = f.hearths.size()
 	h.name = "Hearth_" + title
 	h.transform = at
@@ -80,26 +81,42 @@ func _rake_rest() -> Transform3D:
 	return Transform3D(Basis(x, z.cross(x), z) * Basis(Vector3.BACK, PI * 0.5), from)
 
 
-## what the camp drew for a fire that never changed
+## what the camp drew for a fire that never changed, and for a stack that nobody could take from
 func _old_fire_out() -> void:
 	await get_tree().process_frame
+	var land: Clearing = null
 	for n in kitchen.get_parent().get_children():
 		if n is Clearing:
-			for c in n.get_children():
-				if c is GeometryInstance3D and (String(c.name).begins_with("Fire_") and c.name != "Fire_Stones" or c.material_override is ShaderMaterial and c.material_override.shader.resource_path.get_file() in ["flame.gdshader", "spark.gdshader", "ember.gdshader"]):
-					c.queue_free()
-			for what in ["Logs", "Log_Ends"]:                  # as long as its wood is part of a bigger shape
-				if n.has_node(what) and not n.has_node("Fire_Wood"):
-					n.get_node(what).mesh = _without(n.get_node(what).mesh)
+			land = n
+	if land == null:
+		return
+	for c in land.get_children():
+		if c is GeometryInstance3D and (String(c.name).begins_with("Fire_") and not String(c.name).begins_with("Fire_Stones") or c.material_override is ShaderMaterial and c.material_override.shader.resource_path.get_file() in ["flame.gdshader", "spark.gdshader", "ember.gdshader"]):
+			c.queue_free()
+	var pile := Woods.spot("stack")
+	var gone: Array[Vector3] = [Vector3(pile[0], pile[1], 0.60)]
+	if not land.has_node("Fire_Wood"):                         # as long as its wood is part of a bigger shape
+		gone.append(Vector3(Clearing.FIRE.x, Clearing.FIRE.z, 0.66))
+	for what in ["Logs", "Log_Ends"]:
+		if land.has_node(what):
+			land.get_node(what).mesh = _without(land.get_node(what).mesh, gone)
+	for s: CollisionShape3D in land.find_children("*", "CollisionShape3D", true, false):
+		if s.shape is CylinderShape3D and s.shape.radius < 0.25 and Vector2(s.global_position.x - gone[0].x, s.global_position.z - gone[0].y).length() < gone[0].z:
+			s.queue_free()                                     # the hand would only ever touch that
 
 
-func _without(m: Mesh) -> Mesh:
+## the shape without what lies in these rounds (x, z, radius)
+static func _without(m: Mesh, gone: Array[Vector3]) -> Mesh:
 	var a := m.surface_get_arrays(0)
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 	var out := PackedInt32Array()
 	for i in range(0, ix.size(), 3):
-		if Vector2(v[ix[i]].x - Clearing.FIRE.x, v[ix[i]].z - Clearing.FIRE.z).length() > 0.66:
+		var p := v[ix[i]]
+		var stays := true
+		for g in gone:
+			stays = stays and Vector2(p.x - g.x, p.z - g.y).length() > g.z
+		if stays:
 			out.append_array([ix[i], ix[i + 1], ix[i + 2]])
 	a[Mesh.ARRAY_INDEX] = out
 	var r := ArrayMesh.new()
@@ -154,7 +171,7 @@ func meant(p: Vector3) -> Hearth:
 		if not is_instance_valid(h) or not h.is_visible_in_tree():
 			continue
 		var d := h.global_transform.affine_inverse() * p
-		if Vector2(d.x, d.z).length() < (0.24 if h.small else 0.80) and d.y > -0.1 and d.y < (0.30 if h.small else 0.80):
+		if Vector2(d.x, d.z).length() < (0.24 * h.wide if h.small else 0.80) and d.y > -0.1 and d.y < (0.30 if h.small else 0.80):
 			return h
 	return null
 

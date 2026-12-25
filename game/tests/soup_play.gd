@@ -5,6 +5,7 @@ extends "res://tests/play.gd"
 ## stir TURNS SECONDS (while a job runs), brews (what is in everything), heat KIND DEGREES, put KIND#N X Z (set a thing down there),
 ## drop KIND#N PIECES (cut it and throw it in),
 ## mix KIND#N LIQUID ML (it is in there at once, as a cloud), swirl KIND#N SECONDS (stirs without a hand),
+## fresh KIND#N (its colour is what is in it, at once), known WORD.. (no hint for this motion),
 ## season KIND#N ~salt GRAMS, soak KIND#N ML (rice drinks so much),
 ## tilt KIND#N DEGREES SECONDS (hold it in the air and tip it)
 
@@ -56,6 +57,11 @@ func _do(c: String) -> void:
 				l._cook(1.0)
 				if i % 10 == 9:
 					await get_tree().process_frame
+		"fresh":                                            # fresh KIND#N: all of it looks the way it is by now, without anybody stirring
+			l.flows[thing(w[1]).id].begin(l.brews[thing(w[1]).id].colour())
+		"known":                                            # known WORD..: the player has done this before, no hint for it
+			for i in range(1, w.size()):
+				main.kitchen.flat.done[w[i].replace("_", " ")] = true
 		"heat":
 			l.brews[thing(w[1]).id].heat = float(w[2])
 		"mix":

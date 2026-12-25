@@ -11,7 +11,7 @@ class_name Saved
 ## Two halves: `cart` is what has to last (day, coins, what was bought, the notebook) and works with every version of the game.
 ## `whole` is the table exactly as it was, soup in the pot and travelers by the fire; it only counts for the same version.
 
-const V := 2
+const V := 3
 static var dir := "user://"
 const NAME := "cart.save"
 const ASIDE := "old_carts"

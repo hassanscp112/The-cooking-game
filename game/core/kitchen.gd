@@ -83,12 +83,13 @@ func bring_part(title: String) -> Node:
 	var n: Node = load(file).new()
 	n.name = title
 	n.set("kitchen", self)
-	var had := {items = by_id.duplicate(), blocks = blocks.duplicate()}
+	var had := {items = by_id.duplicate(), blocks = blocks.duplicate(), tables = tables.duplicate()}
 	_bringing = title
 	add_child(n)
 	_bringing = ""
 	parts.append(n)
-	_brought[title] = {items = by_id.values().filter(func(it: Item) -> bool: return had.items.get(it.id) != it), blocks = blocks.filter(func(b: Vector3) -> bool: return b not in had.blocks)}
+	_brought[title] = {items = by_id.values().filter(func(it: Item) -> bool: return had.items.get(it.id) != it), blocks = blocks.filter(func(b: Vector3) -> bool: return b not in had.blocks),
+		tables = tables.filter(func(t: Table) -> bool: return t.spot == "" and t not in had.tables)}
 	return n
 
 
@@ -100,12 +101,15 @@ func drop_part(title: String) -> void:
 	for p in Plugs.all():
 		if str(p.get("title")) == title and p.get("cards"):
 			kinds = p.cards
-	var its: Dictionary = _brought.get(title, {items = [], blocks = []})
+	var its: Dictionary = _brought.get(title, {items = [], blocks = [], tables = []})
 	for it in items.duplicate():
 		if kinds.has(it.kind) or it in its.items:
 			remove_item(it.id)
 	for b: Vector3 in its.blocks:
 		blocks.erase(b)
+	for t: Table in its.tables:                          # a stove or a bench of its own, which isn't one of Table.SPOTS
+		tables.erase(t)
+		t.queue_free()
 	parts.erase(n)
 	remove_child(n)
 	n.queue_free()
@@ -947,7 +951,7 @@ func toss(h: Hand, v: Vector3, spin: Vector3) -> void:
 
 ## everything a late friend needs to see the same table
 func whole() -> Dictionary:
-	var out := {cooks = [], items = [], holds = [], rides = [], parts = {}, tables = tables.slice(1).map(func(t: Table) -> String: return t.spot)}
+	var out := {cooks = [], items = [], holds = [], rides = [], parts = {}, tables = tables.slice(1).map(func(t: Table) -> String: return t.spot).filter(func(s: String) -> bool: return s != "")}
 	out.titles = parts.map(func(p: Node) -> String: return str(p.name))
 	for p in parts:
 		if p.has_method("pack"):
@@ -969,7 +973,7 @@ func become(w: Dictionary) -> void:
 	if w.has("titles"):
 		only_parts(w.titles)
 	for t in tables.slice(1):
-		if t.spot not in w.get("tables", []):
+		if t.spot and t.spot not in w.get("tables", []):
 			take_table(t.spot)
 	for spot: String in w.get("tables", []):
 		bring_table(spot)

@@ -5,7 +5,7 @@ extends HandJob
 const EVERY := 0.07
 
 var _where := ""                 # stack, ground, block, stick, floor
-var _stack: WoodStack
+var _stack: Node3D                # a stack, or the wheelbarrow
 var _spot := Vector3.ZERO
 var _t := 0.0
 var _wait := 0.0
@@ -20,17 +20,21 @@ func title() -> String:
 	return "put"
 
 
+func glass() -> String:
+	return "look"
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	if hit.is_empty() or not (held is Armful or held is WoodTool) or not f._near(hit.position):
 		return null
 	var w := _woods()
 	var o: Object = hit.collider
-	var ground: bool = not o is Item and hit.normal.y > 0.7 and hit.position.y < 0.6
+	var ground: bool = not o is Item and hit.normal.y > 0.7 and hit.position.y - Clearing.high(Vector2(hit.position.x, hit.position.z)) < 0.3
 	_where = ""
 	if held is Armful:
 		if held.parts.is_empty():
 			return null
-		if o is WoodStack and o.takes(held.parts[-1]):
+		if (o is WoodStack or o is Barrow) and o.takes(held.parts[-1]):
 			_where = "stack"
 			_stack = o
 		elif o == w.block and w.standing().is_empty() and held.parts[-1].slim() > 0.05:

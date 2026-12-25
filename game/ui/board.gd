@@ -7,6 +7,7 @@ extends Control
 signal start_check
 signal go(where: String)
 signal leave
+signal take(file: String)        # an old cart
 signal turn_back                 # no longer to that friend
 signal tidy
 signal turned                    # put up, put away, or another page
@@ -494,6 +495,25 @@ func note(t: String) -> void:
 	_said = t
 	if _note:
 		_note.text = t
+
+
+# -------- the carts one had before
+
+func _page_carts() -> void:
+	var all := Saved.old().slice(0, 6)
+	_big = Vector2(460, PAD.y * 2 + 74 + all.size() * 58)
+	var y := _head("Old carts")
+	for c: Dictionary in all:
+		var l := _press(y, "pot", "Day %d" % c.day, func() -> void: take.emit(c.file), 56)
+		var many := Control.new()
+		many.material = Chalk.mat()
+		many.mouse_filter = MOUSE_FILTER_IGNORE
+		many.draw.connect(func() -> void:
+			var t := str(c.coins)
+			many.draw_string(Chalk.FONT, Vector2(l.size.x - 14 - Chalk.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x, 39), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Marks.CHALK)
+			Marks.draw(many, "coin", Vector2(l.size.x - 104, 28), 2.5, Color(0.93, 0.72, 0.34)))
+		l.add_child(many)
+		y += 58
 
 
 # -------- in the middle of cooking

@@ -137,6 +137,7 @@ static func tastes(t: Traveler, what: String, eats: String, minds: bool) -> void
 	t.eats = eats
 	t.minds = minds
 	t.how = "share"
+	t.sipped = 0
 	t.ware = Ware.of(t.feast.tray)
 	if not await _down(t, run): return                                    # the news was quicker than its knees
 	t.state = "sharing"
@@ -164,7 +165,7 @@ static func tastes(t: Traveler, what: String, eats: String, minds: bool) -> void
 static func goes_on(t: Traveler) -> void:
 	var run := t.new_run()
 	t.state = "sharing"
-	for i in HANDFULS:
+	for i in range(t.sipped, HANDFULS):
 		if t.eats == "half" and i == HANDFULS / 2:
 			t.state = "done"
 			if not await Moods.ends(t, "half", t.why, run): return
@@ -177,6 +178,7 @@ static func goes_on(t: Traveler) -> void:
 			return
 		if got == NOTHING:
 			break
+		t.sipped = i + 1
 		if i == 1:
 			t._dark()
 	t.state = "done"

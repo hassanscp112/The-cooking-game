@@ -2,11 +2,14 @@ extends "res://tests/play.gd"
 ## play.gd for the menus: the start is there as in the real game, and there is a mouse, a finger and keys.
 ##   point X Y [S]          the mouse goes there, 0..1 of the window        press / release / tap X Y
 ##   word WORD              the mouse goes to that word in the soup          key NAME     up, down, left, right, accept, cancel
-##   type 482913            on the keyboard; enter
-##   saved DAY COINS        there is a cart to go on with                    saved          there is none
+##   type 482913            on the keyboard, _ is a gap; enter
+##   saved DAY COINS [KIND SEAT ...]     there is a cart to go on with, and these sit there           saved          there is none
+##   old DAY COINS          there is an old cart too, say it before `saved`
 ##   nobody / sit KIND SEAT FACE     who sits by the fire                     glass 0/1    without or with words and buttons
 ##   board PAGE             that page of the slate                          set NAME VALUE     a setting
-##   pages N                N dishes in the notebook            book    take it down
+##   pages N                N dishes in the notebook, before `saved` they are in the save            book    take it down
+##   guest KIND S           looks at that traveler
+##   asks KIND [I]          that one asks for the dish on page I again, or for nothing special
 ##   loved I                one more: somebody loved dish I
 ##   hint WAY               the small moving picture for that movement (down, side, out, fro, round)
 ##   film                   first of all, with --write-movie FILE.avi --fixed-fps 30
@@ -58,7 +61,7 @@ func _do(c: String) -> void:
 				Input.parse_input_event(e)
 				await get_tree().process_frame
 		"type":
-			for ch in w[1]:
+			for ch in w[1].replace("_", " "):
 				for down in [true, false]:
 					var e := InputEventKey.new()
 					e.unicode = ch.unicode_at(0) if down else 0
@@ -107,18 +110,53 @@ func _do(c: String) -> void:
 			top.add_child(hand)
 			add_child(top)
 			get_tree().process_frame.connect(hand.queue_redraw)
+		"old":
+			Saved.dir = "user://pictures/"
+			Saved.write({game = "", cart = {day = int(w[1]), coins = int(w[2])}, whole = {}})
+			Saved.start_new()
+			await get_tree().create_timer(1.1).timeout           # they are told apart by the second
 		"saved":
 			Saved.dir = "user://pictures/"
 			for f: String in DirAccess.get_files_at(Saved.dir):
 				DirAccess.remove_absolute(Saved.dir + f)
 			if w.size() > 1:
-				Saved.write({game = "", cart = {day = int(w[1]), coins = int(w[2])}, whole = {}})
+				var e: Evening = main.kitchen.get_node("Evening")
+				var g: Guests = main.kitchen.get_node("Guests")
+				var whole: Dictionary = e._fresh.duplicate(true)
+				for n: int in g.who.keys():
+					g._on_gone(n)
+				for i in range(3, w.size(), 2):
+					var t := g._new(900 + i, int(w[i + 1]), w[i])
+					t.skip_to(t.seat_spot.at, t.seat_spot.face, true, "waiting")
+					t.wait_here()
+				whole.parts.Guests = g.pack()
+				Saved.write({game = Saved.game(), cart = {day = int(w[1]), coins = int(w[2]), hour = 18.6, pages = e.pages}, whole = whole})
+				for n: int in g.who.keys():
+					g._on_gone(n)
+				main.menu.open()
 		"pages":
-			Notebook.stand_in = load("res://tests/book_pages.gd").new(int(w[1]))
-			if main.kitchen.has_node("Notebook"):
-				main.kitchen.get_node("Notebook")._listen()
+			var e: Evening = main.kitchen.get_node("Evening")
+			e.pages = load("res://tests/book_pages.gd").new(int(w[1])).pages
+			e.pages_changed.emit()
+		"guest":                                            # guest KIND S: looks at that one
+			var at: Array = main.kitchen.get_node("Guests").who.values().filter(func(t: Traveler) -> bool: return t.kind == w[1])
+			await _look(func() -> Vector3: return at[0].global_position + Vector3(0, 0.7, 0), float(w[2]))
+		"asks":
+			var e: Evening = main.kitchen.get_node("Evening")
+			for n: int in e.guests().who:
+				if e.guests().who[n].kind == w[1] and e.slips.has(n):
+					var p: Dictionary = e.pages[int(w[2])] if w.size() > 2 else {}
+					e.slips[n].want = {same = p.key} if p else {}
+					e._slip(n, "That %s again, please." % p.name if p else "Something warm. Anything.", w[1], e.slips[n].spot, p.get("key", ""))
+					e.papers._write(n)
 		"loved":
-			Notebook.stand_in.add(int(w[1]))
+			var e: Evening = main.kitchen.get_node("Evening")
+			var p: Dictionary = load("res://tests/book_pages.gd").new(int(w[1]) + 1).pages[-1]
+			for t: Traveler in main.kitchen.get_node("Guests").who.values():
+				if t.kind == p.by:
+					t.face.say("delighted")
+			await get_tree().create_timer(0.8).timeout
+			e._into_book(p)
 		"book":
 			main.hud.show_book()
 		"nobody":

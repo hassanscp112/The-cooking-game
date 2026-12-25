@@ -4,7 +4,7 @@ The picture is 256 x 512. game/wood/timber.gd knows where each part of it lies (
   bark    once round a log of any size, top to bottom
   end     the sawn end of a log, heart in the middle, bark at the rim
   face    fresh split wood, fibres from top to bottom
-  twig    bark of thin branches
+  twig    bark of thin branches (left half), and grey planks for the barrow (right half)
 Metres, Y up. The axe: its handle runs along Z towards the cook, its edge looks down, zero is the handle in the eye of the head."""
 import math
 import os
@@ -22,6 +22,7 @@ os.makedirs(OUT, exist_ok=True)
 W, H = 256, 512
 BARK, END, FACE = (0, 0, 256, 112), (0, 112, 144, 256), (144, 112, 256, 256)
 TOP, IRON, HAFT, TWIG = (0, 256, 160, 416), (160, 256, 256, 352), (160, 352, 256, 416), (0, 416, 256, 512)
+PLANK = (128, 416, 256, 512)                                                    # the half of TWIG that no branch uses
 LUM = np.array([.3, .59, .11])
 N = Noise(11)
 
@@ -84,8 +85,13 @@ tear = (long < .24) & (rough < .5)                                              
 face[tear] *= .62
 lay(FACE, face)
 
-twig = fit(scan('bark_pale-rough', (0, 0, 1, .7), .5, .60, (1.06, .97, .84)), 256, 96)
+twig = fit(scan('bark_pale-rough', (0, 0, 1, .7), .5, 1.12, (1.06, .97, .84)), 256, 96)
 lay(TWIG, twig * (.6 + .6 * even(twig))[..., None])
+
+pg = band(128, 96, 'wood_grey-raw', (0, 0, .7, .5))
+p = np.stack([*np.meshgrid(np.arange(96) / 5., np.arange(128) / 60., indexing='ij'), np.ones((96, 128)) * 3], -1)
+plank = ramp(.08 + .42 * pg + .42 * N.fbm(p, 1., 3), '#2b2018', '#574433', '#80684c', '#a58a66')
+lay(PLANK, plank)
 
 # the block's top: the same wood, grey from weather, hacked by a thousand strokes, all from the same side
 top = fit(sawn(small(grade(read(os.path.join(SCANS, 'wood_end-grain-cracked'), (.05, .07, .97, .92)), .55, .66, (1.06, .95, .80)))), 160, 160)
@@ -240,4 +246,133 @@ for side in (1, -1):
     U = [[on(IRON, .5 + .45 * x, (.10, .55, 1.)[i]) for x in X] for i in range(3)]
     rake.grid(P, U, [[.95] * 9] * 3, flip=side < 0)
 rake.put(glb, 'Rake')
+
+
+# ------------------------------------------------------------ saws
+def tube(m, pts, rad, box, k=8, along=1., shade=1., caps=True, up=(0, 1, 0)):
+    """a round stick through these points"""
+    pts = np.asarray(pts, float)
+    rad = np.broadcast_to(np.asarray(rad, float), (len(pts),)) if np.ndim(rad) < 2 else np.asarray(rad, float)
+    d = np.gradient(pts, axis=0)
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
+    rows = []
+    for q, w, r_ in zip(pts, d, rad):
+        x = np.cross(up, w)
+        x /= np.linalg.norm(x)
+        y = np.cross(w, x)
+        a_, b_ = (r_, r_) if np.ndim(r_) == 0 else r_
+        rows.append([q + x * a_ * math.cos(2 * math.pi * j / k + .39) + y * b_ * math.sin(2 * math.pi * j / k + .39) for j in range(k + 1)])
+    m.grid(rows, [[on(box, (f * along) % 1.0001, j / k) for j in range(k + 1)] for f in far / max(far[-1], 1e-6)], [[shade] * (k + 1)] * len(rows), soft=True)
+    if caps:
+        for e, way in ((0, False), (-1, True)):
+            m.grid([[pts[e]] * (k + 1), rows[e]], [[on(box, .5, .5)] * (k + 1), [on(box, .9, j / k) for j in range(k + 1)]], [[.8 * shade] * (k + 1)] * 2, flip=way)
+
+
+def board(m, a, b, wide, thick, face, box=PLANK, part=(0, 1), shade=1.):
+    """a flat plank from a to b. `face`: where its broad side looks; part: which strip of the picture"""
+    a, b, face = np.asarray(a, float), np.asarray(b, float), np.asarray(face, float)
+    w = (b - a) / np.linalg.norm(b - a)
+    s_ = np.cross(face, w)
+    s_ /= np.linalg.norm(s_)
+    f = np.cross(w, s_)
+    c = lambda q, i, j: q + s_ * wide / 2 * i + f * thick / 2 * j
+    long_ = np.linalg.norm(b - a)
+    U = lambda u, v: on(box, u, part[0] + (part[1] - part[0]) * v)
+    e = min(1., long_ / .9)
+    for j, way, sh in ((1, True, 1.), (-1, False, .72)):
+        m.grid([[c(a, -1, j), c(a, 1, j)], [c(b, -1, j), c(b, 1, j)]], [[U(0, 0), U(0, 1)], [U(e, 0), U(e, 1)]], [[sh * shade] * 2] * 2, flip=way)
+    for i, way in ((1, False), (-1, True)):
+        m.grid([[c(a, i, -1), c(a, i, 1)], [c(b, i, -1), c(b, i, 1)]], [[U(0, .1), U(0, .25)], [U(e, .1), U(e, .25)]], [[.84 * shade] * 2] * 2, flip=way)
+    for q, way in ((a, False), (b, True)):
+        m.grid([[c(q, -1, -1), c(q, 1, -1)], [c(q, -1, 1), c(q, 1, 1)]], [[U(.02, 0), U(.02, 1)], [U(.06, 0), U(.06, 1)]], [[.9 * shade] * 2] * 2, flip=way)
+
+
+def blade(m, top, low, teeth, thick):
+    """a sheet of iron along Z between two lines, its lower edge full of teeth. top, low: [(z, y)]"""
+    z0, z1 = top[0][0], top[-1][0]
+    n = teeth * 2
+    zs = np.linspace(z0, z1, n + 1)
+    ty = np.interp(zs, *np.transpose(top))
+    ly = np.interp(zs, *np.transpose(low))
+    bite = np.where(np.arange(n + 1) % 2, -.0085, 0.)
+    for side in (1, -1):
+        P = [[(side * thick / 2, y, z) for y, z in zip(ty, zs)], [(side * thick / 2, y + .010, z) for y, z in zip(ly, zs)], [(side * thick * .3, y + b_, z) for y, z, b_ in zip(ly, zs, bite)]]
+        U = [[on(IRON, (z - z0) / (z1 - z0), v) for z in zs] for v in (.05, .72, .97)]
+        m.grid(P, U, [[.92] * (n + 1), [1.0] * (n + 1), [1.08] * (n + 1)], flip=side > 0)
+    for row, way in ((ty, True),):
+        m.grid([[(-thick / 2, y, z) for y, z in zip(row[::4], zs[::4])], [(thick / 2, y, z) for y, z in zip(row[::4], zs[::4])]], [[on(IRON, u, .3) for u in np.linspace(0, 1, len(zs[::4]))]] * 2, [[1.1] * len(zs[::4])] * 2, flip=way)
+    for z, y, l, way in ((z0, ty[0], ly[0], True), (z1, ty[-1], ly[-1], False)):
+        m.grid([[(-thick / 2, y, z), (thick / 2, y, z)], [(-thick / 2, l, z), (thick / 2, l, z)]], [[on(IRON, .1, .1), on(IRON, .1, .2)], [on(IRON, .2, .1), on(IRON, .2, .2)]], [[.8] * 2] * 2, flip=way)
+
+
+# the small saw: its handle towards the cook (+Z), its teeth look down. Zero is where the hand holds it
+saw = Mesh()
+blade(saw, [(-.560, -.004), (-.30, .016), (-.045, .030)], [(-.560, -.040), (-.30, -.042), (-.045, -.050)], 24, .0044)
+shape = [(-.075, .036), (-.040, .046), (-.010, .040), (.012, .046), (.034, .060), (.046, .050), (.036, .028), (.030, .004), (.034, -.022), (.046, -.050), (.040, -.068), (.018, -.070), (.000, -.056), (-.006, -.034), (-.016, -.026), (-.050, -.040), (-.078, -.030)]
+shape = np.array(shape)
+mid = shape.mean(0)
+for side in (1, -1):                                                              # a grip cut from a board, its edges rounded
+    inner = mid + (shape - mid) * .80
+    ring_ = lambda q, x: [(x * side, y, z) for z, y in np.vstack([q, q[:1]])]
+    P = [ring_(np.repeat(mid[None], len(shape), 0), .0135), ring_(inner, .0135), ring_(shape, .0075), ring_(shape, 0)]
+    U = [[on(HAFT, .5 + (z - mid[0]) / .16, .5 + (y - mid[1]) / .15) for z, y in np.vstack([q, q[:1]])] for q in (np.repeat(mid[None], len(shape), 0), inner, shape, shape)]
+    saw.grid(P, U, [[1.0] * (len(shape) + 1)] * 2 + [[.86] * (len(shape) + 1)] * 2, flip=side > 0)
+for z, y in ((-.052, .012), (-.050, -.014)):                                       # two rivets, one over the other
+    for side in (1, -1):
+        c = [(side * .0165, y, z)] * 7
+        saw.grid([c, [(side * .0140, y + .0065 * math.sin(i * math.pi / 3), z + .0065 * math.cos(i * math.pi / 3)) for i in range(7)]], [[on(IRON, .5, .5)] * 7, [on(IRON, .5 + .1 * i, .3) for i in range(7)]], [[1.2] * 7, [.8] * 7], flip=side < 0)
+saw.put(glb, 'Saw')
+
+# the long one for two: a belly full of teeth and an upright handle at each end
+big = Mesh()
+z = np.linspace(-.66, .66, 13)
+blade(big, [(q, .055 - .018 * (q / .66) ** 2) for q in z], [(q, -.085 + .055 * (q / .66) ** 2) for q in z], 42, .0050)
+for e in (1, -1):
+    tube(big, [(0, -.045, e * .672), (0, .02, e * .672), (0, .10, e * .674), (0, .20, e * .676), (0, .255, e * .676)], [.0135, .0165, .0150, .0165, .0150], HAFT, up=(1, 0, 0))
+    tube(big, [(0, -.018, e * .672), (0, .044, e * .672)], [.0195, .0195], IRON, along=.5, caps=False, up=(1, 0, 0))
+big.put(glb, 'Long_Saw')
+
+
+# ------------------------------------------------------------ the barrow. Zero: the ground under its wheel; it stands on its legs. The cook is at +Z
+car = Mesh()
+AX = .235                                                                       # how high the axle is
+for e in (1, -1):
+    way = [(e * .125, AX, -.06), (e * .150, AX + .02, .25), (e * .215, AX + .105, .80), (e * .265, AX + .185, 1.18), (e * .285, AX + .235, 1.50)]
+    tube(car, way, [(.021, .026), (.023, .028), (.023, .028), (.019, .021), (.0165, .0175)], PLANK, k=6)
+    tube(car, [(e * .284, AX + .2285, 1.44), (e * .2855, AX + .236, 1.512)], [.0205, .0215], HAFT, k=8)
+    board(car, (e * .232, AX + .16, .90), (e * .268, -.002, .985), .050, .040, (0, .3, 1), part=(.5, .9), shade=.86)      # its legs
+deck = lambda z_: AX + .045 + (z_ - .25) * .155                                     # the bed goes up towards the cook
+r = np.random.default_rng(3)
+for i in range(5):                                                               # its planks lie side by side, all along
+    x = (i - 2) * .096
+    board(car, (x, deck(.24) + .012, .24), (x * 1.16, deck(.96) + .012, .96 + r.uniform(-.012, .012)), .090, .020, (0, 1, 0), part=((i * .37) % .6, (i * .37) % .6 + .36), shade=r.uniform(.9, 1.06))
+for i in range(3):                                                               # the board in front leans over the wheel
+    y = i * .088
+    board(car, (-.252 - i * .012, deck(.24) + .062 + y, .235 - .035 * i), (.252 + i * .012, deck(.24) + .062 + y, .235 - .035 * i), .084, .018, (0, .37, 1), part=((i * .29) % .6, (i * .29) % .6 + .36), shade=r.uniform(.9, 1.05))
+for e in (1, -1):                                                                # low sides that lean out, and flat posts outside that hold them: same lean, no higher than the side
+    p0, p1 = np.array([e * .272, deck(.24) + .062, .27]), np.array([e * .312, deck(.96) + .062, .97])
+    board(car, p0, p1, .100, .018, (e, -.30, 0), part=(.1, .5))
+    up_, out_ = np.array([.2874 * e, .9578, 0]), np.array([.9578 * e, -.2874, 0])
+    for t_ in (.10, .86):
+        q = p0 + (p1 - p0) * t_ + out_ * .0165
+        board(car, q - up_ * .098, q + up_ * .047, .040, .016, (e, -.30, 0), part=(.6, .9), shade=.85)
+car.put(glb, 'Barrow')
+
+# its wheel: three planks side by side cut round, with an iron tyre. No spokes. Zero is its middle, it turns round X
+wheel = Mesh()
+K = 20
+R = AX - .004
+c = [(R * math.cos(2 * math.pi * k / K), R * math.sin(2 * math.pi * k / K)) for k in range(K + 1)]
+for side in (1, -1):
+    rows = [[(side * .030, 0, 0)] * (K + 1), [(side * .030, y * .22, z) for z, y in [(a_ * .22, b_) for a_, b_ in c]], [(side * .023, y * .24, a_ * .24) for a_, y in c], [(side * .020, y * .93, a_ * .93) for a_, y in c]]
+    flat = lambda q: [on(PLANK, .5 + a_ / R * .48 * q, (.5 + b_ / R * .49 * q) * .999) for a_, b_ in c]
+    wheel.grid(rows, [[on(PLANK, .5, .5)] * (K + 1), flat(.22), flat(.24), flat(.93)], [[1.] * (K + 1), [1.] * (K + 1), [.8] * (K + 1), [.95] * (K + 1)], flip=side < 0)
+    wheel.grid([[(side * .020, y * .93, a_ * .93) for a_, y in c], [(side * .024, y, a_) for a_, y in c]], [[on(IRON, (k * .2) % 1, .2) for k in range(K + 1)], [on(IRON, (k * .2) % 1, .5) for k in range(K + 1)]], [[.9] * (K + 1)] * 2, flip=side < 0)
+    for q in (-.075, .075):                                                       # the joints between the planks
+        h = math.sqrt((R * .92) ** 2 - q * q)
+        wheel.grid([[(side * .0236, q - .004, -h), (side * .0236, q - .004, h)], [(side * .0236, q + .004, -h), (side * .0236, q + .004, h)]], [[on(PLANK, 0, .02), on(PLANK, 1, .02)]] * 2, [[.22] * 2] * 2, flip=side < 0)
+wheel.grid([[(-.024, y, a_) for a_, y in c], [(.024, y, a_) for a_, y in c]], [[on(IRON, (k * .2) % 1, .4) for k in range(K + 1)], [on(IRON, (k * .2) % 1, .75) for k in range(K + 1)]], [[1.] * (K + 1)] * 2, flip=False, soft=True)
+tube(wheel, [(-.135, 0, 0), (.135, 0, 0)], [.014, .014], IRON, along=.4)
+wheel.put(glb, 'Barrow_Disc')             # (Godot makes a car's wheel of whatever is called _wheel)
 glb.save(os.path.join(OUT, 'wood.glb'))

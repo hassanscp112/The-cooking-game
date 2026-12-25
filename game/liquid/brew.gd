@@ -28,7 +28,7 @@ static var KINDS := {
 }
 
 static func _static_init() -> void:
-	Plugs.collect("drinks", KINDS)
+	Plugs.add_to(KINDS, "drinks")
 
 
 var parts := {}                  # kind -> millilitres

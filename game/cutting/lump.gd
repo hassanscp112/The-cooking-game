@@ -166,7 +166,7 @@ func cut(dir: Vector3, d: float) -> Dictionary:
 		b.weigh()
 		return {over = a, under = b, loops = []}
 	var loops := _loops(next)
-	if loops.is_empty():
+	if loops.is_empty() and (a.t.is_empty() or b.t.is_empty()):      # else the knife went through between two leaves of a bunch
 		return {}
 	var x := dir.cross(Vector3.UP if absf(dir.y) < 0.8 else Vector3.RIGHT).normalized()
 	var y := dir.cross(x)
@@ -232,6 +232,8 @@ func _close(loops: Array[PackedVector3Array], x: Vector3, y: Vector3, out: Vecto
 			s += q[i].cross(q[(i + 1) % q.size()])
 		flat.append(q)
 		area.append(s * 0.5)
+	if area.is_empty():
+		return
 	var big := 0
 	for i in area.size():
 		if absf(area[i]) > absf(area[big]):

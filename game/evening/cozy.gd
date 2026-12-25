@@ -14,7 +14,9 @@ var evening: Evening
 var _there := {}                                             # id -> what was put up for it
 var _seats: MultiMesh
 var _soft := PackedFloat32Array()                            # how far each cushion is pressed flat, 0 to 1
-var _lamps := []                                             # [glass, halo, light, node that swings]
+var _lamps := []                                             # [glass, halo's paint, light, node that swings, halo]
+var _houses: MultiMesh
+var _flames: MultiMesh
 var _t := 0.0
 
 
@@ -96,22 +98,21 @@ func _press(dt: float) -> void:
 
 func _lanterns(n: Node3D) -> void:
 	var glass := Paint.mat(PAINT, 1.6, Color(1.0, 0.66, 0.34))
+	var branches := _many(n, "Branch", POSTS.size(), Paint.mat(PAINT))
+	_houses = _many(n, "Lamp", POSTS.size(), Paint.mat(PAINT))
+	_flames = _many(n, "Lamp_Glow", POSTS.size(), glass)
+	(n.get_node("Lamp_Glow") as MultiMeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var q := QuadMesh.new()
 	for i in POSTS.size():
 		var p: Vector3 = POSTS[i]
-		var post := Paint.part(MODEL, "Branch")
-		post.material_override = Paint.mat(PAINT)
+		var post := Node3D.new()
 		n.add_child(post)
 		post.position = Vector3(p.x, Clearing.high(Vector2(p.x, p.y)), p.y)
 		post.rotation.y = p.z
-		var lamp := Paint.part(MODEL, "Lamp")
-		lamp.material_override = Paint.mat(PAINT)
+		branches.set_instance_transform(i, post.transform)
+		var lamp := Node3D.new()
 		lamp.position = HANGS
 		post.add_child(lamp)
-		var flame := Paint.part(MODEL, "Lamp_Glow")
-		flame.material_override = glass
-		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		lamp.add_child(flame)
 		var halo := MeshInstance3D.new()
 		halo.mesh = q
 		var gm := ShaderMaterial.new()
@@ -129,17 +130,30 @@ func _lanterns(n: Node3D) -> void:
 		light.light_cull_mask = 1
 		light.position.y = -0.13
 		lamp.add_child(light)
-		_lamps.append([glass, gm, light, lamp])
+		_lamps.append([glass, gm, light, lamp, halo])
 		kitchen.blocks.append(Vector3(p.x, p.y, 0.09))
 
 
 func _cloths(n: Node3D) -> void:
+	var all := _many(n, "Cloth", 4, Paint.mat(PAINT))
+	(n.get_node("Cloth") as MultiMeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in 4:
-		var c := Paint.part(MODEL, "Cloth")
-		c.material_override = Paint.mat(PAINT)
-		n.add_child(c)
 		var back := i / 2
-		c.transform = Transform3D(Basis(Vector3.UP, PI * back), Vector3(-0.80 + 1.60 * (i % 2), Kitchen.TOP, Kitchen.TABLE.y * (1.0 - 2.0 * back)))
+		all.set_instance_transform(i, Transform3D(Basis(Vector3.UP, PI * back), Vector3(-0.80 + 1.60 * (i % 2), Kitchen.TOP, Kitchen.TABLE.y * (1.0 - 2.0 * back))))
+
+
+## the same thing a few times, drawn in one go
+func _many(on: Node3D, what: String, count: int, m: Material) -> MultiMesh:
+	var all := MultiMesh.new()
+	all.transform_format = MultiMesh.TRANSFORM_3D
+	all.mesh = Paint.part(MODEL, what).mesh
+	all.instance_count = count
+	var node := MultiMeshInstance3D.new()
+	node.name = what
+	node.multimesh = all
+	node.material_override = m
+	on.add_child(node)
+	return all
 
 
 func _process(dt: float) -> void:
@@ -153,7 +167,10 @@ func _process(dt: float) -> void:
 		l[1].set_shader_parameter("power", 0.24 * on)
 		l[2].light_energy = 0.9 * on * (0.94 + 0.06 * sin(_t * 9.0 + i * 2.0 + 2.0 * sin(_t * 2.3)))
 		l[2].visible = on > 0.01
+		l[4].visible = on > 0.01
 		l[3].rotation = Vector3(0.035 * sin(_t * 1.3 + i), 0.0, 0.045 * sin(_t * 0.9 + 2.0 * i))
+		_houses.set_instance_transform(i, l[3].global_transform)
+		_flames.set_instance_transform(i, l[3].global_transform)
 	if _there.has("mittens"):
 		for c: Cook in kitchen.cooks.values():
 			if c.sleeve and c.sleeve.get_shader_parameter("tint") != _wool(c.seat):

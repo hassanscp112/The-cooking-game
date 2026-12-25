@@ -72,6 +72,7 @@ func _ready() -> void:
 	Net.found_changed.connect(func() -> void: hud.kitchens(Net.found))
 	kitchen.cooks_changed.connect(_company)
 	hud.board.turned.connect(_capture)
+	hud.board.take.connect(menu.take)
 	Settings.hear(_heard)
 	to_front()
 	pace.kitchen = kitchen

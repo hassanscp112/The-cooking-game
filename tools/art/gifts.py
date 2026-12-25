@@ -33,6 +33,12 @@ def can(c, r, h, k=2.):
     return f
 
 
+def hoop(c, r, n):
+    """the upper part of an iron ring that leans back a little, in n pieces; the rest of it is under the cloth"""
+    at = [(c[0] + r * math.cos(a), c[1] + r * math.sin(a), c[2] - .16 * r * math.sin(a)) for a in (math.radians(-42 + 264 * i / n) for i in range(n + 1))]
+    return [(tuple(1.06 * p - .06 * q for p, q in zip(a, b)), b, 1.1, 1.1, 'iron') for a, b in zip(at, at[1:])]
+
+
 # name: inside (what the cloth hangs over), soft (how far it spans from one to the next), ropes (x of every ring), neck (or a ring round a sack's neck: x, z, y),
 #       sticks (what looks out: from, to, thick, thick at the end, wood or iron), wheels, cloth (scan, saturation, brightness, tint), bowl (x, z, or on the ground)
 CLOTH = {
@@ -51,7 +57,7 @@ WHAT = {
     'Saj': dict(inside=[base(27, 20, 6), egg((-3, 12, 0), (27, 21, 21))], soft=6, ropes=[-14, 14], cloth='green', sticks=[((-24, 9, 10), (-46, 13, 12), 1.5, 1.7, 'wood'), ((-24, 9, 5), (-45, 11, 5), 1.5, 1.7, 'wood')]),
     'Rice': dict(inside=[can((8, 10, 0), 21, 10), egg((-15, 28, 0), (12, 17, 13)), rod((-15, 44, 0), (-15, 48, 0), 5, 4), egg((-15, 54, 0), (7, 4, 6)), base(24, 16, 6)], soft=5, ropes=[0, 20], cloth='sand'),
     'Masgouf': dict(inside=[base(27, 17, 8), (lambda p: ellipsoid((p - V3(-8, 32, 3)) @ np.array([[1, 0, 0], [0, .94, .34], [0, -.34, .94]]).T, (0, 0, 0), (19, 19, 4)))], soft=5, ropes=[6, 23], cloth='blue',
-                    sticks=[((-4 - i * 5, 16, -9 + (i % 2) * 2), (-2 - i * 9, 80 - 3 * (i % 2), -13 + i), 1.5, 1.0, 'wood') for i in range(4)]),
+                    sticks=hoop((-3, 32, -8), 27, 14) + hoop((-3, 32, -11.5), 27, 14)),      # the iron ring the fish stands in, both halves of it
     'Spit': dict(inside=[base(26, 17, 9), egg((-8, 27, 0), (18, 13, 13))], soft=6, ropes=[-20, 5, 21], cloth='brown',
                  sticks=[((-49, 37, 5), (45, 25, 5), 1.0, 1.0, 'iron'), ((45, 25, 5), (47, 13, 5), 1.0, 1.0, 'iron'), ((47, 13, 5), (56, 12, 5), 1.0, 1.3, 'wood')]),
     'Oven': dict(inside=[base(32, 23, 10), egg((-4, 26, 0), (28, 27, 23)), rod((-14, 44, 0), (-15, 60, 0), 7, 6)], soft=6, ropes=[-24, 14], cloth='red', wheels=[(-6, 11, 25, 12), (-6, 11, -25, 12)]),
@@ -174,10 +180,8 @@ for i, (name, d) in enumerate(WHAT.items()):
     if ONLY and name not in ONLY:
         continue
     f = cloth_over(name)
-    v, t = mesh(f, (-44, -2, -30), (40, 72, 30), 1.0, 620 if name not in ('Sack', 'Crate') else 420)
+    v, t = mesh(f, (-44, -2, -30), (40, 72, 30), 1.0, 640 if name not in ('Sack', 'Crate') else 440)      # with its underside: on a back one sees that
     v[:, 1] = np.maximum(v[:, 1], 0)
-    keep = ~(v[t][:, :, 1] < .15).all(1)                                      # nobody sees it from below
-    t = t[keep]
     n = normals_of(f, v, .4)
     m, idx, uv = unwrap(v, t, 2, S)
     v, n = v[m], n[m]
