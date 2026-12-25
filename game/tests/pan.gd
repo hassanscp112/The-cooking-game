@@ -946,7 +946,7 @@ func _falafel_fries() -> void:
 	await wait(0.6)
 	var s: Array = t.bits.map(func(b: Tumble.Bit) -> Skillet.Sear: return fry.sears[b.id])
 	check("after half a minute they are done", s.all(func(x: Skillet.Sear) -> bool: return x.done > 0.8 and x.done < 1.5), s.map(func(x: Skillet.Sear) -> float: return snappedf(x.done, 0.01)))
-	check("and golden to brown", s.all(func(x: Skillet.Sear) -> bool: return x.average() > 0.2 and x.average() < 0.75), s.map(func(x: Skillet.Sear) -> float: return snappedf(x.average(), 0.01)))
+	check("golden to brown where they lay in the oil, and none is black", s.all(func(x: Skillet.Sear) -> bool: return Array(x.brown).max() > Browning.GOLDEN and x.average() < 0.75), s.map(func(x: Skillet.Sear) -> String: return "%.2f/%.2f" % [x.average(), Array(x.brown).max()]))
 	check("now they come up", t.bits[0].light > 1.1, t.bits[0].light)
 	var w: Dictionary = fry.eats(pan)
 	check("whoever judges them knows the mix", w.bites.size() == 6 and w.bites[0].mix.has("chickpeas") and w.bites[0].done > 0.7, str(w.bites[0]).left(220))

@@ -79,7 +79,7 @@ void fragment() {
 	c = mix(c * mix(vec3(1.10, 0.89, 1.0), vec3(1.16, 1.02, 0.95), smoothstep(0.003, 0.012, deep)), c, water);              // on dark iron a pure yellow turns olive, but a finger deep it is gold
 	float much = 1.0 - exp(-deep * mix(48.0, 300.0, cloud * water + cloud * 0.4));
 	vec3 col = c * mix(1.25, 0.85, much);
-	col = mix(col, c * 0.45 + mix(vec3(0.42, 0.31, 0.16), vec3(0.62, 0.50, 0.28), shine), clamp(foam * 0.45 + shine * 0.50, 0.0, 1.0));
+	col = mix(col, c * 0.45 + mix(vec3(0.46, 0.35, 0.19), vec3(0.82, 0.70, 0.46), shine), clamp(foam * 0.50 + shine * 0.55, 0.0, 1.0));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = clamp(col, 0.0, 1.0);
 	// one lantern in it, one line where it stands up at the edge, and the streaks

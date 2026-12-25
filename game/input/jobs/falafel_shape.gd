@@ -74,23 +74,19 @@ func pace() -> float:
 
 
 func near() -> float:
-	return 0.46 if _state == DROPS else 0.40
+	return 0.34
 
 
 func work_at() -> Vector3:
 	return _v.global_position + _at * 0.6 + Vector3.UP * 0.03
 
 
-func _pose(p: Vector3, high: float, tip := 0.0) -> Transform3D:
-	var y := (Vector3.UP + f.cook.facing().z * tip).normalized()
-	return Transform3D(_level(y), Vector3(_v.global_position.x + p.x, high, _v.global_position.z + p.z))
-
-
-## the lever is on the side of your thumb
-func _level(y: Vector3) -> Basis:
-	var z := f.cook.facing().z
-	var x := y.cross(z).normalized()
-	return Basis(x, y, x.cross(y))
+## Its handle leans to the side of your arm, so that you see over your fist what comes out of the cup
+func _pose(p: Vector3, high: float, lean := 1.0) -> Transform3D:
+	var back := (f.cook.facing() * Vector3(1.0, 0, 0.12)).normalized()
+	var y := (Vector3.UP + back * lean).normalized()
+	var x := y.cross(back).normalized() * -1.0
+	return Transform3D(Basis(x, y, x.cross(y)), Vector3(_v.global_position.x + p.x, high, _v.global_position.z + p.z))
 
 
 func _bottom() -> float:
@@ -145,7 +141,7 @@ func _scoop(it: Mould, dt: float) -> Transform3D:
 		else:
 			_got = 99
 	var work := 0.006 * sin(_t * 19.0) * _down                       # it is worked in, not just dipped
-	return _pose(_at + Vector3(work, 0, 0), lerpf(_over_it(), deep + 0.004 * absf(sin(_t * 19.0)), smoothstep(0.0, 1.0, _down)), 0.10 * _down)
+	return _pose(_at + Vector3(work, 0, 0), lerpf(_over_it(), deep + 0.004 * absf(sin(_t * 19.0)), smoothstep(0.0, 1.0, _down)), 1.0 - 0.5 * _down)
 
 
 func _drop(it: Mould, dt: float) -> Transform3D:

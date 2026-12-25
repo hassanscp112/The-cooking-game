@@ -84,6 +84,16 @@ func _do(line: String) -> void:
 			k.get_node("Liquids").fill(InPan.pan(k), {water = float(w[1])}, 20.0)
 		"sliced":                                            # cut WHAT THICK HALVES
 			InPan.fill(k, InPan.cut(k, InPan.whole(k, w[1])[0], float(w[2]) * 0.001, int(w[3])))
+		"at":                                                # at KIND [DX DY DZ] [S]: looks at the first one of these
+			var o: Item = k.items.filter(func(x: Item) -> bool: return x.kind == w[1] and x.holders.is_empty())[0]
+			var off := Vector3(float(w[2]), float(w[3]), float(w[4])) if w.size() > 4 else Vector3.UP * 0.01
+			var s := 0.0
+			while s < (float(w[5]) if w.size() > 5 else 0.6):
+				k.flat.look_to(o.global_position + off)
+				await get_tree().process_frame
+				s += get_process_delta_time()
+		"held":                                              # held X Y Z: how it is turned in the hand, to try it out
+			k.flat.hand().held.card["carry"] = Vector3(float(w[1]), float(w[2]), float(w[3]))
 		"turned":
 			turn_all()
 		"brown":
