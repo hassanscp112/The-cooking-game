@@ -21,7 +21,10 @@ First step of the plan: the hands test. One table in the forest, two to four coo
 | Jump | Space | the arrow, lower right |
 | Throw what you hold | aim far away and click; the dot grows when it will land in a pot or a friend's hands | tap there |
 | Catch | an empty hand does it by itself | the same |
+| Feed or stroke a horse | hold a carrot or bread out to its mouth; with an empty hand hold and move over it | the same |
 | Shove a friend | aim at them with an empty hand and click | tap them |
+| Pet the kitten | aim at it with an empty hand, click or hold and move | tap it, or hold and move |
+| Feed the kitten | hold a small piece of meat, fish or cheese, aim at it and click | tap it |
 | Menu | Esc | three lines, or the phone's back |
 | In the menus | point and click, or arrows and Enter, or a controller | tap |
 
@@ -32,11 +35,12 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 ## How it is built
 - `core/` the kitchen. A hand is only a place in space (`Hand.aim`) and how hard it closes (`Hand.squeeze`). Mouse, finger, network and later a VR controller all set just those two.
 - The hands are felt mittens (`../tools/art/make_hands.py`), like those of the travelers. Inside they have the bones of four fingers and a thumb, so they still close around whatever they hold (`core/fingers.gd`). The realistic hands are kept in `../archive/hands-with-skin/`.
+- **One grip for every tool**: `core/grips.gd`. A card only says where its handle is (`grips = [{bar = ..., to = ..., r = ...}]`), everything else follows from that, for the right and the left hand and for friends: the fist round it, the thumb towards the end that works, a straight wrist, an elbow that stays over the table (`core/hand.gd`, "the fist" and "the arm"). So no hand poses in cards or jobs. A job moves the thing (`Hand.aim`), the hand finds its own way round the handle. `tests/hands_sheet.sh` makes pictures of every tool, and `check` measures every frame: nobody shows a new tool before its pictures look right.
 - `input/` turns a look or a tap into what the hand does. `flat_hands.gd` decides what a click means here, finds a free place to put things and moves the hand there. `mouse.gd` and `touch.gd` only feed it.
 - `core/stride.gd` how a cook gets around: speed, slide, jump, bumping, how much the hands feel of it. All numbers stand at the top. The view itself never shakes.
 - `input/jobs/` one file per hand motion that is more than pour, stir or knead (see `input/hand_job.gd`). Bigger pieces of the kitchen (soup, cuts) are nodes of their own, see `PARTS` in `core/kitchen.gd`.
 - `core/item.gd` a held thing is exactly where the hand is and pushes nothing. What lies in a held vessel travels along as its cargo and slides out over the lip when it is tipped far enough.
-- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes. A food with a `back` in `foods.gd` opens when the knife is meant for its back (`Cuts.along_back`, asked by both jobs); while it opens say `food.leave_alone()` every frame, then `Cuts.turn_into(food, kind)` makes it the other food for everybody.
+- `cutting/` food that is really cut. `lump.gd` is a closed mesh cut by a plane, `food.gd` the thing made of it, `cuts.gd` watches where a knife really is, whoever moves it, and `heap.gd` is a pile of pieces on a knife or in a hand. Numbers of new pieces start at 1000, so ask `kitchen.thing(id)`. Only the cut and the pile are told to friends, never shapes.
 - `pantry/` what never runs out: `pantry.gd` the crates (the host says when a new one comes up), `slate.gd` the slate with a line for every different meal served. New crates and chalk pictures come out of a `part.gd`, like everything else.
 - `cooking/` the rules all food shares, whoever cooks it. `larder.gd` one line per ingredient (tastes, cooking time, fat), `flavour.gd` how it tastes together, `browning.gd` and `heat.gd` fire, `morsels.gd` what each piece has been through (done, browned, salted), `dish.gd` the one summary of a bowl, plate, skewer or glass for whoever judges it.
 - `core/plugs.gd` how a new piece of the kitchen (tea, a grill ...) comes in without changing shared files: a folder of its own with a `part.gd` that names its node, cards, foods and liquids. Its hand motions are files in `input/jobs/` called after it.
@@ -45,7 +49,11 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `pizza/` everything that lies on a dough, the shelf behind the bakers' table, slices: `pizza/README.md`. `oven/` the clay oven and its peel.
 - `dough/` flour, dough, bread and noodles, all on the table `end_left`. `dough.gd` is dough that keeps its shape and its amount, `batch.gd` flour and water in the wooden trough until they are dough, `bakery.gd` the tools, the leaven pot and what friends are told, `bin.gd` the heap of flour that never ends, `dust.gd` flour on the board, `cloth.gd` the cloth over a resting dough. `flatbread.gd` is a baked flatbread that hangs, bends and wraps things (what others may call stands at its top), `breads.gd` the pile of them on the counter. The hands: `input/jobs/knead.gd`, `roll_out.gd` and `dough_*.gd`.
 - `stations/` the bodies and lanterns of the four side stations: `stations.gd`, and what the parts that work there may count on in its `README.md`.
+- `cat/` the camp's kitten, always on the counter beside whoever petted or fed it last. `cat.gd` decides (only the host) and feels (every device for itself), `kitten.gd` is its body and how it gets from one pose to the next, `cat_paths.gd` where on the counter it can sit and walk. New meat or fish: a word of its name in `LIKES`. It never has a living face: where one would be it is black with white lines, like in the travelers' hoods (`assets/cat/faces.png`, drawn by `../tools/cats/faces.py`).
+- `tea/` Iraqi tea: `tea.gd` the coals, the leaves, the sugar and the teapot that boils over, `glass_look.gd` the tea in one glass (strong at the bottom, weak on top, foam from a high pour). Hands: `input/jobs/tea_pour.gd`, `input/row.gd` goes from glass to glass.
+- `strew/` whatever is dry and trickles: salt, sugar, leaves, spices. What a card or a part must say for it is written at the top of `strew.gd`.
 - `core/net.gd` finding and joining: the same Wi-Fi and the internet at once. `core/doors.gd` makes one network of both, `core/far.gd` is Epic's service. `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
+- `horse/` our horse and the ones that travelers bring, see `../tools/horse/README.md`.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
 - `day/` the clock, and who is heard in the forest (see Day and night below).
 - `ui/` everything one reads or presses. The start is a place in the world: `title.gd` lets the words swim in the big pot (the real soup, in a brew of its own), rolled out of dough by `letters.gd`, while two travelers watch what you point at; choosing COOK flies into the cook's eyes. All menus are one slate held up in two mittens, `board.gd`: a page is one short function there, a line on it is `chalk.gd`. `menu.gd` brings mouse, finger, keys and controller to both. `hud.gd` is what lies on the glass while cooking: the dot, a small moving picture until you have done a movement once (`HandJob.motion()` says which), friends' names, a phone's buttons. `marks.gd` holds all small pictures as dots, `settings.gd` what a player has set (`Settings.hear` tells whoever wants to know). Nothing is explained in sentences. The first menu is kept in `../archive/first-menu/`.
@@ -55,12 +63,31 @@ Content rule for everything: no magic, no cross shapes (not even by accident), n
 
 Whoever holds a thing moves it, and the others see it. Dough is sent as presses, and a moment after the last one the host sends its shape once, so that nobody's drifts away.
 
+### Numbers
+Every thing has a number, the same for everybody. What stands there from the start gets a fixed one from its own folder. Take a free range and write it in here; the game says so in its log when two take the same.
+
+| Numbers | Whose |
+|---|---|
+| 0 to 6999 | what lies on the counter at the start |
+| 7000 to 34999 | new things, 7000 for each of the four players |
+| 35000 | tea |
+| 36000 | kebab |
+| 37000 | pan and eggs |
+| 38000 to 38799 | rice and dolma |
+| 38800 | seafood |
+| 39000 | dough |
+| 39600 to 39799 | cruets, bowls and jars of the pantry |
+| 39800 | crock and ladle of the pizza shelf |
+| 39850 | oven |
+| 39900 | axe, rake, wood |
+| 40000 and up | what never runs out in its crate |
+
 ### Who stands where on the counter
 x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side). Write your place in here when you take one.
 
 | x | z | What |
 |---|---|---|
-| -1.70 to -1.32 | below 0.25 | tea (being built) |
+| -1.70 to -1.32 | below 0.25 | tea: coals, kettle and teapot, six glasses on a tray, leaves, sugar and spices |
 | -1.46 to -1.14 | 0.29 to 0.55 | the slate |
 | -0.90 to -0.62 | -0.74 to -0.34 | the knives (their rest is being built) |
 | -1.29 to -0.94 | -0.60 to -0.32 | the pile of flatbreads |
@@ -70,12 +97,14 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | -0.2 to 0.2 | -0.45 to 0 | coals with the pot |
 | 0.10 to 0.24 | -0.57 to -0.44 | the salt cellar |
 | -0.13 to -0.08 | -0.70 to -0.44 | the tasting spoon |
-| -0.03 to 0.46 | -0.72 to -0.58 | the ladle |
 | 0.3 to 0.7 | -0.1 to 0.3 | two jugs |
-| 0.3 to 0.7 | -0.5 to -0.2 | two bowls |
+| 0.22 to 0.62 | -0.52 to -0.10 | coals with the frying pan, its handle towards you |
+| -0.06 to 0.12 | -0.7 to -0.5 | a bowl, in front of the pot |
+| 0.64 to 0.81 | -0.4 to -0.2 | the bowl of walnuts, between pan and crates |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
-| 0.83 to 1.6 | -0.63 to 0.05 | the four crates. When the manqal comes it takes x 0.70 to 1.50, z -0.72 to -0.25, and they stand behind it, z -0.15 to 0.55 |
+| 0.70 to 1.50 | -0.72 to -0.25 | the manqal. The four big crates stand in the pantry |
 | -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
+| 0.56 at the start | -0.60 | the kitten. It has no place of its own: it sits wherever it is free, hides nothing and makes room, so don't plan round it |
 | -0.85 to 0.80 | 0.38 to 0.72 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their slips and coins |
 
 ### Who stands where round the cart
@@ -106,19 +135,26 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger
     godot --headless --fixed-fps 60 res://tests/menu.tscn    # the start, the slate, the settings, and that no small picture has a cross in it
     godot --headless --fixed-fps 60 res://tests/pantry.tscn  # the crates, new ingredients in a running game, tasting, starting over, friends who come late
-    godot --headless --fixed-fps 60 res://tests/tables.tscn  # the tables beside the cart: putting down, walking round, cutting
     godot --headless --fixed-fps 60 res://tests/taste.tscn   # salt, tastes, cooking times, what a piece remembers, the summary of a dish
-    godot --headless --fixed-fps 60 res://tests/evening.tscn # five meals from plain water to a traveler's bowl and onto the slate
+    godot --headless --fixed-fps 60 res://tests/tables.tscn  # the tables beside the cart: putting down, walking round, cutting
+    godot --headless --fixed-fps 60 res://tests/evening.tscn # (in three parts at once: -- _first, -- _poured, -- _fresh) five meals from plain water to a traveler's bowl and onto the slate
     godot --headless --fixed-fps 60 res://tests/day.tscn     # the clock, the light of all hours, who is heard, is the sun's picture still right
+    godot --headless --fixed-fps 60 res://tests/tea.tscn     # tea: steeping, strewing, the long pour, a glass in the other hand, a traveler who drinks it
+    tests/tea_two.sh                                         # three players at one tea corner, one comes late
+    tests/hands_sheet.sh check                               # every tool in the hand, every frame: no arm in a table, no twisted wrist, no jump. `check "fan rod"` only these
+    tests/hands_sheet.sh OUT_DIR "fan rod"                   # the same as pictures: from the cook's eyes and from both sides. Also "walk fan" and "left fan"
+    godot res://tests/fist.tscn -- OUT.png                   # the fist round every thickness, both hands
     tests/day_two.sh                                         # two players have the same hour
     tests/fun_two.sh                                         # two players throw to each other, shove and jump
-    tests/taste_two.sh                                       # one tastes, the other sees the face in their hood; new ingredients come for both
     godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh
-    godot --headless --fixed-fps 60 res://travelers/tests/run.tscn              # the travelers and how friends see a cook move: 267 checks. `-- _legs _faces` only these
-    godot --headless --fixed-fps 60 res://travelers/tests/run.tscn -- _real_soup    # 10 more with the real soup, always alone
+    godot --headless --fixed-fps 60 res://travelers/tests/run.tscn              # the travelers and how friends see a cook move. `-- _legs _faces` only these
+    godot --headless --fixed-fps 60 res://travelers/tests/run.tscn -- _real_soup    # with the real soup, always alone
+    tests/taste_two.sh                                       # one tastes, both see the pictures in the steam; new ingredients come for both
     godot --headless --fixed-fps 60 res://stations/tests/run.tscn   # the bodies of the side stations: heights, solid shapes, feet, lanterns, cost
     tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late
     tests/far_two.sh                                         # three players, over a pretended bad internet and Wi-Fi at once
+    godot --headless --fixed-fps 60 res://cat/tests/cat.tscn # the kitten: comes along, makes room, is petted and fed, naps
+    cat/tests/cat_two.sh                                     # three players see the same kitten, one comes late
     tests/two.sh                                             # two players, then compares their tables
     godot --headless --fixed-fps 60 res://tests/pizza.tscn  # a pizza from the first sauce to the last slice
     tests/pizza_two.sh                                       # three players at one pizza
@@ -127,6 +163,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://dough/tests/bread.tscn # the flatbread: hanging, wrapping, eating, what lies in it
     dough/tests/two.sh                                       # two players on one dough
     dough/tests/two_flour.sh                                 # two players mix, cut, cover and take leaven
+    godot --headless --fixed-fps 60 res://horse/tests/run.tscn   # our horse, what it eats, travelers who bring one
+    horse/tests/two.sh                                       # three players see the same horses
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
     godot res://tests/menu_play.tscn -- OUT_DIR "word JOIN; press; release; wait 1; shot a"   # the same with the start and the menus
 
@@ -138,6 +176,9 @@ Android needs `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `_USER` and `_PASSWORD`. Al
 
 ## Pictures and models
 Everything in `assets/` is made by the scripts in `tools/art/`. The tiles in `assets/scans` come from CC0 photo scans through `scans.py`; their sources are in `assets/scans/SOURCES.md`. The cart comes from `art/cart/`. Fonts: Almendra on the slate and Jacquard 24 for the name of the game, both under the SIL Open Font License 1.1.
+
+### The kitten
+`CATS=FOLDER python3 tools/cats/bare.py SCANS game/assets/cat black` makes `kitten.glb` and `kitten.png` from the kitten of Hassan's Scrapshift, whose original files stay out of this public repository (project files, `cats/from-scrapshift/1_tiny_kitten`). Its fur, bones and clips are as they were, only the screen is gone. The other words instead of `black`, and the heads of `tools/cats/kitten.py` (a jug, a loaf), are ideas that were not taken; the loaf is Hassan's second choice. Its sounds: `assets/sound/SOURCES.md`.
 
 ### The roadside camp
 Where the fire, the logs, the road and the trees stand is written in `tools/art/place/layout.json`, in metres: the cart in the middle, its long side along x, the road at +z. Change a number and run
@@ -153,6 +194,9 @@ The road's stones come from `tools/art/place/paving.py`, the stream and the pool
 What stands still gets the sky, the sun and the fire from `look/evening.gdshaderinc`, not from lamps.
 
 **The bigger land** round the camp: a pond for fishing in the west, the forest for gathering in the north, one road through it all with a gate at each end. `layout.json` has it too (`bounds`, `pond`, `gates`, `trails`, `gather`, `stumps`, `wood` ...); `wild.py` makes rock walls, gates, jetty, stones and stumps, `leaves.py` what grows. `python3 tools/art/place/plan.py` draws a plan with names.
+- The pond's water is `look/pond.gdshader` on the mesh `Pond`. It is not see-through: what lies under it is drawn on it, from `pond.png` (depth, weeds, stones; made by `tools/art/place/pond_map.py`), so nothing under the surface shows by itself. What stands round it is a second small picture from below, `world/mirror.gd`: plain trees that only the mirror sees, the shore, the reeds, the jetty and the sky. It is only taken while one stands within 15 m of the shore and looks there, on phones every second frame and smaller (`weak` behind the script of `tests/play.tscn` shows that on a PC). **Whoever wants to be seen in the water calls `Mirror.shows(node)`.** The wind, the glitter under sun and moon and the rings of small fish run by themselves; `touched(place, strength)` draws a ring there.
+- Mist on the pond (`look/mist.gdshader`) follows `mist` in `look/hours.gd` and is not drawn on a clear hour. Lily pads, flowers and leaves on the water drift by the blue of their corner colour, see `look/leaf.gdshader`. A water lily has twenty petals, never four or five; the tree on the island leans, because upright and mirrored it would draw a sign with the reeds.
+- `tests/film_pond.tscn` films it at five hours.
 - What stops players is always a thing one sees: rock wall, steep bank, deep water, a closed gate. `Clearing.room_at(xz)` says how many metres are left to it.
 - `Clearing.high(xz)`: where things lie. `bed(xz)`: where feet stand, they wade. `water_at(xz)`: how high the water stands, `-INF` where it is dry. `camp().gather`: places with checked spots, `camp().pond`, `.jetty`, `.bank`, `.gates`, `.wood`, `.embers`.
 - `stations` in `layout.json` are the places round the cart for tables, stoves, oven and horses, with the same numbers as `core/places.gd`. The ground there is level, and roots, stones, ferns and standing water keep 0.9 m away. When a place moves in one file, move it in the other and build again.
@@ -173,16 +217,5 @@ What stands still gets the sky, the sun and the fire from `look/evening.gdshader
 - Sounds: `python3 tools/sound/tripod.py RECORDINGS`, sources in `tripod/sound/SOURCES.md`.
 - `tests/pot_two.sh`: two players see the same swing (run it alone). In tests, `OnTable.ladle(kitchen)` lays the ladle on the table first.
 
-### Day and night
-A day lasts 20 minutes: morning 4, day 6, evening 7, night 3 (`PARTS` in `day/day.gd`). The host's clock counts, friends follow it.
-- Ask `Day.hour`, `Day.number`, `Day.part()`. Signals of the node "Day": `began(part)`, `dawned(number)`. `to_morning()` lets the night fly by, `set_to(hour)` puts the clock there. Nothing in the kitchen waits for it. In tests it stands still at 7.2.
-- For looking at it: the host holds T and the hours fly. That is not part of the game and can go (`SPIN`).
-- What each hour looks like: `TABLE` in `look/hours.gd`, one row for an hour, everything in between is mixed. `look/night.gd` hands it to the sky, the mist, the lamps and all materials.
-- The shade of trees, leaves and the cart comes from 16 pictures of the place as the sun sees it (`assets/place/sun.png`). **After every change of `place.glb`, `leaves.png` or `cart.glb`** take them again, about 20 seconds: `godot res://tests/bake_sun.tscn` and then `godot --headless --import`. `tests/day.tscn` complains when that was forgotten. Its way over the camp is in `look/sun.gd`; the moon takes the same way.
-- Cooks and travelers throw a shade on the ground from the sun and the fire (`past_people` in `look/evening.gdshaderinc`, filled in by `day/day.gd`).
-- `day/voices.gd` says who is heard in the forest at which hour.
-- Two traps of this renderer: colours go to the screen as they are written, only `FOG` is still put through the screen's curve, so `air_to()` takes it out first. And depth runs from 1 (near) to -1 (far) in `POSITION.z`.
-- On a phone the light beams switch themselves off when the picture stays under 27 a second for some seconds.
-
 ## Sounds
-In `assets/sound/`, cut by `tools/sound/cut.py`; the sources are listed there. Only cuts of real CC0 recordings may go in, each with its recording, author, link and licence in a list. Nothing made by code or by AI. The first sounds were made by code and are out; their script is in `../archive/sounds-made-by-code/`.
+None yet. Only cuts of real CC0 recordings may go in, each with its recording, author, link and licence in a list. Nothing made by code or by AI. The first sounds were made by code and are out; their script is in `../archive/sounds-made-by-code/`.

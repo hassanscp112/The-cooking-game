@@ -435,6 +435,7 @@ func _own_pieces() -> void:
 	check("where they lie in the soup", there.all(func(i: int) -> bool: return k.thing(i).global_position.distance_to(bowl.global_position) < 0.11), there.map(func(i: int) -> Vector3: return k.thing(i).global_position - bowl.global_position))
 	check("whoever eats it tastes carrot", l.taste(bowl).pieces.get("carrot", 0) == up.size() and l.taste(bowl).parts.has("carrot"), l.taste(bowl))
 	k.release(k.flat.hand())
+	OnTable.ladle(k)                                         # out of the way: let go of here it may fall across the bowl
 	await wait(0.4)
 	# carried, the pieces go along
 	await pick(bowl, Vector3(0, 0.04, 0))
@@ -598,7 +599,7 @@ func _dip_it(_v: Item) -> void:
 
 func _dipping() -> void:
 	for kind: String in ["bowl", "ladle", "jug"]:
-		var v := thing(kind)
+		var v := thing(kind, 1 if kind == "bowl" else 0)
 		var full: float = ml(v)
 		await stand(-0.2)
 		await pick(v, Vector3(0, 0.25, 0.237) if kind == "ladle" else Vector3(0, 0.1 if kind == "jug" else 0.04, 0))
@@ -731,7 +732,7 @@ func _throwing_out() -> void:
 	# and the next meal: water from the stream
 	await _dip_it(pot)
 	check("the pot takes fresh water from the stream", ml(pot) > 5000.0 and l.brews[pot.id].parts.water > ml(pot) - 5.0, l.brews[pot.id].parts)
-	var bowl := thing("bowl")
+	var bowl := thing("bowl", 1)
 	k.release(k.flat.hand())
 	k.tidy()
 	OnTable.soup(k)
@@ -754,7 +755,7 @@ func _jugs_fill_up() -> void:
 	l.brews[jug.id].take(2500.0)
 	await wait(3.0)
 	check("in the hand a jug stays as it is", held() == jug and absf(ml(jug) - full + 2500.0) < 5.0, [full, ml(jug)])
-	await look_at_place(func() -> Vector3: return Vector3(-0.35, Kitchen.TOP, 0.1))
+	await look_at_place(func() -> Vector3: return Vector3(-0.1, Kitchen.TOP, 0.45))
 	await click()
 	await wait(9.0)
 	check("on the table it fills up again", held() == null and absf(ml(jug) - full) < 5.0 and l.brews[jug.id].parts.size() == 1, [held(), full, l.brews[jug.id].parts])
@@ -775,7 +776,7 @@ func _things_go() -> void:
 	check("a piece that is taken away swims no more", l.bits.of_things(pot.id).size() == swim.size() - 1, l.bits.of_things(pot.id))
 	await wait(8.0)
 	check("and its number is forgotten", not l._swims.has(swim[0]) and not l._given.has(swim[0]), l._swims)
-	var bowl := thing("bowl")
+	var bowl := thing("bowl", 1)
 	l.brews[bowl.id].add({"broth": 300.0, "#carrot": 2}, 70.0)
 	await wait(0.5)
 	var old := bowl.id

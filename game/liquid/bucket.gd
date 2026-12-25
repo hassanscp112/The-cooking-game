@@ -56,6 +56,10 @@ func easy_grip(side: float, near: Vector3, arm: Vector3, at := global_transform)
 	return t * Grips.easy(card, side, t.affine_inverse() * near, t.basis.inverse() * arm, t.basis.inverse() * (at.basis.inverse() * Vector3.UP))
 
 
+func handle_turn() -> Transform3D:
+	return _turn(swing)
+
+
 ## Items that fall off the cart hop back after a moment. This one may stand there
 func _physics_process(dt: float) -> void:
 	if global_position.y < 0.6 and global_position.y > -0.3 and Vector2(global_position.x, global_position.z).length() < 9.0:
