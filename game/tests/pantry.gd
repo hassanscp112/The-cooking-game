@@ -212,6 +212,11 @@ func _faces() -> void:
 	check("a hard carrot", ask.call({raw = 0.6}) == "hard")
 	for word: String in ["bland", "salty", "sour", "bitter", "spicy", "sweet", "fatty", "smoky", "muddy", "good"]:
 		check("a face for " + word, ask.call({word = word}) in Face.FACES, ask.call({word = word}))
+		check("and a picture", Savour.PICTURES.has(Savour.about(fine.merged({word = word}, true))[0]), Savour.about(fine.merged({word = word}, true)))
+	check("a hard carrot in a soup without salt needs both", Savour.about(fine.merged({raw = 0.6, word = "bland"}, true)) == PackedStringArray(["time", "salt"]))
+	for n: String in Savour.PICTURES:
+		for rows: Array in Savour.PICTURES[n]:
+			check("thirteen by thirteen: " + n, rows.size() == Savour.DOTS and rows.all(func(r: String) -> bool: return r.length() == Savour.DOTS))
 
 
 ## with real clicks: dip in, see the face, salt it, see another one
@@ -222,12 +227,15 @@ func _spoon() -> void:
 	var pot := thing("pot")
 	await _taste(spoon, pot)
 	check("plain water needs salt", _says(spoon) == "bland", _says(spoon))
-	check("it comes up close to the eyes", k.my_cook().head.distance_to(spoon.global_transform * Tasting.HOLLOW) < 0.22, k.my_cook().head.distance_to(spoon.global_transform * Tasting.HOLLOW))
-	await wait(3.0)
-	check("then it is an ordinary spoon again", not tasting.looking(spoon) and f.hand().held == spoon and not tasting._spoons[spoon.id].mesh.visible)
+	check("and something in it: the steam draws both", tasting._spoons[spoon.id].pictures == PackedStringArray(["food", "salt"]) and tasting._spoons[spoon.id].steam.visible, tasting._spoons[spoon.id].pictures)
+	check("it stays where one can see it", k.my_cook().head.distance_to(spoon.global_transform * Tasting.HOLLOW) < 0.42, k.my_cook().head.distance_to(spoon.global_transform * Tasting.HOLLOW))
+	check("level, or the soup would run out", (spoon.global_basis.y.normalized()).y > 0.97, spoon.global_basis.y)
+	await wait(3.6)
+	check("then it is an ordinary spoon again", not tasting.looking(spoon) and f.hand().held == spoon and not tasting._spoons[spoon.id].mesh.visible and not tasting._spoons[spoon.id].steam.visible)
 	soups.season(pot, {"~salt": soups.brews[pot.id].amount() * 0.05})
 	await _taste(spoon, pot)
 	check("far too much salt is salty", _says(spoon) == "salty", _says(spoon))
+	check("the steam says it too", "sea" in tasting._spoons[spoon.id].pictures, tasting._spoons[spoon.id].pictures)
 	await click()
 	await wait(0.6)
 	check("another click puts an end to it", not tasting.looking(spoon) and f.hand().held == spoon)

@@ -277,11 +277,20 @@ func _do(c: String) -> void:
 			(main.kitchen.get_node("Pantry") as Pantry).only(Array(w.slice(1)))
 		"bring":
 			(main.kitchen.get_node("Pantry") as Pantry).bring(Array(w.slice(1)))
+		"fill":                                             # fill NAME WHAT=ML ...: a hot soup of that in it, ~salt=GRAMS too
+			var soups: Liquids = main.kitchen.get_node("Liquids")
+			var what := {}
+			for q in w.slice(2):
+				what[q.get_slice("=", 0)] = float(q.get_slice("=", 1))
+			var b := Brew.new(what, 90.0)
+			soups.brews[thing(w[1]).id] = b
+			if soups.flows.has(thing(w[1]).id):
+				soups.flows[thing(w[1]).id].begin(b.colour())
 		"season":                                           # season NAME GRAMS: salt into it
 			(main.kitchen.get_node("Liquids") as Liquids).season(thing(w[1]), {"~salt": float(w[2])})
 		"faces":                                            # what the tasting spoon and the friends' hoods show, and what the pantry has
 			var tasting := Tasting.at(main.kitchen)
-			print("FACES %s spoon %s hoods %s pantry %s" % [w[1], tasting._spoons.values().map(func(x: Dictionary) -> String: return x.word if x.left > 0.0 else "-"),
+			print("FACES %s spoon %s hoods %s pantry %s" % [w[1], tasting._spoons.values().map(func(x: Dictionary) -> String: return x.word + ":" + "+".join(x.pictures) if x.left > 0.0 else "-"),
 				tasting._hoods.values().map(func(x: Dictionary) -> String: return x.face.shown if x.face.shown else "-"), ",".join((main.kitchen.get_node("Pantry") as Pantry)._here)])
 		"watch":
 			_watch = not _watch
