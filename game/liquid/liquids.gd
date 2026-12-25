@@ -52,7 +52,7 @@ var _loose := {}                 # vessel id -> pieces that are due to go over t
 var _drip := {}                  # id -> seconds it still drips
 var _swims := {}                 # real piece of food -> the vessel it swims in, or GONE. The same for everybody, see _go
 var _bobs := {}                  # what is no food (a knife, a ball of dough): item id -> vessel id. The physics keeps moving it
-var _given := {}                 # item id -> how much of its juice it gave away, 0..1. That is also how well done it is
+var _given := {}                 # item id -> how much of its juice it gave away, 0..1
 var _give := 0.0
 var _under := {}                 # vessel id -> how deep its lip is under the pool's water, metres
 var _runs_off := {}              # vessel id -> seconds in which it still runs off its outside
@@ -862,8 +862,9 @@ func under(p: Vector3, but: Item) -> Dictionary:
 			if brews[v.id].amount() > 3.0 and tops.has(v.id) and tops[v.id].visible:
 				return {y = tops[v.id].high, item = v, surface = tops[v.id]}
 			return {y = y + Hollow.of(v).bottom + 0.002, item = v}
-	if absf(p.x) < Kitchen.TABLE.x and absf(p.z) < Kitchen.TABLE.y and p.y > Kitchen.TOP - 0.03:
-		return {y = Kitchen.TOP + embers.high(p)}
+	var on := kitchen.table_at(Vector2(p.x, p.z))
+	if on.gap(Vector2(p.x, p.z)) == 0.0 and p.y > on.top - 0.03:
+		return {y = on.top + (embers.high(p) if on.spot == "" else 0.0)}
 	var pool := water_at(p)
 	if pool > -INF:
 		return {y = pool, pool = true}
@@ -1127,7 +1128,7 @@ func _refill(dt: float) -> void:
 		var v := kitchen.thing(id)
 		if v == null:
 			continue
-		var stands := v.holders.is_empty() and v.inside == null and v.global_basis.y.y > 0.98 and absf(v.global_position.y - Kitchen.TOP) < 0.06
+		var stands := v.holders.is_empty() and v.inside == null and v.global_basis.y.y > 0.98 and absf(v.global_position.y - kitchen.top_at(Vector2(v.global_position.x, v.global_position.z))) < 0.06
 		_stood[id] = float(_stood.get(id, 0.0)) + dt if stands else 0.0
 		if _stood[id] < 2.0:
 			continue
@@ -1341,9 +1342,10 @@ func _cook(dt: float) -> void:
 				_hear_juice.rpc(_swims[id], id, kind, ml)
 
 
+## the juice alone doesn't say how well done it is: Morsels does, where there is one
 func _show_done(id: int) -> void:
 	var o := kitchen.thing(id)
-	if o and o.has_method("set_cooked"):
+	if o and o.has_method("set_cooked") and Morsels.at(kitchen) == null:
 		o.call("set_cooked", _given[id])
 
 
@@ -1354,7 +1356,8 @@ func _new_piece(n: Node) -> void:
 	var story: Array = kitchen.get_node("Cuts").pack()
 	if not _given.has(n.id):                                 # a raw one is written down as well: who comes later must not guess
 		_given[n.id] = _given.get(story[-1][0], 0.0) if story and story[-1][3] == n.id else 0.0
-	n.call("set_cooked", _given[n.id])                       # the kitchen doesn't know its number yet
+	if Morsels.at(kitchen) == null:
+		n.call("set_cooked", _given[n.id])                   # the kitchen doesn't know its number yet
 
 
 @rpc("authority", "reliable", "call_remote", 5)

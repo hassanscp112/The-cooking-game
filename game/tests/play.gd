@@ -105,6 +105,18 @@ func _do(c: String) -> void:
 			while Net.found.is_empty():
 				await get_tree().process_frame
 			main.go(Net.found.keys()[0])
+		"joinsign":                                             # types the code of the first kitchen on the pretended internet
+			while DirAccess.get_files_at(OS.get_environment("COOKING_SIGNS")).is_empty():
+				await get_tree().process_frame
+			main.go(DirAccess.get_files_at(OS.get_environment("COOKING_SIGNS"))[0])
+		"deaf":                                                 # deaf 1: the internet is cut, without anybody saying goodbye
+			Net.far.peer.deaf = w[1] == "1"
+		"untilcode":
+			while Net.code == "":
+				await get_tree().process_frame
+		"net":
+			print("NET %s hosting %s online %s code %s reaching %s cooks %d here %s note '%s' ways %s" % [w[1], Net.hosting, Net.online, Net.code, Net.reaching, main.kitchen.cooks.size(), main.cooking, main.hud._note.text,
+				Net._doors.doors.map(func(d: Doors.Door) -> String: return ("far" if d.far else "near") + str(d.who.size())) if Net._doors else []])
 		"until":                                            # until COOKS: wait for that many cooks
 			while main.kitchen.cooks.size() != int(w[1]):
 				await get_tree().process_frame
@@ -112,6 +124,8 @@ func _do(c: String) -> void:
 			OS.delay_msec(int(float(w[1]) * 1000.0))
 		"touch":                                                # x z strength: rings on the water
 			(get_tree().get_first_node_in_group("water") as Water).touched(Vector3(float(w[1]), 0, float(w[2])), float(w[3]))
+		"table":                                             # table SPOT: one more table, see Table.SPOTS
+			main.kitchen.bring_table(w[1])
 		"meal":                                              # meal KIND KIND...: as if somebody got it, for the slate
 			main.kitchen.get_node("Slate")._add(PackedStringArray(w.slice(1)))
 		"wait":

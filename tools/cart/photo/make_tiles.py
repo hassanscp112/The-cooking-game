@@ -52,6 +52,7 @@ def field(mask):
     return np.clip(.5 + d[SIZE:2 * SIZE, SIZE:2 * SIZE] / 64, 0, 1)
 
 
+hint = lambda x, k: x.mean(2, keepdims=True) + k * (x - x.mean(2, keepdims=True))          # the photo's own colours only as a hint
 WOOD = dict(beam=('wood_beam-rough', True), boards=('wood_planks-dark-worn', False), old=('wood_planks-old-dark', True), grey=('wood_planks-old-grey', True))
 for k, (n, t) in WOOD.items():
     save(k, even(relief(n, t)[0]))
@@ -79,8 +80,8 @@ Image.fromarray((np.repeat(field(rust)[..., None], 3, 2) * 255).round().astype('
 print('rusted share %.2f' % rust.mean())
 save('cloth', even(relief('cloth_canopy-coarse')[0]) ** 1.6)
 save('cloth2', even(relief('cloth_canopy-heavy')[0]) ** 1.2)
+save('thatch', hint(even(relief('reed_thatch', True)[0], 160) ** 1.15, .5))
 save('leather', even(relief('leather_worn-dark')[0]) ** 1.5)
-hint = lambda x, k: x.mean(2, keepdims=True) + k * (x - x.mean(2, keepdims=True))          # the photo's own colours only as a hint
 save('moss', hint(even(relief('moss_ground')[0], 120) ** 1.2, .3))
 r = relief('copper_pot-stained')[0][690:930, 90:330]                  # a clean piece of the pot's wall, mirrored so that it repeats
 r = np.asarray(Image.fromarray((r * 255).astype('uint8')).resize((SIZE // 2, SIZE // 2), Image.LANCZOS), float) / 255

@@ -24,7 +24,10 @@ ap.add_argument('stage')
 ap.add_argument('out')
 ap.add_argument('--res', type=int, default=2048)
 ap.add_argument('--quick', action='store_true', help='shapes only, no pictures')
+ap.add_argument('--roof', default='', help='the roof the full cart was painted with, if it is not the one in config.py')
 a = ap.parse_args()
+if a.roof:
+    phone_mesh.C['roof'] = a.roof
 a.stage, a.out = os.path.abspath(a.stage), os.path.abspath(a.out)
 os.makedirs(a.out, exist_ok=True)
 t0 = time.time()
@@ -39,7 +42,7 @@ MERGE = {
 }
 TWINS = {'Lantern_2': 'Lantern_1', 'Lantern_3': 'Lantern_1', 'Lantern_4': 'Lantern_1'}   # same shape, same paint
 # how sharp each piece is painted; faces are weighed again by where they look
-SHARP = {'Counter_Top': 1.75, 'Counter_Frame': 1.55, 'Post_': 1.15, 'Panel_': 1.35, 'Canopy_Top': .80, 'Canopy_Valance': .95, 'Roof_Frame': .62, 'Finial': .9,
+SHARP = {'Counter_Top': 1.75, 'Counter_Frame': 1.55, 'Post_': 1.15, 'Panel_': 1.35, 'Canopy_Top': .80, 'Canopy_Valance': .95, 'Canopy_Edge': 1.0, 'Canopy_Rods': .7, 'Roof_Frame': .62, 'Finial': .9,
          'Undercarriage': .45, 'Body_Floor': .6, 'Body_Frame': .8, 'Guard_': 1.0, 'Push_': 1.0, 'Drawer': 1.1, 'Wheel_Chock': .7, 'Wheel_': 1.2,
          'Cauldron_Soup': 2.0, 'Cutting': 1.3, 'Kitchen': 1.4, 'Bread_Loaf': 1.35, 'Soup_Bowl_1': .9, 'Shop_Sign': 1.3, 'Stove_Fire': .7, 'Firewood': .7, 'Water': .75, 'Herb': .9, 'Garlic': .95, 'Lantern': 1.1}
 

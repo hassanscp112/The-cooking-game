@@ -119,8 +119,9 @@ func _feel(dt: float) -> void:
 	for it in k.items:
 		if it is Food or it.holders or it.inside:
 			but.append(it.get_rid())
-	var hit := f.cook.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(_at.x, Kitchen.TOP + 0.35, _at.z), Vector3(_at.x, Kitchen.TOP - 0.02, _at.z), 1 | Item.LAYER, but))
-	var high: float = hit.position.y if hit else Kitchen.TOP
+	var top := k.top_at(Vector2(_at.x, _at.z))
+	var hit := f.cook.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(_at.x, top + 0.35, _at.z), Vector3(_at.x, top - 0.02, _at.z), 1 | Item.LAYER, but))
+	var high: float = hit.position.y if hit else top
 	var clear := 0.0
 	var h := _heap()
 	for it in k.items:
@@ -195,8 +196,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
 	_moved += drag.length()
 	_want += f.cook.facing() * Vector3(drag.x, 0, drag.y) * (FINGER if f.by_finger else MOUSE)
-	_want.x = clampf(_want.x, -Kitchen.TABLE.x + 0.03, Kitchen.TABLE.x - 0.03)
-	_want.z = clampf(_want.z, -Kitchen.TABLE.y + 0.03, Kitchen.TABLE.y - 0.03)
+	_want = f.cook.kitchen.table_at(Vector2(_at.x, _at.z)).keep(_want, 0.03)
 	if _state == DECIDE:
 		if _moved > 0.03:
 			_state = SWEEP
@@ -255,7 +255,7 @@ func _sweep(dt: float) -> Transform3D:
 	_want = _at + (_want - _at).limit_length(0.14)
 	var step := (_want - _at) * (1.0 - exp(-20.0 * dt))
 	_at += Vector3(step.x, 0, step.z).limit_length(1.6 * dt)
-	var v := k.vessel_at(Vector3(_at.x, Kitchen.TOP + 0.3, _at.z), it)
+	var v := k.vessel_at(Vector3(_at.x, k.top_at(Vector2(_at.x, _at.z)) + 0.3, _at.z), it)
 	if v and heap.loaded(it) and _tip:                        # on over the pot without letting go: in with it
 		_dwell += dt
 		if _dwell > 0.16:
