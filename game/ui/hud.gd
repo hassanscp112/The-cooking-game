@@ -376,15 +376,15 @@ func thrown() -> void:
 
 
 ## what is in your hands: with something in them there are two things to do with it, and nobody guesses the second one. A small picture of
-## the button and a word, until you have done each once
-func hands(full: bool, done: Dictionary) -> void:
-	if full != _full:
-		_full = full
+## the button and a word, until you have done each once. A station can only be put down
+func hands(full: bool, done: Dictionary, throws := true) -> void:
+	if (full and throws) != _full:
+		_full = full and throws
 		_glass.queue_redraw()
 	var now := []
 	if full:
 		for w: Array in [["put", "Put down"], ["hurl", "Throw"]]:
-			if not done.has(w[0]) and float(_told.get(w[0], 0.0)) < 40.0:
+			if not done.has(w[0]) and (throws or w[0] != "hurl") and float(_told.get(w[0], 0.0)) < 40.0:
 				now.append(w)
 	if now != _tell:
 		_tell = now
