@@ -30,6 +30,9 @@ func _ready() -> void:
 		if f.hand().held:
 			k.release(f.other()) if f.other().held else null
 			k.release(f.hand())
+		for it: Item in k.items.duplicate():                    # what the last check cut up is not in the way of the next one
+			if it is Food and it.id >= 7000 and it.id < 35000:
+				k.vanish(it)
 		k.tidy()
 		k.my_cook().place = Vector2(-0.2, -1.05)
 		k.my_cook().yaw = k.my_cook().table_yaw()

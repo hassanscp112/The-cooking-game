@@ -53,6 +53,7 @@ func linked() -> bool:
 ##   pours(held) -> bool     true: pressing over another vessel pours, even with nothing solid in it
 ##   pack() / unpack(what)   for friends who come later; unpacked before the things are laid out, so it can make new things first
 ##   tidy()                  everything back to the start; only the host is asked, before the things go home
+##   shades()                who in it throws a shade on the ground: Vector4(x, y, z of the feet, how tall), see day/day.gd
 const PARTS := {"Tripod": "res://tripod/tripod.gd", "Liquids": "res://liquid/liquids.gd", "Cuts": "res://cutting/cuts.gd", "Guests": "res://travelers/guests.gd", "Pantry": "res://pantry/pantry.gd", "Slate": "res://pantry/slate.gd"}
 var parts: Array[Node] = []
 var blocks: Array[Vector3] = []                      # round places nobody walks through: x, z, radius
@@ -91,6 +92,16 @@ func seat_for(it: Item, at: Vector3) -> Vector3:
 static var loose := true
 
 
+## a piece of the kitchen may know exactly where this belongs when it is put down here: an onion goes back into the onions. Or null
+func home_for(it: Item, hit: Dictionary) -> Variant:
+	for p in parts:
+		if p.has_method("home_for"):
+			var at: Variant = p.home_for(it, hit)
+			if at != null:
+				return at
+	return null
+
+
 func _lay_table() -> void:
 	var t := func(px: float, pz: float, turn := 0.0, py := 0.0) -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
@@ -99,7 +110,7 @@ func _lay_table() -> void:
 		["board", t.call(-0.40, -0.47, 90)], ["dough", t.call(-1.06, -0.36)],
 		["pot", t.call(0.0, -0.22, 0, Embers.TALL)], ["jug", t.call(0.40, 0.06, 200)], ["jug", t.call(0.58, 0.16, 160)], ["lid", t.call(-0.36, 0.14)],
 		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.40, TOP + 0.052, -0.64))],
-		["bowl", t.call(0.38, -0.42)], ["bowl", t.call(0.60, -0.28)],
+		["bowl", t.call(0.725, -0.30)], ["bowl", t.call(0.03, -0.60)],
 		["basket", t.call(-0.92, 0.16)], ["loaf_1", t.call(-1.00, 0.14, 20, 0.02)], ["loaf_2", t.call(-0.82, 0.18, 80, 0.02)],
 		["knife", ToolRest.home("knife")],
 	]
@@ -107,7 +118,7 @@ func _lay_table() -> void:
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
-		plan.append(["walnut", t.call(0.38 + cos(a) * r, -0.42 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
+		plan.append(["walnut", t.call(0.725 + cos(a) * r, -0.30 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
 	if loose:
 		plan += [
 			["carrot", t.call(-0.42, -0.46, 82, 0.034)], ["carrot", t.call(-0.64, 0.02, -74)], ["carrot", t.call(-0.62, 0.12, -80)],
@@ -122,6 +133,8 @@ func _lay_table() -> void:
 
 ## a whole new thing. Everybody has to do this with the same number
 func make(k: String, id: int, at: Transform3D) -> Item:
+	if by_id.has(id):                                        # two pieces of the kitchen count from the same number, see "Numbers" in the README
+		push_error("%d is a %s already, now it is a %s, too" % [id, by_id[id].kind, k])
 	var own: String = Cards.all.get(k, {}).get("own", "")
 	var it: Item = load(own).new() if own else Food.new() if Foods.has(k) else Item.new()
 	it.setup(k, id, at, self)
@@ -891,7 +904,7 @@ func become(w: Dictionary) -> void:
 	for n in w.items:
 		there[n[0]] = true
 	for it in items.duplicate():
-		if not there.has(it.id):
+		if not there.has(it.id) and not it.card.has("hangs"):    # the pot on its chain belongs to the place
 			remove_item(it.id)
 	for n in w.items:
 		var it := thing(n[0])

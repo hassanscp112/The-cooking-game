@@ -49,6 +49,9 @@ var _pitch: Array[float] = [0.0, 0.0]
 var _lift: Array[float] = [0.0, 0.0]
 var _toes: Array[float] = [0.0, 0.0]
 var _step_time := 0.24
+var _jump := -1.0                                        # -1 stands on the ground, 0..1 in the air
+var _jump_high := 0.0
+var _up := 0.0
 
 # posture: every value follows its goal like something with weight
 var _back := Soft.new(Vector3.ZERO, 1.7, 0.52)
@@ -300,6 +303,25 @@ func _stand_feet(dt: float) -> void:
 		_step[worst] = 0.0
 
 
+## both feet off the ground
+func jump(high: float) -> void:
+	if _jump < 0.0 and _way == null and sitting == 0.0:
+		_jump = 0.0
+		_jump_high = high
+
+
+func _fly(dt: float) -> void:
+	if _jump < 0.0:
+		return
+	_jump += dt / (2.0 * sqrt(2.0 * _jump_high / 7.0))
+	_up = 4.0 * _jump_high * _jump * (1.0 - _jump)
+	if _jump >= 1.0 or _way:
+		_jump = -1.0
+		_up = 0.0
+		for s in 2:
+			stepped.emit(s, 1.0)
+
+
 ## a small step in place, for somebody who can't stand still
 func shuffle(s: int) -> void:
 	if _step[0] < 0.0 and _step[1] < 0.0 and _way == null:
@@ -315,10 +337,10 @@ func _set_feet() -> void:
 		var g := _ground(_sole[s])
 		var flat := Basis(Vector3.UP, _sole_yaw[s])
 		var ankle := Vector3(0, puppet.ankle, 0)
-		var th: float = _pitch[s]
+		var th: float = _pitch[s] - (0.55 * _up / _jump_high if _up > 0.0 else 0.0)
 		var pivot := ball if th < 0.0 else heel
 		var b := flat * Basis(Vector3.RIGHT, th)
-		var p: Vector3 = Vector3(_sole[s].x, g + _lift[s], _sole[s].z) + flat * pivot + b * (ankle - pivot)
+		var p: Vector3 = Vector3(_sole[s].x, g + _lift[s] + _up, _sole[s].z) + flat * pivot + b * (ankle - pivot)
 		puppet.foot[s] = Transform3D(turn_in * b, inv * p)
 		puppet.toe[s] = _toes[s]
 
@@ -361,6 +383,7 @@ func frame(dt: float) -> void:
 	else:
 		_stand_feet(dt)
 	_sit(dt)
+	_fly(dt)
 	_set_feet()
 	var firm := clampf(speed / 0.8, 0.0, 1.0)
 	var ph := TAU * _phase
@@ -380,7 +403,7 @@ func frame(dt: float) -> void:
 	if firm > 0.0:
 		h.y = lerpf(h.y, bob - 0.018 - 0.012 * tired - low_roof + shift.y, firm)    # the bounce of a step must not lag
 	var hip_rest: Vector3 = puppet.rest[puppet.at.hips]
-	var hip := hip_rest + h
+	var hip := hip_rest + h + Vector3(0, _up, 0)
 	var e := sitting * sitting * (3.0 - 2.0 * sitting)
 	var bend := 0.0
 	if sitting > 0.0:

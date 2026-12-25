@@ -517,6 +517,10 @@ func _hear(s: Slit, heel: Vector3, tip: Vector3) -> void:
 		"soft":
 			if s.heard == 0.0:
 				Sfx.play("knife_soft", at, 0.6)
+		"wet":
+			if s.heard == 0.0:
+				Sfx.play("knife_wet", at, 0.6)
+				Sfx.buzz(5)
 		"dense":
 			if s.heard == 0.0:
 				Sfx.play("knife_dense", at, 0.6)
