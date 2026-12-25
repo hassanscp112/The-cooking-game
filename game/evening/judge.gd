@@ -31,7 +31,7 @@ const NO := {
 	fatty = ["A bit dry."], fatty_much = ["It is swimming in fat."],
 	colour = ["That is not the color.", "I asked for %s."], has = ["Where is the %s?", "I see no %s."], none = ["There is %s in it."],
 	what = ["That is not %s."], how = ["That is not how I meant it."], most = ["I counted more things."], least = ["That is all that's in it?"],
-	soft = ["I am still chewing."], cool = ["I wanted it cold."], same = ["That is not the one."],
+	soft = ["I am still chewing."], cool = ["I wanted it cold."], like = ["That is not the one.", "Good memories taste different."],
 }
 ## and these are for what is wrong with it, whatever they wanted
 const BAD := {
@@ -45,6 +45,8 @@ const BAD := {
 }
 const YES := ["Yes. That.", "Oh.", "I could sit here until winter.", "That is what I meant.", "Who taught you this?", "I will tell the road about you.", "Don't change anything.", "My hood is warm now."]
 const LOVED := ["I didn't ask for that. I should have.", "Not what I said. Better.", "How did you know?"]
+const AGAIN := ["That is the one.", "Just like last time.", "I knew the way back here.", "Yes. I would know it in the dark."]
+const RICHER := ["There is something new in it. Leave it in.", "Better than last time. How?", "You changed it. Good."]
 const HOT := ["Hot! Hot. Good.", "It bit me. I like it."]
 const LOUD := ["sour", "spicy", "bitter", "sweet", "fatty", "smoky"]
 ## the face for what is wrong, see travelers/face.gd
@@ -72,8 +74,8 @@ const GROUPS := {
 }
 
 
-## {asked, good, face, eats, coins, line, why}. eats: spits, half, all or bounce. `again` is the dish the door had last time, by its key
-static func judge(dish: Dictionary, wish: Dictionary, who := "", again := "") -> Dictionary:
+## {asked, good, face, eats, coins, line, why}. eats: spits, half, all or bounce
+static func judge(dish: Dictionary, wish: Dictionary, who := "") -> Dictionary:
 	var out := {asked = false, good = false, face = "unsure", eats = "half", coins = 0, line = "", why = ""}
 	if dish.is_empty():
 		return out
@@ -83,7 +85,7 @@ static func judge(dish: Dictionary, wish: Dictionary, who := "", again := "") ->
 		out.face = LOOKS.get(dish.bad, "disgusted")
 		out.line = _pick(BAD.get(dish.bad, BAD.raw), dish)
 		return out
-	var miss := misses(dish, wish.get("want", {}), again)
+	var miss := misses(dish, wish.get("want", {}))
 	var likes: Dictionary = TASTES.get(who, {})
 	var loved: bool = miss != "" and likes.has("loves") and misses(dish, likes.loves) == ""
 	var wrong := fault(dish, wish.get("want", {}))
@@ -97,7 +99,8 @@ static func judge(dish: Dictionary, wish: Dictionary, who := "", again := "") ->
 		out.coins = full
 		out.eats = "bounce"
 		out.face = "delighted"
-		out.line = _pick(LOVED if loved else YES, dish)
+		var like: Dictionary = wish.get("want", {}).get("like", {})
+		out.line = _pick(LOVED if loved else YES if like.is_empty() else RICHER if Meal.richer(dish, like) else AGAIN, dish)
 		if dish.get("heat", 50.0) > Worth.HOT:
 			out.face = "hot"
 			out.line = _pick(HOT, dish)
@@ -141,13 +144,13 @@ static func fault(d: Dictionary, want := {}) -> String:
 	if d.get("over", 0.0) > Worth.MUSH:
 		return "mush"
 	var word: String = d.get("word", "good")                 # one taste shouts everything else down
-	if word in LOUD and not (d.get("what", "") == "tea" and word in ["sweet", "bitter"]) and _find(want, word) == ["that"]:
+	if word in LOUD and not (d.get("what", "") == "tea" and word in ["sweet", "bitter"]) and _find(want, word) == ["that"] and want.get("like", {}).get("word", "") != word:
 		return word
 	return ""
 
 
 ## the first thing of `want` that isn't so. Empty: all of it is
-static func misses(d: Dictionary, want: Dictionary, again := "") -> String:
+static func misses(d: Dictionary, want: Dictionary) -> String:
 	var t: Dictionary = d.get("taste", {})
 	for k: String in want:
 		var w: Variant = want[k]
@@ -156,7 +159,7 @@ static func misses(d: Dictionary, want: Dictionary, again := "") -> String:
 				var first := ""
 				var ok := false
 				for one: Dictionary in w:
-					var m := misses(d, one, again)
+					var m := misses(d, one)
 					ok = ok or m == ""
 					first = first if first else m
 				if not ok:
@@ -190,9 +193,10 @@ static func misses(d: Dictionary, want: Dictionary, again := "") -> String:
 			"cool":
 				if d.has("cool") and not d.cool:
 					return k
-			"same":                                          # the dish of last time, or one out of the notebook
-				if Meal.key(d) != (again if w is bool else w):
-					return k
+			"like":                                          # a dish somebody remembers: that one, but nobody measures it
+				var m := Meal.near(d, w)
+				if m:
+					return m
 			_:
 				var v: Variant = d.get(k, t.get(k))
 				if v == null and k in Flavour.ALL and d.has("taste"):

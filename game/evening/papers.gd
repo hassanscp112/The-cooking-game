@@ -126,8 +126,13 @@ func _next() -> void:
 		add_child(_brush)
 	var n: int = _queue.pop_front()
 	var s: Dictionary = evening.slips.get(n, {})
+	var dish := evening.remembers(n)
+	while dish and not Sketch.ahead(dish):                   # it is still being drawn, beside the game
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
 	if s and _slips.has(n):
-		(_brush.get_child(0) as Paper).put(s.by, s.say, s.get("line", ""))
+		(_brush.get_child(0) as Paper).put(s.by, s.say, s.get("line", ""), 1.0, dish)
 		_brush.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
@@ -246,7 +251,7 @@ func _show(dt: float) -> void:
 		s = evening.gifts.slots[GIFT - _last]
 		s = {by = s.by, say = Worth.gift(s.id).get("say", "")} if s else {}
 	if s:
-		card.put(s.by, s.say, s.get("line", ""), _slips.get(_last, {}).get("part", 1.0))
+		card.put(s.by, s.say, s.get("line", ""), _slips.get(_last, {}).get("part", 1.0), evening.remembers(_last))
 	var room := card.get_viewport_rect().size
 	var k := minf(room.y * 0.32 / Paper.SIZE.y, room.x * 0.44 / Paper.SIZE.x)
 	card.size = Paper.SIZE * k
