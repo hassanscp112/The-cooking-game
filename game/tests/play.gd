@@ -362,7 +362,7 @@ func _do(c: String) -> void:
 		"where":                                            # where WORD: who is where, with what
 			var t := "WHERE %s" % w[1]
 			for o: Cook in main.kitchen.cooks.values():
-				t += " | %s %.2f %.2f air %.2f %s" % ["me" if o.local else "friend", o.place.x, o.place.y, o.air, o.hands[0].held.kind if o.hands[0].held else "-"]
+				t += " | %s %.2f %.2f air %.2f %s high %.2f" % ["me" if o.local else "friend", o.place.x, o.place.y, o.air, o.hands[0].held.kind if o.hands[0].held else "-", o.head.y]
 			print(t, " job ", f.job)
 		"how":                                              # how WORD THING..: where each of them is, who has it, what is in it
 			for n in w.slice(2):

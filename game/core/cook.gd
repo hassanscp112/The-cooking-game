@@ -234,7 +234,12 @@ func after(dt: float) -> void:
 		_walked += went
 	if _walked > 0.62 + minf(went / maxf(dt, 0.001), 8.0) * 0.10:      # you hear your own steps, and your friends'. Fast ones are longer
 		_walked = 0.0
-		Sfx.play("step", Vector3(place.x, 0.05, place.y), 0.8 if local else 1.0)
+		var deep := Clearing.wet(place, head.y - TALL)
+		if deep < 0.05:
+			Sfx.play("step", Vector3(place.x, 0.05, place.y), 0.8 if local else 1.0)
+		else:                                                  # through water: a splash, and rings run from the legs
+			Sfx.play("dip", Vector3(place.x, head.y - TALL + deep, place.y), 0.35 + deep * 0.3, randf_range(0.8, 1.0))
+			get_tree().call_group("water", "touched", Vector3(place.x, 0, place.y), 0.35 + deep * 0.4)
 
 
 ## what a friend drinks from is close before their own eyes. Seen from outside that is deep in the hood, so it is drawn at its edge.
