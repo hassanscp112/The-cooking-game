@@ -102,7 +102,10 @@ func drop_part(title: String) -> void:
 		if str(p.get("title")) == title and p.get("cards"):
 			kinds = p.cards
 	var its: Dictionary = _brought.get(title, {items = [], blocks = [], tables = []})
+	var pantry := get_node_or_null("Pantry") as Pantry
 	for it in items.duplicate():
+		if pantry and pantry.crates.any(func(c: Pantry.Crate) -> bool: return it.id in c.ids):
+			continue                                     # what lies in a crate is the pantry's, see Pantry.only()
 		if kinds.has(it.kind) or it in its.items:
 			remove_item(it.id)
 	for b: Vector3 in its.blocks:
