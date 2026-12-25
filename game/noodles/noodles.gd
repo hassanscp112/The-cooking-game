@@ -45,8 +45,8 @@ func _ready() -> void:
 func _process(dt: float) -> void:
 	var hot := []
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
-	for it in kitchen.items:                                 # what comes out of hot water steams
-		if not it is NoodleBundle or not it.on:
+	for it: NoodleBundle in kitchen.every(NoodleBundle):     # what comes out of hot water steams
+		if not it.on:
 			continue
 		if it._how == "in" and it.out > 14.0 and soups and toppings.takes(kitchen.thing(it.on)) and soups.brews.has(it.on):      # hot broth over them
 			var warm := smoothstep(50.0, 88.0, soups.brews[it.on].heat) * smoothstep(40.0, 160.0, soups.brews[it.on].amount())

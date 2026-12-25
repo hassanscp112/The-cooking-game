@@ -109,7 +109,7 @@ var _brought := 0
 
 ## every pan there is
 func _look() -> void:
-	for it in kitchen.items:
+	for it: Item in kitchen.having("fries"):
 		if fries(it) and not pans.has(it.id):
 			var i := Skillet.new(it)
 			irons[it.id] = i
@@ -327,8 +327,9 @@ func _physics_process(_dt: float) -> void:
 			continue
 		var t: Tumble = pans[id]
 		var inv := pan.global_transform.affine_inverse()
+		var mid := pan.global_position
 		for o: Item in kitchen.free_ones():
-			if not o.card.get("food", false) or o.freeze or o.inside or o.carrier or o.holders or o.afloat or o is Dough or o.card.has("bakes") or o.card.has("bulk"):
+			if o.position.distance_squared_to(mid) > 0.16 or not o.card.get("food", false) or o.freeze or o.inside or o.carrier or o.holders or o.afloat or o is Dough or o.card.has("bakes") or o.card.has("bulk"):
 				continue
 			var p := inv * o.global_position
 			if pan.holders and o.linear_velocity.y > -0.3:         # what was just tipped out isn't scooped up again on the way back
@@ -1220,8 +1221,8 @@ var _limp := 0.0
 
 ## set eggs that are not in a pan lie on whatever there is
 func _hang_down() -> void:
-	for it in kitchen.items:
-		if it is Egg and not it.wet:
+	for it: Egg in kitchen.every(Egg):
+		if not it.wet:
 			if it.inside and pans.has(it.inside.id):
 				it.flat()
 			elif it.holders or it.inside or it.carrier or it.pace().length() < 0.05:

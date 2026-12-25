@@ -4,7 +4,7 @@ extends HandJob
 ##
 ## With a friend beside you: aim at their hood, and they get the bite. You both hold something to drink: the two cups meet.
 ## With an empty hand on a plate that a friend holds you eat from the same plate; a short click takes the plate, as always.
-## A short click with food does what it always did: it is thrown, or held out.
+## A short click with food does what it always does: it is tossed, or put down.
 ##
 ## The file is called yum_... so that it is asked last: every other work with the same thing goes first.
 
@@ -524,9 +524,14 @@ func end(_moved: float, seconds: float) -> void:
 	if _share:
 		_taken = _food()
 	elif f.hand().held and not _feeds():
+		if f._hit and not f._hit.collider is Item and f._near(f._hit.position):      # there, on the ground
+			f.lay_at = f._hit.position
+			return
 		f._see_far(f.hand().held)
 		if f.job == "throw":
 			f._throw()
+		elif f.job == "put":
+			f.lay_at = f._spot
 
 
 ## the bite that is on its way is still eaten

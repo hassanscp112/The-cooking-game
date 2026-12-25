@@ -1,21 +1,26 @@
 class_name Barrow
 extends Item
-## The wheelbarrow. Whoever has it by both handles pushes it before them: it comes round a moment after you do, its wheel feels every root,
-## and with a full load a sharp turn at a run throws it over. It carries wood, or a friend.
+## The wheelbarrow. Whoever has it by both handles pushes it before them. It points where you look, stays level and never falls over:
+## calm and useful, after Hassan's "too funky". It carries wood, or a friend. Its shape: tools/art/barrow.py, the numbers here are the same.
 ## Zero is between its handles; the cook stands at +Z. Where it is comes out of where its cook is, never out of the hands.
 
-const HANDS := Vector3(0, 0.470, 1.475)          # between the handles, seen from the ground under the wheel, as it is modelled
-const AXLE := 0.235
-const TYRE := 0.231
-const AHEAD := 0.42              # the handles are so far before you,
-const HIGH := 0.70               # and so high over your feet
-const LOAD := 40.0               # kilograms: six or seven round logs
-const MOST := 26                 # pieces
-const ROWS: Array[float] = [0.43, 0.78]           # the wood lies along it in two rows, one behind the other: how far from the wheel
-const BED := 0.52                # how wide it is
-const SEAT := Vector3(0, 0.375, 0.80)
-const OVER := 0.53               # radians: further than this it goes over
-const ROOTS := 1.7               # so far from a tree there are roots under the leaves
+const HANDS := Vector3(0, 0.473, 1.475)          # between the handles, seen from the ground under the wheel, as it is modelled
+const AXLE := 0.250
+const TYRE := 0.248
+const FEET := 0.985              # its legs stand so far behind the wheel
+const FLOOR := 0.303             # how high its bed would be over the axle,
+const SLOPE := 0.120             # and how much it goes up towards the cook
+const AHEAD := 0.40              # the handles are so far before you,
+const HIGH := 0.68               # and so high over your feet
+const BOX := 1.05                # so far before you is the middle of its box and its legs
+const TURNS := 1.5               # how gladly it turns away from something instead of pushing its cook aside
+const ASIDE := 0.45              # radians: no further away from where its cook looks, or the wrists would break
+const LOAD := 62.0               # kilograms: ten round logs
+const MOST := 40                 # pieces
+const ROWS: Array[float] = [0.445, 0.785]         # the wood lies along it in two rows, one behind the other: how far from the wheel
+const BED: Array[float] = [0.475, 0.515]          # and how wide the box is there for a log
+const SEAT := Vector3(0, 0.395, 0.76)
+const LEANS := 0.045             # radians, the most it leans in a turn
 
 var number := 0                  # as a pile of wood it goes by the number of the thing, see Woods.pile
 var parts: Array[Timber] = []
@@ -28,16 +33,11 @@ var lean := 0.0                  # to its left is more than 0
 var tipping := 0.0               # 0..1 how far its cook lifts it to pour it out
 var letting := 0.0               # 0..1 how far it is let down onto its legs
 var rolled := 0.0                # metres, for the wheel
-var gone_over := 9.0             # seconds since it went over
-var _free := Vector2.INF          # where you last stood and it could be
-var _free_dir := 0.0
-var _spin := 0.0
-var _lean_v := 0.0
-var _y := INF                    # how high the wheel is, and how fast that changes
-var _yv := 0.0
-var _hop := 0.0                  # the load jumps in it
+var _free := Vector2.INF         # where its cook stood a frame ago
+var _tight := 0.0                # so many seconds already it is squeezed between things
+var _y := INF                    # how high the wheel is
+var _hop := 0.0                  # what lies in it gives a little when more comes in
 var _hop_v := 0.0
-var _side := 0.0                 # to which side it is going over
 var _meshes: Array[Mesh] = []
 var _frame := Node3D.new()       # everything one sees
 var _wheel: MeshInstance3D
@@ -49,21 +49,26 @@ var _from := Transform3D()       # it is on its way to where it stands
 var _t := 9.0
 var _was := Vector3.INF
 var _blocks: Array[Vector3] = []
-var _trees := []                 # those near by
-var _trees_at := Vector2.INF
-var _squeak := 0.0
+static var _mat: ShaderMaterial
+
+
+static func paint() -> ShaderMaterial:
+	if _mat == null:
+		_mat = WoodPiece.paint().duplicate()
+		_mat.set_shader_parameter("paint", load("res://wood/barrow.png"))
+	return _mat
 
 
 func _dress() -> void:
 	card = Cards.all[kind]
 	ShapeMath.add_bodies(card.solid, self)
 	add_child(_frame)
-	skin = Paint.part("res://wood/wood.glb", "Barrow")
-	skin.material_override = WoodPiece.paint()
+	skin = Paint.part("res://wood/barrow.glb", "Barrow")
+	skin.material_override = paint()
 	skin.position = -HANDS
 	_frame.add_child(skin)
-	_wheel = Paint.part("res://wood/wood.glb", "Barrow_Disc")
-	_wheel.material_override = WoodPiece.paint()
+	_wheel = Paint.part("res://wood/barrow.glb", "Barrow_Disc")
+	_wheel.material_override = paint()
 	_wheel.position = Vector3(0, AXLE, 0) - HANDS
 	_frame.add_child(_wheel)
 	_wood.material_override = WoodPiece.paint()
@@ -116,7 +121,7 @@ func add(t: Timber, in_air := false) -> int:
 		for i in parts.size():
 			if rows[i] == r:
 				there.append(places[i])
-		var p := Packer.drop(there, Packer.radius(t), BED)
+		var p := Packer.drop(there, Packer.radius(t), BED[r])
 		if p.y < least - 0.01:
 			least = p.y
 			best = r
@@ -149,27 +154,26 @@ func take_last() -> Timber:
 func landed() -> void:
 	_late = maxi(0, _late - 1)
 	_dirty = true
-	_hop_v += 0.25
+	_hop_v += 0.12
 
 
 ## how number `i` lies in here: its grain runs along the barrow
 func place(i: int) -> Transform3D:
 	var z := ROWS[rows[i]]
-	var floor_y := AXLE + 0.045 + (z - 0.25) * 0.155 + 0.024
-	var b := Basis(Vector3.RIGHT, -0.154) * Basis(Vector3.UP, PI * 0.5)
-	return Transform3D(b, Vector3(0, floor_y, z) - HANDS) * Packer.place(parts[i], places[i], parts[i].log + i)
+	var b := Basis(Vector3.RIGHT, -SLOPE) * Basis(Vector3.UP, PI * 0.5)
+	return Transform3D(b, Vector3(0, FLOOR + SLOPE * z, z) - HANDS) * Packer.place(parts[i], places[i], parts[i].log + i)
 
 
 func top() -> Vector3:
 	var high := 0.0
 	for p in places:
 		high = maxf(high, p.y + p.z)
-	return global_transform * (Vector3(0, 0.36 + high, 0.62) - HANDS)
+	return global_transform * (Vector3(0, FLOOR + SLOPE * 0.62 + high, 0.62) - HANDS)
 
 
 ## does this place on it mean its handles, or what lies in it?
 func at_handles(p: Vector3) -> bool:
-	return parts.is_empty() or to_local(p).z + HANDS.z > 1.04
+	return parts.is_empty() or to_local(p).z + HANDS.z > 1.02
 
 
 func _draw() -> void:
@@ -180,8 +184,8 @@ func _draw() -> void:
 	for p in places:
 		high = maxf(high, p.y + p.z)
 	_box.disabled = parts.is_empty()
-	(_box.shape as BoxShape3D).size = Vector3(BED, maxf(high, 0.05), 0.68)
-	_box.position = Vector3(0, 0.36 + high * 0.5, 0.60) - HANDS
+	(_box.shape as BoxShape3D).size = Vector3(BED[0], maxf(high, 0.05), 0.66)
+	_box.position = Vector3(0, FLOOR + SLOPE * 0.62 + high * 0.5, 0.615) - HANDS
 
 
 func pack() -> PackedByteArray:
@@ -226,8 +230,6 @@ func settle() -> void:
 		_block(false)
 		_y = INF
 		lean = 0.0
-		_lean_v = 0.0
-		_spin = 0.0
 		tipping = 0.0
 		letting = 1.0
 		dir = _points(global_transform)
@@ -251,7 +253,7 @@ static func resting(at: Transform3D) -> Transform3D:
 	var yaw := Basis(Vector3.UP, _points(at))
 	var w := at * -HANDS
 	var a := Vector3(w.x, Clearing.high(Vector2(w.x, w.z)), w.z)
-	var l := a + yaw.z * 0.95
+	var l := a + yaw.z * FEET
 	var b := Vector3(l.x, Clearing.high(Vector2(l.x, l.z)), l.z)
 	var z := (b - a).normalized()
 	var x := Vector3.UP.cross(z).normalized()
@@ -298,69 +300,62 @@ func wanted() -> Transform3D:
 	return global_transform
 
 
-## how deep its wheel would stand in something, for a cook there who holds it that way
-func _off(p: Vector2, turned: float) -> float:
-	var on := p + Vector2(-sin(turned), -cos(turned)) * (AHEAD + HANDS.z)
-	return kitchen.room_for(on, on, cook().stride.feet).distance_to(on)
-
-
 ## one drawn frame in your own hands
 func follow(dt: float) -> void:
 	var c := cook()
 	if c == null or dt <= 0.0:
 		return
 	dt = minf(dt, 0.05)
-	gone_over += dt
-	var full_now := full()
-	# it comes round after you, a full one later
-	var to_go := wrapf(c.yaw - dir, -PI, PI)
-	var most := lerpf(4.6, 3.3, full_now)
-	_spin = lerpf(_spin, clampf(to_go * 9.0, -most, most), 1.0 - exp(-lerpf(16.0, 9.0, full_now) * dt))
-	dir = wrapf(dir + _spin * dt, -PI, PI)
+	# it comes round with you: no swinging on, a full one only a touch later
+	var most := lerpf(8.0, 5.5, full()) * dt
+	var turned := clampf(wrapf(c.yaw - dir, -PI, PI) * (1.0 - exp(-lerpf(20.0, 13.0, full()) * dt)), -most, most)
+	dir = wrapf(dir + turned, -PI, PI)
+	_find_room(c, dt)
 	var way := -Basis(Vector3.UP, dir).z
-	var reach := AHEAD + HANDS.z
-	var on := c.place + Vector2(way.x, way.z) * reach
-	var was := c.place
-	for i in 3:                                              # something is in its way: it slides along, and pushes you back
-		var q := kitchen.room_for(on, on, c.stride.feet)
-		if q.distance_to(on) < 0.002:
-			break
-		var d := q - c.place
-		var far := maxf(d.length(), 0.01)
-		d /= far
-		dir = atan2(-d.x, -d.y)
-		_spin *= 0.8
-		c.place = kitchen.room_for(c.place, was + (c.place - d * maxf(0.0, reach - far) - was).limit_length(14.0 * dt), c.stride.feet)
-		c.stride.v -= d * maxf(0.0, c.stride.v.dot(d))
-		way = Vector3(d.x, 0, d.y)
-		on = c.place + d * reach
-	if _off(c.place, dir) > 0.04 and _free.distance_to(c.place) < 0.6:      # caught between two things: only what doesn't push it in deeper
-		var best := INF
-		var to := [c.place, dir]
-		for t: Array in [[c.place, _free_dir], [_free, dir], [_free, _free_dir]]:
-			var o := _off(t[0], t[1])
-			if o < best - 0.005:
-				best = o
-				to = t
-			if o < 0.04:
-				break
-		c.place = to[0]
-		dir = to[1]
-		_spin = 0.0
-		c.stride.v *= 0.4
-		way = -Basis(Vector3.UP, dir).z
-		on = c.place + Vector2(way.x, way.z) * reach
+	var on := c.place + Vector2(way.x, way.z) * (AHEAD + HANDS.z)
 	_free = c.place
-	_free_dir = dir
-	var fast := c.stride.v.length()
-	_wheel_height(on, fast, dt)
-	_sway(fast, full_now, dt)
+	_wheel_height(on, dt)
+	lean = lerpf(lean, clampf(-turned / dt * c.stride.v.length() * 0.006, -LEANS, LEANS), 1.0 - exp(-6.0 * dt))
 	letting = move_toward(letting, 0.0, dt * 4.5) if not _down else move_toward(letting, 1.0, dt * 5.0)
 	_down = false
 	_lay_out(c, way)
 	for h in c.hands:
 		if h.held == self:
 			h.aim = global_transform * h.grip
+
+
+## Things are in the way of its wheel or of its box: cook and barrow are one stiff thing that slides along them and turns away from them
+func _find_room(c: Cook, dt: float) -> void:
+	var was := c.place
+	var asked := dir
+	var aside := maxf(ASIDE, absf(wrapf(dir - c.yaw, -PI, PI)) * 0.8)
+	var hit := false
+	for i in 5:
+		var more := false
+		for far: float in ([AHEAD + HANDS.z, BOX] if _tight < 0.25 else [AHEAD + HANDS.z]):
+			var way := Vector2(-sin(dir), -cos(dir))
+			var p := c.place + way * far
+			var out := kitchen.room_for(p, p, c.stride.feet) - p
+			if out.length() < 0.004:
+				continue
+			more = true
+			var side := Vector2(-way.y, way.x)                 # turning by a little moves p along this
+			var n := out.normalized()
+			var arm := n.dot(side) * far                       # the longer the lever, the more it turns instead of shoving its cook
+			var share := out.length() / (1.0 + arm * arm * TURNS)
+			c.place += n * share
+			dir = c.yaw + clampf(wrapf(dir - share * arm * TURNS - c.yaw, -PI, PI), -aside, aside)
+		if not more:
+			break
+		hit = true
+		c.place = kitchen.room_for(c.place, c.place, c.stride.feet)
+	if hit:
+		c.place = was + (c.place - was).limit_length(14.0 * dt)
+		dir = asked + clampf(wrapf(dir - asked, -PI, PI), -8.0 * dt, 8.0 * dt)
+		var back := c.place - was
+		if back.length() > 0.001:
+			c.stride.v -= back.normalized() * minf(0.0, c.stride.v.dot(back.normalized()))
+	_tight = _tight + dt if hit and c.place.distance_to(_free) < 0.5 * dt else 0.0
 
 
 var _down := false
@@ -371,56 +366,10 @@ func let_down() -> void:
 	_down = true
 
 
-## the ground under the wheel, its roots and stones. At a run it jumps off them
-func _wheel_height(p: Vector2, fast: float, dt: float) -> void:
-	var g := Clearing.high(p) + _rough(p)
-	if _y == INF:
-		_y = g
-		_yv = 0.0
-	_yv -= 13.0 * dt
-	_y += _yv * dt
-	if _y <= g:
-		var up := (g - _y) / dt
-		if _yv < -0.55 or up > 0.55:                           # a jolt goes through it all
-			var hit := clampf(maxf(-_yv, up) * 0.35, 0.0, 1.0)
-			_hop_v += hit * 0.9
-			_lean_v += randf_range(-1.0, 1.0) * hit * (0.5 + full())
-			if hit > 0.25:
-				Sfx.play("wood_knock", Vector3(p.x, g + 0.2, p.y), 0.25 + hit * 0.5, randf_range(0.75, 0.9))
-				Sfx.buzz(int(6 + hit * 16.0))
-		_y = g
-		_yv = clampf(up * 0.55, 0.0, 1.5) if fast > 1.0 else 0.0
-
-
-func _rough(p: Vector2) -> float:
-	if p.distance_to(_trees_at) > 0.7:
-		_trees_at = p
-		_trees = Clearing.camp().trees.filter(func(t: Array) -> bool: return Vector2(t[1] - p.x, t[3] - p.y).length_squared() < 9.0)
-	var out := 0.007 * sin(p.x * 9.1 + p.y * 3.3) * sin(p.y * 7.7 - p.x * 2.1)
-	for t: Array in _trees:
-		var d := p - Vector2(t[1], t[3])
-		var far := d.length() / maxf(0.5, t[5])
-		if far < ROOTS:
-			out += 0.060 * pow(absf(cos(d.angle() * 2.5 + float(t[4]))), 14.0) * (1.0 - smoothstep(0.7, ROOTS, far))
-	return out
-
-
-## it leans out of a turn. Too much, and over it goes
-func _sway(fast: float, much: float, dt: float) -> void:
-	if gone_over < 1.1:                                       # lying on its side, then its cook rights it
-		var goal := _side * (1.25 if gone_over < 0.45 else 0.0)
-		lean = lerpf(lean, goal, 1.0 - exp(-(13.0 if gone_over < 0.45 else 7.0) * dt))
-		_lean_v = 0.0
-		return
-	var run := lerpf(0.92, 1.28, smoothstep(4.0, 5.2, fast))    # walking it never goes over, running round a corner with a full one it does
-	var pull := clampf(-_spin * fast * lerpf(0.010, 0.034, much) * run, -1.0, 1.0)
-	var soft := lerpf(12.0, 7.6, much)
-	_lean_v += ((pull - lean) * soft * soft - _lean_v * soft * 0.75) * dt
-	lean = clampf(lean + _lean_v * dt, -1.2, 1.2)
-	if absf(lean) > OVER and much > 0.2:
-		_side = signf(lean)
-		gone_over = 0.0
-		(kitchen.get_node("Woods") as Woods).wheel_over(self, _side)
+## the ground under the wheel: it rolls over all of it evenly
+func _wheel_height(p: Vector2, dt: float) -> void:
+	var g := Clearing.high(p)
+	_y = g if _y == INF else clampf(lerpf(_y, g, 1.0 - exp(-16.0 * dt)), g - 0.012, g + 0.05)
 
 
 ## from its cook, its wheel and how it leans to where it is
@@ -459,15 +408,11 @@ func _process(dt: float) -> void:
 	if _was != Vector3.INF and w.distance_to(_was) < 1.0:
 		var went := (w - _was).dot(-at.basis.z)
 		rolled += went
-		_squeak += absf(went)
 		if absf(went) > 0.002:
 			Sfx.hold("barrow%d" % id, "barrow_roll", w, clampf(absf(went) / maxf(dt, 0.001) * 0.11, 0.05, 0.45))
-		if _squeak > TYRE * TAU:                               # once in every turn
-			_squeak = 0.0
-			Sfx.play("barrow_squeak", w, 0.35, randf_range(0.94, 1.06))
 	_was = w
 	_wheel.basis = Basis(Vector3.RIGHT, -fposmod(rolled / TYRE, TAU))
-	_hop_v += (-_hop * 260.0 - _hop_v * 13.0) * minf(dt, 0.03)
+	_hop_v += (-_hop * 260.0 - _hop_v * 24.0) * minf(dt, 0.03)
 	_hop = maxf(-0.004, _hop + _hop_v * minf(dt, 0.03))
 	_wood.position.y = _hop
 

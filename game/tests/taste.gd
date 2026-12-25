@@ -228,6 +228,7 @@ func _crumbles() -> void:
 	var thin: float = l.brews[v.id].thick()
 	var most := 0
 	var secs := 0
+	var firm := 0.0                                          # how done the carrot was when it was last seen whole
 	var pieces := func() -> Array: return k.items.filter(func(i: Item) -> bool: return i.kind == "pumpkin" and i.inside == v)
 	while secs < 900 and pieces.call():
 		secs += 1
@@ -238,6 +239,8 @@ func _crumbles() -> void:
 			all.now += 0.25
 			all._in_pots(0.25)
 		most = maxi(most, pieces.call().size())
+		if k.thing(keeps.id):
+			firm = all.of(keeps).done
 		if secs % 5 == 0:
 			await get_tree().physics_frame
 	print("     a whole pumpkin is gone after %d seconds, at most %d pieces, thick %.2f to %.2f" % [secs, most, thin, l.brews[v.id].thick()])
@@ -246,7 +249,7 @@ func _crumbles() -> void:
 	check("the soup is thick from it", l.brews[v.id].thick() > thin + 0.08, [thin, l.brews[v.id].thick()])
 	var after: float = Dish.of(k, v).taste.sweet
 	check("as sweet as before", absf(after - sweet) < 0.12 * sweet, [sweet, after])
-	check("a carrot stays a carrot", k.thing(keeps.id) != null and keeps.afloat, [k.thing(keeps.id), is_instance_valid(keeps) and keeps.afloat, is_instance_valid(keeps) and keeps.inside])
+	check("a carrot stays a carrot, unless it has cooked far too long as well", k.thing(keeps.id) != null and keeps.afloat or firm > float(Larder.line("carrot").falls) * 0.95, [k.thing(keeps.id), firm, Larder.line("carrot").falls])
 	l.stew.steams = steams
 
 

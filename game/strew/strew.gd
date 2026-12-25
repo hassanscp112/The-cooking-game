@@ -109,8 +109,8 @@ static func rate(it: Item, what: Dictionary) -> float:
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
-	for it in kitchen.items:
-		if it.holders and it.global_basis.y.y < 0.72:
+	for it in kitchen.in_hands():
+		if it.global_basis.y.y < 0.72:
 			var what := of(kitchen, it)
 			if what:
 				_trickle(it, what, dt)

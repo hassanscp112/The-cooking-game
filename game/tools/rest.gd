@@ -28,6 +28,8 @@ const BIG := 450.0e-6                        # cubic metres: a part with a bone 
 const HALF := 330.0e-6                       # and it splits everything down to here, a pumpkin too
 const COME := 0.10                           # let go this close to its place, a tool finds the last bit by itself
 
+static var gave := -100000                    # when my knife last emptied itself into a pot, milliseconds
+
 var kitchen: Kitchen
 var body: StaticBody3D
 var _next := -1                              # the tool the hand takes as soon as the other one lies here
@@ -74,6 +76,11 @@ static func right_for(food: Food) -> String:
 	return "cleaver" if food.on_body and not food.on_body is RoastHook or food.traits.has("bone") and food.volume() > BIG else "knife"
 
 
+## Is the rest itself meant, or a tool on it? Then nobody means the food that lies right beside it
+static func meant(hit: Dictionary) -> bool:
+	return hit.size() > 0 and (hit.collider is Item and hit.collider.shelved and belongs(hit.collider) or hit.collider.get_parent() is ToolRest)
+
+
 ## The long knife that lies at the spit and the butcher's second knife are others: they belong there. Below 7000 is the counter's own
 static func belongs(it: Item) -> bool:
 	return not _notch(it).is_empty()
@@ -105,12 +112,32 @@ func _ready() -> void:
 			it.shelve(it.global_position.distance_to(it.home.origin) < 0.005)
 
 
+func _tools() -> Array[Item]:
+	var out: Array[Item] = []
+	for kind in _kinds():
+		for it: Item in kitchen.of(kind):
+			if belongs(it):
+				out.append(it)
+	return out
+
+
+static func _kinds() -> Array[String]:
+	if _all_kinds.is_empty():
+		for p: Dictionary in PLACES:
+			if p.kind not in _all_kinds:
+				_all_kinds.append(p.kind)
+	return _all_kinds
+
+
+static var _all_kinds: Array[String] = []
+
+
 ## the tool of this kind, wherever it is. Of several the one that nobody has, and that lies nearest to here
 func tool_of(kind: String, here := Vector3.INF) -> Item:
 	var best: Item = null
 	var least := INF
-	for it in kitchen.items:
-		if it.kind != kind or not belongs(it):
+	for it: Item in kitchen.of(kind):
+		if not belongs(it):
 			continue
 		var far := (0.0 if it.shelved else 1.0) + (0.0 if here == Vector3.INF else it.global_position.distance_to(here))
 		if it.holders or it.inside or it.carrier:
@@ -162,8 +189,8 @@ func _process(dt: float) -> void:
 		if f and f.state == FlatHands.FREE and it and it.holders.is_empty():
 			f._spot = it.global_position
 			f._start_take(it)
-	for it in kitchen.items:
-		if not belongs(it) or it.holders or it.inside or it.carrier:
+	for it in _tools():
+		if it.holders or it.inside or it.carrier:
 			continue
 		var to := home_of(it)
 		var far := it.global_position.distance_to(to.origin)

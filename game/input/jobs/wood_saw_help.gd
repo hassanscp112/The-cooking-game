@@ -25,8 +25,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var w := f.cook.kitchen.get_node_or_null("Woods") as Woods
 	if w == null:
 		return null
-	for it in f.cook.kitchen.items:
-		if it.kind == "long_saw" and it.holders and it.holders[0].cook != f.cook:
+	for it: Item in f.cook.kitchen.of("long_saw"):
+		if it.holders and it.holders[0].cook != f.cook:
 			var far := it.global_transform * Vector3(0, 0.15, -0.675)
 			var on: bool = not hit.is_empty() and (hit.collider is Trunk or hit.collider == it)
 			var ray := f.cook.camera.project_ray_normal(f.at)

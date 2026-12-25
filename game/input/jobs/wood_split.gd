@@ -28,7 +28,6 @@ var _sunk := 0.0
 var _what := ""
 var _slide := 0.0                            # moved sideways while it is up
 var _along := 0.0
-var _idle := false                           # nothing to do there: an axe is not for throwing
 
 
 func _woods() -> Woods:
@@ -36,15 +35,15 @@ func _woods() -> Woods:
 
 
 func title() -> String:
-	return "" if _idle else "split" if _on and _on.stands else "take"
+	return "split" if _on and _on.stands else "take"
 
 
 func near() -> float:
-	return 0.95 if _idle else 0.74
+	return 0.74
 
 
 func glass() -> String:
-	return "look" if _idle else "hand"
+	return "hand"
 
 
 ## out to the sides while the axe is up, or the sleeves hang in front of the log
@@ -57,7 +56,6 @@ func sure() -> bool:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	_idle = false
 	if held == null or held.kind != "axe":
 		_unmark()
 		return null
@@ -85,9 +83,6 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		if o is WoodStack and o.what == "rounds" and not o.parts.is_empty():
 			_pile = o
 			return o.knob if f._near(o.knob.global_position) else held
-	if (hit.is_empty() or not f._near(hit.position)) and f._friend(FlatHands.ARM) == null:
-		_idle = true
-		return held
 	return null
 
 
@@ -175,10 +170,7 @@ func begin(_o: Item, _p: Vector3) -> void:
 	_along = 0.0
 	_what = ""
 	_state = UP
-	if _idle:
-		_state = REST
-		_at = f.cook.head - f.cook.gaze().z
-	elif _on == null or not _on.stands:                         # hook it and swing it up
+	if _on == null or not _on.stands:                         # hook it and swing it up
 		var w := _woods()
 		if _pile:
 			w.act("hop", [_pile.number, f.cook.kitchen.new_id()])

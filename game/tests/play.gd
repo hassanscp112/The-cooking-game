@@ -290,6 +290,12 @@ func _do(c: String) -> void:
 				await get_tree().process_frame
 				t += get_process_delta_time()
 				_finger(k, from.lerp(to, minf(1.0, t / float(w[4]))), 0)
+		"hurl":                                             # hurl [SECONDS]: the throwing button
+			f.hurl = true
+			for i in maxi(2, int(float(w[1]) * 60) if w.size() > 1 else 2):
+				await get_tree().process_frame
+			f.hurl = false
+			await get_tree().process_frame
 		"swap":                                             # the other hand leads
 			f.swap = true
 			await get_tree().process_frame
@@ -387,6 +393,10 @@ func _do(c: String) -> void:
 			for o: Cook in main.kitchen.cooks.values():
 				t += " | %s %.2f %.2f air %.2f %s high %.2f" % ["me" if o.local else "friend", o.place.x, o.place.y, o.air, o.hands[0].held.kind if o.hands[0].held else "-", o.head.y]
 			print(t, " job ", f.job)
+		"how":                                              # how WORD THING..: where each of them is, who has it, what is in it
+			for n in w.slice(2):
+				var o := thing(n)
+				print("HOW %s | %s %s | in hands of %d | inside %d" % [w[1], n, o.global_position.snappedf(0.01), o.holders.size(), o.cargo.size() + o.train.size()])
 		"things":                                           # everything on the tables, and where
 			for o in main.kitchen.items:
 				if not o.shelved:
@@ -451,6 +461,8 @@ func _do(c: String) -> void:
 				main.title_cam.look_at_from_position(at + way * float(w[3]), at)
 				print("EATER %s has %s, %.2f gone, face %s" % [t.state, t.bowl.kind if is_instance_valid(t.bowl) else "nothing", Ware.eaten(t.bowl) if is_instance_valid(t.bowl) else 0.0, t.face.shown])
 				break
+		"map":                                              # map NAME: the picture, and over it in colours what a press would do at every place in it
+			await _map(w[1])
 		"mycam":
 			main.set_process(true)
 			main.kitchen.my_cook().camera.make_current()
@@ -662,6 +674,56 @@ func _do(c: String) -> void:
 			fl.high = DolmaStation._rim(thing("wide_pot"))
 			ds._turned_over(fl)
 			ds._opens(fl, float(w[-1]), 7, 0.5)
+		"rank":                                             # rank: how much shorter a frame is without each part of the kitchen, in ms. Every second frame goes without it
+			var from := [0]
+			var got := []
+			var frame := func() -> void: from[0] = Time.get_ticks_usec()
+			var last := _at_the_end(func() -> void: got.append((Time.get_ticks_usec() - from[0]) / 1000.0))
+			get_tree().process_frame.connect(frame)
+			var all := []
+			for n: Node in main.kitchen.get_children().filter(func(n: Node) -> bool: return not n is Item) + main.get_children().filter(func(n: Node) -> bool: return n != main.kitchen and not n is TextureRect):
+				var with := []
+				var without := []
+				var way := n.process_mode
+				for k in 160:
+					n.process_mode = way if k % 2 else Node.PROCESS_MODE_DISABLED
+					got.clear()
+					while got.is_empty():
+						await get_tree().process_frame
+					(with if k % 2 else without).append(got[-1])
+				n.process_mode = way
+				with.sort()
+				without.sort()
+				all.append([with[40] - without[40], n.name, with[40]])
+			get_tree().process_frame.disconnect(frame)
+			last.queue_free()
+			all.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+			for a: Array in all.slice(0, 40):
+				print("RANK %.2f %s of %.2f" % a)
+		"cost":                                             # cost: what the scripts take, in ms, for a step of the physics and for a frame, without the profiler. Nothing else may run
+			var from := [0, 0]
+			var steps := []
+			var frames := []
+			var step := func() -> void: from[0] = Time.get_ticks_usec()
+			var frame := func() -> void:
+				if from[0] > 0:
+					steps.append((Time.get_ticks_usec() - from[0]) / 1000.0)
+				from[0] = 0
+				from[1] = Time.get_ticks_usec()
+			var last := _at_the_end(func() -> void: frames.append((Time.get_ticks_usec() - from[1]) / 1000.0))
+			get_tree().physics_frame.connect(step)
+			get_tree().process_frame.connect(frame)
+			for i in 240:
+				await get_tree().process_frame
+			get_tree().physics_frame.disconnect(step)
+			get_tree().process_frame.disconnect(frame)
+			last.queue_free()
+			steps.sort()
+			frames.sort()
+			print("COST step %.2f frame %.2f" % [steps[steps.size() / 2], frames[frames.size() / 2]])
+		"awake":                                            # awake: what the physics still moves here, and what doesn't come to rest
+			var up: Array = main.kitchen.moving_ones().map(func(i: Item) -> String: return "%s %d" % [i.kind, i.id])
+			print("AWAKE %d of %d free: %s" % [up.size(), main.kitchen.free_ones().size(), ", ".join(up)])
 		"spent":                                            # spent [NODE...]: what these parts of the kitchen, or all, take a frame, in thousandths of a second
 			for n in w.slice(1) if w.size() > 1 else main.kitchen.parts.map(func(p: Node) -> String: return p.name):
 				var node: Node = main.kitchen.get_node(n)
@@ -1356,3 +1418,45 @@ func _hang_up(b: Flatbread) -> void:
 		b.hang(Vector3(0, 0, -0.1), Vector3(0, 0, 0.1), 0.014)
 		await get_tree().process_frame
 	b.freeze = false
+
+
+## comes after everything else in a frame
+class Last extends Node:
+	var says: Callable
+
+	func _process(_dt: float) -> void:
+		says.call()
+
+
+func _at_the_end(says: Callable) -> Node:
+	var n := Last.new()
+	n.says = says
+	n.process_priority = 1000000
+	add_child(n)
+	return n
+
+
+func _map(title: String) -> void:
+	var f := main.kitchen.flat
+	RenderingServer.force_draw(true, 0.02)
+	var pic := get_viewport().get_texture().get_image()
+	var many := {}
+	var step := 6
+	f.by_finger = true
+	for y in range(step / 2, 360, step):
+		for x in range(step / 2, 640, step):
+			f.at = Vector2(x, y)
+			f._see()
+			var what := "%s %s" % [f._job.get_script().resource_path.get_file().get_basename() if f._job else "-", f.job]
+			many[what] = many.get(what, 0) + 1
+			if f.job == "":
+				continue
+			var c := Color.from_hsv(fposmod(what.hash() * 0.0000137, 1.0), 1.0, 1.0)
+			var k := pic.get_width() / 640.0
+			pic.fill_rect(Rect2i(Vector2i(Vector2(x - 1, y - 1) * k), Vector2i(Vector2(2, 2) * k)), c)
+	f.by_finger = false
+	var names := many.keys()
+	names.sort_custom(func(a: String, b: String) -> bool: return many[a] > many[b])
+	for n: String in names:
+		print("MAP %s: %s %d #%s" % [title, n, many[n], Color.from_hsv(fposmod(n.hash() * 0.0000137, 1.0), 1.0, 1.0).to_html(false)])
+	pic.save_png(out.path_join(title + ".png"))

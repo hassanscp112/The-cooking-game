@@ -127,12 +127,11 @@ func lies(p: Item) -> Array:
 
 func _process(dt: float) -> void:
 	griddle.frame(dt)
-	for it in kitchen.items:
-		if it is Patty:
-			var at := lies(it)
-			if at and _hangs(it, at[0], at[1]):
-				shape(it, it.high, it.rag, it.lace)
-			it.fries(smoothstep(0.35, 0.7, frying().irons[at[0].id].heat) if at and (at[1].air < 0.05 or at[1].rests) else 0.0, dt)
+	for it: Patty in kitchen.every(Patty):
+		var at := lies(it)
+		if at and _hangs(it, at[0], at[1]):
+			shape(it, it.high, it.rag, it.lace)
+		it.fries(smoothstep(0.35, 0.7, frying().irons[at[0].id].heat) if at and (at[1].air < 0.05 or at[1].rests) else 0.0, dt)
 	_melting(dt)
 	_buns(dt)
 	_wait(dt)
@@ -325,8 +324,8 @@ func _more(id: int, from: int) -> void:
 
 ## A bun lies whole in its crate. Whoever takes it out has both halves in the hand, one on the other
 func _buns(dt: float) -> void:
-	for it in kitchen.items:
-		if it.kind == "bun_bottom" and it.shelved and not _lids.has(it.id):
+	for it: Item in kitchen.of("bun_bottom"):
+		if it.shelved and not _lids.has(it.id):
 			var m := MeshInstance3D.new()
 			m.mesh = Foods.skin("bun_top")
 			m.material_override = Foods.look("bun_top")

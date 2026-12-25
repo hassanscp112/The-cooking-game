@@ -215,6 +215,9 @@ func _one_goes_over() -> void:
 
 
 func _with_a_finger() -> void:
+	var was_big := get_window().size
+	get_window().size = Vector2i(1600, 720)                    # as wide as a phone: in a square the buttons lie on your hands
+	await wait(0.2)
 	main.hud.touch = true
 	main.hud.cooking(true)
 	var q := thing("quri")
@@ -239,6 +242,7 @@ func _with_a_finger() -> void:
 	_finger(3, p, -1)
 	await wait(0.6)
 	check("into the glass", ml(g) > 20.0, [ml(g), ml(q), right(), left()])
+	get_window().size = was_big
 	main.hud.touch = false
 	main.hud.cooking(true)
 	main.touch.used = false

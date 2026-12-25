@@ -184,11 +184,11 @@ func _physics_process(dt: float) -> void:
 	if _look < 0.10 or not kitchen.host():
 		return
 	_look = 0.0
-	for b in kitchen.items.duplicate():
-		if not b is Basin or not b.holders.is_empty() or b.inside or b.global_basis.y.y < 0.9 or b.mix.grams() > Basin.MOST:
+	for b: Basin in kitchen.every(Basin).duplicate():
+		if not b.holders.is_empty() or b.inside or b.global_basis.y.y < 0.9 or b.mix.grams() > Basin.MOST:
 			continue
 		for it: Item in kitchen.items.duplicate():
-			if it == b or not it.holders.is_empty() or it.inside and it.inside != b or not (it is Mince or it is Food and it.volume() < BIT and Mix.CHOPS.has(it.kind)):
+			if it.position.distance_squared_to(b.position) > 0.09 or it == b or not it.holders.is_empty() or it.inside and it.inside != b or not (it is Mince or it is Food and it.volume() < BIT and Mix.CHOPS.has(it.kind)):
 				continue
 			var q: Vector3 = b.to_local(it.global_position)
 			if Vector2(q.x, q.z).length() < (0.150 if it is Mince else 0.128) and q.y > -0.01 and q.y < 0.125:
