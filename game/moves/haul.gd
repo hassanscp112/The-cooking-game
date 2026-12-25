@@ -4,6 +4,7 @@ extends Item
 ## thing, it is held, shown to friends and let go like any other, and what stands on the station travels as its cargo.
 ## The station comes round before its cook, square to them, a hand's width over the ground, and slides along whatever is in its way.
 
+const HANDS := 0.25              # radians it turns before the hands take hold a bit further on
 const BEFORE := 0.36             # so far from the cook's middle to its nearest edge, metres
 const UP := 0.075                # so high it is lifted
 const WHILE := 0.35              # seconds until it is up and has come round
@@ -21,6 +22,7 @@ var _dir := 0.0                  # the way its cook looks, a little later
 var _turn := 0.0                 # how it is turned, seen from its cook: a quarter turn or whatever they made of it
 var _gripped := 0.0              # and how it was when the hands took hold
 var _still := 0.0                # seconds since the last turn
+var _grip_t := 0.0               # seconds since they took hold somewhere else
 var _turned := 0.0               # and how far on its way there
 var _far := 0.0                  # its middle from its cook, ahead,
 var _side := 0.0                 # and to their right: it comes to the middle
@@ -85,8 +87,9 @@ func ready_for(c: Cook) -> void:
 
 
 ## Where a hand holds it, seen from it: at the edge that looks to its cook once it has come round. A ray looks for the wood there
-func grip_of(c: Cook, side: float) -> Transform3D:
-	var e := Transform3D(Basis(Vector3.UP, _turn), Vector3(-_aside(_turn), UP, -BEFORE - _deep(_turn)))      # its place, seen from its cook
+func grip_of(c: Cook, side: float, turned := INF) -> Transform3D:
+	turned = _turn if turned == INF else turned
+	var e := Transform3D(Basis(Vector3.UP, turned), Vector3(-_aside(turned), UP, -BEFORE - _deep(turned)))      # its place, seen from its cook
 	var to_it := e.affine_inverse()
 	var world := global_transform * to_it
 	var space := kitchen.get_world_3d().direct_space_state
@@ -247,11 +250,13 @@ func follow(dt: float) -> void:
 		spin = 0.0
 		_still = 0.0
 	_still += dt
-	if _still > 0.22 and absf(_turn - _gripped) > 0.12:      # another side of it is before you now
-		_gripped = _turn
+	_grip_t += dt
+	if _grip_t > 0.08 and (absf(_turned - _gripped) > HANDS or _still > 0.22 and absf(_turn - _gripped) > 0.12):      # the hands go along its edge while it turns
+		_grip_t = 0.0
+		_gripped = _turned + clampf(_turn - _turned, -HANDS, HANDS)
 		for h in c.hands:
 			if h.held == self:
-				kitchen.shift(h, grip_of(c, h.side), 0.22)
+				kitchen.shift(h, grip_of(c, h.side, _gripped), 0.10)
 	_turned = lerp_angle(_turned, _turn, soon)
 	_far = lerpf(_far, BEFORE + _deep(_turned), soon)
 	_side = lerpf(_side, -_aside(_turned), soon)

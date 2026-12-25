@@ -6,7 +6,7 @@ var m: Moves
 
 func tests() -> Array[Callable]:
 	m = Moves.at(k)
-	return [_by_hand, _every, _nobody_shut_in, _not_bought, _packed, _nobody_remembers, _where_to_hold]
+	return [_by_hand, _turning, _every, _nobody_shut_in, _not_bought, _packed, _nobody_remembers, _where_to_hold]
 
 
 ## the place on a station's side that a cook standing before it can lay a hand on
@@ -114,6 +114,34 @@ func _by_hand() -> void:
 	await wait(0.3)
 	o = off_by(s, was)
 	check("and back again", o[0] < 0.03, o)
+
+
+## while the wheel turns it the hands go along its edge: they never reach across it, and never swap sides
+func _turning() -> void:
+	for s: String in ["flour", "manqal", "oven"]:
+		var base := m.stands(s)
+		await go_to(s)
+		await hold(0.9)
+		await wait(0.4)
+		var far := 0.0
+		var calm := maxf((c.hands[0].shown.origin - c.shoulder(c.hands[0].side)).length(), (c.hands[1].shown.origin - c.shoulder(c.hands[1].side)).length())
+		var least := INF
+		for i in 80:
+			f.turn = PI / 2.0 / 42.0 if i < 42 else 0.0
+			await get_tree().process_frame
+			var x: Array[float] = []
+			for h in c.hands:
+				var q := c.facing().inverse() * (h.shown.origin - c.shoulder(h.side))
+				far = maxf(far, q.length())
+				x.append((c.facing().inverse() * (h.shown.origin - c.head)).x * h.side)
+			least = minf(least, x[0] + x[1])
+		f.turn = 0.0
+		check("%s: a quarter turn, no hand reaches across" % s, far < calm + 0.25, [far, calm])
+		check("  and they stay side by side", least > 0.10, least)
+		for h in c.hands:
+			if h.held:
+				k.release(h)
+		m.goes(s, base)
 
 
 func _every() -> void:
@@ -238,7 +266,7 @@ func _packed() -> void:
 	m.unpack({})
 	await wait(0.1)
 	var gone := before.keys().filter(func(it: Item) -> bool: return is_instance_valid(it) and not it is Haul and it.global_position.distance_to(before[it]) > 0.03)
-	check("a new game: both go home, each with its own things", gone.is_empty(), gone)
+	check("a new game: both go home, each with its own things", gone.is_empty(), gone.map(func(it: Item) -> Array: return [it.kind, before[it], it.global_position]))
 	var to := {pantry = flat(-4.4, 0.6, 250), rice = flat(-4.6, -2.2, 150), oven = flat(4.4, 4.0, -70)}
 	var was := {}
 	for s: String in to:

@@ -1,12 +1,14 @@
 extends "res://tests/moving.gd"
 ## What stands fast on the cart's table and players move (moves/on_cart.gd):   godot --headless --fixed-fps 60 --path . res://tests/counter_move.tscn [-- _every]
 
+const Lifts := preload("res://input/jobs/z_station.gd")
+
 var o: OnCart
 
 
 func tests() -> Array[Callable]:
 	o = Moves.at(k).cart
-	return [_there, _by_hand, _every, _makes_room, _not_there, _nearest, _change, _glasses, _far_away, _packed]
+	return [_there, _by_hand, _full_ones, _every, _makes_room, _not_there, _nearest, _change, _glasses, _far_away, _packed]
 
 
 func _there() -> void:
@@ -44,7 +46,7 @@ func side_of(piece: String) -> bool:
 				f.look_to(Vector3(p.x, at.origin.y + l.high * h, p.z))
 				for n in 2:
 					await get_tree().process_frame
-				if f.job == "lift" and o.of(f._hit.collider) == piece:
+				if f._job is Lifts and o.of(f._hit.collider) == piece:
 					return true
 	return false
 
@@ -125,6 +127,23 @@ func _by_hand() -> void:
 	check("and it belongs there now", was.keys().all(func(it: Item) -> bool: return it.home.origin.distance_to(it.global_position) < 0.02), was.keys().map(func(it: Item) -> float: return it.home.origin.distance_to(it.global_position)))
 	check("it gets hot there and not where it was", k.get_node("Frying").coals.at(now.origin + Vector3.UP * 0.07) > 0.3 and k.get_node("Frying").coals.at(base.origin + Vector3.UP * 0.07) < k.get_node("Frying").coals.at(now.origin + Vector3.UP * 0.07) - 0.25, [k.get_node("Frying").coals.at(now.origin + Vector3.UP * 0.07), k.get_node("Frying").coals.at(base.origin + Vector3.UP * 0.07)])
 	o.put("pan", base)
+
+
+## a click on what holds something takes that out of it, as if nobody could move it
+func _full_ones() -> void:
+	for piece: String in ["eggs", "breads", "irons"]:
+		var was: Transform3D = o.line(piece).at
+		check("%s: one can aim at it" % piece, await side_of(piece), f.job)
+		check("  the word says what a click does", f.job == "take" and f.over != null, [f.job, f.over])
+		await click()
+		await wait(0.9)
+		var got := f.hand().held
+		check("  and a click takes something out of it", got != null and not got is Haul, got)
+		check("  it stays where it is", o.line(piece).at.origin.distance_to(was.origin) < 0.001)
+		if got:
+			k.go_home(got)
+			await wait(0.6)
+		_free_hands()
 
 
 func _every() -> void:

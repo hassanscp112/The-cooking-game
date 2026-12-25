@@ -76,7 +76,7 @@ func _line() -> Mark:
 
 
 ## A hand round its rim on each side, seen from its cook: of a long thing at the ends that look sideways. A ray looks for the iron or the wood there
-func grip_of(c: Cook, side: float) -> Transform3D:
+func grip_of(c: Cook, side: float, _way_then := INF) -> Transform3D:
 	_regrip = c.yaw
 	var l := cart.line(station)
 	var right := Basis(Vector3.UP, c.yaw).x * side
@@ -147,11 +147,13 @@ func follow(dt: float) -> void:
 	for o in cargo:
 		o.global_transform = (global_transform * o.seat).orthonormalized()
 		_carried_too(o)
-	if absf(wrapf(c.yaw - _regrip, -PI, PI)) > 0.45 or spin == 0.0 and absf(_turn - _gripped) > 0.3 and absf(_way - _turn) < 0.08:
-		_gripped = _turn
+	_grip_t += dt
+	if _grip_t > 0.10 and (absf(wrapf(c.yaw - _regrip, -PI, PI)) > 0.45 or absf(_way - _gripped) > HANDS or absf(_turn - _gripped) > 0.3 and absf(_way - _turn) < 0.08):
+		_grip_t = 0.0
+		_gripped = _way
 		for h in c.hands:
 			if h.held == self:
-				kitchen.shift(h, grip_of(c, h.side), 0.20)
+				kitchen.shift(h, grip_of(c, h.side), 0.13)
 	for h in c.hands:
 		if h.held == self:
 			h.aim = global_transform * h.grip
