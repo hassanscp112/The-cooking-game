@@ -199,8 +199,16 @@ func runs() -> float:
 
 ## 1: herbs that were pounded for too long, dark and bitter
 func bruised() -> float:
-	var g := float(fine.get("leaf", 0.0))
+	var g := _greens()
 	return smoothstep(9.0, 30.0, worked) * clampf(g / maxf(_sum(fine), 0.01) * 2.0, 0.0, 1.0) if g > 0.2 else 0.0
+
+
+func _greens() -> float:
+	var g := 0.0
+	for k: String in fine:
+		if Crush.KINDS[k].has("green"):
+			g += float(fine[k])
+	return g
 
 
 ## what somebody eats of it, one entry for every kind, see cooking/dish.gd
@@ -227,7 +235,7 @@ func bites() -> Array:
 		out[0].tastes = tastes.duplicate()
 		var b := bruised()
 		if b > 0.0:
-			out[0].tastes.bitter = float(out[0].tastes.get("bitter", 0.0)) + b * float(fine.leaf) * 0.30
+			out[0].tastes.bitter = float(out[0].tastes.get("bitter", 0.0)) + b * _greens() * 0.30
 		out[0].soaked = wets.duplicate()
 		_more(out[0].soaked, over)
 	return out
@@ -599,23 +607,48 @@ func take_in(g: Crumbs.Crumb, p: Vector3, v: Vector3) -> void:
 
 
 ## a piece of food burst under the pestle: so many grams of it, in lumps
-func burst(kind: String, grams: float, at: Vector3, done: float, seed_: int) -> void:
+func burst(kind: String, grams: float, at: Vector3, done: float, seed_: int, shape := "lump", many := 0) -> void:
 	changes += 1
 	_rng.seed = seed_
 	var c: Dictionary = Crush.KINDS[kind]
 	var had := float(parts().get(kind, 0.0))
 	cooked[kind] = lerpf(float(cooked.get(kind, done)), done, grams / maxf(had + grams, 0.01))
-	var n := clampi(ceili(grams / float(c.one)), 1, 14)
+	var n := many if many else clampi(ceili(grams / float(c.one)), 1, 14)
 	var each := grams / n
 	var big := clampf(pow(each / float(c.one), 1.0 / 3.0), 0.5, 1.5)
 	for k in n:
-		var g := crumbs.make(kind, "lump", (c.size as Vector2) * big * _rng.randf_range(0.85, 1.12), each)
+		var g := crumbs.make(kind, shape, (c.size as Vector2) * big * _rng.randf_range(0.85, 1.12), each)
 		var a := k * 2.39996
 		var d := 0.020 * sqrt((k + 0.3) / n)
 		g.b = Basis.from_euler(Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU)
 		g.flat = 0.8
 		take_in(g, at + Vector3(cos(a) * d, 0.004 * (k % 3), sin(a) * d), Vector3(cos(a) * 0.25, _rng.randf_range(0.1, 0.4), sin(a) * 0.25))
 	crumbs_wet(kind)
+
+
+## A heap of chopped herbs or of seeds came to rest here: `n` single ones lie all about, wherever it is their place to lie
+func scatter(kind: String, grams: float, at: Vector3, done: float, n: int, seed_: int) -> void:
+	changes += 1
+	_rng.seed = seed_
+	var c: Dictionary = Crush.KINDS[kind]
+	var had := float(parts().get(kind, 0.0))
+	cooked[kind] = lerpf(float(cooked.get(kind, done)), done, grams / maxf(had + grams, 0.01))
+	n = clampi(n, 1, maxi(1, MOST - 12 - grains.size()))
+	var each := grams / n
+	var big := clampf(pow(each / float(c.one), 1.0 / 3.0), 0.75, 1.3)
+	var wide := minf(reach * 0.62, 0.012 * sqrt(n) + 0.01)
+	for k in n:
+		var g := crumbs.make(kind, c.shape, (c.size as Vector2) * big * _rng.randf_range(0.75, 1.15), each)
+		var a := k * 2.39996 + _rng.randf()
+		var d := wide * sqrt((k + _rng.randf()) / n)
+		var q := Vector2(at.x, at.z).limit_length(maxf(0.0, reach * 0.9 - wide)) + Vector2.from_angle(a) * d
+		g.b = Basis.from_euler(Vector3(_rng.randfn() * 0.5, _rng.randf() * TAU, _rng.randfn() * 0.5))
+		g.colour = (c.colour as Color).lerp(c.inside, _rng.randf() * 0.8)
+		g.step = 1 if c.has("green") else 0
+		if float(c.water) > 0.77:
+			g.wet = 1.0 if c.has("loose") else 0.5
+		crumbs.paint(g)
+		take_in(g, Vector3(q.x, maxf(at.y, top_at(q.x, q.y)) + 0.004 + 0.010 * _rng.randf(), q.y), Vector3(cos(a), 0.0, sin(a)) * _rng.randf_range(0.0, 0.12) + Vector3.UP * _rng.randf_range(0.05, 0.3))
 
 
 func crumbs_wet(kind: String) -> void:
@@ -990,7 +1023,7 @@ func pour_on(x: float, z: float, what: String, ml: float) -> void:
 	if ml <= 0.0:
 		return
 	changes += 1
-	if Crush.has(what):
+	if what in Crush.PASTES:
 		var g := ml * float(Crush.KINDS[what].dense)
 		mill = lerpf(mill, 1.0, clampf(g / maxf(_sum(fine) + g, 0.01), 0.0, 1.0))
 		_more(fine, {what: g})

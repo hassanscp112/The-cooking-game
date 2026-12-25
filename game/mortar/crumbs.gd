@@ -4,7 +4,7 @@ extends Node3D
 ## How they roll about in a vessel is in mash.gd; in the air they fly on their own here.
 ## All of one shape are one picture for the graphics card, in all vessels together. Only those that moved are written anew.
 
-const SHAPES := ["ball", "pea", "seed", "pod", "clove", "half", "shard", "lump", "flake", "shell", "leaf", "nut", "heap", "speck"]
+const SHAPES := ["ball", "pea", "seed", "pod", "clove", "half", "shard", "lump", "flake", "shell", "leaf", "nut", "heap", "speck", "strand"]
 const HEAP := 12                                             # this one is round, not long
 const MANY := 260                                            # of one shape, everywhere together
 const MANY_SPECKS := 1000
@@ -42,6 +42,7 @@ class Crumb:
 	var row := -1
 	var to: Object                                           # in the air: the vessel it is meant for
 	var secs := 0.0
+	var lasts := 2.5                                         # so many seconds after it left, it is gone, if nothing took it in
 	var dust := false                                        # only for the eye, it weighs nothing
 	var low := 0.0                                           # a speck in the air: so high is what it falls on, in the world. In a vessel: so high it lies among the food
 
@@ -179,8 +180,10 @@ func _process(dt: float) -> void:
 		place(g, Transform3D())
 		if lands.is_valid():
 			lands.call(g)
-		if g.secs > 2.5 and g in flying:
+		if g.secs > g.lasts and g in flying:
 			drop(g)
+		elif g.secs > g.lasts - 0.4 and g.lasts > 3.0:       # it doesn't go out like a lamp
+			g.size *= 1.0 - minf(1.0, 6.0 * dt)
 
 
 func clear() -> void:
@@ -391,3 +394,10 @@ static func _flake() -> ArrayMesh:
 static func _shell() -> ArrayMesh:
 	return _sheet(3, 3, func(u: float, v: float) -> Vector3:
 		return Vector3(u * (0.85 - 0.25 * v), 0.62 * (1.0 - 0.6 * u * u - 0.6 * v * v), v * (0.9 + 0.12 * u)), true, 0.14)
+
+
+## a string of soft food, or a sprig: long, thin, bent like an S
+static func _strand() -> ArrayMesh:
+	return _blob(7, 5, func(q: Vector3) -> Vector3:
+		var thin := 0.92 - 0.45 * q.z * q.z
+		return Vector3(q.x * thin + 1.5 * sin(q.z * 2.6 + 0.4), q.y * thin + 1.1 * cos(q.z * 2.1) - 0.6, q.z))
