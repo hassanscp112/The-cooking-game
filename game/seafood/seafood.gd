@@ -1,6 +1,6 @@
 class_name Seafood
 extends Node3D
-## Fish and shrimp: what the fire does to them, the stakes beside the camp fire, and what the players tell each other about it.
+## Fish and shrimp: what the fire does to them, the iron rings beside the camp fire, and what the players tell each other about it.
 ## A piece of the kitchen, see PARTS in core/kitchen.gd.
 ##
 ## Playing together: whoever opens, presses, turns or seasons a fish tells the others what they did. Everybody counts out the cooking
@@ -9,17 +9,17 @@ extends Node3D
 const TICK := 0.25                           # so often the fire is asked, seconds
 const TRUTH := 4.0                           # and so often the host tells how every hot fish is
 const TELL := 0.08
+const GETS := 0.80                           # so much of the heat a thick wet fish takes on
 
-## Three places beside the camp fire, at the cook's left. Degrees round the fire, 0 is towards the cart. Two stakes each
+## Three places beside the camp fire, at the cook's left. Degrees round the fire, 0 is towards the cart. An iron ring on a pole stands at each
 const PLACES: Array[float] = [70.0, 99.0, 128.0]
 const NEAR := 0.80                           # how close to the middle of the fire it can stand, and how far away, metres
 const FAR := 1.22
 const STAND := 1.00
-const TALL := 0.36                           # how high the middle of the fish is, along the stakes
-const BACK := 0.095                          # and so far behind the middle of its length: the stakes sit in its thick front half
-const LEAN := 0.16                           # it leans back a little, radians
-const PEEK := 1.02                           # and so far when somebody looks how brown it is
-const IN := 0.021                            # so deep the stakes are in the meat
+const TALL := 0.41                           # how high the middle of the ring is, along its pole
+const RIM := 0.178                           # and how wide the ring, half of it
+const LEAN := -0.07                          # it leans to the fire a little, radians
+const PEEK := 0.30                           # and back when somebody has it in their hands
 const GEAR := "res://seafood/art/gear.glb"
 const SHEET := "res://seafood/art/gear.png"
 const BASKET := Vector3(1.50, -0.27, -3.86)  # in the pool, right of the stone where water is fetched
@@ -33,25 +33,25 @@ var haste := 1.0                             # for tests: the fire works so many
 var _told := {}                              # when I last told about what: a name -> seconds
 
 
-## one pair of stakes and what is on it
+## one ring and what is in it
 class Stand:
 	var angle := 0.0
 	var fish: Carp                           # or null
 	var id := -1                             # its number
 	var far := STAND                         # metres from the middle of the fire
-	var turn := 0.0                          # how it is turned, radians: 0 its tail to the right as the fire sees it, PI upside down
+	var turn := 0.0                          # how the ring is turned round its pole, radians: 0 the inside of the fish looks at the fire, PI its skin
 	var shown_far := STAND
 	var shown_turn := 0.0
-	var peek := 0.0                          # 1: somebody has pulled it back to look at it
+	var peek := 0.0                          # 1: somebody has it in their hands
 	var shown_lean := LEAN
-	var sink := 0.0                          # burnt through, it slides down its stakes: metres
+	var sink := 0.0                          # burnt through, it slides out of its ring: metres
 	var falls := false
 	var drip := 0.0
 
 	func out() -> Vector3:
 		return Vector3(sin(angle), 0, -cos(angle))
 
-	## the ground under the stakes; x runs along the fish, y up along the stakes, z away from the fire
+	## the ground under the pole; x runs across, y up the pole, z away from the fire
 	func foot(r: float, lean: float) -> Transform3D:
 		var o := out()
 		var p := Clearing.FIRE + o * r
@@ -60,14 +60,16 @@ class Stand:
 		var z := o * cos(lean) - Vector3.UP * sin(lean)
 		return Transform3D(Basis(y.cross(z), y, z), p)
 
-	## where the fish is. Its inside looks at the fire. While it turns over it is lifted off its stakes
-	func place(r: float, about: float, lean: float) -> Transform3D:
-		var f := foot(r, lean)
-		var b := Basis(f.basis.y, -f.basis.z, -f.basis.x).rotated(-f.basis.z, about)
-		return Transform3D(b, f * Vector3(0, TALL - sink + 0.24 * absf(sin(about)), IN) + b.z * BACK)
+	## the ring, turned round its pole
+	func ring(r: float, about: float, lean: float) -> Transform3D:
+		return foot(r, lean) * Transform3D(Basis(Vector3.UP, about), Vector3.ZERO)
 
-	func stakes() -> Transform3D:
-		return foot(shown_far, shown_lean)
+	## where the fish is: upright in the ring, its tail down
+	func place(r: float, about: float, lean: float) -> Transform3D:
+		return ring(r, about, lean) * Transform3D(Basis(Vector3.LEFT, Vector3.FORWARD, Vector3.DOWN), Vector3(0, TALL - 0.035 - sink, 0.006))
+
+	func shown() -> Transform3D:
+		return ring(shown_far, shown_turn, shown_lean)
 
 
 func _ready() -> void:
@@ -80,21 +82,21 @@ func _ready() -> void:
 
 # ------------------------------------------------------------ what stands around
 
-var _stakes := MultiMeshInstance3D.new()
+var _rings := MultiMeshInstance3D.new()
 
 
 func _build() -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = _mesh("Stakes")
+	mm.mesh = _mesh("Ring")
 	mm.instance_count = stands.size()
-	_stakes.multimesh = mm
-	_stakes.material_override = Paint.mat(SHEET)
-	_stakes.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_stakes.custom_aabb = AABB(Clearing.FIRE - Vector3(1.6, 0.4, 1.6), Vector3(3.2, 1.4, 3.2))
-	add_child(_stakes)
+	_rings.multimesh = mm
+	_rings.material_override = Paint.mat(SHEET)
+	_rings.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_rings.custom_aabb = AABB(Clearing.FIRE - Vector3(1.6, 0.4, 1.6), Vector3(3.2, 1.4, 3.2))
+	add_child(_rings)
 	for i in stands.size():
-		mm.set_instance_transform(i, stands[i].stakes())
+		mm.set_instance_transform(i, stands[i].shown())
 	add_child(fat)
 	_basket()
 
@@ -154,7 +156,7 @@ func _process(dt: float) -> void:
 		_keep(stands[i], dt)
 		_drip(stands[i], dt, smoking)
 		if stands[i].fish or stands[i].peek > 0.0 or stands[i].shown_lean != LEAN:
-			_stakes.multimesh.set_instance_transform(i, stands[i].stakes())
+			_rings.multimesh.set_instance_transform(i, stands[i].shown())
 	fat.frame(dt, smoking)
 	_t += dt
 	if _t >= TICK:
@@ -176,13 +178,13 @@ func _drip(s: Stand, dt: float, smoking: Array) -> void:
 	if c == null or c.hot < 0.05:
 		return
 	var done := c.how_done()
-	var low := 0.0 if s.place(s.shown_far, s.shown_turn, 0.0).basis.x.y > 0.0 else 1.0
-	smoking.append([c.at(0.40, lerpf(0.5, 1.0 - low, 0.5)), 0.06, clampf(c.hot * smoothstep(0.1, 0.5, done) * 0.55 + c.black * 1.2, 0.0, 1.3)])
+	smoking.append([c.at(0.05, 0.5), 0.07, clampf(c.hot * smoothstep(0.1, 0.5, done) * 0.55 + c.black * 1.2, 0.0, 1.3)])
 	s.drip -= dt * c.hot * smoothstep(0.25, 0.8, done) * (1.0 - smoothstep(0.5, 0.9, c.black)) * 2.6
 	if s.drip <= 0.0:
 		s.drip = randf_range(0.5, 1.5)
 		if done > 0.25:
-			var p := c.at(randf_range(0.08, 0.80), low)
+			var side := randf_range(-1.0, 1.0)                   # from its tail, or from the lower edge of its sides
+			var p := c.at(1.0 - 0.45 * side * side, 0.5 + 0.5 * side)
 			fat.drip(p, Clearing.high(Vector2(p.x, p.z)), Vector2(p.x - Clearing.FIRE.x, p.z - Clearing.FIRE.z).length() < Fat.HOT)
 
 
@@ -238,9 +240,9 @@ func _say_pressed(id: int, much: float) -> void:
 	_say_press(id, much)
 
 
-# ------------------------------------------------------------ on the stakes
+# ------------------------------------------------------------ in the ring
 
-## the free stakes nearest to a place on the ground, or null
+## the free ring nearest to a place on the ground, or null
 func free_stand(p: Vector3, reach := 0.55) -> Stand:
 	var best: Stand = null
 	for s in stands:
@@ -260,7 +262,7 @@ func stand_of(c: Item) -> Stand:
 	return null
 
 
-## it slides onto its stakes
+## it slides into its ring
 func put_on(c: Carp, s: Stand, far: float, turn: float) -> void:
 	_put_on(c, s, far, turn)
 	if _friends():
@@ -299,7 +301,7 @@ func _on_later(n: int, id: int, far: float, turn: float) -> void:
 		await get_tree().process_frame
 
 
-## closer, farther, or turned about
+## closer, farther, or turned round
 func tend(s: Stand, far: float, turn: float, peek: float, surely := false) -> void:
 	s.far = clampf(far, NEAR, FAR)
 	s.turn = turn
@@ -353,7 +355,7 @@ func _keep(s: Stand, dt: float) -> void:
 		s.fish.down = _down(s.fish)
 
 
-## Burnt to coal it doesn't hold any longer: down the stakes and into the ash
+## Burnt to coal it doesn't hold any longer: out of the ring and into the ash
 func _ash(s: Stand) -> void:
 	var c := s.fish
 	s.fish = null
@@ -391,7 +393,7 @@ func _warm(dt: float) -> void:
 			var p: Vector3 = it.global_position
 			var up: Vector3 = it.global_basis.y
 			if maxf(Heat.at(kitchen, p, up), Heat.at(kitchen, p, -up)) > 0.02:
-				it.cook(dt, func(q: Vector3, way: Vector3) -> float: return Heat.at(kitchen, q, way))
+				it.cook(dt, func(q: Vector3, way: Vector3) -> float: return Heat.at(kitchen, q, way) * GETS)
 				it.down = _down(it)
 			elif it.hot > 0.0:
 				it.hot = move_toward(it.hot, 0.0, dt * 0.3)

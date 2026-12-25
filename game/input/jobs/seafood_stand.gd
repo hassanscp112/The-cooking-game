@@ -1,5 +1,5 @@
 extends HandJob
-## Standing the open carp at the fire: aim at two free stakes and press. It goes up over them and slides down on to them, its inside to the flames.
+## Standing the open carp at the fire: aim at a free iron ring and press. It goes up over it and slides down between its bars, its inside to the flames.
 
 const HIGH := 0.30               # so far over its place it comes in
 
@@ -16,17 +16,17 @@ func _sea() -> Seafood:
 	return f.cook.kitchen.get_node_or_null("Seafood") as Seafood
 
 
-## the stakes you point at, wherever on them
+## the ring you point at, wherever on it
 func _aimed(hit: Dictionary) -> Seafood.Stand:
 	var a := f.cook.camera.project_ray_origin(f.at)
 	var n := f.cook.camera.project_ray_normal(f.at)
 	var best: Seafood.Stand = null
-	var near := 0.24
+	var near := 0.26
 	for s in _sea().stands:
 		if s.fish:
 			continue
 		var g := s.foot(s.shown_far, s.shown_lean)
-		var p := Geometry3D.get_closest_points_between_segments(a, a + n * 3.0, g.origin, g * Vector3(0, 0.36, 0))
+		var p := Geometry3D.get_closest_points_between_segments(a, a + n * 3.0, g.origin, g * Vector3(0, 0.62, 0))
 		var d := p[0].distance_to(p[1])
 		if d < near:
 			near = d
@@ -79,10 +79,10 @@ func _put(it: Carp, s: Seafood.Stand) -> void:
 	Sfx.buzz(15)
 
 
-## first over the stakes, then down on to them
+## first over the ring, then down into it
 func frame(dt: float, _drag: Vector2) -> Transform3D:
 	_t += dt
-	var t := _stand.place(_stand.shown_far, _stand.turn, _stand.shown_lean)
+	var t := _stand.place(_stand.shown_far, _stand.shown_turn, _stand.shown_lean)
 	t.origin += _stand.foot(_stand.shown_far, _stand.shown_lean).basis.y * HIGH * smoothstep(0.62, 0.30, _t)
 	return t
 

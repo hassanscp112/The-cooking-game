@@ -15,6 +15,7 @@ const OPEN := 1.25                       # `slit` when it lies open
 const HIGH: Array[float] = [0.1380, 0.1496, 0.1561, 0.1585, 0.1598, 0.1593, 0.1544, 0.1470, 0.1385, 0.1267, 0.1129, 0.0985, 0.0817, 0.0691, 0.0610, 0.0560]
 const THICK: Array[float] = [0.0340, 0.0381, 0.0407, 0.0414, 0.0418, 0.0420, 0.0415, 0.0389, 0.0354, 0.0318, 0.0274, 0.0227, 0.0184, 0.0143, 0.0110, 0.0085]
 const COOKS := 0.0240                    # how fast its thickest place gets done: a second, at full heat
+const EVEN := 0.55                       # the iron and the hot fat carry the heat round: no place is much colder than the others
 const SWEET := 0.55                      # tamarind is sour too: not as quick to burn as honey
 const FILE := "res://seafood/art/fish.glb"
 
@@ -29,6 +30,7 @@ var turmeric := PackedFloat32Array()
 var tamarind := PackedFloat32Array()
 var salt := PackedFloat32Array()         # 1: as much as belongs on it
 var herbs := PackedFloat32Array()
+var gone := PackedFloat32Array()         # 1: eaten, only bones are left there
 var hot := 0.0                           # how much heat reaches it now, for the fat and the sizzling
 var down := Vector2(0, 1)                # which way that fat runs, on the pictures
 var changed := true                      # its pictures have to be painted again
@@ -69,6 +71,7 @@ func fresh() -> void:
 	tamarind = _all()
 	salt = _all()
 	herbs = _all()
+	gone = _all()
 	hot = 0.0
 	changed = true
 	if _soon.is_empty():
@@ -90,7 +93,7 @@ func sprout() -> Food:
 	c.pressed = pressed
 	c.brown = [brown[0].duplicate(), brown[1].duplicate()]
 	c.wet = [wet[0].duplicate(), wet[1].duplicate()]
-	for what: String in ["done", "turmeric", "tamarind", "salt", "herbs"]:
+	for what: String in ["done", "turmeric", "tamarind", "salt", "herbs", "gone"]:
 		c.set(what, (get(what) as PackedFloat32Array).duplicate())
 	c.hot = hot
 	return c
@@ -133,6 +136,7 @@ func _own_paint() -> ShaderMaterial:
 		_open_paint.set_shader_parameter("skin", preload("res://seafood/art/fish_big.png"))
 		_open_paint.set_shader_parameter("inner", preload("res://seafood/art/carp_inside.png"))
 		_open_paint.set_shader_parameter("map", preload("res://seafood/art/carp_map.png"))
+		_open_paint.set_shader_parameter("high", preload("res://seafood/art/carp_high.png"))
 	return _open_paint
 
 
@@ -168,6 +172,8 @@ func _process(_dt: float) -> void:
 			_glow = ShaderMaterial.new()
 			_glow.shader = preload("res://seafood/carp_aimed.gdshader")
 			_glow.set_shader_parameter("inner", preload("res://seafood/art/carp_inside.png"))
+			_glow.set_shader_parameter("high", preload("res://seafood/art/carp_high.png"))
+			_glow.set_shader_parameter("fire", _fire)
 		skin.material_overlay = _glow
 		_shown.x = -1.0
 	if changed:
@@ -231,7 +237,7 @@ func paint() -> void:
 			a[k] = clampi(int(br[i] * 204.0), 0, 255)
 			a[k + 1] = clampi(int(we[i] * 255.0), 0, 255)
 			a[k + 2] = clampi(int(done[i] * 127.5), 0, 255)
-			a[k + 3] = 255
+			a[k + 3] = 0 if side else clampi(int(gone[i] * 255.0), 0, 255)
 	for i in N:
 		var k := i * 4
 		b[k] = clampi(int(turmeric[i] * 255.0), 0, 255)
@@ -314,6 +320,7 @@ const GRID := Vector2i(5, 4)
 ## what the fire does to it in `dt` seconds. `heat`: how hot it is at a place, seen from a side: func(place, facing) -> 0..1
 func cook(dt: float, heat: Callable) -> void:
 	var up := global_basis.y.normalized()
+	var mean_place := at(0.42, 0.5)
 	var most := 0.0
 	var sum := 0.0
 	var got: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]
@@ -322,7 +329,8 @@ func cook(dt: float, heat: Callable) -> void:
 		var few := PackedFloat32Array()
 		for j in GRID.y:
 			for i in GRID.x:
-				var h: float = heat.call(at(float(i) / (GRID.x - 1), float(j) / (GRID.y - 1)) + way * 0.01, way)
+				var p := at(float(i) / (GRID.x - 1), float(j) / (GRID.y - 1)) + way * 0.01
+				var h: float = heat.call(p.lerp(mean_place, EVEN), way)
 				few.append(h)
 				most = maxf(most, h)
 				sum += h
@@ -359,7 +367,7 @@ func pack() -> PackedByteArray:
 		return out
 	out.append(int(clampf(slit / OPEN, 0, 1) * 255))
 	out.append(int(clampf(pressed, 0, 1) * 255))
-	for a: PackedFloat32Array in [brown[0], brown[1], wet[0], wet[1], done, turmeric, tamarind, salt, herbs]:
+	for a: PackedFloat32Array in [brown[0], brown[1], wet[0], wet[1], done, turmeric, tamarind, salt, herbs, gone]:
 		for x in a:
 			out.append(clampi(int(x * 127.5 + 0.5), 0, 255))
 	return out.compress(FileAccess.COMPRESSION_DEFLATE)
@@ -368,13 +376,13 @@ func pack() -> PackedByteArray:
 func unpack(data: PackedByteArray) -> void:
 	if data.is_empty():
 		return
-	var d := data.decompress(2 + N * 9, FileAccess.COMPRESSION_DEFLATE)
-	if d.size() != 2 + N * 9:
+	var d := data.decompress(2 + N * 10, FileAccess.COMPRESSION_DEFLATE)
+	if d.size() != 2 + N * 10:
 		return
 	open_to(d[0] / 255.0 * OPEN)
 	pressed = d[1] / 255.0
 	var all: Array[PackedFloat32Array] = []
-	for k in 9:
+	for k in 10:
 		var a := PackedFloat32Array()
 		a.resize(N)
 		for i in N:
@@ -387,4 +395,5 @@ func unpack(data: PackedByteArray) -> void:
 	tamarind = all[6]
 	salt = all[7]
 	herbs = all[8]
+	gone = all[9]
 	changed = true

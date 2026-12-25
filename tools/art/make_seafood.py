@@ -1,6 +1,6 @@
-"""What belongs to grilling fish: the stakes beside the fire, the reed basket in the pool with leaves over its rim, the herb brush, the tamarind bowl
+"""What belongs to grilling fish: the iron rings beside the fire, the reed basket in the pool with leaves over its rim, the herb brush, the tamarind bowl
 and the big tray. Centimetres in here, metres in the game.   python tools/art/make_seafood.py SCANS_DIR OUT_DIR
-Everything shares one picture, gear.png (512 x 512)."""
+Everything shares one picture, gear.png (768 x 512)."""
 import os
 import sys
 
@@ -13,8 +13,8 @@ from sdfkit import Glb, Noise, bake, box, cone, ellipsoid, mesh, mix, normals_of
 
 SCANS, OUT = sys.argv[1:3]
 S = lambda n, *a, **k: Scan(os.path.join(SCANS, n), *a, **k)
-SHEET = 512
-sheet = np.zeros((SHEET, SHEET, 3))
+SHEET = np.array([768, 512])
+sheet = np.zeros((SHEET[1], SHEET[0], 3))
 glb = Glb()
 mat = glb.material('Gear')
 soft, fine = Noise(3), Noise(9)
@@ -61,30 +61,51 @@ def bent(p, pts, r):
     return d
 
 
-# ------------------------------------------------------------ two stakes, side by side. x along the fish, y up (they lean with the fish), z away from the fire
-bark, peeled, burnt = S('bark_dark-smooth', .8, 1.15), S('wood_grey-raw', .9, 1.25, (1.16, .98, .74)), S('ground_burned', .3, .55)
-A = [(-7.0, -12, .5), (-6.8, 6, .1), (-6.4, 17, -.1), (-6.4, 23.5, 0), (-6.4, 27.6, 0)]
-B = [(6.2, -12, -.3), (6.8, 8, .2), (6.3, 17, .1), (6.4, 23.5, 0), (6.4, 27.6, 0)]
-R = [1.35, 1.22, .98, .72, .10]
+# ------------------------------------------------------------ the iron ring that holds an open carp upright beside the fire. x across, y up its pole, z away from the fire
+# All its bars run the same way, up and down: nothing crosses anything
+old_iron, rust = S('iron_worn-dark', .55, 1.0), S('iron_rust-heavy', .55, 1.0)
+UP = 41.                                                                                               # the middle of the ring over the ground
 
 
-def stakes(p):
-    return np.minimum(bent(p, A, R), bent(p, B, [r * .94 for r in R]))
+def tubes(lines):
+    """[places, radii, sides, closed] -> one mesh"""
+    V, T = [], []
+    for pts, rad, sides, closed in lines:
+        pts = np.array(pts, float)
+        n, k0 = len(pts), sum(len(v) for v in V)
+        rad = np.broadcast_to(rad, n)
+        way = np.roll(pts, -1, 0) - np.roll(pts, 1, 0) if closed else np.gradient(pts, axis=0)
+        way /= np.linalg.norm(way, axis=1, keepdims=True)
+        a = np.cross(way, [0, 0, 1.])
+        a /= np.linalg.norm(a, axis=1, keepdims=True)
+        b = np.cross(way, a)
+        w = np.arange(sides) / sides * 2 * np.pi + .4
+        V.append((pts[:, None] + rad[:, None, None] * (np.cos(w)[None, :, None] * a[:, None] + np.sin(w)[None, :, None] * b[:, None])).reshape(-1, 3))
+        for i in range(n if closed else n - 1):
+            for j in range(sides):
+                q = [k0 + i * sides + j, k0 + i * sides + (j + 1) % sides, k0 + (i + 1) % n * sides + (j + 1) % sides, k0 + (i + 1) % n * sides + j]
+                T += [(q[0], q[2], q[1]), (q[0], q[3], q[2])]
+        if not closed:
+            for i, turned in ((0, 1), (n - 1, -1)):
+                c = [k0 + i * sides + j for j in range(sides)][::turned]
+                T += [(c[0], c[j], c[j + 1]) for j in range(1, sides - 1)]
+    return np.concatenate(V), np.array(T)
 
 
-def paint_stakes(p, n):
-    y = p[:, 1] + 1.8 * np.sin(np.arctan2(p[:, 2], np.abs(p[:, 0]) - 6.5) * 2 + p[:, 0]) + 2 * (soft(p, .25) - .5)
-    a = np.arctan2(p[:, 2], np.abs(p[:, 0]) - 6.5)
-    u = np.stack([a / 6.28 * .5, p[:, 1] / 22], 1)
-    c = mix(bark.at(u[:, 0], u[:, 1]), peeled.at(u[:, 0] * .8 + .3, u[:, 1] * .8), step(14., 14.6, y))
-    c = mix(c, c * [.50, .44, .40], step(1., .2, np.abs(y - 14.2)) * .7)                                  # the edge where the bark was cut
-    near_fire = step(.3, -.8, n[:, 2]) * step(25, 6, p[:, 1]) * step(.35, .62, fine(p, .8) + .10)
-    c = mix(c, burnt.on(p, n, 14), near_fire * .85)
-    return mix(c, c * .55, step(4, -1, p[:, 1]))                                                          # earth
+hoop = [(17.8 * np.cos(a) * (1 + .012 * np.sin(3 * a)), UP + 19.6 * np.sin(a), 1.2) for a in np.linspace(0, 2 * np.pi, 22, endpoint=False)]
+bow = lambda s: [(s * 6.0, UP + 18.4, 1.0), (s * 6.8, UP + 16.8, -3.4), (s * 7.5, UP + 11, -6.6), (s * 7.7, UP - 1, -7.0), (s * 7.2, UP - 11, -5.2), (s * 6.1, UP - 16.8, -2.6), (s * 5.4, UP - 18.7, 1.0)]
+v, t = tubes([(hoop, .72, 5, True), (bow(1), .46, 4, False), (bow(-1), .46, 4, False), ([(0, -13, 1.2), (.15, 2, 1.2), (-.1, 12, 1.2), (0, UP - 19.8, 1.2)], [.95, 1.0, 1.0, 1.05], 6, False)])
 
 
-v, t = mesh(stakes, (-11, -13, -2.5), (11, 29, 2.5), .32, 220)
-finish('Stakes', v, t, (384, 256, 128, 256), paint_stakes, stakes, 2., 1.05)
+def paint_ring(p, n):
+    c = old_iron.on(p, n, 16) * (.42 + .5 * fine(p, 1.1))[:, None]
+    c = mix(c, rust.on(p, n, 14), step(.52, .74, soft(p, .28)) * .75)
+    c = mix(c, c * .40, step(UP + 6, UP - 22, p[:, 1]) * step(1.8, -1., p[:, 2]) * .8)                  # soot, most of it low down on the side of the fire
+    c = mix(c, c * [1.7, 1.55, 1.35], step(.75, .9, fine(p, 2.2)) * .5)                                # and worn bright where it is touched
+    return mix(c, c * .5, step(4, -1, p[:, 1]))
+
+
+finish('Ring', v, t, (384, 256, 128, 256), paint_ring, None, 2., 1.1)
 
 # ------------------------------------------------------------ the basket: oval, a thick rim, two ears of rope on its short sides
 W, D, H = 26., 20., 25.
@@ -252,6 +273,122 @@ def paint_tray(p, n):
 
 v, t = mesh(tray, (-34, -.7, -22), (34, 4.6, 22), .55, 460)
 finish('Tray', v, t, (256, 0, 256, 256), paint_tray, tray, 3., 1.05)
+
+# ------------------------------------------------------------ the low table everybody eats at: a slab with its bark still on, on two pieces of the same trunk
+plank, rind, endgrain = S('wood_beam-hewn', .78, 1.2, (1.04, .98, .88)), S('bark_dark-rough', .85, 1.15), S('wood_end-grain-cracked', .8, 1.1)
+
+
+def eating():
+    """by hand, so that its edges stay sharp: [corners], [triangles]"""
+    V, T = [], []
+
+    def face(*rows):                                                                               # rows of points, joined to one bent surface
+        k0, w = len(V), len(rows[0])
+        for r in rows:
+            V.extend(r)
+        for i in range(len(rows) - 1):
+            for j in range(w - 1):
+                q = k0 + i * w + j
+                T.extend([(q, q + 1, q + w + 1), (q, q + w + 1, q + w)])
+
+    def lid(ring, y):
+        k0 = len(V)
+        V.extend([(x, y, z) for x, z in ring] + [(np.mean([x for x, _ in ring]), y, np.mean([z for _, z in ring]))])
+        n = len(ring)
+        T.extend([(k0 + j, k0 + n, k0 + (j + 1) % n) if y > 57 else (k0 + j, k0 + (j + 1) % n, k0 + n) for j in range(n)])
+    xs = np.array([-36.6, -24, -10, 5, 20, 36.4])
+    far = [(x, 27.4 + .9 * np.sin(x * .13 + .6) + .6 * np.sin(x * .31 + 2.)) for x in xs]
+    near = [(x, -27. - .9 * np.sin(x * .11 + 3.) - .6 * np.sin(x * .27)) for x in xs]
+    grow = lambda e, g: [(x, z + np.sign(z) * g) for x, z in e]
+    lid([*near, *far[::-1]], 62.)
+    lid([*grow(near, .4), *grow(far, .4)[::-1]], 56.)
+    for e in (far[::-1], near):
+        face([(x, 62., z) for x, z in e], [(x, 59.4, z) for x, z in grow(e, 1.9)], [(x, 56., z) for x, z in grow(e, .4)])
+    for x, e0, e1 in ((-36.6, far[0], near[0]), (36.4, near[-1], far[-1])):
+        face([(x, 62., e0[1]), (x, 62., e1[1])], [(x, 56., e0[1] + .4 * np.sign(e0[1])), (x, 56., e1[1] + .4 * np.sign(e1[1]))])
+    for s in (-1, 1):
+        ring = lambda y, r: [(s * 20 + np.cos(a) * r * (1 + .07 * np.sin(a * 3 + s)), y, s * -1.5 + np.sin(a) * r * 1.3) for a in np.linspace(0, -2 * np.pi, 10)]
+        face(ring(56.2, 8.7), ring(8, 9.3), ring(-8, 11.))
+    return np.array(V, float), np.array(T, int)
+
+
+def paint_eating(p, n):
+    top = step(.8, .9, n[:, 1]) * (p[:, 1] > 60)
+    c = rind.at(p[:, 0] / 46 + .1, p[:, 1] / 40 + np.abs(p[:, 2]) / 60)
+    end = (np.abs(n[:, 0]) > .95) * (p[:, 1] > 55.5) * (np.abs(p[:, 0]) > 36)
+    c = mix(c, endgrain.at(p[:, 2] / 60 + .5, p[:, 1] / 12), end * 1.)
+    w = plank.at(p[:, 2] / 40 + .3, p[:, 0] / 74 + .5)
+    ring = np.abs(np.hypot(p[:, 0] + 24, p[:, 2] - 16) - 3.9)                                           # a wet cup once stood here
+    w = mix(w, w * .60, step(.8, .3, ring) * step(.35, .6, soft(p, .3)) * .8)
+    w = mix(w, w * [.66, .56, .46], step(.55, .8, soft(p, .10)) * .7)                                   # and fat went into the wood
+    w = mix(w, w * .62, step(26.2, 27.4, np.abs(p[:, 2])) * .8)
+    c = mix(c, w, top)
+    leg = 1. * (p[:, 1] < 56.3) * (n[:, 1] > -.9)
+    a = np.arctan2(p[:, 2], np.abs(p[:, 0]) - 20)
+    c = mix(c, rind.at(a / 6.283 * 1.4, p[:, 1] / 42), leg * (np.abs(p[:, 2]) < 17))
+    c = mix(c, c * [.62, .72, .42], leg * step(26, 6, p[:, 1]) * step(.42, .65, soft(p, .16)) * .8)     # moss low down
+    c = mix(c, c * .55, step(-.7, -.9, n[:, 1]))
+    return mix(c, c * .5, step(5, -2, p[:, 1]) + .45 * step(44, 56, p[:, 1]) * (p[:, 1] < 55.9))
+
+
+v, t = eating()
+finish('Eating_Table', v, t, (512, 0, 256, 256), paint_eating, None, 7., 1.05)
+
+# ------------------------------------------------------------ a shrimp without its head: straight here, -z the thick end, tail at +z; shrimp.gdshader curls it
+SHELL = S('clay_tiles', .9, .7)
+L = 8.6
+
+
+def shrimp(p):
+    s = np.clip((p[..., 2] + L / 2) / L, 0, 1)
+    k = np.clip(1.25 - 1.05 * s ** 1.25, .16, 1.2) * np.clip(.80 + s * 3., 0, 1)
+    rings = .09 * np.abs(np.sin(np.pi * np.clip(s, 0, .82) * 6 / .82)) ** .5
+    d = np.hypot(p[..., 0] / .80, (p[..., 1] - .12 * np.sin(np.pi * s)) / 1.05) - k - rings
+    d = smax(d * .8, np.abs(p[..., 2]) - L / 2, .35)
+    for a, l in ((-.62, 1.9), (0., 1.6), (.62, 1.9)):                                                  # three broad blades of a tail
+        c = np.array([np.sin(a) * l * .62, 0, L / 2 + .15 + np.cos(a) * l * .55])
+        q = p - c
+        q = np.stack([q[..., 0] * np.cos(a) - q[..., 2] * np.sin(a), q[..., 1], q[..., 0] * np.sin(a) + q[..., 2] * np.cos(a)], -1)
+        d = smin(d, ellipsoid(q, (0, 0, 0), (.56, .20, 1.25)), .12)
+    return d
+
+
+def shrimp_ring(p):
+    s = np.clip((p[:, 2] + L / 2) / L, 0, 1)
+    return s, np.abs(np.sin(np.pi * np.clip(s, 0, .82) * 6 / .82))
+
+
+def raw_shrimp(p, n):
+    s, k = shrimp_ring(p)
+    c = np.array([.47, .47, .44]) * (.72 + .5 * soft(p, 1.1))[:, None]
+    c = mix(c, [.30, .33, .33], step(.35, .05, k) * .75)
+    c = mix(c, [.60, .47, .38], step(.52, .72, fine(p, 1.7)) * .45)
+    vein = step(.28, .10, np.abs(p[:, 0])) * step(.2, .6, n[:, 1])
+    c = mix(c, [.20, .20, .19], vein * .6 * step(.9, .7, s))
+    c = mix(c, [.78, .70, .64], step(.02, .0, s))                                                      # the cut end
+    return mix(c, np.array([.42, .30, .26]) * (.7 + .5 * fine(p, 2.))[:, None], step(.99, 1.02, (p[:, 2] + L / 2) / L))
+
+
+def done_shrimp(p, n):
+    s, k = shrimp_ring(p)
+    c = np.array([.90, .70, .58]) * (.80 + .32 * soft(p, 1.1))[:, None]
+    band = step(.75, .28, k + .5 * (fine(p, 1.4) - .5))
+    c = mix(c, np.array([.86, .33, .14]) * (.75 + .4 * fine(p, 1.8))[:, None], band * (.45 + .5 * step(-.6, .4, n[:, 1])))
+    c = mix(c, [.93, .84, .74], step(.1, -.5, n[:, 1]) * .55)
+    c = mix(c, [.94, .87, .78], step(.02, .0, s))
+    return mix(c, np.array([.80, .24, .09]) * (.7 + .5 * fine(p, 2.))[:, None], step(.97, 1.02, (p[:, 2] + L / 2) / L))
+
+
+v, t = mesh(shrimp, (-2.6, -2, -5), (2.6, 2, 8), .16, 230)
+keep = sheet.copy()
+finish('Shrimp', v, t, (512, 256, 128, 128), done_shrimp, shrimp, .8, 1.1)
+done_one = sheet[256:384, 512:640].copy()
+last, g_ = total, glb
+glb = type('', (), dict(add=lambda *a: None))()
+finish('(the same, raw)', v, t, (512, 256, 128, 128), raw_shrimp, shrimp, .8, 1.1)
+sheet[256:384, 640:768] = sheet[256:384, 512:640]
+sheet[256:384, 512:640] = done_one
+glb, total = g_, last
 
 picture(os.path.join(OUT, 'gear.png'), sheet)
 glb.save(os.path.join(OUT, 'gear.glb'))

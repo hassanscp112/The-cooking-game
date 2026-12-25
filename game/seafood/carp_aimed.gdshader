@@ -1,4 +1,4 @@
-// the light on the carp you aim at, see look/aimed.gdshader. It folds open with it
+// the light on the carp you aim at, see look/aimed.gdshader. It folds open and puffs up with it
 shader_type spatial;
 render_mode unshaded, blend_add, cull_back, shadows_disabled, depth_draw_never;
 #include "res://seafood/fold.gdshaderinc"
@@ -10,7 +10,10 @@ uniform float curl = 0.0;
 void vertex() {
 	vec3 p = VERTEX;
 	vec3 n = NORMAL;
+	vec2 at;
 	unfold(p, n, COLOR, slit, flat_, curl);
+	puffed(p, UV, smoothstep(0.9, 1.25, slit), at);
+	curled(p, n, curl);
 	VERTEX = p;
 	NORMAL = n;
 }
