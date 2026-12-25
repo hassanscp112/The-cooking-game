@@ -175,7 +175,7 @@ func pour_in(v: Item, what: Dictionary, _degrees: float, place: Vector3) -> void
 	for k: String in what:
 		if k[0] == "~":                                      # what was dissolved in it: salt stays salt
 			if k == "~salt":
-				m.salted(float(what[k]))
+				m.season({salt = float(what[k])})
 		elif not k[0] in "@#":
 			m.pour_on(p.x, p.z, k, float(what[k]))
 	_worked[v.id] = [0.0, _since(v)]

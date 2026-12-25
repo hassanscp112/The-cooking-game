@@ -45,7 +45,11 @@ static var KINDS := {
 
 
 ## what the shared larder calls it, see cooking/larder.gd; and how done it is before anybody cooks it
-const LARDER := {pepper = "black_pepper", coriander = "coriander_seed", lime = "dried_lime", chickpea = "chickpeas", chickpea_raw = "chickpeas", leaf = "mint", cardamom_seed = "cardamom", meat = "beef"}
+const LARDER := {pepper = "black_pepper", coriander = "coriander_seed", lime = "dried_lime", chickpea = "chickpeas", chickpea_raw = "chickpeas", leaf = "mint", cardamom_seed = "cardamom", meat = "beef", chili = "dried_chili", chili_fresh = "chili"}
+## what is cooked or needs no cooking when it comes out of its bowl
+const DONE := {chickpea = 1.0, walnut = 1.0, sesame = 1.0}
+## this much of its taste is there at once although it is whole
+const WHOLE := 0.35
 
 
 static func larder(kind: String) -> String:
@@ -61,8 +65,28 @@ static func as_food(mix: Dictionary) -> Dictionary:
 	return out
 
 
+## Any other food can be crushed too: its line is made from what the knife and the larder know about it
 static func has(kind: String) -> bool:
-	return KINDS.has(kind)
+	if KINDS.has(kind):
+		return true
+	var food := "chili" if kind == "chili_fresh" else kind
+	if not Foods.has(food) or not Larder.has(food):
+		return false
+	var c: Color = Foods.ALL[food].get("out", Color(0.62, 0.46, 0.30))
+	var l := Larder.line(food)
+	KINDS[kind] = {shape = "lump", size = Vector2(0.0090, 0.0065), skin = 0, colour = c.darkened(0.12), inside = c.lerp(Color.WHITE, 0.12), hard = 0.9, into = [["lump", 2, 0.66], ["lump", 2, 0.6]],
+		hop = 0.1, flat = 0.6, water = clampf(float(l.wet) * 0.0115, 0.1, 0.88), oil = clampf(float(l.fat) * 0.01, 0.0, 0.6), dense = 1.0, one = 1.2}
+	return true
+
+
+## a food from the table, under the name it has in here
+static func of_item(kind: String) -> String:
+	return {chili = "chili_fresh", loaf_1 = "bread", loaf_2 = "bread"}.get(kind, kind)
+
+
+## what part of its taste a whole one gives right away
+static func gives(kind: String) -> float:
+	return 1.0 if (KINDS[kind].into as Array).is_empty() or kind in ["sumac", "leaf"] else WHOLE
 
 
 ## millilitres that a gram of it takes up once it is crushed

@@ -35,6 +35,7 @@ void vertex() {
 	float d = high(i + vec2(0.0, 1.0));
 	NORMAL = normalize(vec3(l - r, 1.5 * step_, u - d));
 	low = clamp(((l + r + u + d) * 0.25 - y) / step_ * 2.2, -0.5, 1.0);
+	y = mix(y, (l + r + u + d) * 0.25, 0.42 * wet);                  // no corners in something soft, or the ink draws them
 	vec2 p = VERTEX.xz * reach;
 	float k = clamp((y - heights.x) / (heights.y - heights.x), 0.0, 1.0) * 15.0;
 	int a = int(min(k, 14.0));

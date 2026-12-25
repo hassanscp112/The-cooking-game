@@ -101,6 +101,8 @@ const ALL := {
 	cinnamon = {tastes = {fragrant = 140.0, sweet = 15.0, bitter = 10.0}, fills = 0.0, gives = 1.0},
 	saffron = {tastes = {fragrant = 700.0, bitter = 40.0}, fills = 0.0, gives = 1.0},
 	dried_lime = {tastes = {sour = 45.0, fragrant = 50.0, bitter = 20.0}, fills = 0.0, gives = 1.0},
+	lemon_juice = {tastes = {sour = 26.0, fragrant = 2.0}, fills = 0.1, wet = 100.0, gives = 1.0, flows = true},
+	dried_chili = {tastes = {spicy = 150.0, fragrant = 20.0}, fills = 0.0, gives = 1.0},
 	tea = {tastes = {bitter = 40.0, fragrant = 60.0}, fills = 0.0, gives = 1.0},
 	# ---- whatever it was
 	burnt = {tastes = {bitter = 30.0, smoky = 6.0}, fills = 0.0, gives = 1.0},

@@ -24,6 +24,8 @@ var pool := PackedFloat32Array()                             # how thick it lies
 var split := 0.0                                             # 1: oil and garlic have parted, because the oil came too fast
 var mill := 0.0                                              # how fine the soft mass is, 0 coarse .. 1 powder or cream
 var worked := 0.0                                            # how long it has been worked, for herbs that turn bitter
+var cooked := {}                                             # kind -> how done it was when it came in, if that isn't what Crush.DONE says
+var tastes := {}                                             # what came in dissolved in a liquid or lay on a piece of food, see Flavour
 var changes := 0
 var tilt := 0.0
 
@@ -166,6 +168,75 @@ func wetness() -> float:
 	return s / (all + _sum(wets))
 
 
+## 1: tahini with only a little water or lemon juice in it. It turns stiff and crumbly, and with more of it smooth, loose and pale
+func seized() -> float:
+	var t := float(fine.get("tahini", 0.0))
+	if t < 0.4 * _sum(fine) or t < 0.5:
+		return 0.0
+	var w := water() / t
+	return smoothstep(0.02, 0.09, w) * (1.0 - smoothstep(0.24, 0.46, w))
+
+
+## 1: garlic that has taken up its oil drop by drop: white, thick and light
+func whipped() -> float:
+	var g := float(fine.get("garlic", 0.0))
+	if g < 0.35 * _sum(fine) or g < 0.5:
+		return 0.0
+	return (1.0 - split) * smoothstep(0.15, 1.2, oil() / g)
+
+
+## how it moves: like wetness, but a seized or whipped sauce stands
+func runs() -> float:
+	var w := wetness()
+	return w if w < 0.24 else maxf(0.25, w - 0.32 * seized() - 0.42 * whipped())
+
+
+## 1: herbs that were pounded for too long, dark and bitter
+func bruised() -> float:
+	var g := float(fine.get("leaf", 0.0))
+	return smoothstep(9.0, 30.0, worked) * clampf(g / maxf(_sum(fine), 0.01) * 2.0, 0.0, 1.0) if g > 0.2 else 0.0
+
+
+## what somebody eats of it, one entry for every kind, see cooking/dish.gd
+func bites() -> Array:
+	var out := []
+	var all := {}                                            # kind -> [grams, crushed ones, biggest piece]
+	for w: Array in [[fine, 0.55 + 0.45 * mill], [raw, 0.1]]:
+		for k: String in w[0]:
+			var e: Array = all.get_or_add(k, [0.0, 0.0, 0.0])
+			e[0] += float(w[0][k])
+			e[1] += float(w[0][k]) * float(w[1])
+	for g in grains:
+		var mix: Dictionary = g.mix if g.mix else {g.kind: g.grams}
+		for k: String in mix:
+			var e: Array = all.get_or_add(k, [0.0, 0.0, 0.0])
+			e[0] += float(mix[k])
+			e[1] += float(mix[k]) * minf(0.5, 0.2 * g.step)
+			e[2] = maxf(e[2], g.size.x * 2.0)
+	for k: String in all:
+		if all[k][0] > 0.01:
+			out.append({kind = Crush.larder(k), grams = all[k][0], size = all[k][2], done = float(cooked.get(k, Crush.DONE.get(k, 0.0))), brown = 0.0, black = 0.0, dry = 0.0, gave = 0.0,
+				fine = clampf(all[k][1] / all[k][0], 0.0, 1.0), how = "", tastes = {}, soaked = {}, mix = {}, heat = 15.0})
+	if out:
+		out[0].tastes = tastes.duplicate()
+		var b := bruised()
+		if b > 0.0:
+			out[0].tastes.bitter = float(out[0].tastes.get("bitter", 0.0)) + b * float(fine.leaf) * 0.30
+		out[0].soaked = wets.duplicate()
+		_more(out[0].soaked, over)
+	return out
+
+
+## the whole of it takes on a bit of this colour
+func _tone(c: Color, much: float) -> void:
+	much = clampf(much, 0.0, 1.0)
+	for i in range(0, _dye.size(), 3):
+		_dye[i] += (c.r - _dye[i]) * much
+		_dye[i + 1] += (c.g - _dye[i + 1]) * much
+		_dye[i + 2] += (c.b - _dye[i + 2]) * much
+	_dyed = true
+
+
 ## millilitres of the soft mass
 func volume() -> float:
 	var s := 0.0
@@ -296,7 +367,7 @@ func press(x: float, z: float, low: float, r: float, ahead := Vector2.ZERO) -> f
 
 ## how steep it can stand, and how fast it gives way
 func _slope() -> Vector2:
-	var w := wetness()
+	var w := runs()
 	if _fresh > 0.0 and w > 0.2:                             # just poured: it still runs
 		var s := smoothstep(0.0, 0.6, _fresh)
 		return Vector2(lerpf(lerpf(0.90, 0.03, smoothstep(0.36, 0.86, w)), 0.20, s), lerpf(0.08, 0.24, s))
@@ -588,6 +659,7 @@ func strike(x: float, z: float, force: float, seed_: int) -> Dictionary:
 	var w := wetness()
 	var had := soft()
 	if had > 0.0:
+		_take_pool(x, z, FOOT * 1.2, 0.35 * force)
 		var pushed := press(x, z, foot_at(x, z, 0.75 * force), FOOT)
 		if w > 0.24:
 			heard.soft += clampf(pushed * 0.25, 0.0, 1.0)
@@ -695,7 +767,11 @@ func _finer(work: float) -> void:
 	var all := _sum(fine)
 	if all > 0.0:
 		mill = minf(1.0, mill + work * 0.030 / (0.5 + all / 60.0) * (1.15 - mill))
+		var was := bruised()
 		worked += work / (1.0 + all / 40.0)
+		var dark := bruised()
+		if dark > was:
+			_tone(Color("3a4a1e"), (dark - was) * 0.8)
 
 
 ## what lies whole in the mass cracks as well
@@ -765,9 +841,10 @@ func pour_on(x: float, z: float, what: String, ml: float) -> void:
 	_wet_more(x, z, ml, 0.012)
 
 
-## grams of salt that came with a liquid
-func salted(grams: float) -> void:
-	_more(fine, {salt = grams})
+## what was dissolved in a liquid or lay on a piece of food: {salt = 0.3, sour = 1 ...}. Salt is salt again
+func season(what: Dictionary) -> void:
+	for k: String in what:
+		_more(fine if k == "salt" else tastes, {k: float(what[k])})
 
 
 func _wet_more(x: float, z: float, ml: float, r: float) -> void:
@@ -845,6 +922,11 @@ func _take_pool(x: float, z: float, r: float, much: float) -> void:
 		_more(wets, {k: part})
 		if k == "oil" and float(fine.get("garlic", 0.0)) > 0.35 * _sum(fine):
 			split = clampf(split + maxf(0.0, part / had - 0.030) * 3.0, 0.0, 1.0)
+			_tone(Color("cdbd82") if split > 0.35 else Color("f1ecdc"), part / had * 1.6)
+		elif k != "oil":
+			split = maxf(0.0, split - part / had * 1.5)      # a little lemon juice brings a parted sauce together again
+			if float(fine.get("tahini", 0.0)) > 0.4 * _sum(fine):
+				_tone(Color("ece3cf"), part / had * 1.1)
 	lay(x, z, ml * 0.85, _mean_at(x, z, r), r)
 	if _sum(over) < 0.2:
 		over.clear()
@@ -975,6 +1057,7 @@ func scoop(ml: float, at := Vector2.INF) -> Dictionary:
 		split = 0.0
 		mill = 0.0
 		worked = 0.0
+		tastes.clear()
 	changes += 1
 	_dirty = true
 	_run = _spots.size() * 2
@@ -993,6 +1076,8 @@ func wipe() -> void:
 	split = 0.0
 	mill = 0.0
 	worked = 0.0
+	cooked.clear()
+	tastes.clear()
 	h.fill(0.0)
 	_has_dye = false
 	_dirty = true
@@ -1106,16 +1191,17 @@ func _show() -> void:
 			img.convert(Image.FORMAT_RGBH)
 			_tall.update(img)
 			var w := wetness()
+			var stiff := seized()
 			_mat.set_shader_parameter("wet", smoothstep(0.16, 0.42, w))
-			_mat.set_shader_parameter("runny", smoothstep(0.5, 0.85, w))
+			_mat.set_shader_parameter("runny", smoothstep(0.5, 0.85, runs()))
 			_mat.set_shader_parameter("speck", _speck())
 			if over:
 				var b := Brew.new(over)
 				var oily := float(over.get("oil", 0.0)) / maxf(_sum(over), 0.001)       # green gold, and one sees the food through it
 				_mat.set_shader_parameter("film", b.colour().lerp(Color(0.76, 0.66, 0.13), oily))
 				_mat.set_shader_parameter("veil", lerpf(0.35 + 0.65 * b.cloud(), 0.34, oily))
-			_mat.set_shader_parameter("coarse", clampf(1.0 - mill + (0.5 if raw else 0.0), 0.0, 1.0))
-			_mat.set_shader_parameter("greasy", clampf((oil() + _oil_of()) / maxf(_sum(fine), 1.0) * 2.0, 0.0, 1.0))
+			_mat.set_shader_parameter("coarse", clampf(1.0 - mill + (0.5 if raw else 0.0) + 0.75 * stiff + 0.6 * split, 0.0, 1.0))
+			_mat.set_shader_parameter("greasy", clampf((oil() + _oil_of()) / maxf(_sum(fine), 1.0) * 2.0 * (1.0 - stiff) * (1.0 - 0.7 * whipped()), 0.0, 1.0))
 	if _dyed and visible:
 		_dyed = false
 		var img := Image.create_from_data(DOTS, DOTS, false, Image.FORMAT_RGBF, _dye.to_byte_array())
@@ -1167,7 +1253,7 @@ func pack() -> Dictionary:
 		var q := o.b.get_rotation_quaternion()
 		for f in [q.x, q.y, q.z, q.w]:
 			g.put_half(f)
-	return {fine = fine.duplicate(), raw = raw.duplicate(), wets = wets.duplicate(), over = over.duplicate(), split = split, mill = mill, worked = worked, h = b.compress(FileAccess.COMPRESSION_ZSTD), pool = o_.compress(FileAccess.COMPRESSION_ZSTD) if over else o_,
+	return {fine = fine.duplicate(), raw = raw.duplicate(), wets = wets.duplicate(), over = over.duplicate(), split = split, mill = mill, worked = worked, cooked = cooked.duplicate(), tastes = tastes.duplicate(), h = b.compress(FileAccess.COMPRESSION_ZSTD), pool = o_.compress(FileAccess.COMPRESSION_ZSTD) if over else o_,
 		dye = img.get_data().compress(FileAccess.COMPRESSION_ZSTD), kinds = kinds, grains = g.data_array}
 
 
@@ -1183,6 +1269,8 @@ func unpack(w: Dictionary) -> void:
 	split = w.split
 	mill = w.mill
 	worked = w.worked
+	cooked = w.cooked
+	tastes = w.tastes
 	var b := (w.h as PackedByteArray).decompress(_spots.size() * 2, FileAccess.COMPRESSION_ZSTD)
 	if b.size() == _spots.size() * 2:
 		for q in _spots.size():
