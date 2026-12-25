@@ -32,8 +32,8 @@ func _woods() -> Woods:
 	return f.cook.kitchen.get_node_or_null("Woods")
 
 
-func by_tap() -> bool:
-	return _what != TAKE
+func glass() -> String:
+	return "hand" if _what == TAKE else "look"
 
 
 func fits(held: Item, hit: Dictionary) -> Item:

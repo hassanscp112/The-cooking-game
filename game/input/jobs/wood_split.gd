@@ -43,8 +43,8 @@ func near() -> float:
 	return 0.95 if _idle else 0.74
 
 
-func by_tap() -> bool:
-	return _idle
+func glass() -> String:
+	return "look" if _idle else "hand"
 
 
 func fits(held: Item, hit: Dictionary) -> Item:

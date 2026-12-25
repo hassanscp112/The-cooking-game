@@ -2,7 +2,6 @@ extends RefCounted
 ## Firewood: logs that split where the axe hits, the chopping block, armfuls and the stacks. See woods.gd
 var title := "Woods"
 var node := "res://wood/woods.gd"
-var sounds := "res://wood/sound/"
 var cards := {
 	wood = {own = "res://wood/wood_piece.gd", mass = 1.0, sound = "wood", solid = [{bar = Vector3(0, -0.10, 0), to = Vector3(0, 0.10, 0), r = 0.05}], grips = [{bar = Vector3(0, -0.08, 0), to = Vector3(0, 0.08, 0), r = 0.03, diag = 0.0, any = true}]},
 	# its handle runs along Z towards the cook, its edge looks down

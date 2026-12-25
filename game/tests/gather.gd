@@ -6,7 +6,7 @@ var g: Gather
 
 func _tests() -> Array[Callable]:
 	g = k.get_node("Gather")
-	return [_grows, _bare_hand, _wear, _pick, _click_one, _full, _tip, _put_in, _hang, _from_hook, _ground, _swap, _late, _truffle, _walnuts, _strew, _over_again]
+	return [_grows, _bare_hand, _wear, _pick, _click_one, _full, _tip, _put_in, _hang, _from_hook, _ground, _swap, _late, _truffle, _walnuts, _hazel, _strew, _over_again]
 
 
 func mine() -> Trug:
@@ -291,6 +291,62 @@ func _late() -> void:
 	check("(it grew again)", left_in(patch("mint")) != n)
 	g.unpack(all)
 	check("and the same plants gone", left_in(patch("mint")) == n, [n, left_in(patch("mint"))])
+
+
+## the hazel by the pond. Without the fishing part nobody knows what to do with a stick, and it is only a bush
+func _hazel() -> void:
+	var h := g.hazel
+	check("the hazel stands by the pond", h != null and absf(h.global_position.y - Clearing.high(Vector2(h.global_position.x, h.global_position.z))) < 0.01)
+	var c := k.my_cook()
+	var where := c.place
+	var off := mine()                                              
+	var p := h.stands(0).origin
+	c.place = Vector2(p.x, p.z) + Vector2(p.x - h.global_position.x, p.z - h.global_position.z).normalized() * 0.62
+	await look(h.stands(0) * Vector3(0, 1.15, 0))
+	if not HazelBush.gives():
+		check("without fishing it is only a bush", f.job != "take" and h.there.count(1) == 3, [f.job, f._hit])
+		c.place = where
+		return
+	check("a rod can be taken", f.job == "take" and h.at_ray(c.camera.project_ray_origin(f.at), c.camera.project_ray_normal(f.at), c.place) == 0, [f.job, f._hit])
+	await press(0.1)                                                  # a click is enough, holding is not needed
+	await wait(0.35)
+	check("it bends first", h.there[0] == 1 and not h.rods[0].global_transform.is_equal_approx(h.stands(0)), h.there)
+	await calm()
+	var it := k.my_cook().hands[1].held
+	check("it breaks off and is in both hands", h.there[0] == 0 and it != null and it.kind == "hazel_stick" and k.my_cook().hands[0].held == it, [h.there, it])
+	check("the bush keeps the other two, the taken one is gone", h.there.count(1) == 2 and not h.rods[0].visible)
+	check("the basket waits on the ground beside you", mine() == null and (off == null or off.global_position.distance_to(Vector3(c.place.x, Clearing.high(c.place), c.place.y)) < 0.7), off.global_position if off else null)
+	var all: Dictionary = bytes_to_var(var_to_bytes(g.pack()))
+	g.unpack(all)
+	check("a late friend sees two rods", h.there.count(1) == 2 and not h.rods[0].visible and h.rods[1].visible)
+	g._do_break(1, 0, 990001, h.stands(0), g.day)
+	check("the same one doesn't break twice", k.thing(990001) == null)
+	g.grow(g.day + 1)
+	check("next morning it stands there again", h.there.count(1) == 3 and h.rods[0].visible)
+	var pond: Node = k.get_node_or_null("Fishing")                    # and what it is for
+	var fork: Variant = null
+	if pond:
+		for r: Variant in pond.rods:
+			if r.wound < 0.0 and fork == null:
+				fork = r
+	if it and fork:
+		var id := it.id
+		var at: Vector3 = fork.home * Vector3(0, 0, -0.55)
+		c.place = k.room_for(Vector2(fork.home.origin.x, fork.home.origin.z), Vector2(at.x, at.z) + Vector2(0.9, 0.0))
+		await look(at)
+		check("the stick fits an empty fork at the pond", f.job == "stand", [f.job, f._hit])
+		await press()
+		await wait(1.0)
+		await calm()
+		check("there it is a rod without a line", fork.wound == 0.0 and k.thing(id) == null and f.hand().held == null, [fork.wound, f.hand().held])
+		it = null
+	if it:
+		k.release(c.hands[1])
+		k.release(c.hands[0])
+		k.remove_item(it.id)
+	if off:
+		off.wear(k.me())
+	c.place = where
 
 
 func _strew() -> void:

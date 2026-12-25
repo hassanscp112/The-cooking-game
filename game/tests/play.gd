@@ -342,7 +342,7 @@ func _do(c: String) -> void:
 			var o := {
 				stacks = wo.stacks.map(func(x: WoodStack) -> Array: return kinds.call(x.parts)),
 				trunks = wo.trunks.map(func(x: Trunk) -> Array: return [x.off, x.deep.map(func(d: float) -> float: return snappedf(d, 0.002))]),
-				twigs = hash(wo.twigs.there), twigs_left = wo.twigs.there.count(1),
+				hazel = Array(gr.hazel.there) if gr.hazel else [], twigs = hash(wo.twigs.there), twigs_left = wo.twigs.there.count(1),
 				plants = gr.patches.map(func(x: WildPatch) -> int: return hash([x.there, x.open])), plants_left = gr.patches.reduce(func(sum: int, x: WildPatch) -> int: return sum + x.there.count(1), 0),
 				fire = kinds.call(fi.camp.wood.map(func(x: Hearth.Burning) -> Timber: return x.t)), pieces = {}, trugs = {}, barrow = {}, arms = {}}
 			for it in main.kitchen.items:

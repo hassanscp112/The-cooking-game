@@ -26,8 +26,8 @@ func title() -> String:
 	return "" if _full else "take"
 
 
-func by_tap() -> bool:
-	return _full
+func glass() -> String:
+	return "look" if _full else "hand"
 
 
 func fits(held: Item, hit: Dictionary) -> Item:

@@ -38,6 +38,7 @@ var _air: Array[Dictionary] = []             # what flies into a basket, only fo
 var _pull: MeshInstance3D                    # the plant your hand is pulling at
 var _pulled := [-1, -1]
 var _hand_t := 0.0
+var hazel: HazelBush                         # by the pond, for the fishing rods
 
 
 # ---------------------------------------------------------------- how things look
@@ -107,6 +108,13 @@ func _ready() -> void:
 		t._t = 9.0
 	for g: Dictionary in Clearing.camp().get("gather", HERE):
 		var kind: String = NAMES.get(g.kind, g.kind)
+		if kind == "hazel" and hazel == null:
+			var s: Array = g.spots[0]
+			hazel = HazelBush.new()
+			hazel.kitchen = kitchen
+			hazel.position = Vector3(s[0], Clearing.high(Vector2(s[0], s[1])), s[1])
+			hazel.name = "Hazel"
+			add_child(hazel)
 		if not WildPatch.GROWS.has(kind):
 			continue
 		var spots: Array[Vector3] = []
@@ -222,6 +230,8 @@ func grow(number: int) -> void:
 	let_go_plant()
 	for p in patches:
 		p.grow(day)
+	if hazel:
+		hazel.grow()
 
 
 # ---------------------------------------------------------------- asking
@@ -313,6 +323,16 @@ func show_knob(p: int, i: int) -> void:
 	knob.skin.visible = not w.closed(i) or w.open[i] == 0
 
 
+## and a rod on the hazel bush
+func show_rod(i: int) -> void:
+	aimed = [-1, -1]
+	knob.global_transform = hazel.stands(i)
+	knob.skin.mesh = hazel.rods[i].mesh
+	knob.skin.material_override = hazel.rods[i].material_override
+	knob.skin.scale = Vector3(1.05, 1.0, 1.05)
+	knob.skin.visible = hazel.rods[i].global_transform.is_equal_approx(hazel.stands(i))
+
+
 # ---------------------------------------------------------------- your hand at a plant: only you see that
 
 ## it gives way to the hand: `much` 0..1, `to`: where the hand pulls it
@@ -395,6 +415,23 @@ func _do_shake(who: int, p: int, from: Vector2, n: int, d: int) -> void:
 	var t := Gather.trunk(patches[p].at)
 	Sfx.play("tree_thud", Vector3(t.x, 1.4, t.y), 0.9)
 	Sfx.play("leaves_shake", Vector3(t.x, 4.0, t.y), 0.8)
+
+
+## a rod off the hazel bush. What it is then, the fishing part knows
+func _may_break(_who: int, i: int, _new: int, _at: Transform3D, d: int) -> bool:
+	return d == day and hazel != null and HazelBush.gives() and i >= 0 and i < hazel.there.size() and hazel.there[i] == 1
+
+
+func _do_break(who: int, i: int, new: int, at: Transform3D, d: int) -> void:
+	if not _may_break(who, i, new, at, d):
+		return
+	hazel.broke(i)
+	knob.skin.visible = false
+	Sfx.play("axe_crack", at.origin, 0.8, 1.15)
+	Sfx.play("leaves_shake", at * Vector3(0, 0, -1.4), 0.7, 1.1)
+	var it := kitchen.make("hazel_stick", new, at.orthonormalized())
+	it.set_boss(who)
+	it.reset_physics_interpolation()
 
 
 ## a nut on its way down: does it fall into somebody's basket? The host decides
@@ -644,11 +681,14 @@ func _do_thin(_who: int, id: int, left: float) -> void:
 
 
 func pack() -> Dictionary:
-	return {day = day, all = patches.map(func(p: WildPatch) -> Array: return [p.there, p.open, p.shakes])}
+	return {day = day, hazel = hazel.there if hazel else PackedByteArray(), all = patches.map(func(p: WildPatch) -> Array: return [p.there, p.open, p.shakes])}
 
 
 func unpack(w: Dictionary) -> void:
 	grow(int(w.day))
+	if hazel and w.hazel.size() == hazel.there.size():
+		hazel.there = w.hazel.duplicate()
+		hazel.draw()
 	for i in mini(patches.size(), w.all.size()):
 		for from: Vector2 in w.all[i][2]:
 			patches[i].shake(from, true)

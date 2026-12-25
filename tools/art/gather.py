@@ -2,7 +2,7 @@
    python tools/art/gather.py SCANS_DIR game/gather
 Every food has a picture of 256 x 256 like all others (skin above, inside below left). Herbs keep one leaf in the upper half, its upper side
 on the left and its underside on the right, and the stalk below it; what grows in the ground uses the same picture.
-gather.png: wicker, moss, dry earth, sumac. Metres, Y up."""
+gather.png: wicker, moss, dry earth, sumac, hazel. Metres, Y up."""
 import math
 import os
 import sys
@@ -522,12 +522,50 @@ def thyme():
 # ------------------------------------------------------------ the basket, the ground under the finds, sumac: all in gather.png
 T = 256
 WICKER, BRAID, CONE, FROND, MOSS, EARTH, WOOD = (0, 0, 256, 72), (0, 72, 256, 96), (0, 96, 64, 160), (0, 160, 64, 256), (64, 96, 160, 192), (160, 96, 256, 192), (64, 192, 256, 224)
+TH = 384                                                                               # its height
+HAZEL, BARK = (0, 256, 128, 384), (128, 256, 256, 288)
 thing = glb.material('Things')
 
 
+def hazel_twig():
+    """one twig with its leaves, seen flat, its foot in the middle of the lower edge: colour and what is there"""
+    n = 512
+    c, hole = np.ones((n, n, 3)) * hexc('#3a2a1a'), np.zeros((n, n))
+    Y, X = np.mgrid[:n, :n].astype(float)
+    r = np.random.default_rng(4)
+    line = lambda t: (n * (.5 + .05 * math.sin(t * 4)), n * (1 - .74 * t))
+    for i in range(80):
+        x, y = line(i / 79)
+        hole[(X - x) ** 2 + (Y - y) ** 2 < (7.5 - 4 * i / 79) ** 2] = 1
+    tones = [('#20270f', '#3b461d', '#59602a', '#78753c'), ('#282d12', '#474d20', '#66672d', '#857b40'), ('#322b12', '#584c20', '#7a652e', '#96773c')]
+    for i in range(8):                                                                    # left and right by turns, the last one at the tip
+        t = .16 + .84 * i / 7
+        x, y = line(min(t, .97))
+        w = (1 if i % 2 else -1) if i < 7 else .1
+        a = w * (1.18 - .35 * t) + r.uniform(-.12, .12)
+        L = n * (.36 - .07 * t) * r.uniform(.92, 1.08)
+        d = np.array([math.sin(a), -math.cos(a)])
+        u = ((X - x) * d[0] + (Y - y) * d[1]) / L                                         # along the leaf, 0 to 1
+        v = ((X - x) * -d[1] + (Y - y) * d[0]) / L
+        half = np.interp(u, [0, .06, .16, .32, .52, .72, .88, 1], [.03, .05, .27, .42, .44, .34, .14, 0]) * (1 + .05 * np.sin(u * 70))
+        lf = leaf_picture(tones[i % 3], ('#6f7440', '#969a5c', '#b4b27a'), crinkle=.6)[:, :S // 2]
+        q = np.abs(v) / np.maximum(half, 1e-6)
+        m = (u > 0) & (u < 1) & (q < 1)
+        px = np.clip((v / np.maximum(half, 1e-6) * .5 + .5) * (lf.shape[1] - 1), 0, lf.shape[1] - 1).astype(int)
+        py = np.clip(u * (lf.shape[0] - 1), 0, lf.shape[0] - 1).astype(int)
+        shade = 1 - .35 * step(.70, 1., q) - .16 * (v > 0)
+        c[m] = (lf[py, px] * shade[..., None])[m]
+        hole[m] = 1
+    k = n // 128
+    small = hole.reshape(128, k, 128, k).mean((1, 3))
+    col = (c * hole[..., None]).reshape(128, k, 128, k, 3).sum((1, 3)) / np.maximum(hole.reshape(128, k, 128, k).sum((1, 3)), 1)[..., None]
+    col[small == 0] = hexc('#4d5a22')
+    return np.clip(col, 0, 1), (small > .45).astype(float)
+
+
 def things_picture():
-    c = np.zeros((T, T, 3))
-    hole = np.ones((T, T))
+    c = np.zeros((TH, T, 3))
+    hole = np.ones((TH, T))
 
     def lay(box, q):
         c[box[1]:box[3], box[0]:box[2]] = np.clip(q, 0, 1)
@@ -562,6 +600,9 @@ def things_picture():
     lay(CONE, size(q, 64, 64))
     lf = leaf_picture(('#4a120c', '#94281a', '#cf5324', '#e98f3c'), ('#7a3020', '#b0603a', '#cc8a56'), crinkle=.5)
     lay(FROND, np.rot90(size(lf[:, :S // 2], 96, 64), 1))
+    c[HAZEL[1]:HAZEL[3], HAZEL[0]:HAZEL[2]], hole[HAZEL[1]:HAZEL[3], HAZEL[0]:HAZEL[2]] = hazel_twig()
+    b = flat('bark_dark-smooth')
+    lay(BARK, size(ramp(.12 + .7 * b, '#1a110a', '#3b291a', '#5c4530', '#7c6349'), 128, 32))
     q = flat('moss_ground')
     n = 96 * 4
     m = size(q[..., None].repeat(3, -1), n, n)[..., 0]
@@ -608,7 +649,7 @@ class Tris:
         n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-12)
         self.v.append(P.reshape(-1, 3))
         self.n.append(n.reshape(-1, 3))
-        self.m.append(np.stack([(box[0] + 1 + uv[..., 0] * (box[2] - box[0] - 2)) / T, (box[1] + 1 + uv[..., 1] * (box[3] - box[1] - 2)) / T], -1).reshape(-1, 2))
+        self.m.append(np.stack([(box[0] + 1 + uv[..., 0] * (box[2] - box[0] - 2)) / T, (box[1] + 1 + uv[..., 1] * (box[3] - box[1] - 2)) / TH], -1).reshape(-1, 2))
         self.c.append(np.tile(np.asarray(colour, float), (a * b, 1)))
         self.t += tr
         self.k += a * b
@@ -756,11 +797,49 @@ def sumac():
     b.put('Sumac_Bush')
 
 
+def hazel():
+    """an old hazel: many rods out of one root, bowing outwards, each keeping to its own side, and the kind of rod one breaks off it"""
+    r = np.random.default_rng(12)
+
+    def twig(b, foot, way, big, roll):
+        """one card: it bends down at its tip. They stand one by one and never go through each other in the middle"""
+        way = np.asarray(way, float) / np.linalg.norm(way)
+        w = np.cross(way, [0, 1, 0])
+        w /= np.linalg.norm(w)
+        n_ = np.cross(w, way)
+        w = w * math.cos(roll) + n_ * math.sin(roll)
+        P = [[foot + way * big * t + w * big * .5 * q + np.array([0, -.30 * big * t * t - .10 * big * abs(q), 0]) for q in (-1, 0, 1)] for t in (0, .55, 1.)]
+        b.grid(P, HAZEL, [[((q + 1) / 2, 1 - t) for q in (-1, 0, 1)] for t in (0, .55, 1.)])
+
+    b = Tris()
+    for i in range(9):
+        a = i * 2 * math.pi / 9 + .3 * r.random()
+        out = np.array([math.cos(a), 0, math.sin(a)])
+        q, high, wide = .05 + .07 * (i % 3) / 2, 2.0 + .7 * ((i * 4) % 9) / 8, .45 + .40 * ((i * 5) % 9) / 8
+        at = lambda s, out=out, q=q, high=high, wide=wide: out * (q + wide * s ** 1.6) + np.array([0, -.06 + high * s - .12 * s ** 3, 0])
+        b.tube([at(s) for s in (0, .33, .66, 1.)], [.018, .015, .010, .004], 5, BARK, 1.2)
+        for j in range(5):
+            s_ = .40 + .60 * j / 4
+            c = a + (j % 2 * 2 - 1) * (.9 - .12 * j) + r.uniform(-.2, .2) if j < 4 else a
+            twig(b, at(s_), (math.cos(c), .55 + .25 * j / 4, math.sin(c)), .52 - .05 * j, r.uniform(-.5, .5))
+    for j in range(5):                                                                    # young shoots round its foot
+        c = j * 2.5 + .7
+        twig(b, np.array([math.cos(c) * .13, -.02, math.sin(c) * .13]), (math.cos(c) * .8, 1, math.sin(c) * .8), .50, r.uniform(-.4, .4))
+    b.put('Hazel_Bush')
+    b = Tris()
+    at = lambda s: np.array([.012 * math.sin(s * 5), 2.4 * s, .010 * math.sin(s * 4 + 1)])
+    b.tube([at(s) for s in (0, .25, .5, .75, 1.)], [.015, .0135, .0115, .009, .005], 6, WOOD, 1.2)
+    for j in range(4):
+        c = j * 2.4
+        twig(b, at(.66 + .11 * j), (math.cos(c), .9, math.sin(c)), .34, .2)
+    b.put('Hazel_Rod')
+
+
 for f in (chanterelle, penny_bun, oyster_mushroom, truffle, mint, thyme, wild_garlic, sorrel):
     if not ONLY or f.__name__ in ONLY:
         f()
 things_picture()
-for f in (basket, hook, mound, clods, sumac):
+for f in (basket, hook, mound, clods, sumac, hazel):
     f()
 glb.save(os.path.join(OUT, 'gather.glb'))
 with open(os.path.join(OUT, 'shapes.gd'), 'w') as f:

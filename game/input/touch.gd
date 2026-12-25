@@ -21,7 +21,7 @@ var _at := Vector2.ZERO
 var _since := 0.0
 var _far := 0.0
 var _mate := false               # it came down on a friend: a tap shoves them, a drag only looks around
-var _shy := false                # or on something only a tap starts, see HandJob.by_tap
+var _shy := false                # or on something only a tap starts, see HandJob.glass
 var _new := false                # the hand's finger came down after the last frame
 var _tap := 0                    # frames left of a tap that is being played out
 
@@ -72,7 +72,7 @@ func _down(i: int, p: Vector2) -> void:
 		flat._see()
 		# a thing, or the pot that fits what you hold: the finger is the hand
 		_mate = flat.job == "shove"
-		_shy = flat._job != null and flat._job.by_tap()
+		_shy = flat._job != null and flat._job.glass() != "hand"
 		if not _shy and ((not full and flat.job != "" and not _mate) or (full and (flat.job in ["pour", "stir"] or flat._job))):
 			_hand = i
 			_at = p

@@ -39,8 +39,8 @@ func motion() -> String:
 	return "" if _idle else "fro"
 
 
-func by_tap() -> bool:
-	return _idle
+func glass() -> String:
+	return "look" if _idle else "hand"
 
 
 func fits(held: Item, hit: Dictionary) -> Item:

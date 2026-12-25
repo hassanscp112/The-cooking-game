@@ -2,6 +2,7 @@ extends HandJob
 ## The basket on your arm is tipped out over the table: everything rolls out as a heap. Hold and move, and you spread it.
 
 const EVERY := 0.075
+const EDGE := 0.26               # so far from the edge of the table the heap lands: what rolls still stays up there
 
 var _g: Gather
 var _on: Trug
@@ -15,8 +16,8 @@ func title() -> String:
 	return "pour"
 
 
-func by_tap() -> bool:
-	return true
+func glass() -> String:
+	return "look"
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -53,7 +54,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
 	var k := f.cook.kitchen
 	_aim += f.cook.facing() * Vector3(drag.x, 0, drag.y) * 0.8
-	_aim = k.table_at(Vector2(_aim.x, _aim.z)).keep(_aim, 0.10)
+	_aim = k.table_at(Vector2(_aim.x, _aim.z)).keep(_aim, EDGE)
 	var at := Gather.tipped(_aim + Vector3.UP * 0.10, _side, smoothstep(0.05, 0.45, _t))
 	_on.tip_at(at)
 	_wait -= dt
@@ -63,9 +64,9 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		if e.air:
 			_wait = 0.03
 		else:
-			var from := Transform3D(Basis(Vector3.UP, randf() * TAU) * (e.turn as Basis), _aim + Vector3(randf_range(-0.03, 0.03), 0.17, randf_range(-0.05, 0.05)))
+			var from := Transform3D(Basis(Vector3.UP, randf() * TAU) * (e.turn as Basis), _aim + Vector3(randf_range(-0.09, 0.09), 0.13, randf_range(-0.07, 0.07)))
 			from.origin -= from.basis * (Gather.model(e.kind).mid as Vector3)
-			_g.act("take_out", [_on.id, e.kind, e.data, k.new_id(), from, -_side * randf_range(0.15, 0.5) + Vector3(0, -0.3, randf_range(-0.12, 0.12))])
+			_g.act("take_out", [_on.id, e.kind, e.data, k.new_id(), from, -_side * randf_range(0.05, 0.35) + Vector3(0, -0.3, randf_range(-0.08, 0.08))])
 	var h := f.hand()
 	h.mood = "steady"
 	var b := f.cook.facing() * Basis(Vector3.RIGHT, 0.1) * Basis(Vector3.BACK, 0.9)

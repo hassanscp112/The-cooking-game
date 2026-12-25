@@ -32,6 +32,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return t
 	var a := f.cook.camera.project_ray_origin(f.at)
 	var n := f.cook.camera.project_ray_normal(f.at)
+	if t.worn and _g.hazel and HazelBush.gives() and _g.hazel.at_ray(a, n, f.cook.place) >= 0:
+		return null                                           # it only hangs in front of the rod you want
 	_e = t.at_ray(a, n) if t.things and t.to_local(hit.position).y < 0.17 and (t.worn or t.seen_into(a, n)) else {}
 	if _e.is_empty() and t.worn and t.things:
 		_e = t.things[-1]

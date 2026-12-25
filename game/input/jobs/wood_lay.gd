@@ -20,8 +20,8 @@ func title() -> String:
 	return "put"
 
 
-func by_tap() -> bool:
-	return true
+func glass() -> String:
+	return "look"
 
 
 func fits(held: Item, hit: Dictionary) -> Item:

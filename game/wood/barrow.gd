@@ -29,6 +29,8 @@ var tipping := 0.0               # 0..1 how far its cook lifts it to pour it out
 var letting := 0.0               # 0..1 how far it is let down onto its legs
 var rolled := 0.0                # metres, for the wheel
 var gone_over := 9.0             # seconds since it went over
+var _free := Vector2.INF          # where you last stood and it could be
+var _free_dir := 0.0
 var _spin := 0.0
 var _lean_v := 0.0
 var _y := INF                    # how high the wheel is, and how fast that changes
@@ -296,6 +298,12 @@ func wanted() -> Transform3D:
 	return global_transform
 
 
+## how deep its wheel would stand in something, for a cook there who holds it that way
+func _off(p: Vector2, turned: float) -> float:
+	var on := p + Vector2(-sin(turned), -cos(turned)) * (AHEAD + HANDS.z)
+	return kitchen.room_for(on, on, cook().stride.feet).distance_to(on)
+
+
 ## one drawn frame in your own hands
 func follow(dt: float) -> void:
 	var c := cook()
@@ -326,6 +334,24 @@ func follow(dt: float) -> void:
 		c.stride.v -= d * maxf(0.0, c.stride.v.dot(d))
 		way = Vector3(d.x, 0, d.y)
 		on = c.place + d * reach
+	if _off(c.place, dir) > 0.04 and _free.distance_to(c.place) < 0.6:      # caught between two things: only what doesn't push it in deeper
+		var best := INF
+		var to := [c.place, dir]
+		for t: Array in [[c.place, _free_dir], [_free, dir], [_free, _free_dir]]:
+			var o := _off(t[0], t[1])
+			if o < best - 0.005:
+				best = o
+				to = t
+			if o < 0.04:
+				break
+		c.place = to[0]
+		dir = to[1]
+		_spin = 0.0
+		c.stride.v *= 0.4
+		way = -Basis(Vector3.UP, dir).z
+		on = c.place + Vector2(way.x, way.z) * reach
+	_free = c.place
+	_free_dir = dir
 	var fast := c.stride.v.length()
 	_wheel_height(on, fast, dt)
 	_sway(fast, full_now, dt)

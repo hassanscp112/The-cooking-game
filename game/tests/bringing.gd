@@ -310,7 +310,7 @@ func _barrow_ways() -> void:
 		stuck += int(c.place.distance_to(was) < 0.05)
 		f.walk = Vector2.ZERO
 		f.sprint = false
-	check("its wheel never goes through things", bad < 12, bad)
+	check("its wheel never goes through things", bad < 3, bad)
 	check("and one gets on with it", stuck < 5, stuck)
 	await press()
 	await calm()
