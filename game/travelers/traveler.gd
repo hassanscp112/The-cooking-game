@@ -466,7 +466,7 @@ func _pick(share: float) -> void:
 	var there := bowl.cargo.filter(func(o: Item) -> bool: return is_instance_valid(o) and o.skin.visible)
 	there.sort_custom(func(a: Item, b: Item) -> bool: return a.seat.origin.y > b.seat.origin.y + 0.004 or (absf(a.seat.origin.y - b.seat.origin.y) <= 0.004 and a.id < b.id))
 	_bits.assign(there.slice(0, clampi(ceili(there.size() * share), 1, 6)))
-	if _bits.is_empty():
+	if _bits.is_empty() and not Ware.holds(bowl):
 		_lump = MeshInstance3D.new()
 		_lump.mesh = _bit_mesh()
 		_lump.material_override = _bit_paint()
@@ -1150,6 +1150,8 @@ func eat_up() -> void:
 			finished.emit("half")
 			return
 		left -= ware.sips[i]
+		if how == "scoop" and Ware.holds(bowl) and bowl.cargo.all(func(o: Item) -> bool: return not is_instance_valid(o) or not o.skin.visible):
+			break                                                       # one onion in a bowl is gone after a bite
 		if not await _idle(_luck.randf_range(ware.pause.x, ware.pause.y) * (0.5 if brisk else 1.0), run): return
 		if glass:
 			hands[0].go(_at_glass, 0.5)

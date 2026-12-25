@@ -828,6 +828,13 @@ func _solid_food() -> void:
 	check("the onion goes along", b.cargo.size() == 1, b.cargo.size())
 	await until(func() -> bool: return t.state == "leaving", 45.0)
 	check("and is eaten", k.items.size() == left - 1 or t.face.shown == "disgusted", [k.items.size(), left, t.state])
+	# the bowl itself isn't used up: filled again, the next one takes it
+	b.cargo.clear()
+	fill(b)
+	put(b, Vector3(0.3, 1.003, 0.47))
+	g._left.clear()
+	var next := guest()
+	check("the same bowl is good for the next one", await until(func() -> bool: return next._holding and next.bowl == b, 25.0) and Ware.eaten(b) == 0.0, [next.state, Ware.eaten(b)])
 
 
 ## what a friend sees who comes in the middle of it, whatever is going on just then: the same one goes on and ends the visit
