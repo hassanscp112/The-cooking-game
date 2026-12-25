@@ -10,19 +10,21 @@ enum { OVER, FALL, LIFT }
 
 const MOUSE := 0.36              # metres of knife for a movement as high as the picture
 const FINGER := 0.60             # under a finger it keeps up with the finger
-const BEAT := 0.20               # seconds from chop to chop, at the quickest
-const HOP := 0.013               # how high it goes over the food between two chops
-const WAIT := 0.028              # and while it waits
-const DROP := 1.30               # metres a second, down through the air
-const PUSH := 0.85               # at most this fast through food
-const RISE := 1.05
-const PULL := 0.024              # a hand can't change its speed faster than this: metres a frame, so that the arm keeps up at any frame rate
 const SLICE := 0.003             # the thinnest slice it makes
 const DRAW := 0.040              # sawing: this far to and fro
 const SMALL := 30.0e-6           # cubic metres: loose bits of other food up to this size are chopped along with it
 const NEAR := 0.05               # this close beside a food the knife still means the food
 const BACK := 0.03               # metres you go back over your slices before they are chopped smaller
 const TURN := 2.0                # the wheel's steps are small; four of them are a right angle
+
+# the hand that swings it. The cleaver has numbers of its own, see cleave.gd
+var beat := 0.20                 # seconds from chop to chop, at the quickest
+var hop := 0.013                 # how high it goes over the food between two chops
+var ready := 0.028               # and while it waits
+var drop := 1.30                 # metres a second, down through the air
+var push := 0.85                 # at most this fast through food
+var rise := 1.05
+var pull := 0.024                # a hand can't change its speed faster than this: metres a frame, so that the arm keeps up at any frame rate
 
 var _food: Food                  # what I cut
 var _root := -1
@@ -70,8 +72,18 @@ func _busy() -> bool:
 	return _owes or _state != OVER
 
 
+## the tool for it
+func blade() -> String:
+	return "knife"
+
+
+## what is too much for this tool is another one's work. tools.gd changes it then
+func takes(food: Food) -> bool:
+	return ToolRest.right_for(food) == "knife"
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
-	if held == null or held.kind != "knife" or _cuts() == null or held.cargo:
+	if held == null or held.kind != blade() or _cuts() == null or held.cargo:
 		return null
 	if _busy() and is_instance_valid(_food) and _food.holders.is_empty():
 		return _food
@@ -84,7 +96,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 			return null
 	if food and _cuts().heap.slice(food):                    # sweep.gd decides about these: a swipe or a chop
 		return null
-	if food == null or food.holders or food.inside or f.cook.kitchen.vessel_at(food.global_position, food):
+	if food == null or food.holders or food.inside or not takes(food) or f.cook.kitchen.vessel_at(food.global_position, food):
 		return null
 	if _cuts().along_back(food, hit.position):              # that opens it: another job
 		return null
@@ -137,7 +149,12 @@ func _place(food: Food, p: Vector3) -> void:
 	var span := food.span(n)
 	var least := 0.0025 if food.beside(p) < 0.004 else minf(0.008, (span.y - span.x) * 0.3)      # missed the end: a slice you can see, not a shaving
 	var c := food.global_transform * food.heart()
-	_at = n * clampf(p.dot(n), span.x + least, span.y - least) + _blade * c.dot(_blade)
+	_at = _meant(food, n * clampf(p.dot(n), span.x + least, span.y - least) + _blade * c.dot(_blade))
+
+
+## where it cuts if the player points here: exactly there. The cleaver finds a joint that is near
+func _meant(_what: Food, p: Vector3) -> Vector3:
+	return p
 
 
 ## places the cut and feels for the food there. Beside its thin end there is nothing to feel: then a little further in
@@ -165,14 +182,16 @@ func _feel(food: Food) -> void:
 		but.append(f.hand().held.get_rid())
 	var y := food.global_position.y
 	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(_at.x, y + 0.02, _at.z), Vector3(_at.x, y - 0.2, _at.z), 1 | Item.LAYER, but))
-	_floor = hit.position.y if hit else f.cook.kitchen.top_at(Vector2(_at.x, _at.z))
+	_floor = food.low() if food.on_body else hit.position.y if hit else f.cook.kitchen.top_at(Vector2(_at.x, _at.z))
 	_top = _floor
 	var own: Array[RID] = []
 	if f.hand().held:
 		own.append(f.hand().held.get_rid())
+	if food.on_body:
+		own.append(food.on_body.get_rid())
 	for k in 6:
 		var p := _at + _blade * (k - 3) * 0.018
-		var up := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, _floor + 0.16, p.z), Vector3(p.x, _floor + 0.001, p.z), Item.LAYER, own))
+		var up := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, _floor + 0.28, p.z), Vector3(p.x, _floor + 0.001, p.z), Item.LAYER, own))
 		if up and up.collider is Food:
 			_top = maxf(_top, up.position.y)
 
@@ -246,7 +265,7 @@ func hover(dt: float) -> Variant:
 	_find_place(food)
 	_v = 0.0
 	_stroke = 0.0
-	_high = _top + WAIT
+	_high = _top + ready
 	_show_line(_prey())
 	return _pose()
 
@@ -266,8 +285,8 @@ func begin(on: Item, at: Vector3) -> void:
 		_choose(on as Food)
 		if not _owes:
 			_find_place(on as Food)
-			_high = maxf(_high if f.hand().held and _here() else 0.0, _top + HOP)
-		_beat = maxf(_beat, BEAT)
+			_high = maxf(_high if f.hand().held and _here() else 0.0, _top + hop)
+		_beat = maxf(_beat, beat)
 	f.cook.kitchen.claim(_food)
 	_owes = true
 	_late = 0.0
@@ -353,18 +372,18 @@ func _run(dt: float) -> void:
 				_food.keep_still()
 			_show_line(prey)
 			_stroke *= exp(-10.0 * dt)
-			_reach(_top + (HOP if _pressed else WAIT), dt)
+			_reach(_top + (hop if _pressed else ready), dt)
 			if _dull != Vector3.INF and _flat(_at - _dull).length() > 0.002:
 				_dull = Vector3.INF
 			if _owes and not _here() and _late < 0.35:              # pressed while the knife was still on its way
 				_late += dt
 				return
-			if (_pressed and prey and _dull == Vector3.INF or _owes) and _beat >= BEAT and _high > _top - 0.001 and _high < _top + 0.05:
+			if (_pressed and prey and _dull == Vector3.INF or _owes) and _beat >= beat and _high > _top - 0.001 and _high < _top + 0.05:
 				_start(prey)
 		FALL:
 			_cuts().mean_it(_under, _blade.cross(Vector3.UP) * _way)
 			if _high > _top:
-				_v = maxf(_v - PULL / maxf(dt, 0.002), -DROP)
+				_v = maxf(_v - pull / maxf(dt, 0.002), -drop)
 				_high = maxf(_top - 0.0005, _high + _v * minf(dt, 0.034))
 			else:
 				_sink(dt)
@@ -378,7 +397,7 @@ func _run(dt: float) -> void:
 					_state = LIFT
 					_v = 0.0
 		LIFT:
-			_v = minf(_v + PULL / maxf(dt, 0.002) * 0.6, RISE)
+			_v = minf(_v + pull / maxf(dt, 0.002) * 0.6, rise)
 			var up := smoothstep(0.35, 0.9, (_high - _floor) / maxf(0.01, _bite_top - _floor))
 			_glide(dt, up)
 			_stroke *= exp(-14.0 * dt)
@@ -419,7 +438,7 @@ func _start(prey: Array[Food]) -> void:
 
 ## sideways after the player. Along the blade it stays over the middle of the food, so nobody has to aim that way
 func _glide(dt: float, much: float) -> void:
-	var to := _want
+	var to := _meant(_food, _want)
 	var c := _food.global_transform * _food.heart()
 	var off := (to - c).dot(_blade)
 	if absf(off) < 0.09:
@@ -444,7 +463,7 @@ func _sink(dt: float) -> void:
 	var t: Dictionary = food.traits
 	var deep := clampf((_bite_top - _high) / maxf(0.004, _bite_top - _floor), 0.0, 1.0)
 	var tall := smoothstep(0.004, 0.03, _bite_top - _floor)     # thin things give way at once
-	var speed := PUSH
+	var speed := push
 	if t.saw:                                                   # the knife is drawn through, to and fro
 		var hurry := 1.0 + 0.5 * tall
 		_saw += dt
@@ -452,15 +471,15 @@ func _sink(dt: float) -> void:
 		_stroke = _draw * tall * sin(_saw * TAU / 0.34)
 		speed = 0.10 + (1.0 - tall) * 0.5 + absf(_stroke - was) / maxf(dt, 0.001) * 0.30 * hurry
 	elif deep >= float(t.snap):                                 # it cracks
-		speed = PUSH
+		speed = push
 	else:
-		speed = PUSH * float(t.glide)
+		speed = push * float(t.glide)
 		if t.skins > 0:                                         # through one coat after the other
 			speed *= 1.0 - 0.55 * tall * (1.0 - smoothstep(0.0, 0.5, fposmod(deep * float(t.skins) * 0.5, 1.0)))
 		if float(t.hard) > 0.0 and deep < 0.12:
 			speed *= lerpf(1.0, 0.6, tall)
-	speed = minf(speed, PUSH)
-	_v = maxf(-speed, _v - PULL / maxf(dt, 0.002)) if -_v < speed else minf(-speed, _v + PULL / maxf(dt, 0.002))
+	speed = minf(speed, push)
+	_v = maxf(-speed, _v - pull / maxf(dt, 0.002)) if -_v < speed else minf(-speed, _v + pull / maxf(dt, 0.002))
 	_high = maxf(_floor, _high + _v * minf(dt, 0.034))
 
 
