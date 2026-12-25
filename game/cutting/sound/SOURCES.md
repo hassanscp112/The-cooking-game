@@ -13,3 +13,7 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | garlic_1.ogg | from 4.16 s, 0.26 s long | 164806 | Page turns and book close/open | exterminat | https://freesound.org/people/exterminat/sounds/164806/ | CC0 1.0 |
 | garlic_2.ogg | from 5.78 s, 0.30 s long | 164806 | Page turns and book close/open | exterminat | https://freesound.org/people/exterminat/sounds/164806/ | CC0 1.0 |
 | garlic_3.ogg | from 12.55 s, 0.33 s long | 164806 | Page turns and book close/open | exterminat | https://freesound.org/people/exterminat/sounds/164806/ | CC0 1.0 |
+| seeds_0.ogg | from 0.55 s, 0.42 s long | 556974 | Pouring grain or seeds | lucasfuchs | https://freesound.org/people/lucasfuchs/sounds/556974/ | CC0 1.0 |
+| seeds_1.ogg | from 2.62 s, 0.42 s long | 556974 | Pouring grain or seeds | lucasfuchs | https://freesound.org/people/lucasfuchs/sounds/556974/ | CC0 1.0 |
+| seeds_2.ogg | from 3.62 s, 0.42 s long | 556974 | Pouring grain or seeds | lucasfuchs | https://freesound.org/people/lucasfuchs/sounds/556974/ | CC0 1.0 |
+| seeds_3.ogg | from 5.12 s, 0.42 s long | 556974 | Pouring grain or seeds | lucasfuchs | https://freesound.org/people/lucasfuchs/sounds/556974/ | CC0 1.0 |

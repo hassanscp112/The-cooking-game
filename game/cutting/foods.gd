@@ -23,10 +23,15 @@ class_name Foods
 ##           With a radius every cut through it shows the bone as one round spot; without, the picture of the inside has to
 ## off_bone  {meat: the model of the meat alone, with the room the bone leaves in it; bone: the food that comes out; at: how that one lies in the
 ##           whole}. The kitchen knife runs along the bone, and the meat rolls open to both sides. The cut is x = 0. See Boning
+## scrap     a bunch: when this part of it is left, the rest falls apart as well
 ## never     true: no blade goes through, it only knocks on it
+## husk      true: nobody eats it. A swipe leaves it lying and pushes it aside, a click on it takes it
 ## hollow    true: it has a room inside, so a cut can leave more than two pieces. See Cuts._part_ways
 ## smash     true: it is several pieces grown side by side in one skin, each a closed body of the model, like garlic. The flat of the knife bursts it
 ##           and then crushes them, see Cuts.smash. Its picture has a second skin, below right, for a piece out of its paper
+## knock     {seeds: the model of all that is in it, each a closed body, in the same places; rind: the food that is left}. A piece of it that was cut open is
+##           knocked empty with the flat of the knife, see Knocking. The seeds keep its name
+## gloss     how much its skin shines; seedy: its inside is five rooms full of seeds this big, metres
 ## leaves    true: a bunch, every leaf and every stem a thin closed body of its own. What is cut off falls into a loose heap at once
 ## stain     the colour it leaves on the board
 ## leaf      from here on along the spine a cut shows the green of its stalk; dots: how wide its picture of the inside is
@@ -89,6 +94,8 @@ static func look(kind: String) -> ShaderMaterial:
 		if f.has("browns"):
 			m.set_shader_parameter("done_dark", f.dark)
 			m.set_shader_parameter("done_light", f.light)
+		m.set_shader_parameter("gloss", f.get("gloss", 0.0))
+		m.set_shader_parameter("seedy", f.get("seedy", 0.0))
 		if f.get("bone", []).size() > 2:
 			m.set_shader_parameter("bone_from", Vector4(f.bone[0].x, f.bone[0].y, f.bone[0].z, f.bone[2]))
 			m.set_shader_parameter("bone_to", f.bone[1])

@@ -14,6 +14,7 @@ const TINY := 0.16e-6                     # smaller ones are a dot or two of the
 const LEAF := 0.006e-6                    # leaves are thin: their chips weigh next to nothing and are still big enough to see
 const LEAF_TINY := 0.045e-6
 const BULKY := 3.2                        # and a heap of them is mostly air
+const SEEDS := 1.9                        # seeds lie closer
 const THIN := 0.0014                      # and nothing thinner than this comes off, metres
 const GAP := 0.0007                       # how far each half moves away from the blade
 const STIR := 0.035                       # and how much it turns, radians: no two cuts make one straight line
@@ -61,7 +62,7 @@ class Chip:
 		for q in p:
 			far = maxf(far, q.distance_squared_to(middle))
 		far = sqrt(far)
-		if volume < (LEAF_TINY if leaf else TINY):
+		if volume < (LEAF_TINY if leaf else TINY) and not (leaf and f.size() > 5 and far > 0.005):      # a bit of a feather is light and wide all the same
 			_dot()
 		else:
 			_all_faces()
@@ -130,12 +131,14 @@ var middle := Vector3.ZERO                # of the whole
 var volume := 0.0
 var hollow := false                       # a chop may leave more than two chips of one, see islands()
 var leaves := false                       # a bunch: every leaf in it is a chip of its own from the start
+var bulky := 1.0                          # how much more room they take in a heap than they are big
 var flat := {}                            # after loosen(): {up, reach, high, low}
 
 
-static func from_lump(l: Lump, form: Basis, mid: Vector3, bunch := false) -> Dice:
+static func from_lump(l: Lump, form: Basis, mid: Vector3, bunch := false, bulk := 1.0) -> Dice:
 	var d := Dice.new()
 	d.leaves = bunch
+	d.bulky = bulk
 	d.hollow = bunch
 	var c := Chip.new()
 	c.leaf = bunch
@@ -178,11 +181,17 @@ static func from_lump(l: Lump, form: Basis, mid: Vector3, bunch := false) -> Dic
 	for one: Chip in islands(c) if bunch else [c]:
 		d.chips.append(one)
 		d.seats.append(Transform3D())
-		d.row.append(mini(d.lead.size(), ROWS - 1))
 		if d.lead.size() < ROWS:
+			d.row.append(d.lead.size())
 			d.lead.append(Transform3D())
 			d.was.append(Transform3D())
 			d.heart.append(one.middle)
+		else:                                                 # it goes along with the one beside it
+			var best := 0
+			for r in ROWS:
+				if d.heart[r].distance_squared_to(one.middle) < d.heart[best].distance_squared_to(one.middle):
+					best = r
+			d.row.append(best)
 	d.middle = c.middle
 	d.volume = c.volume
 	return d
@@ -202,6 +211,7 @@ func twin() -> Dice:
 	d.flat = flat
 	d.hollow = hollow
 	d.leaves = leaves
+	d.bulky = bulky
 	return d
 
 
@@ -440,6 +450,8 @@ static func cut(c: Chip, n: Vector3, d: float) -> Array[Chip]:
 				_lid(b if k else a, PackedVector3Array([l.p[l.t[i]], l.p[l.t[i + 1]], l.p[l.t[i + 2]]]), n if k else -n)
 	for q: Chip in [a, b]:
 		_tidy(q)
+		if q.f.is_empty():                                   # only the very tip of a thread: nothing comes off
+			return []
 		q.done()
 	return [a, b]
 
@@ -591,7 +603,7 @@ func loosen(up: Vector3, wide: float, seed_: int) -> void:
 			for q in chips[i].p:
 				low = minf(low, up.dot(seats[i] * q))
 	var count := lead.size()
-	var reach := Dice.reach(volume, wide, leaves)
+	var reach := Dice.reach(volume, wide, bulky)
 	var order := range(count)
 	for i in range(count - 1, 0, -1):
 		var j := rng.randi() % (i + 1)
@@ -665,8 +677,8 @@ func loosen(up: Vector3, wide: float, seed_: int) -> void:
 
 
 ## how far from its middle the heap goes
-static func reach(vol: float, wide: float, bunch := false) -> float:
-	return pow(vol * (BULKY if bunch else 1.0) * 1.1, 1.0 / 3.0) * 1.05 * wide
+static func reach(vol: float, wide: float, bulk := 1.0) -> float:
+	return pow(vol * bulk * 1.1, 1.0 / 3.0) * 1.05 * wide
 
 
 static func _arc(a: Vector3, b: Vector3) -> Quaternion:

@@ -13,7 +13,7 @@ const FINGER := 0.60             # under a finger it keeps up with the finger
 const SLICE := 0.003             # the thinnest slice it makes
 const DRAW := 0.040              # sawing: this far to and fro
 const SMALL := 30.0e-6           # cubic metres: loose bits of other food up to this size are chopped along with it
-const NEAR := 0.05               # this close beside a food the knife still means the food
+const NEAR := 0.07               # this close beside a food the knife still means the food
 const BACK := 0.03               # metres you go back over your slices before they are chopped smaller
 const TURN := 2.0                # the wheel's steps are small; four of them are a right angle
 
@@ -81,7 +81,7 @@ func blade() -> String:
 
 ## what is too much for this tool is another one's work. tools.gd changes it then
 func takes(food: Food) -> bool:
-	return ToolRest.right_for(food) == "knife" and not food.smashes() and not _cuts().boning.can(food)      # that one is asked first, see smash.gd
+	return ToolRest.right_for(food) == "knife" and not food.smashes() and not _cuts().boning.can(food) and not _cuts().knocking.can(food)      # those are asked first, see smash.gd, bone_out.gd and knock.gd
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -96,7 +96,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		food = beside(hit.position, NEAR)
 		if food and _cuts().heap.bit(food):                  # but beside loose pieces the knife sweeps them up
 			return null
-	if food and (_cuts().heap.slice(food) or food.traits.get("never", false) and _cuts().heap.bit(food)):      # sweep.gd decides about these: a swipe or a chop
+	if food and (_cuts().heap.slice(food) or _cuts().heap.whole(food) and _cuts().heap.bit(food)):      # sweep.gd decides about these: a swipe or a chop
 		return null
 	if food == null or food.holders or food.inside or not takes(food) or f.cook.kitchen.vessel_at(food.global_position, food):
 		return null
