@@ -16,7 +16,7 @@ var cards := {
 		grips = [{rim = 0.176, y = 0.070}]},
 	flour_dish = {model = "Flour_Dish", file = FILE, paint = PAINT, mass = 0.4, sound = "clay", dry = "flour", grain = "powder", pinch = 9.0, dust = Color(0.80, 0.755, 0.66), solid = [{can = 0.0, to_y = 0.034, r = 0.052}], grips = [{rim = 0.054, y = 0.022}]},
 	cloth = {own = "res://dough/cloth.gd", model = "", mass = 0.12, sound = "soft", solid = [{can = 0.0, to_y = 0.02, r = 0.08}], grips = [{rim = 0.03, y = 0.034}]},
-	flour_sack = {of = "res://dolma/thing.gd", model = "Rice_Sack", file = "res://dolma/kit.glb", paint = "res://dolma/kit.png", mass = 3.0, sound = "wicker", two = true, grains = {flour = 3500.0}, refills = true,
+	flour_sack = {own = "res://dolma/thing.gd", model = "Rice_Sack", file = "res://dolma/kit.glb", paint = "res://dolma/kit.png", mass = 3.0, sound = "wicker", two = true, grains = {flour = 3500.0}, refills = true,
 		solid = [{wall = [[0.108, 0.030], [0.116, 0.120], [0.110, 0.200], [0.112, 0.252]], thick = 0.026, floor = 0.026}],
 		heap = [[0.100, 0.028], [0.114, 0.100], [0.113, 0.150], [0.110, 0.200], [0.108, 0.240]], grips = [{rim = 0.142, y = 0.150}]},
 	water_jug = {model = "Clay_Jug", mass = 1.2, sound = "clay", tint = Color(0.80, 0.86, 0.90), filled = [{water = 3060.0}, 14.0], refills = true, holds = JUG, solid = JUG_SOLID, grips = JUG_GRIPS},

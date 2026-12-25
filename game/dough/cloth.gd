@@ -142,7 +142,7 @@ func _process(dt: float) -> void:
 	elif over and _look > 0.25:                              # does the dough rise?
 		_look = 0.0
 		var on := kitchen.thing(over)
-		if on is Dough and absf((on as Dough).tall + 0.012 - _shape.height) > 0.001:
+		if on is Dough and absf((on as Dough).tall + 0.012 - _shape.height) > 0.0025:
 			_sit(on)
 			_awake = maxi(_awake, 30)
 	if _awake <= 0:
@@ -222,6 +222,8 @@ func _covers(on: Item) -> void:
 	var floor_ := kitchen.top_at(Vector2(c.x, c.z)) - c.y if kitchen.table_gap(Vector2(c.x, c.z)) < 0.01 else 0.0
 	if d and not bowl and bakery and bakery.trough_under(d):
 		floor_ = 0.0
+	if d:
+		d.read()
 	var edges := PackedFloat32Array()                        # its edge, and how high it is just inside of it, in WAYS directions
 	var tops := PackedFloat32Array()
 	edges.resize(WAYS)
@@ -234,7 +236,7 @@ func _covers(on: Item) -> void:
 		else:
 			edges[j] = d.edge_at(_flat(d, u)) + 0.010
 			var inner := _flat(d, u) * edges[j] * 0.86
-			tops[j] = maxf(d.height(inner.x, inner.y), 0.006)
+			tops[j] = maxf(d.quick_height(inner.x, inner.y), 0.006)
 	for i in M * M:
 		var q := b * Vector3((i % M - M / 2) * STEP, 0, (i / M - M / 2) * STEP)
 		var r := Vector2(q.x, q.z).length()
@@ -250,10 +252,10 @@ func _covers(on: Item) -> void:
 				y = high - 0.020 * (1.0 - pow(r / edge, 2.0))
 				if d:
 					var p := d.global_transform.affine_inverse() * (c + Vector3(q.x, 0, q.z))
-					y = maxf(y, d.global_position.y - c.y + d.height(p.x, p.z))
+					y = maxf(y, d.global_position.y - c.y + d.quick_height(p.x, p.z))
 			else:
 				var p := _flat(d, u) * minf(r, edge * 0.90)
-				y = maxf(d.height(p.x, p.y), top * smoothstep(edge * 1.02, edge * 0.86, r))
+				y = maxf(d.quick_height(p.x, p.y), top * smoothstep(edge * 1.02, edge * 0.86, r))
 		else:
 			var a := atan2(u.y, u.x)
 			var more := r - edge

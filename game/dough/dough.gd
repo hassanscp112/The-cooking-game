@@ -1048,6 +1048,15 @@ func height(px: float, pz: float) -> float:
 	return s / w if best < 0.0003 else 0.0
 
 
+## the same for whoever asks for many places at once: call read() before, then quick_height() as often as you like
+func read() -> void:
+	_read_grid()
+
+
+func quick_height(px: float, pz: float) -> float:
+	return _look(_gh, px, pz)
+
+
 func amount() -> float:
 	var t := 0.0
 	for k in v:

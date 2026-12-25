@@ -455,6 +455,9 @@ func _busy() -> void:
 	time.call("stir", 40, func() -> void: bakery.stir(v, Vector2(0.05, 0.03), 0.02, Vector2(0.01, 0.01)))
 	var cloth := thing("cloth") as Cloth
 	bakery.cover(cloth, dough())
+	time.call("cloth over it", 5, func() -> void: cloth._covers(dough()))
+	time.call("feel its edge", 20, func() -> void: dough().edge_at(Vector2(0.6, 0.8)))
+	time.call("feel its height", 200, func() -> void: dough().height(0.02, 0.03))
 	time.call("cloth", 60, func() -> void: cloth._process(0.016))
 	time.call("dust", 40, func() -> void: bakery._dust(Vector2(0.0, 0.1), 0.2))
 	time.call("bakery", 60, func() -> void: bakery._process(0.016))
