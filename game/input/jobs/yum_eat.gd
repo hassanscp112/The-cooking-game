@@ -72,6 +72,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	var how := _way(held)
 	if how == "" or f.cook.hands[0].held == f.cook.hands[1].held or how == "scoop" and f.cook.hands[0].held and f.cook.hands[1].held:
 		return null
+	if f.second() and not f._pair().is_empty():                 # pickles in the one hand, bread in the other: first they go on it
+		return null
 	var friend := f._friend(FlatHands.ARM + 0.3)
 	var eater := f.cook.peer
 	if friend and friend.head.distance_to(f.cook.head) < BESIDE + 0.15:

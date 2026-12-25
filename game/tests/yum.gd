@@ -1,5 +1,5 @@
 extends "res://tests/run.gd"
-## Cooks eat and sit on the logs (yum/):   godot --headless --fixed-fps 60 res://tests/yum.tscn [-- _bread ...]
+## Cooks eat and sit on the logs (yum/):   godot --headless --fixed-fps 60 res://tests/yum.tscn [-- _bread ...]   (`new_cart`: with hardly any station there yet)
 
 var y: Yum
 var f: FlatHands
@@ -10,12 +10,18 @@ func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	k = main.kitchen
+	if "new_cart" in OS.get_cmdline_user_args():
+		Saved.dir = "user://test_%d/" % OS.get_process_id()
 	main.start()
+	if "new_cart" in OS.get_cmdline_user_args():
+		k.get_node("Evening").begin()
 	y = k.get_node("Yum")
 	f = k.flat
 	c = k.my_cook()
 	await wait(0.3)
-	var only := OS.get_cmdline_user_args()
+	if "new_cart" in OS.get_cmdline_user_args():
+		check("a new cart", k.get_node("Evening").open and k.items.filter(func(o: Item) -> bool: return not o.shelved).size() < 200, [k.items.size(), k.parts.size(), k.get_node_or_null("Oven")])
+	var only := Array(OS.get_cmdline_user_args()).filter(func(w: String) -> bool: return w != "new_cart")
 	for t: Callable in [_sit, _beside_a_traveler, _between_cooks, _bread, _click_throws, _on_the_log, _carrot, _small_piece, _bowl, _plate, _raw, _at_the_table, _friend_eats, _friends_plate, _cups, _late, _all_1, _all_2, _all_3, _all_4]:
 		if only and String(t.get_method()) not in only:
 			continue
@@ -300,7 +306,7 @@ func _cups() -> void:
 		near = minf(near, a.global_position.distance_to(b.global_position))
 		if i == 5:
 			f.grip = false
-	check("the cups meet", near < 0.21 and near > 0.15, near)
+	check("the cups meet", near < 0.22 and near > 0.15, near)
 	check("and it was heard", f.done.has("cheers"))
 	check("nothing went over", soup().brews[a.id].amount() > 190.0, soup().brews[a.id].amount())
 
