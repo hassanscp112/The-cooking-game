@@ -8,10 +8,12 @@ extends Node3D
 const FLIES := 90                        # shreds in the air at once
 const TELL := 0.1
 const TRUTH := 3.0
+const CROCK := 39800                    # its number and that of its ladle, the same for everybody
 
 var kitchen: Kitchen
 var all := {}                            # number of the dough -> Pizza
 var tubs: Array[Tub] = []
+var shelf: PizzaShelf
 var _flat: Array[Dough] = []
 var _look := 0
 var _air := {}                           # what is strewn -> the MultiMesh of what falls through the air
@@ -48,15 +50,18 @@ func _ready() -> void:
 	_set_table()
 
 
-## its own table beside the cart: room for a dough, the crock with the sauce and the tub with the cheese
+## Its own shelf behind the bakers' table. From your right to your left: the tub with the cheese, the crock with the sauce, five little bowls,
+## and a ladle in front of them, so that nobody has to come with the one out of the soup
 func _set_table() -> void:
-	var t := kitchen.bring_table("end_left")
+	shelf = PizzaShelf.of(kitchen.bring_table("end_left"))
+	kitchen.tables.append(shelf)
+	kitchen.add_child(shelf)
 	var spot := func(x: float, z: float, turn: float) -> Transform3D:
-		var p := t.out(Vector2(x, z))
-		return Transform3D(Basis(Vector3.UP, t.turn + turn), Vector3(p.x, t.top + 0.001, p.y))
+		var p := shelf.out(Vector2(x, z))
+		return Transform3D(Basis(Vector3.UP, shelf.turn + turn), Vector3(p.x, shelf.top + 0.001, p.y))
 	var skin := Paint.part("res://pizza/pizza.glb", "Tub")
 	skin.material_override = Paint.mat("res://pizza/pots.png")
-	var c := _tub("melting_cheese", spot.call(-0.55, -0.17, 0.7), 0.135, 0.085, 0.082)
+	var c := _tub("melting_cheese", spot.call(-0.49, 0.0, 0.7), 0.135, 0.085, 0.082)
 	c.add_child(skin)
 	var heap := MeshInstance3D.new()
 	heap.mesh = Shreds.heap(0.118, 0.034, 34, 7)
@@ -64,12 +69,17 @@ func _set_table() -> void:
 	heap.position.y = 0.054
 	heap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	c.add_child(heap)
-	_set_board(spot.call(0.02, 0.265, 0.0))
+	_set_bowls(spot)
 	if kitchen.host():
 		for one in tubs:
 			_stock(one, _next_number(), false)
-	if not kitchen.items.any(func(i: Item) -> bool: return i.kind == "sauce_crock"):
-		kitchen.make("sauce_crock", kitchen.new_id() if kitchen.by_id.has(39800) else 39800, spot.call(-0.55, 0.14, 0.3))
+	if kitchen.by_id.has(CROCK) or kitchen.by_id.has(CROCK + 1):
+		return
+	kitchen.make("sauce_crock", CROCK, spot.call(-0.22, 0.0, 0.3))
+	var lies := Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0)
+	var at_: Transform3D = spot.call(-0.02, -0.075, PI)
+	var l := kitchen.make("ladle", CROCK + 1, Transform3D(at_.basis * lies, at_.origin + Vector3(0, 0.050, 0)))
+	l.skin.material_override = Tripod.iron("res://assets/scans/wood.png")
 
 
 func _tub(kind: String, where: Transform3D, wide: float, tall: float, up: float) -> Tub:
@@ -94,21 +104,25 @@ func _tub(kind: String, where: Transform3D, wide: float, tall: float, up: float)
 	return c
 
 
-## the board at the back of the table with five little bowls. All that is drawn of it are two things: what is wood, and what is glazed
-func _set_board(where: Transform3D) -> void:
+## All that is drawn of the shelf and its bowls are two things: what is wood, and what is glazed
+func _set_bowls(spot: Callable) -> void:
 	const BOWL := 0.47                                        # the crock, made smaller
+	var here := shelf.behind.top
+	var where := Transform3D(Basis(Vector3.UP, shelf.turn), Vector3(shelf.behind.at.x, here, shelf.behind.at.y))
+	var home := where.affine_inverse()
 	var wood := SurfaceTool.new()
 	var clay := SurfaceTool.new()
-	wood.append_from(Paint.part("res://pizza/toppings.glb", "Board").mesh, 0, Transform3D())
-	var x := -0.28
+	wood.append_from(Paint.part("res://pizza/toppings.glb", "Shelf").mesh, 0, Transform3D())
+	var x := -0.018
 	for kind: String in Strewn.KINDS:
 		if Strewn.KINDS[kind].part == "":
 			continue
-		var at_ := Transform3D(Basis(Vector3.UP, x * 7.0), Vector3(x, 0.028, 0.0))
+		var stands: Transform3D = spot.call(x, 0.070, x * 7.0)
+		var at_ := home * stands
 		clay.append_from(Paint.part("res://pizza/pizza.glb", "Crock").mesh, 0, at_ * Transform3D(Basis().scaled(Vector3.ONE * BOWL), Vector3.ZERO))
 		wood.append_from(Shreds.heap(0.054, 0.016, Strewn.KINDS[kind].heap, 5, Strewn.shape(kind), Strewn.shade(kind)), 0, at_ * Transform3D(Basis(), Vector3(0, 0.041, 0)))
-		_tub(kind, where * at_, 0.064, 0.054, 0.052)
-		x += 0.14
+		_tub(kind, stands, 0.064, 0.054, 0.052)
+		x += 0.133
 	for a: Array in [[wood, Strewn.PAINT], [clay, "res://pizza/pots.png"]]:
 		var n := MeshInstance3D.new()
 		n.mesh = a[0].commit()

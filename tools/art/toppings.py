@@ -199,12 +199,12 @@ def shelf():
             n[axis] = way
             face(q, [uv(p, name) for p in q], n)
     mid = .4825
-    for i, (x0, x1, z0, z1, d) in enumerate(((-long, -.012, near, mid - .002, 0), (-.008, long - .010, near, mid - .002, .001), (-long + .012, .170, mid + .002, far, .0015), (.174, long, mid + .002, far, 0))):
+    for i, (x0, x1, z0, z1, d) in enumerate(((-long, -.010, near, mid, 0), (-.010, long - .010, near, mid, .001), (-long + .012, .172, mid, far, .0015), (.172, long, mid, far, .0005))):
         block((x0, under, z0), (x1, top + d, z1), (.02 + .03 * i, .02 + .24 * i, .98, .24 + .24 * i))                       # four planks, their joints lie apart
     # a low lip behind, so nothing rolls off
     block((-long, top - .006, far - .004), (long, top + .044, far + .016), (.0, .30, 1., .42), skip=('y-',))
     for x in (-.545, .545):                                                                                                # legs, and a cleat on the table's edge
-        block((x - .024, -.880, far - .062), (x + .024, under, far - .016), (.05, .55, .95, .75), skip=('y+', 'y-'))
+        block((x - .024, -1.120, far - .062), (x + .024, under, far - .016), (.05, .55, .95, .75), skip=('y+', 'y-'))
         block((x - .030, .000, near + .004), (x + .030, under, near + .046), (.1, .75, .5, .95), skip=('y+',))
         block((x - .020, under - .040, near + .046), (x + .020, under, far - .062), (.1, .60, .9, .72), skip=('y+', 'z-', 'z+'))
     add('Shelf', T, V)
@@ -226,7 +226,7 @@ def grain(scan, u, v, k=1.):
 
 
 peel, meat, milk = Scan(folder('leather_fine-brown'), .3, .8), Scan(folder('leather_wrinkled'), .3, 1.), Scan(folder('mortar_plaster-broken'), .2, 1.)
-green, wood = Scan(folder('leaves_ivy'), .8, 1.), Scan(folder('wood_oiled-worn-table'), .85, .80, (1.05, .94, .80))
+green, wood = Scan(folder('leaves_ivy'), .8, 1.), Scan(folder('wood_grey-raw'), .9, .92, (1.30, .98, .66))
 for k, skin, edge, flesh, deep in (('Black', (.085, .050, .070), (.17, .10, .13), (.30, .205, .215), (.20, .12, .13)), ('Green', (.33, .35, .085), (.46, .47, .15), (.66, .62, .31), (.50, .47, .18))):
     at, u, v = region(SKIN[k])
     img[at] = mix(np.array(skin), np.array(edge), np.clip(np.abs(v - .5) * 2, 0, 1) ** 2) * grain(peel, u * .3, v * .2, .8)
@@ -247,7 +247,9 @@ at, u, v = region(MOZZ)
 fold = N.fbm(np.stack([u * 5, v * 5, 0 * u], -1), 1., 4)
 img[at] = mix(np.array([.84, .77, .61]), np.array([.96, .92, .80]), np.clip(fold, 0, 1)) * grain(milk, u * .5, v * .5, .30)
 at, u, v = region(WOOD)
-img[at] = wood.at(u * .8, v * .22 + .1) * (1 - .30 * np.clip((np.abs(v - .5) - .42) / .06, 0, 1))[..., None]
+img[at] = wood.at(v * .30 + .35, u * .85) * np.array([1., .90, 1.07, .94])[(v * 3.999).astype(int)][..., None]                   # four planks, along u
+rim = np.minimum((v * 4) % 1, 1 - (v * 4) % 1)
+img[at] *= (1 - .34 * np.clip((.14 - rim) / .14, 0, 1))[..., None]
 for i, c in enumerate([(.075, .045, .055), (.13, .125, .035), (.42, .26, .035), (.040, .095, .020), (.50, .45, .35)]):          # the shade deep in a heap of each
     img[100:108, i * 8:i * 8 + 8] = c
 picture(os.path.join(OUT, 'toppings.png'), np.clip(img, 0, 1))
