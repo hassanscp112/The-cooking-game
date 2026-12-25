@@ -25,7 +25,7 @@ func _do(c: String) -> void:
 		"brews":
 			for id: int in l.brews:
 				var b: Brew = l.brews[id]
-				print("BREW %d %s %.1f ml of %.0f, %.1f deg, thick %.2f, %s" % [id, main.kitchen.items[id].kind, b.amount(), Hollow.of(main.kitchen.items[id]).room, b.heat, b.thick(), b.everything()])
+				print("BREW %d %s %.1f ml of %.0f, %.1f deg, thick %.2f, %s" % [id, main.kitchen.thing(id).kind, b.amount(), Hollow.of(main.kitchen.thing(id)).room, b.heat, b.thick(), b.everything()])
 		"soup":                                             # soup [WHEN]: one line, to compare players. WHEN: at this second of the clock
 			while w.size() > 1 and Time.get_unix_time_from_system() < float(w[1]):
 				await get_tree().process_frame
@@ -83,6 +83,8 @@ func _do(c: String) -> void:
 			l.brews[pot.id] = b
 			l.flows[pot.id].begin(b.colour())
 			print("MEAL %s: %.0f ml, thick %.2f, cloud %.2f, fat %.2f, #%s" % [" ".join(w.slice(2)), b.amount(), b.thick(), b.cloud(), b.fat(), b.colour().to_html(false)])
+		"stuck":                                            # stuck KIND#N 0..1: so much sits on the bottom
+			l.stew.stuck[thing(w[1]).id] = float(w[2])
 		"swirl":
 			var v := thing(w[1])
 			var t := 0.0

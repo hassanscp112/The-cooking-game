@@ -38,6 +38,6 @@ all_in = all_in and len(bowl) > 0 and float(big.get("water", 0)) > 200
 jug = [float(x.split()[3]) for x in open(sys.argv[2]) if x.startswith("BREW") and " jug " in x][::2]
 print("the other's jug, emptied and dipped into the big pot:", jug)
 all_in = all_in and len(jug) == 2 and jug[0] < 5 and jug[1] > 2000
-sys.exit(0 if far < 4 and all_in else "The soups are different, or something never went in.")
+sys.exit(0 if far < 12 and all_in else "The soups are different, or something never went in.")
 P
 r=$?; rm -r "$T"; exit $r

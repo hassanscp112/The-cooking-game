@@ -222,6 +222,7 @@ func _faces() -> void:
 ## with real clicks: dip in, see the face, salt it, see another one
 func _spoon() -> void:
 	var soups: Liquids = k.get_node("Liquids")
+	soups.stew.steams = false
 	var tasting := Tasting.at(k)
 	var spoon := thing("tasting_spoon")
 	var pot := thing("pot")

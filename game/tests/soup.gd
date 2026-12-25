@@ -18,7 +18,7 @@ func _ready() -> void:
 	l.brews[thing("ladle").id].parts.clear()                # it comes full out of the big pot
 	l.brews[thing("ladle").id].bits.clear()
 	l.brews[thing("ladle").id]._sum = -1.0
-	var all := [_hollows, _colours, _melting, _soaking, _brimful, _slopping, _whirling, _foods, _boiling_away, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
+	var all := [_hollows, _colours, _melting, _soaking, _brimful, _slopping, _whirling, _foods, _boiling_away, _sticking, _ladle_to_bowl, _jug_to_pot, _too_full, _swimming, _pieces, _own_pieces, _by_hand, _fresh, _eating, _the_bucket, _dipping, _dipping_out, _throwing_out, _jugs_fill_up, _water_in_soup, _back_again, _things_go]
 	var only := OS.get_cmdline_user_args()
 	for t: Callable in all:
 		if only and String(t.get_method()) not in only:
@@ -272,6 +272,18 @@ func _ladle_to_bowl() -> void:
 	await wait(1.0)
 	check("and they are seen in there", l.bits.all.filter(func(b: Bits.Bit) -> bool: return b.home == bowl.id and not b.falls).size() == pieces)
 	check("and nothing is lost on the way", absf(all_of_it() - before) < 6.0, all_of_it() - before)
+	k.flat.grip = false
+	await wait(0.4)
+	for left: float in [1500.0, 700.0]:                       # boiled down or nearly eaten up
+		l.brews[pot.id].take(l.brews[pot.id].amount() - left)
+		l.brews[ladle.id].take(9999.0)
+		await wait(0.2)
+		await look(pot, Vector3(0, 0.14, 0))
+		k.flat.grip = true
+		await wait(0.9)
+		k.flat.grip = false
+		await wait(0.7)
+		check("with only %d ml in the pot the ladle still gets some" % left, ml(ladle) > left * 0.12, ml(ladle))
 	k.flat.grip = false
 	await wait(0.4)
 
@@ -561,7 +573,7 @@ func _boiling_away() -> void:
 	check("a minute on full fire takes a good cup of water", lost > 120.0 and lost < 400.0, lost)
 	check("nothing dissolved goes with it", absf(float(b.melted["~salt"]) - 24.0) < 0.01 and b.strong("~salt") > salt * 1.05, b.melted)
 	check("nor any carrot", absf(float(b.parts.carrot) - 40.0) < 0.01)
-	for i in 1200:
+	for i in 2400:
 		l._cook(1.0)
 	check("in the end only the good of it is left", b.amount() > 200.0 and b.amount() < 500.0 and b.thick() > thin * 3.0, b.parts)
 	check("and it is darker", b.colour().get_luminance() < gold.get_luminance() * 0.8, [gold, b.colour()])
@@ -577,6 +589,53 @@ func _boiling_away() -> void:
 		l._cook(1.0)
 	check("but not after three minutes", b.parts.get("spinach", 0.0) < 10.0 and b.parts.old_green > 45.0, b.parts)
 	l.stew.steams = false
+
+
+func _sticking() -> void:
+	var pot := thing("pot")
+	var f: Flow = l.top_of(pot).flow
+	l.brews[pot.id] = Brew.new({"water": 2500.0, "carrot": 40.0}, 100.0)
+	for i in 120:
+		l._cook(1.0)
+	check("thin soup never sticks", l.stew.stuck.get(pot.id, 0.0) == 0.0, l.stew.stuck)
+	l.brews[pot.id] = Brew.new({"water": 1200.0, "lentils": 200.0, "potato": 150.0, "starch": 150.0}, 100.0)
+	var thick: float = l.brews[pot.id].thick()
+	check("this is a thick one", thick > 0.8, thick)
+	var stir := func(secs: int) -> void:
+		for i in secs * 2:
+			f.push(Vector2(0.5, 0.0), Vector2(0.0, -2.5), 0.05)
+			f.wild = 0.4
+			l._cook(0.5)
+		f.leave()
+	for i in 6:
+		for j in 14:
+			l._cook(1.0)
+		stir.call(3)
+	check("stirred now and then it stays good", l.stew.stuck.get(pot.id, 0.0) < 0.1 and not l.brews[pot.id].parts.has("burnt"), [l.stew.stuck, l.brews[pot.id].parts])
+	for i in 30:
+		l._cook(1.0)
+	var caught: float = l.stew.stuck.get(pot.id, 0.0)
+	check("left alone for half a minute it catches", caught > 0.3 and caught < Stew.BLACK, caught)
+	stir.call(5)
+	check("in time a good stir saves it", l.stew.stuck.get(pot.id, 0.0) < 0.05 and l.brews[pot.id].parts.get("burnt", 0.0) < 4.0, [l.stew.stuck, l.brews[pot.id].parts])
+	for i in 70:
+		l._cook(1.0)
+	var bad: float = l.stew.stuck.get(pot.id, 0.0)
+	check("after a minute the bottom is black", bad > 0.95, bad)
+	var good_part: Brew = Brew.new(l.brews[pot.id].take(600.0), 90.0)
+	check("the top can still be poured off", good_part.parts.get("burnt", 0.0) * 6.0 / 600.0 < 0.12, good_part.parts)
+	stir.call(12)
+	var share: float = l.brews[pot.id].parts.get("burnt", 0.0) * 6.0 / (l.brews[pot.id].amount() + l.brews[pot.id].parts.get("burnt", 0.0) * 5.0)
+	check("stirring it in spoils the soup", share > 0.25 and l.stew.stuck.get(pot.id, 0.0) < 0.1, [share, l.stew.stuck])
+	check("and it is darker", l.brews[pot.id].colour().get_luminance() < good_part.colour().get_luminance() * 0.8)
+	l.stew.stuck[pot.id] = 0.6
+	var w := l.pack()
+	l.stew.stuck.clear()
+	l.unpack(w)
+	check("who comes later finds the same bottom", absf(float(l.stew.stuck.get(pot.id, 0.0)) - 0.6) < 0.001)
+	k.tidy()
+	await wait(0.2)
+	check("and it is clean again with the kitchen", l.stew.stuck.is_empty(), l.stew.stuck)
 
 
 func _eating() -> void:
