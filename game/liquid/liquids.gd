@@ -108,7 +108,7 @@ func _ready() -> void:
 
 ## it waits beside the place where you dip it
 func _bucket_place() -> Transform3D:
-	var p := Vector2(0.77, -2.93)                            # beside the way to the stream; the butcher's block begins at 0.94
+	var p := Vector2(0.74, -2.80)                            # beside the way to the stream, clear of the butcher's block
 	return Transform3D(Basis(Vector3.UP, 0.5), Vector3(p.x, Clearing.high(p) + 0.004, p.y))
 
 

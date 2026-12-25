@@ -208,33 +208,90 @@ func _into(b: int, id: int, at: Vector2) -> void:
 
 # ------------------------------------------------------------ kneading, squeezing out
 
-## two hands press here, seen from the basin's middle, and push along `way`
-func knead(b: Basin, at: Vector2, way: Vector2) -> void:
-	_knead(b.id, at, way)
+## Two hands press here and push it along `way`; they are so far to each side of it. All of it in the meat's own space (Mound.settled)
+func knead(b: Basin, at: Vector2, way: Vector2, aside := Vector2.ZERO) -> void:
+	_knead(b.id, at, way, aside)
 	if _friends():
-		_say_knead.rpc(b.id, at, way)
+		_say_knead.rpc(b.id, at, way, aside)
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
-func _say_knead(b: int, at: Vector2, way: Vector2) -> void:
-	if at.is_finite() and way.is_finite():
-		_knead(b, at.limit_length(0.12), way.limit_length(1.0))
+func _say_knead(b: int, at: Vector2, way: Vector2, aside: Vector2) -> void:
+	if at.is_finite() and way.is_finite() and aside.is_finite():
+		_knead(b, at.limit_length(0.12), way.limit_length(1.0), aside.limit_length(0.08))
 
 
-func _knead(b: int, at: Vector2, way: Vector2) -> void:
+func _knead(b: int, at: Vector2, way: Vector2, aside: Vector2) -> void:
 	var basin := kitchen.thing(b) as Basin
 	if basin == null or basin.mix.grams() < 1.0:
 		return
-	var m := basin.mix
-	var k := clampf(700.0 / maxf(m.grams(), 1.0), 0.55, 1.5)
-	basin.mound.press(at, way)
-	basin.mound.even(0.075 * k)
-	m.worked = minf(1.0, m.worked + 0.090 * k * smoothstep(0.35, 0.8, m.mixed))
-	m.mixed = minf(1.0, m.mixed + 0.085 * k)
-	if m.parts.has("onion_water"):                            # some of the juice is worked in, or stays at the hands
-		m.parts.onion_water *= 0.985
+	if aside == Vector2.ZERO:
+		basin.mound.press(at, way)
+	else:
+		basin.mound.press(at + aside, way, 0.62)
+		basin.mound.press(at - aside, way, 0.62)
+	_work(basin, 0.055)
 	basin.redraw()
 	Sfx.play("squish", basin.global_position, 0.45, randf_range(0.8, 1.05))
+
+
+## it becomes this much more even, and stickier
+func _work(basin: Basin, much: float) -> void:
+	var m := basin.mix
+	much *= clampf(700.0 / maxf(m.grams(), 1.0), 0.55, 1.5)
+	basin.mound.even(much)
+	m.worked = minf(1.0, m.worked + much * smoothstep(0.35, 0.8, m.mixed))
+	m.mixed = minf(1.0, m.mixed + much)
+	if m.parts.has("onion_water"):                            # some of the juice is worked in, or stays at the hands
+		m.parts.onion_water *= 1.0 - much * 0.18
+	basin.mound.dome(lerpf(0.10, 0.22, m.worked))
+
+
+var _over := {}                           # basin -> how far over its edge is, where a friend folds
+
+
+## the far edge of it is taken, to be laid over
+func take_edge(b: Basin, way: Vector2) -> void:
+	b.mound.take_edge(way)
+	if _friends():
+		_say_edge.rpc(b.id, way)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _say_edge(b: int, way: Vector2) -> void:
+	var basin := kitchen.thing(b) as Basin
+	if basin and way.is_finite() and way.length() > 0.5:
+		basin.mound.take_edge(way)
+		_over[b] = 0.0
+
+
+## and there it lies
+func lay_edge(b: Basin) -> void:
+	if not b.mound.folding():
+		return
+	var way: Vector2 = b.mound._bend.way
+	var line := snappedf(b.mound._bend.line, 0.0001)
+	_lay_edge(b.id, way, line)
+	if _friends():
+		_say_lay.rpc(b.id, way, line)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _say_lay(b: int, way: Vector2, line: float) -> void:
+	if way.is_finite() and way.length() > 0.5 and is_finite(line):
+		_over.erase(b)
+		_lay_edge(b, way, line)
+
+
+func _lay_edge(b: int, way: Vector2, line: float) -> void:
+	var basin := kitchen.thing(b) as Basin
+	if basin == null or basin.mix.grams() < 1.0:
+		return
+	_work(basin, 0.10)
+	basin.mound.worked = basin.mix.worked
+	basin.mound.lay(way, line)
+	basin.mound.turn(1.15)
+	Sfx.play("splat", basin.global_position, 0.35, randf_range(0.85, 1.0))
 
 
 ## the hands close round a heap: its juice runs out of it, into `into` or on to the ground
@@ -299,7 +356,14 @@ func _strew(id: int, what: String, grams: float) -> void:
 		m.parts["~" + k] = m.parts.get("~" + k, 0.0) + float(t[k])
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	for b: int in _over.keys():                                # a friend's hands do it, about so fast
+		var basin := kitchen.thing(b) as Basin
+		if basin == null or not basin.mound.folding():
+			_over.erase(b)
+			continue
+		_over[b] = minf(1.0, _over[b] + dt / 0.45)
+		basin.mound.fold_to(_over[b])
 	var t := Time.get_ticks_msec() * 0.001
 	_light.light_energy = 0.30 * (0.94 + 0.04 * sin(t * 7.3) + 0.03 * sin(t * 12.7 + 2.0 * sin(t * 1.9)))
 

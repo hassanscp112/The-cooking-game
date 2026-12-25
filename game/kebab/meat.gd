@@ -63,6 +63,7 @@ func _init() -> void:
 	mesh = _net
 	paint.shader = preload("res://kebab/meat.gdshader")
 	paint.set_shader_parameter("grains", preload("res://kebab/grains.png"))
+	paint.set_shader_parameter("relief", preload("res://kebab/relief.png"))
 	paint.set_shader_parameter("shape", _shape_tex)
 	paint.set_shader_parameter("skin", _skin_tex)
 	paint.set_shader_parameter("start", START)
