@@ -84,7 +84,7 @@ func _ready() -> void:
 	_bring("falafel_mould", Places.on_counter("falafel", 0.001))
 	_bring("pan_turner", Transform3D(Basis(Vector3.UP, PI - 0.06) * Basis(Vector3.RIGHT, deg_to_rad(25.5)), Vector3(0.575, Kitchen.TOP + 0.015, -0.455)))
 	_store("egg", "Nest", Places.on_counter("eggs"), [Transform3D(Basis.from_euler(Vector3(0.10, 0.8, 0.0)), Vector3(0.0, 0.066, 0.004))], Vector3(0.080, 0.022, 0.080))
-	_store("dihn", "Butter_Pot", Places.on_counter("butter", Places.TRAY_FLOOR), [Transform3D(Basis.from_euler(Vector3(0.22, 0.7, 0.10)), Vector3(-0.006, 0.039, -0.004))], Vector3(0.044, 0.026, 0.044))
+	_store("dihn", "Butter_Pot", Places.on_counter("butter", Places.tray_floor()), [Transform3D(Basis.from_euler(Vector3(0.22, 0.7, 0.10)), Vector3(-0.006, 0.039, -0.004))], Vector3(0.044, 0.026, 0.044))
 	_look()
 
 

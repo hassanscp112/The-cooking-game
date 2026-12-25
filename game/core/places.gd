@@ -73,7 +73,7 @@ const COUNTER := {
 	eggs = Vector3(0.680, -0.080, 29), falafel = Vector3(0.590, 0.030, 132),
 	basket = Vector3(0.36, 0.185, 0), walnuts = Vector3(0.700, 0.120, 0), breads = Vector3(0.970, 0.095, 97),
 	bowl_1 = Vector3(1.255, -0.02, 30), bowl_2 = Vector3(1.255, 0.17, 80), bowl_3 = Vector3(1.255, 0.36, 10), bowl_4 = Vector3(1.065, 0.36, 140),
-	burgers = Vector3(1.00, -0.47, 0),
+	burgers = Vector3(1.00, -0.47, 0), ladle = Vector3(0.08, 0.57, 0),      # the first ladle, until the tripod takes it
 }
 const TRAY_FLOOR := 0.010                    # so much higher stands what is on the tray
 ## raked embers for the skin of a fish and for a kettle
@@ -102,9 +102,22 @@ static func at(what: String) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(g.turn)), Vector3(g.at.x, Clearing.high(g.at), g.at.y))
 
 
+## x, z and degrees of a place on the cart's table
+static func spot(what: String) -> Vector3:
+	return other.get(what, COUNTER[what]) if other else COUNTER[what]
+
+
+## where salt and spoon stand: on the tray
+static func tray_floor() -> float:
+	return other.get("tray_floor", TRAY_FLOOR) if other else TRAY_FLOOR
+
+
+static var other := {}                       # only for tests: what stands in another place, see tests/on_table.gd
+
+
 ## a place on the cart's table, `up` metres over the wood
 static func on_counter(what: String, up := 0.0) -> Transform3D:
-	var c: Vector3 = COUNTER[what]
+	var c := spot(what)
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(c.z)), Vector3(c.x, Kitchen.TOP + up, c.y))
 
 

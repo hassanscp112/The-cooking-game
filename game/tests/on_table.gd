@@ -3,6 +3,35 @@ class_name OnTable
 ## And the pot on the cart holds only water, where most checks want soup with pieces
 
 
+## Before main.start(): the cart's table as it was up to 0.11, one pot, one board and everything within reach of whoever stands in the middle. The checks
+## of the hands and the soup were written for that. How the table is laid now is checked in counter/tests/run.gd
+static func before() -> void:
+	Counter.away = true
+	Places.other = {tray_floor = 0.0,
+		board = Vector3(-0.40, -0.47, 90), lid = Vector3(-0.36, 0.14, 0), jug = Vector3(0.40, 0.06, 200), jug_2 = Vector3(0.58, 0.16, 160), ladle = Vector3(0.40, -0.64, 0),
+		walnuts = Vector3(0.750, 0.010, 0), basket = Vector3(-0.92, 0.16, 0), breads = Vector3(-1.115, -0.46, 97),
+		bowl_1 = Vector3(0.84, 0.54, 30), bowl_2 = Vector3(1.05, 0.58, 80), bowl_3 = Vector3(1.26, 0.54, 10), bowl_4 = Vector3(0.03, -0.60, 0),
+		salt = Vector3(0.17, -0.505, 0), spoon = Vector3(-0.105, -0.565, 8), sumac = Vector3(0.178, -0.655, 25), butter = Vector3(0.305, -0.625, 126),
+		eggs = Vector3(0.630, -0.070, 29), falafel = Vector3(0.292, -0.525, 132)}
+	Breads.PILE = Places.on_counter("breads")
+	Embers.BEDS = [Embers.AT]
+
+
+## where the loose vegetables lay then
+static func loose(k: Kitchen) -> void:
+	for it in k.items:                                       # these two know their place from before the test began
+		var name: String = {salt_cellar = "salt", tasting_spoon = "spoon"}.get(it.kind, "")
+		if name:
+			it.home = Places.on_counter(name, 0.002)
+			k.go_home(it)
+	var at := {carrot = [Vector3(-0.42, -0.46, 0.034), Vector3(-0.64, 0.02, 0), Vector3(-0.62, 0.12, 0)], onion = [Vector3(-0.62, -0.18, 0), Vector3(-0.54, -0.12, 0)], meat = [Vector3(-0.78, -0.12, 0)]}
+	for it in k.items:
+		if at.get(it.kind, []) and it.id < 1000:
+			var p: Vector3 = at[it.kind].pop_front()
+			it.home.origin = Vector3(p.x, Kitchen.TOP + 0.002 + p.z, p.y)
+			k.go_home(it)
+
+
 ## `along`: so much further along the edge, away from the bowl beside the pan
 static func ladle(k: Kitchen, along := 0.0) -> void:
 	for it in k.items:

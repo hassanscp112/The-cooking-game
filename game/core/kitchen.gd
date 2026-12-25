@@ -178,13 +178,13 @@ func _lay_table() -> void:
 	var t := func(px: float, pz: float, turn := 0.0, py := 0.0) -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
 	var at := func(what: String, up := 0.0) -> Transform3D: return Places.on_counter(what, 0.002 + up)
-	var bread: Vector3 = Places.COUNTER.basket
-	var nuts: Vector3 = Places.COUNTER.walnuts
+	var bread: Vector3 = Places.spot("basket")
+	var nuts: Vector3 = Places.spot("walnuts")
 	# only things you can already do something with: the rest of the kitchen comes with its own step. The second pot and board: counter/
 	var plan := [
 		["board", at.call("board")],
 		["pot", at.call("pot", Embers.TALL)], ["jug", at.call("jug")], ["jug", at.call("jug_2")], ["lid", at.call("lid")],
-		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.40, TOP + 0.052, -0.64))],      # hangs at the tripod
+		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(Places.spot("ladle").x, TOP + 0.052, Places.spot("ladle").y))],      # hangs at the tripod
 		["bowl", at.call("walnuts")], ["bowl", at.call("bowl_4")],
 		["basket", at.call("basket")], ["loaf_1", t.call(bread.x - 0.08, bread.y - 0.02, 20, 0.02)], ["loaf_2", t.call(bread.x + 0.10, bread.y + 0.02, 80, 0.02)],
 		["knife", ToolRest.home("knife")],

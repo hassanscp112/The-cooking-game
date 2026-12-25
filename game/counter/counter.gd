@@ -8,10 +8,14 @@ const FILE := "res://counter/counter.glb"
 const FIRST := 6011                          # board, pot, and the two ladles after them. See "Numbers" in the README
 const LEANS := {pot = Vector3(0.62, 0, 0.78), pot_2 = Vector3(0.42, 0, 0.90)}      # away from the boards and the slate, so no handle is in anybody's way
 
+static var away := false                     # for tests that need the cart as it was before
+
 var kitchen: Kitchen
 
 
 func _ready() -> void:
+	if away:
+		return
 	var skin := Paint.part(FILE, "Tray")
 	skin.material_override = Paint.mat(Cards.KIT_PAINT)
 	add_child(skin)
