@@ -45,6 +45,7 @@ const HEAPS := {
 
 ## true: everything there is stands there from the start, for trying things out. The evening sets it to false before the kitchen opens
 static var everything := true
+static var not_yet := []                     # kinds that are being built: the real game leaves them out at the start, see main.gd. Tests have them
 static var _lines := {}
 
 var kitchen: Kitchen
@@ -109,7 +110,7 @@ static func on_rack(place: Vector2, turn := 0.0) -> Transform3D:
 
 func _ready() -> void:
 	_wood = Paint.mat("res://assets/scans/wood.png", 0.0, Color(1.25, 1.02, 0.80))
-	_set_up(PackedStringArray(lines().keys() if everything else MORNING))
+	_set_up(PackedStringArray((lines().keys() if everything else MORNING).filter(func(kind: String) -> bool: return not kind in not_yet)))
 	_stock_all()
 
 
