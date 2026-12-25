@@ -3,7 +3,7 @@ extends RefCounted
 ## Everything here is worked out from one file for each animal, made by tools/art/animals.py. Another animal: one more line in SPECIES.
 
 var title := "Animals"
-var node := "res://animals/animals.gd"
+var node := ""                               # res://animals/animals.gd: stays out until the raw sheep has a better shape. Then also "Animals" at the spit in evening/worth.gd, or it stands there from the first evening
 
 ## the animal and what its meat is called in the kitchen. `holds`: which part carries which others; when it comes off, they do too
 const SPECIES := {

@@ -29,14 +29,19 @@ uniform float low = 0.0;                // it has just come out of the crumbs in
 
 uniform vec4 line = vec4(0.0);          // where a knife waits or goes in: square to it, how far out, 1 + how deep
 
+uniform float plies = 1.0;              // a folded sheet: so many layers show at its edge
+uniform vec4 crop = vec4(0.0);          // the knife slices noodles off it: square to the cut, how far out that is, 1. What is beyond is gone
+
 uniform float aimed = 0.0;               // 1 a hand points at it
 
 varying vec2 anew;
 varying vec2 lies;
+varying float up_;                      // 0 on the table .. 1 its top
 
 void vertex() {
 	anew = CUSTOM0.xy;
 	lies = VERTEX.xz;
+	up_ = VERTEX.y / max(COLOR.r * 0.04, 0.001);
 	VERTEX.y -= VERTEX.y * 0.25 * min(low, 1.0) + 0.018 * max(low - 1.0, 0.0);
 	if (line.w > 1.0) {                       // it gives way beside the blade
 		float s = (dot(VERTEX.xz, line.xy) - line.z) / 0.011;
@@ -82,6 +87,9 @@ vec3 specked(vec3 c, vec2 a, vec2 b, vec4 s, float seed, float fine) {
 }
 
 void fragment() {
+	if (crop.w > 0.5 && dot(lies, crop.xy) > crop.z) {
+		discard;
+	}
 	vec4 p = skin(UV, anew);
 	float rough = (1.0 - kneaded) * (1.0 - 0.7 * puff) * (1.0 - 0.6 * wet);
 	const float w = 3.0 / 256.0;
@@ -107,6 +115,10 @@ void fragment() {
 	}
 	float split = dry * smoothstep(0.55, 1.0, COLOR.a) * smoothstep(0.50, 0.30, texture(paint, UV * 1.7).a);
 	c = mix(c, c * vec3(0.62, 0.50, 0.38), 0.75 * split);
+	if (plies > 1.3) {
+		float ply = abs(fract(up_ * plies) - 0.5) * 2.0;
+		c *= 1.0 - 0.42 * smoothstep(0.62, 0.95, ply) * smoothstep(0.80, 0.45, (vec4(NORMAL, 0.0) * VIEW_MATRIX).y) * step(0.06, up_);
+	}
 	c *= 1.0 - 0.16 * wet;
 	if (line.w > 0.5) {
 		c *= 1.0 - (0.45 + 0.4 * (line.w - 1.0)) * smoothstep(0.0016 + 0.002 * (line.w - 1.0), 0.0006, abs(dot(lies, line.xy) - line.z));

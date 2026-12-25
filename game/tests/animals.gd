@@ -6,7 +6,10 @@ var n: Animals
 
 
 func tests() -> Array[Callable]:
-	n = k.get_node("Animals")
+	n = k.get_node_or_null("Animals")
+	if n == null:                                            # see `node` in animals/part.gd
+		print("whole animals stay out of this version")
+		return []
 	return [_carried, _roasts, _apart, _another]
 
 

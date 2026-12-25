@@ -258,6 +258,12 @@ func _do(c: String) -> void:
 			var v := thing(w[1])
 			var at := v.global_transform * Vector3(float(w[4]) if w.size() > 5 else 0.0, 0.05, float(w[5]) if w.size() > 5 else 0.0)
 			main.kitchen.get_node("Bakery").pour_in(v, {w[2]: float(w[3])}, 20.0, at)
+		"ribbons":                                          # what the knife made of a folded sheet, and what the strips became
+			for nn in main.kitchen.items:
+				if nn is Ribbons:
+					print("RIBBONS ", nn.id, " of ", nn.dough_id, " cuts ", nn.cuts.size(), " loose ", snappedf(nn.looseness(), 0.001), " g ", snappedf(nn.grams(), 0.1), " at ", nn.global_position.snapped(Vector3.ONE * 0.001))
+				elif nn is NoodleBundle:
+					print("BUNDLE ", nn.id, " count ", nn.count, " long ", snappedf(nn.long, 0.001), " g ", snappedf(nn.grams, 0.1), " at ", nn.global_position.snapped(Vector3.ONE * 0.001))
 		"doughs":                                           # what is in every dough
 			for it in main.kitchen.items:
 				if it is Dough:
@@ -1046,7 +1052,7 @@ func _whose() -> void:
 		all[0] += out[x][0]
 		all[1] += out[x][1]
 	print("WHOSE all ", all)
-	for x: String in names.slice(0, 45):
+	for x: String in names.slice(0, 60):
 		print("WHOSE %4d %7d %s" % [out[x][0], out[x][1], x])
 
 

@@ -28,7 +28,7 @@ func motion() -> String:
 
 func fits_place(held: Item, hit: Dictionary) -> bool:
 	var d := held as Dough
-	if d == null or d.taken() or d.tall > THICK or d.radius < LEAST or not d.bend.is_empty() or f.other().held:
+	if d == null or d.taken() or d.plies > 1.3 or d.tall > THICK or d.radius < LEAST or not d.bend.is_empty() or f.other().held:
 		return false
 	if hit and f._near(hit.position) or f._friend(FlatHands.ARM) != null:
 		return false

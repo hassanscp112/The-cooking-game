@@ -28,6 +28,10 @@ func _ready() -> void:
 		var i := MultiMeshInstance3D.new()
 		i.multimesh = m
 		i.material_override = WoodPiece.paint()
+		if m == _heap:
+			var dust := ShaderMaterial.new()
+			dust.shader = load("res://wood/sawdust.gdshader")
+			i.material_override = dust
 		i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(i)
 		for k: int in e[2]:
@@ -59,25 +63,21 @@ func _grain() -> ArrayMesh:
 	return st.commit()
 
 
-## a flat heap of 1 m across
+## a flat heap of 1 m across. Where its crumbs lie thin is up to the shader
 func _mound() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 11
-	var ring := func(k: int, r: float) -> Vector3:
-		var a := TAU * (k % n) / n
-		var q := r * (1.0 + 0.22 * sin(a * 3.0 + 1.0) + 0.12 * sin(a * 5.0))
-		return Vector3(cos(a) * q, 0.16 * (1.0 - r / 0.5) - 0.01, sin(a) * q)
+	var rings := [[0.0, 0.085], [0.13, 0.066], [0.29, 0.022], [0.5, 0.008]]     # how far out, how high
+	var n := 10
 	for k in n:
-		var a: Vector3 = ring.call(k, 0.5)
-		var b: Vector3 = ring.call(k + 1, 0.5)
-		var c: Vector3 = ring.call(k, 0.24)
-		var d: Vector3 = ring.call(k + 1, 0.24)
-		var top := Vector3(0, 0.15, 0)
-		for t: Array in [[a, b, c], [b, d, c], [c, d, top]]:
-			var up: Vector3 = (t[2] - t[0]).cross(t[1] - t[0]).normalized()
-			for p: Vector3 in t:
-				_corner(st, p, up * signf(up.y), Vector2(0.5 + p.x * 0.6, 0.5 + p.z * 0.4))
+		for r in 3:
+			var q := []
+			for o: Array in [[r, k], [r, k + 1], [r + 1, k], [r + 1, k + 1]]:
+				var a := TAU * float(int(o[1]) % n) / n
+				q.append(Vector3(cos(a) * rings[o[0]][0], rings[o[0]][1], sin(a) * rings[o[0]][0]))
+			for i: int in [2, 3, 1] if r == 0 else [2, 3, 1, 2, 1, 0]:
+				st.set_normal(Vector3(q[i].x * 0.9, 1.0, q[i].z * 0.9).normalized())
+				st.add_vertex(q[i])
 	return st.commit()
 
 
@@ -95,7 +95,7 @@ func fall(from: Vector3, k: int, share: float, side: Vector3) -> void:
 	if _much[k] <= 0.0:
 		_at[k] = Vector3(from.x, Clearing.high(Vector2(from.x, from.z)), from.z)
 	_much[k] = minf(1.0, _much[k] + share)
-	var w := 0.44 * pow(_much[k], 0.45)
+	var w := 0.52 * pow(_much[k], 0.45)
 	_heap.set_instance_transform(k, Transform3D(Basis(Vector3.UP, k * 1.7).scaled_local(Vector3(w, w * (0.4 + 0.6 * _much[k]), w * 1.2)), _at[k]))
 
 

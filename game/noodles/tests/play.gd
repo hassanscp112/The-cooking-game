@@ -1,6 +1,6 @@
 extends "res://tests/soup_play.gd"
 ## soup_play.gd with some commands for noodles:
-## noodles X Z GRAMS [THICK_MM], boiled DONE,
+## noodles X Z GRAMS [THICK_MM WIDE_MM], boiled DONE,
 ## pulls N [S] (while the hands have the dough: N times apart and together, S seconds each), bundles (every bundle there is)
 ## fast 1: only pictures are drawn, not what is between them (the soup's colours need that)
 
@@ -40,9 +40,9 @@ func _do(c: String) -> void:
 			for i in int(w[1]):
 				await _do("drag %f 0 %f" % [0.50 if i % 2 == 0 else -0.50, secs * 0.55])
 				await _do("drag %f 0 %f" % [-0.34 if i % 2 == 0 else 0.34, secs * 0.45])
-		"noodles":                                          # noodles X Z GRAMS [THICK_MM]: a bundle lies there
+		"noodles":                                          # noodles X Z GRAMS [THICK_MM WIDE_MM]: a bundle lies there
 			var at := Vector2(float(w[1]), float(w[2]))
-			Noodles.make(main.kitchen, Transform3D(Basis(), Vector3(at.x, main.kitchen.top_at(at) + 0.003, at.y)), {grams = float(w[3]), thick_m = (float(w[4]) if w.size() > 4 else 2.4) * 0.001, length_m = 0.9})
+			Noodles.make(main.kitchen, Transform3D(Basis(), Vector3(at.x, main.kitchen.top_at(at) + 0.003, at.y)), {grams = float(w[3]), thick_m = (float(w[4]) if w.size() > 4 else 2.4) * 0.001, wide_m = (float(w[5]) if w.size() > 5 else 0.0) * 0.001, length_m = 0.3 if w.size() > 5 else 0.9})
 		"intopot":                                          # every bundle that lies about goes into the pot
 			for it in main.kitchen.items.duplicate():
 				if it is NoodleBundle and it.on == 0:
