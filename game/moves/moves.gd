@@ -31,7 +31,7 @@ const ALL := {
 	bench = {ground = "animal_bench", spot = "animal_bench", holds = 0.68},
 	straw = {ground = "animal_cart", spot = "animal_cart", holds = 0.50},
 }
-const LAND := Rect2(-7.4, -3.0, 13.6, 10.6)  # the kitchen's ground, x and z: level everywhere. No station leaves it
+const LAND := Rect2(-8.3, -3.4, 14.8, 11.2)  # the kitchen's ground, x and z: level everywhere. No station leaves it
 const LEVEL := 0.03                          # so uneven may it be under a station, metres
 const NEAR := 0.12                           # what is so near to a station stands on it, or leans on it
 const FEET := 0.30                           # half of what one needs to pass
@@ -98,6 +98,14 @@ static func _places(station: String) -> Array:
 	return [_place(station)] + ALL[station].get("with", [])
 
 
+## where it stands in a new game
+static func first(station: String) -> Transform3D:
+	var place := _place(station)
+	if Places.TABLES.has(place):
+		return flat(Places.TABLES[place][0], Places.TABLES[place][1])
+	return flat(Places.GROUND[place].at, deg_to_rad(Places.GROUND[place].turn))
+
+
 static func flat(on: Vector2, turn: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, turn), Vector3(on.x, 0, on.y))
 
@@ -148,12 +156,12 @@ static func _gap_of_crate(c: Pantry.Crate, p: Vector2) -> float:
 	return (Vector2(q.x, q.z).abs() - Vector2(c.half.x, c.half.z)).max(Vector2.ZERO).length()
 
 
-## the station at this place, "" if there is none
-func which(p: Vector2, near := NEAR) -> String:
+## the station at this place, "" if there is none. What is in the air isn't at its place, except for `also`, which is only just being lifted
+func which(p: Vector2, near := NEAR, also := "") -> String:
 	var best := ""
 	var least := near
 	for s: String in ALL:
-		if here(s) and not up.has(s):
+		if here(s) and (s == also or not up.has(s)):
 			var w := _where(_place(s)).origin
 			if Vector2(w.x, w.z).distance_to(p) < 2.4:
 				var d := gap(s, p)
@@ -207,7 +215,7 @@ func lift(station: String) -> Lifted:
 
 
 func _on_it(station: String, p: Vector3) -> bool:
-	return p.y > -0.1 and p.y < 2.4 and which(Vector2(p.x, p.z)) == station
+	return p.y > -0.1 and p.y < 2.4 and which(Vector2(p.x, p.z), NEAR, station) == station
 
 
 ## what lies on it and isn't held: it goes along as if the station were a tray
@@ -240,19 +248,26 @@ func pose(station: String, to: Transform3D) -> void:
 			it.reset_physics_interpolation()
 
 
-## Down it goes, there. All who remember a place at it are told
-func put(station: String, to: Transform3D) -> void:
-	var lies: Array[Item] = [] if up.has(station) else loose(station)      # carried by hand, these are on the haul already
+## Down it goes, there. All who remember a place at it are told. `stood`: Item -> its place on it, if somebody has carried it
+func put(station: String, to: Transform3D, stood := {}) -> void:
+	if not up.has(station):
+		var inv := stands(station).affine_inverse()
+		for it in loose(station):
+			stood[it] = inv * it.global_transform
 	var u := lift(station)
 	var by := to * u.base.affine_inverse()
 	pose(station, to)
-	for it in lies:
-		it.global_transform = by * it.global_transform
-		it._goal = by * it._goal
-		it.reset_physics_interpolation()
+	for it: Item in stood:
+		if is_instance_valid(it) and it.holders.is_empty() and it.inside == null:
+			it.global_transform = to * stood[it]
+			it._goal = it.global_transform
+			it.reset_physics_interpolation()
 	for it: Item in u.homes:
 		if is_instance_valid(it):
 			it.home = to * u.homes[it]
+	for it: Item in u.shelved:
+		if is_instance_valid(it) and it.shelved:
+			it._goal = it.global_transform
 	var turned := by.basis.get_euler().y
 	for place: String in _places(station):
 		var w := by * _where(place)
@@ -346,7 +361,8 @@ func out_of(p: Vector2, tables: Array, blocks: Array) -> Vector2:
 		var d := q - Vector2(b.x, b.y)
 		if d.length() < r:
 			q = Vector2(b.x, b.y) + (d.normalized() if d.length() > 0.001 else Vector2.UP) * r
-	return Clearing.room_for(q)
+	var land := Clearing.room_for(q) - q                     # so far a cook would have to step aside there: a table fits closer to a trunk
+	return q + land.normalized() * maxf(0.0, land.length() - Clearing.SHOULDER * 0.85)
 
 
 func near_tables(p: Vector2, station: String) -> Array:
@@ -367,10 +383,13 @@ func may_stand(station: String, to: Transform3D) -> String:
 	for e in u.edge:
 		var p3 := to * Vector3(e.x, 0, e.y)
 		var p := Vector2(p3.x, p3.z)
-		if out_of(p, tables, blocks).distance_to(p) > 0.05:
-			return "in something"
+		if to.origin.distance_to(u.base.origin) < 0.01:      # it stood here before
+			break
+		var q := out_of(p, tables, blocks)
+		if q.distance_to(p) > 0.05:
+			return "in something at %.2f %.2f, %.2f m" % [p.x, p.y, q.distance_to(p)]
 		if absf(Clearing.high(p)) > LEVEL or Clearing.water_at(p) > -INF:
-			return "not level"
+			return "not level at %.2f %.2f" % [p.x, p.y]
 	var inv := to.affine_inverse()
 	for who: Vector2 in _people(station):
 		var q := inv * Vector3(who.x, 0, who.y)

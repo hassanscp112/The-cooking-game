@@ -2,6 +2,7 @@ extends HandJob
 ## Stirring the big pot: both hands go to the long ladle, and you draw circles. It is heavy: it comes slowly, then the soup takes it along.
 ## Circles of any size and speed will do. A straight pull moves it straight, and whoever holds still only holds on.
 
+const BELLY := 0.56              # over the ground: lower down one means the pot itself
 const GAIN := 1.7                # metres of the bowl for a movement as long as the picture is high
 
 var _on: BigLadle
@@ -28,7 +29,10 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if it is BigLadle and it.pot:
 		return it
 	var place := f.cook.kitchen.get_node_or_null("BigPot") as BigPotPlace
-	return place.ladle if it is BigPot and place and place.ladle.pot else null
+	if not it is BigPot or place == null or place.ladle.pot == null:
+		return null
+	var out: Vector3 = hit.position - it.global_position     # its belly from outside: there it is lifted, see moves/
+	return null if out.y < BELLY and hit.normal.dot(Vector3(out.x, 0, out.z).normalized()) > 0.3 else place.ladle
 
 
 func begin(on: Item, _at: Vector3) -> void:

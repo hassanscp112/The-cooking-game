@@ -8,6 +8,7 @@ const BEFORE := 0.36             # so far from the cook's middle to its nearest 
 const UP := 0.075                # so high it is lifted
 const WHILE := 0.35              # seconds until it is up and has come round
 const APART := 0.27              # each hand so far from the middle
+const OFF := 0.045               # the middle of a fist from the wood
 const LOOK := 0.12               # so often it is looked whether it may stand here, seconds
 
 var station := ""
@@ -17,6 +18,8 @@ var fits := ""                   # "" it may stand here, or why not
 var spin := 0.0                  # radians its cook turns it now, from the wheel or a second finger
 var _dir := 0.0                  # the way its cook looks, a little later
 var _turn := 0.0                 # how it is turned, seen from its cook: a quarter turn or whatever they made of it
+var _gripped := 0.0              # and how it was when the hands took hold
+var _still := 0.0                # seconds since the last turn
 var _turned := 0.0               # and how far on its way there
 var _far := 0.0                  # its middle from its cook, ahead,
 var _side := 0.0                 # and to their right: it comes to the middle
@@ -26,6 +29,7 @@ var _seen := Transform3D()
 var _carried := false
 var _down := Transform3D()       # where it was set down
 var _said := false               # somebody said so
+var _stood := {}                 # Item -> its place on the station, of what has just been cargo
 var _tables := []
 var _blocks := []
 var _mark: Mark
@@ -66,17 +70,32 @@ func ready_for(c: Cook) -> void:
 	_dir = c.yaw
 	_turned = from.basis.get_euler().y
 	_turn = snappedf(_turned, PI / 2)
+	_gripped = _turn
 	_far = -from.origin.z
 	_side = from.origin.x
 
 
-## where a hand holds it: at the edge that is nearest to its cook
+## Where a hand holds it, seen from it: at the edge that looks to its cook once it has come round. A ray looks for the wood there
 func grip_of(c: Cook, side: float) -> Transform3D:
-	var f := Basis(Vector3.UP, c.yaw)
-	var at := Vector3(c.place.x, 0, c.place.y) + f * Vector3(side * APART, 0, -BEFORE - 0.02)
-	at.y = c.stride.feet + float(Moves.ALL[station].holds)
-	var h := Grips.round_it(at, f.x, 0.022, (c.shoulder(side) + f * Vector3(side * 0.10, -0.10, 0.10) - at).normalized(), side)
-	return _wanted(c).affine_inverse() * h
+	var e := Transform3D(Basis(Vector3.UP, _turn), Vector3(-_aside(_turn), UP, -BEFORE - _deep(_turn)))      # its place, seen from its cook
+	var to_it := e.affine_inverse()
+	var world := global_transform * to_it
+	var space := kitchen.get_world_3d().direct_space_state
+	var high: float = Moves.ALL[station].holds + UP
+	var at := Vector3(side * APART, high, -BEFORE)
+	var best := INF
+	for lower: float in [0.0, 0.05, 0.10, 0.16, 0.24, 0.32]:
+		var from := Vector3(side * APART, high - lower, 0.05)
+		var q := PhysicsRayQueryParameters3D.create(world * from, world * (from + Vector3.FORWARD * (BEFORE + 0.55)), 1 | Item.LAYER)
+		var hit := space.intersect_ray(q)
+		if hit and (hit.collider is StaticBody3D or hit.collider.card.has("hangs")) and moves.which(Vector2(hit.position.x, hit.position.z), Moves.NEAR, station) == station:
+			var p: Vector3 = world.affine_inverse() * hit.position
+			if -p.z + lower * 0.5 < best:
+				best = -p.z + lower * 0.5
+				at = p
+	at.z += OFF
+	var inv := Transform3D(Basis(Vector3.UP, c.yaw), Vector3(c.place.x, 0, c.place.y)).affine_inverse()
+	return to_it * Grips.round_it(at, Vector3.RIGHT, 0.022, (inv * c.shoulder(side) + Vector3(side * 0.10, -0.10, 0.10) - at).normalized(), side)
 
 
 func settle() -> void:
@@ -103,8 +122,16 @@ func settle() -> void:
 		if _mark:
 			_mark.queue_free()
 			_mark = null
-		moves.put(station, _down if _said else moves.up[station].base)      # let go without a word, its cook has left the game: back it goes
+		moves.put(station, _down if _said else moves.up[station].base, _stood)      # let go without a word, its cook has left the game: back it goes
 		_lands()
+	super()
+
+
+## Let go: what stood on it stands on it, wherever the station goes now
+func empty_out() -> void:
+	_stood.clear()
+	for o in cargo:
+		_stood[o] = o.seat
 	super()
 
 
@@ -133,19 +160,19 @@ func _wanted(c: Cook) -> Transform3D:
 
 
 ## how far it reaches from its zero towards its cook when it is turned like this
-func _deep() -> float:
+func _deep(turned: float) -> float:
 	var most := 0.0
 	for e in moves.up[station].hull as PackedVector2Array:
-		most = maxf(most, (Basis(Vector3.UP, _turned) * Vector3(e.x, 0, e.y)).z)
+		most = maxf(most, (Basis(Vector3.UP, turned) * Vector3(e.x, 0, e.y)).z)
 	return most
 
 
 ## and where its middle is then, to the right
-func _aside() -> float:
+func _aside(turned: float) -> float:
 	var a := INF
 	var b := -INF
 	for e in moves.up[station].hull as PackedVector2Array:
-		var x := (Basis(Vector3.UP, _turned) * Vector3(e.x, 0, e.y)).x
+		var x := (Basis(Vector3.UP, turned) * Vector3(e.x, 0, e.y)).x
 		a = minf(a, x)
 		b = maxf(b, x)
 	return (a + b) * 0.5
@@ -159,11 +186,19 @@ func follow(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	_t += dt
 	var soon := 1.0 - exp(-9.0 * dt)
-	_turn += spin
-	spin = 0.0
+	if spin != 0.0:
+		_turn += spin
+		spin = 0.0
+		_still = 0.0
+	_still += dt
+	if _still > 0.22 and absf(_turn - _gripped) > 0.12:      # another side of it is before you now
+		_gripped = _turn
+		for h in c.hands:
+			if h.held == self:
+				kitchen.shift(h, grip_of(c, h.side), 0.22)
 	_turned = lerp_angle(_turned, _turn, soon)
-	_far = lerpf(_far, BEFORE + _deep(), soon)
-	_side = lerpf(_side, -_aside(), soon)
+	_far = lerpf(_far, BEFORE + _deep(_turned), soon)
+	_side = lerpf(_side, -_aside(_turned), soon)
 	_dir = wrapf(_dir + clampf(wrapf(c.yaw - _dir, -PI, PI) * (1.0 - exp(-14.0 * dt)), -4.0 * dt, 4.0 * dt), -PI, PI)      # heavy: it comes round after you
 	var to := _wanted(c)
 	_give_way(c, to, dt)
@@ -219,7 +254,9 @@ func _looks(to: Transform3D, dt: float) -> void:
 
 ## Where it would stand. Close to where it was in the beginning it goes right back there
 func on_ground(to: Transform3D) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, to.basis.get_euler().y), Vector3(to.origin.x, 0, to.origin.z))
+	var on := Transform3D(Basis(Vector3.UP, to.basis.get_euler().y), Vector3(to.origin.x, 0, to.origin.z))
+	var first := Moves.first(station)
+	return first if on.origin.distance_to(first.origin) < 0.22 and absf(wrapf(on.basis.get_euler().y - first.basis.get_euler().y, -PI, PI)) < 0.22 else on
 
 
 ## a friend carries it

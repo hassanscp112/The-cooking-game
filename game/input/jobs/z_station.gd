@@ -9,6 +9,7 @@ var _station := ""
 var _haul: Haul
 var _t := 0.0
 var _at := Vector3.ZERO
+var _see := Vector3.ZERO
 var _over := true
 var _from := Transform3D()
 
@@ -29,19 +30,24 @@ func fits_place(held: Item, hit: Dictionary) -> bool:
 	if held is Haul:
 		_haul = held
 		return true
-	if held or f.second() or hit.is_empty() or not hit.collider is StaticBody3D or not f._near(hit.position):
+	if held or f.second() or hit.is_empty() or not _of_a_station(hit.collider) or not f._near(hit.position):
 		return false
 	var m := Moves.at(f.cook.kitchen)
 	if m == null:
 		return false
 	var p: Vector3 = hit.position
-	_station = m.which(Vector2(p.x, p.z))
+	_station = m.which(Vector2(p.x, p.z), Moves.NEAR if p.y > 0.06 else 0.01)      # also the ground under it
 	if _station == "" or f._friend(FlatHands.ARM):
 		return false
 	var t := f.cook.kitchen.table_at(Vector2(p.x, p.z))
 	if t.spot and t.gap(Vector2(p.x, p.z)) == 0.0 and p.y > t.top - 0.02:      # on top of it is where one works
 		return false
 	return m.haul(_station).holders.is_empty()
+
+
+## the side of a table, or what never leaves its place, like the big pot
+func _of_a_station(what: Object) -> bool:
+	return what is StaticBody3D or what is Item and what.card.has("hangs") and not what is Haul
 
 
 func glass() -> String:
@@ -64,6 +70,7 @@ func begin(_on: Item, at: Vector3) -> void:
 	_t = 0.0
 	_at = at
 	_over = false
+	_see = f.cook.head + f.cook.gaze() * Vector3(0, 0, -0.5)
 	if f.hand().held is Haul:
 		_haul = f.hand().held
 		if _haul.fits != "":
@@ -75,12 +82,13 @@ func begin(_on: Item, at: Vector3) -> void:
 		_haul = Moves.at(f.cook.kitchen).haul(_station)
 
 
+## you stay as you are and look where you look: one lifts with straight arms
 func work_at() -> Vector3:
-	return _at
+	return _see
 
 
 func near() -> float:
-	return 1.35
+	return Vector2(_see.x - f.cook.place.x, _see.z - f.cook.place.y).length()
 
 
 func pace() -> float:

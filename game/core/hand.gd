@@ -396,7 +396,7 @@ func show_frame(dt: float, local: bool) -> void:
 			_gave = null
 	var goal := aim
 	if held:
-		if steers:
+		if steers or held.card.grips.is_empty():             # a station: its hands lie at its edge, see moves/haul.gd
 			goal = held.drawn() * grip
 		elif _bar.is_empty():
 			goal = _beside_it(dt, held.drawn())

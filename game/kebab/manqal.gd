@@ -150,8 +150,11 @@ func station_takes(station: String) -> Array:
 	return [butcher] if station == "block" else []
 
 
-func station_moved(station: String, _by: Transform3D) -> void:
+func station_moved(station: String, by: Transform3D) -> void:
 	if station == "manqal":
+		for i in _blocks.size():                             # moves/ has already moved these
+			var q := by * Vector3(_blocks[i].x, 0, _blocks[i].y)
+			_blocks[i] = Vector3(q.x, q.z, _blocks[i].z)
 		stand_at(Places.at("manqal"))
 	elif station == "block":
 		butcher.turn = butcher.table.turn + PI
@@ -296,6 +299,14 @@ func spot(hit: Dictionary) -> Vector3:
 	var p := to_local(hit.position)
 	var on: bool = hit.collider == _body or hit.collider is Skewer and slot_of(hit.collider.id) >= 0
 	return p if on or absf(p.x) < HALF.x and absf(p.z) < HALF.z and p.y > 0.02 and p.y < 0.3 else Vector3.INF
+
+
+## its outer walls and legs, below the rim: there an empty hand lifts all of it, see moves/
+func side(hit: Dictionary) -> bool:
+	if hit.is_empty() or hit.collider != _body:
+		return false
+	var p := to_local(hit.position)
+	return p.y < 0.0 or p.y < RIM - 0.045 and absf(hit.normal.y) < 0.5 and to_local(hit.position + hit.normal * 0.1).length() > p.length()
 
 
 static func slot_at(x: float) -> int:

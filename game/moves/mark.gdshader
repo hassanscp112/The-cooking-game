@@ -7,6 +7,11 @@ float rnd(vec2 p) {
 	return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 43758.5453);
 }
 
+void vertex() {
+	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);           // over whatever leaves and pebbles lie there, not through feet and legs
+	POSITION = PROJECTION_MATRIX * vec4(v.xyz * (1.0 - 0.09 / length(v.xyz)), 1.0);
+}
+
 void fragment() {
 	float r = rnd(UV * 90.0) * 0.6 + rnd(UV * 40.0 + 7.0) * 0.4;
 	ALBEDO = colour.rgb * (0.75 + 0.25 * r);
