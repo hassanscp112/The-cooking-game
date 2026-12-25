@@ -11,11 +11,16 @@ var out := ""
 
 
 var _trace: FileAccess
+var _film := false
+var _frames := 0
 var _mark := "-"
 
 
 func _process(dt: float) -> void:
 	_report()
+	if _film:
+		get_viewport().get_texture().get_image().save_jpg(out.path_join("f%05d.jpg" % _frames), 0.92)
+		_frames += 1
 	if _trace == null or main.kitchen.my_cook() == null:
 		return
 	var c := main.kitchen.my_cook()
@@ -224,6 +229,10 @@ func _do(c: String) -> void:
 			for o: Cook in main.kitchen.cooks.values():
 				t += " | %s %.2f %.2f air %.2f %s" % ["me" if o.local else "friend", o.place.x, o.place.y, o.air, o.hands[0].held.kind if o.hands[0].held else "-"]
 			print(t, " job ", f.job)
+		"things":                                           # everything on the tables, and where
+			for o in main.kitchen.items:
+				if not o.shelved:
+					print("THING %d %s %s" % [o.id, o.kind, o.global_position.snappedf(0.01)])
 		"sprint":
 			f.sprint = w[1] == "1"
 		"hop":
@@ -257,6 +266,45 @@ func _do(c: String) -> void:
 				await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(out.path_join(w[1] + ".png"))
 			RenderingServer.render_loop_enabled = false
+		"kebab":                                            # kebab N [S]: N skewers with meat, S seconds on the coals
+			var mq: Manqal = main.kitchen.get_node("Manqal")
+			for i in int(w[1]):
+				var sk: Skewer = main.kitchen.thing(Manqal.FIRST + Manqal.SKEWER + i)
+				if sk.meat.bare() or w.size() < 3:
+					sk.meat.made(Manqal.first_mix().take(Skewer.FULL), Skewer.FULL)
+			if w.size() > 2:
+				for n in int(float(w[2]) * 4.0):
+					if n % 32 == 31:
+						mq.turn(255, 1.0)
+						for o: Dictionary in mq.slots:
+							o.roll = o.goal
+						mq._hold_skewers(0.0)
+					mq.coals.step(0.1)
+					mq.coals.step(0.15)
+					mq._cook(0.25)
+		"coals":                                            # coals settled|full|empty: the manqal as after ten minutes, or filled but cold
+			var co: Coals = main.kitchen.get_node("Manqal").coals
+			if w[1] == "empty":
+				co.empty()
+			else:
+				co.settled()
+			if w[1] == "full":
+				for x in [co.hot, co.ash, co.wild]:
+					x.fill(0.0)
+		"grill":                                            # grill S TURN: the coals and the meat are S seconds further, turned every TURN seconds
+			var mq: Manqal = main.kitchen.get_node("Manqal")
+			for n in int(float(w[1]) * 4.0):
+				if w.size() > 2 and n % int(float(w[2]) * 4.0) == int(float(w[2]) * 4.0) - 1:
+					mq.turn(255, 1.0)
+					for o: Dictionary in mq.slots:
+						o.roll = o.goal
+					mq._hold_skewers(0.0)
+				mq.coals.step(0.1)
+				mq.coals.step(0.15)
+				mq._cook(0.25)
+		"film":                                             # film 1, film 0: every frame from here to there as jpg (run with --fixed-fps 24)
+			_film = w[1] == "1"
+			RenderingServer.render_loop_enabled = _film
 		"trace":                                            # trace FILE: writes down every frame from here on (hand, left hand, view), for tests/smooth.py
 			_trace = FileAccess.open(out.path_join(w[1]), FileAccess.WRITE)
 		"mark":
@@ -296,11 +344,20 @@ func _do(c: String) -> void:
 			(main.kitchen.get_node("Pantry") as Pantry).only(Array(w.slice(1)))
 		"bring":
 			(main.kitchen.get_node("Pantry") as Pantry).bring(Array(w.slice(1)))
+		"fill":                                             # fill NAME WHAT=ML ...: a hot soup of that in it, ~salt=GRAMS too
+			var soups: Liquids = main.kitchen.get_node("Liquids")
+			var what := {}
+			for q in w.slice(2):
+				what[q.get_slice("=", 0)] = float(q.get_slice("=", 1))
+			var b := Brew.new(what, 90.0)
+			soups.brews[thing(w[1]).id] = b
+			if soups.flows.has(thing(w[1]).id):
+				soups.flows[thing(w[1]).id].begin(b.colour())
 		"season":                                           # season NAME GRAMS: salt into it
 			(main.kitchen.get_node("Liquids") as Liquids).season(thing(w[1]), {"~salt": float(w[2])})
 		"faces":                                            # what the tasting spoon and the friends' hoods show, and what the pantry has
 			var tasting := Tasting.at(main.kitchen)
-			print("FACES %s spoon %s hoods %s pantry %s" % [w[1], tasting._spoons.values().map(func(x: Dictionary) -> String: return x.word if x.left > 0.0 else "-"),
+			print("FACES %s spoon %s hoods %s pantry %s" % [w[1], tasting._spoons.values().map(func(x: Dictionary) -> String: return x.word + ":" + "+".join(x.pictures) if x.left > 0.0 else "-"),
 				tasting._hoods.values().map(func(x: Dictionary) -> String: return x.face.shown if x.face.shown else "-"), ",".join((main.kitchen.get_node("Pantry") as Pantry)._here)])
 		"brew":                                             # brew NAME DEGREES KIND ML KIND ML ...: this is in it now
 			var what := {}

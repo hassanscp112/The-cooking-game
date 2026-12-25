@@ -1,0 +1,489 @@
+extends Node
+## Food in the frying pan: it falls in, lies still, slides, is thrown and caught, by mouse and by finger, and tips out.
+##   godot --headless --fixed-fps 60 res://tests/pan.tscn          also at 30
+##   godot --headless --fixed-fps 60 res://tests/pan.tscn -- _flick      only one of them
+
+var main := Main.new()
+var k: Kitchen
+var f: FlatHands
+var fry: Frying
+var pan: Item
+var t: Tumble
+var bad := 0
+var good := 0
+
+
+func _ready() -> void:
+	get_tree().root.add_child.call_deferred(main)
+	await wait(0.2)
+	k = main.kitchen
+	main.start()
+	f = k.flat
+	fry = k.get_node("Frying")
+	pan = InPan.pan(k)
+	t = fry.pans[pan.id]
+	await wait(0.8)
+	var only := OS.get_cmdline_user_args()
+	for c: Callable in [_falls_in, _flick, _hard, _one_big, _shake, _click_takes_it, _tips_out, _by_finger, _costs, _fries, _too_full, _sticks, _oil_stands, _pours, _told]:
+		if only and String(c.get_method()) not in only:
+			continue
+		await _fresh()
+		await c.call()
+	print("%d checks fine, %d wrong" % [good, bad])
+	get_tree().quit(1 if bad else 0)
+
+
+func _fresh() -> void:
+	f.grip = false
+	f.walk = Vector2.ZERO
+	await wait(0.3)
+	if f.hand().held:
+		k.release(f.hand())
+	k.tidy()
+	for it in k.items.duplicate():
+		if it is Food and it.root != it.id:
+			k.vanish(it)
+	k.my_cook().place = Vector2(0.30, -1.05)
+	k.my_cook().yaw = k.my_cook().table_yaw()
+	await wait(0.6)
+
+
+func wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+
+func check(what: String, ok: bool, more: Variant = "") -> void:
+	good += int(ok)
+	bad += int(not ok)
+	print("%s %s  %s" % ["fine  " if ok else "WRONG ", what, more])
+
+
+func look() -> void:
+	for i in 20:
+		f.look_to(pan.global_position + Vector3.UP * 0.02)
+		await get_tree().process_frame
+
+
+## the hand goes this far in heights of the picture, y away from you
+func move(way: Vector2, secs: float) -> void:
+	var s := 0.0
+	while s < secs:
+		var dt := get_process_delta_time()
+		f.drag += Vector2(way.x, -way.y) * dt / secs
+		s += dt
+		await get_tree().process_frame
+
+
+## presses, flicks, watches, and gives back how high everything flew: [highest, how many flew, how many fell beside, seconds until all was calm]
+func flick(far: float, secs: float) -> Dictionary:
+	await look()
+	var down := {}
+	for b in t.bits:
+		down[b.id] = b.side
+	var n := t.bits.size()
+	f.grip = true
+	await wait(0.35)
+	await move(Vector2(0, far), secs)
+	f.grip = false
+	var high := 0.0
+	var flew := {}
+	var s := 0.0
+	while s < 2.5 and (f.state == FlatHands.WORK or t.awake or s < 0.4):
+		if "trace" in OS.get_cmdline_user_args():
+			var j: HandJob = f._job
+			print("  %.3f state %d job %s js %s fast %.2f most %.2f y %.3f dip %.2f pv %.2f by %.3f bv %.2f air %.2f awake %s" % [s, f.state, f.job, j._state if j and "_state" in j else -1, j._fast if j and "_fast" in j else 0.0, j._most if j and "_most" in j else 0.0, pan.global_position.y - 1.062, j._dip if j and "_dip" in j else 0.0, t.speed.y, t.bits[0].at.origin.y - 1.062, t.bits[0].v.y, t.bits[0].air, t.awake])
+		for b in t.bits:
+			var y := b.at.origin.y - fry.coals.AT.y - PanCoals.TALL
+			high = maxf(high, y)
+			if b.air > 0.06:
+				flew[b.id] = true
+		s += get_process_delta_time()
+		await get_tree().process_frame
+	var turned := 0
+	for b in t.bits:
+		turned += int(down.get(b.id, b.side) != b.side)
+	return {high = high, flew = flew.size(), lost = n - t.bits.size(), secs = s, turned = turned, all = n}
+
+
+func deepest() -> float:
+	var worst := 0.0
+	for b in t.bits:
+		var l := t.now.affine_inverse() * b.at.origin
+		worst = maxf(worst, t.ground(Vector2(l.x, l.z).length()).x - l.y)
+	return worst
+
+
+## how far the worst corner of a slice comes out on the other side of the pan's wall, metres
+func through() -> float:
+	var worst := 0.0
+	for b in t.bits:
+		var o := k.thing(b.id) as Food
+		var at := t.now.affine_inverse() * o.global_transform
+		for q: Vector3 in o.lump.p:
+			var l := at * (q - o.mid)
+			var r := Vector2(l.x, l.z).length()
+			if r < t.brim.x:
+				if t.ground(r).x - l.y > 0.006 and "trace" in OS.get_cmdline_user_args():
+					print("  %d %s mm at %s, middle %s, half %s, axes %s %s, side %d under %s" % [b.id, o.kind, l * 1000, t.now.affine_inverse() * b.at.origin * 1000, b.half * 1000, b.at.basis.x, b.at.basis.y, b.side, b.under])
+				worst = maxf(worst, t.ground(r).x - l.y)
+			elif l.y < t.brim.y:                              # right through it
+				worst = maxf(worst, minf(t.brim.y - l.y, r - t.brim.x + 0.006))
+	return worst
+
+
+## how far a piece could still fall before its corners meet the iron or another piece, metres: the worst one
+func hovers() -> float:
+	var low := {}
+	var inv := t.now.affine_inverse()
+	var clouds := {}
+	for b in t.bits:
+		var o := k.thing(b.id) as Food
+		var at := inv * o.global_transform
+		var pts := PackedVector3Array()
+		var mid := at * (o.lump.middle - o.mid)
+		var skip := maxi(1, o.lump.p.size() / 14)
+		for i in range(0, o.lump.p.size(), skip):
+			var l := at * (o.lump.p[i] - o.mid)
+			pts.append(l)
+			pts.append(l.lerp(mid, 0.5))
+		clouds[b.id] = pts
+	var worst := 0.0
+	for a: int in clouds:
+		var gap := 1.0
+		for l: Vector3 in clouds[a]:
+			gap = minf(gap, l.y - t.ground(minf(Vector2(l.x, l.z).length(), t.brim.x)).x)
+		for o: int in clouds:
+			if o != a:
+				for l: Vector3 in clouds[a]:
+					for m: Vector3 in clouds[o]:
+						if absf(l.x - m.x) < 0.012 and absf(l.z - m.z) < 0.012 and l.y > m.y - 0.006:
+							gap = minf(gap, maxf(0.0, l.y - m.y))
+		worst = maxf(worst, gap)
+	return worst
+
+
+# ----------------------------------------------------------------
+
+func _falls_in() -> void:
+	var all := InPan.dinner(k)
+	await wait(2.5)
+	check("everything that falls in stays in", t.bits.size() == all.size(), "%d of %d" % [t.bits.size(), all.size()])
+	check("it comes to rest", not t.awake, InPan.lies(t))
+	check("nothing sinks through the iron", deepest() < 0.0005, deepest())
+	check("no slice sticks through the wall", through() < 0.0085, through())
+	var air := hovers()
+	check("nothing hangs in the air", air < 0.014, air)
+	check("the pan is no soup", not k.get_node("Liquids").wet(pan))
+
+
+func _flick() -> void:
+	var all := InPan.dinner(k)
+	await wait(2.0)
+	for go: Array in [[0.20, 0.12], [0.30, 0.12], [0.25, 0.08]]:
+		var r := await flick(go[0], go[1])
+		check("a flick throws it %s" % [go], r.high > 0.09 and r.high < 0.6 and r.flew > all.size() * 0.7, r)
+		check("and all of it lands in the pan", r.lost == 0, t.bits.size())
+		check("no slice sticks through the wall", through() < 0.0085, through())
+		var air := hovers()
+		check("nothing hangs in the air", air < 0.014, air)
+		check("a good part has turned over", r.turned > r.all * 0.3, r.turned)
+		check("the pan stands on its fire again", pan.holders.is_empty() and pan.global_position.distance_to(PanCoals.AT + Vector3.UP * PanCoals.TALL) < 0.01, pan.global_position)
+
+
+func _hard() -> void:
+	InPan.dinner(k)
+	await wait(2.0)
+	var r := await flick(0.8, 0.12)
+	check("a wild one goes high", r.high > 0.28, r)
+
+
+func _one_big() -> void:
+	var m := InPan.whole(k, "meat")[0]
+	var some := InPan.cut(k, m, 0.022)
+	var one: Array[Food] = [some[1]]
+	InPan.fill(k, one)
+	await wait(2.0)
+	var b: Tumble.Bit = t.bits[0]
+	var turns := 0
+	for i in 6:
+		var was := b.side
+		var r := await flick(0.24, 0.10)
+		turns += int(b.side != was)
+		print("   %s side %d to %d lies %s" % [r, was, b.side, InPan.lies(t)])
+	check("a slice of beef turns over when it is thrown", turns >= 5, "%d of 6" % turns)
+	check("and never leaves the pan", t.bits.size() == 1)
+
+
+func _shake() -> void:
+	InPan.dinner(k)
+	await wait(2.0)
+	await look()
+	var was := InPan.lies(t)
+	f.grip = true
+	await wait(0.3)
+	var most := 0.0
+	for i in 6:
+		await move(Vector2(0.22 if i % 2 else -0.22, 0), 0.18)
+		for b in t.bits:
+			most = maxf(most, b.at.origin.y - PanCoals.AT.y - PanCoals.TALL)
+	f.grip = false
+	await wait(0.8)
+	check("shaking slides it about, nothing flies", most < 0.12, most)
+	check("it lies otherwise than before", InPan.lies(t) != was)
+	check("nothing is lost", t.out.is_empty() and t.bits.size() > 8, t.bits.size())
+
+
+func _click_takes_it() -> void:
+	InPan.dinner(k)
+	await wait(2.0)
+	var n := t.bits.size()
+	await look()
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	for i in 30:
+		if "trace" in OS.get_cmdline_user_args():
+			print("  %d tilt %.2f at %s feel %.2f bits %d state %d speed %.2f spin %s" % [i, t.now.basis.y.angle_to(Vector3.UP), t.now.origin, t.feel, t.bits.size(), f.state, t.speed.length(), t.spin])
+		await get_tree().process_frame
+	check("a click takes the pan", f.hand().held == pan, f.state)
+	k.my_cook().yaw += 1.2
+	await wait(0.4)
+	f.walk = Vector2(-1, 0)
+	await wait(0.8)
+	f.walk = Vector2.ZERO
+	await wait(0.6)
+	check("nothing falls out on the way", t.bits.size() == n, "%d of %d" % [t.bits.size(), n])
+
+
+func _tips_out() -> void:
+	InPan.dinner(k)
+	await wait(2.0)
+	var n := t.bits.size()
+	await look()
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	await wait(0.5)
+	var bowl: Item = null
+	for it in k.items:
+		if it.kind == "bowl" and (bowl == null or it.global_position.distance_to(pan.global_position) < bowl.global_position.distance_to(pan.global_position)) and k.riders(it).is_empty():
+			bowl = it
+	k.my_cook().place = Vector2(bowl.global_position.x + 0.25, -1.05)
+	for i in 30:
+		f.look_to(bowl.global_position + Vector3.UP * 0.04)
+		await get_tree().process_frame
+	check("over a bowl it wants to pour", f.job == "pour", f.job)
+	if "trace" in OS.get_cmdline_user_args():
+		k.left.connect(func(o: Item, _p: Item, into: Item) -> void: print("  out %s by %s into %s v %s tilt %.2f" % [o.global_position - bowl.global_position, o.id, into.kind if into else "nothing", o.linear_velocity, t.now.basis.y.angle_to(Vector3.UP)]))
+	f.grip = true
+	await wait(0.4)
+	await move(Vector2(0, -0.6), 0.8)
+	await wait(1.6)
+	f.grip = false
+	await wait(0.8)
+	var got := k.riders(bowl).size()
+	check("the pan is empty", t.bits.is_empty(), t.bits.size())
+	check("most of it is in the bowl", got > n * 0.7, "%d of %d" % [got, n])
+
+
+func _finger(p: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.position = p
+	e.pressed = down
+	main.touch._unhandled_input(e)
+
+
+## a finger comes down on the pan, waits, and flicks up that far in heights of the glass
+func _by_finger() -> void:
+	InPan.dinner(k)
+	await wait(2.0)
+	main.hud.touch = true
+	main.hud.cooking(true)
+	for far: float in [0.18, 0.28]:
+		await look()
+		var n := t.bits.size()
+		var at := k.my_cook().camera.unproject_position(pan.global_position) / Vector2(main.view.view.size) * main.view.size
+		_finger(at, true)
+		await wait(0.3)
+		var s := 0.0
+		while s < 0.11:
+			var dt := minf(get_process_delta_time(), 0.11 - s)
+			var e := InputEventScreenDrag.new()
+			e.relative = Vector2(0, -far * main.view.size.y * dt / 0.11)
+			at += e.relative
+			e.position = at
+			main.touch._unhandled_input(e)
+			s += dt
+			await get_tree().process_frame
+		_finger(at, false)
+		var high := 0.0
+		s = 0.0
+		while s < 2.4:
+			for b in t.bits:
+				high = maxf(high, b.at.origin.y - PanCoals.AT.y - PanCoals.TALL)
+			s += get_process_delta_time()
+			await get_tree().process_frame
+		check("a finger that flicks %.2f throws it" % far, high > 0.12 and high < 0.6, high)
+		check("and it is caught", t.bits.size() >= n - 1, "%d of %d" % [t.bits.size(), n])
+	main.touch.used = false
+	main.hud.touch = false
+	f.by_finger = false
+
+
+## what one drawn frame costs on this machine, thousandths of a second. A weak phone needs six to ten times as long
+func _costs() -> void:
+	InPan.dinner(k, 3)
+	await wait(2.0)
+	var times: Array[float] = []
+	var over := pan.global_transform
+	for i in 150:
+		var at := over
+		at.origin.y += 0.02 * sin(i * 0.9)                    # shaken all the time, so nothing ever lies still
+		var from := Time.get_ticks_usec()
+		t.frame(at, 1.0 / 60.0)
+		times.append((Time.get_ticks_usec() - from) / 1000.0)
+	times.sort()
+	print("%d pieces in movement: usual %.2f ms, 95 of 100 under %.2f ms" % [t.bits.size(), times[75], times[142]])
+	await wait(2.5)
+	var from := Time.get_ticks_usec()
+	for i in 200:
+		t.frame(over, 1.0 / 60.0)
+	print("lying still: %.3f ms" % ((Time.get_ticks_usec() - from) / 200000.0))
+	check("cheap enough", times[75] < 2.0 and t.bits.size() > 20, times[75])
+
+
+# ---------------------------------------------------------------- heat, oil, browning
+
+func iron() -> Skillet:
+	return fry.irons[pan.id]
+
+
+func soups() -> Liquids:
+	return k.get_node("Liquids")
+
+
+func oil(ml: float) -> void:
+	soups().fill(pan, {oil = ml}, 20.0)
+	await wait(0.2)
+
+
+## two sides, each until it is brown
+func _fries() -> void:
+	iron().heat = 0.7
+	await oil(30.0)
+	var some := InPan.cut(k, InPan.whole(k, "meat")[0], 0.016).slice(1, 4)
+	InPan.fill(k, some)
+	await wait(1.5)
+	var s := 0.0
+	var b := t.bits[0]
+	for o in t.bits:
+		if not o.under:
+			b = o
+	var first := b.side
+	var bubbled: float = iron().fizz.map(func(z: Vector4) -> float: return z.w).max()
+	while fry.sears[b.id].brown[first] < 0.55 and s < 60.0:
+		s += 0.25
+		await wait(0.25)
+	check("a slice of beef is brown below in 10 to 35 s", s > 10.0 and s < 35.0, "%.1f s, heat %.2f, done %.2f" % [s, iron().heat, fry.sears[b.id].done])
+	check("and still raw on top", fry.sears[b.id].brown[(first + 3) % 6] < 0.12, fry.sears[b.id].brown)
+	check("the oil bubbles around it", bubbled > 0.4, "%.2f" % bubbled)
+	await flick(0.16, 0.10)
+	await wait(1.0)
+	var turned := t.bits.filter(func(o: Tumble.Bit) -> bool: return o.id == b.id)
+	check("a toss turns it over", turned and turned[0].side == (first + 3) % 6)
+	await wait(s)
+	var m := Morsels.at(k).of(k.thing(b.id))
+	check("then it is done or nearly", m.done > 0.6 and m.done < 1.4, "done %.2f brown %.2f black %.2f how %s oil %s" % [m.done, m.brown, m.black, m.how, m.soaked])
+	var d := Dish.of(k, pan)
+	check("whoever judges it sees fried beef", d.get("what", "") == "fried" and d.get("kinds", {}).has("beef"), [d.get("what"), d.get("kinds"), d.get("word"), d.get("right")])
+
+
+## a heap of wet food cools the iron and boils in its own water
+func _too_full() -> void:
+	iron().heat = 0.72
+	await oil(15.0)
+	InPan.fill(k, InPan.cut(k, InPan.whole(k, "mushroom")[0], 0.010))
+	await wait(9.0)
+	var few := iron().heat
+	var n := t.bits.size()
+	await _fresh()
+	iron().heat = 0.72
+	await oil(15.0)
+	var all: Array[Food] = []
+	for o in InPan.whole(k, "onion") + InPan.whole(k, "mushroom"):
+		all += InPan.cut(k, o, 0.011, 1)
+	InPan.fill(k, all)
+	await wait(9.0)
+	check("a few pieces leave the iron hot, a heap doesn't", few > 0.55 and iron().heat < few - 0.12, "%d: %.2f   %d: %.2f, %.1f ml of juice" % [n, few, t.bits.size(), iron().heat, iron().juice])
+
+
+## dry iron holds it, fat lets it go
+func _sticks() -> void:
+	iron().heat = 0.6
+	iron().greased = 0.0
+	var some := InPan.cut(k, InPan.whole(k, "potato")[0] if InPan.whole(k, "potato") else InPan.whole(k, "mushroom")[0], 0.012)
+	InPan.fill(k, some)
+	await wait(6.0)
+	var held := t.bits.filter(func(b: Tumble.Bit) -> bool: return b.glued).size()
+	check("without fat it sticks", held >= 2, "%d of %d" % [held, t.bits.size()])
+	var r := await flick(0.12, 0.12)
+	check("a soft toss leaves what sticks fast", r.flew < r.all, "%d of %d flew" % [r.flew, r.all])
+	r = await flick(0.42, 0.08)
+	check("a hard one tears it off, and its crust stays on the iron", iron().crusts.size() >= 1, "%d flew, %d crusts" % [r.flew, iron().crusts.size()])
+	await _fresh()
+	iron().heat = 0.6
+	await oil(20.0)
+	InPan.fill(k, InPan.cut(k, InPan.whole(k, "mushroom")[0], 0.012))
+	await wait(6.0)
+	check("in fat nothing sticks", t.bits.all(func(b: Tumble.Bit) -> bool: return not b.glued))
+
+
+## as much stands in it as was poured in, level and tipped
+func _oil_stands() -> void:
+	for ml: float in [8.0, 40.0, 380.0]:
+		k.tidy()
+		await wait(0.2)
+		soups().brews[pan.id] = Brew.new({oil = ml})
+		await wait(0.5)
+		var p := iron().pool
+		var had := 0.0
+		for i in p._at.size():
+			had += maxf(0.0, p.high - (p.up.x * p._at[i].x + p.up.z * p._at[i].z) / p.up.y - p._at[i].y) * p._area[i] * 1e6
+		check("%.0f ml of oil stand in the pan" % ml, absf(had - ml) < 1.0 + ml * 0.03, "%.1f ml, %.1f mm deep in the middle" % [had, p.depth(0, 0) * 1000.0])
+
+
+## the cruet pours into it, and tipped over a bowl it runs out again
+func _pours() -> void:
+	var cruet: Item = null
+	for it in k.items:
+		if it.kind == "oil_cruet":
+			cruet = it
+	check("the oil cruet is full", cruet != null and soups().brews[cruet.id].parts.get("oil", 0.0) > 300.0, soups().brews[cruet.id].parts if cruet else "none")
+	if cruet == null:
+		return
+	k.grab(f.hand(), cruet, Grips.best(cruet.card, 1.0, Vector3(0.07, 0.09, 0), Vector3(0, 0, 1)))
+	await wait(0.3)
+	await look()
+	f.grip = true
+	await wait(0.4)
+	await move(Vector2(0, -0.40), 0.4)
+	await wait(1.2)
+	var got := iron().fat()
+	await move(Vector2(0, 0.40), 0.3)
+	await wait(0.3)
+	f.grip = false
+	await wait(1.0)
+	check("pouring from the cruet fills the pan", got > 15.0, "%.0f ml" % iron().fat())
+
+
+## what the host knows, all know
+func _told() -> void:
+	iron().heat = 0.7
+	await oil(30.0)
+	InPan.dinner(k, 0.0)
+	await wait(3.0)
+	var w: Dictionary = fry.pack()
+	check("a friend who comes later gets the iron, the browning and the places", w.irons.size() == 1 and w.sears.size() == t.bits.size() and w.lies[pan.id].size() == t.bits.size() * 23)
+	fry.unpack(w)
+	await wait(0.5)
+	check("and it is the same", absf(iron().heat - w.irons[pan.id][0]) < 0.1 and t.bits.size() * 23 == w.lies[pan.id].size())

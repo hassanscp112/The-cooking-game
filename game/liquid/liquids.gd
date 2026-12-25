@@ -660,6 +660,9 @@ func top_of(v: Item) -> Surface:
 func _vessel(v: Item, dt: float, hot: Array) -> void:
 	var b: Brew = brews[v.id]
 	var h := Hollow.of(v)
+	if v.card.has("pool"):                                   # a frying pan: only a film in it, and whoever owns it heats and draws it
+		_overflow(v, b, h, dt)
+		return
 	_warm(v, b, dt)
 	var ml := b.amount()
 	if ml < 0.5 and not streams.has(v.id):

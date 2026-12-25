@@ -30,10 +30,10 @@ const MORNING := ["carrot", "onion", "mushroom", "meat", "salt", "spoon"]      #
 ##      salt = {thing = "salt_cellar", at = Vector3(0.1, -0.58, 0)}}    or on the counter
 ## `floor`: how high it stands, the counter if there is nothing
 const CRATES := [
-	["carrot", Vector3(1.02, -0.46, 4), [[-0.035, 0.108, -0.010, 0, 14, 0], [0.050, 0.110, 0.006, 0, 172, 0]]],
-	["onion", Vector3(1.385, -0.44, -5), [[-0.046, 0.098, -0.012, 14, 30, 8], [0.058, 0.100, 0.016, -10, 160, -12]]],
-	["mushroom", Vector3(1.00, -0.145, -3), [[-0.056, 0.082, -0.020, 24, 20, 10], [0.030, 0.086, 0.030, -18, 150, 14]]],
-	["meat", Vector3(1.375, -0.125, 6), [[0.004, 0.106, 0.004, 0, 74, 0]]],
+	["carrot", Vector3(1.02, -0.085, 4), [[-0.035, 0.108, -0.010, 0, 14, 0], [0.050, 0.110, 0.006, 0, 172, 0]]],
+	["onion", Vector3(1.385, -0.070, -5), [[-0.046, 0.098, -0.012, 14, 30, 8], [0.058, 0.100, 0.016, -10, 160, -12]]],
+	["mushroom", Vector3(1.00, 0.230, -3), [[-0.056, 0.082, -0.020, 24, 20, 10], [0.030, 0.086, 0.030, -18, 150, 14]]],
+	["meat", Vector3(1.375, 0.245, 6), [[0.004, 0.106, 0.004, 0, 74, 0]]],
 ]
 ## the heap under them: rows in x, rows in z, first height, how far they are apart, how much each is turned about at random
 const HEAPS := {
@@ -102,10 +102,15 @@ static func lines() -> Dictionary:
 ## a place on the rack: column 0 to 4 from the left, as you stand between it and the cart, step 0 to 2. In between is fine too
 static func on_rack(place: Vector2, turn := 0.0) -> Transform3D:
 	var t := Table.on(SPOT)
-	var q := t.out(Vector2((2.0 - place.x) * APART, -t.half.y + STEP.x * (place.y + 0.5)))
-	var out := Transform3D(Basis(Vector3.UP, t.turn + deg_to_rad(turn)), Vector3(q.x, t.top + STEP.y * place.y, q.y))
+	var out := rack(t) * Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3((2.0 - place.x) * APART, STEP.y * place.y, -t.half.y + STEP.x * (place.y + 0.5)))
 	t.free()
 	return out
+
+
+## where the rack stands on its table: middle of the top. Its lowest step (-z) is towards the cart, whichever end the table is at
+static func rack(t: Table) -> Transform3D:
+	var front := Vector2(-sin(t.turn), -cos(t.turn))
+	return Transform3D(Basis(Vector3.UP, t.turn + (PI if front.dot(t.at) > 0.0 else 0.0)), Vector3(t.at.x, t.top, t.at.y))
 
 
 func _ready() -> void:
@@ -403,7 +408,7 @@ func _build_rack() -> void:
 	_rack = StaticBody3D.new()
 	(_rack as StaticBody3D).collision_layer = 1
 	(_rack as StaticBody3D).collision_mask = 0
-	_rack.transform = Transform3D(Basis(Vector3.UP, t.turn), Vector3(t.at.x, t.top, t.at.y))
+	_rack.transform = rack(t)
 	add_child(_rack)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

@@ -12,6 +12,7 @@ var on := true
 var _players: Array[AudioStreamPlayer3D] = []
 var _next := 0
 var _kept := {}                  # name -> its takes
+var _learned := {}
 var _last := {}
 var _going := {}                 # key -> {p, want, now, fresh}
 var _world: Node
@@ -25,13 +26,17 @@ func _ready() -> void:
 		AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Around"), Settings.loud(Settings.now.forest)))
 	for i in 14:
 		_players.append(_player())
-	_keep(DIR)                                               # all of them now, so that none makes the picture stop later
+	learn(DIR)                                               # all of them now, so that none makes the picture stop later
 	for part in Plugs.all():
 		if part.get("sounds"):
-			_keep(part.sounds)
+			learn(part.sounds)
 
 
-func _keep(dir: String) -> void:
+## the sounds in one more folder, for a piece of the kitchen that brings its own
+func learn(dir: String) -> void:
+	if _learned.has(dir):
+		return
+	_learned[dir] = true
 	for f in ResourceLoader.list_directory(dir):
 		if f.ends_with(".ogg"):
 			var cut := f.get_basename().rsplit("_", true, 1)

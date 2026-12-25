@@ -194,10 +194,16 @@ func frame(dt: float) -> void:
 					_go(CARRY)
 		WORK:
 			var goal := _job.frame(dt, drag)
-			if h.held:
-				_carry(dt, goal, 0.28)
+			var pace := _job.pace()
+			if h.held and pace <= 0.0:                         # exactly there
+				if h.held != _r_held:                            # it has just been taken: from now on this stands for it
+					_r_held = h.held
+				_r.set_to(cook.global_frame().affine_inverse() * goal)
+				_place_hands(goal)
+			elif h.held:
+				_carry(dt, goal, pace)
 			else:                                            # an empty hand goes there itself
-				_r.follow(cook.global_frame().affine_inverse() * goal, 0.28, dt)
+				_r.follow(cook.global_frame().affine_inverse() * goal, pace, dt)
 				h.aim = cook.global_frame() * _r.x
 			if up and not _ending:
 				_ending = true
@@ -208,7 +214,10 @@ func frame(dt: float) -> void:
 			if _ending and (walked or not _job.busy()):
 				if not walked:
 					_was = false                                 # pressed again in the meantime: that counts now
+				var want := _job.grabs() if h.held == null and not walked else null
 				_go(CARRY if h.held else FREE)
+				if want:
+					_start_take(want)
 	_match_grip()
 	_left_hand(dt)
 	_light(over if hover and not working() and state != TAKING and over != h.held else null)
@@ -228,7 +237,13 @@ func _light(it: Item) -> void:
 		return
 	if is_instance_valid(_lit):
 		_lit.skin.material_overlay = null
+		if _lit is Food:
+			_lit.light(false)
 	_lit = it
+	if it is Food:                                          # food lights up by itself: its chips are where only its own shader knows
+		if it.ops.is_empty():
+			it.light(true)
+		return
 	if it and not it.card.has("hangs"):                      # a big pot right before your eyes would only look green
 		it.skin.material_overlay = Paint.aimed(it.skin)
 
@@ -1133,6 +1148,10 @@ func _left_hand(dt: float) -> void:
 	var goal := cook.rest_place(1)
 	var does := "rest"
 	var led: Variant = _job.left(dt) if state == WORK else null
+	var within := -1.0
+	if led is Array:
+		within = maxf(float(led[1]), dt)
+		led = led[0]
 	if led != null:
 		does = "work"
 		goal = led
@@ -1159,7 +1178,9 @@ func _left_hand(dt: float) -> void:
 	if does != _l_does:
 		_l_does = does
 		_l.turn_to()
-	if does == "take":
+	if within > 0.0:
+		_l.reach(f.affine_inverse() * goal, within, dt)
+	elif does == "take":
 		_l.reach(f.affine_inverse() * goal, _long - _t + dt, dt)
 	else:
 		_l.follow(f.affine_inverse() * goal, 0.28 if does == "work" else 0.60, dt)
