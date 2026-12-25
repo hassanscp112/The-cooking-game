@@ -176,8 +176,8 @@ void fragment() {
 		vec3 crumb = floor(place * 900.0);
 		float much = dust.a * smoothstep(-0.45, 0.55, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
 		float one = fract(sin(dot(crumb, vec3(12.989, 78.233, 37.719))) * 43758.55);
-		float heap = 0.5 + 0.5 * sin(place.x * 410.0 + 2.0 * sin(place.z * 370.0)) * sin(place.y * 390.0 + place.z * 330.0);
-		float there = step(one * 0.75 + heap * 0.35, much * 1.12);
+		float mound_ = 0.5 + 0.5 * sin(place.x * 410.0 + 2.0 * sin(place.z * 370.0)) * sin(place.y * 390.0 + place.z * 330.0);
+		float there = step(one * 0.75 + mound_ * 0.35, much * 1.12);
 		c = mix(c, dust.rgb * (0.65 + 0.6 * fract(one * 7.7)), there * 0.92);
 		shine *= 1.0 - 0.8 * there;
 	}
