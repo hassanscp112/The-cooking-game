@@ -5,6 +5,7 @@ extends Node3D
 const MODEL := "res://evening/art/evening.glb"
 const DOTS := Vector2i(256, 180)
 const STAYS := 4.5                                           # seconds a new answer shows itself
+const GIFT := -10                                            # what they brought has numbers too: -10, -11
 const AWAY := 1.5                                            # and a slip that is done with flies in the wind
 
 var kitchen: Kitchen
@@ -187,6 +188,15 @@ func _look() -> int:
 	if best >= 0:
 		return best
 	least = 0.34
+	for i in evening.gifts.slots.size():                     # or at what somebody brought: the note on it
+		if evening.gifts.slots[i].get("how", "") == "waits" and evening.gifts.left(i) > 0:
+			var m := evening.gifts.middle(i)
+			var far := (m - a).dot(d)
+			if far > 0.2 and far < 4.6 and (m - a - d * far).length() < least:
+				least = (m - a - d * far).length()
+				best = GIFT - i
+	if best != -1:
+		return best
 	for n: int in evening.slips:
 		var t := evening.traveler(n)
 		if t == null or not has(n):
@@ -197,7 +207,7 @@ func _look() -> int:
 		if off < least:
 			least = off
 			best = n
-	if best < 0:
+	if best == -1:
 		for n: int in _news:
 			if best < 0 or _news[n] > _news[best]:
 				best = n
@@ -205,10 +215,10 @@ func _look() -> int:
 
 
 func _show(dt: float) -> void:
-	if reading >= 0 and _last != reading and _in < 0.25:
+	if reading != -1 and _last != reading and _in < 0.25:
 		_last = reading
 		_tilt = randf_range(-0.035, 0.035)
-	var want := 1.0 if reading >= 0 and reading == _last else 0.0
+	var want := 1.0 if reading != -1 and reading == _last else 0.0
 	_in = move_toward(_in, want, dt / (0.16 if want > 0.0 else 0.11))
 	if _in > 0.0 and card.get_parent() == null and kitchen.view and kitchen.view.get_parent():
 		var over := kitchen.view.get_parent()                # over the picture and under the menus, at full size like all words
@@ -218,6 +228,9 @@ func _show(dt: float) -> void:
 	if not card.visible:
 		return
 	var s: Dictionary = evening.slips.get(_last, {})
+	if _last <= GIFT:
+		s = evening.gifts.slots[GIFT - _last]
+		s = {by = s.by, say = Worth.gift(s.id).get("say", "")} if s else {}
 	if s:
 		card.put(s.by, s.say, s.get("line", ""), _slips.get(_last, {}).get("part", 1.0))
 	var room := card.get_viewport_rect().size
@@ -226,4 +239,5 @@ func _show(dt: float) -> void:
 	card.pivot_offset = card.size * 0.5
 	var e := 1.0 - pow(1.0 - _in, 3.0)
 	card.rotation = _tilt + (1.0 - e) * 0.10
-	card.position = Vector2((room.x - card.size.x) * 0.5, lerpf(-card.size.y * 1.15, room.y * 0.025, e))
+	var aside := _last <= GIFT                               # the price and the bowl are in the middle then
+	card.position = Vector2((room.x - card.size.x) * (0.14 if aside else 0.5), lerpf(-card.size.y * 1.15, room.y * (0.06 if aside else 0.025), e))

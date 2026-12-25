@@ -13,7 +13,8 @@ signal paid(coins: int)                                           # they are in 
 const SPOTS := [-0.05, 0.30, -0.40, 0.65, -0.75]                  # where slips stand on the counter, the best place first
 const SLIP_Z := 0.62
 const BESIDE := 0.34                                              # a bowl this near to a slip is meant for whoever wrote it
-const JAR := Vector3(-0.97, Kitchen.TOP, 0.59)
+const JAR := Vector3(-0.97, Kitchen.TOP, 0.59)                     # where it stands at first, and comes back to when it falls
+const JAR_ID := 39600
 const AFTER := {tea = "And now a glass of tea.", food = "And now something to eat."}
 const OFTEN := 120.0                                              # seconds from one save to the next
 const NOT_BY_THEMSELVES := ["free", "leaving", "away"]
@@ -28,6 +29,8 @@ var last := ""                                                    # what the doo
 var recent: Array[String] = []                                    # wishes somebody had not long ago
 var papers := Papers.new()
 var purse := Purse.new()
+var gifts := Gifts.new()
+var cozy := Cozy.new()
 var _due := PackedFloat32Array()                                  # the hours at which somebody still comes today
 var _due_for := [-1, 0]                                           # day and cooks this was made for
 var _seen := {}                                                   # travelers whose words we listen to
@@ -42,10 +45,20 @@ func _ready() -> void:
 	_remember_fresh.call_deferred()
 	papers.kitchen = kitchen
 	papers.evening = self
+	papers.name = "Papers"
 	add_child(papers)
 	purse.kitchen = kitchen
-	purse.at = JAR
+	purse.jar = kitchen.make("jar", JAR_ID, Transform3D(Basis(Vector3.UP, 0.30), JAR))      # its tag towards the middle, where the cooks are
+	purse.name = "Purse"
 	add_child(purse)
+	gifts.kitchen = kitchen
+	gifts.evening = self
+	gifts.name = "Gifts"
+	add_child(gifts)
+	cozy.kitchen = kitchen
+	cozy.evening = self
+	cozy.name = "Cozy"
+	add_child(cozy)
 	var day := kitchen.get_node_or_null("Day")
 	if day:
 		day.dawned.connect(_on_dawn)
@@ -144,7 +157,11 @@ func _arrivals(g: Guests) -> void:
 		here += int(t.state not in NOT_BY_THEMSELVES)
 	if here < Worth.cooks(kitchen.cooks.size(), Worth.AT_ONCE) and g.free_seat() >= 0 and _free_spot() >= 0:
 		_due.remove_at(0)
-		g.call_one()
+		var place := gifts.room()                            # and maybe it brings something. The first one only wants to eat
+		var id := gifts.next_one() if place >= 0 and (today.meals > 0 or Day.number > 1) else ""
+		var n := g.call_one(Gifts.way(place)) if id else g.call_one()
+		if id and n >= 0:
+			gifts.bring(place, id, n)
 
 
 # ------------------------------------------------------------ what they wish for
@@ -152,6 +169,11 @@ func _arrivals(g: Guests) -> void:
 ## what can be cooked here, and out of what
 func can() -> Dictionary:
 	var makes := ["soup"]
+	for one: Dictionary in Worth.gifts():
+		if one.has("makes") and one.get("parts", []).all(func(t: String) -> bool: return kitchen.has_node(t)):
+			for m: String in one.makes:
+				if m not in makes:
+					makes.append(m)
 	for p in Plugs.all():
 		if p.get("makes") and kitchen.get_node_or_null(str(p.get("title"))):
 			for m: String in p.makes:
@@ -160,8 +182,9 @@ func can() -> Dictionary:
 	var foods := {}
 	var pantry := kitchen.get_node_or_null("Pantry")
 	if pantry:
-		for c: Pantry.Crate in pantry.crates:
-			foods[Larder.SAME.get(c.kind, c.kind)] = true
+		for kind: String in Pantry.lines():
+			if pantry.has(kind):
+				foods[Larder.SAME.get(kind, kind)] = true
 	for it in kitchen.items:
 		if Foods.has(it.kind) or Larder.SAME.has(it.kind):
 			foods[Larder.SAME.get(it.kind, it.kind)] = true
@@ -323,7 +346,7 @@ func coins_place(n: int) -> Vector3:
 	var least := INF
 	for o: Vector2 in [Vector2(0.17, 0.02), Vector2(-0.17, 0.02), Vector2(0.14, -0.13), Vector2(-0.14, -0.13), Vector2(0.27, 0.0), Vector2(-0.27, 0.0)]:
 		var p := Vector3(clampf(x + o.x, -1.5, 1.5), Kitchen.TOP, 0.47 + o.y)
-		var cost := o.length() + (3.0 if Vector2(p.x - JAR.x, p.z - JAR.z).length() < 0.17 else 0.0)
+		var cost := o.length()
 		for it in kitchen.items:
 			var q := it.global_position
 			if q.y > 0.9 and it.holders.is_empty() and Vector2(q.x - p.x, q.z - p.z).length() < 0.055 + it.wide():
@@ -418,12 +441,14 @@ func begin() -> void:
 	_due_for = [-1, 0]
 	_save_in = OFTEN
 	var w := Saved.read()
-	if w.get("game", "") == Saved.game() and w.get("whole", {}):
+	var c: Dictionary = w.get("cart", {})
+	var same: bool = w.get("game", "") == Saved.game() and w.get("whole", {})
+	if same:
 		_become(w.whole)
 	else:
 		_become(_fresh)
 		_send_home()
-	var c: Dictionary = w.get("cart", {})
+	gifts.begin(c.get("gifts", {}), same)
 	coins = c.get("coins", 0) + (0 if purse.heaps else c.get("lying", 0))
 	today = c.get("today", {meals = 0, coins = 0}).duplicate()
 	last = c.get("last", "")
@@ -464,7 +489,7 @@ func _send_home() -> void:
 
 
 func to_keep() -> Dictionary:
-	var c := {day = _clock[1], hour = _clock[0], coins = coins, today = today.duplicate(), last = last, recent = Array(recent), parts = {}}
+	var c := {day = _clock[1], hour = _clock[0], coins = coins, today = today.duplicate(), last = last, recent = Array(recent.duplicate()), gifts = gifts.keep(), parts = {}}
 	for id: int in purse.heaps:                              # with another version of the game the table is a new one: these are in the jar then
 		c.lying = c.get("lying", 0) + purse.heaps[id][1]
 	for p in kitchen.parts:
@@ -486,6 +511,7 @@ func stop() -> void:
 	on = false
 	_send_home()
 	purse.clear()
+	gifts.clear()
 
 
 func _notification(what: int) -> void:
@@ -502,7 +528,7 @@ func pack() -> Dictionary:
 		var s: Dictionary = slips[n]
 		var here: Dictionary = _seen.get(n, {})
 		out.append([n, s.say, s.by, s.spot, s.get("line", ""), s.get("pays", 0), s.get("face", ""), s.get("eats", ""), here.get("slip", false), here.has("said"), here.get("coins", false), s.get("dish", 0), here.get("back", INF)])
-	return {slips = out, heaps = purse.heaps.duplicate(true), coins = coins, today = today.duplicate(), taken = _taken.keys()}
+	return {slips = out, heaps = purse.heaps.duplicate(true), coins = coins, today = today.duplicate(), taken = _taken.keys(), gifts = gifts.pack()}
 
 
 func unpack(w: Dictionary) -> void:
@@ -525,6 +551,7 @@ func unpack(w: Dictionary) -> void:
 		if s[7]:
 			_verdict(s[0], s[4], s[5], s[6], s[7])
 	today = w.today                                          # the answers above have been counted already
+	gifts.unpack(w.gifts)
 	_after.call_deferred(w.slips)                            # the travelers are there after all pieces are unpacked
 
 

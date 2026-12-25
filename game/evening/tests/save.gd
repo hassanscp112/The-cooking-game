@@ -6,7 +6,7 @@ extends "res://evening/tests/cart.gd"
 func tests() -> Array[Callable]:
 	super()
 	Saved.dir = "user://test_%d/" % OS.get_process_id()
-	return [_nothing_yet, _go_on, _another_version, _a_broken_file, _a_new_cart, _on_a_friends_table, _clean_up]
+	return [_nothing_yet, _go_on, _another_version, _a_broken_file, _a_new_cart, _the_old_one_again, _on_a_friends_table, _clean_up]
 
 
 func start_again() -> void:
@@ -55,7 +55,7 @@ func _go_on() -> void:
 	print("       whole() %.1f ms, writing %.1f ms, %d bytes" % [(t1 - t0) / 1000.0, (Time.get_ticks_usec() - t1) / 1000.0, FileAccess.get_file_as_bytes(Saved.dir + Saved.NAME).size()])
 	main.to_front()
 	await wait(0.3)
-	check("it is saved when one stops", Saved.about() == {day = 4, coins = 128}, Saved.about())
+	check("it is saved when one stops", Saved.about() == {day = 4, coins = 128, everything = true}, Saved.about())
 	check("nobody sits there any more", g.who.is_empty() and e.papers._slips.values().all(func(s: Dictionary) -> bool: return s.away > 0.0) and not e.open)
 	e.coins = 3
 	l.brews[pot.id].parts = {water = 100.0}
@@ -115,7 +115,22 @@ func _a_new_cart() -> void:
 	Saved.start_new()
 	check("the old one is laid aside", not Saved.there() and DirAccess.get_files_at(Saved.dir + Saved.ASIDE).size() >= 1, DirAccess.get_files_at(Saved.dir + Saved.ASIDE))
 	await start_again()
+	var old := Saved.old()
+	check("and can be found there", old.size() >= 1 and old[0].coins == 50, old)
 	check("a new one begins at nothing", e.coins == 0 and Day.number == 1 and absf(Day.hour - Day.FIRST) < 0.1 and e.last == "", [e.coins, Day.number, Day.hour])
+
+
+func _the_old_one_again() -> void:
+	e.coins = 11
+	e.open = true
+	main.to_front()
+	await wait(0.2)
+	var before := Saved.old().size()
+	check("the old one comes back", Saved.take_back(Saved.old()[0].file) and Saved.about().coins == 50, Saved.about())
+	check("and today's is laid aside instead", Saved.old().size() == before and Saved.old()[0].coins == 11, Saved.old())
+	check("nothing happens with a file that isn't there", not Saved.take_back("nope.save") and Saved.about().coins == 50)
+	await start_again()
+	check("it goes on", e.coins == 50 and Day.number == 1, [e.coins, Day.number])
 
 
 ## who only helps never writes over their own cart
@@ -127,7 +142,7 @@ func _on_a_friends_table() -> void:
 	k.my_id = 1
 	e.coins = 999
 	e.stop()
-	check("a friend's coins are not mine", Saved.about() == {day = 1, coins = 7}, Saved.about())
+	check("a friend's coins are not mine", Saved.about() == {day = 1, coins = 7, everything = true}, Saved.about())
 
 
 func _clean_up() -> void:

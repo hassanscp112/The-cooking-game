@@ -25,7 +25,7 @@ func fits_place(held: Item, hit: Dictionary) -> bool:
 	if _e == null or not f._near(hit.position):
 		return false
 	_id = _e.purse.near(hit.position)
-	return _id >= 0
+	return _id >= 0 and _e.purse.by(hit.position)
 
 
 func begin(_on: Item, at: Vector3) -> void:

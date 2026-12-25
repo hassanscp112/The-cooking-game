@@ -43,13 +43,14 @@ func _all(what: Callable, args: Array) -> void:
 
 # ------------------------------------------------------------ what the host decides
 
-func call_one() -> int:
+## `past`: where it walks by before it goes to its seat, because it has something to set down there (evening/gifts.gd)
+func call_one(past := PackedVector3Array()) -> int:
 	var seat := free_seat()
 	if seat < 0:
 		return -1
 	var n := _next
 	_next += 1
-	_all(_come, [n, seat, next_kind if next_kind else _somebody()])
+	_all(_come, [n, seat, next_kind if next_kind else _somebody(), past])
 	return n
 
 
@@ -192,8 +193,11 @@ func _hand_over(n: int) -> bool:
 # ------------------------------------------------------------ what everybody plays
 
 @rpc("authority", "reliable")
-func _come(n: int, seat: int, kind: String) -> void:
-	_new(n, seat, kind).arrive(Paths.way_in().slice(1))
+func _come(n: int, seat: int, kind: String, past := PackedVector3Array()) -> void:
+	var way := Paths.way_in().slice(1)
+	if past:
+		way = way.slice(0, -2) + Array(past)
+	_new(n, seat, kind).arrive(way)
 
 
 func _new(n: int, seat: int, kind: String) -> Traveler:

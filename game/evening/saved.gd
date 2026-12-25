@@ -2,16 +2,20 @@ class_name Saved
 ## The save of one cart, on the device that opened it. Friends who help see it all, but it stays here.
 ##   Saved.there()       is there a cart to go on with?          Saved.about()   {day = 4, coins = 128}, for a menu
 ##   Saved.go_on()       right before the kitchen opens. Without any call it goes on too, or begins a new one if there is none
-##   Saved.start_new()   the same, but the old one is laid aside, never thrown away, and a new one begins
+##   Saved.start_new(everything)   the same, but the old one is laid aside, never thrown away, and a new one begins. true: every way of
+##                       cooking is there from the start, to try things out. false: only soup, and travelers bring the rest
+##   Saved.old()         the carts that were laid aside, newest first: [{file, day, coins, everything}]
+##   Saved.take_back(file)   that one goes on, and today's is laid aside
 ## Written every morning, now and then, and when one stops, see evening.gd.
 ##
 ## Two halves: `cart` is what has to last (day, coins, what was bought, the notebook) and works with every version of the game.
 ## `whole` is the table exactly as it was, soup in the pot and travelers by the fire; it only counts for the same version.
 
-const V := 1
+const V := 2
 static var dir := "user://"
 const NAME := "cart.save"
 const ASIDE := "old_carts"
+static var everything := true                                # what the next new cart is like, see start_new()
 
 
 static func game() -> String:
@@ -24,7 +28,11 @@ static func there() -> bool:
 
 static func about() -> Dictionary:
 	var c: Dictionary = read().get("cart", {})
-	return {} if c.is_empty() else {day = c.get("day", 1), coins = c.get("coins", 0)}
+	return _in_short(c)
+
+
+static func _in_short(c: Dictionary) -> Dictionary:
+	return {} if c.is_empty() else {day = c.get("day", 1), coins = c.get("coins", 0), everything = c.get("gifts", {}).get("everything", true)}
 
 
 static func go_on() -> void:
@@ -74,12 +82,45 @@ static func write(w: Dictionary) -> bool:
 	return DirAccess.rename_absolute(dir + NAME + ".new", dir + NAME) == OK
 
 
-static func start_new() -> void:
+static func start_new(with_everything := true) -> void:
+	everything = with_everything
+	_lay_aside()
+
+
+static func _lay_aside() -> void:
 	if not there():
 		return
 	var c: Dictionary = read().get("cart", {})
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir + ASIDE))
-	var to := "%s%s/day_%d_%d.save" % [dir, ASIDE, c.get("day", 0), int(Time.get_unix_time_from_system())]
-	for f: String in [dir + NAME, dir + NAME + ".old"]:
+	var now := int(Time.get_unix_time_from_system())
+	var to := ""
+	while to == "" or FileAccess.file_exists(to):
+		to = "%s%s/day_%d_%d.save" % [dir, ASIDE, c.get("day", 0), now]
+		now += 1
+	var both := [dir + NAME, dir + NAME + ".old"]
+	if _read(both[0]).is_empty():                            # a broken one: the one before it counts
+		both.reverse()
+	for f: String in both:
 		if FileAccess.file_exists(f):
 			DirAccess.rename_absolute(f, to if not FileAccess.file_exists(to) else to + ".old")
+
+
+static func old() -> Array:
+	var out := []
+	for f in DirAccess.get_files_at(dir + ASIDE) if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(dir + ASIDE)) else PackedStringArray():
+		if f.ends_with(".save"):
+			var c := _in_short(_read(dir + ASIDE + "/" + f).get("cart", {}))
+			if c:
+				c.file = f
+				c.when = f.get_basename().get_slice("_", 2).to_int()
+				out.append(c)
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.when > b.when)
+	return out
+
+
+static func take_back(file: String) -> bool:
+	var from := dir + ASIDE + "/" + file.get_file()
+	if _read(from).is_empty():
+		return false
+	_lay_aside()
+	return DirAccess.rename_absolute(from, dir + NAME) == OK
