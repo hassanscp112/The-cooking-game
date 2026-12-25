@@ -245,6 +245,21 @@ func _do(c: String) -> void:
 			me.place = Vector2(float(w[1]), float(w[2]))
 			me.yaw = me.table_yaw()
 			f.look = Vector2.ZERO
+		"tgo":                                              # tgo X Z: to a place seen from the rice table: x along it, z from the cook's side (minus) to the fire
+			var rt := DolmaStation.at(main.kitchen).table
+			var me := main.kitchen.my_cook()
+			me.place = rt.out(Vector2(float(w[1]), float(w[2])))
+			me.yaw = me.table_yaw()
+			f.look = Vector2.ZERO
+		"tto":                                              # tto X Y Z: looks at a place, seen from the rice table
+			var rt := DolmaStation.at(main.kitchen).table
+			var there := rt.out(Vector2(float(w[1]), float(w[3])))
+			await _look(func() -> Vector3: return Vector3(there.x, float(w[2]), there.y), 0.3)
+		"tcam":                                             # tcam X Y Z TX TY TZ FOV: like cam, seen from the rice table
+			var rt := DolmaStation.at(main.kitchen).table
+			var ca := rt.out(Vector2(float(w[1]), float(w[3])))
+			var cb := rt.out(Vector2(float(w[4]), float(w[6])))
+			await _do("cam %f %s %f %f %s %f %s" % [ca.x, w[2], ca.y, cb.x, w[5], cb.y, w[7]])
 		"yaw":
 			main.kitchen.my_cook().yaw = float(w[1])
 		"pitch":
@@ -366,6 +381,160 @@ func _do(c: String) -> void:
 			_trace = FileAccess.open(out.path_join(w[1]), FileAccess.WRITE)
 		"mark":
 			_mark = w[1]
+		"pack":                                             # pack N [tight]: so many rolls lie in the wide pot, ring by ring
+			var ds := DolmaStation.at(main.kitchen)
+			var pot := thing("wide_pot")
+			var pk := ds.pack_of(pot)
+			var near := Vector2(0, 0.13)
+			for i in int(w[1]):
+				var r := Wrap.new()
+				r.seed = float(i % 2) + fmod(i * 0.377, 0.97)
+				r.tight = float(w[2]) if w.size() > 2 else 0.2
+				r.fill = Lot.handful({rice = 17.0, lamb = 17.0, onion = 5.0, parsley = 1.0, dill = 0.6, tomato_paste = 1.6, "~salt" = 0.36})
+				if w.size() > 3:                             # pack N tight cooked
+					r.skin = float(w[3])
+					r.done = float(w[3])
+					r.meat = float(w[3])
+					r.sauce = float(w[3])
+				var t := pk.place(r, near, fmod(r.seed * 7.31, 1.0))
+				near = Vector2(t.origin.x, t.origin.z).rotated(0.6)
+				var q := t.basis.get_rotation_quaternion()
+				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w]), t.origin + Vector3.UP * 0.05])
+			print("SAY packed ", pk.what.size(), " high ", snappedf(pk.top(), 0.001), " level ", snappedf(pk.level(), 0.001), " firm ", snappedf(pk.firm(), 0.01), " ml ", roundi(pk.ml()))
+		"veg":                                              # veg STATE: a row of vegetables on the board: 0 shut, 1 open, 2 filled
+			var rb := thing("roll_board") as RollBoard
+			var ds := DolmaStation.at(main.kitchen)
+			for i in 5:
+				ds.tell(rb, "lay", [i, randf(), Transform3D(Basis(), Vector3(0, 0.3, 0)), Wrap.CUPS[(i * 3) % 4]])
+				if w[1] != "0":
+					ds.tell(rb, "core", [i])
+				if w[1] == "2":
+					var h := Lot.handful({rice = 17.0, lamb = 17.0, onion = 5.0, parsley = 1.0, dill = 0.6, tomato_paste = 1.6, "~salt" = 0.36})
+					ds.tell(rb, "fill", [i, h.parts, 60.0])
+		"stuffed":                                          # stuffed KIND N [cooked] [burnt] [ml]: so many of that kind lie in the wide pot too
+			var ds := DolmaStation.at(main.kitchen)
+			var pot := thing("wide_pot")
+			var pk := ds.pack_of(pot)
+			var near := Vector2(0, 0.13)
+			for i in int(w[2]):
+				var r := Wrap.new()
+				r.kind = w[1] if w[1] != "cup" else Wrap.CUPS[i % 4]
+				r.seed = Wrap.new_seed(r.kind)
+				r.tight = 0.2
+				r.open = 1.0 if r.cup() else 0.0
+				if r.kind != "rib":
+					r.fill = Lot.handful({rice = 17.0, lamb = 17.0, onion = 5.0, parsley = 1.0, dill = 0.6, tomato_paste = 1.6, "~salt" = 0.36})
+					r.fill.ml = (30.0 if r.kind == "onion" else 42.0 if r.kind == "leaf" else float(Wrap.BODY[r.kind][1])) if w.size() < 6 else float(w[5])
+				var far := float(w[3]) if w.size() > 3 else 0.0
+				for k: String in ["skin", "done", "meat", "sauce"]:
+					r.set(k, far)
+				r.black = float(w[4]) if w.size() > 4 else 0.0
+				var t := pk.place(r, near, fmod(r.seed * 7.31, 1.0))
+				near = Vector2(t.origin.x, t.origin.z).rotated(0.6)
+				var q := t.basis.get_rotation_quaternion()
+				ds.tell_pot(pot, "add", [-1, [r.pack()], PackedFloat32Array([t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w]), t.origin + Vector3.UP * 0.05])
+			print("SAY packed ", pk.what.size(), " high ", snappedf(pk.top(), 0.001), " firm ", snappedf(pk.firm(), 0.01))
+		"cooked":                                           # what the pot has done to the rolls so far
+			for id: int in DolmaStation.at(main.kitchen).packs:
+				var pk: Pack = DolmaStation.at(main.kitchen).packs[id]
+				var br: Brew = (main.kitchen.get_node("Liquids") as Liquids).brews.get(id)
+				var mean := func(k: String) -> float: return snappedf(pk.what.reduce(func(a: float, r: Wrap) -> float: return a + float(r.get(k)), 0.0) / maxi(pk.what.size(), 1), 0.01)
+				print("SAY ", main.kitchen.thing(id).kind, " n ", pk.what.size(), " heat ", roundi(pk.heat), " skin ", mean.call("skin"), " rice ", mean.call("done"), " meat ", mean.call("meat"), " drunk ", mean.call("drunk"), " burst ", mean.call("burst"), " black ", mean.call("black"), " crust ", snappedf(pk.crust, 0.01), " stuck ", snappedf(pk.stuck, 0.01), " top ", snappedf(pk.top(), 0.001), " rested ", roundi(pk.rested), " sauce ", roundi(br.amount()) if br else 0, " at ", roundi(br.heat) if br else 0)
+		"rest":                                             # rest S: the pot has been standing off the fire for so long, pressed
+			for pk: Pack in DolmaStation.at(main.kitchen).packs.values():
+				pk.rested = float(w[1])
+				pk.press(0.3)
+				pk.press(0.3)
+		"cake", "turnover":                                 # cake N Q: so many cooked rolls lie on the big tray, turned over this well. turnover Q: whatever is packed
+			if w[0] == "cake":
+				await _do("pack %s 0.2 1" % w[1])
+			var ds := DolmaStation.at(main.kitchen)
+			var fl := PotFlip.new()
+			fl.pot = thing("wide_pot").id
+			fl.tray = thing("big_tray").id
+			fl.base = thing("wide_pot").global_transform
+			fl.high = DolmaStation._rim(thing("wide_pot"))
+			ds._turned_over(fl)
+			ds._opens(fl, float(w[-1]), 7, 0.5)
+		"rice":                                             # rice VESSEL GRAMS [drunk g] [done] [starch] [loose] [crust]: so much of it lies in there
+			var g := Grains.at(main.kitchen)
+			var n := func(i: int, or_: float) -> float: return float(w[i]) if w.size() > i else or_
+			g._arrive(thing(w[1]).id, Lot.handful({rice = float(w[2])}, {drunk = n.call(3, 0.0), done = n.call(4, 0.0), starch = n.call(5, 1.0), loose = n.call(6, 1.0), crust = n.call(7, 0.0), heat = 95.0 if n.call(4, 0.0) > 0.0 else 15.0}), Vector2.ZERO, g.lot(thing(w[1])).heap.rim.x * 0.9 if g.lot(thing(w[1])) else 0.1)
+			g.lot(thing(w[1])).crust = n.call(7, 0.0)
+		"golden":                                           # golden VESSEL MUCH: cooked rice with so much crust in it
+			var hh := Lot.handful({rice = 60.0}, {drunk = 90.0, done = 1.0, starch = 0.15, loose = 0.8, heat = 90.0})
+			hh.tint.a = float(w[2])
+			Grains.at(main.kitchen)._arrive(thing(w[1]).id, hh, Vector2.ZERO, 0.06)
+			await get_tree().create_timer(0.4).timeout
+			for v: Node in thing(w[1]).get_children():
+				if v is HeapView:
+					print("SAY gold ", v.gold, " seen ", v.gold.visible if v.gold else false)
+		"pour":                                             # pour VESSEL WHAT ML DEGREES
+			(main.kitchen.get_node("Liquids") as Liquids).fill(thing(w[1]), {w[2]: float(w[3])}, float(w[4]))
+		"fire":                                             # fire 0..1: the clay stove's door
+			DolmaStation.at(main.kitchen).goal = float(w[1])
+		"dish":                                             # dish THING: what somebody who eats it would say
+			var di := Dish.of(main.kitchen, thing(w[1]))
+			var short := func(d: Dictionary) -> String: return ", ".join(d.keys().filter(func(k: String) -> bool: return d[k] >= 0.03).map(func(k: String) -> String: return "%s %.2f" % [k, d[k]]))
+			if di:
+				print("SAY dish ", w[1], ": ", di.what, " ", di.word, " bad '", di.bad, "' ", roundi(di.grams), " g, ", roundi(di.heat), " deg, raw ", snappedf(di.raw, 0.01), " right ", snappedf(di.right, 0.01), " over ", snappedf(di.over, 0.01), " burnt ", snappedf(di.burnt, 0.01), " dry ", snappedf(di.dry, 0.01), " fills ", snappedf(di.fills, 0.01), " biggest ", snappedf(di.biggest, 0.1))
+				print("SAY   tastes ", short.call(di.taste), "; of ", short.call(di.kinds))
+			else:
+				print("SAY dish ", w[1], ": nothing to eat")
+		"eaten":                                            # eaten THING SHARE: so much of it is gone. What fingers bring up from it hangs over it
+			for old in get_tree().get_nodes_in_group("fingers"):
+				old.queue_free()
+			var up: Node3D
+			for part in main.kitchen.parts:
+				if up == null and part.has_method("handful"):
+					up = part.handful(thing(w[1]))
+			for part in main.kitchen.parts:
+				if part.has_method("eaten_from"):
+					part.eaten_from(thing(w[1]), float(w[2]))
+			if up:
+				up.add_to_group("fingers")
+				add_child(up)
+				up.global_position = thing(w[1]).global_position + Vector3(0, 0.14, 0)
+		"fast":                                             # fast X: time runs X times as fast
+			Engine.time_scale = float(w[1])
+		"door":                                             # looks at the grip of the clay stove's iron door
+			await _look(func() -> Vector3: return DolmaStation.at(main.kitchen).handle(), 0.3)
+		"meals":                                            # all rice and dolma there is, for comparing two players
+			var ms := DolmaStation.at(main.kitchen)
+			for id: int in ms.packs:
+				var pk: Pack = ms.packs[id]
+				if not pk.empty():
+					print("PACK ", id, " ", pk.what.size(), " ", int(pk.cake), " ", ",".join(range(pk.what.size()).map(func(i: int) -> String: return "%.3f:%.3f:%.3f:%.3f" % [pk.what[i].seed, pk.at[i].origin.x, pk.at[i].origin.z, pk.what[i].drunk])))
+			for it in main.kitchen.items:
+				if it is Rolls:
+					print("ROLLS ", it.id, " ", it.wraps.size())
+				elif it is RollBoard:
+					print("BOARD ", it.id, " ", it.leaves(), " ", it.filled(), " ", snappedf(it.goal, 0.01))
+			var mg := Grains.at(main.kitchen)
+			for id: int in mg.lots:
+				if mg.lots[id].heap.ml > 5.0 and main.kitchen.thing(id) and not main.kitchen.thing(id).card.get("refills", false):
+					print("LOT ", id, " ", roundi(mg.lots[id].heap.ml), " ", roundi(mg.lots[id].grams()), " ", roundi(mg.lots[id].drunk), " %.2f %.2f %.2f" % [mg.lots[id].done, mg.lots[id].starch, mg.lots[id].stands])
+			print("DOOR %.2f flips %d" % [ms.goal, ms.flips.size()])
+		"lot":                                              # lot VESSEL: what the rice in it is like
+			var l := Grains.at(main.kitchen).lot(thing(w[1]))
+			var b: Brew = (main.kitchen.get_node("Liquids") as Liquids).brews.get(thing(w[1]).id)
+			if l:
+				print("SAY golden ", l.mean(), " skin ", l.heap.skin, " plain ", l.heap.plain, " stands ", snappedf(l.stands, 0.01))
+				print("SAY ", w[1], " ml ", roundi(l.heap.ml), " rice ", roundi(l.grams()), " drunk ", roundi(l.drunk), " of ", roundi(l.thirst()), " done ", snappedf(l.done, 0.01), " starch ", snappedf(l.starch, 0.01), " loose ", snappedf(l.loose, 0.01), " broken ", snappedf(l.broken, 0.01), " crust ", snappedf(l.crust, 0.01), " heat ", roundi(l.heat), " water ", roundi(b.amount()) if b else 0, " at ", roundi(b.heat) if b else 0)
+		"dye":                                              # dye VESSEL: the colours its water has in the picture and in the sums
+			var so := main.kitchen.get_node("Liquids") as Liquids
+			var fw: Flow = so.flows.get(thing(w[1]).id)
+			if fw:
+				print("SAY dye ", w[1], " start ", fw._start, " goal ", fw.goal, " shown ", fw.shown, " picture ", fw.picture().get_image().get_pixel(40, 40), " clear ", fw.clear)
+		"flips":
+			for pf: PotFlip in DolmaStation.at(main.kitchen).flips.values():
+				print("SAY flip a ", snappedf(pf.a, 0.01), " turned ", pf.turned, " up ", snappedf(pf.up, 0.001), " opened ", pf.opened, " fast ", snappedf(pf.fast, 0.01))
+			for id: int in DolmaStation.at(main.kitchen).packs:
+				var pk: Pack = DolmaStation.at(main.kitchen).packs[id]
+				print("SAY ", main.kitchen.thing(id).kind, " holds ", pk.what.size(), " firm ", snappedf(pk.firm(), 0.01), " high ", snappedf(pk.top(), 0.001))
+		"off":                                              # off NAME: it stands on the ground out of the way
+			thing(w[1]).global_position = Vector3(-3.2, 0.9, -3.0)
+			main.kitchen.remove_item(thing(w[1]).id)
 		"see":
 			print("SEE state ", f.state, " job ", f.job, " over ", f.over.kind if f.over else "", " held ", f.hand().held.name if f.hand().held else "", " cargo ", f.hand().held.cargo.size() if f.hand().held else 0, " done ", f.done, " place ", f._place.origin.snappedf(0.001), f._place_ok)
 		"ladle":                                            # out of the big pot and onto the table
@@ -548,7 +717,7 @@ func _do(c: String) -> void:
 			o.traits.back = {line = PackedVector3Array([Vector3(0, 0.05, -0.1), Vector3(0, 0.05, 0.1)]), deep = 0.02, opens = w[2]}
 		"becomes":                                           # becomes NAME: and now it does
 			print("TURN ", main.kitchen.get_node("Cuts").turn_into(thing(w[1]), thing(w[1]).traits.back.opens))
-		"movie":                                            # from here on every frame is drawn: for --write-movie
+		"movie", "draw":                                            # from here on every frame is drawn: for --write-movie
 			RenderingServer.render_loop_enabled = true
 			print("FILM from picture ", Engine.get_process_frames())
 		"clear":                                            # the counter as in the real game: no loose vegetables

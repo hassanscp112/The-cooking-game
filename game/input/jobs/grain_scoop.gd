@@ -24,6 +24,10 @@ func title() -> String:
 	return "scoop"
 
 
+func motion() -> String:
+	return "side"
+
+
 func fits(held: Item, hit: Dictionary) -> Item:
 	_g = Grains.at(f.cook.kitchen)
 	if _g == null or held == null or hit.is_empty() or held.kind == "ladle":

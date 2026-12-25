@@ -278,7 +278,7 @@ func frame(dt: float) -> void:
 	_left_hand(dt)
 	if not is_instance_valid(over):                          # used up while it was worked on
 		over = null
-	_light(over if hover and not working() and state != TAKING and over != hand().held and over != other().held else null)
+	_light(over if hover and not working() and state != TAKING and over != hand().held and over != other().held and (_job == null or _job.lights()) else null)
 	_after_work()
 
 
@@ -501,6 +501,15 @@ func _see() -> void:
 					break
 				_job = j
 				_with = n
+				over = on
+				job = j.title()
+				_spot = _hit.position if _hit else on.global_position
+				return
+	if one_free():                                           # your other hand still has something, and the free one can do this
+		for j in jobs:
+			var on := j.fits(null, _hit) if j.spare(held) else null
+			if on and _near(on.global_position):
+				_job = j
 				over = on
 				job = j.title()
 				_spot = _hit.position if _hit else on.global_position
@@ -1109,7 +1118,8 @@ func _place_hands(t: Transform3D) -> void:
 
 func _start_job() -> void:
 	if not _job.either():
-		if hand().number == 1 and other().held != hand().held:   # all work is done with the right hand
+		var spare := one_free() and _job.spare(hand().held) and _job.fits(hand().held, _hit) == null
+		if (hand().number == 0) == spare and other().held != hand().held:       # all work is done with the right hand
 			_pass()
 		if not (other().held and other().held == hand().held):
 			_lead_with(0)

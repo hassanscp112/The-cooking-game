@@ -196,7 +196,8 @@ func _lay_table() -> void:
 func make(k: String, id: int, at: Transform3D) -> Item:
 	if by_id.has(id):                                        # two pieces of the kitchen count from the same number, see "Numbers" in the README
 		push_error("%d is a %s already, now it is a %s, too" % [id, by_id[id].kind, k])
-	var own: String = Cards.all.get(k, {}).get("own", "")
+	var c: Dictionary = Cards.all.get(k, {})
+	var own: String = c.get("own", c.get("of", ""))
 	var it: Item = load(own).new() if own else Food.new() if Foods.has(k) else Item.new()
 	it.setup(k, id, at, self)
 	add_item(it)
@@ -389,6 +390,8 @@ func riders(it: Item) -> Array[Item]:
 
 func _lies_in(it: Item, o: Item) -> bool:
 	var p := it.global_transform.affine_inverse() * (o.global_position + o.global_basis.y * 0.01)
+	if o.kind == it.kind and p.y < 0.012:                     # plates in a stack: the lower one doesn't lie in the upper one
+		return false
 	var first: Dictionary = it.card.solid[0]
 	if first.has("wall"):
 		var w: Array = first.wall[-1]
