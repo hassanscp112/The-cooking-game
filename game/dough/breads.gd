@@ -55,7 +55,7 @@ func set_up(in_bakery: Bakery, first: int) -> void:
 func _below() -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var one := Flatbread.make_net(Flatbread.ready_rim())
+	var one := Flatbread.make_net(Flatbread.ready_rim(), 13, 12)
 	for i in LIES:
 		st.append_from(one, 0, Transform3D(Basis(Vector3.UP, [0.0, 0.13, -0.09, 0.05, PI + 0.10][i % 5]), Vector3(0.004 * sin(i * 2.3), 0, 0.005 * cos(i * 1.7))))
 	var m := MeshInstance3D.new()
