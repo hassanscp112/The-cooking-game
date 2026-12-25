@@ -25,6 +25,15 @@ static func names() -> Array:
 	return KINDS.keys()
 
 
+## a millilitre of anything here weighs about so much, grams
+const HEAVY := 0.95
+
+
+## its line in the larder
+static func eaten_as(kind: String) -> String:
+	return kind
+
+
 static func shape(kind: String) -> ArrayMesh:
 	if not _shapes.has(kind):
 		_shapes[kind] = Shreds.one() if KINDS[kind].part == "" else Paint.part("res://pizza/toppings.glb", KINDS[kind].part).mesh

@@ -51,6 +51,7 @@ var _heaps := {}                         # one drawn thing for each kind of food
 var _low := PackedFloat32Array()         # the same for what is strewn alone
 var _lowb := PackedByteArray()           # and what it covers
 var _own := []                           # strewn when it was baked already, so it melts for itself: [what, which, how far, where, millilitres]
+var looks := {}                          # what a PizzaPiece draws -> its paint, see PizzaPiece.of()
 var _hops := {}                          # number -> [from, to, seconds]
 var _join := {}                          # pieces that lie still but are still drawn by themselves
 var _calm := 0.0
@@ -903,6 +904,35 @@ func _add_mesh(a: Array, o: Item, l: Array) -> void:
 	a[Mesh.ARRAY_INDEX].append_array(t)
 
 
+## What the oven has made of something on it. `b`: a bite as it was put on (see Morsel.bite), `s`: how brown, molten and risen it is there now,
+## `was`: how brown and molten it was when this was laid there
+func baked_bite(b: Dictionary, s: Vector3, was: Vector2) -> Dictionary:
+	var o := b.duplicate(true)
+	var hot := maxf(0.0, s.y - was.y)
+	var tan := maxf(0.0, s.x * 1.25 - was.x)
+	if hot > 0.02:
+		o.how = "oven"
+		o.done = minf(2.0, float(b.done) + hot * 1.05 + maxf(0.0, tan - Browning.BROWN) * 1.6)
+		o.brown = minf(Browning.COAL, float(b.brown) + tan * 0.85)
+		o.black = maxf(b.black, smoothstep(Browning.DARK, Browning.COAL, tan))
+		o.dry = clampf(float(b.dry) + tan * 0.45, 0.0, 1.0)
+	o.heat = 20.0 + 72.0 * warm
+	return o
+
+
+## and of the dough itself
+func crust_bite() -> Dictionary:
+	var tan := 0.0
+	var up := 0.0
+	var black := 0.0
+	for k in brown.size():
+		tan += brown[k] / brown.size()
+		up += rise[k] / rise.size()
+		black += smoothstep(Browning.DARK, Browning.COAL, brown[k]) / brown.size()
+	return {kind = "dough", grams = dough.mass * 1000.0, size = dough.radius * 2.0, done = minf(2.0, up * 0.75 + smoothstep(0.05, 0.40, tan) * 0.35 + maxf(0.0, tan - Browning.BROWN) * 1.6),
+			brown = tan, black = black, dry = clampf(tan * 0.5, 0.0, 1.0), gave = 0.0, fine = 0.0, how = "oven" if up > 0.1 else "", tastes = {salt = dough.mass * 10.0}, soaked = {}, mix = {}, heat = 20.0 + 72.0 * warm}
+
+
 func _done(o: Item) -> float:
 	var m := Morsels.at(dough.kitchen)
 	return m.of(o).done if m else 0.0
@@ -962,7 +992,12 @@ func baked() -> bool:
 	return melt[0] > 0.25
 
 
+var stamp := 0                           # another number whenever something on it has changed
+
+
 func _show() -> void:
+	if _new:
+		stamp += 1
 	if _new.has("cover"):
 		_img.cover.set_data(MAP, MAP, false, Image.FORMAT_RGBA8, _cover)
 		_tex.cover.update(_img.cover)

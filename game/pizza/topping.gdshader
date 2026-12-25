@@ -34,10 +34,14 @@ void vertex() {
 	vec4 s = baked_at(vec2(atan(spot.y, spot.x) / TAU, length(spot) / round_));
 	now = vec3(max(0.0, s.r * 1.25 - before.x * 1.15 - step(0.01, before.x) * 0.05), max(0.0, s.g - before.y) / max(0.05, 1.0 - before.y), COLOR.b);
 	float top = COLOR.g * 60.0;                                       // millimetres from the dough to its highest point
+	if (frozen) {
+		high = clamp((VERTEX.y - COLOR.r * 0.06) * 1000.0 / max(top, 1.0), 0.0, 1.0);
+	} else {
 	high = clamp(VERTEX.y * 1000.0 / max(top, 1.0), 0.0, 1.0);
 	VERTEX.xz = mix(VERTEX.xz, spot, 0.10 * now.y);                      // it shrinks a little
 	float molten = stands(uv2, s.g);
 	VERTEX.y += (COLOR.r * 40.0 * smoothstep(0.0, 1.0, s.b) + max(0.0, molten + 1.6 - top)) * 0.001;
+	}
 	float d = distance(VERTEX.xz, held_at.xz);
 	VERTEX.y -= sag * d * d;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -80,6 +84,7 @@ void fragment() {
 	float b = now.x * (0.30 + 0.40 * high * high + 0.42 * smoothstep(0.45, 0.95, speck));      // its upper edges and some freckles first, so it stays what it is
 	b = min(b, max(0.62, now.x * 1.05 - 0.25));
 	c = browned(c, b, speck);
+	c = knifed(c, at);
 	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
 	float shine = max(juice * (cut ? 1.0 : 0.4), smoothstep(0.2, 0.7, now.y) * 0.8);
 	EMISSION = c * oven_light(at, face, TIME) + vec3(1.0, 0.66, 0.34) * oven_glint(at, face, CAMERA_POSITION_WORLD) * shine * 0.5;

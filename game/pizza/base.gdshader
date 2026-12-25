@@ -9,16 +9,62 @@ uniform float kneaded = 1.0;
 uniform float flour = 0.35;
 uniform float sag = 0.0;                                              // held by its edge it hangs down
 uniform vec3 held_at = vec3(0.0);
+uniform float round_ = 0.15;                                          // how wide the pizza is, metres from its middle
 varying vec2 wrap;                                                    // where a dot lies on the skin, also down its side
 varying vec3 up;                                                      // its normal, in its own space
 varying vec3 at;
+varying float part;                                                   // 1 skin, 0.7 its underside, 0.4 the inside that a knife has opened
+
+// Bubbles in bread: 1 in one, 0 between them. Two or three sizes in every square of p
+float bubbles(vec2 p) {
+	vec2 c = floor(p);
+	float most = 0.0;
+	for (int i = -1; i <= 1; i++) {
+		for (int j = -1; j <= 1; j++) {
+			vec2 k = c + vec2(float(i), float(j));
+			vec3 r = fract(sin(vec3(dot(k, vec2(127.1, 311.7)), dot(k, vec2(269.5, 183.3)), dot(k, vec2(419.2, 371.9)))) * 43758.5453);
+			vec2 d = p - k - r.xy;
+			float far = length(d) / (0.12 + 0.46 * r.z * r.z);
+			most = max(most, 1.0 - smoothstep(0.80, 1.0, far));
+		}
+	}
+	return most;
+}
+
+// The inside of a baked crust, seen where it was cut: bread with bubbles in it, sauce, cheese, and a brown line all around
+vec3 crumb(vec2 uv, vec2 place, float top, float bottom, float brown, float melt, vec4 c) {
+	float y = place.y * 1000.0;                                          // millimetres over the table
+	float tall = top * 60.0;
+	float low = bottom * 60.0;
+	float fine = texture(spots, place * vec2(9.0, 13.0)).b;
+	float run = texture(spots, vec2(place.x * 9.0, 0.31)).b;            // the knife drags a little of it down
+	float cheese = cheese_on(uv, c, melt) * (0.8 + 1.0 * run);
+	float sauce = c.r * MOST * (1.0 - 0.45 * melt) * (0.9 + 0.5 * run);
+	float under = tall - y;                                              // so far below the skin
+	float big = smoothstep(7.0, 14.0, tall - low - cheese - sauce);      // the rim is full of large holes
+	float hole = max(bubbles(place * vec2(230.0, 420.0)) * 0.75 * (1.0 - big), bubbles(place * vec2(120.0, 165.0)) * big);
+	vec3 bread = mix(vec3(0.84, 0.69, 0.44), vec3(0.90, 0.78, 0.55), big) * (0.88 + 0.22 * fine);
+	bread = mix(bread, mix(vec3(0.62, 0.44, 0.23), vec3(0.56, 0.38, 0.20), big), hole);
+	float edge = min(y - low, under + (cheese + sauce > 0.6 ? 90.0 : 0.0));                     // to the crust below or above
+	float shell = 1.0 - smoothstep(0.7, 1.3 + 1.0 * fine, edge);
+	bread = mix(bread, browned(vec3(0.68, 0.43, 0.19), brown * 0.8, fine), shell);
+	vec3 red = texture(hue, uv).rgb * (0.55 + 0.5 * fine) * vec3(0.85, 0.70, 0.60);
+	vec3 col = mix(bread, red, step(under, cheese + sauce) * step(0.35, sauce));
+	vec3 milk = mix(vec3(0.90, 0.72, 0.40), vec3(0.95, 0.87, 0.70), smoothstep(0.1, 0.8, c.a)) * (0.88 + 0.2 * fine);
+	return mix(col, milk, step(under, cheese) * step(0.25, cheese));
+}
 
 void vertex() {
-	vec4 s = baked_at(UV2);
-	float rise = smoothstep(0.0, 1.0, s.b);
-	VERTEX = mix(VERTEX, CUSTOM0.xyz, rise);
-	up = normalize(mix(NORMAL, CUSTOM1.xyz, rise));
-	VERTEX.y += stands(UV, s.g) * 0.001 * (1.0 - COLOR.b);
+	part = COLOR.a;
+	if (frozen) {
+		up = NORMAL;
+	} else {
+		vec4 s = baked_at(UV2);
+		float rise = smoothstep(0.0, 1.0, s.b);
+		VERTEX = mix(VERTEX, CUSTOM0.xyz, rise);
+		up = normalize(mix(NORMAL, CUSTOM1.xyz, rise));
+		VERTEX.y += stands(UV, s.g) * 0.001 * (1.0 - COLOR.b);
+	}
 	wrap = UV + normalize(UV - 0.5 + 0.0001) * COLOR.b * max(0.0, 0.02 - VERTEX.y) * 2.4;
 	float d = distance(VERTEX.xz, held_at.xz);
 	VERTEX.y -= sag * d * d;
@@ -26,16 +72,18 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 s = baked_at(UV2);
+	bool open_ = part < 0.55;
+	vec2 spot = (UV - 0.5) * 0.42;
+	vec4 s = baked_at(open_ ? vec2(atan(spot.y, spot.x) / TAU, length(spot) / round_) : UV2);
 	float melt = s.g;
 	float brown = s.r * 1.25;
 	vec4 c = texture(cover, UV);
 	vec4 g = texture(grain, wrap * 2.6);
 	vec4 p = texture(spots, wrap * 2.1);
 	float fine = p.b;
-	float rim = COLOR.r;
-	float ball = COLOR.g;
-	float side = COLOR.b;
+	float rim = open_ ? 0.0 : COLOR.r;
+	float ball = open_ ? 0.0 : COLOR.g;
+	float side = open_ ? 1.0 : COLOR.b;
 	float cheese = cheese_on(UV, c, melt) * (1.0 - side);
 	float sauce = c.r * MOST * (1.0 - side);
 
@@ -84,6 +132,14 @@ void fragment() {
 	slope -= normalize(off + 0.0001) * step(0.01, bubble) * 0.5 * swell;
 	col = mix(col, col * vec3(1.15, 1.06, 0.92), bubble);
 
+	if (open_) {
+		col = crumb(UV, UV2, COLOR.r, COLOR.g, brown, melt, c);
+		white = 0.0;
+		red = 0.0;
+	} else if (part < 0.85) {                                                                         // its underside: brown spots from the hot stone
+		col = browned(vec3(0.72, 0.53, 0.30) * (0.85 + 0.3 * g.g), brown * (0.45 + 0.9 * smoothstep(0.45, 0.8, texture(spots, UV * 7.0).b)), g.g);
+	}
+	col = knifed(col, at);
 	vec3 n = normalize(normalize(up) - vec3(slope.x, 0.0, slope.y) * 1.5 * (1.0 - side));
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(n, 0.0)).xyz);
 	vec3 face = normalize((MODEL_MATRIX * vec4(n, 0.0)).xyz);

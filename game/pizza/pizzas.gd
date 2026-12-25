@@ -22,6 +22,7 @@ var _tell := 0.0
 var _bake := 0.0
 var _truth := 0.0
 var _oven: Node
+var strings := CheeseStrings.new()
 
 
 ## the wooden tub with torn cheese, or one of the little bowls. It never runs out: whatever part of it you point at, there is a handful for you
@@ -41,6 +42,8 @@ class Tub:
 
 
 func _ready() -> void:
+	strings.kitchen = kitchen
+	add_child(strings)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_set_table()
 
@@ -248,7 +251,7 @@ func at(d: Dough) -> Pizza:
 
 ## anything one could eat, up to the size of a whole onion
 static func edible(o: Item) -> bool:
-	return (o is Food or o.card.get("food", false) or o.kind.begins_with("loaf")) and not o is Dough and o.wide() < 0.10
+	return not o is PizzaSlice and (o is Food or o.card.get("food", false) or o.kind.begins_with("loaf")) and not o is Dough and o.wide() < 0.10
 
 
 # ---------------------------------------------------------------- what falls on it
@@ -397,6 +400,8 @@ func _flying(kind: String) -> MultiMesh:
 
 
 func _process(dt: float) -> void:
+	if _marked and Time.get_ticks_msec() - _marks_at > 120:      # nobody asks for the line any more
+		mark([], Vector3.ZERO, Vector3.ZERO, false)
 	var many := {}
 	var still := []
 	for f: Array in _falls:
@@ -492,6 +497,161 @@ func _say_spread(id: int, what: PackedFloat32Array) -> void:
 			at(d).spread(Vector2(what[i], what[i + 1]).limit_length(0.2), Vector2(what[i + 2], what[i + 3]).limit_length(0.2))
 
 
+# ---------------------------------------------------------------- the knife
+
+## The knife goes through all of these, straight down along the line through `at` that runs `way` (both in the world). Whoever holds it calls this.
+## Gives back how many of them came apart
+func cut(things: Array[Item], at_: Vector3, way: Vector3) -> int:
+	var n := way.cross(Vector3.UP).normalized()
+	var out := 0
+	for o in things:
+		var side := o.global_basis.inverse() * n
+		var q := o.global_transform.affine_inverse() * at_
+		var dir := Vector2(side.x, side.z).normalized()
+		var d := dir.dot(Vector2(q.x, q.z) + (o.piece.middle if o is PizzaSlice else Vector2.ZERO))
+		var a := kitchen.new_id()
+		kitchen._numbered = a
+		var b := kitchen.new_id()
+		var id := o.id
+		if _part(id, dir, d, a, b, kitchen.me()):
+			out += 1
+			if _friends():
+				_say_part.rpc(id, dir, d, a, b)
+	return out
+
+
+var _soon := [-1, 0, null]                # what the next cut will go through: [number of the dough, its stamp, a PizzaPiece in the making]
+
+
+## The knife is on its way to this pizza: a little of the work is done every time this is called
+func get_ready(d: Dough) -> void:
+	var p: Pizza = all[d.id]
+	if _soon[0] != d.id or _soon[1] != p.stamp:
+		var made := PizzaPiece.of(p)
+		_soon = [d.id, p.stamp, made]
+	else:
+		_soon[2].work()
+
+
+## What a knife means that points here: a baked pizza or a slice of one that lies there, or null
+func to_cut(o: Item) -> Item:
+	if o == null or o.holders or o.carrier or o is Peel:
+		return null
+	if o is PizzaSlice:
+		return o if o.inside == null and o.global_basis.y.y > 0.96 else null
+	if o.inside is Dough:                                    # something that lies on it
+		o = o.inside
+	if o is Dough and o.inside == null and o.carrier == null and o.holders.is_empty() and all.has(o.id) and (all[o.id] as Pizza).baked():
+		return null if _oven and _oven.inside(o.global_position) else o
+	return null
+
+
+func _paints(o: Item) -> Array[ShaderMaterial]:
+	return (o as PizzaSlice)._mats if o is PizzaSlice else (all[o.id] as Pizza)._mats if all.has(o.id) else []
+
+
+## A fine line shows where the cut will go: from here to there, in the world. The same place twice: none
+var _marked: Array[Item] = []
+
+
+func mark(things: Array[Item], a: Vector3, b: Vector3, _cutting: bool) -> void:
+	for o: Variant in _marked:
+		if is_instance_valid(o) and not o in things:
+			_line(o, "mark", Vector3.ZERO, Vector3.ZERO)
+			_line(o, "slit", Vector3.ZERO, Vector3.ZERO)
+	_marked = things.duplicate()
+	for o in things:
+		_line(o, "mark", a, b)
+		if a == b:
+			_line(o, "slit", a, b)
+	_marks_at = Time.get_ticks_msec()
+
+
+## so far the knife has gone already
+func slit(things: Array[Item], a: Vector3, b: Vector3) -> void:
+	for o in things:
+		_line(o, "slit", a, b)
+
+
+func _line(o: Item, what: String, a: Vector3, b: Vector3) -> void:
+	for m in _paints(o):
+		m.set_shader_parameter(what + "_from", a)
+		m.set_shader_parameter(what + "_to", b)
+
+
+var _marks_at := 0
+
+
+@rpc("any_peer", "reliable", "call_remote", 5)
+func _say_part(id: int, dir: Vector2, d: float, a: int, b: int) -> void:
+	var who := multiplayer.get_remote_sender_id()
+	if kitchen.cooks.has(who) and dir.is_finite() and is_finite(d) and absf(dir.length() - 1.0) < 0.01 and absf(d) < 0.3 and kitchen.thing(a) == null and kitchen.thing(b) == null:
+		_part(id, dir, d, a, b, who)
+
+
+func _part(id: int, dir: Vector2, d: float, a: int, b: int, who: int) -> bool:
+	var o := kitchen.thing(id)
+	var whole: PizzaSlice.Whole
+	var piece: PizzaPiece
+	if o is PizzaSlice:
+		whole = o.whole
+		piece = o.piece
+	elif o is Dough and all.has(id):
+		whole = _whole(all[id])
+		get_ready(o)
+		piece = _soon[2]
+		_soon = [-1, 0, null]
+	else:
+		return false
+	var two := piece.split(dir, d)
+	if two.is_empty():
+		return false
+	whole.lines.append(Vector2(dir.orthogonal().angle(), d))
+	var where := o.global_transform
+	var mid := piece.middle if o is PizzaSlice else Vector2.ZERO
+	if o is Dough:
+		var p: Pizza = all[id]
+		for piece_id: int in p.laid.keys():
+			p.laid.erase(piece_id)
+			kitchen.remove_item(piece_id)
+		all.erase(id)
+	kitchen.remove_item(id)
+	var made: Array[PizzaSlice] = []
+	for i in 2:
+		var s := PizzaSlice.new()
+		s.whole = whole
+		s.piece = two[i]
+		var off: Vector2 = s.piece.middle - mid + dir * (0.0022 if i else -0.0022)
+		s.setup("pizza_slice", [a, b][i], where * Transform3D(Basis(), Vector3(off.x, 0.0, off.y)), kitchen)
+		kitchen.add_item(s)
+		s.set_boss(who)
+		s.sleeping = true
+		made.append(s)
+	strings.handed(id, a, b, dir, d)
+	strings.between(made[0], made[1])
+	return true
+
+
+## what all slices of this pizza will share. Its paint stays as it is now
+func _whole(p: Pizza) -> PizzaSlice.Whole:
+	var w := PizzaSlice.Whole.new()
+	w.id = p.dough.id
+	w.see = PizzaPiece.Sight.new(p)
+	w.crust = p.crust_bite()
+	w.grams = w.crust.grams
+	w.area = PI * p.dough.radius * p.dough.radius
+	w.hot = p.warm
+	w.since = Time.get_ticks_msec() * 0.001
+	p.looks.body = p._look
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://pizza/strewn.gdshader")
+	m.set_shader_parameter("paint", preload("res://pizza/toppings.png"))
+	p._share(m)
+	p.looks.strewn = m
+	w.looks = p.looks
+	return w
+
+
 # ---------------------------------------------------------------- the fire
 
 func _heat(dt: float) -> void:
@@ -533,6 +693,10 @@ var _late := {}                          # pizzas a friend told me about whose t
 
 
 func tidy() -> void:
+	strings.clear()
+	for o in kitchen.items.duplicate():
+		if o is PizzaSlice:
+			kitchen.vanish(o)
 	for p: Pizza in all.values():
 		p.leave()
 	all.clear()

@@ -15,8 +15,19 @@ varying vec2 now;                       // brown, melt
 varying float high;
 varying float own;
 varying float gone;                     // run into the cheese
+varying vec3 nature;                    // curls up, runs flat, is a strand of cheese
 
 void vertex() {
+	nature = vec3(soft.xy, 0.0);
+	if (frozen) {                                                      // many kinds in one, see piece.gd
+		own = COLOR.r;
+		high = COLOR.g;
+		now = vec2(COLOR.b * 1.25, COLOR.a);
+		gone = UV2.x;
+		nature = vec3(UV2.y > 3.5 && UV2.y < 4.5 ? 1.0 : 0.0, UV2.y < 0.5 || UV2.y > 4.5 ? 1.0 : 0.0, UV2.y < 0.5 ? 1.0 : 0.0);
+		float d = distance(VERTEX.xz, held_at.xz);
+		VERTEX.y -= sag * d * d;
+	} else {
 	own = fract(sin(dot(INSTANCE_CUSTOM.xy, vec2(127.1, 311.7))) * 43758.5453);
 	now = vec2(0.0);
 	gone = 0.0;
@@ -42,6 +53,7 @@ void vertex() {
 		w.y *= 1.0 - 0.92 * runs;
 		VERTEX = inverse(mat3(MODEL_MATRIX)) * (w + vec3(0.0, lift * 0.001, 0.0));
 	}
+	}
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -50,18 +62,20 @@ void fragment() {
 		discard;
 	}
 	vec3 c = texture(paint, UV).rgb * (0.86 + 0.28 * own);
+	c = mix(c, mix(vec3(0.90, 0.72, 0.36), vec3(0.92, 0.79, 0.49), own), nature.z);
 	float cooked = smoothstep(0.05, 0.7, now.y);
 	float speck = texture(spots, UV * 5.0 + own).b;
-	c = mix(c, c * mix(vec3(0.80, 0.74, 0.70), vec3(0.62, 0.50, 0.34), soft.x), cooked * (1.0 - soft.y));
-	c = mix(c, vec3(0.94, 0.86, 0.69) * (0.88 + 0.22 * speck), smoothstep(0.0, 0.6, gone));
-	float b = now.x * (0.30 + 0.40 * high + 0.35 * smoothstep(0.45, 0.95, speck) + 0.25 * soft.x);
+	c = mix(c, c * mix(vec3(0.80, 0.74, 0.70), vec3(0.62, 0.50, 0.34), nature.x), cooked * (1.0 - nature.y));
+	c = mix(c, mix(vec3(0.94, 0.86, 0.69), vec3(0.88, 0.72, 0.42), nature.z) * (0.88 + 0.22 * speck), smoothstep(0.0, 0.6, gone));
+	float b = now.x * (0.30 + 0.40 * high + 0.35 * smoothstep(0.45, 0.95, speck) + 0.25 * nature.x);
 	c = browned(c, min(b, max(0.62, now.x * 1.05 - 0.25)), speck);
+	c = knifed(c, at);
 	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
 	float shine = 0.35 + 0.55 * cooked;
 	EMISSION = c * oven_light(at, face, TIME) + vec3(1.0, 0.66, 0.34) * oven_glint(at, face, CAMERA_POSITION_WORLD) * shine * 0.6;
 	ALBEDO = c * mix(1.0, 0.25, min(1.0, burns * 1.2)) * mix(0.70, 1.0, smoothstep(0.0, 0.4, high));
 	NORMAL = normalize(NORMAL + (vec3(speck, texture(spots, UV * 5.0 + own + 0.13).b, 0.5) - 0.5) * 0.5);          // wet, but never one flat mirror
-	SPECULAR = 0.26 * shine * (1.0 - 0.8 * soft.x) * (1.0 - 0.6 * soft.y * (1.0 - gone));
+	SPECULAR = 0.26 * shine * (1.0 - 0.8 * nature.x) * (1.0 - 0.6 * nature.y * (1.0 - gone));
 	ROUGHNESS = 0.46;
 	IRRADIANCE = vec4(0.40, 0.25, 0.13, min(1.0, burns * 4.0));
 }

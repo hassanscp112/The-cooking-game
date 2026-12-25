@@ -9,6 +9,7 @@ var node := "res://pizza/pizzas.gd"
 var cards := {
 	sauce_crock = {model = "Crock", file = "res://pizza/pizza.glb", paint = "res://pizza/pots.png", mass = 2.2, sound = "clay", two = true, filled = [{tomato_sauce = 2300.0}, 22.0],
 		solid = [{wall = [[0.086, 0.014], [0.112, 0.034], [0.121, 0.070], [0.119, 0.104]], thick = 0.012, floor = 0.013}], grips = [{rim = 0.127, y = 0.092}]},
+	pizza_slice = preload("res://pizza/slice.gd").CARD,
 	melting_cheese = HANDFUL,
 	black_olives = HANDFUL,
 	green_olives = HANDFUL,

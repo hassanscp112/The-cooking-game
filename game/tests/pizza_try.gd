@@ -20,9 +20,22 @@ func pizzas() -> Pizzas:
 
 func d() -> Dough:
 	for it in main.kitchen.items:
+		if it is Dough and pizzas().all.has(it.id):
+			return it
+	for it in main.kitchen.items:
 		if it is Dough:
 			return it
 	return null
+
+
+var _was := Vector3.ZERO
+
+
+## where the pizza is, or was before it was cut
+func _mid() -> Vector3:
+	if d() and pizzas().all.has(d().id):
+		_was = d().global_position
+	return _was
 
 
 func _bits(kind: String, thick: float, long: float, n: int, right: bool) -> Array:
@@ -179,7 +192,7 @@ func _do(c: String) -> void:
 				await get_tree().process_frame
 				t += get_process_delta_time()
 				var a := lerpf(float(w[4]), float(w[5]), smoothstep(0.0, 1.0, minf(1.0, t / float(w[6]))))
-				var p := d().global_position
+				var p := _mid()
 				await super("cam %f %f %f %f %f %f %s" % [p.x + cos(a) * float(w[1]), p.y + float(w[2]), p.z + sin(a) * float(w[1]), p.x, p.y + 0.012, p.z, w[3]])
 		"near":                                             # near NAME: puts it here on the table: near ladle X Z TURN
 			var it := thing(w[1])
@@ -211,8 +224,42 @@ func _do(c: String) -> void:
 			var t := Time.get_ticks_usec()
 			z._shape()
 			print("COST shape ", Time.get_ticks_usec() - t)
+		"slice":                                            # slice DEGREES X Z: straight through all of it, X Z beside its middle
+			var p := _mid()
+			var on: Array[Item] = []
+			for it in k.items:
+				if it is PizzaSlice or it is Dough and pizzas().all.has(it.id):
+					on.append(it)
+			var was := Time.get_ticks_usec()
+			var n := pizzas().cut(on, p + Vector3(float(w[2]) if w.size() > 2 else 0.0, 0, float(w[3]) if w.size() > 3 else 0.0), Vector3.RIGHT.rotated(Vector3.UP, deg_to_rad(float(w[1]))))
+			print("COST cut %d in %d us" % [n, Time.get_ticks_usec() - was])
+		"off":                                              # off N X Y Z TURN: slice number N is held there, seen from where the pizza is
+			var all := k.items.filter(func(it: Item) -> bool: return it is PizzaSlice)
+			var o: PizzaSlice = all[int(w[1])]
+			o.shelve(true)
+			o.global_transform = Transform3D(Basis(Vector3.UP, float(w[5]) if w.size() > 5 else 0.0), _mid() + Vector3(float(w[2]), float(w[3]), float(w[4])))
+			o.reset_physics_interpolation()
+		"pull":                                             # pull N X Y Z S: slice N goes so far from where it lies, softly, and its tip hangs
+			var all := k.items.filter(func(it: Item) -> bool: return it is PizzaSlice)
+			var o: PizzaSlice = all[int(w[1])]
+			o.shelve(true)
+			var from := o.global_position
+			var t := 0.0
+			while t < float(w[5]):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+				var e := smoothstep(0.0, 1.0, minf(1.0, t / float(w[5])))
+				o.global_position = from + Vector3(float(w[2]), float(w[3]), float(w[4])) * e
+				o.reset_physics_interpolation()
+				o.sag = 1.1 * e
+				for m in o._mats:
+					m.set_shader_parameter("sag", o.sag)
+		"slices":
+			for it in k.items:
+				if it is PizzaSlice:
+					print("MARK slice %d at %s, %.0f g, things %d, up %.2f, eats %s" % [it.id, it.global_position.snappedf(0.001), it.grams(), it.piece.things.size(), it.global_basis.y.y, it.bites().map(func(b: Dictionary) -> String: return "%s %.1fg d%.2f b%.2f" % [b.kind, b.grams, b.done, b.brown])])
 		"above":                                            # above DIST HIGH FOV: looks at the pizza
-			var p := d().global_position
+			var p := _mid()
 			await super("cam %f %f %f %f %f %f %s" % [p.x + 0.03, p.y + float(w[2]), p.z + float(w[1]), p.x, p.y + 0.01, p.z, w[3]])
 		_:
 			await super(c)
