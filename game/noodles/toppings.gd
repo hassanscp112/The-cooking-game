@@ -164,6 +164,12 @@ func place_for(v: Item, it: Item, p: Vector2, yaw: float, half: Vector3) -> Tran
 				continue
 			var s := Vector2(u.x * half.x, u.y * half.z)
 			spots.append(Vector3(s.x, top(v, p + x * s.x + z * s.y, it.id), s.y))
+	if h:                                                    # the rim is thin and hard: nothing sinks into it, and between two of those places it is easily missed
+		for i in 28:
+			var q := Vector2.from_angle(TAU * i / 28.0) * h.brim.x - p
+			var s := Vector2(q.dot(x), q.dot(z))
+			if (s / Vector2(half.x, half.z)).length() < 1.0:
+				spots.append(Vector3(s.x, h.brim.y + SINK + 0.001, s.y))
 	var slope := Vector2.ZERO
 	var y := _rests(spots, slope)
 	var by_ := 0.32
