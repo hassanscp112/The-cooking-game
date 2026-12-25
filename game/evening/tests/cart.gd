@@ -50,6 +50,7 @@ func soup(b: Item, more := {}) -> void:
 	parts.merge(more, true)
 	l.brews[b.id] = Brew.new(parts, more.get("_heat", 64.0))
 	l.brews[b.id].parts.erase("_heat")
+	l.brews[b.id].melted["~salt"] = l.brews[b.id].amount() * 0.0075
 
 
 func bowl_at(i: int, x: float, z: float) -> Item:

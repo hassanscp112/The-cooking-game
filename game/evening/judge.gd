@@ -136,7 +136,7 @@ static func fault(d: Dictionary, want := {}) -> String:
 		return "cold"
 	if d.get("muddy", 0.0) > Worth.MUDDY:
 		return "muddy"
-	if t.has("salt") and _salt_counts(d) and t.salt < Worth.SALT.bland and d.get("what", "") not in ["tea", "bread"] and t.get("sweet", 0.0) < 1.0:
+	if t.has("salt") and t.salt < Worth.SALT.bland and d.get("what", "") not in ["tea", "bread"] and t.get("sweet", 0.0) < 1.0:
 		return "bland"
 	if d.get("over", 0.0) > Worth.MUSH:
 		return "mush"
@@ -144,11 +144,6 @@ static func fault(d: Dictionary, want := {}) -> String:
 	if word in LOUD and not (d.get("what", "") == "tea" and word in ["sweet", "bitter"]) and _find(want, word) == ["that"]:
 		return word
 	return ""
-
-
-## as long as salt can't dissolve in a pot yet, nobody misses it there
-static func _salt_counts(d: Dictionary) -> bool:
-	return d.get("how", "") != "pot" or Brew.KINDS.has("~salt")
 
 
 ## the first thing of `want` that isn't so. Empty: all of it is
