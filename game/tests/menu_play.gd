@@ -5,6 +5,7 @@ extends "res://tests/play.gd"
 ##   type 482913            on the keyboard; enter
 ##   nobody / sit KIND SEAT FACE     who sits by the fire                     glass 0/1    without or with words and buttons
 ##   board PAGE             that page of the slate                          set NAME VALUE     a setting
+##   hint WAY               the small moving picture for that movement (down, side, out, fro, round)
 ##   film                   first of all, with --write-movie FILE.avi --fixed-fps 30
 ##   seen                   what is on the screen, in words                 come          as if a friend were here (for pictures only)
 
@@ -86,6 +87,9 @@ func _do(c: String) -> void:
 			k.add_cook(77, 1, "Ali")
 			k.cooks[77].place = Vector2(0.9, 1.6)
 			k.cooks[77].head = Vector3(0.9, 1.64, 1.6)
+		"hint":                                             # hint WAY: the moving picture for that movement
+			main.set_process(false)
+			get_tree().process_frame.connect(func() -> void: main.hud.aim("hint", true, false, w[1]))
 		"film":                                             # with --write-movie: draws every picture, and the pointer too
 			RenderingServer.render_loop_enabled = true
 			var top := CanvasLayer.new()

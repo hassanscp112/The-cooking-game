@@ -354,6 +354,12 @@ func _draw_aim() -> void:
 			for i in 4:
 				dots.append(Vector2(52, -42 + i * 13))
 			tips.append([Vector2(52, 38), Vector2.DOWN])
+		"fro":
+			way = Vector2(0, sin(t * TAU) * -34.0)
+			for i in 3:
+				dots.append(Vector2(52, -13 + i * 13))
+			for s: float in [-1.0, 1.0]:
+				tips.append([Vector2(52, s * 48), Vector2(0, s)])
 		"round":
 			way = Vector2.from_angle(t * TAU) * 34.0
 			for i in 14:
