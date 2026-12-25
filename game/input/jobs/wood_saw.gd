@@ -123,7 +123,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var saw := f.hand().held
 	if _over or saw == null or not is_instance_valid(_k):
 		_over = true
-		return f._in_hand(dt)
+		return f._in_hand(dt, f.hand())
 	_step(dt)
 	if _next > 0.0:                                          # one has dropped: over to the next
 		_next -= dt
@@ -131,11 +131,11 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			_e = _e if _k.off[_e] < Trunk.EACH else _k.end_at(_cut())
 			if _left or _e < 0:
 				_over = true
-				return f._in_hand(dt)
+				return f._in_hand(dt, f.hand())
 			_aim()
 			_deep = _k.deep[_e]
 		else:
-			return _ready_pose(saw.kind) if _e >= 0 and _k.off[_e] < Trunk.EACH else f._in_hand(dt)
+			return _ready_pose(saw.kind) if _e >= 0 and _k.off[_e] < Trunk.EACH else f._in_hand(dt, f.hand())
 	var was := _s
 	_still = 0.0 if absf(drag.y) > 0.0015 else _still + dt
 	if _still > REST:
