@@ -18,7 +18,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if not held is Dough or hit.is_empty() or not hit.collider is Dough or f.cook.kitchen.get_node_or_null("Bakery") == null:
 		return null
 	var d: Dough = hit.collider
-	return d if d.lies() and (held as Dough).grams() < d.grams() * 1.05 and d.tall > 0.012 else null
+	return d if d.lies() and not d.taken() and (held as Dough).grams() < d.grams() * 1.05 and d.tall > 0.012 else null
 
 
 func begin(on: Item, at: Vector3) -> void:

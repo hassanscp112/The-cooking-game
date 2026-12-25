@@ -29,6 +29,7 @@ var h := PackedFloat32Array()    # height of each column
 var v := PackedFloat32Array()    # dough in each column, never changes in total
 var radius := ROUND
 var tall := HIGH
+var new := true                   # still the lump that lies there in the morning: a late friend has the same one without a word
 var presses := 0                 # how many presses this lump has had: friends compare this
 
 var _mesh := ArrayMesh.new()
@@ -125,6 +126,7 @@ func _shape() -> void:
 
 ## What the batch in the trough has become (see Batch.lump): the same shape, now as one dough. This thing already lies where its middle was
 func lay_over(l: Dictionary) -> void:
+	new = false
 	bend = {}
 	mix = l.parts
 	kneaded = 0.0
@@ -175,6 +177,7 @@ func wet() -> float:
 
 ## something more is in it now
 func take_in(what: Dictionary) -> void:
+	new = false
 	var was := grams()
 	for kind: String in what:
 		mix[kind] = float(mix.get(kind, 0.0)) + float(what[kind])
@@ -192,6 +195,7 @@ func _grow(by: float) -> void:
 
 ## something falls onto it: flour, a sip of water, salt. It lies there until it is kneaded in
 func strew(what: Dictionary) -> void:
+	new = false
 	for kind: String in what:
 		loose[kind] = float(loose.get(kind, 0.0)) + float(what[kind])
 	_dirty = true
@@ -232,6 +236,7 @@ func _renew() -> void:
 
 
 func fresh() -> void:
+	new = true
 	mix = PLAIN.duplicate()
 	loose = {}
 	tense = 0.0
@@ -250,6 +255,7 @@ func fresh() -> void:
 
 ## a bit of old dough, as it comes out of the leaven pot: soft and full of bubbles
 func old() -> void:
+	new = false
 	mix = {flour = 13.0, water = 9.0, leaven = 48.0}
 	loose = {}
 	tense = 0.0
@@ -312,6 +318,7 @@ func _areas() -> PackedFloat32Array:
 ## One press: points is a list of [x, z, bottom, radius, push x, push z] in the dough's own space. The push: how far that bit of the hand has slid
 ## since the last press. Dough can't be squeezed into less, so what goes away under the hand makes room for itself all around
 func press(points: Array) -> void:
+	new = false
 	presses += 1
 	if Engine.get_physics_frames() - _touched > 240 or _spot.distance_to(global_position) > 0.25:
 		_spot = global_position
@@ -599,6 +606,7 @@ func _level(flow: float) -> void:
 ## One bit of rolling: the pin lies from a to b (in the dough's own space, seen from above), its underside at `low`, and has just moved by `m`.
 ## What it squashes goes ahead of it and a little behind. `r`: how thick the pin is. True if there was dough under it
 func roll(a: Vector2, b: Vector2, low: float, m: Vector2, r: float) -> bool:
+	new = false
 	if bend:
 		_lay_flat()
 	presses += 1
@@ -700,6 +708,7 @@ func edge_at(way: Vector2) -> float:
 
 ## fingers under the edge that lies furthest this way
 func take_edge(way: Vector2) -> void:
+	new = false
 	if bend:
 		_lay_flat()
 	_read_grid()
@@ -731,6 +740,7 @@ func let_edge() -> void:
 
 ## turned a little on the spot, once it lies flat again: nobody kneads it twice the same way. Radians
 func spin(by: float) -> void:
+	new = false
 	_spin = by
 
 
@@ -1068,7 +1078,13 @@ func amount() -> float:
 
 ## on the table, where hands and pins can work on it
 func lies() -> bool:
-	return holders.is_empty() and inside == null and not afloat and not shelved and global_basis.y.y > 0.8
+	return holders.is_empty() and inside == null and not afloat and not shelved and skin.visible and global_basis.y.y > 0.8
+
+
+## somebody else's by now: a pizza is this dough with things on it, and nobody pulls bits off a pizza
+func taken() -> bool:
+	var pizzas := kitchen.get_node_or_null("Pizzas")
+	return pizzas != null and "all" in pizzas and pizzas.all.has(id)
 
 
 func press_here(p: Vector3) -> bool:
@@ -1400,6 +1416,7 @@ func cut(at: Vector2, n: Vector2, other: Dough) -> void:
 
 ## A bit is being pulled off: from `at`, a point of its own space, this wide
 func take_bit(at: Vector2, r: float) -> void:
+	new = false
 	if bend:
 		_lay_flat()
 	pull = {at = at, r = r, by = Vector3.ZERO, want = Vector3.ZERO, held = true}
@@ -1458,6 +1475,7 @@ func tear(other: Dough) -> void:
 
 ## Two doughs out of one: the middle of each and how far it reaches all around. The grid holds the shape they had together
 func _part_with(other: Dough, share: float, mid2: Vector2, far2: PackedFloat32Array, mid: Vector2, far: PackedFloat32Array) -> void:
+	new = false
 	var all := amount()
 	for list: Array in [[mix, other.mix], [loose, other.loose]]:
 		list[1].clear()
@@ -1472,6 +1490,7 @@ func _part_with(other: Dough, share: float, mid2: Vector2, far2: PackedFloat32Ar
 
 ## a new net over a part of the shape in `from`'s grid
 func _lay_in(from: Dough, mid: Vector2, far: PackedFloat32Array, ml: float) -> void:
+	new = false
 	var i := 0
 	for r in RINGS + 1:
 		for s in (1 if r == 0 else SPOKES):
@@ -1532,6 +1551,7 @@ func bit_at() -> Vector3:
 
 ## Another dough lies on it or beside it and is kneaded in: it is a bump on this one now, and the next pushes spread it
 func swallow(other: Dough) -> void:
+	new = false
 	var inv := global_transform.affine_inverse() * other.global_transform
 	var more := other.amount()
 	var all := amount() + more
@@ -1769,7 +1789,14 @@ func _fade_marks() -> void:
 
 # ------------------------------------------------------------ for friends who join later, or drift apart
 
+## as it came: nobody has done anything to it, it only sank a little by itself. Or it is the old dough in its pot, which the bakery sends by its number
+func untouched() -> bool:
+	return shelved or (new and presses == 0 and loose.is_empty())
+
+
 func pack() -> PackedByteArray:
+	if untouched():
+		return PackedByteArray()
 	var b := StreamPeerBuffer.new()
 	b.put_32(presses)
 	b.put_u8(_calm)
@@ -1826,6 +1853,9 @@ static func _get_small(b: StreamPeerBuffer) -> PackedFloat32Array:
 
 
 func unpack(data: PackedByteArray) -> void:
+	if data.is_empty():
+		return
+	new = false
 	var b := StreamPeerBuffer.new()
 	b.data_array = data
 	presses = b.get_32()

@@ -23,6 +23,7 @@ class_name Cards
 ## filled    what is in a vessel when the evening starts, [liquids, degrees]. most: so many millilitres run out of it in a second at most
 ## heavy     where its weight is, if not in its middle: a ladle that leans on a rim must not tip over it by its long handle
 ## hangs     it can't be taken, only touched
+## aims      what you pour into it runs where you look, not into its middle: a wide trough
 ## fixed     it stands there for good, nobody can take it: a heap of flour in its trough
 ## holds     the inside line of a vessel for what is liquid, [radius, height] from the bottom to the rim, where it differs from its wall
 ## tray      half size and height of a flat top that other things ride on

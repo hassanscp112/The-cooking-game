@@ -411,6 +411,25 @@ func _do(c: String) -> void:
 			for it in main.kitchen.items:
 				if it is Hung:
 					print("SWING ", (it.lean * Hung.LONG).snapped(Vector2.ONE * 0.001), " fast ", snappedf(it.speed.length() * Hung.LONG, 0.01), " in it ", main.kitchen.riders(it).map(func(o: Item) -> String: return "%s %s" % [o.kind, (o.global_position - it.global_position).snapped(Vector3.ONE * 0.01)]))
+		"bread":                                            # bread ID wrap L W T SHUT | bread ID flat | bread ID eaten SHARE | bread ID soak X Y Z G
+			var b := thing(w[1]) as Flatbread
+			match w[2]:
+				"wrap": b.wrap(float(w[3]), float(w[4]), float(w[5]), float(w[6]))
+				"flat": b.flat()
+				"hang": _hang_up(b)
+				"marks":                                         # does the bread know where the picture has its points?
+					for i in 9:
+						for j in 9:
+							var q := Vector2((i - 4) / 4.2 * 0.125, (j - 4) / 4.2 * 0.165)
+							if q.length() < b._rim_at(q) * 0.97:
+								var m := MeshInstance3D.new()
+								m.mesh = BoxMesh.new()
+								m.mesh.size = Vector3(0.004, 0.004, 0.004)
+								b.add_child(m)
+								m.transform = b.over_it(Vector3(q.x, 0.001, q.y))
+				"eaten": b.eaten_to(float(w[3]))
+				"soak": b.soak(b.global_position + Vector3(float(w[3]), float(w[4]), float(w[5])), float(w[6]), Color(0.42, 0.10, 0.03))
+				"make": print("BREAD ", main.kitchen.make("flatbread", main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, float(w[6]) if w.size() > 6 else 0.0), Vector3(float(w[3]), float(w[4]), float(w[5])))).id)
 		"open":                                             # open NAME DX DY DZ D X Z: cut it there and lay the piece down at X Z, its cut face up
 			var fd: Food = thing(w[1])
 			var cu := main.kitchen.get_node("Cuts")
@@ -565,3 +584,16 @@ func _look(at: Callable, secs: float) -> void:
 		var e := smoothstep(0.0, 1.0, minf(1.0, t / secs))
 		c.yaw = lerp_angle(yaw, c.yaw, e)
 		c.pitch = lerpf(pitch, c.pitch, e)
+
+
+## a bread over a skewer that nobody sees, for a while
+func _hang_up(b: Flatbread) -> void:
+	b.freeze = true
+	var there := b.global_transform
+	for i in 900:
+		if not is_instance_valid(b):
+			return
+		b.global_transform = there
+		b.hang(Vector3(0, 0, -0.1), Vector3(0, 0, 0.1), 0.014)
+		await get_tree().process_frame
+	b.freeze = false

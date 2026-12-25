@@ -443,6 +443,7 @@ func _late_batch() -> void:
 
 ## what it costs when everything is out
 func _busy() -> void:
+	bakery.kitchen.release(f.hand())
 	into({flour = 500.0})
 	into({water = 300.0})
 	var v := thing("trough")

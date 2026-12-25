@@ -10,6 +10,7 @@ const WIDE := 0.46               # metres along each side
 const STEP := WIDE / (M - 1)
 const OFF := 0.004               # it lies so far above what is under it
 
+var _sat := 0.0                   # how high what lies under it was when it was last laid
 var over := 0                    # the thing it covers, 0: none
 var _p := PackedVector3Array()   # in the world
 var _to := PackedVector3Array()
@@ -94,7 +95,8 @@ func lay(on: Item) -> void:
 func _sit(on: Item) -> void:
 	_lies.clear()
 	var r: float = on.round_part() if on.is_vessel() else (on as Dough).radius
-	_fit(r + 0.012, _top(on) + 0.012)
+	_sat = _top(on)
+	_fit(r + 0.012, _sat + 0.012)
 
 
 func _top(on: Item) -> float:
@@ -142,7 +144,7 @@ func _process(dt: float) -> void:
 	elif over and _look > 0.25:                              # does the dough rise?
 		_look = 0.0
 		var on := kitchen.thing(over)
-		if on is Dough and absf((on as Dough).tall + 0.012 - _shape.height) > 0.0025:
+		if on is Dough and absf(_top(on) - _sat) > 0.0025:
 			_sit(on)
 			_awake = maxi(_awake, 30)
 	if _awake <= 0:

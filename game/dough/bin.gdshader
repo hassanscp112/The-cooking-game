@@ -13,9 +13,10 @@ const float PIT = 0.112;                 // so wide the live flour is
 const float LEVEL = 0.150;               // and so high the rest lies
 
 varying vec2 at;
+varying float slope;                    // the side towards the fire is lighter, whatever light falls on it: else one sees no heap
 
 float still(vec2 p) {                    // hand-high waves, higher towards the two ends
-	return LEVEL + 0.014 * smoothstep(0.17, 0.27, abs(p.y)) + 0.007 * sin(p.y * 31.0 + 1.7 * sin(p.x * 24.0)) + 0.004 * sin(p.x * 47.0 + p.y * 19.0 + 1.0)
+	return LEVEL + 0.030 * smoothstep(0.13, 0.25, abs(p.y)) * (0.75 + 0.25 * sin(p.x * 19.0 + 2.0)) + 0.022 * smoothstep(0.05, 0.15, p.x) + 0.007 * sin(p.y * 31.0 + 1.7 * sin(p.x * 24.0)) + 0.004 * sin(p.x * 47.0 + p.y * 19.0 + 1.0)
 			- 0.010 * smoothstep(0.0, 0.03, abs(p.x) - half.x + 0.03) * 0.6;
 }
 
@@ -31,14 +32,18 @@ void vertex() {
 	at = p;
 	const float e = 0.008;
 	NORMAL = normalize(vec3(top(p - vec2(e, 0.0)) - top(p + vec2(e, 0.0)), 2.0 * e, top(p - vec2(0.0, e)) - top(p + vec2(0.0, e))));
+	slope = clamp(dot(NORMAL, normalize(vec3(-0.55, 0.62, 0.30))) - 0.40, 0.0, 0.5);
 	VERTEX.y = top(p);
 }
 
 void fragment() {
 	vec4 a = texture(paint, at / 0.24);
 	float fine = dot(a.rgb, vec3(0.333));
-	ALBEDO = FLOUR * (0.86 + 0.42 * (fine - 0.55)) * (0.94 + 0.12 * a.a);
+	ALBEDO = min(FLOUR * 1.16 * (0.86 + 0.42 * (fine - 0.55)) * (0.94 + 0.12 * a.a) * (0.84 + 0.62 * slope), vec3(0.96));
 	EMISSION = ALBEDO * vec3(1.0, 0.88, 0.70) * 0.16 * aimed;
+	vec2 wall = half - abs(at);                      // it lies in the shade of the wood round it, and the wood shows through where it is thin
+	float rim = min(wall.x, wall.y) + 0.010 * (fine - 0.5) + 0.004 * sin(at.y * 60.0) * sin(at.x * 41.0);
+	ALBEDO = mix(vec3(0.20, 0.125, 0.07), ALBEDO, smoothstep(-0.001, 0.007, rim)) * mix(0.62, 1.0, smoothstep(0.0, 0.045, rim));
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.05;
 }
