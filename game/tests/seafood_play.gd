@@ -4,6 +4,9 @@ extends "res://tests/play.gd"
 ##   carp X Y Z             an open flat carp lies there
 ##   coat KIND [TOOL]      every open carp has this sauce on it
 ##   lay [N]                an open carp lies on the embers, or the one from ring N
+##   done X BROWN           every open carp is cooked and browned so far
+##   eat SHARE              so much of every open carp is eaten
+##   put KIND X Y Z         a new thing
 ##   rings                  how the three rings are
 ##   season N               turmeric, salt and tamarind on it
 ##   haste X                the fire works so many times faster
@@ -50,6 +53,22 @@ func _do(c: String) -> void:
 				it = main.kitchen.make("carp_open", main.kitchen.new_id(), Transform3D(Basis(), Vector3(0, 1.3, 0))) as Carp
 				it.pressed = 1.0
 			_sea().lay_on(it, PI * 0.5)
+		"eat":                                                   # eat SHARE: so much of every open carp is gone
+			for it in main.kitchen.items:
+				if it is Carp and it.opened():
+					it.eaten_to(float(w[1]))
+					print("EATEN left %.2f, next from here %s" % [it.left(), it.next_bite(main.kitchen.my_cook().head)])
+		"done":                                                  # done X BROWN: every open carp is this far, inside and out
+			for it in main.kitchen.items:
+				if it is Carp and it.opened():
+					for i in Carp.N:
+						it.done[i] = float(w[1])
+						it.brown[0][i] = float(w[2]) * (0.75 + 0.5 * fposmod(i * 0.618, 1.0))
+						it.brown[1][i] = float(w[2])
+						it.wet[0][i] = 0.1
+					it.changed = true
+		"put":                                                   # put KIND X Y Z
+			main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(), Vector3(float(w[2]), float(w[3]), float(w[4]))))
 		"rings":
 			for s in _sea().stands:
 				print("RING far %.2f turn %.2f peek %.2f fish %s job %s" % [s.far, s.turn, s.peek, s.id, main.kitchen.my_cook().hands[0].mood])

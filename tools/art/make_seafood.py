@@ -288,7 +288,7 @@ def paint_spoon(p, n):
 
 
 v, t = mesh(spoon, (-4.4, -2.4, -15), (4.4, 3.4, 16), .34, 260)
-finish('Sauce_Spoon', v, t, (640, 384, 128, 128), paint_spoon, spoon, 1.6, 1.05)
+finish('Sauce_Spoon', v, t, (640, 384, 128, 96), paint_spoon, spoon, 1.6, 1.05)
 
 
 # ------------------------------------------------------------ pulp.png: what a thick sauce is made of. Tiles. r how light, g pale slivers of onion, b green flecks, a how high it stands
@@ -329,6 +329,22 @@ def pulp():
 
 from PIL import Image  # noqa: E402
 Image.fromarray((pulp() * 255).round().astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'pulp.png'))
+
+# ------------------------------------------------------------ a flake of cooked fish on somebody's bread. Its colour comes from the fish
+def flake(p):
+    d = (np.linalg.norm((p - [0, .75, 0]) / [1.9, .85, 1.5], axis=-1) - 1) * .85
+    return d + .10 * np.sin(p[..., 0] * 2.6 + p[..., 2] * 1.2) + .06 * np.sin(p[..., 2] * 3.4 + 1)
+
+
+def paint_flake(p, n):
+    line = np.abs(((p[:, 0] * .8 + p[:, 2] * .35 + .2 * soft(p, .5)) / .55) % 1 - .5)
+    c = np.ones((len(p), 3)) * [.93, .90, .84] * (.78 + .34 * soft(p, .9)[:, None])
+    return mix(c, c * [.70, .60, .48], step(.18, .05, line) * .75)
+
+
+v, t = mesh(flake, (-2.6, -.6, -2.2), (2.6, 2.2, 2.2), .10, 92)
+finish('Flake', v, t, (640, 480, 32, 32), paint_flake, flake, .6, 1.1)
+
 
 # ------------------------------------------------------------ the big tray, cut out of one board, worn pale where the knife went
 board = S('wood_oiled-worn-table', .80, 1.35, (1.05, .98, .84))

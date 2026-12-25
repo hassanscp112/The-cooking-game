@@ -163,6 +163,12 @@ void fragment() {
 		vec3 left = mix(vec3(0.30, 0.215, 0.120) * (0.55 + 0.7 * m.b), vec3(0.74, 0.66, 0.50), smoothstep(0.3, 0.7, m.g));
 		c = mix(c, left, bare);
 	}
+	if (in_side && f.a > 0.02) {                                         // where a bite came off one sees the white meat between its flakes
+		float torn = smoothstep(0.10, 0.30, f.a + (h.g - 0.4) * 0.25) * (1.0 - bare);
+		vec3 meat = mix(vec3(0.62, 0.46, 0.30), vec3(0.88, 0.76, 0.56), m.b) * (1.0 - 0.45 * m.r);
+		c = mix(c, meat, torn * 0.9);
+		over *= 1.0 - torn;
+	}
 	float shine = max(glaze(b, max(wet, sauce * 0.6 * (1.0 - smoothstep(0.7, 1.0, b)))), raw_shine * (1.0 - white));
 	// fat: beads that gather, let go and run down
 	if (runs > 0.01 && now < 1.0) {

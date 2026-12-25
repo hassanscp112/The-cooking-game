@@ -11,7 +11,7 @@ const FIRST := 38810                     # numbers of what I bring
 
 ## where my things stand on the low table: what, x along it (+ is the end next to the cart), z (+ is next to the log), turned by
 const STANDS := [["sauce_pot", 0.440, 0.125, 0.5], ["tamarind_bowl", 0.452, -0.130, 0.3], ["amba_bowl", 0.292, -0.160, 1.9], ["sauce_spoon", 0.250, 0.062, 1.50], ["herb_brush", 0.255, -0.022, 1.66],
-	["salt_cellar", 0.168, 0.168, 0.4], ["turmeric_bowl", 0.158, -0.165, 1.0]]
+	["salt_cellar", 0.168, 0.168, 0.4], ["turmeric_bowl", 0.158, -0.165, 1.0], ["fish_tray", -0.222, 0.0, 0.0]]
 
 var kitchen: Kitchen
 var sea: Seafood

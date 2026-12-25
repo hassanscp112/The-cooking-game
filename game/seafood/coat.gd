@@ -42,6 +42,17 @@ func high(p: Vector2) -> float:
 	return mm[dot(p)] * 0.001
 
 
+func colour(p: Vector2) -> Color:
+	var i := dot(p) * 3
+	return Color8(hue[i], hue[i + 1], hue[i + 2])
+
+
+## it goes with the bite
+func scrape(p: Vector2, r: float) -> void:
+	_blot(p, r, func(i: int, k: float) -> void: mm[i] *= 1.0 - minf(1.0, k * 2.4))
+	changed = true
+
+
 ## millilitres
 func much() -> float:
 	var s := 0.0

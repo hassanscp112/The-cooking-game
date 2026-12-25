@@ -408,6 +408,89 @@ func cook(dt: float, heat: Callable) -> void:
 		done[i] = minf(2.0, done[i] + (a[i] + 0.7 * b[i]) * COOKS * _soon[i] * dt)
 
 
+# ------------------------------------------------------------ eating it
+
+static var _meat := PackedFloat32Array()     # how much meat lies at each place, all of them together are 1
+
+
+static func meat() -> PackedFloat32Array:
+	if _meat.is_empty():
+		var sum := 0.0
+		for y in ACROSS:
+			for x in ALONG:
+				var u := (x + 0.5) / ALONG
+				var v := absf((y + 0.5) / ACROSS - 0.5) * 2.0
+				var m := (0.18 + 0.82 * sin(acos(clampf(v * 2.0 - 1.0, -1.0, 1.0)))) * along(THICK, u) * along(HIGH, u)
+				_meat.append(m)
+				sum += m
+		for i in N:
+			_meat[i] /= sum
+	return _meat
+
+
+## 1: nobody has eaten of it, 0: only its bones are left
+func left() -> float:
+	var s := 0.0
+	var m := meat()
+	for i in N:
+		s += m[i] * (1.0 - gone[i])
+	return s
+
+
+## Fingers, bread or a spoon take the meat off here, `p` as in flat_place(). Gives back what share of the whole fish that was
+func bite(p: Vector2, r := 0.030) -> float:
+	var m := meat()
+	var took := 0.0
+	for y in ACROSS:
+		for x in ALONG:
+			var i := y * ALONG + x
+			var q := spot((x + 0.5) / ALONG, (y + 0.5) / ACROSS)
+			var k := clampf((1.0 - Vector2(q.x, q.z - FRONT).distance_to(p) / r) * 2.4, 0.0, 1.0)
+			if k > gone[i]:
+				took += m[i] * (k - gone[i])
+				gone[i] = k
+	if coat:
+		coat.scrape(p, r)
+	changed = true
+	return took
+
+
+## where somebody who sits there takes the next bit: the nearest place with meat on it, a thick one rather than a thin one. (-1, -1): there is none
+func next_bite(from: Vector3) -> Vector2:
+	var best := Vector2(-1, -1)
+	var least := INF
+	var m := meat()
+	for i in N:
+		if gone[i] < 0.5:
+			var q := spot((i % ALONG + 0.5) / ALONG, (i / ALONG + 0.5) / ACROSS)
+			var d := (global_transform * (q - mid)).distance_to(from) - m[i] * 30.0
+			if d < least:
+				least = d
+				best = Vector2(q.x, q.z - FRONT)
+	return best
+
+
+## So much of it is gone, 0 to 1, see travelers/ware.gd. The same bites in the same order on every device
+func eaten_to(share: float) -> void:
+	for n in 160:
+		if 1.0 - left() >= share or left() < 0.02:
+			return
+		var u := 0.06 + 0.88 * fposmod(n * 0.618, 1.0)
+		var side := -1.0 if n % 2 else 1.0
+		bite(Vector2(side * along(HIGH, u) * lerpf(0.86, 0.08, fposmod(n / 26.0, 1.0)), u * LONG), 0.026)
+
+
+## how a flake from there looks: white meat, its brown side, and the sauce on it
+func flake_colour(p: Vector2) -> Color:
+	var u := clampi(int(p.y / LONG * ALONG), 0, ALONG - 1)
+	var v := clampi(int((0.5 + 0.5 * p.x / along(HIGH, p.y / LONG)) * ACROSS), 0, ACROSS - 1)
+	var b := brown[INSIDE][v * ALONG + u]
+	var c := Color(1.0, 0.92, 0.76).lerp(Color(0.72, 0.42, 0.16), clampf(b * 0.6, 0.0, 1.0)).lerp(Color(0.08, 0.05, 0.03), smoothstep(0.85, 1.1, b))
+	if coat:
+		c = c.lerp(coat.colour(p), 0.42 * smoothstep(0.2, 1.2, coat.high(p) * 1000.0))
+	return c
+
+
 # ------------------------------------------------------------ for friends
 
 func pack() -> PackedByteArray:

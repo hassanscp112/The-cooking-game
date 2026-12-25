@@ -572,6 +572,75 @@ func _say_strew(id: int, what: String, at: Vector3, much: float, r: float) -> vo
 		_carp(id).strew(what, _carp(id).global_transform * at, clampf(much, 0.0, 1.0), clampf(r, 0.005, 0.2))
 
 
+# ------------------------------------------------------------ eating together
+
+var _flakes := {}                            # number of the bread or "cook PEER" -> the flake on it, or in that hand
+
+
+## Somebody takes a bite of it: `p` in metres on the open fish, see Carp.next_bite(). `by`: bread in a hand, and `at`: where on it the flake
+## sticks, or `who`: a cook who takes it with the fingers. Everybody sees the hole it leaves.
+## For travelers: Seafood.bite(fish, fish.next_bite(hand), 0.03), called by the host; the colour of their flake is fish.flake_colour(p)
+func bite(c: Carp, p: Vector2, r := 0.030, by: Item = null, at := Vector3.ZERO, who := 0) -> void:
+	_bite(c, p, r, by, at, who)
+	if _friends():
+		_say_bite.rpc(c.id, p, r, by.id if by else -1, at, who)
+
+
+func _bite(c: Carp, p: Vector2, r: float, by: Item, at: Vector3, who: int) -> void:
+	var hue := c.flake_colour(p)
+	Sfx.play("fish_flake", c.global_transform * c.flat_spot(p), 0.8)
+	c.bite(p, r)
+	if by == null and not kitchen.cooks.has(who):
+		return
+	var key: Variant = by.id if by else "cook %d" % who
+	_gone(key)
+	var m := MeshInstance3D.new()
+	m.mesh = _mesh("Flake")
+	m.material_override = Paint.mat(SHEET, 0.0, hue)
+	m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var size := Basis.from_scale(Vector3.ONE * r / 0.022)
+	if by:
+		by.add_child(m)
+		var out := (at - by.shapes_middle()).normalized()
+		var x := out.cross(Vector3.BACK if absf(out.z) < 0.8 else Vector3.UP).normalized()
+		m.transform = Transform3D(Basis(x, out, x.cross(out)) * size, at - out * 0.004)
+	else:
+		(kitchen.cooks[who] as Cook).hands[0].add_child(m)
+		m.transform = Transform3D(Basis(Vector3.RIGHT, 0.5) * size, Vector3(0, -0.052, -0.098))
+	_flakes[key] = m
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _say_bite(id: int, p: Vector2, r: float, by: int, at: Vector3, who: int) -> void:
+	if _carp(id) and _carp(id).opened() and p.is_finite() and is_finite(r) and at.is_finite() and at.length() < 0.5:
+		_bite(_carp(id), p.clamp(Vector2(-0.2, 0.0), Vector2(0.2, Carp.LONG)), clampf(r, 0.005, 0.06), kitchen.thing(by), at, who)
+
+
+## and it is gone in a mouth. The same `by` or `who` as before
+func swallow(by: Item = null, who := 0) -> void:
+	_swallow(by.id if by else -1, who)
+	if _friends():
+		_say_swallow.rpc(by.id if by else -1, who)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _say_swallow(by: int, who: int) -> void:
+	_swallow(by, who)
+
+
+func _swallow(by: int, who: int) -> void:
+	var key: Variant = by if by >= 0 else "cook %d" % who
+	if _flakes.has(key) and is_instance_valid(_flakes[key]):
+		Sfx.play("crust" if by >= 0 else "fish_flake", _flakes[key].global_position, 0.45, 0.9)
+	_gone(key)
+
+
+func _gone(key: Variant) -> void:
+	if _flakes.has(key) and is_instance_valid(_flakes[key]):
+		_flakes[key].queue_free()
+	_flakes.erase(key)
+
+
 # ------------------------------------------------------------ friends who come later, and starting over
 
 func pack() -> Array:
