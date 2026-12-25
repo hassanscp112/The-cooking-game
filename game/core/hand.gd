@@ -44,6 +44,7 @@ var _fit_key := ""
 var _bar := {}                   # the handle it has closed round, see Grips.handle
 var _end := 0.0                  # which end of it does the work, see Grips.tip
 var _on := Vector3.ZERO          # where on it, in the thing's space
+var _on_to := Vector3.ZERO       # and where on it the hand is sliding to
 var _thumb := 1.0                # which end of it the thumb points to
 var _w := Vector3.ZERO           # which way round it the wrist lies, in the thing's space
 var _lean := 0.0
@@ -118,10 +119,7 @@ func shift(to: Transform3D, secs: float) -> void:
 		_bar = {}
 		fingers.wrap(held.shapes(), to)
 	elif bar == _bar:                                          # still round this handle: at most a bit further along it
-		var on := Geometry3D.get_closest_point_to_segment(_in_card(to * Fingers.hollow(_bar.r)), _bar.bar, _bar.to)
-		if on.distance_to(_on) > 0.01:
-			_on = on
-			_regrip(_so)
+		_on_to = Geometry3D.get_closest_point_to_segment(_in_card(to * Fingers.hollow(_bar.r)), _bar.bar, _bar.to)
 	else:
 		_take_bar(to)
 		_regrip(held.drawn().affine_inverse() * shown)
@@ -153,6 +151,7 @@ func _take_bar(g: Transform3D) -> void:
 	var turn := held.handle_turn().basis.inverse()
 	var u := (_bar.to - _bar.bar as Vector3).normalized()
 	_on = Geometry3D.get_closest_point_to_segment(_in_card(g * Fingers.hollow(_bar.r)), _bar.bar, _bar.to)
+	_on_to = _on
 	var x := turn * g.basis.x
 	var z := turn * g.basis.z
 	_thumb = 1.0 if (-x * side).dot(u) >= 0.0 else -1.0
@@ -201,8 +200,10 @@ func _fist(dt: float, at: Transform3D) -> Transform3D:
 		w = w.rotated(t, clampf(off * (1.0 - exp(-dt * fast)), -10.0 * dt, 10.0 * dt))
 	_w = (all.inverse() * w).normalized()
 	_lean = lerpf(_lean, Grips.lean_for(t, d), 1.0 - exp(-dt * 9.0))
+	var slides := _on.distance_to(_on_to)
+	_on = _on.lerp(_on_to, 1.0 - exp(-dt * 4.0 / _shift_long))
 	var g := Grips.fist_at(u * _thumb, _w, _lean, side, _on, float(_bar.r))
-	fingers.fist(float(_bar.r), _lean)
+	fingers.fist(float(_bar.r), _lean, 1.0 - 0.30 * smoothstep(0.005, 0.05, slides))
 	if _grab < 1.0:                                             # round the thing, not through it
 		_grab = minf(1.0, _grab + dt / 0.28)
 		var k := smoothstep(0.0, 1.0, _grab)
