@@ -163,9 +163,13 @@ func _do(c: String) -> void:
 			var ask: Array = await Net.invited
 			print("ASKED by ", ask[0])
 			Net.pals.asked.emit(int(ask[1].get_slice(":", 1)))
+		"untilplays":                                           # untilplays ID: until that friend on the pretended Steam has the game open
+			while not Net.pals.friends().any(func(f: Dictionary) -> bool: return f.id == int(w[1]) and f.playing):
+				await get_tree().create_timer(0.2).timeout
+			await get_tree().create_timer(0.5).timeout
 		"joinfound":
-			var mine := func() -> Array: return Net.found.keys().filter(func(k: String) -> bool: return w.size() < 2 or Net.found[k].name == " ".join(w.slice(1)))
-			while mine.call().is_empty():                    # joinfound NAME: that one, else the first
+			var mine := func() -> Array: return Net.pals.found.keys().filter(func(k: String) -> bool: return w.size() < 2 or Net.pals.found[k].name == " ".join(w.slice(1)))
+			while mine.call().is_empty():                    # joinfound NAME: that friend's on Steam, else the first there. On this Wi-Fi the list itself would lead there without Steam
 				await get_tree().process_frame
 			main.go(mine.call()[0])
 		"joinsign":                                             # types the code of the first kitchen on the pretended internet
