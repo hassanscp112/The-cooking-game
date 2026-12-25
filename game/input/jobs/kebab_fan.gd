@@ -7,10 +7,12 @@ const DOWN := -0.50              # radians the leaf hangs under level at the end
 const UP := 0.72
 const PACE := 13.0               # radians a second, by itself: two strokes in a second
 const LAZY := 0.62               # and so much of the whole stroke
+const FAR := Manqal.HALF.x - 0.10
 const REACH := 6.5               # a movement of a seventh of the picture is a whole stroke
 
 var _m: Manqal
 var _x := 0.0
+var _from := 0.0                 # where you began: your head stays there, more or less
 var _turn := 0.0                 # 1: the leaf is up, -1: down
 var _v := 0.0
 var _mine := 0.0                 # where your movement has it
@@ -35,7 +37,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 
 
 func begin(_on: Item, at: Vector3) -> void:
-	_x = clampf(_m.to_local(at).x, -0.30, 0.30)
+	_x = clampf(_m.to_local(at).x, -FAR, FAR)
+	_from = _x
 	_turn = 0.4
 	_v = 0.0
 	_mine = 0.0
@@ -49,7 +52,7 @@ func begin(_on: Item, at: Vector3) -> void:
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
 	var right := f.cook.camera.global_basis.x.dot(_m.global_basis.x)
-	_x = clampf(_x + drag.x * right * 0.40, -0.30, 0.30)
+	_x = clampf(_x + drag.x * right * 0.40, -FAR, FAR)
 	var by := -drag.y if absf(drag.y) > absf(drag.x) * 0.8 else drag.x
 	var fast := absf(by) / maxf(dt, 0.001)
 	_waves = maxf(_waves * exp(-dt * 3.0), smoothstep(0.15, 0.9, fast))
@@ -81,7 +84,7 @@ func pose(turn: float) -> Transform3D:
 
 
 func work_at() -> Vector3:
-	return _m.to_global(Vector3(_x * 0.5, 0.16, 0.0))
+	return _m.to_global(Vector3(lerpf(_from, _x, 0.5), 0.16, 0.0))
 
 
 func near() -> float:

@@ -70,6 +70,17 @@ func _report() -> void:
 			print("%s st %d high %.4f v %.2f top %.4f stroke %.3f edge %.4f off %.4f slit %s n %d" % [Engine.get_process_frames(), j._state, j._high - 1, j._v, j._top - 1, j._stroke, (f.hand().held.global_transform * (e[0] as Vector3).lerp(e[1], 0.62)).y - 1, j._flat(j._edge() - j._at - j._blade * j._stroke).length(), cuts.slits.values().map(func(x: Object) -> float: return snappedf(x.deep, .01)), main.kitchen.items.size()])
 
 
+## the irons that lie on the manqal at the start, one after the other from its fifth place on: there the coals are full
+func _irons(mq: Manqal) -> void:
+	var on := range(Manqal.SKEWERS - Butcher.RACK).filter(func(i: int) -> bool: return main.kitchen.thing(Manqal.iron(i)).shelved)
+	for i: int in on:
+		var was := mq.slot_of(Manqal.iron(i))
+		if was >= 0:
+			mq.slots[was].id = -1
+	for i: int in on:
+		mq._lay(Manqal.iron(i), i + 4, 0.0)
+
+
 func thing(n: String) -> Item:
 	if n.is_valid_int():                                      # by its number: that is the same for all players
 		return main.kitchen.thing(int(n))
@@ -425,16 +436,15 @@ func _do(c: String) -> void:
 			RenderingServer.render_loop_enabled = false
 		"kebab":                                            # kebab N [S]: N skewers with meat, S seconds on the coals
 			var mq: Manqal = main.kitchen.get_node("Manqal")
+			_irons(mq)
 			for i in int(w[1]):
-				var sk: Skewer = main.kitchen.thing(Manqal.FIRST + Manqal.SKEWER + i)
-				if sk.shelved:
-					mq._lay(sk.id, (i + 4) % 8 if mq.covered >> i & 1 else i, 0.0)      # beside the plate, not under it
+				var sk: Skewer = main.kitchen.thing(Manqal.iron(i))
 				if sk.meat.bare() or w.size() < 3:
 					sk.meat.made(Manqal.first_mix().take(Skewer.FULL), Skewer.FULL)
 			if w.size() > 2:
 				for n in int(float(w[2]) * 4.0):
 					if n % 32 == 31:
-						mq.turn(255, 1.0)
+						mq.turn((1 << Manqal.PLACES) - 1, 1.0)
 						for o: Dictionary in mq.slots:
 							o.roll = o.goal
 						mq._hold_skewers(0.0)
@@ -496,7 +506,7 @@ func _do(c: String) -> void:
 			mq.irons.seat()
 			for n in int(float(w[1]) * 4.0):
 				if w.size() > 2 and n % int(float(w[2]) * 4.0) == int(float(w[2]) * 4.0) - 1:
-					mq.turn(255, 1.0)
+					mq.turn((1 << Manqal.PLACES) - 1, 1.0)
 					for o: Dictionary in mq.slots:
 						o.roll = o.goal
 					mq._hold_skewers(0.0)
@@ -931,10 +941,9 @@ func _do(c: String) -> void:
 				bits[i].reset_physics_interpolation()
 			print("cube: %d pieces" % bits.size())
 		"spear":                                            # spear N KIND KIND ...: loose pieces of these foods, one of each in turn, on to skewer N until it is full
-			var sk: Skewer = main.kitchen.thing(Manqal.FIRST + Manqal.SKEWER + int(w[1]))
+			var sk: Skewer = main.kitchen.thing(Manqal.iron(int(w[1])))
 			if sk.shelved:
-				var mn: Manqal = main.kitchen.get_node("Manqal")
-				mn._lay(sk.id, (int(w[1]) + 4) % 8 if mn.covered >> int(w[1]) & 1 else int(w[1]), 0.0)
+				_irons(main.kitchen.get_node("Manqal"))
 			var none := 0
 			for i in 60:
 				var kind: String = w[2 + i % (w.size() - 2)]

@@ -51,7 +51,7 @@ func _ready() -> void:
 	s.set_shader_parameter("dots", Vector2(9, 13))
 	_flame.material_override = s
 	_flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_flame.transform = Transform3D(Basis.from_scale(Vector3(0.030, 0.052, 0.030)), LAMP + Vector3(0, 0.030, 0.064))
+	_flame.transform = Transform3D(Basis.from_scale(Vector3(0.030, 0.052, 0.030)), LAMP + Vector3(0, 0.017, 0.064))
 	add_child(_flame)
 	_light.light_color = Color("ffc795")
 	_light.omni_range = 2.2

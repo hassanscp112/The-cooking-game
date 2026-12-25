@@ -1,8 +1,11 @@
 extends HandJob
 ## The charcoal basket over the manqal: hold, and it tips, and lumps roll out as long as you hold. Move along to spread them.
 
+const FAR := Manqal.HALF.x - 0.07
+
 var _m: Manqal
 var _x := 0.0
+var _from := 0.0
 var _z := 0.0
 var _tip := 0.0
 var _t := 0.0
@@ -24,7 +27,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 
 
 func begin(_on: Item, at: Vector3) -> void:
-	_x = clampf(_m.to_local(at).x, -0.32, 0.32)
+	_x = clampf(_m.to_local(at).x, -FAR, FAR)
+	_from = _x
 	_t = 0.0
 	_owed = 0.0
 	_done = false
@@ -33,7 +37,7 @@ func begin(_on: Item, at: Vector3) -> void:
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
 	var right := f.cook.camera.global_basis.x.dot(_m.global_basis.x)
-	_x = clampf(_x + drag.x * right * 0.9, -0.33, 0.33)
+	_x = clampf(_x + drag.x * right * 0.9, -FAR, FAR)
 	_tip = move_toward(_tip, 0.0 if _done else 1.0, dt * (4.0 if _done else 2.6))
 	if _tip > 0.75:
 		_owed += dt
@@ -51,7 +55,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 
 
 func work_at() -> Vector3:
-	return _m.to_global(Vector3(_x * 0.6, 0.14, 0.0))
+	return _m.to_global(Vector3(lerpf(_from, _x, 0.6), 0.14, 0.0))
 
 
 func near() -> float:

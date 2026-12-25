@@ -6,6 +6,7 @@ const FINGER := 0.76             # under a finger the hand keeps up with it
 
 var _m: Manqal
 var _x := 0.0
+var _from := 0.0
 var _slot := -1
 var _down := false
 var _t := 0.0
@@ -27,6 +28,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 
 func begin(_on: Item, at: Vector3) -> void:
 	_x = _m.to_local(at).x
+	_from = _x
 	_slot = _m.free_slot(_x, _meat())
 	_down = false
 	_t = 0.0
@@ -56,7 +58,7 @@ func _roll(it: Item) -> float:
 
 
 func work_at() -> Vector3:
-	return _m.to_global(Vector3(Manqal.slot_x(_slot) * 0.6, 0.14, -0.05))
+	return _m.to_global(Vector3(lerpf(_from, Manqal.slot_x(_slot), 0.6), 0.14, -0.05))
 
 
 func near() -> float:
