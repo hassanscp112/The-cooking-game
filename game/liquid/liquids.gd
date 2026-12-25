@@ -657,6 +657,7 @@ func top_of(v: Item) -> Surface:
 		s.mat.set_shader_parameter("pot", LOOK.get(v.kind, v.card.get("look", LOOK.bowl)))
 		if v.card.has("own_top"):                            # a glass looks different from a bowl of soup
 			s.mat.shader = load(v.card.own_top)
+			s.visibility_range_end = 3.2                         # small, and seen through the side anyway
 		add_child(s)
 		tops[v.id] = s
 		if big:

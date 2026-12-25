@@ -47,6 +47,7 @@ func _ready() -> void:
 	_spoon.name = "spoon"
 	_spoon.material_override = item.skin.material_override
 	_spoon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_spoon.visibility_range_end = 3.2                         # from afar it is less than one pixel wide
 	add_child(_spoon)
 	var b: Brew = liquids.brews.get(item.id) if liquids else null
 	if b:
