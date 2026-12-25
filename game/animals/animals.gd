@@ -334,8 +334,11 @@ func _cook(a: Animal, l: Limb, s: Spit, secs: float) -> void:
 	var down := (Vector3.DOWN * at_.basis).normalized()
 	var heats := PackedFloat32Array()
 	heats.resize(RoastCrust.ALONG)
+	var bar := s.to_local(a.global_position).y
 	for j in range(0, RoastCrust.ALONG, 2):
-		heats[j] = sqrt(s.rises(s.to_local(at_ * n.edge(j, down))))       # hot air fills the place between the embers and all of it: a thin loin is not left out
+		var p := s.to_local(at_ * n.edge(j, down))
+		p.y = minf(p.y, bar - 0.105)           # what is thin hangs higher over the embers, but the hot air rises round it: neck and tail don't stay pale
+		heats[j] = sqrt(s.rises(p))       # hot air fills the place between the embers and all of it: a thin loin is not left out
 	for j in range(1, RoastCrust.ALONG, 2):
 		heats[j] = (heats[j - 1] + heats[mini(j + 1, RoastCrust.ALONG - 2)]) * 0.5
 	l.crust.cook(n, secs, heats, down, func(i: int) -> bool: return not is_instance_valid(a.limbs[i]) or a.limbs[i].on_body != a)
