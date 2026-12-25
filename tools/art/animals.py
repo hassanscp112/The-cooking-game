@@ -197,7 +197,8 @@ def grain_of(name, k):
 
 
 class Skin:
-    """what the outside of a dressed animal looks like at every place of its body: rosy meat under a thin white skin of fat, bone where a leg ends"""
+    """what the outside of a dressed animal looks like at every place of its body: dark red meat under a cream white skin of fat, bone where a leg ends.
+    White and dark red side by side, hardly anything in between: fat that lets the meat shine through looks pink, and a pink animal is a pig"""
     def __init__(s):
         s.fibre, s.veins, s.fold = grain_of('wood_oiled-dark', 9), grain_of('leather_cracked', 14), grain_of('leather_wrinkled', 20)
 
@@ -212,10 +213,10 @@ class Skin:
         """fat: how much of it there is, about -1 to 1. bone: 1 where it is bare"""
         g, v, w = s.tri(s.fibre, p, n, 16), s.tri(s.veins, p, n, 14), s.tri(s.fold, p, n, 13)
         q = p / 100
-        flesh = mix(hexc('#7c3a30'), hexc('#a9604d'), L3(step(-1.7, 1.7, g * .8 + (N1.fbm(q, 22.) - .5) * 4)))
-        f = fat + (N2.fbm(q + 3, 13., 4) - .5) * 2.7 + (N1.fbm(q + 5, 45., 3) - .5) * 1.1 + .09 * np.tanh(v)
-        sheet, thin = step(.02, .62, f), step(-.70, .10, f) * .50
-        tallow = mix(hexc('#cfae88'), hexc('#f0dfc0'), L3(step(-1.6, 1.6, v * .7 + w * .5)))
+        flesh = mix(hexc('#74352b'), hexc('#a05a48'), L3(step(-1.7, 1.7, g * .8 + (N1.fbm(q, 22.) - .5) * 4)))
+        f = fat + (N2.fbm(q + 3, 9., 3) - .5) * 1.9 + .20 * np.tanh(g * 1.2) + .05 * np.tanh(v)      # wide fields with frayed edges, no small spots: those look like stains
+        sheet, thin = step(-.62, -.20, f), step(-1.5, -.6, f + .7 * np.tanh(g * 1.4)) * .30      # and where it thins out it lies in streaks along the meat
+        tallow = mix(hexc('#d9ccb2'), hexc('#fbf5e6'), L3(step(-1.6, 1.6, v * .7 + w * .5)))
         c = mix(flesh, tallow, L3(np.maximum(sheet, thin)))
         ivory = mix(hexc('#b39a75'), hexc('#e3d3b0'), L3(step(-1.5, 1.5, w * .6 + v * .5)))
         c = mix(c, ivory, L3(bone))

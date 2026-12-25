@@ -557,7 +557,7 @@ func _arm() -> void:
 	if a2 > 2.2:
 		up = Vector3.BACK.slerp(up, 2.2 / a2).normalized()
 	_sk.set_bone_pose_rotation(_elbow, Quaternion(Vector3.BACK, up))
-	_sk.set_bone_pose_scale(_elbow, Vector3(1, 1, clampf((s - e).length() / UPPER, 0.75, 2.5)))   # you can reach further than this arm is long
+	_sk.set_bone_pose_scale(_elbow, Vector3(1, 1, clampf((s - e).length() / UPPER, 0.75, 3.6)))   # you can reach further than this arm is long
 
 
 ## the points of this hand that press into soft food: [place, radius]

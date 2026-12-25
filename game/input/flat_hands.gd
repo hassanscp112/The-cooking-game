@@ -343,7 +343,7 @@ func _turn(dt: float) -> void:
 		c.yaw -= look.x
 		c.pitch = clampf(c.pitch - look.y, -1.35, 1.2)
 		var far := state in [TAKING, OUT, PUTTING] and not by_finger and walk == Vector2.ZERO and job != "throw"      # under a finger the picture must not slide away
-		c.lean_near = 0.95
+		c.lean_near = 0.55 if state == PUTTING and hand().held and hand().held.card.has("two") else 0.95      # both arms round something long: you bend over with it
 		c.lean_low = 0.0
 		var away := Vector2(_after.x - c.place.x, _after.z - c.place.y).length() > 1.5
 		if look.length() > 0.004 or walk != Vector2.ZERO or away:       # you stay bent over the pot until you look away

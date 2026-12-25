@@ -4,7 +4,7 @@ extends Food
 ## it moves with that (Food.sit_on). What it doesn't share with other food is its crust: what the fire over the spit did to every place of it.
 
 const LOOK := preload("res://animals/limb.gdshader")
-const SHADE := Vector3(0.36, 0.255, 0.18)     # away from the lanterns a whole sheep is much to look at: the usual warm shade made an orange of it
+const SHADE := Vector3(0.33, 0.29, 0.225)     # away from the lanterns a whole sheep is much to look at: the usual warm shade made an orange or a pink of it
 const DICED := preload("res://animals/limb_diced.gdshader")
 
 var crust: RoastCrust
