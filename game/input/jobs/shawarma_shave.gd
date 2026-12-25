@@ -1,0 +1,153 @@
+extends HandJob
+## The long knife on a roll of shawarma. Hold and draw it along the meat, and it peels off the brown outside in one ribbon that tears and falls into the
+## pan. Slowly it takes thin strips, fast thick ones. Going back the blade lifts off by itself. Up and down moves it round the roll.
+## The wheel or a second finger turns the spit.
+
+const REACHES := 1.05            # metres along the roll for a movement as high as the picture
+const ROUND := 2.2               # and radians round it
+const FAST := 0.80               # metres a second at most
+const THIN := 0.0035
+const THICK := 0.0085
+const SPOT := Vector3(0, -0.0215, -0.225)    # the place of the edge that lies on the meat
+const LEAN := 0.16               # radians: the blade's back is a little off the meat, so that its edge bites
+
+var _w: Shawarma
+var _seat: Shawarma.Seat
+var _at := Vector3.ZERO          # where one points
+var _s := 0.0
+var _v := 0.0
+var _want := 0.0
+var _a := 0.0                    # round the roll, as the frame sees it
+var _av := 0.0
+var _awant := 0.0
+var _d := 0.13                   # how far the blade is from the middle
+var _up := 1.0                   # 1 lifted off, 0 on the meat
+var _saw := 0.0
+var _steps := PackedFloat32Array()
+var _tell := 0.0
+var _going := false
+
+
+func title() -> String:
+	return "shave"
+
+
+func fits(held: Item, hit: Dictionary) -> Item:
+	if held == null or held.kind != "long_knife" or hit.is_empty():
+		return null
+	_w = f.cook.kitchen.get_node_or_null("Shawarma")
+	var seat := _w.seat_of(hit.collider) if _w else null
+	if seat == null or seat.roll.kinds.is_empty():
+		return null
+	_seat = seat
+	_at = hit.position
+	return held
+
+
+func hover(dt: float) -> Variant:
+	var w := _seat.where(_at)
+	var k := 1.0 - exp(-dt * 16.0)
+	_s = lerpf(_s, _clamp_s(w.x), k)
+	_a = lerpf(_a, clampf(w.y, _seat.from, _seat.to), k)
+	_up = 1.0
+	_d = _surface(_s)
+	return _pose()
+
+
+func begin(_on: Item, at: Vector3) -> void:
+	var w := _seat.where(at)
+	_s = _clamp_s(w.x)
+	_want = _s
+	_a = clampf(w.y, _seat.from, _seat.to)
+	_awant = _a
+	_v = 0.0
+	_av = 0.0
+	_d = _surface(_s)
+	_steps.clear()
+	_tell = 0.0
+	_going = true
+
+
+func _clamp_s(s: float) -> float:
+	return clampf(s, -0.035, _seat.roll.long() + 0.035)
+
+
+func _surface(s: float) -> float:
+	var r := _seat.roll
+	return maxf(r.touch(clampf(s, 0.0, r.long()), _a - _seat.angle()), Roll.LEAST)
+
+
+func frame(dt: float, drag: Vector2) -> Transform3D:
+	var right := f.cook.camera.global_basis.x.dot(_seat.along())
+	var down := -f.cook.camera.global_basis.y.dot(_seat.along())
+	_want = _clamp_s(_want + (drag.x * right + drag.y * down) * REACHES)
+	_want = clampf(_want, _s - 0.22, _s + 0.22)                              # it never runs far behind
+	var over := drag.y * (1.0 - absf(down)) - drag.x * absf(down)
+	_awant = clampf(_awant + over * ROUND, _seat.from, _seat.to)
+	var was := _s
+	var e := Glide.ease_to(_s, _v, _want, 0.13, dt)
+	_v = clampf(e.y, -FAST, FAST)
+	_s = clampf(e.x, was - FAST * dt, was + FAST * dt)
+	var ae := Glide.ease_to(_a, _av, _awant, 0.16, dt)
+	_a = ae.x
+	_av = ae.y
+	if f.turn != 0.0:
+		_turn_spit(f.turn, dt)
+	var went := (_s - was) * _seat.way
+	if went > 0.0004:
+		_up = move_toward(_up, 0.0, dt / 0.09)
+	elif went < -0.0004 or not _going:
+		_up = move_toward(_up, 1.0, dt / 0.10)
+	var fast := absf(_s - was) / maxf(dt, 0.001)
+	var thin := lerpf(THIN, THICK, smoothstep(0.10, 0.70, fast))
+	var had := _d
+	var goal := _surface(_s + 0.012 * _seat.way) - thin * (1.0 - _up)
+	_d = lerpf(_d, goal, 1.0 - exp(-absf(went) / 0.022 - dt * (9.0 if _up > 0.3 else 1.5)))
+	if went > 0.0 and _up < 0.35:
+		_steps.append_array([was, _s, _a - _seat.angle(), had, _d])
+		_saw += went
+	_tell += dt
+	if _tell > 0.07 and not _steps.is_empty() or not f.cook.kitchen.linked():
+		_tell = 0.0
+		_send()
+	return _pose()
+
+
+func _send() -> void:
+	if not _steps.is_empty():
+		_w.shave(_seat, _steps)
+		_steps = PackedFloat32Array()
+
+
+func _turn_spit(by: float, dt: float) -> void:
+	var spit := f.cook.kitchen.get_node_or_null("Spit") as Spit
+	if spit and _seat.frame == spit.frame:
+		spit.shove(clampf(by / maxf(dt, 0.005) * 0.12, -1.2, 1.2), 0.15)
+
+
+func _pose() -> Transform3D:
+	var n := _seat.side(_a)
+	var m := _seat.along() * _seat.way
+	var t := n.cross(m) * _seat.tip
+	var y := -m * cos(LEAN) + n * sin(LEAN)
+	var b := Basis(y.cross(-t), y, -t)
+	var lift := 0.030 * smoothstep(0.0, 1.0, _up)
+	var p := _seat.point(_s, _a, _d + lift) + t * 0.030 * sin(_saw * TAU / 0.13)      # it is drawn to and fro as it goes along
+	return Transform3D(b, p - b * SPOT)
+
+
+func work_at() -> Vector3:
+	return _seat.point(lerpf(_s, _seat.roll.long() * 0.5, 0.55), _a, 0.10) + Vector3.DOWN * 0.03
+
+
+func near() -> float:
+	return 0.80
+
+
+func end(_moved: float, _seconds: float) -> void:
+	_going = false
+	_send()
+
+
+func busy() -> bool:
+	return _up < 0.9
