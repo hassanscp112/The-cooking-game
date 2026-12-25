@@ -155,7 +155,7 @@ void fragment() {
 		under *= 1.0 + mix(1.4, 0.5, stain) * smoothstep(0.54, 0.66, wink);
 		vec3 gone = exp(-(way + down * 0.5) * vec3(4.2, 2.6, 3.0) / whirls);      // a big pot would be a black hole
 		// a clay pot is red: without some blue-green of its own, and more of it the deeper it is, water in there looks like soup
-		vec3 through = mix(under * gone, vec3(dot(under, vec3(0.30, 0.55, 0.15))) * vec3(0.58, 1.04, 1.34) * gone, 0.66);
+		vec3 through = mix(under * gone, vec3(dot(under, vec3(0.30, 0.55, 0.15))) * vec3(0.58, 1.04, 1.34) * gone, bed > 0.0 && side < 0.5 ? 0.26 : 0.66);      // on white rice it needs less
 		through += vec3(0.060, 0.150, 0.235) * (1.0 - gone * 0.55);
 		// that blue-green and a golden broth would make olive: what has a colour of its own is a stained glass instead, darker the deeper it is
 		// dark yellow looks green, so a golden one is kept light and a little redder. Tea must not be: it would look like juice

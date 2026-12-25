@@ -453,6 +453,17 @@ func _do(c: String) -> void:
 			fl.high = DolmaStation._rim(thing("wide_pot"))
 			ds._turned_over(fl)
 			ds._opens(fl, float(w[-1]), 7, 0.5)
+		"spent":                                            # spent NODE...: what these parts of the kitchen take a frame, in thousandths of a second
+			for n in w.slice(1):
+				var node: Node = main.kitchen.get_node(n)
+				var all := []
+				for i in 240:
+					await get_tree().process_frame
+					var at := Time.get_ticks_usec()
+					node._process(0.0)
+					all.append((Time.get_ticks_usec() - at) / 1000.0)
+				all.sort()
+				print("SPENT %s middle %.3f worst %.3f" % [n, all[120], all[-1]])
 		"liq":                                              # liq VESSEL: what runs in it and how it looks
 			var bq := main.kitchen.get_node("Liquids") as Liquids
 			var bb: Brew = bq.brews.get(thing(w[1]).id)
