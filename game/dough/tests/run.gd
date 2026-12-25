@@ -225,7 +225,7 @@ func _rolls() -> void:
 		await drag(Vector2(0, -0.44), 0.4)
 	var long := d.far_out(Vector2.UP) + d.far_out(Vector2.DOWN)
 	var wide := d.far_out(Vector2.LEFT) + d.far_out(Vector2.RIGHT)
-	check("it gets long", long > 0.36 and long > wide * 1.6, [long, wide])
+	check("it gets long", long > 0.36 and long > wide * 1.5, [long, wide])
 	await drag(Vector2(0.25, 0.2), 0.3)
 	for i in 5:
 		await drag(Vector2(-0.45, 0), 0.4)

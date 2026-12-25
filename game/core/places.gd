@@ -41,7 +41,7 @@ const GROUND := {
 	oven = {at = Vector2(4.95, 3.55), turn = -68.0, half = Vector2(0.73, 1.12), off = Vector2(0.0, -0.43), cook = Vector2(3.80, 4.01)},
 	split_wood = {at = Vector2(5.32, 4.78), turn = 27.0, half = Vector2(0.45, 0.26), cook = Vector2(4.62, 5.08)},
 	tower = {at = Vector2(5.00, 6.10), turn = 75.5, half = Vector2(0.35, 0.30), cook = Vector2(4.30, 5.92)},      # upright shawarma, its closed back to the bushes
-	manqal = {at = Vector2(2.40, 2.60), turn = -25.0, half = Vector2(0.99, 0.25), cook = Vector2(2.67, 2.01), helper = Vector2(3.08, 2.20)},      # its board for bread and sumac at the cook's right, next to the counter
+	manqal = {at = Vector2(2.40, 2.60), turn = -25.0, half = Vector2(0.99, 0.25), low = true, cook = Vector2(2.67, 2.01), helper = Vector2(3.08, 2.20)},      # its board for bread and sumac at the cook's right, next to the counter. low: one looks over it, 0.92 m at its highest
 	big_pot = {at = Vector2(-3.42, 2.52), turn = 195.0, round = 0.63, cook = Vector2(-4.27, 2.04)},               # the pot between you and the fire; the mouth of its own fire looks to the cart
 	spit = {at = Vector2(-4.45, 4.65), turn = 127.0, half = Vector2(1.20, 0.45), cook = Vector2(-5.13, 5.16), helper = Vector2(-5.45, 3.33)},      # whole animals and lying shawarma. The wheel is at its own +x end
 	animal_bench = {at = Vector2(-6.15, 4.85), turn = 127.0, half = Vector2(0.66, 0.26), cook = Vector2(-5.62, 4.46)},      # the raw animal lies on it, behind whoever turns the spit
@@ -69,11 +69,11 @@ const COUNTER := {
 	board = Vector3(-0.40, -0.49, 90), board_2 = Vector3(-1.12, -0.49, 4),
 	pot = Vector3(0.0, -0.22, 0), pot_2 = Vector3(-0.76, -0.08, 8), lid = Vector3(-0.38, 0.17, 0),
 	jug = Vector3(-1.10, 0.02, 160), jug_2 = Vector3(-1.27, 0.09, 200),
-	tray = Vector3(0.150, -0.630, 0), salt = Vector3(0.045, -0.595, 0), sumac = Vector3(0.163, -0.595, 25), butter = Vector3(0.270, -0.595, 126), spoon = Vector3(0.150, -0.702, 90),
+	tray = Vector3(0.150, -0.630, 0), salt = Vector3(0.045, -0.595, 0), butter = Vector3(0.270, -0.595, 126), spoon = Vector3(0.150, -0.702, 90),
 	eggs = Vector3(0.680, -0.080, 29), falafel = Vector3(0.590, 0.030, 132),
 	basket = Vector3(0.36, 0.185, 0), walnuts = Vector3(0.700, 0.120, 0), breads = Vector3(0.970, 0.095, 97),
 	bowl_1 = Vector3(1.255, -0.02, 30), bowl_2 = Vector3(1.255, 0.17, 80), bowl_3 = Vector3(1.255, 0.36, 10), bowl_4 = Vector3(1.065, 0.36, 140),
-	burgers = Vector3(1.00, -0.47, 0),
+	burgers = Vector3(1.00, -0.47, 0), ladle = Vector3(0.08, 0.57, 0),      # the first ladle, until the tripod takes it
 }
 const TRAY_FLOOR := 0.010                    # so much higher stands what is on the tray
 ## raked embers for the skin of a fish and for a kettle
@@ -102,9 +102,22 @@ static func at(what: String) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(g.turn)), Vector3(g.at.x, Clearing.high(g.at), g.at.y))
 
 
+## x, z and degrees of a place on the cart's table
+static func spot(what: String) -> Vector3:
+	return other[what] if other and other.has(what) else COUNTER[what]
+
+
+## where salt and spoon stand: on the tray
+static func tray_floor() -> float:
+	return other.get("tray_floor", TRAY_FLOOR) if other else TRAY_FLOOR
+
+
+static var other := {}                       # only for tests: what stands in another place, see tests/on_table.gd
+
+
 ## a place on the cart's table, `up` metres over the wood
 static func on_counter(what: String, up := 0.0) -> Transform3D:
-	var c: Vector3 = COUNTER[what]
+	var c := spot(what)
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(c.z)), Vector3(c.x, Kitchen.TOP + up, c.y))
 
 

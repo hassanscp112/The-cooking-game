@@ -207,6 +207,16 @@ func rip(b: Bit) -> void:
 
 # ---------------------------------------------------------------- every frame
 
+## its whole station has just been moved, and the pan with it: nothing in here feels anything of it
+func carried(to: Transform3D) -> void:
+	var by := to * now.affine_inverse()
+	for b in bits:
+		b.at = by * b.at
+		b.v = by.basis * b.v
+		b.w = by.basis * b.w
+	now = to
+
+
 func frame(pan: Transform3D, dt: float) -> void:
 	landed.clear()
 	flown.clear()

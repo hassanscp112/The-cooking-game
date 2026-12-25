@@ -168,8 +168,9 @@ for i, l in enumerate(at.L['logs']):
         top = round(float(a[1] + r * .9), 3)
         seats.append(dict(at=r3([p[0], 0, p[2]]), high=top, face=round(float(np.arctan2(face[0], face[2])), 3), stand=r3(np.array([p[0], 0, p[2]]) + out * (r + .42)), log=i))
 circles = [r3([*t['at'], t['solid']]) for t in at.TREES if at.bounds([t['at']])[0] < 2.5]
-circles += [r3([x, z, w * .46]) for x, z, w in at.L['rocks']]
-circles += [r3([x, z, w * .56]) for x, z, w, _ in at.L['stumps']]
+at_ground = lambda x, z: float(at.height([[x, z]])[0])
+circles += [r3([x, z, w * .46, at_ground(x, z) + w * .34]) for x, z, w in at.L['rocks']]           # low ones have a fourth number: how high their top is
+circles += [r3([x, z, w * .56, at_ground(x, z) + tall]) for x, z, w, tall in at.L['stumps']]
 bars = []
 for i in range(len(at.L['logs'])):
     a, b, r = at.log_ends(i)
@@ -178,11 +179,12 @@ for k in range(0, 15, 3):
     bars.append(dict(a=r3(down[k]), b=r3(down[min(k + 3, 15)]), r=round(float(thick[k + 1]) * .95, 3)))
 bars += [dict(a=r3(a), b=r3(b), r=r) for a, b, r in pile] + storm_bars
 may, far = wild.walk(gates)
+wade, _ = wild.walk(gates, True)
 info = dict(
     fire=r3(at.FIRE), ring=at.RING, seats=seats, embers=r3(at.EMBERS), wood=at.L['wood'], path_in=[r3([x, 0, z]) for x, z in curve(at.L['path_in'], .8)],
     road=[r3([*p]) for p in at.road.point(np.arange(1 - .8 * int((-at.road.s[0]) / .8), at.road.s[-1] - 1, .8))], road_half=at.HALF,
     track=[r3([*p]) for p in at.track.point(np.arange(.5, at.track.s[-1], .8))], track_half=at.TRACK_HALF,
-    map=list(ground.MAP), map_wide=list(ground.WIDE), clearing=[r3([p[0], max(p[1], at.DIP[2])]) for p in at.CLEARING[::2]], trees=stand, walk=may, gates=gates, gather=wild.spots(far), **wild.facts(), circles=circles, bars=bars, water=water.facts(),
+    map=list(ground.MAP), map_wide=list(ground.WIDE), clearing=[r3([p[0], max(p[1], at.DIP[2])]) for p in at.CLEARING[::2]], trees=stand, walk=may, wade=wade, gates=gates, gather=wild.spots(far), **wild.facts(), circles=circles, bars=bars, water=water.facts(),
     ground=wild.table(high, bed, (-24., -14.), .25, (177, 177)), ground_wide=wild.table(high, bed, (-66., -46.), .5, (217, 189)))
 json.dump(info, open(os.path.join(OUT, 'camp.json'), 'w'), separators=(',', ':'))
 print('%d ferns and bushes' % len(grown))

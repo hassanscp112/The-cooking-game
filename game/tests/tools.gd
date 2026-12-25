@@ -6,6 +6,10 @@ const Beast := preload("res://tests/beast.gd")
 var _off := []
 
 
+func _enter_tree() -> void:
+	OnTable.before()                                         # these checks were written for the cart's table as it was
+
+
 func _all() -> Array:
 	return [_four_knives, _take_and_swap, _thrown_down, _wrong_tool, _whole_leg, _through_the_bone, _big_ones, _by_finger_too, _hollow, _sheets, _to_the_last_sheet, _sheets_by_finger, _carving]
 

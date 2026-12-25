@@ -140,7 +140,10 @@ func rest_place(n: int, ready := 0.0) -> Transform3D:
 	var side := 1.0 if n == 0 else -1.0
 	var f := facing()
 	# beside your feet and not under your head: bent over a table, the hand would hang in it
-	var hang := Transform3D(f * Basis(Vector3.RIGHT, -0.9) * Basis(Vector3.BACK, -side * 1.2), Vector3(place.x, head.y, place.y) + f * Vector3(side * 0.27, -0.72, -0.06))
+	# when you lean, the shoulder goes and the hand stays: then it hangs along the arm, or the wrist would be bent double
+	var lean := Vector3(head.x - place.x, 0, head.z - place.y).limit_length(LEAN)
+	var hang := Transform3D(f * Basis(Vector3.BACK, -f.x.dot(lean) * 2.0) * Basis(Vector3.RIGHT, -0.9 + minf(f.z.dot(lean), 0.0) * 2.4) * Basis(Vector3.BACK, -side * 1.2),
+			Vector3(place.x, head.y, place.y) + f * Vector3(side * 0.27, -0.72, -0.06))
 	if ready <= 0.0:
 		return hang
 	var v := f * Basis(Vector3.RIGHT, pitch * 0.75)
@@ -234,7 +237,12 @@ func after(dt: float) -> void:
 		_walked += went
 	if _walked > 0.62 + minf(went / maxf(dt, 0.001), 8.0) * 0.10:      # you hear your own steps, and your friends'. Fast ones are longer
 		_walked = 0.0
-		Sfx.play("step", Vector3(place.x, 0.05, place.y), 0.8 if local else 1.0)
+		var deep := Clearing.wet(place, head.y - TALL)
+		if deep < 0.05:
+			Sfx.play("step", Vector3(place.x, 0.05, place.y), 0.8 if local else 1.0)
+		else:                                                  # through water: a splash, and rings run from the legs
+			Sfx.play("dip", Vector3(place.x, head.y - TALL + deep, place.y), 0.35 + deep * 0.3, randf_range(0.8, 1.0))
+			get_tree().call_group("water", "touched", Vector3(place.x, 0, place.y), 0.35 + deep * 0.4)
 
 
 ## what a friend drinks from is close before their own eyes. Seen from outside that is deep in the hood, so it is drawn at its edge.

@@ -6,11 +6,13 @@ var l: Liquids
 
 
 func _ready() -> void:
+	OnTable.before()
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	k = main.kitchen
 	main.start()
 	OnTable.ladle(k)
+	OnTable.loose(k)
 	l = k.get_node("Liquids")
 	await wait(0.3)
 	var only := OS.get_cmdline_user_args()

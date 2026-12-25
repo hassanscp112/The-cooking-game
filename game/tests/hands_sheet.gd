@@ -52,7 +52,7 @@ func _process(dt: float) -> void:
 		var bend := rad_to_deg(h.shown.basis.z.angle_to(c.facing() * h._go)) if h.held or bare and f_works() else 0.0
 		w[3] = w[3] + dt if bend > BENDS else 0.0
 		if trace and bend > BENDS:
-			print("TRACE %s %s: %.0f deg, hand %.2v from the head, held at %.2v, wrist %.2v, forearm %.2v" % [_now, h.name, bend, c.facing().inverse() * (h.shown.origin - c.head), h.held.drawn().affine_inverse() * h.shown.origin, c.facing().inverse() * h.shown.basis.z, h._go])
+			print("TRACE %s %s: %.0f deg, hand %.2v from the head, held at %.2v, wrist %.2v, forearm %.2v" % [_now, h.name, bend, c.facing().inverse() * (h.shown.origin - c.head), h.held.drawn().affine_inverse() * h.shown.origin if h.held else Vector3.ZERO, c.facing().inverse() * h.shown.basis.z, h._go])
 		if w[3] > 0.3 or bend <= BENDS:                             # it may on the way from one hold to another, that takes 0.28 s
 			w[0] = maxf(w[0], bend)
 

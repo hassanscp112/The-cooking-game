@@ -534,7 +534,7 @@ func _see() -> void:
 		for j in jobs:
 			var on := j.fits(cook.hands[n].held, _hit)
 			if on and (j.walks() or _near(on.global_position)) or on == null and j.fits_place(cook.hands[n].held, _hit):
-				if tool and on != it:                              # right on a handle that stands in the pot: you mean the ladle, not the soup
+				if tool and on != it and not j.before(it):      # right on a handle that stands in the pot: you mean the ladle, not the soup
 					break
 				_job = j
 				_with = n

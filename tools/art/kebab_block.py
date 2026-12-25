@@ -10,6 +10,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from scans import Scan  # noqa: E402
 from sdfkit import *  # noqa: E402,F403
+from clay_lamp import lamp, paint_lamp  # noqa: E402
 
 SCANS, OUT = sys.argv[1:3]
 scan = lambda n, *a, **k: Scan(os.path.join(SCANS, n), *a, **k)
@@ -145,25 +146,6 @@ CROOK = [HOOK + [0, SHELF - .2, 0], HOOK + [0, 141, 0]] + [HOOK + [0, 141 + 8.5 
 CROOK[-1] = np.append(CROOK[-1][:2], LAMP[2] + .5)
 
 
-def lamp(p):
-    """a little oil lamp of burnt clay with a spout, on two wires"""
-    q = p - LAMP
-    x, y, z = q[..., 0], q[..., 1], q[..., 2]
-    r = np.hypot(x, z)
-    body = np.sqrt((r / 4.4) ** 2 + ((y + .2) / 2.3) ** 2)
-    d = (body - 1) * 2.2
-    spout = cone(q, np.array([0, -.3, 2.5]), np.array([0, 1.0, 6.4]), 1.7, 1.0)
-    d = smin(d, spout, 1.0)
-    top = np.sqrt((r / 1.7) ** 2 + ((y - 2.1) / .7) ** 2) - 1
-    d = smin(d, top * .7, .4)
-    hole = np.sqrt(x ** 2 + ((z - 6.6) * .9) ** 2 + (y - 1.7) ** 2) - .8
-    d = np.maximum(d, -hole)
-    for s in (-1, 1):                                                                       # the wires, together at the crook's end
-        a, b = np.array([s * 3.4, 1.2, 0]), np.array([0, 9.4, .5])
-        d = np.minimum(d, cone(q, a, b, .22, .22))
-    return d
-
-
 oak, plank = scan('wood_beam-rough', .85, .78, (1.03, .97, .88)), scan('wood_planks-dark-worn', .85, .95)
 bark = scan('bark_dark-rough', .8, .95)
 end = Scan(os.path.join(SCANS, 'wood_end-grain-cracked'), .95, 1.0, (1.05, .95, .82), 512)
@@ -213,17 +195,6 @@ def paint_block(at):
     return c * (.30 + .70 * np.clip(ao, 0, 1))[:, None]
 
 
-def paint_lamp(at):
-    p, n, ao = at['p'], at['n'], at['ao']
-    q = p - LAMP
-    c = clay.on(q, n, 12.) * 1.1
-    wire = (q[:, 1] > 1.4) & (np.hypot(q[:, 0], q[:, 2]) > .9) & (np.abs(q[:, 2]) < 1.2) | (q[:, 1] > 3.4)
-    c = np.where(wire[:, None], iron.at(q[:, 0] / 5, q[:, 1] / 5) * .8, c)
-    soot = step(3.4, 6.2, q[:, 2])
-    c = mix(c, c * .22, soot)
-    return c * (.35 + .65 * np.clip(ao, 0, 1))[:, None]
-
-
 sheet = np.ones((S, S, 3)) * .2
 
 
@@ -250,7 +221,8 @@ def shape(f, lo, hi, cell, tris):
 
 every = lambda p: np.min([block(p)] + [box(p, c, h, 0.) for c, h in BOARDS], 0)
 a = solid('Block', [trunk()] + LEGS + [crate(c, np.array(h)) for c, h in BOARDS] + [tube(CROOK, .6)] + RACK, (0, 0), 448, paint_block, every, 6.)
-b = solid('Lamp', [shape(lamp, LAMP - [6, 4, 6], LAMP + [6, 11, 9], .18, 380)], (448, 448), 64, paint_lamp, lamp, 1.5)
+oil = lamp(LAMP)
+b = solid('Lamp', [shape(oil, LAMP - [6, 4, 6], LAMP + [6, 11, 9], .18, 380)], (448, 448), 64, paint_lamp(LAMP, clay, iron), oil, 1.5)
 glb.add('Block', np.concatenate([a[0], b[0]]) * .01, np.concatenate([a[1], b[1]]), np.concatenate([a[2], b[2]]), np.concatenate([a[3], b[3] + len(a[0])]), mat)
 glb.save(os.path.join(OUT, 'block.glb'))
 picture(os.path.join(OUT, 'block.png'), sheet)

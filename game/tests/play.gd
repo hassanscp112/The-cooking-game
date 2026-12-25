@@ -70,6 +70,17 @@ func _report() -> void:
 			print("%s st %d high %.4f v %.2f top %.4f stroke %.3f edge %.4f off %.4f slit %s n %d" % [Engine.get_process_frames(), j._state, j._high - 1, j._v, j._top - 1, j._stroke, (f.hand().held.global_transform * (e[0] as Vector3).lerp(e[1], 0.62)).y - 1, j._flat(j._edge() - j._at - j._blade * j._stroke).length(), cuts.slits.values().map(func(x: Object) -> float: return snappedf(x.deep, .01)), main.kitchen.items.size()])
 
 
+## the irons that lie on the manqal at the start, one after the other from its fifth place on: there the coals are full
+func _irons(mq: Manqal) -> void:
+	var on := range(Manqal.SKEWERS - Butcher.RACK).filter(func(i: int) -> bool: return main.kitchen.thing(Manqal.iron(i)).shelved)
+	for i: int in on:
+		var was := mq.slot_of(Manqal.iron(i))
+		if was >= 0:
+			mq.slots[was].id = -1
+	for i: int in on:
+		mq._lay(Manqal.iron(i), i + 4, 0.0)
+
+
 func thing(n: String) -> Item:
 	if n.is_valid_int():                                      # by its number: that is the same for all players
 		return main.kitchen.thing(int(n))
@@ -313,6 +324,24 @@ func _do(c: String) -> void:
 			me.place = Vector2(float(w[1]), float(w[2]))
 			me.yaw = me.table_yaw()
 			f.look = Vector2.ZERO
+		"pgo" when w.size() == 2:                           # pgo TABLE: stands where one works at this table
+			var at_it := Places.stand(w[1])
+			main.kitchen.my_cook().place = at_it
+			main.kitchen.my_cook().yaw = main.kitchen.my_cook().table_yaw()
+			f.look = Vector2.ZERO
+		"pgo":                                              # pgo PLACE X Z: stands at a station (see Places.GROUND), seen from its middle in its own measures, and looks at it
+			var on := Places.at(w[1]) * Vector3(float(w[2]), 0, float(w[3]))
+			var cook := main.kitchen.my_cook()
+			cook.place = Vector2(on.x, on.z)
+			var way := on - Places.at(w[1]) * Vector3(clampf(float(w[2]), -Places.GROUND[w[1]].half.x, Places.GROUND[w[1]].half.x), 0, 0)
+			cook.yaw = atan2(way.x, way.z)
+			f.look = Vector2.ZERO
+		"pnew":                                             # pnew KIND PLACE X Y Z [DEGREES]: like new, at a station
+			var there := Places.at(w[2]) * Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[6]) if w.size() > 6 else 0.0)), Vector3(float(w[3]), float(w[4]), float(w[5])))
+			main.kitchen.make(w[1], main.kitchen.new_id(), there).home = there
+		"pto":                                              # pto PLACE X Y Z [S]: looks at a place of it, Y from the ground
+			var spot := Places.at(w[1]) * Vector3(float(w[2]), float(w[3]), float(w[4]))
+			await _do("to %f %f %f%s" % [spot.x, spot.y, spot.z, " " + w[5] if w.size() > 5 else ""])
 		"tgo":                                              # tgo X Z: to a place seen from the rice table: x along it, z from the cook's side (minus) to the fire
 			var rt := DolmaStation.at(main.kitchen).table
 			var me := main.kitchen.my_cook()
@@ -356,7 +385,7 @@ func _do(c: String) -> void:
 		"where":                                            # where WORD: who is where, with what
 			var t := "WHERE %s" % w[1]
 			for o: Cook in main.kitchen.cooks.values():
-				t += " | %s %.2f %.2f air %.2f %s" % ["me" if o.local else "friend", o.place.x, o.place.y, o.air, o.hands[0].held.kind if o.hands[0].held else "-"]
+				t += " | %s %.2f %.2f air %.2f %s high %.2f" % ["me" if o.local else "friend", o.place.x, o.place.y, o.air, o.hands[0].held.kind if o.hands[0].held else "-", o.head.y]
 			print(t, " job ", f.job)
 		"things":                                           # everything on the tables, and where
 			for o in main.kitchen.items:
@@ -383,6 +412,15 @@ func _do(c: String) -> void:
 			main.title_cam.make_current()
 			main.view.use_camera(main.title_cam)
 			main.title_cam.look_at_from_position(Vector3(float(w[1]), float(w[2]), float(w[3])), Vector3(float(w[4]), float(w[5]), float(w[6])))
+		"ride":                                             # ride S X Y Z TX TY TZ FOV X Y Z TX TY TZ: the camera goes from here to there, looking there and there
+			var n := func(i: int) -> Vector3: return Vector3(float(w[i]), float(w[i + 1]), float(w[i + 2]))
+			await _do("cam %s" % " ".join(w.slice(2, 9)))
+			var t := 0.0
+			while t < float(w[1]):
+				t += get_process_delta_time()
+				var a := smoothstep(0.0, 1.0, t / float(w[1]))
+				main.title_cam.look_at_from_position((n.call(2) as Vector3).lerp(n.call(9), a), (n.call(5) as Vector3).lerp(n.call(12), a))
+				await get_tree().process_frame
 		"close":                                            # close AROUND UP FAR [left]: looks at a hand from there, in degrees and metres, 0 0 is your own side
 			var me := main.kitchen.my_cook()
 			var at: Vector3 = me.hands[1 if w.size() > 4 else 0].shown * Vector3(0, 0, 0.02)
@@ -425,16 +463,15 @@ func _do(c: String) -> void:
 			RenderingServer.render_loop_enabled = false
 		"kebab":                                            # kebab N [S]: N skewers with meat, S seconds on the coals
 			var mq: Manqal = main.kitchen.get_node("Manqal")
+			_irons(mq)
 			for i in int(w[1]):
-				var sk: Skewer = main.kitchen.thing(Manqal.FIRST + Manqal.SKEWER + i)
-				if sk.shelved:
-					mq._lay(sk.id, (i + 4) % 8 if mq.covered >> i & 1 else i, 0.0)      # beside the plate, not under it
+				var sk: Skewer = main.kitchen.thing(Manqal.iron(i))
 				if sk.meat.bare() or w.size() < 3:
 					sk.meat.made(Manqal.first_mix().take(Skewer.FULL), Skewer.FULL)
 			if w.size() > 2:
 				for n in int(float(w[2]) * 4.0):
 					if n % 32 == 31:
-						mq.turn(255, 1.0)
+						mq.turn((1 << Manqal.PLACES) - 1, 1.0)
 						for o: Dictionary in mq.slots:
 							o.roll = o.goal
 						mq._hold_skewers(0.0)
@@ -496,7 +533,7 @@ func _do(c: String) -> void:
 			mq.irons.seat()
 			for n in int(float(w[1]) * 4.0):
 				if w.size() > 2 and n % int(float(w[2]) * 4.0) == int(float(w[2]) * 4.0) - 1:
-					mq.turn(255, 1.0)
+					mq.turn((1 << Manqal.PLACES) - 1, 1.0)
 					for o: Dictionary in mq.slots:
 						o.roll = o.goal
 					mq._hold_skewers(0.0)
@@ -836,7 +873,7 @@ func _do(c: String) -> void:
 				"turn": main.kitchen.get_node("Bakery").breads.tell_turn(b, Vector2(float(w[3]), float(w[4])), 0.0, 1)
 				"soak": b.soak(b.global_position + Vector3(float(w[3]), float(w[4]), float(w[5])), float(w[6]), Color(0.42, 0.10, 0.03))
 				"make": print("BREAD ", main.kitchen.make("flatbread", main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, float(w[6]) if w.size() > 6 else 0.0), Vector3(float(w[3]), float(w[4]), float(w[5])))).id)
-		"iron":                                             # iron HEAT: the plate on the manqal is this hot now
+		"iron":                                             # iron HEAT: the burger plate is this hot now
 			var plate: Item = main.kitchen.items.filter(func(i): return i.kind == "iron_plate")[0]
 			main.kitchen.get_node("Frying").irons[plate.id].heat = float(w[1])
 			print("PLATE ", plate.id, " ", plate.global_position)
@@ -931,10 +968,9 @@ func _do(c: String) -> void:
 				bits[i].reset_physics_interpolation()
 			print("cube: %d pieces" % bits.size())
 		"spear":                                            # spear N KIND KIND ...: loose pieces of these foods, one of each in turn, on to skewer N until it is full
-			var sk: Skewer = main.kitchen.thing(Manqal.FIRST + Manqal.SKEWER + int(w[1]))
+			var sk: Skewer = main.kitchen.thing(Manqal.iron(int(w[1])))
 			if sk.shelved:
-				var mn: Manqal = main.kitchen.get_node("Manqal")
-				mn._lay(sk.id, (int(w[1]) + 4) % 8 if mn.covered >> int(w[1]) & 1 else int(w[1]), 0.0)
+				_irons(main.kitchen.get_node("Manqal"))
 			var none := 0
 			for i in 60:
 				var kind: String = w[2 + i % (w.size() - 2)]
