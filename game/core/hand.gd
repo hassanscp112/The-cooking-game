@@ -29,8 +29,10 @@ var _sk: Skeleton3D
 var _wrist := 0
 var _palm := 1
 var _elbow := 2
+var catch_in := CATCH            # the same for the next thing it takes, then it is CATCH again: longer when a thing is passed over
 var _from := Transform3D()
 var _t := 1.0
+var _catch := CATCH
 var _grip_from := Transform3D()
 var _shift := 1.0
 var _shift_long := 0.3
@@ -70,6 +72,8 @@ func hold(it: Item, g: Transform3D, fast := 0.0) -> void:
 	_shift = 1.0
 	_from = shown
 	_t = 0.0
+	_catch = catch_in
+	catch_in = CATCH
 	reach_to = null
 	fingers.speed = 20.0
 	fingers.wrap(it.shapes(), g)
@@ -103,13 +107,14 @@ func let_go() -> void:
 	held = null
 	_from = shown
 	_t = 0.0
+	_catch = CATCH
 	fingers.speed = 11.0
 	_fit_key = ""
 
 
 ## one drawn frame
 func show_frame(dt: float, local: bool) -> void:
-	_t = minf(1.0, _t + dt / CATCH)
+	_t = minf(1.0, _t + dt / _catch)
 	if _gave:
 		_gave_t -= dt
 		if is_instance_valid(_gave) and _gave.pace().length() > 3.0:

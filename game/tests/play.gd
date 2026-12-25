@@ -201,6 +201,12 @@ func _do(c: String) -> void:
 				await get_tree().process_frame
 				t += get_process_delta_time()
 				_finger(k, from.lerp(to, minf(1.0, t / float(w[4]))), 0)
+		"swap":                                             # the other hand leads
+			f.swap = true
+			await get_tree().process_frame
+		"hands":                                            # what is in the right and the left one, who leads, and what pressing would do
+			print("HANDS right %s left %s leads %s job %s over %s" % (main.kitchen.my_cook().hands.map(func(h: Hand) -> String: return h.held.kind if h.held else "-")
+				+ [["right", "left"][f.lead], f.job, f.over.kind if f.over else "-"]))
 		"lift_finger":
 			_finger(int(w[1]), _fingers[int(w[1])], -1)
 		"fov":

@@ -234,9 +234,16 @@ func _catching() -> void:
 	await stand(-3.0, 1.9, Vector3(0, 1.4, 1.9))
 	n.global_position = Vector3(0.5, 1.3, 1.9)
 	n.fly(Vector3(-6.0, 2.6, 0.0), Vector3(0, 0, 5))
+	await wait(1.0)
+	check("the other one catches the next", [f.hand().held, f.other().held].has(o) and [f.hand().held, f.other().held].has(n), [f.hand().held, f.other().held])
+	var m := thing("carrot", 1)
+	var full: Array = [f.hand().held, f.other().held]
+	await stand(-3.0, 1.9, Vector3(0, 1.4, 1.9))
+	m.global_position = Vector3(0.5, 1.3, 1.9)
+	m.fly(Vector3(-6.0, 2.6, 0.0), Vector3(0, 0, 5))
 	for i in 42:
 		await get_tree().process_frame
-	check("a full one lets it bounce off", f.hand().held == o and n.global_position.x > -3.2, n.global_position)
+	check("two full ones let it bounce off", full == [f.hand().held, f.other().held] and m.global_position.x > -3.2, m.global_position)
 
 
 func _shoving() -> void:

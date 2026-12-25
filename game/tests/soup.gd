@@ -754,7 +754,7 @@ func _jugs_fill_up() -> void:
 	l.brews[jug.id].take(2500.0)
 	await wait(3.0)
 	check("in the hand a jug stays as it is", held() == jug and absf(ml(jug) - full + 2500.0) < 5.0, [full, ml(jug)])
-	await look_at_place(func() -> Vector3: return Vector3(-0.35, Kitchen.TOP, 0.1))
+	await look_at_place(func() -> Vector3: return Vector3(-0.1, Kitchen.TOP, 0.45))
 	await click()
 	await wait(9.0)
 	check("on the table it fills up again", held() == null and absf(ml(jug) - full) < 5.0 and l.brews[jug.id].parts.size() == 1, [held(), full, l.brews[jug.id].parts])

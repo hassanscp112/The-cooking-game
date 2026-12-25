@@ -29,6 +29,16 @@ func fits_place(_held: Item, _hit: Dictionary) -> bool:
 	return false
 
 
+## `held` can be worked into `v` while your other hand holds that one, like a teapot and a glass. `ever`: also if it is empty right now
+func into(_held: Item, _v: Item, _ever: bool) -> bool:
+	return false
+
+
+## a short click on `over` doesn't do any work: the free hand takes that thing instead
+func click_takes() -> bool:
+	return false
+
+
 ## The thing in your hand waits here while the player only aims (in the world), or null: it waits low in the picture as always
 func hover(_dt: float) -> Variant:
 	return null
