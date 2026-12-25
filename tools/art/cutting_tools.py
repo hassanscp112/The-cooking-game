@@ -154,10 +154,15 @@ def tilt_way(o, tilt):
     return o if tilt is None else np.array(tilt(o)) - np.array(tilt(np.zeros(3)))
 
 
-X, FRONT, BACK, THICK, SLOPE = .150, -.225, .215, .022, math.radians(9)
+X, FRONT, BACK, THICK, SLOPE = .155, -.225, .215, .022, math.radians(9)
+LEAN = math.radians(35)                                                                                         # so far a blade leans over: one sees its side, and the next one still has room
+# what lies in it, from the board on: where its edge stands, and how high its handle lies over the wood. The same places as in game/tools/rest.gd
+TOOLS = [(.149, .0118), (.110, .0118), (.071, .0118), (.032, .0118), (-.017, .0041), (-.055, .0378)]
+HANDLE = [-.0335, -.0335, -.0335, -.0335, -.0204, -.0708]                                                       # from its edge to the middle of its handle, across
 
 
 def rest():
+    """a sloping board with teeth sawn across it. Every blade leans on one, its edge down in the notch, and the ends of the handles lie in a cradle"""
     s = Shape()
     c, n = math.cos(SLOPE), math.sin(SLOPE)
 
@@ -174,14 +179,47 @@ def rest():
                 return spread(WOOD, .02, across)
             return spread(WOOD, along, across)
         return f
-    edge = [-X, -.068, .062, X]                                                                                 # three planks side by side, not all of one length
+
+    def ridge(line, z0, z1, paint, skip=()):
+        """a line across the board, (x, height), pulled along it from z0 to z1. Closed at both ends, open below"""
+        for i, ((x0, h0), (x1, h1)) in enumerate(zip(line, line[1:])):
+            if i in skip:
+                continue
+            q = [(x0, h0, z0), (x1, h1, z0), (x1, h1, z1), (x0, h0, z1)]
+            o = np.array((-(h1 - h0), x1 - x0, 0)) * (1 if x1 > x0 or (x1 == x0 and h1 < h0) else -1)
+            if x1 == x0:
+                o = np.array((1 if h1 < h0 else -1, 0, 0), float)
+            s.face([lean(p) for p in q], [paint(i, p) for p in q], tilt_way(o, lean))
+        for z, sg in ((z0, -1), (z1, 1)):
+            for (x0, h0), (x1, h1) in zip(line, line[1:]):
+                q = [(x0, 0, z), (x1, 0, z), (x1, h1, z), (x0, h0, z)]
+                q = [p for k, p in enumerate(q) if k < 2 or p[1] > 1e-6]
+                if len(q) > 2 and abs(x1 - x0) > 1e-6:
+                    s.face([lean(p) for p in q], [spread(WOOD, .3 + (p[0] + X) * 1.4, .15 + p[1] * 9) for p in q], tilt_way(np.array((0, 0, sg), float), lean))
+
+    edge = [-X, -.066, .052, X]                                                                                 # three planks side by side, not all of one length
     ends = [(FRONT + .004, BACK - .010), (FRONT, BACK), (FRONT + .007, BACK - .003)]
     for k in range(3):
         a, b = edge[k] + (.0012 if k else 0), edge[k + 1] - (.0012 if k < 2 else 0)
         block(s, (a, -THICK, ends[k][0]), (b, (.0, .0012, -.0008)[k], ends[k][1]), wood(a - (0, .01, .003)[k], .115), lean)
-    for x in (edge[1], edge[2]):                                                                               # a low lath between two tools
-        block(s, (x - .005, 0, FRONT + .10), (x + .005, .010, BACK - .03), wood(x - .02, .11), lean, skip=((1, 0),))
-    block(s, (-X + .004, 0, FRONT + .003), (X - .004, .012, FRONT + .017), lambda ax, p: spread(WOOD, (p[0] + X) / (2 * X), (p[2] - FRONT) / .06 + p[1] * 9), lean, skip=((1, 0),))      # and one that keeps them from sliding down
+    # the teeth: from the notch of one tool up to the notch of the next
+    t = math.tan(LEAN)
+    for k, (x, _) in enumerate(TOOLS):
+        to = TOOLS[k + 1][0] + .0015 if k < 5 else -X + .004
+        top = (x - to) * t
+        z0, z1 = FRONT + .188 + (.004, .0, .003, .001, .002, .0)[k], FRONT + .372 - (.002, .005, .0, .004, .001, .006)[k]
+        cut = .16 * k % .7
+        ridge([(to, 0), (to, top - .002), (to + .003, top - .001), (x, 0)], z0, z1, lambda i, p, cut=cut, x=x: spread(WOOD, (p[2] - FRONT) / (BACK - FRONT), .04 + cut * .4 + (x - p[0]) * 5 if i else .02 + p[1] * 3))
+    # the cradle for the ends of the handles, one hollow for each
+    line = [(X - .004, 0), (X - .004, .0165)]
+    mids = [(x + d, h) for (x, h), d in zip(TOOLS, HANDLE)]
+    for k, (x, h) in enumerate(mids):
+        line += [(x + .0085, h + .0015), (x, h - .0012), (x - .0085, h + .0015)]
+        if k < 5:
+            x2, h2 = mids[k + 1]
+            line.append(((x + x2) / 2 - (.006 if k == 4 else 0), max(h, h2) + .006 if k < 3 else (h + h2) / 2 + .009))
+    line += [(-X + .004, .0440), (-X + .004, 0)]
+    ridge(line[::-1], FRONT + .024, FRONT + .042, lambda i, p: spread(WOOD, (p[0] + X) / (2 * X), .2 + (p[2] - FRONT) * 9 + p[1] * 5))
 
     def foot(ax, p):
         return spread(WOOD, (p[0] + X) / (2 * X), .1 + p[1] * 7)
