@@ -635,7 +635,9 @@ func _take_turns(mine: Array, wide: float, dt: float) -> void:
 		var b: Bit = up[_rng.randi() % up.size()]
 		if b.age > 0.5:
 			b.under = true
-	elif low and (full + low[0].size * low[0].size < room or up.is_empty()):
+		return
+	low = low.filter(func(b: Bit) -> bool: return not _sinks(b.thing))
+	if low and (full + low[0].size * low[0].size < room or up.is_empty()):
 		low[0].under = false
 	elif low and _turn > 1.6:
 		_turn = 0.0
@@ -643,6 +645,11 @@ func _take_turns(mine: Array, wide: float, dt: float) -> void:
 
 
 var _turn := 0.0
+
+
+## raw dough is heavier than soup and stays below, until it says it isn't any more
+static func _sinks(o: Item) -> bool:
+	return o.has_method("sinks") and o.call("sinks")
 
 
 # ---------------------------------------------------------------- real pieces
@@ -668,7 +675,7 @@ func adopt(o: Item, home: int, falls := false, at := Vector3.ZERO, speed := Vect
 	var pot := liquids.kitchen.thing(home) as Item
 	o.by_spoon = b.little or pot == null or Hollow.of(pot).brim.x < 0.1      # who reaches for a bowl means the bowl
 	b.age = 0.0
-	b.under = false
+	b.under = _sinks(o)
 	b.sink = 0.0
 	b.falls = falls
 	o.visible = true

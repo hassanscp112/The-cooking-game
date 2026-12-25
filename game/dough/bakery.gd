@@ -603,6 +603,40 @@ func _hear_part(id: int, how: String, w: Array, new_id: int) -> void:
 		_part(kitchen.thing(id), how, w, new_id)
 
 
+## A dumpling is pinched off the dough that somebody holds, and falls from here. Null: that was the last of it, and it isn't dough any more
+func pinch(d: Item, at: Transform3D, speed: Vector3) -> Dumpling:
+	var id := kitchen.new_id()
+	var o := _pinch(d, id, at)
+	o.set_boss(kitchen.me())
+	o.fly(speed, Vector3(randf_range(-9, 9), randf_range(-4, 4), randf_range(-9, 9)))
+	if _friends():
+		_hear_pinch.rpc(d.id, id, at)
+	if d.call("grams") < Dumpling.GRAMS * 0.6:
+		kitchen.vanish(d)
+	return o
+
+
+func _pinch(d: Item, id: int, at: Transform3D) -> Dumpling:
+	var all: float = d.call("grams")
+	var share := minf(Dumpling.GRAMS / maxf(all, 0.1), 1.0)
+	if all < Dumpling.GRAMS * 1.6:                           # the rest of it goes along
+		share = 1.0
+	var o := kitchen.make(Dumpling.KIND, id, at) as Dumpling
+	o.made_of(d, share)
+	if Morsels.at(kitchen) and kitchen.host():
+		Morsels.at(kitchen).tell(o, {mix = Dough.known(o.mix)})
+	d.call("less", share)
+	Sfx.play("dough_pull", at.origin, 0.35, randf_range(1.25, 1.5))
+	return o
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_pinch(id: int, new_id: int, at: Transform3D) -> void:
+	var d := kitchen.thing(id)
+	if (d is Dough or d is ShapedDough) and kitchen.thing(new_id) == null and at.is_finite():
+		_pinch(d, new_id, at).set_boss(multiplayer.get_remote_sender_id())
+
+
 ## What touches a dough while it is kneaded becomes part of it. Only the host decides that
 func _join(d: Dough) -> void:
 	for it in kitchen.items:

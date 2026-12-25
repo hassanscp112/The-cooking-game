@@ -8,7 +8,7 @@ const STARTS := 0.012            # so far one has to move before it begins to ro
 const LONGER := 1.35             # a metre to and fro under the hands makes it e^1.35 times as long
 const SHORTER := 2.6             # and a metre round and round takes as much away again
 const ROUNDS := 0.07             # after such a way it has lost the shape it lay there with
-const STILL := 0.42              # seconds, then it is pressed flat
+const STILL := 0.65              # seconds, then it is pressed flat
 const FLESH := 0.0165            # from the middle of the palm to its skin
 const HALF := 0.036              # a hand is so wide, half
 

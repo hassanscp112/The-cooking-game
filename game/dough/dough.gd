@@ -203,6 +203,20 @@ func grams() -> float:
 	return s
 
 
+## what is in it as the larder calls it, for whoever tastes it
+static func known(what: Dictionary) -> Dictionary:
+	var out := {}
+	for kind: String in what:
+		var g: float = what[kind]
+		if kind == "leaven":                                 # old dough
+			out["flour"] = float(out.get("flour", 0.0)) + g * 0.6
+			out["water"] = float(out.get("water", 0.0)) + g * 0.4
+		else:
+			var k := kind.trim_prefix("~")
+			out[k] = float(out.get(k, 0.0)) + g
+	return out
+
+
 ## grams of water in a gram of flour: 0.45 is stiff and cracks, 0.6 is right, 0.8 sticks to everything
 func wet() -> float:
 	return float(mix.get("water", 0.0)) / maxf(float(mix.get("flour", 0.0)), 1.0)
@@ -224,6 +238,27 @@ func _grow(by: float) -> void:
 	mass = clampf(grams() * 0.001, 0.05, 3.0)
 	_dirty = true
 	_calm = maxi(_calm, 12)
+
+
+## This part of all of it is gone, while somebody holds it: it stays what it is and gets smaller
+func less(share: float) -> void:
+	new = false
+	var k := clampf(1.0 - share, 0.02, 1.0)
+	var s := pow(k, 1.0 / 3.0)
+	for what: Dictionary in [mix, loose]:
+		for kind: String in what:
+			what[kind] = float(what[kind]) * k
+	for i in N:
+		x[i] *= s
+		z[i] *= s
+		h[i] *= s
+		v[i] *= k
+	mass = clampf(grams() * 0.001, 0.05, 3.0)
+	radius *= s
+	tall *= s
+	skin.scale /= s                                          # that takes a moment to be seen
+	_new_body()
+	_dirty = true
 
 
 ## something falls onto it: flour, a sip of water, salt. It lies there until it is kneaded in
@@ -1436,6 +1471,8 @@ var _aimed := false
 
 func _process(dt: float) -> void:
 	_light_up()
+	if skin.scale.x > 1.0:
+		skin.scale = Vector3.ONE * maxf(1.0, lerpf(1.0, skin.scale.x, exp(-10.0 * dt)) - 0.0002)
 	if _lined > 0:
 		_lined -= 1
 		if _lined == 0:

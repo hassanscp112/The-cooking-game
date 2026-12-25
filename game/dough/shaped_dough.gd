@@ -251,6 +251,20 @@ func unpack(data: PackedByteArray) -> void:
 	fit()
 
 
+## this part of it is gone, while somebody holds it
+func less(share: float) -> void:
+	var k := clampf(1.0 - share, 0.02, 1.0)
+	var s := pow(k, 1.0 / 3.0)
+	for what: Dictionary in [mix, loose]:
+		for kind_: String in what:
+			what[kind_] = float(what[kind_]) * k
+	long *= s
+	first *= Vector3(s, s, 1.0)
+	skin.scale /= s
+	look()
+	fit()
+
+
 # ---------------------------------------------------------------- what goes on in it
 
 func settle() -> void:
@@ -285,6 +299,8 @@ func hold_changed() -> void:
 
 
 func _process(dt: float) -> void:
+	if skin.scale.x > 1.0:
+		skin.scale = Vector3.ONE * maxf(1.0, lerpf(1.0, skin.scale.x, exp(-10.0 * dt)) - 0.0002)
 	if (skin.material_overlay != null) != _aimed:
 		_aimed = not _aimed
 		_mat.set_shader_parameter("aimed", 1.0 if _aimed else 0.0)

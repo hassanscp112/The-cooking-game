@@ -817,6 +817,12 @@ func _do(c: String) -> void:
 			b._dirty = true
 		"rope":                                             # rope X Y Z GRAMS LONG [TURNED BY DEGREES]: dough rolled out this long already
 			main.kitchen.get_node("Bakery").sticks.rope(Vector3(float(w[1]), float(w[2]), float(w[3])), float(w[4]), float(w[5]), float(w[6]) if w.size() > 6 else 0.0)
+		"dumplings":                                        # dumplings NAME MANY DONE: so many of them swim in it
+			var v := thing(w[1])
+			for n in int(w[2]):
+				var o: Dumpling = main.kitchen.make("dumpling", main.kitchen.new_id(), v.global_transform * Transform3D(Basis(Vector3.UP, n * 2.0), Vector3(0.03 * sin(n * 2.4), 0.12 + n * 0.03, 0.03 * cos(n * 2.4))))
+				o.made_of(thing("dough"), 0.02)
+				Morsels.at(main.kitchen).tell(o, {done = float(w[3]), mix = Dough.known(o.mix)})
 		"wound":                                            # wound NAME GRAMS LONG [PUFF]: a stick with dough round it
 			main.kitchen.get_node("Bakery").sticks.wound(thing(w[1]), float(w[2]), float(w[3]), float(w[4]) if w.size() > 4 else 0.0)
 		"baked":                                            # baked SECONDS: every bread on a stick was that long over a good fire, turned all the time

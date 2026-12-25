@@ -65,10 +65,6 @@ static func _in_jar(i: int) -> Transform3D:
 	return Transform3D(Basis(z.cross(x).cross(z).normalized(), z.cross(x).normalized(), z).orthonormalized(), out * -0.022 + Vector3.UP * 0.014 - z * BreadStick.POINT)
 
 
-func _all() -> Array:
-	return kitchen.items.filter(func(it: Item) -> bool: return it is BreadStick)
-
-
 func _process(dt: float) -> void:
 	_beat += dt
 	if _beat >= BEAT:
@@ -83,7 +79,7 @@ func _process(dt: float) -> void:
 		jar.gone[i] += dt
 		if kitchen.host() and jar.gone[i] > AGAIN:
 			jar.gone[i] = 0.0
-			if _all().size() < MOST:
+			if kitchen.of("bread_stick").size() < MOST:
 				var id := kitchen.new_id()
 				if bakery._friends():
 					_say_next.rpc(i, id)
@@ -104,7 +100,7 @@ func _say_next(i: int, id: int) -> void:
 
 ## a bare stick that somebody drops into the jar is one of those in it again
 func _put_back() -> void:
-	for it: Item in _all().duplicate():
+	for it: Item in kitchen.of("bread_stick").duplicate():
 		if not it.shelved and it.holders.is_empty() and it.carrier == null and (it as BreadStick).bare():
 			var q := jar.global_transform.affine_inverse() * (it.global_transform * Vector3(0, 0, BreadStick.POINT * 0.5))
 			if Vector2(q.x, q.z).length() < 0.16 and q.y < 0.45:
@@ -341,14 +337,14 @@ func _free(degrees: float) -> bool:
 	if absf(wrapf(degrees - raked, -180.0, 180.0)) < 17.0:   # there the embers are raked out
 		return false
 	var at := stands_at(degrees)
-	for it in _all():
+	for it in kitchen.of("bread_stick"):
 		if (it as BreadStick).stands and it.global_position.distance_to(at.origin) < APART:
 			return false
 	return true
 
 
 func _bake(dt: float) -> void:
-	for it in _all():
+	for it in kitchen.of("bread_stick"):
 		var b := it as BreadStick
 		if b.bare():
 			continue
@@ -356,7 +352,7 @@ func _bake(dt: float) -> void:
 		if not kitchen.host() or b.hot < 0.05:
 			continue
 		var sum := b.sum_up()
-		Morsels.at(kitchen).tell(b, {done = minf(b.done / BreadStick.RAW, 1.0), brown = sum.x, black = sum.y, how = "fire", heat = lerpf(60.0, 170.0, b.hot), mix = b.dough.mix})
+		Morsels.at(kitchen).tell(b, {done = minf(b.done / BreadStick.RAW, 1.0), brown = sum.x, black = sum.y, how = "fire", heat = lerpf(60.0, 170.0, b.hot), mix = Dough.known(b.dough.mix)})
 		_tell[b.id] = float(_tell.get(b.id, 0.0)) + dt
 		if _tell[b.id] > 4.0:
 			_tell[b.id] = 0.0
@@ -377,7 +373,7 @@ func _hear_baked(id: int, brown: PackedFloat32Array, wet: PackedFloat32Array, do
 func _vapour(dt: float) -> void:
 	var white := []
 	var blue := []
-	for it in _all():
+	for it in kitchen.of("bread_stick"):
 		var b := it as BreadStick
 		if b.bare() or b.hot < 0.12:
 			continue

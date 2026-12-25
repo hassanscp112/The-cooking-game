@@ -200,7 +200,7 @@ func _iron_top(pans: Node, c: Vector3) -> float:
 func _known(b: Flatbread, sum: Vector3, degrees: float) -> Dictionary:
 	var out := {done = sum.x if b.mix else maxf(sum.x, 1.0), brown = sum.y, black = sum.z, how = "iron", heat = degrees}
 	if b.mix:
-		out.mix = b.mix
+		out.mix = Dough.known(b.mix)
 	return out
 
 

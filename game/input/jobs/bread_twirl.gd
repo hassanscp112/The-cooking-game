@@ -4,8 +4,8 @@ extends HandJob
 
 const TURNS := 7.0               # radians for a movement as long as the picture is high
 const REACHES := 0.75            # metres
-const TILT := 0.36               # its handle is lifted so far, radians
-const ACROSS := 0.80             # and it comes in from your right, so that you see the bread from its side, radians
+const TILT := 0.28               # its handle is lifted so far, radians
+const ACROSS := 1.05             # and it comes in from your right, so that you see the bread from its side, radians
 const OVER := Vector2(0.04, 0.88)            # from the middle of the fire, metres: in the flames .. beside them
 const HIGH := Vector2(0.56, 0.52)            # and so high there
 const ROLLS := 0.55              # radians the wrist goes along before the fingers take the stick anew
@@ -68,8 +68,8 @@ func begin(on: Item, _at: Vector3) -> void:
 	_spin = _b.spin
 	_to = _spin
 	_spin_v = 0.0
-	_out = 0.64
-	_soft = 0.84
+	_out = 0.52
+	_soft = 0.80
 	_soft_v = 0.0
 	_told = 0.0
 	_t = 0.0
@@ -122,6 +122,22 @@ func _by_its_handle() -> Transform3D:
 	return Transform3D(Basis(z, _wrist(_spin) * 0.6) * out.basis, t * Vector3(0, 0, -0.10) + Basis(z, _wrist(_spin) * 0.6) * (out.origin - t * Vector3(0, 0, -0.10)))
 
 
+## you crouch by the fire: the other hand lies on your knee
+func left(_dt: float) -> Variant:
+	var c := f.cook
+	var o := f.other()
+	if o.held:
+		return null
+	o.mood = "rest"
+	o.push = 0.0
+	o.reach_to = null
+	var p := c.head + c.facing() * Vector3(o.side * 0.20, -0.52, -0.20)
+	var z := (c.shoulder(o.side) - p + c.facing() * Vector3(o.side * 0.15, -0.10, 0.10)).normalized()
+	var y := (Vector3.UP - c.facing().z * 0.6)
+	y = (y - z * y.dot(z)).normalized()
+	return [Transform3D(Basis(y.cross(z), y, z), p), 0.30]
+
+
 func hover(_dt: float) -> Variant:
 	return null
 
@@ -134,15 +150,15 @@ func work_at() -> Vector3:
 	if not is_instance_valid(_b):
 		return f._spot
 	var s := _b.span()
-	return _b.global_transform * Vector3(0, 0, (s.x + s.y) * 0.5)
+	return _b.global_transform * Vector3(0, 0, lerpf((s.x + s.y) * 0.5, 0.0, 0.22))      # a little towards the hand, or you wouldn't see it
 
 
 func near() -> float:
-	return 0.52
+	return 0.42
 
 
 func low() -> float:
-	return 0.48
+	return 0.74
 
 
 func pace() -> float:
