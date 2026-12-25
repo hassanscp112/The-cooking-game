@@ -28,6 +28,11 @@ func help() -> Item:
 	return null
 
 
+## or where the job wants the left hand itself, in the world, for work that takes two: a place, or null. Its mood is the job's business then
+func left(_dt: float) -> Variant:
+	return null
+
+
 func begin(_on: Item, _at: Vector3) -> void:
 	pass
 
