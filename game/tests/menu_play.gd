@@ -3,7 +3,7 @@ extends "res://tests/play.gd"
 ##   point X Y [S]          the mouse goes there, 0..1 of the window        press / release / tap X Y
 ##   word WORD              the mouse goes to that word in the soup          key NAME     up, down, left, right, accept, cancel
 ##   type 482913            on the keyboard; enter
-##   saved DAY COINS        there is a cart to go on with                    saved          there is none
+##   saved DAY COINS [KIND SEAT ...]     there is a cart to go on with, and these sit there           saved          there is none
 ##   nobody / sit KIND SEAT FACE     who sits by the fire                     glass 0/1    without or with words and buttons
 ##   board PAGE             that page of the slate                          set NAME VALUE     a setting
 ##   pages N                N dishes in the notebook            book    take it down
@@ -112,13 +112,26 @@ func _do(c: String) -> void:
 			for f: String in DirAccess.get_files_at(Saved.dir):
 				DirAccess.remove_absolute(Saved.dir + f)
 			if w.size() > 1:
-				Saved.write({game = "", cart = {day = int(w[1]), coins = int(w[2])}, whole = {}})
+				var e: Evening = main.kitchen.get_node("Evening")
+				var g: Guests = main.kitchen.get_node("Guests")
+				var whole: Dictionary = e._fresh.duplicate(true)
+				whole.parts.Guests.who = []
+				for i in range(3, w.size(), 2):
+					var s := int(w[i + 1])
+					whole.parts.Guests.who.append([900 + i, s, "waiting", g.seats[s].at, g.seats[s].face, true, "waiting", false, {}, w[i], [], 0.0])
+				Saved.write({game = Saved.game(), cart = {day = int(w[1]), coins = int(w[2]), hour = 15.0}, whole = whole})
+				for n: int in g.who.keys():
+					g._on_gone(n)
+				main.menu.open()
 		"pages":
 			Notebook.stand_in = load("res://tests/book_pages.gd").new(int(w[1]))
 			if main.kitchen.has_node("Notebook"):
 				main.kitchen.get_node("Notebook")._listen()
 		"loved":
 			Notebook.stand_in.add(int(w[1]))
+			for t: Traveler in main.kitchen.get_node("Guests").who.values():
+				if t.kind == Notebook.stand_in.pages[-1].by:
+					t.face.say("delighted")
 		"book":
 			main.hud.show_book()
 		"nobody":

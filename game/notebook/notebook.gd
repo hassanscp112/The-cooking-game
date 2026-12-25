@@ -401,7 +401,7 @@ func _build() -> void:
 	_block(st, Vector3(0, 0, -30), Vector3(16, 255, 4), 260.0)
 	var cover := MeshInstance3D.new()
 	cover.mesh = st.commit()
-	cover.material_override = Paint.mat(LEATHER, 0.0, Color(0.92, 0.80, 0.70))
+	cover.material_override = Paint.mat(LEATHER, 0.0, Color(0.70, 0.66, 0.58))
 	thing.add_child(cover)
 	var paper := Paint.mat(PAPER, 0.06, Color(0.60, 0.65, 0.80))
 	for i in 2:
@@ -427,7 +427,7 @@ func _build() -> void:
 		var x2 := 10.0 + sin((i + 1) * 0.8) * 4.0
 		_quad(rs, [Vector3(x - 8, y, 0), Vector3(x + 8, y, 0), Vector3(x2 + 8, y - 11, 0), Vector3(x2 - 8, y - 11, 0)], [Vector2(0.1, 0.1), Vector2(0.2, 0.1), Vector2(0.2, 0.2), Vector2(0.1, 0.2)], Vector3.BACK)
 	_ribbon.mesh = rs.commit()
-	_ribbon.material_override = Paint.mat(LEATHER, 0.0, Color(0.95, 0.42, 0.36))
+	_ribbon.material_override = Paint.mat(LEATHER, 0.0, Color(0.80, 0.38, 0.33))
 	_ribbon.position.z = -10
 	thing.add_child(_ribbon)
 

@@ -57,7 +57,7 @@ func _ready() -> void:
 	_box(st, Vector3(0, 0.004, -0.004), Vector3(0.008, 0.008, 0.044), WOOD, Basis(Vector3.RIGHT, 0.16))
 	_box(st, Vector3(0, 0.008, 0.036), Vector3(0.012, 0.012, 0.007), WOOD, Basis(Vector3.RIGHT, 0.16))
 	peg.mesh = st.commit()
-	peg.material_override = Paint.mat(PICTURE)
+	peg.material_override = Paint.mat(PICTURE, 0.0, Color(0.66, 0.70, 0.64))
 	add_child(peg)
 	add_child(_hangs)
 	_hangs.position.z = 0.022
@@ -74,7 +74,7 @@ func _ready() -> void:
 	_box(st, m + Vector3(0.001, 0, 0), Vector3(h.x - 0.006, h.y - 0.006, h.z - 0.006), EDGES)
 	_box(st, m + Vector3(0.024, -h.y - 0.018, 0), Vector3(0.007, 0.024, 0.0012), WOOL, Basis(Vector3.BACK, 0.10))
 	skin.mesh = st.commit()
-	skin.material_override = Paint.mat(PICTURE)
+	skin.material_override = Paint.mat(PICTURE, 0.0, Color(0.66, 0.70, 0.64))
 	_hangs.add_child(skin)
 	var body := Touch.new()
 	body.book = self
