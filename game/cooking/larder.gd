@@ -125,7 +125,8 @@ const ALL := {
 }
 
 ## what is called differently somewhere in the game
-const SAME := {meat = "beef", loaf_1 = "bread", loaf_2 = "bread", bun_top = "bread", bun_bottom = "bread", cheese_block = "melting_cheese", beet = "beetroot", green = "parsley", falafel_crumb = "falafel"}
+const SAME := {meat = "beef", loaf_1 = "bread", loaf_2 = "bread", bun_top = "bread", bun_bottom = "bread", cheese_block = "melting_cheese", beet = "beetroot", green = "parsley", falafel_crumb = "falafel",
+	lamb_neck = "lamb", lamb_shoulder = "lamb", lamb_shoulder_b = "lamb", lamb_saddle = "lamb", lamb_leg = "lamb", lamb_leg_b = "lamb", lamb_ribs_b = "lamb_ribs", lamb_tail = "tail_fat"}
 
 static var _lines := {}
 

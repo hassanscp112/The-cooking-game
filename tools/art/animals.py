@@ -43,6 +43,7 @@ class Sheep:
     BLADE = ((9.7, -1.6, -20.5), (4.3, 8.4, 9.2))
     ARM = [(10.4, -6.0, -25, 5.2), (9.6, -8.6, -33, 4.3), (7.8, -7.4, -41, 2.9), (6.0, -5.4, -48, 2.2), (4.6, -3.6, -56, 1.9)]
     KNEE = (4.5, -3.4, -57.5, 2.45)
+    CORDS = [(-53.0, [(5.1, -4.3, 2.0), (-5.1, -4.3, 2.0)]), (61.0, [(5.1, -2.05, 2.35), (-5.1, -2.05, 2.35)])]      # where the shanks are tied to the bar: along it, and what lies in the loop there
     CUTS = dict(neck=-35.5, ribs=6.0, saddle=25.0)           # where one part ends and the next begins
     WALL = 2.6                                               # how thick the ribs are
     RIBS = 7
@@ -194,7 +195,7 @@ def grain_of(name, k):
 
 
 class Skin:
-    """what the outside of a dressed animal looks like at every place of its body: dark red meat, clouds of white fat, bone where a leg ends"""
+    """what the outside of a dressed animal looks like at every place of its body: rosy meat under a thin white skin of fat, bone where a leg ends"""
     def __init__(s):
         s.fibre, s.veins, s.fold = grain_of('wood_oiled-dark', 9), grain_of('leather_cracked', 14), grain_of('leather_wrinkled', 20)
 
@@ -209,12 +210,11 @@ class Skin:
         """fat: how much of it there is, about -1 to 1. bone: 1 where it is bare"""
         g, v, w = s.tri(s.fibre, p, n, 16), s.tri(s.veins, p, n, 14), s.tri(s.fold, p, n, 13)
         q = p / 100
-        flesh = mix(hexc('#4a0f10'), hexc('#8c2b22'), L3(step(-1.7, 1.7, g * .8 + (N1.fbm(q, 22.) - .5) * 4)))
-        f = fat + (N2.fbm(q + 3, 13., 4) - .5) * 4.2 + (N1.fbm(q + 5, 45., 3) - .5) * 1.4 + .09 * np.tanh(v)
-        sheet, thin = step(.10, .24, f), step(-.12, .16, f) * .42
-        tallow = mix(hexc('#c9a273'), hexc('#ecd9b0'), L3(step(-1.6, 1.6, v * .7 + w * .5)))
+        flesh = mix(hexc('#7c3a30'), hexc('#a9604d'), L3(step(-1.7, 1.7, g * .8 + (N1.fbm(q, 22.) - .5) * 4)))
+        f = fat + (N2.fbm(q + 3, 13., 4) - .5) * 2.7 + (N1.fbm(q + 5, 45., 3) - .5) * 1.1 + .09 * np.tanh(v)
+        sheet, thin = step(.02, .62, f), step(-.70, .10, f) * .50
+        tallow = mix(hexc('#cfae88'), hexc('#f0dfc0'), L3(step(-1.6, 1.6, v * .7 + w * .5)))
         c = mix(flesh, tallow, L3(np.maximum(sheet, thin)))
-        c = c * (1 - .26 * L3(np.exp(-((f - .13) / .05) ** 2)))
         ivory = mix(hexc('#b39a75'), hexc('#e3d3b0'), L3(step(-1.5, 1.5, w * .6 + v * .5)))
         c = mix(c, ivory, L3(bone))
         c = c * (1 - .35 * L3(np.exp(-((bone - .5) / .3) ** 2) * (bone > .02) * (bone < .98)))
@@ -475,6 +475,36 @@ def net(P, N, t, spine, ends, ax, wide, world, others):
     return spot, face, cover
 
 
+def cords(a, glb, mat):
+    """what holds it on the bar: a cord round both shanks and the bar, three times side by side. Loops that lie next to each other and never cross"""
+    from scipy.spatial import ConvexHull
+    from solids import Part
+    part = Part()
+    r, sides = .46, 5
+    for z, inside in a.CORDS:
+        an = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+        q = np.concatenate([np.stack([x + np.cos(an) * (w + r), y + np.sin(an) * (w + r)], -1) for x, y, w in inside + [(0, 0, 1.7)]])
+        q = q[ConvexHull(q).vertices]
+        d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.roll(q, -1, 0) - q, axis=1))])
+        n = 16
+        s = np.linspace(0, d[-1], n + 1)[:-1]
+        c = np.stack([np.interp(s, d, np.append(q[:, i], q[0, i])) for i in range(2)], -1)
+        t = np.roll(c, -1, 0) - np.roll(c, 1, 0)
+        out = np.stack([t[:, 1], -t[:, 0]], -1) / np.linalg.norm(t, axis=1, keepdims=True)
+        for turn in range(3):
+            P, U = np.zeros((n + 1, sides + 1, 3)), np.zeros((n + 1, sides + 1, 2))
+            for i in range(n + 1):
+                for k in range(sides + 1):
+                    w = 2 * np.pi * (k % sides) / sides
+                    P[i, k, :2] = c[i % n] + out[i % n] * np.cos(w) * r
+                    P[i, k, 2] = z + (turn - 1) * 1.02 + np.sin(w) * r
+                    U[i, k] = k / sides * .05 + .1 + .2 * turn, i / n * .9 + .05
+            part.grid(P / 100, U, np.ones(P.shape[:2] + (4,)), flip=True)
+    v, n_, u, t = np.concatenate(part.v), np.concatenate(part.n), np.concatenate(part.u), np.concatenate(part.t)
+    glb.add('%s_Cords' % a.name.title(), v, n_, u, t, mat)
+    print('cords %d triangles' % len(t))
+
+
 def look(f, at, path, lo, hi, paint=None, w=640, h=300, wide=70.):
     """a quick picture of a distance function: at = the way one looks from"""
     at = V(*at) / np.linalg.norm(at)
@@ -524,4 +554,5 @@ if __name__ == '__main__':
             continue
         glb = Glb()
         build(a, glb, glb.material('Animal'), skin)
+        cords(a, glb, glb.material('Cords'))
         glb.save(os.path.join(OUT, a.name + '.glb'))
