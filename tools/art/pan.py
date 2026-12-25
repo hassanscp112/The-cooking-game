@@ -30,6 +30,8 @@ TALL = .062                                               # the pan stands this 
 
 # where each piece has its place in the picture: x, y, width, height in dots
 INNER, OUTER, BOWL, STRAP, WOOD, LUG = (2, 2, 72, 72), (78, 2, 84, 84), (2, 90, 112, 112), (168, 2, 16, 76), (190, 2, 20, 44), (216, 2, 32, 32)
+BLADE, BRASS, SHELL, STRAW, CLAY, INSIDE_SHELL = (118, 92, 30, 48), (152, 92, 40, 40), (196, 92, 56, 40), (118, 144, 64, 40), (188, 144, 64, 40), (216, 38, 32, 32)
+ALL = (INNER, OUTER, BOWL, STRAP, WOOD, LUG, BLADE, BRASS, SHELL, STRAW, CLAY, INSIDE_SHELL)
 
 
 def spot(box, u, v):
@@ -130,6 +132,164 @@ def bowl():
     return p
 
 
+# ------------------------------------------------------------ what one fries with
+def turner():
+    """a flat iron blade with seven round holes in it, never in rows: the fat drips through. Its zero is under the middle of the blade, the handle along +Z"""
+    from scipy.spatial import Delaunay
+    p = Part()
+    half = lambda z: .0405 - .0100 * smooth(-.030, .036, z)          # wider in front
+    edge = []
+    for x in np.linspace(-1, 1, 11):                                  # the front is a little round
+        edge.append((x * half(-.045), -.0470 + .0060 * x * x + .004 * max(0, abs(x) - .8) / .2))
+    for z in np.linspace(-.034, .028, 7):
+        edge.append((half(z), z))
+    for t in np.linspace(.15, 1, 5):
+        edge.append((.0305 * math.cos(t * math.pi / 2) + .0095 * math.sin(t * math.pi / 2), .030 + .014 * math.sin(t * math.pi / 2)))
+    edge += [(-x, z) for x, z in edge[:10:-1]]
+    edge = np.array(edge)
+    rounds = [(0., -.010)] + [(.0195 * math.cos(a), -.010 + .0195 * math.sin(a)) for a in np.arange(6) * math.pi / 3 + .26]
+    R = .0058
+    rims = [np.array([(x + R * math.cos(a), z + R * math.sin(a)) for a in np.arange(8) * math.pi / 4 + .3]) for x, z in rounds]
+    q = np.concatenate([edge] + rims)
+    tri = Delaunay(q).simplices
+    m = q[tri].mean(1)
+    a, b = edge, np.roll(edge, -1, 0)                                 # inside the outline?
+    ok = np.zeros(len(m), bool)
+    for (x0, z0), (x1, z1) in zip(a, b):
+        if z0 != z1:
+            ok ^= ((z0 > m[:, 1]) != (z1 > m[:, 1])) & (m[:, 0] < (x1 - x0) * (m[:, 1] - z0) / (z1 - z0) + x0)
+    for x, z in rounds:
+        ok &= np.hypot(m[:, 0] - x, m[:, 1] - z) > R * .93
+    tri = tri[ok]
+    lift = lambda z, y: y + .0022 * smooth(.020, .046, z)             # behind it bends up into the handle
+    for y, way in ((.0026, 1), (.0004, -1)):
+        P = np.stack([q[:, 0], [lift(z, y) - (.0016 * smooth(-.034, -.047, z) if way > 0 else 0) for z in q[:, 1]], q[:, 1]], -1)
+        T = P[tri]
+        n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 1]
+        T = np.where((n * way < 0)[:, None, None], T[:, ::-1], T)
+        U = spot(BLADE, T[..., 0] / .084 + .5, (T[..., 2] + .047) / .094)
+        p.flat(T, U, np.broadcast_to([1. if way > 0 else .55, 0, 0, 1], T.shape[:2] + (4,)))
+    for ring, out in [(edge, 1)] + [(r, -1) for r in rims]:
+        T = []
+        for i in range(len(ring)):
+            a, b = ring[i], ring[(i + 1) % len(ring)]
+            P = [V(a[0], lift(a[1], .0004), a[1]), V(b[0], lift(b[1], .0004), b[1]), V(b[0], lift(b[1], .0026), b[1]), V(a[0], lift(a[1], .0026), a[1])]
+            mid = ring.mean(0)
+            n = np.cross(P[1] - P[0], P[2] - P[0])
+            away = V(a[0] - mid[0], 0, a[1] - mid[1]) * out
+            T += [[P[0], P[1], P[2]], [P[0], P[2], P[3]]] if n @ away > 0 else [[P[0], P[2], P[1]], [P[0], P[3], P[2]]]
+        T = np.array(T)
+        p.flat(T, spot(BLADE, T[..., 0] / .084 + .5, (T[..., 2] + .047) / .094), np.broadcast_to([.75 if out > 0 else .45, 0, 0, 1], T.shape[:2] + (4,)))
+    path = [V(0, .0030, .026), V(0, .0052, .042), V(0, .0150, .056), V(0, .0400, .080), V(0, .0700, .115), V(0, .0960, .158), V(0, .1120, .200)]
+    bar(p, path, [.0085, .0090, .0085, .0062, .0056, .0056, .0056], [.0016, .0022, .0030, .0034, .0034, .0036, .0040], STRAP, shade=1.)
+    g0, g1 = V(0, .1105, .196), V(0, .1420, .302)
+    d = unit(g1 - g0)
+    P = bar(p, [g0 + (g1 - g0) * t for t in (0, .04, .25, .6, .88, .97, 1.)], *[[.0085, .0115, .0128, .0118, .0132, .0126, .0100]] * 2, WOOD, wood=1.)
+    for k, o in ((0, -d), (-1, d)):
+        ends(p, P[k], o, (.7, 0, 1, 1))
+        p.u[-1][:] = spot(WOOD, .5, .03)
+    return p
+
+
+def lathe(p, line, box, col, sides=16, flip=False, wob=0., tile=(1., 1.), axis='y'):
+    line = np.asarray(line, float)
+    an = np.arange(sides + 1) * 2 * math.pi / sides
+    w = 1 + wob * (np.sin(2 * an + .7) + .6 * np.sin(3 * an + 2.))
+    w[-1] = w[0]
+    P = np.stack([line[:, :1] * np.cos(an) * w, np.repeat(line[:, 1:], sides + 1, 1), line[:, :1] * np.sin(an) * w], -1)
+    if axis == 'z':
+        P = P[..., [0, 2, 1]]
+    L = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]) / length(line)
+    U = spot(box, 1 - np.abs(1 - 2 * ((an / 2 / math.pi * tile[0]) % 1.0001))[None, :].repeat(len(line), 0), L[:, None].repeat(sides + 1, 1) * tile[1])
+    p.grid(P, U, col(P) if callable(col) else np.broadcast_to(np.asarray(col, float), P.shape[:2] + (4,)), flip=flip)
+    return P
+
+
+def mould():
+    """the falafel maker: a little brass cup that opens downwards, a stem to hold, a lever for the thumb. Its zero is in the mouth of the cup"""
+    p = Part()
+    lathe(p, [(.0232, .0), (.0262, .0), (.0268, .0040), (.0262, .0150), (.0235, .0185), (.0080, .0205), (.0062, .0260), (.0058, .0520)], BRASS, (1, 0, 0, 1), 18, True)
+    lathe(p, [(.0, .0150), (.0215, .0148), (.0232, .0125), (.0232, .0)], BRASS, (.45, 0, 0, 1), 18, True)
+    lathe(p, [(.0060, .0500), (.0112, .0530), (.0126, .0640), (.0118, .0900), (.0132, .1150), (.0120, .1230), (.0060, .1265), (.0, .1268)], WOOD, (1, 0, 1, 1), 10, True)
+    bar(p, [V(0, .0420, 0), V(.0120, .0440, 0), V(.0260, .0500, 0), V(.0370, .0540, 0)], [.0030] * 4, [.0022, .0022, .0020, .0018], BRASS, sides=6)
+    # a round plate for the thumb
+    c, k = V(.0430, .0560, 0), 9
+    rim = lambda y, r: [c + V(r * math.cos(a), y, r * math.sin(a)) for a in -np.arange(k + 1) * 2 * math.pi / k]
+    P = np.array([rim(-.0012, .0), rim(-.0012, .0095), rim(.0012, .0100), rim(.0020, .0)])
+    U = spot(BRASS, np.full(P.shape[:2], .5) + (P[..., 0] - c[0]) * 20, .5 + (P[..., 2] - c[2]) * 20)
+    p.grid(P, U, np.broadcast_to([1., 0, 0, 1], P.shape[:2] + (4,)), flip=False)
+    return p
+
+
+EGG = lambda t: .0278 * np.sqrt(np.clip(1 - np.abs(2 * t - 1) ** 2.1, 0, 1)) * (1 + .13 * (1 - 2 * t))       # t runs from the blunt end to the pointed one
+LONG = .0710
+
+
+def egg():
+    p = Part()
+    ts = np.array([0, .02, .08, .18, .32, .48, .64, .78, .89, .97, 1.])
+    lathe(p, [(EGG(t), (t - .47) * LONG) for t in ts], SHELL, (1, 0, 0, 1), 16, axis='z')
+    return p
+
+
+def shell(which):
+    """half of an empty one. Both halves lie as in the whole egg, the blunt one at -Z"""
+    p = Part()
+    g = np.random.default_rng(3)
+    k = 15
+    zig = [.030 * g.uniform(-1, 1) + (.018 if i % 2 else -.018) for i in range(k)]
+    zig.append(zig[0])
+    an = np.arange(k + 1) * 2 * math.pi / k
+    cut = .47
+    ts = np.array([0, .03, .10, .20, .32, .42]) if which == 0 else np.array([1., .97, .90, .80, .68, .56])
+    for inner in (0, 1):
+        rows = []
+        for t in list(ts) + [None]:
+            tt = np.full(k + 1, t) if t is not None else cut + np.array(zig)
+            r = EGG(tt) - .0011 * inner
+            z = (tt - .47) * LONG
+            if inner:
+                z = z + (.0011 if which == 0 else -.0011) * (np.abs(tt - ts[0]) < .02)
+            rows.append(np.stack([np.maximum(r, 0) * np.cos(an), np.maximum(r, 0) * np.sin(an), z], -1))
+        P = np.array(rows)
+        u = np.broadcast_to(1 - np.abs(1 - 2 * an / 2 / math.pi), P.shape[:2])
+        v = np.broadcast_to(np.linspace(0, .47, len(rows))[:, None] if which == 0 else np.linspace(1, .47, len(rows))[:, None], P.shape[:2])
+        box = INSIDE_SHELL if inner else SHELL
+        out = 1 if which == 0 else 0
+        p.grid(P, spot(box, u, v), np.broadcast_to([.80 if inner else 1., 0, 0, 1], P.shape[:2] + (4,)), flip=bool(out) == bool(inner))
+    return p
+
+
+def nest():
+    """a shallow clay dish with straw, and eggs that lie deep in it: those are only for the eye"""
+    p = Part()
+    lathe(p, [(.0, .0), (.040, .0), (.050, .004), (.066, .020), (.078, .040), (.0800, .0440), (.0770, .0450), (.0720, .0400)], CLAY, lambda P: tint(.55 + .45 * smooth(.0, .035, P[..., 1]))(P), 20, True, .006, (2, 1))
+    lathe(p, [(.0745, .0400), (.0660, .0445), (.0560, .0400), (.0400, .0270), (.0200, .0210), (.0, .0200)], STRAW, lambda P: tint(.42 + .58 * smooth(.020, .044, P[..., 1]))(P), 20, True, .02, (3, 1))
+    g = np.random.default_rng(12)
+    for i in range(26):                                   # single straws that stick out
+        a = g.uniform(0, 2 * math.pi)
+        r = g.uniform(.052, .072)
+        c = V(math.cos(a) * r, .0425 + g.uniform(-.002, .004), math.sin(a) * r)
+        b = a + math.pi / 2 + g.uniform(-.7, .7)
+        d = V(math.cos(b), g.uniform(-.12, .20), math.sin(b)) * g.uniform(.016, .028)
+        w = unit(np.cross(d, V(0, 1, 0))) * .0011
+        T = [[c - d - w, c + d, c - d + w], [c - d + w, c + d, c - d - w]]
+        for t in T:
+            n = np.cross(np.subtract(t[1], t[0]), np.subtract(t[2], t[0]))
+            if n[1] > 0:
+                p.flat([t], [spot(STRAW, np.full(3, g.uniform(.1, .9)), np.array([.1, .9, .1]))], [[[g.uniform(.8, 1.15), 0, 0, 1]] * 3])
+    e = egg()
+    for x, z, a, y in ((-.026, .020, .5, .020), (.028, .024, 2.2, .020), (.004, -.032, 1.2, .020)):
+        q = Part()
+        B = np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]])
+        for v, n, u, c, t in zip(e.v, e.n, e.u, e.c, e.t):
+            v2 = v @ B.T * .97 + V(x, y + .024, z)
+            q.add(v2, n @ B.T, u, np.concatenate([c[:, :1] * (.38 + .62 * smooth(.028, .052, v2[:, 1:2])), c[:, 1:]], 1), t)
+        for v, n, u, c, t in zip(q.v, q.n, q.u, q.c, q.t):
+            p.add(v, n, u, c, t)
+    return p
+
+
 # ------------------------------------------------------------ the picture
 def dents(w, h, size, deep, seed, round_=False):
     """hammer marks: (h, w) of light and shade, one mark every `size` dots"""
@@ -205,9 +365,40 @@ def paint():
     g = (c @ [.3, .59, .11])[..., None]
     c = c * (1 + .6 * (g / g.mean() - 1)) * (.92 - .30 * smooth(.12, .0, v) - .35 * smooth(.86, 1., v))[..., None] * .92
     region(img, WOOD, c)
+    # what one fries with
+    c, _, (x, y) = metal(BLADE, .30, .45, 9., .22, 15)                # rubbed bright by the pan
+    u, v = grid(BLADE)
+    c = c * (1 + .35 * smooth(.16, .0, v) - .30 * smooth(.55, 1., v))[..., None] * [1.02, 1.0, .97]
+    region(img, BLADE, c)
+    brass = scans.Scan(os.path.join(SCANS, 'brass_dull'), 1.0, 1.0, (1., 1., 1.))
+    u, v = grid(BRASS)
+    c = brass.at(u * .35, v * .35)
+    g = (c @ [.3, .59, .11])[..., None]
+    c = np.array([.46, .315, .125]) * (1 + .8 * (g / g.mean() - 1))
+    region(img, BRASS, c * (1 - .35 * smooth(.62, .95, N2(np.stack([u, 0 * u, v], -1), 7.)))[..., None])
+    u, v = grid(SHELL)
+    g = np.random.default_rng(9)
+    c = np.array([.70, .505, .345]) * (1 + .10 * (N1(np.stack([u, 0 * u, v], -1), 5.) - .5))[..., None] * (1 + .05 * g.standard_normal(u.shape))[..., None]
+    for _ in range(46):                                               # freckles
+        a, b, r = g.uniform(0, 1), g.uniform(.03, .97), g.uniform(.35, 1.05)
+        k = smooth(1.25, .6, np.hypot((u - a) * SHELL[2], (v - b) * SHELL[3]) / r) * g.uniform(.35, .8)
+        c = c * (1 - k[..., None]) + np.array([.36, .20, .115]) * k[..., None]
+    region(img, SHELL, c)
+    u, v = grid(INSIDE_SHELL)
+    region(img, INSIDE_SHELL, np.array([.80, .745, .64]) * (1 + .06 * (N1(np.stack([u, 0 * u, v], -1), 6.) - .5))[..., None])
+    thatch = scans.Scan(os.path.join(SCANS, 'reed_thatch'), .9, 1.0, (1.08, .98, .74))
+    u, v = grid(STRAW)
+    c = thatch.at(v * .8, u * .5)
+    g = (c @ [.3, .59, .11])[..., None]
+    region(img, STRAW, c * (1 + .5 * (g / g.mean() - 1)) / g.mean() * .40)
+    fired = scans.Scan(os.path.join(SCANS, 'clay_fired-pot'), .85, .9, (1.04, .92, .82))
+    u, v = grid(CLAY)
+    c = fired.at(u * .6 + .1, v * .5 + .2)
+    g = (c @ [.3, .59, .11])[..., None]
+    region(img, CLAY, c / g.mean() * .27 * (1 + .4 * (g / g.mean() - 1)))
     # the colours run on past the edges of their places
     near = np.zeros((SIZE, SIZE), bool)
-    for x, y, w, h in (INNER, OUTER, BOWL, STRAP, WOOD, LUG):
+    for x, y, w, h in ALL:
         near[y:y + h, x:x + w] = True
     from scipy import ndimage
     i = ndimage.distance_transform_edt(~near, return_distances=False, return_indices=True)
@@ -225,6 +416,9 @@ if __name__ == '__main__':
     Image.fromarray((paint() * 255 + .5).astype(np.uint8)).save(path, optimize=True)
     glb = Glb()
     m = glb.material('pan')
-    n = pan().put(glb, 'Pan', m) + bowl().put(glb, 'Fire_Bowl', m)
+    n = 0
+    for name, what in (('Pan', pan()), ('Fire_Bowl', bowl()), ('Turner', turner()), ('Mould', mould()), ('Egg', egg()), ('Shell_A', shell(0)), ('Shell_B', shell(1)), ('Nest', nest())):
+        k = what.put(glb, name, m)
+        n += k
     glb.save(os.path.join(OUT, 'pan.glb'))
     print('together', n)

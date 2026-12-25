@@ -24,7 +24,8 @@ func _ready() -> void:
 	t = fry.pans[pan.id]
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
-	for c: Callable in [_falls_in, _flick, _hard, _one_big, _shake, _click_takes_it, _tips_out, _by_finger, _costs, _fries, _too_full, _sticks, _oil_stands, _pours, _told]:
+	for c: Callable in [_falls_in, _flick, _hard, _one_big, _shake, _click_takes_it, _tips_out, _by_finger, _costs, _fries, _too_full, _sticks, _oil_stands, _pours, _told,
+			_turner_turns, _turner_pushes, _turner_lifts]:
 		if only and String(c.get_method()) not in only:
 			continue
 		await _fresh()
@@ -487,3 +488,129 @@ func _told() -> void:
 	fry.unpack(w)
 	await wait(0.5)
 	check("and it is the same", absf(iron().heat - w.irons[pan.id][0]) < 0.1 and t.bits.size() * 23 == w.lies[pan.id].size())
+
+
+# ---------------------------------------------------------------- the turner
+
+func thing(kind: String) -> Item:
+	for it in k.items:
+		if it.kind == kind:
+			return it
+	return null
+
+
+func take(it: Item) -> void:
+	for i in 20:
+		f.look_to(it.global_position + Vector3.UP * 0.01)
+		await get_tree().process_frame
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	await wait(0.7)
+
+
+func look_at_bit(b: Tumble.Bit) -> void:
+	for i in 20:
+		f.look_to(b.at.origin)
+		await get_tree().process_frame
+
+
+func _turner_turns() -> void:
+	InPan.fill(k, InPan.cut(k, InPan.whole(k, "meat")[0], 0.020).slice(1, 3))
+	await wait(1.6)
+	await take(thing("turner"))
+	check("it is in the hand", f.hand().held and f.hand().held.kind == "turner")
+	var over := 0
+	for i in 6:
+		var b: Tumble.Bit = t.bits[i % t.bits.size()]
+		var other: Tumble.Bit = t.bits[(i + 1) % t.bits.size()]
+		await look_at_bit(b)
+		check("over the pan it wants to turn", f.job == "turn", f.job) if i == 0 else null
+		var was := [b.side, other.side]
+		f.grip = true
+		await wait(0.06)
+		f.grip = false
+		var high := 0.0
+		var s := 0.0
+		while s < 1.3:
+			s += get_process_delta_time()
+			high = maxf(high, t.now.affine_inverse() * b.at.origin.y if false else b.at.origin.y - t.now.origin.y)
+			await get_tree().process_frame
+		over += int(b.side != was[0] and other.side == was[1])
+		if "trace" in OS.get_cmdline_user_args():
+			print("  side %d to %d, the other %d to %d, high %.3f, %s" % [was[0], b.side, was[1], other.side, high, f.hand().held.kind])
+	check("a click turns one slice over and leaves the other", over >= 5, "%d of 6" % over)
+	check("nothing is lost", t.bits.size() == 2)
+
+
+func _turner_pushes() -> void:
+	InPan.fill(k, InPan.cut(k, InPan.whole(k, "onion")[0], 0.014, 1))
+	await wait(1.8)
+	var n := t.bits.size()
+	await take(thing("turner"))
+	for i in 20:
+		f.look_to(pan.global_position + Vector3(0, 0.01, 0))
+		await get_tree().process_frame
+	var mean := func() -> Vector3:
+		var m := Vector3.ZERO
+		for b in t.bits:
+			m += t.now.affine_inverse() * b.at.origin / t.bits.size()
+		return m
+	var before: Vector3 = mean.call()
+	var way := pan.global_basis.inverse() * k.my_cook().facing().x
+	var right := func() -> int: return t.bits.filter(func(b: Tumble.Bit) -> bool: return (t.now.affine_inverse() * b.at.origin).dot(way) > 0.03).size()
+	f.grip = true
+	await wait(0.05)
+	await move(Vector2(-0.22, 0), 0.25)
+	var left: Vector3 = mean.call()
+	var few: int = right.call()
+	for i in 10:
+		await move(Vector2(0.044, 0), 0.05)
+		if "trace" in OS.get_cmdline_user_args():
+			var side := k.my_cook().facing().x
+			print("  blade %.3f | %s" % [(thing("turner").global_position - pan.global_position).dot(side), " ".join(t.bits.map(func(b: Tumble.Bit) -> String: return "%.0f/%.0f" % [(b.at.origin - pan.global_position).dot(side) * 1000, (b.at.origin - pan.global_position).y * 1000]))])
+	await wait(0.1)
+	var many: int = right.call()
+	f.grip = false
+	await wait(0.6)
+	check("swiped to the left, it goes to the left", (left - before).dot(way) < -0.04, (left - before).dot(way))
+	check("and back again", many >= few + 5, "%d, then %d" % [few, many])
+	check("and stays in the pan", t.bits.size() >= n - 1, "%d of %d" % [t.bits.size(), n])
+	check("nothing sticks through the iron", deepest() < 0.006, deepest())
+
+
+func _turner_lifts() -> void:
+	InPan.fill(k, InPan.cut(k, InPan.whole(k, "meat")[0], 0.020).slice(1, 3))
+	await wait(1.6)
+	var turner := thing("turner")
+	await take(turner)
+	await look_at_bit(t.bits[0])
+	f.grip = true
+	if "trace" in OS.get_cmdline_user_args():
+		for i in 50:
+			var j: HandJob = f._job
+			print("  state %d job %s js %s t %.2f under %s held %s cargo %d at %s" % [f.state, f.job, j.get("_state") if j else -1, j.get("_t") if j else 0.0, j.get("_under") if j else [], f.hand().held.kind if f.hand().held else "-", turner.cargo.size(), j.get("_at") if j else 0])
+			await get_tree().process_frame
+	await wait(0.9)
+	f.grip = false
+	await wait(0.5)
+	check("held still it lifts the slice", turner.cargo.size() == 1 and t.bits.size() == 1, "%d on it, %d in the pan" % [turner.cargo.size(), t.bits.size()])
+	var o: Item = turner.cargo[0] if turner.cargo else null
+	if o == null:
+		return
+	await wait(0.4)
+	check("it lies on the blade", (turner.global_transform.affine_inverse() * o.global_position).length() < 0.04, turner.global_transform.affine_inverse() * o.global_position)
+	var bowl := thing("bowl#1")
+	for it in k.items:
+		if it.kind == "bowl" and it.global_position.x < 0.2 and it.global_position.x > -0.1:
+			bowl = it
+	for i in 30:
+		f.look_to(bowl.global_position + Vector3.UP * 0.03)
+		await get_tree().process_frame
+	check("over a bowl it lays it down", f.job == "lay", f.job)
+	f.grip = true
+	await wait(0.05)
+	f.grip = false
+	await wait(1.4)
+	check("the blade is empty", turner.cargo.is_empty(), turner.cargo.size())
+	check("it lies in the bowl", o in k.riders(bowl), o.global_position - bowl.global_position)

@@ -660,9 +660,6 @@ func top_of(v: Item) -> Surface:
 func _vessel(v: Item, dt: float, hot: Array) -> void:
 	var b: Brew = brews[v.id]
 	var h := Hollow.of(v)
-	if v.card.has("pool"):                                   # a frying pan: only a film in it, and whoever owns it heats and draws it
-		_overflow(v, b, h, dt)
-		return
 	_warm(v, b, dt)
 	var ml := b.amount()
 	if ml < 0.5 and not streams.has(v.id):
@@ -1416,7 +1413,6 @@ func _look_for_lost() -> void:
 
 ## what has fallen into a soup? Food swims from then on without any physics (Bits moves it, and a hundred pieces cost next to nothing)
 func _who_swims() -> void:
-	_look_round()                                            # a vessel may have been taken away since the last picture
 	for id: int in _swims.keys():                            # by number: cut pieces come and go
 		var o := kitchen.thing(id)
 		if o == null:                                        # not cut yet here, or gone for good
