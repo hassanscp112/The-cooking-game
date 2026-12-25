@@ -1,12 +1,18 @@
-"""The horse: nobody has ever seen its face either. Somebody knitted it a hood, ears and all, and four socks from whatever wool was left.
-    python3 tools/horse/horse.py game/assets/horse/ [PREVIEW.png]
-Three meshes on one skeleton and one 512 picture: Horse, and what can be taken off: Blanket (an evening in the camp), Packs (on the road)."""
+"""The horse: nobody has ever seen its face either. It wears a traveler's hood, cut for a horse, and four socks from whatever wool was left.
+    python3 tools/horse/horse.py game/assets/horse/ [LOOK]
+Several meshes on one skeleton and one 512 picture: Horse, and what can be taken off: Collar (it pulls the cart), Blanket (an evening in the camp),
+Packs (on the road). LOOK: another horse, see LOOKS; that writes only another picture for the same meshes, horse_LOOK.png."""
 from body import *
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '.'
-OAT, RUST, WOAD, MOSS, MUSTARD = (hexc(x) for x in ('#a3957a', '#6f4133', '#46545f', '#595d3a', '#83693a'))
-WELD = hexc('#8a6f38')
-COAT, DARK, HAIR, HOOF = (hexc(x) for x in ('#805c3b', '#2f241c', '#2c221b', '#5b4c3c'))
+LOOK = sys.argv[2] if len(sys.argv) > 2 else 'brown'
+# wool: pale, rust, blue, moss, mustard; the hood; the horse: coat, legs, mane, hooves; its packs: cloth, leather
+LOOKS = {
+    'brown': ('#a3957a', '#6f4133', '#46545f', '#595d3a', '#83693a', '#8a6f38', '#805c3b', '#2f241c', '#2c221b', '#5b4c3c', '#7a4a34', '#5a3d2b'),
+    'grey': ('#8f8a78', '#7d6a3c', '#5f4038', '#6c6a5c', '#4c5560', '#56603c', '#8b857b', '#46423f', '#6d665c', '#4b443c', '#8a6f3e', '#4c372a'),
+    'dun': ('#9b9079', '#4c5560', '#6b5a35', '#6f4133', '#595d3a', '#4a5a66', '#a07f4f', '#3a2c21', '#33271d', '#5b4c3c', '#646043', '#5d4230'),
+    'black': ('#a3957a', '#5d6040', '#8a7440', '#4c5560', '#74452f', '#75493a', '#453a34', '#1f1a18', '#1c1817', '#463c33', '#4f5a62', '#6a4a30')}
+OAT, RUST, WOAD, MOSS, MUSTARD, WELD, COAT, DARK, HAIR, HOOF, PACK, HIDE = (hexc(x) for x in LOOKS[LOOK])
 f = Steed('horse')
 w = f.where
 A = lambda s, t, x=0.: HEAD + AXIS * s + FRONT * t + V3(x, 0, 0)            # a place on the head: from the poll to the nose, out to the front, to the side
@@ -26,6 +32,9 @@ def coat(a):
     c = over(c, DARK * photo('hair', z * 1.4 + p[:, 0], y, 40), step(74, 46, y + 8 * (noise(p, .12) - .5)) * .92)
     rub = noise.fbm(p + 70, .07, 3)
     c = c * (1 + .16 * step(.56, .72, rub))[:, None]
+    if LOOK == 'grey':                                                       # dappled
+        spots = noise.fbm(p * [1, 1, 1] + 11, .13, 2)
+        c = over(c, COAT * 1.32, step(.52, .64, spots) * step(70, 92, y) * .6)
     return over(c, hexc('#4b3a28'), step(34, 6, y + 7 * (noise(p, .2) - .5)) * .5)
 
 
@@ -172,11 +181,13 @@ def Y(y, z):
     return V3(0, y, z)
 
 
-# A traveler's hood cut for a horse: pointed over the brow, a thick edge turned back, a peak that falls behind the ears, and loose cloth from the chin to
-# the chest. It must hang. As soon as it follows the jaw and the throat it is a sock.
-HOOD = [(A(8, 3), A(56, -3), 9.6, 7.2, 1.7, 2.4), (A(-1.5, 13.0), A(61.5, 4.0), 12.2, 9.4, 1.32, 2.3), (A(-7.0, 18.8), A(66.4, 9.0), 13.8, 10.8, 1.2, 2.2), (A(-10.8, 18.8), A(69.8, 7.8), 15.2, 12.4, 1.2, 2.2),
-        (A(-12.8, 15.4), A(70.6, 4.2), 15.5, 12.6, 1.22, 2.2), (A(-12.6, 13.0), A(69.0, 1.6), 14.7, 11.8, 1.25, 2.2),
-        (Y(190, -87), Y(110, -115), 14.8, 11.8, 1.5, 2.2), (Y(200.5, -81), Y(112, -108), 14.0, 11.6, 1.4, 2.1), (Y(208, -73), Y(110.5, -102), 12.8, 11.8, 1.35, 2.0), (Y(193, -66), Y(107, -97), 12.2, 12.4, 1.4, 2.0),
+# A traveler's hood cut for a horse. Hassan, 2026-12-25: no face, not even the white one, and a hood that hangs over and hides it entirely. So the brow
+# goes on over the whole face and droops before the nose; under its edge is nothing but the dark. A peak falls behind the ears, and loose cloth hangs from
+# the chin to the chest: as soon as it follows the jaw and the throat it is a sock.
+HOOD = [(A(43, 5), A(60, -6), 9.0, 8.4, 1.7, 2.2), (A(46.5, 22), A(63.5, -2.5), 11.2, 10.8, 1.4, 2.1), (A(51, 35.6), A(68.5, .5), 11.6, 12.8, 1.16, 2.0), (A(48, 39), A(72, -.8), 13.0, 14.2, 1.16, 2.0),
+        (A(43.5, 39), A(72.6, -4), 13.6, 14.4, 1.18, 2.0), (A(41.5, 37.4), A(71, -6), 13.0, 13.8, 1.2, 2.0),
+        (A(30, 35), A(70.4, -7.4), 13.8, 13.2, 1.28, 2.0), (A(16, 29), A(69.6, -8.6), 14.5, 12.7, 1.35, 2.1), (A(2, 21.2), Y(107, -115), 14.8, 12.2, 1.45, 2.1),
+        (Y(190, -87), Y(108.5, -111.5), 14.8, 11.8, 1.5, 2.2), (Y(200.5, -81), Y(110.5, -107), 14.0, 11.6, 1.4, 2.1), (Y(208, -73), Y(110.5, -102), 12.8, 11.8, 1.35, 2.0), (Y(193, -66), Y(107, -97), 12.2, 12.4, 1.4, 2.0),
         (Y(177, -62), Y(102, -93), 12.2, 13.6, 1.7, 1.9), (Y(167, -57.5), Y(97, -89.5), 13.4, 15.6, 1.9, 1.9), (Y(159.5, -52), Y(91, -86), 15.6, 18.6, 2.0, 1.9), (Y(152.5, -44.5), Y(84, -81), 19.6, 23.0, 2.0, 1.9)]
 EARS = A(-6.5, 3.5, 6.4)
 STANDS = [(-.6, -2.5, 0), (.8, 3, 0), (2.2, 8.5, -.3), (3.4, 13.5, -.9), (4.5, 18.4, -1.8)]
@@ -184,7 +195,7 @@ HANGS = [(-1.5, -2.5, 0), (1.6, 3, -.2), (4.8, 7.4, -.8), (9.0, 7.8, -1.6), (12.
 
 
 def hood():
-    nu, nv = 104, 84
+    nu, nv = 104, 96
     T = np.array([np.concatenate([a, b, [p, q, k, l]]) for a, b, p, q, k, l in HOOD])
     k = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(T[:, [1, 2, 4, 5]], axis=0), axis=1) * .55 + 1.4)])
     Q = curve(k, T, np.linspace(0, k[-1], nv))
@@ -203,18 +214,15 @@ def hood():
     LAST = len(T) - 1.
     rim = step(6.0, 4.6, r)
     # folds that open towards the lower edge
-    wave = (np.sin(9 * a + .8 * np.sin(2 * a)) + .5 * np.sin(14 * a + 2.)) * step(9.5, LAST, r)[:, None] * 2.3
+    wave = (np.sin(9 * a + .8 * np.sin(2 * a)) + .5 * np.sin(14 * a + 2.)) * step(12.5, LAST, r)[:, None] * 2.3
     P[..., 0] += wave * s
     P[..., 1:] -= (wave * c)[..., None] * [0., .8]
     P[..., 1] += np.minimum(wave * c, 0) * .6
     P += (noise(P * [1, 1, 1] + 40, .13) - .5)[..., None] * (P - P.mean(1, keepdims=True)) * .20 * rim[:, None, None] * step(1, 2, r)[:, None, None]      # cloth, not a frame
-    hold = np.maximum(rim * .97, .10 * step(LAST, 8., r) + .015)[:, None] * np.ones(nu)
-    hold = np.maximum(hold, step(5.5, 7.5, r)[:, None] * step(11.5, 9.5, r)[:, None] * step(.35, .9, c) * .55)              # the peak is stiff with old felt
-    much = lambda k: (1 + k * (1 - rim) * step(5., 7., r))[:, None]
+    hold = np.maximum(rim * .97, (.10 + .10 * step(9., 6., r)) * step(LAST, 11., r) + .015)[:, None] * np.ones(nu)
+    hold = np.maximum(hold, step(8.5, 10.5, r)[:, None] * step(14.5, 12.5, r)[:, None] * step(.35, .9, c) * .55)              # the peak is stiff with old felt
+    much = lambda k: (1 + k * (1 - rim) * step(6., 10., r))[:, None]
     P = f.fall('hood', P, True, hold=hold, wide=much(.07), long=much(.13), frames=130, bend=.0006, gap=1.1, own=.6, wind=25., g=760.)
-    # the end of the lining stays behind the face, which is drawn 7.5 cm out from the joint (FACE_IN in horse.gd)
-    t = (P - HEAD) @ FRONT
-    P -= (np.maximum(0, t - 5.) * step(1., 0, r)[:, None])[..., None] * FRONT
     # its peak is too heavy to stand: it falls over backwards, a little to one side
     o = V3(0, 187, -75)
     bow = np.radians(58) * step(0, 20, P[..., 1] - o[1])
@@ -258,16 +266,17 @@ def hood():
         jaw = step(-2, -9, t + .10 * (s - 40)) * step(16, 34, s) * .8
         jaw = np.maximum(jaw, step(52, 64, s) * step(14, 6, t)) * step(-24, -10, t) * on
         W = W * (1 - jaw[:, None]) + f.weights(len(X), jaw=1.) * jaw[:, None]
+        brow = step(15, 31, t) * step(2, 14, s)
+        W = W * (1 - brow[:, None]) + f.weights(len(X), brow=1.) * brow[:, None]
         tip = step(184, 200, X[:, 1]) * step(-84, -68, X[:, 2])
         return W * (1 - tip[:, None]) + f.weights(len(X), peak=1.) * tip[:, None]
     q = f.wear(P, True, 20, 19, paint, ww, hem='bottom', lip=1.4, tight=.1, dots=.95, keep_rows=[int(np.argmin(np.abs(r - z))) for z in (1, 2, 3, 4, 5)],
-               shade=lambda X, s, t: at(rr(t), [0, 1, 1.8, 2.3], [0, .30, .92, 1]), glow=lambda X, s, t: at(rr(t), [0, 1, 2, 3.2, 4.4], [0, 1., .7, .14, 0]))
+               shade=lambda X, s, t: at(rr(t), [0, 1, 1.8, 2.3], [0, .12, .80, 1]))
     # what is in the hood: nothing
     R0 = P[0][::8]
     m = R0.mean(0)
     n = len(R0)
     v = np.concatenate([m + (R0 - m) * 1.14 - FRONT * .7, m + (R0 - m) * .62 + FRONT * 4.2, [m + FRONT * 5.4]])
-    v -= np.maximum(0, (v - HEAD) @ FRONT - 5.8)[:, None] * FRONT
     i = np.arange(n)
     j = (i + 1) % n
     t = np.concatenate([np.stack([i, j, j + n], 1), np.stack([i, j + n, i + n], 1), np.stack([i + n, j + n, np.full(n, 2 * n)], 1)])
@@ -280,7 +289,7 @@ def hood():
 chin = hood()
 
 # the cord it is tied with, under the chin: a knot, and two ends of different length
-KNOT = chin + (0, -.9, -.3)
+KNOT = chin + (0, .2, .1)
 print('chin', chin.round(1))
 cord = [(lump(np.random.default_rng(3).normal(size=(14, 3)) * [1.5, 1.2, 1.1], at=KNOT), 0)]
 for s_, l in ((1, 17.), (-1, 12.5)):
@@ -329,14 +338,7 @@ def ear(side, hangs=False):
 ear(1), ear(-1, True)
 
 
-# ------------------------------------------------------------ and more hair: over the forehead, and the tail
-r1 = np.random.default_rng(5)
-fore_ = []
-for i, x in enumerate((-4.6, 4.2, -1.6, 1.4)):
-    g = .8 + .35 * r1.random()
-    fore_.append((*strand([A(0, 7, x * .7), A(2.6, 12.2, x), A(5, 14.6, x * 1.3), A(8 * g, 14.2, x * 1.5), A(11 * g, 13.8, x * 1.4)], (1.6, 2.5, 2.3, 1.5, .15), 4, .5), i))
-f.put(made([(v, t, i, o) for v, t, o, i in fore_], 62, lambda X: f.weights(len(X), head=step(9, 2, (X - HEAD) @ AXIS), forelock=1 - step(9, 2, (X - HEAD) @ AXIS)), hairy('y'), crease=62))
-
+# ------------------------------------------------------------ and the tail
 TAIL = np.array([(0, 129.5, 64), (0, 131.5, 72), (0, 125, 79.5), (0, 108, 83), (0, 86, 83), (0, 64, 81), (0, 46, 79)], float)
 tail = [(*strand(TAIL, (2.6, 3.4, 4.6, 6.4, 7.2, 5.6, .4), 7, .8), 0)]
 for i, (x, z, l, s) in enumerate(((-4.6, 1.5, 8, .15), (4.8, .5, 5, .12), (.5, 4.2, 14, .1), (-1.5, -3.5, 2, .2), (2.6, -2.0, 12, 0))):
@@ -461,5 +463,111 @@ def blanket():
     f.under.cloth(P, False, .8)
 
 
+def packs():
+    """for the road: a pad, two bags, a rolled up bed with a cord wound round it, and a pan. Nothing here lies straight across anything else"""
+    nu, nv = 80, 40
+    a = np.radians(np.linspace(-104, 104, nu))
+    P = []
+    for z in np.linspace(-9, 41, nv):
+        top, half_ = (float(curve(TRUNK[:, 0], TRUNK[:, k], z)) for k in (1, 3))
+        wide = half_ + 3.
+        P.append(np.stack([np.sin(a) * wide, top - 24 + np.where(np.cos(a) > 0, np.cos(a) * 27, np.cos(a) * 24), np.full(nu, z)], 1))
+    P = np.array(P)
+    out = np.linalg.norm(P * [1, 1, 0] - [0, 112, 0], axis=-1, keepdims=True)
+    P = P + (P * [1, 1, 0] - [0, 112, 0]) / out * .4
+    P = f.on(P.reshape(-1, 3), 1.0).reshape(P.shape)
+
+    def ww(X, deep=.55):
+        q = X.copy()
+        q[:, 0] *= .85
+        q[:, 1] = np.maximum(q[:, 1], 100)
+        W = f.w_skin(q)
+        d = step(134, 112, X[:, 1]) * deep
+        r = X[:, 0] > 0
+        return W * (1 - d[:, None]) + f.weights(len(X), flap_R=d * r, flap_L=d * ~r)
+
+    def pad(a):
+        c = woven(a['u'], a['v'], OAT * .8, 'felt', 40)
+        return worn(c, a, light=.3)
+    q = garment(P, False, 11, 4, pad, ww, hem='bottom top sides', lip=.9, tight=.2, dots=.8)
+    q.mesh = 'Packs'
+    f.put(q)
+
+    # the bags: full below, tied shut above, the flap a half moon
+    C = V3(31.0, 109, 17)
+
+    def shape(p):
+        q = p - C
+        low = ellipsoid(q, (0, -5.5, 0), (8.2, 10.5, 15.5))
+        up = ellipsoid(q, (-1.2, 6, 0), (6.8, 9.5, 14.2))
+        return smin(smin(low, up, 5.) + .5 * (noise(p, .14) - .5), ellipsoid(q, (-3.5, 13.5, 0), (5.2, 6.5, 13.5)), 2.5)
+
+    def bag(a):
+        p = a['p'] * [np.sign(a['p'][:, :1].mean()), 1, 1] - C
+        other = a['p'][:, 0].mean() < 0
+        c = woven(p[:, 2] + p[:, 0], p[:, 1], PACK * (1. if not other else [.86, .9, .95]), 'wool', 38, 1.2)
+        c = c * (.80 + .4 * noise.fbm(a['p'] + 60, .07, 3))[:, None]
+        r = np.hypot(p[:, 2], (p[:, 1] - 14) * 1.05)
+        flap = (r < 15.2) & (p[:, 0] > -4.5)
+        c = pick(flap, leather(a['p'], a['n'], HIDE * 1.1, sq=.07), c)
+        c = pick((np.abs(r - 15.2) < .7) & (p[:, 0] > -4.5), c * .45, c)
+        c = pick((np.abs(r - 13.4) < .4) & (p[:, 0] > -4.5) & ((np.arctan2(p[:, 2], -p[:, 1] + 14) * 9) % 1 < .6), OAT * .9, c)
+        c = pick(np.hypot(p[:, 2], p[:, 1] - 2.4) < 1.7, hexc('#8a6a45') * 1.1, pick(np.hypot(p[:, 2], p[:, 1] - 2.4) < 2.3, c * .4, c))         # a round wooden button
+        return over(c, hexc('#3f2f20'), step(-6, -15, p[:, 1]) * .5)
+    q = solid(shape, C - (13, 20, 19), C + (13, 24, 19), .9, 230, 66, lambda v: ww(v, .8), bag, crease=55)
+    q.mesh = 'Packs'
+    o = f.mirror(f.put(q), bag)
+    o.mesh = 'Packs'
+
+    # the bed
+    x = np.linspace(-1, 1, 7)
+    way = np.stack([x * 27, 146.5 - 5.5 * np.abs(x) ** 2.2, 31 + 1.5 * x], 1)
+    tube = limb(way, [7.2, 7.8, 7.4, 7.9, 7.5, 7.8, 7.1], 9, 7)
+    v, t = rings(tube)
+    g = np.arange(9) / 9 * 2 * np.pi
+    own = np.concatenate([np.stack([np.repeat(way[:, 0], 9), np.tile(np.cos(g), 7) * 7.5, np.tile(np.sin(g), 7) * 7.5], 1), [[way[0, 0], 0, 0], [way[-1, 0], 0, 0]]])
+    # and the pan at the back of the left bag, its bottom to the outside
+    R = frame((-.96, .10, .26))
+    at = V3(-39.5, 101, 35.5)
+    pan = spun([(0, -1.1), (7.6, -1.1), (8.9, 2.4), (8.1, 2.4), (7.0, .2), (0, .2)], 10)
+    pan = (pan[0][:, [0, 2, 1]] @ R.T + at, pan[1], 1, pan[2])
+    ear_ = np.linspace(0, 2 * np.pi, 9)
+    loop = rope(at + V3(1.2, 11., -1.0) + np.stack([.5 * np.sin(ear_), 2.6 * np.cos(ear_), 2.0 * np.sin(ear_)], 1), .65, 4)
+
+    def roll(a):
+        q, i, p = a['q'], a['id'], a['p']
+        end = np.abs(a['n'][:, 0]) > .7
+        turn = np.arctan2(q[:, 2], q[:, 1]) / (2 * np.pi)
+        r = np.hypot(q[:, 1], q[:, 2])
+        c = woven(q[:, 0], turn * 46, WOAD * 1.15, 'wool', 40, 1.2)
+        c = pick(((q[:, 0] + 27) % 13.5) < 3.4, woven(q[:, 0], turn * 46, OAT * .85, 'wool', 40), c)
+        c = pick(end, WOAD * np.where((r / 1.9 - turn) % 1 < .35, .38, 1.05)[:, None], c)
+        cord = np.abs((q[:, 0] / 15.5 + turn + .5) % 1 - .5) * 15.5
+        c = pick((cord < 1.15) & ~end, hexc('#a08455') * np.where((turn * 26 + cord) % 1 < .5, 1.1, .75)[:, None], c)
+        c = pick((cord > 1.15) & (cord < 1.8) & ~end, c * .5, c)
+        copper = iron(p, a['n'], hexc('#8a5a3c')) * np.where(np.hypot(q[:, 0], q[:, 2]) < 7.4, .72, 1.1)[:, None]
+        c = pick(np.abs(i - 1) < .3, copper, c)
+        return pick(i > 1.5, twisted(q, hexc('#a08455')), c)
+
+    def wr(X):
+        W = ww(X, .5)
+        up = X[:, 1] > 134
+        W[up] = f.w_skin(X * [.2, .9, 1])[up]
+        return W
+    q = made([(v, t, 0, own), pan, (*loop[:2], 2, loop[2])], 92, wr, roll, crease=50)
+    q.mesh = 'Packs'
+    f.put(q)
+
+
+packs()
 blanket()
-f.save(OUT)
+if LOOK == 'brown':
+    f.save(OUT)
+else:
+    import shutil
+    import tempfile
+    with tempfile.TemporaryDirectory() as T:
+        f.save(T)
+        same = open(os.path.join(T, 'horse.glb'), 'rb').read() == open(os.path.join(OUT, 'horse.glb'), 'rb').read()
+        assert same, 'build the brown one first: this picture belongs to other meshes'
+        shutil.copy(os.path.join(T, 'horse.png'), os.path.join(OUT, 'horse_%s.png' % LOOK))

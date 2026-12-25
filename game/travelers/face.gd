@@ -9,8 +9,6 @@ const BEAT := {waiting = 0.7, delighted = 0.24, unsure = 0.8, disgusted = 0.32, 
 signal lights(colour: Color, strength: float)        # for the rim of the hood and whatever else it shines on
 
 var shown := ""
-var names := FACES                                   # what is on the sheet, from top to bottom,
-var beat := BEAT                                     # and how long one moment of each lasts
 var _m := ShaderMaterial.new()
 var _lit := 0.0
 var _want := 0.0
@@ -26,12 +24,11 @@ func _init() -> void:
 	visible = false
 
 
-## another sheet of the same kind: two moments side by side, the faces (`names`) below each other
+## another sheet of the same kind: two moments side by side, the six FACES below each other
 func draw(sheet: String) -> void:
-	var t: Texture2D = load("res://assets/travelers/%s.png" % sheet if not sheet.begins_with("res://") else sheet)
+	var t: Texture2D = load("res://assets/travelers/%s.png" % sheet)
 	_m.set_shader_parameter("faces", t)
-	_m.set_shader_parameter("sheet", Vector2(2, names.size()))
-	_m.set_shader_parameter("cells", t.get_size() / Vector2(2, names.size()))
+	_m.set_shader_parameter("cells", t.get_size() / Vector2(2, FACES.size()))
 
 
 func wide(metres: float) -> void:
@@ -42,7 +39,7 @@ func say(what: String) -> void:
 	if what == shown:
 		return
 	if what:
-		_m.set_shader_parameter("which", Vector2(0, names.find(what)))
+		_m.set_shader_parameter("which", Vector2(0, FACES.find(what)))
 		_t = 0.0
 		if shown:
 			_lit = 0.35                                     # from one to the next it only dips
@@ -57,7 +54,7 @@ func _process(dt: float) -> void:
 	_t += dt
 	visible = _lit > 0.0
 	if shown:
-		_m.set_shader_parameter("which", Vector2(int(_t / beat[shown]) % 2, names.find(shown)))
+		_m.set_shader_parameter("which", Vector2(int(_t / BEAT[shown]) % 2, FACES.find(shown)))
 	_m.set_shader_parameter("lit", _lit)
 	if shown:
 		lights.emit(GLOW, _lit * (0.9 + 0.1 * sin(_t * 9.0)))

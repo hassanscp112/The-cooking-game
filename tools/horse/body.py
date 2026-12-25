@@ -107,7 +107,7 @@ class Steed(Folk):
         b = self.bone
         b('body', '', (0, 118, 28)), b('front', 'body', (0, 116, -22))
         b('neck_a', 'front', NECK[0] + (0, 3, 0)), b('neck_b', 'neck_a', NECK[1]), b('neck_c', 'neck_b', NECK[2]), b('head', 'neck_c', HEAD)
-        b('jaw', 'head', HEAD + AXIS * 14 - FRONT * 9), b('forelock', 'head', HEAD + AXIS * -3 + FRONT * 8), b('peak', 'head', (0, 187, -72)), b('cord', 'jaw', (0, 111, -131.5))
+        b('jaw', 'head', HEAD + AXIS * 14 - FRONT * 9), b('brow', 'head', HEAD + AXIS * 4 + FRONT * 19), b('peak', 'head', (0, 187, -72)), b('cord', 'jaw', (0, 108.3, -126.2))
         for i, at in enumerate([(0, 133, 67), (0, 122, 77), (0, 104, 81), (0, 84, 80)]):
             b('tail_%d' % i, 'tail_%d' % (i - 1) if i else 'body', at)
         for s, S in ((1, 'R'), (-1, 'L')):

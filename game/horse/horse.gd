@@ -1,25 +1,32 @@
 class_name Horse
 extends Node3D
-## A horse in a knitted hood. It is told where to go, what is worth a look and how it feels; how it stands, steps, breathes and swishes
+## A horse in a hood that hangs over its whole face: there is nothing to see in it, so it says everything with its ears, its neck, its tail
+## and its hooves. It is told where to go, what is worth a look and how it feels; how it stands, steps, breathes and swishes
 ## is its own business. Hooves never slide: each one stays where it came down until it is lifted again.
 
 signal stepped(foot: int, hard: float)
 signal arrived
 signal bites                                      # while it chews
 
-const FACES := ["calm", "happy", "begging", "asleep", "sniffing", "yuck"]          # tools/horse/faces.py
-const BEAT := {calm = 2.6, happy = 0.26, begging = 0.5, asleep = 1.3, sniffing = 0.18, yuck = 0.3}
-const FACE := Vector2(0.22, 0.46)
-const FACE_IN := Vector3(0, -0.241, -0.246)       # the middle of the face, from the head's joint
-const MOUTH := Vector3(0, 1.315, -1.205)           # in the skeleton at rest
-const LOOKS_UP := 0.575                           # the face of a horse at rest looks up by so much, radians
+## how it holds its ears: the standing one, the hanging one. Forward is less, outwards is less for the first and more for the other
+const MOODS := {
+	calm = [Vector3.ZERO, Vector3.ZERO],
+	happy = [Vector3(-0.05, 0, -0.32), Vector3(0, 0, 0.12)],
+	begging = [Vector3(-0.34, 0, 0.10), Vector3(-0.25, 0, -0.60)],
+	sniffing = [Vector3(-0.40, 0.2, 0.05), Vector3(-0.35, 0, -0.25)],
+	asleep = [Vector3(-0.35, 0, -0.45), Vector3(0, 0, 0.20)],
+	yuck = [Vector3(1.05, 0, -0.10), Vector3(0.80, 0, 0.10)]}
+const MOUTH := Vector3(0, 1.300, -1.300)          # in the skeleton at rest: under the edge of the hood
+const NOSE_DOWN := 0.24                           # so much its nose points below what it looks at, radians
 const ORDER: Array[float] = [0.25, 0.75, 0.0, 0.5]       # when each hoof is lifted in a stride: right hind, right fore, left hind, left fore
+const PAIRS: Array[float] = [0.5, 1.0, 0.0, 0.5]         # and in a trot: always the two that stand crosswise
 const UNDER := 0.07                               # walking, all four come down so much further under its belly
-const DOWN := 0.62                                # so much of a stride a hoof stands
-const LOOKS := {"brown": "res://assets/horse/horse.png"}
+const DOWN := 0.62                                # so much of a stride a hoof stands,
+const QUICK := 0.45                               # and in a trot
+const TROTS := Vector2(1.35, 1.8)                 # it changes over between these, metres a second
+const LOOKS := {brown = "res://assets/horse/horse.png", grey = "res://assets/horse/horse_grey.png", dun = "res://assets/horse/horse_dun.png", black = "res://assets/horse/horse_black.png"}
 
 var bones: HorseBones
-var face := Face.new()
 var pace := 1.25                                  # metres a second
 var ground := func(_p: Vector3) -> float: return 0.0
 var watch := Callable()                           # gives the place it looks at, or null
@@ -33,6 +40,7 @@ var _end := INF                                   # and which way it stands at t
 var _turning := 0.0
 var _beat := 0.0                                  # where in its stride it is
 var _going := false
+var _trot := 0.0                                  # 0 walks, 1 trots
 var _feet: Array[Dictionary] = []
 var _t := 0.0
 var _luck := RandomNumberGenerator.new()
@@ -41,7 +49,7 @@ var _sway := Soft.new(Vector3.ZERO, 0.5, 1.0)     # lean of the trunk while it r
 var _rested := 0.0                                # until it changes the leg
 var _rest_leg := 2
 var _slack: Array[float] = [0.0, 0.0, 0.0, 0.0]
-var _aim := Soft.new(Vector2.ZERO, 0.85, 0.85)    # where the face looks: up, left
+var _aim := Soft.new(Vector2.ZERO, 0.85, 0.85)    # where it looks: up, left
 var _low := Soft.new(0.0, 0.55, 1.0)
 var _hang := Soft.new(Vector2.ZERO, 1.9, 0.28)    # the ear that hangs
 var _flick: Array[float] = [0.0, 0.0]
@@ -53,11 +61,14 @@ var _shake := 0.0                                 # shakes its head: seconds lef
 var _was_aim := Vector2.ZERO
 var _nose_low := 0.0
 var _nose_out := 0.0
-var _feels := ""                                  # what its face says, and for how long
+var _feels := ""                                  # its mood, and for how long
 var _feels_t := 0.0
 var _chew := 0.0
 var _bite := 0.0
 var _nod := 0.0
+var _paw := 0.0                                   # scrapes the ground with its left fore: how much of it is left
+var _eager := 0.0
+var _ears: Array[Soft] = [Soft.new(Vector3.ZERO, 1.6, 0.6), Soft.new(Vector3.ZERO, 1.3, 0.45)]
 var _tail_lag := Soft.new(0.0, 0.9, 0.35)
 
 
@@ -83,16 +94,6 @@ func dress(look := "brown", hide: Array = []) -> void:
 		n.visible = String(n.name) not in hide
 	add_child(sk)
 	bones = HorseBones.new(sk)
-	var h := BoneAttachment3D.new()
-	sk.add_child(h)
-	h.bone_name = "head"
-	h.add_child(face)
-	face.names = FACES
-	face.beat = BEAT
-	face.draw("res://assets/horse/faces.png")
-	(face.mesh as QuadMesh).size = FACE
-	face.transform = Transform3D(Basis(Vector3.RIGHT, LOOKS_UP) * Basis(Vector3.UP, PI), FACE_IN)
-	face.lights.connect(func(c: Color, much: float) -> void: Figure.shine(sk, c, much))
 	for n in 4:
 		_feet.append({at = Vector3.ZERO, turn = 0.0, up = false, t = 0.0, secs = 0.4, from = Vector3.ZERO, from_turn = 0.0, from_roll = 0.0, roll = 0.0, high = 0.0, was = 0.0})
 	stand_at(position, yaw)
@@ -130,6 +131,14 @@ static func yaw_to(d: Vector3) -> float:
 	return atan2(-d.x, -d.z)
 
 
+func _order(n: int) -> float:
+	return lerpf(ORDER[n], PAIRS[n], _trot)
+
+
+func _stands() -> float:
+	return lerpf(DOWN, QUICK, _trot)
+
+
 func _home(n: int, p: Vector3, a: float) -> Vector3:
 	var w := p + Basis(Vector3.UP, a) * (bones.home[n] + Vector3(0, 0, (UNDER if n < 2 else -UNDER) * clampf(speed, 0.0, 1.0)))
 	w.y = ground.call(w)
@@ -141,7 +150,7 @@ func mouth() -> Vector3:
 	return global_transform * bones.carried("head", MOUTH)
 
 
-## a face for a while; then it is calm again, or goes on sleeping
+## a mood for a while, see MOODS; then it is calm again, or goes on sleeping
 func feel(what: String, secs := 2.5) -> void:
 	_feels = what
 	_feels_t = secs
@@ -162,6 +171,13 @@ func nod() -> void:
 
 func shake() -> void:
 	_shake = 0.9
+
+
+## come on, give it to me
+func paw(times := 2) -> void:
+	if speed < 0.02 and _paw <= 0.0 and not _feet[1].up:
+		_paw = times
+		_rest_leg = 0
 
 
 func swish() -> void:
@@ -190,7 +206,7 @@ func frame(dt: float) -> void:
 func _mood(dt: float) -> void:
 	_feels_t = maxf(0.0, _feels_t - dt)
 	_nod = move_toward(_nod, 0.0, dt * 1.3)
-	face.say(feels())
+	_eager = move_toward(_eager, 1.0 if feels() == "begging" else 0.0, dt * 2.0)
 	if _chew > 0.0:
 		_chew = maxf(0.0, _chew - dt)
 		_bite += dt * 2.6
@@ -231,6 +247,7 @@ func _travel(dt: float) -> void:
 
 func _step(dt: float) -> void:
 	var v := maxf(speed, absf(_turning) * 0.55)
+	_trot = move_toward(_trot, smoothstep(TROTS.x, TROTS.y, speed), dt * 2.5)
 	var secs := (0.52 + 0.40 * v) / maxf(v, 0.18)             # one whole stride
 	var moving := v > 0.06
 	if moving:
@@ -238,8 +255,8 @@ func _step(dt: float) -> void:
 	_going = moving
 	for n in 4:
 		var f := _feet[n]
-		var p := fposmod(_beat - ORDER[n] + 1.0, 1.0)         # 0: it is lifted now
-		var air := 1.0 - DOWN
+		var p := fposmod(_beat - _order(n) + 1.0, 1.0)         # 0: it is lifted now
+		var air := 1.0 - _stands()
 		if not f.up:
 			var lift_now := moving and p < air * 0.6
 			if not moving and not _feet.any(func(o: Dictionary) -> bool: return o.up):
@@ -256,7 +273,7 @@ func _step(dt: float) -> void:
 			if moving:
 				f.secs = lerpf(f.secs, secs * air, 0.1)
 			f.t = minf(1.0, f.t + dt / f.secs)
-			var ahead: float = (1.0 - f.t) * f.secs + (DOWN * secs * 0.5 if moving else 0.0)      # it comes down so that the body is right over it in the middle of its standing
+			var ahead: float = (1.0 - f.t) * f.secs + (_stands() * secs * 0.5 if moving else 0.0)      # it comes down so that the body is right over it in the middle of its standing
 			var a := yaw + _turning * ahead
 			var to := _home(n, position + dir(yaw + _turning * ahead * 0.5) * speed * ahead, a)
 			var e: float = smoothstep(0.0, 1.0, f.t)
@@ -280,6 +297,11 @@ func _step(dt: float) -> void:
 
 
 func _idle(dt: float) -> void:
+	if _paw > 0.0:
+		var was := _paw
+		_paw = maxf(0.0, _paw - dt * 1.25) if speed < 0.05 else 0.0
+		if fposmod(was, 1.0) > 0.64 and fposmod(_paw, 1.0) <= 0.64:
+			stepped.emit(1, 0.8)
 	var still := not walking() and speed < 0.05
 	_rested -= dt
 	if not still:
@@ -317,15 +339,15 @@ func _trunk(dt: float) -> void:
 	_sway.follow(Vector3(side, sin(_t * 0.43) * 0.5, sin(_t * 0.31 + 1.0) * 0.5), dt)
 	var s: Vector3 = _sway.now
 	var breath := sin(_t * TAU * lerpf(0.27, 0.17, quiet))
-	_drop.follow(0.030 * go, dt)
-	bones.lift = Vector3(-0.022 * s.x + 0.006 * s.y + 0.016 * sin(w) * go, -(_drop.now as float) - 0.012 * absf(s.x) + 0.011 * cos(2.0 * w) * go, 0.004 * s.z)
+	_drop.follow(lerpf(0.030, 0.038, _trot) * go, dt)
+	bones.lift = Vector3(-0.022 * s.x + 0.006 * s.y + 0.016 * sin(w) * go, -(_drop.now as float) - 0.012 * absf(s.x) + lerpf(0.011 * cos(2.0 * w), 0.026 * cos(2.0 * w - 0.5), _trot) * go, 0.004 * s.z)
 	bones.tilt = Vector3(slope + 0.010 * cos(2.0 * w + 0.9) * go, 0.020 * sin(w + 0.4) * go, -0.060 * s.x + 0.022 * sin(w) * go)
 	bones.bend = Vector3(-0.012 * cos(2.0 * w) * go + 0.004 * breath, clampf(_turning * 0.16, -0.14, 0.14) - 0.016 * sin(w) * go, 0.050 * s.x - 0.020 * sin(w) * go)
 	for i in 2:
 		bones.flap[i] = 0.010 + 0.022 * (0.5 + 0.5 * breath) + 0.05 * go * maxf(0.0, sin(w + PI * i))
 	for n in 4:
 		var f := _feet[n]
-		var load_ := 0.0 if f.up else sin(PI * clampf((fposmod(_beat - ORDER[n] + 1.0, 1.0) - (1.0 - DOWN)) / DOWN, 0.0, 1.0)) * go
+		var load_ := 0.0 if f.up else sin(PI * clampf((fposmod(_beat - _order(n) + 1.0, 1.0) - (1.0 - _stands())) / _stands(), 0.0, 1.0)) * go
 		bones.fold[n] = 0.16 * load_ - 0.30 * _slack[n] - 0.35 * clampf(f.high * 8.0, 0.0, 1.0)
 	# the tail: heavy, always a little late, and now and then after a fly
 	_tail_lag.follow(-_turning * 0.5 + 0.10 * sin(w) * go, dt)
@@ -354,21 +376,21 @@ func _look(dt: float) -> void:
 	l += _nose_low
 	bones.lift.z -= _nose_out
 	var to: Variant = watch.call() if watch.is_valid() else null
-	var want := Vector2(-LOOKS_UP * 0.55, 0.05 * sin(_t * 0.35))             # as it carries its head when nothing is worth a look
+	var want := Vector2(-0.28, 0.05 * sin(_t * 0.35))             # as it carries its head when nothing is worth a look
 	if to != null:
 		var from := bones.place[bones.at.head] + Vector3(0, -0.25, -0.2)
 		var d: Vector3 = global_transform.affine_inverse() * (to as Vector3) - from
-		want = Vector2(clampf(atan2(d.y, Vector2(d.x, d.z).length()) - LOOKS_UP, -0.95, 0.25), clampf(atan2(-d.x, -d.z), -1.75, 1.75))
+		want = Vector2(clampf(atan2(d.y, Vector2(d.x, d.z).length()) - NOSE_DOWN, -0.85, 0.32), clampf(atan2(-d.x, -d.z), -1.75, 1.75))
 	if there != null:                                        # the nose goes first
 		var d: Vector3 = global_transform.affine_inverse() * (there as Vector3) - bones.place[bones.at.head]
 		want = Vector2(0.08, clampf(atan2(-d.x, -d.z), -1.6, 1.6))
 	_aim.follow(want, dt)
 	var a: Vector2 = _aim.now
-	var nod := 0.045 * cos(2.0 * TAU * _beat + 2.4) * go - 0.24 * sin(_nod * TAU * 2.0) * minf(1.0, _nod * 3.0)
+	var nod := lerpf(0.045, 0.018, _trot) * cos(2.0 * TAU * _beat + 2.4) * go - 0.24 * sin(_nod * TAU * 2.0) * minf(1.0, _nod * 3.0)
 	bones.neck = Vector3(nod * 0.6 - 0.62 * minf(l, 1.0) - 0.75 * maxf(0.0, l - 1.0) - 0.10 * absf(a.y) + 0.006 * sin(_t * 1.1), a.y * 0.58, 0.0)
 	var tuck := maxf(a.x, bones.neck.x - 0.52 + 0.25 * absf(a.y))       # its chin stops at its neck
 	var shaking := sin(_shake * 26.0) * 0.34 * minf(1.0, _shake * 3.0)
-	bones.head = Basis.from_euler(Vector3(tuck + nod * 0.7 + 0.012 * sin(_t * 0.7), a.y, shaking - a.y * 0.10))
+	bones.head = Basis.from_euler(Vector3(tuck + nod * 0.7 + 0.055 * sin(_t * 7.0) * _eager + 0.012 * sin(_t * 0.7), a.y, shaking - a.y * 0.10))
 	bones.jaw = -0.13 * (0.5 - 0.5 * cos(_bite * TAU)) * minf(1.0, _chew * 4.0)
 	# ears: the standing one turns to what it hears, the hanging one swings
 	var moved := (a - _was_aim) / maxf(dt, 0.001)
@@ -376,8 +398,10 @@ func _look(dt: float) -> void:
 	_hang.follow(Vector2(clampf(moved.x * 0.12, -0.5, 0.5) - 0.18 * go * cos(2.0 * TAU * _beat), clampf(-moved.y * 0.14 + shaking * 2.0, -0.8, 0.8)), dt)
 	var g: Vector2 = _hang.now
 	var twitch := sin(_flick[0] * PI * 3.0) * _flick[0]
-	bones.ear[0] = Vector3(-0.35 * quiet + 0.10 * g.x, -0.5 * twitch - 0.15 * a.y, -0.25 * quiet - 0.14 * twitch + g.y * 0.25)
-	bones.ear[1] = Vector3(g.x, 0.0, g.y + 0.45 * sin(_flick[1] * PI * 2.0) * _flick[1])
+	var mood: Array = MOODS[feels()]
+	var glad := sin(_t * 9.0) * 0.12 if _chew > 0.0 else 0.0
+	bones.ear[0] = (_ears[0].follow(mood[0], dt) as Vector3) + Vector3(0.10 * g.x, -0.5 * twitch - 0.15 * a.y, -0.14 * twitch + g.y * 0.25 + glad)
+	bones.ear[1] = (_ears[1].follow(mood[1], dt) as Vector3) + Vector3(g.x, 0.0, g.y + 0.45 * sin(_flick[1] * PI * 2.0) * _flick[1] - glad)
 	bones.tuft = Vector2(g.x * 0.25, g.y * 0.4)
 
 
@@ -390,8 +414,28 @@ func _apply() -> void:
 		var p: Vector3 = back * (f.at as Vector3)
 		var toe := Vector3(0, 0, -HorseBones.TOE)
 		p += Basis(Vector3.UP, wrapf(f.turn - yaw, -PI, PI)) * toe - b * toe                # it tips over its toe
-		if _slack[n] > 0.0:
-			p += Vector3(0, 0, -0.06 * _slack[n]) if false else Vector3.ZERO
 		p.y += f.high
+		if n == 1 and _paw > 0.0:
+			b *= _pawing(p)
+			p += _pawed
 		bones.sole[n] = Transform3D(b, p)
 	bones.pose()
+
+
+var _pawed := Vector3.ZERO
+
+
+## up and forward, down, and back over the ground
+func _pawing(_p: Vector3) -> Basis:
+	var k := 1.0 - fposmod(_paw - 0.0001, 1.0)
+	if k < 0.36:
+		var e := k / 0.36
+		_pawed = Vector3(0, 0.17 * sin(PI * pow(e, 0.8)), -0.13 * smoothstep(0.0, 1.0, e))
+		return Basis(Vector3.RIGHT, -0.7 * sin(PI * e))
+	if k < 0.86:
+		var e := smoothstep(0.0, 1.0, (k - 0.36) / 0.5)
+		_pawed = Vector3(0, 0.004, lerpf(-0.13, 0.04, e))
+		return Basis(Vector3.RIGHT, -0.12 * sin(PI * e))
+	var e := (k - 0.86) / 0.14
+	_pawed = Vector3(0, 0.015 * sin(PI * e), 0.04 * (1.0 - e))
+	return Basis()

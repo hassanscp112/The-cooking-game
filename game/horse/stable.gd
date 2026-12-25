@@ -34,7 +34,7 @@ class Mind:
 
 func _ready() -> void:
 	_new(ours)
-	ours.dress()
+	ours.dress("brown", ["Packs"])
 	ours.stand_at(PLACE, FACING)
 	stays(ours)
 

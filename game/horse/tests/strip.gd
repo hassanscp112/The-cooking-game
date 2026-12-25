@@ -1,6 +1,6 @@
 extends Node3D
 ## How the horse moves, picture by picture and in numbers: OUT.png WHAT SECONDS_BEFORE SECONDS_BETWEEN PICTURES [TURN of the camera, degrees] [WIDE] [HIGH] [FAR]
-## WHAT: walk, turn (a curve), spot (turns where it stands), stop, stand, and any name in Horse.FACES or a mood in Horse
+## WHAT: walk, trot, turn (a curve), spot (turns where it stands), stop, stand, any mood in Horse.MOODS, and whatever Horse can do by its name (nod, shake, swish, paw ...)
 var horse := Horse.new(3)
 var cam := Camera3D.new()
 
@@ -15,6 +15,9 @@ func _ready() -> void:
 	match a[1]:
 		"walk":
 			horse.walk([Vector3(0, 0, -30)])
+		"trot":
+			horse.pace = 2.3
+			horse.walk([Vector3(0, 0, -60)])
 		"turn":
 			horse.walk([Vector3(0, 0, -2), Vector3(-2, 0, -4), Vector3(-5, 0, -4), Vector3(-8, 0, -1)])
 		"spot":
@@ -22,7 +25,9 @@ func _ready() -> void:
 		"stop":
 			horse.walk([Vector3(0, 0, -3)])
 		_:
-			if horse.has_method(a[1]):
+			if Horse.MOODS.has(a[1]):
+				horse.feel(a[1], 99.0)
+			elif horse.has_method(a[1]):
 				horse.call(a[1])
 	var from := float(a[2])
 	var gap := float(a[3])

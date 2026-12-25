@@ -12,9 +12,18 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | boot_3.ogg | from 1.79 s, 0.19 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
 | boot_4.ogg | from 2.38 s, 0.19 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
 | boot_5.ogg | from 4.04 s, 0.18 s long | 264469 | Footsteps Dirt 01 | aglinder | https://freesound.org/people/aglinder/sounds/264469/ | CC0 1.0 |
+| breath_0.ogg | from 6.25 s, 0.43 s long | 479792 | R23-49-Horse Breathing.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/479792/ | CC0 1.0 |
+| breath_1.ogg | from 9.70 s, 0.52 s long | 479792 | R23-49-Horse Breathing.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/479792/ | CC0 1.0 |
+| breath_2.ogg | from 11.44 s, 0.50 s long | 479792 | R23-49-Horse Breathing.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/479792/ | CC0 1.0 |
+| breath_3.ogg | from 17.12 s, 0.40 s long | 479792 | R23-49-Horse Breathing.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/479792/ | CC0 1.0 |
 | clay_0.ogg | from 26.31 s, 0.30 s long | 420440 | Plates Set Down.wav | davjanus | https://freesound.org/people/davjanus/sounds/420440/ | CC0 1.0 |
 | clay_1.ogg | from 24.54 s, 0.30 s long | 420440 | Plates Set Down.wav | davjanus | https://freesound.org/people/davjanus/sounds/420440/ | CC0 1.0 |
 | clay_2.ogg | from 35.38 s, 0.30 s long | 420440 | Plates Set Down.wav | davjanus | https://freesound.org/people/davjanus/sounds/420440/ | CC0 1.0 |
+| clop_0.ogg | from 2.55 s, 0.20 s long | 238920 | hoofsteps.mp3 | Carolmon | https://freesound.org/people/Carolmon/sounds/238920/ | CC0 1.0 |
+| clop_1.ogg | from 5.04 s, 0.22 s long | 238920 | hoofsteps.mp3 | Carolmon | https://freesound.org/people/Carolmon/sounds/238920/ | CC0 1.0 |
+| clop_2.ogg | from 7.51 s, 0.21 s long | 238920 | hoofsteps.mp3 | Carolmon | https://freesound.org/people/Carolmon/sounds/238920/ | CC0 1.0 |
+| clop_3.ogg | from 10.41 s, 0.21 s long | 238920 | hoofsteps.mp3 | Carolmon | https://freesound.org/people/Carolmon/sounds/238920/ | CC0 1.0 |
+| clop_4.ogg | from 13.36 s, 0.21 s long | 238920 | hoofsteps.mp3 | Carolmon | https://freesound.org/people/Carolmon/sounds/238920/ | CC0 1.0 |
 | copper_0.ogg | from 3.96 s, 0.32 s long | 553850 | pot clatter.wav | skysonglark | https://freesound.org/people/skysonglark/sounds/553850/ | CC0 1.0 |
 | copper_1.ogg | from 8.94 s, 0.35 s long | 553850 | pot clatter.wav | skysonglark | https://freesound.org/people/skysonglark/sounds/553850/ | CC0 1.0 |
 | copper_2.ogg | from 9.29 s, 0.37 s long | 553850 | pot clatter.wav | skysonglark | https://freesound.org/people/skysonglark/sounds/553850/ | CC0 1.0 |
@@ -40,6 +49,11 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | gulp_2.ogg | from 3.68 s, 0.44 s long | 422263 | Drinking water from a glass | seenms | https://freesound.org/people/seenms/sounds/422263/ | CC0 1.0 |
 | gulp_3.ogg | from 6.20 s, 0.42 s long | 422263 | Drinking water from a glass | seenms | https://freesound.org/people/seenms/sounds/422263/ | CC0 1.0 |
 | gulp_4.ogg | from 7.64 s, 0.38 s long | 422263 | Drinking water from a glass | seenms | https://freesound.org/people/seenms/sounds/422263/ | CC0 1.0 |
+| hoof_0.ogg | from 7.47 s, 0.23 s long | 233345 | Horses.WAV | Ornery | https://freesound.org/people/Ornery/sounds/233345/ | CC0 1.0 |
+| hoof_1.ogg | from 9.52 s, 0.26 s long | 233345 | Horses.WAV | Ornery | https://freesound.org/people/Ornery/sounds/233345/ | CC0 1.0 |
+| hoof_2.ogg | from 10.04 s, 0.26 s long | 233345 | Horses.WAV | Ornery | https://freesound.org/people/Ornery/sounds/233345/ | CC0 1.0 |
+| hoof_3.ogg | from 11.60 s, 0.32 s long | 233345 | Horses.WAV | Ornery | https://freesound.org/people/Ornery/sounds/233345/ | CC0 1.0 |
+| hoof_4.ogg | from 12.12 s, 0.32 s long | 233345 | Horses.WAV | Ornery | https://freesound.org/people/Ornery/sounds/233345/ | CC0 1.0 |
 | iron_0.ogg | from 2.71 s, 0.20 s long | 218341 | Spoon, pick up, put down on countertop.wav | SpliceSound | https://freesound.org/people/SpliceSound/sounds/218341/ | CC0 1.0 |
 | iron_1.ogg | from 5.48 s, 0.20 s long | 218341 | Spoon, pick up, put down on countertop.wav | SpliceSound | https://freesound.org/people/SpliceSound/sounds/218341/ | CC0 1.0 |
 | iron_2.ogg | from 2.49 s, 0.19 s long | 218341 | Spoon, pick up, put down on countertop.wav | SpliceSound | https://freesound.org/people/SpliceSound/sounds/218341/ | CC0 1.0 |
@@ -86,6 +100,10 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | snap_0.ogg | from 2.83 s, 0.18 s long | 174941 | Snapping Carrot.wav | ABouch | https://freesound.org/people/ABouch/sounds/174941/ | CC0 1.0 |
 | snap_1.ogg | from 1.60 s, 0.15 s long | 174941 | Snapping Carrot.wav | ABouch | https://freesound.org/people/ABouch/sounds/174941/ | CC0 1.0 |
 | snap_2.ogg | from 0.12 s, 0.14 s long | 174941 | Snapping Carrot.wav | ABouch | https://freesound.org/people/ABouch/sounds/174941/ | CC0 1.0 |
+| snort_0.ogg | from 4.40 s, 0.58 s long | 479792 | R23-49-Horse Breathing.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/479792/ | CC0 1.0 |
+| snort_1.ogg | from 8.56 s, 0.42 s long | 479792 | R23-49-Horse Breathing.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/479792/ | CC0 1.0 |
+| snort_2.ogg | from 22.38 s, 0.60 s long | 479792 | R23-49-Horse Breathing.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/479792/ | CC0 1.0 |
+| snort_3.ogg | from 24.98 s, 0.54 s long | 479792 | R23-49-Horse Breathing.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/479792/ | CC0 1.0 |
 | soft_0.ogg | from 3.50 s, 0.30 s long | 382642 | Bag Of Flour Dropped On Counter Top.wav | bbrocer | https://freesound.org/people/bbrocer/sounds/382642/ | CC0 1.0 |
 | soft_1.ogg | from 5.29 s, 0.30 s long | 382642 | Bag Of Flour Dropped On Counter Top.wav | bbrocer | https://freesound.org/people/bbrocer/sounds/382642/ | CC0 1.0 |
 | soft_2.ogg | from 0.25 s, 0.27 s long | 382642 | Bag Of Flour Dropped On Counter Top.wav | bbrocer | https://freesound.org/people/bbrocer/sounds/382642/ | CC0 1.0 |

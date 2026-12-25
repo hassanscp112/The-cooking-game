@@ -28,7 +28,7 @@ var fold: Array[float] = [0.0, 0.0, 0.0, 0.0]     # how far a fetlock gives way 
 var tail: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]      # each piece against the one above: back, to its left
 var ear: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var jaw := 0.0
-var tuft := Vector2.ZERO
+var tuft := Vector2.ZERO                         # loose cloth against the head: what hangs over its face, the peak, the cord
 var flap: Array[float] = [0.0, 0.0]               # the sides of the blanket, away from the belly
 var too_far := 0.0                                # so much lower the trunk would have to be for every hoof to reach its place
 var _legs: Array[Dictionary] = []
@@ -94,7 +94,7 @@ func pose() -> void:
 		_child(at[n[0]], turn[f] * Basis.from_euler(Vector3(neck.x * n[1], neck.y * n[2], neck.z * n[2])))
 	_child(at.head, head)
 	_child(at.jaw, head * Basis(Vector3.RIGHT, jaw))
-	_child(at.forelock, head * Basis.from_euler(Vector3(tuft.x, 0, tuft.y)))
+	_child(at.brow, head * Basis.from_euler(Vector3(tuft.x, 0, tuft.y)))
 	_child(at.cord, Basis(Vector3.UP, head.get_euler().y) * Basis.from_euler(Vector3(tuft.x * 2.0, 0, tuft.y * 1.6)))       # it hangs, however the head is held
 	_child(at.peak, head * Basis.from_euler(Vector3(tuft.x * 0.8, 0, tuft.y * 0.8)))
 	for s in 2:
