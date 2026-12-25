@@ -1,0 +1,132 @@
+class_name PackView
+extends Node3D
+## What one sees of a packed pot, or of the cake on the tray.
+
+const DROP := 0.16               # seconds a piece needs from the hand into its place
+
+var pack: Pack
+var rolls: WrapsView
+var solids := {}                 # kind -> MultiMeshInstance3D
+var _born: Array[float] = []
+var _from: Array[Vector3] = []
+var _wait := 0.0
+var _n := 0
+
+
+func _init(p: Pack) -> void:
+	pack = p
+	rolls = WrapsView.new(120, true)
+	add_child(rolls)
+	_box()
+
+
+func _box() -> void:
+	var b := AABB(Vector3(-pack.r - 0.03, -0.02, -pack.r - 0.03), Vector3(pack.r * 2 + 0.06, 0.30, pack.r * 2 + 0.06))
+	rolls.room(b)
+	for k: String in solids:
+		solids[k].custom_aabb = b
+
+
+## the newest pieces fall from here, in the vessel's space
+func falls(many: int, from: Vector3) -> void:
+	while _born.size() < pack.what.size():
+		_born.append(9.0)
+		_from.append(Vector3.ZERO)
+	for i in range(maxi(0, pack.what.size() - many), pack.what.size()):
+		_born[i] = 0.0
+		_from[i] = from
+
+
+## The pot comes off, and everything moves to its new place as soon as it is free: the pot's rim passes it at `speed` metres a second
+func tumbles(to: Array[Transform3D], speed: float) -> void:
+	_was = pack.at.duplicate()
+	pack.at = to
+	pack.heights()
+	_free = 0.0
+	_speed = maxf(speed, 0.12)
+
+
+## the pot's rim is so high over the tray now
+func freed(high: float) -> void:
+	_rim = maxf(_rim, high)
+
+
+var _was: Array[Transform3D] = []
+var _free := -1.0
+var _speed := 0.3
+var _rim := 0.0
+var _go: Array[float] = []
+
+
+func frame(dt: float, near: bool) -> void:
+	if _free >= 0.0:
+		_free += dt
+		_rim += dt * _speed * 0.3
+		while _go.size() < _was.size():
+			_go.append(0.0)
+		var over := true
+		for i in _was.size():
+			if _rim > _was[i].origin.y - 0.01 or _free > 1.6:
+				_go[i] += dt
+			over = over and _go[i] > 0.62
+		pack.changed = true
+		if over:
+			_free = -1.0
+			_was.clear()
+			_go.clear()
+	_wait -= dt
+	var busy := false
+	for i in _born.size():
+		if _born[i] < DROP + 0.05:
+			_born[i] += dt
+			busy = true
+	if _born.size() > pack.what.size():
+		_born.resize(pack.what.size())
+		_from.resize(pack.what.size())
+	if not busy and not pack.changed and (_wait > 0.0 or not near):
+		return
+	_wait = 0.6
+	pack.changed = false
+	draw()
+
+
+func draw() -> void:
+	var n := 0
+	var many := {}
+	for i in pack.what.size():
+		var w := pack.what[i]
+		var t := pack.at[i]
+		if i < _born.size() and _born[i] < DROP:
+			var e := clampf(_born[i] / DROP, 0.0, 1.0)
+			t.origin = _from[i].lerp(t.origin, e) + Vector3.UP * 0.03 * sin(e * PI)
+		if _free >= 0.0 and i < _was.size():
+			t = _path(_was[i], t, _go[i] if i < _go.size() else 0.0)
+		if w.kind == "leaf" or w.kind == "onion":
+			if n < 120:
+				rolls.put(n, t * Transform3D(Basis(), Vector3(0, -w.girth(), Wrap.LONG)), w, 1.0 + w.tight)
+				n += 1
+		else:
+			_solid(w, t, many)
+	if n and pack.what[0].fill:
+		rolls.dress(pack.what[0].fill)
+	rolls.count(n)
+	for k: String in solids:
+		solids[k].multimesh.visible_instance_count = many.get(k, 0)
+
+
+func _solid(_w: Wrap, _t: Transform3D, _many: Dictionary) -> void:
+	pass
+
+
+## from where it was in the cake to where it comes to lie: out, over the edge and down
+func _path(a: Transform3D, b: Transform3D, secs: float) -> Transform3D:
+	var far := Vector2(a.origin.x - b.origin.x, a.origin.z - b.origin.z).length()
+	var long := 0.30 + 0.30 * clampf(far / 0.12, 0.0, 1.0)
+	var e := clampf(secs / long, 0.0, 1.0)
+	var out := 1.0 - (1.0 - e) * (1.0 - e)
+	var p := a.origin.lerp(b.origin, out)
+	p.y = lerpf(a.origin.y, b.origin.y, e * e if far > 0.03 else smoothstep(0.0, 1.0, e))
+	var q := Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), out))
+	if far > 0.05 and e < 1.0:                               # it rolls over on its way
+		q = Basis(Vector3(b.origin.z - a.origin.z, 0, a.origin.x - b.origin.x).normalized(), -TAU * (1.0 - out)) * q
+	return Transform3D(q, p)

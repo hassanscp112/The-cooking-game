@@ -6,6 +6,7 @@ var _on: Item
 var _tip := 0.0
 var _shown := Vector2.ZERO        # the tip as you see it, and how fast it changes
 var _t := 0.0
+var _aim := Vector3.INF           # into a wide trough it runs where you look, not into its middle
 
 
 func title() -> String:
@@ -37,8 +38,13 @@ func help() -> Item:
 	return _on if is_instance_valid(_on) and _on.holders.is_empty() else null
 
 
-func begin(on: Item, _at: Vector3) -> void:
+func begin(on: Item, at: Vector3) -> void:
 	_on = on
+	_aim = Vector3.INF
+	if on.card.has("aims"):
+		var off := at - on.global_position
+		off.y = 0.0
+		_aim = off.limit_length(on.round_part() * 0.55)
 	_tip = 0.0
 	_shown = Vector2.ZERO
 	_t = 0.0
@@ -88,7 +94,7 @@ func _over(tip: float, place := Vector3.INF) -> Transform3D:
 	var lip := b * (level.inverse() * to * h.brim.x + Vector3.UP * h.brim.y)
 	if place != Vector3.INF:
 		return Transform3D(b, place - lip)
-	var there := _on.global_position - to * minf(0.045, _on.round_part() * 0.5)
+	var there := _on.global_position + (_aim - to * 0.05 if _aim != Vector3.INF else -to * minf(0.045, _on.round_part() * 0.5))
 	if _on.card.has("hangs"):                                # clear of its chain, on your side
 		there += see * Vector3(0.05, 0, 0.13)
 	there.y = f.cook.kitchen.rim_of(_on) + 0.055 + 0.11 * smoothstep(0.3, 1.2, tip)

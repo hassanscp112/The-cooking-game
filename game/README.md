@@ -46,10 +46,11 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `core/plugs.gd` how a new piece of the kitchen (tea, a grill ...) comes in without changing shared files: a folder of its own with a `part.gd` that names its node, cards, foods and liquids. Its hand motions are files in `input/jobs/` called after it.
 - Things can come and go at any time: `Kitchen.make`, `Kitchen.vanish`. Never keep an Item, keep its number and ask `kitchen.thing(id)`. Scraps and whatever came out of a crate are gone when they lie on the ground, everything else hops home.
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
-- `dough/` flour, dough, bread and noodles: `dough.gd` is dough that keeps its shape and its amount, `bakery.gd` its tools, `input/jobs/knead.gd` and `roll_out.gd` the hands.
+- `dough/` flour, dough, bread and noodles, all on the table `end_left`. `dough.gd` is dough that keeps its shape and its amount, `batch.gd` flour and water in the wooden trough until they are dough, `bakery.gd` the tools, the leaven pot and what friends are told, `bin.gd` the heap of flour that never ends, `dust.gd` flour on the board, `cloth.gd` the cloth over a resting dough. `flatbread.gd` is a baked flatbread that hangs, bends and wraps things (what others may call stands at its top), `breads.gd` the pile of them on the counter. The hands: `input/jobs/knead.gd`, `roll_out.gd` and `dough_*.gd`.
 - `cat/` the camp's kitten, always on the counter beside whoever petted or fed it last. `cat.gd` decides (only the host) and feels (every device for itself), `kitten.gd` is its body and how it gets from one pose to the next, `cat_paths.gd` where on the counter it can sit and walk. New meat or fish: a word of its name in `LIKES`. It never has a living face: where one would be it is black with white lines, like in the travelers' hoods (`assets/cat/faces.png`, drawn by `../tools/cats/faces.py`).
 - `tea/` Iraqi tea: `tea.gd` the coals, the leaves, the sugar and the teapot that boils over, `glass_look.gd` the tea in one glass (strong at the bottom, weak on top, foam from a high pour). Hands: `input/jobs/tea_pour.gd`, `input/row.gd` goes from glass to glass.
 - `strew/` whatever is dry and trickles: salt, sugar, leaves, spices. What a card or a part must say for it is written at the top of `strew.gd`.
+- `stations/` the bodies and lanterns of the four side stations: `stations.gd`, and what the parts that work there may count on in its `README.md`.
 - `core/net.gd` finding and joining: the same Wi-Fi and the internet at once. `core/doors.gd` makes one network of both, `core/far.gd` is Epic's service. `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
 - `horse/` our horse and the ones that travelers bring, see `../tools/horse/README.md`.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
@@ -59,7 +60,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 
 Content rule for everything: no magic, no cross shapes (not even by accident), nothing haram (pork, alcohol, gambling, religious signs). Look at each new part for it before it goes in.
 
-Whoever holds a thing moves it, and the others see it. Dough is sent as presses, not as shapes.
+Whoever holds a thing moves it, and the others see it. Dough is sent as presses, and a moment after the last one the host sends its shape once, so that nobody's drifts away.
 
 ### Numbers
 Every thing has a number, the same for everybody. What stands there from the start gets a fixed one from its own folder. Take a free range and write it in here; the game says so in its log when two take the same.
@@ -87,9 +88,9 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 |---|---|---|
 | -1.70 to -1.32 | below 0.25 | tea: coals, kettle and teapot, six glasses on a tray, leaves, sugar and spices |
 | -1.46 to -1.14 | 0.29 to 0.55 | the slate |
-| -1.18 to -0.94 | -0.50 to -0.24 | the dough |
 | -0.90 to -0.62 | -0.74 to -0.34 | the knives (their rest is being built) |
-| -1.12 to -0.7 | -0.15 to 0.35 | rolling pin and bread basket |
+| -1.29 to -0.94 | -0.60 to -0.32 | the pile of flatbreads |
+| -1.12 to -0.7 | -0.15 to 0.35 | bread basket |
 | -0.80 to -0.24 | -0.22 to 0.16 | free, to put down what you cut. Only tests lay a few vegetables there (`Kitchen.loose`), in the game they come out of the crates |
 | -0.6 to -0.2 | -0.75 to -0.2 | the board |
 | -0.2 to 0.2 | -0.45 to 0 | coals with the pot |
@@ -121,10 +122,10 @@ You cook looking to +z (fire, travelers, road), so +x is at your left. Who belon
 
 A station that isn't bought yet is not there, and nothing else moves when it comes.
 
-A table is 1.44 x 0.72 m and 88 cm high, one model for all. A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too. Every table's own -z is the side you work at, `Places.stand("back_right")` says where that is: between the table and the cart at the two ends, on the far side at the two behind you. One gets at them from all sides. It is dark there in the evening: bring a small lamp.
+A table is 1.44 x 0.72 m and 88 cm high, and each of the four has a body of its own: a stump, a trough, a clay hearth, a shelf wagon, see `stations/README.md`. A part asks for it with `kitchen.bring_table("back_right")` on every player's PC, at the start or in a running game; a friend who joins late gets it too. Every table's own -z is the side you work at, `Places.stand("back_right")` says where that is: between the table and the cart at the two ends, on the far side at the two behind you. One gets at them from all sides. Each brings its own small lantern, lit at dusk; for tannour and oven there is one on a post, `Stations.bring_post(kitchen)`.
 
 Never use `Kitchen.TOP` and `Kitchen.TABLE` for a place that may be on another table: ask `kitchen.top_at(p)`, `table_at(p)` (its `mine()`, `out()`, `nearest()`, `gap()`), `table_gap(p)`.
-Its model is made by `../tools/table/make.py`.
+The bodies are made by `../tools/stations/make.py`, the plain table for a spot without one by `../tools/table/make.py`.
 
 ## Test
     godot --headless --fixed-fps 60 res://tests/run.tscn     # the rules of the kitchen
@@ -148,13 +149,17 @@ Its model is made by `../tools/table/make.py`.
     godot --headless --fixed-fps 60 res://travelers/tests/run.tscn              # the travelers and how friends see a cook move. `-- _legs _faces` only these
     godot --headless --fixed-fps 60 res://travelers/tests/run.tscn -- _real_soup    # with the real soup, always alone
     tests/taste_two.sh                                       # one tastes, both see the pictures in the steam; new ingredients come for both
+    godot --headless --fixed-fps 60 res://stations/tests/run.tscn   # the bodies of the side stations: heights, solid shapes, feet, lanterns, cost
     tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late
     tests/far_two.sh                                         # three players, over a pretended bad internet and Wi-Fi at once
     godot --headless --fixed-fps 60 res://cat/tests/cat.tscn # the kitten: comes along, makes room, is petted and fed, naps
     cat/tests/cat_two.sh                                     # three players see the same kitten, one comes late
     tests/two.sh                                             # two players, then compares their tables
     godot --headless --fixed-fps 60 res://dough/tests/run.tscn   # kneading, rolling, folding, also by finger, and what it costs
+    godot --headless --fixed-fps 60 res://dough/tests/flour.tscn # flour, water, mixing, salt and herbs, leaven, cloth, dividing, pulling a piece off
+    godot --headless --fixed-fps 60 res://dough/tests/bread.tscn # the flatbread: hanging, wrapping, eating, what lies in it
     dough/tests/two.sh                                       # two players on one dough
+    dough/tests/two_flour.sh                                 # two players mix, cut, cover and take leaven
     godot --headless --fixed-fps 60 res://tests/shawarma.tscn    # the roll, shaving, pressing, a handful, the tower, also by finger
     tests/shawarma_two.sh                                    # three players shave, take a handful, one comes late
     godot --headless --fixed-fps 60 res://horse/tests/run.tscn   # our horse, what it eats, travelers who bring one

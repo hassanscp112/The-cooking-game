@@ -277,7 +277,7 @@ func frame(dt: float) -> void:
 	_left_hand(dt)
 	if not is_instance_valid(over):                          # a job may use up what it was begun on
 		over = null
-	_light(over if hover and not working() and state != TAKING and over != hand().held and over != other().held else null)
+	_light(over if hover and not working() and state != TAKING and over != hand().held and over != other().held and (_job == null or _job.lights()) else null)
 	_after_work()
 
 
@@ -484,7 +484,7 @@ func _see() -> void:
 		if it and it.card.has("bulk"):                         # a heap of nuts goes with its bowl
 			var full := cook.kitchen.vessel_at(it.global_position, it)
 			it = full if full else it
-		if it and _near(it.global_position):
+		if it and not it.card.has("fixed") and _near(it.global_position):
 			over = it
 			_spot = _hit.position
 			job = "take"

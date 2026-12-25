@@ -107,7 +107,7 @@ func _lay_table() -> void:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
 	# only things you can already do something with: the rest of the kitchen comes with its own step
 	var plan := [
-		["board", t.call(-0.40, -0.47, 90)], ["dough", t.call(-1.06, -0.36)],
+		["board", t.call(-0.40, -0.47, 90)],
 		["pot", t.call(0.0, -0.22, 0, Embers.TALL)], ["jug", t.call(0.40, 0.06, 200)], ["jug", t.call(0.58, 0.16, 160)], ["lid", t.call(-0.36, 0.14)],
 		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.40, TOP + 0.052, -0.64))],
 		["bowl", t.call(0.725, 0.02)], ["bowl", t.call(0.03, -0.60)],
@@ -135,7 +135,8 @@ func _lay_table() -> void:
 func make(k: String, id: int, at: Transform3D) -> Item:
 	if by_id.has(id):                                        # two pieces of the kitchen count from the same number, see "Numbers" in the README
 		push_error("%d is a %s already, now it is a %s, too" % [id, by_id[id].kind, k])
-	var own: String = Cards.all.get(k, {}).get("own", "")
+	var c: Dictionary = Cards.all.get(k, {})
+	var own: String = c.get("own", c.get("of", ""))
 	var it: Item = load(own).new() if own else Food.new() if Foods.has(k) else Item.new()
 	it.setup(k, id, at, self)
 	add_item(it)

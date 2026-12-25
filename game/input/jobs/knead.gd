@@ -44,7 +44,7 @@ func motion() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if held or hit.is_empty() or not hit.collider is Dough or not hit.collider.lies():
+	if held or hit.is_empty() or not hit.collider is Dough or not hit.collider.lies() or hit.collider.taken():
 		return null
 	var d: Dough = hit.collider                               # a thin sheet is taken by its edge
 	return d if d.tall > 0.016 or d.press_here(hit.position) else null

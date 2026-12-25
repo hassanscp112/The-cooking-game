@@ -18,6 +18,7 @@ uniform vec3 col0 : source_color = vec3(0.8, 0.73, 0.6);
 uniform vec3 col1 : source_color = vec3(0.56, 0.17, 0.12);
 uniform vec3 col2 : source_color = vec3(0.2, 0.36, 0.09);
 uniform vec3 col3 : source_color = vec3(0.83, 0.76, 0.64);
+uniform float crust = 0.0;
 varying flat vec3 colour;
 
 void vertex() {
@@ -45,7 +46,8 @@ void vertex() {
 	c *= mix(0.95, 1.12, own);
 	c = mix(c, c * vec3(1.02, 0.66, 0.10), clamp(tint.r * (0.55 + 0.9 * own), 0.0, 1.0));
 	c = mix(c, c * vec3(0.66, 0.20, 0.085) + vec3(0.045, 0.0, 0.0), clamp(tint.g * (0.7 + 0.6 * own), 0.0, 1.0));
-	colour = browned(c, tint.a * 1.05, own);
+	float brown = tint.a < 0.34 ? (fract(k.w * 97.3) < tint.a * 1.9 ? 0.60 : 0.0) : tint.a * (0.80 + 0.36 * own);
+	colour = browned(c, max(brown, crust * (1.0 - smoothstep(0.0045, 0.0105, hd.g))), own);
 }
 
 void fragment() {
