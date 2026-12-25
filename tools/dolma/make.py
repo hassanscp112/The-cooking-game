@@ -231,5 +231,24 @@ nu, hh = 10, (-.125, .125)
 p.cloth(lambda a, b: tuple(p.at + v3(*arc(-.50 + a * 1.0, -.125 + b * .25))), nu, 3, .006, 'iron', uv=lambda a, b: (a * .24, b * .25), smooth=True)
 p.sweep([p.at + v3(*arc(-.13, .075)) * v3(1, 1, 1), p.at + v3(-.030, -R - .040, .075), p.at + v3(.030, -R - .040, .075), p.at + v3(*arc(.13, .075))], ngon(.0062, 6), Z, 'iron', smooth=True, cap=.001)
 
-own = {'burlap': shop.scan_mat('burlap', 'cloth_burlap-open', .30, (1.02, .84, .62), .75, .70, relief=.3), 'linen': shop.scan_mat('linen', 'cloth_linen', .20, (.80, .70, .55), 0., .70)}
+# ---------------------------------------------------------------- the stump the big tray waits on, and where the pot is turned over
+p = new('Stump', 14)
+prof = [(.300, -.03), (.292, .03), (.262, .12), (.246, .28), (.241, .46), (.246, .62), (.249, .700), (.243, .717), (.236, .7195)]
+
+
+def stump(a, k):
+    r, h = prof[k]
+    root = max(0, math.cos(5 * a + .6)) ** 2 * .055 * max(0, 1 - h / .16)
+    r += root + n3(1.6 * math.cos(a), 1.6 * math.sin(a), h * 1.2, 4) * .022 + math.cos(17 * a + 3 * h) * .0035
+    return r * math.cos(a), r * math.sin(a), h
+
+
+skin(p, stump, 40, len(prof), 'bark')
+rim = [p.at + v3(*stump(2 * math.pi * i / 40, len(prof) - 1)) for i in range(40)]
+mid = [p.at + (q - p.at) * v3(.45, .45, 1) for q in rim]
+V = rim + mid + [p.at + Z * .7185]
+p.add(V, [[i, (i + 1) % 40, 40 + (i + 1) % 40, 40 + i] for i in range(40)] + [[40 + i, 40 + (i + 1) % 40, 80] for i in range(40)], [[(0, 0)] * 4] * 40 + [[(0, 0)] * 3] * 40, 'rings', None, False, .5)
+
+own = {'burlap': shop.scan_mat('burlap', 'cloth_burlap-open', .30, (1.02, .84, .62), .75, .70, relief=.3), 'linen': shop.scan_mat('linen', 'cloth_linen', .20, (.80, .70, .55), 0., .70),
+       'bark': shop.scan_mat('bark', 'bark_dark-rough', .62, (.80, .70, .60), .8, .6, relief=.4), 'rings': shop.scan_mat('rings', 'wood_end-grain-cracked', .56, (.80, .64, .46), .8, .5, relief=.3, middle=(.51, .52))}
 shop.make(parts, sys.argv[2], 1024, sys.argv[1], own)

@@ -109,7 +109,22 @@ func _build_stove() -> void:
 
 
 func _build_bench() -> void:
-	pass
+	var m := Paint.part("res://dolma/kit.glb", "Stump")
+	m.material_override = Paint.mat("res://dolma/kit.png")
+	m.transform = Transform3D(Basis(Vector3.UP, bench.turn), Vector3(BENCH.x, 0, BENCH.y))
+	add_child(m)
+	var solid := StaticBody3D.new()
+	solid.collision_layer = 1
+	solid.collision_mask = 0
+	var c := CollisionShape3D.new()
+	var can := CylinderShape3D.new()
+	can.radius = 0.245
+	can.height = BENCH_TOP
+	can.margin = 0.004
+	c.shape = can
+	c.position.y = BENCH_TOP * 0.5
+	solid.add_child(c)
+	m.add_child(solid)
 
 
 # ---------------------------------------------------------------- what others ask

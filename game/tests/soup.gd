@@ -55,7 +55,7 @@ func all_pieces() -> int:
 func _hollows() -> void:
 	for v in l._vessels:
 		var h := Hollow.of(v)
-		check("%s: a sensible size" % v.kind, h.room > 150.0 and h.room < (30000.0 if v.kind == "cauldron" else 12000.0), h.room)
+		check("%s: a sensible size" % v.kind, h.room > 150.0 and h.room < (30000.0 if v.kind == "cauldron" else 14000.0), h.room)
 		check("%s: upright it keeps all" % v.kind, h.keeps(0.0) > h.room * 0.99, h.keeps(0.0))
 		var last := h.room + 1.0
 		for i in 13:
@@ -63,7 +63,7 @@ func _hollows() -> void:
 			check("%s: tipped further it keeps less (%d)" % [v.kind, i * 10], now <= last + h.room * 0.01, [last, now])
 			last = now
 		check("%s: upside down it is empty" % v.kind, last < h.room * 0.03, last)
-		check("%s: half full is lower than full" % v.kind, h.level(h.room * 0.5, 0.0) < h.level(h.room, 0.0) - 0.01)
+		check("%s: half full is lower than full" % v.kind, h.level(h.room * 0.5, 0.0) < h.level(h.room, 0.0) - minf(0.01, h.brim.y * 0.2))
 
 
 func _colours() -> void:

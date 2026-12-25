@@ -17,6 +17,7 @@ var _t := 0.0
 var _own := 0.0                  # what is left of the stroke that goes by itself, seconds
 var _due := 0.0                  # millilitres it should have by now and hasn't told yet
 var _wait := 0.0
+var _heard := 0.0
 
 
 func title() -> String:
@@ -51,6 +52,7 @@ func begin(on: Item, at: Vector3) -> void:
 	_t = 0.0
 	_own = 0.0
 	_due = 0.0
+	_heard = 40.0
 
 
 func _room() -> float:
@@ -97,8 +99,11 @@ func _take(it: Item, fast: float, dt: float) -> void:
 		_wait = 0.05
 		var got := _g.scoop(_on, it, there + _in_vessel(_way) * wide * 0.4, wide * 1.15, minf(_due, _g.room(it) * 0.25), Vector2.ZERO)
 		_due = 0.0
-		if got > 1.0:
-			Sfx.hold("scooping", "grain_dig", it.global_position, clampf(got * 0.03, 0.3, 1.0))
+		_heard += got
+		if _heard > 45.0:
+			_heard = 0.0
+			Sfx.play("grain_dig", it.global_position, 0.8)
+			Sfx.buzz(8)
 
 
 func _in_vessel(q: Vector2) -> Vector2:

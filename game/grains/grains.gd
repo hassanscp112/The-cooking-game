@@ -43,6 +43,7 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(rain)
 	add_child(steam)
+	Sfx.learn("res://grains/sound/")
 	_look_round()
 
 
@@ -366,8 +367,6 @@ func _refill(it: Item, l: Lot, dt: float) -> void:
 
 func _runs_out(it: Item, l: Lot, dt: float) -> void:
 	var h := l.lost()
-	if OS.has_environment("GRAINS"):
-		print("RUNS ", it.kind, " ", snappedf(h.ml, 0.1), " up ", (it.global_basis.inverse() * Vector3.UP).snappedf(0.01), " held ", it.holders.size(), " ml ", snappedf(l.heap.ml, 1), " calm ", _held_in.get(it.id))
 	var at_lip: Vector2 = l.heap.ran.at
 	var lip := it.global_transform * Vector3(at_lip.x, l.heap.rim.y, at_lip.y)
 	var out := it.global_basis * Vector3(at_lip.x, 0, at_lip.y).normalized()
