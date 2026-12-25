@@ -37,7 +37,7 @@ func _fresh() -> void:
 		k.release(f.hand())
 	k.tidy()
 	for it in k.items.duplicate():
-		if it is Patty or it is Food and (it.root != it.id or it.kind in ["bun_top"]):
+		if it is Patty or it is Food and (it.root != it.id or it.kind == "bun_top" or it.kind == "bun_bottom" and not it.shelved):
 			k.vanish(it)
 	await stand(0.30, -1.05)
 

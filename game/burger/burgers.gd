@@ -21,17 +21,18 @@ func _ready() -> void:
 	towers.kitchen = kitchen
 	towers.name = "Towers"
 	add_child(towers)
-	_bring.call_deferred()                                    # the manqal comes after us
+	_stands.call_deferred()                                   # the manqal comes after us
 
 
 func _bring() -> void:
 	var m := manqal()
-	if m == null:
-		return
-	plate = kitchen.make("iron_plate", FIRST + PLATE, m.global_transform * Transform3D(Basis(), OVER))
+	plate = kitchen.thing(FIRST + PLATE)                      # a friend's cart may have brought it already
+	if plate == null:
+		plate = kitchen.make("iron_plate", FIRST + PLATE, m.global_transform * Transform3D(Basis(), OVER))
 	plate.shelve(true)
 	m.covered |= UNDER                                        # no skewer with meat goes under it
-	kitchen.make("smasher", FIRST + SMASHER, plate.global_transform * Transform3D(Basis(Vector3.UP, 0.7), Vector3(-0.098, 0.0056, 0.098)))      # it waits at the edge of the plate, where one sees it
+	if kitchen.thing(FIRST + SMASHER) == null:                # it waits at the edge of the plate, where one sees it
+		kitchen.make("smasher", FIRST + SMASHER, plate.global_transform * Transform3D(Basis(Vector3.UP, 0.7), Vector3(-0.098, 0.0056, 0.098)))
 
 
 ## a cart may lose all this again, see kitchen.drop_part()
@@ -43,10 +44,10 @@ func _exit_tree() -> void:
 
 ## The plate comes and goes with the manqal: on a new cart travelers bring that one first
 func _stands() -> void:
-	var there := manqal() != null
-	if there and not is_instance_valid(plate):
+	var m := manqal()
+	if m and (kitchen.thing(FIRST + PLATE) == null or m.covered & UNDER != UNDER):
 		_bring()
-	elif not there and is_instance_valid(plate):
+	elif m == null and kitchen.thing(FIRST + PLATE):
 		for n: int in [PLATE, SMASHER]:
 			kitchen.remove_item(FIRST + n)                     # every device does it by itself, as it does with the manqal
 
