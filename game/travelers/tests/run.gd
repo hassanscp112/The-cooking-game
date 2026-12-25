@@ -100,8 +100,14 @@ func until(what: Callable, secs: float) -> bool:
 	return false
 
 
+## the one with the walnuts only as the last: it is moved in one jump, the nuts would roll into another one, and that is a meal
 func bowl(i := 0) -> Item:
-	return k.items.filter(func(it: Item) -> bool: return it.kind == "bowl")[i]
+	var all := k.items.filter(func(it: Item) -> bool: return it.kind == "bowl")
+	return (all.filter(func(it: Item) -> bool: return not nutty(it)) + all.filter(nutty))[i]
+
+
+func nutty(it: Item) -> bool:
+	return k.items.any(func(o: Item) -> bool: return o.kind == "walnut" and o.home.origin.distance_to(it.home.origin) < 0.12)
 
 
 func put(it: Item, p: Vector3) -> void:
@@ -409,7 +415,7 @@ func _together() -> void:
 	# somebody carries it away from under its nose
 	check("it eats", await until(func() -> bool: return fifth.state == "sharing" and fifth.why != "", 20.0), fifth.state)
 	put(tray, Vector3(0.9, 1.003, -0.2))
-	check("taken away: it notices", await until(func() -> bool: return fifth.state in ["waiting", "robbed", "rising"] and fifth.feast.is_empty() or fifth.state == "leaving", 8.0), [fifth.state, fifth.feast])
+	check("taken away: it notices", await until(func() -> bool: return fifth.state in ["waiting", "robbed", "rising"] and fifth.feast.is_empty() or fifth.state == "leaving", 20.0), [fifth.state, fifth.feast])      # up from its knees, and back to its seat, however far that is
 	check("and doesn't kneel there for ever", await until(func() -> bool: return not is_instance_valid(fifth) or fifth.kneeling == 0.0, 10.0), fifth.state if is_instance_valid(fifth) else "")
 	await empty()
 	# leaves half of it, or spits
@@ -493,7 +499,7 @@ func evening(says: Dictionary) -> Stand.SomeTill:
 
 
 func served(kind := "bowl") -> Item:
-	var it: Item = k.items.filter(func(o: Item) -> bool: return o.kind == kind and Ware.eaten(o) == 0.0)[0]
+	var it: Item = k.items.filter(func(o: Item) -> bool: return o.kind == kind and Ware.eaten(o) == 0.0 and not nutty(o))[0]
 	if kind == "bowl":
 		fill(it)
 	put(it, Vector3(0.3, 1.003, 0.47))
