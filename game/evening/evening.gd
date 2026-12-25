@@ -6,6 +6,7 @@ extends Node3D
 ## Travelers (Guests) ask, on the host:       meant_for(n, bowl)   judge(n, bowl) -> {face, eats, coins, line}
 ## and on every device, when the hand opens:  slip_place(n)  paper_of(n)  lay_slip(n)      coins_place(n)  coins_in(n)  lay_coins(n)
 ## If nobody calls lay_slip or lay_coins, the slip lies there when they sit, and the coins when the bowl is back.
+## Something big on somebody's back:           bundle(id) -> Node3D   bundle_place(id)   lay_bundle(id), see gifts.gd
 
 signal judged(n: int, dish: Dictionary, verdict: Dictionary)      # only on the host
 signal paid(coins: int)                                           # they are in the jar; everywhere
@@ -161,9 +162,9 @@ func _arrivals(g: Guests) -> void:
 		_due.remove_at(0)
 		var place := gifts.room()                            # and maybe it brings something. The first one only wants to eat
 		var id := gifts.next_one() if place >= 0 and (today.meals > 0 or Day.number > 1) else ""
-		var n := g.call_one(Gifts.way(place)) if id else g.call_one()
-		if id and n >= 0:
-			gifts.bring(place, id, n)
+		if id:
+			gifts.bring(place, id)
+		g.call_one(id)
 
 
 # ------------------------------------------------------------ what they wish for
@@ -244,6 +245,19 @@ func slip_place(n: int) -> Transform3D:
 
 func paper_of(n: int) -> MeshInstance3D:
 	return papers.paper(n)
+
+
+## what somebody brings down the road on its back: tied up, where it sets it down, and there it stands
+func bundle(id: String) -> Node3D:
+	return gifts.bundle(id)
+
+
+func bundle_place(id: String) -> Transform3D:
+	return gifts.stands(id)
+
+
+func lay_bundle(id: String) -> void:
+	gifts.lay(id)
 
 
 func lay_slip(n: int) -> void:
@@ -521,7 +535,6 @@ func _remember_fresh() -> void:
 ## The real game begins, on the host: with the cart as it was left, or with a new one
 func begin() -> void:
 	open = true
-	on = true
 	_due_for = [-1, 0]
 	_save_in = OFTEN
 	var w := Saved.read()
@@ -532,6 +545,7 @@ func begin() -> void:
 	else:
 		_become(_fresh)
 		_send_home()
+	on = true
 	gifts.begin(c.get("gifts", {}), same)
 	coins = c.get("coins", 0) + (0 if purse.heaps else c.get("lying", 0))
 	today = c.get("today", {meals = 0, coins = 0}).duplicate()
@@ -628,10 +642,11 @@ func pack() -> Dictionary:
 		var s: Dictionary = slips[n]
 		var here: Dictionary = _seen.get(n, {})
 		out.append([n, s.say, s.by, s.spot, s.get("line", ""), s.get("pays", 0), s.get("face", ""), s.get("eats", ""), here.get("slip", false), here.has("said"), here.get("coins", false), s.get("dish", 0), here.get("back", INF)])
-	return {slips = out, heaps = purse.heaps.duplicate(true), coins = coins, today = today.duplicate(), taken = _taken.keys(), gifts = gifts.pack(), pages = _all_pages()}
+	return {on = on, slips = out, heaps = purse.heaps.duplicate(true), coins = coins, today = today.duplicate(), taken = _taken.keys(), gifts = gifts.pack(), pages = _all_pages()}
 
 
 func unpack(w: Dictionary) -> void:
+	on = w.get("on", on)
 	if not kitchen.host():                                   # somebody else's cart
 		open = false
 	papers.clear()

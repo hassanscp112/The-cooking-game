@@ -12,7 +12,7 @@ const PAINT := "res://evening/art/gifts.png"
 const FIRST := 39640                                         # numbers of bundles one carries; and of what comes out of a crate, see THINGS
 const THINGS := 39601
 const APART := 0.62                                          # each so far from the middle of their place
-const PASSES := 0.95                                         # so near a traveler walks by to set it down
+const LATE := 1.5                                            # seconds; if by then nobody has it on its back, it stands there by itself
 const THERE := 0.55                                          # so near to its place it is set up
 const REACH := 0.17                                          # the jar's mouth over the bowl
 const POUR := [16.0, 90.0]                                   # coins a second: first, and after a while
@@ -21,8 +21,8 @@ var kitchen: Kitchen
 var evening: Evening
 var everything := true                                       # a cart to try things out: every way of cooking is there from the start
 var owned: Array[String] = []
-var slots := [{}, {}]                                        # {id, paid, how: comes, waits, loose; by: whose note it is, n: who brings it}
-var _shown := [{}, {}]                                       # what one sees of it: {node, rope, sign, img, tex, bowl, body, block, t, from}
+var slots := [{}, {}]                                        # {id, paid, how: comes, waits, loose; by: whose note it is}
+var _shown := [{}, {}]                                       # what one sees of it: {node, rope, post, img, tex, bowl, body, block}
 var _flag: Node3D
 var _wave := 0.0
 var _hold := 0.0                                             # how long the jar has been tipped
@@ -80,13 +80,6 @@ static func spot(i: int) -> Transform3D:
 	return t
 
 
-## the way a traveler takes with something on its back: past that place, on the side of the road
-static func way(i: int) -> PackedVector3Array:
-	var p := spot(i).origin
-	var from: Vector3 = Paths.way_in()[-2]
-	return PackedVector3Array([p + ((from - p) * Vector3(1, 0, 1)).normalized() * PASSES])
-
-
 ## where it is set up, on the ground or on a table
 func place(id: String) -> Transform3D:
 	var at: String = Worth.gift(id).get("at", "")
@@ -141,17 +134,58 @@ func _all(what: Callable, args: Array) -> void:
 
 # ------------------------------------------------------------ somebody brings it
 
-## the host: traveler `n` has it on its back
-func bring(i: int, id: String, n: int) -> void:
-	var t := evening.traveler(n)
-	_all(_comes, [i, id, n, t.kind if t else ""])
+## the host: the next traveler has it on its back
+func bring(i: int, id: String) -> void:
+	_all(_comes, [i, id])
 
 
 @rpc("authority", "reliable")
-func _comes(i: int, id: String, n: int, by: String) -> void:
+func _comes(i: int, id: String) -> void:
 	_take_away(i)
-	slots[i] = {id = id, paid = 0, how = "comes", by = by, n = n}
+	slots[i] = {id = id, paid = 0, how = "comes", by = "", late = 0.0}
 	_show(i)
+
+
+func slot_of(id: String) -> int:
+	for i in slots.size():
+		if slots[i].get("id", "") == id:
+			return i
+	return -1
+
+
+## for whoever brings it: the thing itself, its zero on the ground under its middle
+func bundle(id: String) -> Node3D:
+	var i := slot_of(id)
+	if i < 0:
+		push_warning("nobody has said that somebody brings %s" % id)
+		return Node3D.new()
+	return _shown[i].node
+
+
+func stands(id: String) -> Transform3D:
+	return spot(maxi(0, slot_of(id)))
+
+
+## it has set it down: the bowl for the coins comes out from under the rope, and the sign
+func lay(id: String) -> void:
+	var i := slot_of(id)
+	if i < 0 or slots[i].how != "comes":
+		return
+	var at := spot(i)
+	slots[i].how = "waits"
+	_shown[i].node.visible = true
+	_shown[i].node.global_transform = at
+	_stands_there(i)
+	Sfx.play("thud", at.origin, 0.8)
+	Sfx.play("soft", at.origin, 0.9)
+	for k: String in ["bowl", "post"]:
+		var n: Node3D = _shown[i][k]
+		n.scale = Vector3.ONE * 0.01
+		var t := n.create_tween()
+		t.tween_interval(0.35 if k == "bowl" else 0.55)
+		t.tween_property(n, "scale", Vector3.ONE, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		if k == "bowl":
+			t.tween_callback(func() -> void: Sfx.play("clay", at.origin, 0.5))
 
 
 func _process(dt: float) -> void:
@@ -168,49 +202,45 @@ func _process(dt: float) -> void:
 	_fly_flag()
 
 
-## on the back of whoever brings it, until it has come to the place
+## whoever has it on its back moves it, see Traveler.carry. Nobody may ever wait for something that doesn't come
 func _on_its_back(i: int, dt: float) -> void:
 	var s: Dictionary = slots[i]
-	var v: Dictionary = _shown[i]
-	var t := evening.traveler(s.n)
-	var to := spot(i)
-	if not v.has("from"):
-		if t and t.state == "coming" and Vector2(t.global_position.x - to.origin.x, t.global_position.z - to.origin.z).length() > PASSES + 0.18:
-			var high: float = t.puppet.joint("chest").y if t.puppet else 0.9
-			var deep: float = shapes()[Worth.gift(s.id).look].half[1]
-			var back := Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(0, high - 0.42 * shapes()[Worth.gift(s.id).look].high - 0.06, deep + 0.20))
-			v.node.global_transform = t.global_transform.orthonormalized() * back
+	var g := evening.guests()
+	for t: Traveler in g.who.values() if g else []:
+		if t.gift == s.id:
+			s.by = t.kind
+			s.late = 0.0
 			return
-		v.from = v.node.global_transform if t else to
-		v.t = 0.0
-	v.t += dt / 0.55
-	var k := smoothstep(0.0, 1.0, v.t)                       # down from its back
-	var at: Transform3D = (v.from as Transform3D).interpolate_with(to, k)
-	at.origin.y += 0.30 * 4.0 * v.t * (1.0 - v.t) if v.t < 1.0 else 0.0
-	v.node.global_transform = at
-	if v.t >= 1.0:
-		s.how = "waits"
-		_stands_there(i)
-		Sfx.play("thud", to.origin, 0.8)
-		Sfx.play("soft", to.origin, 0.9)
+	s.late += dt
+	if s.late > LATE:
+		lay(s.id)
 
 
 # ------------------------------------------------------------ what one sees
 
+func look_of(i: int) -> String:
+	var look: String = Worth.gift(slots[i].id).get("look", "Crate")
+	return look if shapes().has(look) else "Crate"
+
+
 func _show(i: int) -> void:
-	var g := Worth.gift(slots[i].id)
-	var look: String = g.get("look", "Crate")
-	if not shapes().has(look):
-		look = "Crate"
+	var look := look_of(i)
 	var n := Node3D.new()
 	add_child(n)
 	n.global_transform = spot(i)
+	n.visible = slots[i].how != "comes"
 	var m := Paint.part(MODEL, look)
 	m.material_override = Paint.mat(PAINT)
 	n.add_child(m)
 	var rope := Paint.part(MODEL, look + "_Rope")
 	rope.material_override = Paint.mat("res://assets/scans/rope.png", 0.0, Color(1.5, 1.3, 1.0))
 	n.add_child(rope)
+	_shown[i] = {node = n, skin = m, rope = rope}
+
+
+func _bowl_and_sign(i: int) -> void:
+	var look := look_of(i)
+	var n: Node3D = _shown[i].node
 	var b: Array = shapes()[look].bowl
 	var bowl := Paint.part(Cards.KIT, "Soup_Bowl")
 	bowl.material_override = Paint.mat(Cards.KIT_PAINT)
@@ -229,7 +259,7 @@ func _show(i: int) -> void:
 	mat.set_shader_parameter("paint", tex)
 	board.material_override = mat
 	post.add_child(board)
-	_shown[i] = {node = n, skin = m, rope = rope, bowl = bowl, post = post, img = img, tex = tex}
+	_shown[i].merge({bowl = bowl, post = post, img = img, tex = tex}, true)
 
 
 ## the sign stands beside the bowl, on the bundle or in the ground
@@ -252,8 +282,9 @@ func left(i: int) -> int:
 
 ## from now on one can bump into it and point at it
 func _stands_there(i: int) -> void:
+	_bowl_and_sign(i)
 	var v: Dictionary = _shown[i]
-	var s: Dictionary = shapes()[Worth.gift(slots[i].id).get("look", "Crate")]
+	var s: Dictionary = shapes()[look_of(i)]
 	var b := Bundle.new()
 	b.slot = i
 	b.collision_layer = 1
@@ -288,7 +319,7 @@ func bowl_at(i: int) -> Vector3:
 
 
 func middle(i: int) -> Vector3:
-	var s: Dictionary = shapes()[Worth.gift(slots[i].id).get("look", "Crate")]
+	var s: Dictionary = shapes()[look_of(i)]
 	var it := kitchen.thing(FIRST + i) if slots[i].how == "loose" else null
 	return (it.global_position if it else _shown[i].node.global_position) + Vector3.UP * s.high * 0.5
 
@@ -461,7 +492,7 @@ func _loosen(i: int) -> void:
 
 ## the bundle as a thing one carries
 func _bundle(i: int, at: Transform3D) -> Item:
-	var kind := "bundle_" + str(Worth.gift(slots[i].id).get("look", "Crate")).to_lower()
+	var kind := "bundle_" + look_of(i).to_lower()
 	var it := kitchen.thing(FIRST + i)
 	if it and it.kind != kind:
 		kitchen.remove_item(it.id)
@@ -625,19 +656,21 @@ func kitchen_titles() -> Array:
 	return out
 
 
-func keep() -> Dictionary:
-	return {everything = everything, owned = Array(owned.duplicate()), slots = slots.map(func(s: Dictionary) -> Array: return [s.id, s.paid, "waits" if s.how == "comes" else s.how, s.by] if s else [])}
+## `coming`: with those that are still on somebody's back; when the cart begins again without its travelers they stand by the road
+func keep(coming := false) -> Dictionary:
+	return {everything = everything, owned = Array(owned.duplicate()), slots = slots.map(func(s: Dictionary) -> Array: return [s.id, s.paid, "waits" if s.how == "comes" and not coming else s.how, s.by] if s else [])}
 
 
 func _put_back(list: Array) -> void:
 	for i in mini(list.size(), slots.size()):
 		if list[i].is_empty() or Worth.gift(list[i][0]).is_empty() or not there(Worth.gift(list[i][0])):
 			continue
-		slots[i] = {id = list[i][0], paid = list[i][1], how = "waits", by = list[i][3], n = -1}
+		slots[i] = {id = list[i][0], paid = list[i][1], how = list[i][2], by = list[i][3], late = 0.0}
 		_show(i)
+		if list[i][2] == "comes":
+			continue
 		if list[i][2] == "loose":
-			slots[i].how = "loose"
-			for k: String in ["skin", "rope", "post", "bowl"]:
+			for k: String in ["skin", "rope"]:
 				_shown[i][k].queue_free()
 				_shown[i].erase(k)
 			_bundle(i, spot(i)).shelve(true)
@@ -657,7 +690,7 @@ func clear() -> void:
 
 
 func pack() -> Dictionary:
-	return keep()
+	return keep(true)
 
 
 ## the bundles one carries are things on the table: they are there already

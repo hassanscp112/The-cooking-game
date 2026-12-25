@@ -19,7 +19,7 @@ func title() -> String:
 func fits_place(held: Item, hit: Dictionary) -> bool:
 	if held and held.kind != "knife" or hit.is_empty() or not f._near(hit.position):
 		return false
-	var e := f.cook.kitchen.get_node_or_null("Evening")
+	var e := f.cook.kitchen.get_node_or_null("Evening") as Evening
 	_g = e.gifts if e else null
 	var i := _g.at_hit(hit) if _g else -1
 	if i < 0 or not _g.paid(i):

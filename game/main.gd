@@ -25,6 +25,7 @@ func _ready() -> void:
 	lively = lively or get_tree().current_scene == self
 	Settings.keep = lively
 	Pantry.not_yet = ["spoon"] if lively else []             # it needs a new way to show the taste: Hassan doesn't want a face in it
+	Kitchen.loose = not lively
 	add_child(view)
 	view.view.add_child(world)
 	var place := Clearing.new()
@@ -104,11 +105,10 @@ func _warm_up() -> void:
 		hands.append(h)
 	if kitchen.get_node_or_null("Guests"):                   # everybody who can come in through the forest or the network, once
 		for k: String in Figure.KINDS:
-			if k not in Guests.NOT_YET:
-				var f := Figure.build(k)
-				f.position = Vector3(hands.size() * 0.4 - 2.5, 0.1, 4.8)      # in the title picture
-				world.add_child(f)
-				hands.append(f)
+			var f := Figure.build(k)
+			f.position = Vector3(hands.size() * 0.4 - 2.5, 0.1, 4.8)      # in the title picture
+			world.add_child(f)
+			hands.append(f)
 	for i in 5:
 		await get_tree().process_frame
 	for h in hands:

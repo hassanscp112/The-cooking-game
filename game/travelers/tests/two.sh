@@ -1,10 +1,11 @@
 #!/bin/bash
 # Four players on this machine, no screen: one opens the kitchen, one comes along, two come late, in the middle of it. Do all see the same travelers?
-#   travelers/tests/two.sh       (needs `godot` on the path; a minute and a half)
+#   travelers/tests/two.sh           (needs `godot` on the path; a minute and a half)
+#   travelers/tests/two.sh orders    the same with slips, judging and coins
 cd "$(dirname "$0")/../.."
 T=$(mktemp -d)
 play() { timeout 80 godot --headless --max-fps 60 res://travelers/tests/two.tscn -- "$T/$1" $2 > "$T/$1.log" 2>&1; }
-play a host & play b "friend 1" & play c "friend 8" & play d "friend 13" &
+play a ${1:-host} & play b "friend 1 $1" & play c "friend 8 $1" & play d "friend 13 $1" &
 wait
 grep -hE "SCRIPT ERROR|rpc|at: .*travelers" "$T"/*.log | sort | uniq -c | head
 python3 - "$T" <<'P'

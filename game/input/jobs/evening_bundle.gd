@@ -12,7 +12,7 @@ func title() -> String:
 
 
 func fits_place(held: Item, hit: Dictionary) -> bool:
-	var e := f.cook.kitchen.get_node_or_null("Evening")
+	var e := f.cook.kitchen.get_node_or_null("Evening") as Evening
 	_g = e.gifts if e else null
 	var i := _g.loose(held) if _g and held else -1
 	if i < 0:

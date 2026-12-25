@@ -39,6 +39,13 @@ func _nobody() -> void:
 	e._due = PackedFloat32Array()
 
 
+## it stands there already
+func here(i: int, id: String, by: String) -> void:
+	y._comes(i, id)
+	y.lay(id)
+	y.slots[i].by = by
+
+
 func _on_its_back() -> void:
 	var day: Day = k.get_node("Day")
 	day.set_to(12.0, 2)
@@ -49,11 +56,16 @@ func _on_its_back() -> void:
 	await wait(0.3)
 	g.next_kind = ""
 	check("somebody comes with it", y.slots[0].get("id") == "sack_1" and y.slots[0].how == "comes" and g.who.size() == 1, y.slots)
-	var n: int = y.slots[0].n
+	var n: int = g.who.keys()[0]
 	var t: Traveler = g.who[n]
 	await wait(1.0)
 	var d: float = y._shown[0].node.global_position.distance_to(t.global_position)
-	check("on its back", d > 0.2 and d < 1.0, d)
+	check("on its back", d > 0.2 and d < 1.3 and y._shown[0].node.visible and y.slots[0].by == "wanderer", [d, y.slots[0]])
+	k.become(bytes_to_var(var_to_bytes(k.whole())))
+	t = g.who[n]
+	await wait(0.5)
+	d = y._shown[0].node.global_position.distance_to(t.global_position)
+	check("also for a friend who comes just now", d > 0.2 and d < 1.3 and y.slots[0].how == "comes" and y._shown[0].node.visible, [d, y.slots[0]])
 	check("no coins for what isn't there yet", y.at_hit({}) == -1)
 	check("it sets it down by the road", await until(func() -> bool: return y.slots[0].how == "waits", 60.0) and y._shown[0].node.global_position.distance_to(Gifts.spot(0).origin) < 0.02, y.slots[0])
 	print("       the traveler was %.2f m away" % t.global_position.distance_to(Gifts.spot(0).origin))
@@ -165,8 +177,8 @@ func quick(i: int) -> void:
 
 
 func _a_way_of_cooking() -> void:
-	y._comes(0, "mortar", -1, "lantern")
-	y._comes(1, "bowls", -1, "door")
+	here(0, "mortar", "lantern")
+	here(1, "bowls", "door")
 	await wait(1.0)
 	check("two wait side by side", y.slots[0].how == "waits" and y.slots[1].how == "waits" and y.room() == -1, y.slots)
 	check("one can't carry it off", k.thing(Gifts.FIRST) == null)
@@ -191,8 +203,8 @@ func _a_way_of_cooking() -> void:
 
 
 func _stop_and_go_on() -> void:
-	y._comes(1, "cushions", -1, "nest")
-	y._comes(0, "manqal" if Gifts.there(Worth.gift("manqal")) else "lanterns", -1, "nest")
+	here(1, "cushions", "nest")
+	here(0, "manqal" if Gifts.there(Worth.gift("manqal")) else "lanterns", "nest")
 	await wait(1.0)
 	e.coins = 9
 	y._in_bowl(0, 4)
@@ -253,7 +265,7 @@ func _everything() -> void:
 
 func _cozy() -> void:
 	for id: String in ["cushions", "lanterns", "cloths", "mittens"]:
-		y._comes(0, id, -1, "nest")
+		here(0, id, "nest")
 		await wait(0.8)
 		await quick(0)
 	check("all four small things are up", ["cushions", "lanterns", "cloths", "mittens"].all(func(i: String) -> bool: return e.cozy._there.has(i)), e.cozy._there.keys())

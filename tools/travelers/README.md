@@ -8,7 +8,7 @@ How the figures look: "Design several hooded figures" and "Design knights and ot
 
 ## In the game (`game/travelers/`)
 - `guests.gd` who comes, which bowl is for whom, and the messages between players. A piece of the kitchen, like the soup and the cuts.
-- `traveler.gd` what one of them does: arrive, fetch, accept, taste, react, settle down, eat up, give back, leave.
+- `traveler.gd` what one of them does: arrive, order, fetch, accept, taste, settle down, eat up, give back, pay, leave. `moods.gd` how it shows what it thinks of the food, `puff.gd` smoke or steam out of the hood, `ware.gd` how things are held and eaten.
 - `body.gd` how it carries itself: walking without sliding feet, sitting, looking, holding. `puppet.gd` moves the bones, whatever the size.
 - `face.gd`, `face.gdshader` the face in the hood: thin white pixel lines, as in Hassan's first concept picture but "only white". The coloured round ones are in `archive/`. `taste.gd` is the only place that turns food into a face; its limits are a first guess.
 - `figure.gd`, `traveler.gdshader` the figures, one line each in `Figure.KINDS`: see "A new figure". `clothes.gd` moves what hangs: cloak, skirt, hood tip, bag.
@@ -52,7 +52,7 @@ Five that stay (Hassan's "yes", 2026-12-24): `wanderer.py` (giant spoon on the b
 4. **Bones that hang, all optional:** `cloak_0_0` to `cloak_2_2` (column, row; row 0 on the chest), `hem_R/_L`, `tail`, `tip` (of the hood), `bag`. A bone `lantern`, or any that begins with `hang_`, falls straight down from its parent and swings. A bone with any other name (a pack, a spoon) rides along with its parent.
 5. **Armour:** a bone `helm` (on `head`) is lifted a little for drinking, a bone `visor` opens. A helmet with a visor: hang `visor` on `helm`, else it stays behind when the helmet goes up. How far: `helm` (metres) and `visor` (radians, up is positive) in the figure's line. A mesh `Face` goes up with the helmet. A loose visor that is drawn open says `visor_falls = -1.3` (radians to shut): it falls when its wearer sits down or nods off, and a hand pushes it up again.
 6. **Its own place for the face:** a mesh called `Face` in the glb is used instead of the flat square. Its points are given from the head's joint, its picture coordinates 0 to 1 cover one face. `faces = "NAME"` in the line takes `assets/travelers/NAME.png`: two moments side by side, six faces below each other in the order of `Face.FACES`; the cells may be any size.
-7. Its measures come from its bones: legs, arms, height and width may differ. What bones can't tell goes into the same line, see `USUAL` in `figure.gd`: where the face floats and how big, pace, how bent, how thick its bottom, belly, back, skirt and thighs are. `stoop`: so far (metres) it bends its knees under the cart's roof; `_under_the_roof` in the checks tells whether it must.
+7. Its measures come from its bones: legs, arms, height and width may differ. What bones can't tell goes into the same line, see `USUAL` in `figure.gd`: where the face floats and how big, pace, how bent, how thick its bottom, belly, back, skirt and thighs are. `carries = false`: no room on its back for something big. `sleepy`: 0.35 nods off three times as fast. `stoop`: so far (metres) it bends its knees under the cart's roof; `_under_the_roof` in the checks tells whether it must.
 8. Limits the movement was tried with (plain figures, `_sizes`, `_legs`): legs from 0.65 to 0.93 m, shoulders from 0.15 to 0.28 m off the middle, a slim one with long legs among them. Stride, pace, the distance of the feet and how far it sits behind them come from the bones. A slim figure should also say `arms` (how far hanging arms stand off), `back`, `skirt`, `thigh` and `lap` in its line, since the usual values are for thick cloth. The table is 1.0 m high, seats about 0.45 m.
 9. Look at it: `film.tscn` with `who NAME; seat; ...`, and alone from four sides with `turn.tscn -- OUT.png 3.4 0.9 0.35 NAME`. Check: hood over the face when it drinks, cloak on the log, sleeves with raised arms, skirt when it sits.
 
@@ -67,7 +67,21 @@ A thing says on its own card how it is eaten; nothing here has to be changed for
 
 `-- _biting _scooping _tea _from_the_tray` are the checks for it, `tests/things.gd` has a stand-in for each. To see it: `film.tscn`, `thing glass`, `thing plate`, `thing skewer`, `thing loaf_1`.
 
+## A whole visit, and who may take part in it
+
+`Guests` asks other parts, it never judges or pays by itself. A part that isn't there is simply skipped.
+
+- **Orders** (`game/evening/`, node "Evening", only while its `on` is true). On the way in it takes its slip out of the bag (`paper_of(n)`), reads it, lays it down (`slip_place(n)`, then `lay_slip(n)`). The host asks `meant_for(n, thing)` and `judge(n, thing)`, which answers `{face, eats, coins, line}`. When the bowl is back it pays: `coins_in(n)`, `coins_place(n)`, then `lay_coins(n)` as the hand opens. Without an evening, `taste.gd` gives face and amount, and nobody pays.
+- **Two moments:** the first bite shows why (`Moods.react`, one little scene for each face), then `eats` says how much: `spits`, `half`, `all`, or `bounce` (all of it, and a hop on the way out). What somebody left half full isn't served to the next one until a cook has had it in hand.
+- **What `state` says:** coming, bringing, ordering, waiting, fetching, at_counter, taking, tasting, tasted, settling, eating, done, returning, giving, gave, paying, paid, staying, leaving, away.
+- **Nodding off:** after `LATE` seconds without food (times the figure's `sleepy`). Any food that is meant for it wakes it with a start.
+- **Something big on its back:** `guests.call_one("NAME")` on the host. Every device then asks the evening for `bundle(NAME)` (a Node3D, its zero on the ground under its middle, invisible until now) and `bundle_place(NAME)` (Transform3D in the world), and calls `lay_bundle(NAME)` when it stands there. Any size up to about 0.9 m; its flat side goes against the back. Only figures with `carries` bring things.
+- **The fire** (`game/fire/`, node "Fire"): when `camp.flame` is under 0.36, somebody who sits and waits picks up a stick and throws it on, at most every two minutes: `gift(from)` on the host.
+- **The gates** open by themselves for every Node3D in the group `passes` that comes within 5.4 m, and shut again. In through the East one, out through the West one. A horse only has to be in that group.
+- **Things in the way:** `kitchen.blocks` (x, z, radius) is read all the time, so a station that comes during the evening is walked round.
+
+Checks: `-- _slip_and_coins _how_much _asleep _gates _low_fire _something_big`. To see it: `film.tscn` with `orders` (the real slips and coins), `judge FACE EATS COINS`, `late`, `low`, `gift 0.7 0.8 0.5`, `loaded 2.4` (all who carry, in a row).
+
 ## Not decided or not there yet
-- What counts as good food (`taste.gd`), when travelers come by themselves (`Guests.coming` is off).
 - Travelers walk through each other if two want the same spot.
 - Speed: five on their logs take about 1.0 ms of script a frame on the cloud machine. Never measured on a phone.

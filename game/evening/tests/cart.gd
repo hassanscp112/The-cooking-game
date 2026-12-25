@@ -14,7 +14,8 @@ func tests() -> Array[Callable]:
 	l = k.get_node("Liquids")
 	e._luck.seed = 5
 	e.on = true
-	return [_hours, _a_visit, _stays_for_tea, _two_slips, _pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _a_day]
+	Saved.dir = "user://test_%d/" % OS.get_process_id()      # nobody's own cart
+	return [_hours, _a_visit, _stays_for_tea, _two_slips, _pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _a_day, _clean_up]
 
 
 func fresh() -> void:
@@ -72,6 +73,11 @@ func come(kind: String, wish := {}) -> int:
 	return n
 
 
+## its slip lies on the counter and it waits by the fire
+func sits(n: int) -> bool:
+	return e.slips.has(n) and e._seen[n].slip and g.who[n].state == "waiting"
+
+
 func _hours() -> void:
 	for n in range(1, 5):
 		var h := Evening.hours_for(3, n)
@@ -84,7 +90,7 @@ func _a_visit() -> void:
 	var n := await come("wanderer", {say = "Something hot.", want = {heat = Worth.WARM}})
 	var t: Traveler = g.who[n]
 	check("a wish is there before it has arrived", e.slips.has(n) and e.slips[n].by == "wanderer", e.slips)
-	check("the slip lies there when it sits", await until(func() -> bool: return e.papers.has(n), 60.0) and t.state == "waiting", t.state)
+	check("the slip lies there when it sits", await until(sits.bind(n), 60.0) and e.papers.has(n), t.state)
 	check("on the counter, on the fire's side", absf(e.papers.at(n).z - Evening.SLIP_Z) < 0.01 and absf(e.papers.at(n).y - 1.0) < 0.01, e.papers.at(n))
 	var x: float = Evening.SPOTS[e.slips[n].spot]
 	var b := bowl_at(2, x + 0.02, 0.40)
@@ -109,7 +115,7 @@ func _stays_for_tea() -> void:
 	fresh()
 	var n := await come("lantern", {say = "Something hot.", want = {heat = Worth.WARM}})
 	var t: Traveler = g.who[n]
-	await until(func() -> bool: return e.papers.has(n), 60.0)
+	await until(sits.bind(n), 60.0)
 	t.had.append("glass")                                    # it has had its tea already: so it stays for something to eat
 	e._verdict(n, "Good.", 3, "delighted", "bounce")
 	e.slips[n].verdict = {}
@@ -131,7 +137,7 @@ func _two_slips() -> void:
 	fresh()
 	var a := await come("lantern", {want = {heat = Worth.WARM}})
 	var b := await come("sleeper", {want = {heat = Worth.WARM}})
-	check("both wait", await until(func() -> bool: return e.papers.has(a) and e.papers.has(b), 70.0), e.slips)
+	check("both wait", await until(func() -> bool: return sits(a) and sits(b), 70.0), e.slips)
 	check("two different places", e.slips[a].spot != e.slips[b].spot)
 	var y := bowl_at(2, Evening.SPOTS[e.slips[b].spot], 0.42)
 	soup(y)
@@ -178,7 +184,7 @@ func _pushing() -> void:
 func _bowl_taken_back() -> void:
 	fresh()
 	var n := await come("nest", {want = {heat = Worth.WARM}})
-	await until(func() -> bool: return e.papers.has(n), 60.0)
+	await until(sits.bind(n), 60.0)
 	var b := bowl_at(2, Evening.SPOTS[e.slips[n].spot], 0.42)
 	soup(b)
 	await until(func() -> bool: return _seen_said(n), 40.0)
@@ -193,7 +199,7 @@ func _bowl_taken_back() -> void:
 func _a_late_friend() -> void:
 	fresh()
 	var n := await come("door", {want = {heat = Worth.WARM}})
-	await until(func() -> bool: return e.papers.has(n), 60.0)
+	await until(sits.bind(n), 60.0)
 	e.purse.lay(950, Vector3(0.3, 1.0, 0.47), 6)
 	e.coins = 21
 	var parcel: Array = bytes_to_var(var_to_bytes([g.pack(), e.pack()]))
@@ -242,13 +248,10 @@ func _the_notebook() -> void:
 	e.pages = []
 	e.unpack(parcel)
 	check("a friend has the same book", e.pages.size() == 2 and e.pages[0].name == "Red Sunset")
-	Saved.dir = "user://test_%d/" % OS.get_process_id()
 	Saved.bring_home(page)
 	Saved.bring_home(page.merged({name = "Better"}, true))
 	var home := Saved.from_friends()
 	check("and takes it home once, with its last name", home.size() == 1 and home[0].name == "Better" and Saved.from_friends().is_empty(), home)
-	DirAccess.remove_absolute(Saved.dir)
-	Saved.dir = "user://"
 	e.pages_changed.disconnect(count)
 	e.pages.clear()
 
@@ -278,3 +281,10 @@ func _a_day() -> void:
 				g._on_gone(m)
 	check("six came, two at most at once", came.size() == 6 and most == 2, [came, most])
 	e.open = false
+
+
+func _clean_up() -> void:
+	for n in DirAccess.get_files_at(Saved.dir):
+		DirAccess.remove_absolute(Saved.dir + n)
+	DirAccess.remove_absolute(Saved.dir)
+	Saved.dir = "user://"

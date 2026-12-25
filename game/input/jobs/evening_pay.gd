@@ -16,7 +16,7 @@ func title() -> String:
 
 
 func _gifts() -> Gifts:
-	var e := f.cook.kitchen.get_node_or_null("Evening")
+	var e := f.cook.kitchen.get_node_or_null("Evening") as Evening
 	return e.gifts if e else null
 
 

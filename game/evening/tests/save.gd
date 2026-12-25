@@ -38,7 +38,7 @@ func _go_on() -> void:
 	e.pages = [{key = "soup:pot:beef", name = "Old Coat", dish = {what = "soup"}, by = "door", day = 2}]
 	e.last = "soup:pot:beef"
 	var n := await come("sleeper", {say = "Soft, please.", want = {heat = Worth.WARM}})
-	await until(func() -> bool: return e.papers.has(n), 60.0)
+	await until(func() -> bool: return e._seen[n].slip and g.who[n].state == "waiting", 60.0)
 	e.purse.lay(9990, Vector3(0.3, 1.0, 0.47), 6)
 	var pot := thing("pot")
 	l.brews[pot.id].add({carrot = 700.0, onion = 300.0}, 70.0)

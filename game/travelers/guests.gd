@@ -12,12 +12,14 @@ signal served(dish: Dictionary)                          # a traveler has just g
 const NOBODY := 0
 const HAND_OVER := 0.62                                  # a bowl this near to a traveler's hands is meant for it
 const SEE_IT := 1.7
+const LOW := 0.36                                         # flames so low that somebody by the fire throws a stick on it,
+const BY_GATE := 5.4                                     # metres: the leaves swing out towards those who come
+const SWING := 1.3                                       # seconds
+const AGAIN := 120.0                                     # but not more often than this
 const STAYS := 60.0                                      # who has had soup waits so long for a glass of tea, or the other way round
 
 ## where one stands at the counter, and where a bowl goes back to. Seats and ways come from the camp, see paths.gd
-const COUNTER_Z := 1.10
 const PUT_Z := 0.47
-const NOT_YET := ["knight", "squire", "soldier", "beekeeper", "hatter"]      # finished, but Hassan hasn't chosen among them
 
 var seats := Paths.seats()
 var kitchen: Kitchen
@@ -27,12 +29,23 @@ var next_kind := ""                                      # who comes next; empty
 var coming := false                                      # travelers come by themselves
 var _next := 1
 var _wait := 6.0
+var _fire_wait := 20.0
+var _gates := []
+var _gate_at := {}                                       # Gate -> the ground in its middle
+var _ajar := {}                                          # Gate -> how far it has come, evenly
 var _meals := {}                                         # number -> {bowl: whatever it got, how: it eats that, face, back: where the bowl goes at the end}
 var _asked := {}                                         # number -> true while its hands are out
+var _left := {}                                          # what somebody brought back half full, until a cook has had it in hand. The host's
 
 
 func _boss() -> bool:
 	return kitchen.host()
+
+
+## orders, judging and coins (game/evening/), when it is on. Without it nobody orders or pays, and taste.gd says how it tastes
+func _evening() -> Node:
+	var e := kitchen.get_node_or_null("Evening")
+	return e if e and e.on else null
 
 
 func _all(what: Callable, args: Array) -> void:
@@ -43,33 +56,35 @@ func _all(what: Callable, args: Array) -> void:
 
 # ------------------------------------------------------------ what the host decides
 
-## `past`: where it walks by before it goes to its seat, because it has something to set down there (evening/gifts.gd)
-func call_one(past := PackedVector3Array()) -> int:
+## `gift`: something big it brings on its back, a name Evening knows (see bundle)
+func call_one(gift := "") -> int:
 	var seat := free_seat()
 	if seat < 0:
 		return -1
 	var n := _next
 	_next += 1
-	_all(_come, [n, seat, next_kind if next_kind else _somebody(), past])
+	_all(_come, [n, seat, next_kind if next_kind else _somebody(gift != ""), gift])
 	return n
 
 
 ## not the same twice at one fire, as long as there are enough different ones
-func _somebody() -> String:
-	var all := Figure.travelers().filter(func(k: String) -> bool: return k not in NOT_YET)
+func _somebody(strong := false) -> String:
+	var all := Figure.travelers().filter(func(k: String) -> bool: return Figure.of(k, "carries") or not strong)
 	var others := all.filter(func(k: String) -> bool: return not who.values().any(func(t: Traveler) -> bool: return t.kind == k))
 	return (others if others else all).pick_random()
 
 
 func free_seat() -> int:
 	for i in seats.size():
-		if not who.values().any(func(t: Traveler) -> bool: return t.seat_no == i):
+		if not who.values().any(func(t: Traveler) -> bool: return t.seat_no == i and t.state not in ["leaving", "away"]):      # the way out is long
 			return i
 	return -1
 
 
 func _process(dt: float) -> void:
 	_keep_bowls()
+	_mind_gates(dt)
+	Paths.avoid(kitchen.blocks)
 	if not _boss():
 		return
 	if coming:
@@ -77,6 +92,11 @@ func _process(dt: float) -> void:
 		if _wait <= 0.0:
 			_wait = randf_range(14.0, 30.0)
 			call_one()
+	_mind_fire(dt)
+	for id: int in _left.keys():
+		var it := kitchen.thing(id)
+		if it == null or it.holders:
+			_left.erase(id)
 	for n: int in who.keys():
 		var t: Traveler = who[n]
 		if t.state == "waiting" and not _meals.has(n):
@@ -90,6 +110,63 @@ func _process(dt: float) -> void:
 				t.stays -= dt
 				if t.stays <= 0.0:
 					_all(_go, [n])
+
+
+## Both gates of the road open for whoever comes near and shut again behind them. For everything in the group "passes" (a Node3D),
+## also a horse; every device does it by itself
+func _mind_gates(dt: float) -> void:
+	if _gates.is_empty():
+		for c in kitchen.get_parent().get_children():
+			if c is Clearing:
+				_gates = c.gates.values()
+				for g: Dictionary in Clearing.camp().gates:
+					_gate_at[c.gates[g.name]] = Vector3(g.at[0], 0, g.at[2])
+	var all := get_tree().get_nodes_in_group("passes")
+	for g: Gate in _gates:
+		var to := float(all.any(func(n: Node3D) -> bool: return (n.global_position * Vector3(1, 0, 1)).distance_to(_gate_at[g]) < BY_GATE))
+		var now: float = _ajar.get(g, 0.0)
+		if now == to:
+			continue
+		if now == 1.0 - to:
+			Sfx.play("gate", _gate_at[g] + Vector3(0, 1.5, 0), 1.0)
+		_ajar[g] = move_toward(now, to, dt / SWING)
+		g.open = smoothstep(0.0, 1.0, _ajar[g])
+
+
+## the fire (game/fire/, when it is there) is low, and somebody sits beside it and has nothing to do
+func _mind_fire(dt: float) -> void:
+	_fire_wait -= dt
+	if _fire_wait > 0.0:
+		return
+	_fire_wait = 2.0
+	var f := _fire()
+	if f == null or f.camp.flame >= LOW:
+		return
+	var free := who.keys().filter(func(n: int) -> bool: return who[n].state == "waiting" and who[n].sitting >= 1.0 and not who[n].asleep and not _meals.has(n) and not _asked.has(n))
+	if free:
+		_fire_wait = AGAIN
+		_all(_stoke, [free.pick_random(), randi() % 1000])
+
+
+func _fire() -> Node:
+	var f := kitchen.get_node_or_null("Fire")
+	return f if f and f.has_method("gift") else null
+
+
+@rpc("authority", "reliable")
+func _stoke(n: int, stick: int) -> void:
+	if who.has(n) and _fire():
+		who[n].stoke(_twig(stick))
+
+
+## the same kind of branch as the fire takes, see wood/timber.gd
+func _twig(n: int) -> Node3D:
+	var out := MeshInstance3D.new()
+	if ResourceLoader.exists("res://wood/timber.gd"):
+		var t: RefCounted = load("res://wood/timber.gd").whole(n, 0.026, 0.42, true)
+		out.mesh = t.mesh(t.middle())
+		out.material_override = load("res://wood/wood_piece.gd").paint()
+	return out
 
 
 ## what a traveler has in its hands belongs to nobody at the table
@@ -145,11 +222,10 @@ func _for(t: Traveler, it: Item) -> bool:
 
 ## a bowl with something in it, a glass, a bread that stands on the fire's side of the counter
 func _served(n: int) -> Item:
-	var evening := kitchen.get_node_or_null("Evening")
 	for it in kitchen.items:
 		if it.holders.is_empty() and it.inside == null and it.carrier == null and it.quiet > 0.35 and Ware.can(it):
 			var p := it.global_position
-			if p.y > 0.9 and p.z > 0.20 and absf(p.x) < 1.35 and it.global_basis.y.y > 0.9 and _for(who[n], it) and not _in_store(it) and (evening == null or evening.meant_for(n, it)):
+			if p.y > 0.9 and p.z > 0.20 and absf(p.x) < 1.35 and it.global_basis.y.y > 0.9 and _for(who[n], it) and not _in_store(it) and not _left.has(it.id) and (_evening() == null or _evening().meant_for(n, it)):
 				return it
 	return null
 
@@ -193,16 +269,33 @@ func _hand_over(n: int) -> bool:
 # ------------------------------------------------------------ what everybody plays
 
 @rpc("authority", "reliable")
-func _come(n: int, seat: int, kind: String, past := PackedVector3Array()) -> void:
-	var way := Paths.way_in().slice(1)
-	if past:
-		way = way.slice(0, -2) + Array(past)
-	_new(n, seat, kind).arrive(way)
+func _come(n: int, seat: int, kind: String, gift: String) -> void:
+	_brings(_new(n, seat, kind), gift)
+	_arrive(n, Paths.way_in().slice(1))
+
+
+func _brings(t: Traveler, gift: String) -> void:
+	var e := _evening()
+	if gift and e:
+		t.gift = gift
+		t.carry(e.bundle(gift), e.bundle_place.bind(gift))
+		t.unloads.connect(func() -> void:
+			t.gift = ""
+			if _evening(): _evening().lay_bundle(gift))
+
+
+func _arrive(n: int, way: Array) -> void:
+	var e := _evening()
+	if e and not who[n].laid:
+		who[n].arrive(way, e.slip_place.bind(n), e.paper_of.bind(n))
+	else:
+		who[n].arrive(way)
 
 
 func _new(n: int, seat: int, kind: String) -> Traveler:
 	var t := Traveler.new(n)
 	t.name = "Traveler_%d" % n
+	t.add_to_group("passes")
 	add_child(t)
 	t.ground = Paths.height
 	if not Figure.KINDS.has(kind):                           # a friend with another version of the game
@@ -219,6 +312,13 @@ func _new(n: int, seat: int, kind: String) -> Traveler:
 	t.swallowed.connect(_on_swallowed)
 	t.finished.connect(_on_finished.bind(n))
 	t.gone.connect(_on_gone.bind(n))
+	t.lays.connect(func() -> void: if _evening(): _evening().lay_slip(n))
+	t.pays.connect(func() -> void: if _evening(): _evening().lay_coins(n))
+	t.spits.connect(_on_spits.bind(t))
+	t.feeds.connect(func(from: Vector3) -> void: if _boss() and _fire(): _fire().gift(from))
+	t.puffs.connect(func(smoke: bool) -> void:
+		var out := t.global_basis * (t.puppet.neck * Vector3(0, 0, -1))
+		add_child(Puff.new(t.global_transform * t.puppet.joint("head") + out * 0.16, out, smoke)))
 	return t
 
 
@@ -235,11 +335,7 @@ func _fetch(n: int, id: int) -> void:
 	var it := kitchen.thing(id)
 	if who.has(n) and it:
 		_meals[n] = {bowl = id}
-		who[n].fetch(it, _before(it.global_position))
-
-
-func _before(p: Vector3) -> Vector3:
-	return Vector3(clampf(p.x, -1.3, 1.3), 0, COUNTER_Z)
+		who[n].fetch(it, Traveler.before(it.global_position))
 
 
 @rpc("authority", "reliable")
@@ -272,28 +368,29 @@ func _on_took(it: Item, n: int) -> void:
 	it.fill(full)
 	if _boss():
 		var dish := food_in(it)
-		var evening := kitchen.get_node_or_null("Evening")
-		var verdict: Dictionary = evening.judge(n, it) if evening else {}
-		var face: String = verdict.face if verdict else Taste.face_for(dish)
-		_meals[n].eats = verdict.eats if verdict else "all" if Taste.eats_up(face) else "spits"
+		var says := {face = Taste.face_for(dish), eats = Taste.eats(Taste.face_for(dish))}
+		if _evening():
+			says = _evening().judge(n, it)
 		served.emit(dish)
 		var how: String = Ware.of(it).how
 		if how == "sip" and it.cargo and _wet_in(it).get("amount", 0.0) < 0.05:
 			how = "scoop"                                        # only pieces: nobody can drink that
-		_all(_taste, [n, face, how])
+		_all(_taste, [n, says.face, how, says.eats, says.get("why", "") == "minds"])
 
 
 @rpc("authority", "reliable")
-func _taste(n: int, face: String, how: String) -> void:
+func _taste(n: int, face: String, how: String, eats: String, minds: bool) -> void:
 	if not who.has(n) or not face in Face.FACES:
 		return
 	var t: Traveler = who[n]
 	if _meals.has(n):
 		_meals[n].face = face
 		_meals[n].how = how
+		_meals[n].eats = eats
+		_meals[n].minds = minds
 	if not t._holding:                                       # the news was quicker than the hands
 		await t.took
-	t.taste(face, how)
+	t.taste(face, how, eats, minds)
 	tasted.emit(n, face)
 
 
@@ -303,6 +400,21 @@ func _on_sip(part: float, n: int) -> void:
 		soup.drink(who[n].bowl, part)                            # tells the others by itself
 
 
+## what it can't eat goes to the side in a few drops, or crumbs
+func _on_spits(t: Traveler) -> void:
+	var soup := kitchen.get_node_or_null("Liquids")
+	if soup == null or not soup.get("drops"):
+		return
+	var c: Color = t.ware.get("lump", Color(0.42, 0.28, 0.16))
+	if t.how == "sip" and is_instance_valid(t.bowl) and soup.brews.has(t.bowl.id):
+		c = soup.brews[t.bowl.id].colour()
+	var out := t.global_basis * (t.puppet.neck * Vector3(0, -0.05, -1)).normalized()
+	var from := t.global_transform * t.puppet.joint("head") + out * 0.15
+	for i in 9:
+		var wide := Vector3(randf_range(-1, 1), randf_range(-0.6, 1), randf_range(-1, 1)) * 0.32
+		soup.drops.drop(from, (out + wide) * randf_range(1.0, 2.0) + Vector3.UP * 0.6, randf_range(0.004, 0.009), c)
+
+
 func _on_swallowed(bits: Array) -> void:
 	if _boss():
 		for o: Item in bits:
@@ -310,15 +422,18 @@ func _on_swallowed(bits: Array) -> void:
 				kitchen.vanish(o)
 
 
-func _on_finished(face: String, n: int) -> void:
+## it has tasted (and goes on eating, or not at all), or it has had enough
+func _on_finished(what: String, n: int) -> void:
 	if not _boss():
 		return
 	var t: Traveler = who[n]
-	if face == "empty" or _meals.get(n, {}).get("eats", "all") not in ["all", "bounce"]:
+	if what in ["empty", "half"] or t.eats == "spits":
 		var it := kitchen.thing(_meals.get(n, {}).get("bowl", -1))
 		if it:
 			t.had.append(it.kind)
-		_all(_done, [n, _free_place(n), face == "empty", face == "empty" and _more_for(t)])
+			if what != "empty":
+				_left[it.id] = true
+		_all(_done, [n, _free_place(n), what == "empty", what == "empty" and _more_for(t)])
 	else:
 		_all(_settle, [n, t.sitting > 0.5, free_seat() < 0])
 
@@ -328,7 +443,7 @@ func _more_for(t: Traveler) -> bool:
 	if t.had.size() > 1:
 		return false
 	for it in kitchen.items:
-		if it.kind in ["glass", "teapot"] and "glass" not in t.had and _wet_in(it).get("parts", {}).get("tea", 0.0) > 0.0 and not _taken(it):
+		if it.kind in ["glass", "quri"] and "glass" not in t.had and _wet_in(it).get("parts", {}).get("tea", 0.0) > 0.0 and not _taken(it):
 			return true
 	return t.had == ["glass"]
 
@@ -350,11 +465,12 @@ func _bitten(id: int, share: float) -> void:
 ## a free spot on the fire's side of the counter where the cook sees it, the nearest to where it is
 func _free_place(n: int) -> float:
 	var t: Traveler = who[n]
+	var near := _evening().slip_place(n).origin.x as float if _evening() else t.spot.x      # beside its own slip
 	var best := 0.5
 	var least := INF
 	for i in 9:
 		var x := -1.0 + 0.25 * i
-		var far := absf(x - t.spot.x)
+		var far := absf(x - near)
 		for it in kitchen.items:
 			var p := it.global_position
 			if it != t.bowl and p.y > 0.9 and Vector2(p.x - x, p.z - PUT_Z).length() < 0.24:
@@ -411,10 +527,10 @@ func _done(n: int, x: float, all_eaten: bool, stays: bool) -> void:
 		for o in b.cargo.duplicate():
 			kitchen.remove_item(o.id)
 	var place := Vector3(x, Traveler.COUNTER + 0.002 + (Ware.below(b) if b else 0.0), PUT_Z)
-	t.bring_back(_before(place), place)
+	t.bring_back(Traveler.before(place), place)
 	while is_instance_valid(t) and t._holding:
 		await get_tree().process_frame
-	if not is_instance_valid(t) or t.state != "free":        # somebody took it out of its hands
+	if not is_instance_valid(t) or t.state != "gave":        # somebody took it out of its hands
 		return
 	if is_instance_valid(b) and b.holders.is_empty():
 		_ours_again(b)
@@ -423,9 +539,16 @@ func _done(n: int, x: float, all_eaten: bool, stays: bool) -> void:
 
 
 func _what_now(t: Traveler, stays: bool) -> void:
-	await get_tree().create_timer(0.7).timeout
-	if not is_instance_valid(t) or t.state not in ["free", "done"]:
+	await get_tree().create_timer(0.35).timeout
+	if not is_instance_valid(t) or t.state not in ["gave", "done"]:
 		return
+	var e := _evening()
+	if e and e.coins_in(t.number) > 0:
+		t.pay(e.coins_place.bind(t.number))
+		while is_instance_valid(t) and t.state == "paying":
+			await get_tree().process_frame
+		if not is_instance_valid(t) or t.state != "paid":
+			return
 	if stays:
 		t.stays = STAYS
 		t.stay()
@@ -467,7 +590,7 @@ func pack() -> Dictionary:
 			bitten[it.id] = Ware.eaten(it)
 	for n: int in who:
 		var t: Traveler = who[n]
-		out.append([n, t.seat_no, t.state, t.spot, t.yaw, t.sitting > 0.5, t.face.shown, t._holding, _meals.get(n, {}), t.kind, t.had, t.stays])
+		out.append([n, t.seat_no, t.state, t.spot, t.yaw, t.sitting > 0.5, t.face.shown, t._holding, _meals.get(n, {}), t.kind, t.had, t.stays, t.laid, t.waited, t.asleep, t.gift])
 	return {who = out, bitten = bitten}
 
 
@@ -479,11 +602,13 @@ func unpack(w: Dictionary) -> void:
 	for id: int in w.bitten:
 		_bitten.call_deferred(id, w.bitten[id])
 	for g: Array in w.who:
-		if g[2] in ["free", "leaving", "away"]:                 # its back is all there is left to see
+		if g[2] in ["leaving", "away"]:                 # its back is all there is left to see
 			continue
 		var t := _new(g[0], g[1], g[9])
 		t.had.assign(g[10])
 		t.stays = g[11]
+		t.laid = g[12]
+		t.waited = g[13]
 		if g[8]:
 			_meals[g[0]] = g[8]
 		_go_on.call_deferred(g[0], g)                            # the things are laid out after the pieces are unpacked
@@ -495,9 +620,12 @@ func _go_on(n: int, g: Array) -> void:
 	var t: Traveler = who[n]
 	var meal: Dictionary = g[8]
 	var it := kitchen.thing(meal.get("bowl", -1))
+	_brings(t, g[15])                                        # the evening has its bundles only now
 	t.skip_to(g[3], g[4], g[5], g[6], it if g[7] else null, meal.get("how", ""))
+	t.eats = meal.get("eats", "all")
+	t.why = meal.get("face", "")
 	match g[2]:
-		"coming", "here": t.arrive([])
+		"coming", "ordering", "here", "bringing": _arrive(n, [])
 		"waiting": t.wait_here()
 		"fetching", "at_counter":
 			if it: _fetch(n, it.id)
@@ -505,9 +633,12 @@ func _go_on(n: int, g: Array) -> void:
 			if it: t.accept(it)
 		"tasting", "tasted":
 			t.state = g[2]
+			t.why = meal.get("face", "")
+			t.eats = meal.get("eats", "all")
 			if g[6] == "" and meal.has("face"):
-				t.taste(meal.face, meal.get("how", ""))
+				t.taste(meal.face, meal.get("how", ""), t.eats, meal.get("minds", false))
 		"settling": t.settle_down()
 		"eating", "done": t.eat_up()
 		"staying": t.stay()
+		"gave", "paying", "paid": _what_now(t, t.stays > 0.0)
 		"returning", "giving": _done(n, meal.get("back", 0.0), false, t.stays > 0.0)

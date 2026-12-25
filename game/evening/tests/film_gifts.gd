@@ -9,12 +9,13 @@ func story() -> void:
 	y = e.gifts
 	var args := OS.get_cmdline_user_args()
 	var id: String = args[1] if args.size() > 1 else "manqal"
-	pass
 	y.everything = false
-	y._comes(1, "sack_1", -1, "door")
+	y._comes(1, "sack_1")
+	y.lay("sack_1")
+	y.slots[1].by = "door"
 	g.next_kind = "wanderer"
-	var m := g.call_one(Gifts.way(0))
-	y.bring(0, id, m)
+	y.bring(0, id)
+	var m := g.call_one(id)
 	var t: Traveler = g.who[m]
 	Engine.time_scale = 5.0
 	while t.global_position.distance_to(Gifts.spot(0).origin) > 4.6:

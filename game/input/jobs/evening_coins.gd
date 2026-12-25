@@ -21,7 +21,7 @@ func title() -> String:
 func fits_place(held: Item, hit: Dictionary) -> bool:
 	if held or hit.is_empty() or hit.collider is Item:
 		return false
-	_e = f.cook.kitchen.get_node_or_null("Evening")
+	_e = f.cook.kitchen.get_node_or_null("Evening") as Evening
 	if _e == null or not f._near(hit.position):
 		return false
 	_id = _e.purse.near(hit.position)
@@ -29,7 +29,7 @@ func fits_place(held: Item, hit: Dictionary) -> bool:
 
 
 func begin(_on: Item, at: Vector3) -> void:
-	_e = f.cook.kitchen.get_node_or_null("Evening")
+	_e = f.cook.kitchen.get_node_or_null("Evening") as Evening
 	_id = _e.purse.near(at)
 	var p: Vector3 = _e.purse.heaps[_id][0] if _id >= 0 else at
 	var d := _e.purse.at - p
