@@ -154,7 +154,7 @@ func _ready() -> void:
 		var upside := _drawn(place, mirror, mirror.eye, {}) if mirror.taken else Vector2i.ZERO      # the pond's own picture of the forest
 		var tris := all.x + upside.x
 		var draws := all.y + upside.y
-		_says(tris < 170000 and draws < (95 if Vector2(v[1].x, v[1].z).length() < 40.0 else 110), "%s: %d triangles, %d draws%s" % [v[0], tris, draws, ", %d and %d of them in the pond's mirror" % [upside.x, upside.y] if upside.x else ""])
+		_says(tris < 130000 and draws < (95 if Vector2(v[1].x, v[1].z).length() < 40.0 else 110), "%s: %d triangles, %d draws%s" % [v[0], tris, draws, ", %d and %d of them in the pond's mirror" % [upside.x, upside.y] if upside.x else ""])
 		if "most" in OS.get_cmdline_user_args():
 			for n: MeshInstance3D in place.find_children("*", "MeshInstance3D", true, false):
 				var box := n.global_transform * n.get_aabb()
@@ -263,7 +263,7 @@ func _gaps(c: Dictionary) -> Array:
 ## triangles and draws of one picture
 func _drawn(place: Node, vp: Viewport, cam: Camera3D, most: Dictionary) -> Vector2i:
 	var tris := RenderingServer.viewport_get_render_info(vp.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)
-	for n: MultiMeshInstance3D in place.find_children("*", "MultiMeshInstance3D", true, false):      # the count above knows each crowd only as one
+	for n: MultiMeshInstance3D in place.find_children("*", "MultiMeshInstance3D", true, false):      # the engine counts a crowd in full, but only if its mesh has no plainer shapes of the engine's own (generate_lods in the .import file)
 		var box := n.global_transform * n.get_aabb()
 		var d := cam.global_position.distance_to(box.get_center())
 		var out := n.visibility_range_end > 0.0 and (d < n.visibility_range_begin or d >= n.visibility_range_end) or not (n.layers & cam.cull_mask)
@@ -271,7 +271,8 @@ func _drawn(place: Node, vp: Viewport, cam: Camera3D, most: Dictionary) -> Vecto
 			out = out or p.is_point_over(box.get_support(-p.normal))
 		if not out and n.is_visible_in_tree():
 			var many := n.multimesh.visible_instance_count if n.multimesh.visible_instance_count >= 0 else n.multimesh.instance_count
-			tris += (many - 1) * _count(n.multimesh.mesh)
+			if RenderingServer.mesh_get_surface(n.multimesh.mesh.get_rid(), 0).get("lods", []).size():
+				tris += (many - 1) * _count(n.multimesh.mesh)
 			var what := String(n.name).trim_suffix("_0").trim_suffix("_1").trim_suffix("_2")
 			most[what] = most.get(what, Vector2i()) + Vector2i(many * _count(n.multimesh.mesh), 1)
 	return Vector2i(tris, RenderingServer.viewport_get_render_info(vp.get_viewport_rid(), RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))

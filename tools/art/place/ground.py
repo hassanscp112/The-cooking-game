@@ -251,4 +251,4 @@ def ground():
         s = Shape()
         s.mesh(v, t[(np.floor(m / CELL).astype(int) == c).all(1)], p / TILE, np.stack([k, k, k, 0 * k + 1], 1))
         parts['%d_%d' % (c[0] + 9, c[1] + 9)] = s
-    return parts, LinearNDInterpolator(tri, top, fill_value=0.), LinearNDInterpolator(tri, at.height(p, feet=False, bed=True), fill_value=0.)
+    return parts, LinearNDInterpolator(tri, top, fill_value=0.), LinearNDInterpolator(tri, at.height(p, feet=False, bed=True), fill_value=0.), LinearNDInterpolator(tri, h, fill_value=-9.)

@@ -36,11 +36,16 @@ class Joined:
         v = np.concatenate(s.v)
         self.v.append(v), self.u.append(np.concatenate(s.u)), self.c.append(np.concatenate(s.c)), self.w.append(np.tile(np.asarray(w, float), (len(v), 1)))
 
-    def put(self, glb, mat):
+    def put(self, glb, mat, far=(), few=None):
         v, u, c, w = (np.concatenate(x) for x in (self.v, self.u, self.c, self.w))
         if not self.size:
-            return store(glb, self.name, mat, v, u, c, w)
+            return store(glb, self.name, mat, v, u, c, w, far)
         sq = np.floor((v.reshape(-1, 3, 3).mean(1)[:, [0, 2]] - self.off) / self.size).astype(int)
-        for k in np.unique(sq, axis=0):
-            of = np.repeat((sq == k).all(1), 3)
-            store(glb, '%s_%d_%d' % (self.name, *(k + 9)), mat, v[of], u[of], c[of], w[of])
+        squares, mine = np.unique(sq, axis=0, return_inverse=True)
+        spot = lambda v: [tuple(p) for p in np.round(v * 500).astype(int)]
+        whose = {}                                             # where two pieces meet both keep their corners, or one sees through between a fine one and a plain one
+        for p, k in zip(spot(v), np.repeat(mine.reshape(-1), 3)):
+            whose[p] = k if whose.get(p, k) == k else -1
+        for i, k in enumerate(squares):
+            of = np.repeat(mine.reshape(-1) == i, 3)
+            store(glb, '%s_%d_%d' % (self.name, *(k + 9)), mat, v[of], u[of], c[of], w[of], far, lambda v: np.array([whose.get(p) == -1 for p in spot(v)]), few=few)
