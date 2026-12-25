@@ -5,6 +5,10 @@ extends Node
 ## come [N]        N travelers come          until STATE     waits for the first one to get there
 ## soup HEAT [..]  a bowl on the counter: heat, salt, burnt          food        a bowl with an onion and a walnut
 ## thing KIND [X Z] glass, tray, plate, skewer or something real like loaf_1, on the counter       tray [N]  a cook brings N glasses over
+## serve [HEAT N]  with `orders`: everybody who waits, or N of them, gets a soup beside its slip       alone   nobody else sets off by itself
+## wish KEY KEY ...   the first child wants that, the second that (evening/kids.gd)
+## home            all of them go home now           bare            no paper beside the hand
+## all STATE [SEC] waits until every one of them is there
 ## judge FACE EATS COINS [minds]   somebody takes orders and says how the food is: judge salty half 3 (eats: spits, half, all, bounce)
 ## gifts YAW KIND ID ...   they stand in a row, each with that bundle from evening/worth.gd on its back
 ## rice [GRAMS KIND]   cooked rice on a real plate, on the counter
@@ -295,6 +299,39 @@ func _do(c: String) -> void:
 				t.carry(n, func() -> Transform3D: return Transform3D())
 				t.lean = Vector3(0.40, 0, 0)
 				t.state = "bringing"
+		"wish":
+			var e: Evening = main.kitchen.get_node("Evening")
+			var of := g.who.values().filter(func(o: Traveler) -> bool: return o is Little)
+			for i in w.size() - 1:
+				var one: Dictionary = Kids.ALL[w[i + 1]]
+				e._slip(of[i].number, one.get("say", ""), of[i].kind, e.slips[of[i].number].spot, "", one.get("draws", ""))
+				e.slips[of[i].number].want = one.want
+		"home":
+			for t: Traveler in g.who.values():
+				t.leave(Paths.way_out())
+		"bare":
+			main.kitchen.get_node("Evening").papers.hidden = true
+		"alone":
+			g.crowd.on = false
+		"all":
+			var t := 0.0
+			while not g.who.values().all(func(o: Traveler) -> bool: return o.state == w[1]) and t < (float(w[2]) if w.size() > 2 else 60.0):
+				await get_tree().process_frame
+				t += get_process_delta_time()
+			print("%5.1f s  all %s: %s" % [n / 30.0, w[1], g.who.values().map(func(o: Traveler) -> String: return o.kind + " " + o.state)])
+		"serve":
+			var e: Evening = main.kitchen.get_node("Evening")
+			var left := int(w[2]) if w.size() > 2 else 99
+			for m: int in e.slips.keys():
+				if left > 0 and g.who.has(m) and g.who[m].state == "waiting" and not e.slips[m].has("eats"):
+					print("%s asks: %s  %s" % [g.who[m].kind, e.slips[m].say, e.slips[m].get("want", {})])
+					left -= 1
+					var b := _bowl()
+					await _do("soup " + (w[1] if w.size() > 1 else "0.5"))
+					main.kitchen.items.erase(b)                          # the next one gets the next bowl
+					main.kitchen.items.append(b)
+					b.global_transform = Transform3D(Basis(), Vector3(Evening.SPOTS[e.slips[m].spot], 1.003, Evening.SERVE_Z - 0.10))
+					b.reset_physics_interpolation()
 		"orders":                                       # the real thing: slips, judging and coins of game/evening/
 			main.kitchen.get_node("Evening").on = true
 		"low":                                          # the wood in the camp fire is almost gone

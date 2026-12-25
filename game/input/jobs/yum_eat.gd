@@ -85,6 +85,8 @@ func fits(held: Item, hit: Dictionary) -> Item:
 			return null
 	elif friend or not _away(hit) or f._friend(FlatHands.TOSS):
 		return null
+	elif f.cook.kitchen.has_node("Evening") and f.cook.kitchen.get_node("Evening").goes_to(held) != Vector3.INF:      # it is for whoever wrote that slip
+		return null
 	elif f.cook.on_log.is_empty():                              # who sits down with it wants to eat, also with the pot before them
 		f._see_far(held)
 		if f.job == "throw" and f.sure:                          # right into a pot over there

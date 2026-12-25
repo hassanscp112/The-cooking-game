@@ -210,7 +210,7 @@ func _biting() -> void:
 				apart = maxf(apart, (t.global_transform * t.puppet.joint("hand_R")).distance_to(it.global_transform * (Ware.shape(it).to as Vector3)))
 				back = back or Ware.eaten(it) < last
 				last = Ware.eaten(it)
-		check(kind + ": stays in its hand", apart < 0.22, apart)
+		check(kind + ": stays in its hand", apart < 0.24, apart)      # from the wrist to the middle of it: a tall one with a big hand comes to 0.224
 		check(kind + ": only gets less", not back and last > 0.8, last)
 		check(kind + ": is gone when it is eaten", await until(func() -> bool: return k.thing(id) == null, 20.0) and not t._holding, t.state)          # some take a nap first
 		check(kind + ": and off it goes, there is nothing to bring back", await until(func() -> bool: return t.state == "leaving", 5.0), t.state)
@@ -1423,6 +1423,8 @@ func _a_family() -> void:
 ## somebody joins the cooks while a family is there
 func _a_family_and_a_friend() -> void:
 	for at in ["together", "ordering", "waiting", "eating", "resting"]:
+		for i in 3:                                                      # behind the counter: two of the table's bowls stand within a traveler's reach
+			put(bowl(i), Vector3(-0.4 + 0.4 * i, 1.003, -0.45))
 		var e := evening({face = "pleased", eats = "all", coins = 2, line = ""})
 		g.next_kind = "beekeeper"
 		g.next_kids = ["kid_bee"]
