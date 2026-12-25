@@ -235,6 +235,8 @@ func _do(c: String) -> void:
 		"swap":                                             # the other hand leads
 			f.swap = true
 			await get_tree().process_frame
+		"hands":                                            # hands NAME (left): the hand of this moment, from the cook's eyes and from both sides
+			await HandShots.take(main, out.path_join(w[1] + ".png"), ["eyes", "left", "right"], int(w.size() > 2))
 		"both":                                             # what is in the right and the left one, who leads, and what pressing would do
 			print("HANDS right %s left %s leads %s job %s over %s" % (main.kitchen.my_cook().hands.map(func(h: Hand) -> String: return h.held.kind if h.held else "-")
 				+ [["right", "left"][f.lead], f.job, f.over.kind if f.over else "-"]))
@@ -351,8 +353,6 @@ func _do(c: String) -> void:
 			main.set_process(true)
 			main.kitchen.my_cook().camera.make_current()
 			main.view.use_camera(main.kitchen.my_cook().camera)
-		"hands":                                            # hands NAME (left): the hand of this moment, from the cook's eyes and from both sides
-			await HandShots.take(main, out.path_join(w[1] + ".png"), ["eyes", "left", "right"], int(w.size() > 2))
 		"shot":
 			RenderingServer.render_loop_enabled = true
 			for i in 2:
@@ -464,6 +464,8 @@ func _do(c: String) -> void:
 			for it in main.kitchen.items:
 				if it is Mince or it is Basin:
 					print("NOTE %s %d at %s: %.0f g %s mixed %.2f worked %.2f fine %.2f high %.0f mm wide %.0f mm" % [it.kind, it.id, it.global_position.snappedf(0.001), it.mix.grams(), it.mix.parts, it.mix.mixed, it.mix.worked, it.mix.fine, it.mound.peak() * 1e3, it.mound.reach() * 1e3])
+		"live":                                             # from here on every frame is drawn, also between pictures: soup, smoke and falling leaves need that
+			RenderingServer.render_loop_enabled = true
 		"frames":                                           # frames 1, frames 0: every frame from here to there as jpg (run with --fixed-fps 24)
 			_film = w[1] == "1"
 			RenderingServer.render_loop_enabled = _film
