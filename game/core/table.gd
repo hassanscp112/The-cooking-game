@@ -1,15 +1,10 @@
 class_name Table
 extends Node3D
-## A place to work at. The cart's counter is the first one; more stand beside the cart, in SPOTS.
+## A place to work at. The cart's counter is the first one; more stand round the cart, see places.gd.
 ## A piece of the kitchen that needs room calls `kitchen.bring_table("back_right")` on every player's PC, also in a running game.
 ## Asked twice, it is still one table. Everything that lies on it is an Item like any other, so a late friend gets it anyway.
 
-## where a table may stand: middle (x, z), turned by, what works there
-const SPOTS := {
-	back_right = [Vector2(-1.40, -2.28), 0.05],              # rice and dolma. You turn round from the counter and stand at it
-	back_left = [Vector2(2.40, -2.24), -0.06],               # mortar and cold food
-	end_left = [Vector2(3.02, -0.10), PI / 2 - 0.04],        # free
-}
+const SPOTS := Places.TABLES     # where a table may stand: middle (x, z), turned by
 const HALF := Vector2(0.72, 0.36)
 const HIGH := 0.88
 
