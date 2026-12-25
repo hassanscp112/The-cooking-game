@@ -13,7 +13,7 @@ play "wait 3; join 127.0.0.1; until 2; wait .3; on onion#1 .3; click; wait .6; o
 sleep 0.5
 play "wait 30; join 127.0.0.1; until 3; soup $END; wait .3" c &
 wait
-grep -hE "SCRIPT ERROR|rpc" "$T"/?
+grep -hE -B1 "SCRIPT ERROR|rpc" "$T"/? | sort | uniq -c | sort -rn | head -12
 python3 - "$T/a" "$T/b" "$T/c" <<'P'
 import sys
 def soup(f):
@@ -35,7 +35,7 @@ print("in the big pot:", " ".join("%s %s," % x for x in big.items()))
 bowl = [k[3:] for v in a.values() if float(v.get("broth", 0)) < 1000 for k in v if k.startswith("in_")]
 print("ladled into a bowl:", bowl)
 all_in = all_in and len(bowl) > 0 and float(big.get("water", 0)) > 200
-jug = [float(x.split()[3]) for x in open(sys.argv[2]) if x.startswith("BREW") and " jug " in x][::2]
+jug = [float(x.split()[3]) for x in open(sys.argv[2]) if x.startswith("BREW") and " jug " in x]
 print("the other's jug, emptied and dipped into the big pot:", jug)
 all_in = all_in and len(jug) == 2 and jug[0] < 5 and jug[1] > 2000
 sys.exit(0 if far < 12 and all_in else "The soups are different, or something never went in.")
