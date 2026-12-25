@@ -9,7 +9,7 @@ var _fast := false
 
 func _process(dt: float) -> void:
 	super(dt)
-	if _follow and main.kitchen.my_cook():
+	if _tells and main.kitchen.my_cook():
 		var f := main.kitchen.flat
 		var now := "%s %s over %s, right %s, left %s, lead %d" % [FlatHands.WORDS[f.state], f.job, f.over, main.kitchen.my_cook().hands[0].held, main.kitchen.my_cook().hands[1].held, f.lead]
 		if now != _said:
@@ -20,7 +20,7 @@ func _process(dt: float) -> void:
 
 
 var _shooting := false
-var _follow := false             # follow: says what the hands do whenever it changes
+var _tells := false             # follow: says what the hands do whenever it changes
 var _said := ""
 
 
@@ -122,7 +122,7 @@ func _do(c: String) -> void:
 				eye.global_transform = from.interpolate_with(to, k)
 				eye.fov = lerpf(wide, float(w[8]), k)
 		"follow":
-			_follow = not _follow
+			_tells = not _tells
 		"ramen":                                            # ramen SECONDS: at that time (as in `date +%s`), all of it in one line, to compare players
 			while Time.get_unix_time_from_system() < float(w[1]):
 				await get_tree().process_frame

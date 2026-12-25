@@ -3,6 +3,7 @@
 # and a third player comes when it is done. Then the three tables have to be the same, chip for chip.
 #   tests/leaves_two.sh            (needs `godot` on the path; about 40 seconds)
 cd "$(dirname "$0")/.."
+export OLD_TABLE=1        # the places on the table of version 0.11
 T=$(mktemp -d)
 play() { timeout 70 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 clear="gone carrot#0; gone carrot#0; gone onion#0; gone onion#0; gone mushroom#0; gone mushroom#0; gone mushroom#0; gone meat#0"
