@@ -865,7 +865,7 @@ func _flying() -> void:
 		if it.shelved or it.sleeping or not it.holders.is_empty() or it.inside or it.carrier or _threw_t < 0.45 and (it == _threw or it in _with_it):
 			continue
 		var v := it.pace()
-		if Vector2(v.x, v.z).length() < 1.8:
+		if Vector2(v.x, v.z).length() < 1.8 or it.card.has("dips") and cook.kitchen.vessel_at(it.global_position, it):      # a ladle that got a knock stays in its pot
 			continue
 		var d := it.global_position - cook.head
 		if (state == FREE or one_free() and not it.card.has("two")) and it.mass < 5.0:      # nobody catches the old carp, it only hits you
