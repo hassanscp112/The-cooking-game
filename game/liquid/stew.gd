@@ -20,6 +20,16 @@ const CALM := 6.0                # a good stir lasts this long
 const BLACK := 0.5               # from here on what sits there is burnt. Until then stirring brings it back
 const FLAKES := 3500.0           # millilitres of "burnt" from a square metre of black bottom
 
+## what swims in it by the spoonful (rice, lentils, flour), see Brew.loose
+const FEW := 0.35                # so much of it for the liquid that is there, and it swims. More, and it lies in it as a heap: that is what game/grains cooks
+const FEW_RICE := 0.16           # rice is boiled in little water, that is no soup
+const DRINKS := 1.2              # it can drink a little more than it needs
+const BREAKS := 45.0             # seconds in which most of the overdone ones fall to pieces
+const JUICE := 0.4               # millilitres a gram of it gives away until it is done, see KINDS in Brew
+const WETS := 0.022              # flour: what part of it a still soup wets in a second, and what part a stirred one
+const STIRS := 1.6
+const CLUMPS := 0.17             # and what part of the rest becomes lumps in a hot one
+
 var stuck := {}                  # vessel id -> how much sits on the bottom, 0..1. It belongs to the pot: the good top can be poured away
 var _still := {}                 # vessel id -> seconds since somebody stirred
 var _told := {}                  # what the others know of `stuck`
@@ -40,9 +50,11 @@ func step(dt: float) -> void:
 			_give(o, home, all, dt)
 			if all:
 				_drink(o, home, all, dt)
+	_heaps()
 	for v in l._vessels:
 		var b: Brew = l.brews.get(v.id)
 		if b and b.amount() >= 1.0 and not v.card.has("pool"):
+			_swell(v, b, dt)
 			_fade(v, b, dt)
 			_steam(v, b, dt)
 			_stick(v, b, dt)
@@ -85,6 +97,120 @@ func _drink(o: Item, home: int, all: Morsels, dt: float) -> void:
 	var ml := all.thirst(o, dt) * (1.0 if l.brews[home].heat > 60.0 else 0.5)
 	if ml > 0.05:
 		all.soak(o, l.soak(l.kitchen.thing(home), ml))
+
+
+## A handful of rice or lentils in a pot of soup swims in it from now on. Too much of it lies there as a heap, and so does whatever swam
+func _heaps() -> void:
+	var g := Grains.at(l.kitchen)
+	if g == null:
+		return
+	for id: int in g.lots.keys():
+		var lot: Lot = g.lots[id]
+		var it := l.kitchen.thing(id)
+		if lot.empty() or it == null or not l.brews.has(id) or it.card.has("pool") or l._taker(it):
+			continue
+		var b: Brew = l.brews[id]
+		var wet := b.liquid()
+		if wet < 60.0:
+			continue
+		if swims(lot, b):
+			_take_heap(it, lot.heat, g.grab(it, lot.heap.ml * 2.0, Vector2.ZERO, 1.0))
+		elif b.loose:
+			_lay_down(it, b, g)
+
+
+static func swims(lot: Lot, b: Brew) -> bool:
+	var kind := lot.kind()
+	var share := (lot.heap.ml + b.swim_ml()) / maxf(b.liquid(), 1.0)
+	if kind in ["flour", "lump"]:
+		return share < 0.6
+	if share > (FEW_RICE if kind == "rice" else FEW):
+		return false
+	return not b.loose.is_empty() or b.heat > 60.0 or b.cloud() > 0.3      # in cold water they only soak, or get washed
+
+
+func _take_heap(it: Item, heat: float, h: Dictionary) -> void:
+	if h.is_empty():
+		return
+	var what := {}
+	var thirst := 0.0
+	for k: String in h.parts:
+		if Grain.ALL.has(k):
+			thirst += float(h.parts[k]) * float(Grain.ALL[k].drinks)
+	for k: String in h.parts:
+		var much: float = h.parts[k]
+		if k.begins_with("~"):
+			what[k] = much
+		elif Grain.ALL.has(k) and not Grain.ALL[k].has("dye"):
+			what["%" + k] = much
+			what["%" + k + ".d"] = much * float(h.done)
+			what["%" + k + ".w"] = float(h.drunk) * much * float(Grain.ALL[k].drinks) / maxf(thirst, 0.001) if thirst > 0.0 else 0.0
+		elif Brew.KINDS.has(k):
+			what[k] = much
+		elif k == "tomato_paste":
+			what.tomato = much
+	if h.oil > 0.0:
+		what.oil = h.oil
+	l.fill(it, what, heat)
+
+
+func _lay_down(it: Item, b: Brew, g: Grains) -> void:
+	var parts := {}
+	var drunk := 0.0
+	var done := 0.0
+	var all := 0.0
+	for k in b.swimmers():
+		parts[k] = b.grams_of(k)
+		drunk += b.water_in(k)
+		done += b.grams_of(k) * b.done_of(k)
+		all += b.grams_of(k)
+	var what := b.loose.duplicate()
+	b.add(what, b.heat, -1.0)
+	l._send(it.id, Liquids.GONE, what, b.heat)
+	g.give(it, Lot.handful(parts, {drunk = drunk, done = done / maxf(all, 0.001), heat = b.heat, loose = 0.3}), Vector2.ZERO, float(Grains.inside(it)[-1][0]))
+
+
+## Grains drink, get soft, colour the soup and at last fall to pieces and thicken it. Flour does that at once, but only where somebody stirs:
+## the rest of it becomes lumps
+func _swell(v: Item, b: Brew, dt: float) -> void:
+	if b.loose.is_empty():
+		return
+	var hot := Larder.boils(b.heat)
+	var f: Flow = l.flows.get(v.id)
+	var wild := f.wild if f else 0.3
+	for food in b.swimmers():
+		var g := b.grams_of(food)
+		var key := "%" + food
+		if food == "flour":
+			var off := 1.0 - exp(-dt * (WETS + STIRS * clampf(wild, 0.0, 1.0) + 2.0 / maxf(g, 1.0)))      # a pinch of it vanishes by itself
+			l.turn(v, key, "flour", g * off)
+			l.turn(v, key, "%lump", g * (1.0 - off) * (1.0 - exp(-dt * CLUMPS * maxf(hot, 0.12))))
+			continue
+		if food == "lump":
+			l.turn(v, key, "flour", g * (1.0 - exp(-dt * 0.035 * clampf(wild - 0.15, 0.0, 1.0))))
+		var thirst := g * float(Grain.line(food).drinks)
+		var line := Larder.line("flour" if food == "lump" else food)
+		var secs := maxf(float(line.secs), 5.0)
+		var had := b.water_in(food)
+		if thirst > 0.0:
+			var most := thirst * lerpf(0.25, DRINKS, hot)
+			var want := minf(most - had, thirst * dt / secs * (0.15 + 1.1 * hot))
+			if want > 0.0:
+				want -= l.turn(v, "water", key + ".w", want)
+				if want > 0.001:
+					l.turn(v, "broth", key + ".w", want)
+		if hot <= 0.0:
+			continue
+		var done := b.done_of(food)
+		var more := minf(2.0 - done, dt * hot / (secs * (1.0 if done < 1.0 else float(line.lasts))))
+		if thirst > 0.0 and done < 1.0:
+			more = minf(more, maxf(b.water_in(food) / thirst + 0.1 - done, 0.0))
+		l.turn(v, "", key + ".d", g * more)
+		if done < 1.0:
+			if Brew.KINDS.has(food):
+				l.turn(v, "water", food, g * JUICE * minf(more, 1.0 - done))
+		elif done > 1.05 and food != "lump":
+			l.turn(v, key, food if Brew.KINDS.has(food) else "mush", g * (1.0 - exp(-dt * hot / BREAKS / float(line.lasts) * 1.5)))
 
 
 func _fade(v: Item, b: Brew, dt: float) -> void:
