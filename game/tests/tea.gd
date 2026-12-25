@@ -15,7 +15,7 @@ func _ready() -> void:
 	t = k.get_node("Tea")
 	await wait(0.3)
 	var only := OS.get_cmdline_user_args()
-	for f: Callable in [_steeping, _too_strong, _on_the_kettle, _boils_over, _wet_coals, _strewing, _on_food, _the_lid, _long_pour, _sugar_melts, _the_kettle_takes_the_pot, _in_the_hand, _a_cook_drinks, _the_tray, _what_it_is, _a_guest, _back_again]:
+	for f: Callable in [_steeping, _too_strong, _on_the_kettle, _boils_over, _wet_coals, _strewing, _on_food, _the_lid, _long_pour, _sugar_melts, _the_kettle_takes_the_pot, _in_the_hand, _a_cook_drinks, _the_tray, _what_it_is, _a_guest, _back_again, _in_a_bundle]:
 		if only and String(f.get_method()) not in only:
 			continue
 		await f.call()
@@ -428,3 +428,35 @@ func _back_again() -> void:
 	k.tidy()
 	await wait(0.3)
 	check("starting over clears it all", t.sugar.is_empty() and t.steeps.is_empty() and brew(thing("kettle")).amount() > 1700.0, [t.sugar, t.steeps])
+	t._take(thing("quri").id, "tea_leaves", 6.0)
+	t._take(glass(0).id, "sugar", 6.0)
+	var kept: Dictionary = bytes_to_var(var_to_bytes(t.pack()))
+	k.tidy()
+	t.unpack(kept)
+	check("the leaves and the sugar can be kept for another evening", t.steeps.get(thing("quri").id, {}).has("tea_leaves") and t.sugar.get(glass(0).id, 0.0) > 5.0, kept)
+
+
+## it comes in a bundle on a traveler's back, and a cart can be without it
+func _in_a_bundle() -> void:
+	if not k.has_method("drop_part"):
+		return
+	fill(thing("quri"), {tea = 200.0, water = 100.0}, 95.0)
+	fill(glass(1), {tea = 60.0}, 80.0)
+	t._take(glass(1).id, "sugar", 6.0)
+	t._take(thing("quri").id, "tea_leaves", 6.0)
+	k._hold(k.me(), 0, glass(1).id, Transform3D())
+	await wait(0.4)
+	k.drop_part("Tea")
+	await wait(0.6)
+	check("it is gone, all of it", thing("quri") == null and k.get_node_or_null("Tea") == null and k.items.all(func(i: Item) -> bool: return i.id < Tea.FIRST or i.id > Tea.FIRST + 20))
+	check("also out of the hand", not held())
+	k.bring_part("Tea")
+	await wait(0.6)
+	t = k.get_node("Tea")
+	check("and there again: a full kettle, an empty pot, six glasses", brew(thing("kettle")).amount() > 1700.0 and brew(thing("quri")).amount() < 1.0 and range(6).all(func(i: int) -> bool: return glass(i) != null and brew(glass(i)).amount() < 0.5))
+	check("no sugar and no leaves of before", t.sugar.is_empty() and t.steeps.is_empty(), [t.sugar, t.steeps])
+	fill(thing("quri"), {water = 380.0}, 93.0)
+	t._take(thing("quri").id, "tea_leaves", 11.0)
+	steep(60, 93)
+	check("and it makes tea", part(thing("quri"), "tea") > 0.6, part(thing("quri"), "tea"))
+	check("each glass is looked after once", t.glasses.size() == 6, t.glasses.size())
