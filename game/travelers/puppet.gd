@@ -10,7 +10,8 @@ extends RefCounted
 const SIDES := ["R", "L"]
 const SIGN: Array[float] = [1.0, -1.0]
 const BENDS := 1.45                      # so far a wrist bends, radians
-const FINGERS := 0.10                    # from the wrist to where they hold something, metres
+const FINGERS := 0.10                    # from the wrist to where they hold something, metres,
+const KNUCKLES := 0.102                  # and to the last joint, in a grown-up's hand
 
 var bones: Skeleton3D
 var at := {}                          # name -> number
@@ -19,6 +20,7 @@ var rest := PackedVector3Array()      # where each joint is at rest
 var place := PackedVector3Array()     # where it is now
 var turn: Array[Basis] = []           # and how far it is turned from its rest
 var fingers := [[], []]
+var small := 1.0                      # its hands against a grown-up's: a child's are smaller
 
 # what the movement sets, every frame
 var hips := Transform3D()
@@ -51,6 +53,11 @@ func _init(skeleton: Skeleton3D) -> void:
 		for s in 2:
 			if (n.begins_with("finger_") or n.begins_with("thumb_")) and n.ends_with("_" + SIDES[s]):
 				fingers[s].append(i)
+	var far := 0.0
+	for f: int in fingers[0]:
+		far = maxf(far, rest[f].distance_to(rest[at.hand_R]))
+	if far > 0.0 and far < KNUCKLES * 0.85:
+		small = far / KNUCKLES
 	place = rest.duplicate()
 	hips.origin = rest[at.hips]
 	neck = Basis()
@@ -117,7 +124,7 @@ func bent(s: int) -> float:
 
 ## where its fingers hold something: right now, or with the wrist at `h`
 func tips(s: int, h := Transform3D(turn[_side[s].hand], place[_side[s].hand])) -> Vector3:
-	return h * ((_side[s].along as Vector3) * FINGERS)
+	return h * ((_side[s].along as Vector3) * FINGERS * small)
 
 
 ## which way a wrist has to be turned so that its fingers point along `along` and its palm looks to `palm`
@@ -187,11 +194,11 @@ func _arm(d: Dictionary, h: Transform3D, hint: Vector3) -> Basis:
 		var about := a.cross(f)
 		if about.length_squared() < 1e-4:
 			about = h.basis * (d.curl as Vector3)
-		var tips := h.origin + a * FINGERS
+		var tips := h.origin + a * FINGERS * small
 		h.basis = Basis(about.normalized(), over) * h.basis
 		if i == 5:                                                 # it can't be had without moving the fingertips
 			break
-		h.origin = tips - h.basis * (d.along as Vector3) * FINGERS
+		h.origin = tips - h.basis * (d.along as Vector3) * FINGERS * small
 		_reach(d.reach, h.origin, hint)
 	return h.basis
 

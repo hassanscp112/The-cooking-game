@@ -5,7 +5,7 @@ var title := "Noodles"
 var node := "res://noodles/noodles.gd"
 ## a traveler brings the two bowls and the sticks, and these are the wishes: see evening/README.md
 var makes := ["noodles"]
-var gift := {id = "ramen", price = 65, look = "Crate", say = "Two big bowls and long sticks. I drank out of my hood until now.", stands = Vector3(1.555, 1.0, 0.30), makes = ["noodles"], after = "flour"}
+var gift := {id = "ramen", price = 160, look = "Crate", say = "Two big bowls and long sticks. I drank out of my hood until now.", stands = Vector3(1.555, 1.0, 0.30), makes = ["noodles"], after = "flour"}
 var dishes := {noodles = {wishes = {
 	ramen_egg = {say = "Long noodles, and half an egg on top. Or both halves.", want = {what = ["noodles"], has = ["egg"]}, foods = ["egg"]},
 	ramen_meat = {say = "Noodles under a warm blanket of meat.", want = {what = ["noodles"], has = ["meat"]}, foods = ["meat"], from = 2},

@@ -164,7 +164,8 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 0.36 to 0.44 | -0.70 to -0.63 | the long sticks for noodles, beside the ladle |
 | -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
 | 1.26 at the start | -0.03 | the kitten. It has no place of its own: it sits wherever it is free, hides nothing and makes room, so don't plan round it |
-| -0.85 to 0.80 | 0.38 to 0.72 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their slips and coins |
+| -0.89 to 0.88 | 0.66 to 0.74 | the wooden rail for up to ten slips, `Evening.SPOTS`. Nothing tall right behind it, or nobody can read them. `kitchen.strips`: hands put nothing down there |
+| -0.85 to 0.80 | 0.38 to 0.64 | keep it free: here the travelers take their bowls, put the empty ones back and lay down their coins |
 
 ### Who stands where round the cart
 All of it is in `core/places.gd`: four tables, everything on the ground, everything round the fire. Use `Places.at("oven")` and `kitchen.bring_table("end_left")`, never numbers of your own, so that one line moves a station. `tests/places.tscn` measures the ways between them: from every place at the counter a straight line ends where you work, a friend passes behind whoever works, everybody gets everywhere, nothing hides the fire and the travelers from the counter. Hassan's words: "properly place them around the cart", and after playing 0.11: "The cart place is too crowded, i need space to move and traverse between the cooking stations, also make them intuitive, i dont want to leave the cart and go to another station then i have to go around". Of three plans Hassan picked "Same idea, even more space".

@@ -58,6 +58,7 @@ const PARTS := {"Tripod": "res://tripod/tripod.gd", "Liquids": "res://liquid/liq
 var parts: Array[Node] = []
 var shades := Shades.new()
 var blocks: Array[Vector3] = []                      # round places nobody walks through: x, z, radius
+var strips: Array[Rect2] = []                             # x and z, on a table: hands put nothing down here (the rail with the slips)
 
 
 func _ready() -> void:
@@ -172,6 +173,16 @@ func home_for(it: Item, hit: Dictionary) -> Variant:
 			if at != null:
 				return at
 	return null
+
+
+## You point at something out of reach that says where on the table this goes: a bowl of soup and a slip in the rail. INF: nowhere
+func goes_to(it: Item) -> Vector3:
+	for p in parts:
+		if p.has_method("goes_to"):
+			var at: Vector3 = p.goes_to(it)
+			if at != Vector3.INF:
+				return at
+	return Vector3.INF
 
 
 func _lay_table() -> void:

@@ -12,6 +12,7 @@ const MOST := 4
 const HANDFULS := 6                        # after the first one
 const FROM_EDGE := 0.33                    # the middle of whoever kneels there, from the edge of the table
 const APART := 0.50
+const CLOSER := 0.12                       # a child stands so much nearer, on its own two feet
 const SHORT := 0.44                        # arms, metres
 const LOW := 0.80                          # a table lower than that is knelt at
 const ALONE := 2.5                         # so long nobody's hand has been near it: the cook has finished with it, seconds
@@ -259,7 +260,7 @@ static func _top(t: Traveler) -> float:
 ## the right hand over the food, fingertips on it. `up`: so much higher, and nearer to itself
 static func _at(t: Traveler, there: Vector3, up: float) -> Transform3D:
 	var p := t.global_transform.affine_inverse() * there
-	return t.grip(0, p + Vector3(0.030, 0.085 + up, 0.060 + up), Vector3(-0.22, -0.95, -0.42), Vector3(-0.35, -0.30, 1.0))
+	return t.grip(0, p + Vector3(0.030, 0.085, 0.060) * t.puppet.small + Vector3(0, up, up), Vector3(-0.22, -0.95, -0.42), Vector3(-0.35, -0.30, 1.0))
 
 
 ## between two handfuls: the left hand on the edge of the table, the right one on its thigh, or on the edge too if it stands
@@ -269,4 +270,4 @@ static func rests(t: Traveler, s: int) -> Transform3D:
 	if s == 0 and t.feast.low:
 		return t.on_thigh(0)
 	var k: float = Puppet.SIGN[s]
-	return t.grip(s, Vector3(k * 0.20, _top(t) + 0.030, -t.feast.edge + 0.055), Vector3(-k * 0.30, -0.10, -1.0), Vector3(-k * 0.1, -1.0, 0.1))
+	return t.grip(s, Vector3(k * 0.20 * t.puppet.small, _top(t) + 0.030 * t.puppet.small, -t.feast.edge + 0.055 * t.puppet.small), Vector3(-k * 0.30, -0.10, -1.0), Vector3(-k * 0.1, -1.0, 0.1))

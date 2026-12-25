@@ -22,6 +22,7 @@ var evening: Evening
 var everything := true                                       # a cart to try things out: every way of cooking is there from the start
 var owned: Array[String] = []
 var slots := [{}, {}]                                        # {id, paid, how: comes, waits, loose; by: whose note it is}
+var back := 0                                                # coins that lay on something nobody brings any more: they belong in the jar
 var _shown := [{}, {}]                                       # what one sees of it: {node, rope, post, img, tex, bowl, body, block}
 var _flag: Node3D
 var _wave := 0.0
@@ -44,6 +45,8 @@ static func shapes() -> Dictionary:
 
 ## can it come at all in this version of the game?
 static func there(g: Dictionary) -> bool:
+	if g.has("gone"):
+		return false
 	for p: String in g.get("parts", []):
 		if not Plugs.all().any(func(q: RefCounted) -> bool: return str(q.get("title")) == p and q.get("node") and ResourceLoader.exists(q.node)):
 			return false
@@ -99,8 +102,6 @@ func place(id: String) -> Transform3D:
 			return on.call(0.46, Kitchen.TOP, -0.30)
 		"bowls":
 			return on.call(1.255, Kitchen.TOP, 0.17)
-		"board":
-			return on.call(0.05, Kitchen.TOP, 0.24)
 		"lanterns", "cloth":
 			return on.call(0.0, Kitchen.TOP, 0.50)
 		"mortar":
@@ -571,6 +572,8 @@ func _set_up(i: int, at: Transform3D, ids: PackedInt32Array) -> void:
 
 ## what it is, from now on part of the cart
 func give(g: Dictionary, ids: PackedInt32Array) -> void:
+	if g.has("gone"):
+		return
 	for p: String in g.get("parts", []):
 		kitchen.bring_part(p)
 	if g.has("foods") and kitchen.host() and kitchen.has_node("Pantry"):
@@ -683,7 +686,10 @@ func keep(coming := false) -> Dictionary:
 
 
 func _put_back(list: Array) -> void:
+	back = 0
 	for i in mini(list.size(), slots.size()):
+		if list[i] and Worth.gift(list[i][0]).has("gone"):
+			back += int(list[i][1])
 		if list[i].is_empty() or Worth.gift(list[i][0]).is_empty() or not there(Worth.gift(list[i][0])):
 			continue
 		slots[i] = {id = list[i][0], paid = list[i][1], how = list[i][2], by = list[i][3], late = 0.0}

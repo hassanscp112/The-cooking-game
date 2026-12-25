@@ -74,6 +74,7 @@ func _ready() -> void:
 	for i in 20:
 		await get_tree().process_frame
 	RenderingServer.render_loop_enabled = OS.has_feature("movie")
+	g.next_kids = []
 	running = true
 	if a.size() > 3:
 		await _do(a[3])
@@ -109,6 +110,40 @@ func _do(c: String) -> void:
 				await get_tree().create_timer(1.7).timeout
 		"who":                                          # who NAME: the next ones are of this kind (see figure.gd); alone: whoever
 			g.next_kind = w[1] if w.size() > 1 else ""
+		"kids":                                         # kids KIND ...: the next one brings these children along; alone: nobody
+			g.next_kids = Array(w.slice(1))
+		"family":                                       # family sits / orders: the next ones, all on the log, or two steps from the counter
+			var k := g.call_one()
+			await get_tree().process_frame
+			for t: Traveler in g.family(g.who[k]):
+				t.new_run()
+				if w[1] == "sits":
+					t.laid = true
+					t.skip_to(t.spot, t.yaw, true, "")
+					t.wait_here()
+				else:
+					t.stand_at(Vector3(0.6 - 0.5 * float(t is Little), 0, 3.2), 0.0)
+					g._arrive(t.number, [])
+		"child":                                        # child KIND: the first child fetches that from the counter (a bowl, a glass, loaf_1)
+			for t: Traveler in g.who.values():
+				if t is Little:
+					var it := _bowl() if w.size() < 2 or w[1] == "bowl" else main.kitchen.items.filter(func(o: Item) -> bool: return o.kind == w[1])[0] as Item
+					g._meals[t.number] = {bowl = it.id}
+					g._all(g._fetch, [t.number, it.id])
+					break
+		"full":                                         # full N: so many sit there already, whoever they are
+			for i in int(w[1]):
+				var k := g.call_one()
+				await get_tree().process_frame
+				if k > 0:
+					var t: Traveler = g.who[k]
+					t.new_run()
+					t.laid = true
+					t.skip_to(t.spot, t.yaw, true, "")
+					t.wait_here()
+		"waited":                                       # waited SECONDS: all of them, so long already
+			for t: Traveler in g.who.values():
+				t.waited = float(w[1])
 		"visor":                                        # the first one's loose visor falls
 			first()._visor_falls(first().new_run())
 		"quiet":                                        # without fire and wind, to hear the rest
@@ -139,7 +174,7 @@ func _do(c: String) -> void:
 			for i in w.size() - 5:
 				var k := g._next
 				g._next += 1
-				g._all(g._come, [k, i % g.seats.size(), w[i + 5]])
+				g._all(g._come, [k, i % g.seats.size(), w[i + 5], ""])
 				await get_tree().process_frame
 				var t: Traveler = g.who[k]
 				t.new_run()
@@ -317,6 +352,19 @@ func _do(c: String) -> void:
 			await get_tree().create_timer(0.3).timeout
 		"shot":
 			_keep("%s/%s.png" % [out, w[1]])
+		"draws":                                        # draws WORD: what the graphics card has to do for this picture
+			RenderingServer.render_loop_enabled = true
+			await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			var of := func(kind: int, info: int) -> int: return RenderingServer.viewport_get_render_info(main.view.view.get_viewport_rid(), kind, info)
+			var shade := RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW
+			var many := RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME
+			var tris := RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME
+			print("DRAWS %s: %d travelers, %d draws, %d triangles, for the shades %d and %d" % [w[1] if w.size() > 1 else "", g.who.size(), of.call(0, many), of.call(0, tris), of.call(shade, many), of.call(shade, tris)])
+		"lod":                                          # lod X: how soon the figures get simpler; 1 is the usual
+			for t: Traveler in g.who.values():
+				for m: MeshInstance3D in t.puppet.bones.find_children("*", "MeshInstance3D", true, false):
+					m.lod_bias = float(w[1])
 		"cost":
 			var from := Time.get_ticks_usec()
 			for i in 200:
@@ -403,7 +451,7 @@ var _with_high := 1.0
 
 func _process(_dt: float) -> void:
 	if _with and first():
-		var p := first().spot
+		var p := first().spot + Vector3(0, first().global_position.y, 0)
 		main.title_cam.look_at_from_position(p + _with, p + Vector3(0, _with_high, 0))
 	if not running:
 		return

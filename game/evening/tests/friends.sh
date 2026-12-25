@@ -8,7 +8,7 @@ T=$(mktemp -d)
 play() { mkdir -p "$T/$1"; timeout 100 godot --headless --max-fps 60 res://evening/tests/friends_play.tscn -- "$T/$1" "$2" > "$T/$1.log" 2>&1; }
 play a "cart save; fast 3; start; calm; until 2; coins 12; guest wanderer sack_1; guest lantern; need sits 2; serve 2; need owned sack_1; need cooks 4; need pages 1; back nest; child kid_spoon us; need morning; wait 6; eve end; wait 9" &
 play b "cart save; fast 3; wait 3; join 127.0.0.1; until 2; need waits 0; go -.97 1.5; aim jar .3; click; wait .9; go -2.75 5.9; aim bundle 0; down; wait 3; up; need paid 0; flag paid; empty; need heap; go -.1 1.45; need cooks 4; wait 2; aim heap; click; need jar 13; need morning; wait 6; eve end" &
-play c "cart save; fast 3; after paid; join 127.0.0.1; until 3; need paid 0; go -3.9 5.9; wait .5; aim bundle 0; click; need loose 0; wait 1.5; aim thing 0; click; wait 1; go -2.45 -.3; aim flag 0; click; need owned sack_1; flag owned; need morning; wait 6; eve end" &
+play c "cart save; fast 3; after paid; join 127.0.0.1; until 3; need paid 0; go -3.9 5.9; wait .5; aim bundle 0; click; need loose 0; wait 1.5; aim thing 0; click; wait 1; go -3.80 -.34; wait .3; aim flag 0; click; need owned sack_1; flag owned; need morning; wait 6; eve end" &
 play d "cart save; fast 3; after owned; join 127.0.0.1; until 4; need heap; go .3 1.45; wait 2; aim heap; click; need jar 13; need pages 1; need asked; rename Old Boot Soup; go .78 1.5; wait 1; aim lamp 2; down; wait 4; up; need dark; need morning; wait 6; eve end" &
 wait
 grep -hE "SCRIPT ERROR|NEVER SEEN|rpc|at: .*(evening|travelers)" "$T"/*.log | sort | uniq -c | head -20

@@ -165,6 +165,11 @@ func one_free() -> bool:
 	return hand().held != null and other().held == null
 
 
+## where what this hand holds comes to stand when you press, or in a moment; INF: nowhere
+func puts_at() -> Vector3:
+	return _place.origin if state == PUTTING else _spot if job == "put" else Vector3.INF
+
+
 ## a job runs: the view stands still and your movement goes into the hand
 func working() -> bool:
 	return state == POUR or state == STIR or state == WORK
@@ -606,6 +611,11 @@ func _see() -> void:
 			job = "shove"
 		return
 	if _hit.is_empty() or not _near(_hit.position):
+		var there: Vector3 = cook.kitchen.goes_to(held)
+		if there != Vector3.INF and _near(there):
+			_spot = there
+			job = "put"
+			return
 		_see_far(held)
 		return
 	var p: Vector3 = _hit.position
@@ -643,7 +653,7 @@ func _see_vessel(held: Item, it: Item, p: Vector3) -> bool:
 		v = it if it.is_vessel() else cook.kitchen.vessel_at(p, held)
 	if v == null or v == held or v == hand().held or v == other().held:
 		return false
-	if Hollow.of(v) == null and _pair():                      # nobody pours tea over the bread with a glass in the other hand
+	if Hollow.of(v) == null and (_pair() or (cook.kitchen.get_node("Liquids") as Liquids).pours(held)):      # nobody pours tea or soup over the bread
 		return false
 	var wide := v.round_part()
 	if held.card.get("covers", "") == v.kind or v.card.get("lid", "") == held.kind:      # a teapot goes onto its kettle, even full
@@ -1577,7 +1587,8 @@ func _on_table(on: Table, want: Vector3, any_way := false) -> void:
 	for turn: float in ([0.0, 0.45, -0.45, 0.9, -0.9, 1.4] if it.kind == "ladle" or it.card.has("spout") or it.card.get("turns", false) or it.card.get("any_way", false) else [PI / 2, 0.8, -0.8] if any_way else [0.0]):
 		var b := Basis(Vector3.UP, turn) * _turned(_spot, true)
 		ways.append([b, -_reaches(b, Vector3.DOWN), low + Vector2(_reaches(b, -way.x), _reaches(b, -way.z)),      # all of it on the table
-			high - Vector2(_reaches(b, way.x), _reaches(b, way.z))])
+			high - Vector2(_reaches(b, way.x), _reaches(b, way.z)),
+			Rect2(-_reaches(b, Vector3.LEFT), -_reaches(b, Vector3.FORWARD), 0, 0).expand(Vector2(_reaches(b, Vector3.RIGHT), _reaches(b, Vector3.BACK)))])
 	for k in 150:
 		var a := k * 2.39996
 		var r := 0.042 * sqrt(k)
@@ -1590,7 +1601,7 @@ func _on_table(on: Table, want: Vector3, any_way := false) -> void:
 				continue
 			var place := on.out(s)
 			var p := Vector3(place.x, 0, place.y)
-			if not _near(p):
+			if not _near(p) or cook.kitchen.strips.any(func(r2: Rect2) -> bool: return r2.intersects(Rect2(w[4].position + place, w[4].size))):
 				continue
 			var ray := PhysicsRayQueryParameters3D.create(Vector3(p.x, on.top + 0.32 + on.tall, p.z), Vector3(p.x, on.top - 0.05, p.z), 1 | Item.LAYER, own)
 			var there := space.intersect_ray(ray)
