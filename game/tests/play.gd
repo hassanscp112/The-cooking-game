@@ -488,6 +488,7 @@ func _do(c: String) -> void:
 				"wrap": b.wrap(float(w[3]), float(w[4]), float(w[5]), float(w[6]))
 				"flat": b.flat()
 				"hang": _hang_up(b)
+				"fill": b.put_in({place = Vector3(float(w[3]), 0.0, float(w[4])), length = float(w[5]), width = float(w[6]), thick = float(w[7]), turn = 0.0, grams = 90.0, bites = [], own = PackedByteArray(), by = "play"})
 				"marks":                                         # does the bread know where the picture has its points?
 					for i in 9:
 						for j in 9:

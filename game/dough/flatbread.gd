@@ -130,6 +130,27 @@ func take_in(entry: Dictionary) -> void:
 	filled.emit()
 
 
+## how large all of it is together, for wrap(): length, width, thickness
+func full() -> Vector3:
+	var from := INF
+	var to := -INF
+	var much := 0.0
+	for e in filling:
+		var at: Vector3 = e.get("place", Vector3.ZERO)
+		var l := float(e.get("length", 0.10))
+		var w := float(e.get("width", 0.03))
+		var turn := float(e.get("turn", 0.0))
+		var half := 0.5 * (absf(cos(turn)) * l + absf(sin(turn)) * w)
+		from = minf(from, at.z - half)
+		to = maxf(to, at.z + half)
+		much += l * w * float(e.get("thick", 0.02))
+	if from > to:
+		return Vector3(0.12, 0.02, 0.014)
+	var long := clampf(maxf(absf(from), absf(to)) * 2.0, 0.08, 0.30)
+	var thick := clampf(sqrt(much / maxf(to - from, 0.03) * 0.75), 0.018, 0.050)
+	return Vector3(long, clampf(much / maxf(to - from, 0.03) / thick, 0.026, 0.075), thick)
+
+
 func empty_it() -> void:
 	filling.clear()
 	filled.emit()
