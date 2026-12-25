@@ -4,6 +4,7 @@ render_mode diffuse_lambert, specular_schlick_ggx, cull_back;
 
 uniform sampler2D paint : source_color, filter_nearest_mipmap, repeat_disable;
 uniform float fat = 0.7;                 // how much of it lies in there, 0 dry
+uniform float shine = 1.0;               // how much of a mirror that fat is: on a wide flat plate a lamp would lie in it like a moon
 uniform vec2 edge = vec2(0.105, 0.128);   // the fat ends here, metres from the middle
 uniform vec3 warmth = vec3(0.16, 0.135, 0.125);
 uniform vec4 crusts[8];                  // what stuck to it: x, z, how wide, how black
@@ -32,8 +33,8 @@ void fragment() {
 	film *= 1.0 - stuck * 0.7;
 	c = mix(c, mix(vec3(0.20, 0.075, 0.020), vec3(0.008, 0.006, 0.005), smoothstep(0.35, 0.95, black)), stuck);
 	ALBEDO = mix(c, c * 0.72 + vec3(0.020, 0.012, 0.003), film);
-	ROUGHNESS = mix(mix(0.62, 0.85, wood), 0.28, film);
+	ROUGHNESS = mix(mix(0.62, 0.85, wood), mix(0.55, 0.28, shine), film);
 	METALLIC = 0.0;
-	SPECULAR = mix(mix(0.22, 0.1, wood), 0.36, film);
+	SPECULAR = mix(mix(0.22, 0.1, wood), mix(0.24, 0.36, shine), film);
 	IRRADIANCE = vec4(warmth, 1.0);
 }

@@ -16,7 +16,7 @@ func help() -> Item:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if held == null or hit.is_empty() or hit.collider is Item or hit.normal.y < 0.6 or hit.position.y > 0.4:
+	if held == null or hit.is_empty() or hit.collider is Item or hit.normal.y < 0.6 or hit.position.y > 0.4 or f.cook.on_log:      # on a log one drinks it, see yum_eat.gd
 		return null
 	var l := f.cook.kitchen.get_node_or_null("Liquids") as Liquids
 	if l == null or not l.brews.has(held.id) or not l.pours(held) and l.brews[held.id].pieces() == 0 and l.bits.of_things(held.id).is_empty():
@@ -44,9 +44,12 @@ func work_at() -> Vector3:
 	return _spot + Vector3.UP * 0.30 + f.cook.facing() * Vector3(0.0 if two else -0.12, 0, 0)
 
 
-## the bucket belongs on the ground: a short click puts it down, full as it is
+## a short click puts it down there, full as it is
 func end(moved: float, seconds: float) -> void:
-	if not f.hand().held is Bucket or seconds > 0.25 or moved > 0.05:
+	if seconds > 0.25 or moved > 0.05:
+		return
+	if not f.hand().held is Bucket:
+		f.lay_at = _spot
 		return
 	for j in f.jobs:
 		if j.title() == "put":

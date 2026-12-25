@@ -58,6 +58,7 @@ const PARTS := {"Tripod": "res://tripod/tripod.gd", "Liquids": "res://liquid/liq
 var parts: Array[Node] = []
 var shades := Shades.new()
 var blocks: Array[Vector3] = []                      # round places nobody walks through: x, z, radius
+var strips: Array[Rect2] = []                             # x and z, on a table: hands put nothing down here (the rail with the slips)
 
 
 func _ready() -> void:
@@ -174,17 +175,27 @@ func home_for(it: Item, hit: Dictionary) -> Variant:
 	return null
 
 
+## You point at something out of reach that says where on the table this goes: a bowl of soup and a slip in the rail. INF: nowhere
+func goes_to(it: Item) -> Vector3:
+	for p in parts:
+		if p.has_method("goes_to"):
+			var at: Vector3 = p.goes_to(it)
+			if at != Vector3.INF:
+				return at
+	return Vector3.INF
+
+
 func _lay_table() -> void:
 	var t := func(px: float, pz: float, turn := 0.0, py := 0.0) -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
 	var at := func(what: String, up := 0.0) -> Transform3D: return Places.on_counter(what, 0.002 + up)
-	var bread: Vector3 = Places.COUNTER.basket
-	var nuts: Vector3 = Places.COUNTER.walnuts
+	var bread: Vector3 = Places.spot("basket")
+	var nuts: Vector3 = Places.spot("walnuts")
 	# only things you can already do something with: the rest of the kitchen comes with its own step. The second pot and board: counter/
 	var plan := [
 		["board", at.call("board")],
 		["pot", at.call("pot", Embers.TALL)], ["jug", at.call("jug")], ["jug", at.call("jug_2")], ["lid", at.call("lid")],
-		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.40, TOP + 0.052, -0.64))],      # hangs at the tripod
+		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(Places.spot("ladle").x, TOP + 0.052, Places.spot("ladle").y))],      # hangs at the tripod
 		["bowl", at.call("walnuts")], ["bowl", at.call("bowl_4")],
 		["basket", at.call("basket")], ["loaf_1", t.call(bread.x - 0.08, bread.y - 0.02, 20, 0.02)], ["loaf_2", t.call(bread.x + 0.10, bread.y + 0.02, 80, 0.02)],
 		["knife", ToolRest.home("knife")],
@@ -253,7 +264,7 @@ func _vanish(id: int, down: bool) -> void:
 func add_item(it: Item) -> void:
 	add_child(it)
 	items.append(it)
-	_lists.clear()
+	_changed()
 	by_id[it.id] = it
 	_still[it.id] = false
 	if not it.mine():                                        # made by the host while we watch: ours must not fall by itself, or it comes to lie elsewhere
@@ -272,7 +283,7 @@ func remove_item(id: int) -> void:
 	if it.inside:
 		it.inside.cargo.erase(it)
 	items.erase(it)
-	_lists.clear()
+	_changed()
 	by_id.erase(id)
 	_still.erase(id)
 	shades.forget(id)
@@ -298,14 +309,52 @@ func every(made_by: Script) -> Array:
 	return _lists[made_by]
 
 
-## what the physics moves here: nobody holds it, and it lies in no crate. Gathered once in every step of the physics
+## all things whose card says this about them: having("covers") are the lids
+func having(word: String) -> Array:
+	if not _said.has(word):
+		_said[word] = items.filter(func(it: Item) -> bool: return it.card.has(word))
+	return _said[word]
+
+
+func _changed() -> void:
+	_lists.clear()
+	_said.clear()
+	_loose_at = -1
+
+
+## what the physics moves here: nobody holds it, and it lies in no crate. Gathered again when something was let go or taken (Item.settle),
+## and a few times a second in any case, so look at the thing itself before you do something with it
 func free_ones() -> Array[Item]:
 	var now := Engine.get_physics_frames()
-	if now != _loose_at or _loose_n != items.size():
+	if _loose_at < 0 or now - _loose_at > 5:
 		_loose_at = now
-		_loose_n = items.size()
-		_loose = items.filter(func(it: Item) -> bool: return not it.freeze and not it.inside)
+		_loose = []
+		for it in items:
+			if not it.freeze and not it.inside:
+				_loose.append(it)
 	return _loose
+
+
+## and those of them that move just now: what falls, rolls or flies
+func moving_ones() -> Array[Item]:
+	var now := Engine.get_physics_frames()
+	if _loose_at < 0 or now != _moving_at:
+		_moving_at = now
+		_moving = []
+		for it in free_ones():
+			if not it.sleeping:
+				_moving.append(it)
+	return _moving
+
+
+## what anybody has in their hands, each thing once
+func in_hands() -> Array[Item]:
+	var out: Array[Item] = []
+	for c: Cook in cooks.values():
+		for h in c.hands:
+			if h.held and h.held not in out:
+				out.append(h.held)
+	return out
 
 
 ## the parts of the kitchen that can do this, by the name of what they are asked
@@ -319,9 +368,11 @@ func who(can: StringName) -> Array:
 
 
 var _lists := {}
+var _said := {}
 var _loose: Array[Item] = []
 var _loose_at := -1
-var _loose_n := -1
+var _moving: Array[Item] = []
+var _moving_at := -1
 var _who := {}
 var _askers := 0
 
@@ -417,7 +468,7 @@ func take_table(spot: String) -> void:
 
 ## at the table or beside a pot, where one stops and works
 func by_work(p: Vector2, near: float) -> bool:
-	return table_gap(p) < near or blocks.any(func(b: Vector3) -> bool: return p.distance_to(Vector2(b.x, b.y)) < b.z + near)
+	return table_gap(p) < near or blocks.any(func(b: Vector3) -> bool: return p.distance_to(Vector2(b.x, b.y)) < b.z + near - 0.12)      # they are bigger than what stands there, see pantry.gd
 
 
 ## what feet stand on: the ground, or a log if they are up there already
@@ -425,12 +476,22 @@ func floor_at(p: Vector2, feet: float) -> float:
 	return maxf(Clearing.bed(p), Clearing.log_top(p, feet))
 
 
+## the same for a cook on foot: through water, no deeper than the waist, and over anything low, with a soft way up instead of a step
+func ground_for(p: Vector2, feet: float) -> float:
+	return Clearing.ground_for(p, feet)
+
+
+## where a cook on foot ends up who wants to go there: through any water, over logs, stones and stumps. Hassan: "i should walk over anything"
+func way_for(from: Vector2, to: Vector2, feet: float) -> Vector2:
+	return room_for(from, to, feet, true)
+
+
 ## where a cook ends up who wants to go there. `feet`: how high they are
-func room_for(_from: Vector2, to: Vector2, feet := -INF) -> Vector2:
+func room_for(_from: Vector2, to: Vector2, feet := -INF, afoot := false) -> Vector2:
 	var q := to
 	for t in tables:                                   # keep out of the cart, slide along it
 		q = t.room_for(q, 0.30)
-	q = Clearing.room_for(q, feet)
+	q = Clearing.room_for(q, feet, afoot)
 	for b in blocks:
 		var d := q - Vector2(b.x, b.y)
 		if d.length() < b.z:
@@ -496,8 +557,8 @@ func _process(dt: float) -> void:
 	if flat and my_cook():
 		flat.view_size = view.view.size
 		flat.frame(dt)
-	for it in items:
-		if it.holders and it.mine():
+	for it in in_hands():
+		if it.mine():
 			it.follow(dt)
 	for c in cooks.values():
 		c.after(dt)
@@ -782,7 +843,7 @@ func _tell_hands() -> void:
 	for h in c.hands:
 		_put_place(b, h.aim)
 		b.put_u8(int(clampf(h.squeeze, 0, 1) * 15) | int(clampf(h.push, 0, 1) * 15) << 4)
-		b.put_u8(Hand.MOODS.find(h.mood))
+		b.put_u8(Hand.MOODS.find("busy" if flat and flat.busy(h) else h.mood))
 	_hear_hands.rpc(b.data_array)
 
 
@@ -1017,8 +1078,12 @@ func toss(h: Hand, v: Vector3, spin: Vector3) -> void:
 	var it := h.held
 	if it == null:
 		return
+	var with := it.cargo.duplicate() + it.train.duplicate()
 	release(h)
 	it.fly(v, spin)
+	for o: Item in with:                                       # what lay on it flies too, each piece its own way
+		if is_instance_valid(o) and o.mine() and o.holders.is_empty() and o.inside == null:
+			o.fly(v * randf_range(0.80, 1.02) + Vector3(randf_range(-0.4, 0.4), randf_range(0.0, 0.5), randf_range(-0.4, 0.4)), Vector3(randf_range(-9, 9), 0, randf_range(-9, 9)))
 	Sfx.play("grab", it.global_position, 0.7, 0.8)
 
 

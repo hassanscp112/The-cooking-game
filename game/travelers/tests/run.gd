@@ -14,6 +14,10 @@ var bad := 0
 var good := 0
 
 
+func _enter_tree() -> void:
+	OnTable.before()                                         # these checks were written for the cart's table as it was
+
+
 func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
@@ -27,6 +31,7 @@ func _ready() -> void:
 		k.add_child(g)
 		k.parts.append(g)
 	g.coming = false
+	g.next_kids = []                                           # and nobody brings a child unless a check wants one
 	var only := OS.get_cmdline_user_args()
 	if only != PackedStringArray(["_real_soup"]):             # that one needs the real thing, all others a dish they can make up
 		var real := k.get_node_or_null("Liquids")
@@ -41,7 +46,7 @@ func _ready() -> void:
 		k.parts.erase(real_evening)
 		real_evening.name = "Real_Evening"
 		real_evening.free()
-	var all := [_same_words, _a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _long_pieces, _of_another_part, _together, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _behind, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
+	var all := [_same_words, _a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _long_pieces, _of_another_part, _together, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _a_family, _a_family_and_a_friend, _the_crowd, _seat_not_free_yet, _behind, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
 	if only == PackedStringArray(["_real_soup"]):
 		all = [_real_soup]
 	for t: Callable in all:
@@ -205,7 +210,7 @@ func _biting() -> void:
 				apart = maxf(apart, (t.global_transform * t.puppet.joint("hand_R")).distance_to(it.global_transform * (Ware.shape(it).to as Vector3)))
 				back = back or Ware.eaten(it) < last
 				last = Ware.eaten(it)
-		check(kind + ": stays in its hand", apart < 0.22, apart)
+		check(kind + ": stays in its hand", apart < 0.24, apart)      # from the wrist to the middle of it: a tall one with a big hand comes to 0.224
 		check(kind + ": only gets less", not back and last > 0.8, last)
 		check(kind + ": is gone when it is eaten", await until(func() -> bool: return k.thing(id) == null, 20.0) and not t._holding, t.state)          # some take a nap first
 		check(kind + ": and off it goes, there is nothing to bring back", await until(func() -> bool: return t.state == "leaving", 5.0), t.state)
@@ -1373,6 +1378,154 @@ func _late_friend() -> void:
 	var road := Paths.way_in()
 	var half: Vector3 = road[2].lerp(road[3], 0.5)
 	check("on the road it follows the road", Paths.rest_of_way_in(half) == road.slice(3) and Paths.rest_of_way_in(road[-1]).is_empty() and Paths.rest_of_way_in(Vector3(0, 0, 1.1)).is_empty(), Paths.rest_of_way_in(half))
+
+
+## a parent and two children: hand in hand down the road, each with its own slip and meal, and home together
+func _a_family() -> void:
+	var e := evening({face = "pleased", eats = "all", coins = 2, line = ""})
+	g.next_kind = "wanderer"
+	g.next_kids = ["kid_spoon", "kid_egg"]
+	var n := g.call_one()
+	g.next_kind = ""
+	g.next_kids = []
+	var t: Traveler = g.who[n]
+	check("two children come along", g.who.size() == 3 and t.kids.size() == 2 and t.kids.all(func(c: Traveler) -> bool: return c is Little and c.parent == n and c.big == t), g.who.keys())
+	await wait(2.5)
+	var far := 0.0
+	for i in 150:
+		await get_tree().process_frame
+		for c: Little in t.kids:
+			far = maxf(far, (c.global_transform * c.puppet.joint("hand_" + "RL"[1 - c.hand])).distance_to(t.global_transform * t.puppet.joint("hand_" + "RL"[c.hand])))
+	check("hand in hand", t.state == "together" and far < 0.16, [t.state, far])
+	check("each lays down its own slip", await until(func() -> bool: return e.laid.size() == 3, 60.0), e.laid)
+	check("all three sit", await until(func() -> bool: return g.who.values().all(func(c: Traveler) -> bool: return c.state == "waiting" and c.sitting >= 1.0), 40.0), g.who.values().map(func(c: Traveler) -> String: return c.state))
+	for c: Little in t.kids:
+		check("beside its parent, legs in the air", c.spot.distance_to(t.spot) < 0.75 and c.puppet.foot[0].origin.y > c.puppet.ankle + 0.04, [c.spot.distance_to(t.spot), c.puppet.foot[0].origin.y])
+	for i in 3:
+		var b := bowl(i)
+		fill(b)
+		put(b, Vector3(-0.3 + 0.35 * i, 1.003, 0.47))
+		check("number %d has a bowl" % i, await until(func() -> bool: return b.boss == Guests.NOBODY, 25.0), g.who.values().map(func(c: Traveler) -> String: return c.state))
+		var it: Traveler = g.who.values().filter(func(c: Traveler) -> bool: return c.bowl == b)[0]
+		check("and pays", await until(func() -> bool: return it.number in e.paid, 90.0), it.state)
+		if i < 2:
+			check("but stays by the fire until all have eaten", await until(func() -> bool: return it.state == "resting", 25.0), it.state)
+			await wait(3.0)
+			check("and nobody goes", g.who.values().all(func(c: Traveler) -> bool: return c.state in ["waiting", "resting"]), g.who.values().map(func(c: Traveler) -> String: return c.state))
+	check("then they all go", await until(func() -> bool: return g.who.values().all(func(c: Traveler) -> bool: return c.state == "leaving"), 15.0), g.who.values().map(func(c: Traveler) -> String: return c.state))
+	check("together", await until(func() -> bool: return t.sets_off, 20.0))
+	await wait(4.0)
+	check("side by side", t.kids.all(func(c: Traveler) -> bool: return c.spot.distance_to(t.spot) < 0.8), t.kids.map(func(c: Traveler) -> float: return c.spot.distance_to(t.spot)))
+	await empty()
+	e.free()
+
+
+## somebody joins the cooks while a family is there
+func _a_family_and_a_friend() -> void:
+	for at in ["together", "ordering", "waiting", "eating", "resting"]:
+		for i in 3:                                                      # behind the counter: two of the table's bowls stand within a traveler's reach
+			put(bowl(i), Vector3(-0.4 + 0.4 * i, 1.003, -0.45))
+		var e := evening({face = "pleased", eats = "all", coins = 2, line = ""})
+		g.next_kind = "beekeeper"
+		g.next_kids = ["kid_bee"]
+		var n := g.call_one()
+		g.next_kind = ""
+		g.next_kids = []
+		var small := func() -> Traveler: return g.who[n].here()[0]
+		if at in ["eating", "resting"]:
+			for i in 2:
+				fill(bowl(i))
+			g.who[n].fed = at == "eating"
+			await until(func() -> bool: return small.call().state == "waiting", 60.0)
+			g._meals[n] = {}                                         # its parent leaves the first one to it
+			put(bowl(), Vector3(0.3, 1.003, 0.47))
+		if not await until(func() -> bool: return small.call().state == at, 90.0):
+			check("a child gets as far as " + at, false, small.call().state)
+		g._meals.erase(n) if at in ["eating", "resting"] else null
+		await wait(0.5)
+		var spot: Vector3 = small.call().spot
+		g.unpack(g.pack())
+		await wait(0.1)
+		check("the friend sees both while a child is " + at, g.who.size() == 2 and g.who[n].kids.size() == 1 and small.call() is Little and small.call().spot.distance_to(spot) < 0.35, g.who.keys())
+		if at != "resting":
+			put(bowl(2), Vector3(-0.4, 1.003, 0.47))
+			fill(bowl(2))
+		for i in 2:
+			fill(bowl(i)) if bowl(i).boss != Guests.NOBODY else null
+			put(bowl(i), Vector3(0.1 + 0.4 * i, 1.003, 0.47)) if bowl(i).boss != Guests.NOBODY else null
+		check("and it all ends well, from " + at, await until(func() -> bool: return g.who.is_empty(), 220.0), g.who.values().map(func(c: Traveler) -> String: return c.state))
+		e.free()
+		k.tidy()
+		await wait(0.5)
+
+
+## as many as keep the cooks busy, and not one more
+func _the_crowd() -> void:
+	var day := [Day.number, Day.hour]
+	for part: String in Day.PARTS:
+		var last := 0
+		for d in [1, 3, 6, 10, 30]:
+			var n := Crowd.wanted(d, part, 1, 6)
+			check("%s, day %d: not fewer than before" % [part, d], n >= last and n >= Crowd.LEAST and n <= Crowd.MOST[0], n)
+			last = n
+	check("more with more cooks", Crowd.wanted(2, "day", 4, 5) > Crowd.wanted(2, "day", 1, 5))
+	check("and with every meal", Crowd.wanted(1, "day", 1, 12) > Crowd.wanted(1, "day", 1, 1))
+	var c := g.crowd
+	c.begin()
+	var came := 0
+	for i in 900:                                             # 90 seconds, and nobody gets anything
+		if c.comes(0.1, 3):
+			g.call_one()
+			came += 1
+	var want := Crowd.wanted(Day.number, Day.part(), 1, 3)
+	check("so many come, and then no more", came == mini(want, g.seats.size()) and c.hungry() == came, [came, want, c.hungry()])
+	g._meals[g.who.keys()[0]] = {}
+	for i in 200:
+		if c.comes(0.1, 3):
+			came += 1
+			break
+	check("one has its food: the next one comes", came == mini(want + 1, g.seats.size()), came)
+	g._meals.clear()
+	c.on = false
+	check("none at all in a test", not c.comes(100.0, 3))
+	c.on = true
+	Day.number = day[0]
+	Day.hour = day[1]
+
+
+## all seats are taken, but one is eating up: the next one sets off already, and never sits on anybody's lap
+func _seat_not_free_yet() -> void:
+	var e := evening({face = "pleased", eats = "all", coins = 2, line = ""})
+	var all := g.seats
+	g.seats = [all[0]] as Array
+	var one := guest()
+	one.laid = true
+	check("full", g.free_seat() == -1 and g.call_one() == -1, g.free_seat())
+	served()
+	check("somebody eats up", await until(func() -> bool: return one.state == "eating", 40.0), one.state)
+	check("so its seat is as good as free", g.free_seat() == 0)
+	var two: Traveler = g.who[g.call_one()]
+	check("but only for one", g.free_seat() == -1)
+	var from := two.spot
+	two.new_run()
+	two.laid = true
+	two.stand_at(Vector3(0.2, 0, Traveler.BEFORE), 0.0)
+	two.arrive([])
+	await wait(1.0)
+	check("the next one is there too soon: it waits at the counter", two.state == "waiting" and two.sitting == 0.0 and two.spot.z < 1.3 and one.state == "eating", [two.state, two.spot, one.state, from])
+	g.unpack(g.pack())
+	one = g.who[1] if g.who.has(1) else g.who.values()[0]
+	two = g.who.values()[1]
+	await wait(1.0)
+	check("a friend who comes now sees the same", two.state == "waiting" and two.sitting == 0.0 and two.spot.z < 1.3, [two.state, two.spot])
+	var near := INF
+	while is_instance_valid(one) and not (two.state == "waiting" and two.sitting >= 1.0):
+		near = minf(near, one.spot.distance_to(two.spot)) if one.state in ["eating", "done"] else near
+		await get_tree().process_frame
+	check("then it sits down", two.state == "waiting" and two.sitting >= 1.0 and near > 1.0, [two.state, near])
+	g.seats = all
+	await until(func() -> bool: return not is_instance_valid(one) or one.state == "leaving", 40.0)      # it still lays down its coins
+	e.free()
 
 
 ## feet reach the ground they stand on, all the way

@@ -4,7 +4,7 @@
 #   tests/hands_sheet.sh OUT_DIR "fan skewer"        only these. More groups in quotes run at the same time
 #   tests/hands_sheet.sh check ["fan skewer" ...]    no pictures, but every frame is measured; ends with an error when an arm goes through a table,
 #                                                    a wrist is twisted or a hand jumps
-# `walk` or `left` in front of the names: running with it and setting it down, or carried in the left hand.
+# `walk`, `left` or `eat` in front of the names: running with it and setting it down, carried in the left hand, or eaten.
 cd "$(dirname "$0")/.." || exit 1
 out=$1; shift
 logs=$(mktemp -d)

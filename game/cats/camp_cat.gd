@@ -316,7 +316,7 @@ func _goes_cook() -> bool:
 	if not _rests(p, _towards(p, c.place), "cook", 12.0, 26.0):
 		return false
 	_then = func() -> void:
-		if _gap(c) < 1.0 and all.stands(c) > 1.0:
+		if is_instance_valid(c) and _gap(c) < 1.0 and all.stands(c) > 1.0:      # a friend may have left meanwhile
 			_tell(_say_rubs, [c.peer])
 	return true
 

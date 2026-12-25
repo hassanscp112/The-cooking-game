@@ -26,7 +26,11 @@ func fits(_held: Item, _hit: Dictionary) -> Item:
 
 ## the same for what is no thing on the table and that nobody can take, like the horse: true if pressing here would start it
 func fits_place(_held: Item, _hit: Dictionary) -> bool:
+	no_place = true
 	return false
+
+
+var no_place := false                                         # this one only works on things: nobody needs to ask it again about places
 
 
 ## `held` can be worked into `v` while your other hand holds that one, like a teapot and a glass. `ever`: also if it is empty right now
@@ -46,6 +50,17 @@ func spare(_held: Item) -> bool:
 
 ## a short click on `over` doesn't do any work: the free hand takes that thing instead
 func click_takes() -> bool:
+	return false
+
+
+## `it`: a thing with a handle lies right where the player points, and the other hand could take it. True: this work comes first all the same,
+## like fanning over the skewers
+func before(_it: Item) -> bool:
+	return false
+
+
+## True: only when no other work fits. For work that anything of a kind can have, like a vegetable that is simply cut
+func last() -> bool:
 	return false
 
 

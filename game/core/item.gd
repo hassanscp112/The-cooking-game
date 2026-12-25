@@ -150,6 +150,7 @@ func set_boss(who: int) -> void:
 
 
 func hold_changed() -> void:
+	laid = false
 	quiet = 0.0
 	kitchen.shades.back(self)
 	if holders.is_empty() or not mine():
@@ -211,6 +212,7 @@ func settle() -> void:
 		set_physics_process(true)
 	if freeze != still:
 		freeze = still
+		kitchen._loose_at = -1
 		if not still:
 			linear_velocity = Vector3.ZERO
 			angular_velocity = Vector3.ZERO
@@ -235,6 +237,7 @@ func _own_freeze() -> bool:
 
 ## thrown
 func fly(v: Vector3, spin: Vector3) -> void:
+	laid = false
 	reset_physics_interpolation()
 	linear_velocity = v
 	angular_velocity = spin
@@ -255,6 +258,9 @@ func hear(at: Transform3D, v: Vector3) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if sleeping and quiet > 3.0 and _lost == 0.0 and not freeze:       # it lies where it belongs, and nothing has touched it for long
+		quiet += dt
+		return
 	_clack = maxf(0.0, _clack - dt)
 	if carrier:
 		return                                               # it is moved along further down
@@ -278,9 +284,9 @@ func _physics_process(dt: float) -> void:
 		quiet = 0.0
 		return
 	quiet = quiet + dt if linear_velocity.length_squared() < 0.0004 and angular_velocity.length_squared() < 0.01 else 0.0
-	if global_position.y < 0.6 and global_position.distance_squared_to(home.origin) > 0.09:      # fell off the cart: hop back after a moment
+	if global_position.y < 0.6 and global_position.distance_squared_to(home.origin) > 0.09:      # on the ground: anybody can pick it up again. Forgotten there, it comes back
 		_lost += dt
-		if _lost > 2.2:
+		if _lost > stays():
 			_lost = 0.0
 			if one_of_many():
 				kitchen.vanish(self)
@@ -290,7 +296,20 @@ func _physics_process(dt: float) -> void:
 		_lost = 0.0
 
 
-## there is more of it: on the ground it is lost, and doesn't hop back onto the table
+var laid := false                # somebody put it down here, it didn't fall
+
+
+## So many seconds it may lie on the ground. Where nobody gets at it, only a moment. What was put down there on purpose stays
+func stays() -> float:
+	var p := Vector2(global_position.x, global_position.z)
+	if global_position.y < Clearing.high(p) - 0.30 or Clearing.water_at(p) > global_position.y + 0.25 or p.length() > 60.0:
+		return 2.2
+	if one_of_many():
+		return 90.0 if laid else 25.0
+	return INF if laid else 60.0
+
+
+## there is more of it: forgotten on the ground it is gone, and doesn't hop back onto the table
 func one_of_many() -> bool:
 	return id >= Pantry.FIRST
 
@@ -322,7 +341,7 @@ func wanted() -> Transform3D:
 
 ## where it is drawn right now. In your own hand that is where it is; asking the engine then gives a place from a moment ago
 func drawn() -> Transform3D:
-	return global_transform if physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF else get_global_transform_interpolated()
+	return global_transform if sleeping or physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF else get_global_transform_interpolated()
 
 
 ## The physics hands back where a held thing was one step ago. Whoever asks where it is means where it was drawn: a job that turns it on from there

@@ -9,6 +9,7 @@ const FINGER := 0.72             # under a finger the hand keeps up with it
 
 var _m: Manqal
 var _x := 0.0
+var _from := 0.0
 var _v := 0.0
 var _want := 0.0
 var _slot := -1
@@ -40,6 +41,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 func begin(on: Item, _at: Vector3) -> void:
 	_slot = _m.slot_of(on.id)
 	_x = Manqal.slot_x(_slot)
+	_from = _x
 	_want = _x
 	_v = 0.0
 	_t = 0.0
@@ -50,7 +52,7 @@ func begin(on: Item, _at: Vector3) -> void:
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
 	var right := f.cook.camera.global_basis.x.dot(_m.global_basis.x)
-	_want = clampf(_want + drag.x * right * (FINGER if f.by_finger else MOUSE), -0.40, 0.40)
+	_want = clampf(_want + drag.x * right * (FINGER if f.by_finger else MOUSE), -Manqal.HALF.x, Manqal.HALF.x)
 	var was := _x
 	var e := Glide.ease_to(_x, _v, _want, 0.14, dt)
 	_x = e.x
@@ -82,7 +84,7 @@ func _over(i: int) -> int:
 
 
 func work_at() -> Vector3:
-	return _m.to_global(Vector3(_x * 0.35, 0.16, -0.08))
+	return _m.to_global(Vector3(lerpf(_from, _x, 0.45), 0.16, -0.08))
 
 
 func near() -> float:

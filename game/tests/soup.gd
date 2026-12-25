@@ -6,11 +6,13 @@ var l: Liquids
 
 
 func _ready() -> void:
+	OnTable.before()
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	k = main.kitchen
 	main.start()
 	OnTable.ladle(k, 0.08)
+	OnTable.loose(k)
 	OnTable.soup(k)
 	l = k.get_node("Liquids")
 	l.stew.steams = false                                    # these tests count every drop
@@ -482,7 +484,7 @@ func _own_pieces() -> void:
 
 ## a whole onion that fell in can be fished out again by hand. A slice can't: one points through it at the pot
 func _by_hand() -> void:
-	OnTable.ladle(k, 0.5)                                    # not where the onion is put down
+	OnTable.ladle(k, 0.5)                                   # not where the onion is put down
 	await wait(1.2)
 	var pot := thing("pot")
 	await stand(0.1)
@@ -1124,11 +1126,10 @@ func _empty_it(v: Item) -> void:
 	check("at the ground the %s can be emptied" % v.kind, k.flat.job == "empty", k.flat.job)
 	var had := ml(v)
 	await click()
-	await wait(1.8 if v is Bucket else 0.5)
+	await wait(1.8)
 	check("a short click spills nothing (%s)" % v.kind, ml(v) > had * 0.98 - 1.0, [had, ml(v)])
-	if v is Bucket:
-		check("it only puts the bucket down", held() == null and v.global_position.y < 0.2, v.global_position)
-		await pick(v, Vector3(0, 0.1, 0))
+	check("it only puts the %s down" % v.kind, held() == null and v.global_position.y < 0.2, v.global_position)
+	await pick(v, Vector3(0, 0.1 if v is Bucket else 0.03, 0))
 	await look_at_place(func() -> Vector3: return Vector3(3.2, Clearing.high(Vector2(3.2, 1.45)), 1.45))
 	k.flat.grip = true
 	var t := 0.0
@@ -1188,7 +1189,7 @@ func _jugs_fill_up() -> void:
 	l.brews[jug.id].take(2500.0)
 	await wait(3.0)
 	check("in the hand a jug stays as it is", held() == jug and absf(ml(jug) - full + 2500.0) < 5.0, [full, ml(jug)])
-	await look_at_place(func() -> Vector3: return Vector3(-0.1, Kitchen.TOP, 0.45))
+	await look_at_place(func() -> Vector3: return Vector3(-0.3, Kitchen.TOP, 0.42))
 	await click()
 	await wait(9.0)
 	check("on the table it fills up again", held() == null and absf(ml(jug) - full) < 5.0 and l.brews[jug.id].parts.size() == 1, [held(), full, l.brews[jug.id].parts])

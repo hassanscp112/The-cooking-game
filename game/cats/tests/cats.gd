@@ -140,7 +140,7 @@ func _begs() -> void:
 	for c_ in all.cats:
 		hold(c_, Vector2(-6.0 + all.cats.find(c_), 9.6), 0.0)
 	var c_ := cat("Pepper")
-	hold(c_, Vector2(-1.5, 8.6), 0.0)
+	hold(c_, Vector2(-1.5, 7.6), 0.0)                      # not where a log lies
 	c_.full = 0.0
 	c_.stays = 0.0
 	await stand(0.0, -1.10, Vector3(0, 1, -0.3))
@@ -222,7 +222,7 @@ func _up_and_down() -> void:
 
 func _plays() -> void:
 	for n: String in ["Saffron", "Ash"]:
-		hold(cat(n), Vector2(-1.5 if n == "Ash" else -0.9, 8.4), 0.0)
+		hold(cat(n), Vector2(-1.5 if n == "Ash" else -0.9, 7.5), 0.0)
 	all._next_game = 0.0
 	await wait(1.5)
 	check("the kittens play", all._play.size() > 0 and cat("Ash").plan == "play", [cat("Ash").plan, all._play])

@@ -4,7 +4,7 @@ The picture is 256 x 512. game/wood/timber.gd knows where each part of it lies (
   bark    once round a log of any size, top to bottom
   end     the sawn end of a log, heart in the middle, bark at the rim
   face    fresh split wood, fibres from top to bottom
-  twig    bark of thin branches (left half), and grey planks for the barrow (right half)
+  twig    bark of thin branches (left half), and grey planks (right half, for nothing at the moment)
 Metres, Y up. The axe: its handle runs along Z towards the cook, its edge looks down, zero is the handle in the eye of the head."""
 import math
 import os
@@ -269,25 +269,6 @@ def tube(m, pts, rad, box, k=8, along=1., shade=1., caps=True, up=(0, 1, 0)):
             m.grid([[pts[e]] * (k + 1), rows[e]], [[on(box, .5, .5)] * (k + 1), [on(box, .9, j / k) for j in range(k + 1)]], [[.8 * shade] * (k + 1)] * 2, flip=way)
 
 
-def board(m, a, b, wide, thick, face, box=PLANK, part=(0, 1), shade=1.):
-    """a flat plank from a to b. `face`: where its broad side looks; part: which strip of the picture"""
-    a, b, face = np.asarray(a, float), np.asarray(b, float), np.asarray(face, float)
-    w = (b - a) / np.linalg.norm(b - a)
-    s_ = np.cross(face, w)
-    s_ /= np.linalg.norm(s_)
-    f = np.cross(w, s_)
-    c = lambda q, i, j: q + s_ * wide / 2 * i + f * thick / 2 * j
-    long_ = np.linalg.norm(b - a)
-    U = lambda u, v: on(box, u, part[0] + (part[1] - part[0]) * v)
-    e = min(1., long_ / .9)
-    for j, way, sh in ((1, True, 1.), (-1, False, .72)):
-        m.grid([[c(a, -1, j), c(a, 1, j)], [c(b, -1, j), c(b, 1, j)]], [[U(0, 0), U(0, 1)], [U(e, 0), U(e, 1)]], [[sh * shade] * 2] * 2, flip=way)
-    for i, way in ((1, False), (-1, True)):
-        m.grid([[c(a, i, -1), c(a, i, 1)], [c(b, i, -1), c(b, i, 1)]], [[U(0, .1), U(0, .25)], [U(e, .1), U(e, .25)]], [[.84 * shade] * 2] * 2, flip=way)
-    for q, way in ((a, False), (b, True)):
-        m.grid([[c(q, -1, -1), c(q, 1, -1)], [c(q, -1, 1), c(q, 1, 1)]], [[U(.02, 0), U(.02, 1)], [U(.06, 0), U(.06, 1)]], [[.9 * shade] * 2] * 2, flip=way)
-
-
 def blade(m, top, low, teeth, thick):
     """a sheet of iron along Z between two lines, its lower edge full of teeth. top, low: [(z, y)]"""
     z0, z1 = top[0][0], top[-1][0]
@@ -334,45 +315,4 @@ for e in (1, -1):
 big.put(glb, 'Long_Saw')
 
 
-# ------------------------------------------------------------ the barrow. Zero: the ground under its wheel; it stands on its legs. The cook is at +Z
-car = Mesh()
-AX = .235                                                                       # how high the axle is
-for e in (1, -1):
-    way = [(e * .125, AX, -.06), (e * .150, AX + .02, .25), (e * .215, AX + .105, .80), (e * .265, AX + .185, 1.18), (e * .285, AX + .235, 1.50)]
-    tube(car, way, [(.021, .026), (.023, .028), (.023, .028), (.019, .021), (.0165, .0175)], PLANK, k=6)
-    tube(car, [(e * .284, AX + .2285, 1.44), (e * .2855, AX + .236, 1.512)], [.0205, .0215], HAFT, k=8)
-    board(car, (e * .232, AX + .16, .90), (e * .268, -.002, .985), .050, .040, (0, .3, 1), part=(.5, .9), shade=.86)      # its legs
-deck = lambda z_: AX + .045 + (z_ - .25) * .155                                     # the bed goes up towards the cook
-r = np.random.default_rng(3)
-for i in range(5):                                                               # its planks lie side by side, all along
-    x = (i - 2) * .096
-    board(car, (x, deck(.24) + .012, .24), (x * 1.16, deck(.96) + .012, .96 + r.uniform(-.012, .012)), .090, .020, (0, 1, 0), part=((i * .37) % .6, (i * .37) % .6 + .36), shade=r.uniform(.9, 1.06))
-for i in range(3):                                                               # the board in front leans over the wheel
-    y = i * .088
-    board(car, (-.252 - i * .012, deck(.24) + .062 + y, .235 - .035 * i), (.252 + i * .012, deck(.24) + .062 + y, .235 - .035 * i), .084, .018, (0, .37, 1), part=((i * .29) % .6, (i * .29) % .6 + .36), shade=r.uniform(.9, 1.05))
-for e in (1, -1):                                                                # low sides that lean out, and flat posts outside that hold them: same lean, no higher than the side
-    p0, p1 = np.array([e * .272, deck(.24) + .062, .27]), np.array([e * .312, deck(.96) + .062, .97])
-    board(car, p0, p1, .100, .018, (e, -.30, 0), part=(.1, .5))
-    up_, out_ = np.array([.2874 * e, .9578, 0]), np.array([.9578 * e, -.2874, 0])
-    for t_ in (.10, .86):
-        q = p0 + (p1 - p0) * t_ + out_ * .0165
-        board(car, q - up_ * .098, q + up_ * .047, .040, .016, (e, -.30, 0), part=(.6, .9), shade=.85)
-car.put(glb, 'Barrow')
-
-# its wheel: three planks side by side cut round, with an iron tyre. No spokes. Zero is its middle, it turns round X
-wheel = Mesh()
-K = 20
-R = AX - .004
-c = [(R * math.cos(2 * math.pi * k / K), R * math.sin(2 * math.pi * k / K)) for k in range(K + 1)]
-for side in (1, -1):
-    rows = [[(side * .030, 0, 0)] * (K + 1), [(side * .030, y * .22, z) for z, y in [(a_ * .22, b_) for a_, b_ in c]], [(side * .023, y * .24, a_ * .24) for a_, y in c], [(side * .020, y * .93, a_ * .93) for a_, y in c]]
-    flat = lambda q: [on(PLANK, .5 + a_ / R * .48 * q, (.5 + b_ / R * .49 * q) * .999) for a_, b_ in c]
-    wheel.grid(rows, [[on(PLANK, .5, .5)] * (K + 1), flat(.22), flat(.24), flat(.93)], [[1.] * (K + 1), [1.] * (K + 1), [.8] * (K + 1), [.95] * (K + 1)], flip=side < 0)
-    wheel.grid([[(side * .020, y * .93, a_ * .93) for a_, y in c], [(side * .024, y, a_) for a_, y in c]], [[on(IRON, (k * .2) % 1, .2) for k in range(K + 1)], [on(IRON, (k * .2) % 1, .5) for k in range(K + 1)]], [[.9] * (K + 1)] * 2, flip=side < 0)
-    for q in (-.075, .075):                                                       # the joints between the planks
-        h = math.sqrt((R * .92) ** 2 - q * q)
-        wheel.grid([[(side * .0236, q - .004, -h), (side * .0236, q - .004, h)], [(side * .0236, q + .004, -h), (side * .0236, q + .004, h)]], [[on(PLANK, 0, .02), on(PLANK, 1, .02)]] * 2, [[.22] * 2] * 2, flip=side < 0)
-wheel.grid([[(-.024, y, a_) for a_, y in c], [(.024, y, a_) for a_, y in c]], [[on(IRON, (k * .2) % 1, .4) for k in range(K + 1)], [on(IRON, (k * .2) % 1, .75) for k in range(K + 1)]], [[1.] * (K + 1)] * 2, flip=False, soft=True)
-tube(wheel, [(-.135, 0, 0), (.135, 0, 0)], [.014, .014], IRON, along=.4)
-wheel.put(glb, 'Barrow_Disc')             # (Godot makes a car's wheel of whatever is called _wheel)
 glb.save(os.path.join(OUT, 'wood.glb'))

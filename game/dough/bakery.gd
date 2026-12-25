@@ -453,10 +453,10 @@ const GREEN := ["parsley", "mint", "dill", "thyme", "wild_garlic", "sorrel", "sp
 func _physics_process(_dt: float) -> void:
 	if Engine.get_physics_frames() % 2:
 		return
-	for it in kitchen.items:
-		if it.kind == "pin" and it.holders and it.mine():
-			for d in kitchen.items:
-				if d is Dough and d.lies():
+	for it: Item in kitchen.of("pin"):
+		if it.holders and it.mine():
+			for d: Dough in kitchen.every(Dough):
+				if d.lies():
 					d.pinned(it.global_transform * Vector3(-0.23, 0, 0), it.global_transform * Vector3(0.23, 0, 0), THICK)
 
 
@@ -474,8 +474,8 @@ func _process(dt: float) -> void:
 	_look_at_dust(dt)
 	if Engine.get_process_frames() % 20 == 0:
 		_look_at_cloths()
-	for it in kitchen.items:                                 # a pin that goes over the table turns, whoever holds it
-		if it.kind == "pin" and it.holders:
+	for it: Item in kitchen.of("pin"):                       # a pin that goes over the table turns, whoever holds it
+		if it.holders:
 			var p := it.global_position
 			var was: Vector3 = _rolls.get(it.id, p)
 			_rolls[it.id] = p

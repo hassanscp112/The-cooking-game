@@ -3,10 +3,11 @@ extends Node
 ## Fingers. Touch a thing and it is in your hand; touch a place and it stands there. Or drag it over.
 ## Keep the finger on what fits the thing you hold, and the finger does the work: pull, circle, push.
 ## The stick at the lower left walks, and sprints when you push it out over its ring. The arrow at the lower right jumps.
+## The button over it throws what you hold to the middle of the picture. It is there while you hold something.
 ## Dragging anywhere else looks around.
 
-const TAP := 0.22                # seconds
-const STILL := 0.018             # of the picture's height
+const TAP := 0.28                # seconds
+const STILL := 0.032             # of the picture's height: no finger comes down and goes up at exactly the same place
 const TURN := 3.1                # radians for a drag as long as the picture is high
 
 var flat: FlatHands
@@ -16,10 +17,11 @@ var used := false
 var _hand := -1
 var _walk := -1
 var _look := -1
+var _hurl := -1
 var _from := Vector2.ZERO        # where the looking finger came down
 var _at := Vector2.ZERO
 var _since := 0.0
-var _far := 0.0
+var _far := 0.0                  # the farthest it has been from there
 var _mate := false               # it came down on a friend: a tap shoves them, a drag only looks around
 var _shy := false                # or on something only a tap starts, see HandJob.glass
 var _new := false                # the hand's finger came down after the last frame
@@ -54,9 +56,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			flat.by_finger = true
 			flat.grip = true
 		elif e.index == _look:
-			_far += e.relative.length() / view.size.y
-			if _far > STILL:
-				flat.look += e.relative / view.size.y * TURN * Settings.turn()
+			var was := _far
+			_far = maxf(_far, e.position.distance_to(_from) / view.size.y)
+			if _far > STILL:                                      # the first bit of the way counts too, or the picture sticks before it turns
+				var by: Vector2 = e.relative if was > STILL else e.position - _from
+				flat.look += by / view.size.y * TURN * Settings.turn()
 
 
 func _pulls(to: Vector2) -> bool:
@@ -70,6 +74,12 @@ func _down(i: int, p: Vector2) -> void:
 	var b := hud.button_at(p)
 	if b != "":
 		hud.press(b)
+		return
+	if hud.can_throw() and p.distance_to(hud.throw_at()) < hud.jump_wide() * 1.25:
+		_hurl = i
+		flat.by_finger = false                                       # it goes to the middle of the picture
+		flat.hurl = true
+		hud.thrown()
 		return
 	if p.distance_to(hud.jump_at()) < hud.jump_wide() * 1.35:
 		flat.hop = true
@@ -112,6 +122,9 @@ func _up(i: int) -> void:
 		flat.walk = Vector2.ZERO
 		flat.sprint = false
 		hud.stick(Vector2.ZERO)
+	elif i == _hurl:
+		_hurl = -1
+		flat.hurl = false
 	elif i == _look:
 		_look = -1
 		if _since < TAP and _far < STILL and (flat.hand().held or _mate or _shy):   # a tap with something in the hand: put it there, or throw it
@@ -122,7 +135,7 @@ func _up(i: int) -> void:
 func _process(dt: float) -> void:
 	if flat == null or not used:
 		return
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and maxi(_hand, maxi(_walk, _look)) < 0 and _tap == 0:
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and maxi(maxi(_hand, _hurl), maxi(_walk, _look)) < 0 and _tap == 0:
 		used = false                                                 # a laptop with a touchscreen: the mouse has it again
 		return
 	_since += dt
@@ -142,7 +155,7 @@ func _process(dt: float) -> void:
 		flat.grip = _tap > 0
 	elif _hand >= 0:
 		flat.at = view.to_view(_at)
-	elif flat.state != FlatHands.OUT and flat.state != FlatHands.PUTTING:
+	elif flat.state != FlatHands.OUT and flat.state != FlatHands.PUTTING or flat.state == FlatHands.HURL:
 		flat.by_finger = false
 
 
@@ -151,10 +164,12 @@ func forget() -> void:
 	_hand = -1
 	_walk = -1
 	_look = -1
+	_hurl = -1
 	_tap = 0
 	_new = false
 	if flat:
 		flat.grip = false
+		flat.hurl = false
 		flat.walk = Vector2.ZERO
 		flat.sprint = false
 	hud.stick(Vector2.ZERO)

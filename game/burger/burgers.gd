@@ -1,16 +1,14 @@
 class_name Burgers
 extends Node3D
-## Smash burgers: the wide iron plate over half of the manqal, the smashing iron, and what one hears and sees when a ball of meat is pressed
+## Smash burgers: the wide iron plate on its own coals (griddle.gd), the smashing iron, and what one hears and sees when a ball of meat is pressed
 ## flat. Frying does the frying, on the plate as in any pan; here is only what is new. A piece of the kitchen, see core/plugs.gd
 
-const FIRST := 36100             # numbers nobody else gives away: the manqal's end below them
-const OVER := Vector3(-0.190, Manqal.RIM + 0.0085, 0.0)      # where the plate lies, seen from the middle of the manqal: over four of its eight places
-
-const UNDER := 0b1111
+const FIRST := 36100             # numbers nobody else gives away
 
 enum { PLATE, SMASHER }
 
 var kitchen: Kitchen
+var griddle := Griddle.new()
 var plate: Item
 var towers := Towers.new()
 var _lids := {}                  # a bun in its crate -> [the upper half one sees on it, seconds since it was taken]
@@ -21,39 +19,47 @@ func _ready() -> void:
 	towers.kitchen = kitchen
 	towers.name = "Towers"
 	add_child(towers)
-	_stands.call_deferred()                                   # the manqal comes after us
-
-
-func _bring() -> void:
-	var m := manqal()
-	plate = kitchen.thing(FIRST + PLATE)                      # a friend's cart may have brought it already
-	if plate == null:
-		plate = kitchen.make("iron_plate", FIRST + PLATE, m.global_transform * Transform3D(Basis(), OVER))
+	griddle.name = "Griddle"
+	add_child(griddle)
+	plate = kitchen.make("iron_plate", FIRST + PLATE, griddle.seat_of("iron_plate"))
 	plate.shelve(true)
-	m.covered |= UNDER                                        # no skewer with meat goes under it
-	if kitchen.thing(FIRST + SMASHER) == null:                # it waits at the edge of the plate, where one sees it
-		kitchen.make("smasher", FIRST + SMASHER, plate.global_transform * Transform3D(Basis(Vector3.UP, 0.7), Vector3(-0.098, 0.0056, 0.098)))
+	kitchen.make("smasher", FIRST + SMASHER, griddle.seat_of("smasher"))
 
 
-## a cart may lose all this again, see kitchen.drop_part()
-func _exit_tree() -> void:
-	var m := manqal() if kitchen else null
-	if m:
-		m.covered &= ~UNDER
+# ---------------------------------------------------------------- its fire
+
+## The whole of it somewhere else: fire, light, plate and smashing iron, and with the plate what lies on it. `t`: its zero on the counter, -z towards
+## the cook. On every device, also while somebody pushes it along. What was carried away from it stays where it is
+func stand_at(t: Transform3D) -> void:
+	var by := t * griddle.global_transform.affine_inverse()
+	for n: int in [PLATE, SMASHER]:
+		var it := kitchen.thing(FIRST + n)
+		if it == null:
+			continue
+		it.home = by * it.home                                # where it comes back to when it is lost
+		if it.holders.is_empty() and it.inside == null and it.carrier == null and it.global_position.distance_to(griddle.seat_of(it.kind).origin) < 0.12:
+			it.global_transform = by * it.global_transform
+			it.reset_physics_interpolation()
+			if n == PLATE and frying():
+				frying().carried(it)
+	griddle.global_transform = t
 
 
-## The plate comes and goes with the manqal: on a new cart travelers bring that one first
-func _stands() -> void:
-	var m := manqal()
-	if m and (kitchen.thing(FIRST + PLATE) == null or m.covered & UNDER != UNDER):
-		_bring()
-	elif m == null and kitchen.thing(FIRST + PLATE):
-		for n: int in [PLATE, SMASHER]:
-			kitchen.remove_item(FIRST + n)                     # every device does it by itself, as it does with the manqal
+func heat_at(place: Vector3, facing := Vector3.ZERO) -> float:
+	return griddle.at(place, facing)
 
 
-func manqal() -> Manqal:
-	return kitchen.get_node_or_null("Manqal") as Manqal
+## a kettle that somebody stands on it
+func heat_under(v: Item) -> float:
+	return smoothstep(0.3, 0.8, griddle.at(v.global_position + Vector3.UP * 0.01))
+
+
+## put down about here, the plate goes back onto its coals and the smashing iron onto its ledge
+func seat(it: Item, at: Vector3) -> Vector3:
+	if not it.kind in ["iron_plate", "smasher"]:
+		return at
+	var goal := griddle.seat_of(it.kind).origin
+	return goal if Vector2(at.x - goal.x, at.z - goal.z).length() < (0.30 if it.kind == "iron_plate" else 0.10) else at
 
 
 func frying() -> Frying:
@@ -120,13 +126,12 @@ func lies(p: Item) -> Array:
 
 
 func _process(dt: float) -> void:
-	_stands()
-	for it in kitchen.items:
-		if it is Patty:
-			var at := lies(it)
-			if at and _hangs(it, at[0], at[1]):
-				shape(it, it.high, it.rag, it.lace)
-			it.fries(smoothstep(0.35, 0.7, frying().irons[at[0].id].heat) if at and (at[1].air < 0.05 or at[1].rests) else 0.0, dt)
+	griddle.frame(dt)
+	for it: Patty in kitchen.every(Patty):
+		var at := lies(it)
+		if at and _hangs(it, at[0], at[1]):
+			shape(it, it.high, it.rag, it.lace)
+		it.fries(smoothstep(0.35, 0.7, frying().irons[at[0].id].heat) if at and (at[1].air < 0.05 or at[1].rests) else 0.0, dt)
 	_melting(dt)
 	_buns(dt)
 	_wait(dt)
@@ -319,8 +324,8 @@ func _more(id: int, from: int) -> void:
 
 ## A bun lies whole in its crate. Whoever takes it out has both halves in the hand, one on the other
 func _buns(dt: float) -> void:
-	for it in kitchen.items:
-		if it.kind == "bun_bottom" and it.shelved and not _lids.has(it.id):
+	for it: Item in kitchen.of("bun_bottom"):
+		if it.shelved and not _lids.has(it.id):
 			var m := MeshInstance3D.new()
 			m.mesh = Foods.skin("bun_top")
 			m.material_override = Foods.look("bun_top")

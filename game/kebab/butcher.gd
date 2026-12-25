@@ -16,6 +16,7 @@ const WIDE := 0.060                       # so far beside each other two pieces 
 const REACH := 0.10                       # so far beside a heap what is chopped still goes into it
 
 var kitchen: Kitchen
+var _together := Many.new(RACK)
 var table: Table
 var turn := 0.0                           # you stand at a table's own -z; in here +z is your side, as in the model
 var _flame := MeshInstance3D.new()
@@ -29,6 +30,7 @@ func _ready() -> void:
 	table = kitchen.bring_table("block")
 	turn = table.turn + PI
 	global_transform = table.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+	add_child(_together)
 	var m := Paint.part("res://kebab/block.glb", "Block")
 	m.material_override = Paint.mat("res://kebab/block.png")
 	add_child(m)
@@ -51,7 +53,7 @@ func _ready() -> void:
 	s.set_shader_parameter("dots", Vector2(9, 13))
 	_flame.material_override = s
 	_flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_flame.transform = Transform3D(Basis.from_scale(Vector3(0.030, 0.052, 0.030)), LAMP + Vector3(0, 0.030, 0.064))
+	_flame.transform = Transform3D(Basis.from_scale(Vector3(0.030, 0.052, 0.030)), LAMP + Vector3(0, 0.017, 0.064))
 	add_child(_flame)
 	_light.light_color = Color("ffc795")
 	_light.omni_range = 2.2
@@ -182,11 +184,11 @@ func _physics_process(dt: float) -> void:
 	if _look < 0.10 or not kitchen.host():
 		return
 	_look = 0.0
-	for b in kitchen.items.duplicate():
-		if not b is Basin or not b.holders.is_empty() or b.inside or b.global_basis.y.y < 0.9 or b.mix.grams() > Basin.MOST:
+	for b: Basin in kitchen.every(Basin).duplicate():
+		if not b.holders.is_empty() or b.inside or b.global_basis.y.y < 0.9 or b.mix.grams() > Basin.MOST:
 			continue
 		for it: Item in kitchen.items.duplicate():
-			if it == b or not it.holders.is_empty() or it.inside and it.inside != b or not (it is Mince or it is Food and it.volume() < BIT and Mix.CHOPS.has(it.kind)):
+			if it.position.distance_squared_to(b.position) > 0.09 or it == b or not it.holders.is_empty() or it.inside and it.inside != b or not (it is Mince or it is Food and it.volume() < BIT and Mix.CHOPS.has(it.kind)):
 				continue
 			var q: Vector3 = b.to_local(it.global_position)
 			if Vector2(q.x, q.z).length() < (0.150 if it is Mince else 0.128) and q.y > -0.01 and q.y < 0.125:
@@ -406,6 +408,12 @@ func _process(dt: float) -> void:
 		basin.mound.fold_to(_over[b])
 	var t := Time.get_ticks_msec() * 0.001
 	_light.light_energy = 0.30 * (0.94 + 0.04 * sin(t * 7.3) + 0.03 * sin(t * 12.7 + 2.0 * sin(t * 1.9)))
+	var lie: Array[Item] = []
+	for i in Manqal.SKEWERS:
+		var it := kitchen.thing(Manqal.iron(i))
+		if it and it.shelved and it.holders.is_empty() and it.global_position.distance_squared_to(rack(1).origin) < 0.01:
+			lie.append(it)
+	_together.show_these(lie)
 
 
 func tidy() -> void:

@@ -15,6 +15,7 @@ const HALF := Vector3(0.165, 0.055, 0.137)   # half the outside of a crate
 const SMALL := Vector3(0.132, 0.044, 0.108)  # and of a small one on the rack
 const EMPTY := 0.113                         # an empty crate, upside down, makes the next one so much higher
 const RISES := 0.45                          # seconds until the next one lies on top
+const ASKS := 5                              # steps of the physics from one look into the crates to the next
 const SOON := 0.35                           # and so long after the last one was taken it sets off
 const SPOT := "end_right"                    # the table under the rack, see core/places.gd
 const STEP := Vector2(0.236, 0.125)          # each step of the rack is so deep and so much higher than the one before
@@ -109,7 +110,8 @@ static func lines() -> Dictionary:
 			elif l.has("under"):
 				l.stands = Transform3D(Basis(Vector3.UP, deg_to_rad(l.at.z)), Vector3(l.at.x, Clearing.high(Vector2(l.at.x, l.at.y)) + l.under * EMPTY, l.at.y))
 			else:
-				l.stands = Transform3D(Basis(Vector3.UP, deg_to_rad(l.at.z)), Vector3(l.at.x, l.get("floor", Kitchen.TOP), l.at.y))
+				var at: Vector3 = Places.spot(l.counter) if l.has("counter") else l.at
+				l.stands = Transform3D(Basis(Vector3.UP, deg_to_rad(at.z)), Vector3(at.x, l.get("floor", Kitchen.TOP), at.y))
 			_lines[kind] = l
 	return _lines
 
@@ -255,21 +257,23 @@ func _new_crate(kind: String, l: Dictionary) -> void:
 func _physics_process(dt: float) -> void:
 	if not kitchen.host():
 		return
+	var step := Engine.get_physics_frames()
+	var ask := step % ASKS == 0
 	for n in crates.size():
 		var c := crates[n]
-		for i in c.ids.size():
+		for i in c.ids.size() if ask else 0:
 			var it := kitchen.thing(c.ids[i])
 			if it and it.shelved:
 				c.gone[i] = 0.0
 				continue
-			c.gone[i] += dt
+			c.gone[i] += dt * ASKS
 			if c.gone[i] > SOON:
 				c.gone[i] = 0.0
 				if _friends():
 					_say_stock.rpc(c.kind, i, _number())
 				else:
 					_say_stock(c.kind, i, _number())
-		if Engine.get_physics_frames() % maxi(20, crates.size()) == n:
+		if step % maxi(20, crates.size()) == n:
 			_take_back(c)
 
 
@@ -453,7 +457,7 @@ func _ground(b: Crate, high: float) -> void:
 	c.shape = s
 	c.position = Vector3(0, -high * 0.5, 0)
 	b.add_child(c)
-	var at := Vector3(b.position.x, b.position.z, 0.19)
+	var at := Vector3(b.position.x, b.position.z, 0.32)
 	kitchen.blocks.append(at)
 	b.tree_exiting.connect(func() -> void: kitchen.blocks.erase(at))
 

@@ -112,12 +112,32 @@ func _ready() -> void:
 			it.shelve(it.global_position.distance_to(it.home.origin) < 0.005)
 
 
+func _tools() -> Array[Item]:
+	var out: Array[Item] = []
+	for kind in _kinds():
+		for it: Item in kitchen.of(kind):
+			if belongs(it):
+				out.append(it)
+	return out
+
+
+static func _kinds() -> Array[String]:
+	if _all_kinds.is_empty():
+		for p: Dictionary in PLACES:
+			if p.kind not in _all_kinds:
+				_all_kinds.append(p.kind)
+	return _all_kinds
+
+
+static var _all_kinds: Array[String] = []
+
+
 ## the tool of this kind, wherever it is. Of several the one that nobody has, and that lies nearest to here
 func tool_of(kind: String, here := Vector3.INF) -> Item:
 	var best: Item = null
 	var least := INF
-	for it in kitchen.items:
-		if it.kind != kind or not belongs(it):
+	for it: Item in kitchen.of(kind):
+		if not belongs(it):
 			continue
 		var far := (0.0 if it.shelved else 1.0) + (0.0 if here == Vector3.INF else it.global_position.distance_to(here))
 		if it.holders or it.inside or it.carrier:
@@ -169,8 +189,8 @@ func _process(dt: float) -> void:
 		if f and f.state == FlatHands.FREE and it and it.holders.is_empty():
 			f._spot = it.global_position
 			f._start_take(it)
-	for it in kitchen.items:
-		if not belongs(it) or it.holders or it.inside or it.carrier:
+	for it in _tools():
+		if it.holders or it.inside or it.carrier:
 			continue
 		var to := home_of(it)
 		var far := it.global_position.distance_to(to.origin)

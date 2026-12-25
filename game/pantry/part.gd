@@ -74,8 +74,8 @@ var shapes := {
 
 ## rack: Vector2(column from the left, step from the front)
 var crates := {
-	salt = {thing = "salt_cellar", at = Places.COUNTER.salt, floor = 1.0 + Places.TRAY_FLOOR},      # both on the tray before the pot
-	spoon = {thing = "tasting_spoon", at = Places.COUNTER.spoon, floor = 1.0 + Places.TRAY_FLOOR},
+	salt = {thing = "salt_cellar", counter = "salt", floor = 1.0 + Places.tray_floor()},      # both on the tray before the pot
+	spoon = {thing = "tasting_spoon", counter = "spoon", floor = 1.0 + Places.tray_floor()},
 	garlic = {rack = Vector2(0, 0)},
 	lemon = {rack = Vector2(1, 0)},
 	parsley = {rack = Vector2(2, 0)},
@@ -91,8 +91,8 @@ var crates := {
 	chicken = {rack = Vector2(0, 2)},
 	bone = {rack = Vector2(1, 2)},
 	pepper = {rack = Vector2(2, 2)},
-	marinated_beef = {rack = Vector2(2.87, 2), bare = [[0.0, 0.0, 12.0]]},
-	marinated_chicken = {rack = Vector2(3.61, 2), bare = [[0.0, 0.0, 12.0]]},
+	marinated_beef = {rack = Vector2(2.96, 2), bare = [[0.0, 0.046, 0.0]]},
+	marinated_chicken = {rack = Vector2(3.91, 2), bare = [[0.0, 0.046, 0.0]]},
 	# the low back of the wagon
 	lentils = {thing = "lentil_sack", tail = Vector3(-0.090, -0.112, 20), also = ["sack_scoop"]},
 	peas = {thing = "pea_sack", tail = Vector3(-0.090, 0.084, 130), also = ["sack_scoop"]},

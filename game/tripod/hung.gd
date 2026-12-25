@@ -171,8 +171,8 @@ func _process(dt: float) -> void:
 
 ## A ladle that is let go in it leans on the rim and swings along. It would slide down into the soup if it were left to the physics
 func _keep_ladles(dt: float) -> void:
-	for it in kitchen.items:
-		if it.kind != "ladle" or it.holders or it.inside:
+	for it: Item in kitchen.of("ladle"):
+		if it.holders or it.inside:
 			continue
 		var p := global_transform.affine_inverse() * it.global_position
 		if p.y < 0.0 or p.y > 0.40 or Vector2(p.x, p.z).length() > 0.27:

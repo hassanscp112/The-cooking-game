@@ -1,7 +1,7 @@
 """What the evening needs on the counter: the slips, the coins and the clay jar they go into.
    python3 tools/art/evening.py SCANS_DIR game/evening/art
-Metres, Y up. The jar stands on its zero; a coin lies on its zero, the spoon up; the slip stands on its zero like a little roof,
-the written side looks to -Z, where the cooks are.
+Metres, Y up. The jar stands on its zero; a coin lies on its zero, the spoon up; a slip leans over its zero in the
+groove of the rail, the written side looks to -Z, where the cooks are.
 Nothing here may look like a cross, and no coin has a head on it."""
 import math
 import os
@@ -46,7 +46,8 @@ save(paper, 'paper.png')
 # ---------------------------------------------------------------- whose slip it is: ink drawings, 28 dots, made so that five of them can't be mixed up
 
 N = 28
-names = ['wanderer', 'lantern', 'sleeper', 'door', 'nest', 'other']
+names = ['wanderer', 'lantern', 'sleeper', 'door', 'nest', 'other',
+         'kid_egg', 'kid_bee', 'kid_pot', 'kid_pillow', 'kid_spoon', 'kid_light']      # children after all others, so that nobody's place moves
 sheet = Image.new('L', (N * len(names), N), 0)
 
 
@@ -89,8 +90,44 @@ for i, n in enumerate(names):
         d.arc([5, -3, 23, 11], 10, 170, fill=255, width=2)
         for a, b, k, l in [(3, 3, 9, 6), (4, 7, 12, 5), (25, 3, 18, 6), (24, 7, 15, 5), (8, 9, 20, 7), (10, 3, 17, 4)]:
             d.line([a, b, k, l], fill=255)
-    else:
+    elif n == 'other':
         hood(d, 14, 14, 9, 11)
+    else:                                                                  # the children: small, and what each one has of its parent is as big as they are
+        x, y = {'kid_pillow': (8, 20), 'kid_spoon': (10, 20), 'kid_light': (9, 20)}.get(n, (14, 20))
+        if n == 'kid_bee':                                                 # wings behind it, stripes one way, feelers that hang to the sides
+            for a in (5, 23):
+                d.ellipse([a - 4, 14, a + 4, 22], outline=255)
+            d.ellipse([8, 11, 20, 27], fill=0)
+        d.ellipse([x - 5, y - 7, x + 5, y + 7], outline=255)               # so small that a round face would come out as a cross: it is drawn as a square one, without its corners
+        d.rectangle([x - 2, y - 3, x + 2, y + 4], fill=255)
+        d.line([x - 1, y - 4, x + 1, y - 4], fill=255)
+        if n == 'kid_egg':                                                 # the shell it came out of is still on its head
+            d.rectangle([7, 2, 21, 16], fill=0)
+            d.arc([7, 1, 21, 23], 180, 360, fill=255)
+            d.line([7, 12, 9, 15, 11, 12, 14, 15, 17, 12, 19, 15, 21, 12], fill=255)
+            d.line([16, 3, 14, 5, 16, 7], fill=255)
+        elif n == 'kid_bee':
+            d.line([12, 14, 10, 9, 6, 9], fill=255)
+            d.line([16, 14, 18, 9, 22, 9], fill=255)
+            d.rectangle([4, 8, 6, 10], fill=255)
+            d.rectangle([22, 8, 24, 10], fill=255)
+        elif n == 'kid_pot':                                               # a cooking pot for a helmet, its handle to one side
+            d.rectangle([7, 4, 20, 14], fill=0, outline=255)
+            d.rectangle([6, 13, 21, 14], fill=255)
+            d.line([21, 8, 26, 7], fill=255, width=2)
+            d.line([10, 7, 10, 10], fill=255)
+        elif n == 'kid_pillow':                                            # it drags its pillow along
+            d.polygon([(14, 12), (19, 14), (26, 12), (25, 18), (26, 25), (20, 23), (14, 25), (16, 18)], outline=255, fill=0)
+            d.line([19, 17, 22, 17], fill=255)
+            d.line([20, 20, 21, 20], fill=255)
+        elif n == 'kid_spoon':                                             # a teaspoon, for it that is a big one
+            d.ellipse([17, 6, 23, 14], outline=255, width=2)
+            d.line([19, 14, 17, 25], fill=255, width=2)
+        elif n == 'kid_light':                                             # one small light on a string
+            d.line([12, 14, 15, 8, 21, 8], fill=255)
+            d.line([21, 9, 21, 12], fill=255)
+            d.rectangle([18, 12, 24, 19], outline=255)
+            d.rectangle([20, 14, 22, 17], fill=255)
     sheet.paste(im, (i * N, 0))
 a = np.asarray(sheet)
 Image.fromarray(np.dstack([a * 0 + 255] * 3 + [a]).astype(np.uint8)).save(os.path.join(OUT, 'hoods.png'))
@@ -118,7 +155,7 @@ save(np.vstack([coin, np.broadcast_to(cop.mean((0, 1)) * .72, (8, S, 3))]), 'coi
 # ---------------------------------------------------------------- shapes
 
 g = Glb()
-g.material('Coin'), g.material('Jar'), g.material('Written'), g.material('Paper'), g.material('Rope'), g.material('Tag')
+g.material('Coin'), g.material('Jar'), g.material('Written'), g.material('Paper'), g.material('Rope'), g.material('Tag'), g.material('Rail')
 
 
 def flat(name, tris, uv, mat):
@@ -223,29 +260,88 @@ quad(C[(1, 1, 0)], C[(1, -1, 0)], C[(1, -1, 1)], C[(1, 1, 1)], edge_)
 quad(C[(-1, 1, 1)], C[(-1, -1, 1)], C[(-1, -1, 0)], C[(-1, 1, 0)], edge_)
 flat('Tag', box, buv, 5)
 
-# the slip: folded once, stands by itself, a little warped
-wide, long_, lean = .090, .125, math.radians(64)
+# the slip: one sheet that leans in the rail, a little warped. Its top is over its zero, its foot 5 cm nearer to the cooks. 256 to 180, like paper.png
+wide, long_, lean = .076, .1069, math.radians(64)
 cols = 4
 front, fuv, rest, ruv = [], [], [], []
-def pt(i, j, side):
-    """i along the fold 0..cols, j 0 fold 1 foot"""
-    x_ = (i / cols * 2 - 1) * wide
-    bow = .006 * math.sin(i / cols * math.pi + .4) * j
-    return np.array([x_ * (1 - .02 * j * side), long_ * math.sin(lean) * (1 - j) + .0005, side * (long_ * math.cos(lean) * j + bow)])
+def pt(i, j):
+    """i along the top 0..cols, j 0 top 1 foot"""
+    bow = .004 * math.sin(i / cols * math.pi + .4) * (1 - j)               # the foot is straight, it stands in the groove
+    return np.array([(i / cols * 2 - 1) * wide, long_ * math.sin(lean) * (1 - j) + .0005, -long_ * math.cos(lean) * j - bow])
 for i in range(cols):
-    for side in (-1, 1):
-        a, b, c_, d_ = pt(i, 0, side), pt(i + 1, 0, side), pt(i, 1, side), pt(i + 1, 1, side)
-        # seen from the cooks (-Z) x runs to the left
-        u0, u1 = 1 - i / cols, 1 - (i + 1) / cols
-        out = [[a, b, d_], [a, d_, c_]] if side == 1 else [[b, a, c_], [b, c_, d_]]
-        out_uv = [[(u0, 0), (u1, 0), (u1, 1)], [(u0, 0), (u1, 1), (u0, 1)]] if side == 1 else [[(u1, 0), (u0, 0), (u0, 1)], [(u1, 0), (u0, 1), (u1, 1)]]
-        out = [[t_[0], t_[2], t_[1]] for t_ in out]
-        out_uv = [[t_[0], t_[2], t_[1]] for t_ in out_uv]
-        (front if side == -1 else rest).extend(out), (fuv if side == -1 else ruv).extend(out_uv)
-        inn = [[t_[0], t_[2], t_[1]] for t_ in out]
-        rest.extend(inn), ruv.extend([[t_[0], t_[2], t_[1]] for t_ in out_uv])
+    a, b, c_, d_ = pt(i, 0), pt(i + 1, 0), pt(i, 1), pt(i + 1, 1)
+    u0, u1 = 1 - i / cols, 1 - (i + 1) / cols                              # seen from the cooks (-Z) x runs to the left
+    front.extend([[b, d_, c_], [b, c_, a]]), fuv.extend([[(u1, 0), (u1, 1), (u0, 1)], [(u1, 0), (u0, 1), (u0, 0)]])
+rest = [[t_[0], t_[2], t_[1]] for t_ in front]
+ruv = [[t_[0], t_[2], t_[1]] for t_ in fuv]
 flat('Written', front, fuv, 2)
 flat('Blank', rest, ruv, 3)
+
+# the rail they stand in: one batten along the counter's front edge, with a saw cut in it. Its zero is the middle of the groove, on the counter
+half, cuts = .88, 6
+prof = [(-.015, .0), (-.0155, .013), (-.0115, .0185), (-.0030, .0190), (-.0012, .0085), (.0016, .0085), (.0030, .0215), (.0120, .0225), (.0170, .0180), (.0170, .0)]
+way = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.array(prof), axis=0).T))]) / .11
+rail, railuv = [], []
+def bar(i, k):
+    x_ = half * (i / cuts * 2 - 1)
+    z_, y_ = prof[k]
+    knife = .0011 * math.sin(i * 2.6 + k * 1.3) * (y_ > .012)              # a knife made it, no machine
+    return np.array([x_ + (.004 * math.sin(k * 2.1) if i in (0, cuts) else 0), y_ + knife, z_ + knife * .7])
+for i in range(cuts):
+    for k in range(len(prof) - 1):
+        a, b, c_, d_ = bar(i, k), bar(i + 1, k), bar(i, k + 1), bar(i + 1, k + 1)
+        rail.extend([[a, d_, b], [a, c_, d_]])
+        u0, u1 = i / cuts * 8, (i + 1) / cuts * 8
+        railuv.extend([[(u0, way[k]), (u1, way[k + 1]), (u1, way[k])], [(u0, way[k]), (u0, way[k + 1]), (u1, way[k + 1])]])
+for i, turn in ((0, 1), (cuts, 0)):                                        # its two ends, one half before the groove and one behind it
+    for part in ((0, 1, 2, 3, 4), (5, 6, 7, 8, 9)):
+        c3 = [bar(i, k) for k in part]
+        if part[0] == 0:
+            c3.append(np.array([c3[-1][0], 0, c3[-1][2]]))
+        else:
+            c3.insert(0, np.array([c3[0][0], 0, c3[0][2]]))
+        for k in range(1, len(c3) - 1):
+            t_ = [c3[0], c3[k], c3[k + 1]]
+            rail.append(t_ if turn else [t_[0], t_[2], t_[1]]), railuv.append([(.1, .1), (.3, .1), (.3, .3)])
+flat('Rail', rail, railuv, 6)
+# the little dipper a traveler brings along for the pot over the fire: a bowl and its handle out of one piece of wood. Its zero is the middle of
+# its foot, the handle goes to +Z and up; the fist is at (0, .118, .205), see travelers/cup.gd
+prof = [(.0, .000), (.020, .000), (.034, .011), (.0425, .030), (.0430, .049), (.0375, .0505), (.0345, .031), (.022, .014), (.0, .011)]
+K = 11
+cup, cupuv = [], []
+way = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.array(prof), axis=0).T))]) / .16
+def cup_pt(i, j):
+    r, h = prof[i]
+    t = (j % K) * 2 * math.pi / K + .1
+    w = r * (1 + .025 * math.sin(2 * t + 1) + .02 * math.sin(3 * t))       # carved, not turned
+    return np.array([w * math.cos(t), h + (.0015 * math.sin(t * 2) if h > .04 else 0), w * math.sin(t)])
+for i in range(len(prof) - 1):
+    for j in range(K):
+        a, b, c_, d_ = cup_pt(i, j), cup_pt(i, j + 1), cup_pt(i + 1, j), cup_pt(i + 1, j + 1)
+        ua, ub = j / K * 2, (j + 1) / K * 2
+        if prof[i][0] > 0:
+            cup.append([a, c_, b]), cupuv.append([(ua, way[i]), (ua, way[i + 1]), (ub, way[i])])
+        if prof[i + 1][0] > 0:
+            cup.append([b, c_, d_]), cupuv.append([(ub, way[i]), (ua, way[i + 1]), (ub, way[i + 1])])
+line = [((.0400, .040), .0125, .0070), ((.0800, .066), .0085, .0062), ((.1400, .094), .0080, .0060), ((.2050, .118), .0105, .0065), ((.2500, .131), .0115, .0060), ((.2640, .130), .0060, .0040)]      # z and y, half as wide, half as thick
+def rod(i, k):
+    (z_, y_), w, h = line[i]
+    a = math.radians(24)
+    s_, u_ = [(1, .55), (.55, 1), (-.55, 1), (-1, .55), (-1, -.55), (-.55, -1), (.55, -1), (1, -.55)][k % 8]
+    return np.array([s_ * w + .0015 * math.sin(i * 1.9), y_ + u_ * h * math.cos(a), z_ - u_ * h * math.sin(a)])
+for i in range(len(line) - 1):
+    for k in range(8):
+        a, b, c_, d_ = rod(i, k), rod(i, k + 1), rod(i + 1, k), rod(i + 1, k + 1)
+        cup.extend([[a, b, c_], [b, d_, c_]])
+        u0, u1, v0, v1 = i / 5, (i + 1) / 5, .5 + k / 16, .5 + (k + 1) / 16
+        cupuv.extend([[(u0, v0), (u0, v1), (u1, v0)], [(u0, v1), (u1, v1), (u1, v0)]])
+for k in range(1, 7):
+    cup.append([rod(5, 0), rod(5, k), rod(5, k + 1)]), cupuv.append([(.1, .1), (.2, .1), (.2, .2)])
+flat('Dipper', cup, cupuv, 6)
+sip = [[[0, 0, 0], cup_pt(6, j + 1) * [1, 0, 1], cup_pt(6, j) * [1, 0, 1]] for j in range(K)]
+flat('Sip', sip, [[(.5, .5), (.6, .5), (.5, .6)]] * K, 6)                   # what is in it, at height 0
+wood = scans.small(scans.grade(scans.read(os.path.join(SCANS, 'wood_beam-rough'), (0, 0, 1, .25)), .62, 1.05, (1.06, .97, .86)), 256)
+save(wood[:64], 'rail.png')
 g.save(os.path.join(OUT, 'evening.glb'))
-for n_, m in zip(['Coin', 'Jar', 'Rope', 'Tag', 'Written', 'Blank'], g.j['meshes']):
+for n_, m in zip(['Coin', 'Jar', 'Rope', 'Tag', 'Written', 'Blank', 'Rail', 'Dipper', 'Sip'], g.j['meshes']):
     print(m['name'], g.j['accessors'][m['primitives'][0]['indices']]['count'] // 3, 'triangles')

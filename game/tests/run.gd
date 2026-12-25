@@ -10,11 +10,13 @@ var good := 0
 
 
 func _ready() -> void:
+	OnTable.before()
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	k = main.kitchen
 	main.start()
 	OnTable.ladle(k)                                       # it hangs in the big pot otherwise
+	OnTable.loose(k)
 	var all := [_grips, _two_free_hands, _full_bowl, _dough_amount, _dough_travels, _falls_off, _hand_over, _tidy, _pouring, _in_and_out, _putting_down, _kneading, _stirring, _fingers, _quick, _a_player]
 	var only := OS.get_cmdline_user_args()                   # run.tscn -- _pouring _fingers: just these
 	for t: Callable in all:
@@ -187,7 +189,10 @@ func _falls_off() -> void:
 	await wait(1.2)
 	check("what misses the table falls", o.global_position.y < 0.5, o.global_position)
 	await wait(2.6)
-	check("and comes back by itself", o.global_position.y > 0.95, o.global_position)
+	check("and lies there for whoever picks it up", o.global_position.y > -0.1 and o.global_position.y < 0.5, o.global_position)
+	o._lost = o.stays() - 0.3
+	await wait(1.6)
+	check("forgotten, it comes back by itself", o.global_position.y > 0.95, o.global_position)
 
 
 func _hand_over() -> void:
@@ -302,15 +307,20 @@ func pick(it: Item, spot := Vector3(0, 0.03, 0)) -> void:
 	var c := k.my_cook()
 	var from := c.place
 	var there := it.global_position
-	var step := absf(from.y + 1.08) < 0.12 and absf(there.z) < 0.74 and absf(there.x) < 1.72 and absf(there.x - from.x) > 0.45
-	if step:                                                 # along the counter to where it stands, and back
-		c.place.x = clampf(there.x, -1.40, 1.20)
-		await look(it, spot)
-		await wait(0.4)
 	await look(it, spot)
+	if absf(from.y + 1.08) < 0.12 and absf(there.z) < 0.74 and absf(there.x) < 1.72:
+		for x: float in [from.x, there.x, there.x + 0.45, there.x - 0.45]:      # along the counter until nothing stands before it, and back
+			c.place.x = clampf(x, -1.40, 1.20)
+			await look(it, spot)
+			if k.flat.over == it and k.flat.job == "take":
+				break
+			await wait(0.4)                                  # the head leans over the table
+			await look(it, spot)
+			if k.flat.over == it and k.flat.job == "take":
+				break
 	await click()
 	check("one click takes the " + it.kind, held() == it, held().kind if held() else "nothing")
-	if step:
+	if c.place != from:
 		c.place = from
 		await wait(0.3)
 
@@ -431,9 +441,12 @@ func _putting_down() -> void:
 			if held():
 				k.flat.done.erase("x")                           # no room there, or it fits into something: also fine
 			for o: Item in before:
+				if o.holders:                                      # you clicked right on it: the other hand took it
+					continue
 				check("putting the %s down moves no %s" % [kind, o.kind], o.global_position.distance_to(before[o]) < 0.012, o.global_position - before[o])
 			if held() == null:
-				check("the %s lies on the table" % kind, it.global_position.y > 0.99 and it.global_position.y < 1.3, it.global_position)
+				var on := it.global_position.y > 0.99 and it.global_position.y < 1.3
+				check("the %s lies on the table, or if that is full on the ground before you" % kind, on or it.global_position.y < 0.1 and it.laid and kind in ["board", "basket"], it.global_position)
 		if held():
 			await put(0.0, -0.6)
 			await put(-0.9, -0.5)

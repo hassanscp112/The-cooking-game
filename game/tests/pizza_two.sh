@@ -6,14 +6,14 @@ cd "$(dirname "$0")/.."
 T=${KEEP:-$(mktemp -d)}
 play() { timeout 110 godot --headless --max-fps 60 res://tests/pizza_try.tscn -- "$T" "$1" 2>&1 | while IFS= read -r l; do echo "$(( ($(date +%s%N) - T0) / 1000000 )) $l"; done > "$T/$2"; }
 T0=$(date +%s%N)
-play "start; known; oven 1 0.9; bake 2; ladle; wait .3; near ladle 3.4 -.85 1.5; near knife 3.12 -.66 1.57; until 2; wait 1; flat .155 3.45 -.25; go 2.85 -.25; wait .3; now sauce;
-on ladle .3 0 .25 .237; click; wait .6; on sauce_crock; wait .3; down; wait 1.2; up; wait .4; to 3.45 .9 -.25; wait .2; down; wait 1.8; spiral 5 3.4 .01 .11; up; wait .4; to 3.40 .9 -.95; click; wait 1; now sauced; tell;
-near ladle 1 .1 0; go 2.70 -.90; wait ${WA:-33}; now cuts; go 2.70 -.32; wait .3; on knife .3; see; click; wait .6; now knife; to 3.40 .9 -.42 .5; wait .4; down; drag 0 .8 1.1; up; wait .3; to 3.45 .9 -.30 .5; wait .3; down; drag 0 .8 1; up; wait .3;
-to 3.45 .9 -.52 .5; wait .3; down; drag 0 .8 1; up; wait .4; now cut; to 3.1 1.2 -1.4; until 3; wait 8; slices; wait 3" a &
+play "start; known; oven 1 0.9; bake 2; ladle; wait .3; near ladle 4.82 0.05 1.5; near knife 4.54 0.24 1.57; until 2; wait 1; flat .155 4.87 0.65; go 4.27 0.65; wait .3; now sauce;
+on ladle .3 0 .25 .237; click; wait .6; on sauce_crock; wait .3; down; wait 1.2; up; wait .4; to 4.87 .9 0.65; wait .2; down; wait 1.8; spiral 5 3.4 .01 .11; up; wait .4; to 4.82 .9 -0.05; click; wait 1; now sauced; tell;
+near ladle 1 .1 0; go 4.12 0; wait ${WA:-33}; now cuts; go 4.12 0.58; wait .3; on knife .3; see; click; wait .6; now knife; to 4.82 .9 0.48 .5; wait .4; down; drag 0 .8 1.1; up; wait .3; to 4.87 .9 0.6 .5; wait .3; down; drag 0 .8 1; up; wait .3;
+to 4.87 .9 0.38 .5; wait .3; down; drag 0 .8 1; up; wait .4; now cut; to 4.52 1.2 -0.5; until 3; wait 8; slices; wait 3" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; known; oven 1 0.9; bake 2; wait 15; brew ladle; brew sauce_crock; go 2.85 -.25; now cheese; tub; click; wait .6; to 3.45 .9 -.25 .4; wait .1; down; wait .2; spiral 2 2.5 0 .1; up; wait .3; tell; to 3.25 .9 -.02 .3; click; wait .8; see;
-go 2.55 .6; on peel .3 0 0 -.85; click; wait .7; on dough .4; wait .2; click; wait 1.4; go 2.78 2.94; ospot .05 0 .1; wait .3; click; wait 1.7; now baking; wait 5; ospot .12 0 .1; wait .3; down; drag .5 0 .8; up; wait 5; ospot 0 0 .1; wait .3; click; wait 1.5; now baked;
-go 2.55 .6; to 3.40 .95 -.3; wait .3; click; wait 1.4; tell; now laid; go 2.78 2.94; to 3.5 1.45 2.5 .4; see; click; wait 1.2; go 2.6 .1; now empty; wait 11; to 3.42 .9 -.40 .4; see; click; wait 1.4; now slice; until 3; wait 8; slices; wait 3" b &
+play "wait 1; join 127.0.0.1; until 2; known; oven 1 0.9; bake 2; wait 15; brew ladle; brew sauce_crock; go 4.27 0.65; now cheese; tub; click; wait .6; to 4.87 .9 0.65 .4; wait .1; down; wait .2; spiral 2 2.5 0 .1; up; wait .3; tell; to 4.67 .9 0.88 .3; click; wait .8; see;
+go 3.97 1.5; on peel .3 0 0 -.85; click; wait .7; on dough .4; wait .2; click; wait 1.4; go 3.8 4.01; ospot .05 0 .1; wait .3; click; wait 1.7; now baking; wait 5; ospot .12 0 .1; wait .3; down; drag .5 0 .8; up; wait 5; ospot 0 0 .1; wait .3; click; wait 1.5; now baked;
+go 3.97 1.5; to 4.82 .95 0.6; wait .3; click; wait 1.4; tell; now laid; go 3.8 4.01; to 4.52 1.45 3.57 .4; see; click; wait 1.2; go 4.02 1; now empty; wait 11; to 4.84 .9 0.5 .4; see; click; wait 1.4; now slice; until 3; wait 8; slices; wait 3" b &
 sleep 0.5
 play "wait ${WC:-64}; join 127.0.0.1; until 3; now there; wait 8; slices; wait 1" c &
 wait

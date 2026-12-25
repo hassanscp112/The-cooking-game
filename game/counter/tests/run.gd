@@ -141,7 +141,7 @@ func _piles() -> void:
 
 
 func _tray() -> void:
-	for n: String in ["salt_cellar", "sumac_bowl", "tasting_spoon"]:
+	for n: String in ["salt_cellar", "tasting_spoon"]:            # the sumac stands on the manqal's board
 		var it := thing(n)
 		check("on the tray: " + n, absf(it.global_position.y - Kitchen.TOP - Places.TRAY_FLOOR) < 0.006 and it.global_basis.y.y > 0.98, [it.global_position, it.global_basis.y.y])
 	var s := thing("salt_cellar")
