@@ -41,7 +41,7 @@ func _ready() -> void:
 		k.parts.erase(real_evening)
 		real_evening.name = "Real_Evening"
 		real_evening.free()
-	var all := [_a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _tea, _from_the_tray, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
+	var all := [_a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _tea, _from_the_tray, _gates, _low_fire, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
 	if only == PackedStringArray(["_real_soup"]):
 		all = [_real_soup]
 	for t: Callable in all:
@@ -837,6 +837,66 @@ func _solid_food() -> void:
 	check("the same bowl is good for the next one", await until(func() -> bool: return next._holding and next.bowl == b, 25.0) and Ware.eaten(b) == 0.0, [next.state, Ware.eaten(b)])
 
 
+## the gate opens before somebody is there, and shuts behind them; who leaves has given up the seat
+func _gates() -> void:
+	g.next_kind = "wanderer"
+	var t: Traveler = g.who[g.call_one()]
+	g.next_kind = ""
+	await wait(0.2)
+	var east: Gate = main.find_child("Way_East", true, false)
+	var west: Gate = main.find_child("Way_West", true, false)
+	check("the gates hang there", east != null and west != null)
+	var at := {}
+	for d: Dictionary in Clearing.camp().gates:
+		at[d.name] = Vector3(d.at[0], 0, d.at[2])
+	check("comes from outside, and the gate is shut", t.spot.distance_to(at.East) > 5.0 and east.open == 0.0, [t.spot, east.open])
+	check("it opens", await until(func() -> bool: return t.spot.distance_to(at.East) < 1.9, 20.0) and east.open > 0.95, [t.spot.distance_to(at.East), east.open])
+	check("the other one doesn't", west.open == 0.0)
+	var began := Time.get_ticks_msec()
+	check("sits by the fire", await until(func() -> bool: return t.state == "waiting", 60.0), t.state)
+	check("the gate is shut again", east.open == 0.0, east.open)
+	var seat := t.seat_no
+	t.leave(Paths.way_out())
+	await wait(0.2)
+	check("its seat is free now", g.free_seat() == seat, [g.free_seat(), seat])
+	check("goes out through the other one", await until(func() -> bool: return west.open > 0.95, 60.0) and t.spot.distance_to(at.West) < 5.0, t.spot)
+	check("and is gone", await until(func() -> bool: return g.who.is_empty(), 20.0))
+	check("which shuts too", await until(func() -> bool: return west.open == 0.0, 5.0), west.open)
+
+
+## the fire is low: one of those who wait throws a stick on it, once in a while
+func _low_fire() -> void:
+	var f := k.get_node_or_null("Fire")
+	var mine := f == null
+	if mine:
+		f = Stand.LowFire.new()
+		f.name = "Fire"
+		k.add_child(f)
+	var t := guest()
+	g._fire_wait = 0.0
+	await wait(3.0)
+	check("a good fire needs nothing", t._stick == null and g._fire_wait <= 2.0)
+	if mine:
+		f.camp.flame = 0.3
+	else:
+		f.camp.wood.clear()
+	check("picks up a stick", await until(func() -> bool: return is_instance_valid(t._stick), 12.0))
+	check("and throws it on", await until(func() -> bool: return f.gifts.size() == 1 if mine else f.camp.wood.size() == 1, 4.0))
+	check("its hand is empty", not is_instance_valid(t._stick) and t.state == "waiting")
+	await wait(6.0)
+	check("not another one at once", g._fire_wait > 100.0 and not is_instance_valid(t._stick), g._fire_wait)
+	# something better to do in the middle of it
+	g._stoke(t.number, 3)
+	check("again", await until(func() -> bool: return is_instance_valid(t._stick), 4.0))
+	var b := bowl()
+	fill(b)
+	put(b, Vector3(0.3, 1.003, 0.47))
+	check("drops it for a soup", await until(func() -> bool: return t._holding, 25.0) and not is_instance_valid(t._stick), t.state)
+	if mine:
+		k.remove_child(f)
+		f.free()
+
+
 ## what a friend sees who comes in the middle of it, whatever is going on just then: the same one goes on and ends the visit
 func _late_friend() -> void:
 	for at in ["coming", "fetching", "tasting", "settling", "eating", "returning", "giving"]:
@@ -902,6 +962,7 @@ func _ways() -> void:
 		ends.append(Vector3(-1.3 + 0.65 * i, 0, Traveler.BEFORE))
 	ends.append(Paths.way_in()[-1])
 	var worst := 1.0
+	var longest := []
 	for a: Vector3 in ends:
 		for b: Vector3 in ends:
 			if a == b:
@@ -915,9 +976,30 @@ func _ways() -> void:
 					if not Paths.open(Vector2(p.x, p.z), 0.12):
 						check("nothing stands in the way", false, [a, b, p])
 			check("gets there", way[-1].distance_to(b) < 0.01, [a, b])
-			worst = maxf(worst, long / maxf(a.distance_to(b), 2.0))
-	check("without going round and round", worst < 2.2, worst)
+			if long / maxf(a.distance_to(b), 2.0) > worst:
+				worst = long / maxf(a.distance_to(b), 2.0)
+				longest = way
+	check("without going round and round", worst < 2.2, [worst, longest])
 	var road := Paths.way_in()
 	check("comes from far down the road", road[0].distance_to(Clearing.FIRE) > 13.0, road[0])
-	for p: Vector3 in road + Paths.way_out():
-		check("the road is free", Paths.open(Vector2(p.x, p.z)), p)
+	var gates: Dictionary = {}
+	for d: Dictionary in Clearing.camp().gates:
+		gates[d.name] = Vector3(d.at[0], 0, d.at[2])
+	for one: Array in [[road, gates.East], [Paths.way_out(), gates.West]]:
+		var least := INF
+		var far := 0.0
+		for i in one[0].size() - 1:
+			for q in 8:
+				var p: Vector3 = one[0][i].lerp(one[0][i + 1], q / 8.0)
+				var flat := Vector2(p.x, p.z)
+				least = minf(least, p.distance_to(one[1]))
+				far = maxf(far, p.distance_to(one[1]) if p.distance_to(Clearing.FIRE) > one[1].distance_to(Clearing.FIRE) else 0.0)
+				if not Paths.open(flat):
+					check("the road is free", false, p)
+				if p.distance_to(one[1]) > 2.5 and p.distance_to(Clearing.FIRE) < one[1].distance_to(Clearing.FIRE):
+					if Clearing.room_for(flat).distance_to(flat) > 0.02:
+						check("no trunk stands in the road", false, [p, Clearing.room_for(flat)])
+					if Clearing.water_at(flat) > Clearing.high(flat):
+						check("dry feet", false, p)
+		check("goes through the middle of its gate", least < 0.45, least)
+		check("and on behind it", far > 5.0, far)

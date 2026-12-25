@@ -126,3 +126,12 @@ static func add(k: Kitchen, kind: String, at: Vector3) -> Item:
 	it.setup(kind, k.new_id(), Transform3D(Basis(), at), k)
 	k.add_item(it)
 	return it
+
+
+## the camp fire of game/fire/, as long as that isn't here
+class LowFire extends Node:
+	var camp := {flame = 1.0}
+	var gifts := []
+
+	func gift(from: Vector3) -> void:
+		gifts.append(from)

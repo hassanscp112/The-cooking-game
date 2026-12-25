@@ -13,6 +13,8 @@ const NOBODY := 0
 const HAND_OVER := 0.62                                  # a bowl this near to a traveler's hands is meant for it
 const SEE_IT := 1.7
 const LOW := 0.36                                         # flames so low that somebody by the fire throws a stick on it,
+const BY_GATE := 5.4                                     # metres: the leaves swing out towards those who come
+const SWING := 1.3                                       # seconds
 const AGAIN := 120.0                                     # but not more often than this
 const STAYS := 60.0                                      # who has had soup waits so long for a glass of tea, or the other way round
 
@@ -29,6 +31,9 @@ var coming := false                                      # travelers come by the
 var _next := 1
 var _wait := 6.0
 var _fire_wait := 20.0
+var _gates := []
+var _gate_at := {}                                       # Gate -> the ground in its middle
+var _ajar := {}                                          # Gate -> how far it has come, evenly
 var _meals := {}                                         # number -> {bowl: whatever it got, how: it eats that, face, back: where the bowl goes at the end}
 var _asked := {}                                         # number -> true while its hands are out
 var _left := {}                                          # what somebody brought back half full, until a cook has had it in hand. The host's
@@ -71,13 +76,15 @@ func _somebody() -> String:
 
 func free_seat() -> int:
 	for i in seats.size():
-		if not who.values().any(func(t: Traveler) -> bool: return t.seat_no == i):
+		if not who.values().any(func(t: Traveler) -> bool: return t.seat_no == i and t.state not in ["leaving", "away"]):      # the way out is long
 			return i
 	return -1
 
 
 func _process(dt: float) -> void:
 	_keep_bowls()
+	_mind_gates(dt)
+	Paths.avoid(kitchen.blocks)
 	if not _boss():
 		return
 	if coming:
@@ -103,6 +110,27 @@ func _process(dt: float) -> void:
 				t.stays -= dt
 				if t.stays <= 0.0:
 					_all(_go, [n])
+
+
+## Both gates of the road open for whoever comes near and shut again behind them. For everything in the group "passes" (a Node3D),
+## also a horse; every device does it by itself
+func _mind_gates(dt: float) -> void:
+	if _gates.is_empty():
+		for c in kitchen.get_parent().get_children():
+			if c is Clearing:
+				_gates = c.gates.values()
+				for g: Dictionary in Clearing.camp().gates:
+					_gate_at[c.gates[g.name]] = Vector3(g.at[0], 0, g.at[2])
+	var all := get_tree().get_nodes_in_group("passes")
+	for g: Gate in _gates:
+		var to := float(all.any(func(n: Node3D) -> bool: return (n.global_position * Vector3(1, 0, 1)).distance_to(_gate_at[g]) < BY_GATE))
+		var now: float = _ajar.get(g, 0.0)
+		if now == to:
+			continue
+		if now == 1.0 - to:
+			Sfx.play("gate", _gate_at[g] + Vector3(0, 1.5, 0), 1.0)
+		_ajar[g] = move_toward(now, to, dt / SWING)
+		g.open = smoothstep(0.0, 1.0, _ajar[g])
 
 
 ## the fire (game/fire/, when it is there) is low, and somebody sits beside it and has nothing to do
@@ -257,6 +285,7 @@ func _arrive(n: int, way: Array) -> void:
 func _new(n: int, seat: int, kind: String) -> Traveler:
 	var t := Traveler.new(n)
 	t.name = "Traveler_%d" % n
+	t.add_to_group("passes")
 	add_child(t)
 	t.ground = Paths.height
 	if not Figure.KINDS.has(kind):                           # a friend with another version of the game
