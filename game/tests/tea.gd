@@ -15,7 +15,7 @@ func _ready() -> void:
 	t = k.get_node("Tea")
 	await wait(0.3)
 	var only := OS.get_cmdline_user_args()
-	for f: Callable in [_steeping, _too_strong, _on_the_kettle, _strewing, _on_food, _the_lid, _long_pour, _sugar_melts, _the_kettle_takes_the_pot, _the_tray, _what_it_is, _back_again]:
+	for f: Callable in [_steeping, _too_strong, _on_the_kettle, _strewing, _on_food, _the_lid, _long_pour, _sugar_melts, _the_kettle_takes_the_pot, _the_tray, _what_it_is, _a_guest, _back_again]:
 		if only and String(f.get_method()) not in only:
 			continue
 		await f.call()
@@ -263,6 +263,35 @@ func _what_it_is() -> void:
 	fill(g, {tea = 2.0, water = 98.0}, 78.0)
 	d = Dish.of(k, g)
 	check("hardly any tea in it is bland", d.get("word") == "bland", d)
+
+
+## the travelers' own checks look at how it drinks (travelers/tests/run.gd). Here: does it take what was really brewed?
+func _a_guest() -> void:
+	var guests: Node = k.get_node("Guests")
+	guests.coming = false
+	var g := glass(3)
+	fill(g, {tea = 45.0, water = 45.0}, 78.0)
+	t._take(g.id, "sugar", 6.0)
+	g.empty_out()
+	g.global_transform = Transform3D(Basis.IDENTITY, Vector3(0.3, 1.012, 0.47))
+	g.reset_physics_interpolation()
+	var who: Traveler = guests.who[guests.call_one()]
+	var secs := 0.0
+	while not who._holding and secs < 40.0:
+		await wait(0.25)
+		secs += 0.25
+	check("a traveler takes the glass", who._holding and who.bowl == g, who.state)
+	var faces := {}
+	secs = 0.0
+	while who.state != "leaving" and secs < 130.0:
+		await wait(0.5)
+		secs += 0.5
+		faces[who.face.shown] = true
+	check("likes it", faces.has("delighted") or faces.has("pleased"), faces)
+	check("drinks it up", brew(g).amount() < 8.0, brew(g).everything())
+	check("stirred the sugar in", t.sugar.get(g.id, 0.0) < 1.5, t.sugar)
+	check("and brings the glass back", absf(g.global_position.y - 1.012) < 0.03 and g.global_basis.y.y > 0.98, g.global_position)
+	guests.coming = true
 
 
 func _back_again() -> void:
