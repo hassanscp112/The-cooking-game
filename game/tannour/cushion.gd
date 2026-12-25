@@ -19,6 +19,7 @@ func lay(b: Flatbread) -> void:
 	var to := Transform3D(Basis(Vector3.UP, (global_basis.inverse() * b.global_basis).get_euler().y), Vector3(0, -FACE - 0.001, 0))
 	if holders and mine():
 		piled = true
+		b.ride(null)
 		fill([b] as Array[Item])
 	else:
 		b.ride(self)
@@ -47,10 +48,11 @@ func empty_out() -> void:
 	piled = false
 
 
+## it goes from hand to hand with the bread on it, on every device
 func hold_changed() -> void:
-	var had := bread if holders and mine() and is_instance_valid(bread) and not bread in cargo else null
+	var had := bread if holders and is_instance_valid(bread) else null
 	super()
-	if had:                                              # it came to me with a bread on it
+	if had and not (mine() and had in cargo):
 		bread = null
 		lay(had)
 
@@ -76,3 +78,17 @@ func hang_up() -> void:
 func _process(_dt: float) -> void:
 	if bread and not is_instance_valid(bread):
 		bread = null
+
+
+# for a friend who comes late: the kitchen lets it ride again by itself, see Kitchen.become
+
+func pack() -> PackedByteArray:
+	return var_to_bytes(bread.id if bread and is_instance_valid(bread) else -1)
+
+
+func unpack(data: PackedByteArray) -> void:
+	var id_: Variant = bytes_to_var(data) if data else -1
+	bread = kitchen.thing(id_) as Flatbread if id_ is int else null
+	if bread:
+		bread.shelve(false)
+		bread.cling(1.0, 0.0)

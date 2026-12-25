@@ -711,13 +711,17 @@ func flatten(low: float, k: float) -> void:
 	var c := Vector2(x[0], z[0])
 	var first := pow(maxf(1.0, h[0] / low), k)
 	var most := 0.0
+	var mean := 0.0
 	for s in SPOKES:
+		mean += c.distance_to(Vector2(x[_id(RINGS, s)], z[_id(RINGS, s)])) / SPOKES
+	for s in SPOKES:
+		var rounder := pow(clampf(mean / maxf(c.distance_to(Vector2(x[_id(RINGS, s)], z[_id(RINGS, s)])), 0.01), 0.5, 2.0), k * 0.6)      # going round makes it round
 		var was := a[0] / SPOKES
 		var now := was * first
 		for r in range(1, RINGS + 1):
 			var i := _id(r, s)
 			var g := pow(maxf(1.0, h[i] / low), k)
-			var f := sqrt((now + a[i] * g * 0.5) / (was + a[i] * 0.5))
+			var f := sqrt((now + a[i] * g * 0.5) / (was + a[i] * 0.5)) * rounder
 			was += a[i]
 			now += a[i] * g
 			most = maxf(most, f)

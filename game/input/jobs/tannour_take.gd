@@ -3,9 +3,9 @@ extends HandJob
 ## comes up with it. A click does all of that by itself. Of a big lump it takes as much as one bread needs.
 
 const ENOUGH := 420.0            # grams: more than this is a lump that one takes some of
-const ONE := 250.0
-const THIN := 0.0036             # metres
-const MOST := 0.165              # and no wider than this
+const ONE := 290.0
+const THIN := 0.0032             # metres
+const MOST := 0.160              # and no wider than this
 const EVERY := 0.05
 const ROUND := 0.030             # metres it goes about
 
@@ -180,12 +180,12 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 				var low := maxf(THIN, _d.amount() / (PI * MOST * MOST))
 				if _wait <= 0.0 and goes > 0.002:
 					_wait = EVERY
-					_bakery().act(_d, "flat", [snappedf(low, 0.0001), 0.16 if _click else 0.11])
+					_bakery().act(_d, "flat", [snappedf(low, 0.0001), 0.16 if _click else 0.14])
 					Sfx.buzz(5)
 				_high = maxf(_d.height(0.0, 0.0), 0.003)
-				if not f.grip and not _click and (_did > 0.7 or _d.tall < THIN * 1.5):
+				if not f.grip and not _click and _did > 0.7:
 					_lift(c)
-				elif _click and (_d.tall < low * 1.25 or _t > 0.9):
+				elif _click and (_high < low * 1.12 or _t > 0.9):
 					_lift(c)
 				elif not f.grip and not _click:
 					_click = true                              # let go halfway: the rest goes by itself

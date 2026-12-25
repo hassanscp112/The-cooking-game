@@ -81,7 +81,7 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.92
+	return 0.80
 
 
 func pace() -> float:
@@ -123,6 +123,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 				_hit(clampf(_best / FAST, 0.22, 1.0))
 		HIT:
 			_off = lerpf(_off, 0.0, 1.0 - exp(-dt * 45.0))
+			_good = maxf(_good, clampf(_speed / FAST, 0.0, 1.0))      # a push grows while it lasts
 			if _t > (0.05 if _good > 0.5 else 0.12):
 				_land(c, t)
 		OUT:

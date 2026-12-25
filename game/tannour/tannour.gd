@@ -26,9 +26,9 @@ const APART := 0.90                          # of the two half widths: so close 
 const HOLDS := Vector2(6.0, 62.0)            # seconds it stays on the wall: hardly touched, and slapped on with a will
 const LETS_GO := 0.7                         # seconds from its first loose corner until it lies in the embers
 const BEAT := 0.2
-const GOLDEN := 0.74                         # so much of the heat gets between the blisters
+const GOLDEN := 0.98                         # so much more of the heat gets between the blisters than on an iron
 const TELL := 4.0
-const ASHES := 0.150                         # so high it lies on them
+const ASHES := 0.205                         # so high it lies on them
 
 class Stuck:
 	var bread: Flatbread
@@ -38,7 +38,6 @@ class Stuck:
 	var good := 1.0                          # how well it sticks, 0 to 1
 	var secs := 0.0
 	var falls := -1.0                        # seconds since it let go, -1: it sticks
-	var peels := 0.0                         # a hand is taking it off
 	var tell := 0.0
 	var from := Transform3D()                # where it was when it hit the wall
 	var way := 0.0                           # which way it falls
@@ -153,10 +152,17 @@ func pointed(hit: Dictionary, head: Vector3) -> Array:
 	var r := Vector2(p.x, p.z).length()
 	if r > IN.y + 0.045 or p.y > TOP + 0.03 or p.y < FLOOR - 0.03:
 		return []
-	if r > round_at(p.y) + 0.03 or p.y > TOP - 0.03 and p.z > 0.0:   # the rim: what lies behind it
-		var from := to_local(head)
-		var way := (p - from).normalized()
-		p += way * 0.40
+	if r > round_at(p.y) + 0.03 or p.y > TOP - 0.03 and p.z > 0.0:   # the rim: what one would see behind it
+		var way := (p - to_local(head)).normalized() * 0.01
+		var in_ := false
+		for i in 90:
+			p += way
+			var wide := Vector2(p.x, p.z).length() - round_at(p.y)
+			if p.y < FLOOR + 0.05 or in_ and wide > 0.0:
+				break
+			in_ = in_ or wide < -0.01 and p.y < TOP
+		if not in_:
+			return []
 	return [atan2(p.x, -p.z), p.y]
 
 
@@ -179,7 +185,7 @@ func bread_at(place: Array) -> Stuck:
 	for s in on:
 		if not is_instance_valid(s.bread) or s.falls >= 0.0 and s.falls < LETS_GO:
 			continue
-		var d := Vector2(wrapf(place[0] - s.at, -PI, PI) * round_at(s.high), place[1] - s.high) if s.falls < 0.0 else Vector2(0.0, place[1] - 0.18)
+		var d := Vector2(wrapf(place[0] - s.at, -PI, PI) * round_at(s.high), place[1] - s.high) if s.falls < 0.0 else Vector2(0.0, place[1] - 0.22)
 		var far := d.length() - maxf(s.bread.half.x, s.bread.half.y)
 		if s.falls >= 0.0:
 			far = d.y                                        # anywhere low down in there
@@ -215,7 +221,7 @@ func free_at(place: Array, wide: float) -> Array:
 
 ## the clay inside at this height
 func clay(high: float) -> float:
-	return clampf(hot * lerpf(0.80, 0.60, clampf((high - 0.2) / 0.5, 0.0, 1.0)), 0.0, 1.0)
+	return clampf(hot * lerpf(0.75, 0.63, clampf((high - 0.2) / 0.5, 0.0, 1.0)), 0.0, 1.0)
 
 
 ## what comes up from the embers and the flames, for something that looks that way (own space)
@@ -260,6 +266,19 @@ func _take_up(d: Dough, id: int, c: TannourCushion, was: Dictionary) -> void:
 	var b := kitchen.make("flatbread", id, at_) as Flatbread
 	b.becomes(was)
 	c.lay(b)
+
+
+## a sheet that is a raw bread already
+func take_sheet(b: Flatbread, c: TannourCushion) -> void:
+	if _friends():
+		_hear_sheet.rpc(b.id, c.id)
+	c.lay(b)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_sheet(id: int, c: int) -> void:
+	if kitchen.thing(id) is Flatbread and kitchen.thing(c) is TannourCushion:
+		kitchen.thing(c).lay(kitchen.thing(id))
 
 
 ## the cushion hits the wall
@@ -321,9 +340,38 @@ func _peel(id: int) -> void:
 			on.erase(s)
 			s.bread.blows = 0.0
 			s.bread.cling(0.0, 0.0)
+			if s.bread.turning > 0.0:
+				s.bread.turn_over(s.bread.way, false)
 			s.bread.shelve(false)
 			if kitchen.host():
 				_breads()._say_baked(s.bread)
+
+
+## it hangs over the hook now
+func hook_up(b: Flatbread, h: TannourHook) -> void:
+	kitchen.claim(b)
+	if _friends():
+		_hear_hook.rpc(b.id, h.id)
+	h.lay(b)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_hook(id: int, h: int) -> void:
+	if kitchen.thing(id) is Flatbread and kitchen.thing(h) is TannourHook:
+		kitchen.thing(h).lay(kitchen.thing(id))
+
+
+## all that hangs over the hook comes off it and lies in a pile there
+func pile_up(h: TannourHook, at_: Vector3, yaw: float) -> void:
+	if _friends():
+		_hear_pile.rpc(h.id)
+	h.pile(at_, yaw)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_pile(h: int) -> void:
+	if kitchen.thing(h) is TannourHook:
+		kitchen.thing(h).lose()
 
 
 @rpc("authority", "reliable", "call_remote", 4)
@@ -363,11 +411,14 @@ func _process(dt: float) -> void:
 		s.secs += dt * haste
 		if s.falls >= 0.0:
 			s.falls += dt
-		elif kitchen.host() and s.peels <= 0.0 and s.secs > lerpf(HOLDS.x, HOLDS.y, s.good):
+		elif kitchen.host() and s.bread.turning < 0.02 and s.secs > lerpf(HOLDS.x, HOLDS.y, s.good):
 			if _friends():
 				_say_falls.rpc(s.bread.id)
 			_falls(s)
 		_put(s)
+	for it: Item in [cushion, hook]:                         # put back at its peg
+		if not it.shelved and it.holders.is_empty() and it.inside == null and it.global_position.distance_to(it.home.origin) < 0.03 and not (it == cushion and cushion.bread) and not (it == hook and hook.breads):
+			it.call("hang_up")
 	_beat += dt
 	if _beat >= BEAT:
 		for s in on:
@@ -417,8 +468,8 @@ func _bake(s: Stuck, dt: float) -> void:
 			wall[i] = 0.55 + 0.45 * hearth.embers + 0.10 * sin(i * 2.4)
 			air[i] = clay(0.3) * 0.75
 		else:
-			wall[i] = clay(h) * part * (1.0 + 0.18 * sin(i * 2.4) * sin(i * 0.7 + 1.0)) * (1.0 - b.blow * 0.10)
-			air[i] = clay(h) * 0.50 + (hearth.flame * 0.5 + hearth.embers * 0.5) * 0.42 * clampf(1.2 - (h - 0.12) * 1.1, 0.2, 1.0)
+			wall[i] = clay(h) * 0.83 * part * (1.0 + 0.18 * sin(i * 2.4) * sin(i * 0.7 + 1.0)) * (1.0 - b.blow * 0.10)
+			air[i] = clay(h) * 0.41 + (hearth.flame * 0.4 + hearth.embers * 0.5) * 0.40 * clampf(0.98 - (h - 0.12) * 0.55, 0.2, 1.0)
 	var less := [air.duplicate(), wall.duplicate()]          # the whole face sees the fire here, not only the blisters: it goes golden all over
 	o.step(1, wall, dt)
 	o.step(0, air, dt)
@@ -428,7 +479,7 @@ func _bake(s: Stuck, dt: float) -> void:
 		Browning.step(o.ground[side], (o.wet[side] as PackedFloat32Array).duplicate(), less[side], dt)
 	b.show_baking()
 	var set_ := minf(o.mean(o.done, 0), o.mean(o.done, 1))
-	if s.falls < 0.0 and s.peels <= 0.0:
+	if s.falls < 0.0 and b.turning < 0.02:
 		b.blows = 0.62 * smoothstep(0.42, 0.72, set_) * smoothstep(0.011, 0.006, b.thick)
 	b._awake = maxf(b._awake, 0.5)
 	if kitchen.host():
@@ -468,8 +519,7 @@ func home_for(it: Item, hit: Dictionary) -> Variant:
 
 
 func pack() -> Dictionary:
-	return {hot = hot, on = on.filter(func(s: Stuck) -> bool: return is_instance_valid(s.bread)).map(func(s: Stuck) -> Array: return [s.bread.id, s.at, s.high, s.tilt, s.good, s.secs, s.falls]),
-		cushion = cushion.bread.id if cushion.bread else -1, hook = hook.breads.map(func(b: Flatbread) -> int: return b.id)}
+	return {hot = hot, on = on.filter(func(s: Stuck) -> bool: return is_instance_valid(s.bread)).map(func(s: Stuck) -> Array: return [s.bread.id, s.at, s.high, s.tilt, s.good, s.secs, s.falls])}
 
 
 func unpack(w: Dictionary) -> void:
@@ -493,11 +543,6 @@ func unpack(w: Dictionary) -> void:
 		if s.falls < 0.0:
 			b.cling(0.0, 1.0, round_at(s.high), OPENS, s.tilt)
 		_put(s)
-	if kitchen.thing(w.get("cushion", -1)) is Flatbread:
-		cushion.lay(kitchen.thing(w.cushion))
-	for id: int in w.get("hook", []):
-		if kitchen.thing(id) is Flatbread:
-			hook.lay(kitchen.thing(id))
 
 
 func tidy() -> void:
