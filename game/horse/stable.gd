@@ -75,6 +75,18 @@ func goes(h: Horse) -> void:
 	_minds[h].blocks.clear()
 
 
+## what a horse keeps off the ground: the hind part, and the chest with the neck and the hood. See past_people() in look/evening.gdshaderinc
+func shades() -> PackedVector4Array:
+	var out := PackedVector4Array()
+	var eye := get_viewport().get_camera_3d()
+	for h: Horse in _minds:
+		if eye == null or eye.global_position.distance_to(h.position) < 16.0:
+			for part: Vector2 in [Vector2(0.42, 1.50), Vector2(-0.38, 1.80)]:
+				var p := h.position + Basis(Vector3.UP, h.yaw) * Vector3(0, 0, part.x)
+				out.append(Vector4(p.x, Clearing.high(Vector2(p.x, p.z)), p.z, part.y))
+	return out
+
+
 ## a hoof on earth, or on the cobbles
 func _step(at: Vector3, loud: float) -> void:
 	var p := Vector2(at.x, at.z)
