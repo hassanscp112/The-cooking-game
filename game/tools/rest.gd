@@ -1,6 +1,7 @@
 class_name ToolRest
 extends Node3D
-## The wooden rest beside the board. Every cutting tool has its own place on it and goes back there with one click. Which tool is
+## The wooden rest beside the board. Every cutting tool has its own notch in it and goes back there with one click. There are four of the
+## same kitchen knife, one for each cook, so that friends can cut different things at the same time. Which tool is
 ## for what nobody has to learn by heart: aim at a food with the wrong one, and the right one lights up here, see ask_for().
 ##
 ## The rest itself is part of the cart, no thing. A tool that lies on it is `shelved`, so nothing knocks it off. Everybody sees by
@@ -8,15 +9,21 @@ extends Node3D
 
 const FILE := "res://tools/tools.glb"
 const AT := Vector3(-0.760, 0.0, -0.530)     # the middle of its foot on the counter, right beside the board. See the table in README.md
+const WIDE := 0.310                          # and how wide it is, 0.44 deep
 const SLOPE := 0.15708                       # nine degrees: it goes up away from the cook. The same numbers as in tools/art/cutting_tools.py
+const LEAN := 0.61087                        # and so far a blade lies over, on the tooth beside its notch
 const FRONT := Vector2(0.0235, -0.225)       # height and depth of its lower end
 const BUTT := 0.020                          # so far up from there lies the end of a handle
-## where each lies: across the rest, and what it lies on, seen from its side: how far along the tool, how thick it is there
-const PLACES := {
-	long_knife = {x = -0.108, number = 6002, butt = 0.090, on = [[0.080, 0.0135], [-0.300, 0.0015]]},
-	cleaver = {x = -0.034, number = 6001, butt = 0.1045, on = [[-0.043, 0.0143], [-0.258, 0.0036]]},
-	knife = {x = 0.092, number = -1, butt = 0.088, on = [[-0.040, 0.0125], [-0.285, 0.0015]]},
-}
+## A notch for each tool, from the board on. x: where its edge stands, across the rest. butt, edge: how far the end of its handle and
+## its edge are from its own middle. thick: half its blade. number: which one lies there, -1 the one the table was laid with
+const PLACES := [
+	{kind = "knife", number = -1, x = 0.149, butt = 0.088, edge = 0.0408, thick = 0.0028},      # four of the same: every cook has one
+	{kind = "knife", number = 6003, x = 0.110, butt = 0.088, edge = 0.0408, thick = 0.0028},
+	{kind = "knife", number = 6004, x = 0.071, butt = 0.088, edge = 0.0408, thick = 0.0028},
+	{kind = "knife", number = 6005, x = 0.032, butt = 0.088, edge = 0.0408, thick = 0.0028},
+	{kind = "long_knife", number = 6002, x = -0.017, butt = 0.090, edge = 0.0267, thick = 0.0022},
+	{kind = "cleaver", number = 6001, x = -0.055, butt = 0.1045, edge = 0.0808, thick = 0.0040},
+]
 const BIG := 450.0e-6                        # cubic metres: a part with a bone in it this big is work for the cleaver
 const HALF := 330.0e-6                       # and it splits everything down to here, a pumpkin too
 const COME := 0.10                           # let go this close to its place, a tool finds the last bit by itself
@@ -27,17 +34,37 @@ var _next := -1                              # the tool the hand takes as soon a
 var _asked := {}                             # number of a tool -> the last picture somebody needed it in
 
 
-## where this tool lies, in the world
-static func home(kind: String) -> Transform3D:
-	var p: Dictionary = PLACES[kind]
+## where the tool of this notch lies, in the world
+static func _in_notch(p: Dictionary) -> Transform3D:
 	var plank := Transform3D(Basis(Vector3.RIGHT, -SLOPE), Vector3(AT.x, Kitchen.TOP + FRONT.x, AT.z + FRONT.y))
-	var a: Array = p.on[0]
-	var b: Array = p.on[1]
-	var tip := atan2(float(a[1]) - float(b[1]), float(a[0]) - float(b[0]))            # the blade is thinner than the handle: it leans down to the wood
-	var side := Basis(Vector3.UP, Vector3.RIGHT, Vector3.FORWARD)                       # on its side, the handle to the cook, the edge away from the board
-	var turn := Basis(Vector3.RIGHT, -tip) * side
-	var high: float = float(a[1]) - float(a[0]) * tan(tip)
-	return plank * Transform3D(turn, Vector3(p.x, high * cos(tip), BUTT + float(p.butt)))
+	var back := Vector3(-cos(LEAN), sin(LEAN), 0.0)                                      # from its edge to its back
+	var face := Vector3(sin(LEAN), cos(LEAN), 0.0)                                       # the side one sees, turned to the board
+	return plank * Transform3D(Basis(-face, back, Vector3.FORWARD), Vector3(p.x, 0.0, BUTT + p.butt) + face * p.thick + back * p.edge)
+
+
+## the first of this kind
+static func home(kind: String) -> Transform3D:
+	for p: Dictionary in PLACES:
+		if p.kind == kind:
+			return _in_notch(p)
+	return Transform3D()
+
+
+static func _notch(it: Item) -> Dictionary:
+	if it == null or it.id >= 7000:
+		return {}
+	var first := {}
+	for p: Dictionary in PLACES:
+		if p.kind == it.kind:
+			if p.number == it.id:
+				return p
+			if p.number < 0:
+				first = p
+	return first
+
+
+static func home_of(it: Item) -> Transform3D:
+	return _in_notch(_notch(it))
 
 
 ## which tool is for this food
@@ -49,10 +76,7 @@ static func right_for(food: Food) -> String:
 
 ## The long knife that lies at the spit and the butcher's second knife are others: they belong there. Below 7000 is the counter's own
 static func belongs(it: Item) -> bool:
-	if it == null or not PLACES.has(it.kind):
-		return false
-	var number := int(PLACES[it.kind].number)
-	return it.id == number if number >= 0 else it.id < 7000
+	return not _notch(it).is_empty()
 
 
 func _ready() -> void:
@@ -65,20 +89,19 @@ func _ready() -> void:
 	body.collision_mask = 0
 	var c := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(0.300, 0.020, 0.440)
+	box.size = Vector3(WIDE, 0.020, 0.440)
 	c.shape = box
 	c.transform = Transform3D(Basis(Vector3.RIGHT, -SLOPE), Vector3(0, FRONT.x, FRONT.y)) * Transform3D(Basis(), Vector3(0, -0.010, 0.220))
 	body.add_child(c)
 	add_child(body)
 	position = AT + Vector3.UP * Kitchen.TOP
-	for kind: String in PLACES:
-		var n: int = PLACES[kind].number
-		if n > 0 and Cards.all.has(kind) and kitchen.thing(n) == null:
-			kitchen._laid.append([kind, n, home(kind)])
-			kitchen.make(kind, n, home(kind))
+	for p: Dictionary in PLACES:
+		if p.number > 0 and Cards.all.has(p.kind) and kitchen.thing(p.number) == null:
+			kitchen._laid.append([p.kind, p.number, _in_notch(p)])
+			kitchen.make(p.kind, p.number, _in_notch(p))
 	for it in kitchen.items:
 		if belongs(it):
-			it.home = home(it.kind)
+			it.home = home_of(it)
 			it.shelve(it.global_position.distance_to(it.home.origin) < 0.005)
 
 
@@ -91,28 +114,36 @@ func _tools() -> Array[Item]:
 	return out
 
 
-## the tool of this kind, wherever it is
-func tool_of(kind: String) -> Item:
+## the tool of this kind, wherever it is. Of several the one that nobody has, and that lies nearest to here
+func tool_of(kind: String, here := Vector3.INF) -> Item:
+	var best: Item = null
+	var least := INF
 	for it: Item in kitchen.of(kind):
-		if belongs(it):
-			return it
-	return null
+		if not belongs(it):
+			continue
+		var far := (0.0 if it.shelved else 1.0) + (0.0 if here == Vector3.INF else it.global_position.distance_to(here))
+		if it.holders or it.inside or it.carrier:
+			far += 100.0
+		if far < least:
+			least = far
+			best = it
+	return best
 
 
 ## is this place on the rest, or right beside it?
 func over(p: Vector3) -> bool:
 	var q := p - global_position
-	return absf(q.x) < 0.165 and absf(q.z) < 0.24 and q.y > -0.01 and q.y < 0.16
+	return absf(q.x) < WIDE * 0.5 + 0.015 and absf(q.z) < 0.24 and q.y > -0.01 and q.y < 0.16
 
 
 func seat(it: Item, at: Vector3) -> Vector3:
-	return home(it.kind).origin if belongs(it) and over(at) else at
+	return home_of(it).origin if belongs(it) and over(at) else at
 
 
 ## The one in the hand goes back to its place, and then the hand takes this one instead, if there is one
 func put_back(f: FlatHands, then: Item = null) -> void:
 	_next = then.id if then else -1
-	f._place = home(f.hand().held.kind)
+	f._place = home_of(f.hand().held)
 	f._place_ok = true
 	f._start_put()
 
@@ -143,7 +174,7 @@ func _process(dt: float) -> void:
 	for it in _tools():
 		if it.holders or it.inside or it.carrier:
 			continue
-		var to := home(it.kind)
+		var to := home_of(it)
 		var far := it.global_position.distance_to(to.origin)
 		if it.shelved:
 			if far > 0.01:                                          # I have just come, and it has not been here for a while
