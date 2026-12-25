@@ -39,6 +39,9 @@ func setup(k: String, number: int, at: Transform3D, in_kitchen: Kitchen) -> void
 	name = "Item_%d_%s" % [number, k]
 	_dress()
 	mass = card.mass
+	if card.has("heavy"):
+		center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM
+		center_of_mass = card.heavy
 	collision_layer = LAYER
 	collision_mask = 1 | LAYER
 	continuous_cd = mass < 0.1

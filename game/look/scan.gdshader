@@ -29,5 +29,7 @@ void fragment() {
 	vec3 col = mix(a, b, step(0.5, COLOR.g - bite * ragged * step(0.01, COLOR.g)));
 	col = mix(col, c, step(0.5, COLOR.b - bite * ragged * step(0.01, COLOR.b))) * tint;
 	ALBEDO = col * COLOR.r;
-	EMISSION = col * (COLOR.r * from_sky(face) + mix(0.45, 1.0, COLOR.r) * (1.0 - 0.35 * COLOR.b) * from_fire(at, face, COLOR.a, 0.0));     // moss drinks the red
+	vec3 left = past_people(at);
+	EMISSION = col * (COLOR.r * left.x * from_sky(face) + mix(0.35, 1.0, COLOR.r) * left.y * from_sun(at, face) + mix(0.45, 1.0, COLOR.r) * (1.0 - 0.35 * COLOR.b) * left.z * from_fire(at, face, COLOR.a, 0.0));     // moss drinks the red
+	FOG = air_to(at, CAMERA_POSITION_WORLD);
 }

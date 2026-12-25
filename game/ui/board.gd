@@ -1,0 +1,657 @@
+class_name Board
+extends Control
+## The one thing all menus are written on: a slate in a wooden frame that a cook holds up before your eyes, with your own mittens.
+## The slate itself is a real thing in the small picture; what is written on it is drawn at full size on the glass, exactly over it.
+##   show_page("pause", camera)     put_away()     back()
+
+signal start_check
+signal go(where: String)
+signal leave
+signal turn_back                 # no longer to that friend
+signal tidy
+signal turned                    # put up, put away, or another page
+
+const FAR := 0.16                # metres before the eye, so near that nothing in the kitchen can stand before it
+const HAND := 1180.0             # how many dots of the glass a metre of mitten is
+const RIM := 24.0                # the wooden frame
+const LAYER := 16                # its own light, the same everywhere
+const COME := 0.30               # seconds
+const PAD := Vector2(38, 26)
+
+var page := ""
+var cooking := false             # held up in the middle of the game, or at the start
+var kitchen: Kitchen
+var view: PixelView
+var colour := Color.WHITE        # the player's own, for the sleeves
+var _cam: Camera3D
+var _thing := Node3D.new()       # one unit is one dot of the glass
+var _wood: MeshInstance3D
+var _stone: MeshInstance3D
+var _hands: Array[Node3D] = []
+var _fingers: Array[Fingers] = []
+var _sheet := Control.new()      # what is written
+var _lines: Array[Control] = []
+var _note: Label
+var _dots: Chalk
+var _way := []                   # the pages one came through
+var _in := 0.0
+var _lift := 0.0
+var keyboard := func() -> int: return DisplayServer.virtual_keyboard_get_height() if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD) else 0      # tests have one of their own
+var _t := 0.0
+var _found := {}
+var _typed := ""                 # a friend's number
+var _said := ""
+var _big := Vector2(600, 560)
+static var me: Board
+
+
+func _init() -> void:
+	me = self
+	set_anchors_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	visible = false
+	_sheet.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_sheet)
+	_build()
+
+
+func _exit_tree() -> void:
+	if not _thing.is_inside_tree():
+		_thing.free()
+
+
+## a dry knock of wood, as when a slate is set down
+static func click(loud := 0.5) -> void:
+	if me and is_instance_valid(me._cam) and me._cam.is_inside_tree():
+		Sfx.play("wood", me._cam.global_position - me._cam.global_basis.z * 0.5, loud, 1.35)
+
+
+## is this place on the slate or its frame?
+func covers(at: Vector2) -> bool:
+	return Rect2(_sheet.position, _big).grow(RIM * 1.5).has_point(at)
+
+
+func open() -> bool:
+	return page != ""
+
+
+# ------------------------------------------------------------ the thing itself
+
+func _build() -> void:
+	_thing.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_wood = MeshInstance3D.new()
+	_wood.material_override = Paint.mat("res://assets/scans/wood.png", 0.0, Color(0.92, 0.74, 0.58))
+	_stone = MeshInstance3D.new()
+	_stone.mesh = QuadMesh.new()
+	_stone.material_override = Paint.mat("res://assets/ui/slate.png", 0.35)
+	_thing.add_child(_wood)
+	_thing.add_child(_stone)
+	var lamp := OmniLight3D.new()                            # warm, from the lower left, where the fire always seems to be
+	lamp.light_color = Color("ffb070")
+	lamp.light_energy = 1.5
+	lamp.omni_range = 0.9
+	lamp.omni_attenuation = 0.7
+	lamp.light_cull_mask = LAYER
+	lamp.name = "Lamp"
+	_thing.add_child(lamp)
+	lamp.position = Vector3(-420, -260, 620)
+	for n in 2:
+		var hold := Node3D.new()                             # the mitten and its sleeve
+		var h: Node3D = load("res://assets/hands/hand_%s.glb" % ("right" if n == 0 else "left")).instantiate()
+		hold.add_child(h)
+		_thing.add_child(hold)
+		var f := Fingers.new(1.0 if n == 0 else -1.0)
+		f.attach(h.find_children("*", "Skeleton3D", true, false)[0])
+		f.speed = 1000.0
+		_hands.append(hold)
+		_fingers.append(f)
+	for m: MeshInstance3D in _thing.find_children("*", "MeshInstance3D", true, false) + [_wood, _stone]:
+		m.layers = LAYER
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.extra_cull_margin = 0.5
+
+
+func _frame(size_: Vector2) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := RandomNumberGenerator.new()
+	r.seed = 3
+	var h := size_ * 0.5
+	var k := 1.0 / 900.0                                     # the boards are made in metres, for the grain
+	for s: float in [-1.0, 1.0]:
+		Pantry._board(st, r, Vector3(s * (h.x + RIM * 0.45), 0, 0) * k, Vector3(RIM * 0.5, h.y - 1, 11) * k, 1)
+	for s: float in [-1.0, 1.0]:
+		Pantry._board(st, r, Vector3(0, s * (h.y + RIM * 0.45), 1.5) * k, Vector3(h.x + RIM + 9, RIM * 0.5, 12) * k, 0)
+	Pantry._board(st, r, Vector3(0, 0, -8) * k, Vector3(h.x, h.y, 3) * k, 1)
+	_wood.mesh = st.commit()
+	_wood.scale = Vector3.ONE / k
+	(_stone.mesh as QuadMesh).size = size_
+	_stone.position.z = 1.0
+
+
+func _grip(size_: Vector2) -> void:
+	for n in 2:
+		var side := 1.0 if n == 0 else -1.0
+		var palm := Basis(Vector3(0, -side, 0), Vector3(0, 0, -1), Vector3(side, 0, 0))      # palm to you, fingers behind the slate
+		var b := Basis(Vector3.BACK, side * -0.55) * Basis(Vector3.UP, side * 0.22) * palm
+		_hands[n].transform = Transform3D(b.scaled(Vector3.ONE * HAND), Vector3(side * (size_.x * 0.5 + RIM + 46), -size_.y * 0.5 + 96, -34))
+		_fingers[n].pose(0.30, 0.10, 0.10, 0.12, 0.14, 0.05)
+		_fingers[n].want[0] = -0.55
+		_fingers[n].update(1.0)
+
+
+# ------------------------------------------------------------ up and down
+
+func show_page(name_: String, cam: Camera3D, fresh := true) -> void:
+	if name_ == "join" and page != "knock":
+		_said = ""
+		_found = {}
+	if fresh:
+		_way.clear()
+	elif page != "":
+		_way.append(page)
+	var was := page
+	page = name_
+	visible = true
+	_cam = cam
+	if _thing.get_parent() != cam:
+		if _thing.get_parent():
+			_thing.get_parent().remove_child(_thing)
+		cam.add_child(_thing)
+	if was == "":
+		_in = 0.0
+		var p := Paint.mat("res://assets/hands/hand.png").duplicate()
+		p.set_shader_parameter("band", colour)
+		for h in _hands:
+			Paint.dress(h, p)
+		Sfx.play("wood", cam.global_position - cam.global_basis.z * 0.5, 0.5, 0.8)
+	_write()
+	_place()
+	turned.emit()
+
+
+func put_away() -> void:
+	if page == "":
+		return
+	page = ""
+	_way.clear()
+	_wipe()
+	turned.emit()
+
+
+## at once, before the camera it hangs on goes away
+func let_go() -> void:
+	put_away()
+	_in = 0.0
+	visible = false
+	if _thing.get_parent():
+		_thing.get_parent().remove_child(_thing)
+
+
+func back() -> void:
+	click()
+	_turn_back()
+
+
+func _turn_back() -> void:
+	if page == "knock":
+		turn_back.emit()
+	if _way.is_empty():
+		put_away()
+	else:
+		page = _way.pop_back()
+		_write()
+		turned.emit()
+
+
+func _wipe() -> void:
+	for l in _sheet.get_children():
+		_sheet.remove_child(l)
+		l.queue_free()
+	_lines.clear()
+	_note = null
+	_dots = null
+
+
+func _process(dt: float) -> void:
+	if not visible:
+		return
+	_t += dt
+	_in = move_toward(_in, 1.0 if page else 0.0, dt / (COME if page else COME * 0.6))
+	if _in == 0.0 and page == "" or not is_instance_valid(_cam):
+		visible = false
+		if _thing.get_parent():
+			_thing.get_parent().remove_child(_thing)
+		return
+	if _dots and int(_t * 2.5) % 4 != int((_t - dt) * 2.5) % 4:
+		_dots.text = "Looking " + ".".repeat(int(_t * 2.5) % 4)
+		_dots.queue_redraw()
+	if int(_t * 2.5) != int((_t - dt) * 2.5):
+		for n: String in ["Moving", "Who"]:
+			var w := _sheet.get_node_or_null(n)
+			if w:
+				w.queue_redraw()
+	_lift = lerpf(_lift, _in_the_way(), 1.0 - exp(-12.0 * dt)) if _in > 0.0 else 0.0
+	_place()
+
+
+## a phone's keyboard comes up from below: how far the slate has to go up so that one sees what one types
+func _in_the_way() -> float:
+	var f := get_viewport().gui_get_focus_owner()
+	if not (f is LineEdit and _sheet.is_ancestor_of(f)):
+		return 0.0
+	var high: float = keyboard.call() * size.y / maxf(get_window().size.y, 1.0)
+	return maxf(0.0, f.get_global_rect().end.y + _lift + 18.0 - (size.y - high)) if high > 0.0 else 0.0
+
+
+## the slate comes up from below like something one lifts, a little turned, and then it is quite still, so that one can read
+func _place() -> void:
+	var room := size if size.y > 0.0 else get_viewport_rect().size
+	var rest := Vector2(room.x * (0.5 if cooking else 0.60), room.y * 0.5)
+	var k := minf(1.0, minf((room.y - 24.0) / (_big.y + RIM * 2.0), (room.x - 40.0) / (_big.x + 220.0)))
+	var e := _in - 1.0
+	e = 1.0 + 2.2 * e * e * e + 1.2 * e * e if page else _in * _in        # up with a little too much swing, down without
+	var at := (rest + Vector2(40.0, room.y * 0.95) * (1.0 - e)).round() if _in < 1.0 else rest.round()
+	at.y -= _lift
+	var lean := 0.20 * (1.0 - e)
+	_sheet.size = _big
+	_sheet.pivot_offset = _big * 0.5
+	_sheet.scale = Vector2.ONE * k
+	_sheet.position = at - _big * 0.5
+	_sheet.rotation = lean
+	var dot := 2.0 * FAR * tan(deg_to_rad(_cam.fov * 0.5)) / room.y
+	_thing.transform = Transform3D(Basis(Vector3.BACK, -lean).scaled(Vector3.ONE * dot * k), Vector3((at.x - room.x * 0.5) * dot, (room.y * 0.5 - at.y) * dot, -FAR))
+
+
+# ------------------------------------------------------------ what is written on it
+
+func _write() -> void:
+	_wipe()
+	call("_page_" + page)
+	_frame(_big)
+	_grip(_big)
+	var first: Control = null
+	for i in _lines.size():                                  # up and down go round
+		var l := _lines[i]
+		l.focus_neighbor_top = l.get_path_to(_lines[i - 1])
+		l.focus_neighbor_bottom = l.get_path_to(_lines[(i + 1) % _lines.size()])
+		l.focus_neighbor_left = NodePath(".")
+		l.focus_neighbor_right = NodePath(".")
+		if first == null and not (l is Chalk and l.picture == "back"):
+			first = l
+	if first and not Hud.by_touch():
+		first.grab_focus()
+
+
+func _head(text: String) -> float:
+	var arrow := Chalk.new("press", "back", "")
+	arrow.position = Vector2(PAD.x - 14, PAD.y - 6)
+	arrow.size = Vector2(66, 54)
+	arrow.pressed.connect(_turn_back)
+	_sheet.add_child(arrow)
+	var h := Chalk.new("words", "", text)
+	h.letters = 42
+	h.position = Vector2(PAD.x + 62, PAD.y - 6)
+	h.size = Vector2(_big.x - PAD.x * 2 - 62, 54)
+	_sheet.add_child(h)
+	_lines.append(arrow)
+	var y := PAD.y + 58
+	_rule(y)
+	return y + 12
+
+
+func _rule(y: float) -> void:
+	var r := Control.new()
+	r.material = Chalk.mat()
+	r.mouse_filter = MOUSE_FILTER_IGNORE
+	r.position = Vector2(PAD.x, y)
+	r.draw.connect(func() -> void: Marks.line(r, Vector2.ZERO, Vector2(_big.x - PAD.x * 2, 0), Color(Marks.CHALK, 0.45), 3.0, int(y)))
+	_sheet.add_child(r)
+
+
+func _line(y: float, l: Chalk, high := 52.0) -> Chalk:
+	l.position = Vector2(PAD.x, y)
+	l.size = Vector2(_big.x - PAD.x * 2, high)
+	_sheet.add_child(l)
+	if l.kind != "words":
+		_lines.append(l)
+	return l
+
+
+func _press(y: float, picture: String, text: String, what: Callable, high := 52.0) -> Chalk:
+	var l := _line(y, Chalk.new("press", picture, text), high)
+	if what.is_valid():
+		l.pressed.connect(what)
+	return l
+
+
+func _slide(y: float, picture: String, text: String, key: String, from: float, to: float, step := 1.0, words := Callable()) -> Chalk:
+	var l := Chalk.new("slide", picture, text)
+	l.from = from
+	l.to = to
+	l.step = step
+	l.value = float(Settings.now[key])
+	l.words = words
+	l.set_to.connect(func(v: float) -> void: Settings.put(key, v))
+	return _line(y, l)
+
+
+func _switch(y: float, picture: String, text: String, key: String) -> Chalk:
+	var l := Chalk.new("switch", picture, text)
+	l.value = 1.0 if Settings.now[key] else 0.0
+	l.set_to.connect(func(v: float) -> void: Settings.put(key, v > 0.5))
+	return _line(y, l)
+
+
+func _field(at: Rect2, text: String, empty: String, long: int) -> LineEdit:
+	var f := LineEdit.new()
+	f.text = text
+	f.caret_column = text.length()
+	f.placeholder_text = empty
+	f.max_length = long
+	f.position = at.position
+	f.size = at.size
+	f.material = Chalk.mat()
+	f.add_theme_font_override("font", Chalk.FONT)
+	f.add_theme_font_size_override("font_size", 32)
+	f.add_theme_color_override("font_color", Marks.CHALK)
+	f.add_theme_color_override("font_placeholder_color", Color(Marks.CHALK, 0.45))
+	f.add_theme_color_override("caret_color", Marks.CHALK)
+	f.add_theme_color_override("selection_color", Color(Marks.CHALK, 0.25))
+	f.add_theme_constant_override("caret_width", 3)
+	for s: String in ["normal", "focus", "read_only"]:
+		f.add_theme_stylebox_override(s, StyleBoxEmpty.new())
+	f.draw.connect(func() -> void: Marks.line(f, Vector2(0, f.size.y - 4), Vector2(f.size.x, f.size.y - 4), Color(Marks.CHALK, 0.9 if f.has_focus() else 0.5), 3.0, 9))
+	f.focus_entered.connect(func() -> void:
+		f.queue_redraw()
+		if not Hud.by_touch():                               # one can type at once
+			f.edit.call_deferred())
+	f.focus_exited.connect(f.queue_redraw)
+	f.mouse_entered.connect(func() -> void: if not Hud.by_touch(): f.grab_focus())
+	_sheet.add_child(f)
+	_lines.append(f)
+	return f
+
+
+# -------- join: the kitchens on this Wi-Fi, or the number a friend reads out
+
+func _page_join() -> void:
+	_big = Vector2(600, 512)
+	var y := _head("Join a friend")
+	_rows(y)
+	var low := _big.y - PAD.y - 100
+	_rule(low - 8)
+	var f := _field(Rect2(PAD.x + 48, low + 4, 270, 50), _typed, "Friend's number", 8)
+	f.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
+	f.text_changed.connect(func(t: String) -> void:              # digits only, and a gap in the middle, as it is read out
+		var d := ""
+		for c in t:
+			if c >= "0" and c <= "9" and d.length() < 6:
+				d += c
+		_typed = d if d.length() < 4 else d.substr(0, 3) + " " + d.substr(3)
+		if _typed != t:
+			f.text = _typed
+			f.caret_column = _typed.length())
+	var knock := Chalk.new("press", "", "Knock")
+	knock.position = Vector2(_big.x - PAD.x - 130, low + 2)
+	knock.size = Vector2(130, 52)
+	var send := func() -> void:
+		if _typed != "":
+			go.emit(_typed)
+	knock.pressed.connect(send)
+	f.text_submitted.connect(func(_s: String) -> void: send.call())
+	_sheet.add_child(knock)
+	_lines.append(knock)
+	_note = Label.new()
+	_note.material = Chalk.mat()
+	_note.add_theme_font_override("font", Chalk.FONT)
+	_note.add_theme_font_size_override("font_size", 23)
+	_note.add_theme_color_override("font_color", Color(0.92, 0.66, 0.44))
+	_note.position = Vector2(PAD.x + 48, low + 60)
+	_note.size = Vector2(_big.x - PAD.x * 2 - 48, 40)
+	_note.text = _said
+	_sheet.add_child(_note)
+
+
+## somebody is on the way to a friend: that can take a while, and one can turn back
+func _page_knock() -> void:
+	_big = Vector2(460, 300)
+	var who := Control.new()
+	who.material = Chalk.mat()
+	who.mouse_filter = MOUSE_FILTER_IGNORE
+	who.size = Vector2(_big.x, 120)
+	who.draw.connect(func() -> void:
+		var at := int(_t * 2.5) % 4                          # a hood on its way, and what it leaves behind
+		for i in 4:
+			if i != at:
+				who.draw_rect(Rect2(Vector2(_big.x * 0.5 - 90 + i * 60 - 3, 71).round(), Vector2(6, 6)), Color(Marks.CHALK, 0.5))
+		Marks.draw(who, "hood", Vector2(_big.x * 0.5 - 90 + at * 60, 64), 5.0, Marks.CHALK))
+	who.name = "Moving"
+	_sheet.add_child(who)
+	var w := _line(118, Chalk.new("words", "", "Knocking"))
+	w.position.x = (_big.x - Chalk.FONT.get_string_size("Knocking", HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x) * 0.5 - 4.0
+	_press(200, "back", "Never mind", func() -> void: back())
+
+
+func _rows(y: float) -> void:
+	if _found.is_empty():
+		_dots = _line(y, Chalk.new("words", "", "Looking"))
+		_dots.position.x += 48
+		_dots.modulate.a = 0.75
+		var w := _line(y + 44, Chalk.new("words", "", "on this Wi-Fi"))
+		w.position.x += 48
+		w.letters = 24
+		w.modulate.a = 0.55
+		return
+	for k: String in _found:
+		var f: Dictionary = _found[k]
+		var l := _press(y, "pot", str(f.name).substr(0, 18), func() -> void: go.emit(k), 56)
+		var full := int(f.cooks)
+		var seats := Control.new()                           # four hoods: who is there, and who could still come
+		seats.material = Chalk.mat()
+		seats.mouse_filter = MOUSE_FILTER_IGNORE
+		seats.draw.connect(func() -> void:
+			for i in 4:
+				Marks.draw(seats, "hood" if i < full else "free", Vector2(l.size.x - 138 + i * 38, 28), 3.0, Marks.CHALK, 0.95 if i < full else 0.35))
+		l.add_child(seats)
+		y += 58
+		if y > _big.y - 190:
+			break
+
+
+func found(list: Dictionary) -> void:
+	if page != "join" or str(list) == str(_found):
+		return
+	var writes := _typed != ""
+	for l in _lines:
+		if l is LineEdit and l.has_focus() and (writes or Hud.by_touch()):      # don't take the pen out of somebody's hand
+			return
+	_found = list.duplicate(true)
+	_write()
+
+
+func note(t: String) -> void:
+	_said = t
+	if _note:
+		_note.text = t
+
+
+# -------- in the middle of cooking
+
+func _page_pause() -> void:
+	_big = Vector2(520, 522)
+	var y := PAD.y - 4
+	var who := Control.new()
+	who.material = Chalk.mat()
+	who.mouse_filter = MOUSE_FILTER_IGNORE
+	who.position = Vector2(PAD.x, y)
+	who.size = Vector2(_big.x - PAD.x * 2, 140)
+	who.draw.connect(_draw_company.bind(who))
+	who.name = "Who"
+	_sheet.add_child(who)
+	y += 140
+	_rule(y)
+	y += 10
+	_press(y, "pot", "Cook on", put_away)
+	_press(y + 54, "broom", "Tidy the table", func() -> void:
+		put_away()
+		tidy.emit())
+	_press(y + 108, "mouse" if not Hud.by_touch() else "finger", "Controls", func() -> void: show_page("controls", _cam, false))
+	_press(y + 162, "ladle", "Settings", func() -> void: show_page("settings", _cam, false))
+	var out := _press(y + 216, "leave", "Leave", Callable())
+	out.pressed.connect(func() -> void:
+		if out.text == "Leave" and Net.hosting and kitchen and kitchen.cooks.size() > 1:      # the others would have to go too
+			out.text = "Really? All must go"
+			out.queue_redraw()
+			return
+		put_away()
+		leave.emit())
+	out.focus_exited.connect(func() -> void: out.text = "Leave")
+
+
+## four hoods in their colours with the names under them, and how friends get in
+func _draw_company(on: Control) -> void:
+	var there := {}
+	if kitchen:
+		for c: Cook in kitchen.cooks.values():
+			there[c.seat % 4] = "You" if c.local else c.title
+	for i in 4:
+		var x := on.size.x * (i + 0.5) / 4.0
+		var here: bool = there.has(i)
+		Marks.draw(on, "hood" if here else "free", Vector2(x, 28), 5.0, Cook.COLORS[i].lightened(0.25) if here else Marks.CHALK, 1.0 if here else 0.25)
+		if here:
+			var t: String = there[i]
+			while t.length() > 2 and Chalk.FONT.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x > on.size.x / 4.0 - 8.0:
+				t = t.substr(0, t.length() - 1)
+			on.draw_string(Chalk.FONT, Vector2(x - 60, 74), t, HORIZONTAL_ALIGNMENT_CENTER, 120, 22, Color(Marks.CHALK, 0.9))
+	if there.size() >= 4 or not (Net.hosting or Net.code):                      # friends who are in can read the code out too
+		return
+	var big := 40 if Net.code else 30                                           # through the internet; without it the short one, for the same Wi-Fi
+	var n := Net.code.substr(0, 3) + " " + Net.code.substr(3) if Net.code else Net.number()
+	if Net.reaching and Net.code == "":
+		n = ". . . .".substr(0, 1 + (int(_t * 2.5) % 4) * 2)
+	if n == "":
+		return
+	var word := "Friends type  "
+	var a := Chalk.FONT.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	var b := Chalk.FONT.get_string_size(n if n[0] != "." else ". . . .", HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
+	var x := (on.size.x - a - b) * 0.5
+	on.draw_string(Chalk.FONT, Vector2(x, 122), word, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(Marks.CHALK, 0.7))
+	on.draw_string(Chalk.FONT, Vector2(x + a, 122), n, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(0.95, 0.78, 0.45))
+
+
+func company_changed() -> void:
+	var w := _sheet.get_node_or_null("Who")
+	if w:
+		w.queue_redraw()
+
+
+# -------- settings
+
+func _page_settings() -> void:
+	var phone := OS.has_feature("mobile") or Hud.by_touch()
+	_big = Vector2(620, 0)
+	var rows: Array[Callable] = [
+		func(y: float) -> void: _slide(y, "ear", "Sound", "sound", 0, 10),
+		func(y: float) -> void: _slide(y, "tree", "Forest", "forest", 0, 10),
+		func(y: float) -> void: _slide(y, "turn", "Look speed", "look", 1, 10),
+		func(y: float) -> void: _slide(y, "eye", "View", "view", 50, 90, 2, func(v: float) -> String: return str(int(v))),
+		func(y: float) -> void: _slide(y, "flame", "Brightness", "bright", 0, 10),
+		func(y: float) -> void:
+			var l := _press(y, "picture", "Picture", Callable())
+			l.hint = view.title() if view else ""
+			l.pressed.connect(func() -> void:
+				view.choose((view.look + 1) % PixelView.LOOKS.size())
+				l.hint = view.title()
+				l.queue_redraw()),
+	]
+	if phone:
+		rows.append(func(y: float) -> void: _slide(y, "button", "Buttons", "buttons", 1, 10))
+		rows.append(func(y: float) -> void: _switch(y, "mitten", "Left-handed", "left"))
+		rows.append(func(y: float) -> void: _switch(y, "battery", "Save battery", "calm"))
+	else:
+		rows.append(func(y: float) -> void: _switch(y, "corners", "Full screen", "full"))
+	rows.append(func(y: float) -> void:
+		_mark(y, "hood")
+		var f := _field(Rect2(PAD.x + 48, y, 300, 50), Settings.now.name, Net.my_name(), 16)
+		f.text_changed.connect(func(t: String) -> void: Settings.put("name", t.strip_edges().replace("|", " "))))
+	if cooking:
+		rows.append(func(y: float) -> void: _press(y, "clock", "Speed check", func() -> void:
+			put_away()
+			start_check.emit()).hint = "20 seconds")
+	var high := 52.0 if rows.size() < 10 else 50.0
+	_big.y = PAD.y * 2 + 66 + rows.size() * high
+	var y := _head("Settings")
+	for r in rows:
+		r.call(y)
+		y += high
+
+
+func _mark(y: float, what: String) -> void:
+	var m := _line(y, Chalk.new("words", what, ""))
+	m.size.x = 48
+
+
+# -------- controls: a picture and a word or two
+
+func _page_controls() -> void:
+	var touch := Hud.by_touch()
+	_big = Vector2(620, 470)
+	var y := _head("Controls")
+	var all := [["tap", "Take, put,\nthrow"], ["hold", "Cut, stir,\npour"], ["drag", "Look"], ["stick", "Walk"], ["push", "Run"], ["arrow", "Jump"]] if touch \
+			else [["click", "Take, put,\nthrow"], ["hold", "Cut, stir,\npour"], ["wheel", "Turn the\nknife"], ["keys", "Walk"], ["shift", "Run"], ["space", "Jump"]]
+	for i in all.size():
+		var c := Control.new()
+		c.material = Chalk.mat()
+		c.mouse_filter = MOUSE_FILTER_IGNORE
+		c.position = Vector2(PAD.x + (i % 2) * 280, y + 6 + (i / 2) * 116)
+		c.size = Vector2(270, 110)
+		c.draw.connect(_draw_control.bind(c, all[i][0], all[i][1], touch))
+		_sheet.add_child(c)
+
+
+func _draw_control(on: Control, what: String, word: String, touch: bool) -> void:
+	var c := Marks.CHALK
+	var m := Vector2(50, 46)
+	match what:
+		"click":
+			Marks.draw(on, "mouse", m, 5.0, c)
+		"hold":
+			Marks.draw(on, "finger" if touch else "mouse", m + Vector2(-6, 0), 5.0 if touch else 4.0, c)
+			for i in 9:                                      # round and round
+				var a := TAU * i / 11.0 - 0.4
+				on.draw_rect(Rect2((m + Vector2(-6, 0) + Vector2.from_angle(a) * Vector2(50, 44)).round() - Vector2(3, 3), Vector2(6, 6)), Color(0.90, 0.50, 0.20))
+		"wheel":
+			Marks.draw(on, "bare", m, 5.0, Color(c, 0.75))
+			on.draw_rect(Rect2((m + Vector2(-2.5, -17.5)).round(), Vector2(5, 15)), Color(0.90, 0.50, 0.20))
+			for s: float in [-1.0, 1.0]:                     # forwards and back
+				for i in 4:
+					on.draw_rect(Rect2((m + Vector2(43.0 - (14 - i * 4), s * (9 + i * 4) - 2)).round(), Vector2(28 - i * 8, 4)), Color(0.90, 0.50, 0.20))
+		"keys":
+			for k: Array in [["W", Vector2(0, -20)], ["A", Vector2(-34, 14)], ["S", Vector2(0, 14)], ["D", Vector2(34, 14)]]:
+				_key(on, m + k[1], k[0], 30)
+		"shift":
+			_key(on, m, "Shift", 84)
+		"space":
+			_key(on, m, "Space", 96)
+		"tap":
+			Marks.draw(on, "finger", m, 6.0, c)
+		"drag":
+			Marks.draw(on, "finger", m + Vector2(0, 8), 5.0, c)
+			Marks.draw(on, "turn", m + Vector2(0, -32), 5.0, Color(0.90, 0.50, 0.20))
+		"stick", "push":
+			on.draw_arc(m, 36, 0, TAU, 28, Color(c, 0.8), 3.0)
+			on.draw_circle(m + (Vector2(0, -20) if what == "stick" else Vector2(0, -44)), 13, c if what == "stick" else Color(0.90, 0.50, 0.20))
+		"arrow":
+			on.draw_arc(m, 32, 0, TAU, 28, Color(c, 0.8), 3.0)
+			on.draw_colored_polygon(PackedVector2Array([m + Vector2(0, -15), m + Vector2(15, 9), m + Vector2(-15, 9)]), c)
+	var said := word.split("\n")
+	for i in said.size():
+		on.draw_string(Chalk.FONT, Vector2(114, 56 + (i - (said.size() - 1) * 0.5) * 30.0), said[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, c)
+
+
+func _key(on: Control, at: Vector2, t: String, wide: float) -> void:
+	var r := Rect2(at - Vector2(wide * 0.5, 15), Vector2(wide, 30))
+	for l in [[r.position, Vector2(r.end.x, r.position.y)], [Vector2(r.position.x, r.end.y), r.end], [r.position, Vector2(r.position.x, r.end.y)], [Vector2(r.end.x, r.position.y), r.end]]:
+		Marks.line(on, l[0], l[1], Color(Marks.CHALK, 0.75), 3.0, 5)
+	on.draw_string(Chalk.FONT, at + Vector2(-wide * 0.5, 8), t, HORIZONTAL_ALIGNMENT_CENTER, wide, 22, Marks.CHALK)
