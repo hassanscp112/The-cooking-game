@@ -29,9 +29,18 @@ static func camp() -> Dictionary:
 	return _camp
 
 
+## what burns in the camp fire: x flames, y embers, both 0 to 1. The wood in it decides, see fire/fire.gd
+static var fire := Vector2.ONE
+
+
 ## how strong the fire burns, 0 to 1. The soup takes its heat from here
 static func fire_power() -> float:
-	return 1.0
+	return clampf(maxf(fire.x, fire.y * 0.55), 0.3, 1.0)
+
+
+## and how much light it gives
+static func fire_glow() -> float:
+	return 0.30 + 0.70 * fire.x
 
 
 ## how high the water stands at x and z, -INF where it is dry. The pool behind the cart and the pond are each the same height all over
@@ -114,6 +123,7 @@ static func room_for(to: Vector2, feet := -INF) -> Vector2:
 	var q := _in_bounds(to)
 	for turn in 2:
 		q = _off(q, Vector2(c.fire[0], c.fire[2]), c.ring + 0.12)
+		q = _off(q, Vector2(c.embers[0], c.embers[2]), 0.30)
 		var near: Array = _near.get(Vector2i((q / HASH).floor()), [])
 		for r: Variant in near:
 			if r is Vector3:
@@ -204,16 +214,18 @@ func _cart() -> void:
 		var m := Paint.part(file, part[0])
 		m.material_override = part[1]
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # its shade is painted on the ground
+		_seen_from(m, 0.0, MIST + 2.0)
 		add_child(m)
+		if part[0] == "Lantern_Glow":
+			night.burns(part[1], "glow", 1.6, 0)
 
 
 ## what each shape wears: three photo tiles, see look/scan.gdshader
-const EVENING_LIGHT := [2.2, 4.8]                            # what the sky gives the forest at Night's 0 and at its 1
-const WEARS := {"Ground": ["earth", "leaves", "moss", "mud"], "Roots": ["bark", "moss", "moss"], "Tree": ["bark", "moss", "moss"], "Rocks": ["stone", "moss", "moss"],
+const WEARS := {"Ground": ["earth", "leaves", "moss", "mud", "path"], "Pale": ["pale", "moss", "moss"], "Stones": ["stone", "moss", "moss"], "Lamp": ["iron", "burned", "moss"], "Roots": ["bark", "moss", "moss"], "Tree": ["bark", "moss", "moss"], "Rocks": ["stone", "moss", "moss"],
 	"Paving": ["stone", "mud", "moss"], "Water_Stones": ["stone", "mud", "moss"],
 	"Cliff": ["stone", "moss", "moss"], "Jetty": ["wood", "bark", "moss"], "Gate": ["bark", "moss", "moss"], "Windfall": ["bark", "moss", "moss"], "Windfall_Ends": ["log_end", "burned", "moss"],
-	"Fire_Stones": ["stone", "burned", "moss"], "Logs": ["bark", "burned", "moss"], "Seats": ["bark", "wood", "moss"], "Log_Ends": ["log_end", "burned", "moss"]}
-const GREYS := {"earth": 0.24, "leaves": 0.21, "moss": 0.21, "mud": 0.40, "bark": 0.30, "stone": 0.36, "burned": 0.10, "log_end": 0.46, "wood": 0.38}
+	"Fire_Stones": ["stone", "burned", "moss"], "Fire_Stones_Embers": ["stone", "burned", "moss"], "Fire_Wood": ["bark", "burned", "moss"], "Fire_Wood_Ends": ["log_end", "burned", "moss"], "Logs": ["bark", "burned", "moss"], "Seats": ["bark", "wood", "moss"], "Log_Ends": ["log_end", "burned", "moss"]}
+const GREYS := {"path": 0.27, "pale": 0.42, "iron": 0.2, "earth": 0.24, "leaves": 0.21, "moss": 0.21, "mud": 0.40, "bark": 0.30, "stone": 0.36, "burned": 0.10, "log_end": 0.46, "wood": 0.38}
 
 
 func _tile(what: String) -> Texture2D:
@@ -229,29 +241,26 @@ func _wear(kind: String) -> ShaderMaterial:
 	m.shader = preload("res://look/ground.gdshader") if kind.begins_with("Ground") else preload("res://look/scan.gdshader")
 	var tiles: Array = WEARS[kind if WEARS.has(kind) else kind.get_slice("_", 0)]
 	for i in tiles.size():
-		m.set_shader_parameter("tile_" + "abcd"[i], _tile("bark" if plain and tiles[0] == "bark" and tiles[i] == "moss" else tiles[i]))
+		m.set_shader_parameter("tile_" + "abcde"[i], _tile("bark" if plain and tiles[0] == "bark" and tiles[i] == "moss" else tiles[i]))
 	if kind.begins_with("Ground"):
 		var wide := kind == "Ground_Wide"
 		var at: Array = camp().map_wide if wide else camp().map
 		m.set_shader_parameter("map", load("res://assets/place/map_wide.png" if wide else "res://assets/place/map.png"))
 		if not plain and not wide:
 			m.set_shader_parameter("wet", load("res://assets/place/wet.png"))
-			m.set_shader_parameter("mist", Night.dial(Night.AIR))
 		m.set_shader_parameter("map_at", Vector4(at[0], at[1], at[2], at[2]))
 	if kind.begins_with("Paving") or kind == "Water_Stones":
 		m.set_shader_parameter("tint", Color(1.55, 1.50, 1.42))      # worn bare by wheels and feet: the palest thing on the ground, so the road shows from the cart
 	night.lit(m)
-	m.set_shader_parameter("evening", Night.dial(EVENING_LIGHT) * (1.7 if plain else 1.0))      # the grey version a little lighter, to see the shapes
 	return m
 
 
 func _leafy(kind: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://look/leaf.gdshader")
-	m.set_shader_parameter("tile_a", load("res://assets/place/leaves.png"))
-	m.set_shader_parameter("sway", {"Leaves": 0.045, "Fern": 0.02, "Bush": 0.02, "Litter": 0.0}[kind])
+	m.set_shader_parameter("tile_a", load("res://assets/place/%s.png" % ("reeds" if kind == "Reeds" else "leaves")))
+	m.set_shader_parameter("sway", {"Leaves": 0.045, "Green": 0.02, "Reeds": 0.05, "Litter": 0.0}[kind])
 	night.lit(m)
-	m.set_shader_parameter("evening", Night.dial(EVENING_LIGHT) * (1.7 if plain else 1.0))      # the grey version a little lighter, to see the shapes
 	return m
 
 
@@ -265,9 +274,11 @@ func _forest() -> void:
 				many[kind] = []
 			many[kind].append(n.transform)
 	var bark := _wear("Tree")
+	var pale := _wear("Pale")
 	var green := {}
-	for kind: String in ["Leaves", "Fern", "Bush", "Litter"]:
+	for kind: String in ["Leaves", "Green", "Litter", "Reeds"]:
 		green[kind] = _leafy(kind)
+	var low := {}                                            # ferns and bushes by square of the land, each square becomes one thing to draw
 	var earth := [_wear("Ground"), _wear("Ground_Wide")]
 	var worn := {}                                           # one material for all pieces of a kind
 	var shapes := {}
@@ -277,14 +288,22 @@ func _forest() -> void:
 			continue
 		var mesh: Mesh = (n as MeshInstance3D).mesh
 		var first := kind.get_slice("_", 0)
-		var leafy: Material = green.get(first)
+		if first == "Lamp":
+			shapes[kind] = mesh
+			continue
+		var leafy: Material = green["Green"] if many.has(kind) else green.get(first)
 		if first == "Tree" or first == "Leaves":
 			shapes[kind] = mesh
 			continue
 		if plain and leafy:
 			continue
 		if many.has(kind):
-			_many(mesh, leafy if leafy else bark, many[kind], 26.0)
+			for t: Transform3D in many[kind]:
+				var key := Vector2i(floori(t.origin.x / CELL), floori(t.origin.z / CELL))
+				if not low.has(key):
+					low[key] = SurfaceTool.new()
+					low[key].begin(Mesh.PRIMITIVE_TRIANGLES)
+				(low[key] as SurfaceTool).append_from(mesh, 0, t)
 			continue
 		if kind == "Water" or kind == "Pond":
 			if water == null:
@@ -307,21 +326,70 @@ func _forest() -> void:
 			var at: Array = camp().map
 			one.material_override = earth[0 if Rect2(at[0], at[1], at[2], at[2]).encloses(Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(-0.8)) else 1]
 		else:
-			var k := kind if WEARS.has(kind) else first
+			var k := kind if WEARS.has(kind) else "Pale" if kind.begins_with("Roots_Pale") else first
 			if not worn.has(k):
-				worn[k] = _wear(k if WEARS.has(kind) else kind)
+				worn[k] = _wear(k)
 			one.material_override = worn[k]
 		_still(one)
-		if first == "Ground" or first == "Cliff":
-			_seen_from(one, 0.0, MIST + 12.0)
+		if kind.count("_") >= 2 or first == "Paving":            # a piece of the land, named by its square
+			_seen_from(one, 0.0, {"Roots": 27.0, "Stones": 27.0, "Litter": 27.0}.get(first, MIST + 12.0))
+		elif first != "Ground" and kind != "Pond":               # the camp: gone in the mist too, once one stands at a gate
+			_seen_from(one, 0.0, MIST + mesh.get_aabb().size.length() * 0.3)
+		if first == "Gate":
+			_gate(one)
+	for key: Vector2i in low:
+		var one := MeshInstance3D.new()
+		one.mesh = (low[key] as SurfaceTool).commit()
+		one.material_override = green["Green"]
+		_still(one)
+		_seen_from(one, 0.0, 29.0)
 	place.free()
-	_trees(shapes, bark, green["Leaves"])
+	_trees(shapes, bark, pale, green["Leaves"])
+	for g: Dictionary in camp().gates:
+		for l: Array in g.lamps:
+			_lamp(shapes, _v(l), g.lamps.find(l))
 
 
-const MIST := 34.0                                           # the fog has closed here, see look/night.gd: what is further away is not drawn
+var gates := {}                                              # "West" and "East": where the road leaves the land, see world/gate.gd
+
+
+func _gate(n: MeshInstance3D) -> void:
+	var parts := String(n.name).split("_")
+	if not gates.has(parts[1]):
+		gates[parts[1]] = Gate.new()
+		gates[parts[1]].name = "Way_" + parts[1]                    # the posts are called Gate_ already
+		add_child(gates[parts[1]])
+	if parts.size() > 2:
+		var g: Dictionary = camp().gates.filter(func(d: Dictionary) -> bool: return d.name == parts[1])[0]
+		remove_child(n)
+		(gates[parts[1]] as Gate).hang(n, _v(g.hinges["LR".find(parts[2])]), _v(g.at), _v(g.out))
+
+
+func _lamp(shapes: Dictionary, at: Vector3, which: int) -> void:
+	for part: String in ["Lamp", "Lamp_Glow"]:
+		var n := MeshInstance3D.new()
+		n.mesh = shapes[part]
+		n.position = at
+		if part == "Lamp":
+			n.material_override = _wear("Lamp")
+		else:
+			var m := ShaderMaterial.new()
+			m.shader = preload("res://look/lamp.gdshader")
+			n.material_override = m
+			night.burns(m, "glow", 1.0, which)
+			night.lit(m)
+		_still(n)
+		_seen_from(n, 0.0, MIST)
+	var gm := _halo(at + Vector3(0, -0.26, 0), 2.2, 0.20)
+	gm.set_shader_parameter("gone", 32.0)
+	night.burns(gm, "power", 0.20, which)
+	_seen_from(get_child(-1), 0.0, 33.0)
+
+
+const MIST := 40.0                                           # on the clearest day the air has closed here (`far` in look/hours.gd): what is further away is not drawn
 const CELL := 12.0                                           # the forest in squares of so many metres
-const NEAR := 17.0                                           # up to here a square of trees shows them fine, up to MIDDLE plainer, then as few faces as the mist lets pass
-const MIDDLE := 28.0
+const NEAR := 15.0                                           # up to here a square of trees shows them fine, up to MIDDLE plainer, then as few faces as the mist lets pass
+const MIDDLE := 26.0
 static var all_near := false                                 # everything there at once and in its finest shape: for baking shadows
 
 
@@ -331,10 +399,26 @@ static func _seen_from(n: GeometryInstance3D, from: float, to: float) -> void:
 		return
 	n.visibility_range_begin = from
 	n.visibility_range_end = to
+	if to >= MIST:
+		n.set_meta("past", to - MIST)
+		n.add_to_group("in_the_mist")
+
+
+## what the mist of this hour has swallowed is not drawn: on a grey morning the forest ends sooner than at noon
+var _far := MIST
+
+
+func _process(_dt: float) -> void:
+	var far := minf(ceilf(float(night.now.get("far", MIST))), MIST)
+	if far == _far:
+		return
+	_far = far
+	for n: GeometryInstance3D in get_tree().get_nodes_in_group("in_the_mist"):
+		n.visibility_range_end = far + float(n.get_meta("past"))
 
 
 ## trees: [shape, x, y, z, turn, size, 1 if it is one of the camp's own, which stay fine for as long as one can see them from there]
-func _trees(shapes: Dictionary, bark: Material, leaves: Material) -> void:
+func _trees(shapes: Dictionary, bark: Material, pale: Material, leaves: Material) -> void:
 	var cells := {}
 	for t: Array in camp().trees:
 		var at := Transform3D(Basis(Vector3.UP, t[4]).scaled(Vector3.ONE * float(t[5])), Vector3(t[1], t[2], t[3]))
@@ -346,11 +430,11 @@ func _trees(shapes: Dictionary, bark: Material, leaves: Material) -> void:
 		var steps := [["Near", 0.0, NEAR], ["Mid", NEAR, MIDDLE], ["Far", MIDDLE, MIST + 9.0]]
 		if key[2] == 3:
 			steps = [["Oak", 0.0, MIST + 9.0]]
-		elif key[3]:
-			steps = [["Near", 0.0, 27.0], ["Mid", 27.0, 33.0], ["Far", 33.0, MIST + 9.0]]
+		elif key[3] == 1:
+			steps = [["Near", 0.0, 23.0], ["Mid", 23.0, 31.0], ["Far", 31.0, MIST + 9.0]]
 		for s: Array in steps.slice(0, 1) if all_near else steps:
 			var name_: String = s[0] if key[2] == 3 else "%s_%d" % [s[0], key[2]]
-			_crowd(shapes["Tree_" + name_], bark, cells[key], s[1], s[2])
+			_crowd(shapes["Tree_" + name_], pale if key[3] == 2 else bark, cells[key], s[1], s[2])
 			if not plain:
 				_crowd(shapes["Leaves_" + name_], leaves, cells[key], s[1], s[2])
 
@@ -399,6 +483,7 @@ func _fire() -> void:
 	b.mesh = bed
 	b.material_override = em
 	b.position = FIRE + Vector3(0, 0.035, 0)
+	b.name = "Fire_Bed"
 	_still(b)
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE
@@ -410,6 +495,7 @@ func _fire() -> void:
 	for t in [[0.0, 0.0, 0.84, 0.52], [0.20, 0.13, 0.62, 0.66], [-0.21, 0.10, 0.60, 0.60], [0.04, -0.23, 0.64, 0.62]]:
 		tongues.append(Transform3D(Basis.from_scale(Vector3(t[2], t[3], t[2])), FIRE + Vector3(t[0], 0.05, t[1])))
 	_many(q, fm, tongues)
+	get_child(-1).name = "Fire_Tongues"
 	var sq := QuadMesh.new()
 	sq.size = Vector2(0.018, 0.018)
 	var sm := ShaderMaterial.new()
@@ -419,22 +505,32 @@ func _fire() -> void:
 	for i in 14:
 		sparks.append(Transform3D(Basis(), FIRE + Vector3(0, 0.45, 0)))
 	_many(sq, sm, sparks)
+	get_child(-1).name = "Fire_Sparks"
 	(get_child(-1) as GeometryInstance3D).custom_aabb = AABB(FIRE - Vector3(1.5, 0, 1.5), Vector3(3, 4, 3))
 	# the second one is the mist round the whole camp: from the road it is a warm spot in a blue wood, but it never lies like a veil over the cooking
 	for l in [[FIRE + Vector3(0, 0.55, 0), 4.6, 0.16], [FIRE + Vector3(0, 1.3, 0), 15.0, 0.30, Vector2(6, 14)]] + LANTERNS.map(func(x: Vector3) -> Array: return [x, 1.3, 0.22]):
-		var g := MeshInstance3D.new()
-		g.mesh = q
-		var gm := ShaderMaterial.new()
-		gm.shader = preload("res://look/glow.gdshader")
-		gm.set_shader_parameter("power", l[2])
+		var gm := _halo(l[0], l[1], l[2])
 		if l.size() > 3:
 			gm.set_shader_parameter("far", l[3])
-		gm.render_priority = 122
-		g.material_override = gm
-		g.scale = Vector3.ONE * l[1]
-		g.position = l[0]
-		_still(g)
+		night.burns(gm, "power", l[2], LANTERNS.find(l[0]))
 	night.lit(em)
+
+
+## light in the damp air round a flame
+func _halo(at: Vector3, wide: float, power: float) -> ShaderMaterial:
+	var g := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	g.mesh = q
+	var gm := ShaderMaterial.new()
+	gm.shader = preload("res://look/glow.gdshader")
+	gm.set_shader_parameter("power", power)
+	gm.render_priority = 122
+	g.material_override = gm
+	g.scale = Vector3.ONE * wide
+	g.position = at
+	_still(g)
+	return gm
 
 
 # ------------------------------------------------------------ solid things: what is put down or dropped stays on them

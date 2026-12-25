@@ -18,8 +18,6 @@ func dress(night: Night, plain: bool) -> void:
 	_m.shader = preload("res://look/stream.gdshader")
 	_m.set_shader_parameter("bed", load("res://assets/scans/stone.png"))
 	_m.set_shader_parameter("grit", load("res://assets/scans/moss.png"))
-	_m.set_shader_parameter("mist", Night.dial(Night.AIR))
-	_m.set_shader_parameter("evening", Night.dial(Clearing.EVENING_LIGHT))
 	_m.set_shader_parameter("lamps", PackedVector3Array(Clearing.LANTERNS))
 	_m.set_shader_parameter("rings", PackedVector4Array(_rings))
 	_m.set_shader_parameter("plain", 1.0 if plain else 0.0)
@@ -50,7 +48,7 @@ static func _shore(box: Rect2) -> ImageTexture:
 	var i := Image.create(1024, 1, false, Image.FORMAT_R8)
 	for t: Array in Clearing.camp().trees:
 		var d := (Vector2(t[1], t[3]) - box.get_center()) / (box.size / 2)
-		if d.length() > 1.5:
+		if d.length() > 1.5 or d.length() < 0.8:                 # and not the one on the island
 			continue
 		var dark := clampf(1.1 - (d.length() - 1.0) * 1.6, 0.0, 1.0)
 		var half := int(1024 * 0.42 * float(t[5]) / (TAU * (Vector2(t[1], t[3]) - box.get_center()).length()))

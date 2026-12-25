@@ -3,7 +3,7 @@ import base64
 
 import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
-from scipy.spatial import Delaunay, cKDTree
+from scipy.spatial import ConvexHull, Delaunay
 
 import layout as at
 from kit import Shape, curve, step, stone, tube, unit
@@ -109,44 +109,152 @@ def windfall(bark, ends):
 
 
 # ------------------------------------------------------------ what ends the land
-def cliff():
-    """boulders on the face of the rock wall and at its foot, in the same squares as the ground"""
-    g = np.random.default_rng(31)
-    parts = {}
+def square(q, cell=16.):
+    """the name of the square of the land it stands in"""
+    return '%d_%d' % tuple(np.floor(np.asarray(q, float) / cell).astype(int) + 9)
+
+
+def boulder(s, m, along, out, size, seed, base, green):
+    """an angular block of rock: a box with broken corners, turned to face the land (`out` points away from it). base: how high its foot stands"""
+    g = np.random.default_rng(seed)
+    box = np.array([[x, y, z] for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)])
+    q = np.repeat(box, 2, 0)
+    q *= 1 - np.stack([g.random(16) * k for k in (.34, .30, .42)], 1) * (g.random((16, 3)) < .7)
+    q = np.concatenate([q, [[g.normal() * .2, g.normal() * .15, -.5 - .16 * g.random()], [g.normal() * .15, .5 + .08 * g.random(), g.normal() * .1]]])
+    tip = g.normal(size=3) * [.10, .07, .13]
+    q = q @ np.array([[1, tip[2], tip[1]], [-tip[2], 1, tip[0]], [-tip[1], -tip[0], 1]]).T * size
+    e = np.stack([flat3(along, 0.), [0., 1., 0.], flat3(out, 0.)])
+    p = q @ e + m
+    h, c, off = ConvexHull(p), p.mean(0), g.random(2)
+    dull = .86 + .14 * g.random()
+    for f in h.simplices:
+        t = p[f]
+        n = np.cross(t[1] - t[0], t[2] - t[0])
+        if n @ (t.mean(0) - c) < 0:
+            t, n = t[::-1], -n
+        n = unit(n)
+        if n @ e[2] > .45 or n[1] < -.8:                            # nobody sees its back
+            continue
+        ax = np.abs(n).argmax()
+        uv = [(x[[2, 0, 0][ax]] / 2. + off[0], -x[[1, 2, 1][ax]] / 2. + off[1]) for x in t]
+        low = (t[:, 1] - c[1]) / size[1] + .5
+        shade = dull * (.34 + .66 * step(-.05, .55, low)) * (.62 + .38 * step(-.1, .6, t[:, 1] - base))
+        moss = np.clip(step(.45, .85, n[1]) * (.35 + .65 * green) + .55 * green * step(.55, .9, low), 0, 1)
+        s.tris([t], [uv], [np.stack([shade, moss, 0 * shade, 0 * shade], 1)])
+
+
+def _rim():
+    """along the end of the land: places, the way out of it, metres from the start"""
     b = at.BOUNDS
     out = unit(np.stack([np.gradient(b[:, 1]), -np.gradient(b[:, 0])], 1))
     out = out * np.sign(at.bounds(b[:, :2] + out * .5) - at.bounds(b[:, :2] - out * .5))[:, None]
-    s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(b[:, :2], axis=0), axis=1))])
-    x, n = 0., 0
-    while x < s[-1]:
-        i = int(np.searchsorted(s, x))
-        high = b[min(i, len(b) - 1), 2]
-        x += .75 + .6 * g.random()
-        if high < 1.8:
-            continue
-        for row, (d, y0) in enumerate([(.55, 0.), (1.2, .45), (2.1, .85)]):
-            if g.random() < .30 + .12 * row:
+    return b, out, np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(b[:, :2], axis=0), axis=1))])
+
+
+def cliff():
+    """the rock wall: rows of broken blocks that lean back, mossy on top, in the same squares as the ground. The road's bank only has a few that look out of the earth"""
+    g = np.random.default_rng(31)
+    parts, n = {}, 0
+    b, out, s = _rim()
+    for row in range(5):
+        x = 1.3 * g.random()
+        while x < s[-1]:
+            long = 1.15 + 1.5 * g.random() ** 1.4
+            i = min(int(np.searchsorted(s, x + long / 2)), len(b) - 1)
+            x += long * .74
+            high = b[i, 2]
+            q0 = b[i, :2]
+            bank = abs(at.road.at([q0])[1][0]) < 9
+            rows = max(1, int(round(high / 1.1)))
+            if high < 1.0 or row >= rows or g.random() < (.72 + .1 * row if bank else .05 + .05 * row):
                 continue
-            q = b[i, :2] + out[i] * (d + g.normal() * .22) + g.normal(size=2) * .25
-            w = (1.0 + 1.3 * g.random() ** 1.6) * (high / 4.6) ** .5
-            if abs(at.road.at([q])[1][0]) < at.HALF + 1.2 + w / 2 or at.brim([q])[0][0] < w * .5 or at.pond([q])[0] < .3:
+            tall = high / rows * (1.22 + .35 * g.random())
+            q = q0 + out[i] * (1.02 + .40 * row + g.normal() * .15 - .3 * (g.random() < .15))
+            if abs(at.road.at([q])[1][0]) < at.HALF + 1.0 + long / 2 or at.brim([q])[0][0] < long * .5 or at.pond([q])[0] < .5:
                 continue
-            y = float(at.height([q])[0])
-            c = '%d_%d' % tuple(np.floor(q / 16.).astype(int) + 9)
-            stone(parts.setdefault(c, Shape()), np.array([q[0], y, q[1]]), np.array([w, w * (.8 + .5 * g.random()), w * .85]), 3000 + n, 2.,
-                  lambda p, m, y=y: np.stack([.45 + .55 * step(0, .5, p[:, 1] - y), np.full(3, step(.55, .9, m[1]) * .8), np.zeros(3), np.zeros(3)], 1), .3, 13)
+            foot = float(at.height([q0])[0])
+            a = np.array([out[i][1], -out[i][0]])
+            green = float(step(.42, .62, at.N2.fbm(at.lift(np.array([q]), 21.), .35, 2)[0]))
+            boulder(parts.setdefault(square(q), Shape()), flat3(q, foot - .22 + (row + .45) * high / rows), a, out[i], np.array([long, tall, 1.5]), 3000 + n, foot, green)
             n += 1
-    # the stream comes over the wall between two big ones
-    for k, d in enumerate((-1.25, 1.2, -1.5, 1.55)):
-        q = at.stream.point(at._rock - (.1 if k < 2 else -.9), d)
-        c = '%d_%d' % tuple(np.floor(q / 16.).astype(int) + 9)
-        w = 1.7 if k < 2 else 1.1
-        stone(parts.setdefault(c, Shape()), np.array([q[0], float(at.height([q])[0]) - .3, q[1]]), np.array([w, w * 1.4, w]), 3900 + k, 2., lambda p, m: np.stack([.8 + 0 * p[:, 0], np.full(3, step(.5, .9, m[1]) * .9), np.zeros(3), np.zeros(3)], 1), .2, 16)
+    # the stream comes over the wall between big ones
+    for k, (d, w, h, up, back) in enumerate(((-1.55, 1.9, 1.5, 0, -.30), (-1.42, 1.5, 1.7, 1.05, .15), (-1.75, 2.1, 1.5, 2.35, .60), (1.75, 2.2, 1.1, 0, -.45), (1.45, 1.5, 1.9, .75, .05), (1.85, 2.0, 1.4, 2.40, .50), (2.6, 1.2, .8, 0, -1.1), (-2.7, 1.3, .7, 0, -.9))):
+        q = at.stream.point(at._rock - .1 - back, d)
+        i = int(np.argmin(np.hypot(*(b[:, :2] - q).T)))
+        foot = float(at.height([b[i, :2]])[0])
+        boulder(parts.setdefault(square(q), Shape()), flat3(q, foot - .3 + up + h / 2), unit(np.array([out[i][1], -out[i][0]]) + out[i] * g.normal() * .22), out[i], np.array([w, h, 1.6]), 3900 + k, foot, 1.)
+    # what broke off lies at its foot
+    for _ in range(420):
+        i = int(g.integers(len(b)))
+        q = b[i, :2] + out[i] * (.15 - 2.2 * g.random() ** 2) + g.normal(size=2) * .2
+        w = .22 + .55 * g.random() ** 2.2
+        if b[i, 2] < 1.8 or abs(at.road.at([q])[1][0]) < at.HALF + .5 + w or at.brim([q])[0][0] < w or at.pond([q])[0] < .3 or at.trail([q])[0] < w * .6 or (at.bounds([q])[0] < -.1 - w / 2 and w > .5):
+            continue
+        pebble(parts.setdefault(square(q), Shape()), q, w, 5000 + n)
+        n += 1
     return parts
 
 
+def pebble(s, q, w, seed, moss=.5):
+    y = float(at.height([q], feet=False)[0])
+    g = np.random.default_rng(seed)
+    near = np.hypot(q[0], q[1] - 4) < 20
+    see = float(at.seen(np.array([[q[0], y + w * .3, q[1]]]))[0]) if near else 0.
+    dull = .7 + .3 * g.random()
+    stone(s, flat3(q, y), np.array([w, w * (.45 + .35 * g.random()), w * (.7 + .4 * g.random())]), seed, 2., lambda p, n_: np.stack([dull * (.5 + .5 * step(-.02, w * .22, p[:, 1] - y)), np.full(3, step(.5, .9, n_[1]) * moss * (g.random() < .7)), np.zeros(3), np.full(3, see)], 1), .22, 9)
+
+
+def stones():
+    """small ones where feet and water have washed them out: round the pond, along the paths, in the hollow. Low enough to step over"""
+    g = np.random.default_rng(37)
+    parts, n = {}, 0
+    rim = at.POND
+    j = np.array(at.L['jetty']['from'])
+    for _ in range(330):
+        i = int(g.integers(len(rim)))
+        q = rim[i] + g.normal(size=2) * .55
+        p, w = at.pond([q])[0], .14 + .42 * g.random() ** 2.4
+        if not -1.1 < p < 1.3 or at.beside(at.L['bank'][0], at.L['bank'][-1], [q])[0] < 1.6 and w > .22 or on_jetty([q])[0] or np.hypot(*(q - j)) < 1.2 or at.brim([q])[0][0] < .3 or at.bounds([q])[0] > .5:
+            continue
+        pebble(parts.setdefault(square(q), Shape()), q, w, 7000 + n, .35)
+        n += 1
+    lines = [(c, w) for c, w in at.TRAILS.values()]
+    for _ in range(520):
+        c, half = lines[int(g.integers(len(lines)))]
+        i = int(g.integers(1, len(c) - 1))
+        t = unit(c[i + 1] - c[i - 1])
+        q = c[i] + np.array([-t[1], t[0]]) * (half + .10 + .5 * g.random() ** 2) * (1 if g.random() < .5 else -1)
+        w = .10 + .32 * g.random() ** 2.6
+        if at.outside([q])[0] < .5 or at.pond([q])[0] < .3 or at.brim([q])[0][0] < .3 or at.trail([q])[0] < .03 or abs(at.road.at([q])[1][0]) < at.HALF + .3 or at.bounds([q])[0] > .3:
+            continue
+        pebble(parts.setdefault(square(q), Shape()), q, w, 8000 + n, .8)
+        n += 1
+    x, z, w = at.L['islet']
+    for k in range(9):
+        a = k * .7 + g.random() * .3
+        q = np.array([x, z]) + np.array([np.cos(a), np.sin(a)]) * w * (.62 + .25 * g.random())
+        pebble(parts.setdefault(square(q), Shape()), q, .35 + .45 * g.random(), 9000 + k, .8)
+    return parts
+
+
+def stumps(bark, ends):
+    """what somebody sawed off long ago: one can sit on it, chop on it, and mushrooms like it"""
+    g = np.random.default_rng(43)
+    for x, z, thick, tall in at.L['stumps']:
+        q = np.array([x, z], float)
+        y = float(at.height([q])[0])
+        r = thick / 2
+        turn = g.random() * 6.28
+        k = 11
+        flare = 1 + .30 * np.clip(np.cos(np.arange(k) / k * 6.283 * 4 + g.random() * 6), 0, 1)
+        rad = np.stack([r * 1.42 * flare, r * 1.10 * (1 + (flare - 1) * .45), r * np.ones(k), r * .97 * np.ones(k)])
+        path = np.array([flat3(q, y - .16), flat3(q, y + tall * .28), flat3(q, y + tall * .8), flat3(q + g.normal(size=2) * .02, y + tall)])
+        tube(bark, path, rad, k, 2., lambda p, t, a, y=y: np.stack([.45 + .55 * step(0, .3, p[:, 1] - y), .9 * step(.55, .2, t) * (np.sin(a * 2 + x) > -.3), 0 * t, 0 * t], 1), .05, int(g.integers(1e6)), turn, ends=ends)
+
+
 def gate(k):
-    """a wall of pointed trunks side by side across the road, no bar on it anywhere: two leaves between two thicker posts. Returns the shape and where it stands"""
+    """a wall of pointed trunks side by side across the road, no bar on it anywhere: two leaves that hang between two thicker posts and swing out of the land.
+    Returns (what stands, [left leaf, right leaf], where): a leaf's zero is its hinge, at the height of the road"""
     s, g = Shape(), np.random.default_rng(50 + k)
     m = at.L['gates'][k]
     s0 = float(at.road.at([m['near']])[0][0])
@@ -154,17 +262,61 @@ def gate(k):
     e = at.road.point(s0 + .5) - at.road.point(s0 - .5)
     way = unit(e) * (1 if np.hypot(*(mid + e - [0, 6])) > np.hypot(*(mid - e - [0, 6])) else -1)       # out of the land
     side = np.array([-way[1], way[0]])
-    x = -2.9
-    while x < 2.9:
-        r = .135 + .03 * g.random()
-        post = abs(abs(x + r) - 1.85) < .17
-        r = .22 if post else r
-        q = mid + side * (x + r) + way * g.normal() * .02
+    y0 = float(at.height([mid])[0])
+    paint = lambda y: lambda p, t, a: np.stack([.5 + .5 * step(0, .6, p[:, 1] - y), 0 * t, .75 * step(.75, .1, p[:, 1] - y) * (np.sin(a * 2 + y * 9) > -.5), 0 * t], 1)
+    HALF_WAY = 1.72
+    for sign in (-1, 1):                                              # the palings beside it, up to the rock
+        x = HALF_WAY + .46
+        while x < 3.6:
+            r = .125 + .035 * g.random()
+            q = mid + side * sign * (x + r) + way * g.normal() * .02
+            y = float(at.height([q], feet=False)[0])
+            top = y0 + 2.15 - .16 * (x - HALF_WAY) + .16 * g.random()
+            if top > y + .4:
+                tube(s, [flat3(q, y - .2), flat3(q, (y + top) / 2), flat3(q + g.normal(size=2) * .015, top)], [r, r * .97, r * .90], 7, 2., paint(y), .05, int(g.integers(1e6)), close=True)
+            x += 2 * r - .005
+        q = mid + side * sign * (HALF_WAY + .22)
         y = float(at.height([q], feet=False)[0])
-        top = (3.1 if post else 2.35 + .25 * np.cos((x + r) * 1.1) + .12 * g.random()) + float(at.height([mid])[0])
-        tube(s, [flat3(q, y - .2), flat3(q, (y + top) / 2), flat3(q + g.normal(size=2) * .015, top)], [r, r * .97, r * .92], 7, 2., lambda p, t, a, y=y: np.stack([.5 + .5 * step(0, .6, p[:, 1] - y), 0 * t, .7 * step(.7, .1, p[:, 1] - y), 0 * t], 1), .05, int(g.integers(1e6)), close=not post)
-        x += 2 * r + .005
-    return s, dict(at=r3(flat3(mid, float(at.height([mid])[0]))), out=r3(flat3(way, 0)), name=m['name'], wide=3.4)
+        tube(s, [flat3(q, y - .3), flat3(q, y0 + 1.4), flat3(q, y0 + 3.0), flat3(q, y0 + 3.12)], [.235, .215, .205, .15], 8, 2., paint(y), .04, int(g.integers(1e6)), close=True)
+    leaves = []
+    for sign in (-1, 1):
+        l = Shape()
+        x = .015
+        while x < HALF_WAY - .06:
+            r = min(.105 + .04 * g.random(), (HALF_WAY - x) / 2)
+            u = HALF_WAY - (x + r)                                      # metres from the middle of the road
+            q = -side * sign * (x + r) + way * g.normal() * .008
+            top = 2.35 + .32 * np.cos(u * 1.0) + .10 * g.random()
+            low = .07 + max(0., float(at.height([mid + side * sign * u])[0]) - y0)
+            tube(l, [flat3(q, low), flat3(q, 1.3), flat3(q, top)], [r, r * .97, r * .90], 7, 2., paint(0.), .05, int(g.integers(1e6)), close=True)
+            x += 2 * r - .008
+        leaves.append(l)
+    hinge = [r3(flat3(mid + side * sign * HALF_WAY, y0)) for sign in (-1, 1)]
+    lamp = [r3(flat3(mid + side * sign * (HALF_WAY + .20) - way * .34, y0 + 2.38)) for sign in (-1, 1)]
+    return s, leaves, dict(at=r3(flat3(mid, y0)), out=r3(flat3(way, 0)), name=m['name'], wide=2 * HALF_WAY, hinges=hinge, lamps=lamp, behind=r3(flat3(at.road.point(s0 + 3. * np.sign(e @ way)), 0)))
+
+
+def lantern():
+    """hangs on the gate's posts: (iron and wood, the glowing horn panes), zero where it hangs. Four panes, no bars over them"""
+    s, l = Shape(), Shape()
+    dark = lambda p, t, a: np.tile([.55, 0, 0, 0], (len(p), 1))
+    ring = lambda y, r: [[np.cos(a) * r, y, np.sin(a) * r] for a in (np.pi / 4 + np.arange(4) * np.pi / 2)]
+    def cone(o, y0, r0, y1, r1, c):
+        a, b = ring(y0, r0), ring(y1, r1)
+        for i in range(4):
+            j = (i + 1) % 4
+            v = [a[i], a[j], b[j], b[i]]
+            n = np.cross(np.subtract(v[1], v[0]), np.subtract(v[2], v[0]))
+            if n @ np.mean(v, 0) * 1. < 0 and abs(n[1]) < np.linalg.norm(n) * .99:
+                v = v[::-1]
+            o.mesh(v, [[0, 1, 2], [0, 2, 3]], [[0, 0], [.12, 0], [.12, .15], [0, .15]], np.tile(c, (4, 1)))
+    cone(s, -.12, .15, -.02, .02, [.8, 0, 0, 0])                         # its little roof
+    cone(s, -.125, .152, -.12, .15, [.6, 0, 0, 0])
+    cone(l, -.36, .092, -.125, .105, [1, 0, 0, 0])
+    cone(s, -.40, .115, -.36, .115, [.7, 0, 0, 0])
+    s.mesh(ring(-.36, .115)[::-1], [[0, 1, 2], [0, 2, 3]], [[0, 0], [.1, 0], [.1, .1], [0, .1]], np.tile([.7, 0, 0, 0], (4, 1)))
+    tube(s, [[0, -.03, 0], [0, .16, 0]], [.012, .012], 4, 2., dark)
+    return s, l
 
 
 # ------------------------------------------------------------ for the game
@@ -218,7 +370,7 @@ def spots(far):
     """for the gathering: in every place a handful of spots that are free and within reach, and sticks along the paths"""
     g = np.random.default_rng(19)
     look = lambda q: map_coordinates(far, [[(q[1] - LO[1]) / GRID], [(q[0] - LO[0]) / GRID]], order=1)[0]
-    trunk = np.array([[*t['at'], t['solid']] for t in at.TREES])
+    trunk = np.array([[*t['at'], t['solid']] for t in at.TREES] + [[x, z, w * .6] for x, z, w, _ in at.L['stumps']])
     logs = at.L['windfall'] + [at.L['fallen'], at.L['sunken']]
     clear = lambda q, r: look(q) > r and (np.hypot(trunk[:, 0] - q[0], trunk[:, 1] - q[1]) - trunk[:, 2]).min() > r and min(at.beside(w['from'], w['to'], [q])[0] - w['thick'] / 2 for w in logs) > r * .6
     out = []

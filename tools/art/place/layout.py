@@ -14,7 +14,17 @@ N1, N2, N3 = Noise(2), Noise(17), Noise(33)
 FIRE = np.array([L['fire'][0], 0., L['fire'][1]])
 FLAME = FIRE + [0, .55, 0]
 RING = L['fire_ring']
+EMBERS = np.array([L['embers'][0], 0., L['embers'][1]])         # raked out of the ring: here the kettle stands
 ROAD = curve(L['road'], .2)
+
+
+def _on(a, b, more):
+    p = curve([a, b, *more], .2)
+    return p[np.argmin(np.hypot(*(p - b).T)) + 1:]
+
+
+_west = _on(L['road'][1], L['road'][0], L['road_on']['West'])[::-1]
+ROAD = np.concatenate([_west, ROAD, _on(L['road'][-2], L['road'][-1], L['road_on']['East'])])
 TRACK = curve(L['cart_track'], .2)
 HALF, TRACK_HALF = L['road_half'], L['track_half']
 WHEEL = 1.02                                    # half the distance between the cart's wheels
@@ -54,9 +64,10 @@ class Field:
 
 class Line:
     """distance to a bent line: how far along (m) and how far beside it (left is minus, right is plus)"""
-    def __init__(self, p):
+    def __init__(self, p, zero=0):
         self.p, self.t = p, cKDTree(p)
         self.s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+        self.s = self.s - self.s[zero]
         d = unit(np.gradient(p, axis=0))
         self.d, self.n = d, np.stack([-d[:, 1], d[:, 0]], 1)
 
@@ -75,7 +86,7 @@ class Line:
         return x + n * np.asarray(beside)[..., None]
 
 
-road, track = Line(ROAD), Line(TRACK)
+road, track = Line(ROAD, len(_west)), Line(TRACK)          # counted from where the road once began, so the camp's stones stay as they are
 _edge = cKDTree(CLEARING)
 
 
@@ -210,10 +221,21 @@ def lift(p, k):
     return np.stack([p[..., 0] + 40, np.full(p.shape[:-1], k), p[..., 1] + 40], -1)
 
 
+def station(q):
+    """metres to the nearest place that is kept for a station round the cart, negative inside it"""
+    q = np.atleast_2d(np.asarray(q, float))
+    out = np.full(len(q), np.inf)
+    for p in L['stations']:
+        t, d = np.radians(p['turn']), q - p['at']
+        e = np.abs(np.stack([d[:, 0] * np.cos(t) - d[:, 1] * np.sin(t), d[:, 0] * np.sin(t) + d[:, 1] * np.cos(t)], 1)) - p['half']
+        out = np.minimum(out, np.hypot(*np.maximum(e, 0).T) + np.minimum(e.max(1), 0))
+    return out
+
+
 def free(q, r):
     """metres of room a trunk of this radius has here: paths, places, the pond, the view from the camp to the jetty"""
     q = np.atleast_2d(np.asarray(q, float))
-    out = np.minimum(trail(q) - .55, pond(q) - .9)
+    out = np.minimum(np.minimum(trail(q) - .55, pond(q) - .9), station(q) - .9)
     for x, z, w in L['clear']:
         out = np.minimum(out, np.hypot(q[:, 0] - x, q[:, 1] - z) - w)
     for p in L['gather']:
@@ -244,7 +266,8 @@ def wide_forest(old):
     g = np.random.default_rng(77)
     n = 40000
     q = np.stack([X0 + 4 + (X1 - X0 - 8) * g.random(n), Z0 + 4 + (Z1 - Z0 - 8) * g.random(n)], 1)
-    size, turn, kind = .72 + .75 * g.random(n) ** 1.5, g.random(n) * 6.283, g.integers(0, 3, n)
+    size, turn = .72 + .75 * g.random(n) ** 1.5, g.random(n) * 6.283
+    kind = (np.floor(q[:, 0] / 12.) * 5 + np.floor(q[:, 1] / 12.) * 7).astype(int) % 3            # one shape for each square of the forest (CELL in clearing.gd): a phone draws them all in one go
     lim = bounds(q)
     high = bounds.look(bounds.extra, q)
     room = np.minimum(free(q, .62 * size), np.minimum(np.abs(road.at(q)[1]) - HALF - .9 - .62 * size, np.minimum(np.abs(track.at(q)[1]) - TRACK_HALF - .9 - .62 * size, outside(q) - 1.6 - .62 * size)))
@@ -265,6 +288,7 @@ def wide_forest(old):
 
 SOUTH = np.sign(road.at(np.array([[0., 30.]]))[1][0])
 TREES = wide_forest(off_the_water(forest()))
+TREES.append(dict(at=[L['islet'][0] - .5, L['islet'][1] - .3], size=.62, turn=.8, kind='Wild_1', solid=.4))      # one small tree on the island
 _t = np.array([t['at'] for t in TREES])
 _ts = np.array([1.9 * t['size'] / OAK[2] if t['kind'] in ('Oak', 'Walnut') else t['size'] for t in TREES])
 _trunk = cKDTree(_t)
@@ -338,6 +362,7 @@ def height(q, feet=True, bed=False):
     calm = 1 - step(1.9, 2.6, np.hypot(q[:, 0] - FIRE[0], q[:, 1] - FIRE[2]))
     small = (N2.fbm(lift(q, 5.), 1.1, 2) - .5) * .045 * (1 - calm) * step(1.9, 3., np.hypot(q[:, 0] / 1.5, q[:, 1]))
     h = h + small * (1 - r)
+    h = h * (1 - step(1.7, .9, station(q)) * (1 - r))                                # level where a table, a stove or a horse stands
     if not feet and not bed:
         h = h - SUNK * paved(q)
     # the pond: its shore comes down gently, most of all where one fishes

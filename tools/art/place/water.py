@@ -29,7 +29,8 @@ def skin():
     lanes = np.array([-1., -.55, 0, .55, 1.]) * (at.L['stream_half'] * 1.3 + .16)
     foam = np.zeros(len(rows))
     for a, deep, long in at.FALLS + [at.SPRING]:
-        foam = np.maximum(foam, step(a - .10, a + .05, rows) * step(a + long + .75, a + long + .05, rows))
+        big = deep > 2                                                  # the waterfall: white threads with dark water between them, and a splash where it lands
+        foam = np.maximum(foam, step(a - .10, a + .05, rows) * step(a + long + (2.0 if big else .75), a + long + (.6 if big else .05), rows) * np.where(big & (rows < a + long * .9), .62, 1.))
     p = np.concatenate([at.stream.point(np.full(len(lanes), r), lanes) for r in rows])
     v, u, c = corners(p, np.repeat(foam, len(lanes)))
     n = len(lanes)
