@@ -101,6 +101,8 @@ func _do(c: String) -> void:
 			print("WHO ", " ".join(main.kitchen.items.map(func(i: Item) -> String: return "%s:%d:%.1f" % [i.kind, i.boss % 1000, minf(i.quiet, 9.9)])))
 		"bench":
 			await _bench()
+		"whose":                                            # who in the kitchen is drawn from here, the most first: draws, triangles, name
+			_whose()
 		"draws":                                            # draws NAME: how much there is to draw from here
 			await _draws(w[1])
 		"pace":                                             # pace NAME: what a frame has cost since the last one, only true without a picture
@@ -1007,6 +1009,45 @@ func _bench() -> void:
 				out[name_] = snappedf(out[name_] + was, 0.001)
 	print("BENCH ", out)
 	await _draws("bench")
+
+
+func _whose() -> void:
+	var cam: Camera3D = main.view.view.get_camera_3d()
+	var planes := cam.get_frustum()
+	var out := {}
+	for n: Node in main.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		if not g.is_visible_in_tree() or g.get_viewport() != main.view.view:
+			continue
+		var box := g.global_transform * g.get_aabb()
+		var gone: bool = g.visibility_range_end > 0.0 and cam.global_position.distance_to(box.get_center()) > g.visibility_range_end
+		for pl: Plane in planes:
+			gone = gone or pl.is_point_over(box.get_support(-pl.normal))
+		if gone:
+			continue
+		var m: Mesh = g.mesh if g is MeshInstance3D else g.multimesh.mesh if g is MultiMeshInstance3D and g.multimesh else null
+		var times: int = 1 if not g is MultiMeshInstance3D else g.multimesh.visible_instance_count if g.multimesh.visible_instance_count >= 0 else g.multimesh.instance_count
+		if m == null or times == 0:
+			continue
+		var tris := 0
+		for i in m.get_surface_count():
+			tris += (m.surface_get_array_index_len(i) if m is ArrayMesh and m.surface_get_array_index_len(i) > 0 else m.surface_get_array_len(i) if m is ArrayMesh else (m.get_mesh_arrays()[Mesh.ARRAY_INDEX].size() if m is PrimitiveMesh else 0)) / 3 * times
+		var top: Node = g
+		while top.get_parent() and top.get_parent() != main and top.get_parent() != main.kitchen and top.get_parent() != main.view.view:
+			top = top.get_parent()
+		var who: String = "item %s" % top.kind if top is Item else String(top.name)
+		var l: Array = out.get_or_add(who, [0, 0])
+		l[0] += m.get_surface_count()
+		l[1] += tris
+	var names := out.keys()
+	names.sort_custom(func(x: String, y: String) -> bool: return out[x][0] > out[y][0])
+	var all := [0, 0]
+	for x: String in names:
+		all[0] += out[x][0]
+		all[1] += out[x][1]
+	print("WHOSE all ", all)
+	for x: String in names.slice(0, 45):
+		print("WHOSE %4d %7d %s" % [out[x][0], out[x][1], x])
 
 
 ## how much there is to draw from here
