@@ -67,7 +67,7 @@ func frame(dt: float) -> void:
 
 func shot(what: String, at: Vector3, loud: float, pitch := 1.0) -> void:
 	var now := Time.get_ticks_msec()
-	if not Sfx.on or loud < 0.03 or now - int(_last.get(what, -999)) < 70:
+	if not Sfx.on or loud < 0.03 or now - int(_last.get(what, -999)) < 160:
 		return
 	var s := _sound("%s_%d" % [what, randi() % int(SHOTS[what])], false)
 	if s == null:

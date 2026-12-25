@@ -27,6 +27,7 @@ var _rng := RandomNumberGenerator.new()
 
 static var _iron: ShaderMaterial
 var _raw := Sear.new()
+var _thud := 0.0
 
 
 ## How brown a piece is, on each of the six sides of its box: +x +y +z -x -y -z
@@ -268,6 +269,7 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
 	_look()
 	coals.frame(dt)
+	_thud -= dt
 	if _late:
 		_lay_late()
 	if _greet > 0.0:
@@ -362,7 +364,7 @@ func _hear_flown(pan_id: int, data: PackedByteArray) -> void:
 		b.at = t.now * Transform3D(Basis(Quaternion(f[3], f[4], f[5], f[6]).normalized()), Vector3(f[0], f[1], f[2]))
 		b.v = Vector3(f[7], f[8], f[9]).limit_length(6.0)
 		b.w = Vector3(f[10], f[11], f[12]).limit_length(40.0)
-		b.air = 0.02
+		b.air = Tumble.LEFT + 0.01
 
 
 func _from_boss(pan_id: int) -> bool:
@@ -520,11 +522,13 @@ func _sizzle(pan: Item, t: Tumble, dt: float, hot: Array) -> void:
 	if bang > 0.0:
 		now.y = minf(1.0, now.y + bang * 0.35)
 		if strong > 0.1 and bang > 0.15:
-			sounds.shot("spit", pan.global_position, clampf(0.25 + bang * 0.4, 0.0, 0.9) * strong, _rng.randf_range(0.9, 1.15))
-		Sfx.play("soft", pan.global_position, clampf(0.10 + bang * 0.16, 0.0, 0.5), _rng.randf_range(0.8, 1.0))
+			sounds.shot("spit", pan.global_position, clampf(0.14 + bang * 0.18, 0.0, 0.42) * strong, _rng.randf_range(0.9, 1.15))
+		if _thud <= 0.0:                                     # a whole pan of food comes down in many small steps: not each of them is heard
+			_thud = 0.07
+			Sfx.play("soft", pan.global_position, clampf(0.05 + bang * 0.07, 0.0, 0.20), _rng.randf_range(0.8, 1.0))
 	now.y = maxf(0.0, now.y - dt * 0.9)
 	_hiss[pan.id] = now
-	var loud := now.x * (0.62 + 0.5 * now.y)
+	var loud := now.x * (0.34 + 0.26 * now.y)
 	if loud > 0.02:
 		sounds.keep("fry", pan.id, pan.global_position, loud, 0.96 + 0.10 * now.y)
 	var at := pan.drawn().origin + Vector3.UP * 0.02

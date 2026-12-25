@@ -131,6 +131,37 @@ func through() -> float:
 	return worst
 
 
+## how far a piece could still fall before its corners meet the iron or another piece, metres: the worst one
+func hovers() -> float:
+	var low := {}
+	var inv := t.now.affine_inverse()
+	var clouds := {}
+	for b in t.bits:
+		var o := k.thing(b.id) as Food
+		var at := inv * o.global_transform
+		var pts := PackedVector3Array()
+		var mid := at * (o.lump.middle - o.mid)
+		var skip := maxi(1, o.lump.p.size() / 14)
+		for i in range(0, o.lump.p.size(), skip):
+			var l := at * (o.lump.p[i] - o.mid)
+			pts.append(l)
+			pts.append(l.lerp(mid, 0.5))
+		clouds[b.id] = pts
+	var worst := 0.0
+	for a: int in clouds:
+		var gap := 1.0
+		for l: Vector3 in clouds[a]:
+			gap = minf(gap, l.y - t.ground(minf(Vector2(l.x, l.z).length(), t.brim.x)).x)
+		for o: int in clouds:
+			if o != a:
+				for l: Vector3 in clouds[a]:
+					for m: Vector3 in clouds[o]:
+						if absf(l.x - m.x) < 0.012 and absf(l.z - m.z) < 0.012 and l.y > m.y - 0.006:
+							gap = minf(gap, maxf(0.0, l.y - m.y))
+		worst = maxf(worst, gap)
+	return worst
+
+
 # ----------------------------------------------------------------
 
 func _falls_in() -> void:
@@ -140,6 +171,8 @@ func _falls_in() -> void:
 	check("it comes to rest", not t.awake, InPan.lies(t))
 	check("nothing sinks through the iron", deepest() < 0.0005, deepest())
 	check("no slice sticks through the wall", through() < 0.0085, through())
+	var air := hovers()
+	check("nothing hangs in the air", air < 0.012, air)
 	check("the pan is no soup", not k.get_node("Liquids").wet(pan))
 
 
@@ -151,6 +184,8 @@ func _flick() -> void:
 		check("a flick throws it %s" % [go], r.high > 0.09 and r.high < 0.6 and r.flew > all.size() * 0.7, r)
 		check("and all of it lands in the pan", r.lost == 0, t.bits.size())
 		check("no slice sticks through the wall", through() < 0.0085, through())
+		var air := hovers()
+		check("nothing hangs in the air", air < 0.012, air)
 		check("a good part has turned over", r.turned > r.all * 0.3, r.turned)
 		check("the pan stands on its fire again", pan.holders.is_empty() and pan.global_position.distance_to(PanCoals.AT + Vector3.UP * PanCoals.TALL) < 0.01, pan.global_position)
 

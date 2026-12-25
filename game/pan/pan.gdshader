@@ -19,6 +19,6 @@ void fragment() {
 	ALBEDO = mix(c, c * 0.72 + vec3(0.020, 0.012, 0.003), film);
 	ROUGHNESS = mix(mix(0.62, 0.85, wood), 0.28, film);
 	METALLIC = 0.0;
-	SPECULAR = mix(mix(0.22, 0.1, wood), 0.50, film);
+	SPECULAR = mix(mix(0.22, 0.1, wood), 0.36, film);
 	IRRADIANCE = vec4(warmth, 1.0);
 }

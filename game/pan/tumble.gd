@@ -10,6 +10,8 @@ extends RefCounted
 
 const G := 9.8
 const STEP := 1.0 / 120.0
+const LEFT := 0.024              # touching nothing for so long: it flies
+const MEET := 1.0 / 60.0         # and so often they push each other
 const SLIP := 0.30               # friction on hot iron with a little fat
 const DRY := 0.62                # and without
 const SOFT := 0.86               # corners are round: a box reaches less far than its corners would
@@ -31,6 +33,7 @@ class Bit:
 	var flew := 0.0                     # how long the last flight took, for the sound of the landing
 	var side := 1                       # which side is down: 0 1 2 for +x +y +z of the box, 3 4 5 for the other three
 	var lean := Vector3.ZERO            # what lies under one edge of it tilts it
+	var tall := 0.01                    # half its height as it lies now
 	var wild := false                   # thrown too hard: nobody helps it back
 	var under := false                  # it lies on others, not on the iron
 	var goal := Transform3D()           # where a friend says it lies in the pan
@@ -52,6 +55,8 @@ var flown: Array[Bit] = []       # and these have just left the iron upwards
 var out: Array[Bit] = []         # over the rim and below it: no longer mine
 var home := Vector3.ZERO         # where the pan will be when things come down
 var _quiet := 0.0                # seconds since the pan moved or something came down
+var _idle := 0.0                 # seconds since the pan moved
+var _since := 0.0
 var _fresh := true
 var _pv := Vector3.ZERO          # the pan's speed one step ago
 var _pw := Vector3.ZERO
@@ -92,6 +97,15 @@ static func reach(b: Basis, h: Vector3, n: Vector3) -> float:
 	var z := absf(b.z.dot(n)) * h.z
 	# between a ball and a box: flat on a side it is exact, over a corner it is rounded
 	return lerpf(sqrt(x * x + y * y + z * z), x + y + z, 0.35) * 1.0
+
+
+## how thick it is there, half of it, straight through its middle. A slice that leans reaches far down, but only with its edge
+static func thick(b: Basis, h: Vector3, n: Vector3) -> float:
+	return minf(h.x / maxf(absf(b.x.dot(n)), 0.02), minf(h.y / maxf(absf(b.y.dot(n)), 0.02), h.z / maxf(absf(b.z.dot(n)), 0.02)))
+
+
+static func _tall(b: Bit, up: Vector3) -> float:
+	return lerpf(reach(b.at.basis, b.half, up), thick(b.at.basis, b.half, up), 0.65)
 
 
 # ---------------------------------------------------------------- coming and going
@@ -136,6 +150,7 @@ func place(b: Bit) -> Transform3D:
 func wake() -> void:
 	awake = true
 	_quiet = 0.0
+	_idle = 0.0
 	for b in bits:
 		b.calm = 0.0
 		if b.rests:
@@ -207,17 +222,27 @@ func frame(pan: Transform3D, dt: float) -> void:
 		t.origin = was.origin.lerp(pan.origin, float(k + 1) / n)
 		var v := speed.lerp(v1, minf(1.0, float(k + 1) / n * 1.5))
 		var w := spin.lerp(w1, minf(1.0, float(k + 1) / n * 1.5))
-		_step(t, v, w, h, k == n - 1 or n > 3 and k == n / 2)
+		_since += h
+		var crowd := _since > MEET * 0.98                     # as often on a fast screen as on a slow one
+		_step(t, v, w, h, _since if crowd else 0.0)
+		if crowd:
+			_since = 0.0
 	speed = v1
 	spin = w1
 	_pv = v1
 	_pw = w1
 	now = pan
+	_idle = 0.0 if push > 1.6 or w1.length() * feel > 0.35 else _idle + dt
+	if _idle > 1.1:                                           # what still trembles calms down
+		for b in bits:
+			if b.air < 0.09:
+				b.v = speed + (b.v - speed) * exp(-dt * 9.0)
+				b.w = spin + (b.w - spin) * exp(-dt * 9.0)
 	_quiet = 0.0 if push > 1.6 or w1.length() * feel > 0.35 or landed else _quiet + dt
 	_rest(dt)
 
 
-func _step(t: Transform3D, pv: Vector3, pw: Vector3, dt: float, crowd: bool) -> void:
+func _step(t: Transform3D, pv: Vector3, pw: Vector3, dt: float, crowd: float) -> void:
 	var off := 1.0 - feel
 	if off > 0.0:                                             # carried along without feeling it
 		for b in bits:
@@ -270,13 +295,13 @@ func _step(t: Transform3D, pv: Vector3, pw: Vector3, dt: float, crowd: bool) -> 
 				b.under = false
 				_topple(b, bs, n, pw, dt, along)
 		b.at = Transform3D(bs, p)
-	if crowd:
+	if crowd > 0.0:
 		for b in bits:
 			if b.flat > 0.017 and b.air < 0.06:
 				_edges(b, t, inv)
-		_crowd(up, dt)
+		_crowd(up, crowd)
 	for b in bits:
-		if b.air > 0.0 and b.air - dt <= 0.0:                 # it has just left the iron
+		if b.air > LEFT and b.air - dt <= LEFT:               # it has just left the iron
 			var fast := (b.v - pv * Vector3(1, 0, 1)).dot(Vector3.UP)
 			if guided and fast > 0.55 and b.v.y > pv.y - 0.05:
 				_aim(b)
@@ -389,6 +414,7 @@ func _crowd(up: Vector3, dt: float) -> void:
 	var bx := now.basis.x
 	var bz := now.basis.z
 	for i in n:
+		bits[i].tall = _tall(bits[i], up)
 		var d := bits[i].at.origin - org
 		var c := Vector2i(floori(d.dot(bx) / CELL), floori(d.dot(bz) / CELL))
 		if cells.has(c):
@@ -418,7 +444,7 @@ func _apart(a: Bit, b: Bit, up: Vector3, dt: float) -> void:
 	var x := side.length()
 	if x > wide:
 		return
-	var tall := (reach(a.at.basis, a.half, up) + reach(b.at.basis, b.half, up)) * 0.96
+	var tall := (a.tall + b.tall) * 0.96
 	var ways := side / x if x > 0.0005 else now.basis.x.rotated(up, float(a.id * 7 + b.id) * 1.3)
 	var broad := (reach(a.at.basis, a.half, ways) + reach(b.at.basis, b.half, ways)) * 0.92
 	if x > broad or absf(y) > tall:
@@ -443,7 +469,7 @@ func _apart(a: Bit, b: Bit, up: Vector3, dt: float) -> void:
 			var brake := rub * (1.0 - exp(-7.0 * dt * 60.0 * 0.05)) * 0.5
 			top.v -= brake
 			low.v += brake * 0.5
-		top.air = 0.0
+		top.air = minf(top.air, low.air)                       # held up only as far as the one below is
 		top.under = true
 		# it leans over the edge of what is under it
 		top.lean = (top.lean + (ways if over == up else -ways) * 0.55 * x / broad * minf(1.0, tall / (broad * 0.7))).limit_length(0.5)
@@ -494,7 +520,7 @@ func _rest(dt: float) -> void:
 		b.calm = b.calm + dt if slow else 0.0
 		if b.calm < 0.22:
 			all = false
-	all = all or _quiet > 0.9 and fast < 0.14                 # a heap never quite finds its peace by itself
+	all = all or _quiet > 0.9 and fast < 0.14 or _idle > 1.9 and fast < 0.6                 # a heap never quite finds its peace by itself
 	if all and (speed.length() * feel < 0.05 and spin.length() * feel < 0.08):
 		awake = false
 		for b in bits:
