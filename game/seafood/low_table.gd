@@ -1,19 +1,16 @@
 class_name LowTable
 extends Table
-## The low table in front of the log at the fish's side of the fire: the sauces stand on it, and the big tray everybody eats from.
+## The low table at the fish's side of the fire: the sauces stand on it, and the big tray everybody eats from. You tend the fish and only turn round to it.
 ## A table like the others for putting things down, see core/table.gd.
-
-const PLACE := Vector2(1.38, 5.28)
-const TURN := 0.984                      # its long side runs along the log: x to its end next to the cart, z to the log
-
 
 static func here() -> LowTable:
 	var t := LowTable.new()
 	t.spot = "low"
 	t.name = "Table_low"
-	t.at = PLACE
-	t.turn = TURN
-	t.half = Vector2(0.545, 0.250)
+	var g: Dictionary = Places.GROUND.low_table           # x to its end next to the cart, z away from the fire
+	t.at = g.at
+	t.turn = deg_to_rad(g.turn)
+	t.half = g.half
 	t.top = 0.62
 	return t
 

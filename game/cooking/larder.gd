@@ -111,7 +111,7 @@ const ALL := {
 }
 
 ## what is called differently somewhere in the game
-const SAME := {meat = "beef", loaf_1 = "bread", loaf_2 = "bread", beet = "beetroot", green = "parsley"}
+const SAME := {meat = "beef", loaf_1 = "bread", loaf_2 = "bread", beet = "beetroot", green = "parsley", carp_open = "carp"}
 
 static var _lines := {}
 
