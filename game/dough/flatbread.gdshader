@@ -111,7 +111,7 @@ vec3 lying(vec2 q, float m, float up) {
 	p.y += bubbles * (0.0016 + 0.0016 * sin(q.x * 43.0 + 1.3) * sin(q.y * 37.0) + 0.004 * m * m * m * (0.5 + 0.5 * sin(atan(q.y, q.x) * 4.0 + 0.8)));
 	if (blow > 0.0) {
 		vec2 o = q / half_;
-		p.y += up * blow * 0.050 * pow(max(1.0 - dot(o, o), 0.0), 0.85);
+		p.y += up * blow * 0.52 * min(half_.x, half_.y) * pow(max(1.0 - dot(o, o), 0.0), 0.85);
 	}
 	return p;
 }

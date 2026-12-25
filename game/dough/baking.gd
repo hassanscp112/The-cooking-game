@@ -7,9 +7,9 @@ extends RefCounted
 const G := 12                    # cells across and along
 const WIDE := 0.40               # metres they cover
 const CELLS := G * G
-const SETS := 0.135              # a second at full heat: its dough stops being dough, on the side that lies on the iron
+const SETS := 0.165              # a second at full heat: its dough stops being dough, on the side that lies on the iron
 const THROUGH := 0.30            # and so much of that on the other side
-const BETWEEN := 0.66            # so much of the heat gets between the blisters
+const BETWEEN := 0.42            # so much of the heat gets between the blisters: that stays pale, until the blisters are burnt and it spreads from them
 const DARKEST := 1.28            # brown as a byte
 
 var spot := [PackedFloat32Array(), PackedFloat32Array()]     # inside (it looks up), outside (it lies on the iron): brown on the blisters
@@ -53,9 +53,9 @@ func step(side: int, heats: PackedFloat32Array, dt: float) -> float:
 		var set_ := SETS * maxf(h - 0.15, 0.0) * dt
 		d[i] = minf(1.0, d[i] + set_)
 		o[i] = minf(1.0, o[i] + set_ * THROUGH)
-		less[i] = h * BETWEEN
+		less[i] = h * (BETWEEN + 0.46 * smoothstep(0.75, 1.15, spot[side][i]))
 		w2[i] = maxf(0.0, w2[i] - Browning.DRIES * h * THROUGH * dt)
-		heats[i] = minf(h * 1.10, 1.0)
+		heats[i] = minf(h * 1.32, 1.0)
 	done[side] = d
 	done[1 - side] = o
 	wet[1 - side] = w2

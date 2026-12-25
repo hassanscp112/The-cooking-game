@@ -481,7 +481,7 @@ func _see() -> void:
 				_with = n
 				over = on
 				job = j.title()
-				_spot = _hit.position if _hit else on.global_position
+				_spot = _hit.position if _hit else on.global_position if on else cook.head + cook.facing() * Vector3(0, -0.4, -1.0)
 				return
 	if held == null:
 		if it and it.card.has("bulk"):                         # a heap of nuts goes with its bowl
