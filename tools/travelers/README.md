@@ -21,7 +21,7 @@ How the figures look: "Design several hooded figures" and "Design knights and ot
 The faces are drawn cell by cell in `tools/travelers/faces.py`.
 
 ## Try it
-    godot --headless --fixed-fps 60 --path game res://travelers/tests/run.tscn          # the rules, 10 minutes; `-- _legs _faces` only these, several at once are quicker
+    godot --headless --fixed-fps 60 --path game res://travelers/tests/run.tscn          # the rules; `-- _legs _faces` only these. All of them at once, each in its own Godot, take about a minute
     godot --headless --fixed-fps 60 --path game res://travelers/tests/run.tscn -- _real_soup       # with the real soup, always alone
     game/travelers/tests/two.sh                                                         # four players see the same, two of them come late
     godot --fixed-fps 30 --path game res://travelers/tests/film.tscn -- OUT_DIR 15 "come; until waiting; soup 0.5; empty"
@@ -55,6 +55,17 @@ Five that stay (Hassan's "yes", 2026-12-24): `wanderer.py` (giant spoon on the b
 7. Its measures come from its bones: legs, arms, height and width may differ. What bones can't tell goes into the same line, see `USUAL` in `figure.gd`: where the face floats and how big, pace, how bent, how thick its bottom, belly, back, skirt and thighs are. `stoop`: so far (metres) it bends its knees under the cart's roof; `_under_the_roof` in the checks tells whether it must.
 8. Limits the movement was tried with (plain figures, `_sizes`, `_legs`): legs from 0.65 to 0.93 m, shoulders from 0.15 to 0.28 m off the middle, a slim one with long legs among them. Stride, pace, the distance of the feet and how far it sits behind them come from the bones. A slim figure should also say `arms` (how far hanging arms stand off), `back`, `skirt`, `thigh` and `lap` in its line, since the usual values are for thick cloth. The table is 1.0 m high, seats about 0.45 m.
 9. Look at it: `film.tscn` with `who NAME; seat; ...`, and alone from four sides with `turn.tscn -- OUT.png 3.4 0.9 0.35 NAME`. Check: hood over the face when it drinks, cloak on the log, sleeves with raised arms, skirt when it sits.
+
+## Something new to eat
+
+A thing says on its own card how it is eaten; nothing here has to be changed for it. `eaten = {how = "bite"}` from the hand, `"scoop"` from a plate, `"sip"` drunk. The other values (sizes, sound, colour of the inside, how many bites) are optional and written at the top of `game/travelers/ware.gd`.
+
+- It is served when it lies on the fire's side of the counter (z over 0.20), isn't inside or on something else, and nobody has bitten it. Or a cook brings it, in the hand or on a tray (a card with `tray`): each takes one.
+- A bite cuts the thing's own mesh back, with a ragged edge. A thing that can do this better has a function `eaten_to(share)`, 0 whole .. 1 gone; it is called on every device.
+- Bread and skewers are gone when they are eaten. Plates, bowls and glasses come back to the counter, a glass with its saucer and spoon.
+- Who has had soup stays for a tea when there is one, and the other way round, 60 seconds at most. Never two of the same kind.
+
+`-- _biting _scooping _tea _from_the_tray` are the checks for it, `tests/things.gd` has a stand-in for each. To see it: `film.tscn`, `thing glass`, `thing plate`, `thing skewer`, `thing loaf_1`.
 
 ## Not decided or not there yet
 - What counts as good food (`taste.gd`), when travelers come by themselves (`Guests.coming` is off).

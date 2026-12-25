@@ -47,6 +47,8 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
 - `dough/` flour, dough, bread and noodles: `dough.gd` is dough that keeps its shape and its amount, `bakery.gd` its tools, `input/jobs/knead.gd` and `roll_out.gd` the hands.
 - `cat/` the camp's kitten, always on the counter beside whoever petted or fed it last. `cat.gd` decides (only the host) and feels (every device for itself), `kitten.gd` is its body and how it gets from one pose to the next, `cat_paths.gd` where on the counter it can sit and walk. New meat or fish: a word of its name in `LIKES`. It never has a living face: where one would be it is black with white lines, like in the travelers' hoods (`assets/cat/faces.png`, drawn by `../tools/cats/faces.py`).
+- `tea/` Iraqi tea: `tea.gd` the coals, the leaves, the sugar and the teapot that boils over, `glass_look.gd` the tea in one glass (strong at the bottom, weak on top, foam from a high pour). Hands: `input/jobs/tea_pour.gd`, `input/row.gd` goes from glass to glass.
+- `strew/` whatever is dry and trickles: salt, sugar, leaves, spices. What a card or a part must say for it is written at the top of `strew.gd`.
 - `core/net.gd` finding and joining: the same Wi-Fi and the internet at once. `core/doors.gd` makes one network of both, `core/far.gd` is Epic's service. `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
 - `horse/` our horse and the ones that travelers bring, see `../tools/horse/README.md`.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
@@ -81,7 +83,7 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 
 | x | z | What |
 |---|---|---|
-| -1.70 to -1.32 | below 0.25 | tea (being built) |
+| -1.70 to -1.32 | below 0.25 | tea: coals, kettle and teapot, six glasses on a tray, leaves, sugar and spices |
 | -1.46 to -1.14 | 0.29 to 0.55 | the slate |
 | -1.18 to -0.94 | -0.50 to -0.24 | the dough |
 | -0.90 to -0.62 | -0.74 to -0.34 | the knives (their rest is being built) |
@@ -133,6 +135,8 @@ Its model is made by `../tools/table/make.py`.
     godot --headless --fixed-fps 60 res://tests/tables.tscn  # the tables beside the cart: putting down, walking round, cutting
     godot --headless --fixed-fps 60 res://tests/evening.tscn # (in three parts at once: -- _first, -- _poured, -- _fresh) five meals from plain water to a traveler's bowl and onto the slate
     godot --headless --fixed-fps 60 res://tests/day.tscn     # the clock, the light of all hours, who is heard, is the sun's picture still right
+    godot --headless --fixed-fps 60 res://tests/tea.tscn     # tea: steeping, strewing, the long pour, a glass in the other hand, a traveler who drinks it
+    tests/tea_two.sh                                         # three players at one tea corner, one comes late
     tests/day_two.sh                                         # two players have the same hour
     tests/fun_two.sh                                         # two players throw to each other, shove and jump
     godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh

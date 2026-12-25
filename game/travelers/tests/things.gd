@@ -1,0 +1,76 @@
+extends Object
+## Things to eat from until the real ones are here: a tea glass with saucer and spoon, a round tray, a plate of rice, a skewer.
+
+class Thing extends Item:
+	func _dress() -> void:
+		skin = MeshInstance3D.new()
+		mass = card.mass
+		_look()
+		add_child(skin)
+		ShapeMath.add_bodies(card.solid, self)
+		var b := skin.mesh.get_aabb()
+		_wide = maxf(b.size.x, b.size.z) * 0.5
+
+	func _look() -> void:
+		pass
+
+
+class Glass extends Thing:
+	func _dress() -> void:
+		card = {mass = 0.25, sound = "clay", solid = [{wall = [[0.020, 0.004], [0.026, 0.018], [0.020, 0.045], [0.027, 0.095]], thick = 0.002, floor = 0.006}], grips = [{rim = 0.029, y = 0.07}]}
+		super()
+
+	func _look() -> void:
+		skin.mesh = Things.turned([[0.0, 0.004], [0.022, 0.0], [0.029, 0.018], [0.022, 0.045], [0.029, 0.095], [0.027, 0.095], [0.020, 0.045], [0.026, 0.018], [0.0, 0.006]], Color(0.55, 0.20, 0.06, 1.0))
+		skin.name = "glass"
+		var s := MeshInstance3D.new()
+		s.name = "saucer"
+		s.mesh = Things.turned([[0.0, -0.005], [0.030, -0.005], [0.052, 0.009], [0.050, 0.010], [0.029, -0.001], [0.0, -0.001]], Color(0.85, 0.82, 0.74))
+		add_child(s)
+		var p := MeshInstance3D.new()
+		p.name = "spoon"
+		p.mesh = Things.stick(0.105, 0.0025, 0.008, Color(0.75, 0.70, 0.62))
+		p.transform = Transform3D(Basis(Vector3.UP, 1.1) * Basis(Vector3.RIGHT, 0.10), Vector3(0.040, 0.008, 0.010))
+		add_child(p)
+
+
+class Tray extends Thing:
+	func _dress() -> void:
+		card = {mass = 0.8, sound = "copper", solid = [{can = 0.0, to_y = 0.012, r = 0.19}], tray = Vector3(0.18, 0.012, 0.18), grips = [{edge = Vector2(0.19, 0.19), y = 0.010}], two = true}
+		super()
+
+	func _look() -> void:
+		skin.mesh = Things.turned([[0.0, 0.0], [0.19, 0.0], [0.20, 0.018], [0.19, 0.018], [0.18, 0.012], [0.0, 0.012]], Color(0.60, 0.36, 0.20))
+
+
+class Plate extends Thing:
+	func _dress() -> void:
+		card = {mass = 0.5, sound = "clay", solid = [{can = 0.0, to_y = 0.020, r = 0.11}], grips = [{rim = 0.11, y = 0.015}], eaten = {how = "scoop", high = 0.030, wide = 0.110, lump = Color(0.88, 0.84, 0.72)}}
+		super()
+
+	func _look() -> void:
+		skin.mesh = Things.turned([[0.0, 0.0], [0.06, 0.0], [0.115, 0.018], [0.112, 0.021], [0.06, 0.006], [0.0, 0.006]], Color(0.50, 0.33, 0.24))
+		var heap := MeshInstance3D.new()
+		heap.name = "heap"
+		heap.mesh = Things.turned([[0.080, 0.010], [0.060, 0.030], [0.030, 0.046], [0.0, 0.050]], Color(0.88, 0.84, 0.72))
+		skin.add_child(heap)
+
+	func eaten_to(share: float) -> void:
+		var h: Node3D = skin.get_node("heap")
+		h.scale = Vector3.ONE * maxf(0.001, pow(1.0 - share, 0.4))
+
+
+class Skewer extends Thing:
+	func _dress() -> void:
+		card = {mass = 0.2, sound = "soft", solid = [{box = Vector3(0, 0.012, 0), half = Vector3(0.015, 0.012, 0.12)}], grips = [{bar = Vector3(0, 0.012, 0.05), to = Vector3(0, 0.012, 0.0), r = 0.012, back = Vector3(0, 1, 0), diag = 0.0}], eaten = {how = "bite"}}
+		super()
+
+	func _look() -> void:
+		skin.mesh = Things.stick(0.24, 0.017, 0.017, Color(0.36, 0.20, 0.11))
+
+
+static func add(k: Kitchen, kind: String, at: Vector3) -> Item:
+	var it: Item = {glass = Glass, tray = Tray, plate = Plate, skewer = Skewer}[kind].new()
+	it.setup(kind, k.new_id(), Transform3D(Basis(), at), k)
+	k.add_item(it)
+	return it

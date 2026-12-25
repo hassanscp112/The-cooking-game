@@ -4,6 +4,7 @@ extends Node
 
 const Soup := preload("res://travelers/tests/film.gd").StandInSoup
 const Friends := preload("res://travelers/tests/friends.gd")
+const Stand := preload("res://travelers/tests/things.gd")
 
 var main := Main.new()
 var k: Kitchen
@@ -35,7 +36,7 @@ func _ready() -> void:
 			real.free()
 		soup.name = "Liquids"
 		k.add_child(soup)
-	var all := [_a_whole_visit, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
+	var all := [_a_whole_visit, _biting, _scooping, _tea, _from_the_tray, _faces, _hand_over, _taken_back, _two_bowls, _solid_food, _late_friend, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
 	if only == PackedStringArray(["_real_soup"]):
 		all = [_real_soup]
 	for t: Callable in all:
@@ -137,6 +138,199 @@ func _a_whole_visit() -> void:
 	check("goes away", await until(func() -> bool: return g.who.is_empty(), 60.0), t.state if is_instance_valid(t) else "")
 	clock.call("gone")
 	print("   ", took[0])
+
+
+func empty() -> void:
+	for t: Traveler in g.who.values():
+		if t._holding:
+			t.robbed()
+		t.queue_free()
+	g.who.clear()
+	g._meals.clear()
+	g._asked.clear()
+	await wait(0.3)
+
+
+## bread, and whatever else one eats from the hand
+func _biting() -> void:
+	for kind: String in ["loaf_1", "skewer"]:
+		var it: Item = k.items.filter(func(o: Item) -> bool: return o.kind == kind)[0] if kind == "loaf_1" else Stand.add(k, kind, Vector3(0.3, 1.01, 0.47))
+		var id := it.id
+		var whole := it.skin.mesh
+		var box := whole.get_aabb().size
+		var long := maxf(box.x, box.z)
+		var t := guest()
+		put(it, Vector3(0.3, 1.003, 0.47))
+		check(kind + ": comes for it", await until(func() -> bool: return t._holding, 20.0), t.state)
+		check(kind + ": shows a face", await until(func() -> bool: return t.face.shown != "", 8.0))
+		var now := it.skin.mesh.get_aabb().size
+		check(kind + ": a bite is gone", Ware.eaten(it) > 0.1 and maxf(now.x, now.z) < long * 0.93 and whole.get_aabb().size == box, [Ware.eaten(it), now, box])
+		var apart := 0.0
+		var last := 0.0
+		var back := false
+		while is_instance_valid(it) and t.state in ["tasting", "tasted", "settling", "eating"]:
+			await get_tree().process_frame
+			if is_instance_valid(it) and t._holding:
+				apart = maxf(apart, (t.global_transform * t.puppet.joint("hand_R")).distance_to(it.global_transform * (Ware.shape(it).to as Vector3)))
+				back = back or Ware.eaten(it) < last
+				last = Ware.eaten(it)
+		check(kind + ": stays in its hand", apart < 0.22, apart)
+		check(kind + ": only gets less", not back and last > 0.8, last)
+		check(kind + ": is gone when it is eaten", await until(func() -> bool: return k.thing(id) == null, 5.0) and not t._holding, t.state)
+		check(kind + ": and off it goes, there is nothing to bring back", await until(func() -> bool: return t.state == "leaving", 5.0), t.state)
+		await empty()
+	# a loaf in the bread basket isn't served, and nobody eats the board
+	var basket: Item = k.items.filter(func(o: Item) -> bool: return o.kind == "basket")[0]
+	var loaf: Item = k.items.filter(func(o: Item) -> bool: return o.kind == "loaf_2")[0]
+	put(basket, Vector3(0.0, 1.003, 0.40))
+	put(loaf, Vector3(0.0, 1.03, 0.40))
+	var t2 := guest()
+	await wait(3.0)
+	check("nobody takes bread out of the basket", t2.state == "waiting", t2.state)
+	# taken back half eaten
+	put(loaf, Vector3(0.6, 1.003, 0.47))
+	await until(func() -> bool: return t2.face.shown != "", 20.0)
+	var h := hold(loaf)
+	await wait(0.3)
+	check("a cook gets it back with the bite in it", not t2._holding and Ware.eaten(loaf) > 0.1, Ware.eaten(loaf))
+	k.release(h)
+	put(loaf, Vector3(0.6, 1.003, 0.47))
+	await wait(3.0)
+	check("nobody wants a bitten loaf", not g._meals.has(g.who.keys()[0]) if g.who else false, t2.state)
+	g.unpack(g.pack())
+	await wait(0.2)
+	check("a late friend sees the bite", loaf.skin.mesh != loaf.get_meta("whole"))
+	await empty()
+
+
+## a bowl with only pieces in it, and a plate with a heap
+func _scooping() -> void:
+	var b := bowl(4)
+	var nuts := k.items.filter(func(o: Item) -> bool: return o.kind == "walnut")
+	put(b, Vector3(0.3, 1.003, 0.47))
+	for i in nuts.size():
+		put(nuts[i], Vector3(0.3 + 0.02 * cos(i * 2.4), 1.03 + 0.012 * i, 0.47 + 0.02 * sin(i * 2.4)))
+	var ids := nuts.map(func(o: Item) -> int: return o.id)
+	var t := guest()
+	check("comes for the pieces", await until(func() -> bool: return t._holding, 25.0), t.state)
+	var full := b.cargo.size()
+	check("it scoops them", await until(func() -> bool: return t.how == "scoop", 3.0), t.how)
+	var carried := false
+	while is_instance_valid(t) and t.state not in ["returning", "leaving"]:
+		await get_tree().process_frame
+		for o in t._bits:
+			carried = carried or (is_instance_valid(o) and o.global_position.y > b.global_position.y + 0.15)
+	check("its fingers bring them up", full > 5 and carried, full)
+	check("all are eaten", ids.filter(func(i: int) -> bool: return k.thing(i) != null).size() <= nuts.size() - full and b.cargo.is_empty(), b.cargo.size())
+	check("it brings the bowl back", await until(func() -> bool: return not t._holding, 25.0) and is_instance_valid(b), t.state)
+	await empty()
+	var plate := Stand.add(k, "plate", Vector3(0.3, 1.003, 0.47))
+	t = guest()
+	await until(func() -> bool: return t.face.shown != "", 25.0)
+	var some := Ware.eaten(plate)
+	check("the heap gets smaller", some > 0.05 and some < 0.5, some)
+	check("until it is empty", await until(func() -> bool: return t.state == "returning", 40.0) and Ware.eaten(plate) > 0.95, [t.state, Ware.eaten(plate)])
+	await until(func() -> bool: return not t._holding, 25.0)
+	await empty()
+	k.remove_item(plate.id)
+
+
+func tea(at: Vector3) -> Item:
+	var it := Stand.add(k, "glass", at)
+	soup.dish[it.id] = {amount = 0.8, heat = 0.6, parts = {tea = 0.9, sugar = 0.1}}
+	return it
+
+
+## soup first, then a glass of tea: the saucer stays in the left hand, the glass goes up without it, and all of it comes back together
+func _tea() -> void:
+	var b := bowl()
+	fill(b)
+	var t := guest()
+	var glass := tea(Vector3(-1.4, 1.008, -0.2))
+	put(b, Vector3(0.3, 1.003, 0.47))
+	check("has the soup", await until(func() -> bool: return t._holding, 20.0), t.state)
+	check("stays, because there is tea", await until(func() -> bool: return t.state == "staying", 60.0), t.state)
+	check("sits down again with empty hands", await until(func() -> bool: return t.state == "waiting", 20.0) and not t._holding, t.state)
+	check("one empty hood does not ask for the same twice", t.had == (["bowl"] as Array[String]), t.had)
+	fill(b)
+	put(b, Vector3(0.3, 1.003, 0.47))
+	await wait(3.0)
+	check("no second soup", t.state == "waiting", t.state)
+	put(glass, Vector3(0.6, 1.008, 0.47))
+	check("comes for the tea", await until(func() -> bool: return t._holding, 20.0) and t.bowl == glass, t.state)
+	var saucer := glass.find_child("saucer", true, false) as Node3D
+	var spoon := glass.find_child("spoon", true, false) as Node3D
+	var rest := glass.global_transform.affine_inverse() * saucer.global_transform
+	var lifted := 0.0
+	var stirred := 0.0
+	var turned := 0.0
+	while t.face.shown == "" and t._holding:
+		await get_tree().process_frame
+		if t.bowl == null:
+			break
+		var from := glass.global_transform.affine_inverse() * saucer.global_transform
+		lifted = maxf(lifted, from.origin.distance_to(rest.origin))
+		turned = maxf(turned, saucer.global_basis.y.angle_to(Vector3.UP))
+		stirred = maxf(stirred, (glass.global_transform.affine_inverse() * spoon.global_transform).basis.z.normalized().y)
+	check("it stirs", stirred > 0.8, stirred)
+	check("the glass goes up without the saucer", lifted > 0.18, lifted)
+	check("the saucer stays level", turned < 0.25, turned)
+	var began := Engine.get_process_frames()
+	check("drinks it slowly by the fire", await until(func() -> bool: return t.state == "returning", 90.0), t.state)
+	print("    a glass of tea takes %.0f s" % ((Engine.get_process_frames() - began) / 60.0))
+	check("the glass is empty", soup.dish[glass.id].amount < 0.05, soup.dish[glass.id])
+	check("brings it back", await until(func() -> bool: return not t._holding, 25.0), t.state)
+	await wait(0.3)
+	var after := glass.global_transform.affine_inverse() * saucer.global_transform
+	check("on its saucer", after.origin.distance_to(rest.origin) < 0.001 and glass.global_position.y > 0.99, [after.origin, rest.origin, glass.global_position])
+	check("then it goes", await until(func() -> bool: return g.who.is_empty(), 60.0))
+	k.remove_item(glass.id)
+	# only tea: stays for something to eat, but not for ever
+	soup.dish.erase(b.id)
+	t = guest()
+	glass = tea(Vector3(0.6, 1.008, 0.47))
+	await until(func() -> bool: return t.had.size() > 0, 120.0)
+	check("this one had only a tea", t.had == (["glass"] as Array[String]), t.had)
+	await until(func() -> bool: return t.state == "waiting", 40.0)
+	check("after a tea it stays for something to eat", t.state == "waiting" and t.stays > 50.0, [t.state, t.stays])
+	t.stays = 0.5
+	check("and goes when nothing comes", await until(func() -> bool: return t.state == "leaving", 5.0), t.state)
+	await empty()
+	k.remove_item(glass.id)
+
+
+## a cook comes round with a tray: everyone takes a glass, the others stay on it
+func _from_the_tray() -> void:
+	var flat := k.flat
+	k.flat = null
+	var tray := Stand.add(k, "tray", Vector3(0.0, 1.2, 1.0))
+	var glasses: Array[Item] = []
+	for i in 3:
+		glasses.append(tea(Vector3(cos(TAU * i / 3.0) * 0.11, 1.222, 1.0 + sin(TAU * i / 3.0) * 0.11)))
+	await get_tree().physics_frame
+	var one := guest()
+	var two := guest()
+	var h := hold(tray)
+	check("the glasses ride along", tray.cargo.size() + tray.train.size() == 3, [tray.cargo.size(), tray.train.size()])
+	for t: Traveler in [one, two]:
+		var from := tray.global_position
+		var to: Vector3 = t.global_transform * Vector3(0, 0, -0.45) + Vector3(0, 1.0, 0)
+		var s := 0.0
+		while not t._holding and s < 6.0:
+			await get_tree().process_frame
+			s += 1.0 / 60.0
+			h.aim = Transform3D(Basis(), from.lerp(to, minf(1.0, s / 1.5))) * h.grip
+		check("takes a glass off the tray", t._holding and t.bowl in glasses, t.state)
+	check("each has its own", one.bowl != two.bowl)
+	check("one is left on it", tray.cargo.size() + tray.train.size() == 1, tray.cargo.size() + tray.train.size())
+	check("in the cook's hands", h.held == tray)
+	await wait(1.0)
+	check("theirs go with them", one.bowl.global_position.distance_to(one.global_transform * one.puppet.joint("chest")) < 0.7 and two.bowl.global_position.distance_to(two.global_transform * two.puppet.joint("chest")) < 0.7)
+	k.release(h)
+	await empty()
+	for o: Item in glasses + ([tray] as Array[Item]):
+		k.remove_item(o.id)
+	k.flat = flat
 
 
 ## the same with the real soup: `-- _real_soup`, alone
