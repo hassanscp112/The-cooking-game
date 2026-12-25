@@ -14,7 +14,8 @@ func tests() -> Array[Callable]:
 	l = k.get_node("Liquids")
 	e._luck.seed = 5
 	e.on = true
-	return [_hours, _a_visit, _stays_for_tea, _two_slips, _pushing, _bowl_taken_back, _a_late_friend, _a_day]
+	Saved.dir = "user://test_%d/" % OS.get_process_id()      # nobody's own cart
+	return [_hours, _a_visit, _stays_for_tea, _two_slips, _pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _a_day, _clean_up]
 
 
 func fresh() -> void:
@@ -72,6 +73,11 @@ func come(kind: String, wish := {}) -> int:
 	return n
 
 
+## its slip lies on the counter and it waits by the fire
+func sits(n: int) -> bool:
+	return e.slips.has(n) and e._seen[n].slip and g.who[n].state == "waiting"
+
+
 func _hours() -> void:
 	for n in range(1, 5):
 		var h := Evening.hours_for(3, n)
@@ -84,7 +90,7 @@ func _a_visit() -> void:
 	var n := await come("wanderer", {say = "Something hot.", want = {heat = Worth.WARM}})
 	var t: Traveler = g.who[n]
 	check("a wish is there before it has arrived", e.slips.has(n) and e.slips[n].by == "wanderer", e.slips)
-	check("the slip lies there when it sits", await until(func() -> bool: return e.papers.has(n), 60.0) and t.state == "waiting", t.state)
+	check("the slip lies there when it sits", await until(sits.bind(n), 60.0) and e.papers.has(n), t.state)
 	check("on the counter, on the fire's side", absf(e.papers.at(n).z - Evening.SLIP_Z) < 0.01 and absf(e.papers.at(n).y - 1.0) < 0.01, e.papers.at(n))
 	var x: float = Evening.SPOTS[e.slips[n].spot]
 	var b := bowl_at(2, x + 0.02, 0.40)
@@ -92,13 +98,15 @@ func _a_visit() -> void:
 	check("it fetches the bowl", await until(func() -> bool: return t.state == "at_counter" or t._holding, 30.0), t.state)
 	check("it has said something", await until(func() -> bool: return _seen_said(n), 20.0), e.slips.get(n))
 	check("that is what it wanted, and good", e.slips[n].verdict.asked and e.slips[n].verdict.good, e.slips[n].verdict)
-	check("it pays five", e.coins_in(n) == 5, e.coins_in(n))
+	check("it pays five, and three because nobody has loved this one before", e.coins_in(n) == 5 + 3, e.coins_in(n))
+	check("there is a page in the notebook", e.pages.size() == 1 and e.pages[0].by == "wanderer" and e.pages[0].dish.what == "soup" and e.pages[0].dish.kinds.has("carrot"), e.pages)
+	print("       it is called ", e.pages[0].name, ", ", var_to_bytes(e.pages[0]).size(), " bytes")
 	check("the coins lie there afterwards", await until(func() -> bool: return e.purse.heaps.has(n * 10), 90.0), [t.state if is_instance_valid(t) else "gone"])
 	var p: Vector3 = e.purse.heaps[n * 10][0]
 	check("beside its empty bowl", Vector2(p.x - b.global_position.x, p.z - b.global_position.z).length() < 0.32 and Vector2(p.x - b.global_position.x, p.z - b.global_position.z).length() > 0.11, [p, b.global_position])
 	check("the jar is still empty", e.coins == 0)
 	check("the traveler goes and the slip with it", await until(func() -> bool: return not e.slips.has(n) and not e.papers._slips.has(n), 60.0), e.slips)
-	check("but the coins wait", e.purse.heaps.has(n * 10) and e.purse.heaps[n * 10][1] == 5)
+	check("but the coins wait", e.purse.heaps.has(n * 10) and e.purse.heaps[n * 10][1] == 8)
 	check("one meal today", e.today.meals == 1, e.today)
 
 
@@ -107,7 +115,7 @@ func _stays_for_tea() -> void:
 	fresh()
 	var n := await come("lantern", {say = "Something hot.", want = {heat = Worth.WARM}})
 	var t: Traveler = g.who[n]
-	await until(func() -> bool: return e.papers.has(n), 60.0)
+	await until(sits.bind(n), 60.0)
 	t.had.append("glass")                                    # it has had its tea already: so it stays for something to eat
 	e._verdict(n, "Good.", 3, "delighted", "bounce")
 	e.slips[n].verdict = {}
@@ -129,7 +137,7 @@ func _two_slips() -> void:
 	fresh()
 	var a := await come("lantern", {want = {heat = Worth.WARM}})
 	var b := await come("sleeper", {want = {heat = Worth.WARM}})
-	check("both wait", await until(func() -> bool: return e.papers.has(a) and e.papers.has(b), 70.0), e.slips)
+	check("both wait", await until(func() -> bool: return sits(a) and sits(b), 70.0), e.slips)
 	check("two different places", e.slips[a].spot != e.slips[b].spot)
 	var y := bowl_at(2, Evening.SPOTS[e.slips[b].spot], 0.42)
 	soup(y)
@@ -161,6 +169,7 @@ func _pushing() -> void:
 	check("and what lies on the way to the jar", not e.purse.heaps.has(9020), e.purse.heaps)
 	check("but not what lies on the other side", e.purse.heaps.has(9030), e.purse.heaps)
 	check("thirteen in the jar", e.coins == 13 and e.today.coins == 13, [e.coins, e.today])
+	check("in chalk on the slate too", (k.get_node("Slate") as Slate).coins == 13)
 	await wait(1.5)
 	check("the tag says so when all are in", e.purse.shown == 13 and e.purse._way.is_empty(), e.purse.shown)
 	check("the hand is free again", f.state == FlatHands.FREE)
@@ -168,12 +177,14 @@ func _pushing() -> void:
 	await wait(1.6)
 	check("in the morning the forgotten ones are in it too", e.coins == 16 and e.purse.heaps.is_empty() and e.purse.shown == 16, [e.coins, e.purse.shown])
 	check("a new day begins at nothing", e.today.meals == 0 and e.today.coins == 0, e.today)
+	var slate: Slate = k.get_node("Slate")
+	check("and on a clean slate", slate.meals.is_empty() and slate.coins == 0, [slate.meals, slate.coins])
 
 
 func _bowl_taken_back() -> void:
 	fresh()
 	var n := await come("nest", {want = {heat = Worth.WARM}})
-	await until(func() -> bool: return e.papers.has(n), 60.0)
+	await until(sits.bind(n), 60.0)
 	var b := bowl_at(2, Evening.SPOTS[e.slips[n].spot], 0.42)
 	soup(b)
 	await until(func() -> bool: return _seen_said(n), 40.0)
@@ -188,7 +199,7 @@ func _bowl_taken_back() -> void:
 func _a_late_friend() -> void:
 	fresh()
 	var n := await come("door", {want = {heat = Worth.WARM}})
-	await until(func() -> bool: return e.papers.has(n), 60.0)
+	await until(sits.bind(n), 60.0)
 	e.purse.lay(950, Vector3(0.3, 1.0, 0.47), 6)
 	e.coins = 21
 	var parcel: Array = bytes_to_var(var_to_bytes([g.pack(), e.pack()]))
@@ -201,6 +212,50 @@ func _a_late_friend() -> void:
 	fresh()
 
 
+func _the_notebook() -> void:
+	fresh()
+	e.pages.clear()
+	var told := [0]
+	var count := func() -> void: told[0] += 1
+	e.pages_changed.connect(count)
+	var d := {what = "soup", how = "pot", colour = Color(0.7, 0.3, 0.1), kinds = {water = 0.6, carrot = 0.2, onion = 0.1, salt = 0.001}, taste = {salt = 0.8}}
+	var yes := {asked = true, good = true}
+	var page := e._worth_a_page(d, yes, "nest")
+	check("a first dish has a page", page.key == "soup:pot:carrot+onion" and page.name != "" and page.day == Day.number, page)
+	check("but not one nobody asked for, and not a bad one", e._worth_a_page(d, {asked = false, good = true}, "nest").is_empty() and e._worth_a_page(d, {asked = true, good = false}, "nest").is_empty())
+	e._into_book(page)
+	e._into_book(page)
+	check("only once in the book", e.pages.size() == 1 and told[0] == 1, told)
+	d.taste.salt = 1.1
+	check("more salt isn't a new dish", e._worth_a_page(d, yes, "door").is_empty())
+	d.kinds.mushroom = 0.1
+	check("another food is, with another name", e._worth_a_page(d, yes, "door").get("name", page.name) != page.name)
+	e.rename(page.key, "  Red Sunset\n")
+	check("one can give it a name", e.pages[0].name == "Red Sunset" and told[0] == 2, e.pages[0].name)
+	e.rename(page.key, "   ")
+	check("but not none", e.pages[0].name == "Red Sunset")
+	check("travelers may ask for it", e.can().book == [[page.key, "Red Sunset"]], e.can().book)
+	e.pages.append({key = "tea:coals:nothing", name = "No Tea", dish = {what = "pizza"}, by = "nest", day = 1})
+	check("but not for what can't be cooked here", e.can().book.size() == 1, e.can().book)
+	var w := Wishes.pick("nest", e.can(), e._luck)
+	for i in 400:
+		if w.want.has("same"):
+			break
+		w = Wishes.pick("nest", e.can(), e._luck)
+	check("then its name is on the slip", w.want.get("same", "") == page.key and "Red Sunset" in w.say, w)
+	check("and only that dish is meant", Judge.misses(page.dish, w.want) == "" and Judge.misses(d, w.want) == "same")
+	var parcel: Dictionary = bytes_to_var(var_to_bytes(e.pack()))
+	e.pages = []
+	e.unpack(parcel)
+	check("a friend has the same book", e.pages.size() == 2 and e.pages[0].name == "Red Sunset")
+	Saved.bring_home(page)
+	Saved.bring_home(page.merged({name = "Better"}, true))
+	var home := Saved.from_friends()
+	check("and takes it home once, with its last name", home.size() == 1 and home[0].name == "Better" and Saved.from_friends().is_empty(), home)
+	e.pages_changed.disconnect(count)
+	e.pages.clear()
+
+
 ## the clock alone brings them
 func _a_day() -> void:
 	fresh()
@@ -211,6 +266,7 @@ func _a_day() -> void:
 	check("the evening takes over", not g.coming and e.open)
 	var most := 0
 	var came := {}
+	var before := g.who.keys()                               # they sat there for the menu
 	var h := 7.2
 	while h < 22.0:
 		h += 0.02
@@ -218,9 +274,17 @@ func _a_day() -> void:
 		await get_tree().process_frame
 		most = maxi(most, g.who.size())
 		for m: int in g.who:
-			came[m] = g.who[m].kind
+			if m not in before:
+				came[m] = g.who[m].kind
 		if g.who.size() >= 2 and int(h * 50) % 40 == 0:
 			for m: int in g.who.keys():
 				g._on_gone(m)
 	check("six came, two at most at once", came.size() == 6 and most == 2, [came, most])
 	e.open = false
+
+
+func _clean_up() -> void:
+	for n in DirAccess.get_files_at(Saved.dir):
+		DirAccess.remove_absolute(Saved.dir + n)
+	DirAccess.remove_absolute(Saved.dir)
+	Saved.dir = "user://"

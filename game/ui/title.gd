@@ -8,7 +8,7 @@ const EYE := Vector3(0.0, 1.30, 3.72)
 const LOOK := Vector3(0.0, 0.93, 4.30)
 const FOV := 74.0
 const SEATS := {1: ["lantern", "sleeper", "door"], 4: ["nest", "wanderer"]}      # who may sit where, so that both can be seen
-const MOODS := {"COOK": ["delighted", "delighted"], "JOIN": ["waiting", "delighted"], "SETTINGS": ["unsure", "waiting"], "QUIT": ["salty", "unsure"]}
+const MOODS := {"COOK": ["delighted", "delighted"], "GO ON": ["delighted", "delighted"], "NEW CART": ["unsure", "delighted"], "BACK": ["waiting", "unsure"], "JOIN": ["waiting", "delighted"], "SETTINGS": ["unsure", "waiting"], "QUIT": ["salty", "unsure"]}
 const FLY := 1.25                        # seconds from the pot to the cook's eyes
 const STEP := 0.72                       # how much of the letters' own width they stand apart
 
@@ -50,9 +50,13 @@ var _from := Transform3D()
 var _to: Camera3D
 var _there := Callable()
 var _watch: Array[Traveler] = []
+var _sat := []                           # everybody who sits there: [seat, kind]
 var _mood_t := 0.0
 var _said := ""
 var _rng := RandomNumberGenerator.new()
+var _next: Array[String] = []            # these come up when the ones that are there have gone under
+var _sink := 0.0
+const SINK := 0.34
 
 
 func _soup() -> Liquids:
@@ -129,13 +133,26 @@ func _unfill() -> void:
 	_kept = null
 
 
-## somebody is always there already. They stay when you start to cook, and are the first who want something
+## who sat where when one stopped cooking: seat -> kind
+func _from_before() -> Dictionary:
+	var out := {}
+	var w := Saved.read()
+	if w.get("game", "") == Saved.game():
+		for g: Array in w.get("whole", {}).get("parts", {}).get("Guests", {}).get("who", []):
+			if g[5] and g[2] not in ["free", "leaving", "away"]:
+				out[g[1]] = g[9]
+	return out
+
+
+## Somebody is always there already: whoever sat there when one stopped, or two who are only passing
 func _seat() -> void:
 	var g: Guests = kitchen.get_node_or_null("Guests")
 	_watch.clear()
+	_sat.clear()
 	if g == null:
 		return
-	for s: int in SEATS:
+	var before := _from_before()
+	for s: int in SEATS.keys() + before.keys().filter(func(b: int) -> bool: return b not in SEATS and b >= 0 and b < g.seats.size()):
 		var there: Traveler = null
 		for t: Traveler in g.who.values():
 			if t.seat_no == s:
@@ -145,11 +162,15 @@ func _seat() -> void:
 		if there == null:
 			var n := g._next
 			g._next += 1
-			var kinds: Array = SEATS[s].filter(func(k: String) -> bool: return not g.who.values().any(func(t: Traveler) -> bool: return t.kind == k))
-			there = g._new(n, s, kinds.pick_random() if kinds else SEATS[s][0])
+			var kinds: Array = SEATS.get(s, []).filter(func(k: String) -> bool: return k not in before.values() and not g.who.values().any(func(t: Traveler) -> bool: return t.kind == k))
+			there = g._new(n, s, before[s] if before.has(s) else kinds.pick_random() if kinds else SEATS[s][0])
 			there.skip_to(there.seat_spot.at, there.seat_spot.face, true, "waiting")
 			there.state = "waiting"
 		if there.state != "waiting":
+			continue
+		_sat.append([s, there.kind])
+		if s not in SEATS:
+			there.wait_here()
 			continue
 		there.new_run()                                      # from now on we say where it looks
 		there.lean = Vector3.ZERO
@@ -160,10 +181,45 @@ func _seat() -> void:
 	_said = ""
 
 
+## One cooks: the evening lays its own table, with its own travelers. Whoever is not one of them gets up, nods and goes down the road
+func _see_off() -> void:
+	var g: Guests = kitchen.get_node_or_null("Guests")
+	if _sat.is_empty() or g == null or g.coming:
+		return
+	for s: Array in _sat:
+		if g.who.values().any(func(t: Traveler) -> bool: return t.seat_no == s[0]):
+			continue
+		var n := g._next
+		g._next += 1
+		var t := g._new(n, s[0], s[1])
+		t.skip_to(t.seat_spot.at, t.seat_spot.face, true, "delighted")
+		t.leave(Paths.way_out())
+	_sat.clear()
+
+
 # ------------------------------------------------------------ the letters
+
+## the words go under, and others come up
+func turn_over(list: Array[String]) -> void:
+	_next = list
+	_sink = SINK
+	over = ""
+	for l in _letters:
+		l.rise_v = -0.25 - _rng.randf() * 0.20
+	var top := _top()
+	if top:
+		Sfx.play("plop", top.global_position, 0.7, 0.75)
+
+
+## they are on their way down or up: nothing to point at yet
+func turning() -> bool:
+	return _sink > 0.0
+
 
 ## where each word swims: [middle, size of a letter, how strongly the line is bent round the pot]
 func _lines() -> Dictionary:
+	if "GO ON" in words:
+		return {"GO ON": [Vector2(-0.004, 0.100), 0.116, 0.0], "NEW CART": [Vector2(-0.004, -0.044), 0.076, 0.0], "BACK": [Vector2(-0.020, -0.160), 0.058, 0.0]}
 	if "QUIT" in words:
 		return {"COOK": [Vector2(-0.004, 0.106), 0.122, 0.0], "JOIN": [Vector2(-0.122, -0.030), 0.078, 0.0], "QUIT": [Vector2(0.118, -0.030), 0.078, 0.0], "SETTINGS": [Vector2(-0.030, -0.166), 0.065, 0.30]}
 	return {"COOK": [Vector2(-0.004, 0.106), 0.122, 0.0], "JOIN": [Vector2(-0.004, -0.030), 0.088, 0.0], "SETTINGS": [Vector2(-0.030, -0.166), 0.065, 0.30]}
@@ -190,6 +246,8 @@ func _write() -> void:
 			along += w + tall * 0.10
 		along -= tall * 0.10
 		for k in words[i].length():
+			if words[i][k] == " ":
+				continue
 			var l := Letter.new()
 			l.word = i
 			l.tall = tall
@@ -252,7 +310,7 @@ func _top() -> Surface:
 
 ## which word lies there, "" for none
 func word_at(at: Vector2) -> String:
-	if not on or still or _flying > 0.0:
+	if not on or still or _flying > 0.0 or _sink > 0.0:
 		return ""
 	var p := _on_soup(at)
 	if p == Vector2.INF:
@@ -265,6 +323,12 @@ func word_at(at: Vector2) -> String:
 			if d < near:
 				near = d
 				best = words[l.word]
+	if best == "":                                           # between two letters, and between two words that belong together
+		for i in _letters.size() - 1:
+			var a := _letters[i]
+			var b := _letters[i + 1]
+			if a.word == b.word and Geometry2D.get_closest_point_to_segment(p, a.p, b.p).distance_to(p) < a.tall * 0.5:
+				return words[a.word]
 	return best
 
 
@@ -299,7 +363,20 @@ func _process(dt: float) -> void:
 	_t += dt
 	_in = minf(_in + dt / 1.6, 1.0)
 	_place_camera(dt)
+	if _sink > 0.0:
+		_sink -= dt
+		if _sink <= 0.0:
+			words = _next
+			_write()
+			for l in _letters:
+				l.rise = -0.03 - _rng.randf() * 0.06             # not all at once
+			var top := _top()
+			if top:
+				Sfx.play("drip", top.global_position, 0.7, 0.7)
+				top.ring(Vector2.ZERO, 0.05)
 	_swim(dt)
+	if _flying > 0.0:
+		_see_off()
 	_react(dt)
 	Sfx.hold("fire", "fire", Clearing.FIRE + Vector3(0, 0.3, 0), 0.8, 2.6)
 	Sfx.hold("wind", "wind", cam.global_position + Vector3(0, 1.5, 0), 0.8)
@@ -379,7 +456,7 @@ func _swim(dt: float) -> void:
 		var wants := l.face + 0.05 * sin(_t * 0.9 + l.seed_)
 		l.turn_v += (wrapf(wants - l.turn, -PI, PI) * minf(pull, 40.0) - l.turn_v * 4.5 + with.x * with.y * 60.0 * (0.0 if mine else 1.0) + (with.x - l.v.x) * 8.0) * dt
 		l.turn = clampf(l.turn + l.turn_v * dt, l.face - 0.7, l.face + 0.7)
-		var up := 0.016 if mine else (-0.0012 if over else 0.0)      # the others duck a little
+		var up := -0.09 if _sink > 0.0 else 0.016 if mine else (-0.0012 if over else 0.0)      # the others duck a little
 		l.rise_v += ((up - l.rise) * 130.0 - l.rise_v * 11.0) * dt
 		l.rise += l.rise_v * dt
 		var thick := Letters.R * l.tall * 0.72
@@ -413,24 +490,25 @@ func _make_room(w: float) -> void:
 
 func _react(dt: float) -> void:
 	_mood_t += dt
+	for i in range(_watch.size() - 1, -1, -1):
+		if not is_instance_valid(_watch[i]):
+			_watch.remove_at(i)
 	var say := over if not still else ""
 	if say != _said:
 		_said = say
 		_mood_t = 0.0
 		for i in _watch.size():
 			_watch[i].face.say(MOODS[say][i % 2] if MOODS.has(say) else "waiting")
-			_watch[i].shrug = Vector2(0.05, 0.05) if say == "COOK" else Vector2.ZERO
+			_watch[i].shrug = Vector2(0.05, 0.05) if say in ["COOK", "GO ON", "NEW CART"] else Vector2.ZERO
 	for i in _watch.size():
 		var t := _watch[i]
-		if not is_instance_valid(t):
-			continue
 		var other := _watch[1 - i] if _watch.size() == 2 else null
 		match _said:
-			"COOK":                                          # food!
+			"COOK", "GO ON":                                 # food!
 				t.see(cam.global_position)
 				t.lean = Vector3(0.06, 0, 0.10 * sin(_mood_t * 9.0 + i * 1.5))
 				t.tilt = Vector3(0.05, 0, -0.20 * sin(_mood_t * 9.0 + i * 1.5))
-			"JOIN":                                          # we know each other
+			"JOIN", "NEW CART":                              # we know each other
 				t.see(other.global_position + Vector3(0, 0.95, 0) if other else cam.global_position)
 				t.lean = Vector3(0.05, 0, 0)
 				t.tilt = Vector3(0.02, 0, 0.10 * sin(_mood_t * 3.0))

@@ -636,7 +636,6 @@ func unpack(w: Dictionary) -> void:
 		t.stays = g[11]
 		t.laid = g[12]
 		t.waited = g[13]
-		_brings(t, g[15])
 		if g[8]:
 			_meals[g[0]] = g[8]
 		_go_on.call_deferred(g[0], g)                            # the things are laid out after the pieces are unpacked
@@ -648,6 +647,7 @@ func _go_on(n: int, g: Array) -> void:
 	var t: Traveler = who[n]
 	var meal: Dictionary = g[8]
 	var it := kitchen.thing(meal.get("bowl", -1))
+	_brings(t, g[15])                                        # the evening has its bundles only now
 	t.skip_to(g[3], g[4], g[5], g[6], it if g[7] else null, meal.get("how", ""))
 	t.eats = meal.get("eats", "all")
 	t.why = meal.get("face", "")

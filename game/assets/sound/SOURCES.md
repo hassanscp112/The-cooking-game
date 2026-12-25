@@ -201,3 +201,11 @@ Only real recordings, all CC0 1.0 on their own Freesound pages. They were cut, f
 | 683097 | bubble bursting | florianreichelt | https://freesound.org/people/florianreichelt/sounds/683097/ | CC0 1.0 |
 | 778058 | Metallic_Container_Shake_Medium_05 | BlondPanda | https://freesound.org/people/BlondPanda/sounds/778058/ | CC0 1.0 |
 | 867459 | Waboba Moon Ball Water Splash 4 | qubodup | https://freesound.org/people/qubodup/sounds/867459/ | CC0 1.0 |
+
+## The notebook
+Cut by `tools/sound/book.py`, which has the place of every cut. Nobody has listened to them yet.
+
+| Sounds | Recording | Title | Author | Link | Licence |
+|---|---|---|---|---|---|
+| page_0 to page_4, book_open, book_shut | 164806 | Page turns and book close/open | exterminat | https://freesound.org/people/exterminat/sounds/164806/ | CC0 1.0 |
+| nib_0 to nib_2 | 530190 | Pencil or Marker writing and scribble on paper | khenshom | https://freesound.org/people/khenshom/sounds/530190/ | CC0 1.0 |

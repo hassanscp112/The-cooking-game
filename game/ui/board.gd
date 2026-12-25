@@ -42,6 +42,7 @@ var _found := {}
 var _typed := ""                 # a friend's number
 var _said := ""
 var _big := Vector2(600, 560)
+var book: Notebook               # while it is open
 static var me: Board
 
 
@@ -62,8 +63,12 @@ func _exit_tree() -> void:
 
 ## a dry knock of wood, as when a slate is set down
 static func click(loud := 0.5) -> void:
+	hear("wood", loud, 1.35)
+
+
+static func hear(what: String, loud: float, pitch := 1.0) -> void:
 	if me and is_instance_valid(me._cam) and me._cam.is_inside_tree():
-		Sfx.play("wood", me._cam.global_position - me._cam.global_basis.z * 0.5, loud, 1.35)
+		Sfx.play(what, me._cam.global_position - me._cam.global_basis.z * 0.5, loud, pitch)
 
 
 ## is this place on the slate or its frame?
@@ -134,7 +139,7 @@ func _grip(size_: Vector2) -> void:
 		var side := 1.0 if n == 0 else -1.0
 		var palm := Basis(Vector3(0, -side, 0), Vector3(0, 0, -1), Vector3(side, 0, 0))      # palm to you, fingers behind the slate
 		var b := Basis(Vector3.BACK, side * -0.55) * Basis(Vector3.UP, side * 0.22) * palm
-		_hands[n].transform = Transform3D(b.scaled(Vector3.ONE * HAND), Vector3(side * (size_.x * 0.5 + RIM + 46), -size_.y * 0.5 + 96, -34))
+		_hands[n].transform = Transform3D(b.scaled(Vector3.ONE * HAND), Vector3(side * (size_.x * 0.5 + (RIM if book == null else 10.0) + 46), -size_.y * 0.5 + 96, -34))
 		_fingers[n].pose(0.30, 0.10, 0.10, 0.12, 0.14, 0.05)
 		_fingers[n].want[0] = -0.55
 		_fingers[n].update(1.0)
@@ -164,7 +169,10 @@ func show_page(name_: String, cam: Camera3D, fresh := true) -> void:
 		p.set_shader_parameter("band", colour)
 		for h in _hands:
 			Paint.dress(h, p)
-		Sfx.play("wood", cam.global_position - cam.global_basis.z * 0.5, 0.5, 0.8)
+		if name_ == "book":
+			hear("book_open", 0.8)
+		else:
+			hear("wood", 0.5, 0.8)
 	_write()
 	_place()
 	turned.emit()
@@ -173,6 +181,8 @@ func show_page(name_: String, cam: Camera3D, fresh := true) -> void:
 func put_away() -> void:
 	if page == "":
 		return
+	if page == "book":
+		hear("book_shut", 0.8)
 	page = ""
 	_way.clear()
 	_wipe()
@@ -189,7 +199,11 @@ func let_go() -> void:
 
 
 func back() -> void:
-	click()
+	if book and book.writing():                              # only the pen goes down
+		book._put_down()
+		return
+	if page != "book":
+		click()
 	_turn_back()
 
 
@@ -209,6 +223,7 @@ func _wipe() -> void:
 		_sheet.remove_child(l)
 		l.queue_free()
 	_lines.clear()
+	book = null
 	_note = null
 	_dots = null
 
@@ -260,6 +275,8 @@ func _place() -> void:
 	_sheet.position = at - _big * 0.5
 	_sheet.rotation = lean
 	var dot := 2.0 * FAR * tan(deg_to_rad(_cam.fov * 0.5)) / room.y
+	if book:
+		book.far = FAR / (dot * k)
 	_thing.transform = Transform3D(Basis(Vector3.BACK, -lean).scaled(Vector3.ONE * dot * k), Vector3((at.x - room.x * 0.5) * dot, (room.y * 0.5 - at.y) * dot, -FAR))
 
 
@@ -268,7 +285,10 @@ func _place() -> void:
 func _write() -> void:
 	_wipe()
 	call("_page_" + page)
-	_frame(_big)
+	_wood.visible = book == null
+	_stone.visible = book == null
+	if book == null:
+		_frame(_big)
 	_grip(_big)
 	var first: Control = null
 	for i in _lines.size():                                  # up and down go round
@@ -279,7 +299,7 @@ func _write() -> void:
 		l.focus_neighbor_right = NodePath(".")
 		if first == null and not (l is Chalk and l.picture == "back"):
 			first = l
-	if first and not Hud.by_touch():
+	if first and not Hud.by_touch() and book == null:
 		first.grab_focus()
 
 
@@ -544,6 +564,34 @@ func company_changed() -> void:
 	var w := _sheet.get_node_or_null("Who")
 	if w:
 		w.queue_redraw()
+
+
+# -------- the notebook: not the slate, but held up the same way
+
+func _page_book() -> void:
+	_big = Notebook.BIG
+	book = Notebook.new(kitchen)
+	_sheet.add_child(book)
+	_thing.add_child(book.thing)
+	for m: MeshInstance3D in book.thing.find_children("*", "MeshInstance3D", true, false):
+		m.layers = LAYER
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.extra_cull_margin = 0.5
+	var arrow := Chalk.new("press", "back", "")
+	arrow.tint = Sketch.INK
+	arrow.position = Vector2(16, 14)
+	arrow.size = Vector2(66, 54)
+	arrow.pressed.connect(back)
+	_sheet.add_child(arrow)
+	_lines.append(arrow)
+	_lines.append_array(book.lines())
+
+
+## a click beside it closes it
+func _unhandled_input(e: InputEvent) -> void:
+	if page == "book" and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not covers(e.position):
+		get_viewport().set_input_as_handled()
+		back()
 
 
 # -------- settings
