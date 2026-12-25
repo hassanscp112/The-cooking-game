@@ -51,6 +51,9 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - `tea/` Iraqi tea: `tea.gd` the coals, the leaves, the sugar and the teapot that boils over, `glass_look.gd` the tea in one glass (strong at the bottom, weak on top, foam from a high pour). Hands: `input/jobs/tea_pour.gd`, `input/row.gd` goes from glass to glass.
 - `strew/` whatever is dry and trickles: salt, sugar, leaves, spices. What a card or a part must say for it is written at the top of `strew.gd`.
 - `core/net.gd` finding and joining: the same Wi-Fi and the internet at once. `core/doors.gd` makes one network of both, `core/far.gd` is Epic's service. `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
+- `fire/` every wood fire. `hearth.gd` is one fire: which pieces lie in it, how they burn, `flame` and `embers` from 0 to 1. The one rule: thin wood gives high flames and is soon gone, thick wood burns long and leaves many embers; it never goes out and never falls under 0.3. `fire.gd` is the kitchen's piece for all of them: `Fire.light(self, "oven", place)` makes another one (`wide` 1.5 under a big pot), `heat_under(vessel)` and `on_patch(place)` are for the embers raked out beside the camp fire, `gift(from)` is a traveler's present of wood.
+- `wood/` `timber.gd` is one piece of wood of any shape: it splits along any line and knows its weight and thickness. `woods.gd` the block, the axe, the stacks, trunks, saws and everything the network has to know about them; `barrow.gd` the wheelbarrow (`Cook.burden` slows whoever pushes, `Cook.sits` is somebody riding in it); `packer.gd` puts pieces side by side, never across. Hands: `input/jobs/wood_*.gd`, `ember_rake.gd`. Stacks nobody has touched send nothing to a friend who comes late.
+- `gather/` what grows in the forest and the basket. `gather.gd` lets it grow again every morning (`Day.dawned`), always at the checked places in `camp().gather`; `trug.gd` the basket on the left arm. Anything goes into it whose card says `trug = true`. `hazel.gd` the bush by the pond; it only gives rods when some part has a `hazel_stick`. Hands: `input/jobs/gather_*.gd`. A job says with `glass()` what a finger does that comes down while it could begin: "hand", "look" or "pull".
 - `horse/` our horse and the ones that travelers bring, see `../tools/horse/README.md`.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
 - `day/` the clock, and who is heard in the forest (see Day and night below).
@@ -74,9 +77,9 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 38000 to 38799 | rice and dolma |
 | 38800 | seafood |
 | 39000 | dough |
+| 39500 to 39520 | axe, rake, both saws, the baskets, the wheelbarrow |
 | 39600 to 39799 | cruets, bowls and jars of the pantry |
 | 39850 | oven |
-| 39900 | axe, rake, wood |
 | 40000 and up | what never runs out in its crate |
 
 ### Who stands where on the counter
@@ -154,6 +157,12 @@ Its model is made by `../tools/table/make.py`.
     tests/two.sh                                             # two players, then compares their tables
     godot --headless --fixed-fps 60 res://dough/tests/run.tscn   # kneading, rolling, folding, also by finger, and what it costs
     dough/tests/two.sh                                       # two players on one dough
+    godot --headless --fixed-fps 60 res://tests/wood.tscn    # splitting, armfuls, stacks
+    godot --headless --fixed-fps 60 res://tests/fire.tscn    # how wood burns, embers, the rake, what a friend sees
+    godot --headless --fixed-fps 60 res://tests/gather.tscn  # the basket, picking, truffles, the walnut tree, the hazel
+    godot --headless --fixed-fps 60 res://tests/bringing.tscn    # sticks, trunks, both saws, the wheelbarrow. Long: several at once, each with a few of its names after --
+    tests/forest_four.sh                                     # four players in the forest: baskets, wood, fire, the wheelbarrow, one comes late
+    tests/forest_fingers.sh                                  # the same work by finger
     godot --headless --fixed-fps 60 res://horse/tests/run.tscn   # our horse, what it eats, travelers who bring one
     horse/tests/two.sh                                       # three players see the same horses
     godot res://tests/play.tscn -- OUT_DIR "start; wait 1; shot a"   # plays by itself and takes pictures
