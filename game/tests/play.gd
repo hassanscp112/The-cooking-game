@@ -205,6 +205,10 @@ func _do(c: String) -> void:
 			for o: Cook in main.kitchen.cooks.values():
 				t += " | %s %.2f %.2f air %.2f %s" % ["me" if o.local else "friend", o.place.x, o.place.y, o.air, o.hands[0].held.kind if o.hands[0].held else "-"]
 			print(t, " job ", f.job)
+		"things":                                           # everything on the tables, and where
+			for o in main.kitchen.items:
+				if not o.shelved:
+					print("THING %d %s %s" % [o.id, o.kind, o.global_position.snappedf(0.01)])
 		"sprint":
 			f.sprint = w[1] == "1"
 		"hop":
