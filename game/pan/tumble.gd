@@ -45,6 +45,7 @@ class Bit:
 	var hold := Transform3D()           # and where that is, in the pan
 	var swims := false                  # the oil carries it
 	var light := 1.12                   # how well: under 1 it sinks
+	var wet := false                    # a raw egg: it lies where it lies, nothing pushes it and it pushes nothing
 	var over_blade := 0.0               # seconds in which the turner slides under it instead of pushing it
 
 var wall: Array = []             # the inside of the pan: [radius, height] from the bottom to the rim
@@ -221,11 +222,11 @@ func frame(pan: Transform3D, dt: float) -> void:
 		return
 	var push := (v1 - speed).length() / dt * feel
 	for b in bits:
-		var fast := b.stuck > GLUED and (b.glued or b.rests or b.air < 0.02 and b.calm > 0.1)
+		var fast := b.wet or b.stuck > GLUED and (b.glued or b.rests or b.air < 0.02 and b.calm > 0.1)
 		if fast and not b.glued:
 			b.hold = b.seat if b.rests else now.affine_inverse() * b.at
 		b.glued = fast
-		if fast and guided and (speed - v1).dot(pan.basis.y) / dt * feel > lerpf(RIPS.x, RIPS.y, b.stuck):
+		if fast and guided and not b.wet and (speed - v1).dot(pan.basis.y) / dt * feel > lerpf(RIPS.x, RIPS.y, b.stuck):
 			rip(b)
 	if not awake and blades.any(func(k: Array) -> bool: return (k[1] as Vector3).length() > 0.02):
 		wake()
@@ -420,7 +421,7 @@ const BLADE := Vector2(0.040, 0.046)     # half the size of a turner's blade
 
 ## the turner comes along: it gets under the edge of a piece and pushes it ahead
 func _shove(b: Bit, at: Transform3D, v: Vector3, dt: float) -> void:
-	if b.over_blade > 0.0 or b.air > 0.06:
+	if b.wet or b.over_blade > 0.0 or b.air > 0.06:
 		return
 	var way := v - _pv
 	way -= now.basis.y * way.dot(now.basis.y)
@@ -568,6 +569,8 @@ func _crowd(up: Vector3, dt: float) -> void:
 
 
 func _apart(a: Bit, b: Bit, up: Vector3, dt: float) -> void:
+	if a.wet or b.wet:
+		return
 	var d := b.at.origin - a.at.origin
 	var wide := (a.flat + b.flat) * 0.92
 	if absf(d.x) > wide or absf(d.z) > wide or absf(d.y) > wide:

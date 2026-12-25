@@ -16,6 +16,7 @@ var irons := {}                  # number of the pan -> Skillet
 var sears := {}                  # number of a piece -> Skillet.Sear
 var tossing := {}                # number of the pan -> who is tossing it
 var sounds := PanSounds.new()
+var shards := Shards.new()
 var _steam := Steam.new()
 var _smoke := Steam.new()
 var _tell := 0.0
@@ -47,12 +48,24 @@ func _ready() -> void:
 	m.set_shader_parameter("lamp", Color(0.42, 0.50, 0.62))
 	add_child(_smoke)
 	add_child(sounds)
+	shards.kitchen = kitchen
+	add_child(shards)
 	kitchen.cooks_changed.connect(func() -> void: _greet = 1.2)
 	if kitchen.items.all(func(o: Item) -> bool: return o.kind != PAN):
 		var n: int = kitchen.new_id() if kitchen.by_id.has(kitchen.items.size()) else kitchen.items.size()
 		kitchen.make(PAN, n, Transform3D(Basis(Vector3.UP, PI + 0.10), PanCoals.AT + Vector3.UP * (PanCoals.TALL + 0.001)))
 	_bring("turner", Transform3D(Basis(Vector3.UP, PI - 0.06) * Basis(Vector3.RIGHT, deg_to_rad(25.5)), Vector3(0.575, Kitchen.TOP + 0.015, -0.455)))
+	_store("egg", "Nest", Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.630, Kitchen.TOP, -0.070)), [Transform3D(Basis.from_euler(Vector3(0.10, 0.8, 0.0)), Vector3(0.0, 0.066, 0.004))], Vector3(0.080, 0.022, 0.080))
 	_look()
+
+
+var stores: Array[PanStore] = []
+
+func _store(kind: String, model: String, at: Transform3D, places: Array, half: Vector3) -> void:
+	var s := PanStore.new()
+	add_child(s)
+	s.setup(kitchen, kind, model, at, places, half, stores.size())
+	stores.append(s)
 
 
 ## one more thing on the counter, if it isn't there yet. The same number for everybody, because every kitchen begins alike
@@ -119,7 +132,7 @@ func in_pan(id: int) -> int:
 
 
 func pack() -> Dictionary:
-	var out := {irons = {}, lies = {}, sears = {}}
+	var out := {irons = {}, lies = {}, sears = {}, stores = stores.map(func(s: PanStore) -> Array: return s.pack())}
 	for id: int in pans:
 		var i: Skillet = irons[id]
 		out.irons[id] = [i.heat, i.juice, i.greased, i.crusts]
@@ -131,6 +144,8 @@ func pack() -> Dictionary:
 
 func unpack(w: Dictionary) -> void:
 	_look()
+	for i in mini(stores.size(), w.stores.size()):
+		_shelve_late.call_deferred(i, w.stores[i])
 	for id: int in w.irons:
 		if irons.has(id):
 			var i: Skillet = irons[id]
@@ -148,10 +163,19 @@ func unpack(w: Dictionary) -> void:
 	_greet = 0.0
 
 
+func _shelve_late(i: int, ids: Array) -> void:
+	stores[i].unpack(ids)
+
+
 var _late := {}                  # how it lies in the pans, for things that are still being made
 
 
 func tidy() -> void:
+	for s in stores:
+		s.tidy()
+	for it in kitchen.items.duplicate():
+		if it is Egg:
+			kitchen.vanish(it)
 	_empty()
 	if kitchen.linked() and multiplayer.get_peers():
 		_empty.rpc()
@@ -172,6 +196,8 @@ func _empty() -> void:
 
 ## the box around a thing: [half its size, where and how it lies in the thing]
 static func box_of(o: Item) -> Array:
+	if o is Egg or o is Curd:
+		return o.box()
 	if o is Food:
 		var b: Array = o.box()
 		return [b[0], Transform3D(b[1], o.lump.middle - o.mid)]
@@ -182,7 +208,8 @@ static func box_of(o: Item) -> Array:
 func _take_in(pan: Item, o: Item, v: Vector3, w: Vector3) -> void:
 	var t: Tumble = pans[pan.id]
 	var b := box_of(o)
-	t.add(o.id, b[0], b[1], o.global_transform, v, w)
+	var bit := t.add(o.id, b[0], b[1], o.global_transform, v, w)
+	bit.wet = o is Egg and o.wet and o.landed
 	o.ride(null)
 	o.inside = pan
 	o.afloat = true                                        # somebody else moves it, everywhere alike
@@ -319,12 +346,14 @@ func _process(dt: float) -> void:
 	if tell:
 		_tell = 0.0
 	_find_blades(dt)
+	_look_after_splats(dt)
 	for id: int in pans:
 		var pan := kitchen.thing(id)
 		if pan:
 			_pan(pan, dt, beat, hot, smoky)
 	if tell and kitchen.host():
 		_report()
+		_find_batter()
 	_steam.frame(hot, dt)
 	_smoke.frame(smoky, dt)
 	sounds.frame(dt)
@@ -359,6 +388,7 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 		t.home = pan.drawn().origin
 	t.guided = pan.mine()
 	t.blades = _in_here(pan)
+	_run_eggs(pan, iron_, was, dt)
 	t.frame(pan.drawn(), dt)
 	for b in t.bits:
 		kitchen.thing(b.id).global_transform = t.place(b).orthonormalized()
@@ -559,6 +589,77 @@ func _scrape(pan: Item, i: Skillet, k: Array, dt: float) -> void:
 	sounds.keep("scrape", pan.id, pan.global_position, clampf(v.length() * 0.8, 0.08, 0.42), clampf(1.15 + v.length() * 0.25, 1.1, 1.5))
 	var l: Vector3 = i.t.now.affine_inverse() * (k[0] as Transform3D).origin
 	i.scrape(l, 0.040, v.length() * dt * 0.10)
+	for b in i.t.bits:                                        # through an egg that is still soft
+		var e := kitchen.thing(b.id) as Egg
+		if e and e.landed and e.mid < 0.75:
+			var p := i.t.now.affine_inverse() * b.at.origin
+			if Vector2(p.x - l.x, p.z - l.z).length() < b.flat + 0.030:
+				e.stir(v.length() * dt)
+				b.wet = b.wet or e.mid < 0.5
+				if pan.mine() and e.crumbles():
+					_scramble(pan, b, e)
+					return
+
+
+## The turner has gone through it: it is soft lumps from now on. Whoever has the pan says into which
+func _scramble(pan: Item, b: Tumble.Bit, e: Egg) -> void:
+	var n := clampi(roundi((e.white + e.yolk) / 6.5), 5, 14)
+	var ids := PackedInt32Array()
+	var places := PackedVector2Array()
+	var c := i_at(pan, b)
+	for k in n:
+		ids.append(kitchen.new_id() if ids.is_empty() else _after(ids[-1]))
+		var a := k * 2.4 + _rng.randf_range(-0.3, 0.3)
+		places.append(c + Vector2.from_angle(a) * e.broad() * 0.82 * sqrt((k + 0.4) / n))
+	_scramble_now(pan.id, e.id, ids, places, kitchen.me())
+	if _others():
+		_hear_scramble.rpc(pan.id, e.id, ids, places)
+	kitchen.vanish(e)
+
+
+func i_at(pan: Item, b: Tumble.Bit) -> Vector2:
+	var p: Vector3 = pans[pan.id].now.affine_inverse() * b.at.origin
+	return Vector2(p.x, p.z)
+
+
+## a number of my own that isn't used yet. new_id() only knows the things that are already there
+func _after(id: int) -> int:
+	id += 1
+	while kitchen.by_id.has(id):
+		id += 1
+	return id
+
+
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _hear_scramble(pan_id: int, egg: int, ids: PackedInt32Array, places: PackedVector2Array) -> void:
+	if pans.has(pan_id) and kitchen.thing(egg) is Egg and ids.size() == places.size() and ids.size() < 20 and Array(places).all(func(p: Vector2) -> bool: return p.is_finite()):
+		_scramble_now(pan_id, egg, ids, places, multiplayer.get_remote_sender_id())
+
+
+func _scramble_now(pan_id: int, egg: int, ids: PackedInt32Array, places: PackedVector2Array, who: int) -> void:
+	var pan := kitchen.thing(pan_id)
+	var t: Tumble = pans[pan_id]
+	var e := kitchen.thing(egg) as Egg
+	var was: Skillet.Sear = sears.get(egg, _raw)
+	t.drop(egg)
+	e.afloat = false
+	e.skin.visible = false
+	for k in ids.size():
+		if kitchen.thing(ids[k]):
+			continue
+		var at := t.now * Transform3D(Basis.from_euler(Vector3(0.3 * sin(k * 3.0), k * 1.7, 0.3 * cos(k * 5.0))), Vector3(places[k].x, t.ground(places[k].length()).x + 0.010 + 0.002 * (k % 3), places[k].y))
+		var c := kitchen.make("curd", ids[k], at) as Curd
+		c.set_boss(who)
+		c.yellow = clampf(0.30 + 0.36 * e.beaten + 0.14 * sin(k * 2.1), 0.2, 0.85)
+		c.white = e.white / ids.size()
+		c.yolk = e.yolk / ids.size()
+		c.mass = (c.white + c.yolk) * 0.001
+		c.reset_physics_interpolation()
+		_take_in(pan, c, t.speed, Vector3.ZERO)
+		var s: Skillet.Sear = sears[c.id]
+		s.done = clampf(was.done * 0.7, 0.15, 0.6)
+		s.brown[4] = e.under * 0.7
+		_show(c.id, s)
 
 
 ## whoever has the pan decides; if nobody holds it, it is whoever works in it
@@ -682,6 +783,299 @@ func _hear_lay(turner_id: int, ids: PackedInt32Array, places: Array[Transform3D]
 			o.hear(places[i].orthonormalized(), Vector3.ZERO)
 
 
+# ---------------------------------------------------------------- eggs
+
+## it knocked on the rim
+func crack(egg: EggShell, v: Item) -> void:
+	_crack_now(egg, v.card.get("sound", "clay"))
+	if _others():
+		_hear_crack.rpc(egg.id, v.card.get("sound", "clay"))
+
+
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _hear_crack(id: int, on: String) -> void:
+	if kitchen.thing(id) is EggShell:
+		_crack_now(kitchen.thing(id), on)
+
+
+func _crack_now(egg: EggShell, on: String) -> void:
+	egg.crack()
+	sounds.shot("crack", egg.global_position, 0.7, _rng.randf_range(0.95, 1.08))
+	Sfx.play(on, egg.global_position, 0.22, 1.3)
+
+
+## It is open, and what was in it falls into this vessel. The shells fly aside. `broken`: the yolk too
+func open_egg(shell: EggShell, v: Item, at: Vector3, broken: bool) -> void:
+	var id := kitchen.new_id() if pans.has(v.id) else -1
+	var yaw := _rng.randf() * TAU
+	if pans.has(v.id):
+		_mine(v)
+	_open_now(shell.id, v.id, id, at, yaw, broken, kitchen.me())
+	if _others():
+		_hear_open.rpc(shell.id, v.id, id, at, yaw, broken)
+	if id < 0:
+		var soups := kitchen.get_node_or_null("Liquids") as Liquids
+		if soups:
+			soups.fill(v, {egg_white = Egg.WHITE, egg_yolk = Egg.YOLK}, 18.0)
+	kitchen.vanish(shell)
+
+
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _hear_open(shell: int, vessel: int, id: int, at: Vector3, yaw: float, broken: bool) -> void:
+	if at.is_finite() and is_finite(yaw) and kitchen.thing(shell) is EggShell and kitchen.thing(vessel) and (id < 0 or pans.has(vessel) and kitchen.thing(id) == null):
+		_open_now(shell, vessel, id, at, yaw, broken, multiplayer.get_remote_sender_id())
+
+
+func _open_now(shell: int, vessel: int, id: int, at: Vector3, yaw: float, broken: bool, who: int) -> void:
+	var s := kitchen.thing(shell) as EggShell
+	if s:
+		s.crack()
+		var side := s.global_basis.z
+		for k: float in [-1.0, 1.0]:
+			shards.fling("Shell_A" if k < 0.0 else "Shell_B", s.global_transform * EggShell.opened(k, 0.9, 0.004), side * k * 0.35 + s.global_basis.x * 0.95 + Vector3.UP * 1.25)
+		s.skin.visible = false
+	if id < 0:
+		sounds.shot("plop", at, 0.4)
+		return
+	var pan := kitchen.thing(vessel)
+	var e := _new_egg(id, Transform3D(Basis(Vector3.UP, yaw), at), who)
+	e.broken = broken
+	_take_in(pan, e, Vector3.DOWN * 0.3, Vector3.ZERO)
+
+
+func _new_egg(id: int, at: Transform3D, who: int) -> Egg:
+	var e := kitchen.make("fried_egg", id, at) as Egg
+	e.set_boss(who)
+	e.reset_physics_interpolation()
+	return e
+
+
+## it came down too hard: whatever is under it has egg on it
+func smash(shell: EggShell) -> void:
+	if not is_instance_valid(shell) or kitchen.thing(shell.id) != shell:
+		return
+	var v := kitchen.vessel_at(shell.global_position, shell)
+	crack(shell, v if v else shell)
+	if v:
+		open_egg(shell, v, shell.global_position + Vector3.UP * 0.02, true)
+		return
+	var id := kitchen.new_id()
+	var yaw := _rng.randf() * TAU
+	var at := shell.global_position + Vector3.DOWN * 0.022
+	_splat_now(shell.id, id, at, yaw, kitchen.me())
+	if _others():
+		_hear_splat.rpc(shell.id, id, at, yaw)
+	kitchen.vanish(shell)
+
+
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _hear_splat(shell: int, id: int, at: Vector3, yaw: float) -> void:
+	if at.is_finite() and is_finite(yaw) and kitchen.thing(shell) is EggShell and kitchen.thing(id) == null:
+		_splat_now(shell, id, at, yaw, multiplayer.get_remote_sender_id())
+
+
+var _splats := {}                # number of an egg on the table or on the ground -> seconds it has been there
+
+func _splat_now(shell: int, id: int, at: Vector3, yaw: float, who: int) -> void:
+	_open_now(shell, -1, -1, at, yaw, true, who)
+	var e := _new_egg(id, Transform3D(Basis(Vector3.UP, yaw), at), who)
+	e.break_yolk()
+	e.landed = true
+	_splats[id] = 0.0
+
+
+## The raw ones run, the set ones hold together from now on. Everybody alike
+func _run_eggs(pan: Item, i: Skillet, was: Vector3, dt: float) -> void:
+	var t := i.t
+	var some := []
+	for b in t.bits:
+		var e := kitchen.thing(b.id) as Egg
+		if e:
+			some.append([b, e])
+	if some.is_empty():
+		return
+	var inv := t.now.affine_inverse()
+	var push := (t.speed - was) / maxf(dt, 0.001) if tossing.has(pan.id) else Vector3.ZERO
+	for x: Array in some:
+		var b: Tumble.Bit = x[0]
+		var e: Egg = x[1]
+		var l: Transform3D = inv * t.place(b)
+		if not e.landed and b.air < 0.02 and l.origin.y < 0.03:
+			e.landed = true
+			b.wet = true
+			var y := atan2(-l.basis.x.z, l.basis.x.x)
+			l = Transform3D(Basis(Vector3.UP, y), Vector3(l.origin.x, t.ground(Vector2(l.origin.x, l.origin.z).length()).x, l.origin.z))
+			b.hold = l * b.box
+			b.v = t.speed
+			e.lands(0.9)
+			if e.broken:
+				e.break_yolk()
+			sounds.shot("plop", pan.global_position, 0.5, _rng.randf_range(0.95, 1.1))
+			var h: Vector2 = _hiss[pan.id]
+			_hiss[pan.id] = Vector2(h.x, minf(1.0, h.y + 0.5))
+		e.wobble(dt, t.now.basis.inverse() * push if b.wet else (t.now.basis.inverse() * b.v - _egg_was.get(b.id, Vector3.ZERO)) / maxf(dt, 0.001) * 0.4)
+		_egg_was[b.id] = t.now.basis.inverse() * b.v
+		var way := b.at.basis.y.y
+		if not b.wet and (b.rests or b.air < 0.03) and absf(way) > 0.7 and e.turned != (way < 0.0):
+			e.set_turned(way < 0.0)
+			if pan.mine() and e.firm < 0.35 and b.flew > 0.40 and not e.broken:       # thrown high it comes down hard
+				break_yolk(e)
+		if not e.landed:
+			continue
+		if b.wet:
+			_puddle(pan, i, x, some, push, dt)
+			if e.holds():
+				b.wet = false
+				e.wet = false
+				b.stuck = 0.0
+				b.glued = false
+				var c := e.box()
+				b.half = c[0]
+				b.box = c[1]
+				b.flat = c[0].x
+				b.at = t.now * l * b.box
+				t.wake()
+
+
+var _egg_was := {}
+
+
+func _puddle(pan: Item, i: Skillet, x: Array, some: Array, push: Vector3, dt: float) -> void:
+	var t := i.t
+	var b: Tumble.Bit = x[0]
+	var e: Egg = x[1]
+	var l: Transform3D = (b.hold if b.glued else t.now.affine_inverse() * b.at) * b.box.affine_inverse()
+	var up := ((Vector3.UP * 9.8 + push.limit_length(12.0) * 0.6) * t.now.basis)
+	var lean := -Vector2(up.x, up.z) / maxf(up.y, 2.0)
+	lean = lean.limit_length(1.5)
+	var c := Vector2(l.origin.x, l.origin.z)
+	# as a whole it creeps to the low side as long as it is not set
+	var free := (1.0 - smoothstep(0.15, 0.55, e.edge())) * smoothstep(0.03, 0.12, lean.length())
+	c += lean * free * dt * lerpf(0.16, 0.42, smoothstep(0.5, 1.2, lean.length()))
+	if t.now.basis.y.y > 0.85:
+		c = c.limit_length(0.088)
+	var near: Array[Vector3] = []                             # which way the others lie, and how far this one may go there
+	for o: Array in some:
+		if o[0] == b or not (o[1] as Egg).landed:
+			continue
+		var p := t.now.affine_inverse() * (o[0] as Tumble.Bit).at.origin
+		var to := Vector2(p.x, p.z) - c
+		var gap := maxf(to.length(), 0.001)
+		to = to / gap if gap > 0.002 else Vector2.from_angle(b.id * 2.4)
+		if gap < 0.076 and e.edge() < 0.6:                     # and give way
+			c -= to * minf(0.076 - gap, 0.25 * dt)
+		var mine_ := gap * 0.5 if (o[0] as Tumble.Bit).wet else gap - (o[1] as Egg).broad()
+		if gap < 0.15:
+			near.append(Vector3(to.x, to.y, mine_ - 0.002))
+	l.origin = Vector3(c.x, t.ground(c.length()).x, c.y)
+	b.hold = l * b.box
+	b.seat = b.hold
+	b.glued = true
+	b.at = t.now * b.hold
+	if t.now.basis.y.y < 0.85 and c.length() > t.brim.x - 0.012:        # over the rim with it
+		b.wet = false
+		b.glued = false
+		b.wild = true
+		b.at.origin += t.now.basis * Vector3(c.x, 0, c.y).normalized() * 0.035 + t.now.basis.y * 0.03
+		return
+	var turn := l.basis.x
+	var yaw := atan2(turn.z, turn.x)
+	var room := PackedFloat32Array()
+	var wide := 0.106 if t.now.basis.y.y > 0.93 else 0.124
+	for k in Egg.RAYS:
+		var d := Vector2.from_angle(TAU * k / Egg.RAYS + yaw)
+		var along := c.dot(d)
+		var far := -along + sqrt(maxf(0.0, along * along - c.length_squared() + wide * wide))
+		for o: Vector3 in near:                                # they leave each other room: round eggs, no straight seams between them
+			var side := d.x * o.x + d.y * o.y
+			far = minf(far, o.z * lerpf(1.0, 1.22 if near.size() > 1 else 1.7, smoothstep(0.75, -0.05, side)))
+		room.append(maxf(far, 0.015))
+	e.run(dt, lean.rotated(-yaw), room)
+	b.flat = e.broad()
+	b.half = Vector3(b.flat, 0.0042, b.flat)
+
+
+## Beaten eggs that somebody poured into a pan are an omelette. The host finds them, twice a second
+func _find_batter() -> void:
+	var soups := kitchen.get_node_or_null("Liquids") as Liquids
+	if soups == null:
+		return
+	for id: int in pans:
+		var b: Brew = irons[id].brew
+		if b == null:
+			continue
+		var w: float = b.parts.get("egg_white", 0.0)
+		var y: float = b.parts.get("egg_yolk", 0.0)
+		if w + y < 5.0:
+			continue
+		var pan := kitchen.thing(id)
+		soups.steam_off(pan, "egg_white", w)
+		soups.steam_off(pan, "egg_yolk", y)
+		var to := -1
+		for x: Tumble.Bit in pans[id].bits:
+			var e := kitchen.thing(x.id) as Egg
+			if e and e.beaten > 0.9 and e.wet and e.edge() < 0.6:
+				to = e.id
+		if to < 0:
+			to = kitchen.new_id()
+		_batter_now(id, to, w, y)
+		if _others():
+			_hear_batter.rpc(id, to, w, y)
+
+
+@rpc("authority", "reliable", "call_remote", 6)
+func _hear_batter(pan_id: int, id: int, w: float, y: float) -> void:
+	if pans.has(pan_id) and is_finite(w) and is_finite(y):
+		_batter_now(pan_id, id, w, y)
+
+
+func _batter_now(pan_id: int, id: int, w: float, y: float) -> void:
+	var pan := kitchen.thing(pan_id)
+	var e := kitchen.thing(id) as Egg
+	if e == null:
+		if kitchen.thing(id):
+			return
+		e = _new_egg(id, pan.global_transform * Transform3D(Basis(), Vector3(0, 0.012, 0)), pan.boss)
+		e.white = 0.0
+		e.yolk = 0.0
+		e.beaten = 1.0
+		_take_in(pan, e, Vector3.ZERO, Vector3.ZERO)
+	e.white += w
+	e.yolk += y
+	e.mass = (e.white + e.yolk) * 0.001
+
+
+## a yolk breaks: whoever has the pan, or works in it, says so
+func break_yolk(e: Egg) -> void:
+	e.break_yolk()
+	if _others():
+		_hear_break.rpc(e.id)
+
+
+@rpc("any_peer", "reliable", "call_remote", 6)
+func _hear_break(id: int) -> void:
+	var e := kitchen.thing(id) as Egg
+	if e:
+		e.break_yolk()
+
+
+## eggs that fell on the table or on the ground: they run a little and are gone after a while
+func _look_after_splats(dt: float) -> void:
+	for id: int in _splats.keys():
+		var e := kitchen.thing(id) as Egg
+		if e == null or e.inside:
+			_splats.erase(id)
+			continue
+		_splats[id] += dt
+		if _splats[id] < 2.5:
+			var room := PackedFloat32Array()
+			room.resize(Egg.RAYS)
+			room.fill(0.085)
+			e.run(dt, Vector2.ZERO, room)
+		if _splats[id] > 15.0 and e.mine():
+			kitchen.vanish(e)
+
+
 # ---------------------------------------------------------------- hot iron
 
 ## the film of fat, the oil that stands in it, and what has burnt on
@@ -738,14 +1132,17 @@ func _report() -> void:
 			var s: Skillet.Sear = sears.get(b.id)
 			if o == null or s == null:
 				continue
-			var drinks := all.thirst(o, 0.5) * greedy
+			var drinks := 0.0 if o is Egg or o is Curd else all.thirst(o, 0.5) * greedy
 			if drinks > 0.05 and i.fat() > 1.0 and i.pool.depth(0, 0) >= 0.0:
 				all.soak(o, soups.soak(pan, minf(drinks, i.fat() * 0.2)))
 			var now := s.done + s.average() * 3.0 + s.black()
 			if absf(now - s.told) < 0.02:
 				continue
 			s.told = now
-			all.tell(o, {done = s.done, brown = s.average(), black = s.black(), how = "pan", dry = clampf((s.done - 1.0) * 0.9, 0.0, 1.0), heat = lerpf(20.0, 95.0, minf(s.done * 1.5, 1.0))})
+			var what := {done = s.done, brown = s.average(), black = s.black(), how = "pan", dry = clampf((s.done - 1.0) * 0.9, 0.0, 1.0), heat = lerpf(20.0, 95.0, minf(s.done * 1.5, 1.0))}
+			if o is Egg or o is Curd:
+				what.mix = o.mix()
+			all.tell(o, what)
 
 
 func _show(id: int, s: Skillet.Sear) -> void:
@@ -759,6 +1156,8 @@ func _show(id: int, s: Skillet.Sear) -> void:
 	if o is Food:
 		o.set_cooked(s.done)
 		o.set_brown(s.brown)
+	elif o is Curd:
+		o.look(s.done, s.brown)
 
 
 ## how loud it is, what spits and how it steams
@@ -796,8 +1195,8 @@ func _sizzle(pan: Item, i: Skillet, dt: float, hot: Array) -> void:
 		hot.append([at, 0.11, clampf(now.x * (0.62 + 0.75 * now.y), 0.0, 1.1)])
 	# fat spits
 	var soup := kitchen.get_node_or_null("Liquids") as Liquids
-	if soup and _rng.randf() < dt * (now.x * 7.0 + now.y * now.x * 40.0):
+	if soup and _rng.randf() < dt * (now.x * 2.2 + now.y * now.x * 30.0):
 		var a := _rng.randf() * TAU
 		var r := sqrt(_rng.randf()) * 0.105
 		var p := t.now * Vector3(cos(a) * r, 0.012, sin(a) * r)
-		soup.drops.drop(p, Vector3(_rng.randfn(0, 0.12), _rng.randf_range(0.35, 0.95 + 0.5 * now.y), _rng.randfn(0, 0.12)), _rng.randf_range(0.0012, 0.0022), Color(0.93, 0.70, 0.26))
+		soup.drops.drop(p, Vector3(_rng.randfn(0, 0.12), _rng.randf_range(0.35, 0.95 + 0.5 * now.y), _rng.randfn(0, 0.12)), _rng.randf_range(0.0007, 0.0013), Color(0.93, 0.70, 0.26))

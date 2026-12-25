@@ -29,6 +29,7 @@ var smoke := 0.0                 # 0 to 1: the fat is too hot, or something burn
 var crusts: Array[Vector4] = []  # what stayed on the iron: x, z, how wide, how black
 var pool: PanPool
 var fizz: Array[Vector4] = []
+var steam := 0.0                 # 1: a lid lies on it and the steam cooks from above
 
 
 ## How brown a piece is, on each of the six sides of its box: +x +y +z -x -y -z
@@ -129,10 +130,15 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 			sears[b.id] = s
 		var on := b.air < 0.05 or b.rests
 		var l := inv * b.at.origin
+		if o is Egg:
+			_fry_egg(b, o, s, l, on, 0.52 if drowned and hot > BOILS - 0.05 else hot, dt)
+			changed.call(b.id, s)
+			continue
 		var deep := pool.depth(l.x, l.z) if on or b.swims else 0.0
 		var foot := l.y - t.ground(Vector2(l.x, l.z).length()).x - b.tall
 		var under := clampf((deep - foot) / maxf(b.tall * 2.0, 0.002), 0.0, 1.0)      # what part of it lies in the oil
-		var line := Larder.line(o.kind)
+		var kind := "egg_white" if o is Curd else o.kind
+		var line := Larder.line(kind)
 		for i in 6:
 			s.heats[i] = hot * (0.10 if on else 0.02)
 			if under > 0.12:
@@ -149,7 +155,7 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 		var strong := hot * QUICK * (0.0 if not on and under <= 0.0 else lerpf(0.35 if b.under else 0.80, 1.35, under))
 		strong *= smoothstep(0.12, 0.30, hot)
 		if line.secs > 0.0:
-			s.done = Larder.cook(o.kind, s.done, _thick(b), strong, dt)
+			s.done = Larder.cook(kind, s.done, _thick(b), strong, dt)
 		# its water comes out, and boils away at once if the pan is hot enough
 		var all := o.mass * 1000.0 * float(line.wet) / 100.0 * 0.28
 		var gives := minf(all - s.gave, all * (s.done - was) / 1.15 + (0.012 * all * hot * dt if on else 0.0))
@@ -168,6 +174,17 @@ func cook(dt: float, sears: Dictionary, kitchen: Kitchen, changed: Callable) -> 
 			fizz.append(Vector4(l.x, l.z, b.flat * 0.86, clampf(smoothstep(0.30, 0.62, hot) * (0.16 + 0.95 * left) * (0.6 + 0.6 * under), 0.0, 1.0)))
 	for i in range(crusts.size() - 1, -1, -1):               # what sticks to the iron turns black by itself
 		crusts[i].w = minf(1.0, crusts[i].w + dt * 0.05 * smoothstep(0.45, 0.8, hot))
+
+
+## An egg knows itself how it sets, see Egg. Here it only gets its heat, and what the others ask of every piece is written down
+func _fry_egg(b: Tumble.Bit, e: Egg, s: Sear, l: Vector3, on: bool, hot: float, dt: float) -> void:
+	e.cook(dt, hot, greased, steam, on and (e.landed or not b.wet))
+	s.done = e.doneness()
+	s.brown = PackedFloat32Array([e.brown(), e.top, e.brown(), e.brown(), e.under, e.brown()])
+	if not b.wet:
+		_stick(b, s, Larder.line("egg_white"), on, hot, 0.0, dt)
+	if on and hot > 0.30 and fizz.size() < PanPool.FIZZ:
+		fizz.append(Vector4(l.x, l.z, b.flat * 0.96, smoothstep(0.30, 0.62, hot) * (0.75 - 0.5 * smoothstep(0.3, 1.0, e.brown()))))
 
 
 static func _thick(b: Tumble.Bit) -> float:
@@ -191,6 +208,9 @@ func tear(b: Tumble.Bit, s: Sear) -> void:
 	var l := t.now.affine_inverse() * b.at.origin
 	crust(l, b.flat * 0.7, clampf(0.35 + s.brown[b.side] * 0.4, 0.0, 1.0))
 	s.brown[b.side] *= 0.25
+	var o := pan.kitchen.thing(b.id)
+	if o is Egg:
+		o.break_yolk()
 	s.shown = -1.0
 
 

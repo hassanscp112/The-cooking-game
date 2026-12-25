@@ -1027,7 +1027,10 @@ func under(p: Vector3, but: Item) -> Dictionary:
 				continue
 			if brews[v.id].amount() > 3.0 and tops.has(v.id) and tops[v.id].visible:
 				return {y = tops[v.id].high, item = v, surface = tops[v.id]}
-			return {y = y + Hollow.of(v).bottom + 0.002, item = v}
+			var floor_ := {y = y + Hollow.of(v).bottom + 0.002, item = v}
+			if v.card.has("pool"):                             # its owner shows what is wet in there
+				floor_.clean = true
+			return floor_
 	var on := kitchen.table_at(Vector2(p.x, p.z))
 	if on.gap(Vector2(p.x, p.z)) == 0.0 and p.y > on.top - 0.03:
 		var coals := embers.high(p) if on.spot == "" else 0.0

@@ -160,7 +160,7 @@ func frame(dt: float) -> void:
 		if d[0].y < under.y:
 			d[0].y = under.y
 			hit.call(d[0], under)
-			if not under.has("surface") and not under.has("hot"):
+			if not under.has("surface") and not under.has("hot") and not under.has("clean"):
 				spill(d[0], d[3], pow(d[2] * 100.0, 3.0) * 4.2 * 2.0)
 		elif d[4] < 3.0:
 			left.append(d)
