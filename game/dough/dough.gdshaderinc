@@ -11,6 +11,12 @@ vec3 dough_skin(vec4 p, float kneaded, float flour, float up) {
 	return mix(c, FLOUR, flour * smoothstep(0.50, 0.72, p.a) * (0.35 + 0.35 * up));
 }
 
+// Under a roof the light comes from everywhere alike, and a round thing looks flat. So the sides of dough, and what of it looks down, are a bit darker.
+// up: how much that place looks to the sky, -1..1
+vec3 rounded(float up) {
+	return mix(vec3(0.47, 0.41, 0.36), vec3(1.0), smoothstep(-0.55, 0.88, up));
+}
+
 // single bits of something, some 5 mm apart: 1 on one of them
 float bits(vec2 at, float many, float seed, float fine) {
 	vec2 g = at * fine + seed;

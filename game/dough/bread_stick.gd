@@ -104,7 +104,7 @@ func _new() -> void:
 	if bare():
 		card.erase("eaten")
 		return
-	var how := {"long_": dough.long, "half_": Vector2.ONE * float(dough.half), "cap": dough.cap, "wound": float(dough.long) + 0.1, "coil": dough.coil, "begins": dough.begins, "turned": dough.turned}
+	var how := {"long_": dough.long, "half_": Vector2.ONE * float(dough.half), "cap": dough.cap, "wound": float(dough.long) + 0.1, "coil": dough.coil, "begins": dough.begins, "rolled": dough.turned}
 	for k: String in how:
 		_mat.set_shader_parameter(k, how[k])
 	_mat.set_shader_parameter("crook", dough.crook)
@@ -128,7 +128,7 @@ func swell() -> float:
 func show_baking() -> void:
 	if bare():
 		return
-	_mat.set_shader_parameter("browns", brown.duplicate())      # a copy: the same array again would count as nothing new
+	_mat.set_shader_parameter("crusts", brown.duplicate())      # a copy: the same array again would count as nothing new
 	_mat.set_shader_parameter("done", done)
 	_mat.set_shader_parameter("swell", swell())
 	_mat.set_shader_parameter("span", span())

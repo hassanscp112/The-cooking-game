@@ -1,6 +1,7 @@
 extends HandJob
 ## A small piece of dough under both flat hands. To and fro and it gets longer, a boat first and then a rope; round and round and it draws
-## together into a ball. Hold still and lean on it, and it is pressed flat. A click takes it.
+## together into a ball. Take a boat by its end and draw outwards, and both ends become points. Hold still and lean on it, and it is pressed flat.
+## A click takes it.
 ## The rope always lies square to the way the hands go.
 
 const MOUSE := 0.55
@@ -11,8 +12,11 @@ const ROUNDS := 0.07             # after such a way it has lost the shape it lay
 const STILL := 0.65              # seconds, then it is pressed flat
 const FLESH := 0.0165            # from the middle of the palm to its skin
 const HALF := 0.036              # a hand is so wide, half
+const KNEADED := 0.85            # a big piece is kneaded until it is this smooth, only then it is rolled
+const TIPS := 0.055              # so far one draws until its ends are points
+const DRAWN := 1.30              # drawing makes it at most so many times as long
 
-enum { WAIT, ROLL, FLAT }
+enum { WAIT, ROLL, FLAT, TIP }
 
 var _it: Item                    # a Dough at first, then a ShapedDough
 var _state := WAIT
@@ -31,7 +35,12 @@ var _high_v := 0.0
 var _told := 0.0
 var _hiss := 0.0
 var _left := Transform3D()
-var _turn := 0.0
+var _tip := 0.0                  # on which end the pointer is: 1 towards its X, -1, or 0
+var _since := 0.0                # seconds since the hands began this
+var _out := 0.0                  # how far they are drawn
+var _out_v := 0.0
+var _out_to := 0.0
+var _was := Vector2.ZERO         # how long and how sharp it was before
 
 
 func _bakery() -> Bakery:
@@ -39,11 +48,11 @@ func _bakery() -> Bakery:
 
 
 func title() -> String:
-	return "roll"
+	return "pull" if _tip != 0.0 and _state != ROLL else "roll"
 
 
 func motion() -> String:
-	return "fro"
+	return "out" if _tip != 0.0 and _state != ROLL else "fro"
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -53,19 +62,30 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if it == null or it.shelved or it.kind == "board":
 		it = _bakery().sticks.under(hit)
 	if it is ShapedDough:
-		return it if it.lies() and it.on == null and it.global_position.y > 0.6 else null
+		_tip = end_of(it, hit.position)
+		return it if it.lies() and it.on == null and it.soft() and it.global_position.y > 0.6 else null
+	_tip = 0.0
 	return it if it is Dough and small(it) else null
+
+
+## 1 or -1 if this place is on an end of it that can be drawn out: it is a boat, neither a ball nor a rope
+static func end_of(s: ShapedDough, at: Vector3) -> float:
+	if s.round_ < 0.8 or s.long < s.ball() * 1.25 or s.long > 0.32 or s.fat() < 0.014 or s.sharp > 0.98:
+		return 0.0
+	var x := (s.global_transform.affine_inverse() * at).x / (s.form.long * 0.5)
+	return signf(x) if absf(x) > 0.62 else 0.0
 
 
 ## a piece that fits under the hands, and is dough enough to be rolled
 static func small(d: Dough) -> bool:
 	var g := d.grams()
-	return d.lies() and not d.taken() and g > ShapedDough.LEAST and g < ShapedDough.MOST and d.kneaded > 0.35 and d.tall > 0.014 and d.runny() < 0.5 and d.bend.is_empty() and d.pull.is_empty() and d.plies < 1.5
+	return d.lies() and not d.taken() and g > ShapedDough.LEAST and (g < ShapedDough.MOST and d.kneaded > 0.35 or g < ShapedDough.LOAF and d.kneaded > KNEADED) and d.tall > 0.014 and d.runny() < 0.5 and d.bend.is_empty() and d.pull.is_empty() and d.plies < 1.5
 
 
 func begin(on: Item, at: Vector3) -> void:
 	_it = on
 	_state = WAIT
+	_since = 1.0
 	_t = 0.0
 	_went = 0.0
 	_at = Vector2(on.global_position.x, on.global_position.z)
@@ -74,6 +94,10 @@ func begin(on: Item, at: Vector3) -> void:
 	_soft_v = Vector2.ZERO
 	_ways = Vector3.ZERO
 	_way = Vector2.ZERO
+	_tip = end_of(on, at) if on is ShapedDough else 0.0
+	_out = 0.0
+	_out_v = 0.0
+	_out_to = 0.0
 	if on is ShapedDough:                                    # the hands know how it lies
 		var x := on.global_basis.x
 		_way = Vector2(-x.z, x.x).normalized() * 0.03
@@ -114,6 +138,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 		h.push = 0.0
 		return h.aim
 	_t += dt
+	_since += dt
 	h.reach_to = null
 	h.squeeze = 0.0
 	h.mood = "press"
@@ -129,7 +154,13 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			_went += by.length()
 			_note(by)
 			h.push = smoothstep(0.10, 0.32, _t)
-			if _went > STARTS:
+			if _went > STARTS and _outwards():
+				_state = TIP
+				_since = 0.0
+				(_it as ShapedDough).work(true)
+				_was = Vector2((_it as ShapedDough).long, (_it as ShapedDough).sharp)
+				Sfx.play("dough_pull", _it.global_position, 0.3)
+			elif _went > STARTS:
 				_start()
 			elif _t > STILL:
 				_press()
@@ -138,7 +169,60 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 			h.push = 1.0
 		FLAT:
 			h.push = 1.0
+		TIP:
+			_draw_out(dt, by3)
+			return _ends(dt)
 	return _palms(dt)
+
+
+## its end was taken, and the hand goes away from its middle
+func _outwards() -> bool:
+	if _tip == 0.0:
+		return false
+	var x := _it.global_basis.x * _tip
+	return (_want - Vector2(_it.global_position.x, _it.global_position.z)).length() > 0.0 and _way.length() > 0.5 and _soft_v.normalized().dot(Vector2(x.x, x.z).normalized()) > 0.75
+
+
+## Both hands draw at its ends: they get thin and pointed, and it gets a little longer. It never goes back by itself
+func _draw_out(dt: float, by: Vector3) -> void:
+	var s := _it as ShapedDough
+	_out_to = clampf(_out_to + by.dot(s.global_basis.x * _tip), _out, TIPS * 1.6)
+	var e := Glide.ease_to(_out, _out_v, _out_to, 0.09, dt)
+	var more := maxf(e.x - _out, 0.0)
+	_out = maxf(e.x, _out)
+	_out_v = maxf(e.y, 0.0)
+	s.sharp = maxf(s.sharp, lerpf(_was.y, 1.0, smoothstep(0.0, TIPS, _out)))
+	s.long = maxf(s.long, minf(_was.x * lerpf(1.0, DRAWN, smoothstep(0.0, TIPS * 1.6, _out)), s.longest()))
+	s.fit()
+	f.hand().push = 1.0
+	_told += dt
+	if _told > 0.1:
+		_told = 0.0
+		_bakery().sticks.say(s)
+	_hiss += more
+	if _hiss > 0.018:
+		_hiss = 0.0
+		Sfx.play("dough_pull", s.global_position, 0.3)
+		Sfx.buzz(5)
+
+
+## each hand has one end between its fingers and its thumb
+func _ends(_dt: float) -> Transform3D:
+	var s := _it as ShapedDough
+	f.hand().mood = "squeeze"
+	var x := s.global_basis.x
+	if x.dot(f.cook.facing().x) < 0.0:
+		x = -x
+	var out: Array[Transform3D] = []
+	for side: float in [1.0, -1.0]:
+		var p := s.global_transform * Vector3(0, s.form.low * s.form.half.y * 2.0, 0) + x * side * (s.form.long * 0.5 - 0.016)
+		var arm := f._arm(p, side)
+		var z := (Vector3(arm.x, 0, arm.z).normalized() + x * side * 0.8).normalized()
+		var y := (Vector3.UP + z * 0.40).normalized()
+		z = (z - y * z.dot(y)).normalized()
+		out.append(Transform3D(Basis(y.cross(z), y, z), p + z * 0.050 + y * lerpf(0.045, 0.020, smoothstep(0.0, 0.15, _t))))
+	_left = out[1]
+	return out[0]
 
 
 ## remembers which way the hands go, and whether round
@@ -163,6 +247,7 @@ func _start() -> void:
 		_at = Vector2(_it.global_position.x, _it.global_position.z)
 	(_it as ShapedDough).work(true)
 	_off = (_soft - _at).limit_length(0.05)
+	_tip = 0.0
 	Sfx.play("knead", _it.global_position, 0.3)
 
 
@@ -197,11 +282,18 @@ func _roll(dt: float, by: Vector2) -> void:
 	s.global_basis = (Basis(Vector3.UP, -turn) * s.global_basis).orthonormalized()
 	s.turned = fposmod(s.turned + by.dot(Vector2(-now.y, now.x)) * 0.5 / maxf(s.fat(), 0.005), TAU * 64.0)
 	s.round_ = minf(1.0, s.round_ + l / ROUNDS * (1.0 - s.round_ * 0.6))
+	s.sat *= exp(-l / 0.05)                                  # it no longer lies flat
+	if straight < 0.5:                                       # and its points go in again
+		s.sharp = lerpf(s.sharp, 0.5, 1.0 - exp(-l / 0.05))
+	if s.slits:                                              # cuts close under the hands
+		s.opened = maxf(0.0, s.opened - l / 0.06)
+		if s.opened == 0.0:
+			_bakery().sticks.score(s, PackedVector4Array())
 	# longer or shorter
 	var tight := 1.0 - 0.75 * s.tense * smoothstep(0.10, 0.22, s.long)       # just kneaded it draws back: let it rest
 	var ball := s.ball()
 	var most := s.longest()
-	var more := l * straight * LONGER * tight * smoothstep(1.02, 0.80, s.long / most)
+	var more := l * straight * LONGER * tight * smoothstep(1.02, 0.80, s.long / most) * clampf(0.060 / ball, 0.5, 1.0)      # there is more of a big one
 	if straight < 0.5:
 		more = -l * (1.0 - straight * 2.0) * SHORTER
 	s.long = clampf(s.long * exp(more), ball, maxf(most, ball))
@@ -261,20 +353,22 @@ func _palms(dt: float) -> Transform3D:
 
 
 func left(_dt: float) -> Variant:
-	if f._t < 0.15 or _it is Dough and _apart < 0.02 and _state != FLAT and _t < 0.2:
+	if f._t < 0.15 or _state == WAIT and _tip != 0.0 or _it is Dough and _apart < 0.02 and _state != FLAT and _t < 0.2:
 		return null
 	var o := f.other()
-	o.mood = "press"
+	o.mood = "press" if _state != TIP else "squeeze"
 	o.push = f.hand().push
 	o.reach_to = null
 	return _left
 
 
+## quick on the dough, but not so quick from its back to its ends
 func pace() -> float:
-	return 0.05
+	return lerpf(0.25, 0.05, smoothstep(0.05, 0.35, _since))
 
 
 func end(moved: float, seconds: float) -> void:
+	_state = WAIT
 	f.hand().push = 0.0
 	f.hand().mood = "rest"
 	if not is_instance_valid(_it):

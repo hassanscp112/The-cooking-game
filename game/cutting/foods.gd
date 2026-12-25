@@ -36,6 +36,7 @@ class_name Foods
 ## stain     the colour it leaves on the board
 ## leaf      from here on along the spine a cut shows the green of its stalk; dots: how wide its picture of the inside is
 ## paint     its picture, if it isn't assets/food/KIND.png
+## grows     its script, if each of them has another shape, like a loaf: standard() there gives one that stands for all
 
 static var ALL := {
 	carrot = {axis = 2, hard = 0.010, skins = 0, snap = 0.34, glide = 0.8, saw = false, opens = 0.10, falls = 1.0, out = Color(0.95, 0.55, 0.18), juice = 0.30, density = 1020.0, spray = 0.10, wet = Color(0.98, 0.62, 0.25), sound = "carrot", leaf = 0.0845, dots = 96.0},
@@ -65,6 +66,8 @@ static func has(kind: String) -> bool:
 
 ## the whole food as it grew. Never change it: every copy starts from the same one
 static func whole(kind: String) -> Lump:
+	if not _whole.has(kind) and ALL[kind].has("grows"):
+		_whole[kind] = load(ALL[kind].grows).standard()
 	if not _whole.has(kind):
 		var c: Dictionary = Cards.all[kind]
 		var m := Paint.part(c.get("file", Cards.FOOD), c.model)
