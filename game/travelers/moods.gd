@@ -16,7 +16,7 @@ static func _still(t: Traveler) -> void:
 
 ## the first bite, and why. False: something else has begun meanwhile
 static func react(t: Traveler, what: String, run: int) -> bool:
-	var stands := t.sitting == 0.0
+	var stands := not t.is_down()
 	match what:
 		"delighted":
 			t.shrug = Vector2(0.05, 0.05)

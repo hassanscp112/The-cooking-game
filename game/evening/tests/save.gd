@@ -6,7 +6,7 @@ extends "res://evening/tests/cart.gd"
 func tests() -> Array[Callable]:
 	super()
 	Saved.dir = "user://test_%d/" % OS.get_process_id()
-	return [_nothing_yet, _go_on, _another_version, _a_broken_file, _a_new_cart, _on_a_friends_table, _clean_up]
+	return [_nothing_yet, _go_on, _another_version, _a_broken_file, _a_new_cart, _the_old_one_again, _on_a_friends_table, _clean_up]
 
 
 func start_again() -> void:
@@ -35,9 +35,10 @@ func _go_on() -> void:
 	e._due_for = [4, 1]                                      # nobody else comes in between
 	e._due = PackedFloat32Array()
 	e.coins = 128
-	e.last = "soup:pot:beef"
+	e.pages = [{key = "soup:pot:beef", name = "Old Coat", dish = {what = "soup"}, by = "door", day = 2}]
+	e.last = {what = "soup", kinds = {water = 0.8, beef = 0.2}}
 	var n := await come("sleeper", {say = "Soft, please.", want = {heat = Worth.WARM}})
-	await until(func() -> bool: return e.papers.has(n), 60.0)
+	await until(func() -> bool: return e._seen[n].slip and g.who[n].state == "waiting", 60.0)
 	e.purse.lay(9990, Vector3(0.3, 1.0, 0.47), 6)
 	var pot := thing("pot")
 	l.brews[pot.id].add({carrot = 700.0, onion = 300.0}, 70.0)
@@ -62,6 +63,7 @@ func _go_on() -> void:
 	await wait(1.0)
 	await start_again()
 	check("the coins are back", e.coins == 128 and e.purse.shown == 128, [e.coins, e.purse.shown])
+	check("the notebook", e.pages.size() == 1 and e.pages[0].name == "Old Coat", e.pages)
 	check("the day and the hour", Day.number == 4 and absf(Day.hour - 17.0) < 0.5, [Day.number, Day.hour])
 	check("the soup in the pot", absf(l.brews[thing("pot").id].parts.get("carrot", 0.0) - soup_was.carrot) < 20.0, [l.brews[thing("pot").id].parts, soup_was])
 	check("the knife where it lay", thing("knife").global_position.distance_to(Vector3(0.9, 1.02, -0.2)) < 0.2, thing("knife").global_position)
@@ -70,7 +72,8 @@ func _go_on() -> void:
 	check("with its slip", e.papers.has(m) and e.slips[m].say == "Soft, please.", e.slips)
 	check("the coins on the counter", e.purse.heaps.get(9990, [0, 0])[1] == 6, e.purse.heaps)
 	check("what was in the hand is back in its place", f.hand().held == null and k.items.all(func(i: Item) -> bool: return i.holders.is_empty()))
-	check("what the door had", e.last == "soup:pot:beef")
+	check("what the door had", e.last == {what = "soup", kinds = {water = 0.8, beef = 0.2}})
+	check("and what is on the slip still counts", e.slips[m].want == {heat = Worth.WARM}, e.slips[m])
 	var x: float = Evening.SPOTS[e.slips[m].spot]
 	var b := bowl_at(2, x, 0.40)
 	soup(b)
@@ -115,7 +118,22 @@ func _a_new_cart() -> void:
 	Saved.start_new()
 	check("the old one is laid aside", not Saved.there() and DirAccess.get_files_at(Saved.dir + Saved.ASIDE).size() >= 1, DirAccess.get_files_at(Saved.dir + Saved.ASIDE))
 	await start_again()
-	check("a new one begins at nothing", e.coins == 0 and Day.number == 1 and absf(Day.hour - Day.FIRST) < 0.1 and e.last == "", [e.coins, Day.number, Day.hour])
+	var old := Saved.old()
+	check("and can be found there", old.size() >= 1 and old[0].coins == 50, old)
+	check("a new one begins at nothing", e.coins == 0 and e.pages.is_empty() and Day.number == 1 and absf(Day.hour - Day.FIRST) < 0.1 and e.last.is_empty(), [e.coins, Day.number, Day.hour])
+
+
+func _the_old_one_again() -> void:
+	e.coins = 11
+	e.open = true
+	main.to_front()
+	await wait(0.2)
+	var before := Saved.old().size()
+	check("the old one comes back", Saved.take_back(Saved.old()[0].file) and Saved.about().coins == 50, Saved.about())
+	check("and today's is laid aside instead", Saved.old().size() == before and Saved.old()[0].coins == 11, Saved.old())
+	check("nothing happens with a file that isn't there", not Saved.take_back("nope.save") and Saved.about().coins == 50)
+	await start_again()
+	check("it goes on", e.coins == 50 and Day.number == 1, [e.coins, Day.number])
 
 
 ## who only helps never writes over their own cart

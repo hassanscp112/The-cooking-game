@@ -1,5 +1,6 @@
 extends Node
 ## One of the players in the check two.sh: OUT_FILE host | orders | friend SECONDS_LATER
+## fish: the host, three of them share a grilled carp (only where game/seafood/ is)
 ## orders: the host as well, but they lay down slips and pay, and are of the kinds that do something of their own
 ## Everyone writes down where the travelers are, what they do and which face they show, four times a second.
 
@@ -30,7 +31,17 @@ func _ready() -> void:
 	if "orders" in a:                                        # the real game has it on for everybody, see main.gd
 		main.kitchen.get_node("Evening").on = true
 		_kinds = ["door", "lantern", "sleeper"]
-	if a[1] in ["host", "orders"]:
+	if a[1] == "fish":
+		main.start()
+		(load("res://travelers/tests/things.gd") as GDScript).grilled(main.kitchen)      # before anybody is there: only the host makes it
+		while main.kitchen.cooks.size() < 2:
+			await get_tree().process_frame
+		for i in 3:
+			_call()
+		while g.who:
+			await get_tree().process_frame
+		await get_tree().create_timer(3.0).timeout
+	elif a[1] in ["host", "orders"]:
 		main.start()
 		while main.kitchen.cooks.size() < 2:
 			await get_tree().process_frame
@@ -108,6 +119,8 @@ func _process(_dt: float) -> void:
 			heaps += e.purse.heaps[h][1]
 		book.store_line("%d coins - 0 0 0 %d 0 -" % [now, heaps + e.coins])
 	for it in main.kitchen.items:
+		if it.kind == "carp_open":
+			book.store_line("%d fish%d - %.3f %.3f %.3f %.3f 0 -" % [now, it.id, it.global_position.x, it.global_position.y, it.global_position.z, it.left()])
 		if it.kind == "loaf_1":
 			book.store_line("%d loaf%d - %.3f %.3f %.3f %.3f 0 -" % [now, it.id, it.global_position.x, it.global_position.y, it.global_position.z, 1.0 - Ware.eaten(it)])
 		if it.kind == "bowl":
