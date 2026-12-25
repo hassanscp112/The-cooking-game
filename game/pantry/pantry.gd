@@ -1,6 +1,6 @@
 class_name Pantry
 extends Node3D
-## What never runs out: four crates on the free end of the cart, full of carrots, onions, mushrooms and beef.
+## What never runs out: crates full of carrots, onions, mushrooms, beef and whatever the other pieces of the kitchen bring.
 ## Most of what you see in a crate is only a heap for the eye. What lies on top is real: take it, and the next one comes up out of the heap.
 ## Put a whole one back and it is part of the heap again.
 ##
@@ -11,7 +11,10 @@ const HALF := Vector3(0.165, 0.055, 0.137)   # half the outside of a crate
 const RISES := 0.45                          # seconds until the next one lies on top
 const SOON := 0.35                           # and so long after the last one was taken it sets off
 
-## kind, where the crate stands (x, z, degrees), and where the real ones lie on the heap: x, y, z, turned by x, y, z degrees
+## Kind, where the crate stands (x, z, degrees), and where the real ones lie on the heap: x, y, z, turned by x, y, z degrees.
+## More crates come out of the part.gd of any other folder, see plugs.gd:
+##   var crates := {potato = {at = Vector3(3.0, -0.35, 4), floor = 1.0, places = [[...], ...], heap = {many = [...], turn = 8.0, tip = 3.0}}}
+## `floor`: how high it stands, the counter if there is nothing
 const CRATES := [
 	["carrot", Vector3(1.02, -0.46, 4), [[-0.035, 0.108, -0.010, 0, 14, 0], [0.050, 0.110, 0.006, 0, 172, 0]]],
 	["onion", Vector3(1.385, -0.44, -5), [[-0.046, 0.098, -0.012, 14, 30, 8], [0.058, 0.100, 0.016, -10, 160, -12]]],
@@ -54,24 +57,34 @@ class Crate:
 		return absf(q.x) < HALF.x and absf(q.z) < HALF.z and q.y > 0.0 and q.y < 0.24
 
 
+## every crate there is: [kind, place, what lies on top, heap, floor]
+static func lines() -> Array:
+	var out := CRATES.map(func(c: Array) -> Array: return c + [HEAPS[c[0]], Kitchen.TOP])
+	var more := Plugs.lines("crates")
+	for kind: String in more:
+		var c: Dictionary = more[kind]
+		out.append([kind, c.at, c.places, c.heap, c.get("floor", Kitchen.TOP)])
+	return out
+
+
 func _ready() -> void:
 	var wood := Paint.mat("res://assets/scans/wood.png", 0.0, Color(1.25, 1.02, 0.80))
 	var box := _build()
-	for c: Array in CRATES:
+	for c: Array in lines():
 		var b := Crate.new()
 		b.name = "Crate_" + str(c[0])
 		b.kitchen = kitchen
 		b.kind = c[0]
 		b.collision_layer = 1
 		b.collision_mask = 0
-		b.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(c[1].z)), Vector3(c[1].x, Kitchen.TOP, c[1].y))
+		b.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(c[1].z)), Vector3(c[1].x, c[4], c[1].y))
 		add_child(b)
 		var m := MeshInstance3D.new()
 		m.mesh = box
 		m.material_override = wood
 		b.add_child(m)
 		_solid(b)
-		b.add_child(_heap(c[0]))
+		b.add_child(_heap(c[0], c[3]))
 		for p: Array in c[2]:
 			b.places.append(b.transform * Transform3D(Basis.from_euler(Vector3(p[3], p[4], p[5]) * PI / 180.0), Vector3(p[0], p[1], p[2])))
 			b.ids.append(-1)
@@ -104,7 +117,7 @@ func _physics_process(dt: float) -> void:
 			if c.gone[i] > SOON:
 				c.gone[i] = 0.0
 				_say_stock.rpc(n, i, _number()) if _friends() else _say_stock(n, i, _number())
-		if Engine.get_physics_frames() % 20 == n * 5:
+		if Engine.get_physics_frames() % maxi(20, crates.size()) == n:
 			_take_back(c)
 
 
@@ -148,16 +161,20 @@ func _put(n: int, i: int, id: int, rises: bool) -> void:
 
 # ------------------------------------------------------------ friends who come later, and starting over
 
-func pack() -> Array:
-	return crates.map(func(c: Crate) -> Array: return c.ids.duplicate())
+func pack() -> Dictionary:
+	var out := {}
+	for c in crates:
+		out[c.kind] = c.ids.duplicate()
+	return out
 
 
-func unpack(w: Array) -> void:
-	for n in mini(w.size(), crates.size()):
-		for i in mini(w[n].size(), crates[n].ids.size()):
-			crates[n].ids[i] = int(w[n][i])
-			var it := kitchen.thing(int(w[n][i]))
-			if it and it.global_position.distance_to(crates[n].places[i].origin) < 0.02 and it.holders.is_empty():
+func unpack(w: Dictionary) -> void:
+	for c in crates:
+		var ids: Array = w.get(c.kind, [])
+		for i in mini(ids.size(), c.ids.size()):
+			c.ids[i] = int(ids[i])
+			var it := kitchen.thing(int(ids[i]))
+			if it and it.global_position.distance_to(c.places[i].origin) < 0.02 and it.holders.is_empty():
 				it.shelve(true)
 
 
@@ -170,10 +187,9 @@ func tidy() -> void:
 
 # ------------------------------------------------------------ how it looks
 
-func _heap(kind: String) -> Node3D:
+func _heap(kind: String, h: Dictionary) -> Node3D:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(kind)
-	var h: Dictionary = HEAPS[kind]
 	var all: Array[Transform3D] = []
 	var skin := Foods.whole(kind).to_mesh(Vector3.ZERO)
 	var mid := skin.get_aabb().get_center() * Vector3(1, 0, 1)                  # a carrot's zero is not its middle
