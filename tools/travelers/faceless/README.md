@@ -1,7 +1,7 @@
 # Travelers without a hood
 
 Customers whose face is hidden by something else. Nobody ever has a face: black behind the opening, white pixel lines for what they think of the food.
-Second version, still waiting for Hassan's word on the look.
+Hassan, 2026-12-25: "i like them all". They keep their looks; what changes is only what gets broken or looks wrong in new light.
 
 ## Not in this game (Hassan's rule)
 "no magic or crusader or any cross". It counts for accidents too, so look at a figure from every side, close up and at the size of the game:
@@ -30,9 +30,10 @@ Second version, still waiting for Hassan's word on the look.
 ## How it is made
 - `smith.py` shells with real openings, ropes, paints for iron, mail, straw, felt, wood; `SLIM` is an ordinary grown-up, `measure()` brings a figure to its own size.
 - `dress.py` gown, sleeves, legs, boots, mittens, gauntlet cuffs, belts. A leg under a long gown begins below the knee (`high` above 1), or it looks out when its wearer sits.
-- `base.py` is a copy of `../traveler.py` for any list of parts. The hooded figures' `../tailor.py` came later and has falling cloth; move over to it when these five are approved.
+- `faces.py`: a new face in `../faces.py` needs its row here too, for the knight; it stops if one is missing.
+- `base.py` is a copy of the first traveler's script (now in the archive) for any list of parts. The hooded figures' `../tailor.py` came later and has falling cloth; it is only worth moving over when one of these needs new cloth.
 - `scans/` small tiles from CC0 photo scans, see SOURCES.md there.
-- Bones: `helm` on the knight goes up for drinking, the dark under it stays. `visor` on the squire is drawn open; 0 is open, about -1.3 is shut (`shut squire` in `lineup.gd`). What moves gets `loose = True`, or it leaves its painted shadow behind. `tip` carries the upper four hats and the squire's feather.
+- Bones: `helm` on the knight goes up for drinking, the dark under it stays. `visor` on the squire is drawn open; 0 is open, about -1.3 is shut (`shut squire` in `lineup.gd`). What moves gets `loose = True`, or it leaves its painted shadow behind. Arms and body don't shade each other in the picture either (`apart`, set by `finish()`), or daylight finds black patches where an arm used to hang. `tip` carries the upper four hats and the squire's feather.
 
 ## Open
 - Ideas, not built: steam from the breathing holes when the soup is too hot, the snail draws in its horns at bad food, the pile of hats sways, bees that fly.

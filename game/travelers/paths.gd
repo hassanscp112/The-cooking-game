@@ -7,11 +7,12 @@ const FROM := Vector2(-5.0, 0.9)                 # the piece of the camp that ha
 const TO := Vector2(5.0, 11.4)
 const ROOM := 0.27                               # from its middle to anything
 const POT := 1.32                                # the legs over the fire stand in here
-const FAR := 19.0                                # so far down the road the mist has it
+const BEYOND := 7.0                              # they come from so far behind the gate, and go as far
 
 static var _grid: AStarGrid2D
 static var _circles: Array[Vector3] = []         # x, z, radius
 static var _bars := []                           # [from, to, radius]
+static var _more: Array[Vector3] = []            # from the kitchen
 
 
 ## the seats as a traveler needs them: at (where its feet are when it sits), stand (before the log), face, high (above its feet)
@@ -30,15 +31,15 @@ static func height(p: Vector3) -> float:
 	return Clearing.high(Vector2(p.x, p.z))
 
 
-## out of the mist, down the road and up to the camp; and on along the road, the other way
+## in through the East gate, down the road and up to the camp; and on along the road, out through the West gate
 static func way_in() -> Array:
-	return _road(1.0) + _path_in()
+	return _road("East") + _path_in()
 
 
 static func way_out() -> Array:
 	var in_ := _path_in()
 	in_.reverse()
-	var road := _road(-1.0)
+	var road := _road("West")
 	road.reverse()
 	return in_ + road
 
@@ -50,21 +51,45 @@ static func _path_in() -> Array:
 	return [out[0], out[out.size() / 2], out[-1]]
 
 
-## one end of the road, from far away to where the path into the camp leaves it. It walks on the camp's side of the middle
-static func _road(end: float) -> Array:
+## one end of the road, from behind its gate to where the path into the camp leaves it. It walks on the camp's side of the middle
+static func _road(gate: String) -> Array:
 	var c := Clearing.camp()
+	var there: Array = c.gates.filter(func(d: Dictionary) -> bool: return d.name == gate)[0].at
 	var turn := Vector2(c.path_in[0][0], c.path_in[0][2])
+	var at := _near(c.road, turn)
+	var to := _near(c.road, Vector2(there[0], there[2]))
+	var step := signi(to - at)
 	var out := []
-	var last := Vector2.INF
-	var list: Array = c.road.duplicate()
-	list.sort_custom(func(p: Array, q: Array) -> bool: return p[0] * end > q[0] * end)
-	for v: Array in list:
-		var p := Vector2(v[0], v[1])
-		var d := p.distance_to(turn)
-		if d < FAR and d > 2.2 and (p.x - turn.x) * end > 0.0 and p.distance_to(last) > 1.9:
+	var last := turn
+	var more := BEYOND
+	var i := at
+	while i >= 0 and i < c.road.size() and more > 0.0:
+		var p := Vector2(c.road[i][0], c.road[i][1])
+		if (i - to) * step > 0:
+			more -= p.distance_to(Vector2(c.road[i - step][0], c.road[i - step][1]))
+		if p.distance_to(last) > 2.0:
 			out.append(Vector3(p.x, 0, p.y - 0.35))
 			last = p
+		i += step
+	out.reverse()
 	return out
+
+
+static func _near(line: Array, p: Vector2) -> int:
+	var best := 0
+	for i in line.size():
+		if p.distance_squared_to(Vector2(line[i][0], line[i][1])) < p.distance_squared_to(Vector2(line[best][0], line[best][1])):
+			best = i
+	return best
+
+
+## what the kitchen puts in the way (x, z, radius), when a new station is there
+static func avoid(blocks: Array[Vector3]) -> void:
+	if blocks != _more:
+		_more = blocks.duplicate()
+		_circles.clear()
+		_bars.clear()
+		_grid = null
 
 
 static func open(p: Vector2, room := ROOM) -> bool:
@@ -87,6 +112,10 @@ static func _read() -> void:
 	for r: Array in c.circles:
 		if all.has_point(Vector2(r[0], r[1])):
 			_circles.append(Vector3(r[0], r[1], r[2]))
+	_circles.append(Vector3(c.embers[0], c.embers[2], 0.30))
+	for r in _more:                                          # the ring round the fire already keeps it off what stands in there
+		if all.has_point(Vector2(r.x, r.y)) and Vector2(r.x, r.y).distance_to(Vector2(c.fire[0], c.fire[2])) > POT:
+			_circles.append(r)
 	for b: Dictionary in c.bars:
 		var x := Vector2(b.a[0], b.a[2])
 		var y := Vector2(b.b[0], b.b[2])
@@ -148,6 +177,17 @@ static func way(from: Vector3, to: Vector3) -> Array:
 		out.append(Vector3(here.x, 0, here.y))
 		i = far + 1
 	return out
+
+
+## where to stand `far` from something, on the side one comes from if that is free
+static func beside(p: Vector3, far: float, from: Vector3) -> Vector3:
+	var a := atan2(from.x - p.x, from.z - p.z)
+	for i in 16:
+		var q := p + Vector3(sin(a), 0, cos(a)) * far
+		if open(Vector2(q.x, q.z)):
+			return q
+		a += PI / 8.0 * (i + 1) * (1 if i % 2 else -1)
+	return p + Vector3(sin(a), 0, cos(a)) * far
 
 
 static func _clear(a: Vector2, b: Vector2) -> bool:

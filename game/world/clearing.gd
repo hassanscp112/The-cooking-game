@@ -317,7 +317,10 @@ func _forest() -> void:
 		one.mesh = mesh
 		one.name = kind
 		if kind == "Pond":
-			one.material_override = water.material_override
+			one.material_override = water.pond
+			if not plain:
+				for m: MeshInstance3D in water.mist(night, mesh):
+					_still(m)
 		elif leafy:
 			one.material_override = leafy
 		elif first == "Ground":
@@ -337,6 +340,14 @@ func _forest() -> void:
 			_seen_from(one, 0.0, MIST + mesh.get_aabb().size.length() * 0.3)
 		if first == "Gate":
 			_gate(one)
+		if kind == "Jetty":
+			var dry := MeshInstance3D.new()
+			dry.mesh = Mirror.above(mesh, camp().pond.level)
+			dry.material_override = one.material_override
+			_still(dry)
+			dry.layers = Mirror.LAYER
+		elif _by_the_pond(kind, mesh):
+			Mirror.shows(one)
 	for key: Vector2i in low:
 		var one := MeshInstance3D.new()
 		one.mesh = (low[key] as SurfaceTool).commit()
@@ -345,6 +356,7 @@ func _forest() -> void:
 		_seen_from(one, 0.0, 29.0)
 	place.free()
 	_trees(shapes, bark, pale, green["Leaves"])
+	_trees_in_the_pond(shapes, bark, green["Leaves"])
 	for g: Dictionary in camp().gates:
 		for l: Array in g.lamps:
 			_lamp(shapes, _v(l), g.lamps.find(l))
@@ -409,6 +421,8 @@ var _far := MIST
 
 
 func _process(_dt: float) -> void:
+	if water:
+		water.clear_up(float(night.now.get("mist", 0.0)))
 	var far := minf(ceilf(float(night.now.get("far", MIST))), MIST)
 	if far == _far:
 		return
@@ -417,11 +431,16 @@ func _process(_dt: float) -> void:
 		n.visibility_range_end = far + float(n.get_meta("past"))
 
 
-## trees: [shape, x, y, z, turn, size, 1 if it is one of the camp's own, which stay fine for as long as one can see them from there]
+static func _stands(t: Array) -> Transform3D:
+	var lean: float = t[7] if t.size() > 7 else 0.0
+	return Transform3D(Basis(Vector3.RIGHT, lean) * Basis(Vector3.UP, t[4]).scaled(Vector3.ONE * float(t[5])), Vector3(t[1], t[2] - 0.5 * sin(lean), t[3]))
+
+
+## trees: [shape, x, y, z, turn, size, 1 if it is one of the camp's own, which stay fine for as long as one can see them from there, how far it leans]
 func _trees(shapes: Dictionary, bark: Material, pale: Material, leaves: Material) -> void:
 	var cells := {}
 	for t: Array in camp().trees:
-		var at := Transform3D(Basis(Vector3.UP, t[4]).scaled(Vector3.ONE * float(t[5])), Vector3(t[1], t[2], t[3]))
+		var at := _stands(t)
 		var key := [floori(t[1] / CELL), floori(t[3] / CELL), int(t[0]), int(t[6])]
 		if not cells.has(key):
 			cells[key] = []
@@ -437,6 +456,34 @@ func _trees(shapes: Dictionary, bark: Material, pale: Material, leaves: Material
 			_crowd(shapes["Tree_" + name_], pale if key[3] == 2 else bark, cells[key], s[1], s[2])
 			if not plain:
 				_crowd(shapes["Leaves_" + name_], leaves, cells[key], s[1], s[2])
+
+
+## which pieces of the land one can see upside down in the pond
+func _by_the_pond(kind: String, mesh: Mesh) -> bool:
+	if not kind.get_slice("_", 0) in ["Ground", "Cliff", "Reeds"]:
+		return false
+	var box := mesh.get_aabb()
+	var land := Rect2(box.position.x, box.position.z, box.size.x, box.size.z).grow(1.5)
+	return (camp().pond.outline as Array).any(func(p: Array) -> bool: return land.has_point(Vector2(p[0], p[1])))
+
+
+## the trees one sees in the pond: those on its shore once more, in their plainest shape and only for the mirror
+func _trees_in_the_pond(shapes: Dictionary, bark: Material, leaves: Material) -> void:
+	var rim: Array = camp().pond.outline
+	var parts := {}
+	for t: Array in camp().trees:
+		if not rim.any(func(p: Array) -> bool: return Vector2(t[1] - p[0], t[3] - p[1]).length() < 12.0):
+			continue
+		var key := [clampi(int(t[0]), 0, 2), floori(t[1] / 24.0), floori(t[3] / 24.0)]
+		if not parts.has(key):
+			parts[key] = []
+		parts[key].append(_stands(t))
+	for key: Array in parts:
+		for part: String in ["Tree_Far_", "Leaves_Far_"]:
+			if plain and part[0] == "L":
+				continue
+			_crowd(shapes[part + str(key[0])], bark if part[0] == "T" else leaves, parts[key], 0.0, 0.0)
+			get_child(-1).layers = Mirror.LAYER
 
 
 ## things that never move: the fire lights them in their own shader, its lamp is only for hands, food and guests
