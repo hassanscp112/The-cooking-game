@@ -92,6 +92,14 @@ KIT = dict(boil='ur2c_boil', pour='ur2c_pour', splash='ur2c_splash', ladle_0='ur
 
 # sounds that belong to one part of the game and live in its folder: the same tables again
 PART = {
+    'evening': dict(
+        PLACES={
+            'coin': ('pieces_roll/275218', [(3.793, 4.02), (6.233, 6.46), (1.435, 1.66)], -28, dict(low=300, start=.002)),
+            'coins': ('pieces_roll/184372', [(.74, 1.38), (1.02, 1.62), (1.70, 2.36)], -27, dict(low=200, start=.03)),
+            'lamp': ('lantern/516740', [(4.265, 4.58), (15.15, 15.55), (17.00, 17.75)], -29, dict(low=150, start=.004)),
+            'thud': ('sack_drop/213912', [(.315, .62), (4.86, 5.14), (7.87, 8.20)], -23, dict(start=.004)),
+            'rope': ('rope_leather/145786', [(2.42, 3.12), (5.82, 6.55), (7.50, 8.10)], -30, dict(low=120, start=.03)),
+        }),
     'dough': dict(
         PIECES={
             'knead': ('dough_knead/612769', 5, .55, -29, dict(low=90, high=5000)),

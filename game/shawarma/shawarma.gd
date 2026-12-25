@@ -21,7 +21,7 @@ const STUMPS := [["Spit", Vector3(1.02, 0, 0.66), 0.4], ["Spit", Vector3(1.47, 0
 var kitchen: Kitchen
 var here := true
 var seats: Array[Seat] = []
-var _bundles := {}                       # number of a flatbread -> Bundle: the meat in it
+var _bundles := {}                       # number of a flatbread -> MeatBundle: the meat in it
 const FAT := Color(0.55, 0.28, 0.10)      # what runs out of it into the bread
 var _t := 0.0
 var _clock := 0
@@ -661,12 +661,12 @@ func _join(to: Shavings, b: PackedByteArray) -> void:
 # ------------------------------------------------------------ into a bread
 
 func room_in(b: Flatbread, grams: float) -> bool:
-	return b.roll.w < 0.9 and b.eaten <= 0.0 and Bundle.grams_in(b) + grams <= Bundle.MOST
+	return b.roll.w < 0.9 and b.eaten <= 0.0 and MeatBundle.grams_in(b) + grams <= MeatBundle.MOST
 
 
 ## how high the meat lies in it
 func high_in(b: Flatbread) -> float:
-	return (_bundles[b.id] as Bundle).high() if _bundles.has(b.id) and is_instance_valid(_bundles[b.id]) else 0.0
+	return (_bundles[b.id] as MeatBundle).high() if _bundles.has(b.id) and is_instance_valid(_bundles[b.id]) else 0.0
 
 
 ## a handful goes into a bread. The one who does it says so, the bread tells everybody
@@ -675,7 +675,7 @@ func fill(from: Shavings, b: Flatbread) -> void:
 		return
 	var was := high_in(b)
 	from.skin.visible = false
-	b.put_in({place = Vector3(0, was, 0), length = Bundle.HALF.x * 2.0, width = Bundle.HALF.y * 2.0, thick = snappedf(Bundle.thick(from.grams()), 0.001),
+	b.put_in({place = Vector3(0, was, 0), length = MeatBundle.HALF.x * 2.0, width = MeatBundle.HALF.y * 2.0, thick = snappedf(MeatBundle.thick(from.grams()), 0.001),
 			turn = 0.0, grams = snappedf(from.grams(), 0.1), bites = from.bites(_now()), own = from.pack(), by = "shawarma", what = "shawarma"})
 	kitchen.vanish(from)
 
@@ -689,11 +689,11 @@ func _new_thing(n: Node) -> void:
 
 ## something lies in this bread now, or it was emptied. For everybody
 func _in_bread(b: Flatbread) -> void:
-	var one: Bundle = _bundles[b.id] if _bundles.has(b.id) and is_instance_valid(_bundles[b.id]) else null
+	var one: MeatBundle = _bundles[b.id] if _bundles.has(b.id) and is_instance_valid(_bundles[b.id]) else null
 	if one == null:
-		if Bundle.grams_in(b) <= 0.0:
+		if MeatBundle.grams_in(b) <= 0.0:
 			return
-		one = Bundle.new(b)
+		one = MeatBundle.new(b)
 		b.skin.add_child(one)
 		_bundles[b.id] = one
 	var had := one.pile.strips.size()

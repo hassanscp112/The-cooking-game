@@ -17,7 +17,9 @@ func title() -> String:
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held == null or held.kind != "charcoal":
 		return null
-	_m = f.cook.kitchen.get_node("Manqal")
+	_m = f.cook.kitchen.get_node_or_null("Manqal")            # a cart that only has soup so far has none
+	if _m == null:
+		return null
 	return held if _m.spot(hit) != Vector3.INF else null
 
 

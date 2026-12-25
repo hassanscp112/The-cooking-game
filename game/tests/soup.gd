@@ -55,7 +55,7 @@ func all_pieces() -> int:
 func _hollows() -> void:
 	for v in l._vessels:
 		var h := Hollow.of(v)
-		check("%s: a sensible size" % v.kind, h.room > (100.0 if v.kind == "glass" else 150.0) and h.room < (30000.0 if v.kind == "cauldron" else 14000.0), h.room)
+		check("%s: a sensible size" % v.kind, h.room > (100.0 if v.kind == "glass" else 150.0) and h.room < {cauldron = 30000.0, bigpot = 45000.0}.get(v.kind, 14000.0), h.room)
 		check("%s: upright it keeps all" % v.kind, h.keeps(0.0) > h.room * 0.99, h.keeps(0.0))
 		var last := h.room + 1.0
 		for i in 13:
@@ -435,7 +435,8 @@ func _own_pieces() -> void:
 	check("where they lie in the soup", there.all(func(i: int) -> bool: return k.thing(i).global_position.distance_to(bowl.global_position) < 0.11), there.map(func(i: int) -> Vector3: return k.thing(i).global_position - bowl.global_position))
 	check("whoever eats it tastes carrot", l.taste(bowl).pieces.get("carrot", 0) == up.size() and l.taste(bowl).parts.has("carrot"), l.taste(bowl))
 	k.release(k.flat.hand())
-	OnTable.ladle(k)                                         # out of the way: let go of here it may fall across the bowl
+	ladle.global_transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2), Vector3(0.8, Kitchen.TOP + 0.08, 0.1))      # out of the way: let go of here it may fall across the bowl
+	ladle.reset_physics_interpolation()
 	await wait(0.4)
 	# carried, the pieces go along
 	await pick(bowl, Vector3(0, 0.04, 0))
