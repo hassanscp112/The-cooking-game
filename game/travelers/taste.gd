@@ -21,11 +21,11 @@ static func face_for(dish: Dictionary) -> String:
 	var things := 0
 	for share: float in (dish.get("parts", {}) as Dictionary).values():
 		things += int(share > 0.05)
-	if things < 2 or dish.get("heat", 0.5) < COLD:
+	if things < 2 and not dish.get("alone", false) or dish.get("heat", 0.5) < COLD:
 		return "unsure"
 	return "delighted"
 
 
-## does it finish the bowl?
-static func eats_up(face: String) -> bool:
-	return face != "disgusted"
+## what it does with the rest: spits, half, all or bounce, as in game/evening/
+static func eats(face: String) -> String:
+	return {delighted = "bounce", disgusted = "spits"}.get(face, "all")

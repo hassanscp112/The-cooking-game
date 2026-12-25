@@ -17,12 +17,12 @@ var _shown := Vector2.ZERO
 func _init(first: Item, but: Item, cook: Cook) -> void:
 	on = first
 	_all = [first]
-	if Hollow.of(first) == null or Hollow.of(first).brim.x > ROUND:
+	if Hollow.of(first) == null or Hollow.of(first).brim.x > ROUND or first.holders:      # in a hand it is alone
 		return
 	var i := 0
 	while i < _all.size():
 		for o in cook.kitchen.items:
-			if not o in _all and o != but and o.kind == first.kind and o.is_vessel() and o.global_position.distance_to(_all[i].global_position) < NEXT:
+			if not o in _all and o != but and o.kind == first.kind and o.is_vessel() and o.holders.is_empty() and o.global_position.distance_to(_all[i].global_position) < NEXT:
 				_all.append(o)
 		i += 1
 	if _all.size() < 2:

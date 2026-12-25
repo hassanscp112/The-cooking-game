@@ -11,11 +11,16 @@ var out := ""
 
 
 var _trace: FileAccess
+var _film := false
+var _frames := 0
 var _mark := "-"
 
 
 func _process(dt: float) -> void:
 	_report()
+	if _film:
+		get_viewport().get_texture().get_image().save_jpg(out.path_join("f%05d.jpg" % _frames), 0.92)
+		_frames += 1
 	if _trace == null or main.kitchen.my_cook() == null:
 		return
 	var c := main.kitchen.my_cook()
@@ -201,6 +206,12 @@ func _do(c: String) -> void:
 				await get_tree().process_frame
 				t += get_process_delta_time()
 				_finger(k, from.lerp(to, minf(1.0, t / float(w[4]))), 0)
+		"swap":                                             # the other hand leads
+			f.swap = true
+			await get_tree().process_frame
+		"hands":                                            # what is in the right and the left one, who leads, and what pressing would do
+			print("HANDS right %s left %s leads %s job %s over %s" % (main.kitchen.my_cook().hands.map(func(h: Hand) -> String: return h.held.kind if h.held else "-")
+				+ [["right", "left"][f.lead], f.job, f.over.kind if f.over else "-"]))
 		"lift_finger":
 			_finger(int(w[1]), _fingers[int(w[1])], -1)
 		"fov":
@@ -219,11 +230,31 @@ func _do(c: String) -> void:
 		"friend":                                           # friend [S]: look at the other cook
 			var o: Cook = main.kitchen.cooks.values().filter(func(x: Cook) -> bool: return not x.local)[0]
 			await _look(func() -> Vector3: return o.head + Vector3.DOWN * 0.3, float(w[1]) if w.size() > 1 else 0.3)
+		"horse":                                            # horse mouth|back [S]: look at it there; horse say: how it is; at the end `theirs`: the traveler's
+			var stable: Stable = main.kitchen.get_node("Stable")
+			if w[1] == "bring":                               # horse bring grey: the next traveler comes with this one
+				stable.next_look = w[2]
+				main.kitchen.get_node("Guests").call_one()
+				return
+			if w[1] == "home":                                # horse home: its traveler has had enough
+				main.kitchen.get_node("Guests").who[stable.visit.who].leave(Paths.way_out())
+				return
+			var horse: Horse = stable.visit.horse if stable.visit and "theirs" in w else stable.ours
+			if w[1] == "say":
+				var o := horse.global_transform.affine_inverse()
+				var held := f.hand().held
+				print("HORSE feels ", horse.feels(), " mouth ", (o * horse.mouth()).snappedf(0.01), " held ", (o * held.global_position).snappedf(0.01) if held else "", " neck ", horse.bones.neck.snappedf(0.01), " low ", snappedf(horse._nose_low, 0.01), " out ", snappedf(horse._nose_out, 0.01), " quiet ", snappedf(horse.quiet, 0.1))
+				return
+			await _look(func() -> Vector3: return horse.global_transform * horse.bones.carried("head", Vector3(0, 1.42, -1.12)) if w[1] == "mouth" else horse.global_transform * Vector3(0, 1.2, 0), float(w[2]) if w.size() > 2 else 0.3)
 		"where":                                            # where WORD: who is where, with what
 			var t := "WHERE %s" % w[1]
 			for o: Cook in main.kitchen.cooks.values():
 				t += " | %s %.2f %.2f air %.2f %s" % ["me" if o.local else "friend", o.place.x, o.place.y, o.air, o.hands[0].held.kind if o.hands[0].held else "-"]
 			print(t, " job ", f.job)
+		"things":                                           # everything on the tables, and where
+			for o in main.kitchen.items:
+				if not o.shelved:
+					print("THING %d %s %s" % [o.id, o.kind, o.global_position.snappedf(0.01)])
 		"sprint":
 			f.sprint = w[1] == "1"
 		"hop":
@@ -247,16 +278,59 @@ func _do(c: String) -> void:
 			main.title_cam.make_current()
 			main.view.use_camera(main.title_cam)
 			main.title_cam.look_at_from_position(at + way * float(w[3]), at)
+		"bare":                                             # nothing but the picture: no dot, no words
+			main.hud.visible = false
 		"mycam":
 			main.set_process(true)
 			main.kitchen.my_cook().camera.make_current()
 			main.view.use_camera(main.kitchen.my_cook().camera)
+		"hands":                                            # hands NAME (left): the hand of this moment, from the cook's eyes and from both sides
+			await HandShots.take(main, out.path_join(w[1] + ".png"), ["eyes", "left", "right"], int(w.size() > 2))
 		"shot":
 			RenderingServer.render_loop_enabled = true
 			for i in 2:
 				await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(out.path_join(w[1] + ".png"))
 			RenderingServer.render_loop_enabled = false
+		"kebab":                                            # kebab N [S]: N skewers with meat, S seconds on the coals
+			var mq: Manqal = main.kitchen.get_node("Manqal")
+			for i in int(w[1]):
+				var sk: Skewer = main.kitchen.thing(Manqal.FIRST + Manqal.SKEWER + i)
+				if sk.meat.bare() or w.size() < 3:
+					sk.meat.made(Manqal.first_mix().take(Skewer.FULL), Skewer.FULL)
+			if w.size() > 2:
+				for n in int(float(w[2]) * 4.0):
+					if n % 32 == 31:
+						mq.turn(255, 1.0)
+						for o: Dictionary in mq.slots:
+							o.roll = o.goal
+						mq._hold_skewers(0.0)
+					mq.coals.step(0.1)
+					mq.coals.step(0.15)
+					mq._cook(0.25)
+		"coals":                                            # coals settled|full|empty: the manqal as after ten minutes, or filled but cold
+			var co: Coals = main.kitchen.get_node("Manqal").coals
+			if w[1] == "empty":
+				co.empty()
+			else:
+				co.settled()
+			if w[1] == "full":
+				for x in [co.hot, co.ash, co.wild]:
+					x.fill(0.0)
+		"grill":                                            # grill S TURN: the coals and the meat are S seconds further, turned every TURN seconds
+			var mq: Manqal = main.kitchen.get_node("Manqal")
+			for n in int(float(w[1]) * 4.0):
+				if w.size() > 2 and n % int(float(w[2]) * 4.0) == int(float(w[2]) * 4.0) - 1:
+					mq.turn(255, 1.0)
+					for o: Dictionary in mq.slots:
+						o.roll = o.goal
+					mq._hold_skewers(0.0)
+				mq.coals.step(0.1)
+				mq.coals.step(0.15)
+				mq._cook(0.25)
+		"film":                                             # film 1, film 0: every frame from here to there as jpg (run with --fixed-fps 24)
+			_film = w[1] == "1"
+			RenderingServer.render_loop_enabled = _film
 		"trace":                                            # trace FILE: writes down every frame from here on (hand, left hand, view), for tests/smooth.py
 			_trace = FileAccess.open(out.path_join(w[1]), FileAccess.WRITE)
 		"mark":
@@ -316,6 +390,18 @@ func _do(c: String) -> void:
 			for i in range(3, w.size() - 1, 2):
 				what[w[i]] = float(w[i + 1])
 			main.kitchen.get_node("Liquids").brews[thing(w[1]).id] = Brew.new(what, float(w[2]))
+		"lay":                                              # lay NAME X Y Z: it stands there now
+			var it := thing(w[1])
+			it.empty_out()
+			it.global_transform = Transform3D(Basis(it.global_basis.get_rotation_quaternion()), Vector3(float(w[2]), float(w[3]), float(w[4])))
+			it.reset_physics_interpolation()
+		"guest":                                            # guest [KIND]: a traveler comes; nobody else does
+			main.kitchen.get_node("Guests").coming = false
+			main.kitchen.get_node("Guests").next_kind = w[1] if w.size() > 1 else ""
+			main.kitchen.get_node("Guests").call_one()
+		"guests":                                           # where they are and what they do
+			for t: Traveler in main.kitchen.get_node("Guests").who.values():
+				print("GUEST ", t.state, " ", t.global_position.snappedf(0.01), " face ", t.face.shown)
 		"tea":                                              # what is steeping, and what is in every vessel of the tea corner
 			var l: Liquids = main.kitchen.get_node("Liquids")
 			var t: Node = main.kitchen.get_node("Tea")
@@ -332,11 +418,12 @@ func _do(c: String) -> void:
 					var ax: Vector3 = it.global_basis * (Vector3.UP if it.traits.axis == 1 else Vector3.BACK)
 					print("PIECE %d at %s size %.1f x %.1f x %.1f mm tipped %.0f" % [it.id, it.global_position.snappedf(0.001), it._half.x * 2000, it._half.y * 2000, it._half.z * 2000, rad_to_deg(asin(clampf(absf(ax.y), 0, 1)))])
 		"foods":                                            # one line per piece of food, to compare tables
+			main.kitchen.get_node("Cuts").mincer.finish()
 			for it in main.kitchen.items:
 				if it is Food:
 					var on: Item = null if it.afloat else it.inside if it.inside else it.carrier
 					var pot := main.kitchen.vessel_at(it.global_position, it) if on == null else null
-					print("FOOD %d %s cuts %d corners %d mm3 %d at %.3f %.3f %.3f on %d in %d" % [it.id, it.kind, it.cuts, it.lump.p.size(), roundi(it.volume() * 1e9), it.global_position.x, it.global_position.y, it.global_position.z, on.id if on else -1, pot.id if pot else -1])
+					print("FOOD %d %s cuts %d corners %d mm3 %d at %.3f %.3f %.3f on %d in %d chips %d %d" % [it.id, it.kind, it.cuts, it.lump.p.size(), roundi(it.volume() * 1e9), it.global_position.x, it.global_position.y, it.global_position.z, on.id if on else -1, pot.id if pot else -1, it.dice.chips.size() if it.dice else 1, roundi(it.dice.hearts().size() + 1e4 * it.dice.lead.reduce(func(sum: float, t: Transform3D) -> float: return sum + absf(t.origin.x) + absf(t.origin.z), 0.0)) if it.dice else 0])
 		"opens":                                            # opens NAME KIND: from now on it can become that, as a carp can become an opened one
 			var o: Food = thing(w[1])
 			o.traits = o.traits.duplicate()
@@ -345,7 +432,10 @@ func _do(c: String) -> void:
 			print("TURN ", main.kitchen.get_node("Cuts").turn_into(thing(w[1]), thing(w[1]).traits.back.opens))
 		"film":                                             # from here on every frame is drawn: for --write-movie
 			RenderingServer.render_loop_enabled = true
-			print("FILM starts at picture ", Engine.get_process_frames())
+			print("FILM from picture ", Engine.get_process_frames())
+		"known":                                            # known WORD...: this player has seen the pictures of these movements often enough
+			for what in w.slice(1):
+				main.hud._hinted[what] = 99.0
 		"cutting":                                          # where the knife is in its work
 			var j: HandJob = f._job if f._job and "_top" in f._job else null
 			var cuts := main.kitchen.get_node("Cuts")
