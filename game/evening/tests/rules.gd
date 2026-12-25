@@ -18,7 +18,16 @@ func soup(more := {}) -> Dictionary:
 	return d
 
 
+## another folder with a dish of its own
+class Fake:
+	extends RefCounted
+	var title := "Fakes"
+	var dishes := {pie = {coins = 7, word = "a pie", names = ["Crust"], wishes = {lid = {say = "Something with a lid."}, sweet = {say = "Sweet, with a lid.", want = {what = ["pie"], sweet = [1.0, 99]}, from = 3}}}}
+
+
 func _ready() -> void:
+	Plugs.all().append(Fake.new())
+	_other_folders()
 	_two_questions()
 	_whys()
 	_faces()
@@ -29,6 +38,16 @@ func _ready() -> void:
 	_words()
 	print("%d checks fine, %d wrong" % [good, bad])
 	get_tree().quit(1 if bad else 0)
+
+
+func _other_folders() -> void:
+	var pie := soup({what = "pie", how = "oven"})
+	var w := Wishes.all()
+	check("a dish of another folder has its price", Worth.price("pie") == 7 and Worth.price("never heard") == Worth.USUAL)
+	check("its wishes", w.has("pie_lid") and w.pie_lid.makes == ["pie"] and Judge.misses(pie, w.pie_lid.want) == "" and Judge.misses(soup(), w.pie_lid.want) != "")
+	check("which nobody has while it can't be cooked", not Wishes.fits(w.pie_lid, "nest", {makes = ["soup"]}) and Wishes.fits(w.pie_lid, "nest", {makes = ["soup", "pie"]}) and not Wishes.fits(w.pie_sweet, "nest", {makes = ["pie"], day = 2}))
+	check("its word", Judge.judge(soup(), {want = w.pie_lid.want}).line != "" and Wishes.word("pie") == "a pie")
+	check("and its names", Meal.name_for(pie).ends_with(" Crust"), Meal.name_for(pie))
 
 
 func _two_questions() -> void:
@@ -63,7 +82,7 @@ func _faces() -> void:
 			if not Larder.ALL.has(k) and k != "egg":
 				kinds[k] = g
 	check("the larder knows every food in a group", kinds.is_empty(), kinds)
-	for w: Dictionary in Wishes.ALL.values() + Wishes.BITS.values():
+	for w: Dictionary in Wishes.all().values() + Wishes.BITS.values():
 		for g: String in w.get("foods", []):
 			if not (Judge.GROUPS.has(g) or Larder.ALL.has(g)):
 				check("no such food", false, w)
@@ -112,8 +131,8 @@ func _tastes() -> void:
 ## every slip can be done, and is not done by just anything
 func _every_wish() -> void:
 	var easy := []
-	for id: String in Wishes.ALL:
-		var w: Dictionary = Wishes.ALL[id]
+	for id: String in Wishes.all():
+		var w: Dictionary = Wishes.all()[id]
 		var d := _fitting(w.want)
 		var m := Judge.misses(d, w.want, Meal.key(d))
 		check("\"%s\"" % w.say, m == "", m)
@@ -201,9 +220,12 @@ func _names() -> void:
 func _words() -> void:
 	var no := RegEx.create_from_string("(?i)\\b(pork|bacon|ham|wine|beer|ale|mead|rum|magic|witch|spell|curse|devil|demon|hell|god|church|cross|crusad\\w*|pray\\w*|bet|gambl\\w*|dice|luck\\w*|loan|interest|debt|holy|angel|soul|ghost)\\b")
 	var all := []
-	for w: Dictionary in Wishes.ALL.values() + Wishes.BITS.values():
+	for w: Dictionary in Wishes.all().values() + Wishes.BITS.values():
 		all.append(w.say)
 		all.append(w.get("no", ""))
+	for d: Dictionary in Worth.dishes().values():
+		all.append(d.get("word", ""))
+		all.append_array(d.get("names", []))
 	for table: Dictionary in [Judge.NO, Judge.BAD, Meal.FIRST, Meal.SECOND]:
 		for list: Array in table.values():
 			all.append_array(list)

@@ -19,6 +19,8 @@ const JAR := Vector3(-0.97, Kitchen.TOP, 0.59)                     # where it st
 const JAR_ID := 39600
 const AFTER := {tea = "And now a glass of tea.", food = "And now something to eat."}
 const OFTEN := 120.0                                              # seconds from one save to the next
+const LAMPS := [Vector3(-0.78, 2.16, 0.63), Vector3(0.78, 2.16, -0.63), Vector3(0.78, 2.16, 0.63), Vector3(-0.78, 2.16, -0.63)]      # all four on the cart; the first two throw light, Clearing.LANTERNS
+const BURNS := 0.6                                                # a lantern one can put out
 const NOT_BY_THEMSELVES := ["free", "leaving", "away"]
 
 var kitchen: Kitchen
@@ -34,6 +36,8 @@ var papers := Papers.new()
 var purse := Purse.new()
 var gifts := Gifts.new()
 var cozy := Cozy.new()
+var dark := false                                                 # somebody put the lanterns out, and the night flies by
+var dims := 0.0                                                   # a hand is just turning the flame down; it says so in every frame
 var _due := PackedFloat32Array()                                  # the hours at which somebody still comes today
 var _due_for := [-1, 0]                                           # day and cooks this was made for
 var _seen := {}                                                   # travelers whose words we listen to
@@ -62,6 +66,8 @@ func _ready() -> void:
 	cozy.evening = self
 	cozy.name = "Cozy"
 	add_child(cozy)
+	for i in LAMPS.size():
+		add_child(Lamp.new(i))
 	var day := kitchen.get_node_or_null("Day")
 	if day:
 		day.dawned.connect(_on_dawn)
@@ -83,6 +89,7 @@ func _all(what: Callable, args: Array) -> void:
 
 
 func _process(dt: float) -> void:
+	_lamplight(dt)
 	var g := guests()
 	if g == null:
 		return
@@ -147,6 +154,8 @@ static func hours_for(day: int, cooks: int) -> PackedFloat32Array:
 
 
 func _arrivals(g: Guests) -> void:
+	if dark:                                                 # nobody comes to a dark cart
+		return
 	if _due_for != [Day.number, kitchen.cooks.size()]:
 		_due_for = [Day.number, kitchen.cooks.size()]
 		_due = PackedFloat32Array()
@@ -178,8 +187,8 @@ func can() -> Dictionary:
 				if m not in makes:
 					makes.append(m)
 	for p in Plugs.all():
-		if p.get("makes") and kitchen.get_node_or_null(str(p.get("title"))):
-			for m: String in p.makes:
+		if kitchen.get_node_or_null(str(p.get("title"))):
+			for m: String in (p.get("makes") if p.get("makes") else []) + (p.dishes.keys() if p.get("dishes") else []):
 				if m not in makes:
 					makes.append(m)
 	var foods := {}
@@ -526,6 +535,68 @@ func _chalk(wiped := false) -> void:
 		s.day_is(today.coins, wiped)
 
 
+# ------------------------------------------------------------ the end of the day
+
+## what a hand finds of a lantern on the cart
+class Lamp extends StaticBody3D:
+	var i := 0
+	func _init(i_: int) -> void:
+		i = i_ % 2
+		position = LAMPS[i_]
+		collision_layer = 1
+		collision_mask = 0
+		var c := CollisionShape3D.new()
+		var b := BoxShape3D.new()
+		b.size = Vector3(0.17, 0.28, 0.17)
+		c.shape = b
+		add_child(c)
+
+
+## the lanterns burn, so somebody can put them out
+func burns() -> bool:
+	return on and not dark and Night.lamp(1, Day.hour) > BURNS
+
+
+## A cook has put the lantern out: the day is over, and the night takes a few seconds. Who still sits there sleeps on the log
+func douse(first: int) -> void:
+	if kitchen.host():
+		_all(_doused, [first])
+		var day := kitchen.get_node_or_null("Day") as Day
+		if day:
+			await get_tree().create_timer(1.1).timeout
+			if dark:
+				day.to_morning()
+	elif kitchen.linked():
+		_ask_douse.rpc_id(1, first)
+
+
+@rpc("any_peer", "reliable")
+func _ask_douse(first: int) -> void:
+	if kitchen.host() and burns() and kitchen.cooks.has(multiplayer.get_remote_sender_id()):
+		douse(first)
+
+
+@rpc("authority", "reliable")
+func _doused(first: int) -> void:
+	if dark:
+		return
+	dark = true
+	Night.first = first
+	for i in Clearing.LANTERNS.size():
+		get_tree().create_timer(0.0 if i == first else 0.4).timeout.connect(func() -> void: Sfx.play("puff", Clearing.LANTERNS[i], 0.6))
+	var g := guests()
+	for t: Traveler in g.who.values() if g else []:
+		t.waited = maxf(t.waited, 9999.0)
+
+
+func _lamplight(dt: float) -> void:
+	if dark and Day.part() == "day":                         # by then they would be out anyway
+		dark = false
+		Night.out = 0.0
+	Night.out = move_toward(Night.out, 1.0 if dark else dims, dt * (1.6 if dark else 4.0))
+	dims = 0.0
+
+
 # ------------------------------------------------------------ the save
 
 func _remember_fresh() -> void:
@@ -546,6 +617,7 @@ func begin() -> void:
 		_become(_fresh)
 		_send_home()
 	on = true
+	dark = false
 	gifts.begin(c.get("gifts", {}), same)
 	coins = c.get("coins", 0) + (0 if purse.heaps else c.get("lying", 0))
 	today = c.get("today", {meals = 0, coins = 0}).duplicate()
@@ -623,6 +695,7 @@ func stop() -> void:
 	save()
 	open = false
 	on = false
+	dark = false
 	_send_home()
 	purse.clear()
 	gifts.clear()
@@ -642,11 +715,12 @@ func pack() -> Dictionary:
 		var s: Dictionary = slips[n]
 		var here: Dictionary = _seen.get(n, {})
 		out.append([n, s.say, s.by, s.spot, s.get("line", ""), s.get("pays", 0), s.get("face", ""), s.get("eats", ""), here.get("slip", false), here.has("said"), here.get("coins", false), s.get("dish", 0), here.get("back", INF)])
-	return {on = on, slips = out, heaps = purse.heaps.duplicate(true), coins = coins, today = today.duplicate(), taken = _taken.keys(), gifts = gifts.pack(), pages = _all_pages()}
+	return {on = on, dark = dark, slips = out, heaps = purse.heaps.duplicate(true), coins = coins, today = today.duplicate(), taken = _taken.keys(), gifts = gifts.pack(), pages = _all_pages()}
 
 
 func unpack(w: Dictionary) -> void:
 	on = w.get("on", on)
+	dark = w.get("dark", false)
 	if not kitchen.host():                                   # somebody else's cart
 		open = false
 	papers.clear()

@@ -31,7 +31,8 @@ static func real(d: Dictionary) -> bool:
 static func name_for(d: Dictionary, taken: Array = []) -> String:
 	var shade := Judge.shade(d.get("colour", Color(0.6, 0.4, 0.2)))
 	var first: Array = FIRST.get(shade, FIRST.brown)
-	var second: Array = SECOND.get(d.get("what", "soup"), SECOND.soup)
+	var what: String = d.get("what", "soup")
+	var second: Array = SECOND.get(what, Worth.dishes().get(what, {}).get("names", ["Plate", "Evening", "Feast"]))
 	var n := absi(hash(key(d)))
 	for i in first.size() * second.size():
 		var name_ := "%s %s" % [first[(n + i) % first.size()], second[(n / 7 + i / first.size()) % second.size()]]
