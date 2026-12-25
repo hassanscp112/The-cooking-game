@@ -612,7 +612,7 @@ func best_in(s: Seat, at: Vector3) -> Vector3:
 
 
 ## Takes the strips round this place out of the pan. The thing it gives back lies there, for the hand to take
-func handful(s: Seat, at: Vector3) -> Shavings:
+func scoop_up(s: Seat, at: Vector3) -> Shavings:
 	var p := s.pan.to_local(at)
 	var got := s.pile.take_near(Shavings.HANDFUL, Vector2(p.x, p.z))
 	if got.is_empty():

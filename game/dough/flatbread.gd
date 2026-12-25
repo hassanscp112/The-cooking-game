@@ -42,6 +42,7 @@ var _stain_tex: ImageTexture
 var _ways := Vector4(1, 0, 0, 0)
 var _late := Vector4(1, 0, 0, 0)
 var _shut_late := 0.0
+var _pinch := 0.0                        # a fist closes it at its lower end, however open it is above
 var _line := Transform3D()
 var _over := Vector2(0.02, 0.1)
 var _held := Vector4(0, 0, 0.16, 0)
@@ -212,6 +213,7 @@ static func path(s: float, f: float, r: float, g: float, top: float, most: float
 
 
 func _wrapped(q: Vector2, shut_: float) -> Vector3:
+	shut_ = lerpf(shut_, 1.0, _pinch * smoothstep(0.030, 0.085, q.y))
 	var e := smoothstep(shown.x * 0.5 - 0.02, shown.x * 0.5 + 0.045, absf(q.y)) * smoothstep(0.35, 1.0, shut_)
 	var w := maxf(shown.y * (1.0 - 0.30 * e), 0.014)
 	var t := maxf(shown.z * (1.0 - 0.55 * e), 0.012)
@@ -287,6 +289,8 @@ func _process(dt: float) -> void:
 	_late = _late.lerp(_ways, 1.0 - exp(-dt * 15.0))
 	shown = shown.lerp(roll, soon)
 	_shut_late = lerpf(_shut_late, shown.w, 1.0 - exp(-dt * 13.0))
+	_pinch = lerpf(_pinch, float(holders.size() > 0 and how == "wrap"), 1.0 - exp(-dt * 13.0))
+	_mat.set_shader_parameter("pinch", _pinch)
 	_mat.set_shader_parameter("ways", _ways)
 	_mat.set_shader_parameter("ways_late", _late)
 	_mat.set_shader_parameter("roll", shown)

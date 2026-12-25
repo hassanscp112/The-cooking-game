@@ -42,15 +42,15 @@ func begin(on: Item, at: Vector3) -> void:
 	_over = false
 	var p := _bread.global_transform.affine_inverse() * at
 	_want = _inside(Vector2(p.x, p.z))
-	if not _bread.holders.is_empty():                        # the other hand holds it: from its middle to both sides
+	if not _bread.holders.is_empty():                        # the other hand holds it: from the middle of what is open
 		Topping.before_you(f)
-		_want = Vector2.ZERO
+		_want = Vector2(0, -0.035)
 	_at = _want
 	_last = _want
 
 
 func _inside(p: Vector2) -> Vector2:
-	return p.clamp(-Topping.ROOM, Topping.ROOM)
+	return p.clamp(-Topping.ROOM, Vector2(Topping.ROOM.x, Topping.open_to(_bread)))
 
 
 ## that place on top of the meat
@@ -63,7 +63,7 @@ func work_at() -> Vector3:
 
 
 func near() -> float:
-	return 0.40
+	return 0.36
 
 
 func low() -> float:

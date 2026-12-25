@@ -8,6 +8,7 @@ extends Node
 const LATE := 0.30                       # seconds after the last piece
 const MOST := 60.0                       # grams of one kind in one bread. What comes after that only seasons it
 const ROOM := Vector2(0.026, 0.100)      # half of where it lies in the bread: across, along
+const FIST := 0.030                      # and a hand that holds the bread closes it from here on
 const DOTS := 0.0050                     # metres between two dabs of sauce
 const THIN := 0.55                       # a spoon lays it on this much thinner here than on a whole fish
 
@@ -49,12 +50,18 @@ func _draft(b: Flatbread, what: String) -> Dictionary:
 	return _drafts[k]
 
 
-## The other hand holds the open bread before you, across, so that one sees into it and strews along it
+## how far down along the bread one gets at what is in it
+static func open_to(b: Flatbread) -> float:
+	return ROOM.y if b.holders.is_empty() else FIST
+
+
+## The other hand holds the open bread before you, across, so that one sees into it and strews along it. Says where the
+## middle of what is open is
 static func before_you(f: FlatHands) -> Vector3:
 	var see := f.cook.facing()
-	var p := f.cook.head + see * Vector3(0.03, -0.31, -0.40)
+	var p := f.cook.head + see * Vector3(-0.05, -0.28, -0.39)
 	f._meet = Transform3D(see * Basis(Vector3.RIGHT, 0.50) * Basis(Vector3.UP, (PI * 0.5 - 0.30) * f.other().side), p)
-	return p
+	return f._meet * Vector3(0, 0, -0.035)
 
 
 ## see strew/strew.gd. With 0 grams the question is only whether it may
@@ -77,7 +84,7 @@ func strewn(on: Item, what: String, grams: float, place: Vector3) -> bool:
 		_due -= 1.0
 		var a := randf() * TAU
 		var r := sqrt(randf())
-		more.append_array([snappedf(clampf(p.x + cos(a) * r * 0.026, -ROOM.x, ROOM.x), 0.001), snappedf(clampf(p.z + sin(a) * r * 0.040, -ROOM.y, ROOM.y), 0.001), snappedf(randf_range(-1.0, 1.0) * PI * 0.5, 0.01)])
+		more.append_array([snappedf(clampf(p.x + cos(a) * r * 0.026, -ROOM.x, ROOM.x), 0.001), snappedf(clampf(p.z + sin(a) * r * 0.040, -ROOM.y, open_to(b)), 0.001), snappedf(randf_range(-1.0, 1.0) * PI * 0.5, 0.01)])
 	d.own.append_array(more)
 	shawarma.bundle_of(b).draft(what, more, d.hue)
 	return true
