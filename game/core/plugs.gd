@@ -17,18 +17,35 @@ class_name Plugs
 
 static var _all: Array[RefCounted] = []
 static var _asked := false
+static var _reading := false
+static var _waiting := []
 
 
 static func all() -> Array[RefCounted]:
 	if not _asked:
 		_asked = true
+		_reading = true
 		var dirs := Array(ResourceLoader.list_directory("res://"))
 		dirs.sort()                                          # the same order for every player
 		for d: String in dirs:
 			var file := "res://" + d + "part.gd"
 			if d.ends_with("/") and ResourceLoader.exists(file):
 				_all.append(load(file).new())
+		_reading = false
+		for w: Array in _waiting:
+			w[1].merge(lines(w[0]))
+		_waiting.clear()
 	return _all
+
+
+## All lines of one sort into this list. A part.gd that names a script of the game may load the script that collects while half of the parts
+## aren't read yet: it gets them a moment later, when all are there
+static func collect(what: String, into: Dictionary) -> void:
+	all()
+	if _reading:
+		_waiting.append([what, into])
+	else:
+		into.merge(lines(what))
 
 
 ## all lines of one sort, from every part

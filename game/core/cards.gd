@@ -77,4 +77,4 @@ static var all := {
 
 
 static func _static_init() -> void:
-	all.merge(Plugs.lines("cards"))
+	Plugs.collect("cards", all)

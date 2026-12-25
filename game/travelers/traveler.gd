@@ -15,6 +15,8 @@ signal lays                                # its slip of paper lies on the count
 signal pays                                # its coins do
 signal unloads                              # what it brought on its back stands on the ground
 signal feeds(from: Vector3)                  # throws a stick on the fire, out of its hand there
+signal gathered                            # it is at its place round a big tray
+signal pulls(place: Vector2)               # and takes a handful from there, see feast.gd
 signal gone
 
 const COUNTER := 1.0                       # height of the table
@@ -61,13 +63,15 @@ var _ropes: Array[MeshInstance3D] = []
 var _stick: Node3D                         # for the fire, in its right hand
 var _bowl_way := Way.new()
 var _turn := Basis()                       # how the bowl itself was turned when it got it: that stays, only its hands don't care
+var feast := {}                            # it eats from one big tray with others: {tray, food, edge, low}, see feast.gd
 var given := false                         # out of a cook's hand, not from the counter
 var _plate := Way.new()                    # the saucer in its left hand, if there is one
 var _spoon_way := Way.new()
 var _saucer: Node3D
 var _spoon: MeshInstance3D
 var _bits: Array[Item] = []                # what its fingers bring up from a plate,
-var _lump: MeshInstance3D                  # or a bit of it that isn't a thing of its own
+var _lump: Node3D                          # or a bit of it that isn't a thing of its own
+var _heap := false                         # none of it is
 var _holding := false
 var _tip := Soft.new(0.0, 1.1, 0.9)
 var _tip_to := 0.0
@@ -270,6 +274,8 @@ func see(what: Variant) -> void:
 
 
 func _at_bowl() -> Variant:
+	if feast and is_instance_valid(feast.tray):
+		return feast.tray.global_position + Vector3(0, 0.03, 0)
 	return bowl.global_position + Vector3(0, 0.03, 0) if is_instance_valid(bowl) else null
 
 
@@ -287,6 +293,8 @@ func _move_bowl(dt: float) -> void:
 		_pull_ropes()
 	if is_instance_valid(_stick):
 		_stick.global_transform = global_transform * _in_fist()
+	if _lump and feast:
+		_move_bits()
 	if not _holding:
 		return
 	_tip.follow(_tip_to, dt)
@@ -491,12 +499,25 @@ func _pick(share: float) -> void:
 	var there := bowl.cargo.filter(func(o: Item) -> bool: return is_instance_valid(o) and o.skin.visible)
 	there.sort_custom(func(a: Item, b: Item) -> bool: return a.seat.origin.y > b.seat.origin.y + 0.004 or (absf(a.seat.origin.y - b.seat.origin.y) <= 0.004 and a.id < b.id))
 	_bits.assign(there.slice(0, clampi(ceili(there.size() * share), 1, 6)))
-	if _bits.is_empty() and not Ware.holds(bowl):
-		_lump = MeshInstance3D.new()
-		_lump.mesh = _bit_mesh()
-		_lump.material_override = _bit_paint()
+	if _bits.is_empty() and (_heap or not Ware.holds(bowl)):
+		_lump = _handful()
 		_lump.top_level = true
 		add_child(_lump)
+
+
+func _handful() -> Node3D:
+	for p in bowl.kitchen.parts:
+		var some: Node3D = p.handful(bowl) if p.has_method("handful") else null
+		if some:
+			return some
+	return _lump_of(ware.lump)
+
+
+func _lump_of(c: Color) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = _bit_mesh()
+	m.material_override = _bit_paint(c)
+	return m
 
 
 static var _bit: ArrayMesh
@@ -520,9 +541,9 @@ static func _bit_mesh() -> ArrayMesh:
 	return _bit
 
 
-func _bit_paint() -> Material:
+func _bit_paint(c: Color) -> Material:
 	var m := StandardMaterial3D.new()
-	m.albedo_color = ware.lump
+	m.albedo_color = c
 	m.roughness = 1.0
 	m.metallic_specular = 0.0
 	return m
@@ -543,6 +564,8 @@ func _bits_gone(eaten_up: bool) -> void:
 
 ## the hands where they belong on what it holds
 func _on_it(s: int) -> Transform3D:
+	if feast:
+		return Feast.rests(self, s)
 	if how == "bite":
 		return _on_food(s) if s == 0 or _both_hands() else (on_knee(1) if sitting > 0.6 else hang(1))
 	if how == "scoop":
@@ -666,7 +689,7 @@ func _let_go() -> void:
 
 func hands_free(secs := 0.6, wait := 0.0) -> void:
 	for s in 2:
-		hands[s].go((on_knee if sitting > 0.6 else hang).bind(s), secs, Vector3.ZERO, wait + 0.07 * s)
+		hands[s].go((on_knee if sitting > 0.6 else on_thigh if kneeling > 0.6 else hang).bind(s), secs, Vector3.ZERO, wait + 0.07 * s)
 	close = Vector2(0.35, 0.35)
 
 
@@ -731,8 +754,10 @@ func _take_seat(run: int) -> void:
 func carry(node: Node3D, place: Callable) -> void:
 	load_ = {node = node, place = place}
 	node.visible = true
-	_load_box = _box_of(node)
+	_load_box = _box_of(node, Basis())
 	_load_turn = Basis(Vector3.UP, PI * 0.5) if _load_box.size.x < _load_box.size.z else Basis()      # its flat side against the back
+	_load_turn = Basis(Vector3.RIGHT, -_slope(node, _load_turn)) * _load_turn
+	_load_box = _box_of(node, _load_turn)
 	_load_way.jump(_on_back)
 	for s in 2:
 		hands[s].jump(_on_strap.bind(s))
@@ -745,17 +770,37 @@ func carry(node: Node3D, place: Callable) -> void:
 		_ropes.append(r)
 
 
-static func _box_of(node: Node3D) -> AABB:
-	var out := AABB()
+## all its corners when it is turned so
+static func _corners(node: Node3D, turned: Basis) -> PackedVector3Array:
+	var out := PackedVector3Array()
 	for m: MeshInstance3D in ([node] if node is MeshInstance3D else []) + node.find_children("*", "MeshInstance3D", true, false):
 		var t := Transform3D()
 		var n: Node3D = m
 		while n != node:
 			t = n.transform * t
 			n = n.get_parent()
-		var b := t * m.mesh.get_aabb()
-		out = b if out.size == Vector3.ZERO else out.merge(b)
+		for s in m.mesh.get_surface_count():
+			out.append_array(Transform3D(turned) * t * (m.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array))
 	return out
+
+
+static func _box_of(node: Node3D, turned: Basis) -> AABB:
+	var all := _corners(node, turned)
+	var out := AABB(all[0], Vector3.ZERO) if all else AABB()
+	for p in all:
+		out = out.expand(p)
+	return out
+
+
+## A sack is narrower at the top. Tipped by so much, radians, its side lies along the back
+static func _slope(node: Node3D, turned: Basis) -> float:
+	var box := _box_of(node, turned)
+	var near := [INF, INF]                                                   # its side at the back: below, above
+	for p in _corners(node, turned):
+		var up := (p.y - box.position.y) / box.size.y
+		if absf(p.x - box.get_center().x) < 0.17 and (up < 0.40 or up > 0.60 and up < 0.90):
+			near[int(up > 0.5)] = minf(near[int(up > 0.5)], p.z)
+	return clampf(atan2(near[1] - near[0], box.size.y * 0.55), 0.0, 0.32) if near[1] < INF and near[0] < INF else 0.0
 
 
 static var _rope_mesh: Mesh
@@ -779,18 +824,18 @@ static func _rope() -> Mesh:
 	return _rope_mesh
 
 
-## half as wide and as tall as it is when it hangs on the back
+## as it hangs on the back: across, up, away from it
 func _load_size() -> Vector3:
-	return (_load_turn * _load_box.size).abs()
+	return _load_box.size
 
 
 func _on_back() -> Transform3D:
 	var c := puppet.joint("chest")
 	var turn: Basis = puppet.turn[puppet.at.chest]
 	var size := _load_size()
-	var mid := _load_turn * _load_box.get_center()
+	var mid := _load_box.get_center()
 	var low := maxf(-0.06 - size.y * 0.5, 0.34 - c.y)                        # not on the ground, whatever its height
-	var hang_ := Vector3(-mid.x, low - (mid.y - size.y * 0.5), float(Figure.of(kind, "back")) + 0.05 + size.z * 0.5 - mid.z)
+	var hang_ := Vector3(-mid.x, low - (mid.y - size.y * 0.5), float(Figure.of(kind, "behind")) + 0.01 + size.z * 0.5 - mid.z)
 	return Transform3D(turn, c) * Transform3D(_load_turn, hang_)
 
 
@@ -810,7 +855,7 @@ func _pull_ropes() -> void:
 		var k: float = Puppet.SIGN[s]
 		var over := c + turn * Vector3(k * 0.125, 0.115, 0.03)
 		var fist: Vector3 = hands[s].now.origin + turn * Vector3(-k * 0.03, 0.06, 0.02)
-		var knot := node * (_load_turn.inverse() * (_load_turn * _load_box.get_center() + Vector3(k * minf(size.x * 0.3, 0.16), size.y * 0.30, -size.z * 0.5)))
+		var knot := node * (_load_turn.inverse() * (_load_box.get_center() + Vector3(k * minf(size.x * 0.3, 0.16), size.y * 0.30, -size.z * 0.5)))
 		_span(_ropes[s * 2], fist, over)
 		_span(_ropes[s * 2 + 1], over, knot)
 
@@ -984,7 +1029,7 @@ func pay(at: Callable) -> void:
 	state = "paying"
 	var there := before(at.call())
 	if spot.distance_to(there) > 0.25:
-		if sitting > 0.0 and not await _get_up(run): return
+		if is_down() and not await _get_up(run): return
 		walk(_to(there), 0.0)
 		if not await _arrived(run): return
 	see(at)
@@ -1025,8 +1070,11 @@ func _get_up(run: int) -> bool:
 		for s in 2:
 			hands[s].go(hang.bind(s), 1.2, Vector3(0, 0, -0.08), 0.25)
 	_hear("leather", puppet.joint("hips"), 0.8)
-	rise()
-	return await _until(func() -> bool: return sitting <= 0.0, run)
+	if sitting > 0.0:
+		rise()
+	else:
+		unkneel()
+	return await _until(func() -> bool: return not is_down(), run)
 
 
 ## what somebody does who waits for food by a fire
@@ -1199,7 +1247,7 @@ func fetch(it: Item, from: Vector3) -> void:
 	see(func() -> Variant: return it.global_position if is_instance_valid(it) else null)
 	given = false
 	if _slept and not await _startle(run): return
-	if sitting > 0.0 and not await _get_up(run): return
+	if is_down() and not await _get_up(run): return
 	walk(_to(from), 0.0)
 	if not await _arrived(run): return
 	state = "at_counter"
@@ -1286,6 +1334,7 @@ func taste(what: String, way := "", eats_ := "all", minds_ := false) -> void:
 			hands[s].go(_on_it.bind(s), 0.6)
 	_keep_close(0.75, Vector3(0, 0.05, 0))
 	if not await rest(0.85, run): return
+	_heap = bowl.cargo.is_empty()
 	reaching = false
 	lean = Vector3(0.14, 0, 0)                                       # smells it
 	see(null)
@@ -1452,7 +1501,7 @@ func eat_up() -> void:
 			finished.emit("half")
 			return
 		left -= ware.sips[i]
-		if how == "scoop" and Ware.holds(bowl) and bowl.cargo.all(func(o: Item) -> bool: return not is_instance_valid(o) or not o.skin.visible):
+		if how == "scoop" and not _heap and Ware.holds(bowl) and bowl.cargo.all(func(o: Item) -> bool: return not is_instance_valid(o) or not o.skin.visible):
 			break                                                       # one onion in a bowl is gone after a bite
 		if not await _idle(_luck.randf_range(ware.pause.x, ware.pause.y) * (0.5 if brisk else 1.0), run): return
 		if glass:
@@ -1509,7 +1558,7 @@ func bring_back(from: Vector3, place: Vector3) -> void:
 		how = "sip"
 		for s in 2:
 			hands[s].go(_on_bowl.bind(s), 0.6)
-	if sitting > 0.0 and not await _get_up(run): return
+	if is_down() and not await _get_up(run): return
 	walk(_to(from), 0.0)
 	if not await _arrived(run): return
 	state = "giving"
@@ -1552,7 +1601,7 @@ func leave(way: Array) -> void:
 	breath = 1.0
 	lean = Vector3.ZERO
 	if eats == "bounce" and why and sitting == 0.0 and not await Moods.hop(self, run): return
-	if sitting > 0.0 and not await _get_up(run): return
+	if is_down() and not await _get_up(run): return
 	see(cook if cook.is_valid() else null)
 	tilt = Vector3(-0.30, 0, 0)                                      # a nod to the cook
 	if not await rest(0.45, run): return
@@ -1582,10 +1631,12 @@ func robbed() -> void:
 	lean = Vector3.ZERO
 	shrug = Vector2.ZERO
 	hands_free(0.8)
+	feast = {}
 	if sitting > 0.5:
 		state = "waiting"
 		_pass_time(run)
 	else:
+		if is_down() and not await _get_up(run): return
 		walk(Paths.way(spot, seat_spot.stand) + [seat_spot.at], seat_spot.face)
 		if not await _arrived(run): return
 		await _take_seat(run)
@@ -1607,6 +1658,7 @@ func skip_to(where: Vector3, facing: float, sits: bool, face_: String, has: Item
 	face.say(face_)
 	if has:
 		_about(has, way)
+		_heap = has.cargo.is_empty()
 		_holding = true
 		close = Vector2(0.42, 0.42)
 		if _saucer:
@@ -1625,6 +1677,7 @@ func stay() -> void:
 	waited = 0.0
 	_dark()
 	see(null)
+	if is_down() and not await _get_up(run): return
 	walk(Paths.way(spot, seat_spot.stand) + [seat_spot.at], seat_spot.face)
 	if not await _arrived(run): return
 	await _take_seat(run)

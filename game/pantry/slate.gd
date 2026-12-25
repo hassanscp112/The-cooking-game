@@ -1,7 +1,8 @@
 class_name Slate
 extends Node3D
 ## A slate at the end of the counter, with a line of chalk for every different meal the travelers got: what was in it, and a stroke
-## for every bowl. At the top: a bowl, and how many different meals that makes. Every player has the same one.
+## for every bowl. At the top: a bowl and how many bowls went out today, a coin and what came in for them. The evening's part tells it the
+## coins and wipes it every morning (day_is). Every player has the same one.
 
 const AT := Vector3(-1.30, Kitchen.TOP, 0.42)
 const FACES := -0.66                         # turned towards the cook, radians
@@ -25,10 +26,11 @@ const PICTURES := {
 	walnut = ["..###..", ".#.#.#.", "#..#..#", "#..#..#", "#..#..#", ".#.#.#.", "..###.."],
 	bread = [".......", "..###..", ".#.#.#.", "#.#.#.#", "#######", "#######", "......."],
 	bowl = [".......", ".......", "#######", "#######", ".#####.", ".#####.", "..###.."],
+	coin = ["..###..", ".#...#.", "#.....#", "#.....#", "#.....#", ".#...#.", "..###.."],
 }
 const COLORS := {
 	water = Color(0.55, 0.70, 0.76), carrot = Color(0.93, 0.55, 0.24), onion = Color(0.88, 0.74, 0.42), mushroom = Color(0.74, 0.58, 0.42),
-	meat = Color(0.80, 0.34, 0.28), cream = Color(0.93, 0.90, 0.80), beet = Color(0.76, 0.28, 0.46), walnut = Color(0.60, 0.44, 0.30), bread = Color(0.84, 0.66, 0.42), bowl = CHALK,
+	meat = Color(0.80, 0.34, 0.28), cream = Color(0.93, 0.90, 0.80), beet = Color(0.76, 0.28, 0.46), walnut = Color(0.60, 0.44, 0.30), bread = Color(0.84, 0.66, 0.42), bowl = CHALK, coin = Color(0.88, 0.70, 0.36),
 }
 const DIGITS := ["###,#.#,#.#,#.#,###", ".#.,##.,.#.,.#.,###", "##.,..#,.#.,#..,###", "##.,..#,.#.,..#,##.", "#.#,#.#,###,..#,..#", "###,#..,##.,..#,##.", ".##,#..,###,#.#,###", "###,..#,.#.,.#.,.#.", "###,#.#,###,#.#,###", "###,#.#,###,..#,##."]
 const ORDER := ["meat", "carrot", "onion", "mushroom", "walnut", "bread", "beet", "cream", "water"]
@@ -39,6 +41,7 @@ static var _order := []
 
 var kitchen: Kitchen
 var meals := []                              # [what is in it, bowls served], the oldest first
+var coins := 0
 var _img := Image.create(DOTS.x, DOTS.y, false, Image.FORMAT_RGB8)
 var _tex: ImageTexture
 
@@ -152,6 +155,17 @@ func _show() -> void:
 	_tex.update(_img)
 
 
+## so much came in today. A new day begins on a clean slate
+func day_is(coins_: int, wiped := false) -> void:
+	if wiped:
+		meals = []
+	elif coins_ == coins:
+		return
+	coins = coins_
+	_draw()
+	_tex.update(_img)
+
+
 func pack() -> Array:
 	return meals.duplicate(true)
 
@@ -171,10 +185,11 @@ func _draw() -> void:
 		for x in DOTS.x:
 			var v := 0.105 + 0.022 * sin(x * 0.21 + y * 0.09 + 2.0 * sin(y * 0.05)) + r.randf_range(-0.012, 0.012)
 			_img.set_pixel(x, y, Color(v * 0.94, v * 1.02, v * 1.04))
-	_put("bowl", 6, 4, CHALK)
-	var n := str(meals.size())
-	for i in n.length():
-		_rows(DIGITS[int(n[i])].split(","), 17 + i * 8, 2, CHALK, 2)
+	_put("bowl", 5, 4, CHALK)
+	_number(meals.reduce(func(sum: int, m: Array) -> int: return sum + int(m[1]), 0), 15)
+	if coins > 0:
+		_put("coin", 38, 4, COLORS.coin)
+		_number(coins, 48)
 	for x in range(5, DOTS.x - 5):
 		if r.randf() < 0.9:
 			_dot(x, 15 + int(1.0 * sin(x * 0.12)), CHALK * 0.62)
@@ -191,6 +206,12 @@ func _draw() -> void:
 			if at < DOTS.x - 3:
 				for q in 6:
 					_dot(at, y + q + j % 2, CHALK * (0.75 + 0.2 * float(q % 2)))
+
+
+func _number(n: int, x: int) -> void:
+	var t := str(n)
+	for i in t.length():
+		_rows(DIGITS[int(t[i])].split(","), x + i * 8, 2, CHALK, 2)
 
 
 func _put(kind: String, x: int, y: int, c: Color) -> void:

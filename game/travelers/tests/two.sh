@@ -2,6 +2,7 @@
 # Four players on this machine, no screen: one opens the kitchen, one comes along, two come late, in the middle of it. Do all see the same travelers?
 #   travelers/tests/two.sh           (needs `godot` on the path; a minute and a half)
 #   travelers/tests/two.sh orders    the same with slips, judging and coins
+#   travelers/tests/two.sh fish      three of them share a grilled carp
 cd "$(dirname "$0")/../.."
 T=$(mktemp -d)
 play() { timeout 80 godot --headless --max-fps 60 res://travelers/tests/two.tscn -- "$T/$1" $2 > "$T/$1.log" 2>&1; }
@@ -34,7 +35,7 @@ for name in "bcd":
             print(name, who, "at the end %.3f m apart, fuller or emptier by %.2f at most" % (sum((x - y) ** 2 for x, y in zip(a[ts[-1], who][1][:3], b[ts[-1], who][1][:3])) ** .5, sorted(abs(a[t, who][1][3] - b[t, who][1][3]) for t in ts)[-1 - len(ts) // 20]))
             continue
         same = sum(a[t, who][0] == b[t, who][0] for t in ts) / len(ts)
-        faces = story(a, who, 2), story(b, who, 2)
+        faces = [[f for i, f in enumerate(s) if i == 0 or s[i - 1] != f] for s in ([f for f in story(x, who, 2) if f != "-"] for x in (a, b))]      # a blank moment may fall between two looks
         ok = faces[0][-len(faces[1]):] == faces[1] and same > 0.85
         bad += not ok
         print(name, "traveler", who, "%d looks, same doing %.0f%%, middle %.2f m apart, worst %.2f m, faces %s%s" % (len(ts), 100 * same, far[len(far) // 2][0], far[-1][0], " ".join(faces[1]), "" if ok else "   DIFFERENT, host saw " + " ".join(faces[0])))

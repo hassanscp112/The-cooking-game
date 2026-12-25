@@ -35,7 +35,7 @@ var cards := {
 	onion_bowl = _strewn("Onion_Bowl", "onion_sumac", Color(0.80, 0.70, 0.68)),
 	pickle_bowl = _strewn("Pickle_Bowl", "pickles", Color(0.70, 0.24, 0.34)),
 	fish_tray = {model = "Tray", file = GEAR, paint = SHEET, mass = 1.9, sound = "wood", solid = [{box = Vector3(0, 0.0125, 0), half = Vector3(0.290, 0.0025, 0.210)}, {box = Vector3(0, 0.0035, 0), half = Vector3(0.270, 0.0035, 0.190)}],
-		grips = [{edge = Vector2(0.318, 0.206), y = 0.026}], tray = Vector3(0.268, 0.015, 0.188), two = true},
+		grips = [{edge = Vector2(0.318, 0.206), y = 0.026}], tray = Vector3(0.268, 0.015, 0.188), two = true, eaten = {how = "share"}},
 	sauce_pot = {model = "Sauce_Pot", file = GEAR, paint = SHEET, mass = 1.1, sound = "clay", filled = [{masgouf_sauce = 760.0}, 62.0], refills = true, look = Vector3(0.36, 0.22, 0.14),
 		holds = [[0.004, 0.011], [0.060, 0.013], [0.071, 0.018], [0.082, 0.036], [0.0815, 0.066], [0.0725, 0.086]],
 		solid = [{wall = [[0.074, 0.012], [0.082, 0.036], [0.0815, 0.066], [0.0745, 0.094]], thick = 0.010, floor = 0.011}], grips = [{rim = 0.086, y = 0.080}]},
