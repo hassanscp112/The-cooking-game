@@ -284,6 +284,8 @@ func _to_the_ground() -> void:
 	await click()
 	await wait(1.2)
 	check("a click on the ground lets it down there", r.state == FishingRod.AIR and is_instance_valid(it) and it.inside == null, r.state)
+	var pail := k.thing(6909)
+	pail.global_position = Vector3(-9.0, Clearing.high(Vector2(-9.0, -3.0)) + 0.05, -3.0)      # or it sometimes hops into that, which counts as caught
 	var t := 0.0
 	var ways := ""
 	while is_instance_valid(it) and t < 40.0:
@@ -292,6 +294,7 @@ func _to_the_ground() -> void:
 		if fmod(t, 4.0) < 0.017:
 			ways += " %.1v" % it.global_position
 	check("left alone it hops back into the pond", told("swam") == 1, [t, ways])
+	k.go_home(pail)
 
 
 func _slaps() -> void:
