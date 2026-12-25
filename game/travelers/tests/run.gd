@@ -46,7 +46,7 @@ func _ready() -> void:
 		k.parts.erase(real_evening)
 		real_evening.name = "Real_Evening"
 		real_evening.free()
-	var all := [_same_words, _a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _long_pieces, _of_another_part, _together, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _a_family, _a_family_and_a_friend, _the_crowd, _behind, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
+	var all := [_same_words, _a_whole_visit, _slip_and_coins, _how_much, _asleep, _biting, _scooping, _long_pieces, _of_another_part, _together, _tea, _from_the_tray, _gates, _low_fire, _something_big, _habits, _faces, _hand_over, _hand_to_hand, _taken_back, _two_bowls, _solid_food, _late_friend, _a_family, _a_family_and_a_friend, _the_crowd, _seat_not_free_yet, _behind, _legs, _ways, _sizes, _extras, _a_lantern, _under_the_roof, _running_friends]
 	if only == PackedStringArray(["_real_soup"]):
 		all = [_real_soup]
 	for t: Callable in all:
@@ -1489,6 +1489,41 @@ func _the_crowd() -> void:
 	c.on = true
 	Day.number = day[0]
 	Day.hour = day[1]
+
+
+## all seats are taken, but one is eating up: the next one sets off already, and never sits on anybody's lap
+func _seat_not_free_yet() -> void:
+	var e := evening({face = "pleased", eats = "all", coins = 2, line = ""})
+	var all := g.seats
+	g.seats = [all[0]] as Array
+	var one := guest()
+	one.laid = true
+	check("full", g.free_seat() == -1 and g.call_one() == -1, g.free_seat())
+	served()
+	check("somebody eats up", await until(func() -> bool: return one.state == "eating", 40.0), one.state)
+	check("so its seat is as good as free", g.free_seat() == 0)
+	var two: Traveler = g.who[g.call_one()]
+	check("but only for one", g.free_seat() == -1)
+	var from := two.spot
+	two.new_run()
+	two.laid = true
+	two.stand_at(Vector3(0.2, 0, Traveler.BEFORE), 0.0)
+	two.arrive([])
+	await wait(1.0)
+	check("the next one is there too soon: it waits at the counter", two.state == "waiting" and two.sitting == 0.0 and two.spot.z < 1.3 and one.state == "eating", [two.state, two.spot, one.state, from])
+	g.unpack(g.pack())
+	one = g.who[1] if g.who.has(1) else g.who.values()[0]
+	two = g.who.values()[1]
+	await wait(1.0)
+	check("a friend who comes now sees the same", two.state == "waiting" and two.sitting == 0.0 and two.spot.z < 1.3, [two.state, two.spot])
+	var near := INF
+	while is_instance_valid(one) and not (two.state == "waiting" and two.sitting >= 1.0):
+		near = minf(near, one.spot.distance_to(two.spot)) if one.state in ["eating", "done"] else near
+		await get_tree().process_frame
+	check("then it sits down", two.state == "waiting" and two.sitting >= 1.0 and near > 1.0, [two.state, near])
+	g.seats = all
+	await until(func() -> bool: return not is_instance_valid(one) or one.state == "leaving", 40.0)      # it still lays down its coins
+	e.free()
 
 
 ## feet reach the ground they stand on, all the way

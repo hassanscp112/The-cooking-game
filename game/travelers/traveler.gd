@@ -42,6 +42,7 @@ var ware: Dictionary = Ware.WAYS.sip       # how that is held, see ware.gd
 var how := "sip"                           # sip, bite or scoop
 var seat_spot := {}                        # see Paths.seats(), `at` fits its own legs
 var seat_no := -1
+var taken := Callable()                    # does somebody else still sit there?
 var state := "away"
 var had: Array[String] = []                # what it has eaten already. The host's to know
 var parent := 0                            # a child (little.gd) came with this one: its number,
@@ -768,10 +769,31 @@ func arrive(points: Array, slip := Callable(), sheet := Callable()) -> void:
 	if slip.is_valid():
 		if not await _order(points, slip, sheet, run): return
 		points = []
+	if not await _until_free(run): return
 	see(func() -> Variant: return cook.call() if left_to_go() < 5.5 and cook.is_valid() else null)
 	walk(points + Paths.way(points[-1] if points else spot, seat_spot.stand) + [seat_spot.at], seat_spot.face)
 	if not await _arrived(run): return
 	await _take_seat(run)
+
+
+## somebody still eats on its seat: it stays where it is, at the counter, and watches the cooks
+func _until_free(run: int) -> bool:
+	if not taken.is_valid() or not taken.call():
+		return true
+	var was := state
+	if not _holding:
+		state = "waiting"
+	see(cook if cook.is_valid() else null)
+	var side := 1.0
+	while taken.call():
+		side = -side
+		lean = Vector3(0.05, 0, 0.07 * side)                             # from one foot to the other
+		tilt = Vector3(0, 0, -0.08 * side)
+		if not await rest(_luck.randf_range(0.8, 1.6), run): return false
+	lean = Vector3.ZERO
+	tilt = Vector3.ZERO
+	state = was
+	return true
 
 
 func _take_seat(run: int) -> void:
@@ -1663,6 +1685,7 @@ func settle_down() -> void:
 	say_it()
 	var run := new_run()
 	state = "settling"
+	if not await _until_free(run): return
 	see(null)
 	walk(Paths.way(spot, seat_spot.stand) + [seat_spot.at], seat_spot.face)
 	if not await _arrived(run): return
@@ -1837,6 +1860,7 @@ func robbed() -> void:
 		_pass_time(run)
 	else:
 		if is_down() and not await _get_up(run): return
+		if not await _until_free(run): return
 		walk(Paths.way(spot, seat_spot.stand) + [seat_spot.at], seat_spot.face)
 		if not await _arrived(run): return
 		await _take_seat(run)
