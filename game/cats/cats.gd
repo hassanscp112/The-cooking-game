@@ -181,6 +181,8 @@ func _find_logs() -> void:
 
 
 func log_free(s: Dictionary, for_: CampCat) -> bool:
+	if kitchen.who("cook_near").any(func(p: Node) -> bool: return p.cook_near(Vector3(s.at.x, 0, s.at.y), 0.40)):      # a cook sits there
+		return false
 	return cats.all(func(c: CampCat) -> bool: return c == for_ or c.kit.goal().distance_to(s.at) > 0.42)
 
 

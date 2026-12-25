@@ -31,6 +31,7 @@ var _bob := Soft.new(Vector2.ZERO, 2.3, 0.48)             # the head lags behind
 var _spin := Soft.new(0.0, 2.2, 0.35)                     # the shoulders after a throw
 var _down := 0.0                           # 1: it sits on the ground, its legs straight out, see Cook.sit
 var _new := true
+var _nods := 0.0                           # 1: it chews
 
 
 ## puts the body on a friend's cook
@@ -55,9 +56,15 @@ static func wear(who: Cook, seat: int) -> Runner:
 func follow(dt: float) -> void:
 	if dt <= 0.0:
 		return
+	_nods = move_toward(_nods, 1.0 if cook.chews > 0.0 else 0.0, dt * 8.0)
+	if cook.sits.is_valid() and cook.on_log:
+		_perch(cook.sits.call(), dt)
+		return
 	if cook.sits.is_valid():
 		_ride(cook.sits.call(), dt)
 		return
+	sitting = 0.0
+	log_under = {}
 	_down = move_toward(_down, 1.0 if cook._sits > 0.0 else 0.0, dt * (5.0 if cook._sits > 0.0 else 2.6))
 	_soles = cook.head.y - EYES + 0.05 + 0.80 * _down
 	var high := _ground(Vector3(cook.head.x, 0, cook.head.z))
@@ -112,6 +119,44 @@ func _ride(on: Transform3D, dt: float) -> void:
 			h.aim = on * Transform3D(_hand_turn(Vector3(k * 0.25, -0.75, -0.62), Vector3(-k, -0.2, 0)), Vector3(k * 0.315, 0.215, -0.08))
 		puppet.hand[s] = Transform3D(Basis(), (transform * puppet.bones.transform).affine_inverse() * h.shown.origin)
 		puppet.elbow[s] = Vector3(Puppet.SIGN[s] * 0.8, -0.5, 0.4)
+	puppet.limbs(dt)
+
+
+## what chewing does to the head: radians up and down
+func _chew() -> float:
+	return 0.07 * _nods * sin(_t * 21.0)
+
+
+## it sits on a log, feet on the ground before it, the cloak over the bark: `on` is the place on the bark, looking ahead. See yum/yum.gd
+func _perch(on: Transform3D, dt: float) -> void:
+	_t += dt
+	_new = true                                                            # when it gets up it begins anew
+	yaw = on.basis.get_euler().y
+	var ahead := dir(yaw)
+	var at := on.origin + ahead * behind
+	var low := maxf(Clearing.high(Vector2(at.x, at.z)), on.origin.y - 0.56)      # on a high trunk the feet hang
+	transform = Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, low, at.z))
+	spot = at
+	seat = on.origin.y - low
+	sitting = 1.0
+	log_under = cook.on_log
+	var look := clampf(angle_difference(yaw, cook.yaw), -1.35, 1.35)
+	puppet.hips = Transform3D(Basis(Vector3.UP, look * 0.12) * Basis(Vector3.RIGHT, 0.10), Vector3(0, seat + bottom, behind))
+	puppet.back = Vector3(-0.13 + 0.016 * sin(_t * 1.7), look * 0.38, 0.02 * sin(_t * 0.8))
+	puppet.shrug = [0.0, 0.0]
+	puppet.neck = Basis(Vector3.UP, look * 0.62) * Basis(Vector3.RIGHT, clampf(cook.pitch * 0.75, -0.9, 0.6) + _chew())
+	puppet.bones.scale = Vector3.ONE
+	puppet.trunk()
+	for s in 2:
+		var k: float = Puppet.SIGN[s]
+		puppet.foot[s] = Transform3D(Basis(Vector3.UP, -k * OUT), Vector3(k * wide * 1.1, puppet.ankle, -0.03 if s == 0 else 0.05))
+		puppet.toe[s] = 0.0
+		var h: Hand = cook.hands[s]
+		if h.held == null and h.mood == "rest":
+			var knee := transform * puppet.bones.transform * on_knee(s).origin
+			h.aim = Transform3D(_hand_turn(basis * Vector3(-k * 0.22, -0.32, -1), basis * Vector3(-k * 0.15, -1, 0.2)), knee)
+		puppet.hand[s] = Transform3D(Basis(), (transform * puppet.bones.transform).affine_inverse() * h.shown.origin)
+		puppet.elbow[s] = Vector3(k * 0.45, -1.0, 0.05)
 	puppet.limbs(dt)
 
 
@@ -230,7 +275,7 @@ func frame(dt: float) -> void:
 	# the head: where it looks, plus a nod that comes too late
 	var bob: Vector2 = _bob.follow(Vector2(-pull.x, pull.z) * 0.012 * FUNK, dt)
 	bob = bob.limit_length(0.30)
-	var g := Vector3(clampf(_gaze.y * 0.75, -0.9, 0.6) - bob.y - 0.10 * sways * cos(2.0 * ph + 0.6), twist, -bob.x + 0.5 * knock.x + 0.12 * sin(ph + 0.5) * sways)
+	var g := Vector3(clampf(_gaze.y * 0.75, -0.9, 0.6) + _chew() - bob.y - 0.10 * sways * cos(2.0 * ph + 0.6), twist, -bob.x + 0.5 * knock.x + 0.12 * sin(ph + 0.5) * sways)
 	puppet.neck = Basis(Vector3.UP, g.y) * Basis(Vector3.RIGHT, g.x) * Basis(Vector3.BACK, g.z)
 
 	# longer on its way up, shorter when it comes down

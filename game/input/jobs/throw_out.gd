@@ -16,7 +16,7 @@ func help() -> Item:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	if held == null or hit.is_empty() or hit.collider is Item or hit.normal.y < 0.6 or hit.position.y > 0.4:
+	if held == null or hit.is_empty() or hit.collider is Item or hit.normal.y < 0.6 or hit.position.y > 0.4 or f.cook.on_log:      # on a log one drinks it, see yum_eat.gd
 		return null
 	var l := f.cook.kitchen.get_node_or_null("Liquids") as Liquids
 	if l == null or not l.brews.has(held.id) or not l.pours(held) and l.brews[held.id].pieces() == 0 and l.bits.of_things(held.id).is_empty():
