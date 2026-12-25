@@ -28,7 +28,7 @@ const MORNING := ["carrot", "onion", "mushroom", "meat", "salt", "spoon"]      #
 ##      pumpkin = {rack = Vector2(4, 2), bare = true},                  it stands there without a crate
 ##      oil = {thing = "oil_cruet", rack = Vector2(4.2, 0), turn = 30}, no food but one thing with a card, on the rack
 ##      salt = {thing = "salt_cellar", at = Vector3(0.1, -0.58, 0)}}    or on the counter
-## `floor`: how high it stands, the counter if there is nothing
+## `floor`: how high it stands, the counter if there is nothing. `own`: a script that extends Pantry.Crate and makes its body and its look itself in build(), like the reed basket of the carp
 const CRATES := [
 	["carrot", Vector3(1.02, -0.46, 4), [[-0.035, 0.108, -0.010, 0, 14, 0], [0.050, 0.110, 0.006, 0, 172, 0]]],
 	["onion", Vector3(1.385, -0.44, -5), [[-0.046, 0.098, -0.012, 14, 30, 8], [0.058, 0.100, 0.016, -10, 160, -12]]],
@@ -182,7 +182,7 @@ func _take_away(kind: String, number: int) -> void:
 
 
 func _new_crate(kind: String, l: Dictionary) -> void:
-	var b := Crate.new()
+	var b: Crate = load(l.own).new() if l.has("own") else Crate.new()
 	b.name = "Crate_" + kind
 	b.kitchen = kitchen
 	b.kind = kind
@@ -193,16 +193,19 @@ func _new_crate(kind: String, l: Dictionary) -> void:
 	add_child(b)
 	var on_top: Array = l.get("places", [])
 	var heap: Dictionary = l.get("heap", {})
-	if heap.is_empty():
+	if l.has("own"):
+		b.call("build")
+	elif heap.is_empty():
 		heap = _own_heap(kind, b.half, l.get("bare", false))
 		on_top = heap.top
-	if not l.has("rack"):                                    # on the rack they are one piece with it
+	if not l.has("rack") and not l.has("own"):                                    # on the rack they are one piece with it
 		var m := MeshInstance3D.new()
 		m.mesh = _box()
 		m.material_override = _wood
 		b.add_child(m)
-	_solid(b, heap.get("high", 0.072), l.get("bare", false))
-	if heap.many:
+	if not l.has("own"):
+		_solid(b, heap.get("high", 0.072), l.get("bare", false))
+	if heap.get("many"):
 		b.add_child(_heap(kind, heap))
 	for p: Array in on_top:
 		b.places.append(b.transform * Transform3D(Basis.from_euler(Vector3(p[3], p[4], p[5]) * PI / 180.0), Vector3(p[0], p[1], p[2])))

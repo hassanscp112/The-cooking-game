@@ -50,6 +50,11 @@ var foods := {
 		browns = 1.0, dark = Color(0.56, 0.42, 0.29), light = Color(0.93, 0.85, 0.71), paint = "res://seafood/art/fish_big.png"},
 }
 
+## the carp wait in a reed basket in the pool, right of the stone where water is fetched: tail up, their front down in the cold water
+var crates := {
+	carp = {at = Vector3(1.50, -3.86, -24.0), floor = -0.27, own = "res://seafood/basket.gd", places = [[-0.085, 0.165, 0.010, -66.0, 14.0, 0.0], [0.075, 0.150, -0.035, -60.0, -78.0, 0.0]]},
+}
+
 ## the middle of the closed fish and half its height, from front to tail: printed by tools/art/make_fish.py
 var shapes := {
 	carp = {from = -0.21, to = 0.114, wide = Vector2(0.50, 1.0), spine = [Vector3(0, -0.0037, 0.0690), Vector3(0, -0.0021, 0.0748), Vector3(0, -0.0019, 0.0781), Vector3(0, -0.0014, 0.0792), Vector3(0, -0.0004, 0.0799), Vector3(0, 0.0000, 0.0796), Vector3(0, -0.0014, 0.0772), Vector3(0, -0.0023, 0.0735), Vector3(0, -0.0012, 0.0693), Vector3(0, -0.0013, 0.0633), Vector3(0, -0.0017, 0.0565), Vector3(0, -0.0017, 0.0492), Vector3(0, -0.0038, 0.0409), Vector3(0, -0.0051, 0.0345), Vector3(0, -0.0048, 0.0305), Vector3(0, -0.0037, 0.0280)]},

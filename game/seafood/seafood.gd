@@ -22,7 +22,6 @@ const LEAN := -0.07                          # it leans to the fire a little, ra
 const PEEK := 0.42                           # and back when somebody has it in their hands
 const GEAR := "res://seafood/art/gear.glb"
 const SHEET := "res://seafood/art/gear.png"
-const BASKET := Vector3(1.50, -0.27, -3.86)  # in the pool, right of the stone where water is fetched
 
 var kitchen: Kitchen
 var stands: Array[Stand] = []
@@ -128,7 +127,6 @@ func _build() -> void:
 	for i in stands.size():
 		mm.set_instance_transform(i, stands[i].shown())
 	add_child(fat)
-	_basket()
 	add_child(sauces)
 
 
@@ -161,46 +159,6 @@ static func _mesh(part: String) -> Mesh:
 	var out := m.mesh
 	m.free()
 	return out
-
-
-## The reed basket in the pool: the carp keep cool in it. A crate like those on the counter, see pantry/pantry.gd
-class Basket:
-	extends Pantry.Crate
-
-	func over(p: Vector3) -> bool:
-		var q := global_transform.affine_inverse() * p
-		return Vector2(q.x / 0.27, q.z / 0.21).length() < 1.1 and q.y > -0.1 and q.y < 0.5
-
-
-func _basket() -> void:
-	var pantry := kitchen.get_node_or_null("Pantry") as Pantry
-	if pantry == null:
-		return
-	var b := Basket.new()
-	b.name = "Crate_carp"
-	b.kitchen = kitchen
-	b.kind = "carp"
-	b.collision_layer = 1
-	b.collision_mask = 0
-	b.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(-24.0)), BASKET)
-	var m := MeshInstance3D.new()
-	m.mesh = _mesh("Basket")
-	m.material_override = Paint.mat(SHEET)
-	b.add_child(m)
-	var s := CylinderShape3D.new()
-	s.radius = 0.24
-	s.height = 0.25
-	var c := CollisionShape3D.new()
-	c.shape = s
-	c.position.y = 0.125
-	b.add_child(c)
-	pantry.add_child(b)
-	for p: Array in [[Vector3(-0.085, 0.165, 0.010), 14.0, 24.0], [Vector3(0.075, 0.150, -0.035), -78.0, 30.0]]:         # tail up, its front down in the cold water
-		b.places.append(b.transform * Transform3D(Basis(Vector3.UP, deg_to_rad(p[1])) * Basis(Vector3.RIGHT, deg_to_rad(p[2] - 90.0)), p[0]))
-		b.ids.append(-1)
-		b.gone.append(0.0)
-	pantry.crates.append(b)
-	pantry._stock_all()
 
 
 # ------------------------------------------------------------ every frame

@@ -65,6 +65,7 @@ def section(f, t, vs=None):
     h, w, y0 = f['high'](t), f['wide'](t), f['low'](t)
     y = .5 + .5 * np.cos(a)
     x = np.sin(a) ** .80 * (1 + .10 * np.cos(a))
+    x = np.where((y > 1 - 1e-9) | (y < 1e-9), 0, x)                 # both sides meet exactly there
     return y, w * x, y0 + h * y
 
 
@@ -77,7 +78,7 @@ class Skin:
         self.v, self.n, self.uv, self.c, self.t = [], [], [], [], []
         self.k = 0
 
-    def grid(self, P, UV, C=None, flip=False, normal=None):
+    def grid(self, P, UV, C=None, flip=False, normal=None, one=False):
         """a sheet of places, P[i][j]"""
         P = np.asarray(P, float)
         a, b = P.shape[:2]
@@ -93,16 +94,17 @@ class Skin:
         i = np.arange(a * b).reshape(a, b) + self.k
         q = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
         t = np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]])
-        self.put(P.reshape(-1, 3), np.asarray(normal).reshape(-1, 3), np.asarray(UV, float).reshape(-1, 2), np.ones((a * b, 4)) if C is None else np.asarray(C, float).reshape(-1, 4), t, flip)
+        self.put(P.reshape(-1, 3), np.asarray(normal).reshape(-1, 3), np.asarray(UV, float).reshape(-1, 2), np.ones((a * b, 4)) if C is None else np.asarray(C, float).reshape(-1, 4), t, flip, one)
 
-    def put(self, v, n, uv, c, t, flip=False):
-        """wound so that the outside is where the normals look"""
+    def put(self, v, n, uv, c, t, flip=False, one=False):
+        """wound so that the outside is where the normals look; `one`: all of it the same way round, as most of it says"""
         v = np.asarray(v, float)
         q = v[np.asarray(t) - self.k]
         area = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
-        keep = np.linalg.norm(area, axis=1) > 1e-10
+        keep = np.linalg.norm(area, axis=1) > 1e-12
         t = np.asarray(t)[keep]
-        same = np.einsum('ij,ij->i', area[keep], np.asarray(n)[t - self.k].mean(1)) < 0
+        same = np.einsum('ij,ij->i', area[keep], np.asarray(n)[t - self.k].mean(1))
+        same = np.full(len(t), same.sum() < 0) if one else same < 0
         t[same] = t[same][:, ::-1]
         self.v.append(v), self.n.append(n), self.uv.append(uv), self.c.append(c), self.t.append(t)
         self.k += len(v)
@@ -143,7 +145,7 @@ def fin(s, root, tip, out, thick, part, half=None):
     nn /= np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9)
     U = np.array([UV[0][i] for i in loop])
     cc = np.array([C[0][i] for i in loop])
-    s.grid(np.stack([A, B]), np.stack([U, U]), np.stack([cc, cc]), normal=np.stack([nn, nn]))
+    s.grid(np.stack([A, B]), np.stack([U, U]), np.stack([cc, cc]), normal=np.stack([nn, nn]), one=True)
 
 
 def fins(s, f, half=None, only=None):
@@ -246,21 +248,20 @@ def fold():
             V.append(v), D.append(inner(f, t, v, x))
         O, V, D = map(np.array, (O, V, D))
         T = np.repeat(LONGWAYS[:, None], K + 1, 1)
-        c = mark(D, sd, f['low'](T), 1.0)
+        c = co = mark(D, sd, f['low'](T), 1.0)
         n = np.cross(np.gradient(O, axis=0), np.gradient(O, axis=1))
         n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-12)
         if n[4, K // 2, 0] * sd < 0:
             n = -n
         s.grid(O, SKIN(T, V), c, normal=n)
         m = len(FINE)
-        V, D, E = [], [], []
+        V, D = [], []
         for t in LONGWAYS:
             v, x, y = section(f, t, FINE)
             xi = inner(f, t, v, x)
             I.append(np.stack([sd * xi, y, np.full(m, place(f, t))], -1))
-            E.append(np.stack([sd * x, y, np.full(m, place(f, t))], -1))
             V.append(v), D.append(xi)
-        I, E, V, D = map(np.array, (I, E, V, D))
+        I, V, D = map(np.array, (I, V, D))
         T = np.repeat(LONGWAYS[:, None], m, 1)
         low = f['low'](T)
         c = mark(D, sd, low, 1.0)
@@ -271,10 +272,17 @@ def fold():
         deep = .55 + .45 * step(.030, .0, D)                        # shade in the hollow
         uv = np.stack([1 + (T * (S - 3) + 1.5) / S, ((.5 + sd * V * .5) * (S - 3) + 1.5) / S], -1)      # uv.x 1..2: the inside picture
         s.grid(I, uv, mark(D, sd, low, deep), normal=n)
-        a, b = E[0], I[0]                                          # the cut in front
-        s.grid(np.stack([a, b]), np.full((2, m, 2), [-1., 0.]), np.stack([c[0], c[0]]), normal=np.tile([0., 0., -1.], (2, m, 1)))
-        a, b = E[-1], I[-1]
-        s.grid(np.stack([a, b]), np.full((2, m, 2), [-1., 0.]), np.stack([c[-1], c[-1]]), normal=np.tile([0., 0., 1.], (2, m, 1)))
+        for e, way in ((0, -1.), (-1, 1.)):                         # the cut in front, and the root of the tail: from every corner of the skin to every corner of the inside
+            a, b, k, j = O[e], I[e], 0, 0
+            tri = []
+            while k < len(a) - 1 or j < m - 1:
+                if j == m - 1 or (k < len(a) - 1 and a[k + 1, 1] >= b[j + 1, 1]):
+                    tri.append((k, k + 1, len(a) + j))
+                    k += 1
+                else:
+                    tri.append((k, len(a) + j + 1, len(a) + j))
+                    j += 1
+            s.put(np.concatenate([a, b]), np.tile([0., 0., way], (len(a) + m, 1)), np.tile([-1., 0.], (len(a) + m, 1)), np.concatenate([co[e], c[e]]), np.array(tri) + s.k)
 
     def half(sd):
         def colours(a):
