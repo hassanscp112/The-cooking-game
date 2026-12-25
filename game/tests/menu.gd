@@ -1,0 +1,263 @@
+extends Node
+## Checks the start, the slate and the settings without a screen:
+##   godot --headless --fixed-fps 60 res://tests/menu.tscn
+
+var main := Main.new()
+var bad := 0
+var good := 0
+var _at := Vector2.ZERO
+
+
+func _ready() -> void:
+	_kept()
+	_marks()
+	main.lively = true
+	get_tree().root.add_child.call_deferred(main)
+	await wait(0.2)
+	Settings.keep = false
+	await _start()
+	await _pause()
+	await _heard()
+	await _join()
+	print("%d checks fine, %d wrong" % [good, bad])
+	get_tree().quit(1 if bad else 0)
+
+
+func wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+
+func check(what: String, ok: bool, more: Variant = "") -> void:
+	if ok:
+		good += 1
+	else:
+		bad += 1
+		print("WRONG: ", what, "  ", more)
+
+
+# ------------------------------------------------------------ helpers
+
+func _mouse(at: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = at
+	e.global_position = at
+	e.relative = at - _at
+	_at = at
+	Input.parse_input_event(e)
+	await get_tree().process_frame
+
+
+func _button(down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.position = _at
+	e.global_position = _at
+	Input.parse_input_event(e)
+	await get_tree().process_frame
+
+
+func _finger(at: Vector2) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventScreenTouch.new()
+		e.position = at
+		e.pressed = down
+		Input.parse_input_event(e)
+		await wait(0.05)
+
+
+func _key(what: String) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventAction.new()
+		e.action = "ui_" + what
+		e.pressed = down
+		Input.parse_input_event(e)
+		await get_tree().process_frame
+
+
+## the middle of a word in the soup, on the window
+func _word(w: String) -> Vector2:
+	var p := Vector3.ZERO
+	var n := 0
+	for l in main.title._letters:
+		if main.title.words[l.word] == w:
+			p += l.node.global_position
+			n += 1
+	return main.title_cam.unproject_position(p / n) / Vector2(main.view.view.size) * Vector2(get_window().size)
+
+
+func _pot() -> int:
+	return main.kitchen.items.filter(func(i: Item) -> bool: return i.kind == "cauldron")[0].id
+
+
+# ------------------------------------------------------------ the checks
+
+func _kept() -> void:
+	Settings.begin()
+	Settings.now = Settings.USUAL.duplicate()                # whatever this device's own are
+	check("nothing set: the game is as it was made", is_equal_approx(Settings.turn(), 1.0) and is_equal_approx(Settings.light(), 1.0) and is_equal_approx(Settings.button(), 1.0) and absf(Settings.loud(8.0)) < 0.01)
+	Settings.file = "user://settings-test.cfg"
+	Settings.keep = true
+	Settings.put("look", 8.0)
+	Settings.put("name", "Tester")
+	Settings.now = Settings.USUAL.duplicate()
+	Settings._read = false
+	Settings.begin()
+	check("settings are there again the next time", Settings.now.look == 8.0 and Settings.now.name == "Tester", Settings.now)
+	check("friends read the name one has set", Net.my_name() == "Tester")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.file))
+	Settings.now = Settings.USUAL.duplicate()
+	Settings.keep = false
+
+
+## No picture may have a cross in it. That is a dot with neighbours on all four sides and empty corners, and also an arrow with a thin
+## line behind its head: small as they are, it looks like one lying down.
+func _marks() -> void:
+	for n: String in Marks.PICTURES:
+		var rows: Array = Marks.PICTURES[n]
+		check("the lines of the picture %s are equally long" % n, rows.all(func(r: String) -> bool: return r.length() == rows[0].length()))
+		check("no cross in the picture " + n, not _cross(rows))
+	check("the check finds an arrow with a line", _cross(["...#.....", "..##.....", ".########", "..##.....", "...#....."]))
+	check("the check finds a plain cross", _cross(["..#..", "..#..", "#####", "..#..", "..#.."]))
+
+
+func _cross(rows: Array) -> bool:
+	var on := func(p: Vector2i) -> bool: return p.y >= 0 and p.y < rows.size() and p.x >= 0 and p.x < rows[0].length() and rows[p.y][p.x] == "#"
+	for y in rows.size():
+		for x: int in rows[0].length():
+			var p := Vector2i(x, y)
+			if not (on.call(p) and [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT].all(func(d: Vector2i) -> bool: return on.call(p + d))):
+				continue
+			if not [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)].any(func(d: Vector2i) -> bool: return on.call(p + d)):
+				return true
+			for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				var side := Vector2i(d.y, d.x)
+				var thin := 0
+				for i in range(1, 9):
+					if not on.call(p + d * i):
+						break
+					thin = thin + 1 if not on.call(p + d * i + side) and not on.call(p + d * i - side) else 0
+				if thin >= 3:
+					return true
+	return false
+
+
+func _start() -> void:
+	var t := main.title
+	check("the game starts at the pot", t.on and not main.cooking)
+	await wait(2.5)
+	var soup: Liquids = main.kitchen.get_node("Liquids")
+	var real := t._kept
+	check("the words swim in a soup of their own", soup.brews[_pot()] == t._own and real != null and real != t._own)
+	for w: String in t.words:
+		await _mouse(_word(w))
+		await _mouse(_word(w) + Vector2(1, 0))
+		check("pointing at " + w, t.over == w, t.over)
+	var far := 0.0
+	for i in 40:                                             # stirring like mad
+		await _mouse(_word("JOIN").lerp(_word("QUIT"), 0.5 + 0.5 * sin(i * 0.7)) + Vector2(0, 40 * cos(i * 0.9)))
+		for l in t._letters:
+			far = maxf(far, l.p.distance_to(l.home))
+	check("one can stir them, but always read them", far > 0.004 and far < 0.05, far)
+	await _mouse(Vector2(5, 5))
+	check("beside the pot is nothing", t.over == "")
+	await wait(1.0)
+	await _key("down")
+	check("keys: the first word", t.over == t.words[0], t.over)
+	await _key("down")
+	check("keys: the next word", t.over == t.words[1], t.over)
+	await _key("accept")
+	await wait(0.4)
+	check("Join opens the slate", main.hud.board.page == "join", main.hud.board.page)
+	await _key("cancel")
+	check("one step back, and the slate is gone", not main.hud.board.open())
+	await wait(0.5)
+	await _mouse(_word("COOK"))
+	await _button(true)
+	await _button(false)
+	await wait(0.6)
+	check("up from the pot", t.flying() and main.cooking)
+	await wait(1.6)
+	check("and into the cook's eyes", not t.on and main.view.view.get_camera_3d() == main.kitchen.my_cook().camera)
+	check("the real soup is back in the pot", soup.brews[_pot()] == real)
+
+
+func _pause() -> void:
+	var h := main.kitchen.my_cook().hands[0]
+	await _key("cancel")
+	await wait(0.5)
+	check("Esc: the slate", main.hud.board.page == "pause" and main.hud.paused())
+	check("only two mittens at a time", not h.visible)
+	await _key("cancel")
+	await wait(0.4)
+	check("Esc again: cook on", not main.hud.paused() and h.visible and not main.hud.board.visible)
+	main.hud.show_pause(true)
+	await wait(0.4)
+	for i in 3:
+		await _key("down")
+	await _key("accept")
+	await wait(0.2)
+	check("four lines down are the settings", main.hud.board.page == "settings", main.hud.board.page)
+	await _key("cancel")
+	check("back to the first page", main.hud.board.page == "pause")
+	main.hud.board.put_away()
+	await wait(0.4)
+	main.leave()
+	await wait(1.0)
+	check("leaving goes back to the pot", main.title.on and not main.cooking and main.title._own != null)
+	main.start()
+	check("nothing jumps: it flies again", main.title.flying())
+	await wait(1.6)
+	check("cooking again", main.cooking and not main.title.on)
+
+
+func _heard() -> void:
+	var c := main.kitchen.my_cook().camera
+	Settings.put("view", 80.0)
+	check("a wider view at once", is_equal_approx(c.fov, 80.0), c.fov)
+	Settings.put("sound", 0.0)
+	check("quiet at once", AudioServer.get_bus_volume_db(0) < -60.0, AudioServer.get_bus_volume_db(0))
+	Settings.put("bright", 8.0)
+	check("brighter at once", main.view.material.get_shader_parameter("exposure") > 1.2)
+	main.hud.touch = true
+	main.hud.cooking(true)
+	var was := main.hud.stick_at()
+	check("the stick is on the left", was.x < main.hud.size.x * 0.5 and main.hud.jump_at().x > main.hud.size.x * 0.5)
+	Settings.put("left", true)
+	check("left-handed: the other way round", main.hud.stick_at().x > main.hud.size.x * 0.5 and main.hud.jump_at().x < main.hud.size.x * 0.5)
+	Settings.put("buttons", 10.0)
+	check("bigger buttons", main.hud.stick_wide() > Hud.STICK * 1.5)
+	Settings.now = Settings.USUAL.duplicate()
+	for k: String in Settings.USUAL:
+		Settings.now[k] = null
+		Settings.put(k, Settings.USUAL[k])
+	await _finger(main.hud._menu_at() * Vector2(get_window().size) / main.hud.size)
+	await wait(0.5)
+	check("a finger on the three lines: the slate", main.hud.board.page == "pause", main.hud.board.page)
+	main.hud.touch = false
+
+
+func _join() -> void:
+	main.leave()
+	await wait(2.0)
+	Net.search(false)                                        # what else is running here is not to be found
+	main.hud.board.show_page("join", main.title_cam)
+	await wait(0.4)
+	var f: LineEdit = main.hud.board._lines.filter(func(l: Control) -> bool: return l is LineEdit)[0]
+	f.grab_focus()
+	main.hud.board.keyboard = func() -> int: return get_window().size.y / 2
+	await wait(1.0)
+	check("a phone's keyboard doesn't cover what one types", f.get_global_rect().end.y < main.hud.size.y * 0.5, f.get_global_rect().end.y)
+	main.hud.board.keyboard = func() -> int: return 0
+	f.text = "48a2 9137"
+	f.text_changed.emit(f.text)
+	check("a friend's number: six digits, read out in threes", f.text == "482 913", f.text)
+	main.hud.board.found({"1.2.3.4:5": {name = "Ali", cooks = 2}})
+	check("somebody is typing: the list waits", main.hud.board._found.is_empty())
+	f.release_focus()
+	main.hud.board.found({"1.2.3.4:5": {name = "Ali", cooks = 2}})
+	check("a kitchen on this Wi-Fi", main.hud.board._lines.any(func(l: Control) -> bool: return l is Chalk and l.text == "Ali"))
+	main.hud.knocking(true)
+	check("knocking", main.hud.board.page == "knock")
+	main._failed("Nobody answered.")
+	check("nobody there: back to the list, with a word why, and the number still stands there", main.hud.board.page == "join" and main.hud.board._note.text == "Nobody answered." and main.hud.board._typed == "482 913")

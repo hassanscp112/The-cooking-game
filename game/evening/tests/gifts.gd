@@ -18,7 +18,7 @@ func tests() -> Array[Callable]:
 	y = e.gifts
 	if not Plugs.all().any(func(p: RefCounted) -> bool: return p.title == "Mortars"):
 		Plugs._all.append(Fake.new())
-	return [_only_soup, _on_its_back, _a_few_today, _the_rest, _the_rope, _to_its_place, _a_way_of_cooking, _stop_and_go_on, _newer_game, _for_a_friend, _cozy, _everything, _clean_up]
+	return [_only_soup, _on_its_back, _a_few_today, _the_rest, _the_rope, _to_its_place, _a_way_of_cooking, _stop_and_go_on, _newer_game, _for_a_friend, _real_ones, _cozy, _everything, _clean_up]
 
 
 ## a cart from the beginning, nobody comes by themselves
@@ -59,7 +59,7 @@ func _on_its_back() -> void:
 	print("       the traveler was %.2f m away" % t.global_position.distance_to(Gifts.spot(0).origin))
 	check("nobody walks through it", k.blocks.any(func(b: Vector3) -> bool: return b == y._shown[0].block))
 	check("and goes on to its seat", await until(func() -> bool: return t.state == "waiting", 60.0), t.state)
-	check("the next one is something else", y.next_one() == "bowls", y.next_one())
+	check("the next one is something else", y.next_one() == "tea", y.next_one())
 	await stand(-1.2, 6.0, y.middle(0))
 	check("looking at it shows the note", await until(func() -> bool: return e.papers.reading == Papers.GIFT and e.papers._in > 0.9, 2.0), [e.papers.reading, e.papers._in])
 
@@ -149,7 +149,7 @@ func _to_its_place() -> void:
 	await wait(0.2)
 	check("the bundle is gone, the place by the road empty", y.slots[0].is_empty() and k.thing(Gifts.FIRST) == null and y.room() == 0 and y._flag == null)
 	check("and there are oil and pepper", "oil" in e.can().foods and "black_pepper" in e.can().foods, e.can().foods)
-	check("the next is on its way soon", y.next_one() == "bowls", y.next_one())
+	check("the next is on its way soon", y.next_one() == "tea", y.next_one())
 
 
 ## the short way, for what has been tried above
@@ -179,6 +179,11 @@ func _a_way_of_cooking() -> void:
 	check("on its own table, with its things", k.tables.any(func(t: Table) -> bool: return t.spot == "back_left") and k.thing(39690) != null)
 	check("somebody may ask for something cold now", "cold" in e.can().makes, e.can().makes)
 	check("its block is there, that of the bundle isn't", k.blocks.size() == blocks, [k.blocks.size(), blocks])
+	await stand(2.4, -2.6, Vector3(0, 1, 0))
+	f.walk = Vector2(0, -1)
+	await wait(0.5)
+	f.walk = Vector2.ZERO
+	check("who stood in its way gets out", k.table_gap(c.place) > 0.1, [c.place, k.table_gap(c.place)])
 	var had := k.items.filter(func(i: Item) -> bool: return i.kind == "bowl").size()
 	await quick(1)
 	check("three more bowls", k.items.filter(func(i: Item) -> bool: return i.kind == "bowl").size() == had + 3)
@@ -272,3 +277,29 @@ func _cozy() -> void:
 	k.become(w)
 	await wait(0.2)
 	check("and there again for a friend", e.cozy._there.size() == 4, e.cozy._there.keys())
+
+
+## every way of cooking that is in the game: it can come into a running game, go, and come again, and leaves nothing behind
+func _real_ones() -> void:
+	for one: Dictionary in Worth.gifts():
+		if not one.has("parts") or not Gifts.there(one) or one.id == "mortar":
+			continue
+		for p: String in one.parts:
+			k.drop_part(p)
+		await wait(0.2)
+		y.give({foods = one.get("foods", [])}, PackedInt32Array())
+		await wait(0.2)
+		var before := k.items.map(func(it: Item) -> int: return it.id)
+		var was := [k.items.size(), k.blocks.size(), k.tables.size(), k.parts.size()]
+		for i in 2:
+			y.give(one, y._numbers(one.id))
+			await wait(0.5)
+			check("%s is there" % one.id, one.parts.all(func(p: String) -> bool: return k.has_node(p)) and one.makes.all(func(m: String) -> bool: return m in e.can().makes), e.can().makes)
+			var at := y.place(one.id).origin
+			var gap: float = k.items.map(func(it: Item) -> float: return it.global_position.distance_to(at) if it.kind not in Pantry.lines() else 99.0).min()
+			print("       %s: %.2f m from its flag to the nearest thing" % [one.id, gap])
+			for p: String in one.parts:
+				k.drop_part(p)
+			await wait(0.2)
+			var now := [k.items.size(), k.blocks.size(), k.tables.size(), k.parts.size()]
+			check("and gone without a trace", now == was, [now, was, k.items.filter(func(it: Item) -> bool: return k.thing(it.id) != it).map(func(it: Item) -> Array: return [it.id, it.kind, it.global_position])])

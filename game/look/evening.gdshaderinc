@@ -12,6 +12,8 @@ uniform mat4 sun_a;                                          // the picture take
 uniform mat4 sun_b;
 uniform vec4 sun_cells = vec4(0.0);
 uniform float sun_mix = 0.0;
+uniform sampler2D crowns : filter_linear, repeat_disable, hint_default_white;      // the trees from above, for the land beyond those pictures
+uniform vec4 crowns_at = vec4(-62.0, -46.0, 104.0, 104.0);   // where that begins (x and z) and how wide it is
 uniform vec3 air = vec3(0.05, 0.09, 0.10);                   // far things turn into this
 uniform vec3 air_glow = vec3(0.0);                           // and into this towards the sun
 uniform vec4 people[12];                                     // whoever stands or sits about: the place on the ground, and how tall
@@ -52,7 +54,17 @@ float _sun_sees(mat4 into, vec2 cell, vec3 at) {
 /// how much of the sun or the moon reaches this place, 0 to 1. The leaves up there move a little
 float sun_sees(vec3 at) {
 	at += vec3(sin(TIME * 0.8 + at.x * 0.6), 0.0, sin(TIME * 0.63 + at.z * 0.7 + 1.0)) * 0.035;
-	return mix(_sun_sees(sun_a, sun_cells.xy, at), _sun_sees(sun_b, sun_cells.zw, at), sun_mix);
+	float off = smoothstep(14.5, 16.8, max(abs(at.x), abs(at.z - 4.0)));      // Sun.MIDDLE and Sun.REACH: out there nobody took pictures
+	float much = 0.0;
+	if (off < 1.0) {
+		much = mix(_sun_sees(sun_a, sun_cells.xy, at), _sun_sees(sun_b, sun_cells.zw, at), sun_mix);
+	}
+	if (off > 0.0) {                                         // is there a crown between here and the light?
+		vec2 up = at.xz + sun_to.xz / max(sun_to.y, 0.20) * max(6.5 - at.y, 0.0);
+		float open = smoothstep(0.44, 0.56, textureLod(crowns, (up - crowns_at.xy) / crowns_at.zw, 0.0).r);
+		much = mix(much, mix(open, 1.0, smoothstep(5.0, 9.0, at.y)), off);
+	}
+	return much;
 }
 
 vec3 from_sun(vec3 at, vec3 face) {
