@@ -698,7 +698,6 @@ func _in_bread(b: Flatbread) -> void:
 		_bundles[b.id] = one
 	var had := one.pile.strips.size()
 	one.look()
-	b.card.palm = 14.0                                       # full of meat it lies in the open hand, and you see into it
 	if one.pile.strips.size() > had:
 		Sfx.play("soft", b.global_position, 0.35, randf_range(0.9, 1.1))
 		for i in 3:
