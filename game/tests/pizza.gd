@@ -10,12 +10,23 @@ var _r := RandomNumberGenerator.new()
 func tests() -> Array[Callable]:
 	z = k.get_node("Pizzas")
 	t = k.bring_table("end_left")
+	for i in k.items.duplicate():                            # the bakers' own things would be in the way
+		if t.gap(Vector2(i.global_position.x, i.global_position.z)) < 0.01 and z.shelf.gap(Vector2(i.global_position.x, i.global_position.z)) > 0.01 and not i.shelved:
+			k.vanish(i)
 	return [_topping, _by_hand, _baking, _cutting, _slices_to_eat, _no_square_cuts, _too_dark, _late_friend]
+
+
+## not the old one in its pot
+func dough() -> Dough:
+	for i in k.items:
+		if i is Dough and not i.shelved and i.global_position.y > 0.6:
+			return i
+	return null
 
 
 ## a flat dough on its table
 func flat(r := 0.155) -> Dough:
-	var d := thing("dough") as Dough
+	var d := dough()
 	if d == null:
 		d = k.make("dough", k.new_id(), Transform3D()) as Dough
 	var by := r / d.radius
@@ -27,6 +38,7 @@ func flat(r := 0.155) -> Dough:
 		d._level(0.2)
 	d._dirty = true
 	d.kneaded = 1.0
+	d.new = false
 	d._new_body()
 	var p := t.out(Vector2(0.12, -0.08))
 	d.global_position = Vector3(p.x, t.top + 0.002, p.y)
@@ -169,7 +181,7 @@ func _cutting() -> void:
 	var ahead := Vector3(-side.y, 0, side.x).normalized()
 	await pull(mid + ahead * 0.10)
 	var two := slices()
-	check("one pull, two halves", two.size() == 2 and thing("dough") == null, two.size())
+	check("one pull, two halves", two.size() == 2 and dough() == null, two.size())
 	if two.size() != 2:
 		return
 	var g: float = two[0].grams() + two[1].grams()

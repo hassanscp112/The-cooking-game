@@ -592,7 +592,10 @@ func _part(id: int, dir: Vector2, d: float, a: int, b: int, who: int) -> bool:
 		piece = o.piece
 	elif o is Dough and all.has(id):
 		whole = _whole(all[id])
+		var up := o.shelved                                  # a dough that lies in stock tells nothing about its shape
+		o.shelved = false
 		whole.start = {dough = o.pack(), state = (all[id] as Pizza).state(), laid = PizzaPiece.take_along(all[id])}
+		o.shelved = up
 		get_ready(o)
 		piece = _soon[2]
 		whole.area = piece.area

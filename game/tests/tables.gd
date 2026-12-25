@@ -10,16 +10,16 @@ func tests() -> Array[Callable]:
 
 
 func _there() -> void:
-	var big := k.tables.filter(func(t: Table) -> bool: return t.spot != "")
+	var big := k.tables.filter(func(t: Table) -> bool: return Table.SPOTS.has(t.spot))
 	check("asked twice it is one table", k.bring_table("back_right") in k.tables and big.size() == Table.SPOTS.size())
 	check("the counter is what it was", k.top_at(Vector2(0.3, 0.2)) == Kitchen.TOP and k.table_gap(Vector2(1.72 + 0.3, 0.74 + 0.4)) - 0.5 < 0.0001)
 	for t in k.tables:
-		var q := Vector2(0.3, -0.2) if t.half.x > 0.3 else Vector2(0.1, -0.1)      # a stove is a small one
+		var q := t.half * Vector2(0.4, -0.5)                 # a stove is a small one, a shelf a narrow one
 		var p := t.out(q)
 		check("a place on it goes there and back", t.mine(p).distance_to(q) < 0.0001 and k.table_at(p) == t and is_equal_approx(k.top_at(p), t.top), t.spot)
 	for a: Table in k.tables:
 		for b: Table in k.tables:
-			if a != b and minf(a.half.x, b.half.x) > 0.3:
+			if a != b and minf(a.half.y, b.half.y) > 0.3:
 				var near := INF
 				for i in 21:
 					for j in 11:

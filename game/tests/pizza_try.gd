@@ -23,7 +23,7 @@ func d() -> Dough:
 		if it is Dough and pizzas().all.has(it.id):
 			return it
 	for it in main.kitchen.items:
-		if it is Dough:
+		if it is Dough and not it.shelved:
 			return it
 	return null
 
@@ -96,6 +96,7 @@ func _do(c: String) -> void:
 				o._level(0.2)
 			o._dirty = true
 			o.kneaded = 1.0
+			o.new = false
 			o._new_body()
 			if w.size() > 3:
 				var at := Vector2(float(w[2]), float(w[3]))

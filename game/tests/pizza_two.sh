@@ -11,7 +11,7 @@ on ladle .3 0 .25 .237; click; wait .6; on sauce_crock; wait .3; down; wait 1.2;
 near ladle 1 .1 0; go 2.70 -.90; wait ${WA:-33}; now cuts; go 2.70 -.32; wait .3; on knife .3; see; click; wait .6; now knife; to 3.40 .9 -.42 .5; wait .4; down; drag 0 .8 1.1; up; wait .3; to 3.45 .9 -.30 .5; wait .3; down; drag 0 .8 1; up; wait .3;
 to 3.45 .9 -.52 .5; wait .3; down; drag 0 .8 1; up; wait .4; now cut; to 3.1 1.2 -1.4; until 3; wait 8; slices; wait 3" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; known; oven 1 0.9; bake 2; wait 15; go 2.85 -.25; now cheese; tub; click; wait .6; to 3.45 .9 -.25 .4; wait .1; down; wait .2; spiral 2 2.5 0 .1; up; wait .3; tell; to 3.70 .9 -.95; click; wait .6;
+play "wait 1; join 127.0.0.1; until 2; known; oven 1 0.9; bake 2; wait 15; brew ladle; brew sauce_crock; go 2.85 -.25; now cheese; tub; click; wait .6; to 3.45 .9 -.25 .4; wait .1; down; wait .2; spiral 2 2.5 0 .1; up; wait .3; tell; to 3.25 .9 -.02 .3; click; wait .8; see;
 go 2.55 .6; on peel .3 0 0 -.85; click; wait .7; on dough .4; wait .2; click; wait 1.4; go 2.78 2.94; ospot .05 0 .1; wait .3; click; wait 1.7; now baking; wait 5; ospot .12 0 .1; wait .3; down; drag .5 0 .8; up; wait 5; ospot 0 0 .1; wait .3; click; wait 1.5; now baked;
 go 2.55 .6; to 3.40 .95 -.3; wait .3; click; wait 1.4; tell; now laid; go 2.78 2.94; to 3.5 1.45 2.5 .4; see; click; wait 1.2; go 2.6 .1; now empty; wait 11; to 3.42 .9 -.40 .4; see; click; wait 1.4; now slice; until 3; wait 8; slices; wait 3" b &
 sleep 0.5

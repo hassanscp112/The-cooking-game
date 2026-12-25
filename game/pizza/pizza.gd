@@ -956,8 +956,12 @@ func crust_bite() -> Dictionary:
 		tan += brown[k] / brown.size()
 		up += rise[k] / rise.size()
 		black += smoothstep(Browning.DARK, Browning.COAL, brown[k]) / brown.size()
-	return {kind = "dough", grams = dough.mass * 1000.0, size = dough.radius * 2.0, done = minf(2.0, up * 0.75 + smoothstep(0.05, 0.40, tan) * 0.35 + maxf(0.0, tan - Browning.BROWN) * 1.6),
-			brown = tan, black = black, dry = clampf(tan * 0.5, 0.0, 1.0), gave = 0.0, fine = 0.0, how = "oven" if up > 0.1 else "", tastes = {salt = dough.mass * 10.0}, soaked = {}, mix = {}, heat = 20.0 + 72.0 * warm}
+	var tastes := {}                                         # what was kneaded into it: salt, herbs
+	for k: String in dough.mix:
+		if k.begins_with("~"):
+			tastes[k.substr(1)] = float(dough.mix[k])
+	return {kind = "dough", grams = dough.grams(), size = dough.radius * 2.0, done = minf(2.0, up * 0.75 + smoothstep(0.05, 0.40, tan) * 0.35 + maxf(0.0, tan - Browning.BROWN) * 1.6),
+			brown = tan, black = black, dry = clampf(tan * 0.5, 0.0, 1.0), gave = 0.0, fine = 0.0, how = "oven" if up > 0.1 else "", tastes = tastes, soaked = {}, mix = {}, heat = 20.0 + 72.0 * warm}
 
 
 ## all of it, for the Dish
