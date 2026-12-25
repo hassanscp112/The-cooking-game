@@ -28,7 +28,7 @@ func _do(c: String) -> void:
 			var at := Vector3(float(w[2]), Cook.TALL + Clearing.high(Vector2(float(w[2]), float(w[3]))), float(w[3]))
 			var to := _ladle().pot.global_position + Vector3.UP * 0.8 - at
 			var g := Basis(Vector3.UP, atan2(-to.x, -to.z))
-			at += g * Vector3(0, -0.06, -0.12)
+			at += g * Vector3(0, -0.10, -0.30)                       # bent over it, as one is at work
 			o.news = {head = at, air = 0.0, yaw = g.get_euler().y, pitch = -0.75, aim = [Transform3D(g, at + g * Vector3(0.25, -0.6, -0.1)), Transform3D(g, at + g * Vector3(-0.25, -0.6, -0.1))],
 				squeeze = [0.0, 0.0], push = [0.0, 0.0], held = [0, 0], mood = [Hand.MOODS.find("rest"), Hand.MOODS.find("rest")]}
 			o.head = at
@@ -42,5 +42,6 @@ func _do(c: String) -> void:
 				_pulls[int(w[1])] = float(w[2])
 		"unseen":
 			main.kitchen.my_cook().visible = false
+			main.hud.visible = false
 		_:
 			await super(c)
