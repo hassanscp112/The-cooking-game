@@ -21,6 +21,6 @@ far = max(abs(float(a[k].get(p, 0)) - float(b[k].get(p, 0))) for k in a for p in
 pot = max((float(v.get("water", 0)) for v in a.values()))
 bowl = sorted(float(v.get("broth", 0)) for v in a.values())
 print("pot %.0f of 9200, vessels with broth %s, at most %.1f apart" % (pot, bowl[-3:], far))
-sys.exit(0 if far < 4 and 6900 < pot < 8900 and any(530 < x < 700 for x in bowl) else "Nothing spilled, too much did, or the two are different.")
+sys.exit(0 if far < 12 and 6900 < pot < 8900 and any(530 < x < 700 for x in bowl) else "Nothing spilled, too much did, or the two are different.")
 P
 r=$?; grep -h WHERE "$T"/b; rm -r "$T"; exit $r

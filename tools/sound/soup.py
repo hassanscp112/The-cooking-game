@@ -3,8 +3,8 @@
 import subprocess, sys, numpy as np
 R, OUT, SR = sys.argv[1] + "/", "game/liquid/sound/", 32000
 
-def load(p):
-    b = subprocess.run(["ffmpeg", "-v", "error", "-i", R + p, "-ac", "1", "-ar", str(SR), "-af", "highpass=f=70", "-f", "f32le", "-"], capture_output=True, check=True).stdout
+def load(p, low=70):
+    b = subprocess.run(["ffmpeg", "-v", "error", "-i", R + p, "-ac", "1", "-ar", str(SR), "-af", "highpass=f=%d" % low, "-f", "f32le", "-"], capture_output=True, check=True).stdout
     return np.frombuffer(b, "f4").astype(float)
 
 def save(name, a, rms):
@@ -15,8 +15,8 @@ def save(name, a, rms):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-c:a", "libvorbis", "-q:a", "4", OUT + name + ".ogg"], input=a.astype("f4").tobytes(), check=True)
     print(name, "%.2f s" % (len(a) / SR))
 
-def loop(name, p, a, b, fade, rms):
-    x = load(p)[int(a * SR):int(b * SR)]
+def loop(name, p, a, b, fade, rms, low=70):
+    x = load(p, low)[int(a * SR):int(b * SR)]
     n = int(fade * SR)
     t = np.linspace(0, np.pi / 2, n)
     y = x[n:].copy()
@@ -47,3 +47,8 @@ shot("spill_0", "splash_drip/210427_water-splash-2.ogg", 0.15, 0.7, -26)
 loop("fill", "water_stir/219473_bath-with-gurgle-02.ogg", 0.3, 5.6, 0.6, -21)
 shot("dip_0", "water_plop/364700_water-splash.ogg", 0.1, 0.8, -21)
 shot("dip_1", "water_plop/269251_splash-water.ogg", 0.1, 0.8, -21)
+# thick soup: it bubbles slowly and heavily, is hard to stir, sticks to the bottom and crackles there, and the ladle scrapes it off
+loop("glop", "frying/560945_bubbling-ground-beef.ogg", 1.0, 9.0, 0.8, -25, 160)
+loop("crackle", "frying/197997_lamb-chops-sizzling.ogg", 6.0, 13.0, 0.8, -27, 900)
+loop("mush", "pot_stir-thick/485484_squishing.ogg", 4.0, 8.6, 0.5, -25, 120)
+loop("scrape", "pot_scrape/341280_metal-soft-scrape.ogg", 1.5, 8.0, 0.8, -28, 200)

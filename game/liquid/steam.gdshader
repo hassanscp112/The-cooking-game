@@ -6,10 +6,12 @@ uniform vec3 lamp : source_color = vec3(1.0, 0.78, 0.55);
 varying float life;
 varying float seed;
 varying float strong;
+varying flat float smoke;
 
 void vertex() {
 	seed = INSTANCE_CUSTOM.x;
 	strong = INSTANCE_CUSTOM.y;
+	smoke = INSTANCE_CUSTOM.a;
 	float wide = INSTANCE_CUSTOM.z;
 	life = fract(TIME * (0.20 + 0.10 * seed) + seed * 7.31);
 	vec3 w = MODEL_MATRIX[3].xyz;
@@ -17,7 +19,7 @@ void vertex() {
 	w += vec3(cos(a), 0.0, sin(a)) * wide * 0.55 * fract(seed * 13.3) * (1.0 - life * 0.3);
 	w.x += sin(life * 4.0 + a) * 0.05 * life + life * life * 0.05;
 	w.z += cos(life * 3.0 + a * 2.0) * 0.04 * life;
-	w.y += 0.02 + life * (0.22 + 0.30 * strong);
+	w.y += 0.02 + life * (0.22 + 0.30 * strong) * (1.0 + 0.5 * smoke);
 	float size = mix(0.045, 0.15, sqrt(life)) * (0.6 + wide * 3.0);
 	vec4 q = VIEW_MATRIX * vec4(w, 1.0);
 	q.xy += VERTEX.xy * vec2(size, size * 1.5);
@@ -34,4 +36,8 @@ void fragment() {
 	// it adds light and hides little: over a bright soup it must not look like smoke
 	ALBEDO = mix(vec3(0.42, 0.44, 0.46), lamp, 0.45) * 0.50 * a;
 	ALPHA = a * 0.45;
+	if (smoke > 0.5) {                                          // this one hides, and is brown
+		ALBEDO = vec3(0.125, 0.092, 0.066) * a * 1.3;
+		ALPHA = a * 1.3;
+	}
 }

@@ -149,6 +149,10 @@ func place(it: Item, hollow: Hollow, ml: float, dt: float) -> void:
 	var push := ((v - _last_v) / maxf(dt, 0.001)).limit_length(14.0)
 	_last = middle
 	_last_v = _last_v.lerp(v, 0.5)
+	if ml < 160.0 and tip < 0.1:                             # a little of it is a puddle on the bottom, not a sheet from wall to wall
+		var small := minf(1.0, sqrt(ml * 1e-6 / (PI * 0.003)) / maxf(t.z, 0.001))
+		t.z *= small
+		t.w *= small
 	wide = maxf(maxf(t.z, t.w), 0.002)
 	visible = t.z > 0.002                                    # out of sight in a jug's belly
 	var spare := clampf((hollow.lip(tip) - level) / wide, 0.03, 0.6)
