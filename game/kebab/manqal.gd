@@ -23,8 +23,8 @@ const BED := 0.745               # half of the coals
 const SHELF := -0.48             # the shelf between the legs
 const BOARD := Rect2(-1.21, -0.24, 0.426, 0.48)      # the board: x and z
 const BOARD_TOP := 0.194
-const LAMP := Vector3(-1.013, 0.822, 0.159)           # the flame
-const HOOK := Vector3(-1.17, 0.565, 0.186)           # the fan hangs here
+const LAMP := Vector3(0.901, 0.822, 0.161)            # the flame
+const HOOK := Vector3(0.81, 0.565, 0.186)            # the fan hangs here
 const COOK_STEP := 0.25
 const STEPS := 8
 const TELL := 0.7
@@ -160,7 +160,7 @@ func _light_lamp() -> void:
 	_lamp.light_color = Color("ffc795")
 	_lamp.omni_range = 2.8
 	_lamp.omni_attenuation = 1.2
-	_lamp.position = LAMP + Vector3(0.05, 0.06, -0.05)
+	_lamp.position = LAMP + Vector3(-0.05, 0.06, -0.06)
 	add_child(_lamp)
 
 

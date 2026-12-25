@@ -1,5 +1,5 @@
 """The manqal that stands on the ground: a long trough of hammered iron on six forged legs, a shelf between them for the charcoal, a board at the
-cook's right for bread and sumac, a clay lamp over it.   python tools/art/manqal.py SCANS game/kebab
+cook's right for bread and sumac, a clay lamp at the hot end.   python tools/art/manqal.py SCANS game/kebab
 Centimetres. Zero is the trough's own zero as in kebab/manqal.gd: under the middle of the coals, LEGS over the ground. -Z is the cook's side, +X the
 hot end, at the cook's left. The same numbers stand at the top of kebab/manqal.gd."""
 import math
@@ -28,8 +28,8 @@ BOARD = (-121., -78.4, 19.4)                           # from, to, how high its 
 DEEP = 24.0                                            # and half how deep
 STRAPS = (-72, -36, 0, 36, 72)                         # iron bands round the trough
 SHELF = -48.                                           # the shelf's top
-POST = np.array([-117.0, 0, 21.5])
-LAMP, LAMP_TURN = np.array([-104.5, 81., 21.5]), 150            # its spout looks to the cooks and to the coals
+POST = np.array([81.0, 0, 21.5])                       # at the hot end, or it would stand between the counter and the travelers
+LAMP, LAMP_TURN = np.array([93.5, 81., 21.5]), 212              # its spout looks to the cooks and to the coals
 IRON, WOOD, BOARDS, CLOTH, SACK, COAL, COPPER = range(7)
 Q = [[], [], [], [], []]                               # places, normals, what it is made of, own number, triangles
 rng = np.random.default_rng(5)
@@ -200,12 +200,11 @@ for side in (0, 1):                                       # it hangs over the ra
                 fold = .75 * math.sin(c * 2.2 + side) * (r / 3)
                 return (x, rows[r][0] + .5 * math.sin(c * 1.7) * (r == 3), -26.4 + (-1 if side == 0 else 1) * ((.0 if r == 0 else .8) + .1 * rows[r][1]) + fold * (1 if side == 0 else .5))
             quad(at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), (0, 0, -1 if side == 0 else 1), CLOTH, side)
-# the lamp's iron: up at the far corner and over the board
+# the lamp's iron: up at the far corner and away from the smoke
 CROOK = [POST + [0, SHELF - 2, 0], POST + [0, 40, 0], POST + [0, 86, 0]] + [POST + [6.25 - 6.25 * math.cos(w), 86 + 6.6 * math.sin(w), 0] for w in np.linspace(.5, math.pi + .25, 6)]
 rod(CROOK, .75, 6)
-for y in (BOARD[2] + 1.0, 52.):                           # a collar on the board, and the hook the fan hangs from
-    if y < 50:
-        rod([POST + [0, y - 1.1, 0], POST + [0, y + .7, 0]], 1.6, 6)
+for y, x in ((SHELF - 4., 71.), (TOP - 5., 74.)):          # held by the leg and by the trough
+    slab((x, y - 1.3, POST[2] - 1.2), (POST[0] + 1.3, y + 1.3, POST[2] + 1.2), IRON, 0, .3, ('-x',))
 HOOK = POST + [0, 64., 0]
 rod([HOOK, HOOK + [0, -.6, -2.4], HOOK + [0, .8, -3.4]], .4, 5)
 

@@ -40,7 +40,7 @@ const GROUND := {
 	oven = {at = Vector2(4.95, 3.55), turn = -68.0, half = Vector2(0.73, 1.12), off = Vector2(0.0, -0.43), cook = Vector2(3.80, 4.01)},
 	split_wood = {at = Vector2(5.32, 4.78), turn = 27.0, half = Vector2(0.45, 0.26), cook = Vector2(4.62, 5.08)},
 	tower = {at = Vector2(5.00, 6.10), turn = 75.5, half = Vector2(0.35, 0.30), cook = Vector2(4.30, 5.92)},      # upright shawarma, its closed back to the bushes
-	manqal = {at = Vector2(0.60, -3.05), turn = 0.0, half = Vector2(0.99, 0.25), cook = Vector2(1.05, -3.70), helper = Vector2(0.15, -3.70)},      # FOR TESTING ONLY, the stations' owner gives it its place. Two cooks side by side at its own -z
+	manqal = {at = Vector2(2.40, 2.60), turn = -25.0, half = Vector2(0.99, 0.25), cook = Vector2(2.67, 2.01), helper = Vector2(3.08, 2.20)},      # several cooks side by side at its own -z
 	big_pot = {at = Vector2(-3.42, 2.52), turn = 195.0, round = 0.63, cook = Vector2(-4.27, 2.04)},               # the pot between you and the fire; the mouth of its own fire looks to the cart
 	spit = {at = Vector2(-4.45, 4.65), turn = 127.0, half = Vector2(1.20, 0.45), cook = Vector2(-5.13, 5.16), helper = Vector2(-5.45, 3.33)},      # whole animals and lying shawarma. The wheel is at its own +x end
 	animal_bench = {at = Vector2(-6.15, 4.85), turn = 127.0, half = Vector2(0.66, 0.26), cook = Vector2(-5.62, 4.46)},      # the raw animal lies on it, behind whoever turns the spit
