@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 T=$(mktemp -d)
 play() { timeout 100 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 WIND="on 7000 .3 0.17 .01 0; wait .4; down; wait .35; drag .12 0 .4; drag .12 0 .4; drag .12 0 .4; up; wait .8"
-play "start; wait .5; off trough; rope 3.42 .89 -.46 95 .42 90; bit -.33 1.02 -.52 150; brew pot 96 broth 2300; until 2; wait 1.3; go 2.72 -.42; on bread_stick .3 0 0 .05; wait .2; click; wait .9; $WIND; sticks; go 0.12 3.05; wait .3; to 0.0 .30 4.16 .4; wait .3; down; drag .2 0 .5; drag .2 0 .5; drag .2 0 .5; drag .2 0 .5; drag .2 0 .5; drag .2 0 .5; up; wait .3; to .5 .1 3.45 .4; wait .3; click; wait 1.2; sticks; go -.5 1.6; until 3; wait 24.4; sticks; wait 1.5" a &
+play "start; wait .5; off trough; rope 4.84 .89 .44 95 .42 90; bit -.33 1.02 -.52 150; brew pot 96 broth 2300; until 2; wait 1.3; go 4.14 0.48; on bread_stick .3 0 0 .05; wait .2; click; wait .9; $WIND; sticks; go 0.12 3.05; wait .3; to 0.0 .30 4.16 .4; wait .3; down; drag .2 0 .5; drag .2 0 .5; drag .2 0 .5; drag .2 0 .5; drag .2 0 .5; drag .2 0 .5; up; wait .3; to .5 .1 3.45 .4; wait .3; click; wait 1.2; sticks; go -.5 1.6; until 3; wait 24.4; sticks; wait 1.5" a &
 sleep 0.5
 play "wait 5; join 127.0.0.1; until 2; go -.05 -1.1; wait .4; to -.33 1.02 -.52 .3; wait .3; click; wait .9; to 0 1.12 -.22 .4; wait .6; down; wait 1.6; up; wait 1.0; to -.55 1.0 -.55 .3; click; wait 9; sticks; until 3; wait 8; go 0.12 3.05; on 39010 .4 0 0 -.10; wait .4; sticks; both; down; drag .12 0 .4; drag .12 0 .4; drag .12 0 .4; up; wait 14.4; sticks; wait 1.5" b &
 sleep 26

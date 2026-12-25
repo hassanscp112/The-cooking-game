@@ -457,7 +457,7 @@ func _ground(b: Crate, high: float) -> void:
 	c.shape = s
 	c.position = Vector3(0, -high * 0.5, 0)
 	b.add_child(c)
-	var at := Vector3(b.position.x, b.position.z, 0.19)
+	var at := Vector3(b.position.x, b.position.z, 0.32)
 	kitchen.blocks.append(at)
 	b.tree_exiting.connect(func() -> void: kitchen.blocks.erase(at))
 

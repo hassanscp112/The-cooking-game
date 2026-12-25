@@ -16,7 +16,7 @@ var dishes := {burger = {coins = 8, word = "a burger", names = ["Stack", "Bun", 
 	drip = {say = "It should drip on my knees.", want = {what = ["burger"], has = ["melting_cheese"]}, foods = ["melting_cheese"], no = "My knees are dry."},
 	high = {say = "As high as it goes.", want = {what = ["burger"], grams = [440.0, 99999.0]}, from = 3, no = "I could see over it."},
 }}}
-var gift := {id = "burger", price = 60, look = "Crate", say = "An iron plate. I sat on it.", stands = Vector3(1.0, 1.0, -0.47), makes = ["burger"], foods = ["bun_bottom", "cheese_block"], after = ["pan"]}
+var gift := {id = "burger", price = 130, look = "Crate", say = "An iron plate. I sat on it.", stands = Vector3(1.0, 1.0, -0.47), makes = ["burger"], foods = ["bun_bottom", "cheese_block"], after = ["pan"]}
 
 var cards := {
 	iron_plate = {model = "Plate", file = IRON, paint = PAINT, mass = 6.0, sound = "iron", hangs = true, pool = true, fries = true, shine = 0.3, most = 120.0,
@@ -45,5 +45,5 @@ var shapes := {
 var crates := {
 	bun_bottom = {by = "end_right", at = Vector3(1.31, -0.4, 0), under = 3, places = [[-0.060, 0.052, -0.008, 0, 24, 4], [0.062, 0.053, 0.010, 0, 150, -4]],
 		heap = {like = "bun_top", many = [[2, 1, 0.012, 0.122, 0.0]], turn = 180.0, tip = 8.0, high = 0.050}},
-	cheese_block = {rack = Vector2(4.25, 2), bare = [[0.0, 0.0, 8.0]]},
+	cheese_block = {rack = Vector2(4.38, 2), bare = [[0.094, -0.089, 0.0]]},
 }

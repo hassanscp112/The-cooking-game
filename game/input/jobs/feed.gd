@@ -2,6 +2,7 @@ extends HandJob
 ## Holds what is in your hand out to a horse. If it likes it, it is gone. If not, you hear about it.
 
 const LONG := 0.62               # so far your arm goes
+const FIST := 0.09               # so far your fingers stand out
 
 var _horse: Horse
 var _t := 0.0
@@ -25,8 +26,25 @@ func fits(held: Item, hit: Dictionary) -> Item:
 func begin(_on: Item, _at: Vector3) -> void:
 	_t = 0.0
 	_said = false
+	_spot = _before(_horse.mouth())
+
+
+## So that the end of the thing is at its mouth: neither what you hold nor your hand goes into the dark of the hood
+func _before(mouth: Vector3) -> Vector3:
+	var h := f.hand()
+	var it := h.held
 	var from := f.cook.head + Vector3(0, -0.35, 0)
-	_spot = from + (_horse.mouth() + Vector3(0, -0.03, 0) - from).limit_length(LONG + f.hand().grip.origin.length())      # your hand is no nearer to you with a long pan
+	var to := mouth + Vector3(0, -0.03, 0) - from
+	var way := to.normalized()
+	var b := f._turned(mouth, false)
+	var far := (b * h.use.origin).dot(way) + FIST
+	for c in it.get_children():
+		if c is CollisionShape3D:
+			var t := Transform3D(b, Vector3.ZERO) * (c.transform as Transform3D)
+			var box: AABB = c.shape.get_debug_mesh().get_aabb()
+			far = maxf(far, (t * box.get_support((t.basis.inverse() * way).normalized())).dot(way))
+	far += 0.0 if it.kind in Stable.LIKES else Stable.CAREFUL
+	return from + way * clampf(to.length() - far, 0.28 - (b * h.use.origin).dot(way), LONG + h.grip.origin.length())      # your hand is no nearer to you with a long pan
 
 
 func frame(dt: float, _drag: Vector2) -> Transform3D:
@@ -41,11 +59,17 @@ func frame(dt: float, _drag: Vector2) -> Transform3D:
 		home.offer(_horse, it)
 	if f.hand().held == null:                                # taken out of the hand
 		return Transform3D(f.hand().aim.basis, _spot)
-	return Transform3D(f._turned(_spot, false), _spot)       # turned along the arm, so the wrist stays straight
+	_spot = _spot.lerp(_before(_horse.mouth()), 1.0 - exp(-6.0 * dt))        # its head comes and goes
+	return Transform3D(f._turned(_horse.mouth(), false), _spot)       # turned along the arm as if it reached all the way: close to you that would swing about
 
 
 func work_at() -> Vector3:
 	return _horse.mouth()
+
+
+## you stay in front of its head
+func near() -> float:
+	return 0.95
 
 
 ## a click is enough: it stays out there until the horse has made up its mind

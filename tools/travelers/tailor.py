@@ -40,9 +40,11 @@ def curve(xs, ys, x):
 
 # ============================================================ the body
 class Folk:
-    def __init__(self, name, leg=1.15, trunk=1., broad=.88, arm=1.08, foot=.88, fat=.82, skull=.78, head=(0, 0, 0), cloak=None, extra=(), arms_out=.9):
+    def __init__(self, name, leg=1.15, trunk=1., broad=.88, arm=1.08, foot=.88, fat=.82, skull=.78, head=(0, 0, 0), cloak=None, extra=(), arms_out=.9, size=1.):
         """leg, trunk, arm: how long; broad: shoulders and hips; fat: how thick; skull: size of head and hood; head: moves the head's joint;
-        cloak: heights of its three rows. The usual values are a grown figure of 1.82 m, about six heads high"""
+        cloak: heights of its three rows. The usual values are a grown figure of 1.82 m, about six heads high.
+        size: a child is dressed as large as everybody else, with a child's proportions, and made smaller at the very end"""
+        self.size = size
         self.skull = skull
         self.name, self.parts, self.fat, self.broad, self.leg, self.trunk = name, [], fat, broad, leg, trunk
         H = 80. * leg
@@ -732,11 +734,11 @@ def build(f, folder):
         g = np.zeros((len(m), 4))
         g[:, 0], g[:, 1], g[:, 2], g[:, 3] = q.shade[m], 0, q.glow[m], 1 - q.lamp[m]
         k, w = four(q.w[m])
-        for a, b in zip(out, (q.v[m] * .01, n, uv, t + o[0], k, w, g)):
+        for a, b in zip(out, (q.v[m] * .01 * f.size, n, uv, t + o[0], k, w, g)):
             a.append(b)
         o[0] += len(m)
     G = Glb()
-    skin = G.skeleton(f.names, f.parents, [f.where[b] * .01 for b in f.names])
+    skin = G.skeleton(f.names, f.parents, [f.where[b] * .01 * f.size for b in f.names])
     paint = G.material(f.name)
     for name, (out, _) in groups.items():
         v, n, uv, t, k, w, g = [np.concatenate(a) for a in out]

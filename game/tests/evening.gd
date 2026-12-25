@@ -11,6 +11,7 @@ var slate: Slate
 
 
 func _ready() -> void:
+	OnTable.before()
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
 	k = main.kitchen
@@ -19,6 +20,7 @@ func _ready() -> void:
 	guests = k.get_node("Guests")
 	slate = k.get_node("Slate")
 	OnTable.ladle(k)
+	OnTable.loose(k)
 	thing("bowl", 1).global_position = Vector3(0.20, Kitchen.TOP + 0.01, 0.17)      # not behind the jugs, and the ladle's handle would lie across it
 	await wait(0.3)
 	l.brews[thing("ladle").id] = Brew.new({}, 20.0)

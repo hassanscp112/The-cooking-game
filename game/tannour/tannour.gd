@@ -87,7 +87,7 @@ func _ready() -> void:
 	_light.light_cull_mask = 1
 	_light.position = Vector3(0, 0.22, 0.03)
 	add_child(_light)
-	_block = Vector3(position.x, position.z, OUT)
+	_block = Vector3(position.x, position.z, OUT + 0.16)        # so that a cook's belly isn't in it
 	kitchen.blocks.append(_block)
 	body.collision_layer = 1
 	body.collision_mask = 0

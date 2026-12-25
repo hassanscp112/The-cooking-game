@@ -21,12 +21,18 @@ const STAYS := 60.0                                      # who has had soup wait
 ## where one stands at the counter, and where a bowl goes back to. Seats and ways come from the camp, see paths.gd
 const PUT_Z := 0.47
 
+const FAMILY := 0.28                                     # so many of the grown-ups bring a child along, if there is room for one
+const TWO := 0.35                                        # and so many of those bring two, when there are cooks enough
+enum {GOES, STAYS_ON, RESTS}                             # what somebody does after its meal: see _done
+
 var seats := Paths.seats()
 var kitchen: Kitchen
 var who := {}                                            # number -> Traveler
 var figure := Callable(Figure, "build")                  # kind -> its body
 var next_kind := ""                                      # who comes next; empty: somebody who isn't here yet
+var next_kids: Variant = null                            # and with whom: a list of kinds; null: whoever
 var coming := false                                      # travelers come by themselves
+var crowd := Crowd.new(self)                             # and when: with orders on, Evening asks it
 var _next := 1
 var _wait := 6.0
 var _fire_wait := 20.0
@@ -68,8 +74,46 @@ func call_one(gift := "") -> int:
 		return -1
 	var n := _next
 	_next += 1
-	_all(_come, [n, seat, next_kind if next_kind else _somebody(gift != ""), gift])
+	var kind := next_kind if next_kind else _somebody(gift != "")
+	var small := _children(kind, seat) if gift == "" and _owners(seat).is_empty() else []
+	_next += small.size()
+	if small:
+		_all(_family, [n, seat, kind, small])
+	else:
+		_all(_come, [n, seat, kind, gift])
 	return n
+
+
+## who comes along with it: [number, kind, at which hand, on which side of it on the log], ...
+func _children(kind: String, seat: int) -> Array:
+	var kinds: Array = []
+	if next_kids is Array:
+		kinds = next_kids
+	elif next_kids == null and _may_bring() > 0 and randf() < FAMILY:
+		var own: String = Figure.of(kind, "kid")
+		kinds = [own if own else Figure.kids().pick_random()]
+		if _may_bring() > 1 and randf() < TWO:
+			kinds.append(kinds[0] if kind == "nest" else Figure.kids().filter(func(k: String) -> bool: return k != kinds[0]).pick_random())
+	var sides := [1.0, -1.0].filter(func(along: float) -> bool: return _free_beside(seat, along))
+	sides.shuffle()
+	var out := []
+	for i in mini(kinds.size(), sides.size()):
+		out.append([_next + i, kinds[i], 1 - i, sides[i]])
+	return out
+
+
+## So many children. The first one of a new game comes alone, and one family at a time is enough for a single cook
+func _may_bring() -> int:
+	var e := _evening()
+	if e and e.today.meals == 0 and Day.number <= 1:
+		return 0
+	var room := maxi(1, kitchen.cooks.size() - 1) - who.values().filter(func(t: Traveler) -> bool: return t is Little and t.state not in ["leaving", "away"]).size()
+	return clampi(room, 0, e.may_bring() if e else 2)
+
+
+func _free_beside(seat: int, along: float) -> bool:
+	var s := Paths.small_seat(seats[seat], along)
+	return Paths.fits_on(s) and not _cook_on(s.on) and not who.values().any(func(t: Traveler) -> bool: return t is Little and t.state not in ["leaving", "away"] and (t.seat_spot.on as Vector3).distance_to(s.on) < 0.42)
 
 
 ## not the same twice at one fire, as long as there are enough different ones
@@ -79,11 +123,34 @@ func _somebody(strong := false) -> String:
 	return (others if others else all).pick_random()
 
 
+## The first one nobody has. If there is none, one whose owner is just eating up: whoever sets off now is here when it gets up, and if
+## not, it waits at the counter (Traveler._until_free)
 func free_seat() -> int:
+	var soon := -1
 	for i in seats.size():
-		if not who.values().any(func(t: Traveler) -> bool: return t.seat_no == i and t.state not in ["leaving", "away"]):      # the way out is long
+		if _cook_on(seats[i].at - Paths.dir_of(seats[i]) * Body.BEHIND):
+			continue
+		var on := _owners(i)
+		if on.is_empty():
 			return i
-	return -1
+		if soon < 0 and on.size() == 1 and _evening() and on[0].state in ["settling", "eating", "done"] and family(on[0]).size() == 1:
+			soon = i
+	return soon
+
+
+## those a seat belongs to. The way out is long, and who only brings its bowl back doesn't need it any more
+func _owners(seat: int) -> Array:
+	return who.values().filter(func(t: Traveler) -> bool: return t.seat_no == seat and not t.goes and t.state not in ["leaving", "away"])
+
+
+## somebody who came earlier is still on the seat of this one
+func _on_its_seat(t: Traveler) -> bool:
+	return t.seat_no >= 0 and _owners(t.seat_no).any(func(o: Traveler) -> bool: return o.number < t.number)
+
+
+## a cook sits there, see yum/
+func _cook_on(place: Vector3) -> bool:
+	return kitchen.who("cook_near").any(func(p: Node) -> bool: return p.cook_near(place, 0.42))
 
 
 func _process(dt: float) -> void:
@@ -165,7 +232,7 @@ func _mind_fire(dt: float) -> void:
 	var f := _fire()
 	if f == null or f.camp.flame >= LOW:
 		return
-	var free := who.keys().filter(func(n: int) -> bool: return who[n].state == "waiting" and who[n].sitting >= 1.0 and not who[n].asleep and not _meals.has(n) and not _asked.has(n))
+	var free := who.keys().filter(func(n: int) -> bool: return who[n].state == "waiting" and who[n].sitting >= 1.0 and not who[n] is Little and not who[n].asleep and not _meals.has(n) and not _asked.has(n))
 	if free:
 		_fire_wait = AGAIN
 		_all(_stoke, [free.pick_random(), randi() % 1000])
@@ -286,6 +353,8 @@ func _gathers(n: int, trays: Array[Item]) -> bool:
 		if there.size() >= Feast.MOST or there.is_empty() and _clock - float(_alone.get(it.id, _clock)) < Feast.ALONE:
 			continue
 		var at := Feast.place(kitchen, it, there.map(func(m: Dictionary) -> Vector2: return Vector2(m.place.at.x, m.place.at.z)), who[n].puppet.arm_length())
+		if at and who[n] is Little:                              # stands close to a low table, and can't have anything from a high one
+			at = {at = at.at + Body.dir(at.yaw) * Feast.CLOSER, yaw = at.yaw, edge = at.edge - Feast.CLOSER, low = false} if at.low else {}
 		if at:
 			_all(_gather, [n, it.id, at])
 			return true
@@ -310,7 +379,7 @@ func wants_at(t: Traveler, _it: Item = null) -> Vector3:
 
 
 func _open_to(t: Traveler) -> bool:
-	return not _meals.has(t.number) and (t.state == "waiting" or t.state == "coming" and (t.laid or _evening() == null) and t.visible)
+	return not _meals.has(t.number) and (t.state in ["waiting", "helping"] or t.state == "coming" and (t.laid or _evening() == null) and t.visible)
 
 
 func _of(it: Item) -> Array:
@@ -362,6 +431,29 @@ func _come(n: int, seat: int, kind: String, gift: String) -> void:
 	_arrive(n, Paths.way_in().slice(1))
 
 
+## `small`: see _children(). All of them start at once, hand in hand
+@rpc("authority", "reliable")
+func _family(n: int, seat: int, kind: String, small: Array) -> void:
+	_new(n, seat, kind)
+	for k: Array in small:
+		_new_child(k[0], n, k[1], k[2], k[3])
+	for m: int in [n] + small.map(func(k: Array) -> int: return k[0]):
+		_arrive(m, Paths.way_in().slice(1))
+
+
+func _new_child(n: int, parent: int, kind: String, hand: int, along: float) -> Traveler:
+	var big: Traveler = who[parent]
+	var t := _new(n, big.seat_no, kind if Figure.KINDS.has(kind) and Figure.of(kind, "child") else Figure.kids()[0], big)
+	t.along = along
+	t.hand = clampi(hand, 0, 1)
+	t.belongs_on(-1, Paths.small_seat(seats[big.seat_no], along))      # a place of its own: no seat of the camp is taken by it
+	var road := Paths.way_in()
+	var from := Little.beside([road[0], road[1]], road[0] - (road[1] - road[0]), t.hand)
+	t.stand_at(from[0], Body.yaw_to(road[1] - road[0]))
+	big.kids.append(t)
+	return t
+
+
 func _brings(t: Traveler, gift: String) -> void:
 	var e := _evening()
 	if gift and e:
@@ -380,8 +472,10 @@ func _arrive(n: int, way: Array) -> void:
 		who[n].arrive(way)
 
 
-func _new(n: int, seat: int, kind: String) -> Traveler:
-	var t := Traveler.new(n)
+func _new(n: int, seat: int, kind: String, parent: Traveler = null) -> Traveler:
+	var t := Traveler.new(n) if parent == null else Little.new(n)
+	t.big = parent
+	t.parent = parent.number if parent else 0
 	t.name = "Traveler_%d" % n
 	t.add_to_group("passes")
 	add_child(t)
@@ -391,6 +485,7 @@ func _new(n: int, seat: int, kind: String) -> Traveler:
 	t.dress(figure.call(kind), kind)
 	t.fire = Clearing.FIRE + Vector3(0, 0.35, 0)
 	t.cook = _nearest_cook.bind(t)
+	t.taken = _on_its_seat.bind(t)
 	t.belongs_on(seat, seats[seat])
 	var road := Paths.way_in()
 	t.stand_at(road[0], Body.yaw_to(road[1] - road[0]))
@@ -553,16 +648,31 @@ func _on_finished(what: String, n: int) -> void:
 		var it := kitchen.thing(_meals[n].tray)
 		if it:
 			t.had.append(it.kind)
-		_all(_done, [n, 0.0, what == "empty", what == "empty" and _more_for(t)])
+		_all(_done, [n, 0.0, what == "empty", _and_then(t, what == "empty")])
 	elif what in ["empty", "half"] or t.eats == "spits":
 		var it := kitchen.thing(_meals.get(n, {}).get("bowl", -1))
 		if it:
 			t.had.append(it.kind)
 			if what != "empty":
 				_left[it.id] = true
-		_all(_done, [n, _free_place(n), what == "empty", what == "empty" and _more_for(t)])
+		_all(_done, [n, _free_place(n), what == "empty", _and_then(t, what == "empty")])
 	else:
-		_all(_settle, [n, t.sitting > 0.5, free_seat() < 0])
+		_all(_settle, [n, t.sitting > 0.5, range(seats.size()).all(func(i: int) -> bool: return not _owners(i).is_empty())])
+
+
+## A family stays together: who has eaten sits by the fire until the last one has, and then they all go home
+func _and_then(t: Traveler, liked: bool) -> int:
+	var all := family(t)
+	if all.size() > 1:
+		t.fed = true
+		return GOES if all.all(func(o: Traveler) -> bool: return o.fed) else RESTS
+	return STAYS_ON if liked and _more_for(t) and _owners(t.seat_no).size() < 2 else GOES
+
+
+## a traveler and all who belong to it, the parent first
+func family(t: Traveler) -> Array:
+	var first := t.big if is_instance_valid(t.big) else t
+	return [first] + first.here()
 
 
 ## somebody makes tea, and this one hasn't had any: it stays a while. The same for soup after a tea
@@ -587,6 +697,15 @@ func _bitten(id: int, share: float) -> void:
 	var it := kitchen.thing(id)
 	if it:
 		Ware.bite_off(it, share)
+
+
+## where they are, x and z, and how far a cook keeps away from their middle: core/stride.gd
+func people() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for t: Traveler in who.values():
+		if is_instance_valid(t) and t.visible:
+			out.append(Vector3(t.global_position.x, t.global_position.z, 0.54))
+	return out
 
 
 ## a free spot on the fire's side of the counter where the cook sees it, the nearest to where it is
@@ -636,9 +755,10 @@ func _sure(n: int) -> Traveler:
 
 ## the bowl goes back to the counter, at `x`, and the traveler down the road, or back to the fire if it `stays`
 @rpc("authority", "reliable")
-func _done(n: int, x: float, all_eaten: bool, stays: bool) -> void:
+func _done(n: int, x: float, all_eaten: bool, stays: int) -> void:
 	if not who.has(n):
 		return
+	who[n].goes = stays == GOES                              # whoever sets off now finds its seat free
 	who[n].say_it()
 	if who[n].state in ["settling", "eating"]:   # it is a little behind here, for a friend who came late: only its face
 		who[n]._show(Moods.last(who[n]))
@@ -664,7 +784,7 @@ func _done(n: int, x: float, all_eaten: bool, stays: bool) -> void:
 			kitchen.remove_item(o.id)
 	var place := Vector3(x, Traveler.COUNTER + 0.002 + (Ware.below(b) if b else 0.0), PUT_Z)
 	t.bring_back(Traveler.before(place), place)
-	while is_instance_valid(t) and t._holding:
+	while is_instance_valid(t) and (t._holding or t.state == "giving"):      # a child lets go first and then climbs down
 		await get_tree().process_frame
 	if not is_instance_valid(t) or t.state != "gave":        # somebody took it out of its hands
 		return
@@ -674,7 +794,7 @@ func _done(n: int, x: float, all_eaten: bool, stays: bool) -> void:
 	_what_now(t, stays)
 
 
-func _what_now(t: Traveler, stays: bool) -> void:
+func _what_now(t: Traveler, stays: int) -> void:
 	await get_tree().create_timer(0.35).timeout
 	if not is_instance_valid(t) or t.state not in ["gave", "done"]:
 		return
@@ -685,10 +805,26 @@ func _what_now(t: Traveler, stays: bool) -> void:
 			await get_tree().process_frame
 		if not is_instance_valid(t) or t.state != "paid":
 			return
-	if stays:
+	if stays == STAYS_ON:
 		t.stays = STAYS
 		t.stay()
+	elif stays == RESTS:
+		t.rests = true
+		t.stay()
 	else:
+		for o: Traveler in family(t):
+			if o != t:
+				_goes_too(o)
+		t.leave(Paths.way_out())
+
+
+## the last one of its family has eaten. On another device it may still be on its way back to the log
+func _goes_too(t: Traveler) -> void:
+	var secs := 0.0
+	while is_instance_valid(t) and t.state in ["returning", "giving", "gave", "paying", "paid", "staying"] and secs < 12.0:
+		await get_tree().process_frame
+		secs += get_process_delta_time()
+	if is_instance_valid(t) and t.state not in ["leaving", "away"]:
 		t.leave(Paths.way_out())
 
 
@@ -704,6 +840,8 @@ func _ours_again(b: Item) -> void:
 
 
 func _on_gone(n: int) -> void:
+	if is_instance_valid(who[n].big):
+		who[n].big.kids.erase(who[n])
 	who[n].queue_free()
 	who.erase(n)
 	_meals.erase(n)
@@ -728,7 +866,8 @@ func pack() -> Dictionary:
 			bitten[it.id] = Ware.eaten(it)
 	for n: int in who:
 		var t: Traveler = who[n]
-		out.append([n, t.seat_no, t.state, t.spot, t.yaw, t.sitting > 0.5, t.face.shown, t._holding, _meals.get(n, {}), t.kind, t.had, t.stays, t.laid, t.waited, t.asleep, t.gift, t.sipped])
+		out.append([n, t.seat_no, t.state, t.spot, t.yaw, t.sitting > 0.5, t.face.shown, t._holding, _meals.get(n, {}), t.kind, t.had, t.stays, t.laid, t.waited, t.asleep, t.gift, t.sipped,
+				[t.parent, t.hand, t.along] if is_instance_valid(t.big) else [], t.fed, t.rests])
 	return {who = out, bitten = bitten}
 
 
@@ -742,7 +881,10 @@ func unpack(w: Dictionary) -> void:
 	for g: Array in w.who:
 		if g[2] in ["leaving", "away"]:                 # its back is all there is left to see
 			continue
-		var t := _new(g[0], g[1], g[9])
+		var big: Array = g[17]
+		var t: Traveler = _new_child(g[0], big[0], g[9], big[1], big[2]) if big and who.has(big[0]) else _new(g[0], maxi(g[1], 0), g[9])
+		t.fed = g[18]
+		t.rests = g[19]
 		t.had.assign(g[10])
 		t.stays = g[11]
 		t.laid = g[12]
@@ -777,8 +919,9 @@ func _go_on(n: int, g: Array) -> void:
 			_gather(n, meal.tray, meal.place)
 		return
 	match g[2]:
-		"coming", "ordering", "here", "bringing": _arrive(n, [] if t.laid else Paths.rest_of_way_in(t.spot))
-		"waiting": t.wait_here()
+		"coming", "ordering", "here", "bringing", "together", "helping": _arrive(n, [] if t.laid else Paths.rest_of_way_in(t.spot))
+		"waiting" when not g[5]: _arrive(n, [])                 # its seat isn't free yet
+		"waiting", "resting": t.wait_here()
 		"fetching", "at_counter":
 			if it: _fetch(n, it.id)
 		"taking":
@@ -794,5 +937,9 @@ func _go_on(n: int, g: Array) -> void:
 		"staying": t.stay()
 		"gave", "rising", "paying", "paid":
 			t.state = "gave"
-			_what_now(t, t.stays > 0.0)
-		"returning", "giving": _done(n, meal.get("back", 0.0), false, t.stays > 0.0)
+			_what_now(t, _was_to(t))
+		"returning", "giving": _done(n, meal.get("back", 0.0), false, _was_to(t))
+
+
+func _was_to(t: Traveler) -> int:
+	return RESTS if t.fed and family(t).any(func(o: Traveler) -> bool: return not o.fed) else STAYS_ON if t.stays > 0.0 else GOES

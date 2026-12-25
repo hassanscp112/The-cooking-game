@@ -13,7 +13,7 @@ code() { for i in $(seq 60); do c=$(grep -oE "^NET code .* code [0-9]{6}" "$T/a"
 
 case $1 in
 together)
-	play "start; untilcode; net code; until 3; wait .5; go 2.45 -.75; on dough .4 0 .03 0; down; wait .5; drag .1 .05 .4; drag -.1 0 .3; up; wait .5; meet put 3; wait 2; sum; net e; meet end 3; wait 1" a &
+	play "start; untilcode; net code; until 3; wait .5; go 3.87 0.15; on dough .4 0 .03 0; down; wait .5; drag .1 .05 .4; drag -.1 0 .3; up; wait .5; meet put 3; wait 2; sum; net e; meet end 3; wait 1" a &
 	code
 	play "join $c; until 3; meet put 3; wait 2; sum; net e; meet end 3" b &
 	play "join 100001; wait 5; net w; join $c; until 3; meet put 3; wait 2; sum; net e; meet end 3" c &

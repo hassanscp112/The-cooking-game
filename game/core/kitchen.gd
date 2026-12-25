@@ -58,6 +58,7 @@ const PARTS := {"Tripod": "res://tripod/tripod.gd", "Liquids": "res://liquid/liq
 var parts: Array[Node] = []
 var shades := Shades.new()
 var blocks: Array[Vector3] = []                      # round places nobody walks through: x, z, radius
+var strips: Array[Rect2] = []                             # x and z, on a table: hands put nothing down here (the rail with the slips)
 
 
 func _ready() -> void:
@@ -172,6 +173,16 @@ func home_for(it: Item, hit: Dictionary) -> Variant:
 			if at != null:
 				return at
 	return null
+
+
+## You point at something out of reach that says where on the table this goes: a bowl of soup and a slip in the rail. INF: nowhere
+func goes_to(it: Item) -> Vector3:
+	for p in parts:
+		if p.has_method("goes_to"):
+			var at: Vector3 = p.goes_to(it)
+			if at != Vector3.INF:
+				return at
+	return Vector3.INF
 
 
 func _lay_table() -> void:
@@ -457,7 +468,7 @@ func take_table(spot: String) -> void:
 
 ## at the table or beside a pot, where one stops and works
 func by_work(p: Vector2, near: float) -> bool:
-	return table_gap(p) < near or blocks.any(func(b: Vector3) -> bool: return p.distance_to(Vector2(b.x, b.y)) < b.z + near)
+	return table_gap(p) < near or blocks.any(func(b: Vector3) -> bool: return p.distance_to(Vector2(b.x, b.y)) < b.z + near - 0.12)      # they are bigger than what stands there, see pantry.gd
 
 
 ## what feet stand on: the ground, or a log if they are up there already

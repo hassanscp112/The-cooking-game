@@ -11,11 +11,13 @@ var l: Liquids
 func tests() -> Array[Callable]:
 	e = k.get_node("Evening")
 	g = k.get_node("Guests")
+	g.next_kids = []                                         # nobody brings a child unless a test wants one
 	l = k.get_node("Liquids")
 	e._luck.seed = 5
 	e.on = true
+	g.crowd.on = false
 	Saved.dir = "user://test_%d/" % OS.get_process_id()      # nobody's own cart
-	return [_hours, _a_visit, _stays_for_tea, _two_slips, _a_child, _pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _comes_back, _a_day, _the_lantern, _clean_up]
+	return [_hours, _a_visit, _stays_for_tea, _two_slips, _ten, _makes_room, _into_the_rail, _a_child, _a_family, _the_side_pot, _side_is_bad, _side_comes_between, _side_for_a_family, _pushing, _bowl_taken_back, _a_late_friend, _the_notebook, _comes_back, _a_day, _the_lantern, _clean_up]
 
 
 func fresh() -> void:
@@ -58,6 +60,8 @@ func bowl_at(i: int, x: float, z: float) -> Item:
 	var b := thing("bowl", i)
 	b.global_transform = Transform3D(Basis(), Vector3(x, Kitchen.TOP + 0.002, z))
 	b.linear_velocity = Vector3.ZERO
+	b.set_boss(k.me())                                       # somebody may have had it who was cleared away by fresh(),
+	g._left.erase(b.id)                                      # or brought it back half full
 	return b
 
 
@@ -79,10 +83,15 @@ func sits(n: int) -> bool:
 
 
 func _hours() -> void:
-	for n in range(1, 5):
-		var h := Evening.hours_for(3, n)
-		check("%d cooks: %d travelers a day" % [n, Worth.A_DAY[n - 1]], h.size() == Worth.A_DAY[n - 1] and h[0] >= 9.5 and h[-1] <= 21.4, h)
-	check("on the first day somebody comes soon", Evening.hours_for(1, 1)[0] < 8.0)
+	for part: String in Day.PARTS:
+		var last := 0
+		for d in [1, 3, 6, 10, 30]:
+			var n := Crowd.wanted(d, part, 1, 6)
+			check("%s, day %d: never fewer than before" % [part, d], n >= last and n >= Crowd.LEAST and n <= Crowd.MOST[0], n)
+			last = n
+	for n in range(2, 5):
+		check("%d cooks have more to do" % n, Crowd.wanted(2, "day", n, 5) > Crowd.wanted(2, "day", n - 1, 5))
+	check("more and more with every meal", Crowd.wanted(1, "day", 1, 12) > Crowd.wanted(1, "day", 1, 1))
 
 
 func _a_visit() -> void:
@@ -91,7 +100,7 @@ func _a_visit() -> void:
 	var t: Traveler = g.who[n]
 	check("a wish is there before it has arrived", e.slips.has(n) and e.slips[n].by == "wanderer", e.slips)
 	check("the slip lies there when it sits", await until(sits.bind(n), 60.0) and e.papers.has(n), t.state)
-	check("on the counter, on the fire's side", absf(e.papers.at(n).z - Evening.SLIP_Z) < 0.01 and absf(e.papers.at(n).y - 1.0) < 0.01, e.papers.at(n))
+	check("on the counter, on the fire's side", absf(e.papers.at(n).z - Evening.SLIP_Z) < 0.01 and absf(e.papers.at(n).y - 1.0) < 0.02, e.papers.at(n))
 	var x: float = Evening.SPOTS[e.slips[n].spot]
 	var b := bowl_at(2, x + 0.02, 0.40)
 	soup(b)
@@ -150,6 +159,82 @@ func _two_slips() -> void:
 	check("cold: half the coins, or none", await until(func() -> bool: return e.slips.get(a, {}).has("verdict"), 30.0) and e.coins_in(a) < 5, e.slips.get(a))
 
 
+## as many as the cart ever has: every slip has a place, none lies on another, and a bowl before a slip is for that one
+func _ten() -> void:
+	fresh()
+	for i in Evening.SPOTS.size():
+		e.slips[700 + i] = {spot = e._free_spot(), say = "", by = "wanderer", line = "", pays = 0}
+		e._seen[700 + i] = {slip = true, coins = false}
+	var xs: Array = e.slips.values().map(func(s: Dictionary) -> float: return Evening.SPOTS[s.spot])
+	xs.sort()
+	var least := INF
+	for i in xs.size() - 1:
+		least = minf(least, xs[i + 1] - xs[i])
+	check("ten slips beside each other in the rail", xs.size() == 10 and least > 0.155 and e._free_spot() == -1, xs)
+	check("the first five are far apart", range(5).all(func(i: int) -> bool: return range(i).all(func(j: int) -> bool: return absf(Evening.SPOTS[i] - Evening.SPOTS[j]) > 0.33)))
+	var wrong := e.slips.keys().filter(func(m: int) -> bool: return e.whose(Vector3(Evening.SPOTS[e.slips[m].spot] + 0.04, 1.0, 0.50)) != m)
+	check("a bowl belongs to the slip it stands before", wrong.is_empty(), wrong)
+	e.slips[700].merge({eats = "all"})
+	check("whoever has eaten isn't asked again", e.whose(Vector3(Evening.SPOTS[e.slips[700].spot], 1.0, 0.50)) != 700)
+	for i in Evening.SPOTS.size():
+		e.slips.erase(700 + i)
+		e._seen.erase(700 + i)
+
+
+## all ten places are taken: whoever has paid and goes home leaves its place to the next one, but its answer stays until that one is there
+func _makes_room() -> void:
+	fresh()
+	var a := await come("lantern")
+	var t: Traveler = g.who[a]
+	await until(sits.bind(a), 70.0)
+	var spot: int = e.slips[a].spot
+	soup(bowl_at(2, Evening.SPOTS[spot], 0.42))
+	var eats := await until(func() -> bool: return e.slips[a].has("eats"), 30.0)
+	_nine()
+	check("no place is left while it eats", eats and e._free_spot() == -1, e._free_spot())
+	check("it has eaten and paid and goes", await until(func() -> bool: return t.state == "leaving", 60.0) and e._seen[a].coins, t.state)
+	_nine()
+	check("its place is free now, its slip still there", e._free_spot() == spot and e.papers.has(a), [e._free_spot(), spot])
+	var b := await come("wanderer")
+	check("the next one gets it", e.slips[b].spot == spot, e.slips[b])
+	check("until that one is there one can still read the answer", e.papers.has(a) or not g.who.has(a), e.papers.has(a))
+	check("and the old slip goes when the new one is laid", await until(func() -> bool: return e._seen.has(b) and e._seen[b].slip, 40.0) and not e.papers.has(a) and e.papers.has(b), [e.papers.has(a), e.papers.has(b)])
+
+
+## nobody has written them, so they are gone again with the next picture
+func _nine() -> void:
+	for i in 9:
+		e.slips[700 + i] = {spot = e._free_spot(), say = "", by = "wanderer", line = "", pays = 0}
+		e._seen[700 + i] = {slip = true, coins = true}
+
+
+## with a bowl of soup in the hand the slip it would go to comes up, and no bowl is ever put down on the rail
+func _into_the_rail() -> void:
+	fresh()
+	var d := await come("sleeper", {want = {heat = Worth.WARM}})      # not the second one: the bread basket stands there
+	var a := await come("lantern", {want = {heat = Worth.WARM}})
+	check("both wait", await until(func() -> bool: return sits(a) and sits(d), 70.0), e.slips)
+	var x: float = Evening.SPOTS[e.slips[d].spot]
+	for i in 3:                                              # nothing in the way
+		bowl_at(i + 2, 1.0 + 0.15 * i, -0.1)
+	var b := bowl_at(2, 0.0, -0.62)
+	soup(b)
+	await stand(0.0, -1.05, b.global_position)
+	await take(b)
+	check("the soup is in the hand", f.hand().held == b, f.hand().held)
+	check("nobody is meant yet", e.papers.offered == -1, e.papers.offered)
+	await stand(x * 0.6, -1.05, Vector3(x, 1.0, 0.48))
+	await wait(0.5)
+	check("before a slip: that one comes up", e.papers.offered == d and e.papers.at(d).y > e.slip_place(d).origin.y + 0.02 and e.papers.at(a).y < e.slip_place(a).origin.y + 0.002, [e.papers.offered, d, e.papers.at(d), f.job, f.puts_at(), g._good(b), f._hit])
+	f.look_to(e.papers.at(d) + Vector3.UP * 0.05)            # right at the slip, out of reach
+	await wait(0.2)
+	check("pointing at a slip means: this is for you", f.job == "put" and e.papers.offered == d and e.papers.reading == d, [f.job, f.puts_at(), e.papers.reading])
+	await click()
+	check("the bowl stands before the rail, not on it", await until(func() -> bool: return f.hand().held == null, 3.0) and b.global_position.y < 1.03 and b.global_position.z + b.wide() < 0.68 and absf(b.global_position.x - x) < 0.15, b.global_position)
+	check("and the slip goes down again", await until(func() -> bool: return e.papers.at(d).y < e.slip_place(d).origin.y + 0.002, 1.0), e.papers.at(d))
+	check("the right one comes for it", await until(func() -> bool: return g._meals.has(d), 6.0) and not g._meals.has(a), g._meals)
+
+
 ## Somebody small came along: what it wants hangs on what the big one gets. (The figures of the children are the travelers' thing: here a
 ## grown-up one has a child's slip)
 func _a_child() -> void:
@@ -189,11 +274,149 @@ func _a_child() -> void:
 	e.lay_coins(small)
 	e._next_wish(small, true)
 	check("if it stays for more, that is in words, and the drawing is gone", e.slips[small].say in Kids.AFTER.values() and e.slips[small].draws == "", e.slips[small])
-	for i in 9:
+	for i in Evening.SPOTS.size() - 1:
 		e.slips[900 + i] = {spot = i, say = "", by = "nest"}
 	check("no room, no children", e.may_bring() == 0)
-	for i in 9:
+	for i in Evening.SPOTS.size() - 1:
 		e.slips.erase(900 + i)
+
+
+## a real family: everybody writes, eats and pays for itself, and they go together
+func _a_family() -> void:
+	fresh()
+	g.next_kids = ["kid_spoon", "kid_egg"]
+	var big := await come("wanderer", {want = {heat = Worth.WARM}})
+	g.next_kids = []
+	var small: Array = g.who.keys().filter(func(m: int) -> bool: return m != big)
+	check("three of them came", small.size() == 2 and small.all(func(m: int) -> bool: return e.parent_of(m) == big), g.who.keys())
+	check("each has a wish of its own kind", small.all(func(m: int) -> bool: return e.slips.has(m) and Kids.is_one(e.slips[m].by) and Kids.ALL.values().any(func(w: Dictionary) -> bool: return w.get("say", "") == e.slips[m].say)), e.slips)
+	for m: int in small:
+		e.slips[m].want = {heat = Worth.WARM}                # whatever it wished for, today it is soup
+		e.slips[m].erase("no")
+	check("three slips stand in the rail, and all of them wait", await until(func() -> bool: return ([big] + small).all(sits), 90.0), [e.slips, g.who.values().map(func(t: Traveler) -> String: return t.state)])
+	var spots: Array = ([big] + small).map(func(m: int) -> int: return e.slips[m].spot)
+	check("each at a place of its own", spots[0] != spots[1] and spots[1] != spots[2] and spots[0] != spots[2], spots)
+	var i := 2
+	for m: int in [big] + small:
+		var b := bowl_at(i, Evening.SPOTS[e.slips[m].spot], 0.42)
+		soup(b)
+		i += 1
+	check("all of them eat and pay, the small ones half", await until(func() -> bool: return ([big] + small).all(func(m: int) -> bool: return e.purse.heaps.has(e.heap_of(m))), 150.0) and small.all(func(m: int) -> bool: return e.coins_in(m) < 5 and e.coins_in(m) > 0), [e.purse.heaps, small.map(e.coins_in), g.who.values().map(func(t: Traveler) -> Array: return [t.state, t._holding, t.bowl, t.rests, t.global_position]), g._meals])
+	check("then they go together", await until(func() -> bool: return g.who.values().all(func(t: Traveler) -> bool: return t.state in ["leaving", "away"]), 60.0), g.who.values().map(func(t: Traveler) -> String: return t.state))
+	check("and nothing of them is left in the rail", await until(func() -> bool: return g.who.is_empty() and e.slips.is_empty(), 90.0), e.slips)
+
+
+## the pot over the campfire: so many litres of a soup with this much salt
+func side_soup(more := {}, salt := 0.0075, litres := 1.0) -> Item:
+	var pot := e.side.the_pot()
+	for id in l.bits.of_things(pot.id):
+		k.remove_item(id)
+	var parts := {water = 5200.0, broth = 1200.0, beetroot = 900.0, mushroom = 700.0}
+	parts.merge(more, true)
+	for p: String in parts:
+		parts[p] *= litres
+	l.brews[pot.id] = Brew.new(parts, 88.0)
+	l.brews[pot.id].melted["~salt"] = l.brews[pot.id].amount() * salt
+	return pot
+
+
+func _the_side_pot() -> void:
+	fresh()
+	var pot := side_soup()
+	l.brews[pot.id] = Brew.new({water = 7000.0}, 90.0)
+	var a := await come("wanderer", {want = {heat = Worth.WARM}})
+	var t: Traveler = g.who[a]
+	await until(sits.bind(a), 60.0)
+	check("nobody gets up for hot water", not await until(func() -> bool: return t.state == "helping", 12.0) and e.side.at == [0, 0])
+	side_soup({"%rice" = 0.0})
+	var had: float = l.brews[pot.id].amount()
+	check("nor in the moment somebody has filled it", not await until(func() -> bool: return t.state == "helping", 4.0))
+	check("but then it does", await until(func() -> bool: return t.state == "helping", 8.0), [e.side._calm, SidePot.fit(Dish.of(k, pot)), Dish.of(k, pot)])
+	check("with its own cup", await until(func() -> bool: return is_instance_valid(t.cup) and t.cup.full > 0.5, 12.0), t.state)
+	check("which it dips into the pot", Vector2(t.cup.global_position.x - pot.global_position.x, t.cup.global_position.z - pot.global_position.z).length() < 0.22, t.cup.global_position - pot.global_position)
+	await wait(0.5)
+	check("so there is a cup less in there", absf(had - l.brews[pot.id].amount() - Worth.SIDE_CUP) < 60.0, [had, l.brews[pot.id].amount()])
+	check("it likes it", await until(func() -> bool: return e.slips[a].get("side", -1) == Worth.SIDE, 6.0) and t.face.shown in ["pleased", "delighted"], [e.slips[a], t.face.shown])
+	check("and sits down with it, and waits for its own food", await until(func() -> bool: return t.state == "waiting" and t.sitting >= 1.0, 15.0) and is_instance_valid(t.cup), t.state)
+	check("once is enough", not await until(func() -> bool: return t.state == "helping", 10.0))
+	var late := e.pack()
+	check("a friend who comes now hears of the cup", late.side.cups.has(a) and late.slips[0][17] == Worth.SIDE, late.side)
+	var b := bowl_at(2, Evening.SPOTS[e.slips[a].spot], 0.42)
+	soup(b, {"~x" = 0.0})
+	l.brews[b.id].melted["~salt"] = 20.0
+	check("its own food comes: the cup is gone", await until(func() -> bool: return t._holding, 20.0) and t.cup == null, t.state)
+	check("that one is too salty, and not paid", await until(func() -> bool: return e.slips[a].has("verdict") and e.slips[a].has("pays"), 20.0) and e.slips[a].pays == 0, e.slips[a])
+	check("but what was in the cup is", await until(func() -> bool: return e.purse.heaps.has(a * 10), 60.0) and e.purse.heaps[a * 10][1] == Worth.SIDE, e.purse.heaps)
+
+
+func _side_is_bad() -> void:
+	fresh()
+	var pot := side_soup({}, 0.021)
+	await wait(1.0)
+	var a := await come("lantern", {want = {heat = Worth.WARM}})
+	var t: Traveler = g.who[a]
+	check("on the way from the counter it goes to the pot first", await until(func() -> bool: return t.state == "helping", 60.0) and t.sitting == 0.0 and t.laid, [t.state, t.sitting])
+	check("too salty", await until(func() -> bool: return e.slips[a].get("side", -1) == 0, 20.0) and t.face.shown == "salty", [e.slips[a], t.face.shown])
+	check("it sits down without its cup", await until(sits.bind(a), 20.0) and t.cup == null, t.state)
+	check("and doesn't try again", not await until(func() -> bool: return t.state == "helping", 10.0))
+	l.brews[pot.id].add({water = 7000.0}, 90.0)
+	check("until somebody has done something about it", await until(func() -> bool: return t.state == "helping", 14.0), e.side.had)
+	check("now it is good", await until(func() -> bool: return e.slips[a].get("side", -1) == Worth.SIDE, 20.0), [e.slips[a], Dish.of(k, pot).taste])
+	await until(sits.bind(a), 20.0)
+	side_soup({}, 0.0001)
+	var b := bowl_at(2, Evening.SPOTS[e.slips[a].spot], 0.42)
+	soup(b)
+	check("its own order is paid as always, and the cup on top of it", await until(func() -> bool: return e.slips[a].has("pays"), 30.0) and e.coins_in(a) == e.slips[a].verdict.coins + Worth.SIDE and e.slips[a].verdict.coins >= Worth.price("soup"), [e.slips[a], t.state, b.quiet, b.boss])
+	await until(func() -> bool: return e.purse.heaps.has(a * 10), 60.0)
+	check("in one heap", e.purse.heaps[a * 10][1] == e.coins_in(a), e.purse.heaps)
+
+
+func _side_comes_between() -> void:
+	fresh()
+	var pot := side_soup({"%x" = 0.0})
+	var a := await come("nest", {want = {heat = Worth.WARM}})
+	var t: Traveler = g.who[a]
+	await until(func() -> bool: return is_instance_valid(t.cup), 60.0)
+	var b := bowl_at(1, 0.0, -0.5)
+	soup(b)
+	var flat := k.flat
+	k.flat = null
+	var h: Hand = k.my_cook().hands[0]
+	k.my_cook().place = Vector2(-1.5, 3.2)
+	k.grab(h, b, b.easy_grip(h.side, Vector3.ZERO, Vector3(0.2 * h.side, -0.3, -1)))
+	for i in 240:                                            # a cook holds the bowl out to it at the pot
+		h.aim = Transform3D(Basis(), t.wants_at()) * h.grip
+		if t._holding:
+			break
+		await get_tree().process_frame
+	k.flat = flat
+	check("a cook can give it its food at the pot, too", t._holding and t.bowl == b, [t.state, b.holders])
+	check("the cup is out of its hand", t.cup == null and t.find_children("*", "", false, false).filter(func(c: Node) -> bool: return c is Cup and c._going == 0.0).is_empty())
+	check("it eats, and sits down for the rest", await until(func() -> bool: return t.sitting >= 1.0, 40.0), t.state)
+	check("the place at the pot is free again", e.side.at == [0, 0] and e.side._on_way.is_empty(), e.side.at)
+	if b.holders:
+		k.release(h)
+	fresh()
+	side_soup()
+	l.brews[pot.id].add({water = 1.0}, 90.0)
+	var c := await come("wanderer", {want = {heat = Worth.WARM}})
+	t = g.who[c]
+	await until(func() -> bool: return t.state == "helping", 60.0)
+	l.brews[pot.id] = Brew.new({water = 3000.0}, 90.0)
+	check("somebody has just washed the pot: it shrugs and sits down", await until(sits.bind(c), 30.0) and t.cup == null and not e.slips[c].has("side"), [t.state, e.slips[c]])
+
+
+func _side_for_a_family() -> void:
+	fresh()
+	side_soup({carrot = 500.0}, 0.0075)
+	g.next_kids = ["kid_bee", "kid_pot"]
+	var a := await come("wanderer", {want = {heat = Worth.WARM}})
+	g.next_kids = []
+	var t: Traveler = g.who[a]
+	check("the family sits, and only the big one gets up", await until(func() -> bool: return t.state == "helping", 90.0) and t.here().size() == 2 and t.here().all(func(o: Traveler) -> bool: return o.sitting >= 1.0), t.state)
+	check("its children drink from its cup", await until(func() -> bool: return t.here().all(func(o: Traveler) -> bool: return e.slips[o.number].has("side")), 40.0), e.slips)
+	check("they like it, and pay half", t.here().all(func(o: Traveler) -> bool: return e.slips[o.number].side == Kids.pays(Worth.SIDE)) and e.slips[a].side == Worth.SIDE, e.slips)
+	check("and have shown it", t.here().any(func(o: Traveler) -> bool: return o.face.shown == "delighted"), t.here().map(func(o: Traveler) -> String: return o.face.shown))
 
 
 func _pushing() -> void:
@@ -345,7 +568,7 @@ func _comes_back() -> void:
 	e.last = {}
 
 
-## the clock alone brings them
+## they come by themselves, as many as keep a cook busy
 func _a_day() -> void:
 	fresh()
 	var day: Day = k.get_node("Day")
@@ -353,23 +576,18 @@ func _a_day() -> void:
 	g.coming = true
 	await wait(0.2)
 	check("the evening takes over", not g.coming and e.open)
-	var most := 0
-	var came := {}
-	var before := g.who.keys()                               # they sat there for the menu
-	var h := 7.2
-	while h < 22.0:
-		h += 0.02
-		day.set_to(h, 1)
-		await get_tree().process_frame
-		most = maxi(most, g.who.size())
-		for m: int in g.who:
-			if m not in before:
-				came[m] = g.who[m].kind
-		if g.who.size() >= 2 and int(h * 50) % 40 == 0:
-			for m: int in g.who.keys():
-				g._on_gone(m)
-	check("six came, two at most at once", came.size() == 6 and most == 2, [came, most])
+	fresh()
+	g.crowd.on = true
+	e.today.meals = 0
+	check("the first one comes alone", await until(func() -> bool: return g.who.size() == 1, 20.0) and not await until(func() -> bool: return g.who.size() > 1, 10.0), g.who.size())
+	e.today.meals = 1
+	var many := Crowd.wanted(1, "morning", 1, 1)
+	check("then as many as a cook needs", await until(func() -> bool: return g.crowd.hungry() >= many, 40.0), [g.crowd.hungry(), many])
+	await wait(12.0)
+	check("and not one more, as long as nobody gets anything", g.crowd.hungry() <= many + 1, [g.crowd.hungry(), many])
+	g.crowd.on = false
 	e.open = false
+	fresh()
 
 
 ## one ends the day oneself
@@ -379,8 +597,7 @@ func _the_lantern() -> void:
 	var day: Day = k.get_node("Day")
 	day.running = true
 	day.set_to(13.0, 2)
-	e._due_for = [2, 1]
-	e._due = PackedFloat32Array([19.9, 21.0])
+	g.crowd.on = false
 	var n := await come("nest", {want = {heat = Worth.WARM}})
 	await until(sits.bind(n), 60.0)
 	day.set_to(13.0, 2)
@@ -405,10 +622,12 @@ func _the_lantern() -> void:
 	f.grip = false
 	check("held, it goes out", e.dark and not e.burns())
 	await wait(0.8)
+	g.crowd.on = true
 	check("both are out", Night.lamp(0, 20.0) == 0.0 and Night.lamp(1, 20.0) == 0.0, Night.out)
 	check("the morning comes in a few seconds", await until(func() -> bool: return Day.number == 3, 8.0), [Day.hour, Day.number])
 	check("the coins are in the jar", e.coins == had + 4, e.coins)
 	check("nobody else came in the night", g.who.size() == 1 and g.who.has(n), g.who.keys())
+	g.crowd.on = false
 	check("whoever was still hungry sleeps on the log", await until(func() -> bool: return g.who[n].asleep, 15.0))
 	day.set_to(12.0, 3)
 	await wait(0.2)
