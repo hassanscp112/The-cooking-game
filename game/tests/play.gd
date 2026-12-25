@@ -413,6 +413,8 @@ func _do(c: String) -> void:
 				main.title_cam.look_at_from_position(at + way * float(w[3]), at)
 				print("EATER %s has %s, %.2f gone, face %s" % [t.state, t.bowl.kind if is_instance_valid(t.bowl) else "nothing", Ware.eaten(t.bowl) if is_instance_valid(t.bowl) else 0.0, t.face.shown])
 				break
+		"map":                                              # map NAME: the picture, and over it in colours what a press would do at every place in it
+			await _map(w[1])
 		"mycam":
 			main.set_process(true)
 			main.kitchen.my_cook().camera.make_current()
@@ -1320,3 +1322,29 @@ func _hang_up(b: Flatbread) -> void:
 		b.hang(Vector3(0, 0, -0.1), Vector3(0, 0, 0.1), 0.014)
 		await get_tree().process_frame
 	b.freeze = false
+
+
+func _map(title: String) -> void:
+	var f := main.kitchen.flat
+	RenderingServer.force_draw(true, 0.02)
+	var pic := get_viewport().get_texture().get_image()
+	var many := {}
+	var step := 6
+	f.by_finger = true
+	for y in range(step / 2, 360, step):
+		for x in range(step / 2, 640, step):
+			f.at = Vector2(x, y)
+			f._see()
+			var what := "%s %s" % [f._job.get_script().resource_path.get_file().get_basename() if f._job else "-", f.job]
+			many[what] = many.get(what, 0) + 1
+			if f.job == "":
+				continue
+			var c := Color.from_hsv(fposmod(what.hash() * 0.0000137, 1.0), 1.0, 1.0)
+			var k := pic.get_width() / 640.0
+			pic.fill_rect(Rect2i(Vector2i(Vector2(x - 1, y - 1) * k), Vector2i(Vector2(2, 2) * k)), c)
+	f.by_finger = false
+	var names := many.keys()
+	names.sort_custom(func(a: String, b: String) -> bool: return many[a] > many[b])
+	for n: String in names:
+		print("MAP %s: %s %d #%s" % [title, n, many[n], Color.from_hsv(fposmod(n.hash() * 0.0000137, 1.0), 1.0, 1.0).to_html(false)])
+	pic.save_png(out.path_join(title + ".png"))
