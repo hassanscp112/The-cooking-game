@@ -15,7 +15,7 @@ const HALF := Vector3(0.165, 0.055, 0.137)   # half the outside of a crate
 const SMALL := Vector3(0.132, 0.044, 0.108)  # and of a small one on the rack
 const RISES := 0.45                          # seconds until the next one lies on top
 const SOON := 0.35                           # and so long after the last one was taken it sets off
-const SPOT := "end_left"                     # the table under the rack, see Table.SPOTS
+const SPOT := "end_right"                    # the table under the rack, see Table.SPOTS
 const STEP := Vector2(0.236, 0.125)          # each step of the rack is so deep and so much higher than the one before
 const APART := 0.284                         # from one small crate to the next, five on a step
 const MORNING := ["carrot", "onion", "mushroom", "meat", "salt", "spoon"]      # what a new cart begins with
@@ -101,10 +101,15 @@ static func lines() -> Dictionary:
 ## a place on the rack: column 0 to 4 from the left, as you stand between it and the cart, step 0 to 2. In between is fine too
 static func on_rack(place: Vector2, turn := 0.0) -> Transform3D:
 	var t := Table.on(SPOT)
-	var q := t.out(Vector2((2.0 - place.x) * APART, -t.half.y + STEP.x * (place.y + 0.5)))
-	var out := Transform3D(Basis(Vector3.UP, t.turn + deg_to_rad(turn)), Vector3(q.x, t.top + STEP.y * place.y, q.y))
+	var out := rack(t) * Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3((2.0 - place.x) * APART, STEP.y * place.y, -t.half.y + STEP.x * (place.y + 0.5)))
 	t.free()
 	return out
+
+
+## where the rack stands on its table: middle of the top. Its lowest step (-z) is towards the cart, whichever end the table is at
+static func rack(t: Table) -> Transform3D:
+	var front := Vector2(-sin(t.turn), -cos(t.turn))
+	return Transform3D(Basis(Vector3.UP, t.turn + (PI if front.dot(t.at) > 0.0 else 0.0)), Vector3(t.at.x, t.top, t.at.y))
 
 
 func _ready() -> void:
@@ -402,7 +407,7 @@ func _build_rack() -> void:
 	_rack = StaticBody3D.new()
 	(_rack as StaticBody3D).collision_layer = 1
 	(_rack as StaticBody3D).collision_mask = 0
-	_rack.transform = Transform3D(Basis(Vector3.UP, t.turn), Vector3(t.at.x, t.top, t.at.y))
+	_rack.transform = rack(t)
 	add_child(_rack)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
