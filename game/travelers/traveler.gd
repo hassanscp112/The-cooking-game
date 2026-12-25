@@ -41,7 +41,8 @@ var seat_spot := {}                        # see Paths.seats(), `at` fits its ow
 var seat_no := -1
 var state := "away"
 var had: Array[String] = []                # what it has eaten already. The host's to know
-var parent: Traveler                       # a child (little.gd) came with this one,
+var parent := 0                            # a child (little.gd) came with this one: its number,
+var big: Traveler                          # and itself,
 var kids: Array[Traveler] = []             # and these came with it
 var hand := 1                              # a child goes at this hand of its parent: 0 the right one, 1 the left
 var along := 1.0                           # and sits on this side of it along the log, see Paths.small_seat()
@@ -831,7 +832,7 @@ func _calls_kids(way: Array, run: int) -> bool:
 
 ## it stands beside its parent, ready to go
 func is_beside() -> bool:
-	return is_instance_valid(parent) and state == "leaving" and not is_down() and spot.distance_to(parent.spot) < 0.75
+	return is_instance_valid(big) and state == "leaving" and not is_down() and spot.distance_to(big.spot) < 0.75
 
 
 ## a hand on the hood of the one beside it
@@ -1473,7 +1474,6 @@ func taste(what: String, way := "", eats_ := "all", minds_ := false) -> void:
 		_about(bowl, way)
 		for s in 2:
 			hands[s].go(_on_it.bind(s), 0.6)
-	if not await _down_from(run): return
 	_keep_close(0.75, Vector3(0, 0.05, 0))
 	if not await rest(0.85, run): return
 	_heap = Ware.no_pieces(bowl)
@@ -1592,6 +1592,7 @@ func _react(what: String, run: int) -> void:
 	if minds and not await Moods.minds(self, run): return
 	if eats == "spits" and not await Moods.spit(self, run): return
 	see(cook if cook.is_valid() else null)
+	if not await _down_from(run): return
 	_keep_close(0.6)
 	if not await rest(0.6, run): return
 	state = "tasted"

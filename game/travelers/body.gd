@@ -327,7 +327,7 @@ func _stand_feet(dt: float) -> void:
 
 ## both feet off the ground
 func jump(high: float) -> void:
-	if _jump < 0.0 and _way == null and sitting == 0.0:
+	if _jump < 0.0 and _way == null and sitting == 0.0 and raised == 0.0:
 		_jump = 0.0
 		_jump_high = high
 
@@ -346,7 +346,7 @@ func _fly(dt: float) -> void:
 
 ## a small step in place, for somebody who can't stand still
 func shuffle(s: int) -> void:
-	if _step[0] < 0.0 and _step[1] < 0.0 and _way == null and not is_down():
+	if _step[0] < 0.0 and _step[1] < 0.0 and _way == null and not is_down() and raised == 0.0:
 		_from[s] = _sole[s]
 		_from_yaw[s] = _sole_yaw[s]
 		_step[s] = 0.0

@@ -109,7 +109,8 @@ if N == 'egg':
 
     def broken(P, r):
         i = np.arange(P.shape[1]) / 6.
-        e = np.where(np.arange(m) % 2 == 0, 1., -1.) * (.75 + .6 * rand(np.arange(m), 4.))
+        # no two teeth alike and never one on every side: points all round made a star of the hole
+        e = np.array([.9, -.5, .1, -.9, -.35, .25, -.15, .55, .1, -.7, -.2, .35, -.45, .15, -.85, -.1]) * 1.25
         z = np.interp(i, np.arange(m + 1), np.append(e, e[0]))
         c = P.mean(1, keepdims=True)
         out = P - c

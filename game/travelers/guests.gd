@@ -88,10 +88,10 @@ func _children(kind: String, seat: int) -> Array:
 	var kinds: Array = []
 	if next_kids is Array:
 		kinds = next_kids
-	elif next_kids == null and randf() < FAMILY and _room_for_family():
+	elif next_kids == null and _may_bring() > 0 and randf() < FAMILY:
 		var own: String = Figure.of(kind, "kid")
 		kinds = [own if own else Figure.kids().pick_random()]
-		if kitchen.cooks.size() > 1 and randf() < TWO:
+		if _may_bring() > 1 and randf() < TWO:
 			kinds.append(kinds[0] if kind == "nest" else Figure.kids().filter(func(k: String) -> bool: return k != kinds[0]).pick_random())
 	var sides := [1.0, -1.0].filter(func(along: float) -> bool: return _free_beside(seat, along))
 	sides.shuffle()
@@ -101,12 +101,13 @@ func _children(kind: String, seat: int) -> Array:
 	return out
 
 
-## The first one of a new game comes alone, and one family at a time is enough for a single cook
-func _room_for_family() -> bool:
+## So many children. The first one of a new game comes alone, and one family at a time is enough for a single cook
+func _may_bring() -> int:
 	var e := _evening()
-	if e and (e.today.meals == 0 and Day.number <= 1 or e.SPOTS.size() - e.slips.size() < 1 + mini(kitchen.cooks.size(), 2)):
-		return false
-	return who.values().filter(func(t: Traveler) -> bool: return t is Little and t.state not in ["leaving", "away"]).size() < maxi(1, kitchen.cooks.size() - 1)
+	if e and e.today.meals == 0 and Day.number <= 1:
+		return 0
+	var room := maxi(1, kitchen.cooks.size() - 1) - who.values().filter(func(t: Traveler) -> bool: return t is Little and t.state not in ["leaving", "away"]).size()
+	return clampi(room, 0, e.may_bring() if e else 2)
 
 
 func _free_beside(seat: int, along: float) -> bool:
@@ -449,7 +450,8 @@ func _arrive(n: int, way: Array) -> void:
 
 func _new(n: int, seat: int, kind: String, parent: Traveler = null) -> Traveler:
 	var t := Traveler.new(n) if parent == null else Little.new(n)
-	t.parent = parent
+	t.big = parent
+	t.parent = parent.number if parent else 0
 	t.name = "Traveler_%d" % n
 	t.add_to_group("passes")
 	add_child(t)
@@ -644,8 +646,8 @@ func _and_then(t: Traveler, liked: bool) -> int:
 
 ## a traveler and all who belong to it, the parent first
 func family(t: Traveler) -> Array:
-	var big := t.parent if is_instance_valid(t.parent) else t
-	return [big] + big.here()
+	var first := t.big if is_instance_valid(t.big) else t
+	return [first] + first.here()
 
 
 ## somebody makes tea, and this one hasn't had any: it stays a while. The same for soup after a tea
@@ -803,8 +805,8 @@ func _ours_again(b: Item) -> void:
 
 
 func _on_gone(n: int) -> void:
-	if is_instance_valid(who[n].parent):
-		who[n].parent.kids.erase(who[n])
+	if is_instance_valid(who[n].big):
+		who[n].big.kids.erase(who[n])
 	who[n].queue_free()
 	who.erase(n)
 	_meals.erase(n)
@@ -830,7 +832,7 @@ func pack() -> Dictionary:
 	for n: int in who:
 		var t: Traveler = who[n]
 		out.append([n, t.seat_no, t.state, t.spot, t.yaw, t.sitting > 0.5, t.face.shown, t._holding, _meals.get(n, {}), t.kind, t.had, t.stays, t.laid, t.waited, t.asleep, t.gift, t.sipped,
-				[t.parent.number, t.hand, t.along] if is_instance_valid(t.parent) else [], t.fed, t.rests])
+				[t.parent, t.hand, t.along] if is_instance_valid(t.big) else [], t.fed, t.rests])
 	return {who = out, bitten = bitten}
 
 

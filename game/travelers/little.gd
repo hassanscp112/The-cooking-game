@@ -43,7 +43,7 @@ func _process(dt: float) -> void:
 
 
 func _with_parent(what: String) -> bool:
-	return is_instance_valid(parent) and parent.state == what
+	return is_instance_valid(big) and big.state == what
 
 
 # ------------------------------------------------------------ on the road
@@ -52,7 +52,7 @@ func arrive(points: Array, slip := Callable(), sheet := Callable()) -> void:
 	var run := new_run()
 	state = "coming"
 	visible = true
-	if points and _with_parent("together") and parent.spot.distance_to(spot) < 1.5:
+	if points and _with_parent("together") and big.spot.distance_to(spot) < 1.5:
 		state = "together"
 		_goes_along(points)
 		if not await _until(func() -> bool: return left_to_go() < 0.9 or not _with_parent("together"), run): return
@@ -83,7 +83,7 @@ static func beside(points: Array, from: Vector3, s: int) -> Array:
 
 
 func _goes_along(points: Array) -> void:
-	walk(beside(points, parent.spot, hand))
+	walk(beside(points, big.spot, hand))
 	led = _keeps_up
 	_free = false
 	hands[1 - hand].go(_in_its_hand, 0.35)
@@ -98,27 +98,27 @@ func _lets_go() -> void:
 	led = Callable()
 	_free = true
 	hands_free(0.3)
-	if is_instance_valid(parent):
-		parent.hands[hand].go(parent.hang.bind(hand), 0.4)
+	if is_instance_valid(big):
+		big.hands[hand].go(big.hang.bind(hand), 0.4)
 		if hand == 0:
-			parent.close.x = 0.35
+			big.close.x = 0.35
 		else:
-			parent.close.y = 0.35
+			big.close.y = 0.35
 
 
 func _keeps_up() -> float:
-	if not is_instance_valid(parent):
+	if not is_instance_valid(big):
 		return pace
-	return clampf(parent.speed + ((parent.spot - spot).dot(dir(parent.yaw)) + 0.03) * 3.5, 0.0, FAST)
+	return clampf(big.speed + ((big.spot - spot).dot(dir(big.yaw)) + 0.03) * 3.5, 0.0, FAST)
 
 
 func _in_its_hand() -> Transform3D:
 	var s := 1 - hand
-	if not is_instance_valid(parent):
+	if not is_instance_valid(big):
 		return hang(s)
 	var k: float = Puppet.SIGN[s]
 	var along := Vector3(k * 0.35, 1.0, -0.15).normalized()
-	return grip(s, global_transform.affine_inverse() * parent.meet(hand) - along * 0.030, along, Vector3(k * 0.2, 0.1, -1))
+	return grip(s, global_transform.affine_inverse() * big.meet(hand) - along * 0.030, along, Vector3(k * 0.2, 0.1, -1))
 
 
 ## home again. With its parent, when that one goes too
@@ -135,8 +135,8 @@ func leave(way: Array) -> void:
 		walk(_to(there), a)
 		if not await _arrived(run): return
 		_dark()
-		see(func() -> Variant: return parent.global_transform * parent.puppet.joint("head") if _with_parent("leaving") else null)
-		if not await _until(func() -> bool: return not _with_parent("leaving") or parent.sets_off, run): return
+		see(func() -> Variant: return big.global_transform * big.puppet.joint("head") if _with_parent("leaving") else null)
+		if not await _until(func() -> bool: return not _with_parent("leaving") or big.sets_off, run): return
 		see(null)
 		if _with_parent("leaving"):
 			_goes_along(way.slice(1))
@@ -171,7 +171,14 @@ func _bowl_up() -> Transform3D:
 
 func _paper_up() -> Transform3D:
 	var c := puppet.joint("chest")
-	return Transform3D(Basis(Vector3.RIGHT, 0.95) * _flat_sheet().basis, c + Vector3(0.09, 0.27, -0.20))
+	return Transform3D(Basis(Vector3.RIGHT, 0.95) * _flat_sheet().basis, c + Vector3(0.18, 0.24, -0.13))
+
+
+## it tastes up there, where the cook sees its face: what it holds stays above the counter
+func _before_chest() -> Transform3D:
+	var t := super()
+	t.origin.y = lerpf(t.origin.y, maxf(t.origin.y, COUNTER + 0.045 - global_position.y), smoothstep(0.10, 0.30, raised))
+	return t
 
 
 func _up_to(place: Vector3, run: int) -> bool:
@@ -231,9 +238,9 @@ func rise(_secs := 0.0) -> void:
 
 ## which side its parent sits on: 1 its right, -1 its left, 0 there is nobody
 func _parent_side() -> float:
-	if not is_instance_valid(parent) or parent.sitting < 0.9 or parent.spot.distance_to(spot) > 0.9:
+	if not is_instance_valid(big) or big.sitting < 0.9 or big.spot.distance_to(spot) > 0.9:
 		return 0.0
-	return signf((global_transform.affine_inverse() * parent.global_position).x)
+	return signf((global_transform.affine_inverse() * big.global_position).x)
 
 
 func patted() -> void:
@@ -274,7 +281,7 @@ func _pass_time(run: int) -> void:
 			2:                                                          # leans against its parent, and looks up at it
 				if by == 0.0:
 					continue
-				see(func() -> Variant: return parent.global_transform * parent.puppet.joint("head") if is_instance_valid(parent) else null)
+				see(func() -> Variant: return big.global_transform * big.puppet.joint("head") if is_instance_valid(big) else null)
 				lean = Vector3(0, 0, 0.20 * by)
 				swings = 0.5
 				if not await rest(_luck.randf_range(2.0, 3.2), run): return
@@ -304,7 +311,7 @@ func _pass_time(run: int) -> void:
 				var s := 0 if by > 0.0 else 1
 				hands[s].go(_at_sleeve.bind(s), 0.4)
 				close = Vector2(0.8, close.y) if s == 0 else Vector2(close.x, 0.8)
-				see(func() -> Variant: return parent.global_transform * parent.puppet.joint("head") if is_instance_valid(parent) else null)
+				see(func() -> Variant: return big.global_transform * big.puppet.joint("head") if is_instance_valid(big) else null)
 				if not await rest(0.45, run): return
 				for i in 3:
 					pat = 0.05
@@ -318,10 +325,10 @@ func _pass_time(run: int) -> void:
 
 
 func _at_sleeve(s: int) -> Transform3D:
-	if not is_instance_valid(parent):
+	if not is_instance_valid(big):
 		return on_knee(s)
 	var k: float = Puppet.SIGN[s]
-	var e := global_transform.affine_inverse() * (parent.global_transform * parent.puppet.joint("elbow_" + Puppet.SIDES[1 - s]))
+	var e := global_transform.affine_inverse() * (big.global_transform * big.puppet.joint("elbow_" + Puppet.SIDES[1 - s]))
 	return grip(s, e + Vector3(-k * (0.085 + pat), -0.03 - pat * 0.6, -0.02), Vector3(k, 0.15, -0.35), Vector3(0, -0.4, -1))
 
 

@@ -111,6 +111,28 @@ func _do(c: String) -> void:
 			g.next_kind = w[1] if w.size() > 1 else ""
 		"kids":                                         # kids KIND ...: the next one brings these children along; alone: nobody
 			g.next_kids = Array(w.slice(1))
+		"family":                                       # family sits / orders: the next ones, all on the log, or two steps from the counter
+			var k := g.call_one()
+			await get_tree().process_frame
+			for t: Traveler in g.family(g.who[k]):
+				t.new_run()
+				if w[1] == "sits":
+					t.laid = true
+					t.skip_to(t.spot, t.yaw, true, "")
+					t.wait_here()
+				else:
+					t.stand_at(Vector3(0.6 - 0.5 * float(t is Little), 0, 3.2), 0.0)
+					g._arrive(t.number, [])
+		"child":                                        # child KIND: the first child fetches that from the counter (a bowl, a glass, loaf_1)
+			for t: Traveler in g.who.values():
+				if t is Little:
+					var it := _bowl() if w.size() < 2 or w[1] == "bowl" else main.kitchen.items.filter(func(o: Item) -> bool: return o.kind == w[1])[0] as Item
+					g._meals[t.number] = {bowl = it.id}
+					g._all(g._fetch, [t.number, it.id])
+					break
+		"waited":                                       # waited SECONDS: all of them, so long already
+			for t: Traveler in g.who.values():
+				t.waited = float(w[1])
 		"visor":                                        # the first one's loose visor falls
 			first()._visor_falls(first().new_run())
 		"quiet":                                        # without fire and wind, to hear the rest
@@ -405,7 +427,7 @@ var _with_high := 1.0
 
 func _process(_dt: float) -> void:
 	if _with and first():
-		var p := first().spot
+		var p := first().spot + Vector3(0, first().global_position.y, 0)
 		main.title_cam.look_at_from_position(p + _with, p + Vector3(0, _with_high, 0))
 	if not running:
 		return
