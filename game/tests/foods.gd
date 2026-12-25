@@ -329,7 +329,8 @@ func _knocked_empty() -> void:
 	check("every seed is one, none was cut", p.dice.chips.all(func(c: Dice.Chip) -> bool: return Array(c.uv).all(func(u: Vector2) -> bool: return u.x > 0.0)))
 	check("nothing was added", p.volume() + rind.volume() < weight, [p.volume(), rind.volume(), weight])
 	check("the heap lies low on the board", p.top() - p.low() < 0.03 and p.low() < Kitchen.TOP + 0.035, [p.top() - p.low(), p.low() - Kitchen.TOP])
-	check("the rind lies beside it, not in it", Vector2(rind.global_position.x - p.global_position.x, rind.global_position.z - p.global_position.z).length() > 0.09 and rind.linear_velocity.length() < 0.05, rind.global_position - p.global_position)
+	await wait(0.4)                                          # it is round below and rocks a little first
+	check("the rind lies beside it, not in it", Vector2(rind.global_position.x - p.global_position.x, rind.global_position.z - p.global_position.z).length() > 0.09 and rind.linear_velocity.length() < 0.05, [rind.global_position - p.global_position, rind.linear_velocity.length()])
 	check("the knife waits again", f.state == FlatHands.CARRY and not (f._job and f._job.busy()), f.state)
 	check("nothing more comes out of a rind", not knocking.can(rind))
 	var other: Food = all.filter(func(o: Food) -> bool: return o != p and o != rind)[0]
@@ -349,6 +350,9 @@ func _knocked_empty() -> void:
 	await click(thing("pot").global_position + Vector3.UP * 0.1)
 	await wait(1.6)
 	check("a click tips the seeds into the pot", p.inside == thing("pot") and other.inside == thing("pot"), p.inside)
+	var soup := k.get_node("Liquids") as Liquids
+	var deep := [p, other].map(func(o: Food) -> float: return soup.top_at(thing("pot"), o.global_transform * o.heart()).y - (o.global_transform * o.heart()).y)
+	check("they float where they can be seen", p.scattered > 0.9 and deep.all(func(d: float) -> bool: return absf(d) < 0.012), deep)
 	await click(rind.global_transform * rind.heart())
 	await wait(1.4)
 	check("a click on a peel takes it up", rind in f.hand().held.cargo, f.hand().held.cargo.size())

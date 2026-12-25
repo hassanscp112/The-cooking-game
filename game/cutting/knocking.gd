@@ -105,7 +105,7 @@ func open(food: Food, right: Vector3, ahead: Vector3) -> bool:
 	var c := food.global_transform * food.heart()
 	var low := food.low()
 	var over := _cut_side_down(food, Vector3(c.x, low + HIGH, c.z))
-	var to := _place_for(food, c, low, right, ahead)
+	var to := _place_for(food, c, right, ahead)
 	if not apart(food, id, kitchen.me(), over, to, low):
 		return false
 	if kitchen.linked() and kitchen.multiplayer.get_peers():
@@ -141,9 +141,9 @@ func _cut_side_down(food: Food, at: Vector3) -> Transform3D:
 	return Transform3D(b, at - b * food.heart())
 
 
-## Where the rind ends: beside the heap, where nothing lies yet, open side up
-func _place_for(food: Food, c: Vector3, low: float, right: Vector3, ahead: Vector3) -> Transform3D:
-	var best := c + (ahead - right * 0.6).normalized() * ASIDE
+## Where the rind ends: beside the heap, where nothing lies yet, open side up. Not over the edge of the board, there it would slide off
+func _place_for(food: Food, c: Vector3, right: Vector3, ahead: Vector3) -> Transform3D:
+	var best := c
 	var least := INF
 	for k in 9:
 		var way := (ahead - right * 0.5).rotated(Vector3.UP, [0.0, 0.5, -0.5, 0.95, -0.95, 1.4, -1.4, 1.9, -1.9][k]).normalized()
@@ -152,16 +152,25 @@ func _place_for(food: Food, c: Vector3, low: float, right: Vector3, ahead: Vecto
 		var gap := kitchen.table_gap(Vector2(p.x, p.z))
 		if gap > -0.05:
 			bad += 20.0
+		var high := kitchen.top_at(Vector2(p.x, p.z))
 		for it in kitchen.items:
-			if it != food and it.holders.is_empty() and it.inside == null and it.kind != "board" and absf(it.global_position.y - c.y) < 0.12:
+			var tray: Vector3 = it.card.get("tray", Vector3.ZERO)
+			if tray and it.holders.is_empty() and it.global_basis.y.y > 0.9 and absf(it.global_position.y - c.y) < 0.12:
+				var on := it.to_local(p)
+				var over := maxf(absf(on.x) - tray.x, absf(on.z) - tray.z)
+				if over < 0.0:
+					high = it.to_global(Vector3(on.x, tray.y, on.z)).y
+				if absf(over) < 0.05:
+					bad += 3.0
+			elif it != food and it.holders.is_empty() and it.inside == null and it.kind != "board" and absf(it.global_position.y - c.y) < 0.12:
 				var free := Vector2(it.global_position.x - p.x, it.global_position.z - p.z).length() - 0.055 - it.round_part()
 				bad += maxf(0.0, -free) * 60.0
 		if bad < least:
 			least = bad
-			best = p
+			best = Vector3(p.x, high, p.z)
 	var up := _cut_side_down(food, Vector3.ZERO).basis
 	up = Basis(ahead.cross(Vector3.UP).normalized(), PI) * up            # turned over
-	return Transform3D(up, Vector3(best.x, maxf(low, kitchen.top_at(Vector2(best.x, best.z))), best.z))
+	return Transform3D(up, best)
 
 
 ## The same on every device, also for a friend who comes later: then without `over`, and nothing moves

@@ -94,9 +94,9 @@ func _ready() -> void:
 	angular_damp = _calm()
 
 
-## a long thing or a piece rolls a little and then lies still
+## a long thing or a piece rolls a little and then lies still. A round slice never gets as far as the edge of the table
 func _calm() -> float:
-	return 2.0 if lump != Foods.whole(kind) else 3.5 if traits.axis == 2 else 0.9
+	return (6.0 if lump.volume < Heap.BIT else 2.0) if lump != Foods.whole(kind) else 3.5 if traits.axis == 2 else 0.9
 
 
 ## Nothing pushes it for a moment: a food lies still while somebody cuts it. Say it again every frame
@@ -479,6 +479,17 @@ func thin() -> float:
 ## the box around it that fits best: [half its size, how it is turned]
 func box() -> Array:
 	return [_half, _turn]
+
+
+## how far under the top of a soup my middle swims, see Bits. Chips lie side by side there: each has to look out by itself, not only
+## the heap they were
+func rides() -> float:
+	if dice == null or dice.wide.is_empty():
+		return -_half[_half.min_axis_index()] * 0.65
+	var sum := 0.0
+	for w in dice.wide:
+		sum += w
+	return -sum / dice.wide.size() * 0.20
 
 
 func set_wet(yes: bool) -> void:

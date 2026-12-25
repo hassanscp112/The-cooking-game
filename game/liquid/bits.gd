@@ -693,7 +693,7 @@ func adopt(o: Item, home: int, falls := false, at := Vector3.ZERO, speed := Vect
 ## how big it is
 func _measure(b: Bit, o: Item) -> void:
 	var box := o.skin.mesh.get_aabb()
-	b.mid = box.get_center()
+	b.mid = (o as Food).heart() if o is Food and (o as Food).dice else box.get_center()      # chips are drawn elsewhere than their mesh says
 	var half := box.size * 0.5
 	if o.has_method("box"):                                  # a cut piece knows its own best box
 		half = o.call("box")[0]
