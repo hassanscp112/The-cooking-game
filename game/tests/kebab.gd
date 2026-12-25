@@ -10,7 +10,7 @@ func tests() -> Array[Callable]:
 		k.parts.erase(burgers)
 		burgers.free()
 	var tables: Array[Callable] = [_grill_times, _spearing_times]       # only printed when they are asked for
-	var all: Array[Callable] = [_browning, _camp_heat, _soft_meat, _chopping, _onion, _kneading, _holding, _squashing, _grilling, _falling_off, _lighting, _laying_turning, _coal_and_fan, _friends_get_it, _spearing, _roasting, _pulling, _in_a_bread, _grabbing, _a_guest]
+	var all: Array[Callable] = [_browning, _camp_heat, _soft_meat, _chopping, _onion, _kneading, _holding, _squashing, _grilling, _falling_off, _lighting, _laying_turning, _coal_and_fan, _friends_get_it, _spearing, _roasting, _pulling, _in_a_bread, _grabbing, _moved, _a_guest]
 	return all + tables if OS.get_cmdline_user_args() else all
 
 
@@ -795,6 +795,48 @@ func _grabbing() -> void:
 	check("the bread is still in the hand", f.hand().held == bread)
 	check("the left hand has let go", f.other().held == null)
 	check("the iron is where it was", s.global_position.distance_to(m.place_of(at).origin) < 0.03, s.global_position)
+
+
+## The whole station goes somewhere else, as when a player moves it
+func _moved() -> void:
+	var m := part()
+	full(3)
+	m.coals.settled()
+	var was := Places.at("manqal")
+	var fan: Item = k.thing(Manqal.FIRST + Manqal.FAN)
+	var sumac: Item = k.thing(Manqal.FIRST + Manqal.SUMAC)
+	var coal: Item = k.thing(Manqal.FIRST + Manqal.CHARCOAL)
+	var bread: Item = k.make("flatbread", k.new_id(), m.board.global_transform * Transform3D(Basis(), Vector3(0.02, 0.004, -0.03))) if Cards.all.has("flatbread") else null
+	await wait(0.8)
+	var on := m.on_it()
+	check("what lies loose on it", sumac in on and coal in on and (bread == null or bread in on) and not fan in on and on.all(func(it: Item) -> bool: return not it is Skewer), on)
+	var old := m.global_transform
+	var blocks := k.blocks.size()
+	var hot := old * Vector3(0.3, 0.2, 0)
+	check("hot over the coals", m.heat_at(hot) > 0.3, m.heat_at(hot))
+	for n in 40:                                              # pushed round to somewhere else, a little in every frame
+		var before := m.transform
+		m.stand_at(Transform3D(was.basis * Basis(Vector3.UP, 0.9 * (n + 1) / 40.0), was.origin + Vector3(-0.5, 0.0, 0.4) * (n + 1) / 40.0))
+		var way := m.transform * before.affine_inverse()
+		for it: Item in on:                                    # whoever pushes takes these along
+			it.global_transform = way * it.global_transform
+			it.linear_velocity = Vector3.ZERO
+		await get_tree().process_frame
+	await wait(0.5)
+	check("the irons lie in their notches", range(3).all(func(i: int) -> bool: return k.thing(Manqal.iron(i)).global_position.distance_to(m.place_of(m.slot_of(Manqal.iron(i))).origin) < 0.01))
+	check("the fan hangs on its hook", fan.global_position.distance_to(m.global_transform * Manqal.HOOK) < 0.01, m.to_local(fan.global_position))
+	check("the sumac stands on the board", absf(sumac.global_position.y - m.board.top) < 0.02 and m.board.gap(Vector2(sumac.global_position.x, sumac.global_position.z)) == 0.0, m.to_local(sumac.global_position))
+	check("and belongs there", sumac.home.origin.distance_to(sumac.global_position) < 0.03, sumac.home.origin)
+	check("the charcoal is on the shelf", absf(m.to_local(coal.global_position).y - Manqal.SHELF) < 0.03, m.to_local(coal.global_position))
+	check("the heat went with it", m.heat_at(m.global_transform * Vector3(0.3, 0.2, 0)) > 0.3 and m.heat_at(old * Vector3(0.75, 0.2, 0)) == 0.0, m.heat_at(old * Vector3(0.75, 0.2, 0)))
+	check("nobody walks through it, and nothing stays behind", k.blocks.size() == blocks and k.tables.count(m.board) == 1, [k.blocks.size(), blocks])
+	await at_manqal(m.place_of(m.slot_of(Manqal.iron(1))) * Vector3(0, 0, -0.1))
+	check("one works at it as before", f.job == "turn", f.job)
+	m.stand_at(was)
+	for it: Item in on:
+		k.go_home(it)
+	if bread:
+		k.vanish(bread)
 
 
 func _spearing_times() -> void:

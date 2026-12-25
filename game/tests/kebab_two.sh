@@ -1,6 +1,6 @@
 #!/bin/bash
 # Two cooks make kebab, no screen: one pulls a done kebab off its iron into a bread, folds it when the other one has strewn
-# sumac over the meat in it, and fans the coals. The other one has kneaded meat before, squashed it on to an iron, laid that over the coals and turned it, and
+# sumac over the meat in it, and fans the coals, both side by side at the manqal. The other one has kneaded meat before, squashed it on to an iron, laid that over the coals and turned it, and
 # serves the bread at last. A third comes when it is all done. Then all three must have the same meat everywhere.
 #      tests/kebab_two.sh      (about 65 seconds, needs the port for itself)
 cd "$(dirname "$0")/.."
@@ -10,14 +10,14 @@ BREAD=0; [ -e dough/flatbread.gd ] && BREAD=1
 play() { timeout 85 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
 pull="" fold="" strew="" serve=""
 if [ $BREAD = 1 ]; then
-	pull="on 36002; wait .3; click; wait .9; go 0 -1.15; wait .3; on flatbread#1; wait .3; down; wait .5; drag .22 0 .35; wait .05; drag .25 0 .3; up; wait .6; to -.5 1.03 -.55; click; wait .8"
+	pull="on 36002; wait .3; click; wait .9; on flatbread#1; wait .3; down; wait .5; drag .22 0 .35; wait .05; drag .25 0 .3; up; wait .6; pto manqal -.2 .93 -.05; click; wait .8"
 	fold="on flatbread#1; wait .2; down; wait .1; drag 0 -.12 .3; wait .5; drag 0 -.4 .5; wait .3; up; wait .5"
-	strew="go .40 -1.15; on sumac_bowl; wait .3; click; wait .7; on kebab; wait .3; down; wait .6; drag .02 .04 .5; drag -.02 -.04 .5; up; wait .4; to .178 1 -.655; click; wait .8"
-	serve="on flatbread#1; click; wait .9; go .3 -1.05; to .2 .92 .5; wait .3; click; wait 1"
+	strew="pgo manqal -.55 -.66; on sumac_bowl; wait .3; click; wait .7; on kebab; wait .3; down; wait .6; drag .02 .04 .5; drag -.02 -.04 .5; up; wait .4; pto manqal -1.15 .92 .175; click; wait .8"
+	serve="pgo manqal -.55 -.66; on flatbread#1; click; wait .9; go -.6 -1.0; to -.62 .92 .43; wait .3; click; wait 1"
 fi
-play "start; gone bowl#1; gone jug; coals settled; kebab 2 40; basin 900 0.4 0.5; mince 0 0.05 lamb 300 tail_fat 100; $([ $BREAD = 1 ] && echo "give flatbread -.05 -.58 20;") until 2; wait .5; go 1.02 -1.15; wait .2; $pull; go -.25 -1.15; wait 15; $fold; wait 4; go 1.05 -1.15; on fan; click; wait .8; to 1.15 1.10 -.50; wait .2; down; drag 0 -.15 .15; drag 0 .15 .15; drag 0 -.15 .15; drag 0 .15 .15; drag 0 -.15 .15; drag 0 .15 .15; up; meat; meat $END; wait 2" a &
+play "start; coals settled; kebab 2 40; basin 900 0.4 0.5; mince 0 0.05 lamb 300 tail_fat 100; $([ $BREAD = 1 ] && echo "pnew flatbread manqal -.98 .925 -.03 30;") until 2; wait .5; pgo manqal -.42 -.66; wait .2; $pull; pgo manqal .45 -.66; wait 15; pgo manqal -.42 -.66; $fold; pgo manqal .45 -.66; wait 4; on fan; click; wait .8; pto manqal .2 .90 0; wait .2; down; drag 0 -.15 .15; drag 0 .15 .15; drag 0 -.15 .15; drag 0 .15 .15; drag 0 -.15 .15; drag 0 .15 .15; up; meat; meat $END; wait 2" a &
 sleep 1
-play "wait 3; join 127.0.0.1; until 2; wait .3; go 1.26 -2.0; on basin; wait .3; down; wait .35; drag 0 -.11 .5; drag 0 .12 .45; wait .3; drag 0 -.11 .5; drag 0 .12 .45; wait .3; up; wait .6; meat; on 36003; click; wait .8; on basin; wait .2; down; wait .9; drag -.17 0 .5; drag .34 0 .7; drag -.34 0 .7; drag .34 0 .7; drag -.34 0 .7; drag .34 0 .7; drag -.34 0 .7; drag .34 0 .7; up; wait .8; meat; go 1.25 -1.15; to 1.30 1.15 -.50; wait .3; click; wait .8; $strew; go 1.25 -1.15; on 36003; wait .3; down; wait .7; up; go .5 -1.9; wait 5; go 0 -1.15; $serve; meat; meat $END; wait 1.5" b &
+play "wait 3; join 127.0.0.1; until 2; wait .3; pgo block; on basin; wait .3; down; wait .35; drag 0 -.11 .5; drag 0 .12 .45; wait .3; drag 0 -.11 .5; drag 0 .12 .45; wait .3; up; wait .6; meat; on 36023; click; wait .8; on basin; wait .2; down; wait .9; drag -.17 0 .5; drag .34 0 .7; drag -.34 0 .7; drag .34 0 .7; drag -.34 0 .7; drag .34 0 .7; drag -.34 0 .7; drag .34 0 .7; up; wait .8; meat; pgo manqal -.05 -.66; pto manqal -.13 .93 -.05; wait .3; click; wait .8; $strew; pgo manqal -.05 -.66; on 36023; wait .3; down; wait .7; up; go 1.5 .2; wait 5; $serve; meat; meat $END; wait 1.5" b &
 sleep 0.5
 play "wait 40; join 127.0.0.1; until 3; meat $END; wait .5" c &
 wait

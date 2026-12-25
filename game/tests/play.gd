@@ -324,6 +324,24 @@ func _do(c: String) -> void:
 			me.place = Vector2(float(w[1]), float(w[2]))
 			me.yaw = me.table_yaw()
 			f.look = Vector2.ZERO
+		"pgo" when w.size() == 2:                           # pgo TABLE: stands where one works at this table
+			var at_it := Places.stand(w[1])
+			main.kitchen.my_cook().place = at_it
+			main.kitchen.my_cook().yaw = main.kitchen.my_cook().table_yaw()
+			f.look = Vector2.ZERO
+		"pgo":                                              # pgo PLACE X Z: stands at a station (see Places.GROUND), seen from its middle in its own measures, and looks at it
+			var on := Places.at(w[1]) * Vector3(float(w[2]), 0, float(w[3]))
+			var cook := main.kitchen.my_cook()
+			cook.place = Vector2(on.x, on.z)
+			var way := on - Places.at(w[1]) * Vector3(clampf(float(w[2]), -Places.GROUND[w[1]].half.x, Places.GROUND[w[1]].half.x), 0, 0)
+			cook.yaw = atan2(way.x, way.z)
+			f.look = Vector2.ZERO
+		"pnew":                                             # pnew KIND PLACE X Y Z [DEGREES]: like new, at a station
+			var there := Places.at(w[2]) * Transform3D(Basis(Vector3.UP, deg_to_rad(float(w[6]) if w.size() > 6 else 0.0)), Vector3(float(w[3]), float(w[4]), float(w[5])))
+			main.kitchen.make(w[1], main.kitchen.new_id(), there).home = there
+		"pto":                                              # pto PLACE X Y Z [S]: looks at a place of it, Y from the ground
+			var spot := Places.at(w[1]) * Vector3(float(w[2]), float(w[3]), float(w[4]))
+			await _do("to %f %f %f%s" % [spot.x, spot.y, spot.z, " " + w[5] if w.size() > 5 else ""])
 		"tgo":                                              # tgo X Z: to a place seen from the rice table: x along it, z from the cook's side (minus) to the fire
 			var rt := DolmaStation.at(main.kitchen).table
 			var me := main.kitchen.my_cook()
