@@ -1776,18 +1776,53 @@ func pack() -> PackedByteArray:
 	for k: float in [kneaded, floury, tense, puff, _draws]:
 		b.put_half(k)
 	b.put_var([mix, loose])
-	var far := 0.01
+	var u := PackedFloat32Array()
+	var w := PackedFloat32Array()
+	u.resize(N)
+	w.resize(N)
 	for i in N:
-		far = maxf(far, maxf(absf(x[i]), absf(z[i])))
-	b.put_float(far)
-	for i in N:
-		b.put_16(roundi(x[i] / far * 32767.0))
-		b.put_16(roundi(z[i] / far * 32767.0))
-		b.put_half(_skin[i].x)
-		b.put_half(_skin[i].y)
-		b.put_float(v[i])
+		u[i] = _skin[i].x
+		w[i] = _skin[i].y
+	for one: PackedFloat32Array in [x, z, u, w, v]:
+		_put_small(b, one)
+	b.put_float(amount())
 	b.put_data(_marks.compress(FileAccess.COMPRESSION_ZSTD))
 	return b.data_array
+
+
+## neighbours are nearly alike, so only the step from one to the next is sent, its large part and its small part apart
+static func _put_small(b: StreamPeerBuffer, of: PackedFloat32Array) -> void:
+	var far := 1e-9
+	for one in of:
+		far = maxf(far, absf(one))
+	var steps := PackedByteArray()
+	steps.resize(N * 2)
+	var was := 0
+	for i in N:
+		var now := roundi(of[i] / far * 8000.0)
+		var step := now - was + 32768
+		was = now
+		steps[i] = step >> 8
+		steps[N + i] = step & 255
+	steps = steps.compress(FileAccess.COMPRESSION_ZSTD)
+	b.put_float(far)
+	b.put_u16(steps.size())
+	b.put_data(steps)
+
+
+static func _get_small(b: StreamPeerBuffer) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(N)
+	var far := b.get_float() / 8000.0
+	var got: Array = b.get_data(b.get_u16())
+	var steps: PackedByteArray = got[1].decompress(N * 2, FileAccess.COMPRESSION_ZSTD) if got[0] == OK else PackedByteArray()
+	if steps.size() < N * 2:
+		return out
+	var was := 0
+	for i in N:
+		was += (steps[i] << 8) + steps[N + i] - 32768
+		out[i] = was * far
+	return out
 
 
 func unpack(data: PackedByteArray) -> void:
@@ -1809,12 +1844,18 @@ func unpack(data: PackedByteArray) -> void:
 	bend = {}
 	pull = {}
 	_swap = 1.0
-	var far := b.get_float() / 32767.0
+	x = _get_small(b)
+	z = _get_small(b)
+	var u := _get_small(b)
+	var w := _get_small(b)
+	v = _get_small(b)
+	var all := 0.0
 	for i in N:
-		x[i] = b.get_16() * far
-		z[i] = b.get_16() * far
-		_skin[i] = Vector2(b.get_half(), b.get_half())
-		v[i] = b.get_float()
+		_skin[i] = Vector2(u[i], w[i])
+		all += v[i]
+	var right := b.get_float() / maxf(all, 1e-9)            # nothing of it gets lost on the way
+	for i in N:
+		v[i] *= right
 	var m := data.slice(b.get_position()).decompress(MARKS * MARKS, FileAccess.COMPRESSION_ZSTD)
 	if m.size() == MARKS * MARKS:
 		_marks = m

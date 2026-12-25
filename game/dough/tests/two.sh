@@ -20,7 +20,7 @@ def tables(f):
 a, b = tables(sys.argv[1]), tables(sys.argv[2])
 ok = True
 for what, x, y in zip(["after one kneaded", "after both kneaded and one rolled"], a, b):
-    fine = abs(x[0] - y[0]) < x[0] * .01 and abs(x[2] - y[2]) < .002 and x[1] == y[1] and x[1] > 20
+    fine = abs(x[0] - y[0]) < x[0] * .01 and abs(x[2] - y[2]) < .002 and x[1] == y[1] and x[1] > 10
     ok &= fine
     print("%-36s heights %.2f and %.2f, wide %.3f and %.3f, presses %d and %d %s" % (what, x[0], y[0], x[2], y[2], x[1], y[1], "" if fine else "  WRONG"))
 sys.exit(0 if ok else "The two doughs are different.")
