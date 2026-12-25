@@ -185,7 +185,7 @@ func _in_pots(dt: float) -> void:
 		return
 	var dry := _dry_pots(soups, dt)
 	for it in kitchen.items:
-		if not it.afloat or it.inside == null or not soups.brews.has(it.inside.id) or dry.has(it.inside.id):
+		if not it.afloat or it.inside == null or not soups.brews.has(it.inside.id) or dry.has(it.inside.id) or it.inside.card.has("pool"):      # a frying pan tells by itself
 			continue
 		var b: Brew = soups.brews[it.inside.id]
 		var hot := Larder.boils(b.heat)
@@ -204,7 +204,7 @@ func _in_pots(dt: float) -> void:
 func _dry_pots(soups: Liquids, dt: float) -> Dictionary:
 	var out := {}
 	for v in kitchen.items:
-		if not soups.brews.has(v.id) or v.kind == "ladle":
+		if not soups.brews.has(v.id) or v.kind == "ladle" or v.card.has("pool"):
 			continue
 		var fire := soups.embers.under(v)
 		for p in kitchen.parts:

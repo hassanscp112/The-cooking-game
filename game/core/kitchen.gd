@@ -95,7 +95,7 @@ func _lay_table() -> void:
 		["board", t.call(-0.40, -0.47, 90)], ["dough", t.call(-0.96, -0.36)],
 		["pot", t.call(0.0, -0.22, 0, Embers.TALL)], ["jug", t.call(0.40, 0.06, 200)], ["jug", t.call(0.58, 0.16, 160)], ["lid", t.call(-0.36, 0.14)],
 		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.40, TOP + 0.052, -0.64))],
-		["bowl", t.call(0.38, -0.42)], ["bowl", t.call(0.60, -0.28)],
+		["bowl", t.call(0.725, -0.30)], ["bowl", t.call(0.03, -0.60)],
 		["basket", t.call(-0.92, 0.16)], ["loaf_1", t.call(-1.00, 0.14, 20, 0.02)], ["loaf_2", t.call(-0.82, 0.18, 80, 0.02)],
 		["knife", Transform3D(Basis(Vector3.UP, PI + 0.16) * Basis(Vector3.BACK, PI / 2), Vector3(-0.72, TOP + 0.016, -0.52))],
 		["carrot", t.call(-0.42, -0.46, 82, 0.034)], ["carrot", t.call(-0.64, 0.02, -74)], ["carrot", t.call(-0.62, 0.12, -80)],
@@ -107,7 +107,7 @@ func _lay_table() -> void:
 	for k in 8:
 		var a := TAU * k / 8.0
 		var r := 0.030 if k % 2 else 0.018
-		plan.append(["walnut", t.call(0.38 + cos(a) * r, -0.42 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
+		plan.append(["walnut", t.call(0.725 + cos(a) * r, -0.30 + sin(a) * r, k * 77.0, 0.03 + 0.012 * k)])
 	for p in plan + bowls:
 		_laid.append([p[0], items.size(), p[1]])
 		make(p[0], items.size(), p[1])

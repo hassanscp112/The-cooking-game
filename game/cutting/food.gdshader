@@ -2,6 +2,7 @@
 // where it sat in the whole vegetable decides what it shows, so every cut at every angle shows the right inside.
 shader_type spatial;
 render_mode diffuse_lambert, specular_schlick_ggx, cull_back;
+#include "res://cooking/browning.gdshaderinc"
 
 uniform sampler2D paint : source_color, filter_nearest, repeat_disable;     // upper half: skin. Below left: the inside
 uniform vec3 spine[16];                 // the middle of the food and its width, from one end to the other
@@ -19,6 +20,10 @@ uniform vec3 done_tint : source_color = vec3(0.86, 0.72, 0.46);
 uniform float browns = 0.0;             // 0: done is a deeper raw colour .. 1: the raw colour is gone, dark and light parts get their own
 uniform vec3 done_dark : source_color = vec3(0.36, 0.22, 0.14);
 uniform vec3 done_light : source_color = vec3(0.80, 0.66, 0.50);
+uniform bool seared = false;            // it has been in a pan or over a fire: each side of its box is as brown as it got there
+uniform mat3 sides = mat3(1.0);         // how that box lies in it
+uniform vec3 brown_to = vec3(0.0);      // the sides that look along the box's axes
+uniform vec3 brown_from = vec3(0.0);    // and the other three
 uniform float over = 0.0;               // 0: just done .. 1: cooked far too long
 uniform vec3 over_tint : source_color = vec3(0.97, 0.95, 0.90);
 uniform float over_pale = 0.45;         // how much of its colour is gone by then
@@ -34,9 +39,11 @@ uniform float gape_most = 0.004;
 uniform vec4 mark = vec4(0.0);          // where the next cut will go: normal, and where along it
 
 varying vec3 place;
+varying vec3 way;
 
 void vertex() {
 	place = VERTEX + middle;
+	way = NORMAL;
 	VERTEX *= 1.0 - 0.05 * over;                            // soft and slumped: its edges are not straight any more
 	VERTEX += (sin(place.yzx * 260.0 + place.zxy * 170.0) + 0.6 * sin(place.zxy * 610.0)) * 0.0011 * over;
 	if (gape != 0.0) {
@@ -75,6 +82,15 @@ void fragment() {
 	vec3 done = mix(done_dark, done_light, smoothstep(0.02, 0.70, dot(c, vec3(0.45, 0.35, 0.20))));
 	c = mix(c, mix(c * done_tint, done * (UV.x < -0.5 ? 1.1 : 1.0), browns), cooked);
 	c = mix(c, mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * over_lift, over_pale) * over_tint, over);
+	if (seared) {
+		vec3 q = normalize(way) * sides;                      // seen from its box
+		vec3 much = q * q;
+		float b = dot(much, mix(brown_from, brown_to, step(vec3(0.0), q)));
+		vec3 spot = floor(place * 260.0);                     // it browns in specks, and first on its ridges
+		float grain = fract(sin(dot(spot, vec3(12.99, 78.23, 37.72))) * 43758.55) * 0.55 + dot(c, vec3(0.3, 0.5, 0.2)) * 0.45;
+		c = browned(c, b, grain);
+		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, wet) * 0.8);
+	}
 	if (dot(mark.xyz, mark.xyz) > 0.1) {
 		float off = dot(place, mark.xyz) - mark.w;
 		float line = 1.0 - smoothstep(0.75, 1.35, abs(off) / max(fwidth(off), 0.0002));      // a dot or two of the picture wide, near or far

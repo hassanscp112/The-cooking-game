@@ -218,6 +218,14 @@ func soak(vessel: Item, ml: float) -> Dictionary:
 	return what
 
 
+## so much of one liquid in there boils away. Only the host is asked, everybody sees it
+func steam_off(vessel: Item, what: String, ml: float) -> void:
+	if kitchen.host() and brews.has(vessel.id) and brews[vessel.id].parts.has(what):
+		var gone := {what: minf(ml, brews[vessel.id].parts[what])}
+		brews[vessel.id].add(gone, brews[vessel.id].heat, -1.0)
+		_send(vessel.id, GONE, gone, brews[vessel.id].heat)
+
+
 ## so much of one liquid in there becomes another: water becomes tea, tea becomes stewed. Only the host is asked, everybody sees it
 func turn(vessel: Item, from: String, to: String, ml: float) -> void:
 	if not kitchen.host() or not brews.has(vessel.id) or not Brew.KINDS.has(from) or not (to == "" or Brew.KINDS.has(to)):
@@ -658,6 +666,9 @@ func top_of(v: Item) -> Surface:
 func _vessel(v: Item, dt: float, hot: Array) -> void:
 	var b: Brew = brews[v.id]
 	var h := Hollow.of(v)
+	if v.card.has("pool"):                                   # a frying pan: only a film in it, and whoever owns it heats and draws it
+		_overflow(v, b, h, dt)
+		return
 	_warm(v, b, dt)
 	var ml := b.amount()
 	if ml < 0.5 and not streams.has(v.id):
