@@ -546,7 +546,7 @@ func _see() -> void:
 			return
 	job = "put"
 	var t := cook.kitchen.table_at(Vector2(p.x, p.z))
-	if it == null and p.y < t.top - 0.1:                     # the side of the cart or the ground: the nearest edge of the table
+	if it == null and p.y < t.top - 0.1 and cook.kitchen.home_for(held, _hit) == null:      # the side of the cart or the ground: the nearest edge of the table
 		var q := t.nearest(Vector2(p.x, p.z))
 		if q.distance_to(Vector2(p.x, p.z)) > 0.35:
 			_spot = Vector3.INF

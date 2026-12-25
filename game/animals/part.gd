@@ -46,7 +46,21 @@ func _read(s: String, about: Dictionary) -> void:
 			holds = about.holds.get(p.name, []).map(func(n: String) -> int: return names.find(n))})
 	cards[s] = {model = s.capitalize() + "_Cords", file = DIR + s + ".glb", paint = "res://assets/scans/rope.png", own = DIR + "animal.gd", mass = snappedf(all, 0.1), sound = about.sound, two = true, plan = plan, meat = about.meat,
 		solid = [{box = Vector3(0, -0.02, -0.02), half = Vector3(0.115, 0.10, 0.44)}],
-		grips = [{ball = Vector3(0, -0.02, -0.24), r = 0.105}, {ball = Vector3(0, -0.02, 0.24), r = 0.095}], spot = Vector3(0.0, -0.44, -0.74)}
+		grips = _by_the_legs(file.parts, plan), spot = Vector3(0.0, -0.45, -0.74)}
+
+
+## a whole one is carried by its legs, one hand in front and one behind: where a shank is thin enough for a fist
+static func _by_the_legs(parts: Array, plan: Array) -> Array:
+	var out := []
+	for i in parts.size():
+		if parts[i].name.trim_suffix("_b") in ["shoulder", "leg"]:
+			var s: Array = parts[i].spine
+			var step: float = (parts[i].ends[1] - parts[i].ends[0]) / 15.0
+			var spots := []
+			for n: int in [11, 13]:
+				spots.append(plan[i].at * Vector3(s[n][0], s[n][1], parts[i].ends[0] + step * n))
+			out.append({bar = spots[1], to = spots[0], r = s[12][2]})
+	return out
 
 
 static func _v(a: Array) -> Vector3:

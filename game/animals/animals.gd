@@ -154,7 +154,7 @@ func home_for(it: Item, hit: Dictionary) -> Variant:
 
 func _near_bar(p: Vector3) -> bool:
 	var q := spit().to_local(p)
-	return absf(q.x) < 1.2 and absf(q.z) < 0.42 and q.y > 0.2
+	return absf(q.x) < 1.2 and absf(q.z) < 0.62 and q.y > 0.1
 
 
 func _bench_free(but: Item) -> bool:
@@ -229,6 +229,8 @@ func _clear(s: Spit) -> void:
 	var l := s.take_off()
 	if l:
 		l.visible = false
+		for b: CollisionObject3D in l.find_children("*", "CollisionObject3D", true, false):
+			b.collision_layer = 0
 
 
 ## somebody has it in both hands

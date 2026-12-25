@@ -117,6 +117,8 @@ class Sheep:
             bone = step(-51.0, -53.0, z + .5 * np.sin(np.arctan2(p[:, 1] + 3.8, p[:, 0] - 4.6) * 3))
         if part == 'ribs':
             f = f + .22 * np.cos((z + .32 * y + 2) * 2 * np.pi / (39. / s.RIBS)) * step(3, -2, y)          # the meat lies between the ribs
+            within = step(.1, .5, -(n[:, 0] * np.sign(p[:, 0]) * x / 12 + n[:, 1] * (y + 2) / 12) / np.maximum(np.hypot(x, y + 2) / 12, .05))
+            f = f * (1 - within) + within * (.02 + .75 * np.cos((z + .32 * y + 2) * 2 * np.pi / (39. / s.RIBS)))      # and from within one sees every rib
         return f, bone
 
     PLAN = dict(
@@ -230,14 +232,14 @@ def flesh_in(sk, X, Y, scale=230, lift=0.):
     at = lambda q, a, b: ndimage.map_coordinates(q, [b % 1024, a % 1024], order=1, mode='grid-wrap')
     v = at(sk.veins, 300 + X * scale, 420 + Y * scale)
     g = at(sk.fold, 90 + X * scale, 700 + Y * scale)
-    c = mix(hexc('#5a1512'), hexc('#9a3227'), L3(step(-1.7, 1.7, g * .7 + v * .5 + lift)))
+    c = mix(hexc('#8a4037'), hexc('#bb6c5a'), L3(step(-1.7, 1.7, g * .7 + v * .35 + lift)))
     fat = mix(hexc('#c99f78'), hexc('#ead3aa'), L3(step(-1.5, 1.5, v)))
     return c, fat, v
 
 
 def bone_in(c, d, r):
     """one round bone: d how far from its middle, r its radius. A pale ring, dark marrow"""
-    c = mix(c, hexc('#4a120f'), L3(step(r * 1.45, r * 1.05, d) * .55))
+    c = mix(c, hexc('#74332a'), L3(step(r * 1.45, r * 1.05, d) * .5))
     c = mix(c, hexc('#e2cfa6'), L3(step(r * 1.08, r * .96, d)))
     c = mix(c, hexc('#9c5a3c'), L3(step(r * .62, r * .50, d)))
     return mix(c, hexc('#7a3226'), L3(step(r * .40, r * .1, d) * .7))
@@ -273,7 +275,7 @@ def inside(kind, sk, info):
                  saddle=[(-.26, .22, -.92, .06, -.20), (.26, .22, .92, .06, .20), (.0, .58, .02, .98, .02)])[kind]
     m = np.maximum.reduce([seam(*q) for q in lines])
     c = mix(c, fat, L3(np.clip(m * 1.1, 0, 1) * (.75 + .25 * np.tanh(v))))
-    c = mix(c, fat, L3(step(1.7, 2.6, v) * .5))
+    c = mix(c, fat, L3(step(1.9, 2.9, v) * .4))
     c = mix(c, fat, L3(step(.90, .97, s + .02 * v + .02 * np.sin(np.arctan2(Y, X) * 3 + 1)) * .9))
     return bone_in(c, np.hypot(X - b[0], Y - b[1]), b[2])
 
@@ -374,6 +376,8 @@ def build(a, glb, mat, sk, only=None):
         on = U[:, 0] > -.5
         occ = np.ones(len(P))
         occ[on] = occlusion(whole, P[on], N[on], 2.4)
+        if name == 'ribs':                                   # the empty chest is no black hole
+            occ = np.maximum(occ, .62)
         skin = bake((256, 256), uv, idx[(U[idx][:, :, 0] > -.5).all(1)], dict(p=P, n=N, o=occ), paint)
         # its own space, metres
         own = lambda p: (p - o) @ B
