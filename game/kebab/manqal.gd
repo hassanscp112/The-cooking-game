@@ -32,7 +32,7 @@ var _t := 0.0
 var _next := 0
 var _tell := 0.0
 var _turn_told := 0
-var _smoke := Steam.new()
+var _smoke := Wisps.new()
 var _falling := []               # [Meat, speed, seconds since it landed]
 
 

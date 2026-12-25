@@ -11,8 +11,8 @@ var kitchen: Kitchen
 var _beat := 0.0
 var _tell := {}                  # number -> seconds since friends heard of it
 var _hot := {}                   # number -> [place, how wide, how hot, how wet, how much of it burns], for steam and smoke
-var _white := Steam.new()
-var _smoke := Steam.new()
+var _white := Wisps.new()
+var _smoke := Wisps.new()
 
 
 func set_up(in_bakery: Bakery) -> void:

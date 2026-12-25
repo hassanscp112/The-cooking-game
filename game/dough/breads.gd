@@ -17,8 +17,8 @@ var pile: Pantry.Crate
 var _beat := 0.0
 var _tell := {}                  # number of a bread -> seconds until friends are told how it is baked
 var _hot := {}                   # number of a bread that lies on something hot -> {heat, wet, burnt}
-var _steam := Steam.new()
-var _smoke := Steam.new()
+var _steam := Wisps.new()
+var _smoke := Wisps.new()
 
 
 func set_up(in_bakery: Bakery, first: int) -> void:

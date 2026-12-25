@@ -21,7 +21,7 @@ var kitchen: Kitchen
 var lots := {}                   # item id -> Lot
 var views := {}                  # item id -> HeapView
 var rain := GrainRain.new()
-var steam := Steam.new()
+var steam := Wisps.new()
 var _known := Vector2i(-1, -1)
 var _open: Array[Item] = []      # whatever can hold something
 var _was_up := {}                # item id -> which way was up, seen from it
