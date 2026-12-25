@@ -24,6 +24,26 @@ func fits(_held: Item, _hit: Dictionary) -> Item:
 	return null
 
 
+## the same for what is no thing on the table and that nobody can take, like the horse: true if pressing here would start it
+func fits_place(_held: Item, _hit: Dictionary) -> bool:
+	return false
+
+
+## `held` can be worked into `v` while your other hand holds that one, like a teapot and a glass. `ever`: also if it is empty right now
+func into(_held: Item, _v: Item, _ever: bool) -> bool:
+	return false
+
+
+## true if either hand can do it as it is. All other work is done with the right one: what the left holds is passed over first
+func either() -> bool:
+	return false
+
+
+## a short click on `over` doesn't do any work: the free hand takes that thing instead
+func click_takes() -> bool:
+	return false
+
+
 ## The thing in your hand waits here while the player only aims (in the world), or null: it waits low in the picture as always
 func hover(_dt: float) -> Variant:
 	return null
