@@ -1046,7 +1046,7 @@ func _whose() -> void:
 		all[0] += out[x][0]
 		all[1] += out[x][1]
 	print("WHOSE all ", all)
-	for x: String in names.slice(0, 45):
+	for x: String in names.slice(0, 60):
 		print("WHOSE %4d %7d %s" % [out[x][0], out[x][1], x])
 
 
