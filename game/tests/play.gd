@@ -18,15 +18,15 @@ var _mark := "-"
 
 
 var _follow := ""
-var _nth := 0
+var _follow_n := 0
 
 
 func _process(dt: float) -> void:
 	_report()
 	if _follow:
-		_nth += 1
+		_follow_n += 1
 		var until := Time.get_ticks_msec() + 4000
-		while not FileAccess.file_exists("%s/f%08d.png" % [_follow, _nth]) and Time.get_ticks_msec() < until:
+		while not FileAccess.file_exists("%s/f%08d.png" % [_follow, _follow_n]) and Time.get_ticks_msec() < until:
 			OS.delay_msec(3)
 	if _film:
 		get_viewport().get_texture().get_image().save_jpg(out.path_join("f%05d.jpg" % _frames), 0.92)
@@ -223,7 +223,7 @@ func _do(c: String) -> void:
 				await get_tree().create_timer(0.05).timeout
 		"follow":                                           # follow DIR: from now on as slow as the player whose --write-movie fills DIR (f.png), both with the same --fixed-fps. So friends move at the right speed in a film
 			_follow = w[1]
-			_nth = Array(DirAccess.get_files_at(_follow)).filter(func(n: String) -> bool: return n.begins_with("f0") and n.ends_with(".png")).size()
+			_follow_n = Array(DirAccess.get_files_at(_follow)).filter(func(n: String) -> bool: return n.begins_with("f0") and n.ends_with(".png")).size()
 		"cut":                                              # the network goes away, as when a phone sleeps
 			OS.delay_msec(int(float(w[1]) * 1000.0))
 		"touch":                                                # x z strength: rings on the water
