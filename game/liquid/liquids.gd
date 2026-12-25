@@ -1640,7 +1640,8 @@ func _who_swims() -> void:
 		var r := v.wide() + 0.05
 		for o in loose:
 			var p := o.global_position
-			if p.y > top.high + 0.004 or absf(p.x - v.global_position.x) > r or absf(p.z - v.global_position.z) > r or not kitchen._lies_in(v, o):
+			if p.y > top.high + 0.10 or absf(p.x - v.global_position.x) > r or absf(p.z - v.global_position.z) > r \
+					or p.y > top.high + 0.004 and not _stands_in(o, top.high, v.wide() * 2.0) or not kitchen._lies_in(v, o):
 				continue
 			if o.card.get("food", false) and not o is Dough:
 				_plop(o, v.id)
@@ -1656,6 +1657,18 @@ func _who_swims() -> void:
 			kitchen.thing(id).gravity_scale = 1.0
 			_apart(kitchen.thing(id), false)
 	_bobs = now
+
+
+## a big steak that came to rest leaning on the wall, its lower end in the soup, slides in as well. A whole carp is too long for that
+func _stands_in(o: Item, high: float, room: float) -> bool:
+	if not o is Food or o is Dough or o.linear_velocity.length_squared() > 0.01:
+		return false
+	var lump: Lump = o.lump
+	for side: Vector3 in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
+		var s := lump.along(side)
+		if s.y - s.x > room:
+			return false
+	return o.global_position.y + lump.along(o.global_basis.inverse() * Vector3.UP).x < high - 0.012
 
 
 func _plop(o: Item, home: int) -> void:

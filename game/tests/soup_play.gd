@@ -136,6 +136,8 @@ func _do(c: String) -> void:
 			it.reset_physics_interpolation()
 		"drop":                                             # drop KIND#N PIECES: cut into so many, one after the other into the pot
 			var f: Food = thing(w[1])
+			f.global_position = thing("pot").global_position + Vector3.UP * 0.6      # scraps on the ground would be gone
+			f.settle()
 			var axis := Vector3.UP if Foods.ALL[f.kind].axis == 1 else Vector3.BACK
 			var s: Vector2 = f.lump.along(axis)
 			var heap: Array[Food] = [f]
