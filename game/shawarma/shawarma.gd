@@ -21,6 +21,7 @@ const STUMPS := [["Spit", Vector3(1.02, 0, 0.66), 0.4], ["Spit", Vector3(1.47, 0
 var kitchen: Kitchen
 var here := true
 var seats: Array[Seat] = []
+var topping := Topping.new()
 var _bundles := {}                       # number of a flatbread -> Bundle: the meat in it
 const FAT := Color(0.55, 0.28, 0.10)      # what runs out of it into the bread
 var _t := 0.0
@@ -75,7 +76,7 @@ class Seat:
 		return frame.global_basis.z
 
 	func stands() -> bool:
-		return on is Tower
+		return on is ShawarmaTower
 
 	## the other way round: [s, a, d]
 	func where(p: Vector3) -> Vector3:
@@ -122,6 +123,10 @@ func _ready() -> void:
 	_fly.top_level = true
 	_fly.custom_aabb = AABB(Vector3(-20, -2, -20), Vector3(40, 6, 40))
 	add_child(_fly)
+	topping.name = "Topping"
+	topping.kitchen = kitchen
+	topping.shawarma = self
+	add_child(topping)
 	kitchen.child_entered_tree.connect(_new_thing)
 	for it in kitchen.items:
 		_new_thing(it)
@@ -131,21 +136,21 @@ func _ready() -> void:
 ## spit and tower have to stand first
 func _begin() -> void:
 	var spit := kitchen.get_node_or_null("Spit") as Spit
-	var tower := kitchen.get_node_or_null("Tower") as Tower
+	var tower := kitchen.get_node_or_null("Tower") as ShawarmaTower
 	if spit:
 		_knife(0, spit, Transform3D(Basis(Vector3.UP, PI * 0.5 + 0.06) * Basis(Vector3.BACK, PI * 0.5), Vector3(-0.62, 0.375, 0.300)))
 		if spit.is_free():
 			var s := _seat(spit)
 			_put_pan(s, Vector3(0, 0.352, 0.292))
 	if tower:
-		_knife(1, tower, Transform3D(Basis(), Tower.KNIFE))
+		_knife(1, tower, Transform3D(Basis(), ShawarmaTower.KNIFE))
 		var s := _seat(tower)
 		s.way = -1.0
 		s.tip = -1.0
 		s.from = deg_to_rad(112.0)
 		s.to = deg_to_rad(248.0)
 		s.fire = Vector2(1, 0)
-		_put_pan(s, Tower.PAN)
+		_put_pan(s, ShawarmaTower.PAN)
 	for s in seats:
 		fresh_roll(s.number, 1 if s.stands() else 0, 61.0)
 	for i in STUMPS.size():
@@ -687,15 +692,30 @@ func _new_thing(n: Node) -> void:
 			_in_bread(n)
 
 
-## something lies in this bread now, or it was emptied. For everybody
-func _in_bread(b: Flatbread) -> void:
-	var one: Bundle = _bundles[b.id] if _bundles.has(b.id) and is_instance_valid(_bundles[b.id]) else null
-	if one == null:
-		if Bundle.grams_in(b) <= 0.0:
-			return
-		one = Bundle.new(b)
+## what is drawn in this bread
+func bundle_of(b: Flatbread) -> Bundle:
+	if not (_bundles.has(b.id) and is_instance_valid(_bundles[b.id])):
+		var one := Bundle.new(b)
 		b.skin.add_child(one)
 		_bundles[b.id] = one
+	return _bundles[b.id]
+
+
+## salt and pieces out of a bowl on to what is in a bread, see strew/strew.gd
+func strewn(on: Item, what: String, grams: float, place: Vector3) -> bool:
+	return topping.strewn(on, what, grams, place)
+
+
+## those pieces are drawn here where they lie, so the falling ones needn't stay
+func keeps(on: Item, what: String) -> bool:
+	return topping.is_piece(what) and topping.bread_of(on) != null
+
+
+## something lies in this bread now, or it was emptied. For everybody
+func _in_bread(b: Flatbread) -> void:
+	if not (_bundles.has(b.id) and is_instance_valid(_bundles[b.id])) and not b.filling.any(func(e: Dictionary) -> bool: return e.get("by", "") == "shawarma"):
+		return
+	var one := bundle_of(b)
 	var had := one.pile.strips.size()
 	one.look()
 	if one.pile.strips.size() > had:

@@ -22,7 +22,7 @@ func motion() -> String:
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
-	return hit.collider if held == null and hit and hit.collider is SpitWheel and hit.collider.spit is Tower else null
+	return hit.collider if held == null and hit and hit.collider is SpitWheel and hit.collider.spit is ShawarmaTower else null
 
 
 func begin(on: Item, _at: Vector3) -> void:
@@ -51,12 +51,12 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	if with and _up < 0.6:
 		s.shove(clampf(v * s.rim, -2.2, 2.2), dt)
 	# the palm lies on the rim, the wrist towards you
-	var t := s.global_transform * Transform3D(Basis(Vector3.UP, _a), Vector3(0, 0, Tower.AXIS))
+	var t := s.global_transform * Transform3D(Basis(Vector3.UP, _a), Vector3(0, 0, ShawarmaTower.AXIS))
 	var y := (Vector3.BACK * 0.80 + Vector3.UP * 0.60).normalized()
 	var z := (Vector3.UP * 0.80 - Vector3.BACK * 0.60).normalized()
 	z = (z * 0.25 + Vector3.RIGHT.cross(y) * 0.0 + (Vector3.BACK - y * y.z).normalized() * 0.75).normalized()
 	z = (z - y * z.dot(y)).normalized()
-	var g := Grips._at(Basis(y.cross(z), y, z), Vector3(0, Tower.SLAB + 0.012, s.rim + 0.004), Vector3(0, -0.018, -0.040))
+	var g := Grips._at(Basis(y.cross(z), y, z), Vector3(0, ShawarmaTower.SLAB + 0.012, s.rim + 0.004), Vector3(0, -0.018, -0.040))
 	var h := f.hand()
 	h.reach_to = _on
 	h.mood = "steady"

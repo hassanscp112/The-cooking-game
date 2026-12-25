@@ -161,6 +161,8 @@ func drip(place: Vector3, g: float) -> void:
 
 ## salt and spices that fall on to the meat, see input/jobs/sprinkle.gd
 func strewn(thing: Item, what: String, grams: float, place := Vector3.ZERO) -> bool:
+	if kitchen.parts.any(func(p: Node) -> bool: return p != self and p.has_method("keeps") and p.keeps(thing, what)):      # pickles in a bread: they are drawn piece by piece
+		return false
 	return butcher.strew(wraps.nearest(thing, place), what, grams, place)
 
 

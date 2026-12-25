@@ -73,6 +73,28 @@ func top(x: float, z: float) -> float:
 	return _high[_cell(x, z)]
 
 
+## something small comes down there, so wide and so thick, and stays on top. Gives back how high its underside lies
+func lay_on(x: float, z: float, r: float, thick: float) -> float:
+	var y := 0.0
+	var cells := [_cell(x, z), _cell(x - r, z), _cell(x + r, z), _cell(x, z - r), _cell(x, z + r)]
+	for c: int in cells:
+		y = maxf(y, _high[c])
+	y = lerpf(_high[cells[0]], y, 0.6)
+	if thick <= 0.0:                                         # it only asks
+		return y
+	for c: int in cells:
+		_high[c] = maxf(_high[c], y + thick * (1.0 if c == cells[0] else 0.6))
+	return y
+
+
+func heights() -> PackedFloat32Array:
+	return _high.duplicate()
+
+
+func set_heights(h: PackedFloat32Array) -> void:
+	_high = h.duplicate()
+
+
 func highest() -> float:
 	var h := 0.0
 	for v in _high:
