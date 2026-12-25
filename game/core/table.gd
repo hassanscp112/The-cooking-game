@@ -8,7 +8,7 @@ extends Node3D
 const SPOTS := {
 	back_right = [Vector2(-1.40, -2.28), 0.05],              # rice and dolma. You turn round from the counter and stand at it
 	back_left = [Vector2(2.40, -2.24), -0.06],               # mortar and cold food
-	end_left = [Vector2(3.02, -0.10), PI / 2 - 0.04],        # free
+	end_left = [Vector2(3.02, -0.10), PI / 2 - 0.04],        # the pantry rack
 }
 const HALF := Vector2(0.72, 0.36)
 const HIGH := 0.88
