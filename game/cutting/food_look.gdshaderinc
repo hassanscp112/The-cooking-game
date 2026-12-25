@@ -28,6 +28,7 @@ uniform vec3 brown_from = vec3(0.0);    // and the other three
 uniform vec3 box_mid = vec3(0.0);       // the middle of that box, from this piece's own zero
 uniform vec3 box_half = vec3(1.0);
 uniform float wet = 0.0;
+uniform vec4 dust = vec4(0.0);          // sumac, pepper: its colour, a: how thick it lies on whatever looks up
 uniform vec3 warmth = vec3(0.40, 0.205, 0.085);                                // light in the shade. The night's own is blue, and blue fat looks like tin
 // a cut that is being made: everything above the blade's edge gives way to its side
 uniform vec4 blade = vec4(0.0);         // normal of the cut, pointing to this piece's side; w: where the cut is
@@ -151,6 +152,15 @@ void fragment() {
 		c = browned(c, b, grain);
 		c += vec3(0.050, 0.043, 0.038) * smoothstep(0.90, 1.10, b) * (1.0 - smoothstep(0.0, 0.40, abs(blotch))) * (0.3 + 1.4 * grain);     // coal is grey where it cracks
 		shine = max(shine * (1.0 - smoothstep(0.05, 0.4, b)), glaze(b, wet) * 0.8);
+	}
+	if (dust.a > 0.0) {
+		vec3 crumb = floor(place * 900.0);
+		float much = dust.a * smoothstep(-0.45, 0.55, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y);
+		float one = fract(sin(dot(crumb, vec3(12.989, 78.233, 37.719))) * 43758.55);
+		float heap = 0.5 + 0.5 * sin(place.x * 410.0 + 2.0 * sin(place.z * 370.0)) * sin(place.y * 390.0 + place.z * 330.0);
+		float there = step(one * 0.75 + heap * 0.35, much * 1.12);
+		c = mix(c, dust.rgb * (0.65 + 0.6 * fract(one * 7.7)), there * 0.92);
+		shine *= 1.0 - 0.8 * there;
 	}
 	if (dot(mark.xyz, mark.xyz) > 0.1) {
 #ifdef DICED

@@ -31,6 +31,12 @@ func has(id: int) -> bool:
 
 ## `seat`: where it sits in the space of the one that carries it. It gets there from where it is now
 func add(it: Item, seat: Transform3D, long := 0.0) -> void:
+	for e in all:
+		if e.id == it.id:                                      # it only moves to another place
+			e.from = base.global_transform.affine_inverse() * it.global_transform
+			e.seat = seat
+			e.t = 0.0
+			return
 	_bind(it)
 	all.append({id = it.id, it = it, seat = seat, from = base.global_transform.affine_inverse() * it.global_transform, t = 0.0, long = long})
 

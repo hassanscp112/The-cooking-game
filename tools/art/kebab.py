@@ -163,6 +163,42 @@ def paint_bowl(R, H, wood, wet=False):
     return paint
 
 
+# ------------------------------------------------------------ a small bowl of beaten copper, heaped with sumac: dark red and dry as dust
+def sumac_heap(p):
+    a, r = np.arctan2(p[..., 2], p[..., 0]), np.hypot(p[..., 0], p[..., 2])
+    high = 2.75 + 1.55 * (1 - np.clip(r / 4.4, 0, 1) ** 1.6) + .16 * np.sin(p[..., 0] * 2.3 + 1) * np.sin(p[..., 2] * 1.9 + a)
+    high = high - 1.25 * np.exp(-((p[..., 0] - 1.3) ** 2 + (p[..., 2] + 1.5) ** 2) / 1.7)                   # somebody took a pinch
+    k = (5.1 ** 2 + 3.7 ** 2) / 7.4                                                    # it fills the inside of bowl(5.1, 3.7, .55, ..)
+    return np.maximum((p[..., 1] - high) * .8, np.hypot(r, p[..., 1] - k - .50) - k)
+
+
+def sumac_bowl():
+    b = bowl(5.1, 3.7, .55, 2.5)
+    copper, meal = scan('copper_pot-beaten', 1.0, 1.0), scan('food_flour-close', .0, 1.0)
+
+    def f(p):
+        return np.minimum(b(p), sumac_heap(p))
+
+    def paint(at):
+        p, n, ao = at['p'], at['n'], at['ao']
+        a, r = np.arctan2(p[:, 2], p[:, 0]), np.hypot(p[:, 0], p[:, 2])
+        c = copper.at(a / 6.28 * 2.0, p[:, 1] / 7 + r / 9)
+        c = c / np.maximum(c.mean(0), .01) * hexc('#7a3414')
+        dents = N1.fbm(p, 1.1, 2)
+        c = c * (.62 + .75 * dents)[:, None]
+        c = mix(c, c * hexc('#5c6a50') * 1.5, step(.56, .72, N2.fbm(p + 4, .5, 3)) * .5)                          # it has gone dull and a little green
+        c = mix(c, np.tile(hexc('#d89a62'), (len(c), 1)), step(3.3, 3.62, p[:, 1]) * .55)                          # the rim is rubbed bright
+        g = meal.at(p[:, 0] / 9, p[:, 2] / 9).mean(1)
+        g = (g - g.mean()) / max(g.std(), 1e-3)
+        fine = N2.fbm(p, 3.2, 2) - .5
+        red = mix(np.tile(hexc('#2c0c10'), (len(c), 1)), hexc('#5f1f20'), step(-1.3, 1.6, g + fine * 3.0))
+        red = mix(red, red * .45, step(.60, .70, N1.fbm(p + 7, 2.6, 2)) * .7)                                      # bits of dark skin
+        red = mix(red, np.tile(hexc('#7a3a34'), (len(c), 1)), step(.64, .72, N2.fbm(p + 21, 3.0, 2)) * .5)
+        heap = (sumac_heap(p) < b(p) - .02) & (r < 4.75)
+        return np.where(heap[:, None], shade(red, ao, .55), shade(c, ao, .32))
+    solid('Sumac_Bowl', f, (-6, -.4, -6), (6, 5, 6), .20, 420, (100, 154), (100, 100), paint, 2.)
+
+
 # ------------------------------------------------------------ the manqal: a long trough of hammered iron. -Z is the cook's side, +X the hot end
 TX, TZ, TOP, LOW = 40.0, 22.8, 20.0, 4.2             # half length, half width, how high, where its floor is
 PLACES = [(i - 3.5) * 9.0 for i in range(8)]         # skewers lie here
@@ -454,5 +490,6 @@ if __name__ == '__main__':
     solid('Manqal', trough, (-46, -.5, -27), (46, 21.5, 27), .36, 2300, (256, 256), (256, 256), paint_trough, 6.)
     solid('Coal_Basket', basket(10.5, 12.0), (-13, -.8, -13), (13, 13.6, 13), .34, 620, (320, 0), (192, 192), paint_basket(10.5, 12.0), 5.)
     solid('Water_Bowl', bowl(8.2, 5.4, .9, 3.6), (-9.5, -.4, -9.5), (9.5, 6.2, 9.5), .26, 420, (184, 24), (128, 128), paint_bowl(8.2, 5.4, dark_wood), 3.)
+    sumac_bowl()
     glb.save(os.path.join(OUT, 'kebab.glb'))
     picture(os.path.join(OUT, 'kebab.png'), sheet)

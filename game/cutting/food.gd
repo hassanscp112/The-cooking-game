@@ -428,6 +428,11 @@ func set_brown(b: PackedFloat32Array) -> void:
 	_paint.set_shader_parameter("brown_from", Vector3(b[3], b[4], b[5]))
 
 
+## something fine was strewn over it. a: how thick it lies, 0 to 1
+func set_dust(c: Color) -> void:
+	_paint.set_shader_parameter("dust", c)
+
+
 func round_part() -> float:
 	return minf(_half.length() * 0.7, _wide)
 

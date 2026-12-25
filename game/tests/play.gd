@@ -326,6 +326,10 @@ func _do(c: String) -> void:
 			pl.mix.fine = pl.mound.mean()[1]
 			pl.mix.mixed = 0.5
 			pl.redraw()
+		"wraps":                                            # what lies in every bread, and how far it is closed
+			var wr: Wraps = main.kitchen.get_node("Manqal").wraps
+			for id: int in wr.shuts:
+				print("WRAP %d shut %.2f of %.2f, room %.3f x %.3f, in it %s" % [id, wr.shuts[id].now, wr.shuts[id].goal, wr.shuts[id].size.x, wr.shuts[id].size.y, wr.fills[id].things().map(func(x: Item) -> String: return x.kind) if wr.fills.has(id) else []])
 		"heaps":                                            # every heap of mince, and what is in the basin
 			for it in main.kitchen.items:
 				if it is Mince or it is Basin:

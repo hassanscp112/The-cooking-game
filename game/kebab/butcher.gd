@@ -12,6 +12,7 @@ const BASIN := Vector2(0.150, 0.130)      # at your right, close to you; left of
 const LAMP := Vector3(-0.285, 1.286, -0.43)      # in the block's own space, see LAMP in tools/art/kebab_block.py
 const BITE := 75.0e-6                     # cubic metres: a piece up to this size falls to crumbs under one chop
 const BIT := 16.0e-6                      # and so small it belongs to the heap it lies in
+const WIDE := 0.060                       # so far beside each other two pieces get salt from the same hand
 const REACH := 0.10                       # so far beside a heap what is chopped still goes into it
 
 var kitchen: Kitchen
@@ -337,13 +338,46 @@ func _wring(id: int) -> void:
 # ------------------------------------------------------------ salt and spices
 
 ## something was strewn over this: is it mine to keep?
-func strew(thing: Item, what: String, grams: float) -> bool:
-	if not (thing is Basin or thing is Mince or thing is Skewer) or grams <= 0.0:
+func strew(thing: Item, what: String, grams: float, place := Vector3.ZERO) -> bool:
+	if thing is Food and (thing.inside == null or Wraps.is_bread(thing.inside)):        # it lies on the board, on a plate or in a bread: one sees what was strewn on it
+		if grams > 0.0:
+			var near := _around(thing, place)
+			var all := 0.0
+			for it in near:
+				all += near[it]
+			for it: Food in near:
+				var g: float = grams * near[it] / all
+				Morsels.at(kitchen).season(it, {salt = g} if what == "salt" else Flavour.of(what, g))
+				_dust(it, what, g)
+		return true
+	if not (thing is Basin or thing is Mince or thing is Kebab or thing is Skewer and not (thing as Skewer).meat.bare()):
 		return false
+	if grams <= 0.0:                                         # only asked
+		return true
 	_strew(thing.id, what, grams)
 	if _friends():
 		_say_strew.rpc(thing.id, what, grams)
+	if thing is Kebab or thing is Skewer:
+		_dust(thing, what, grams)
 	return true
+
+
+## it falls over a few centimetres: the pieces that lie close by get some of it, too. {piece: how much of it}
+func _around(thing: Food, place: Vector3) -> Dictionary:
+	var out := {thing: 1.0}
+	if place == Vector3.ZERO:
+		return out
+	for it in kitchen.items:
+		if out.size() < 7 and it is Food and it != thing and it.inside == thing.inside and it.holders.is_empty() and not it.shelved and it.carrier == thing.carrier:
+			var d := it.global_transform * (it as Food).heart() - place
+			var far := maxf(0.0, Vector2(d.x, d.z).length() - it.wide() * 0.5)
+			if far < WIDE and absf(d.y) < 0.05:
+				out[it] = lerpf(0.9, 0.35, far / WIDE)
+	return out
+
+
+func _dust(it: Item, what: String, grams: float) -> void:
+	(get_parent() as Manqal).dusting.put(it, what, grams)
 
 
 @rpc("any_peer", "reliable", "call_remote", 4)
@@ -354,7 +388,7 @@ func _say_strew(id: int, what: String, grams: float) -> void:
 
 func _strew(id: int, what: String, grams: float) -> void:
 	var it := kitchen.thing(id)
-	var m: Mix = it.mix if it is Basin or it is Mince else it.meat.mix if it is Skewer else null
+	var m: Mix = it.mix if it is Basin or it is Mince else it.meat.mix if it is Skewer or it is Kebab else null
 	if m == null:
 		return
 	var t := {salt = grams} if what == "salt" else Flavour.of(what, grams)
