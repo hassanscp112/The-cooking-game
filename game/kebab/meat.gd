@@ -32,6 +32,8 @@ var still := 0.0                 # seconds on the fire since it was last turned
 var sagged := Vector3.DOWN       # which way the meat hangs, in the skewer's own space
 var hot := 0.0                   # how much heat it got just now: it hisses and smokes
 var black := 0.0                 # how much of it burns black
+var warm := Morsel.AIR           # degrees when it was last over a fire
+var warm_at := 0.0               # and when that was, see Morsels.now
 var mix := Mix.new()
 var squeezes := 0                # friends compare this
 
@@ -213,6 +215,7 @@ func clear() -> void:
 		x.fill(0.0)
 	still = 0.0
 	hot = 0.0
+	warm = Morsel.AIR
 	flat.fill(1.0)
 	wet.fill(1.0)
 	mix = Mix.new()
@@ -468,6 +471,62 @@ func judge() -> Dictionary:
 	return out
 
 
+## `share` of it is gone, eaten from the tip or from the other end
+func bitten(share: float, from_tip := true) -> void:
+	var s := span()
+	var cut := lerpf(s.y, s.x, share) if from_tip else lerpf(s.x, s.y, share)
+	paint.set_shader_parameter("bitten", Vector2(-9.0, 9.0) if share <= 0.0 else Vector2(-9.0, cut) if from_tip else Vector2(cut, 9.0))
+	visible = share < 0.999 and not bare()
+
+
+func heat(now: float) -> float:
+	return Morsel.AIR + (warm - Morsel.AIR) * exp(-maxf(0.0, now - warm_at) / Morsel.COOLS)
+
+
+## `dt` seconds in this heat, 0 to 1
+func warm_up(strong: float, dt: float, now: float) -> void:
+	warm = lerpf(heat(now), 20.0 + 75.0 * minf(strong * 1.3, 1.0), 1.0 - exp(-dt / 12.0))
+	warm_at = now
+
+
+## what it is to whoever eats it, in four parts along the iron, see cooking/dish.gd
+func bites(now: float) -> Array:
+	var out := []
+	var what := {}
+	var more := {}
+	for k: String in mix.parts:
+		if k.begins_with("~"):
+			more[k.substr(1)] = mix.parts[k]
+		else:
+			what[k] = mix.parts[k]
+	var all := maxf(grams(), 0.001)
+	var s := span()
+	for q in 4:
+		var g := 0.0
+		var m := Morsel.new()
+		for r in range(int(q * CR / 4.0), int((q + 1) * CR / 4.0)):
+			var w := (a[r * 3] + a[r * 3 + 1] + a[r * 3 + 2]) * GAP * DENSE
+			g += w
+			m.done += w * done[r]
+			for k in CK:
+				m.brown += w * brown[r * CK + k] / CK
+				m.black += w * float(brown[r * CK + k] >= Browning.DARK + 0.07) / CK
+		if g < 2.0:
+			continue
+		m.done /= g
+		m.brown /= g
+		m.black /= g
+		m.dry = smoothstep(1.25, 1.8, m.done)
+		m.fine = 0.7
+		m.how = "coals" if m.done > 0.05 else ""
+		m.mix = what
+		for k: String in more:
+			m.tastes[k] = float(more[k]) * g / all
+		m.set_heat(heat(now), now)
+		out.append(m.bite("lamb", g, minf(s.y - s.x, 0.06), now))
+	return out
+
+
 ## a kebab as a good hand leaves it, `g` grams, for tests and pictures
 func made(m: Mix, g := 360.0) -> void:
 	clear()
@@ -564,7 +623,7 @@ func _draw_skin() -> void:
 # ------------------------------------------------------------ for friends
 
 func pack() -> Dictionary:
-	return {} if bare() else {a = a, flat = flat, firm = firm, dent = _small(dent, 0.009), hang = hang, brown = _small(brown, 1.25), wet = _small(wet, 1.0), fat = _small(fat, 1.0), done = _small(done, 2.0), still = still, sagged = sagged, mix = mix.pack(), n = squeezes}
+	return {} if bare() else {a = a.duplicate(), flat = flat.duplicate(), firm = firm.duplicate(), dent = _small(dent, 0.009), hang = hang.duplicate(), brown = _small(brown, 1.25), wet = _small(wet, 1.0), fat = _small(fat, 1.0), done = _small(done, 2.0), still = still, sagged = sagged, mix = mix.copy().pack(), n = squeezes, warm = warm, warm_at = warm_at}
 
 
 func unpack(w: Dictionary) -> void:
@@ -585,6 +644,8 @@ func unpack(w: Dictionary) -> void:
 	mix = Mix.from(w.mix)
 	mix.paint(paint)
 	squeezes = w.n
+	warm = w.get("warm", 0.0)
+	warm_at = w.get("warm_at", 0.0)
 	visible = true
 	_new_shape = true
 	_new_skin = true
@@ -592,11 +653,11 @@ func unpack(w: Dictionary) -> void:
 
 ## only what the fire did to it: the host tells this now and then
 func pack_fire() -> Array:
-	return [_small(brown, 1.25), _small(wet, 1.0), _small(done, 2.0), _small(hang, 0.05), still, sagged]
+	return [_small(brown, 1.25), _small(wet, 1.0), _small(done, 2.0), _small(hang, 0.05), still, sagged, warm, warm_at]
 
 
 func unpack_fire(w: Array) -> void:
-	if w.size() != 6 or w[0].size() != CR * CK or w[1].size() != CR * CK or w[2].size() != CR or w[3].size() != RINGS:
+	if w.size() != 8 or w[0].size() != CR * CK or w[1].size() != CR * CK or w[2].size() != CR or w[3].size() != RINGS:
 		return
 	_big(w[0], brown, 1.25)
 	_big(w[1], wet, 1.0)
@@ -604,6 +665,8 @@ func unpack_fire(w: Array) -> void:
 	_big(w[3], hang, 0.05)
 	still = w[4]
 	sagged = w[5]
+	warm = w[6]
+	warm_at = w[7]
 	_new_shape = true
 	_new_skin = true
 

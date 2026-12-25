@@ -16,6 +16,7 @@ var _v := 0.0
 var _paint := ShaderMaterial.new()
 var _tex: ImageTexture
 static var _net: ArrayMesh
+static var _far: ArrayMesh
 static var _shape: ImageTexture
 static var _skin: ImageTexture
 
@@ -44,6 +45,7 @@ func _dress() -> void:
 	ShapeMath.add_bodies(card.solid, self)
 	if _net == null:
 		_net = Roll.make_net(RINGS, SPOKES)
+		_far = Roll.make_net(RINGS, SPOKES, 2)
 		var a := PackedFloat32Array()
 		var b := PackedByteArray()
 		for k in SPOKES:
@@ -127,6 +129,8 @@ func _redraw() -> void:
 
 
 func _process(dt: float) -> void:
+	if Engine.get_process_frames() % 16 == 0:
+		skin.mesh = _far if Roll.is_far(self) else _net
 	if _shown != kinds.size():
 		var e := Glide.ease_to(_shown, _v, kinds.size(), 0.18, dt)
 		_shown = kinds.size() if absf(e.x - kinds.size()) < 0.02 else e.x

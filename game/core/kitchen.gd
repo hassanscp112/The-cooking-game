@@ -102,7 +102,10 @@ func drop_part(title: String) -> void:
 		if str(p.get("title")) == title and p.get("cards"):
 			kinds = p.cards
 	var its: Dictionary = _brought.get(title, {items = [], blocks = [], tables = []})
+	var pantry := get_node_or_null("Pantry") as Pantry
 	for it in items.duplicate():
+		if pantry and pantry.crates.any(func(c: Pantry.Crate) -> bool: return it.id in c.ids):
+			continue                                     # what lies in a crate is the pantry's, see Pantry.only()
 		if kinds.has(it.kind) or it in its.items:
 			remove_item(it.id)
 	for b: Vector3 in its.blocks:
@@ -149,6 +152,10 @@ func seat_for(it: Item, at: Vector3) -> Vector3:
 	return at
 
 
+## a carrot, onions and a few more beside the board, for trying things out. The real game keeps the counter clear: they come out of the pantry's crates
+static var loose := true
+
+
 ## a piece of the kitchen may know exactly where this belongs when it is put down here: an onion goes back into the onions. Or null
 func home_for(it: Item, hit: Dictionary) -> Variant:
 	for p in parts:
@@ -159,16 +166,12 @@ func home_for(it: Item, hit: Dictionary) -> Variant:
 	return null
 
 
-## a carrot, onions and a few more beside the board, for trying things out. The real game keeps the counter clear: they come out of the pantry's crates
-static var loose := true
-
-
 func _lay_table() -> void:
 	var t := func(px: float, pz: float, turn := 0.0, py := 0.0) -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, deg_to_rad(turn)), Vector3(px, TOP + 0.002 + py, pz))
 	# only things you can already do something with: the rest of the kitchen comes with its own step
 	var plan := [
-		["board", t.call(-0.40, -0.47, 90)], ["dough", t.call(-1.06, -0.36)],
+		["board", t.call(-0.40, -0.47, 90)],
 		["pot", t.call(0.0, -0.22, 0, Embers.TALL)], ["jug", t.call(0.48, 0.08, 200)], ["lid", t.call(-0.36, 0.14)],
 		["ladle", Transform3D(Basis(Vector3.RIGHT, 0.25) * Basis(Vector3.UP, -PI / 2 + 0.08) * Basis.from_euler(Cards.all.ladle.lay * PI / 180.0), Vector3(0.40, TOP + 0.052, -0.64))],
 		["bowl", t.call(0.750, 0.010)], ["bowl", t.call(0.03, -0.60)],
@@ -400,14 +403,16 @@ func _lies_in(it: Item, o: Item) -> bool:
 	return absf(p.x) < t.x and absf(p.z) < t.z and p.y > t.y - 0.01 and p.y < t.y + 0.06
 
 
-## the vessel whose opening this point is over (or in), if any
+## the vessel whose opening this point is over (or in), if any. Of two that stand in each other the upper one
 func vessel_at(p: Vector3, but: Item, more := 0.0) -> Item:
+	var best: Item = null
 	for o in items:
 		if o != but and o.is_vessel():
 			var r: float = o.card.solid[0].wall[-1][0]
 			if Vector2(p.x - o.global_position.x, p.z - o.global_position.z).length() < r + more and p.y > o.global_position.y - 0.02:
-				return o
-	return null
+				if best == null or o.global_position.y > best.global_position.y:
+					best = o
+	return best
 
 
 func rim_of(o: Item) -> float:

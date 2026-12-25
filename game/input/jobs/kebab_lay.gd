@@ -19,7 +19,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if _m == null:
 		return null
 	var p := _m.spot(hit)
-	return held if p != Vector3.INF and _m.free_slot(p.x, not held.meat.bare()) >= 0 else null
+	return held if p != Vector3.INF and _m.free_slot(p.x, not held.bare()) >= 0 else null
 
 
 func begin(_on: Item, at: Vector3) -> void:
@@ -79,4 +79,4 @@ func busy() -> bool:
 
 func _meat() -> bool:
 	var sk := f.hand().held as Skewer
-	return sk != null and not sk.meat.bare()
+	return sk != null and not sk.bare()

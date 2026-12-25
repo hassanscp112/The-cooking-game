@@ -116,6 +116,14 @@ func _ready() -> void:
 	_build()
 
 
+## a cart that hasn't got its fish set yet: the low table goes too, everything else is taken away by the kitchen
+func _exit_tree() -> void:
+	tidy()
+	kitchen.tables.erase(table)
+	if is_instance_valid(table):
+		table.queue_free()
+
+
 # ------------------------------------------------------------ what stands around
 
 var _rings := MultiMeshInstance3D.new()
@@ -137,6 +145,11 @@ func _build() -> void:
 	add_child(sauces)
 	add_child(garnish)
 	add_child(threads)
+	var still := Still.new()
+	still.kitchen = kitchen
+	still.paint = Paint.mat(SHEET)
+	still.middle = Vector3(table.at.x, table.top, table.at.y)
+	add_child(still)
 
 
 ## sauce out of a ladle, see liquid/liquids.gd

@@ -1109,7 +1109,7 @@ func _empty_it(v: Item) -> void:
 	var c := k.my_cook()
 	c.place = Vector2(2.6, 1.6)
 	await wait(0.4)
-	await look_at_place(func() -> Vector3: return Vector3(3.3, Clearing.high(Vector2(3.3, 1.9)), 1.9))
+	await look_at_place(func() -> Vector3: return Vector3(3.2, Clearing.high(Vector2(3.2, 1.45)), 1.45))
 	check("at the ground the %s can be emptied" % v.kind, k.flat.job == "empty", k.flat.job)
 	var had := ml(v)
 	await click()
@@ -1118,7 +1118,7 @@ func _empty_it(v: Item) -> void:
 	if v is Bucket:
 		check("it only puts the bucket down", held() == null and v.global_position.y < 0.2, v.global_position)
 		await pick(v, Vector3(0, 0.1, 0))
-	await look_at_place(func() -> Vector3: return Vector3(3.3, Clearing.high(Vector2(3.3, 1.9)), 1.9))
+	await look_at_place(func() -> Vector3: return Vector3(3.2, Clearing.high(Vector2(3.2, 1.45)), 1.45))
 	k.flat.grip = true
 	var t := 0.0
 	while t < 6.0 and (ml(v) > 2.0 or l.brews[v.id].pieces() or l.bits.of_things(v.id)):

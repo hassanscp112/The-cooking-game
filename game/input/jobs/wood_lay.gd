@@ -41,7 +41,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 			_where = "block"
 		elif ground and o != w.block:
 			_where = "ground"
-	elif o == w.block and w.standing().is_empty():
+	elif o == w.block and w.standing().is_empty() and held.kind == "axe":      # nothing else, or two handles would stand there crossed
 		_where = "stick"
 	elif ground and o != w.block:
 		_where = "floor"

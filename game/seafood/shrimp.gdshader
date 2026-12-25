@@ -82,7 +82,7 @@ void fragment() {
 		float off = dot(place, mark.xyz) - mark.w;
 		c = mix(c, vec3(1.0, 0.90, 0.68), (1.0 - smoothstep(0.75, 1.35, abs(off) / max(fwidth(off), 0.0002))) * 0.8);
 	}
-	EMISSION = (c * vec3(1.0, 0.88, 0.70) + 0.03) * 0.34 * lit;
+	EMISSION = (c * vec3(1.0, 0.88, 0.70) + 0.03) * 0.34 * lit + c * vec3(0.24, 0.27, 0.29) * (1.0 - t);      // raw it is glassy: light goes through it, and it stays pale in brown light
 	ALBEDO = c * (1.0 - 0.18 * wet);
 	SPECULAR = 0.5 * shine;
 	ROUGHNESS = 0.36;

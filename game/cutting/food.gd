@@ -476,8 +476,15 @@ func set_cooked(much: float) -> void:
 func set_brown(b: PackedFloat32Array) -> void:
 	_paint.set_shader_parameter("seared", true)
 	_paint.set_shader_parameter("sides", _turn)
+	_paint.set_shader_parameter("box_mid", heart())
+	_paint.set_shader_parameter("box_half", _half)
 	_paint.set_shader_parameter("brown_to", Vector3(b[0], b[1], b[2]))
 	_paint.set_shader_parameter("brown_from", Vector3(b[3], b[4], b[5]))
+
+
+## something fine was strewn over it. a: how thick it lies, 0 to 1
+func set_dust(c: Color) -> void:
+	_paint.set_shader_parameter("dust", c)
 
 
 func round_part() -> float:

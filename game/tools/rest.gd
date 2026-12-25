@@ -47,12 +47,9 @@ static func right_for(food: Food) -> String:
 	return "cleaver" if food.on_body or food.traits.has("bone") and food.volume() > BIG else "knife"
 
 
-## The long knife that lies at the spit and the butcher's second knife are others: they belong there. Below 7000 is the counter's own
+## The long knife that lies at the spit is another one: it belongs there. So does any with the meta "elsewhere", as at the butcher's block
 static func belongs(it: Item) -> bool:
-	if it == null or not PLACES.has(it.kind):
-		return false
-	var number := int(PLACES[it.kind].number)
-	return it.id == number if number >= 0 else it.id < 7000
+	return it != null and PLACES.has(it.kind) and not it.has_meta("elsewhere") and (int(PLACES[it.kind].number) < 0 or it.id == int(PLACES[it.kind].number))
 
 
 func _ready() -> void:

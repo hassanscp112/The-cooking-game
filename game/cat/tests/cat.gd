@@ -9,7 +9,7 @@ var _seen := 0
 
 func tests() -> Array[Callable]:
 	cat = k.get_node("Cat")
-	return [_sits_beside_you, _comes_along, _out_of_the_way, _aimed_through, _petted, _fed, _too_big, _snubs, _naps, _shut_in, _late_friend]
+	return [_sits_beside_you, _comes_along, _out_of_the_way, _aimed_through, _petted, _fed, _too_big, _snubs, _naps, _shut_in, _hops_out, _late_friend]
 
 
 func _process(dt: float) -> void:
@@ -35,11 +35,11 @@ func on_counter() -> bool:
 	return absf(p.x) < Kitchen.TABLE.x - 0.05 and absf(p.z) < Kitchen.TABLE.y - 0.05 and absf(p.y - Kitchen.TOP) < 0.06
 
 
-## where every other thing is
+## where every other thing is. Not the walnuts: they go on settling in their bowl, also without a kitten
 func places() -> Dictionary:
 	var out := {}
 	for it in k.items:
-		if it.holders.is_empty():
+		if it.holders.is_empty() and it.kind != "walnut":
 			out[it.id] = it.global_position
 	return out
 
@@ -54,8 +54,8 @@ func moved(was: Dictionary) -> float:
 
 func _sits_beside_you() -> void:
 	await stand(0.0, -1.10, Vector3(0, 1, -0.3))
-	await wait(5.0)                                         # it starts at the end of the counter and comes along
-	check("sits on the counter beside the cook", on_counter() and beside(0.0) < 0.75 and cat.kit.position.z < 0.0, cat.kit.position)
+	await wait(5.0)                                         # with everything unpacked only the end of the counter is free
+	check("sits on the counter beside the cook", on_counter() and beside(0.0) < 1.25 and cat.kit.position.z < 0.0, cat.kit.position)
 	check("on a free place", cat.ways.roomy(cat.kit.at(), 0.02))
 	await wait(1.5)
 	cat._look([c.get_instance_id(), "head"], 9.0)
@@ -74,6 +74,7 @@ func _comes_along() -> void:
 		check("comes along to %.1f" % x, on_counter() and beside(x) < 0.95 and not cat.kit.walking(), [cat.kit.position, cat.kit.pose])
 		if x > -1.0:                                        # at the tea there is only one free place, half before the knife
 			check("  and hides nothing you could take", not cat._covers(c))
+		check("  and you see it there", not cat._hidden(c, cat.kit.at()), cat.kit.position)
 		check("  not through anything", _deep < 0.15, "%.2f s" % _deep)
 	await stand(0.0, 1.15, Vector3(0, 1, 0.3))
 	await wait(6.0)
@@ -103,7 +104,7 @@ func _aimed_through() -> void:
 	await wait(4.0)
 	await take(thing("mushroom"))
 	await stand(cat.kit.position.x, -1.10, cat.kit.back(0.4).origin)
-	check("with something in your hand you never aim at it", f.job == "put" and not (f._hit.get("collider") is KittenBody), [f.job, f._hit.get("collider")])
+	check("with something in your hand you never aim at it", f.job not in ["pet", "feed"] and not (f._hit.get("collider") is KittenBody), [f.job, f._hit.get("collider"), f.hand().held.kind if f.hand().held else ""])
 
 
 func _to_the_cat() -> void:
@@ -220,6 +221,36 @@ func _shut_in() -> void:
 			n += 1
 	await wait(4.0)
 	check("things all around it: it stays on the counter and doesn't mind", on_counter(), cat.kit.position)
+
+
+## a ring round it without a gap, and you go away: it comes after you all the same
+func _hops_out() -> void:
+	var ring: Array[Item] = []
+	for it in k.items.duplicate():
+		if it.kind in ["bowl", "jug", "lid"]:
+			it.global_position = Vector3(3.0 + 0.4 * ring.size(), 0.5, -3.0)
+	await stand(1.1, -1.10, Vector3(1.1, 1, -0.3))
+	cat.kit.put(Vector2(0.30, 0.45), 0.0, "sit")
+	for i in 8:
+		var a := TAU * i / 8.0
+		var it := k.make("bowl", k.new_id(), Transform3D(Basis.IDENTITY, Vector3(0.30 + cos(a) * 0.20, 1.01, 0.45 + sin(a) * 0.20)))
+		ring.append(it)
+	await wait(0.6)
+	cat.ways.look_at_all()
+	var was := {}
+	for it in ring:
+		was[it.id] = it.global_position
+	var here := cat.kit.at()
+	check("a ring of bowls: there is no way out", cat.ways.way(here, Vector2(1.2, 0.2)).is_empty())
+	var high := 0.0
+	for i in 300:
+		await get_tree().process_frame
+		high = maxf(high, cat.kit.position.y - Kitchen.TOP)
+	check("it hops over them", high > 0.08 and cat.kit.at().distance_to(here) > 0.3, [high, cat.kit.position])
+	check("  and is on the counter again, on a free place", on_counter() and cat.ways.roomy(cat.kit.at(), 0.03), cat.kit.position)
+	check("  and pushed none of them", moved(was) < 0.004, moved(was))
+	for it in ring:
+		k.vanish(it)
 
 
 func _late_friend() -> void:

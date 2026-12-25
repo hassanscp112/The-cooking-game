@@ -22,6 +22,7 @@ class_name Dish
 ## A station with things of its own (a skewer, a glass, noodles) has  eats(thing) -> Dictionary  in its part of the kitchen: {} if the
 ## thing is not its own, otherwise {what = "kebab", how = "coals", bites = [Morsel.bite() ...], brew = a Brew or nothing, heat = degrees}
 ## and anything else it wants to say (foam, strength, chewy ...), which is handed on as it is. Leave out what follows from the bites.
+## If two of them answer, the one that names more bites is right.
 
 const SAFE := 0.6                # meat, fish and egg less done than this are raw
 const DONE := 0.8                # from here on it is as it should be
@@ -33,11 +34,14 @@ const COLD_FOOD := ["cold"]
 
 
 static func of(kitchen: Kitchen, thing: Item) -> Dictionary:
+	var most := {}                                           # a bread with a kebab in it: the baker knows the bread, the manqal knows all of it
 	for p in kitchen.parts:
 		if p.has_method("eats"):
 			var said: Dictionary = p.eats(thing)
-			if said:
-				return sum(said)
+			if said and (most.is_empty() or said.get("bites", []).size() > most.get("bites", []).size()):
+				most = said
+	if most:
+		return sum(most)
 	var all := Morsels.at(kitchen)
 	if all == null:
 		return {}

@@ -7,6 +7,7 @@ const A_SECOND := 5.5            # grams. Over a whole pot of soup twice that, a
 
 var _on: Item
 var _start := Vector3.ZERO
+var _went := 0.0                 # so far the pointer has moved
 var _off := Vector2.ZERO
 var _room := 0.0
 var _t := 0.0
@@ -49,6 +50,7 @@ func begin(on: Item, at: Vector3) -> void:
 	_t = 0.0
 	_press = 0.0
 	_off = Vector2.ZERO
+	_went = 0.0
 	_done = false
 	_start = at
 	_room = 0.20
@@ -72,7 +74,13 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	var it := f.hand().held as Food
 	if it == null or not is_instance_valid(_on):
 		return f.hand().aim
-	_off = (_off + drag * 0.55).limit_length(_room)
+	_went += drag.length()
+	var under: Variant = under_finger(Plane(Vector3.UP, _start)) if _went > 0.02 else null
+	if under:
+		var o: Vector3 = f.cook.facing().inverse() * (under - _start)
+		_off = _off.lerp(Vector2(o.x, o.z), 1.0 - exp(-14.0 * dt)).limit_length(_room)
+	else:
+		_off = (_off + drag * 0.55).limit_length(_room)
 	var on := _start + f.cook.facing() * Vector3(_off.x, 0, _off.y)
 	var going := _t > 0.22 and not (_done and _t > 0.7)
 	_press = move_toward(_press, (0.72 + 0.28 * sin(_t * 7.0)) if going else 0.0, dt * 6.0)

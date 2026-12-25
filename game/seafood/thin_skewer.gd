@@ -17,6 +17,15 @@ func room() -> float:
 	return 0.0
 
 
+## pieces go on it by Threads, not by the kebab's Irons
+func spears() -> bool:
+	return false
+
+
+func bare() -> bool:
+	return super.bare() and (threads == null or not threads.has(self))
+
+
 ## what is on it, from `from` to `to` metres along the iron
 func covers(from: float, to: float) -> void:
 	if to <= from:

@@ -66,7 +66,7 @@ func _ready() -> void:
 			night.lit(m)
 		m.set_shader_parameter("fire_at", position + Vector3(0, 0.30, 0))
 	for it in kitchen.items:
-		if it.kind == "ladle":
+		if it.kind == "ladle" and not it.has_meta("on_table") and it.id < 1000:      # the cart's own: the bakers have another one
 			it.skin.material_override = spoon
 			it.skin.layers = 2
 			it.set_meta("on_table", it.home)                 # its place on the cart, for the tests

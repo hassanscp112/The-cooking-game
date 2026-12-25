@@ -67,6 +67,7 @@ func _do(c: String) -> void:
 						it.brown[1][i] = float(w[2])
 						it.wet[0][i] = 0.1
 					it.changed = true
+					Morsels.at(main.kitchen).tell(it, it.told())
 		"put":                                                   # put KIND X Y Z
 			main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(), Vector3(float(w[2]), float(w[3]), float(w[4]))))
 		"rings":
@@ -111,6 +112,103 @@ func _do(c: String) -> void:
 				mq._lay(s.id, int(w[2]), 0.0)
 				mq._hold_skewers(0.0)
 				s.reset_physics_interpolation()
+		"both":
+			var it := main.kitchen.make(w[2], int(w[1]), Transform3D(Basis(), Vector3(float(w[3]), float(w[4]), float(w[5]))))
+			if it is Carp:
+				it.pressed = 1.0
+		"ring":
+			_sea().put_on(main.kitchen.thing(int(w[2])), _sea().stands[int(w[1])], float(w[3]) if w.size() > 3 else Seafood.STAND, float(w[4]) if w.size() > 4 else 0.0)
+		"tendto":
+			_sea().tend(_sea().stands[int(w[1])], float(w[2]), float(w[3]), 0.0, true)
+		"push":
+			for k in w.slice(2):
+				_sea().threads.push(main.kitchen.thing(Threads.FIRST + int(w[1])), main.kitchen.thing(int(k)))
+				await get_tree().create_timer(0.25).timeout
+		"onion":
+			var it := main.kitchen.thing(int(w[1])) as Carp
+			for i in 4:
+				_sea().garnish.strewn(it, "onion_sumac", float(w[2]) / 4.0, it.at(0.2 + 0.15 * i, 0.4))
+		"lemon":
+			var l := main.kitchen.thing(int(w[1])) as Food
+			if l.lump == Foods.whole("lemon"):
+				main.kitchen.get_node("Cuts").part(l, l.global_basis * Vector3.FORWARD, l.global_transform * l.heart())
+				await get_tree().create_timer(0.3).timeout
+			var on := main.kitchen.thing(int(w[2])) as Carp
+			_sea().squeeze(l, on, on.at(0.4, 0.5) + Vector3.UP * 0.1, _sea().juice(l) * 0.6)
+		"bites":
+			var it := main.kitchen.thing(int(w[1])) as Carp
+			for i in int(w[2]):
+				_sea().bite(it, it.next_bite(Vector3(float(w[3]), float(w[4]), float(w[5]))), 0.03)
+				await get_tree().create_timer(0.1).timeout
+		"sea":
+			var all := {}
+			for it in main.kitchen.items:
+				if it is Carp and it.opened():
+					all["fish%d" % it.id] = [it.left(), Carp.mean(it.brown[0]), Carp.mean(it.brown[1]), Carp.mean(it.done), Carp.mean(it.tamarind), it.coat.much() / 20.0 if it.coat else 0.0, it.global_position.x, it.global_position.y, it.global_position.z]
+				if it.kind == "lemon":
+					all["lemon%d" % it.id] = [_sea().juice(it) / 100.0]
+			for i in _sea().stands.size():
+				var s := _sea().stands[i]
+				all["ring%d" % i] = [s.id, s.far, wrapf(s.turn, -PI, PI)]
+			for id: int in _sea().threads.on:
+				for b: Threads.Bit in _sea().threads.on[id]:
+					all["iron%d_%d" % [id, b.id]] = [b.at] + Array(b.sear.brown)
+			for id: int in _sea().garnish.lies:
+				all["lies%d" % id] = [_sea().garnish.lies[id].size()]
+			for t in ["herb_brush"]:
+				all[t] = [(thing(t) as SauceTool).ml / 34.0]
+			print("SEA %s %s" % [w[1], JSON.stringify(all)])
+		"draws":
+			var ours: Array[Node3D] = [_sea()]
+			for it in main.kitchen.items:
+				if it is Carp or it is Shrimp or (it.id >= 38800 and it.id < 39000):
+					ours.append(it)
+			RenderingServer.render_loop_enabled = true
+			for on in [true, false]:
+				for n in ours:
+					n.visible = on
+				await get_tree().create_timer(0.3).timeout
+				for i in 3:
+					await RenderingServer.frame_post_draw
+				var r: RID = main.view.view.get_viewport_rid()
+				var line := "with   " if on else "without"
+				for type in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
+					line += "  %d draws %d triangles" % [RenderingServer.viewport_get_render_info(r, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME), RenderingServer.viewport_get_render_info(r, type, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME)]
+				print("DRAWN ", line)
+			var names := {}
+			for n in ours:
+				n.visible = true
+			for n in ours:
+				var from := String(n.name) if n is Item else ""
+				for g: GeometryInstance3D in n.find_children("*", "GeometryInstance3D", true, false):
+					if g.is_visible_in_tree() and (g.get_viewport().get_camera_3d() == null or g.get_viewport().get_camera_3d().is_position_in_frustum(g.global_position)):
+						var key := (from if from else String(g.get_parent().name)) + "/" + String(g.name)
+						names[key] = names.get(key, 0) + (g.mesh.get_surface_count() if g is MeshInstance3D and g.mesh else 1)
+			print("OURS ", names)
+			RenderingServer.render_loop_enabled = false
+		"who":
+			var cam: Camera3D = main.view.view.get_camera_3d()
+			var far := {}
+			var rest := {}
+			for g: GeometryInstance3D in main.find_children("*", "GeometryInstance3D", true, false):
+				if not g.is_visible_in_tree():
+					continue
+				var box := g.global_transform * g.get_aabb()
+				var d := cam.global_position.distance_to(box.get_center())
+				if g.visibility_range_end > 0.0 and d > g.visibility_range_end or d < g.visibility_range_begin or not cam.get_frustum().all(func(f: Plane) -> bool: return not f.is_point_over(box.get_support(-f.normal))):
+					continue
+				var many: int = g.mesh.get_surface_count() if g is MeshInstance3D and g.mesh else 1
+				var up: Node = g
+				while up and not up is Item and up.get_parent() != main and up.get_parent() != main.kitchen:
+					up = up.get_parent()
+				if up is Item:
+					var key := ("far " if d > 3.0 else "near ") + ("own" if g.material_override == null or g.material_override.resource_path or not Paint._kept.values().has(g.material_override) else String(Paint._kept.find_key(g.material_override)))
+					far[key] = far.get(key, 0) + many
+				else:
+					var key := String(up.name) if up else "?"
+					rest[key] = rest.get(key, 0) + many
+			print("ITEMS ", far)
+			print("REST ", rest)
 		"job":
 			var f := main.kitchen.flat
 			var h := f.hand().held
@@ -123,6 +221,18 @@ func _do(c: String) -> void:
 				for o in main.kitchen.items:
 					if o is Food and o.global_position.distance_to(f._hit.get("position", Vector3.ZERO)) < 0.2:
 						print("  NEAR %s takes %s near %s box %s thin %.4f" % [o.kind, _sea().threads.takes(h, o), f._near(o.global_position), o.box()[0], o.thin()])
+		"dish":                                                  # dish NAME: what a judge would read of it
+			print("DISH ", Dish.of(main.kitchen, thing(w[1])))
+			for it in main.kitchen.items:
+				if it is Shrimp or it is Food and it.kind in ["carp", "bunni", "small_fish"]:
+					if it.afloat or it.inside:
+						print("  IN IT %s %s" % [it.kind, Morsels.at(main.kitchen).of(it).short() if Morsels.at(main.kitchen).of(it).has_method("short") else [Morsels.at(main.kitchen).of(it).done]])
+		"tray":                                                  # would travelers gather round it?
+			var g: Guests = main.kitchen.get_node("Guests")
+			for it in main.kitchen.items:
+				if Feast.is_for(it):
+					print("TRAY quiet %.2f up %.2f fish %s ready %s place %s raw %s hands %s" % [it.quiet, it.global_basis.y.y, Feast.food(main.kitchen, it), Feast.ready(main.kitchen, it), Feast.place(main.kitchen, it, []), Dish.of(main.kitchen, it).get("raw"), Feast.hands_at(main.kitchen, it)])
+					print("  DISH ", Dish.of(main.kitchen, it))
 		"fish":
 			for it in main.kitchen.items:
 				if it is Carp and it.opened():

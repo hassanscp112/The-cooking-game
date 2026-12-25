@@ -27,7 +27,7 @@ func title() -> String:
 
 
 func motion() -> String:
-	return "out"
+	return "down" if _seat and _seat.stands() else "out"
 
 
 func fits(held: Item, hit: Dictionary) -> Item:
@@ -138,7 +138,7 @@ func near() -> float:
 
 
 func low() -> float:
-	return 0.18 if absf(_seat.along().y) < 0.5 else 0.0
+	return 0.10 if _seat.stands() else 0.18
 
 
 func end(_moved: float, _seconds: float) -> void:

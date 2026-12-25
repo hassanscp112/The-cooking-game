@@ -9,6 +9,7 @@ const HIGH := 0.17
 
 var _iron: ThinSkewer
 var _spot := Vector3.ZERO
+var _went := 0.0                 # so far the pointer has moved
 var _off := Vector2.ZERO
 var _next: Item
 var _t := 0.0                    # since the left hand set off
@@ -40,6 +41,7 @@ func begin(_on: Item, at: Vector3) -> void:
 	_iron = f.hand().held
 	_spot = at
 	_off = Vector2.ZERO
+	_went = 0.0
 	_done = false
 	_all = 0.0
 	_look_for_next()
@@ -66,7 +68,13 @@ func _look_for_next() -> void:
 func frame(dt: float, drag: Vector2) -> Transform3D:
 	_t += dt
 	_all += dt
-	_off = (_off + drag * 0.6).limit_length(0.30)
+	_went += drag.length()
+	var under: Variant = under_finger(Plane(Vector3.UP, _spot)) if _went > 0.02 else null
+	if under:
+		var o: Vector3 = f.cook.facing().inverse() * (under - _spot)
+		_off = Vector2(o.x, o.z).limit_length(0.30)
+	else:
+		_off = (_off + drag * 0.6).limit_length(0.30)
 	var to := f.cook.facing()
 	var iron := (to * Vector3(-0.96, -0.05, 0.16)).normalized()
 	var y := (Vector3.UP * 0.85 + to * Vector3(0, 0, 0.5))

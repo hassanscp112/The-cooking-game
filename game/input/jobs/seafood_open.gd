@@ -1,6 +1,6 @@
 extends HandJob
-## Opening the carp. Aim the knife at its back: press, and the fish is set on its belly with its tail away from you, the knife in its back.
-## Pull towards you: the blade runs along the back to the front, and behind it the fish falls open like a book.
+## Opening the carp. Aim the knife at its back: press, and the fish is set on its belly with its tail to your left, the knife in its back.
+## Pull to the right: the blade runs along the back to the front, and behind it the fish falls open like a book. Your arm hides none of that.
 ## Let go halfway, and the hand finishes the stroke by itself.
 
 const PULL := 1.55               # how much of the back a movement as high as the picture opens
@@ -26,7 +26,7 @@ func title() -> String:
 
 
 func motion() -> String:
-	return "down"
+	return "side"
 
 
 func _cuts() -> Node:
@@ -59,7 +59,7 @@ func _beside(p: Vector3) -> Carp:
 func _choose(c: Carp) -> void:
 	_fish = c
 	_from = c.global_transform
-	var tail := (f.cook.facing() * Vector3(-0.22, 0, -1.0)).normalized()      # its tail away from you: you pull towards yourself and see it open
+	var tail := (f.cook.facing() * Vector3(-0.92, 0, -0.39)).normalized()     # its tail to the left and a little away: you see it open
 	var hit := f.cook.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(c.global_position, c.global_position + Vector3.DOWN * 0.3, 1 | Item.LAYER, _foods()))
 	_floor = hit.position.y if hit else Kitchen.TOP
 	_to = Transform3D(Basis(Vector3.UP.cross(tail), Vector3.UP, tail), Vector3(c.global_position.x, _floor + Carp.MIDDLE + 0.001, c.global_position.z))

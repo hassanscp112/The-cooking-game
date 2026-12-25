@@ -109,8 +109,9 @@ def paint_ring(p, n):
 
 finish('Ring', v, t[:, ::-1], (384, 256, 128, 256), paint_ring, None, 2., 1.1)
 
-# ------------------------------------------------------------ the basket: oval, a thick rim, two ears of rope on its short sides
-W, D, H = 26., 20., 25.
+# ------------------------------------------------------------ the basket: oval, shallow, a thick rim, two ears of rope on its short sides. It stands on the bottom of the
+# pool, and what is in it lies on a bed of wet leaves above the water, so that one sees it
+W, D, H, BED = 27., 20.5, 16., 6.6
 weave, reed = S('wicker_basket', .75, .95, (1.02, .93, .78), crop=(.345, .70, .60, .955)), S('reed_thatch', .5, 1.35, (1.2, 1., .72), crop=(0, 0, .3, .3))
 
 
@@ -123,7 +124,7 @@ def oval(p, grow=0.):
 
 def basket(p):
     out = smax(oval(p), np.abs(p[..., 1] - H / 2) - H / 2, .8)
-    inn = smax(oval(p, -1.6), -(p[..., 1] - 1.6), .5)
+    inn = smax(oval(p, -1.6), -(p[..., 1] - BED + .6), .5)
     d = smax(out, -inn, .5)
     rim = np.hypot(oval(p, -.7), p[..., 1] - H) - 1.35                                                 # the plaited edge
     d = smin(d, rim, .4)
@@ -139,32 +140,30 @@ def paint_basket(p, n):
     edge = step(H - 1.6, H - .9, p[:, 1])
     plait = .62 + .38 * np.abs(np.sin(a * 21 + p[:, 1] * 1.6))
     c = mix(c, reed.at(a / 6.283 * 5, p[:, 1] / 9) * plait[:, None], edge)
-    wet = step(17.5, 15.0, p[:, 1] + 1.6 * (soft(p, .3) - .5))
+    wet = step(8.2, 6.0, p[:, 1] + 1.6 * (soft(p, .3) - .5))
     c = mix(c, c * [.52, .50, .44], wet)
-    green = step(18, 14, p[:, 1]) * step(.50, .66, soft(p, .22))
+    green = step(8, 5, p[:, 1]) * step(.50, .66, soft(p, .22))
     return mix(c, c * [.55, .75, .42], green * .8)
 
 
-# ------------------------------------------------------------ leaves over its rim: long and broad, hanging half in, half out
+# ------------------------------------------------------------ the bed of leaves in it: long and broad, from the middle up the wall, their tips look over the rim
 leaf = S('leaves_ivy', 1.0, .80, (.95, 1.0, .72), crop=(.09, .15, .22, .28))
 P, N, U, T = [], [], [], []
 g = np.random.default_rng(5)
 for i, a in enumerate(np.array([14, 47, 78, 118, 152, 205, 241, 276, 322]) * np.pi / 180):
-    L, wide = 21 + 6 * g.random(), 5.2 + 2.2 * g.random()
-    out = np.array([np.cos(a) / W, 0, np.sin(a) / D])
-    out /= np.linalg.norm(out)
-    at = np.array([np.cos(a) * W * .99, H + 1.6, np.sin(a) * D * .99])
-    side = np.cross(out, [0, 1, 0]) * 1.
-    turn_ = g.uniform(-.35, .35)
+    far, wide = 1.0 + .13 * g.random(), 5.6 + 2.0 * g.random()
+    out = np.array([np.cos(a) * W, 0, np.sin(a) * D])
+    side = np.cross(out / np.linalg.norm(out), [0, 1, 0])
+    turn_ = g.uniform(-.22, .22)
     rows = []
     m = 6
     for k in range(m):
         s = k / (m - 1)
-        x = (s - .42) * L
-        y = -.030 * x * x * (1.25 if x > 0 else .7) - .02 * abs(x)
-        c = at + out * x * np.cos(y * .02) * (.62 + .3 * np.exp(-abs(x) / 6)) + side * np.sin(turn_) * x + np.array([0, y, 0])
+        x = .06 + (far - .06) * s                                                                     # 0 the middle of the basket, 1 its rim
+        y = BED + .3 + .5 * (i % 3) + (H - BED + .6) * step(.70, .965, x) - 26 * max(0., x - 1.0)
+        c = out * x + side * np.sin(turn_) * (s - .5) * 24 + np.array([0, y, 0])
         w_ = wide * np.sin(np.pi * np.clip(s * .93 + .05, 0, 1)) ** .75
-        rows += [c - side * w_ + [0, -.7, 0], c + [0, .5, 0], c + side * w_ + [0, -.7, 0]]
+        rows += [c - side * w_ + [0, -.5, 0], c + [0, .4, 0], c + side * w_ + [0, -.5, 0]]
     k0 = len(P)
     P += rows
     for k in range(m - 1):
@@ -193,7 +192,7 @@ c = mix(c, c * [1.15, .85, .45], step(.40, .47, rib) * .5)
 sheet[416:512, 208:368] = c
 uv = (U * [w, h] + [208, 416]) / SHEET
 leaves = np.concatenate([P, P]) * .01, np.concatenate([N, -N]), np.concatenate([uv, uv]), np.concatenate([T, T[:, ::-1] + k0])
-v, t = mesh(basket, (-29, -1, -23), (29, H + 7, 23), .62, 620)
+v, t = mesh(basket, (-30, -1, -24), (30, H + 7, 24), .62, 620)
 finish('Basket', v, t, (0, 0, 256, 256), paint_basket, basket, 5., 1., leaves)
 
 # ------------------------------------------------------------ the herb brush: twigs of green tied to a stick. Along -z the herbs, +z the hand
@@ -603,13 +602,13 @@ def shrimp_ring(p):
 
 def raw_shrimp(p, n):
     s, k = shrimp_ring(p)
-    c = np.array([.70, .71, .66]) * (.72 + .5 * soft(p, 1.1))[:, None]
-    c = mix(c, [.40, .45, .46], step(.35, .05, k) * .75)
-    c = mix(c, [.78, .62, .52], step(.52, .72, fine(p, 1.7)) * .45)
+    c = np.array([.90, .89, .83]) * (.78 + .40 * soft(p, 1.1))[:, None]
+    c = mix(c, [.50, .54, .54], step(.30, .05, k) * .70)
+    c = mix(c, [.94, .74, .64], step(.52, .72, fine(p, 1.7)) * .45)
     vein = step(.28, .10, np.abs(p[:, 0])) * step(.2, .6, n[:, 1])
     c = mix(c, [.26, .27, .26], vein * .6 * step(.9, .7, s))
     c = mix(c, [.78, .70, .64], step(.02, .0, s))                                                      # the cut end
-    return mix(c, np.array([.60, .44, .36]) * (.7 + .5 * fine(p, 2.))[:, None], step(.99, 1.02, (p[:, 2] + L / 2) / L))
+    return mix(c, np.array([.88, .62, .50]) * (.7 + .5 * fine(p, 2.))[:, None], step(.99, 1.02, (p[:, 2] + L / 2) / L))
 
 
 def done_shrimp(p, n):
