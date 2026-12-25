@@ -207,6 +207,8 @@ func _into_a_bread() -> void:
 	for h in c.hands:
 		if h.held:
 			k.vanish(h.held)
+	for it in k.of("shavings").duplicate():                  # an earlier check has put its handful back
+		k.vanish(it)
 	await wait(0.3)
 	fill_pan(s, 400.0)
 	_gap = 0.0
