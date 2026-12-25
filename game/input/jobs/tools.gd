@@ -1,10 +1,13 @@
 extends HandJob
 ## One click changes the tool: aim at another one with a tool in your hand, and yours goes back to its place while you take that one.
 ## A click on the rest puts it back. With an empty hand a click anywhere on the rest takes the tool that lies nearest.
+## Aim at a food that yours is wrong for, a sheep's leg with the kitchen knife: the right one lights up, and a click changes them. So a
+## wrong tool never does harm, and nobody has to know beforehand which one is for what.
 ## Never while something is being cut, and never with food on the blade.
 
 var _to: Item                    # the one to take next, or null
 var _on := false
+var _far := false
 
 
 func title() -> String:
@@ -20,6 +23,7 @@ func fits(held: Item, hit: Dictionary) -> Item:
 	if rest == null or hit.is_empty() or held and (not ToolRest.belongs(held) or held.cargo):
 		return null
 	var it := hit.collider as Item
+	_far = false
 	if held == null:
 		if hit.collider != rest.body:
 			return null
@@ -30,12 +34,20 @@ func fits(held: Item, hit: Dictionary) -> Item:
 		return near
 	if ToolRest.belongs(it) and it != held and it.holders.is_empty() and it.inside == null:
 		return it
-	return held if hit.collider == rest.body else null
+	if hit.collider == rest.body:
+		return held
+	var food := it as Food
+	if food and food.holders.is_empty() and food.inside == null and (held.kind != "knife" or ToolRest.right_for(food) != "knife"):
+		var right := rest.tool_of(ToolRest.right_for(food))
+		if right and right != held and right.holders.is_empty() and right.inside == null:
+			_far = not f._near(right.global_position)
+			return held if _far else right                       # out of reach: at least the click does nothing silly
+	return null
 
 
 func begin(on: Item, _at: Vector3) -> void:
 	_to = on if on != f.hand().held else null
-	_on = true
+	_on = not _far
 
 
 func frame(_dt: float, _drag: Vector2) -> Transform3D:

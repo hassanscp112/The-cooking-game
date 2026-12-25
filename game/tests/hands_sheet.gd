@@ -19,6 +19,7 @@ const DEEP := 0.012              # metres of a sleeve that may touch a table
 const JUMP := 1200.0             # degrees a second that one frame turns the hand further than the frames beside it
 
 var check := false
+var bare := false                   # look at the wrists of empty hands too, while they do something
 var trace := false
 var _home: Variant = null         # where it was before it was taken
 var _now := ""                    # what is being looked at
@@ -48,12 +49,16 @@ func _process(dt: float) -> void:
 			w[4] = fast
 		_before[h] = q
 		w[1] = maxf(w[1], HandShots.sunk(h, main.kitchen))
-		var bend := rad_to_deg(h.shown.basis.z.angle_to(c.facing() * h._go)) if h.held else 0.0
+		var bend := rad_to_deg(h.shown.basis.z.angle_to(c.facing() * h._go)) if h.held or bare and f_works() else 0.0
 		w[3] = w[3] + dt if bend > BENDS else 0.0
 		if trace and bend > BENDS:
 			print("TRACE %s %s: %.0f deg, hand %.2v from the head, held at %.2v, forearm %.2v" % [_now, h.name, bend, c.facing().inverse() * (h.shown.origin - c.head), h.held.drawn().affine_inverse() * h.shown.origin, h._go])
 		if w[3] > 0.3 or bend <= BENDS:                             # it may on the way from one hold to another, that takes 0.28 s
 			w[0] = maxf(w[0], bend)
+
+
+func f_works() -> bool:
+	return main.kitchen.flat != null and main.kitchen.flat._job != null and main.kitchen.flat.state == FlatHands.WORK
 
 
 func _begin(what: String) -> void:
