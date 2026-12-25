@@ -246,7 +246,7 @@ func _crumbles() -> void:
 	check("the soup is thick from it", l.brews[v.id].thick() > thin + 0.08, [thin, l.brews[v.id].thick()])
 	var after: float = Dish.of(k, v).taste.sweet
 	check("as sweet as before", absf(after - sweet) < 0.12 * sweet, [sweet, after])
-	check("a carrot stays a carrot", k.thing(keeps.id) != null and keeps.afloat)
+	check("a carrot stays a carrot", k.thing(keeps.id) != null and keeps.afloat, [k.thing(keeps.id), is_instance_valid(keeps) and keeps.afloat, is_instance_valid(keeps) and keeps.inside])
 	l.stew.steams = steams
 
 

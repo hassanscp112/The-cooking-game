@@ -1,9 +1,10 @@
 class_name Shades
 extends Node
-## Who throws a shade into the lamp over the counter. That lamp draws everything in its light once more, and a weak phone feels it. What lies there flat,
+## Who throws a shade into the lamp over the counter. That lamp draws everything in its light once more, and a weak phone feels it. What lies there flat, is tiny,
 ## inside of a pot or far behind the cook has a shade nobody sees: it throws one only while it moves or somebody holds it.
 
 const FLAT := 0.034              # metres. A knife, a spoon, a leaf, a plate; a carrot still has one
+const TINY := 0.056              # and so long at most: a walnut, a clove
 const FAR := 2.1                 # metres from under the lamp: past both ends of the counter, and the tables behind the cook
 const AT_ONCE := 12              # looked at in one frame, so everybody has their turn twice in a second
 
@@ -63,4 +64,7 @@ func _far(p: Vector3) -> bool:
 
 
 func _flat(it: Item) -> bool:
-	return it.skin != null and it.skin.mesh != null and (Transform3D(it.skin.global_basis) * it.skin.get_aabb()).size.y < FLAT
+	if it.skin == null or it.skin.mesh == null:
+		return false
+	var size := (Transform3D(it.skin.global_basis) * it.skin.get_aabb()).size
+	return size.y < FLAT or size[size.max_axis_index()] < TINY
