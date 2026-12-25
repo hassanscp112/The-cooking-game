@@ -301,6 +301,7 @@ func _arrives(n: int, look: String) -> void:
 	_away()
 	var h := Horse.new(n + 1)
 	_new(h)
+	h.add_to_group("passes")                                 # the gates of the road wait for it, see travelers/guests.gd
 	h.dress(look if Horse.LOOKS.has(look) else "grey", ["Collar", "Blanket"])
 	visit = Visit.new(h, n, look)
 	add_child(visit.rope)
