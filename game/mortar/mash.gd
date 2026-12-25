@@ -243,6 +243,23 @@ func _tone(c: Color, much: float) -> void:
 	_dyed = true
 
 
+## Herbs and saffron colour all of it, whatever fell on top of them later. The more it is ground, the more even it gets
+func _dye_through(far: float) -> void:
+	var c := Vector3.ZERO
+	var all := 0.0
+	var dyes := false
+	for k: String in fine:
+		var kind: Dictionary = Crush.KINDS[k]
+		var w := float(fine[k]) * (1.0 + float(kind.get("dyes", 0.0)))
+		var one: Color = (kind.colour as Color).lerp(kind.inside, 0.5)
+		c += Vector3(one.r, one.g, one.b) * w
+		all += w
+		dyes = dyes or kind.has("dyes")
+	if dyes and all > 0.0:
+		c /= all
+		_tone(Color(c.x, c.y, c.z), far * 1.1)
+
+
 ## millilitres of the soft mass
 func volume() -> float:
 	var s := 0.0
@@ -798,10 +815,12 @@ func _break(g: Crumbs.Grain) -> void:
 		_to_fine(g)
 		return
 	var way: Array = into[g.step]
-	if g.step == 0 and c.has("spills"):
+	if g.step == 0 and c.has("spills"):                       # most of its weight is what was in it
+		var seeds := g.grams * 0.65
+		g.grams -= seeds
 		for k in int(c.spills[1]):
 			var s: Dictionary = Crush.KINDS[c.spills[0]]
-			var o := crumbs.make(c.spills[0], s.shape, s.size, s.one)
+			var o := crumbs.make(c.spills[0], s.shape, s.size, seeds / int(c.spills[1]))
 			_beside_it(o, g)
 	var n: int = way[1]
 	for k in n:
@@ -892,6 +911,7 @@ func rub(from: Vector2, to: Vector2, force: float, seed_: int) -> Dictionary:
 		var pushed := press(to.x, to.y, foot_at(to.x, to.y, 0.72), FOOT * 0.94, way / far)
 		smear(from, to, FOOT * 1.25, 0.6, 0.035 + minf(far, 0.03))
 		_finer(far * 14.0 * force)
+		_dye_through(far)
 		heard["soft" if w > 0.24 else "dust"] += clampf(pushed * 0.5 + 0.1, 0.0, 1.0)
 		heard.crack += _crush_raw(to.x, to.y, far * 10.0 * force) * 0.5
 		heard.stone = 0.15 if w > 0.24 else 0.3
@@ -1010,7 +1030,7 @@ func _take_pool(x: float, z: float, r: float, much: float) -> void:
 		_more(over, {k: -part})
 		_more(wets, {k: part})
 		if k == "oil" and float(fine.get("garlic", 0.0)) > 0.35 * _sum(fine):
-			split = clampf(split + maxf(0.0, part / had - 0.030) * 3.0, 0.0, 1.0)
+			split = minf(1.0, split + part / had * 2.4 * smoothstep(0.13, 0.42, float(over.get("oil", 0.0)) / had))      # how much stands on it at once is what counts
 			_tone(Color("cdbd82") if split > 0.35 else Color("f1ecdc"), part / had * 1.6)
 		elif k != "oil":
 			split = maxf(0.0, split - part / had * 1.5)      # a little lemon juice brings a parted sauce together again

@@ -33,7 +33,7 @@ static var KINDS := {
 	chickpea_raw = {shape = "pea", size = Vector2(0.0073, 0.0068), skin = 0, colour = Color("dcc286"), inside = Color("e2ca8c"), hard = 1.2, into = [["half", 2, 0.95], ["shard", 3, 0.62], ["shard", 2, 0.6]], hop = 0.7, water = 0.22, oil = 0.05, dense = 0.90, one = 1.5},
 	garlic = {shape = "clove", size = Vector2(0.0125, 0.0066), skin = 0, colour = Color("e6dcc0"), inside = Color("eee8d2"), hard = 0.8, into = [["lump", 3, 0.66], ["lump", 2, 0.62]], hop = 0.0, flat = 0.38, water = 0.58, oil = 0.0, dense = 1.0, one = 3.0},
 	walnut = {shape = "nut", size = Vector2(0.0120, 0.0075), skin = 1, colour = Color("a87a43"), inside = Color("dcc391"), hard = 0.8, into = [["shard", 3, 0.62], ["shard", 3, 0.6]], hop = 0.4, water = 0.04, oil = 0.42, dense = 0.75, one = 2.0},
-	leaf = {shape = "leaf", size = Vector2(0.0125, 0.0080), skin = 4, colour = Color("6f9e40"), inside = Color("4c7a2a"), hard = 1.0, into = [["leaf", 2, 0.66], ["leaf", 2, 0.6]], hop = 0.0, dyes = 2.6, water = 0.72, oil = 0.0, dense = 0.90, one = 0.35, grind = 1.8},
+	leaf = {shape = "leaf", size = Vector2(0.0125, 0.0080), skin = 4, colour = Color("6f9e40"), inside = Color("4c7a2a"), hard = 1.0, into = [["leaf", 2, 0.66], ["leaf", 2, 0.6]], hop = 0.0, dyes = 5.0, water = 0.72, oil = 0.0, dense = 0.90, one = 0.35, grind = 1.8},
 	# ---- pastes that are poured in: never whole
 	tahini = {shape = "lump", size = Vector2(0.006, 0.004), skin = 7, colour = Color("cdb283"), inside = Color("cdb283"), hard = 0.1, into = [], hop = 0.0, water = 0.02, oil = 0.56, dense = 1.0, one = 1.0},
 	yogurt = {shape = "lump", size = Vector2(0.006, 0.004), skin = 7, colour = Color("eeeadd"), inside = Color("eeeadd"), hard = 0.1, into = [], hop = 0.0, water = 0.62, oil = 0.04, dense = 1.0, one = 1.0},

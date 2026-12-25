@@ -62,6 +62,17 @@ func _inside(q: Vector2) -> Vector2:
 	return q.limit_length(_part().bed(_v).reach - 0.044)
 
 
+## another cook crushes in the same mortar: the two feet don't stand in each other
+func _beside_friends(q: Vector2) -> Vector2:
+	for it in f.cook.kitchen.items:
+		if it.kind == "stone_pestle" and it != f.hand().held and it.global_position.distance_to(_v.global_position) < 0.2:
+			var p := _v.global_transform.affine_inverse() * it.global_position
+			var off := q - Vector2(p.x, p.z)
+			if p.y < 0.16 and off.length() < 0.054:
+				q = _inside(Vector2(p.x, p.z) + (off.normalized() if off.length() > 0.002 else Vector2.RIGHT) * 0.054)
+	return q
+
+
 # ---------------------------------------------------------------- how it stands in there
 
 ## its top leans towards your arm, but never against the rim
@@ -140,7 +151,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 	if _let:
 		by = Vector2.ZERO
 	var way := _v.global_basis.inverse() * (see * Vector3(by.x, 0, by.y))
-	_want = _inside(_want + Vector2(way.x, way.z))
+	_want = _beside_friends(_inside(_want + Vector2(way.x, way.z)))
 	_pace = lerpf(_pace, by.length() / dt, 1.0 - exp(-10.0 * dt))
 	_calm = 0.0 if by.length() > 0.0006 else _calm + dt
 	_at = _at.lerp(_want, 1.0 - exp(-22.0 * dt))
@@ -199,7 +210,7 @@ func _hit() -> void:
 func _next(m: Mash) -> void:
 	if _calm < 0.25:
 		return
-	_want = _inside(m.whole_one(_at))
+	_want = _beside_friends(_inside(m.whole_one(_at)))
 
 
 func end(_moved: float, _seconds: float) -> void:

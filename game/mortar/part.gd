@@ -2,6 +2,7 @@ extends RefCounted
 ## The mortar and the cold food: crushing by hand, hummus, sauces, salads. See core/plugs.gd
 
 const FILE := "res://mortar/art/mortar.glb"
+const SERVED := "res://mortar/served.gd"
 
 var title := "Mortars"
 var node := "res://mortar/mortars.gd"
@@ -17,11 +18,11 @@ var cards := {
 	mixing_spoon = {model = "Spoon", file = FILE, mass = 0.12, sound = "wood",
 		solid = [{box = Vector3(0, 0.006, 0), half = Vector3(0.028, 0.008, 0.040)}, {bar = Vector3(0, 0.014, 0.055), to = Vector3(0, 0.044, 0.250), r = 0.0085}],
 		grips = [{bar = Vector3(0, 0.030, 0.155), to = Vector3(0, 0.039, 0.215), r = 0.0095, back = Vector3(1, 0.1, 0), diag = -14.0}], carry = Vector3(30, 0, 0), points = 0.2},
-	mixing_bowl = {model = "Mixing_Bowl", file = FILE, mass = 0.9, sound = "wood",
+	mixing_bowl = {model = "Mixing_Bowl", file = FILE, mass = 0.9, sound = "wood", own = SERVED, eaten = {how = "scoop", high = 0.050, wide = 0.110},
 		solid = [{wall = [[0.056, 0.016], [0.108, 0.046], [0.1325, 0.106]], thick = 0.009, floor = 0.014}],
 		holds = [[0.004, 0.012], [0.053, 0.015], [0.083, 0.0245], [0.108, 0.046], [0.1235, 0.075], [0.130, 0.099], [0.1325, 0.106]],
 		grips = [{rim = 0.137, y = 0.080}], two = true},
-	flat_plate = {model = "Plate", file = FILE, mass = 0.5, sound = "clay",
+	flat_plate = {model = "Plate", file = FILE, mass = 0.5, sound = "clay", own = SERVED, eaten = {how = "scoop", high = 0.022, wide = 0.085},
 		solid = [{wall = [[0.092, 0.0125], [0.106, 0.0165], [0.1235, 0.0255]], thick = 0.006, floor = 0.011}],
 		holds = [[0.004, 0.0108], [0.050, 0.011], [0.092, 0.0125], [0.106, 0.0165], [0.118, 0.0235], [0.1225, 0.0255]],
 		grips = [{rim = 0.122, y = 0.020}]},

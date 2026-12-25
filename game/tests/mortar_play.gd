@@ -48,12 +48,12 @@ func _do(c: String) -> void:
 			print("BED %s pieces %d fine %s raw %s wets %s over %s wet %.2f mill %.2f all fine %.2f volume %.1f ml colour %s" % [m.vessel.kind, m.grains.size(), m.fine, m.raw, m.wets, m.over, m.wetness(), m.mill, m.fineness(), m.volume(), m.colour().to_html(false)])
 		"stand":                                             # at my table
 			var t := main.kitchen.bring_table(Mortars.SPOT)
-			var q := t.out(Vector2(0, t.half.y + 0.40))
+			var q := t.out(-Vector2(0, t.half.y + 0.40))
 			await super._do("go %f %f" % [q.x, q.y])
 			await _do("at 0 0.1")
 		"at":                                                # at X Z [S]: look at a place on my table
 			var t := main.kitchen.bring_table(Mortars.SPOT)
-			var q := t.out(Vector2(float(w[1]), float(w[2])))
+			var q := t.out(-Vector2(float(w[1]), float(w[2])))
 			await super._do("to %f %f %f %s" % [q.x, t.top, q.y, w[3] if w.size() > 3 else "0.35"])
 		"chop":
 			var v := thing(w[3])
@@ -118,7 +118,7 @@ func _do(c: String) -> void:
 			part().crumbs.fly(part().loads.as_lump(got), v.global_position + Vector3(0, 0.15, 0), Vector3.ZERO, part().bed(v))
 		"lay":                                               # lay KIND X Z: one more of it on my table
 			var t := main.kitchen.bring_table(Mortars.SPOT)
-			var q := t.out(Vector2(float(w[2]), float(w[3])))
+			var q := t.out(-Vector2(float(w[2]), float(w[3])))
 			main.kitchen.make(w[1], main.kitchen.new_id(), Transform3D(Basis(Vector3.UP, 0.6), Vector3(q.x, t.top + 0.03, q.y)))
 			await _do("nth " + w[1])
 		"sounds":                                            # what has been heard so far, and what is heard right now
@@ -149,7 +149,7 @@ func _do(c: String) -> void:
 			print("JOB ", main.kitchen.flat.job, " over ", main.kitchen.flat.over, " held ", main.kitchen.flat.hand().held)
 		"into":
 			var p := thing(w[1]).global_position
-			await super._do("cam %f %f %f %f %f %f 36" % [p.x, p.y + (float(w[2]) if w.size() > 2 else 0.42), p.z + (float(w[3]) if w.size() > 3 else 0.2), p.x, p.y + 0.04, p.z])
+			await super._do("cam %f %f %f %f %f %f 36" % [p.x, p.y + (float(w[2]) if w.size() > 2 else 0.42), p.z - (float(w[3]) if w.size() > 3 else 0.2), p.x, p.y + 0.04, p.z])
 		"pound":
 			var v := thing("stone_mortar")
 			var m := part().bed(v)

@@ -14,7 +14,8 @@ const BEDS := ["stone_mortar", "mixing_bowl", "flat_plate"]  # vessels with a Ma
 const PAUSE := 0.6                                           # seconds without work until the truth is told
 const TELL := 3.0                                            # and at least this often while somebody works
 
-## what stands where on its table: x to the right, z towards the cook, seen from the middle; and turned by
+## what stands where on its table: x to the cook's right, z towards the cook, seen from the middle; and turned by.
+## The cook stands at the table's own -z and sees the fire over the mortar, so all of it is half a turn round: see _spot()
 const PLACES := [
 	["stone_mortar", Vector2(-0.02, 0.13), 0.5], ["stone_pestle", Vector2(0.17, 0.26), 0.0], ["mixing_bowl", Vector2(0.38, 0.15), 0.0], ["mixing_spoon", Vector2(0.27, 0.318), 2.05],
 	["flat_plate", Vector2(-0.48, 0.18), 0.0], ["flat_plate", Vector2(-0.48, 0.18), 0.4],
@@ -22,6 +23,7 @@ const PLACES := [
 	["spice_bowl", Vector2(-0.645, -0.175), 5.0], ["spice_bowl", Vector2(-0.545, -0.185), 6.0], ["spice_bowl", Vector2(-0.445, -0.175), 7.0], ["spice_bowl", Vector2(-0.345, -0.185), 8.0], ["spice_bowl", Vector2(-0.245, -0.175), 9.0],
 	["deep_bowl", Vector2(-0.100, -0.235), 0.0], ["deep_bowl", Vector2(0.075, -0.245), 1.0], ["deep_bowl", Vector2(0.250, -0.235), 2.0], ["deep_bowl", Vector2(0.425, -0.245), 3.0], ["deep_bowl", Vector2(0.600, -0.235), 4.0],
 	["lemon_jug", Vector2(0.625, -0.090), -0.5], ["tahini_jug", Vector2(0.625, 0.030), -0.6], ["yogurt_jug", Vector2(0.625, 0.150), -0.7], ["oil_cruet", Vector2(0.625, 0.275), -0.8],
+	["stone_pestle", Vector2(-0.225, 0.17), 1.05],           # for a second cook: two may crush in one mortar
 ]
 const HOLDS := {6: "pepper", 7: "cumin", 8: "coriander", 9: "sesame", 10: "saffron", 11: "sumac", 12: "chili", 13: "cardamom", 14: "salt", 15: "lime",
 	16: "garlic", 17: "chickpea", 18: "chickpea_raw", 19: "leaf", 20: "walnut"}
@@ -46,6 +48,7 @@ var stocks := {}                                             # number of a bowl 
 var _rng := RandomNumberGenerator.new()
 var _poured := {}                                            # [bowl, vessel] -> grains since the last message
 var _tell := 0.0
+var _told := {}                                              # number of a vessel -> when I last told all that is in it
 var _worked := {}                                            # number of a vessel -> seconds since I last did something in it, and since I told
 var _rubbed := {}                                            # number of a vessel -> [what, places it came through since the last message]
 
@@ -64,6 +67,11 @@ func _ready() -> void:
 
 const LAMP := Vector2(-0.655, -0.36)                          # the hook with the lantern, at the back edge
 
+func _spot(t: Table, p: Vector2) -> Vector2:
+	return t.out(-p)
+
+
+
 ## puts everything on its table
 func lay() -> void:
 	var t := kitchen.bring_table(SPOT)
@@ -75,8 +83,8 @@ func lay() -> void:
 		var p: Array = PLACES[n]
 		if not Cards.all.has(p[0]):                          # the oil comes with the pantry
 			continue
-		var q := t.out(p[1])
-		var turn := t.turn + float(p[2])
+		var q := _spot(t, p[1])
+		var turn := t.turn + PI + float(p[2])
 		var at := Transform3D(Basis(Vector3.UP, turn), Vector3(q.x, t.top + 0.002, q.y))
 		match p[0]:
 			"stone_pestle":                                  # it lies there, its foot away from you
@@ -92,8 +100,8 @@ func lay() -> void:
 func _hang_lamp(t: Table) -> void:
 	var n := Node3D.new()
 	n.name = "Lamp"
-	var q := t.out(LAMP)
-	n.transform = Transform3D(Basis(Vector3.UP, t.turn + 0.35), Vector3(q.x, t.top, q.y))
+	var q := _spot(t, LAMP)
+	n.transform = Transform3D(Basis(Vector3.UP, t.turn + PI + 0.35), Vector3(q.x, t.top, q.y))
 	add_child(n)
 	var hook := Paint.part("res://mortar/art/mortar.glb", "Hook")
 	hook.material_override = Paint.mat("res://mortar/art/mortar.png")
@@ -694,6 +702,42 @@ func limp(o: Item) -> float:
 	return smoothstep(100.0, 260.0, _now - float(_dressed[o.id])) * (1.0 if o.kind in ["spinach", "parsley", "mint", "dill", "cucumber", "tomato"] else 0.35) if _dressed.has(o.id) else 0.0
 
 
+# ---------------------------------------------------------------- eaten by travelers
+
+var _full := {}                                               # number of a plate -> [how much of it is eaten, ml in it when I last looked]
+
+## fingers were in it, again and again, until so much of it is gone. Everybody hears the same shares, so the holes are the same
+func eaten_from(v: Item, share: float) -> void:
+	var m := bed(v)
+	if m == null:
+		return
+	var was: float = _full.get(v.id, [0.0, 0.0])[0]
+	if share <= was + 0.001:
+		return
+	var part := 1.0 if share > 0.985 else clampf((share - was) / (1.0 - was), 0.0, 1.0)
+	m.scoop(1e6 if part >= 1.0 else (m.volume() + Mash._sum(m.over)) * part, Vector2.from_angle(2.4 + 2.39996 * roundf(share * 12.0)) * m.reach * 0.42)
+	for k in ceili(m.grains.size() * part):
+		m._gone(m.grains[-1])
+	_full[v.id] = [share, m.volume()]
+
+
+## Travelers look for what can be eaten and hasn't been touched: the mark "eaten" is 1 on an empty plate and 0 again as soon as there is new food on it
+func _mark(v: Item, m: Mash) -> void:
+	if not v.card.has("eaten") or v.boss == 0:                # 0: a traveler has it
+		return
+	var ml := m.volume() + Mash._sum(m.over) + m.grains.size() * 0.2
+	var f: Array = _full.get_or_add(v.id, [1.0, 0.0])
+	if ml < 1.0:
+		f[0] = 1.0
+	elif ml > f[1] + 4.0:
+		f[0] = 0.0
+	f[1] = ml
+	v.set_meta("eaten", f[0] if ml >= 1.0 else 0.0 if kitchen.riders(v).any(func(o: Item) -> bool: return o.card.get("food", false)) else 1.0)
+	if v.card.eaten == Cards.all[v.kind].eaten:               # what the fingers bring up has the colour of this plate's food
+		v.card = v.card.duplicate(true)
+	v.card.eaten.lump = m.colour().darkened(0.12)
+
+
 # ---------------------------------------------------------------- what others ask
 
 ## Dish.of() asks every part for its own things, see cooking/dish.gd: a plate of hummus, a bowl of salad, whatever is in the mortar
@@ -749,7 +793,11 @@ func _mixed(w: Dictionary, m: Mash) -> Dictionary:
 	for k: String in w.mix:
 		done[Crush.larder(k)] = float(m.cooked.get(k, Crush.DONE.get(k, 0.0)))
 	var all := Mash._sum(w.mix) + Mash._sum(w.raw)
-	var fine: float = lerpf(0.4, 1.0, w.mill) * Mash._sum(w.mix) / maxf(all, 0.01)
+	var whole := 0.0
+	for g in m.grains:
+		whole += g.grams
+	var soft_ := m.soft()
+	var fine: float = lerpf(0.4, 1.0, w.mill) * Mash._sum(w.mix) / maxf(all, 0.01) * (1.0 - whole / maxf(whole + soft_ + all, 0.01))
 	var bind := 0.0                                          # raw soaked chickpeas hold by themselves, cooked ones hardly
 	for k: String in ["chickpea_raw", "flour", "bulgur", "bread", "meat", "egg"]:
 		bind += float(w.mix.get(k, 0.0))
@@ -852,6 +900,7 @@ func _process(dt: float) -> void:
 		_look = 0.0
 		for id: int in beds:
 			_tend(kitchen.thing(id), beds[id])
+			_mark(kitchen.thing(id), beds[id])
 		_rinse()
 	_tell += dt
 	if _tell > 0.1:
@@ -871,6 +920,7 @@ func _process(dt: float) -> void:
 		if _worked[id][0] > PAUSE or _worked[id][1] > TELL:
 			if _friends() and beds.has(id):
 				_hear_all.rpc(id, beds[id].pack())
+				_told[id] = _now
 			if _worked[id][0] > PAUSE:
 				_worked.erase(id)
 			else:
@@ -883,11 +933,23 @@ func _hear_pour(from: int, to: int, n: int, seed_: int) -> void:
 		_pour(stocks[from], kitchen.thing(to), n, seed_)
 
 
-## all that is in a vessel, from whoever worked in it last. While I work in it myself, mine counts
+## All that is in a vessel, from whoever worked in it last. While I work in it myself, mine counts.
+## Two who pause at the same moment both tell: then the one with the lower number is right for everybody
 @rpc("any_peer", "reliable", "call_remote", 4)
 func _hear_all(id: int, w: Dictionary) -> void:
-	if beds.has(id) and not _worked.has(id):
-		beds[id].unpack(w)
+	var who := multiplayer.get_remote_sender_id()
+	if not beds.has(id) or _worked.has(id):
+		return
+	var just: Array = _heard.get(id, [_told.get(id, -9.0), multiplayer.get_unique_id()])
+	if float(_told.get(id, -9.0)) > float(just[0]):
+		just = [_told[id], multiplayer.get_unique_id()]
+	if _now - float(just[0]) < 0.5 and int(just[1]) < who:
+		return
+	_heard[id] = [_now, who]
+	beds[id].unpack(w)
+
+
+var _heard := {}                                              # number of a vessel -> [when, from whom] all of it came last
 
 
 # ---------------------------------------------------------------- friends who come later, and starting over
