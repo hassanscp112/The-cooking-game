@@ -24,6 +24,7 @@ const AFTER := {tea = "And now a glass of tea.", food = "And now something to ea
 const OFTEN := 120.0                                              # seconds from one save to the next
 const LAMPS := [Vector3(-0.78, 2.16, 0.63), Vector3(0.78, 2.16, -0.63), Vector3(0.78, 2.16, 0.63), Vector3(-0.78, 2.16, -0.63)]      # all four on the cart; the first two throw light, Clearing.LANTERNS
 const BURNS := 0.6                                                # a lantern one can put out
+const BEFORE := ["coming", "ordering", "here", "bringing", "together", "free", "away", "leaving"]      # its slip may still be in its hand
 const NOT_BY_THEMSELVES := ["free", "leaving", "away"]
 
 var kitchen: Kitchen
@@ -132,10 +133,11 @@ func _process(dt: float) -> void:
 				s.back = g._meals[n].back
 			elif t.state in ["taking", "at_counter"]:
 				s.erase("back")
-		if t.state == "waiting" and slips.has(n):
+		if slips.has(n):
 			if not s.slip:
-				lay_slip(n)
-			elif kitchen.host() and slips[n].has("verdict") and not t._holding:
+				if t.laid or t.state not in BEFORE:          # whoever fetches its food has laid it, also where a friend who has just come didn't see that
+					lay_slip(n)
+			elif t.state == "waiting" and kitchen.host() and slips[n].has("verdict") and not t._holding:
 				_next_wish(n, s.coins)
 		if not s.coins and (t.state in NOT_BY_THEMSELVES or t.state == "resting"):      # who rests has eaten and waits for its family
 			lay_coins(n)
