@@ -6,6 +6,10 @@ const SPIT := Vector2(-5.13, 5.16)           # where a cook stands
 const TOWER := Vector2(4.20, 5.22)
 
 
+func _enter_tree() -> void:
+	OnTable.before()                                         # these checks were written for the cart's table as it was
+
+
 func tests() -> Array[Callable]:
 	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _into_a_bread, _toppings, _pressing, _turning, _tower, _making_room, _by_finger, _friends_get_it, _what_it_costs, _come_and_go]
 

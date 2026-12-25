@@ -11,6 +11,10 @@ var bad := 0
 var good := 0
 
 
+func _enter_tree() -> void:
+	OnTable.before()                                         # these checks were written for the cart's table as it was
+
+
 func _ready() -> void:
 	get_tree().root.add_child.call_deferred(main)
 	await wait(0.2)
@@ -20,7 +24,7 @@ func _ready() -> void:
 	b = k.get_node("Burger")
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
-	for c: Callable in [_ball, _smash, _smash_late, _old_news, _smash_finger, _fries, _cheese, _piles, _any_order, _shaken, _toppled, _carried, _apart, _baked, _bun, _bun_back, _late, _wished, _new_cart, _costs]:
+	for c: Callable in [_ball, _smash, _smash_late, _old_news, _smash_finger, _fries, _cheese, _piles, _any_order, _shaken, _toppled, _carried, _apart, _baked, _bun, _bun_back, _late, _wished, _moved, _new_cart, _costs]:
 		if only and String(c.get_method()) not in only:
 			continue
 		await _fresh()
@@ -119,7 +123,6 @@ func patty(at: Vector3, grams := 110.0, high := 0.0, done := 0.0) -> Patty:
 
 func hot(h := 0.86) -> void:
 	b.frying().irons[b.plate.id].heat = h
-	(k.get_node("Manqal") as Manqal).add_coal(1.2, 1.0, -0.18)
 
 
 func on_plate(grams := 110.0, high := 0.0, done := 0.0) -> Patty:
@@ -180,7 +183,7 @@ func gaps(t: Tower) -> float:
 func _ball() -> void:
 	var basin := k.thing(Manqal.FIRST + Manqal.BASIN) as Basin
 	basin.fill_with(Manqal.first_mix().take(1200.0))
-	await stand(1.25, -2.05)
+	await stand(Places.stand("block").x, Places.stand("block").y)
 	var had := basin.mix.grams()
 	await look(func() -> Vector3: return basin.global_position + Vector3.UP * 0.05)
 	await click()
@@ -647,23 +650,50 @@ func b_lines() -> Dictionary:
 	return Plugs.lines("dishes").burger
 
 
-## on a new cart the manqal comes first, and the plate with it
+## travelers bring it to a new cart: it comes and goes as a whole, and leaves nothing behind
 func _new_cart() -> void:
 	var salted := patty(Vector3(-0.3, 1.2, -0.5))
 	b._mixed(salted, Mix.new({beef = 100.0, "~salt" = 1.2}, 1.0, 0.6))
 	check("salt from the basin is a taste, not a food", is_equal_approx(Morsels.at(k).of(salted).tastes.get("salt", 0.0), 1.2) and not Morsels.at(k).of(salted).mix.has("~salt"))
-	var m := b.manqal()
-	k.parts.erase(m)
-	k.remove_child(m)
-	await wait(0.2)
-	check("no manqal, no plate", k.thing(Burgers.FIRST) == null and k.thing(Burgers.FIRST + 1) == null)
-	check("a ball can still be made and nothing breaks", patty(Vector3(-0.3, 1.2, -0.5)) != null)
-	await wait(0.5)
-	k.add_child(m)
-	k.parts.append(m)
+	var there := Griddle.PLACE + Vector3.UP * Griddle.HIGH
+	check("travelers set it up where it stands", (Plugs.all().filter(func(p: RefCounted) -> bool: return p.get("title") == "Burger")[0].gift.stands as Vector3).distance_to(Griddle.PLACE) < 0.001)
+	k.drop_part("Burger")
 	await wait(0.3)
-	check("with the manqal it is there again", k.thing(Burgers.FIRST) != null and k.thing(Burgers.FIRST + 1) != null and m.covered & Burgers.UNDER == Burgers.UNDER, m.covered)
+	check("without it no plate, no iron and no fire", k.thing(Burgers.FIRST) == null and k.thing(Burgers.FIRST + 1) == null and Heat.at(k, there) < 0.05, Heat.at(k, there))
+	b = k.bring_part("Burger")
+	await wait(0.5)
+	check("and there it is again", k.thing(Burgers.FIRST) != null and k.thing(Burgers.FIRST + 1) != null and Heat.at(k, there) > 0.7, Heat.at(k, there))
 	check("and it fries", b.frying().pans.has(Burgers.FIRST))
+
+
+## the whole of it is moved to another place, with meat on it
+func _moved() -> void:
+	hot()
+	var p := patty(b.plate.global_position + Vector3(0.05, 0.03, 0.04), 110.0, 0.0095)
+	await wait(1.0)
+	var iron := k.thing(Burgers.FIRST + 1)
+	var was := b.griddle.global_transform
+	var inv := b.plate.global_transform.affine_inverse()
+	var lies := [inv * p.global_position, inv * iron.global_position]
+	var to := Transform3D(Basis(Vector3.UP, 0.9), Vector3(-0.30, Kitchen.TOP, 0.10))
+	for i in 20:                                              # pushed along, not in one go
+		b.stand_at(was.interpolate_with(to, (i + 1) / 20.0))
+		await get_tree().physics_frame
+	await wait(0.6)
+	inv = b.plate.global_transform.affine_inverse()
+	check("plate and iron came along", b.plate.global_position.distance_to(to.origin + Vector3.UP * Griddle.HIGH) < 0.004 and lies[1].distance_to(inv * iron.global_position) < 0.02, [b.plate.global_position, lies[1].distance_to(inv * iron.global_position)])
+	check("the meat still lies where it lay on it", b.lies(p).size() == 2 and lies[0].distance_to(inv * p.global_position) < 0.02, lies[0].distance_to(inv * p.global_position))
+	check("the heat came along too", Heat.at(k, b.plate.global_position) > 0.7 and Heat.at(k, was.origin + Vector3.UP * Griddle.HIGH) < 0.1, [Heat.at(k, b.plate.global_position), Heat.at(k, was.origin + Vector3.UP * Griddle.HIGH)])
+	var brown: float = b.frying().sears[p.id].brown[4] + b.frying().sears[p.id].brown[1]
+	await wait(4.0)
+	check("and it goes on frying", b.frying().sears[p.id].brown[4] + b.frying().sears[p.id].brown[1] > brown + 0.01, brown)
+	check("put down beside it, the plate finds its coals", k.seat_for(b.plate, to.origin + Vector3(0.12, 0, 0.1)).distance_to(b.griddle.seat_of("iron_plate").origin) < 0.001)
+	var over := iron.global_position + Vector3(0, 0.3, 0)
+	k.vanish(p)
+	b.stand_at(was)
+	iron.global_position = over
+	iron.home = b.griddle.seat_of("smasher")
+	await wait(0.8)
 
 
 ## what one frame costs on this machine, thousandths of a second. A weak phone needs six to ten times as long

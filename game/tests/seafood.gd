@@ -3,6 +3,10 @@ extends "res://tests/moving.gd"
 ## (the hands and the walking come from tests/moving.gd)
 
 
+func _enter_tree() -> void:
+	OnTable.before()                                         # these checks were written for the cart's table as it was
+
+
 func tests() -> Array[Callable]:
 	return [_opening, _in_the_ring, _fire, _forgotten, _brushing, _on_embers, _lemon, _onion, _eating, _threading, _grilling, _stripping, _from_afar, _by_finger, _late_friend, _starting_over]
 
@@ -306,11 +310,11 @@ func _grilling() -> void:
 	var m: Manqal = k.get_node("Manqal")
 	m.coals.settled()
 	for i in 3:
-		k.remove_item(Manqal.FIRST + Manqal.SKEWER + 2 + i)
+		k.remove_item(Manqal.iron(2 + i))
 	await wait(0.2)
 	var all := threaded(5)
 	var raw: float = (all[0] as Shrimp).curl()
-	m.lay(iron(), 3)
+	m.lay(iron(), 9)
 	await wait(0.4)
 	var th := sea().threads
 	var first: Threads.Bit = th.on[iron().id][0]

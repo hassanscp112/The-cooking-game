@@ -108,7 +108,7 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 7000 to 34999 | new things, 7000 for each of the four players |
 | 35000 | tea |
 | 35500 to 35999 | shawarma, and the wheels of the spit and the tower |
-| 36000 | kebab |
+| 36000 | kebab. The irons are 36001 to 36008 and 36020 to 36023, ask `Manqal.iron(i)` |
 | 36100 | the iron plate and the smashing iron |
 | 37000 to 37999 | frying pan: eggs from 37000, butter from 37200, turner 37997, falafel maker 37998, pan 37999 |
 | 38000 to 38799 | rice and dolma |
@@ -148,14 +148,14 @@ x runs from -1.72 to 1.72, z from -0.74 (your side) to 0.74 (the travelers' side
 | 0.26 to 0.33 | -0.56 to -0.49 | the falafel maker, standing on its cup |
 | 0.25 to 0.36 | -0.68 to -0.57 | the pot of clarified butter |
 | -0.06 to 0.12 | -0.7 to -0.5 | a bowl, in front of the pot |
-| 0.64 to 0.81 | -0.1 to 0.1 | the bowl of walnuts, behind the manqal, beside the jug |
+| 0.64 to 0.81 | -0.1 to 0.1 | the bowl of walnuts, beside the jug |
 | 0.75 to 1.35 | 0.3 to 0.5 | three more bowls |
-| 0.70 to 1.50 | -0.72 to -0.25 | the manqal, and over its left half the iron plate for burgers. The four big crates stand in the pantry |
+| 0.63 to 1.23 | -0.72 to -0.24 | the burgers' drum of coals with the iron plate, and at its right a ledge with the smashing iron (`burger/griddle.gd`) |
+| 1.23 to 1.45 | -0.72 to -0.24 | keep it free: here the burgers are piled up |
 | 1.55 to 1.66 | -0.14 to -0.02 | the clay jar with four narrow irons for shrimps and chunks |
 | 1.44 to 1.68 | 0.05 to 0.56 | the two big bowls for noodles |
 | 1.40 to 1.52 | -0.13 to -0.01 | the dish of spring onions, between the big bowls and the jar with the irons |
 | 1.32 to 1.41 | 0.00 to 0.42 | the long sticks for noodles, beside the big bowls |
-| 0.13 to 0.23 | -0.71 to -0.60 | the bowl of sumac, between the bowl and the clarified butter. Not at the end of the table: there the roof post hides it |
 | 0.36 to 0.44 | -0.70 to -0.63 | the long sticks for noodles, beside the ladle |
 | -1.06 to -0.88 | 0.50 to 0.68 | the jar for coins |
 | 1.26 at the start | -0.03 | the kitten. It has no place of its own: it sits wherever it is free, hides nothing and makes room, so don't plan round it |
@@ -168,7 +168,8 @@ You cook looking to +z (fire, travelers, road), so +x is at your left. Who belon
 
 | Where | What |
 |---|---|
-| the counter | board, pot, pan and manqal side by side, tea at your right end |
+| the counter | board, pot, pan and the burgers' plate side by side, tea at your right end |
+| before the cart, between counter and fire | the manqal on its own legs, for two or three cooks side by side. Its board for bread and sumac is at their right, next to the counter |
 | behind you | nothing. The ground between the counter and the stream stays empty, 2.4 m and more |
 | at your left, one bow from the stream to the road | mortar and cold food with its crates (`back_left`), the butcher's block (`block`) at the end of the table for flour and dough (`end_left`), the tannour, the oven, the split wood both of them and the camp fire burn |
 | at your right, the same way | rice and dolma with the clay stove at its outer end (`back_right`), the pantry (`end_right`) with buns and sausage beside it; towards the fire the big pot and the spit for whole animals and lying shawarma; behind them our horse |
@@ -208,7 +209,8 @@ The bodies are made by `../tools/stations/make.py`, the plain table for a spot w
     godot --headless --fixed-fps 60 res://tests/in_view.tscn -- check   # do your own arms stand before your eyes? Full hands over the counter, the end table and a bread that lies this way and that. `check all`: everything
     godot res://tests/fist.tscn -- OUT.png                   # the fist round every thickness, both hands
     godot --headless --fixed-fps 60 res://tests/kebab.tscn   # chopping, kneading, squeezing on, coals, turning, pieces, bread, a traveler who eats it. `-- _kneading _squashing` only some
-    tests/kebab_two.sh                                       # three players at one manqal, one comes late: all have the same meat, coals and bread at the end
+    tests/kebab_two.sh                                       # three players at one manqal, two side by side, one comes late: all have the same meat, coals and bread at the end
+    godot --headless --fixed-fps 60 res://tests/kebab_hands.tscn -- check   # the hands that roll a bread, and all that hands do at the manqal, from every side of it
     godot --headless --fixed-fps 60 res://tests/burger.tscn  # smashing, frying, melting, piles that sway and fall, buns, what travelers say
     tests/burger_two.sh                                      # three players: one smashes, one carries and shakes a pile, one comes late
     tests/day_two.sh                                         # two players have the same hour
