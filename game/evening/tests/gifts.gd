@@ -119,11 +119,21 @@ func _the_rest() -> void:
 	await wait(1.6)
 	check("a click pours for a moment, and never more than it costs", y.slots[0].paid == 5 and e.coins == 48, [y.slots[0].paid, e.coins])
 	check("it is paid", y.paid(0))
-	k.release(f.hand())
+	var j := e.purse.jar
+	await stand(-2.4, 6.9, Vector3(-3.2, 0.0, 7.3))          # down on the road, on purpose
+	await click()
 	await wait(1.0)
-	e.purse.jar._lost = e.purse.jar.stays() - 0.3               # a minute later
-	await wait(1.6)
-	check("the jar comes home by itself", e.purse.jar.global_position.distance_to(Evening.JAR) < 0.35, e.purse.jar.global_position)
+	check("a click puts the jar down at the road", j.holders.is_empty() and j.laid and j.global_position.y < 0.3 and not e.purse.by(Vector3(1, 1, 0.6)), [j.holders, j.laid, j.global_position])
+	check("it comes home by itself, where every coin gets to it", await until(func() -> bool: return j.global_position.distance_to(Evening.JAR) < 0.35, 6.0), j.global_position)
+	await wait(1.0)
+	check("and stands on the counter", j.global_position.y > Kitchen.TOP - 0.02 and j.global_basis.y.y > 0.95, [j.global_position, j.global_basis.y])
+	await jar_to_hand()
+	await stand(-0.6, 1.9, Vector3(-0.6, 0.0, 2.5))          # and beside the cart it may stay
+	await click()
+	await wait(Purse.ALONE + 1.5)
+	check("beside the cart it stays where it was put", j.holders.is_empty() and j.global_position.y < 0.3 and j.global_position.distance_to(Evening.JAR) > 0.6, [j.holders, j.global_position])
+	k.go_home(j)
+	await wait(0.8)
 
 
 func _the_rope() -> void:

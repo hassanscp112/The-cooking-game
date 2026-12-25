@@ -58,6 +58,8 @@ class Skin:
 
 
 def coat(a, sk, name, p, n, dark):
+    if hasattr(a, 'coat'):                                   # it has a skin of its own: a fish
+        return a.coat(sk, name, p, n, dark)
     c = sk(a, p, n, dark, *a.fat(name, p, n))
     tie = a.cord(name, p)
     if tie is not None:
@@ -192,7 +194,7 @@ def build(a, glb, mat, sk):
     plan = a.PLAN
     done = {'kind': a.name, 'parts': []}
     low, high = np.full(3, 1e9), np.full(3, -1e9)            # of all of it
-    sheets = BIRDS if 'breast' in fs else SHEETS
+    sheets = a.SHEETS or (BIRDS if 'breast' in fs else SHEETS)
     sheet = np.zeros((512, max(x + w for x, _, w in sheets.values()), 3))
     every = []                                               # (name, side, function in the body's space)
     for name, (f, two) in fs.items():
@@ -272,10 +274,13 @@ def build(a, glb, mat, sk):
             spine[:, 1] = spine[:, 1].mean()
             spine[:, 2] = spine[:, 2].max()
             spine[:, 0] = ndimage.gaussian_filter1d(spine[:, 0], 1.0, mode='nearest')
+        if 'most' in q:                                      # a tail that forks: its middle stays in the middle
+            spine[-3:, 1] = spine[-4, 1]
+            spine[:, 2] = np.minimum(spine[:, 2], q['most'])
         info = dict(thick=spine[:, 2].max() * 100 * q.get('wide', (1, 1))[0], long=spine[:, 2].max() * 100, ribs=a.RIBS, span=.93)
         if sheets is BIRDS:
             info['bird'] = True
-        inner = inside(name, sk, info)
+        inner = a.inside(name, sk, info) if a.inside else inside(name, sk, info)
         sheet[sy:sy + sw, sx:sx + sw] = skin
         sheet[sy + sw:sy + 2 * sw, sx:sx + sw // 2] = np.asarray(ndimage.zoom(inner, (sw / 256, sw / 512, 1), order=1))
         # where it browns
@@ -306,10 +311,31 @@ def build(a, glb, mat, sk):
             done['parts'].append(d)
             print('%-11s %4d triangles, %4d points, %5.0f cm3, %s to %s' % (me, len(t2), len(v2), vol * 1e6, (v2.min(0) * 100).round(1), (v2.max(0) * 100).round(1)))
     picture(os.path.join(OUT, a.name + '.png'), sheet)
+    if a.ALIVE:
+        alive(a, glb, mat, sk, low, high)
     done['lo'], done['hi'] = np.round(low / 100, 4).tolist(), np.round(high / 100, 4).tolist()
     with open(os.path.join(OUT, a.name + '.json'), 'w') as f:
         json.dump(done, f, separators=(',', ':'))
     print(a.name, 'weighs %.1f kg' % sum(p['volume'] * 1050 for p in done['parts']))
+
+
+def alive(a, glb, mat, sk, low, high):
+    """All of it once more in one skin, without joints, and with a picture of its own (NAME_whole.png): for an animal that is seen alive"""
+    tris, wide = a.ALIVE
+    v, t = closed(a.whole, low - .8, high + .8, .6, tris)
+    n = normals_of(a.whole, v)
+    m, idx, uv = unwrap(v, t, 4, wide)
+    P, N = v[m], n[m]
+    e = P[idx]
+    if np.einsum('ij,ij->i', e[:, 0], np.cross(e[:, 1], e[:, 2])).sum() < 0:
+        idx = idx[:, ::-1]
+
+    def paint(x):
+        return coat(a, sk, 'front', x['p'], x['n'] / np.maximum(np.linalg.norm(x['n'], axis=-1, keepdims=True), 1e-9), x['o'])
+    skin = bake((wide, wide), uv, idx, dict(p=P, n=N, o=occlusion(a.whole, P, N, a.SEAM)), paint)
+    glb.add(a.name.title() + '_whole', P / 100, N, uv, idx, mat)
+    picture(os.path.join(OUT, a.name + '_whole.png'), skin)
+    print('in one piece %d triangles, %d points' % (len(idx), len(P)))
 
 
 def net(P, N, t, spine, ends, ax, wide, world, others):

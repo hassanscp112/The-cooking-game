@@ -5,9 +5,9 @@
 cd "$(dirname "$0")/.."
 T=$(mktemp -d)
 play() { timeout 75 godot --headless --max-fps 60 res://tests/play.tscn -- "$T" "$1" > "$T/$2" 2>&1; }
-play "start; until 2; wait 1; go -0.4 -1.05; on bowl#1 .3; click; wait 1; go -0.4 -1.3; yaw 0; pitch -.9; wait .3; click; wait 1.2; how hosts bowl#1; wait 6; how taken bowl#1; wait 2; go -1.6 2.2; friend .3; wait 7.5; how onion onion; wait 7; wait 3; how end bowl#2 bowl#1 board onion; wait 5" a &
+play "start; until 2; wait 1; go 1.10 1.15; on bowl#1 .3; click; wait 1; go -0.4 -1.3; yaw 0; pitch -.9; wait .3; click; wait 1.2; how hosts bowl#1; go -1.4 -4.2; friend .3; wait 5.7; friend .3; how taken bowl#1; wait 5; go -1.6 2.2; friend .3; wait 5; how onion onion; wait 7; wait 3; how end bowl#2 bowl#1 board onion; wait 5" a &
 sleep 0.5
-play "wait 1; join 127.0.0.1; until 2; go 0.9 -1.05; wait 1; on bowl#2 .3; click; wait 1; go 0.9 -1.4; yaw 0; pitch -.9; wait .3; click; wait 1; how mine bowl#2; wait 3.5; how stays bowl#2 bowl#1; go -0.4 -1.3; on bowl#1 .3; click; wait 1; how took bowl#1; yaw .3; pitch -.2; hurl; wait 1.5; how threw bowl#1; go -.5 -1.05; on onion .3; click; wait 1; go 1.6 2.2; friend .4; hurl; wait 1.5; how onion onion; go .3 -1.05; on board .3 .17 .02 .0; click; wait 1.2; go .3 -1.6; yaw 0; pitch -.55; hurl .3; wait 2.5; how end bowl#2 bowl#1 board onion; wait 5" b &
+play "wait 1; join 127.0.0.1; until 2; go 1.15 -1.05; wait 1; on bowl#2 .3; click; wait 1; go 0.9 -1.4; yaw 0; pitch -.9; wait .3; click; wait 1; how mine bowl#2; wait 3.5; how stays bowl#2 bowl#1; go -0.4 -1.3; on bowl#1 .3; click; wait 1; how took bowl#1; friend .4; hurl; wait 1.5; how threw bowl#1; go -.64 1.15; on onion .3; click; wait 1; go 1.6 2.2; friend .4; hurl; wait 1.5; how onion onion; go .3 -1.05; on board .3 .17 .02 .0; click; wait 1.2; go .3 -1.6; yaw 0; pitch -.55; hurl .3; wait 2.5; how end bowl#2 bowl#1 board onion; wait 5" b &
 play "wait 16; join 127.0.0.1; until 3; wait 9; how end bowl#2 bowl#1 board onion" c &
 wait
 grep -hE "SCRIPT ERROR|rpc" "$T/a" "$T/b" "$T/c"

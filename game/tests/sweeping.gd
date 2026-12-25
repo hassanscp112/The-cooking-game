@@ -42,7 +42,7 @@ func _ready() -> void:
 
 
 func _all() -> Array:
-	return [_chop_sweep_tip, _click_does_it, _in_one_go, _empty_hand, _whole_board, _beef, _walking_off, _lay_down, _along_the_back, _by_finger, _squashed, _smaller, _thick_end, _click_on_heap]
+	return [_chop_sweep_tip, _click_does_it, _in_one_go, _empty_hand, _whole_board, _beef, _walking_off, _lay_down, _along_the_back, _by_finger, _squashed, _smaller, _thick_end, _click_on_heap, _lies_wrong]
 
 
 func wait(s: float) -> void:
@@ -535,3 +535,24 @@ func _click_on_heap() -> void:
 func _spread(all: Array) -> float:
 	var m: Vector3 = all.reduce(func(sum: Vector3, o: Food) -> Vector3: return sum + o.global_transform * o.heart(), Vector3.ZERO) / all.size()
 	return all.map(func(o: Food) -> float: return (o.global_transform * o.heart()).distance_to(m)).max()
+
+
+## A carrot lies there pointing at you, and slices of the food before beside it. Pressing and going to the side still cuts it all the way
+func _lies_wrong() -> void:
+	var s := await chop()
+	var on := Vector3(-0.40, Kitchen.TOP + 0.045, -0.47)
+	var p := k.make("carrot", k.new_id(), Transform3D(Basis(Vector3.UP, -0.10), on)) as Food
+	for i in 3:
+		var o: Food = s[i]
+		o.global_position = on + Vector3([0.055, 0.05, -0.055][i], 0.0, [0.0, 0.03, -0.01][i])
+		o.linear_velocity = Vector3.ZERO
+		o.reset_physics_interpolation()
+	await wait(0.6)
+	await look(p.global_transform * Vector3(0, 0.02, -0.07))
+	f.grip = true
+	await wait(0.8)
+	await swipe(-0.45, 2.0)
+	f.grip = false
+	await wait(0.5)
+	check("a carrot that points at you is turned and cut all along, slices beside it or not", slices(p.id).size() >= 4, slices(p.id).size())
+	check("and nothing jumped off the board", s.all(func(o: Food) -> bool: return is_instance_valid(o) and absf(o.global_position.y - on.y) < 0.06 and Vector2(o.global_position.x + 0.40, o.global_position.z + 0.49).length() < 0.30), s.map(func(o: Food) -> Vector3: return o.global_position.snappedf(0.01)))

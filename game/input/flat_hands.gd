@@ -659,7 +659,7 @@ func _see_vessel(held: Item, it: Item, p: Vector3) -> bool:
 		v = it if it.is_vessel() else cook.kitchen.vessel_at(p, held)
 	if v == null or v == held or v == hand().held or v == other().held:
 		return false
-	if Hollow.of(v) == null and (_pair() or (cook.kitchen.get_node("Liquids") as Liquids).pours(held)):      # nobody pours tea or soup over the bread
+	if Hollow.of(v) == null and (_pair() or not Frying.fries(held) and (cook.kitchen.get_node("Liquids") as Liquids).pours(held)):      # nobody pours tea or soup over the bread. A pan gives its food away
 		return false
 	var wide := v.round_part()
 	if held.card.get("covers", "") == v.kind or v.card.get("lid", "") == held.kind:      # a teapot goes onto its kettle, even full

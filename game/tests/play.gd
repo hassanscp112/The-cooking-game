@@ -17,8 +17,17 @@ var _frames := 0
 var _mark := "-"
 
 
+var _follow := ""
+var _follow_n := 0
+
+
 func _process(dt: float) -> void:
 	_report()
+	if _follow:
+		_follow_n += 1
+		var until := Time.get_ticks_msec() + 4000
+		while not FileAccess.file_exists("%s/f%08d.png" % [_follow, _follow_n]) and Time.get_ticks_msec() < until:
+			OS.delay_msec(3)
 	if _film:
 		get_viewport().get_texture().get_image().save_jpg(out.path_join("f%05d.jpg" % _frames), 0.92)
 		_frames += 1
@@ -42,6 +51,8 @@ func _ready() -> void:
 	main = Main.new()
 	main.name = "Main"
 	_prepare()
+	if OS.has_environment("OLD_TABLE"):                    # the counter as it was up to 0.11: for scripts that are about something else than places
+		OnTable.before()
 	get_tree().root.add_child.call_deferred(main)
 	await get_tree().create_timer(0.3).timeout
 	RenderingServer.render_loop_enabled = false            # only draw when a picture is taken
@@ -102,6 +113,8 @@ func _do(c: String) -> void:
 	match w[0]:
 		"start":
 			main.start()
+			if OS.has_environment("OLD_TABLE"):
+				OnTable.loose(main.kitchen)
 		"sum":                                              # one line per device, to compare tables
 			var t := ""
 			for it in main.kitchen.items:
@@ -212,6 +225,9 @@ func _do(c: String) -> void:
 			FileAccess.open(out.path_join("meet_%s_%d" % [w[1], multiplayer.get_unique_id()]), FileAccess.WRITE).close()
 			while Array(DirAccess.get_files_at(out)).filter(func(n: String) -> bool: return n.begins_with("meet_%s_" % w[1])).size() < int(w[2]):
 				await get_tree().create_timer(0.05).timeout
+		"follow":                                           # follow DIR: from now on as slow as the player whose --write-movie fills DIR (f.png), both with the same --fixed-fps. So friends move at the right speed in a film
+			_follow = w[1]
+			_follow_n = Array(DirAccess.get_files_at(_follow)).filter(func(n: String) -> bool: return n.begins_with("f0") and n.ends_with(".png")).size()
 		"cut":                                              # the network goes away, as when a phone sleeps
 			OS.delay_msec(int(float(w[1]) * 1000.0))
 		"touch":                                                # x z strength: rings on the water
