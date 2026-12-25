@@ -50,6 +50,7 @@ var _lean := Vector2.ZERO        # and how it leans
 var _turn := 0.0                 # seconds until the fish thinks of another way to go
 var _run := Vector3.ZERO
 var _tug := 0.0
+var _creak := 0.0
 var _hit := 0.0                  # seconds until the fish can slap somebody again
 var _down := Vector3.ZERO        # where the fish on the line goes down
 var _into: Item
@@ -280,7 +281,7 @@ func on_hook(i: int) -> void:
 	_goes_to = fish_at
 	line.long = line.at[0].distance_to(fish_at) - 0.3
 	fishing.touch(float_at, 1.0)
-	Sfx.play("splash", float_at, 0.8)
+	Sfx.play("dive", float_at, 0.55)
 	if held_by_me():
 		Sfx.buzz(40)
 
@@ -365,7 +366,7 @@ func _fight(dt: float, p: Vector3) -> void:
 		_run = out.rotated(Vector3.UP, randf_range(0.25, 1.25) * (1.0 if randf() < 0.5 else -1.0)) * randf_range(0.6, 1.0)
 		if fresh > 0.3:
 			fishing.touch(fish_at, 0.8)
-			Sfx.play("splash", fish_at, 0.35, randf_range(0.9, 1.2))
+			Sfx.play("swirl", fish_at, 0.6)
 	var strong := 0.15 + 0.85 * fresh
 	fish_v += (_run * PUSH[size] * strong - out * pull * (1.0 + 0.8 * help) * TOW[size] - fish_v * 2.6) * dt
 	var on := fish_at + fish_v * dt
@@ -422,7 +423,7 @@ func on_lift(c: Catch, v: Vector3) -> void:
 		_tumble(0.0)
 	helper = null
 	help = 0.0
-	Sfx.play("splash", fish_at, 1.0)
+	Sfx.play("dive", fish_at, 0.9)
 	fishing.touch(fish_at, 1.0)
 	_way = 0.0
 	pull = 0.0
@@ -605,7 +606,7 @@ func _watch(dt: float, p: Vector3) -> void:
 			if _turn <= 0.0 and fresh > 0.3:
 				_turn = randf_range(0.7, 1.7)
 				fishing.touch(fish_at, 0.8)
-				Sfx.play("splash", fish_at, 0.35, randf_range(0.9, 1.2))
+				Sfx.play("swirl", fish_at, 0.6)
 		UP:
 			_carry_fish(dt)
 
@@ -652,6 +653,10 @@ func bump(hard: float) -> void:
 
 
 func _show(dt: float) -> void:
+	_creak -= dt
+	if state == FISH and pull > 0.5 and _creak <= 0.0:       # the wood groans the harder it is bent
+		_creak = randf_range(0.9, 1.7)
+		Sfx.play("rod_creak", line.at[0].lerp(drawn().origin, 0.6), 0.25 + 0.7 * pull, 1.25 - 0.3 * pull)
 	line.show_it()
 	var last := FishLine.N - 1
 	var h := minf(dt, 0.033)

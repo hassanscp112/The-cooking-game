@@ -126,6 +126,32 @@ func _do(c: String) -> void:
 			print("JOB ", f.job)
 		"made":
 			print("MADE ", part.rods.map(func(r: FishingRod) -> String: return "%.2f%s" % [r.wound, "*" if r.own_made else ""]))
+		"roll":                                             # for a film (--write-movie --fixed-fps 30): from here on every picture is drawn, and never faster than the clock
+			RenderingServer.render_loop_enabled = true
+			main.hud.visible = w.size() < 2                    # roll clean: without the writing
+			var n := [0, Time.get_ticks_usec()]
+			print("ROLL frame %d" % Engine.get_process_frames())
+			get_tree().process_frame.connect(func() -> void:
+				n[0] += 1
+				var ahead: int = n[1] + n[0] * 33333 - Time.get_ticks_usec()
+				if ahead > 0:
+					OS.delay_usec(ahead)
+				elif ahead < -200000:
+					n[1] -= ahead)
+		"stroll":                                           # stroll X Z [PITCH]: walks there and looks where it goes
+			var me := main.kitchen.my_cook()
+			var to := Vector2(float(w[1]), float(w[2]))
+			var tilt := float(w[3]) if w.size() > 3 else -0.25
+			while me.place.distance_to(to) > 0.12:
+				var d := to - me.place
+				var dt := get_process_delta_time()
+				var off := wrapf(atan2(-d.x, -d.y) - me.yaw, -PI, PI)
+				if d.length() > 0.5:
+					me.yaw += clampf(off * 5.0, -2.6, 2.6) * dt
+				me.pitch = lerpf(me.pitch, tilt, 1.0 - exp(-3.0 * dt))
+				f.walk = Vector2(0, -1).rotated(-off) * clampf(d.length() * 1.2, 0.25, 0.62) * smoothstep(1.4, 0.4, absf(off))
+				await get_tree().process_frame
+			f.walk = Vector2.ZERO
 		"bare":                                             # as if hazel grew in this forest: only the first rod is there
 			for i in range(1, Fishing.RODS):
 				part.rods[i].make(-1.0)

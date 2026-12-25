@@ -38,6 +38,7 @@ func _ready() -> void:
 	if pond.is_empty():                                      # no pond yet in this forest
 		return
 	level = pond.level
+	_sounds()
 	_middle = Vector2(pond.middle[0], pond.middle[1])
 	var line := PackedVector2Array()
 	for p: Array in pond.outline:
@@ -61,6 +62,17 @@ func _ready() -> void:
 	var b := Bucket.new()                                    # one that belongs to the pond
 	b.setup("bucket", FIRST + 9, _beside(0.75, -1.25), kitchen)
 	kitchen.add_item(b)
+
+
+## its own recordings come along, see sound/SOURCES.md
+func _sounds() -> void:
+	const DIR := "res://fishing/sound/"
+	for file in ResourceLoader.list_directory(DIR):
+		if file.ends_with(".ogg"):
+			var what := file.get_basename().rsplit("_", true, 1)[0]
+			var s := load(DIR + file)
+			if not s in Sfx._kept.get_or_add(what, []):
+				Sfx._kept[what].append(s)
 
 
 ## where the jetty begins and ends, which way it goes, and what is to its right
@@ -314,6 +326,8 @@ func _step(what: String, a: Array) -> void:
 			if c:
 				c._burst = 0.7
 				c.life = minf(1.0, c.life + 0.05)
+				Sfx.play("flop", c.global_position, 1.3)
+				Sfx.play("slap", c.global_position, 0.6, 1.1)
 		"hold_on":
 			r.helper = kitchen.cooks.get(a[1])
 			if r.helper == null:
@@ -520,7 +534,7 @@ func swam_off(c: Catch) -> void:
 func _swam(c: Catch) -> void:
 	var p := c.global_position
 	touch(p, 1.0)
-	Sfx.play("splash", p, 0.9)
+	Sfx.play("dive", p, 0.8)
 	var size := Shoal.SIZES.find(c.kind)
 	kitchen.remove_item(c.id)
 	if not kitchen.host():

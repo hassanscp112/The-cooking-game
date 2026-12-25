@@ -49,7 +49,6 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 				var hard := clampf(absf(_fast) * 0.45, 1.6, 4.6) * clampf(0.7 + _fish.mass * 0.15, 0.7, 1.3)
 				c.kitchen.shove(o, Vector2(side.x, side.z) * hard)
 				_fish.fishing.tell("slap", [_fish.id])
-				Sfx.play("slap", o.head, 1.1, 1.1)
 				Sfx.buzz(35)
 	return Transform3D(Basis(Vector3.UP, -_shown * 0.7) * f._turned(p, true), p)
 

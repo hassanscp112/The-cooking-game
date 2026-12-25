@@ -231,6 +231,7 @@ func _slip() -> void:
 	kitchen.toss(h, out + Vector3.UP * 3.0, Vector3(randf_range(-6, 6), randf_range(-4, 4), randf_range(-6, 6)))
 	_burst = 0.8
 	Sfx.play("squish", global_position, 0.9, 1.4)
+	Sfx.play("flop", global_position, 0.6, 1.1)
 	Sfx.buzz(35)
 
 
@@ -253,7 +254,7 @@ func _loose(dt: float) -> void:
 			_burst = 0.9
 			linear_velocity = Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * 1.5 + Vector3.UP * 3.4
 			angular_velocity = Vector3(randf_range(-7, 7), 0, randf_range(-7, 7))
-			Sfx.play("splash" if kitchen.ask("wet", v) else "slap", p, 0.8)
+			Sfx.play("splash" if kitchen.ask("wet", v) else "flop", p, 0.8)
 			return
 	_ground += dt
 	_hop -= dt
@@ -274,7 +275,7 @@ func _loose(dt: float) -> void:
 	quiet = 0.0
 	linear_velocity = (way.rotated(Vector3.UP, randf_range(-0.5, 0.5)) * randf_range(0.7, 1.4) * far + Vector3.UP * randf_range(1.5, 2.5) * lerpf(0.5, 1.0, far)) * sqrt(maxf(life, 0.15))
 	angular_velocity = Vector3(randf_range(-7, 7), randf_range(-4, 4), randf_range(-7, 7)) * life
-	Sfx.play("slap", p, 0.35 * life, randf_range(1.2, 1.5))
+	Sfx.play("flop", p, (0.35 + 0.35 * minf(1.0, long)) * life, 1.25 - 0.45 * minf(1.0, long))
 
 
 ## head down in the bucket, so only a wagging tail looks out. The same for everybody, nobody has to tell
