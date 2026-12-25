@@ -95,8 +95,8 @@ Its model is made by `../tools/table/make.py`.
     CookingHands.exe -- practice 300                         # a finished build plays by itself for 300 seconds, then closes
     godot --headless --fixed-fps 60 res://tests/moving.tscn  # running, jumping, throwing, catching, shoving, also by finger
     godot --headless --fixed-fps 60 res://tests/pantry.tscn  # the crates, starting over, friends who come late
-    godot --headless --fixed-fps 60 res://tests/tables.tscn  # the tables beside the cart: putting down, walking round, cutting
     godot --headless --fixed-fps 60 res://tests/taste.tscn   # salt, tastes, cooking times, what a piece remembers, the summary of a dish
+    godot --headless --fixed-fps 60 res://tests/tables.tscn  # the tables beside the cart: putting down, walking round, cutting
     godot --headless --fixed-fps 60 res://tests/evening.tscn # five meals from plain water to a traveler's bowl and onto the slate
     tests/fun_two.sh                                         # two players throw to each other, shove and jump
     godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh

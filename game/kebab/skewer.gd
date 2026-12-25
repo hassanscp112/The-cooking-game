@@ -1,11 +1,16 @@
 class_name Skewer
 extends Item
-## A flat iron with a wooden grip. Zero is where the iron leaves the grip, the tip looks to -Z. What is on it: minced meat, see Meat.
+## The Iraqi sheesh: one long, wide, flat strip of iron. Zero is where the hand's end begins, the tip looks to -Z. What is on it: minced meat, see Meat.
 
 const LONG := 0.46               # the iron
-const FULL := 310.0              # grams of meat it holds
+const FULL := 360.0              # grams of meat it holds
 
 var meat := Meat.new()
+var owed := PackedFloat32Array() # fat that has run together but not dripped yet, for every cooking ring
+
+
+func _init() -> void:
+	owed.resize(Meat.CR)
 
 
 func _dress() -> void:

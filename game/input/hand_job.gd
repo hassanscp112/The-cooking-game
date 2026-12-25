@@ -28,10 +28,10 @@ func help() -> Item:
 	return null
 
 
-## Where the left hand is while this runs, if it does something of its own: {at = its place in the world, mood = one of Hand.MOODS, push = 0..1,
-## within = seconds until it is there}. Empty: it helps to hold still what help() says, or rests
-func left() -> Dictionary:
-	return {}
+## or where the job wants the left hand itself, in the world, for work that takes two: a place, or null. Its mood is the job's business then.
+## [place, seconds]: it is there after so many seconds, for a hand that must not lag behind
+func left(_dt: float) -> Variant:
+	return null
 
 
 func begin(_on: Item, _at: Vector3) -> void:
@@ -74,3 +74,8 @@ func end(_moved: float, _seconds: float) -> void:
 ## Asked after end(): true while it still finishes something by itself, for a second at most. Until then the hand stays at it
 func busy() -> bool:
 	return false
+
+
+## Asked when it is over: a click that meant "take this" gives it back here, and the empty hand takes it
+func grabs() -> Item:
+	return null
