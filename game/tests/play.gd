@@ -820,7 +820,7 @@ func _do(c: String) -> void:
 				pc.freeze = true
 				var b := Basis(Quaternion(n, Vector3.UP))
 				pc.global_transform = Transform3D(b, Vector3(float(w[6]), 1.035 - pc.lump.along(n).x + pc.mid.dot(n), float(w[7])))
-		"cube":                                             # cube NAME STEP X Z: cut all over into cubes of that size, laid out in rows there
+		"cube":                                             # cube NAME STEP X Z [N]: cut all over into cubes of that size, laid out in rows there. With N only so many, close together
 			var kn := main.kitchen.get_node("Cuts")
 			var bits: Array[Food] = [thing(w[1])]
 			for n: Vector3 in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
@@ -835,8 +835,11 @@ func _do(c: String) -> void:
 								cutted = true
 					if not cutted:
 						break
+			while w.size() > 5 and bits.size() > int(w[5]):
+				main.kitchen.vanish(bits.pop_back())
+			var apart := 0.045 if w.size() < 6 else float(w[2]) * 1.35
 			for i in bits.size():
-				var p := Vector2(float(w[3]) + (i % 5) * 0.045, float(w[4]) + int(i / 5.0) * 0.045)
+				var p := Vector2(float(w[3]) + (i % 5) * apart, float(w[4]) + int(i / 5.0) * apart)
 				var low := 0.0
 				for q in bits[i]._pts:
 					low = minf(low, q.y)
