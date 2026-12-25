@@ -26,7 +26,7 @@ func wave(v: Item, h: Hollow, f: Flow, full: float, dt: float) -> Array:
 	if f:
 		var there := f.spoon.x < 5.0
 		_lash[v.id] = lerpf(_lash.get(v.id, 0.0), Vector2(f.spoon.z, f.spoon.w).length() if there else 0.0, 1.0 - exp(-dt * 3.0))
-		stirred = maxf(smoothstep(STIR.x, STIR.y, absf(f.turn)), smoothstep(LASH.x, LASH.y, _lash[v.id]))
+		stirred = maxf(smoothstep(STIR.x, STIR.y, absf(f.turn) * sqrt(Surface.whirl_in(h.brim.x))), smoothstep(LASH.x, LASH.y, _lash[v.id]))
 	var spun := 0.0
 	var pace := 0.0
 	var c: Cook = v.holders[0].cook if v.holders else null

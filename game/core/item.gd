@@ -245,6 +245,8 @@ func _physics_process(dt: float) -> void:
 		var g := _goal
 		if _goal_age < 0.2:
 			g.origin += _goal_v * _goal_age
+		if holders.size() == 1:
+			g.origin += holders[0].cook.out_of_hood(g * holders[0].grip * Hand.PALM)
 		var d := g.origin.distance_to(global_position)
 		var t := 1.0 if d > 0.6 else 1.0 - exp(-20.0 * dt)
 		global_transform = Transform3D(Basis(global_basis.get_rotation_quaternion().slerp(g.basis.get_rotation_quaternion(), t)), global_position.lerp(g.origin, t))
@@ -274,7 +276,7 @@ func one_of_many() -> bool:
 
 ## stands there open, so that something can go in
 func is_vessel() -> bool:
-	return card.solid[0].has("wall") and global_basis.y.y > 0.8 and kind != "ladle"
+	return card.solid[0].has("wall") and global_basis.y.y > 0.8 and not card.has("dips")
 
 
 # ---------------------------------------------------------------- in the hand

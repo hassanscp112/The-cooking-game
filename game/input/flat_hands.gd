@@ -232,12 +232,13 @@ func frame(dt: float) -> void:
 				_go(CARRY)
 		STIR:
 			_do_stir(dt)
-			if up:
+			var wide := is_instance_valid(_vessel) and _vessel.round_part() > 0.45      # in the big pot nobody would find a small ladle again: there a click is one scoop
+			if up or wide and not now:
 				if _moved > 0.6:
 					done.stir = true
-				if _t < 0.22 and _moved < 0.03:              # just a click: leave it standing in there
+				if not wide and _t < 0.22 and _moved < 0.03:              # just a click: leave it standing in there
 					_leave_ladle()
-				else:
+				elif not wide or _t > 0.55:
 					_go(CARRY)
 		WORK:
 			var goal := _job.frame(dt, drag)
@@ -351,6 +352,11 @@ func _turn(dt: float) -> void:
 			c.lean_to = _after
 		else:
 			c.lean_low = 0.0
+	if c.sits.is_valid():                                     # a step or a jump, and you are out again
+		if (hop or walk.length() > 0.6) and c.gets_out.is_valid():
+			c.gets_out.call()
+		hop = false
+		return
 	if hop and not working():
 		c.stride.jump()
 	hop = false
@@ -368,7 +374,7 @@ func _keep_looking() -> void:
 	var g := -c.gaze().z
 	if by.length() < 0.00001 or g.y > -0.15:
 		return
-	var low: bool = not _hit.is_empty() and _hit.position.y < 0.5         # on your way down to the ground
+	var low: bool = not _hit.is_empty() and _hit.position.y - Clearing.high(Vector2(_hit.position.x, _hit.position.z)) < 0.5     # on your way down to the ground
 	var far: float = ((_hit.position.y if low else c.kitchen.top_at(c.place)) - (c.head.y - by.y)) / g.y
 	if far > 0.0 and far < 2.5:
 		var d := g * far - by
@@ -1376,10 +1382,11 @@ func _over_lip(v: Item, tip: float) -> Transform3D:
 	var axis := Vector3.UP.cross(to).normalized()
 	var b := Basis(axis, tip) * level
 	var first: Dictionary = it.card.solid[0]
-	var lip: float = first.wall[-1][0] if first.has("wall") else (it.card.tray as Vector3).x
+	var brim := Hollow.of(it).brim if Hollow.of(it) else Vector2(0.1, 0.1)
+	var lip: float = first.wall[-1][0] if first.has("wall") else brim.x
 	if it.card.has("tray"):
 		lip = absf(to.dot(level.x)) * it.card.tray.x + absf(to.dot(level.z)) * it.card.tray.z
-	var high: float = first.wall[-1][1] if first.has("wall") else it.card.tray.y
+	var high: float = first.wall[-1][1] if first.has("wall") else it.card.tray.y if it.card.has("tray") else brim.y
 	var there := v.global_position - to * v.round_part() * 0.35
 	there.y = cook.kitchen.rim_of(v) + 0.05
 	return Transform3D(b, there - b * (level.inverse() * to * lip + Vector3.UP * high))
@@ -1495,7 +1502,7 @@ func _left_hand(dt: float) -> void:
 		goal = over.global_transform * o.grip
 		o.mood = "reach"
 		o.near = hand().near
-	elif help and help.holders.is_empty():
+	elif help and help.holders.is_empty() and help.round_part() < 0.45:       # nobody can reach round the big pot
 		does = "help %d" % help.id
 		var inv := help.global_transform.affine_inverse()
 		var p := help.global_position
