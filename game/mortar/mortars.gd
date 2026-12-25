@@ -317,8 +317,7 @@ func _pour(s: Stock, to: Item, n: int, seed_: int) -> void:
 			g.low = on.at.y + g.size.y * 0.4
 			continue
 		crumbs.fly(g, from, _way(from, to, l[1]), bed(to) if bed(to) else to)
-	if _rng.randf() < 0.6:
-		Sfx.play("peas" if float(c.size.x) > 0.006 else "spice", l[0], 0.3)
+	_softly("peas" if float(c.size.x) > 0.006 else "spice", l[0], 0.17, 0.075)
 
 
 ## a cook's aim: what is poured over a vessel lands in it
@@ -435,17 +434,26 @@ func strike(v: Item, p: Vector2, force: float) -> void:
 		_hear_strike.rpc(v.id, p, force, seed_)
 
 
+var _again := {}                                             # sound -> when it may be heard again
+
+## many small things at once are one rustle, not a rattle of a hundred
+func _softly(what: String, at: Vector3, loud: float, pause: float) -> void:
+	if _now >= float(_again.get(what, 0.0)):
+		_again[what] = _now + pause * randf_range(0.8, 1.3)
+		Sfx.play(what, at, loud * randf_range(0.8, 1.1))
+
+
 func _strike(v: Item, p: Vector2, force: float, seed_: int) -> void:
 	var m := bed(v)
 	var heard := m.strike(p.x, p.y, force, seed_)
 	_runs_over(v, m, seed_)
 	_dirty(v, m, "stone_pestle", p, 0.14)
 	var at := v.global_transform * Vector3(p.x, 0.04, p.y)
-	Sfx.play("pestle", at, clampf(force * (0.14 + 0.56 * heard.stone), 0.0, 0.9), 1.06 - 0.14 * force)
+	Sfx.play("pestle", at, clampf(force * (0.12 + 0.38 * heard.stone), 0.0, 0.6), 1.06 - 0.14 * force)
 	if heard.crack > 0.0:
-		Sfx.play("pestle_crack", at, clampf(0.15 + heard.crack * 0.25, 0.0, 0.7), 1.0)
+		Sfx.play("pestle_crack", at, clampf(0.12 + heard.crack * 0.16, 0.0, 0.42), 1.0)
 	if heard.soft > 0.05:
-		Sfx.play("paste", at, clampf(0.15 + heard.soft * 0.45, 0.0, 0.65))
+		Sfx.play("paste", at, clampf(0.12 + heard.soft * 0.30, 0.0, 0.42))
 
 
 ## what sticks to the tool that was in there: to the nearest one, on every PC alike
@@ -573,9 +581,9 @@ func _sing(dt: float) -> void:
 		var at := v.global_position + Vector3.UP * 0.05
 		var thick := smoothstep(0.08, 0.35, m.wetness()) * clampf(m.volume() / 30.0, 0.0, 1.0)
 		if h[2] == RUB:
-			Sfx.hold("rub%d" % id, "pestle_rub", at, clampf(h[1] * 1.7, 0.0, 0.8) * (1.0 - 0.8 * thick))
+			Sfx.hold("rub%d" % id, "pestle_rub", at, clampf(h[1] * 1.3, 0.0, 0.55) * (1.0 - 0.8 * thick))
 		if thick > 0.05:
-			Sfx.hold("mash%d" % id, "pestle_mash", at, clampf(h[1] * 1.6, 0.0, 0.6) * thick)
+			Sfx.hold("mash%d" % id, "pestle_mash", at, clampf(h[1] * 1.4, 0.0, 0.5) * thick)
 
 
 var _in := {}                                                 # number of a vessel -> [frame, the food that lies in it]
@@ -614,8 +622,8 @@ func _toss(v: Item, m: Mash, from: Vector2, to: Vector2) -> void:
 		_dress(o, m, far)
 	if some:
 		m.among(to, Mash.SPOON * 1.8, _pile.bind(v))
-	if some and _rng.randf() < 0.25:
-		Sfx.play("toss", v.global_position, 0.3)
+	if some:
+		_softly("toss", v.global_position, 0.17, 0.16)
 
 
 ## how high the food stands here over the bottom of the vessel
@@ -623,9 +631,9 @@ func _pile(q: Vector2, v: Item) -> float:
 	var top := 0.0
 	var inv := v.global_transform.affine_inverse()
 	for o: Item in _loose(v):
-		if is_instance_valid(o) and not o.is_queued_for_deletion():
+		if is_instance_valid(o) and not o.is_queued_for_deletion() and o.linear_velocity.length_squared() < 0.06:      # not what is just flying up
 			var p := inv * o.global_position
-			if Vector2(p.x, p.z).distance_to(q) < o.wide() * 0.8:
+			if Vector2(p.x, p.z).distance_to(q) < o.wide() * 0.55:
 				top = maxf(top, p.y + (o.thin() * 0.5 if o is Food else 0.01))
 	return maxf(0.0, top - beds[v.id].floor_at(q.x, q.y))
 
@@ -853,6 +861,9 @@ func _tend(v: Item, m: Mash) -> void:
 				g.low = 0.0
 				g.still = 0
 	else:
+		for g in m.grains:                                   # the food it lay on has moved away: down with it
+			if g.low > 0.0 and g.low > _pile(Vector2(g.p.x, g.p.z), v) * 1.05 + 0.003:
+				g.low = 0.0
 		m.among(Vector2.ZERO, m.reach, _pile.bind(v), false)
 
 

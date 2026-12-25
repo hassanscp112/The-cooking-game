@@ -43,6 +43,7 @@ Together: one player chooses COOK. The others choose JOIN and pick that kitchen 
 - Things can come and go at any time: `Kitchen.make`, `Kitchen.vanish`. Never keep an Item, keep its number and ask `kitchen.thing(id)`. Scraps and whatever came out of a crate are gone when they lie on the ground, everything else hops home.
 - `core/cards.gd` one card per thing: weight, simple shape, where a hand can hold it.
 - `dough/` flour, dough, bread and noodles: `dough.gd` is dough that keeps its shape and its amount, `bakery.gd` its tools, `input/jobs/knead.gd` and `roll_out.gd` the hands.
+- `mortar/` crushing, spices, pastes, salads. `crush.gd` one line per thing that can be crushed; `crumbs.gd` every loose piece, drawn in one go; `mash.gd` what lies in a mortar, bowl or plate: its pieces, and a small height map of what is soft already, so that a pestle or a spoon really pushes it; `mortars.gd` the station: who hits what, the bowls that never run out, what friends are told (hits and circles, and now and then the whole truth by whoever worked last); `loads.gd` a pinch, a spoonful, powder on food; `coat.gd` what sticks to pestle and spoon; `served.gd` plates a traveler can eat from; `rows.gd` draws all its bowls and jugs in one go. Other parts ask `Mortars.mix_of(vessel)` and `take(vessel, grams)`. Its things have the numbers 300 to 325. New sounds: `../tools/sound/mortar.py`.
 - `core/net.gd` finding and joining: the same Wi-Fi and the internet at once. `core/doors.gd` makes one network of both, `core/far.gd` is Epic's service. `Net.code` is the code for friends far away, `Net.join(text)` takes a code, a Wi-Fi number or a kitchen from the list.
 - `look/` the picture, taken over from the Scrapshift look kit: 360 lines, ink lines, colour steps. `scan.gdshader` is for everything that never moves (the camp fire is worked out inside it), `world.gdshader` for what moves.
 - `day/` the clock, and who is heard in the forest (see Day and night below).
@@ -114,6 +115,9 @@ Its model is made by `../tools/table/make.py`.
     godot --headless --fixed-fps 60 res://tests/cutting.tscn # cuts, pieces, what they weigh
     godot --headless --fixed-fps 60 res://travelers/tests/run.tscn              # the travelers and how friends see a cook move: 267 checks. `-- _legs _faces` only these
     godot --headless --fixed-fps 60 res://travelers/tests/run.tscn -- _real_soup    # 10 more with the real soup, always alone
+    godot --headless --fixed-fps 60 res://tests/mortar.tscn  # crushing at 60, 30 and 18 pictures a second, pastes, sauces that split, salads, sprinkling; `-- _salad` only some
+    tests/mortar_two.sh                                      # three players at one mortar with two pestles, one comes late
+    godot res://tests/mortar_play.tscn -- OUT_DIR "start; stand; mortar chickpea 60; wait 1; pound 20; into stone_mortar; shot a"   # as play.tscn, with words for the mortar (top of its file)
     tests/cut_two.sh                                         # three players: cutting, sweeping, tipping, one comes late
     tests/far_two.sh                                         # three players, over a pretended bad internet and Wi-Fi at once
     tests/two.sh                                             # two players, then compares their tables

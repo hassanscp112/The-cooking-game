@@ -435,8 +435,11 @@ func _dirty_tools() -> void:
 	pour(thing(M), "oil", 6.0)
 	await wait(1.0)
 	await pound(26, 0.05)
-	var c := PestleCoat.of(thing("stone_pestle"))
 	await wait(0.6)
+	var c: PestleCoat                                        # nobody holds one here: it sticks to the pestle that lies nearest
+	for it in main.kitchen.items:
+		if it.kind == "stone_pestle" and (c == null or PestleCoat.of(it).amount > c.amount):
+			c = PestleCoat.of(it)
 	check("paste sticks to the pestle", c.amount > 0.4 and c.visible, c.amount)
 	c.rinse()
 	await wait(1.0)

@@ -684,7 +684,7 @@ func _roll(dt: float) -> void:
 				g.v.z *= -0.35
 		var t := minf(d / reach, 1.0) * 32.0
 		var i := int(t)
-		var m := _rise[i]
+		var m := _rise[i] if g.low == 0.0 else 0.0           # on top of the salad it stays where it is, it doesn't roll to the middle
 		var ny := 1.0 / sqrt(1.0 + m * m)
 		var c := clampi(roundi((p.x + reach) / cell), 0, N - 1) + clampi(roundi((p.z + reach) / cell), 0, N - 1) * N
 		var bed := h[c]
@@ -1293,6 +1293,8 @@ func among(at: Vector2, r: float, pile: Callable, again := true) -> void:
 		var q := Vector2(g.p.x, g.p.z)
 		if q.distance_to(at) < r and (again or g.low == 0.0):
 			g.low = float(pile.call(q)) * _rng.randf_range(0.25, 1.05)
+			if again:                                        # tossed: it goes everywhere
+				g.v += Vector3(_rng.randf_range(-0.5, 0.5), 0.25, _rng.randf_range(-0.5, 0.5))
 			g.still = 0
 			g.tired = 0.0
 
