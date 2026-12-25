@@ -278,7 +278,7 @@ func _run(dt: float) -> void:
 			var by := _v * dt
 			_y = minf(_y - by, _high.y + OVER)
 			_saw += absf(by)
-			if _y < _high.x - (0.055 if _cuts().bite() else 0.012):
+			if _y < _lowest() - (0.055 if _cuts().bite() else 0.012):
 				_state = BACK
 				_wait = 0.0
 				_pull = 0.0
@@ -294,6 +294,18 @@ func _run(dt: float) -> void:
 			if not _pressed and _wait > 0.35 or _y >= _high.y:
 				_state = READY
 				_wait = 0.0
+
+
+## How deep the stroke has to go. _find() goes by the corners of the skin, and a flat side between two of them can reach a hand further down:
+## the cut itself knows, as soon as the blade is in it
+func _lowest() -> float:
+	var y := _high.x
+	for l in _prey:
+		var s: Variant = _cuts().slits.get(l.id) if is_instance_valid(l) else null
+		if s:
+			for q: Vector3 in s.rim:
+				y = minf(y, (l.global_transform * (l.form * (q - l.mid))).dot(_up))
+	return y
 
 
 func _edge() -> Vector3:

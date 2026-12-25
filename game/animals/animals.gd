@@ -29,6 +29,9 @@ var _judge := 0.0
 var _gone: Array[float] = []                 # how long each place on the cart has been empty
 var _looks := 0.0
 var _drip := 0.0
+var _loud := 0.0
+var _ask := 0.0
+var _fries := 0.0                    # kilos that have a crust and are hot
 var _hands := -1.0                           # when the free hand has caught something
 var _bar := StaticBody3D.new()               # thicker than the bar, so that one can mean it with an animal in hand. Only a look can find it, and only then
 var care: LimbCare                           # what came off: none of it falls from the bench
@@ -403,6 +406,7 @@ func _process(dt: float) -> void:
 		for a in turning():                                     # who has to make room slides along the bar
 			a.seat_on.position.z = move_toward(a.seat_on.position.z, a.slide, dt * 0.9)
 		_roast(dt)
+		_sizzles(dt)
 	_looks -= dt
 	if _looks < 0.0:
 		_looks = 0.2
@@ -438,6 +442,21 @@ func _fold() -> void:
 	for a: Variant in all:
 		if is_instance_valid(a):
 			a.fold(not blade and a.seat_on == null and a.is_new())
+
+
+## what already has a crust sizzles, a whole sheep louder than a chicken
+func _sizzles(dt: float) -> void:
+	_ask -= dt
+	if _ask < 0.0:
+		_ask = 0.3
+		_fries = 0.0
+		for a in turning():
+			for l: Variant in a.limbs:
+				if is_instance_valid(l) and l.on_body == a:
+					_fries += l.crust.hot * smoothstep(0.02, 0.20, l.crust.brown_all()) * l.mass
+	_loud = lerpf(_loud, _fries, 1.0 - exp(-2.0 * dt))
+	if _loud > 0.03 and spit():
+		Sfx.hold("animal", "sizzle", spit().to_global(Vector3(0, spit().high, 0)), clampf(0.05 + 0.16 * sqrt(_loud), 0.0, 0.65))
 
 
 ## one part after the other

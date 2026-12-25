@@ -198,7 +198,7 @@ func _iron_top(pans: Node, c: Vector3) -> float:
 
 
 func _known(b: Flatbread, sum: Vector3, degrees: float) -> Dictionary:
-	var out := {done = sum.x if b.mix else maxf(sum.x, 1.0), brown = sum.y, black = sum.z, how = "iron", heat = degrees}
+	var out := {done = sum.x if b.mix else maxf(sum.x, 1.0), brown = sum.y, black = sum.z, how = b.baked_in, heat = degrees}
 	if b.mix:
 		out.mix = Dough.known(b.mix)
 	return out
@@ -220,19 +220,24 @@ func _hear_baked(id: int, turned: float, data: PackedByteArray) -> void:
 
 ## The host sees a flat dough on hot iron: from now on it is a bread, with its outline, its thickness and all that was kneaded into it
 func _dough_to_bread(d: Dough) -> void:
-	var rim := PackedByteArray()
-	var area := 0.0
-	for i in 72:
-		var l := clampf(d.edge_at(Vector2.from_angle(TAU * i / 72.0)), 0.012, 0.196)
-		rim.append(int(l / 0.20 * 255.0))
-		area += 0.5 * l * l * TAU / 72.0
-	var was := {rim = rim, thick = clampf(d.amount() / area * 1.08, 0.002, 0.018), grams = d.grams(), mix = d.mix.duplicate(), kneaded = d.kneaded, floury = clampf(d.floury + 0.15, 0.0, 1.0)}
+	var was := as_bread(d)
 	var at := d.global_transform.orthonormalized()
 	at.origin.y = d.floor_y() + was.thick + 0.0005
 	var id := kitchen.new_id()
 	if bakery._friends():
 		_say_bread.rpc(d.id, id, at, was)
 	_say_bread(d.id, id, at, was)
+
+
+## what a flat dough is as a bread, for Flatbread.becomes()
+static func as_bread(d: Dough) -> Dictionary:
+	var rim := PackedByteArray()
+	var area := 0.0
+	for i in 72:
+		var l := clampf(d.edge_at(Vector2.from_angle(TAU * i / 72.0)), 0.012, 0.196)
+		rim.append(int(l / 0.20 * 255.0))
+		area += 0.5 * l * l * TAU / 72.0
+	return {rim = rim, thick = clampf(d.amount() / area * 1.08, 0.002, 0.018), grams = d.grams(), mix = d.mix.duplicate(), kneaded = d.kneaded, floury = clampf(d.floury + 0.15, 0.0, 1.0)}
 
 
 @rpc("authority", "reliable", "call_remote", 4)
@@ -258,7 +263,7 @@ func _vapour(dt: float) -> void:
 		var wet: float = smoothstep(0.1, 0.8, h.heat) * (0.22 + 0.88 * h.wet)
 		if wet > 0.12:
 			white.append([at, 0.11, wet, 7])
-			Sfx.hold("bread %d" % id, "fry", at, 0.10 + 0.16 * wet)
+			Sfx.hold("bread %d" % id, "sizzle", at, 0.08 + 0.14 * wet)
 		var smokes := smoothstep(0.80, 1.15, float(h.dark))
 		if smokes > 0.03:
 			blue.append([at, 0.09, smokes, 7])
@@ -315,7 +320,7 @@ func eats(it: Item) -> Dictionary:
 		m.done = maxf(m.done, 1.0)
 		m.brown = maxf(m.brown, 0.3)
 	var bites := [m]
-	var is_ := ["wrap" if b.shut() else "bread", "iron"]
+	var is_ := ["wrap" if b.shut() else "bread", b.baked_in]
 	for e in b.filling:
 		bites.append_array(e.get("bites", []))
 		is_ = e.get("dish", is_)                             # a filling may say what the bread becomes with it: [what, how], see cooking/dish.gd

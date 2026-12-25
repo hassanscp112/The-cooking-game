@@ -496,7 +496,10 @@ func _pan(pan: Item, dt: float, beat: float, hot: Array, smoky: Array) -> void:
 	var t := iron_.t
 	var soups := kitchen.get_node_or_null("Liquids") as Liquids
 	iron_.brew = soups.brews.get(pan.id) if soups else null
-	iron_.warm(Heat.at(kitchen, pan.global_position + Vector3.UP * 0.004, -pan.global_basis.y), dt)
+	iron_.above = 0.0
+	for p in kitchen.who("from_above"):
+		iron_.above = maxf(iron_.above, p.from_above(pan.global_position))
+	iron_.warm(maxf(Heat.at(kitchen, pan.global_position + Vector3.UP * 0.004, -pan.global_basis.y), iron_.above), dt)      # in an oven its rim gets as hot as its bottom
 	if iron_.brew:
 		iron_.brew.heat = iron_.degrees() if iron_.water() < 2.0 else minf(iron_.degrees(), 100.0)
 		if tossing.has(pan.id) or t.awake and pan.holders and pan.drawn().basis.y.y > 0.93:      # a toss keeps the oil in the pan

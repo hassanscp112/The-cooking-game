@@ -36,7 +36,13 @@ class Burning:
 var title := "camp"
 var small := false
 var wide := 1.0                              # only a small one: so much broader and deeper
+var well := 0.0                              # it burns at the bottom of something so deep, metres: whoever looks in there means it
+var housed := false                          # it burns inside something that says itself how hot it is there, like an oven: its heat doesn't go through the walls
+var means := Callable()                      # means.call(place): whoever points there means this fire too
+var mouth := Vector3.ZERO                    # wood flies in through here, in its own space
+var air := 1.0                               # 0..1: behind a shut door the flames sink and the wood hardly burns. The embers go on glowing
 var number := 0
+var lick := Vector3.ZERO                      # a small one: so much nearer to whoever looks in the flames come up, or the arch of an oven hides them
 var flame := 1.0
 var embers := 1.0
 var wood: Array[Burning] = []
@@ -161,7 +167,7 @@ func burn(dt: float) -> void:
 		busy += 1
 		var catch := (2.5 + 9.0 * clampf(b.secs / LONG, 0.1, 1.6)) * (1.0 if embers + flame > 0.7 else 1.5)
 		b.lit = minf(1.0, b.lit + dt / catch)
-		b.burnt = minf(1.0, b.burnt + dt / b.secs * lerpf(0.4, 1.0, b.lit))
+		b.burnt = minf(1.0, b.burnt + dt / b.secs * lerpf(0.4, 1.0, b.lit) * lerpf(0.2, 1.0, air))
 		var now := b.lit * b.lit * (1.0 - smoothstep(0.72, 1.0, b.burnt) * 0.85)
 		sum += b.bright * now
 		red += b.leaves / b.secs * smoothstep(0.05, 0.5, b.burnt) * 1.35
@@ -169,7 +175,7 @@ func burn(dt: float) -> void:
 		if b.fall >= 1.0:
 			wood.erase(b)
 	embers = clampf(embers + (red - (embers - LOW) / STAY) * dt, LOW, 1.0)
-	flame = move_toward(flame, clampf(sum, LOW, 1.0), dt * 0.12)
+	flame = move_toward(flame, clampf(sum, LOW, 1.0) * lerpf(0.25, 1.0, air), dt * 0.12)
 
 
 ## for friends: what really burns here
@@ -414,7 +420,9 @@ func _set_flames() -> void:
 	var mm := _flames.multimesh
 	var f := _shown.x
 	var size := Vector3(0.42 * wide, 0.42 * pow(wide, 0.6), 1.0) if small else Vector3.ONE        # broader, but not as much higher: it licks along what stands over it
-	mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3(lerpf(0.46, 0.84, f), lerpf(0.20, 0.52, f), 1.0) * size), Vector3(0, 0.04, -0.05 if small else 0.0)))
+	if lick != Vector3.ZERO:                                  # the draught pulls them along under the dome
+		size *= Vector3(1.0 + 0.7 * f, 1.0 + 0.25 * f, 1.0)
+	mm.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3(lerpf(0.46, 0.84, f), lerpf(0.20, 0.52, f), 1.0) * size), Vector3(0, 0.04, -0.05 if small else 0.0) + lick * Vector3(1.0 + f, 1.0, 1.0)))
 	mm.set_instance_custom_data(0, Color(clampf(0.25 + f, 0, 1), 0.13, 0, 0))
 	for k in 5:                                               # one on each place where wood burns, licking up its sides
 		var hot := 0.0
@@ -427,7 +435,7 @@ func _set_flames() -> void:
 			if small and b.slot == k or not small and Vector2(p.x, p.z).normalized().dot(Vector2(cos(a), sin(a))) > 0.80:
 				hot = maxf(hot, b.lit * (1.0 - smoothstep(0.75, 1.0, b.burnt)) * clampf(b.bright / 0.21, 0.6, 1.35))
 				if small:
-					mid = Vector3(p.x, p.y, p.z - 0.05)
+					mid = Vector3(p.x, p.y, p.z - 0.05) + lick * 0.8
 		_card[k + 1] = lerpf(_card[k + 1], hot, 0.10)
 		hot = _card[k + 1]
 		var across := lerpf(0.10, 0.60, minf(hot, 1.0))

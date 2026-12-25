@@ -248,7 +248,7 @@ func oven() -> Oven:
 
 
 func hot_oven() -> void:
-	oven().burns = 0.9
+	oven().hearth.start()
 	oven().hot = 0.9
 
 

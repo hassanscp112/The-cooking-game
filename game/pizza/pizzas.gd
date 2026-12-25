@@ -250,6 +250,8 @@ func _physics_process(dt: float) -> void:
 			var o: Item = p.laid[piece][0] if is_instance_valid(p.laid[piece][0]) else null
 			if o == null or o.holders or o.inside != p.dough:       # somebody took it off again
 				p.lift(piece)
+		if p.warm > 0.12 and p.melt[0] > 0.1:                    # the cheese bubbles, in the oven and a while after
+			Sfx.hold("pizza %d" % id, "fish_fry", p.dough.global_position, 0.45 * p.melt[0] * smoothstep(0.12, 0.7, p.warm))
 	_bake += dt
 	if _bake > 0.2:
 		_heat(_bake)

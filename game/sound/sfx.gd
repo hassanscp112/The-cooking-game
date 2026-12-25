@@ -77,6 +77,10 @@ func play(what: String, at: Vector3, loud := 1.0, pitch := 1.0) -> void:
 	if n == _last.get(what, -1):
 		n = (n + 1) % takes.size()
 	_last[what] = n
+	for i in _players.size():                                # one that is silent by now, before the oldest is cut short
+		if not _players[(_next + i) % _players.size()].playing:
+			_next = (_next + i) % _players.size()
+			break
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
 	p.stream = takes[n]

@@ -355,6 +355,11 @@ func _turn(dt: float) -> void:
 			c.lean_to = _after
 		else:
 			c.lean_low = 0.0
+		_peek = _look_in() if c.lean_to == Vector3.INF and _after == Vector3.INF else {}
+		if _peek:
+			c.lean_near = _peek.near
+			c.lean_low = _peek.low
+			c.lean_to = _peek.at
 	if c.sits.is_valid():                                     # a step or a jump, and you are out again
 		if (hop or walk.length() > 0.6) and c.gets_out.is_valid():
 			c.gets_out.call()
@@ -368,6 +373,21 @@ func _turn(dt: float) -> void:
 	c.stride.frame(c, walk if not working() and c._sits <= 0.0 else Vector2.ZERO, sprint, dt)
 
 
+## Something with a mouth or a door that you look into while you stand still, such as the oven: you go down on your knees a little, or you would
+## only see its floor. A part says so with peeks(cook, hit, already) -> {at, near, low}, or {} if you don't look into it
+func _look_in() -> Dictionary:
+	if not state in [FREE, CARRY] or by_finger and grip or _hit.is_empty() or _peek.is_empty() and walk != Vector2.ZERO:
+		return {}
+	for part: Node in cook.kitchen.who("peeks"):
+		var w: Dictionary = part.peeks(cook, _hit, not _peek.is_empty())
+		if w:
+			return w
+	return {}
+
+
+var _peek := {}
+
+
 ## The head is still bending down or straightening up while you only aim: what you look at stays in the middle.
 ## Without this the point runs away over the table after every short click, and the next click hits something else
 func _keep_looking() -> void:
@@ -375,7 +395,13 @@ func _keep_looking() -> void:
 	var by: Vector3 = c._bend - _bend_was
 	_bend_was = c._bend
 	var g := -c.gaze().z
-	if by.length() < 0.00001 or g.y > -0.15:
+	if by.length() < 0.00001 or g.y > -0.15 and _peek.is_empty():
+		return
+	if _peek and not _hit.is_empty() and not by_finger:       # in there it is no table, but we know the very place
+		var e: Vector3 = _hit.position - (c.head - by)
+		var turned: Vector3 = _hit.position - c.head
+		c.yaw += wrapf(atan2(-turned.x, -turned.z) - atan2(-e.x, -e.z), -PI, PI)
+		c.pitch += atan2(turned.y, Vector2(turned.x, turned.z).length()) - atan2(e.y, Vector2(e.x, e.z).length())
 		return
 	var low: bool = not _hit.is_empty() and _hit.position.y - Clearing.high(Vector2(_hit.position.x, _hit.position.z)) < 0.5     # on your way down to the ground
 	var far: float = ((_hit.position.y if low else c.kitchen.top_at(c.place)) - (c.head.y - by.y)) / g.y

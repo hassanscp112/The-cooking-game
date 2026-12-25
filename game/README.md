@@ -113,7 +113,6 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 38800 to 38899 | seafood (the narrow irons from 38830) |
 | 38900 to 38919 | noodles: the long sticks, the big bowls, the spring onions |
 | 39000 to 39012 | dough (sticks for bread from 39010) |
-| 39000 | dough |
 | 39280 to 39289 | the roast on its cord |
 | 39300 to 39399 | whole animals and their parts |
 | 39500 to 39599 | axe, rake, both saws, the baskets, the wheelbarrow |
@@ -121,7 +120,8 @@ Every thing has a number, the same for everybody. What stands there from the sta
 | 39700 to 39799 | cruets, bowls, jars and sacks of the pantry |
 | 39801, 39802 | the big pot and its ladle |
 | 39810, 39811 | crock and ladle of the pizza shelf |
-| 39850 | the oven's peel |
+| 39850, 39851 | the oven's peel and its door |
+| 39855, 39856 | the tannour's cushion and hook |
 | 40000 and up | what never runs out in its crate |
 
 ### Who stands where on the counter

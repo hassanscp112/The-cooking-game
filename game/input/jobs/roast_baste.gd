@@ -118,7 +118,7 @@ func frame(dt: float, drag: Vector2) -> Transform3D:
 					_hiss -= go
 					if _hiss <= 0.0:
 						_hiss = 0.09
-						Sfx.play("brush" if it.ml > 0.2 else "cloth", on, 0.35, 1.0)
+						Sfx.play("fish_brush", on, 0.35 if it.ml > 0.2 else 0.18, randf_range(0.92, 1.12))
 			else:
 				_was = s
 	_lean = _lean.lerp(Vector3(0, -drag.y, 0) * MOUSE / maxf(dt, 0.001) + _side() * drag.x * MOUSE / maxf(dt, 0.001), 1.0 - exp(-12.0 * dt)).limit_length(0.6)

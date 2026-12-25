@@ -760,6 +760,52 @@ func roll(a: Vector2, b: Vector2, low: float, m: Vector2, r: float) -> bool:
 	return true
 
 
+## The baker's cushion is pressed on it, a little further with every call: whatever stands higher than `low` makes room for itself outwards, the same
+## amount of dough all the way round. `k`: so much of the way there, 0 to 1
+func flatten(low: float, k: float) -> void:
+	new = false
+	if bend:
+		_lay_flat()
+	presses += 1
+	_touched = Engine.get_physics_frames()
+	_spring = 0.0
+	_press_plies()
+	low = maxf(low, SHEET)
+	var a := _areas()
+	var c := Vector2(x[0], z[0])
+	var first := pow(maxf(1.0, h[0] / low), k)
+	var most := 0.0
+	var mean := 0.0
+	for s in SPOKES:
+		mean += c.distance_to(Vector2(x[_id(RINGS, s)], z[_id(RINGS, s)])) / SPOKES
+	for s in SPOKES:
+		var rounder := pow(clampf(mean / maxf(c.distance_to(Vector2(x[_id(RINGS, s)], z[_id(RINGS, s)])), 0.01), 0.5, 2.0), k * 0.6)      # going round makes it round
+		var was := a[0] / SPOKES
+		var now := was * first
+		for r in range(1, RINGS + 1):
+			var i := _id(r, s)
+			var g := pow(maxf(1.0, h[i] / low), k)
+			var f := sqrt((now + a[i] * g * 0.5) / (was + a[i] * 0.5)) * rounder
+			was += a[i]
+			now += a[i] * g
+			most = maxf(most, f)
+			x[i] = c.x + (x[i] - c.x) * f
+			z[i] = c.y + (z[i] - c.y) * f
+	_worn += 0.03
+	tense = minf(1.0, tense + 0.02)
+	if puff > 0.01:
+		_swell(puff * 0.8)
+	_hear += (most - 1.0) * 0.5
+	if _hear > 0.045:
+		_hear = 0.0
+		Sfx.play("knead", global_position, clampf((most - 1.0) * 5.0, 0.25, 0.6), 1.1)
+	_stay_on_table()
+	_level(0.10)
+	_even(0.05)
+	_dirty = true
+	_calm = 40
+
+
 # ------------------------------------------------------------ a folded sheet
 
 const LEAF := 0.0095             # metres: a dough no higher than this is a sheet, and keeps its layers when it is folded

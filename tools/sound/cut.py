@@ -116,6 +116,17 @@ PART = {
         LOOPS={
             'sizzle': ('frying/197997', 11.0, -30, {'low': 220, 'from': 24.0}),          # lamb
         }),
+    'oven': dict(
+        PLACES={                                                 # clay slides over wood: the peel on the floor of the oven
+            'peel_slide': ('clay_set-down/264757', [(24.95, 25.72), (26.02, 26.80), (28.78, 29.42), (35.50, 36.36)], -30, dict(low=190, start=.06, notch=[478, 1358])),
+            # a loaf fresh out of the oven: its crust cracks as it cools
+            'crust_tick': ('bread/347384', [(4.408, 4.469), (16.277, 16.338), (18.300, 18.361), (8.842, 8.903), (5.202, 5.263), (7.848, 7.909), (16.141, 16.202), (5.382, 5.443)], -34, dict(low=700, start=.002)),
+            'door_thud': ('wood_set-down-knock/449955', [(.015, .47)], -21, dict(start=.004)),
+        },
+        LOOPS={
+            'oven_fire': ('fire_embers/532191', 11.0, -31, {'low': 70, 'to': 22.0}),              # a fire in a stove
+            'rake_clay': ('pot_scrape/341280', 2.6, -33, {'low': 220, 'high': 3800, 'from': 5.9, 'to': 9.6}),
+        }),
     'cutting': dict(
         PLACES={
             'garlic': ('paper/164806', [(2.405, 2.74), (4.155, 4.42), (5.78, 6.08), (12.555, 12.88)], -25, dict(low=160, start=.002)),
@@ -148,6 +159,8 @@ def filt(x, e):
     x = sosfiltfilt(butter(2, e.get('low', 55), 'high', fs=SR, output='sos'), x)
     if 'high' in e:
         x = sosfiltfilt(butter(2, e['high'], 'low', fs=SR, output='sos'), x)
+    for f in e.get('notch', []):                               # a jar that hums while it slides, without its hum
+        x = sosfiltfilt(butter(2, [f / 1.12, f * 1.12], 'bandstop', fs=SR, output='sos'), x)
     return x
 
 

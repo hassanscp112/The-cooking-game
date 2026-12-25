@@ -255,7 +255,7 @@ func near() -> float:
 
 
 func low() -> float:
-	return 0.26 if _in_oven else 0.0
+	return Oven.LOOK if _in_oven else 0.0
 
 
 ## which way the handle points, seen from the blade
@@ -343,9 +343,9 @@ func _hold(p: Peel, t: Transform3D) -> Transform3D:
 
 
 func _hiss(at: Vector3, loud: float) -> void:
-	if _t - _heard > 0.22 or _t < _heard:
+	if _t - _heard > 0.42 or _t < _heard:
 		_heard = _t
-		Sfx.play("slide", at, loud, randf_range(0.8, 0.95))
+		Sfx.play("peel_slide", at, loud * 1.7, randf_range(0.9, 1.1))
 
 
 func _under(p: Peel, dt: float, drag: Vector2) -> Transform3D:
@@ -421,7 +421,7 @@ func _leave(p: Peel, dt: float, drag: Vector2) -> Transform3D:
 					var by := it.global_position - p.blade()
 					lies = Transform3D(_flat_way(p.blade()) * it.seat.basis, _to + Vector3(by.x, (it.global_position.y - it.low() if it is Food else 0.0) + 0.001, by.z))
 				_oven().let_off(p, it, lies, _in_oven)
-			Sfx.play("slide", _to, 0.5, 1.15)
+			Sfx.play("peel_slide", _to, 0.9, 1.4)
 			Sfx.buzz(20)
 		return _hold(p, Peel.posed(blade, _way(blade), 0.03))
 	# the jerk: all of it comes back at once
