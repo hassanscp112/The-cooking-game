@@ -134,6 +134,10 @@ func water() -> float:
 	return _sum(w) + _sum(p)
 
 
+func grams() -> float:
+	return flour() + water()
+
+
 func empty() -> bool:
 	return flour() + water() < 2.0
 
@@ -174,7 +178,7 @@ func _rise(i: int) -> void:
 
 
 ## something falls in there: {flour = grams, water = millilitres, "~salt" = grams ...}, spread this far
-func put(what: Dictionary, x: float, z: float, wide := 0.03) -> void:
+func put(what: Dictionary, x: float, z: float, wide := 0.03, worked := 0.0) -> void:
 	var at := Vector2(x, z).limit_length(REACH - wide * 0.7)
 	var close := PackedInt32Array()
 	var each := PackedFloat32Array()
@@ -192,7 +196,7 @@ func put(what: Dictionary, x: float, z: float, wide := 0.03) -> void:
 			for q in close.size():
 				var i := close[q]
 				if kind == "flour":                          # what is new is untouched
-					k[i] *= (f[i] + w[i]) / maxf(f[i] + w[i] + much * each[q] / all, 1e-6)
+					k[i] = lerpf(worked, k[i], (f[i] + w[i]) / maxf(f[i] + w[i] + much * each[q] / all, 1e-6))
 					f[i] += much * each[q] / all
 				else:
 					p[i] += much * each[q] / all

@@ -16,6 +16,11 @@ uniform float wet = 0.0;                // 1 it shines and runs
 uniform float dry = 0.0;                // 1 it cracks, at the edge first
 uniform float puff = 0.0;               // 1 full of air
 
+uniform vec4 speck_0 = vec4(0.0);       // what else is kneaded into it: colour, how much
+uniform vec4 speck_1 = vec4(0.0);
+uniform float coarse_0 = 46.0;          // and how many there could be side by side
+uniform float coarse_1 = 46.0;
+
 uniform float swap = 0.0;               // how far its picture, laid on anew, has taken over
 
 uniform float low = 0.0;                // it has just come out of the crumbs in the trough: it rises through them
@@ -28,7 +33,7 @@ varying vec2 lies;
 void vertex() {
 	anew = CUSTOM0.xy;
 	lies = VERTEX.xz;
-	VERTEX.y *= 1.0 - 0.25 * low;
+	VERTEX.y -= VERTEX.y * 0.25 * min(low, 1.0) + 0.018 * max(low - 1.0, 0.0);
 	if (line.w > 1.0) {                       // it gives way beside the blade
 		float s = (dot(VERTEX.xz, line.xy) - line.z) / 0.011;
 		VERTEX.y *= 1.0 - 0.75 * (line.w - 1.0) * exp(-s * s);
@@ -45,6 +50,24 @@ vec4 skin(vec2 a, vec2 b) {
 	return p;
 }
 
+// single bits of something, some 5 mm apart: 1 on one of them
+float bits(vec2 at, float many, float seed, float fine) {
+	vec2 g = at * fine + seed;
+	vec2 c = floor(g);
+	vec3 r = fract(sin(vec3(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)), dot(c, vec2(419.2, 371.9))) + seed) * 43758.5453);
+	vec2 d = fract(g) - 0.28 - 0.44 * r.xy;
+	d = vec2(d.x * cos(r.z * 6.0) - d.y * sin(r.z * 6.0), d.x * sin(r.z * 6.0) + d.y * cos(r.z * 6.0)) * vec2(1.0, 1.7);
+	return step(fract(r.z * 7.3), many) * smoothstep(0.26, 0.17, length(d));
+}
+
+vec3 specked(vec3 c, vec2 a, vec2 b, vec4 s, float seed, float fine) {
+	float on = bits(a, s.a, seed, fine);
+	if (swap > 0.0) {
+		on = mix(on, bits(b, s.a, seed, fine), swap);
+	}
+	return mix(c, s.rgb * 0.85, on * 0.9);
+}
+
 void fragment() {
 	vec4 p = skin(UV, anew);
 	float rough = (1.0 - kneaded) * (1.0 - 0.7 * puff) * (1.0 - 0.6 * wet);
@@ -58,6 +81,17 @@ void fragment() {
 	vec3 c = dough_skin(p, kneaded, flour, smoothstep(0.0, 0.6, NORMAL.y));
 	c = mix(c, c * vec3(0.72, 0.60, 0.48), smoothstep(0.05, 0.9, m) * 0.75);
 	c *= mix(0.86, 1.0, COLOR.r);             // a thin sheet lets the wood show through
+	if (speck_0.a > 0.0) {
+		c = specked(c, UV, anew, speck_0, 0.0, coarse_0);
+	}
+	if (speck_1.a > 0.0) {
+		c = specked(c, UV, anew, speck_1, 17.3, coarse_1);
+	}
+	if (puff > 0.02) {                        // blisters, and small holes where some have burst
+		float b = skin(UV * 1.9 + 0.31, anew * 1.9 + 0.31).a;
+		c = mix(c, c * 1.10, puff * 0.6);
+		c *= 1.0 - 0.42 * puff * smoothstep(0.66, 0.84, b) + 0.10 * puff * smoothstep(0.45, 0.62, b);
+	}
 	float split = dry * smoothstep(0.55, 1.0, COLOR.a) * smoothstep(0.50, 0.30, texture(paint, UV * 1.7).a);
 	c *= 1.0 - 0.60 * split;
 	c *= 1.0 - 0.16 * wet;

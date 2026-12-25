@@ -4,7 +4,7 @@ extends Node
 ## Fingers: phone (show the buttons), touch K X Y, slide K X Y S, lift_finger K
 ## Commands: start, title, wait S, on NAME [S] [x y z] (look at a thing), to X Y Z [S] (look at a place), down, up, click,
 ##           drag X Y S (movement while a job runs), circle TURNS S, yaw A, pitch A, walk X Y S, sprint 0/1, hop, friend [S], where WORD, go X Z (stand there),
-##           give THING WHAT GRAMS [X Z], shot NAME, cam X Y Z TX TY TZ FOV, mycam, say, only KIND.., bring KIND.., season NAME GRAMS, faces WORD
+##           fill THING WHAT GRAMS [X Z], shot NAME, cam X Y Z TX TY TZ FOV, mycam, say, only KIND.., bring KIND.., season NAME GRAMS, faces WORD
 
 var main: Main
 var out := ""
@@ -213,10 +213,14 @@ func _do(c: String) -> void:
 		"batch":
 			var b: Batch = main.kitchen.get_node("Bakery").batch(thing("trough"))
 			print("BATCH one %.2f off %.2f middle %.3v flour %.0f water %.0f high %.3f" % [b.one, b.off, b.middle(), b.flour(), b.water(), b.highest()])
-		"give":                                             # give trough flour 500 [x z]: it falls in there
+		"fill":                                             # fill trough flour 500 [x z]: it falls in there
 			var v := thing(w[1])
 			var at := v.global_transform * Vector3(float(w[4]) if w.size() > 5 else 0.0, 0.05, float(w[5]) if w.size() > 5 else 0.0)
 			main.kitchen.get_node("Bakery").pour_in(v, {w[2]: float(w[3])}, 20.0, at)
+		"doughs":                                           # what is in every dough
+			for it in main.kitchen.items:
+				if it is Dough:
+					print("DOUGH %d at %.2v g %.0f r %.3f tall %.3f kneaded %.2f tense %.2f puff %.2f wet %.2f floury %.2f cover %d mix %s loose %s" % [it.id, it.global_position, it.grams(), it.radius, it.tall, it.kneaded, it.tense, it.puff, it.wet(), it.floury, it.cover, it.mix, it.loose])
 		"go":
 			var me := main.kitchen.my_cook()
 			me.place = Vector2(float(w[1]), float(w[2]))
@@ -379,17 +383,6 @@ func _do(c: String) -> void:
 					var on: Item = null if it.afloat else it.inside if it.inside else it.carrier
 					var pot := main.kitchen.vessel_at(it.global_position, it) if on == null else null
 					print("FOOD %d %s cuts %d corners %d mm3 %d at %.3f %.3f %.3f on %d in %d" % [it.id, it.kind, it.cuts, it.lump.p.size(), roundi(it.volume() * 1e9), it.global_position.x, it.global_position.y, it.global_position.z, on.id if on else -1, pot.id if pot else -1])
-		"grill":                                            # grill S TURN: the coals and the meat are S seconds further, turned every TURN seconds
-			var mq: Manqal = main.kitchen.get_node("Manqal")
-			for n in int(float(w[1]) * 4.0):
-				if w.size() > 2 and n % int(float(w[2]) * 4.0) == int(float(w[2]) * 4.0) - 1:
-					mq.turn(255, 1.0)
-					for o: Dictionary in mq.slots:
-						o.roll = o.goal
-					mq._hold_skewers(0.0)
-				mq.coals.step(0.1)
-				mq.coals.step(0.15)
-				mq._cook(0.25)
 		"opens":                                            # opens NAME KIND: from now on it can become that, as a carp can become an opened one
 			var o: Food = thing(w[1])
 			o.traits = o.traits.duplicate()

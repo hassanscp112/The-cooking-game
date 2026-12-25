@@ -248,6 +248,32 @@ func fresh() -> void:
 	_dirty = true
 
 
+## a bit of old dough, as it comes out of the leaven pot: soft and full of bubbles
+func old() -> void:
+	mix = {flour = 13.0, water = 9.0, leaven = 48.0}
+	loose = {}
+	tense = 0.0
+	puff = 0.75
+	floury = 0.3
+	_shape()
+	kneaded = 0.4
+	for i in N:
+		x[i] *= 0.46
+		z[i] *= 0.46
+	_weigh(grams() / DENSE * 1e-6 * (1.0 + 1.1 * puff))
+	_wet = wet()
+	mass = 0.07
+	_calm = 0
+	_new_body()
+	_dirty = true
+
+
+## it rises out of the pot
+func comes_up() -> void:
+	_deep = 1.0
+	_mat.set_shader_parameter("low", 3.0)
+
+
 # ------------------------------------------------------------ the net
 
 static func _id(ring: int, spoke: int) -> int:
@@ -1033,7 +1059,7 @@ func amount() -> float:
 
 ## on the table, where hands and pins can work on it
 func lies() -> bool:
-	return holders.is_empty() and inside == null and not afloat and global_basis.y.y > 0.8
+	return holders.is_empty() and inside == null and not afloat and not shelved and global_basis.y.y > 0.8
 
 
 func press_here(p: Vector3) -> bool:
@@ -1160,6 +1186,8 @@ func _swell(to: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	super(dt)
+	if shelved:
+		return
 	_live(dt)
 	if _back != Vector3.ZERO:
 		if holders:
@@ -1201,7 +1229,7 @@ func _process(dt: float) -> void:
 			_mat.set_shader_parameter("line", Vector4.ZERO)
 	if _deep > 0.0:
 		_deep = maxf(0.0, _deep - dt * 1.5)
-		_mat.set_shader_parameter("low", _deep * _deep)
+		_mat.set_shader_parameter("low", _deep * _deep * (3.0 if shelved else 1.0))
 	var want := 1.0 if holders else 0.0
 	if absf(_sag - want) > 0.001:
 		_sag = lerpf(_sag, want, 1.0 - exp(-6.0 * dt))
@@ -1636,7 +1664,10 @@ func _draw() -> void:
 	_mesh.clear_surfaces()
 	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT if turns else 0)
 	_mat.set_shader_parameter("kneaded", kneaded)
+	_mat.set_shader_parameter("puff", puff)
+	_mat.set_shader_parameter("dry", dry())
 	_mat.set_shader_parameter("flour", clampf(0.35 * (1.0 - runny()) + float(loose.get("flour", 0.0)) / 25.0, 0.0, 1.0))
+	_specks()
 	_mat.set_shader_parameter("wet", clampf(runny() + float(loose.get("water", 0.0)) / 60.0, 0.0, 1.0))
 	_mat.set_shader_parameter("dry", dry() * (1.0 - 0.5 * kneaded))
 	_mat.set_shader_parameter("puff", puff)
@@ -1669,6 +1700,25 @@ func _mark(px: float, pz: float, r: float, deep: float) -> void:
 				var j := yy * MARKS + xx
 				_marks[j] = maxi(_marks[j], int(amount_ * (1.0 - d * d)))
 	_marks_new = true
+
+
+## what else is in it is seen in it: the two there is most of
+func _specks() -> void:
+	var best := [["", 0.0], ["", 0.0]]
+	for list: Dictionary in [mix, loose]:
+		for kind: String in list:
+			if kind in ["flour", "water", "leaven", "sugar"] or kind[0] == "~":
+				continue
+			var g: float = list[kind]
+			if g > best[0][1]:
+				best = [[kind, g], best[0]]
+			elif g > best[1][1]:
+				best[1] = [kind, g]
+	var all := maxf(grams(), 1.0)
+	for i in 2:
+		var c: Color = Bakery.tint_of(best[i][0]) if best[i][0] else Color.BLACK
+		_mat.set_shader_parameter("speck_%d" % i, Vector4(c.r, c.g, c.b, minf(sqrt(best[i][1] / all * 1.4), 0.6)))
+		_mat.set_shader_parameter("coarse_%d" % i, 27.0 if Foods.ALL.has(best[i][0]) else 46.0)      # chopped, or ground
 
 
 var _marks_new := false

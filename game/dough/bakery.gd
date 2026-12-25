@@ -6,12 +6,16 @@ extends Node
 const PIN := 39000               # numbers of what lies here at the start: under Pantry.FIRST, over those of the players
 const THICK := 0.021             # the pin
 const CUP := 0.04                # so wide water and flour spread where they land
+const AGAIN := 5.0               # seconds until the leaven has come up again in its pot
+const JAR := 6                   # the number of the first bit of it, from PIN
 
 var kitchen: Kitchen
 var table: Table
 var batches := {}                # trough id -> what lies loose in it
 var _rolls := {}                 # pin id -> where it was, for its turning
 var _tell := {}                  # dough id -> seconds until the host's shape counts
+var dust: FlourDust              # the flour on the board
+var pot: Pantry.Crate            # the leaven pot: point at it and you mean the old dough in it
 
 
 func _ready() -> void:
@@ -24,11 +28,71 @@ func _ready() -> void:
 		["flour_sack", on(-0.545, 0.175, 30)],
 		["scoop", on(-0.545, 0.175, 150, 0.262)],
 		["water_jug", on(-0.235, 0.205, 35)],
-		["leaven_jar", on(-0.075, 0.27)],
+		["dough", on(-0.075, 0.27, 0, 0.058)],               # JAR
+		["flour_dish", on(0.045, 0.19, 70)],
+		["cloth", on(0.60, 0.05, 8)],
 	]
 	for i in plan.size():
 		kitchen.make(plan[i][0], PIN + i, plan[i][1])
+	dust = FlourDust.new(table)
+	add_child(dust)
+	_put_up_pot(on(-0.075, 0.27))
 	_light_up(on(0.62, 0.25, 160))
+
+
+## the leaven pot stands fast. What is taken out of it comes up again
+func _put_up_pot(at: Transform3D) -> void:
+	pot = Pantry.Crate.new()
+	pot.kitchen = kitchen
+	pot.kind = "dough"
+	pot.half = Vector3(0.05, 0.05, 0.05)
+	pot.collision_layer = 1
+	pot.collision_mask = 0
+	pot.transform = at
+	pot.places.append(at * Transform3D(Basis(), Vector3(0, 0.058, 0)))
+	pot.ids.append(PIN + JAR)
+	pot.gone.append(0.0)
+	var skin := Paint.part("res://dough/bakery.glb", "Leaven")
+	skin.material_override = Paint.mat("res://dough/bakery.png")
+	pot.add_child(skin)
+	var c := CollisionShape3D.new()
+	c.shape = CylinderShape3D.new()
+	c.shape.radius = 0.054
+	c.shape.height = 0.080
+	c.position.y = 0.040
+	pot.add_child(c)
+	add_child(pot)
+	_old(PIN + JAR)
+
+
+func _old(id: int) -> void:
+	var d := kitchen.thing(id) as Dough
+	if d:
+		d.old()
+		d.shelve(true)
+		pot.ids[0] = id
+
+
+@rpc("authority", "reliable", "call_remote", 4)
+func _say_leaven(id: int) -> void:
+	if kitchen.thing(id) == null:
+		kitchen.make("dough", id, pot.places[0])
+		_old(id)
+		(kitchen.thing(id) as Dough).comes_up()
+
+
+func _look_at_pot(dt: float) -> void:
+	var it := kitchen.thing(pot.ids[0])
+	if it and it.shelved:
+		pot.gone[0] = 0.0
+		return
+	pot.gone[0] += dt
+	if kitchen.host() and pot.gone[0] > AGAIN:
+		pot.gone[0] = 0.0
+		var id := kitchen.new_id()
+		if _friends():
+			_say_leaven.rpc(id)
+		_say_leaven(id)
 
 
 ## an oil lamp: at night it is dark over here
@@ -134,6 +198,12 @@ func stir(v: Item, at: Vector2, low: float, by: Vector2) -> void:
 func _stir(v: Item, w: Array) -> void:
 	var b := batch(v)
 	var d := dough_in(v)
+	if d and d.grams() < b.grams() * 0.5:                    # a bit of leaven in the flour: it goes to pieces in it
+		if kitchen.host():
+			if _friends():
+				_say_crumble.rpc(v.id, d.id)
+			_say_crumble(v.id, d.id)
+		d = null
 	if d:                                                    # the lump is there already: going round, it picks up the rest
 		_gather(d, 0.12)
 		d._work_in(0.05)
@@ -147,6 +217,17 @@ func _stir(v: Item, w: Array) -> void:
 func _hear_stir(id: int, w: Array) -> void:
 	if kitchen.thing(id) and takes(kitchen.thing(id)) and _numbers(w, 5):
 		_stir(kitchen.thing(id), w)
+
+
+@rpc("authority", "reliable", "call_remote", 4)
+func _say_crumble(trough: int, id: int) -> void:
+	var v := kitchen.thing(trough)
+	var d := kitchen.thing(id) as Dough
+	if v and d:
+		var q := v.global_transform.affine_inverse() * d.global_position
+		for much: Dictionary in [d.mix, d.loose]:
+			batch(v).put(much, q.x, q.z, 0.05, 0.6)
+		kitchen._vanish(id, true)
 
 
 ## it has caught together: the host lifts the lump out of the batch, the others get it whole
@@ -192,23 +273,31 @@ static func _numbers(w: Array, many: int) -> bool:
 
 ## for a friend who comes later
 func pack() -> Dictionary:
-	var out := {}
+	var out := {dust = dust.pack(), leaven = pot.ids[0] if kitchen.thing(pot.ids[0]) and kitchen.thing(pot.ids[0]).shelved else 0}
 	for id: int in batches:
 		out[id] = batches[id].pack()
 	return out
 
 
 func unpack(w: Dictionary) -> void:
-	for id: int in w:
-		if kitchen.thing(id) and takes(kitchen.thing(id)):
+	dust.unpack(w.dust)
+	pot.gone[0] = 0.0
+	if w.leaven:
+		_old(w.leaven)
+	else:
+		pot.ids[0] = 0
+	for id: Variant in w:
+		if id is int and kitchen.thing(id) and takes(kitchen.thing(id)):
 			batch(kitchen.thing(id)).unpack(w[id])
 
 
 ## everything from the start. Only the host is asked
 func tidy() -> void:
 	for it: Item in kitchen.items.duplicate():
-		if it is Dough and it.id != PIN + 1 and it.holders.is_empty():
+		if it is Dough and it.id != PIN + 1 and it.holders.is_empty() and not it.shelved:
 			kitchen.vanish(it)
+		elif it is Cloth:
+			cover(it, null)
 	_wipe()
 	if _friends():
 		_wipe.rpc()
@@ -218,6 +307,148 @@ func tidy() -> void:
 func _wipe() -> void:
 	for b: Batch in batches.values():
 		b.clear()
+	dust.clear()
+
+
+# ---------------------------------------------------------------- what is strewn, dusted and laid over
+
+## salt, spices, flour out of somebody's bowl, see strew/strew.gd. It lies on the dough until it is kneaded in, or falls into the trough
+func strewn(thing_: Item, what: String, grams: float, place: Vector3) -> bool:
+	if not (thing_ is Dough and not thing_.shelved or takes(thing_)):
+		return false
+	if grams > 0.0:
+		_strewn(thing_.id, what, grams, place)
+		if _friends():
+			_strewn.rpc(thing_.id, what, grams, place)
+	return true
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _strewn(id: int, what: String, grams: float, place: Vector3) -> void:
+	var it := kitchen.thing(id)
+	if it == null or not is_finite(grams) or grams <= 0.0 or grams > 100.0 or not place.is_finite() or not Larder.ALL.has(what) and what != "flour":
+		return
+	var much := {("~salt" if what == "salt" else what): grams}
+	if it is Dough:
+		(it as Dough).strew(much)
+	elif takes(it):
+		pour_in(it, much, 20.0, place)
+
+
+## what trickles past everything onto the board stays there, see Strew
+func strewed(held: Item, grams: float) -> void:
+	if held.card.get("dry", "") is not String or held.card.get("dry", "") != "flour":
+		return
+	var strew := kitchen.get_node_or_null("Strew") as Strew
+	var out := held.global_basis.y
+	var p := Strew.lip_of(held) + Vector3(out.x, 0, out.z).normalized() * 0.012
+	if strew == null or not on_board(Vector3(p.x, table.top, p.z)) or strew._under(p, held).item != null:
+		return
+	_bag.z += grams
+	_bag_at = _bag_at.lerp(Vector2(p.x, p.z), grams / _bag.z)
+
+
+var _bag := Vector3.ZERO         # z: grams that are not told yet
+var _bag_at := Vector2.ZERO
+var _bag_t := 0.0
+
+
+func _look_at_dust(dt: float) -> void:
+	_bag_t += dt
+	if _bag_t < 0.10:
+		return
+	_bag_t = 0.0
+	if _bag.z > 0.0:
+		var q := table.mine(_bag_at)
+		_dust(q, _bag.z)
+		if _friends():
+			_dust.rpc(q, _bag.z)
+		_bag.z = 0.0
+	_step += 1
+	for it in kitchen.items:                                 # and what lies in it gets floury
+		if it is Dough and it.lies() and (it.id + _step) % 3 == 0 and on_board(it.global_position) and trough_under(it) == null:
+			var d := it as Dough
+			var much := dust.take(table.mine(Vector2(d.global_position.x, d.global_position.z)), d.radius * 0.95, 0.03 if d.floury < 0.95 else 0.0)
+			d.floury = maxf(minf(much * 1.6, 1.0), d.floury * 0.985)
+
+
+var _step := 0
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _dust(q: Vector2, grams: float) -> void:
+	if q.is_finite() and grams > 0.0 and grams < 50.0:
+		dust.put(q, grams)
+
+
+## a place on the board of this table
+func on_board(p: Vector3) -> bool:
+	return absf(p.y - table.top) < 0.02 and table.gap(Vector2(p.x, p.z)) < 0.001
+
+
+## the cloth over a dough or a trough, or, with null, off it
+func cover(cloth: Cloth, what: Item) -> void:
+	kitchen.claim(cloth)
+	cloth.lay(what)
+	Sfx.play("fold", cloth.global_position, 0.5)
+	if _friends():
+		_say_cover.rpc(cloth.id, what.id if what else 0)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _say_cover(id: int, what: int) -> void:
+	var on := kitchen.thing(what) if what else null
+	if kitchen.thing(id) is Cloth and (on == null or on is Dough or takes(on)):
+		(kitchen.thing(id) as Cloth).lay(on)
+
+
+func _look_at_cloths() -> void:
+	var under := {}
+	for it in kitchen.items:
+		if it is Cloth and it.over:
+			under[it.over] = true
+	for it in kitchen.items:
+		if it is Dough:
+			var v := trough_under(it) if under else null
+			it.cover = 1.0 if under.has(it.id) or v and under.has(v.id) else 0.0
+
+
+## Small things that lie on a dough when it is folded go into it: chopped herbs, onion, a piece of leaven beside them. Only the host decides
+func _fold_in(d: Dough) -> void:
+	for it: Item in kitchen.items.duplicate():
+		if it is Dough or it is Cloth or not it.card.get("food", false) or it.shelved or it.holders or it.inside or it.carrier or it.mass > 0.045:
+			continue
+		var q := d.global_transform.affine_inverse() * it.global_position
+		if Vector2(q.x, q.z).length() < d.radius and q.y > -0.01 and q.y < d.tall + 0.06:
+			if _friends():
+				_say_fold_in.rpc(d.id, it.kind, it.mass * 1000.0)
+			_say_fold_in(d.id, it.kind, it.mass * 1000.0)
+			kitchen.vanish(it, true)
+
+
+@rpc("authority", "reliable", "call_remote", 4)
+func _say_fold_in(id: int, kind: String, grams: float) -> void:
+	if kitchen.thing(id) is Dough:
+		(kitchen.thing(id) as Dough).strew({kind: grams})
+
+
+## what a speck of it looks like
+static func tint_of(kind: String) -> Color:
+	if not _tints.has(kind):
+		var c := Color(0.35, 0.27, 0.14)
+		if kind in GREEN:
+			c = Color(0.20, 0.30, 0.09)
+		elif Foods.ALL.has(kind):
+			c = Foods.ALL[kind].get("stain", Foods.ALL[kind].out)
+		for card: Dictionary in Cards.all.values():
+			if card.get("dry", "") is String and card.get("dry", "") == kind and card.has("dust"):
+				c = card.dust
+		_tints[kind] = c
+	return _tints[kind]
+
+
+static var _tints := {}
+const GREEN := ["parsley", "mint", "dill", "thyme", "wild_garlic", "sorrel", "spinach"]
 
 
 # ---------------------------------------------------------------- pin and dough
@@ -244,6 +475,10 @@ func _process(dt: float) -> void:
 			elif batches.has(id) and kitchen.host() and _friends():
 				_say_batch.rpc(id, batches[id].pack())
 	_look_at_batches()
+	_look_at_pot(dt)
+	_look_at_dust(dt)
+	if Engine.get_process_frames() % 20 == 0:
+		_look_at_cloths()
 	for it in kitchen.items:                                 # a pin that goes over the table turns, whoever holds it
 		if it.kind == "pin" and it.holders:
 			var p := it.global_position
@@ -301,6 +536,7 @@ func _do(d: Dough, what: String, w: Array, far := false) -> void:
 			d.spin(w[1])
 			_gather(d, 0.5)
 			if kitchen.host():
+				_fold_in.call_deferred(d)
 				_join.call_deferred(d)
 		"bit":
 			d.take_bit(Vector2(w[0], w[1]), clampf(w[2], 0.015, 0.06))
@@ -383,8 +619,23 @@ func _join(d: Dough) -> void:
 			return
 
 
+## a piece in the hand is pressed into a dough: whoever does it says so
+func press_in(small: Dough, big: Dough) -> void:
+	if _friends():
+		_hear_join.rpc(big.id, small.id)
+	_say_join(big.id, small.id)
+	done(big)
+
+
+@rpc("any_peer", "reliable", "call_remote", 4)
+func _hear_join(big: int, small: int) -> void:
+	if big != small:
+		_say_join(big, small)
+
+
 @rpc("authority", "reliable", "call_remote", 4)
 func _say_join(big: int, small: int) -> void:
 	if kitchen.thing(big) is Dough and kitchen.thing(small) is Dough:
 		(kitchen.thing(big) as Dough).swallow(kitchen.thing(small))
+		Sfx.play("flop", kitchen.thing(big).global_position, 0.4)
 		kitchen._vanish(small, false)

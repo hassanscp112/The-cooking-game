@@ -184,6 +184,23 @@ def leaven():
     return v, t, paint
 
 
+def flour_dish():
+    """a low clay dish with a little heap of flour in it, to take a pinch from"""
+    v, t = lathe([(.030, 0), (.036, .002), (.050, .016), (.054, .030), (.053, .034), (.050, .033), (.048, .025), (.044, .0255), (.030, .033), (.014, .039), (.0, .041)], 20)
+    v = rough(v, 45., .0020)
+    clay = Scan(scan('clay_fired-pot'), .9, .92, (1., .90, .78))
+
+    def paint(p, n):
+        a, r = np.arctan2(p[:, 2], p[:, 0]), np.hypot(p[:, 0], p[:, 2])
+        c = clay.at(a / 2.6, p[:, 1] / .16) * (.72 + .5 * N1.fbm(p * [40, 160, 40], 1., 3))[:, None]
+        white = hexc('#cdbf9f') * (.88 + .22 * N1.fbm(p * 120, 1., 3))[:, None]
+        heap = step(.0485, .0465, r) * step(.020, .024, p[:, 1])
+        dusty = step(.48, .66, N1.fbm(p * 70, 1., 3)) * step(.012, .034, p[:, 1]) * .6
+        c = mix(c, white, np.maximum(heap, dusty))
+        return c * (1 - .4 * step(.008, .0, p[:, 1]))[:, None]
+    return v, t, paint
+
+
 def lamp():
     """a clay dish for oil on a foot, its edge pinched to a spout on one side (+x) where the wick lies"""
     v, t = lathe([(.036, 0), (.038, .004), (.026, .012), (.016, .020), (.014, .044), (.020, .054), (.034, .060), (.044, .070), (.046, .078), (.043, .079), (.038, .070), (.020, .066), (.0, .065)], 18)
@@ -204,7 +221,7 @@ def lamp():
     return v, t, paint
 
 
-TOOLS = {'Pin': pin, 'Trough': trough, 'Leaven': leaven, 'Lamp': lamp}
+TOOLS = {'Pin': pin, 'Trough': trough, 'Leaven': leaven, 'Lamp': lamp, 'Flour_Dish': flour_dish}
 
 
 def tools():
@@ -246,7 +263,27 @@ def tools():
     settings(path)
 
 
+# ------------------------------------------------------------ the cloth: raw linen, 46 cm, two dull stripes along two of its hems, all the same way
+def cloth():
+    s = 192
+    a = grade(read(scan('cloth_linen'), size=s), 1., 1.)
+    g = a.mean(-1)
+    fine = (g - ndimage.uniform_filter(g, 20, mode='wrap')) * 2.2
+    y, x = (np.mgrid[:s, :s] + .5) / s
+    c = mix(hexc('#8e8066'), hexc('#a59878'), step(.3, .7, .6 * around(21, 4, s) + .4 * around(22, 9, s)))
+    for at, wide, dye in ((.085, .012, '#6e3b2c'), (.115, .005, '#6e3b2c'), (.915, .012, '#6e3b2c'), (.885, .005, '#6e3b2c')):
+        c = mix(c, hexc(dye), step(wide + .004, wide - .002, np.abs(y - at)) * (.70 + .25 * around(23, 24, s)))
+    c = c * (1 + fine)[..., None]
+    c = c * (1 - .28 * step(.022, .010, np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y))))[..., None]           # the hem
+    c = mix(c, hexc('#8a7450'), step(.60, .80, around(24, 5, s)) * .35)                                                # old stains
+    path = os.path.join(OUT, 'cloth.png')
+    picture(path, np.clip(c, 0, 1))
+    settings(path)
+
+
 if 'dough' in WHAT:
     dough()
+if 'cloth' in WHAT:
+    cloth()
 if 'tools' in WHAT:
     tools()
