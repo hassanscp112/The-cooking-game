@@ -109,6 +109,13 @@ func _do(c: String) -> void:
 			var o := thing(w[1]) as Food
 			var m := Morsels.at(main.kitchen).of(o)
 			print("EMBERS %s lying %s brown %s done %.2f black %.2f patch %.2f shelved %s at %.3v" % [o.kind, part().cinders.lying.has(o.id), part().cinders.sear(o).brown, m.done, part().cinders.black(o), Fire.patch, o.shelved, o.global_position])
+		"toast":                                             # toast NAME: a flat bread that lay on the coals until it was crisp
+			var b := thing(w[1]) as Flatbread
+			b.baking = Baking.new(true)
+			for k in 2:
+				b.baking.ground[k].fill(0.40)
+				b.baking.spot[k].fill(0.86)
+			b.show_baking()
 		"burnt":                                             # burnt NAME: black all round and soft inside
 			var o := thing(w[1]) as Food
 			var a := part().cinders.sear(o)

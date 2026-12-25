@@ -19,6 +19,7 @@ class_name Crush
 ## speck   dark bits of its skin stay in the powder, 0..1
 ## spills  another kind that falls out of it when it opens: [kind, how many]
 ## green   a herb: chopped, it falls apart into loose leaves that lie everywhere, see Mortars._scatter(). Pounded for too long it gets dark and bitter
+## cracks  bread: crisp pieces break when they are tossed, until the dressing has made them soft
 ## loose   the same for anything else that comes as one heap of many small bodies: the seeds of a pomegranate
 
 static var KINDS := {
@@ -56,6 +57,11 @@ static var KINDS := {
 	aubergine_flesh = {shape = "strand", size = Vector2(0.0300, 0.0036), skin = 7, colour = Color("cdb788"), inside = Color("c8b282"), hard = 0.5, tender = 6.0, into = [["strand", 2, 0.72], ["strand", 2, 0.7]], hop = 0.0, flat = 0.6, water = 0.78, oil = 0.0, dense = 1.0, one = 2.4, pulp = 1.0, grind = 1.5},
 	# only its seeds: they pop, and everything gets red
 	pomegranate = {shape = "ball", size = Vector2(0.0052, 0.0043), skin = 0, colour = Color("6e0c18"), inside = Color("a81e2a"), hard = 0.5, into = [["lump", 1, 0.7]], hop = 0.5, dyes = 3.0, water = 0.80, oil = 0.0, dense = 1.0, one = 0.9, speck = 0.25, loose = true},
+	# wheat groats, soaked until they are soft
+	bulgur = {shape = "cluster", size = Vector2(0.0086, 0.0054), skin = 3, colour = Color("d2a257"), inside = Color("e0bd7c"), hard = 0.4, into = [], hop = 0.1, water = 0.50, oil = 0.01, dense = 1.0, one = 0.9},
+	# torn by hand. A crisp piece cracks when the salad is tossed
+	flatbread = {shape = "crust", size = Vector2(0.0200, 0.0034), skin = 3, colour = Color("c67d30"), inside = Color("e6c98f"), hard = 0.6, into = [["crust", 2, 0.72], ["shard", 3, 0.6]], hop = 0.7, water = 0.25, oil = 0.02, dense = 0.36, one = 3.4, cracks = true},
+	bread = {shape = "lump", size = Vector2(0.0130, 0.0100), skin = 3, colour = Color("b57c40"), inside = Color("ead6aa"), hard = 0.6, into = [["lump", 2, 0.72], ["shard", 3, 0.6]], hop = 0.4, flat = 0.6, water = 0.30, oil = 0.02, dense = 0.36, one = 3.4, cracks = true},
 	mushroom = {shape = "lump", size = Vector2(0.0090, 0.0065), skin = 0, colour = Color("9a7448"), inside = Color("c7ad84"), hard = 0.6, into = [["lump", 2, 0.66], ["lump", 2, 0.6]], hop = 0.0, flat = 0.5, water = 0.88, oil = 0.0, dense = 0.9, one = 1.0},
 	meat = {shape = "lump", size = Vector2(0.0095, 0.0070), skin = 3, colour = Color("6e1d16"), inside = Color("84291e"), hard = 1.8, into = [["lump", 2, 0.72], ["lump", 2, 0.66]], hop = 0.0, flat = 0.5, water = 0.62, oil = 0.08, dense = 1.0, one = 1.5},
 }
@@ -64,7 +70,7 @@ static var KINDS := {
 ## what the shared larder calls it, see cooking/larder.gd; and how done it is before anybody cooks it
 const LARDER := {pepper = "black_pepper", coriander = "coriander_seed", lime = "dried_lime", chickpea = "chickpeas", chickpea_raw = "chickpeas", leaf = "mint", cardamom_seed = "cardamom", meat = "beef", chili = "dried_chili", chili_fresh = "chili"}
 ## what is cooked or needs no cooking when it comes out of its bowl
-const DONE := {chickpea = 1.0, walnut = 1.0, sesame = 1.0}
+const DONE := {bulgur = 1.0, flatbread = 1.0, bread = 1.0, chickpea = 1.0, walnut = 1.0, sesame = 1.0}
 ## poured in, these become part of the soft mass. Everything else that is poured is a liquid, also when a food has the same name: lemon juice
 const PASTES := ["tahini", "yogurt"]
 ## this much of its taste is there at once although it is whole
@@ -100,7 +106,7 @@ static func has(kind: String) -> bool:
 
 ## a food from the table, under the name it has in here
 static func of_item(kind: String) -> String:
-	return {chili = "chili_fresh", loaf_1 = "bread", loaf_2 = "bread", mint = "leaf"}.get(kind, kind)
+	return {chili = "chili_fresh", loaf_1 = "bread", loaf_2 = "bread", bun_top = "bread", bun_bottom = "bread", mint = "leaf"}.get(kind, kind)
 
 
 ## A heap of loose small things: it lies about as single ones, not as one body

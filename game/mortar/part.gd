@@ -64,6 +64,7 @@ var drinks := {
 	sumac = {colour = Color(0.52, 0.12, 0.13), tint = 14.0, thick = 0.2, fat = 0.0, cloud = 0.6},
 	cardamom = {colour = Color(0.58, 0.56, 0.36), tint = 6.0, thick = 0.1, fat = 0.0, cloud = 0.6},
 	dried_lime = {colour = Color(0.30, 0.20, 0.11), tint = 16.0, thick = 0.1, fat = 0.0, cloud = 0.6},
+	bulgur = {colour = Color(0.74, 0.56, 0.32), tint = 6.0, thick = 2.6, fat = 0.0, cloud = 0.8},
 	chickpeas = {colour = Color(0.86, 0.74, 0.48), tint = 9.0, thick = 3.0, fat = 0.1, cloud = 1.0},
 }
 

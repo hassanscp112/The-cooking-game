@@ -9,7 +9,7 @@ const BIT := 1.2e-6              # cubic metres: smaller than this it only split
 const POPS := 1.06               # a juicy thing bursts when it is this done
 const DROPS := 1.93              # and falls when it is this soft
 const STEADY := 0.38             # the heat that comes to a piece over good coals, all sides together
-const ASHES := 6.0               # seconds that coal keeps its shape in the fire
+const ASHES := 6.0               # seconds that a thin slice of coal keeps its shape in the fire; what is thick keeps it longer
 
 var kitchen: Kitchen
 var manqal: Manqal
@@ -250,7 +250,7 @@ func in_coals(dt: float) -> void:
 			continue
 		var a: Sear = sears[it.id]
 		a.coal = a.coal + dt if a.sum() > 5.4 else 0.0
-		if a.coal > ASHES and kitchen.host():
+		if a.coal > ASHES * maxf(1.0, Morsels.at(kitchen).thickness(it) / 0.012) and kitchen.host():
 			sears.erase(it.id)
 			kitchen.vanish(it, true)
 
