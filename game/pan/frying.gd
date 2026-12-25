@@ -692,16 +692,17 @@ func _find_blades(dt: float) -> void:
 			_blades[it.id] = [at, v if v.length() < 4.0 and it.holders else Vector3.ZERO]
 
 
-## those that touch the iron of this pan
+## those that are down on the iron of this pan. A finger above the food they only wait to see what is meant
 func _in_here(pan: Item) -> Array:
 	var out := []
 	var inv := pan.drawn().affine_inverse()
-	var wide: float = pans[pan.id].brim.x
+	var t: Tumble = pans[pan.id]
 	for id: int in _blades:
 		var it := kitchen.thing(id)
 		if it and it.holders and it.cargo.is_empty() and it.train.is_empty():
 			var l: Vector3 = inv * (_blades[id][0] as Transform3D).origin
-			if l.y < 0.034 and l.y > -0.02 and Vector2(l.x, l.z).length() < wide:
+			var r := Vector2(l.x, l.z).length()
+			if r < t.brim.x and l.y > -0.02 and l.y - maxf(t.ground(r).x, t.ground(minf(r + 0.03, t.brim.x - 0.011)).x * 0.8) < 0.014:
 				out.append(_blades[id])
 	return out
 

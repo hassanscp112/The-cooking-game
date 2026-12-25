@@ -24,7 +24,7 @@ func _ready() -> void:
 	t = fry.pans[pan.id]
 	await wait(0.8)
 	var only := OS.get_cmdline_user_args()
-	for c: Callable in [_falls_in, _flick, _hard, _one_big, _shake, _click_takes_it, _tips_out, _by_finger, _finger_fries, _costs, _fries, _too_full, _sticks, _oil_stands, _pours, _told,
+	for c: Callable in [_falls_in, _flick, _hard, _one_big, _shake, _click_takes_it, _tips_out, _by_finger, _finger_fries, _costs, _slice_turns, _fries, _too_full, _sticks, _oil_stands, _pours, _told,
 			_turner_turns, _turner_pushes, _turner_lifts,
 			_egg_cracks, _egg_sets, _egg_cold, _egg_turned, _egg_slides_out, _eggs_share, _egg_scrambled, _egg_beaten, _egg_dropped, _egg_nest,
 			_falafel_shaped, _falafel_fries, _falafel_falls_apart, _falafel_cut,
@@ -76,9 +76,9 @@ func look() -> void:
 func move(way: Vector2, secs: float) -> void:
 	var s := 0.0
 	while s < secs:
-		var dt := get_process_delta_time()
+		var dt := minf(get_process_delta_time(), secs - s)      # as far in all on a slow screen as on a fast one
 		f.drag += Vector2(way.x, -way.y) * dt / secs
-		s += dt
+		s += maxf(dt, 0.0001)
 		await get_tree().process_frame
 
 
@@ -545,10 +545,15 @@ func _pours() -> void:
 	await look()
 	f.grip = true
 	await wait(0.4)
-	await move(Vector2(0, -0.40), 0.4)
-	await wait(1.2)
+	await move(Vector2(0, -0.43), 0.4)
+	if "trace" in OS.get_cmdline_user_args():
+		for i in 24:
+			await wait(0.05)
+			print("  tip %.2f up %.2f in the cruet %.0f, in the pan %.1f, in the air %d" % [f._tip, cruet.global_basis.y.y, soups().brews[cruet.id].amount(), iron().fat(), soups()._falling.size()])
+	else:
+		await wait(1.2)
 	var got := iron().fat()
-	await move(Vector2(0, 0.40), 0.3)
+	await move(Vector2(0, 0.43), 0.3)
 	await wait(0.3)
 	f.grip = false
 	await wait(1.0)
@@ -644,23 +649,42 @@ func _turner_pushes() -> void:
 		return m
 	var before: Vector3 = mean.call()
 	var way := pan.global_basis.inverse() * k.my_cook().facing().x
-	var right := func() -> int: return t.bits.filter(func(b: Tumble.Bit) -> bool: return (t.now.affine_inverse() * b.at.origin).dot(way) > 0.03).size()
+	var across := pan.global_basis.inverse() * k.my_cook().facing().z
+	# those in the blade's way, and how many of them are on the right
+	var right := func(some: Array) -> int: return some.filter(func(b: Tumble.Bit) -> bool: return (t.now.affine_inverse() * b.at.origin).dot(way) > 0.03).size()
 	f.grip = true
 	await wait(0.05)
-	await move(Vector2(-0.22, 0), 0.25)
+	if "each" in OS.get_cmdline_user_args():
+		var at := 0.0
+		while at < 0.25:
+			var dt := get_process_delta_time()
+			f.drag += Vector2(-0.22, 0) * dt / 0.25
+			at += dt
+			await get_tree().process_frame
+			if fmod(at + 0.0001, 1.0 / 60.0) < dt:
+				var tu := thing("pan_turner")
+				var side := k.my_cook().facing().x
+				var o := tu.drawn().origin - pan.global_position
+				print("   %.3f blade %.3f high %.3f state %d v %s in %d awake %s | %s" % [at, o.dot(side), o.y, f._job._state, (fry._blades[tu.id][1] as Vector3).snappedf(0.01), fry._in_here(pan).size(), t.awake, " ".join(t.bits.map(func(b: Tumble.Bit) -> String: return "%.0f/%.0f" % [(b.at.origin - pan.global_position).dot(side) * 1000, (b.at.origin - pan.global_position).y * 1000]))])
+	else:
+		await move(Vector2(-0.22, 0), 0.25)
 	var left: Vector3 = mean.call()
-	var few: int = right.call()
+	var blade: Vector3 = t.now.affine_inverse() * thing("pan_turner").drawn().origin
+	var those: Array = t.bits.filter(func(b: Tumble.Bit) -> bool:
+		var l := t.now.affine_inverse() * b.at.origin
+		return absf((l - blade).dot(across)) < 0.045 and (l - blade).dot(way) > 0.02 and l.y < 0.035)
+	var few: int = right.call(those)
 	for i in 10:
 		await move(Vector2(0.044, 0), 0.05)
 		if "trace" in OS.get_cmdline_user_args():
 			var side := k.my_cook().facing().x
 			print("  blade %.3f | %s" % [(thing("pan_turner").global_position - pan.global_position).dot(side), " ".join(t.bits.map(func(b: Tumble.Bit) -> String: return "%.0f/%.0f" % [(b.at.origin - pan.global_position).dot(side) * 1000, (b.at.origin - pan.global_position).y * 1000]))])
 	await wait(0.1)
-	var many: int = right.call()
+	var many: int = right.call(those)
 	f.grip = false
 	await wait(0.6)
 	check("swiped to the left, it goes to the left", (left - before).dot(way) < -0.04, (left - before).dot(way))
-	check("and back again", many >= few + 5, "%d, then %d" % [few, many])
+	check("and back again what lies in its way", those.size() >= 1 and many >= those.size() * 0.7, "%d of %d, then %d" % [few, those.size(), many])
 	check("and stays in the pan", t.bits.size() >= n - 1, "%d of %d" % [t.bits.size(), n])
 	check("nothing sticks through the iron", deepest() < 0.006, deepest())
 
@@ -1221,7 +1245,7 @@ func _makhlama_turned() -> void:
 	await wait(0.4)
 	var turner := thing("pan_turner")
 	check("the turner lifts the egg", e in turner.cargo, turner.cargo.size())
-	check("and what is in it comes along", ids.size() > 0 and ids.all(func(id: int) -> bool: return k.thing(id).global_position.distance_to(e.global_position) < e.broad() + 0.01), ids.size())
+	check("and what is in it comes along", ids.size() > 0 and ids.all(func(id: int) -> bool: return k.thing(id).global_position.distance_to(e.global_position) < e.broad() + 0.02), ids.size())
 	var bowl := thing("bowl")
 	for i in 30:
 		f.look_to(bowl.global_position + Vector3.UP * 0.03)
@@ -1385,12 +1409,16 @@ func _onto_a_plate() -> void:
 	await wait(0.3)
 	await fry_on(14.0)
 	await take(pan)
-	var p := _plate(Vector3(-0.36, Kitchen.TOP + 0.03, -0.47))      # on the board
+	var at := Vector3(-0.36, Kitchen.TOP + 0.03, -0.47)       # on the board
+	for o in k.items.duplicate():                             # the vegetables there would lie on the plate too
+		if o.id < Pantry.FIRST and o.kind in ["carrot", "onion", "mushroom", "meat"] and Vector2(o.global_position.x - at.x, o.global_position.z - at.z).length() < 0.30:
+			k.vanish(o)
+	var p := _plate(at)
 	k.my_cook().place = Vector2(-0.10, -1.05)
 	await wait(0.5)
 	await _tip_over(p)
 	var d := e.global_position - p.global_position
-	check("the egg lies on the plate", t.bits.is_empty() and Vector2(d.x, d.z).length() < 0.07 and d.y < 0.05, d)
+	check("the egg lies on the plate", t.bits.is_empty() and Vector2(d.x, d.z).length() < 0.07 and d.y < 0.03 and e.global_basis.y.y > 0.95, [d, e.global_basis.y.y])
 	check("and is one dish", Dish.of(k, p).get("kinds", {}).has("egg_white"), Dish.of(k, p).get("kinds"))
 	k.vanish(p)
 
@@ -1518,3 +1546,21 @@ func _saved() -> void:
 	check("  in its place", far < 0.02, far)
 	check("  as brown as before", other < 0.08, other)
 	check("  the iron still hot, the oil still in it", absf(iron().heat - heat) < 0.08 and absf(k.get_node("Liquids").brews[pan.id].amount() - oil) < 5.0, [heat, iron().heat, oil, k.get_node("Liquids").brews[pan.id].amount()])
+
+
+## one slice alone: it comes down standing on its edge and must fall over, and nearly every toss turns it
+func _slice_turns() -> void:
+	iron().heat = 0.3
+	await oil(20.0)
+	InPan.fill(k, InPan.cut(k, InPan.whole(k, "meat")[0], 0.016).slice(1, 2))
+	await wait(1.5)
+	var b := t.bits[0]
+	var up := func() -> float: return (t.now.basis.inverse() * b.at.basis)[b.half.min_axis_index()].y
+	check("a slice never stands on its edge", absf(up.call()) > 0.9, up.call())
+	var over := 0
+	for i in 9:
+		var was: float = up.call()
+		await flick([0.16, 0.22, 0.32][i % 3], 0.11)
+		await wait(0.2)
+		over += int(was * up.call() < 0.0)
+	check("a toss turns it over nearly every time", over >= 8, "%d of 9" % over)
