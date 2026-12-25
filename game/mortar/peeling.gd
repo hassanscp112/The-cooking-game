@@ -249,7 +249,15 @@ func _forget(id: int) -> void:
 		var v: View = views[id]
 		views.erase(id)
 		if is_instance_valid(v):
+			for o: MeshInstance3D in v.strips + [v.hat] as Array[MeshInstance3D]:
+				_bare(o)
 			v.queue_free()
+
+
+## the engine complains if a body goes together with a look of its own: first the look
+static func _bare(o: MeshInstance3D) -> void:
+	for i in 2:
+		o.set_surface_override_material(i, null)
 
 
 # ---------------------------------------------------------------- what is off falls beside it and lies there for a while
@@ -282,6 +290,7 @@ func _drop(food: Food, v: View, k: int) -> void:
 	var turned := Basis(Vector3.UP, yaw) * Basis(Quaternion(o, (Vector3.DOWN if k < STRIPS else Vector3.UP) + Vector3(0.001, 0, 0.002)))
 	_rest.append({node = n, t = 0.0, from = at, mid = c - food.mid, at = from, to = lands, turn = turned, strip = k < STRIPS})
 	while _rest.size() > 14:
+		_bare(_rest[0].node)
 		(_rest[0].node as Node).queue_free()
 		_rest.remove_at(0)
 	Sfx.play("peel", from, 0.5, randf_range(0.92, 1.1))
@@ -293,6 +302,7 @@ func _process(dt: float) -> void:
 		var n: MeshInstance3D = r.node
 		if r.t > LIES:
 			_rest.erase(r)
+			_bare(n)
 			n.queue_free()
 			continue
 		if r.t > 0.6 and r.t < LIES - 0.5:

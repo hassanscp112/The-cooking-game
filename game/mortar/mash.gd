@@ -1263,7 +1263,7 @@ func _crunch(breads: Array[Crumbs.Crumb], far: float, heard: Dictionary) -> void
 		var hard := crisp * (1.0 - smoothstep(0.25, 0.8, g.wet))
 		if hard < 0.1 or g.step > 0:
 			continue
-		g.hurt += far * 20.0 * hard * _rng.randf()
+		g.hurt += far * 12.0 * hard * _rng.randf()
 		heard.crack += 0.15 * hard
 		if g.hurt >= 1.0:
 			g.hurt = 0.0
