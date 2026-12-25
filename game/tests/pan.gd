@@ -519,8 +519,8 @@ func look_at_bit(b: Tumble.Bit) -> void:
 func _turner_turns() -> void:
 	InPan.fill(k, InPan.cut(k, InPan.whole(k, "meat")[0], 0.020).slice(1, 3))
 	await wait(1.6)
-	await take(thing("turner"))
-	check("it is in the hand", f.hand().held and f.hand().held.kind == "turner")
+	await take(thing("pan_turner"))
+	check("it is in the hand", f.hand().held and f.hand().held.kind == "pan_turner")
 	var over := 0
 	for i in 6:
 		var b: Tumble.Bit = t.bits[i % t.bits.size()]
@@ -548,7 +548,7 @@ func _turner_pushes() -> void:
 	InPan.fill(k, InPan.cut(k, InPan.whole(k, "onion")[0], 0.014, 1))
 	await wait(1.8)
 	var n := t.bits.size()
-	await take(thing("turner"))
+	await take(thing("pan_turner"))
 	for i in 20:
 		f.look_to(pan.global_position + Vector3(0, 0.01, 0))
 		await get_tree().process_frame
@@ -569,7 +569,7 @@ func _turner_pushes() -> void:
 		await move(Vector2(0.044, 0), 0.05)
 		if "trace" in OS.get_cmdline_user_args():
 			var side := k.my_cook().facing().x
-			print("  blade %.3f | %s" % [(thing("turner").global_position - pan.global_position).dot(side), " ".join(t.bits.map(func(b: Tumble.Bit) -> String: return "%.0f/%.0f" % [(b.at.origin - pan.global_position).dot(side) * 1000, (b.at.origin - pan.global_position).y * 1000]))])
+			print("  blade %.3f | %s" % [(thing("pan_turner").global_position - pan.global_position).dot(side), " ".join(t.bits.map(func(b: Tumble.Bit) -> String: return "%.0f/%.0f" % [(b.at.origin - pan.global_position).dot(side) * 1000, (b.at.origin - pan.global_position).y * 1000]))])
 	await wait(0.1)
 	var many: int = right.call()
 	f.grip = false
@@ -583,7 +583,7 @@ func _turner_pushes() -> void:
 func _turner_lifts() -> void:
 	InPan.fill(k, InPan.cut(k, InPan.whole(k, "meat")[0], 0.020).slice(1, 3))
 	await wait(1.6)
-	var turner := thing("turner")
+	var turner := thing("pan_turner")
 	await take(turner)
 	await look_at_bit(t.bits[0])
 	f.grip = true
@@ -783,7 +783,7 @@ func _egg_scrambled() -> void:
 	egg_in(0, 0)
 	egg_in(0.05, 0.03)
 	await wait(0.4)
-	await take(thing("turner"))
+	await take(thing("pan_turner"))
 	await look()
 	f.grip = true
 	await wait(0.1)

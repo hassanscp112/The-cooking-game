@@ -54,7 +54,7 @@ func _ready() -> void:
 	if kitchen.items.all(func(o: Item) -> bool: return o.kind != PAN):
 		var n: int = kitchen.new_id() if kitchen.by_id.has(kitchen.items.size()) else kitchen.items.size()
 		kitchen.make(PAN, n, Transform3D(Basis(Vector3.UP, PI + 0.10), PanCoals.AT + Vector3.UP * (PanCoals.TALL + 0.001)))
-	_bring("turner", Transform3D(Basis(Vector3.UP, PI - 0.06) * Basis(Vector3.RIGHT, deg_to_rad(25.5)), Vector3(0.575, Kitchen.TOP + 0.015, -0.455)))
+	_bring("pan_turner", Transform3D(Basis(Vector3.UP, PI - 0.06) * Basis(Vector3.RIGHT, deg_to_rad(25.5)), Vector3(0.575, Kitchen.TOP + 0.015, -0.455)))
 	_store("egg", "Nest", Transform3D(Basis(Vector3.UP, 0.5), Vector3(0.630, Kitchen.TOP, -0.070)), [Transform3D(Basis.from_euler(Vector3(0.10, 0.8, 0.0)), Vector3(0.0, 0.066, 0.004))], Vector3(0.080, 0.022, 0.080))
 	_look()
 
@@ -562,7 +562,7 @@ var _blades := {}                # number of the turner -> [where its blade was,
 
 func _find_blades(dt: float) -> void:
 	for it in kitchen.items:
-		if it.kind == "turner":
+		if it.kind == "pan_turner":
 			var at := it.drawn()
 			var was: Array = _blades.get(it.id, [at, Vector3.ZERO])
 			var v: Vector3 = (at.origin - (was[0] as Transform3D).origin) / maxf(dt, 0.001)
