@@ -22,7 +22,9 @@ func title() -> String:
 func fits(held: Item, hit: Dictionary) -> Item:
 	if held:
 		return null
-	_m = f.cook.kitchen.get_node("Manqal")
+	_m = f.cook.kitchen.get_node_or_null("Manqal")            # a cart that only has soup so far has none
+	if _m == null:
+		return null
 	var p := _m.spot(hit)
 	if p == Vector3.INF or hit.collider is Item and not hit.collider is Skewer:
 		return null
