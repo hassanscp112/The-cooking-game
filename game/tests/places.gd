@@ -51,7 +51,8 @@ func _ready() -> void:
 	_says(not tight.any(func(k: String) -> bool: return far[k] < 0.06), "nothing stands in anything else; closer than 1 m: %s" % ", ".join(tight.map(func(k: String) -> String: return "%s %.2f" % [k, far[k]])))
 	for g: String in Places.GROUND:
 		var p: Vector2 = Places.GROUND[g].at
-		_says(Clearing.water_at(p) == -INF and Clearing.room_for(p).distance_to(p) < 0.03, "%s stands on free, dry ground" % g)
+		var free: bool = g == "split_wood" or Clearing.room_for(p).distance_to(p) < 0.03      # that stack stands there already and is solid
+		_says(Clearing.water_at(p) == -INF and free, "%s stands on free, dry ground" % g)
 	for t in tables.slice(1):
 		var ok := true
 		for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2.ZERO]:
@@ -68,8 +69,16 @@ func _ready() -> void:
 		_says(d >= l[3], "%s: %.2f m wide, %.2f are needed" % [l[0], d, l[3]])
 	# one stands well at everything, and a friend passes behind
 	for g: String in Places.GROUND:
-		var c: Vector2 = Places.GROUND[g].cook
-		_says(_gap(c) >= FEET - 0.02 and Clearing.room_for(c).distance_to(c) < 0.03, "room for the cook at %s, %.2f m from it" % [g, Places.gap(g, c)])
+		for one: String in ["cook", "helper"]:
+			if not Places.GROUND[g].has(one):
+				continue
+			var c: Vector2 = Places.GROUND[g][one]
+			_says(_gap(c) >= FEET - 0.02 and Clearing.room_for(c).distance_to(c) < 0.03, "room for the %s at %s, %.2f m from it" % [one, g, Places.gap(g, c)])
+	for t in tables.slice(1):
+		var c := Places.stand(t.spot)
+		_says(_gap(c) >= FEET - 0.02 and Clearing.room_for(c).distance_to(c) < 0.03 and Clearing.water_at(c) == -INF, "room for the cook at table %s, %.2f m from anything" % [t.spot, _gap(c)])
+	var end := tables[1]
+	_says(end.spot == "back_right" and end.mine(Places.GROUND.stove.at).distance_to(Vector2(-1.16, 0.06)) < 0.03, "the stove goes with its table: %s" % end.mine(Places.GROUND.stove.at))
 	# flood: where feet get to, 10 cm at a time
 	var seen := {}
 	var open: Array = [Vector2i(0, -12)]
@@ -98,10 +107,10 @@ func _ready() -> void:
 	# how far one walks between what belongs together
 	var at := {"board": Vector2(-0.4, -1.1), "pot": Vector2(0, -1.1), "pan": Vector2(0.42, -1.1), "manqal": Vector2(1.1, -1.1), "tea": Vector2(-1.5, -1.1), "fire": Vector2(0.0, 3.2), "stream": Vector2(0.65, -3.2)}
 	for t in tables.slice(1):
-		at[t.spot] = t.out(Vector2(0, (0.70 if absf(t.out(Vector2(0, 0.7)).length()) < t.at.length() else -0.70)))
+		at[t.spot] = Places.stand(t.spot)
 	for g: String in Places.GROUND:
 		at[g] = Places.GROUND[g].cook
-	for w: Array in [["board", "end_right"], ["pot", "end_right"], ["board", "back_right"], ["back_right", "stove"], ["pan", "back_left"], ["manqal", "end_left"], ["end_left", "tannour"], ["end_left", "oven"], ["oven", "split_wood"], ["fire", "split_wood"], ["tea", "stream"], ["pot", "stream"], ["fire", "chopping"], ["pot", "fire"]]:
+	for w: Array in [["board", "end_right"], ["pot", "end_right"], ["board", "back_right"], ["back_right", "stove"], ["pan", "back_left"], ["manqal", "end_left"], ["end_left", "tannour"], ["end_left", "oven"], ["oven", "split_wood"], ["fire", "split_wood"], ["tea", "stream"], ["pot", "stream"], ["fire", "chopping"], ["pot", "fire"], ["tannour", "tower"], ["end_right", "spit"], ["end_right", "big_pot"], ["fire", "big_pot"], ["big_pot", "spit"], ["horse", "end_right"]]:
 		var m := _way(at[w[0]], at[w[1]], step)
 		_says(m < 9.0, "%s to %s: %.1f m, %.1f s" % [w[0], w[1], m, m / Stride.RUN])
 	# what the cook sees: from every place at the counter to every seat and the fire

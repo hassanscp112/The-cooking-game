@@ -39,6 +39,9 @@ func setup(k: String, number: int, at: Transform3D, in_kitchen: Kitchen) -> void
 	name = "Item_%d_%s" % [number, k]
 	_dress()
 	mass = card.mass
+	if card.has("heavy"):
+		center_of_mass_mode = CENTER_OF_MASS_MODE_CUSTOM
+		center_of_mass = card.heavy
 	collision_layer = LAYER
 	collision_mask = 1 | LAYER
 	continuous_cd = mass < 0.1
@@ -62,7 +65,7 @@ func _dress() -> void:
 	ShapeMath.add_bodies(card.solid, self)
 	var food: bool = card.get("food", false)
 	skin = Paint.part(card.get("file", Cards.FOOD if food else Cards.KIT), card.model)
-	skin.material_override = Paint.mat(Cards.FOOD_PAINT if food else Cards.KIT_PAINT, 0.0, card.get("tint", Color.WHITE))
+	skin.material_override = Paint.mat(card.get("paint", Cards.FOOD_PAINT if food else Cards.KIT_PAINT), 0.0, card.get("tint", Color.WHITE))
 	add_child(skin)
 	var b := skin.mesh.get_aabb()
 	_wide = maxf(b.size.x, b.size.z) * 0.5

@@ -58,6 +58,10 @@ func title() -> String:
 	return "cut"
 
 
+func motion() -> String:
+	return "side"
+
+
 func _cuts() -> Node:
 	return f.cook.kitchen.get_node_or_null("Cuts")
 
