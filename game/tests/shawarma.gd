@@ -10,6 +10,13 @@ func tests() -> Array[Callable]:
 	return [_a_roll, _cutting_it, _short_ones, _shaving, _handful_of_it, _pressing, _turning, _tower, _by_finger, _friends_get_it, _what_it_costs]
 
 
+## the hand turns round a handle by itself: what counts is how it is drawn
+func _process(_dt: float) -> void:
+	var h := f.hand() if c else null
+	if h and h.held:
+		_gap = maxf(_gap, h.shown.origin.distance_to(h.held.global_transform * (h.grip if h._bar.is_empty() else h._so).origin))
+
+
 func part() -> Shawarma:
 	return k.get_node("Shawarma")
 
