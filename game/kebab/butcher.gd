@@ -16,6 +16,7 @@ const WIDE := 0.060                       # so far beside each other two pieces 
 const REACH := 0.10                       # so far beside a heap what is chopped still goes into it
 
 var kitchen: Kitchen
+var _together := Many.new(RACK)
 var table: Table
 var turn := 0.0                           # you stand at a table's own -z; in here +z is your side, as in the model
 var _flame := MeshInstance3D.new()
@@ -29,6 +30,7 @@ func _ready() -> void:
 	table = kitchen.bring_table("block")
 	turn = table.turn + PI
 	global_transform = table.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
+	add_child(_together)
 	var m := Paint.part("res://kebab/block.glb", "Block")
 	m.material_override = Paint.mat("res://kebab/block.png")
 	add_child(m)
@@ -406,6 +408,12 @@ func _process(dt: float) -> void:
 		basin.mound.fold_to(_over[b])
 	var t := Time.get_ticks_msec() * 0.001
 	_light.light_energy = 0.30 * (0.94 + 0.04 * sin(t * 7.3) + 0.03 * sin(t * 12.7 + 2.0 * sin(t * 1.9)))
+	var lie: Array[Item] = []
+	for i in Manqal.SKEWERS:
+		var it := kitchen.thing(Manqal.iron(i))
+		if it and it.shelved and it.holders.is_empty() and it.global_position.distance_squared_to(rack(1).origin) < 0.01:
+			lie.append(it)
+	_together.show_these(lie)
 
 
 func tidy() -> void:

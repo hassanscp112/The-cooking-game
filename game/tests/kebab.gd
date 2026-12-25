@@ -627,25 +627,22 @@ func aside(sk: Skewer, i := 3) -> void:
 	part()._lay(sk.id, TOGETHER[i], 0.0)
 
 
-## which of the bowls stands there is another one when other parts came first
-func no_bowl_at(place: Vector3) -> void:
-	for it: Item in k.items.duplicate():
-		if it.kind == "bowl" and it.global_position.distance_to(place) < 0.25:
-			k.vanish(it)
+## a place on the manqal's own board, where nothing else lies: the sumac stands behind it
+func on_board(up: float) -> Transform3D:
+	return part().board.global_transform * Transform3D(Basis(), Vector3(0.02, up, -0.03))
 
 
 ## A skewer in the hand over a plate or the board: the meat stays there, the iron comes out
 func _pulling() -> void:
 	var w := part().wraps
-	no_bowl_at(Vector3(-0.03, Kitchen.TOP, -0.60))
-	var plate: Item = k.make("plate", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.002, -0.60)))
+	var plate: Item = k.make("plate", k.new_id(), on_board(0.002))
 	var sk := await done_one()
 	check("a skewer with done meat is in the hand", sk != null and sk.meat.judge().done > 0.7)
 	if sk == null:
 		return
 	var g := sk.meat.grams()
 	var done: float = sk.meat.judge().done
-	await stand(0.0, -1.15, plate.global_position)
+	await at_manqal(plate.global_position)
 	check("over a plate it says pull", f.job == "pull", f.job)
 	await pull(Vector2(0.55, 0))
 	var kebab := thing("kebab") as Kebab
@@ -692,13 +689,12 @@ func _in_a_bread() -> void:
 	var m := part()
 	var w := m.wraps
 	var ms := Morsels.at(k)
-	no_bowl_at(Vector3(-0.03, Kitchen.TOP, -0.60))
-	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.004, -0.58)))
+	var bread: Item = k.make("flatbread", k.new_id(), on_board(0.004))
 	var sk := await done_one()
 	if sk == null:
 		check("a skewer in the hand", false)
 		return
-	await stand(0.0, -1.15, bread.global_position)
+	await at_manqal(bread.global_position)
 	check("over a bread it says pull", f.job == "pull", f.job)
 	await pull(Vector2(0.55, 0))
 	check("the kebab lies in the bread", w.fill_of(bread) != null and w.fill_of(bread).things().size() == 1 and sk.bare())
@@ -711,7 +707,7 @@ func _in_a_bread() -> void:
 	# sumac, and an onion over it
 	var onion := cubes("onion", 0.022, Vector2.ZERO, 8)
 	for i in onion.size():
-		onion[i].global_transform = Transform3D(Basis(), bread.global_position + Vector3((i % 2) * 0.03 - 0.015, 0.05, -0.08 + int(i / 2.0) * 0.045))
+		onion[i].global_transform = bread.global_transform * Transform3D(Basis(), Vector3((i % 2) * 0.03 - 0.015, 0.05, -0.08 + int(i / 2.0) * 0.045))
 		onion[i].reset_physics_interpolation()
 	await wait(0.5)
 	var at := onion[0].global_transform * onion[0].heart()
@@ -719,7 +715,7 @@ func _in_a_bread() -> void:
 	await wait(0.4)
 	check("it tastes of it and shows it", ms.of(onion[0]).tastes.get("sour", 0.0) > 0.0 and m.dusting.on.has(onion[0].id), [ms.of(onion[0]).tastes, m.dusting.on])
 	check("so do the pieces close by", m.dusting.on.size() >= 2, m.dusting.on.size())
-	await stand(0.0, -1.15, bread.global_position)
+	await at_manqal(kebab.global_transform * Vector3(0, 0, kebab.long * 0.38))      # beside the bits of onion: on one of them the hand would take that
 	check("an empty hand on it says fold", f.job == "fold", f.job)
 	f.grip = true
 	await wait(0.1)
@@ -778,12 +774,13 @@ func _grabbing() -> void:
 		return
 	var m := part()
 	var w := m.wraps
-	no_bowl_at(Vector3(-0.03, Kitchen.TOP, -0.58))
-	var bread: Item = k.make("flatbread", k.new_id(), Transform3D(Basis(), Vector3(-0.03, Kitchen.TOP + 0.004, -0.58)))
+	var bread: Item = k.make("flatbread", k.new_id(), on_board(0.004))
 	m.coals.settled()
 	full(5, null, TOGETHER)
 	grill(50.0)
-	await take(bread)
+	await at_manqal(bread.global_position)
+	await click()
+	await wait(0.8)
 	check("the bread is in the hand", f.hand().held == bread)
 	var s := k.thing(Manqal.iron(3)) as Skewer
 	var at := m.slot_of(s.id)
@@ -806,7 +803,7 @@ func _moved() -> void:
 	var fan: Item = k.thing(Manqal.FIRST + Manqal.FAN)
 	var sumac: Item = k.thing(Manqal.FIRST + Manqal.SUMAC)
 	var coal: Item = k.thing(Manqal.FIRST + Manqal.CHARCOAL)
-	var bread: Item = k.make("flatbread", k.new_id(), m.board.global_transform * Transform3D(Basis(), Vector3(0.02, 0.004, -0.03))) if Cards.all.has("flatbread") else null
+	var bread: Item = k.make("flatbread", k.new_id(), on_board(0.004)) if Cards.all.has("flatbread") else null
 	await wait(0.8)
 	var on := m.on_it()
 	check("what lies loose on it", sumac in on and coal in on and (bread == null or bread in on) and not fan in on and on.all(func(it: Item) -> bool: return not it is Skewer), on)

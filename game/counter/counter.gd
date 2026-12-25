@@ -2,7 +2,7 @@ class_name Counter
 extends Node3D
 ## The second set of the cart's own table, so that friends can cook different things at the same time (Hassan: "add another pot in the table so we
 ## can cook multiple stuff"): a board, a pot over coals of its own (liquid/embers.gd), a ladle in each pot. And the wooden tray that keeps salt,
-## sumac, butter and the tasting spoon together. It is part of the cart, no thing.
+## butter and the tasting spoon together. It is part of the cart, no thing.
 
 const FILE := "res://counter/counter.glb"
 const FIRST := 6011                          # board, pot, and the two ladles after them. See "Numbers" in the README

@@ -412,6 +412,15 @@ func _do(c: String) -> void:
 			main.title_cam.make_current()
 			main.view.use_camera(main.title_cam)
 			main.title_cam.look_at_from_position(Vector3(float(w[1]), float(w[2]), float(w[3])), Vector3(float(w[4]), float(w[5]), float(w[6])))
+		"ride":                                             # ride S X Y Z TX TY TZ FOV X Y Z TX TY TZ: the camera goes from here to there, looking there and there
+			var n := func(i: int) -> Vector3: return Vector3(float(w[i]), float(w[i + 1]), float(w[i + 2]))
+			await _do("cam %s" % " ".join(w.slice(2, 9)))
+			var t := 0.0
+			while t < float(w[1]):
+				t += get_process_delta_time()
+				var a := smoothstep(0.0, 1.0, t / float(w[1]))
+				main.title_cam.look_at_from_position((n.call(2) as Vector3).lerp(n.call(9), a), (n.call(5) as Vector3).lerp(n.call(12), a))
+				await get_tree().process_frame
 		"close":                                            # close AROUND UP FAR [left]: looks at a hand from there, in degrees and metres, 0 0 is your own side
 			var me := main.kitchen.my_cook()
 			var at: Vector3 = me.hands[1 if w.size() > 4 else 0].shown * Vector3(0, 0, 0.02)

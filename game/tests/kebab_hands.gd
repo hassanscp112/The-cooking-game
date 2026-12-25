@@ -37,11 +37,13 @@ func _ready() -> void:
 
 
 func _laffa() -> void:
-	await _say_all("gone bowl#1; go 0 -1.15")
+	var board := (main.kitchen.get_node("Manqal") as Manqal).board
+	await _say_all("pgo manqal -0.90 -0.66")
 	var turn := 0.3
 	for how: String in ROLL:
 		for x: float in [-0.05, 0.02]:
-			await _say_all("stuffed %.2f 1.03 -0.58 %.1f 2; wait 0.5; to %.2f 1.04 -0.56 0.3; wait 0.3" % [x, turn, x])
+			var p := board.global_transform * Vector3(0.02 + x, 0.03, -0.03)
+			await _say_all("stuffed %.3f %.3f %.3f %.1f 2; wait 0.5; to %.3f %.3f %.3f 0.3; wait 0.3" % [p.x, p.y, p.z, turn, p.x, p.y + 0.01, p.z])
 			turn += 1.3                                            # however it lay before
 			await _motion("%s rolled %s" % [how, "here" if x < 0.0 else "there"], ROLL[how])
 			await _motion("then taken", "click; wait 0.9; *")

@@ -140,7 +140,10 @@ func rest_place(n: int, ready := 0.0) -> Transform3D:
 	var side := 1.0 if n == 0 else -1.0
 	var f := facing()
 	# beside your feet and not under your head: bent over a table, the hand would hang in it
-	var hang := Transform3D(f * Basis(Vector3.RIGHT, -0.9) * Basis(Vector3.BACK, -side * 1.2), Vector3(place.x, head.y, place.y) + f * Vector3(side * 0.27, -0.72, -0.06))
+	# when you lean, the shoulder goes and the hand stays: then it hangs along the arm, or the wrist would be bent double
+	var lean := Vector3(head.x - place.x, 0, head.z - place.y).limit_length(LEAN)
+	var hang := Transform3D(f * Basis(Vector3.BACK, -f.x.dot(lean) * 2.0) * Basis(Vector3.RIGHT, -0.9 + minf(f.z.dot(lean), 0.0) * 2.4) * Basis(Vector3.BACK, -side * 1.2),
+			Vector3(place.x, head.y, place.y) + f * Vector3(side * 0.27, -0.72, -0.06))
 	if ready <= 0.0:
 		return hang
 	var v := f * Basis(Vector3.RIGHT, pitch * 0.75)

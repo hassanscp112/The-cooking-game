@@ -35,6 +35,7 @@ var kitchen: Kitchen
 var coals := Coals.new(2, BED)
 var slots := []                  # PLACES of {id, roll, goal, wait, again}: who lies there and how far it is turned round
 var board: KebabBoard
+var _together := Many.new(PLACES)     # the irons in the notches
 var butcher := Butcher.new()     # the block behind you, where the meat is made
 var irons := Irons.new()         # tomatoes, onions and lumps of meat on the skewers
 var wraps := Wraps.new()         # off the iron again, and what lies in a bread
@@ -72,6 +73,7 @@ func _ready() -> void:
 	holes.material_override = hm
 	holes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(holes)
+	add_child(_together)
 	_body.collision_layer = 1
 	_body.collision_mask = 0
 	var h := HALF
@@ -383,6 +385,7 @@ func _pull_out(id: int, out: float) -> void:
 
 
 func _hold_skewers(dt: float) -> void:
+	var lie: Array[Item] = []
 	for i in PLACES:
 		var s: Dictionary = slots[i]
 		s.again = maxf(0.0, s.again - dt)
@@ -407,6 +410,9 @@ func _hold_skewers(dt: float) -> void:
 		var t := place_of(i, s.roll)
 		t.origin.y += up
 		it.global_transform = t.translated_local(Vector3(0, 0, s.out))
+		if it is Skewer:
+			lie.append(it)
+	_together.show_these(lie)
 
 
 # ------------------------------------------------------------ every frame

@@ -13,7 +13,7 @@ if [ $BREAD = 1 ]; then
 	pull="on 36002; wait .3; click; wait .9; on flatbread#1; wait .3; down; wait .5; drag .22 0 .35; wait .05; drag .25 0 .3; up; wait .6; pto manqal -.2 .93 -.05; click; wait .8"
 	fold="on flatbread#1; wait .2; down; wait .1; drag 0 -.12 .3; wait .5; drag 0 -.4 .5; wait .3; up; wait .5"
 	strew="pgo manqal -.55 -.66; on sumac_bowl; wait .3; click; wait .7; on kebab; wait .3; down; wait .6; drag .02 .04 .5; drag -.02 -.04 .5; up; wait .4; pto manqal -1.15 .92 .175; click; wait .8"
-	serve="pgo manqal -.55 -.66; on flatbread#1; click; wait .9; go -.6 -1.0; to -.62 .92 .43; wait .3; click; wait 1"
+	serve="pgo manqal -.55 -.66; on flatbread#1; click; wait .9; go -.1 1.45; to -.1 .92 .47; wait .3; click; wait 1"
 fi
 play "start; coals settled; kebab 2 40; basin 900 0.4 0.5; mince 0 0.05 lamb 300 tail_fat 100; $([ $BREAD = 1 ] && echo "pnew flatbread manqal -.98 .925 -.03 30;") until 2; wait .5; pgo manqal -.42 -.66; wait .2; $pull; pgo manqal .45 -.66; wait 15; pgo manqal -.42 -.66; $fold; pgo manqal .45 -.66; wait 4; on fan; click; wait .8; pto manqal .2 .90 0; wait .2; down; drag 0 -.15 .15; drag 0 .15 .15; drag 0 -.15 .15; drag 0 .15 .15; drag 0 -.15 .15; drag 0 .15 .15; up; meat; meat $END; wait 2" a &
 sleep 1
