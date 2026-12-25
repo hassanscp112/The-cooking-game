@@ -194,13 +194,13 @@ func lift(station: String) -> Lifted:
 	u.now = u.base
 	var inv := u.base.affine_inverse()
 	for it in kitchen.items:
-		if it is Haul:
+		if it is Haul or it is Trug and it.hooked:           # a basket hangs on the cart, also over a station that stands close to it
 			continue
-		if _on_it(station, it.home.origin):
+		if _on_it(station, it.home.origin) and not it is Trug:
 			u.homes[it] = inv * it.home
 		if it.shelved and _on_it(station, it.global_position):
 			u.shelved[it] = inv * it.global_transform
-		elif it.shelved and _on_it(station, it.home.origin): # I came into the game while a friend carried it
+		elif it.shelved and _on_it(station, it.home.origin) and not it is Trug: # I came into the game while a friend carried it
 			u.shelved[it] = inv * it.home
 	for p: Array in kitchen._laid:
 		if _on_it(station, p[2].origin):
@@ -233,14 +233,18 @@ func lift(station: String) -> Lifted:
 
 func _on_it(station: String, p: Vector3) -> bool:
 	var o := _where(_place(station)).origin
-	return p.y > -0.1 and p.y < 2.4 and Vector2(p.x - o.x, p.z - o.z).length_squared() < 5.8 and gap(station, Vector2(p.x, p.z)) < NEAR and which(Vector2(p.x, p.z), NEAR, station) == station
+	if p.y < -0.1 or p.y > 2.4 or Vector2(p.x - o.x, p.z - o.z).length_squared() > 5.8:
+		return false
+	var q := Vector2(p.x, p.z)
+	var far := gap(station, q)
+	return far < NEAR and which(q, NEAR, station) == station and (far == 0.0 or kitchen.tables[0].gap(q) > 0.0)      # what is on the cart's table stays there
 
 
-## what lies on it and isn't held: it goes along as if the station were a tray
+## what lies on it and isn't held: it goes along as if the station were a tray. Not a basket that hangs on the cart beside it
 func loose(station: String) -> Array[Item]:
 	var out: Array[Item] = []
 	for it in kitchen.items:
-		if it.holders.is_empty() and it.inside == null and it.carrier == null and not it.shelved and not it is Haul and _on_it(station, it.global_position):
+		if it.holders.is_empty() and it.inside == null and it.carrier == null and not it.shelved and not it is Haul and not (it is Trug and it.hooked) and _on_it(station, it.global_position):
 			out.append(it)
 	return out
 
