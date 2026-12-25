@@ -90,14 +90,14 @@ func _soft_meat() -> void:
 		knead(m, 1.0, 0.12, 0.33, 1.6)
 		print("after %.0f s  " % secs, _row(m), " even %.2f hold %.2f long %.0f mm" % [m.even(), m.hold(), (m.span().y - m.span().x) * 1000])
 	check("squeezing loses nothing", absf(m.grams() - 165.0) < 0.1, m.grams())
-	check("four seconds make a good one", m.even() > 0.6 and m.hold() > 0.8 and m.span().y - m.span().x > 0.155, [m.even(), m.hold(), m.span()])
+	check("four seconds make a good one", m.even() > 0.6 and m.hold() > 0.8 and m.span().y - m.span().x > 0.13, [m.even(), m.hold(), m.span()])
 	var t := m.thick((m.span().x + m.span().y) * 0.5)
-	check("it is flat and as wide as three fingers", t.x > t.y * 1.4 and t.x > 0.017 and t.x < 0.028, t)
+	check("it is flat, thick and as wide as three fingers", t.x > t.y * 1.8 and t.x > 0.024 and t.x < 0.034, t)
 	knead(m, 20.0, 0.06, 0.38, 2.0)
 	print("too long  ", _row(m), " even %.2f hold %.2f long %.0f mm" % [m.even(), m.hold(), (m.span().y - m.span().x) * 1000])
 	check("on and on: still nothing lost, nothing thinner than nothing", absf(m.grams() - 165.0) < 0.2 and Array(m.a).all(func(x: float) -> bool: return x >= 0.0 and is_finite(x)), m.grams())
 	var one := Meat.new()
-	one.put(Mix.new({lamb = 165.0}, 1.0, 1.0), 0.22)
+	one.put(Mix.new({lamb = 330.0}, 1.0, 1.0), 0.22)
 	knead(one, 2.0, 0.20, 0.24, 2.0)
 	print("one place ", _row(one), " even %.2f hold %.2f" % [one.even(), one.hold()])
 	check("only squeezed in the middle: two lumps beside a thin place", one.even() < m.even())
@@ -170,7 +170,7 @@ func full(n: int, mix: Mix = null) -> Array:
 	var out := []
 	for i in n:
 		var s: Skewer = k.thing(Manqal.FIRST + Manqal.SKEWER + i)
-		s.meat.made((mix if mix else Manqal.first_mix()).copy().take(300.0))
+		s.meat.made((mix if mix else Manqal.first_mix()).copy().take(300.0), 300.0)
 		out.append(s)
 	return out
 

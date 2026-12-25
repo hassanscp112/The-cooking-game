@@ -1,0 +1,167 @@
+extends HandJob
+## Turning the pot over. The big tray in your hands over the pot: it goes on top, upside down. Then take hold of both and swing: they turn as
+## far as you move, and past the middle the weight does the rest. Then a knock on the bottom (a short click), and pull up slowly: the pot comes off.
+
+const PUSH := 5.2                # radians for a movement as high as the picture
+const PULL := 0.42               # metres of lifting for the same
+
+enum { COVER, SWING, LIFT }
+
+var _on: Item
+var _d: DolmaStation
+var _what := COVER
+var _t := 0.0
+var _a := 0.0
+var _up := 0.0
+var _way := Vector2.ZERO
+var _tell := 0.0
+var _r := Transform3D()
+var _l := Transform3D()
+var _fast := 0.0
+var _was := 0.0
+var _placed := false
+
+
+func title() -> String:
+	return ["tray", "flip", "lift"][_what]
+
+
+func fits(held: Item, hit: Dictionary) -> Item:
+	_d = DolmaStation.at(f.cook.kitchen)
+	if _d == null or hit.is_empty():
+		return null
+	var it: Item = hit.collider if hit.collider is Item else null
+	if held:
+		if not held.card.get("takes_flip", false) or not held.cargo.is_empty() or _d.packs.has(held.id) and not _d.packs[held.id].empty():
+			return null
+		var v: Item = it if it and it.is_vessel() else f.cook.kitchen.vessel_at(hit.position, held)
+		if v == null or not v.card.get("packs", false) or v.holders or _d.flips.has(v.id) or _d.shuts(v) or f.cook.kitchen.ask("pours", held) or not v.cargo.is_empty():
+			return null
+		_what = COVER
+		return v
+	for p: PotFlip in _d.flips.values():
+		if it and (it.id == p.pot or it.id == p.tray) and (p.who == 0 or p.who == f.cook.peer):
+			if p.turned and it.id == p.tray and p.opened:
+				return null
+			_what = LIFT if p.turned else SWING
+			return f.cook.kitchen.thing(p.pot)
+	return null
+
+
+func help() -> Item:
+	return null
+
+
+func begin(on: Item, _at: Vector3) -> void:
+	_on = on
+	_t = 0.0
+	_way = Vector2.ZERO
+	_tell = 0.0
+	_fast = 0.0
+	_placed = false
+	var p: PotFlip = _d.flips.get(on.id)
+	_a = p.a if p else 0.0
+	_up = p.up if p else 0.0
+	_was = _up
+
+
+func frame(dt: float, drag: Vector2) -> Transform3D:
+	_t += dt
+	var see := f.cook.facing()
+	if _what == COVER:
+		var it := f.hand().held
+		var high := DolmaStation._rim(_on)
+		var e := smoothstep(0.0, 0.34, _t)
+		var over := _on.global_position + Vector3.UP * (high + 0.0055 + 0.16 * (1.0 - e))
+		return Transform3D(Basis(see.x, PI * smoothstep(0.0, 0.22, _t)) * _on.global_basis, over) if it else Transform3D()
+	var p: PotFlip = _d.flips.get(_on.id)
+	if p == null:
+		return f.hand().aim
+	if _what == SWING:
+		_way += drag
+		var along := -drag.y if absf(_way.y) >= absf(_way.x) else drag.x * signf(_way.x)      # over the top, or round to the side: as you like
+		_a = clampf(_a + along * PUSH, 0.0, PI)
+		_a = minf(_a, p.a + 0.9)
+	else:
+		_up = clampf(_up - drag.y * PULL, 0.0, 0.26)
+		_fast = maxf(_fast, (p.up - _was) / maxf(dt, 0.004))
+		_was = p.up
+		if p.up > 0.028 and not p.opened:
+			_d.tell_pot(_on, "open", [_d.stands(p, _fast), randi() % 100000, maxf(_fast, 0.15)])
+	_tell -= dt
+	if _tell <= 0.0:
+		_tell = 0.07
+		_d.tell_pot(_on, "turn" if _what == SWING else "lift", [_a if _what == SWING else _up, f.cook.peer])
+	elif _what == SWING:
+		p.goal = _a
+		p.heard = 0.0
+		p.who = f.cook.peer
+	else:
+		p.goal_up = _up
+		p.heard = 0.0
+	# the hands at both sides, at the pot's handles and the tray's edge
+	var turn := Basis(p.axis, clampf(p.a, 0.0, PI))
+	var c: Vector3 = f.cook.kitchen.thing(p.pot).global_transform * Vector3(0, p.high * 0.55, 0)
+	var wide := _on.round_part() + 0.052
+	var h := f.hand()
+	h.mood = "reach"
+	h.reach_to = null
+	h.push = 0.6
+	var half := Basis(p.axis, clampf(p.a, 0.0, PI) * 0.42 - 0.3) if _what == SWING else Basis(p.axis, -0.2)
+	_r = Transform3D(half * see * Basis(Vector3.BACK, 1.15) * Basis(Vector3.UP, 0.25), c + see.x * wide + turn.y * 0.0)
+	_l = Transform3D(half * see * Basis(Vector3.BACK, -1.15) * Basis(Vector3.UP, -0.25), c - see.x * wide)
+	return _r
+
+
+func left(_dt: float) -> Variant:
+	if _what == COVER:
+		return null
+	var o := f.other()
+	o.reach_to = null
+	o.mood = "reach"
+	o.push = 0.6
+	return [_l, maxf(0.02, 0.22 - _t)]
+
+
+func work_at() -> Vector3:
+	return _on.global_position + Vector3.UP * (0.10 if _what == LIFT else 0.14)
+
+
+func near() -> float:
+	return 0.62
+
+
+func end(moved: float, seconds: float) -> void:
+	if _what == COVER:
+		return
+	var click := moved < 0.03 and seconds < 0.25
+	_d.tell_pot(_on, "off", [])
+	f.hand().push = 0.0
+	f.hand().mood = "rest"
+	var p: PotFlip = _d.flips.get(_on.id)
+	if p == null:
+		return
+	if _what == SWING and click:                             # on second thoughts: the tray comes off again
+		f._start_take.call_deferred(f.cook.kitchen.thing(p.tray))
+	elif _what == LIFT:
+		if click:
+			_d.tell_pot(_on, "knock", [])
+		elif p.up > 0.10:                                    # it is off: now you have it
+			f._start_take.call_deferred(_on)
+
+
+func busy() -> bool:
+	if _what != COVER:
+		return false
+	if _t < 0.42:
+		return true
+	if not _placed and f.hand().held:
+		_placed = true
+		var tray := f.hand().held
+		var see := f.cook.facing()
+		var h := f.hand()
+		if f.other().held == tray:
+			f.cook.kitchen.release(f.other())
+		f.cook.kitchen.release(h)
+		_d.tell_pot(_on, "cover", [tray.id, _on.global_transform, -see.x, DolmaStation._rim(_on)])
+	return false

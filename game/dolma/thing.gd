@@ -19,18 +19,16 @@ func _dress() -> void:
 static func _smaller(c: Dictionary, s: float) -> Dictionary:
 	var out := c.duplicate(true)
 	out.scaled = true
-	for w: Array in out.get("holds", []):
+	for w: Array in out.get("holds", []) + out.get("heap", []):
 		w[0] *= s
 		w[1] *= s
-	for o: Dictionary in out.solid:
+	for o: Dictionary in out.solid + out.grips:
 		for w: Array in o.get("wall", []):
 			w[0] *= s
 			w[1] *= s
-		for k: String in ["thick", "floor", "to_y", "r"]:
+		for k: String in ["thick", "floor", "to_y", "can", "r", "rim", "y", "bar", "to", "ball", "box", "half", "egg", "edge"]:
 			if o.has(k):
 				o[k] *= s
-	for g: Dictionary in out.grips:
-		for k: String in ["rim", "y"]:
-			if g.has(k):
-				g[k] *= s
+	if out.has("tray"):
+		out.tray *= s
 	return out

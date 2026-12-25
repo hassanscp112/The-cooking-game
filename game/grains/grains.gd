@@ -36,6 +36,9 @@ var _beat := 0
 var _rng := RandomNumberGenerator.new()
 var _still := {}                 # refilling ones: seconds they have been left alone
 var _beds := {}                  # item id -> what other things lie on in there: a flat round piece as high as the heap
+var _cook := 0.0
+var _soup: Liquids
+var _hot := []                   # where steam rises: [place, wide, strength]
 var _held_in := {}               # item id -> seconds in which nothing runs out of it, see calm
 
 
@@ -43,7 +46,6 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(rain)
 	add_child(steam)
-	Sfx.learn("res://grains/sound/")
 	_look_round()
 
 
@@ -114,13 +116,69 @@ func _look_round() -> void:
 			_forget(id)
 
 
+## The vessel lies on its head on a tray, and all of it is on the tray now, its bottom on top. The same for everybody.
+## What has burnt onto the pot stays in it
+func turn_out(from: Item, to: Item, turn: Basis) -> void:
+	var l := lot(from)
+	if l == null or l.empty():
+		return
+	var d := _lot_of(to)
+	d.clear()
+	for k: String in Lot.KEEP:
+		d.set(k, l.get(k))
+	var stays := 0.16 * smoothstep(1.0, 1.2, l.crust)
+	var much := l.heap.ml * (1.0 - stays)
+	d.heap.mold(l.heap, turn, much, clampf(l.crust, 0.0, 1.25))
+	var burnt := {}
+	for k: String in l.parts:
+		d.parts[k] = l.parts[k] * (1.0 - stays)
+		burnt[k] = l.parts[k] * stays
+	d.drunk = l.drunk * (1.0 - stays)
+	d.oil = l.oil
+	d.stands = 1.0
+	d.whole = 1.0
+	d.round = l.heap.rim.x
+	d.sunk = 0.0
+	d.heap.steep = d.steep()
+	var heat := l.heat
+	var wet := l.drunk * stays
+	l.clear()
+	if stays > 0.0:
+		l.put(Lot.handful(burnt, {drunk = wet, done = d.done, loose = 0.0, heat = heat, crust = d.crust}), Vector2.ZERO, l.heap.rim.x)
+		l.heap._wipe(l.heap.share[0], Color(0, 0, 0, 1.0))
+	for it: Item in [from, to]:
+		_fresh[it.id] = 0.0
+		_dirty[it.id] = true
+
+
+## the pot is off: it stands that well now
+func opened(it: Item, q: float) -> void:
+	var l := lot(it)
+	if l == null or l.empty():
+		return
+	l.stands = q
+	l.whole = float(q > 0.62)
+	l.heap.steep = l.steep()
+	l.heap.awake = 2.0
+	_fresh[it.id] = 0.0
+	_dirty[it.id] = true
+
+
+## somebody else's hot food steams too: ask every frame
+func steams_there(place: Vector3, wide: float, much: float) -> void:
+	_guests.append([place, wide, much])
+
+
+var _guests := []
+
+
 func _forget(id: int) -> void:
 	lots.erase(id)
 	if views.has(id):
 		if is_instance_valid(views[id]):
 			views[id].queue_free()
 		views.erase(id)
-	for m: Dictionary in [_was_up, _fresh, _dirty, _still, _mixes, _beds, _held_in]:
+	for m: Dictionary in [_was_up, _fresh, _dirty, _still, _mixes, _beds, _held_in, _bedded, _swirls]:
 		m.erase(id)
 	_falling = _falling.filter(func(f: Array) -> bool: return f[1] != id)
 
@@ -270,11 +328,50 @@ func _stir(it: Item, where: Vector2, wide: float, much: float, way: Vector2) -> 
 	var l := lot(it)
 	if l == null or l.empty():
 		return
+	var len := way.length()
+	if l.done > 0.5 and len > 0.0005:                        # turned with a feeling it comes loose, beaten it breaks
+		var share_ := clampf(wide * wide / maxf(l.heap.rim.x * l.heap.rim.x, 0.0001), 0.02, 1.0)
+		l.loose = minf(1.0 - 0.55 * l.starch * smoothstep(0.3, 1.0, l.starch), l.loose + len * 3.4 * sqrt(share_))
+		l.broken = minf(1.0, l.broken + maxf(0.0, len - 0.034) * 3.0 * clampf(l.done, 0.0, 1.5))
+		l.stands = maxf(0.0, l.stands - len * 4.0)
+		l.whole = 0.0
+		if l.crust > 0.1 and l.heap.deep_at(where.x, where.y) < 0.03:                             # pieces of the crust are mixed in
+			l.heap.plain = false
+			var m := Color(0, 0, 0, minf(l.crust, 0.3))
+			for i in l.heap.tint.size():
+				if Vector2(l.heap._px[i % Mass.N] - where.x, l.heap._px[i / Mass.N] - where.y).length() < wide:
+					l.heap.tint[i].a = lerpf(l.heap.tint[i].a, m.a, 0.06)
+		l.fit()
+	elif len > 0.0005 and _soup and _soup.wet(it):
+		_washes(it, l, where, way, len)
 	l.heap.steep = l.steep()
 	l.heap.blend(where, wide, much, way)
 	_fresh[it.id] = 0.0
 	_dirty[it.id] = true
 	turned.emit(it, way.length())
+
+
+## a hand goes round in rice and water: the starch comes off in white clouds. Milky water takes no more, clear water does
+func _washes(it: Item, l: Lot, where: Vector2, way: Vector2, len: float) -> void:
+	var b: Brew = _soup.brews[it.id]
+	var f: Flow = _soup.flows.get(it.id)
+	var wide: float = l.heap.rim.x
+	if f:
+		f.push(where / wide, way / wide / 0.042, 0.042)
+		_swirls[it.id] = 0.15
+	if l.done > 0.4 or l.grains() < 5.0:
+		return
+	var milky := float(b.parts.get("starch", 0.0)) / maxf(b.amount(), 1.0)
+	var off := l.starch * (1.0 - exp(-len * 1.7)) * clampf(1.0 - milky / 0.055, 0.0, 1.0)
+	l.starch = maxf(0.0, l.starch - off)
+	var ml := off * l.grains() * 0.22
+	_soup.turn(it, "water", "starch", ml)
+	if f and off > 0.002:
+		f.drop(where / wide * 0.95 + Vector2(_rng.randf_range(-0.1, 0.1), _rng.randf_range(-0.1, 0.1)), _rng.randf_range(0.10, 0.22), Color(0.93, 0.92, 0.87), clampf(off * 14.0, 0.15, 0.8))
+		f.goal = b.colour()
+
+
+var _swirls := {}                # vessel id -> seconds until the hand is out of the water
 
 
 # ---------------------------------------------------------------- every frame
@@ -294,15 +391,55 @@ func _process(dt: float) -> void:
 			i += 1
 	var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var n := 0
+	_hot.clear()
 	for id: int in lots.keys():
 		var it := kitchen.thing(id)
 		if it:
 			_one(it, lots[id], dt, eye, n)
 		n += 1
+	_hot.append_array(_guests)
+	_guests.clear()
+	steam.frame(_hot, dt)
+	_cook += dt
+	if _cook >= GrainCooking.STEP:
+		_cooks(_cook)
+		_cook = 0.0
 	_tell += dt
 	if _tell >= TELL:
 		_tell = 0.0
 		_say()
+
+
+## everything that stands over a fire or in water, a few times a second
+func _cooks(dt: float) -> void:
+	if _soup == null:
+		_soup = kitchen.get_node_or_null("Liquids") as Liquids
+	for id: int in lots.keys():
+		var it := kitchen.thing(id)
+		var l: Lot = lots[id]
+		if it == null or l.empty() or it.card.get("refills", false):
+			continue
+		var was := l.heap.ml
+		var had := l.done
+		GrainCooking.step(l, it, _soup, fire_under(it), shut(it), dt)
+		if absf(l.heap.ml - was) > 0.05 or absf(had - l.done) > 0.001 or l.crust > 0.02 and l.secs > 0.0:
+			_dirty[id] = true
+			l.heap.steep = l.steep()
+
+
+## 0..1.25, how hard a fire works on what stands on it
+func fire_under(it: Item) -> float:
+	var f := _soup.embers.under(it) if _soup and _soup.embers else 0.0
+	for p in kitchen.parts:
+		if p.has_method("heat_under"):
+			f = maxf(f, p.heat_under(it))
+	return f
+
+
+## Liquids asks: water stands higher where rice lies in it
+func displaces(v: Item) -> Vector2:
+	var l: Lot = lots.get(v.id)
+	return Vector2(l.heap.ml * 0.60, l.heap.high_at(0, 0)) if l and not l.empty() else Vector2.ZERO
 
 
 func _one(it: Item, l: Lot, dt: float, eye: Camera3D, n: int) -> void:
@@ -311,15 +448,27 @@ func _one(it: Item, l: Lot, dt: float, eye: Camera3D, n: int) -> void:
 		_held_in[it.id] -= dt
 		if _held_in[it.id] <= 0.0:
 			_held_in.erase(it.id)
-	if it.card.get("refills", false) and it.mine():
+	if it.card.get("refills", false) and it.card.has("grains") and it.mine():
 		_refill(it, l, dt)
 	if (_beat + n) % 11 == 0 and it.holders.is_empty():
 		_bed(it, l)
 	if l.empty():
 		if views.has(it.id):
 			views[it.id].visible = false
+		if _bedded.has(it.id):
+			_bedded.erase(it.id)
+			if _soup.tops.has(it.id):
+				_soup.tops[it.id].mat.set_shader_parameter("bed", 0.0)
 		return
+	if _swirls.has(it.id):
+		_swirls[it.id] -= dt
+		if _swirls[it.id] <= 0.0:
+			_swirls.erase(it.id)
+			if _soup.flows.has(it.id):
+				_soup.flows[it.id].leave()
 	var up := it.global_basis.inverse() * Vector3.UP
+	if l.sunk > 0.0:                                         # water flattens it, but it doesn't float out with it
+		l.heap.steep = l.steep() if up.y > 0.985 else 0.95
 	var was: Vector3 = _was_up.get(it.id, Vector3.UP)
 	if up.distance_squared_to(was) > 1e-6:
 		_was_up[it.id] = up
@@ -350,7 +499,29 @@ func _show(it: Item, l: Lot, dt: float, far: float) -> void:
 		l.heap.changed = true
 	if l.heap.changed or _fresh[it.id] < 0.2 or (_beat + it.id) % 20 == 0:
 		v.dress(l)
+		v.both("holes", snappedf(GrainCooking.holes(l, _soup.brews[it.id].amount() if _soup and _soup.brews.has(it.id) else 0.0), 0.05))
+	_under_water(it, l)
+	var s := GrainCooking.steams(l)
+	if s > 0.05 and not shut(it) and not (_soup and _soup.wet(it)):
+		_hot.append([it.global_transform * Vector3(0, l.heap.high_at(0, 0), 0), l.heap.rim.x * 0.8, s * 0.8])
 	v.show_lot(l, dt, far)
+
+
+## the water over it shows it: rice on the bottom, not copper
+func _under_water(it: Item, l: Lot) -> void:
+	if _soup == null or not _soup.tops.has(it.id) or not _soup.wet(it):
+		return
+	var top: Surface = _soup.tops[it.id]
+	var over := top.high - it.global_position.y - l.heap.high_at(l.heap.rim.x * 0.4, 0)
+	top.mat.set_shader_parameter("bed", clampf(over, 0.002, 0.3))
+	if not _bedded.has(it.id):
+		_bedded[it.id] = true
+		top.mat.set_shader_parameter("grains", HeapView.picture(Grain.line(l.kind()).look))
+	var g := Grain.line(l.kind())
+	top.mat.set_shader_parameter("bed_colour", (g.raw as Color).lerp(g.done, clampf(l.done, 0.0, 1.0)))
+
+
+var _bedded := {}                # vessel ids whose water knows there is rice in it
 
 
 func _refill(it: Item, l: Lot, dt: float) -> void:
@@ -521,7 +692,7 @@ static func _fair(h: Dictionary) -> bool:
 	if not h.get("parts") is Dictionary or not h.get("share") is Color or not h.get("tint") is Color or not h.get("ml") is float or not is_finite(h.ml) or h.ml < 0.0 or h.ml > 30000.0:
 		return false
 	for k: Variant in h.parts:
-		if not k is String or not h.parts[k] is float or not is_finite(h.parts[k]) or h.parts[k] < 0.0 or h.parts[k] > 30000.0:
+		if not (k is String or k is StringName) or not h.parts[k] is float or not is_finite(h.parts[k]) or h.parts[k] < 0.0 or h.parts[k] > 30000.0:
 			return false
 	for k: String in ["drunk", "oil", "done", "starch", "loose", "broken", "crust", "heat"]:
 		if h.has(k) and not (h[k] is float and is_finite(h[k])):

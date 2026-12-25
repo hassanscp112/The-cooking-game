@@ -3,3 +3,4 @@ extends RefCounted
 
 var title := "Grains"
 var node := "res://grains/grains.gd"
+var sounds := "res://grains/sound/"

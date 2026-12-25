@@ -7,7 +7,7 @@ extends Node3D
 ## arrive() puts it into a running game, `here` says whether it stands there. Zero is on the counter under its middle, -Z is the cook's side.
 
 const FIRST := 36000             # numbers nobody else gives away: under those of the crates, over those of the four seats
-const HANDFUL := 165.0           # grams
+const HANDFUL := 185.0           # grams
 const AT := Vector3(1.02, Kitchen.TOP, -0.485)
 const PLACES := 8
 const APART := 0.090

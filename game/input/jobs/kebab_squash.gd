@@ -78,7 +78,7 @@ func _pose() -> Transform3D:
 	var to := f.cook.facing()
 	var iron := (to * Vector3(-0.985, 0.10, -0.10)).normalized()                # from the grip to the tip
 	var eye := (f.cook.head - _middle).normalized()
-	var y := (eye * 0.75 + Vector3.UP * 0.55)
+	var y := (eye * 0.95 + Vector3.UP * 0.25)                                     # the broad side of the iron towards you
 	y = (y - iron * y.dot(iron)).normalized()
 	var b := Basis(y.cross(-iron), y, -iron)
 	return Transform3D(b, _middle - b * Vector3(0, 0, -0.225))
