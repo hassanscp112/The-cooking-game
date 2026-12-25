@@ -15,7 +15,7 @@ func _ready() -> void:
 	t = k.get_node("Tea")
 	await wait(0.3)
 	var only := OS.get_cmdline_user_args()
-	for f: Callable in [_steeping, _too_strong, _on_the_kettle, _boils_over, _wet_coals, _strewing, _on_food, _the_lid, _long_pour, _sugar_melts, _the_kettle_takes_the_pot, _in_the_hand, _a_cook_drinks, _the_tray, _what_it_is, _a_guest, _back_again, _in_a_bundle]:
+	for f: Callable in [_steeping, _too_strong, _on_the_kettle, _boils_over, _wet_coals, _strewing, _on_food, _the_lid, _long_pour, _sugar_melts, _the_kettle_takes_the_pot, _in_the_hand, _a_cook_drinks, _the_tray, _what_it_is, _a_guest, _mint, _back_again, _in_a_bundle]:
 		if only and String(f.get_method()) not in only:
 			continue
 		await f.call()
@@ -433,6 +433,47 @@ func _back_again() -> void:
 	k.tidy()
 	t.unpack(kept)
 	check("the leaves and the sugar can be kept for another evening", t.steeps.get(thing("quri").id, {}).has("tea_leaves") and t.sugar.get(glass(0).id, 0.0) > 5.0, kept)
+
+
+## a bunch from the forest: a few leaves in the glass, or many in the pot
+func _mint() -> void:
+	if not Brew.KINDS.has("mint"):
+		return
+	var g := glass(0)
+	var q := thing("quri")
+	check("mint is welcome in a glass and in the pot, thyme only in the pot", t.strewn(g, "mint", 0.0, Vector3.ZERO) and t.strewn(q, "mint", 0.0, Vector3.ZERO) and t.strewn(q, "thyme", 0.0, Vector3.ZERO) and not t.strewn(g, "thyme", 0.0, Vector3.ZERO))
+	fill(g, {tea = 60.0, water = 25.0}, 82.0)
+	t.strewn(g, "mint", 2.4, g.global_position)
+	await wait(0.2)
+	var look: GlassLook = t.glasses[g.id]
+	check("the leaves swim in it", look._green != null and look._green.visible and look._green.multimesh.visible_instance_count == 6, look.mint)
+	for i in 80:
+		brew(g).heat = 82.0
+		t._steep(0.5)
+	check("it gives its taste to the tea, and the glass gets no fuller", part(g, "mint") > 0.03 and absf(brew(g).amount() - 85.0) < 0.5, brew(g).parts)
+	var d := Dish.of(k, g)
+	check("one smells it, and nothing about it is strange", float(d.taste.get("fragrant", 0.0)) > 0.5 and d.strange < 0.01 and d.what == "tea", [d.taste, d.strange])
+	var wish: Dictionary = load("res://tea/part.gd").new().dishes.tea.wishes.mint
+	check("that is what somebody asks for who wants something green in it", Judge.misses(d, wish.want) == "", Judge.misses(d, wish.want))
+	fill(g, {tea = 60.0, water = 25.0}, 82.0)
+	check("and not a glass without", Judge.misses(Dish.of(k, g), wish.want) == "has:mint", Judge.misses(Dish.of(k, g), wish.want))
+	fill(g, {}, 20.0)
+	await wait(0.2)
+	check("drunk up, they lie on the bottom", look._green.visible and look._green.multimesh.get_instance_transform(0).origin.y < 0.025, look._green.multimesh.get_instance_transform(0).origin)
+	t.strewn(g, "mint", 5.0, g.global_position)
+	check("fresh ones take the place of the old", t.steeps[g.id].mint[0] <= 5.01 and t.steeps[g.id].mint[1] < 0.1, t.steeps[g.id].mint)
+	var at := g.global_transform
+	g.freeze = true
+	g.global_transform = Transform3D(Basis(Vector3.RIGHT, PI), at.origin + Vector3.UP * 0.4)
+	await wait(0.7)
+	check("turned over, they fall out", not t.steeps.has(g.id) and not look._green.visible, t.steeps)
+	g.global_transform = at
+	g.freeze = false
+	fill(q, {water = 350.0}, 93.0)
+	t.strewn(q, "mint", 9.0, q.global_position)
+	t.strewn(q, "tea_leaves", 11.0, q.global_position)
+	steep(60, 93)
+	check("a whole pot of mint tea", part(q, "mint") > 0.03 and part(q, "tea") > 0.6, brew(q).parts)
 
 
 ## it comes in a bundle on a traveler's back, and a cart can be without it
