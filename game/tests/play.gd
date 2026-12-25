@@ -85,7 +85,7 @@ func _do(c: String) -> void:
 			var t := ""
 			for it in main.kitchen.items:
 				t += "%s " % it.global_position.snappedf(0.01)
-			var d: Dough = main.kitchen.items[1]
+			var d: Dough = thing("dough")
 			var hs := 0.0
 			for k in Dough.N:
 				hs += d.h[k] * (k % 17)
@@ -329,7 +329,7 @@ func _do(c: String) -> void:
 ## what the busy pieces of script cost, in thousandths of a second. A slow phone needs about 6 to 10 times as long
 func _bench() -> void:
 	var k := main.kitchen
-	var d: Dough = k.items[1]
+	var d: Dough = thing("dough")
 	var c := k.my_cook()
 	var h := c.hands[0]
 	h.aim = Transform3D(Basis(Vector3.UP, PI), d.global_position + Vector3(0, 0.045, 0))

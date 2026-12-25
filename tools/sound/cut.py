@@ -1,5 +1,6 @@
 """Cuts the game's sounds out of real CC0 recordings. Nothing is made here: only cut, faded, low rumble taken off and brought to one loudness.
    python cut.py RECORDINGS_DIR OUT_DIR [SHEET.png]
+   python cut.py RECORDINGS_DIR game/dough/sound [SHEET.png] part=dough      only the sounds of one part of the game, see PART
 RECORDINGS_DIR is cc0/recordings in the project files, with its SOURCES.md. Writes OUT_DIR/SOURCES.md with where every sound comes from."""
 import os
 import re
@@ -10,6 +11,8 @@ import numpy as np
 from scipy.signal import butter, sosfilt, sosfiltfilt
 
 SR = 44100
+ONLY = next((a[5:] for a in sys.argv if a.startswith('part=')), '')
+sys.argv = [a for a in sys.argv if not a.startswith('part=')]
 SRC, OUT = sys.argv[1:3]
 
 # name: (recording, how many, longest s, loudness, extra)          one take each, picked by the machine
@@ -72,6 +75,21 @@ LOOPS = {
 KIT = dict(boil='ur2c_boil', pour='ur2c_pour', splash='ur2c_splash', ladle_0='ur2c_ladle_0', ladle_1='ur2c_ladle_1',
            chop_0='ur2c_chop_0', chop_1='ur2c_chop_1', chop_2='ur2c_chop_2', cut_0='ur2b_cut_0', cut_1='ur2b_cut_1', cut_2='ur2b_cut_2',
            hiss_0='ur2d_hiss_0', hiss_1='ur2d_hiss_1', salt_0='ur2d_salt_0', salt_1='ur2d_salt_1', scrape='ur2d_scrape', splat='ur2d_splat')
+
+# sounds that belong to one part of the game and live in its folder: the same tables again
+PART = {
+    'dough': dict(
+        PIECES={
+            'knead': ('dough_knead/612769', 5, .55, -29, dict(low=90, high=5000)),
+            'roll': ('dough_knead/241813', 4, .50, -30, dict(low=150, high=5500)),
+        },
+        HITS={
+            'fold': ('dough_knead/323769', 4, .40, -27, dict(gap=.04, long=True, low=90)),
+            'flop': ('dough_knead/172489', 4, .30, -26, dict(high=4500)),
+        }),
+}
+if ONLY:
+    HITS, PIECES, PLACES, LOOPS, KIT = (PART[ONLY].get(k, {}) for k in ('HITS', 'PIECES', 'PLACES', 'LOOPS', 'KIT'))
 
 
 def find(key):
@@ -282,12 +300,14 @@ o = ['# Sounds: where every one comes from', '', 'Only real recordings, all CC0 
 for n in sorted(used):
     c = rows[used[n][0]]
     o.append('| %s.ogg | %s | %s | %s | %s | %s | %s |' % (n, used[n][1], c[4], c[5], c[6], c[7], c[8]))
-o += ['', '## Finished cuts taken over from Scrapshift\'s kitchen', '', '| Sound | There | Made from |', '|---|---|---|']
+if KIT:
+    o += ['', '## Finished cuts taken over from Scrapshift\'s kitchen', '', '| Sound | There | Made from |', '|---|---|---|']
 ids = set()
 for n, src in sorted(KIT.items()):
     o.append('| %s.ogg | %s | %s |' % (n, src, kf[src]))
     ids |= set(re.findall(r'\d+', kf[src]))
-o += ['', '| Recording | Title | Author | Link | Licence |', '|---|---|---|---|---|']
+if KIT:
+    o += ['', '| Recording | Title | Author | Link | Licence |', '|---|---|---|---|---|']
 for i in sorted(ids, key=int):
     c = kr[i]
     o.append('| %s | %s | %s | %s | %s |' % (c[1], c[2], c[3], c[4], c[5]))
