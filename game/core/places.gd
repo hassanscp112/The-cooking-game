@@ -104,7 +104,7 @@ static func at(what: String) -> Transform3D:
 
 ## x, z and degrees of a place on the cart's table
 static func spot(what: String) -> Vector3:
-	return other.get(what, COUNTER[what]) if other else COUNTER[what]
+	return other[what] if other and other.has(what) else COUNTER[what]
 
 
 ## where salt and spoon stand: on the tray
