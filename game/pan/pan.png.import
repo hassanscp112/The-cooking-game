@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://djhu6fpt2kufi"
-path="res://.godot/imported/hoods.png-68b515a3e33135ef1cce56bfd3378cb3.ctex"
+uid="uid://2s6ceq86hope"
+path="res://.godot/imported/pan.png-61a9fb3c7fca9175c21b881dd1db02ec.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://pantry/art/hoods.png"
-dest_files=["res://.godot/imported/hoods.png-68b515a3e33135ef1cce56bfd3378cb3.ctex"]
+source_file="res://pan/pan.png"
+dest_files=["res://.godot/imported/pan.png-61a9fb3c7fca9175c21b881dd1db02ec.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
@@ -40,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

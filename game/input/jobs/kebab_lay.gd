@@ -1,0 +1,75 @@
+extends HandJob
+## A skewer in your hand over the manqal: press, and it drops into the notch you point at. Hold and move to choose another one.
+
+var _m: Manqal
+var _x := 0.0
+var _slot := -1
+var _down := false
+var _t := 0.0
+
+
+func title() -> String:
+	return "lay"
+
+
+func fits(held: Item, hit: Dictionary) -> Item:
+	if not held is Skewer:
+		return null
+	_m = f.cook.kitchen.get_node("Manqal")
+	var p := _m.spot(hit)
+	return held if p != Vector3.INF and _m.free_slot(p.x) >= 0 else null
+
+
+func begin(_on: Item, at: Vector3) -> void:
+	_x = _m.to_local(at).x
+	_slot = _m.free_slot(_x)
+	_down = false
+	_t = 0.0
+
+
+func frame(dt: float, drag: Vector2) -> Transform3D:
+	_t += dt
+	if not _down:
+		var right := f.cook.camera.global_basis.x.dot(_m.global_basis.x)
+		_x = clampf(_x + drag.x * right * 0.9, -Manqal.HALF.x, Manqal.HALF.x)
+		var s := _m.free_slot(_x)
+		if s >= 0 and s != _slot:
+			_slot = s
+			Sfx.buzz(8)
+	var h := f.hand().held
+	if h == null or _slot < 0:
+		return Transform3D(Basis(), f.cook.head)
+	var t := _m.place_of(_slot, _roll(h))
+	if not _down:
+		t.origin.y += 0.07
+	return t
+
+
+## the side that is up stays up
+func _roll(it: Item) -> float:
+	return 0.0 if it.global_basis.y.y >= 0.0 else PI
+
+
+func work_at() -> Vector3:
+	return _m.to_global(Vector3(Manqal.slot_x(_slot) * 0.6, 0.14, -0.05))
+
+
+func near() -> float:
+	return 0.66
+
+
+func end(_moved: float, _seconds: float) -> void:
+	_down = true
+	_t = 0.0
+
+
+func busy() -> bool:
+	var it := f.hand().held
+	if it == null or _slot < 0:
+		return false
+	if _t < 0.6 and it.global_position.distance_to(_m.place_of(_slot).origin) > 0.012:
+		return true
+	_m.lay(it, _slot, _roll(it))
+	f.cook.kitchen.release(f.hand())
+	Sfx.play("iron", it.global_position, 0.30, 1.25)
+	return false
